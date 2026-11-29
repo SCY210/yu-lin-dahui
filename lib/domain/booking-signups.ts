@@ -14,6 +14,19 @@ export function bookingOccupancy(rows:{status:string;arrival:number;departure:nu
  for(const [at,delta] of [...changes].sort((a,b)=>a[0]-b[0])){if(at>=end)break;count+=delta;peak=Math.max(peak,count);minimum=Math.min(minimum,count)}
  return {peak,minimum:minimum===Infinity?0:minimum};
 }
+/** Where a court still has room (docs/court-signup.md): each stretch of [start,end) with the confirmed places still
+ * free there. Neighbouring stretches with the same number join up; full stretches are left out, so an empty list means
+ * any new signup waits on the waiting list. */
+export function bookingOpenings(rows:{status:string;arrival:number;departure:number}[],start:number,end:number,capacity:number){
+ const cuts=new Set([start,end]);
+ for(const row of rows)if(row.status==='confirmed')for(const at of [row.arrival,row.departure])if(at>start&&at<end)cuts.add(at);
+ const times=[...cuts].sort((a,b)=>a-b),openings:{start:number;end:number;free:number}[]=[];
+ for(let i=0;i<times.length-1;i++){
+  const a=times[i],z=times[i+1],free=capacity-bookingOccupancy(rows,a,z).peak;if(free<=0)continue;
+  const last=openings.at(-1);if(last&&last.end===a&&last.free===free)last.end=z;else openings.push({start:a,end:z,free});
+ }
+ return openings;
+}
 export function promoteLegacy(s:State,e:Event,now:number){
  let room=e.capacity-s.registrations.filter(r=>r.eventId===e.id&&r.status==='confirmed'&&!r.bookingSignups).length;
  for(const r of s.registrations.filter(r=>r.eventId===e.id&&r.status==='waitlist'&&!r.bookingSignups&&s.players.some(p=>p.id===r.playerId&&p.enabled)).sort((a,b)=>a.sequence-b.sequence||a.id.localeCompare(b.id))){if(room--<=0)break;r.status='confirmed';if(r.joinedAsWaitlist)r.promotedAt=now}
