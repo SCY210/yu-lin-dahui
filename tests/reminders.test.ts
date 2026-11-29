@@ -13,6 +13,18 @@ test('a billed confirmer also receives a stable per-version reminder; revised ve
  const first=remindersForChange(after,before,'owner','request-a',now)[0];assert.deepEqual(first.accountIds,['owner','one']);assert.equal(first.settlementId,'v1');assert.equal(first.settlementVersion,1);assert.equal(first.id,remindersForChange(after,before,'owner','request-b',now)[0].id);assert.equal(first.title,'费用分摊已确认');assert.equal(first.body,'周末球局','short: the activity name');assert.equal(remindersForChange(after,after,'owner','same',now).length,0);
  const revised=structuredClone(after);revised.settlements.push({...revised.settlements[0],id:'v2',version:2});const second=remindersForChange(revised,after,'owner','revision',now)[0];assert.notEqual(second.id,first.id);assert.match(second.title,/更新/);revised.players.find(p=>p.id==='pone')!.enabled=false;assert.deepEqual(remindersForChange(revised,after,'owner','revision',now)[0].accountIds,['owner']);
 });
+test('someone else signing you up (代接龙) notifies you with their name; your own signup or a slot without a signup command does not',()=>{
+ const before=fixture(),audit=(actor:string,action='courtRegister',changes:Record<string,unknown>={bookingId:'court1',playerId:'pone'})=>({id:'audit-'+actor+action,at:now,actor,action,reason:'场地接龙',changes});
+ const signed=structuredClone(before);signed.registrations=[registration()];signed.audits=[audit('two')];
+ const notices=remindersForChange(signed,before,'two','proxy',now).filter(n=>n.kind==='registration');
+ assert.equal(notices.length,1);assert.equal(notices[0].title,'传音符：道友代你接龙');assert.deepEqual(notices[0].accountIds,['one']);assert.match(notices[0].body,/^two 代你接龙 · 周末球局 · 1号场 · /);assert.equal(notices[0].bookingId,'court1');assert.equal(notices[0].status,'confirmed');
+ const own=structuredClone(signed);own.audits=[audit('one')];assert.deepEqual(remindersForChange(own,before,'one','self',now).filter(n=>n.kind==='registration'),[],'own signup stays silent');
+ const silent=structuredClone(signed);silent.audits=[];assert.deepEqual(remindersForChange(silent,before,'owner','merge',now).filter(n=>n.kind==='registration'),[],'merges and other slot changes are not 代接龙');
+ const older=structuredClone(signed);const prior=structuredClone(before);prior.audits=structuredClone(signed.audits);assert.deepEqual(remindersForChange(older,prior,'owner','later',now).filter(n=>n.kind==='registration'),[],'an earlier request’s audit does not count again');
+ const waiting=structuredClone(before);waiting.registrations=[registration('waitlist')];waiting.audits=[audit('owner','register',{before:null,input:{eventId:'event',playerId:'pone'}})];
+ const w=remindersForChange(waiting,before,'owner','proxy-wait',now).filter(n=>n.kind==='registration');assert.equal(w.length,1);assert.match(w[0].body,/^owner 代你接龙 .*候补中，有空位会通知你$/);
+ const rejoined=structuredClone(signed),cancelled=structuredClone(before);cancelled.registrations=[registration('cancelled')];assert.equal(remindersForChange(rejoined,cancelled,'two','again',now).filter(n=>n.kind==='registration').length,1,'a cancelled signup renewed by someone else notifies too');
+});
 test('a new confirmed signup and a published grouping send nothing',()=>{
  const before=fixture(),signed=structuredClone(before);signed.registrations=[registration()];
  assert.deepEqual(remindersForChange(signed,before,'one','signup',now).filter(n=>n.kind==='registration'),[],'no 报名成功');
