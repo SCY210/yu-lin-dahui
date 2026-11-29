@@ -1,0 +1,72 @@
+/* 新春 (docs/SPRING_FESTIVAL.md): every rule hangs off html.cny, which app/spring-festival.tsx sets only in season. */
+
+/* Home hero: a red festive evening over the ink painting, warm light from the lanterns above and the medallion below. */
+html.cny.wuxia-theme .shell .home-heading{background:radial-gradient(ellipse 70% 45% at 60% 0%,#ff9a4a3d,transparent 70%),radial-gradient(ellipse 40% 45% at 85% 88%,#ff6a3a33,transparent 70%),linear-gradient(180deg,#4a0c0ab3 0%,#3a0a0973 50%,#2a0808a6 100%),#202c25 url('/wuxia-hero.webp') center/cover}
+html.cny .shell .home-heading{grid-template-columns:minmax(0,1fr);padding-top:92px;padding-right:150px;min-height:300px}
+html.cny .shell .home-heading>div:first-child{padding-right:0}
+html.cny .shell .home-heading:after{display:none}
+html.cny .shell .home-heading>.home-shuttle{display:none}
+html.cny .shell .home-heading>.actions{width:auto;justify-content:flex-start}
+html.cny .shell .home-heading>.actions>.secondary{flex:0 0 auto;width:auto;min-width:118px}
+html.cny .shell .home-heading>.cny-hero{position:absolute;inset:0;pointer-events:none;z-index:1}
+/* The red cord across the top, and what hangs from it. */
+.cny-cord{position:absolute;left:-2px;right:-2px;top:0;height:40px;background:url('/festive/lantern-cord.svg') 0 0/100% 100% no-repeat;filter:drop-shadow(0 2px 2px #00000059)}
+.cny-hang{position:absolute;width:var(--size);margin-left:calc(var(--size) / -2);transform-origin:50% 0;animation:cny-swing 4.2s ease-in-out infinite;animation-delay:calc(var(--i) * -1.1s)}
+.cny-hang::before{content:'';display:block;width:1.3px;height:var(--drop);margin:0 auto;background:#e8c66e}
+.cny-hang i{position:relative;display:block;width:100%;background:center top/contain no-repeat;filter:drop-shadow(0 4px 6px #00000066)}
+.cny-hang[data-kind=lantern] i{aspect-ratio:60/132;background-image:url('/festive/lantern.svg')}
+.cny-hang[data-kind=lantern-shuttle] i{aspect-ratio:60/128;background-image:url('/festive/lantern-shuttle.svg')}
+.cny-hang[data-kind=knot] i{aspect-ratio:40/84;background-image:url('/festive/knot.svg')}
+.cny-hang:not([data-kind=knot]) i::after{content:'';position:absolute;left:-70%;right:-70%;top:-12%;height:82%;background:radial-gradient(circle,#ffb35a5c,transparent 62%);z-index:-1;animation:cny-glow 3.4s ease-in-out infinite;animation-delay:calc(var(--i) * -.9s)}
+@keyframes cny-swing{0%,100%{transform:rotate(3.5deg)}50%{transform:rotate(-3.5deg)}}
+@keyframes cny-glow{0%,100%{opacity:.7}50%{opacity:1}}
+/* 福 on the palace lanterns, in gold. */
+.cny-hang.has-fu i::before{content:'福';position:absolute;left:0;right:0;top:21%;text-align:center;font-family:'KaiTi','STKaiti','Kaiti SC','Songti SC','SimSun',serif;font-weight:700;font-size:calc(var(--size) * .42);line-height:1;color:#ffe08a;text-shadow:0 0 6px #ff9b3c99,0 1px 0 #6e1209}
+/* Gold 祥云 drifting along the foot. */
+.cny-clouds{position:absolute;left:0;right:0;bottom:0;height:30px;background:url('/festive/xiangyun.svg') 0 100%/160px 34px repeat-x;opacity:.9;animation:cny-drift 40s linear infinite}
+@keyframes cny-drift{from{background-position-x:0}to{background-position-x:160px}}
+/* A branch of red plum rising from the bottom right corner up the right side, behind the medallion. */
+.cny-plum{position:absolute;right:-4px;bottom:calc(var(--plum-w,250px) * -.567 + 8px);width:var(--plum-w,250px);aspect-ratio:300/170;background:url('/festive/plum-branch.svg') right top/contain no-repeat;transform:rotate(74deg);transform-origin:100% 0;filter:drop-shadow(0 2px 3px #0000004d)}
+/* The year's zodiac animal in calligraphy on a red paper-cut medallion, its 干支 on a gold tag underneath. */
+.cny-zodiac{position:absolute;right:26px;bottom:34px;display:grid;place-items:center;width:100px;height:100px;background:url('/festive/papercut.svg') center/contain no-repeat;filter:drop-shadow(0 6px 12px #00000066);color:#ffe08a;text-shadow:0 1px 0 #6e1209,0 0 10px #ff9b3c80}
+.cny-zodiac b{font-family:'KaiTi','STKaiti','Kaiti SC','Songti SC','SimSun',serif;font-size:46px;font-weight:700;line-height:1}
+.cny-zodiac small{position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);padding:2px 9px 3px;border-radius:2px;background:linear-gradient(#f7e2a0,#d9b157);box-shadow:0 2px 4px #0000004d;color:#7a1610;text-shadow:none;font-family:'KaiTi','STKaiti','Kaiti SC','Songti SC',serif;font-size:12px;font-weight:700;letter-spacing:.2em;white-space:nowrap}
+.cny-fx-switch{position:absolute;right:12px;top:112px;display:grid;place-items:center;width:30px;height:30px;padding:0;border:1px solid #ffffff59;border-radius:50%;background:#2a0b0a8c;color:#ffe6b0b3;pointer-events:auto;cursor:pointer;backdrop-filter:blur(4px)}
+.cny-fx-switch.is-on{color:#ffe6b0;border-color:#f3c654a6}
+.cny-fx-switch:focus-visible{outline:2px solid #f3c654;outline-offset:2px}
+html.cny.classic-theme .cny-fx-switch{background:#ffffffb3;border-color:#c8202a40;color:#c8202a}
+
+/* Header: a Chinese knot hangs from the logo. */
+html.cny .brand-logo{position:relative;overflow:visible}
+html.cny .brand-logo::after{content:'';position:absolute;right:-7px;top:22px;width:15px;height:32px;background:url('/festive/knot.svg') center top/contain no-repeat;transform-origin:50% 0;animation:cny-swing 3.6s ease-in-out infinite;filter:drop-shadow(0 1px 1px #0000004d);pointer-events:none}
+
+/* Bottom bar: small lanterns strung along its top edge. */
+html.cny .bottom-nav::before{content:'';position:absolute;left:12px;right:12px;top:-12px;height:24px;background:url('/festive/lantern-string.svg') 0 0/96px 24px repeat-x;pointer-events:none;filter:drop-shadow(0 0 4px #ff9b4a66)}
+
+/* Every activity card carries a red band along its top with a gold 福 coin in the middle, and a plum sprig on the date. */
+html.cny .event-card{position:relative;overflow:visible}
+html.cny .event-card::before{content:'';position:absolute;left:-1px;right:-1px;top:-1px;height:7px;border-radius:5px 5px 0 0;background:linear-gradient(#e9cf86,#e9cf86 1px,#c9352c 1px,#a01d18 60%,#7d1410 calc(100% - 1px),#c8a456 calc(100% - 1px));pointer-events:none}
+html.cny .event-card::after{content:'福';position:absolute;left:50%;top:-11px;display:grid;place-items:center;width:24px;height:24px;margin-left:-12px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#d8413a,#9e1b16);border:1.5px solid #e9c46a;box-shadow:0 2px 4px #4a0d0959;color:#f6dc8c;font-family:'KaiTi','STKaiti','Kaiti SC','Songti SC',serif;font-size:14px;font-weight:700;line-height:1;pointer-events:none}
+html.cny .date-box{position:relative;overflow:visible}
+html.cny .date-box::after{content:'';position:absolute;left:-12px;top:-10px;width:40px;height:25px;background:url('/festive/plum-sprig.svg') center/contain no-repeat;transform:rotate(-12deg);filter:drop-shadow(0 1px 1px #0000004d);pointer-events:none}
+
+/* A tap bursts into little red and gold sparks (app/spirit-touch.tsx). */
+html.cny .xx-touch i{background:#ffcf6b;box-shadow:0 0 6px 1px #ff8a4c}
+html.cny .xx-touch i:nth-child(odd){background:#ff5a4a;box-shadow:0 0 6px 1px #ff3b2f}
+html.cny .xx-touch::before{border-color:#ff7a4c}
+
+@media(max-width:600px){
+ html.cny .shell .home-heading{padding-right:118px;min-height:292px}
+ .cny-zodiac{right:18px;bottom:30px;width:88px;height:88px}
+ .cny-zodiac b{font-size:40px}
+ .cny-plum{--plum-w:220px}
+}
+@media(min-width:900px){
+ html.cny .shell .home-heading{padding-right:260px;min-height:320px}
+ .cny-zodiac{right:70px;bottom:40px;width:124px;height:124px}
+ .cny-zodiac b{font-size:58px}
+ .cny-plum{--plum-w:300px}
+}
+@media(prefers-reduced-motion:reduce){
+ .cny-hang,.cny-hang i::after,.cny-clouds,html.cny .brand-logo::after{animation:none}
+}

@@ -1,0 +1,120 @@
+/* 元旦 (html.ny)、端午 (html.dw)、中秋 (html.zq), docs/FESTIVALS.md: every rule hangs off the season's class. */
+
+/* The home hero, shared: room on the right for the art, the shuttlecock picture and vertical text out of the way. */
+html:is(.ny,.dw,.zq) .shell .home-heading{grid-template-columns:minmax(0,1fr);padding-right:150px;min-height:270px}
+html:is(.ny,.dw,.zq) .shell .home-heading>div:first-child{padding-right:0;padding-top:30px}
+html:is(.ny,.dw,.zq) .shell .home-heading:after{display:none}
+html:is(.ny,.dw,.zq) .shell .home-heading>.home-shuttle{display:none}
+html:is(.ny,.dw,.zq) .shell .home-heading>.actions{width:auto;justify-content:flex-start}
+html:is(.ny,.dw,.zq) .shell .home-heading>.actions>.secondary{flex:0 0 auto;width:auto;min-width:118px}
+html:is(.ny,.dw,.zq) .shell .home-heading>.fest-hero{position:absolute;inset:0;pointer-events:none;z-index:1}
+.fest-fx-switch{position:absolute;left:12px;top:12px;display:grid;place-items:center;width:32px;height:32px;padding:0;border:1px solid #ffffff59;border-radius:50%;background:#0b142a73;color:#ffeec0b3;pointer-events:auto;cursor:pointer;backdrop-filter:blur(4px)}
+.fest-fx-switch.is-on{color:#ffeec0;border-color:#f3c654a6}
+.fest-fx-switch:focus-visible{outline:2px solid #f3c654;outline-offset:2px}
+html.classic-theme .fest-fx-switch{background:#ffffffb3;border-color:#5048dc40;color:#5048dc}
+/* Out of the way of what hangs from the top: 元旦 on the right between the stars and the year, 中秋 at the bottom left. */
+.ny-hero .fest-fx-switch{left:auto;right:12px;top:118px}
+.zq-hero .fest-fx-switch{top:auto;left:8px;bottom:10px}
+/* Things hanging from the top of the hero on a gold cord, swinging out of step. */
+.fest-hang,.ny-star{position:absolute;top:0;width:var(--size,22px);transform-origin:50% 0;animation:fest-swing 4.2s ease-in-out infinite;animation-delay:calc(var(--i) * -1.3s)}
+.fest-hang::before,.ny-star::before{content:'';display:block;width:1.3px;height:var(--drop);margin:0 auto;background:linear-gradient(#e8c66e,#a07a2a)}
+.fest-hang i,.ny-star::after{display:block;width:100%;background:center top/contain no-repeat;filter:drop-shadow(0 4px 5px #00000059)}
+@keyframes fest-swing{0%,100%{transform:rotate(3.5deg)}50%{transform:rotate(-3.5deg)}}
+
+/* ---------- 元旦: a midnight blue evening lit in gold */
+html.ny.wuxia-theme .shell .home-heading{background:radial-gradient(ellipse 45% 55% at 78% 55%,#ffd57a33,transparent 70%),linear-gradient(180deg,#0a1530c2 0%,#0a153073 55%,#0a153026 100%),#202c25 url('/wuxia-hero.webp') center/cover}
+.ny-bunting{position:absolute;left:-4px;right:-4px;top:0;height:22px;background:url('/festive/bunting.svg') 0 0/96px 22px repeat-x;filter:drop-shadow(0 2px 2px #0000004d)}
+.ny-star{--size:20px;top:14px}
+.ny-star::after{content:'';aspect-ratio:1;background-image:url('/festive/star.svg');animation:ny-twinkle 2.4s ease-in-out infinite;animation-delay:calc(var(--i) * -.8s)}
+@keyframes ny-twinkle{0%,100%{filter:drop-shadow(0 0 2px #ffd36b) brightness(1)}50%{filter:drop-shadow(0 0 8px #ffd36b) brightness(1.25)}}
+.ny-streamer{position:absolute;top:12px;width:9px;height:54px;margin-left:-4px;background:url('/festive/streamer.svg') center top/contain no-repeat;transform-origin:50% 0;animation:fest-swing 3.4s ease-in-out infinite;animation-delay:calc(var(--i) * -.7s)}
+.ny-streamer:nth-child(odd){height:40px}
+/* Sky lanterns rising slowly from behind the mountains and fading high up, each on its own loop. */
+.ny-sky-lantern{position:absolute;bottom:-60px;width:var(--size);aspect-ratio:40/56;background:url('/festive/sky-lantern.svg') center/contain no-repeat;filter:drop-shadow(0 0 8px #ffb84d99);animation:ny-rise 18s linear infinite;animation-delay:var(--delay)}
+@keyframes ny-rise{0%{transform:translate(0,0);opacity:0}10%{opacity:1}50%{transform:translate(-10px,-170px)}85%{opacity:.85}100%{transform:translate(6px,-330px);opacity:0}}
+.ny-glow{position:absolute;right:-10px;bottom:-10px;width:230px;height:150px;background:radial-gradient(ellipse at 60% 65%,#ffd36b4d,#ffb84d1a 45%,transparent 70%)}
+.ny-year{position:absolute;right:16px;bottom:22px;display:flex;align-items:flex-end;gap:1px;font-family:'Songti SC','SimSun','Times New Roman',serif;font-size:62px;font-weight:700;line-height:.9;filter:drop-shadow(0 0 10px #ffd36b66) drop-shadow(0 4px 8px #00000080)}
+.ny-year b{background:linear-gradient(180deg,#fff6cf,#f3c654 55%,#a87b1f);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ny-zero{display:block;width:.62em;height:.82em;margin:0 1px .02em;background:url('/festive/shuttle-gold.svg') center bottom/contain no-repeat;transform:rotate(14deg);animation:ny-spin 6s ease-in-out infinite}
+@keyframes ny-spin{0%,100%{transform:rotate(14deg) translateY(0)}50%{transform:rotate(-8deg) translateY(-4px)}}
+html.ny .brand-logo{position:relative;overflow:visible}
+html.ny .brand-logo::after{content:'';position:absolute;right:-8px;top:-8px;width:18px;height:18px;background:url('/festive/star.svg') center/contain no-repeat;animation:ny-twinkle 2.4s ease-in-out infinite;pointer-events:none}
+html.ny .bottom-nav::before{content:'';position:absolute;left:12px;right:12px;top:-10px;height:22px;background:url('/festive/bunting.svg') 0 0/96px 22px repeat-x;pointer-events:none}
+html.ny .event-card{position:relative;overflow:visible}
+html.ny .event-card::before{content:'';position:absolute;left:-1px;right:-1px;top:-1px;height:7px;border-radius:5px 5px 0 0;background:linear-gradient(#f3d98a,#f3d98a 1px,#2c3f78 1px,#1a2650 60%,#121b3a calc(100% - 1px),#c8a456 calc(100% - 1px));pointer-events:none}
+html.ny .event-card::after{content:'';position:absolute;left:50%;top:-11px;width:24px;height:24px;margin-left:-12px;border-radius:50%;background:url('/festive/star.svg') center/62% no-repeat,radial-gradient(circle at 35% 30%,#33478a,#151f44);border:1.5px solid #e9c46a;box-shadow:0 2px 4px #0a153059;pointer-events:none}
+html.ny .date-box{position:relative;overflow:visible}
+html.ny .date-box::after{content:'';position:absolute;left:-8px;top:-8px;width:18px;height:18px;background:url('/festive/star.svg') center/contain no-repeat;animation:ny-twinkle 2.4s ease-in-out infinite;pointer-events:none}
+html.ny .xx-touch i{background:#ffe08a;box-shadow:0 0 6px 1px #f3c654}
+
+/* ---------- 端午: a jade-green dusk over the river */
+html.dw.wuxia-theme .shell .home-heading{background:radial-gradient(ellipse 60% 40% at 70% 100%,#e8c56a26,transparent 70%),linear-gradient(180deg,#0d2a2480 0%,#0d2a2440 55%,#0d2a2466 100%),#202c25 url('/wuxia-hero.webp') center/cover}
+html.dw .shell .home-heading{padding-top:84px}
+html.dw .shell .home-heading>div:first-child{padding-top:0}
+.dw-waves{position:absolute;left:0;right:0;bottom:0;height:30px;background:url('/festive/waves.svg') 0 100%/104px 38px repeat-x;animation:dw-flow 9s linear infinite;opacity:.82;-webkit-mask-image:linear-gradient(to top,#000 55%,transparent);mask-image:linear-gradient(to top,#000 55%,transparent)}
+.dw-waves-back{bottom:10px;height:26px;opacity:.4;filter:brightness(.85) saturate(.7);animation-duration:14s;animation-direction:reverse}
+@keyframes dw-flow{from{background-position-x:0}to{background-position-x:104px}}
+.dw-boat{position:absolute;right:2px;bottom:10px;width:250px;aspect-ratio:290/96;background:url('/festive/dragon-boat.svg') center bottom/contain no-repeat;animation:dw-bob 3.2s ease-in-out infinite;filter:drop-shadow(0 4px 6px #0000004d)}
+@keyframes dw-bob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-4px) rotate(1deg)}}
+.dw-cord{position:absolute;left:-2px;right:-2px;top:0;height:40px;background:url('/festive/wucai-cord.svg') 0 0/100% 100% no-repeat;filter:drop-shadow(0 2px 2px #00000059)}
+.fest-hang.dw-hang{margin-left:calc(var(--size) / -2)}
+.fest-hang i.dw-zongzi{aspect-ratio:60/48;background-image:url('/festive/zongzi.svg')}
+.dw-boat-far{right:96px;bottom:58px;width:110px;opacity:.45;filter:saturate(.6) brightness(.85) blur(.3px);animation-delay:-1.6s}
+.fest-hang i.dw-aicao{aspect-ratio:50/120;background-image:url('/festive/aicao.svg')}
+.fest-hang i.dw-sachet-red{aspect-ratio:40/92;background-image:url('/festive/sachet-red.svg')}
+.fest-hang i.dw-sachet-green{aspect-ratio:40/92;background-image:url('/festive/sachet-green.svg')}
+html.dw .brand-logo{position:relative;overflow:visible}
+html.dw .brand-logo::after{content:'';position:absolute;right:-7px;top:22px;width:14px;height:32px;background:url('/festive/sachet-red.svg') center top/contain no-repeat;transform-origin:50% 0;animation:fest-swing 3.6s ease-in-out infinite;pointer-events:none}
+html.dw .bottom-nav::before{content:'';position:absolute;left:12px;right:12px;top:-13px;height:30px;background:url('/festive/sachet-string.svg') 0 0/96px 30px repeat-x;pointer-events:none}
+html.dw .event-card{position:relative;overflow:visible}
+html.dw .event-card::before{content:'';position:absolute;left:-1px;right:-1px;top:-1px;height:7px;border-radius:5px 5px 0 0;background:linear-gradient(#e9cf86,#e9cf86 1px,#3d7a5c 1px,#235441 60%,#163a2c calc(100% - 1px),#c8a456 calc(100% - 1px));pointer-events:none}
+html.dw .event-card::after{content:'';position:absolute;left:50%;top:-12px;width:26px;height:26px;margin-left:-13px;border-radius:50%;background:url('/festive/zongzi.svg') center 55%/74% no-repeat,radial-gradient(circle at 35% 30%,#fbf3dc,#e2d2a8);border:1.5px solid #c9a24c;box-shadow:0 2px 4px #0d2a2459;pointer-events:none}
+html.dw .date-box{position:relative;overflow:visible}
+html.dw .date-box::after{content:'';position:absolute;left:-10px;top:-14px;width:16px;height:38px;background:url('/festive/aicao.svg') center/contain no-repeat;transform:rotate(-24deg);pointer-events:none}
+html.dw .xx-touch i{background:#9fd8b0;box-shadow:0 0 6px 1px #3d9a6a}
+html.dw .xx-touch i:nth-child(odd){background:#ff6b5a;box-shadow:0 0 6px 1px #d8342c}
+
+/* ---------- 中秋: an indigo night under a full moon */
+html.zq.wuxia-theme .shell .home-heading{background:radial-gradient(circle at 82% 26%,#fff3c440,#ffd97a14 28%,transparent 48%),linear-gradient(180deg,#0a1230c7 0%,#0a12307a 55%,#0a123033 100%),#202c25 url('/wuxia-hero.webp') center/cover}
+.zq-moon{position:absolute;right:20px;top:16px;width:124px;aspect-ratio:1;border-radius:50%;background:url('/festive/moon.svg') center/109% no-repeat;box-shadow:0 0 30px 8px #ffe6a040,0 0 80px 24px #ffd97a26;animation:zq-glow 5s ease-in-out infinite}
+@keyframes zq-glow{0%,100%{box-shadow:0 0 30px 8px #ffe6a040,0 0 80px 24px #ffd97a26}50%{box-shadow:0 0 36px 10px #ffe6a055,0 0 96px 30px #ffd97a33}}
+.zq-cloud{position:absolute;width:150px;aspect-ratio:160/60;background:url('/festive/cloud.svg') center/contain no-repeat;opacity:.85}
+.zq-cloud-a{right:60px;top:92px;animation:zq-drift 22s ease-in-out infinite alternate}
+.zq-cloud-b{right:-20px;top:40px;width:110px;opacity:.6;animation:zq-drift 30s ease-in-out infinite alternate-reverse}
+@keyframes zq-drift{from{transform:translateX(-24px)}to{transform:translateX(24px)}}
+.zq-osmanthus{position:absolute;right:-8px;top:146px;width:min(46%,240px);aspect-ratio:250/100;background:url('/festive/osmanthus.svg') left center/contain no-repeat;transform:scaleX(-1) rotate(-6deg);filter:drop-shadow(0 2px 3px #0000004d)}
+.zq-cord{position:absolute;left:-2px;right:-2px;top:0;height:40px;background:url('/festive/gold-cord.svg') 0 0/100% 100% no-repeat;filter:drop-shadow(0 2px 2px #00000059)}
+.fest-hang i.zq-lantern{aspect-ratio:60/96;background-image:url('/festive/lantern-round.svg');filter:drop-shadow(0 0 8px #ffc46a99) drop-shadow(0 4px 5px #00000059)}
+.zq-mooncakes{position:absolute;right:26px;bottom:14px;display:flex;align-items:flex-end}
+.zq-mooncakes i{display:block;width:44px;aspect-ratio:1;background:url('/festive/mooncake.svg') center/contain no-repeat;filter:drop-shadow(0 4px 6px #00000066)}
+.zq-mooncakes i+i{width:34px;margin-left:-12px;transform:translateY(4px) rotate(18deg)}
+html.zq .shell .home-heading{padding-top:84px}
+html.zq .shell .home-heading>div:first-child{padding-top:0}
+html.zq .brand-logo{position:relative;overflow:visible}
+html.zq .brand-logo::after{content:'';position:absolute;right:-8px;top:-8px;width:18px;height:18px;border-radius:50%;background:url('/festive/moon.svg') center/contain no-repeat;box-shadow:0 0 8px 2px #ffe6a066;pointer-events:none}
+html.zq .bottom-nav::before{content:'';position:absolute;left:12px;right:12px;top:-12px;height:28px;background:url('/festive/moon-lantern-string.svg') 0 0/96px 28px repeat-x;pointer-events:none;filter:drop-shadow(0 0 4px #ffc46a66)}
+html.zq .event-card{position:relative;overflow:visible}
+html.zq .event-card::before{content:'';position:absolute;left:-1px;right:-1px;top:-1px;height:7px;border-radius:5px 5px 0 0;background:linear-gradient(#f3d98a,#f3d98a 1px,#2c3a78 1px,#1a2352 60%,#10173a calc(100% - 1px),#c8a456 calc(100% - 1px));pointer-events:none}
+html.zq .event-card::after{content:'';position:absolute;left:50%;top:-12px;width:26px;height:26px;margin-left:-13px;background:url('/festive/mooncake.svg') center/contain no-repeat;filter:drop-shadow(0 2px 3px #10173a66);pointer-events:none}
+html.zq .date-box{position:relative;overflow:visible}
+html.zq .date-box::after{content:'';position:absolute;left:-12px;top:-10px;width:46px;height:19px;background:url('/festive/osmanthus.svg') center/contain no-repeat;transform:rotate(-14deg);pointer-events:none}
+html.zq .xx-touch i{background:#ffd97a;box-shadow:0 0 6px 1px #f4b23e}
+
+@media(max-width:600px){
+ html:is(.ny,.dw,.zq) .shell .home-heading{padding-right:118px;min-height:262px}
+ .ny-year{font-size:52px;right:12px;bottom:20px}
+ .dw-boat{width:228px}
+ .dw-boat-far{width:96px;right:78px;bottom:52px}
+ .zq-moon{width:104px;right:14px;top:14px}
+ .zq-cloud-a{right:40px;top:80px;width:120px}
+ .zq-osmanthus{top:128px}
+}
+@media(min-width:900px){
+ html:is(.ny,.dw,.zq) .shell .home-heading{padding-right:260px;min-height:300px}
+ .ny-year{font-size:84px;right:40px}
+ .dw-boat{width:300px;right:20px}
+ .zq-moon{width:156px;right:40px}
+}
+@media(prefers-reduced-motion:reduce){
+ .fest-hang,.ny-star,.ny-star::after,.ny-zero,.ny-streamer,.ny-sky-lantern,.dw-waves,.dw-boat,.zq-moon,.zq-cloud,html:is(.ny,.dw) .brand-logo::after,html.ny .date-box::after{animation:none}
+}

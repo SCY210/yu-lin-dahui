@@ -2,8 +2,10 @@ export const BRAND_THEMES = ['classic', 'wuxia'] as const;
 export type BrandTheme = typeof BRAND_THEMES[number];
 export const BRAND_COOKIE = 'yulin_icon_theme';
 export const BRAND_CHANGE_EVENT = 'yulin:installation-theme-changed';
+/** 水墨江湖 is the default (2026-11-28, the club owner): a device that has not chosen, or sends anything unknown, gets it. */
+export const DEFAULT_THEME: BrandTheme = 'wuxia';
 export function brandTheme(value: unknown): BrandTheme {
-  return value === 'wuxia' ? value : 'classic';
+  return value === 'classic' || value === 'wuxia' ? value : DEFAULT_THEME;
 }
 export function themeBrand(value: unknown) {
   const theme = brandTheme(value);
