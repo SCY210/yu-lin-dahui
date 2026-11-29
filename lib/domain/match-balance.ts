@@ -20,7 +20,7 @@ export const COURT_WAIT_COST = 40;
 export const RECENT_PARTNER_COST = 60;
 /** Planned rounds: a court taking three or more players straight from one earlier game costs more than any court wait. */
 export const BLOCK_COST = 120;
-export type BalanceCost = { mismatches:number; crush:number; together:number; newbieExposure:number; liveMixedRepeats:number; liveTypeMismatch:number; worstExcess:number; totalExcess:number; variety:number; rematches:number; cohorts:number; partnerPenalty:number; courtWaits:number; blocks:number; recentPartners:number };
+export type BalanceCost = { score?:number; mismatches:number; crush:number; together:number; newbieExposure:number; liveMixedRepeats:number; liveTypeMismatch:number; worstExcess:number; totalExcess:number; variety:number; rematches:number; cohorts:number; partnerPenalty:number; courtWaits:number; blocks:number; recentPartners:number };
 /** 萌新 (docs/MATCH_GROUPING_NEWBIES.md): a player whose strength is below 850, 炼气 members and friends signed up as 萌新. */
 export const NEWBIE_BELOW=850;
 /** How much a game puts 萌新 with stronger players: for each 萌新, every other player at 850 or above adds one per 50
@@ -45,6 +45,30 @@ export function balanceCost(gaps:number[],variety:number,mismatches=0,rematches=
 export function compareBalance(a:BalanceCost,b:BalanceCost) {
  const adjusted=(c:BalanceCost)=>c.worstExcess+c.partnerPenalty+(c.rematches>0?80:0)+(c.cohorts>0?80:0)+c.courtWaits*COURT_WAIT_COST+c.blocks*BLOCK_COST+c.recentPartners*RECENT_PARTNER_COST+c.together*TOGETHER_COST;
  return (a.mismatches===b.mismatches?0:a.mismatches-b.mismatches) || (a.crush===b.crush?0:a.crush-b.crush) || adjusted(a)-adjusted(b) || a.totalExcess-b.totalExcess || a.cohorts-b.cohorts || a.rematches-b.rematches || a.variety-b.variety || a.newbieExposure-b.newbieExposure;
+}
+
+/** 一片场的预排 (docs/MATCH_GROUPING.md, 2026-11-29): with few players on one court, ranking strength before everything
+ * left the same pairs together all evening (in a simulation one pair partnered in 9 of 14 rounds). Strength still
+ * weighs most, but repeating a partner gets dearer each time, so now and then a less even split with someone else
+ * wins. All costs are in rating points, like the gap between the two teams' averages. */
+/** A pair who partnered k times before in the activity costs this times k squared: 10, 40, 90, 160. */
+export const SINGLE_COURT_PARTNER_COST=10;
+/** Partnering again the partner of one's previous game. */
+export const SINGLE_COURT_LAST_PARTNER_COST=20;
+/** Each earlier time of exactly this game, and of these same four players. */
+export const SINGLE_COURT_REMATCH_COST=10,SINGLE_COURT_GROUP_COST=10;
+/** 同一批人: each earlier game of the activity that two of the four shared, as partners or opponents, per pair. */
+export const SINGLE_COURT_TOGETHER_COST=4;
+/** The gap above 40 costs one point per point; above 80 (实力碾压, CRUSH_GAP) this many more. */
+export const SINGLE_COURT_CRUSH_WEIGHT=3;
+/** The cost of one game on a one-court planned schedule; lower is better. */
+export function singleCourtScore(gap:number,partnered:number[],lastPartners:number,rematches:number,groups:number,together:number){
+ return Math.max(0,gap-BALANCE_TOLERANCE)+SINGLE_COURT_CRUSH_WEIGHT*Math.max(0,gap-CRUSH_GAP)+partnered.reduce((sum,k)=>sum+SINGLE_COURT_PARTNER_COST*k*k,0)
+  +lastPartners*SINGLE_COURT_LAST_PARTNER_COST+rematches*SINGLE_COURT_REMATCH_COST+groups*SINGLE_COURT_GROUP_COST+together*SINGLE_COURT_TOGETHER_COST;
+}
+/** One court: no pair of men against a pair of women, then the score above, then 萌新 avoidance. */
+export function compareSingleCourt(a:BalanceCost,b:BalanceCost){
+ return (a.mismatches===b.mismatches?0:a.mismatches-b.mismatches) || (a.score??0)-(b.score??0) || a.newbieExposure-b.newbieExposure;
 }
 
 /** The priorities a live doubles partner draw must also respect. */

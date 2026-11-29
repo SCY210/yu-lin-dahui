@@ -3,9 +3,10 @@ import {duelFour,schedulableDuels} from './duels';
 import {matchingStopped} from './matching-participation';
 import {awaitingArrival} from './points-attendance';
 import {arenaStatus} from './social';
-import {balanceCost,compareBalance,newbieExposure} from './match-balance';
-import {genderMismatches,isFemale} from './gender-balance';
+import {balanceCost,compareBalance,compareSingleCourt,newbieExposure,singleCourtScore} from './match-balance';
+import {genderMismatches,isFemale,menPairVsWomenPair} from './gender-balance';
 import {matchHistory} from './match-history';
+import {eventCourtCount,schedulingMode} from './scheduling';
 import {bookingAllowsPlayer} from './booking-signups';
 import {attendanceForEvent,usesAutomaticAttendance} from './attendance';
 import {fail,type State,type Event,type Match} from './types';
@@ -61,6 +62,9 @@ export function propose(s:State,e:Event,at:number,duration:number,seed:number){i
  const cohortValues=new Map(eligible.map(id=>[id,s.registrations.find(r=>r.eventId===e.id&&r.playerId===id)?.bookingSignups?.find(x=>x.status==='confirmed'&&x.arrival<=at&&x.departure>=at+duration*60000)?.bookingId]));
  const cohort=(id:string)=>cohortValues.get(id);
  const mixedCohorts=new Set(eligible.map(cohort).filter(Boolean)).size>1;
+ // 一片场的预排 (docs/MATCH_GROUPING.md): only a pair of men against a pair of women is ruled out, and strength is
+ // traded against partner variety. Live play never comes here; several courts and arena keep the order below.
+ const single=eventCourtCount(s,e)===1&&e.playMode!=='arena'&&schedulingMode(s,e)==='planned',compare=single?compareSingleCourt:compareBalance;
  const costCache=new Map<string,ReturnType<typeof balanceCost>>();
  const positions=new Map(eligible.map((id,i)=>[id,i]));
  const penalty=(list:string[])=>{
@@ -75,6 +79,18 @@ export function propose(s:State,e:Event,at:number,duration:number,seed:number){i
   if(partner.size&&!keepsLocks(list,partner,required)){const broken=balanceCost([Infinity],Infinity);costCache.set(key,broken);return broken}
   // A placed 天机战帖 keeps its four on one court, so its two teams face each other.
   if(placedDuels.some(d=>new Set(d.map(id=>Math.floor(list.indexOf(id)/4))).size!==1)){const broken=balanceCost([Infinity],Infinity);costCache.set(key,broken);return broken}
+  if(single){
+   let mismatches=0,score=0,newbie=0;const gaps:number[]=[];
+   for(let i=0;i<list.length;i+=4){
+    const a=list.slice(i,i+2),b=list.slice(i+2,i+4);
+    if([...a,...b].some(id=>!canUse(courts[i/4].id,id)))return balanceCost([Infinity],Infinity);
+    const gap=Math.abs((rating(a[0])+rating(a[1])-rating(b[0])-rating(b[1]))/2);gaps.push(gap);
+    mismatches+=menPairVsWomenPair(s,a,b,rating);newbie+=newbieExposure([...a,...b],rating,female);
+    score+=singleCourtScore(gap,[history.partnered(a),history.partnered(b)],history.recentPartners(a,b),history.rematches(a,b),history.cohorts([...a,...b]),history.together([...a,...b]));
+    if(['mentor','carry'].includes(e.identityMode??''))for(const team of [a,b])score-=Math.abs(rating(team[0])-rating(team[1]))*.6;
+   }
+   const result={...balanceCost(gaps,0,mismatches,0,0,0,0,0,0,0,0,newbie),score};costCache.set(key,result);return result;
+  }
   let variety=0,mismatches=0,rematches=0,cohorts=0,partners=0,courtWaits=0,blocks=0,recent=0,newbie=0,together=0;const gaps:number[]=[];
   for(let i=0;i<list.length;i+=4){
    const a=list.slice(i,i+2),b=list.slice(i+2,i+4);
@@ -100,7 +116,7 @@ export function propose(s:State,e:Event,at:number,duration:number,seed:number){i
    const [a,b,c,d]=result.slice(offset,offset+4);let chosen=[...result],cost=penalty(chosen);
    for(const pair of [[a,c,b,d],[a,d,b,c]]){
     const next=[...result];next.splice(offset,4,...pair);const nextCost=penalty(next);
-    if(compareBalance(nextCost,cost)<0){chosen=next;cost=nextCost}
+    if(compare(nextCost,cost)<0){chosen=next;cost=nextCost}
    }
    result.splice(offset,4,...chosen.slice(offset,offset+4));
   }
@@ -116,7 +132,7 @@ export function propose(s:State,e:Event,at:number,duration:number,seed:number){i
    const teams=candidate.length/2,x=2*Math.floor(rand()*teams),y=2*Math.floor(rand()*teams);
    [candidate[x],candidate[x+1],candidate[y],candidate[y+1]]=[candidate[y],candidate[y+1],candidate[x],candidate[x+1]];
    if(candidate.some((id,index)=>!canUse(courts[Math.floor(index/4)].id,id)))continue;
-   const paired=pairCourts(candidate),cost=penalty(paired),comparison=compareBalance(cost,bestCost);
+   const paired=pairCourts(candidate),cost=penalty(paired),comparison=compare(cost,bestCost);
    if(comparison<0||(comparison===0&&rand()<.1)){best=paired;bestCost=cost}
    continue;
   }
@@ -128,7 +144,7 @@ export function propose(s:State,e:Event,at:number,duration:number,seed:number){i
   if(fixed&&candidate.slice(2,4).some(id=>arenaLosers.includes(id)))continue;
   // Reject venue violations before the more expensive pairing search.
   if(candidate.some((id,index)=>!canUse(courts[Math.floor(index/4)].id,id)))continue;
-  const paired=pairCourts(candidate),cost=penalty(paired),comparison=compareBalance(cost,bestCost);
+  const paired=pairCourts(candidate),cost=penalty(paired),comparison=compare(cost,bestCost);
   if(comparison<0||(comparison===0&&rand()<.1)){best=paired;bestCost=cost}
  }
  // Hidden pairing odds decide partners or opponents only once the courts are chosen, so who plays and who shares a
@@ -140,7 +156,7 @@ export function propose(s:State,e:Event,at:number,duration:number,seed:number){i
    // 锁组 and a placed 天机战帖 (both in `partner`) stay together: the draw only chooses among the splits keeping them.
    const four=best.slice(offset,offset+4);
    const options=oddsSplits(odds,four,draw,lockSplits(four,partner)).map(split=>{const next=[...best];next.splice(offset,4,...split.flat());return next});
-   const drawn=options.reduce((x,y)=>compareBalance(penalty(y),penalty(x))<0?y:x),was=penalty(best),now=penalty(drawn);
+   const drawn=options.reduce((x,y)=>compare(penalty(y),penalty(x))<0?y:x),was=penalty(best),now=penalty(drawn);
    // A rule at 0% or 100% always holds (hasMustWish, docs/PAIRING_ODDS.md). Any other draw, as in live play, never adds a
    // gender mismatch or a 实力碾压 the search had avoided.
    if(hasMustWish(odds,four)||now.mismatches<was.mismatches||now.mismatches===was.mismatches&&now.crush<=was.crush)best=drawn;

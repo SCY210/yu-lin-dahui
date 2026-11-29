@@ -40,3 +40,13 @@ export function genderMismatches(s:Pick<State,'players'>,a:string[],b:string[],r
  };
  return against(a,b)+against(b,a)+mixedAgainstWomen(a,b)+mixedAgainstWomen(b,a);
 }
+
+/** One-court planned schedules (docs/MATCH_GROUPING.md, 一片场的预排): the only gender rule there is that a pair of men
+ * never faces a pair of women, unless both women are at least `womenPairGapPoints` above both men. The club asked for
+ * this on 2026-11-29: with few players the other protections kept the same pairs together all evening. */
+export function menPairVsWomenPair(s:Pick<State,'players'>,a:string[],b:string[],rating:(id:string)=>number){
+ if(a.length!==2||b.length!==2)return 0;
+ const women=(team:string[])=>team.every(id=>isFemale(s,id)),men=(team:string[])=>team.every(id=>!isFemale(s,id));
+ const clash=(m:string[],w:string[])=>men(m)&&women(w)&&!w.every(x=>m.every(y=>rating(x)-rating(y)>=womenPairGapPoints));
+ return clash(a,b)||clash(b,a)?1:0;
+}
