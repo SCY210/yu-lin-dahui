@@ -24,7 +24,8 @@ try{
   assert.equal(meta.applicationName,'羽林大会');assert.equal(meta.title,'羽林大会');
   assert.deepEqual(meta.appleWebApp,{capable:true,title:'羽林大会',statusBarStyle:'default'});assert.equal(meta.other['apple-mobile-web-app-capable'],'yes');
  }
- fixture.cookie=undefined;let meta=await layout.generateMetadata();assert.equal(meta.manifest,brand.brandManifestUrl('classic'));
- fixture.cookie='https://attacker.invalid/icon.png';meta=await layout.generateMetadata();assert.equal(meta.manifest,brand.brandManifestUrl('classic'));
+ // A device that has not chosen gets 水墨江湖, the default since 2026-11-28.
+ fixture.cookie=undefined;let meta=await layout.generateMetadata();assert.equal(meta.manifest,brand.brandManifestUrl('wuxia'));
+ fixture.cookie='https://attacker.invalid/icon.png';meta=await layout.generateMetadata();assert.equal(meta.manifest,brand.brandManifestUrl('wuxia'));
  console.log('PASS installation metadata: actual server Apple/favicon/manifest match the selected theme before client hydration, same initial UI palette, invalid-cookie fallback, iPhone web-app name and full-screen tags');
 }finally{delete globalThis.__installTest}

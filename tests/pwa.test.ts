@@ -56,7 +56,7 @@ test('主题安装清单按设备偏好隔离，非法或相似Cookie回退清�
  }
  for(const cookie of ['', 'yulin_icon_theme=https://other.example/icon.png','yulin_icon_theme=__proto__','not_yulin_icon_theme=wuxia']){
   const manifest=await getManifest(new Request('https://club.example/manifest.webmanifest',{headers:{Cookie:cookie}})).json();
-  assert.deepEqual(manifest,brandManifest('classic'));
+  assert.deepEqual(manifest,brandManifest('wuxia'),'no or an unknown choice gets the default 水墨江湖');
  }
 });
 
