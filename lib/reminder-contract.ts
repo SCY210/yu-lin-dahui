@@ -73,7 +73,8 @@ export function remindersForChange(next:State,previous:State,actor:string,key:st
   const by=proxied.get(playerId);if(!by||by===accountId)return;
   const who=next.accounts.find(a=>a.id===by);return next.players.find(p=>p.id===who?.playerId)?.name??'道友';
  };
- for(const r of next.registrations){const e=next.events.find(e=>e.id===r.eventId);if(!e||e.deletedAt!==undefined||e.status==='cancelled')continue;const account=next.accounts.find(a=>a.playerId===r.playerId);if(!account)continue;const old=previous.registrations.find(x=>x.id===r.id);
+ // A draft activity is not shown to members yet, so signups made in it (预先接龙 included) notify nobody.
+ for(const r of next.registrations){const e=next.events.find(e=>e.id===r.eventId);if(!e||e.deletedAt!==undefined||e.status==='cancelled'||e.status==='draft')continue;const account=next.accounts.find(a=>a.playerId===r.playerId);if(!account)continue;const old=previous.registrations.find(x=>x.id===r.id);
   for(const slot of slots(r)){const prior=old?slots(old).find(x=>x.bookingId===slot.bookingId):undefined;if(prior?.status===slot.status&&prior.arrival===slot.arrival&&prior.departure===slot.departure)continue;if(!prior&&slot.status==='cancelled')continue;const court=next.bookings.find(b=>b.id===slot.bookingId)?.name??e.venue;const promoted=prior?.status==='waitlist'&&slot.status==='confirmed';
    const fresh=(!prior||prior.status==='cancelled')&&slot.status!=='cancelled',signer=fresh?proxySigner(r.playerId,account.id):undefined;
    if(signer){add(e,'registration',r.playerId+slot.bookingId,'传音符：道友代你接龙',`${signer} 代你接龙 · ${e.title} · ${court} · ${time.format(slot.arrival)}${slot.status==='waitlist'?' · 候补中，有空位会通知你':''}`,[account.id],'overview',{playerId:r.playerId,bookingId:slot.bookingId,status:slot.status});continue}

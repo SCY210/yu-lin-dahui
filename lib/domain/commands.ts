@@ -77,7 +77,7 @@ export function authorized(a: Account, action: string) { if (!['bonusSeen', 'gue
 const schemas = {
     grantPoints: pointGrantInput,
     profile: z.object({ name: text, playerId: pid.optional() }), friend: z.object({ name: text }),
-    event: z.object({ ranked:z.boolean().optional(), tournament:z.boolean().optional(), /** A competition's category (lib/domain/tournament.ts); open singles has none. */category:z.enum(['mens-singles','mens-doubles','mixed-doubles']).optional(), title: text.optional(), matchFormat:z.enum(['singles','doubles','practice']).default('doubles'), gamePoints:z.union([z.literal(15),z.literal(21)]).optional(), start: time, end: time, venue: text, address: z.string().max(300), capacity: z.number().int().min(1).max(500), practiceShuttleCents:cents.optional(), practiceBallCount:z.number().int().min(0).max(10000).optional(), signupDeadline: time.optional(), cancelDeadline: time, note: z.string().max(2000), status: z.enum(['draft', 'open']), bookings: z.array(z.object({ name: text, start: time, end: time, pricing: z.enum(['hourly', 'total']), cents, signupCapacity: z.number().int().min(1).max(500).optional(), advancedBy: pid.optional(), handovers: z.array(z.object({ at: time, advancedBy: pid.optional() })).min(1).max(20).optional() })).min(1).max(20), practiceBallBy: pid.optional() }),
+    event: z.object({ ranked:z.boolean().optional(), tournament:z.boolean().optional(), /** A competition's category (lib/domain/tournament.ts); open singles has none. */category:z.enum(['mens-singles','mens-doubles','mixed-doubles']).optional(), title: text.optional(), matchFormat:z.enum(['singles','doubles','practice']).default('doubles'), gamePoints:z.union([z.literal(15),z.literal(21)]).optional(), start: time, end: time, venue: text, address: z.string().max(300), capacity: z.number().int().min(1).max(500), practiceShuttleCents:cents.optional(), practiceBallCount:z.number().int().min(0).max(10000).optional(), signupDeadline: time.optional(), cancelDeadline: time, note: z.string().max(2000), status: z.enum(['draft', 'open']), bookings: z.array(z.object({ name: text, start: time, end: time, pricing: z.enum(['hourly', 'total']), cents, signupCapacity: z.number().int().min(1).max(500).optional(), advancedBy: pid.optional(), handovers: z.array(z.object({ at: time, advancedBy: pid.optional() })).min(1).max(20).optional() })).min(1).max(20), /** 预先接龙 (docs/court-signup.md): who each court row signs up for its time once the activity exists. */presign: z.array(z.object({ name: text, start: time, end: time, playerIds: z.array(pid).min(1).max(30) })).max(20).optional(), practiceBallBy: pid.optional() }),
     eventStatus: z.object({ eventId: pid, status: z.enum(['draft', 'open', 'locked', 'live', 'ended', 'cancelled']) }),
     deleteEvent: z.object({ eventId: pid, reason }), restoreEvent: z.object({ eventId: pid, reason }),
     eventRanking: z.object({eventId:pid,ranked:z.boolean(),expectedRanked:z.boolean()}),
@@ -208,7 +208,7 @@ export async function apply(s: State, a: Account, action: string, input: unknown
             if(p.ranked===true&&p.matchFormat==='practice')fail('练球活动不能开启积分赛');
             if(p.tournament&&p.matchFormat==='practice')fail('比赛只能选择单打或双打');
             if(p.matchFormat==='practice'&&!p.note.trim())fail('请填写本次具体练习内容');
-            const { bookings, practiceShuttleCents, practiceBallCount, practiceBallBy, tournament, category, ...details } = p;
+            const { bookings, presign, practiceShuttleCents, practiceBallCount, practiceBallBy, tournament, category, ...details } = p;
             const e: Event = { ...details, title:details.title??automaticEventTitle(p.start,p.matchFormat),automaticTitle:!details.title, signupDeadline: initialSignupDeadline(p.start, now), cancelDeadline: cancellationDeadline(p), id: id(), creatorId: a.id, ranked:p.matchFormat!=='practice'&&(p.ranked??canEnableEventRanking(s,a)), attendanceMode: 'automatic', courtMode: 'interval', ballMode: 'interval' };
             if(e.gamePoints!==15||tournament||isPractice(e))delete e.gamePoints;
             if(isPractice(e))e.practiceShuttleCents=practiceShuttleCents??200;
@@ -220,6 +220,17 @@ export async function apply(s: State, a: Account, action: string, input: unknown
             if(isPractice(e)&&(practiceBallCount??0)>0)s.costs.push({id:id(),eventId:e.id,type:'ball',name:'练球用球',pricing:'unit',cents:e.practiceShuttleCents!,tubeCount:1,used:practiceBallCount!,start:null,end:null,bearer:'members',advancedBy:practiceBallBy});
             for (const b of bookings)
                 s.bookings.push(tidyParts({ ...b, signupCapacity: b.signupCapacity ?? e.capacity, id: id(), eventId: e.id }));
+            // 预先接龙 (docs/court-signup.md): the creator signs these players up for each court row's own time, in order, as
+            // ordinary signups by the organiser (past the limit they wait); the activity is created only if all of them fit the rules.
+            if (presign?.length && tournament)
+                fail('比赛用整场报名，不能按场地预先接龙');
+            for (const row of presign ?? []) {
+                const b = s.bookings.find(x => x.eventId === e.id && x.name.trim() === row.name.trim() && x.start <= row.start && x.end >= row.end) ?? fail('预先接龙的场地时段不存在：' + row.name);
+                for (const playerId of [...new Set(row.playerIds)]) {
+                    try { await applyCourtSignup(s, a, 'courtRegister', { bookingId: b.id, playerId, arrival: row.start, departure: row.end, note: '' }, now); }
+                    catch (error) { fail('预先接龙 · ' + (s.players.find(x => x.id === playerId)?.name ?? '道友') + '：' + (error instanceof Error ? error.message.replace(/^\d{3}: /, '') : '无法接龙')); }
+                }
+            }
             break;
         }
         case 'eventStatus': {

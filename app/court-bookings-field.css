@@ -7,3 +7,10 @@
 .court-booking>button{justify-self:start}
 .court-bookings>button{justify-self:start}
 @media(max-width:600px){.court-booking-times{grid-template-columns:minmax(0,1fr)}}
+/* 预先接龙：已选的人按顺序排成小标签，下面一个选择框继续加人。 */
+.court-presign{display:grid;gap:6px;min-width:0}
+.court-presign>span{font-size:13px;color:var(--muted-foreground)}
+.court-presign-list{display:flex;flex-wrap:wrap;gap:6px}
+.court-presign-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 4px 3px 8px;border:1px solid var(--border);border-radius:999px;background:color-mix(in srgb,var(--primary) 7%,transparent);font-size:13px;line-height:1.4}
+.court-presign-chip>b{font-size:11px;font-weight:650;color:var(--muted-foreground)}
+.court-presign-chip>button{display:grid;place-items:center;width:22px;height:22px;min-height:0;padding:0;border:0;border-radius:50%;background:none;color:var(--muted-foreground)}

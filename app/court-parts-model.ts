@@ -5,7 +5,8 @@ import {madridEpoch} from '../lib/time-planning';
 export type CourtPart={start:string;advancedBy:string};
 /** One booked court of a new activity. `advancedBy` booked (and pays) the first part; each handover starts the part
  * booked by the next member. */
-export type CourtRow={name:string;start:string;end:string;advancedBy:string;handovers?:{at:string;advancedBy:string}[]};
+/** presign: players signed up for this court's time as the activity is created (预先接龙, docs/court-signup.md). */
+export type CourtRow={name:string;start:string;end:string;advancedBy:string;handovers?:{at:string;advancedBy:string}[];presign?:string[]};
 export const partEpoch=(v:string)=>{try{return madridEpoch(v)}catch{return NaN}};
 export const rowParts=(row:Pick<CourtRow,'start'|'advancedBy'|'handovers'>):CourtPart[]=>[{start:row.start,advancedBy:row.advancedBy},...(row.handovers??[]).map(h=>({start:h.at,advancedBy:h.advancedBy}))];
 export const fromParts=(parts:CourtPart[]):Pick<CourtRow,'advancedBy'|'handovers'>=>({advancedBy:parts[0]?.advancedBy??'',handovers:parts.slice(1).map(p=>({at:p.start,advancedBy:p.advancedBy}))});
