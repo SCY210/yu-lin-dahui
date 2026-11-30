@@ -53,7 +53,7 @@ try{
  assert.deepEqual((await api.load()).registrations,beforeDuplicate.registrations,'duplicate proxy requests cannot overwrite the original signup');
  assert.equal((await api.load()).players.length,4);assert.equal(database.sql.prepare('SELECT count FROM auth_rate_limits WHERE id=?').get(quotaId).count,1,'existing friend does not debit creation quota');
  assert.equal((await post(fresh('Fictional waiting guest'))).status,200);let loaded=await api.load();const waiting=loaded.players.find(p=>p.name==='Fictional waiting guest');assert.equal(loaded.registrations.find(r=>r.playerId===waiting.id).bookingSignups[0].status,'waitlist');
- const before=await api.load();assert.equal((await post({...fresh('Invalid interval'),arrival:start-1800000})).status,400);assert.equal((await post({...acceptedActivityNotice,mode:'existing',playerId:'p2',bookingId:'court',arrival:start,departure:end,note:''})).status,403);
+ const before=await api.load();assert.equal((await post({...fresh('Invalid interval'),arrival:start-1800000})).status,400);assert.equal((await post({bookingId:'court',playerId:'p2',reason:'Fictional foreign cancellation'},crypto.randomUUID(),{action:'courtCancel'})).status,403,'any member may sign up a fellow member (docs/court-signup.md), but only they and the organisers may cancel it');
  assert.deepEqual((await api.load()).players,before.players);assert.deepEqual((await api.load()).registrations,before.registrations);
  database.injectFailure(query=>/INSERT INTO registrations\(/i.test(query));
  const rollback=await post(fresh('Rollback guest'));assert.equal(rollback.status,503);database.injectFailure(null);

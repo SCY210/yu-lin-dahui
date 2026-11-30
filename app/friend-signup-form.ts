@@ -32,8 +32,8 @@ export function friendSignupForm(e:Event,data:Data,now:number,court?:Court,prefe
  if(['ended','cancelled'].includes(e.status)||(!manager&&(e.status!=='open'||signupClosed(e,now))))return null;
  const courts=data.bookings.filter(b=>b.eventId===e.id&&b.end>now).sort((a,b)=>a.start-b.start||a.name.localeCompare(b.name));
  const selected=court?courts.find(b=>b.id===court.id):courts[0];if(!selected)return null;
- // 羽林同门: formal members only, never guests. Organisers sign up any member; others only players they own.
- const members=data.players.filter(p=>p.enabled&&!isGuestView(p)&&p.id!==data.me.playerId&&(manager||p.ownerId===data.me.id));
+ // 羽林同门: formal members only, never guests. Every member can sign up any of them (docs/court-signup.md).
+ const members=data.players.filter(p=>p.enabled&&!isGuestView(p)&&p.id!==data.me.playerId);
  const admin=data.me.role==='admin',saved=savedFriends(e,data,admin);
  const values:Values={bookingId:selected.id,mode:preferExisting?(saved.length?'saved':members.length?'existing':'new'):'new',name:'',gender:'',guestLevel:String(defaultGuestLevel),saved:saved[0]?.value??'',playerId:members[0]?.id??'',arrival:'',departure:'',note:''};
  const fields:Field[]=[];

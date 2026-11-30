@@ -29,7 +29,11 @@ export async function applyCourtSignup(s: State, a: Account, action: string, inp
     // A tester cancelling a friend's duplicate signup from 临时来宾 acts as an organiser for it (docs/TESTER_MEMBER_MANAGEMENT.md).
     const manager = canManageEvent(a, e) || (action === 'courtCancel' && canManageMembers(a) && duplicateGuestSignup(s, e.id, player.id));
     if(player.guestEventId&&player.guestEventId!==e.id)fail('临时来宾只能参加原活动，请在本活动重新添加');
-    if (!manager && player.ownerId !== a.id)
+    // 羽林同门 (docs/court-signup.md): any member may newly sign up another formal member, one with an account of their
+    // own; changing or cancelling someone else's signup stays with that member, whoever registered them and the organisers.
+    const fellow = action === 'courtRegister' && player.id !== a.playerId && !player.guestEventId && s.accounts.some(x => x.playerId === player.id)
+        && !s.registrations.find(x => x.eventId === e.id && x.playerId === player.id)?.bookingSignups?.some(x => x.bookingId === b.id && x.status !== 'cancelled');
+    if (!manager && player.ownerId !== a.id && !fellow)
         fail('403: 只能管理自己及自己代报的朋友');
     if (['ended', 'cancelled'].includes(eventStatusAt(e,now)))
         fail('活动已结束');
