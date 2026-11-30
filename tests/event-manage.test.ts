@@ -93,3 +93,9 @@ test('宗主和副宗主的接龙时间条每 1 小时一档，活动创建者�
   assert.match(form.description!,new RegExp('按 '+step/hour+' 小时调整'));
  }
 });
+
+test('时间条两端的把手露在外面的半边也能拖',()=>{
+ const css=readFileSync(new URL('../app/booking-claims.css',import.meta.url),'utf8');
+ assert.match(css,/\.claim-range-track::after\{content:"";position:absolute;inset:0 -14px\}/,'the track reaches past both ends by at least half a grip (14px wide)');
+ assert.match(css,/\.claim-range-grip\{[^}]*width:14px;[^}]*pointer-events:none/);
+});
