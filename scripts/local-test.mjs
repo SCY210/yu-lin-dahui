@@ -156,12 +156,16 @@ export async function launch({noBrowser=false,smokeTest=false}={}) {
     let exited=false,serverError=null;
     const completion=new Promise(resolve=>{server.once('exit',code=>{exited=true;resolve(code)});server.once('error',error=>{serverError=error;exited=true;resolve(1)})});
     let ready=false;
-    for(let attempt=0;attempt<120&&!exited&&!stopping;attempt++){
+    // A first start after a dependency or build change re-optimizes dependencies; give it up to three minutes and
+    // say that it is still waiting, instead of giving up after one.
+    const waitStarted=Date.now();
+    for(let attempt=0;attempt<360&&!exited&&!stopping;attempt++){
       try{const response=await fetch(localTestOrigin+'/signin-with-chatgpt',{redirect:'manual',signal:AbortSignal.timeout(2000)});if(response.status===302){ready=true;break}}catch{}
+      if(attempt&&attempt%40===0)console.log(`Still waiting for the app to answer (${Math.round((Date.now()-waitStarted)/1000)} s)...`);
       await new Promise(resolve=>setTimeout(resolve,500));
     }
     if(stopping)return;
-    if(!ready)throw new Error(serverError?.message||'The app did not start. Check the messages above.');
+    if(!ready)throw new Error(serverError?.message||(exited?'The app stopped before it answered. Check the messages above.':'The app did not answer within three minutes. Check the messages above; if the last line is about optimizing dependencies, stop other local servers and start again.'));
     console.log('[4/4] Preparing the local administrator...');
     const summary={...await bootstrapClub(localTestOrigin),branch:configuration.branch};
     console.log('\nREADY: '+localTestOrigin+'\nBranch: '+configuration.branch+'\nSaved data: '+configuration.state+'\nKeep this window open. Press Ctrl+C to stop the server.\n');
