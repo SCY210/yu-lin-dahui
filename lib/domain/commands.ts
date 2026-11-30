@@ -81,7 +81,7 @@ const schemas = {
     eventStatus: z.object({ eventId: pid, status: z.enum(['draft', 'open', 'locked', 'live', 'ended', 'cancelled']) }),
     deleteEvent: z.object({ eventId: pid, reason }), restoreEvent: z.object({ eventId: pid, reason }),
     eventRanking: z.object({eventId:pid,ranked:z.boolean(),expectedRanked:z.boolean()}),
-    eventEdit: z.object({ eventId: pid, title: text.optional(), gamePoints:z.union([z.literal(15),z.literal(21)]).optional(), matchFormat:z.enum(['singles','doubles','practice']).optional(), practiceShuttleCents:cents.optional(), venue: text, address: z.string().max(300), capacity: z.number().int().min(1).max(500), signupDeadline: time.optional(), cancelDeadline: time, note: z.string().max(2000), reason }),
+    eventEdit: z.object({ eventId: pid, title: text.optional(), /** Go back to the automatic name (date and type). */autoTitle: z.boolean().optional(), gamePoints:z.union([z.literal(15),z.literal(21)]).optional(), matchFormat:z.enum(['singles','doubles','practice']).optional(), practiceShuttleCents:cents.optional(), venue: text, address: z.string().max(300), capacity: z.number().int().min(1).max(500), signupDeadline: time.optional(), cancelDeadline: time, note: z.string().max(2000), reason }),
     booking: z.object({ eventId: pid, name: text, start: time, end: time, pricing: z.enum(['hourly', 'total']), cents, signupCapacity: z.number().int().min(1).max(500).optional(), venue: text.optional(), address: z.string().max(300).optional(), advancedBy: pid.optional(), handovers: z.array(z.object({ at: time, advancedBy: pid.optional() })).max(20).optional(), reason }), bookingEdit: z.object({ bookingId: pid, name: text, start: time, end: time, pricing: z.enum(['hourly', 'total']), cents, signupCapacity: z.number().int().min(1).max(500).optional(), venue: text.optional(), address: z.string().max(300).optional(), advancedBy: pid.optional(), handovers: z.array(z.object({ at: time, advancedBy: pid.optional() })).max(20).optional(), reason }),
     register: z.object({ ...activityAcknowledgementInput, eventId: pid, playerId: pid, arrival: time, departure: time, note: z.string().max(500) }), cancel: z.object({ eventId: pid, playerId: pid, reason }),
     moveQueue: z.object({ eventId: pid, playerId: pid, beforePlayerId: pid, reason }),
@@ -271,7 +271,7 @@ export async function apply(s: State, a: Account, action: string, input: unknown
         }
         case 'eventEdit': {
             const p = command.payload;
-            const e = event(p.eventId);
+            const e = event(p.eventId), titleBefore = e.title;
             if(e.tournament&&p.matchFormat&&p.matchFormat!==eventFormat(e))fail('赛事类型创建后不能修改');
             if((p.matchFormat??eventFormat(e))==='practice'&&!p.note.trim())fail('请填写本次具体练习内容');
             if (p.capacity < s.registrations.filter(r => r.eventId === e.id && r.status === 'confirmed' && !r.bookingSignups).length)
@@ -287,7 +287,10 @@ export async function apply(s: State, a: Account, action: string, input: unknown
                 if(e.pointsPlan&&!e.pointsPlan.generatedAt&&e.pointsPlan.roundMinutes===before)e.pointsPlan.roundMinutes=defaultRoundMinutes(e);
             }
             if(isPractice(e))delete e.gamePoints;
-            Object.assign(e, { title: p.title??(e.automaticTitle?autoTitle(e):e.title), venue: p.venue, address: p.address, capacity: p.capacity, cancelDeadline: cancellationDeadline(e), note: p.note });
+            // A new name is kept from now on; autoTitle goes back to the name made from the date and type (活动管理, docs/EVENT_MANAGE.md).
+            const renamed = !p.autoTitle && p.title !== undefined && p.title !== titleBefore;
+            if (p.autoTitle) e.automaticTitle = true; else if (renamed) e.automaticTitle = false;
+            Object.assign(e, { title: renamed ? p.title : e.automaticTitle ? autoTitle(e) : e.title, venue: p.venue, address: p.address, capacity: p.capacity, cancelDeadline: cancellationDeadline(e), note: p.note });
             promote(s, e, now);
             break;
         }
