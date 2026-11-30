@@ -26,6 +26,10 @@ Stop the terminal before changing branches, then double-click **start-local-test
 
 Only one launcher instance runs per checkout. A second launch on the same branch opens the running environment. Port 5190 supports one checkout or worktree at a time on the same computer; an unrelated process using that port causes a clear error without modifying that process.
 
+## Start-up time
+
+The launcher waits up to three minutes for the application to answer and prints a line every 20 seconds while it waits; a first start after a dependency or build change re-optimizes dependencies and takes longer. The development server does not watch `.test-output`, `.sites-runtime`, `dist` or `.wrangler` (`vite.config.ts`). On 2026-11-30 it was watching 8,099 folders, mostly 200 temporary projects left in `.test-output` by `tests/local-test-launcher.test.ts`, and three starts in a row stopped answering during dependency scanning. The test now removes its temporary project, and the watcher count dropped to about 1,300.
+
 ## Verification
 
 For automated verification, `scripts/start-local-test.ps1 -NoBrowser -SmokeTest` prepares the environment, starts the real application, checks initialization, saves a branch-local summary, and stops its own server tree. Running it twice verifies migration and data reuse. Unit tests cover branch isolation, dependency mismatches, migration changes, administrator initialization, preservation of user-created records, and local login restrictions.
