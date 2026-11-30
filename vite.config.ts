@@ -64,9 +64,12 @@ export default defineConfig(async ({ command }) => {
         ? { host: "0.0.0.0", allowedHosts: ["terminal.local"] }
         : {}),
       ...(localTest ? { host: "127.0.0.1", port: 5190, strictPort: true } : {}),
-      ...(isCodexSeatbeltSandbox
-        ? { watch: { useFsEvents: false, usePolling: true } }
-        : {}),
+      // Test output, local test databases and build output are not source: watching them cost one watcher per
+      // folder (8,000+ once old test runs piled up) and slowed or stalled the local test server's start.
+      watch: {
+        ignored: ["**/.test-output/**", "**/.sites-runtime/**", "**/dist/**", "**/.wrangler/**"],
+        ...(isCodexSeatbeltSandbox ? { useFsEvents: false, usePolling: true } : {}),
+      },
     },
     plugins: [
       ...(localTest ? [localTestLogin(localTestOrigin)] : []),

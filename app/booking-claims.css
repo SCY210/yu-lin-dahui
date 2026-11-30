@@ -32,6 +32,9 @@
 .claim-range-pick>strong{font-size:34px;line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.01em}
 .claim-range-pick>span{font-size:14px;color:var(--muted-foreground)}
 .claim-range-track{position:relative;padding:8px 0;touch-action:pan-y;cursor:ew-resize;user-select:none;-webkit-user-select:none}
+/* The grips at either end stick out half their width past the bar; this transparent layer belongs to the track, so a
+ * finger on that outer half still grabs the grip (both the claim bar and the signup bar, app/signup-range.tsx). */
+.claim-range-track::after{content:"";position:absolute;inset:0 -14px}
 .claim-range-bar{position:relative;height:46px;border-radius:10px;overflow:hidden;background:color-mix(in srgb,var(--foreground) 7%,transparent)}
 .claim-range-taken{position:absolute;top:0;bottom:0;display:flex;align-items:flex-end;padding:0 6px 4px;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--muted-foreground) 22%,transparent) 0 5px,transparent 5px 10px);overflow:hidden}
 .claim-range-taken>small{font-size:11px;color:var(--muted-foreground);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

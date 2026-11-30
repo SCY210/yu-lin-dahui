@@ -42,7 +42,7 @@ export default function EventCourtSignup({e,ctx,rules}:any){
  });
  // A competition has one signup for the whole event; its courts are only managed here (app/tournament-signup.tsx).
  if(e.tournament)return <TournamentSignup e={e} ctx={ctx} rules={rules} courts={courts} editCourt={bookingForm} cancelCourt={cancelCourt} bookers={bookers}/>;
- // 接龙时间条 (app/signup-range.tsx): two hours a stop from the court's start; a signup saved at other times shows at
+ // 接龙时间条 (app/signup-range.tsx): two hours a stop from the court's start (one for 宗主 and 副宗主); a signup saved at other times shows at
  // the nearest stops and is saved there.
  const register=(b:CourtView,playerId=data.me.playerId)=>{
   type Slot={bookingId:string;status:string;arrival:number;departure:number;note?:string};

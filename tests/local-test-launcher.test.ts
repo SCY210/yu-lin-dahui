@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdirSync,mkdtempSync,readFileSync,writeFileSync} from 'node:fs';
+import {mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import {bootstrapClub,dependenciesMatch,prepareMigrations} from '../scripts/local-test.mjs';
@@ -38,9 +38,10 @@ test('missing or outdated required dependencies trigger installation while absen
  assert.equal(dependenciesMatch(lock,{...installed,packages:{'node_modules/required':{version:'1.2.3',integrity:'changed'}}}),false);
 });
 
-test('journaled migrations copy once in order and changed historical SQL is rejected without losing local files',()=>{
+test('journaled migrations copy once in order and changed historical SQL is rejected without losing local files',t=>{
  const output=path.join(process.cwd(),'.test-output');mkdirSync(output,{recursive:true});
- const project=mkdtempSync(path.join(output,'local-launcher-'));
+ // The temporary project is removed afterwards; earlier runs left one folder each, which the dev server then watched.
+ const project=mkdtempSync(path.join(output,'local-launcher-'));t.after(()=>rmSync(project,{recursive:true,force:true}));
  mkdirSync(path.join(project,'drizzle','meta'),{recursive:true});
  writeFileSync(path.join(project,'drizzle','meta','_journal.json'),JSON.stringify({entries:[{idx:1,tag:'0001_second'},{idx:0,tag:'0000_first'}]}));
  writeFileSync(path.join(project,'drizzle','0000_first.sql'),'CREATE TABLE fixture (id TEXT);');
