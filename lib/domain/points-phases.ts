@@ -12,7 +12,7 @@ export function pointsPhases(s:State,e:Event,start:number,end:number){
  const spans=regs.flatMap(r=>registrationSpans(s,e,r)),bookings=s.bookings.filter(b=>b.eventId===e.id);
  const cuts=[...new Set([start,end,...bookings.flatMap(b=>[b.start,b.end]),...spans.flatMap(a=>[a.start,a.end??e.end])])].filter(t=>t>=start&&t<=end).sort((a,b)=>a-b);
  return cuts.slice(0,-1).map((at,i)=>{
-  const until=cuts[i+1],courts=bookings.filter(b=>b.start<=at&&b.end>=until).filter((b,j,all)=>all.findIndex(x=>x.name===b.name&&(x.venue??e.venue)===(b.venue??e.venue))===j);
+  const until=cuts[i+1],courts=bookings.filter(b=>!b.extra&&b.start<=at&&b.end>=until).filter((b,j,all)=>all.findIndex(x=>x.name===b.name&&(x.venue??e.venue)===(b.venue??e.venue))===j);
   const players=[...new Set(courts.flatMap(b=>regs.filter(r=>bookingAllowsPlayer(s,e.id,b.id,r.playerId,at,until)).map(r=>r.playerId)))];
   const used=new Set<string>();let usedCourts=0;
   for(const b of courts){const pool=players.filter(id=>!used.has(id)&&bookingAllowsPlayer(s,e.id,b.id,id,at,until));if(pool.length<needed)continue;pool.slice(0,needed).forEach(id=>used.add(id));usedCourts++}

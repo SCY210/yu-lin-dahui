@@ -2,7 +2,7 @@ import type {Event,State} from './types';
 export type SchedulingMode='planned'|'round'|'live';
 export const schedulingLabels:Record<SchedulingMode,string>={planned:'预排赛程',round:'每轮打完再生成下一轮',live:'实时排场'};
 /** Physical courts of an activity: the same name at the same venue is one court. */
-export function eventCourtCount(s:Pick<State,'bookings'>,e:Event){return new Set(s.bookings.filter(b=>b.eventId===e.id).map(b=>(b.venue??e.venue)+'/'+b.name)).size}
+export function eventCourtCount(s:Pick<State,'bookings'>,e:Event){return new Set(s.bookings.filter(b=>b.eventId===e.id&&!b.extra).map(b=>(b.venue??e.venue)+'/'+b.name)).size}
 /** The way an activity is scheduled when the organiser has not chosen one (docs/SCHEDULING_MODES.md): live play on two
  * or more courts, the planned schedule on one (AGENTS.md C1). Old activities are inferred from their actual rounds. One-
  * round mode is retired for new choices; activities already using it keep it until they end. */

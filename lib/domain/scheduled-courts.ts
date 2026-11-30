@@ -85,7 +85,7 @@ export function scheduledCourtProgress(s:State,e:Event,now:number,explicit=false
   const until=Math.min(currentEnd,pointsWindow(e).end,e.end),duration=Math.min(roundMinutes(e),60,Math.floor((until-now)/60000));
   if(confirmedFuture&&!pending&&played&&duration>=5){
    const reserved=new Set(s.matches.filter(m=>m.end!==null&&m.end>now&&terminal(m)).map(court));
-   const free=[...bookings.values()].filter(b=>b.eventId===e.id&&b.start<=now&&b.end>=now+duration*60000&&!busyCourts.has(court({eventId:e.id,courtId:b.id}))&&!reserved.has(court({eventId:e.id,courtId:b.id})));
+   const free=[...bookings.values()].filter(b=>b.eventId===e.id&&!b.extra&&b.start<=now&&b.end>=now+duration*60000&&!busyCourts.has(court({eventId:e.id,courtId:b.id}))&&!reserved.has(court({eventId:e.id,courtId:b.id})));
    if(!free.length)return {ready,expired};
    const present=new Set(livePresentIds(s,e,now));
    const ids=readyIds(s,e.id,now,duration).filter(id=>present.has(id)),needed=courtPlayers(e);

@@ -10,3 +10,18 @@
 .wuxia-theme .ev-court-openings>span{background:#f1e7d5;border-color:#d6c3a3;border-radius:3px}
 .wuxia-theme .ev-court-openings.is-full{color:#8a4b32}
 @media(max-width:600px){.ev-court-openings{padding:9px 16px 11px}}
+
+/* 加位（docs/EXTRA_PLACES.md）：和「添加场地」并排的按钮，卡片用虚线边框表示它不是一块场。 */
+.ev-add-row{display:flex;gap:10px;margin:0 0 14px}
+.ev-add-row>.ev-add-court{margin:0;flex:1}
+.ev-court-card.is-extra{border-style:dashed}
+.ev-court-card.is-extra>header{background:linear-gradient(120deg,#fff8ee,#fff)}
+.ev-court-card .ev-extra-note{color:#8a6a3f}
+.wuxia-theme .ev-court-card.is-extra>header{background:none}
+@media(max-width:600px){.ev-add-row{flex-direction:column;gap:6px}}
+
+/* 表单里的多选名单（app/ui.tsx 的 checklist 字段）。 */
+.form-checklist{display:grid;gap:2px;max-height:min(46vh,360px);overflow:auto;margin:0;padding:8px 10px;border:1px solid var(--border,#e4deef);border-radius:12px}
+.form-checklist>legend{padding:0 4px;font-size:13px;font-weight:650}
+.app-dialog .form-checklist>label,.form-checklist>label{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:40px;padding:4px 2px;font-size:14px;line-height:1.45;cursor:pointer}
+.app-dialog .form-checklist>label>input,.form-checklist>label>input{flex-shrink:0;width:18px;height:18px;min-height:0;margin:0;padding:0}

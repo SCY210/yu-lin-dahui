@@ -16,7 +16,7 @@ export function applyBookingClaim(s:State,a:Account,action:string,input:unknown,
  if(action!=='bookingClaim')return false;
  const p=inputSchema.parse(input),actor=s.accounts.find(x=>x.id===a.id)??fail('403: 账号不可用');
  if(!s.players.some(x=>x.id===actor.playerId&&x.enabled))fail('403: 道友已停用');
- const b=s.bookings.find(x=>x.id===p.bookingId)??fail('场地不存在或已取消'),e=s.events.find(x=>x.id===b.eventId)??fail('活动不存在');
+ const b=s.bookings.find(x=>x.id===p.bookingId&&!x.extra)??fail('场地不存在或已取消'),e=s.events.find(x=>x.id===b.eventId)??fail('活动不存在');
  const manager=canManageEvent({id:actor.id,role:actor.role,isOwner:isClubOwner(s,actor)},e);
  if(e.deletedAt!==undefined||e.status==='cancelled'||e.status==='draft'&&!manager)fail('当前活动不能认领场地');
  if(p.correct&&!manager)fail('403: 只有组织者可以纠正约场人');

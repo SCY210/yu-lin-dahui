@@ -160,7 +160,7 @@ export async function applySocial(s: State, a: Account, action: string, input: u
                 fail('擂台按胜负换人，请先确认轮换搭档，再切换擂台玩法');
             if (s.matches.some(m => m.eventId === e.id && ['published', 'playing'].includes(m.status)))
                 fail('请先结束正在比赛的轮次或取消未开始轮次');
-            if (p.playMode === 'arena' && !s.bookings.some(b => b.id === p.arenaCourtId && b.eventId === e.id))
+            if (p.playMode === 'arena' && !s.bookings.some(b => b.id === p.arenaCourtId && b.eventId === e.id && !b.extra))
                 fail('请选择一块有效的擂台场地');
             e.playMode = p.playMode;
             e.identityMode = p.identityMode;

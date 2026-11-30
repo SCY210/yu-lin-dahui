@@ -32,5 +32,5 @@ export default function CourtOccupancy({e,bookings,registrations,name}:{e:Event;
  * creator and club owner (the server projects canViewCourtOccupancy). */
 export function SignupOccupancy({e,bookings,registrations,name}:{e:Event&{canViewCourtOccupancy?:boolean};bookings:Booking[];registrations:Registration[];name:(id:string)=>string}){
  if(e.canViewCourtOccupancy!==true)return null;
- return <CourtOccupancy e={e} bookings={bookings.filter(b=>b.eventId===e.id).sort((a,b)=>a.start-b.start||a.name.localeCompare(b.name))} registrations={registrations} name={name}/>;
+ return <CourtOccupancy e={e} bookings={bookings.filter(b=>b.eventId===e.id&&!b.extra).sort((a,b)=>a.start-b.start||a.name.localeCompare(b.name))} registrations={registrations} name={name}/>;
 }

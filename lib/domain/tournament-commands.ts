@@ -86,7 +86,7 @@ export function arrangeFixtures(s:State,e:Event,now:number){
  const index=new Map(t.teams.map((team,i)=>[team.id,i]));
  for(;;){
   const live=s.matches.filter(m=>m.status==='playing'),busyCourts=new Set(live.map(m=>m.courtId)),onCourt=new Set(live.flatMap(m=>[...m.a,...m.b]));
-  const booked=s.bookings.filter(b=>b.eventId===e.id&&b.start<=now&&b.end>now).sort((a,b)=>a.name.localeCompare(b.name,'zh'));
+  const booked=s.bookings.filter(b=>b.eventId===e.id&&!b.extra&&b.start<=now&&b.end>now).sort((a,b)=>a.name.localeCompare(b.name,'zh'));
   const court=booked.find(b=>!busyCourts.has(b.id));if(!court)break;
   const ready=t.fixtures.filter(f=>!f.matchId&&(f.stage==='knockout'||t.phase==='groups')).flatMap(f=>{const ids=players(f);return ids&&!ids.some(id=>onCourt.has(id))?[{f,ids}]:[]});
   if(!ready.length)break;

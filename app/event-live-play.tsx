@@ -32,7 +32,7 @@ export default function EventLivePlay({e,ctx}:{e:Event;ctx:any}){
  type Court=State['bookings'][number];
  const courtKey=(b?:Court)=>b?(b.venue??e.venue)+'/'+b.name:'';
  const courtOrder=(a:Court,b:Court)=>(a.venue??e.venue).localeCompare(b.venue??e.venue,'zh-CN')||a.name.localeCompare(b.name,'zh-CN',{numeric:true});
- const courts:Court[]=data.bookings.filter((b:Court)=>b.eventId===e.id&&b.start<=at&&b.end>at)
+ const courts:Court[]=data.bookings.filter((b:Court)=>b.eventId===e.id&&!b.extra&&b.start<=at&&b.end>at)
   .filter((b:Court,i:number,all:Court[])=>all.findIndex(c=>courtKey(c)===courtKey(b))===i).sort(courtOrder);
  const matchCourt=(m:Match)=>data.bookings.find((b:Court)=>b.id===m.courtId);
  const waitingCourts:State['bookings']=playerId?[]:courts.filter((booking:State['bookings'][number])=>!current.some(match=>{const court=data.bookings.find((item:State['bookings'][number])=>item.id===match.courtId);return court?.name===booking.name&&(court.venue??e.venue)===(booking.venue??e.venue)}));

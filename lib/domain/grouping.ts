@@ -31,7 +31,7 @@ type TurnDebt={deficit:number;wait:number;streak:number};
  * not fall back to list order, where the same groups keep coming back (one court with 8 players formed two fixed
  * groups of four). Someone may then wait two rounds while another plays two in a row, but game counts stay equal. */
 function sameTurn(incoming:TurnDebt,replaced:TurnDebt,tiredIn:boolean,tiredOut:boolean){return tiredIn===tiredOut&&Math.abs(incoming.deficit-replaced.deficit)<1e-6&&Math.abs(incoming.wait-replaced.wait)<=1&&incoming.streak<=Math.max(1,replaced.streak)}
-export function propose(s:State,e:Event,at:number,duration:number,seed:number){if(isPractice(e))fail('练球活动不生成比赛或积分');if(eventFormat(e)==='singles')return proposeSingles(s,e,at,duration,seed);const eligible=readyIds(s,e.id,at,duration);const bookings=s.bookings.filter(b=>b.eventId===e.id&&b.start<=at&&b.end>=at+duration*60000&&!s.matches.some(m=>m.courtId===b.id&&m.status==='playing'));let courts=bookings.filter((b,i,arr)=>arr.findIndex(x=>x.name===b.name&&(x.venue??e.venue)===(b.venue??e.venue))===i);const arenaName=s.bookings.find(x=>x.id===e.arenaCourtId)?.name;const arenaCourt=courts.find(b=>b.name===arenaName);if(e.playMode==='arena'&&arenaCourt)courts=[arenaCourt,...courts.filter(b=>b.name!==arenaName)];if(eligible.length<4)fail('目前可上场人数不足4人，无法生成双打');if(!courts.length)fail('预计比赛时段内没有完整可用的场地');
+export function propose(s:State,e:Event,at:number,duration:number,seed:number){if(isPractice(e))fail('练球活动不生成比赛或积分');if(eventFormat(e)==='singles')return proposeSingles(s,e,at,duration,seed);const eligible=readyIds(s,e.id,at,duration);const bookings=s.bookings.filter(b=>b.eventId===e.id&&!b.extra&&b.start<=at&&b.end>=at+duration*60000&&!s.matches.some(m=>m.courtId===b.id&&m.status==='playing'));let courts=bookings.filter((b,i,arr)=>arr.findIndex(x=>x.name===b.name&&(x.venue??e.venue)===(b.venue??e.venue))===i);const arenaName=s.bookings.find(x=>x.id===e.arenaCourtId)?.name;const arenaCourt=courts.find(b=>b.name===arenaName);if(e.playMode==='arena'&&arenaCourt)courts=[arenaCourt,...courts.filter(b=>b.name!==arenaName)];if(eligible.length<4)fail('目前可上场人数不足4人，无法生成双打');if(!courts.length)fail('预计比赛时段内没有完整可用的场地');
  const allowed=new Map(courts.map(b=>[b.id,new Set(eligible.filter(id=>bookingAllowsPlayer(s,e.id,b.id,id,at,at+duration*60000)))]));
  const canUse=(courtId:string,id:string)=>allowed.get(courtId)?.has(id)??false;
  const prior=s.rounds.filter(r=>r.eventId===e.id&&['published','playing','complete'].includes(r.status));
@@ -159,7 +159,7 @@ if(event&&ids.some(id=>matchingStopped(event,id)))fail('分组包含已选择不
 function proposeSingles(s:State,e:Event,at:number,duration:number,seed:number){
  const eligible=readyIds(s,e.id,at,duration),end=at+duration*60000;
  if(eligible.length<2)fail('目前可上场人数不足2人，无法生成单打');
- const bookings=s.bookings.filter(b=>b.eventId===e.id&&b.start<=at&&b.end>=end&&!s.matches.some(m=>m.courtId===b.id&&m.status==='playing'))
+ const bookings=s.bookings.filter(b=>b.eventId===e.id&&!b.extra&&b.start<=at&&b.end>=end&&!s.matches.some(m=>m.courtId===b.id&&m.status==='playing'))
   .filter((b,i,all)=>all.findIndex(x=>x.name===b.name&&(x.venue??e.venue)===(b.venue??e.venue))===i);
  if(!bookings.length)fail('预计比赛时段内没有完整可用的场地');
  const prior=s.rounds.filter(r=>r.eventId===e.id&&['published','playing','complete'].includes(r.status));

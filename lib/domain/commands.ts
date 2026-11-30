@@ -38,6 +38,7 @@ import { z } from 'zod';
 import { pointGrantInput } from './point-grants';
 import { upgradeActivitySignups } from './event-merge';
 import { applyCourtSignup } from './court-commands';
+import { applyExtraPlaces, isCourt } from './extra-places';
 import {duplicateSignupMessage,hasSignupOverlap} from './signup-conflicts';
 import { bookingRows, bookingOccupancy, promoteBooking, promoteLegacy } from './booking-signups';
 import { bookingParts, continuesCourt, retimeBooking, setBookingParts, setPartAdvancer, syncBookingClaims } from './booking-advancers';
@@ -134,6 +135,8 @@ export async function apply(s: State, a: Account, action: string, input: unknown
     if (await applyLivePlay(s, a, action, input, now))
         return null;
     if (await applyFriendSignup(s, a, action, input, now))
+        return null;
+    if (await applyExtraPlaces(s, a, action, input, now))
         return null;
     if (await applyCourtSignup(s, a, action, input, now))
         return null;
@@ -313,7 +316,7 @@ export async function apply(s: State, a: Account, action: string, input: unknown
         }
         case 'bookingEdit': {
             const p = command.payload;
-            const b = s.bookings.find(x => x.id === p.bookingId) ?? fail('场地预约不存在');
+            const b = s.bookings.find(x => x.id === p.bookingId && isCourt(x)) ?? fail(s.bookings.some(x => x.id === p.bookingId) ? '加位请用加位设置修改' : '场地预约不存在');
             const e = event(b.eventId);
             if (p.end <= p.start)
                 fail('结束必须晚于开始');
@@ -723,7 +726,7 @@ export async function apply(s: State, a: Account, action: string, input: unknown
         }
         case 'bookingBearer': {
             const p = command.payload;
-            const b = s.bookings.find(x => x.id === p.bookingId) ?? fail('场地预约不存在');
+            const b = s.bookings.find(x => x.id === p.bookingId && isCourt(x)) ?? fail('场地预约不存在');
             b.bearer = p.bearer;
             break;
         }

@@ -21,7 +21,9 @@ export type Event={/** Points to win a game (lib/domain/game-points.ts); unset m
 /** A handover without `advancedBy` starts a part nobody has claimed yet (待认领, docs/BOOKING_CLAIMS.md). */
 export type Handover={at:number;advancedBy?:string};
 export type BookingClaim={start:number;end:number;playerId:string;at:number};
-export type Booking={advancedBy?:string;handovers?:Handover[];claims?:BookingClaim[];id:string;eventId:string;name:string;start:number;end:number;pricing:'hourly'|'total';cents:number;bearer?:'members'|'subsidy';signupCapacity?:number;venue?:string;address?:string};
+export type Booking={/** 加位 (docs/EXTRA_PLACES.md): extra signup places for a time window, not a court of its own. Its players join the
+ * rotation on the real courts of the same venue then and share their fees; it costs nothing, is never a match court,
+ * claimed or counted as a court. */extra?:true;advancedBy?:string;handovers?:Handover[];claims?:BookingClaim[];id:string;eventId:string;name:string;start:number;end:number;pricing:'hourly'|'total';cents:number;bearer?:'members'|'subsidy';signupCapacity?:number;venue?:string;address?:string};
 export type BookingSignup={bookingId:string;status:'confirmed'|'waitlist'|'cancelled';sequence:number;arrival:number;departure:number;note:string;cancelRequested:boolean;registeredAt:number;joinedAsWaitlist:boolean;promotedAt?:number};
 export type AccountNoticeReceipt={id:string;accountId:string;playerId:string;version:string;contentHash:string;contentSnapshot:string;acceptedAt:number;method:'explicit-account-confirmation'};
 export type ActivityAcknowledgement={id:string;eventId:string;bookingId?:string;playerId:string;version:string;at:number;actorId:string;kind:'self'|'proxy'};

@@ -114,7 +114,7 @@ export function fillLiveCourts(s:State,e:Event,now:number,next:{courtId?:string;
  // courts that have already had a game.
  const target=next?.courtId?physical(s,e,next.courtId):null,manual=!!next;
  const present=livePresentIds(s,e,now),busy=new Set(s.matches.filter(playing).flatMap(m=>[...m.a,...m.b]));
- const courts=s.bookings.filter(b=>b.eventId===e.id&&b.start<=at&&b.end>at)
+ const courts=s.bookings.filter(b=>b.eventId===e.id&&!b.extra&&b.start<=at&&b.end>at)
   .sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
  const handled=new Set<string>();
  // 锁组 (lib/domain/locked-pairs.ts): fair turns first; two locked players who are both free and due play together, as
