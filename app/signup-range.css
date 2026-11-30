@@ -1,0 +1,9 @@
+/* 接龙时间条 (app/signup-range.tsx)：沿用约场认领的时间条，已满的时段是斜纹，选中已满时段时改成琥珀色提示候补。 */
+.signup-range{display:grid;gap:2px;min-width:0}
+.signup-range .claim-range-pick>strong{font-size:30px}
+.signup-range .claim-range-track.is-fixed{cursor:default}
+.signup-range .signup-range-full{justify-content:center;align-items:center;padding:0 12px}
+.signup-range .claim-range-chosen.is-waiting{background:color-mix(in srgb,#c7801a 22%,transparent);box-shadow:inset 0 0 0 2px #c7801a}
+.signup-range .claim-range-ticks{margin:0}
+.signup-range-note{margin:4px 0 0;font-size:12px;line-height:1.6;color:var(--muted-foreground)}
+.signup-range-note.warning{color:color-mix(in srgb,#c7801a 80%,var(--foreground))}
