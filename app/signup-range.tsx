@@ -9,7 +9,7 @@ const hoursText=(h:number)=>(Number.isInteger(h)?h:h.toFixed(1))+' 小时';
 
 /** 接龙时间条 (docs/court-signup.md), drawn like the claim dialog's bar (app/booking-claims.tsx ClaimRange): the chosen
  * time in large type, the whole court below it with the chosen part between two grips. Dragging anywhere moves the
- * nearest end to a stop two hours apart from the court's start (the court's end is always a stop); a tap moves it there.
+ * nearest end to a stop one step apart from the court's start (two hours, one for the owner and admins) (the court's end is always a stop); a tap moves it there.
  * Full stretches are hatched; choosing one warns that the signup will wait. */
 export default function SignupRange({spec,arrival,departure,label,onChange}:{spec:RangeSpec;arrival?:number|string|null;departure?:number|string|null;label:string;onChange:(arrival:number,departure:number)=>void}){
  const cuts=rangeCuts(spec),last=cuts.length-1,[a,z]=snapRange(spec,arrival,departure),start=cuts[a],end=cuts[z];
@@ -34,6 +34,6 @@ export default function SignupRange({spec,arrival,departure,label,onChange}:{spe
    {([0,1] as const).map(edge=><input key={edge} type="range" className="claim-range-handle" min={0} max={last} step={1} value={edge?z:a} aria-label={label+(edge?' 结束':' 开始')} aria-valuetext={hm(cuts[edge?z:a])} onChange={ev=>setEdge(edge,Number(ev.target.value))}/>)}
   </div>
   <div className="claim-range-ticks" aria-hidden="true">{cuts.map(t=><span key={t} style={{left:pct(t)+'%'}}>{hm(t)}</span>)}</div>
-  <p className={clash?'warning signup-range-note':'signup-range-note'}>{clash?'选中的时间里有已满的时段，接龙会进入候补。':last>1?'左右拖动两端选择参加时间，每次调整 2 小时。':'本场不超过 2 小时，整段参加。'}</p>
+  <p className={clash?'warning signup-range-note':'signup-range-note'}>{clash?'选中的时间里有已满的时段，接龙会进入候补。':last>1?`左右拖动两端选择参加时间，每次调整 ${hoursText(spec.step/3600000)}。`:`本场不超过 ${hoursText(spec.step/3600000)}，整段参加。`}</p>
  </div>;
 }

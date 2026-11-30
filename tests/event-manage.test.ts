@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {apply} from '../lib/domain/commands';
 import {automaticEventTitle} from '../lib/domain/match-format';
 import {emptyState,type Account,type Event} from '../lib/domain/types';
-import {fullStretches,rangeCuts,signupRangeSpec,snapRange,snappedTimes,SIGNUP_STEP} from '../app/signup-range-model';
+import {fullStretches,rangeCuts,signupRangeSpec,signupStep,snapRange,snappedTimes,SIGNUP_STEP} from '../app/signup-range-model';
 import {friendSignupForm} from '../app/friend-signup-form';
 
 // 活动管理 (docs/EVENT_MANAGE.md) and the 2-hour signup slider (docs/court-signup.md). Fictional data only.
@@ -70,4 +70,26 @@ test('管理是弹窗：加场地、加位都在里面，接龙页不再单独�
  assert.doesNotMatch(signup,/ev-add-row|添加场地 \/ 时段|开启加位/);
  for(const label of ['添加场地 / 时段','开启加位','编辑活动信息','删除活动','活动状态','EventRankingToggle'])assert.ok(manage.includes(label),label);
  assert.match(signup,/type:'signup-range'/);assert.doesNotMatch(signup,/halfTimed\('arrival'/);
+});
+
+test('宗主和副宗主的接龙时间条每 1 小时一档，活动创建者和其他道友仍是 2 小时',()=>{
+ const {s,e}=fixture(),b=s.bookings[0] as never;
+ const as=(me:Record<string,unknown>)=>({...s,me:{id:'x',playerId:'p1',email:'',...me}}) as never;
+ assert.equal(signupStep({role:'admin',isOwner:false}),hour,'副宗主');
+ assert.equal(signupStep({role:'member',isOwner:true}),hour,'宗主');
+ assert.equal(signupStep({role:'member',isOwner:false}),2*hour,'道友和活动创建者');
+ assert.equal(signupStep(),2*hour);
+ const spec=signupRangeSpec(e,as({role:'admin',isOwner:false}),b);
+ assert.equal(spec.step,hour);
+ assert.deepEqual(rangeCuts(spec),[0,1,2,3,4].map(h=>start+h*hour));
+ assert.deepEqual(snappedTimes(spec,start+hour,start+3*hour),{arrival:start+hour,departure:start+3*hour},'odd hours stay');
+ assert.equal(signupRangeSpec(e,as({role:'member',isOwner:true}),b).step,hour);
+ assert.equal(signupRangeSpec(e,as({role:'member',isOwner:false}),b).step,2*hour);
+ // 代朋友接龙 follows the same step.
+ const data=(role:'admin'|'member')=>({me:{id:'creator',playerId:'p0',role,email:'',isOwner:false},players:s.players,bookings:s.bookings,registrations:s.registrations}) as never;
+ for(const [role,step] of [['admin',hour],['member',2*hour]] as const){
+  const form=friendSignupForm(e,data(role),start-86400000,s.bookings[0] as never)!;
+  assert.equal(form.fields.find(f=>f.key==='arrival')!.range!(form.values)!.step,step);
+  assert.match(form.description!,new RegExp('按 '+step/hour+' 小时调整'));
+ }
 });
