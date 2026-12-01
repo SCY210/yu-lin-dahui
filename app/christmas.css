@@ -51,10 +51,10 @@ html.xmas .date-box{position:relative;overflow:visible}
 html.xmas .date-box::after{content:'';position:absolute;left:-11px;top:-11px;width:34px;height:23px;background:url('/festive/holly.svg') center/contain no-repeat;transform:rotate(-18deg);filter:drop-shadow(0 1px 1px #0000004d);pointer-events:none}
 
 /* Every activity card in December is wrapped as a present: a satin ribbon over its top edge, gold-edged, and a bow
-   in the middle of it with its tails falling onto the card. */
+   near its right end with its tails falling onto the card (moved off the middle on 2026-12-01 at the owner's request). */
 html.xmas .event-card{position:relative;overflow:visible}
 html.xmas .event-card::before{content:'';position:absolute;left:-1px;right:-1px;top:-1px;height:8px;border-radius:5px 5px 0 0;background:linear-gradient(#e9cf86,#e9cf86 1px,#c9443a 1px,#a22a21 55%,#7d1c16 calc(100% - 1px),#c8a456 calc(100% - 1px));box-shadow:0 1px 2px #4a0d0933;pointer-events:none}
-html.xmas .event-card::after{content:'';position:absolute;left:50%;top:-17px;width:48px;height:38px;margin-left:-24px;background:url('/festive/bow.svg') center/contain no-repeat;filter:drop-shadow(0 2px 2px #3a0a0759);pointer-events:none}
+html.xmas .event-card::after{content:'';position:absolute;right:18px;top:-17px;width:48px;height:38px;background:url('/festive/bow.svg') center/contain no-repeat;filter:drop-shadow(0 2px 2px #3a0a0759);pointer-events:none}
 html.xmas .event-card>:first-child{margin-top:4px}
 
 /* A tap scatters snowflakes instead of golden sparks (app/spirit-touch.tsx). */
