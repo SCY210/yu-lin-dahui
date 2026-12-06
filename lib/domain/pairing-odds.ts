@@ -2,6 +2,8 @@ import {z} from 'zod';
 import {parseDomainCommand} from './command-contract';
 import {isClubOwner} from './ownership';
 import {fail,type Account,type State} from './types';
+import {guestHostPlayerId,guestIds,guestLevelAt} from './guests';
+import {NEWBIE_BELOW} from './match-balance';
 
 /** Hidden pairing odds for one future activity, set by the owner and administrators (docs/PAIRING_ODDS.md).
  * defaults: when one of `players` and one of `targets` share a court, they are partners with `percent` chance.
@@ -67,18 +69,44 @@ export function courtWishes(odds:PairingOdds|undefined,four:string[]){
 export const mustPercent=(percent:number)=>percent===0||percent===100;
 export function hasMustWish(odds:PairingOdds|undefined,four:string[]){return courtWishes(odds,four).some(w=>mustPercent(w.percent))}
 
+/** 萌新来宾和带他来的人 (owner's request, 2026-12-06; no page describes it, docs/PAIRING_ODDS.md): a guest whose chosen
+ * level is 炼气 · 萌新 should not end up as a stranger's partner when the newbies present cannot fill a doubles game of
+ * their own. So when fewer than three of the others present are newbies (guests at 萌新, members below 850, 练气), and
+ * the guest's host is present too, the pair gets an extra 20% chance to be partners whenever they share a court. A
+ * drawn chance holds even when the game becomes lopsided; only gender protection still comes first (owner's choice). */
+export const NEWBIE_GUEST_HOST_PERCENT=20;
+export function newbieGuestHostPairs(s:Pick<State,'players'|'accounts'>,present:readonly string[],rating:(id:string)=>number,at:number){
+ const guests=guestIds(s),players=new Map(s.players.map(p=>[p.id,p]));
+ const newbie=(id:string)=>guests.has(id)?guestLevelAt(players.get(id)??{},at)<NEWBIE_BELOW:rating(id)<NEWBIE_BELOW;
+ const pairs:[string,string][]=[];
+ for(const id of present){
+  if(!guests.has(id)||!newbie(id))continue;
+  const host=guestHostPlayerId(s,id);if(!host||host===id||!present.includes(host))continue;
+  if(present.filter(other=>other!==id&&newbie(other)).length<3)pairs.push([id,host]);
+ }
+ return pairs;
+}
+
 /** The ways these four may split into two teams once the odds are drawn: each rule in turn keeps the splits where the
  * two are partners (with its chance) or opponents, unless no split is left. With no rule all three splits remain;
- * `start` narrows them first (the splits that keep 锁组 or a 天机战帖 together), so those always win. */
-export function oddsSplits(odds:PairingOdds|undefined,four:string[],rand:()=>number,start?:string[][][]){
+ * `start` narrows them first (the splits that keep 锁组 or a 天机战帖 together), so those always win. Then each pair of
+ * `together` (newbieGuestHostPairs) in these four, unless a rule above already covers them, is kept together with an
+ * extra 20% chance; otherwise the splits stay as they are. */
+export function oddsSplits(odds:PairingOdds|undefined,four:string[],rand:()=>number,start?:string[][][]){return oddsDraw(odds,four,rand,start).splits}
+/** oddsSplits, and whether a 萌新来宾 pair was drawn together: that split then only has to keep gender protection. */
+export function oddsDraw(odds:PairingOdds|undefined,four:string[],rand:()=>number,start?:string[][][],together:readonly (readonly [string,string])[]=[]){
  const [a,b,c,d]=four;
  let splits=start??[[[a,b],[c,d]],[[a,c],[b,d]],[[a,d],[b,c]]];
- for(const w of courtWishes(odds,four)){
-  const together=rand()*100<w.percent;
-  const next=splits.filter(split=>split.some(team=>team.includes(w.x)&&team.includes(w.y))===together);
-  if(next.length)splits=next;
+ const wishes=courtWishes(odds,four),key=(x:string,y:string)=>x<y?x+'|'+y:y+'|'+x,ruled=new Set(wishes.map(w=>key(w.x,w.y)));
+ let boosted=false;
+ const keep=(x:string,y:string,partners:boolean)=>{const next=splits.filter(split=>split.some(team=>team.includes(x)&&team.includes(y))===partners);if(next.length)splits=next};
+ for(const w of wishes)keep(w.x,w.y,rand()*100<w.percent);
+ for(const [x,y] of together){
+  if(!four.includes(x)||!four.includes(y)||ruled.has(key(x,y)))continue;
+  if(rand()*100>=NEWBIE_GUEST_HOST_PERCENT)continue;
+  const before=splits;keep(x,y,true);if(splits!==before)boosted=true;
  }
- return splits;
+ return {splits,boosted};
 }
 
 /** A random stream for the draws, apart from the seeded lineup search so that search is unchanged. */
