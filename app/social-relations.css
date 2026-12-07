@@ -1,0 +1,57 @@
+/* 搭档与交手: four colored tags, then two ranked lists with a win-rate bar on every row. */
+.sr{display:grid;gap:18px;min-width:0}
+.sr{--sr-best:#3f7a5e;--sr-worst:#6b6f8a;--sr-dominates:#a8792a;--sr-nemesis:#a33a2e;--sr-track:color-mix(in srgb,var(--muted-foreground) 16%,transparent)}
+.sr-tags{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sr-tag{--sr-tone:var(--sr-best);position:relative;display:flex;flex-direction:column;gap:6px;min-width:0;padding:12px 14px 12px;border:1px solid var(--border);border-top:3px solid var(--sr-tone);border-radius:12px;background:linear-gradient(180deg,color-mix(in srgb,var(--sr-tone) 9%,var(--card)) 0,var(--card) 70%);overflow:hidden}
+.sr-worst{--sr-tone:var(--sr-worst)}.sr-dominates{--sr-tone:var(--sr-dominates)}.sr-nemesis{--sr-tone:var(--sr-nemesis)}
+.sr-tag-title{display:flex;align-items:center;gap:6px;min-height:34px;padding-right:42px;font-size:13px;font-weight:600;letter-spacing:.04em;color:var(--sr-tone)}
+.sr-tag-who{display:flex;align-items:center;gap:10px;min-width:0;min-height:40px;padding:0;border:0;background:none;color:var(--foreground);text-align:left;font:inherit}
+button.sr-tag-who{cursor:pointer}
+.sr-tag-who strong{min-width:0;font-size:19px;line-height:1.25;overflow-wrap:anywhere}
+/* The face sits in the tag's top corner so the name has the whole width. */
+.sr-tag .avatar.sr-face{position:absolute;top:11px;right:11px;width:36px;height:36px}
+.sr-tag-empty{font-size:19px;line-height:40px;color:var(--muted-foreground);font-weight:500}
+.sr-tag small{font-size:13px;color:var(--muted-foreground)}
+.sr-tag small b{font-size:15px;color:var(--sr-tone)}
+.sr-meter{display:block;height:6px;border-radius:99px;background:var(--sr-track);overflow:hidden}
+.sr-meter>i{display:block;width:var(--sr-rate,0%);height:100%;border-radius:inherit;background:var(--sr-tone,var(--primary))}
+.avatar.sr-face{flex:0 0 auto;width:40px;height:40px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px var(--card),0 0 0 3px color-mix(in srgb,var(--sr-tone,var(--primary)) 45%,transparent)}
+.sr-list{min-width:0;padding:6px 14px 8px;border:1px solid var(--border);border-radius:12px;background:var(--card)}
+/* 搭档默契 / 对位交手: one list at a time keeps the section short. */
+.sr-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:8px 0 4px;padding:3px;border-radius:10px;background:color-mix(in srgb,var(--muted-foreground) 10%,transparent)}
+.sr-switch>button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--muted-foreground);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.sr-switch>button>span{font-size:12px;font-weight:500;opacity:.8}
+.sr-switch>button.active{background:var(--card);color:var(--foreground);box-shadow:0 1px 3px #0000001f}
+.sr-switch>button:focus-visible{outline:3px solid #a897e9;outline-offset:1px}
+.sr-list-note{margin:6px 2px 2px;font-size:12px;color:var(--muted-foreground)}
+.sr-list ol{list-style:none;margin:0;padding:0}
+.sr-row{--sr-tone:var(--sr-dominates);display:flex;align-items:center;gap:10px;padding:4px 0;border-bottom:1px solid color-mix(in srgb,var(--border) 70%,transparent)}
+.sr-list>ol>.sr-row:last-child,.sr-more ol>.sr-row:last-child{border-bottom:0}
+.sr-row-who{display:flex;align-items:center;gap:10px;flex:1 1 auto;min-width:0;min-height:44px;padding:0;border:0;background:none;color:var(--foreground);text-align:left;font:inherit}
+button.sr-row-who{cursor:pointer}
+.sr-row-name{display:flex;flex-direction:column;gap:0;min-width:0;line-height:1.3}
+.sr-row-name strong{font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.sr-row-name small{font-size:12px;color:var(--muted-foreground)}
+.sr-row .avatar.sr-face{width:32px;height:32px}
+.sr-row-rate{flex:0 0 64px;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.sr-row-rate b{font-size:15px;font-variant-numeric:tabular-nums;color:var(--foreground)}
+.sr-row-rate .sr-meter{width:100%}
+.sr-revenge{flex:0 0 auto;min-height:32px;min-width:0;padding:6px 10px;font-size:13px;white-space:nowrap}
+.sr-tag-who:focus-visible,.sr-row-who:focus-visible,.sr-more>summary:focus-visible{outline:3px solid #a897e9;outline-offset:3px;border-radius:8px}
+.sr-more{margin-top:2px;border-top:1px dashed var(--border)}
+.sr-more>summary{min-height:44px;display:flex;align-items:center;font-size:14px;color:var(--muted-foreground);cursor:pointer}
+.sr-more[open]>summary{margin-bottom:2px}
+.sr-more .sr-row{opacity:.85}
+/* Win rate colors the row bar: green at 60% and up, red below 40%. */
+.sr-row.sr-good{--sr-tone:var(--sr-best)}.sr-row.sr-bad{--sr-tone:var(--sr-nemesis)}
+@media(max-width:600px){.sr-tags{gap:9px}.sr-tag{padding:10px 10px 10px}.sr-tag-who strong,.sr-tag-empty{font-size:17px}.sr-tag .avatar.sr-face{top:9px;right:9px;width:32px;height:32px}.avatar.sr-face{width:34px;height:34px}.sr-list{padding:4px 10px 6px}.sr-row{gap:8px}.sr-row-rate{flex-basis:52px}.sr-revenge{padding:6px 8px}}
+@media(max-width:600px){.wuxia-theme .sr-tag-who strong{letter-spacing:0}}
+/* 水墨江湖: square seals and paper, like the rest of the ink-wash theme. */
+.wuxia-theme .sr{--sr-best:#3d7a62;--sr-worst:#66705f;--sr-dominates:#a8792a;--sr-nemesis:#8d3429}
+.wuxia-theme .sr-tag,.wuxia-theme .sr-list{border-radius:4px;border-color:#d2c3a5}
+.wuxia-theme .sr-tag{background:linear-gradient(180deg,color-mix(in srgb,var(--sr-tone) 10%,#f6efdf) 0,#f8f3e7 75%)}
+.wuxia-theme .sr-tag-who strong,.wuxia-theme .sr-tag-empty,.wuxia-theme .sr-switch>button{font-family:'Songti SC','SimSun',serif;letter-spacing:.04em}
+.wuxia-theme .sr-tag-who strong{color:#4f3d27}
+.wuxia-theme .avatar.sr-face{border-radius:3px}
+.wuxia-theme .sr-switch,.wuxia-theme .sr-switch>button{border-radius:3px}.wuxia-theme .sr-switch>button.active{background:#fbf8f0;color:#4f3d27}
+.wuxia-theme .sr-list{background:#fbf8f0}
