@@ -8,6 +8,7 @@ import {choice,fmt,type Field} from './form-fields';
 import Disclosure from './disclosure';
 import GiftArt from './gift-art';
 import StorageRing from './storage-ring';
+import FrameBox from './frame-box';
 import {productGiftPoints} from '../lib/domain/bond-tiers';
 import {defaultHornSpecs,formatHornSpecs,hornDuration,hornTextMax,parseHornSpecs} from '../lib/domain/horn';
 import {showError} from './error-dialog';
@@ -126,6 +127,7 @@ export default function TreasureShop({data,open,busy=false,name}:Props){
  return <div className="treasure-shop">
   <header className="ts-header"><h1>羽林宝阁</h1><div className="ts-wallet" aria-label={'我的羽币余额 '+count(shop.balance)} title="羽币来自活动奖励或宗主发放，用于兑换礼品；不影响排行积分与修为。"><Coins size={18} aria-hidden="true"/><strong>{count(shop.balance)}</strong><span>羽币</span></div></header>
   <RewardRules policy={shop.rewardPolicy} pendingCorrection={shop.pendingCorrection} streak={shop.streakReward} onEditStreak={shop.streakReward.canEdit?editStreak:undefined}/>
+  <FrameBox data={data} open={open} busy={busy}/>
   <div className="ts-catalog-heading"><h2><ShoppingBag size={20}/>兑换好物</h2><span>{catalog.length} 件商品</span></div>
   <div className="ts-filters" role="group" aria-label="商品类型">{([['all','全部'],['gift','道缘礼物'],['horn','传音喇叭'],['physical','实物礼品'],['digital','虚拟礼品']] as const).map(([key,label])=><button type="button" key={key} aria-pressed={filter===key} onClick={()=>setFilter(key)}>{label}</button>)}</div>
   {catalog.length?<div className="ts-products">{catalog.map(product=><ProductCard key={product.id} product={product} busy={busy} onOpen={()=>setSelectedId(product.id)}/>)}</div>:<div className="ts-empty"><Gift size={34} strokeWidth={1.25}/><strong>{products.some(p=>p.active)?'这一类还没有礼品':'好物正在准备中'}</strong><p>{owner?'添加商品、设置价格和库存，即可开放兑换。':'等宗主上架好物，再来看看吧。'}</p>{owner&&<button type="button" className="secondary" disabled={busy} onClick={()=>editProduct()}><Plus size={17}/>添加商品</button>}</div>}

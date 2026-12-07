@@ -4,6 +4,7 @@ import {isGuest} from './guests';
 import {parseDomainCommand} from './command-contract';
 import {attendanceStreakCoins,attendanceStreakLength,pendingAutomaticCorrection} from './automatic-coins';
 import {treasureBalance,appendTreasureLedger} from './treasure-ledger';
+import {frameBoxPrice} from './avatar-frames';
 import {giftMessageInput,giftParties,productGiftPoints} from './bonds';
 import {hornDuration,hornEnd,hornSpecsInput,hornStartingPrice,hornTextInput,sortHornSpecs,treasureHornRemove,treasureHornRemoveInput,treasureHornUse,treasureHornUseInput} from './horn';
 export {treasureBalance} from './treasure-ledger';
@@ -125,5 +126,5 @@ export function treasureShopView(s:State,a:Account){
  const ring=storageRing(s,a.playerId);
  const policy=s.settings.automaticCoins,rewardPolicy=policy?{version:policy.version,activatedAt:policy.activatedAt}:null;
  const streakReward={coins:attendanceStreakCoins(s),length:attendanceStreakLength,canEdit:isClubOwner(s,a)||a.role==='admin'};
- return {giftRecipients,ring,products:s.treasureProducts.filter(p=>isOwner||p.active),balance:treasureBalance(s,a.playerId),pendingCorrection:pendingAutomaticCorrection(s,a.playerId),rewardPolicy,streakReward,ledger,orders,wallets:isOwner?s.accounts.filter(a=>s.players.some(p=>p.id===a.playerId&&p.enabled&&!isGuest(s,p.id))).map(a=>({playerId:a.playerId,balance:treasureBalance(s,a.playerId),pendingCorrection:pendingAutomaticCorrection(s,a.playerId)})):[]};
+ return {frameBox:{price:frameBoxPrice},giftRecipients,ring,products:s.treasureProducts.filter(p=>isOwner||p.active),balance:treasureBalance(s,a.playerId),pendingCorrection:pendingAutomaticCorrection(s,a.playerId),rewardPolicy,streakReward,ledger,orders,wallets:isOwner?s.accounts.filter(a=>s.players.some(p=>p.id===a.playerId&&p.enabled&&!isGuest(s,p.id))).map(a=>({playerId:a.playerId,balance:treasureBalance(s,a.playerId),pendingCorrection:pendingAutomaticCorrection(s,a.playerId)})):[]};
 }

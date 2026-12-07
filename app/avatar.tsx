@@ -3,9 +3,11 @@ import {useRef,useState,type CSSProperties} from 'react';
 import {seasonPointsPolicy,type WinningStreaks} from '../lib/domain/season-points';
 import {useVisibleAvatarMotion} from '../lib/client/visible-avatar-motion';
 import {photoUrl} from '../lib/photo-url';
+import {FramedAvatar} from './avatar-frame';
+import {frameName,wornFrame} from '../lib/domain/avatar-frame-catalog';
 import './avatar-fire.css';
-type AvatarPlayer={name?:string;avatarId?:string;winningStreak?:WinningStreaks;losingStreak?:WinningStreaks};
-function AvatarImage({p,size='',eager=false}:{p?:AvatarPlayer;size?:string;eager?:boolean}){
+type AvatarPlayer={name?:string;avatarId?:string;avatarFrame?:string;avatarFrames?:{id:string}[];winningStreak?:WinningStreaks;losingStreak?:WinningStreaks};
+export function AvatarImage({p,size='',eager=false}:{p?:AvatarPlayer;size?:string;eager?:boolean}){
  const [failedId,setFailedId]=useState<string|null>(null);
  const name=p?.name??'球友',avatarId=p?.avatarId;
  const custom=!!avatarId&&avatarId!==failedId;
@@ -109,7 +111,9 @@ function StormArt({tier}:{tier:number}){
  </>;
 }
 
-export function Avatar({p,size='',eager=false}:{p?:AvatarPlayer;size?:string;eager?:boolean}){
+/** `frame` shows the member's worn 头像框 (lib/domain/avatar-frames.ts). Only the large spots ask for it (my page, the
+ * profile, the podium): a long list full of animated frames would be heavy on phones. A streak sign wins while it lasts. */
+export function Avatar({p,size='',eager=false,frame=false}:{p?:AvatarPlayer;size?:string;eager?:boolean;frame?:boolean}){
  const streak=p?.winningStreak,wins=streak?Math.max(streak.singles,streak.doubles):0,onFire=wins>=seasonPointsPolicy.streak.start;
  const lost=p?.losingStreak,losses=lost?Math.max(lost.singles,lost.doubles):0,stormy=!onFire&&losses>=losingTiers[0].losses;
  const ref=useRef<HTMLSpanElement>(null),moving=useVisibleAvatarMotion(ref,onFire||stormy);
@@ -125,6 +129,8 @@ export function Avatar({p,size='',eager=false}:{p?:AvatarPlayer;size?:string;eag
    <span className="avatar-fire-seal" aria-hidden="true"><span className="af-seal-word">{loss.seal(losses)}</span></span>
   </span>;
  }
+ const worn=frame&&!onFire&&!stormy?wornFrame(p):undefined;
+ if(worn)return <FramedAvatar frame={worn} size={size} title={frameName(worn)}><AvatarImage p={p} size="yf-avatar" eager={eager}/></FramedAvatar>;
  const img=<AvatarImage p={onFire?{...p,name:(p?.name??'球友')+' · '+label}:p} size={onFire?'avatar-fire-image':size} eager={eager}/>;
  if(!onFire||!info)return img;
  return <span ref={ref} className={'avatar avatar-fire-shell '+size} title={label} data-moving={moving?'true':'false'} data-tier={tier}>

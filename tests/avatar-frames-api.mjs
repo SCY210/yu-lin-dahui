@@ -1,0 +1,51 @@
+// Real handlers and transactional SQLite with fictional accounts only; no live requests.
+import assert from 'node:assert/strict';
+import {AsyncLocalStorage} from 'node:async_hooks';
+import {build} from 'esbuild';
+import {mkdirSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {sqliteD1} from './helpers/sqlite-d1.mjs';
+import {seedAccountNoticeFixture} from './helpers/account-notice.mjs';
+
+mkdirSync('.test-output',{recursive:true});
+const fixture=globalThis.__avatarFramesApi={env:{},identity:new AsyncLocalStorage()};
+await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {treasureBalance,treasureGrant} from './lib/domain/treasure-shop';export {frameBoxPrice,avatarFrames} from './lib/domain/avatar-frames';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';`,resolveDir:process.cwd(),loader:'ts'},outfile:'.test-output/avatar-frames-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-avatar-frames',setup(b){
+ b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'avatar-frames'}));
+ b.onResolve({filter:/(?:^|\/)auth$/},()=>({path:'auth',namespace:'avatar-frames'}));
+ b.onLoad({filter:/.*/,namespace:'avatar-frames'},a=>({loader:'js',contents:a.path==='env'?'export const env=globalThis.__avatarFramesApi.env;':'export const getAppUser=async()=>globalThis.__avatarFramesApi.identity.getStore()??null;export const passwordEnabled=async()=>true;'}));
+}}]});
+const db=sqliteD1();fixture.env.DB=db.db;
+const api=await import(pathToFileURL(resolve('.test-output/avatar-frames-api.mjs')).href);
+const originalNow=Date.now;Date.now=()=>api.coinEpoch;
+const identity=id=>({userId:id,method:'password',displayName:'Fictional '+id});
+const origin='https://club.example';
+const get=async id=>fixture.identity.run(identity(id),()=>api.GET(new Request(origin+'/api/club')));
+const post=async(id,action,payload,requestId=crypto.randomUUID(),revision)=>{
+ revision??=(await api.load()).revision;
+ return fixture.identity.run(identity(id),()=>api.POST(new Request(origin+'/api/club',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({action,payload,requestId,revision,actor:id})})));
+};
+try{
+ const s=api.coinFixture(),price=api.frameBoxPrice;
+ api.treasureGrant(s,s.accounts[0],{playerId:'p1',amount:price*2,reason:'Fictional grant',requestId:crypto.randomUUID()},api.coinEpoch);
+ await seedAccountNoticeFixture(s);await api.save(s,'fictional-seed',api.emptyState());
+ // A draw takes its replay key from the write envelope and does not need the latest revision, like a shop purchase.
+ const requestId=crypto.randomUUID(),stale=(await api.load()).revision-1;
+ let r=await post('member1','frameDraw',{expectedPrice:price},requestId,stale);assert.equal(r.status,200,await r.clone().text());
+ let stored=await api.load(),p=stored.players.find(p=>p.id==='p1');
+ assert.equal(p.avatarFrames.length,1);assert.equal(p.avatarFrame,p.avatarFrames[0].id);assert.equal(api.treasureBalance(stored,'p1'),price);
+ r=await post('member1','frameDraw',{expectedPrice:price},requestId);assert.equal(r.status,200);
+ stored=await api.load();assert.equal(stored.players.find(p=>p.id==='p1').avatarFrames.length,1,'A resent draw is not charged twice');assert.equal(api.treasureBalance(stored,'p1'),price);
+ r=await post('member2','frameDraw',{expectedPrice:price});assert.notEqual(r.status,200,'No coins, no draw');
+ r=await post('member1','frameDraw',{expectedPrice:price});assert.equal(r.status,200);
+ stored=await api.load();p=stored.players.find(p=>p.id==='p1');assert.equal(new Set(p.avatarFrames.map(f=>f.id)).size,2);assert.equal(api.treasureBalance(stored,'p1'),0);
+ r=await post('member1','frameEquip',{frameId:null});assert.equal(r.status,200);assert.equal((await api.load()).players.find(p=>p.id==='p1').avatarFrame,undefined);
+ const other=api.avatarFrames.find(f=>!p.avatarFrames.some(o=>o.id===f.id)).id;
+ r=await post('member1','frameEquip',{frameId:other});assert.notEqual(r.status,200,'Only owned frames can be worn');
+ r=await post('member1','frameEquip',{frameId:p.avatarFrames[0].id});assert.equal(r.status,200);
+ // Other members see the worn frame and the collection, but never the replay keys.
+ const view=await (await get('member2')).json(),seen=view.players.find(x=>x.id==='p1');
+ assert.equal(seen.avatarFrame,p.avatarFrames[0].id);assert.equal(seen.avatarFrames.length,2);assert.ok(seen.avatarFrames.every(f=>!Object.hasOwn(f,'requestId')));
+ assert.equal(view.treasureShop.frameBox.price,price);
+ console.log('PASS avatar frames API: envelope replay key, stale-revision draw, no double charge, no duplicate frames, funds guard, owned-only wearing, take off, and public projection without replay keys');
+}finally{db.close();Date.now=originalNow;delete globalThis.__avatarFramesApi}

@@ -1,0 +1,27 @@
+/* 头像框盲盒 (app/frame-box.tsx). Frames overhang the avatar by 20%, so every stage leaves that much room. */
+.fb{margin:0 0 26px;min-width:0}
+.fb-hero{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:18px 20px;border-radius:16px;border:1px solid color-mix(in srgb,#c9a24e 55%,var(--ts-border,#e3e6f0));background:radial-gradient(120% 140% at 0% 0%,#fff6dc 0%,transparent 55%),linear-gradient(135deg,color-mix(in srgb,#f4e3b5 30%,var(--ts-card,#fff)),var(--ts-card,#fff))}
+.fb-hero-text{flex:1 1 260px;min-width:0}
+.fb-hero h2{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:19px;color:#7a5617}
+.fb-hero p{margin:0;font-size:13px;line-height:1.7;color:var(--ts-muted,#69708a)}
+.fb-hero .fb-progress{margin-top:6px;color:var(--ts-ink,#20243b)}.fb-progress strong{font-size:17px;color:#a8741a}
+.fb-draw{min-height:46px;padding:0 20px;font-size:15px;gap:7px;background:linear-gradient(135deg,#d9a73d,#a8741a);border-color:#a8741a;color:#fffaf0;box-shadow:0 6px 18px #a8741a40}
+.fb-draw:disabled{background:var(--ts-border,#e3e6f0);color:var(--ts-muted,#69708a);box-shadow:none;border-color:transparent}
+.fb-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+.fb-card{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:14px 12px;border:1px solid var(--ts-border,#e3e6f0);border-radius:14px;background:var(--ts-card,#fff);text-align:center}
+.fb-card strong{font-size:15px}
+.fb-card p{margin:0;font-size:12px;line-height:1.6;color:var(--ts-muted,#69708a);flex:1}
+.fb-worn{border-color:#c9a24e;box-shadow:0 0 0 1px #c9a24e66}
+.fb-stage{display:grid;place-items:center;width:100%;padding:24px 0 22px}
+span.avatar.fb-face{width:76px;height:76px}
+.fb-locked{font-size:12px;color:#a8741a;padding:6px 0}
+.fb-wear{min-height:36px;padding:6px 14px;font-size:13px}
+.fb-reveal{text-align:center}
+.fb-reveal-stage{position:relative;display:grid;place-items:center;padding:52px 0 44px;overflow:hidden}
+span.avatar.fb-reveal-face{width:132px;height:132px}
+.fb-burst{position:absolute;inset:0;margin:auto;width:260px;height:260px;border-radius:50%;background:repeating-conic-gradient(from 0deg,#ffd77a55 0deg 9deg,transparent 9deg 22deg);mask:radial-gradient(circle,#000 30%,transparent 70%);animation:fb-spin 14s linear infinite;pointer-events:none}
+.fb-reveal-count{margin:0 0 12px;font-size:13px;color:var(--ts-muted,#69708a)}
+@keyframes fb-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.fb-burst{animation:none}}
+@media(max-width:700px){.fb-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.fb-hero{padding:16px}.fb-draw{width:100%;justify-content:center}span.avatar.fb-face{width:64px;height:64px}.fb-stage{padding:20px 0 18px}}
+.wuxia-theme .fb-hero h2{color:#7c5a31}

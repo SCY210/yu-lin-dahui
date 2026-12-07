@@ -22,7 +22,7 @@ const hands:Record<string,string> = {right:'右手', left:'左手', both:'双手
 const preferences:Record<string,string> = {doubles:'双打', singles:'单打', mixed:'混双', all:'都可以'};
 const optional = (key:string, label:string) => ({...text(key, label), optional:true});
 
-function ProfileAvatar({p}:Pick<ComponentProps<typeof Avatar>,'p'>) {return <Avatar p={p} size="pp-avatar" eager/>;}
+function ProfileAvatar({p}:Pick<ComponentProps<typeof Avatar>,'p'>) {return <Avatar p={p} size="pp-avatar" eager frame/>;}
 
 function Fact({label, value, warn}: {label:string; value:unknown; warn?:string}) {
   const filled = value !== null && value !== undefined && String(value).trim() !== '';
