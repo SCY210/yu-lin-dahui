@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState,type Match,type Event} from '../lib/domain/types';
-import {playerStats,annual,funnyStats,arenaStatus,winner} from '../lib/domain/social';
+import {playerStats,annual,funnyStats,arenaStatus,winner,regularCount} from '../lib/domain/social';
 import {teamRealmLabel} from '../lib/domain/realm-rating';
 import {apply} from '../lib/domain/commands';
 import {propose} from '../lib/domain/grouping';
@@ -89,3 +89,25 @@ test('让分建议须确认；确认的让分局计排行榜积分但保留Elo�
 test('接龙上限由创建者填写并独立保存，排场不覆盖人数上限',async()=>{const {s}=fixture();s.events=[];s.bookings=[];const payload={title:'创建者的球局',start,end:start+3600000,venue:'虚构球馆',address:'',capacity:2,signupDeadline:start,cancelDeadline:start,note:'',status:'open',bookings:[{advancedBy:'A',name:'场地',start,end:start+3600000,pricing:'total',cents:0}]};await apply(s,s.accounts[0],'event',payload,start);assert.equal(s.events[0].capacity,2);assert.equal(s.events[0].creatorId,s.accounts[0].id);const e=s.events[0];rotationPlan(s,e,start);assert.equal(e.capacity,2)});
 test('擂台仅固定一片场，其他场地正常轮转，败者不立即回擂台',()=>{const {s,e}=fixture(16);e.playMode='arena';e.arenaCourtId='c0';const m=match('arena');m.playMode='arena';s.matches.push(m);const next=propose(s,e,start+3600000,20,7);assert.equal(next.courts.length,3);assert.deepEqual(next.courts[0].a,['A','B']);assert.ok(next.courts[0].b.every(id=>!['C','D'].includes(id)));const ids=next.courts.flatMap(c=>[...c.a,...c.b]);assert.equal(new Set(ids).size,12);assert.equal(next.rest.length,4)});
 test('King个人得分来自每局实际得分，轮转只接受一局制',async()=>{const {s,e}=fixture(4);e.playMode='koc';const m=match('koc');m.playMode='koc';s.matches.push(m);const {courtLeaderboard}=await import('../lib/domain/social');assert.equal(courtLeaderboard(s,e.id).find(r=>r.playerId==='A')?.points,21);s.rounds.push({id:'r',eventId:e.id,start,duration:20,status:'complete',eligible:['A','B','C','D'],rest:[],seed:1});await assert.rejects(()=>apply(s,s.accounts[0],'score',{matchId:m.id,a:21,b:19,games:[{a:21,b:19},{a:21,b:19}],end:start+3600000,reason:'不能固定搭档打多局'},e.end),/一局制/)});
+test('搭档与交手标签只从最常一起打的人里选，偶尔来几次的球友不上标签',()=>{
+ const {s}=fixture(15);let t=start,n=0;
+ const play=(a:string[],b:string[],win:boolean,times:number)=>{for(let i=0;i<times;i++){t+=60000;s.matches.push(match('m'+(++n),a,b,win,t))}};
+ // A plays often with B–F (B the most), and once came on court three times with K, winning all three.
+ play(['A','B'],['G','H'],true,6);play(['A','B'],['G','H'],false,4);play(['A','C'],['G','H'],true,5);play(['A','C'],['G','H'],false,4);
+ play(['A','D'],['I','J'],false,6);play(['A','E'],['I','J'],true,4);play(['A','E'],['I','J'],false,3);play(['A','F'],['M','N'],true,4);play(['A','F'],['M','N'],false,3);
+ play(['A','K'],['L','O'],true,3);
+ const a=playerStats(s,'A');
+ assert.equal(a.partners.find(r=>r.playerId==='K')?.rate,1,'K is a perfect but rare partner');
+ assert.equal(a.regularPartners,5);assert.deepEqual(a.partners.slice(0,5).map(r=>r.playerId).sort(),['B','C','D','E','F']);
+ assert.equal(a.bestPartner?.playerId,'B','best among the regulars, not the rare 3–0');
+ assert.equal(a.worstPartner?.playerId,'D');
+ // L (3 games, lost all to A) is not among the 6 most frequent opponents, so it cannot be 你最克谁.
+ assert.ok(a.regularOpponents>=6&&!a.opponents.slice(0,a.regularOpponents).some(r=>r.playerId==='L'));
+ assert.notEqual(a.dominates?.playerId,'L');
+});
+test('常搭档人数：前几位之外，和最后一位局数相同的也算',()=>{
+ const rows=(...games:number[])=>games.map(g=>({games:g}));
+ assert.equal(regularCount(rows(9,8,7,6,5,5,5,2),5),7);
+ assert.equal(regularCount(rows(4,3),5),2,'fewer people than the limit: all of them');
+ assert.equal(regularCount([],5),0);
+});
