@@ -16,7 +16,7 @@ import {isClubOwner} from './ownership';
 import {canEnableEventRanking} from './event-ranking';
 import {decorateMatch} from './play';
 import {markRanked} from './all-ranked';
-import {eventPairingOdds,hasMustWish,oddsRandom,oddsSplits} from './pairing-odds';
+import {eventPairingOdds,hasMustWish,newbieGuestHostPairs,oddsDraw,oddsRandom} from './pairing-odds';
 import {eventFormat,courtPlayers,isPractice} from './match-format';
 import {fail,month,type State,type Event,type Account,type Match,type LivePlay} from './types';
 
@@ -273,13 +273,14 @@ export function fillLiveCourts(s:State,e:Event,now:number,next:{courtId?:string;
     // Breaking the block never adds a gender mismatch or a 实力碾压: then the block stays.
     if(!best||best.cost.mismatches>chosen.cost.mismatches||best.cost.mismatches===chosen.cost.mismatches&&best.cost.crush>chosen.cost.crush)break;chosen=best;
    }
-   const odds=eventFormat(e)==='doubles'?eventPairingOdds(s,e.id):undefined;
-   if(odds){
+   // 萌新来宾 and their host get an extra chance to be partners when few newbies are present (newbieGuestHostPairs).
+   const odds=eventFormat(e)==='doubles'?eventPairingOdds(s,e.id):undefined,together=eventFormat(e)==='doubles'?newbieGuestHostPairs(s,present,rating,now):[];
+   if(odds||together.length){
     // 锁组 in these four are kept: the draw only chooses among the splits that keep them together.
-    const four=[...chosen.a,...chosen.b],drawn=pair(s,e,four,history,rating,female,oddsSplits(odds,four,oddsRandom(Math.floor(now/1000)+started.length*7919+[...court.id].reduce((n,c)=>n*31+c.charCodeAt(0)|0,0)),lockSplits(four,locks)));
+    const four=[...chosen.a,...chosen.b],draw=oddsDraw(odds,four,oddsRandom(Math.floor(now/1000)+started.length*7919+[...court.id].reduce((n,c)=>n*31+c.charCodeAt(0)|0,0)),lockSplits(four,locks),together),drawn=pair(s,e,four,history,rating,female,draw.splits);
     // A rule at 0% or 100% always holds (hasMustWish). Any other draw respects protection, balance, doubles category
-    // and rotation, and gives way when it would make them worse.
-    if(hasMustWish(odds,four)||compareLiveDoublesPriority(drawn.cost,chosen.cost)<=0)chosen=drawn;
+    // and rotation, and gives way when it would make them worse. A drawn 萌新来宾 pair only keeps gender protection.
+    if(hasMustWish(odds,four)||draw.boosted&&drawn.cost.mismatches<=chosen.cost.mismatches||compareLiveDoublesPriority(drawn.cost,chosen.cost)<=0)chosen=drawn;
    }
    teams={a:chosen.a,b:chosen.b};
   }

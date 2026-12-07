@@ -11,7 +11,7 @@ import {bookingAllowsPlayer} from './booking-signups';
 import {attendanceForEvent,usesAutomaticAttendance} from './attendance';
 import {fail,type State,type Event,type Match} from './types';
 import {eventFormat,teamSize,isPractice} from './match-format';
-import {eventPairingOdds,hasMustWish,oddsRandom,oddsSplits} from './pairing-odds';
+import {eventPairingOdds,hasMustWish,newbieGuestHostPairs,oddsDraw,oddsRandom} from './pairing-odds';
 export function readyIds(s:State,eventId:string,at:number,duration=0){const e=s.events.find(e=>e.id===eventId);if(!e)return [];const automatic=usesAutomaticAttendance(e);return [...new Set(attendanceForEvent(s,e).filter(a=>a.start<=at&&(automatic?(a.end??e.end)>at&&(a.end??e.end)>=at+duration*60000:a.end===null)&&a.state==='ready').map(a=>a.playerId))].filter(id=>!awaitingArrival(e,id)&&!e.noShowHold?.includes(id)&&!matchingStopped(e,id)&&(!automatic||s.registrations.some(r=>r.eventId===eventId&&r.playerId===id&&r.status==='confirmed'))&&s.players.some(p=>p.id===id&&p.enabled)&&!s.matches.some(m=>m.status==='playing'&&[...m.a,...m.b].includes(id)))}
 /** A player may play at most this many rounds of an activity in a row (docs/MATCH_GROUPING.md). */
 export const maxConsecutiveRounds=3;
@@ -149,17 +149,18 @@ export function propose(s:State,e:Event,at:number,duration:number,seed:number){i
  }
  // Hidden pairing odds decide partners or opponents only once the courts are chosen, so who plays and who shares a
  // court stay as fair turns and balance made them (lib/domain/pairing-odds.ts).
- const odds=eventPairingOdds(s,e.id);
- if(odds){
+ // 萌新来宾 and their host get an extra chance to be partners when few newbies are here this round (newbieGuestHostPairs).
+ const odds=eventPairingOdds(s,e.id),together=newbieGuestHostPairs(s,eligible,rating,at);
+ if(odds||together.length){
   const draw=oddsRandom(seed);
   for(let offset=fixed?4:0;offset<best.length;offset+=4){
    // 锁组 and a placed 天机战帖 (both in `partner`) stay together: the draw only chooses among the splits keeping them.
    const four=best.slice(offset,offset+4);
-   const options=oddsSplits(odds,four,draw,lockSplits(four,partner)).map(split=>{const next=[...best];next.splice(offset,4,...split.flat());return next});
+   const {splits,boosted}=oddsDraw(odds,four,draw,lockSplits(four,partner),together),options=splits.map(split=>{const next=[...best];next.splice(offset,4,...split.flat());return next});
    const drawn=options.reduce((x,y)=>compare(penalty(y),penalty(x))<0?y:x),was=penalty(best),now=penalty(drawn);
    // A rule at 0% or 100% always holds (hasMustWish, docs/PAIRING_ODDS.md). Any other draw, as in live play, never adds a
-   // gender mismatch or a 实力碾压 the search had avoided.
-   if(hasMustWish(odds,four)||now.mismatches<was.mismatches||now.mismatches===was.mismatches&&now.crush<=was.crush)best=drawn;
+   // gender mismatch or a 实力碾压 the search had avoided; a drawn 萌新来宾 pair only keeps gender protection.
+   if(hasMustWish(odds,four)||boosted&&now.mismatches<=was.mismatches||now.mismatches<was.mismatches||now.mismatches===was.mismatches&&now.crush<=was.crush)best=drawn;
   }
   bestCost=penalty(best);
  }
