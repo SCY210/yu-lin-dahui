@@ -35,8 +35,20 @@ try{
  // 宗主调整头像框: the worn frame is offered first, the payload stays strict and the dialog says no coins move.
  await act(()=>buttons().find(button=>text(button)==='调整头像框').props.onClick());
  assert.equal(calls[0][1],'frameSwap');assert.equal(calls[0][2].from,'xmas-a');assert.notEqual(calls[0][2].to,'xmas-a');
- assert.deepEqual(calls[0][3].map(field=>field.key),['from','to']);assert.equal(calls[0][3][0].options[0][0],'');assert.equal(calls[0][3][1].options.length,36);
- assert.deepEqual(calls[0][4]({from:'xmas-a',to:'ink-feather',extra:1}),{playerId:player.id,from:'xmas-a',to:'ink-feather'});assert.match(calls[0][5],/不扣也不退羽币/);calls.length=0;
+ assert.deepEqual(calls[0][3].map(field=>field.key),['from','to']);assert.equal(calls[0][3][1].options.length,36);
+ // 「不换下，只添加」must not use '': the required select would treat it as unanswered and refuse to save.
+ assert.deepEqual(calls[0][3][0].options[0],['add-only','不换下，只添加']);assert.ok(calls[0][3].every(field=>field.options.every(([value])=>value!=='')),'every frame option has a non-empty value');
+ assert.deepEqual(calls[0][4]({from:'xmas-a',to:'ink-feather',extra:1}),{playerId:player.id,from:'xmas-a',to:'ink-feather'});
+ assert.deepEqual(calls[0][4]({from:'add-only',to:'ink-feather'}),{playerId:player.id,from:'',to:'ink-feather'});assert.match(calls[0][5],/不扣也不退羽币/);calls.length=0;
+ await act(()=>ui.unmount());
+ // A member without any frame: the dialog opens on 「不换下，只添加」 and the payload adds the frame.
+ const bare={...ownerPlayer,avatarFrames:[],avatarFrame:undefined};
+ await act(async()=>{ui=renderer.create(React.createElement(PlayerProfile,{p:bare,ctx:{...ownerContext,data:{...ownerContext.data,players:[bare]}}}));});
+ await act(()=>buttons().find(button=>text(button)==='调整头像框').props.onClick());
+ assert.equal(calls[0][2].from,'add-only');assert.deepEqual(calls[0][3][0].options,[['add-only','不换下，只添加']]);
+ assert.deepEqual(calls[0][4](calls[0][2]),{playerId:player.id,from:'',to:calls[0][2].to});calls.length=0;
+ await act(()=>ui.unmount());
+ await act(async()=>{ui=renderer.create(React.createElement(PlayerProfile,{p:ownerPlayer,ctx:ownerContext}));});
  await act(()=>buttons().find(button=>text(button)==='编辑档案').props.onClick());assert.equal(calls[0][1],'profileDetails');assert.ok(calls[0][3].some(field=>field.key==='racket'));assert.ok(calls[0][3].some(field=>field.key==='years'));
  const ownerEquipment=ui.root.findAllByType('details').find(details=>text(details.findAllByType('summary')[0])==='战拍与装备');await act(async()=>{ownerEquipment.props.onToggle({currentTarget:{open:true}});});
  assert.ok(ui.root.findAllByType('input').some(input=>input.props.type==='file'));assert.ok(buttons().some(button=>button.props['aria-label']?.includes('删除战拍')));
