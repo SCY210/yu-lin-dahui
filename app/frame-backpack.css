@@ -19,3 +19,5 @@ span.avatar.fbp-face{width:68px;height:68px}
 .fbp-entry-text{flex:1;min-width:0}.fbp-entry-text strong{display:block;font-size:15px}.fbp-entry-text small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fbp-dialog{overflow-x:hidden}
 @media(max-width:700px){.fbp-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.fbp-cell{padding:12px 8px}span.avatar.fbp-face{width:60px;height:60px}.fbp-stage{padding:26px 0 16px}.fbp-actions>button{flex-basis:100%}}
+/* 升级按钮：有升级款的头像框（海神三叉戟 → 沧溟神戟）在操作行下面单独一行。 */
+.fbp-upgrade{width:100%;min-height:36px;margin-top:6px;padding:6px 10px;font-size:13px;overflow-wrap:anywhere}

@@ -40,13 +40,13 @@ try{
  r=await post('member1','frameDraw',{expectedPrice:price});assert.equal(r.status,200);
  stored=await api.load();p=stored.players.find(p=>p.id==='p1');assert.equal(new Set(p.avatarFrames.map(f=>f.id)).size,2);assert.equal(api.treasureBalance(stored,'p1'),0);
  r=await post('member1','frameEquip',{frameId:null});assert.equal(r.status,200);assert.equal((await api.load()).players.find(p=>p.id==='p1').avatarFrame,undefined);
- const other=api.avatarFrames.filter(f=>f.box==='classic').find(f=>!p.avatarFrames.some(o=>o.id===f.id)).id;
+ const other=api.avatarFrames.filter(f=>f.box==='classic'&&!f.upgrade).find(f=>!p.avatarFrames.some(o=>o.id===f.id)).id;
  r=await post('member1','frameEquip',{frameId:other});assert.notEqual(r.status,200,'Only owned frames can be worn');
  r=await post('member1','frameEquip',{frameId:p.avatarFrames[0].id});assert.equal(r.status,200);
  // Other members see the worn frame and the collection, but never the replay keys.
  const view=await (await get('member2')).json(),seen=view.players.find(x=>x.id==='p1');
  assert.equal(seen.avatarFrame,p.avatarFrames[0].id);assert.equal(seen.avatarFrames.length,2);assert.ok(seen.avatarFrames.every(f=>!Object.hasOwn(f,'requestId')));
- assert.equal(view.treasureShop.frameBox.price,price);assert.deepEqual(view.treasureShop.frameBoxes[0],{id:'classic',name:'常驻盲盒',price,size:api.avatarFrames.filter(f=>f.box==='classic').length});
+ assert.equal(view.treasureShop.frameBox.price,price);assert.deepEqual(view.treasureShop.frameBoxes[0],{id:'classic',name:'常驻盲盒',price,size:api.avatarFrames.filter(f=>f.box==='classic'&&!f.upgrade).length});
  // 卖回：正戴着的头像框只入账一次 frameSellPrice 羽币并自动卸下，之后盲盒还能再抽到它。
  const sellPrice=api.frameSellPrice,sold=p.avatarFrames[0].id,kept=p.avatarFrames[1].id,sellId=crypto.randomUUID();
  r=await post('member1','frameSell',{frameId:sold,expectedPrice:sellPrice+1});assert.equal(r.status,409,'A changed sell price needs a new confirmation');
@@ -62,17 +62,26 @@ try{
  // 已提交的请求编号在执行规则前就按重复请求返回，挪用于另一次出售或抽盒都不会改动任何数据。
  for(const [action,payload] of [['frameSell',{frameId:kept,expectedPrice:sellPrice}],['frameDraw',{expectedPrice:price}]]){r=await post('member1',action,payload,sellId);assert.equal((await r.json()).duplicate,true)}
  stored=await api.load();assert.deepEqual(stored.players.find(p=>p.id==='p1').avatarFrames.map(f=>f.id),[kept]);assert.equal(api.treasureBalance(stored,'p1'),sellPrice);
- r=await post('owner','treasureGrant',{playerId:'p1',amount:price*api.avatarFrames.filter(f=>f.box==='classic').length-sellPrice,reason:'Fictional grant'});assert.equal(r.status,200,await r.clone().text());
- for(let i=1;i<api.avatarFrames.filter(f=>f.box==='classic').length;i++){r=await post('member1','frameDraw',{expectedPrice:price});assert.equal(r.status,200,await r.clone().text())}
+ r=await post('owner','treasureGrant',{playerId:'p1',amount:price*api.avatarFrames.filter(f=>f.box==='classic'&&!f.upgrade).length-sellPrice,reason:'Fictional grant'});assert.equal(r.status,200,await r.clone().text());
+ for(let i=1;i<api.avatarFrames.filter(f=>f.box==='classic'&&!f.upgrade).length;i++){r=await post('member1','frameDraw',{expectedPrice:price});assert.equal(r.status,200,await r.clone().text())}
  stored=await api.load();p=stored.players.find(p=>p.id==='p1');
- assert.equal(p.avatarFrames.length,api.avatarFrames.filter(f=>f.box==='classic').length);assert.ok(p.avatarFrames.some(f=>f.id===sold),'A sold frame can be drawn again');assert.equal(api.treasureBalance(stored,'p1'),price);
+ assert.equal(p.avatarFrames.length,api.avatarFrames.filter(f=>f.box==='classic'&&!f.upgrade).length);assert.ok(p.avatarFrames.some(f=>f.id===sold),'A sold frame can be drawn again');assert.equal(api.treasureBalance(stored,'p1'),price);
  r=await post('member1','frameDraw',{expectedPrice:price});assert.notEqual(r.status,200,'A full set cannot draw');
  // 宗主调整头像框: only the owner can swap a member's frame; it is worn at once and no coins move.
- const from=p.avatarFrames[0].id,to=api.avatarFrames.find(f=>f.box!=='classic').id;
+ const from=p.avatarFrames.find(f=>f.id!=='sea-trident').id,to=api.avatarFrames.find(f=>f.box!=='classic').id;
  r=await post('member1','frameSwap',{playerId:'p1',from,to});assert.notEqual(r.status,200,'A member cannot swap frames');
  r=await post('owner','frameSwap',{playerId:'p1',from,to});assert.equal(r.status,200,await r.clone().text());
  stored=await api.load();p=stored.players.find(p=>p.id==='p1');
  assert.ok(!p.avatarFrames.some(f=>f.id===from)&&p.avatarFrames.some(f=>f.id===to));assert.equal(p.avatarFrame,to);assert.equal(api.treasureBalance(stored,'p1'),price);
  assert.equal(stored.audits.at(-1).action,'frameSwap');
- console.log('PASS avatar frames API: envelope replay key, stale-revision draw, no double charge, no duplicate frames, funds guard, owned-only wearing, take off, public projection without replay keys, and selling back once with take-off and redraw, owner-only frame swap');
+ // 升级头像框：海神三叉戟花 150 羽币换成沧溟神戟并戴上；请求编号取自写入信封，旧版本号也能升级，重发不重复扣费。
+ const upId=crypto.randomUUID(),upPrice=api.avatarFrames.find(f=>f.id==='abyss-trident').upgrade.price;
+ r=await post('member2','frameUpgrade',{frameId:'sea-trident',expectedPrice:upPrice});assert.notEqual(r.status,200,'Only the owner of the frame can upgrade it');
+ r=await post('member1','frameUpgrade',{frameId:'sea-trident',expectedPrice:upPrice+1});assert.equal(r.status,409,'A changed upgrade price needs a new confirmation');
+ r=await post('member1','frameUpgrade',{frameId:'sea-trident',expectedPrice:upPrice},upId,(await api.load()).revision-1);assert.equal(r.status,200,await r.clone().text());
+ stored=await api.load();p=stored.players.find(p=>p.id==='p1');
+ assert.ok(!p.avatarFrames.some(f=>f.id==='sea-trident')&&p.avatarFrames.some(f=>f.id==='abyss-trident'));assert.equal(p.avatarFrame,'abyss-trident');assert.equal(api.treasureBalance(stored,'p1'),price-upPrice);
+ assert.equal(stored.audits.at(-1).action,'frameUpgrade');
+ r=await post('member1','frameUpgrade',{frameId:'sea-trident',expectedPrice:upPrice},upId);assert.equal(r.status,200);assert.equal(api.treasureBalance(await api.load(),'p1'),price-upPrice,'A resent upgrade is not charged twice');
+ console.log('PASS avatar frames API: envelope replay key, stale-revision draw, no double charge, no duplicate frames, funds guard, owned-only wearing, take off, public projection without replay keys, and selling back once with take-off and redraw, owner-only frame swap, and the 150-coin trident upgrade');
 }finally{db.close();Date.now=originalNow;delete globalThis.__avatarFramesApi}

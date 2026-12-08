@@ -47,7 +47,9 @@ export const avatarFrames=[
  {id:'star-capricorn',box:'star',name:'摩羯座',note:'羊角镇山岩，鱼尾破海浪，山海一线贯通。'},
  {id:'star-aquarius',box:'star',name:'水瓶座',note:'倾瓶泻星河，流水绕身成环，星光水珠四溅。'},
  {id:'star-pisces',box:'star',name:'双鱼座',note:'青鱼与珊瑚鱼首尾相接环游成框，气泡升腾。'},
-] as const satisfies readonly {id:string;box:FrameBoxId;name:string;note:string}[];
+ // 升级款不进盲盒：只能由 upgrade.from 那一款花 upgrade.price 羽币升级得到，升级后原款换成升级款（frameUpgrade）。
+ {id:'abyss-trident',box:'classic',name:'沧溟神戟',note:'海神三叉戟的升级版：鎏金荆棘环托起沧溟之门，三叉神戟电光跳动，三层蓝焰巨翼扇动。',upgrade:{from:'sea-trident',price:150}},
+] as const satisfies readonly {id:string;box:FrameBoxId;name:string;note:string;upgrade?:{from:string;price:number}}[];
 export type AvatarFrameId=typeof avatarFrames[number]['id'];
 export type AvatarFrame=typeof avatarFrames[number];
 /** The 常驻 box price, kept for older clients that read treasureShop.frameBox. */
@@ -57,7 +59,16 @@ export const frameSellPrice=50;
 const frameIds=avatarFrames.map(f=>f.id) as [AvatarFrameId,...AvatarFrameId[]];
 export function isAvatarFrame(id:unknown):id is AvatarFrameId{return typeof id==='string'&&(frameIds as string[]).includes(id)}
 export function frameName(id:string){return avatarFrames.find(f=>f.id===id)?.name??'头像框'}
-export function framesInBox(box:FrameBoxId):AvatarFrame[]{return avatarFrames.filter(f=>f.box===box)}
+/** The frames a box can draw; an upgrade-only frame (with `upgrade`) is never in a box. */
+export function framesInBox(box:FrameBoxId):AvatarFrame[]{return avatarFrames.filter(f=>f.box===box&&!('upgrade' in f))}
+/** The upgrade offered for a frame, if any: the frame it becomes, its name and the 羽币 it costs. */
+export function frameUpgradeFor(id:string):{to:AvatarFrameId;name:string;price:number}|undefined{
+ for(const f of avatarFrames)if('upgrade' in f&&f.upgrade.from===id)return {to:f.id,name:f.name,price:f.upgrade.price};
+}
+/** The frame an upgrade-only frame was upgraded from (it takes that frame's place in its box), or the id itself. */
+export function frameBase(id:AvatarFrameId):AvatarFrameId{
+ const f=avatarFrames.find(f=>f.id===id);return f&&'upgrade' in f?f.upgrade.from:id;
+}
 /** Boxes on sale: those with at least one frame, in shelf order. */
 export function openFrameBoxes(){return frameBoxes.filter(b=>framesInBox(b.id).length>0)}
 /** The worn frame shown on a member's avatar; an unknown or unowned id shows nothing. */

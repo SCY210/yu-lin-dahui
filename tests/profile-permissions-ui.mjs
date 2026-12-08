@@ -35,7 +35,7 @@ try{
  // 宗主调整头像框: the worn frame is offered first, the payload stays strict and the dialog says no coins move.
  await act(()=>buttons().find(button=>text(button)==='调整头像框').props.onClick());
  assert.equal(calls[0][1],'frameSwap');assert.equal(calls[0][2].from,'xmas-a');assert.notEqual(calls[0][2].to,'xmas-a');
- assert.deepEqual(calls[0][3].map(field=>field.key),['from','to']);assert.equal(calls[0][3][1].options.length,36);
+ assert.deepEqual(calls[0][3].map(field=>field.key),['from','to']);assert.equal(calls[0][3][1].options.length,37);
  // 「不换下，只添加」must not use '': the required select would treat it as unanswered and refuse to save.
  assert.deepEqual(calls[0][3][0].options[0],['add-only','不换下，只添加']);assert.ok(calls[0][3].every(field=>field.options.every(([value])=>value!=='')),'every frame option has a non-empty value');
  assert.deepEqual(calls[0][4]({from:'xmas-a',to:'ink-feather',extra:1}),{playerId:player.id,from:'xmas-a',to:'ink-feather'});

@@ -7,7 +7,7 @@ import {AvatarImage} from './avatar';
 import {FramedAvatar} from './avatar-frame';
 import {fmt} from './form-fields';
 import {frameActions} from './frame-actions';
-import {avatarFrames,frameName,frameSellPrice,isAvatarFrame,wornFrame,type AvatarFrameId} from '../lib/domain/avatar-frame-catalog';
+import {avatarFrames,frameName,frameSellPrice,frameUpgradeFor,isAvatarFrame,wornFrame,type AvatarFrameId} from '../lib/domain/avatar-frame-catalog';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import {TalismanBag} from './talismans';
 import StorageRing,{hornUse,ringUnused} from './storage-ring';
@@ -28,14 +28,14 @@ export function ownedFrameCount(data:ClubData){return ownedFrames(data).list.len
 
 /** 储物戒 · 头像框: every frame the member owns wears their own avatar, with wear / take off and a quieter sell. */
 export default function FrameBackpack({data,open,busy=false,onOpenShop}:Props){
- const {me,list,worn}=ownedFrames(data),{wear,takeOff,sell}=frameActions(data,open);
+ const {me,list,worn}=ownedFrames(data),{wear,takeOff,sell,upgrade}=frameActions(data,open),balance=data.treasureShop.balance;
  if(!list.length)return <div className="fbp-empty">
   <Sparkles size={30} strokeWidth={1.25} aria-hidden="true"/>
   <strong>储物戒里还没有头像框</strong>
   <p>在羽林宝阁的头像框盲盒抽一次，抽到的动态头像框都会收进储物戒，随时佩戴或卖出。</p>
   {onOpenShop&&<button type="button" className="primary fbp-shop" disabled={busy} onClick={onOpenShop}>去宝阁抽一次</button>}
  </div>;
- return <ul className="fbp-grid" aria-label={'已拥有的头像框 · '+list.length+' 款'}>{list.map(f=>{const on=worn===f.id,name=frameName(f.id);return <li key={f.id} className={'fbp-cell'+(on?' fbp-worn':'')} aria-current={on?'true':undefined}>
+ return <ul className="fbp-grid" aria-label={'已拥有的头像框 · '+list.length+' 款'}>{list.map(f=>{const on=worn===f.id,name=frameName(f.id),up=frameUpgradeFor(f.id),canUp=up&&!list.some(o=>o.id===up.to);return <li key={f.id} className={'fbp-cell'+(on?' fbp-worn':'')} aria-current={on?'true':undefined}>
   {on&&<span className="fbp-badge"><Check size={12} aria-hidden="true"/>佩戴中</span>}
   <div className="fbp-stage"><FramedAvatar frame={f.id} size="fbp-face"><AvatarImage p={me} size="yf-avatar"/></FramedAvatar></div>
   <strong>{name}</strong>
@@ -44,6 +44,7 @@ export default function FrameBackpack({data,open,busy=false,onOpenShop}:Props){
    <button type="button" className={on?'ghost fbp-wear':'secondary fbp-wear'} disabled={busy} aria-label={(on?'卸下':'佩戴')+name} onClick={()=>on?takeOff():wear(f.id)}>{on?'卸下':'佩戴'}</button>
    <button type="button" className="ghost fbp-sell" disabled={busy} aria-label={`卖出${name} · ${count(frameSellPrice)} 羽币`} onClick={()=>sell(f.id)}>卖出 · {count(frameSellPrice)}</button>
   </div>
+  {canUp&&<button type="button" className="primary fbp-upgrade" disabled={busy||balance<up.price} aria-label={`升级为${up.name} · ${count(up.price)} 羽币`} onClick={()=>upgrade(f.id)}>{balance<up.price?`升级需 ${count(up.price)} 羽币`:`升级为「${up.name}」· ${count(up.price)}`}</button>}
  </li>})}</ul>;
 }
 

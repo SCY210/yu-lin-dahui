@@ -7,7 +7,7 @@ import {AvatarImage} from './avatar';
 import {FramedAvatar} from './avatar-frame';
 import {frameActions} from './frame-actions';
 import {FrameDrawShow,type DrawShowRect} from './frame-draw-show';
-import {avatarFrames,framesInBox,frameSellPrice,isAvatarFrame,openFrameBoxes,wornFrame,type AvatarFrameId,type FrameBoxId} from '../lib/domain/avatar-frame-catalog';
+import {avatarFrames,frameBase,framesInBox,frameSellPrice,frameUpgradeFor,isAvatarFrame,openFrameBoxes,wornFrame,type AvatarFrameId,type FrameBoxId} from '../lib/domain/avatar-frame-catalog';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import './frame-box.css';
 
@@ -38,7 +38,8 @@ export default function FrameBox({data,open,busy=false}:{data:ClubData;open:Card
  const box=boxes.find(b=>b.id===tab)??boxes[0],shelf=framesInBox(box.id),inBox=(id:string)=>shelf.some(f=>f.id===id);
  const me=data.players.find(p=>p.id===data.me.playerId),balance=data.treasureShop.balance;
  const price=data.treasureShop.frameBoxes?.find(b=>b.id===box.id)?.price??(box.id==='classic'?data.treasureShop.frameBox?.price:undefined)??box.price;
- const owned=(me?.avatarFrames??[]).map(f=>f.id).filter(isAvatarFrame),ownedHere=owned.filter(inBox),worn=wornFrame(me),complete=ownedHere.length>=shelf.length,poor=balance<price;
+ // 升级款顶替原款的位置：持有沧溟神戟就算这一格已拥有。
+ const owned=(me?.avatarFrames??[]).map(f=>f.id).filter(isAvatarFrame),ownedBase=owned.map(frameBase),ownedHere=ownedBase.filter(inBox),worn=wornFrame(me),complete=ownedHere.length>=shelf.length,poor=balance<price;
  const drawnFrom=useRef<Set<string>|null>(null),cells=useRef(new Map<string,HTMLElement>()),key=owned.join(',');
  const land=(id:AvatarFrameId)=>{const r=cells.current.get(id)?.getBoundingClientRect?.();setRevealed({id,from:r&&{x:r.x,y:r.y,width:r.width,height:r.height}})};
  // 点「抽一次」时记下当时的收藏；之后收藏里出现记录外的款才揭晓。卖出只会减少收藏，卖掉再抽回同一款也能揭晓。
@@ -60,7 +61,7 @@ export default function FrameBox({data,open,busy=false}:{data:ClubData;open:Card
  },[run]);
  const face=(id:AvatarFrameId,size:string)=><FramedAvatar frame={id} size={size}><AvatarImage p={me} size="yf-avatar"/></FramedAvatar>;
  const draw=()=>{drawnFrom.current=new Set(owned);open(`抽${box.name}`,'frameDraw',{box:box.id,expectedPrice:price},[],v=>({box:v.box,expectedPrice:v.expectedPrice}),`花 ${count(price)} 羽币抽一次${box.name}，随机得到这个盲盒里一款你还没有的头像框，抽到后自动佩戴。当前余额 ${count(balance)} 羽币，抽完剩余 ${count(balance-price)} 羽币。`)};
- const {wear,sell}=frameActions(data,open),act=(go:()=>void)=>{setPicked(null);go()};
+ const {wear,sell,upgrade}=frameActions(data,open),act=(go:()=>void)=>{setPicked(null);go()};
  const lamp=(id:AvatarFrameId)=>{
   if(!run||run.box!==box.id)return '';
   const at=run.path.lastIndexOf(id,run.step),back=at<0?-1:run.step-at;
@@ -69,6 +70,8 @@ export default function FrameBox({data,open,busy=false}:{data:ClubData;open:Card
  };
  const blank3=(3-shelf.length%3)%3,blank4=(4-shelf.length%4)%4;
  const detail=picked&&avatarFrames.find(f=>f.id===picked);
+ const upgradedTo=detail&&!owned.includes(detail.id)?avatarFrames.find(f=>owned.includes(f.id)&&frameBase(f.id)===detail.id&&f.id!==detail.id):undefined;
+ const upNext=detail&&owned.includes(detail.id)?frameUpgradeFor(detail.id):undefined,upAvailable=upNext&&!owned.includes(upNext.to)?upNext:undefined;
  const note=complete?`${box.name}已全部集齐；卖出一款后可再抽。`:poor?`余额不足，还差 ${count(price-balance)} 羽币。`:'抽到后自动佩戴，所有显示你头像的地方都会显示它。';
  return <section className="fb" aria-labelledby="fb-title">
   {boxes.length>1&&<div className="fb-tabs fb-boxtabs" role="group" aria-label="选择盲盒">{boxes.map(b=><button type="button" key={b.id} aria-pressed={box.id===b.id} disabled={!!run} onClick={()=>{setTab(b.id);setPicked(null)}}>{b.name} · {framesInBox(b.id).length} 款</button>)}</div>}
@@ -88,7 +91,7 @@ export default function FrameBox({data,open,busy=false}:{data:ClubData;open:Card
   <div className="fb-cabinet">
    <div className="fb-plaque" aria-hidden="true"><span>羽林宝阁 · 珍藏</span></div>
    <ul className="fb-shelf" aria-label={`${box.name} · ${shelf.length} 款`}>
-    {shelf.map(f=>{const hidden=run?.path.at(-1)===f.id,has=!hidden&&owned.includes(f.id),on=!hidden&&worn===f.id;return <li key={f.id} className={'fb-cell'+(has?' fb-owned':'')+lamp(f.id)}>
+    {shelf.map(f=>{const hidden=run?.path.at(-1)===f.id,has=!hidden&&ownedBase.includes(f.id),on=!hidden&&worn===f.id;return <li key={f.id} className={'fb-cell'+(has?' fb-owned':'')+lamp(f.id)}>
      <button type="button" ref={el=>{if(el)cells.current.set(f.id,el);else cells.current.delete(f.id)}} aria-label={`查看${f.name}${has?'（已拥有）':''}`} aria-haspopup="dialog" disabled={busy||!!run} onClick={()=>setPicked(f.id)}>
       <span className="fb-lamp" aria-hidden="true"/>
       {has&&<span className="fb-tag">已拥有</span>}
@@ -108,8 +111,9 @@ export default function FrameBox({data,open,busy=false}:{data:ClubData;open:Card
      <button type="button" className={worn===detail.id?'ghost fb-wear':'secondary fb-wear'} disabled={busy} onClick={()=>act(()=>wear(worn===detail.id?null:detail.id))}>{worn===detail.id?<><Check size={15} aria-hidden="true"/>佩戴中 · 卸下</>:'佩戴'}</button>
      <button type="button" className="ghost fb-sell" disabled={busy} aria-label={`卖出${detail.name} · ${count(frameSellPrice)} 羽币`} onClick={()=>act(()=>sell(detail.id))}>卖出 · {count(frameSellPrice)} 羽币</button>
     </div>
-   </>:<p className="fb-detail-state">尚未拥有 · 抽盲盒随机可得</p>}
+    {upAvailable&&<button type="button" className="primary fb-upgrade" disabled={busy||balance<upAvailable.price} onClick={()=>act(()=>upgrade(detail.id))}>{balance<upAvailable.price?`升级需 ${count(upAvailable.price)} 羽币`:`升级为「${upAvailable.name}」· ${count(upAvailable.price)} 羽币`}</button>}
+   </>:upgradedTo?<p className="fb-detail-state">已升级为「{upgradedTo.name}」· 收在储物戒</p>:<p className="fb-detail-state">尚未拥有 · 抽盲盒随机可得</p>}
   </DialogContent></Dialog>}
-  {revealed&&<FrameDrawShow frame={revealed.id} player={me} owned={owned.filter(id=>boxOf(id)===boxOf(revealed.id)).length} total={framesInBox(boxOf(revealed.id)).length} from={revealed.from} onClose={()=>setRevealed(null)}/>}
+  {revealed&&<FrameDrawShow frame={revealed.id} player={me} owned={ownedBase.filter(id=>boxOf(id)===boxOf(revealed.id)).length} total={framesInBox(boxOf(revealed.id)).length} from={revealed.from} onClose={()=>setRevealed(null)}/>}
  </section>;
 }

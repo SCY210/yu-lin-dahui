@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {apply} from '../lib/domain/commands';
-import {avatarFrames,frameBoxes,frameBoxPrice,frameDraw,frameEquip,frameSell,frameSellPrice,frameSwap,framesInBox,openFrameBoxes,wornFrame} from '../lib/domain/avatar-frames';
+import {avatarFrames,frameBase,frameBoxes,frameBoxPrice,frameDraw,frameEquip,frameSell,frameSellPrice,frameSwap,frameUpgrade,frameUpgradeFor,framesInBox,openFrameBoxes,wornFrame} from '../lib/domain/avatar-frames';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {coinEpoch as at,coinFixture} from './helpers/automatic-coins-fixture';
 import type {State} from '../lib/domain/types';
@@ -104,4 +104,35 @@ test('宗主 swaps a member frame for another and puts it on, without touching c
  frameSwap(s,owner(s),{playerId:'p1',from:'',to:drawn},at);assert.deepEqual(p.avatarFrames!.map(f=>f.id),[target,drawn]);assert.equal(p.avatarFrame,drawn);
  frameSwap(s,owner(s),{playerId:'p1',from:target,to:drawn},at);assert.deepEqual(p.avatarFrames!.map(f=>f.id),[drawn]);
  frameSwap(s,owner(s),{playerId:'p1',from:drawn,to:third},at);assert.deepEqual(p.avatarFrames!.map(f=>f.id),[third]);
+});
+
+test('海神三叉戟 upgrades to 沧溟神戟 for 150 coins: the old frame is replaced in place and the new one is worn',()=>{
+ const up=frameUpgradeFor('sea-trident')!;assert.deepEqual(up,{to:'abyss-trident',name:'沧溟神戟',price:150});
+ assert.equal(frameUpgradeFor('ink-feather'),undefined);assert.equal(frameBase('abyss-trident'),'sea-trident');assert.equal(frameBase('sea-trident'),'sea-trident');
+ assert.ok(!framesInBox('classic').some(f=>f.id==='abyss-trident'),'the upgrade is never in a blind box');
+ const s=funded(up.price*2),p=s.players.find(p=>p.id==='p1')!;
+ const upgrade=(frameId:string,requestId:string=crypto.randomUUID(),expectedPrice=up.price)=>frameUpgrade(s,member(s),{frameId,expectedPrice,requestId},at);
+ assert.throws(()=>upgrade('sea-trident'),/还没有/);
+ p.avatarFrames=[{id:'ink-feather',at:1,requestId:'r1'},{id:'sea-trident',at:2,requestId:'r2'},{id:'moon-mountain',at:3,requestId:'r3'}];p.avatarFrame='ink-feather';
+ assert.throws(()=>upgrade('ink-feather'),/没有升级款/);
+ assert.throws(()=>upgrade('sea-trident',crypto.randomUUID(),up.price+1),/409/);
+ assert.throws(()=>frameUpgrade(s,owner(s),{frameId:'sea-trident',expectedPrice:up.price,requestId:crypto.randomUUID()},at),/还没有|正式球友/,"nobody upgrades another member's frame");
+ const requestId=crypto.randomUUID();
+ apply(s,member(s),'frameUpgrade',{frameId:'sea-trident',expectedPrice:up.price,requestId},at);
+ assert.deepEqual(p.avatarFrames!.map(f=>f.id),['ink-feather','abyss-trident','moon-mountain']);assert.equal(wornFrame(p),'abyss-trident');
+ assert.equal(treasureBalance(s,'p1'),up.price);
+ const spend=s.treasureLedger.at(-1)!;assert.equal(spend.kind,'redeem');assert.equal(spend.delta,-up.price);assert.equal(spend.reason,'头像框升级：「海神三叉戟」升级为「沧溟神戟」');
+ assert.deepEqual(s.audits.at(-1)!.changes,{playerId:'p1',from:'sea-trident',to:'abyss-trident',price:up.price});
+ assert.equal(upgrade('sea-trident',requestId),'abyss-trident');assert.equal(treasureBalance(s,'p1'),up.price,'a resent upgrade is not charged twice');
+ p.avatarFrames!.push({id:'sea-trident',at:4,requestId:'r4'});assert.throws(()=>upgrade('sea-trident'),/已经有/);
+});
+
+test('an upgrade needs enough coins, and holding 沧溟神戟 counts as holding 海神三叉戟 in the 常驻 box',()=>{
+ const poor=funded(149),pp=poor.players.find(p=>p.id==='p1')!;pp.avatarFrames=[{id:'sea-trident',at:1,requestId:'r1'}];
+ assert.throws(()=>frameUpgrade(poor,member(poor),{frameId:'sea-trident',expectedPrice:150,requestId:crypto.randomUUID()},at),/余额不足/);
+ assert.deepEqual(pp.avatarFrames!.map(f=>f.id),['sea-trident']);
+ const s=funded(frameBoxPrice*classic.length),p=s.players.find(p=>p.id==='p1')!;p.avatarFrames=[{id:'abyss-trident',at:1,requestId:'r1'}];
+ const got=new Set<string>();for(let i=0;i<classic.length-1;i++)got.add(draw(s,()=>0.999)!);
+ assert.ok(!got.has('sea-trident'),'the upgraded frame is never drawn again');assert.equal(got.size,classic.length-1);
+ assert.throws(()=>draw(s),/已全部集齐/);
 });

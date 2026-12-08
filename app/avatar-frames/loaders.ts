@@ -39,4 +39,5 @@ export const loaders:Record<AvatarFrameId,()=>Promise<FrameArt>>={
  'star-capricorn':()=>import('./star-capricorn'),
  'star-aquarius':()=>import('./star-aquarius'),
  'star-pisces':()=>import('./star-pisces'),
+ 'abyss-trident':()=>import('./abyss-trident'),
 };
