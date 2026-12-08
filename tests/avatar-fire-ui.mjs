@@ -56,8 +56,14 @@ try{
    assert.equal(frame.findAllByType('img').length,1,'the photo sits inside the frame');assert.ok(outer.findByProps({className:'avatar-fire-seal'}),'the seal stays on top');
    await act(async()=>view.unmount());
   }
-  await act(async()=>{view=create(React.createElement(Avatar,{p:{...framed,winningStreak:{singles:0,doubles:4}},size:'ranking-avatar'}),{createNodeMock:()=>({})})});
-  assert.equal(view.root.findAll(n=>n.type==='span'&&n.props.className?.includes('yf-frame')).length,0,'lists without frame keep the plain sign');await act(async()=>view.unmount());
+  // Lists (no frame prop) show the worn frame too, drawn still; frame:false leaves it off.
+  for(const p of [{...framed,winningStreak:{singles:0,doubles:4}},framed]){
+   await act(async()=>{view=create(React.createElement(Avatar,{p,size:'ranking-avatar'}),{createNodeMock:()=>({})})});
+   const still=view.root.findAll(n=>n.type==='span'&&n.props.className?.includes('yf-frame'))[0];assert.ok(still,'lists show the worn frame');
+   assert.match(still.props.className,/yf-ink-feather/);assert.equal(still.props['data-moving'],'false','list frames never animate');await act(async()=>view.unmount());
+  }
+  await act(async()=>{view=create(React.createElement(Avatar,{p:framed,size:'ranking-avatar',frame:false}),{createNodeMock:()=>({})})});
+  assert.equal(view.root.findAll(n=>n.type==='span'&&n.props.className?.includes('yf-frame')).length,0,'frame:false leaves it off');await act(async()=>view.unmount());
   assert.match(css,/span\.avatar-fire-shell>span\.avatar\.yf-frame\.af-framed\{width:100%;height:100%/);}
  console.log('PASS on-fire avatar: worn frame shown together with winning and losing signs, lasting losing-seal text effects per tier, two-win threshold, three cultivation tiers with their own seal words, singles/doubles tooltip, unchanged dimensions/fallback, decorative SVG, pause offscreen/background, reduced motion and removal/observer cleanup on loss');
 }finally{if(renderer)await act(async()=>renderer.unmount());assert.equal(observed.size,0);assert.equal(listeners.size,0);for(const [key,value]of Object.entries(old))globalThis[key]=value}

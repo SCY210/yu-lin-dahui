@@ -6,7 +6,7 @@ import type {relationships} from '../lib/domain/social';
 import './social-relations.css';
 
 type Relation=ReturnType<typeof relationships>['partners'][number];
-type Person={id:string;name:string;avatarId?:string;guest?:boolean;guestEventId?:string};
+type Person={id:string;name:string;avatarId?:string;avatarFrame?:string;avatarFrames?:{id:string}[];guest?:boolean;guestEventId?:string};
 type Stats={partners:Relation[];opponents:Relation[];regularPartners?:number;regularOpponents?:number;bestPartner?:Relation|null;worstPartner?:Relation|null;dominates?:Relation|null;nemesis?:Relation|null};
 
 const percent=(r:Relation)=>Math.round(r.rate*100);
@@ -16,7 +16,7 @@ const meter=(r:Relation)=>({'--sr-rate':percent(r)+'%'}) as CSSProperties;
 export default function SocialRelations({stats,players,name,perspective,isOwn,onOpen,onChallenge}:{stats:Stats;players:Person[];name:(id:string)=>string;perspective:string;isOwn:boolean;onOpen:(id:string)=>void;onChallenge?:(id:string)=>void}){
  const [view,setView]=useState<'partners'|'opponents'>('partners');
  const person=(id:string)=>players.find(p=>p.id===id);
- const face=(id:string)=>{const p=person(id);return <Avatar p={{name:name(id),avatarId:p?.avatarId}} size="sr-face"/>};
+ const face=(id:string)=>{const p=person(id);return <Avatar p={{name:name(id),avatarId:p?.avatarId,avatarFrame:p?.avatarFrame,avatarFrames:p?.avatarFrames}} size="sr-face"/>};
  const openable=(id:string)=>{const p=person(id);return !!p&&!p.guest&&!p.guestEventId};
  const who=(id:string,children:ReactNode,className:string)=>openable(id)?<button type="button" className={className} onClick={()=>onOpen(id)}>{children}</button>:<span className={className}>{children}</span>;
  const tag=(kind:string,Icon:LucideIcon,title:string,r:Relation|null|undefined,empty:string)=><section className={'sr-tag sr-'+kind} key={kind}>

@@ -37,9 +37,10 @@ function useFrameArt(id:AvatarFrameId){
 }
 
 /** The avatar inside an animated frame. The art overhangs the avatar by 20% on every side; animation runs only while
- * the avatar is on screen and the page is visible, and stops entirely for reduced motion. */
-export function FramedAvatar({frame,size='',title,children}:{frame:AvatarFrameId;size?:string;title?:string;children:ReactNode}){
- const art=useFrameArt(frame),ref=useRef<HTMLSpanElement>(null),moving=useVisibleAvatarMotion(ref,!!art);
+ * the avatar is on screen and the page is visible, and stops entirely for reduced motion. `still` keeps the frame
+ * drawn but never animated, for avatars in long lists (rankings, match cards, rosters). */
+export function FramedAvatar({frame,size='',title,still=false,children}:{frame:AvatarFrameId;size?:string;title?:string;still?:boolean;children:ReactNode}){
+ const art=useFrameArt(frame),ref=useRef<HTMLSpanElement>(null),moving=useVisibleAvatarMotion(ref,!!art&&!still);
  return <span ref={ref} className={'avatar yf-frame yf-'+frame+(size?' '+size:'')} title={title} data-moving={moving?'true':'false'}>
   {art&&<span className="yf-layer" aria-hidden="true" dangerouslySetInnerHTML={{__html:art.back}}/>}
   {children}
