@@ -10,6 +10,7 @@ import GiftArt from './gift-art';
 import StorageRing from './storage-ring';
 import FrameBox from './frame-box';
 import FrameBackpack from './frame-backpack';
+import TalismanCounter,{TalismanBag} from './talismans';
 import {productGiftPoints} from '../lib/domain/bond-tiers';
 import {defaultHornSpecs,formatHornSpecs,hornDuration,hornTextMax,parseHornSpecs} from '../lib/domain/horn';
 import {showError} from './error-dialog';
@@ -129,10 +130,11 @@ export default function TreasureShop({data,open,busy=false,name}:Props){
   <header className="ts-header"><h1>羽林宝阁</h1><div className="ts-wallet" aria-label={'我的羽币余额 '+count(shop.balance)} title="羽币来自活动奖励或宗主发放，用于兑换礼品；不影响排行积分与修为。"><Coins size={18} aria-hidden="true"/><strong>{count(shop.balance)}</strong><span>羽币</span></div></header>
   <RewardRules policy={shop.rewardPolicy} pendingCorrection={shop.pendingCorrection} streak={shop.streakReward} onEditStreak={shop.streakReward.canEdit?editStreak:undefined}/>
   <FrameBox data={data} open={open} busy={busy}/>
+  <TalismanCounter data={data} open={open} busy={busy}/>
   <div className="ts-catalog-heading"><h2><ShoppingBag size={20}/>兑换好物</h2><span>{catalog.length} 件商品</span></div>
   <div className="ts-filters" role="group" aria-label="商品类型">{([['all','全部'],['gift','道缘礼物'],['horn','传音喇叭'],['physical','实物礼品'],['digital','虚拟礼品']] as const).map(([key,label])=><button type="button" key={key} aria-pressed={filter===key} onClick={()=>setFilter(key)}>{label}</button>)}</div>
   {catalog.length?<div className="ts-products">{catalog.map(product=><ProductCard key={product.id} product={product} busy={busy} onOpen={()=>setSelectedId(product.id)}/>)}</div>:<div className="ts-empty"><Gift size={34} strokeWidth={1.25}/><strong>{products.some(p=>p.active)?'这一类还没有礼品':'好物正在准备中'}</strong><p>{owner?'添加商品、设置价格和库存，即可开放兑换。':'等宗主上架好物，再来看看吧。'}</p>{owner&&<button type="button" className="secondary" disabled={busy} onClick={()=>editProduct()}><Plus size={17}/>添加商品</button>}</div>}
-  <section className="fbp-section" aria-labelledby="fbp-title"><h2 id="fbp-title"><Backpack size={19} aria-hidden="true"/>我的背包</h2><FrameBackpack data={data} open={open} busy={busy}/></section>
+  <section className="fbp-section" aria-labelledby="fbp-title"><h2 id="fbp-title"><Backpack size={19} aria-hidden="true"/>我的背包</h2>{shop.talismans&&<><h3 className="fbp-subhead">灵符</h3><TalismanBag data={data} open={open} busy={busy}/><h3 className="fbp-subhead">头像框</h3></>}<FrameBackpack data={data} open={open} busy={busy}/></section>
   <StorageRing items={shop.ring??[]} busy={busy} name={playerName} onAir={onAir} onUseHorn={useHorn}/>
   {horns.length>0&&<section className="ts-horns" aria-label="正在传音"><h2><Megaphone size={18}/>正在传音 · {horns.length}</h2>{horns.map(h=><div className="ts-horn-row" key={h.id}><div><strong>{playerName(h.playerId)}：{h.hornText}</strong><small>至 {fmt(h.end)}</small></div>{canRemoveHorn&&<button type="button" className="ghost" disabled={busy} onClick={()=>removeHorn(h)}>撤下</button>}</div>)}</section>}
   <div className="ts-tools"><Disclosure label={'我的兑换 · '+ownOrders.length+' 笔'} className="ts-disclosure"><div className="ts-history">{ownOrders.length?ownOrders.map(order=><OrderRow key={order.id} order={order} busy={busy} name={playerName} onAir={onAir.has(order.id)}/>):<p className="muted">还没有兑换记录，遇到喜欢的礼品再出手。</p>}</div></Disclosure>

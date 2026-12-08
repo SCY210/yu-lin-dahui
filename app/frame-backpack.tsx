@@ -9,6 +9,7 @@ import {fmt} from './form-fields';
 import {frameActions} from './frame-actions';
 import {avatarFrames,frameName,frameSellPrice,isAvatarFrame,wornFrame,type AvatarFrameId} from '../lib/domain/avatar-frame-catalog';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
+import {TalismanBag} from './talismans';
 import './frame-backpack.css';
 
 type Props={data:ClubData;open:CardContext['open'];busy?:boolean;onOpenShop?:()=>void};
@@ -46,16 +47,18 @@ export default function FrameBackpack({data,open,busy=false,onOpenShop}:Props){
 /** 我的页 entry: a small card with the frame count and the worn frame; it opens the 背包 in a dialog. Any action closes
  * the dialog first so its confirmation (or the shop) takes over, as the shop's product details do. */
 export function FrameBackpackEntry({data,open,busy=false,onOpenShop}:Props&{onOpenShop:()=>void}){
- const [show,setShow]=useState(false),{list,worn}=ownedFrames(data);
+ const [show,setShow]=useState(false),{list,worn}=ownedFrames(data),charms=data.treasureShop.talismans?.items??[];
+ const held=charms.reduce((n,t)=>n+t.held,0),live=charms.filter(t=>t.active).map(t=>t.name);
  const act:CardContext['open']=(...args)=>{setShow(false);open(...args)};
  return <>
   <button type="button" className="fbp-entry" aria-haspopup="dialog" onClick={()=>setShow(true)}>
    <span className="fbp-entry-icon" aria-hidden="true"><Backpack size={20}/></span>
-   <span className="fbp-entry-text"><strong>背包 · 头像框 {list.length} 款</strong><small>{worn?'佩戴中 · '+frameName(worn):'未佩戴'}</small></span>
+   <span className="fbp-entry-text"><strong>背包 · 头像框 {list.length} 款 · 灵符 {held} 张</strong><small>{[worn?'佩戴中 · '+frameName(worn):'未佩戴',...live.map(name=>name+'生效中')].join(' · ')}</small></span>
    <ChevronRight size={18} aria-hidden="true"/>
   </button>
   {show&&<Dialog open onOpenChange={next=>{if(!next)setShow(false)}}><DialogContent className="app-dialog fbp-dialog">
    <DialogHeader><DialogTitle>背包</DialogTitle><DialogDescription>头像框 {list.length} / {avatarFrames.length} 款 · 卖出每款得 {count(frameSellPrice)} 羽币，以后还能再抽到。</DialogDescription></DialogHeader>
+   {data.treasureShop.talismans&&<><h3 className="fbp-subhead">灵符</h3><TalismanBag data={data} open={act} busy={busy} onOpenShop={()=>{setShow(false);onOpenShop()}}/><h3 className="fbp-subhead">头像框</h3></>}
    <FrameBackpack data={data} open={act} busy={busy} onOpenShop={()=>{setShow(false);onOpenShop()}}/>
   </DialogContent></Dialog>}
  </>;

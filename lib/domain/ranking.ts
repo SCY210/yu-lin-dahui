@@ -13,6 +13,7 @@ import {defaultRules,month,type State,type Rules,type Match} from './types';
 import {quarterMonths} from '../ranking-quarter';
 import {scoreSeasonGames,seasonGameScope} from './season-points';
 import {seasonGamePointsFactor} from './game-points';
+import {bountyKey,ledgerTalismanEffects} from './talismans';
 /** Website rounds are 2v2. Singles means exactly one different player on each side. */
 export function isSinglesMatch(m:Pick<Match,'a'|'b'>){return m.a.length===1&&m.b.length===1&&m.a[0]!==m.b[0]}
 /** Website rounds are 2v2: exactly two different players on each side. */
@@ -80,9 +81,12 @@ function aggregateLeaderboard(s:State,periods:string[],now=Date.now(),format:Ran
  const attendance=new Map<string,number>();for(const g of attendancePointAdjustments(s))if(chosen.has(g.period)&&(format==='all'||g.format===format))attendance.set(g.playerId,(attendance.get(g.playerId)??0)+g.delta);
  const mvp=new Map<string,number>();for(const g of mvpPointAdjustments(s,now))if(chosen.has(g.period)&&(format==='all'||g.format===format))mvp.set(g.playerId,(mvp.get(g.playerId)??0)+g.delta);
  // Completed (positive) and failed (negative) bounties stay apart so the breakdown can show both (docs/RANKING_POINTS_BREAKDOWN.md).
- const bountyWon=new Map<string,number>(),bountyLost=new Map<string,number>();
- for(const g of bountyPointAdjustments(s,now,id=>ledger.byPlayer.get(id)??[]))if(chosen.has(g.period)&&(format==='all'||g.format===format)){const side=g.delta>0?bountyWon:bountyLost;side.set(g.playerId,(side.get(g.playerId)??0)+g.delta)}
- const bounty=new Map<string,number>();for(const id of new Set([...bountyWon.keys(),...bountyLost.keys()]))bounty.set(id,(bountyWon.get(id)??0)+(bountyLost.get(id)??0));
+ // 灵符 (lib/domain/talismans.ts) are replayed once over every counted game and bounty, then read per board.
+ const charms=ledgerTalismanEffects(s,ledger,now);
+ // A failed bounty spared by 替死符 still shows its penalty, with the talisman giving it back on its own line.
+ const bountyWon=new Map<string,number>(),bountyLost=new Map<string,number>(),spared=new Map<string,number>();
+ for(const g of bountyPointAdjustments(s,now,id=>ledger.byPlayer.get(id)??[]))if(chosen.has(g.period)&&(format==='all'||g.format===format)){const side=g.delta>0?bountyWon:bountyLost;side.set(g.playerId,(side.get(g.playerId)??0)+g.delta);if(g.delta<0&&charms.spared.has(bountyKey(g.eventId,g.playerId)))spared.set(g.playerId,(spared.get(g.playerId)??0)-g.delta)}
+ const bounty=new Map<string,number>();for(const id of new Set([...bountyWon.keys(),...bountyLost.keys()]))bounty.set(id,(bountyWon.get(id)??0)+(bountyLost.get(id)??0)+(spared.get(id)??0));
  // 天机战帖 (lib/domain/duels.ts): stakes won and lost apart, like bounties, for the breakdown. Doubles only.
  const duelWon=new Map<string,number>(),duelLost=new Map<string,number>();
  for(const g of duelPointAdjustments(s,now))if(chosen.has(g.period)&&(format==='all'||g.format===format)){const side=g.delta>0?duelWon:duelLost;side.set(g.playerId,(side.get(g.playerId)??0)+g.delta)}
@@ -98,11 +102,11 @@ function aggregateLeaderboard(s:State,periods:string[],now=Date.now(),format:Ran
   const all=played.get(p.id)??[];
   const scored=scoreSeasonGames((ledger.byPlayer.get(p.id)??[]).filter(g=>accept(matches.get(g.matchId)!)),g=>{
    return seasonGameScope(g,matches.get(g.matchId)!);
-  },g=>seasonGamePointsFactor(events.get(g.eventId))).filter(row=>chosen.has(month(row.game.start)));
+  },g=>seasonGamePointsFactor(events.get(g.eventId)),charms).filter(row=>chosen.has(month(row.game.start)));
   const rated=scored.map(row=>row.game);
-  const games=rated.length,wins=rated.filter(g=>g.won).length,halfRewardWins=scored.filter(row=>row.game.won&&row.rewardFactor===0.5).length,halfRewardLosses=scored.filter(row=>!row.game.won&&row.rewardFactor===0.5).length,net=rated.reduce((n,g)=>n+g.margin,0),score=scored.reduce((n,row)=>n+row.points,0),upsets=scored.reduce((n,row)=>n+row.upsetPoints,0),streakPoints=scored.reduce((n,row)=>n+row.streakPoints,0),pending=scored.filter(row=>!row.game.settled);
+  const games=rated.length,wins=rated.filter(g=>g.won).length,halfRewardWins=scored.filter(row=>row.game.won&&row.rewardFactor===0.5).length,halfRewardLosses=scored.filter(row=>!row.game.won&&row.rewardFactor===0.5).length,net=rated.reduce((n,g)=>n+g.margin,0),score=scored.reduce((n,row)=>n+row.points,0),upsets=scored.reduce((n,row)=>n+row.upsetPoints,0),streakPoints=scored.reduce((n,row)=>n+row.streakPoints,0),doublePoints=scored.reduce((n,row)=>n+row.doublePoints,0),shieldPoints=scored.reduce((n,row)=>n+row.shieldPoints,0),pending=scored.filter(row=>!row.game.settled);
   const realm=ledger.snapshot.get(p.id)!;
-  return {playerId:p.id,name:p.name,rating:p.rating,realm:realm.realm,realmScore:realm,provisional:realm.placement,total:all.reduce((n,row)=>n+row.games,0),totalMatches:all.length,games,wins,...(halfRewardWins?{halfRewardWins}:{}),...(halfRewardLosses?{halfRewardLosses}:{}),losses:games-wins,notificationPoints:notification.get(p.id)??0,points:score+(notification.get(p.id)??0)+(bonus.get(p.id)??0)+(attendance.get(p.id)??0)+(mvp.get(p.id)??0)+(bounty.get(p.id)??0)+(duelWon.get(p.id)??0)+(duelLost.get(p.id)??0),attendancePoints:attendance.get(p.id)??0,mvpPoints:mvp.get(p.id)??0,bountyPoints:bounty.get(p.id)??0,bountyWonPoints:bountyWon.get(p.id)??0,bountyLostPoints:bountyLost.get(p.id)??0,duelWonPoints:duelWon.get(p.id)??0,duelLostPoints:duelLost.get(p.id)??0,matchPoints:score,upsetPoints:upsets,streakPoints,manualPoints:bonus.get(p.id)??0,pendingPoints:pending.reduce((n,row)=>n+row.points,0),pendingGames:pending.length,rate:games?wins/games:0,margin:games?net/games:0,qualified:true,rank:0};
+  return {playerId:p.id,name:p.name,rating:p.rating,realm:realm.realm,realmScore:realm,provisional:realm.placement,total:all.reduce((n,row)=>n+row.games,0),totalMatches:all.length,games,wins,...(halfRewardWins?{halfRewardWins}:{}),...(halfRewardLosses?{halfRewardLosses}:{}),losses:games-wins,notificationPoints:notification.get(p.id)??0,points:score+(notification.get(p.id)??0)+(bonus.get(p.id)??0)+(attendance.get(p.id)??0)+(mvp.get(p.id)??0)+(bounty.get(p.id)??0)+(duelWon.get(p.id)??0)+(duelLost.get(p.id)??0),attendancePoints:attendance.get(p.id)??0,mvpPoints:mvp.get(p.id)??0,bountyPoints:bounty.get(p.id)??0,bountyWonPoints:bountyWon.get(p.id)??0,bountyLostPoints:bountyLost.get(p.id)??0,talismanDoublePoints:doublePoints,talismanShieldPoints:shieldPoints,talismanProxyPoints:spared.get(p.id)??0,duelWonPoints:duelWon.get(p.id)??0,duelLostPoints:duelLost.get(p.id)??0,matchPoints:score,upsetPoints:upsets,streakPoints,manualPoints:bonus.get(p.id)??0,pendingPoints:pending.reduce((n,row)=>n+row.points,0),pendingGames:pending.length,rate:games?wins/games:0,margin:games?net/games:0,qualified:true,rank:0};
  }).filter(row=>!singles||row.totalMatches>0||row.games>0||row.attendancePoints!==0||row.mvpPoints!==0||row.bountyPoints!==0).sort((a,b)=>b.points-a.points||b.rate-a.rate||b.margin-a.margin||a.playerId.localeCompare(b.playerId));
  rows.forEach((row,i)=>{const prev=rows[i-1];row.rank=prev&&prev.points===row.points&&prev.rate===row.rate&&prev.margin===row.margin?prev.rank:i+1});return rows;
 }

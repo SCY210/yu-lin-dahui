@@ -8,8 +8,9 @@
 
 - 普通胜局数乘以每局胜分；15 分制积分赛胜局另列「15 分制胜局 N × 1.5」（`halfRewardWins`），普通负局数乘以原来的每局负分（`seasonPointsPolicy`）；15 分制负局另列「15 分制负局 N × 0.5」（`halfRewardLosses`）。
 - 强弱加成、连胜加分；15 分制对应小局的这两项正向加分也已减半，保留 0.5。
+- 聚灵符翻倍、金钟符免扣（`talismanDoublePoints`、`talismanShieldPoints`），见[灵符](TALISMANS.md)。
 - MVP 加分。
-- 悬赏成功（完成的悬赏令加的积分）和悬赏失败（接下但没完成扣的积分），分两行显示，不互相抵消。作废的悬赏不奖不罚，不出现在明细里（见[悬赏令](BOUNTIES.md)）。
+- 悬赏成功（完成的悬赏令加的积分）和悬赏失败（接下但没完成扣的积分），分两行显示，不互相抵消。作废的悬赏不奖不罚，不出现在明细里（见[悬赏令](BOUNTIES.md)）。替死符免掉的罚分仍记在悬赏失败里，另列「替死符免罚」（`talismanProxyPoints`）补回。
 - 天机战帖赢分和天机战帖输分（`duelWonPoints`、`duelLostPoints`），分两行显示，不互相抵消（见[天机战帖](DUELS.md)）。
 - 通知积分、迟到扣分。
 - 群主调整（`manualPoints`，只计入双打榜）。

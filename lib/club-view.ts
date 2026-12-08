@@ -16,6 +16,7 @@ import {realmLedger,visibleRealm,type RealmSnapshot} from './domain/realm-rating
 import {cancellationView} from './domain/cancellations';
 import {visibleActivityAcknowledgements} from './domain/activity-acknowledgement';
 import {treasureShopView} from './domain/treasure-shop';
+import {activeTalismans,ledgerTalismanEffects,talismanShopView} from './domain/talismans';
 import {bonusNotices} from './domain/bonus-notices';
 import {bondHistory,bondView,giftNotices,matchBondView} from './domain/bonds';
 import {pairingOddsView} from './domain/pairing-odds';
@@ -71,7 +72,9 @@ export function projectClubState(s:State,a:Account,period:string,year:number,now
  // Achievements and avatar streaks depend only on which drafts this viewer may see: members without drafts of their
  // own all share one result per revision.
  const visibility=admin?'admin':'drafts:'+history.events.filter(e=>e.status==='draft'&&e.creatorId===a.id).map(e=>e.id).sort().join(',');
- const computeVisible=()=>({achievements:achievementSnapshot({...history,events:s.events,matches:s.matches},now),avatarStreaks:activeAvatarStreaks(streakGames,historicalMatches,rankingQuarter(month(now)))});
+ // 灵符 (lib/domain/talismans.ts): what each used talisman did, from the same ledger as the boards.
+ const charms=ledgerTalismanEffects(history,ledger,now);
+ const computeVisible=()=>({achievements:achievementSnapshot({...history,events:s.events,matches:s.matches},now),avatarStreaks:activeAvatarStreaks(streakGames,historicalMatches,rankingQuarter(month(now)),charms.kept)});
  const {achievements,avatarStreaks}=shared?sharedClubValue(shared.revision+'|'+visibility,now,()=>sharedViewValidUntil(history,now),computeVisible):computeVisible();
  // Bond facts depend on stored history, not the viewer. Selection and admin access stay in bondView per request.
  const bonds=shared?sharedClubValue('bonds|'+shared.revision,now,()=>sharedViewValidUntil(history,now),()=>bondHistory(history)):bondHistory(history);
@@ -108,7 +111,9 @@ export function projectClubState(s:State,a:Account,period:string,year:number,now
   bountyHonors:bountyHonors(history,now,id=>ledger.byPlayer.get(id)??[]),
   // Bought 传音喇叭 texts scroll at the top for everyone until they expire (app/horn-banner.tsx).
   hornBroadcasts:hornBroadcasts(history,now),
-  players:s.players.filter(p=>!p.guestEventId||ids.has(p.guestEventId)).map(p=>({...p,...(p.avatarFrames?{avatarFrames:p.avatarFrames.map(f=>({id:f.id,at:f.at}))}:{}),winningStreak:p.enabled&&members.has(p.id)?avatarStreaks.get(p.id)?.winningStreak??noStreak:noStreak,losingStreak:p.enabled&&members.has(p.id)?avatarStreaks.get(p.id)?.losingStreak??noStreak:noStreak,...(guests.has(p.id)?{guest:true,guestHost:guestHostName(s,p.id)??'球友',guestHostId:guestHostPlayerId(s,p.id),guestLevel:guestLevelAt(p)}:{}),profileEditMode:profileEditMode(s,p.id,a),protectedOwner:p.id===ownerPlayerId,...(p.profile?{profile:Object.fromEntries(Object.entries(p.profile).filter(([key])=>!hiddenProfileKeys.includes(key)&&(key!=='phone'||showPhone(p.id))))}:{}),...(!admin?{rating:null,initialRating:null,ratingReason:''}:{}),ownerId:p.ownerId===a.id?a.id:''})),
+  players:s.players.filter(p=>!p.guestEventId||ids.has(p.guestEventId)).map(({talismans:_talismans,...p})=>({...p,...(p.avatarFrames?{avatarFrames:p.avatarFrames.map(f=>({id:f.id,at:f.at}))}:{}),
+   // Talismans in force are public (the seal by the name); what a member holds stays in their own shop view.
+   ...(_talismans?.length?(list=>list.length?{activeTalismans:list}:{})(activeTalismans({talismans:_talismans},charms,now)):{}),winningStreak:p.enabled&&members.has(p.id)?avatarStreaks.get(p.id)?.winningStreak??noStreak:noStreak,losingStreak:p.enabled&&members.has(p.id)?avatarStreaks.get(p.id)?.losingStreak??noStreak:noStreak,...(guests.has(p.id)?{guest:true,guestHost:guestHostName(s,p.id)??'球友',guestHostId:guestHostPlayerId(s,p.id),guestLevel:guestLevelAt(p)}:{}),profileEditMode:profileEditMode(s,p.id,a),protectedOwner:p.id===ownerPlayerId,...(p.profile?{profile:Object.fromEntries(Object.entries(p.profile).filter(([key])=>!hiddenProfileKeys.includes(key)&&(key!=='phone'||showPhone(p.id))))}:{}),...(!admin?{rating:null,initialRating:null,ratingReason:''}:{}),ownerId:p.ownerId===a.id?a.id:''})),
   events:s.events.map(e=>({...e,canViewCourtOccupancy:a.id===ownerId||!!e.creatorId&&e.creatorId===a.id,mapUrl:googleMapsUrl(e.venue,e.address),
    ...(bountyOffer(s,e,a.playerId,now,()=>upsetOfferEligible(s,e,a.playerId,now,ledger.snapshot,bountyUpsetGap))?.kind==='upset'?{bountyUpsetEligible:true}:{}),
    // Bounty answers are private: each member sees their own (with its result once settled); administrators see all.
@@ -120,7 +125,7 @@ export function projectClubState(s:State,a:Account,period:string,year:number,now
   singlesQuarterlyLeaderboard:board(singlesQuarterly),singlesAnnualLeaderboard:board(singlesAnnual),
   social,
   pointGrants:!activityId&&isClubOwner(s,a)?pointGrants(s):[],
-  treasureShop:treasureShopView(s,a),
+  treasureShop:{...treasureShopView(s,a),talismans:talismanShopView(history,a,charms,now)},
   bonds:bondView(history,a,undefined,bonds),
   matchBondTiers:matchBondView({...history,matches:s.matches.filter(m=>workspaceIds.has(m.eventId))},bonds),
   achievements:activityId?Object.fromEntries(Object.entries(achievements).filter(([id])=>id===a.playerId)):achievements,

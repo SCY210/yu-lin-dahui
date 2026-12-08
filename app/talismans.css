@@ -1,0 +1,33 @@
+/* 符箓 · 灵符 (app/talismans.tsx): yellow talisman paper with a cinnabar glyph, a counter card per talisman, and the
+   small seal shown by a member's name while one is in force. */
+.tl{margin:0 0 24px;padding:16px;border:1px solid #d9b25c;border-radius:16px;background:linear-gradient(180deg,#fffaf0,var(--ts-card,#fff) 70%);min-width:0}
+.tl-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tl-head h2{display:flex;align-items:center;gap:8px;margin:0;font-size:18px}.tl-head h2 svg{color:#b23a26}
+.tl-edit{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:4px 10px;font-size:13px}
+.tl-rule{margin:8px 0 12px;font-size:12px;line-height:1.7;color:var(--ts-muted,#69708a)}
+.tl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin:0;padding:0;list-style:none;min-width:0}
+.tl-card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:start;min-width:0;padding:12px;border:1px solid var(--ts-border,#e3e6f0);border-radius:14px;background:var(--ts-card,#fff)}
+.tl-on{border-color:#c9a24e;box-shadow:0 0 0 2px #e6c27866}
+.tl-body{display:flex;flex-direction:column;gap:4px;min-width:0}
+.tl-body strong{font-size:15px}.tl-body p{margin:0;font-size:12px;line-height:1.6;color:var(--ts-ink,#20243b)}
+.tl-body small{font-size:12px;color:var(--ts-muted,#69708a)}.tl-body .tl-live{color:#b23a26;font-weight:600}
+.tl-actions{grid-column:1/-1;display:flex;gap:6px;min-width:0}
+.tl-actions>button{flex:1 1 0;min-width:0;min-height:38px;padding:6px 8px;font-size:13px}
+/* 符纸：黄纸、朱砂边、中间一个字。 */
+.tl-paper{position:relative;display:grid;place-items:center;width:38px;height:56px;border-radius:3px;background:linear-gradient(180deg,#ffe58a,#f4c74a);box-shadow:inset 0 0 0 2px #f4c74a,inset 0 0 0 3px #c0392b,0 2px 6px #8a5a0033}
+.tl-paper::before,.tl-paper::after{content:'';position:absolute;left:50%;width:14px;height:2px;margin-left:-7px;background:#c0392b;border-radius:1px}
+.tl-paper::before{top:7px}.tl-paper::after{bottom:7px}
+.tl-paper-glyph{font-size:20px;font-weight:800;color:#b3261e;font-family:'STKaiti','KaiTi','Kaiti SC',serif;line-height:1}
+.tl-proxy{filter:hue-rotate(-12deg) saturate(.85)}
+.tl-shield{filter:hue-rotate(8deg)}
+/* 背包里的灵符：一行一种。 */
+.tl-bag{display:flex;flex-direction:column;gap:8px;margin:0 0 14px;padding:0;list-style:none}
+.tl-bag li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--ts-border,#e3e6f0);border-radius:12px;background:var(--ts-card,#fff)}
+.tl-bag .tl-paper{width:30px;height:44px}.tl-bag .tl-paper-glyph{font-size:16px}
+.tl-bag .tl-use{min-height:36px;padding:6px 12px;font-size:13px}
+.tl-bag-empty{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 14px;font-size:13px;color:var(--ts-muted,#69708a)}
+.fbp-subhead{margin:4px 0 8px;font-size:14px;color:var(--ts-muted,#69708a)}
+/* 名字旁的符印。 */
+.tl-seal{display:inline-flex;gap:2px;margin-left:4px;vertical-align:middle}
+.tl-seal-mark{display:inline-grid;place-items:center;width:16px;height:18px;border-radius:2px;background:linear-gradient(180deg,#ffe58a,#f4c74a);box-shadow:inset 0 0 0 1px #c0392b;font-size:11px;font-weight:800;line-height:1;color:#b3261e;font-family:'STKaiti','KaiTi','Kaiti SC',serif}
+@media(max-width:700px){.tl{padding:14px 12px}.tl-grid{grid-template-columns:minmax(0,1fr)}}

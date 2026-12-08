@@ -12,13 +12,19 @@ export function gamePoints(g:Pick<RatedGame,'won'|'team'|'opponent'>,consecutive
 const replayOrder=(a:RatedGame,b:RatedGame)=>a.end-b.end||a.matchId.localeCompare(b.matchId)||a.gameIndex-b.gameIndex;
 /** Replay the same canonical order as Elo without changing its values. Scope is
  * quarter + format, independent of the selected monthly/quarterly/annual view. */
-export function scoreSeasonGames(games:RatedGame[],scope:(game:RatedGame)=>string,rewardFactor:(game:RatedGame)=>1|0.5=()=>1){
+/** What 灵符 did to each game (lib/domain/talismans.ts), by `${matchId}:${gameIndex}:${playerId}`: a doubled win, a
+ * shielded loss that costs nothing, a loss that keeps the winning streak. Coins and 修为 never take it. */
+export type SeasonGameEffects={doubled:Set<string>;shielded:Set<string>;kept:Set<string>};
+const effectKey=(g:RatedGame)=>g.matchId+':'+g.gameIndex+':'+g.playerId;
+export function scoreSeasonGames(games:RatedGame[],scope:(game:RatedGame)=>string,rewardFactor:(game:RatedGame)=>1|0.5=()=>1,effects?:SeasonGameEffects){
  const streaks=new Map<string,number>();
  return [...games].sort(replayOrder).map(game=>{
-  const key=JSON.stringify([game.playerId,scope(game)]),wins=game.won?(streaks.get(key)??0)+1:0;
+  const key=JSON.stringify([game.playerId,scope(game)]),id=effects?effectKey(game):'',kept=!game.won&&!!effects?.kept.has(id);
+  const wins=game.won?(streaks.get(key)??0)+1:kept?streaks.get(key)??0:0;
   streaks.set(key,wins);
-  const factor=rewardFactor(game);
-  return {game,consecutiveWins:wins,rewardFactor:factor,upsetPoints:upsetBonus(game)*factor,streakPoints:game.won?winningStreakBonus(wins)*factor:0,points:gamePoints(game,wins)*factor};
+  const factor=rewardFactor(game),base=gamePoints(game,game.won?wins:0)*factor;
+  const doublePoints=game.won&&effects?.doubled.has(id)?base:0,shieldPoints=!game.won&&effects?.shielded.has(id)?-base:0;
+  return {game,consecutiveWins:wins,rewardFactor:factor,upsetPoints:upsetBonus(game)*factor,streakPoints:game.won?winningStreakBonus(wins)*factor:0,doublePoints,shieldPoints,keptStreak:kept,points:base+doublePoints+shieldPoints};
  });
 }
 
@@ -31,7 +37,7 @@ export type AvatarStreak={winningStreak:WinningStreaks;losingStreak:WinningStrea
 /** One pass for the avatar signs: the current-quarter winning and losing runs per format, kept only for the format
  * of the player's most recent rated game (the live state). Same rated sequence, order and quarter scope as the
  * season-point streaks; a win resets the losing run and a loss resets the winning run. */
-export function activeAvatarStreaks(games:RatedGame[],matches:Map<string,Match>,quarter:string){
+export function activeAvatarStreaks(games:RatedGame[],matches:Map<string,Match>,quarter:string,kept?:Set<string>){
  const runs=new Map<string,{singles:{wins:number;losses:number};doubles:{wins:number;losses:number};latest:'singles'|'doubles'}>();
  for(const game of [...games].sort(replayOrder)){
   const scope=seasonGameScope(game,matches.get(game.matchId)!);
@@ -39,7 +45,8 @@ export function activeAvatarStreaks(games:RatedGame[],matches:Map<string,Match>,
   const format=scope.endsWith(':singles')?'singles':scope.endsWith(':doubles')?'doubles':null;
   if(!format)continue;
   const run=runs.get(game.playerId)??{singles:{wins:0,losses:0},doubles:{wins:0,losses:0},latest:format};
-  const current=run[format];if(game.won){current.wins++;current.losses=0}else{current.losses++;current.wins=0}
+  // 续脉符 (lib/domain/talismans.ts): the loss it covers leaves the winning streak and its sign standing.
+  const current=run[format];if(game.won){current.wins++;current.losses=0}else if(!kept?.has(effectKey(game))){current.losses++;current.wins=0}
   run.latest=format;runs.set(game.playerId,run);
  }
  const result=new Map<string,AvatarStreak>();

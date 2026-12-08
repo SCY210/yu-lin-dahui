@@ -5,6 +5,7 @@ import {applyFriendSignup} from './friend-signup';
 import {activityAcknowledgementInput} from './activity-acknowledgement';
 import {applyTreasure,isTreasureAction} from './treasure-shop';
 import {applyFrames,isFrameAction} from './avatar-frames';
+import {applyTalismans,isTalismanAction} from './talismans';
 import {applyBond,isBondAction} from './bonds';
 import {applyPairingOdds} from './pairing-odds';
 import {applyBounty} from './bounties';
@@ -73,7 +74,7 @@ const rulesSchema = z.object({ win: z.number().int().min(0).max(100), loss: z.nu
 export async function digest(v: string) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)))).map(x => x.toString(16).padStart(2, '0')).join(''); }
 /** Testers manage recorded friends with administrators (docs/TESTER_MEMBER_MANAGEMENT.md). */
 const guestFriendActions = ['guestFriendMerge', 'guestFriendEdit', 'guestFriendHide'];
-export function authorized(a: Account, action: string) { if (!['bonusSeen', 'guestLevel', 'guestGender', 'noShow', 'noShowArrived', 'register', 'cancel', 'courtRegister', 'courtCancel', 'courtMoveQueue', 'friend', 'friendSignup', 'event', 'shuttleVote', 'pointsModeVote', 'feePaid', 'feeTransferPaid', 'feePayeeRemove', 'bountyRespond', 'bountySettings', ...duelActions, ...memberSocialActions].includes(action) && !isTreasureAction(action) && !isFrameAction(action) && !isBondAction(action) && !isEventAction(action) && !(guestFriendActions.includes(action) && canManageMembers(a)) && a.role !== 'admin')
+export function authorized(a: Account, action: string) { if (!['bonusSeen', 'guestLevel', 'guestGender', 'noShow', 'noShowArrived', 'register', 'cancel', 'courtRegister', 'courtCancel', 'courtMoveQueue', 'friend', 'friendSignup', 'event', 'shuttleVote', 'pointsModeVote', 'feePaid', 'feeTransferPaid', 'feePayeeRemove', 'bountyRespond', 'bountySettings', ...duelActions, ...memberSocialActions].includes(action) && !isTreasureAction(action) && !isFrameAction(action) && !isTalismanAction(action) && !isBondAction(action) && !isEventAction(action) && !(guestFriendActions.includes(action) && canManageMembers(a)) && a.role !== 'admin')
     fail('403: 仅副宗主可以执行此操作'); }
 const schemas = {
     grantPoints: pointGrantInput,
@@ -114,6 +115,7 @@ export async function apply(s: State, a: Account, action: string, input: unknown
     if(applyBookingCancellation(s,a,action,input,now))return null;
     if(applyTreasure(s,a,action,input,now)) return null;
     if(applyFrames(s,a,action,input,now)) return null;
+    if(applyTalismans(s,a,action,input,now)) return null;
     if(applyBond(s,a,action,input)) return null;
     if(applyPairingOdds(s,a,action,input,now)) return null;
     if(applyLockedPairs(s,a,action,input,now)) return null;

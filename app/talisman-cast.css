@@ -1,0 +1,71 @@
+/* 灵符生效演出 (app/talisman-cast.tsx). One CSS timeline, about 2.6s: 起符 0–.7s, 燃符 .7–1.5s, 敕令 1.5–1.9s, 生效 from
+   --tc-at. Only transform and opacity animate. Skipping remounts the scene with a short --tc-at and no intro layers.
+   Each talisman has its own light: 聚灵 gold, 金钟 bronze, 续脉 jade, 替死 crimson. The JS timer (CAST_REVEAL_MS) matches. */
+.tc{
+ --tc-c0:#fff8de;--tc-c1:#ffe08a;--tc-c2:#f1b93c;--tc-c3:#a8741a;--tc-ink:#fff7e2;--tc-sub:#eedfba;--tc-veil:#3a240b;
+ --tc-at:1.9s;--tc-stage:clamp(240px,46vh,380px);
+ position:fixed;inset:0;z-index:2147482000;overflow:hidden;color:var(--tc-ink);text-align:center;line-height:1.6;
+ font-family:Arial,'PingFang SC','Microsoft YaHei',sans-serif;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation;
+}
+.tc[data-kind=shield]{--tc-c0:#fff3e0;--tc-c1:#f6cf8e;--tc-c2:#d39a4a;--tc-c3:#8a5a22;--tc-veil:#33210f}
+.tc[data-kind=streak]{--tc-c0:#effff6;--tc-c1:#9fe8c4;--tc-c2:#3fbf8a;--tc-c3:#1d7a57;--tc-veil:#0d2a20}
+.tc[data-kind=proxy]{--tc-c0:#fff0f0;--tc-c1:#ffb0a8;--tc-c2:#e2524a;--tc-c3:#8f1f2a;--tc-veil:#2e0b14}
+.tc[data-phase=intro]{cursor:pointer}
+.tc[data-skip]{--tc-at:.1s}
+.tc *,.tc *::before,.tc *::after{box-sizing:border-box}
+.tc-veil{position:absolute;inset:0;background:radial-gradient(ellipse 75% 55% at 50% 40%,var(--tc-veil),#0b0710 64%,#040306);opacity:.97;animation:tc-fade .4s ease-out both}
+.tc-body{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:20px}
+.tc-stage{position:relative;display:grid;place-items:center;width:var(--tc-stage);height:var(--tc-stage);flex-shrink:0}
+.tc-stage>*{grid-area:1/1}
+/* 背光：缓慢旋转的放射光。 */
+.tc-glory{width:100%;height:100%;border-radius:50%;background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--tc-c1) 34%,transparent) 0 6deg,transparent 6deg 22deg);mask:radial-gradient(circle,#000 22%,transparent 70%);-webkit-mask:radial-gradient(circle,#000 22%,transparent 70%);opacity:0;animation:tc-fade .6s ease-out var(--tc-at) forwards,tc-spin 26s linear var(--tc-at) infinite}
+/* 法阵：外圈八个符字和两道虚线圆，起符时展开，之后一直慢转。 */
+.tc-array{position:relative;width:86%;height:86%;border-radius:50%;opacity:0;animation:tc-array .7s ease-out .2s forwards,tc-spin 14s linear infinite}
+.tc[data-skip] .tc-array{animation:tc-array .3s ease-out forwards,tc-spin 14s linear infinite}
+.tc-array>i{position:absolute;inset:6%;border-radius:50%;border:1.5px dashed color-mix(in srgb,var(--tc-c1) 70%,transparent)}
+.tc-array>i+i{inset:0;border:1px solid color-mix(in srgb,var(--tc-c2) 60%,transparent);box-shadow:0 0 18px color-mix(in srgb,var(--tc-c2) 40%,transparent),inset 0 0 18px color-mix(in srgb,var(--tc-c2) 30%,transparent)}
+.tc-array>span{position:absolute;left:50%;top:50%;width:1.6em;margin:-.8em 0 0 -.8em;font:700 clamp(14px,2.4vh,19px)/1.6em 'STKaiti','KaiTi','Kaiti SC',serif;color:var(--tc-c1);text-shadow:0 0 8px var(--tc-c2);transform:rotate(calc(var(--i) * 45deg)) translateY(calc(var(--tc-stage) * -.43 + .2em))}
+/* 符纸：从下方升起，朱砂字亮起，再从下往上烧成光。 */
+.tc-paper{position:relative;display:grid;place-items:center;width:clamp(84px,14vh,118px);aspect-ratio:3/5;border-radius:4px;background:linear-gradient(180deg,#ffe78f,#f2c447);box-shadow:inset 0 0 0 3px #f2c447,inset 0 0 0 5px #b8321f,0 0 30px color-mix(in srgb,var(--tc-c2) 60%,transparent);animation:tc-rise .7s cubic-bezier(.2,.9,.3,1.2) both,tc-shake .8s ease-in-out .7s both,tc-burn-out .35s ease-in 1.45s forwards}
+.tc-paper span{font:800 clamp(40px,7vh,58px)/1 'STKaiti','KaiTi','Kaiti SC',serif;color:#b3261e;animation:tc-glyph .8s ease-in-out .5s both}
+.tc-burn{position:absolute;inset:0;border-radius:4px;background:linear-gradient(0deg,#fff5cf 0%,var(--tc-c1) 18%,var(--tc-c2) 36%,transparent 60%);transform-origin:bottom;transform:scaleY(0);animation:tc-burn .8s ease-in .7s forwards}
+/* 光粒向符纸汇聚。 */
+.tc-gather{position:relative;width:0;height:0}
+.tc-gather i{position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:var(--tc-c0);box-shadow:0 0 8px var(--tc-c1);opacity:0;animation:tc-gather .8s ease-in calc(.7s + var(--d)) both}
+/* 敕令：闪光、冲击波和火星。 */
+.tc-flash{position:absolute;left:50%;top:50%;width:200vmax;height:200vmax;margin:-100vmax 0 0 -100vmax;border-radius:50%;background:radial-gradient(circle,#fffdf2 0%,color-mix(in srgb,var(--tc-c1) 70%,transparent) 18%,transparent 46%);opacity:0;animation:tc-flash .6s ease-out 1.45s both}
+.tc-shocks{position:relative;width:0;height:0}
+.tc-shocks i{position:absolute;left:-60px;top:-60px;width:120px;height:120px;border-radius:50%;border:3px solid var(--tc-c1);opacity:0;animation:tc-shock .8s ease-out 1.5s both}
+.tc-shocks i+i{animation-delay:1.62s;border-width:2px}
+.tc-embers{position:relative;width:0;height:0}
+.tc-embers i{position:absolute;left:calc(var(--s) / -2);top:calc(var(--s) / -2);width:var(--s);height:var(--s);border-radius:50%;background:radial-gradient(circle,var(--tc-c0),var(--tc-c2) 60%,transparent);opacity:0;animation:tc-ember var(--t) cubic-bezier(.15,.7,.3,1) calc(1.5s + var(--d)) both}
+/* 印章：大字落下定格，之后轻轻呼吸。 */
+.tc-seal{display:grid;place-items:center;width:clamp(110px,19vh,150px);aspect-ratio:1;border-radius:18%;background:radial-gradient(circle at 50% 40%,var(--tc-c2),var(--tc-c3));box-shadow:0 0 0 4px color-mix(in srgb,var(--tc-c0) 55%,transparent),0 0 0 9px color-mix(in srgb,var(--tc-c2) 35%,transparent),0 0 46px color-mix(in srgb,var(--tc-c1) 70%,transparent),inset 0 0 22px #0005;opacity:0;animation:tc-stamp .45s cubic-bezier(.3,1.6,.5,1) var(--tc-at) forwards,tc-breathe 2.6s ease-in-out calc(var(--tc-at) + .6s) infinite}
+.tc-seal span{font:800 clamp(64px,11vh,88px)/1 'STKaiti','KaiTi','Kaiti SC',serif;color:var(--tc-c0);text-shadow:0 2px 0 #0004,0 0 18px var(--tc-c1)}
+/* 文案。 */
+.tc-copy{display:flex;flex-direction:column;align-items:center;gap:4px;max-width:min(520px,92vw)}
+.tc-kicker{margin:0;font-size:13px;letter-spacing:.3em;color:var(--tc-c1);opacity:0;animation:tc-up .4s ease-out calc(var(--tc-at) + .1s) forwards}
+.tc-title{margin:0;font-size:clamp(24px,4.4vh,34px);font-weight:800;letter-spacing:.08em;color:var(--tc-c0);text-shadow:0 0 18px color-mix(in srgb,var(--tc-c2) 80%,transparent)}
+.tc-title span{display:inline-block;opacity:0;animation:tc-char .35s cubic-bezier(.3,1.5,.5,1) calc(var(--tc-at) + .15s + var(--i) * .06s) forwards}
+.tc-note,.tc-until{margin:0;font-size:14px;color:var(--tc-sub);opacity:0;animation:tc-up .4s ease-out calc(var(--tc-at) + .45s) forwards}
+.tc-until{font-size:12px;color:var(--tc-c1);animation-delay:calc(var(--tc-at) + .55s)}
+.tc .tc-ok{margin-top:12px;min-width:190px;min-height:48px;padding:0 30px;border-radius:999px;border:1px solid var(--tc-c0);background:linear-gradient(180deg,var(--tc-c1),var(--tc-c2) 55%,var(--tc-c3));color:#2a1405;font-size:18px;font-weight:800;letter-spacing:.5em;text-indent:.5em;cursor:pointer;box-shadow:0 0 0 4px color-mix(in srgb,var(--tc-c2) 22%,transparent),0 10px 28px color-mix(in srgb,var(--tc-c1) 40%,transparent);opacity:0;animation:tc-stamp .45s cubic-bezier(.3,1.5,.5,1) calc(var(--tc-at) + .6s) forwards}
+.tc[data-kind=streak] .tc-ok,.tc[data-kind=proxy] .tc-ok{color:#fff}
+.wuxia-theme .tc .tc-ok{border-radius:4px;font-family:'KaiTi','STKaiti','Kaiti SC','Songti SC','SimSun',serif}
+@keyframes tc-fade{from{opacity:0}to{opacity:1}}
+@keyframes tc-spin{to{rotate:360deg}}
+@keyframes tc-array{from{opacity:0;transform:scale(.4)}to{opacity:.9;transform:none}}
+@keyframes tc-rise{from{opacity:0;transform:translateY(40vh) scale(.5) rotate(-8deg)}to{opacity:1;transform:none}}
+@keyframes tc-shake{0%,100%{translate:0 0}20%{translate:-2px 1px}40%{translate:2px -1px}60%{translate:-1px -2px}80%{translate:1px 2px}}
+@keyframes tc-glyph{0%{opacity:.6}60%{opacity:1;text-shadow:0 0 14px #ff6a3d,0 0 28px #ffcf6a}100%{opacity:1;text-shadow:0 0 22px #fff3c4,0 0 40px #ffcf6a}}
+@keyframes tc-burn{to{transform:scaleY(1.4)}}
+@keyframes tc-burn-out{to{opacity:0;transform:scale(1.25)}}
+@keyframes tc-gather{0%{opacity:0;transform:rotate(var(--a)) translateX(var(--r))}30%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateX(0)}}
+@keyframes tc-flash{0%{opacity:0;transform:scale(.05)}25%{opacity:1}100%{opacity:0;transform:scale(1)}}
+@keyframes tc-shock{0%{opacity:1;transform:scale(.2)}100%{opacity:0;transform:scale(3.2)}}
+@keyframes tc-ember{0%{opacity:0;transform:rotate(var(--a)) translateX(0)}10%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateX(var(--r))}}
+@keyframes tc-stamp{0%{opacity:0;transform:scale(1.8)}100%{opacity:1;transform:none}}
+@keyframes tc-breathe{50%{scale:1.05}}
+@keyframes tc-up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes tc-char{from{opacity:0;transform:translateY(.5em) scale(.5)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.tc *,.tc *::before,.tc *::after{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
