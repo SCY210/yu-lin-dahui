@@ -112,27 +112,29 @@ function StormArt({tier}:{tier:number}){
 }
 
 /** `frame` shows the member's worn 头像框 (lib/domain/avatar-frames.ts). Only the large spots ask for it (my page, the
- * profile, the podium): a long list full of animated frames would be heavy on phones. A streak sign wins while it lasts. */
+ * profile, the podium): a long list full of animated frames would be heavy on phones. A winning or losing streak sign
+ * shows together with the frame: the framed avatar takes the photo's place inside the sign, so the sign's motif and
+ * seal stay on top and the 八卦 array stays behind. */
 export function Avatar({p,size='',eager=false,frame=false}:{p?:AvatarPlayer;size?:string;eager?:boolean;frame?:boolean}){
  const streak=p?.winningStreak,wins=streak?Math.max(streak.singles,streak.doubles):0,onFire=wins>=seasonPointsPolicy.streak.start;
  const lost=p?.losingStreak,losses=lost?Math.max(lost.singles,lost.doubles):0,stormy=!onFire&&losses>=losingTiers[0].losses;
  const ref=useRef<HTMLSpanElement>(null),moving=useVisibleAvatarMotion(ref,onFire||stormy);
- const tier=streakTier(wins),info=streakTiers[tier-1];
+ const tier=streakTier(wins),info=streakTiers[tier-1],worn=frame?wornFrame(p):undefined;
+ /** The face inside a streak sign: the photo, or the photo in its worn frame. */
+ const face=(name:string)=>worn?<FramedAvatar frame={worn} size="af-framed"><AvatarImage p={{...p,name}} size="yf-avatar" eager={eager}/></FramedAvatar>:<AvatarImage p={{...p,name}} size="avatar-fire-image" eager={eager}/>;
  const label=onFire&&streak&&info?info.name+' · '+[streak.singles>=seasonPointsPolicy.streak.start?'单打 '+streak.singles+' 连胜':'',streak.doubles>=seasonPointsPolicy.streak.start?'双打 '+streak.doubles+' 连胜':''].filter(Boolean).join(' · '):'';
  if(stormy&&lost){
   const lossTier=losingTier(losses),loss=losingTiers[lossTier-1];
   const lossLabel=loss.name+' · '+[lost.singles>=losingTiers[0].losses?'单打 '+lost.singles+' 连败':'',lost.doubles>=losingTiers[0].losses?'双打 '+lost.doubles+' 连败':''].filter(Boolean).join(' · ');
   return <span ref={ref} className={'avatar avatar-fire-shell '+size} title={lossLabel} data-moving={moving?'true':'false'} data-mood="loss" data-tier={lossTier}>
-   <AvatarImage p={{...p,name:(p?.name??'球友')+' · '+lossLabel}} size="avatar-fire-image" eager={eager}/>
+   {face((p?.name??'球友')+' · '+lossLabel)}
    {lossTier===3&&<span className="al-strike" aria-hidden="true"/>}
    <svg className="avatar-fire-art" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><StormArt tier={lossTier}/></svg>
    <span className="avatar-fire-seal" aria-hidden="true"><span className="af-seal-word">{loss.seal(losses)}</span></span>
   </span>;
  }
- const worn=frame&&!onFire&&!stormy?wornFrame(p):undefined;
- if(worn)return <FramedAvatar frame={worn} size={size} title={frameName(worn)}><AvatarImage p={p} size="yf-avatar" eager={eager}/></FramedAvatar>;
- const img=<AvatarImage p={onFire?{...p,name:(p?.name??'球友')+' · '+label}:p} size={onFire?'avatar-fire-image':size} eager={eager}/>;
- if(!onFire||!info)return img;
+ if(!onFire||!info)return worn?<FramedAvatar frame={worn} size={size} title={frameName(worn)}><AvatarImage p={p} size="yf-avatar" eager={eager}/></FramedAvatar>:<AvatarImage p={p} size={size} eager={eager}/>;
+ const img=face((p?.name??'球友')+' · '+label);
  return <span ref={ref} className={'avatar avatar-fire-shell '+size} title={label} data-moving={moving?'true':'false'} data-tier={tier}>
   {tier===3&&<svg className="avatar-fire-art avatar-fire-back" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><BaguaBack/></svg>}
   {img}<svg className="avatar-fire-art" viewBox="0 0 100 100" aria-hidden="true" focusable="false">

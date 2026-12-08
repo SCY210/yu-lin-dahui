@@ -47,5 +47,17 @@ try{
  for(const [tier,name] of [['',"al-seal-droop"],["\\[data-tier='2'\\]","al-seal-sway"],["\\[data-tier='3'\\]","al-seal-crackle"]])assert.match(css,new RegExp('\\[data-mood=loss\\]'+tier+' \\.avatar-fire-seal>\\.af-seal-word\\{[^}]*animation:'+name+' [^;}]*infinite'),name);
  assert.match(css,/@keyframes al-seal-struck\{0%,68%/,'the tribulation seal flares in step with the strike (al-strike, 3.8s)');
  assert.match(css,/prefers-reduced-motion:reduce\)\{\.avatar-fire-shell\[data-mood=loss\] \.avatar-fire-seal::after,\.avatar-fire-shell\[data-mood=loss\] \.avatar-fire-seal>\.af-seal-word\{animation:none!important\}/,'reduced motion stops the seal effects');
- console.log('PASS on-fire avatar: lasting losing-seal text effects per tier, two-win threshold, three cultivation tiers with their own seal words, singles/doubles tooltip, unchanged dimensions/fallback, decorative SVG, pause offscreen/background, reduced motion and removal/observer cleanup on loss');
+ // A worn 头像框 shows together with a winning or losing sign: the framed photo sits inside the sign, under its seal.
+ {const framed={name:'Fictional player',avatarId:'fixture-avatar',avatarFrame:'ink-feather',avatarFrames:[{id:'ink-feather'}]};let view;
+  for(const [streak,mood] of [[{winningStreak:{singles:0,doubles:4}},undefined],[{losingStreak:{singles:3,doubles:0}},'loss']]){
+   await act(async()=>{view=create(React.createElement(Avatar,{p:{...framed,...streak},size:'pp-avatar',frame:true}),{createNodeMock:()=>({})})});
+   const outer=view.root.findAll(n=>n.type==='span'&&n.props.className?.includes('avatar-fire-shell'))[0];assert.ok(outer,'the sign stays');assert.equal(outer.props['data-mood'],mood);
+   const frame=outer.findAll(n=>n.type==='span'&&n.props.className?.includes('yf-frame'))[0];assert.ok(frame,'the worn frame stays too');assert.match(frame.props.className,/yf-ink-feather af-framed/);
+   assert.equal(frame.findAllByType('img').length,1,'the photo sits inside the frame');assert.ok(outer.findByProps({className:'avatar-fire-seal'}),'the seal stays on top');
+   await act(async()=>view.unmount());
+  }
+  await act(async()=>{view=create(React.createElement(Avatar,{p:{...framed,winningStreak:{singles:0,doubles:4}},size:'ranking-avatar'}),{createNodeMock:()=>({})})});
+  assert.equal(view.root.findAll(n=>n.type==='span'&&n.props.className?.includes('yf-frame')).length,0,'lists without frame keep the plain sign');await act(async()=>view.unmount());
+  assert.match(css,/span\.avatar-fire-shell>span\.avatar\.yf-frame\.af-framed\{width:100%;height:100%/);}
+ console.log('PASS on-fire avatar: worn frame shown together with winning and losing signs, lasting losing-seal text effects per tier, two-win threshold, three cultivation tiers with their own seal words, singles/doubles tooltip, unchanged dimensions/fallback, decorative SVG, pause offscreen/background, reduced motion and removal/observer cleanup on loss');
 }finally{if(renderer)await act(async()=>renderer.unmount());assert.equal(observed.size,0);assert.equal(listeners.size,0);for(const [key,value]of Object.entries(old))globalThis[key]=value}
