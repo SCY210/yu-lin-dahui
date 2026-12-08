@@ -55,7 +55,7 @@ try{
  assert.ok(page().includes('抽到的都是你还没有的款；不想要的可以卖出，每款得 50 羽币'));assert.ok(!page().includes('必定集齐'),'sells make the old six-draw promise wrong');
  assert.equal(text(drawButton()),'抽一次 · 150 羽币');assert.ok(!drawButton().props.disabled);assert.equal(sells().length,0,'actions live in the details, not on the shelf');assert.equal(lamps().length,0);
  // 点格子看介绍：已拥有的可佩戴和卖出，载荷严格只有 frameId 和 expectedPrice，requestId 由服务端注入。
- await view('竹林听风');assert.ok(titles().includes('竹林听风'));assert.ok(page().includes('翠玉框缠金丝竹节'));assert.ok(page().includes('已拥有 · 收在背包'));
+ await view('竹林听风');assert.ok(titles().includes('竹林听风'));assert.ok(page().includes('翠玉框缠金丝竹节'));assert.ok(page().includes('已拥有 · 收在储物戒'));
  assert.equal(sells().length,1);await press(sellOf('竹林听风'),'sell bamboo');assert.ok(!titles().includes('竹林听风'),'the confirmation takes over from the details');
  let form=forms.at(-1);assert.equal(form.action,'frameSell');assert.deepEqual(form.values,{frameId:'bamboo-wind',expectedPrice:50});assert.deepEqual(form.fields,[]);
  assert.deepEqual(form.convert({...form.values,reason:'ignored',requestId:'ignored'}),{frameId:'bamboo-wind',expectedPrice:50});

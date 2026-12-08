@@ -92,7 +92,7 @@ function memberPlayer(s:State,a:Account,doing:string){
  if(!p?.enabled||isGuest(s,p.id)||!s.accounts.some(x=>x.playerId===p.id))fail(`只有已启用的正式球友可以${doing}`);
  return p;
 }
-/** 买一张灵符：扣羽币，放进背包，等自己挑时间用。同一请求编号重发只返回原结果。 */
+/** 买一张灵符：扣羽币，收进储物戒，等自己挑时间用。同一请求编号重发只返回原结果。 */
 export function talismanBuy(s:State,a:Account,input:unknown,now:number){
  const c=talismanBuyInput.parse(input),p=memberPlayer(s,a,'购买灵符'),cost=talismanSettings(s).prices[c.kind],name=talismanName(c.kind);
  const prior=s.treasureLedger.find(r=>r.actor===a.id&&r.requestId===c.requestId);
@@ -105,11 +105,11 @@ export function talismanBuy(s:State,a:Account,input:unknown,now:number){
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'talismanBuy',reason:'购买灵符',changes:{playerId:p.id,kind:c.kind,price:cost}});
  return record;
 }
-/** 使用灵符：用掉背包里最早买的一张。同一种灵符一次只能有一张生效，每个排名季度每种最多用 perQuarter 张。 */
+/** 使用灵符：用掉储物戒里最早买的一张。同一种灵符一次只能有一张生效，每个排名季度每种最多用 perQuarter 张。 */
 export function talismanUse(s:State,a:Account,input:unknown,now:number){
  const c=talismanUseInput.parse(input),p=memberPlayer(s,a,'使用灵符'),name=talismanName(c.kind),limit=talismanSettings(s).perQuarter;
  const held=heldTalismans(p,c.kind).sort((x,y)=>x.at-y.at||x.id.localeCompare(y.id))[0];
- if(!held)fail(`背包里没有${name}`);
+ if(!held)fail(`储物戒里没有${name}`);
  if(usedThisQuarter(p,c.kind,now)>=limit)fail(limit?`本季度${name}已用满 ${limit} 张，下个季度再用`:`宗主暂时关闭了${name}`);
  const ledger=realmLedger(s,now);
  if(activeTalismans(p,talismanEffects(s,ledger.games,now),now).some(t=>t.kind===c.kind))fail(`${name}还在生效中，生效结束后才能再用一张`);

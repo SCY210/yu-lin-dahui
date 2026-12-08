@@ -20,3 +20,11 @@
 .ts-ring-more{margin-top:10px;width:100%}
 .wuxia-theme .ts-ring,.wuxia-theme .ts-ring-item{border-radius:4px}
 @media(max-width:700px){.ts-ring-items{grid-template-columns:minmax(0,1fr)}.ts-ring{padding:14px 12px}}
+/* 储物戒的三个分类（头像框、灵符、道具）沿用宝阁商品分类按钮的样子；弹窗里不再重复标题和边框。 */
+.ts-ring-tabs{display:flex;gap:18px;margin:12px 0 0;border-bottom:1px solid var(--ts-border,#e3e6f0);flex-wrap:wrap}
+.ts-ring-tabs button{border:0;border-bottom:2px solid transparent;background:transparent;color:var(--ts-muted,#687089);padding:10px 0;min-height:44px;border-radius:0;font:inherit;font-size:14px;cursor:pointer}
+.ts-ring-tabs button[aria-pressed=true]{border-bottom-color:#b88a3c;color:#8a5a14;font-weight:650}
+.ts-ring-tab-count{margin-left:6px;font-size:11px;opacity:.7;font-variant-numeric:tabular-nums}
+.ts-ring-shelf{margin-top:12px;min-width:0}
+.ts-ring.ts-ring-bare{margin:0;padding:0;border:0;background:none}
+.ts-ring.ts-ring-bare .ts-ring-tabs{margin-top:0}

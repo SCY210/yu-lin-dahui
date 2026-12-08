@@ -1,7 +1,8 @@
 'use client';
-import {useState} from 'react';
+import {useState,type ReactNode} from 'react';
 import {Gem,Megaphone,Package} from 'lucide-react';
 import type {ClubData} from '../lib/contracts/club';
+import type {CardContext} from './match-card';
 import GiftArt from './gift-art';
 import {fmt} from './form-fields';
 import {hornDuration,hornTextMax} from '../lib/domain/horn';
@@ -23,15 +24,32 @@ function ringStatus(item:Item,onAir:boolean){
  return item.status==='pending'?'待宗主发放':'已发放';
 }
 
-/** 储物戒 (docs/BONDS.md): the shop items a member holds, received as gifts or redeemed for themselves. A gifted
- * 传音喇叭 waits here until its receiver writes their own text and puts it on air. */
-export default function StorageRing({items,busy,name,onAir,onUseHorn}:{items:Item[];busy:boolean;name:(id:string)=>string;onAir:Set<string>;onUseHorn:(item:Item,text:string)=>void}){
+/** The 传音喇叭 confirmation, shared by the 宝阁 and the 我的页 储物戒. */
+export function hornUse(open:CardContext['open']){
+ return (item:Item,text:string)=>open('确认传音','treasureHornUse',{orderId:item.id,hornText:text},[],v=>({orderId:v.orderId,hornText:v.hornText}),`使用储物戒里的「${item.productName}」，确认后立刻在所有页面顶部滚动 ${hornDuration(item.hornHours??0)}：${text}`);
+}
+
+type Tab='frames'|'talismans'|'items';
+/** What the member holds in 头像框 and 灵符; their panels come from the caller (app/frame-backpack.tsx, app/talismans.tsx). */
+type Shelves={frames:ReactNode;frameCount:number;talismans?:ReactNode;talismanCount:number};
+
+/** 储物戒 (docs/BONDS.md, docs/TREASURE_SHOP.md): everything a member holds, on three tabs. 头像框 and 灵符 come from
+ * the 盲盒 and the 符箓 counter; 道具 are shop items received as gifts or redeemed for themselves. A gifted 传音喇叭
+ * waits here until its receiver writes their own text and puts it on air. It opens on 道具 while a horn waits to be
+ * used, otherwise on the first tab holding something. `heading={false}` drops the title inside a dialog that has one. */
+export default function StorageRing({items,busy,name,onAir,onUseHorn,shelves,heading=true}:{items:Item[];busy:boolean;name:(id:string)=>string;onAir:Set<string>;onUseHorn:(item:Item,text:string)=>void;shelves?:Shelves;heading?:boolean}){
  const [limit,setLimit]=useState(page),[using,setUsing]=useState<Item|null>(null);
  const sorted=[...items].sort((a,b)=>Number(ringUnused(b))-Number(ringUnused(a))||b.at-a.at);
  const unused=sorted.filter(ringUnused).length;
- return <section className="ts-ring" aria-labelledby="ts-ring-title">
-  <div className="ts-ring-head"><h2 id="ts-ring-title"><Gem size={19} aria-hidden="true"/>储物戒</h2><span>{items.length?items.length+' 件道具'+(unused?' · '+unused+' 件待使用':''):'空空如也'}</span></div>
-  {!items.length?<p className="ts-ring-empty">戒中尚无一物。兑换的好物、道友相赠的礼物都会收进这里。</p>:<>
+ const tabs:[Tab,string,number][]=shelves?[['frames','头像框',shelves.frameCount],...(shelves.talismans?[['talismans','灵符',shelves.talismanCount] as [Tab,string,number]]:[]),['items','道具',items.length]]:[];
+ const [tab,setTab]=useState<Tab>(()=>!shelves||unused?'items':tabs.find(t=>t[2]>0)?.[0]??'frames');
+ const summary=shelves?tabs.filter(t=>t[2]>0).map(([key,label,n])=>label+' '+n+(key==='frames'?' 款':key==='talismans'?' 张':' 件')).join(' · ')+(unused?' · '+unused+' 件待使用':''):items.length?items.length+' 件道具'+(unused?' · '+unused+' 件待使用':''):'';
+ return <section className={'ts-ring'+(heading?'':' ts-ring-bare')} aria-labelledby={heading?'ts-ring-title':undefined} aria-label={heading?undefined:'储物戒'}>
+  {heading&&<div className="ts-ring-head"><h2 id="ts-ring-title"><Gem size={19} aria-hidden="true"/>储物戒</h2><span>{summary||'空空如也'}</span></div>}
+  {shelves&&<div className="ts-ring-tabs" role="group" aria-label="储物戒分类">{tabs.map(([key,label,n])=><button type="button" key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}>{label}<span className="ts-ring-tab-count">{n}</span></button>)}</div>}
+  {shelves&&tab==='frames'&&<div className="ts-ring-shelf">{shelves.frames}</div>}
+  {shelves&&tab==='talismans'&&<div className="ts-ring-shelf">{shelves.talismans}</div>}
+  {(!shelves||tab==='items')&&(!items.length?<p className="ts-ring-empty">戒中尚无道具。兑换的好物、道友相赠的礼物都会收进这里。</p>:<>
    <ul className="ts-ring-items">{sorted.slice(0,limit).map(item=>{const free=ringUnused(item);return <li key={item.id} className={'ts-ring-item'+(free?' ts-ring-ready':'')}>
     <span className="ts-ring-icon" aria-hidden="true">{item.kind==='gift'?<GiftArt name={item.productName}/>:item.kind==='horn'?<Megaphone size={22}/>:<Package size={22}/>}</span>
     <div className="ts-ring-main">
@@ -43,7 +61,7 @@ export default function StorageRing({items,busy,name,onAir,onUseHorn}:{items:Ite
     {free?<button type="button" className="primary ts-ring-use" disabled={busy} onClick={()=>setUsing(item)}>使用</button>:<span className="ts-ring-status">{ringStatus(item,onAir.has(item.id))}</span>}
    </li>})}</ul>
    {sorted.length>limit&&<button type="button" className="ghost ts-ring-more" onClick={()=>setLimit(limit+page)}>再看 {Math.min(page,sorted.length-limit)} 件（共 {sorted.length} 件）</button>}
-  </>}
+  </>)}
   {using&&<HornUse key={using.id} item={using} busy={busy} onClose={()=>setUsing(null)} onUse={text=>{setUsing(null);onUseHorn(using,text)}}/>}
  </section>;
 }

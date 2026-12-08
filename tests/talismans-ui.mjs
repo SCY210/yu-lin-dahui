@@ -22,14 +22,14 @@ const byLabel=label=>buttons().find(b=>b.props['aria-label']===label);
 try{
  await mount(React.createElement(TalismanCounter,{data:data(),open}));
  const page=text(renderer.toJSON());
- for(const part of ['符箓 · 灵符','聚灵符','金钟符','续脉符','替死符','背包 2 张 · 本季已用 0 / 3','每种每季最多用 3 张','不影响修为、分组和羽币'])assert.ok(page.includes(part),part);
+ for(const part of ['符箓 · 灵符','聚灵符','金钟符','续脉符','替死符','储物戒 2 张 · 本季已用 0 / 3','每种每季最多用 3 张','不影响修为、分组和羽币'])assert.ok(page.includes(part),part);
  assert.ok(page.includes('聚灵符生效中 · 至'),'an active 聚灵符 shows until when');
  // Buying needs the coins; using needs one held, none in force and the quarterly limit not reached.
  assert.equal(byLabel('购买聚灵符 · 200 羽币').props.disabled,true,'150 coins cannot buy a 200 talisman');
  assert.equal(byLabel('购买金钟符 · 60 羽币').props.disabled,false);
  assert.equal(byLabel('使用聚灵符（生效中）').props.disabled,true);
  assert.equal(byLabel('使用续脉符（本季已用满）').props.disabled,true);
- assert.equal(byLabel('使用替死符（背包里没有）').props.disabled,true);
+ assert.equal(byLabel('使用替死符（储物戒里没有）').props.disabled,true);
  assert.equal(buttons().some(b=>text(b).includes('设置')),false,'only the owner sees the settings');
  await act(()=>byLabel('购买金钟符 · 60 羽币').props.onClick());
  let form=forms.at(-1);assert.equal(form.action,'talismanBuy');assert.deepEqual(form.values,{kind:'shield',expectedPrice:60});assert.deepEqual(form.convert(form.values),{kind:'shield',expectedPrice:60});

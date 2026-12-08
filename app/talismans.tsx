@@ -20,14 +20,14 @@ export function activeLabel(t:ActiveTalisman){
 function actions(data:ClubData,open:CardContext['open']){
  const shop=data.treasureShop,perQuarter=shop.talismans.perQuarter;
  const buy=(t:Item)=>open('购买灵符','talismanBuy',{kind:t.kind,expectedPrice:t.price},[],v=>({kind:v.kind,expectedPrice:v.expectedPrice}),
-  `购买「${t.name}」1 张，${count(t.price)} 羽币。当前余额 ${count(shop.balance)} 羽币，买后剩余 ${count(shop.balance-t.price)} 羽币。买下后放进背包，自己挑时间用。`);
+  `购买「${t.name}」1 张，${count(t.price)} 羽币。当前余额 ${count(shop.balance)} 羽币，买后剩余 ${count(shop.balance-t.price)} 羽币。买下后收进储物戒，自己挑时间用。`);
  const use=(t:Item)=>open('使用灵符','talismanUse',{kind:t.kind},[],v=>({kind:v.kind}),
   `使用「${t.name}」：${t.effect}只对使用之后才开打的比赛有效，用了不能撤回。这是本季度第 ${t.used+1} / ${perQuarter} 张${t.name}。`);
  return {buy,use};
 }
 /** Why a held talisman cannot be used right now, or '' when it can. */
 function blocked(t:Item,perQuarter:number){
- if(!t.held)return '背包里没有';
+ if(!t.held)return '储物戒里没有';
  if(t.active)return '生效中';
  if(t.used>=perQuarter)return perQuarter?'本季已用满':'暂未开放';
  return '';
@@ -52,7 +52,7 @@ export default function TalismanCounter({data,open,busy=false}:Props){
    <div className="tl-body">
     <strong>{t.name}</strong>
     <p>{t.effect}</p>
-    <small>背包 {t.held} 张 · 本季已用 {t.used} / {info.perQuarter}</small>
+    <small>储物戒 {t.held} 张 · 本季已用 {t.used} / {info.perQuarter}</small>
     {t.active&&<small className="tl-live">{activeLabel(t.active)}</small>}
    </div>
    <div className="tl-actions">
@@ -63,7 +63,7 @@ export default function TalismanCounter({data,open,busy=false}:Props){
  </section>;
 }
 
-/** 背包 · 灵符: the talismans the member holds or has in force, each with its use button. */
+/** 储物戒 · 灵符: the talismans the member holds or has in force, each with its use button. */
 export function TalismanBag({data,open,busy=false,onOpenShop}:Props&{onOpenShop?:()=>void}){
  const info=data.treasureShop.talismans,{use}=actions(data,open),list=info.items.filter(t=>t.held||t.active);
  if(!list.length)return <p className="tl-bag-empty">还没有灵符。{onOpenShop&&<button type="button" className="ghost" disabled={busy} onClick={onOpenShop}>去宝阁符箓柜台看看</button>}</p>;

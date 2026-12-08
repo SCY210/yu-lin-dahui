@@ -103,7 +103,7 @@ export default function FrameBox({data,open,busy=false}:{data:ClubData;open:Card
    <DialogHeader><DialogTitle>{detail.name}</DialogTitle><DialogDescription>{detail.note}</DialogDescription></DialogHeader>
    <div className="fb-detail-stage">{face(detail.id,'fb-detail-face')}</div>
    {owned.includes(detail.id)?<>
-    <p className="fb-detail-state">{worn===detail.id?'已拥有 · 佩戴中':'已拥有 · 收在背包'}</p>
+    <p className="fb-detail-state">{worn===detail.id?'已拥有 · 佩戴中':'已拥有 · 收在储物戒'}</p>
     <div className="fb-actions">
      <button type="button" className={worn===detail.id?'ghost fb-wear':'secondary fb-wear'} disabled={busy} onClick={()=>act(()=>wear(worn===detail.id?null:detail.id))}>{worn===detail.id?<><Check size={15} aria-hidden="true"/>佩戴中 · 卸下</>:'佩戴'}</button>
      <button type="button" className="ghost fb-sell" disabled={busy} aria-label={`卖出${detail.name} · ${count(frameSellPrice)} 羽币`} onClick={()=>act(()=>sell(detail.id))}>卖出 · {count(frameSellPrice)} 羽币</button>

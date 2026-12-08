@@ -54,6 +54,9 @@ try{
  await click('赠送 · 10 羽币');form=forms.at(-1);assert.equal(form.title,'确认赠送');assert.ok(form.description.includes('虚构副宗主丙'));assert.ok(form.description.includes('即时送达'));assert.ok(form.description.includes('好搭档'));await submit();assert.equal(calls.at(-1).payload.giftTo,'fixture-player-2');assert.equal(calls.at(-1).payload.message,'好搭档');await expand('我的兑换');assert.ok(text(renderer.toJSON()).includes('已完成'));
  // 储物戒: the gifted horn waits for the member; using it writes their own text.
  await mount({mode:'member'});const ring=renderer.root.findByProps({'aria-labelledby':'ts-ring-title'});
+ const ringTabs=ring.findAllByType('button').filter(b=>b.props['aria-pressed']!==undefined).map(b=>[text(b).replace(/\d+$/,''),b.props['aria-pressed']]);
+ assert.deepEqual(ringTabs.filter(([label])=>label!=='灵符'),[['头像框',false],['道具',true]],'头像框、灵符 and 道具 share the ring; a waiting horn opens 道具');
+ assert.equal(renderer.root.findAllByProps({id:'fbp-title'}).length,0,'no separate backpack section');
  assert.ok(text(ring).includes('储物戒')&&text(ring).includes('1 件待使用')&&text(ring).includes('虚构宗主甲 所赠')&&text(ring).includes('虚构留言'));
  assert.ok(text(ring).includes('虚构礼品 · 羽毛球挂件 × 1')&&text(ring).includes('自己兑换')&&text(ring).includes('待宗主发放'),'own redemptions are held too');
  // 灵符柜台也有「使用」按钮，这里只点储物戒里的。

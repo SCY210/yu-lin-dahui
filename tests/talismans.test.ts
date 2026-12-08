@@ -92,7 +92,7 @@ test('members buy talismans with coins, use one at a time and at most the quarte
  assert.equal(s.treasureLedger.at(-1)!.reason,'灵符：聚灵符');
  assert.throws(()=>talismanBuy(s,member,{kind:'double',expectedPrice:150,requestId:crypto.randomUUID()},t0),/409/);
  await apply(s,member,'talismanBuy',{kind:'double',expectedPrice:200,requestId:crypto.randomUUID()},t0);
- assert.throws(()=>talismanUse(s,member,{kind:'shield'},t0),/背包里没有/);
+ assert.throws(()=>talismanUse(s,member,{kind:'shield'},t0),/储物戒里没有/);
  talismanUse(s,member,{kind:'double'},t0);
  assert.throws(()=>talismanUse(s,member,{kind:'double'},t0+hour),/还在生效中/);
  await apply(s,member,'talismanUse',{kind:'double'},t0+2*hour);

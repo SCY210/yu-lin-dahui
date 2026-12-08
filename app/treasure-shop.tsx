@@ -1,15 +1,15 @@
 'use client';
 import AppSelect from './app-select';
 import {useState} from 'react';
-import {ArrowUpRight,Backpack,Check,Coins,Gift,Megaphone,Minus,Package,Plus,ShoppingBag,Sparkles} from 'lucide-react';
+import {ArrowUpRight,Check,Coins,Gift,Megaphone,Minus,Package,Plus,ShoppingBag,Sparkles} from 'lucide-react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {choice,fmt,type Field} from './form-fields';
 import Disclosure from './disclosure';
 import GiftArt from './gift-art';
-import StorageRing from './storage-ring';
+import StorageRing,{hornUse} from './storage-ring';
 import FrameBox from './frame-box';
-import FrameBackpack from './frame-backpack';
+import FrameBackpack,{ownedFrameCount} from './frame-backpack';
 import TalismanCounter,{TalismanBag} from './talismans';
 import {productGiftPoints} from '../lib/domain/bond-tiers';
 import {defaultHornSpecs,formatHornSpecs,hornDuration,hornTextMax,parseHornSpecs} from '../lib/domain/horn';
@@ -120,7 +120,7 @@ export default function TreasureShop({data,open,busy=false,name}:Props){
  const redeemHorn=(p:Product,hours:number,price:number,text:string,giftTo?:string,message?:string)=>giftTo
   ?open('确认赠送','treasureRedeem',{productId:p.id,quantity:1,expectedPrice:price,hornHours:hours,giftTo,message,expectedAffinity:productGiftPoints({kind:'horn',price})},[],v=>({productId:v.productId,quantity:1,expectedPrice:v.expectedPrice,hornHours:v.hornHours,giftTo:v.giftTo,message:v.message,expectedAffinity:v.expectedAffinity}),`把「${p.name}」${hornDuration(hours)}送给 ${playerName(giftTo)}，共 ${count(price)} 羽币。当前余额 ${count(shop.balance)} 羽币，兑换后剩余 ${count(shop.balance-price)} 羽币。喇叭放进对方的储物戒，由对方写内容并决定何时传音；双方道缘 +${count(productGiftPoints({kind:'horn',price}))} 缘值。${message?'留言：'+message+'。':''}`)
   :open('确认传音','treasureRedeem',{productId:p.id,quantity:1,expectedPrice:price,hornHours:hours,hornText:text},[],v=>({productId:v.productId,quantity:1,expectedPrice:v.expectedPrice,hornHours:v.hornHours,hornText:v.hornText}),`兑换「${p.name}」${hornDuration(hours)}，共 ${count(price)} 羽币。当前余额 ${count(shop.balance)} 羽币，兑换后剩余 ${count(shop.balance-price)} 羽币。确认后立刻在所有页面顶部滚动：${text}`);
- const useHorn=(item:ClubData['treasureShop']['ring'][number],text:string)=>open('确认传音','treasureHornUse',{orderId:item.id,hornText:text},[],v=>({orderId:v.orderId,hornText:v.hornText}),`使用储物戒里的「${item.productName}」，确认后立刻在所有页面顶部滚动 ${hornDuration(item.hornHours??0)}：${text}`);
+ const useHorn=hornUse(open);
  const horns=data.hornBroadcasts??[],onAir=new Set(horns.map(h=>h.id)),canRemoveHorn=owner||data.me.role==='admin';
  const removeHorn=(h:typeof horns[number])=>open('撤下传音','treasureHornRemove',{orderId:h.id},[],v=>({orderId:v.orderId}),`撤下 ${playerName(h.playerId)} 的传音「${h.hornText}」？撤下后立即从顶部横幅消失，不会自动退还羽币；如需补偿，请宗主另行调整羽币。`);
  const handleOrder=(o:Order,status:'fulfilled'|'cancelled')=>open(status==='fulfilled'?'确认礼品已完成':'取消兑换并退款','treasureOrder',{id:o.id,status},[],v=>({id:v.id,status:v.status}),status==='fulfilled'?`确认已向 ${playerName(o.giftTo??o.playerId)} 发放「${o.productName}」${o.quantity} 件？完成后将保留兑换记录。`:`取消 ${playerName(o.playerId)} 的「${o.productName}」${o.quantity} 件，退回 ${count(o.total)} 羽币并恢复库存。`);
@@ -134,8 +134,7 @@ export default function TreasureShop({data,open,busy=false,name}:Props){
   <div className="ts-catalog-heading"><h2><ShoppingBag size={20}/>兑换好物</h2><span>{catalog.length} 件商品</span></div>
   <div className="ts-filters" role="group" aria-label="商品类型">{([['all','全部'],['gift','道缘礼物'],['horn','传音喇叭'],['physical','实物礼品'],['digital','虚拟礼品']] as const).map(([key,label])=><button type="button" key={key} aria-pressed={filter===key} onClick={()=>setFilter(key)}>{label}</button>)}</div>
   {catalog.length?<div className="ts-products">{catalog.map(product=><ProductCard key={product.id} product={product} busy={busy} onOpen={()=>setSelectedId(product.id)}/>)}</div>:<div className="ts-empty"><Gift size={34} strokeWidth={1.25}/><strong>{products.some(p=>p.active)?'这一类还没有礼品':'好物正在准备中'}</strong><p>{owner?'添加商品、设置价格和库存，即可开放兑换。':'等宗主上架好物，再来看看吧。'}</p>{owner&&<button type="button" className="secondary" disabled={busy} onClick={()=>editProduct()}><Plus size={17}/>添加商品</button>}</div>}
-  <section className="fbp-section" aria-labelledby="fbp-title"><h2 id="fbp-title"><Backpack size={19} aria-hidden="true"/>我的背包</h2>{shop.talismans&&<><h3 className="fbp-subhead">灵符</h3><TalismanBag data={data} open={open} busy={busy}/><h3 className="fbp-subhead">头像框</h3></>}<FrameBackpack data={data} open={open} busy={busy}/></section>
-  <StorageRing items={shop.ring??[]} busy={busy} name={playerName} onAir={onAir} onUseHorn={useHorn}/>
+  <StorageRing items={shop.ring??[]} busy={busy} name={playerName} onAir={onAir} onUseHorn={useHorn} shelves={{frames:<FrameBackpack data={data} open={open} busy={busy}/>,frameCount:ownedFrameCount(data),talismans:shop.talismans&&<TalismanBag data={data} open={open} busy={busy}/>,talismanCount:(shop.talismans?.items??[]).reduce((n,t)=>n+t.held,0)}}/>
   {horns.length>0&&<section className="ts-horns" aria-label="正在传音"><h2><Megaphone size={18}/>正在传音 · {horns.length}</h2>{horns.map(h=><div className="ts-horn-row" key={h.id}><div><strong>{playerName(h.playerId)}：{h.hornText}</strong><small>至 {fmt(h.end)}</small></div>{canRemoveHorn&&<button type="button" className="ghost" disabled={busy} onClick={()=>removeHorn(h)}>撤下</button>}</div>)}</section>}
   <div className="ts-tools"><Disclosure label={'我的兑换 · '+ownOrders.length+' 笔'} className="ts-disclosure"><div className="ts-history">{ownOrders.length?ownOrders.map(order=><OrderRow key={order.id} order={order} busy={busy} name={playerName} onAir={onAir.has(order.id)}/>):<p className="muted">还没有兑换记录，遇到喜欢的礼品再出手。</p>}</div></Disclosure>
   <Disclosure label="羽币明细" className="ts-disclosure"><div className="ts-ledger">{ownLedger.length?ownLedger.map(row=><LedgerRow key={row.id} row={row}/>):<p className="muted">暂无羽币收支记录。</p>}</div></Disclosure>

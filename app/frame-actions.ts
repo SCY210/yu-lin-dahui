@@ -4,7 +4,7 @@ import {avatarFrames,frameSellPrice,wornFrame,type AvatarFrameId} from '../lib/d
 
 const count=(n:number)=>new Intl.NumberFormat('zh-CN').format(n);
 
-/** The confirmations shared by 头像框盲盒 and the 背包: wear or take off (frameEquip, null takes it off) and sell back
+/** The confirmations shared by 头像框盲盒 and the 储物戒: wear or take off (frameEquip, null takes it off) and sell back
  * (frameSell). Payloads stay strict; the server adds requestId. */
 export function frameActions(data:ClubData,open:CardContext['open']){
  const me=data.players.find(p=>p.id===data.me.playerId),worn=wornFrame(me),price=data.treasureShop.frameBox?.price??150;
