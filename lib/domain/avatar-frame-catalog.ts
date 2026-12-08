@@ -3,9 +3,9 @@
  * random frame from that box the member does not own yet, so a full box takes exactly as many draws as it has frames.
  * A new frame is worn at once; owned frames can be switched or taken off. A box with no frames yet is not on sale. */
 export const frameBoxes=[
- {id:'classic',name:'常驻盲盒',price:250},
- {id:'zodiac',name:'十二生肖盲盒',price:250},
- {id:'star',name:'十二星座盲盒',price:250},
+ {id:'classic',name:'常驻盲盒',price:150},
+ {id:'zodiac',name:'十二生肖盲盒',price:150},
+ {id:'star',name:'十二星座盲盒',price:150},
 ] as const;
 export type FrameBoxId=typeof frameBoxes[number]['id'];
 export const avatarFrames=[

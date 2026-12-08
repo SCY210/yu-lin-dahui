@@ -47,7 +47,7 @@ try{
  await press(labelled('卖出山月听潮 · 50 羽币'),'sell moon');form=forms.at(-1);
  assert.equal(form.action,'frameSell');assert.deepEqual(form.values,{frameId:'moon-mountain',expectedPrice:50});assert.deepEqual(form.fields,[]);
  assert.deepEqual(form.convert({...form.values,reason:'ignored',requestId:'ignored'}),{frameId:'moon-mountain',expectedPrice:50});
- for(const part of ['山月听潮','50 羽币','收藏中移除','250 羽币'])assert.ok(form.description.includes(part),part);assert.ok(!form.description.includes('卸下'));
+ for(const part of ['山月听潮','50 羽币','收藏中移除','150 羽币'])assert.ok(form.description.includes(part),part);assert.ok(!form.description.includes('卸下'));
  await press(labelled('卖出竹林听风 · 50 羽币'),'sell worn');form=forms.at(-1);assert.deepEqual(form.convert(form.values),{frameId:'bamboo-wind',expectedPrice:50});assert.ok(form.description.includes('卸下'));
  // 忙碌时全部禁用。
  await mount({owned,worn:'bamboo-wind',busy:true});assert.equal(buttons().length,6);assert.ok(buttons().every(b=>b.props.disabled),'busy disables wear, take off and sell');

@@ -11,7 +11,7 @@ function funded(coins:number){const s=coinFixture();treasureGrant(s,owner(s),{pl
 const draw=(s:State,random?:()=>number,requestId:string=crypto.randomUUID())=>frameDraw(s,member(s),{expectedPrice:frameBoxPrice,requestId},at,random);
 const sell=(s:State,frameId:string,requestId:string=crypto.randomUUID(),expectedPrice=frameSellPrice)=>frameSell(s,member(s),{frameId,expectedPrice,requestId},at);
 
-test('each draw costs 250 coins, wears the new frame and never repeats one, so six draws complete the set',()=>{
+test('each draw costs 150 coins, wears the new frame and never repeats one, so six draws complete the set',()=>{
  const s=funded(frameBoxPrice*avatarFrames.length+10),p=s.players.find(p=>p.id==='p1')!,got:string[]=[];
  for(let i=0;i<avatarFrames.length;i++){const id=draw(s,()=>0.999)!;got.push(id);assert.equal(p.avatarFrame,id);assert.equal(wornFrame(p),id)}
  assert.equal(new Set(got).size,avatarFrames.length);

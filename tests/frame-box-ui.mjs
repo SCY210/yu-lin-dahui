@@ -51,15 +51,15 @@ try{
  assert.ok(cellOf('墨羽流云').findByType('button').props['aria-label'].endsWith('（已拥有）'));
  // 信息栏：价格、余额、已收集、规则和抽一次按钮；卖出只在介绍里出现。
  const stats=text(renderer.root.findByProps({className:'fb-stats'}));
- for(const part of ['每抽250 羽币','余额1,000 羽币','已收集2 / 6'])assert.ok(stats.includes(part),part);
+ for(const part of ['每抽150 羽币','余额1,000 羽币','已收集2 / 6'])assert.ok(stats.includes(part),part);
  assert.ok(page().includes('抽到的都是你还没有的款；不想要的可以卖出，每款得 50 羽币'));assert.ok(!page().includes('必定集齐'),'sells make the old six-draw promise wrong');
- assert.equal(text(drawButton()),'抽一次 · 250 羽币');assert.ok(!drawButton().props.disabled);assert.equal(sells().length,0,'actions live in the details, not on the shelf');assert.equal(lamps().length,0);
+ assert.equal(text(drawButton()),'抽一次 · 150 羽币');assert.ok(!drawButton().props.disabled);assert.equal(sells().length,0,'actions live in the details, not on the shelf');assert.equal(lamps().length,0);
  // 点格子看介绍：已拥有的可佩戴和卖出，载荷严格只有 frameId 和 expectedPrice，requestId 由服务端注入。
  await view('竹林听风');assert.ok(titles().includes('竹林听风'));assert.ok(page().includes('翠玉框缠金丝竹节'));assert.ok(page().includes('已拥有 · 收在背包'));
  assert.equal(sells().length,1);await press(sellOf('竹林听风'),'sell bamboo');assert.ok(!titles().includes('竹林听风'),'the confirmation takes over from the details');
  let form=forms.at(-1);assert.equal(form.action,'frameSell');assert.deepEqual(form.values,{frameId:'bamboo-wind',expectedPrice:50});assert.deepEqual(form.fields,[]);
  assert.deepEqual(form.convert({...form.values,reason:'ignored',requestId:'ignored'}),{frameId:'bamboo-wind',expectedPrice:50});
- for(const part of ['竹林听风','50 羽币','收藏中移除','再抽到','250 羽币'])assert.ok(form.description.includes(part),part);assert.ok(!form.description.includes('卸下'),'an unworn frame has nothing to take off');
+ for(const part of ['竹林听风','50 羽币','收藏中移除','再抽到','150 羽币'])assert.ok(form.description.includes(part),part);assert.ok(!form.description.includes('卸下'),'an unworn frame has nothing to take off');
  await view('竹林听风');await press(button('佩戴'),'wear bamboo');form=forms.at(-1);assert.equal(form.action,'frameEquip');assert.deepEqual(form.convert({...form.values,reason:'ignored'}),{frameId:'bamboo-wind'});assert.ok(form.description.includes('换上「竹林听风」'));
  await view('墨羽流云');assert.ok(page().includes('已拥有 · 佩戴中'));await press(button('佩戴中 · 卸下'),'take off');form=forms.at(-1);assert.equal(form.action,'frameEquip');assert.deepEqual(form.convert(form.values),{frameId:null});
  await view('墨羽流云');await press(sellOf('墨羽流云'),'sell worn');form=forms.at(-1);assert.deepEqual(form.convert(form.values),{frameId:'ink-feather',expectedPrice:50});assert.ok(form.description.includes('卸下'),'selling the worn frame says it comes off');
@@ -68,7 +68,7 @@ try{
  await mount({owned:['ink-feather','bamboo-wind'],worn:'ink-feather',busy:true});assert.ok(drawButton().props.disabled);assert.ok(cells().every(c=>c.findByType('button').props.disabled),'busy disables the compartments');
  await update({busy:false});await view('墨羽流云');await update({busy:true});const actions=buttons().filter(b=>/fb-(wear|sell)/.test(b.props.className??''));assert.equal(actions.length,2);assert.ok(actions.every(b=>b.props.disabled),'busy disables wear and sell');
  // 余额不足不能抽并写明原因，但仍可卖出。
- await mount({owned:['ink-feather'],balance:100});assert.ok(drawButton().props.disabled);assert.ok(text(drawButton()).includes('羽币不足'));assert.ok(page().includes('还差 150 羽币'));
+ await mount({owned:['ink-feather'],balance:100});assert.ok(drawButton().props.disabled);assert.ok(text(drawButton()).includes('羽币不足'));assert.ok(page().includes('还差 50 羽币'));
  await view('墨羽流云');assert.ok(!sellOf('墨羽流云').props.disabled);
  // 集齐后禁用；卖出一款，抽取恢复可用且不揭晓。
  const all=['ink-feather','bamboo-wind','vermilion-phoenix','cinnabar-seal','moon-mountain','sea-trident'];
@@ -78,7 +78,7 @@ try{
  fakeTimers();
  await mount({owned:['ink-feather','bamboo-wind'],worn:'bamboo-wind'});
  await update({owned:['ink-feather'],worn:undefined});assert.equal(revealTitle(),undefined,'selling does not reveal');assert.equal(lamps().length,0);assert.ok(page().includes('已收集1 / 6'));
- await press(drawButton(),'draw');form=forms.at(-1);assert.equal(form.action,'frameDraw');assert.deepEqual(form.values,{box:'classic',expectedPrice:250});assert.deepEqual(form.convert({...form.values,reason:'ignored'}),{box:'classic',expectedPrice:250});
+ await press(drawButton(),'draw');form=forms.at(-1);assert.equal(form.action,'frameDraw');assert.deepEqual(form.values,{box:'classic',expectedPrice:150});assert.deepEqual(form.convert({...form.values,reason:'ignored'}),{box:'classic',expectedPrice:150});
  await update({owned:['ink-feather','bamboo-wind'],worn:'bamboo-wind',balance:750});
  assert.equal(revealTitle(),undefined,'the lamp runs before the reveal');let lit=lamps();assert.equal(lit.filter(l=>l[1]==='fb-lit').length,1,'one lit compartment');
  assert.ok(drawButton().props.disabled,'no second draw while the lamp runs');assert.ok(cells().every(c=>c.findByType('button').props.disabled));
