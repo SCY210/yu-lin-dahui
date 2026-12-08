@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {apply} from '../lib/domain/commands';
-import {avatarFrames,frameBoxPrice,frameDraw,frameEquip,wornFrame} from '../lib/domain/avatar-frames';
+import {avatarFrames,frameBoxes,frameBoxPrice,frameDraw,frameEquip,frameSell,frameSellPrice,framesInBox,openFrameBoxes,wornFrame} from '../lib/domain/avatar-frames';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {coinEpoch as at,coinFixture} from './helpers/automatic-coins-fixture';
 import type {State} from '../lib/domain/types';
@@ -9,6 +9,7 @@ import type {State} from '../lib/domain/types';
 const owner=(s:State)=>s.accounts[0],member=(s:State)=>s.accounts[1];
 function funded(coins:number){const s=coinFixture();treasureGrant(s,owner(s),{playerId:'p1',amount:coins,reason:'Fictional grant',requestId:crypto.randomUUID()},at);return s}
 const draw=(s:State,random?:()=>number,requestId:string=crypto.randomUUID())=>frameDraw(s,member(s),{expectedPrice:frameBoxPrice,requestId},at,random);
+const sell=(s:State,frameId:string,requestId:string=crypto.randomUUID(),expectedPrice=frameSellPrice)=>frameSell(s,member(s),{frameId,expectedPrice,requestId},at);
 
 test('each draw costs 250 coins, wears the new frame and never repeats one, so six draws complete the set',()=>{
  const s=funded(frameBoxPrice*avatarFrames.length+10),p=s.players.find(p=>p.id==='p1')!,got:string[]=[];
@@ -41,4 +42,49 @@ test('members reach the blind box through the ordinary command path; guests and 
  assert.equal(s.players[1].avatarFrames?.length,1);assert.equal(treasureBalance(s,'p1'),0);
  const off=funded(frameBoxPrice);off.players[1].enabled=false;
  assert.throws(()=>draw(off),/正式球友/);
+});
+
+test('selling a frame pays 50 coins once, takes it off and lets the box draw it again',()=>{
+ const s=funded(frameBoxPrice*2),p=s.players[1],first=draw(s,()=>0)!,second=draw(s,()=>0)!;
+ assert.equal(p.avatarFrame,second);assert.equal(treasureBalance(s,'p1'),0);
+ const requestId=crypto.randomUUID();
+ assert.equal(sell(s,second,requestId),second);
+ assert.equal(treasureBalance(s,'p1'),frameSellPrice);assert.equal(p.avatarFrame,undefined,'a worn frame is taken off when sold');assert.equal(wornFrame(p),undefined);
+ assert.deepEqual(p.avatarFrames?.map(f=>f.id),[first]);
+ const row=s.treasureLedger.at(-1)!;assert.equal(row.kind,'refund');assert.equal(row.delta,frameSellPrice);assert.equal(row.reason,`出售头像框「${avatarFrames.find(f=>f.id===second)!.name}」`);
+ assert.equal(s.audits.at(-1)?.action,'frameSell');
+ assert.equal(sell(s,second,requestId),second);assert.equal(treasureBalance(s,'p1'),frameSellPrice,'a resent sale is not paid twice');
+ assert.equal(s.treasureLedger.filter(r=>r.kind==='refund'&&r.playerId==='p1').length,1);
+ assert.throws(()=>sell(s,first,requestId),/已经用于其他操作/);
+ assert.throws(()=>frameDraw(s,member(s),{expectedPrice:frameBoxPrice,requestId},at),/已经用于其他操作/);
+ frameEquip(s,member(s),{frameId:null});sell(s,first);assert.equal(p.avatarFrames?.length,0);assert.equal(treasureBalance(s,'p1'),frameSellPrice*2);
+ treasureGrant(s,owner(s),{playerId:'p1',amount:frameBoxPrice,reason:'Fictional grant',requestId:crypto.randomUUID()},at);
+ const again=draw(s,()=>(avatarFrames.findIndex(f=>f.id===second)+0.5)/avatarFrames.length);assert.equal(again,second,'a sold frame can be drawn again');
+});
+
+test('only owned frames sell, at the current price, and only by members',async()=>{
+ const s=funded(frameBoxPrice),id=draw(s,()=>0)!,other=avatarFrames.find(f=>f.id!==id)!.id;
+ assert.throws(()=>sell(s,other),/没有这款头像框/);
+ assert.throws(()=>sell(s,id,crypto.randomUUID(),frameSellPrice+1),/409/);
+ assert.throws(()=>frameSell(s,owner(s),{frameId:id,expectedPrice:frameSellPrice,requestId:crypto.randomUUID()},at),/没有这款头像框/,"nobody can sell another member's frame");
+ assert.throws(()=>frameSell(s,member(s),{frameId:id,expectedPrice:frameSellPrice,requestId:crypto.randomUUID(),playerId:'p0'},at),'the payload is strict');
+ assert.equal(treasureBalance(s,'p1'),0);assert.equal(s.players[1].avatarFrames?.length,1);
+ await apply(s,member(s),'frameSell',{frameId:id,expectedPrice:frameSellPrice,requestId:crypto.randomUUID()},at);
+ assert.equal(s.players[1].avatarFrames?.length,0);assert.equal(treasureBalance(s,'p1'),frameSellPrice);
+ const off=funded(frameBoxPrice),frame=draw(off,()=>0)!;off.players[1].enabled=false;
+ assert.throws(()=>sell(off,frame),/正式球友/);
+});
+
+test('blind boxes are separate: a draw names its box, only draws from it, and a box without frames is not on sale',()=>{
+ assert.deepEqual(frameBoxes.map(b=>b.id),['classic','zodiac','star']);
+ assert.ok(avatarFrames.every(f=>frameBoxes.some(b=>b.id===f.box)));
+ assert.deepEqual(openFrameBoxes().map(b=>b.id),frameBoxes.filter(b=>framesInBox(b.id).length).map(b=>b.id));
+ const s=funded(frameBoxPrice*2),classic=framesInBox('classic').map(f=>f.id) as string[];
+ const id=frameDraw(s,member(s),{box:'classic',expectedPrice:frameBoxPrice,requestId:crypto.randomUUID()},at,()=>0.99)!;
+ assert.ok(classic.includes(id));assert.equal(s.players[1].avatarFrame,id);
+ assert.throws(()=>frameDraw(s,member(s),{box:'moon',expectedPrice:frameBoxPrice,requestId:crypto.randomUUID()},at));
+ for(const b of frameBoxes.filter(b=>!framesInBox(b.id).length)){
+  assert.throws(()=>frameDraw(s,member(s),{box:b.id,expectedPrice:b.price,requestId:crypto.randomUUID()},at),/还没有开放/);
+ }
+ assert.equal(treasureBalance(s,'p1'),frameBoxPrice);
 });

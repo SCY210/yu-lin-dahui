@@ -3,20 +3,22 @@ import {isGuest} from './guests';
 import {parseDomainCommand} from './command-contract';
 import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {fail,type Account,type State} from './types';
-import type {AvatarFrameId} from './avatar-frame-catalog';
+import type {AvatarFrameId,FrameBoxId} from './avatar-frame-catalog';
 
-import {avatarFrames,frameBoxPrice,isAvatarFrame} from './avatar-frame-catalog';
-export {avatarFrames,frameBoxPrice,frameName,isAvatarFrame,wornFrame,type AvatarFrameId} from './avatar-frame-catalog';
-const frameIds=avatarFrames.map(f=>f.id) as [AvatarFrameId,...AvatarFrameId[]];
-export const frameDrawInput=z.object({expectedPrice:z.number().int().min(1).max(1000000),requestId:z.string().uuid()}).strict();
+import {avatarFrames,frameBoxes,frameName,frameSellPrice,framesInBox,isAvatarFrame} from './avatar-frame-catalog';
+export {avatarFrames,frameBoxes,frameBoxPrice,frameName,frameSellPrice,framesInBox,isAvatarFrame,openFrameBoxes,wornFrame,type AvatarFrameId,type FrameBoxId} from './avatar-frame-catalog';
+const frameIds=avatarFrames.map(f=>f.id) as [AvatarFrameId,...AvatarFrameId[]],boxIds=frameBoxes.map(b=>b.id) as [FrameBoxId,...FrameBoxId[]];
+/** `box` picks the blind box; older clients send none and draw from 常驻. */
+export const frameDrawInput=z.object({box:z.enum(boxIds).optional(),expectedPrice:z.number().int().min(1).max(1000000),requestId:z.string().uuid()}).strict();
 export const frameEquipInput=z.object({frameId:z.enum(frameIds).nullable()}).strict();
-const schemas={frameDraw:frameDrawInput,frameEquip:frameEquipInput};
+export const frameSellInput=z.object({frameId:z.enum(frameIds),expectedPrice:z.number().int().min(1).max(1000000),requestId:z.string().uuid()}).strict();
+const schemas={frameDraw:frameDrawInput,frameEquip:frameEquipInput,frameSell:frameSellInput};
 export const frameActions=Object.keys(schemas);
 export function isFrameAction(action:string){return frameActions.includes(action)}
 
-function memberPlayer(s:State,a:Account){
+function memberPlayer(s:State,a:Account,doing='抽头像框'){
  const p=s.players.find(p=>p.id===a.playerId);
- if(!p?.enabled||isGuest(s,p.id))fail('只有已启用的正式球友可以抽头像框');
+ if(!p?.enabled||isGuest(s,p.id))fail(`只有已启用的正式球友可以${doing}`);
  return p;
 }
 export function ownedFrames(p:{avatarFrames?:{id:string}[]}|undefined){return (p?.avatarFrames??[]).map(f=>f.id).filter(isAvatarFrame)}
@@ -25,17 +27,19 @@ function pick<T>(items:readonly T[],random:()=>number){return items[Math.min(ite
 function secureRandom(){const value=new Uint32Array(1);crypto.getRandomValues(value);return value[0]/2**32}
 
 export function frameDraw(s:State,a:Account,input:unknown,now:number,random:()=>number=secureRandom){
- const c=frameDrawInput.parse(input),p=memberPlayer(s,a);
+ const c=frameDrawInput.parse(input),p=memberPlayer(s,a),box=frameBoxes.find(b=>b.id===(c.box??'classic'))!,price=box.price,pool=framesInBox(box.id);
  const prior=s.treasureLedger.find(r=>r.actor===a.id&&r.requestId===c.requestId);
- if(prior){if(prior.playerId!==p.id||prior.kind!=='redeem'||prior.delta!==-frameBoxPrice)fail('此请求编号已经用于其他操作');return p.avatarFrames?.find(f=>f.requestId===c.requestId)?.id}
- if(c.expectedPrice!==frameBoxPrice)fail('409: 盲盒价格已更新，请刷新后重新确认');
- const owned=new Set(ownedFrames(p)),left=avatarFrames.filter(f=>!owned.has(f.id));
- if(!left.length)fail('六款头像框你已全部集齐');
- if(treasureBalance(s,p.id)<frameBoxPrice)fail('羽币余额不足');
+ if(prior){if(prior.playerId!==p.id||prior.kind!=='redeem'||prior.delta!==-price)fail('此请求编号已经用于其他操作');return p.avatarFrames?.find(f=>f.requestId===c.requestId)?.id}
+ if(!pool.length)fail(`${box.name}还没有开放`);
+ if(c.expectedPrice!==price)fail('409: 盲盒价格已更新，请刷新后重新确认');
+ const owned=new Set(ownedFrames(p)),left=pool.filter(f=>!owned.has(f.id));
+ if(!left.length)fail(`${box.name}的 ${pool.length} 款头像框你已全部集齐`);
+ if(treasureBalance(s,p.id)<price)fail('羽币余额不足');
  const frame=pick(left,random);
- appendTreasureLedger(s,{playerId:p.id,delta:-frameBoxPrice,kind:'redeem',reason:`头像框盲盒：抽中「${frame.name}」`,actor:a.id,at:now,requestId:c.requestId});
+ // 常驻盲盒沿用上线时的流水文案，其余盲盒写明盒名。
+ appendTreasureLedger(s,{playerId:p.id,delta:-price,kind:'redeem',reason:`${box.id==='classic'?'头像框盲盒':box.name}：抽中「${frame.name}」`,actor:a.id,at:now,requestId:c.requestId});
  p.avatarFrames=[...(p.avatarFrames??[]),{id:frame.id,at:now,requestId:c.requestId}];p.avatarFrame=frame.id;
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'frameDraw',reason:'抽头像框盲盒',changes:{playerId:p.id,frameId:frame.id,price:frameBoxPrice}});
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'frameDraw',reason:'抽头像框盲盒',changes:{playerId:p.id,box:box.id,frameId:frame.id,price}});
  return frame.id;
 }
 export function frameEquip(s:State,a:Account,input:unknown){
@@ -44,8 +48,21 @@ export function frameEquip(s:State,a:Account,input:unknown){
  if(!ownedFrames(p).includes(c.frameId))fail('还没有抽到这款头像框');
  p.avatarFrame=c.frameId;
 }
+/** 卖回自己拥有的一款头像框：入账 frameSellPrice 羽币（记为退款流水），从收藏中移除，正戴着就一并卸下；之后可再从盲盒抽到。
+ * 同一请求编号重发只返回原结果，不重复入账。 */
+export function frameSell(s:State,a:Account,input:unknown,now:number){
+ const c=frameSellInput.parse(input),p=memberPlayer(s,a,'出售头像框'),reason=`出售头像框「${frameName(c.frameId)}」`;
+ const prior=s.treasureLedger.find(r=>r.actor===a.id&&r.requestId===c.requestId);
+ if(prior){if(prior.playerId!==p.id||prior.kind!=='refund'||prior.delta!==frameSellPrice||prior.reason!==reason)fail('此请求编号已经用于其他操作');return c.frameId}
+ if(c.expectedPrice!==frameSellPrice)fail('409: 头像框卖回价格已更新，请刷新后重新确认');
+ if(!ownedFrames(p).includes(c.frameId))fail('你没有这款头像框，无法出售');
+ appendTreasureLedger(s,{playerId:p.id,delta:frameSellPrice,kind:'refund',reason,actor:a.id,at:now,requestId:c.requestId});
+ p.avatarFrames=(p.avatarFrames??[]).filter(f=>f.id!==c.frameId);if(p.avatarFrame===c.frameId)delete p.avatarFrame;
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'frameSell',reason:'出售头像框',changes:{playerId:p.id,frameId:c.frameId,price:frameSellPrice}});
+ return c.frameId;
+}
 export function applyFrames(s:State,a:Account,action:string,input:unknown,now:number){
  const parsed=parseDomainCommand(schemas,action,input);if(!parsed)return false;
- if(parsed.action==='frameDraw')frameDraw(s,a,parsed.payload,now);else frameEquip(s,a,parsed.payload);
+ if(parsed.action==='frameDraw')frameDraw(s,a,parsed.payload,now);else if(parsed.action==='frameSell')frameSell(s,a,parsed.payload,now);else frameEquip(s,a,parsed.payload);
  return true;
 }

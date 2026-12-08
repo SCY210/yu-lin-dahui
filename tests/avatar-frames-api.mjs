@@ -10,7 +10,7 @@ import {seedAccountNoticeFixture} from './helpers/account-notice.mjs';
 
 mkdirSync('.test-output',{recursive:true});
 const fixture=globalThis.__avatarFramesApi={env:{},identity:new AsyncLocalStorage()};
-await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {treasureBalance,treasureGrant} from './lib/domain/treasure-shop';export {frameBoxPrice,avatarFrames} from './lib/domain/avatar-frames';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';`,resolveDir:process.cwd(),loader:'ts'},outfile:'.test-output/avatar-frames-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-avatar-frames',setup(b){
+await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {treasureBalance,treasureGrant} from './lib/domain/treasure-shop';export {frameBoxPrice,frameSellPrice,avatarFrames} from './lib/domain/avatar-frames';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';`,resolveDir:process.cwd(),loader:'ts'},outfile:'.test-output/avatar-frames-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-avatar-frames',setup(b){
  b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'avatar-frames'}));
  b.onResolve({filter:/(?:^|\/)auth$/},()=>({path:'auth',namespace:'avatar-frames'}));
  b.onLoad({filter:/.*/,namespace:'avatar-frames'},a=>({loader:'js',contents:a.path==='env'?'export const env=globalThis.__avatarFramesApi.env;':'export const getAppUser=async()=>globalThis.__avatarFramesApi.identity.getStore()??null;export const passwordEnabled=async()=>true;'}));
@@ -46,6 +46,26 @@ try{
  // Other members see the worn frame and the collection, but never the replay keys.
  const view=await (await get('member2')).json(),seen=view.players.find(x=>x.id==='p1');
  assert.equal(seen.avatarFrame,p.avatarFrames[0].id);assert.equal(seen.avatarFrames.length,2);assert.ok(seen.avatarFrames.every(f=>!Object.hasOwn(f,'requestId')));
- assert.equal(view.treasureShop.frameBox.price,price);
- console.log('PASS avatar frames API: envelope replay key, stale-revision draw, no double charge, no duplicate frames, funds guard, owned-only wearing, take off, and public projection without replay keys');
+ assert.equal(view.treasureShop.frameBox.price,price);assert.deepEqual(view.treasureShop.frameBoxes[0],{id:'classic',name:'常驻盲盒',price,size:api.avatarFrames.filter(f=>f.box==='classic').length});
+ // 卖回：正戴着的头像框只入账一次 frameSellPrice 羽币并自动卸下，之后盲盒还能再抽到它。
+ const sellPrice=api.frameSellPrice,sold=p.avatarFrames[0].id,kept=p.avatarFrames[1].id,sellId=crypto.randomUUID();
+ r=await post('member1','frameSell',{frameId:sold,expectedPrice:sellPrice+1});assert.equal(r.status,409,'A changed sell price needs a new confirmation');
+ r=await post('member1','frameSell',{frameId:other,expectedPrice:sellPrice});assert.notEqual(r.status,200,'A frame not owned cannot be sold');
+ r=await post('member2','frameSell',{frameId:sold,expectedPrice:sellPrice});assert.notEqual(r.status,200,"Nobody sells another member's frame");
+ stored=await api.load();assert.equal(stored.players.find(p=>p.id==='p1').avatarFrames.length,2);assert.equal(api.treasureBalance(stored,'p1'),0);
+ r=await post('member1','frameSell',{frameId:sold,expectedPrice:sellPrice},sellId,(await api.load()).revision-1);assert.equal(r.status,200,await r.clone().text());
+ stored=await api.load();p=stored.players.find(p=>p.id==='p1');
+ assert.deepEqual(p.avatarFrames.map(f=>f.id),[kept]);assert.equal(p.avatarFrame,undefined,'The sold frame was worn, so it comes off');assert.equal(api.treasureBalance(stored,'p1'),sellPrice);
+ assert.equal(stored.treasureLedger.at(-1).kind,'refund');assert.ok(stored.audits.some(a=>a.action==='frameSell'&&a.changes.frameId===sold));
+ r=await post('member1','frameSell',{frameId:sold,expectedPrice:sellPrice},sellId);assert.equal(r.status,200);
+ stored=await api.load();assert.equal(api.treasureBalance(stored,'p1'),sellPrice,'A resent sale is not paid twice');
+ // 已提交的请求编号在执行规则前就按重复请求返回，挪用于另一次出售或抽盒都不会改动任何数据。
+ for(const [action,payload] of [['frameSell',{frameId:kept,expectedPrice:sellPrice}],['frameDraw',{expectedPrice:price}]]){r=await post('member1',action,payload,sellId);assert.equal((await r.json()).duplicate,true)}
+ stored=await api.load();assert.deepEqual(stored.players.find(p=>p.id==='p1').avatarFrames.map(f=>f.id),[kept]);assert.equal(api.treasureBalance(stored,'p1'),sellPrice);
+ r=await post('owner','treasureGrant',{playerId:'p1',amount:price*api.avatarFrames.length-sellPrice,reason:'Fictional grant'});assert.equal(r.status,200,await r.clone().text());
+ for(let i=1;i<api.avatarFrames.length;i++){r=await post('member1','frameDraw',{expectedPrice:price});assert.equal(r.status,200,await r.clone().text())}
+ stored=await api.load();p=stored.players.find(p=>p.id==='p1');
+ assert.equal(p.avatarFrames.length,api.avatarFrames.length);assert.ok(p.avatarFrames.some(f=>f.id===sold),'A sold frame can be drawn again');assert.equal(api.treasureBalance(stored,'p1'),price);
+ r=await post('member1','frameDraw',{expectedPrice:price});assert.notEqual(r.status,200,'A full set cannot draw');
+ console.log('PASS avatar frames API: envelope replay key, stale-revision draw, no double charge, no duplicate frames, funds guard, owned-only wearing, take off, public projection without replay keys, and selling back once with take-off and redraw');
 }finally{db.close();Date.now=originalNow;delete globalThis.__avatarFramesApi}
