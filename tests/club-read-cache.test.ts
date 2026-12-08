@@ -37,15 +37,24 @@ test('validators bind fresh revision, account permissions, identity and ranking 
  assert.equal(cache.matches(token,version,identity,'2026-10',2026,now+60000),false);
 });
 
-test('validator cache is bounded, expires, and a new Worker safely falls back to a full read',()=>{
- const {version,identity}=fixture(),cache=createClubReadCache(2);
- const old=cache.remember(version,identity,'2026-10',2026,now+600000,now)!;
- cache.remember(version,identity,'2026-10',2026,now+600000,now);
- const recent=cache.remember(version,identity,'2026-10',2026,now+600000,now)!;
- assert.equal(cache.matches(old,version,identity,'2026-10',2026,now),false);
- assert.equal(createClubReadCache().matches(recent,version,identity,'2026-10',2026,now),false);
- assert.equal(cache.matches(recent,version,identity,'2026-10',2026,now+300000),false);
+test('validators are stateless: any Worker of the same build answers, another build or an edited token does not',()=>{
+ const {version,identity}=fixture(),cache=createClubReadCache('build-a');
+ const token=cache.remember(version,identity,'2026-10',2026,now+600000,now)!;
+ // Another isolate (or a cold start) of the same deployed build recognizes it without having stored anything.
+ assert.equal(createClubReadCache('build-a').matches(token,version,identity,'2026-10',2026,now+1000),true);
+ assert.equal(createClubReadCache(()=>'build-a').matches(token,version,identity,'2026-10',2026,now+1000),true);
+ // A release never reuses a view an older build rendered.
+ assert.equal(createClubReadCache('build-b').matches(token,version,identity,'2026-10',2026,now+1000),false);
+ // At most five minutes, even if the view itself would stay valid longer.
+ assert.equal(cache.matches(token,version,identity,'2026-10',2026,now+300000),false);
  assert.equal(cache.remember(version,identity,'2026-10',2026,now,now),null);
+ // Extending the expiry in the token breaks its digest; so does any other edit.
+ const [,stamp,hash]=/^"club-([0-9a-z]+)-([0-9a-f]+)"$/.exec(token)!;
+ const later=(parseInt(stamp,36)+60000).toString(36);
+ assert.equal(cache.matches('"club-'+later+'-'+hash+'"',version,identity,'2026-10',2026,now+1000),false);
+ assert.equal(cache.matches('"club-'+stamp+'-'+'0'.repeat(40)+'"',version,identity,'2026-10',2026,now+1000),false);
+ // A token claiming an expiry beyond the five-minute window is refused outright.
+ assert.equal(cache.matches('"club-'+(now+3600000).toString(36)+'-'+hash+'"',version,identity,'2026-10',2026,now),false);
 });
 
 test('future rounds start at the activity, with no phantom pre-activity countdown changes',()=>{

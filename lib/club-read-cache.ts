@@ -8,6 +8,7 @@ import {pointsWindow,roundMinutes} from './domain/points-window';
 import {inactivityDeadline,isRatedMatch} from './domain/realm-rating';
 import {month} from './domain/types';
 import {nextQuarterStart} from './ranking-quarter';
+import {createHash} from 'node:crypto';
 
 const minute=60000,roundDuration=20*minute;
 const maxAge=5*60000;
@@ -20,21 +21,23 @@ const scope=(version:ClubReadVersion,identity:ClubReadIdentity,period:string,yea
  identity.userId,identity.method,identity.username,period,year,identity.activityId??null,
 ]);
 
-/** Only validators are retained, never a shared response or an unfiltered state.
- * A different Worker / a cold start is a harmless miss and reads a full snapshot. */
-export function createClubReadCache(limit=256){
- const entries=new Map<string,{scope:string;expires:number}>();
+/** Stateless validators: the ETag carries its expiry and a digest of everything the view depends on (deployed build,
+ * notice text, revision, settings, the account's permissions, identity and query), so any Worker isolate can answer
+ * 304 without having served the original response. Nothing is stored and no response or state is shared.
+ * A forged or edited token can at most make its own sender keep a view they already have: a 304 carries no body,
+ * and a digest from another identity, revision or build never matches. */
+export function createClubReadCache(build:string|(()=>string)=''){
+ const digest=(scopeText:string,expires:number)=>createHash('sha256').update((typeof build==='function'?build():build)+'|'+expires+'|'+scopeText).digest('hex').slice(0,40);
  const match=(header:string|null,version:ClubReadVersion,identity:ClubReadIdentity,period:string,year:number,now:number):string|null=>{
   if(!header||header.length>8192||!version.settings.initialized||!version.account)return null;
   const expected=scope(version,identity,period,year);
   // GET validators use weak comparison. Proxies may weaken ETags after compression.
   for(const candidate of header.split(',')){
-   const value=candidate.trim();
-   if(!/^(?:W\/)?"club-[0-9a-f-]{36}"$/.test(value))continue;
-   const token=value.startsWith('W/')?value.slice(2):value,entry=entries.get(token);
-   if(!entry)continue;
-   if(now>=entry.expires){entries.delete(token);continue}
-   if(entry.scope===expected)return token;
+   const value=candidate.trim(),parts=/^(?:W\/)?"club-([0-9a-z]{1,12})-([0-9a-f]{40})"$/.exec(value);
+   if(!parts)continue;
+   const expires=parseInt(parts[1],36);
+   if(!Number.isSafeInteger(expires)||now>=expires||expires>now+maxAge)continue;
+   if(digest(expected,expires)===parts[2])return value.startsWith('W/')?value.slice(2):value;
   }
   return null;
  };
@@ -43,11 +46,8 @@ export function createClubReadCache(limit=256){
   matches(...args:Parameters<typeof match>){return match(...args)!==null},
   remember(version:ClubReadVersion,identity:ClubReadIdentity,period:string,year:number,expires:number,now:number){
    if(expires<=now)return null;
-   for(const [key,value] of entries)if(value.expires<=now)entries.delete(key);
-   while(entries.size>=limit)entries.delete(entries.keys().next().value!);
-   const token='"club-'+crypto.randomUUID()+'"';
-   entries.set(token,{scope:scope(version,identity,period,year),expires:Math.min(expires,now+maxAge)});
-   return token;
+   const until=Math.min(expires,now+maxAge);
+   return '"club-'+until.toString(36)+'-'+digest(scope(version,identity,period,year),until)+'"';
   },
  };
 }

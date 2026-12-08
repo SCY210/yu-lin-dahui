@@ -4,22 +4,29 @@ import {awardVotingClosesAt} from './domain/activity-voting';
 import {inactivityDeadline,realmLedger} from './domain/realm-rating';
 import {replayRating} from './domain/ranking';
 import {nextQuarterStart} from './ranking-quarter';
+import {madridEpoch} from './time-planning';
 
 /** Most of a club view (修为 ledger, ranking boards, history statistics) is computed from the full history and
  * is the same for every viewer. Within one Worker isolate it is computed once per stored revision and reused by
  * every member's request until the next moment those results could change on the clock, or `maxAge` at most.
  * Only the read route opts in, keyed by the revision it loaded from storage; viewer-specific parts (draft
- * visibility, permissions, fees) are always computed per request. A cold isolate simply computes again. */
-const maxAge=15000,limit=16;
+ * visibility, permissions, fees) are always computed per request. A cold isolate simply computes again.
+ * Outside a running activity the clock moments below are the only ones these results depend on, so they are kept up to
+ * `maxAge` (the same five minutes as the conditional-read validators); while an activity runs, at most `liveMaxAge`. */
+const maxAge=5*60000,liveMaxAge=15000,limit=16;
+/** Madrid midnight at the start of the month after `now` (summer and winter offsets included). */
+function nextMonthStart(now:number){
+ const [year,mon]=month(now).split('-').map(Number);
+ return madridEpoch((mon===12?year+1:year)+'-'+String(mon===12?1:mon+1).padStart(2,'0')+'-01T00:00');
+}
 const entries=new Map<string,{from:number;expires:number;value:unknown}>();
 
 /** The earliest future time at which a history-only result could change without a write. */
 export function sharedViewValidUntil(s:Pick<State,'events'|'matches'|'attendance'>,now:number){
- let expires=now+maxAge;
+ let expires=now+(s.events.some(e=>e.deletedAt===undefined&&e.start<=now&&now<e.end)?liveMaxAge:maxAge);
  const boundary=(at:number|null|undefined)=>{if(typeof at==='number'&&Number.isFinite(at)&&at>now&&at<expires)expires=at};
- const current=month(now),[year,mon]=current.split('-').map(Number);
- boundary(nextQuarterStart(current));
- boundary(Date.UTC(mon===12?year+1:year,mon===12?0:mon,1)-2*3600000);
+ boundary(nextQuarterStart(month(now)));
+ boundary(nextMonthStart(now));
  for(const e of s.events){boundary(e.start);boundary(e.end);boundary(e.signupDeadline);boundary(e.cancelDeadline);boundary(awardVotingClosesAt(e))}
  for(const m of s.matches){boundary(m.start);boundary(m.end);if(m.end!==null&&Number.isFinite(m.end))boundary(inactivityDeadline(m.end))}
  for(const a of s.attendance){boundary(a.start);boundary(a.end)}

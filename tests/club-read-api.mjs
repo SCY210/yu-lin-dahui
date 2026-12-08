@@ -19,6 +19,9 @@ await build({entryPoints:['./app/api/club/route.ts'],bundle:true,platform:'node'
  name:'isolated-club-read',setup(builder){
   builder.onResolve({filter:/(?:^|\/)(auth|store|club-maintenance)$/},args=>({path:args.path.endsWith('club-maintenance')?'maintenance':args.path.split('/').at(-1),namespace:'club-test'}));
   builder.onLoad({filter:/.*/,namespace:'club-test'},args=>({contents:modules[args.path],loader:'js'}));
+  // The deployed build id keys the validators; the fixture changes it to simulate a release.
+  builder.onResolve({filter:/^cloudflare:workers$/},()=>({path:'workers',namespace:'club-env'}));
+  builder.onLoad({filter:/.*/,namespace:'club-env'},()=>({contents:'export const env=globalThis.__clubReadEnv??={};',loader:'js'}));
  },
 }]});
 const {GET}=await import(pathToFileURL(resolve(output)).href);
@@ -32,6 +35,10 @@ try{
  const unchanged=await read(undefined,token);assert.equal(unchanged.status,304);assert.equal(await unchanged.text(),'');assert.equal(fixture.loads,1);assert.equal(fixture.metadata,1);assert.equal(unchanged.headers.get('Cache-Control'),'no-store');
  const weak=await read(undefined,'W/'+token);assert.equal(weak.status,304);assert.equal(weak.headers.get('ETag'),token);assert.equal(fixture.loads,1);
  const list=await read(undefined,'\"unrelated\", W/'+token);assert.equal(list.status,304);assert.equal(list.headers.get('ETag'),token);assert.equal(fixture.loads,1);
+ // A new release never answers 304 for a view rendered by the previous build.
+ globalThis.__clubReadEnv.CF_VERSION_METADATA={id:'next-build',timestamp:''};
+ const released=await read(undefined,token);assert.equal(released.status,200);assert.equal(fixture.loads,2);await released.json();
+ delete globalThis.__clubReadEnv.CF_VERSION_METADATA;
  const changedMonth=await read('/api/club?month=2026-09&year=2026',token);assert.equal(changedMonth.status,200);assert.equal((await changedMonth.json()).period,'2026-09');
  state.revision++;const changed=await read(undefined,token);assert.equal(changed.status,200);assert.equal((await changed.json()).revision,11);
  state.settings.name='Fixture View';state.settings.blockedWords=['Fixture'];state.revision++;

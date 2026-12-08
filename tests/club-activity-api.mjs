@@ -15,6 +15,8 @@ const modules={
 await build({stdin:{contents:`export {GET} from './app/api/club/route';export {createSimulation} from './tests/helpers/scheduling-fixture';export {apply} from './lib/domain/commands';`,resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'esm',outfile:'.test-output/club-activity-api.mjs',plugins:[{name:'isolated-activity',setup(b){
  b.onResolve({filter:/(?:^|\/)(auth|store|club-maintenance)$/},a=>({path:a.path.endsWith('club-maintenance')?'maintenance':a.path.split('/').at(-1),namespace:'fixture'}));
  b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:modules[a.path],loader:'js'}));
+ b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'workers',namespace:'activity-env'}));
+ b.onLoad({filter:/.*/,namespace:'activity-env'},()=>({contents:'export const env={};',loader:'js'}));
 }}]});
 const {GET,createSimulation,apply}=await import(pathToFileURL(resolve('.test-output/club-activity-api.mjs')).href);
 const realNow=Date.now;let now=Date.parse('2026-10-15T18:00:00Z');Date.now=()=>now;

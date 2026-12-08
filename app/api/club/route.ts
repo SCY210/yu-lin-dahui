@@ -17,13 +17,15 @@ import { apply, digest } from '../../../lib/domain/commands';
 import { month, fail } from '../../../lib/domain/types';
 import { leaderboard, replayRating } from '../../../lib/domain/ranking';
 import { z } from 'zod';
+import { env } from 'cloudflare:workers';
 import { clubReminderStatements } from '../../../lib/reminder-store';
 import { canRebaseLineupWrite } from '../../../lib/lineup-write';
 import {reconcileAutomaticCoins} from '../../../lib/domain/automatic-coins';
 export const dynamic = 'force-dynamic';
 const response = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 function error(e: unknown) { return writeErrorResponse(e); }
-const readCache = createClubReadCache();
+// Keyed to the deployed build: a release never answers 304 for a view an older build rendered.
+const readCache = createClubReadCache(() => env.CF_VERSION_METADATA?.id ?? '');
 export async function GET(req: Request) {
     try {
         const user = await getAppUser();

@@ -62,7 +62,14 @@ test('shared results are reused only inside their validity window and the cache 
  assert.equal(value(600,5000),4,'old keys are evicted');
  const {s,now}=club(4);const m=s.matches[0];m.end=now+5000;
  assert.equal(sharedViewValidUntil(s,now),now+5000,'a match ending soon bounds the window');
- assert.ok(sharedViewValidUntil(club(4).s,now)<=now+15000,'never longer than 15 seconds');
+ assert.ok(sharedViewValidUntil(club(4).s,now)<=now+300000,'never longer than five minutes');
+ const quiet=club(4).s,running=quiet.events[0],at=running.start+60000;
+ assert.ok(sharedViewValidUntil(quiet,at)<=at+15000,'while an activity runs, never longer than 15 seconds');
+ // The month boundary is Madrid midnight exactly, in winter (UTC+1) and summer (UTC+2).
+ const empty={events:[],matches:[],attendance:[]};
+ const winter=Date.parse('2026-11-30T22:58:00Z'),summer=Date.parse('2026-07-31T21:58:00Z');
+ assert.equal(sharedViewValidUntil(empty,winter),Date.parse('2026-11-30T23:00:00Z'));
+ assert.equal(sharedViewValidUntil(empty,summer),Date.parse('2026-07-31T22:00:00Z'));
  clearSharedClubValues();
 });
 

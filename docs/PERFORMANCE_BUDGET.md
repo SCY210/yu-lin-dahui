@@ -1,95 +1,117 @@
-# Worker CPU budget
+# Worker CPU 预算
 
-Since November 2026 the club runs on Workers Paid (USD 5 per month). A request may use up to 30 seconds of CPU, and 30 million CPU milliseconds a month are included; more is billed. Network and D1 waiting time do not count; JavaScript work does. Until then the club ran on the free plan, which stopped a request after 10 ms of CPU time; the work below was done for that limit. Every member's phone polls the club read every 3 seconds during a live activity and every 15 seconds otherwise, and until October 2026 a running activity disabled the conditional-read cache. CPU per read therefore decided whether a weekly session fit the free plan, and it still decides latency and the monthly allowance. In October 2026 the club received a "hit CPU limit" notice for more than 100 requests from about 20 visitors.
+从 2026 年 11 月起，俱乐部使用 Workers Paid（每月 5 美元）。单个请求最多可用 30 秒 CPU，每月含 3000 万 CPU 毫秒，超出另计费。网络和 D1 的等待时间不计入，JavaScript 运算计入。此前俱乐部在免费套餐上，单个请求超过 10 毫秒 CPU 就会被中止，下面大部分优化就是为那个限制做的。活动进行时每部手机每 3 秒轮询一次宗门数据，其他时候每 15 秒一次；2026 年 10 月以前，进行中的活动还会让条件读取缓存失效。因此每次读取的 CPU 决定了每周一次的活动能否留在免费套餐内，现在仍决定响应速度和月度额度。2026 年 10 月，俱乐部收到过一次「超出 CPU 限制」的通知：约 20 位访客产生了 100 多个超限请求。
 
-## Where the time went
+## 时间花在哪里
 
-Measured on a fictional club with 22 players, 30 activities and 600 matches (`club()` in `tests/helpers/performance-fixture.ts`):
+用虚构的俱乐部测量（22 名球友、30 场活动、600 场对局，见 `tests/helpers/performance-fixture.ts` 中的 `club()`）：
 
-| Work per club read | Before | After |
+| 每次宗门读取的工作 | 优化前 | 优化后 |
 | --- | --- | --- |
-| View projection, computed per request | 169 ms | 27 ms |
-| View projection, shared within one isolate | — | about 5 ms per viewer |
-| Load maintenance of an unchanged revision | about 12 ms | about 2 ms |
+| 视图投影，每个请求单独计算 | 169 ms | 27 ms |
+| 视图投影，在同一个 isolate 内共享 | — | 每位查看者约 5 ms |
+| 未变版本的加载维护 | 约 12 ms | 约 2 ms |
 
-The main costs were:
+主要开销：
 
-- `month()` called `Intl.DateTimeFormat#formatToParts` on every call (41% of the projection). It is now cached per UTC hour, which is exact because Madrid's offset is a whole number of hours.
-- Social statistics refiltered all finished matches once per player and once per activity. The finished list is computed once and passed down.
-- `aggregateLeaderboard` scanned every match once per player. It now builds the per-player game count in one pass.
-- Active avatar streaks replayed the full history twice. One pass now keeps only each player's latest format.
-- Automatic coin reconciliation looked up registrations, attendance and played matches with full scans per player and per activity. It now builds one index per call.
-- Every load cloned the whole state for a rollback snapshot that is only needed when maintenance saves. The snapshot is now rebuilt from the already fetched rows on demand.
+- `month()` 每次调用都执行 `Intl.DateTimeFormat#formatToParts`，占投影时间的 41%。现在按 UTC 小时缓存；马德里的时差是整小时，所以结果完全准确。
+- 社交统计按每位球友、每场活动各重新筛选一遍全部已完成对局。现在已完成对局只算一次再往下传。
+- `aggregateLeaderboard` 为每位球友扫描一遍全部对局。现在一次遍历就得到每人的局数。
+- 头像连胜标记把全部历史重放了两遍。现在一遍只保留每人最近的赛制。
+- 自动羽币核对按每位球友、每场活动全量查找接龙、到场和已打对局。现在每次调用只建一次索引。
+- 每次加载都为回滚快照克隆整个状态，但只有维护需要保存时才用得到。现在按需从已取回的行重建快照。
 
-## Shared results
+## 共享结果
 
-`lib/club-view-shared.ts` keeps a small in-isolate cache keyed by the stored revision. Results that are the same for every viewer (realm rating ledger, ranking boards, history statistics, the clock-driven realm rating refresh, the coin ledger) are computed once and reused by every member's request until the next moment they could change on the clock, at most 15 seconds. Viewer-specific parts (draft visibility, permissions, fees) are keyed by what the viewer can see or computed per request. Only the read route and the load maintenance of an unchanged stored revision opt in; commands, saves and other callers compute everything. A cold isolate simply computes again, so correctness never depends on the cache.
+`lib/club-view-shared.ts` 在 isolate 内保留一个按存储版本区分的小缓存。与查看者无关的结果（修为账本、各排行榜、历史统计、随时钟变化的修为刷新、羽币账本）只算一次，供所有球友的请求共用，直到下一个可能让它们随时钟变化的时刻（`sharedViewValidUntil`）：
 
-## Live conditional reads
+- 没有活动正在进行时，最长保留 5 分钟，与条件读取校验码的上限相同。
+- 有活动正在进行（`start <= now < end`）时，最长保留 15 秒。
+- 时钟边界包括：下一个马德里时间的季度和月份起点（按冬令时、夏令时准确计算）、各活动的开始、结束、接龙和取消截止、MVP 投票截止、各对局的开始和结束及其不活跃截止、到场时段的起止。
 
-A running activity used to turn every poll into a full read: load every row, run the clock-driven maintenance, project the view and serialize about 1 MB. On the fictional club that was about 13 ms of CPU per poll with shared results, and every poll read every database row.
+与查看者有关的部分（草稿可见性、权限、费用）按查看者能看到的内容区分，或每个请求单独计算。只有读取路由和未变版本的加载维护会使用共享结果；命令、保存和其他调用方全部重新计算。冷启动的 isolate 会重新计算，所以正确性从不依赖缓存。
 
-Now `clubViewValidUntil` (`lib/club-read-cache.ts`) also lets a running activity reuse its validator, for 15 seconds at most (`liveMaxAge`) and only until the next live clock boundary (`liveBoundaries`):
+## 条件读取
 
-- the activity end, the points window, and every round start and end (published rounds start on the clock);
-- every court booking and every signup span (arrival, departure, per-court signups, waitlist promotion), plus the moment a court or player can no longer last a whole round;
-- each moment the remaining-round count of the current court and attendance phase drops (`pointsRoundWindows`).
+宗门读取会返回 ETag。手机下次轮询时带上它，服务器先只读三行带索引的元数据（版本号、设置、当前账号），如果视图依赖的内容都没变且仍在有效期内，就返回 304，不加载数据也不重新计算。
 
-Any write still changes the revision, so scores reach every phone on its next poll. Simulated 3-second polling through whole activities answers about 80% of live polls with 304, which costs only authentication and three indexed metadata rows. Live CPU and D1 rows read drop to about a fifth. Request counts do not change; each 304 is still a Worker request. Activities with legacy check-in attendance bill elapsed minutes continuously and stay on full refresh.
+2026 年 12 月起，校验码不再存在单个 isolate 的内存里，而是自带有效期和摘要：`"club-<到期时间>-<摘要>"`。摘要是 SHA-256，覆盖当前部署版本（`CF_VERSION_METADATA.id`）、到期时间，以及视图依赖的全部范围：须知版本和文本哈希、资料限制、存储版本、初始化状态、宗主账号、当前账号的完整记录、登录身份、查询的月份、年份和活动。因此：
 
-`tests/live-conditional-read.test.ts` walks whole fictional activities and checks that inside every reuse window neither any viewer's projection nor the clock-driven maintenance (auto-started rounds, refilled live courts, coin settlement) changes. Removing the live boundaries fails all of its scenarios.
+- 任何 isolate、任何机房都能直接核对，不需要先服务过原响应。此前换一个 isolate 就认不出校验码，大部分轮询都要完整重算。
+- 新版本发布后，旧版本签发的校验码全部失效，不会把旧代码渲染的视图当作最新。
+- 有效期最长 5 分钟，超出这个窗口的到期时间直接拒绝；修改到期时间或摘要都无法通过核对。
+- 服务器不保存任何响应或状态。伪造校验码最多只能让发送者自己继续使用已有的视图：304 不带内容，其他身份、版本或部署的摘要从不匹配。
 
-## Incremental persistence reads
+有效期由 `clubViewValidUntil`（`lib/club-read-cache.ts`）决定，在下一个可能改变视图的时钟边界前结束。进行中的活动最多复用 15 秒（`liveMaxAge`），并且只到下一个实时边界（`liveBoundaries`）：
 
-The read route opts into a server-side raw-row snapshot (`lib/incremental-store.ts`). The first request in each Worker isolate loads a consistent snapshot. Subsequent reads use the indexed change cursor and fetch only inserted, updated or deleted rows. A quiet 15-second refresh no longer scans all business tables. SQL triggers in migration 0016 record changes in the same transaction as the underlying write, including writes outside `save()`. No change-feed data is exposed to browsers. Authorization and current account permissions are still checked on every request; exports and write commands retain fresh full loads.
+- 活动结束、积分时段，以及每一轮的开始和结束（已发布的轮次按时钟开始）；
+- 每个场地预约和每个接龙时段（到达、离开、单片场接龙、候补递补），以及场地或球友不再能完整打满一轮的时刻；
+- 当前场地和到场阶段剩余轮数每减少一轮的时刻（`pointsRoundWindows`）。
 
-Snapshots contain immutable raw JSON strings and are limited to 16 MiB of UTF-16 payload per database. Each caller gets separately parsed objects, and rollback restores capture the original snapshot. Concurrent refreshes serialize their database synchronization. A cold isolate, a cursor outside the retained 4,096 changes, a reset cursor, or an oversized update safely falls back to a full transaction. A failed database read never serves stale data. Saves prune the change feed; its payloads are transient derived state, not an authoritative backup. Restore/import procedures must restart Worker isolates, as before, and must retain the migration's triggers.
+任何写入都会改变版本号，所以比分会在下一次轮询时到达所有手机。模拟整场活动、每 3 秒轮询时，约 80% 的实时轮询返回 304，只花认证和三行元数据的开销；实时阶段的 CPU 和 D1 读取行数降到约五分之一。请求数不变，每个 304 仍是一次 Worker 请求。使用旧式签到的活动会按已过分钟数持续计费，仍然每次完整刷新。
 
-Automatic scheduling first checks whether a new round can start or a live court is empty, before cloning the club. The GET handler also consumes its own parsed state after recording the validator, avoiding a redundant full clone. Other projection callers keep their previous copy semantics.
+`tests/live-conditional-read.test.ts` 逐步走完虚构活动，检查每个复用窗口内，无论哪位查看者的投影还是随时钟运行的维护（自动开轮、补满实时场地、羽币结算）都不会变化。去掉实时边界，所有场景都会失败。
 
-### Capacity rehearsal
+## 增量持久化读取
 
-`tests/incremental-club-read.mjs` exercises the actual SQLite migration and incremental loader with 20 independent readers, 3-second polling for three simulated hours, a cold reader every five minutes, roughly 1,422 historical rows, and nine changed rows every 30 seconds. It deliberately invokes the loader on **every** poll; real 304 hits skip the loader. It validates deletes, transaction rollback, concurrent reads, history pruning, retry, snapshot isolation and an indexed cursor query plan.
+读取路由使用服务器端的原始行快照（`lib/incremental-store.ts`）。每个 Worker isolate 的第一次请求加载一份一致的快照，之后的读取通过带索引的变更游标只取新增、更新或删除的行。安静时的 15 秒刷新不再扫描全部业务表。迁移 0016 中的 SQL 触发器在同一事务中记录变更，包括 `save()` 之外的写入。变更流数据从不暴露给浏览器。每次请求仍检查认证和当前账号权限；导出和写入命令仍完整加载。
 
-The measured rehearsal returned 1,153,440 rows. Adding a reserve of 20 indexed rows per poll for authentication, permissions and ancillary work gives **2,593,440 reads** versus the 5,000,000 daily free allowance. A conservative write estimate including change-feed overhead and 20,000 extra writes is **32,960**, below 100,000/day. There are 72,000 poll requests, leaving 28,000 for other Worker requests within the daily 100,000 allowance. These are whole-account limits: other traffic uses the same reserve. Frequent cold starts, larger histories or a higher write rate require repeating the rehearsal; this is not an unlimited capacity claim.
+快照保存不可变的原始 JSON 字符串，每个数据库最多 16 MiB 的 UTF-16 内容。每个调用方得到各自解析的对象，回滚恢复保留原始快照。并发刷新串行同步数据库。冷启动、游标超出保留的 4096 条变更、游标被重置或单次更新过大时，安全地退回完整事务读取。数据库读取失败时从不返回过期数据。保存时会修剪变更流；它的内容是临时派生状态，不是权威备份。恢复或导入数据后必须像以前一样重启 Worker isolate，并保留该迁移的触发器。
 
-The generated `.test-output/incremental-club-capacity.json` records the assumptions and counts. Local Node handler timings are not Cloudflare CPU measurements. Validate the deployed revision and invocation metrics separately; do not describe a small post-release sample as proof of a three-hour production load test.
+自动排场在克隆宗门之前，先检查是否能开新一轮、是否有空着的实时场地。GET 处理在记录校验码后直接使用自己解析的状态，省去一次完整克隆；其他投影调用方保持原来的复制语义。
 
-## Merge requirements
+### 容量演练
 
-The later [CPU read investigation](CPU_READ_INVESTIGATION.md) documents the
-confirmed request paths, local profiling, lightweight application entry,
-bounded ordinary audit responses and reproducible three-hour handler rehearsal.
+`tests/incremental-club-read.mjs` 使用真实的 SQLite 迁移和增量加载器：20 个独立读取方、每 3 秒轮询、持续模拟三小时、每五分钟一个冷启动读取方、约 1422 行历史、每 30 秒改动 9 行。它故意在**每次**轮询都运行加载器；实际命中 304 的请求会跳过加载器。演练验证删除、事务回滚、并发读取、历史修剪、重试、快照隔离和带索引的游标查询计划。
 
-## Activity responses and adaptive polling
+实测演练返回 1,153,440 行。每次轮询再为认证、权限和附带工作预留 20 行带索引读取，合计 **2,593,440 次读取**，低于每日 5,000,000 次的免费额度。按保守估计，包括变更流开销和额外 20,000 次写入，写入为 **32,960** 次，低于每日 100,000 次。轮询请求共 72,000 次，在每日 100,000 次的请求额度中留下 28,000 次给其他 Worker 请求。这些是整个账号的额度，其他流量共用同一份余量。频繁冷启动、更长的历史或更高的写入频率都需要重新演练；这不代表容量无限。
 
-New clients request `GET /api/club?activity=<id>&month=...&year=...` while viewing an activity. The response carries an explicit `activityScope` and replaces that workspace; it is not merged into a supposedly complete club snapshot. It contains current signups, rounds, scores, costs, fees and activity social data, plus authorized player/identity information, current avatar streaks and the viewer's own achievements. Visible playing matches from other activities are retained only to prevent selecting occupied players. Historical games, full leaderboards, administrative audit rows, rating replay and unrelated fee projections are omitted. Server ranking calculations and persisted results remain unchanged.
+生成的 `.test-output/incremental-club-capacity.json` 记录了假设和计数。本地 Node 的处理时间不等于 Cloudflare 的 CPU 计量。已部署版本要另外用调用指标验证，不要把发布后的少量样本说成是三小时的生产压测。
 
-Authentication and current permissions still precede every read. ETags bind the activity as well as the viewer, role, revision, period and year. Deleted, merged or inaccessible activities return a freshly filtered full response so navigation can recover. Export reads remain full. The client gates other screens until their requested scope has loaded, rejects late responses and old refresh closures after navigation, and forces a fresh read after writes. Browser-agent overview tools explicitly request full data.
+## 2026 年 12 月线上排查
 
-Active match/lineup collaboration and live home cards keep the existing 3-second interval. Home and non-fast activity views retain a 15-second ceiling so clock-driven starts do not wait for a long idle backoff. Other screens start at 15 seconds and, after successive unchanged revisions, back off to 30 and then 60 seconds. Any observed new revision resets the delay. Returning to the foreground or receiving the existing wake events refreshes immediately; offline/hidden pages stop polling. Failures retry with bounded backoff and never overlap reads. Finished/cancelled activities no longer retain fast polling merely because an old live-play flag remains.
+线上 90 秒的请求抽样（`wrangler tail`）显示：完整返回的宗门读取每次用 700–1300 ms CPU，等待 1.0–1.8 秒；返回 304 的只要 3–5 ms，但大部分轮询没有命中。数据库一天内全表读取各业务表约 2300 次，共读取 4280 万行。原因：
 
-The authenticated synthetic handler fixture (200 historical matches, 600 audit rows) measured 633,122 bytes for the full response and 20,983 bytes for the activity response (96.7% smaller, before compression). `tests/club-activity-api.mjs` verifies next-poll score/lineup changes, permission changes, scoped 304s and full-view recovery. `tests/club-lineup-sync-ui.mjs` verifies navigation gates, stale closures/responses and write conflict recovery. Live boundary tests exercise both full and activity projections.
+- 当时的历史已有约 2000 场对局、4600 多条事务记录，完整重算一次的开销比上面 600 场的测量大得多。
+- 校验码只存在单个 isolate 的内存里，请求换到另一个 isolate 就只能完整重算。
+- 共享结果最长保留 15 秒，正好等于安静时的轮询间隔，几乎每次都已过期。
+- 查询通知积分时按 `json_extract` 扫描全部事务记录，一天约 900 次，每次约 13 ms。
 
-For 20 viewers over three hours, continuous live collaboration still has a worst-case 72,000 scheduled poll requests. Quiet browsing falls below 4,000 scheduled polls. The prior conservative D1 rehearsal deliberately runs the incremental loader on all 72,000 polls, so its read/write budget remains the upper-bound scenario for this change under the same data, write-rate and cold-start assumptions. Reminder requests, explicit user actions, navigation, retries and other account traffic use the remaining request reserve; these calculations are not an actual three-hour production stress test or a guarantee for unlimited traffic.
+对应的改动是上面的无状态校验码、安静时最长 5 分钟的共享结果，以及迁移 0018 中的部分表达式索引 `audits_notification_points_actor`：`lib/notification-enrollment.ts` 的查询条件与索引条件完全一致，查询计划从全表扫描变为按索引查找。
 
-## Merge requirements
+完整读取本身仍然随历史增长：打开页面、有人写入之后的第一次读取，以及新版本发布后的第一次读取，仍要完整重算并返回约 2 MB 的 JSON。进一步的改进是按需加载历史对局、加载时不读全部事务记录，需要同时改前端，另行处理。
 
-Every PR that touches server code (`app/api`, `lib`) must:
+后来的 [CPU 读取调查](CPU_READ_INVESTIGATION.md)记录了已确认的请求路径、本地性能剖析、轻量的应用入口、有上限的普通事务记录响应，以及可复现的三小时处理演练。
 
-1. Keep the CPU of a polled club read small, around 10 ms for a club of the current size: twenty phones polling every 3 seconds for three hours make about 72,000 reads per session. Do not add work that runs on every poll unless it is cheap or shared. Work that runs once on a rare event, such as planning the remaining rounds again at a phase change (docs/MATCH_GROUPING.md), may take up to a few seconds.
-2. Never scan the whole history once per player, per activity or per match. Build a map or index once per request and pass it down.
-3. Share results that do not depend on the viewer per stored revision through `sharedClubValue`, and give them a validity window that ends at the next clock boundary that can change them (`sharedViewValidUntil`). Never share results that depend on the viewer, permissions or unsaved changes.
-4. When optimizing, prove that the output is unchanged: compare the full projection before and after on a fictional club, including viewers with different permissions and a live activity.
-5. Any new behaviour that changes a view or runs maintenance on the clock during an activity must add its moment to `liveBoundaries` (or to `clubViewValidUntil` outside activities) and a scenario to `tests/live-conditional-read.test.ts`. A missed boundary leaves phones up to 15 seconds behind and delays the clock-driven action until the next full read.
-6. Keep `tests/performance.test.ts` passing. It runs in `npm run verify` on every PR. It checks `month()` against `Intl` every hour for two years, shared against per-request projections, cache expiry, maintenance equivalence, absolute budgets that the old code fails, and that tripling the members and activities does not multiply the cost by nine. Do not loosen a budget to make a change pass; find the scan that grew instead.
+## 活动响应与自适应轮询
 
-Other test files run in parallel, so CPU contention can slow any single run. Timing assertions therefore take the fastest of several alternating runs (contention only adds time), compare growth ratios with a wide margin, and keep absolute budgets generous; a median of a few runs was not enough on a shared CI runner. Locally, profile with `node --cpu-prof` against the same fixture before and after a change.
+新客户端查看活动时请求 `GET /api/club?activity=<id>&month=...&year=...`。响应带有明确的 `activityScope`，用来替换该活动的工作区，而不是合并进一个假定完整的宗门快照。它包含当前接龙、轮次、比分、费用、分摊和活动内的社交数据，以及有权查看的球友和身份信息、当前头像连胜和查看者本人的成就。其他活动中可见的进行中对局只为避免选到正在打球的人而保留。历史对局、完整排行榜、事务记录、修为重放和无关的费用投影都不返回。服务端的排名计算和存储结果不变。
 
-## Plan limits
+每次读取前仍检查认证和当前权限。ETag 同时绑定活动、查看者、角色、版本、月份和年份。已删除、已合并或无权访问的活动会返回重新过滤的完整响应，让页面可以恢复。导出仍是完整读取。客户端在请求的范围加载完成前不显示其他页面，丢弃导航后迟到的响应和旧的刷新闭包，写入后强制重新读取。浏览器助手的概览工具明确请求完整数据。
 
-The club moved to Workers Paid in November 2026, so a request is stopped only after 30 seconds of CPU (the default `limits.cpu_ms`; `wrangler.cloudflare.json` does not change it). The included 30 million CPU milliseconds a month cover about three million reads at 10 ms each. Check the monthly CPU usage in the Cloudflare dashboard after a change that adds work to every read.
+进行中的对局、阵容协作和实时首页卡片保持 3 秒间隔。首页和非快速的活动页面最长 15 秒，这样按时钟开始的变化不会等到很长的空闲退避之后。其他页面从 15 秒开始，连续几次版本不变后退到 30 秒，再到 60 秒；一旦看到新版本就恢复。回到前台或收到现有的唤醒事件时立即刷新；离线或隐藏的页面停止轮询。失败后有上限地退避重试，读取从不重叠。已结束或已取消的活动不再因为残留的实时标记而保持快速轮询。
 
-## Fee previews scale with one activity
+在带认证的合成处理夹具上（200 场历史对局、600 条事务记录），完整响应为 633,122 字节，活动响应为 20,983 字节（未压缩时小 96.7%）。`tests/club-activity-api.mjs` 验证下一次轮询能拿到比分和阵容变化、权限变化、按活动范围的 304，以及完整视图的恢复。`tests/club-lineup-sync-ui.mjs` 验证导航门控、过期闭包和响应，以及写入冲突后的恢复。实时边界测试同时覆盖完整投影和活动投影。
 
-Organisers and administrators receive a fee preview for every activity they manage on each full read (`drafts` in `lib/club-view.ts`). `calculateSettlement` used to look up exemptions, attendance, court signups and bookings in the rows of all activities, once per player and fee segment, so the cost grew with the square of the history. It now narrows those rows to the activity once. Projections of the performance fixture are byte-identical before and after for an owner, an activity creator and a member at two moments. With shared results the owner's full read took 12, 45, 271 and 996 ms for 30, 90, 300 and 600 activities before, and 8, 27, 119 and 343 ms after (local Node timings).
+20 位查看者持续三小时实时协作时，最坏情况仍是 72,000 次计划轮询；安静浏览时低于 4,000 次。此前保守的 D1 演练故意在全部 72,000 次轮询都运行增量加载器，所以在相同的数据、写入频率和冷启动假设下，它仍是这项改动的读写上限。提醒请求、用户的明确操作、导航、重试和账号下其他流量使用剩余的请求余量；这些计算不是真实的三小时生产压测，也不保证可承受无限流量。
+
+## 合并要求
+
+每个改动服务端代码（`app/api`、`lib`）的 PR 必须：
+
+1. 以当前规模的俱乐部计，被轮询的宗门读取 CPU 要保持在 10 ms 左右：20 部手机每 3 秒轮询、持续三小时，每场活动约 72,000 次读取。不要在每次轮询都运行的路径上增加工作，除非它很便宜或已共享。只在少见事件上运行一次的工作，例如阶段切换时重排剩余轮次（docs/MATCH_GROUPING.md），可以花几秒。
+2. 不要为每位球友、每场活动或每局对局扫描一遍全部历史。每个请求只建一次映射或索引，再往下传。
+3. 与查看者无关的结果，按存储版本通过 `sharedClubValue` 共享，有效期在下一个可能改变它们的时钟边界结束（`sharedViewValidUntil`）。新的随时钟变化必须登记为它的边界。从不共享依赖查看者、权限或未保存改动的结果。
+4. 优化时要证明输出不变：在虚构俱乐部上比较优化前后的完整投影，覆盖不同权限的查看者和进行中的活动。
+5. 任何在活动期间随时钟改变视图或运行维护的新行为，都必须把它的时刻加入 `liveBoundaries`（活动之外加入 `clubViewValidUntil`），并在 `tests/live-conditional-read.test.ts` 中增加场景。漏掉边界会让手机最多落后 5 分钟（活动进行中最多 15 秒），随时钟发生的动作也要等到下一次完整读取。
+6. 保持 `tests/performance.test.ts` 通过。它在每个 PR 的 `npm run verify` 中运行，检查：两年内每小时的 `month()` 与 `Intl` 一致、共享与逐请求投影一致、缓存到期（安静时不超过 5 分钟、活动进行中不超过 15 秒、月份边界准确）、维护结果等价、旧代码通不过的绝对预算，以及成员和活动增加到三倍时开销不会增加到九倍。不要为了让改动通过而放宽预算，要找出变大的扫描。
+
+其他测试文件并行运行，CPU 争用可能让任何一次运行变慢。所以计时断言取多次交替运行中最快的一次（争用只会增加时间），用宽松的余量比较增长比例，绝对预算也留足余量；在共享的 CI 机器上，取几次的中位数并不够。本地可以在改动前后用 `node --cpu-prof` 针对同一夹具做性能剖析。
+
+## 套餐限制
+
+俱乐部在 2026 年 11 月改用 Workers Paid，所以只有单个请求超过 30 秒 CPU 才会被中止（默认的 `limits.cpu_ms`，`wrangler.cloudflare.json` 没有修改）。每月包含的 3000 万 CPU 毫秒，按每次 10 ms 计约可读取三百万次。给每次读取增加工作的改动发布后，要在 Cloudflare 控制台查看月度 CPU 用量。
+
+## 费用预览只随单个活动增长
+
+组织者和管理员每次完整读取都会收到他们管理的每个活动的费用预览（`lib/club-view.ts` 中的 `drafts`）。`calculateSettlement` 过去按每位球友、每个费用时段，在全部活动的行里查找减免、到场、单片场接龙和场地预约，开销随历史平方增长。现在一开始就把这些行缩小到当前活动。性能夹具的投影在优化前后逐字节相同，覆盖宗主、活动创建者和普通成员在两个时刻的视图。使用共享结果时，宗主的完整读取在 30、90、300、600 场活动下分别从 12、45、271、996 ms 降到 8、27、119、343 ms（本地 Node 计时）。
