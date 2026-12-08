@@ -67,5 +67,12 @@ try{
  stored=await api.load();p=stored.players.find(p=>p.id==='p1');
  assert.equal(p.avatarFrames.length,api.avatarFrames.filter(f=>f.box==='classic').length);assert.ok(p.avatarFrames.some(f=>f.id===sold),'A sold frame can be drawn again');assert.equal(api.treasureBalance(stored,'p1'),price);
  r=await post('member1','frameDraw',{expectedPrice:price});assert.notEqual(r.status,200,'A full set cannot draw');
- console.log('PASS avatar frames API: envelope replay key, stale-revision draw, no double charge, no duplicate frames, funds guard, owned-only wearing, take off, public projection without replay keys, and selling back once with take-off and redraw');
+ // 宗主调整头像框: only the owner can swap a member's frame; it is worn at once and no coins move.
+ const from=p.avatarFrames[0].id,to=api.avatarFrames.find(f=>f.box!=='classic').id;
+ r=await post('member1','frameSwap',{playerId:'p1',from,to});assert.notEqual(r.status,200,'A member cannot swap frames');
+ r=await post('owner','frameSwap',{playerId:'p1',from,to});assert.equal(r.status,200,await r.clone().text());
+ stored=await api.load();p=stored.players.find(p=>p.id==='p1');
+ assert.ok(!p.avatarFrames.some(f=>f.id===from)&&p.avatarFrames.some(f=>f.id===to));assert.equal(p.avatarFrame,to);assert.equal(api.treasureBalance(stored,'p1'),price);
+ assert.equal(stored.audits.at(-1).action,'frameSwap');
+ console.log('PASS avatar frames API: envelope replay key, stale-revision draw, no double charge, no duplicate frames, funds guard, owned-only wearing, take off, public projection without replay keys, and selling back once with take-off and redraw, owner-only frame swap');
 }finally{db.close();Date.now=originalNow;delete globalThis.__avatarFramesApi}

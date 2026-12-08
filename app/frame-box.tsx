@@ -69,7 +69,7 @@ export default function FrameBox({data,open,busy=false}:{data:ClubData;open:Card
  };
  const blank3=(3-shelf.length%3)%3,blank4=(4-shelf.length%4)%4;
  const detail=picked&&avatarFrames.find(f=>f.id===picked);
- const note=complete?`${box.name}已全部集齐；卖出一款后可再抽。`:poor?`余额不足，还差 ${count(price-balance)} 羽币。`:'抽到后自动佩戴，显示在主页、球友档案和排行榜领奖台。';
+ const note=complete?`${box.name}已全部集齐；卖出一款后可再抽。`:poor?`余额不足，还差 ${count(price-balance)} 羽币。`:'抽到后自动佩戴，所有显示你头像的地方都会显示它。';
  return <section className="fb" aria-labelledby="fb-title">
   {boxes.length>1&&<div className="fb-tabs fb-boxtabs" role="group" aria-label="选择盲盒">{boxes.map(b=><button type="button" key={b.id} aria-pressed={box.id===b.id} disabled={!!run} onClick={()=>{setTab(b.id);setPicked(null)}}>{b.name} · {framesInBox(b.id).length} 款</button>)}</div>}
   <div className="fb-info">

@@ -10,6 +10,7 @@ import {Activity, Flame, Pencil, Trophy, UserRound} from 'lucide-react';
 import {choice, number, text} from './ui';
 const AvatarEditor=lazy(()=>import('./avatar-editor'));
 import FeatureGuide from './feature-guide';
+import {avatarFrames,frameBoxes,frameName,isAvatarFrame,wornFrame} from '../lib/domain/avatar-frame-catalog';
 const RacketGallery=lazy(()=>import('./racket-gallery'));
 import './player-profile.css';
 const AchievementCollection=lazy(()=>import('./achievement-collection'));
@@ -35,6 +36,12 @@ export default function PlayerProfile({p, stats, ctx}:any) {
   const isOwn = p.id === ctx.data.me.playerId;
   const canEdit = isOwn || (ctx.admin && (!p.protectedOwner || ctx.data.me.isOwner));
   const genderOnly=p.profileEditMode==='gender-only';
+  // 宗主调整头像框: swap one of the member's frames for another (or add one) and put it on. No coins move (frameSwap).
+  const ownedFrames:string[]=(p.avatarFrames??[]).map((f:{id:string})=>f.id).filter(isAvatarFrame);
+  const swapFrame=()=>{const from=wornFrame(p)??ownedFrames[0]??'';ctx.open('调整头像框','frameSwap',{playerId:p.id,from,to:avatarFrames.find(f=>f.id!==from&&!ownedFrames.includes(f.id))?.id??avatarFrames[0].id},[
+    choice('from','换下',[['','不换下，只添加'],...ownedFrames.map(id=>[id,frameName(id)+(id===wornFrame(p)?'（佩戴中）':'')])]),
+    choice('to','换成',avatarFrames.map(f=>[f.id,f.name+' · '+(frameBoxes.find(b=>b.id===f.box)?.name??'')+(ownedFrames.includes(f.id)?'（已有）':'')]))],
+   (v:Record<string,unknown>)=>({playerId:p.id,from:v.from??'',to:v.to}),`把${p.name}的头像框换成另一款并为其戴上，不扣也不退羽币，会记入宗门事务记录。`)};
   const rules = ctx.data.settings.rules;
   const state = stats ?? {};
   const range=tensionRange(p.profile);
@@ -70,6 +77,7 @@ export default function PlayerProfile({p, stats, ctx}:any) {
       {canEdit && <div className="pp-header-actions"><Deferred><AvatarEditor ctx={ctx} playerId={p.id} className="pp-edit"/></Deferred>
         <button type="button" className="pp-edit" onClick={edit}><Pencil size={16} aria-hidden="true"/>{genderOnly?'修改性别':'编辑档案'}</button>
         {ctx.admin && canEdit && !genderOnly && <button type="button" className="pp-rename" onClick={()=>ctx.open('修改球友姓名', 'profile', {playerId:p.id, name:p.name}, [text('name', '球友姓名')])}>修改姓名</button>}
+        {ctx.data.me.isOwner && !p.guestEventId && !p.guestFriendId && <button type="button" className="pp-rename" onClick={swapFrame}>调整头像框</button>}
       </div>}
     </header>
 

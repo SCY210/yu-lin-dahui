@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {apply} from '../lib/domain/commands';
-import {avatarFrames,frameBoxes,frameBoxPrice,frameDraw,frameEquip,frameSell,frameSellPrice,framesInBox,openFrameBoxes,wornFrame} from '../lib/domain/avatar-frames';
+import {avatarFrames,frameBoxes,frameBoxPrice,frameDraw,frameEquip,frameSell,frameSellPrice,frameSwap,framesInBox,openFrameBoxes,wornFrame} from '../lib/domain/avatar-frames';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {coinEpoch as at,coinFixture} from './helpers/automatic-coins-fixture';
 import type {State} from '../lib/domain/types';
@@ -87,4 +87,21 @@ test('blind boxes are separate: a draw names its box, only draws from it, and a 
   assert.throws(()=>frameDraw(s,member(s),{box:b.id,expectedPrice:b.price,requestId:crypto.randomUUID()},at),/还没有开放/);
  }
  assert.equal(treasureBalance(s,'p1'),frameBoxPrice);
+});
+
+test('宗主 swaps a member frame for another and puts it on, without touching coins; others cannot',()=>{
+ const s=funded(frameBoxPrice),p=s.players.find(p=>p.id==='p1')!,drawn=draw(s,()=>0)!,target=avatarFrames.find(f=>f.id!==drawn)!.id,balance=treasureBalance(s,'p1');
+ assert.throws(()=>frameSwap(s,member(s),{playerId:'p1',from:drawn,to:target},at),/只有宗主/);
+ assert.throws(()=>frameSwap(s,owner(s),{playerId:'p1',from:target,to:drawn},at),/没有/);
+ assert.throws(()=>frameSwap(s,owner(s),{playerId:'p1',from:drawn,to:drawn},at),/同一款/);
+ assert.throws(()=>frameSwap(s,owner(s),{playerId:'p1',from:'',to:drawn},at),/已经有/);
+ assert.throws(()=>frameSwap(s,owner(s),{playerId:'missing',from:'',to:target},at),/找不到/);
+ apply(s,owner(s),'frameSwap',{playerId:'p1',from:drawn,to:target},at);
+ assert.deepEqual(p.avatarFrames!.map(f=>f.id),[target]);assert.equal(p.avatarFrame,target);assert.equal(treasureBalance(s,'p1'),balance);
+ const audit=s.audits.at(-1)!;assert.equal(audit.action,'frameSwap');assert.deepEqual(audit.changes,{playerId:'p1',from:drawn,to:target});
+ // '' adds a frame without taking one away; swapping into an owned one does not duplicate it.
+ const third=avatarFrames.find(f=>f.id!==drawn&&f.id!==target)!.id;
+ frameSwap(s,owner(s),{playerId:'p1',from:'',to:drawn},at);assert.deepEqual(p.avatarFrames!.map(f=>f.id),[target,drawn]);assert.equal(p.avatarFrame,drawn);
+ frameSwap(s,owner(s),{playerId:'p1',from:target,to:drawn},at);assert.deepEqual(p.avatarFrames!.map(f=>f.id),[drawn]);
+ frameSwap(s,owner(s),{playerId:'p1',from:drawn,to:third},at);assert.deepEqual(p.avatarFrames!.map(f=>f.id),[third]);
 });

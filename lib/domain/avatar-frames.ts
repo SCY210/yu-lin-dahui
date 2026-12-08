@@ -3,6 +3,7 @@ import {isGuest} from './guests';
 import {parseDomainCommand} from './command-contract';
 import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {fail,type Account,type State} from './types';
+import {isClubOwner} from './ownership';
 import type {AvatarFrameId,FrameBoxId} from './avatar-frame-catalog';
 
 import {avatarFrames,frameBoxes,frameName,frameSellPrice,framesInBox,isAvatarFrame} from './avatar-frame-catalog';
@@ -12,7 +13,9 @@ const frameIds=avatarFrames.map(f=>f.id) as [AvatarFrameId,...AvatarFrameId[]],b
 export const frameDrawInput=z.object({box:z.enum(boxIds).optional(),expectedPrice:z.number().int().min(1).max(1000000),requestId:z.string().uuid()}).strict();
 export const frameEquipInput=z.object({frameId:z.enum(frameIds).nullable()}).strict();
 export const frameSellInput=z.object({frameId:z.enum(frameIds),expectedPrice:z.number().int().min(1).max(1000000),requestId:z.string().uuid()}).strict();
-const schemas={frameDraw:frameDrawInput,frameEquip:frameEquipInput,frameSell:frameSellInput};
+/** 宗主调整头像框: `from` is the frame taken away ('' adds without taking one), `to` the frame given and worn. */
+export const frameSwapInput=z.object({playerId:z.string().min(1).max(100),from:z.union([z.enum(frameIds),z.literal('')]),to:z.enum(frameIds)}).strict();
+const schemas={frameDraw:frameDrawInput,frameEquip:frameEquipInput,frameSell:frameSellInput,frameSwap:frameSwapInput};
 export const frameActions=Object.keys(schemas);
 export function isFrameAction(action:string){return frameActions.includes(action)}
 
@@ -61,8 +64,23 @@ export function frameSell(s:State,a:Account,input:unknown,now:number){
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'frameSell',reason:'出售头像框',changes:{playerId:p.id,frameId:c.frameId,price:frameSellPrice}});
  return c.frameId;
 }
+/** 宗主调整头像框：把球友的一款头像框换成另一款（或只添加一款），并给他戴上。不动羽币，记入宗门事务记录。
+ * 换成的款式已经在收藏里时只换下原来那款并戴上它，不会重复。 */
+export function frameSwap(s:State,a:Account,input:unknown,now:number){
+ if(!isClubOwner(s,a))fail('403: 只有宗主可以调整球友的头像框');
+ const c=frameSwapInput.parse(input),p=s.players.find(p=>p.id===c.playerId);
+ if(!p||isGuest(s,p.id))fail('找不到这位正式球友');
+ const owned=ownedFrames(p);
+ if(c.from&&!owned.includes(c.from))fail(`这位球友没有「${frameName(c.from)}」`);
+ if(c.from===c.to)fail('换下和换上的是同一款头像框');
+ if(!c.from&&owned.includes(c.to))fail(`这位球友已经有「${frameName(c.to)}」`);
+ const kept=(p.avatarFrames??[]).filter(f=>f.id!==c.from);
+ p.avatarFrames=kept.some(f=>f.id===c.to)?kept:[...kept,{id:c.to,at:now,requestId:crypto.randomUUID()}];p.avatarFrame=c.to;
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'frameSwap',reason:c.from?`宗主把「${frameName(c.from)}」换成「${frameName(c.to)}」`:`宗主赠予「${frameName(c.to)}」`,changes:{playerId:p.id,from:c.from||null,to:c.to}});
+ return c.to;
+}
 export function applyFrames(s:State,a:Account,action:string,input:unknown,now:number){
  const parsed=parseDomainCommand(schemas,action,input);if(!parsed)return false;
- if(parsed.action==='frameDraw')frameDraw(s,a,parsed.payload,now);else if(parsed.action==='frameSell')frameSell(s,a,parsed.payload,now);else frameEquip(s,a,parsed.payload);
+ if(parsed.action==='frameDraw')frameDraw(s,a,parsed.payload,now);else if(parsed.action==='frameSell')frameSell(s,a,parsed.payload,now);else if(parsed.action==='frameSwap')frameSwap(s,a,parsed.payload,now);else frameEquip(s,a,parsed.payload);
  return true;
 }

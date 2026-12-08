@@ -20,7 +20,7 @@ let ui;
 try{
  await act(async()=>{ui=renderer.create(React.createElement(PlayerProfile,{p:player,ctx}));});
  const buttons=()=>ui.root.findAllByType('button');
- assert.ok(!buttons().some(button=>/更换头像|修改姓名|编辑档案/.test(text(button))));
+ assert.ok(!buttons().some(button=>/更换头像|修改姓名|编辑档案|调整头像框/.test(text(button))));
  const edit=buttons().find(button=>text(button)==='修改性别');assert.ok(edit);
  await act(()=>edit.props.onClick());assert.equal(calls[0][1],'profileGender');assert.deepEqual(calls[0][2],{playerId:player.id,gender:'undisclosed'});assert.deepEqual(calls[0][3].map(field=>field.key),['gender']);
  const equipment=ui.root.findAllByType('details').find(details=>text(details.findAllByType('summary')[0])==='战拍与装备');
@@ -29,14 +29,19 @@ try{
  assert.ok(!buttons().some(button=>/上传照片|删除战拍|更换头像/.test(text(button))));
  assert.ok(ui.root.findAllByType('img').some(image=>image.props.src==='/api/photos/racket?size=preview'));
  await act(()=>ui.unmount());calls.length=0;
- const ownerPlayer={...player,profileEditMode:'full'},ownerContext={...ctx,admin:true,data:{...ctx.data,me:{id:'verified-owner',playerId:'owner-player',role:'admin',isOwner:true},players:[ownerPlayer],photos:ctx.data.photos.map(photo=>({...photo,canDelete:true}))}};
+ const ownerPlayer={...player,profileEditMode:'full',avatarFrames:[{id:'xmas-a'}],avatarFrame:'xmas-a'},ownerContext={...ctx,admin:true,data:{...ctx.data,me:{id:'verified-owner',playerId:'owner-player',role:'admin',isOwner:true},players:[ownerPlayer],photos:ctx.data.photos.map(photo=>({...photo,canDelete:true}))}};
  await act(async()=>{ui=renderer.create(React.createElement(PlayerProfile,{p:ownerPlayer,ctx:ownerContext}));});
  assert.ok(buttons().some(button=>text(button)==='更换头像'));assert.ok(buttons().some(button=>text(button)==='修改姓名'));
+ // 宗主调整头像框: the worn frame is offered first, the payload stays strict and the dialog says no coins move.
+ await act(()=>buttons().find(button=>text(button)==='调整头像框').props.onClick());
+ assert.equal(calls[0][1],'frameSwap');assert.equal(calls[0][2].from,'xmas-a');assert.notEqual(calls[0][2].to,'xmas-a');
+ assert.deepEqual(calls[0][3].map(field=>field.key),['from','to']);assert.equal(calls[0][3][0].options[0][0],'');assert.equal(calls[0][3][1].options.length,36);
+ assert.deepEqual(calls[0][4]({from:'xmas-a',to:'ink-feather',extra:1}),{playerId:player.id,from:'xmas-a',to:'ink-feather'});assert.match(calls[0][5],/不扣也不退羽币/);calls.length=0;
  await act(()=>buttons().find(button=>text(button)==='编辑档案').props.onClick());assert.equal(calls[0][1],'profileDetails');assert.ok(calls[0][3].some(field=>field.key==='racket'));assert.ok(calls[0][3].some(field=>field.key==='years'));
  const ownerEquipment=ui.root.findAllByType('details').find(details=>text(details.findAllByType('summary')[0])==='战拍与装备');await act(async()=>{ownerEquipment.props.onToggle({currentTarget:{open:true}});});
  assert.ok(ui.root.findAllByType('input').some(input=>input.props.type==='file'));assert.ok(buttons().some(button=>button.props['aria-label']?.includes('删除战拍')));
  await act(()=>ui.unmount());
  await act(async()=>{ui=renderer.create(React.createElement(PlayerProfile,{p:ownerPlayer,ctx:{...ownerContext,data:{...ownerContext.data,bonds:{rows:[]}}}}));});
  assert.deepEqual(ui.root.findAll(node=>node.type==='details'&&String(node.props.className).includes('app-disclosure')).map(node=>text(node.findAllByType('summary')[0])).slice(0,4),['个人资料与打法','战拍与装备','道缘','比赛统计'],'道缘 comes right after the two fixed sections');
- console.log('PASS profile controls: gender-only dialog contains one field, avatar/rename/upload/delete controls absent, existing racket photo remains visible; verified owner gets full profile, rename, avatar and racket controls; 道缘 follows 个人资料与打法 and 战拍与装备.');
+ console.log('PASS profile controls: gender-only dialog contains one field, avatar/rename/upload/delete controls absent, existing racket photo remains visible; verified owner gets full profile, rename, avatar, frame swap and racket controls; 道缘 follows 个人资料与打法 and 战拍与装备.');
 }finally{if(ui)await act(()=>ui.unmount());delete globalThis.IS_REACT_ACT_ENVIRONMENT}
