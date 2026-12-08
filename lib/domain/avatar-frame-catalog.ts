@@ -1,9 +1,11 @@
 /* Shared by the server rules (avatar-frames.ts) and the avatar on the page; no dependencies, so the client stays light. */
-/** 头像框盲盒 come in separate boxes (常驻、十二生肖、十二星座). One draw from a box costs that box's price and gives a
+/** 头像框盲盒 come in separate boxes (常驻、圣诞、新年、十二生肖、十二星座). One draw from a box costs that box's price and gives a
  * random frame from that box the member does not own yet, so a full box takes exactly as many draws as it has frames.
  * A new frame is worn at once; owned frames can be switched or taken off. A box with no frames yet is not on sale. */
 export const frameBoxes=[
  {id:'classic',name:'常驻盲盒',price:150},
+ {id:'xmas',name:'圣诞盲盒',price:100},
+ {id:'newyear',name:'新年盲盒',price:100},
  {id:'zodiac',name:'十二生肖盲盒',price:150},
  {id:'star',name:'十二星座盲盒',price:150},
 ] as const;
@@ -15,6 +17,36 @@ export const avatarFrames=[
  {id:'cinnabar-seal',box:'classic',name:'金石朱印',note:'鎏金回纹框托玉玺、垂玉璧，「羽林」玉印定时落下。'},
  {id:'moon-mountain',box:'classic',name:'山月听潮',note:'月光石框，满月高悬，繁星流星，江水发光、仙鹤掠月。'},
  {id:'sea-trident',box:'classic',name:'海神三叉戟',note:'金色神器框，三叉戟电光闪耀，金羽双翼扇动，海浪翻涌。'},
+ {id:'xmas-a',box:'xmas',name:'圣夜 · 金铃',note:'冬青花环缠金丝灯串，红丝绒蝴蝶结垂一对金铃，挂着羽毛球圣诞挂球。'},
+ {id:'xmas-b',box:'xmas',name:'糖霜 · 姜饼小侠',note:'糖拐杖框淋满糖霜，姜饼小侠挥拍挑球，炸出漫天彩糖。'},
+ {id:'xmas-c',box:'xmas',name:'瑞鹿 · 星夜',note:'平安夜冰晶星环，驯鹿雪橇拖着星尘掠过，点亮顶上的圣诞金星。'},
+ {id:'newyear-a',box:'newyear',name:'爆竹 · 纳福',note:'朱门框倒挂福字，两串爆竹齐鸣，福字翻转，羽毛球宫灯高挂。'},
+ {id:'newyear-b',box:'newyear',name:'子夜 · 星火',note:'紫珐琅十二时辰表圈，子时一到，羽毛球烟花在四周绽放。'},
+ {id:'newyear-c',box:'newyear',name:'窗花 · 羊开泰',note:'剪纸窗花花环缓转，卷角山羊徽章，红梅与盘长结相伴。'},
+ {id:'zodiac-rat',box:'zodiac',name:'子鼠',note:'红绳串起古铜银钱成框，小银鼠攀钱绕尾，铜钱翻亮撒金币。'},
+ {id:'zodiac-ox',box:'zodiac',name:'丑牛',note:'粗壮牛角合抱成框顶，鼻环垂印、麦穗缠框，牛角一顶麦浪翻。'},
+ {id:'zodiac-tiger',box:'zodiac',name:'寅虎',note:'虎皮斑纹框顶踞王字虎头，三道爪痕，虎目一亮啸声震框。'},
+ {id:'zodiac-rabbit',box:'zodiac',name:'卯兔',note:'满月为框，兔耳出月，桂枝缠绕，玉兔云上捣药。'},
+ {id:'zodiac-dragon',box:'zodiac',name:'辰龙',note:'翡翠金鳞龙盘成框，龙首托珠，四爪抓框。'},
+ {id:'zodiac-snake',box:'zodiac',name:'巳蛇',note:'墨绿紫纹灵蛇自盘成框，昂首吐信，双莲相伴。'},
+ {id:'zodiac-horse',box:'zodiac',name:'午马',note:'朱漆鎏金马蹄铁框，金马跃出，火焰鬃尾翻飞。'},
+ {id:'zodiac-goat',box:'zodiac',name:'未羊',note:'羊毛云团框配双螺旋羊角，嫩草小花点缀。'},
+ {id:'zodiac-monkey',box:'zodiac',name:'申猴',note:'桃枝弯成框挂满仙桃，灵猴单手吊枝荡秋千。'},
+ {id:'zodiac-rooster',box:'zodiac',name:'酉鸡',note:'雄鸡尾羽开屏成框，金冠雄鸡立顶，背后旭日霞光。'},
+ {id:'zodiac-dog',box:'zodiac',name:'戌狗',note:'栗棕皮项圈缀铜铃，小狗趴框摇尾，蓝爪印绕一圈。'},
+ {id:'zodiac-pig',box:'zodiac',name:'亥猪',note:'粉瓷福猪存钱罐作框，金元宝投币，铜钱四溅。'},
+ {id:'star-aries',box:'star',name:'白羊座',note:'鎏金螺旋羊角卷成框，金红火焰绕身，羊角燃起火环。'},
+ {id:'star-taurus',box:'star',name:'金牛座',note:'象牙牛角托起昴星团，玫瑰金叶花环绕框，玫瑰齐放。'},
+ {id:'star-gemini',box:'star',name:'双子座',note:'左金日右银月镜像双半框，双星追逐，合璧相撞迸光。'},
+ {id:'star-cancer',box:'star',name:'巨蟹座',note:'珊瑚蟹壳框双钳抱框，月夜浪花里藏着巨蟹星图。'},
+ {id:'star-leo',box:'star',name:'狮子座',note:'太阳光芒般的金色狮鬃框，狮首镇顶，一吼鬃毛怒张。'},
+ {id:'star-virgo',box:'star',name:'处女座',note:'麦穗白花编成花环，白金缎带结，花瓣化作星雨。'},
+ {id:'star-libra',box:'star',name:'天秤座',note:'玫瑰紫大理石金框，框顶天平轻摆，归正时两盘同亮。'},
+ {id:'star-scorpio',box:'star',name:'天蝎座',note:'暗紫甲壳框，蝎尾过顶悬针，双钳护框，尾针一刺红波四散。'},
+ {id:'star-sagittarius',box:'star',name:'射手座',note:'紫焰星框，满弦长弓作框，放箭绕框一周拖出火色星尾。'},
+ {id:'star-capricorn',box:'star',name:'摩羯座',note:'羊角镇山岩，鱼尾破海浪，山海一线贯通。'},
+ {id:'star-aquarius',box:'star',name:'水瓶座',note:'倾瓶泻星河，流水绕身成环，星光水珠四溅。'},
+ {id:'star-pisces',box:'star',name:'双鱼座',note:'青鱼与珊瑚鱼首尾相接环游成框，气泡升腾。'},
 ] as const satisfies readonly {id:string;box:FrameBoxId;name:string;note:string}[];
 export type AvatarFrameId=typeof avatarFrames[number]['id'];
 export type AvatarFrame=typeof avatarFrames[number];

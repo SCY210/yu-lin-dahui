@@ -72,7 +72,7 @@ try{
  await view('墨羽流云');assert.ok(!sellOf('墨羽流云').props.disabled);
  // 集齐后禁用；卖出一款，抽取恢复可用且不揭晓。
  const all=['ink-feather','bamboo-wind','vermilion-phoenix','cinnabar-seal','moon-mountain','sea-trident'];
- await mount({owned:all,worn:'sea-trident'});assert.ok(drawButton().props.disabled);assert.equal(text(drawButton()),'已集齐全部头像框');assert.ok(page().includes('卖出一款后可再抽'));assert.equal(tagged().length,6);
+ await mount({owned:all,worn:'sea-trident'});assert.ok(drawButton().props.disabled);assert.equal(text(drawButton()),'已集齐常驻盲盒');assert.ok(page().includes('卖出一款后可再抽'));assert.equal(tagged().length,6);
  await update({owned:all.slice(0,5),worn:undefined});assert.ok(!drawButton().props.disabled);assert.ok(page().includes('已收集5 / 6'));assert.equal(revealTitle(),undefined,'a sale never reveals');assert.equal(lamps().length,0,'a sale never runs the lamp');
  // 卖掉再抽回同一款：先跑灯，停在抽中的格子闪两下，再揭晓；卖出本身不揭晓也不跑灯。
  fakeTimers();
@@ -104,5 +104,13 @@ try{
  globalThis.matchMedia=q=>({matches:q.includes('prefers-reduced-motion')});
  await mount({owned:['ink-feather']});await press(drawButton(),'draw reduced');await update({owned:['ink-feather','cinnabar-seal'],worn:'cinnabar-seal'});
  assert.equal(revealTitle(),'道友喜得「金石朱印」','reduced motion reveals at once');assert.equal(lamps().length,0);assert.equal(clock.timers.size,0);
- console.log('PASS frame box UI: cabinet compartments and owned tags, info panel, details with strict wear/sell payloads, busy, low-balance and sold-out states, lamp run then flash then reveal, no reveal or lamp on a sale, timers cleared on unmount, reduced motion skips the lamp, full-screen reveal opens from the drawn compartment');
+ // 五个盲盒：页签切换展柜、价格和已收集，抽盒载荷带上所选盲盒。
+ await mount({owned:['ink-feather','xmas-b'],balance:1000});
+ const tabs=()=>renderer.root.findAll(n=>n.type==='button'&&n.props['aria-pressed']!==undefined);
+ assert.deepEqual(tabs().map(text),['常驻盲盒 · 6 款','圣诞盲盒 · 3 款','新年盲盒 · 3 款','十二生肖盲盒 · 12 款','十二星座盲盒 · 12 款']);
+ await press(tabs()[1],'christmas tab');assert.equal(cells().length,3);assert.deepEqual(tagged(),['糖霜 · 姜饼小侠']);assert.ok(titles().includes('圣诞盲盒'));
+ const xmasStats=text(renderer.root.findByProps({className:'fb-stats'}));for(const part of ['每抽100 羽币','已收集1 / 3'])assert.ok(xmasStats.includes(part),part);
+ await press(drawButton(),'draw christmas');form=forms.at(-1);assert.equal(form.action,'frameDraw');assert.deepEqual(form.values,{box:'xmas',expectedPrice:100});
+ await press(tabs()[3],'zodiac tab');assert.equal(cells().length,12);assert.ok(titles().includes('十二生肖盲盒'));assert.equal(tagged().length,0);
+ console.log('PASS frame box UI: separate blind boxes with their own shelf, price and draw payload,cabinet compartments and owned tags, info panel, details with strict wear/sell payloads, busy, low-balance and sold-out states, lamp run then flash then reveal, no reveal or lamp on a sale, timers cleared on unmount, reduced motion skips the lamp, full-screen reveal opens from the drawn compartment');
 }finally{if(renderer)await act(()=>renderer.unmount());realTimers();delete globalThis.matchMedia;delete globalThis.drawShow;globalThis.IS_REACT_ACT_ENVIRONMENT=previous}

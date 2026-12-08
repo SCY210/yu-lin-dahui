@@ -4,16 +4,10 @@ import {useVisibleAvatarMotion} from '../lib/client/visible-avatar-motion';
 import type {AvatarFrameId} from '../lib/domain/avatar-frame-catalog';
 import './avatar-frame.css';
 
-/** Each 头像框 is a heavy piece of SVG art, so it loads only when a worn or previewed frame first appears. */
-type FrameArt={css:string;defs:string;back:string;front:string};
-const loaders:Record<AvatarFrameId,()=>Promise<FrameArt>>={
- 'ink-feather':()=>import('./avatar-frames/ink-feather'),
- 'bamboo-wind':()=>import('./avatar-frames/bamboo-wind'),
- 'vermilion-phoenix':()=>import('./avatar-frames/vermilion-phoenix'),
- 'cinnabar-seal':()=>import('./avatar-frames/cinnabar-seal'),
- 'moon-mountain':()=>import('./avatar-frames/moon-mountain'),
- 'sea-trident':()=>import('./avatar-frames/sea-trident'),
-};
+import {loaders,type FrameArt} from './avatar-frames/loaders';
+
+/** Each 头像框 is a heavy piece of SVG art, so it loads only when a worn or previewed frame first appears
+ * (one lazy chunk per frame, see app/avatar-frames/loaders.ts). */
 const pending=new Map<AvatarFrameId,Promise<FrameArt>>(),ready=new Map<AvatarFrameId,FrameArt>();
 
 /** Every avatar wearing a frame shares one copy of its gradients and filters. They live in a zero-size SVG that is

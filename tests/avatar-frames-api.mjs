@@ -40,7 +40,7 @@ try{
  r=await post('member1','frameDraw',{expectedPrice:price});assert.equal(r.status,200);
  stored=await api.load();p=stored.players.find(p=>p.id==='p1');assert.equal(new Set(p.avatarFrames.map(f=>f.id)).size,2);assert.equal(api.treasureBalance(stored,'p1'),0);
  r=await post('member1','frameEquip',{frameId:null});assert.equal(r.status,200);assert.equal((await api.load()).players.find(p=>p.id==='p1').avatarFrame,undefined);
- const other=api.avatarFrames.find(f=>!p.avatarFrames.some(o=>o.id===f.id)).id;
+ const other=api.avatarFrames.filter(f=>f.box==='classic').find(f=>!p.avatarFrames.some(o=>o.id===f.id)).id;
  r=await post('member1','frameEquip',{frameId:other});assert.notEqual(r.status,200,'Only owned frames can be worn');
  r=await post('member1','frameEquip',{frameId:p.avatarFrames[0].id});assert.equal(r.status,200);
  // Other members see the worn frame and the collection, but never the replay keys.
@@ -62,10 +62,10 @@ try{
  // 已提交的请求编号在执行规则前就按重复请求返回，挪用于另一次出售或抽盒都不会改动任何数据。
  for(const [action,payload] of [['frameSell',{frameId:kept,expectedPrice:sellPrice}],['frameDraw',{expectedPrice:price}]]){r=await post('member1',action,payload,sellId);assert.equal((await r.json()).duplicate,true)}
  stored=await api.load();assert.deepEqual(stored.players.find(p=>p.id==='p1').avatarFrames.map(f=>f.id),[kept]);assert.equal(api.treasureBalance(stored,'p1'),sellPrice);
- r=await post('owner','treasureGrant',{playerId:'p1',amount:price*api.avatarFrames.length-sellPrice,reason:'Fictional grant'});assert.equal(r.status,200,await r.clone().text());
- for(let i=1;i<api.avatarFrames.length;i++){r=await post('member1','frameDraw',{expectedPrice:price});assert.equal(r.status,200,await r.clone().text())}
+ r=await post('owner','treasureGrant',{playerId:'p1',amount:price*api.avatarFrames.filter(f=>f.box==='classic').length-sellPrice,reason:'Fictional grant'});assert.equal(r.status,200,await r.clone().text());
+ for(let i=1;i<api.avatarFrames.filter(f=>f.box==='classic').length;i++){r=await post('member1','frameDraw',{expectedPrice:price});assert.equal(r.status,200,await r.clone().text())}
  stored=await api.load();p=stored.players.find(p=>p.id==='p1');
- assert.equal(p.avatarFrames.length,api.avatarFrames.length);assert.ok(p.avatarFrames.some(f=>f.id===sold),'A sold frame can be drawn again');assert.equal(api.treasureBalance(stored,'p1'),price);
+ assert.equal(p.avatarFrames.length,api.avatarFrames.filter(f=>f.box==='classic').length);assert.ok(p.avatarFrames.some(f=>f.id===sold),'A sold frame can be drawn again');assert.equal(api.treasureBalance(stored,'p1'),price);
  r=await post('member1','frameDraw',{expectedPrice:price});assert.notEqual(r.status,200,'A full set cannot draw');
  console.log('PASS avatar frames API: envelope replay key, stale-revision draw, no double charge, no duplicate frames, funds guard, owned-only wearing, take off, public projection without replay keys, and selling back once with take-off and redraw');
 }finally{db.close();Date.now=originalNow;delete globalThis.__avatarFramesApi}

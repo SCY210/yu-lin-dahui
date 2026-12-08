@@ -6,15 +6,15 @@ import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {coinEpoch as at,coinFixture} from './helpers/automatic-coins-fixture';
 import type {State} from '../lib/domain/types';
 
-const owner=(s:State)=>s.accounts[0],member=(s:State)=>s.accounts[1];
+const owner=(s:State)=>s.accounts[0],member=(s:State)=>s.accounts[1],classic=framesInBox('classic');
 function funded(coins:number){const s=coinFixture();treasureGrant(s,owner(s),{playerId:'p1',amount:coins,reason:'Fictional grant',requestId:crypto.randomUUID()},at);return s}
 const draw=(s:State,random?:()=>number,requestId:string=crypto.randomUUID())=>frameDraw(s,member(s),{expectedPrice:frameBoxPrice,requestId},at,random);
 const sell=(s:State,frameId:string,requestId:string=crypto.randomUUID(),expectedPrice=frameSellPrice)=>frameSell(s,member(s),{frameId,expectedPrice,requestId},at);
 
 test('each draw costs 150 coins, wears the new frame and never repeats one, so six draws complete the set',()=>{
- const s=funded(frameBoxPrice*avatarFrames.length+10),p=s.players.find(p=>p.id==='p1')!,got:string[]=[];
- for(let i=0;i<avatarFrames.length;i++){const id=draw(s,()=>0.999)!;got.push(id);assert.equal(p.avatarFrame,id);assert.equal(wornFrame(p),id)}
- assert.equal(new Set(got).size,avatarFrames.length);
+ const s=funded(frameBoxPrice*classic.length+10),p=s.players.find(p=>p.id==='p1')!,got:string[]=[];
+ for(let i=0;i<classic.length;i++){const id=draw(s,()=>0.999)!;got.push(id);assert.equal(p.avatarFrame,id);assert.equal(wornFrame(p),id)}
+ assert.equal(new Set(got).size,classic.length);
  assert.equal(treasureBalance(s,'p1'),10);
  assert.throws(()=>draw(s),/已全部集齐/);assert.equal(treasureBalance(s,'p1'),10);
  const spends=s.treasureLedger.filter(r=>r.playerId==='p1'&&r.kind==='redeem');assert.equal(spends.length,6);assert.ok(spends.every(r=>r.delta===-frameBoxPrice&&r.reason.startsWith('头像框盲盒')));
@@ -29,7 +29,7 @@ test('a draw needs enough coins and the current price, and a repeated request is
 });
 
 test('members wear only frames they own and can take a frame off',()=>{
- const s=funded(frameBoxPrice),id=draw(s,()=>0)!,other=avatarFrames.find(f=>f.id!==id)!.id,p=s.players[1];
+ const s=funded(frameBoxPrice),id=draw(s,()=>0)!,other=classic.find(f=>f.id!==id)!.id,p=s.players[1];
  assert.throws(()=>frameEquip(s,member(s),{frameId:other}),/还没有抽到/);
  frameEquip(s,member(s),{frameId:null});assert.equal(p.avatarFrame,undefined);assert.equal(wornFrame(p),undefined);
  frameEquip(s,member(s),{frameId:id});assert.equal(wornFrame(p),id);
@@ -59,11 +59,11 @@ test('selling a frame pays 50 coins once, takes it off and lets the box draw it 
  assert.throws(()=>frameDraw(s,member(s),{expectedPrice:frameBoxPrice,requestId},at),/已经用于其他操作/);
  frameEquip(s,member(s),{frameId:null});sell(s,first);assert.equal(p.avatarFrames?.length,0);assert.equal(treasureBalance(s,'p1'),frameSellPrice*2);
  treasureGrant(s,owner(s),{playerId:'p1',amount:frameBoxPrice,reason:'Fictional grant',requestId:crypto.randomUUID()},at);
- const again=draw(s,()=>(avatarFrames.findIndex(f=>f.id===second)+0.5)/avatarFrames.length);assert.equal(again,second,'a sold frame can be drawn again');
+ const again=draw(s,()=>(classic.findIndex(f=>f.id===second)+0.5)/classic.length);assert.equal(again,second,'a sold frame can be drawn again');
 });
 
 test('only owned frames sell, at the current price, and only by members',async()=>{
- const s=funded(frameBoxPrice),id=draw(s,()=>0)!,other=avatarFrames.find(f=>f.id!==id)!.id;
+ const s=funded(frameBoxPrice),id=draw(s,()=>0)!,other=classic.find(f=>f.id!==id)!.id;
  assert.throws(()=>sell(s,other),/没有这款头像框/);
  assert.throws(()=>sell(s,id,crypto.randomUUID(),frameSellPrice+1),/409/);
  assert.throws(()=>frameSell(s,owner(s),{frameId:id,expectedPrice:frameSellPrice,requestId:crypto.randomUUID()},at),/没有这款头像框/,"nobody can sell another member's frame");
@@ -76,7 +76,7 @@ test('only owned frames sell, at the current price, and only by members',async()
 });
 
 test('blind boxes are separate: a draw names its box, only draws from it, and a box without frames is not on sale',()=>{
- assert.deepEqual(frameBoxes.map(b=>b.id),['classic','zodiac','star']);
+ assert.deepEqual(frameBoxes.map(b=>b.id),['classic','xmas','newyear','zodiac','star']);
  assert.ok(avatarFrames.every(f=>frameBoxes.some(b=>b.id===f.box)));
  assert.deepEqual(openFrameBoxes().map(b=>b.id),frameBoxes.filter(b=>framesInBox(b.id).length).map(b=>b.id));
  const s=funded(frameBoxPrice*2),classic=framesInBox('classic').map(f=>f.id) as string[];
