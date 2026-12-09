@@ -34,6 +34,7 @@ const reducedMotion=()=>typeof matchMedia==='function'&&matchMedia('(prefers-red
  * frameSellPrice 羽币 (it can be drawn again later). */
 export default function FrameBox({data,open,busy=false}:{data:ClubData;open:CardContext['open'];busy?:boolean}){
  const [revealed,setRevealed]=useState<{id:AvatarFrameId;from?:DrawShowRect}|null>(null),[picked,setPicked]=useState<AvatarFrameId|null>(null);
+ const [peek,setPeek]=useState<AvatarFrameId|null>(null);
  const [run,setRun]=useState<ReturnType<typeof lampRun>&{box:FrameBoxId}|null>(null),[tab,setTab]=useState<FrameBoxId>(boxes[0].id);
  const box=boxes.find(b=>b.id===tab)??boxes[0],shelf=framesInBox(box.id),inBox=(id:string)=>shelf.some(f=>f.id===id);
  const me=data.players.find(p=>p.id===data.me.playerId),balance=data.treasureShop.balance;
@@ -74,6 +75,11 @@ export default function FrameBox({data,open,busy=false}:{data:ClubData;open:Card
  const detail=picked&&avatarFrames.find(f=>f.id===picked);
  const upgradedTo=detail&&!owned.includes(detail.id)?avatarFrames.find(f=>owned.includes(f.id)&&frameBase(f.id)===detail.id&&f.id!==detail.id):undefined;
  const upNext=detail&&owned.includes(detail.id)?frameUpgradeFor(detail.id):undefined,upAvailable=upNext&&!owned.includes(upNext.to)?upNext:undefined;
+ // 升级版预览: a frame with an upgrade can switch its detail stage to the upgraded frame, owned or not, so members see
+ // what the 羽币 buy before drawing or upgrading.
+ const upOf=detail?frameUpgradeFor(detail.id):undefined,peeking=!!upOf&&peek===detail?.id;
+ const shown=peeking?avatarFrames.find(f=>f.id===upOf.to)!:detail;
+ const upgradeButton=upAvailable&&<button type="button" className="primary fb-upgrade" disabled={busy||balance<upAvailable.price} onClick={()=>act(()=>upgrade(detail!.id))}>{balance<upAvailable.price?`升级需 ${count(upAvailable.price)} 羽币`:`升级为「${upAvailable.name}」· ${count(upAvailable.price)} 羽币`}</button>;
  const note=complete?`${box.name}已全部集齐；卖出一款后可再抽。`:poor?`余额不足，还差 ${count(price-balance)} 羽币。`:'抽到后自动佩戴，所有显示你头像的地方都会显示它。';
  return <section className="fb" aria-labelledby="fb-title">
   {boxes.length>1&&<div className="fb-tabs fb-boxtabs" role="group" aria-label="选择盲盒">{boxes.map(b=><button type="button" key={b.id} aria-pressed={box.id===b.id} disabled={!!run} onClick={()=>{setTab(b.id);setPicked(null)}}>{b.name} · {framesInBox(b.id).length} 款</button>)}</div>}
@@ -105,16 +111,23 @@ export default function FrameBox({data,open,busy=false}:{data:ClubData;open:Card
    </ul>
   </div>
   {detail&&<Dialog open onOpenChange={next=>{if(!next)setPicked(null)}}><DialogContent className="app-dialog fb-detail">
-   <DialogHeader><DialogTitle>{detail.name}</DialogTitle><DialogDescription>{detail.note}</DialogDescription></DialogHeader>
-   <div className="fb-detail-stage">{face(detail.id,'fb-detail-face')}</div>
-   {owned.includes(detail.id)?<>
+   <DialogHeader><DialogTitle>{shown!.name}</DialogTitle><DialogDescription>{shown!.note}</DialogDescription></DialogHeader>
+   {upOf&&<div className="fb-peek" role="group" aria-label="预览原款或升级版">
+    <button type="button" aria-pressed={!peeking} onClick={()=>setPeek(null)}>{detail.name}</button>
+    <button type="button" aria-pressed={peeking} onClick={()=>setPeek(detail.id)}><Sparkles size={13} aria-hidden="true"/>升级版 · {upOf.name}</button>
+   </div>}
+   <div className="fb-detail-stage">{face(shown!.id,'fb-detail-face')}</div>
+   {peeking?<>
+    <p className="fb-detail-state">{owned.includes(upOf.to)?(worn===upOf.to?'已拥有 · 佩戴中':'已拥有 · 收在储物戒'):owned.includes(detail.id)?`升级款不进盲盒 · 用${detail.name}花 ${count(upOf.price)} 羽币升级得到`:`升级款不进盲盒 · 抽到${detail.name}后可花 ${count(upOf.price)} 羽币升级`}</p>
+    {upgradeButton}
+   </>:owned.includes(detail.id)?<>
     <p className="fb-detail-state">{worn===detail.id?'已拥有 · 佩戴中':'已拥有 · 收在储物戒'}</p>
     <div className="fb-actions">
      <button type="button" className={worn===detail.id?'ghost fb-wear':'secondary fb-wear'} disabled={busy} onClick={()=>act(()=>wear(worn===detail.id?null:detail.id))}>{worn===detail.id?<><Check size={15} aria-hidden="true"/>佩戴中 · 卸下</>:'佩戴'}</button>
      <button type="button" className="ghost fb-sell" disabled={busy} aria-label={`卖出${detail.name} · ${count(frameSellPrice)} 羽币`} onClick={()=>act(()=>sell(detail.id))}>卖出 · {count(frameSellPrice)} 羽币</button>
     </div>
-    {upAvailable&&<button type="button" className="primary fb-upgrade" disabled={busy||balance<upAvailable.price} onClick={()=>act(()=>upgrade(detail.id))}>{balance<upAvailable.price?`升级需 ${count(upAvailable.price)} 羽币`:`升级为「${upAvailable.name}」· ${count(upAvailable.price)} 羽币`}</button>}
-   </>:upgradedTo?<p className="fb-detail-state">已升级为「{upgradedTo.name}」· 收在储物戒</p>:<p className="fb-detail-state">尚未拥有 · 抽盲盒随机可得</p>}
+    {upgradeButton}
+   </>:upgradedTo?<p className="fb-detail-state">已升级为「{upgradedTo.name}」· {worn===upgradedTo.id?'佩戴中':'收在储物戒'}</p>:<p className="fb-detail-state">尚未拥有 · 抽盲盒随机可得</p>}
   </DialogContent></Dialog>}
   {revealed&&<FrameDrawShow frame={revealed.id} player={me} owned={ownedBase.filter(id=>boxOf(id)===boxOf(revealed.id)).length} total={framesInBox(boxOf(revealed.id)).length} from={revealed.from} onClose={()=>setRevealed(null)}/>}
  </section>;
