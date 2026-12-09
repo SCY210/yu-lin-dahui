@@ -11,6 +11,7 @@ export const achievementCatalog=[
  {id:'endless-duel',name:'鏖战八荒',description:'20 平后寸步不让，赢下加分局（如 22:20）。按赢下的局数计。',requirement:'赢 1 局 20 平后的加分局',metric:'deuceWins',target:1,unit:'局',rarity:'进阶'},
  {id:'phoenix-rebirth',name:'浴火涅槃',description:'连败三场之后不坠道心，紧接着的一场便浴火重生、反手取胜。每次涅槃计一次。',requirement:'连输 3 场后紧接着赢 1 场',metric:'comebacks',target:1,unit:'次',rarity:'珍稀'},
  {id:'swift-journey',name:'一日千里',description:'一日之内连斩多阵，修为一日千里。取单个马德里日期内的最多胜场。',requirement:'一天之内赢 4 场',metric:'bestDayWins',target:4,unit:'胜',rarity:'珍稀'},
+ {id:'thanks-patronage',name:'多谢惠顾',description:'宝阁盲盒开出「谢谢惠顾」，空手而归，道心不改，下回照抽不误。按累计开出谢谢惠顾的次数计。',requirement:'盲盒开出 1 次谢谢惠顾',metric:'emptyDraws',target:1,unit:'次',rarity:'进阶'},
  {id:'secluded-cultivation',name:'闭关苦修',description:'在场上一拍一拍磨砺道心。累计比赛时长按开始到结束计，单场最多计 90 分钟。',requirement:'累计比赛 3 小时',metric:'courtHours',target:3,unit:'小时',rarity:'进阶'},
 ] as const;
 
@@ -30,6 +31,7 @@ export const achievementTargets:Record<AchievementId,readonly [number,number,num
  'five-partners':[5,8,12,16,20],'three-game-victory':[1,5,12,25,50],
  'thunder-rout':[1,5,15,40,80],'endless-duel':[1,4,10,25,50],
  'phoenix-rebirth':[1,3,6,12,25],'swift-journey':[4,6,8,11,15],'secluded-cultivation':[3,12,35,90,200],
+ 'thanks-patronage':[1,10,30,60,100],
 };
 // Every stage also needs distinct lifetime Madrid play dates, so one long session cannot replace repeated participation.
 // Only the two 初阶 themes can light up on a first play date; 进阶 needs a second date and 珍稀 a third.
@@ -38,7 +40,7 @@ const entryDays=[1,4,10,20,40] as const,advancedDays=[2,5,12,24,40] as const,rar
 export const achievementParticipationDays:Record<AchievementId,readonly [number,number,number,number,number]>={
  'first-flight':entryDays,'first-victory':entryDays,
  'ten-matches':advancedDays,'ten-victories':advancedDays,'five-partners':advancedDays,'three-game-victory':advancedDays,
- 'thunder-rout':advancedDays,'endless-duel':advancedDays,'secluded-cultivation':advancedDays,
+ 'thunder-rout':advancedDays,'endless-duel':advancedDays,'secluded-cultivation':advancedDays,'thanks-patronage':advancedDays,
  'fifty-matches':rareDays,'three-streak':rareDays,'phoenix-rebirth':rareDays,'swift-journey':rareDays,
 };
 export type AchievementProgress={current:number;unlockedAt:number|null;level:number;levelUnlockedAt:(number|null)[];partnerId?:string};
@@ -55,6 +57,7 @@ export function achievementGoal(id:AchievementId,target:number){
  if(metric==='comebacks')return '连输 3 场后反胜，累计 '+target+' 次';
  if(metric==='bestDayWins')return '一天之内赢 '+target+' 场';
  if(metric==='courtHours')return '累计比赛 '+target+' 小时';
+ if(metric==='emptyDraws')return '盲盒累计开出 '+target+' 次谢谢惠顾';
  if(metric==='partners')return '与 '+target+' 位不同搭档完成有效比赛';
  if(metric==='opponentsBeaten')return '击败 '+target+' 位不同对手';
  if(metric==='matchDays')return '在 '+target+' 个不同日期完成比赛';

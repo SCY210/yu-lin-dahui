@@ -77,12 +77,12 @@ test('a future completed fact invalidates conditional-read metadata exactly at i
 });
 
 test('catalog identifiers and assets are unique and every target is attainable',()=>{
- assert.equal(new Set(achievementCatalog.map(a=>a.id)).size,13);assert.equal(new Set(achievementCatalog.map(a=>a.metric)).size,13,'Each theme must measure a distinct direction');for(const a of achievementCatalog){assert.ok(a.target>0);assert.ok(Number.isInteger(a.target))}
+ assert.equal(new Set(achievementCatalog.map(a=>a.id)).size,14);assert.equal(new Set(achievementCatalog.map(a=>a.metric)).size,14,'Each theme must measure a distinct direction');for(const a of achievementCatalog){assert.ok(a.target>0);assert.ok(Number.isInteger(a.target))}
 });
 
 test('every badge has a real 256px generated WebP asset and the complete collection stays lightweight',()=>{
  let bytes=0;for(const a of achievementCatalog){const path='public/badges/'+a.id+'.webp',data=readFileSync(path);const image=validateImage(new Uint8Array(data),'image/webp');assert.equal(image.width,256);assert.equal(image.height,256);bytes+=statSync(path).size}
- assert.ok(bytes<256*1024,'Badge collection should remain below 256 KiB');
+ assert.ok(bytes<272*1024,'Badge collection should remain below 272 KiB (256 KiB before 多谢惠顾 made it fourteen)');
 });
 
 test('each achievement has five increasing, finite goals matching its first unlock',()=>{
@@ -132,7 +132,9 @@ test('the whole collection remains attainable with months of matches, long-term 
   if(won&&i<50){m.games=[{a:21,b:15},{a:15,b:21},{a:win[0],b:win[1]}];m.scoreA=2;m.scoreB=1}
   s.matches.push(m);
  }
- const p=summary(s);assert.equal(p.matchDays,74);assert.equal(p.progress['three-streak'].current,371,'the last comeback win and the 370 wins after it');assert.equal(p.progress['phoenix-rebirth'].current,30);assert.equal(p.progress['swift-journey'].current,16);assert.equal(p.progress['secluded-cultivation'].current,250);
+ // 多谢惠顾 comes from blind-box draws: a hundred 谢谢惠顾 spread over the same months, one only in the recent draws.
+ const me=s.players.find(x=>x.id==='p')!;me.frameEmpty={count:120,at:Array.from({length:100},(_,i)=>now-80*86400000+i*3600000)};me.frameDraws=[{requestId:'r',box:'classic',at:now-1000,tier:'none'}];
+ const p=summary(s);assert.equal(p.matchDays,74);assert.equal(p.progress['thanks-patronage'].current,120);assert.equal(p.progress['three-streak'].current,371,'the last comeback win and the 370 wins after it');assert.equal(p.progress['phoenix-rebirth'].current,30);assert.equal(p.progress['swift-journey'].current,16);assert.equal(p.progress['secluded-cultivation'].current,250);
  assert.equal(p.unlockedCount,achievementCatalog.length);assert.equal(p.totalLevels,achievementCatalog.length*5);for(const [id,result] of Object.entries(p.progress)){assert.equal(result.level,5,id);assert.ok(result.levelUnlockedAt.every(at=>at!==null))}
 });
 
@@ -186,4 +188,26 @@ test('partner chemistry tracks the best individual partner rather than combining
 test('silver partner chemistry is one partner record across five play dates, not combined wins',()=>{
  const s=fixture();for(let i=0;i<10;i++)s.matches.push(game('chemistry'+i,now-(5-Math.floor(i/2))*86400000+(i%2)*900000));const p=summary(s);assert.equal(p.matchDays,5);assert.equal(p.progress['ten-victories'].current,10);assert.equal(p.progress['ten-victories'].level,2);assert.equal(p.progress['ten-victories'].levelUnlockedAt[0],s.matches[2].end);assert.equal(p.progress['ten-victories'].levelUnlockedAt[1],s.matches[8].end);
  s.matches[8].status='cancelled';s.matches[9].status='cancelled';const fewer=summary(s);assert.equal(fewer.matchDays,4);assert.equal(fewer.progress['ten-victories'].current,8);assert.equal(fewer.progress['ten-victories'].level,1);
+});
+
+test('多谢惠顾 counts 谢谢惠顾 draws, dated by the later of the draw and the play days its stage needs',()=>{
+ const s=fixture(),day=86400000,me=s.players.find(p=>p.id==='p')!;
+ // Two play dates: the second, two days ago, is what 进阶 badges wait for.
+ s.matches.push(game('day1',now-5*day),game('day2',now-2*day));
+ const draw=(at:number,i:number)=>({requestId:'d'+i,box:'classic' as const,at,tier:'none' as const});
+ me.frameDraws=[draw(now-10*day,1)];
+ let p=summary(s).progress['thanks-patronage'];
+ assert.equal(p.current,1,'a 谢谢惠顾 kept only in the recent draws still counts');assert.equal(p.level,1);
+ assert.equal(p.unlockedAt,now-2*day,'drawn before the second play date: the stage waits for it');
+ me.frameEmpty={count:10,at:[now-10*day,...Array.from({length:9},(_,i)=>now-day+i*1000)]};
+ p=summary(s).progress['thanks-patronage'];
+ assert.equal(p.current,10,'the same draw kept in both places counts once');assert.equal(p.level,1,'灵品 also needs five play dates');
+ for(let d=3;d<=6;d++)s.matches.push(game('more'+d,now-d*day-3600000));
+ p=summary(s).progress['thanks-patronage'];assert.equal(p.level,2);assert.equal(p.levelUnlockedAt[1],now-day+8000,'the tenth 谢谢惠顾 came after the fifth play date');
+ me.frameEmpty={count:11,at:[...me.frameEmpty.at,now+60000]};
+ assert.equal(summary(s).progress['thanks-patronage'].current,11);assert.equal(summary(s).progress['thanks-patronage'].level,2,'a future draw time dates nothing');
+ const view=projectClubState(s,s.accounts[0],'2026-10',2026,now);
+ assert.equal(view.achievements.p.progress['thanks-patronage'].level,2);
+ assert.ok(!Object.hasOwn(view.players.find(x=>x.id==='p')!,'frameEmpty'),'the raw draw times stay out of the public player list');
+ assert.equal(achievementGoal('thanks-patronage',30),'盲盒累计开出 30 次谢谢惠顾');
 });

@@ -19,9 +19,9 @@ function validResult(m:Match,now:number){
  * No new tables or client-supplied award writes. Corrected/voided facts recalculate. */
 export function achievementSnapshot(s:State,now=Date.now()):Record<string,AchievementSummary>{
  const eventIds=new Set(s.events.map(e=>e.id)),players=new Set(s.players.map(p=>p.id));
- const totals=new Map<string,{metrics:Record<AchievementMetric,number>;streak:number;losses:number;courtMinutes:number;dayWins:Map<string,number>;partners:Set<string>;opponents:Set<string>;days:Set<string>;partnerWins:Map<string,number>;bestPartnerId?:string;summary:AchievementSummary}>();
+ const totals=new Map<string,{metrics:Record<AchievementMetric,number>;streak:number;losses:number;courtMinutes:number;dayWins:Map<string,number>;partners:Set<string>;opponents:Set<string>;days:Set<string>;dayAt:number[];partnerWins:Map<string,number>;bestPartnerId?:string;summary:AchievementSummary}>();
  for(const p of s.players)totals.set(p.id,{
-  metrics:{matches:0,wins:0,bestStreak:0,partners:0,threeGameWins:0,opponentsBeaten:0,matchDays:0,partnerWins:0,routWins:0,deuceWins:0,comebacks:0,bestDayWins:0,courtHours:0},streak:0,losses:0,courtMinutes:0,dayWins:new Map(),partners:new Set(),opponents:new Set(),days:new Set(),partnerWins:new Map(),
+  metrics:{matches:0,wins:0,bestStreak:0,partners:0,threeGameWins:0,opponentsBeaten:0,matchDays:0,partnerWins:0,routWins:0,deuceWins:0,comebacks:0,bestDayWins:0,courtHours:0,emptyDraws:0},streak:0,losses:0,courtMinutes:0,dayWins:new Map(),partners:new Set(),opponents:new Set(),days:new Set(),dayAt:[],partnerWins:new Map(),
   summary:{unlockedCount:0,totalLevels:0,matchDays:0,progress:Object.fromEntries(achievementCatalog.map(a=>[a.id,{current:0,unlockedAt:null,level:0,levelUnlockedAt:[null,null,null,null,null]}])) as AchievementSummary['progress']},
  });
  const seen=new Set<string>();
@@ -33,7 +33,7 @@ export function achievementSnapshot(s:State,now=Date.now()):Record<string,Achiev
   for(const side of ['a','b'] as const)for(const id of m[side]){
    const row=totals.get(id);if(!row)continue;
    row.metrics.matches++;
-   row.days.add(day);row.metrics.matchDays=row.days.size;
+   if(!row.days.has(day)){row.days.add(day);row.dayAt.push(m.end!)}row.metrics.matchDays=row.days.size;
    row.courtMinutes+=minutes;row.metrics.courtHours=Math.floor(row.courtMinutes/60);
    // Game-level feats: every game this side won by a rout or after 20-all, in a won or lost match alike.
    for(const g of games){const mine=side==='a'?g.a:g.b,theirs=side==='a'?g.b:g.a;if(mine>theirs){if(theirs<=routMaxScore)row.metrics.routWins++;if(theirs>=deuceScore)row.metrics.deuceWins++}}
@@ -53,12 +53,29 @@ export function achievementSnapshot(s:State,now=Date.now()):Record<string,Achiev
     if(m.games?.length===3)row.metrics.threeGameWins++;
    }else{row.streak=0;row.losses++}
    for(const a of achievementCatalog){
-    const progress=row.summary.progress[a.id];progress.current=row.metrics[a.metric];
+    if(a.metric==='emptyDraws')continue;const progress=row.summary.progress[a.id];progress.current=row.metrics[a.metric];
     if(a.metric==='partnerWins'&&row.bestPartnerId)progress.partnerId=row.bestPartnerId;
     for(const [index,target]of achievementTargets[a.id].entries())if(progress.levelUnlockedAt[index]===null&&progress.current>=target&&row.metrics.matchDays>=achievementParticipationDays[a.id][index]){
      progress.levelUnlockedAt[index]=m.end;progress.level++;row.summary.totalLevels++;
      if(index===0){progress.unlockedAt=m.end;row.summary.unlockedCount++}
     }
+   }
+  }
+ }
+ // 多谢惠顾 comes from blind-box draws, not matches: a stage dates from the later of its N-th 谢谢惠顾 and the match that
+ // reached its play-day count. Draws made before frameEmpty was kept still count from the latest frameDraws.
+ for(const p of s.players){
+  const row=totals.get(p.id);if(!row)continue;
+  const at=[...new Set([...(p.frameEmpty?.at??[]),...(p.frameDraws??[]).filter(d=>d.tier==='none').map(d=>d.at)])].filter(t=>Number.isFinite(t)&&t<=now).sort((x,y)=>x-y);
+  const count=Math.max(at.length,p.frameEmpty?.count??0);
+  for(const a of achievementCatalog)if(a.metric==='emptyDraws'){
+   const progress=row.summary.progress[a.id];progress.current=row.metrics.emptyDraws=count;
+   for(const [index,target]of achievementTargets[a.id].entries()){
+    const days=achievementParticipationDays[a.id][index];
+    if(count<target||at.length<target||row.dayAt.length<days)break;
+    const when=Math.max(at[target-1],row.dayAt[days-1]);
+    progress.levelUnlockedAt[index]=when;progress.level++;row.summary.totalLevels++;
+    if(index===0){progress.unlockedAt=when;row.summary.unlockedCount++}
    }
   }
  }

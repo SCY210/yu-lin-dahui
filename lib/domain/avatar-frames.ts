@@ -39,6 +39,8 @@ export function rollFramePrize(luck:number,random:()=>number):FrameDrawOdd{
  for(const odd of frameDrawOdds){if(roll<odd.weight)return odd;roll-=odd.weight}
  return frameDrawOdds.at(-1)!;
 }
+/** How many 谢谢惠顾 times a member keeps: enough to date the top 多谢惠顾 stage. */
+export const frameEmptyKeep=100;
 /** 抽一次盲盒：扣盒价，按 frameDrawOdds 开出一档奖励（金：这个盲盒里还没有的头像框，抽到即佩戴；紫：一张灵符，收进储物戒；
  * 蓝绿白：羽币，另记一条奖励流水；谢谢惠顾：什么也不出）。同一盲盒连续没出头像框的次数记在 frameLuck，满 frameDrawPity-1 次后下一抽必出头像框。
  * 每抽结果记在 frameDraws（只留最近 frameDrawKeep 条），同一请求编号重发只返回原结果，不重复扣费或发奖。 */
@@ -73,6 +75,8 @@ export function frameDraw(s:State,a:Account,input:unknown,now:number,random:()=>
  if(record.coins)appendTreasureLedger(s,{playerId:p.id,delta:record.coins,kind:'prize',reason:`${label}奖励：${record.coins} 羽币`,actor:a.id,at:now,requestId:'prize:'+c.requestId});
  p.frameLuck={...p.frameLuck,[box.id]:odd.tier==='gold'?0:luck+1};
  p.frameDraws=[...(p.frameDraws??[]),record].slice(-frameDrawKeep);
+ // 「多谢惠顾」仙箓按累计次数推导；frameDraws 只留最近几条，所以另记总数和最早 100 次的时间（最高品阶 100 次）。
+ if(odd.tier==='none'){const empty=p.frameEmpty??{count:0,at:[]};p.frameEmpty={count:empty.count+1,at:empty.at.length<frameEmptyKeep?[...empty.at,now]:empty.at}}
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'frameDraw',reason:'抽头像框盲盒',changes:{playerId:p.id,box:box.id,price,tier:odd.tier,...(record.frameId?{frameId:record.frameId}:{}),...(record.talisman?{talisman:record.talisman}:{}),...(record.coins?{coins:record.coins}:{})}});
  return record;
 }

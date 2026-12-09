@@ -36,7 +36,7 @@ import {enableDefaultAttendance,applyDefaultAttendance} from './domain/attendanc
 // Retired profile fields may remain in stored JSON for compatibility, but are never shown: grip/shoes and the self-assessed level.
 const hiddenProfileKeys=['grip','shoes','level'];
 /** 盲盒保底计数和抽盒记录只给本人看（treasureShopView），不进公开的球友列表。 */
-function withoutDrawRecords<T extends {frameLuck?:unknown;frameDraws?:unknown}>(p:T):Omit<T,'frameLuck'|'frameDraws'>{const copy={...p};delete copy.frameLuck;delete copy.frameDraws;return copy}
+function withoutDrawRecords<T extends {frameLuck?:unknown;frameDraws?:unknown;frameEmpty?:unknown}>(p:T):Omit<T,'frameLuck'|'frameDraws'|'frameEmpty'>{const copy={...p};delete copy.frameLuck;delete copy.frameDraws;delete copy.frameEmpty;return copy}
 /** Whose phone numbers a member may read besides their own: everyone they pay or who pays them in a visible fee
  * split, and the split's collector, so members can transfer directly (docs/PROFILE_PHONE.md). The owner and
  * administrators read every number. */

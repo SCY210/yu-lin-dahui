@@ -192,4 +192,5 @@ test('谢谢惠顾 gives nothing: no coins, no talisman, no frame, but the pity 
  assert.equal(treasureBalance(s,'p1'),0);assert.equal(p.avatarFrames,undefined);assert.equal(p.talismans,undefined);
  assert.deepEqual(s.treasureLedger.slice(ledger).map(r=>[r.kind,r.delta,r.reason]),[['redeem',-frameBoxPrice,'头像框盲盒：谢谢惠顾']]);
  assert.equal(p.frameLuck?.classic,1);
+ assert.deepEqual(p.frameEmpty,{count:1,at:[at]},'多谢惠顾 keeps its own count');
 });
