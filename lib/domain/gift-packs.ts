@@ -44,6 +44,7 @@ export function treasureGiftPack(s:State,a:Account,input:unknown,now:number){
  }
  const p=s.treasureProducts.find(p=>p.id===c.productId);if(!p)fail('宝物不存在，请刷新后重新选择');
  if(p.kind==='horn')fail('传音玉简不能放进赏赐');
+ if(p.kind==='alias')fail('化名符不能放进赏赐');
  const quantity=c.quantity??1,need=quantity*people.length;
  if(p.stock<need)fail(`库存不足：赏赐共需 ${need} 件，「${p.name}」只剩 ${p.stock} 件`);
  const version=(p.version??0)+1;if(!Number.isSafeInteger(version))fail('宝物版本异常，请联系宗主');

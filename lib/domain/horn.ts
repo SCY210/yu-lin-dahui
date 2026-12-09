@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {checkAliasName} from './alias';
 import {isClubOwner} from './ownership';
 import {fail,type Account,type HornSpec,type State,type TreasureOrder} from './types';
 
@@ -42,28 +43,31 @@ export function nextHornEnd(s:Pick<State,'treasureOrders'>,now:number){
 }
 
 /** The receiver of a gifted 传音玉简 writes their own text and puts it on air for the bought duration, starting now.
- * Repeating the same request returns the broadcast; a horn already used cannot be rewritten. */
+ * A gifted 化名符 works the same way with the name to go by (lib/domain/alias.ts). Repeating the same request returns
+ * the order; one already used cannot be rewritten. */
 export function treasureHornUse(s:State,a:Account,input:unknown,now:number){
  const c=treasureHornUseInput.parse(input),o=s.treasureOrders.find(o=>o.id===c.orderId);
- if(!o||o.kind!=='horn'||o.giftTo!==a.playerId||o.status!=='fulfilled')fail('储物戒里没有这个传音玉简');
- const me=s.players.find(p=>p.id===a.playerId);if(!me?.enabled)fail('只有已启用的正式球友可以传音');
- if(o.hornText!==undefined){if(o.hornText===c.hornText&&o.hornStart!==undefined)return o;fail('这个传音玉简已经用过了')}
- if(!o.hornHours)fail('玉简规格缺失，请联系宗主');
+ const alias=o?.kind==='alias',label=alias?'化名符':'传音玉简';
+ if(!o||(o.kind!=='horn'&&!alias)||o.giftTo!==a.playerId||o.status!=='fulfilled')fail('储物戒里没有这个'+(o?.kind==='alias'?'化名符':'传音玉简'));
+ const me=s.players.find(p=>p.id===a.playerId);if(!me?.enabled)fail(alias?'只有已启用的正式球友可以用化名':'只有已启用的正式球友可以传音');
+ if(o.hornText!==undefined){if(o.hornText===c.hornText&&o.hornStart!==undefined)return o;fail(`这个${label}已经用过了`)}
+ if(!o.hornHours)fail(alias?'化名符规格缺失，请联系宗主':'玉简规格缺失，请联系宗主');
+ if(alias)checkAliasName(s,a.playerId,c.hornText,now);
  o.hornText=c.hornText;o.hornStart=now;o.hornEnd=hornEnd(now,o.hornHours);o.updated=now;
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'treasureHornUse',reason:'使用储物戒里的传音玉简',changes:{playerId:a.playerId,orderId:o.id}});
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'treasureHornUse',reason:'使用储物戒里的'+label,changes:{playerId:a.playerId,orderId:o.id}});
  return o;
 }
 
-/** The owner and administrators can take an unsuitable broadcast off the banner early. Coins are not refunded
- * automatically; the owner can adjust coins separately if a refund is wanted. */
+/** The owner and administrators can take an unsuitable broadcast off the banner, or a 化名符 name back, early. Coins
+ * are not refunded automatically; the owner can adjust coins separately if a refund is wanted. */
 export function treasureHornRemove(s:State,a:Account,input:unknown,now:number){
- if(!isClubOwner(s,a)&&a.role!=='admin')fail('403: 只有宗主或副宗主可以撤下传音');
- const c=treasureHornRemoveInput.parse(input),o=s.treasureOrders.find(o=>o.id===c.orderId);
- if(!o||o.kind!=='horn')fail('传音记录不存在');
+ const c=treasureHornRemoveInput.parse(input),o=s.treasureOrders.find(o=>o.id===c.orderId),alias=o?.kind==='alias';
+ if(!isClubOwner(s,a)&&a.role!=='admin')fail(alias?'403: 只有宗主或副宗主可以收回化名':'403: 只有宗主或副宗主可以撤下传音');
+ if(!o||(o.kind!=='horn'&&!alias))fail('传音记录不存在');
  if(o.hornRemovedAt!==undefined)return o;
- if(o.hornEnd===undefined||o.hornEnd<=now)fail('这条传音已经结束，无需撤下');
+ if(o.hornEnd===undefined||o.hornEnd<=now)fail(alias?'这个化名已经结束，无需收回':'这条传音已经结束，无需撤下');
  o.hornRemovedAt=now;o.hornRemovedBy=a.id;o.updated=now;
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'treasureHornRemove',reason:'撤下传音玉简',changes:{playerId:o.playerId,orderId:o.id}});
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'treasureHornRemove',reason:alias?'收回化名':'撤下传音玉简',changes:{playerId:o.playerId,orderId:o.id}});
  return o;
 }
 

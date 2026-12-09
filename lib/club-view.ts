@@ -32,6 +32,7 @@ import {sharedClubValue,sharedViewValidUntil,sharedRealmLedger} from './club-vie
 import {rotationPlan} from './domain/play';
 import {bountyHonors,bountyOutcome,bountySettings,bountyOffer,bountyUpsetGap} from './domain/bounties';
 import {hornBroadcasts} from './domain/horn';
+import {applyAliases} from './domain/alias';
 import {upsetOfferEligible} from './domain/bounty-opportunities';
 import {enableDefaultAttendance,applyDefaultAttendance} from './domain/attendance';
 
@@ -57,6 +58,8 @@ export function projectClubState(s:State,a:Account,period:string,year:number,now
  const activityId=shared?.activityId;
  // The GET handler owns its parsed snapshot and discards it after projection. Other callers retain copy semantics.
  if(!shared?.consumeState)s=structuredClone(s);for(const e of s.events){e.status=eventStatusAt(e,now);if(e.livePlay)e.livePlay={...e.livePlay,rest:e.livePlay.rest.filter(r=>r.reason===undefined)}}enableDefaultAttendance(s,now);const actualAttendance=s.attendance;applyDefaultAttendance(s);
+ // 化名符 (lib/domain/alias.ts): names in force replace real names on this copy before anything is built from it.
+ const aliased=applyAliases(s,now);
  const admin=a.role==='admin',history={...s},ownerId=clubOwnerId(s),ownerPlayerId=clubOwnerPlayerId(s);
  if(!admin)s.events=s.events.filter(e=>e.status!=='draft'||e.creatorId===a.id);
  const historicalIds=new Set(s.events.map(e=>e.id));
@@ -115,7 +118,7 @@ export function projectClubState(s:State,a:Account,period:string,year:number,now
   bountyHonors:bountyHonors(history,now,id=>ledger.byPlayer.get(id)??[]),
   // Bought 传音玉简 texts scroll at the top for everyone until they expire (app/horn-banner.tsx).
   hornBroadcasts:hornBroadcasts(history,now),
-  players:s.players.filter(p=>!p.guestEventId||ids.has(p.guestEventId)).map(withoutDrawRecords).map(({talismans:_talismans,...p})=>({...p,...(p.avatarFrames?{avatarFrames:p.avatarFrames.map(f=>({id:f.id,at:f.at}))}:{}),
+  players:s.players.filter(p=>!p.guestEventId||ids.has(p.guestEventId)).map(withoutDrawRecords).map(({talismans:_talismans,...p})=>({...p,...aliased.get(p.id),...(p.avatarFrames?{avatarFrames:p.avatarFrames.map(f=>({id:f.id,at:f.at}))}:{}),
    // Talismans in force are public (the seal by the name); what a member holds stays in their own shop view.
    ...(_talismans?.length?(list=>list.length?{activeTalismans:list}:{})(activeTalismans({talismans:_talismans},charms,now)):{}),winningStreak:p.enabled&&members.has(p.id)?avatarStreaks.get(p.id)?.winningStreak??noStreak:noStreak,losingStreak:p.enabled&&members.has(p.id)?avatarStreaks.get(p.id)?.losingStreak??noStreak:noStreak,...(guests.has(p.id)?{guest:true,guestHost:guestHostName(s,p.id)??'球友',guestHostId:guestHostPlayerId(s,p.id),guestLevel:guestLevelAt(p)}:{}),profileEditMode:profileEditMode(s,p.id,a),protectedOwner:p.id===ownerPlayerId,...(p.profile?{profile:Object.fromEntries(Object.entries(p.profile).filter(([key])=>!hiddenProfileKeys.includes(key)&&(key!=='phone'||showPhone(p.id))))}:{}),...(!admin?{rating:null,initialRating:null,ratingReason:''}:{}),ownerId:p.ownerId===a.id?a.id:''})),
   events:s.events.map(e=>({...e,canViewCourtOccupancy:a.id===ownerId||!!e.creatorId&&e.creatorId===a.id,mapUrl:googleMapsUrl(e.venue,e.address),

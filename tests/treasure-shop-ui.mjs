@@ -29,7 +29,7 @@ try{
  await mount({mode:'member'});
  assert.ok(text(renderer.toJSON()).includes('羽林宝阁'));assert.ok(!text(renderer.toJSON()).includes('库存保留款'),'Inactive products hidden from members');
  assert.equal(button('添加宝物'),undefined);assert.equal(button('调整羽币'),undefined);assert.ok(!renderer.root.findAllByType('summary').some(n=>text(n).includes('宗主管理')));
- let products=renderer.root.findAllByType('article').filter(n=>n.props.className?.includes('ts-product'));assert.equal(products.length,5);
+ let products=renderer.root.findAllByType('article').filter(n=>n.props.className?.includes('ts-product'));assert.equal(products.length,6);
  assert.ok(!buttons().some(b=>b.props['aria-label']?.startsWith('增加')),'Exhibition does not render quantity controls before opening a product');
  await viewProduct('虚构礼品 · 羽毛球挂件');const increment=buttons().find(b=>b.props['aria-label']?.startsWith('增加'));await act(()=>increment.props.onClick());
  await click('兑换 · 40 羽币');let form=forms.at(-1);assert.equal(form.action,'treasureRedeem');assert.equal(form.values.quantity,2);assert.equal(form.values.expectedPrice,20);assert.ok(form.description.includes('40 羽币'));assert.ok(form.description.includes('剩余 60 羽币'));
@@ -45,7 +45,7 @@ try{
  {const people=form.fields.find(f=>f.key==='playerIds'),products=form.fields.find(f=>f.key==='productId');
   assert.equal(people.type,'checklist');assert.ok(people.selectAll&&people.options.length>0,'members can be picked, with select all');
   assert.ok(products.options.some(([,label])=>label.includes('库存保留款')&&label.includes('已下架')),'inactive products can go into a pack');
-  assert.ok(!products.options.some(([,label])=>label.includes('传音玉简')),'horns stay out of packs');
+  assert.ok(!products.options.some(([,label])=>label.includes('传音玉简')||label.includes('化名符')),'horns and 化名符 stay out of packs');
   const id=people.options[0][0];
   assert.deepEqual(form.convert({title:' 年终赏赐 ',form:'coins',coins:'8',productId:products.options[0][0],quantity:1,message:' ',playerIds:[id],reason:'ignored'}),{title:'年终赏赐',playerIds:[id],coins:8});
   assert.deepEqual(form.convert({title:'挂件赏赐',form:'product',coins:8,productId:products.options[0][0],quantity:'1',message:'辛苦了',playerIds:[id]}),{title:'挂件赏赐',playerIds:[id],productId:products.options[0][0],quantity:1,message:'辛苦了'});
@@ -82,5 +82,11 @@ try{
  assert.equal(renderer.root.findAllByProps({'aria-label':'玉简内容'}).length,0,'the giver writes no banner text');
  await click('赠送 1 小时 · 10 羽币');form=forms.at(-1);assert.equal(form.title,'确认赠送');assert.ok(form.description.includes('储物戒'));
  await submit();assert.deepEqual(calls.at(-1).payload,{productId:form.values.productId,quantity:1,expectedPrice:10,hornHours:1,giftTo:'fixture-player-2',message:'',expectedAffinity:10});
- console.log('PASS treasure shop UI: storage ring and gifted horns, streak reward rules and owner/admin setting, quantity/total confirmation and expected price, strict payloads, insufficient balance, owner-only management, required reason, pending refund, busy state and failed write recovery');
+ // 化名符: bought for oneself with a name; a name that is too long cannot be submitted.
+ await mount({mode:'member'});await click('化名符');await viewProduct('虚构化名符');assert.ok(button('请填写化名').props.disabled);
+ await act(()=>renderer.root.findByProps({'aria-label':'化名'}).props.onChange({target:{value:'一二三四五六七八九十一二三'}}));assert.ok(button('最多 12 个字').props.disabled);
+ await act(()=>renderer.root.findByProps({'aria-label':'化名'}).props.onChange({target:{value:'虚构剑客'}}));assert.ok(text(renderer.toJSON()).includes('原名 我'));
+ await click('化名 3 天 · 60 羽币');form=forms.at(-1);assert.equal(form.title,'确认化名');assert.ok(form.description.includes('虚构剑客')&&form.description.includes('自动恢复'));
+ await submit();assert.deepEqual(calls.at(-1).payload,{productId:form.values.productId,quantity:1,expectedPrice:60,hornHours:72,hornText:'虚构剑客'});
+ console.log('PASS treasure shop UI: 化名符 purchase, storage ring and gifted horns, streak reward rules and owner/admin setting, quantity/total confirmation and expected price, strict payloads, insufficient balance, owner-only management, required reason, pending refund, busy state and failed write recovery');
 }finally{if(renderer)await act(()=>renderer.unmount());globalThis.IS_REACT_ACT_ENVIRONMENT=previous}

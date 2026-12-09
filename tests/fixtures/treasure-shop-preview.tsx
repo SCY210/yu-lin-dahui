@@ -28,6 +28,7 @@ function initialState(){
  const horn=treasureProduct(s,owner,{name:'虚构传音玉简',description:'',price:1,stock:9,kind:'horn',active:true,hornSpecs:[{hours:1,price:10},{hours:24,price:30}]},now);
  // A horn the owner gave the member waits unused in the member's 储物戒.
  treasureRedeem(s,owner,{productId:horn.id,quantity:1,expectedPrice:10,hornHours:1,giftTo:'fixture-player-1',message:'虚构留言',requestId:crypto.randomUUID()},now+60000);
+ treasureProduct(s,owner,{name:'虚构化名符',description:'',price:1,stock:5,kind:'alias',active:true,hornSpecs:[{hours:72,price:60},{hours:168,price:120}]},now);
  return s;
 }
 const actorFor=(s:ReturnType<typeof initialState>,mode:Mode)=>s.accounts[mode==='owner'?0:mode==='member'?1:2];

@@ -2,6 +2,7 @@ import type {Account,Event,Settings,State} from './domain/types';
 import {awardVotingClosesAt} from './domain/activity-voting';
 import {bountyHonorUntil,bountyOfferAt} from './domain/bounties';
 import {nextHornEnd} from './domain/horn';
+import {nextAliasEnd} from './domain/alias';
 import {attendanceForEvent,usesAutomaticAttendance} from './domain/attendance';
 import {registrationSpans} from './domain/booking-signups';
 import {pointsWindow,roundMinutes} from './domain/points-window';
@@ -119,5 +120,7 @@ export function clubViewValidUntil(s:State,a:Account,now:number){
  for(const e of s.events)if(e.bounties?.some(b=>b.status==='accepted'))boundary(bountyHonorUntil(e));
  // A 传音玉简 leaves the top banner when its bought duration ends.
  boundary(nextHornEnd(s,now));
+ // A 化名符 name changes back when its bought duration ends.
+ boundary(nextAliasEnd(s,now));
  return expires;
 }

@@ -4,6 +4,7 @@ import {useId} from 'react';
 import {Crown,Sparkles} from 'lucide-react';
 import {Avatar} from './avatar';
 import './ranking-podium.css';
+import AliasNote from './alias-note';
 
 const METALS: Record<number, string[]> = {
   1: ['#fff6c8', '#f0cb63', '#c99a2e', '#8a5f12', '#5c3d08'],
@@ -77,6 +78,7 @@ export default function RankingPodium({leaders, rankingRows, players, onProfile,
           <span className="rp-crown-space" aria-hidden="true">{row.rank === 1 && <Crown className="rp-crown"/>}</span>
           <Avatar p={player} size="rp-avatar" eager frame/>
           <strong className="rp-name">{row.name}</strong>
+          <AliasNote p={player} className="alias-note-block"/>
         </>;
         return <article key={row.playerId} className={`rp-slot rp-${slot} rp-metal-${row.rank}`} aria-label={`${row.name}，${rankLabel}，${row.points} 积分`}>
           <div className="rp-person">

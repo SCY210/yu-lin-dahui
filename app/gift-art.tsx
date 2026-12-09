@@ -3,13 +3,15 @@ import {useId,useRef,type CSSProperties} from 'react';
 import {useVisibleAvatarMotion} from '../lib/client/visible-avatar-motion';
 import './gift-art.css';
 
-export type GiftArtKind='feather'|'jade'|'scroll'|'parcel'|'horn';
+export type GiftArtKind='feather'|'jade'|'scroll'|'parcel'|'horn'|'alias';
+/** Timed products are drawn by kind, whatever the owner named them. */
+export const productArtKind=(kind?:string):GiftArtKind|undefined=>kind==='horn'||kind==='alias'?kind:undefined;
 /** Presentation only. Receipt names include a quantity; unknown/custom products keep a neutral parcel. */
 export function giftArtKind(name?:string):GiftArtKind{
  const label=(name??'').trim().replace(/\s*×\s*\d+$/u,'');
  return label==='清风传意'?'feather':label==='同心玉佩'?'jade':label==='金兰灵契'?'scroll':'parcel';
 }
-const captions:Record<GiftArtKind,string>={feather:'一缕清风 · 心意相随',jade:'双佩相合 · 同心同行',scroll:'金兰结契 · 情谊长存',parcel:'以礼传心 · 缘聚于此',horn:'一声传音 · 满城皆闻'};
+const captions:Record<GiftArtKind,string>={feather:'一缕清风 · 心意相随',jade:'双佩相合 · 同心同行',scroll:'金兰结契 · 情谊长存',parcel:'以礼传心 · 缘聚于此',horn:'一声传音 · 满城皆闻',alias:'化名一符 · 换个称呼'};
 
 /** Original inline vector art: mineral pigments, gold edging and cinnabar on rice paper. A 传音玉简 (jade slips) is drawn by its
  * product kind (`kind="horn"`), since the owner names horn products freely. */
@@ -64,6 +66,19 @@ export default function GiftArt({name,kind:forced,className=''}:{name?:string;ki
     <circle cx="89" cy="93" r="3" fill="#a04736"/>
     <path d="m87 95-2 11m4-11v12m2-12 2 11" stroke="#a04736" strokeWidth="1.5" strokeLinecap="round"/>
    </g>
+  </>:kind==='alias'?<>
+   {/* 化名符：一张黄纸朱砂符，中间大书「化」，下方小字「名」，旁边半张面具。 */}
+   <path className="gift-art-cloud" d="M14 101q14-7 26 0t26 0M86 106q9-5 18 0"/>
+   <g transform="rotate(-6 60 64)">
+    <rect x="40" y="20" width="40" height="84" rx="2" fill={`url(#${id}-paper)`} stroke="#b68a42" strokeWidth="1.4"/>
+    <rect x="44" y="25" width="32" height="74" fill="none" stroke="#a04736" strokeWidth="1.3"/>
+    <path d="M48 33h24M48 37h24" stroke="#a04736" strokeWidth="1.2"/>
+    <g fill="#a04736" fontWeight="700" textAnchor="middle" fontFamily="KaiTi,STKaiti,'Kaiti SC',serif"><text x="60" y="66" fontSize="24">化</text><text x="60" y="86" fontSize="12">名</text></g>
+    <path d="M50 92q10 6 20 0" fill="none" stroke="#a04736" strokeWidth="1.4"/>
+   </g>
+   <path d="M82 46q12-6 24 0-1 13-12 15-11-2-12-15Z" fill={`url(#${id}-gold)`} stroke="#966a32" strokeWidth="1.2"/>
+   <path d="M87 50q3-2 6 0m4 0q3-2 6 0" stroke="#5a3d1c" strokeWidth="1.6" strokeLinecap="round"/>
+   <path d="M94 61v9" stroke="#a04736" strokeWidth="1.4"/><circle cx="94" cy="72" r="2.2" fill="#a04736"/>
   </>:<>
    <rect x="32" y="48" width="64" height="49" rx="5" fill={`url(#${id}-paper)`} stroke="#a9854e" strokeWidth="2"/>
    <path d="M29 46h70v14H29Z" fill={`url(#${id}-gold)`}/><path d="M59 46h10v51H59Z" fill="#a24c3f"/>

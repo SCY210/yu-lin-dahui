@@ -7,8 +7,9 @@ import {BondStage} from './bond-card';
 import RealmBadge,{PlacementBadge} from './realm-badge';
 import {Avatar} from './avatar';
 import './player-directory.css';
+import AliasNote from './alias-note';
 
-type Player={id:string;name:string;profile?:{motto?:string;racket?:string}};
+type Player={id:string;name:string;trueName?:string;aliasEnd?:number;profile?:{motto?:string;racket?:string}};
 type Stats={games?:number;provisional?:boolean;tier?:string;realmScore?:{score?:number;placement?:boolean;ratedGames?:number;placementGames?:number}};
 type Sort='realm'|'bond'|'name';
 type View='list'|'cards';
@@ -44,7 +45,7 @@ export default function PlayerDirectory({roster,stats,bonds,meId,onProfile,cards
    <button type="button" className="pd-item" onClick={()=>onProfile(p.id)} aria-label={'查看'+p.name+'的档案'}>
     <Avatar p={p}/>
     <span className="pd-main">
-     <span className="pd-name"><strong>{p.name}</strong>{self&&<small className="pd-self">我</small>}{row?.provisional||score?.placement?<PlacementBadge className="pd-realm" games={score?.ratedGames} total={score?.placementGames}/>:row?.tier?<RealmBadge className="pd-realm" realm={row.tier}/>:null}</span>
+     <span className="pd-name"><strong>{p.name}</strong><AliasNote p={p}/>{self&&<small className="pd-self">我</small>}{row?.provisional||score?.placement?<PlacementBadge className="pd-realm" games={score?.ratedGames} total={score?.placementGames}/>:row?.tier?<RealmBadge className="pd-realm" realm={row.tier}/>:null}</span>
      <span className="pd-sub">{p.profile?.motto?.trim()||p.profile?.racket||'修为 '+(score?.score??1000)+' · '+(row?.games??0)+' 局'}</span>
     </span>
     {!self&&<span className="pd-bond">{b?<><BondStage index={bondTierIndex(b.score)}/><small>{new Intl.NumberFormat('zh-CN').format(b.score)} 缘值</small></>:<small>尚无道缘</small>}</span>}

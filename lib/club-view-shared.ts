@@ -1,4 +1,5 @@
 import type {State} from './domain/types';
+import {nextAliasEnd} from './domain/alias';
 import {month} from './domain/types';
 import {awardVotingClosesAt} from './domain/activity-voting';
 import {inactivityDeadline,realmLedger} from './domain/realm-rating';
@@ -22,7 +23,7 @@ function nextMonthStart(now:number){
 const entries=new Map<string,{from:number;expires:number;value:unknown}>();
 
 /** The earliest future time at which a history-only result could change without a write. */
-export function sharedViewValidUntil(s:Pick<State,'events'|'matches'|'attendance'>,now:number){
+export function sharedViewValidUntil(s:Pick<State,'events'|'matches'|'attendance'>&Partial<Pick<State,'treasureOrders'>>,now:number){
  let expires=now+(s.events.some(e=>e.deletedAt===undefined&&e.start<=now&&now<e.end)?liveMaxAge:maxAge);
  const boundary=(at:number|null|undefined)=>{if(typeof at==='number'&&Number.isFinite(at)&&at>now&&at<expires)expires=at};
  boundary(nextQuarterStart(month(now)));
@@ -30,6 +31,8 @@ export function sharedViewValidUntil(s:Pick<State,'events'|'matches'|'attendance
  for(const e of s.events){boundary(e.start);boundary(e.end);boundary(e.signupDeadline);boundary(e.cancelDeadline);boundary(awardVotingClosesAt(e))}
  for(const m of s.matches){boundary(m.start);boundary(m.end);if(m.end!==null&&Number.isFinite(m.end))boundary(inactivityDeadline(m.end))}
  for(const a of s.attendance){boundary(a.start);boundary(a.end)}
+ // Boards and lists carry 化名符 names (lib/domain/alias.ts): they expire with the name.
+ if(s.treasureOrders)boundary(nextAliasEnd({treasureOrders:s.treasureOrders},now));
  return expires;
 }
 

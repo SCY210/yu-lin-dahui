@@ -22,7 +22,7 @@ export const labels:any={draft:'草稿',open:'报名中',locked:'报名锁定',l
 export const modes=[['interval','按时段分摊'],['duration','按全程参加时长'],['equal','等额分摊']];
 /** A time slider (type `signup-range`): `start`–`end` in `step`s; `full` stretches are drawn as full. */
 export type RangeSpec={start:number;end:number;step:number;full?:{start:number;end:number}[]};
-export type Field={key:string;label:string;type?:string;/** signup-range: the slider for these values; `key` holds the start and `endKey` the end, both epochs. */range?(values:Record<string,unknown>):RangeSpec|undefined;endKey?:string;/** Draws attention to a field that still needs an answer. */highlight?:boolean;options?:string[][];optional?:boolean;required?:boolean;when?:{key:string;value:string};/** Hidden while that field has this value. */whenNot?:{key:string;value:string};requiredWhen?:{key:string;value:string};/** checklist: offers 全选 and 清空 and counts the chosen. */selectAll?:boolean;step?:number|'any';min?:number;max?:number};
+export type Field={key:string;label:string;type?:string;/** signup-range: the slider for these values; `key` holds the start and `endKey` the end, both epochs. */range?(values:Record<string,unknown>):RangeSpec|undefined;endKey?:string;/** Draws attention to a field that still needs an answer. */highlight?:boolean;options?:string[][];optional?:boolean;required?:boolean;when?:{key:string;value:string};/** Hidden while that field has this value (or any of these values). */whenNot?:{key:string;value:string|string[]};requiredWhen?:{key:string;value:string};/** checklist: offers 全选 and 清空 and counts the chosen. */selectAll?:boolean;step?:number|'any';min?:number;max?:number};
 export type Form={activityStart?:string;title:string;description?:string;action:string;values:any;fields:Field[];convert?:(v:any)=>any};
 export const text=(key:string,label:string):Field=>({key,label});
 export const timed=(key:string,label:string,optional=false):Field=>({key,label,type:'datetime-local',optional});
@@ -34,5 +34,5 @@ export const why:Field={key:'reason',label:'原因 / 备注'};
 
 /** Resolve visibility and conditional required fields without changing other forms. */
 export function visibleFormFields(fields:Field[],values:Record<string,unknown>):Field[]{
- return fields.filter(f=>f.key!=='reason'&&(!f.when||values[f.when.key]===f.when.value)&&(!f.whenNot||values[f.whenNot.key]!==f.whenNot.value)).map(f=>f.requiredWhen&&values[f.requiredWhen.key]===f.requiredWhen.value?{...f,optional:false,required:true}:f);
+ return fields.filter(f=>f.key!=='reason'&&(!f.when||values[f.when.key]===f.when.value)&&(!f.whenNot||!([] as unknown[]).concat(f.whenNot.value).includes(values[f.whenNot.key]))).map(f=>f.requiredWhen&&values[f.requiredWhen.key]===f.requiredWhen.value?{...f,optional:false,required:true}:f);
 }

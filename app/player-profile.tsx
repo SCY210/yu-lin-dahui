@@ -17,6 +17,7 @@ const AchievementCollection=lazy(()=>import('./achievement-collection'));
 const BondCard=lazy(()=>import('./bond-card'));
 import {tensionRange,tensionLabel} from '../lib/domain/tension';
 import {genderOptions,genderLabels,needsGender,needsPhone,type ProfileGender} from '../lib/player-profile-options';
+import AliasNote from './alias-note';
 
 /** Form value for 调整灵环「不换下，只添加」; sent to the server as from ''. */
 const addOnly = 'add-only';
@@ -69,7 +70,7 @@ export default function PlayerProfile({p, stats, ctx}:any) {
       <ProfileAvatar p={p}/>
       <div className="pp-identity">
         <p className="pp-eyebrow"><span className="pp-perspective">{isOwn ? '我的档案' : p.name+'的档案'}</span></p>
-        <h2>{p.name}</h2>
+        <h2>{p.name}<AliasNote p={p}/></h2>
         <div className="pp-badges">
           <RealmHistoryButton playerId={p.id} accountId={ctx.data.me.id} name={p.name}>{state.provisional || state.realmScore?.placement ? <PlacementBadge className="pp-tier" games={state.realmScore?.ratedGames} total={state.realmScore?.placementGames} /> : state.tier ? <RealmBadge className="pp-tier" realm={state.tier} stage={state.realmScore?.stage} /> : <span className="pp-tier">暂无境界</span>}</RealmHistoryButton>
           <span className="pp-state">{state.form || '样本不足'}{state.formValue != null ? ` · ${state.formValue}/100` : ''}</span>
@@ -79,7 +80,7 @@ export default function PlayerProfile({p, stats, ctx}:any) {
       </div>
       {canEdit && <div className="pp-header-actions"><Deferred><AvatarEditor ctx={ctx} playerId={p.id} className="pp-edit"/></Deferred>
         <button type="button" className="pp-edit" onClick={edit}><Pencil size={16} aria-hidden="true"/>{genderOnly?'修改性别':'编辑档案'}</button>
-        {ctx.admin && canEdit && !genderOnly && <button type="button" className="pp-rename" onClick={()=>ctx.open('修改球友姓名', 'profile', {playerId:p.id, name:p.name}, [text('name', '球友姓名')])}>修改姓名</button>}
+        {ctx.admin && canEdit && !genderOnly && <button type="button" className="pp-rename" onClick={()=>ctx.open('修改球友姓名', 'profile', {playerId:p.id, name:p.trueName??p.name}, [text('name', '球友姓名')])}>修改姓名</button>}
         {ctx.data.me.isOwner && !p.guestEventId && !p.guestFriendId && <button type="button" className="pp-rename" onClick={swapFrame}>调整灵环</button>}
       </div>}
     </header>
