@@ -1,0 +1,41 @@
+/* 灵宠 (app/pet-home.tsx): the entry line, the dialog with the 3D stage, and the cards under it. */
+.pet-entry{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:12px 14px;border-radius:14px;border:1px solid var(--border);background:var(--card);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.pet-entry:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+.pet-entry-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:color-mix(in srgb,#2c7a6b 14%,transparent);color:#2c7a6b;flex:none}
+.pet-entry-text{display:grid;flex:1;min-width:0}
+.pet-entry-text small{color:var(--muted-foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pet-dialog{max-width:min(560px,calc(100vw - 16px))!important}
+.pet-home{display:grid;gap:12px}
+.pet-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 16px}
+.pet-head h2{margin:0;font-size:22px;line-height:1.2}
+.pet-seal{display:inline-block;margin-left:8px;padding:1px 6px;border:2px solid #b3372a;border-radius:4px;color:#b3372a;font-size:13px;font-weight:600;vertical-align:4px}
+.pet-level{min-width:150px;flex:0 1 200px;font-size:14px}
+.pet-bar{height:8px;border-radius:5px;background:var(--border);overflow:hidden;margin-top:5px}
+.pet-bar i{display:block;height:100%;background:linear-gradient(90deg,#2c7a6b,#e7b84a);border-radius:5px;transition:width .4s}
+.pet-stage{position:relative}
+.pet-stage iframe{display:block;width:100%;height:min(470px,62vh);border:0;background:transparent}
+.pet-flat{margin:6px 0 0;font-size:13px;color:var(--muted-foreground)}
+.pet-panel{display:grid;gap:8px;font-size:15px}
+.pet-panel p{margin:0}
+.pet-panel>button{justify-self:start}
+.pet-hatch>div:first-child{display:flex;justify-content:space-between;gap:10px}
+.pet-note{font-size:13px;color:var(--muted-foreground)}
+.pet-checks{margin:0;padding:0;list-style:none;color:var(--muted-foreground)}
+.pet-checks li.ok{color:#2c7a6b;font-weight:600}
+.pet-actions{display:flex;flex-wrap:wrap;gap:8px}
+.pet-ring{display:grid;gap:8px}
+.pet-ring h3{margin:4px 0 0;font-size:16px}
+.pet-card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px 12px;padding:10px 12px;border-radius:14px;border:1px solid var(--border);background:var(--card);color:inherit;font:inherit;text-align:left}
+button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:100%}
+.pet-card.on{border-color:#2c7a6b;box-shadow:inset 0 0 0 1px #2c7a6b}
+.pet-card b{font-weight:600}
+.pet-card small{display:block;color:var(--muted-foreground);font-size:13px;line-height:1.4}
+.pet-card em{font-style:normal;font-size:12px;margin-left:6px;padding:1px 7px;border-radius:10px;background:#2c7a6b;color:#fff;white-space:nowrap}
+.pet-claim{border-color:#c9962e}
+.pet-dot{width:28px;height:35px;border-radius:50%/58% 58% 42% 42%;border:2px solid #1c2422;background:#e8ece5}
+.pet-dot.gold{background:linear-gradient(135deg,#fff3c4,#e7b84a)}
+.pet-dot.pill{height:28px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6c9,#e7b84a 55%,#b07a1e)}
+@media(max-width:420px){.pet-card{grid-template-columns:auto minmax(0,1fr)}.pet-card>button{grid-column:1/-1;justify-self:start}}
+@media (prefers-reduced-motion:reduce){.pet-bar i{transition:none}}
+.ts-pets{margin:18px 0}
+.ts-pets h2{margin:0;font-size:18px}

@@ -1,0 +1,392 @@
+/* 赤霞灵凰 — rare fire-element phoenix (凤凰). Crimson body, cream belly, gold accents, eye-spotted tail plumes.
+   See pets/CONTRACT.md for what build() must return and pets/ART.md for the art rules. */
+(function () {
+  const LP = window.LingPets = window.LingPets || {};
+  const C = {
+    body: 0xe0414f, deep: 0xb32a3f, belly: 0xfff0d6, gold: 0xf6c143, gold2: 0xe39a22, pale: 0xfff3c8,
+    beak: 0xf6c143, feet: 0xf0a83a, iris: 0xffad2e, violet: 0x8d58d6, glow: 0xffcf4a, blush: 0xff7a8a
+  };
+
+  /* colour a geometry through several stops by a 0..1 parameter per vertex */
+  function paint(K, geo, stops, tOf) {
+    const { THREE } = K, pos = geo.attributes.position, col = new Float32Array(pos.count * 3), cs = stops.map(c => new THREE.Color(c)), t = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) {
+      const k = Math.min(1, Math.max(0, tOf(i, pos))) * (cs.length - 1), j = Math.min(cs.length - 2, Math.floor(k));
+      t.copy(cs[j]).lerp(cs[j + 1], k - j); col[i * 3] = t.r; col[i * 3 + 1] = t.g; col[i * 3 + 2] = t.b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); return geo;
+  }
+  function makeFx(K) {
+    const { THREE } = K;
+    return { heat: 1, flames: [], flick: [], mats: [], motes: [], sway: [], pulse: [], cache: {},
+      ball: new THREE.SphereGeometry(1, 14, 10), bead: new THREE.SphereGeometry(1, 10, 8), gem: new THREE.OctahedronGeometry(1, 0) };
+  }
+  /* unit feather: a flattened teardrop lathe centred on its origin, base at y=-0.5, pointed tip at y=+0.5, widest (1) a third of the way up.
+     lean bends the tip toward +x like a tongue of flame. Coloured base -> tip through the stops. Cached per build. */
+  function featherGeo(K, fx, stops, lean) {
+    const key = stops.join(',') + '|' + (lean || 0);
+    if (fx.cache[key]) return fx.cache[key];
+    const { THREE } = K, pts = [], rows = 9;
+    for (let i = 0; i <= rows; i++) { const t = i / rows; pts.push(new THREE.Vector2(Math.max(1e-3, 0.5 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.62)), 0.85)), t - 0.5)); }
+    const geo = new THREE.LatheGeometry(pts, 10), p = geo.attributes.position;
+    if (lean) { for (let i = 0; i < p.count; i++) { const t = p.getY(i) + 0.5; p.setX(i, p.getX(i) + lean * t * t); } geo.computeVertexNormals(); }
+    return (fx.cache[key] = paint(K, geo, stops, (i, pos) => pos.getY(i) + 0.5));
+  }
+  /* flame tongue with its base at the origin (for unlit glowing flames that flicker from the base) */
+  function flameGeo(K, fx) {
+    if (fx.cache.flame) return fx.cache.flame;
+    const { THREE } = K, pts = [];
+    for (let i = 0; i <= 8; i++) { const t = i / 8; pts.push(new THREE.Vector2(Math.max(1e-4, Math.pow(Math.sin(Math.PI * Math.pow(t, 0.62)), 0.85)), t)); }
+    const geo = new THREE.LatheGeometry(pts, 8), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + 0.16 * Math.pow(p.getY(i), 2.2));
+    return (fx.cache.flame = paint(K, geo, [0xfff6d6, C.glow, 0xff8a4c, C.body], (i, pos) => Math.pow(pos.getY(i), 0.8)));
+  }
+  /* point an object's +y along dir, turning its +z (flat face) toward `face` when given */
+  function orient(K, obj, dir, face) {
+    const { THREE } = K, y = dir.clone().normalize();
+    const z = face ? face.clone().addScaledVector(y, -face.dot(y)) : null;
+    if (!z || z.lengthSq() < 1e-6) { obj.quaternion.setFromUnitVectors(K.V(0, 1, 0), y); return obj; }
+    z.normalize();
+    obj.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z));
+    return obj;
+  }
+  /* one feather: a holder at the root pointing along dir, the leaf mesh inside it from 0 to L */
+  function feather(K, fx, parent, o) {
+    const { THREE } = K, h = new THREE.Group(), geo = featherGeo(K, fx, o.stops, o.lean);
+    h.position.copy(o.at || K.V(0, 0, 0)); orient(K, h, o.dir, o.face); parent.add(h);
+    let m;
+    if (o.basic) m = new THREE.Mesh(geo, K.basic(0xffffff, { vertexColors: true }));
+    else {
+      const mat = { vertexColors: true };
+      if (o.glow) { mat.emissive = new THREE.Color(0xff6a3a); mat.emissiveIntensity = o.glow; }
+      m = K.part(geo, 0xffffff, { part: o.part, ow: o.ow || 1.1, mat });
+      if (o.glow) fx.mats.push({ mat: m.material, base: o.glow });
+    }
+    const F = o.flat || 0.3;
+    m.scale.set(o.W, o.L, o.W * F); m.position.y = o.L / 2; m.rotation.y = o.twist || 0; h.add(m);
+    if (o.flick) fx.flick.push({ m, W: o.W, L: o.L, F, ph: fx.flick.length * 1.37, amp: o.flick });
+    return { h, m };
+  }
+  /* tapered tube along a curve; its ink outline is a slightly fatter back-face copy (the tube is off-origin) */
+  function tube(K, fx, pts, rf, stops, o) {
+    o = o || {};
+    const { THREE } = K, curve = new THREE.CatmullRomCurve3(pts), segs = o.segs || 20, rad = o.rad || 8;
+    const make = add => {
+      const geo = new THREE.TubeGeometry(curve, segs, 1, rad, false), p = geo.attributes.position, c = new THREE.Vector3();
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs, r = rf(t) + add; curve.getPointAt(t, c);
+        for (let j = 0; j <= rad; j++) { const v = i * (rad + 1) + j; p.setXYZ(v, c.x + (p.getX(v) - c.x) * r, c.y + (p.getY(v) - c.y) * r, c.z + (p.getZ(v) - c.z) * r); }
+      }
+      return geo;
+    };
+    const geo = paint(K, make(0), stops, i => Math.floor(i / (rad + 1)) / segs);
+    const mat = { vertexColors: true };
+    if (o.glow) { mat.emissive = new THREE.Color(0xff6a3a); mat.emissiveIntensity = o.glow; }
+    const m = new THREE.Mesh(geo, K.toon(0xffffff, mat));
+    if (o.glow) fx.mats.push({ mat: m.material, base: o.glow });
+    if (o.part) m.userData.part = o.part;
+    const ol = new THREE.Mesh(make(o.ow || 0.013), K.outlineMat); ol.raycast = K.noRay; m.add(ol);
+    return { m, curve };
+  }
+  /* a wide flat tail ribbon along a curve: elliptical cross-section (width wf(t), thickness th) facing `face`, with a slight twist;
+     crimson at the root fading to gold, a gold eye-spot (violet eye, glowing core) on both faces near the end */
+  function ribbonOn(K, fx, parent, pts, o) {
+    const { THREE, part, basic } = K, grp = new THREE.Group(); parent.add(grp);
+    const curve = new THREE.CatmullRomCurve3(pts), segs = 30, rad = 8, hint = o.face.clone().normalize();
+    const frame = t => {
+      const c = curve.getPointAt(t), T = curve.getTangentAt(t), N = hint.clone().addScaledVector(T, -hint.dot(T));
+      if (N.lengthSq() < 1e-6) N.set(0, 1, 0);
+      N.normalize();
+      const tw = (o.twist || 0) * t, W0 = new THREE.Vector3().crossVectors(T, N);
+      const W = W0.clone().multiplyScalar(Math.cos(tw)).addScaledVector(N, Math.sin(tw)), N2 = N.clone().multiplyScalar(Math.cos(tw)).addScaledVector(W0, -Math.sin(tw));
+      return { c, T, W, N: N2 };
+    };
+    const frames = []; for (let i = 0; i <= segs; i++) frames.push(frame(i / segs));
+    const make = add => {
+      const geo = new THREE.TubeGeometry(curve, segs, 1, rad, false), p = geo.attributes.position;
+      frames.forEach((f, i) => {
+        const w = o.wf(i / segs) + add, th = o.th + add;
+        for (let j = 0; j <= rad; j++) {
+          const a = j / rad * Math.PI * 2, x = Math.cos(a) * w, y = Math.sin(a) * th, v = i * (rad + 1) + j;
+          p.setXYZ(v, f.c.x + f.W.x * x + f.N.x * y, f.c.y + f.W.y * x + f.N.y * y, f.c.z + f.W.z * x + f.N.z * y);
+        }
+      });
+      geo.computeVertexNormals(); return geo;
+    };
+    const mat = { vertexColors: true };
+    if (o.glow) { mat.emissive = new THREE.Color(0xff6a3a); mat.emissiveIntensity = o.glow; }
+    const m = new THREE.Mesh(paint(K, make(0), [C.deep, C.body, C.body, C.gold, C.pale], i => Math.floor(i / (rad + 1)) / segs), K.toon(0xffffff, mat));
+    m.userData.part = 'tail'; grp.add(m);
+    if (o.glow) fx.mats.push({ mat: m.material, base: o.glow });
+    const ol = new THREE.Mesh(make(0.012), K.outlineMat); ol.raycast = K.noRay; m.add(ol);
+    const f = frame(o.eyeU), w = o.wf(o.eyeU);
+    for (const side of [1, -1]) {
+      const eh = new THREE.Group(); eh.position.copy(f.c).addScaledVector(f.N, side * (o.th + 0.004)); orient(K, eh, f.T, f.N.clone().multiplyScalar(side)); grp.add(eh);
+      const eye = part(fx.ball, C.gold, { part: 'tail', ow: 1.1 }); eye.scale.set(w * 0.8, w * 1.15, 0.012); eh.add(eye);
+      const ring = new THREE.Mesh(fx.ball, basic(C.violet)); ring.scale.set(w * 0.48, w * 0.7, 0.014); ring.position.z = 0.004; ring.userData.part = 'tail'; eh.add(ring);
+      const core = new THREE.Mesh(fx.bead, basic(C.pale)); core.scale.set(w * 0.2, w * 0.28, 0.012); core.position.z = 0.009; eh.add(core);
+      fx.pulse.push({ o: core, base: core.scale.clone(), amp: 0.2, sp: 3, ph: fx.pulse.length * 0.9 });
+    }
+    return { grp, tip: curve.getPointAt(1) };
+  }
+  /* the shared grown body: a teardrop torso narrowing into a short neck, chest pushed out, cream breast */
+  function torsoOn(K, fx, body, glow) {
+    const { THREE, part } = K;
+    const prof = new THREE.SplineCurve([[0.001, 0], [0.28, 0.04], [0.44, 0.16], [0.48, 0.34], [0.45, 0.52], [0.36, 0.7], [0.26, 0.85], [0.21, 0.96], [0.001, 1.02]].map(q => new THREE.Vector2(q[0], q[1] - 0.5)));
+    const geo = paint(K, new THREE.LatheGeometry(prof.getPoints(26), 28), glow ? [C.glow, C.body, C.body] : [C.deep, C.body, C.body], (i, p) => p.getY(i) + 0.5);
+    const mat = { vertexColors: true };
+    if (glow) { mat.emissive = new THREE.Color(0xff5a4a); mat.emissiveIntensity = glow; }
+    const torso = part(geo, 0xffffff, { part: 'belly', ow: 1.06, mat }); torso.position.set(0, 0.56, -0.02); torso.rotation.x = -0.12; body.add(torso);
+    if (glow) fx.mats.push({ mat: torso.material, base: glow });
+    const breast = part(new THREE.SphereGeometry(0.4, 24, 16), C.belly, { part: 'belly', outline: false, mat: glow ? { emissive: new THREE.Color(C.glow), emissiveIntensity: 0.1 } : undefined });
+    breast.scale.set(0.74, 0.95, 0.5); breast.position.set(0, 0.52, 0.3); breast.rotation.x = -0.12; body.add(breast);
+    return torso;
+  }
+  /* the shared grown head: round skull, face, gold crown */
+  function headOn(K, fx, body, o) {
+    const { THREE, part } = K;
+    const head = new THREE.Group(); head.position.set(0, 1.12, 0.02); head.scale.setScalar(o.scale || 1); body.add(head);
+    const skull = part(new THREE.SphereGeometry(0.4, 28, 20), C.body, { part: 'head', mat: o.glow ? { emissive: new THREE.Color(0xff5a4a), emissiveIntensity: o.glow } : undefined }); skull.position.y = 0.16; head.add(skull);
+    const face = faceOn(K, head, { eye: 1.0, ep: [0.155, 0.17, 0.37], iris: o.iris, blush: [0.25, 0.06, 0.3], br: 0.065, bp: [0, 0.07, 0.38], bk: 0.95 });
+    const crest = new THREE.Group(); crest.position.set(0, 0.52, -0.03); head.add(crest);
+    crownOn(K, fx, crest, o.crown);
+    const top = new THREE.Object3D(); top.position.set(0, 0.95, 0); head.add(top);
+    return Object.assign({ head, crest, top }, face);
+  }
+  /* glowing flame tongue; the holder carries placement, the mesh inside flickers in update() */
+  function flame(K, fx, R, H, o) {
+    o = o || {};
+    const { THREE } = K, holder = new THREE.Group();
+    const m = new THREE.Mesh(flameGeo(K, fx), K.basic(0xffffff, { vertexColors: true }));
+    m.scale.set(R, H, R * (o.flat || 1)); holder.add(m);
+    const n = fx.flames.length;
+    fx.flames.push({ m, R, H, F: o.flat || 1, ph: n * 1.71, sp: 6 + ((n * 0.37) % 1) * 3, sway: o.sway == null ? 0.08 : o.sway });
+    return holder;
+  }
+  /* a rising spark (update() only moves / fades it) */
+  function mote(K, fx, parent, o) {
+    const m = new K.THREE.Mesh(fx.gem, K.basic(o.color || C.glow, { transparent: true, opacity: 0, depthWrite: false }));
+    m.scale.setScalar(o.size); m.position.set(o.x || 0, o.y || 0, o.z || 0); parent.add(m);
+    fx.motes.push(Object.assign({ m, ph: fx.motes.length * 0.379 + 0.1, drift: 0.04, sp: 0.5, rise: 0.4, x: 0, y: 0, z: 0 }, o));
+  }
+  /* per-frame effects; heat follows sleep / petting / mood */
+  function animate(fx, extra) {
+    return (now, dt, s) => {
+      const want = s.sleep ? 0.5 : (s.pet || s.mood === 'win') ? 1.3 : s.mood === 'lose' ? 0.8 : 1;
+      fx.heat += (want - fx.heat) * Math.min(1, (dt || 0.016) * 3);
+      const H = fx.heat;
+      for (const f of fx.flames) {
+        const w = 0.6 * Math.sin(now * f.sp + f.ph) + 0.4 * Math.sin(now * f.sp * 2.3 + f.ph * 1.7), side = (1 - 0.05 * w) * (0.7 + 0.3 * H);
+        f.m.scale.set(f.R * side, f.H * H * (1 + 0.13 * w), f.R * f.F * side);
+        f.m.rotation.z = Math.sin(now * f.sp * 0.45 + f.ph) * f.sway;
+      }
+      for (const f of fx.flick) {
+        const w = 0.6 * Math.sin(now * 4 + f.ph) + 0.4 * Math.sin(now * 9.3 + f.ph * 1.7), L = f.L * (1 + f.amp * w * H);
+        f.m.scale.set(f.W * (1 - f.amp * 0.4 * w), L, f.W * f.F); f.m.position.y = L / 2;
+      }
+      const glow = 0.85 + 0.15 * Math.sin(now * 4);
+      for (const g of fx.mats) g.mat.emissiveIntensity = g.base * glow * H;
+      for (const p of fx.sway) p.o.rotation.set(p.ax * Math.sin(now * p.sp + p.ph), p.ay * Math.sin(now * p.sp * 0.83 + p.ph * 1.3), p.az * Math.sin(now * p.sp * 1.17 + p.ph * 0.6));
+      for (const p of fx.pulse) p.o.scale.copy(p.base).multiplyScalar((1 + p.amp * Math.sin(now * p.sp + p.ph)) * (0.8 + 0.2 * H));
+      for (const p of fx.motes) {
+        const t = ((now * p.sp + p.ph) % 1 + 1) % 1;
+        p.m.position.set(p.x + Math.sin(now * 2 + p.ph * 9) * p.drift, p.y + t * p.rise, p.z + Math.cos(now * 1.7 + p.ph * 7) * p.drift * 0.6);
+        p.m.scale.setScalar(p.size * (1 - t * 0.6)); p.m.rotation.y = now * 3 + p.ph;
+        p.m.material.opacity = Math.sin(t * Math.PI) * (s.sleep ? 0.25 : 0.85) * Math.min(1, H);
+      }
+      if (extra) extra(now, dt, s, H);
+    };
+  }
+
+  /* ---------- face: big low eyes (ink + amber iris + highlight), blush, a small gold beak whose lower half is the jaw ---------- */
+  function faceOn(K, head, o) {
+    const { THREE, basic, part, INK, shade } = K, eyes = [], blush = [], z = o.eye;
+    for (const s of [-1, 1]) {
+      const e = new THREE.Group(); e.position.set(o.ep[0] * s, o.ep[1], o.ep[2]); e.rotation.y = 0.32 * s;
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.075 * z, 16, 12), basic(INK)); ball.scale.set(1, 1.18, 0.55); e.add(ball);
+      const iris = new THREE.Mesh(new THREE.TorusGeometry(0.052 * z, 0.011 * z, 6, 20), basic(o.iris)); iris.scale.set(1, 1.18, 1); iris.position.set(0, -0.004 * z, 0.034 * z); e.add(iris);
+      const hl = new THREE.Mesh(new THREE.SphereGeometry(0.024 * z, 10, 8), basic(0xffffff)); hl.position.set(0.022 * z, 0.035 * z, 0.04 * z); e.add(hl);
+      head.add(e); eyes.push(e);
+      const b = new THREE.Mesh(new THREE.SphereGeometry(o.br, 12, 8), basic(C.blush, { transparent: true, opacity: 0.5 }));
+      b.scale.set(1, 0.55, 0.3); b.position.set(o.blush[0] * s, o.blush[1], o.blush[2]); b.rotation.y = 0.6 * s; head.add(b); blush.push(b);
+    }
+    const k = o.bk, beak = new THREE.Group(); beak.position.set(0, o.bp[1], o.bp[2]); head.add(beak);
+    const up = part(new THREE.ConeGeometry(0.085 * k, 0.2 * k, 14), C.beak, { part: 'head', ow: 1.12 }); up.rotation.x = Math.PI / 2 + 0.18; up.scale.set(1, 1, 0.75); up.position.set(0, 0.015 * k, 0.09 * k); beak.add(up);
+    const jaw = new THREE.Group(); beak.add(jaw);
+    const lo = part(new THREE.ConeGeometry(0.065 * k, 0.15 * k, 12), shade(C.beak, 0.85), { part: 'head', ow: 1.12 }); lo.rotation.x = Math.PI / 2; lo.scale.set(1, 1, 0.6); lo.position.set(0, -0.025 * k, 0.07 * k); jaw.add(lo);
+    const mouth = new THREE.Object3D(); mouth.position.set(0, o.bp[1], o.bp[2] + 0.14 * k); head.add(mouth);
+    return { eyes, blush, jaw, mouth };
+  }
+  function feetOn(K, body, x, z, k) {
+    const { THREE, part } = K;
+    for (const s of [-1, 1]) { const ft = part(new THREE.SphereGeometry(0.1 * k, 12, 8), C.feet, { ow: 1.14 }); ft.scale.set(1, 0.45, 1.5); ft.position.set(x * s, 0.04, z); body.add(ft); }
+  }
+
+  /* ---------- 幼崽: a round rosy chick, one curly gold crest feather, nub wings, a little tail tuft glowing at the tip ---------- */
+  function buildBaby(K) {
+    const { THREE, part, basic, mix, vgrad, V } = K, fx = makeFx(K);
+    const soft = mix(C.body, 0xffffff, 0.22);
+    const g = new THREE.Group(); g.scale.setScalar(0.8);
+    const body = new THREE.Group(); g.add(body);
+    const ball = part(new THREE.SphereGeometry(0.6, 28, 20), soft, { part: 'belly' }); ball.scale.set(1.06, 0.98, 1.02); ball.position.y = 0.6; body.add(ball);
+    const belly = part(new THREE.SphereGeometry(0.42, 20, 14), C.belly, { part: 'belly', outline: false }); belly.scale.set(0.92, 0.75, 0.5); belly.position.set(0, 0.42, 0.42); body.add(belly);
+    feetOn(K, body, 0.24, 0.26, 1.25);
+    const head = new THREE.Group(); head.position.set(0, 0.7, 0.03); body.add(head);
+    const skull = part(new THREE.SphereGeometry(0.46, 28, 20), soft, { part: 'head' }); skull.position.y = 0.2; head.add(skull);
+    const { eyes, blush, jaw, mouth } = faceOn(K, head, { eye: 1.45, ep: [0.17, 0.22, 0.43], iris: C.iris, blush: [0.3, 0.08, 0.33], br: 0.095, bp: [0, 0.11, 0.43], bk: 0.85 });
+    /* the single curly gold crest feather */
+    const crest = new THREE.Group(); crest.position.set(0, 0.6, 0.02); head.add(crest);
+    const cw = new THREE.Group(); crest.add(cw);
+    const curl = tube(K, fx, [V(0, 0, 0), V(0, 0.14, -0.05), V(0, 0.28, -0.03), V(0, 0.35, 0.07), V(0, 0.31, 0.17), V(0, 0.23, 0.18), V(0, 0.2, 0.12)],
+      u => 0.055 * (1 - 0.5 * u), [C.gold2, C.gold], { part: 'head', segs: 26, rad: 8 });
+    cw.add(curl.m);
+    const bead = part(fx.bead, C.gold, { part: 'head', ow: 1.15 }); bead.scale.setScalar(0.04); bead.position.copy(curl.curve.getPointAt(1)); cw.add(bead);
+    fx.sway.push({ o: cw, ax: 0, ay: 0, az: 0.08, sp: 2.4, ph: 0 });
+    /* nub wings, crimson fading to gold at the tip */
+    const wings = [];
+    for (const s of [-1, 1]) {
+      const w = new THREE.Group(); w.position.set(0.6 * s, 0.66, 0.02); w.userData.s = s; body.add(w);
+      const m = part(vgrad(new THREE.SphereGeometry(0.3, 16, 12), C.gold, C.body, -0.3, 0.0), 0xffffff, { part: 'wing', mat: { vertexColors: true } });
+      m.scale.set(0.28, 0.48, 0.55); m.position.set(0.03 * s, -0.1, 0); m.rotation.z = 0.35 * s; w.add(m);
+      wings.push(w);
+    }
+    /* stubby three-feather tail tuft; the middle feather's tip glows like an ember */
+    const tail = new THREE.Group(); tail.position.set(0, 0.4, -0.5); body.add(tail);
+    for (let i = 0; i < 3; i++) {
+      const k = i - 1, L = k ? 0.34 : 0.42, d = V(k * 0.55, 0.55, -0.85);
+      feather(K, fx, tail, { dir: d, face: V(0, 1, 0.3), L, W: 0.2, flat: 0.4, stops: [C.body, C.body, C.gold], part: 'tail', ow: 1.12 });
+      if (!k) {
+        const tip = new THREE.Mesh(fx.bead, basic(C.glow)); tip.scale.setScalar(0.045); tip.position.copy(d.normalize().multiplyScalar(L)); tail.add(tip);
+        fx.pulse.push({ o: tip, base: tip.scale.clone(), amp: 0.3, sp: 4, ph: 0 });
+        mote(K, fx, tail, { x: tip.position.x, y: tip.position.y, z: tip.position.z, rise: 0.35, size: 0.022, sp: 0.6 });
+      }
+    }
+    const top = new THREE.Object3D(); top.position.set(0, 1.0, 0); head.add(top);
+    const hand = new THREE.Object3D(); hand.position.set(0.1, -0.1, 0.2); hand.rotation.set(0.2, 0, -0.55); hand.scale.setScalar(0.75); wings[1].add(hand);
+    return { g, body, centerY: 0.6, head, mouth, top, eyes, blush, jaw, crest, wings, tail, hand, lift: 0, hover: false, pitchK: 1.3, footprint: 0.9, bouncy: 1.4, update: animate(fx) };
+  }
+
+  /* gold crown: n stalks fanning up and back, each ending in a gold teardrop feather */
+  function crownOn(K, fx, crest, o) {
+    const { THREE, V } = K;
+    for (let i = 0; i < o.n; i++) {
+      const k = i - (o.n - 1) / 2, a = Math.abs(k), w = new THREE.Group(); crest.add(w);
+      const h = o.h * (1 - a * 0.22), sx = k * o.spread;
+      const st = tube(K, fx, [V(0, 0, 0), V(sx * 0.3, h * 0.45, -0.03), V(sx * 0.75, h * 0.85, -0.08), V(sx, h, -0.14)], u => o.r * (1 - 0.4 * u), [C.gold2, C.gold], { part: 'head', segs: 12, rad: 6, glow: o.glow });
+      w.add(st.m);
+      feather(K, fx, w, { at: st.curve.getPointAt(1), dir: st.curve.getTangentAt(1), face: V(0, 0, 1), L: o.L * (1 - a * 0.15), W: o.W, flat: 0.35, stops: [C.gold, C.gold, C.body], part: 'head', ow: 1.12, glow: o.glow });
+      fx.sway.push({ o: w, ax: 0.04, ay: 0, az: 0.06, sp: 2.2, ph: i * 1.3 });
+    }
+  }
+
+  /* ---------- 成年: a proud standing phoenix — round head on a teardrop body, gold crown, layered gold-edged folded wings,
+     five broad tail ribbons fanned up behind the shoulders like a display ---------- */
+  function buildAdult(K) {
+    const { THREE, part, V } = K, fx = makeFx(K);
+    const g = new THREE.Group();
+    const body = new THREE.Group(); g.add(body);
+    torsoOn(K, fx, body, 0);
+    feetOn(K, body, 0.17, 0.16, 1.1);
+    const { head, crest, top, eyes, blush, jaw, mouth } = headOn(K, fx, body, { iris: C.iris, crown: { n: 3, h: 0.3, spread: 0.14, r: 0.022, L: 0.2, W: 0.13 } });
+    /* folded wings: a crimson shoulder cap over four layered flight feathers, each tipped gold */
+    const wings = [];
+    for (const s of [-1, 1]) {
+      const w = new THREE.Group(); w.position.set(0.36 * s, 0.8, 0.0); w.userData.s = s; body.add(w);
+      const cap = part(fx.ball, C.body, { part: 'wing' }); cap.scale.set(0.1, 0.17, 0.19); cap.position.set(0.05 * s, -0.04, -0.01); w.add(cap);
+      for (let j = 0; j < 4; j++) {
+        const th = 0.3 + j * 0.26;
+        feather(K, fx, w, { at: V((0.08 - j * 0.01) * s, -0.04 - j * 0.015, 0.04 - j * 0.07), dir: V(0.26 * s, -Math.cos(th), -Math.sin(th)), face: V(s, 0, 0), L: 0.5 - j * 0.02, W: 0.22, flat: 0.25, stops: [C.body, C.body, C.gold], part: 'wing' });
+      }
+      wings.push(w);
+    }
+    /* tail: five broad ribbons sweeping back and arcing up into a fan behind the head and shoulders */
+    const tail = new THREE.Group(); tail.position.set(0, 0.42, -0.36); body.add(tail);
+    const ends = [1.0, 1.25, 1.1];
+    for (let i = 0; i < 5; i++) {
+      const k = i - 2, a = Math.abs(k), h = ends[a];
+      const rb = ribbonOn(K, fx, tail, [V(0, 0, 0), V(k * 0.06, 0.02, -0.28), V(k * 0.18, 0.3 * h, -0.56), V(k * 0.34, 0.72 * h, -0.66), V(k * 0.45, h, -0.56)],
+        { face: V(0, 0.2, 1), wf: t => 0.025 + 0.11 * Math.pow(Math.sin(Math.PI * Math.pow(t, 1.6)), 0.8), th: 0.014, twist: k * 0.15, eyeU: 0.8 });
+      fx.sway.push({ o: rb.grp, ax: 0.03, ay: 0.05, az: 0.04, sp: 1.5, ph: i * 1.7 });
+      if (a === 1) mote(K, fx, tail, { x: rb.tip.x, y: rb.tip.y, z: rb.tip.z, rise: 0.35, size: 0.025, sp: 0.45 + i * 0.05 });
+    }
+    const hand = new THREE.Object3D(); hand.position.set(0.12, -0.3, 0.12); hand.rotation.set(0.2, 0, -0.55); wings[1].add(hand);
+    return { g, body, centerY: 0.56, head, mouth, top, eyes, blush, jaw, crest, wings, tail, hand, lift: 0, hover: false, pitchK: 1, footprint: 1, bouncy: 1, update: animate(fx) };
+  }
+
+  /* ---------- 化形: floating; wings spread into a fan of flame-feathers, five long ribbons cascade below and behind, a burning sun-wheel ---------- */
+  function buildAscend(K) {
+    const { THREE, part, basic, V } = K, fx = makeFx(K);
+    const g = new THREE.Group(); g.scale.setScalar(0.96);
+    const body = new THREE.Group(); g.add(body);
+    torsoOn(K, fx, body, 0.1);
+    for (const s of [-1, 1]) { const ft = part(new THREE.SphereGeometry(0.1, 12, 8), C.feet, { ow: 1.14 }); ft.scale.set(1, 0.45, 1.5); ft.position.set(0.14 * s, 0.12, -0.08); ft.rotation.x = 0.9; body.add(ft); }
+    const { head, crest, top, eyes, blush, jaw, mouth } = headOn(K, fx, body, { scale: 0.96, glow: 0.06, iris: 0xffd84a, crown: { n: 3, h: 0.42, spread: 0.2, r: 0.024, L: 0.26, W: 0.15, glow: 0.2 } });
+    /* small gold flame mark on the brow */
+    feather(K, fx, head, { at: V(0, 0.38, 0.3), dir: V(0, 0.75, -0.66), face: V(0, 0.66, 0.75), L: 0.12, W: 0.06, flat: 0.25, stops: [C.gold, C.glow], basic: true });
+    /* spread wings: a short crimson arm and a fan of five flame-feathers (crimson -> gold -> pale tip) */
+    const wings = [];
+    const fan = [[0.85, 0.82], [0.42, 0.92], [0.0, 0.86], [-0.42, 0.72], [-0.85, 0.56]];
+    for (const s of [-1, 1]) {
+      const w = new THREE.Group(); w.position.set(0.36 * s, 0.82, -0.06); w.userData.s = s; body.add(w);
+      const arm = part(fx.ball, C.body, { part: 'wing' }); arm.scale.set(0.26, 0.13, 0.11); arm.position.set(0.16 * s, 0, 0); arm.rotation.z = 0.25 * s; w.add(arm);
+      fan.forEach(([a, L], j) => feather(K, fx, w, {
+        at: V(0.3 * s, 0.02, -0.02 - j * 0.02), dir: V(Math.cos(a) * s, Math.sin(a), -0.1), face: V(0, 0, 1), L, W: 0.3, flat: 0.28, lean: 0.12, twist: s < 0 ? Math.PI : 0,
+        stops: [C.deep, C.body, C.gold, C.pale], part: 'wing', glow: 0.18, flick: 0.04 }));
+      wings.push(w);
+    }
+    /* tail: five long broad ribbons cascading down and back beneath the body, lifting a little at the eye-spots */
+    const tail = new THREE.Group(); tail.position.set(0, 0.3, -0.34); body.add(tail);
+    for (let i = 0; i < 5; i++) {
+      const k = i - 2;
+      const rb = ribbonOn(K, fx, tail, [V(0, 0, 0), V(k * 0.07, -0.14, -0.22), V(k * 0.18, -0.26, -0.52), V(k * 0.3, -0.24, -0.84), V(k * 0.4, -0.08, -1.06), V(k * 0.46, 0.12, -1.12)],
+        { face: V(0, 1, 0.25), wf: t => 0.025 + 0.13 * Math.pow(Math.sin(Math.PI * Math.pow(t, 1.5)), 0.8), th: 0.014, twist: k * 0.2, eyeU: 0.8, glow: 0.12 });
+      fx.sway.push({ o: rb.grp, ax: 0.04, ay: 0.06, az: 0.04, sp: 1.3, ph: i * 1.1 });
+    }
+    /* sun-wheel behind: faint warm disc, gold rim, eight flame tongues; turns slowly */
+    const halo = new THREE.Group(); halo.position.set(0, 1.05, -0.6); g.add(halo);
+    const discMat = basic(0xffffff, { vertexColors: true, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
+    halo.add(new THREE.Mesh(paint(K, new THREE.CircleGeometry(1.0, 48), [0xfff6d6, C.glow, 0xff8a4c], (i, p) => Math.hypot(p.getX(i), p.getY(i))), discMat));
+    const wheel = new THREE.Group(); halo.add(wheel);
+    wheel.add(new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.03, 8, 72), basic(C.gold)));
+    wheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.012, 6, 64), basic(C.glow, { transparent: true, opacity: 0.7 })));
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2, f = flame(K, fx, 0.09, 0.3, { flat: 0.5, sway: 0.1 });
+      f.position.set(Math.cos(a) * 1.0, Math.sin(a) * 1.0, 0); f.rotation.z = a - Math.PI / 2; wheel.add(f);
+    }
+    /* six sparks rising around it */
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2 + 0.3;
+      mote(K, fx, g, { x: Math.cos(a) * 0.95, y: 0.2 + (i % 3) * 0.15, z: Math.sin(a) * 0.6, rise: 1.6, size: 0.035, sp: 0.25 + (i % 3) * 0.06, drift: 0.08, color: i % 2 ? C.glow : C.pale });
+    }
+    const hand = new THREE.Object3D(); hand.position.set(0.4, 0.06, 0.12); hand.rotation.set(0.2, 0, -0.55); wings[1].add(hand);
+    const update = animate(fx, (now, dt, s, H) => {
+      wheel.rotation.z = now * 0.3;
+      discMat.opacity = (0.18 + 0.06 * Math.sin(now * 2)) * Math.min(1, H);
+    });
+    return { g, body, centerY: 0.56, head, mouth, top, eyes, blush, jaw, crest, wings, tail, hand, lift: 0.36, hover: true, pitchK: 0.9, footprint: 0.85, bouncy: 1, update };
+  }
+
+  LP.phoenix = {
+    label: '赤霞灵凰', name: '小凰', element: '火', tier: 'rare',
+    voice: { pitch: 1450, type: 'sine' },
+    egg: { shell: 0xe45a66, spot: 0xf6c143, glow: 0xffcf4a },   /* crimson lightened ~10%, its gold markings, its sun-gold glow */
+    hatchLine: '啾哩——！浴火出壳，第一眼就看见主人啦！',
+    lines: {
+      head: ['啾哩～', '凤冠别摸歪了哦', '今晚打几局？本凰陪你', '凤鸣一声，球场开张！'],
+      belly: ['咯咯，肚子暖乎乎的', '别戳啦，要冒小火星了', '肚子软软的，像小太阳'],
+      wing: ['扑——看我的金边翅膀！', '展翅，热身完毕！', '翅膀一扇，满场生风'],
+      tail: ['尾羽是凤凰的宝贝，不许拔！', '哼，转一圈晃晕你', '尾巴上的眼睛在看你哦'],
+      pet: ['啾…好舒服', '羽毛被顺得亮亮的', '主人的手暖暖的'],
+      eat: ['好甜！凤凰也爱吃灵果', '嗝～冒了朵小火花', '吃饱了才能浴火嘛'],
+      catch: ['接住啦！凤凰点头！', '这球，本凰拿下了', '再来一个！'],
+      win: ['凤舞九天，主人最强！', '连胜继续，火力全开！'],
+      night: ['Zzz…（尾羽一闪一闪）']
+    },
+    stageNotes: {
+      baby: '圆滚滚的粉红绒毛雏凰，头顶翘着一根卷卷的金冠羽，小肉翅，短尾簇尖亮着一点小火光。',
+      adult: '圆脑袋连着水滴形身体、挺胸站立的凤凰：头戴三根金冠羽，收拢的翅膀层层叠着金边飞羽，五条宽宽的赤金尾羽向后再高高扬起，在肩后展成带眼斑的尾屏。',
+      ascend: '离地浴火悬浮：翅膀张成燃烧的火焰羽扇，五条带眼斑的赤金长尾羽在身下向后流泻，额心金色火印，身后一轮缓缓旋转的烈日火轮。'
+    },
+    build(K, stage) { return stage === 'baby' ? buildBaby(K) : stage === 'adult' ? buildAdult(K) : buildAscend(K); }
+  };
+})();

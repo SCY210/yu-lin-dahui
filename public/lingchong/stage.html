@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>灵宠</title>
+<style>
+/* 灵宠舞台 (docs/PETS.md): embedded by app/pet-home.tsx. State comes from the app by postMessage; the page keeps no records. */
+:root{--bg:#e8ece5;--ink:#1c2422;--mute:#56635d;--jade:#2c7a6b;--seal:#b3372a;--card:#f6f7f3;--line:#c7d0c6;--sky1:#f4f6f0;--sky2:#dbe3d9;--hill1:#c6d0c4;--hill2:#a8b6aa;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#11171a;--ink:#e3e9e4;--mute:#9aa8a1;--jade:#6cc2ae;--seal:#e0705c;--card:#192125;--line:#2c373b;--sky1:#18232b;--sky2:#0f161b;--hill1:#1e2a2f;--hill2:#27363b;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#11171a;--ink:#e3e9e4;--mute:#9aa8a1;--jade:#6cc2ae;--seal:#e0705c;--card:#192125;--line:#2c373b;--sky1:#18232b;--sky2:#0f161b;--hill1:#1e2a2f;--hill2:#27363b;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;overflow:hidden}
+.bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--jade),#e7b84a);border-radius:6px;transition:width .4s}
+.stage{position:relative;height:calc(100vh - 86px);min-height:260px;border-radius:18px;overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2));border:1px solid var(--line);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.hills{position:absolute;inset:auto 0 0 0;width:100%;height:62%;pointer-events:none}
+.hills .h1{fill:var(--hill1)}.hills .h2{fill:var(--hill2)}
+.sun{position:absolute;top:22px;right:26px;width:38px;height:38px;border-radius:50%;background:var(--seal);opacity:.7;pointer-events:none}
+#c{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab;display:block}
+.fx{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.p{position:absolute;transform:translate(-50%,-50%);animation:rise 1.3s ease-out forwards;font-weight:600}
+.p.heart{color:#e0566a;font-size:22px}.p.spark{color:#e7b84a;font-size:20px}.p.z{color:var(--mute);font:400 22px "ZCOOL XiaoWei",serif;animation-duration:2.2s}
+@keyframes rise{from{opacity:0;margin-top:0}15%{opacity:1}to{opacity:0;margin-top:-70px;margin-left:var(--dx,0px)}}
+.bubble{position:absolute;left:0;top:0;transform:translate(-50%,-100%);background:var(--card);color:var(--ink);border:1.5px solid var(--ink);border-radius:14px;padding:5px 12px;font-size:15px;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none}
+.bubble.on{opacity:1}
+.bubble::after{content:"";position:absolute;left:50%;bottom:-7px;width:10px;height:10px;background:var(--card);border-right:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink);transform:translateX(-50%) rotate(45deg)}
+.hint{position:absolute;left:12px;bottom:10px;right:12px;margin:0;font-size:13px;color:var(--mute);text-align:center;pointer-events:none}
+.loading{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:var(--mute);font-size:15px;pointer-events:none;padding:20px;text-align:center}
+.tray{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;margin:8px 0 0}
+.item{display:flex;align-items:center;gap:10px;min-height:64px;padding:8px 12px;border-radius:16px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;text-align:left;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.item svg{width:40px;height:40px;flex:none}
+.item span{display:block;font-weight:600;line-height:1.25}
+.item small{display:block;font-size:13px;color:var(--mute);font-weight:400}
+.item:disabled{opacity:.5;cursor:not-allowed}
+.item.snd{min-width:64px;justify-content:center;text-align:center;font-size:14px;cursor:pointer;touch-action:manipulation}
+.item:focus-visible{outline:3px solid var(--jade);outline-offset:2px}
+@media(max-width:420px){.item{min-height:56px;padding:6px 8px;gap:6px}.item svg{width:32px;height:32px}.item small{display:none}}
+@media (prefers-reduced-motion:reduce){.p{animation-duration:.8s}.bar i{transition:none}}
+</style>
+</head>
+<body>
+  <section class="stage" id="stage" aria-label="灵宠舞台">
+    <div class="sun" aria-hidden="true"></div>
+    <svg class="hills" viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true">
+      <path class="h1" d="M0 120 L40 90 L80 108 L130 60 L175 100 L210 82 L260 112 L300 70 L350 104 L400 86 L400 200 L0 200Z"/>
+      <path class="h2" d="M0 150 L50 126 L95 140 L150 112 L200 138 L250 120 L310 146 L360 124 L400 138 L400 200 L0 200Z"/>
+    </svg>
+    <canvas id="c"></canvas>
+    <div class="fx" id="fx"></div>
+    <div class="bubble" id="bubble"></div>
+    <p class="loading" id="loading">灵宠孵化中…</p>
+    <p class="hint" id="hint">点头 · 戳肚子 · 长按抚摸 · 左右拖空白处转身</p>
+  </section>
+  <div class="tray">
+    <button class="item" id="fruitBtn" type="button" aria-label="灵果，按住拖到灵宠嘴边喂它">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 9c-2-4-7-5-9-3 3 0 6 2 9 3z" fill="#5f9a5a" stroke="#1c2422" stroke-width="1.5"/><circle cx="20" cy="23" r="12" fill="#f4a0a2" stroke="#1c2422" stroke-width="1.8"/><path d="M20 11c-2 5-2 18 0 24" fill="none" stroke="#d9707a" stroke-width="1.5"/><circle cx="15" cy="18" r="2.5" fill="#fff" opacity=".7"/></svg>
+      <div><span>灵果 <b id="fruitN">3</b></span><small>按住拖到它嘴边</small></div>
+    </button>
+    <button class="item" id="shuttleBtn" type="button" aria-label="羽毛球，往上滑抛出">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M13 6 L27 6 L23 26 L17 26Z" fill="#fff" stroke="#1c2422" stroke-width="1.6"/><path d="M15 12h10M16 18h8" stroke="#2c7a6b" stroke-width="1.6"/><path d="M15 27a5 5 0 0 0 10 0z" fill="#efe6d2" stroke="#1c2422" stroke-width="1.6"/></svg>
+      <div><span>羽毛球 <b id="throwN">0/8</b></span><small>往上滑抛出去</small></div>
+    </button>
+    <button class="item snd" id="soundBtn" type="button" aria-pressed="true">音效 开</button>
+  </div>
+<script src="three.min.js"></script>
+<script src="kit.js"></script>
+<script src="pets/qing.js"></script>
+<script src="pets/fire.js"></script>
+<script src="pets/water.js"></script>
+<script src="pets/axolotl.js"></script>
+<script src="pets/dragon.js"></script>
+<script src="pets/phoenix.js"></script>
+<script src="pets/qilin.js"></script>
+<script src="pets/duck.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const stageEl = $('stage'), canvas = $('c'), fxEl = $('fx'), bubble = $('bubble'), loading = $('loading');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('lingchong:' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('lingchong:' + k, JSON.stringify(v)); } catch (e) {} }
+};
+const todayKey = (() => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); })();
+const FRUIT_MAX = 3, THROW_MAX = 8, PET_CAP = 20, TAP_CAP = 10;
+const PETS = window.LingPets || {};
+const STAGE_LABELS = { egg: '灵蛋', baby: '幼崽', adult: '成年', ascend: '化形' };
+const HATCH_FULL = 6, WARM_GAIN = 0.5;
+const eggOf = p => Object.assign({ shell: 0xeef3ea, spot: 0x58b0a1, glow: 0x9fe8d6 }, (p && p.egg) || {});
+const EGG_NOTE = '还没破壳的灵蛋，蛋壳带着这只灵宠的颜色和斑纹。孵化进度越高，蛋越亮，裂纹越多，满了就破壳成幼崽。';
+const EGG_LINES = { tap: ['咚咚…', '里面好像动了一下', '蛋壳暖暖的'], warm: ['暖暖的…', '里面在动！', '快出来了吗？'] };
+const BASE_LINES = {
+  head: ['啾！', '再摸一下嘛', '今晚打几局？', '啾啾～'],
+  belly: ['哈哈好痒', '咯咯咯别戳啦', '肚子是软的！'],
+  wing: ['扑扑！', '我在热身呢', '翅膀借你扇扇风'],
+  tail: ['别拽我尾巴！', '哼，转过来瞪你'],
+  pet: ['好舒服…', '主人最好了', '再摸摸这里'],
+  eat: ['好甜！', '嗝～', '灵果最好吃了'],
+  catch: ['接住啦！', '我也会接杀球！', '再来一个！'],
+  miss: ['够不着…', '头好晕', '飞太远啦'],
+  win: ['主人好厉害！', '连胜继续！', '今天谁都打不过你'],
+  lose: ['下局一定赢', '我陪你练', '输球也没关系'],
+  loseTap: ['被你摸摸好多了', '嗯…打起精神'],
+  event: ['今晚有活动！', '球拍我拿好了', '快去接龙！'],
+  night: ['Zzz…'], wake: ['唔…再睡五分钟', '天还没亮呢…'],
+  noFruit: ['那是…灵果？'], drop: ['不给我吃吗？'], tired: ['今天玩累啦，明天再来']
+};
+const pick = a => a[Math.floor(Math.random() * a.length)];
+let LINES = BASE_LINES;
+
+/* ---------- state from the app ----------
+   The app sends {type:'lc:state', pet, warmedToday, theme}; pet is null for an empty nest. Care is batched and sent back
+   as {type:'lc:care'}; the server clamps it to the daily limits (lib/domain/pet-catalog.ts petCareRules). */
+const CARE_MAX = { tap: 10, stroke: 20, fruit: 3, catch: 8 };
+const toParent = msg => { try { parent.postMessage(msg, location.origin); } catch (e) {} };
+let cur = null, warmedToday = false, growPending = false, pending = { tap: 0, stroke: 0, fruit: 0, catch: 0 }, flushTimer = 0;
+const st = {
+  mood: 'normal',
+  get pet() { return cur ? cur.kind : null; },
+  get stage() { return cur ? cur.stage : 'egg'; },
+  get hatch() { return cur ? cur.hatch : 0; }
+};
+const used = k => (cur && cur.care ? cur.care[k] || 0 : 0) + pending[k];
+let day = store.get('day', null);
+if (!day || day.d !== todayKey) day = { d: todayKey, throws: 0 };
+function flush() {
+  clearTimeout(flushTimer); flushTimer = 0;
+  if (!cur || !Object.values(pending).some(Boolean)) return;
+  toParent(Object.assign({ type: 'lc:care', petId: cur.id }, pending));
+  Object.keys(pending).forEach(k => { cur.care[k] = (cur.care[k] || 0) + pending[k]; pending[k] = 0; });
+}
+addEventListener('pagehide', flush);
+document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+function addAff(n, kind) {
+  if (!cur || cur.stage === 'egg' || !kind || used(kind) >= CARE_MAX[kind]) return;
+  pending[kind]++; clearTimeout(flushTimer); flushTimer = setTimeout(flush, 4000);
+}
+function ui() {
+  const fruitLeft = Math.max(0, CARE_MAX.fruit - used('fruit'));
+  $('fruitN').textContent = fruitLeft;
+  $('throwN').textContent = day.throws + '/' + THROW_MAX;
+  $('fruitBtn').disabled = fruitLeft <= 0;
+  $('hint').textContent = !cur ? '孵化巢空着' : cur.stage === 'egg' ? (cur.inNest ? '点蛋会晃 · 每天第一次长按捂蛋算半局' : '先放进孵化巢才会孵') : '点头 · 戳肚子 · 长按抚摸 · 左右拖空白处转身';
+}
+function saveDay() { store.set('day', day); ui(); }
+/* ---------- sound ---------- */
+let ac = null, soundOn = store.get('sound', true);
+function audioInit() { if (ac || !soundOn) return; try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; } }
+function chirp(n, k) {
+  if (!ac || !soundOn) return;
+  try {
+    if (ac.state === 'suspended') ac.resume();
+    const v = (PETS[st.pet] && PETS[st.pet].voice) || { pitch: 1900, type: 'sine' };
+    const base = v.pitch * (B ? B.pitchK || 1 : 1) * (k || 1), t = ac.currentTime;
+    for (let i = 0; i < (n || 2); i++) {
+      const o = ac.createOscillator(), g = ac.createGain(), s = t + i * 0.11;
+      o.type = v.type || 'sine'; o.frequency.setValueAtTime(base, s); o.frequency.exponentialRampToValueAtTime(base * 1.45, s + 0.07);
+      g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(0.1, s + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.09);
+      o.connect(g); g.connect(ac.destination); o.start(s); o.stop(s + 0.1);
+    }
+  } catch (e) {}
+}
+
+/* ---------- controls ---------- */
+let B = null, celebrateGrow = () => {};
+/* owner state is computed, never picked: in the real app it comes from the club's records
+   (won just now, losing streak, event today). The prototype can only know the time of day. */
+function computeMood() { const h = new Date().getHours(); return h < 6 ? 'night' : 'normal'; }
+st.mood = computeMood();
+setInterval(() => { st.mood = computeMood(); }, 60000);
+if (!window.THREE) { loading.textContent = '3D 库没有加载出来，请检查网络后刷新。'; }
+else if (!Object.keys(PETS).length) { loading.textContent = '灵宠文件没有加载出来，请刷新。'; }
+else main();
+function main() {
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); }
+catch (e) { loading.textContent = '这台设备不支持 3D 显示，灵宠的成长和照顾不受影响。'; toParent({ type: 'lc:nowebgl' }); return; }
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 60);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x6f7f86, 0.5));
+const sun = new THREE.DirectionalLight(0xffffff, 0.62); sun.position.set(3, 6, 5); scene.add(sun);
+
+const K = LingPetKit(THREE);
+const { INK, outlineMat, noRay, toon, part, basic, shade, vgrad, mix, plume, V } = K;
+
+/* ---------- platform ---------- */
+const R_PLAT = 1.7, R_REACH = 1.5;
+const ground = part(new THREE.CylinderGeometry(R_PLAT, R_PLAT + 0.1, 0.16, 56), 0xd3d9d0, { ow: 1.02 });
+ground.position.y = -0.08; scene.add(ground);
+const deco = [];
+[[0.7, 0.13], [2.3, 0.1], [3.9, 0.16], [5.2, 0.09]].forEach(([a, r]) => {
+  const rock = part(new THREE.DodecahedronGeometry(r), 0xa9b3ab, { ow: 1.1 });
+  rock.position.set(Math.sin(a) * 1.42, r * 0.5, Math.cos(a) * 1.42 - 0.2); rock.rotation.set(a, a * 2, 0); scene.add(rock); deco.push(rock);
+});
+[[1.4, 0], [4.6, 1]].forEach(([a]) => {
+  for (let i = 0; i < 3; i++) {
+    const g = part(new THREE.ConeGeometry(0.035, 0.22 + i * 0.05, 6), 0x5f9a5a, { ow: 1.15 });
+    g.position.set(Math.sin(a) * 1.5 + (i - 1) * 0.06, 0.11 + i * 0.025, Math.cos(a) * 1.5); g.rotation.z = (i - 1) * 0.3; scene.add(g);
+  }
+});
+const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.62, 32), basic(INK, { transparent: true, opacity: 0.16, depthWrite: false }));
+shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.004; scene.add(shadow);
+
+function applyTheme() {
+  const t = document.documentElement.getAttribute('data-theme');
+  const dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+  ground.material.color.set(dark ? 0x34403f : 0xd3d9d0);
+  deco.forEach(r => r.material.color.set(dark ? 0x56625f : 0xa9b3ab));
+  shadow.material.opacity = dark ? 0.35 : 0.16;
+}
+applyTheme();
+new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+
+/* ---------- the pet, built from primitives by its own file in pets/ ---------- */
+const root = new THREE.Group(); scene.add(root);
+function disposeTree(o) { o.traverse(n => { if (n.isMesh) { n.geometry.dispose(); if (n.material !== outlineMat) n.material.dispose(); } }); }
+function makeRacket() {
+  const racket = new THREE.Group();
+  const handle = part(new THREE.CylinderGeometry(0.022, 0.022, 0.42, 8), 0x8a5a3c, { ow: 1.25 }); handle.position.y = -0.2;
+  const rim = part(new THREE.TorusGeometry(0.15, 0.018, 8, 28), 0x2c7a6b, { ow: 1.2 }); rim.position.y = 0.15; rim.scale.y = 1.25;
+  const strings = new THREE.Mesh(new THREE.CircleGeometry(0.15, 24), basic(0xffffff, { transparent: true, opacity: 0.45, side: THREE.DoubleSide })); strings.position.y = 0.15; strings.scale.y = 1.25;
+  racket.add(handle, rim, strings); return racket;
+}
+/* ---------- the egg: same for every pet, coloured by pet.egg ---------- */
+const EGG_H = 1.05;
+const eggR = t => Math.max(0.001, Math.sin(t * Math.PI) * 0.44 * (1.1 - 0.28 * t)), eggY = t => (1 - Math.cos(t * Math.PI)) / 2 * EGG_H;
+const eggPoints = (t0, t1, n) => { const pts = []; for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * i / n; pts.push(new THREE.Vector2(eggR(t), eggY(t))); } return pts; };
+function buildEgg(pet) {
+  const E = eggOf(pet);
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const nest = part(new THREE.TorusGeometry(0.46, 0.13, 10, 32), 0xc49a5e, { ow: 1.05 }); nest.rotation.x = Math.PI / 2; nest.scale.set(1, 1, 0.75); nest.position.y = 0.1; g.add(nest);
+  for (let i = 0; i < 10; i++) {
+    const a = i / 10 * Math.PI * 2, holder = new THREE.Group(); holder.position.set(Math.cos(a) * 0.48, 0.16 + (i % 3) * 0.02, Math.sin(a) * 0.48); holder.rotation.y = -a + (i % 2 ? 0.5 : -0.4); g.add(holder);
+    const st2 = part(new THREE.CylinderGeometry(0.016, 0.016, 0.34, 5), i % 2 ? 0xdcbc80 : 0xa47c48, { ow: 1.35 }); st2.rotation.x = Math.PI / 2; st2.rotation.y = 0.15; holder.add(st2);
+  }
+  const glowRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.95, 48), basic(E.glow, { transparent: true, opacity: 0, depthWrite: false })); glowRing.rotation.x = -Math.PI / 2; glowRing.position.y = 0.012; g.add(glowRing);
+  const head = new THREE.Group(); head.position.y = 0.06; body.add(head);
+  const geo = vgrad(new THREE.LatheGeometry(eggPoints(0, 1, 30), 40), E.shell, mix(E.shell, E.glow, 0.4), 0, EGG_H); geo.translate(0, -EGG_H / 2, 0);
+  const shell = part(geo, 0xffffff, { part: 'head', ow: 1.05, mat: { vertexColors: true, emissive: new THREE.Color(E.glow), emissiveIntensity: 0 } }); shell.position.y = EGG_H / 2; head.add(shell);
+  [[0.3, 0.35, 0], [1.4, 0.55, 1], [2.5, 0.3, 2], [3.3, 0.68, 0], [4.4, 0.45, 1], [5.4, 0.6, 2], [0.9, 0.8, 1], [2.0, 0.84, 0], [5.9, 0.26, 1], [3.9, 0.2, 2]].forEach(([a, t, k]) => {
+    const r = eggR(t) * 0.995, y = eggY(t), sp = new THREE.Mesh(new THREE.SphereGeometry(0.045 + k * 0.022, 12, 8), toon(E.spot));
+    sp.position.set(Math.sin(a) * r, y, Math.cos(a) * r); sp.lookAt(Math.sin(a) * r * 3, y, Math.cos(a) * r * 3); sp.scale.z = 0.3; sp.userData.part = 'head'; head.add(sp);
+  });
+  /* cracks: seeded random walks over the shell, branching and tapering, revealed segment by segment */
+  let seed = 7; for (const ch of String(st.pet)) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const rnd = () => { seed = (seed + 0x6D2B79F5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const onShell = (a, t) => { const r = eggR(t) * 1.012; return new THREE.Vector3(Math.sin(a) * r, eggY(t), Math.cos(a) * r); };
+  const crackMat = basic(INK), segs = [];
+  function walk(a, t, dir, steps, w0, order) {
+    let heading = dir, prev = onShell(a, t);
+    for (let k = 0; k < steps; k++) {
+      heading += (rnd() - 0.5) * 1.3;
+      const len = 0.05 + rnd() * 0.07;
+      a += Math.cos(heading) * len / Math.max(0.15, eggR(t)); t = Math.min(0.9, Math.max(0.22, t + Math.sin(heading) * len * 0.55));
+      const q = onShell(a, t), w = w0 * (1 - k / steps * 0.7);
+      const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(prev, q), 1, w, 4), crackMat);
+      m.visible = false; head.add(m); segs.push({ m, order: order + k * 0.9 });
+      if (k > 1 && k < steps - 2 && rnd() < 0.28) walk(a, t, heading + (rnd() < 0.5 ? 1.1 : -1.1), 3 + Math.floor(rnd() * 3), w * 0.75, order + k * 0.9 + 0.5);
+      prev = q;
+    }
+  }
+  walk(-0.25 + rnd() * 0.2, 0.6, 0.1, 9, 0.014, 0);
+  walk(0.5 + rnd() * 0.3, 0.45, Math.PI - 0.3, 7, 0.012, 3);
+  walk(-0.9 - rnd() * 0.3, 0.72, -0.4, 7, 0.011, 6);
+  const maxOrder = Math.max(...segs.map(x => x.order)) || 1;
+  const mouth = new THREE.Object3D(); mouth.position.set(0, 0.55, 0.48); head.add(mouth);
+  const top = new THREE.Object3D(); top.position.set(0, EGG_H + 0.22, 0); head.add(top);
+  const jaw = new THREE.Group(); head.add(jaw);
+  const hand = new THREE.Object3D(); hand.position.set(0.5, 0.4, 0.2); head.add(hand);
+  if (!pet) head.visible = false; /* empty nest */
+  let prog = 0;
+  const setProgress = v => { prog = v; const shown = v < 0.3 ? -1 : (v - 0.3) / 0.62 * maxOrder; segs.forEach(x => { x.m.visible = x.order <= shown; }); };
+  const update = now => { const pulse = 0.5 + 0.5 * Math.sin(now * (2 + prog * 5)); shell.material.emissiveIntensity = prog * 0.4 * (0.5 + pulse * 0.5); glowRing.material.opacity = prog * 0.5 * (0.6 + pulse * 0.4); };
+  return { g, body, centerY: 0.02, head, mouth, top, eyes: [], blush: [], jaw, wings: [], tail: null, crest: null, hand, lift: 0, hover: false, pitchK: 0.6, footprint: 0.8, lookK: 0.12, bouncy: 0.45, egg: true, colors: E, update, setProgress };
+}
+function buildPet() {
+  if (B) { root.remove(B.g); disposeTree(B.g); }
+  const pet = cur ? PETS[cur.kind] : null;
+  LINES = Object.assign({}, BASE_LINES, (pet && pet.lines) || {});
+  const stg = st.stage;
+  B = !pet ? buildEgg(null) : stg === 'egg' ? buildEgg(pet) : pet.build(K, stg);
+  B.empty = !pet;
+  if (B.setProgress) B.setProgress(st.hatch / HATCH_FULL);
+  B.racket = makeRacket(); B.racket.visible = false; (B.hand || B.head).add(B.racket);
+  B.stars = new THREE.Group(); B.stars.position.copy(B.top.position).y -= 0.04; B.stars.visible = false; B.top.parent.add(B.stars);
+  for (let i = 0; i < 3; i++) B.stars.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.06), basic(0xf5c542)));
+  root.add(B.g);
+}
+buildPet();
+
+/* ---------- animation state ---------- */
+const A = { act: null, t0: 0, dur: 0, pet: false, petT: 0, yaw: 0, userYaw: 0, lastTouch: -9, pos: new THREE.Vector3(),
+  look: new THREE.Vector2(), lookCur: new THREE.Vector2(), lookAt: -9, blinkAt: 1, blinkT: -9, wakeUntil: 0, idleAt: 6, idleKind: null, idleT0: 0, fxAt: 0 };
+const clock = () => performance.now() / 1000;
+function play(name, dur) { A.act = name; A.t0 = clock(); A.dur = dur; }
+const sleeping = now => !!cur && st.mood === 'night' && !B.egg && now > A.wakeUntil && !shot && !fruit;
+const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+const beakWorld = out => B.mouth.getWorldPosition(out || tmp);
+function toScreen(v) { const p = v.clone().project(camera); return { x: (p.x + 1) / 2 * stageEl.clientWidth, y: (1 - p.y) / 2 * stageEl.clientHeight, ndc: p }; }
+const headTop = () => toScreen(B.top.getWorldPosition(tmp2));
+
+/* overlays */
+let bubbleUntil = 0;
+function say(t) { bubble.textContent = t; bubble.classList.add('on'); bubbleUntil = clock() + 2.4; }
+function particle(txt, cls, spread) {
+  const p = headTop(), el = document.createElement('span');
+  el.className = 'p ' + cls; el.textContent = txt;
+  el.style.left = (p.x + (Math.random() - 0.5) * (spread || 40)) + 'px'; el.style.top = (p.y + 10) + 'px';
+  el.style.setProperty('--dx', ((Math.random() - 0.5) * 40) + 'px');
+  fxEl.appendChild(el); el.addEventListener('animationend', () => el.remove());
+}
+function burst(txt, cls, n) { const k = reduce ? 1 : n; for (let i = 0; i < k; i++) setTimeout(() => particle(txt, cls, 90), i * 90); }
+
+/* ---------- interactions on the bird ---------- */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function toNdc(x, y) { const r = canvas.getBoundingClientRect(); ndc.set((x - r.left) / r.width * 2 - 1, -((y - r.top) / r.height) * 2 + 1); return ndc; }
+function hitPart(e) {
+  toNdc(e.clientX, e.clientY); ray.setFromCamera(ndc, camera);
+  for (const h of ray.intersectObject(B.g, true)) { let o = h.object; while (o && !o.userData.part) o = o.parent; if (o) return o.userData.part; }
+  return null;
+}
+function setLook(x, y) { toNdc(x, y); A.look.copy(ndc); A.lookAt = clock(); }
+function wake() { A.wakeUntil = clock() + 4.5; play('wake', 1.2); say(pick(LINES.wake)); chirp(1, 0.7); }
+function tap(p) {
+  const now = clock();
+  if (shot || A.hatching || B.empty) return;
+  if (B.egg) { if (p) { play('wobble', 0.9); say(pick(EGG_LINES.tap)); chirp(1, 0.9); } return; }
+  if (sleeping(now)) { if (p) wake(); return; }
+  if (!p) return;
+  if (p === 'head') { play('hop', 0.6); say(pick(st.mood === 'lose' ? LINES.loseTap : LINES.head)); chirp(2); addAff(1, 'tap'); }
+  else if (p === 'belly') { play('roll', 0.95); say(pick(LINES.belly)); chirp(3, 1.1); addAff(1, 'tap'); }
+  else if (p === 'wing') { play('flap', 0.8); say(pick(LINES.wing)); chirp(1); }
+  else if (p === 'tail') { play('spin', 0.85); say(pick(LINES.tail)); chirp(2, 0.8); }
+}
+let drag = null;
+canvas.addEventListener('pointerdown', e => {
+  audioInit();
+  const p = hitPart(e);
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, t: performance.now(), part: p, moved: false, timer: 0 };
+  setLook(e.clientX, e.clientY); A.lastTouch = clock();
+  if (p && !shot && !A.hatching && !B.empty) drag.timer = setTimeout(() => { if (drag && !drag.moved) { if (sleeping(clock())) { wake(); drag.part = null; } else { A.pet = true; A.petT = clock(); A.warmN = 0; say(pick(B.egg ? EGG_LINES.warm : LINES.pet)); chirp(1, 0.9); } } }, 380);
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+});
+canvas.addEventListener('pointermove', e => {
+  setLook(e.clientX, e.clientY);
+  if (!drag || e.pointerId !== drag.id) return;
+  if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 10) { drag.moved = true; clearTimeout(drag.timer); }
+  if (drag.moved && !A.pet) { A.userYaw += (e.clientX - drag.lastX) * 0.012; A.lastTouch = clock(); }
+  drag.lastX = e.clientX;
+});
+function endDrag(e, cancelled) {
+  if (!drag || e.pointerId !== drag.id) return;
+  clearTimeout(drag.timer);
+  if (A.pet) A.pet = false;
+  else if (!cancelled && !drag.moved && performance.now() - drag.t < 380) tap(drag.part);
+  A.lastTouch = clock(); drag = null;
+}
+canvas.addEventListener('pointerup', e => endDrag(e, false));
+canvas.addEventListener('pointercancel', e => endDrag(e, true));
+canvas.addEventListener('pointerleave', () => { if (!drag) A.lookAt = -9; });
+
+/* ---------- fruit ---------- */
+let fruit = null;
+function makePeach() {
+  const g = new THREE.Group();
+  const p = part(new THREE.SphereGeometry(0.14, 18, 14), 0xf4a0a2, { ow: 1.1 }); p.scale.set(1, 1.08, 1); g.add(p);
+  const leafGeo = new THREE.SphereGeometry(0.06, 10, 8);
+  const leaf = part(leafGeo, 0x5f9a5a, { ow: 1.15 }); leaf.scale.set(1.4, 0.35, 0.7); leaf.position.set(0.06, 0.15, 0); leaf.rotation.z = 0.5; g.add(leaf);
+  return g;
+}
+const plane = new THREE.Plane();
+function moveFruit(x, y) {
+  toNdc(x, y - 56); ray.setFromCamera(ndc, camera);
+  camera.getWorldDirection(tmp2);
+  plane.setFromNormalAndCoplanarPoint(tmp2.negate(), beakWorld(new THREE.Vector3()));
+  const hit = new THREE.Vector3();
+  if (ray.ray.intersectPlane(plane, hit)) { hit.y = Math.max(0.15, hit.y); fruit.mesh.position.copy(hit); }
+  const s = toScreen(fruit.mesh.position); A.look.set(s.ndc.x, s.ndc.y); A.lookAt = clock();
+}
+const fruitBtn = $('fruitBtn');
+fruitBtn.addEventListener('pointerdown', e => {
+  if (B.egg) { say(B.empty ? '先领一颗灵蛋吧' : '蛋还不会吃东西'); return; }
+  if (used('fruit') >= CARE_MAX.fruit || fruit || shot) return;
+  audioInit(); e.preventDefault();
+  try { fruitBtn.setPointerCapture(e.pointerId); } catch (err) {}
+  if (st.mood === 'night') { A.wakeUntil = clock() + 6; }
+  fruit = { mesh: makePeach(), id: e.pointerId, state: 'held', t0: 0, vel: new THREE.Vector3() };
+  scene.add(fruit.mesh); moveFruit(e.clientX, e.clientY); say(pick(LINES.noFruit));
+});
+fruitBtn.addEventListener('pointermove', e => { if (fruit && fruit.state === 'held' && e.pointerId === fruit.id) moveFruit(e.clientX, e.clientY); });
+function releaseFruit(e, cancelled) {
+  if (!fruit || fruit.state !== 'held' || e.pointerId !== fruit.id) return;
+  const d = fruit.mesh.position.distanceTo(beakWorld());
+  if (!cancelled && d < 0.75) {
+    fruit.state = 'eat'; fruit.t0 = clock(); addAff(5, 'fruit'); ui();
+    play('eat', 1.3); chirp(2, 1.15); burst('♥', 'heart', 3);
+    setTimeout(() => say(pick(LINES.eat)), 1150);
+  } else { fruit.state = 'drop'; fruit.t0 = clock(); say(pick(LINES.drop)); }
+}
+fruitBtn.addEventListener('pointerup', e => releaseFruit(e, false));
+fruitBtn.addEventListener('pointercancel', e => releaseFruit(e, true));
+fruitBtn.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && used('fruit') < CARE_MAX.fruit && !fruit && !shot && !B.egg) {
+    e.preventDefault(); audioInit();
+    fruit = { mesh: makePeach(), state: 'eat', t0: clock(), vel: new THREE.Vector3() };
+    fruit.mesh.position.copy(beakWorld()).add(new THREE.Vector3(0, 0.3, 0.4)); scene.add(fruit.mesh);
+    addAff(5, 'fruit'); ui(); play('eat', 1.3); chirp(2, 1.15); burst('♥', 'heart', 3); setTimeout(() => say(pick(LINES.eat)), 1150);
+  }
+});
+
+/* ---------- shuttlecock ---------- */
+let shot = null;
+const G = -7, DRAG = 0.9, SPEED = 2.6, UP = new THREE.Vector3(0, 1, 0);
+function makeShuttle() {
+  const g = new THREE.Group();
+  const cork = part(new THREE.SphereGeometry(0.06, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0xf0e8d6, { ow: 1.15 }); g.add(cork);
+  const skirtGeo = new THREE.ConeGeometry(0.12, 0.2, 16, 1, true); skirtGeo.translate(0, -0.1, 0);
+  g.add(new THREE.Mesh(skirtGeo, toon(0xffffff, { side: THREE.DoubleSide })));
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.008, 6, 20), basic(0x2c7a6b)); band.rotation.x = Math.PI / 2; band.position.y = -0.08; g.add(band);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.006, 6, 24), basic(INK)); rim.rotation.x = Math.PI / 2; rim.position.y = -0.2; g.add(rim);
+  g.scale.setScalar(1.3); return g;
+}
+function predict(pos, vel, catchY) {
+  const p = pos.clone(), v = vel.clone(), dt = 1 / 120;
+  for (let t = 0; t < 4; t += dt) {
+    v.y += G * dt; v.multiplyScalar(1 - DRAG * dt); p.addScaledVector(v, dt);
+    if (v.y < 0 && p.y <= catchY) return { x: p.x, z: p.z, t };
+  }
+  return { x: p.x, z: p.z, t: 4 };
+}
+function throwShuttle(dx, dy, ms) {
+  if (B.egg) { say(B.empty ? '先领一颗灵蛋吧' : '蛋可接不住球'); return; }
+  if (shot || fruit) return;
+  if (day.throws >= THROW_MAX) { say(pick(LINES.tired)); return; }
+  const now = clock();
+  if (st.mood === 'night') A.wakeUntil = now + 8;
+  const power = Math.max(0.4, Math.min(2.6, dy / ms));
+  const ang = Math.max(-0.65, Math.min(0.65, Math.atan2(dx, Math.max(dy, 1))));
+  const fwd = 3.0 + power * 1.25;
+  const pos = new THREE.Vector3(0, 0.5, 3.0), vel = new THREE.Vector3(Math.sin(ang) * fwd, 3.8 + power * 0.5, -Math.cos(ang) * fwd);
+  const land = predict(pos, vel, beakWorld().y), r = Math.hypot(land.x, land.z);
+  const reach = r <= R_REACH && Math.hypot(land.x - A.pos.x, land.z - A.pos.z) / SPEED + 0.15 <= land.t + 0.08;
+  const mesh = makeShuttle(); mesh.position.copy(pos); scene.add(mesh);
+  shot = { mesh, pos, vel, t: 0, land, reach, state: 'fly', jumped: false, t1: 0 };
+  day.throws++; saveDay(); chirp(1, 1.2);
+  if (A.act === 'sleep') A.act = null;
+}
+const shuttleBtn = $('shuttleBtn');
+let sw = null;
+shuttleBtn.addEventListener('pointerdown', e => { audioInit(); e.preventDefault(); sw = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; try { shuttleBtn.setPointerCapture(e.pointerId); } catch (err) {} });
+shuttleBtn.addEventListener('pointerup', e => {
+  if (!sw || e.pointerId !== sw.id) return;
+  let dx = e.clientX - sw.x, dy = sw.y - e.clientY, ms = Math.max(60, performance.now() - sw.t);
+  if (dy < 25) { dx = (Math.random() - 0.5) * 120; dy = 150; ms = 160; }
+  sw = null; throwShuttle(dx, dy, ms);
+});
+shuttleBtn.addEventListener('pointercancel', () => { sw = null; });
+shuttleBtn.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); audioInit(); throwShuttle((Math.random() - 0.5) * 120, 150, 160); } });
+
+function walkTo(x, z, dt, speed) {
+  const dx = x - A.pos.x, dz = z - A.pos.z, d = Math.hypot(dx, dz);
+  if (d < 0.02) return 0;
+  const step = Math.min(d, speed * dt); A.pos.x += dx / d * step; A.pos.z += dz / d * step;
+  A.walkYaw = Math.atan2(dx, dz); A.walking = true;
+  return d - step;
+}
+function updateShot(now, dt) {
+  const s = shot; s.t += dt;
+  if (s.state === 'fly') {
+    s.vel.y += G * dt; s.vel.multiplyScalar(1 - DRAG * dt); s.pos.addScaledVector(s.vel, dt);
+    s.mesh.position.copy(s.pos); s.mesh.quaternion.setFromUnitVectors(UP, tmp2.copy(s.vel).normalize());
+    const sc = toScreen(s.pos); A.look.set(sc.ndc.x, sc.ndc.y); A.lookAt = now;
+    if (s.t > 0.15) {
+      let tx = s.land.x, tz = s.land.z; const r = Math.hypot(tx, tz);
+      if (r > R_REACH) { tx *= R_REACH / r; tz *= R_REACH / r; }
+      walkTo(tx, tz, dt, SPEED);
+    }
+    if (s.reach && !s.jumped && s.land.t - s.t < 0.3) { s.jumped = true; play('hop', 0.5); }
+    const bw = beakWorld(), hd = Math.hypot(s.pos.x - A.pos.x, s.pos.z - A.pos.z), rr = Math.hypot(s.pos.x, s.pos.z);
+    if (s.reach && s.vel.y < 0 && s.pos.y <= bw.y + 0.15 && hd < 0.6) {
+      s.state = 'carry'; const ws = B.mouth.parent.getWorldScale(tmp2).x; B.mouth.parent.add(s.mesh); s.mesh.position.copy(B.mouth.position); s.mesh.position.z += 0.04 / ws; s.mesh.rotation.set(-Math.PI / 2, 0, 0); s.mesh.scale.setScalar(1.3 / ws);
+      chirp(3, 1.2); burst('✦', 'spark', 4);
+    } else if ((rr <= R_PLAT && s.pos.y <= 0.07) || s.pos.y < -1.2) {
+      s.state = 'miss'; s.t1 = now;
+      if (s.pos.y > -1) { s.pos.y = 0.07; s.mesh.position.copy(s.pos); s.mesh.quaternion.setFromUnitVectors(UP, tmp2.set(s.vel.x, 0, s.vel.z).normalize()); }
+      else s.mesh.visible = false;
+      play('dizzy', 1.6); say(pick(LINES.miss)); chirp(1, 0.6);
+    }
+  } else if (s.state === 'carry') {
+    if (walkTo(0, 0, dt, 1.7) <= 0) { s.state = 'show'; s.t1 = now; A.userYaw = 0; play('hop', 0.6); say(pick(LINES.catch)); addAff(3, 'catch'); burst('♥', 'heart', 3); }
+  } else if (s.state === 'show') {
+    if (now - s.t1 > 1.4) { s.state = 'drop'; s.t1 = now; scene.attach(s.mesh); s.vel.set(0, 0.6, 0.9); s.pos.copy(s.mesh.position); }
+  } else if (s.state === 'drop') {
+    if (s.pos.y > 0.07) { s.vel.y += G * dt; s.pos.addScaledVector(s.vel, dt); s.mesh.position.copy(s.pos); }
+    if (now - s.t1 > 1.2) { scene.remove(s.mesh); disposeTree(s.mesh); shot = null; }
+  } else if (s.state === 'miss') {
+    if (now - s.t1 > 1.7 && walkTo(0, 0, dt, 1.4) <= 0) { scene.remove(s.mesh); disposeTree(s.mesh); shot = null; A.userYaw = 0; }
+  }
+}
+
+/* ---------- per-frame pose ---------- */
+const ease = p => p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+function angLerp(a, b, k) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * k; }
+function update(now, dt) {
+  if (growPending && !shot && !fruit && !A.act && !A.hatching) { growPending = false; celebrateGrow(); }
+  const b = B; A.walking = false;
+  if (shot) updateShot(now, dt);
+  const sleep = sleeping(now);
+  let hop = 0, sq = Math.sin(now * (sleep ? 1.4 : 2.6)) * (sleep ? 0.035 : 0.02), roll = 0, flap = 0, headX = 0, headY = 0, headZ = 0,
+      eye = 1, jaw = 0, tailWag = Math.sin(now * 2.4) * 0.12, wingBase = 0.06, yawFx = 0;
+
+  if (B.hover) { wingBase = 0.42; flap += Math.sin(now * 3.2) * 0.2; tailWag *= 0.6; }
+  const moodOn = !B.egg;
+  if (moodOn && st.mood === 'lose' && !A.act) { headX += 0.34; wingBase = B.hover ? 0.15 : -0.04; eye = 0.55; tailWag *= 0.3; }
+  if (sleep) { eye = 0; headX += 0.28; headZ += 0.32; tailWag = 0; if (now > A.fxAt) { A.fxAt = now + 1.9; particle('Z', 'z', 10); } }
+  if (moodOn && st.mood === 'win' && !A.act && !shot && !A.pet) {
+    const c = (now % 1.9) / 1.9; if (c < 0.32) { const p = c / 0.32; hop += Math.sin(p * Math.PI) * 0.34; flap += Math.sin(p * Math.PI * 4) * 0.8; }
+    if (now > A.fxAt) { A.fxAt = now + (reduce ? 2.5 : 0.9); particle('✦', 'spark', 120); }
+  }
+  /* idle quirks: look around, preen, little hop */
+  if (!A.act && !A.pet && !shot && !fruit && !sleep && now > A.idleAt) { A.idleKind = B.egg ? 'egg' : pick(['look', 'preen', 'hop']); A.idleT0 = now; A.idleAt = now + (B.egg ? 3 + Math.random() * 3 : 6 + Math.random() * 5); if (A.idleKind === 'hop') play('hop', 0.5); if (A.idleKind === 'egg') play('wobble', 0.7); }
+  if (A.idleKind && now - A.idleT0 < 1.6) {
+    const p = (now - A.idleT0) / 1.6;
+    if (A.idleKind === 'look') headY += Math.sin(p * Math.PI * 2) * 0.6;
+    if (A.idleKind === 'preen') { headX += Math.sin(p * Math.PI) * 0.5; headY += Math.sin(p * Math.PI) * 0.7; headZ += Math.sin(p * Math.PI) * 0.2; eye = Math.min(eye, 0.5); }
+  } else A.idleKind = null;
+
+  if (!sleep) {
+    if (now > A.blinkAt) { A.blinkT = now; A.blinkAt = now + 2.5 + Math.random() * 3; }
+    const bt = (now - A.blinkT) / 0.16; if (bt >= 0 && bt < 1) eye = Math.min(eye, Math.abs(bt * 2 - 1));
+  }
+  if (A.pet) {
+    eye = 0.12; headZ += Math.sin(now * 3) * 0.16 + 0.14; sq += Math.sin(now * 9) * 0.015; flap += 0.12 + Math.sin(now * 16) * 0.08;
+    if (now - A.petT > 0.45) {
+      A.petT = now;
+      if (B.egg) { roll += Math.sin(now * 6) * 0.05; if (++A.warmN === 3) warmEgg(); }
+      else { particle('♥', 'heart', 60); addAff(1, 'stroke'); }
+    }
+  }
+  if (fruit && fruit.state === 'held' && fruit.mesh.position.distanceTo(beakWorld()) < 1.1) { jaw = 0.5; eye = 1; flap += Math.abs(Math.sin(now * 12)) * 0.25; }
+
+  if (A.act) {
+    const p = (now - A.t0) / A.dur;
+    if (p >= 1) A.act = null;
+    else switch (A.act) {
+      case 'hop': if (p < 0.15) sq -= 0.16 * (p / 0.15); else { const q = (p - 0.15) / 0.85; hop += Math.sin(q * Math.PI) * 0.5 * (B.bouncy || 1); sq += Math.sin(q * Math.PI) * 0.08; flap += Math.sin(q * Math.PI * 5) * 0.9; } break;
+      case 'roll': roll = Math.sin(p * Math.PI * 5) * 0.2 * (1 - p); sq += Math.sin(p * Math.PI * 8) * 0.05 * (1 - p); hop += Math.sin(p * Math.PI) * 0.12; flap += Math.abs(Math.sin(p * Math.PI * 6)) * 0.5; eye = Math.min(eye, 0.12); break;
+      case 'flap': flap += Math.abs(Math.sin(p * Math.PI * 8)) * 1.15; hop += Math.sin(p * Math.PI) * 0.14; break;
+      case 'spin': yawFx = ease(p) * Math.PI * 2; hop += Math.sin(p * Math.PI) * 0.15; tailWag += Math.sin(p * 40) * 0.3; break;
+      case 'eat': { const q = Math.max(0, p - 0.15); jaw = p < 0.15 ? p / 0.15 * 0.6 : 0.35 * Math.abs(Math.sin(q * 24)); headX += 0.18 * Math.abs(Math.sin(q * 24)); eye = Math.min(eye, 0.15); break; }
+      case 'dizzy': headZ += Math.sin(now * 10) * 0.25; roll += Math.sin(now * 10) * 0.08; eye = Math.min(eye, 0.3); break;
+      case 'wobble': roll = Math.sin(p * Math.PI * 4) * 0.22 * (1 - p); break;
+      case 'shake': roll = Math.sin(now * 38) * 0.1 * (0.4 + p); hop += Math.abs(Math.sin(now * 19)) * 0.05 * p; sq += Math.sin(now * 25) * 0.03; break;
+      case 'wake': headX += 0.12 * (1 - p); eye = Math.min(eye, 0.4); headZ += Math.sin(p * Math.PI) * 0.15; break;
+    }
+  }
+  if (A.walking) { hop += Math.abs(Math.sin(now * 15)) * 0.09; flap += 0.25 + Math.abs(Math.sin(now * 15)) * 0.2; }
+
+  /* look toward finger / fruit / shuttle */
+  const looking = now - A.lookAt < 2.5 && !sleep;
+  const tx = looking ? A.look.x : 0, ty = looking ? A.look.y : 0;
+  A.lookCur.x += (tx - A.lookCur.x) * Math.min(1, dt * 6); A.lookCur.y += (ty - A.lookCur.y) * Math.min(1, dt * 6);
+  /* yaw */
+  if (!A.pet && !drag && now - A.lastTouch > 2.5) A.userYaw = angLerp(A.userYaw, 0, Math.min(1, dt * 1.5));
+  const targetYaw = A.walking ? A.walkYaw : A.userYaw;
+  A.yaw = angLerp(A.yaw, targetYaw, Math.min(1, dt * (A.walking ? 10 : 8)));
+  const lk = B.lookK == null ? 1 : B.lookK;
+  headY += Math.max(-0.8, Math.min(0.8, A.lookCur.x * 0.75)) * Math.max(0, Math.cos(A.yaw)) * lk;
+  headX += -A.lookCur.y * 0.3 * lk;
+
+  const lift = B.lift ? B.lift + Math.sin(now * 1.6) * 0.07 : 0;
+  root.position.set(A.pos.x, lift, A.pos.z); root.rotation.y = A.yaw + yawFx;
+  const c = B.centerY || 0.62;
+  b.body.scale.set(1 - sq * 0.5, 1 + sq, 1 - sq * 0.5);
+  b.body.rotation.z = roll; b.body.position.set(c * Math.sin(roll), hop + c - c * Math.cos(roll), 0);
+  b.head.rotation.set(headX, headY, headZ);
+  b.eyes.forEach(e => { e.scale.y = Math.max(0.08, eye); });
+  b.blush.forEach(m => { m.material.opacity = A.pet ? 0.9 : 0.5; });
+  b.jaw.rotation.x = jaw;
+  b.wings.forEach(w => { w.rotation.z = w.userData.s * (wingBase + flap * 0.9); });
+  if (b.tail) { b.tail.rotation.y = tailWag; b.tail.rotation.x = -hop * 0.4; }
+  if (b.crest) b.crest.rotation.x = Math.sin(now * 3) * 0.05 - hop * 0.3;
+  b.racket.visible = moodOn && st.mood === 'event';
+  b.stars.visible = A.act === 'dizzy';
+  if (b.stars.visible) b.stars.children.forEach((s, i) => { const a = now * 4 + i * 2.09; s.position.set(Math.cos(a) * 0.3, Math.sin(a * 2) * 0.03, Math.sin(a) * 0.3); s.rotation.y = now * 5; });
+  if (b.update) b.update(now, dt, { hop, sleep, pet: A.pet, act: A.act, mood: st.mood });
+  shadow.position.set(A.pos.x, 0.004, A.pos.z); shadow.scale.setScalar(Math.max(0.5, 1 - hop * 0.7 - lift * 0.8) * (B.footprint || 1));
+
+  /* eggshell pieces after hatching */
+  for (let i = debris.length - 1; i >= 0; i--) {
+    const d = debris[i]; d.t += dt;
+    d.vel.y -= 9 * dt; d.mesh.position.addScaledVector(d.vel, dt); d.mesh.rotation.x += d.spin.x * dt; d.mesh.rotation.z += d.spin.z * dt;
+    if (d.mesh.position.y < 0.05) { d.mesh.position.y = 0.05; d.vel.multiplyScalar(0.4); d.spin.multiplyScalar(0.5); }
+    if (d.t > 1.4) d.mesh.scale.setScalar(Math.max(0.001, 1 - (d.t - 1.4) / 0.6));
+    if (d.t > 2) { scene.remove(d.mesh); disposeTree(d.mesh); debris.splice(i, 1); }
+  }
+  /* fruit motion */
+  if (fruit) {
+    const f = fruit, p = now - f.t0;
+    if (f.state === 'eat') { f.mesh.position.lerp(beakWorld(), Math.min(1, dt * 12)); f.mesh.scale.setScalar(Math.max(0.001, 1 - p / 1.0)); if (p > 1.05) { scene.remove(f.mesh); disposeTree(f.mesh); fruit = null; } }
+    else if (f.state === 'drop') { if (f.mesh.position.y > 0.14) { f.vel.y += -9 * dt; f.mesh.position.addScaledVector(f.vel, dt); } if (p > 0.6) f.mesh.scale.setScalar(Math.max(0.001, 1 - (p - 0.6) / 0.4)); if (p > 1) { scene.remove(f.mesh); disposeTree(f.mesh); fruit = null; } }
+  }
+  /* bubble */
+  if (bubble.classList.contains('on')) {
+    if (now > bubbleUntil) bubble.classList.remove('on');
+    const h = headTop(), w = stageEl.clientWidth, half = bubble.offsetWidth / 2 + 6;
+    bubble.style.left = Math.max(half, Math.min(w - half, h.x)) + 'px'; bubble.style.top = Math.max(bubble.offsetHeight + 8, h.y - 6) + 'px';
+  }
+}
+
+/* ---------- loop, size, pause ---------- */
+function resize() {
+  const w = stageEl.clientWidth, h = stageEl.clientHeight; if (!w || !h) return;
+  renderer.setSize(w, h, false); camera.aspect = w / h;
+  const dist = Math.max(5.2, 5.6 / camera.aspect);
+  camera.position.set(0, 1.9, dist); camera.lookAt(0, 0.78, 0); camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stageEl); resize();
+let running = true, visible = true, raf = 0, last = clock();
+function frame() {
+  raf = 0; if (!running || !visible) return;
+  const now = clock(), dt = Math.min(0.05, now - last); last = now;
+  update(now, dt); renderer.render(scene, camera);
+  if (loading.style.display !== 'none') loading.style.display = 'none';
+  raf = requestAnimationFrame(frame);
+}
+function kick() { if (!raf && running && visible) { last = clock(); raf = requestAnimationFrame(frame); } }
+document.addEventListener('visibilitychange', () => { running = !document.hidden; kick(); });
+new IntersectionObserver(es => { visible = es[0].isIntersecting; kick(); }).observe(stageEl);
+kick();
+
+
+/* ---------- hatching and growth, confirmed by the server ---------- */
+const debris = [];
+function warmEgg() {
+  if (!cur || !cur.inNest) { say('先放进孵化巢才会孵哦'); return; }
+  if (warmedToday) { say('今天已经捂过了，打球孵得更快'); return; }
+  warmedToday = true; toParent({ type: 'lc:warm', petId: cur.id });
+  cur.hatch = Math.min(HATCH_FULL, cur.hatch + WARM_GAIN); B.setProgress(cur.hatch / HATCH_FULL);
+  burst('✦', 'spark', 3); say('捂热了！今天算半局');
+}
+function startHatch() {
+  if (A.hatching) return;
+  A.hatching = true; A.pet = false;
+  play('shake', 1.7); say('要出来了！'); chirp(3, 0.8);
+  setTimeout(breakEgg, 1700);
+}
+function breakEgg() {
+  const E = B.colors, at = B.head.getWorldPosition(new THREE.Vector3());
+  [[0.56, 1, new THREE.Vector3(0.7, 3.4, 0.9)], [0, 0.56, new THREE.Vector3(-0.6, 1.4, 0.6)]].forEach(([t0, t1, vel]) => {
+    const m = part(new THREE.LatheGeometry(eggPoints(t0, t1, 14), 36), E.shell, { ow: 1.04, mat: { side: THREE.DoubleSide } });
+    m.position.copy(at); scene.add(m);
+    debris.push({ mesh: m, vel, spin: new THREE.Vector3((Math.random() - 0.5) * 8, 0, (Math.random() - 0.5) * 8), t: 0 });
+  });
+  burst('✦', 'spark', 8);
+  cur.stage = 'baby'; cur.hatch = HATCH_FULL; cur.canHatch = false;
+  toParent({ type: 'lc:hatched', petId: cur.id });
+  buildPet(); A.hatching = false; ui();
+  play('hop', 0.8); setTimeout(() => say(PETS[cur.kind].hatchLine || '你好呀，主人！'), 250); chirp(3, 1.1);
+}
+celebrateGrow = () => { buildPet(); ui(); play('hop', 0.8); burst('✦', 'spark', 8); say(cur.stage === 'ascend' ? '化形！' : '长大啦！'); chirp(3); };
+
+/* ---------- messages from the app ---------- */
+function applyTheme2(t) { if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme'); }
+addEventListener('message', e => {
+  if (e.origin !== location.origin || e.source !== parent || !e.data || e.data.type !== 'lc:state') return;
+  const d = e.data, next = d.pet && PETS[d.pet.kind] ? Object.assign({ care: {} }, d.pet) : null;
+  warmedToday = !!d.warmedToday; if (d.mood) st.mood = d.mood; applyTheme2(d.theme);
+  const before = cur;
+  if (before && next && before.id === next.id) {
+    if (A.hatching) { return; }
+    const grew = before.stage !== next.stage && before.stage !== 'egg' && next.stage !== 'egg';
+    const keepPending = pending; cur = next; pending = keepPending;
+    if (before.stage === 'egg' && next.stage !== 'egg') buildPet();
+    else if (grew) { if (shot || fruit || A.act) growPending = true; else celebrateGrow(); }
+    else if (next.stage === 'egg') B.setProgress(next.hatch / HATCH_FULL);
+    if (next.name !== before.name) {}
+  } else {
+    flush(); cur = next; A.pos.set(0, 0, 0); A.userYaw = 0; buildPet();
+    if (cur) { if (cur.stage === 'egg') { play('wobble', 0.9); chirp(1, 0.9); } else { play('hop', 0.6); chirp(2); } }
+  }
+  if (cur && cur.stage === 'egg' && cur.canHatch && !A.hatching) setTimeout(() => { if (cur && cur.stage === 'egg' && cur.canHatch) startHatch(); }, 700);
+  ui();
+});
+const soundBtn = $('soundBtn');
+const soundUi = () => { soundBtn.textContent = soundOn ? '音效 开' : '音效 关'; soundBtn.setAttribute('aria-pressed', String(soundOn)); };
+soundBtn.addEventListener('click', () => { soundOn = !soundOn; store.set('sound', soundOn); soundUi(); if (soundOn) { audioInit(); chirp(1); } });
+soundUi();
+ui();
+toParent({ type: 'lc:ready' });
+}
+}
+</script>
+</body>
+</html>

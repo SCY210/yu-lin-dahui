@@ -1,0 +1,218 @@
+import {z} from 'zod';
+import {isGuest} from './guests';
+import {isClubOwner} from './ownership';
+import {parseDomainCommand} from './command-contract';
+import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
+import {eventRankingEnabled} from './event-ranking';
+import {realmLedger,type RatedGame} from './realm-rating';
+import {fail,type Account,type Player,type State} from './types';
+import {petCareKinds,petCareRules,petDrawPool,petGiftKinds,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petLevel,petNameMax,petPillPrice,petWarmGain,type PetCarry,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
+export * from './pet-catalog';
+
+const id=z.string().min(1).max(80);
+const requestId=z.string().uuid();
+const careCount=z.number().int().min(0).max(100);
+export const petClaimInput=z.object({requestId}).strict();
+export const petNestInput=z.object({petId:id}).strict();
+export const petWarmInput=z.object({petId:id}).strict();
+export const petHatchInput=z.object({petId:id}).strict();
+export const petGrowInput=z.object({petId:id}).strict();
+export const petCarryInput=z.object({petId:id}).strict();
+export const petRenameInput=z.object({petId:id,name:z.string().trim().min(1).max(40).transform(v=>v.normalize('NFC')).refine(v=>[...v].length<=petNameMax,`名字最多 ${petNameMax} 个字`).refine(v=>!/[\r\n<>]/.test(v),'名字不能包含换行或尖括号')}).strict();
+export const petCareInput=z.object({petId:id,...Object.fromEntries(petCareKinds.map(k=>[k,careCount.optional()])) as Record<typeof petCareKinds[number],z.ZodOptional<typeof careCount>>}).strict();
+export const petPillBuyInput=z.object({expectedPrice:z.number().int().min(1).max(1000000),requestId}).strict();
+export const petAscendInput=z.object({petId:id}).strict();
+export const petGiftInput=z.object({playerId:id,kind:z.enum(petKinds)}).strict();
+const schemas={petClaim:petClaimInput,petNest:petNestInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput};
+export const petActions=Object.keys(schemas);
+/** A member's own pet actions touch only their own record, so they may rebase onto newer data (app/api/club/route.ts). */
+export const petSelfActions=petActions.filter(a=>a!=='petGift');
+export function isPetAction(action:string){return petActions.includes(action)}
+
+const madridDay=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'});
+export const petDay=(t:number)=>madridDay.format(t);
+
+/** The counted games a player finished: the same rated games as the realm ledger, practice activities excluded. */
+export function countedGames(s:Pick<State,'events'>,games:readonly RatedGame[]|undefined){
+ if(!games?.length)return [];
+ const events=new Map(s.events.map(e=>[e.id,e]));
+ return games.filter(g=>{const e=events.get(g.eventId);return !e||eventRankingEnabled(e)});
+}
+/** Games toward hatching: finished after the egg went into the nest, plus half a game for each day it was warmed. */
+export function hatchProgress(pet:PetRecord,games:readonly RatedGame[]){
+ if(pet.hatchedAt)return petHatchGames;
+ const played=pet.nestAt===undefined?0:games.filter(g=>g.end>pet.nestAt!).length;
+ return Math.min(petHatchGames,played+(pet.warmDays?.length??0)*petWarmGain);
+}
+/** Games begun while this pet was the one carried. */
+export function companionGames(pet:PetRecord,carry:readonly PetCarry[]|undefined,games:readonly RatedGame[]){
+ const list=[...(carry??[])].sort((a,b)=>a.at-b.at);
+ const spans=list.flatMap((c,i)=>c.petId===pet.id?[[c.at,list[i+1]?.at??Infinity] as const]:[]);
+ if(!spans.length)return 0;
+ return games.filter(g=>spans.some(([from,to])=>g.start>=from&&g.start<to)).length;
+}
+export const petStage=(pet:PetRecord):PetStage=>pet.ascendedAt?'ascend':pet.grownAt?'adult':pet.hatchedAt?'baby':'egg';
+export const carriedPetId=(h:PetHolding|undefined)=>{const list=h?.carry??[];return list.length?[...list].sort((a,b)=>a.at-b.at)[list.length-1].petId:undefined};
+
+function member(s:State,a:Account,doing:string){
+ const p=s.players.find(p=>p.id===a.playerId);
+ if(!p?.enabled||isGuest(s,p.id)||!s.accounts.some(x=>x.playerId===p.id))fail(`只有已启用的正式球友可以${doing}`);
+ return p;
+}
+const holding=(p:Player):PetHolding=>p.pets??(p.pets={items:[]});
+function petOf(p:Player,petId:string){
+ const pet=p.pets?.items.find(x=>x.id===petId);
+ if(!pet)fail('储物戒里没有这只灵宠');
+ return pet;
+}
+function gamesOf(s:State,playerId:string,now:number){return countedGames(s,realmLedger(s,now).byPlayer.get(playerId))}
+function newPet(kind:PetKind,source:PetRecord['source'],now:number,extra:Partial<PetRecord>={}):PetRecord{return {id:crypto.randomUUID(),kind,at:now,source,affinity:0,...extra}}
+/** Put an egg straight into the nest when the nest is empty. */
+function nestIfEmpty(h:PetHolding,pet:PetRecord,now:number){if(!h.nest){h.nest=pet.id;pet.nestAt=now}}
+
+/** 领取灵蛋：每人一次，服务器从随机池里抽一只，抽中结果记下，不能重抽。 */
+export function petClaim(s:State,a:Account,input:unknown,now:number,random:()=>number=Math.random){
+ const c=petClaimInput.parse(input),p=member(s,a,'领取灵蛋'),h=holding(p);
+ const prior=h.items.find(x=>x.requestId===c.requestId);if(prior)return prior;
+ if(h.claimedAt)fail('灵蛋已经领过了，每人只能领一颗');
+ const pool=petDrawPool.filter(k=>!h.items.some(x=>x.kind===k));if(!pool.length)fail('这些灵宠你都有了');
+ const kind=pool[Math.min(pool.length-1,Math.floor(random()*pool.length))];
+ const pet=newPet(kind,'draw',now,{requestId:c.requestId});
+ h.items.push(pet);h.claimedAt=now;nestIfEmpty(h,pet,now);
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petClaim',reason:'领取灵蛋',changes:{playerId:p.id,kind,petId:pet.id}});
+ return pet;
+}
+/** 宗主赠予灵蛋：只限赠予用的灵宠，每人每种一只。 */
+export function petGift(s:State,a:Account,input:unknown,now:number){
+ if(!isClubOwner(s,a))fail('403: 只有宗主可以赠予灵蛋');
+ const c=petGiftInput.parse(input);
+ if(!petGiftKinds.includes(c.kind))fail('这只灵宠不能赠予');
+ const p=s.players.find(x=>x.id===c.playerId);
+ if(!p?.enabled||isGuest(s,p.id)||!s.accounts.some(x=>x.playerId===p.id))fail('只能赠予已启用的正式球友');
+ const h=holding(p);if(h.items.some(x=>x.kind===c.kind))fail(`对方已经有${petInfo(c.kind)?.label}了`);
+ const pet=newPet(c.kind,'gift',now,{giftedBy:a.id});h.items.push(pet);nestIfEmpty(h,pet,now);
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petGift',reason:'宗主赠予灵蛋',changes:{playerId:p.id,kind:c.kind,petId:pet.id}});
+ return pet;
+}
+/** 放入孵化巢：孵化巢一次只放一颗；之后打完的计分小局才算进度。 */
+export function petNest(s:State,a:Account,input:unknown,now:number){
+ const c=petNestInput.parse(input),p=member(s,a,'孵蛋'),h=holding(p),pet=petOf(p,c.petId);
+ if(pet.hatchedAt)fail('它已经破壳了');
+ if(h.nest===pet.id)return pet;
+ const current=h.nest?h.items.find(x=>x.id===h.nest):undefined;
+ if(current&&!current.hatchedAt)fail('孵化巢里已经有一颗蛋，孵出来再放下一颗');
+ h.nest=pet.id;pet.nestAt=now;return pet;
+}
+/** 捂蛋：每天第一次长按孵化巢里的蛋，算半局。 */
+export function petWarm(s:State,a:Account,input:unknown,now:number){
+ const c=petWarmInput.parse(input),p=member(s,a,'捂蛋'),h=holding(p),pet=petOf(p,c.petId),day=petDay(now);
+ if(h.nest!==pet.id||pet.hatchedAt)fail('只能捂孵化巢里的蛋');
+ if(h.items.some(x=>x.warmDays?.includes(day)))fail('今天已经捂过蛋了');
+ pet.warmDays=[...(pet.warmDays??[]),day];return pet;
+}
+/** 破壳：进度满了由客户端播完演出后确认；服务器按记录核对，破壳后不再退回。 */
+export function petHatch(s:State,a:Account,input:unknown,now:number){
+ const c=petHatchInput.parse(input),p=member(s,a,'孵蛋'),h=holding(p),pet=petOf(p,c.petId);
+ if(pet.hatchedAt)return pet;
+ if(h.nest!==pet.id)fail('它还没放进孵化巢');
+ if(hatchProgress(pet,gamesOf(s,p.id,now))<petHatchGames)fail(`还没孵好，要打满 ${petHatchGames} 局`);
+ pet.hatchedAt=now;pet.affinity+=petHatchAffinity;h.nest=undefined;
+ if(!carriedPetId(h))h.carry=[...(h.carry??[]),{petId:pet.id,at:now}];
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petHatch',reason:'灵蛋破壳',changes:{playerId:p.id,kind:pet.kind,petId:pet.id}});
+ return pet;
+}
+export function canGrow(pet:PetRecord,games:number){return !!pet.hatchedAt&&!pet.grownAt&&games>=petGrowth.adult.games&&petLevel(pet.affinity)>=petGrowth.adult.level}
+export function canAscend(pet:PetRecord,games:number){return !!pet.grownAt&&!pet.ascendedAt&&games>=petGrowth.ascend.games&&petLevel(pet.affinity)>=petGrowth.ascend.level}
+/** 长成成年：条件满足后由客户端播完演出确认。 */
+export function petGrow(s:State,a:Account,input:unknown,now:number){
+ const c=petGrowInput.parse(input),p=member(s,a,'培养灵宠'),h=holding(p),pet=petOf(p,c.petId);
+ if(pet.grownAt)return pet;
+ if(!canGrow(pet,companionGames(pet,h.carry,gamesOf(s,p.id,now))))fail(`还不能长大：要携带它打满 ${petGrowth.adult.games} 局，亲密到 Lv.${petGrowth.adult.level}`);
+ pet.grownAt=now;return pet;
+}
+/** 携带：同一时间只带一只，每天只能换一次（第一次携带不算）。 */
+export function petCarry(s:State,a:Account,input:unknown,now:number){
+ const c=petCarryInput.parse(input),p=member(s,a,'携带灵宠'),h=holding(p),pet=petOf(p,c.petId);
+ if(!pet.hatchedAt)fail('灵蛋不能携带，孵出来才行');
+ if(carriedPetId(h)===pet.id)return pet;
+ const day=petDay(now),list=h.carry??[];
+ if(list.length&&list.some((x,i)=>i>0&&petDay(x.at)===day))fail('今天已经换过携带的灵宠了，明天再换');
+ h.carry=[...list,{petId:pet.id,at:now}];return pet;
+}
+export function petRename(s:State,a:Account,input:unknown){
+ const c=petRenameInput.parse(input),p=member(s,a,'给灵宠起名'),pet=petOf(p,c.petId);
+ pet.name=c.name;return pet;
+}
+/** 照顾灵宠：客户端攒几次再一起报，服务器按当天上限截断。返回实际加的亲密度。 */
+export function petCare(s:State,a:Account,input:unknown,now:number){
+ const c=petCareInput.parse(input),p=member(s,a,'照顾灵宠'),pet=petOf(p,c.petId),day=petDay(now);
+ if(!pet.hatchedAt)fail('灵蛋还没破壳');
+ const care=pet.care?.day===day?{...pet.care}:{day};let gain=0;
+ for(const kind of petCareKinds){
+  const want=c[kind]??0,rule=petCareRules[kind],used=care[kind]??0,take=Math.max(0,Math.min(want,rule.max-used));
+  if(take){care[kind]=used+take;gain+=take*rule.gain}
+ }
+ pet.care=care;pet.affinity+=gain;return gain;
+}
+/** 买化形丹：扣羽币，收进储物戒。同一请求编号重发不重复扣费。 */
+export function petPillBuy(s:State,a:Account,input:unknown,now:number){
+ const c=petPillBuyInput.parse(input),p=member(s,a,'购买化形丹'),h=holding(p);
+ const prior=s.treasureLedger.find(r=>r.actor===a.id&&r.requestId===c.requestId);
+ if(prior){if(prior.playerId!==p.id||prior.kind!=='redeem'||prior.reason!=='化形丹')fail('此请求编号已经用于其他操作');return h.pills??0}
+ if(c.expectedPrice!==petPillPrice)fail('409: 化形丹价格已更新，请刷新后重新确认');
+ if(treasureBalance(s,p.id)<petPillPrice)fail('囊中羽币不足');
+ appendTreasureLedger(s,{playerId:p.id,delta:-petPillPrice,kind:'redeem',reason:'化形丹',actor:a.id,at:now,requestId:c.requestId});
+ h.pills=(h.pills??0)+1;
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petPillBuy',reason:'购买化形丹',changes:{playerId:p.id,price:petPillPrice}});
+ return h.pills;
+}
+/** 化形：成年灵宠满足局数和亲密度，服下一颗化形丹。 */
+export function petAscend(s:State,a:Account,input:unknown,now:number){
+ const c=petAscendInput.parse(input),p=member(s,a,'化形'),h=holding(p),pet=petOf(p,c.petId);
+ if(pet.ascendedAt)return pet;
+ if(!(h.pills??0))fail('储物戒里没有化形丹');
+ if(!canAscend(pet,companionGames(pet,h.carry,gamesOf(s,p.id,now))))fail(`还不能化形：要成年、携带它打满 ${petGrowth.ascend.games} 局、亲密到 Lv.${petGrowth.ascend.level}`);
+ h.pills=(h.pills??0)-1;pet.ascendedAt=now;
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petAscend',reason:'灵宠化形',changes:{playerId:p.id,kind:pet.kind,petId:pet.id}});
+ return pet;
+}
+export function applyPets(s:State,a:Account,action:string,input:unknown,now:number){
+ const parsed=parseDomainCommand(schemas,action,input);if(!parsed)return false;
+ switch(parsed.action){
+  case 'petClaim':petClaim(s,a,parsed.payload,now);break;
+  case 'petGift':petGift(s,a,parsed.payload,now);break;
+  case 'petNest':petNest(s,a,parsed.payload,now);break;
+  case 'petWarm':petWarm(s,a,parsed.payload,now);break;
+  case 'petHatch':petHatch(s,a,parsed.payload,now);break;
+  case 'petGrow':petGrow(s,a,parsed.payload,now);break;
+  case 'petCarry':petCarry(s,a,parsed.payload,now);break;
+  case 'petRename':petRename(s,a,parsed.payload);break;
+  case 'petCare':petCare(s,a,parsed.payload,now);break;
+  case 'petPillBuy':petPillBuy(s,a,parsed.payload,now);break;
+  case 'petAscend':petAscend(s,a,parsed.payload,now);break;
+ }
+ return true;
+}
+
+/** The member's own 灵宠 view: every egg and pet with what the records say about it. Nobody else sees this. */
+export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,now:number){
+ const p=s.players.find(x=>x.id===a.playerId),h=p?.pets,counted=countedGames(s,games),day=petDay(now),carried=carriedPetId(h);
+ const lastChange=[...(h?.carry??[])].sort((x,y)=>x.at-y.at).slice(1).some(x=>petDay(x.at)===day);
+ const items=(h?.items??[]).map(pet=>{
+  const stage=petStage(pet),companion=companionGames(pet,h?.carry,counted);
+  return {id:pet.id,kind:pet.kind,name:pet.name??petInfo(pet.kind)?.name??'',source:pet.source,stage,affinity:pet.affinity,level:petLevel(pet.affinity),
+   hatch:hatchProgress(pet,counted),inNest:h?.nest===pet.id,carried:carried===pet.id,games:companion,
+   canHatch:stage==='egg'&&h?.nest===pet.id&&hatchProgress(pet,counted)>=petHatchGames,canGrow:canGrow(pet,companion),canAscend:canAscend(pet,companion),
+   care:Object.fromEntries(Object.keys(petCareRules).map(k=>[k,pet.care?.day===day?pet.care[k as keyof typeof petCareRules]??0:0]))};
+ });
+ return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,canClaim:!!p&&!h?.claimedAt,
+  warmedToday:(h?.items??[]).some(x=>x.warmDays?.includes(day)),carryChangedToday:lastChange,
+  giftKinds:isClubOwner(s,a)?petGiftKinds:[]};
+}
+/** What everyone may see: the pet a member carries, for the mark beside their avatar. */
+export function carriedPetBadge(p:Pick<Player,'pets'>):{kind:PetKind;stage:PetStage}|undefined{
+ const id=carriedPetId(p.pets),pet=id?p.pets?.items.find(x=>x.id===id):undefined;
+ return pet?{kind:pet.kind,stage:petStage(pet)}:undefined;
+}
+/** For the owner's gift button on a profile: the gift pets this member does not have yet. */
+export const giftablePets=(p:Pick<Player,'pets'>|undefined)=>petGiftKinds.filter(k=>!p?.pets?.items.some(x=>x.kind===k));

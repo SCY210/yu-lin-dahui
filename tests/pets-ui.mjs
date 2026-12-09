@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import {build} from 'esbuild';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import React,{act} from 'react';
+import {create} from 'react-test-renderer';
+
+await build({entryPoints:['app/pet-home.tsx'],outfile:'.test-output/pets-ui.mjs',bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('.')},external:['react','react/*','react-dom','react-dom/*'],loader:{'.css':'empty'},banner:{js:"import {createRequire} from 'node:module';const require=createRequire(import.meta.url);"}});
+const {PetHome}=await import(pathToFileURL(resolve('.test-output/pets-ui.mjs')).href);
+globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+const listeners=[];globalThis.addEventListener=(type,fn)=>listeners.push(fn);globalThis.removeEventListener=()=>{};globalThis.location={origin:'https://club.example'};
+const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n)?n.map(text).join(''):n?.children?.map(text).join('')??'';
+const care={tap:0,stroke:0,fruit:0,catch:0};
+const pet=(fields)=>({id:'e1',kind:'fire',name:'焰团',source:'draw',stage:'egg',affinity:0,level:1,hatch:2.5,inNest:true,carried:false,games:0,canHatch:false,canGrow:false,canAscend:false,care,...fields});
+const data=(pets,balance=600)=>({treasureShop:{balance,pets:{items:[],nest:null,pills:0,pillPrice:500,canClaim:false,warmedToday:false,carryChangedToday:false,giftKinds:[],...pets}}});
+let renderer;const forms=[],runs=[];
+const open=(title,action,values,fields,convert,description)=>forms.push({title,action,values,fields,convert,description});
+const run=async(action,payload)=>{runs.push([action,payload])};
+async function mount(d){if(renderer)await act(()=>renderer.unmount());await act(()=>{renderer=create(React.createElement(PetHome,{data:d,open,run}))})}
+const buttons=()=>renderer.root.findAllByType('button');
+const button=t=>buttons().find(b=>text(b).includes(t));
+const page=()=>text(renderer.toJSON());
+try{
+ // No pet yet: the free egg names the draw pool, and claiming sends no payload of its own.
+ await mount(data({canClaim:true}));
+ assert.ok(page().includes('孵化巢空着'));assert.ok(page().includes('从青羽灵雀、焰尾灵狸、沧澜灵鲤里随机'));
+ assert.equal(renderer.root.findAllByType('iframe')[0].props.src,'/lingchong/stage.html');
+ await act(async()=>{button('领取').props.onClick()});
+ assert.deepEqual(runs.at(-1),['petClaim',{}]);
+ // An egg in the nest shows its progress; one waiting in the ring can be put in when the nest is free.
+ await mount(data({items:[pet()],nest:'e1'}));
+ assert.ok(page().includes('焰尾灵狸灵蛋'));assert.ok(page().includes('2.5/6 局 · 42%'));assert.ok(page().includes('练习活动不算'));
+ await mount(data({items:[pet({inNest:false})]}));
+ await act(()=>button('放入孵化巢').props.onClick());
+ assert.equal(forms.at(-1).action,'petNest');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1'});
+ await mount(data({items:[pet({id:'e2',inNest:true}),pet({inNest:false})],nest:'e2'}));
+ await act(()=>button('焰尾灵狸灵蛋还没开始孵').props.onClick());
+ assert.equal(button('孵化巢里已有蛋').props.disabled,true);
+ // A baby ready to grow is confirmed by the server once, without a click.
+ runs.length=0;
+ await mount(data({items:[pet({stage:'baby',carried:true,games:30,level:3,affinity:120,canGrow:true})]}));
+ assert.deepEqual(runs,[['petGrow',{petId:'e1'}]]);
+ assert.ok(page().includes('亲密 Lv.3 · 120 点'));assert.ok(page().includes('✓ 携带它打满 30 局（30/30）'));
+ // An adult: 化形 needs the pill as well; carrying and renaming go through confirmations with strict payloads.
+ await mount(data({items:[pet({stage:'adult',games:150,level:8,canAscend:true})],pills:0},400));
+ assert.equal(button('服下化形丹').props.disabled,true,'no pill, no 化形');
+ assert.equal(button('羽币不够').props.disabled,true,'400 coins cannot buy a 500 pill');
+ await act(()=>button('携带它').props.onClick());
+ assert.equal(forms.at(-1).action,'petCarry');assert.ok(forms.at(-1).description.includes('每天只能换一次'));
+ await act(()=>button('改名字').props.onClick());
+ assert.deepEqual(forms.at(-1).convert({petId:'e1',name:' 小火 '}),{petId:'e1',name:'小火'});
+ await mount(data({items:[pet({stage:'adult',games:150,level:8,canAscend:true})],pills:1,carryChangedToday:true}));
+ await act(()=>button('服下化形丹').props.onClick());
+ assert.equal(forms.at(-1).action,'petAscend');assert.ok(forms.at(-1).description.includes('不能变回'));
+ assert.equal(button('今天已换过携带').props.disabled,true);
+ await act(()=>button('买下').props.onClick());
+ assert.equal(forms.at(-1).action,'petPillBuy');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{expectedPrice:500});
+ console.log('PASS pets UI: free egg, nest progress, busy nest, automatic growth, 化形 needs a pill, carry, rename and pill confirmations');
+}finally{if(renderer)await act(()=>renderer.unmount())}

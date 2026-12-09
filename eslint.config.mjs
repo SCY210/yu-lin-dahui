@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     ".local/**",
     ".wrangler/**",
     ".sites-runtime/**",
+    // 3D pet stage (docs/PETS.md): static page, vendored three.js r128 and plain-script models served as-is.
+    "public/lingchong/**",
   ]),
   {
     files: ["components/ui/**/*.{ts,tsx}", "hooks/use-mobile.ts"],

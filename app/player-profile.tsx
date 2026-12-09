@@ -11,6 +11,7 @@ import {choice, number, text} from './ui';
 const AvatarEditor=lazy(()=>import('./avatar-editor'));
 import FeatureGuide from './feature-guide';
 import {avatarFrames,frameBoxes,frameName,isAvatarFrame,wornFrame} from '../lib/domain/avatar-frame-catalog';
+import {petInfo} from '../lib/domain/pet-catalog';
 const RacketGallery=lazy(()=>import('./racket-gallery'));
 import './player-profile.css';
 const AchievementCollection=lazy(()=>import('./achievement-collection'));
@@ -46,6 +47,9 @@ export default function PlayerProfile({p, stats, ctx}:any) {
     choice('from','换下',[[addOnly,'不换下，只添加'],...ownedFrames.map(id=>[id,frameName(id)+(id===wornFrame(p)?'（佩戴中）':'')])]),
     choice('to','换成',avatarFrames.map(f=>[f.id,f.name+' · '+(frameBoxes.find(b=>b.id===f.box)?.name??'')+(ownedFrames.includes(f.id)?'（已有）':'')]))],
    (v:Record<string,unknown>)=>({playerId:p.id,from:!v.from||v.from===addOnly?'':v.from,to:v.to}),`把${p.name}的灵环换成另一款并为其戴上，不扣也不退羽币，会记入宗门事务记录。`)};
+  // 宗主赠予灵蛋: only the gift pets this member does not have yet (lib/domain/pets.ts petGift).
+  const giftable:string[]=p.giftablePets??[];
+  const giftPet=()=>ctx.open('赠予灵蛋','petGift',{playerId:p.id,kind:giftable[0]},[choice('kind','灵宠',giftable.map(k=>[k,petInfo(k)?.label??k]))],(v:Record<string,unknown>)=>({playerId:p.id,kind:v.kind}),`送${p.name}一颗灵蛋，收进对方的储物戒；孵化巢空着就直接放进去。不扣羽币，会记入宗门事务记录。`);
   const rules = ctx.data.settings.rules;
   const state = stats ?? {};
   const range=tensionRange(p.profile);
@@ -82,6 +86,7 @@ export default function PlayerProfile({p, stats, ctx}:any) {
         <button type="button" className="pp-edit" onClick={edit}><Pencil size={16} aria-hidden="true"/>{genderOnly?'修改性别':'编辑档案'}</button>
         {ctx.admin && canEdit && !genderOnly && <button type="button" className="pp-rename" onClick={()=>ctx.open('修改球友姓名', 'profile', {playerId:p.id, name:p.trueName??p.name}, [text('name', '球友姓名')])}>修改姓名</button>}
         {ctx.data.me.isOwner && !p.guestEventId && !p.guestFriendId && <button type="button" className="pp-rename" onClick={swapFrame}>调整灵环</button>}
+        {ctx.data.me.isOwner && giftable.length>0 && <button type="button" className="pp-rename" onClick={giftPet}>赠予灵蛋</button>}
       </div>}
     </header>
 

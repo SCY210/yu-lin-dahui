@@ -1,0 +1,64 @@
+// Real handlers and transactional SQLite with fictional accounts only; no live requests.
+import assert from 'node:assert/strict';
+import {AsyncLocalStorage} from 'node:async_hooks';
+import {build} from 'esbuild';
+import {mkdirSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {sqliteD1} from './helpers/sqlite-d1.mjs';
+import {seedAccountNoticeFixture} from './helpers/account-notice.mjs';
+
+mkdirSync('.test-output',{recursive:true});
+const fixture=globalThis.__petsApi={env:{},identity:new AsyncLocalStorage()};
+await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {treasureBalance,treasureGrant} from './lib/domain/treasure-shop';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';`,resolveDir:process.cwd(),loader:'ts'},outfile:'.test-output/pets-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-pets',setup(b){
+ b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'pets'}));
+ b.onResolve({filter:/(?:^|\/)auth$/},()=>({path:'auth',namespace:'pets'}));
+ b.onLoad({filter:/.*/,namespace:'pets'},a=>({loader:'js',contents:a.path==='env'?'export const env=globalThis.__petsApi.env;':'export const getAppUser=async()=>globalThis.__petsApi.identity.getStore()??null;export const passwordEnabled=async()=>true;'}));
+}}]});
+const db=sqliteD1();fixture.env.DB=db.db;
+const api=await import(pathToFileURL(resolve('.test-output/pets-api.mjs')).href);
+const originalNow=Date.now;Date.now=()=>api.coinEpoch;
+const identity=id=>({userId:id,method:'password',displayName:'Fictional '+id});
+const origin='https://club.example';
+const get=async id=>fixture.identity.run(identity(id),()=>api.GET(new Request(origin+'/api/club')));
+const post=async(id,action,payload,requestId=crypto.randomUUID(),revision)=>{
+ revision??=(await api.load()).revision;
+ return fixture.identity.run(identity(id),()=>api.POST(new Request(origin+'/api/club',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({action,payload,requestId,revision,actor:id})})));
+};
+try{
+ const s=api.coinFixture();
+ api.treasureGrant(s,s.accounts[0],{playerId:'p1',amount:600,reason:'Fictional grant',requestId:crypto.randomUUID()},api.coinEpoch);
+ await seedAccountNoticeFixture(s);await api.save(s,'fictional-seed',api.emptyState());
+ // Claiming takes its replay key from the write envelope and does not need the latest revision.
+ const requestId=crypto.randomUUID(),stale=(await api.load()).revision-1;
+ let r=await post('member1','petClaim',{},requestId,stale);assert.equal(r.status,200,await r.clone().text());
+ r=await post('member1','petClaim',{},requestId);assert.equal(r.status,200,'a resent claim returns the same egg');
+ let stored=await api.load(),p=stored.players.find(x=>x.id==='p1');
+ assert.equal(p.pets.items.length,1);assert.ok(['qing','fire','water'].includes(p.pets.items[0].kind));assert.equal(p.pets.nest,p.pets.items[0].id);
+ r=await post('member1','petClaim',{});assert.notEqual(r.status,200,'one free egg each');
+ const egg=p.pets.items[0].id;
+ r=await post('member1','petWarm',{petId:egg},crypto.randomUUID(),stale);assert.equal(r.status,200,await r.clone().text());
+ r=await post('member1','petWarm',{petId:egg});assert.notEqual(r.status,200,'once a day');
+ r=await post('member1','petHatch',{petId:egg});assert.notEqual(r.status,200,'not hatched before six games');
+ r=await post('member1','petCare',{petId:egg,tap:3});assert.notEqual(r.status,200,'an egg takes no care');
+ // Gifts are owner-only and land in the ring while the nest is busy.
+ r=await post('member1','petGift',{playerId:'p1',kind:'duck'});assert.equal(r.status,403);
+ r=await post('owner','petGift',{playerId:'p1',kind:'duck'});assert.equal(r.status,200,await r.clone().text());
+ r=await post('owner','petGift',{playerId:'p1',kind:'qing'});assert.notEqual(r.status,200,'only gift pets');
+ // 化形丹: charged once for a resent request, refused on a changed price.
+ const pill=crypto.randomUUID();
+ r=await post('member1','petPillBuy',{expectedPrice:500},pill,stale);assert.equal(r.status,200,await r.clone().text());
+ r=await post('member1','petPillBuy',{expectedPrice:500},pill);assert.equal(r.status,200);
+ r=await post('member1','petPillBuy',{expectedPrice:450});assert.equal(r.status,409);
+ stored=await api.load();p=stored.players.find(x=>x.id==='p1');
+ assert.equal(p.pets.pills,1);assert.equal(api.treasureBalance(stored,'p1'),100);assert.equal(p.pets.items.length,2);
+ // The member's own view has everything; others see no records; the owner sees which gift pets are left.
+ const mine=(await (await get('member1')).json()).treasureShop.pets;
+ assert.equal(mine.items.length,2);assert.equal(mine.items[0].hatch,0.5);assert.equal(mine.warmedToday,true);assert.equal(mine.canClaim,false);assert.equal(mine.pills,1);
+ const other=await (await get('member2')).json(),seen=other.players.find(x=>x.id==='p1');
+ assert.equal(Object.hasOwn(seen,'pets'),false);assert.equal(Object.hasOwn(seen,'carriedPet'),false,'nothing carried yet');assert.equal(Object.hasOwn(seen,'giftablePets'),false);
+ assert.equal(other.treasureShop.pets.canClaim,true);
+ const owner=(await (await get('owner')).json()).players.find(x=>x.id==='p1');
+ assert.deepEqual(owner.giftablePets,['axolotl']);
+ console.log('PASS pets API: envelope replay key, stale-revision claim, warm and pill purchase, one egg each, owner-only gifts, no double charge, private records');
+}finally{db.close();Date.now=originalNow;delete globalThis.__petsApi}

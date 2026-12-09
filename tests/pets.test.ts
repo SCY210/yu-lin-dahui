@@ -1,0 +1,119 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {emptyState,type Match,type State} from '../lib/domain/types';
+import {apply} from '../lib/domain/commands';
+import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
+import {petAscend,petCare,petCarry,petClaim,petDay,petDrawPool,petGift,petGrow,petHatch,petNest,petPillBuy,petRename,petView,petWarm,companionGames,countedGames,hatchProgress} from '../lib/domain/pets';
+import {realmLedger} from '../lib/domain/realm-rating';
+import {projectClubState} from '../lib/club-view';
+import {coinEpoch,coinFixture} from './helpers/automatic-coins-fixture';
+
+const t0=Date.parse('2026-10-01T08:00:00Z'),hour=3600000,day=24*hour;
+function fixture(){
+ const s=emptyState();
+ for(const id of ['A','B','C','D']){s.players.push({id,name:id,ownerId:id,initialRating:1000,rating:1000,ratedGames:0,enabled:true,ratingReason:''});s.accounts.push({id,email:'',role:id==='A'?'admin':'member',playerId:id})}
+ s.settings.ownerAccountId='A';
+ return s;
+}
+const acct=(s:State,id:string)=>s.accounts.find(a=>a.id===id)!;
+/** n finished games for A and B against C and D, one an hour from `from`. */
+function play(s:State,from:number,n:number){
+ for(let i=0;i<n;i++){
+  const at=from+i*hour,id='m'+s.matches.length;
+  s.matches.push({id,eventId:'event-'+id,roundId:'round-'+id,courtId:'court',a:['A','B'],b:['C','D'],status:'complete',start:at,end:at+20*60000,scoreA:21,scoreB:10,games:[{a:21,b:10}],monthly:true,elo:true,locked:false,enteredBy:'A'} as Match);
+ }
+}
+const gamesOf=(s:State,id:string,now:number)=>countedGames(s,realmLedger(s,now).byPlayer.get(id));
+const view=(s:State,id:string,now:number)=>petView(s,acct(s,id),realmLedger(s,now).byPlayer.get(id),now);
+
+test('each member draws one free egg from the common pets, it goes straight into the nest, and cannot be drawn again',()=>{
+ const s=fixture(),a=acct(s,'B'),requestId=crypto.randomUUID();
+ const pet=petClaim(s,a,{requestId},t0,()=>0.99);
+ assert.ok(petDrawPool.includes(pet.kind));assert.equal(pet.kind,'water','the last of the pool for a draw near 1');
+ assert.deepEqual(['qing','fire','water'],petDrawPool,'rare and gift pets are not in the draw');
+ assert.equal(s.players[1].pets?.nest,pet.id);
+ assert.equal(petClaim(s,a,{requestId},t0+1),pet,'the same request returns the same egg');
+ assert.throws(()=>petClaim(s,a,{requestId:crypto.randomUUID()},t0+2),/已经领过/);
+ assert.equal(s.players[1].pets?.items.length,1);
+});
+
+test('the egg hatches after six counted games in the nest, warming adds half a game once a day, and hatching is kept',()=>{
+ const s=fixture(),a=acct(s,'B');
+ const pet=petClaim(s,a,{requestId:crypto.randomUUID()},t0,()=>0);
+ play(s,t0-5*hour,3);
+ assert.equal(hatchProgress(pet,gamesOf(s,'B',t0+hour)),0,'games before the nest do not count');
+ petWarm(s,a,{petId:pet.id},t0+hour);
+ assert.throws(()=>petWarm(s,a,{petId:pet.id},t0+2*hour),/今天已经捂过/);
+ play(s,t0+2*hour,5);
+ const later=t0+day;
+ assert.equal(hatchProgress(pet,gamesOf(s,'B',later)),5.5);
+ assert.throws(()=>petHatch(s,a,{petId:pet.id},later),/还没孵好/);
+ petWarm(s,a,{petId:pet.id},later);
+ assert.equal(view(s,'B',later).items[0].canHatch,true);
+ petHatch(s,a,{petId:pet.id},later);
+ assert.equal(view(s,'B',later).items[0].stage,'baby');
+ assert.equal(s.players[1].pets?.nest,undefined,'the nest is free again');
+ assert.equal(view(s,'B',later).items[0].carried,true,'the first pet is carried at once');
+ s.matches.forEach(m=>{m.status='cancelled'});
+ assert.equal(view(s,'B',later).items[0].stage,'baby','a later correction does not un-hatch it');
+});
+
+test('care adds affinity up to each daily limit, and only for a hatched pet',()=>{
+ const s=fixture(),a=acct(s,'B'),pet=petClaim(s,a,{requestId:crypto.randomUUID()},t0);
+ assert.throws(()=>petCare(s,a,{petId:pet.id,tap:1},t0),/还没破壳/);
+ pet.hatchedAt=t0;
+ assert.equal(petCare(s,a,{petId:pet.id,tap:7,fruit:2},t0),7+10);
+ assert.equal(petCare(s,a,{petId:pet.id,tap:7,fruit:5,catch:20,stroke:50},t0+hour),3+5+24+20,'clamped to 10 taps, 3 fruit, 8 catches and 20 strokes a day');
+ assert.equal(petCare(s,a,{petId:pet.id,tap:5},t0+2*hour),0);
+ assert.equal(petCare(s,a,{petId:pet.id,tap:5},t0+day),5,'a new Madrid day starts again');
+ assert.equal(pet.affinity,17+52+5);
+});
+
+test('carrying counts companion games, changes once a day, and growth and 化形 need games, level and a 化形丹',()=>{
+ const s=coinFixture(),owner=s.accounts[0],m=s.accounts[1],p=s.players.find(x=>x.id===m.playerId)!;
+ treasureGrant(s,owner,{playerId:p.id,amount:1000,reason:'测试',requestId:crypto.randomUUID()},coinEpoch);
+ const first=petClaim(s,m,{requestId:crypto.randomUUID()},coinEpoch,()=>0),second=petGift(s,owner,{playerId:p.id,kind:'duck'},coinEpoch);
+ assert.throws(()=>petGift(s,owner,{playerId:p.id,kind:'duck'},coinEpoch),/已经有/);
+ assert.throws(()=>petGift(s,owner,{playerId:p.id,kind:'dragon'},coinEpoch),/不能赠予/);
+ assert.throws(()=>petGift(s,m,{playerId:p.id,kind:'axolotl'},coinEpoch),/只有宗主/);
+ assert.equal(p.pets?.nest,first.id,'a gift waits in the ring while the nest is busy');
+ assert.throws(()=>petNest(s,m,{petId:second.id},coinEpoch),/已经有一颗蛋/);
+ first.hatchedAt=second.hatchedAt=coinEpoch;p.pets!.nest=undefined;
+ petCarry(s,m,{petId:first.id},coinEpoch);
+ petCarry(s,m,{petId:second.id},coinEpoch+hour);
+ assert.throws(()=>petCarry(s,m,{petId:first.id},coinEpoch+2*hour),/今天已经换过/);
+ const carry=p.pets!.carry!;
+ const fake=[60000,hour+60000,3*hour].map(d=>({start:coinEpoch+d})) as never[];
+ assert.equal(companionGames(first,carry,fake),1);assert.equal(companionGames(second,carry,fake),2);
+ assert.throws(()=>petGrow(s,m,{petId:second.id},coinEpoch),/还不能长大/);
+ second.grownAt=coinEpoch;second.affinity=400;
+ assert.throws(()=>petAscend(s,m,{petId:second.id},coinEpoch),/没有化形丹/);
+ const before=treasureBalance(s,p.id),requestId=crypto.randomUUID();
+ petPillBuy(s,m,{expectedPrice:500,requestId},coinEpoch);petPillBuy(s,m,{expectedPrice:500,requestId},coinEpoch);
+ assert.equal(treasureBalance(s,p.id),before-500,'a repeated request is charged once');
+ assert.equal(p.pets!.pills,1);
+ assert.throws(()=>petAscend(s,m,{petId:second.id},coinEpoch),/还不能化形/);
+ assert.throws(()=>petPillBuy(s,m,{expectedPrice:400,requestId:crypto.randomUUID()},coinEpoch),/价格已更新/);
+ petRename(s,m,{petId:second.id,name:'嘎嘎'});assert.equal(second.name,'嘎嘎');
+ assert.throws(()=>petRename(s,m,{petId:second.id,name:'一二三四五六七八九'}),/最多 8 个字/);
+});
+
+test('pet actions go through the command entry for members, and other members only see the carried pet',async()=>{
+ const s=fixture(),b=acct(s,'B');
+ await apply(s,b,'petClaim',{requestId:crypto.randomUUID()},t0);
+ const pet=s.players[1].pets!.items[0];pet.hatchedAt=t0;s.players[1].pets!.carry=[{petId:pet.id,at:t0}];
+ await apply(s,b,'petCare',{petId:pet.id,tap:2},t0);
+ assert.equal(pet.affinity,2);
+ await assert.rejects(()=>apply(s,b,'petGift',{playerId:'C',kind:'duck'},t0),/只有宗主/);
+ const seenByC=projectClubState(structuredClone(s),acct(s,'C'),'2026-10',2026,t0);
+ const shown=seenByC.players.find(x=>x.id==='B') as Record<string,unknown>;
+ assert.equal('pets' in shown,false,'the records stay private');
+ assert.deepEqual(shown.carriedPet,{kind:pet.kind,stage:'baby'});
+ assert.equal('giftablePets' in shown,false);
+ assert.equal(seenByC.treasureShop.pets.items.length,0);
+ const own=projectClubState(structuredClone(s),b,'2026-10',2026,t0);
+ assert.equal(own.treasureShop.pets.items[0].affinity,2);
+ const seenByOwner=projectClubState(structuredClone(s),acct(s,'A'),'2026-10',2026,t0).players.find(x=>x.id==='B') as Record<string,unknown>;
+ assert.deepEqual(seenByOwner.giftablePets,['axolotl','duck']);
+ assert.equal(petDay(Date.parse('2026-10-01T22:30:00Z')),'2026-10-02','days follow Madrid time');
+});
