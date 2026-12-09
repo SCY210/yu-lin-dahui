@@ -1,14 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {apply} from '../lib/domain/commands';
-import {avatarFrames,frameBase,frameBoxes,frameBoxPrice,frameDraw,frameEquip,frameSell,frameSellPrice,frameSwap,frameUpgrade,frameUpgradeFor,framesInBox,openFrameBoxes,wornFrame} from '../lib/domain/avatar-frames';
+import {avatarFrames,frameBase,frameBoxes,frameBoxPrice,frameDraw,frameDrawKeep,frameDrawOdds,frameDrawPity,frameDrawTotalWeight,frameEquip,framePrizeCoins,frameSell,frameSellPrice,frameSwap,frameUpgrade,frameUpgradeFor,framesInBox,openFrameBoxes,rollFramePrize,wornFrame} from '../lib/domain/avatar-frames';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {coinEpoch as at,coinFixture} from './helpers/automatic-coins-fixture';
 import type {State} from '../lib/domain/types';
 
 const owner=(s:State)=>s.accounts[0],member=(s:State)=>s.accounts[1],classic=framesInBox('classic');
 function funded(coins:number){const s=coinFixture();treasureGrant(s,owner(s),{playerId:'p1',amount:coins,reason:'Fictional grant',requestId:crypto.randomUUID()},at);return s}
-const draw=(s:State,random?:()=>number,requestId:string=crypto.randomUUID())=>frameDraw(s,member(s),{expectedPrice:frameBoxPrice,requestId},at,random);
+/** The first roll picks the prize tier (0 lands on gold); later rolls pick the frame. */
+const gold=(pickAt:()=>number=()=>0)=>{let first=true;return()=>first?(first=false,0):pickAt()};
+const draw=(s:State,random?:()=>number,requestId:string=crypto.randomUUID())=>frameDraw(s,member(s),{expectedPrice:frameBoxPrice,requestId},at,gold(random))?.frameId;
 const sell=(s:State,frameId:string,requestId:string=crypto.randomUUID(),expectedPrice=frameSellPrice)=>frameSell(s,member(s),{frameId,expectedPrice,requestId},at);
 
 test('each draw costs 150 coins, wears the new frame and never repeats one, so six draws complete the set',()=>{
@@ -39,7 +41,7 @@ test('members wear only frames they own and can take a frame off',()=>{
 test('members reach the blind box through the ordinary command path; guests and disabled players cannot draw',async()=>{
  const s=funded(frameBoxPrice);
  await apply(s,member(s),'frameDraw',{expectedPrice:frameBoxPrice,requestId:crypto.randomUUID()},at);
- assert.equal(s.players[1].avatarFrames?.length,1);assert.equal(treasureBalance(s,'p1'),0);
+ const [drawn]=s.players[1].frameDraws!;assert.equal(drawn.tier==='gold',s.players[1].avatarFrames?.length===1,'a frame only on gold');assert.equal(treasureBalance(s,'p1'),drawn.coins??0);
  const off=funded(frameBoxPrice);off.players[1].enabled=false;
  assert.throws(()=>draw(off),/正式球友/);
 });
@@ -80,7 +82,7 @@ test('blind boxes are separate: a draw names its box, only draws from it, and a 
  assert.ok(avatarFrames.every(f=>frameBoxes.some(b=>b.id===f.box)));
  assert.deepEqual(openFrameBoxes().map(b=>b.id),frameBoxes.filter(b=>framesInBox(b.id).length).map(b=>b.id));
  const s=funded(frameBoxPrice*2),classic=framesInBox('classic').map(f=>f.id) as string[];
- const id=frameDraw(s,member(s),{box:'classic',expectedPrice:frameBoxPrice,requestId:crypto.randomUUID()},at,()=>0.99)!;
+ const id=frameDraw(s,member(s),{box:'classic',expectedPrice:frameBoxPrice,requestId:crypto.randomUUID()},at,gold(()=>0.99))!.frameId!;
  assert.ok(classic.includes(id));assert.equal(s.players[1].avatarFrame,id);
  assert.throws(()=>frameDraw(s,member(s),{box:'moon',expectedPrice:frameBoxPrice,requestId:crypto.randomUUID()},at));
  for(const b of frameBoxes.filter(b=>!framesInBox(b.id).length)){
@@ -135,4 +137,48 @@ test('an upgrade needs enough coins, and holding 沧溟神戟 counts as holding 
  const got=new Set<string>();for(let i=0;i<classic.length-1;i++)got.add(draw(s,()=>0.999)!);
  assert.ok(!got.has('sea-trident'),'the upgraded frame is never drawn again');assert.equal(got.size,classic.length-1);
  assert.throws(()=>draw(s),/已全部集齐/);
+});
+
+/** A roll that lands in the middle of the named odds entry. */
+const rollFor=(match:(o:typeof frameDrawOdds[number])=>boolean)=>{let from=0;for(const o of frameDrawOdds){if(match(o))return (from+o.weight/2)/frameDrawTotalWeight;from+=o.weight}throw new Error('no such odds')};
+const open=(s:State,roll:number,box:'classic'|'xmas'='classic',requestId:string=crypto.randomUUID())=>frameDraw(s,member(s),{box,expectedPrice:frameBoxes.find(b=>b.id===box)!.price,requestId},at,()=>roll)!;
+
+test('the prize pool: gold is a frame, purple a talisman in the ring, and the coin tiers pay back a share of the price',()=>{
+ assert.equal(frameDrawTotalWeight,1000);
+ assert.deepEqual(frameDrawOdds.filter(o=>o.tier==='gold').map(o=>o.weight),[120],'a frame is 12%');
+ const s=funded(frameBoxPrice*4),p=s.players[1];
+ const talisman=open(s,rollFor(o=>o.tier==='purple'&&o.talisman==='shield'));
+ assert.equal(talisman.tier,'purple');assert.equal(talisman.talisman,'shield');assert.equal(p.avatarFrames,undefined,'no frame this time');
+ assert.deepEqual(p.talismans?.map(t=>[t.kind,t.usedAt]),[['shield',undefined]],'the talisman waits in the ring, unused');
+ assert.equal(s.treasureLedger.at(-1)!.reason,'头像框盲盒：开出金钟符');
+ const blue=open(s,rollFor(o=>o.tier==='blue'));assert.equal(blue.coins,100);
+ assert.equal(treasureBalance(s,'p1'),frameBoxPrice*2+100);
+ const [spend,prize]=s.treasureLedger.slice(-2);
+ assert.deepEqual([spend.kind,spend.delta,spend.reason],['redeem',-frameBoxPrice,'头像框盲盒：开出 100 羽币']);
+ assert.deepEqual([prize.kind,prize.delta,prize.reason],['prize',100,'头像框盲盒奖励：100 羽币']);
+ assert.deepEqual(['green','white'].map(tier=>framePrizeCoins(frameBoxPrice,(frameDrawOdds.find(o=>o.tier===tier) as {share:number}).share)),[50,20]);
+ assert.deepEqual(['blue','green','white'].map(tier=>framePrizeCoins(100,(frameDrawOdds.find(o=>o.tier===tier) as {share:number}).share)),[65,35,15],'a 100-coin box pays back the same shares');
+ const frame=open(s,rollFor(o=>o.tier==='gold'));assert.equal(frame.tier,'gold');assert.equal(p.avatarFrame,frame.frameId);
+ assert.deepEqual(p.frameDraws?.map(d=>d.tier),['purple','blue','gold']);
+ assert.deepEqual(s.audits.filter(a=>a.action==='frameDraw').map(a=>(a.changes as {tier:string}).tier),['purple','blue','gold']);
+});
+
+test('pity: after nine draws without a frame the tenth is a frame, then the count starts again, per box',()=>{
+ assert.equal(frameDrawPity,10);
+ const s=funded(frameBoxPrice*30),p=s.players[1],white=rollFor(o=>o.tier==='white');
+ for(let i=0;i<9;i++)assert.equal(open(s,white).tier,'white');
+ assert.equal(p.frameLuck?.classic,9);
+ assert.equal(open(s,white,'xmas').tier,'white','another box keeps its own count');assert.equal(p.frameLuck?.xmas,1);
+ const tenth=open(s,white);assert.equal(tenth.tier,'gold','the tenth draw is a frame whatever the roll');assert.ok(tenth.frameId);
+ assert.equal(p.frameLuck?.classic,0);assert.equal(open(s,white).tier,'white');assert.equal(p.frameLuck?.classic,1);
+ assert.equal(rollFramePrize(frameDrawPity-1,()=>0.99).tier,'gold');assert.equal(rollFramePrize(0,()=>0.99).tier,'white');
+});
+
+test('a resent draw returns the same prize without paying or charging again, and other members never see pity or draws',()=>{
+ const s=funded(frameBoxPrice),requestId=crypto.randomUUID(),blue=rollFor(o=>o.tier==='blue');
+ const first=open(s,blue,'classic',requestId),again=open(s,rollFor(o=>o.tier==='gold'),'classic',requestId);
+ assert.deepEqual(again,first);assert.equal(treasureBalance(s,'p1'),100);assert.equal(s.players[1].frameDraws?.length,1);assert.equal(s.players[1].frameLuck?.classic,1);
+ assert.equal(s.treasureLedger.filter(r=>r.kind==='prize').length,1);
+ const kept=funded(frameBoxPrice*(frameDrawKeep+2));for(let i=0;i<frameDrawKeep+2;i++)open(kept,rollFor(o=>o.tier==='white'));
+ assert.equal(kept.players[1].frameDraws?.length,frameDrawKeep,'only the latest draws are kept');
 });

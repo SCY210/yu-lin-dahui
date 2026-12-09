@@ -35,6 +35,8 @@ import {enableDefaultAttendance,applyDefaultAttendance} from './domain/attendanc
 
 // Retired profile fields may remain in stored JSON for compatibility, but are never shown: grip/shoes and the self-assessed level.
 const hiddenProfileKeys=['grip','shoes','level'];
+/** 盲盒保底计数和抽盒记录只给本人看（treasureShopView），不进公开的球友列表。 */
+function withoutDrawRecords<T extends {frameLuck?:unknown;frameDraws?:unknown}>(p:T):Omit<T,'frameLuck'|'frameDraws'>{const copy={...p};delete copy.frameLuck;delete copy.frameDraws;return copy}
 /** Whose phone numbers a member may read besides their own: everyone they pay or who pays them in a visible fee
  * split, and the split's collector, so members can transfer directly (docs/PROFILE_PHONE.md). The owner and
  * administrators read every number. */
@@ -111,7 +113,7 @@ export function projectClubState(s:State,a:Account,period:string,year:number,now
   bountyHonors:bountyHonors(history,now,id=>ledger.byPlayer.get(id)??[]),
   // Bought 传音喇叭 texts scroll at the top for everyone until they expire (app/horn-banner.tsx).
   hornBroadcasts:hornBroadcasts(history,now),
-  players:s.players.filter(p=>!p.guestEventId||ids.has(p.guestEventId)).map(({talismans:_talismans,...p})=>({...p,...(p.avatarFrames?{avatarFrames:p.avatarFrames.map(f=>({id:f.id,at:f.at}))}:{}),
+  players:s.players.filter(p=>!p.guestEventId||ids.has(p.guestEventId)).map(withoutDrawRecords).map(({talismans:_talismans,...p})=>({...p,...(p.avatarFrames?{avatarFrames:p.avatarFrames.map(f=>({id:f.id,at:f.at}))}:{}),
    // Talismans in force are public (the seal by the name); what a member holds stays in their own shop view.
    ...(_talismans?.length?(list=>list.length?{activeTalismans:list}:{})(activeTalismans({talismans:_talismans},charms,now)):{}),winningStreak:p.enabled&&members.has(p.id)?avatarStreaks.get(p.id)?.winningStreak??noStreak:noStreak,losingStreak:p.enabled&&members.has(p.id)?avatarStreaks.get(p.id)?.losingStreak??noStreak:noStreak,...(guests.has(p.id)?{guest:true,guestHost:guestHostName(s,p.id)??'球友',guestHostId:guestHostPlayerId(s,p.id),guestLevel:guestLevelAt(p)}:{}),profileEditMode:profileEditMode(s,p.id,a),protectedOwner:p.id===ownerPlayerId,...(p.profile?{profile:Object.fromEntries(Object.entries(p.profile).filter(([key])=>!hiddenProfileKeys.includes(key)&&(key!=='phone'||showPhone(p.id))))}:{}),...(!admin?{rating:null,initialRating:null,ratingReason:''}:{}),ownerId:p.ownerId===a.id?a.id:''})),
   events:s.events.map(e=>({...e,canViewCourtOccupancy:a.id===ownerId||!!e.creatorId&&e.creatorId===a.id,mapUrl:googleMapsUrl(e.venue,e.address),

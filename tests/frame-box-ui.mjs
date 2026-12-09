@@ -52,7 +52,7 @@ try{
  // 信息栏：价格、余额、已收集、规则和抽一次按钮；卖出只在介绍里出现。
  const stats=text(renderer.root.findByProps({className:'fb-stats'}));
  for(const part of ['每抽150 羽币','余额1,000 羽币','已收集2 / 6'])assert.ok(stats.includes(part),part);
- assert.ok(page().includes('抽到的都是你还没有的款；不想要的可以卖出，每款得 50 羽币'));assert.ok(!page().includes('必定集齐'),'sells make the old six-draw promise wrong');
+ assert.ok(page().includes('每抽 12% 开出头像框（金），否则开出灵符（紫）或羽币（蓝 · 绿 · 白）；连续 9 次没出头像框，第 10 次必出。头像框只出你还没有的款；不想要的可以卖出，每款得 50 羽币'));assert.ok(stats.includes('保底10 抽内'),'no draws yet: ten to go');assert.ok(!page().includes('必定集齐'),'sells make the old six-draw promise wrong');
  assert.equal(text(drawButton()),'抽一次 · 150 羽币');assert.ok(!drawButton().props.disabled);assert.equal(sells().length,0,'actions live in the details, not on the shelf');assert.equal(lamps().length,0);
  // 点格子看介绍：已拥有的可佩戴和卖出，载荷严格只有 frameId 和 expectedPrice，requestId 由服务端注入。
  await view('竹林听风');assert.ok(titles().includes('竹林听风'));assert.ok(page().includes('翠玉框缠金丝竹节'));assert.ok(page().includes('已拥有 · 收在储物戒'));
@@ -112,5 +112,23 @@ try{
  const xmasStats=text(renderer.root.findByProps({className:'fb-stats'}));for(const part of ['每抽100 羽币','已收集1 / 3'])assert.ok(xmasStats.includes(part),part);
  await press(drawButton(),'draw christmas');form=forms.at(-1);assert.equal(form.action,'frameDraw');assert.deepEqual(form.values,{box:'xmas',expectedPrice:100});
  await press(tabs()[3],'zodiac tab');assert.equal(cells().length,12);assert.ok(titles().includes('十二生肖盲盒'));assert.equal(tagged().length,0);
+ // 奖池：概率公示列出每一档；保底随连续没出头像框的次数倒数；开出灵符或羽币时弹出奖励卡片，不跑灯、不全屏揭晓。
+ await mount({owned:['ink-feather'],balance:1000,draws:[],luck:{classic:7}});
+ const odds=renderer.root.findByProps({className:'fb-odds'});const rows=odds.findAllByType('tr').slice(1).map(r=>r.findAllByType('td').map(text));
+ assert.deepEqual(rows,[['金','头像框（这个盲盒里你还没有的款）','12%'],['紫','聚灵符','3%'],['紫','续脉符','6%'],['紫','替死符','7%'],['紫','金钟符','14%'],['蓝','100 羽币','13%'],['绿','50 羽币','25%'],['白','20 羽币','20%']]);
+ assert.ok(text(renderer.root.findByProps({className:'fb-stats'})).includes('保底3 抽内'));
+ await press(drawButton(),'draw for a talisman');form=forms.at(-1);for(const part of ['12% 开出头像框','灵符或羽币','再抽 3 次内必出头像框'])assert.ok(form.description.includes(part),part);
+ await update({draws:[{requestId:'r1',box:'classic',at:1,tier:'purple',talisman:'shield'}],luck:{classic:8},balance:850});
+ assert.ok(titles().includes('开出 · 紫 · 金钟符'),'a talisman prize gets its own card');assert.ok(page().includes('已收进储物戒'));assert.equal(lamps().length,0);assert.equal(revealTitle(),undefined);
+ assert.ok(drawButton().props.disabled,'no second draw while the prize card is open');
+ await press(buttons().find(b=>b.props.className==='fb-prize-take'),'take prize');assert.ok(!titles().some(t=>t.startsWith('开出')));
+ assert.ok(text(renderer.root.findByProps({className:'fb-recent'})).includes('金钟符'));assert.ok(text(renderer.root.findByProps({className:'fb-stats'})).includes('保底2 抽内'));
+ await press(drawButton(),'draw for coins');await update({draws:[{requestId:'r2',box:'classic',at:2,tier:'blue',coins:100},{requestId:'r1',box:'classic',at:1,tier:'purple',talisman:'shield'}],luck:{classic:9},balance:800});
+ assert.ok(titles().includes('开出 · 蓝 · 100 羽币'));assert.ok(page().includes('已存入你的羽币'));
+ await press(buttons().find(b=>b.props.className==='fb-prize-take'),'take coins');assert.ok(text(renderer.root.findByProps({className:'fb-stats'})).includes('本抽必出'));
+ await update({balance:820});assert.ok(!titles().some(t=>t.startsWith('开出')),'a refresh without a new draw shows nothing');
+ // 金档：收藏里多出一款，照旧揭晓头像框（这里仍是减少动态效果，直接揭晓），不弹奖励卡片。
+ await press(drawButton(),'pity draw');await update({owned:['ink-feather','moon-mountain'],worn:'moon-mountain',draws:[{requestId:'r3',box:'classic',at:3,tier:'gold',frameId:'moon-mountain'}],luck:{classic:0}});
+ assert.ok(!titles().some(t=>t.startsWith('开出')));assert.equal(revealTitle(),'道友喜得「山月听潮」','gold reveals the frame (reduced motion is still on here, so at once)');
  console.log('PASS frame box UI: separate blind boxes with their own shelf, price and draw payload,cabinet compartments and owned tags, info panel, details with strict wear/sell payloads, busy, low-balance and sold-out states, lamp run then flash then reveal, no reveal or lamp on a sale, timers cleared on unmount, reduced motion skips the lamp, full-screen reveal opens from the drawn compartment');
 }finally{if(renderer)await act(()=>renderer.unmount());realTimers();delete globalThis.matchMedia;delete globalThis.drawShow;globalThis.IS_REACT_ACT_ENVIRONMENT=previous}

@@ -23,7 +23,7 @@ type Ledger=ClubData['treasureShop']['ledger'][number];
 type Props={data:ClubData;open:CardContext['open'];busy?:boolean;name?:(id:string)=>string};
 const count=(n:number)=>new Intl.NumberFormat('zh-CN').format(n);
 const statusName={pending:'待领取',fulfilled:'已完成',cancelled:'已取消'};
-const ledgerNames:Record<string,string>={grant:'宗主调整',redeem:'礼品兑换',refund:'兑换退款',automatic_reward:'活动奖励',automatic_correction:'奖励校正',gift_sent:'赠送球友',gift_received:'收到赠礼'};
+const ledgerNames:Record<string,string>={grant:'宗主调整',redeem:'礼品兑换',refund:'兑换退款',prize:'盲盒奖励',automatic_reward:'活动奖励',automatic_correction:'奖励校正',gift_sent:'赠送球友',gift_received:'收到赠礼'};
 const kindNames={physical:'实物礼品',digital:'虚拟礼品',gift:'道缘礼物',horn:'传音喇叭'} as const;
 const productFields:Field[]=[{key:'name',label:'商品名称'},{key:'description',label:'商品介绍与领取说明',type:'textarea',required:false},choice('kind','商品类型',[['physical','实物礼品'],['digital','虚拟礼品'],['gift','道缘礼物'],['horn','传音喇叭']]),{key:'price',label:'兑换价格 · 羽币',type:'number',min:1,max:1000000,step:1,whenNot:{key:'kind',value:'horn'}},{key:'hornSpecs',label:'保留时长与价格（每行一个规格，如「1小时 10」「1天 30」）',type:'textarea',when:{key:'kind',value:'horn'},requiredWhen:{key:'kind',value:'horn'}},{key:'stock',label:'可兑换库存',type:'number',min:0,max:1000000,step:1},{key:'active',label:'上架商品',type:'checkbox'}];
 

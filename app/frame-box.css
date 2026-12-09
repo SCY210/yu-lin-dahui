@@ -5,7 +5,7 @@
 /* 信息栏：手机在展柜上方，电脑在左侧。 */
 .fb-info{display:flex;flex-direction:column;gap:10px;padding:16px}
 .fb-info h2{display:flex;align-items:center;gap:7px;margin:0;font-size:18px;letter-spacing:1px;color:var(--fb-gold)}
-.fb-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0}
+.fb-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0}
 .fb-stats>div{min-width:0;padding:7px 8px;border-radius:10px;background:#00000038;box-shadow:inset 0 0 0 1px #e6c27826}
 .fb-stats dt{font-size:11px;color:var(--fb-dim)}
 .fb-stats dd{margin:0;font-size:12px;color:var(--fb-dim);white-space:nowrap;font-variant-numeric:tabular-nums}.fb-stats strong{font-size:17px;color:#ffe2a0}
@@ -77,6 +77,28 @@ span.avatar.fb-detail-face{width:104px;height:104px}
 }
 @media(prefers-reduced-motion:reduce){.fb-hit .fb-lamp,.fb-hit .fb-stage{animation:none}.fb-lamp,.fb-stage{transition:none}}
 /* 水墨江湖：紫檀漆柜配朱砂匾、宋体题字，方角收边。 */
+.fb-stats strong{font-size:16px}
+/* 盲盒奖池：档位颜色（金 头像框、紫 灵符、蓝绿白 羽币）、概率公示、最近开出和非头像框奖励的揭晓卡片。 */
+.fb{--tier-gold:#f4c64e;--tier-purple:#c08bff;--tier-blue:#63b3ff;--tier-green:#6fd394;--tier-white:#e4ddd0}
+.fb-tier-gold{--tier:var(--tier-gold,#f4c64e)}.fb-tier-purple{--tier:var(--tier-purple,#c08bff)}.fb-tier-blue{--tier:var(--tier-blue,#63b3ff)}.fb-tier-green{--tier:var(--tier-green,#6fd394)}.fb-tier-white{--tier:var(--tier-white,#e4ddd0)}
+.fb-gold-text{color:var(--tier-gold);font-weight:800}
+.fb-odds{border-radius:10px;background:#00000030;box-shadow:inset 0 0 0 1px #e6c27826;font-size:12px;color:var(--fb-dim)}
+.fb-odds summary{min-height:36px;display:flex;align-items:center;padding:0 12px;cursor:pointer;color:var(--fb-gold);font-weight:700;letter-spacing:.5px}
+.fb-odds table{width:calc(100% - 16px);margin:0 8px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.fb-odds th{padding:4px 6px;text-align:left;font-weight:500;font-size:11px;color:var(--fb-dim);border-bottom:1px solid #e6c27826}
+.fb-odds td{padding:5px 6px;border-bottom:1px solid #ffffff0d;color:var(--fb-ink)}.fb-odds td:last-child,.fb-odds th:last-child{text-align:right}
+.fb-odds tr.fb-tier-gold td{color:#ffe08a;font-weight:700}
+.fb-odds p{margin:8px 12px 10px;line-height:1.6}
+.fb-chip{display:inline-flex;align-items:center;min-height:20px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:700;color:var(--tier);background:#ffffff12;background:color-mix(in srgb,var(--tier) 16%,transparent);box-shadow:inset 0 0 0 1px var(--tier);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tier) 55%,transparent);white-space:nowrap}
+.fb-recent{display:flex;align-items:center;gap:8px;min-width:0;font-size:11px;color:var(--fb-dim)}
+.fb-recent>span{flex-shrink:0}.fb-recent ul{display:flex;gap:5px;margin:0;padding:0;list-style:none;overflow-x:auto;scrollbar-width:none}
+.fb-prize .fb-prize-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;margin:6px auto 4px;width:min(220px,100%);padding:26px 16px 20px;border-radius:16px;color:var(--tier);background:linear-gradient(180deg,#2b1a10,#140a05);box-shadow:inset 0 0 0 2px var(--tier);background:radial-gradient(90% 70% at 50% 30%,color-mix(in srgb,var(--tier) 34%,transparent),transparent 70%),linear-gradient(180deg,#2b1a10,#140a05);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--tier) 70%,transparent),0 0 34px color-mix(in srgb,var(--tier) 45%,transparent);animation:fb-prize-pop .55s cubic-bezier(.2,1.4,.4,1) both}
+.fb-prize .fb-prize-card strong{font-size:22px;color:#fff6e0;text-shadow:0 0 12px var(--tier);text-shadow:0 0 12px color-mix(in srgb,var(--tier) 80%,transparent)}
+.fb-prize-tier{position:absolute;top:8px;left:10px;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:800;color:#1b1006;background:var(--tier)}
+.fb-prize-effect{margin:8px 0 0;font-size:13px;line-height:1.6;color:var(--ts-muted,#69708a);text-align:center}
+.fb-prize-take{display:block;width:100%;min-height:46px;margin-top:12px;border:0;border-radius:12px;font-size:16px;font-weight:800;color:#3b2207;background:linear-gradient(180deg,#fff0c2,#ecc263 50%,#c08a2e)}
+@keyframes fb-prize-pop{from{opacity:0;transform:scale(.6) rotate(-4deg)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.fb-prize .fb-prize-card{animation:none}}
 .wuxia-theme .fb{--fb-gold:#d9b878;--fb-ink:#f1e4c6;--fb-dim:#c2ae88;--fb-wood:#34181a;--fb-wood-dark:#190b0b}
 .wuxia-theme .fb-info,.wuxia-theme .fb-cabinet{border-radius:4px;border-color:#a8864f;box-shadow:inset 0 0 0 3px #1f0d0d,inset 0 0 0 4px #d9b87845,0 10px 24px #2a140f30}
 .wuxia-theme .fb-info h2,.wuxia-theme .fb-name,.wuxia-theme .fb-plaque,.wuxia-theme .fb-draw{font-family:'KaiTi','STKaiti','Kaiti SC','Songti SC','SimSun',serif}

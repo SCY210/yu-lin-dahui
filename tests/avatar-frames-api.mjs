@@ -10,7 +10,7 @@ import {seedAccountNoticeFixture} from './helpers/account-notice.mjs';
 
 mkdirSync('.test-output',{recursive:true});
 const fixture=globalThis.__avatarFramesApi={env:{},identity:new AsyncLocalStorage()};
-await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {treasureBalance,treasureGrant} from './lib/domain/treasure-shop';export {frameBoxPrice,frameSellPrice,avatarFrames} from './lib/domain/avatar-frames';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';`,resolveDir:process.cwd(),loader:'ts'},outfile:'.test-output/avatar-frames-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-avatar-frames',setup(b){
+await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {treasureBalance,treasureGrant} from './lib/domain/treasure-shop';export {frameBoxPrice,frameSellPrice,avatarFrames,frameDrawOdds,frameDrawTotalWeight} from './lib/domain/avatar-frames';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';`,resolveDir:process.cwd(),loader:'ts'},outfile:'.test-output/avatar-frames-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-avatar-frames',setup(b){
  b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'avatar-frames'}));
  b.onResolve({filter:/(?:^|\/)auth$/},()=>({path:'auth',namespace:'avatar-frames'}));
  b.onLoad({filter:/.*/,namespace:'avatar-frames'},a=>({loader:'js',contents:a.path==='env'?'export const env=globalThis.__avatarFramesApi.env;':'export const getAppUser=async()=>globalThis.__avatarFramesApi.identity.getStore()??null;export const passwordEnabled=async()=>true;'}));
@@ -18,6 +18,10 @@ await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';expo
 const db=sqliteD1();fixture.env.DB=db.db;
 const api=await import(pathToFileURL(resolve('.test-output/avatar-frames-api.mjs')).href);
 const originalNow=Date.now;Date.now=()=>api.coinEpoch;
+// 盲盒的随机数来自 crypto.getRandomValues：这里固定成 roll（0 落在金档并抽第一款没有的头像框），让结果可预期。
+const realRandom=crypto.getRandomValues.bind(crypto);let roll=0;
+crypto.getRandomValues=array=>{if(array instanceof Uint32Array&&array.length===1){array[0]=Math.floor(roll*2**32);return array}return realRandom(array)};
+const rollFor=tier=>{let from=0;for(const o of api.frameDrawOdds){if(o.tier===tier)return (from+o.weight/2)/api.frameDrawTotalWeight;from+=o.weight}};
 const identity=id=>({userId:id,method:'password',displayName:'Fictional '+id});
 const origin='https://club.example';
 const get=async id=>fixture.identity.run(identity(id),()=>api.GET(new Request(origin+'/api/club')));
@@ -83,5 +87,14 @@ try{
  assert.ok(!p.avatarFrames.some(f=>f.id==='sea-trident')&&p.avatarFrames.some(f=>f.id==='abyss-trident'));assert.equal(p.avatarFrame,'abyss-trident');assert.equal(api.treasureBalance(stored,'p1'),price-upPrice);
  assert.equal(stored.audits.at(-1).action,'frameUpgrade');
  r=await post('member1','frameUpgrade',{frameId:'sea-trident',expectedPrice:upPrice},upId);assert.equal(r.status,200);assert.equal(api.treasureBalance(await api.load(),'p1'),price-upPrice,'A resent upgrade is not charged twice');
- console.log('PASS avatar frames API: envelope replay key, stale-revision draw, no double charge, no duplicate frames, funds guard, owned-only wearing, take off, public projection without replay keys, and selling back once with take-off and redraw, owner-only frame swap, and the 150-coin trident upgrade');
-}finally{db.close();Date.now=originalNow;delete globalThis.__avatarFramesApi}
+ r=await post('owner','treasureGrant',{playerId:'p1',amount:price,reason:'Fictional grant'});assert.equal(r.status,200,await r.clone().text());
+ // 奖池：蓝档开出羽币，另记一条奖励流水；保底计数和抽盒记录只在本人的宝阁视图里，别人看不到。
+ roll=rollFor('blue');
+ r=await post('member1','frameDraw',{box:'zodiac',expectedPrice:price});assert.equal(r.status,200,await r.clone().text());
+ stored=await api.load();assert.equal(api.treasureBalance(stored,'p1'),100);assert.deepEqual(stored.treasureLedger.at(-1).kind,'prize');
+ const mine=(await (await get('member1')).json()).treasureShop;assert.equal(mine.frameLuck.zodiac,1);assert.deepEqual([mine.frameDraws[0].tier,mine.frameDraws[0].coins,mine.frameDraws[0].box],['blue',100,'zodiac']);
+ const theirs=await (await get('member2')).json(),seenP1=theirs.players.find(x=>x.id==='p1');
+ assert.ok(!Object.hasOwn(seenP1,'frameLuck')&&!Object.hasOwn(seenP1,'frameDraws'),'pity and draws stay private');assert.deepEqual(theirs.treasureShop.frameDraws,[]);
+ roll=0;
+ console.log('PASS avatar frames API: envelope replay key, stale-revision draw, no double charge, no duplicate frames, funds guard, owned-only wearing, take off, public projection without replay keys, and selling back once with take-off and redraw, owner-only frame swap, the 150-coin trident upgrade, coin prize with its own ledger row, private pity and draw history');
+}finally{db.close();Date.now=originalNow;crypto.getRandomValues=realRandom;delete globalThis.__avatarFramesApi}

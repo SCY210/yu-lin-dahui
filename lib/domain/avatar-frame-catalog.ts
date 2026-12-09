@@ -1,7 +1,7 @@
 /* Shared by the server rules (avatar-frames.ts) and the avatar on the page; no dependencies, so the client stays light. */
-/** 头像框盲盒 come in separate boxes (常驻、圣诞、新年、十二生肖、十二星座). One draw from a box costs that box's price and gives a
- * random frame from that box the member does not own yet, so a full box takes exactly as many draws as it has frames.
- * A new frame is worn at once; owned frames can be switched or taken off. A box with no frames yet is not on sale. */
+/** 头像框盲盒 come in separate boxes (常驻、圣诞、新年、十二生肖、十二星座). One draw from a box costs that box's price and opens
+ * one prize from frameDrawOdds below: a frame from that box the member does not own yet (gold, with a pity count), a 灵符
+ * or 羽币. A new frame is worn at once; owned frames can be switched or taken off. A box with no frames yet is not on sale. */
 export const frameBoxes=[
  {id:'classic',name:'常驻盲盒',price:150},
  {id:'xmas',name:'圣诞盲盒',price:100},
@@ -52,6 +52,28 @@ export const avatarFrames=[
 ] as const satisfies readonly {id:string;box:FrameBoxId;name:string;note:string;upgrade?:{from:string;price:number};look?:'classic'}[];
 export type AvatarFrameId=typeof avatarFrames[number]['id'];
 export type AvatarFrame=typeof avatarFrames[number];
+/** 盲盒奖池（docs/TREASURE_SHOP.md）：每抽一次按权重（合计 1000）开出一档奖励。金档是头像框，只出这个盲盒里自己还没有的款；
+ * 紫档是一张灵符，直接收进储物戒；蓝、绿、白档是羽币，按盒价的固定比例返还（取整到 5）。同一个盲盒连续
+ * frameDrawPity-1 次没出头像框时，下一抽必出头像框（保底），出了头像框就重新计数。 */
+export const frameDrawPity=10;
+export type FramePrizeTier='gold'|'purple'|'blue'|'green'|'white';
+export const framePrizeTiers:{tier:FramePrizeTier;name:string}[]=[{tier:'gold',name:'金'},{tier:'purple',name:'紫'},{tier:'blue',name:'蓝'},{tier:'green',name:'绿'},{tier:'white',name:'白'}];
+export const frameDrawOdds=[
+ {tier:'gold',weight:120},
+ {tier:'purple',talisman:'double',weight:30},
+ {tier:'purple',talisman:'streak',weight:60},
+ {tier:'purple',talisman:'proxy',weight:70},
+ {tier:'purple',talisman:'shield',weight:140},
+ {tier:'blue',share:2/3,weight:130},
+ {tier:'green',share:1/3,weight:250},
+ {tier:'white',share:2/15,weight:200},
+] as const satisfies readonly ({tier:'gold';weight:number}|{tier:'purple';talisman:string;weight:number}|{tier:'blue'|'green'|'white';share:number;weight:number})[];
+export const frameDrawTotalWeight=frameDrawOdds.reduce((n,o)=>n+o.weight,0);
+export type FrameDrawOdd=typeof frameDrawOdds[number];
+/** The 羽币 a coin prize pays for a box of this price. */
+export function framePrizeCoins(price:number,share:number){return Math.max(5,Math.round(price*share/5)*5)}
+/** One draw, as kept on the member (the latest few) and shown in their own shop view. */
+export type FrameDrawRecord={requestId:string;box:FrameBoxId;at:number;tier:FramePrizeTier;frameId?:AvatarFrameId;talisman?:string;coins?:number};
 /** The 常驻 box price, kept for older clients that read treasureShop.frameBox. */
 export const frameBoxPrice=frameBoxes[0].price;
 /** A drawn frame the member does not want can be sold back for this many 羽币; it leaves the collection and can be drawn again. */

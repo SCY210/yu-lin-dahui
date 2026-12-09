@@ -6,8 +6,9 @@ import {fail,type Account,type State} from './types';
 import {isClubOwner} from './ownership';
 import type {AvatarFrameId,FrameBoxId} from './avatar-frame-catalog';
 
-import {avatarFrames,frameBase,frameBoxes,frameName,frameSellPrice,frameUpgradeFor,framesInBox,isAvatarFrame} from './avatar-frame-catalog';
-export {avatarFrames,frameBase,frameBoxes,frameBoxPrice,frameName,frameSellPrice,frameUpgradeFor,framesInBox,isAvatarFrame,openFrameBoxes,wornFrame,type AvatarFrameId,type FrameBoxId} from './avatar-frame-catalog';
+import {avatarFrames,frameBase,frameBoxes,frameDrawOdds,frameDrawPity,frameDrawTotalWeight,frameName,framePrizeCoins,frameSellPrice,frameUpgradeFor,framesInBox,isAvatarFrame,type FrameDrawOdd,type FrameDrawRecord} from './avatar-frame-catalog';
+import {talismanName} from './talisman-catalog';
+export {avatarFrames,frameBase,frameBoxes,frameBoxPrice,frameDrawOdds,frameDrawPity,frameDrawTotalWeight,framePrizeCoins,framePrizeTiers,type FrameDrawRecord,type FramePrizeTier,frameName,frameSellPrice,frameUpgradeFor,framesInBox,isAvatarFrame,openFrameBoxes,wornFrame,type AvatarFrameId,type FrameBoxId} from './avatar-frame-catalog';
 const frameIds=avatarFrames.map(f=>f.id) as [AvatarFrameId,...AvatarFrameId[]],boxIds=frameBoxes.map(b=>b.id) as [FrameBoxId,...FrameBoxId[]];
 /** `box` picks the blind box; older clients send none and draw from 常驻. */
 export const frameDrawInput=z.object({box:z.enum(boxIds).optional(),expectedPrice:z.number().int().min(1).max(1000000),requestId:z.string().uuid()}).strict();
@@ -31,21 +32,48 @@ export function ownedFrames(p:{avatarFrames?:{id:string}[]}|undefined){return (p
 function pick<T>(items:readonly T[],random:()=>number){return items[Math.min(items.length-1,Math.floor(random()*items.length))]}
 function secureRandom(){const value=new Uint32Array(1);crypto.getRandomValues(value);return value[0]/2**32}
 
-export function frameDraw(s:State,a:Account,input:unknown,now:number,random:()=>number=secureRandom){
+/** Roll one prize: gold is forced once the box has gone frameDrawPity-1 draws without a frame. */
+export function rollFramePrize(luck:number,random:()=>number):FrameDrawOdd{
+ if(luck>=frameDrawPity-1)return frameDrawOdds[0];
+ let roll=Math.min(frameDrawTotalWeight-1,Math.floor(random()*frameDrawTotalWeight));
+ for(const odd of frameDrawOdds){if(roll<odd.weight)return odd;roll-=odd.weight}
+ return frameDrawOdds.at(-1)!;
+}
+/** 抽一次盲盒：扣盒价，按 frameDrawOdds 开出一档奖励（金：这个盲盒里还没有的头像框，抽到即佩戴；紫：一张灵符，收进储物戒；
+ * 蓝绿白：羽币，另记一条奖励流水）。同一盲盒连续没出头像框的次数记在 frameLuck，满 frameDrawPity-1 次后下一抽必出头像框。
+ * 每抽结果记在 frameDraws（只留最近 frameDrawKeep 条），同一请求编号重发只返回原结果，不重复扣费或发奖。 */
+export const frameDrawKeep=30;
+export function frameDraw(s:State,a:Account,input:unknown,now:number,random:()=>number=secureRandom):FrameDrawRecord|undefined{
  const c=frameDrawInput.parse(input),p=memberPlayer(s,a),box=frameBoxes.find(b=>b.id===(c.box??'classic'))!,price=box.price,pool=framesInBox(box.id);
  const prior=s.treasureLedger.find(r=>r.actor===a.id&&r.requestId===c.requestId);
- if(prior){if(prior.playerId!==p.id||prior.kind!=='redeem'||prior.delta!==-price)fail('此请求编号已经用于其他操作');return p.avatarFrames?.find(f=>f.requestId===c.requestId)?.id}
+ if(prior){
+  if(prior.playerId!==p.id||prior.kind!=='redeem'||prior.delta!==-price)fail('此请求编号已经用于其他操作');
+  const record=p.frameDraws?.find(d=>d.requestId===c.requestId);if(record)return record;
+  // 奖池上线前的抽盒只会抽到头像框。
+  const frame=p.avatarFrames?.find(f=>f.requestId===c.requestId);return frame&&{requestId:c.requestId,box:box.id,at:frame.at,tier:'gold',frameId:frame.id as AvatarFrameId};
+ }
  if(!pool.length)fail(`${box.name}还没有开放`);
  if(c.expectedPrice!==price)fail('409: 盲盒价格已更新，请刷新后重新确认');
  const owned=new Set(ownedFrames(p).map(frameBase)),left=pool.filter(f=>!owned.has(f.id));
  if(!left.length)fail(`${box.name}的 ${pool.length} 款头像框你已全部集齐`);
  if(treasureBalance(s,p.id)<price)fail('羽币余额不足');
- const frame=pick(left,random);
+ const luck=p.frameLuck?.[box.id]??0,odd=rollFramePrize(luck,random);
  // 常驻盲盒沿用上线时的流水文案，其余盲盒写明盒名。
- appendTreasureLedger(s,{playerId:p.id,delta:-price,kind:'redeem',reason:`${box.id==='classic'?'头像框盲盒':box.name}：抽中「${frame.name}」`,actor:a.id,at:now,requestId:c.requestId});
- p.avatarFrames=[...(p.avatarFrames??[]),{id:frame.id,at:now,requestId:c.requestId}];p.avatarFrame=frame.id;
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'frameDraw',reason:'抽头像框盲盒',changes:{playerId:p.id,box:box.id,frameId:frame.id,price}});
- return frame.id;
+ const label=box.id==='classic'?'头像框盲盒':box.name,record:FrameDrawRecord={requestId:c.requestId,box:box.id,at:now,tier:odd.tier};
+ let reason:string;
+ if(odd.tier==='gold'){
+  const frame=pick(left,random);record.frameId=frame.id;reason=`${label}：抽中「${frame.name}」`;
+  p.avatarFrames=[...(p.avatarFrames??[]),{id:frame.id,at:now,requestId:c.requestId}];p.avatarFrame=frame.id;
+ }else if(odd.tier==='purple'){
+  record.talisman=odd.talisman;reason=`${label}：开出${talismanName(odd.talisman)}`;
+  p.talismans=[...(p.talismans??[]),{id:crypto.randomUUID(),kind:odd.talisman,at:now,requestId:c.requestId}];
+ }else{record.coins=framePrizeCoins(price,odd.share);reason=`${label}：开出 ${record.coins} 羽币`}
+ appendTreasureLedger(s,{playerId:p.id,delta:-price,kind:'redeem',reason,actor:a.id,at:now,requestId:c.requestId});
+ if(record.coins)appendTreasureLedger(s,{playerId:p.id,delta:record.coins,kind:'prize',reason:`${label}奖励：${record.coins} 羽币`,actor:a.id,at:now,requestId:'prize:'+c.requestId});
+ p.frameLuck={...p.frameLuck,[box.id]:odd.tier==='gold'?0:luck+1};
+ p.frameDraws=[...(p.frameDraws??[]),record].slice(-frameDrawKeep);
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'frameDraw',reason:'抽头像框盲盒',changes:{playerId:p.id,box:box.id,price,tier:odd.tier,...(record.frameId?{frameId:record.frameId}:{}),...(record.talisman?{talisman:record.talisman}:{}),...(record.coins?{coins:record.coins}:{})}});
+ return record;
 }
 export function frameEquip(s:State,a:Account,input:unknown){
  const c=frameEquipInput.parse(input),p=memberPlayer(s,a);
