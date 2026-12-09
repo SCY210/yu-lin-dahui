@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {useVisibleAvatarMotion} from '../lib/client/visible-avatar-motion';
-import type {AvatarFrameId} from '../lib/domain/avatar-frame-catalog';
+import {frameAlwaysClassic,type AvatarFrameId} from '../lib/domain/avatar-frame-catalog';
 import './avatar-frame.css';
 
 import {loaders,type FrameArt} from './avatar-frames/loaders';
@@ -21,9 +21,15 @@ function install(id:AvatarFrameId,art:FrameArt){
  }
  if(!host.querySelector(`[data-yf="${id}"]`))host.firstElementChild!.insertAdjacentHTML('beforeend',`<g data-yf="${id}">${art.defs}</g>`);
 }
+/** A frame that always shows its 清雅原版 (catalog look:'classic'): its 水墨江湖 colour rules never match and its square
+ * version is never shown, so the round original appears in every theme, as a still image too. */
+export function classicOnly(art:FrameArt):FrameArt{
+ const swap=(html:string)=>html.replace(/class="([^"]*)"/g,(_,names:string)=>`class="${names.split(/\s+/).map(n=>n==='yf-round'?'yf-round-always':n==='yf-square'?'yf-square-off':n).join(' ')}"`);
+ return {...art,css:art.css.replace(/\.wuxia-theme\b/g,'.yf-wuxia-off'),back:swap(art.back),front:swap(art.front)};
+}
 export function loadFrame(id:AvatarFrameId){
  let promise=pending.get(id);
- if(!promise){promise=loaders[id]().then(art=>{install(id,art);ready.set(id,art);return art});promise.catch(()=>pending.delete(id));pending.set(id,promise)}
+ if(!promise){promise=loaders[id]().then(raw=>{const art=frameAlwaysClassic(id)?classicOnly(raw):raw;install(id,art);ready.set(id,art);return art});promise.catch(()=>pending.delete(id));pending.set(id,promise)}
  return promise;
 }
 function useFrameArt(id:AvatarFrameId){
@@ -38,7 +44,7 @@ function useFrameArt(id:AvatarFrameId){
 
 type Layer='back'|'front';
 /** Shell rules the art relies on (app/avatar-frame.css), repeated inside a still image where that stylesheet is absent. */
-const stillShell='.yf-art *{transform-box:view-box}.yf-square{display:none}.wuxia-theme .yf-round{display:none}.wuxia-theme .yf-square{display:inline}*{animation-play-state:paused!important}';
+const stillShell='.yf-art *{transform-box:view-box}.yf-square,.yf-square-off{display:none}.wuxia-theme .yf-round{display:none}.wuxia-theme .yf-square{display:inline}*{animation-play-state:paused!important}';
 /** A still frame is one standalone SVG image per frame, layer and theme, shared by every avatar wearing it: a page of 40
  * finished games used to put about 37,000 SVG nodes in the page for frames that never move. Inside an image the art's
  * size rules (`@container`, measured on the avatar) become `@media` on the image, which is 140% of the avatar. */
@@ -56,6 +62,8 @@ function stillFrameUrl(id:AvatarFrameId,art:FrameArt,layer:Layer,wuxia:boolean){
 function StillLayer({id,art,layer}:{id:AvatarFrameId;art:FrameArt;layer:Layer}){
  if(!art[layer])return null;
  const cls='yf-art yf-still'+(layer==='back'?' yf-back':'');
+ // eslint-disable-next-line @next/next/no-img-element -- A blob: URL of SVG made in the browser; next/image cannot load or optimise it.
+ if(frameAlwaysClassic(id))return <img className={cls} src={stillFrameUrl(id,art,layer,false)} alt="" aria-hidden="true" decoding="async" draggable={false}/>;
  return <>
   {/* eslint-disable-next-line @next/next/no-img-element -- A blob: URL of SVG made in the browser; next/image cannot load or optimise it. */}
   <img className={cls+' yf-round'} src={stillFrameUrl(id,art,layer,false)} alt="" aria-hidden="true" decoding="async" draggable={false}/>
@@ -69,7 +77,7 @@ function StillLayer({id,art,layer}:{id:AvatarFrameId;art:FrameArt;layer:Layer}){
  * instead of inline SVG. */
 export function FramedAvatar({frame,size='',title,still=false,children}:{frame:AvatarFrameId;size?:string;title?:string;still?:boolean;children:ReactNode}){
  const art=useFrameArt(frame),ref=useRef<HTMLSpanElement>(null),moving=useVisibleAvatarMotion(ref,!!art&&!still);
- return <span ref={ref} className={'avatar yf-frame yf-'+frame+(size?' '+size:'')} title={title} data-moving={moving?'true':'false'}>
+ return <span ref={ref} className={'avatar yf-frame yf-'+frame+(frameAlwaysClassic(frame)?' yf-classic':'')+(size?' '+size:'')} title={title} data-moving={moving?'true':'false'}>
   {art&&(still?<StillLayer id={frame} art={art} layer="back"/>:<span className="yf-layer" aria-hidden="true" dangerouslySetInnerHTML={{__html:art.back}}/>)}
   {children}
   {art&&(still?<StillLayer id={frame} art={art} layer="front"/>:<span className="yf-layer" aria-hidden="true" dangerouslySetInnerHTML={{__html:art.front}}/>)}
