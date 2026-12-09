@@ -117,3 +117,28 @@ test('pet actions go through the command entry for members, and other members on
  assert.deepEqual(seenByOwner.giftablePets,['axolotl','duck']);
  assert.equal(petDay(Date.parse('2026-10-01T22:30:00Z')),'2026-10-02','days follow Madrid time');
 });
+
+test('a gift egg replaces the free egg, and the owner can take back a gift egg before it hatches',async()=>{
+ const s=fixture(),owner=acct(s,'A'),c=acct(s,'C'),view=()=>projectClubState(structuredClone(s),c,'2026-10',2026,t0).treasureShop.pets;
+ await apply(s,owner,'petGift',{playerId:'C',kind:'axolotl'},t0);
+ await apply(s,owner,'petGift',{playerId:'C',kind:'duck'},t0+1);
+ const h=s.players.find(x=>x.id==='C')!.pets!,[axolotl,duck]=h.items;
+ assert.equal(h.nest,axolotl.id);assert.equal(view().canClaim,false);
+ await assert.rejects(()=>apply(s,c,'petClaim',{requestId:crypto.randomUUID()},t0),/宗主赠予的灵蛋/);
+ await assert.rejects(()=>apply(s,c,'petGiftRevoke',{playerId:'C',kind:'duck'},t0),/只有宗主/);
+ const seen=()=>projectClubState(structuredClone(s),owner,'2026-10',2026,t0).players.find(x=>x.id==='C') as Record<string,unknown>;
+ assert.deepEqual(seen().revocablePets,['axolotl','duck']);
+ // Taking back the egg in the nest moves the next unhatched egg in.
+ await apply(s,owner,'petGiftRevoke',{playerId:'C',kind:'axolotl'},t0+2);
+ assert.deepEqual(h.items.map(x=>x.kind),['duck']);assert.equal(h.nest,duck.id);assert.equal(duck.nestAt,t0+2);
+ assert.deepEqual(seen().giftablePets,['axolotl']);
+ assert.ok(s.audits.some(x=>x.action==='petGiftRevoke'));
+ duck.hatchedAt=t0+3;h.nest=undefined;
+ await assert.rejects(()=>apply(s,owner,'petGiftRevoke',{playerId:'C',kind:'duck'},t0),/已经破壳/);
+ await assert.rejects(()=>apply(s,owner,'petGiftRevoke',{playerId:'C',kind:'qing'},t0),/没有这颗/);
+ // With no gift left, a member who never claimed may take the free egg.
+ delete h.items[0].hatchedAt;await apply(s,owner,'petGiftRevoke',{playerId:'C',kind:'duck'},t0);
+ assert.equal(view().canClaim,true);
+ await apply(s,c,'petClaim',{requestId:crypto.randomUUID()},t0);
+ assert.equal(h.items.length,1);assert.equal(h.items[0].source,'draw');
+});

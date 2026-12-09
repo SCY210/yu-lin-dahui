@@ -23,10 +23,13 @@ export const petCareInput=z.object({petId:id,...Object.fromEntries(petCareKinds.
 export const petPillBuyInput=z.object({expectedPrice:z.number().int().min(1).max(1000000),requestId}).strict();
 export const petAscendInput=z.object({petId:id}).strict();
 export const petGiftInput=z.object({playerId:id,kind:z.enum(petKinds)}).strict();
-const schemas={petClaim:petClaimInput,petNest:petNestInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput};
+export const petGiftRevokeInput=z.object({playerId:id,kind:z.enum(petKinds)}).strict();
+const schemas={petClaim:petClaimInput,petNest:petNestInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput,petGiftRevoke:petGiftRevokeInput};
 export const petActions=Object.keys(schemas);
 /** A member's own pet actions touch only their own record, so they may rebase onto newer data (app/api/club/route.ts). */
-export const petSelfActions=petActions.filter(a=>a!=='petGift');
+export const petSelfActions=petActions.filter(a=>a!=='petGift'&&a!=='petGiftRevoke');
+/** 收到宗主赠予的灵蛋就不再免费领取。 */
+const hasGift=(h:PetHolding|undefined)=>!!h?.items.some(x=>x.source==='gift');
 export function isPetAction(action:string){return petActions.includes(action)}
 
 const madridDay=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -75,6 +78,7 @@ export function petClaim(s:State,a:Account,input:unknown,now:number,random:()=>n
  const c=petClaimInput.parse(input),p=member(s,a,'领取灵蛋'),h=holding(p);
  const prior=h.items.find(x=>x.requestId===c.requestId);if(prior)return prior;
  if(h.claimedAt)fail('灵蛋已经领过了，每人只能领一颗');
+ if(hasGift(h))fail('已收到宗主赠予的灵蛋，不能再免费领取');
  const pool=petDrawPool.filter(k=>!h.items.some(x=>x.kind===k));if(!pool.length)fail('这些灵宠你都有了');
  const kind=pool[Math.min(pool.length-1,Math.floor(random()*pool.length))];
  const pet=newPet(kind,'draw',now,{requestId:c.requestId});
@@ -93,6 +97,17 @@ export function petGift(s:State,a:Account,input:unknown,now:number){
  const pet=newPet(c.kind,'gift',now,{giftedBy:a.id});h.items.push(pet);nestIfEmpty(h,pet,now);
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petGift',reason:'宗主赠予灵蛋',changes:{playerId:p.id,kind:c.kind,petId:pet.id}});
  return pet;
+}
+/** 宗主取消赠予：只能收回还没破壳的赠蛋；它在孵化巢里就空出巢，换上储物戒里下一颗没孵的蛋。 */
+export function petGiftRevoke(s:State,a:Account,input:unknown,now:number){
+ if(!isClubOwner(s,a))fail('403: 只有宗主可以取消赠予');
+ const c=petGiftRevokeInput.parse(input),p=s.players.find(x=>x.id===c.playerId),h=p?.pets;
+ const pet=h?.items.find(x=>x.kind===c.kind&&x.source==='gift');
+ if(!p||!h||!pet)fail('对方没有这颗赠予的灵蛋');
+ if(pet.hatchedAt)fail('已经破壳的灵宠不能取消赠予');
+ h.items=h.items.filter(x=>x!==pet);
+ if(h.nest===pet.id){h.nest=undefined;const next=h.items.find(x=>!x.hatchedAt);if(next)nestIfEmpty(h,next,now)}
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petGiftRevoke',reason:'宗主取消赠予灵蛋',changes:{playerId:p.id,kind:pet.kind,petId:pet.id}});
 }
 /** 放入孵化巢：孵化巢一次只放一颗；之后打完的计分小局才算进度。 */
 export function petNest(s:State,a:Account,input:unknown,now:number){
@@ -181,6 +196,7 @@ export function applyPets(s:State,a:Account,action:string,input:unknown,now:numb
  switch(parsed.action){
   case 'petClaim':petClaim(s,a,parsed.payload,now);break;
   case 'petGift':petGift(s,a,parsed.payload,now);break;
+  case 'petGiftRevoke':petGiftRevoke(s,a,parsed.payload,now);break;
   case 'petNest':petNest(s,a,parsed.payload,now);break;
   case 'petWarm':petWarm(s,a,parsed.payload,now);break;
   case 'petHatch':petHatch(s,a,parsed.payload,now);break;
@@ -205,7 +221,7 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
    canHatch:stage==='egg'&&h?.nest===pet.id&&hatchProgress(pet,counted)>=petHatchGames,canGrow:canGrow(pet,companion),canAscend:canAscend(pet,companion),
    care:Object.fromEntries(Object.keys(petCareRules).map(k=>[k,pet.care?.day===day?pet.care[k as keyof typeof petCareRules]??0:0]))};
  });
- return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,canClaim:!!p&&!h?.claimedAt,
+ return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
   warmedToday:(h?.items??[]).some(x=>x.warmDays?.includes(day)),carryChangedToday:lastChange,
   giftKinds:isClubOwner(s,a)?petGiftKinds:[]};
 }
@@ -216,3 +232,5 @@ export function carriedPetBadge(p:Pick<Player,'pets'>):{kind:PetKind;stage:PetSt
 }
 /** For the owner's gift button on a profile: the gift pets this member does not have yet. */
 export const giftablePets=(p:Pick<Player,'pets'>|undefined)=>petGiftKinds.filter(k=>!p?.pets?.items.some(x=>x.kind===k));
+/** For the owner's cancel button: gift eggs this member has not hatched yet. */
+export const revocablePets=(p:Pick<Player,'pets'>|undefined)=>(p?.pets?.items??[]).filter(x=>x.source==='gift'&&!x.hatchedAt).map(x=>x.kind);

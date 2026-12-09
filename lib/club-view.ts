@@ -34,7 +34,7 @@ import {bountyHonors,bountyOutcome,bountySettings,bountyOffer,bountyUpsetGap} fr
 import {hornBroadcasts} from './domain/horn';
 import {applyAliases} from './domain/alias';
 import {upsetOfferEligible} from './domain/bounty-opportunities';
-import {carriedPetBadge,giftablePets,petView} from './domain/pets';
+import {carriedPetBadge,giftablePets,petView,revocablePets} from './domain/pets';
 import {enableDefaultAttendance,applyDefaultAttendance} from './domain/attendance';
 
 // Retired profile fields may remain in stored JSON for compatibility, but are never shown: grip/shoes and the self-assessed level.
@@ -121,7 +121,7 @@ export function projectClubState(s:State,a:Account,period:string,year:number,now
   hornBroadcasts:hornBroadcasts(history,now),
   players:s.players.filter(p=>!p.guestEventId||ids.has(p.guestEventId)).map(withoutDrawRecords).map(({talismans:_talismans,pets:_pets,...p})=>({...p,
    // 灵宠 records are private; everyone sees only the pet a member carries, and the owner which gift pets they lack.
-   ...(_pets?(badge=>badge?{carriedPet:badge}:{})(carriedPetBadge({pets:_pets})):{}),...(ownerView&&members.has(p.id)?{giftablePets:giftablePets({pets:_pets})}:{}),...aliased.get(p.id),...(p.avatarFrames?{avatarFrames:p.avatarFrames.map(f=>({id:f.id,at:f.at}))}:{}),
+   ...(_pets?(badge=>badge?{carriedPet:badge}:{})(carriedPetBadge({pets:_pets})):{}),...(ownerView&&members.has(p.id)?{giftablePets:giftablePets({pets:_pets}),revocablePets:revocablePets({pets:_pets})}:{}),...aliased.get(p.id),...(p.avatarFrames?{avatarFrames:p.avatarFrames.map(f=>({id:f.id,at:f.at}))}:{}),
    // Talismans in force are public (the seal by the name); what a member holds stays in their own shop view.
    ...(_talismans?.length?(list=>list.length?{activeTalismans:list}:{})(activeTalismans({talismans:_talismans},charms,now)):{}),winningStreak:p.enabled&&members.has(p.id)?avatarStreaks.get(p.id)?.winningStreak??noStreak:noStreak,losingStreak:p.enabled&&members.has(p.id)?avatarStreaks.get(p.id)?.losingStreak??noStreak:noStreak,...(guests.has(p.id)?{guest:true,guestHost:guestHostName(s,p.id)??'球友',guestHostId:guestHostPlayerId(s,p.id),guestLevel:guestLevelAt(p)}:{}),profileEditMode:profileEditMode(s,p.id,a),protectedOwner:p.id===ownerPlayerId,...(p.profile?{profile:Object.fromEntries(Object.entries(p.profile).filter(([key])=>!hiddenProfileKeys.includes(key)&&(key!=='phone'||showPhone(p.id))))}:{}),...(!admin?{rating:null,initialRating:null,ratingReason:''}:{}),ownerId:p.ownerId===a.id?a.id:''})),
   events:s.events.map(e=>({...e,canViewCourtOccupancy:a.id===ownerId||!!e.creatorId&&e.creatorId===a.id,mapUrl:googleMapsUrl(e.venue,e.address),
