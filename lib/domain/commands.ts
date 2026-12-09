@@ -91,7 +91,7 @@ const schemas = {
     attendanceEdit: z.object({ attendanceId: pid, start: time, end: time.nullable(), reason }),
     generate: z.object({ eventId: pid, usePointsWindow: z.boolean().optional(), at: time, duration: z.number().int().min(5).max(90), seed: z.number().int().min(1).max(2147483647) }),
     swap: z.object({ roundId: pid, p1: pid, p2: pid, expectedLineup:z.array(z.object({id:pid,a:z.array(pid).min(1).max(2),b:z.array(pid).min(1).max(2)})).max(500).optional() }), moveCourt: z.object({ matchId: pid, courtId: pid }), lock: z.object({ matchId: pid, locked: z.boolean() }), publish: z.object({ roundId: pid }), start: z.object({ roundId: pid, at: time, monthly: z.boolean(), elo: z.boolean(), friendly: z.boolean().optional() }), cancelRound: z.object({ roundId: pid, reason }),
-    score: z.object({ matchId: pid, expectedA:z.array(pid).min(1).max(2).optional(), expectedB:z.array(pid).min(1).max(2).optional(), expectedGames:scoreGames.max(3).optional(), a: z.number().int().min(0).max(150), b: z.number().int().min(0).max(150), end: time.optional(), reason, games: z.array(z.object({ a: z.number().int().min(0).max(150), b: z.number().int().min(0).max(150) })).min(1).max(3).optional() }), void: z.object({ matchId: pid, reason, status: z.enum(['cancelled', 'forfeit']) }), matchScoring: z.object({ matchId: pid, monthly: z.boolean(), elo: z.boolean(), reason }),
+    score: z.object({ matchId: pid, expectedA:z.array(pid).min(1).max(2).optional(), expectedB:z.array(pid).min(1).max(2).optional(), expectedGames:scoreGames.max(3).optional(), a: z.number().int().min(0).max(150), b: z.number().int().min(0).max(150), end: time.optional(), reason, games: z.array(z.object({ a: z.number().int().min(0).max(150), b: z.number().int().min(0).max(150) })).min(1).max(3).optional() }), void: z.object({ matchId: pid, reason, status: z.enum(['cancelled', 'forfeit']) }), restoreMatch: z.object({ matchId: pid, reason, a: z.number().int().min(0).max(150).optional(), b: z.number().int().min(0).max(150).optional() }), matchScoring: z.object({ matchId: pid, monthly: z.boolean(), elo: z.boolean(), reason }),
     cost: z.object({ eventId: pid, type: z.enum(['ball', 'other']), name: text, pricing: z.enum(['tube', 'unit', 'total']), cents, tubeCount: z.number().int().min(1).max(100).default(1), used: z.number().int().min(0).max(10000), start: time.nullable(), end: time.nullable(), bearer: z.enum(['members', 'subsidy']), advancedBy: pid.optional(), reason }),
     feeAdvance: z.object({ eventId: pid, itemId: pid, advancedBy: pid, at: time.optional(), reason }),
     costOverride: z.object({ costId: pid, reason, segments: z.array(z.object({ start: time, end: time, cents })).min(1).max(100) }),
@@ -168,7 +168,7 @@ export async function apply(s: State, a: Account, action: string, input: unknown
             command.payload.address = venue.address;
         }
     }
-    const before = ['score', 'void', 'matchScoring', 'historyRules', 'rating', 'attendanceEdit'].includes(action) ? { matches: structuredClone(s.matches.filter(m => m.id === p.matchId)), attendance: structuredClone(s.attendance.filter(a => a.id === p.attendanceId)), seasons: structuredClone(s.seasons.filter(x => x.id === p.season)), players: structuredClone(s.players.filter(x => x.id === p.playerId)) } : undefined;
+    const before = ['score', 'void', 'restoreMatch', 'matchScoring', 'historyRules', 'rating', 'attendanceEdit'].includes(action) ? { matches: structuredClone(s.matches.filter(m => m.id === p.matchId)), attendance: structuredClone(s.attendance.filter(a => a.id === p.attendanceId)), seasons: structuredClone(s.seasons.filter(x => x.id === p.season)), players: structuredClone(s.players.filter(x => x.id === p.playerId)) } : undefined;
     const event = (e: string) => s.events.find(x => x.id === e && x.deletedAt === undefined) ?? fail('活动不存在或已删除');
     const player = (p: string) => s.players.find(x => x.id === p) ?? fail('参赛者不存在');
     const own = (p: string) => { if (a.role !== 'admin' && player(p).ownerId !== a.id)
@@ -699,6 +699,33 @@ export async function apply(s: State, a: Account, action: string, input: unknown
             if (wasPlaying)
                 finishLiveMatch(s, event(m.eventId), m, now);
             if(wasPlaying)advanceScheduledCourts(s,event(m.eventId),now,true);
+            break;
+        }
+        // 恢复误作废的比赛：只把已开打、所在轮次未取消的作废对局改回已完成。比分沿用作废前的记录；作废前没录分或记错了，
+        // 就用这次填的比分（一局）。和作废一样整体重放修为与积分，不再推进场地或排下一局。
+        case 'restoreMatch': {
+            const p = command.payload;
+            const m = s.matches.find(x => x.id === p.matchId) ?? fail('比赛不存在');
+            const matchEvent = event(m.eventId), r = round(m.roundId);
+            if (m.status !== 'cancelled') fail('只有已作废的比赛可以恢复');
+            if (matchEvent.tournament) fail('赛事对局请在赛事里处理');
+            if (m.start === null) fail('这局还没开打，不能恢复为已完成');
+            if (m.noShow?.length) fail('缺席判负撤销后的对局不能直接恢复，请重新确认到场');
+            if (r.status === 'cancelled') fail('这局所在的轮次已取消，不能单独恢复');
+            if ((p.a === undefined) !== (p.b === undefined)) fail('请同时填写两队比分');
+            if (p.a === undefined && (m.scoreA === null || m.scoreB === null)) fail('这局作废前没有比分，请填上比分再恢复');
+            if (p.a !== undefined && p.b !== undefined && !(m.games.length > 1 && p.a === m.scoreA && p.b === m.scoreB)) {
+                const rules = eventScoreRules(s.seasons.find(x => x.id === month(m.start!))?.rules ?? s.settings.rules, matchEvent);
+                if (!validScore(p.a, p.b, rules)) fail('终局比分不符合目标分、领先分与封顶规则');
+                m.games = [{ a: p.a, b: p.b }];
+                m.scoreA = p.a;
+                m.scoreB = p.b;
+            }
+            if (m.end === null || m.end <= m.start) m.end = Math.min(matchEvent.end, m.start + 1);
+            m.status = 'complete';
+            markRanked(m, matchEvent);
+            reconcileScoredRound(s, r, now);
+            replayRating(s, now);
             break;
         }
         case 'cost': {

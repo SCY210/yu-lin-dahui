@@ -34,3 +34,28 @@ test('统一积分规则一次性补算所有已保存比分，保留数据且�
  const s=fixture(),m=s.matches[0];m.status='complete';m.end=start+60000;m.scoreA=21;m.scoreB=19;m.games=[{a:21,b:19}];m.monthly=false;m.elo=false;s.matches.push({...structuredClone(m),id:'second',start:start+900000,end:start+960000,scoreB:17,games:[{a:21,b:17}]});const original=structuredClone(s.matches).map(match=>Object.fromEntries(Object.entries(match).filter(([key])=>key!=='monthly'&&key!=='elo')));
  assert.equal(enableAllRanked(s,now),true);assert.equal(s.settings.scoringPolicy,'all-ranked-v1');assert.ok(s.matches.every(m=>m.monthly&&m.elo));assert.deepEqual(s.matches.map(match=>Object.fromEntries(Object.entries(match).filter(([key])=>key!=='monthly'&&key!=='elo'))),original);assert.equal(leaderboard(s,'2026-10').find(r=>r.playerId==='p0')!.points,3+3+1);assert.equal(leaderboard(s,'2026-10').find(r=>r.playerId==='p2')!.points,-1-1);assert.equal(s.audits.at(-1)!.action,'enableAllRanked');const saved=structuredClone(s);assert.equal(enableAllRanked(s,now+1),false);assert.deepEqual(s,saved);
 });
+
+// 2026-12-09 群主要求：误作废的比赛可以由活动管理者恢复，比分沿用作废前的记录或现场补填。
+test('误作废的比赛可以恢复：沿用作废前比分，积分和修为与作废前一致',async()=>{
+ const s=fixture();await apply(s,member,'score',result,now);
+ const before=leaderboard(s,'2026-10').map(r=>[r.playerId,r.points]),ratings=s.players.map(p=>p.rating);
+ await apply(s,owner,'void',{matchId:'match',status:'cancelled',reason:'点错了'},now);
+ assert.notDeepEqual(leaderboard(s,'2026-10').map(r=>[r.playerId,r.points]),before);
+ await apply(s,owner,'restoreMatch',{matchId:'match',reason:'误作废'},now);
+ const m=s.matches[0];
+ assert.equal(m.status,'complete');assert.equal(m.scoreA,21);assert.equal(m.scoreB,19);
+ assert.deepEqual(leaderboard(s,'2026-10').map(r=>[r.playerId,r.points]),before);
+ assert.deepEqual(s.players.map(p=>p.rating),ratings);
+ assert.equal(s.audits.at(-1)!.action,'restoreMatch');
+});
+test('恢复作废比赛：作废前没录分时要填比分，填的比分须合规；只有管理者能恢复，未作废的不能恢复',async()=>{
+ const s=fixture(),m=s.matches[0];m.status='playing';
+ await apply(s,owner,'void',{matchId:'match',status:'cancelled',reason:'点错了'},now);
+ await assert.rejects(()=>apply(s,owner,'restoreMatch',{matchId:'match',reason:''},now),/没有比分/);
+ await assert.rejects(()=>apply(s,owner,'restoreMatch',{matchId:'match',a:21,b:20,reason:''},now),/比分不符合/);
+ await assert.rejects(()=>apply(s,member,'restoreMatch',{matchId:'match',a:21,b:15,reason:''},now),/403/);
+ await apply(s,owner,'restoreMatch',{matchId:'match',a:21,b:15,reason:'大姐大那队赢'},now);
+ assert.equal(m.status,'complete');assert.deepEqual(m.games,[{a:21,b:15}]);assert.ok(m.end!>m.start!);
+ assert.ok(leaderboard(s,'2026-10').find(r=>r.playerId===m.a[0])!.points>0,'the winners get their points back');
+ await assert.rejects(()=>apply(s,owner,'restoreMatch',{matchId:'match',reason:''},now),/只有已作废/);
+});

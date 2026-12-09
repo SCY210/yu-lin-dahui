@@ -109,7 +109,7 @@ export function EventRounds({e,ctx,mode,now,focusRoundId}:{e:Event;ctx:Schedulin
    {!tabbed&&<header className="round-board-head"><strong>第 {index+1} 轮</strong><span className="round-board-state">{r.status==='playing'&&<i className="live-board-dot" aria-hidden="true"/>}{state}{unscored?' · '+unscored+' 场':''}{mode==='planned'?'':' · '+hm(r.start)}</span></header>}
 
    <div className="courts-grid">{matches.map(m=><MatchCard key={m.id} m={m} ctx={ctx} interactive={changeable&&editableMatchLineup(m,isPlannedLineup(e,r))} selected={currentSelected?.roundId===r.id?currentSelected.playerId:''} onSelect={id=>swap(r,id)}/>)}</div>
-   {withdrawn.length>0&&<Disclosure label={'已撤销对局 · '+withdrawn.length}>{withdrawn.map(m=><MatchCard key={m.id} m={m} ctx={{...ctx,readOnly:true}}/>)}</Disclosure>}
+   {withdrawn.length>0&&<Disclosure label={'已撤销对局 · '+withdrawn.length}>{withdrawn.map(m=><MatchCard key={m.id} m={m} ctx={{...ctx,readOnly:true}} restorable={!ctx.readOnly}/>)}</Disclosure>}
    {rest.length>0&&<div className="rest"><strong>本轮轮休 · {rest.length} 人</strong><div className="actions">{rest.map(id=><GroupPlayer key={id} id={id} ctx={ctx} interactive={changeable} selected={currentSelected?.roundId===r.id?currentSelected.playerId:''} onSelect={id=>swap(r,id)}/>)}</div></div>}
    {editable&&<div className="actions">{r.status==='draft'&&<button type="button" className="primary" disabled={busy} onClick={()=>send('publish',{roundId:r.id})}><Check size={17}/>确认发布</button>}{['draft','published'].includes(r.status)&&<button type="button" className="ghost danger" disabled={busy} onClick={()=>setDanger({action:'cancelRound',payload:{roundId:r.id},title:'取消未开始的轮次',description:'仅撤销本轮尚未开始的对局，不修改历史比分。',reason:''})}>取消本轮</button>}</div>}
   </section>};
