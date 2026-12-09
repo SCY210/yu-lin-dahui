@@ -59,7 +59,9 @@ export default function FrameBox({data,open,busy=false}:{data:ClubData;open:Card
   const timer=setTimeout(()=>{if(last){setRun(null);land(run.path[run.step])}else setRun({...run,step:run.step+1})},last?HIT_MS:run.delays[run.step]);
   return()=>clearTimeout(timer);
  },[run]);
- const face=(id:AvatarFrameId,size:string)=><FramedAvatar frame={id} size={size}><AvatarImage p={me} size="yf-avatar"/></FramedAvatar>;
+ // Each frame is a heavy animated SVG: a shelf of 6–12 moving at once dropped phones well under 30 fps, so the shelf
+ // stays still apart from the frame being worn, and the detail dialog plays the chosen one.
+ const face=(id:AvatarFrameId,size:string,still=false)=><FramedAvatar frame={id} size={size} still={still}><AvatarImage p={me} size="yf-avatar"/></FramedAvatar>;
  const draw=()=>{drawnFrom.current=new Set(owned);open(`抽${box.name}`,'frameDraw',{box:box.id,expectedPrice:price},[],v=>({box:v.box,expectedPrice:v.expectedPrice}),`花 ${count(price)} 羽币抽一次${box.name}，随机得到这个盲盒里一款你还没有的头像框，抽到后自动佩戴。当前余额 ${count(balance)} 羽币，抽完剩余 ${count(balance-price)} 羽币。`)};
  const {wear,sell,upgrade}=frameActions(data,open),act=(go:()=>void)=>{setPicked(null);go()};
  const lamp=(id:AvatarFrameId)=>{
@@ -95,7 +97,7 @@ export default function FrameBox({data,open,busy=false}:{data:ClubData;open:Card
      <button type="button" ref={el=>{if(el)cells.current.set(f.id,el);else cells.current.delete(f.id)}} aria-label={`查看${f.name}${has?'（已拥有）':''}`} aria-haspopup="dialog" disabled={busy||!!run} onClick={()=>setPicked(f.id)}>
       <span className="fb-lamp" aria-hidden="true"/>
       {has&&<span className="fb-tag">已拥有</span>}
-      <span className="fb-stage">{face(f.id,'fb-face')}</span>
+      <span className="fb-stage">{face(f.id,'fb-face',worn!==f.id)}</span>
       <span className="fb-name">{on&&<Check size={12} aria-label="佩戴中"/>}{f.name}</span>
      </button>
     </li>})}

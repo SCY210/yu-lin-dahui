@@ -37,7 +37,8 @@ export default function FrameBackpack({data,open,busy=false,onOpenShop}:Props){
  </div>;
  return <ul className="fbp-grid" aria-label={'已拥有的头像框 · '+list.length+' 款'}>{list.map(f=>{const on=worn===f.id,name=frameName(f.id),up=frameUpgradeFor(f.id),canUp=up&&!list.some(o=>o.id===up.to);return <li key={f.id} className={'fbp-cell'+(on?' fbp-worn':'')} aria-current={on?'true':undefined}>
   {on&&<span className="fbp-badge"><Check size={12} aria-hidden="true"/>佩戴中</span>}
-  <div className="fbp-stage"><FramedAvatar frame={f.id} size="fbp-face"><AvatarImage p={me} size="yf-avatar"/></FramedAvatar></div>
+  {/* Only the worn frame moves; a ring full of animated frames made the page stutter (see app/frame-box.tsx). */}
+  <div className="fbp-stage"><FramedAvatar frame={f.id} size="fbp-face" still={!on}><AvatarImage p={me} size="yf-avatar"/></FramedAvatar></div>
   <strong>{name}</strong>
   <small>{fmt(f.at,day)} 获得</small>
   <div className="fbp-actions">

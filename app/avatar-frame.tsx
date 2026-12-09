@@ -36,14 +36,42 @@ function useFrameArt(id:AvatarFrameId){
  return ready.get(id)??(loaded?.id===id?loaded.art:undefined);
 }
 
+type Layer='back'|'front';
+/** Shell rules the art relies on (app/avatar-frame.css), repeated inside a still image where that stylesheet is absent. */
+const stillShell='.yf-art *{transform-box:view-box}.yf-square{display:none}.wuxia-theme .yf-round{display:none}.wuxia-theme .yf-square{display:inline}*{animation-play-state:paused!important}';
+/** A still frame is one standalone SVG image per frame, layer and theme, shared by every avatar wearing it: a page of 40
+ * finished games used to put about 37,000 SVG nodes in the page for frames that never move. Inside an image the art's
+ * size rules (`@container`, measured on the avatar) become `@media` on the image, which is 140% of the avatar. */
+export function stillFrameDocument(id:AvatarFrameId,art:FrameArt,layer:Layer,wuxia:boolean){
+ const css=art.css.replace(/@container\s*\(\s*max-width\s*:\s*(\d+(?:\.\d+)?)px\s*\)/g,(_,width:string)=>`@media (max-width:${Math.round(Number(width)*140)/100}px)`);
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"${wuxia?' class="wuxia-theme"':''}><style><![CDATA[${stillShell}${css}]]></style><defs>${art.defs}</defs><g class="yf-frame yf-${id}">${art[layer]}</g></svg>`;
+}
+const stills=new Map<string,string>();
+function stillFrameUrl(id:AvatarFrameId,art:FrameArt,layer:Layer,wuxia:boolean){
+ const key=id+'/'+layer+(wuxia?'/w':'/c');let url=stills.get(key);
+ if(!url){url=URL.createObjectURL(new Blob([stillFrameDocument(id,art,layer,wuxia)],{type:'image/svg+xml'}));stills.set(key,url)}
+ return url;
+}
+/** Both theme versions are listed and the shell's .yf-round/.yf-square rules show the one for the current theme. */
+function StillLayer({id,art,layer}:{id:AvatarFrameId;art:FrameArt;layer:Layer}){
+ if(!art[layer])return null;
+ const cls='yf-art yf-still'+(layer==='back'?' yf-back':'');
+ return <>
+  {/* eslint-disable-next-line @next/next/no-img-element -- A blob: URL of SVG made in the browser; next/image cannot load or optimise it. */}
+  <img className={cls+' yf-round'} src={stillFrameUrl(id,art,layer,false)} alt="" aria-hidden="true" decoding="async" draggable={false}/>
+  {/* eslint-disable-next-line @next/next/no-img-element -- A blob: URL of SVG made in the browser; next/image cannot load or optimise it. */}
+  <img className={cls+' yf-square'} src={stillFrameUrl(id,art,layer,true)} alt="" aria-hidden="true" decoding="async" draggable={false}/></>;
+}
+
 /** The avatar inside an animated frame. The art overhangs the avatar by 20% on every side; animation runs only while
  * the avatar is on screen and the page is visible, and stops entirely for reduced motion. `still` keeps the frame
- * drawn but never animated, for avatars in long lists (rankings, match cards, rosters). */
+ * drawn but never animated, for avatars in long lists (rankings, match cards, rosters): it is drawn as a shared image
+ * instead of inline SVG. */
 export function FramedAvatar({frame,size='',title,still=false,children}:{frame:AvatarFrameId;size?:string;title?:string;still?:boolean;children:ReactNode}){
  const art=useFrameArt(frame),ref=useRef<HTMLSpanElement>(null),moving=useVisibleAvatarMotion(ref,!!art&&!still);
  return <span ref={ref} className={'avatar yf-frame yf-'+frame+(size?' '+size:'')} title={title} data-moving={moving?'true':'false'}>
-  {art&&<span className="yf-layer" aria-hidden="true" dangerouslySetInnerHTML={{__html:art.back}}/>}
+  {art&&(still?<StillLayer id={frame} art={art} layer="back"/>:<span className="yf-layer" aria-hidden="true" dangerouslySetInnerHTML={{__html:art.back}}/>)}
   {children}
-  {art&&<span className="yf-layer" aria-hidden="true" dangerouslySetInnerHTML={{__html:art.front}}/>}
+  {art&&(still?<StillLayer id={frame} art={art} layer="front"/>:<span className="yf-layer" aria-hidden="true" dangerouslySetInnerHTML={{__html:art.front}}/>)}
  </span>;
 }
