@@ -4,7 +4,6 @@
 .pet-entry-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:color-mix(in srgb,#2c7a6b 14%,transparent);color:#2c7a6b;flex:none}
 .pet-entry-text{display:grid;flex:1;min-width:0}
 .pet-entry-text small{color:var(--muted-foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pet-dialog{max-width:min(560px,calc(100vw - 16px))!important}
 .pet-home{display:grid;gap:12px}
 .pet-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 16px}
 .pet-head h2{margin:0;font-size:22px;line-height:1.2}
@@ -13,7 +12,7 @@
 .pet-bar{height:8px;border-radius:5px;background:var(--border);overflow:hidden;margin-top:5px}
 .pet-bar i{display:block;height:100%;background:linear-gradient(90deg,#2c7a6b,#e7b84a);border-radius:5px;transition:width .4s}
 .pet-stage{position:relative}
-.pet-stage iframe{display:block;width:100%;height:min(470px,62vh);border:0;background:transparent}
+.pet-stage iframe{display:block;width:100%;height:clamp(380px,min(118vw,70svh),640px);border:0;background:transparent}
 .pet-flat{margin:6px 0 0;font-size:13px;color:var(--muted-foreground)}
 .pet-panel{display:grid;gap:8px;font-size:15px}
 .pet-panel p{margin:0}
@@ -37,5 +36,13 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
 .pet-dot.pill{height:28px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6c9,#e7b84a 55%,#b07a1e)}
 @media(max-width:420px){.pet-card{grid-template-columns:auto minmax(0,1fr)}.pet-card>button{grid-column:1/-1;justify-self:start}}
 @media (prefers-reduced-motion:reduce){.pet-bar i{transition:none}}
+.pet-buffs{border:1px solid var(--border);border-radius:14px;padding:10px 12px;background:var(--card)}
+.pet-buffs h3{margin:0 0 6px;font-size:16px}
+.pet-buffs h3 small{font-weight:400;font-size:12px;color:var(--muted-foreground);margin-left:6px}
+.pet-buffs ul{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:14px;line-height:1.5}
+.pet-buffs b{display:inline-block;margin-right:6px;padding:0 7px;border-radius:9px;background:color-mix(in srgb,#2c7a6b 14%,transparent);color:#2c7a6b;font-size:12px;font-weight:600}
+.pet-buffs li.locked{color:var(--muted-foreground)}
+.pet-buffs li.locked b{background:var(--border);color:var(--muted-foreground)}
+.pet-entry-icon .pet-mark{width:34px;height:34px}
 .ts-pets{margin:18px 0}
 .ts-pets h2{margin:0;font-size:18px}

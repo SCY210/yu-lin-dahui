@@ -617,7 +617,8 @@ function update(now, dt) {
 function resize() {
   const w = stageEl.clientWidth, h = stageEl.clientHeight; if (!w || !h) return;
   renderer.setSize(w, h, false); camera.aspect = w / h;
-  const dist = Math.max(5.2, 5.6 / camera.aspect);
+  // Close enough that the pet fills the view; on narrow screens the platform's rim may run past the edges.
+  const dist = Math.max(4.9, 5.1 / camera.aspect);
   camera.position.set(0, 1.9, dist); camera.lookAt(0, 0.78, 0); camera.updateProjectionMatrix();
 }
 new ResizeObserver(resize).observe(stageEl); resize();

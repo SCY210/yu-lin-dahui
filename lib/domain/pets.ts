@@ -226,9 +226,9 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
   giftKinds:isClubOwner(s,a)?petGiftKinds:[]};
 }
 /** What everyone may see: the pet a member carries, for the mark beside their avatar. */
-export function carriedPetBadge(p:Pick<Player,'pets'>):{kind:PetKind;stage:PetStage}|undefined{
+export function carriedPetBadge(p:Pick<Player,'pets'>):{kind:PetKind;stage:PetStage;level:number}|undefined{
  const id=carriedPetId(p.pets),pet=id?p.pets?.items.find(x=>x.id===id):undefined;
- return pet?{kind:pet.kind,stage:petStage(pet)}:undefined;
+ return pet?{kind:pet.kind,stage:petStage(pet),level:petLevel(pet.affinity)}:undefined;
 }
 /** For the owner's gift button on a profile: the gift pets this member does not have yet. */
 export const giftablePets=(p:Pick<Player,'pets'>|undefined)=>petGiftKinds.filter(k=>!p?.pets?.items.some(x=>x.kind===k));

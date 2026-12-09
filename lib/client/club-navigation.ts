@@ -1,4 +1,4 @@
-export type ClubPage = 'home'|'events'|'ranking'|'me'|'social'|'admin'|'reminders'|'simulation'|'treasure'|'achievements'|'money';
+export type ClubPage = 'home'|'events'|'ranking'|'pets'|'me'|'social'|'admin'|'reminders'|'simulation'|'treasure'|'achievements'|'money';
 export type EventTab = 'overview'|'signup'|'rounds'|'fees'|'social';
 export type SocialTab = 'players'|'network'|'challenges'|'funny';
 /** What an activity tab brings into view (docs/JUMP_TO_MATCH.md): a match or round on the rounds tab, or one section on
@@ -9,7 +9,7 @@ export type FocusSection = 'pay'|'mine'|'awards';
 export type RouteFocus = {matchId?:string; roundId?:string; section?:FocusSection; bookingId?:string};
 export type ClubRoute = {page:ClubPage; eventId:string; tab:EventTab; playerId:string; socialTab:SocialTab; focus?:RouteFocus};
 export const homeRoute:ClubRoute = {page:'home',eventId:'',tab:'overview',playerId:'',socialTab:'players'};
-const pages = new Set(['home','events','ranking','me','social','admin','reminders','simulation','treasure','achievements','money']);
+const pages = new Set(['home','events','ranking','pets','me','social','admin','reminders','simulation','treasure','achievements','money']);
 const eventTabs = new Set(['overview','signup','rounds','fees','social']);
 const socialTabs = new Set(['players','network','challenges','funny']);
 const safeId = (value:unknown)=>typeof value==='string'&&value.length<=150?value:'';

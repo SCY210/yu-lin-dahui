@@ -40,7 +40,9 @@ try{
  runs.length=0;
  await mount(data({items:[pet({stage:'baby',carried:true,games:30,level:3,affinity:120,canGrow:true})]}));
  assert.deepEqual(runs,[['petGrow',{petId:'e1'}]]);
- assert.ok(page().includes('亲密 Lv.3 · 120 点'));assert.ok(page().includes('✓ 携带它打满 30 局（30/30）'));
+ assert.ok(page().includes('亲密 Lv.3 · 120 点'));
+ // The buffs of the pet in view: the companion coin for its stage, its talent (locked for a baby) and 道缘.
+ assert.ok(page().includes('多得 1 羽币'));assert.ok(page().includes('天赋 · 燃心'));assert.ok(page().includes('长成成年后解锁'));assert.ok(page().includes('道缘各加 1'));assert.ok(page().includes('✓ 携带它打满 30 局（30/30）'));
  // An adult: 化形 needs the pill as well; carrying and renaming go through confirmations with strict payloads.
  await mount(data({items:[pet({stage:'adult',games:150,level:8,canAscend:true})],pills:0},400));
  assert.equal(button('服下化形丹').props.disabled,true,'no pill, no 化形');

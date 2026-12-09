@@ -1,0 +1,16 @@
+import {petInfo} from '../lib/domain/pet-catalog';
+import './pet-mark.css';
+
+/** A still picture of a 灵宠 (public/lingchong/icons, rendered from the 3D models). Beside a name it shows the pet a
+ * member carries; at 亲密 Lv.8 it gets a seal ring, gold once the pet has ascended (docs/PETS.md). */
+export function PetMark({kind,stage,size='name',level}:{kind:string;stage:string;size?:'name'|'ring'|'entry'|'rank';level?:number}){
+ const info=petInfo(kind);if(!info||stage==='egg')return null;
+ const seal=(level??0)>=8,label=info.label+(seal?' · 亲密印记':'');
+ // eslint-disable-next-line @next/next/no-img-element -- A tiny fixed-size static icon; the Workers build has no image optimiser.
+ return <img className={'pet-mark pet-mark-'+size+(seal?stage==='ascend'?' pet-mark-gold':' pet-mark-seal':'')} src={`/lingchong/icons/${kind}-${stage}.webp`}
+  alt={size==='ring'||size==='entry'?'':label} title={label} loading="lazy" decoding="async" width={96} height={96}/>;
+}
+/** The carried pet of a player view, if any. */
+export function CarriedPetMark({p,size='name'}:{p?:{carriedPet?:{kind:string;stage:string;level?:number}};size?:'name'|'rank'}){
+ const c=p?.carriedPet;return c?<PetMark kind={c.kind} stage={c.stage} level={c.level} size={size}/>:null;
+}

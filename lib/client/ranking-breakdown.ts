@@ -1,7 +1,7 @@
 import {seasonPointsPolicy} from '../domain/season-points';
 
 /** The point fields of a leaderboard row (aggregateLeaderboard in lib/domain/ranking.ts). */
-export type BreakdownRow={points:number;wins?:number;halfRewardWins?:number;halfRewardLosses?:number;losses?:number;upsetPoints?:number;streakPoints?:number;mvpPoints?:number;bountyPoints?:number;bountyWonPoints?:number;bountyLostPoints?:number;talismanDoublePoints?:number;talismanShieldPoints?:number;talismanProxyPoints?:number;duelWonPoints?:number;duelLostPoints?:number;notificationPoints?:number;attendancePoints?:number;manualPoints?:number};
+export type BreakdownRow={points:number;wins?:number;halfRewardWins?:number;halfRewardLosses?:number;losses?:number;upsetPoints?:number;streakPoints?:number;mvpPoints?:number;bountyPoints?:number;bountyWonPoints?:number;bountyLostPoints?:number;talismanDoublePoints?:number;talismanShieldPoints?:number;petLurkPoints?:number;talismanProxyPoints?:number;duelWonPoints?:number;duelLostPoints?:number;notificationPoints?:number;attendancePoints?:number;manualPoints?:number};
 export type BreakdownLine={label:string;points:number};
 
 /** Where a ranking row's points come from (docs/RANKING_POINTS_BREAKDOWN.md): non-zero sources only, adding up to `points`.
@@ -17,6 +17,7 @@ export function pointsBreakdown(r:BreakdownRow):BreakdownLine[]{
   {label:'连胜加分',points:r.streakPoints??0},
   {label:'聚灵符翻倍',points:r.talismanDoublePoints??0},
   {label:'金钟符免扣',points:r.talismanShieldPoints??0},
+  {label:'潜伏加分',points:r.petLurkPoints??0},
   {label:'MVP 加分',points:r.mvpPoints??0},
   {label:'悬赏成功',points:r.bountyWonPoints??0},
   {label:'悬赏失败',points:r.bountyLostPoints??0},

@@ -1,10 +1,11 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {ChevronRight,Egg,Sparkles} from 'lucide-react';
+import {ChevronRight,Egg} from 'lucide-react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petDrawPool,petGrowth,petHatchGames,petInfo,petStageNames,petAffinityPerLevel,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
-import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
+import {petBondBonus,petCompanionCoins,petTalents,talentStrength} from '../lib/domain/pet-buffs';
+import {PetMark} from './pet-mark';
 import './pet-home.css';
 
 /** 灵宠 (docs/PETS.md): the member's eggs and pets. The 3D stage is public/lingchong/stage.html in an iframe; it sends
@@ -95,6 +96,7 @@ function PetPanel({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open']
    <Check ok={pets.pills>0}>储物戒里有化形丹（{pets.pills} 颗）</Check></ul>
    <button type="button" className="primary" disabled={busy||!pet.canAscend||!pets.pills} onClick={ascend}>服下化形丹</button></>}
   {stage==='ascend'&&<p><b>已经化形</b>，这是它的最终形态。</p>}
+  <PetBuffs kind={pet.kind} stage={stage}/>
   <p className="pet-note">{pet.carried?'携带中：你打的每一局都算它的陪伴局数。':'现在没有携带它，打球不算它的陪伴局数。'}点它、戳肚子、长按抚摸、喂灵果、抛羽毛球都会加亲密度，每天有上限。</p>
   <div className="pet-actions">
    {!pet.carried&&<button type="button" className="secondary" disabled={busy||pets.carryChangedToday} onClick={carry}>{pets.carryChangedToday?'今天已换过携带':'携带它'}</button>}
@@ -103,7 +105,21 @@ function PetPanel({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open']
  </div>;
 }
 
-/** The pets dialog body: the stage, the pet in view, the other eggs and pets, the free egg and 化形丹. */
+/** What carrying this pet gives (lib/domain/pet-buffs.ts): coins for each activity, its talent and the 道缘 bonus. */
+function PetBuffs({kind,stage}:{kind:string;stage:Exclude<PetStage,'egg'>}){
+ const talent=petTalents[kind as keyof typeof petTalents];if(!talent)return null;
+ const k=kind as keyof typeof petTalents;
+ return <section className="pet-buffs" aria-label="增益">
+  <h3>增益 <small>按活动开始时携带的灵宠算</small></h3>
+  <ul>
+   <li><b>陪伴</b>携带它参加一场活动，多得 {petCompanionCoins[stage]} 羽币（幼崽 {petCompanionCoins.baby} · 成年 {petCompanionCoins.adult} · 化形 {petCompanionCoins.ascend}）。</li>
+   <li className={stage==='baby'?'locked':''}><b>天赋 · {talent.name}</b>{talent.effect}：成年 {talentStrength(k,'adult')}，化形 {talentStrength(k,'ascend')}；{talent.limit}。{stage==='baby'?'长成成年后解锁。':`现在 ${talentStrength(k,stage)}。`}</li>
+   <li><b>道缘</b>和搭档都带着灵宠一起赢下一局，双方道缘各加 {petBondBonus.points}，每场最多 {petBondBonus.perEvent} 次。</li>
+  </ul>
+ </section>;
+}
+
+/** The 灵宠园 page: the stage, the pet in view, the other eggs and pets, the free egg and 化形丹. */
 export function PetHome({data,open,run,busy=false}:Props){
  const pets=data.treasureShop.pets,queue=useQueue(run),[viewId,setViewId]=useState<string|null>(null);
  const pet=pickView(pets,viewId),grown=useRef(new Set<string>());
@@ -123,25 +139,20 @@ export function PetHome({data,open,run,busy=false}:Props){
   {pet&&<PetPanel pet={pet} pets={pets} open={open} busy={busy}/>}
   {pets.canClaim&&<div className="pet-card pet-claim"><span className="pet-dot gold" aria-hidden="true"/><div><b>领取灵蛋 <em>免费</em></b><small>每人一颗，从{drawNames}里随机，领到后直接放进孵化巢。</small></div><button type="button" className="primary" disabled={busy} onClick={claim}>领取</button></div>}
   {pets.items.length>1&&<section className="pet-ring" aria-label="储物戒 · 灵宠"><h3>储物戒 · 灵宠</h3>{pets.items.map(p=><button type="button" key={p.id} className={'pet-card'+(p.id===pet?.id?' on':'')} aria-pressed={p.id===pet?.id} onClick={()=>setViewId(p.id)}>
-   <span className="pet-dot" style={{background:eggColor[p.kind]}} aria-hidden="true"/><div><b>{title(p)}{p.inNest&&<em>孵化巢中</em>}{p.carried&&<em>携带中</em>}</b><small>{p.stage==='egg'?(p.inNest?`孵化 ${half(p.hatch)}/${petHatchGames} 局`:'还没开始孵'):`${petStageNames[p.stage]} · ${label(p.kind)} · 陪伴 ${p.games} 局`}</small></div></button>)}</section>}
+   {p.stage==='egg'?<span className="pet-dot" style={{background:eggColor[p.kind]}} aria-hidden="true"/>:<PetMark kind={p.kind} stage={p.stage} size="ring"/>}<div><b>{title(p)}{p.inNest&&<em>孵化巢中</em>}{p.carried&&<em>携带中</em>}</b><small>{p.stage==='egg'?(p.inNest?`孵化 ${half(p.hatch)}/${petHatchGames} 局`:'还没开始孵'):`${petStageNames[p.stage]} · ${label(p.kind)} · 陪伴 ${p.games} 局`}</small></div></button>)}</section>}
   <div className="pet-card"><span className="pet-dot pill" aria-hidden="true"/><div><b>化形丹</b><small>成年灵宠化形用 · {count(pets.pillPrice)} 羽币 · 持有 {pets.pills} 颗</small></div><button type="button" className="secondary" disabled={busy||data.treasureShop.balance<pets.pillPrice} onClick={buyPill}>{data.treasureShop.balance<pets.pillPrice?'羽币不够':'买下'}</button></div>
  </div>;
 }
 
-/** 我的页 and 羽林宝阁 entry: one line about the pet in view, opening the pets dialog. */
-export function PetEntry(props:Props){
- const [show,setShow]=useState(false),pets=props.data.treasureShop.pets,pet=pickView(pets,null);
- const open:CardContext['open']=(...args)=>{setShow(false);props.open(...args)};
+/** 我的页 and 羽林宝阁 entry: one line about the pet in view, going to the 灵宠园 page. */
+export function PetEntry({data,onOpen}:{data:ClubData;onOpen:()=>void}){
+ const pets=data.treasureShop.pets,pet=pickView(pets,null);
  const line=pet?`${title(pet)} · ${petStageNames[pet.stage]}${pet.stage==='egg'?` · 孵化 ${half(pet.hatch)}/${petHatchGames} 局`:` · 亲密 Lv.${pet.level}`}`:pets.canClaim?'领一颗免费灵蛋':'孵化巢空着';
  return <>
-  <button type="button" className="pet-entry" aria-haspopup="dialog" onClick={()=>setShow(true)}>
-   <span className="pet-entry-icon" aria-hidden="true">{pet&&pet.stage!=='egg'?<Sparkles size={20}/>:<Egg size={20}/>}</span>
+  <button type="button" className="pet-entry" onClick={onOpen}>
+   <span className="pet-entry-icon" aria-hidden="true">{pet&&pet.stage!=='egg'?<PetMark kind={pet.kind} stage={pet.stage} size="entry"/>:<Egg size={20}/>}</span>
    <span className="pet-entry-text"><strong>灵宠{pets.items.length?` · ${pets.items.length} 只`:''}</strong><small>{line}</small></span>
    <ChevronRight size={18} aria-hidden="true"/>
   </button>
-  {show&&<Dialog open onOpenChange={next=>{if(!next)setShow(false)}}><DialogContent className="app-dialog pet-dialog">
-   <DialogHeader><DialogTitle>灵宠</DialogTitle><DialogDescription>灵蛋放进孵化巢，你打球它就会孵；孵出来带着它打球，它会长大。</DialogDescription></DialogHeader>
-   <PetHome {...props} open={open}/>
-  </DialogContent></Dialog>}
  </>;
 }

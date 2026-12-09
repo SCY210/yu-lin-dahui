@@ -108,7 +108,7 @@ test('pet actions go through the command entry for members, and other members on
  const seenByC=projectClubState(structuredClone(s),acct(s,'C'),'2026-10',2026,t0);
  const shown=seenByC.players.find(x=>x.id==='B') as Record<string,unknown>;
  assert.equal('pets' in shown,false,'the records stay private');
- assert.deepEqual(shown.carriedPet,{kind:pet.kind,stage:'baby'});
+ assert.deepEqual(shown.carriedPet,{kind:pet.kind,stage:'baby',level:1});
  assert.equal('giftablePets' in shown,false);
  assert.equal(seenByC.treasureShop.pets.items.length,0);
  const own=projectClubState(structuredClone(s),b,'2026-10',2026,t0);

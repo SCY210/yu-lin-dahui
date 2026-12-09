@@ -9,6 +9,8 @@ import {seasonGamePointsFactor} from './game-points';
 import {appendTreasureLedger,automaticRewardPool,sumCoinAmounts} from './treasure-ledger';
 import {eventRankingEnabled} from './event-ranking';
 import {bountyOutcome} from './bounties';
+import {carriedAt,madridWeek,petCarriers,petCompanionCoins,petTailwindPerEvent,petWeeklyLimit,talentAt} from './pet-buffs';
+import type {RatedGame} from './realm-rating';
 import {fail,type Event,type State,type TreasureRewardClaim} from './types';
 
 export const participationCoins=5;
@@ -79,6 +81,7 @@ function rewardEntitlements(s:State,now:number,ledger?:RealmLedger){
   const id=JSON.stringify(['bounty',e.id,b.playerId]);
   if(e.deletedAt===undefined||prior.has(id))claims.push({id,eventId:e.id,playerId:b.playerId,source:'bounty',amount:b.coins,updated:now});
  }
+ claims.push(...petCoinClaims(s,now,events,members,index,rated,prior));
  // Score the complete history before applying the reward rollout boundary:
  // earlier games establish (or break) a streak but receive no retroactive coins.
  // The canonical scope keeps quarters and singles/doubles streaks independent.
@@ -89,6 +92,32 @@ function rewardEntitlements(s:State,now:number,ledger?:RealmLedger){
   const amount=Math.max(0,points);if(!amount)continue;
   const id=JSON.stringify(['match_win',g.matchId,g.gameIndex,g.playerId]);
   if(events.get(g.eventId)!.deletedAt===undefined||prior.has(id))claims.push({id,eventId:g.eventId,playerId:g.playerId,source:'match_win',matchId:g.matchId,gameIndex:g.gameIndex,amount,updated:now});
+ }
+ return claims;
+}
+
+const gameOrder=(a:RatedGame,b:RatedGame)=>a.end-b.end||a.matchId.localeCompare(b.matchId)||a.gameIndex-b.gameIndex;
+/** 灵宠加成 (lib/domain/pet-buffs.ts, docs/PETS.md): 陪伴羽币 for taking part with a hatched pet carried when the
+ * activity started, and the coin talents of a grown one. Activities are worked out in the order they started, so the
+ * weekly limits go to the earliest ones; a limit counts only what was actually paid. */
+function petCoinClaims(s:State,now:number,events:Map<string,Event>,members:Set<string>,index:ParticipationIndex,rated:RealmLedger,prior:Set<string>){
+ const pets=petCarriers(s.players),claims:TreasureRewardClaim[]=[];if(!pets.size)return claims;
+ const weekly=new Map<string,number>(),ordered=[...events.values()].sort((a,b)=>a.start-b.start||a.id.localeCompare(b.id));
+ for(const e of ordered)for(const [playerId,h] of pets){
+  const carried=members.has(playerId)?carriedAt(h,e.start):undefined;if(!carried)continue;
+  const add=(source:string,amount:number)=>{const id=JSON.stringify([source,e.id,playerId]);if(amount>0&&(e.deletedAt===undefined||prior.has(id))){claims.push({id,eventId:e.id,playerId,source:'pet',amount,updated:now});return true}return false};
+  if(participation(s,e,playerId,now,index))add('pet_companion',petCompanionCoins[carried.stage]);
+  const talent=talentAt(h,e.start);if(!talent)continue;
+  const games=eventRankingEnabled(e)?(rated.byPlayer.get(playerId)??[]).filter(g=>g.eventId===e.id).sort(gameOrder):[];
+  const limitKey=madridWeek(e.start)+'|'+playerId,limit=petWeeklyLimit[talent.kind],room=limit===undefined?Infinity:limit-(weekly.get(limitKey)??0);
+  let times=0,amount=0;
+  if(talent.kind==='qing'){let run=0;for(const g of games){run=g.won?run+1:0;if(run>=3&&times<petTailwindPerEvent)times++}amount=times*talent.value}
+  else if(talent.kind==='fire'){if(room>0&&games.some(g=>g.won)){times=1;amount=talent.value}}
+  else if(talent.kind==='water'){if(room>0&&games.some(g=>!g.won)){times=1;amount=talent.value}}
+  else if(talent.kind==='dragon'){if(room>0&&games.filter(g=>g.won).length>=3){times=1;amount=talent.value}}
+  else if(talent.kind==='phoenix'){let losses=0;for(const g of games){if(g.won){if(losses>=2&&times<room)times++;losses=0}else losses++}amount=times*talent.value}
+  else if(talent.kind==='qilin'){for(const b of e.bounties??[])if(times<room&&b.playerId===playerId&&b.coins>0&&bountyOutcome(s,e,b,now,id=>rated.byPlayer.get(id)??[])==='completed'){times++;amount+=Math.ceil(b.coins*talent.value/100)}}
+  if(add('pet_talent',amount)&&limit!==undefined)weekly.set(limitKey,(weekly.get(limitKey)??0)+times);
  }
  return claims;
 }
@@ -141,7 +170,7 @@ export function reconcileAutomaticCoins(s:State,now:number,ledger?:RealmLedger){
   const delta=change<0?-Math.min(automaticRewardPool(s,playerId),-change):Math.max(0,change-pendingBefore);
   if(!delta)continue;
   const kind=delta>0?'automatic_reward' as const:'automatic_correction' as const;
-  const reason=delta>0?'活动结束自动结算：胜局积分、参与、连续到场与悬赏奖励':'比分或活动记录修正，校正自动奖励';
+  const reason=delta>0?'活动结束自动结算：胜局积分、参与、连续到场、悬赏奖励与灵宠加成':'比分或活动记录修正，校正自动奖励';
   appendTreasureLedger(s,{playerId,delta,kind,reason,actor,at:now,requestId:`automatic:${crypto.randomUUID()}`});
   changed=true;
  }

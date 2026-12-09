@@ -14,7 +14,10 @@ const replayOrder=(a:RatedGame,b:RatedGame)=>a.end-b.end||a.matchId.localeCompar
  * quarter + format, independent of the selected monthly/quarterly/annual view. */
 /** What 灵符 did to each game (lib/domain/talismans.ts), by `${matchId}:${gameIndex}:${playerId}`: a doubled win, a
  * shielded loss that costs nothing, a loss that keeps the winning streak. Coins and 修为 never take it. */
-export type SeasonGameEffects={doubled:Set<string>;shielded:Set<string>;kept:Set<string>};
+export type SeasonGameEffects={doubled:Set<string>;shielded:Set<string>;kept:Set<string>;lurked?:Map<string,number>};
+/** 潜伏 (lib/domain/pet-buffs.ts): the lost game costs nothing and earns `share` of a win's base points instead, with no
+ * upset or streak bonus. */
+const lurkPoints=(base:number,share:number|undefined,factor:number)=>share===undefined?0:-base+seasonPointsPolicy.win*share*factor;
 const effectKey=(g:RatedGame)=>g.matchId+':'+g.gameIndex+':'+g.playerId;
 export function scoreSeasonGames(games:RatedGame[],scope:(game:RatedGame)=>string,rewardFactor:(game:RatedGame)=>1|0.5=()=>1,effects?:SeasonGameEffects){
  const streaks=new Map<string,number>();
@@ -23,8 +26,8 @@ export function scoreSeasonGames(games:RatedGame[],scope:(game:RatedGame)=>strin
   const wins=game.won?(streaks.get(key)??0)+1:kept?streaks.get(key)??0:0;
   streaks.set(key,wins);
   const factor=rewardFactor(game),base=gamePoints(game,game.won?wins:0)*factor;
-  const doublePoints=game.won&&effects?.doubled.has(id)?base:0,shieldPoints=!game.won&&effects?.shielded.has(id)?-base:0;
-  return {game,consecutiveWins:wins,rewardFactor:factor,upsetPoints:upsetBonus(game)*factor,streakPoints:game.won?winningStreakBonus(wins)*factor:0,doublePoints,shieldPoints,keptStreak:kept,points:base+doublePoints+shieldPoints};
+  const doublePoints=game.won&&effects?.doubled.has(id)?base:0,shieldPoints=!game.won&&effects?.shielded.has(id)?-base:0,petLurkPoints=game.won?0:lurkPoints(base,effects?.lurked?.get(id),factor);
+  return {game,consecutiveWins:wins,rewardFactor:factor,upsetPoints:upsetBonus(game)*factor,streakPoints:game.won?winningStreakBonus(wins)*factor:0,doublePoints,shieldPoints,petLurkPoints,keptStreak:kept,points:base+doublePoints+shieldPoints+petLurkPoints};
  });
 }
 

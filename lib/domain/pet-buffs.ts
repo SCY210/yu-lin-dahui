@@ -1,0 +1,53 @@
+import type {PetHolding,PetKind,PetRecord,PetStage} from './pet-catalog';
+
+/** 灵宠增益 (docs/PETS.md). Only the pet a member carried when an activity started counts, and only once it has
+ * hatched. Everything is replayed from the records like the points themselves, so a corrected score moves it too.
+ * None of it touches 修为, realms, grouping or achievements; only 再生 and 潜伏 change season points. */
+export const petCompanionCoins:Record<Exclude<PetStage,'egg'>,number>={baby:1,adult:2,ascend:3};
+export type PetTalent={name:string;effect:string;adult:number;ascend:number;limit:string};
+/** Unlocked when the pet is grown, stronger once it has ascended. `adult`/`ascend` are coins, except 祥瑞 (percent),
+ * 再生 (the winning run it needs) and 潜伏 (the share of a win's base points). */
+export const petTalents:Record<PetKind,PetTalent>={
+ qing:{name:'顺风',effect:'一场里连赢 2 局以后，每再赢一局多给羽币',adult:1,ascend:2,limit:'每场最多 3 次'},
+ fire:{name:'燃心',effect:'每场赢下的第一局多给羽币',adult:1,ascend:2,limit:'每周 3 场'},
+ water:{name:'润泽',effect:'每场第一次输球给安慰羽币',adult:1,ascend:2,limit:'每周 3 场'},
+ dragon:{name:'雷霆',effect:'一场赢满 3 局多给羽币',adult:3,ascend:5,limit:'每周 2 场'},
+ phoenix:{name:'涅槃',effect:'一场里连输 2 局后赢下一局多给羽币',adult:3,ascend:5,limit:'每周 2 次'},
+ qilin:{name:'祥瑞',effect:'完成悬赏令的羽币奖励按百分比加成',adult:10,ascend:20,limit:'每周 2 张'},
+ axolotl:{name:'再生',effect:'输球时连胜不断，这局照常扣分',adult:3,ascend:2,limit:'每场活动 1 次'},
+ duck:{name:'潜伏',effect:'一场里第一个输掉的局不扣分，反而加胜局基础分',adult:0.5,ascend:1,limit:'每场活动 1 次'},
+};
+/** What a talent does at each stage, in words for the pet panel. */
+export function talentStrength(kind:PetKind,stage:'adult'|'ascend'){
+ const t=petTalents[kind],v=t[stage];
+ return kind==='qilin'?`+${v}%`:kind==='axolotl'?`连胜 ${v} 局起`:kind==='duck'?(v===1?'加一局':'加半局'):`+${v} 羽币`;
+}
+/** Weekly limits, per member: activities for 燃心, 润泽 and 雷霆, triggers for 涅槃, bounties for 祥瑞. */
+export const petWeeklyLimit:Partial<Record<PetKind,number>>={fire:3,water:3,dragon:2,phoenix:2,qilin:2};
+export const petTailwindPerEvent=3;
+/** 道缘: partners who both carry a pet and win a game together each gain this, at most perEvent times an activity. */
+export const petBondBonus={points:1,perEvent:3};
+
+export const stageAt=(pet:PetRecord,t:number):PetStage=>pet.ascendedAt!==undefined&&pet.ascendedAt<=t?'ascend':pet.grownAt!==undefined&&pet.grownAt<=t?'adult':pet.hatchedAt!==undefined&&pet.hatchedAt<=t?'baby':'egg';
+/** The hatched pet carried at time t, with the stage it had reached by then. */
+export function carriedAt(h:PetHolding|undefined,t:number){
+ let last:{petId:string;at:number}|undefined;
+ for(const c of h?.carry??[])if(c.at<=t&&(!last||c.at>=last.at))last=c;
+ const pet=last?h?.items.find(x=>x.id===last.petId):undefined;if(!pet)return;
+ const stage=stageAt(pet,t);
+ return stage==='egg'?undefined:{pet,kind:pet.kind,stage};
+}
+/** The talent in force at time t, if the carried pet was grown by then. */
+export function talentAt(h:PetHolding|undefined,t:number){
+ const c=carriedAt(h,t);if(!c||c.stage==='baby')return;
+ return {kind:c.kind,stage:c.stage,value:petTalents[c.kind][c.stage]};
+}
+/** Members who have ever carried a pet; nobody else can have a buff. */
+export function petCarriers(players:readonly {id:string;pets?:PetHolding}[]){
+ return new Map(players.filter(p=>p.pets?.carry?.length).map(p=>[p.id,p.pets!]));
+}
+/** Monday-to-Sunday weeks in Madrid time, for the weekly limits. */
+export function madridWeek(t:number){
+ const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid'}).format(t);
+ return Math.floor((Math.floor(Date.parse(day+'T00:00:00Z')/86400000)+3)/7);
+}

@@ -1,0 +1,8 @@
+/* 灵宠 marks (app/pet-mark.tsx). */
+.pet-mark{display:inline-block;object-fit:contain;vertical-align:middle;flex:none}
+.pet-mark-name{width:28px;height:28px;margin-left:4px;vertical-align:-6px}
+.pet-mark-rank{width:24px;height:24px;margin-left:3px;vertical-align:-5px}
+.pet-mark-ring{width:40px;height:40px}
+.pet-mark-entry{width:34px;height:34px}
+.pet-mark-seal,.pet-mark-gold{border-radius:50%;padding:1px;box-shadow:0 0 0 2px #9aa7a2}
+.pet-mark-gold{box-shadow:0 0 0 2px #e0a92e,0 0 8px rgba(231,184,74,.7);background:radial-gradient(circle,rgba(255,236,170,.6),transparent 70%)}

@@ -9,6 +9,7 @@ import {realmLedger,type RatedGame,type RealmLedger} from './realm-rating';
 import {seasonGameScope,seasonPointsPolicy} from './season-points';
 import {rankingQuarter} from '../ranking-quarter';
 import {fail,month,type Account,type State} from './types';
+import {petCarriers,talentAt} from './pet-buffs';
 import {defaultTalismanUsesPerQuarter,doubleTalismanHours,talismanCatalog,talismanKinds,talismanName,type ActiveTalisman,type TalismanKind,type TalismanRecord,type TalismanSettings} from './talisman-catalog';
 export * from './talisman-catalog';
 
@@ -29,8 +30,11 @@ export const bountyKey=(eventId:string,playerId:string)=>eventId+':'+playerId;
 
 /** What every used talisman did, replayed from the records like the points themselves, so a corrected score moves
  * the effect with it. `doubled`, `shielded` and `kept` hold game keys (gameKey); `spared` holds bounty keys
- * (bountyKey). `consumed` lists the talismans already spent on a game or bounty. */
-export type TalismanEffects={doubled:Set<string>;shielded:Set<string>;kept:Set<string>;spared:Set<string>;consumed:Set<string>};
+ * (bountyKey). `consumed` lists the talismans already spent on a game or bounty.
+ * The 灵宠 talents replay here too (lib/domain/pet-buffs.ts): 再生 adds its game to `kept` and to `revived`; 潜伏 puts the
+ * first lost game of an activity in `lurked` with the share of a win's base points it earns. A talent goes before a
+ * talisman, so the talisman stays for a later game. */
+export type TalismanEffects={doubled:Set<string>;shielded:Set<string>;kept:Set<string>;spared:Set<string>;consumed:Set<string>;revived:Set<string>;lurked:Map<string,number>};
 type Use={id:string;kind:TalismanKind;usedAt:number};
 function usesOf(s:Pick<State,'players'>){
  const uses=new Map<string,Use[]>();
@@ -45,19 +49,23 @@ function claim(list:Use[]|undefined,kind:TalismanKind,start:number,consumed:Set<
  return !!use;
 }
 export function talismanEffects(s:Pick<State,'players'|'events'|'matches'|'audits'>,games:RatedGame[],now:number):TalismanEffects{
- const effects:TalismanEffects={doubled:new Set(),shielded:new Set(),kept:new Set(),spared:new Set(),consumed:new Set()};
- const uses=usesOf(s);if(!uses.size)return effects;
+ const effects:TalismanEffects={doubled:new Set(),shielded:new Set(),kept:new Set(),spared:new Set(),consumed:new Set(),revived:new Set(),lurked:new Map()};
+ const uses=usesOf(s),pets=petCarriers(s.players);if(!uses.size&&!pets.size)return effects;
  const events=new Map(s.events.map(e=>[e.id,e])),matches=new Map(s.matches.map(m=>[m.id,m])),window=doubleTalismanHours*3600000;
  // The same games and order as the season points (lib/domain/ranking.ts): practice activities never count.
- const counted=games.filter(g=>uses.has(g.playerId)&&matches.has(g.matchId)&&(()=>{const e=events.get(g.eventId);return !e||eventRankingEnabled(e)})()).sort(replayOrder);
- const streaks=new Map<string,number>();
+ const counted=games.filter(g=>(uses.has(g.playerId)||pets.has(g.playerId))&&matches.has(g.matchId)&&(()=>{const e=events.get(g.eventId);return !e||eventRankingEnabled(e)})()).sort(replayOrder);
+ const streaks=new Map<string,number>(),lost=new Set<string>(),revivedIn=new Set<string>();
  for(const g of counted){
-  const list=uses.get(g.playerId)!,key=gameKey(g);
+  const list=uses.get(g.playerId),key=gameKey(g),activity=g.eventId+'|'+g.playerId;
+  const talent=pets.has(g.playerId)?talentAt(pets.get(g.playerId),events.get(g.eventId)?.start??g.start):undefined;
   if(g.won){
-   if(list.some(u=>u.kind==='double'&&u.usedAt<=g.start&&g.start<u.usedAt+window))effects.doubled.add(key);
-  }else if(claim(list,'shield',g.start,effects.consumed))effects.shielded.add(key);
+   if(list?.some(u=>u.kind==='double'&&u.usedAt<=g.start&&g.start<u.usedAt+window))effects.doubled.add(key);
+  }else if(talent?.kind==='duck'&&!lost.has(activity))effects.lurked.set(key,talent.value);
+  else if(claim(list,'shield',g.start,effects.consumed))effects.shielded.add(key);
+  if(!g.won)lost.add(activity);
   const scope=JSON.stringify([g.playerId,seasonGameScope(g,matches.get(g.matchId)!)]),wins=streaks.get(scope)??0;
   if(g.won)streaks.set(scope,wins+1);
+  else if(talent?.kind==='axolotl'&&wins>=talent.value&&!revivedIn.has(activity)){effects.kept.add(key);effects.revived.add(key);revivedIn.add(activity)}
   else if(wins>=seasonPointsPolicy.streak.start&&claim(list,'streak',g.start,effects.consumed))effects.kept.add(key);
   else streaks.set(scope,0);
  }
