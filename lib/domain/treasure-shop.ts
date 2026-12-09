@@ -6,6 +6,7 @@ import {attendanceStreakCoins,attendanceStreakLength,pendingAutomaticCorrection}
 import {treasureBalance,appendTreasureLedger} from './treasure-ledger';
 import {frameBoxPrice,framesInBox,openFrameBoxes} from './avatar-frames';
 import {giftMessageInput,giftParties,productGiftPoints} from './bonds';
+import {treasureGiftPack,treasureGiftPackInput} from './gift-packs';
 import {hornDuration,hornEnd,hornSpecsInput,hornStartingPrice,hornTextInput,sortHornSpecs,treasureHornRemove,treasureHornRemoveInput,treasureHornUse,treasureHornUseInput} from './horn';
 export {treasureBalance} from './treasure-ledger';
 import {fail,type Account,type State,type TreasureLedger,type TreasureOrder,type TreasureProduct} from './types';
@@ -18,7 +19,7 @@ export const treasureRedeemInput=z.object({productId:identifier,quantity:z.numbe
 export const treasureOrderInput=z.object({id:identifier,status:z.enum(['fulfilled','cancelled'])}).strict();
 /** Coins for attending attendanceStreakLength points matches in a row; 0 turns the reward off. */
 export const treasureStreakRewardInput=z.object({coins:z.number().int().min(0).max(1000)}).strict();
-const schemas={treasureProduct:treasureProductInput,treasureGrant:treasureGrantInput,treasureRedeem:treasureRedeemInput,treasureOrder:treasureOrderInput,treasureStreakReward:treasureStreakRewardInput,treasureHornRemove:treasureHornRemoveInput,treasureHornUse:treasureHornUseInput};
+const schemas={treasureProduct:treasureProductInput,treasureGrant:treasureGrantInput,treasureRedeem:treasureRedeemInput,treasureOrder:treasureOrderInput,treasureStreakReward:treasureStreakRewardInput,treasureHornRemove:treasureHornRemoveInput,treasureHornUse:treasureHornUseInput,treasureGiftPack:treasureGiftPackInput};
 const actions=new Set(Object.keys(schemas));
 export function isTreasureAction(action:string){return actions.has(action)}
 function owner(s:State,a:Account){if(!isClubOwner(s,a))fail('403: 只有宗主可以管理羽林宝阁')}
@@ -94,9 +95,10 @@ export function treasureOrder(s:State,a:Account,input:unknown,now:number){
   const p=s.treasureProducts.find(p=>p.id===o.productId);if(!p)fail('商品记录不存在，无法退回库存');
   if(!Number.isSafeInteger(p.stock+o.quantity))fail('库存数量异常');
   const version=nextProductVersion(p.version);
-  addLedger(s,{playerId:o.playerId,delta:o.total,kind:'refund',reason:`取消兑换：${o.productName} × ${o.quantity}`,actor:a.id,at:now,requestId:`refund:${o.id}`,orderId:o.id});p.stock+=o.quantity;p.updated=now;p.version=version;
+  // A free 宗门礼包 order returns its stock and no coins.
+  if(o.total)addLedger(s,{playerId:o.playerId,delta:o.total,kind:'refund',reason:`取消兑换：${o.productName} × ${o.quantity}`,actor:a.id,at:now,requestId:`refund:${o.id}`,orderId:o.id});p.stock+=o.quantity;p.updated=now;p.version=version;
  }
- o.status=c.status;o.updated=now;o.handledBy=a.id;audit(s,a,'treasureOrder',c.status==='fulfilled'?'已发放宝阁礼品':'取消兑换并退回羽币',now,{playerId:o.playerId,orderId:o.id});return o;
+ o.status=c.status;o.updated=now;o.handledBy=a.id;audit(s,a,'treasureOrder',c.status==='fulfilled'?'已发放宝阁礼品':o.total?'取消兑换并退回羽币':'取消礼包礼品并恢复库存',now,{playerId:o.playerId,orderId:o.id});return o;
 }
 /** The owner and administrators set the attendance-streak reward. Runs already awarded keep their amount. */
 export function treasureStreakReward(s:State,a:Account,input:unknown,now:number){
@@ -107,14 +109,14 @@ export function treasureStreakReward(s:State,a:Account,input:unknown,now:number)
 }
 export function applyTreasure(s:State,a:Account,action:string,input:unknown,now:number){
  const parsed=parseDomainCommand(schemas,action,input);if(!parsed)return false;
- switch(parsed.action){case 'treasureProduct':treasureProduct(s,a,parsed.payload,now);break;case 'treasureGrant':treasureGrant(s,a,parsed.payload,now);break;case 'treasureRedeem':treasureRedeem(s,a,parsed.payload,now);break;case 'treasureOrder':treasureOrder(s,a,parsed.payload,now);break;case 'treasureStreakReward':treasureStreakReward(s,a,parsed.payload,now);break;case 'treasureHornRemove':treasureHornRemove(s,a,parsed.payload,now);break;case 'treasureHornUse':treasureHornUse(s,a,parsed.payload,now);break}return true;
+ switch(parsed.action){case 'treasureProduct':treasureProduct(s,a,parsed.payload,now);break;case 'treasureGrant':treasureGrant(s,a,parsed.payload,now);break;case 'treasureRedeem':treasureRedeem(s,a,parsed.payload,now);break;case 'treasureOrder':treasureOrder(s,a,parsed.payload,now);break;case 'treasureStreakReward':treasureStreakReward(s,a,parsed.payload,now);break;case 'treasureHornRemove':treasureHornRemove(s,a,parsed.payload,now);break;case 'treasureHornUse':treasureHornUse(s,a,parsed.payload,now);break;case 'treasureGiftPack':treasureGiftPack(s,a,parsed.payload,now);break}return true;
 }
 /** 储物戒: what this member holds from the shop, newest first: gifts other members gave them and what they redeemed for
  * themselves (not what they gave away). Refunded orders are gone. No account identifiers leave this projection. */
 export function storageRing(s:Pick<State,'treasureOrders'>,playerId:string){
  return s.treasureOrders.filter(o=>o.status!=='cancelled'&&(o.giftTo?o.giftTo===playerId:o.playerId===playerId))
   .sort((x,y)=>y.created-x.created||y.id.localeCompare(x.id)).slice(0,300)
-  .map(o=>({id:o.id,productName:o.productName,kind:o.kind,quantity:o.quantity,status:o.status as 'pending'|'fulfilled',at:o.created,...(o.giftTo?{fromPlayerId:o.playerId}:{}),...(o.giftTo&&o.message?{message:o.message}:{}),
+  .map(o=>({id:o.id,productName:o.productName,kind:o.kind,quantity:o.quantity,status:o.status as 'pending'|'fulfilled',at:o.created,...(o.giftTo?{fromPlayerId:o.playerId}:{}),...(o.giftTo&&o.message?{message:o.message}:{}),...(o.packTitle?{packTitle:o.packTitle,...(o.message?{message:o.message}:{})}:{}),
    ...(o.kind==='horn'?{hornHours:o.hornHours,...(o.hornText!==undefined?{hornText:o.hornText}:{}),...(o.hornEnd!==undefined?{hornEnd:o.hornEnd}:{}),...(o.hornRemovedAt!==undefined?{hornRemovedAt:o.hornRemovedAt}:{})}:{})}));
 }
 /** Only the owner sees all fulfilment records. No account identifiers leave the shop projection. */
@@ -122,7 +124,7 @@ export function treasureShopView(s:State,a:Account){
  const isOwner=isClubOwner(s,a),members=new Set(s.accounts.map(account=>account.playerId));
  const giftRecipients=s.players.filter(p=>p.enabled&&p.id!==a.playerId&&members.has(p.id)&&!p.guestEventId).map(p=>({id:p.id,name:p.name}));
  const ledger=s.treasureLedger.filter(r=>r.playerId===a.playerId).map(r=>({id:r.id,playerId:r.playerId,delta:r.delta,balance:r.balance,kind:r.kind,reason:r.reason,at:r.at,orderId:r.orderId}));
- const orders=s.treasureOrders.filter(o=>isOwner||o.playerId===a.playerId).map(o=>({id:o.id,playerId:o.playerId,productId:o.productId,productName:o.productName,kind:o.kind,price:o.price,quantity:o.quantity,total:o.total,status:o.status,created:o.created,updated:o.updated,...(o.giftTo?{giftTo:o.giftTo}:{}),...(o.message?{message:o.message}:{}),...(o.kind==='horn'?{hornText:o.hornText,hornHours:o.hornHours,hornEnd:o.hornEnd,...(o.hornRemovedAt!==undefined?{hornRemovedAt:o.hornRemovedAt}:{})}:{})}));
+ const orders=s.treasureOrders.filter(o=>isOwner||o.playerId===a.playerId).map(o=>({id:o.id,playerId:o.playerId,productId:o.productId,productName:o.productName,kind:o.kind,price:o.price,quantity:o.quantity,total:o.total,status:o.status,created:o.created,updated:o.updated,...(o.giftTo?{giftTo:o.giftTo}:{}),...(o.packTitle?{packTitle:o.packTitle}:{}),...(o.message?{message:o.message}:{}),...(o.kind==='horn'?{hornText:o.hornText,hornHours:o.hornHours,hornEnd:o.hornEnd,...(o.hornRemovedAt!==undefined?{hornRemovedAt:o.hornRemovedAt}:{})}:{})}));
  const ring=storageRing(s,a.playerId);
  // 盲盒保底计数和最近的抽盒结果只给本人看（公开的球友列表里去掉了这两项）。
  const me=s.players.find(p=>p.id===a.playerId);

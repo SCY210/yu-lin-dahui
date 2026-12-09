@@ -41,6 +41,17 @@ try{
  await mount();await expand('宗主管理');await click('编辑');form=forms.at(-1);assert.ok(Number.isInteger(form.values.expectedVersion),'Existing product dialog snapshots stock version');const editInput=form.convert({...form.values,reason:'ignored'});assert.equal(editInput.expectedVersion,form.values.expectedVersion);assert.ok(!Object.hasOwn(editInput,'reason'));await submit();assert.equal(calls.at(-1).payload.expectedVersion,editInput.expectedVersion,'Version reaches actual Forms submission');
  await mount();await expand('宗主管理');await click('调整羽币');form=forms.at(-1);assert.ok(form.fields.some(f=>f.key==='adjustmentReason'&&f.required));assert.ok(renderer.root.findByType('textarea').props.required,'Manual grant reason renders and is required');assert.deepEqual(form.convert({playerId:'fixture-player-1',operation:'subtract',amount:5,adjustmentReason:' 修正测试发放 ',reason:'ignored'}),{playerId:'fixture-player-1',amount:-5,reason:'修正测试发放'});
  await mount();await expand('宗主管理');const pending=renderer.root.findAllByType('article').filter(n=>n.props.className==='ts-order');assert.equal(pending.length,3);await act(()=>pending[1].findAllByType('button').find(b=>text(b).includes('取消并退还羽币')).props.onClick());form=forms.at(-1);assert.equal(form.action,'treasureOrder');assert.equal(form.values.status,'cancelled');await submit();assert.equal(calls.at(-1).payload.status,'cancelled');assert.ok(!Object.hasOwn(calls.at(-1).payload,'reason'));
+ await mount();await expand('宗主管理');await click('发礼包');form=forms.at(-1);assert.equal(form.action,'treasureGiftPack');
+ {const people=form.fields.find(f=>f.key==='playerIds'),products=form.fields.find(f=>f.key==='productId');
+  assert.equal(people.type,'checklist');assert.ok(people.selectAll&&people.options.length>0,'members can be picked, with select all');
+  assert.ok(products.options.some(([,label])=>label.includes('库存保留款')&&label.includes('已下架')),'inactive products can go into a pack');
+  assert.ok(!products.options.some(([,label])=>label.includes('传音喇叭')),'horns stay out of packs');
+  const id=people.options[0][0];
+  assert.deepEqual(form.convert({title:' 年终礼包 ',form:'coins',coins:'8',productId:products.options[0][0],quantity:1,message:' ',playerIds:[id],reason:'ignored'}),{title:'年终礼包',playerIds:[id],coins:8});
+  assert.deepEqual(form.convert({title:'挂件礼包',form:'product',coins:8,productId:products.options[0][0],quantity:'1',message:'辛苦了',playerIds:[id]}),{title:'挂件礼包',playerIds:[id],productId:products.options[0][0],quantity:1,message:'辛苦了'});
+  assert.throws(()=>form.convert({title:'空礼包',form:'coins',coins:8,playerIds:[]}),/至少选择一位/);
+  const soldOut=products.options.find(([,label])=>label.includes('已兑完'))[0];
+  assert.throws(()=>form.convert({title:'缺货',form:'product',productId:soldOut,quantity:1,playerIds:[id]}),/库存不足/);}
  await mount({busy:true});assert.ok(buttons().filter(b=>b.props['aria-haspopup']==='dialog').every(b=>b.props.disabled));await expand('宗主管理');assert.ok(button('添加商品').props.disabled);assert.ok(button('调整羽币').props.disabled);assert.ok(buttons().filter(b=>text(b).includes('确认完成')).every(b=>b.props.disabled));
  await mount({mode:'member',fail:true});await viewProduct('虚构礼品 · 羽毛球挂件');await click('兑换 · 20 羽币');await submit();assert.ok(renderer.root.findAll(n=>n.props.role==='alert').some(n=>text(n).includes('保存失败')));assert.equal(renderer.root.findAllByType('form').length,1,'Failure keeps confirmation available for recovery');
  await mount({mode:'member'});await expand('羽币奖励规则');let rules=text(renderer.toJSON());

@@ -28,6 +28,6 @@ export type BondPair={a:string;b:string;score:number;games:number;wins:number;gi
 export type MatchBondSide={players:[string,string];tier:number};
 export type MatchBondTiers=Record<string,{a:MatchBondSide|null;b:MatchBondSide|null}>;
 /** A received gift not yet acknowledged: coins, or a shop gift with its coin value. */
-export type GiftNotice={id:string;fromPlayerId:string;coins:number;item?:string;instant?:boolean;/** A gifted 传音喇叭 waiting in the 储物戒. */horn?:boolean;affinity?:number;value:number;message?:string;at:number};
+export type GiftNotice={id:string;fromPlayerId:string;coins:number;item?:string;instant?:boolean;/** A gifted 传音喇叭 waiting in the 储物戒. */horn?:boolean;/** A 宗门礼包 from the owner (lib/domain/gift-packs.ts): its name. */pack?:string;affinity?:number;value:number;message?:string;at:number};
 /** One gift between members, for the owner and administrators' gift history; `cancelled` when its shop order was refunded. */
 export type GiftRecord={id:string;from:string;to:string;item?:string;value:number;message?:string;at:number;cancelled?:true};

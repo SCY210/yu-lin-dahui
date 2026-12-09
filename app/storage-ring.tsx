@@ -54,7 +54,7 @@ export default function StorageRing({items,busy,name,onAir,onUseHorn,shelves,hea
     <span className="ts-ring-icon" aria-hidden="true">{item.kind==='gift'?<GiftArt name={item.productName}/>:item.kind==='horn'?<Megaphone size={22}/>:<Package size={22}/>}</span>
     <div className="ts-ring-main">
      <strong>{item.productName}{item.kind==='horn'?(item.hornHours?' · '+hornDuration(item.hornHours):''):' × '+item.quantity}</strong>
-     <small>{item.fromPlayerId?name(item.fromPlayerId)+' 所赠':'自己兑换'} · {fmt(item.at)}</small>
+     <small>{item.packTitle?'宗门礼包「'+item.packTitle+'」':item.fromPlayerId?name(item.fromPlayerId)+' 所赠':'自己兑换'} · {fmt(item.at)}</small>
      {item.message&&<q>{item.message}</q>}
      {item.kind==='horn'&&item.hornText!==undefined&&<small className="ts-ring-horn-text">“{item.hornText}”</small>}
     </div>

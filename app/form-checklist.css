@@ -1,0 +1,8 @@
+/* The generic form's checklist field (app/ui.tsx), used by activity sign-up and 宗门礼包 alike. */
+.form-checklist{display:grid;gap:2px;max-height:min(46vh,360px);overflow:auto;margin:0;padding:8px 10px;border:1px solid var(--border,#e4deef);border-radius:12px}
+.form-checklist>legend{padding:0 4px;font-size:13px;font-weight:650}
+.form-checklist-tools{position:sticky;top:-8px;z-index:1;display:flex;align-items:center;gap:6px;margin:0 -10px;padding:6px 10px;background:var(--card,#fff);border-bottom:1px solid var(--border,#e4deef);font-size:13px}
+.form-checklist-tools>span{flex:1;color:var(--muted-foreground,#6b6478)}
+.form-checklist-tools>button{min-height:32px;padding:0 10px}
+.app-dialog .form-checklist>label,.form-checklist>label{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:40px;padding:4px 2px;font-size:14px;line-height:1.45;cursor:pointer}
+.app-dialog .form-checklist>label>input,.form-checklist>label>input{flex-shrink:0;width:18px;height:18px;min-height:0;margin:0;padding:0}

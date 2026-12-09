@@ -18,6 +18,7 @@ import {visibleActivityAcknowledgements} from './domain/activity-acknowledgement
 import {treasureShopView} from './domain/treasure-shop';
 import {activeTalismans,ledgerTalismanEffects,talismanShopView} from './domain/talismans';
 import {bonusNotices} from './domain/bonus-notices';
+import {giftPackNotices} from './domain/gift-packs';
 import {bondHistory,bondView,giftNotices,matchBondView} from './domain/bonds';
 import {pairingOddsView} from './domain/pairing-odds';
 import {apartPairsView} from './domain/apart-pairs';
@@ -109,7 +110,7 @@ export function projectClubState(s:State,a:Account,period:string,year:number,now
  const drafts=s.events.filter(e=>admin||e.creatorId===a.id).map(e=>markIgnoredUpdate(calculateSettlementPreview({...s,attendance:actualAttendance},e,now),e,s.settlements));
  return maskClubContent({
   ...(activityId?{activityScope:activityId}:{}),
-  revision:s.revision,settings:{name:s.settings.name,rules:s.settings.rules,bounty:bountySettings(s),feePayees:(s.settings.feePayees??[]).map(({id,name,phone,createdBy,playerId})=>({id,name,phone,mine:createdBy===a.id,...(playerId?{playerId}:{}),...(playerId&&(playerId===ownerPlayerId||s.accounts.some(x=>x.playerId===playerId&&x.role==='admin'))?{leader:true}:{})})),...(admin?{blockedWords:s.settings.blockedWords??[]}:{}),...(pairingOddsView(history,a,now)?{pairingOdds:pairingOddsView(history,a,now)}:{}),...(apartPairsView(s,a)?{apartPairs:apartPairsView(s,a)}:{})},me:{...a,giftNotices:giftNotices(history,a,now),bonusNotices:bonusNotices(history,a,now),isOwner:isClubOwner(s,a)},permissions:{canManageRoles:admin&&isClubOwner(s,a),canManageBlockedWords:admin,canUseSimulation:canUseSimulation(a)},
+  revision:s.revision,settings:{name:s.settings.name,rules:s.settings.rules,bounty:bountySettings(s),feePayees:(s.settings.feePayees??[]).map(({id,name,phone,createdBy,playerId})=>({id,name,phone,mine:createdBy===a.id,...(playerId?{playerId}:{}),...(playerId&&(playerId===ownerPlayerId||s.accounts.some(x=>x.playerId===playerId&&x.role==='admin'))?{leader:true}:{})})),...(admin?{blockedWords:s.settings.blockedWords??[]}:{}),...(pairingOddsView(history,a,now)?{pairingOdds:pairingOddsView(history,a,now)}:{}),...(apartPairsView(s,a)?{apartPairs:apartPairsView(s,a)}:{})},me:{...a,giftNotices:[...giftNotices(history,a,now),...giftPackNotices(history,a,now)].sort((x,y)=>x.at-y.at||x.id.localeCompare(y.id)),bonusNotices:bonusNotices(history,a,now),isOwner:isClubOwner(s,a)},permissions:{canManageRoles:admin&&isClubOwner(s,a),canManageBlockedWords:admin,canUseSimulation:canUseSimulation(a)},
   // Completed bounties are announced to the whole club for a day (the top banner, app/bounty-honor-banner.tsx).
   bountyHonors:bountyHonors(history,now,id=>ledger.byPlayer.get(id)??[]),
   // Bought 传音喇叭 texts scroll at the top for everyone until they expire (app/horn-banner.tsx).
