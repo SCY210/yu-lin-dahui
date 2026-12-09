@@ -74,7 +74,7 @@ function Percent({label,value,onChange}:{label:string;value:number;onChange:(val
  return <label className="po-percent"><span>{label}</span><input type="range" min={0} max={100} step={5} value={value} onChange={e=>onChange(Number(e.target.value))}/><output>{value}%</output></label>;
 }
 
-function PlayerPicker({label,options,signed,value,onChange,max,hidden=[]}:{label:string;options:Player[];signed:Set<string>;value:string[];onChange:(value:string[])=>void;max?:number;hidden?:string[]}){
+export function PlayerPicker({label,options,signed,value,onChange,max,hidden=[]}:{label:string;options:Player[];signed:Set<string>;value:string[];onChange:(value:string[])=>void;max?:number;hidden?:string[]}){
  const [open,setOpen]=useState(false),[query,setQuery]=useState('');
  const byId=new Map(options.map(p=>[p.id,p])),needle=query.trim().toLowerCase();
  const shown=options.filter(p=>!hidden.includes(p.id)&&(!needle||p.name.toLowerCase().includes(needle)));

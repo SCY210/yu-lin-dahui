@@ -7,6 +7,7 @@ import {liveActivityAvailable,liveAvailabilityTime} from './live-window';
 import {bookingAllowsPlayer,registrationSpans} from './booking-signups';
 import {fixedPartnerTeams} from './fixed-partners';
 import {lockSplits,lockedPartners,pickFour} from './locked-pairs';
+import {apartOf,keepApart} from './apart-pairs';
 import {duelFour,schedulableDuels} from './duels';
 import {balanceCost,compareBalance,compareLiveDoublesBalance,compareLiveDoublesPriority,newbieExposure} from './match-balance';
 import {doublesTypeMismatch,genderMismatches} from './gender-balance';
@@ -104,7 +105,7 @@ function pair(s:State,e:Event,ids:string[],history:ReturnType<typeof matchHistor
  * longest wait first, then fewer games; then the existing pairing algorithm splits them into teams. Attendance/court
  * times constrain availability internally; no duration is guessed. Returns the started matches. */
 export function fillLiveCourts(s:State,e:Event,now:number,next:{courtId?:string;allowSame?:boolean}){
- const started:Match[]=[];
+ const started:Match[]=[],apart=apartOf(s);
  const config=e.livePlay;
  // Only an explicit action can create overtime matches; clock maintenance must
  // never restart an old activity just because its participants remain signed up.
@@ -181,10 +182,12 @@ export function fillLiveCourts(s:State,e:Event,now:number,next:{courtId?:string;
   // since, rests this one whenever the others can fill the court (for fixed partners: two whole teams).
   // A 锁组 rests together, so the two keep coming back on court as a pair.
   const straight=(id:string)=>playedStraight(s,e.id,id,maxLiveStraight),lockedTo=doubles?lockedPartners(e,allowed):new Map<string,string>();
-  const rested=allowed.filter(id=>!straight(id)&&!(lockedTo.has(id)&&straight(lockedTo.get(id)!)));
+  // 不同场 (lib/domain/apart-pairs.ts): the queue keeps at most one of a kept-apart pair, so whoever is picked or swapped
+  // in from it never shares a game with the other; the later, less due one waits for another court or game.
+  const rested=keepApart(allowed.filter(id=>!straight(id)&&!(lockedTo.has(id)&&straight(lockedTo.get(id)!))),apart);
   const fixedTeams=eventFormat(e)==='doubles'&&e.pointsChoice?.selectedMode==='fixed'?(e.pointsChoice.teams??[]):undefined;
   const enough=fixedTeams?fixedTeams.filter(team=>team.length===2&&team.every(id=>rested.includes(id))).length>=2:rested.length>=courtPlayers(e);
-  const pool=enough?rested:allowed;
+  const pool=enough?rested:keepApart(allowed,apart);
   const locks=doubles?lockedPartners(e,pool):new Map<string,string>();
   // Swaps for strength, variety or broken blocks keep the queue: nobody left on the bench may have waited more than one
   // game longer than a waiting player chosen, and someone already passed over once since their last game is not passed

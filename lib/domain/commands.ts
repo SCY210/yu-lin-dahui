@@ -8,6 +8,7 @@ import {applyFrames,isFrameAction} from './avatar-frames';
 import {applyTalismans,isTalismanAction} from './talismans';
 import {applyBond,isBondAction} from './bonds';
 import {applyPairingOdds} from './pairing-odds';
+import {applyApartPairs} from './apart-pairs';
 import {applyBounty} from './bounties';
 import {applyDuels,duelActions} from './duels';
 import {recordCancellation} from './cancellations';
@@ -118,6 +119,7 @@ export async function apply(s: State, a: Account, action: string, input: unknown
     if(applyTalismans(s,a,action,input,now)) return null;
     if(applyBond(s,a,action,input)) return null;
     if(applyPairingOdds(s,a,action,input,now)) return null;
+    if(applyApartPairs(s,a,action,input,now)) return null;
     if(applyLockedPairs(s,a,action,input,now)) return null;
     if(applyBounty(s,a,action,input,now)) return null;
     if(applyDuels(s,a,action,input,now)) return null;

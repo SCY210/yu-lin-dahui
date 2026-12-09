@@ -1,4 +1,5 @@
 import {keepsLocks,lockCounts,lockedPartners,lockSplits,pickFour} from './locked-pairs';
+import {apartOf,clashes,keepApart} from './apart-pairs';
 import {duelFour,schedulableDuels} from './duels';
 import {matchingStopped} from './matching-participation';
 import {awaitingArrival} from './points-attendance';
@@ -53,9 +54,12 @@ export function propose(s:State,e:Event,at:number,duration:number,seed:number){i
  // 天机战帖 (lib/domain/duels.ts): when one of an accepted duel's players is among a court's four and the others are as due,
  // the four play it, its two teams locked like 锁组 so the split below keeps them apart.
  const duels=schedulableDuels(s,e,partner),placedDuels:string[][]=[];
- for(const court of courts){const pool=eligible.filter(id=>!picked.has(id)&&!released.has(id)&&canUse(court.id,id));let chosen=pickFour(pool,partner,swappable);if(!chosen)continue;
+ // 不同场 (lib/domain/apart-pairs.ts): each court picks from a queue holding at most one of a kept-apart pair, and the
+ // search below rejects any court with both.
+ const apart=apartOf(s);
+ for(const court of courts){const pool=keepApart(eligible.filter(id=>!picked.has(id)&&!released.has(id)&&canUse(court.id,id)),apart);let chosen=pickFour(pool,partner,swappable);if(!chosen)continue;
   const duel=duelFour(pool,chosen,duels,swappable);if(duel){chosen=duel;placedDuels.push(duel);partner.set(duel[0],duel[1]);partner.set(duel[1],duel[0]);partner.set(duel[2],duel[3]);partner.set(duel[3],duel[2])}for(const id of chosen){const other=partner.get(id);if(other!==undefined&&!chosen.includes(other))released.add(other)}chosen.forEach(id=>picked.add(id));selected.push(...chosen);usedCourts.push(court)}
- courts=usedCourts;if(!courts.length)fail('本时段同球馆正式球友不足4人，无法安排双打');let fixed=0;let arenaLosers:string[]=[];if(e.playMode==='arena'&&arenaCourt){const arena=arenaStatus(s,e.id);const holders=arena.holders.filter(id=>eligible.includes(id)&&canUse(arenaCourt.id,id));if(holders.length===2){const latest=s.matches.find(m=>m.id===arena.matchId)!;const losers=[...latest.a,...latest.b].filter(id=>!holders.includes(id));arenaLosers=losers;const challengers=eligible.filter(id=>!holders.includes(id)&&!losers.includes(id)&&canUse(arenaCourt.id,id)).slice(0,2);if(challengers.length<2)fail('擂台需要两名新的接擂球友；请等待更多正式球友参加或切回公平轮转');const pinned=[...holders,...challengers];const used=new Set(pinned);selected=[...pinned];for(const court of courts.slice(1)){const pool=eligible.filter(id=>!used.has(id)&&canUse(court.id,id)).slice(0,4);pool.forEach(id=>used.add(id));selected.push(...pool)}fixed=2}}
+ courts=usedCourts;if(!courts.length)fail('本时段同球馆正式球友不足4人，无法安排双打');let fixed=0;let arenaLosers:string[]=[];if(e.playMode==='arena'&&arenaCourt){const arena=arenaStatus(s,e.id);const holders=arena.holders.filter(id=>eligible.includes(id)&&canUse(arenaCourt.id,id));if(holders.length===2){const latest=s.matches.find(m=>m.id===arena.matchId)!;const losers=[...latest.a,...latest.b].filter(id=>!holders.includes(id));arenaLosers=losers;const challengers=keepApart([...holders,...eligible.filter(id=>!holders.includes(id)&&!losers.includes(id)&&canUse(arenaCourt.id,id))],apart).slice(2,4);if(challengers.length<2)fail('擂台需要两名新的接擂球友；请等待更多正式球友参加或切回公平轮转');const pinned=[...holders,...challengers];const used=new Set(pinned);selected=[...pinned];for(const court of courts.slice(1)){const pool=keepApart(eligible.filter(id=>!used.has(id)&&canUse(court.id,id)),apart).slice(0,4);pool.forEach(id=>used.add(id));selected.push(...pool)}fixed=2}}
  // Each locked pair keeps how many of its players were chosen, so the search below neither splits nor completes it.
  const required=lockCounts(selected,partner);
  const rating=(id:string)=>s.players.find(p=>p.id===id)!.rating,female=(id:string)=>isFemale(s,id);const history=matchHistory(s,e.id);
@@ -77,6 +81,7 @@ export function propose(s:State,e:Event,at:number,duration:number,seed:number){i
   }
   const cached=costCache.get(key);if(cached)return cached;
   if(partner.size&&!keepsLocks(list,partner,required)){const broken=balanceCost([Infinity],Infinity);costCache.set(key,broken);return broken}
+  for(let i=0;i<list.length;i+=4)if(clashes(list.slice(i,i+4),apart)){const broken=balanceCost([Infinity],Infinity);costCache.set(key,broken);return broken}
   // A placed 天机战帖 keeps its four on one court, so its two teams face each other.
   if(placedDuels.some(d=>new Set(d.map(id=>Math.floor(list.indexOf(id)/4))).size!==1)){const broken=balanceCost([Infinity],Infinity);costCache.set(key,broken);return broken}
   if(single){
@@ -185,7 +190,8 @@ function proposeSingles(s:State,e:Event,at:number,duration:number,seed:number){
  eligible.sort((a,b)=>{const x=debts.get(a)!,y=debts.get(b)!;return Number(tired.has(a))-Number(tired.has(b))||y.deficit-x.deficit||y.wait-x.wait||x.streak-y.streak||a.localeCompare(b)});
  const selected:string[]=[],used=new Set<string>(),courts:typeof bookings=[];
  const canUse=(i:number,id:string)=>bookingAllowsPlayer(s,e.id,courts[i].id,id,at,end);
- for(const b of bookings){const pool=eligible.filter(id=>!used.has(id)&&bookingAllowsPlayer(s,e.id,b.id,id,at,end));if(pool.length<2)continue;const pair=pool.slice(0,2);pair.forEach(id=>used.add(id));selected.push(...pair);courts.push(b)}
+ const apart=apartOf(s);
+ for(const b of bookings){const pool=keepApart(eligible.filter(id=>!used.has(id)&&bookingAllowsPlayer(s,e.id,b.id,id,at,end)),apart);if(pool.length<2)continue;const pair=pool.slice(0,2);pair.forEach(id=>used.add(id));selected.push(...pair);courts.push(b)}
  if(!courts.length)fail('本时段同球馆正式球友不足2人，无法安排单打');
  const rating=(id:string)=>s.players.find(p=>p.id===id)?.rating??1000,history=matchHistory(s,e.id);
  // As in doubles: where possible each court's next pair comes from its own previous game and the players who rested.
@@ -193,7 +199,7 @@ function proposeSingles(s:State,e:Event,at:number,duration:number,seed:number){
  const previousRound=s.rounds.filter(r=>r.eventId===e.id&&!r.live&&r.status!=='cancelled'&&r.start<at).sort((x,y)=>y.start-x.start)[0];
  const previousCourt=new Map<string,string>();
  if(previousRound)for(const m of s.matches)if(m.roundId===previousRound.id&&m.status!=='cancelled')for(const id of [...m.a,...m.b])previousCourt.set(id,courtKey(m.courtId));
- const penalty=(list:string[])=>{const gaps:number[]=[];let repeats=0,courtWaits=0,newbie=0,together=0;for(let i=0;i<list.length;i+=2){const a=list[i],b=list[i+1];if(!canUse(i/2,a)||!canUse(i/2,b))return balanceCost([Infinity],Infinity);gaps.push(Math.abs(rating(a)-rating(b)));newbie+=newbieExposure([a,b],rating);repeats+=history.rematches([a],[b]);together+=history.together([a,b]);if(courts.length>1){const here=courtKey(courts[i/2].id);if([a,b].some(id=>previousCourt.has(id)&&previousCourt.get(id)!==here))courtWaits++}}return balanceCost(gaps,repeats*75,0,repeats,0,0,courtWaits,0,0,0,0,newbie,together)};
+ const penalty=(list:string[])=>{const gaps:number[]=[];let repeats=0,courtWaits=0,newbie=0,together=0;for(let i=0;i<list.length;i+=2){const a=list[i],b=list[i+1];if(!canUse(i/2,a)||!canUse(i/2,b)||clashes([a,b],apart))return balanceCost([Infinity],Infinity);gaps.push(Math.abs(rating(a)-rating(b)));newbie+=newbieExposure([a,b],rating);repeats+=history.rematches([a],[b]);together+=history.together([a,b]);if(courts.length>1){const here=courtKey(courts[i/2].id);if([a,b].some(id=>previousCourt.has(id)&&previousCourt.get(id)!==here))courtWaits++}}return balanceCost(gaps,repeats*75,0,repeats,0,0,courtWaits,0,0,0,0,newbie,together)};
  let best=[...selected],cost=penalty(best),rng=seed>>>0;const rand=()=>{rng=(Math.imul(rng,1664525)+1013904223)>>>0;return rng/4294967296};
  const interchangeable=(a:string,b:string)=>sameTurn(debts.get(a)!,debts.get(b)!,tired.has(a),tired.has(b));
  for(let n=0;n<180;n++){const next=[...best],i=Math.floor(rand()*next.length),j=Math.floor(rand()*next.length);const bench=rand()<.5?eligible.filter(id=>!next.includes(id)&&interchangeable(id,next[i])):[];if(bench.length)next[i]=bench[Math.floor(rand()*bench.length)];else [next[i],next[j]]=[next[j],next[i]];const nextCost=penalty(next);if(compareBalance(nextCost,cost)<0){best=next;cost=nextCost}}
