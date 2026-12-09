@@ -121,3 +121,6 @@ html.wuxia-theme{background-color:var(--background);background-image:radial-grad
 .me-profile>div:not(.me-profile-actions){flex:1;min-width:0}
 .signup-index-link .signup-position{position:static;min-width:0;height:auto;padding:0;border:0;background:none;color:var(--primary);font-size:19px;font-weight:500;line-height:1.5}
 @media(max-width:600px){.leaderboard-row.no-avatar{grid-template-columns:21px minmax(0,1fr) auto}.rp-without-avatar .rp-name{font-size:19px}.rp-without-avatar .rp-person{padding-top:14px}}
+/* 水墨江湖头像一律方角：这些位置原本单独写了圆形，和戴头像框（方形）的人并排时方圆混杂。 */
+.wuxia-theme .group-player-profile .avatar,.wuxia-theme .award-person .award-avatar,.wuxia-theme .avatar.board-avatar,.wuxia-theme .avatar.score-avatar,.wuxia-theme .pc-portrait .avatar,.wuxia-theme .pp-rank-avatar-link,.wuxia-theme .signup-avatar-link,.wuxia-theme .home-rank-avatar-link{border-radius:3px}
+.wuxia-theme .pc-portrait{border-radius:6px}
