@@ -212,7 +212,8 @@ test('bond replays build guest membership once instead of scanning accounts for 
  Object.defineProperty(s,'players',{get:()=>{reads++;return players}});
  Object.defineProperty(s,'accounts',{get:()=>{reads++;return accounts}});
  for(const replay of [()=>bondRows(s,'p1'),()=>bondPairs(s),()=>bondHistory(s)]){
-  reads=0;replay();assert.ok(reads<=3,`guest membership read ${reads} collections for one replay`);
+  // Guest membership, plus one read of the players for the 灵宠 carriers (lib/domain/pet-buffs.ts), never one per game.
+  reads=0;replay();assert.ok(reads<=4,`guest membership read ${reads} collections for one replay`);
  }
 });
 
