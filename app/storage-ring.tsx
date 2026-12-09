@@ -51,7 +51,7 @@ export default function StorageRing({items,busy,name,onAir,onUseHorn,shelves,hea
   {shelves&&tab==='talismans'&&<div className="ts-ring-shelf">{shelves.talismans}</div>}
   {(!shelves||tab==='items')&&(!items.length?<p className="ts-ring-empty">戒中尚无道具。兑换的好物、道友相赠的礼物都会收进这里。</p>:<>
    <ul className="ts-ring-items">{sorted.slice(0,limit).map(item=>{const free=ringUnused(item);return <li key={item.id} className={'ts-ring-item'+(free?' ts-ring-ready':'')}>
-    <span className="ts-ring-icon" aria-hidden="true">{item.kind==='gift'?<GiftArt name={item.productName}/>:item.kind==='horn'?<Megaphone size={22}/>:<Package size={22}/>}</span>
+    <span className="ts-ring-icon" aria-hidden="true">{item.kind==='gift'||item.kind==='horn'?<GiftArt name={item.productName} kind={item.kind==='horn'?'horn':undefined}/>:<Package size={22}/>}</span>
     <div className="ts-ring-main">
      <strong>{item.productName}{item.kind==='horn'?(item.hornHours?' · '+hornDuration(item.hornHours):''):' × '+item.quantity}</strong>
      <small>{item.packTitle?'宗门礼包「'+item.packTitle+'」':item.fromPlayerId?name(item.fromPlayerId)+' 所赠':'自己兑换'} · {fmt(item.at)}</small>

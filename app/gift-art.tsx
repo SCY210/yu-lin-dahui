@@ -3,17 +3,18 @@ import {useId,useRef,type CSSProperties} from 'react';
 import {useVisibleAvatarMotion} from '../lib/client/visible-avatar-motion';
 import './gift-art.css';
 
-export type GiftArtKind='feather'|'jade'|'scroll'|'parcel';
+export type GiftArtKind='feather'|'jade'|'scroll'|'parcel'|'horn';
 /** Presentation only. Receipt names include a quantity; unknown/custom products keep a neutral parcel. */
 export function giftArtKind(name?:string):GiftArtKind{
  const label=(name??'').trim().replace(/\s*×\s*\d+$/u,'');
  return label==='清风传意'?'feather':label==='同心玉佩'?'jade':label==='金兰灵契'?'scroll':'parcel';
 }
-const captions:Record<GiftArtKind,string>={feather:'一缕清风 · 心意相随',jade:'双佩相合 · 同心同行',scroll:'金兰结契 · 情谊长存',parcel:'以礼传心 · 缘聚于此'};
+const captions:Record<GiftArtKind,string>={feather:'一缕清风 · 心意相随',jade:'双佩相合 · 同心同行',scroll:'金兰结契 · 情谊长存',parcel:'以礼传心 · 缘聚于此',horn:'一声传音 · 满城皆闻'};
 
-/** Original inline vector art: mineral pigments, gold edging and cinnabar on rice paper. */
-export default function GiftArt({name,className=''}:{name?:string;className?:string}){
- const kind=giftArtKind(name),id='gift-'+useId().replace(/:/g,'');
+/** Original inline vector art: mineral pigments, gold edging and cinnabar on rice paper. A 传音喇叭 is drawn by its
+ * product kind (`kind="horn"`), since the owner names horn products freely. */
+export default function GiftArt({name,kind:forced,className=''}:{name?:string;kind?:GiftArtKind;className?:string}){
+ const kind=forced??giftArtKind(name),id='gift-'+useId().replace(/:/g,'');
  return <svg className={`gift-art gift-art-${kind} ${className}`} viewBox="0 0 128 128" aria-hidden="true" focusable="false" data-gift-art={kind}>
   <defs>
    <linearGradient id={id+'-jade'} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#effbef"/><stop offset=".35" stopColor="#8bceba"/><stop offset=".7" stopColor="#327d6b"/><stop offset="1" stopColor="#c6e4c2"/></linearGradient>
@@ -48,6 +49,22 @@ export default function GiftArt({name,className=''}:{name?:string;className?:str
    <path d="M64 58q-12-14-5-16 6-1 7 13 4-14 10-11 5 4-10 14 15-4 15 3-2 5-15-3Z" fill={`url(#${id}-gold)`} stroke="#aa823e" strokeWidth=".7"/>
    <rect x="73" y="77" width="10" height="12" rx="1" fill="#a04736"/><text x="78" y="86" fill="#fff1cd" fontSize="9" textAnchor="middle" fontFamily="serif">契</text>
    <path d="M64 22V13m-5 3q5-6 10 0" stroke="#a04736" fill="none" strokeWidth="2"/>
+  </>:kind==='horn'?<>
+   <path className="gift-art-cloud" d="M14 99q14-7 26 0t26 0M88 104q9-5 18 0"/>
+   <g transform="rotate(-14 64 64)">
+    <path d="M102 47q8 17 0 34M110 39q12 25 0 50" fill="none" stroke="#a8613a" strokeWidth="2.2" strokeLinecap="round" opacity=".75"/>
+    <path d="M28 60 62 58Q80 52 92 38v52Q80 76 62 70L28 68Z" fill={`url(#${id}-gold)`} stroke="#92632b" strokeWidth="1.4" strokeLinejoin="round"/>
+    <ellipse cx="92" cy="64" rx="7" ry="26" fill="#5c3a1d" stroke={`url(#${id}-gold)`} strokeWidth="3"/>
+    <ellipse cx="93" cy="64" rx="3" ry="17" fill="#8a5a2b" opacity=".6"/>
+    <path d="M55 57.6 61 57.2v13.6l-6-.4Z" fill={`url(#${id}-jade)`} stroke="#427f72" strokeWidth=".8"/>
+    <path d="M74 52.5 77 50.5v27l-3-2Z" fill="#a04736"/>
+    <rect x="17" y="59.5" width="12" height="9" rx="2" fill={`url(#${id}-gold)`} stroke="#92632b" strokeWidth="1"/>
+    <ellipse cx="17" cy="64" rx="2.5" ry="6.5" fill="#c99a4f" stroke="#92632b" strokeWidth=".8"/>
+    <path d="M31 61.2 61 59.6Q78 54 88 43" fill="none" stroke="#fff0c3" strokeWidth="1.5" strokeLinecap="round" opacity=".85"/>
+   </g>
+   <path d="M45.6 72.7q-2 7 1.4 11.5" fill="none" stroke="#a04736" strokeWidth="1.6"/>
+   <circle cx="47" cy="86" r="3.2" fill="#a04736"/>
+   <path d="m44.5 88.5-2 12m4.5-11.5v13m2.5-13.5 2 12" stroke="#a04736" strokeWidth="1.6" strokeLinecap="round"/>
   </>:<>
    <rect x="32" y="48" width="64" height="49" rx="5" fill={`url(#${id}-paper)`} stroke="#a9854e" strokeWidth="2"/>
    <path d="M29 46h70v14H29Z" fill={`url(#${id}-gold)`}/><path d="M59 46h10v51H59Z" fill="#a24c3f"/>
@@ -58,12 +75,12 @@ export default function GiftArt({name,className=''}:{name?:string;className?:str
 }
 
 /** One short reveal per mounted receipt, paused when hidden; no timers, sound, requests or auto-acknowledgement. */
-export function GiftReveal({name}:{name?:string}){
- const ref=useRef<HTMLDivElement>(null),moving=useVisibleAvatarMotion(ref,true),kind=giftArtKind(name);
+export function GiftReveal({name,kind:forced}:{name?:string;kind?:GiftArtKind}){
+ const ref=useRef<HTMLDivElement>(null),moving=useVisibleAvatarMotion(ref,true),kind=forced??giftArtKind(name);
  return <div ref={ref} className={`gift-reveal gift-reveal-${kind}`} data-motion={moving?'running':'paused'} aria-hidden="true">
   <div className="gift-reveal-halo"/><div className="gift-reveal-ring"/><div className="gift-reveal-ring gift-reveal-ring-inner"/>
   <svg className="gift-reveal-wind" viewBox="0 0 320 180" focusable="false"><path d="M8 117c40-58 85 40 151-14s106-24 151-46M-8 128c75-42 93 21 166-2s107-27 171-65"/></svg>
-  <div className="gift-reveal-object"><GiftArt name={name}/></div>
+  <div className="gift-reveal-object"><GiftArt name={name} kind={kind}/></div>
   <div className="gift-reveal-motes">{Array.from({length:8},(_,i)=><i key={i} style={{'--i':i,'--dx':`${Math.cos(i*Math.PI/4)*96}px`,'--dy':`${Math.sin(i*Math.PI/4)*65}px`} as CSSProperties}/>)}</div>
   <span className="gift-reveal-caption">{captions[kind]}</span><span className="gift-reveal-seal">缘</span>
  </div>;
