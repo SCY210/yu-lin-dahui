@@ -12,7 +12,7 @@ await build({entryPoints:['tests/fixtures/frame-box-preview.tsx'],outfile:'.test
  b.onResolve({filter:/components\/ui\/dialog$/},()=>({path:'dialog',namespace:'frame-box-ui'}));
  b.onResolve({filter:/^\.\/avatar-frame$/},()=>({path:'avatar-frame',namespace:'frame-box-ui'}));
  b.onResolve({filter:/^\.\/frame-draw-show$/},()=>({path:'frame-draw-show',namespace:'frame-box-ui'}));
- b.onLoad({filter:/.*/,namespace:'frame-box-ui'},a=>({loader:'js',resolveDir:resolve('.'),contents:a.path==='frame-draw-show'?`import {createElement as h} from 'react';import {frameName} from './lib/domain/avatar-frame-catalog';export function FrameDrawShow(p){globalThis.drawShow=p;return h('section',{className:'fds-shell'},h('h2',null,'道友喜得「'+frameName(p.frame)+'」'),h('button',{type:'button',onClick:p.onClose},'收下'))}`:a.path==='dialog'?shell+`export const Dialog=({open,children})=>open?children:null;export const DialogContent=box,DialogHeader=box,DialogTitle=heading,DialogDescription=box;`:`import {createElement as h} from 'react';export const FramedAvatar=({frame,size,children})=>h('span',{className:'yf-shell '+(size??''),'data-frame':frame},children);`}));
+ b.onLoad({filter:/.*/,namespace:'frame-box-ui'},a=>({loader:'js',resolveDir:resolve('.'),contents:a.path==='frame-draw-show'?`import {createElement as h} from 'react';import {frameName} from './lib/domain/avatar-frame-catalog';export function FrameDrawShow(p){globalThis.drawShow=p;return h('section',{className:'fds-shell'},h('h2',null,p.prize?p.prize.title:'道友喜得「'+frameName(p.frame)+'」'),h('button',{type:'button',onClick:p.onClose},p.prize?.take??'收下'))}`:a.path==='dialog'?shell+`export const Dialog=({open,children})=>open?children:null;export const DialogContent=box,DialogHeader=box,DialogTitle=heading,DialogDescription=box;`:`import {createElement as h} from 'react';export const FramedAvatar=({frame,size,children})=>h('span',{className:'yf-shell '+(size??''),'data-frame':frame},children);`}));
 }}]});
 const {default:Preview}=await import(pathToFileURL(resolve('.test-output/frame-box-ui-fixture.mjs')).href);
 const previous=globalThis.IS_REACT_ACT_ENVIRONMENT;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
@@ -28,9 +28,12 @@ const buttons=()=>renderer.root.findAllByType('button');
 const button=label=>buttons().find(b=>text(b)===label);
 const sells=()=>buttons().filter(b=>b.props.className?.includes('fb-sell'));
 const drawButton=()=>buttons().find(b=>b.props.className?.includes('fb-draw'));
-const cells=()=>renderer.root.findAll(n=>n.type==='li'&&n.props.className?.startsWith('fb-cell')&&!n.props.className.includes('fb-blank'));
-const cellOf=name=>cells().find(c=>c.findByType('button').props['aria-label'].startsWith('查看'+name));
-const lamps=()=>cells().filter(c=>/fb-(lit|hit|trail)/.test(c.props.className)).map(c=>[text(c.findAll(n=>n.props.className==='fb-name')[0]),c.props.className.match(/fb-(lit|hit|trail2?)/)[0]]);
+const allCells=()=>renderer.root.findAll(n=>n.type==='li'&&n.props.className?.startsWith('fb-cell')&&!n.props.className.includes('fb-blank'));
+const cells=()=>allCells().filter(c=>!c.props.className.includes('fb-pcell'));
+const pcells=()=>allCells().filter(c=>c.props.className.includes('fb-pcell'));
+const prizeNames=['聚灵符','续脉符','替死符','金钟符','20 羽币','10 羽币','5 羽币','谢谢惠顾'];
+const cellOf=name=>allCells().find(c=>c.findByType('button').props['aria-label'].startsWith('查看'+name));
+const lamps=()=>allCells().filter(c=>/fb-(lit|hit|trail)/.test(c.props.className)).map(c=>[text(c.findAll(n=>n.props.className==='fb-name')[0]),c.props.className.match(/fb-(lit|hit|trail2?)/)[0]]);
 const tagged=()=>cells().filter(c=>c.findAll(n=>n.type==='span'&&n.props.className==='fb-tag').length).map(c=>text(c.findAll(n=>n.props.className==='fb-name')[0]));
 const titles=()=>renderer.root.findAllByType('h2').map(text);
 const revealTitle=()=>titles().find(t=>t.startsWith('道友喜得'));
@@ -53,6 +56,12 @@ try{
  const stats=text(renderer.root.findByProps({className:'fb-stats'}));
  for(const part of ['每抽30 羽币','余额1,000 羽币','已收集2 / 6'])assert.ok(stats.includes(part),part);
  assert.ok(page().includes('每抽 5% 开出头像框（金），否则开出灵符（紫）、羽币（蓝 · 绿 · 白）或谢谢惠顾；连续 9 次没出头像框，第 10 次必出。头像框只出你还没有的款；不想要的可以卖出，每款得 50 羽币'));assert.ok(stats.includes('保底10 抽内'),'no draws yet: ten to go');assert.ok(!page().includes('必定集齐'),'sells make the old six-draw promise wrong');
+ // 下层奇珍格：头像框以外的奖品各占一格，写明概率和档位；点开看说明，不能操作。
+ assert.deepEqual(pcells().map(c=>text(c.findAll(n=>n.props.className==='fb-name')[0])),prizeNames,'every other prize has a compartment, in odds order');
+ assert.deepEqual(pcells().map(c=>text(c.findAll(n=>n.props.className==='fb-odd')[0])),['2%','4.5%','5%','10.5%','9.5%','18.5%','15%','30%']);
+ assert.ok(pcells()[3].props.className.includes('fb-tier-purple'));assert.ok(pcells()[7].props.className.includes('fb-tier-none'));
+ await view('金钟符');assert.ok(titles().includes('金钟符'));assert.ok(page().includes('下一个输掉的计分小局不扣积分'));assert.ok(page().includes('每抽 10.5%'));assert.ok(page().includes('开出后收进储物戒'));assert.equal(sells().length,0);
+ await view('谢谢惠顾');assert.ok(page().includes('保底照常累加'));
  assert.equal(text(drawButton()),'抽一次 · 30 羽币');assert.ok(!drawButton().props.disabled);assert.equal(sells().length,0,'actions live in the details, not on the shelf');assert.equal(lamps().length,0);
  // 点格子看介绍：已拥有的可佩戴和卖出，载荷严格只有 frameId 和 expectedPrice，requestId 由服务端注入。
  await view('竹林听风');assert.ok(titles().includes('竹林听风'));assert.ok(page().includes('翠玉框缠金丝竹节'));assert.ok(page().includes('已拥有 · 收在储物戒'));
@@ -85,13 +94,22 @@ try{
  assert.deepEqual(tagged(),['墨羽流云'],'the drawn compartment keeps its secret until the lamp stops');
  const seen=new Set(lit.map(l=>l[0]));await tick(300);lit=lamps();assert.ok(lit.some(l=>l[1]==='fb-trail'),'the lamp leaves a trail');lit.forEach(l=>seen.add(l[0]));
  for(let t=300;t<2100;t+=100){await tick(100);lamps().forEach(l=>seen.add(l[0]))}
- assert.equal(seen.size,6,'the lamp passes every compartment');assert.equal(revealTitle(),undefined);
+ assert.equal(seen.size,14,'the lamp passes every frame and prize compartment');for(const n of [...names,...prizeNames])assert.ok(seen.has(n),n);assert.equal(revealTitle(),undefined);
  await tick(200);assert.deepEqual(lamps(),[['竹林听风','fb-hit']],'the lamp stops on the drawn frame and only it flashes');assert.equal(revealTitle(),undefined,'the flash comes before the reveal');
  await tick(800);assert.equal(revealTitle(),'道友喜得「竹林听风」','a frame drawn back after a sale is revealed');
  assert.equal(globalThis.drawShow.frame,'bamboo-wind');assert.deepEqual(globalThis.drawShow.from,{x:12,y:34,width:100,height:140},'the full-screen reveal starts from the drawn compartment');
  assert.equal(globalThis.drawShow.owned,2);assert.equal(globalThis.drawShow.total,6);assert.equal(globalThis.drawShow.player.name,'虚构道友');assert.equal(lamps().length,0);assert.equal(clock.timers.size,0);
  assert.deepEqual(tagged(),['墨羽流云','竹林听风']);assert.ok(page().includes('已收集2 / 6'));
  await press(button('收下'),'close reveal');assert.equal(revealTitle(),undefined);assert.ok(!drawButton().props.disabled,'back to the cabinet');
+ // 开出灵符：同样先跑灯走遍两层展柜，停在下层的灵符格闪两下，再从这一格全屏揭晓（紫档配色）。
+ await mount({owned:['ink-feather'],balance:1000,draws:[],luck:{classic:4}});
+ await press(drawButton(),'draw a talisman with the lamp');await update({draws:[{requestId:'t1',box:'classic',at:1,tier:'purple',talisman:'double'}],luck:{classic:5},balance:970});
+ assert.equal(revealTitle(),undefined,'the lamp runs before a prize reveal too');assert.equal(lamps().length,1);assert.ok(drawButton().props.disabled);assert.ok(pcells().every(c=>c.findByType('button').props.disabled));
+ for(let t=0;t<2300;t+=100)await tick(100);
+ assert.deepEqual(lamps(),[['聚灵符','fb-hit']],'the lamp stops on the drawn prize');assert.equal(revealTitle(),undefined);
+ await tick(800);assert.equal(revealTitle(),'道友喜得「聚灵符」');assert.equal(globalThis.drawShow.prize.tier,'purple');assert.equal(globalThis.drawShow.frame,undefined);
+ assert.deepEqual(globalThis.drawShow.from,{x:12,y:34,width:100,height:140},'the prize reveal starts from its compartment');assert.ok(globalThis.drawShow.prize.note.includes('翻倍'));assert.ok(globalThis.drawShow.prize.line.includes('已收进储物戒'));
+ assert.equal(lamps().length,0);assert.equal(clock.timers.size,0);await press(button('收下'),'take the talisman');assert.equal(revealTitle(),undefined);assert.ok(!drawButton().props.disabled);
  await update({owned:['ink-feather','bamboo-wind'],balance:760});assert.equal(revealTitle(),undefined,'an unrelated refresh does not reveal again');assert.equal(lamps().length,0);
  // 点了抽取又取消、随后卖出：收藏只减少，不能误揭晓。
  await press(drawButton(),'draw then cancel');await update({owned:['bamboo-wind'],worn:undefined,balance:810});await tick(5000);assert.equal(revealTitle(),undefined,'a sale after a cancelled draw does not reveal');assert.equal(lamps().length,0);
@@ -112,28 +130,28 @@ try{
  const xmasStats=text(renderer.root.findByProps({className:'fb-stats'}));for(const part of ['每抽30 羽币','已收集1 / 3'])assert.ok(xmasStats.includes(part),part);
  await press(drawButton(),'draw christmas');form=forms.at(-1);assert.equal(form.action,'frameDraw');assert.deepEqual(form.values,{box:'xmas',expectedPrice:30});
  await press(tabs()[3],'zodiac tab');assert.equal(cells().length,12);assert.ok(titles().includes('十二生肖盲盒'));assert.equal(tagged().length,0);
- // 奖池：概率公示列出每一档；保底随连续没出头像框的次数倒数；开出灵符或羽币时弹出奖励卡片，不跑灯、不全屏揭晓。
+ // 奖池：概率公示列出每一档；保底随连续没出头像框的次数倒数；开出灵符、羽币或谢谢惠顾都全屏揭晓（这里减少动态效果，不跑灯）。
  await mount({owned:['ink-feather'],balance:1000,draws:[],luck:{classic:7}});
  const odds=renderer.root.findByProps({className:'fb-odds'});const rows=odds.findAllByType('tr').slice(1).map(r=>r.findAllByType('td').map(text));
  assert.deepEqual(rows,[['金','头像框（这个盲盒里你还没有的款）','5%'],['紫','聚灵符','2%'],['紫','续脉符','4.5%'],['紫','替死符','5%'],['紫','金钟符','10.5%'],['蓝','20 羽币','9.5%'],['绿','10 羽币','18.5%'],['白','5 羽币','15%'],['空','谢谢惠顾','30%']]);
  assert.ok(text(renderer.root.findByProps({className:'fb-stats'})).includes('保底3 抽内'));
  await press(drawButton(),'draw for a talisman');form=forms.at(-1);for(const part of ['5% 开出头像框','灵符、羽币或谢谢惠顾','再抽 3 次内必出头像框'])assert.ok(form.description.includes(part),part);
  await update({draws:[{requestId:'r1',box:'classic',at:1,tier:'purple',talisman:'shield'}],luck:{classic:8},balance:850});
- assert.ok(titles().includes('开出 · 紫 · 金钟符'),'a talisman prize gets its own card');assert.ok(page().includes('已收进储物戒'));assert.equal(lamps().length,0);assert.equal(revealTitle(),undefined);
- assert.ok(drawButton().props.disabled,'no second draw while the prize card is open');
- await press(buttons().find(b=>b.props.className==='fb-prize-take'),'take prize');assert.ok(!titles().some(t=>t.startsWith('开出')));
+ assert.equal(revealTitle(),'道友喜得「金钟符」','a talisman prize gets the full-screen reveal');assert.ok(globalThis.drawShow.prize.line.includes('紫档 · 已收进储物戒'));assert.equal(lamps().length,0);
+ assert.ok(drawButton().props.disabled,'no second draw while the reveal is open');
+ await press(button('收下'),'take prize');assert.equal(revealTitle(),undefined);
  assert.ok(text(renderer.root.findByProps({className:'fb-recent'})).includes('金钟符'));assert.ok(text(renderer.root.findByProps({className:'fb-stats'})).includes('保底2 抽内'));
  await press(drawButton(),'draw for coins');await update({draws:[{requestId:'r2',box:'classic',at:2,tier:'blue',coins:100},{requestId:'r1',box:'classic',at:1,tier:'purple',talisman:'shield'}],luck:{classic:9},balance:800});
- assert.ok(titles().includes('开出 · 蓝 · 100 羽币'));assert.ok(page().includes('已存入你的羽币'));
- await press(buttons().find(b=>b.props.className==='fb-prize-take'),'take coins');assert.ok(text(renderer.root.findByProps({className:'fb-stats'})).includes('本抽必出'));
- // 谢谢惠顾：同样一张卡片，写明什么也没开出、保底照常累加。
+ assert.equal(revealTitle(),'道友喜得 100 羽币');assert.equal(globalThis.drawShow.prize.tier,'blue');assert.ok(globalThis.drawShow.prize.line.includes('已存入你的羽币'));
+ await press(button('收下'),'take coins');assert.ok(text(renderer.root.findByProps({className:'fb-stats'})).includes('本抽必出'));
+ // 谢谢惠顾：灰色的全屏演出，写明什么也没开出、保底照常累加和还差几抽。
  await mount({owned:['ink-feather'],balance:1000,draws:[],luck:{classic:2}});
  await press(drawButton(),'draw for nothing');await update({draws:[{requestId:'r9',box:'classic',at:9,tier:'none'}],luck:{classic:3},balance:970});
- assert.ok(titles().includes('谢谢惠顾'));assert.ok(page().includes('保底照常累加'));assert.equal(revealTitle(),undefined);
- await press(buttons().find(b=>b.props.className==='fb-prize-take'),'close the empty card');assert.ok(text(renderer.root.findByProps({className:'fb-recent'})).includes('谢谢惠顾'));
- await update({balance:820});assert.ok(!titles().some(t=>t.startsWith('开出')),'a refresh without a new draw shows nothing');
+ assert.ok(titles().includes('谢谢惠顾'));assert.equal(globalThis.drawShow.prize.tier,'none');assert.ok(globalThis.drawShow.prize.note.includes('保底照常累加'));assert.equal(globalThis.drawShow.prize.line,'再抽 7 次内必出头像框');
+ await press(button('再接再厉'),'close the empty reveal');assert.ok(!titles().includes('谢谢惠顾'));assert.ok(text(renderer.root.findByProps({className:'fb-recent'})).includes('谢谢惠顾'));
+ await update({balance:820});assert.ok(!titles().includes('谢谢惠顾'),'a refresh without a new draw shows nothing');
  // 金档：收藏里多出一款，照旧揭晓头像框（这里仍是减少动态效果，直接揭晓），不弹奖励卡片。
  await press(drawButton(),'pity draw');await update({owned:['ink-feather','moon-mountain'],worn:'moon-mountain',draws:[{requestId:'r3',box:'classic',at:3,tier:'gold',frameId:'moon-mountain'}],luck:{classic:0}});
- assert.ok(!titles().some(t=>t.startsWith('开出')));assert.equal(revealTitle(),'道友喜得「山月听潮」','gold reveals the frame (reduced motion is still on here, so at once)');
- console.log('PASS frame box UI: separate blind boxes with their own shelf, price and draw payload,cabinet compartments and owned tags, info panel, details with strict wear/sell payloads, busy, low-balance and sold-out states, lamp run then flash then reveal, no reveal or lamp on a sale, timers cleared on unmount, reduced motion skips the lamp, full-screen reveal opens from the drawn compartment');
+ assert.equal(globalThis.drawShow.prize,undefined);assert.equal(revealTitle(),'道友喜得「山月听潮」','gold reveals the frame (reduced motion is still on here, so at once)');
+ console.log('PASS frame box UI: separate blind boxes with their own shelf, price and draw payload,cabinet compartments and owned tags, info panel, details with strict wear/sell payloads, busy, low-balance and sold-out states, lamp run then flash then reveal, no reveal or lamp on a sale, timers cleared on unmount, reduced motion skips the lamp, full-screen reveal opens from the drawn compartment; other prizes have their own shelf with odds, run the same lamp and get a tier-coloured full-screen reveal');
 }finally{if(renderer)await act(()=>renderer.unmount());realTimers();delete globalThis.matchMedia;delete globalThis.drawShow;globalThis.IS_REACT_ACT_ENVIRONMENT=previous}

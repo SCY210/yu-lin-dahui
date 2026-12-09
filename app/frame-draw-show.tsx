@@ -1,15 +1,17 @@
 'use client';
-import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import {AvatarImage} from './avatar';
 import {FramedAvatar} from './avatar-frame';
-import {avatarFrames,type AvatarFrameId} from '../lib/domain/avatar-frame-catalog';
+import {avatarFrames,type AvatarFrameId,type FramePrizeTier} from '../lib/domain/avatar-frame-catalog';
 import './frame-draw-show.css';
 
 type Player=Parameters<typeof AvatarImage>[0]['p'];
 /** A rectangle in viewport pixels, e.g. the cabinet cell the draw landed on (getBoundingClientRect of that cell). */
 export type DrawShowRect={x:number;y:number;width:number;height:number};
-export type FrameDrawShowProps={frame:AvatarFrameId;player?:Player;owned:number;total:number;onClose:()=>void;from?:DrawShowRect};
+/** 头像框以外的奖品（灵符、羽币、谢谢惠顾）：画面、标题和说明由盲盒给出，配色跟档位走（data-tier）。 */
+export type DrawShowPrize={tier:Exclude<FramePrizeTier,'gold'>;art:ReactNode;title:string;note?:string;line:string;kicker?:string;take?:string};
+export type FrameDrawShowProps={frame?:AvatarFrameId;prize?:DrawShowPrize;player?:Player;owned?:number;total?:number;onClose:()=>void;from?:DrawShowRect};
 
 /** When the reveal starts; the CSS timeline in frame-draw-show.css uses the same moment (--fds-at). */
 export const DRAW_SHOW_REVEAL_MS=2000;
@@ -30,11 +32,12 @@ function prefersStill(){return typeof window!=='undefined'&&typeof window.matchM
  * 2. 蓄力（0.75–1.6s）：头像框被光茧包住并震颤，背后放射光束旋转，聚能光环收缩，光粒向中心汇聚，横向光芒拉开。
  * 3. 爆开（1.6–2.0s）：白金闪光、三道冲击波，36 颗金色光点和 14 片羽片四散。
  * 4. 揭晓（2.0s 起）：头像框以 150px 定格，背后旋转放射光、柔光和法阵，标题逐字浮现，再出现介绍、进度和「收下」。
+ * 开出灵符、羽币或谢谢惠顾时（prize）走同一套演出，换成奖品插画和档位配色：紫、蓝、绿、白各有光色，谢谢惠顾是灰色，不爆开。
  * 点击任意处跳过前三段直接揭晓；Esc 或「收下」关闭。系统要求减少动态效果时直接显示揭晓画面。只用 CSS 动画（transform、opacity）。 */
-export function FrameDrawShow({frame,player,owned,total,onClose,from}:FrameDrawShowProps){
+export function FrameDrawShow({frame,prize,player,owned=0,total=0,onClose,from}:FrameDrawShowProps){
  const [skipped,setSkipped]=useState(prefersStill),[revealed,setRevealed]=useState(prefersStill);
  const rootRef=useRef<HTMLDivElement>(null),stageRef=useRef<HTMLDivElement>(null),heroRef=useRef<HTMLDivElement>(null),takeRef=useRef<HTMLButtonElement>(null),closeRef=useRef(onClose);
- const info=avatarFrames.find(f=>f.id===frame),title=`道友喜得「${info?.name??'头像框'}」`;
+ const info=prize?undefined:avatarFrames.find(f=>f.id===frame),title=prize?prize.title:`道友喜得「${info?.name??'头像框'}」`;
  const fx=from?.x,fy=from?.y,fw=from?.width,fh=from?.height;
  useEffect(()=>{closeRef.current=onClose},[onClose]);
  // 锁住页面滚动，焦点放到唯一可聚焦的「收下」上；关闭后恢复滚动和原来的焦点。
@@ -69,7 +72,7 @@ export function FrameDrawShow({frame,player,owned,total,onClose,from}:FrameDrawS
  },[fx,fy,fw,fh]);
  const skip=()=>{if(revealed)return;setSkipped(true);setRevealed(true)};
  if(typeof document==='undefined')return null;
- return createPortal(<div ref={rootRef} className="fds" role="dialog" aria-modal="true" aria-label={title} data-phase={revealed?'reveal':'intro'} data-skip={skipped?'':undefined} onClick={()=>{if(revealed)takeRef.current?.focus({preventScroll:true});else skip()}}>
+ return createPortal(<div ref={rootRef} className="fds" role="dialog" aria-modal="true" aria-label={title} data-phase={revealed?'reveal':'intro'} data-tier={prize?.tier??'gold'} data-skip={skipped?'':undefined} onClick={()=>{if(revealed)takeRef.current?.focus({preventScroll:true});else skip()}}>
   <div className="fds-veil" aria-hidden="true"/>
   {!skipped&&fw&&fh?<div className="fds-cell fds-intro" aria-hidden="true" style={{left:fx,top:fy,width:fw,height:fh}}/>:null}
   {!skipped&&<div className="fds-flash fds-intro" aria-hidden="true"/>}
@@ -87,7 +90,7 @@ export function FrameDrawShow({frame,player,owned,total,onClose,from}:FrameDrawS
      <div className="fds-motes fds-intro">{motes.map((s,i)=><i key={i} style={s}/>)}</div>
      <div className="fds-trail fds-intro"><i/><i/><i/></div>
     </>}
-    <div ref={heroRef} className="fds-hero"><FramedAvatar frame={frame} size="fds-face"><AvatarImage p={player} size="yf-avatar" eager/></FramedAvatar></div>
+    <div ref={heroRef} className="fds-hero">{prize?<div className="fds-prize">{prize.art}</div>:<FramedAvatar frame={frame!} size="fds-face"><AvatarImage p={player} size="yf-avatar" eager/></FramedAvatar>}</div>
     {!skipped&&<>
      <div className="fds-orb fds-intro"/>
      <div className="fds-streak fds-intro"/>
@@ -98,11 +101,10 @@ export function FrameDrawShow({frame,player,owned,total,onClose,from}:FrameDrawS
     <div className="fds-glint"/>
    </div>
    <div className="fds-copy">
-    <p className="fds-kicker">羽林宝阁 · 机缘降临</p>
-    <h2 className="fds-title">{[...title].map((c,i)=><span key={i} style={css({'--i':i})}>{c}</span>)}</h2>
-    {info&&<p className="fds-note">{info.note}</p>}
-    <p className="fds-count">已收集 <strong>{owned}</strong> / {total} · 已为你戴上</p>
-    <button ref={takeRef} type="button" className="fds-take" onClick={e=>{e.stopPropagation();if(revealed)onClose();else skip()}}>收下</button>
+    <p className="fds-kicker">{prize?.kicker??'羽林宝阁 · 机缘降临'}</p>
+    <h2 className="fds-title">{[...title].map((c,i)=><span key={i} style={css({'--i':i})}>{c===' '?' ':c}</span>)}</h2>
+    {prize?<>{prize.note&&<p className="fds-note">{prize.note}</p>}<p className="fds-count">{prize.line}</p></>:<>{info&&<p className="fds-note">{info.note}</p>}<p className="fds-count">已收集 <strong>{owned}</strong> / {total} · 已为你戴上</p></>}
+    <button ref={takeRef} type="button" className="fds-take" onClick={e=>{e.stopPropagation();if(revealed)onClose();else skip()}}>{prize?.take??'收下'}</button>
    </div>
   </div>
  </div>,document.body);

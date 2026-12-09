@@ -1,0 +1,12 @@
+/* 盲盒奖品插画 (app/frame-prize-art.tsx)：灵符、方孔铜钱和空锦囊。画面本身是 SVG，大小由外层决定。 */
+.fpa{position:relative;display:grid;place-items:center;width:58px;height:58px;flex:none}
+.fpa>svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 3px 5px #0000004d)}
+.fpa-glint{fill:#fffbe6;transform-box:fill-box;transform-origin:center;animation:fpa-twinkle 2.4s ease-in-out infinite}
+.fpa-blue .fpa-glint{fill:#d6ecff}.fpa-green .fpa-glint{fill:#dcffe9}
+.fpa-puff{opacity:.75;transform-box:fill-box;transform-origin:50% 100%;animation:fpa-puff 3.2s ease-in-out infinite}
+/* 档位光晕垫在画面底下。 */
+.fpa::before{content:'';position:absolute;inset:6%;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--tier,#f4c64e) 55%,transparent),transparent 68%);opacity:.75}
+.fpa-purple{--tier:var(--tier-purple,#c08bff)}.fpa-blue{--tier:var(--tier-blue,#63b3ff)}.fpa-green{--tier:var(--tier-green,#6fd394)}.fpa-white{--tier:var(--tier-white,#e4ddd0)}.fpa-none{--tier:var(--tier-none,#9a948a)}
+@keyframes fpa-twinkle{0%,100%{opacity:.35;transform:scale(.6) rotate(0)}50%{opacity:1;transform:scale(1.1) rotate(45deg)}}
+@keyframes fpa-puff{0%,100%{transform:translateY(0) scale(1);opacity:.75}50%{transform:translateY(-3px) scale(1.08);opacity:.45}}
+@media (prefers-reduced-motion:reduce){.fpa-glint,.fpa-puff{animation:none}}

@@ -1,14 +1,15 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
-import {Check,Coins,ScrollText,Sparkles} from 'lucide-react';
+import {Check,Coins,Sparkles} from 'lucide-react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {AvatarImage} from './avatar';
 import {FramedAvatar} from './avatar-frame';
 import {frameActions} from './frame-actions';
-import {FrameDrawShow,type DrawShowRect} from './frame-draw-show';
+import {FrameDrawShow,type DrawShowPrize,type DrawShowRect} from './frame-draw-show';
+import {FramePrizeArt,framePrizeItems,framePrizeKey,talismanEffect,type FramePrizeItem} from './frame-prize-art';
 import {avatarFrames,frameBase,frameDrawOdds,frameDrawPity,frameDrawTotalWeight,frameName,framePrizeCoins,framePrizeTiers,framesInBox,frameSellPrice,frameUpgradeFor,isAvatarFrame,openFrameBoxes,wornFrame,type AvatarFrameId,type FrameBoxId,type FrameDrawRecord,type FramePrizeTier} from '../lib/domain/avatar-frame-catalog';
-import {talismanCatalog,talismanName} from '../lib/domain/talisman-catalog';
+import {talismanName} from '../lib/domain/talisman-catalog';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import './frame-box.css';
 
@@ -20,7 +21,7 @@ const boxOf=(id:AvatarFrameId)=>avatarFrames.find(f=>f.id===id)!.box;
 /** 跑灯: the light walks the shelf in reading order and ends on the drawn frame, fast at first and slowing to a stop
  * over about 2.2 seconds; the last cell then flashes twice before the reveal. */
 const RUN_MS=2200,HIT_MS=720;
-function lampRun(ids:AvatarFrameId[],target:AvatarFrameId){
+function lampRun(ids:string[],target:string){
  const n=Math.max(14,Math.min(ids.length*2,30)),end=ids.indexOf(target),len=ids.length;
  const path=Array.from({length:n},(_,k)=>ids[((end-(n-1-k))%len+len)%len]);
  const raw=Array.from({length:n-1},(_,k)=>45+380*(k/Math.max(1,n-2))**2.6),sum=raw.reduce((a,b)=>a+b,0);
@@ -36,45 +37,46 @@ function prizeLabel(p:{tier:FramePrizeTier;frameId?:string;talisman?:string;coin
  if(p.tier==='none')return '谢谢惠顾';
  return `${count('coins' in p&&p.coins?p.coins:'share' in p?framePrizeCoins(price,p.share):0)} 羽币`;
 }
-/** 非头像框奖励的揭晓：一张按档位着色的卡片，写明开出了什么、去了哪里。头像框仍走跑灯和全屏揭晓。 */
-function PrizeReveal({prize,price,onClose}:{prize:FrameDrawRecord;price:number;onClose:()=>void}){
- const effect=prize.talisman?talismanCatalog.find(t=>t.id===prize.talisman)?.effect:undefined;
- return <Dialog open onOpenChange={next=>{if(!next)onClose()}}><DialogContent className={'app-dialog fb-prize fb-tier-'+prize.tier}>
-  <DialogHeader><DialogTitle>{prize.tier==='none'?'谢谢惠顾':<>开出 · {tierName(prize.tier)} · {prizeLabel(prize,price)}</>}</DialogTitle><DialogDescription>{prize.tier==='none'?'这一抽什么也没开出，保底照常累加，机缘还在后头。':prize.talisman?'已收进储物戒，自己挑时间使用。':'已存入你的羽币。'}</DialogDescription></DialogHeader>
-  <div className="fb-prize-card" aria-hidden="true"><span className="fb-prize-tier">{tierName(prize.tier)}</span>{prize.tier==='none'?<Sparkles size={44}/>:prize.talisman?<ScrollText size={44}/>:<Coins size={44}/>}<strong>{prizeLabel(prize,price)}</strong></div>
-  {effect&&<p className="fb-prize-effect">{effect}</p>}
-  <button type="button" className="fb-prize-take" onClick={onClose}>{prize.tier==='none'?'再接再厉':'收下'}</button>
- </DialogContent></Dialog>;
+/** 开出头像框以外的奖品时，全屏演出（app/frame-draw-show.tsx）用的画面和文字。 */
+function prizeShow(prize:FrameDrawRecord,price:number,left:number):DrawShowPrize{
+ const tier=prize.tier==='gold'?'none':prize.tier,art=<FramePrizeArt prize={{tier,talisman:prize.talisman as FramePrizeItem['talisman']}}/>;
+ if(tier==='none')return {tier,art,title:'谢谢惠顾',kicker:'羽林宝阁 · 机缘未至',note:'这一抽什么也没开出，保底照常累加，机缘还在后头。',line:left===1?'下一抽必出头像框':`再抽 ${left} 次内必出头像框`,take:'再接再厉'};
+ if(prize.talisman)return {tier,art,title:`道友喜得「${talismanName(prize.talisman)}」`,note:talismanEffect(prize.talisman),line:`${tierName(tier)}档 · 已收进储物戒，自己挑时间使用`};
+ return {tier,art,title:`道友喜得 ${prizeLabel(prize,price)}`,note:'羽币已到账，可以接着抽，也可以去宝阁换别的。',line:`${tierName(tier)}档 · 已存入你的羽币`};
 }
 const reducedMotion=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** 头像框盲盒 in 羽林宝阁, laid out as a display cabinet: every frame sits in its own compartment wearing the member's
  * avatar. A draw gives one frame they do not own yet (lib/domain/avatar-frames.ts); when it lands, a lamp runs across
  * the compartments and stops on it, then FrameDrawShow reveals it full screen, flying out of that compartment (already
- * worn). A compartment opens the frame's details, where an owned frame can be worn, taken off or sold back for
+ * worn). Below the frames a second shelf shows the other prizes (灵符、羽币、谢谢惠顾); a draw that opens one of them
+ * runs the same lamp over both shelves, stops on that prize and plays the same reveal in the prize's tier colours. A compartment opens the frame's details, where an owned frame can be worn, taken off or sold back for
  * frameSellPrice 羽币 (it can be drawn again later). */
 export default function FrameBox({data,open,busy=false}:{data:ClubData;open:CardContext['open'];busy?:boolean}){
- const [revealed,setRevealed]=useState<{id:AvatarFrameId;from?:DrawShowRect}|null>(null),[picked,setPicked]=useState<AvatarFrameId|null>(null);
+ const [revealed,setRevealed]=useState<{id?:AvatarFrameId;prize?:FrameDrawRecord;from?:DrawShowRect}|null>(null),[picked,setPicked]=useState<AvatarFrameId|null>(null);
  const [peek,setPeek]=useState<AvatarFrameId|null>(null);
- const [run,setRun]=useState<ReturnType<typeof lampRun>&{box:FrameBoxId}|null>(null),[tab,setTab]=useState<FrameBoxId>(boxes[0].id),[prize,setPrize]=useState<FrameDrawRecord|null>(null);
+ const [run,setRun]=useState<ReturnType<typeof lampRun>&{box:FrameBoxId;prize?:FrameDrawRecord}|null>(null),[tab,setTab]=useState<FrameBoxId>(boxes[0].id),[pickedPrize,setPickedPrize]=useState<FramePrizeItem|null>(null);
  const box=boxes.find(b=>b.id===tab)??boxes[0],shelf=framesInBox(box.id),inBox=(id:string)=>shelf.some(f=>f.id===id);
+ const priceOf=(id:FrameBoxId)=>data.treasureShop.frameBoxes?.find(b=>b.id===id)?.price??(id==='classic'?data.treasureShop.frameBox?.price:undefined)??boxes.find(b=>b.id===id)?.price??box.price;
  const me=data.players.find(p=>p.id===data.me.playerId),balance=data.treasureShop.balance;
- const price=data.treasureShop.frameBoxes?.find(b=>b.id===box.id)?.price??(box.id==='classic'?data.treasureShop.frameBox?.price:undefined)??box.price;
+ const price=priceOf(box.id),prizes=framePrizeItems(frameDrawOdds,price);
+ // 跑灯走遍两层展柜：先头像框，再奖品格。
+ const lampIds=(id:FrameBoxId)=>[...framesInBox(id).map(f=>f.id as string),...framePrizeItems(frameDrawOdds,priceOf(id)).map(p=>p.key as string)];
  // 升级款顶替原款的位置：持有沧溟神戟就算这一格已拥有。
  const owned=(me?.avatarFrames??[]).map(f=>f.id).filter(isAvatarFrame),ownedBase=owned.map(frameBase),ownedHere=ownedBase.filter(inBox),worn=wornFrame(me),complete=ownedHere.length>=shelf.length,poor=balance<price;
  const draws=data.treasureShop.frameDraws??[],latest=draws[0],luck=data.treasureShop.frameLuck?.[box.id]??0,left=Math.max(1,frameDrawPity-luck),recent=draws.filter(d=>d.box===box.id).slice(0,5);
  const drawnFrom=useRef<Set<string>|null>(null),lastDraw=useRef<string|undefined>(undefined),cells=useRef(new Map<string,HTMLElement>()),key=owned.join(',')+'|'+(latest?.requestId??'');
- const land=(id:AvatarFrameId)=>{const r=cells.current.get(id)?.getBoundingClientRect?.();setRevealed({id,from:r&&{x:r.x,y:r.y,width:r.width,height:r.height}})};
+ const land=(id:string,prize?:FrameDrawRecord)=>{const r=cells.current.get(id)?.getBoundingClientRect?.(),from=r&&{x:r.x,y:r.y,width:r.width,height:r.height};setRevealed(prize?{prize,from}:{id:id as AvatarFrameId,from})};
  // 点「抽一次」时记下当时的收藏；之后收藏里出现记录外的款才揭晓。卖出只会减少收藏，卖掉再抽回同一款也能揭晓。
  useEffect(()=>{
   const from=drawnFrom.current;
-  // 新的一抽开出的不是头像框：弹出奖励卡片。头像框照旧按收藏里新出现的款揭晓。
-  if(from&&latest&&latest.requestId!==lastDraw.current&&latest.tier!=='gold'){drawnFrom.current=null;setPicked(null);setPrize(latest);return}
-  const fresh=from&&owned.find(id=>!from.has(id));
-  if(!fresh)return;
+  // 新的一抽开出的不是头像框：跑灯停在下层对应的奖品格，再全屏揭晓。头像框照旧按收藏里新出现的款揭晓。
+  const prize=from&&latest&&latest.requestId!==lastDraw.current&&latest.tier!=='gold'?latest:undefined;
+  const fresh=from&&!prize?owned.find(id=>!from.has(id)):undefined,target=prize?framePrizeKey(prize):fresh;
+  if(!target)return;
   drawnFrom.current=null;setPicked(null);
-  const home=boxOf(fresh);setTab(home);
-  if(reducedMotion())land(fresh);else setRun({...lampRun(framesInBox(home).map(f=>f.id),fresh),box:home});
+  const home=prize?prize.box:boxOf(fresh!);setTab(home);
+  if(reducedMotion())land(target,prize);else setRun({...lampRun(lampIds(home),target),box:home,prize});
  // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for the owned list.
  },[key]);
  // 每一步一个定时器，卸载或状态变化时清理；最后一格闪两下后，从这一格打开全屏揭晓（app/frame-draw-show.tsx）。
@@ -82,7 +84,7 @@ export default function FrameBox({data,open,busy=false}:{data:ClubData;open:Card
  useEffect(()=>{
   if(!run)return;
   const last=run.step>=run.path.length-1;
-  const timer=setTimeout(()=>{if(last){setRun(null);land(run.path[run.step])}else setRun({...run,step:run.step+1})},last?HIT_MS:run.delays[run.step]);
+  const timer=setTimeout(()=>{if(last){setRun(null);land(run.path[run.step],run.prize)}else setRun({...run,step:run.step+1})},last?HIT_MS:run.delays[run.step]);
   return()=>clearTimeout(timer);
  },[run]);
  // Each frame is a heavy animated SVG: a shelf of 6–12 moving at once dropped phones well under 30 fps, so the shelf
@@ -90,13 +92,15 @@ export default function FrameBox({data,open,busy=false}:{data:ClubData;open:Card
  const face=(id:AvatarFrameId,size:string,still=false)=><FramedAvatar frame={id} size={size} still={still}><AvatarImage p={me} size="yf-avatar"/></FramedAvatar>;
  const draw=()=>{drawnFrom.current=new Set(owned);lastDraw.current=latest?.requestId;open(`抽${box.name}`,'frameDraw',{box:box.id,expectedPrice:price},[],v=>({box:v.box,expectedPrice:v.expectedPrice}),`花 ${count(price)} 羽币抽一次${box.name}：${goldChance} 开出头像框（只出你还没有的款，抽到后自动佩戴），否则开出灵符、羽币或谢谢惠顾。${left===1?'这一抽必出头像框。':`再抽 ${left} 次内必出头像框。`}当前余额 ${count(balance)} 羽币，抽完剩余 ${count(balance-price)} 羽币（开出羽币另计）。`)};
  const {wear,sell,upgrade}=frameActions(data,open),act=(go:()=>void)=>{setPicked(null);go()};
- const lamp=(id:AvatarFrameId)=>{
+ const lamp=(id:string)=>{
   if(!run||run.box!==box.id)return '';
   const at=run.path.lastIndexOf(id,run.step),back=at<0?-1:run.step-at;
   if(run.step===run.path.length-1)return back===0?' fb-hit':'';
   return back===0?' fb-lit':back===1?' fb-trail':back===2?' fb-trail2':'';
  };
- const blank3=(3-shelf.length%3)%3,blank4=(4-shelf.length%4)%4;
+ const blank3=(3-shelf.length%3)%3,blank4=(4-shelf.length%4)%4,pblank3=(3-prizes.length%3)%3,pblank4=(4-prizes.length%4)%4;
+ const cellRef=(id:string)=>(el:HTMLElement|null)=>{if(el)cells.current.set(id,el);else cells.current.delete(id)};
+ const percentOf=(p:FramePrizeItem)=>percent(p.weight);
  const detail=picked&&avatarFrames.find(f=>f.id===picked);
  const upgradedTo=detail&&!owned.includes(detail.id)?avatarFrames.find(f=>owned.includes(f.id)&&frameBase(f.id)===detail.id&&f.id!==detail.id):undefined;
  const upNext=detail&&owned.includes(detail.id)?frameUpgradeFor(detail.id):undefined,upAvailable=upNext&&!owned.includes(upNext.to)?upNext:undefined;
@@ -125,7 +129,7 @@ export default function FrameBox({data,open,busy=false}:{data:ClubData;open:Card
    </details>
    {/* 跑灯期间先不列出这一抽，免得提前剧透。 */}
    {recent.length>0&&!run&&<div className="fb-recent"><span>最近开出</span><ul aria-label="最近开出">{recent.map(d=><li key={d.requestId} className={'fb-chip fb-tier-'+d.tier}>{prizeLabel(d,price)}</li>)}</ul></div>}
-   <button type="button" className="fb-draw" disabled={busy||complete||poor||!!run||!!prize} aria-describedby="fb-draw-note" onClick={draw}>
+   <button type="button" className="fb-draw" disabled={busy||complete||poor||!!run||!!revealed} aria-describedby="fb-draw-note" onClick={draw}>
     {complete?(boxes.length>1?`已集齐${box.name}`:'已集齐全部头像框'):poor?<>羽币不足 · 需要 {count(price)}</>:<><Coins size={18} aria-hidden="true"/>抽一次 · {count(price)} 羽币</>}
    </button>
    <p id="fb-draw-note" className={'fb-note'+(complete||poor?' fb-note-off':'')}>{note}</p>
@@ -134,7 +138,7 @@ export default function FrameBox({data,open,busy=false}:{data:ClubData;open:Card
    <div className="fb-plaque" aria-hidden="true"><span>羽林宝阁 · 珍藏</span></div>
    <ul className="fb-shelf" aria-label={`${box.name} · ${shelf.length} 款`}>
     {shelf.map(f=>{const hidden=run?.path.at(-1)===f.id,has=!hidden&&ownedBase.includes(f.id),on=!hidden&&worn===f.id;return <li key={f.id} className={'fb-cell'+(has?' fb-owned':'')+lamp(f.id)}>
-     <button type="button" ref={el=>{if(el)cells.current.set(f.id,el);else cells.current.delete(f.id)}} aria-label={`查看${f.name}${has?'（已拥有）':''}`} aria-haspopup="dialog" disabled={busy||!!run} onClick={()=>setPicked(f.id)}>
+     <button type="button" ref={cellRef(f.id)} aria-label={`查看${f.name}${has?'（已拥有）':''}`} aria-haspopup="dialog" disabled={busy||!!run} onClick={()=>setPicked(f.id)}>
       <span className="fb-lamp" aria-hidden="true"/>
       {has&&<span className="fb-tag">已拥有</span>}
       <span className="fb-stage">{face(f.id,'fb-face',worn!==f.id)}</span>
@@ -142,6 +146,18 @@ export default function FrameBox({data,open,busy=false}:{data:ClubData;open:Card
      </button>
     </li>})}
     {Array.from({length:Math.max(blank3,blank4)},(_,i)=><li key={'blank'+i} className="fb-cell fb-blank" aria-hidden="true" data-c3={i<blank3?'':undefined} data-c4={i<blank4?'':undefined}><span className="fb-soon">虚位以待</span></li>)}
+   </ul>
+   <div className="fb-subplaque" aria-hidden="true"><span>奇珍 · 灵符羽币</span></div>
+   <ul className="fb-shelf fb-prize-shelf" aria-label={`其他奖品 · ${prizes.length} 样`}>
+    {prizes.map(p=><li key={p.key} className={'fb-cell fb-pcell fb-tier-'+p.tier+lamp(p.key)}>
+     <button type="button" ref={cellRef(p.key)} aria-label={`查看${p.name}（${tierName(p.tier)}档 · ${percentOf(p)}）`} aria-haspopup="dialog" disabled={busy||!!run} onClick={()=>setPickedPrize(p)}>
+      <span className="fb-lamp" aria-hidden="true"/>
+      <span className="fb-odd">{percentOf(p)}</span>
+      <span className="fb-stage"><FramePrizeArt prize={p}/></span>
+      <span className="fb-name">{p.name}</span>
+     </button>
+    </li>)}
+    {Array.from({length:Math.max(pblank3,pblank4)},(_,i)=><li key={'pblank'+i} className="fb-cell fb-blank" aria-hidden="true" data-c3={i<pblank3?'':undefined} data-c4={i<pblank4?'':undefined}><span className="fb-soon">虚位以待</span></li>)}
    </ul>
   </div>
   {detail&&<Dialog open onOpenChange={next=>{if(!next)setPicked(null)}}><DialogContent className="app-dialog fb-detail">
@@ -163,7 +179,12 @@ export default function FrameBox({data,open,busy=false}:{data:ClubData;open:Card
     {upgradeButton}
    </>:upgradedTo?<p className="fb-detail-state">已升级为「{upgradedTo.name}」· {worn===upgradedTo.id?'佩戴中':'收在储物戒'}</p>:<p className="fb-detail-state">尚未拥有 · 抽盲盒随机可得</p>}
   </DialogContent></Dialog>}
-  {prize&&<PrizeReveal prize={prize} price={boxes.find(b=>b.id===prize.box)?.price??price} onClose={()=>setPrize(null)}/>}
-  {revealed&&<FrameDrawShow frame={revealed.id} player={me} owned={ownedBase.filter(id=>boxOf(id)===boxOf(revealed.id)).length} total={framesInBox(boxOf(revealed.id)).length} from={revealed.from} onClose={()=>setRevealed(null)}/>}
+  {pickedPrize&&<Dialog open onOpenChange={next=>{if(!next)setPickedPrize(null)}}><DialogContent className={'app-dialog fb-detail fb-prize-detail fb-tier-'+pickedPrize.tier}>
+   <DialogHeader><DialogTitle>{pickedPrize.name}</DialogTitle><DialogDescription>{pickedPrize.talisman?talismanEffect(pickedPrize.talisman):pickedPrize.tier==='none'?'什么也不出，保底照常累加。':`开出即到账 ${pickedPrize.name}。`}</DialogDescription></DialogHeader>
+   <div className="fb-detail-stage"><FramePrizeArt prize={pickedPrize} className="fb-prize-big"/></div>
+   <p className="fb-detail-state"><span className="fb-chip">{tierName(pickedPrize.tier)}</span> 每抽 {percentOf(pickedPrize)} · {pickedPrize.talisman?'开出后收进储物戒':pickedPrize.tier==='none'?'谢谢惠顾':'开出后存入羽币'}</p>
+  </DialogContent></Dialog>}
+  {revealed?.prize&&<FrameDrawShow prize={prizeShow(revealed.prize,priceOf(revealed.prize.box),Math.max(1,frameDrawPity-(data.treasureShop.frameLuck?.[revealed.prize.box]??0)))} from={revealed.from} onClose={()=>setRevealed(null)}/>}
+  {revealed?.id&&<FrameDrawShow frame={revealed.id} player={me} owned={ownedBase.filter(id=>boxOf(id)===boxOf(revealed.id!)).length} total={framesInBox(boxOf(revealed.id)).length} from={revealed.from} onClose={()=>setRevealed(null)}/>}
  </section>;
 }

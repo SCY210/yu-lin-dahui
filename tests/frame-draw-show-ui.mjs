@@ -76,11 +76,22 @@ try{
  assert.ok(page().includes('道友喜得「海神三叉戟」')&&page().includes('已收集 6 / 6'));
  await act(()=>new Promise(r=>setTimeout(r,DRAW_SHOW_REVEAL_MS+60)));
  assert.equal(dialog().props['data-phase'],'reveal');assert.equal(dialog().props['data-skip'],undefined,'a natural reveal keeps the played scene');
+ // 头像框以外的奖品：同一套演出，换成奖品画面、标题、说明和档位配色；谢谢惠顾的按钮写「再接再厉」。
+ const art=React.createElement('i',{className:'test-prize-art'});
+ await mount({frame:undefined,owned:undefined,total:undefined,prize:{tier:'purple',art,title:'道友喜得「金钟符」',note:'用后下一个输掉的计分小局不扣积分。',line:'紫档 · 已收进储物戒，自己挑时间使用'},from:{x:20,y:60,width:80,height:80}});
+ assert.equal(text(renderer.root.findByType('h2')),'道友喜得「金钟符」');assert.equal(dialog().props['data-tier'],'purple');assert.equal(dialog().props['aria-label'],'道友喜得「金钟符」');
+ assert.equal(renderer.root.findAll(n=>n.props.className==='test-prize-art').length,1,'the prize art replaces the framed avatar');assert.equal(renderer.root.findAll(n=>n.props.className?.startsWith?.('yf-shell')).length,0);
+ assert.ok(page().includes('不扣积分')&&page().includes('紫档 · 已收进储物戒'));assert.ok(!page().includes('已收集'));assert.ok(page().includes('机缘降临'));
+ assert.ok(renderer.root.findAll(n=>n.props.className==='fds-cell fds-intro').length===1,'the prize flies out of its compartment too');
+ await mount({frame:undefined,prize:{tier:'none',art,title:'谢谢惠顾',kicker:'羽林宝阁 · 机缘未至',line:'再抽 3 次内必出头像框',take:'再接再厉'}});
+ assert.equal(dialog().props['data-tier'],'none');assert.ok(page().includes('机缘未至'));const again=()=>buttons().find(b=>text(b)==='再接再厉');assert.ok(again());
+ await act(()=>again().props.onClick(stop));await act(()=>again().props.onClick(stop));assert.equal(closes,1);
+ await mount({});assert.equal(dialog().props['data-tier'],'gold','a frame keeps the gold palette');
  // 卸载后恢复滚动、撤掉键盘监听。
  await act(()=>renderer.unmount());renderer=null;
  assert.equal(fakeDocument.body.style.overflow,'auto');assert.equal(fakeDocument.documentElement.style.overflow,'');
  assert.equal(listeners.has('keydown'),false);
- console.log('PASS frame draw show UI: name, note and progress, modal dialog with only 收下 focusable, launch from the drawn cell, 40+ particles, tap to skip, 收下 and Esc close, timed reveal, scroll lock restored');
+ console.log('PASS frame draw show UI: name, note and progress, modal dialog with only 收下 focusable, launch from the drawn cell, 40+ particles, tap to skip, 收下 and Esc close, timed reveal, scroll lock restored, prize reveals with their own art, words and tier palette');
 }finally{
  if(renderer)await act(()=>renderer.unmount());
  globalThis.IS_REACT_ACT_ENVIRONMENT=previous.act;

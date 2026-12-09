@@ -20,6 +20,18 @@
  --fds-veil0:#3a3528;--fds-veil1:#161712;--fds-veil2:#050605;
 }
 .fds *,.fds *::before,.fds *::after{box-sizing:border-box}
+/* 头像框以外的奖品换档位光色（各主题共用）：紫档灵符、蓝绿白档羽币；谢谢惠顾是灰色，只聚气不爆开。 */
+.fds[data-tier=purple]{--fds-g0:#faf3ff;--fds-g1:#e3cbff;--fds-g2:#b48af2;--fds-g3:#7d52c8;--fds-g4:#3f2178;--fds-glow:#c9a3ff;--fds-hot:#f5ebff;--fds-ink:#fbf6ff;--fds-sub:#ddd0f0;--fds-btn-ink:#2a1250;--fds-veil0:#2f1652;--fds-veil1:#140b26;--fds-veil2:#05040a}
+.fds[data-tier=blue]{--fds-g0:#f1f8ff;--fds-g1:#c4e2ff;--fds-g2:#71b4f2;--fds-g3:#3576c4;--fds-g4:#143c70;--fds-glow:#8fcbff;--fds-hot:#eef7ff;--fds-ink:#f5faff;--fds-sub:#cfe0f2;--fds-btn-ink:#0d2a52;--fds-veil0:#12305a;--fds-veil1:#0a1528;--fds-veil2:#04060a}
+.fds[data-tier=green]{--fds-g0:#f1fff6;--fds-g1:#c6f2d6;--fds-g2:#69cf95;--fds-g3:#2e925a;--fds-g4:#104a2c;--fds-glow:#92e6b4;--fds-hot:#eefff4;--fds-ink:#f4fff8;--fds-sub:#cfe9da;--fds-btn-ink:#0b3520;--fds-veil0:#123d29;--fds-veil1:#0a1d14;--fds-veil2:#040806}
+.fds[data-tier=white]{--fds-g0:#ffffff;--fds-g1:#f0f2f7;--fds-g2:#c9d0dc;--fds-g3:#8d96a8;--fds-g4:#4b5263;--fds-glow:#e4e9f2;--fds-hot:#ffffff;--fds-ink:#f8f9fc;--fds-sub:#d6dbe5;--fds-btn-ink:#272c38;--fds-veil0:#2d3340;--fds-veil1:#14171e;--fds-veil2:#050608}
+.fds[data-tier=none]{--fds-g0:#f6f3f8;--fds-g1:#ddd5e2;--fds-g2:#aca2b6;--fds-g3:#776c82;--fds-g4:#3e3547;--fds-glow:#bfb5c8;--fds-hot:#eee9f1;--fds-ink:#f5f2f7;--fds-sub:#d4ccd9;--fds-btn-ink:#2a2430;--fds-veil0:#28222e;--fds-veil1:#131017;--fds-veil2:#050406}
+.fds[data-tier=none] .fds-burst,.fds[data-tier=none] .fds-shocks,.fds[data-tier=none] .fds-flash,.fds[data-tier=none] .fds-pillar,.fds[data-tier=none] .fds-stars{display:none}
+.fds[data-tier=none] .fds-glory{opacity:.35}
+.fds-prize{display:grid;place-items:center;width:100%;height:100%}
+.fds-prize .fpa{width:100%;height:100%}
+.fds-prize .fpa>svg{filter:drop-shadow(0 0 18px color-mix(in srgb,var(--fds-glow) 70%,transparent)) drop-shadow(0 6px 10px #0006)}
+.fds-prize .fpa::before{inset:-8%;opacity:.9}
 
 /* 幕布：中心偏暖的暗场，上面撒一层静止的细碎星点。 */
 .fds-veil{position:absolute;inset:0;background:radial-gradient(ellipse 75% 55% at 50% 40%,var(--fds-veil0),var(--fds-veil1) 62%,var(--fds-veil2));opacity:.97;animation:fds-fade .4s ease-out both}

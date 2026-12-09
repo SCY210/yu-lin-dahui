@@ -78,7 +78,7 @@ span.avatar.fb-detail-face{width:104px;height:104px}
 @media(prefers-reduced-motion:reduce){.fb-hit .fb-lamp,.fb-hit .fb-stage{animation:none}.fb-lamp,.fb-stage{transition:none}}
 /* 水墨江湖：紫檀漆柜配朱砂匾、宋体题字，方角收边。 */
 .fb-stats strong{font-size:16px}
-/* 盲盒奖池：档位颜色（金 头像框、紫 灵符、蓝绿白 羽币）、概率公示、最近开出和非头像框奖励的揭晓卡片。 */
+/* 盲盒奖池：档位颜色（金 头像框、紫 灵符、蓝绿白 羽币）、概率公示、最近开出和下层奇珍格。 */
 .fb{--tier-gold:#f4c64e;--tier-purple:#c08bff;--tier-blue:#63b3ff;--tier-green:#6fd394;--tier-white:#e4ddd0}
 .fb-tier-gold{--tier:var(--tier-gold,#f4c64e)}.fb-tier-purple{--tier:var(--tier-purple,#c08bff)}.fb-tier-blue{--tier:var(--tier-blue,#63b3ff)}.fb-tier-green{--tier:var(--tier-green,#6fd394)}.fb-tier-white{--tier:var(--tier-white,#e4ddd0)}.fb-tier-none{--tier:var(--tier-none,#9a948a)}
 .fb-gold-text{color:var(--tier-gold);font-weight:800}
@@ -92,20 +92,24 @@ span.avatar.fb-detail-face{width:104px;height:104px}
 .fb-chip{display:inline-flex;align-items:center;min-height:20px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:700;color:var(--tier);background:#ffffff12;background:color-mix(in srgb,var(--tier) 16%,transparent);box-shadow:inset 0 0 0 1px var(--tier);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tier) 55%,transparent);white-space:nowrap}
 .fb-recent{display:flex;align-items:center;gap:8px;min-width:0;font-size:11px;color:var(--fb-dim)}
 .fb-recent>span{flex-shrink:0}.fb-recent ul{display:flex;gap:5px;margin:0;padding:0;list-style:none;overflow-x:auto;scrollbar-width:none}
-.fb-prize .fb-prize-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;margin:6px auto 4px;width:min(220px,100%);padding:26px 16px 20px;border-radius:16px;color:var(--tier);background:linear-gradient(180deg,#2b1a10,#140a05);box-shadow:inset 0 0 0 2px var(--tier);background:radial-gradient(90% 70% at 50% 30%,color-mix(in srgb,var(--tier) 34%,transparent),transparent 70%),linear-gradient(180deg,#2b1a10,#140a05);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--tier) 70%,transparent),0 0 34px color-mix(in srgb,var(--tier) 45%,transparent);animation:fb-prize-pop .55s cubic-bezier(.2,1.4,.4,1) both}
-.fb-prize .fb-prize-card strong{font-size:22px;color:#fff6e0;text-shadow:0 0 12px var(--tier);text-shadow:0 0 12px color-mix(in srgb,var(--tier) 80%,transparent)}
-.fb-prize-tier{position:absolute;top:8px;left:10px;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:800;color:#1b1006;background:var(--tier)}
-.fb-prize-effect{margin:8px 0 0;font-size:13px;line-height:1.6;color:var(--ts-muted,#69708a);text-align:center}
-.fb-prize-take{display:block;width:100%;min-height:46px;margin-top:12px;border:0;border-radius:12px;font-size:16px;font-weight:800;color:#3b2207;background:linear-gradient(180deg,#fff0c2,#ecc263 50%,#c08a2e)}
-@keyframes fb-prize-pop{from{opacity:0;transform:scale(.6) rotate(-4deg)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.fb-prize .fb-prize-card{animation:none}}
+/* 下层奇珍格：灵符、羽币、谢谢惠顾各一格，左上角写概率，格底透出档位颜色；跑灯和头像框格同一套。 */
+.fb-subplaque{display:flex;align-items:center;gap:10px;margin:12px 4px 8px;font-size:11px;letter-spacing:3px;white-space:nowrap;color:var(--fb-gold)}
+.fb-subplaque::before,.fb-subplaque::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,#e6c27880)}
+.fb-subplaque::after{background:linear-gradient(90deg,#e6c27880,transparent)}
+.fb-prize-shelf{flex:none}
+.fb-pcell>button{background:radial-gradient(70% 42% at 50% 100%,color-mix(in srgb,var(--tier) 38%,transparent),transparent 74%),linear-gradient(180deg,#120804,#1e1108 55%,#2c1a0d)}
+.fb-pcell .fb-stage{padding:22px 0 10px}
+.fb-pcell .fb-name{color:color-mix(in srgb,var(--tier) 45%,#f3dca5)}
+.fb-odd{position:absolute;top:4px;left:4px;z-index:3;padding:0 6px;border-radius:999px;font-size:10px;line-height:1.6;font-weight:700;font-variant-numeric:tabular-nums;color:var(--tier);background:#140a05d9;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tier) 60%,transparent)}
+.fb-prize-big{width:112px;height:112px}
+.fb-prize-detail .fb-detail-state{display:flex;align-items:center;justify-content:center;gap:6px}
 .wuxia-theme .fb{--fb-gold:#d9b878;--fb-ink:#f1e4c6;--fb-dim:#c2ae88;--fb-wood:#34181a;--fb-wood-dark:#190b0b}
 .wuxia-theme .fb-info,.wuxia-theme .fb-cabinet{border-radius:4px;border-color:#a8864f;box-shadow:inset 0 0 0 3px #1f0d0d,inset 0 0 0 4px #d9b87845,0 10px 24px #2a140f30}
-.wuxia-theme .fb-info h2,.wuxia-theme .fb-name,.wuxia-theme .fb-plaque,.wuxia-theme .fb-draw{font-family:'KaiTi','STKaiti','Kaiti SC','Songti SC','SimSun',serif}
+.wuxia-theme .fb-info h2,.wuxia-theme .fb-name,.wuxia-theme .fb-plaque,.wuxia-theme .fb-subplaque,.wuxia-theme .fb-draw{font-family:'KaiTi','STKaiti','Kaiti SC','Songti SC','SimSun',serif}
 .wuxia-theme .fb-plaque{border-radius:0 0 3px 3px;border-color:#6d1f17;background:linear-gradient(180deg,#9a3a2c,#7a2a20);color:#fbecd0;font-size:12px}
 .wuxia-theme .fb-shelf,.wuxia-theme .fb-stats>div,.wuxia-theme .fb-tag,.wuxia-theme .fb-tabs button,.wuxia-theme .fb-detail-stage{border-radius:3px}
 .wuxia-theme .fb-cell>button,.wuxia-theme .fb-blank,.wuxia-theme .fb-lamp{border-radius:2px 2px 0 0}
-.wuxia-theme .fb-cell>button,.wuxia-theme .fb-blank{background:radial-gradient(70% 38% at 50% 100%,#ffcf7a38,transparent 72%),linear-gradient(180deg,#120707,#221010 55%,#341a16)}
+.wuxia-theme .fb-cell:not(.fb-pcell)>button,.wuxia-theme .fb-blank{background:radial-gradient(70% 38% at 50% 100%,#ffcf7a38,transparent 72%),linear-gradient(180deg,#120707,#221010 55%,#341a16)}
 .wuxia-theme .fb-cell::after{background:linear-gradient(180deg,#d9b87888 0 1px,#6e3a26 1px,#4a2218 55%,#210d0b)}
 .wuxia-theme .fb-draw{border-radius:3px;border-color:#f3dfae;color:#3a1b0c;background:linear-gradient(180deg,#f6e6bb,#dcb565 45%,#ab7d33 80%,#8c6026)}
 .wuxia-theme .fb-draw:disabled{color:#c2ae88;background:linear-gradient(180deg,#4a2a24,#33191a);border-color:#6a4334}
