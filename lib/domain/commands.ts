@@ -42,7 +42,7 @@ import { upgradeActivitySignups } from './event-merge';
 import { applyCourtSignup } from './court-commands';
 import { applyExtraPlaces, isCourt } from './extra-places';
 import {duplicateSignupMessage,hasSignupOverlap} from './signup-conflicts';
-import { bookingRows, bookingOccupancy, promoteBooking, promoteLegacy } from './booking-signups';
+import { bookingRows, bookingOccupancy, promoteEvent, promoteLegacy } from './booking-signups';
 import { bookingParts, continuesCourt, retimeBooking, setBookingParts, setPartAdvancer, syncBookingClaims } from './booking-advancers';
 import { fail, month, type State, type Account, type Event } from './types';
 import { propose, validateRound, readyIds } from './grouping';
@@ -231,10 +231,13 @@ export async function apply(s: State, a: Account, action: string, input: unknown
             for (const row of presign ?? []) {
                 const b = s.bookings.find(x => x.eventId === e.id && x.name.trim() === row.name.trim() && x.start <= row.start && x.end >= row.end) ?? fail('预先接龙的场地时段不存在：' + row.name);
                 for (const playerId of [...new Set(row.playerIds)]) {
-                    try { await applyCourtSignup(s, a, 'courtRegister', { bookingId: b.id, playerId, arrival: row.start, departure: row.end, note: '' }, now); }
+                    try { await applyCourtSignup(s, a, 'courtRegister', { bookingId: b.id, playerId, arrival: row.start, departure: row.end, note: '' }, now, { crossCourt: false }); }
                     catch (error) { fail('预先接龙 · ' + (s.players.find(x => x.id === playerId)?.name ?? '道友') + '：' + (error instanceof Error ? error.message.replace(/^\d{3}: /, '') : '无法接龙')); }
                 }
             }
+            // With every row placed, anyone over a court's limit may still fit another court of the same venue (候补跨场地递补).
+            if (presign?.length)
+                promoteEvent(s, e, now);
             break;
         }
         case 'eventStatus': {
@@ -330,6 +333,8 @@ export async function apply(s: State, a: Account, action: string, input: unknown
             e.end = Math.max(e.end, p.end);
             e.cancelDeadline = cancellationDeadline(e);
             if(e.automaticTitle)e.title=autoTitle(e);
+            // A new court takes waiting signups of the same venue whose time it holds (候补跨场地递补).
+            promoteEvent(s, e, now);
             break;
         }
         case 'bookingEdit': {
@@ -373,7 +378,7 @@ export async function apply(s: State, a: Account, action: string, input: unknown
             e.end = Math.max(e.end, p.end);
             e.cancelDeadline = cancellationDeadline(e);
             if(e.automaticTitle)e.title=autoTitle(e);
-            promoteBooking(s, e, b, now);
+            promoteEvent(s, e, now);
             break;
         }
         case 'register': {

@@ -39,7 +39,7 @@ export function courtForms(e:Event&{mapUrl?:string},ctx:CourtFormContext,now:num
  };
  // Where each court still has room, from now on (docs/court-signup.md).
  const openings=(b:Court)=>bookingOpenings(bookingRows(data as never,b.id),b.start,b.end,bookingCapacity(b as never,e)).filter(o=>o.end>now);
- const openingsText=(b:Court)=>{const list=openings(b);return list.length?'还能接：'+list.map(o=>`${hm(o.start)}–${hm(o.end)} 余 ${o.free} 位`).join('，'):'本场已满，再接龙会进入候补'};
+ const openingsText=(b:Court)=>{const list=openings(b);return list.length?'还能接：'+list.map(o=>`${hm(o.start)}–${hm(o.end)} 余 ${o.free} 位`).join('，'):'本场已满，再接龙会进入候补；同球馆别的场地有空位会直接接过去'};
  // Who the organiser can add to a 加位: anyone enabled with no other signup of this activity overlapping its window,
  // this activity's players first in signup order, each with the slots they already have.
  const extraAddForm=(b:Court)=>{

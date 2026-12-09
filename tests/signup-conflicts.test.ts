@@ -24,7 +24,7 @@ function fixture(){
 test('本人接龙后代报名不能覆盖原记录，正式及候补均受保护，原接龙仍可修改',async()=>{
  for(const waiting of [false,true]){
   const {s,member,court,friend}=fixture();
-  if(waiting){s.bookings[0].signupCapacity=1;await court('host')}
+  if(waiting){s.bookings[0].signupCapacity=1;s.bookings[1].signupCapacity=0;await court('host')}// 二号场也满，候补留在一号场（候补跨场地递补）
   await court(member.playerId);const before=structuredClone(s);
   await assert.rejects(()=>friend(),/已接龙该时段/);assert.deepEqual(s,before);
   await court(member.playerId,'A',{note:'从原接龙修改'});

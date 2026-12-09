@@ -50,6 +50,32 @@ export function promoteBooking(s:State,e:Event,b:Booking,now:number){
   row.status='confirmed';if(row.joinedAsWaitlist)row.promotedAt=now;syncRegistration(r);confirmed.push({...row,playerId:r.playerId,id:r.id});
  }
 }
+/** 候补跨场地递补 (docs/court-signup.md#候补跨场地递补): a waiting list covers the whole activity. Each court first
+ * promotes its own waiting list in order; then anyone still waiting moves to another court of the same venue whose
+ * signup period holds their whole time and has room for it, longest waiting first (registeredAt, then queue number).
+ * 加位 is neither a source nor a target, a signup asking to cancel stays put, and one court per player keeps its
+ * single row: someone already on the target court is not moved there. The moved row keeps its time, note and signup
+ * time, takes the next number on the new court and records `movedFrom` for the notice. */
+export function promoteEvent(s:State,e:Event,now:number){
+ const courts=s.bookings.filter(b=>b.eventId===e.id);
+ for(const b of courts)promoteBooking(s,e,b,now);
+ if(e.tournament)return;
+ const venue=(b:Booking)=>b.venue??e.venue,enabled=new Set(s.players.filter(p=>p.enabled).map(p=>p.id));
+ const waiting=s.registrations.filter(r=>r.eventId===e.id&&enabled.has(r.playerId)).flatMap(r=>(r.bookingSignups??[]).flatMap(row=>{
+  const from=courts.find(b=>b.id===row.bookingId);
+  return row.status==='waitlist'&&!row.cancelRequested&&from&&!from.extra&&row.departure>now?[{r,row,from}]:[];
+ })).sort((a,c)=>a.row.registeredAt-c.row.registeredAt||a.row.sequence-c.row.sequence||a.r.id.localeCompare(c.r.id));
+ for(const {r,row,from} of waiting){
+  const to=courts.find(b=>b!==from&&!b.extra&&venue(b)===venue(from)&&b.start<=row.arrival&&row.departure<=b.end&&now<b.end
+   &&!r.bookingSignups!.some(x=>x.bookingId===b.id&&x.status!=='cancelled')
+   &&bookingOccupancy(bookingRows(s,b.id),row.arrival,row.departure).peak<bookingCapacity(b,e));
+  if(!to)continue;
+  const sequence=Math.max(0,...bookingRows(s,to.id).map(x=>x.sequence))+1;
+  r.bookingSignups=r.bookingSignups!.filter(x=>x===row||x.bookingId!==to.id);
+  Object.assign(row,{bookingId:to.id,status:'confirmed',sequence,movedFrom:from.id,promotedAt:now,joinedAsWaitlist:true});
+  syncRegistration(r);
+ }
+}
 export function registrationSpans(s:Pick<State,'bookings'>,e:Event,r:Registration,bookingId?:string):Attendance[]{
  if(r.bookingSignups){return r.bookingSignups.filter(x=>x.status==='confirmed'&&(!bookingId||x.bookingId===bookingId)).flatMap(x=>{
   const b=s.bookings.find(b=>b.id===x.bookingId&&b.eventId===e.id);if(!b)return [];

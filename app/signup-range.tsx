@@ -34,6 +34,6 @@ export default function SignupRange({spec,arrival,departure,label,onChange}:{spe
    {([0,1] as const).map(edge=><input key={edge} type="range" className="claim-range-handle" min={0} max={last} step={1} value={edge?z:a} aria-label={label+(edge?' 结束':' 开始')} aria-valuetext={hm(cuts[edge?z:a])} onChange={ev=>setEdge(edge,Number(ev.target.value))}/>)}
   </div>
   <div className="claim-range-ticks" aria-hidden="true">{cuts.map(t=><span key={t} style={{left:pct(t)+'%'}}>{hm(t)}</span>)}</div>
-  <p className={clash?'warning signup-range-note':'signup-range-note'}>{clash?'选中的时间里有已满的时段，接龙会进入候补。':last>1?`左右拖动两端选择参加时间，每次调整 ${hoursText(spec.step/3600000)}。`:`本场不超过 ${hoursText(spec.step/3600000)}，整段参加。`}</p>
+  <p className={clash?'warning signup-range-note':'signup-range-note'}>{clash?'选中的时间里有已满的时段，接龙会进入候补；同球馆别的场地这段时间有空位时，会直接接到那片场地。':last>1?`左右拖动两端选择参加时间，每次调整 ${hoursText(spec.step/3600000)}。`:`本场不超过 ${hoursText(spec.step/3600000)}，整段参加。`}</p>
  </div>;
 }

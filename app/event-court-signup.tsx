@@ -61,6 +61,6 @@ export default function EventCourtSignup({e,ctx,rules}:any){
 /** The stretches of a court where a signup is still confirmed straight away, with the free places in each; when there
  * are none, a signup goes on the waiting list (docs/court-signup.md). */
 function Openings({list}:{list:{start:number;end:number;free:number}[]}){
- if(!list.length)return <p className="ev-court-openings is-full">本场已满，再接龙会进入候补</p>;
+ if(!list.length)return <p className="ev-court-openings is-full">本场已满，再接龙会进入候补；同球馆别的场地有空位会直接接过去</p>;
  return <p className="ev-court-openings"><b>还能接</b>{list.map(o=><span key={o.start}>{hm(o.start)}–{hm(o.end)} · 余 {o.free} 位</span>)}</p>;
 }

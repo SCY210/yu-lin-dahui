@@ -9,7 +9,7 @@ import { businessTimestamp } from './timestamp';
 import { canManageEvent } from './permissions';
 import { cancellationNeedsApproval } from './cancellation';
 import { archiveDefaultAttendance } from './attendance';
-import { archiveBooking, bookingCapacity, bookingOccupancy, bookingRows, promoteBooking, promoteLegacy, syncRegistration } from './booking-signups';
+import { archiveBooking, bookingCapacity, bookingOccupancy, bookingRows, promoteBooking, promoteEvent, promoteLegacy, syncRegistration } from './booking-signups';
 import { canManageMembers } from './member-managers';
 import { duplicateGuestSignup } from './guest-names';
 import { duplicateSignupMessage, hasSignupOverlap } from './signup-conflicts';
@@ -19,7 +19,9 @@ const schemas = {
     courtCancel: z.object({ bookingId: id, playerId: id, reason }),
     courtMoveQueue: z.object({ bookingId: id, playerId: id, beforePlayerId: id, reason }),
 };
-export async function applyCourtSignup(s: State, a: Account, action: string, input: unknown, now: number) {
+/** `crossCourt: false` keeps a new waiting signup on its own court for now: 预先接龙 places every row first, then lets
+ * the whole activity's waiting list move across at once (候补跨场地递补). */
+export async function applyCourtSignup(s: State, a: Account, action: string, input: unknown, now: number, options: { crossCourt?: boolean } = {}) {
     const command = parseDomainCommand(schemas, action, input);
     if (!command)
         return false;
@@ -90,7 +92,10 @@ export async function applyCourtSignup(s: State, a: Account, action: string, inp
                 else
                     r.bookingSignups!.push(row);
             }
-            promoteBooking(s, e, b, now);
+            if (options.crossCourt === false)
+                promoteBooking(s, e, b, now);
+            else
+                promoteEvent(s, e, now);
             if(row.status==='waitlist')row.joinedAsWaitlist=true;
             syncRegistration(r);
             promoteLegacy(s, e, now);
@@ -114,7 +119,7 @@ export async function applyCourtSignup(s: State, a: Account, action: string, inp
                 syncRegistration(r);
                 if (r.status === 'cancelled')
                     recordCancellation(s, r, a, now, 'reason' in p ? p.reason : undefined);
-                promoteBooking(s, e, b, now);
+                promoteEvent(s, e, now);
             }
             break;
         }

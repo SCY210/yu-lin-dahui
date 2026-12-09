@@ -19,7 +19,7 @@ function fixture(){
 }
 
 test('创建者可取消单场，正式及候补接龙撤销，其他场地及原审计数据保留',async()=>{
- const {s,e,join,cancel}=fixture();s.bookings[0].signupCapacity=1;
+ const {s,e,join,cancel}=fixture();s.bookings[0].signupCapacity=1;s.bookings[1].venue='另一虚构球馆';// 另一球馆：A 的候补不会改接到 B（候补跨场地递补）
  await join(1,'A',start,start+hour);await join(2,'A',start,start+hour);await join(1,'B',start+hour,end);await join(3,'B',start+hour,end);
  const original=structuredClone(s.bookings[0]);await cancel();
  assert.deepEqual(s.bookings.map(b=>b.id),['B']);
