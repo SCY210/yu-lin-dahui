@@ -9,7 +9,7 @@ import './frame-draw-show.css';
 type Player=Parameters<typeof AvatarImage>[0]['p'];
 /** A rectangle in viewport pixels, e.g. the cabinet cell the draw landed on (getBoundingClientRect of that cell). */
 export type DrawShowRect={x:number;y:number;width:number;height:number};
-/** 头像框以外的奖品（灵符、羽币、谢谢惠顾）：画面、标题和说明由盲盒给出，配色跟档位走（data-tier）。 */
+/** 灵环以外的奖品（灵符、羽币、空空如也）：画面、标题和说明由机缘匣给出，配色跟档位走（data-tier）。 */
 export type DrawShowPrize={tier:Exclude<FramePrizeTier,'gold'>;art:ReactNode;title:string;note?:string;line:string;kicker?:string;take?:string};
 export type FrameDrawShowProps={frame?:AvatarFrameId;prize?:DrawShowPrize;player?:Player;owned?:number;total?:number;onClose:()=>void;from?:DrawShowRect};
 
@@ -27,17 +27,17 @@ const sigilNodes=[0,45,90,135,180,225,270,315];
 
 function prefersStill(){return typeof window!=='undefined'&&typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches}
 
-/** 头像框盲盒的全屏开奖演出，约 2.8 秒：
- * 1. 出格（0–0.75s）：幕布压暗，抽中那一格（from）的头像框亮起，拖着光尾飞到屏幕中央并放大；没有 from 时从中央的一点光里长出来。
- * 2. 蓄力（0.75–1.6s）：头像框被光茧包住并震颤，背后放射光束旋转，聚能光环收缩，光粒向中心汇聚，横向光芒拉开。
+/** 机缘匣的全屏开奖演出，约 2.8 秒：
+ * 1. 出格（0–0.75s）：幕布压暗，抽中那一格（from）的灵环亮起，拖着光尾飞到屏幕中央并放大；没有 from 时从中央的一点光里长出来。
+ * 2. 蓄力（0.75–1.6s）：灵环被光茧包住并震颤，背后放射光束旋转，聚能光环收缩，光粒向中心汇聚，横向光芒拉开。
  * 3. 爆开（1.6–2.0s）：白金闪光、三道冲击波，36 颗金色光点和 14 片羽片四散。
- * 4. 揭晓（2.0s 起）：头像框以 150px 定格，背后旋转放射光、柔光和法阵，标题逐字浮现，再出现介绍、进度和「收下」。
- * 开出灵符、羽币或谢谢惠顾时（prize）走同一套演出，换成奖品插画和档位配色：紫、蓝、绿、白各有光色，谢谢惠顾是灰色，不爆开。
+ * 4. 揭晓（2.0s 起）：灵环以 150px 定格，背后旋转放射光、柔光和法阵，标题逐字浮现，再出现介绍、进度和「收下」。
+ * 开出灵符、羽币或空空如也时（prize）走同一套演出，换成奖品插画和档位配色：紫、蓝、绿、白各有光色，空空如也是灰色，不爆开。
  * 点击任意处跳过前三段直接揭晓；Esc 或「收下」关闭。系统要求减少动态效果时直接显示揭晓画面。只用 CSS 动画（transform、opacity）。 */
 export function FrameDrawShow({frame,prize,player,owned=0,total=0,onClose,from}:FrameDrawShowProps){
  const [skipped,setSkipped]=useState(prefersStill),[revealed,setRevealed]=useState(prefersStill);
  const rootRef=useRef<HTMLDivElement>(null),stageRef=useRef<HTMLDivElement>(null),heroRef=useRef<HTMLDivElement>(null),takeRef=useRef<HTMLButtonElement>(null),closeRef=useRef(onClose);
- const info=prize?undefined:avatarFrames.find(f=>f.id===frame),title=prize?prize.title:`道友喜得「${info?.name??'头像框'}」`;
+ const info=prize?undefined:avatarFrames.find(f=>f.id===frame),title=prize?prize.title:`道友喜得「${info?.name??'灵环'}」`;
  const fx=from?.x,fy=from?.y,fw=from?.width,fh=from?.height;
  useEffect(()=>{closeRef.current=onClose},[onClose]);
  // 锁住页面滚动，焦点放到唯一可聚焦的「收下」上；关闭后恢复滚动和原来的焦点。
@@ -53,7 +53,7 @@ export function FrameDrawShow({frame,prize,player,owned=0,total=0,onClose,from}:
  },[]);
  useEffect(()=>{takeRef.current?.focus({preventScroll:true})},[revealed]);
  useEffect(()=>{if(revealed)return;const timer=setTimeout(()=>setRevealed(true),DRAW_SHOW_REVEAL_MS);return()=>clearTimeout(timer)},[revealed]);
- // 起飞点：把那一格的中心换算成相对舞台中心的位移，并按格子大小缩小头像框（含 20% 外框），写进 CSS 变量。
+ // 起飞点：把那一格的中心换算成相对舞台中心的位移，并按格子大小缩小灵环（含 20% 外框），写进 CSS 变量。
  useLayoutEffect(()=>{
   const root=rootRef.current,stage=stageRef.current;
   if(!root||!stage||fx===undefined||fy===undefined||!fw||!fh||typeof stage.getBoundingClientRect!=='function')return;

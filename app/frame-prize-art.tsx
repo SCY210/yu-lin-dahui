@@ -5,7 +5,7 @@ import {talismanCatalog,talismanName,type TalismanKind} from '../lib/domain/tali
 import {talismanGlyph} from './talismans';
 import './frame-prize-art.css';
 
-/** 盲盒里头像框以外的奖品：四种灵符、三档羽币和谢谢惠顾。展柜下层每样一格，开出时跑灯停在这一格，再全屏揭晓。 */
+/** 机缘匣里灵环以外的奖品：四种灵符、三档羽币和空空如也。展柜下层每样一格，开出时跑灯停在这一格，再全屏揭晓。 */
 export type FramePrizeKey=`prize:${TalismanKind|'blue'|'green'|'white'|'none'}`;
 export type FramePrizeItem={key:FramePrizeKey;tier:FramePrizeTier;name:string;talisman?:TalismanKind;coins?:number;weight:number};
 
@@ -13,7 +13,7 @@ export type FramePrizeItem={key:FramePrizeKey;tier:FramePrizeTier;name:string;ta
 export function framePrizeItems(odds:readonly FrameDrawOdd[],price:number):FramePrizeItem[]{
  return odds.flatMap((o):FramePrizeItem[]=>{
   if(o.tier==='gold')return [];
-  if(o.tier==='none')return [{key:'prize:none',tier:'none',name:'谢谢惠顾',weight:o.weight}];
+  if(o.tier==='none')return [{key:'prize:none',tier:'none',name:'空空如也',weight:o.weight}];
   if(o.tier==='purple')return [{key:`prize:${o.talisman as TalismanKind}`,tier:'purple',name:talismanName(o.talisman),talisman:o.talisman as TalismanKind,weight:o.weight}];
   const coins=framePrizeCoins(price,o.share);
   return [{key:`prize:${o.tier}`,tier:o.tier,name:`${coins} 羽币`,coins,weight:o.weight}];
@@ -56,7 +56,7 @@ function Talisman({kind}:{kind:TalismanKind}){
   </g>
  </svg>;
 }
-/** 谢谢惠顾：敞口的空锦囊，口里飘出一缕轻烟。 */
+/** 空空如也：敞口的空锦囊，口里飘出一缕轻烟。 */
 function EmptyPouch(){
  const id=useId().replace(/:/g,'');
  return <svg viewBox="0 0 64 64" focusable="false">

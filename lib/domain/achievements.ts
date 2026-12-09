@@ -62,7 +62,7 @@ export function achievementSnapshot(s:State,now=Date.now()):Record<string,Achiev
    }
   }
  }
- // 多谢惠顾 comes from blind-box draws, not matches: a stage dates from the later of its N-th 谢谢惠顾 and the match that
+ // 多谢惠顾 comes from blind-box draws, not matches: a stage dates from the later of its N-th 空空如也 and the match that
  // reached its play-day count. Draws made before frameEmpty was kept still count from the latest frameDraws.
  for(const p of s.players){
   const row=totals.get(p.id);if(!row)continue;

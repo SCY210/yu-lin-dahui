@@ -31,7 +31,7 @@ try{
  const [title,action,,fields,convert]=forms.at(-1);assert.equal(title,'送礼物给 Fictional Ben');
  assert.equal(action,'treasureRedeem');assert.deepEqual(fields[0].options,[['tape','Fictional grip tape · 12 羽币 · +600 缘值/件']],'only products in stock');
  assert.deepEqual(convert({productId:'tape',quantity:'2',message:''}),{productId:'tape',quantity:2,expectedPrice:12,giftTo:'p2',expectedAffinity:1200,message:''});
- // Every product can be given, a 传音喇叭 once per duration option; it goes into the receiver's 储物戒.
+ // Every product can be given, a 传音玉简 once per duration option; it goes into the receiver's 储物戒.
  const horn={id:'horn',kind:'horn',name:'Fictional horn',price:10,stock:2,active:true,hornSpecs:[{hours:1,price:10},{hours:24,price:30}]};
  await mount(BondCard,{p:friend,ctx:ctx({rows:[]},[{id:'tape',name:'Fictional grip tape',price:12,stock:3,active:true},horn])});
  await act(()=>button('送礼物').props.onClick());

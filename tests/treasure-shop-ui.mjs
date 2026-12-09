@@ -28,7 +28,7 @@ try{
  await mount({mode:'member',rewardPreview:true});assert.ok(renderer.root.findAll(n=>n.props.role==='status').some(n=>text(n).includes('待校正 3 羽币')));await expand('羽币奖励规则');assert.ok(text(renderer.toJSON()).includes('活动结束后自动结算'));assert.ok(text(renderer.toJSON()).includes('更早结束的活动不补发'));assert.ok(text(renderer.toJSON()).includes('宗主调分、投票和通知'));await expand('羽币明细');assert.ok(text(renderer.toJSON()).includes('活动奖励'));assert.ok(text(renderer.toJSON()).includes('奖励校正'));
  await mount({mode:'member'});
  assert.ok(text(renderer.toJSON()).includes('羽林宝阁'));assert.ok(!text(renderer.toJSON()).includes('库存保留款'),'Inactive products hidden from members');
- assert.equal(button('添加商品'),undefined);assert.equal(button('调整羽币'),undefined);assert.ok(!renderer.root.findAllByType('summary').some(n=>text(n).includes('宗主管理')));
+ assert.equal(button('添加宝物'),undefined);assert.equal(button('调整羽币'),undefined);assert.ok(!renderer.root.findAllByType('summary').some(n=>text(n).includes('宗主管理')));
  let products=renderer.root.findAllByType('article').filter(n=>n.props.className?.includes('ts-product'));assert.equal(products.length,5);
  assert.ok(!buttons().some(b=>b.props['aria-label']?.startsWith('增加')),'Exhibition does not render quantity controls before opening a product');
  await viewProduct('虚构礼品 · 羽毛球挂件');const increment=buttons().find(b=>b.props['aria-label']?.startsWith('增加'));await act(()=>increment.props.onClick());
@@ -36,23 +36,23 @@ try{
  await submit();assert.equal(calls.at(-1).action,'treasureRedeem');assert.equal(calls.at(-1).payload.quantity,2);assert.equal(calls.at(-1).payload.expectedPrice,20);assert.ok(!Object.hasOwn(calls.at(-1).payload,'reason'),'Shared automatic reason must not enter strict exchange command');
  assert.ok(text(renderer.toJSON()).includes('虚构操作已保存'));await expand('我的兑换');assert.equal(renderer.root.findAllByType('article').filter(n=>n.props.className==='ts-order').length,2,'Member sees only own history');assert.equal(button('确认完成'),undefined);
  await click('虚拟礼品');products=renderer.root.findAllByType('article').filter(n=>n.props.className?.includes('ts-product'));assert.equal(products.length,1);await viewProduct('虚构礼品 · 网前小霸王称号');await act(()=>buttons().find(b=>b.props['aria-label']?.startsWith('增加')).props.onClick());assert.ok(button('羽币不足')?.props.disabled);
- await mount({mode:'admin'});assert.equal(button('添加商品'),undefined);assert.ok(!renderer.root.findAllByType('summary').some(n=>text(n).includes('宗主管理')),'Non-owner admin cannot manage shop');
- await mount();await expand('宗主管理');await click('添加商品');form=forms.at(-1);assert.equal(form.action,'treasureProduct');assert.ok(form.fields.some(f=>f.key==='price'&&f.min===1));assert.ok(form.fields.some(f=>f.key==='stock'&&f.min===0));const productInput=form.convert({...form.values,name:'虚构新礼品',price:15,stock:9,reason:'ignored'});assert.equal(productInput.name,'虚构新礼品');assert.ok(!Object.hasOwn(productInput,'reason'));assert.ok(!Object.hasOwn(productInput,'expectedVersion'),'Creation has no existing version');
+ await mount({mode:'admin'});assert.equal(button('添加宝物'),undefined);assert.ok(!renderer.root.findAllByType('summary').some(n=>text(n).includes('宗主管理')),'Non-owner admin cannot manage shop');
+ await mount();await expand('宗主管理');await click('添加宝物');form=forms.at(-1);assert.equal(form.action,'treasureProduct');assert.ok(form.fields.some(f=>f.key==='price'&&f.min===1));assert.ok(form.fields.some(f=>f.key==='stock'&&f.min===0));const productInput=form.convert({...form.values,name:'虚构新礼品',price:15,stock:9,reason:'ignored'});assert.equal(productInput.name,'虚构新礼品');assert.ok(!Object.hasOwn(productInput,'reason'));assert.ok(!Object.hasOwn(productInput,'expectedVersion'),'Creation has no existing version');
  await mount();await expand('宗主管理');await click('编辑');form=forms.at(-1);assert.ok(Number.isInteger(form.values.expectedVersion),'Existing product dialog snapshots stock version');const editInput=form.convert({...form.values,reason:'ignored'});assert.equal(editInput.expectedVersion,form.values.expectedVersion);assert.ok(!Object.hasOwn(editInput,'reason'));await submit();assert.equal(calls.at(-1).payload.expectedVersion,editInput.expectedVersion,'Version reaches actual Forms submission');
  await mount();await expand('宗主管理');await click('调整羽币');form=forms.at(-1);assert.ok(form.fields.some(f=>f.key==='adjustmentReason'&&f.required));assert.ok(renderer.root.findByType('textarea').props.required,'Manual grant reason renders and is required');assert.deepEqual(form.convert({playerId:'fixture-player-1',operation:'subtract',amount:5,adjustmentReason:' 修正测试发放 ',reason:'ignored'}),{playerId:'fixture-player-1',amount:-5,reason:'修正测试发放'});
  await mount();await expand('宗主管理');const pending=renderer.root.findAllByType('article').filter(n=>n.props.className==='ts-order');assert.equal(pending.length,3);await act(()=>pending[1].findAllByType('button').find(b=>text(b).includes('取消并退还羽币')).props.onClick());form=forms.at(-1);assert.equal(form.action,'treasureOrder');assert.equal(form.values.status,'cancelled');await submit();assert.equal(calls.at(-1).payload.status,'cancelled');assert.ok(!Object.hasOwn(calls.at(-1).payload,'reason'));
- await mount();await expand('宗主管理');await click('发礼包');form=forms.at(-1);assert.equal(form.action,'treasureGiftPack');
+ await mount();await expand('宗主管理');await click('发赏赐');form=forms.at(-1);assert.equal(form.action,'treasureGiftPack');
  {const people=form.fields.find(f=>f.key==='playerIds'),products=form.fields.find(f=>f.key==='productId');
   assert.equal(people.type,'checklist');assert.ok(people.selectAll&&people.options.length>0,'members can be picked, with select all');
   assert.ok(products.options.some(([,label])=>label.includes('库存保留款')&&label.includes('已下架')),'inactive products can go into a pack');
-  assert.ok(!products.options.some(([,label])=>label.includes('传音喇叭')),'horns stay out of packs');
+  assert.ok(!products.options.some(([,label])=>label.includes('传音玉简')),'horns stay out of packs');
   const id=people.options[0][0];
-  assert.deepEqual(form.convert({title:' 年终礼包 ',form:'coins',coins:'8',productId:products.options[0][0],quantity:1,message:' ',playerIds:[id],reason:'ignored'}),{title:'年终礼包',playerIds:[id],coins:8});
-  assert.deepEqual(form.convert({title:'挂件礼包',form:'product',coins:8,productId:products.options[0][0],quantity:'1',message:'辛苦了',playerIds:[id]}),{title:'挂件礼包',playerIds:[id],productId:products.options[0][0],quantity:1,message:'辛苦了'});
-  assert.throws(()=>form.convert({title:'空礼包',form:'coins',coins:8,playerIds:[]}),/至少选择一位/);
+  assert.deepEqual(form.convert({title:' 年终赏赐 ',form:'coins',coins:'8',productId:products.options[0][0],quantity:1,message:' ',playerIds:[id],reason:'ignored'}),{title:'年终赏赐',playerIds:[id],coins:8});
+  assert.deepEqual(form.convert({title:'挂件赏赐',form:'product',coins:8,productId:products.options[0][0],quantity:'1',message:'辛苦了',playerIds:[id]}),{title:'挂件赏赐',playerIds:[id],productId:products.options[0][0],quantity:1,message:'辛苦了'});
+  assert.throws(()=>form.convert({title:'空赏赐',form:'coins',coins:8,playerIds:[]}),/至少选择一位/);
   const soldOut=products.options.find(([,label])=>label.includes('已兑完'))[0];
   assert.throws(()=>form.convert({title:'缺货',form:'product',productId:soldOut,quantity:1,playerIds:[id]}),/库存不足/);}
- await mount({busy:true});assert.ok(buttons().filter(b=>b.props['aria-haspopup']==='dialog').every(b=>b.props.disabled));await expand('宗主管理');assert.ok(button('添加商品').props.disabled);assert.ok(button('调整羽币').props.disabled);assert.ok(buttons().filter(b=>text(b).includes('确认完成')).every(b=>b.props.disabled));
+ await mount({busy:true});assert.ok(buttons().filter(b=>b.props['aria-haspopup']==='dialog').every(b=>b.props.disabled));await expand('宗主管理');assert.ok(button('添加宝物').props.disabled);assert.ok(button('调整羽币').props.disabled);assert.ok(buttons().filter(b=>text(b).includes('确认完成')).every(b=>b.props.disabled));
  await mount({mode:'member',fail:true});await viewProduct('虚构礼品 · 羽毛球挂件');await click('兑换 · 20 羽币');await submit();assert.ok(renderer.root.findAll(n=>n.props.role==='alert').some(n=>text(n).includes('保存失败')));assert.equal(renderer.root.findAllByType('form').length,1,'Failure keeps confirmation available for recovery');
  await mount({mode:'member'});await expand('羽币奖励规则');let rules=text(renderer.toJSON());
  assert.ok(rules.includes('连续到场')&&rules.includes('连续 4 场积分赛')&&rules.includes('20 羽币')&&rules.includes('被报告迟到'),'the streak reward and its rules are explained');
@@ -66,20 +66,20 @@ try{
  // 储物戒: the gifted horn waits for the member; using it writes their own text.
  await mount({mode:'member'});const ring=renderer.root.findByProps({'aria-labelledby':'ts-ring-title'});
  const ringTabs=ring.findAllByType('button').filter(b=>b.props['aria-pressed']!==undefined).map(b=>[text(b).replace(/\d+$/,''),b.props['aria-pressed']]);
- assert.deepEqual(ringTabs.filter(([label])=>label!=='灵符'),[['头像框',false],['道具',true]],'头像框、灵符 and 道具 share the ring; a waiting horn opens 道具');
+ assert.deepEqual(ringTabs.filter(([label])=>label!=='灵符'),[['灵环',false],['法宝',true]],'灵环、灵符 and 法宝 share the ring; a waiting horn opens 法宝');
  assert.equal(renderer.root.findAllByProps({id:'fbp-title'}).length,0,'no separate backpack section');
  assert.ok(text(ring).includes('储物戒')&&text(ring).includes('1 件待使用')&&text(ring).includes('虚构宗主甲 所赠')&&text(ring).includes('虚构留言'));
  assert.ok(text(ring).includes('虚构礼品 · 羽毛球挂件 × 1')&&text(ring).includes('自己兑换')&&text(ring).includes('待宗主发放'),'own redemptions are held too');
  // 灵符柜台也有「使用」按钮，这里只点储物戒里的。
- await act(()=>{const b=ring.findAllByType('button').find(b=>text(b)==='使用');assert.ok(b&&!b.props.disabled,'ring 使用 must be enabled');b.props.onClick()});assert.ok(button('请填写喇叭内容').props.disabled);
- await act(()=>renderer.root.findByProps({'aria-label':'喇叭内容'}).props.onChange({target:{value:'虚构传音'}}));
+ await act(()=>{const b=ring.findAllByType('button').find(b=>text(b)==='使用');assert.ok(b&&!b.props.disabled,'ring 使用 must be enabled');b.props.onClick()});assert.ok(button('请填写玉简内容').props.disabled);
+ await act(()=>renderer.root.findByProps({'aria-label':'玉简内容'}).props.onChange({target:{value:'虚构传音'}}));
  await click('开始传音 1 小时');form=forms.at(-1);assert.equal(form.action,'treasureHornUse');assert.ok(form.description.includes('虚构传音'));
  await submit();assert.deepEqual(calls.at(-1),{action:'treasureHornUse',payload:{orderId:form.values.orderId,hornText:'虚构传音'}});
  assert.equal(renderer.root.findByProps({'aria-labelledby':'ts-ring-title'}).findAllByType('button').some(b=>text(b)==='使用'),false,'a used horn cannot be used again');assert.ok(text(renderer.toJSON()).includes('“虚构传音”'));
  // Horns can be given away from the shop: no text, the receiver writes it.
- await mount({mode:'member'});await click('传音喇叭');await viewProduct('虚构传音喇叭');
+ await mount({mode:'member'});await click('传音玉简');await viewProduct('虚构传音玉简');
  await act(()=>renderer.root.findByProps({'aria-label':'礼物接收人'}).props.onChange({target:{value:'fixture-player-2'}}));
- assert.equal(renderer.root.findAllByProps({'aria-label':'喇叭内容'}).length,0,'the giver writes no banner text');
+ assert.equal(renderer.root.findAllByProps({'aria-label':'玉简内容'}).length,0,'the giver writes no banner text');
  await click('赠送 1 小时 · 10 羽币');form=forms.at(-1);assert.equal(form.title,'确认赠送');assert.ok(form.description.includes('储物戒'));
  await submit();assert.deepEqual(calls.at(-1).payload,{productId:form.values.productId,quantity:1,expectedPrice:10,hornHours:1,giftTo:'fixture-player-2',message:'',expectedAffinity:10});
  console.log('PASS treasure shop UI: storage ring and gifted horns, streak reward rules and owner/admin setting, quantity/total confirmation and expected price, strict payloads, insufficient balance, owner-only management, required reason, pending refund, busy state and failed write recovery');

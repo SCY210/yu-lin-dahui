@@ -13,7 +13,7 @@ function club(){
  s.players=s.accounts.map(a=>({id:a.playerId,ownerId:a.id,name:'Fictional '+a.id,initialRating:1000,rating:1000,ratedGames:0,enabled:true,ratingReason:''}));
  appendTreasureLedger(s,{playerId:'b',delta:500,kind:'grant',actor:'owner',at:0,requestId:'setup',reason:'fictional'});
  const owner=s.accounts[0];
- const horn=treasureProduct(s,owner,{name:'传音喇叭',description:'',kind:'horn',price:1,stock:10,active:true,hornSpecs:[{hours:24,price:30},{hours:1,price:10}]},1);
+ const horn=treasureProduct(s,owner,{name:'传音玉简',description:'',kind:'horn',price:1,stock:10,active:true,hornSpecs:[{hours:24,price:30},{hours:1,price:10}]},1);
  const jade=treasureProduct(s,owner,{name:'同心玉佩',description:'',kind:'gift',price:30,stock:10,active:true},1);
  const racket=treasureProduct(s,owner,{name:'Fictional racket',description:'',kind:'physical',price:100,stock:5,active:true},1);
  return {s,horn,jade,racket,owner,giver:s.accounts[1],receiver:s.accounts[2]};
@@ -27,10 +27,10 @@ test('a gifted horn charges the giver, waits unused in the receiver ring and is 
  assert.equal(treasureBalance(s,'b'),470);assert.equal(treasureBalance(s,'c'),0,'receiving moves no coins');assert.equal(s.treasureProducts[0].stock,9);
  assert.deepEqual(hornBroadcasts(s,11*hour),[],'nothing on air until the receiver uses it');
  const [notice]=giftNotices(s,receiver,11*hour);
- assert.equal(notice.horn,true);assert.equal(notice.instant,true);assert.equal(notice.affinity,30,'the instant rate, by the chosen duration price');assert.equal(notice.item,'传音喇叭 · 1 天');
+ assert.equal(notice.horn,true);assert.equal(notice.instant,true);assert.equal(notice.affinity,30,'the instant rate, by the chosen duration price');assert.equal(notice.item,'传音玉简 · 1 天');
  assert.equal(bondRows(s,'b').find(r=>r.playerId==='c')?.score,30);
  const [item]=storageRing(s,'c');
- assert.deepEqual(item,{id:order.id,productName:'传音喇叭',kind:'horn',quantity:1,status:'fulfilled',at:10*hour,fromPlayerId:'b',message:'周末来打球',hornHours:24});
+ assert.deepEqual(item,{id:order.id,productName:'传音玉简',kind:'horn',quantity:1,status:'fulfilled',at:10*hour,fromPlayerId:'b',message:'周末来打球',hornHours:24});
  assert.deepEqual(storageRing(s,'b'),[],'what the giver gave away is not in their own ring');
  assert.deepEqual(treasureShopView(s,receiver).ring,[item]);
 });

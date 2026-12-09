@@ -11,7 +11,7 @@ export function giftArtKind(name?:string):GiftArtKind{
 }
 const captions:Record<GiftArtKind,string>={feather:'一缕清风 · 心意相随',jade:'双佩相合 · 同心同行',scroll:'金兰结契 · 情谊长存',parcel:'以礼传心 · 缘聚于此',horn:'一声传音 · 满城皆闻'};
 
-/** Original inline vector art: mineral pigments, gold edging and cinnabar on rice paper. A 传音喇叭 is drawn by its
+/** Original inline vector art: mineral pigments, gold edging and cinnabar on rice paper. A 传音玉简 (jade slips) is drawn by its
  * product kind (`kind="horn"`), since the owner names horn products freely. */
 export default function GiftArt({name,kind:forced,className=''}:{name?:string;kind?:GiftArtKind;className?:string}){
  const kind=forced??giftArtKind(name),id='gift-'+useId().replace(/:/g,'');
@@ -50,21 +50,20 @@ export default function GiftArt({name,kind:forced,className=''}:{name?:string;ki
    <rect x="73" y="77" width="10" height="12" rx="1" fill="#a04736"/><text x="78" y="86" fill="#fff1cd" fontSize="9" textAnchor="middle" fontFamily="serif">契</text>
    <path d="M64 22V13m-5 3q5-6 10 0" stroke="#a04736" fill="none" strokeWidth="2"/>
   </>:kind==='horn'?<>
+   {/* 传音玉简：三枚玉简以朱绳串起，中间一枚刻「传音」，右上方是传出去的声纹。 */}
    <path className="gift-art-cloud" d="M14 99q14-7 26 0t26 0M88 104q9-5 18 0"/>
-   <g transform="rotate(-14 64 64)">
-    <path d="M102 47q8 17 0 34M110 39q12 25 0 50" fill="none" stroke="#a8613a" strokeWidth="2.2" strokeLinecap="round" opacity=".75"/>
-    <path d="M28 60 62 58Q80 52 92 38v52Q80 76 62 70L28 68Z" fill={`url(#${id}-gold)`} stroke="#92632b" strokeWidth="1.4" strokeLinejoin="round"/>
-    <ellipse cx="92" cy="64" rx="7" ry="26" fill="#5c3a1d" stroke={`url(#${id}-gold)`} strokeWidth="3"/>
-    <ellipse cx="93" cy="64" rx="3" ry="17" fill="#8a5a2b" opacity=".6"/>
-    <path d="M55 57.6 61 57.2v13.6l-6-.4Z" fill={`url(#${id}-jade)`} stroke="#427f72" strokeWidth=".8"/>
-    <path d="M74 52.5 77 50.5v27l-3-2Z" fill="#a04736"/>
-    <rect x="17" y="59.5" width="12" height="9" rx="2" fill={`url(#${id}-gold)`} stroke="#92632b" strokeWidth="1"/>
-    <ellipse cx="17" cy="64" rx="2.5" ry="6.5" fill="#c99a4f" stroke="#92632b" strokeWidth=".8"/>
-    <path d="M31 61.2 61 59.6Q78 54 88 43" fill="none" stroke="#fff0c3" strokeWidth="1.5" strokeLinecap="round" opacity=".85"/>
+   <path d="M95 38q10 10 10 24M102 30q15 14 15 34" fill="none" stroke="#2f7a6a" strokeWidth="2.2" strokeLinecap="round" opacity=".7"/>
+   <g transform="rotate(-10 60 64)">
+    {[38,53,68].map(x=><g key={x}>
+     <rect x={x} y="31" width="14" height="64" rx="3" fill={`url(#${id}-jade)`} stroke="#27624f" strokeWidth="1.2"/>
+     <path d={`M${x+3.5} 36v54`} stroke="#effbef" strokeWidth="1.2" strokeLinecap="round" opacity=".7"/>
+    </g>)}
+    <path d="M35 45h50M35 81h50" stroke="#a04736" strokeWidth="2.4" strokeLinecap="round"/>
+    <g fill="#1f4f40" fontSize="10" fontWeight="700" textAnchor="middle" fontFamily="KaiTi,STKaiti,'Kaiti SC',serif"><text x="60" y="60">传</text><text x="60" y="73">音</text></g>
+    <path d="M85 81q6 3 4 10" fill="none" stroke="#a04736" strokeWidth="1.6"/>
+    <circle cx="89" cy="93" r="3" fill="#a04736"/>
+    <path d="m87 95-2 11m4-11v12m2-12 2 11" stroke="#a04736" strokeWidth="1.5" strokeLinecap="round"/>
    </g>
-   <path d="M45.6 72.7q-2 7 1.4 11.5" fill="none" stroke="#a04736" strokeWidth="1.6"/>
-   <circle cx="47" cy="86" r="3.2" fill="#a04736"/>
-   <path d="m44.5 88.5-2 12m4.5-11.5v13m2.5-13.5 2 12" stroke="#a04736" strokeWidth="1.6" strokeLinecap="round"/>
   </>:<>
    <rect x="32" y="48" width="64" height="49" rx="5" fill={`url(#${id}-paper)`} stroke="#a9854e" strokeWidth="2"/>
    <path d="M29 46h70v14H29Z" fill={`url(#${id}-gold)`}/><path d="M59 46h10v51H59Z" fill="#a24c3f"/>

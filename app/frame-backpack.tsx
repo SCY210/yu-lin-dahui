@@ -26,16 +26,16 @@ function ownedFrames(data:ClubData){
 
 export function ownedFrameCount(data:ClubData){return ownedFrames(data).list.length}
 
-/** 储物戒 · 头像框: every frame the member owns wears their own avatar, with wear / take off and a quieter sell. */
+/** 储物戒 · 灵环: every frame the member owns wears their own avatar, with wear / take off and a quieter sell. */
 export default function FrameBackpack({data,open,busy=false,onOpenShop}:Props){
  const {me,list,worn}=ownedFrames(data),{wear,takeOff,sell,upgrade}=frameActions(data,open),balance=data.treasureShop.balance;
  if(!list.length)return <div className="fbp-empty">
   <Sparkles size={30} strokeWidth={1.25} aria-hidden="true"/>
-  <strong>储物戒里还没有头像框</strong>
-  <p>在羽林宝阁的头像框盲盒抽一次，抽到的动态头像框都会收进储物戒，随时佩戴或卖出。</p>
-  {onOpenShop&&<button type="button" className="primary fbp-shop" disabled={busy} onClick={onOpenShop}>去宝阁抽一次</button>}
+  <strong>储物戒里还没有灵环</strong>
+  <p>在羽林宝阁的机缘匣启匣一次，抽到的动态灵环都会收进储物戒，随时佩戴或卖出。</p>
+  {onOpenShop&&<button type="button" className="primary fbp-shop" disabled={busy} onClick={onOpenShop}>去宝阁启匣一次</button>}
  </div>;
- return <ul className="fbp-grid" aria-label={'已拥有的头像框 · '+list.length+' 款'}>{list.map(f=>{const on=worn===f.id,name=frameName(f.id),up=frameUpgradeFor(f.id),canUp=up&&!list.some(o=>o.id===up.to);return <li key={f.id} className={'fbp-cell'+(on?' fbp-worn':'')} aria-current={on?'true':undefined}>
+ return <ul className="fbp-grid" aria-label={'已拥有的灵环 · '+list.length+' 款'}>{list.map(f=>{const on=worn===f.id,name=frameName(f.id),up=frameUpgradeFor(f.id),canUp=up&&!list.some(o=>o.id===up.to);return <li key={f.id} className={'fbp-cell'+(on?' fbp-worn':'')} aria-current={on?'true':undefined}>
   {on&&<span className="fbp-badge"><Check size={12} aria-hidden="true"/>佩戴中</span>}
   {/* Only the worn frame moves; a ring full of animated frames made the page stutter (see app/frame-box.tsx). */}
   <div className="fbp-stage"><FramedAvatar frame={f.id} size="fbp-face" still={!on}><AvatarImage p={me} size="yf-avatar"/></FramedAvatar></div>
@@ -49,8 +49,8 @@ export default function FrameBackpack({data,open,busy=false,onOpenShop}:Props){
  </li>})}</ul>;
 }
 
-/** 我的页 entry: a small 储物戒 card with what the member holds; it opens the same 储物戒 as the 宝阁 (头像框, 灵符,
- * 道具) in a dialog. Any action closes the dialog first so its confirmation (or the shop) takes over, as the shop's
+/** 我的页 entry: a small 储物戒 card with what the member holds; it opens the same 储物戒 as the 宝阁 (灵环, 灵符,
+ * 法宝) in a dialog. Any action closes the dialog first so its confirmation (or the shop) takes over, as the shop's
  * product details do. */
 export function FrameBackpackEntry({data,open,busy=false,onOpenShop}:Props&{onOpenShop:()=>void}){
  const [show,setShow]=useState(false),{list,worn}=ownedFrames(data),charms=data.treasureShop.talismans?.items??[];
@@ -61,11 +61,11 @@ export function FrameBackpackEntry({data,open,busy=false,onOpenShop}:Props&{onOp
  return <>
   <button type="button" className="fbp-entry" aria-haspopup="dialog" onClick={()=>setShow(true)}>
    <span className="fbp-entry-icon" aria-hidden="true"><Gem size={20}/></span>
-   <span className="fbp-entry-text"><strong>储物戒 · 头像框 {list.length} 款 · 灵符 {held} 张 · 道具 {items.length} 件</strong><small>{[worn?'佩戴中 · '+frameName(worn):'未佩戴',...live.map(name=>name+'生效中'),...(waiting?[waiting+' 件道具待使用']:[])].join(' · ')}</small></span>
+   <span className="fbp-entry-text"><strong>储物戒 · 灵环 {list.length} 款 · 灵符 {held} 张 · 法宝 {items.length} 件</strong><small>{[worn?'佩戴中 · '+frameName(worn):'未佩戴',...live.map(name=>name+'生效中'),...(waiting?[waiting+' 件法宝待使用']:[])].join(' · ')}</small></span>
    <ChevronRight size={18} aria-hidden="true"/>
   </button>
   {show&&<Dialog open onOpenChange={next=>{if(!next)setShow(false)}}><DialogContent className="app-dialog fbp-dialog">
-   <DialogHeader><DialogTitle>储物戒</DialogTitle><DialogDescription>头像框 {list.length} / {avatarFrames.length} 款，卖出每款得 {count(frameSellPrice)} 羽币，以后还能再抽到；灵符和道具在这里直接使用。</DialogDescription></DialogHeader>
+   <DialogHeader><DialogTitle>储物戒</DialogTitle><DialogDescription>灵环 {list.length} / {avatarFrames.length} 款，卖出每款得 {count(frameSellPrice)} 羽币，以后还能再抽到；灵符和法宝在这里直接使用。</DialogDescription></DialogHeader>
    <StorageRing heading={false} items={items} busy={busy} name={name} onAir={onAir} onUseHorn={hornUse(act)} shelves={{frames:<FrameBackpack data={data} open={act} busy={busy} onOpenShop={toShop}/>,frameCount:list.length,talismans:data.treasureShop.talismans&&<TalismanBag data={data} open={act} busy={busy} onOpenShop={toShop}/>,talismanCount:held}}/>
   </DialogContent></Dialog>}
  </>;

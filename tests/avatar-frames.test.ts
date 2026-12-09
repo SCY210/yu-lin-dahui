@@ -19,11 +19,11 @@ test('each draw costs 150 coins, wears the new frame and never repeats one, so s
  assert.equal(new Set(got).size,classic.length);
  assert.equal(treasureBalance(s,'p1'),10);
  assert.throws(()=>draw(s),/已全部集齐/);assert.equal(treasureBalance(s,'p1'),10);
- const spends=s.treasureLedger.filter(r=>r.playerId==='p1'&&r.kind==='redeem');assert.equal(spends.length,6);assert.ok(spends.every(r=>r.delta===-frameBoxPrice&&r.reason.startsWith('头像框盲盒')));
+ const spends=s.treasureLedger.filter(r=>r.playerId==='p1'&&r.kind==='redeem');assert.equal(spends.length,6);assert.ok(spends.every(r=>r.delta===-frameBoxPrice&&r.reason.startsWith('机缘匣')));
 });
 
 test('a draw needs enough coins and the current price, and a repeated request is not charged twice',()=>{
- const poor=funded(frameBoxPrice-1);assert.throws(()=>draw(poor),/余额不足/);assert.equal(poor.players[1].avatarFrames,undefined);
+ const poor=funded(frameBoxPrice-1);assert.throws(()=>draw(poor),/囊中羽币不足/);assert.equal(poor.players[1].avatarFrames,undefined);
  const s=funded(frameBoxPrice*2);
  assert.throws(()=>frameDraw(s,member(s),{expectedPrice:frameBoxPrice-1,requestId:crypto.randomUUID()},at),/409/);
  const requestId=crypto.randomUUID(),first=draw(s,()=>0,requestId),again=draw(s,()=>0.9,requestId);
@@ -53,7 +53,7 @@ test('selling a frame pays 50 coins once, takes it off and lets the box draw it 
  assert.equal(sell(s,second,requestId),second);
  assert.equal(treasureBalance(s,'p1'),frameSellPrice);assert.equal(p.avatarFrame,undefined,'a worn frame is taken off when sold');assert.equal(wornFrame(p),undefined);
  assert.deepEqual(p.avatarFrames?.map(f=>f.id),[first]);
- const row=s.treasureLedger.at(-1)!;assert.equal(row.kind,'refund');assert.equal(row.delta,frameSellPrice);assert.equal(row.reason,`出售头像框「${avatarFrames.find(f=>f.id===second)!.name}」`);
+ const row=s.treasureLedger.at(-1)!;assert.equal(row.kind,'refund');assert.equal(row.delta,frameSellPrice);assert.equal(row.reason,`出售灵环「${avatarFrames.find(f=>f.id===second)!.name}」`);
  assert.equal(s.audits.at(-1)?.action,'frameSell');
  assert.equal(sell(s,second,requestId),second);assert.equal(treasureBalance(s,'p1'),frameSellPrice,'a resent sale is not paid twice');
  assert.equal(s.treasureLedger.filter(r=>r.kind==='refund'&&r.playerId==='p1').length,1);
@@ -66,9 +66,9 @@ test('selling a frame pays 50 coins once, takes it off and lets the box draw it 
 
 test('only owned frames sell, at the current price, and only by members',async()=>{
  const s=funded(frameBoxPrice),id=draw(s,()=>0)!,other=classic.find(f=>f.id!==id)!.id;
- assert.throws(()=>sell(s,other),/没有这款头像框/);
+ assert.throws(()=>sell(s,other),/没有这款灵环/);
  assert.throws(()=>sell(s,id,crypto.randomUUID(),frameSellPrice+1),/409/);
- assert.throws(()=>frameSell(s,owner(s),{frameId:id,expectedPrice:frameSellPrice,requestId:crypto.randomUUID()},at),/没有这款头像框/,"nobody can sell another member's frame");
+ assert.throws(()=>frameSell(s,owner(s),{frameId:id,expectedPrice:frameSellPrice,requestId:crypto.randomUUID()},at),/没有这款灵环/,"nobody can sell another member's frame");
  assert.throws(()=>frameSell(s,member(s),{frameId:id,expectedPrice:frameSellPrice,requestId:crypto.randomUUID(),playerId:'p0'},at),'the payload is strict');
  assert.equal(treasureBalance(s,'p1'),0);assert.equal(s.players[1].avatarFrames?.length,1);
  await apply(s,member(s),'frameSell',{frameId:id,expectedPrice:frameSellPrice,requestId:crypto.randomUUID()},at);
@@ -123,7 +123,7 @@ test('海神三叉戟 upgrades to 沧溟神戟 for 150 coins: the old frame is r
  apply(s,member(s),'frameUpgrade',{frameId:'sea-trident',expectedPrice:up.price,requestId},at);
  assert.deepEqual(p.avatarFrames!.map(f=>f.id),['ink-feather','abyss-trident','moon-mountain']);assert.equal(wornFrame(p),'abyss-trident');
  assert.equal(treasureBalance(s,'p1'),up.price);
- const spend=s.treasureLedger.at(-1)!;assert.equal(spend.kind,'redeem');assert.equal(spend.delta,-up.price);assert.equal(spend.reason,'头像框升级：「海神三叉戟」升级为「沧溟神戟」');
+ const spend=s.treasureLedger.at(-1)!;assert.equal(spend.kind,'redeem');assert.equal(spend.delta,-up.price);assert.equal(spend.reason,'灵环升级：「海神三叉戟」升级为「沧溟神戟」');
  assert.deepEqual(s.audits.at(-1)!.changes,{playerId:'p1',from:'sea-trident',to:'abyss-trident',price:up.price});
  assert.equal(upgrade('sea-trident',requestId),'abyss-trident');assert.equal(treasureBalance(s,'p1'),up.price,'a resent upgrade is not charged twice');
  p.avatarFrames!.push({id:'sea-trident',at:4,requestId:'r4'});assert.throws(()=>upgrade('sea-trident'),/已经有/);
@@ -131,7 +131,7 @@ test('海神三叉戟 upgrades to 沧溟神戟 for 150 coins: the old frame is r
 
 test('an upgrade needs enough coins, and holding 沧溟神戟 counts as holding 海神三叉戟 in the 常驻 box',()=>{
  const poor=funded(149),pp=poor.players.find(p=>p.id==='p1')!;pp.avatarFrames=[{id:'sea-trident',at:1,requestId:'r1'}];
- assert.throws(()=>frameUpgrade(poor,member(poor),{frameId:'sea-trident',expectedPrice:150,requestId:crypto.randomUUID()},at),/余额不足/);
+ assert.throws(()=>frameUpgrade(poor,member(poor),{frameId:'sea-trident',expectedPrice:150,requestId:crypto.randomUUID()},at),/囊中羽币不足/);
  assert.deepEqual(pp.avatarFrames!.map(f=>f.id),['sea-trident']);
  const s=funded(frameBoxPrice*classic.length),p=s.players.find(p=>p.id==='p1')!;p.avatarFrames=[{id:'abyss-trident',at:1,requestId:'r1'}];
  const got=new Set<string>();for(let i=0;i<classic.length-1;i++)got.add(draw(s,()=>0.999)!);
@@ -146,18 +146,18 @@ const open=(s:State,roll:number,box:'classic'|'xmas'='classic',requestId:string=
 test('the prize pool: gold is a frame, purple a talisman in the ring, and the coin tiers pay back a share of the price',()=>{
  assert.equal(frameDrawTotalWeight,1000);
  assert.deepEqual(frameDrawOdds.filter(o=>o.tier==='gold').map(o=>o.weight),[50],'a frame is 5%');
- assert.deepEqual(frameDrawOdds.filter(o=>o.tier==='none').map(o=>o.weight),[300],'谢谢惠顾 is 30%');
+ assert.deepEqual(frameDrawOdds.filter(o=>o.tier==='none').map(o=>o.weight),[300],'空空如也 is 30%');
  assert.deepEqual(frameBoxes.map(b=>b.price),[30,30,30,30,30],'every box is 30 coins a draw');
  const s=funded(frameBoxPrice*4),p=s.players[1];
  const talisman=open(s,rollFor(o=>o.tier==='purple'&&o.talisman==='shield'));
  assert.equal(talisman.tier,'purple');assert.equal(talisman.talisman,'shield');assert.equal(p.avatarFrames,undefined,'no frame this time');
  assert.deepEqual(p.talismans?.map(t=>[t.kind,t.usedAt]),[['shield',undefined]],'the talisman waits in the ring, unused');
- assert.equal(s.treasureLedger.at(-1)!.reason,'头像框盲盒：开出金钟符');
+ assert.equal(s.treasureLedger.at(-1)!.reason,'机缘匣：开出金钟符');
  const blue=open(s,rollFor(o=>o.tier==='blue'));assert.equal(blue.coins,20);
  assert.equal(treasureBalance(s,'p1'),frameBoxPrice*2+20);
  const [spend,prize]=s.treasureLedger.slice(-2);
- assert.deepEqual([spend.kind,spend.delta,spend.reason],['redeem',-frameBoxPrice,'头像框盲盒：开出 20 羽币']);
- assert.deepEqual([prize.kind,prize.delta,prize.reason],['prize',20,'头像框盲盒奖励：20 羽币']);
+ assert.deepEqual([spend.kind,spend.delta,spend.reason],['redeem',-frameBoxPrice,'机缘匣：开出 20 羽币']);
+ assert.deepEqual([prize.kind,prize.delta,prize.reason],['prize',20,'机缘匣奖励：20 羽币']);
  assert.deepEqual(['green','white'].map(tier=>framePrizeCoins(frameBoxPrice,(frameDrawOdds.find(o=>o.tier===tier) as {share:number}).share)),[10,5]);
  assert.deepEqual(['blue','green','white'].map(tier=>framePrizeCoins(100,(frameDrawOdds.find(o=>o.tier===tier) as {share:number}).share)),[65,35,15],'a 100-coin box pays back the same shares');
  const frame=open(s,rollFor(o=>o.tier==='gold'));assert.equal(frame.tier,'gold');assert.equal(p.avatarFrame,frame.frameId);
@@ -185,12 +185,12 @@ test('a resent draw returns the same prize without paying or charging again, and
  assert.equal(kept.players[1].frameDraws?.length,frameDrawKeep,'only the latest draws are kept');
 });
 
-test('谢谢惠顾 gives nothing: no coins, no talisman, no frame, but the pity count still goes up',()=>{
+test('空空如也 gives nothing: no coins, no talisman, no frame, but the pity count still goes up',()=>{
  const s=funded(frameBoxPrice),p=s.players[1],ledger=s.treasureLedger.length;
  const empty=open(s,rollFor(o=>o.tier==='none'));
  assert.equal(empty.tier,'none');assert.equal(empty.coins,undefined);assert.equal(empty.talisman,undefined);assert.equal(empty.frameId,undefined);
  assert.equal(treasureBalance(s,'p1'),0);assert.equal(p.avatarFrames,undefined);assert.equal(p.talismans,undefined);
- assert.deepEqual(s.treasureLedger.slice(ledger).map(r=>[r.kind,r.delta,r.reason]),[['redeem',-frameBoxPrice,'头像框盲盒：谢谢惠顾']]);
+ assert.deepEqual(s.treasureLedger.slice(ledger).map(r=>[r.kind,r.delta,r.reason]),[['redeem',-frameBoxPrice,'机缘匣：空空如也']]);
  assert.equal(p.frameLuck?.classic,1);
  assert.deepEqual(p.frameEmpty,{count:1,at:[at]},'多谢惠顾 keeps its own count');
 });

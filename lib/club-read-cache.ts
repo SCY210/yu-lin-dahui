@@ -117,7 +117,7 @@ export function clubViewValidUntil(s:State,a:Account,now:number){
  for(const e of s.events)if(voted.has(e.id))boundary(awardVotingClosesAt(e));
  // A completed bounty leaves the club-wide banner a day after its activity ends.
  for(const e of s.events)if(e.bounties?.some(b=>b.status==='accepted'))boundary(bountyHonorUntil(e));
- // A 传音喇叭 leaves the top banner when its bought duration ends.
+ // A 传音玉简 leaves the top banner when its bought duration ends.
  boundary(nextHornEnd(s,now));
  return expires;
 }

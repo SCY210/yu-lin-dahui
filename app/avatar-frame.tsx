@@ -6,7 +6,7 @@ import './avatar-frame.css';
 
 import {loaders,type FrameArt} from './avatar-frames/loaders';
 
-/** Each 头像框 is a heavy piece of SVG art, so it loads only when a worn or previewed frame first appears
+/** Each 灵环 is a heavy piece of SVG art, so it loads only when a worn or previewed frame first appears
  * (one lazy chunk per frame, see app/avatar-frames/loaders.ts). */
 const pending=new Map<AvatarFrameId,Promise<FrameArt>>(),ready=new Map<AvatarFrameId,FrameArt>();
 

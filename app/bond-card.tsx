@@ -8,7 +8,7 @@ import './bond.css';
 
 const count=(n:number)=>new Intl.NumberFormat('zh-CN').format(n);
 type Product={kind?:'physical'|'digital'|'gift'|'horn';id:string;name:string;price:number;stock:number;active:boolean;hornSpecs?:{hours:number;price:number}[]};
-/** One choice in the gift form: a product, or one duration of a 传音喇叭 (which goes into the receiver's 储物戒). */
+/** One choice in the gift form: a product, or one duration of a 传音玉简 (which goes into the receiver's 储物戒). */
 type Choice={key:string;product:Product;price:number;hours?:number};
 type Values=Record<string,unknown>;
 type BondContext={busy:boolean;open:(title:string,action:string,values:Values,fields:Field[],convert:(v:Values)=>unknown,description:string)=>void;data:{bonds?:{rows:BondRow[]};treasureShop?:{products:Product[]}}};
@@ -31,12 +31,12 @@ export default function BondCard({p,ctx}:{p:{id:string;name:string;enabled?:bool
   (v:Values)=>{
    const picked=choices.find(c=>c.key===v.productId),quantity=Number(v.quantity),message=String(v.message??'').trim();
    if(picked?.hours!==undefined){
-    if(quantity!==1){const error='传音喇叭每次只能送 1 个';showError(error);throw new Error(error)}
+    if(quantity!==1){const error='传音玉简每次只能送 1 个';showError(error);throw new Error(error)}
     return {productId:picked.product.id,quantity:1,expectedPrice:picked.price,hornHours:picked.hours,giftTo:p.id,expectedAffinity:productGiftPoints({kind:'horn',price:picked.price}),message};
    }
    return {productId:v.productId,quantity,expectedPrice:picked?.price??0,giftTo:p.id,expectedAffinity:picked?productGiftPoints(picked.product,quantity):0,message};
   },
-  `用你的羽币兑换宝阁里的任意商品送给对方，礼物会收进对方的储物戒：道缘礼物即时送达；传音喇叭由对方自己写内容、决定何时传音；实物和其他虚拟礼品由宗主发放。对方进入首页时会收到礼物提示，每件礼物增加的缘值见礼品选项，按数量累加，不享受阶段倍率。`);
+  `用你的羽币兑换宝阁里的任意宝物送给对方，礼物会收进对方的储物戒：道缘礼物即时送达；传音玉简由对方自己写内容、决定何时传音；实物和其他虚拟礼品由宗主发放。对方进入首页时会收到礼物提示，每件礼物增加的缘值见礼品选项，按数量累加，不享受阶段倍率。`);
  return <section className={'bond-card bond-tier-'+index} aria-label={'我和'+p.name+'的道缘'}>
   <div className="bond-head">
    <HeartHandshake size={20} aria-hidden="true"/>

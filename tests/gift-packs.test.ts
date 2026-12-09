@@ -13,7 +13,7 @@ function club(){
 }
 const [owner,admin,m1]=[0,1,2].map(i=>club().accounts[i]);
 
-test('宗主给一群人发羽币礼包：每人一笔，重试不重复，不算道缘',()=>{
+test('宗主给一群人发羽币赏赐：每人一笔，重试不重复，不算道缘',()=>{
  const s=club(),requestId=crypto.randomUUID();
  const input={title:'Fictional pack',playerIds:['a','b','a'],coins:20,message:'Fictional note',requestId};
  assert.deepEqual(treasureGiftPack(s,owner,input,10),{packId:requestId,count:2});
@@ -28,10 +28,10 @@ test('宗主给一群人发羽币礼包：每人一笔，重试不重复，不�
  assert.deepEqual(bondRows(s,'a'),[]);assert.deepEqual(bondPairs(s),[]);assert.deepEqual(giftHistory(s),[]);
 });
 
-test('商品礼包免费发放、按人数扣库存，取消时只恢复库存',()=>{
+test('宝物赏赐免费发放、按人数扣库存，取消时只恢复库存',()=>{
  const s=club();
  const p=treasureProduct(s,owner,{name:'Fictional towel',description:'',kind:'physical',price:50,stock:5,active:false},1);
- assert.throws(()=>treasureGiftPack(s,owner,{title:'Too many',playerIds:['a','b','c'],productId:p.id,quantity:2,requestId:crypto.randomUUID()},2),/库存不足：礼包共需 6 件/);
+ assert.throws(()=>treasureGiftPack(s,owner,{title:'Too many',playerIds:['a','b','c'],productId:p.id,quantity:2,requestId:crypto.randomUUID()},2),/库存不足：赏赐共需 6 件/);
  assert.equal(s.treasureOrders.length,0);assert.equal(p.stock,5);
  treasureGiftPack(s,owner,{title:'Fictional pack',playerIds:['a','b'],productId:p.id,quantity:2,requestId:crypto.randomUUID()},3);
  assert.equal(p.stock,1,'an inactive product can still go into a pack');
@@ -49,17 +49,17 @@ test('商品礼包免费发放、按人数扣库存，取消时只恢复库存',
  assert.deepEqual(bondPairs(s),[]);
 });
 
-test('只有宗主能发礼包；名单、内容和传音喇叭都会被拦下',()=>{
+test('只有宗主能发赏赐；名单、内容和传音玉简都会被拦下',()=>{
  const s=club(),pack=(input:object)=>({title:'Fictional pack',playerIds:['a'],requestId:crypto.randomUUID(),...input});
  for(const actor of [admin,m1])assert.throws(()=>treasureGiftPack(s,actor,pack({coins:5}),1),/403/);
- assert.throws(()=>treasureGiftPack(s,owner,pack({}),1),/羽币和商品中选一种/);
- assert.throws(()=>treasureGiftPack(s,owner,pack({coins:5,productId:'x'}),1),/羽币和商品中选一种/);
+ assert.throws(()=>treasureGiftPack(s,owner,pack({}),1),/羽币和宝物中选一种/);
+ assert.throws(()=>treasureGiftPack(s,owner,pack({coins:5,productId:'x'}),1),/羽币和宝物中选一种/);
  assert.throws(()=>treasureGiftPack(s,owner,pack({coins:5,playerIds:[]}),1),/至少选择一位/);
- assert.throws(()=>treasureGiftPack(s,owner,pack({coins:5,quantity:2}),1),/只有商品礼包/);
+ assert.throws(()=>treasureGiftPack(s,owner,pack({coins:5,quantity:2}),1),/只有宝物赏赐/);
  s.players.find(p=>p.id==='b')!.enabled=false;
  assert.throws(()=>treasureGiftPack(s,owner,pack({coins:5,playerIds:['a','b']}),1),/已停用/);
  const horn=treasureProduct(s,owner,{name:'Fictional horn',description:'',kind:'horn',price:10,stock:3,active:true,hornSpecs:[{hours:1,price:10}]},1);
- assert.throws(()=>treasureGiftPack(s,owner,pack({productId:horn.id}),1),/传音喇叭不能放进礼包/);
+ assert.throws(()=>treasureGiftPack(s,owner,pack({productId:horn.id}),1),/传音玉简不能放进赏赐/);
  assert.equal(s.treasureLedger.length+s.treasureOrders.length,0,'a refused pack changes nothing');
  assert.equal(applyTreasure(s,owner,'treasureGiftPack',pack({coins:3}),2),true,'dispatched with the other shop commands');
  assert.equal(treasureBalance(s,'a'),3);

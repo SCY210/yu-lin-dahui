@@ -13,7 +13,7 @@ function club(){
  s.accounts=[{id:'owner',role:'admin',playerId:'a',email:''},{id:'vice',role:'admin',playerId:'b',email:''},{id:'member',role:'member',playerId:'c',email:''}];
  s.players=s.accounts.map(a=>({id:a.playerId,ownerId:a.id,name:'Fictional '+a.id,initialRating:1000,rating:1000,ratedGames:0,enabled:true,ratingReason:''}));
  appendTreasureLedger(s,{playerId:'c',delta:100,kind:'grant',actor:'owner',at:0,requestId:'setup',reason:'fictional'});
- const p=treasureProduct(s,s.accounts[0],{name:'传音喇叭',description:'',kind:'horn',price:1,stock:10,active:true,hornSpecs:[{hours:24,price:30},{hours:1,price:10}]},1);
+ const p=treasureProduct(s,s.accounts[0],{name:'传音玉简',description:'',kind:'horn',price:1,stock:10,active:true,hornSpecs:[{hours:24,price:30},{hours:1,price:10}]},1);
  return {s,p,owner:s.accounts[0],vice:s.accounts[1],member:s.accounts[2]};
 }
 const buy=(over:Record<string,unknown>={})=>({quantity:1,expectedPrice:30,hornHours:24,hornText:'周六一起打球！',requestId:crypto.randomUUID(),...over});
@@ -22,7 +22,7 @@ test('the owner sets duration options; the cheapest is the listed price and othe
  const {s,p,owner}=club();
  assert.deepEqual(p.hornSpecs,[{hours:1,price:10},{hours:24,price:30}]);assert.equal(p.price,10);
  assert.throws(()=>treasureProduct(s,owner,{name:'x',description:'',kind:'horn',price:5,stock:1,active:true},2),/保留时长/);
- assert.throws(()=>treasureProduct(s,owner,{name:'x',description:'',kind:'physical',price:5,stock:1,active:true,hornSpecs:[{hours:1,price:5}]},2),/只有传音喇叭/);
+ assert.throws(()=>treasureProduct(s,owner,{name:'x',description:'',kind:'physical',price:5,stock:1,active:true,hornSpecs:[{hours:1,price:5}]},2),/只有传音玉简/);
  assert.throws(()=>treasureProduct(s,owner,{name:'x',description:'',kind:'horn',price:5,stock:1,active:true,hornSpecs:[{hours:1,price:5},{hours:1,price:6}]},2));
  const edited=treasureProduct(s,owner,{id:p.id,expectedVersion:p.version,name:p.name,description:'',kind:'digital',price:8,stock:1,active:true},3);
  assert.equal(edited.hornSpecs,undefined,'changing the kind drops the options');assert.equal(s.treasureProducts[0].hornSpecs,undefined);
@@ -45,7 +45,7 @@ test('a repeated request is one purchase; stale prices, unknown options and bad 
  const input={productId:p.id,...buy()};treasureRedeem(s,member,input,1);
  const once=structuredClone(s);treasureRedeem(s,member,input,2);assert.deepEqual(s,once);
  const refused:[Record<string,unknown>,RegExp][]=[
-  [{expectedPrice:10},/409/],[{hornHours:6},/409/],[{hornText:'  '},/喇叭内容/],[{hornText:'x'.repeat(51)},/50/],[{hornText:'第一行\n第二行'},/换行/],
+  [{expectedPrice:10},/409/],[{hornHours:6},/409/],[{hornText:'  '},/玉简内容/],[{hornText:'x'.repeat(51)},/50/],[{hornText:'第一行\n第二行'},/换行/],
   [{quantity:2},/1 个/],[{giftTo:'a'},/对方自己填写/],[{giftTo:'c',hornText:undefined},/不能送给自己/],[{hornHours:undefined},/保留时长/],[{message:'hi'},/只有赠送/],
  ];
  for(const [over,message] of refused){assert.throws(()=>treasureRedeem(s,member,{productId:p.id,...buy(over)},3),message);assert.deepEqual(s,once)}
@@ -55,7 +55,7 @@ test('a repeated request is one purchase; stale prices, unknown options and bad 
 test('ordinary products refuse horn fields',()=>{
  const {s,owner,member}=club();
  const gift=treasureProduct(s,owner,{name:'Fictional item',description:'',kind:'digital',price:5,stock:5,active:true},2);
- assert.throws(()=>treasureRedeem(s,member,{productId:gift.id,quantity:1,expectedPrice:5,hornText:'hi',requestId:crypto.randomUUID()},3),/只有传音喇叭/);
+ assert.throws(()=>treasureRedeem(s,member,{productId:gift.id,quantity:1,expectedPrice:5,hornText:'hi',requestId:crypto.randomUUID()},3),/只有传音玉简/);
 });
 
 test('the owner and administrators can take a broadcast down early; members cannot, and coins stay spent',()=>{

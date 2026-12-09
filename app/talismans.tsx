@@ -20,7 +20,7 @@ export function activeLabel(t:ActiveTalisman){
 function actions(data:ClubData,open:CardContext['open']){
  const shop=data.treasureShop,perQuarter=shop.talismans.perQuarter;
  const buy=(t:Item)=>open('购买灵符','talismanBuy',{kind:t.kind,expectedPrice:t.price},[],v=>({kind:v.kind,expectedPrice:v.expectedPrice}),
-  `购买「${t.name}」1 张，${count(t.price)} 羽币。当前余额 ${count(shop.balance)} 羽币，买后剩余 ${count(shop.balance-t.price)} 羽币。买下后收进储物戒，自己挑时间用。`);
+  `购买「${t.name}」1 张，${count(t.price)} 羽币。囊中现有 ${count(shop.balance)} 羽币，买后剩余 ${count(shop.balance-t.price)} 羽币。买下后收进储物戒，自己挑时间用。`);
  const use=(t:Item)=>open('使用灵符','talismanUse',{kind:t.kind},[],v=>({kind:v.kind}),
   `使用「${t.name}」：${t.effect}只对使用之后才开打的比赛有效，用了不能撤回。这是本季度第 ${t.used+1} / ${perQuarter} 张${t.name}。`);
  return {buy,use};

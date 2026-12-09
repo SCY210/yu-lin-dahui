@@ -18,7 +18,7 @@ await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';expo
 const db=sqliteD1();fixture.env.DB=db.db;
 const api=await import(pathToFileURL(resolve('.test-output/avatar-frames-api.mjs')).href);
 const originalNow=Date.now;Date.now=()=>api.coinEpoch;
-// 盲盒的随机数来自 crypto.getRandomValues：这里固定成 roll（0 落在金档并抽第一款没有的头像框），让结果可预期。
+// 机缘匣的随机数来自 crypto.getRandomValues：这里固定成 roll（0 落在金档并抽第一款没有的灵环），让结果可预期。
 const realRandom=crypto.getRandomValues.bind(crypto);let roll=0;
 crypto.getRandomValues=array=>{if(array instanceof Uint32Array&&array.length===1){array[0]=Math.floor(roll*2**32);return array}return realRandom(array)};
 const rollFor=tier=>{let from=0;for(const o of api.frameDrawOdds){if(o.tier===tier)return (from+o.weight/2)/api.frameDrawTotalWeight;from+=o.weight}};
@@ -50,8 +50,8 @@ try{
  // Other members see the worn frame and the collection, but never the replay keys.
  const view=await (await get('member2')).json(),seen=view.players.find(x=>x.id==='p1');
  assert.equal(seen.avatarFrame,p.avatarFrames[0].id);assert.equal(seen.avatarFrames.length,2);assert.ok(seen.avatarFrames.every(f=>!Object.hasOwn(f,'requestId')));
- assert.equal(view.treasureShop.frameBox.price,price);assert.deepEqual(view.treasureShop.frameBoxes[0],{id:'classic',name:'常驻盲盒',price,size:api.avatarFrames.filter(f=>f.box==='classic'&&!f.upgrade).length});
- // 卖回：正戴着的头像框只入账一次 frameSellPrice 羽币并自动卸下，之后盲盒还能再抽到它。
+ assert.equal(view.treasureShop.frameBox.price,price);assert.deepEqual(view.treasureShop.frameBoxes[0],{id:'classic',name:'天机匣',price,size:api.avatarFrames.filter(f=>f.box==='classic'&&!f.upgrade).length});
+ // 卖回：正戴着的灵环只入账一次 frameSellPrice 羽币并自动卸下，之后机缘匣还能再抽到它。
  const sellPrice=api.frameSellPrice,sold=p.avatarFrames[0].id,kept=p.avatarFrames[1].id,sellId=crypto.randomUUID();
  r=await post('member1','frameSell',{frameId:sold,expectedPrice:sellPrice+1});assert.equal(r.status,409,'A changed sell price needs a new confirmation');
  r=await post('member1','frameSell',{frameId:other,expectedPrice:sellPrice});assert.notEqual(r.status,200,'A frame not owned cannot be sold');
@@ -71,14 +71,14 @@ try{
  stored=await api.load();p=stored.players.find(p=>p.id==='p1');
  assert.equal(p.avatarFrames.length,api.avatarFrames.filter(f=>f.box==='classic'&&!f.upgrade).length);assert.ok(p.avatarFrames.some(f=>f.id===sold),'A sold frame can be drawn again');assert.equal(api.treasureBalance(stored,'p1'),price);
  r=await post('member1','frameDraw',{expectedPrice:price});assert.notEqual(r.status,200,'A full set cannot draw');
- // 宗主调整头像框: only the owner can swap a member's frame; it is worn at once and no coins move.
+ // 宗主调整灵环: only the owner can swap a member's frame; it is worn at once and no coins move.
  const from=p.avatarFrames.find(f=>f.id!=='sea-trident').id,to=api.avatarFrames.find(f=>f.box!=='classic').id;
  r=await post('member1','frameSwap',{playerId:'p1',from,to});assert.notEqual(r.status,200,'A member cannot swap frames');
  r=await post('owner','frameSwap',{playerId:'p1',from,to});assert.equal(r.status,200,await r.clone().text());
  stored=await api.load();p=stored.players.find(p=>p.id==='p1');
  assert.ok(!p.avatarFrames.some(f=>f.id===from)&&p.avatarFrames.some(f=>f.id===to));assert.equal(p.avatarFrame,to);assert.equal(api.treasureBalance(stored,'p1'),price);
  assert.equal(stored.audits.at(-1).action,'frameSwap');
- // 升级头像框：海神三叉戟花 150 羽币（先由宗主补足）换成沧溟神戟并戴上；请求编号取自写入信封，旧版本号也能升级，重发不重复扣费。
+ // 升级灵环：海神三叉戟花 150 羽币（先由宗主补足）换成沧溟神戟并戴上；请求编号取自写入信封，旧版本号也能升级，重发不重复扣费。
  const upId=crypto.randomUUID(),upPrice=api.avatarFrames.find(f=>f.id==='abyss-trident').upgrade.price;
  r=await post('owner','treasureGrant',{playerId:'p1',amount:upPrice,reason:'Fictional grant'});assert.equal(r.status,200,await r.clone().text());
  r=await post('member2','frameUpgrade',{frameId:'sea-trident',expectedPrice:upPrice});assert.notEqual(r.status,200,'Only the owner of the frame can upgrade it');
@@ -88,7 +88,7 @@ try{
  assert.ok(!p.avatarFrames.some(f=>f.id==='sea-trident')&&p.avatarFrames.some(f=>f.id==='abyss-trident'));assert.equal(p.avatarFrame,'abyss-trident');assert.equal(api.treasureBalance(stored,'p1'),price);
  assert.equal(stored.audits.at(-1).action,'frameUpgrade');
  r=await post('member1','frameUpgrade',{frameId:'sea-trident',expectedPrice:upPrice},upId);assert.equal(r.status,200);assert.equal(api.treasureBalance(await api.load(),'p1'),price,'A resent upgrade is not charged twice');
- // 奖池：蓝档开出羽币，另记一条奖励流水；保底计数和抽盒记录只在本人的宝阁视图里，别人看不到。
+ // 奖池：蓝档开出羽币，另记一条奖励流水；天道酬勤计数和抽盒记录只在本人的宝阁视图里，别人看不到。
  roll=rollFor('blue');
  r=await post('member1','frameDraw',{box:'zodiac',expectedPrice:price});assert.equal(r.status,200,await r.clone().text());
  stored=await api.load();assert.equal(api.treasureBalance(stored,'p1'),20,'30 coins a draw, the blue tier pays back 20');assert.deepEqual(stored.treasureLedger.at(-1).kind,'prize');

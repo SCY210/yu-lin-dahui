@@ -11,7 +11,7 @@ export const achievementCatalog=[
  {id:'endless-duel',name:'鏖战八荒',description:'20 平后寸步不让，赢下加分局（如 22:20）。按赢下的局数计。',requirement:'赢 1 局 20 平后的加分局',metric:'deuceWins',target:1,unit:'局',rarity:'进阶'},
  {id:'phoenix-rebirth',name:'浴火涅槃',description:'连败三场之后不坠道心，紧接着的一场便浴火重生、反手取胜。每次涅槃计一次。',requirement:'连输 3 场后紧接着赢 1 场',metric:'comebacks',target:1,unit:'次',rarity:'珍稀'},
  {id:'swift-journey',name:'一日千里',description:'一日之内连斩多阵，修为一日千里。取单个马德里日期内的最多胜场。',requirement:'一天之内赢 4 场',metric:'bestDayWins',target:4,unit:'胜',rarity:'珍稀'},
- {id:'thanks-patronage',name:'多谢惠顾',description:'宝阁盲盒开出「谢谢惠顾」，空手而归，道心不改，下回照抽不误。按累计开出谢谢惠顾的次数计。',requirement:'盲盒开出 1 次谢谢惠顾',metric:'emptyDraws',target:1,unit:'次',rarity:'进阶'},
+ {id:'thanks-patronage',name:'多谢惠顾',description:'宝阁机缘匣开出「空空如也」，空手而归，道心不改，下回照抽不误。按累计开出空空如也的次数计。',requirement:'机缘匣开出 1 次空空如也',metric:'emptyDraws',target:1,unit:'次',rarity:'进阶'},
  {id:'secluded-cultivation',name:'闭关苦修',description:'在场上一拍一拍磨砺道心。累计比赛时长按开始到结束计，单场最多计 90 分钟。',requirement:'累计比赛 3 小时',metric:'courtHours',target:3,unit:'小时',rarity:'进阶'},
 ] as const;
 
@@ -57,7 +57,7 @@ export function achievementGoal(id:AchievementId,target:number){
  if(metric==='comebacks')return '连输 3 场后反胜，累计 '+target+' 次';
  if(metric==='bestDayWins')return '一天之内赢 '+target+' 场';
  if(metric==='courtHours')return '累计比赛 '+target+' 小时';
- if(metric==='emptyDraws')return '盲盒累计开出 '+target+' 次谢谢惠顾';
+ if(metric==='emptyDraws')return '机缘匣累计开出 '+target+' 次空空如也';
  if(metric==='partners')return '与 '+target+' 位不同搭档完成有效比赛';
  if(metric==='opponentsBeaten')return '击败 '+target+' 位不同对手';
  if(metric==='matchDays')return '在 '+target+' 个不同日期完成比赛';

@@ -1,13 +1,13 @@
 /* Shared by the server rules (avatar-frames.ts) and the avatar on the page; no dependencies, so the client stays light. */
-/** 头像框盲盒 come in separate boxes (常驻、圣诞、新年、十二生肖、十二星座). One draw from a box costs that box's price and opens
+/** 机缘匣 come in separate boxes (常驻、圣诞、新年、十二生肖、十二星座). One draw from a box costs that box's price and opens
  * one prize from frameDrawOdds below: a frame from that box the member does not own yet (gold, with a pity count), a 灵符
  * or 羽币. A new frame is worn at once; owned frames can be switched or taken off. A box with no frames yet is not on sale. */
 export const frameBoxes=[
- {id:'classic',name:'常驻盲盒',price:30},
- {id:'xmas',name:'圣诞盲盒',price:30},
- {id:'newyear',name:'新年盲盒',price:30},
- {id:'zodiac',name:'十二生肖盲盒',price:30},
- {id:'star',name:'十二星座盲盒',price:30},
+ {id:'classic',name:'天机匣',price:30},
+ {id:'xmas',name:'瑞雪匣',price:30},
+ {id:'newyear',name:'新岁匣',price:30},
+ {id:'zodiac',name:'灵兽匣',price:30},
+ {id:'star',name:'星宿匣',price:30},
 ] as const;
 export type FrameBoxId=typeof frameBoxes[number]['id'];
 export const avatarFrames=[
@@ -47,14 +47,14 @@ export const avatarFrames=[
  {id:'star-capricorn',box:'star',name:'摩羯座',note:'羊角镇山岩，鱼尾破海浪，山海一线贯通。'},
  {id:'star-aquarius',box:'star',name:'水瓶座',note:'倾瓶泻星河，流水绕身成环，星光水珠四溅。'},
  {id:'star-pisces',box:'star',name:'双鱼座',note:'青鱼与珊瑚鱼首尾相接环游成框，气泡升腾。'},
- // 升级款不进盲盒：只能由 upgrade.from 那一款花 upgrade.price 羽币升级得到，升级后原款换成升级款（frameUpgrade）。
+ // 升级款不进机缘匣：只能由 upgrade.from 那一款花 upgrade.price 羽币升级得到，升级后原款换成升级款（frameUpgrade）。
  {id:'abyss-trident',box:'classic',name:'沧溟神戟',note:'海神三叉戟的升级版：鎏金荆棘环托起沧溟之门，三叉神戟电光跳动，三层蓝焰巨翼扇动。',upgrade:{from:'sea-trident',price:150},look:'classic'},
 ] as const satisfies readonly {id:string;box:FrameBoxId;name:string;note:string;upgrade?:{from:string;price:number};look?:'classic'}[];
 export type AvatarFrameId=typeof avatarFrames[number]['id'];
 export type AvatarFrame=typeof avatarFrames[number];
-/** 盲盒奖池（docs/TREASURE_SHOP.md）：每抽一次按权重（合计 1000）开出一档奖励。金档是头像框，只出这个盲盒里自己还没有的款；
- * 紫档是一张灵符，直接收进储物戒；蓝、绿、白档是羽币，按盒价的固定比例返还（取整到 5，至少 5）；「谢谢惠顾」什么也不出。2026-12-09 群主调整：每抽 30 羽币，头像框 5%，谢谢惠顾 30%。同一个盲盒连续
- * frameDrawPity-1 次没出头像框时，下一抽必出头像框（保底），出了头像框就重新计数。 */
+/** 机缘匣奖池（docs/TREASURE_SHOP.md）：每启匣一次按权重（合计 1000）开出一档奖励。金档是灵环，只出这个机缘匣里自己还没有的款；
+ * 紫档是一张灵符，直接收进储物戒；蓝、绿、白档是羽币，按盒价的固定比例返还（取整到 5，至少 5）；「空空如也」什么也不出。2026-12-09 群主调整：每抽 30 羽币，灵环 5%，空空如也 30%。同一个机缘匣连续
+ * frameDrawPity-1 次没出灵环时，下一抽必出灵环（天道酬勤），出了灵环就重新计数。 */
 export const frameDrawPity=10;
 export type FramePrizeTier='gold'|'purple'|'blue'|'green'|'white'|'none';
 export const framePrizeTiers:{tier:FramePrizeTier;name:string}[]=[{tier:'gold',name:'金'},{tier:'purple',name:'紫'},{tier:'blue',name:'蓝'},{tier:'green',name:'绿'},{tier:'white',name:'白'},{tier:'none',name:'空'}];
@@ -81,7 +81,7 @@ export const frameBoxPrice=frameBoxes[0].price;
 export const frameSellPrice=50;
 const frameIds=avatarFrames.map(f=>f.id) as [AvatarFrameId,...AvatarFrameId[]];
 export function isAvatarFrame(id:unknown):id is AvatarFrameId{return typeof id==='string'&&(frameIds as string[]).includes(id)}
-export function frameName(id:string){return avatarFrames.find(f=>f.id===id)?.name??'头像框'}
+export function frameName(id:string){return avatarFrames.find(f=>f.id===id)?.name??'灵环'}
 /** The frames a box can draw; an upgrade-only frame (with `upgrade`) is never in a box. */
 export function framesInBox(box:FrameBoxId):AvatarFrame[]{return avatarFrames.filter(f=>f.box===box&&!('upgrade' in f))}
 /** The upgrade offered for a frame, if any: the frame it becomes, its name and the 羽币 it costs. */

@@ -100,7 +100,7 @@ test('members buy talismans with coins, use one at a time and at most the quarte
  updateTalismanSettings(s,s.accounts[0],{prices:{double:200,shield:60,streak:120,proxy:100},perQuarter:2},t0);
  talismanBuy(s,member,{kind:'double',expectedPrice:200,requestId:crypto.randomUUID()},t0);
  assert.throws(()=>talismanUse(s,member,{kind:'double'},t0+5*hour),/已用满 2 张/);
- const poor=coinFixture();assert.throws(()=>talismanBuy(poor,poor.accounts[1],{kind:'shield',expectedPrice:60,requestId:crypto.randomUUID()},t0),/余额不足/);
+ const poor=coinFixture();assert.throws(()=>talismanBuy(poor,poor.accounts[1],{kind:'shield',expectedPrice:60,requestId:crypto.randomUUID()},t0),/囊中羽币不足/);
  const off=coinFixture();off.players[1].enabled=false;assert.throws(()=>talismanBuy(off,off.accounts[1],{kind:'shield',expectedPrice:60,requestId:crypto.randomUUID()},t0),/正式球友/);
 });
 

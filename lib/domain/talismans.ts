@@ -98,7 +98,7 @@ export function talismanBuy(s:State,a:Account,input:unknown,now:number){
  const prior=s.treasureLedger.find(r=>r.actor===a.id&&r.requestId===c.requestId);
  if(prior){if(prior.playerId!==p.id||prior.kind!=='redeem'||prior.reason!==`灵符：${name}`)fail('此请求编号已经用于其他操作');return p.talismans?.find(t=>t.requestId===c.requestId)}
  if(c.expectedPrice!==cost)fail('409: 灵符价格已更新，请刷新后重新确认');
- if(treasureBalance(s,p.id)<cost)fail('羽币余额不足');
+ if(treasureBalance(s,p.id)<cost)fail('囊中羽币不足');
  appendTreasureLedger(s,{playerId:p.id,delta:-cost,kind:'redeem',reason:`灵符：${name}`,actor:a.id,at:now,requestId:c.requestId});
  const record:TalismanRecord={id:crypto.randomUUID(),kind:c.kind,at:now,requestId:c.requestId};
  p.talismans=[...(p.talismans??[]),record];

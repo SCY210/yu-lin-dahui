@@ -18,7 +18,7 @@ const BondCard=lazy(()=>import('./bond-card'));
 import {tensionRange,tensionLabel} from '../lib/domain/tension';
 import {genderOptions,genderLabels,needsGender,needsPhone,type ProfileGender} from '../lib/player-profile-options';
 
-/** Form value for 调整头像框「不换下，只添加」; sent to the server as from ''. */
+/** Form value for 调整灵环「不换下，只添加」; sent to the server as from ''. */
 const addOnly = 'add-only';
 const defaults = {gender:'undisclosed',years:0, hand:'right', preference:'doubles', style:'', motto:'', equipment:'', racket:'', strings:''};
 const hands:Record<string,string> = {right:'右手', left:'左手', both:'双手'};
@@ -38,13 +38,13 @@ export default function PlayerProfile({p, stats, ctx}:any) {
   const isOwn = p.id === ctx.data.me.playerId;
   const canEdit = isOwn || (ctx.admin && (!p.protectedOwner || ctx.data.me.isOwner));
   const genderOnly=p.profileEditMode==='gender-only';
-  // 宗主调整头像框: swap one of the member's frames for another (or add one) and put it on. No coins move (frameSwap).
+  // 宗主调整灵环: swap one of the member's frames for another (or add one) and put it on. No coins move (frameSwap).
   // 「不换下，只添加」needs a non-empty option value: the form's required select treats '' as unanswered and blocks saving.
   const ownedFrames:string[]=(p.avatarFrames??[]).map((f:{id:string})=>f.id).filter(isAvatarFrame);
-  const swapFrame=()=>{const from=wornFrame(p)??ownedFrames[0]??addOnly;ctx.open('调整头像框','frameSwap',{playerId:p.id,from,to:avatarFrames.find(f=>f.id!==from&&!ownedFrames.includes(f.id))?.id??avatarFrames[0].id},[
+  const swapFrame=()=>{const from=wornFrame(p)??ownedFrames[0]??addOnly;ctx.open('调整灵环','frameSwap',{playerId:p.id,from,to:avatarFrames.find(f=>f.id!==from&&!ownedFrames.includes(f.id))?.id??avatarFrames[0].id},[
     choice('from','换下',[[addOnly,'不换下，只添加'],...ownedFrames.map(id=>[id,frameName(id)+(id===wornFrame(p)?'（佩戴中）':'')])]),
     choice('to','换成',avatarFrames.map(f=>[f.id,f.name+' · '+(frameBoxes.find(b=>b.id===f.box)?.name??'')+(ownedFrames.includes(f.id)?'（已有）':'')]))],
-   (v:Record<string,unknown>)=>({playerId:p.id,from:!v.from||v.from===addOnly?'':v.from,to:v.to}),`把${p.name}的头像框换成另一款并为其戴上，不扣也不退羽币，会记入宗门事务记录。`)};
+   (v:Record<string,unknown>)=>({playerId:p.id,from:!v.from||v.from===addOnly?'':v.from,to:v.to}),`把${p.name}的灵环换成另一款并为其戴上，不扣也不退羽币，会记入宗门事务记录。`)};
   const rules = ctx.data.settings.rules;
   const state = stats ?? {};
   const range=tensionRange(p.profile);
@@ -80,7 +80,7 @@ export default function PlayerProfile({p, stats, ctx}:any) {
       {canEdit && <div className="pp-header-actions"><Deferred><AvatarEditor ctx={ctx} playerId={p.id} className="pp-edit"/></Deferred>
         <button type="button" className="pp-edit" onClick={edit}><Pencil size={16} aria-hidden="true"/>{genderOnly?'修改性别':'编辑档案'}</button>
         {ctx.admin && canEdit && !genderOnly && <button type="button" className="pp-rename" onClick={()=>ctx.open('修改球友姓名', 'profile', {playerId:p.id, name:p.name}, [text('name', '球友姓名')])}>修改姓名</button>}
-        {ctx.data.me.isOwner && !p.guestEventId && !p.guestFriendId && <button type="button" className="pp-rename" onClick={swapFrame}>调整头像框</button>}
+        {ctx.data.me.isOwner && !p.guestEventId && !p.guestFriendId && <button type="button" className="pp-rename" onClick={swapFrame}>调整灵环</button>}
       </div>}
     </header>
 

@@ -12,10 +12,10 @@ export {treasureBalance} from './treasure-ledger';
 import {fail,type Account,type State,type TreasureLedger,type TreasureOrder,type TreasureProduct} from './types';
 
 const identifier=z.string().min(1).max(100),amount=z.number().int().min(0).max(1000000);
-export const treasureProductInput=z.object({id:identifier.optional(),name:z.string().trim().min(1).max(80),description:z.string().trim().max(1000),price:amount.min(1),stock:amount,kind:z.enum(['physical','digital','gift','horn']),active:z.boolean(),hornSpecs:hornSpecsInput.optional(),expectedVersion:z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional()}).strict().superRefine((c,ctx)=>{if(c.kind==='horn'&&!c.hornSpecs)ctx.addIssue({code:z.ZodIssueCode.custom,path:['hornSpecs'],message:'传音喇叭需要设置保留时长和价格'});if(c.kind!=='horn'&&c.hornSpecs)ctx.addIssue({code:z.ZodIssueCode.custom,path:['hornSpecs'],message:'只有传音喇叭可以设置保留时长规格'});if(c.id&&c.expectedVersion===undefined)ctx.addIssue({code:z.ZodIssueCode.custom,path:['expectedVersion'],message:'编辑商品需要原始版本，请重新打开编辑窗口'});if(!c.id&&c.expectedVersion!==undefined)ctx.addIssue({code:z.ZodIssueCode.custom,path:['expectedVersion'],message:'新增商品不需要原始版本'})});
+export const treasureProductInput=z.object({id:identifier.optional(),name:z.string().trim().min(1).max(80),description:z.string().trim().max(1000),price:amount.min(1),stock:amount,kind:z.enum(['physical','digital','gift','horn']),active:z.boolean(),hornSpecs:hornSpecsInput.optional(),expectedVersion:z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional()}).strict().superRefine((c,ctx)=>{if(c.kind==='horn'&&!c.hornSpecs)ctx.addIssue({code:z.ZodIssueCode.custom,path:['hornSpecs'],message:'传音玉简需要设置保留时长和价格'});if(c.kind!=='horn'&&c.hornSpecs)ctx.addIssue({code:z.ZodIssueCode.custom,path:['hornSpecs'],message:'只有传音玉简可以设置保留时长规格'});if(c.id&&c.expectedVersion===undefined)ctx.addIssue({code:z.ZodIssueCode.custom,path:['expectedVersion'],message:'编辑宝物需要原始版本，请重新打开编辑窗口'});if(!c.id&&c.expectedVersion!==undefined)ctx.addIssue({code:z.ZodIssueCode.custom,path:['expectedVersion'],message:'新增宝物不需要原始版本'})});
 export const treasureGrantInput=z.object({playerId:identifier,amount:z.number().int().min(-1000000).max(1000000).refine(n=>n!==0,'调整数量不能为零'),reason:z.string().trim().min(1).max(300),requestId:z.string().uuid()}).strict();
 /** `giftTo` redeems the product as a gift for another member (lib/domain/bonds.ts). */
-export const treasureRedeemInput=z.object({productId:identifier,quantity:z.number().int().min(1).max(99).default(1),expectedPrice:amount.min(1),giftTo:identifier.optional(),expectedAffinity:z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),message:giftMessageInput.optional(),/** 传音喇叭 only: the chosen duration and the banner text. */hornHours:z.number().int().min(1).max(100000).optional(),hornText:hornTextInput.optional(),requestId:z.string().uuid()}).strict();
+export const treasureRedeemInput=z.object({productId:identifier,quantity:z.number().int().min(1).max(99).default(1),expectedPrice:amount.min(1),giftTo:identifier.optional(),expectedAffinity:z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),message:giftMessageInput.optional(),/** 传音玉简 only: the chosen duration and the banner text. */hornHours:z.number().int().min(1).max(100000).optional(),hornText:hornTextInput.optional(),requestId:z.string().uuid()}).strict();
 export const treasureOrderInput=z.object({id:identifier,status:z.enum(['fulfilled','cancelled'])}).strict();
 /** Coins for attending attendanceStreakLength points matches in a row; 0 turns the reward off. */
 export const treasureStreakRewardInput=z.object({coins:z.number().int().min(0).max(1000)}).strict();
@@ -26,18 +26,18 @@ function owner(s:State,a:Account){if(!isClubOwner(s,a))fail('403: 只有宗主�
 function member(s:State,playerId:string){const p=s.players.find(p=>p.id===playerId);if(!p?.enabled||isGuest(s,playerId)||!s.accounts.some(a=>a.playerId===playerId))fail('请选择已启用的正式球友');return p}
 function addLedger(s:State,row:Omit<TreasureLedger,'id'|'balance'|'sequence'>){return appendTreasureLedger(s,row)}
 function audit(s:State,a:Account,action:string,reason:string,now:number,changes:unknown){s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action,reason,changes})}
-function nextProductVersion(version:number|undefined){const next=(version??0)+1;if(!Number.isSafeInteger(next)||next<1)fail('商品版本异常，请联系宗主');return next}
+function nextProductVersion(version:number|undefined){const next=(version??0)+1;if(!Number.isSafeInteger(next)||next<1)fail('宝物版本异常，请联系宗主');return next}
 
 export function treasureProduct(s:State,a:Account,input:unknown,now:number){
  owner(s,a);const c=treasureProductInput.parse(input),existing=c.id?s.treasureProducts.find(p=>p.id===c.id):undefined;
- if(c.id&&!existing)fail('商品不存在');
+ if(c.id&&!existing)fail('宝物不存在');
  const {expectedVersion,...fields}=c;
- if(existing&&expectedVersion!==(existing.version??0))fail('409: 商品或库存已更新，请关闭并重新打开编辑窗口');
+ if(existing&&expectedVersion!==(existing.version??0))fail('409: 宝物或库存已更新，请关闭并重新打开编辑窗口');
  const {hornSpecs,...plain}=fields,horn=c.kind==='horn'&&hornSpecs?{hornSpecs:sortHornSpecs(hornSpecs),price:hornStartingPrice(hornSpecs)}:{};
  const p={...plain,...horn,id:existing?.id??crypto.randomUUID(),created:existing?.created??now,updated:now,version:nextProductVersion(existing?.version)};
- // Changing a 传音喇叭 into another kind drops its duration options.
+ // Changing a 传音玉简 into another kind drops its duration options.
  if(existing){if(c.kind!=='horn')delete existing.hornSpecs;Object.assign(existing,p)}else s.treasureProducts.push(p);
- audit(s,a,'treasureProduct','更新宝阁商品',now,{productId:p.id});return p;
+ audit(s,a,'treasureProduct','更新宝阁宝物',now,{productId:p.id});return p;
 }
 export function treasureGrant(s:State,a:Account,input:unknown,now:number){
  owner(s,a);const c=treasureGrantInput.parse(input),prior=s.treasureLedger.find(r=>r.actor===a.id&&r.requestId===c.requestId);
@@ -51,54 +51,54 @@ export function treasureRedeem(s:State,a:Account,input:unknown,now:number){
  if(prior){if(prior.productId!==c.productId||prior.quantity!==c.quantity||prior.giftTo!==c.giftTo||(prior.message??'')!==(c.message??'')||prior.hornHours!==c.hornHours||prior.hornText!==c.hornText)fail('此请求编号已经用于其他操作');return prior}
  if(s.treasureLedger.some(r=>r.actor===a.id&&r.requestId===c.requestId))fail('此请求编号已经用于其他操作');
  const gift=c.giftTo?giftParties(s,a,c.giftTo):undefined,note=c.message?{message:c.message}:{};
- const p=s.treasureProducts.find(p=>p.id===c.productId);if(!p?.active)fail('商品已下架或不存在');
+ const p=s.treasureProducts.find(p=>p.id===c.productId);if(!p?.active)fail('宝物已下架或不存在');
  if(p.kind==='horn')return redeemHorn(s,a,p,c,now,gift);
- if(c.hornHours!==undefined||c.hornText!==undefined)fail('只有传音喇叭可以填写喇叭内容');
- if(p.price!==c.expectedPrice)fail('409: 商品价格已更新，请刷新后重新确认');if(p.stock<c.quantity)fail('库存不足，请调整兑换数量');
+ if(c.hornHours!==undefined||c.hornText!==undefined)fail('只有传音玉简可以填写玉简内容');
+ if(p.price!==c.expectedPrice)fail('409: 宝物价格已更新，请刷新后重新确认');if(p.stock<c.quantity)fail('库存不足，请调整兑换数量');
  if(p.kind==='gift'&&!gift)fail('请选择接收礼物的球友');
  const giftAffinity=productGiftPoints(p,c.quantity);
  if(gift&&(p.kind==='gift'||c.expectedAffinity!==undefined)&&c.expectedAffinity!==giftAffinity)fail('409: 礼物缘值已更新，请刷新后重新确认');
- const total=p.price*c.quantity;if(!Number.isSafeInteger(total)||treasureBalance(s,a.playerId)<total)fail('羽币余额不足');
+ const total=p.price*c.quantity;if(!Number.isSafeInteger(total)||treasureBalance(s,a.playerId)<total)fail('囊中羽币不足');
  const version=nextProductVersion(p.version);
  const order:TreasureOrder={id:crypto.randomUUID(),playerId:a.playerId,accountId:a.id,productId:p.id,productName:p.name,kind:p.kind,price:p.price,quantity:c.quantity,total,status:p.kind==='gift'?'fulfilled' as const:'pending' as const,created:now,updated:now,requestId:c.requestId,...(gift?{giftTo:gift.to.id,giftAffinity,...note}:{})};
  addLedger(s,{playerId:a.playerId,delta:-total,kind:'redeem',reason:gift?`赠送 ${gift.to.name}：${p.name} × ${c.quantity}`:`兑换：${p.name} × ${c.quantity}`,actor:a.id,at:now,requestId:c.requestId,orderId:order.id,...(gift?{giftTo:gift.to.id,giftValue:total,giftAffinity,...note}:{})});
  // The receiver's row moves no coins; it carries the gift for their bond and their gift notice.
  if(gift)addLedger(s,{playerId:gift.to.id,delta:0,kind:'gift_received',reason:`${gift.from.name} 送你：${p.name} × ${c.quantity}`,actor:a.id,at:now,requestId:'gift:'+c.requestId,orderId:order.id,giftFrom:gift.from.id,giftValue:total,giftAffinity,giftItem:`${p.name} × ${c.quantity}`,...note});
  p.stock-=c.quantity;p.updated=now;p.version=version;s.treasureOrders.push(order);
- audit(s,a,'treasureRedeem','兑换宝阁商品',now,{playerId:a.playerId,orderId:order.id});return order;
+ audit(s,a,'treasureRedeem','兑换宝阁宝物',now,{playerId:a.playerId,orderId:order.id});return order;
 }
-/** A 传音喇叭 bought for oneself goes on the banner at once, for the bought duration. Given to another member, it waits
+/** A 传音玉简 bought for oneself goes on the banner at once, for the bought duration. Given to another member, it waits
  * unused in their 储物戒 until they write their own text (`treasureHornUse`). Never more than one at a time. */
 function redeemHorn(s:State,a:Account,p:TreasureProduct,c:z.infer<typeof treasureRedeemInput>,now:number,gift?:ReturnType<typeof giftParties>){
  if(!gift&&(c.message!==undefined||c.expectedAffinity!==undefined))fail('只有赠送时可以填写留言');
- if(c.quantity!==1)fail('传音喇叭每次只能兑换 1 个');
- if(c.hornHours===undefined)fail('请选择喇叭保留时长');
- if(gift&&c.hornText!==undefined)fail('送出的传音喇叭由对方自己填写内容');
- if(!gift&&c.hornText===undefined)fail('请选择喇叭保留时长并填写喇叭内容');
- const spec=p.hornSpecs?.find(spec=>spec.hours===c.hornHours);if(!spec)fail('409: 喇叭规格已更新，请刷新后重新选择');
- if(spec.price!==c.expectedPrice)fail('409: 喇叭价格已更新，请刷新后重新确认');if(p.stock<1)fail('库存不足，请调整兑换数量');
+ if(c.quantity!==1)fail('传音玉简每次只能兑换 1 个');
+ if(c.hornHours===undefined)fail('请选择玉简保留时长');
+ if(gift&&c.hornText!==undefined)fail('送出的传音玉简由对方自己填写内容');
+ if(!gift&&c.hornText===undefined)fail('请选择玉简保留时长并填写玉简内容');
+ const spec=p.hornSpecs?.find(spec=>spec.hours===c.hornHours);if(!spec)fail('409: 玉简规格已更新，请刷新后重新选择');
+ if(spec.price!==c.expectedPrice)fail('409: 玉简价格已更新，请刷新后重新确认');if(p.stock<1)fail('库存不足，请调整兑换数量');
  const giftAffinity=productGiftPoints({kind:'horn',price:spec.price});
  if(gift&&c.expectedAffinity!==undefined&&c.expectedAffinity!==giftAffinity)fail('409: 礼物缘值已更新，请刷新后重新确认');
- const total=spec.price;if(treasureBalance(s,a.playerId)<total)fail('羽币余额不足');
+ const total=spec.price;if(treasureBalance(s,a.playerId)<total)fail('囊中羽币不足');
  const version=nextProductVersion(p.version),label=hornDuration(spec.hours),note=c.message?{message:c.message}:{};
  const order:TreasureOrder={id:crypto.randomUUID(),playerId:a.playerId,accountId:a.id,productId:p.id,productName:p.name,kind:'horn',price:spec.price,quantity:1,total,status:'fulfilled',created:now,updated:now,requestId:c.requestId,hornHours:spec.hours,
   ...(gift?{giftTo:gift.to.id,giftAffinity,...note}:{hornText:c.hornText,hornEnd:hornEnd(now,spec.hours)})};
- addLedger(s,{playerId:a.playerId,delta:-total,kind:'redeem',reason:gift?`赠送 ${gift.to.name}：${p.name} · ${label}`:`传音喇叭：${p.name} · ${label}`,actor:a.id,at:now,requestId:c.requestId,orderId:order.id,...(gift?{giftTo:gift.to.id,giftValue:total,giftAffinity,...note}:{})});
+ addLedger(s,{playerId:a.playerId,delta:-total,kind:'redeem',reason:gift?`赠送 ${gift.to.name}：${p.name} · ${label}`:`传音玉简：${p.name} · ${label}`,actor:a.id,at:now,requestId:c.requestId,orderId:order.id,...(gift?{giftTo:gift.to.id,giftValue:total,giftAffinity,...note}:{})});
  if(gift)addLedger(s,{playerId:gift.to.id,delta:0,kind:'gift_received',reason:`${gift.from.name} 送你：${p.name} · ${label}`,actor:a.id,at:now,requestId:'gift:'+c.requestId,orderId:order.id,giftFrom:gift.from.id,giftValue:total,giftAffinity,giftItem:`${p.name} · ${label}`,...note});
  p.stock-=1;p.updated=now;p.version=version;s.treasureOrders.push(order);
- audit(s,a,'treasureRedeem',gift?'赠送传音喇叭':'兑换传音喇叭',now,{playerId:a.playerId,orderId:order.id,hours:spec.hours,...(gift?{giftTo:gift.to.id}:{})});return order;
+ audit(s,a,'treasureRedeem',gift?'赠送传音玉简':'兑换传音玉简',now,{playerId:a.playerId,orderId:order.id,hours:spec.hours,...(gift?{giftTo:gift.to.id}:{})});return order;
 }
 export function treasureOrder(s:State,a:Account,input:unknown,now:number){
  owner(s,a);const c=treasureOrderInput.parse(input),o=s.treasureOrders.find(o=>o.id===c.id);if(!o)fail('兑换记录不存在');
  if(o.status===c.status)return o;if(o.status!=='pending')fail('已处理的兑换不能再次变更');
  if(c.status==='cancelled'){
-  const p=s.treasureProducts.find(p=>p.id===o.productId);if(!p)fail('商品记录不存在，无法退回库存');
+  const p=s.treasureProducts.find(p=>p.id===o.productId);if(!p)fail('宝物记录不存在，无法退回库存');
   if(!Number.isSafeInteger(p.stock+o.quantity))fail('库存数量异常');
   const version=nextProductVersion(p.version);
-  // A free 宗门礼包 order returns its stock and no coins.
+  // A free 宗门赏赐 order returns its stock and no coins.
   if(o.total)addLedger(s,{playerId:o.playerId,delta:o.total,kind:'refund',reason:`取消兑换：${o.productName} × ${o.quantity}`,actor:a.id,at:now,requestId:`refund:${o.id}`,orderId:o.id});p.stock+=o.quantity;p.updated=now;p.version=version;
  }
- o.status=c.status;o.updated=now;o.handledBy=a.id;audit(s,a,'treasureOrder',c.status==='fulfilled'?'已发放宝阁礼品':o.total?'取消兑换并退回羽币':'取消礼包礼品并恢复库存',now,{playerId:o.playerId,orderId:o.id});return o;
+ o.status=c.status;o.updated=now;o.handledBy=a.id;audit(s,a,'treasureOrder',c.status==='fulfilled'?'已发放宝阁礼品':o.total?'取消兑换并退回羽币':'取消赏赐礼品并恢复库存',now,{playerId:o.playerId,orderId:o.id});return o;
 }
 /** The owner and administrators set the attendance-streak reward. Runs already awarded keep their amount. */
 export function treasureStreakReward(s:State,a:Account,input:unknown,now:number){
@@ -126,7 +126,7 @@ export function treasureShopView(s:State,a:Account){
  const ledger=s.treasureLedger.filter(r=>r.playerId===a.playerId).map(r=>({id:r.id,playerId:r.playerId,delta:r.delta,balance:r.balance,kind:r.kind,reason:r.reason,at:r.at,orderId:r.orderId}));
  const orders=s.treasureOrders.filter(o=>isOwner||o.playerId===a.playerId).map(o=>({id:o.id,playerId:o.playerId,productId:o.productId,productName:o.productName,kind:o.kind,price:o.price,quantity:o.quantity,total:o.total,status:o.status,created:o.created,updated:o.updated,...(o.giftTo?{giftTo:o.giftTo}:{}),...(o.packTitle?{packTitle:o.packTitle}:{}),...(o.message?{message:o.message}:{}),...(o.kind==='horn'?{hornText:o.hornText,hornHours:o.hornHours,hornEnd:o.hornEnd,...(o.hornRemovedAt!==undefined?{hornRemovedAt:o.hornRemovedAt}:{})}:{})}));
  const ring=storageRing(s,a.playerId);
- // 盲盒保底计数和最近的抽盒结果只给本人看（公开的球友列表里去掉了这两项）。
+ // 机缘匣天道酬勤计数和最近的抽盒结果只给本人看（公开的球友列表里去掉了这两项）。
  const me=s.players.find(p=>p.id===a.playerId);
  const policy=s.settings.automaticCoins,rewardPolicy=policy?{version:policy.version,activatedAt:policy.activatedAt}:null;
  const streakReward={coins:attendanceStreakCoins(s),length:attendanceStreakLength,canEdit:isClubOwner(s,a)||a.role==='admin'};

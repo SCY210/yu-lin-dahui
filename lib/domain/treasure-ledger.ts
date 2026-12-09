@@ -21,7 +21,7 @@ export function appendTreasureLedger(s:State,row:Omit<TreasureLedger,'id'|'balan
  const ledger=s.treasureLedger.filter(entry=>entry.playerId===row.playerId);
  const sequence=ledger.reduce((latest,entry)=>Math.max(latest,entry.sequence??0),0)+1;
  const balance=safeSum([treasureBalance(s,row.playerId),row.delta]);
- if(!Number.isSafeInteger(sequence)||balance<0)fail('羽币余额不足或账本异常');
+ if(!Number.isSafeInteger(sequence)||balance<0)fail('囊中羽币不足或账本异常');
  const next={...row,id:crypto.randomUUID(),balance,sequence};s.treasureLedger.push(next);return next;
 }
 
@@ -45,7 +45,7 @@ export function automaticRewardPool(s:State,playerId:string){
    const spending=-row.delta;
    if(row.kind==='redeem'){const used=Math.min(automatic,spending);automatic-=used;protectedCoins-=spending-used}
    else{const used=Math.min(protectedCoins,spending);protectedCoins-=used;automatic-=spending-used}
-   if(automatic<0||protectedCoins<0)fail('羽币余额不足或账本异常');
+   if(automatic<0||protectedCoins<0)fail('囊中羽币不足或账本异常');
   }
  }
  if(safeSum([automatic,protectedCoins])!==treasureBalance(s,playerId))fail('羽币账本异常，请联系宗主');

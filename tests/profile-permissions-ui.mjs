@@ -20,7 +20,7 @@ let ui;
 try{
  await act(async()=>{ui=renderer.create(React.createElement(PlayerProfile,{p:player,ctx}));});
  const buttons=()=>ui.root.findAllByType('button');
- assert.ok(!buttons().some(button=>/更换头像|修改姓名|编辑档案|调整头像框/.test(text(button))));
+ assert.ok(!buttons().some(button=>/更换头像|修改姓名|编辑档案|调整灵环/.test(text(button))));
  const edit=buttons().find(button=>text(button)==='修改性别');assert.ok(edit);
  await act(()=>edit.props.onClick());assert.equal(calls[0][1],'profileGender');assert.deepEqual(calls[0][2],{playerId:player.id,gender:'undisclosed'});assert.deepEqual(calls[0][3].map(field=>field.key),['gender']);
  const equipment=ui.root.findAllByType('details').find(details=>text(details.findAllByType('summary')[0])==='战拍与装备');
@@ -32,8 +32,8 @@ try{
  const ownerPlayer={...player,profileEditMode:'full',avatarFrames:[{id:'xmas-a'}],avatarFrame:'xmas-a'},ownerContext={...ctx,admin:true,data:{...ctx.data,me:{id:'verified-owner',playerId:'owner-player',role:'admin',isOwner:true},players:[ownerPlayer],photos:ctx.data.photos.map(photo=>({...photo,canDelete:true}))}};
  await act(async()=>{ui=renderer.create(React.createElement(PlayerProfile,{p:ownerPlayer,ctx:ownerContext}));});
  assert.ok(buttons().some(button=>text(button)==='更换头像'));assert.ok(buttons().some(button=>text(button)==='修改姓名'));
- // 宗主调整头像框: the worn frame is offered first, the payload stays strict and the dialog says no coins move.
- await act(()=>buttons().find(button=>text(button)==='调整头像框').props.onClick());
+ // 宗主调整灵环: the worn frame is offered first, the payload stays strict and the dialog says no coins move.
+ await act(()=>buttons().find(button=>text(button)==='调整灵环').props.onClick());
  assert.equal(calls[0][1],'frameSwap');assert.equal(calls[0][2].from,'xmas-a');assert.notEqual(calls[0][2].to,'xmas-a');
  assert.deepEqual(calls[0][3].map(field=>field.key),['from','to']);assert.equal(calls[0][3][1].options.length,37);
  // 「不换下，只添加」must not use '': the required select would treat it as unanswered and refuse to save.
@@ -44,7 +44,7 @@ try{
  // A member without any frame: the dialog opens on 「不换下，只添加」 and the payload adds the frame.
  const bare={...ownerPlayer,avatarFrames:[],avatarFrame:undefined};
  await act(async()=>{ui=renderer.create(React.createElement(PlayerProfile,{p:bare,ctx:{...ownerContext,data:{...ownerContext.data,players:[bare]}}}));});
- await act(()=>buttons().find(button=>text(button)==='调整头像框').props.onClick());
+ await act(()=>buttons().find(button=>text(button)==='调整灵环').props.onClick());
  assert.equal(calls[0][2].from,'add-only');assert.deepEqual(calls[0][3][0].options,[['add-only','不换下，只添加']]);
  assert.deepEqual(calls[0][4](calls[0][2]),{playerId:player.id,from:'',to:calls[0][2].to});calls.length=0;
  await act(()=>ui.unmount());

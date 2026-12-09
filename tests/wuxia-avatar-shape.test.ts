@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readdirSync,readFileSync} from 'node:fs';
 
-// 水墨江湖里头像是方角，戴头像框的头像外壳也是方的；某处单独把头像写成圆形而主题没跟上，
+// 水墨江湖里头像是方角，戴灵环的头像外壳也是方的；某处单独把头像写成圆形而主题没跟上，
 // 同一列表里就会方圆混杂（例如对局列表里没戴框的人是圆的）。
 test('水墨江湖下，单独写成圆形的头像都有方角覆盖',()=>{
  const css=readdirSync('app').filter(f=>f.endsWith('.css')).map(f=>readFileSync('app/'+f,'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g,'');

@@ -111,7 +111,7 @@ function StormArt({tier}:{tier:number}){
  </>;
 }
 
-/** Every avatar shows the member's worn 头像框 (lib/domain/avatar-frames.ts). `frame` picks how: 'still' (the default)
+/** Every avatar shows the member's worn 灵环 (lib/domain/avatar-frames.ts). `frame` picks how: 'still' (the default)
  * draws it without animation, for lists, match cards and rosters where many avatars share the screen; true animates it,
  * for the large spots (my page, the profile, the podium); false leaves it off. A winning or losing streak sign shows
  * together with the frame: the framed avatar takes the photo's place inside the sign, so the sign's motif and seal stay

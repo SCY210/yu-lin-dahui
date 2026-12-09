@@ -47,7 +47,7 @@ try{
  for(const [tier,name] of [['',"al-seal-droop"],["\\[data-tier='2'\\]","al-seal-sway"],["\\[data-tier='3'\\]","al-seal-crackle"]])assert.match(css,new RegExp('\\[data-mood=loss\\]'+tier+' \\.avatar-fire-seal>\\.af-seal-word\\{[^}]*animation:'+name+' [^;}]*infinite'),name);
  assert.match(css,/@keyframes al-seal-struck\{0%,68%/,'the tribulation seal flares in step with the strike (al-strike, 3.8s)');
  assert.match(css,/prefers-reduced-motion:reduce\)\{\.avatar-fire-shell\[data-mood=loss\] \.avatar-fire-seal::after,\.avatar-fire-shell\[data-mood=loss\] \.avatar-fire-seal>\.af-seal-word\{animation:none!important\}/,'reduced motion stops the seal effects');
- // A worn 头像框 shows together with a winning or losing sign: the framed photo sits inside the sign, under its seal.
+ // A worn 灵环 shows together with a winning or losing sign: the framed photo sits inside the sign, under its seal.
  {const framed={name:'Fictional player',avatarId:'fixture-avatar',avatarFrame:'ink-feather',avatarFrames:[{id:'ink-feather'}]};let view;
   for(const [streak,mood] of [[{winningStreak:{singles:0,doubles:4}},undefined],[{losingStreak:{singles:3,doubles:0}},'loss']]){
    await act(async()=>{view=create(React.createElement(Avatar,{p:{...framed,...streak},size:'pp-avatar',frame:true}),{createNodeMock:()=>({})})});
