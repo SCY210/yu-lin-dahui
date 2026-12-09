@@ -10,6 +10,8 @@ span.yf-frame>img.avatar.yf-avatar{display:block;width:100%;height:100%;min-widt
 .yf-art{position:absolute;inset:-20%;width:140%;height:140%;overflow:visible;pointer-events:none;z-index:1}
 .yf-art.yf-back{z-index:-1}
 /* A still frame is an image (app/avatar-frame.tsx): keep the base img rules from shrinking or rounding its overhang. */
+/* Its canvas reaches stillPad (40) units past the 100-unit drawing on each side: -20% - 40 × 1.4% and 140% × 1.8. */
+img.yf-art.yf-still{inset:-76%;width:252%;height:252%}
 img.yf-art{max-width:none;max-height:none;object-fit:fill;border:0;border-radius:0;margin:0;padding:0;background:none;box-shadow:none;user-select:none;-webkit-user-drag:none}
 .yf-art *{transform-box:view-box}
 .yf-square,.yf-square-off{display:none}

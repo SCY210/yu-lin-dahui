@@ -44,13 +44,21 @@ function useFrameArt(id:AvatarFrameId){
 
 type Layer='back'|'front';
 /** Shell rules the art relies on (app/avatar-frame.css), repeated inside a still image where that stylesheet is absent. */
-const stillShell='.yf-art *{transform-box:view-box}.yf-square,.yf-square-off{display:none}.wuxia-theme .yf-round{display:none}.wuxia-theme .yf-square{display:inline}*{animation-play-state:paused!important}';
+const stillShell='.yf-art{overflow:visible}.yf-art *{transform-box:view-box}.yf-square,.yf-square-off{display:none}.wuxia-theme .yf-round{display:none}.wuxia-theme .yf-square{display:inline}*{animation-play-state:paused!important}';
+/** How far past its 100×100 drawing a still image reaches on each side. An image clips at its own edge, and art such as
+ * 沧溟神戟's wings reaches about 39 units past the drawing that the animated frame shows in full (2026-12-09). */
+export const stillPad=40;
+/** The still image's width as a share of the avatar's: the drawing is 140% of the avatar, plus the pad on both sides. */
+const stillScale=1.4*(100+2*stillPad)/100;
 /** A still frame is one standalone SVG image per frame, layer and theme, shared by every avatar wearing it: a page of 40
- * finished games used to put about 37,000 SVG nodes in the page for frames that never move. Inside an image the art's
- * size rules (`@container`, measured on the avatar) become `@media` on the image, which is 140% of the avatar. */
+ * finished games used to put about 37,000 SVG nodes in the page for frames that never move. The drawing sits unchanged
+ * in its own 100×100 viewport (so view-box transform origins stay put) inside a canvas padded by stillPad, and shows
+ * past its edge. Inside an image the art's size rules (`@container`, measured on the avatar) become `@media` on the
+ * image, which is stillScale times the avatar. */
 export function stillFrameDocument(id:AvatarFrameId,art:FrameArt,layer:Layer,wuxia:boolean){
- const css=art.css.replace(/@container\s*\(\s*max-width\s*:\s*(\d+(?:\.\d+)?)px\s*\)/g,(_,width:string)=>`@media (max-width:${Math.round(Number(width)*140)/100}px)`);
- return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"${wuxia?' class="wuxia-theme"':''}><style><![CDATA[${stillShell}${css}]]></style><defs>${art.defs}</defs><g class="yf-frame yf-${id}">${art[layer]}</g></svg>`;
+ const css=art.css.replace(/@container\s*\(\s*max-width\s*:\s*(\d+(?:\.\d+)?)px\s*\)/g,(_,width:string)=>`@media (max-width:${Math.round(Number(width)*stillScale*100)/100}px)`);
+ const size=100+2*stillPad;
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-stillPad} ${-stillPad} ${size} ${size}"${wuxia?' class="wuxia-theme"':''}><style><![CDATA[${stillShell}${css}]]></style><defs>${art.defs}</defs><svg width="100" height="100" viewBox="0 0 100 100" overflow="visible"><g class="yf-frame yf-${id}">${art[layer]}</g></svg></svg>`;
 }
 const stills=new Map<string,string>();
 function stillFrameUrl(id:AvatarFrameId,art:FrameArt,layer:Layer,wuxia:boolean){
