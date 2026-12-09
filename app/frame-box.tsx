@@ -33,16 +33,17 @@ const goldChance=percent(frameDrawOdds.filter(o=>o.tier==='gold').reduce((n,o)=>
 function prizeLabel(p:{tier:FramePrizeTier;frameId?:string;talisman?:string;coins?:number}|typeof frameDrawOdds[number],price:number){
  if(p.tier==='gold')return 'frameId' in p&&p.frameId?`头像框「${frameName(p.frameId)}」`:'头像框（这个盲盒里你还没有的款）';
  if(p.tier==='purple')return 'talisman' in p&&p.talisman?talismanName(p.talisman):'灵符';
+ if(p.tier==='none')return '谢谢惠顾';
  return `${count('coins' in p&&p.coins?p.coins:'share' in p?framePrizeCoins(price,p.share):0)} 羽币`;
 }
 /** 非头像框奖励的揭晓：一张按档位着色的卡片，写明开出了什么、去了哪里。头像框仍走跑灯和全屏揭晓。 */
 function PrizeReveal({prize,price,onClose}:{prize:FrameDrawRecord;price:number;onClose:()=>void}){
  const effect=prize.talisman?talismanCatalog.find(t=>t.id===prize.talisman)?.effect:undefined;
  return <Dialog open onOpenChange={next=>{if(!next)onClose()}}><DialogContent className={'app-dialog fb-prize fb-tier-'+prize.tier}>
-  <DialogHeader><DialogTitle>开出 · {tierName(prize.tier)} · {prizeLabel(prize,price)}</DialogTitle><DialogDescription>{prize.talisman?'已收进储物戒，自己挑时间使用。':'已存入你的羽币。'}</DialogDescription></DialogHeader>
-  <div className="fb-prize-card" aria-hidden="true"><span className="fb-prize-tier">{tierName(prize.tier)}</span>{prize.talisman?<ScrollText size={44}/>:<Coins size={44}/>}<strong>{prizeLabel(prize,price)}</strong></div>
+  <DialogHeader><DialogTitle>{prize.tier==='none'?'谢谢惠顾':<>开出 · {tierName(prize.tier)} · {prizeLabel(prize,price)}</>}</DialogTitle><DialogDescription>{prize.tier==='none'?'这一抽什么也没开出，保底照常累加，机缘还在后头。':prize.talisman?'已收进储物戒，自己挑时间使用。':'已存入你的羽币。'}</DialogDescription></DialogHeader>
+  <div className="fb-prize-card" aria-hidden="true"><span className="fb-prize-tier">{tierName(prize.tier)}</span>{prize.tier==='none'?<Sparkles size={44}/>:prize.talisman?<ScrollText size={44}/>:<Coins size={44}/>}<strong>{prizeLabel(prize,price)}</strong></div>
   {effect&&<p className="fb-prize-effect">{effect}</p>}
-  <button type="button" className="fb-prize-take" onClick={onClose}>收下</button>
+  <button type="button" className="fb-prize-take" onClick={onClose}>{prize.tier==='none'?'再接再厉':'收下'}</button>
  </DialogContent></Dialog>;
 }
 const reducedMotion=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -87,7 +88,7 @@ export default function FrameBox({data,open,busy=false}:{data:ClubData;open:Card
  // Each frame is a heavy animated SVG: a shelf of 6–12 moving at once dropped phones well under 30 fps, so the shelf
  // stays still apart from the frame being worn, and the detail dialog plays the chosen one.
  const face=(id:AvatarFrameId,size:string,still=false)=><FramedAvatar frame={id} size={size} still={still}><AvatarImage p={me} size="yf-avatar"/></FramedAvatar>;
- const draw=()=>{drawnFrom.current=new Set(owned);lastDraw.current=latest?.requestId;open(`抽${box.name}`,'frameDraw',{box:box.id,expectedPrice:price},[],v=>({box:v.box,expectedPrice:v.expectedPrice}),`花 ${count(price)} 羽币抽一次${box.name}：${goldChance} 开出头像框（只出你还没有的款，抽到后自动佩戴），否则开出灵符或羽币。${left===1?'这一抽必出头像框。':`再抽 ${left} 次内必出头像框。`}当前余额 ${count(balance)} 羽币，抽完剩余 ${count(balance-price)} 羽币（开出羽币另计）。`)};
+ const draw=()=>{drawnFrom.current=new Set(owned);lastDraw.current=latest?.requestId;open(`抽${box.name}`,'frameDraw',{box:box.id,expectedPrice:price},[],v=>({box:v.box,expectedPrice:v.expectedPrice}),`花 ${count(price)} 羽币抽一次${box.name}：${goldChance} 开出头像框（只出你还没有的款，抽到后自动佩戴），否则开出灵符、羽币或谢谢惠顾。${left===1?'这一抽必出头像框。':`再抽 ${left} 次内必出头像框。`}当前余额 ${count(balance)} 羽币，抽完剩余 ${count(balance-price)} 羽币（开出羽币另计）。`)};
  const {wear,sell,upgrade}=frameActions(data,open),act=(go:()=>void)=>{setPicked(null);go()};
  const lamp=(id:AvatarFrameId)=>{
   if(!run||run.box!==box.id)return '';
@@ -115,7 +116,7 @@ export default function FrameBox({data,open,busy=false}:{data:ClubData;open:Card
     <div><dt>已收集</dt><dd><strong>{ownedHere.length}</strong> / {shelf.length}</dd></div>
     <div><dt>保底</dt><dd>{complete?'—':left===1?<strong>本抽必出</strong>:<><strong>{left}</strong> 抽内</>}</dd></div>
    </dl>
-   <p className="fb-rule">每抽 <b className="fb-gold-text">{goldChance}</b> 开出头像框（金），否则开出灵符（紫）或羽币（蓝 · 绿 · 白）；连续 {frameDrawPity-1} 次没出头像框，第 {frameDrawPity} 次必出。头像框只出你还没有的款；不想要的可以卖出，每款得 {count(frameSellPrice)} 羽币。</p>
+   <p className="fb-rule">每抽 <b className="fb-gold-text">{goldChance}</b> 开出头像框（金），否则开出灵符（紫）、羽币（蓝 · 绿 · 白）或谢谢惠顾；连续 {frameDrawPity-1} 次没出头像框，第 {frameDrawPity} 次必出。头像框只出你还没有的款；不想要的可以卖出，每款得 {count(frameSellPrice)} 羽币。</p>
    <details className="fb-odds"><summary>概率公示</summary>
     <table><thead><tr><th scope="col">档位</th><th scope="col">奖励</th><th scope="col">概率</th></tr></thead><tbody>
      {frameDrawOdds.map((o,i)=><tr key={i} className={'fb-tier-'+o.tier}><td><span className="fb-chip">{tierName(o.tier)}</span></td><td>{prizeLabel(o,price)}</td><td>{percent(o.weight)}</td></tr>)}

@@ -40,7 +40,7 @@ export function rollFramePrize(luck:number,random:()=>number):FrameDrawOdd{
  return frameDrawOdds.at(-1)!;
 }
 /** 抽一次盲盒：扣盒价，按 frameDrawOdds 开出一档奖励（金：这个盲盒里还没有的头像框，抽到即佩戴；紫：一张灵符，收进储物戒；
- * 蓝绿白：羽币，另记一条奖励流水）。同一盲盒连续没出头像框的次数记在 frameLuck，满 frameDrawPity-1 次后下一抽必出头像框。
+ * 蓝绿白：羽币，另记一条奖励流水；谢谢惠顾：什么也不出）。同一盲盒连续没出头像框的次数记在 frameLuck，满 frameDrawPity-1 次后下一抽必出头像框。
  * 每抽结果记在 frameDraws（只留最近 frameDrawKeep 条），同一请求编号重发只返回原结果，不重复扣费或发奖。 */
 export const frameDrawKeep=30;
 export function frameDraw(s:State,a:Account,input:unknown,now:number,random:()=>number=secureRandom):FrameDrawRecord|undefined{
@@ -67,7 +67,8 @@ export function frameDraw(s:State,a:Account,input:unknown,now:number,random:()=>
  }else if(odd.tier==='purple'){
   record.talisman=odd.talisman;reason=`${label}：开出${talismanName(odd.talisman)}`;
   p.talismans=[...(p.talismans??[]),{id:crypto.randomUUID(),kind:odd.talisman,at:now,requestId:c.requestId}];
- }else{record.coins=framePrizeCoins(price,odd.share);reason=`${label}：开出 ${record.coins} 羽币`}
+ }else if(odd.tier==='none')reason=`${label}：谢谢惠顾`;
+ else{record.coins=framePrizeCoins(price,odd.share);reason=`${label}：开出 ${record.coins} 羽币`}
  appendTreasureLedger(s,{playerId:p.id,delta:-price,kind:'redeem',reason,actor:a.id,at:now,requestId:c.requestId});
  if(record.coins)appendTreasureLedger(s,{playerId:p.id,delta:record.coins,kind:'prize',reason:`${label}奖励：${record.coins} 羽币`,actor:a.id,at:now,requestId:'prize:'+c.requestId});
  p.frameLuck={...p.frameLuck,[box.id]:odd.tier==='gold'?0:luck+1};

@@ -145,18 +145,20 @@ const open=(s:State,roll:number,box:'classic'|'xmas'='classic',requestId:string=
 
 test('the prize pool: gold is a frame, purple a talisman in the ring, and the coin tiers pay back a share of the price',()=>{
  assert.equal(frameDrawTotalWeight,1000);
- assert.deepEqual(frameDrawOdds.filter(o=>o.tier==='gold').map(o=>o.weight),[120],'a frame is 12%');
+ assert.deepEqual(frameDrawOdds.filter(o=>o.tier==='gold').map(o=>o.weight),[50],'a frame is 5%');
+ assert.deepEqual(frameDrawOdds.filter(o=>o.tier==='none').map(o=>o.weight),[300],'谢谢惠顾 is 30%');
+ assert.deepEqual(frameBoxes.map(b=>b.price),[30,30,30,30,30],'every box is 30 coins a draw');
  const s=funded(frameBoxPrice*4),p=s.players[1];
  const talisman=open(s,rollFor(o=>o.tier==='purple'&&o.talisman==='shield'));
  assert.equal(talisman.tier,'purple');assert.equal(talisman.talisman,'shield');assert.equal(p.avatarFrames,undefined,'no frame this time');
  assert.deepEqual(p.talismans?.map(t=>[t.kind,t.usedAt]),[['shield',undefined]],'the talisman waits in the ring, unused');
  assert.equal(s.treasureLedger.at(-1)!.reason,'头像框盲盒：开出金钟符');
- const blue=open(s,rollFor(o=>o.tier==='blue'));assert.equal(blue.coins,100);
- assert.equal(treasureBalance(s,'p1'),frameBoxPrice*2+100);
+ const blue=open(s,rollFor(o=>o.tier==='blue'));assert.equal(blue.coins,20);
+ assert.equal(treasureBalance(s,'p1'),frameBoxPrice*2+20);
  const [spend,prize]=s.treasureLedger.slice(-2);
- assert.deepEqual([spend.kind,spend.delta,spend.reason],['redeem',-frameBoxPrice,'头像框盲盒：开出 100 羽币']);
- assert.deepEqual([prize.kind,prize.delta,prize.reason],['prize',100,'头像框盲盒奖励：100 羽币']);
- assert.deepEqual(['green','white'].map(tier=>framePrizeCoins(frameBoxPrice,(frameDrawOdds.find(o=>o.tier===tier) as {share:number}).share)),[50,20]);
+ assert.deepEqual([spend.kind,spend.delta,spend.reason],['redeem',-frameBoxPrice,'头像框盲盒：开出 20 羽币']);
+ assert.deepEqual([prize.kind,prize.delta,prize.reason],['prize',20,'头像框盲盒奖励：20 羽币']);
+ assert.deepEqual(['green','white'].map(tier=>framePrizeCoins(frameBoxPrice,(frameDrawOdds.find(o=>o.tier===tier) as {share:number}).share)),[10,5]);
  assert.deepEqual(['blue','green','white'].map(tier=>framePrizeCoins(100,(frameDrawOdds.find(o=>o.tier===tier) as {share:number}).share)),[65,35,15],'a 100-coin box pays back the same shares');
  const frame=open(s,rollFor(o=>o.tier==='gold'));assert.equal(frame.tier,'gold');assert.equal(p.avatarFrame,frame.frameId);
  assert.deepEqual(p.frameDraws?.map(d=>d.tier),['purple','blue','gold']);
@@ -171,14 +173,23 @@ test('pity: after nine draws without a frame the tenth is a frame, then the coun
  assert.equal(open(s,white,'xmas').tier,'white','another box keeps its own count');assert.equal(p.frameLuck?.xmas,1);
  const tenth=open(s,white);assert.equal(tenth.tier,'gold','the tenth draw is a frame whatever the roll');assert.ok(tenth.frameId);
  assert.equal(p.frameLuck?.classic,0);assert.equal(open(s,white).tier,'white');assert.equal(p.frameLuck?.classic,1);
- assert.equal(rollFramePrize(frameDrawPity-1,()=>0.99).tier,'gold');assert.equal(rollFramePrize(0,()=>0.99).tier,'white');
+ assert.equal(rollFramePrize(frameDrawPity-1,()=>0.99).tier,'gold');assert.equal(rollFramePrize(0,()=>0.99).tier,'none');
 });
 
 test('a resent draw returns the same prize without paying or charging again, and other members never see pity or draws',()=>{
  const s=funded(frameBoxPrice),requestId=crypto.randomUUID(),blue=rollFor(o=>o.tier==='blue');
  const first=open(s,blue,'classic',requestId),again=open(s,rollFor(o=>o.tier==='gold'),'classic',requestId);
- assert.deepEqual(again,first);assert.equal(treasureBalance(s,'p1'),100);assert.equal(s.players[1].frameDraws?.length,1);assert.equal(s.players[1].frameLuck?.classic,1);
+ assert.deepEqual(again,first);assert.equal(treasureBalance(s,'p1'),20);assert.equal(s.players[1].frameDraws?.length,1);assert.equal(s.players[1].frameLuck?.classic,1);
  assert.equal(s.treasureLedger.filter(r=>r.kind==='prize').length,1);
  const kept=funded(frameBoxPrice*(frameDrawKeep+2));for(let i=0;i<frameDrawKeep+2;i++)open(kept,rollFor(o=>o.tier==='white'));
  assert.equal(kept.players[1].frameDraws?.length,frameDrawKeep,'only the latest draws are kept');
+});
+
+test('谢谢惠顾 gives nothing: no coins, no talisman, no frame, but the pity count still goes up',()=>{
+ const s=funded(frameBoxPrice),p=s.players[1],ledger=s.treasureLedger.length;
+ const empty=open(s,rollFor(o=>o.tier==='none'));
+ assert.equal(empty.tier,'none');assert.equal(empty.coins,undefined);assert.equal(empty.talisman,undefined);assert.equal(empty.frameId,undefined);
+ assert.equal(treasureBalance(s,'p1'),0);assert.equal(p.avatarFrames,undefined);assert.equal(p.talismans,undefined);
+ assert.deepEqual(s.treasureLedger.slice(ledger).map(r=>[r.kind,r.delta,r.reason]),[['redeem',-frameBoxPrice,'头像框盲盒：谢谢惠顾']]);
+ assert.equal(p.frameLuck?.classic,1);
 });

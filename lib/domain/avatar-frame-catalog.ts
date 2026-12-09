@@ -3,11 +3,11 @@
  * one prize from frameDrawOdds below: a frame from that box the member does not own yet (gold, with a pity count), a 灵符
  * or 羽币. A new frame is worn at once; owned frames can be switched or taken off. A box with no frames yet is not on sale. */
 export const frameBoxes=[
- {id:'classic',name:'常驻盲盒',price:150},
- {id:'xmas',name:'圣诞盲盒',price:100},
- {id:'newyear',name:'新年盲盒',price:100},
- {id:'zodiac',name:'十二生肖盲盒',price:150},
- {id:'star',name:'十二星座盲盒',price:150},
+ {id:'classic',name:'常驻盲盒',price:30},
+ {id:'xmas',name:'圣诞盲盒',price:30},
+ {id:'newyear',name:'新年盲盒',price:30},
+ {id:'zodiac',name:'十二生肖盲盒',price:30},
+ {id:'star',name:'十二星座盲盒',price:30},
 ] as const;
 export type FrameBoxId=typeof frameBoxes[number]['id'];
 export const avatarFrames=[
@@ -53,21 +53,22 @@ export const avatarFrames=[
 export type AvatarFrameId=typeof avatarFrames[number]['id'];
 export type AvatarFrame=typeof avatarFrames[number];
 /** 盲盒奖池（docs/TREASURE_SHOP.md）：每抽一次按权重（合计 1000）开出一档奖励。金档是头像框，只出这个盲盒里自己还没有的款；
- * 紫档是一张灵符，直接收进储物戒；蓝、绿、白档是羽币，按盒价的固定比例返还（取整到 5）。同一个盲盒连续
+ * 紫档是一张灵符，直接收进储物戒；蓝、绿、白档是羽币，按盒价的固定比例返还（取整到 5，至少 5）；「谢谢惠顾」什么也不出。2026-12-09 群主调整：每抽 30 羽币，头像框 5%，谢谢惠顾 30%。同一个盲盒连续
  * frameDrawPity-1 次没出头像框时，下一抽必出头像框（保底），出了头像框就重新计数。 */
 export const frameDrawPity=10;
-export type FramePrizeTier='gold'|'purple'|'blue'|'green'|'white';
-export const framePrizeTiers:{tier:FramePrizeTier;name:string}[]=[{tier:'gold',name:'金'},{tier:'purple',name:'紫'},{tier:'blue',name:'蓝'},{tier:'green',name:'绿'},{tier:'white',name:'白'}];
+export type FramePrizeTier='gold'|'purple'|'blue'|'green'|'white'|'none';
+export const framePrizeTiers:{tier:FramePrizeTier;name:string}[]=[{tier:'gold',name:'金'},{tier:'purple',name:'紫'},{tier:'blue',name:'蓝'},{tier:'green',name:'绿'},{tier:'white',name:'白'},{tier:'none',name:'空'}];
 export const frameDrawOdds=[
- {tier:'gold',weight:120},
- {tier:'purple',talisman:'double',weight:30},
- {tier:'purple',talisman:'streak',weight:60},
- {tier:'purple',talisman:'proxy',weight:70},
- {tier:'purple',talisman:'shield',weight:140},
- {tier:'blue',share:2/3,weight:130},
- {tier:'green',share:1/3,weight:250},
- {tier:'white',share:2/15,weight:200},
-] as const satisfies readonly ({tier:'gold';weight:number}|{tier:'purple';talisman:string;weight:number}|{tier:'blue'|'green'|'white';share:number;weight:number})[];
+ {tier:'gold',weight:50},
+ {tier:'purple',talisman:'double',weight:20},
+ {tier:'purple',talisman:'streak',weight:45},
+ {tier:'purple',talisman:'proxy',weight:50},
+ {tier:'purple',talisman:'shield',weight:105},
+ {tier:'blue',share:2/3,weight:95},
+ {tier:'green',share:1/3,weight:185},
+ {tier:'white',share:2/15,weight:150},
+ {tier:'none',weight:300},
+] as const satisfies readonly ({tier:'gold';weight:number}|{tier:'none';weight:number}|{tier:'purple';talisman:string;weight:number}|{tier:'blue'|'green'|'white';share:number;weight:number})[];
 export const frameDrawTotalWeight=frameDrawOdds.reduce((n,o)=>n+o.weight,0);
 export type FrameDrawOdd=typeof frameDrawOdds[number];
 /** The 羽币 a coin prize pays for a box of this price. */

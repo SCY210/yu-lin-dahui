@@ -51,15 +51,15 @@ try{
  assert.ok(cellOf('墨羽流云').findByType('button').props['aria-label'].endsWith('（已拥有）'));
  // 信息栏：价格、余额、已收集、规则和抽一次按钮；卖出只在介绍里出现。
  const stats=text(renderer.root.findByProps({className:'fb-stats'}));
- for(const part of ['每抽150 羽币','余额1,000 羽币','已收集2 / 6'])assert.ok(stats.includes(part),part);
- assert.ok(page().includes('每抽 12% 开出头像框（金），否则开出灵符（紫）或羽币（蓝 · 绿 · 白）；连续 9 次没出头像框，第 10 次必出。头像框只出你还没有的款；不想要的可以卖出，每款得 50 羽币'));assert.ok(stats.includes('保底10 抽内'),'no draws yet: ten to go');assert.ok(!page().includes('必定集齐'),'sells make the old six-draw promise wrong');
- assert.equal(text(drawButton()),'抽一次 · 150 羽币');assert.ok(!drawButton().props.disabled);assert.equal(sells().length,0,'actions live in the details, not on the shelf');assert.equal(lamps().length,0);
+ for(const part of ['每抽30 羽币','余额1,000 羽币','已收集2 / 6'])assert.ok(stats.includes(part),part);
+ assert.ok(page().includes('每抽 5% 开出头像框（金），否则开出灵符（紫）、羽币（蓝 · 绿 · 白）或谢谢惠顾；连续 9 次没出头像框，第 10 次必出。头像框只出你还没有的款；不想要的可以卖出，每款得 50 羽币'));assert.ok(stats.includes('保底10 抽内'),'no draws yet: ten to go');assert.ok(!page().includes('必定集齐'),'sells make the old six-draw promise wrong');
+ assert.equal(text(drawButton()),'抽一次 · 30 羽币');assert.ok(!drawButton().props.disabled);assert.equal(sells().length,0,'actions live in the details, not on the shelf');assert.equal(lamps().length,0);
  // 点格子看介绍：已拥有的可佩戴和卖出，载荷严格只有 frameId 和 expectedPrice，requestId 由服务端注入。
  await view('竹林听风');assert.ok(titles().includes('竹林听风'));assert.ok(page().includes('翠玉框缠金丝竹节'));assert.ok(page().includes('已拥有 · 收在储物戒'));
  assert.equal(sells().length,1);await press(sellOf('竹林听风'),'sell bamboo');assert.ok(!titles().includes('竹林听风'),'the confirmation takes over from the details');
  let form=forms.at(-1);assert.equal(form.action,'frameSell');assert.deepEqual(form.values,{frameId:'bamboo-wind',expectedPrice:50});assert.deepEqual(form.fields,[]);
  assert.deepEqual(form.convert({...form.values,reason:'ignored',requestId:'ignored'}),{frameId:'bamboo-wind',expectedPrice:50});
- for(const part of ['竹林听风','50 羽币','收藏中移除','再抽到','150 羽币'])assert.ok(form.description.includes(part),part);assert.ok(!form.description.includes('卸下'),'an unworn frame has nothing to take off');
+ for(const part of ['竹林听风','50 羽币','收藏中移除','再抽到','30 羽币'])assert.ok(form.description.includes(part),part);assert.ok(!form.description.includes('卸下'),'an unworn frame has nothing to take off');
  await view('竹林听风');await press(button('佩戴'),'wear bamboo');form=forms.at(-1);assert.equal(form.action,'frameEquip');assert.deepEqual(form.convert({...form.values,reason:'ignored'}),{frameId:'bamboo-wind'});assert.ok(form.description.includes('换上「竹林听风」'));
  await view('墨羽流云');assert.ok(page().includes('已拥有 · 佩戴中'));await press(button('佩戴中 · 卸下'),'take off');form=forms.at(-1);assert.equal(form.action,'frameEquip');assert.deepEqual(form.convert(form.values),{frameId:null});
  await view('墨羽流云');await press(sellOf('墨羽流云'),'sell worn');form=forms.at(-1);assert.deepEqual(form.convert(form.values),{frameId:'ink-feather',expectedPrice:50});assert.ok(form.description.includes('卸下'),'selling the worn frame says it comes off');
@@ -68,7 +68,7 @@ try{
  await mount({owned:['ink-feather','bamboo-wind'],worn:'ink-feather',busy:true});assert.ok(drawButton().props.disabled);assert.ok(cells().every(c=>c.findByType('button').props.disabled),'busy disables the compartments');
  await update({busy:false});await view('墨羽流云');await update({busy:true});const actions=buttons().filter(b=>/fb-(wear|sell)/.test(b.props.className??''));assert.equal(actions.length,2);assert.ok(actions.every(b=>b.props.disabled),'busy disables wear and sell');
  // 余额不足不能抽并写明原因，但仍可卖出。
- await mount({owned:['ink-feather'],balance:100});assert.ok(drawButton().props.disabled);assert.ok(text(drawButton()).includes('羽币不足'));assert.ok(page().includes('还差 50 羽币'));
+ await mount({owned:['ink-feather'],balance:20});assert.ok(drawButton().props.disabled);assert.ok(text(drawButton()).includes('羽币不足'));assert.ok(page().includes('还差 10 羽币'));
  await view('墨羽流云');assert.ok(!sellOf('墨羽流云').props.disabled);
  // 集齐后禁用；卖出一款，抽取恢复可用且不揭晓。
  const all=['ink-feather','bamboo-wind','vermilion-phoenix','cinnabar-seal','moon-mountain','sea-trident'];
@@ -78,7 +78,7 @@ try{
  fakeTimers();
  await mount({owned:['ink-feather','bamboo-wind'],worn:'bamboo-wind'});
  await update({owned:['ink-feather'],worn:undefined});assert.equal(revealTitle(),undefined,'selling does not reveal');assert.equal(lamps().length,0);assert.ok(page().includes('已收集1 / 6'));
- await press(drawButton(),'draw');form=forms.at(-1);assert.equal(form.action,'frameDraw');assert.deepEqual(form.values,{box:'classic',expectedPrice:150});assert.deepEqual(form.convert({...form.values,reason:'ignored'}),{box:'classic',expectedPrice:150});
+ await press(drawButton(),'draw');form=forms.at(-1);assert.equal(form.action,'frameDraw');assert.deepEqual(form.values,{box:'classic',expectedPrice:30});assert.deepEqual(form.convert({...form.values,reason:'ignored'}),{box:'classic',expectedPrice:30});
  await update({owned:['ink-feather','bamboo-wind'],worn:'bamboo-wind',balance:750});
  assert.equal(revealTitle(),undefined,'the lamp runs before the reveal');let lit=lamps();assert.equal(lit.filter(l=>l[1]==='fb-lit').length,1,'one lit compartment');
  assert.ok(drawButton().props.disabled,'no second draw while the lamp runs');assert.ok(cells().every(c=>c.findByType('button').props.disabled));
@@ -109,15 +109,15 @@ try{
  const tabs=()=>renderer.root.findAll(n=>n.type==='button'&&n.props['aria-pressed']!==undefined);
  assert.deepEqual(tabs().map(text),['常驻盲盒 · 6 款','圣诞盲盒 · 3 款','新年盲盒 · 3 款','十二生肖盲盒 · 12 款','十二星座盲盒 · 12 款']);
  await press(tabs()[1],'christmas tab');assert.equal(cells().length,3);assert.deepEqual(tagged(),['糖霜 · 姜饼小侠']);assert.ok(titles().includes('圣诞盲盒'));
- const xmasStats=text(renderer.root.findByProps({className:'fb-stats'}));for(const part of ['每抽100 羽币','已收集1 / 3'])assert.ok(xmasStats.includes(part),part);
- await press(drawButton(),'draw christmas');form=forms.at(-1);assert.equal(form.action,'frameDraw');assert.deepEqual(form.values,{box:'xmas',expectedPrice:100});
+ const xmasStats=text(renderer.root.findByProps({className:'fb-stats'}));for(const part of ['每抽30 羽币','已收集1 / 3'])assert.ok(xmasStats.includes(part),part);
+ await press(drawButton(),'draw christmas');form=forms.at(-1);assert.equal(form.action,'frameDraw');assert.deepEqual(form.values,{box:'xmas',expectedPrice:30});
  await press(tabs()[3],'zodiac tab');assert.equal(cells().length,12);assert.ok(titles().includes('十二生肖盲盒'));assert.equal(tagged().length,0);
  // 奖池：概率公示列出每一档；保底随连续没出头像框的次数倒数；开出灵符或羽币时弹出奖励卡片，不跑灯、不全屏揭晓。
  await mount({owned:['ink-feather'],balance:1000,draws:[],luck:{classic:7}});
  const odds=renderer.root.findByProps({className:'fb-odds'});const rows=odds.findAllByType('tr').slice(1).map(r=>r.findAllByType('td').map(text));
- assert.deepEqual(rows,[['金','头像框（这个盲盒里你还没有的款）','12%'],['紫','聚灵符','3%'],['紫','续脉符','6%'],['紫','替死符','7%'],['紫','金钟符','14%'],['蓝','100 羽币','13%'],['绿','50 羽币','25%'],['白','20 羽币','20%']]);
+ assert.deepEqual(rows,[['金','头像框（这个盲盒里你还没有的款）','5%'],['紫','聚灵符','2%'],['紫','续脉符','4.5%'],['紫','替死符','5%'],['紫','金钟符','10.5%'],['蓝','20 羽币','9.5%'],['绿','10 羽币','18.5%'],['白','5 羽币','15%'],['空','谢谢惠顾','30%']]);
  assert.ok(text(renderer.root.findByProps({className:'fb-stats'})).includes('保底3 抽内'));
- await press(drawButton(),'draw for a talisman');form=forms.at(-1);for(const part of ['12% 开出头像框','灵符或羽币','再抽 3 次内必出头像框'])assert.ok(form.description.includes(part),part);
+ await press(drawButton(),'draw for a talisman');form=forms.at(-1);for(const part of ['5% 开出头像框','灵符、羽币或谢谢惠顾','再抽 3 次内必出头像框'])assert.ok(form.description.includes(part),part);
  await update({draws:[{requestId:'r1',box:'classic',at:1,tier:'purple',talisman:'shield'}],luck:{classic:8},balance:850});
  assert.ok(titles().includes('开出 · 紫 · 金钟符'),'a talisman prize gets its own card');assert.ok(page().includes('已收进储物戒'));assert.equal(lamps().length,0);assert.equal(revealTitle(),undefined);
  assert.ok(drawButton().props.disabled,'no second draw while the prize card is open');
@@ -126,6 +126,11 @@ try{
  await press(drawButton(),'draw for coins');await update({draws:[{requestId:'r2',box:'classic',at:2,tier:'blue',coins:100},{requestId:'r1',box:'classic',at:1,tier:'purple',talisman:'shield'}],luck:{classic:9},balance:800});
  assert.ok(titles().includes('开出 · 蓝 · 100 羽币'));assert.ok(page().includes('已存入你的羽币'));
  await press(buttons().find(b=>b.props.className==='fb-prize-take'),'take coins');assert.ok(text(renderer.root.findByProps({className:'fb-stats'})).includes('本抽必出'));
+ // 谢谢惠顾：同样一张卡片，写明什么也没开出、保底照常累加。
+ await mount({owned:['ink-feather'],balance:1000,draws:[],luck:{classic:2}});
+ await press(drawButton(),'draw for nothing');await update({draws:[{requestId:'r9',box:'classic',at:9,tier:'none'}],luck:{classic:3},balance:970});
+ assert.ok(titles().includes('谢谢惠顾'));assert.ok(page().includes('保底照常累加'));assert.equal(revealTitle(),undefined);
+ await press(buttons().find(b=>b.props.className==='fb-prize-take'),'close the empty card');assert.ok(text(renderer.root.findByProps({className:'fb-recent'})).includes('谢谢惠顾'));
  await update({balance:820});assert.ok(!titles().some(t=>t.startsWith('开出')),'a refresh without a new draw shows nothing');
  // 金档：收藏里多出一款，照旧揭晓头像框（这里仍是减少动态效果，直接揭晓），不弹奖励卡片。
  await press(drawButton(),'pity draw');await update({owned:['ink-feather','moon-mountain'],worn:'moon-mountain',draws:[{requestId:'r3',box:'classic',at:3,tier:'gold',frameId:'moon-mountain'}],luck:{classic:0}});
