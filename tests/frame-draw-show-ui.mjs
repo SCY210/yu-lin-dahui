@@ -9,9 +9,9 @@ import {create} from 'react-test-renderer';
 await build({entryPoints:['app/frame-draw-show.tsx'],outfile:'.test-output/frame-draw-show-ui-fixture.mjs',bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('.')},external:['react','react/*'],loader:{'.css':'empty'},banner:{js:"import {createRequire} from 'node:module';const require=createRequire(import.meta.url);"},plugins:[{name:'headless-draw-show-shells',setup(b){
  b.onResolve({filter:/^\.\/avatar-frame$/},()=>({path:'avatar-frame',namespace:'draw-show-ui'}));
  b.onResolve({filter:/^react-dom$/},()=>({path:'react-dom',namespace:'draw-show-ui'}));
- b.onLoad({filter:/.*/,namespace:'draw-show-ui'},a=>({loader:'js',contents:a.path==='react-dom'?`export const createPortal=node=>node;`:`import {createElement as h} from 'react';export const FramedAvatar=({frame,size,children})=>h('span',{className:'yf-shell '+(size??''),'data-frame':frame},children);`}));
+ b.onLoad({filter:/.*/,namespace:'draw-show-ui'},a=>({loader:'js',contents:a.path==='react-dom'?`export const createPortal=node=>node;`:`import {createElement as h} from 'react';export const FramedAvatar=({frame,size,still,children})=>h('span',{className:'yf-shell '+(size??''),'data-frame':frame,'data-still':still?'true':undefined},children);`}));
 }}]});
-const {FrameDrawShow,DRAW_SHOW_REVEAL_MS}=await import(pathToFileURL(resolve('.test-output/frame-draw-show-ui-fixture.mjs')).href);
+const {FrameDrawShow,FrameDrawTenShow,DRAW_SHOW_REVEAL_MS,DRAW_TEN_REVEAL_MS}=await import(pathToFileURL(resolve('.test-output/frame-draw-show-ui-fixture.mjs')).href);
 
 // 最小的 document：记录键盘监听、滚动锁和焦点，便于断言。
 const listeners=new Map();
@@ -87,11 +87,39 @@ try{
  assert.equal(dialog().props['data-tier'],'none');assert.ok(page().includes('机缘未至'));const again=()=>buttons().find(b=>text(b)==='再接再厉');assert.ok(again());
  await act(()=>again().props.onClick(stop));await act(()=>again().props.onClick(stop));assert.equal(closes,1);
  await mount({});assert.equal(dialog().props['data-tier'],'gold','a frame keeps the gold palette');
+ // 十连启匣的总揭晓：十格一次给出，新灵环在前（静止图片），其余奖品用各自的插画；合计和天道酬勤在下面。
+ const tenItems=[{key:'a',tier:'gold',name:'竹林听风',frame:'bamboo-wind'},{key:'b',tier:'gold',name:'山月听潮',frame:'moon-mountain',worn:true},
+  ...['purple','blue','green','green','white','none','none','none'].map((tier,i)=>({key:'p'+i,tier,name:'奖品'+i,art:React.createElement('i',{className:'test-prize-art'})}))];
+ const tenProps={items:tenItems,lines:['启匣 10 次，共 300 羽币','天道酬勤：再抽 10 次内必出灵环'],title:'十连机缘 · 喜得 2 款灵环',player:{name:'虚构道友'},onClose:()=>{closes++}};
+ const mountTen=async props=>{if(renderer)await act(()=>renderer.unmount());closes=0;focused=0;await act(()=>{renderer=create(React.createElement(FrameDrawTenShow,{...tenProps,...props}),{createNodeMock:nodeMock})})};
+ await mountTen({});
+ assert.equal(DRAW_TEN_REVEAL_MS,1300,'the CSS (.fds-ten --fds-at:1.3s) assumes a 1.3s reveal');
+ assert.equal(text(renderer.root.findByType('h2')),'十连机缘 · 喜得 2 款灵环');assert.equal(dialog().props['aria-label'],'十连机缘 · 喜得 2 款灵环');assert.equal(dialog().props['aria-modal'],'true');
+ assert.equal(dialog().props['data-tier'],'gold','the rarest result sets the palette');assert.equal(dialog().props['data-phase'],'intro');
+ const tenCells=renderer.root.findAll(n=>typeof n.props.className==='string'&&n.props.className.startsWith('fds-ten-cell'));
+ assert.equal(tenCells.length,10);assert.deepEqual(tenCells.map(c=>c.props.className.match(/fds-ten-(gold|purple|blue|green|white|none)/)[1]),['gold','gold','purple','blue','green','green','white','none','none','none']);
+ assert.ok(tenCells[1].props.className.includes('fds-ten-worn'));assert.equal(text(tenCells[1]),'山月听潮佩戴中');assert.equal(text(tenCells[0]),'竹林听风新得');
+ const faces=renderer.root.findAll(n=>n.props.className==='yf-shell fds-ten-face');assert.deepEqual(faces.map(f=>[f.props['data-frame'],f.props['data-still']]),[['bamboo-wind','true'],['moon-mountain','true']],'frames are still images, never ten animations');
+ assert.equal(renderer.root.findAll(n=>n.props.className==='test-prize-art').length,8);
+ assert.ok(page().includes('启匣 10 次，共 300 羽币')&&page().includes('天道酬勤：再抽 10 次内必出灵环'));
+ assert.equal(buttons().length,1);assert.equal(text(take()??buttons()[0]),'尽数收下');assert.ok(focused>=1);assert.equal(fakeDocument.body.style.overflow,'hidden');assert.ok(key('Tab'));
+ // 点画面跳过浮现，不关闭；再点「尽数收下」关闭。
+ await act(()=>dialog().props.onClick());assert.equal(dialog().props['data-phase'],'reveal');assert.equal(dialog().props['data-skip'],'');assert.equal(closes,0);
+ await act(()=>dialog().props.onClick());assert.equal(closes,0);
+ await act(()=>buttons()[0].props.onClick(stop));assert.equal(closes,1,'尽数收下 closes');
+ // Esc 随时关闭；到时间自动揭晓。
+ await mountTen({});assert.ok(key('Escape'));assert.equal(closes,1);
+ await mountTen({items:tenItems.slice(2)});assert.equal(dialog().props['data-tier'],'purple');
+ await act(()=>new Promise(r=>setTimeout(r,DRAW_TEN_REVEAL_MS+60)));assert.equal(dialog().props['data-phase'],'reveal');assert.equal(dialog().props['data-skip'],undefined);
+ // 减少动态效果：一打开就是揭晓画面。
+ globalThis.window={matchMedia:q=>({matches:q.includes('prefers-reduced-motion')})};
+ await mountTen({});assert.equal(dialog().props['data-phase'],'reveal');assert.equal(dialog().props['data-skip'],'');
+ delete globalThis.window;
  // 卸载后恢复滚动、撤掉键盘监听。
  await act(()=>renderer.unmount());renderer=null;
  assert.equal(fakeDocument.body.style.overflow,'auto');assert.equal(fakeDocument.documentElement.style.overflow,'');
  assert.equal(listeners.has('keydown'),false);
- console.log('PASS frame draw show UI: name, note and progress, modal dialog with only 收下 focusable, launch from the drawn cell, 40+ particles, tap to skip, 收下 and Esc close, timed reveal, scroll lock restored, prize reveals with their own art, words and tier palette');
+ console.log('PASS frame draw show UI: name, note and progress, modal dialog with only 收下 focusable, launch from the drawn cell, 40+ particles, tap to skip, 收下 and Esc close, timed reveal, scroll lock restored, prize reveals with their own art, words and tier palette; the 十连 summary with ten still results, tap to skip, Esc and 尽数收下 close, timed and reduced-motion reveal');
 }finally{
  if(renderer)await act(()=>renderer.unmount());
  globalThis.IS_REACT_ACT_ENVIRONMENT=previous.act;

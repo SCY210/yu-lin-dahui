@@ -95,6 +95,18 @@ try{
  const mine=(await (await get('member1')).json()).treasureShop;assert.equal(mine.frameLuck.zodiac,1);assert.deepEqual([mine.frameDraws[0].tier,mine.frameDraws[0].coins,mine.frameDraws[0].box],['blue',20,'zodiac']);
  const theirs=await (await get('member2')).json(),seenP1=theirs.players.find(x=>x.id==='p1');
  assert.ok(!Object.hasOwn(seenP1,'frameLuck')&&!Object.hasOwn(seenP1,'frameDraws'),'pity and draws stay private');assert.deepEqual(theirs.treasureShop.frameDraws,[]);
+ // 十连启匣：一个请求连抽 10 次，盒价 × 10；九次白档后第十次必出灵环；重发同一请求编号不再扣费；不够 10 次的羽币整单拒绝。
+ r=await post('owner','treasureGrant',{playerId:'p1',amount:price*10,reason:'Fictional grant'});assert.equal(r.status,200,await r.clone().text());
+ roll=rollFor('white');const tenId=crypto.randomUUID(),before=api.treasureBalance(await api.load(),'p1');
+ r=await post('member1','frameDraw',{box:'star',count:10,expectedPrice:price},tenId,(await api.load()).revision-1);assert.equal(r.status,200,await r.clone().text());
+ stored=await api.load();p=stored.players.find(p=>p.id==='p1');
+ assert.equal(api.treasureBalance(stored,'p1'),before-price*10+9*5,'ten draws at the box price, nine 5-coin prizes');
+ const batch=p.frameDraws.filter(d=>d.batch===tenId);assert.equal(batch.length,10);assert.deepEqual(batch.map(d=>d.tier),[...Array(9).fill('white'),'gold']);
+ assert.equal(p.avatarFrame,batch[9].frameId,'the frame drawn is worn');assert.equal(stored.treasureLedger.filter(x=>x.requestId===tenId||x.requestId.startsWith(tenId+':')).length,10);
+ r=await post('member1','frameDraw',{box:'star',count:10,expectedPrice:price},tenId);assert.equal(r.status,200);assert.equal(api.treasureBalance(await api.load(),'p1'),before-price*10+45,'a resent 十连 is not charged twice');
+ const shown=(await (await get('member1')).json()).treasureShop.frameDraws;assert.equal(shown.length,10);assert.ok(shown.every(d=>d.batch===tenId),'the shop sees the whole 十连');
+ r=await post('member1','frameDraw',{box:'star',count:10,expectedPrice:price});assert.notEqual(r.status,200);assert.match(await r.text(),/十连启匣需要 300 羽币/);
+ assert.equal(api.treasureBalance(await api.load(),'p1'),before-price*10+45,'no part of a 十连 is drawn without the coins for all ten');
  roll=0;
- console.log('PASS avatar frames API: envelope replay key, stale-revision draw, no double charge, no duplicate frames, funds guard, owned-only wearing, take off, public projection without replay keys, and selling back once with take-off and redraw, owner-only frame swap, the 150-coin trident upgrade, coin prize with its own ledger row, private pity and draw history');
+ console.log('PASS avatar frames API: 十连启匣 in one command with replay and funds guard, envelope replay key, stale-revision draw, no double charge, no duplicate frames, funds guard, owned-only wearing, take off, public projection without replay keys, and selling back once with take-off and redraw, owner-only frame swap, the 150-coin trident upgrade, coin prize with its own ledger row, private pity and draw history');
 }finally{db.close();Date.now=originalNow;crypto.getRandomValues=realRandom;delete globalThis.__avatarFramesApi}

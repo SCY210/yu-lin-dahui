@@ -70,7 +70,7 @@ try{
  assert.equal(renderer.root.findAllByProps({id:'fbp-title'}).length,0,'no separate backpack section');
  assert.ok(text(ring).includes('储物戒')&&text(ring).includes('1 件待使用')&&text(ring).includes('虚构宗主甲 所赠')&&text(ring).includes('虚构留言'));
  assert.ok(text(ring).includes('虚构礼品 · 羽毛球挂件 × 1')&&text(ring).includes('自己兑换')&&text(ring).includes('待宗主发放'),'own redemptions are held too');
- // 灵符柜台也有「使用」按钮，这里只点储物戒里的。
+ // 灵符只在储物戒里使用（宝阁的符箓柜台只读），这里点的是储物戒里传音玉简的「使用」。
  await act(()=>{const b=ring.findAllByType('button').find(b=>text(b)==='使用');assert.ok(b&&!b.props.disabled,'ring 使用 must be enabled');b.props.onClick()});assert.ok(button('请填写玉简内容').props.disabled);
  await act(()=>renderer.root.findByProps({'aria-label':'玉简内容'}).props.onChange({target:{value:'虚构传音'}}));
  await click('开始传音 1 小时');form=forms.at(-1);assert.equal(form.action,'treasureHornUse');assert.ok(form.description.includes('虚构传音'));

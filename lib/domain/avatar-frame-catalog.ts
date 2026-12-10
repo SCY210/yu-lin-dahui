@@ -80,8 +80,9 @@ export const frameDrawTotalWeight=frameDrawOdds.reduce((n,o)=>n+o.weight,0);
 export type FrameDrawOdd=typeof frameDrawOdds[number];
 /** The 羽币 a coin prize pays for a box of this price. */
 export function framePrizeCoins(price:number,share:number){return Math.max(5,Math.round(price*share/5)*5)}
-/** One draw, as kept on the member (the latest few) and shown in their own shop view. */
-export type FrameDrawRecord={requestId:string;box:FrameBoxId;at:number;tier:FramePrizeTier;frameId?:AvatarFrameId;talisman?:string;coins?:number;potion?:FramePotion};
+/** One draw, as kept on the member (the latest few) and shown in their own shop view. `batch` is set on every draw of a
+ * 十连启匣: the request id of the whole 十连, so the shop can show the ten together. */
+export type FrameDrawRecord={requestId:string;box:FrameBoxId;at:number;tier:FramePrizeTier;frameId?:AvatarFrameId;talisman?:string;coins?:number;potion?:FramePotion;batch?:string};
 /** The 常驻 box price, kept for older clients that read treasureShop.frameBox. */
 export const frameBoxPrice=frameBoxes[0].price;
 /** A drawn frame the member does not want can be sold back for this many 羽币; it leaves the collection and can be drawn again. */

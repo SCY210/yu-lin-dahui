@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import {emptyState,type Match,type State} from '../lib/domain/types';
 import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
-import {petAscend,petCare,petCarry,petClaim,petFruitBuy,petDay,petDrawPool,petEggBuy,petEggOdds,petGift,petGiftRevoke,petGrow,petHatch,petNest,petPillBuy,petQuicken,petRename,petView,petWarm,companionGames,countedGames,hatchProgress} from '../lib/domain/pets';
+import {petAscend,petBreak,petCare,petCarry,petClaim,petFruitBuy,petDay,petDrawPool,petEggBuy,petEggOdds,petGift,petGiftRevoke,petGrow,petHatch,petNest,petPillBuy,petQuicken,petRename,petView,petWarm,companionGames,countedGames,hatchProgress} from '../lib/domain/pets';
 import {realmLedger} from '../lib/domain/realm-rating';
+import {levelFactor,petStats} from '../lib/domain/pet-battle-rules';
 import {giftPackNotices,treasureGiftPack} from '../lib/domain/gift-packs';
 import {projectClubState} from '../lib/club-view';
 import {coinEpoch,coinFixture} from './helpers/automatic-coins-fixture';
@@ -274,4 +275,43 @@ test('the owner sets the 灵蛋 and 催灵火 prices; they apply from the next p
  assert.throws(()=>petQuicken(s,b,{petId:egg.id,expectedPrice:200,requestId:crypto.randomUUID()},t0),/价格已更新/);
  petQuicken(s,b,{petId:egg.id,expectedPrice:50,requestId:crypto.randomUUID()},t0);
  assert.equal(treasureBalance(s,'B'),250);assert.ok(egg.quickenedAt);
+});
+
+test('a 破境丹 for 750 羽币 takes a hatched pet straight to the next stage, games and 亲密 aside, and each stage raises 攻击、防御 and 气血',()=>{
+ const s=fixture(),m=acct(s,'B'),p=s.players[1];
+ treasureGrant(s,acct(s,'A'),{playerId:'B',amount:2000,reason:'测试',requestId:crypto.randomUUID()},t0-day);
+ const egg=petClaim(s,m,{requestId:crypto.randomUUID()},t0,()=>0);
+ const use=(requestId=crypto.randomUUID(),expectedPrice=750)=>petBreak(s,m,{petId:egg.id,expectedPrice,requestId},t0+hour);
+ assert.throws(()=>use(),/先孵出来/);
+ egg.hatchedAt=t0;
+ const baby=view(s,'B',t0).items[0];
+ assert.equal(baby.stage,'baby');assert.equal(baby.canGrow,false,'no games, Lv.1: it could not grow up by itself');
+ assert.throws(()=>use(undefined,700),/价格已更新/);
+ const requestId=crypto.randomUUID();use(requestId);use(requestId);
+ assert.equal(treasureBalance(s,'B'),2000-750,'a repeated request is charged once');
+ const adult=view(s,'B',t0+hour).items[0];
+ assert.equal(adult.stage,'adult');
+ for(const k of ['atk','def','hp'] as const){assert.ok(adult.stats![k]>baby.stats![k],k);assert.equal(adult.stats![k],baby.nextStats![k],'the page said what it would become')}
+ use();
+ const ascended=view(s,'B',t0+hour).items[0];
+ assert.equal(ascended.stage,'ascend','no 化形丹 needed');assert.equal(p.pets!.pills??0,0);
+ for(const k of ['atk','def','hp'] as const)assert.ok(ascended.stats![k]>adult.stats![k],k);
+ assert.equal(ascended.nextStats,undefined);
+ assert.throws(()=>use(),/最终形态/);
+ assert.throws(()=>use(),/最终形态/);
+ assert.equal(treasureBalance(s,'B'),2000-1500);
+ assert.throws(()=>petBreak(s,acct(s,'C'),{petId:egg.id,expectedPrice:750,requestId:crypto.randomUUID()},t0+hour));
+ assert.equal(s.audits.filter(x=>x.action==='petBreak').length,2);
+ // poor members are told so
+ const s2=fixture(),m2=acct(s2,'C'),e2=petClaim(s2,m2,{requestId:crypto.randomUUID()},t0,()=>0);e2.hatchedAt=t0;
+ assert.throws(()=>petBreak(s2,m2,{petId:e2.id,expectedPrice:750,requestId:crypto.randomUUID()},t0),/羽币不足/);
+});
+
+test('each 亲密 Lv raises 攻击、防御 and 气血 by 2% up to Lv.20, and every level shows on the page',()=>{
+ for(const kind of ['fire','qing','water','qilin','moon'] as const)for(const stage of ['baby','adult','ascend'] as const)for(let lv=1;lv<20;lv++){
+  const a=petStats(kind,stage,lv),b=petStats(kind,stage,lv+1);
+  assert.ok(b.atk>a.atk&&b.def>a.def&&b.hp>a.hp,`${kind} ${stage} Lv.${lv}→${lv+1}: ${JSON.stringify([a,b])}`);
+ }
+ assert.deepEqual(petStats('fire','adult',20),petStats('fire','adult',40),'capped at Lv.20');
+ assert.equal(levelFactor(1),1);assert.equal(Math.round(levelFactor(20)*100),138);
 });

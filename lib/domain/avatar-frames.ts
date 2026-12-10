@@ -2,7 +2,7 @@ import {z} from 'zod';
 import {isGuest} from './guests';
 import {parseDomainCommand} from './command-contract';
 import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
-import {fail,type Account,type State} from './types';
+import {fail,type Account,type Player,type State} from './types';
 import {isClubOwner} from './ownership';
 import type {AvatarFrameId,FrameBoxId} from './avatar-frame-catalog';
 
@@ -10,8 +10,9 @@ import {avatarFrames,frameBase,frameBoxes,frameDrawOdds,framePotionNames,frameDr
 import {talismanName} from './talisman-catalog';
 export {avatarFrames,frameBase,frameBoxes,frameBoxPrice,frameDrawOdds,frameDrawPity,frameDrawTotalWeight,framePrizeCoins,framePrizeTiers,type FrameDrawRecord,type FramePrizeTier,frameName,frameSellPrice,frameUpgradeFor,framesInBox,isAvatarFrame,openFrameBoxes,wornFrame,type AvatarFrameId,type FrameBoxId} from './avatar-frame-catalog';
 const frameIds=avatarFrames.map(f=>f.id) as [AvatarFrameId,...AvatarFrameId[]],boxIds=frameBoxes.map(b=>b.id) as [FrameBoxId,...FrameBoxId[]];
-/** `box` picks the blind box; older clients send none and draw from 常驻. */
-export const frameDrawInput=z.object({box:z.enum(boxIds).optional(),expectedPrice:z.number().int().min(1).max(1000000),requestId:z.string().uuid()}).strict();
+/** `box` picks the blind box; older clients send none and draw from 常驻. `count` is 1 or 10 (十连启匣); older clients
+ * send none and draw once. `expectedPrice` is the price of one draw either way. */
+export const frameDrawInput=z.object({box:z.enum(boxIds).optional(),count:z.union([z.literal(1),z.literal(10)]).optional(),expectedPrice:z.number().int().min(1).max(1000000),requestId:z.string().uuid()}).strict();
 export const frameEquipInput=z.object({frameId:z.enum(frameIds).nullable()}).strict();
 export const frameSellInput=z.object({frameId:z.enum(frameIds),expectedPrice:z.number().int().min(1).max(1000000),requestId:z.string().uuid()}).strict();
 /** 宗主调整灵环: `from` is the frame taken away ('' adds without taking one), `to` the frame given and worn. */
@@ -43,45 +44,63 @@ export function rollFramePrize(luck:number,random:()=>number):FrameDrawOdd{
 export const frameEmptyKeep=100;
 /** 启匣一次机缘匣：扣盒价，按 frameDrawOdds 开出一档奖励（金：这个机缘匣里还没有的灵环，抽到即佩戴；紫：一张灵符，收进储物戒；
  * 蓝绿白：羽币，另记一条奖励流水，或者一颗灵宠丹药，收进储物戒；空空如也：什么也不出）。同一机缘匣连续没出灵环的次数记在 frameLuck，满 frameDrawPity-1 次后下一抽必出灵环。
- * 每抽结果记在 frameDraws（只留最近 frameDrawKeep 条），同一请求编号重发只返回原结果，不重复扣费或发奖。 */
+ * 每抽结果记在 frameDraws（只留最近 frameDrawKeep 条），同一请求编号重发只返回原结果，不重复扣费或发奖。
+ * 十连启匣（count 10，2026-12-10 群主要求）：一条命令里按同样的规则连抽 10 次，盒价 × 10，不打折；事先要求囊中羽币够 10 次，
+ * 不够就整单拒绝。中途集齐这个机缘匣就停下，只扣已抽的次数。第 1 抽沿用请求编号，第 k 抽用 frameDrawPartId 派生的编号记流水，
+ * 每条结果带 batch（原请求编号），重发同一请求编号返回这一批的结果。抽到的新灵环依次戴上，最后戴着的是这一批最后抽到的那款。 */
 export const frameDrawKeep=30;
-export function frameDraw(s:State,a:Account,input:unknown,now:number,random:()=>number=secureRandom):FrameDrawRecord|undefined{
- const c=frameDrawInput.parse(input),p=memberPlayer(s,a),box=frameBoxes.find(b=>b.id===(c.box??'classic'))!,price=box.price,pool=framesInBox(box.id);
+export const frameDrawTen=10;
+/** The request id of draw `i` (0-based) of a 十连: the first keeps the request id, so the replay check finds the batch. */
+export const frameDrawPartId=(requestId:string,i:number)=>i?`${requestId}:${i+1}`:requestId;
+/** One draw or a 十连, as one atomic command: returns the draws made, in order. */
+export function frameDrawBatch(s:State,a:Account,input:unknown,now:number,random:()=>number=secureRandom):FrameDrawRecord[]{
+ const c=frameDrawInput.parse(input),n=c.count??1,p=memberPlayer(s,a),box=frameBoxes.find(b=>b.id===(c.box??'classic'))!,price=box.price,pool=framesInBox(box.id);
  const prior=s.treasureLedger.find(r=>r.actor===a.id&&r.requestId===c.requestId);
  if(prior){
   if(prior.playerId!==p.id||prior.kind!=='redeem'||prior.delta!==-price)fail('此请求编号已经用于其他操作');
-  const record=p.frameDraws?.find(d=>d.requestId===c.requestId);if(record)return record;
+  const records=(p.frameDraws??[]).filter(d=>d.requestId===c.requestId||d.batch===c.requestId);if(records.length)return records;
   // 奖池上线前的抽盒只会抽到灵环。
-  const frame=p.avatarFrames?.find(f=>f.requestId===c.requestId);return frame&&{requestId:c.requestId,box:box.id,at:frame.at,tier:'gold',frameId:frame.id as AvatarFrameId};
+  const frame=p.avatarFrames?.find(f=>f.requestId===c.requestId);return frame?[{requestId:c.requestId,box:box.id,at:frame.at,tier:'gold',frameId:frame.id as AvatarFrameId}]:[];
  }
  if(!pool.length)fail(`${box.name}还没有开放`);
  if(c.expectedPrice!==price)fail('409: 机缘匣价格已更新，请刷新后重新确认');
- const owned=new Set(ownedFrames(p).map(frameBase)),left=pool.filter(f=>!owned.has(f.id));
- if(!left.length)fail(`${box.name}的 ${pool.length} 款灵环你已全部集齐`);
- if(treasureBalance(s,p.id)<price)fail('囊中羽币不足');
+ const left=()=>{const owned=new Set(ownedFrames(p).map(frameBase));return pool.filter(f=>!owned.has(f.id))};
+ if(!left().length)fail(`${box.name}的 ${pool.length} 款灵环你已全部集齐`);
+ const balance=treasureBalance(s,p.id);
+ if(balance<price*n)fail(n>1?`囊中羽币不足：十连启匣需要 ${price*n} 羽币，囊中只有 ${balance} 羽币`:'囊中羽币不足');
+ const records:FrameDrawRecord[]=[];
+ for(let i=0;i<n&&left().length;i++)records.push(drawOnce(s,a,p,box,frameDrawPartId(c.requestId,i),n>1?{batch:c.requestId,at:i+1,of:n}:undefined,now,random));
+ return records;
+}
+/** 启匣一次 (older callers and tests): the only draw, or for a 十连 the last one. */
+export function frameDraw(s:State,a:Account,input:unknown,now:number,random:()=>number=secureRandom):FrameDrawRecord|undefined{
+ return frameDrawBatch(s,a,input,now,random).at(-1);
+}
+function drawOnce(s:State,a:Account,p:Player,box:typeof frameBoxes[number],requestId:string,part:{batch:string;at:number;of:number}|undefined,now:number,random:()=>number):FrameDrawRecord{
+ const price=box.price,owned=new Set(ownedFrames(p).map(frameBase)),left=framesInBox(box.id).filter(f=>!owned.has(f.id));
  const luck=p.frameLuck?.[box.id]??0,odd=rollFramePrize(luck,random);
- // 天机匣沿用上线时的流水文案，其余机缘匣写明盒名。
- const label=box.id==='classic'?'机缘匣':box.name,record:FrameDrawRecord={requestId:c.requestId,box:box.id,at:now,tier:odd.tier};
+ // 天机匣沿用上线时的流水文案，其余机缘匣写明盒名；十连的每一抽写明是第几抽。
+ const label=(box.id==='classic'?'机缘匣':box.name)+(part?`（十连 ${part.at}/${part.of}）`:''),record:FrameDrawRecord={requestId,box:box.id,at:now,tier:odd.tier,...(part?{batch:part.batch}:{})};
  let reason:string;
  if(odd.tier==='gold'){
   const frame=pick(left,random);record.frameId=frame.id;reason=`${label}：抽中「${frame.name}」`;
-  p.avatarFrames=[...(p.avatarFrames??[]),{id:frame.id,at:now,requestId:c.requestId}];p.avatarFrame=frame.id;
+  p.avatarFrames=[...(p.avatarFrames??[]),{id:frame.id,at:now,requestId:requestId}];p.avatarFrame=frame.id;
  }else if(odd.tier==='purple'){
   record.talisman=odd.talisman;reason=`${label}：开出${talismanName(odd.talisman)}`;
-  p.talismans=[...(p.talismans??[]),{id:crypto.randomUUID(),kind:odd.talisman,at:now,requestId:c.requestId}];
+  p.talismans=[...(p.talismans??[]),{id:crypto.randomUUID(),kind:odd.talisman,at:now,requestId:requestId}];
  }else if('potion' in odd){
   // 灵宠丹药 go where bought ones are kept (lib/domain/pet-battle.ts petPotionBuy); a prize may go past the buying limit
   record.potion=odd.potion;reason=`${label}：开出${framePotionNames[odd.potion]}`;
   const h=p.pets=p.pets??{items:[]};h.potions={...h.potions,[odd.potion]:(h.potions?.[odd.potion]??0)+1};
  }else if(odd.tier==='none')reason=`${label}：空空如也`;
  else{record.coins=framePrizeCoins(price,odd.share);reason=`${label}：开出 ${record.coins} 羽币`}
- appendTreasureLedger(s,{playerId:p.id,delta:-price,kind:'redeem',reason,actor:a.id,at:now,requestId:c.requestId});
- if(record.coins)appendTreasureLedger(s,{playerId:p.id,delta:record.coins,kind:'prize',reason:`${label}奖励：${record.coins} 羽币`,actor:a.id,at:now,requestId:'prize:'+c.requestId});
+ appendTreasureLedger(s,{playerId:p.id,delta:-price,kind:'redeem',reason,actor:a.id,at:now,requestId:requestId});
+ if(record.coins)appendTreasureLedger(s,{playerId:p.id,delta:record.coins,kind:'prize',reason:`${label}奖励：${record.coins} 羽币`,actor:a.id,at:now,requestId:'prize:'+requestId});
  p.frameLuck={...p.frameLuck,[box.id]:odd.tier==='gold'?0:luck+1};
  p.frameDraws=[...(p.frameDraws??[]),record].slice(-frameDrawKeep);
  // 「多谢惠顾」仙箓按累计次数推导；frameDraws 只留最近几条，所以另记总数和最早 100 次的时间（最高品阶 100 次）。
  if(odd.tier==='none'){const empty=p.frameEmpty??{count:0,at:[]};p.frameEmpty={count:empty.count+1,at:empty.at.length<frameEmptyKeep?[...empty.at,now]:empty.at}}
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'frameDraw',reason:'抽机缘匣',changes:{playerId:p.id,box:box.id,price,tier:odd.tier,...(record.frameId?{frameId:record.frameId}:{}),...(record.talisman?{talisman:record.talisman}:{}),...(record.potion?{potion:record.potion}:{}),...(record.coins?{coins:record.coins}:{})}});
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'frameDraw',reason:'抽机缘匣',changes:{playerId:p.id,box:box.id,price,tier:odd.tier,...(part?{batch:part.batch}:{}),...(record.frameId?{frameId:record.frameId}:{}),...(record.talisman?{talisman:record.talisman}:{}),...(record.potion?{potion:record.potion}:{}),...(record.coins?{coins:record.coins}:{})}});
  return record;
 }
 export function frameEquip(s:State,a:Account,input:unknown){

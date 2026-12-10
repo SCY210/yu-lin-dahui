@@ -26,6 +26,22 @@ const stars=Array.from({length:10},(_,i)=>{const a=(i*36+14)*Math.PI/180,r=112+(
 const sigilNodes=[0,45,90,135,180,225,270,315];
 
 function prefersStill(){return typeof window!=='undefined'&&typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches}
+/** 锁住页面滚动，Esc 关闭，Tab 只停在唯一的按钮上；关闭后恢复滚动和原来的焦点。两种揭晓共用。 */
+function useShowShell(onClose:()=>void,takeRef:{current:HTMLButtonElement|null}){
+ const closeRef=useRef(onClose);
+ useEffect(()=>{closeRef.current=onClose},[onClose]);
+ useEffect(()=>{
+  const html=document.documentElement,body=document.body,before=[html.style.overflow,body.style.overflow],back=document.activeElement as HTMLElement|null;
+  html.style.overflow='hidden';body.style.overflow='hidden';
+  const onKey=(e:KeyboardEvent)=>{
+   if(e.key==='Escape'){e.preventDefault();closeRef.current();return}
+   if(e.key==='Tab'){e.preventDefault();takeRef.current?.focus({preventScroll:true})}
+  };
+  document.addEventListener('keydown',onKey);
+  return()=>{document.removeEventListener('keydown',onKey);html.style.overflow=before[0];body.style.overflow=before[1];if(back&&back.isConnected&&typeof back.focus==='function')back.focus({preventScroll:true})};
+ // eslint-disable-next-line react-hooks/exhaustive-deps -- takeRef is a stable ref object.
+ },[]);
+}
 
 /** 机缘匣的全屏开奖演出，约 2.8 秒：
  * 1. 出格（0–0.75s）：幕布压暗，抽中那一格（from）的灵环亮起，拖着光尾飞到屏幕中央并放大；没有 from 时从中央的一点光里长出来。
@@ -36,21 +52,11 @@ function prefersStill(){return typeof window!=='undefined'&&typeof window.matchM
  * 点击任意处跳过前三段直接揭晓；Esc 或「收下」关闭。系统要求减少动态效果时直接显示揭晓画面。只用 CSS 动画（transform、opacity）。 */
 export function FrameDrawShow({frame,prize,player,owned=0,total=0,onClose,from}:FrameDrawShowProps){
  const [skipped,setSkipped]=useState(prefersStill),[revealed,setRevealed]=useState(prefersStill);
- const rootRef=useRef<HTMLDivElement>(null),stageRef=useRef<HTMLDivElement>(null),heroRef=useRef<HTMLDivElement>(null),takeRef=useRef<HTMLButtonElement>(null),closeRef=useRef(onClose);
+ const rootRef=useRef<HTMLDivElement>(null),stageRef=useRef<HTMLDivElement>(null),heroRef=useRef<HTMLDivElement>(null),takeRef=useRef<HTMLButtonElement>(null);
  const info=prize?undefined:avatarFrames.find(f=>f.id===frame),title=prize?prize.title:`道友喜得「${info?.name??'灵环'}」`;
  const fx=from?.x,fy=from?.y,fw=from?.width,fh=from?.height;
- useEffect(()=>{closeRef.current=onClose},[onClose]);
  // 锁住页面滚动，焦点放到唯一可聚焦的「收下」上；关闭后恢复滚动和原来的焦点。
- useEffect(()=>{
-  const html=document.documentElement,body=document.body,before=[html.style.overflow,body.style.overflow],back=document.activeElement as HTMLElement|null;
-  html.style.overflow='hidden';body.style.overflow='hidden';
-  const onKey=(e:KeyboardEvent)=>{
-   if(e.key==='Escape'){e.preventDefault();closeRef.current();return}
-   if(e.key==='Tab'){e.preventDefault();takeRef.current?.focus({preventScroll:true})}
-  };
-  document.addEventListener('keydown',onKey);
-  return()=>{document.removeEventListener('keydown',onKey);html.style.overflow=before[0];body.style.overflow=before[1];if(back&&back.isConnected&&typeof back.focus==='function')back.focus({preventScroll:true})};
- },[]);
+ useShowShell(onClose,takeRef);
  useEffect(()=>{takeRef.current?.focus({preventScroll:true})},[revealed]);
  useEffect(()=>{if(revealed)return;const timer=setTimeout(()=>setRevealed(true),DRAW_SHOW_REVEAL_MS);return()=>clearTimeout(timer)},[revealed]);
  // 起飞点：把那一格的中心换算成相对舞台中心的位移，并按格子大小缩小灵环（含 20% 外框），写进 CSS 变量。
@@ -109,4 +115,39 @@ export function FrameDrawShow({frame,prize,player,owned=0,total=0,onClose,from}:
   </div>
  </div>,document.body);
 }
+
+/** One result in the 十连 summary: a new frame (shown as a still image on the member's avatar) or another prize's art. */
+export type DrawTenItem={key:string;tier:FramePrizeTier;name:string;frame?:AvatarFrameId;worn?:boolean;art?:ReactNode};
+/** When the 十连 summary has finished laying out its ten results; the CSS (.fds-ten, --fds-at) uses the same moment. */
+export const DRAW_TEN_REVEAL_MS=1300;
+/** 十连启匣的总揭晓（2026-12-10 群主要求）：机缘匣的跑灯走一圈后，一次揭晓这一批的全部结果，不逐个播放全屏演出。
+ * 十格依次浮现（约 1.3 秒），新灵环排在最前、金色描边，正戴着的那款标「佩戴中」；其余奖品按稀有度排，紫、蓝、绿、白、灰各有描边。
+ * 灵环用静止的图片（FramedAvatar still），奖品插画也不动，手机上同屏十格不卡。下方列出合计和天道酬勤还差几抽。
+ * 点击任意处跳过浮现，Esc 或「尽数收下」关闭；减少动态效果时直接显示结果。 */
+export function FrameDrawTenShow({items,lines,title,player,onClose}:{items:DrawTenItem[];lines:string[];title:string;player?:Player;onClose:()=>void}){
+ const [skipped,setSkipped]=useState(prefersStill),[revealed,setRevealed]=useState(prefersStill),takeRef=useRef<HTMLButtonElement>(null);
+ useShowShell(onClose,takeRef);
+ useEffect(()=>{takeRef.current?.focus({preventScroll:true})},[revealed]);
+ useEffect(()=>{if(revealed)return;const timer=setTimeout(()=>setRevealed(true),DRAW_TEN_REVEAL_MS);return()=>clearTimeout(timer)},[revealed]);
+ const skip=()=>{if(revealed)return;setSkipped(true);setRevealed(true)};
+ if(typeof document==='undefined')return null;
+ const best=items.reduce<FramePrizeTier>((t,i)=>tenOrder.indexOf(i.tier)<tenOrder.indexOf(t)?i.tier:t,'none');
+ return createPortal(<div className="fds fds-ten" role="dialog" aria-modal="true" aria-label={title} data-phase={revealed?'reveal':'intro'} data-tier={best} data-skip={skipped?'':undefined} onClick={()=>{if(revealed)takeRef.current?.focus({preventScroll:true});else skip()}}>
+  <div className="fds-veil" aria-hidden="true"/>
+  <div className="fds-ten-body">
+   <div className="fds-ten-inner">
+    <p className="fds-kicker">羽林宝阁 · 十连启匣</p>
+    <h2 className="fds-title">{[...title].map((c,i)=><span key={i} style={css({'--i':i})}>{c===' '?' ':c}</span>)}</h2>
+    <ul className="fds-ten-grid" aria-label={`十连结果 · ${items.length} 样`}>{items.map((it,i)=><li key={it.key} className={'fds-ten-cell fds-ten-'+it.tier+(it.worn?' fds-ten-worn':'')} style={css({'--i':i})}>
+     <span className="fds-ten-art" aria-hidden="true">{it.frame?<FramedAvatar frame={it.frame} size="fds-ten-face" still><AvatarImage p={player} size="yf-avatar"/></FramedAvatar>:it.art}</span>
+     <span className="fds-ten-name">{it.name}</span>
+     {it.frame&&<span className="fds-ten-tag">{it.worn?'佩戴中':'新得'}</span>}
+    </li>)}</ul>
+    <ul className="fds-ten-sum">{lines.map(l=><li key={l}>{l}</li>)}</ul>
+    <button ref={takeRef} type="button" className="fds-take" onClick={e=>{e.stopPropagation();if(revealed)onClose();else skip()}}>尽数收下</button>
+   </div>
+  </div>
+ </div>,document.body);
+}
+const tenOrder:FramePrizeTier[]=['gold','purple','blue','green','white','none'];
 export default FrameDrawShow;

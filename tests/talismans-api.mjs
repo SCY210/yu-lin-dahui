@@ -28,15 +28,15 @@ const post=async(id,action,payload,requestId=crypto.randomUUID(),revision)=>{
 try{
  const s=api.coinFixture();
  api.treasureGrant(s,s.accounts[0],{playerId:'p1',amount:300,reason:'Fictional grant',requestId:crypto.randomUUID()},api.coinEpoch);
+ // 灵符 only come from the 机缘匣 (2026-12-10): p1 holds one drawn earlier.
+ s.players.find(p=>p.id==='p1').talismans=[{id:'drawn-double',kind:'double',at:api.coinEpoch-1000,requestId:crypto.randomUUID()}];
  await seedAccountNoticeFixture(s);await api.save(s,'fictional-seed',api.emptyState());
- // A purchase takes its replay key from the write envelope and does not need the latest revision, like a shop purchase.
+ // Buying is refused for every client, old ones included, and charges nothing.
  const requestId=crypto.randomUUID(),stale=(await api.load()).revision-1;
- let r=await post('member1','talismanBuy',{kind:'double',expectedPrice:200},requestId,stale);assert.equal(r.status,200,await r.clone().text());
- r=await post('member1','talismanBuy',{kind:'double',expectedPrice:200},requestId);assert.equal(r.status,200);
+ let r=await post('member1','talismanBuy',{kind:'double',expectedPrice:200},requestId,stale);assert.notEqual(r.status,200,'talismans are not sold');assert.match(await r.text(),/灵符只能从机缘匣抽到/);
+ r=await post('member1','talismanBuy',{kind:'shield',expectedPrice:60});assert.notEqual(r.status,200);
  let stored=await api.load(),p=stored.players.find(p=>p.id==='p1');
- assert.equal(p.talismans.length,1,'A resent purchase is not charged twice');assert.equal(api.treasureBalance(stored,'p1'),100);
- r=await post('member1','talismanBuy',{kind:'double',expectedPrice:200});assert.notEqual(r.status,200,'No coins, no talisman');
- r=await post('member1','talismanBuy',{kind:'shield',expectedPrice:61});assert.equal(r.status,409,'A changed price needs a new confirmation');
+ assert.equal(p.talismans.length,1,'no talisman was bought');assert.equal(api.treasureBalance(stored,'p1'),300,'no coins were taken');
  r=await post('member1','talismanSettings',{prices:{double:1,shield:1,streak:1,proxy:1},perQuarter:9});assert.notEqual(r.status,200,'Only the owner sets prices');
  r=await post('member1','talismanUse',{kind:'double'},crypto.randomUUID(),(await api.load()).revision-1);assert.equal(r.status,200,await r.clone().text());
  stored=await api.load();assert.equal(stored.players.find(p=>p.id==='p1').talismans[0].usedAt,api.coinEpoch,'Using one survives a save and a reload');
@@ -48,7 +48,7 @@ try{
  const mine=(await (await get('member1')).json()).treasureShop.talismans;
  assert.deepEqual(mine.items.find(t=>t.kind==='double'),{kind:'double',name:'聚灵符',effect:mine.items[0].effect,price:200,held:0,used:1,active:{kind:'double',usedAt:api.coinEpoch,until:api.coinEpoch+2*3600000}});
  assert.equal(mine.perQuarter,3);assert.equal(mine.canEdit,false);
- r=await post('owner','talismanSettings',{prices:{double:180,shield:60,streak:120,proxy:100},perQuarter:2});assert.equal(r.status,200,await r.clone().text());
- assert.equal((await (await get('owner')).json()).treasureShop.talismans.items[0].price,180);
- console.log('PASS talismans API: envelope replay key, stale-revision purchase and use, no double charge, funds and price guards, owner-only settings, persisted use, public seal without holdings');
+ r=await post('owner','talismanSettings',{perQuarter:2});assert.equal(r.status,200,await r.clone().text());
+ const owned=(await (await get('owner')).json()).treasureShop.talismans;assert.equal(owned.perQuarter,2);assert.equal(owned.items[0].price,200,'the shop sends only the quarterly limit; the prices stay');
+ console.log('PASS talismans API: buying refused for every client without charging, owner-only settings with only the quarterly limit, stale-revision use of a drawn talisman, persisted use, public seal without holdings');
 }finally{db.close();Date.now=originalNow;delete globalThis.__talismansApi}

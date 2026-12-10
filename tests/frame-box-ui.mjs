@@ -12,7 +12,7 @@ await build({entryPoints:['tests/fixtures/frame-box-preview.tsx'],outfile:'.test
  b.onResolve({filter:/components\/ui\/dialog$/},()=>({path:'dialog',namespace:'frame-box-ui'}));
  b.onResolve({filter:/^\.\/avatar-frame$/},()=>({path:'avatar-frame',namespace:'frame-box-ui'}));
  b.onResolve({filter:/^\.\/frame-draw-show$/},()=>({path:'frame-draw-show',namespace:'frame-box-ui'}));
- b.onLoad({filter:/.*/,namespace:'frame-box-ui'},a=>({loader:'js',resolveDir:resolve('.'),contents:a.path==='frame-draw-show'?`import {createElement as h} from 'react';import {frameName} from './lib/domain/avatar-frame-catalog';export function FrameDrawShow(p){globalThis.drawShow=p;return h('section',{className:'fds-shell'},h('h2',null,p.prize?p.prize.title:'道友喜得「'+frameName(p.frame)+'」'),h('button',{type:'button',onClick:p.onClose},p.prize?.take??'收下'))}`:a.path==='dialog'?shell+`export const Dialog=({open,children})=>open?children:null;export const DialogContent=box,DialogHeader=box,DialogTitle=heading,DialogDescription=box;`:`import {createElement as h} from 'react';export const FramedAvatar=({frame,size,children})=>h('span',{className:'yf-shell '+(size??''),'data-frame':frame},children);`}));
+ b.onLoad({filter:/.*/,namespace:'frame-box-ui'},a=>({loader:'js',resolveDir:resolve('.'),contents:a.path==='frame-draw-show'?`import {createElement as h} from 'react';import {frameName} from './lib/domain/avatar-frame-catalog';export function FrameDrawShow(p){globalThis.drawShow=p;return h('section',{className:'fds-shell'},h('h2',null,p.prize?p.prize.title:'道友喜得「'+frameName(p.frame)+'」'),h('button',{type:'button',onClick:p.onClose},p.prize?.take??'收下'))}export function FrameDrawTenShow(p){globalThis.drawTen=p;return h('section',{className:'fds-ten-shell'},h('h2',null,p.title),h('button',{type:'button',onClick:p.onClose},'尽数收下'))}`:a.path==='dialog'?shell+`export const Dialog=({open,children})=>open?children:null;export const DialogContent=box,DialogHeader=box,DialogTitle=heading,DialogDescription=box;`:`import {createElement as h} from 'react';export const FramedAvatar=({frame,size,children})=>h('span',{className:'yf-shell '+(size??''),'data-frame':frame},children);`}));
 }}]});
 const {default:Preview}=await import(pathToFileURL(resolve('.test-output/frame-box-ui-fixture.mjs')).href);
 const previous=globalThis.IS_REACT_ACT_ENVIRONMENT;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
@@ -28,6 +28,9 @@ const buttons=()=>renderer.root.findAllByType('button');
 const button=label=>buttons().find(b=>text(b)===label);
 const sells=()=>buttons().filter(b=>b.props.className?.includes('fb-sell'));
 const drawButton=()=>buttons().find(b=>b.props.className?.includes('fb-draw'));
+const tenButton=()=>buttons().find(b=>b.props.className?.includes('fb-ten'));
+/** A 十连 as the server leaves it: every draw carries the batch id, newest first in the shop view. */
+const tenDraws=(batch,list,box='classic')=>list.map((d,i)=>({requestId:i?batch+':'+(i+1):batch,box,at:100+i,batch,...d})).reverse();
 const allCells=()=>renderer.root.findAll(n=>n.type==='li'&&n.props.className?.startsWith('fb-cell')&&!n.props.className.includes('fb-blank'));
 const cells=()=>allCells().filter(c=>!c.props.className.includes('fb-pcell'));
 const pcells=()=>allCells().filter(c=>c.props.className.includes('fb-pcell'));
@@ -119,10 +122,40 @@ try{
  // 跑灯中途离开页面：定时器全部清理。
  await press(drawButton(),'draw then leave');await update({owned:['ink-feather','moon-mountain','sea-trident']});assert.equal(lamps().length,1);assert.equal(clock.timers.size,1);
  await act(()=>renderer.unmount());renderer=undefined;assert.equal(clock.timers.size,0,'unmounting clears the lamp timer');
+ // 十连启匣：按钮在启匣一次下面，确认框写明总价；跑灯只走一圈（每格一次），停在最后戴上的灵环，再一次揭晓全部十样。
+ await mount({owned:['ink-feather'],worn:'ink-feather',balance:1000,draws:[],luck:{classic:0}});
+ assert.equal(text(tenButton()),'十连启匣 · 300 羽币');assert.ok(!tenButton().props.disabled);assert.ok(page().includes('连开 10 次，十连必出至少一款灵环；中途集齐就停下，只扣已开的次数。'));
+ await press(tenButton(),'draw ten');form=forms.at(-1);assert.equal(form.action,'frameDraw');assert.equal(form.title,'十连启匣 · 天机匣');
+ assert.deepEqual(form.values,{box:'classic',expectedPrice:30,count:10});assert.deepEqual(form.convert({...form.values,reason:'ignored'}),{box:'classic',expectedPrice:30,count:10});
+ for(const part of ['花 300 羽币（每抽 30 羽币 × 10 次）','十连至少开出一款灵环','中途集齐天机匣就停下，只扣已开的次数','最后戴着这一批最后抽到的一款','十连扣 300 羽币后剩余 700 羽币'])assert.ok(form.description.includes(part),part);
+ const ten=tenDraws('b1',[{tier:'gold',frameId:'bamboo-wind'},{tier:'purple',talisman:'shield'},{tier:'blue',coins:20},{tier:'none'},{tier:'green',coins:10},{tier:'white',coins:5},{tier:'green',potion:'heal'},{tier:'none'},{tier:'none'},{tier:'gold',frameId:'moon-mountain'}]);
+ await update({owned:['ink-feather','bamboo-wind','moon-mountain'],worn:'moon-mountain',balance:735,draws:ten,luck:{classic:0}});
+ assert.equal(globalThis.drawTen,undefined,'the lamp runs before the summary');assert.ok(drawButton().props.disabled&&tenButton().props.disabled,'no draw while the lamp runs');
+ assert.deepEqual(tagged(),['墨羽流云'],'neither new frame shows 已拥有 before the lamp stops');
+ const lap=new Set(lamps().map(l=>l[0]));for(let t=0;t<2300;t+=100){await tick(100);lamps().forEach(l=>lap.add(l[0]))}
+ assert.equal(lap.size,16,'one lap passes every compartment');assert.deepEqual(lamps(),[['山月听潮','fb-hit']],'the lamp stops on the frame worn last');
+ await tick(800);const shown=globalThis.drawTen;assert.ok(shown,'one summary for all ten');assert.equal(revealTitle(),undefined,'no single reveal');assert.equal(shown.title,'十连机缘 · 喜得 2 款灵环');
+ assert.deepEqual(shown.items.map(i=>i.name),['竹林听风','山月听潮','金钟符','20 羽币','10 羽币','回春丹','5 羽币','空空如也','空空如也','空空如也'],'new frames first, then the rest rarest first');
+ assert.deepEqual(shown.items.filter(i=>i.frame).map(i=>[i.frame,i.worn]),[['bamboo-wind',false],['moon-mountain',true]]);assert.ok(shown.items.slice(2).every(i=>i.art&&!i.frame));
+ assert.deepEqual(shown.lines,['启匣 10 次，共 300 羽币','新灵环 2 款 · 灵符 1 张 · 灵宠丹药 1 颗 · 羽币 +35 · 空空如也 3 次','已为你戴上「山月听潮」（这一批最后抽到的一款）','天道酬勤：再抽 10 次内必出灵环']);
+ assert.equal(shown.player.name,'虚构道友');assert.equal(lamps().length,0);assert.equal(clock.timers.size,0);assert.deepEqual(tagged(),['墨羽流云','竹林听风','山月听潮']);
+ await press(button('尽数收下'),'close the summary');assert.equal(renderer.root.findAll(n=>n.props.className==='fds-ten-shell').length,0);assert.ok(!tenButton().props.disabled);delete globalThis.drawTen;
+ await update({balance:700});assert.equal(renderer.root.findAll(n=>n.props.className==='fds-ten-shell').length,0,'a refresh does not show the summary again');
+ // 羽币不够十次：启匣一次照常可用，十连禁用并写明还差多少；集齐后没有十连按钮。
+ await mount({owned:['ink-feather'],balance:200});assert.ok(!drawButton().props.disabled);assert.ok(tenButton().props.disabled);assert.ok(page().includes('十连需要 300 羽币，还差 100 羽币。'));
+ await mount({owned:all,worn:'sea-trident'});assert.equal(tenButton(),undefined);
  // 减少动态效果时跳过跑灯，直接揭晓。
  globalThis.matchMedia=q=>({matches:q.includes('prefers-reduced-motion')});
  await mount({owned:['ink-feather']});await press(drawButton(),'draw reduced');await update({owned:['ink-feather','cinnabar-seal'],worn:'cinnabar-seal'});
  assert.equal(revealTitle(),'道友喜得「金石朱印」','reduced motion reveals at once');assert.equal(lamps().length,0);assert.equal(clock.timers.size,0);
+ // 十连中途集齐就停下：总揭晓写明只启匣了几次、扣了多少；减少动态效果时不跑灯直接显示。
+ await mount({owned:['ink-feather','xmas-a'],balance:1000,draws:[],luck:{}});
+ const tabsNow=renderer.root.findAll(n=>n.type==='button'&&n.props['aria-pressed']!==undefined);await press(tabsNow[1],'christmas tab for ten');
+ await press(tenButton(),'ten from christmas');assert.deepEqual(forms.at(-1).values,{box:'xmas',expectedPrice:30,count:10});
+ await update({owned:['ink-feather','xmas-a','xmas-b','xmas-c'],worn:'xmas-c',balance:940,draws:tenDraws('b2',[{tier:'gold',frameId:'xmas-b'},{tier:'gold',frameId:'xmas-c'}],'xmas'),luck:{xmas:0}});
+ assert.equal(lamps().length,0);assert.equal(globalThis.drawTen.title,'十连机缘 · 喜得 2 款灵环');
+ assert.deepEqual(globalThis.drawTen.lines,['瑞雪匣已集齐，启匣 2 次后停下，只扣 60 羽币','新灵环 2 款','已为你戴上「瑞鹿 · 星夜」（这一批最后抽到的一款）','瑞雪匣已全部集齐']);
+ await press(button('尽数收下'),'close the short ten');delete globalThis.drawTen;
  // 五个机缘匣：页签切换展柜、价格和已收集，抽盒载荷带上所选机缘匣。
  await mount({owned:['ink-feather','xmas-b'],balance:1000});
  const tabs=()=>renderer.root.findAll(n=>n.type==='button'&&n.props['aria-pressed']!==undefined);
@@ -158,5 +191,5 @@ try{
  // 金档：收藏里多出一款，照旧揭晓灵环（这里仍是减少动态效果，直接揭晓），不弹奖励卡片。
  await press(drawButton(),'pity draw');await update({owned:['ink-feather','moon-mountain'],worn:'moon-mountain',draws:[{requestId:'r3',box:'classic',at:3,tier:'gold',frameId:'moon-mountain'}],luck:{classic:0}});
  assert.equal(globalThis.drawShow.prize,undefined);assert.equal(revealTitle(),'道友喜得「山月听潮」','gold reveals the frame (reduced motion is still on here, so at once)');
- console.log('PASS frame box UI: separate blind boxes with their own shelf, price and draw payload,cabinet compartments and owned tags, info panel, details with strict wear/sell payloads, busy, low-balance and sold-out states, lamp run then flash then reveal, no reveal or lamp on a sale, timers cleared on unmount, reduced motion skips the lamp, full-screen reveal opens from the drawn compartment; other prizes have their own shelf with odds, run the same lamp and get a tier-coloured full-screen reveal');
-}finally{if(renderer)await act(()=>renderer.unmount());realTimers();delete globalThis.matchMedia;delete globalThis.drawShow;globalThis.IS_REACT_ACT_ENVIRONMENT=previous}
+ console.log('PASS frame box UI: 十连启匣 button, total-price confirmation, one-lap lamp then one summary with new frames first and totals, low-balance and early-stop states, separate blind boxes with their own shelf, price and draw payload,cabinet compartments and owned tags, info panel, details with strict wear/sell payloads, busy, low-balance and sold-out states, lamp run then flash then reveal, no reveal or lamp on a sale, timers cleared on unmount, reduced motion skips the lamp, full-screen reveal opens from the drawn compartment; other prizes have their own shelf with odds, run the same lamp and get a tier-coloured full-screen reveal');
+}finally{if(renderer)await act(()=>renderer.unmount());realTimers();delete globalThis.matchMedia;delete globalThis.drawShow;delete globalThis.drawTen;globalThis.IS_REACT_ACT_ENVIRONMENT=previous}
