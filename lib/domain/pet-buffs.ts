@@ -1,5 +1,6 @@
 import type {PetCarry,PetHolding,PetKind,PetRecord,PetStage} from './pet-catalog';
 import {activeCapture} from './pet-capture-rules';
+import {woundHealMs,woundShareSince} from './pet-battle-rules';
 
 /** 灵宠增益 (docs/PETS.md). Only the pet a member carried when an activity started counts, and only once it has
  * hatched. Everything is replayed from the records like the points themselves, so a corrected score moves it too.
@@ -61,7 +62,8 @@ export function madridWeek(t:number){
 
 /** 斗法 marks (lib/domain/pet-battle.ts): a knock-out (重伤) or a win (战意) counts in the next activity the owner plays
  * after it, worked out from the matches like everything else here. An activity's moment for a member is their first
- * match in it. A 重伤 cured by a 还魂丹 before then counts for nothing; several wins before it still make one 战意.
+ * match in it. A 重伤 that ended before then (气血 back at 25%, or a 还魂丹) counts for nothing; several wins before it still make
+ * one 战意. One from before woundShareSince without that time ends by time alone, for activities from then on.
  * Returns, by `${playerId}|${eventId}`, the pets knocked out and the pets with 战意 for that activity. */
 export type BattleMarks=Map<string,{wounded:Set<string>;spirit:Set<string>}>;
 export function battleMarks(players:readonly {id:string;pets?:PetHolding}[],matches:readonly {eventId:string;a:readonly string[];b:readonly string[];start?:number|null;end?:number|null}[]):BattleMarks{
@@ -75,7 +77,9 @@ export function battleMarks(players:readonly {id:string;pets?:PetHolding}[],matc
    const next=(t:number)=>played.find(([,at])=>at>t);
    const put=(eventId:string,petId:string,kind:'wounded'|'spirit')=>{const key=p.id+'|'+eventId,row=marks.get(key)??{wounded:new Set<string>(),spirit:new Set<string>()};row[kind].add(petId);marks.set(key,row)};
    for(const pet of p.pets!.items){
-    for(const w of pet.wounds??[]){const e=next(w.at);if(e&&!(w.cured!==undefined&&w.cured<=e[1]))put(e[0],pet.id,'wounded')}
+    for(const w of pet.wounds??[]){const e=next(w.at);if(!e)continue;
+     const ends=w.cured??w.heals??(e[1]>=woundShareSince?w.at+woundHealMs:undefined);
+     if(!(ends!==undefined&&ends<=e[1]))put(e[0],pet.id,'wounded')}
     for(const t of pet.spirits??[]){const e=next(t);if(e)put(e[0],pet.id,'spirit')}
    }
   }

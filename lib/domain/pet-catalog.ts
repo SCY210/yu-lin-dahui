@@ -53,7 +53,8 @@ export type PetRecord={id:string;kind:PetKind;at:number;source:'draw'|'gift'|'sh
  hatchedAt?:number;grownAt?:number;ascendedAt?:number;affinity:number;
  /** Today's care counts (Madrid day), clamped to petCareRules. */care?:{day:string}&Partial<Record<PetCareKind,number>>;
  /** 斗法 (lib/domain/pet-battle.ts): 气血 as recorded at `at`; it recovers from there with time and games. */fight?:{hp:number;at:number};
- /** When it was knocked out; it misses the next activity its owner plays, unless a 还魂丹 cured it first. */wounds?:{at:number;cured?:number}[];
+ /** When it was knocked out (重伤, docs/PET_BATTLE.md). It ends (`cured`) once 气血 is back at 25% or with a 还魂丹; until then `heals` is
+  * when time alone gets it there. The owner's activities that start before it ends count it as not carried. */wounds?:{at:number;cured?:number;heals?:number}[];
  /** When it won: 战意 for the next activity its owner plays. */spirits?:number[];wins?:number;losses?:number;
  /** When it was challenged, for the daily limit. */challenged?:number[];
  /** 羁押 (lib/domain/pet-capture.ts): every time it was caught; whether it is away now is worked out from these. */captures?:PetCapture[];

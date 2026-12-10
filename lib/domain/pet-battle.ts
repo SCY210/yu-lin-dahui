@@ -7,14 +7,14 @@ import {activeCapture,captureRules} from './pet-capture-rules';
 import {captureView,petCaptureFree,petCaptureSchemas,petCaptureSwitch,petRansom,petRelease,petRope,petWard,rescueOf,revengeOn,ropeOffer} from './pet-capture';
 import {madridWeek} from './pet-buffs';
 import {petInfo,petLevel,type PetBattleLog,type PetBattleSide,type PetHolding,type PetRecord} from './pet-catalog';
-import {battleLimitRange,battleLimits,battleLogLimit,battlePotions,battleRecovery,potionHoldLimit,battleRulesVersion,battleSpirit,fight,hpNow,msToFull,petMaxHp,sortieShare,stageRank,type BattleLimits,type FightStage} from './pet-battle-rules';
+import {battleLimitRange,battleLimits,battleLogLimit,battlePotions,battleRecovery,potionHoldLimit,battleRulesVersion,battleSpirit,fight,hpNow,msToFull,petMaxHp,sortieShare,stageRank,woundHealAt,woundLine,woundShare,type BattleLimits,type FightStage} from './pet-battle-rules';
 import type {RatedGame,RealmLedger} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
 import {isClubOwner} from './ownership';
 
 /** 灵宠斗法 (docs/PET_BATTLE.md): send a pet to fight the pet another member carries. The server fights with a random
  * seed (lib/domain/pet-battle-rules.ts), keeps what is left of both pets' 气血, and records the battle for both sides
- * so either can watch it again. A knock-out (重伤) and a win (战意) count in the owner's next activity; that part is
+ * so either can watch it again. A knock-out (重伤, until 气血 is back at 25%) and a win (战意) count in the owner's next activity; that part is
  * worked out from the records (lib/domain/pet-buffs.ts battleMarks). 羁押 is in lib/domain/pet-capture.ts; a rescue
  * (营救) is a battle against the pet holding one's own, and 报仇 a stronger hit on the captor. */
 const id=z.string().min(1).max(80);
@@ -51,11 +51,20 @@ export function petHp(pet:PetRecord,h:PetHolding|undefined,games:readonly RatedG
  const max=maxOf(pet,stage);
  return {hp:hpNow(pet.fight,max,now,pet.fight?gamesSince(pet,h,games,pet.fight.at):0),max};
 }
-/** Knocked out and not yet healed: it stays so until a 还魂丹, or until an activity its owner played after it has ended. */
-export function isWounded(s:Pick<State,'matches'|'events'>,playerId:string,pet:PetRecord,now:number){
- const open=(pet.wounds??[]).filter(w=>w.cured===undefined);if(!open.length)return false;
- const ended=new Map(s.events.map(e=>[e.id,e.end<=now]));
- return open.some(w=>!s.matches.some(m=>m.end!=null&&(m.start??m.end)>w.at&&ended.get(m.eventId)&&(m.a.includes(playerId)||m.b.includes(playerId))));
+/** 重伤: knocked out and its 气血 (petHp) still below woundShare. Climbing back there by time, games, 灵果 or a 回春丹 ends it;
+ * so does a 还魂丹. */
+export function isWounded(pet:PetRecord,hp:{hp:number;max:number}){
+ return (pet.wounds??[]).some(w=>w.cured===undefined)&&hp.hp<woundLine(hp.max);
+}
+/** Records 气血 `hp` now, `before` being what it had just before. A 重伤 it had already climbed out of by time ends when it
+ * did, one this lifts it out of ends now, and one it stays in gets the time when time alone will end it. */
+function setFight(pet:PetRecord,before:{hp:number;max:number},hp:number,now:number){
+ const max=before.max,line=woundLine(max);
+ if(pet.wounds?.some(w=>w.cured===undefined)){
+  const healed=before.hp>=line?Math.min(now,pet.fight?woundHealAt(pet.fight.hp,max,pet.fight.at):now):hp>=line?now:undefined;
+  pet.wounds=pet.wounds.map(w=>w.cured!==undefined?w:healed!==undefined?{at:w.at,cured:Math.max(w.at,healed)}:{...w,heals:woundHealAt(hp,max,now)});
+ }
+ pet.fight={hp,at:now};
 }
 /** 战意 waiting for the next activity: a win after which the owner has not started playing yet. */
 export function hasSpirit(s:Pick<State,'matches'>,playerId:string,pet:PetRecord){
@@ -91,7 +100,7 @@ function sortieBlock(L:BattleLimits,h:PetHolding|undefined,now:number){
 
 /** 派灵宠出征: fight the pet the other member carries now. Only at their pet's stage or above (不能以大欺小).
  * 营救 (`rescue`): fight the captor's pet that caught one's own instead; any stage, outside the sortie limits, once a
- * day, and winning brings it home and leaves the captor's pet 重伤. */
+ * day, and winning brings it home and leaves the captor's pet 重伤 (its 气血 below 25%). */
 export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>number=Math.random){
  const c=petBattleInput.parse(input),p=member(s,a,'斗法'),h=holding(p);
  const prior=h.battles?.find(b=>b.id===c.requestId);if(prior)return prior;
@@ -109,10 +118,10 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
  if(playingNow(s,p.id,now)||playingNow(s,q.id,now))fail('活动进行中不能斗法，等这场打完再来');
  const L=limitsOf(s);
  if(!rescue){const block=sortieBlock(L,h,now);if(block)fail(block)}
- if(isWounded(s,p.id,mine,now))fail('它重伤未愈，等打完下一场活动或者服一颗还魂丹');
- if(!rescue&&isWounded(s,q.id,theirs,now))fail('对方的灵宠重伤未愈，不能挑战');
  if(!rescue&&sameDay(theirs.challenged,now)>=L.challengedPerDay)fail('对方的灵宠今天已经被挑战够多了，明天再来');
  const myHp=petHp(mine,h,gamesOf(s,p.id,now),now),theirHp=petHp(theirs,q.pets,gamesOf(s,q.id,now),now);
+ if(isWounded(mine,myHp))fail(`它重伤未愈，气血回到 ${Math.round(woundShare*100)}% 就好：慢慢会恢复，也可以喂灵果或服丹药`);
+ if(!rescue&&isWounded(theirs,theirHp))fail('对方的灵宠重伤未愈，不能挑战');
  if(myHp.hp<myHp.max*sortieShare)fail(`气血不到 ${Math.round(sortieShare*100)}%，先养一养再出征`);
  if(!rescue&&theirHp.hp<1)fail('对方的灵宠还没缓过来');
  // a rescue goes ahead even against a worn-out guard: it still stands up to fight
@@ -123,8 +132,10 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
  if(revenge)revenge.avenged=true;
  const sides=[{p,h,pet:mine},{p:q,h:holding(q),pet:theirs}] as const;
  sides.forEach((x,i)=>{
-  x.pet.fight={hp:r.hp[i],at:now};
-  if(r.hp[i]<=0||(rescue&&i===1&&r.winner===0))x.pet.wounds=[...(x.pet.wounds??[]).slice(-4),{at:now}];
+  // a guard beaten in a rescue is left 重伤 too: its 气血 goes below the line
+  const before=i===0?myHp:theirHp,beaten=rescue&&i===1&&r.winner===0,hp=beaten?Math.min(r.hp[i],woundLine(before.max)-1):r.hp[i];
+  setFight(x.pet,before,hp,now);
+  if(r.hp[i]<=0||beaten)x.pet.wounds=[...(x.pet.wounds??[]).slice(-4),{at:now,heals:woundHealAt(Math.max(0,hp),before.max,now)}];
   if(i===r.winner){x.pet.spirits=[...(x.pet.spirits??[]).slice(-4),now];x.pet.affinity+=battleSpirit.affinity;x.pet.wins=(x.pet.wins??0)+1}
   else x.pet.losses=(x.pet.losses??0)+1;
  });
@@ -163,7 +174,7 @@ export function petPotion(s:State,a:Account,input:unknown,now:number){
  const stage=fightStage(pet);if(!stage)fail('灵蛋用不上丹药');
  if(c.useHeld){if((h.potions?.[c.kind]??0)<1)fail(`没有存着的${potion.name}`)}
  else if(c.expectedPrice!==potion.price)fail(`409: ${potion.name}价格已更新，请刷新后重新确认`);
- const hp=petHp(pet,h,gamesOf(s,p.id,now),now),wounded=isWounded(s,p.id,pet,now);
+ const hp=petHp(pet,h,gamesOf(s,p.id,now),now),wounded=isWounded(pet,hp);
  if(c.kind==='heal'&&hp.hp>=hp.max)fail('它的气血是满的');
  if(c.kind==='revive'){
   if(!wounded&&hp.hp>=hp.max)fail('它没有受伤');
@@ -173,7 +184,7 @@ export function petPotion(s:State,a:Account,input:unknown,now:number){
   if(treasureBalance(s,p.id)<potion.price)fail('囊中羽币不足');
   appendTreasureLedger(s,{playerId:p.id,delta:-potion.price,kind:'redeem',reason:potion.name,actor:a.id,at:now,requestId:c.requestId});
  }
- if(c.kind==='heal')pet.fight={hp:Math.min(hp.max,hp.hp+Math.round(hp.max*battleRecovery.heal)),at:now};
+ if(c.kind==='heal')setFight(pet,hp,Math.min(hp.max,hp.hp+Math.round(hp.max*battleRecovery.heal)),now);
  else{pet.fight={hp:hp.max,at:now};pet.wounds=(pet.wounds??[]).map(w=>w.cured===undefined?{...w,cured:now}:w)}
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petPotion',reason:potion.name,changes:{playerId:p.id,petId:pet.id,requestId:c.requestId,...(c.useHeld?{held:true}:{price:potion.price})}});
 }
@@ -218,7 +229,7 @@ export function fruitHeal(s:State,a:Account,petId:unknown,now:number,care:()=>vo
  const before=pet?.care?.day===petDay(now)?pet.care.fruit??0:0,start=pet&&p&&fightStage(pet)&&pet.fight?petHp(pet,p.pets,gamesOf(s,p.id,now),now):undefined;
  care();
  const fed=(pet?.care?.day===petDay(now)?pet.care.fruit??0:0)-before;
- if(pet&&start&&fed>0&&start.hp<start.max)pet.fight={hp:Math.min(start.max,start.hp+Math.round(start.max*battleRecovery.fruit*fed)),at:now};
+ if(pet&&start&&fed>0&&start.hp<start.max)setFight(pet,start,Math.min(start.max,start.hp+Math.round(start.max*battleRecovery.fruit*fed)),now);
 }
 export function applyPetBattle(s:State,a:Account,action:string,input:unknown,now:number){
  const parsed=parseDomainCommand(schemas,action,input);if(!parsed)return false;
@@ -259,11 +270,11 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
  const L=limitsOf(s),p=s.players.find(x=>x.id===a.playerId),h=p?.pets,mine=p?countedGames(s,ledger.byPlayer.get(p.id)):[];
  const names=new Map(s.players.map(x=>[x.id,x.name]));
  const pets=Object.fromEntries((h?.items??[]).filter(x=>fightStage(x)).map(pet=>{const hp=petHp(pet,h,mine,now);
-  return [pet.id,{...hp,full:msToFull(hp.hp,hp.max),wounded:!!p&&isWounded(s,p.id,pet,now),spirit:!!p&&hasSpirit(s,p.id,pet),wins:pet.wins??0,losses:pet.losses??0}]}));
+  return [pet.id,{...hp,full:msToFull(hp.hp,hp.max),wounded:isWounded(pet,hp),spirit:!!p&&hasSpirit(s,p.id,pet),wins:pet.wins??0,losses:pet.losses??0}]}));
  const opponents=!p?[]:s.players.filter(q=>q.id!==p.id&&q.enabled&&!isGuest(s,q.id)&&s.accounts.some(x=>x.playerId===q.id)).flatMap(q=>{
   const pet=carriedOwnPet(q.pets,now),stage=pet&&fightStage(pet);if(!pet||!stage)return [];
   const hp=petHp(pet,q.pets,countedGames(s,ledger.byPlayer.get(q.id)),now);
-  return [{playerId:q.id,name:q.name,kind:pet.kind,stage,level:petLevel(pet.affinity),hp:hp.hp,max:hp.max,wounded:isWounded(s,q.id,pet,now),
+  return [{playerId:q.id,name:q.name,kind:pet.kind,stage,level:petLevel(pet.affinity),hp:hp.hp,max:hp.max,wounded:isWounded(pet,hp),
    tired:sameDay(pet.challenged,now)>=L.challengedPerDay,busy:playingNow(s,q.id,now)}];
  }).sort((x,y)=>stageRank[y.stage]-stageRank[x.stage]||y.level-x.level||x.name.localeCompare(y.name,'zh-CN'));
  // a pet's name is seen only by its owner, so the other side's is left out

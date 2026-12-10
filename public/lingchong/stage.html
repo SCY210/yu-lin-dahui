@@ -111,7 +111,7 @@ const BASE_LINES = {
   weary: ['没力气…', '让我歇一会儿', '好疼…抱抱', '打不动了…']
 };
 const pick = a => a[Math.floor(Math.random() * a.length)];
-/* 重伤 (docs/PET_BATTLE.md): the pet is 没精神 until it heals: head down, eyes half shut, no hops */
+/* 重伤 (docs/PET_BATTLE.md): the pet is 没精神 until its 气血 is back at 25%: head down, eyes half shut, no hops */
 const weary = () => !!(cur && cur.wounded && cur.stage !== 'egg');
 let LINES = BASE_LINES;
 
@@ -153,7 +153,7 @@ function ui() {
   $('fruitN').textContent = fruitLeft;
   $('throwN').textContent = (visitor ? visitThrows : day.throws) + '/' + THROW_MAX;
   $('fruitBtn').disabled = fruitLeft <= 0; $('fruitBtn').hidden = visitor; document.querySelector('.tray').classList.toggle('visit', visitor);
-  $('hint').textContent = weary() ? (visitor ? '它重伤了，没精神…' : '重伤了，没精神…打完下一场活动或服还魂丹就好') : visitor && cur ? (cur.stage === 'egg' ? '来串门：点一点灵蛋会晃' : '来串门：点头 · 戳肚子 · 长按抚摸 · 抛羽毛球，逗它不加亲密度') : !cur ? '孵化巢空着' : cur.stage === 'egg' ? (cur.inNest ? '点蛋会晃 · 每天第一次长按捂蛋算半局' : '先放进孵化巢才会孵') : '点头 · 戳肚子 · 长按抚摸 · 左右拖空白处转身';
+  $('hint').textContent = weary() ? (visitor ? '它重伤了，没精神…' : '重伤了，没精神…气血回到 25% 就好') : visitor && cur ? (cur.stage === 'egg' ? '来串门：点一点灵蛋会晃' : '来串门：点头 · 戳肚子 · 长按抚摸 · 抛羽毛球，逗它不加亲密度') : !cur ? '孵化巢空着' : cur.stage === 'egg' ? (cur.inNest ? '点蛋会晃 · 每天第一次长按捂蛋算半局' : '先放进孵化巢才会孵') : '点头 · 戳肚子 · 长按抚摸 · 左右拖空白处转身';
 }
 function saveDay() { store.set('day', day); ui(); }
 /* ---------- sound ---------- */

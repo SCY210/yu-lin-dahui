@@ -3,7 +3,7 @@ import {lazy,useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
-import {battleRecovery,battleRulesVersion,battleSpirit,elementFactor,elementOf,fight,skillsAt,sortieShare,stageRank,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
+import {battleRecovery,battleRulesVersion,battleSpirit,elementFactor,elementOf,fight,skillsAt,sortieShare,stageRank,woundHealAt,woundLine,woundShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
 import {PetMark} from './pet-mark';
 import Deferred from './deferred';
 const PetGardenDialog=lazy(()=>import('./pet-garden'));
@@ -48,7 +48,7 @@ export function PetVitals({pet,battle,balance,open,busy}:{pet:Pet;battle:BattleV
    {v.wounded&&<em className="hurt">重伤 · 没精神</em>}{v.spirit&&<em className="spirit">战意</em>}
    <span>{v.wins} 胜 {v.losses} 负</span></div>
   <HpBar hp={v.hp} max={v.max}/>
-  <p className="pet-note">{v.wounded?'重伤中：下一场活动里它不算携带（没有陪伴羽币、天赋和道缘加成），那场打完就好。':full?'气血是满的。':`不用管也会慢慢恢复，再过约 ${waitText(v.full)} 回满；带着它打球每局也回 ${Math.round(battleRecovery.game*100)}%，喂灵果回 ${Math.round(battleRecovery.fruit*100)}%。`}
+  <p className="pet-note">{v.wounded?`重伤中：气血回到 ${woundLine(v.max)}（${Math.round(woundShare*100)}%）就好，不用回满；不用管约 ${waitText(woundHealAt(v.hp,v.max,0))}，喂灵果、服回春丹更快。在那之前开始的活动里它不算携带（没有陪伴羽币、天赋和道缘加成）。`:full?'气血是满的。':`不用管也会慢慢恢复，再过约 ${waitText(v.full)} 回满；带着它打球每局也回 ${Math.round(battleRecovery.game*100)}%，喂灵果回 ${Math.round(battleRecovery.fruit*100)}%。`}
    {v.spirit?` 带着战意：下一场活动陪伴羽币 ×${battleSpirit.companion}、天赋羽币 ×${battleSpirit.talent}，每赢一局多 ${battleSpirit.seasonPoints} 季度积分。`:''}</p>
   <ul className="pb-skills">{all.map((s,i)=><li key={s.id} className={i<skills.length?'':'locked'}><b>{s.name}</b>{s.effect}{i>=skills.length?`（${i===2?'成年':'化形'}解锁）`:''}</li>)}</ul>
   <div className="pet-actions">

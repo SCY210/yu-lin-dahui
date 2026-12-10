@@ -80,8 +80,9 @@ try{
  await act(()=>button('回放').props.onClick());
  assert.ok(page().includes('旧规则'));
  // The pet panel: 气血, marks, moves locked by stage, and the two pills.
- await mount(React.createElement(PetVitals,{pet:pet(),battle:battle({pets:{p1:{hp:30,max,full:5*3600000,wounded:true,spirit:false,wins:0,losses:1}}}),balance:500,open,busy:false}));
- assert.ok(page().includes(`气血 30/${max}`));assert.ok(page().includes('重伤'));assert.ok(page().includes('下一场活动里它不算携带'));
+ await mount(React.createElement(PetVitals,{pet:pet(),battle:battle({pets:{p1:{hp:10,max,full:5*3600000,wounded:true,spirit:false,wins:0,losses:1}}}),balance:500,open,busy:false}));
+ assert.ok(page().includes(`气血 10/${max}`));assert.ok(page().includes('重伤'));
+ assert.ok(page().includes(`气血回到 ${Math.ceil(max*0.25)}（25%）就好，不用回满`),'重伤 ends at a quarter, not at full');assert.ok(page().includes('在那之前开始的活动里它不算携带'));
  assert.ok(page().includes('燃心伤害 ×1，下一击 ×2（化形解锁）'));assert.ok(!page().includes('狐火伤害 ×1.6（'),'the third move is open for an adult');
  await act(()=>button('还魂丹').props.onClick());
  assert.equal(forms.at(-1).action,'petPotion');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'p1',kind:'revive',expectedPrice:300});

@@ -20,6 +20,18 @@ export const maxHp=(stage:FightStage,level:number)=>Math.round(stageHp[stage]*(1
 export const battleRecovery={hour:0.04,game:0.01,fruit:0.15,heal:0.5} as const;
 /** It may set out with at least this share of its 气血. */
 export const sortieShare=0.25;
+/** 重伤 (docs/PET_BATTLE.md): knocked out and 气血 still below this share of its most. Back at it (by time, games, 灵果 or a
+ * 回春丹), 重伤 is over; it is the same line as sortieShare, so a pet out of 重伤 may set out again. */
+export const woundShare=0.25;
+/** 重伤 from before this moment ended only with the owner's next activity or a 还魂丹; for an activity from here on it ends
+ * when 气血 is back at woundShare, as if by time alone (lib/domain/pet-buffs.ts battleMarks). */
+export const woundShareSince=Date.parse('2026-12-11T00:00:00+01:00');
+/** The 气血 that ends 重伤: woundShare of its most, rounded up, as 气血 is counted in whole points. */
+export const woundLine=(max:number)=>Math.ceil(max*woundShare);
+/** When 气血 `hp` of `max`, recorded at `at`, is back at woundLine by time alone. */
+export const woundHealAt=(hp:number,max:number,at:number)=>at+Math.max(0,Math.ceil((woundLine(max)-hp)/(max*battleRecovery.hour)*3600000));
+/** A 重伤 from before woundShareSince, with no `heals` recorded, ends by time alone this long after the knock-out. */
+export const woundHealMs=Math.ceil(woundShare/battleRecovery.hour*3600000);
 /** The defaults; the owner may change perDay, perWeek and challengedPerDay within battleLimitRange (lib/domain/pet-battle.ts limitsOf). */
 export const battleLimits={perDay:1,perWeek:3,challengedPerDay:2,rounds:12} as const;
 export const battleLimitRange={perDay:20,perWeek:100,challengedPerDay:20} as const;

@@ -73,7 +73,7 @@ function PetCard({pet,garden,ctx,onClose}:{pet:Pet;garden:PetGardenView;ctx:Ctx;
  const why=!battle||garden.self?'':!mine?'你还没有能出征的灵宠':unfitFor(battle,v)||(battle.block??'')||(target?offReason(target,mine.stage as FightStage):'');
  const rescues=battle?.capture?Object.entries(battle.capture.away).filter(([,a])=>a.byId===garden.playerId):[];
  const go=(f:()=>void)=>{onClose();f()};
- const status=pet.away?`被 ${pet.away.byName} 羁押着，约 ${waitText(pet.away.left)}后回来。`:pet.wounded?'重伤中，下一场活动要歇着。':pet.carried?'正跟着主人，别人挑战时由它迎战。':'在储物戒里歇着。';
+ const status=pet.away?`被 ${pet.away.byName} 羁押着，约 ${waitText(pet.away.left)}后回来。`:pet.wounded?'重伤中，气血回到 25% 就好。':pet.carried?'正跟着主人，别人挑战时由它迎战。':'在储物戒里歇着。';
  return <section className="pb-vitals pg-card" aria-label={(pet.name||label(pet.kind))+'的情况'}>
   <div className="pb-vitals-head"><b>{pet.name||label(pet.kind)}</b><span>{label(pet.kind)} · {elementOf(pet.kind as never)} · {petStageNames[pet.stage]} Lv.{pet.level}</span></div>
   <div className="pb-vitals-head"><b>气血 {pet.hp}/{pet.max}</b>{pet.wounded&&<em className="hurt">重伤 · 没精神</em>}{pet.away&&<em className="hurt">被羁押</em>}<span>{pet.wins} 胜 {pet.losses} 负</span></div>
