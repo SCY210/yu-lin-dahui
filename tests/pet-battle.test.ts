@@ -278,3 +278,19 @@ test('阿尔宙斯与皮卡丘四招随阶段解锁，双方斗法可重放且�
   assert.deepEqual(result,fight(a,b,2035));assert.ok(result.rounds>0&&result.rounds<=12);assert.ok(result.hp.every(n=>Number.isFinite(n)&&n>=0));
  }
 });
+
+test('守家: when the carried pet is 重伤 the next fit one stands in, the most 亲密 first; with none fit it cannot be challenged',()=>{
+ const s=fixture(),now=t0;
+ const mine=give(s,'A','qilin','adult',{affinity:200});
+ const qing=give(s,'B','qing','baby',{affinity:100}),water=give(s,'B','water','baby',{affinity:300}),fire=give(s,'B','fire','baby',{affinity:50});
+ const ledger=()=>realmLedger(s,now),hurt=(p:PetRecord)=>{p.fight={hp:0,at:now};p.wounds=[{at:now,heals:now+day}]};
+ const seen=()=>petBattleView(s,acct(s,'A'),ledger(),now)!.opponents.find(o=>o.playerId==='B')!;
+ assert.equal(seen().kind,'fire');assert.ok(!('standIn' in seen()),'the carried one defends while fit');
+ hurt(fire);
+ assert.deepEqual([seen().kind,seen().standIn,seen().wounded],['water',true,false],'the most 亲密 of the rest stands in');
+ const log=petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},now,()=>0.5);
+ assert.equal(log.defender.petId,water.id,'and it is the one fought');
+ hurt(water);assert.equal(seen().kind,'qing','then the next');
+ hurt(qing);assert.deepEqual([seen().kind,seen().wounded],['fire',true],'none fit: the carried one, 重伤');
+ assert.equal(player(s,'B').pets!.carry!.at(-1)!.petId,fire.id,'what they carry is unchanged');
+});

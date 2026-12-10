@@ -87,11 +87,21 @@ function rival(s:State,targetId:string){
  if(!q?.enabled||isGuest(s,q.id)||!s.accounts.some(x=>x.playerId===q.id))fail('对方不是已启用的正式球友');
  return q;
 }
-/** The pet a member has with them now; one caught from someone else does not fight. */
+/** 守家: the pet a member carries defends; one caught from someone else does not fight. When the carried one is 重伤,
+ * the next one stands in (2026-12-10, 宗主要求): of their other hatched pets at home, not hidden and not 重伤, the one with
+ * the most 亲密 (the order of their 灵宠园). With none fit, the carried one is still the target, and so not to be fought. */
+export function guardOf(s:State,q:Player,games:readonly RatedGame[],now:number){
+ const carried=carriedOwnPet(q.pets,now);
+ if(!carried||!fightStage(carried)||isHiddenPet(s,q.id,carried))return undefined;
+ const fit=(x:PetRecord)=>!isWounded(x,petHp(x,q.pets,games,now));
+ if(fit(carried))return {pet:carried,standIn:false};
+ const next=(q.pets?.items??[]).filter(x=>x.id!==carried.id&&fightStage(x)&&!activeCapture(x,now)&&!isHiddenPet(s,q.id,x)&&fit(x)).sort((x,y)=>y.affinity-x.affinity)[0];
+ return next?{pet:next,standIn:true}:{pet:carried,standIn:false};
+}
 function opponent(s:State,targetId:string,now:number){
- const q=rival(s,targetId),pet=carriedOwnPet(q.pets,now);
- if(!pet||!fightStage(pet)||isHiddenPet(s,q.id,pet))fail('对方没有携带已破壳的灵宠');
- return {q,pet};
+ const q=rival(s,targetId),guard=guardOf(s,q,gamesOf(s,q.id,now),now);
+ if(!guard)fail('对方没有携带已破壳的灵宠');
+ return {q,pet:guard.pet};
 }
 /** Why this member cannot set out right now, if they cannot. */
 function sortieBlock(L:BattleLimits,h:PetHolding|undefined,now:number){
@@ -301,9 +311,9 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
  const pets=Object.fromEntries((h?.items??[]).filter(x=>fightStage(x)).map(pet=>{const hp=petHp(pet,h,mine,now);
   return [pet.id,{...hp,full:msToFull(hp.hp,hp.max),wounded:isWounded(pet,hp),spirit:!!p&&hasSpirit(s,p.id,pet),wins:pet.wins??0,losses:pet.losses??0}]}));
  const opponents=!p?[]:s.players.filter(q=>q.id!==p.id&&q.enabled&&!isGuest(s,q.id)&&s.accounts.some(x=>x.playerId===q.id)).flatMap(q=>{
-  const pet=carriedOwnPet(q.pets,now),stage=pet&&fightStage(pet);if(!pet||!stage||isHiddenPet(s,q.id,pet))return [];
-  const hp=petHp(pet,q.pets,countedGames(s,ledger.byPlayer.get(q.id)),now);
-  return [{playerId:q.id,name:q.name,kind:pet.kind,stage,level:petLevel(pet.affinity),hp:hp.hp,max:hp.max,wounded:isWounded(pet,hp),
+  const games=countedGames(s,ledger.byPlayer.get(q.id)),guard=guardOf(s,q,games,now),pet=guard?.pet,stage=pet&&fightStage(pet);if(!guard||!pet||!stage)return [];
+  const hp=petHp(pet,q.pets,games,now);
+  return [{playerId:q.id,name:q.name,kind:pet.kind,stage,level:petLevel(pet.affinity),hp:hp.hp,max:hp.max,wounded:isWounded(pet,hp),...(guard.standIn?{standIn:true}:{}),
    tired:sameDay(pet.challenged,now)>=L.challengedPerDay,busy:playingNow(s,q.id,now)}];
  }).sort((x,y)=>stageRank[y.stage]-stageRank[x.stage]||y.level-x.level||x.name.localeCompare(y.name,'zh-CN'));
  // a pet's name is seen only by its owner, so the other side's is left out

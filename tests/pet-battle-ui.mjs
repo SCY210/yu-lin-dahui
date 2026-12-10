@@ -18,7 +18,7 @@ const log=(f)=>{const attacker=side('me','fire','adult','焰团'),defender=side(
  return {id:'b1',at:Date.parse('2026-12-10T18:00:00Z'),v:2,seed,attacker,defender,winner:r.winner,knockout:r.knockout,coins:r.knockout?10:0,attackerName:'我',defenderName:'阿B',side:0,...f}};
 const battle=f=>({pets:{p1:{hp:max,max,full:0,wounded:false,spirit:false,wins:2,losses:1}},
  opponents:[{playerId:'B',name:'阿B',kind:'qilin',stage:'adult',level:3,hp:80,max:100,wounded:false,tired:false,busy:false},
-  {playerId:'C',name:'阿C',kind:'qing',stage:'baby',level:1,hp:60,max:60,wounded:false,tired:false,busy:false},
+  {playerId:'C',name:'阿C',kind:'qing',stage:'baby',level:1,hp:60,max:60,wounded:false,tired:false,busy:false,standIn:true},
   {playerId:'D',name:'阿D',kind:'water',stage:'ascend',level:4,hp:0,max:140,wounded:true,tired:false,busy:false}],
  battles:[],unseen:0,sortiesToday:0,sortiesWeek:1,limits:{perDay:1,perWeek:3,challengedPerDay:2,rounds:12},block:null,busy:false,
  potions:{heal:{name:'回春丹',price:80},revive:{name:'还魂丹',price:300}},...f});
@@ -46,6 +46,10 @@ try{
  await act(()=>button('挑战').props.onClick());
  assert.equal(forms.at(-1).action,'petBattle');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{targetId:'B',petId:'p1'});
  assert.ok(forms.at(-1).description.includes('被打空就重伤'));
+ // 阿C's carried pet is 重伤: another of theirs stands in, and says so
+ assert.ok(page().includes('青羽灵雀 · 幼崽 Lv.1 · 替补守家'));assert.ok(!page().includes('碧玉麒麟 · 成年 Lv.3 · 替补守家'));
+ await act(()=>buttons().filter(b=>text(b)==='挑战')[1].props.onClick());
+ assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{targetId:'C',petId:'p1'});assert.ok(forms.at(-1).description.includes('由它替补守家'));
  // Out of sorties: every challenge is off, with the reason.
  await mount(React.createElement(PetBattleSection,{data:data(battle({sortiesToday:1,block:'今天已经出征过了，明天再来'})),open,run,busy:false}));
  assert.ok(page().includes('今天已经出征过了，明天再来，现在不能出征'));
