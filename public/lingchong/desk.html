@@ -119,7 +119,11 @@ function start() {
     const c = B.centerY || 0.62;
     B.body.scale.set(1 - sq * 0.5, 1 + sq, 1 - sq * 0.5);
     B.body.rotation.z = roll; B.body.position.set(c * Math.sin(roll), hop + c - c * Math.cos(roll), 0);
-    B.head.rotation.set(headX, headY, headZ);
+    /* A head turns about its own centre, so bowing it far sinks the face into the body (重伤 + 落败 add up to 0.8).
+       Past the model's headDown (default 0.22) the rest becomes a forward lean of the whole body, about the feet. */
+    const down = B.headDown != null ? B.headDown : 0.22;
+    B.body.rotation.x = headX > down ? Math.min(headX - down, 0.6) * 0.35 : 0;
+    B.head.rotation.set(Math.min(headX, down), headY, headZ);
     B.eyes.forEach(e => { e.scale.y = Math.max(0.08, eye); });
     B.blush.forEach(m => { m.material.opacity = S.pet || S.held ? 0.9 : 0.5; });
     B.jaw.rotation.x = jaw;
