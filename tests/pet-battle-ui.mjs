@@ -15,7 +15,7 @@ const pet=f=>({id:'p1',kind:'fire',name:'焰团',source:'draw',stage:'adult',aff
 const max=petMaxHp('fire','adult',3);
 const side=(playerId,kind,stage,name)=>({playerId,petId:playerId+'-'+kind,kind,stage,level:3,hp:petMaxHp(kind,stage,3),max:petMaxHp(kind,stage,3),name});
 const log=(f)=>{const attacker=side('me','fire','adult','焰团'),defender=side('B','qilin','adult',''),seed=4242,r=fight(attacker,defender,seed);
- return {id:'b1',at:Date.parse('2026-12-10T18:00:00Z'),v:1,seed,attacker,defender,winner:r.winner,knockout:r.knockout,coins:r.knockout?10:0,attackerName:'我',defenderName:'阿B',side:0,...f}};
+ return {id:'b1',at:Date.parse('2026-12-10T18:00:00Z'),v:2,seed,attacker,defender,winner:r.winner,knockout:r.knockout,coins:r.knockout?10:0,attackerName:'我',defenderName:'阿B',side:0,...f}};
 const battle=f=>({pets:{p1:{hp:max,max,full:0,wounded:false,spirit:false,wins:2,losses:1}},
  opponents:[{playerId:'B',name:'阿B',kind:'qilin',stage:'adult',level:3,hp:80,max:100,wounded:false,tired:false,busy:false},
   {playerId:'C',name:'阿C',kind:'qing',stage:'baby',level:1,hp:60,max:60,wounded:false,tired:false,busy:false},
@@ -92,7 +92,7 @@ try{
  await act(()=>button('斗法规则').props.onClick());
  assert.ok(page().includes('规则：每天出征 1 次、每周 3 次；只能挑战品阶不低于自己的灵宠；每只灵宠每天最多被挑战 2 次'));
  // A battle from older rules shows only the result.
- await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[log({v:0})]})),open,run,busy:false}));
+ await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[log({v:1})]})),open,run,busy:false}));
  await act(()=>button('回放').props.onClick());
  assert.ok(page().includes('旧规则'));
  // The pet panel: 气血, marks, moves locked by stage, and the two pills.

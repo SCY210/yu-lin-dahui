@@ -94,6 +94,17 @@ try{
  await act(()=>info('说明').props.onClick());
  assert.ok(!page().includes('多得 1 羽币'));assert.ok(page().includes('长按抚摸、喂灵果、抛羽毛球都会加亲密度'));
  await act(()=>info('说明').props.onClick());assert.ok(!page().includes('抛羽毛球都会加亲密度'),'and tapping again folds it');
+ // 攻击、防御、气血 and what the next stage adds; the 破境丹 takes it there at once for 750 羽币, conditions aside.
+ const breakItem={name:'破境丹',price:750},stats={atk:130,def:80,hp:58},nextStats={atk:210,def:100,hp:97};
+ await mount(data({items:[pet({stage:'baby',stats,nextStats})],breakItem},800));
+ assert.ok(page().includes('攻击 130'));assert.ok(page().includes('破境 +80'));assert.ok(page().includes('气血 58'));assert.ok(page().includes('亲密每升一级三项都 +2%'));
+ await act(()=>button('破境丹 · 直接成年').props.onClick());
+ assert.equal(forms.at(-1).action,'petBreak');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1',expectedPrice:750});
+ assert.ok(forms.at(-1).description.includes('攻击 130→210'));assert.ok(forms.at(-1).description.includes('不用打满局数'));
+ await mount(data({items:[pet({stage:'adult',stats,nextStats})],breakItem},700));
+ assert.equal(button('破境丹 · 直接化形').props.disabled,true,'700 羽币 is not enough');
+ await mount(data({items:[pet({stage:'ascend',stats})],breakItem},9000));
+ assert.ok(!button('破境丹'),'nothing past 化形');assert.ok(!page().includes('破境 +'));
  // An adult: 化形 needs the pill as well; carrying and renaming go through confirmations with strict payloads.
  await mount(data({items:[pet({stage:'adult',games:150,level:8,canAscend:true})],pills:0},400));
  assert.equal(button('服下化形丹').props.disabled,true,'no pill, no 化形');

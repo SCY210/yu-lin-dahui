@@ -4,7 +4,7 @@ import {petInfo,type PetKind,type PetStage} from './pet-catalog';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=1;
+export const battleRulesVersion=2;
 export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
 export const petCaptureAdminActions=['petCaptureSwitch','petCaptureFree'] as const;
@@ -13,9 +13,12 @@ export const petBattleAdminActions=['petReviveAll','petRevivePlayer','petPotionP
 export type FightStage=Exclude<PetStage,'egg'>;
 export const stageRank:Record<FightStage,number>={baby:0,adult:1,ascend:2};
 
-/** 气血上限：幼崽 60、成年 100、化形 140，亲密每升一级 +2%，最多 +20%. */
+/** 亲密 Lv: each level past the first adds 2% to 攻击、防御 and 气血上限, up to Lv.20 (+38%). */
+export const levelBoost={perLevel:0.02,maxLevel:20} as const;
+export const levelFactor=(level:number)=>1+(Math.min(levelBoost.maxLevel,Math.max(1,level))-1)*levelBoost.perLevel;
+/** 气血上限：幼崽 60、成年 100、化形 140，再按亲密等级加成（levelFactor）. */
 export const stageHp:Record<FightStage,number>={baby:60,adult:100,ascend:140};
-export const maxHp=(stage:FightStage,level:number)=>Math.round(stageHp[stage]*(1+Math.min(0.2,Math.max(0,level-1)*0.02)));
+export const maxHp=(stage:FightStage,level:number)=>Math.round(stageHp[stage]*levelFactor(level));
 /** Recovery, as a share of the most it can have: each hour, each game it is carried for, a 灵果, a 回春丹. */
 export const battleRecovery={hour:0.04,game:0.01,fruit:0.15,heal:0.5} as const;
 /** It may set out with at least this share of its 气血. */
@@ -82,6 +85,9 @@ export const rarityOf=(kind:PetKind)=>petInfo(kind)?.pool??'draw';
 export const edgeOf=(kind:PetKind)=>rarityEdge[rarityOf(kind)];
 export const hpLean=(kind:PetKind)=>lean[kind]?.hp??1;
 export const petMaxHp=(kind:PetKind,stage:FightStage,level:number)=>Math.round(maxHp(stage,level)*hpLean(kind)*edgeOf(kind));
+/** 攻击、防御、气血上限 as a fight starts, for the 灵宠园 page: each stage, and each 亲密 Lv up to Lv.20, raises all three.
+ * 攻击 and 防御 are shown ×10 so a single level shows; 气血 is the real 气血上限. */
+export const petStats=(kind:PetKind,stage:FightStage,level:number)=>{const s=side({kind,stage,level,hp:0,max:0});return {atk:Math.round(s.atk*10),def:Math.round(s.def*10),hp:petMaxHp(kind,stage,level)}};
 
 export type SkillId='basic'|'gust'|'spin'|'tailwind'|'spark'|'foxfire'|'kindle'|'veil'|'surge'|'nourish'|'claw'|'flash'|'roar'|'thunder'|'plume'|'cry'|'rebirth'|'butt'|'jade'|'quake'|'bliss'|'pat'|'bubble'|'regen'|'tide'|'peck'|'lurk'|'ambush'|'feint'|'swipe'|'rend'|'howl'|'storm'|'slam'|'shell'|'coil'|'mountain'|'flap'|'soar'|'swallow'|'nine'|'lull'|'mend'|'fullmoon';
 export type Skill={id:SkillId;name:string;effect:string;cd:number};
@@ -122,7 +128,7 @@ export function seededRandom(seed:number){
 type Side={f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
  dodge:boolean;foiled:boolean;charged:boolean;stunned:boolean;reborn:boolean;lastHit:boolean;acted:boolean};
 function side(f:Fighter):Side{
- const base=stageStats[f.stage],l=lean[f.kind],lv=1+Math.min(0.2,Math.max(0,f.level-1)*0.02);
+ const base=stageStats[f.stage],l=lean[f.kind],lv=levelFactor(f.level);
  return {f,atk:base.atk*l.atk*power[f.kind][stageRank[f.stage]]*edgeOf(f.kind)*lv,def:base.def*l.def*lv,spd:base.spd*l.spd,hp:Math.max(0,Math.min(f.max,Math.round(f.hp))),cd:{},burn:0,guard:0,weak:0,armor:0,slow:0,
   dodge:false,foiled:false,charged:false,stunned:false,reborn:false,lastHit:false,acted:false};
 }

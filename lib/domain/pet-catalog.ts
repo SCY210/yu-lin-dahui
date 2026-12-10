@@ -38,6 +38,8 @@ export const petWarmGain=0.5;
 /** Growth: games played while carrying the pet and its affinity level. 化形 also takes one 化形丹. */
 export const petGrowth={adult:{games:30,level:3},ascend:{games:150,level:8}} as const;
 export const petPillPrice=500;
+/** 破境丹: the next stage at once, whatever the games and 亲密 (lib/domain/pets.ts petBreak). */
+export const petBreakItem={name:'破境丹',price:750} as const;
 /** 催灵火：烧在孵化巢里的蛋上，它马上孵好（docs/PETS.md）。买了当场用。 */
 export const petQuickenItem={name:'催灵火',price:200} as const;
 /** 灵果 bought with coins (lib/domain/pets.ts petFruitBuy): fed after the day's free ones, each with the same affinity and 气血. */

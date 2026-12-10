@@ -6,9 +6,9 @@ import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {eventRankingEnabled} from './event-ranking';
 import {realmLedger,type RatedGame} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
-import {petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petFruitItem,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petLevel,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetCarry,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
+import {petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petFruitItem,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petLevel,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetCarry,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
 export * from './pet-catalog';
-import {petBattleActionNames,petBattleAdminActions,petCaptureAdminActions} from './pet-battle-rules';
+import {petBattleActionNames,petBattleAdminActions,petCaptureAdminActions,petStats,type FightStage} from './pet-battle-rules';
 import {activeCapture} from './pet-capture-rules';
 
 const id=z.string().min(1).max(80);
@@ -24,6 +24,7 @@ export const petRenameInput=z.object({petId:id,name:z.string().trim().min(1).max
 export const petCareInput=z.object({petId:id,...Object.fromEntries(petCareKinds.map(k=>[k,careCount.optional()])) as Record<typeof petCareKinds[number],z.ZodOptional<typeof careCount>>}).strict();
 export const petPillBuyInput=z.object({expectedPrice:z.number().int().min(1).max(1000000),requestId}).strict();
 export const petAscendInput=z.object({petId:id}).strict();
+export const petBreakInput=z.object({petId:id,expectedPrice:z.number().int().min(1).max(1000000),requestId}).strict();
 export const petGiftInput=z.object({playerId:id,kind:z.enum(petKinds)}).strict();
 /** 宗主收回灵蛋：按 petId 指定；旧版页面只传 kind 时收回这一种里最早的那颗。 */
 export const petGiftRevokeInput=z.object({playerId:id,petId:id.optional(),kind:z.enum(petKinds).optional()}).strict().refine(v=>!!v.petId||!!v.kind,'要指定收回哪颗灵蛋');
@@ -42,7 +43,7 @@ export function quickensHeld(p:Pick<Player,'pets'>){
  const got=(p.pets?.quickenGifts??[]).reduce((n,g)=>n+g.quantity,0);
  return Math.max(0,got-(p.pets?.quickensUsed??0));
 }
-const schemas={petClaim:petClaimInput,petNest:petNestInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput,petGiftRevoke:petGiftRevokeInput,petEggBuy:petEggBuyInput,petQuicken:petQuickenInput,petVisit:petVisitInput,petFruitBuy:petFruitBuyInput};
+const schemas={petBreak:petBreakInput,petClaim:petClaimInput,petNest:petNestInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput,petGiftRevoke:petGiftRevokeInput,petEggBuy:petEggBuyInput,petQuicken:petQuickenInput,petVisit:petVisitInput,petFruitBuy:petFruitBuyInput};
 export const petActions=[...Object.keys(schemas),...petBattleActionNames,...petCaptureAdminActions,...petBattleAdminActions];
 /** A member's own pet actions touch only their own record, so they may rebase onto newer data (app/api/club/route.ts). */
 export const petSelfActions=petActions.filter(a=>a!=='petGift'&&a!=='petGiftRevoke'&&!([...petCaptureAdminActions,...petBattleAdminActions] as readonly string[]).includes(a));
@@ -298,6 +299,23 @@ export function petAscend(s:State,a:Account,input:unknown,now:number){
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petAscend',reason:'灵宠化形',changes:{playerId:p.id,kind:pet.kind,petId:pet.id}});
  return pet;
 }
+/** 破境丹：花羽币让破壳的灵宠马上升到下一阶（幼崽→成年→化形），不看局数和亲密，也不用化形丹。买了当场服下。 */
+export function petBreak(s:State,a:Account,input:unknown,now:number){
+ const c=petBreakInput.parse(input),p=member(s,a,'使用破境丹'),pet=petOf(p,c.petId);
+ const prior=s.treasureLedger.find(r=>r.actor===a.id&&r.requestId===c.requestId);
+ if(prior){if(prior.playerId!==p.id||prior.reason!==petBreakItem.name)fail('此请求编号已经用于其他操作');return pet}
+ if(!pet.hatchedAt)fail('灵蛋要先孵出来才能破境');
+ if(pet.ascendedAt)fail('它已经化形，是最终形态了');
+ if(activeCapture(pet,now))fail('它被押走了，回来以后才能破境');
+ if(c.expectedPrice!==petBreakItem.price)fail(`409: ${petBreakItem.name}价格已更新，请刷新后重新确认`);
+ if(treasureBalance(s,p.id)<petBreakItem.price)fail('囊中羽币不足');
+ home(pet,now);
+ const from=petStage(pet);
+ appendTreasureLedger(s,{playerId:p.id,delta:-petBreakItem.price,kind:'redeem',reason:petBreakItem.name,actor:a.id,at:now,requestId:c.requestId});
+ if(pet.grownAt)pet.ascendedAt=now;else pet.grownAt=now;
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBreak',reason:'服下破境丹',changes:{playerId:p.id,kind:pet.kind,petId:pet.id,from,to:petStage(pet),price:petBreakItem.price}});
+ return pet;
+}
 export function applyPets(s:State,a:Account,action:string,input:unknown,now:number){
  const parsed=parseDomainCommand(schemas,action,input);if(!parsed)return false;
  switch(parsed.action){
@@ -317,6 +335,7 @@ export function applyPets(s:State,a:Account,action:string,input:unknown,now:numb
   case 'petQuicken':petQuicken(s,a,parsed.payload,now);break;
   case 'petVisit':petVisit(s,a,parsed.payload,now);break;
   case 'petFruitBuy':petFruitBuy(s,a,parsed.payload,now);break;
+  case 'petBreak':petBreak(s,a,parsed.payload,now);break;
  }
  return true;
 }
@@ -332,9 +351,11 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
   return {id:pet.id,kind:pet.kind,name:pet.name??petInfo(pet.kind)?.name??'',source:pet.source,stage,affinity:pet.affinity,level:petLevel(pet.affinity),
    hatch:hatchProgress(pet,counted),inNest:h?.nest===pet.id,carried:carried===pet.id,games:companion,
    canHatch:stage==='egg'&&h?.nest===pet.id&&hatchProgress(pet,counted)>=petHatchGames,canGrow:!away&&canGrow(pet,companion),canAscend:!away&&canAscend(pet,companion),away,
+   // 攻击、防御、气血上限 now and at the next stage (what a 破境丹 or growing up brings)
+   ...(stage==='egg'?{}:{stats:petStats(pet.kind,stage as FightStage,petLevel(pet.affinity)),...(stage==='ascend'?{}:{nextStats:petStats(pet.kind,stage==='baby'?'adult':'ascend',petLevel(pet.affinity))})}),
    care:Object.fromEntries(Object.keys(petCareRules).map(k=>[k,pet.care?.day===day?pet.care[k as keyof typeof petCareRules]??0:0]))};
  });
- return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
+ return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,breakItem:petBreakItem,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
   warmedToday:(h?.items??[]).some(x=>x.warmDays?.includes(day)),carryChangedToday:lastChange&&!lost,
   giftKinds:isClubOwner(s,a)?petKinds:[]};
 }

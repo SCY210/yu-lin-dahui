@@ -103,14 +103,17 @@ function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props
  const stage=pet.stage as Exclude<PetStage,'egg'>;
  return <div className="pet-panel">
   <PetVitals pet={pet} battle={pets.battle} balance={balance} open={open} busy={busy}/>
+  <PetStats pet={pet}/>
   {stage==='baby'&&<div className="pet-next"><p><b>下一步：长成成年</b><small>两项都满足就自动长大</small></p><ul className="pet-checks">
    <Check ok={pet.games>=petGrowth.adult.games}>携带它打满 {petGrowth.adult.games} 局（{Math.min(pet.games,petGrowth.adult.games)}/{petGrowth.adult.games}）</Check>
-   <Check ok={pet.level>=petGrowth.adult.level}>亲密到 Lv.{petGrowth.adult.level}（现在 Lv.{pet.level}）</Check></ul></div>}
+   <Check ok={pet.level>=petGrowth.adult.level}>亲密到 Lv.{petGrowth.adult.level}（现在 Lv.{pet.level}）</Check></ul>
+   <BreakButton pet={pet} pets={pets} open={open} busy={busy} balance={balance}/></div>}
   {stage==='adult'&&<div className="pet-next"><p><b>下一步：化形</b></p><ul className="pet-checks">
    <Check ok={pet.games>=petGrowth.ascend.games}>携带它打满 {petGrowth.ascend.games} 局（{Math.min(pet.games,petGrowth.ascend.games)}/{petGrowth.ascend.games}）</Check>
    <Check ok={pet.level>=petGrowth.ascend.level}>亲密到 Lv.{petGrowth.ascend.level}（现在 Lv.{pet.level}）</Check>
    <Check ok={pets.pills>0}>储物戒里有化形丹（{pets.pills} 颗）</Check></ul>
-   <button type="button" className="primary" disabled={busy||!pet.canAscend||!pets.pills} onClick={ascend}>服下化形丹</button></div>}
+   <div className="pet-actions"><button type="button" className="primary" disabled={busy||!pet.canAscend||!pets.pills} onClick={ascend}>服下化形丹</button>
+    <BreakButton pet={pet} pets={pets} open={open} busy={busy} balance={balance}/></div></div>}
   {stage==='ascend'&&<p><b>已经化形</b>，这是它的最终形态。</p>}
   <div className="pet-carry">
    <p className="pet-note">{pet.away?'它被羁押在别人座下，回来之前不能携带，照顾它也不加亲密度。':pet.carried?'携带中：你打的每一局都算它的陪伴局数。':'现在没有携带它，打球不算它的陪伴局数。'}</p>
@@ -190,6 +193,25 @@ export function PetHome({data,open,run,busy=false}:Props){
    <PetOwnerTools data={data} open={open} busy={busy}/>
   </div>
  </div>;
+}
+
+/** 攻击、防御、气血上限 now (lib/domain/pet-battle-rules.ts petStats), and what the next stage adds: each 亲密 Lv and each
+ * stage raises all three. */
+function PetStats({pet}:{pet:Pet}){
+ if(!pet.stats)return null;const s=pet.stats,n=pet.nextStats;
+ const rows:[string,number,number|undefined][]=[['攻击',s.atk,n?.atk],['防御',s.def,n?.def],['气血',s.hp,n?.hp]];
+ return <div className="pet-stats" aria-label="属性">{rows.map(([name,v,next])=><span key={name}>{name} <b>{v}</b>{next!==undefined&&next>v&&<em>破境 +{next-v}</em>}</span>)}
+  <small>亲密每升一级三项都 +2%（到 Lv.20），长成成年、化形再大涨。</small></div>;
+}
+
+/** 破境丹 (lib/domain/pets.ts petBreak): bought and taken at once; the next stage whatever the games and 亲密. */
+function BreakButton({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props['open'];busy:boolean;balance:number}){
+ const item=pets.breakItem;if(!item||pet.stage==='egg'||pet.stage==='ascend')return null;
+ const to=pet.stage==='baby'?'成年':'化形',n=pet.nextStats,s=pet.stats;
+ const gain=n&&s?`攻击 ${s.atk}→${n.atk}、防御 ${s.def}→${n.def}、气血 ${s.hp}→${n.hp}。`:'';
+ const take=()=>open(`服下${item.name}`,'petBreak',{petId:pet.id,expectedPrice:item.price},[],v=>({petId:v.petId,expectedPrice:v.expectedPrice}),
+  `花 ${count(item.price)} 羽币让「${title(pet)}」服下${item.name}，马上${to}，不用打满局数、不看亲密${pet.stage==='adult'?'，也不用化形丹':''}。${gain}${to==='化形'?'化形是最终形态，不能变回。':'成年后不能变回幼崽。'}囊中现有 ${count(balance)} 羽币。`);
+ return <button type="button" className="secondary" disabled={busy||pet.away||balance<item.price} title={balance<item.price?'囊中羽币不足':undefined} onClick={take}>{item.name} · 直接{to} · {count(item.price)} 羽币</button>;
 }
 
 /** 化形丹 (lib/domain/pets.ts petPillBuy): taken by an adult pet that has played enough and is close enough. */
