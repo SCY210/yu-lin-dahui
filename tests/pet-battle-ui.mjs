@@ -54,11 +54,11 @@ try{
  runs.length=0;
  const lost=log({side:1,attackerName:'阿B',defenderName:'我',attacker:side('B','qilin','adult',''),defender:side('me','fire','adult','焰团')});
  const r=fight(lost.attacker,lost.defender,lost.seed);Object.assign(lost,{winner:r.winner,knockout:r.knockout});
- // not seen while another tab is open; seen once 斗法 is shown
+ // the section never marks news seen by itself: the 战报弹窗 does, on any page
  await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[lost],unseen:1})),open,run,busy:false,active:false}));
  assert.deepEqual(runs,[]);
  await act(()=>renderer.update(React.createElement(PetBattleSection,{data:data(battle({battles:[lost],unseen:1})),open,run,busy:false})));
- assert.deepEqual(runs,[['petBattleSeen',{}]]);assert.ok(page().includes('1 条新战报'));
+ assert.deepEqual(runs,[],'showing 斗法 does not mark the news seen');assert.ok(page().includes('1 条新战报'));
  assert.ok(page().includes('阿B派碧玉麒麟来挑战你的焰团'));
  await act(()=>button('回放').props.onClick());
  assert.equal(renderer.root.findAllByType('iframe')[0].props.src,'/lingchong/arena.html?a=qilin&as=adult&b=fire&bs=adult');

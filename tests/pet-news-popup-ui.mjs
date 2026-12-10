@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {build} from 'esbuild';import {mkdirSync} from 'node:fs';import {resolve} from 'node:path';import {pathToFileURL} from 'node:url';import React,{act} from 'react';import renderer from 'react-test-renderer';
 
 // 灵宠战报弹窗 (app/pet-news-popup.tsx): appears for battles fought against this member since they last looked, newest
-// first; 「知道了」 marks them seen once, 「去灵宠园看看」 opens the 灵宠园 (its 斗法 section marks them seen); blocked and
+// first; either button marks them seen once, 「去灵宠园看看」 also opens the 灵宠园 (not offered there); blocked and
 // already-seen news shows nothing.
 mkdirSync('.test-output',{recursive:true});
 await build({entryPoints:['app/pet-news-popup.tsx'],outfile:'.test-output/pet-news-popup-ui.mjs',bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('.')},external:['react','react/*'],loader:{'.css':'empty'},plugins:[{name:'news-shell',setup(b){b.onResolve({filter:/components\/ui\/dialog$/},()=>({path:'dialog',namespace:'news-shell'}));b.onLoad({filter:/.*/,namespace:'news-shell'},()=>({loader:'js',contents:"import {createElement as h} from 'react';export const Dialog=({open,children,onOpenChange})=>open?h('section',{role:'dialog',onOpenChange},children):null;export const DialogContent=({children})=>h('article',null,children);export const DialogHeader=({children})=>children;export const DialogTitle=({children})=>h('h2',null,children);export const DialogDescription=({children})=>h('p',null,children);"}))}}]});
@@ -28,7 +28,11 @@ try{
  assert.equal(seen.length,1,'marked seen once');assert.equal(ui.toJSON(),null,'and closed');
  await act(()=>{ui=renderer.create(React.createElement(Popup,base))});
  await act(()=>button('去灵宠园看看').props.onClick());
- assert.equal(opened.length,1);assert.equal(seen.length,1,'the 斗法 section marks it seen when it unfolds');assert.equal(ui.toJSON(),null);
+ assert.equal(opened.length,1);assert.equal(seen.length,2,'going to look marks it seen too');assert.equal(ui.toJSON(),null);
+ // on the 灵宠园 itself: shown too, with 知道了 only
+ await act(()=>{ui=renderer.create(React.createElement(Popup,{...base,onOpen:undefined}))});
+ assert.ok(text(ui.toJSON()).includes('你的灵宠挨揍了！'));assert.equal(button('去灵宠园看看'),undefined);
+ await act(()=>button('知道了').props.onClick());assert.equal(seen.length,3);assert.equal(ui.toJSON(),null);
  await act(()=>{ui=renderer.create(React.createElement(Popup,{...base,battle:{seenAt:0,battles:[log('won',t,{winner:1,knockout:false})]}}))});
  assert.ok(text(ui.toJSON()).includes('有人来挑战你的灵宠'));assert.ok(text(ui.toJSON()).includes('都守住了'));
  await act(()=>{ui=renderer.create(React.createElement(Popup,{...base,battle:{seenAt:0,battles:[log('taken',t,{rope:{result:'taken',at:t+1,kind:'soul'}})]}}))});

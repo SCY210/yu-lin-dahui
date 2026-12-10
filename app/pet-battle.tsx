@@ -160,9 +160,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
  const [ropesBefore]=useState(()=>new Set(battle.battles.filter(b=>b.side===0&&b.rope).map(b=>b.id))),[ropesShown,setRopesShown]=useState<string[]>([]);
  const ropeDone=battle.battles.find(b=>b.side===0&&b.rope&&!ropesBefore.has(b.id)&&!ropesShown.includes(b.id));
  const ropeBox=ropeDone&&<RopeResult log={ropeDone} days={capture?.rules.days??3} onClose={()=>setRopesShown(x=>[...x,ropeDone.id])}/>;
- // battles fought against this member while away: seen once this tab is shown
- const seen=useRef(false);
- useEffect(()=>{if(active&&battle.unseen&&!seen.current){seen.current=true;void run('petBattleSeen',{}).catch(()=>undefined)}},[active,battle.unseen,run]);
+ // battles fought against this member while away are marked seen by the 战报弹窗 (app/pet-news-popup.tsx), on any page
  const recordVisit=useCallback((id:string)=>{void run('petVisit',{playerId:id}).catch(()=>undefined)},[run]);
  const news=battle.unseen>0&&<em className="hurt">{battle.unseen} 条新战报</em>;
  const garden=visit&&<Deferred><PetGardenDialog key={visit} playerId={visit} ctx={{data,open,busy,visit:recordVisit}} onClose={()=>setVisit(null)}/></Deferred>;

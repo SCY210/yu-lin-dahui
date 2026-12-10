@@ -4,9 +4,9 @@ import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@
 import {petNews,type NewsLog} from '../lib/client/pet-news';
 import './pet-news-popup.css';
 
-/** 灵宠战报弹窗 (docs/PET_BATTLE.md): shown when the app opens and someone challenged this member's pets since they last
- * looked. 「去灵宠园看看」 opens the 斗法 section, which marks the news seen when it unfolds; 「知道了」 marks it seen here. */
-export default function PetNewsPopup({battle,blocked,busy,seen,onOpen}:{battle:{battles:readonly NewsLog[];seenAt?:number}|undefined;blocked:boolean;busy:boolean;seen:()=>Promise<unknown>;onOpen:()=>void}){
+/** 灵宠战报弹窗 (docs/PET_BATTLE.md): shown on any page, 灵宠园 included, when someone challenged this member's pets since
+ * they last looked. Either button marks the news seen; 「去灵宠园看看」 (not offered on the 灵宠园 itself) also goes there. */
+export default function PetNewsPopup({battle,blocked,busy,seen,onOpen}:{battle:{battles:readonly NewsLog[];seenAt?:number}|undefined;blocked:boolean;busy:boolean;seen:()=>Promise<unknown>;onOpen?:()=>void}){
  const [closed,setClosed]=useState(false);
  const sent=useRef(false);
  const news=petNews(battle);
@@ -20,8 +20,8 @@ export default function PetNewsPopup({battle,blocked,busy,seen,onOpen}:{battle:{
   <ul className="pet-news-list">{news.slice(0,10).map(n=><li key={n.id} className={n.won?'win':'lose'}><b>{n.won?'胜':'负'}</b><span>{n.text}</span><small>{when(n.at)}</small></li>)}</ul>
   {news.length>10&&<p className="pet-news-more">还有 {news.length-10} 场，去灵宠园的斗法区查看。</p>}
   <div className="pet-news-actions">
-   <button type="button" className="primary" disabled={busy} onClick={()=>{setClosed(true);onOpen()}}>去灵宠园看看</button>
-   <button type="button" className="ghost" disabled={busy} onClick={acknowledge}>知道了</button>
+   {onOpen&&<button type="button" className="primary" disabled={busy} onClick={()=>{acknowledge();onOpen()}}>去灵宠园看看</button>}
+   <button type="button" className={onOpen?'ghost':'primary'} disabled={busy} onClick={acknowledge}>知道了</button>
   </div>
  </DialogContent></Dialog>;
 }

@@ -154,10 +154,10 @@ try{
  assert.deepEqual(runs,[],'no news, nothing marked seen');
  await mount(data({items:[fighter]}));
  assert.deepEqual(tabs().map(text),['灵宠','储物戒1','商店'],'no 斗法 tab before 斗法 data');
- // News opens 斗法 by itself: battles fought against this member while away (marked seen), or a pet of theirs away.
+ // News opens 斗法 by itself: battles fought against this member while away (the popup marks them seen), or a pet of theirs away.
  await mount(data({items:[fighter],battle:battle({unseen:2})}));
  assert.equal(shownTab(),'斗法2');assert.ok(page().includes('2 条新战报'));
- assert.deepEqual(runs,[['petBattleSeen',{}]]);
+ assert.deepEqual(runs,[],'the popup marks them seen, not the tab');
  const rules={rope:{name:'缚灵索',perWeek:1,window:600000},ropes:[{id:'vine',name:'藤缚索',chance:0.01,price:10},{id:'rope',name:'缚灵索',chance:0.1,price:30},{id:'immortal',name:'捆仙索',chance:0.3,price:100}],ward:{name:'护主符',price:120,max:1},ransom:{name:'赎灵',price:150},days:3,alert:86400000,escapePerLevel:0.04,revenge:{boost:1.2,days:7},newcomerDays:30};
  const awayPet=pet({id:'e2',kind:'water',name:'小澜',stage:'baby',carried:false,away:true});
  await mount(data({items:[fighter,awayPet],battle:battle({pets:{e1:{hp:60,max:60,full:0,wounded:false,spirit:false,wins:1,losses:0},e2:{hp:10,max:60,full:0,wounded:true,spirit:false,wins:0,losses:1}},
