@@ -134,9 +134,10 @@
     const { THREE, part, basic, V, noRay } = K;
     const g = new THREE.Group();
     const body = new THREE.Group(); g.add(body);
-    /* colour depends on height in body space so head and body blend: pearl at y 0.35 → aqua at y 1.3 */
-    const trunk = part(skinGrad(K, new THREE.SphereGeometry(0.28, 14, 10), (0.35 - 0.72) / 0.85, (1.3 - 0.72) / 0.85), 0xffffff, { part: 'belly', mat: { vertexColors: true } });
-    trunk.scale.set(0.85, 0.85, 1.2); trunk.position.set(0.08, 0.72, -0.16); trunk.rotation.y = -0.6; body.add(trunk);
+    /* the little fish body sits low behind the tummy, under the head rather than behind it, so the tail it carries never stands up
+       behind the head. Colour depends on height in body space so head and body blend: pearl at y 0.35 → aqua at y 1.3 */
+    const trunk = part(skinGrad(K, new THREE.SphereGeometry(0.28, 14, 10), (0.35 - 0.5) / 0.8, (1.3 - 0.5) / 0.8), 0xffffff, { part: 'belly', mat: { vertexColors: true } });
+    trunk.scale.set(0.82, 0.8, 1.25); trunk.position.set(0.06, 0.5, -0.18); trunk.rotation.y = -0.6; body.add(trunk);
     const tummy = part(new THREE.SphereGeometry(0.27, 16, 10), C.cream, { part: 'belly' }); tummy.scale.set(1, 0.8, 0.95); tummy.position.set(0, 0.5, 0.16); body.add(tummy);
     const head = new THREE.Group(); head.position.set(0, 0.8, 0.09); head.scale.setScalar(0.9); body.add(head);
     const skull = part(skinGrad(K, new THREE.SphereGeometry(0.4, 20, 14), (0.35 - 0.86) / 0.97, (1.3 - 0.86) / 0.97), 0xffffff, { part: 'head', mat: { vertexColors: true } });
@@ -152,12 +153,12 @@
       const f = fin(K, { len: 0.2, spread: 0.55, lobes: 2, ribs: 3, thick: 0.022, c1: C.azure, c2: C.finTip, rib: C.deep, part: 'wing', glow: C.glow, nu: 10, nv: 3 });
       f.rotation.set(0, 0.4 * s, -s * (Math.PI / 2 + 0.45)); w.add(f); wings.push(w); pfins.push(f);
     }
-    /* a proper fish tail: a big forked fin standing upright at the low back end of the body, pointing back and a little to the right, so
-       it reads as a tail from the side and peeks out beside the body from the front. No fin on the head or back: there it read as a tail
-       growing from the forehead. */
-    const tail = new THREE.Group(); tail.position.set(0.26, 0.62, -0.38); body.add(tail);
-    const tf = fin(K, { len: 0.42, spread: 0.7, lobes: 2, ribs: 5, thick: 0.03, c1: C.azure, c2: K.mix(C.peach, C.coral, 0.35), rib: C.deep, part: 'tail', glow: C.glow, nu: 14 });
-    orient(K, tf, V(0.8, 0.2, -0.58), V(0.58, 0, 0.8)); tail.add(tf);
+    /* a proper fish tail: a forked fin standing upright at the back end of the low fish body, level with the tummy, pointing back and out
+       to the right, so it reads as a tail from the side and peeks out beside the tummy from the front. Nothing sits on or behind the head:
+       there it read as a tail growing from the forehead. */
+    const tail = new THREE.Group(); tail.position.set(0.24, 0.46, -0.42); body.add(tail);
+    const tf = fin(K, { len: 0.38, spread: 0.65, lobes: 2, ribs: 5, thick: 0.03, c1: C.azure, c2: K.mix(C.peach, C.coral, 0.35), rib: C.deep, part: 'tail', glow: C.glow, nu: 14 });
+    orient(K, tf, V(0.78, -0.05, -0.62), V(0.62, 0, 0.78)); tail.add(tf);
     /* the water bubble: faint shell, one curved shine, a few rising bubbles */
     const bub = new THREE.Group(); bub.position.set(0, 0.78, -0.04); body.add(bub);
     const fxMat = (c, op, extra) => basic(c, Object.assign({ transparent: true, opacity: op, depthWrite: false }, extra || {}));
@@ -361,7 +362,7 @@
       night: ['咕噜…Zzz…']
     },
     stageNotes: {
-      baby: '还没长大的鲤鱼苗，圆鼓鼓地缩在一颗水泡里漂着：奶白小肚皮，额头一点朱红，身后一条叉形小鱼尾往后摆着。',
+      baby: '还没长大的鲤鱼苗，圆鼓鼓地缩在一颗水泡里漂着：奶白小肚皮，额头一点朱红，小鱼身缩在肚子后面，一条叉形小鱼尾从身子后下方往外摆着。',
       adult: '站起来的胖锦鲤：圆脑袋连着胖鱼身，身子往后收细、尾巴往身后右侧甩出，额顶丹红、身上朱红斑和鱼鳞纹，嘟嘟的鲤鱼嘴，背鳍、扇形胸鳍，站在两只圆鳍脚上，身后右侧甩着双叶大鲤鱼尾。',
       ascend: '鲤跃龙门：浮在半空，身子弓起穿过一圈水环，叉形纱尾往身后右侧甩起，长长的纱鳍和发光的丹顶冠鳍，身边绕着一颗龙珠。'
     },
