@@ -89,7 +89,8 @@ try{
  // the owner's tools: heal everyone, and the potion prices
  await mount(React.createElement(PetBattleSection,{data:data(battle()),open,run,busy:false}));
  assert.ok(!button('宗主：'),'members do not see them');
- await mount(React.createElement(PetBattleSection,{data:data(battle({owner:true})),open,run,busy:false}));
+ await mount(React.createElement(PetBattleSection,{data:data(battle({owner:true})),open,run,busy:false}),false);
+ assert.equal(toggle().props['aria-expanded'],false);assert.ok(button('宗主：赏赐全员回满')&&button('宗主：丹药价格'),'the owner finds them without unfolding 斗法');
  await act(()=>button('宗主：赏赐全员回满').props.onClick());
  assert.equal(forms.at(-1).action,'petReviveAll');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{});
  await act(()=>button('宗主：丹药价格').props.onClick());
