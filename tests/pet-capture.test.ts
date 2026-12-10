@@ -45,13 +45,13 @@ function knockedOut(s:State,by:string,mine:PetRecord,target:string,theirs:PetRec
 }
 const rope=(s:State,by:string,log:PetBattleLog,now=t0+min,roll=0,kind:'vine'|'rope'|'immortal'|'soul'='immortal')=>petRope(s,acct(s,by),{battleId:log.id,kind,expectedPrice:ropeOf(kind).price,requestId:crypto.randomUUID()},now,()=>roll)!;
 
-test('a 夺灵索 for 50 羽币 takes the pet for good one time in a thousand: out of the ring of its owner and into the ring of the thrower',()=>{
+test('a 夺灵索 for 250 羽币 takes the pet for good one time in a thousand: out of the ring of its owner and into the ring of the thrower',()=>{
  const s=fixture(),mine=give(s,'A','dragon'),theirs=give(s,'B','water','adult',{affinity:500,name:'小蓝'}),other=give(s,'B','fire');
  s.players[1].pets!.carry=[{petId:theirs.id,at:t0-day}];
  const before=treasureBalance(s,'A'),log=knockedOut(s,'A',mine,'B',theirs);
  const r=rope(s,'A',log,t0+min,0.0009,'soul');
  assert.deepEqual([r.result,r.chance,r.kind],['taken',0.001,'soul']);
- assert.equal(treasureBalance(s,'A'),before-50);
+ assert.equal(treasureBalance(s,'A'),before-250);
  const A=s.players[0].pets!,B=s.players[1].pets!;
  assert.ok(A.items.includes(theirs),'in the ring of the thrower');assert.ok(!B.items.includes(theirs),'gone from the ring of its owner');
  assert.equal(theirs.name,undefined,'its old name stays with the old owner');assert.equal(theirs.affinity,500);assert.equal(theirs.grownAt!==undefined,true,'stage kept');
@@ -69,7 +69,7 @@ test('a 夺灵索 for 50 羽币 takes the pet for good one time in a thousand: o
 });
 
 test('three 缚灵索: 1% for 10, 10% for 30 and 30% for 100 羽币, the same chance against any pet, 3 days either way',()=>{
- assert.deepEqual(captureRules.ropes.map(r=>[r.id,r.chance,r.price]),[['vine',0.01,10],['rope',0.1,30],['immortal',0.3,100],['soul',0.001,50]]);
+ assert.deepEqual(captureRules.ropes.map(r=>[r.id,r.chance,r.price]),[['vine',0.01,10],['rope',0.1,30],['immortal',0.3,100],['soul',0.001,250]]);
  assert.equal(captureRules.days,3);
  assert.equal(ropeOf(undefined).id,'rope','a request from before the three kinds means the plain 缚灵索');
  for(const [kind,chance,price] of [['vine',0.01,10],['rope',0.1,30],['immortal',0.3,100]] as const){

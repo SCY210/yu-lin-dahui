@@ -9,7 +9,7 @@ export const captureRules={
   * kinds (`ropes`), each with its own price and a fixed chance to catch; any kind counts against `perWeek`. The 夺灵索
   * (`keep`) does not hold the pet for 3 days: when it works the pet is the thrower's for good. */
  rope:{name:'缚灵索',perWeek:1,window:10*60000},
- ropes:[{id:'vine',name:'藤缚索',chance:0.01,price:10},{id:'rope',name:'缚灵索',chance:0.1,price:30},{id:'immortal',name:'捆仙索',chance:0.3,price:100},{id:'soul',name:'夺灵索',chance:0.001,price:50,keep:true}],
+ ropes:[{id:'vine',name:'藤缚索',chance:0.01,price:10},{id:'rope',name:'缚灵索',chance:0.1,price:30},{id:'immortal',name:'捆仙索',chance:0.3,price:100},{id:'soul',name:'夺灵索',chance:0.001,price:250,keep:true}],
  /** 护主符: blocks one 缚灵索. */
  ward:{name:'护主符',price:120,max:1},
  /** 赎灵: the owner buys it back; the coins go to the club, not to the captor. */

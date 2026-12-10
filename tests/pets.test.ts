@@ -79,7 +79,7 @@ test('carrying counts companion games, changes once a day, and growth and 化形
  assert.throws(()=>petGift(s,owner,{playerId:p.id,kind:'cat'},coinEpoch),'only pets in the catalogue');
  assert.throws(()=>petGift(s,m,{playerId:p.id,kind:'axolotl'},coinEpoch),/只有宗主/);
  assert.equal(p.pets?.nest,first.id,'a gift waits in the ring while the nest is busy');
- assert.throws(()=>petNest(s,m,{petId:second.id},coinEpoch),/已经有一颗蛋/);
+ petNest(s,m,{petId:second.id},coinEpoch);assert.equal(p.pets?.nest,second.id,'eggs can be swapped');
  first.hatchedAt=second.hatchedAt=coinEpoch;p.pets!.nest=undefined;
  petCarry(s,m,{petId:first.id},coinEpoch);
  petCarry(s,m,{petId:second.id},coinEpoch+hour);
@@ -332,4 +332,26 @@ test('阿尔宙斯和皮卡丘只由宗主赠予，每人每种一次，不进�
   await assert.rejects(()=>apply(s,owner,'petGift',{playerId:'C',kind},t0+1),/已经有/);
   assert.equal(h.items.filter(p=>p.kind===kind).length,1);assert.ok(s.audits.some(a=>a.action==='petGift'));
  }
+});
+
+test('the egg in the nest can be swapped for another; the one taken out keeps its games and goes on from there when it is back',()=>{
+ const s=fixture(),m=acct(s,'B'),p=s.players[1];
+ treasureGrant(s,acct(s,'A'),{playerId:'B',amount:2000,reason:'测试',requestId:crypto.randomUUID()},t0-day);
+ const a=petClaim(s,m,{requestId:crypto.randomUUID()},t0,()=>0),b=petEggBuy(s,m,{expectedPrice:300,requestId:crypto.randomUUID()},t0,()=>0);
+ assert.equal(p.pets!.nest,a.id);
+ play(s,t0+hour,2);
+ assert.equal(hatchProgress(a,gamesOf(s,'B',t0+4*hour)),2);
+ petNest(s,m,{petId:b.id},t0+4*hour);
+ assert.equal(p.pets!.nest,b.id);
+ play(s,t0+5*hour,3);
+ const games=gamesOf(s,'B',t0+9*hour);
+ assert.equal(hatchProgress(a,games),2,'out of the nest: no more games, the two kept');
+ assert.equal(hatchProgress(b,games),3);
+ assert.equal(view(s,'B',t0+9*hour).items.find(x=>x.id===a.id)?.inNest,false);
+ petNest(s,m,{petId:a.id},t0+9*hour);
+ play(s,t0+10*hour,1);
+ const later=gamesOf(s,'B',t0+12*hour);
+ assert.equal(hatchProgress(a,later),3,'back in: two kept and one more');assert.equal(hatchProgress(b,later),3,'and the other keeps its three');
+ assert.equal(s.audits.filter(x=>x.reason==='孵化巢换蛋').length,2);
+ assert.throws(()=>petHatch(s,m,{petId:b.id},t0+12*hour),/还没放进孵化巢|孵化巢/);
 });

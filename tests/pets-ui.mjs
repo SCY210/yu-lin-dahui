@@ -80,7 +80,11 @@ try{
  await showTab('储物戒');assert.ok(page().includes('储物戒里 2/20 只'));
  await act(()=>button('焰尾灵狸灵蛋还没开始孵').props.onClick());
  assert.equal(shownTab(),'灵宠','picking a pet in the ring shows it');
- assert.equal(button('孵化巢里已有蛋').props.disabled,true);
+ // 换蛋: the egg in the nest goes back to the ring with its progress
+ assert.equal(button('换进孵化巢').props.disabled,false);
+ await act(()=>button('换进孵化巢').props.onClick());
+ assert.equal(forms.at(-1).title,'换蛋');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1'});assert.ok(forms.at(-1).description.includes('保留已孵的 2.5 局进度'),forms.at(-1).description);
+ assert.ok(page().includes('在储物戒里等着，已孵 2.5 局'));
  // A baby ready to grow is confirmed by the server once, without a click.
  runs.length=0;
  await mount(data({items:[pet({stage:'baby',carried:true,games:30,level:3,affinity:120,canGrow:true})]}));

@@ -82,7 +82,9 @@ function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props
  const rename=()=>open('给灵宠起名','petRename',{petId:pet.id,name:pet.name},[{key:'name',label:`名字（最多 ${petNameMax} 个字）`}],v=>({petId:v.petId,name:String(v.name??'').trim()}),'球友光顾你的灵宠园时能看到名字。');
  const carry=()=>open('携带灵宠','petCarry',{petId:pet.id},[],v=>({petId:v.petId}),`改为携带「${title(pet)}」。之后开始的比赛算它的陪伴局数。每天只能换一次携带。`);
  const ascend=()=>open('服下化形丹','petAscend',{petId:pet.id},[],v=>({petId:v.petId}),`让「${title(pet)}」服下 1 颗化形丹，化形后是它的最终形态，不能变回。储物戒里有 ${pets.pills} 颗。`);
- const nest=()=>open('放入孵化巢','petNest',{petId:pet.id},[],v=>({petId:v.petId}),`把${title(pet)}放进孵化巢。之后你每打完一局计分小局算 1 局，满 ${petHatchGames} 局破壳。`);
+ const inNest=nestBusy?pets.items.find(x=>x.id===pets.nest):undefined;
+ const nest=()=>inNest?open('换蛋','petNest',{petId:pet.id},[],v=>({petId:v.petId}),`把${title(inNest)}从孵化巢拿回储物戒，换${title(pet)}进去。拿出来的蛋保留已孵的 ${Math.round(inNest.hatch*10)/10} 局进度，以后放回去接着算。之后你每打完一局计分小局算 1 局，满 ${petHatchGames} 局破壳。`)
+  :open('放入孵化巢','petNest',{petId:pet.id},[],v=>({petId:v.petId}),`把${title(pet)}放进孵化巢。之后你每打完一局计分小局算 1 局，满 ${petHatchGames} 局破壳。`);
  if(pet.stage==='egg'){
   const pct=Math.round(pet.hatch/petHatchGames*100),quicken=pets.quicken;
   const held=quicken?.held??0;
@@ -92,8 +94,8 @@ function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props
    `花 ${count(quicken.price)} 羽币在孵化巢下烧一把${quicken.name}，${title(pet)}不用再等 ${petHatchGames} 局，马上破壳。囊中现有 ${count(balance)} 羽币。`);
   return <div className="pet-panel">
    <div className="pet-hatch"><div><b>孵化进度</b><span>{half(pet.hatch)}/{petHatchGames} 局 · {pct}%</span></div><div className="pet-bar"><i style={{width:pct+'%'}}/></div></div>
-   <p className="pet-note">{pet.inNest?`放在孵化巢里，你每打完一局计分小局加 1，满 ${petHatchGames} 局破壳；练习活动不算。`:'还没放进孵化巢。'}每天第一次在上面长按把蛋捂热，算半局{pets.warmedToday?'，今天已经捂过了':''}。</p>
-   {!pet.inNest&&<button type="button" className="primary" disabled={busy||nestBusy} onClick={nest}>{nestBusy?'孵化巢里已有蛋':'放入孵化巢'}</button>}
+   <p className="pet-note">{pet.inNest?`放在孵化巢里，你每打完一局计分小局加 1，满 ${petHatchGames} 局破壳；练习活动不算。`:(pet.hatch>0?`在储物戒里等着，已孵 ${Math.round(pet.hatch*10)/10} 局，放回孵化巢接着算。`:'还没放进孵化巢。')}每天第一次在上面长按把蛋捂热，算半局{pets.warmedToday?'，今天已经捂过了':''}。</p>
+   {!pet.inNest&&<button type="button" className="primary" disabled={busy} onClick={nest}>{nestBusy?'换进孵化巢':'放入孵化巢'}</button>}
    {/* 催灵火 (lib/domain/pets.ts petQuicken): the egg in the nest hatches at once; the stage then plays the hatching */}
    {pet.inNest&&!pet.canHatch&&held>0&&<button type="button" className="primary" disabled={busy} onClick={useHeld}>{`烧${quicken!.name}（宗门赏赐，还有 ${held} 把），马上破壳`}</button>}
    {!pet.inNest&&held>0&&<p className="pet-note">你有 {held} 把宗门赏赐的{quicken!.name}，放进孵化巢后可以烧，蛋马上破壳。</p>}

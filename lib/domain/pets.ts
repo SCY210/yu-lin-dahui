@@ -64,7 +64,9 @@ export function countedGames(s:Pick<State,'events'>,games:readonly RatedGame[]|u
 /** Games toward hatching: finished after the egg went into the nest, plus half a game for each day it was warmed. */
 export function hatchProgress(pet:PetRecord,games:readonly RatedGame[]){
  if(pet.hatchedAt||pet.quickenedAt!==undefined)return petHatchGames;
- const played=pet.nestAt===undefined?0:games.filter(g=>g.end>pet.nestAt!).length;
+ // games while it sat in the nest: now, and any earlier stays before it was swapped out
+ const spans=[...(pet.nestSpans??[]),...(pet.nestAt===undefined?[]:[[pet.nestAt,Infinity] as [number,number]])];
+ const played=games.filter(g=>spans.some(([from,to])=>g.end>from&&g.end<=to)).length;
  return Math.min(petHatchGames,played+(pet.warmDays?.length??0)*petWarmGain);
 }
 /** Games its owner began while this pet was the one carried; not while it was away in 羁押. */
@@ -160,9 +162,12 @@ export function petNest(s:State,a:Account,input:unknown,now:number){
  const c=petNestInput.parse(input),p=member(s,a,'孵蛋'),h=holding(p),pet=petOf(p,c.petId);
  if(pet.hatchedAt)fail('它已经破壳了');
  if(h.nest===pet.id)return pet;
+ // 换蛋: the egg in the nest goes back to the ring and keeps the games it has; this one takes its place
  const current=h.nest?h.items.find(x=>x.id===h.nest):undefined;
- if(current&&!current.hatchedAt)fail('孵化巢里已经有一颗蛋，孵出来再放下一颗');
- h.nest=pet.id;pet.nestAt=now;return pet;
+ if(current&&!current.hatchedAt&&current.nestAt!==undefined){current.nestSpans=[...(current.nestSpans??[]),[current.nestAt,now]];current.nestAt=undefined}
+ h.nest=pet.id;pet.nestAt=now;
+ if(current&&!current.hatchedAt)s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petNest',reason:'孵化巢换蛋',changes:{playerId:p.id,out:current.id,in:pet.id}});
+ return pet;
 }
 /** 捂蛋：每天第一次长按孵化巢里的蛋，算半局。 */
 export function petWarm(s:State,a:Account,input:unknown,now:number){
