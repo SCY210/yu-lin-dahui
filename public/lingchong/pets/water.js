@@ -147,7 +147,7 @@
     const { jaw, mouth } = lipsOn(K, head, [0, -0.15, 0.35], 0.8);
     /* a little dorsal fin on the back of the fish body behind the head (not on the crown, where it read as a tail on the forehead) — the
        first sign of a koi. The page nods the crest group itself, so the lean back along the body sits on an inner group. */
-    const crest = new THREE.Group(); crest.position.set(0.16, 0.92, -0.3); body.add(crest);
+    const crest = new THREE.Group(); crest.position.set(0.2, 0.86, -0.4); body.add(crest);
     const crestLean = new THREE.Group(); crestLean.rotation.set(-0.6, -0.6, 0, 'YXZ'); crest.add(crestLean);
     crestLean.add(fin(K, { len: 0.18, spread: 0.45, lobes: 2, ribs: 3, thick: 0.02, c1: C.azure, c2: C.finTip, rib: C.deep, part: 'belly', edge: true, glow: C.glow, nu: 10, nv: 3 }));
     /* small side fins */
