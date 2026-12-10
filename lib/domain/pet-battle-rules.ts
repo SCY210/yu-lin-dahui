@@ -73,10 +73,12 @@ export const lean:Record<PetKind,{atk:number;def:number;spd:number;hp:number}>={
  duck:{atk:1.016,def:0.95,spd:1.1,hp:0.97},
  fairy:{atk:1.23,def:1.23,spd:1.18,hp:1.15},
  psyduck:{atk:1.26,def:1.22,spd:1.22,hp:1.14},
+ arceus:{atk:1.18,def:1.1,spd:0.92,hp:1.03},
+ pikachu:{atk:0.838,def:1,spd:0.97,hp:1},
  moon:{atk:0.96,def:1.0,spd:1.05,hp:1.02},
 };
 /** Each pet's attack at each stage (baby, adult, ascend), found by scripts/pet-battle-tune.ts. */
-export const power:Record<PetKind,[number,number,number]>={qing:[0.959,1.097,1.041],fire:[0.904,0.986,0.904],water:[0.993,1.029,0.891],dragon:[1.001,1.043,0.941],phoenix:[0.814,0.999,0.914],qilin:[0.94,0.95,0.933],tiger:[0.814,0.863,0.895],turtle:[0.919,0.766,0.771],kun:[0.71,0.721,0.758],axolotl:[1.011,0.94,0.85],duck:[0.97,1.015,1.005],moon:[0.847,0.822,0.81],fairy:[1,1,1],psyduck:[1,1,1]};
+export const power:Record<PetKind,[number,number,number]>={qing:[0.959,1.097,1.041],fire:[0.904,0.986,0.904],water:[0.993,1.029,0.891],dragon:[1.001,1.043,0.941],phoenix:[0.814,0.999,0.914],qilin:[0.94,0.95,0.933],tiger:[0.814,0.863,0.895],turtle:[0.919,0.766,0.771],kun:[0.71,0.721,0.758],axolotl:[1.011,0.94,0.85],duck:[0.97,1.015,1.005],moon:[0.847,0.822,0.81],fairy:[1,1,1],psyduck:[1,1,1],arceus:[0.94,0.95,0.933],pikachu:[1.001,1.043,0.941]};
 /** 稀有度加成 (docs/PET_BATTLE.md): 珍稀 and 宗主赠予 pets hit harder and have more 气血 than the three common ones,
  * by the same factor on both, so they win clearly against a common pet of the same stage. Each tier is balanced within
  * itself by scripts/pet-battle-tune.ts. */
@@ -106,6 +108,8 @@ export const petSkills:Record<PetKind,[Skill,Skill,Skill,Skill]>={
  axolotl:[sk('pat','拍打','普通攻击',0),sk('bubble','泡泡','伤害 ×0.8，对方变慢三回合'),sk('regen','再生','回复 25% 气血'),sk('tide','樱潮','伤害 ×1.8',4)],
  fairy:[sk('pat','拍打','普通攻击',0),sk('cry','撒娇','伤害 ×0.6，对方攻击 −20% 三回合'),sk('regen','月光','回复 25% 气血'),sk('tide','月亮之力','伤害 ×1.8',4)],
  psyduck:[sk('basic','抓挠','普通攻击',0),sk('veil','抱头','先出手，本回合受伤减半'),sk('surge','念力','伤害 ×1.5，被克制也不减'),sk('nourish','祈雨','回复 30% 气血',4)],
+ arceus:[sk('butt','撞击','普通攻击',0),sk('jade','宇宙力量','防御 +40% 三回合'),sk('quake','制裁光砾','伤害 ×1.5'),sk('bliss','自我再生','两回合受伤减半，回复 15% 气血',4)],
+ pikachu:[sk('claw','撞击','普通攻击',0),sk('flash','电光一闪','伤害 ×1.1，20% 麻痹对方一回合'),sk('roar','十万伏特','伤害 ×1.7'),sk('thunder','打雷','伤害 ×1.7，无视防御',4)],
  duck:[sk('peck','啄啄','普通攻击',0),sk('lurk','潜伏','先出手，躲开对方下一次攻击'),sk('ambush','偷袭','对方还没出手时伤害 ×1.8'),sk('feint','声东击西','伤害 ×0.8，让对方下一招落空',4)],
  moon:[sk('basic','软拍','普通攻击',0),sk('lull','清辉','伤害 ×0.8，对方攻击 −20% 三回合'),sk('mend','月华','回复 20% 气血，本回合受伤减半'),sk('fullmoon','满月','先出手，伤害 ×1.5',4)],
 };

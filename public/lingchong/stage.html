@@ -83,6 +83,8 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
 <script src="pets/moon.js?v=20261210glb1"></script>
 <script src="pets/fairy.js?v=20261210glb1"></script>
 <script src="pets/psyduck.js?v=20261210glb1"></script>
+<script src="pets/arceus.js?v=20261210glb1"></script>
+<script src="pets/pikachu.js?v=20261210glb1"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -303,7 +305,7 @@ function attachPet(next) {
   B.racket = makeRacket(); B.racket.visible = false; (B.hand || B.head).add(B.racket);
   B.stars = new THREE.Group(); B.stars.position.copy(B.top.position).y -= 0.04; B.stars.visible = false; B.top.parent.add(B.stars);
   for (let i = 0; i < 3; i++) B.stars.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.06), basic(0xf5c542)));
-  root.add(B.g);
+  root.add(B.g); resize();
 }
 async function buildPet() {
   const epoch = ++buildEpoch, pet = cur ? PETS[cur.kind] : null, stg = st.stage;
@@ -674,7 +676,13 @@ function resize() {
   const w = stageEl.clientWidth, h = stageEl.clientHeight; if (!w || !h) return;
   renderer.setSize(w, h, false); camera.aspect = w / h;
   // Close enough that the pet fills the view; on narrow screens the platform's rim may run past the edges.
-  const dist = Math.max(4.9, 5.1 / camera.aspect);
+  let dist = Math.max(4.9, 5.1 / camera.aspect);
+  if (B && B.g.userData.modelId) {
+    // 长尾模型转到侧面仍须完整入镜；普通灵宠保持原来的取景。
+    const bounds = K.bounds(B.g), x = Math.max(Math.abs(bounds.min.x), Math.abs(bounds.max.x)), z = Math.max(Math.abs(bounds.min.z), Math.abs(bounds.max.z));
+    const halfAngle = Math.atan(Math.tan(17.5 * Math.PI / 180) * camera.aspect);
+    dist = Math.max(dist, (Math.hypot(x, z) + 0.15) / Math.sin(halfAngle));
+  }
   camera.position.set(0, 1.9, dist); camera.lookAt(0, 0.78, 0); camera.updateProjectionMatrix();
 }
 new ResizeObserver(resize).observe(stageEl); resize();

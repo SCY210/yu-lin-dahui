@@ -102,18 +102,25 @@ function addSkin(doc, height) {
   }
 }
 
-function fillEyeJointIndices(glb) {
-  // glTF 允许省略全零缓冲区。Three r128 会读为 null，因此给哥达鸭眼部显式填入零索引。
+function fillImplicitAccessors(glb) {
+  // glTF 允许省略全零缓冲区。Three r128 会读为 null，因此显式补齐眼部关节索引和皮卡丘动画里的全零轨道。
   const bytes = Buffer.from(glb), end = 20 + bytes.readUInt32LE(12);
   const json = JSON.parse(bytes.subarray(20, end).toString('utf8')), binary = bytes.subarray(end + 8);
-  const primitive = json.meshes[0].primitives.find(p => json.materials[p.material].name === 'Eye');
-  const indices = json.accessors[primitive.attributes.JOINTS_0];
-  if (indices.bufferView !== undefined || indices.type !== 'VEC4' || indices.componentType !== 5123) {
-    throw new Error('哥达鸭眼部索引格式与上游锁定版本不符');
+  let extra = 0;
+  for (const accessor of json.accessors) {
+    if (accessor.bufferView !== undefined || accessor.sparse) continue;
+    const elements = {VEC3: 3, VEC4: 4}[accessor.type];
+    const stride = {5123: 2, 5126: 4}[accessor.componentType];
+    if (!elements || !stride) throw new Error('不支持的隐式全零缓冲区格式');
+    const size = accessor.count * elements * stride;
+    accessor.bufferView = json.bufferViews.length;
+    const view = {buffer: 0, byteOffset: binary.length + extra, byteLength: size};
+    if (accessor.componentType === 5123) view.target = 34962;
+    json.bufferViews.push(view);
+    extra += size;
   }
-  const zeros = Buffer.alloc(indices.count * 8);
-  indices.bufferView = json.bufferViews.length;
-  json.bufferViews.push({buffer: 0, byteOffset: binary.length, byteLength: zeros.length, target: 34962});
+  if (!extra) return glb;
+  const zeros = Buffer.alloc(extra);
   json.buffers[0].byteLength = binary.length + zeros.length;
   // 原始补丁使用 Python 标准库的浮点序列化，保留其指数格式才能逐字节复建。
   const serialize = 'import sys,json; sys.stdout.buffer.write(json.dumps(json.load(sys.stdin),separators=(",",":")).encode())';
@@ -147,7 +154,7 @@ for (const model of manifest.models) {
     addSkin(uncompressed, model.id === 173 ? .30064 : .61648);
     bytes = await writer.writeBinary(uncompressed);
   }
-  if (model.id === 55) bytes = fillEyeJointIndices(bytes);
+  bytes = fillImplicitAccessors(bytes);
   verify(bytes, model.sha256, model.file + ' 发布文件');
   results.push([model.file, bytes]);
 }

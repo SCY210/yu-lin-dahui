@@ -25,7 +25,7 @@ T.GLTFLoader=class extends RealLoader {
   }
 };
 // 预置本地加载器，prepare 不应触发远程脚本或模型请求。
-for(const file of ['glb-pets.js','pets/fairy.js','pets/psyduck.js'])vm.runInContext(readFileSync('public/lingchong/'+file,'utf8'),context,{filename:file});
+for(const file of ['glb-pets.js','pets/fairy.js','pets/psyduck.js','pets/arceus.js','pets/pikachu.js'])vm.runInContext(readFileSync('public/lingchong/'+file,'utf8'),context,{filename:file});
 function meshSignature(model){
   model.g.updateMatrixWorld(true);
   const hash=createHash('sha256');let count=0;
@@ -46,14 +46,14 @@ await Promise.all([window.LingPets.fairy.prepare(K,'baby'),window.LingPets.fairy
 assert.equal(loads.get(173),1,'并发准备同种模型只加载一次');
 await assert.rejects(window.LingPets.psyduck.prepare(K,'baby'),/临时网络故障/);
 await window.LingPets.psyduck.prepare(K,'baby');assert.equal(loads.get(54),2,'加载失败可重试');
-for(const kind of ['fairy','psyduck']){
+for(const kind of ['fairy','psyduck','arceus','pikachu']){
  const signatures=[];
  for(const stage of ['baby','adult','ascend']){
   const def=window.LingPets[kind];await def.prepare(K,stage);
   const model=def.build(K,stage),another=def.build(K,stage);
   for(const name of ['g','body','head','jaw','mouth','top','crest','tail','hand'])assert.ok(model[name]?.isObject3D,kind+'/'+stage+'/'+name);
   assert.equal(model.eyes.length,2);assert.equal(model.wings.length,2);
-  const expected={fairy:{baby:173,adult:35,ascend:36},psyduck:{baby:54,adult:54,ascend:55}}[kind][stage];
+  const expected={fairy:{baby:173,adult:35,ascend:36},psyduck:{baby:54,adult:54,ascend:55},arceus:{baby:493,adult:493,ascend:493},pikachu:{baby:172,adult:25,ascend:26}}[kind][stage];
   assert.equal(model.g.userData.modelId,expected);
   const a=meshes(model),b=meshes(another);assert.ok(a.some(m=>m.isSkinnedMesh),'原模型须有可驱动蒙皮');
   for(let i=0;i<a.length;i++){
@@ -78,7 +78,7 @@ for(const kind of ['fairy','psyduck']){
  assert.equal(new Set(signatures).size,3,'三个阶段须有不同的实际姿态、比例或模型');
 }
 const sources=JSON.parse(readFileSync('public/lingchong/models/sources.json','utf8'));
-for(const id of [173,35,36,54,55]){
+for(const id of [173,35,36,54,55,493,172,25,26]){
  const bytes=readFileSync(`public/lingchong/models/${id}.glb`);assert.equal(bytes.toString('ascii',0,4),'glTF');
  const entry=sources.models.find(m=>m.id===id);assert.equal(entry.bytes,bytes.length);assert.equal(entry.sha256,createHash('sha256').update(bytes).digest('hex'),'资产与来源清单哈希一致');
  const metadata=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)));
@@ -92,7 +92,7 @@ let attempts=[];
 function makePet(){const g=new T.Group(),head=new T.Group(),top=new T.Group();g.add(head);head.add(top);return {g,head,top,hand:head,empty:true}}
 const loading={style:{},textContent:'',appendChild(node){this.retry=node}};
 const sandbox={THREE:T,B:null,cur:null,modelLoading:false,growPending:false,A:{},drag:null,shot:null,fruit:null,BASE_LINES:{},LINES:{},K,loading,
- root:new T.Group(),scene:new T.Scene(),basic:()=>new T.MeshBasicMaterial(),makeRacket:()=>new T.Group(),buildEgg:()=>makePet(),disposeTree:()=>{},ui:()=>{},clearTimeout,
+ root:new T.Group(),scene:new T.Scene(),basic:()=>new T.MeshBasicMaterial(),makeRacket:()=>new T.Group(),buildEgg:()=>makePet(),disposeTree:()=>{},resize:()=>{},ui:()=>{},clearTimeout,
  document:{createElement:()=>({})}};
 sandbox.PETS={fairy:{prepare:()=>new Promise((resolve,reject)=>attempts.push({resolve,reject})),build:()=>{const p=makePet();p.g.name='fairy';return p}},psyduck:{build:()=>{const p=makePet();p.g.name='psyduck';return p}}};
 sandbox.st={get stage(){return sandbox.cur?.stage||'egg'},hatch:6};sandbox.HATCH_FULL=6;
@@ -104,4 +104,4 @@ sandbox.cur={id:'a',kind:'fairy',stage:'baby'};const failed=sandbox.buildPet();a
 assert.equal(await failed,false);assert.equal(sandbox.modelLoading,true);assert.equal(loading.style.display,'grid');assert.equal(typeof loading.retry.onclick,'function');
 const retried=loading.retry.onclick();attempts.shift().resolve();assert.equal(await retried,true);assert.equal(sandbox.B.g.name,'fairy');assert.equal(sandbox.modelLoading,false);
 assert.match(stage,/if \(h\.part\) return h\.part/,'射线采用蒙皮命中部位');
-console.log('PASS 现成 GLB：六阶段、真实蒙皮变形、图集表情、独立双实例、去重与重试、过期请求隔离、六张图标');
+console.log('PASS 现成 GLB：十二形态、真实蒙皮变形、图集表情、独立双实例、去重与重试、过期请求隔离、十二张图标');

@@ -56,6 +56,8 @@ async function start() {
     return { B, root, turn, x, face, dir: i === 0 ? 1 : -1, act: null, t0: 0, dur: 0, down: false, glow: 0, blinkAt: 1 + i, blinkT: -9 };
   }); } catch (e) { renderer.dispose(); toParent({ type: 'arena:error' }); return; }
 
+  const modelBounds = new THREE.Box3();
+  if (P.some(p => p.B.g.userData.modelId)) P.forEach(p => modelBounds.union(K.bounds(p.root)));
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 60);
   camera.position.set(0, 2.3, 7.4); camera.lookAt(0, 0.7, 0);
   const clock = () => performance.now() / 1000;
@@ -124,7 +126,12 @@ async function start() {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
     renderer.setSize(w, h, false); camera.aspect = w / h;
     /* narrow screens: step back so both pets fit */
-    camera.position.set(0, 2.3, Math.max(7.4, 8.9 / camera.aspect));
+    let distance = Math.max(7.4, 8.9 / camera.aspect);
+    if (!modelBounds.isEmpty()) {
+      const edge = Math.max(Math.abs(modelBounds.min.x), Math.abs(modelBounds.max.x)) + 0.4;
+      distance = Math.max(distance, Math.max(0, modelBounds.max.z) + edge / (Math.tan(16 * Math.PI / 180) * camera.aspect));
+    }
+    camera.position.set(0, 2.3, distance);
     camera.lookAt(0, 0.7, 0); camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(canvas); resize();

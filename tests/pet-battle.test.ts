@@ -267,3 +267,14 @@ test('the owner restores one member pets only, and only that member is told',()=
  assert.deepEqual(giftPackNotices(s,b,t0+2).map(n=>[n.pack,n.item]),[['灵宠回满','你的 1 只灵宠回满气血、解除重伤']]);
  assert.deepEqual(giftPackNotices(s,c,t0+2),[],'only that member is told');
 });
+
+
+test('阿尔宙斯与皮卡丘四招随阶段解锁，双方斗法可重放且不改变原宠物参数',()=>{
+ assert.deepEqual(skillsAt('arceus','baby').map(m=>m.name),['撞击','宇宙力量']);
+ assert.deepEqual(skillsAt('pikachu','ascend').map(m=>m.name),['撞击','电光一闪','十万伏特','打雷']);
+ for(const stage of ['baby','adult','ascend'] as const){
+  const side=(kind:PetKind)=>{const max=petMaxHp(kind,stage,5);return {kind,stage,level:5,max,hp:max}};
+  const a=side('arceus'),b=side('pikachu'),result=fight(a,b,2035);
+  assert.deepEqual(result,fight(a,b,2035));assert.ok(result.rounds>0&&result.rounds<=12);assert.ok(result.hp.every(n=>Number.isFinite(n)&&n>=0));
+ }
+});

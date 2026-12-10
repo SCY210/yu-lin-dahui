@@ -1,11 +1,13 @@
-/* Local glTF assets use Three r128. Only the two gift pets request the loader. */
+/* Local glTF assets use Three r128. Only gift pets request the loader. */
 (function () {
   'use strict';
-  const stages = { fairy: { baby: 173, adult: 35, ascend: 36 }, psyduck: { baby: 54, adult: 54, ascend: 55 } };
+  const stages = { fairy: { baby: 173, adult: 35, ascend: 36 }, psyduck: { baby: 54, adult: 54, ascend: 55 },
+    arceus: { baby: 493, adult: 493, ascend: 493 }, pikachu: { baby: 172, adult: 25, ascend: 26 } };
   const assets = new Map(), pending = new Map(), scripts = new Map();
   const base = typeof document !== 'undefined' && document.currentScript
     ? new URL('.', document.currentScript.src).href : '/lingchong/';
   const version = '?v=20261210glb1';
+  const poseBounds = new WeakMap();
   function modelId(kind, stage) {
     const id = stages[kind] && stages[kind][stage];
     if (!id) throw new Error('灵宠形态未知');
@@ -44,6 +46,24 @@
     const g = new T.Group(), body = new T.Group(), scene = T.SkeletonUtils.clone(assets.get(id));
     g.add(body); body.add(scene); g.userData.modelId = id;
     const h = baby ? 1.22 : stage === 'ascend' ? 2.12 : 1.68;
+    function setPosedBounds(mesh) {
+      if (!mesh.isSkinnedMesh) return;
+      const source = mesh.geometry;
+      let byStage = poseBounds.get(source);
+      if (!byStage) { byStage = new Map(); poseBounds.set(source, byStage); }
+      if (byStage.has(stage)) { mesh.geometry = byStage.get(stage); return; }
+      const geo = source.clone(), local = new T.Vector3(), bounds = new T.Box3();
+      for (let i=0; i<geo.attributes.position.count; i++) bounds.expandByPoint(mesh.boneTransform(i,local));
+      geo.boundingBox = bounds;
+      geo.boundingSphere = bounds.getBoundingSphere(new T.Sphere());
+      mesh.geometry = geo; byStage.set(stage,geo);
+    }
+    if (id === 25) {
+      // 该导出的蒙皮顶点和场景根分别使用不同的单位与坐标轴，须按实际绑定姿态计算相机和点按边界。
+      scene.rotation.x = -Math.PI / 2;
+      g.updateMatrixWorld(true);
+      scene.traverse(setPosedBounds);
+    }
     const box = K.bounds(scene);
     scene.scale.multiplyScalar(h / (box.max.y - box.min.y));
     scene.position.y -= box.min.y * scene.scale.y;
@@ -51,7 +71,7 @@
 
     const sharedGeometry = new Set();
     const bones = new Map(), eyeMaps = [], mouthMaps = [], irises = [];
-    const key = name => name.replace(/^\d+[ _]*/, '');
+    const key = name => name.replace(/^\d+[ _]*/, '').replace(/_\d+$/, '');
     const partOf = name => /Tail/.test(name) ? 'tail' : /Arm|Shoulder|Hand|Finger|Feeler[12]/.test(name) ? 'wing'
       : /Head|Curl|Ear|Jaw|Feeler/.test(name) ? 'head' : 'belly';
     scene.traverse(node => {
@@ -71,11 +91,14 @@
       material.color.multiplyScalar(.88);
       node.material = material;
       node.frustumCulled = false;
-      const facial = /eye|mouth|iris/i.test(src.name);
+      const mappedEye = (id===493 && /#23$/.test(src.name)) || (id===172 && /#148$/.test(src.name))
+        || (id===26 && /#147$/.test(src.name)) || (id===25 && src.name==='material');
+      const mappedMouth = (id===172 && /#149$/.test(src.name)) || (id===26 && /#148$/.test(src.name));
+      const facial = mappedEye || mappedMouth || /eye|mouth|iris/i.test(src.name);
       node.userData.part = facial ? 'head' : 'belly';
       if (/iris/i.test(src.name)) irises.push(node);
-      else if (/eye/i.test(src.name) && map) eyeMaps.push(map);
-      if (/mouth/i.test(src.name) && map) mouthMaps.push(map);
+      else if ((mappedEye || /eye/i.test(src.name)) && map) eyeMaps.push(map);
+      if ((mappedMouth || /mouth/i.test(src.name)) && map) mouthMaps.push(map);
       if (facial || !node.isSkinnedMesh) return;
       const raycast = node.raycast;
       const joints = node.geometry.getAttribute('skinIndex'), weights = node.geometry.getAttribute('skinWeight');
@@ -108,10 +131,20 @@
       a.quaternion.premultiply(parentWorld.clone().invert().multiply(turn).multiply(parentWorld));
       a.updateWorldMatrix(false, true);
     }
+    if (id===25) {
+      const hips = bones.get('Hips').getWorldPosition(v());
+      scene.position.x -= hips.x; scene.position.z -= hips.z;
+      g.updateMatrixWorld(true);
+    }
     for (const side of ['L','R']) {
       const arm = bones.get(side+'Arm');
       if (!arm) continue;
       const s = Math.sign(arm.getWorldPosition(v()).x) || 1;
+      if (kind === 'pikachu') {
+        const elbow=side+'ForeArm';
+        aim(side+'Arm', bones.has(elbow)?elbow:side+'Hand', v().set(s*.48,-.64,.35));
+        aim(elbow,side+'Hand',v().set(-s*.25,-.28,.65));
+      }
       if (id === 54) {
         aim(side+'Arm', side+'ForeArm', baby ? v().set(s*.48,-.77,.27) : v().set(s*.51,.42,.20));
         aim(side+'ForeArm', side+'Hand', baby ? v().set(-s*.36,-.65,.43) : v().set(-s*.27,.79,.24));
@@ -127,6 +160,24 @@
         aim(side+'ForeArm', side+'Hand', v().set(s*.69,.51,.22));
       }
     }
+    if (id===26) {
+      // 雷丘的原始尾骨沿负 Z 轴伸直，把后半段扬起，保留闪电尾尖的原网格。
+      aim('Tail1','Tail2',v().set(.35,.18,-.78));
+      aim('Tail7','Tail8',v().set(.17,.65,-.25));
+      aim('Tail8','Tail9',v().set(-.19,.25,.78));
+    }
+    if (id===493) {
+      if (baby) {
+        bones.get('Head').scale.multiplyScalar(1.46);
+        bones.get('Neck1').scale.multiplyScalar(.76);
+        for (const side of ['L','R']) for (const limb of ['Arm','Thigh']) bones.get(side+limb).scale.multiplyScalar(.72);
+      }
+      if (stage==='ascend') {
+        aim('LArm','LForeArm',v().set(.10,.12,.87));
+        aim('LForeArm','LHand',v().set(.05,-.76,-.38));
+        bones.get('Neck3').scale.multiplyScalar(1.09);
+      }
+    }
     if (id === 54 && baby) {
       const dome = bones.get('Head');
       dome.scale.multiplyScalar(1.32);
@@ -134,6 +185,11 @@
       for (const side of ['L','R']) bones.get(side+'Thigh').scale.multiplyScalar(.83);
     }
     g.updateMatrixWorld(true);
+    if (id===26 || id===493) {
+      scene.traverse(mesh=>{setPosedBounds(mesh);if(mesh.isMesh)sharedGeometry.add(mesh.geometry);});
+      scene.position.y -= K.bounds(scene).min.y;
+      g.updateMatrixWorld(true);
+    }
     const frames = new Map();
     for (const [name, bone] of bones) {
       const world = bone.getWorldQuaternion(q());
@@ -158,7 +214,17 @@
       const wing = point(body); wing.userData.s = s; return wing;
     });
     const face = id===173 ? [.47,.38] : id===35 ? [.51,.35] : id===36 ? [.59,.26] : id===54 ? (baby ? [.57,.62] : [.55,.48]) : [.74,.38];
-    const mouth = anchor(bones.has('LowerJaw')?'LowerJaw':bones.has('Jaw')?'Jaw':'Head', [0,h*face[0],h*face[1]]);
+    let mouthPos = [0,h*face[0],h*face[1]];
+    if (kind==='pikachu' || id===493) {
+      let mouthMesh;
+      scene.traverse(node=>{if(node.isMesh && mouthMaps.includes(node.material.map)) mouthMesh=node;});
+      if (mouthMesh) {
+        const a=mouthMesh.geometry.attributes.position, center=v(), vertex=v();
+        for(let i=0;i<a.count;i++){mouthMesh.boneTransform(i,vertex);center.add(mouthMesh.localToWorld(vertex));}
+        mouthPos=center.divideScalar(a.count).toArray();mouthPos[2]+=h*.025;
+      } else mouthPos=[hp.x,hp.y-h*.035,hp.z+h*.12];
+    }
+    const mouth = anchor(bones.has('LowerJaw')?'LowerJaw':bones.has('Jaw')?'Jaw':'Head', mouthPos);
     const top = anchor('Head',[0,h*1.03,0]);
     const palm = bones.get('LHand') || bones.get('LArm');
     const handPos = palm.getWorldPosition(v());
@@ -167,13 +233,21 @@
     const shoulders = ['L','R'].map(side=>({side, sign:Math.sign(bones.get(side+'Arm').getWorldPosition(v()).x)}));
 
     function update(now, dt, state = {}) {
-      drive('Head',head.rotation.x,head.rotation.y,head.rotation.z);
+      drive('Head',head.rotation.x+(id===493?jaw.rotation.x*.29:0),head.rotation.y,head.rotation.z);
+      if (id===493) {
+        const bow = baby?.30:stage==='ascend'?-.22:0;
+        drive('Neck1',bow+head.rotation.x*.34+jaw.rotation.x*.16,head.rotation.y*.18,0);
+        drive('Neck3',head.rotation.x*.28,head.rotation.y*.21,head.rotation.z*.18);
+        drive('Feeler1',crest.rotation.x,tail.rotation.y*.24,0);
+      }
       drive('UpperJaw',-jaw.rotation.x*.53,0,0); drive('LowerJaw',jaw.rotation.x*1.24,0,0); drive('Jaw',jaw.rotation.x,0,0);
       drive('Curl',crest.rotation.x,0,0); drive('FeelerA',crest.rotation.x,0,0);
       drive('Tail1',tail.rotation.x,tail.rotation.y,0); drive('Tail2',0,tail.rotation.y*.44,0);
       for (const {side,sign} of shoulders) {
         const flap = wings[sign < 0 ? 0 : 1].rotation.z;
-        drive(side+'Arm',state.act==='lunge'?-.29:0,0,flap);
+        const stride=Math.sin(now*6.8+sign*1.57)*Math.min(.32,Math.abs(state.hop||0)*1.25);
+        if (kind==='pikachu') drive(side+'Ear1',crest.rotation.x+Math.sin(now*2.7+sign)*.035,0,sign*jaw.rotation.x*.10);
+        drive(side+'Arm',(state.act==='lunge'?-.29:0)+(id===493?-stride-Math.abs(flap)*.44:0),0,id===493?flap*.25:flap);
         drive(side+'ForeArm',state.act==='cheer'?-.22:0,0,flap*.24);
         drive(side+'Thigh',state.sleep?.12:Math.sin(now*6.8+sign*1.57)*Math.min(.26,Math.abs(state.hop||0)*1.25),0,0);
       }
@@ -184,7 +258,8 @@
       }
       for (const iris of irises) iris.visible = blink >= .72;
       for (const map of mouthMaps) {
-        if (id===36) map.offset.set(0,jaw.rotation.x>.19?.50:.25);
+        if (kind==='pikachu') map.offset.set(0,jaw.rotation.x>.32?.5:jaw.rotation.x>.10?.25:0);
+        else if (id===36) map.offset.set(0,jaw.rotation.x>.19?.50:.25);
         else if (id===35) map.offset.set(jaw.rotation.x>.15?.25:.75,jaw.rotation.x>.15?-.5:0);
         else map.offset.set(jaw.rotation.x>.15?.5:0,0);
       }
