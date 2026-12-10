@@ -7,7 +7,7 @@ import {activeCapture,captureRules} from './pet-capture-rules';
 import {captureView,petCaptureFree,petCaptureSchemas,petCaptureSwitch,petRansom,petRelease,petRope,petWard,rescueOf,revengeOn,ropeOffer} from './pet-capture';
 import {madridWeek} from './pet-buffs';
 import {petInfo,petLevelOf,type PetBattleLog,type PetBattleSide,type PetHolding,type PetRecord} from './pet-catalog';
-import {battleLimitRange,battleLimits,battleLogLimit,battlePotions,battleRecovery,potionHoldLimit,battleRulesVersion,battleSpirit,winShare,fight,hpNow,msToFull,petMaxHp,sortieShare,stageRank,woundHealAt,woundLine,woundShare,type BattleLimits,type FightStage} from './pet-battle-rules';
+import {battleLimitRange,battleLimits,battleLogLimit,battlePotions,restingUntil,battleRecovery,potionHoldLimit,battleRulesVersion,battleSpirit,winShare,fight,hpNow,msToFull,petMaxHp,sortieShare,stageRank,woundHealAt,woundLine,woundShare,type BattleLimits,type FightStage} from './pet-battle-rules';
 import type {RatedGame,RealmLedger} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
 import {isClubOwner} from './ownership';
@@ -128,6 +128,8 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
  }
  const {q,pet:theirs}=rescue?{q:rival(s,c.targetId),pet:rescue.guard!}:opponent(s,c.targetId,now);
  if(playingNow(s,p.id,now)||playingNow(s,q.id,now))fail('活动进行中不能斗法，等这场打完再来');
+ if(restingUntil(mine)>now)fail(`它刚打完一场，喘口气再出征（约 ${Math.ceil((restingUntil(mine)-now)/60000)} 分钟）`);
+ if(restingUntil(theirs)>now)fail(`对方的灵宠正在斗法，过 ${Math.ceil((restingUntil(theirs)-now)/60000)} 分钟再来`);
  const L=limitsOf(s);
  if(!rescue){const block=sortieBlock(L,h,now);if(block)fail(block)}
  if(!rescue&&sameDay(theirs.challenged,now)>=L.challengedPerDay)fail('对方的灵宠今天已经被挑战够多了，明天再来');
@@ -148,7 +150,7 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
  sides.forEach((x,i)=>{
   // a guard beaten in a rescue is left 重伤 too: its 气血 goes below the line
   const before=i===0?myHp:theirHp,beaten=rescue&&i===1&&r.winner===0,hp=beaten?Math.min(r.hp[i],woundLine(before.max)-1):r.hp[i];
-  setFight(x.pet,before,hp,now);
+  setFight(x.pet,before,hp,now);x.pet.fought=now;
   if(r.hp[i]<=0||beaten)x.pet.wounds=[...(x.pet.wounds??[]).slice(-4),{at:now,heals:woundHealAt(Math.max(0,hp),before.max,now)}];
   if(i===r.winner){x.pet.spirits=[...(x.pet.spirits??[]).slice(-4),now];x.pet.affinity+=Math.round(battleSpirit.affinity*share);x.pet.wins=(x.pet.wins??0)+1}
   else x.pet.losses=(x.pet.losses??0)+1;
@@ -330,12 +332,12 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
  const L=limitsOf(s),p=s.players.find(x=>x.id===a.playerId),h=p?.pets,mine=p?countedGames(s,ledger.byPlayer.get(p.id)):[];
  const names=new Map(s.players.map(x=>[x.id,x.name]));
  const pets=Object.fromEntries((h?.items??[]).filter(x=>fightStage(x)).map(pet=>{const hp=petHp(pet,h,mine,now);
-  return [pet.id,{...hp,full:msToFull(hp.hp,hp.max),wounded:isWounded(pet,hp),spirit:!!p&&hasSpirit(s,p.id,pet),wins:pet.wins??0,losses:pet.losses??0}]}));
+  return [pet.id,{...hp,...(restingUntil(pet)>now?{resting:restingUntil(pet)}:{}),full:msToFull(hp.hp,hp.max),wounded:isWounded(pet,hp),spirit:!!p&&hasSpirit(s,p.id,pet),wins:pet.wins??0,losses:pet.losses??0}]}));
  const opponents=!p?[]:s.players.filter(q=>q.id!==p.id&&q.enabled&&!isGuest(s,q.id)&&s.accounts.some(x=>x.playerId===q.id)).flatMap(q=>{
   const games=countedGames(s,ledger.byPlayer.get(q.id)),guard=guardOf(s,q,games,now),pet=guard?.pet,stage=pet&&fightStage(pet);if(!guard||!pet||!stage)return [];
   const hp=petHp(pet,q.pets,games,now);
   return [{playerId:q.id,name:q.name,kind:pet.kind,stage,level:petLevelOf(pet),hp:hp.hp,max:hp.max,wounded:isWounded(pet,hp),...(guard.standIn?{standIn:true}:{}),
-   tired:sameDay(pet.challenged,now)>=L.challengedPerDay,busy:playingNow(s,q.id,now)}];
+   tired:sameDay(pet.challenged,now)>=L.challengedPerDay,busy:playingNow(s,q.id,now),...(restingUntil(pet)>now?{fighting:true}:{})}];
  }).sort((x,y)=>stageRank[y.stage]-stageRank[x.stage]||y.level-x.level||x.name.localeCompare(y.name,'zh-CN'));
  // a pet's name is seen only by its owner, so the other side's is left out
  const battles=(h?.battles??[]).map(b=>{const side=(b.attacker.playerId===p?.id?0:1) as 0|1;

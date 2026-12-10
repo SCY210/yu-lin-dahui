@@ -4,8 +4,8 @@ import {petInfo,type PetKind,type PetStage} from './pet-catalog';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=3;
-/** The oldest rules a stored battle can still be replayed with (fight's `v`): v2 differs from v3 only in 阿尔宙斯's edge. */
+export const battleRulesVersion=4;
+/** The oldest rules a stored battle can still be replayed with (fight's `v`): v2, v3 and v4 differ only in kindEdge. */
 export const replayableFrom=2;
 export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
@@ -53,6 +53,10 @@ export const winShare=(winner:FightStage,loser:FightStage)=>bullyShare[Math.max(
 /** 战意: what winning brings to the next activity. Coins and season points are worked out from the records. */
 export const battleSpirit={companion:2,talent:1.5,seasonPoints:1,affinity:5,knockout:10} as const;
 export const battleLogLimit=10;
+/** 喘口气 (2026-12-11, 宗主): a pet that just fought, either side, can neither set out nor be challenged for this long, so
+ * one pet is never in two fights at once as the members see it (a replay plays for about this long). */
+export const battleRestMs=3*60000;
+export const restingUntil=(pet:{fought?:number})=>(pet.fought??0)+battleRestMs;
 
 type Element='风'|'火'|'水'|'雷'|'土';
 /** 水克火、火克风、风克土、土克雷、雷克水. */
@@ -91,7 +95,8 @@ export const power:Record<PetKind,[number,number,number]>={qing:[0.959,1.097,1.0
 export const rarityEdge:Record<'draw'|'rare'|'gift',number>={draw:1,rare:1.18,gift:1.18};
 export const rarityOf=(kind:PetKind)=>petInfo(kind)?.pool??'draw';
 /** Single kinds stronger than their tier, from a rules version on: 阿尔宙斯 (2026-12-10, 宗主要求加强) from v3. */
-export const kindEdge:Partial<Record<PetKind,{edge:number;since:number}>>={arceus:{edge:1.3,since:3}};
+/** 密探灵鸭 weakened from v4 (2026-12-11, 宗主): ×1.14 instead of the gift ×1.18, about 35% against rare pets of its stage instead of 45%. */
+export const kindEdge:Partial<Record<PetKind,{edge:number;since:number}>>={arceus:{edge:1.3,since:3},duck:{edge:1.14,since:4}};
 /** 稀有度加成 of a kind under the rules of version `v` (the current ones by default). */
 export const edgeOf=(kind:PetKind,v:number=battleRulesVersion)=>{const k=kindEdge[kind];return k&&v>=k.since?k.edge:rarityEdge[rarityOf(kind)]};
 export const hpLean=(kind:PetKind)=>lean[kind]?.hp??1;

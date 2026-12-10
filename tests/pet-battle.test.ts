@@ -5,7 +5,7 @@ import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {type PetKind,type PetRecord} from '../lib/domain/pets';
 import {battleMarks,markOf} from '../lib/domain/pet-buffs';
-import {edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince} from '../lib/domain/pet-battle-rules';
+import {battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince} from '../lib/domain/pet-battle-rules';
 import {isWounded,limitsOf,petBattle,petBattleReset,petBattleLimits,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll,petRevivePlayer} from '../lib/domain/pet-battle';
 import {giftPackNotices} from '../lib/domain/gift-packs';
 import {realmLedger} from '../lib/domain/realm-rating';
@@ -114,7 +114,7 @@ test('three battles a week at most, a pet is challenged twice a day at most, and
  mine.fight=undefined;mine.wounds=[];
  assert.throws(()=>petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},at(3)),/本周已经出征 3 次/);
  const s2=fixture();give(s2,'A','fire');give(s2,'C','fire');give(s2,'D','fire');const b2=give(s2,'B','fire');
- for(const id of ['A','C']){petBattle(s2,acct(s2,id),{targetId:'B',petId:id+'-fire',requestId:uuid()},t0);b2.fight=undefined;b2.wounds=[]}
+ for(const id of ['A','C']){petBattle(s2,acct(s2,id),{targetId:'B',petId:id+'-fire',requestId:uuid()},t0);b2.fight=undefined;b2.fought=undefined;b2.wounds=[]}
  assert.throws(()=>petBattle(s2,acct(s2,'D'),{targetId:'B',petId:'D-fire',requestId:uuid()},t0),/被挑战够多/);
  const s3=fixture();const a3=give(s3,'A','fire');give(s3,'B','water');
  s3.events.push({id:'live',start:t0-hour,end:t0+hour,status:'open'} as State['events'][number]);
@@ -237,7 +237,7 @@ test('the owner sets the potion prices and heals the pets of every member at onc
 test('the owner sets the sortie limits: a day, a week, and how often one pet may be challenged a day',async()=>{
  const s=fixture(),owner=acct(s,'A'),b=acct(s,'B'),mine=give(s,'B','fire'),pc=give(s,'C','qing'),pd=give(s,'D','water');
  // after each fight every pet is back on its feet, so only the limits stop the next one
- const rest=()=>{for(const x of [mine,pc,pd]){x.fight=undefined;x.wounds=[]}};
+ const rest=()=>{for(const x of [mine,pc,pd]){x.fight=undefined;x.fought=undefined;x.wounds=[]}};
  assert.deepEqual(limitsOf(s),{perDay:1,perWeek:3,challengedPerDay:2,rounds:12},'the defaults');
  assert.throws(()=>petBattleLimits(s,b,{perDay:3,perWeek:10,challengedPerDay:3},t0),/只有宗主/);
  assert.throws(()=>petBattleLimits(s,owner,{perDay:5,perWeek:3,challengedPerDay:3},t0),/每周次数不能少于每天次数/);
@@ -333,4 +333,21 @@ test('以大欺小: beating a lower stage brings half the coins and 亲密, two 
   assert.equal(treasureBalance(s,'A'),3);assert.equal(theirs.affinity,0);checked++;
  }
  assert.equal(checked,1,'a knockout win was found');
+});
+
+test('喘口气: a pet that just fought, either side, can neither set out nor be challenged for three minutes',()=>{
+ const s=fixture(),a=give(s,'A','fire'),b=give(s,'B','water');give(s,'C','qing');
+ petBattle(s,acct(s,'A'),{targetId:'B',petId:a.id,requestId:uuid()},t0,()=>0.5);
+ for(const x of [a,b]){x.fight=undefined;x.wounds=[]}
+ assert.throws(()=>petBattle(s,acct(s,'C'),{targetId:'B',petId:'C-qing',requestId:uuid()},t0+60000),/对方的灵宠正在斗法，过 2 分钟再来/,'B\'s pet was just in a fight');
+ assert.throws(()=>petBattle(s,acct(s,'C'),{targetId:'A',petId:'C-qing',requestId:uuid()},t0+60000),/正在斗法/,'so was the one A sent');
+ assert.equal(petBattleView(s,acct(s,'C'),realmLedger(s,t0+60000),t0+60000).opponents.find(o=>o.playerId==='B')?.fighting,true);
+ assert.equal(petBattleView(s,acct(s,'B'),realmLedger(s,t0+60000),t0+60000).pets[b.id].resting,t0+battleRestMs);
+ assert.throws(()=>petBattle(s,acct(s,'B'),{targetId:'C',petId:b.id,requestId:uuid()},t0+60000),/它刚打完一场，喘口气再出征/);
+ petBattle(s,acct(s,'C'),{targetId:'B',petId:'C-qing',requestId:uuid()},t0+battleRestMs,()=>0.5);
+});
+
+test('密探灵鸭 from v4: ×1.14 instead of ×1.18; battles from before keep the old edge',()=>{
+ assert.deepEqual([edgeOf('duck',3),edgeOf('duck',4),edgeOf('moon',4)],[1.18,1.14,1.18]);
+ assert.ok(petStats('duck','ascend',20).atk<petStats('tiger','ascend',20).atk*1.06);
 });

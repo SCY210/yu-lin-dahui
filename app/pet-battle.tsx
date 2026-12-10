@@ -78,11 +78,11 @@ type Opponent=BattleView['opponents'][number];
 type Away=CaptureView['away'][string];
 /** Why the chosen pet cannot fight right now (an activity on, 重伤, too little 气血), if it cannot. */
 export function unfitFor(battle:BattleView,v:Fighter|undefined){
- return !v?'':battle.busy?'活动进行中不能斗法':v.wounded?'它重伤未愈':v.hp<v.max*sortieShare?`气血不到 ${Math.round(sortieShare*100)}%`:'';
+ return !v?'':battle.busy?'活动进行中不能斗法':v.wounded?'它重伤未愈':v.resting&&v.resting>Date.now()?'它刚打完一场，喘口气':v.hp<v.max*sortieShare?`气血不到 ${Math.round(sortieShare*100)}%`:'';
 }
 /** Why this opponent cannot be challenged by that pet, if it cannot. */
 export function offReason(o:Opponent){
- return o.wounded?'重伤中':o.tired?'今天被挑战够了':o.busy?'活动中':'';
+ return o.wounded?'重伤中':o.fighting?'正在斗法':o.tired?'今天被挑战够了':o.busy?'活动中':'';
 }
 /** The pet to send by default: the one carried, if it may fight. */
 export function fightersOf(data:ClubData,battle:BattleView){
