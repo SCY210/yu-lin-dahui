@@ -25,6 +25,7 @@ export const petCareInput=z.object({petId:id,...Object.fromEntries(petCareKinds.
 export const petPillBuyInput=z.object({expectedPrice:z.number().int().min(1).max(1000000),requestId}).strict();
 export const petAscendInput=z.object({petId:id}).strict();
 /** 破境丹: `useHeld` takes one kept from 宗门赏赐; otherwise it is bought at `expectedPrice`. */
+export const petHideInput=z.object({petId:id,hidden:z.boolean()}).strict();
 export const petBreakInput=z.object({petId:id,useHeld:z.literal(true).optional(),expectedPrice:z.number().int().min(1).max(1000000).optional(),requestId}).strict().refine(v=>v.useHeld||v.expectedPrice!==undefined,'请确认破境丹价格');
 export const petGiftInput=z.object({playerId:id,kind:z.enum(petKinds)}).strict();
 /** 宗主收回灵蛋：按 petId 指定；旧版页面只传 kind 时收回这一种里最早的那颗。 */
@@ -44,7 +45,7 @@ export function quickensHeld(p:Pick<Player,'pets'>){
  const got=(p.pets?.quickenGifts??[]).reduce((n,g)=>n+g.quantity,0);
  return Math.max(0,got-(p.pets?.quickensUsed??0));
 }
-const schemas={petBreak:petBreakInput,petClaim:petClaimInput,petNest:petNestInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput,petGiftRevoke:petGiftRevokeInput,petEggBuy:petEggBuyInput,petQuicken:petQuickenInput,petVisit:petVisitInput,petFruitBuy:petFruitBuyInput};
+const schemas={petHide:petHideInput,petBreak:petBreakInput,petClaim:petClaimInput,petNest:petNestInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput,petGiftRevoke:petGiftRevokeInput,petEggBuy:petEggBuyInput,petQuicken:petQuickenInput,petVisit:petVisitInput,petFruitBuy:petFruitBuyInput};
 export const petActions=[...Object.keys(schemas),...petBattleActionNames,...petCaptureAdminActions,...petBattleAdminActions];
 /** A member's own pet actions touch only their own record, so they may rebase onto newer data (app/api/club/route.ts). */
 export const petSelfActions=petActions.filter(a=>a!=='petGift'&&a!=='petGiftRevoke'&&!([...petCaptureAdminActions,...petBattleAdminActions] as readonly string[]).includes(a));
@@ -346,6 +347,7 @@ export function applyPets(s:State,a:Account,action:string,input:unknown,now:numb
   case 'petVisit':petVisit(s,a,parsed.payload,now);break;
   case 'petFruitBuy':petFruitBuy(s,a,parsed.payload,now);break;
   case 'petBreak':petBreak(s,a,parsed.payload,now);break;
+  case 'petHide':petHide(s,a,parsed.payload,now);break;
  }
  return true;
 }
@@ -355,7 +357,7 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
  const p=s.players.find(x=>x.id===a.playerId),h=p?.pets,counted=countedGames(s,games),day=petDay(now),carried=carriedOwnPet(h,now)?.id;
  const items=(h?.items??[]).map(pet=>{
   const stage=petStage(pet),companion=companionGames(pet,h?.carry,counted),away=!!activeCapture(pet,now);
-  return {id:pet.id,kind:pet.kind,name:pet.name??petInfo(pet.kind)?.name??'',source:pet.source,stage,affinity:pet.affinity,level:petLevel(pet.affinity),
+  return {id:pet.id,kind:pet.kind,name:pet.name??petInfo(pet.kind)?.name??'',source:pet.source,...(pet.hidden?{hidden:true}:{}),stage,affinity:pet.affinity,level:petLevel(pet.affinity),
    hatch:hatchProgress(pet,counted),inNest:h?.nest===pet.id,carried:carried===pet.id,games:companion,
    canHatch:stage==='egg'&&h?.nest===pet.id&&hatchProgress(pet,counted)>=petHatchGames,canGrow:!away&&canGrow(pet,companion),canAscend:!away&&canAscend(pet,companion),away,
    // 攻击、防御、气血上限 now and at the next stage (what a 破境丹 or growing up brings)
@@ -364,11 +366,26 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
  });
  return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,breakItem:petBreakItem,breaks:h?.breaks??0,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
   warmedToday:(h?.items??[]).some(x=>x.warmDays?.includes(day)),
-  giftKinds:isClubOwner(s,a)?petKinds:[]};
+  giftKinds:isClubOwner(s,a)?petKinds:[],canHide:!!p&&canHidePets(s,p.id)};
 }
 /** What everyone may see: the pet a member carries, for the mark beside their avatar. */
-export function carriedPetBadge(p:Pick<Player,'pets'>,now:number):{kind:PetKind;stage:PetStage;level:number}|undefined{
- const pet=carriedOwnPet(p.pets,now);
+/** 隐藏: only the owner of the club and 副宗主 (admins) may hide their pets; a hidden pet of anyone else counts as shown. */
+export function canHidePets(s:Pick<State,'accounts'|'settings'>,playerId:string){
+ const a=s.accounts.find(x=>x.playerId===playerId);return !!a&&(a.role==='admin'||isClubOwner(s as State,a));
+}
+/** Whether others may not see, visit, challenge or rope this pet of `playerId`. */
+export const isHiddenPet=(s:Pick<State,'accounts'|'settings'>,playerId:string,pet:Pick<PetRecord,'hidden'>|undefined)=>!!pet?.hidden&&canHidePets(s,playerId);
+/** 宗主和副宗主隐藏自己的灵宠：想藏几只藏几只，灵蛋也行。藏起来的别人哪里都看不到，不能光顾、挑战或甩缚灵索。 */
+export function petHide(s:State,a:Account,input:unknown,now:number){
+ const c=petHideInput.parse(input),p=member(s,a,'隐藏灵宠'),pet=petOf(p,c.petId);
+ if(!canHidePets(s,p.id))fail('403: 只有宗主和副宗主可以隐藏灵宠');
+ if(!!pet.hidden===c.hidden)return pet;
+ if(c.hidden)pet.hidden=true;else delete pet.hidden;
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petHide',reason:c.hidden?'隐藏灵宠':'取消隐藏灵宠',changes:{playerId:p.id,petId:pet.id,hidden:c.hidden}});
+ return pet;
+}
+export function carriedPetBadge(p:Pick<Player,'pets'>,now:number,hide=false):{kind:PetKind;stage:PetStage;level:number}|undefined{
+ const pet=carriedOwnPet(p.pets,now);if(hide&&pet?.hidden)return undefined;
  return pet?{kind:pet.kind,stage:petStage(pet),level:petLevel(pet.affinity)}:undefined;
 }
 /** For the owner's gift button on a profile: every pet, except a gift-only one this member already has. */

@@ -2,7 +2,7 @@ import {z} from 'zod';
 import {isGuest} from './guests';
 import {parseDomainCommand} from './command-contract';
 import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
-import {countedGames,carriedOwnPet,companionGames,eggPriceOf,fruitPriceOf,quickenPriceOf,gamesOf,holding,member,petDay,petOf,petStage} from './pets';
+import {countedGames,carriedOwnPet,isHiddenPet,companionGames,eggPriceOf,fruitPriceOf,quickenPriceOf,gamesOf,holding,member,petDay,petOf,petStage} from './pets';
 import {activeCapture,captureRules} from './pet-capture-rules';
 import {captureView,petCaptureFree,petCaptureSchemas,petCaptureSwitch,petRansom,petRelease,petRope,petWard,rescueOf,revengeOn,ropeOffer} from './pet-capture';
 import {madridWeek} from './pet-buffs';
@@ -90,7 +90,7 @@ function rival(s:State,targetId:string){
 /** The pet a member has with them now; one caught from someone else does not fight. */
 function opponent(s:State,targetId:string,now:number){
  const q=rival(s,targetId),pet=carriedOwnPet(q.pets,now);
- if(!pet||!fightStage(pet))fail('对方没有携带已破壳的灵宠');
+ if(!pet||!fightStage(pet)||isHiddenPet(s,q.id,pet))fail('对方没有携带已破壳的灵宠');
  return {q,pet};
 }
 /** Why this member cannot set out right now, if they cannot. */
@@ -301,7 +301,7 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
  const pets=Object.fromEntries((h?.items??[]).filter(x=>fightStage(x)).map(pet=>{const hp=petHp(pet,h,mine,now);
   return [pet.id,{...hp,full:msToFull(hp.hp,hp.max),wounded:isWounded(pet,hp),spirit:!!p&&hasSpirit(s,p.id,pet),wins:pet.wins??0,losses:pet.losses??0}]}));
  const opponents=!p?[]:s.players.filter(q=>q.id!==p.id&&q.enabled&&!isGuest(s,q.id)&&s.accounts.some(x=>x.playerId===q.id)).flatMap(q=>{
-  const pet=carriedOwnPet(q.pets,now),stage=pet&&fightStage(pet);if(!pet||!stage)return [];
+  const pet=carriedOwnPet(q.pets,now),stage=pet&&fightStage(pet);if(!pet||!stage||isHiddenPet(s,q.id,pet))return [];
   const hp=petHp(pet,q.pets,countedGames(s,ledger.byPlayer.get(q.id)),now);
   return [{playerId:q.id,name:q.name,kind:pet.kind,stage,level:petLevel(pet.affinity),hp:hp.hp,max:hp.max,wounded:isWounded(pet,hp),
    tired:sameDay(pet.challenged,now)>=L.challengedPerDay,busy:playingNow(s,q.id,now)}];

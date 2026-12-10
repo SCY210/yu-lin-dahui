@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import {emptyState,type Match,type State} from '../lib/domain/types';
 import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
-import {petClaimInput,petEggBuyInput,petAscend,petBreak,petCare,petCarry,petClaim,petFruitBuy,petDay,petDrawPool,petEggBuy,petEggOdds,petGift,petGiftRevoke,petGrow,petHatch,petNest,petPillBuy,petQuicken,petRename,petView,petWarm,companionGames,countedGames,hatchProgress} from '../lib/domain/pets';
+import {petHide,petClaimInput,petEggBuyInput,petAscend,petBreak,petCare,petCarry,petClaim,petFruitBuy,petDay,petDrawPool,petEggBuy,petEggOdds,petGift,petGiftRevoke,petGrow,petHatch,petNest,petPillBuy,petQuicken,petRename,petView,petWarm,companionGames,countedGames,hatchProgress} from '../lib/domain/pets';
 import {realmLedger} from '../lib/domain/realm-rating';
 import {levelFactor,petStats} from '../lib/domain/pet-battle-rules';
 import {giftPackNotices,treasureGiftPack} from '../lib/domain/gift-packs';
+import {petGardenView} from '../lib/domain/pet-garden';
+import {petBattle,petBattleView} from '../lib/domain/pet-battle';
+import {ropeBlock} from '../lib/domain/pet-capture';
 import {projectClubState} from '../lib/club-view';
 import {coinEpoch,coinFixture} from './helpers/automatic-coins-fixture';
 
@@ -381,4 +384,32 @@ test('宗门赏赐 can give every 灵宠 item and 灵符: straight into each mem
  assert.equal(egg.ascendedAt,t0+3);assert.equal(B.pets!.breaks,0);assert.equal(treasureBalance(s,'B'),0);
  const e2=petClaim(s,acct(s,'D'),{requestId:crypto.randomUUID()},t0,()=>0);e2.hatchedAt=t0;
  assert.throws(()=>petBreak(s,acct(s,'D'),{petId:e2.id,useHeld:true,requestId:crypto.randomUUID()},t0),/储物戒里没有破境丹/);
+});
+
+test('宗主 and 副宗主 may hide any of their pets: nobody else sees, visits, challenges or ropes them; members cannot hide',()=>{
+ const s=fixture(),owner=acct(s,'A'),b=acct(s,'B');s.accounts.find(x=>x.id==='C')!.role='admin';
+ const t=t0+40*day,mine=petClaim(s,owner,{requestId:crypto.randomUUID()},t0,()=>0);mine.hatchedAt=t0;
+ const other=petGift(s,owner,{playerId:'A',kind:'qilin'},t0);other.hatchedAt=t0;
+ const theirs=petClaim(s,b,{requestId:crypto.randomUUID()},t0,()=>0);theirs.hatchedAt=t0;
+ s.players[0].pets!.carry=[{petId:mine.id,at:t0}];s.players[1].pets!.carry=[{petId:theirs.id,at:t0}];
+ const ledger=realmLedger(s,t);
+ assert.equal(view(s,'A',t).canHide,true);assert.equal(view(s,'B',t).canHide,false);
+ assert.throws(()=>petHide(s,b,{petId:theirs.id,hidden:true},t),/只有宗主和副宗主/);
+ petHide(s,owner,{petId:mine.id,hidden:true},t);petHide(s,owner,{petId:mine.id,hidden:true},t);
+ assert.equal(s.audits.filter(x=>x.action==='petHide').length,1,'once');
+ assert.equal(view(s,'A',t).items.find(x=>x.id===mine.id)?.hidden,true,'the owner still sees it, marked');
+ const garden=petGardenView(s,b,'A',ledger,t);
+ assert.deepEqual(garden.pets.map(x=>x.id),[other.id],'a visitor sees only the shown one');
+ assert.equal(petGardenView(s,owner,'A',ledger,t).pets.length,2,'the owner sees both in their own garden');
+ assert.ok(!petBattleView(s,b,ledger,t)!.opponents.some(o=>o.playerId==='A'),'not an opponent while the carried one is hidden');
+ assert.throws(()=>petBattle(s,b,{targetId:'A',petId:theirs.id,requestId:crypto.randomUUID()},t),/没有携带已破壳的灵宠/);
+ assert.equal(ropeBlock(s,s.players[1],s.players[0],mine,t),'这只灵宠不能羁押');
+ const seen=(by:string)=>(projectClubState(structuredClone(s),acct(s,by),'2026-11',2026,t).players.find(x=>x.id==='A') as Record<string,unknown>).carriedPet;
+ assert.equal(seen('B'),undefined,'no badge for others');assert.deepEqual(seen('A'),{kind:mine.kind,stage:'baby',level:1},'but for the owner');
+ // a 副宗主 too; once no longer one, the hidden flag no longer counts
+ const c=acct(s,'C'),cp=petClaim(s,c,{requestId:crypto.randomUUID()},t0,()=>0);
+ petHide(s,c,{petId:cp.id,hidden:true},t);assert.equal(petGardenView(s,b,'C',ledger,t).pets.length,0);
+ s.accounts.find(x=>x.id==='C')!.role='member';assert.equal(petGardenView(s,b,'C',ledger,t).pets.length,1);
+ petHide(s,owner,{petId:mine.id,hidden:false},t);
+ assert.ok(petBattleView(s,b,ledger,t)!.opponents.some(o=>o.playerId==='A'),'shown again');
 });

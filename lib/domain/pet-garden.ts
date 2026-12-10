@@ -1,5 +1,5 @@
 import {isGuest} from './guests';
-import {carriedOwnPet,countedGames,hatchProgress,heldBy,petStage} from './pets';
+import {carriedOwnPet,countedGames,hatchProgress,heldBy,isHiddenPet,petStage} from './pets';
 import {petInfo,petLevel} from './pet-catalog';
 import {activeCapture,captureEnd} from './pet-capture-rules';
 import {isWounded,petHp} from './pet-battle';
@@ -15,12 +15,13 @@ export function petGardenView(s:State,a:Account,playerId:string,ledger:RealmLedg
  if(!formal(s,a.playerId))fail('403: 只有已启用的正式球友可以光顾灵宠园');
  const p=formal(s,playerId);if(!p)fail('这位球友没有灵宠园');
  const h=p.pets,games=countedGames(s,ledger.byPlayer.get(p.id)),carried=carriedOwnPet(h,now)?.id,names=new Map(s.players.map(x=>[x.id,x.name]));
- const hatched=(h?.items??[]).filter(x=>x.hatchedAt);
+ // 隐藏: pets the owner of the club or a 副宗主 keeps out of sight are not shown to anyone else
+ const shown=(h?.items??[]).filter(x=>p.id===a.playerId||!isHiddenPet(s,p.id,x)),hatched=shown.filter(x=>x.hatchedAt);
  const pets=hatched.map(pet=>{const cap=activeCapture(pet,now),hp=petHp(pet,h,games,now);
   return {id:pet.id,kind:pet.kind,name:pet.name??petInfo(pet.kind)?.name??'',stage:petStage(pet),level:petLevel(pet.affinity),hp:hp.hp,max:hp.max,wins:pet.wins??0,losses:pet.losses??0,
    carried:pet.id===carried,wounded:isWounded(pet,hp),away:cap?{byId:cap.by,byName:names.get(cap.by)??'',left:captureEnd(pet,cap).at-now}:null,hatch:0,inNest:false}})
   .sort((x,y)=>Number(y.carried)-Number(x.carried)||y.level-x.level);
- const eggs=(h?.items??[]).filter(x=>!x.hatchedAt).map(pet=>({id:pet.id,kind:pet.kind,name:'',stage:petStage(pet),level:1,hp:0,max:0,wins:0,losses:0,carried:false,wounded:false,away:null,
+ const eggs=shown.filter(x=>!x.hatchedAt).map(pet=>({id:pet.id,kind:pet.kind,name:'',stage:petStage(pet),level:1,hp:0,max:0,wins:0,losses:0,carried:false,wounded:false,away:null,
   hatch:hatchProgress(pet,games),inNest:h?.nest===pet.id})).sort((x,y)=>Number(y.inNest)-Number(x.inNest));
  const held=heldBy(s,p.id,now).map(({owner,pet,cap})=>({petId:pet.id,kind:pet.kind,name:pet.name??petInfo(pet.kind)?.name??'',stage:petStage(pet),ownerId:owner.id,ownerName:owner.name,left:captureEnd(pet,cap).at-now}));
  return {playerId:p.id,name:p.name,self:p.id===a.playerId,pets:[...pets,...eggs],eggs:eggs.length,held};

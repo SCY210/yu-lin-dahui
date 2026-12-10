@@ -107,6 +107,12 @@ try{
  assert.ok(forms.at(-1).description.includes('攻击 130→210'));assert.ok(forms.at(-1).description.includes('不用打满局数'));
  await mount(data({items:[pet({stage:'adult',stats,nextStats})],breakItem},700));
  assert.equal(button('破境丹 · 直接化形').props.disabled,true,'700 羽币 is not enough');
+ // 隐藏: only for the owner of the club and 副宗主
+ assert.ok(!button('对别人隐藏'),'members cannot hide');
+ await mount(data({items:[pet({stage:'baby',stats}),pet({id:'e2',stage:'adult',hidden:true})],canHide:true},0));
+ await act(()=>button('对别人隐藏').props.onClick());
+ assert.equal(forms.at(-1).action,'petHide');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1',hidden:true});assert.ok(forms.at(-1).description.includes('不能被挑战'));
+ await showTab('储物戒');assert.ok(page().includes('已隐藏'));
  // one kept from 宗门赏赐 is taken free
  await mount(data({items:[pet({stage:'baby',stats,nextStats})],breakItem,breaks:2},0));
  await act(()=>button('储物戒里有 2 颗').props.onClick());

@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {isClubOwner} from './ownership';
 import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
-import {carriedOwnPet,heldBy,holding,member,petDay,petOf,petStage} from './pets';
+import {carriedOwnPet,heldBy,isHiddenPet,holding,member,petDay,petOf,petStage} from './pets';
 import {madridWeek} from './pet-buffs';
 import {petHoldLimit,petLevel,type PetHolding,type PetRecord} from './pet-catalog';
 import {activeCapture,captureEnd,captureMs,captureRules,ropeKindIds,ropeOf} from './pet-capture-rules';
@@ -32,9 +32,10 @@ function newcomer(s:Pick<State,'matches'>,playerId:string,now:number){
  return now-first<captureRules.newcomerDays*day;
 }
 /** Why `captor` may not throw a 缚灵索 at this pet of `owner` now, if they may not. */
-export function ropeBlock(s:Pick<State,'settings'|'matches'|'players'>,captor:Pick<Player,'id'|'pets'>,owner:Pick<Player,'id'>,pet:PetRecord,now:number){
+export function ropeBlock(s:Pick<State,'settings'|'matches'|'players'|'accounts'>,captor:Pick<Player,'id'|'pets'>,owner:Pick<Player,'id'>,pet:PetRecord,now:number){
  if(captureOff(s))return '宗主已关闭羁押';
  if(pet.source==='gift')return '宗主赠予的灵宠不能羁押';
+ if(isHiddenPet(s,owner.id,pet))return '这只灵宠不能羁押';
  if(newcomer(s,owner.id,now))return `对方入门不到 ${captureRules.newcomerDays} 天，受新人保护`;
  if(activeCapture(pet,now))return '它已经被羁押了';
  if(pet.alert!==undefined&&now-pet.alert<captureRules.alert)return '它刚挣断过缚灵索，还在警觉';
@@ -136,10 +137,10 @@ export function petCaptureFree(s:State,a:Account,input:unknown,now:number){
 }
 
 /** For 营救: the pet that holds this one and must be beaten, and whether today's try is used. */
-export function rescueOf(s:Pick<State,'players'>,owner:Pick<Player,'id'|'pets'>,petId:string,now:number){
+export function rescueOf(s:Pick<State,'players'|'accounts'|'settings'>,owner:Pick<Player,'id'|'pets'>,petId:string,now:number){
  const pet=owner.pets?.items.find(x=>x.id===petId),cap=pet&&activeCapture(pet,now);if(!pet||!cap)return;
- const captor=s.players.find(x=>x.id===cap.by),guard=captor?.pets?.items.find(x=>x.id===cap.petId&&x.hatchedAt&&!activeCapture(x,now))
-  ??captor?.pets?.items.filter(x=>x.hatchedAt&&!activeCapture(x,now)).sort((a,b)=>b.affinity-a.affinity)[0];
+ const captor=s.players.find(x=>x.id===cap.by),fit=(x:PetRecord)=>!!x.hatchedAt&&!activeCapture(x,now)&&!(captor&&isHiddenPet(s,captor.id,x));
+ const guard=captor?.pets?.items.find(x=>x.id===cap.petId&&fit(x))??captor?.pets?.items.filter(fit).sort((a,b)=>b.affinity-a.affinity)[0];
  return {pet,cap,captor,guard,triedToday:(cap.tries??[]).some(t=>petDay(t)===petDay(now))};
 }
 /** 报仇: an owner whose pet this member caught in the last 7 days, and who has not hit back yet. */

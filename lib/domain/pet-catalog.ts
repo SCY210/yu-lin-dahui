@@ -70,6 +70,7 @@ export type PetRecord={id:string;kind:PetKind;at:number;source:'draw'|'gift'|'sh
  /** When it was challenged, for the daily limit. */challenged?:number[];
  /** 羁押 (lib/domain/pet-capture.ts): every time it was caught; whether it is away now is worked out from these. */captures?:PetCapture[];
  /** When a 缚灵索 last failed on it (警觉: no rope for a while). */alert?:number;
+ /** 隐藏 (lib/domain/pets.ts petHide): the owner of the club or a 副宗主 keeps it out of everyone else's sight; it counts only while they hold that role. */hidden?:boolean;
  /** 夺灵索 (lib/domain/pet-capture.ts): whom it was taken from, and when; it has been this member's since. */taken?:{from:string;by:string;at:number}[]};
 /** One 羁押: who caught it, when, until when (3 days, or sooner when let go, ransomed, rescued or freed by the owner of
  * the club), the owner's affinity level then (the daily chance to slip away) and the captor's pet that caught it. */

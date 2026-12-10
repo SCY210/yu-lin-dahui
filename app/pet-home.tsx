@@ -100,6 +100,7 @@ function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props
    {pet.inNest&&!pet.canHatch&&held>0&&<button type="button" className="primary" disabled={busy} onClick={useHeld}>{`烧${quicken!.name}（宗门赏赐，还有 ${held} 把），马上破壳`}</button>}
    {!pet.inNest&&held>0&&<p className="pet-note">你有 {held} 把宗门赏赐的{quicken!.name}，放进孵化巢后可以烧，蛋马上破壳。</p>}
    {pet.inNest&&!pet.canHatch&&held<1&&quicken&&<button type="button" className="secondary" disabled={busy||balance<quicken.price} onClick={hurry}>{balance<quicken.price?`${quicken.name} · 羽币不够`:`烧${quicken.name} · ${count(quicken.price)} 羽币，马上破壳`}</button>}
+   <HideButton pet={pet} pets={pets} open={open} busy={busy}/>
   </div>;
  }
  const stage=pet.stage as Exclude<PetStage,'egg'>;
@@ -122,6 +123,7 @@ function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props
    <div className="pet-actions">
     {!pet.carried&&<button type="button" className="secondary" disabled={busy||pet.away} onClick={carry}>{pet.away?'被羁押中':'携带它'}</button>}
     <button type="button" className="ghost" disabled={busy} onClick={rename}>改名字</button>
+    <HideButton pet={pet} pets={pets} open={open} busy={busy}/>
    </div>
   </div>
   <div className="pet-info" role="group" aria-label="技能、增益和说明">{infoNames.map(([k,name])=><button type="button" key={k} aria-expanded={info===k} onClick={()=>setInfo(x=>x===k?null:k)}>{name}</button>)}</div>
@@ -184,7 +186,7 @@ export function PetHome({data,open,run,busy=false}:Props){
     {/* kept mounted on the other tabs too: a battle this member just started replays by itself when its record arrives */}
     <PetBattleSection data={data} open={open} run={run} busy={busy} viewId={pet?.id} active={shown==='battle'}/>
     {shown==='ring'&&<section className="pet-ring" aria-label="储物戒 · 灵宠"><p className="pet-note">储物戒里 {pets.items.length}/{pets.holdLimit} 只 · 点一只放到上面的舞台</p>{pets.items.map(p=><button type="button" key={p.id} className={'pet-card'+(p.id===pet?.id?' on':'')} aria-pressed={p.id===pet?.id} onClick={()=>view(p.id)}>
-     {p.stage==='egg'?<span className="pet-dot" style={{background:eggColor[p.kind]}} aria-hidden="true"/>:<PetMark kind={p.kind} stage={p.stage} size="ring"/>}<div><b>{title(p)}{p.inNest&&<em>孵化巢中</em>}{p.carried&&<em>携带中</em>}{p.away&&<em className="away">被羁押</em>}{!p.away&&battle?.pets[p.id]?.wounded&&<em className="away">重伤 · 没精神</em>}</b><small>{p.stage==='egg'?(p.inNest?`孵化 ${half(p.hatch)}/${petHatchGames} 局`:'还没开始孵'):`${petStageNames[p.stage]} · ${label(p.kind)} · 陪伴 ${p.games} 局`}</small></div></button>)}
+     {p.stage==='egg'?<span className="pet-dot" style={{background:eggColor[p.kind]}} aria-hidden="true"/>:<PetMark kind={p.kind} stage={p.stage} size="ring"/>}<div><b>{title(p)}{p.inNest&&<em>孵化巢中</em>}{p.carried&&<em>携带中</em>}{p.hidden&&pets.canHide&&<em>已隐藏</em>}{p.away&&<em className="away">被羁押</em>}{!p.away&&battle?.pets[p.id]?.wounded&&<em className="away">重伤 · 没精神</em>}</b><small>{p.stage==='egg'?(p.inNest?`孵化 ${half(p.hatch)}/${petHatchGames} 局`:'还没开始孵'):`${petStageNames[p.stage]} · ${label(p.kind)} · 陪伴 ${p.games} 局`}</small></div></button>)}
      <DeskPetSwitch items={pets.items}/></section>}
     {shown==='shop'&&<section className="pet-shop" aria-label="商店"><p className="pet-note">囊中 {count(data.treasureShop.balance)} 羽币 · 买下前都会先确认</p>
      <PetEggCard data={data} open={open} busy={busy}/>
@@ -204,6 +206,16 @@ function PetStats({pet}:{pet:Pet}){
  const rows:[string,number,number|undefined][]=[['攻击',s.atk,n?.atk],['防御',s.def,n?.def],['气血',s.hp,n?.hp]];
  return <div className="pet-stats" aria-label="属性">{rows.map(([name,v,next])=><span key={name}>{name} <b>{v}</b>{next!==undefined&&next>v&&<em>破境 +{next-v}</em>}</span>)}
   <small>亲密每升一级三项都 +2%（到 Lv.20），长成成年、化形再大涨。</small></div>;
+}
+
+/** 隐藏 (lib/domain/pets.ts petHide): the owner of the club and 副宗主 keep a pet out of everyone else's sight. */
+function HideButton({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open'];busy:boolean}){
+ if(!pets.canHide)return null;
+ const hide=!pet.hidden;
+ const ask=()=>open(hide?'隐藏灵宠':'取消隐藏','petHide',{petId:pet.id,hidden:hide},[],v=>({petId:v.petId,hidden:v.hidden}),hide
+  ?`隐藏「${title(pet)}」。别人光顾你的灵宠园时看不到它，球友档案和排行榜不显示它，它也不能被挑战或甩缚灵索。你自己照常能看到和使用它，随时可以取消。只有宗主和副宗主可以隐藏灵宠。`
+  :`取消隐藏「${title(pet)}」，别人又能看到它，携带时也能被挑战。`);
+ return <button type="button" className="ghost" disabled={busy} aria-pressed={!!pet.hidden} onClick={ask}>{pet.hidden?'取消隐藏':'对别人隐藏'}</button>;
 }
 
 /** 破境丹 (lib/domain/pets.ts petBreak): bought and taken at once; the next stage whatever the games and 亲密. */
