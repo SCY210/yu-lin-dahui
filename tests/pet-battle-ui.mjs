@@ -83,5 +83,41 @@ try{
  assert.ok(forms.at(-1).description.includes('解除重伤'));
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle(),balance:500,open,busy:false}));
  assert.equal(button('回春丹').props.disabled,true,'full 气血 needs no pill');
- console.log('PASS pet battle UI: opponents and limits, challenge confirmation, unseen battles, replay from the seed, old rules, 气血 and pills');
+ // 羁押: the rope after a knock-out, in the record and at the end of the replay.
+ const rules={rope:{name:'缚灵索',price:200,perWeek:1,window:600000},ward:{name:'护主符',price:120,max:1},ransom:{name:'赎灵',price:150},days:3,chance:{base:0.15,perLevel:0.01,adult:0.02,ascend:0.05,min:0.05},alert:86400000,escapePerLevel:0.04,revenge:{boost:1.2,days:7},newcomerDays:30};
+ const capture=f=>({off:false,rules,wards:0,ropesWeek:0,held:[],away:{},all:null,...f});
+ const ko=log({id:'b7',winner:0,knockout:true,ropeOffer:{chance:0.12,block:null,until:0}});
+ await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[ko],capture:capture()})),open,run,busy:false}));
+ await act(()=>button('回放').props.onClick());
+ await act(()=>button('跳过').props.onClick());
+ // the one in the replay comes after the one in the record
+ await act(()=>buttons().filter(b=>text(b).includes('甩缚灵索 · 12%')).at(-1).props.onClick());
+ assert.equal(forms.at(-1).action,'petRope');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{battleId:'b7',expectedPrice:200});
+ assert.equal(renderer.root.findAllByType('iframe').length,0,'the replay closes for the rope');
+ await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[{...ko,ropeOffer:{chance:0.12,block:'它本周已经被羁押过一次',until:0}}],capture:capture()})),open,run,busy:false}));
+ assert.equal(button('它本周已经被羁押过一次').props.disabled,true);
+ await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[{...ko,ropeOffer:null,rope:{result:'caught',chance:0.12,at:0}}],capture:capture()})),open,run,busy:false}));
+ assert.ok(page().includes('缚灵索捆住了它'));
+ // A pet held: carry it or let it go; the 护主符; the owner of the club's switch and list.
+ const held={petId:'B-water',kind:'water',stage:'baby',level:2,ownerName:'阿B',left:30*3600000,carried:false};
+ await mount(React.createElement(PetBattleSection,{data:data(battle({capture:capture({held:[held],all:[{petId:'B-water',kind:'water',ownerName:'阿B',byName:'我',left:3600000}]})})),open,run,busy:false}));
+ assert.ok(page().includes('座下羁押：阿B 的沧澜灵鲤'));assert.ok(page().includes('约 30 小时后回去'));
+ await act(()=>button('携带它').props.onClick());assert.deepEqual([forms.at(-1).action,forms.at(-1).convert(forms.at(-1).values)],['petCarry',{petId:'B-water'}]);
+ await act(()=>button('放它回去').props.onClick());assert.equal(forms.at(-1).action,'petRelease');
+ await act(()=>button('买护主符').props.onClick());assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{expectedPrice:120});
+ await act(()=>button('宗主：关闭羁押').props.onClick());assert.deepEqual([forms.at(-1).action,forms.at(-1).convert(forms.at(-1).values)],['petCaptureSwitch',{enabled:false}]);
+ await act(()=>button('放回').props.onClick());assert.equal(forms.at(-1).action,'petCaptureFree');
+ // A pet of one's own away: it does not set out, the panel shows where it is, and another pet goes to rescue it.
+ const awayEntry={kind:'water',stage:'baby',name:'小澜',byId:'C',byName:'阿C',left:2*3600000,guard:{kind:'qing',stage:'adult',level:4},triedToday:false};
+ const two=[pet(),pet({id:'p2',kind:'water',name:'小澜',stage:'baby',carried:false,away:true})];
+ const both=battle({pets:{p1:{hp:max,max,full:0,wounded:false,spirit:false,wins:2,losses:1},p2:{hp:10,max:60,full:0,wounded:true,spirit:false,wins:0,losses:1}},capture:capture({away:{p2:awayEntry}})});
+ await mount(React.createElement(PetBattleSection,{data:data(both,two),open,run,busy:false}));
+ assert.ok(!page().includes('出征的灵宠'),'the away pet is not offered to set out');
+ assert.ok(page().includes('营救「小澜」：在 阿C 座下'));
+ await act(()=>button('去营救').props.onClick());
+ assert.deepEqual([forms.at(-1).action,forms.at(-1).convert(forms.at(-1).values)],['petBattle',{targetId:'C',petId:'p1',rescue:'p2'}]);
+ await mount(React.createElement(PetVitals,{pet:two[1],battle:both,balance:500,open,busy:false}));
+ assert.ok(page().includes('在 阿C 座下'));assert.ok(page().includes('约 2 小时后回来'));assert.ok(!page().includes('回春丹'));
+ await act(()=>button('赎灵').props.onClick());assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'p2',expectedPrice:150});
+ console.log('PASS pet battle UI: opponents and limits, challenge confirmation, unseen battles, replay from the seed, old rules, 气血 and pills, 羁押');
 }finally{if(renderer)await act(()=>renderer.unmount())}

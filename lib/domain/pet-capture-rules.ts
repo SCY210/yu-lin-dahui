@@ -1,0 +1,49 @@
+import type {PetCapture,PetRecord} from './pet-catalog';
+import type {FightStage} from './pet-battle-rules';
+
+/** 灵宠羁押 (docs/PET_BATTLE.md): the numbers, and when a caught pet comes home. Shared by the server and the client;
+ * nothing here reads or writes state. Whether a pet is away is always worked out from its captures, so it comes back
+ * on time without any scheduled job. */
+const hour=3600000,day=24*hour;
+export const captureRules={
+ /** 缚灵索: thrown within `window` of knocking a pet out in a battle this member started; used up either way. */
+ rope:{name:'缚灵索',price:200,perWeek:1,window:10*60000},
+ /** 护主符: blocks one 缚灵索. */
+ ward:{name:'护主符',price:120,max:1},
+ /** 赎灵: the owner buys it back; the coins go to the club, not to the captor. */
+ ransom:{name:'赎灵',price:150},
+ days:3,
+ /** Chance to catch: base, minus per affinity level of the owner, minus for a grown or ascended pet, never below min. */
+ chance:{base:0.15,perLevel:0.01,adult:0.02,ascend:0.05,min:0.05},
+ /** After a 缚灵索 fails, no other may be thrown at it for this long. */
+ alert:day,
+ /** Each day away it may slip home: owner's affinity level × this. */
+ escapePerLevel:0.04,
+ /** 报仇: the owner's next challenge against the captor within `days` hits this much harder. */
+ revenge:{boost:1.2,days:7},
+ /** Members whose first game was less than this many days ago are not caught. */
+ newcomerDays:30,
+} as const;
+export const captureMs=captureRules.days*day;
+
+export function ropeChance(level:number,stage:FightStage){
+ const c=captureRules.chance;
+ return Math.max(c.min,Math.round((c.base-c.perLevel*level-(stage==='ascend'?c.ascend:stage==='adult'?c.adult:0))*100)/100);
+}
+/** A fixed number in [0,1) for this capture and day, so the daily try to slip away comes out the same every time. */
+function roll(text:string){
+ let h=2166136261;
+ for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619)}
+ h=Math.imul(h^h>>>15,2246822507);h=Math.imul(h^h>>>13,3266489909);
+ return ((h^h>>>16)>>>0)/4294967296;
+}
+/** When this capture ends and why: its `until` (3 days, or when it was let go), or sooner if it slipped away on a day
+ * mark (one try a day, at 24 and 48 hours). */
+export function captureEnd(pet:Pick<PetRecord,'id'>,cap:PetCapture):{at:number;how:NonNullable<PetCapture['how']>|'expire'|'escape'}{
+ for(let k=1;cap.at+k*day<cap.until;k++)if(roll(`${pet.id}:${cap.at}:${k}`)<cap.lv*captureRules.escapePerLevel)return {at:cap.at+k*day,how:'escape'};
+ return {at:cap.until,how:cap.how??'expire'};
+}
+/** The capture holding it at time t, if any. */
+export function activeCapture(pet:Pick<PetRecord,'id'|'captures'>,t:number){
+ return pet.captures?.find(c=>c.at<=t&&t<captureEnd(pet,c).at);
+}

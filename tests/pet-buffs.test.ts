@@ -118,3 +118,14 @@ test('斗法: a knocked-out pet sits its owner\'s next activity out, 战意 doub
  const lines=pointsBreakdown({points:5,wins:1,losses:3,petSpiritPoints:1});
  assert.ok(lines.some(l=>l.label==='战意加分'&&l.points===1));
 });
+
+test('羁押: while away a pet pays its captor, not its owner, and only if the captor carries it',()=>{
+ const s=coinFixture();give(s,'p0','fire','adult');give(s,'p2','water','baby');activateAutomaticCoins(s,at-hour);
+ const pet=s.players[0].pets!.items[0];
+ pet.captures=[{by:'p2',at:at+hour,until:at+hour+72*hour,lv:0,petId:'p2-pet',battleId:'b'}];
+ s.players[2].pets!.carry!.push({petId:pet.id,at:at+2*hour,from:'p0',cap:at+hour});
+ activity(s,'e0',at+30*60000,[true]);activity(s,'e1',at+4*hour,[false]);activity(s,'e2',at+80*hour,[true]);
+ reconcileAutomaticCoins(s,at+90*hour);
+ assert.deepEqual(petCoins(s).map(r=>r[1]),['e0','e0','e2','e2'],'the owner gets nothing while it is away');
+ assert.deepEqual(petCoins(s,'p2').map(r=>[r[0],r[1],r[2]]),[['pet_companion','e0',1],['pet_companion','e1',2],['pet_talent','e1',1]],'the captor gets the grown pet\'s coins and talent, and nothing once it is home');
+});

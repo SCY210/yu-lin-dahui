@@ -1,0 +1,194 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {emptyState,type Match,type State} from '../lib/domain/types';
+import {apply} from '../lib/domain/commands';
+import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
+import {carriedOwnPet,companionGames,heldBy,petCarry,petCare,type PetKind,type PetRecord} from '../lib/domain/pets';
+import {carriedAt,petCarriers} from '../lib/domain/pet-buffs';
+import {activeCapture,captureEnd,captureRules,ropeChance} from '../lib/domain/pet-capture-rules';
+import {petCaptureFree,petCaptureSwitch,petRansom,petRelease,petRope,petWard} from '../lib/domain/pet-capture';
+import {fight,petMaxHp} from '../lib/domain/pet-battle-rules';
+import {isWounded,petBattle,petBattleView} from '../lib/domain/pet-battle';
+import {realmLedger} from '../lib/domain/realm-rating';
+import type {PetBattleLog} from '../lib/domain/pet-catalog';
+
+const t0=Date.parse('2026-10-05T08:00:00Z'),hour=3600000,day=24*hour,min=60000;
+function fixture(){
+ const s=emptyState();
+ for(const id of ['A','B','C','D']){s.players.push({id,name:id,ownerId:id,initialRating:1000,rating:1000,ratedGames:0,enabled:true,ratingReason:''});s.accounts.push({id,email:'',role:id==='A'?'admin':'member',playerId:id})}
+ s.settings.ownerAccountId='A';
+ // everyone first played two months ago, so nobody is a newcomer
+ play(s,t0-60*day,['A','B'],['C','D']);
+ for(const id of ['A','B','C','D'])treasureGrant(s,acct(s,'A'),{playerId:id,amount:2000,reason:'测试',requestId:crypto.randomUUID()},t0-day);
+ return s;
+}
+const acct=(s:State,id:string)=>s.accounts.find(a=>a.id===id)!;
+const player=(s:State,id:string)=>s.players.find(p=>p.id===id)!;
+function give(s:State,id:string,kind:PetKind,stage:'baby'|'adult'|'ascend'='baby',extra:Partial<PetRecord>={}){
+ const pet:PetRecord={id:id+'-'+kind,kind,at:t0-30*day,source:'draw',affinity:0,hatchedAt:t0-20*day,...(stage!=='baby'?{grownAt:t0-10*day}:{}),...(stage==='ascend'?{ascendedAt:t0-5*day}:{}),...extra};
+ const p=player(s,id);p.pets=p.pets??{items:[]};p.pets.items.push(pet);if(!p.pets.carry?.length)p.pets.carry=[{petId:pet.id,at:t0-20*day}];
+ return pet;
+}
+function play(s:State,at:number,a:string[],b:string[]){
+ const id='m'+s.matches.length,eventId='event-'+id;
+ s.events.push({id:eventId,start:at,end:at+2*hour,status:'ended'} as State['events'][number]);
+ s.matches.push({id,eventId,roundId:'round-'+id,courtId:'court',a,b,status:'complete',start:at,end:at+20*60000,scoreA:21,scoreB:10,games:[{a:21,b:10}],monthly:true,elo:true,locked:false,enteredBy:'A'} as Match);
+ return eventId;
+}
+/** A battle `by` started and won by knocking `target`'s pet out, kept by both sides as petBattle keeps it. */
+function knockedOut(s:State,by:string,mine:PetRecord,target:string,theirs:PetRecord,at=t0):PetBattleLog{
+ const side=(playerId:string,pet:PetRecord)=>({playerId,petId:pet.id,kind:pet.kind,stage:'baby' as const,level:1,hp:60,max:60,name:''});
+ const log:PetBattleLog={id:crypto.randomUUID(),at,v:1,seed:1,attacker:side(by,mine),defender:side(target,theirs),winner:0,knockout:true,coins:10};
+ for(const id of [by,target]){const h=player(s,id).pets!;h.battles=[structuredClone(log),...(h.battles??[])]}
+ theirs.wounds=[{at}];theirs.fight={hp:0,at};
+ return log;
+}
+const rope=(s:State,by:string,log:PetBattleLog,now=t0+min,roll=0)=>petRope(s,acct(s,by),{battleId:log.id,expectedPrice:200,requestId:crypto.randomUUID()},now,()=>roll)!;
+
+test('the chance to catch falls with the owner\'s affinity and the pet\'s stage, never below 5%',()=>{
+ assert.equal(ropeChance(1,'baby'),0.14);
+ assert.equal(ropeChance(5,'adult'),0.08,'the example in the design: Lv.5 grown');
+ assert.equal(ropeChance(9,'ascend'),0.05);assert.equal(ropeChance(20,'baby'),0.05);
+});
+
+test('a 缚灵索 after a knock-out catches the pet for 3 days: its owner loses it, the captor may carry it',()=>{
+ const s=fixture(),mine=give(s,'A','dragon'),theirs=give(s,'B','water'),other=give(s,'B','fire');
+ const log=knockedOut(s,'A',mine,'B',theirs);
+ const r=rope(s,'A',log);
+ assert.equal(r.result,'caught');assert.equal(treasureBalance(s,'A'),1800);
+ assert.ok(activeCapture(theirs,t0+min));
+ assert.equal(player(s,'B').pets!.battles![0].rope?.result,'caught','the owner sees it in their record too');
+ // the owner now has their other pet with them, and that switch does not use up the day's change
+ assert.equal(carriedOwnPet(player(s,'B').pets,t0+min)?.id,other.id);
+ assert.throws(()=>petCare(s,acct(s,'B'),{petId:theirs.id,tap:1},t0+min),/羁押/);
+ assert.throws(()=>petCarry(s,acct(s,'B'),{petId:theirs.id},t0+min),/羁押/);
+ // the captor carries it: activities in those 3 days count for the captor, not the owner
+ petCarry(s,acct(s,'A'),{petId:theirs.id},t0+2*min);
+ assert.deepEqual(heldBy(s,'A',t0+hour).map(x=>x.pet.id),[theirs.id]);
+ const carriers=petCarriers(s.players);
+ assert.equal(carriedAt(carriers.get('A'),t0+day)?.pet.id,theirs.id);
+ assert.equal(carriedAt(carriers.get('B'),t0+day)?.pet.id,other.id);
+ // it does not grow with the captor's games, nor with its owner's while away
+ const away=play(s,t0+day,['A','B'],['C','D']);void away;
+ const games=realmLedger(s,t0+2*day).byPlayer.get('B')??[];
+ assert.equal(companionGames(theirs,player(s,'B').pets!.carry,games),0);
+ // 3 days on it is home, and the captor carries nothing until they pick again (which is no change of mind)
+ const back=captureEnd(theirs,theirs.captures![0]).at;
+ assert.ok(back<=t0+min+3*day);
+ assert.equal(activeCapture(theirs,back),undefined);
+ assert.equal(carriedAt(petCarriers(s.players).get('A'),back+1),undefined);
+ petCarry(s,acct(s,'A'),{petId:mine.id},back+1);
+ assert.equal(carriedOwnPet(player(s,'A').pets,back+1)?.id,mine.id);
+});
+
+test('a failed rope leaves the pet on guard, a 护主符 blocks one, and the limits hold',()=>{
+ const s=fixture(),mine=give(s,'A','dragon'),theirs=give(s,'B','water');
+ const log=knockedOut(s,'A',mine,'B',theirs);
+ assert.throws(()=>rope(s,'A',log,t0+11*min),/超过 10 分钟/);
+ assert.throws(()=>rope(s,'B',log),/自己发起/);
+ assert.equal(rope(s,'A',log,t0+min,0.99).result,'broke');
+ assert.ok(theirs.alert);
+ assert.throws(()=>rope(s,'A',log),/已经甩过/);
+ // another member a day later: still on guard, then the weekly rope limit
+ const c=give(s,'C','fire'),log2=knockedOut(s,'C',c,'B',theirs,t0+hour);
+ assert.throws(()=>rope(s,'C',log2,t0+hour+min),/警觉/);
+ const log3=knockedOut(s,'A',mine,'B',theirs,t0+2*day);
+ assert.throws(()=>rope(s,'A',log3,t0+2*day+min),/每周只能用 1 次/);
+ // 护主符
+ const s2=fixture(),m2=give(s2,'A','dragon'),t2=give(s2,'B','water');
+ petWard(s2,acct(s2,'B'),{expectedPrice:120,requestId:crypto.randomUUID()},t0-hour);
+ assert.throws(()=>petWard(s2,acct(s2,'B'),{expectedPrice:120,requestId:crypto.randomUUID()},t0-hour),/最多带 1 张/);
+ assert.equal(rope(s2,'A',knockedOut(s2,'A',m2,'B',t2)).result,'ward');
+ assert.equal(player(s2,'B').pets!.wards,0);assert.equal(activeCapture(t2,t0+hour),undefined);
+ // a battle that was not a knock-out, a gift pet, a newcomer, and the owner's switch
+ const s3=fixture(),m3=give(s3,'A','dragon'),gift=give(s3,'B','axolotl',undefined,{source:'gift'});
+ assert.throws(()=>rope(s3,'A',knockedOut(s3,'A',m3,'B',gift)),/赠予/);
+ const s4=fixture(),m4=give(s4,'A','dragon'),fresh=give(s4,'D','water');s4.matches=[];play(s4,t0-5*day,['D','B'],['C','A']);
+ assert.throws(()=>rope(s4,'A',knockedOut(s4,'A',m4,'D',fresh)),/新人保护/);
+ const s5=fixture(),m5=give(s5,'A','dragon'),t5=give(s5,'B','water');
+ assert.throws(()=>petCaptureSwitch(s5,acct(s5,'B'),{enabled:false},t0),/只有宗主/);
+ petCaptureSwitch(s5,acct(s5,'A'),{enabled:false},t0);
+ assert.throws(()=>rope(s5,'A',knockedOut(s5,'A',m5,'B',t5)),/已关闭/);
+});
+
+test('one held at a time, once a week a pet; 赎灵, letting it go and the owner of the club bring it home',()=>{
+ const s=fixture(),mine=give(s,'A','dragon'),b=give(s,'B','water'),c=give(s,'C','fire');
+ rope(s,'A',knockedOut(s,'A',mine,'B',b));
+ assert.throws(()=>rope(s,'A',knockedOut(s,'A',mine,'C',c,t0+day),t0+day+min),/座下已经押着/);
+ petRansom(s,acct(s,'B'),{petId:b.id,expectedPrice:150,requestId:crypto.randomUUID()},t0+hour);
+ assert.equal(activeCapture(b,t0+hour),undefined);assert.equal(treasureBalance(s,'B'),1850);assert.equal(treasureBalance(s,'A'),1800,'the ransom goes to the club, not the captor');
+ assert.throws(()=>petRansom(s,acct(s,'B'),{petId:b.id,expectedPrice:150,requestId:crypto.randomUUID()},t0+hour),/没有被羁押/);
+ const D=give(s,'D','qing');
+ assert.throws(()=>rope(s,'D',knockedOut(s,'D',D,'B',b,t0+2*hour),t0+2*hour+min),/本周已经被羁押过/);
+ // the captor lets one go; the owner of the club frees another
+ const s2=fixture(),m2=give(s2,'A','dragon'),b2=give(s2,'B','water'),c2=give(s2,'C','fire'),d2=give(s2,'D','qing');
+ rope(s2,'A',knockedOut(s2,'A',m2,'B',b2));
+ assert.throws(()=>petRelease(s2,acct(s2,'C'),{petId:b2.id},t0+hour),/座下没有/);
+ petRelease(s2,acct(s2,'A'),{petId:b2.id},t0+hour);
+ assert.equal(b2.captures![0].how,'release');
+ rope(s2,'C',knockedOut(s2,'C',c2,'D',d2,t0+day),t0+day+min);
+ assert.throws(()=>petCaptureFree(s2,acct(s2,'B'),{petId:d2.id},t0+day+hour),/只有宗主/);
+ petCaptureFree(s2,acct(s2,'A'),{petId:d2.id},t0+day+hour);
+ assert.equal(activeCapture(d2,t0+day+hour),undefined);
+});
+
+test('a pet slips home on its own on a day mark when its owner is fond enough of it',()=>{
+ const sure={id:'x',captures:[]},cap={by:'A',at:t0,until:t0+3*day,lv:25,petId:'p',battleId:'b'};
+ assert.deepEqual(captureEnd(sure,cap),{at:t0+day,how:'escape'},'Lv.25 × 4% always slips away on the first day');
+ assert.deepEqual(captureEnd(sure,{...cap,lv:0}),{at:t0+3*day,how:'expire'});
+ assert.deepEqual(captureEnd(sure,{...cap,lv:25,until:t0+hour,how:'release'}),{at:t0+hour,how:'release'},'let go before the first try');
+});
+
+test('营救: the owner fights the captor\'s pet once a day outside the limits; a win brings it home and hurts that pet',()=>{
+ const s=fixture(),guard=give(s,'A','water'),b=give(s,'B','fire'),champ=give(s,'B','qilin','ascend',{affinity:500});
+ rope(s,'A',knockedOut(s,'A',guard,'B',b));
+ guard.fight={hp:1,at:t0+min};guard.wounds=[];
+ player(s,'B').pets!.sorties=[t0];// B has set out today already: a rescue does not count
+ const log=petBattle(s,acct(s,'B'),{targetId:'A',petId:champ.id,rescue:b.id,requestId:crypto.randomUUID()},t0+hour,()=>0.3);
+ assert.equal(log.rescue,b.id);assert.equal(log.defender.petId,guard.id);
+ assert.equal(log.attacker.boost,captureRules.revenge.boost,'报仇: the first fight against the captor hits harder');
+ assert.deepEqual(fight(log.attacker,log.defender,log.seed).hp,[champ.fight!.hp,guard.fight!.hp],'the boost is in the record, so the replay fights the same');
+ if(log.winner===0){
+  assert.equal(activeCapture(b,t0+hour),undefined);assert.equal(b.captures![0].how,'rescue');
+  assert.ok(guard.wounds?.length,'the captor\'s pet is left 重伤');
+ }
+ assert.equal(player(s,'B').pets!.sorties!.length,1);
+ assert.throws(()=>petBattle(s,acct(s,'B'),{targetId:'A',petId:champ.id,rescue:b.id,requestId:crypto.randomUUID()},t0+2*hour),log.winner===0?/没有被这位球友羁押/:/今天已经营救过/);
+ assert.throws(()=>petBattle(s,acct(s,'C'),{targetId:'A',petId:'C-x',rescue:b.id,requestId:crypto.randomUUID()},t0+2*hour),/没有这只灵宠/);
+});
+
+test('a rescue that wins sends it home; the away pet cannot set out, and a caught pet is not challenged',()=>{
+ const s=fixture(),guard=give(s,'A','water'),b=give(s,'B','fire'),champ=give(s,'B','qilin','ascend',{affinity:2000});
+ rope(s,'A',knockedOut(s,'A',guard,'B',b));
+ assert.throws(()=>petBattle(s,acct(s,'B'),{targetId:'C',petId:b.id,requestId:crypto.randomUUID()},t0+hour),/羁押/);
+ // try seeds until the champion wins (it nearly always does against a 1-气血 guard)
+ guard.fight={hp:1,at:t0+hour};
+ const log=petBattle(s,acct(s,'B'),{targetId:'A',petId:champ.id,rescue:b.id,requestId:crypto.randomUUID()},t0+hour,()=>0.1);
+ assert.equal(log.winner,0);assert.equal(activeCapture(b,t0+hour),undefined);
+ assert.ok(isWounded(s,'A',guard,t0+hour));
+ // A carries a caught pet: others see no pet to challenge
+ const s2=fixture(),g2=give(s2,'A','water'),b2=give(s2,'B','fire');give(s2,'C','qing');
+ rope(s2,'A',knockedOut(s2,'A',g2,'B',b2));petCarry(s2,acct(s2,'A'),{petId:b2.id},t0+2*min);
+ const v=petBattleView(s2,acct(s2,'C'),realmLedger(s2,t0+hour),t0+hour);
+ assert.ok(!v.opponents.some(o=>o.playerId==='A'));assert.ok(!v.opponents.some(o=>o.playerId==='B'),'B has nothing at home to carry');
+ assert.throws(()=>petBattle(s2,acct(s2,'C'),{targetId:'A',petId:'C-qing',requestId:crypto.randomUUID()},t0+hour),/没有携带/);
+});
+
+test('the views: the rope offer after a knock-out, the pet held, the pet away, and the owner\'s list; commands run through apply',()=>{
+ const s=fixture(),mine=give(s,'A','dragon'),theirs=give(s,'B','water');
+ const log=knockedOut(s,'A',mine,'B',theirs),ledger=realmLedger(s,t0);
+ const before=petBattleView(s,acct(s,'A'),ledger,t0+min);
+ assert.equal(before.battles[0].ropeOffer?.chance,ropeChance(1,'baby'));assert.equal(before.battles[0].ropeOffer?.block,null);
+ assert.equal(petBattleView(s,acct(s,'B'),ledger,t0+min).battles[0].ropeOffer,null,'only the winner who started it may throw');
+ assert.equal(petBattleView(s,acct(s,'A'),ledger,t0+11*min).battles[0].ropeOffer,null);
+ apply(s,acct(s,'A'),'petRope',{battleId:log.id,expectedPrice:200,requestId:crypto.randomUUID()},t0+min);
+ const a=petBattleView(s,acct(s,'A'),ledger,t0+hour),b=petBattleView(s,acct(s,'B'),ledger,t0+hour);
+ if(activeCapture(theirs,t0+hour)){
+  assert.deepEqual(a.capture.held.map(x=>[x.petId,x.ownerName]),[[theirs.id,'B']]);
+  assert.equal(b.capture.away[theirs.id].byName,'A');assert.equal(b.capture.away[theirs.id].guard?.kind,'dragon');
+  assert.equal(a.capture.all?.length,1,'the owner of the club sees every pet held');
+ }else assert.equal(player(s,'A').pets!.battles![0].rope?.result,'broke');
+ assert.equal(b.capture.all,null);
+ assert.equal(b.unseen,1,'the rope counts as news for the owner');
+ assert.equal(petMaxHp('water','baby',1)>0,true);
+});

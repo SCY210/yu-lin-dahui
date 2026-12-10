@@ -55,7 +55,8 @@ function PetStage({pet,warmedToday,queue}:{pet:Pet|null;warmedToday:boolean;queu
    if(d.type==='lc:ready'){setReady(true);send()}
    else if(d.type==='lc:nowebgl')setFlat(true);
    else if(typeof d.petId!=='string')return;
-   else if(d.type==='lc:care'){const counts=Object.fromEntries(['tap','stroke','fruit','catch'].map(k=>[k,Math.max(0,Math.min(100,Math.floor(Number(d[k])||0)))]).filter(([,n])=>n));if(Object.keys(counts).length)void queue('petCare',{petId:d.petId,...counts})}
+   // a pet away in 羁押 takes no care until it is home
+   else if(d.type==='lc:care'){if(state.current.pet?.away)return;const counts=Object.fromEntries(['tap','stroke','fruit','catch'].map(k=>[k,Math.max(0,Math.min(100,Math.floor(Number(d[k])||0)))]).filter(([,n])=>n));if(Object.keys(counts).length)void queue('petCare',{petId:d.petId,...counts})}
    else if(d.type==='lc:warm')void queue('petWarm',{petId:d.petId});
    else if(d.type==='lc:hatched')void queue('petHatch',{petId:d.petId});
   };
@@ -99,9 +100,9 @@ function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props
   {stage==='ascend'&&<p><b>已经化形</b>，这是它的最终形态。</p>}
   <PetVitals pet={pet} battle={pets.battle} balance={balance} open={open} busy={busy}/>
   <PetBuffs kind={pet.kind} stage={stage}/>
-  <p className="pet-note">{pet.carried?'携带中：你打的每一局都算它的陪伴局数。':'现在没有携带它，打球不算它的陪伴局数。'}点它、戳肚子、长按抚摸、喂灵果、抛羽毛球都会加亲密度，每天有上限。</p>
+  <p className="pet-note">{pet.away?'它被羁押在别人座下，回来之前不能携带，照顾它也不加亲密度。':pet.carried?'携带中：你打的每一局都算它的陪伴局数。':'现在没有携带它，打球不算它的陪伴局数。'}{pet.away?'':'点它、戳肚子、长按抚摸、喂灵果、抛羽毛球都会加亲密度，每天有上限。'}</p>
   <div className="pet-actions">
-   {!pet.carried&&<button type="button" className="secondary" disabled={busy||pets.carryChangedToday} onClick={carry}>{pets.carryChangedToday?'今天已换过携带':'携带它'}</button>}
+   {!pet.carried&&<button type="button" className="secondary" disabled={busy||pets.carryChangedToday||pet.away} onClick={carry}>{pet.away?'被羁押中':pets.carryChangedToday?'今天已换过携带':'携带它'}</button>}
    <button type="button" className="ghost" disabled={busy} onClick={rename}>改名字</button>
   </div>
  </div>;
@@ -142,7 +143,7 @@ export function PetHome({data,open,run,busy=false}:Props){
   <PetBattleSection data={data} open={open} run={run} busy={busy} viewId={pet?.id}/>
   {pets.canClaim&&<div className="pet-card pet-claim"><span className="pet-dot gold" aria-hidden="true"/><div><b>领取灵蛋 <em>免费</em></b><small>每人一颗，从{drawNames}里随机，领到后直接放进孵化巢。</small></div><button type="button" className="primary" disabled={busy} onClick={claim}>领取</button></div>}
   {pets.items.length>1&&<section className="pet-ring" aria-label="储物戒 · 灵宠"><h3>储物戒 · 灵宠</h3>{pets.items.map(p=><button type="button" key={p.id} className={'pet-card'+(p.id===pet?.id?' on':'')} aria-pressed={p.id===pet?.id} onClick={()=>setViewId(p.id)}>
-   {p.stage==='egg'?<span className="pet-dot" style={{background:eggColor[p.kind]}} aria-hidden="true"/>:<PetMark kind={p.kind} stage={p.stage} size="ring"/>}<div><b>{title(p)}{p.inNest&&<em>孵化巢中</em>}{p.carried&&<em>携带中</em>}</b><small>{p.stage==='egg'?(p.inNest?`孵化 ${half(p.hatch)}/${petHatchGames} 局`:'还没开始孵'):`${petStageNames[p.stage]} · ${label(p.kind)} · 陪伴 ${p.games} 局`}</small></div></button>)}</section>}
+   {p.stage==='egg'?<span className="pet-dot" style={{background:eggColor[p.kind]}} aria-hidden="true"/>:<PetMark kind={p.kind} stage={p.stage} size="ring"/>}<div><b>{title(p)}{p.inNest&&<em>孵化巢中</em>}{p.carried&&<em>携带中</em>}{p.away&&<em className="away">被羁押</em>}</b><small>{p.stage==='egg'?(p.inNest?`孵化 ${half(p.hatch)}/${petHatchGames} 局`:'还没开始孵'):`${petStageNames[p.stage]} · ${label(p.kind)} · 陪伴 ${p.games} 局`}</small></div></button>)}</section>}
   {pets.items.length>0&&<DeskPetSwitch items={pets.items}/>}
   <PetEggCard data={data} open={open} busy={busy}/>
   <div className="pet-card"><span className="pet-dot pill" aria-hidden="true"/><div><b>化形丹</b><small>成年灵宠化形用 · {count(pets.pillPrice)} 羽币 · 持有 {pets.pills} 颗</small></div><button type="button" className="secondary" disabled={busy||data.treasureShop.balance<pets.pillPrice} onClick={buyPill}>{data.treasureShop.balance<pets.pillPrice?'羽币不够':'买下'}</button></div>

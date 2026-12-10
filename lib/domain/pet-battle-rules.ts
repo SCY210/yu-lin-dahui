@@ -5,7 +5,9 @@ import {petInfo,type PetKind,type PetStage} from './pet-catalog';
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
 export const battleRulesVersion=1;
-export const petBattleActionNames=['petBattle','petPotion','petBattleSeen'] as const;
+export const petBattleActionNames=['petBattle','petPotion','petBattleSeen','petRope','petWard','petRansom','petRelease'] as const;
+/** The owner of the club's 羁押 controls: not a member's own action. */
+export const petCaptureAdminActions=['petCaptureSwitch','petCaptureFree'] as const;
 export type FightStage=Exclude<PetStage,'egg'>;
 export const stageRank:Record<FightStage,number>={baby:0,adult:1,ascend:2};
 
@@ -67,7 +69,7 @@ export const skillCount:Record<FightStage,number>={baby:2,adult:3,ascend:4};
 export const skillsAt=(kind:PetKind,stage:FightStage)=>petSkills[kind].slice(0,skillCount[stage]);
 
 /** One side as it went into the fight. */
-export type Fighter={kind:PetKind;stage:FightStage;level:number;hp:number;max:number};
+export type Fighter={kind:PetKind;stage:FightStage;level:number;hp:number;max:number;/** 报仇 (lib/domain/pet-capture.ts): its hits do this much more. */boost?:number};
 /** What happened, step by step, for the replay. `hp` is both sides after the step. */
 export type BattleStep={round:number;by:0|1;move:SkillId;name:string;hits?:{damage:number;crit?:boolean;miss?:boolean;strong?:boolean;weak?:boolean}[];
  heal?:number;burn?:number;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;foiled?:boolean;hp:[number,number]};
@@ -114,7 +116,7 @@ export function fight(a:Fighter,b:Fighter,seed:number):BattleResult{
   if(foe.dodge){foe.dodge=false;return {damage:0,miss:true}}
   if(rand()<0.07)return {damage:0,miss:true};
   let el=elementFactor(me.f.kind,foe.f.kind);if(opts.noWeak&&el<1)el=1;
-  const atk=me.atk*(me.weak?0.8:1)*(me.charged?2:1),def=opts.ignoreDef?0:foe.def*(foe.armor?1.4:1);me.charged=false;
+  const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?2:1),def=opts.ignoreDef?0:foe.def*(foe.armor?1.4:1);me.charged=false;
   // defence takes a share off rather than a fixed amount, so a small edge in numbers stays a small edge
   let dmg=atk*mult*(0.7+rand()*0.6)*el*10/(10+def*0.5);
   const crit=rand()<0.18;if(crit)dmg*=1.5;

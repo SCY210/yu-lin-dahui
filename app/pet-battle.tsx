@@ -14,6 +14,7 @@ type PetsView=ClubData['treasureShop']['pets'];
 type BattleView=PetsView['battle'];
 type Pet=PetsView['items'][number];
 type Log=BattleView['battles'][number];
+type CaptureView=BattleView['capture'];
 type Run=(action:string,payload:Record<string,unknown>)=>Promise<unknown>;
 const label=(kind:string)=>petInfo(kind)?.label??'灵宠';
 const count=(n:number)=>new Intl.NumberFormat('zh-CN').format(n);
@@ -30,6 +31,7 @@ export function HpBar({hp,max,small}:{hp:number;max:number;small?:boolean}){
 export function PetVitals({pet,battle,balance,open,busy}:{pet:Pet;battle:BattleView|undefined;balance:number;open:CardContext['open'];busy:boolean}){
  // data saved on the device before 斗法 existed has no battle part yet
  const v=battle?.pets[pet.id];if(!battle||!v||pet.stage==='egg')return null;
+ const away=battle.capture?.away[pet.id];if(away)return <AwayBox pet={pet} away={away} capture={battle.capture} balance={balance} open={open} busy={busy}/>;
  const stage=pet.stage as FightStage,skills=skillsAt(pet.kind as never,stage),all=skillsAt(pet.kind as never,'ascend');
  const heal=battle.potions.heal,revive=battle.potions.revive,full=v.hp>=v.max;
  const take=(kind:'heal'|'revive')=>{const p=battle.potions[kind];open(`服用${p.name}`,'petPotion',{petId:pet.id,kind,expectedPrice:p.price},[],x=>({petId:x.petId,kind:x.kind,expectedPrice:x.expectedPrice}),
@@ -49,13 +51,55 @@ export function PetVitals({pet,battle,balance,open,busy}:{pet:Pet;battle:BattleV
  </section>;
 }
 
+/** A pet of one's own away in 羁押: where it is, when it comes back, and buying it back. */
+function AwayBox({pet,away,capture,balance,open,busy}:{pet:Pet;away:CaptureView['away'][string];capture:CaptureView;balance:number;open:CardContext['open'];busy:boolean}){
+ const ransom=capture.rules.ransom;
+ const buy=()=>open('赎回灵宠','petRansom',{petId:pet.id,expectedPrice:ransom.price},[],x=>({petId:x.petId,expectedPrice:x.expectedPrice}),
+  `花 ${ransom.price} 羽币把「${pet.name||label(pet.kind)}」从 ${away.byName} 座下赎回来，马上回到你身边。羽币交给宗门，不给对方。囊中现有 ${count(balance)} 羽币。`);
+ return <section className="pb-vitals pb-away" aria-label="被羁押">
+  <div className="pb-vitals-head"><b>被羁押</b><em className="hurt">在 {away.byName} 座下</em><span>约 {waitText(away.left)}后回来</span></div>
+  <p className="pet-note">它被 {away.byName} 用缚灵索捆走了，最多押 {capture.rules.days} 天，每天还有机会自己挣脱回来（亲密等级越高越容易）。这期间它不跟你打球：没有陪伴羽币、天赋和道缘加成，也不会长大。亲密度、名字和成长进度都还是你的。</p>
+  <p className="pet-note">想早点接回来：花羽币赎灵，或者到下面「斗法」里派别的灵宠去营救{away.triedToday?'（今天已经营救过一次）':''}。</p>
+  <div className="pet-actions"><button type="button" className="secondary" disabled={busy||balance<ransom.price} onClick={buy}>{ransom.name} · {ransom.price} 羽币</button></div>
+ </section>;
+}
+
+/** 羁押 in the 斗法 section: pets held, pets away to rescue, the 护主符, and the owner of the club's controls. */
+function CaptureBlock({capture,mine,v,blocked,open,busy,balance}:{capture:CaptureView;mine:Pet|undefined;v:BattleView['pets'][string]|undefined;blocked:string;open:CardContext['open'];busy:boolean;balance:number}){
+ const r=capture.rules,away=Object.entries(capture.away);
+ const ward=()=>open('购买护主符','petWard',{expectedPrice:r.ward.price},[],x=>({expectedPrice:x.expectedPrice}),
+  `花 ${r.ward.price} 羽币买一张护主符，带在身上。有人对你的灵宠甩缚灵索时自动挡下一次，绳索断开。最多带 ${r.ward.max} 张。囊中现有 ${count(balance)} 羽币。`);
+ const carry=(h:CaptureView['held'][number])=>open('携带羁押的灵宠','petCarry',{petId:h.petId},[],x=>({petId:x.petId}),
+  `带上 ${h.ownerName} 的${label(h.kind)}去打球：它在你座下这几天，陪伴羽币和天赋增益都算你的，但它不会长大，也不能派去斗法。它回去以后再换回自己的灵宠，不算换携带。`);
+ const release=(h:CaptureView['held'][number])=>open('放它回去','petRelease',{petId:h.petId},[],x=>({petId:x.petId}),`现在就把 ${h.ownerName} 的${label(h.kind)}放回去，不能反悔。`);
+ const rescue=(petId:string,a:CaptureView['away'][string])=>{if(!mine||!v||!a.guard)return;
+  open('营救灵宠','petBattle',{targetId:a.byId,petId:mine.id,rescue:petId},[],x=>({targetId:x.targetId,petId:x.petId,rescue:x.rescue}),
+   `派「${mine.name||label(mine.kind)}」（${petStageNames[mine.stage]} Lv.${mine.level}，气血 ${v.hp}/${v.max}）去挑战 ${a.byName} 的${label(a.guard.kind)}（${petStageNames[a.guard.stage]} Lv.${a.guard.level}），${relation(mine.kind,a.guard.kind)}。赢了当场救回，对方那只算重伤；输了明天还能再来。营救不占出征次数。`)};
+ const free=(x:NonNullable<CaptureView['all']>[number])=>open('放回被羁押的灵宠','petCaptureFree',{petId:x.petId},[],y=>({petId:y.petId}),`把 ${x.ownerName} 的${label(x.kind)}从 ${x.byName} 座下放回去。`);
+ const toggle=()=>open(capture.off?'开启羁押':'关闭羁押','petCaptureSwitch',{enabled:capture.off},[],y=>({enabled:y.enabled}),
+  capture.off?'重新允许球友在斗法后甩缚灵索。':'关掉以后谁都不能再甩缚灵索；已经押着的灵宠照常到期回去，也可以在下面逐只放回。');
+ return <div className="pb-capture">
+  <h3>羁押 <small>{capture.off?'宗主已关闭':`护主符 ${capture.wards}/${r.ward.max}`}</small></h3>
+  {capture.held.map(h=><div key={h.petId} className="pb-held"><PetMark kind={h.kind} stage={h.stage} size="ring"/><div><b>座下羁押：{h.ownerName} 的{label(h.kind)}</b><small>{petStageNames[h.stage]} Lv.{h.level} · 约 {waitText(h.left)}后回去{h.carried?' · 携带中':''}</small></div>
+   <div className="pet-actions">{!h.carried&&<button type="button" className="secondary" disabled={busy} onClick={()=>carry(h)}>携带它</button>}<button type="button" className="ghost" disabled={busy} onClick={()=>release(h)}>放它回去</button></div></div>)}
+  {away.map(([petId,a])=><div key={petId} className="pb-held"><PetMark kind={a.kind} stage={a.stage} size="ring"/><div><b>营救「{a.name||label(a.kind)}」：在 {a.byName} 座下</b><small>{a.guard?`守着它的是${label(a.guard.kind)}（${petStageNames[a.guard.stage]} Lv.${a.guard.level}）`:'对方座下没有能应战的灵宠'} · 约 {waitText(a.left)}后自己回来</small></div>
+   <button type="button" className="secondary" disabled={busy||!a.guard||a.triedToday||!!blocked||!mine} onClick={()=>rescue(petId,a)}>{a.triedToday?'今天已营救过':blocked?blocked:'去营救'}</button></div>)}
+  {!capture.off&&<p className="pet-note">斗法赢了、把对方灵宠打到重伤，10 分钟内可以甩一根缚灵索（{r.rope.price} 羽币，每周 1 根，成功率 {Math.round(r.chance.base*100)}% 起，对方亲密越高越难，最低 {Math.round(r.chance.min*100)}%），捆住就押在你座下 {r.days} 天。宗主赠予的灵宠和入门不满 {r.newcomerDays} 天的球友不会被抓。</p>}
+  <div className="pet-actions">
+   {capture.wards<r.ward.max&&<button type="button" className="secondary" disabled={busy||balance<r.ward.price} onClick={ward}>买护主符 · {r.ward.price} 羽币</button>}
+   {capture.all&&<button type="button" className="ghost" disabled={busy} onClick={toggle}>{capture.off?'宗主：开启羁押':'宗主：关闭羁押'}</button>}
+  </div>
+  {capture.all&&capture.all.length>0&&<ul className="pb-logs">{capture.all.map(x=><li key={x.petId}><div>{x.byName} 押着 {x.ownerName} 的{label(x.kind)}<small>约 {waitText(x.left)}后回去</small></div><button type="button" className="ghost" disabled={busy} onClick={()=>free(x)}>放回</button></li>)}</ul>}
+ </div>;
+}
+
 /** The 斗法 section: who to send, whom to fight, and the latest battles. */
 export function PetBattleSection({data,open,run,busy,viewId}:{data:ClubData;open:CardContext['open'];run:Run;busy:boolean;viewId?:string}){
  const battle=data.treasureShop.pets.battle as BattleView|undefined;
  return battle?<BattleSection data={data} battle={battle} open={open} run={run} busy={busy} viewId={viewId}/>:null;
 }
 function BattleSection({data,battle,open,run,busy,viewId}:{data:ClubData;battle:BattleView;open:CardContext['open'];run:Run;busy:boolean;viewId?:string}){
- const pets=data.treasureShop.pets,fighters=pets.items.filter(p=>p.stage!=='egg'&&battle.pets[p.id]);
+ const pets=data.treasureShop.pets,capture=battle.capture,fighters=pets.items.filter(p=>p.stage!=='egg'&&battle.pets[p.id]&&!capture?.away[p.id]);
  const [pick,setPick]=useState(''),[replayId,setReplayId]=useState<string|null>(null),[closed,setClosed]=useState<string|null>(null);
  const mine=fighters.find(p=>p.id===pick)??fighters.find(p=>p.id===viewId)??fighters.find(p=>p.carried)??fighters[0];
  // a battle this member just started plays by itself once its record arrives
@@ -69,7 +113,12 @@ function BattleSection({data,battle,open,run,busy,viewId}:{data:ClubData;battle:
  if(!fighters.length)return <section className="pb-section" aria-label="斗法"><h3>斗法</h3><p className="pet-note">灵蛋破壳以后就能派它去和球友的灵宠斗法。</p></section>;
  const v=mine?battle.pets[mine.id]:undefined,stage=mine?.stage as FightStage|undefined;
  const left=Math.max(0,Math.min(battle.limits.perDay-battle.sortiesToday,battle.limits.perWeek-battle.sortiesWeek));
- const why=!mine||!v?'':battle.busy?'活动进行中不能斗法':battle.block??(v.wounded?'它重伤未愈':v.hp<v.max*sortieShare?`气血不到 ${Math.round(sortieShare*100)}%`:'');
+ const unfit=!mine||!v?'':battle.busy?'活动进行中不能斗法':v.wounded?'它重伤未愈':v.hp<v.max*sortieShare?`气血不到 ${Math.round(sortieShare*100)}%`:'';
+ const why=unfit||(!mine||!v?'':battle.block??'');
+ const balance=data.treasureShop.balance;
+ const rope=(b:Log)=>{const o=b.ropeOffer;if(!o)return;const r=capture.rules.rope;
+  open('甩缚灵索','petRope',{battleId:b.id,expectedPrice:r.price},[],x=>({battleId:x.battleId,expectedPrice:x.expectedPrice}),
+   `花 ${r.price} 羽币甩一根缚灵索捆 ${b.defenderName} 的${label(b.defender.kind)}，成功率 ${Math.round(o.chance*100)}%。捆住了就押在你座下 ${capture.rules.days} 天；没捆住绳子就断了，它 24 小时内会警觉。不管成不成都会用掉，本周不能再甩。囊中现有 ${count(balance)} 羽币。`)};
  const challenge=(o:BattleView['opponents'][number])=>{if(!mine||!v)return;
   open('派灵宠出征','petBattle',{targetId:o.playerId,petId:mine.id},[],x=>({targetId:x.targetId,petId:x.petId}),
    `派「${mine.name||label(mine.kind)}」（${petStageNames[mine.stage]} Lv.${mine.level}，气血 ${v.hp}/${v.max}）去挑战 ${o.name} 的${label(o.kind)}（${petStageNames[o.stage]} Lv.${o.level}，气血 ${o.hp}/${o.max}）。${elementOf(mine.kind as never)}对${elementOf(o.kind as never)}，${relation(mine.kind,o.kind)}。打完不会回满血，被打空就重伤、缺席下一场活动；赢了得到战意。本周还能出征 ${battle.limits.perWeek-battle.sortiesWeek} 次。`)};
@@ -83,20 +132,25 @@ function BattleSection({data,battle,open,run,busy,viewId}:{data:ClubData;battle:
     <button type="button" className="secondary" disabled={busy||!!why||!!off} onClick={()=>challenge(o)}>{off||'挑战'}</button></li>})}</ul>
    :<p className="pet-note">还没有别的球友携带破壳的灵宠。</p>}
   <p className="pet-note">规则：每天出征 {battle.limits.perDay} 次、每周 {battle.limits.perWeek} 次；只能挑战品阶不低于自己的灵宠；每只灵宠每天最多被挑战 {battle.limits.challengedPerDay} 次；活动进行中不能斗法。击倒对方多得 {battleSpirit.knockout} 羽币。</p>
-  {battle.battles.length>0&&<><h3>斗法记录</h3><ul className="pb-logs">{battle.battles.map(b=><li key={b.id}><BattleLine b={b}/><button type="button" className="ghost" onClick={()=>setReplayId(b.id)}>回放</button></li>)}</ul></>}
-  {replay&&<BattleReplay key={replay.id} log={replay} onClose={closeReplay}/>}
+  {capture&&<CaptureBlock capture={capture} mine={mine} v={v} blocked={unfit} open={open} busy={busy} balance={balance}/>}
+  {battle.battles.length>0&&<><h3>斗法记录</h3><ul className="pb-logs">{battle.battles.map(b=><li key={b.id}><BattleLine b={b}/><div className="pet-actions">
+   {b.ropeOffer&&<button type="button" className="primary" disabled={busy||!!b.ropeOffer.block||balance<capture.rules.rope.price} title={b.ropeOffer.block??undefined} onClick={()=>rope(b)}>{b.ropeOffer.block??`甩缚灵索 · ${Math.round(b.ropeOffer.chance*100)}%`}</button>}
+   <button type="button" className="ghost" onClick={()=>setReplayId(b.id)}>回放</button></div></li>)}</ul></>}
+  {replay&&<BattleReplay key={replay.id} log={replay} onClose={closeReplay} onRope={replay.ropeOffer&&!replay.ropeOffer.block&&balance>=capture.rules.rope.price?()=>{closeReplay();rope(replay)}:undefined}/>}
  </section>;
 }
 
 function BattleLine({b}:{b:Log}){
  const me=b.side,won=b.winner===me,when=new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(b.at);
  const mine=me===0?b.attacker:b.defender,theirs=me===0?b.defender:b.attacker,who=me===0?b.defenderName:b.attackerName;
- return <div><b className={won?'win':'lose'}>{won?'胜':'负'}</b>{me===0?`你的${mine.name||label(mine.kind)}挑战${who}的${label(theirs.kind)}`:`${who}派${label(theirs.kind)}来挑战你的${mine.name||label(mine.kind)}`}
-  {b.knockout?(won?' · 击倒对方':' · 被击倒'):''}{b.knockout&&won&&b.coins?` · +${b.coins} 羽币`:''}<small>{when}</small></div>;
+ return <div><b className={won?'win':'lose'}>{won?'胜':'负'}</b>{me===0?`你的${mine.name||label(mine.kind)}${b.rescue?'去营救，':''}挑战${who}的${label(theirs.kind)}`:`${who}派${label(theirs.kind)}${b.rescue?'来营救，':'来'}挑战你的${mine.name||label(mine.kind)}`}
+  {b.knockout?(won?' · 击倒对方':' · 被击倒'):''}{b.knockout&&won&&b.coins?` · +${b.coins} 羽币`:''}
+  {b.rescue?(me===0?(won?' · 救回来了':' · 没能救回'):(won?' · 守住了':' · 被对方救走了')):''}
+  {b.rope?' · '+(b.rope.result==='caught'?(me===0?'缚灵索捆住了它':'被缚灵索捆走了'):b.rope.result==='ward'?'缚灵索被护主符挡下':'缚灵索被挣断了'):''}<small>{when}</small></div>;
 }
 
 /** The replay: the arena in an iframe, the two health bars and what each step did, one step at a time. */
-function BattleReplay({log,onClose}:{log:Log;onClose:()=>void}){
+function BattleReplay({log,onClose,onRope}:{log:Log;onClose:()=>void;onRope?:()=>void}){
  const result=useMemo(()=>log.v===battleRulesVersion?fight(log.attacker,log.defender,log.seed):null,[log]);
  const frame=useRef<HTMLIFrameElement>(null),[ready,setReady]=useState(false),[flat,setFlat]=useState(false),[at,setAt]=useState(-1);
  const steps=useMemo(()=>result?.steps??[],[result]),done=!result||at>=steps.length;
@@ -125,7 +179,9 @@ function BattleReplay({log,onClose}:{log:Log;onClose:()=>void}){
    <div className="pb-replay-bars">{[log.attacker,log.defender].map((f,i)=><div key={i} className={i===1?'right':''}><b>{names[i]}</b><small>{petStageNames[f.stage]} Lv.{f.level} · {hp[i]}/{f.max}</small><HpBar hp={hp[i]} max={f.max}/></div>)}</div>
    <div className="pb-arena">{!flat&&<iframe ref={frame} src={src} title="斗法回放"/>}{flat&&<p className="pet-note">这台设备不支持 3D 显示，下面照样逐回合显示战况。</p>}</div>
    <p className="pb-caption" aria-live="polite">{!result?'这场斗法是旧规则打的，只能看结果。':done?(won?`赢了！${log.knockout?'把对方打到重伤。':'打满回合，剩余气血比对方多。'}`:`输了。${log.knockout?'被打到重伤，下一场活动它要歇着。':'打满回合，剩余气血比对方少。'}`):shown?caption(shown,names):'准备开打…'}</p>
-   <div className="pet-actions">{!done&&<button type="button" className="ghost" onClick={()=>setAt(steps.length)}>跳过</button>}<button type="button" className="primary" onClick={onClose}>{done?'关闭':'离开'}</button></div>
+   <div className="pet-actions">{!done&&<button type="button" className="ghost" onClick={()=>setAt(steps.length)}>跳过</button>}
+    {done&&onRope&&<button type="button" className="primary" onClick={onRope}>甩缚灵索 · {Math.round((log.ropeOffer?.chance??0)*100)}%</button>}
+    <button type="button" className={done&&onRope?'ghost':'primary'} onClick={onClose}>{done?'关闭':'离开'}</button></div>
   </div>
  </div>;
 }

@@ -50,12 +50,23 @@ export type PetRecord={id:string;kind:PetKind;at:number;source:'draw'|'gift'|'sh
  /** 斗法 (lib/domain/pet-battle.ts): 气血 as recorded at `at`; it recovers from there with time and games. */fight?:{hp:number;at:number};
  /** When it was knocked out; it misses the next activity its owner plays, unless a 还魂丹 cured it first. */wounds?:{at:number;cured?:number}[];
  /** When it won: 战意 for the next activity its owner plays. */spirits?:number[];wins?:number;losses?:number;
- /** When it was challenged, for the daily limit. */challenged?:number[]};
+ /** When it was challenged, for the daily limit. */challenged?:number[];
+ /** 羁押 (lib/domain/pet-capture.ts): every time it was caught; whether it is away now is worked out from these. */captures?:PetCapture[];
+ /** When a 缚灵索 last failed on it (警觉: no rope for a while). */alert?:number};
+/** One 羁押: who caught it, when, until when (3 days, or sooner when let go, ransomed, rescued or freed by the owner of
+ * the club), the owner's affinity level then (the daily chance to slip away) and the captor's pet that caught it. */
+export type PetCapture={by:string;at:number;until:number;lv:number;petId:string;battleId:string;how?:'release'|'ransom'|'rescue'|'free';
+ /** Rescue attempts, one a day; whether the owner has had their 报仇 boost against the captor yet. */tries?:number[];avenged?:boolean};
 /** Who was carried from when: games count for the pet carried when they began. */
-export type PetCarry={petId:string;at:number};
+export type PetCarry={petId:string;at:number;
+ /** Carrying a pet caught from another member (羁押): its owner and when it was caught. */from?:string;cap?:number;
+ /** Not a change of mind (the carried pet was caught or came back), so it does not use up the day's one change. */free?:boolean};
 /** One 斗法 as fought: the seed and both pets as they went in, enough to fight it again for the replay. Kept by both sides. */
-export type PetBattleSide={playerId:string;petId:string;kind:PetKind;stage:'baby'|'adult'|'ascend';level:number;hp:number;max:number;name:string};
-export type PetBattleLog={id:string;at:number;v:number;seed:number;attacker:PetBattleSide;defender:PetBattleSide;winner:0|1;knockout:boolean;coins:number};
+export type PetBattleSide={playerId:string;petId:string;kind:PetKind;stage:'baby'|'adult'|'ascend';level:number;hp:number;max:number;name:string;/** 报仇: damage ×boost. */boost?:number};
+export type PetBattleLog={id:string;at:number;v:number;seed:number;attacker:PetBattleSide;defender:PetBattleSide;winner:0|1;knockout:boolean;coins:number;
+ /** A rescue (营救): the caught pet the attacker came for. */rescue?:string;
+ /** The 缚灵索 the winner threw after it, and how it went. */rope?:{result:'caught'|'broke'|'ward';chance:number;at:number}};
 export type PetHolding={items:PetRecord[];nest?:string;carry?:PetCarry[];pills?:number;claimedAt?:number;
  /** 斗法: when this member set out, for the daily and weekly limits; the latest battles on either side; when they last
-  * looked at them; when they took a 还魂丹. */sorties?:number[];battles?:PetBattleLog[];battleSeenAt?:number;revives?:number[]};
+  * looked at them; when they took a 还魂丹. */sorties?:number[];battles?:PetBattleLog[];battleSeenAt?:number;revives?:number[];
+ /** 羁押: 护主符 held, and when this member threw a 缚灵索 (weekly limit). */wards?:number;ropes?:number[]};

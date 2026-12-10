@@ -1,4 +1,5 @@
-import type {PetHolding,PetKind,PetRecord,PetStage} from './pet-catalog';
+import type {PetCarry,PetHolding,PetKind,PetRecord,PetStage} from './pet-catalog';
+import {activeCapture} from './pet-capture-rules';
 
 /** 灵宠增益 (docs/PETS.md). Only the pet a member carried when an activity started counts, and only once it has
  * hatched. Everything is replayed from the records like the points themselves, so a corrected score moves it too.
@@ -29,11 +30,14 @@ export const petTailwindPerEvent=3;
 export const petBondBonus={points:1,perEvent:3};
 
 export const stageAt=(pet:PetRecord,t:number):PetStage=>pet.ascendedAt!==undefined&&pet.ascendedAt<=t?'ascend':pet.grownAt!==undefined&&pet.grownAt<=t?'adult':pet.hatchedAt!==undefined&&pet.hatchedAt<=t?'baby':'egg';
-/** The hatched pet carried at time t, with the stage it had reached by then. */
+/** The hatched pet carried at time t, with the stage it had reached by then. A pet away in 羁押 is not with its owner;
+ * one caught from someone else counts only while it is held (petCarriers puts it among the captor's items). */
 export function carriedAt(h:PetHolding|undefined,t:number){
- let last:{petId:string;at:number}|undefined;
+ let last:PetCarry|undefined;
  for(const c of h?.carry??[])if(c.at<=t&&(!last||c.at>=last.at))last=c;
- const pet=last?h?.items.find(x=>x.id===last.petId):undefined;if(!pet)return;
+ const pet=last?h?.items.find(x=>x.id===last.petId):undefined;if(!pet||!last)return;
+ const cap=activeCapture(pet,t);
+ if(last.from!==undefined?cap?.at!==last.cap:cap)return;
  const stage=stageAt(pet,t);
  return stage==='egg'?undefined:{pet,kind:pet.kind,stage};
 }
@@ -42,9 +46,12 @@ export function talentAt(h:PetHolding|undefined,t:number){
  const c=carriedAt(h,t);if(!c||c.stage==='baby')return;
  return {kind:c.kind,stage:c.stage,value:petTalents[c.kind][c.stage]};
 }
-/** Members who have ever carried a pet; nobody else can have a buff. */
+/** Members who have ever carried a pet; nobody else can have a buff. Pets a member ever caught (羁押) are added to
+ * their items here, so carriedAt finds them; the records themselves stay with the owner. */
 export function petCarriers(players:readonly {id:string;pets?:PetHolding}[]){
- return new Map(players.filter(p=>p.pets?.carry?.length).map(p=>[p.id,p.pets!]));
+ const caught=new Map<string,PetRecord[]>();
+ for(const p of players)for(const pet of p.pets?.items??[])for(const by of new Set((pet.captures??[]).map(c=>c.by)))caught.set(by,[...(caught.get(by)??[]),pet]);
+ return new Map(players.filter(p=>p.pets?.carry?.length).map(p=>[p.id,caught.has(p.id)?{...p.pets!,items:[...p.pets!.items,...caught.get(p.id)!]}:p.pets!]));
 }
 /** Monday-to-Sunday weeks in Madrid time, for the weekly limits. */
 export function madridWeek(t:number){
