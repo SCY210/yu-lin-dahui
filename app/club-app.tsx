@@ -58,6 +58,7 @@ import {requestedActivity,scopePending,validResponseScope,clubRefreshVersion} fr
 import {fastLineupRefresh,liveLineupFormChanged,readBelowRevision} from '../lib/client/lineup-sync';
 import {fetchReadWithRetry,fetchWithWakeRetry} from '../lib/client/wake-recovery';
 import {clubPartsHeader,clubPartsRequest,mergeClubParts,type HeldClubParts} from '../lib/client/club-parts';
+import {clearClubCache,createClubCacheWriter,readClubCache} from '../lib/client/club-cache';
 import {listenForSessionChanges,notifySessionChange} from '../lib/client/session-sync';
 import {flushSync} from 'react-dom';
 import {Activity,lazy,useEffect,useLayoutEffect,useState,useCallback,useRef} from 'react';
@@ -149,6 +150,9 @@ export default function ClubApp(){
  const readValidator=useRef<{etag:string;period:string;year:number;scope:string}|null>(null);
  // The part shapes and hashes (lib/client/club-parts.ts) of the very view held, with its month, year and scope.
  const heldParts=useRef<HeldClubParts&{period:string;year:number;scope:string}|null>(null);
+ // The view last read on this device (lib/client/club-cache.ts): the first read after opening the app asks only for the
+ // parts changed since. It is never shown by itself, only used to complete what the server answers.
+ const [diskRead]=useState(()=>typeof window==='undefined'?null:readClubCache()),diskReadUsed=useRef(false),[cacheWriter]=useState(()=>createClubCacheWriter());
  const readKey=JSON.stringify([activityScope,period,year]),currentReadKey=useRef(readKey);currentReadKey.current=readKey;
  useLayoutEffect(()=>{refreshSequence.current++;readValidator.current=null},[activityScope,period,year]);
  const minimumReadRevision=useRef(0),lineupFormSnapshot=useRef<Form|null>(null);
@@ -158,15 +162,20 @@ export default function ClubApp(){
   if(sessionInvalidated.current||readKey!==currentReadKey.current)return;
   const request=++refreshSequence.current,snapshot=dataSnapshot.current,requestScope=options?.full?'':activityScope;
   const validator=readValidator.current?.period===period&&readValidator.current.year===year&&readValidator.current.scope===requestScope&&snapshot?.me?readValidator.current:null;
-  const kept=heldParts.current,held=kept&&kept.data===snapshot&&kept.period===period&&kept.year===year&&kept.scope===requestScope&&snapshot?.me?kept:null;
+  const kept=heldParts.current;let held:HeldClubParts|null=kept&&kept.data===snapshot&&kept.period===period&&kept.year===year&&kept.scope===requestScope&&snapshot?.me?kept:null;
   try{
+   if(!held&&!snapshot&&diskRead&&!diskReadUsed.current){
+    diskReadUsed.current=true;const disk=await diskRead;
+    if(sessionInvalidated.current||readKey!==currentReadKey.current)return;
+    if(disk&&disk.period===period&&disk.year===year&&disk.scope===requestScope)held=disk;
+   }
    // Ask only for the parts that changed; when the answer cannot be completed exactly from the view held, read once more
    // in full without the header.
    for(let parts=true;;parts=false){
    const r=await fetchReadWithRetry('/api/club?month='+period+'&year='+year+(requestScope?'&activity='+encodeURIComponent(requestScope):''),{cache:'no-store',headers:parts?{...(validator?{'If-None-Match':validator.etag}:{}),[clubPartsHeader]:clubPartsRequest(held)}:{}});
    if(sessionInvalidated.current||readKey!==currentReadKey.current)return;
    if(request===refreshSequence.current&&[401,403].includes(r.status)){
-    readValidator.current=null;heldParts.current=null;minimumReadRevision.current=0;dataSnapshot.current=null;setData(null);setForm(null);setDanger(null);setPreview(null);setBinding(false);setChangingPassword(false);setChangingUsername(false);
+    readValidator.current=null;heldParts.current=null;cacheWriter.reset();void clearClubCache();minimumReadRevision.current=0;dataSnapshot.current=null;setData(null);setForm(null);setDanger(null);setPreview(null);setBinding(false);setChangingPassword(false);setChangingUsername(false);
    }
    if(r.status===304){
     if(!parts||!validator||!snapshot)throw new Error('资料缓存已更新，请重新加载');
@@ -178,7 +187,8 @@ export default function ClubApp(){
    if(!r.ok)throw new Error((body as {error?:string}|null)?.error||'暂时无法同步数据');
    const merged=mergeClubParts(body,parts?held:null),d:typeof dataSnapshot.current=merged?.data;
    // A part left out that this view does not hold, or parts completed for another account or scope.
-   if(parts&&(!merged||held&&merged.shapes&&(d?.me?.id!==snapshot.me.id||(d?.activityScope??'')!==(snapshot.activityScope??''))))continue;
+   const heldView=held?.data as {me?:{id?:string};activityScope?:string}|undefined;
+   if(parts&&(!merged||held&&merged.shapes&&(d?.me?.id!==heldView?.me?.id||(d?.activityScope??'')!==(heldView?.activityScope??''))))continue;
    if(!merged||!isClubResponse(d))throw new Error('服务返回的资料暂不可用，请稍后重试');
    if(!validResponseScope(d,requestScope))throw new Error('活动资料已切换，请重新加载');
    if(request===refreshSequence.current){
@@ -193,6 +203,7 @@ export default function ClubApp(){
     if(dataSnapshot.current?.me?.id&&d.me?.id&&dataSnapshot.current.me.id===d.me.id){const old=dataSnapshot.current.achievements?.[d.me.playerId],next=d.achievements?.[d.me.playerId];if(old&&next){const fresh=achievementCatalog.filter(a=>typeof old.progress[a.id]?.level==='number'&&next.progress[a.id]?.level>old.progress[a.id].level);if(fresh.length)toast.success('仙箓晋品：'+fresh.map(a=>a.name+' · '+(achievementRanks[next.progress[a.id].level-1]?.name??'Lv.'+next.progress[a.id].level)).join('、'))}}
     const etag=r.headers.get('ETag');readValidator.current=etag&&d.me?{etag,period,year,scope:requestScope}:null;
     heldParts.current=merged.shapes&&d.me?{data:d,shapes:merged.shapes,period,year,scope:requestScope}:null;
+    if(merged.shapes&&d.me?.id)cacheWriter.save({data:d,shapes:merged.shapes,period,year,scope:requestScope,accountId:d.me.id,savedAt:Date.now()});
     dataSnapshot.current=d;setData(d);failedRefreshes.current=0;lastSynced.current=Date.now();setError('');
    }
    return d;
@@ -203,7 +214,7 @@ export default function ClubApp(){
    if(syncFailureVisible({manual:options?.manual,hasData:!!dataSnapshot.current,failures:failedRefreshes.current,lastSyncedAt:lastSynced.current}))setError((e as Error).message);
   }}
   finally{if(request===refreshSequence.current)setLoading(false)}
- },[period,year,activityScope,readKey]);
+ },[period,year,activityScope,readKey,diskRead,cacheWriter]);
  const liveRefreshing=(page==='events'&&tab==='rounds'&&(!data||scopePending(data,activityScope)))||fastLineupRefresh(page,eventId,tab,data);
  useEffect(()=>{if(page==='simulation')return;const poll=createClubRefresh({refresh,available:()=>!document.hidden&&navigator.onLine,schedule:(callback,delay)=>setTimeout(callback,delay),cancel:timer=>clearTimeout(timer as ReturnType<typeof setTimeout>)},{base:liveRefreshing?3000:15000,maximum:liveRefreshing?3000:(page==='home'||activityScope?15000:60000),version:clubRefreshVersion});const wake=()=>poll.wake(),wakeSoon=()=>poll.wakeSoon(),immediate=['offline','yulin:push-changed'],spread=['online','focus','pageshow'];document.addEventListener('visibilitychange',wakeSoon);for(const name of immediate)window.addEventListener(name,wake);for(const name of spread)window.addEventListener(name,wakeSoon);return()=>{poll.stop();document.removeEventListener('visibilitychange',wakeSoon);for(const name of immediate)window.removeEventListener(name,wake);for(const name of spread)window.removeEventListener(name,wakeSoon)}},[refresh,liveRefreshing,page,activityScope]);
  // The screens a member opens next (活动详情、排名、道友、表单、记分) are separate downloads. Fetch them once the phone is idle,
@@ -219,15 +230,15 @@ export default function ClubApp(){
   const timer=setTimeout(warm,2500);return()=>clearTimeout(timer);
  },[signedIn]);
  useEffect(()=>{
-  const invalidate=()=>{
-   if(sessionInvalidated.current)return;sessionInvalidated.current=true;readValidator.current=null;heldParts.current=null;refreshSequence.current++;dataSnapshot.current=null;
+  const invalidate=(sessionChanged=true)=>{
+   if(sessionInvalidated.current)return;sessionInvalidated.current=true;if(sessionChanged){cacheWriter.stop();void clearClubCache()}readValidator.current=null;heldParts.current=null;refreshSequence.current++;dataSnapshot.current=null;
    flushSync(()=>{setData(null);setForm(null);setDanger(null);setPreview(null);setBinding(false);setChangingPassword(false);setChangingUsername(false);setBusy(false);setError('');setLoading(true)});
    location.replace('/');
   };
-  const sync=listenForSessionChanges(invalidate),restore=(event:PageTransitionEvent)=>{if(event.persisted)invalidate()};
+  const sync=listenForSessionChanges(()=>invalidate()),restore=(event:PageTransitionEvent)=>{if(event.persisted)invalidate(false)};
   window.addEventListener('pageshow',restore);
   return()=>{sync.stop();window.removeEventListener('pageshow',restore)};
- },[]);
+ },[cacheWriter]);
  async function action(action:string,payload:Record<string,unknown>,close=true,quiet=false){
   if(sessionInvalidated.current)throw new Error('登录状态已更新，请重新登录');
   if(actionInFlight.current)throw new Error('正在保存，请稍候');
@@ -260,7 +271,7 @@ export default function ClubApp(){
  }
  const live=useRef<any>({});live.current={data,refresh,action};
  function usernameChanged(){setChangingUsername(false);navigation?.reset();location.replace('/')}
- async function signOut(){navigation?.reset();try{const pushEndpoint=await disconnectPushForLogout();const response=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout',...(pushEndpoint?{pushEndpoint}:{})})});if(!response.ok)throw new Error('退出登录未完成，请重试');notifySessionChange();location.replace('/')}catch(e){toast.error(e instanceof Error?e.message:'退出登录未完成，请重试')}}
+ async function signOut(){navigation?.reset();try{const pushEndpoint=await disconnectPushForLogout();const response=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout',...(pushEndpoint?{pushEndpoint}:{})})});if(!response.ok)throw new Error('退出登录未完成，请重试');cacheWriter.stop();await clearClubCache();notifySessionChange();location.replace('/')}catch(e){toast.error(e instanceof Error?e.message:'退出登录未完成，请重试')}}
  const send=(a:string,p:any)=>{void action(a,p).catch(()=>{})};
  const admin=data?.me?.role==='admin',name=(id:string)=>data?.players?.find((p:ClubData['players'][number])=>p.id===id)?.name??'未知道友';
  // A 化名符 name never goes into an edit form: renaming starts from the stored name (lib/domain/alias.ts).
