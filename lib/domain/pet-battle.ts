@@ -10,6 +10,7 @@ import {petInfo,petLevel,type PetBattleLog,type PetBattleSide,type PetHolding,ty
 import {battleLimits,battleLogLimit,battlePotions,battleRecovery,potionHoldLimit,battleRulesVersion,battleSpirit,fight,hpNow,msToFull,petMaxHp,sortieShare,stageRank,type FightStage} from './pet-battle-rules';
 import type {RatedGame,RealmLedger} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
+import {isClubOwner} from './ownership';
 
 /** 灵宠斗法 (docs/PET_BATTLE.md): send a pet to fight the pet another member carries. The server fights with a random
  * seed (lib/domain/pet-battle-rules.ts), keeps what is left of both pets' 气血, and records the battle for both sides
@@ -22,8 +23,15 @@ export const petBattleInput=z.object({targetId:id,petId:id,requestId,/** 营救:
 const potionKind=z.enum(['heal','revive']),price=z.number().int().min(1).max(1000000);
 export const petPotionInput=z.object({petId:id,kind:potionKind,expectedPrice:price.optional(),useHeld:z.literal(true).optional(),requestId}).strict().refine(v=>(v.expectedPrice===undefined)!==(v.useHeld===undefined),'请选择服存着的丹药还是现买');
 export const petPotionBuyInput=z.object({kind:potionKind,expectedPrice:price,requestId}).strict();
+export const petPotionPriceInput=z.object({heal:z.number().int().min(1).max(100000),revive:z.number().int().min(1).max(100000)}).strict();
+export const petReviveAllInput=z.object({}).strict();
+/** The potions at the prices the owner set, or the defaults. */
+export function potionsOf(s:Pick<State,'settings'>){
+ const set=s.settings.petPotionPrices;
+ return {heal:{...battlePotions.heal,price:set?.heal??battlePotions.heal.price},revive:{...battlePotions.revive,price:set?.revive??battlePotions.revive.price}};
+}
 export const petBattleSeenInput=z.object({}).strict();
-const schemas={petBattle:petBattleInput,petPotion:petPotionInput,petPotionBuy:petPotionBuyInput,petBattleSeen:petBattleSeenInput,...petCaptureSchemas};
+const schemas={petBattle:petBattleInput,petPotion:petPotionInput,petPotionBuy:petPotionBuyInput,petPotionPrice:petPotionPriceInput,petReviveAll:petReviveAllInput,petBattleSeen:petBattleSeenInput,...petCaptureSchemas};
 
 const day=86400000;
 const fightStage=(pet:PetRecord):FightStage|undefined=>{const st=petStage(pet);return st==='egg'?undefined:st};
@@ -128,7 +136,7 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
 }
 /** Buy a 回春丹 or 还魂丹 to keep: any time, full 气血 or not, up to potionHoldLimit of each. One charge per request. */
 export function petPotionBuy(s:State,a:Account,input:unknown,now:number){
- const c=petPotionBuyInput.parse(input),p=member(s,a,'购买丹药'),h=holding(p),potion=battlePotions[c.kind];
+ const c=petPotionBuyInput.parse(input),p=member(s,a,'购买丹药'),h=holding(p),potion=potionsOf(s)[c.kind];
  const prior=s.treasureLedger.find(r=>r.actor===a.id&&r.requestId===c.requestId);
  if(prior){if(prior.playerId!==p.id||prior.reason!==potion.name)fail('此请求编号已经用于其他操作');return}
  if(c.expectedPrice!==potion.price)fail(`409: ${potion.name}价格已更新，请刷新后重新确认`);
@@ -141,7 +149,7 @@ export function petPotionBuy(s:State,a:Account,input:unknown,now:number){
 /** 回春丹 (half its 气血 back) or 还魂丹 (full, and no longer 重伤; one a week): one kept (useHeld), or bought and
  * taken at once. A resent request changes nothing. */
 export function petPotion(s:State,a:Account,input:unknown,now:number){
- const c=petPotionInput.parse(input),p=member(s,a,'服用丹药'),h=holding(p),pet=petOf(p,c.petId),potion=battlePotions[c.kind];
+ const c=petPotionInput.parse(input),p=member(s,a,'服用丹药'),h=holding(p),pet=petOf(p,c.petId),potion=potionsOf(s)[c.kind];
  const prior=s.treasureLedger.find(r=>r.actor===a.id&&r.requestId===c.requestId);
  if(prior){if(prior.playerId!==p.id||prior.reason!==potion.name)fail('此请求编号已经用于其他操作');return}
  if(s.audits.some(x=>x.action==='petPotion'&&x.actor===a.id&&(x.changes as {requestId?:string}|undefined)?.requestId===c.requestId))return;
@@ -163,6 +171,33 @@ export function petPotion(s:State,a:Account,input:unknown,now:number){
  else{pet.fight={hp:hp.max,at:now};pet.wounds=(pet.wounds??[]).map(w=>w.cured===undefined?{...w,cured:now}:w);h.revives=[...recent(h.revives,now,8*day),now]}
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petPotion',reason:potion.name,changes:{playerId:p.id,petId:pet.id,requestId:c.requestId,...(c.useHeld?{held:true}:{price:potion.price})}});
 }
+/** 宗主改丹药价格: applies from the next purchase; a confirmation opened at the old price is refused (409). */
+export function petPotionPrice(s:State,a:Account,input:unknown,now:number){
+ if(!isClubOwner(s,a))fail('403: 只有宗主可以改丹药价格');
+ const c=petPotionPriceInput.parse(input),before=potionsOf(s);
+ s.settings.petPotionPrices={heal:c.heal,revive:c.revive};
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petPotionPrice',reason:`丹药价格：回春丹 ${c.heal}、还魂丹 ${c.revive} 羽币`,changes:{heal:[before.heal.price,c.heal],revive:[before.revive.price,c.revive]}});
+}
+/** 宗主赏赐全员回满: every member's hatched pet, wherever it is, gets its full 气血 back and leaves 重伤, at once. It is
+ * no 还魂丹: nobody's weekly 还魂丹 is used up, and no coins move. */
+export function petReviveAll(s:State,a:Account,input:unknown,now:number){
+ if(!isClubOwner(s,a))fail('403: 只有宗主可以赏赐全员回满');
+ petReviveAllInput.parse(input);
+ let pets=0,cured=0;
+ for(const p of s.players){
+  if(!p.enabled||isGuest(s,p.id))continue;
+  for(const pet of p.pets?.items??[]){
+   const stage=fightStage(pet);if(!stage)continue;
+   const hurt=(pet.wounds??[]).some(w=>w.cured===undefined);
+   pet.fight={hp:maxOf(pet,stage),at:now};
+   if(hurt){pet.wounds=pet.wounds!.map(w=>w.cured===undefined?{...w,cured:now}:w);cured++}
+   pets++;
+  }
+ }
+ s.settings.petReviveAll=[...(s.settings.petReviveAll??[]),{id:crypto.randomUUID(),at:now,from:a.playerId,pets}].slice(-5);
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petReviveAll',reason:`宗主赏赐：全员灵宠回满气血（${pets} 只，解除重伤 ${cured} 只）`,changes:{pets,cured}});
+ return {pets,cured};
+}
 /** 灵果 also bring 气血 back: call around petCare with the fruit it actually took. */
 export function fruitHeal(s:State,a:Account,petId:unknown,now:number,care:()=>void){
  const p=s.players.find(x=>x.id===a.playerId),pet=typeof petId==='string'?p?.pets?.items.find(x=>x.id===petId):undefined;
@@ -177,6 +212,8 @@ export function applyPetBattle(s:State,a:Account,action:string,input:unknown,now
   case 'petBattle':petBattle(s,a,parsed.payload,now);break;
   case 'petPotion':petPotion(s,a,parsed.payload,now);break;
   case 'petPotionBuy':petPotionBuy(s,a,parsed.payload,now);break;
+  case 'petPotionPrice':petPotionPrice(s,a,parsed.payload,now);break;
+  case 'petReviveAll':petReviveAll(s,a,parsed.payload,now);break;
   case 'petBattleSeen':{const p=member(s,a,'查看战报');holding(p).battleSeenAt=now;break}
   case 'petRope':petRope(s,a,parsed.payload,now);break;
   case 'petWard':petWard(s,a,parsed.payload,now);break;
@@ -206,5 +243,5 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
   return {...b,attacker:side===0?b.attacker:{...b.attacker,name:''},defender:side===1?b.defender:{...b.defender,name:''},attackerName:names.get(b.attacker.playerId)??'',defenderName:names.get(b.defender.playerId)??'',side,ropeOffer:rope??null}});
  return {pets,opponents,battles,unseen:battles.filter(b=>b.side===1&&Math.max(b.at,b.rope?.at??0)>(h?.battleSeenAt??0)).length,capture:captureView(s,a,now),
   sortiesToday:sameDay(h?.sorties,now),sortiesWeek:sameWeek(h?.sorties,now),limits:battleLimits,block:sortieBlock(h,now)??null,
-  busy:!!p&&playingNow(s,p.id,now),potions:battlePotions,potionsHeld:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0},potionHoldLimit,revivedThisWeek:sameWeek(h?.revives,now)};
+  busy:!!p&&playingNow(s,p.id,now),potions:potionsOf(s),owner:isClubOwner(s,a),potionsHeld:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0},potionHoldLimit,revivedThisWeek:sameWeek(h?.revives,now)};
 }

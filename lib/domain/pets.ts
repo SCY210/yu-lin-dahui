@@ -8,7 +8,7 @@ import {realmLedger,type RatedGame} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
 import {petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petLevel,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetCarry,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
 export * from './pet-catalog';
-import {petBattleActionNames,petCaptureAdminActions} from './pet-battle-rules';
+import {petBattleActionNames,petBattleAdminActions,petCaptureAdminActions} from './pet-battle-rules';
 import {activeCapture} from './pet-capture-rules';
 
 const id=z.string().min(1).max(80);
@@ -35,9 +35,9 @@ export function quickensHeld(p:Pick<Player,'pets'>){
  return Math.max(0,got-(p.pets?.quickensUsed??0));
 }
 const schemas={petClaim:petClaimInput,petNest:petNestInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput,petGiftRevoke:petGiftRevokeInput,petEggBuy:petEggBuyInput,petQuicken:petQuickenInput};
-export const petActions=[...Object.keys(schemas),...petBattleActionNames,...petCaptureAdminActions];
+export const petActions=[...Object.keys(schemas),...petBattleActionNames,...petCaptureAdminActions,...petBattleAdminActions];
 /** A member's own pet actions touch only their own record, so they may rebase onto newer data (app/api/club/route.ts). */
-export const petSelfActions=petActions.filter(a=>a!=='petGift'&&a!=='petGiftRevoke'&&!(petCaptureAdminActions as readonly string[]).includes(a));
+export const petSelfActions=petActions.filter(a=>a!=='petGift'&&a!=='petGiftRevoke'&&!([...petCaptureAdminActions,...petBattleAdminActions] as readonly string[]).includes(a));
 /** 收到宗主赠予的灵蛋就不再免费领取。 */
 const hasGift=(h:PetHolding|undefined)=>!!h?.items.some(x=>x.source==='gift');
 function roomFor(h:PetHolding){if(h.items.length>=petHoldLimit)fail(`储物戒最多放 ${petHoldLimit} 只灵宠和灵蛋`)}

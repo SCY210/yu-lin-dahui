@@ -86,6 +86,15 @@ try{
  await act(()=>button('还魂丹').props.onClick());
  assert.equal(forms.at(-1).action,'petPotion');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'p1',kind:'revive',expectedPrice:300});
  assert.ok(forms.at(-1).description.includes('解除重伤'));
+ // the owner's tools: heal everyone, and the potion prices
+ await mount(React.createElement(PetBattleSection,{data:data(battle()),open,run,busy:false}));
+ assert.ok(!button('宗主：'),'members do not see them');
+ await mount(React.createElement(PetBattleSection,{data:data(battle({owner:true})),open,run,busy:false}));
+ await act(()=>button('宗主：赏赐全员回满').props.onClick());
+ assert.equal(forms.at(-1).action,'petReviveAll');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{});
+ await act(()=>button('宗主：丹药价格').props.onClick());
+ assert.equal(forms.at(-1).action,'petPotionPrice');assert.deepEqual(forms.at(-1).convert({heal:'60',revive:'250'}),{heal:60,revive:250});
+ assert.deepEqual(forms.at(-1).values,{heal:80,revive:300},'opens at the current prices');
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle(),balance:500,open,busy:false}));
  assert.equal(button('回春丹').props.disabled,true,'full 气血 needs no pill');assert.ok(page().includes('回春丹 · 气血已满'));
  // a kept pill is taken first, without coins, even when the coins would not do

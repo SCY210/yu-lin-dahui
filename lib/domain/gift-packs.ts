@@ -71,10 +71,13 @@ export function treasureGiftPack(s:State,a:Account,input:unknown,now:number){
 
 /** Packs this member received and has not acknowledged yet, shown in the gift popup with the sect as the giver. Their ids
  * start with `pack:` so they share the gift popup's acknowledgement list without meeting a ledger row id. */
-export function giftPackNotices(s:Pick<State,'treasureLedger'|'treasureOrders'>&Partial<Pick<State,'players'>>,a:Pick<Account,'playerId'|'giftSeen'>,now:number):GiftNotice[]{
+export function giftPackNotices(s:Pick<State,'treasureLedger'|'treasureOrders'>&Partial<Pick<State,'players'|'settings'>>,a:Pick<Account,'playerId'|'giftSeen'>,now:number):GiftNotice[]{
  const seen=new Set(a.giftSeen??[]),since=now-giftNoticeDays*86400000,fresh=(id:string,at:number)=>at>=since&&at<=now&&!seen.has('pack:'+id);
  const coins=s.treasureLedger.filter(r=>r.packId&&r.playerId===a.playerId&&fresh(r.id,r.at)).map(r=>({id:'pack:'+r.id,fromPlayerId:r.packFrom??'',pack:r.packTitle??'',coins:r.delta,value:r.delta,affinity:0,...(r.message?{message:r.message}:{}),at:r.at}));
  const items=s.treasureOrders.filter(o=>o.packId&&o.playerId===a.playerId&&o.status!=='cancelled'&&fresh(o.id,o.created)).map(o=>({id:'pack:'+o.id,fromPlayerId:o.packFrom??'',pack:o.packTitle??'',coins:0,item:`${o.productName} × ${o.quantity}`,...(o.status==='fulfilled'?{instant:true}:{}),value:0,affinity:0,...(o.message?{message:o.message}:{}),at:o.created}));
  const quickens=(s.players?.find(p=>p.id===a.playerId)?.pets?.quickenGifts??[]).filter(g=>fresh(g.packId,g.at)).map(g=>({id:'pack:'+g.packId,fromPlayerId:g.from,pack:g.title,coins:0,item:`${petQuickenItem.name} × ${g.quantity}`,instant:true,value:0,affinity:0,...(g.message?{message:g.message}:{}),at:g.at}));
- return [...coins,...items,...quickens].sort((x,y)=>x.at-y.at||x.id.localeCompare(y.id));
+ // 宗主赏赐全员回满 (lib/domain/pet-battle.ts petReviveAll): announced to every member with a pet
+ const hasPet=s.players?.find(p=>p.id===a.playerId)?.pets?.items.some(x=>x.hatchedAt);
+ const revives=hasPet?(s.settings?.petReviveAll??[]).filter(r=>fresh('revive:'+r.id,r.at)).map(r=>({id:'pack:revive:'+r.id,fromPlayerId:r.from,pack:'灵宠全员回满',coins:0,item:'所有灵宠回满气血、解除重伤',instant:true,value:0,affinity:0,at:r.at})):[];
+ return [...coins,...items,...quickens,...revives].sort((x,y)=>x.at-y.at||x.id.localeCompare(y.id));
 }

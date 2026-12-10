@@ -6,7 +6,8 @@ import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {type PetKind,type PetRecord} from '../lib/domain/pets';
 import {battleMarks,markOf} from '../lib/domain/pet-buffs';
 import {fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt} from '../lib/domain/pet-battle-rules';
-import {isWounded,petBattle,petBattleView,petHp,petPotion,petPotionBuy} from '../lib/domain/pet-battle';
+import {isWounded,petBattle,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll} from '../lib/domain/pet-battle';
+import {giftPackNotices} from '../lib/domain/gift-packs';
 import {realmLedger} from '../lib/domain/realm-rating';
 
 const t0=Date.parse('2026-10-05T08:00:00Z'),hour=3600000,day=24*hour;
@@ -156,4 +157,25 @@ test('the battle view shows each pet, the opponents and the unseen battles, and 
  assert.equal(a.sortiesToday,1);assert.ok(a.block);
  apply(s,acct(s,'B'),'petBattleSeen',{},t0+1);
  assert.equal(petBattleView(s,acct(s,'B'),ledger,t0+1).unseen,0);
+});
+
+test('the owner sets the potion prices and heals the pets of every member at once, announced as a 宗门赏赐',()=>{
+ const s=fixture(),owner=acct(s,'A'),b=acct(s,'B'),pb=give(s,'B','fire'),pc=give(s,'C','qilin');
+ treasureGrant(s,owner,{playerId:'B',amount:1000,reason:'测试',requestId:uuid()},t0);
+ assert.throws(()=>petPotionPrice(s,b,{heal:1,revive:1},t0),/只有宗主/);
+ petPotionPrice(s,owner,{heal:60,revive:250},t0);
+ assert.deepEqual([petBattleView(s,b,realmLedger(s,t0),t0).potions.heal.price,petBattleView(s,b,realmLedger(s,t0),t0).owner],[60,false]);
+ assert.equal(petBattleView(s,owner,realmLedger(s,t0),t0).owner,true);
+ assert.throws(()=>petPotionBuy(s,b,{kind:'heal',expectedPrice:80,requestId:uuid()},t0),/价格已更新/,'an old confirmation is refused');
+ petPotionBuy(s,b,{kind:'revive',expectedPrice:250,requestId:uuid()},t0);assert.equal(treasureBalance(s,'B'),750);
+ // both knocked out; one 还魂丹 already taken this week
+ pb.fight={hp:0,at:t0};pb.wounds=[{at:t0}];pc.fight={hp:3,at:t0};s.players.find(p=>p.id==='B')!.pets!.revives=[t0];
+ assert.throws(()=>petReviveAll(s,b,{},t0+1),/只有宗主/);
+ assert.deepEqual(petReviveAll(s,owner,{},t0+1),{pets:2,cured:1});
+ assert.equal(pb.fight.hp,petMaxHp('fire','baby',1));assert.ok(!isWounded(s,'B',pb,t0+2));
+ assert.equal(pc.fight!.hp,petMaxHp('qilin','baby',1));
+ assert.equal(s.players.find(p=>p.id==='B')!.pets!.revives!.length,1,'no weekly 还魂丹 is used');
+ assert.equal(treasureBalance(s,'B'),750,'no coins move');
+ assert.deepEqual(giftPackNotices(s,b,t0+2).map(n=>[n.pack,n.item]),[['灵宠全员回满','所有灵宠回满气血、解除重伤']]);
+ assert.deepEqual(giftPackNotices(s,acct(s,'D'),t0+2),[],'a member with no pet is not told');
 });
