@@ -35,6 +35,7 @@ import {hornBroadcasts} from './domain/horn';
 import {applyAliases} from './domain/alias';
 import {upsetOfferEligible} from './domain/bounty-opportunities';
 import {carriedPetBadge,giftablePets,petView,revocablePets} from './domain/pets';
+import {petBattleView} from './domain/pet-battle';
 import {enableDefaultAttendance,applyDefaultAttendance} from './domain/attendance';
 
 // Retired profile fields may remain in stored JSON for compatibility, but are never shown: grip/shoes and the self-assessed level.
@@ -135,7 +136,7 @@ export function projectClubState(s:State,a:Account,period:string,year:number,now
   singlesQuarterlyLeaderboard:board(singlesQuarterly),singlesAnnualLeaderboard:board(singlesAnnual),
   social,
   pointGrants:!activityId&&isClubOwner(s,a)?pointGrants(s):[],
-  treasureShop:{...treasureShopView(s,a),talismans:talismanShopView(history,a,charms,now),pets:petView(history,a,ledger.byPlayer.get(a.playerId),now)},
+  treasureShop:{...treasureShopView(s,a),talismans:talismanShopView(history,a,charms,now),pets:{...petView(history,a,ledger.byPlayer.get(a.playerId),now),battle:petBattleView(history,a,ledger,now)}},
   bonds:bondView(history,a,undefined,bonds),
   matchBondTiers:matchBondView({...history,matches:s.matches.filter(m=>workspaceIds.has(m.eventId))},bonds),
   achievements:activityId?Object.fromEntries(Object.entries(achievements).filter(([id])=>id===a.playerId)):achievements,

@@ -7,6 +7,7 @@ import {applyTreasure,isTreasureAction} from './treasure-shop';
 import {applyFrames,isFrameAction} from './avatar-frames';
 import {applyTalismans,isTalismanAction} from './talismans';
 import {applyPets,isPetAction} from './pets';
+import {applyPetBattle,fruitHeal} from './pet-battle';
 import {applyBond,isBondAction} from './bonds';
 import {applyPairingOdds} from './pairing-odds';
 import {applyApartPairs} from './apart-pairs';
@@ -118,7 +119,9 @@ export async function apply(s: State, a: Account, action: string, input: unknown
     if(applyTreasure(s,a,action,input,now)) return null;
     if(applyFrames(s,a,action,input,now)) return null;
     if(applyTalismans(s,a,action,input,now)) return null;
+    if(action==='petCare'){fruitHeal(s,a,(input as {petId?:unknown}|null)?.petId,now,()=>applyPets(s,a,action,input,now));return null}
     if(applyPets(s,a,action,input,now)) return null;
+    if(applyPetBattle(s,a,action,input,now)) return null;
     if(applyBond(s,a,action,input)) return null;
     if(applyPairingOdds(s,a,action,input,now)) return null;
     if(applyApartPairs(s,a,action,input,now)) return null;

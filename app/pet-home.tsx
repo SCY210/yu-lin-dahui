@@ -6,6 +6,7 @@ import {petDrawPool,petGrowth,petHatchGames,petInfo,petStageNames,petAffinityPer
 import {petBondBonus,petCompanionCoins,petTalents,talentStrength} from '../lib/domain/pet-buffs';
 import {PetMark} from './pet-mark';
 import {deskPetEvent,deskPetOf,deskPetPick,deskPetShown,setDeskPetPick,setDeskPetShown} from './desk-pet';
+import {PetBattleSection,PetVitals} from './pet-battle';
 import './pet-home.css';
 
 /** 灵宠 (docs/PETS.md): the member's eggs and pets. The 3D stage is public/lingchong/stage.html in an iframe; it sends
@@ -71,7 +72,7 @@ function PetStage({pet,warmedToday,queue}:{pet:Pet|null;warmedToday:boolean;queu
 function Check({ok,children}:{ok:boolean;children:React.ReactNode}){return <li className={ok?'ok':''}>{ok?'✓ ':'○ '}{children}</li>}
 
 /** Everything about one pet under the stage: progress, growth and the buttons that change it. */
-function PetPanel({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open'];busy:boolean}){
+function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props['open'];busy:boolean;balance:number}){
  const nestBusy=!!pets.nest&&pets.nest!==pet.id;
  const rename=()=>open('给灵宠起名','petRename',{petId:pet.id,name:pet.name},[{key:'name',label:`名字（最多 ${petNameMax} 个字）`}],v=>({petId:v.petId,name:String(v.name??'').trim()}),'名字只有你自己看得到。');
  const carry=()=>open('携带灵宠','petCarry',{petId:pet.id},[],v=>({petId:v.petId}),`改为携带「${title(pet)}」。之后开始的比赛算它的陪伴局数。每天只能换一次携带。`);
@@ -96,6 +97,7 @@ function PetPanel({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open']
    <Check ok={pets.pills>0}>储物戒里有化形丹（{pets.pills} 颗）</Check></ul>
    <button type="button" className="primary" disabled={busy||!pet.canAscend||!pets.pills} onClick={ascend}>服下化形丹</button></>}
   {stage==='ascend'&&<p><b>已经化形</b>，这是它的最终形态。</p>}
+  <PetVitals pet={pet} battle={pets.battle} balance={balance} open={open} busy={busy}/>
   <PetBuffs kind={pet.kind} stage={stage}/>
   <p className="pet-note">{pet.carried?'携带中：你打的每一局都算它的陪伴局数。':'现在没有携带它，打球不算它的陪伴局数。'}点它、戳肚子、长按抚摸、喂灵果、抛羽毛球都会加亲密度，每天有上限。</p>
   <div className="pet-actions">
@@ -136,7 +138,8 @@ export function PetHome({data,open,run,busy=false}:Props){
    {pet&&pet.stage!=='egg'&&<div className="pet-level"><b>亲密 Lv.{pet.level} · {count(pet.affinity)} 点</b><div className="pet-bar"><i style={{width:lv+'%'}}/></div></div>}
   </div>
   <PetStage pet={pet} warmedToday={pets.warmedToday} queue={queue}/>
-  {pet&&<PetPanel pet={pet} pets={pets} open={open} busy={busy}/>}
+  {pet&&<PetPanel pet={pet} pets={pets} open={open} busy={busy} balance={data.treasureShop.balance}/>}
+  <PetBattleSection data={data} open={open} run={run} busy={busy} viewId={pet?.id}/>
   {pets.canClaim&&<div className="pet-card pet-claim"><span className="pet-dot gold" aria-hidden="true"/><div><b>领取灵蛋 <em>免费</em></b><small>每人一颗，从{drawNames}里随机，领到后直接放进孵化巢。</small></div><button type="button" className="primary" disabled={busy} onClick={claim}>领取</button></div>}
   {pets.items.length>1&&<section className="pet-ring" aria-label="储物戒 · 灵宠"><h3>储物戒 · 灵宠</h3>{pets.items.map(p=><button type="button" key={p.id} className={'pet-card'+(p.id===pet?.id?' on':'')} aria-pressed={p.id===pet?.id} onClick={()=>setViewId(p.id)}>
    {p.stage==='egg'?<span className="pet-dot" style={{background:eggColor[p.kind]}} aria-hidden="true"/>:<PetMark kind={p.kind} stage={p.stage} size="ring"/>}<div><b>{title(p)}{p.inNest&&<em>孵化巢中</em>}{p.carried&&<em>携带中</em>}</b><small>{p.stage==='egg'?(p.inNest?`孵化 ${half(p.hatch)}/${petHatchGames} 局`:'还没开始孵'):`${petStageNames[p.stage]} · ${label(p.kind)} · 陪伴 ${p.games} 局`}</small></div></button>)}</section>}

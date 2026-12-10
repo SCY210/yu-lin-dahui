@@ -1,4 +1,5 @@
 import type {RatedGame} from './realm-rating';
+import {battleSpirit} from './pet-battle-rules';
 import {month,type Match} from './types';
 import {rankingQuarter} from '../ranking-quarter';
 
@@ -14,7 +15,7 @@ const replayOrder=(a:RatedGame,b:RatedGame)=>a.end-b.end||a.matchId.localeCompar
  * quarter + format, independent of the selected monthly/quarterly/annual view. */
 /** What 灵符 did to each game (lib/domain/talismans.ts), by `${matchId}:${gameIndex}:${playerId}`: a doubled win, a
  * shielded loss that costs nothing, a loss that keeps the winning streak. Coins and 修为 never take it. */
-export type SeasonGameEffects={doubled:Set<string>;shielded:Set<string>;kept:Set<string>;lurked?:Map<string,number>};
+export type SeasonGameEffects={doubled:Set<string>;shielded:Set<string>;kept:Set<string>;lurked?:Map<string,number>;/** 斗法战意 (lib/domain/pet-battle-rules.ts): won games that earn extra points. */spirited?:Set<string>};
 /** 潜伏 (lib/domain/pet-buffs.ts): the lost game costs nothing and earns `share` of a win's base points instead, with no
  * upset or streak bonus. */
 const lurkPoints=(base:number,share:number|undefined,factor:number)=>share===undefined?0:-base+seasonPointsPolicy.win*share*factor;
@@ -26,8 +27,8 @@ export function scoreSeasonGames(games:RatedGame[],scope:(game:RatedGame)=>strin
   const wins=game.won?(streaks.get(key)??0)+1:kept?streaks.get(key)??0:0;
   streaks.set(key,wins);
   const factor=rewardFactor(game),base=gamePoints(game,game.won?wins:0)*factor;
-  const doublePoints=game.won&&effects?.doubled.has(id)?base:0,shieldPoints=!game.won&&effects?.shielded.has(id)?-base:0,petLurkPoints=game.won?0:lurkPoints(base,effects?.lurked?.get(id),factor);
-  return {game,consecutiveWins:wins,rewardFactor:factor,upsetPoints:upsetBonus(game)*factor,streakPoints:game.won?winningStreakBonus(wins)*factor:0,doublePoints,shieldPoints,petLurkPoints,keptStreak:kept,points:base+doublePoints+shieldPoints+petLurkPoints};
+  const doublePoints=game.won&&effects?.doubled.has(id)?base:0,shieldPoints=!game.won&&effects?.shielded.has(id)?-base:0,petLurkPoints=game.won?0:lurkPoints(base,effects?.lurked?.get(id),factor),petSpiritPoints=game.won&&effects?.spirited?.has(id)?battleSpirit.seasonPoints*factor:0;
+  return {game,consecutiveWins:wins,rewardFactor:factor,upsetPoints:upsetBonus(game)*factor,streakPoints:game.won?winningStreakBonus(wins)*factor:0,doublePoints,shieldPoints,petLurkPoints,petSpiritPoints,keptStreak:kept,points:base+doublePoints+shieldPoints+petLurkPoints+petSpiritPoints};
  });
 }
 

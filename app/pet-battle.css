@@ -1,0 +1,43 @@
+/* 灵宠斗法 (app/pet-battle.tsx): 气血, moves, the opponents, the battle log and the replay. */
+.pb-hp{height:9px;border-radius:5px;background:var(--border);overflow:hidden;margin-top:5px}
+.pb-hp.small{height:6px;margin-top:4px}
+.pb-hp i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#2c7a6b,#5cc497);transition:width .5s}
+.pb-hp i.mid{background:linear-gradient(90deg,#c9962e,#e7b84a)}
+.pb-hp i.low{background:linear-gradient(90deg,#b3372a,#e45a66)}
+.pb-vitals,.pb-section{border:1px solid var(--border);border-radius:14px;padding:10px 12px;background:var(--card);display:grid;gap:8px}
+.pb-vitals-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;font-size:15px}
+.pb-vitals-head span{margin-left:auto;font-size:13px;color:var(--muted-foreground)}
+.pb-vitals em,.pb-section em{font-style:normal;font-size:12px;padding:1px 7px;border-radius:10px;color:#fff}
+.pb-vitals em.hurt{background:#b3372a}
+.pb-vitals em.spirit{background:linear-gradient(90deg,#e7792a,#e7b84a)}
+.pb-skills{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:14px;line-height:1.5}
+.pb-skills b{display:inline-block;margin-right:6px;padding:0 7px;border-radius:9px;background:color-mix(in srgb,#b3372a 12%,transparent);color:#b3372a;font-size:12px;font-weight:600}
+.pb-skills li.locked{color:var(--muted-foreground)}
+.pb-skills li.locked b{background:var(--border);color:var(--muted-foreground)}
+.pb-section h3{margin:0;font-size:16px}
+.pb-section h3 small{font-weight:400;font-size:12px;color:var(--muted-foreground);margin-left:6px}
+.pb-why{color:#b3372a}
+.pb-opponents,.pb-logs{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.pb-opponents li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px}
+.pb-opponents b{font-weight:600}
+.pb-opponents small,.pb-logs small{display:block;color:var(--muted-foreground);font-size:13px;line-height:1.4}
+.pb-logs li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;font-size:14px;line-height:1.45}
+.pb-logs b{display:inline-block;margin-right:6px;padding:0 6px;border-radius:6px;color:#fff;font-size:12px}
+.pb-logs b.win{background:#2c7a6b}
+.pb-logs b.lose{background:#8a8f8c}
+.pb-replay{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:12px;background:rgb(10 18 16/.62)}
+.pb-replay-box{width:min(560px,100%);max-height:100%;overflow:auto;display:grid;gap:10px;padding:14px;border-radius:18px;background:var(--card);color:var(--foreground);box-shadow:0 12px 40px rgb(0 0 0/.35)}
+.pb-replay-bars{display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:14px}
+.pb-replay-bars>div{min-width:0}
+.pb-replay-bars b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pb-replay-bars small{color:var(--muted-foreground);font-size:12px}
+.pb-replay-bars .right{text-align:right}
+.pb-replay-bars .right .pb-hp{transform:scaleX(-1)}
+.pb-arena iframe{display:block;width:100%;height:clamp(220px,58vw,320px);border:0;border-radius:14px;background:linear-gradient(#e9f3ee,#f6efe0)}
+.pb-caption{margin:0;min-height:3em;font-size:15px;line-height:1.5}
+@media(max-width:420px){.pb-opponents li{grid-template-columns:auto minmax(0,1fr)}.pb-opponents li>button{grid-column:1/-1;justify-self:start}}
+@media (prefers-reduced-motion:reduce){.pb-hp i{transition:none}}
+
+/* 灵宠斗法 (app/pet-battle.tsx): a red dot on 灵宠 when someone fought this member's pet while they were away */
+.bottom-nav button{position:relative}
+.bottom-nav .nav-dot{position:absolute;top:8px;left:calc(50% + 8px);width:9px;height:9px;border-radius:50%;background:#e0453a;box-shadow:0 0 0 2px #fff}

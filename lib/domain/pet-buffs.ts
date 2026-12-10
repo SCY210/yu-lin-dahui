@@ -51,3 +51,32 @@ export function madridWeek(t:number){
  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid'}).format(t);
  return Math.floor((Math.floor(Date.parse(day+'T00:00:00Z')/86400000)+3)/7);
 }
+
+/** 斗法 marks (lib/domain/pet-battle.ts): a knock-out (重伤) or a win (战意) counts in the next activity the owner plays
+ * after it, worked out from the matches like everything else here. An activity's moment for a member is their first
+ * match in it. A 重伤 cured by a 还魂丹 before then counts for nothing; several wins before it still make one 战意.
+ * Returns, by `${playerId}|${eventId}`, the pets knocked out and the pets with 战意 for that activity. */
+export type BattleMarks=Map<string,{wounded:Set<string>;spirit:Set<string>}>;
+export function battleMarks(players:readonly {id:string;pets?:PetHolding}[],matches:readonly {eventId:string;a:readonly string[];b:readonly string[];start?:number|null;end?:number|null}[]):BattleMarks{
+ const marks:BattleMarks=new Map(),marked=players.filter(p=>p.pets?.items.some(x=>x.wounds?.length||x.spirits?.length));
+ if(marked.length){
+  const ids=new Set(marked.map(p=>p.id)),first=new Map<string,Map<string,number>>();
+  for(const m of matches){if(m.end==null)continue;const t=m.start??m.end;
+   for(const id of [...m.a,...m.b])if(ids.has(id)){const byEvent=first.get(id)??new Map<string,number>();first.set(id,byEvent);if(!(byEvent.get(m.eventId)!<=t))byEvent.set(m.eventId,t)}}
+  for(const p of marked){
+   const played=[...(first.get(p.id)??new Map()).entries()].sort((x,y)=>x[1]-y[1]);
+   const next=(t:number)=>played.find(([,at])=>at>t);
+   const put=(eventId:string,petId:string,kind:'wounded'|'spirit')=>{const key=p.id+'|'+eventId,row=marks.get(key)??{wounded:new Set<string>(),spirit:new Set<string>()};row[kind].add(petId);marks.set(key,row)};
+   for(const pet of p.pets!.items){
+    for(const w of pet.wounds??[]){const e=next(w.at);if(e&&!(w.cured!==undefined&&w.cured<=e[1]))put(e[0],pet.id,'wounded')}
+    for(const t of pet.spirits??[]){const e=next(t);if(e)put(e[0],pet.id,'spirit')}
+   }
+  }
+ }
+ return marks;
+}
+/** The carried pet's marks for one activity: knocked out means it counts as not carried at all. */
+export function markOf(marks:BattleMarks,playerId:string,eventId:string,petId:string){
+ const row=marks.get(playerId+'|'+eventId);
+ return {wounded:!!row?.wounded.has(petId),spirit:!!row?.spirit.has(petId)&&!row.wounded.has(petId)};
+}

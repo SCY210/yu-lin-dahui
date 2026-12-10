@@ -9,7 +9,7 @@ import {realmLedger,type RatedGame,type RealmLedger} from './realm-rating';
 import {seasonGameScope,seasonPointsPolicy} from './season-points';
 import {rankingQuarter} from '../ranking-quarter';
 import {fail,month,type Account,type State} from './types';
-import {petCarriers,talentAt} from './pet-buffs';
+import {battleMarks,carriedAt,markOf,petCarriers,talentAt} from './pet-buffs';
 import {defaultTalismanUsesPerQuarter,doubleTalismanHours,talismanCatalog,talismanKinds,talismanName,type ActiveTalisman,type TalismanKind,type TalismanRecord,type TalismanSettings} from './talisman-catalog';
 export * from './talisman-catalog';
 
@@ -34,7 +34,7 @@ export const bountyKey=(eventId:string,playerId:string)=>eventId+':'+playerId;
  * The 灵宠 talents replay here too (lib/domain/pet-buffs.ts): 再生 adds its game to `kept` and to `revived`; 潜伏 puts the
  * first lost game of an activity in `lurked` with the share of a win's base points it earns. A talent goes before a
  * talisman, so the talisman stays for a later game. */
-export type TalismanEffects={doubled:Set<string>;shielded:Set<string>;kept:Set<string>;spared:Set<string>;consumed:Set<string>;revived:Set<string>;lurked:Map<string,number>};
+export type TalismanEffects={doubled:Set<string>;shielded:Set<string>;kept:Set<string>;spared:Set<string>;consumed:Set<string>;revived:Set<string>;lurked:Map<string,number>;spirited:Set<string>};
 type Use={id:string;kind:TalismanKind;usedAt:number};
 function usesOf(s:Pick<State,'players'>){
  const uses=new Map<string,Use[]>();
@@ -49,15 +49,20 @@ function claim(list:Use[]|undefined,kind:TalismanKind,start:number,consumed:Set<
  return !!use;
 }
 export function talismanEffects(s:Pick<State,'players'|'events'|'matches'|'audits'>,games:RatedGame[],now:number):TalismanEffects{
- const effects:TalismanEffects={doubled:new Set(),shielded:new Set(),kept:new Set(),spared:new Set(),consumed:new Set(),revived:new Set(),lurked:new Map()};
+ const effects:TalismanEffects={doubled:new Set(),shielded:new Set(),kept:new Set(),spared:new Set(),consumed:new Set(),revived:new Set(),lurked:new Map(),spirited:new Set()};
  const uses=usesOf(s),pets=petCarriers(s.players);if(!uses.size&&!pets.size)return effects;
+ const marks=battleMarks(s.players,s.matches);
  const events=new Map(s.events.map(e=>[e.id,e])),matches=new Map(s.matches.map(m=>[m.id,m])),window=doubleTalismanHours*3600000;
  // The same games and order as the season points (lib/domain/ranking.ts): practice activities never count.
  const counted=games.filter(g=>(uses.has(g.playerId)||pets.has(g.playerId))&&matches.has(g.matchId)&&(()=>{const e=events.get(g.eventId);return !e||eventRankingEnabled(e)})()).sort(replayOrder);
  const streaks=new Map<string,number>(),lost=new Set<string>(),revivedIn=new Set<string>();
  for(const g of counted){
   const list=uses.get(g.playerId),key=gameKey(g),activity=g.eventId+'|'+g.playerId;
-  const talent=pets.has(g.playerId)?talentAt(pets.get(g.playerId),events.get(g.eventId)?.start??g.start):undefined;
+  const at=events.get(g.eventId)?.start??g.start,carried=pets.has(g.playerId)?carriedAt(pets.get(g.playerId),at):undefined;
+  // 斗法: a pet knocked out sits the activity out (no 潜伏 or 再生); one that won adds points to each game won in it
+  const mark=carried?markOf(marks,g.playerId,g.eventId,carried.pet.id):undefined;
+  const talent=carried&&!mark?.wounded?talentAt(pets.get(g.playerId),at):undefined;
+  if(g.won&&mark?.spirit)effects.spirited.add(key);
   if(g.won){
    if(list?.some(u=>u.kind==='double'&&u.usedAt<=g.start&&g.start<u.usedAt+window))effects.doubled.add(key);
   }else if(talent?.kind==='duck'&&!lost.has(activity))effects.lurked.set(key,talent.value);

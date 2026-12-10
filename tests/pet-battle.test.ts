@@ -1,0 +1,148 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {emptyState,type Match,type State} from '../lib/domain/types';
+import {apply} from '../lib/domain/commands';
+import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
+import {type PetKind,type PetRecord} from '../lib/domain/pets';
+import {battleMarks,markOf} from '../lib/domain/pet-buffs';
+import {fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt} from '../lib/domain/pet-battle-rules';
+import {isWounded,petBattle,petBattleView,petHp,petPotion} from '../lib/domain/pet-battle';
+import {realmLedger} from '../lib/domain/realm-rating';
+
+const t0=Date.parse('2026-10-05T08:00:00Z'),hour=3600000,day=24*hour;
+function fixture(){
+ const s=emptyState();
+ for(const id of ['A','B','C','D']){s.players.push({id,name:id,ownerId:id,initialRating:1000,rating:1000,ratedGames:0,enabled:true,ratingReason:''});s.accounts.push({id,email:'',role:id==='A'?'admin':'member',playerId:id})}
+ s.settings.ownerAccountId='A';
+ return s;
+}
+const acct=(s:State,id:string)=>s.accounts.find(a=>a.id===id)!;
+const player=(s:State,id:string)=>s.players.find(p=>p.id===id)!;
+/** A hatched pet, carried from the start. */
+function give(s:State,id:string,kind:PetKind,stage:'baby'|'adult'|'ascend'='baby',extra:Partial<PetRecord>={}){
+ const pet:PetRecord={id:id+'-'+kind,kind,at:t0-30*day,source:'draw',affinity:0,hatchedAt:t0-20*day,...(stage!=='baby'?{grownAt:t0-10*day}:{}),...(stage==='ascend'?{ascendedAt:t0-5*day}:{}),...extra};
+ const p=player(s,id);p.pets=p.pets??{items:[]};p.pets.items.push(pet);p.pets.carry=[...(p.pets.carry??[]),{petId:pet.id,at:t0-20*day}];
+ return pet;
+}
+const uuid=()=>crypto.randomUUID();
+/** One finished match in its own activity for these players, at `at`. */
+function play(s:State,at:number,a:string[],b:string[]){
+ const id='m'+s.matches.length,eventId='event-'+id;
+ s.events.push({id:eventId,start:at,end:at+2*hour,status:'ended'} as State['events'][number]);
+ s.matches.push({id,eventId,roundId:'round-'+id,courtId:'court',a,b,status:'complete',start:at,end:at+20*60000,scoreA:21,scoreB:10,games:[{a:21,b:10}],monthly:true,elo:true,locked:false,enteredBy:'A'} as Match);
+ return eventId;
+}
+
+test('a fight is the same every time from the same seed, and ends with a winner within 12 rounds',()=>{
+ const a={kind:'fire' as const,stage:'adult' as const,level:3,hp:100,max:petMaxHp('fire','adult',3)},b={kind:'qilin' as const,stage:'adult' as const,level:3,hp:80,max:petMaxHp('qilin','adult',3)};
+ const one=fight(a,b,12345),two=fight(a,b,12345);
+ assert.deepEqual(one,two);
+ assert.ok(one.rounds>=1&&one.rounds<=12);
+ assert.ok(one.hp.every(n=>n>=0));
+ assert.ok(one.steps.length>0);
+ if(one.knockout)assert.equal(one.hp[1-one.winner],0,'the loser of a knock-out has nothing left');
+ assert.notDeepEqual(fight(a,b,1).steps,fight(a,b,2).steps,'another seed fights differently');
+ const r=seededRandom(7);assert.ok(r()>=0&&r()<1);
+ assert.equal(skillsAt('duck','baby').length,2);assert.equal(skillsAt('duck','ascend').length,4);
+ assert.ok(Object.values(petSkills).every(list=>list.length===4));
+});
+
+test('气血 comes back 4% an hour and 1% a game it was carried for, never past the most it can have',()=>{
+ assert.equal(hpNow(undefined,100,t0,0),100);
+ assert.equal(hpNow({hp:0,at:t0},100,t0+10*hour,0),40);
+ assert.equal(hpNow({hp:0,at:t0},100,t0+10*hour,5),45);
+ assert.equal(hpNow({hp:90,at:t0},100,t0+10*hour,0),100);
+ const s=fixture(),pet=give(s,'B','water');pet.fight={hp:10,at:t0};
+ play(s,t0+hour,['B','C'],['A','D']);
+ const games=realmLedger(s,t0+2*hour).byPlayer.get('B')??[];
+ const max=petMaxHp('water','baby',1);
+ assert.equal(petHp(pet,player(s,'B').pets,games,t0+2*hour).hp,Math.floor(10+max*(0.08+0.01)));
+});
+
+test('斗法: both pets keep what is left, the battle is kept by both sides, and the limits hold',()=>{
+ const s=fixture(),mine=give(s,'A','dragon','adult'),theirs=give(s,'B','water','adult');give(s,'C','fire','baby');
+ const log=petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},t0,()=>0.5);
+ assert.equal(mine.fight?.hp,log.winner===0||!log.knockout?mine.fight?.hp:0);
+ assert.deepEqual([mine.fight?.hp,theirs.fight?.hp],fight(log.attacker,log.defender,log.seed).hp,'the stored seed fights the same battle again');
+ assert.equal(player(s,'A').pets?.battles?.[0].id,log.id);assert.equal(player(s,'B').pets?.battles?.[0].id,log.id);
+ const winner=log.winner===0?mine:theirs;assert.equal(winner.wins,1);assert.equal(winner.affinity,5);assert.equal(winner.spirits?.length,1);
+ assert.equal(petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:log.id},t0+1),log,'the same request returns the same battle');
+ assert.throws(()=>petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},t0+hour),/今天已经出征过/);
+ assert.throws(()=>petBattle(s,acct(s,'D'),{targetId:'A',petId:'x',requestId:uuid()},t0),/没有这只灵宠/);
+ // 不能以大欺小: an adult may not fight a baby, a baby may fight an adult
+ const s2=fixture(),big=give(s2,'A','qing','adult');give(s2,'B','fire','baby');give(s2,'C','qilin','adult');const small=give(s2,'D','duck','baby');
+ assert.throws(()=>petBattle(s2,acct(s2,'A'),{targetId:'B',petId:big.id,requestId:uuid()},t0),/以大欺小/);
+ petBattle(s2,acct(s2,'D'),{targetId:'C',petId:small.id,requestId:uuid()},t0);
+ assert.throws(()=>petBattle(s2,acct(s2,'A'),{targetId:'A',petId:big.id,requestId:uuid()},t0),/不能挑战自己/);
+});
+
+test('three battles a week at most, a pet is challenged twice a day at most, and nobody fights during an activity',()=>{
+ const s=fixture(),mine=give(s,'A','qilin','ascend',{affinity:500});give(s,'B','qilin','ascend');give(s,'C','qilin','ascend');give(s,'D','qilin','ascend');
+ const at=(d:number)=>t0+d*day;
+ for(const d of [0,1,2]){
+  mine.fight=undefined;mine.wounds=[];
+  petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},at(d));
+  const b=player(s,'B').pets!.items[0];b.fight=undefined;b.wounds=[];
+ }
+ mine.fight=undefined;mine.wounds=[];
+ assert.throws(()=>petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},at(3)),/本周已经出征 3 次/);
+ const s2=fixture();give(s2,'A','fire');give(s2,'C','fire');give(s2,'D','fire');const b2=give(s2,'B','fire');
+ for(const id of ['A','C']){petBattle(s2,acct(s2,id),{targetId:'B',petId:id+'-fire',requestId:uuid()},t0);b2.fight=undefined;b2.wounds=[]}
+ assert.throws(()=>petBattle(s2,acct(s2,'D'),{targetId:'B',petId:'D-fire',requestId:uuid()},t0),/被挑战够多/);
+ const s3=fixture();const a3=give(s3,'A','fire');give(s3,'B','water');
+ s3.events.push({id:'live',start:t0-hour,end:t0+hour,status:'open'} as State['events'][number]);
+ s3.registrations.push({id:'r',eventId:'live',playerId:'B',status:'confirmed'} as State['registrations'][number]);
+ assert.throws(()=>petBattle(s3,acct(s3,'A'),{targetId:'B',petId:a3.id,requestId:uuid()},t0),/活动进行中/);
+});
+
+test('a pet needs a quarter of its 气血 to set out, and a knocked-out one can neither fight nor be challenged',()=>{
+ const s=fixture(),mine=give(s,'A','fire'),theirs=give(s,'B','water');
+ mine.fight={hp:5,at:t0};
+ assert.throws(()=>petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},t0),/气血不到 25%/);
+ mine.fight=undefined;theirs.wounds=[{at:t0-hour}];theirs.fight={hp:0,at:t0-hour};
+ assert.ok(isWounded(s,'B',theirs,t0));
+ assert.throws(()=>petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},t0),/重伤未愈/);
+ // the next activity B plays heals it once it ends
+ const eventId=play(s,t0+hour,['B','C'],['A','D']);
+ assert.ok(isWounded(s,'B',theirs,t0+90*60000),'still hurt while that activity is on');
+ assert.ok(!isWounded(s,'B',theirs,t0+4*hour));
+ assert.equal(markOf(battleMarks(s.players,s.matches),'B',eventId,theirs.id).wounded,true,'it sat that activity out');
+});
+
+test('回春丹 brings half back, 还魂丹 heals 重伤 once a week; both cost coins',()=>{
+ const s=fixture(),pet=give(s,'A','phoenix');
+ treasureGrant(s,acct(s,'A'),{playerId:'A',amount:1000,reason:'测试',requestId:uuid()},t0);
+ const max=petMaxHp('phoenix','baby',1);
+ assert.throws(()=>petPotion(s,acct(s,'A'),{petId:pet.id,kind:'heal',expectedPrice:80,requestId:uuid()},t0),/气血是满的/);
+ pet.fight={hp:0,at:t0};pet.wounds=[{at:t0}];
+ petPotion(s,acct(s,'A'),{petId:pet.id,kind:'heal',expectedPrice:80,requestId:uuid()},t0);
+ assert.equal(pet.fight.hp,Math.round(max*0.5));assert.equal(treasureBalance(s,'A'),920);
+ assert.throws(()=>petPotion(s,acct(s,'A'),{petId:pet.id,kind:'revive',expectedPrice:250,requestId:uuid()},t0),/价格已更新/);
+ petPotion(s,acct(s,'A'),{petId:pet.id,kind:'revive',expectedPrice:300,requestId:uuid()},t0);
+ assert.equal(pet.fight.hp,max);assert.ok(!isWounded(s,'A',pet,t0));assert.equal(treasureBalance(s,'A'),620);
+ pet.fight={hp:1,at:t0};
+ assert.throws(()=>petPotion(s,acct(s,'A'),{petId:pet.id,kind:'revive',expectedPrice:300,requestId:uuid()},t0+day),/每周只能服 1 颗/);
+ // a cured knock-out does not keep it from its next activity
+ const eventId=play(s,t0+day,['A','B'],['C','D']);
+ assert.equal(markOf(battleMarks(s.players,s.matches),'A',eventId,pet.id).wounded,false);
+});
+
+test('战意 counts in the next activity the winner plays, and only there',()=>{
+ const s=fixture(),pet=give(s,'A','fire',undefined,{spirits:[t0]});
+ const before=play(s,t0-day,['A','B'],['C','D']),next=play(s,t0+day,['A','B'],['C','D']),after=play(s,t0+2*day,['A','B'],['C','D']);
+ const marks=battleMarks(s.players,s.matches);
+ assert.deepEqual([before,next,after].map(e=>markOf(marks,'A',e,pet.id).spirit),[false,true,false]);
+});
+
+test('the battle view shows each pet, the opponents and the unseen battles, and the command runs through apply',()=>{
+ const s=fixture(),mine=give(s,'A','qing');give(s,'B','duck');give(s,'C','qilin','adult');
+ const id=uuid();apply(s,acct(s,'A'),'petBattle',{targetId:'B',petId:mine.id,requestId:id},t0);
+ const ledger=realmLedger(s,t0);
+ const a=petBattleView(s,acct(s,'A'),ledger,t0),b=petBattleView(s,acct(s,'B'),ledger,t0);
+ assert.equal(a.battles[0].id,id);assert.equal(a.battles[0].side,0);assert.equal(a.unseen,0);
+ assert.equal(b.battles[0].side,1);assert.equal(b.unseen,1);
+ assert.deepEqual(a.opponents.map(o=>o.playerId),['C','B'],'higher stages first');
+ assert.equal(a.sortiesToday,1);assert.ok(a.block);
+ apply(s,acct(s,'B'),'petBattleSeen',{},t0+1);
+ assert.equal(petBattleView(s,acct(s,'B'),ledger,t0+1).unseen,0);
+});

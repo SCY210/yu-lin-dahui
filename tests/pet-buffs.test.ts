@@ -103,3 +103,18 @@ test('a deleted activity pays no pet coins',()=>{
  reconcileAutomaticCoins(s,at+12*hour);
  assert.equal(petCoins(s).length,0);
 });
+
+test('斗法: a knocked-out pet sits its owner\'s next activity out, 战意 doubles the companion coin and adds a point a win',()=>{
+ const s=coinFixture();give(s,'p0','fire','adult');give(s,'p2','water','adult');activateAutomaticCoins(s,at-hour);
+ s.players[0].pets!.items[0].wounds=[{at:at+hour}];
+ s.players[2].pets!.items[0].spirits=[at+hour];
+ activity(s,'e0',at-hour/2,[true]);activity(s,'e1',at+3*hour,[true,false]);activity(s,'e2',at+6*hour,[true]);
+ reconcileAutomaticCoins(s,at+12*hour);
+ assert.deepEqual(petCoins(s).filter(r=>r[0]==='pet_companion').map(r=>r[1]),['e0','e2'],'nothing in the activity after the knock-out');
+ assert.deepEqual(petCoins(s,'p2').filter(r=>r[0]==='pet_companion').map(r=>[r[1],r[2]]),[['e0',2],['e1',4],['e2',2]],'战意 doubles it once');
+ // p2 is on the losing side when p0 wins: in e1 p2 wins the second game only
+ const rows=season(s,'p2').rows;
+ assert.deepEqual(rows.map(r=>r.petSpiritPoints),[0,0,1,0],'one point for the game won with 战意');
+ const lines=pointsBreakdown({points:5,wins:1,losses:3,petSpiritPoints:1});
+ assert.ok(lines.some(l=>l.label==='战意加分'&&l.points===1));
+});

@@ -8,6 +8,7 @@ import {realmLedger,type RatedGame} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
 import {petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petLevel,petNameMax,petPillPrice,petWarmGain,type PetCarry,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
 export * from './pet-catalog';
+import {petBattleActionNames} from './pet-battle-rules';
 
 const id=z.string().min(1).max(80);
 const requestId=z.string().uuid();
@@ -27,7 +28,7 @@ export const petGiftInput=z.object({playerId:id,kind:z.enum(petKinds)}).strict()
 export const petGiftRevokeInput=z.object({playerId:id,petId:id.optional(),kind:z.enum(petKinds).optional()}).strict().refine(v=>!!v.petId||!!v.kind,'要指定收回哪颗灵蛋');
 export const petEggBuyInput=z.object({expectedPrice:z.number().int().min(1).max(1000000),requestId}).strict();
 const schemas={petClaim:petClaimInput,petNest:petNestInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput,petGiftRevoke:petGiftRevokeInput,petEggBuy:petEggBuyInput};
-export const petActions=Object.keys(schemas);
+export const petActions=[...Object.keys(schemas),...petBattleActionNames];
 /** A member's own pet actions touch only their own record, so they may rebase onto newer data (app/api/club/route.ts). */
 export const petSelfActions=petActions.filter(a=>a!=='petGift'&&a!=='petGiftRevoke');
 /** 收到宗主赠予的灵蛋就不再免费领取。 */
@@ -60,18 +61,18 @@ export function companionGames(pet:PetRecord,carry:readonly PetCarry[]|undefined
 export const petStage=(pet:PetRecord):PetStage=>pet.ascendedAt?'ascend':pet.grownAt?'adult':pet.hatchedAt?'baby':'egg';
 export const carriedPetId=(h:PetHolding|undefined)=>{const list=h?.carry??[];return list.length?[...list].sort((a,b)=>a.at-b.at)[list.length-1].petId:undefined};
 
-function member(s:State,a:Account,doing:string){
+export function member(s:State,a:Account,doing:string){
  const p=s.players.find(p=>p.id===a.playerId);
  if(!p?.enabled||isGuest(s,p.id)||!s.accounts.some(x=>x.playerId===p.id))fail(`只有已启用的正式球友可以${doing}`);
  return p;
 }
-const holding=(p:Player):PetHolding=>p.pets??(p.pets={items:[]});
-function petOf(p:Player,petId:string){
+export const holding=(p:Player):PetHolding=>p.pets??(p.pets={items:[]});
+export function petOf(p:Player,petId:string){
  const pet=p.pets?.items.find(x=>x.id===petId);
  if(!pet)fail('储物戒里没有这只灵宠');
  return pet;
 }
-function gamesOf(s:State,playerId:string,now:number){return countedGames(s,realmLedger(s,now).byPlayer.get(playerId))}
+export function gamesOf(s:State,playerId:string,now:number){return countedGames(s,realmLedger(s,now).byPlayer.get(playerId))}
 function newPet(kind:PetKind,source:PetRecord['source'],now:number,extra:Partial<PetRecord>={}):PetRecord{return {id:crypto.randomUUID(),kind,at:now,source,affinity:0,...extra}}
 /** Put an egg straight into the nest when the nest is empty. */
 function nestIfEmpty(h:PetHolding,pet:PetRecord,now:number){if(!h.nest){h.nest=pet.id;pet.nestAt=now}}

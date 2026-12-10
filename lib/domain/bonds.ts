@@ -5,7 +5,7 @@ import {gameFacts} from './game-facts';
 import {guestIds,isGuest} from './guests';
 import {isClubOwner} from './ownership';
 import {fail,type Account,type Match,type State} from './types';
-import {carriedAt,petBondBonus,petCarriers} from './pet-buffs';
+import {battleMarks,carriedAt,markOf,petBondBonus,petCarriers} from './pet-buffs';
 
 import {bondTiers,bondTierIndex,bondGamePoints,bondWinPoints,giftNoticeDays,recordedGiftPoints,type BondRow,type BondPair,type GiftNotice,type GiftRecord,type MatchBondTiers,type MatchBondSide} from './bond-tiers';
 export * from './bond-tiers';
@@ -25,9 +25,11 @@ type BondGift=Pick<State['treasureLedger'][number],'playerId'|'giftTo'|'giftFrom
 /** Only immutable replay facts enter the shared cache, never a request's State or mutable match arrays. */
 /** `pets`: the players who carried a hatched pet when the match started, for the 灵宠 道缘 bonus (lib/domain/pet-buffs.ts). */
 function bondMatches(matches:Match[],players:BondState['players']){
- const carriers=petCarriers(players);
+ const carriers=petCarriers(players),marks=carriers.size?battleMarks(players,matches):undefined;
+ // 斗法: a pet knocked out sits its owner's next activity out (lib/domain/pet-buffs.ts battleMarks)
+ const carrying=(id:string,m:Match)=>{const c=carriedAt(carriers.get(id),m.start??m.end!);return !!c&&!markOf(marks!,id,m.eventId,c.pet.id).wounded};
  return matches.map(m=>({id:m.id,eventId:m.eventId,end:m.end!,a:[...m.a],b:[...m.b],games:gameFacts(m).map(g=>({index:g.index,winner:g.winner})),
-  pets:carriers.size?[...m.a,...m.b].filter(id=>carriers.has(id)&&carriedAt(carriers.get(id),m.start??m.end!)):[]}));
+  pets:carriers.size?[...m.a,...m.b].filter(id=>carriers.has(id)&&carrying(id,m)):[]}));
 }
 /** Partners who both carry a pet and win a game together gain petBondBonus.points each, at most perEvent times an activity. */
 function petBond(counts:Map<string,number>,m:BondMatch,x:string,y:string,won:boolean){

@@ -46,7 +46,16 @@ export type PetRecord={id:string;kind:PetKind;at:number;source:'draw'|'gift'|'sh
  /** When it went into the hatching nest; games after this count toward hatching. */nestAt?:number;
  /** Madrid days the egg was warmed by hand. */warmDays?:string[];
  hatchedAt?:number;grownAt?:number;ascendedAt?:number;affinity:number;
- /** Today's care counts (Madrid day), clamped to petCareRules. */care?:{day:string}&Partial<Record<PetCareKind,number>>};
+ /** Today's care counts (Madrid day), clamped to petCareRules. */care?:{day:string}&Partial<Record<PetCareKind,number>>;
+ /** 斗法 (lib/domain/pet-battle.ts): 气血 as recorded at `at`; it recovers from there with time and games. */fight?:{hp:number;at:number};
+ /** When it was knocked out; it misses the next activity its owner plays, unless a 还魂丹 cured it first. */wounds?:{at:number;cured?:number}[];
+ /** When it won: 战意 for the next activity its owner plays. */spirits?:number[];wins?:number;losses?:number;
+ /** When it was challenged, for the daily limit. */challenged?:number[]};
 /** Who was carried from when: games count for the pet carried when they began. */
 export type PetCarry={petId:string;at:number};
-export type PetHolding={items:PetRecord[];nest?:string;carry?:PetCarry[];pills?:number;claimedAt?:number};
+/** One 斗法 as fought: the seed and both pets as they went in, enough to fight it again for the replay. Kept by both sides. */
+export type PetBattleSide={playerId:string;petId:string;kind:PetKind;stage:'baby'|'adult'|'ascend';level:number;hp:number;max:number;name:string};
+export type PetBattleLog={id:string;at:number;v:number;seed:number;attacker:PetBattleSide;defender:PetBattleSide;winner:0|1;knockout:boolean;coins:number};
+export type PetHolding={items:PetRecord[];nest?:string;carry?:PetCarry[];pills?:number;claimedAt?:number;
+ /** 斗法: when this member set out, for the daily and weekly limits; the latest battles on either side; when they last
+  * looked at them; when they took a 还魂丹. */sorties?:number[];battles?:PetBattleLog[];battleSeenAt?:number;revives?:number[]};

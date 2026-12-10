@@ -9,7 +9,8 @@ import {seasonGamePointsFactor} from './game-points';
 import {appendTreasureLedger,automaticRewardPool,sumCoinAmounts} from './treasure-ledger';
 import {eventRankingEnabled} from './event-ranking';
 import {bountyOutcome} from './bounties';
-import {carriedAt,madridWeek,petCarriers,petCompanionCoins,petTailwindPerEvent,petWeeklyLimit,talentAt} from './pet-buffs';
+import {battleMarks,carriedAt,madridWeek,markOf,petCarriers,petCompanionCoins,petTailwindPerEvent,petWeeklyLimit,talentAt} from './pet-buffs';
+import {battleSpirit} from './pet-battle-rules';
 import type {RatedGame} from './realm-rating';
 import {fail,type Event,type State,type TreasureRewardClaim} from './types';
 
@@ -102,10 +103,12 @@ const gameOrder=(a:RatedGame,b:RatedGame)=>a.end-b.end||a.matchId.localeCompare(
  * weekly limits go to the earliest ones; a limit counts only what was actually paid. */
 function petCoinClaims(s:State,now:number,events:Map<string,Event>,members:Set<string>,index:ParticipationIndex,rated:RealmLedger,prior:Set<string>){
  const pets=petCarriers(s.players),claims:TreasureRewardClaim[]=[];if(!pets.size)return claims;
- const weekly=new Map<string,number>(),ordered=[...events.values()].sort((a,b)=>a.start-b.start||a.id.localeCompare(b.id));
+ const weekly=new Map<string,number>(),ordered=[...events.values()].sort((a,b)=>a.start-b.start||a.id.localeCompare(b.id)),marks=battleMarks(s.players,s.matches);
  for(const e of ordered)for(const [playerId,h] of pets){
   const carried=members.has(playerId)?carriedAt(h,e.start):undefined;if(!carried)continue;
-  const add=(source:string,amount:number)=>{const id=JSON.stringify([source,e.id,playerId]);if(amount>0&&(e.deletedAt===undefined||prior.has(id))){claims.push({id,eventId:e.id,playerId,source:'pet',amount,updated:now});return true}return false};
+  // 斗法: a pet knocked out sits this activity out; one that won brings 战意 (lib/domain/pet-battle-rules.ts)
+  const mark=markOf(marks,playerId,e.id,carried.pet.id);if(mark.wounded)continue;
+  const add=(source:string,raw:number)=>{const amount=mark.spirit?Math.ceil(raw*(source==='pet_companion'?battleSpirit.companion:battleSpirit.talent)):raw;const id=JSON.stringify([source,e.id,playerId]);if(amount>0&&(e.deletedAt===undefined||prior.has(id))){claims.push({id,eventId:e.id,playerId,source:'pet',amount,updated:now});return true}return false};
   if(participation(s,e,playerId,now,index))add('pet_companion',petCompanionCoins[carried.stage]);
   const talent=talentAt(h,e.start);if(!talent)continue;
   const games=eventRankingEnabled(e)?(rated.byPlayer.get(playerId)??[]).filter(g=>g.eventId===e.id).sort(gameOrder):[];

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>斗法</title>
+<style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}canvas{display:block;width:100%;height:100%}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="three.min.js"></script>
+<script src="kit.js"></script>
+<script>
+/* 斗法回放 (docs/PET_BATTLE.md): two pets on a stone ring, facing each other. app/pet-battle.tsx fights the battle again
+   from its seed and sends each step here by postMessage ('arena:step'); this page only acts it out. Health bars and
+   words are drawn by the app over the frame. Kept light like the desk pet: at most 1.5x pixel ratio, 30 frames a second. */
+(function () {
+'use strict';
+const q = new URLSearchParams(location.search), kinds = [q.get('a') || '', q.get('b') || ''], stages = [q.get('as') || 'baby', q.get('bs') || 'baby'];
+const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e) {} };
+if (!kinds.every(k => /^[a-z]+$/.test(k)) || !stages.every(s => ['baby', 'adult', 'ascend'].includes(s))) { toParent({ type: 'arena:error' }); return; }
+let left = 0;
+[...new Set(kinds)].forEach(k => {
+  left++; const s = document.createElement('script'); s.src = 'pets/' + k + '.js';
+  s.onload = () => { if (--left === 0) start(); }; s.onerror = () => toParent({ type: 'arena:error' }); document.head.appendChild(s);
+});
+
+function start() {
+  const defs = kinds.map(k => window.LingPets && window.LingPets[k]);
+  if (defs.some(d => !d)) { toParent({ type: 'arena:error' }); return; }
+  const canvas = document.getElementById('c');
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' }); }
+  catch (e) { toParent({ type: 'arena:nowebgl' }); return; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); renderer.setClearColor(0x000000, 0);
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x6f7f86, 0.6));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.6); sun.position.set(2, 6, 5); scene.add(sun);
+  const K = LingPetKit(THREE);
+
+  /* the stone ring: a low cylinder with a lighter rim */
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 3.3, 0.3, 40), K.toon(0xb9b3a4)); ring.position.y = -0.15; scene.add(ring);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(3.1, 0.06, 6, 48), K.toon(0xe7d9a8)); rim.rotation.x = Math.PI / 2; scene.add(rim);
+
+  /* each pet scaled to the same height, standing a little apart and turned to face the other (and a bit toward us) */
+  const P = [0, 1].map(i => {
+    const B = defs[i].build(K, stages[i]), root = new THREE.Group(), turn = new THREE.Group(); turn.add(B.g); root.add(turn); scene.add(root);
+    B.g.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(B.g), h = box.getSize(new THREE.Vector3()).y || 1, k = 1.5 / Math.max(1.1, h);
+    root.scale.setScalar(k);
+    const x = i === 0 ? -1.45 : 1.45, face = i === 0 ? Math.PI / 2 - 0.45 : -Math.PI / 2 + 0.45;
+    root.position.set(x, 0, 0); turn.rotation.y = face;
+    return { B, root, turn, x, face, dir: i === 0 ? 1 : -1, act: null, t0: 0, dur: 0, down: false, glow: 0, blinkAt: 1 + i, blinkT: -9 };
+  });
+
+  const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 60);
+  camera.position.set(0, 2.3, 7.4); camera.lookAt(0, 0.7, 0);
+  const clock = () => performance.now() / 1000;
+  const play = (p, act, dur) => { p.act = act; p.t0 = clock(); p.dur = dur; };
+
+  addEventListener('message', e => {
+    if (e.origin !== location.origin || e.source !== parent || !e.data || typeof e.data.type !== 'string') return;
+    const d = e.data;
+    if (d.type === 'arena:step' && (d.by === 0 || d.by === 1)) {
+      const me = P[d.by], foe = P[1 - d.by];
+      if (d.stunned) play(me, 'dizzy', 0.9);
+      else if (d.foiled) play(me, 'whiff', 0.8);
+      else if (d.burn) play(foe, 'hurt', 0.6);
+      else if (d.hit) { play(me, 'lunge', 0.75); setTimeout(() => play(foe, d.miss ? 'dodge' : 'hurt', 0.6), 300); }
+      else if (d.heal) { play(me, 'heal', 0.9); me.glow = 1; }
+      else play(me, 'buff', 0.8);
+      if (d.down) setTimeout(() => { P[d.downSide].down = true; }, 650);
+      if (d.rise) setTimeout(() => { P[d.downSide].down = false; P[d.downSide].glow = 1; play(P[d.downSide], 'heal', 1); }, 900);
+      kick();
+    } else if (d.type === 'arena:reset') { P.forEach(p => { p.down = false; p.act = null; p.glow = 0; }); kick(); }
+    else if (d.type === 'arena:end' && (d.winner === 0 || d.winner === 1)) { play(P[d.winner], 'cheer', 1.6); kick(); }
+  });
+
+  function update(now, dt) {
+    let busy = false;
+    P.forEach(p => {
+      const B = p.B; let hop = 0, lunge = 0, roll = 0, eye = 1, flap = 0, headZ = 0, side = 0, sq = Math.sin(now * 2.6 + p.dir) * 0.02;
+      if (now > p.blinkAt) { p.blinkT = now; p.blinkAt = now + 2.5 + Math.random() * 3; }
+      const bt = (now - p.blinkT) / 0.16; if (bt >= 0 && bt < 1) eye = Math.abs(bt * 2 - 1);
+      if (p.act) {
+        busy = true;
+        const t = (now - p.t0) / p.dur;
+        if (t >= 1) p.act = null;
+        else switch (p.act) {
+          case 'lunge': lunge = Math.sin(Math.min(1, t * 1.6) * Math.PI) * 1.5; hop = Math.sin(t * Math.PI) * 0.25; flap = Math.abs(Math.sin(t * Math.PI * 6)); break;
+          case 'hurt': lunge = -Math.sin(t * Math.PI) * 0.35; roll = Math.sin(t * Math.PI * 6) * 0.15 * (1 - t); eye = Math.min(eye, 0.2); break;
+          case 'dodge': side = Math.sin(t * Math.PI) * 0.8; hop = Math.sin(t * Math.PI) * 0.3; break;
+          case 'heal': case 'buff': hop = Math.abs(Math.sin(t * Math.PI * 2)) * 0.3; flap = Math.abs(Math.sin(t * Math.PI * 8)); break;
+          case 'dizzy': headZ = Math.sin(now * 10) * 0.3; roll = Math.sin(now * 10) * 0.08; eye = Math.min(eye, 0.3); break;
+          case 'whiff': lunge = Math.sin(t * Math.PI) * 0.8; roll = Math.sin(t * Math.PI) * 0.3; break;
+          case 'cheer': hop = Math.abs(Math.sin(t * Math.PI * 3)) * 0.45; flap = Math.abs(Math.sin(t * Math.PI * 10)) * 1.2; break;
+        }
+      }
+      if (p.glow > 0) { p.glow = Math.max(0, p.glow - dt * 0.8); busy = true; }
+      /* knocked out: falls over backwards, away from the other, eyes shut */
+      const lie = p.down ? 1.3 * p.dir : 0;
+      p.root.position.set(p.x + lunge * p.dir, (B.lift || 0) * 0.5, side);
+      p.turn.rotation.y = p.face; p.root.rotation.z += (lie - p.root.rotation.z) * Math.min(1, dt * 8);
+      const c = B.centerY || 0.62;
+      B.body.scale.set(1 - sq * 0.5, 1 + sq, 1 - sq * 0.5);
+      B.body.rotation.z = roll; B.body.position.set(c * Math.sin(roll), hop + c - c * Math.cos(roll), 0);
+      B.head.rotation.set(0, 0, headZ);
+      B.eyes.forEach(e => { e.scale.y = Math.max(0.08, p.down ? 0.08 : eye); });
+      B.jaw.rotation.x = p.act === 'lunge' || p.act === 'cheer' ? 0.35 : 0;
+      B.wings.forEach(w => { w.rotation.z = w.userData.s * ((B.hover ? 0.42 : 0.06) + flap * 0.9); });
+      if (B.tail) B.tail.rotation.y = Math.sin(now * 2.4 + p.dir) * 0.15;
+      if (B.update) B.update(now, dt, { hop, sleep: p.down, pet: false, act: p.act, mood: null });
+      B.g.traverse(o => { if (o.material && o.material.emissive && o.userData.baseEm === undefined) o.userData.baseEm = o.material.emissiveIntensity || 0;
+        if (o.material && o.material.emissive) o.material.emissiveIntensity = o.userData.baseEm + p.glow * 0.5; });
+      if (Math.abs(p.root.rotation.z - lie) > 0.01) busy = true;
+    });
+    return busy;
+  }
+
+  function resize() {
+    const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
+    renderer.setSize(w, h, false); camera.aspect = w / h;
+    /* narrow screens: step back so both pets fit */
+    camera.position.set(0, 2.3, Math.max(7.4, 8.9 / camera.aspect));
+    camera.lookAt(0, 0.7, 0); camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(canvas); resize();
+
+  let raf = 0, last = clock(), drawn = 0, idle = 0;
+  function frame() {
+    raf = 0; if (document.hidden) return;
+    const now = clock();
+    if (now - drawn >= 1 / 30 - 0.004) { const busy = update(now, Math.min(0.05, now - last)); last = now; drawn = now; renderer.render(scene, camera); idle = busy ? 0 : idle + 1; }
+    /* standing still they only breathe and blink: 20 frames a second is enough */
+    raf = idle > 30 ? (setTimeout(() => { raf = 0; kick(); }, 50), -1) : requestAnimationFrame(frame);
+  }
+  function kick() { if (!raf && !document.hidden) { last = clock(); raf = requestAnimationFrame(frame); } }
+  document.addEventListener('visibilitychange', kick);
+  kick();
+  toParent({ type: 'arena:ready' });
+}
+})();
+</script>
+</body>
+</html>
