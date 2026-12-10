@@ -3,7 +3,7 @@ import {lazy,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
-import {battleRecovery,battleRulesVersion,battleSpirit,elementFactor,elementOf,fight,skillsAt,sortieShare,stageRank,woundHealAt,woundLine,woundShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
+import {battleRecovery,battleRulesVersion,battleSpirit,elementFactor,elementOf,fight,skillsAt,sortieShare,woundHealAt,woundLine,woundShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
 import {PetMark} from './pet-mark';
 import {ropeOf} from '../lib/domain/pet-capture-rules';
 import Deferred from './deferred';
@@ -79,8 +79,8 @@ export function unfitFor(battle:BattleView,v:Fighter|undefined){
  return !v?'':battle.busy?'活动进行中不能斗法':v.wounded?'它重伤未愈':v.hp<v.max*sortieShare?`气血不到 ${Math.round(sortieShare*100)}%`:'';
 }
 /** Why this opponent cannot be challenged by that pet, if it cannot. */
-export function offReason(o:Opponent,stage:FightStage|undefined){
- return o.wounded?'重伤中':o.tired?'今天被挑战够了':o.busy?'活动中':!!stage&&stageRank[o.stage]<stageRank[stage]?'品阶低于你的':'';
+export function offReason(o:Opponent){
+ return o.wounded?'重伤中':o.tired?'今天被挑战够了':o.busy?'活动中':'';
 }
 /** The pet to send by default: the one carried, if it may fight. */
 export function fightersOf(data:ClubData,battle:BattleView){
@@ -167,7 +167,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
    <div className="pet-actions"><button type="button" className="ghost" onClick={()=>setVisit(o.playerId)}>光顾</button></div></li>)}</ul>}
   {garden}
  </section>:null;
- const v=mine?battle.pets[mine.id]:undefined,stage=mine?.stage as FightStage|undefined;
+ const v=mine?battle.pets[mine.id]:undefined;
  const left=Math.max(0,Math.min(battle.limits.perDay-battle.sortiesToday,battle.limits.perWeek-battle.sortiesWeek));
  const unfit=mine?unfitFor(battle,v):'';
  const why=unfit||(!mine||!v?'':battle.block??'');
@@ -187,7 +187,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
   {fighters.length>1&&<label className="pet-desk-pick">出征的灵宠<select value={mine?.id??''} onChange={e=>setPick(e.target.value)}>{fighters.map(p=><option key={p.id} value={p.id}>{p.name||label(p.kind)} · {petStageNames[p.stage]} · 气血 {battle.pets[p.id].hp}/{battle.pets[p.id].max}</option>)}</select></label>}
   {why&&<p className="pet-note pb-why">{why}，现在不能出征。</p>}
   {battle.opponents.length?<ul className="pb-opponents">{battle.opponents.map(o=>{
-   const off=offReason(o,stage);
+   const off=offReason(o);
    return <li key={o.playerId}><PetMark kind={o.kind} stage={o.stage} size="ring"/><div><b>{o.name}</b><small>{label(o.kind)} · {petStageNames[o.stage]} Lv.{o.level}{mine?` · ${relation(mine.kind,o.kind)}`:''}</small><HpBar hp={o.hp} max={o.max} small/></div>
     <div className="pet-actions"><button type="button" className="ghost" onClick={()=>setVisit(o.playerId)}>光顾</button><button type="button" className="secondary" disabled={busy||!!why||!!off} onClick={()=>challenge(o)}>{off||'挑战'}</button></div></li>})}</ul>
    :<p className="pet-note">还没有别的球友携带破壳的灵宠。</p>}
@@ -197,7 +197,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
    <button type="button" className="ghost" onClick={()=>setReplayId(b.id)}>回放</button></div></li>)}</ul>
    {battle.battles.length>shownLogs&&<button type="button" className="ghost pb-more" aria-expanded={allLogs} onClick={()=>setAllLogs(x=>!x)}>{allLogs?`只看最近 ${shownLogs} 场`:`看全部 ${battle.battles.length} 场`}</button>}</>}
   <Fold label="斗法规则" note={capture&&!capture.off?'出征次数、击倒和缚灵索':'出征次数和击倒'}>
-   <p className="pet-note">规则：每天出征 {battle.limits.perDay} 次、每周 {battle.limits.perWeek} 次；只能挑战品阶不低于自己的灵宠；每只灵宠每天最多被挑战 {battle.limits.challengedPerDay} 次；活动进行中不能斗法。击倒对方多得 {battleSpirit.knockout} 羽币。</p>
+   <p className="pet-note">规则：每天出征 {battle.limits.perDay} 次、每周 {battle.limits.perWeek} 次；不限品阶；每只灵宠每天最多被挑战 {battle.limits.challengedPerDay} 次；活动进行中不能斗法。击倒对方多得 {battleSpirit.knockout} 羽币。</p>
    {rules&&!capture.off&&<p className="pet-note">斗法赢了、把对方灵宠打到重伤，10 分钟内可以甩一根缚灵索，三款任选（{rules.ropes.map(x=>`${x.name} ${x.price} 羽币、成功率 ${Math.round(x.chance*100)}%`).join('；')}），每周共 {rules.rope.perWeek} 根，捆住就押在你座下 {rules.days} 天。宗主赠予的灵宠和入门不满 {rules.newcomerDays} 天的球友不会被抓。</p>}
   </Fold>
   {garden}

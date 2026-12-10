@@ -96,9 +96,9 @@ test('斗法: both pets keep what is left, the battle is kept by both sides, and
  assert.equal(petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:log.id},t0+1),log,'the same request returns the same battle');
  assert.throws(()=>petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},t0+hour),/今天已经出征过/);
  assert.throws(()=>petBattle(s,acct(s,'D'),{targetId:'A',petId:'x',requestId:uuid()},t0),/没有这只灵宠/);
- // 不能以大欺小: an adult may not fight a baby, a baby may fight an adult
+ // any stage may fight any stage: an adult a baby, a baby an adult
  const s2=fixture(),big=give(s2,'A','qing','adult');give(s2,'B','fire','baby');give(s2,'C','qilin','adult');const small=give(s2,'D','duck','baby');
- assert.throws(()=>petBattle(s2,acct(s2,'A'),{targetId:'B',petId:big.id,requestId:uuid()},t0),/以大欺小/);
+ assert.equal(petBattle(s2,acct(s2,'A'),{targetId:'B',petId:big.id,requestId:uuid()},t0)?.defender.stage,'baby');
  petBattle(s2,acct(s2,'D'),{targetId:'C',petId:small.id,requestId:uuid()},t0);
  assert.throws(()=>petBattle(s2,acct(s2,'A'),{targetId:'A',petId:big.id,requestId:uuid()},t0),/不能挑战自己/);
 });

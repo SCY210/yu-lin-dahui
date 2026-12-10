@@ -41,7 +41,7 @@ try{
  await act(()=>renderer.update(React.createElement(PetBattleSection,{data:data(battle()),open,run,busy:false,active:true})));
  assert.ok(page().includes('今天还能出征 1 次 · 本周 1/3'),'the head says how many sorties are left');
  assert.ok(page().includes('碧玉麒麟 · 成年 Lv.3 · 五行无克'),'fire against earth');
- assert.equal(button('品阶低于你的').props.disabled,true,'不能以大欺小');
+ assert.ok(!page().includes('品阶低于你的'),'any stage may be challenged');
  assert.equal(button('重伤中').props.disabled,true);
  await act(()=>button('挑战').props.onClick());
  assert.equal(forms.at(-1).action,'petBattle');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{targetId:'B',petId:'p1'});
@@ -90,7 +90,7 @@ try{
  assert.equal(buttons().filter(b=>text(b)==='回放').length,3);
  assert.ok(!page().includes('规则：每天出征'),'the rules are folded');
  await act(()=>button('斗法规则').props.onClick());
- assert.ok(page().includes('规则：每天出征 1 次、每周 3 次；只能挑战品阶不低于自己的灵宠；每只灵宠每天最多被挑战 2 次'));
+ assert.ok(page().includes('规则：每天出征 1 次、每周 3 次；不限品阶；每只灵宠每天最多被挑战 2 次'));
  // A battle from older rules shows only the result.
  await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[log({v:1})]})),open,run,busy:false}));
  await act(()=>button('回放').props.onClick());
