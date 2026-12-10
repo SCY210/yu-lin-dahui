@@ -231,49 +231,52 @@
     fx.bob.push({ o: inner, breathe: true, sp: 2.2, ph: 0.7, amp: 0.04 });
     return tail;
   }
-  /* a flat ribbon of width w along a curve (width direction from side(t, point, tangent)), double sided, painted along its
-     length, with fine ink edges */
-  function ribbon(K, fx, pts, w, side, stops, o) {
-    const { THREE, basic, INK } = K, curve = new THREE.CatmullRomCurve3(pts), n = o.n || 40, pos = [], col = [], idx = [], c = new THREE.Color(), cs = stops.map(x => new THREE.Color(x));
-    const ea = [], eb = [];
-    for (let i = 0; i <= n; i++) {
-      const t = i / n, p = curve.getPointAt(t), tan = curve.getTangentAt(t), sd = side(t, p, tan).normalize(), ww = w(t) / 2;
-      const a = p.clone().addScaledVector(sd, -ww), b = p.clone().addScaledVector(sd, ww); pos.push(a.x, a.y, a.z, b.x, b.y, b.z); ea.push(a); eb.push(b);
-      const k = t * (cs.length - 1), j = Math.min(cs.length - 2, Math.floor(k)); c.copy(cs[j]).lerp(cs[j + 1], k - j);
-      col.push(c.r, c.g, c.b, c.r, c.g, c.b);
-      if (i) { const q = i * 2; idx.push(q - 2, q - 1, q, q - 1, q + 1, q); }
-    }
+  /* a flat double-sided ribbon through a list of samples {p, sd (unit width direction), w, c (colour)}, with fine ink edges */
+  function ribbon(K, fx, sm, o) {
+    const { THREE, basic, INK } = K, pos = [], col = [], idx = [], ea = [], eb = [], n = sm.length - 1;
+    sm.forEach((q, i) => {
+      const a = q.p.clone().addScaledVector(q.sd, -q.w / 2), b = q.p.clone().addScaledVector(q.sd, q.w / 2); pos.push(a.x, a.y, a.z, b.x, b.y, b.z); ea.push(a); eb.push(b);
+      col.push(q.c.r, q.c.g, q.c.b, q.c.r, q.c.g, q.c.b);
+      if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
+    });
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     const mat = K.toon(0xffffff, Object.assign({ vertexColors: true, side: THREE.DoubleSide }, o.mat || {}));
     const m = new THREE.Mesh(geo, mat); m.userData.part = o.part || 'belly';
     if (o.mat && o.mat.emissive) fx.mats.push({ mat, base: o.mat.emissiveIntensity });
     const inkM = basic(INK);
     for (const e of [ea, eb]) { const l = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(e), n, o.ink || 0.0065, 4, false), inkM); l.raycast = K.noRay; m.add(l); }
-    /* close the two ends with an ink line too */
-    for (const i of [0, n]) { const l = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(ea[i], eb[i]), 1, o.ink || 0.0065, 4, false), inkM); l.raycast = K.noRay; m.add(l); }
+    /* close the free ends with an ink line too */
+    for (const i of o.caps || [0, n]) { const l = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(ea[i], eb[i]), 1, o.ink || 0.0065, 4, false), inkM); l.raycast = K.noRay; m.add(l); }
     return m;
   }
-  /* the width of a ribbon lying around the body faces outward: across the tangent and the outward direction */
-  const around = (K, cx, cz) => (t, p, tan) => new K.THREE.Vector3().crossVectors(tan, K.V(p.x - cx, 0, p.z - cz).normalize());
+  /* piecewise-linear lookup in a table indexed by a fractional control-point number */
+  const lerpTab = (tab, k) => { const j = Math.max(0, Math.min(tab.length - 2, Math.floor(k))), f = Math.max(0, Math.min(1, k - j)); return [tab[j], tab[j + 1], f]; };
 
-  /* the 披帛: a band across the upper back and over both arms, its two ends hanging (adult) or streaming out behind (ascend) */
+  /* the 披帛: one long soft shawl. It swags low across the back (never a straight band), rises over the shoulders, makes a
+     soft arc down outside each arm, and its two ends flutter out and back. o.path(s) lists the control points from the
+     middle of the back out to the tip on side s; o.width and o.face are tables over those points (the face is the
+     direction the ribbon's face looks, which makes it twist). Each end hangs in a pivot group (from o.pivot) so it sways. */
   function sashOn(K, fx, body, o) {
     const { THREE, V } = K, grp = new THREE.Group(); body.add(grp);
-    const y = o.y, R = o.R, mat = o.mat;
-    const stops = [C.sashD, C.sash, C.sashL, C.sash, C.sashD];
-    /* the band: from the left upper arm, round the back, to the right upper arm */
-    const band = [];
-    /* a loop that rests on the arms in front and floats up behind the back, standing off from it */
-    for (let i = 0; i <= 16; i++) { const u = i / 16, a = PI * o.from + u * PI * (2 - 2 * o.from), k = Math.pow(Math.sin(u * PI), 1.5), r = R * (1 + (o.off || 0) * k); band.push(V(Math.sin(a) * r, y + o.rise * k, Math.cos(a) * r * 0.92 + o.cz - (o.back || 0) * k)); }
-    grp.add(ribbon(K, fx, band, () => o.w, around(K, 0, o.cz), [C.sash, C.sashL, C.sash, C.sashL, C.sash], { mat, part: 'belly', n: 56 }));
-    /* the two ends, each in a pivot group so they can sway */
+    const L = o.path(-1), R = o.path(1), M = R.length, pts = L.slice(1).reverse().concat(R), N = pts.length, mid = M - 1;
+    const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+    const cs = o.stops.map(x => new THREE.Color(x)), tmp = new THREE.Vector3();
+    /* control-point number i (0..N-1) along the whole shawl -> a ribbon sample */
+    const sample = (i, dir) => {
+      const t = i / (N - 1), p = curve.getPoint(t), tan = curve.getTangent(t).multiplyScalar(dir), k = Math.abs(i - mid), s = i < mid ? -1 : 1;
+      const [fa, fb, f] = lerpTab(o.face, k), nf = V(s * (fa[0] + (fb[0] - fa[0]) * f), fa[1] + (fb[1] - fa[1]) * f, fa[2] + (fb[2] - fa[2]) * f).normalize();
+      const sd = tmp.crossVectors(tan, nf).clone(); if (sd.lengthSq() < 1e-6) sd.set(0, 1, 0); sd.normalize();
+      const [wa, wb, g] = lerpTab(o.width, k), u = k / (M - 1) * (cs.length - 1), j = Math.min(cs.length - 2, Math.floor(u));
+      return { p, sd, w: wa + (wb - wa) * g, c: cs[j].clone().lerp(cs[j + 1], u - j) };
+    };
+    const run = (i0, i1, n, dir) => { const a = []; for (let j = 0; j <= n; j++) a.push(sample(i0 + (i1 - i0) * j / n, dir)); return a; };
+    const pv = o.pivot, mat = o.mat;
+    grp.add(ribbon(K, fx, run(mid - pv, mid + pv, 64, 1), { mat, part: 'belly', caps: [] }));
     const ends = [];
     for (const s of [-1, 1]) {
-      const start = band[s > 0 ? 0 : band.length - 1].clone(), piv = new THREE.Group(); piv.position.copy(start); grp.add(piv);
-      const pts = o.end(s).map(p => p.clone());
-      pts.unshift(V(0, 0, 0)); pts.splice(1, 0, V(s * 0.02, -0.06, 0.02));
-      const side = (t, p, tan) => { const outv = V(s, 0, 0.25 * t); return new THREE.Vector3().crossVectors(tan, outv.normalize()); };
-      piv.add(ribbon(K, fx, pts, t => o.w * (1 - 0.15 * t) + o.flare * Math.pow(t, 3), side, stops.slice(2), { mat, part: 'belly', n: 36 }));
+      const i0 = mid + s * pv, i1 = s > 0 ? N - 1 : 0, piv = new THREE.Group(), at = curve.getPoint(i0 / (N - 1)); piv.position.copy(at); grp.add(piv);
+      const sm = run(i0, i1, 44, s); sm.forEach(q => q.p.sub(at));
+      piv.add(ribbon(K, fx, sm, { mat, part: 'belly', caps: [44] }));
       fx.sway.push({ o: piv, s, amp: o.swayAmp || 0.06, sp: o.swaySp || 1.6, ph: s > 0 ? 0 : 1.3 });
       ends.push(piv);
     }
@@ -290,16 +293,27 @@
     fx.bob.push({ o: grp, y: at.y, amp: 0.02, sp: 1.8, ph: 0.4 });
     return K.fx(grp);
   }
-  /* a crescent halo behind the head: a thin glowing crescent ring with small stars along it, slowly rocking */
-  function haloOn(K, fx, parent, at, r, turn) {
-    const { THREE, basic } = K, halo = new THREE.Group(); halo.position.copy(at); halo.rotation.z = turn; parent.add(halo);
-    const geo = new THREE.ShapeGeometry(crescentShape(K, 0.34, 0.86), 24);
-    const back = new THREE.Mesh(geo, basic(C.gold, { transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })); back.scale.setScalar(r * 1.05); back.position.y = -r * 0.02; halo.add(back);
-    const fill = new THREE.Mesh(geo, basic(C.glow, { transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })); fill.scale.setScalar(r); fill.position.z = 0.006; halo.add(fill);
-    for (let i = 0; i < 5; i++) {
-      const a = PI * 0.95 + i * PI * 0.27, st = new THREE.Mesh(fx.star, basic(i % 2 ? 0xffffff : C.star, { side: THREE.DoubleSide })); st.scale.setScalar(r * (i === 2 ? 0.17 : 0.11)); st.position.set(Math.cos(a) * r * 1.12, Math.sin(a) * r * 1.12, 0.012); st.rotation.z = -turn; halo.add(st);
-      fx.twinkle.push({ o: st, base: st.scale.x, ph: i * 1.3 });
+  /* a small crescent halo, a head ornament floating behind the top of the head: a solid gold crescent turned by `turn`
+     and bent round the head (its horns curve forward on a cylinder of radius bend), so it reads as a curved band from the
+     side too, with three little stars on it */
+  function haloOn(K, fx, parent, at, r, o) {
+    const { THREE, part, basic } = K, halo = new THREE.Group(); halo.position.copy(at); halo.rotation.x = o.tilt || 0; parent.add(halo);
+    const geo = new THREE.ExtrudeGeometry(crescentShape(K, 0.22, 0.9), { depth: 0.08, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.035, bevelSegments: 2, curveSegments: 10, steps: 1 });
+    geo.computeBoundingBox(); const bc = geo.boundingBox.getCenter(new THREE.Vector3()); geo.translate(-bc.x, -bc.y, -bc.z);
+    const p = geo.attributes.position, c = Math.cos(o.turn), sn = Math.sin(o.turn), Rb = o.bend / r;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i) * c - p.getY(i) * sn, y = p.getX(i) * sn + p.getY(i) * c, z = p.getZ(i), th = x / Rb, rr = Rb - z;
+      p.setXYZ(i, rr * Math.sin(th), y, Rb - rr * Math.cos(th));
     }
+    geo.computeVertexNormals();
+    const m = part(geo, C.gold, { part: 'head', ow: 1.05, mat: { emissive: new THREE.Color(C.glow), emissiveIntensity: 0.4 } }); m.scale.setScalar(r); halo.add(m);
+    fx.mats.push({ mat: m.material, base: 0.4 });
+    o.stars.forEach(([a, k], i) => {
+      const x0 = Math.cos(a) * 1.08 - bc.x, y0 = Math.sin(a) * 1.08 - bc.y, x = x0 * c - y0 * sn, y = x0 * sn + y0 * c, th = x / Rb;
+      const st = new THREE.Mesh(fx.star, basic(i % 2 ? 0xffffff : C.star, { side: THREE.DoubleSide })); st.scale.setScalar(r * k);
+      st.position.set(Rb * Math.sin(th) * r, y * r, (Rb - Rb * Math.cos(th)) * r - 0.02); st.rotation.y = th; halo.add(st);
+      fx.twinkle.push({ o: st, base: st.scale.x, ph: i * 1.3 });
+    });
     return K.fx(halo);
   }
   function starMote(K, fx, parent, o) {
@@ -365,7 +379,11 @@
     const H = headOn(K, fx, body, { pos: V(0, 0.57, 0.05), r: 0.42, cy: 0.27, eye: 1.3, eyeYaw: 0.37, eyePitch: -0.02, blushR: 0.075, muz: 0.085, muzPitch: -0.33,
       ear: { L: 0.56, w: 0.11, t: 0.055, bulge: 0.04, curl: 0.04, out: 0.36, back: 0.2, cuff: true }, earYaw: 1.1, earPitch: 0.52, crestPitch: 0.62, topY: 0.98, tiltZ: -0.05 });
     crescentOn(K, fx, H.crest, { r: 0.1, rot: [-0.35, 0, 0], depth: 0.8, gem: 0.42 });
-    sashOn(K, fx, body, { y: 0.49, R: 0.35, cz: -0.02, from: 0.24, rise: -0.1, off: 0.06, back: 0, w: 0.08, flare: 0.05, end: s => [V(s * 0.07, -0.08, 0.06), V(s * 0.1, -0.19, 0.07), V(s * 0.1, -0.29, 0.05), V(s * 0.14, -0.37, 0.07), V(s * 0.21, -0.41, 0.11)] });
+    sashOn(K, fx, body, { pivot: 6, stops: [C.sashL, C.sash, C.sash, C.sashD, C.sash],
+      path: s => [V(0, 0.17, -0.44), V(s * 0.2, 0.22, -0.41), V(s * 0.35, 0.34, -0.27), V(s * 0.42, 0.45, -0.06), V(s * 0.48, 0.38, 0.08), V(s * 0.5, 0.27, 0.13), V(s * 0.46, 0.18, 0.15),
+        V(s * 0.54, 0.1, 0.07), V(s * 0.61, 0.11, -0.04), V(s * 0.66, 0.17, -0.16), V(s * 0.68, 0.25, -0.27), V(s * 0.68, 0.32, -0.36)],
+      width: [0.085, 0.085, 0.07, 0.055, 0.06, 0.075, 0.08, 0.09, 0.1, 0.105, 0.1, 0.08],
+      face: [[0, 0.6, -1], [0.4, 0.5, -1], [0.85, 0.3, -0.6], [0.6, 0.9, -0.1], [0.85, 0.2, 0.5], [0.75, 0.05, 0.65], [0.75, 0.05, 0.65], [0.4, 0.6, 0.6], [0.3, 0.8, 0.5], [0.45, 0.4, 0.8], [0.6, 0.1, 0.8], [0.55, 0.1, 0.85]] });
     const tail = cloudTail(K, fx, body, V(0, 0.2, -0.38), 0.115);
     const hand = new THREE.Object3D(); hand.rotation.set(0.2, 0, -0.55); arms[1].hand.add(hand);
     return { g, body, centerY: 0.34, head: H.head, mouth: H.mouth, top: H.top, eyes: H.eyes, blush: H.blush, jaw: H.jaw, crest: H.crest, wings: H.wings, tail, hand,
@@ -376,7 +394,7 @@
      crescent crown with a shining star, the 披帛 streaming out behind, a crescent halo and stars twinkling around it ---------- */
   function buildAscend(K) {
     const { THREE, V } = K, fx = makeFx(K);
-    const glow = { emissive: new THREE.Color(0xffd2e2), emissiveIntensity: 0.09 };
+    const glow = { emissive: new THREE.Color(0xff9fbf), emissiveIntensity: 0.06 };
     const g = new THREE.Group(); g.scale.setScalar(1.07);
     const body = new THREE.Group(); g.add(body);
     torsoOn(K, fx, body, { a: 0.39, b: 0.31, c: 0.36, y: 0.36, z: -0.02, mat: glow });
@@ -387,11 +405,14 @@
       ear: { L: 0.6, w: 0.115, t: 0.055, bulge: 0.05, curl: 0.05, out: 0.2, back: 0.24, cuff: true, cuffGlow: 0.2, flower: 0.045 }, earYaw: 1.1, earPitch: 0.52, crestPitch: 0.62, topY: 1.02, tiltZ: 0.05 });
     /* a taller crescent crown with a bright star gem */
     crescentOn(K, fx, H.crest, { r: 0.13, rot: [-0.3, 0, 0], depth: 0.8, gem: 0.48, glow: 0.3, gemGlow: 0.5 });
-    sashOn(K, fx, body, { y: 0.48, R: 0.36, cz: -0.02, from: 0.24, rise: 0.16, off: 0.34, back: 0.06, w: 0.1, flare: 0.09, mat: { emissive: new THREE.Color(C.sashL), emissiveIntensity: 0.12 }, swayAmp: 0.12, swaySp: 1.3,
-      end: s => [V(s * 0.06, -0.14, 0.0), V(s * 0.15, -0.3, -0.1), V(s * 0.27, -0.38, -0.26), V(s * 0.42, -0.34, -0.42), V(s * 0.55, -0.22, -0.52)] });
+    sashOn(K, fx, body, { pivot: 6, stops: [C.sashL, C.sash, C.sashD, C.sash, C.sashL], mat: { emissive: new THREE.Color(C.sashL), emissiveIntensity: 0.12 }, swayAmp: 0.1, swaySp: 1.3,
+      path: s => [V(0, 0.22, -0.52), V(s * 0.22, 0.27, -0.48), V(s * 0.38, 0.39, -0.3), V(s * 0.44, 0.5, -0.08), V(s * 0.5, 0.43, 0.08), V(s * 0.53, 0.33, 0.13), V(s * 0.5, 0.25, 0.12),
+        V(s * 0.64, 0.2, 0.04), V(s * 0.74, 0.23, -0.12), V(s * 0.78, 0.29, -0.32), V(s * 0.78, 0.26, -0.52), V(s * 0.76, 0.31, -0.72), V(s * 0.74, 0.38, -0.9)],
+      width: [0.09, 0.09, 0.08, 0.06, 0.065, 0.08, 0.085, 0.095, 0.11, 0.12, 0.12, 0.115, 0.095],
+      face: [[0, 0.6, -1], [0.4, 0.5, -1], [0.85, 0.3, -0.6], [0.6, 0.9, -0.1], [0.85, 0.2, 0.5], [0.75, 0.05, 0.65], [0.75, 0.05, 0.65], [0.4, 0.7, 0.4], [0.4, 0.8, 0.2], [0.5, 0.7, 0.1], [0.45, 0.8, 0.05], [0.55, 0.7, 0.0], [0.5, 0.8, 0.0]] });
     const tail = cloudTail(K, fx, body, V(0, 0.24, -0.37), 0.1, glow);
     cloudOn(K, fx, body, V(0, 0.0, -0.02), 0.28);
-    haloOn(K, fx, H.inner, V(0, H.E.y + 0.06, -0.42), 0.54, -0.85);
+    haloOn(K, fx, H.inner, V(0, H.E.y + 0.47, -0.4), 0.31, { turn: 3.49, tilt: -0.85, bend: 0.9, stars: [[-PI * 0.5, 0.17], [-PI * 0.15, 0.11], [-PI * 0.85, 0.11]] });
     for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.4, r = 0.72 + (i % 3) * 0.08; starMote(K, fx, g, { x: Math.cos(a) * r, y: 0.3 + (i % 3) * 0.2, z: Math.sin(a) * r * 0.7, rise: 0.9, size: 0.035 + (i % 2) * 0.012, sp: 0.18 + (i % 3) * 0.05, color: i % 2 ? 0xffffff : C.star }); }
     const hand = new THREE.Object3D(); hand.rotation.set(0.2, 0, -0.55); arms[1].hand.add(hand);
     return { g, body, centerY: 0.38, head: H.head, mouth: H.mouth, top: H.top, eyes: H.eyes, blush: H.blush, jaw: H.jaw, crest: H.crest, wings: H.wings, tail, hand,
