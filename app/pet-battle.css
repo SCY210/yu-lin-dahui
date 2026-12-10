@@ -66,3 +66,21 @@
 .pb-toggle span::after{content:'';display:inline-block;width:6px;height:6px;margin-left:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .15s}
 .pb-toggle[aria-expanded="true"] span::after{transform:translateY(1px) rotate(-135deg)}
 .pb-toggle:focus-visible{outline:2px solid var(--ring);outline-offset:2px;border-radius:8px}
+/* The 斗法 tab (app/pet-battle.tsx): its head line, the record cut to the latest few, the rules and the owner's tools folded. */
+.pb-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:15px}
+.pb-section em.hurt{background:#b3372a}
+.pb-more{justify-self:start;min-height:36px;padding:4px 8px;font-size:14px}
+.pb-section>.pet-fold{padding-top:6px;border-top:1px dashed var(--border)}
+.pb-vitals{padding:9px 12px;gap:6px}
+.pb-vitals .pet-actions{gap:6px}
+.pb-vitals .pet-actions button{min-height:38px;padding:6px 12px;font-size:14px}
+.pb-owner-fold{padding:4px 12px;border:1px dashed color-mix(in srgb,#b3372a 40%,var(--border));border-radius:14px}
+.pb-owner-fold .pb-toggle b{font-size:15px}
+.pb-owner-fold .pet-fold-body{padding-bottom:8px}
+/* the opponents in the 斗法 tab keep 光顾 and 挑战 on their own line, even on a phone */
+.pb-section .pb-opponents{gap:10px}
+.pb-section .pb-opponents li{grid-template-columns:auto minmax(0,1fr) auto;gap:8px}
+.pb-section .pb-opponents li>.pet-actions{grid-column:auto;justify-self:end;gap:2px}
+.pb-section .pb-opponents .pet-actions button{min-height:36px;padding:4px 10px;font-size:14px;line-height:1.25}
+.pb-section .pb-opponents .pet-actions .secondary{max-width:96px;white-space:normal}
+.pb-section .pb-opponents small{font-size:12px}

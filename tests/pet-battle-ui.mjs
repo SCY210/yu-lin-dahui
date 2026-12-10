@@ -6,7 +6,7 @@ import React,{act} from 'react';
 import {create} from 'react-test-renderer';
 
 await build({entryPoints:['app/pet-battle.tsx'],outfile:'.test-output/pet-battle-ui.mjs',bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('.')},external:['react','react/*','react-dom','react-dom/*'],loader:{'.css':'empty','.webp':'empty','.png':'empty'},logLevel:'error'});
-const {PetBattleSection,PetVitals}=await import(pathToFileURL(resolve('.test-output/pet-battle-ui.mjs')).href);
+const {PetBattleSection,PetVitals,PetSkills,PetOwnerTools}=await import(pathToFileURL(resolve('.test-output/pet-battle-ui.mjs')).href);
 const {fight,petMaxHp}=await import(pathToFileURL(resolve('.test-output/pet-battle-ui.mjs')).href).then(()=>build({entryPoints:['lib/domain/pet-battle-rules.ts'],outfile:'.test-output/pet-battle-rules.mjs',bundle:true,platform:'node',format:'esm',logLevel:'error'})).then(()=>import(pathToFileURL(resolve('.test-output/pet-battle-rules.mjs')).href));
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 globalThis.addEventListener=()=>{};globalThis.removeEventListener=()=>{};globalThis.location={origin:'https://club.example'};
@@ -26,10 +26,8 @@ const data=(b,items=[pet()],balance=500)=>({treasureShop:{balance,pets:{items,ba
 let renderer;const forms=[],runs=[];
 const open=(title,action,values,fields,convert,description)=>forms.push({title,action,values,fields,convert,description});
 const run=async(action,payload)=>{runs.push([action,payload])};
-// 斗法 is folded until its header is tapped (or there is news); mount opens it unless told not to.
-const toggle=()=>renderer.root.findAll(n=>n.type==='button'&&n.props.className==='pb-toggle')[0];
-async function mount(el,unfold=true){if(renderer)await act(()=>renderer.unmount());await act(()=>{renderer=create(el)});
- if(unfold&&toggle()&&toggle().props['aria-expanded']===false)await act(()=>toggle().props.onClick())}
+// 斗法 is a tab of the 灵宠园 page (app/pet-home.tsx): `active` false keeps it mounted but shows nothing.
+async function mount(el){if(renderer)await act(()=>renderer.unmount());await act(()=>{renderer=create(el)})}
 const buttons=()=>renderer.root.findAllByType('button');
 const button=t=>buttons().find(b=>text(b).includes(t));
 const page=()=>text(renderer.toJSON());
@@ -38,10 +36,10 @@ try{
  await mount(React.createElement(PetBattleSection,{data:data(undefined),open,run,busy:false}));
  assert.equal(renderer.toJSON(),null);
  // The opponents: a lower stage, a knocked-out pet and the element relation; challenging goes through a confirmation.
- await mount(React.createElement(PetBattleSection,{data:data(battle()),open,run,busy:false}),false);
- assert.equal(toggle().props['aria-expanded'],false,'folded at first');assert.ok(!page().includes('碧玉麒麟'),'nothing but the header');
- assert.ok(page().includes('今天还能出征 1 次 · 本周 1/3'),'the header still says how many sorties are left');
- await act(()=>toggle().props.onClick());
+ await mount(React.createElement(PetBattleSection,{data:data(battle()),open,run,busy:false,active:false}));
+ assert.equal(renderer.toJSON(),null,'another tab is open: nothing shown');
+ await act(()=>renderer.update(React.createElement(PetBattleSection,{data:data(battle()),open,run,busy:false,active:true})));
+ assert.ok(page().includes('今天还能出征 1 次 · 本周 1/3'),'the head says how many sorties are left');
  assert.ok(page().includes('碧玉麒麟 · 成年 Lv.3 · 五行无克'),'fire against earth');
  assert.equal(button('品阶低于你的').props.disabled,true,'不能以大欺小');
  assert.equal(button('重伤中').props.disabled,true);
@@ -56,8 +54,11 @@ try{
  runs.length=0;
  const lost=log({side:1,attackerName:'阿B',defenderName:'我',attacker:side('B','qilin','adult',''),defender:side('me','fire','adult','焰团')});
  const r=fight(lost.attacker,lost.defender,lost.seed);Object.assign(lost,{winner:r.winner,knockout:r.knockout});
- await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[lost],unseen:1})),open,run,busy:false}));
- assert.deepEqual(runs,[['petBattleSeen',{}]]);
+ // not seen while another tab is open; seen once 斗法 is shown
+ await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[lost],unseen:1})),open,run,busy:false,active:false}));
+ assert.deepEqual(runs,[]);
+ await act(()=>renderer.update(React.createElement(PetBattleSection,{data:data(battle({battles:[lost],unseen:1})),open,run,busy:false})));
+ assert.deepEqual(runs,[['petBattleSeen',{}]]);assert.ok(page().includes('1 条新战报'));
  assert.ok(page().includes('阿B派碧玉麒麟来挑战你的焰团'));
  await act(()=>button('回放').props.onClick());
  assert.equal(renderer.root.findAllByType('iframe')[0].props.src,'/lingchong/arena.html?a=qilin&as=adult&b=fire&bs=adult');
@@ -75,6 +76,21 @@ try{
  await act(()=>button('离开').props.onClick());
  await act(()=>renderer.update(React.createElement(PetBattleSection,{data:data(battle({battles:[started]})),open,run,busy:false})));
  assert.equal(renderer.root.findAllByType('iframe').length,0,'and does not reopen');
+ // it plays even while another tab is open, since the section stays mounted
+ await mount(React.createElement(PetBattleSection,{data:data(battle()),open,run,busy:false,active:false}));
+ await act(()=>renderer.update(React.createElement(PetBattleSection,{data:data(battle({battles:[started]})),open,run,busy:false,active:false})));
+ assert.equal(renderer.root.findAllByType('iframe').length,1,'the replay opens over another tab');assert.ok(!page().includes('今天还能出征'));
+ // the record shows the latest three, the rest on request; the rules are folded
+ const many=['b1','b2','b3','b4','b5'].map(id=>log({id}));
+ await mount(React.createElement(PetBattleSection,{data:data(battle({battles:many})),open,run,busy:false}));
+ assert.equal(buttons().filter(b=>text(b)==='回放').length,3);assert.ok(page().includes('最近 5 场'));
+ await act(()=>button('看全部 5 场').props.onClick());
+ assert.equal(buttons().filter(b=>text(b)==='回放').length,5);
+ await act(()=>button('只看最近 3 场').props.onClick());
+ assert.equal(buttons().filter(b=>text(b)==='回放').length,3);
+ assert.ok(!page().includes('规则：每天出征'),'the rules are folded');
+ await act(()=>button('斗法规则').props.onClick());
+ assert.ok(page().includes('规则：每天出征 1 次、每周 3 次；只能挑战品阶不低于自己的灵宠；每只灵宠每天最多被挑战 2 次'));
  // A battle from older rules shows only the result.
  await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[log({v:0})]})),open,run,busy:false}));
  await act(()=>button('回放').props.onClick());
@@ -83,19 +99,27 @@ try{
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle({pets:{p1:{hp:10,max,full:5*3600000,wounded:true,spirit:false,wins:0,losses:1}}}),balance:500,open,busy:false}));
  assert.ok(page().includes(`气血 10/${max}`));assert.ok(page().includes('重伤'));
  assert.ok(page().includes(`气血回到 ${Math.ceil(max*0.25)}（25%）就好，不用回满`),'重伤 ends at a quarter, not at full');assert.ok(page().includes('在那之前开始的活动里它不算携带'));
+ assert.ok(!page().includes('燃心伤害'),'the moves are in PetSkills');
+ if(renderer)await act(()=>renderer.unmount());await act(()=>{renderer=create(React.createElement(PetSkills,{pet:pet()}))});
  assert.ok(page().includes('燃心伤害 ×1，下一击 ×2（化形解锁）'));assert.ok(!page().includes('狐火伤害 ×1.6（'),'the third move is open for an adult');
+ await mount(React.createElement(PetVitals,{pet:pet(),battle:battle({pets:{p1:{hp:10,max,full:5*3600000,wounded:true,spirit:false,wins:0,losses:1}}}),balance:500,open,busy:false}));
  await act(()=>button('还魂丹').props.onClick());
  assert.equal(forms.at(-1).action,'petPotion');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'p1',kind:'revive',expectedPrice:300});
  assert.ok(forms.at(-1).description.includes('解除重伤'));
- // the owner's tools: heal everyone, and the potion prices
- await mount(React.createElement(PetBattleSection,{data:data(battle()),open,run,busy:false}));
- assert.ok(!button('宗主：'),'members do not see them');
- await mount(React.createElement(PetBattleSection,{data:data(battle({owner:true})),open,run,busy:false}),false);
- assert.equal(toggle().props['aria-expanded'],false);assert.ok(button('宗主：赏赐全员回满')&&button('宗主：灵宠道具价格')&&button('宗主：出征上限'),'the owner finds them without unfolding 斗法');
+ // the owner's tools, folded under 「宗主工具」: heal everyone, and the potion prices
+ const tools=async(d,unfold=true)=>{await mount(React.createElement(PetOwnerTools,{data:d,open,busy:false}));if(unfold)await act(()=>button('宗主工具').props.onClick())};
+ await mount(React.createElement(PetOwnerTools,{data:data(battle()),open,busy:false}));
+ assert.equal(renderer.toJSON(),null,'members do not see them');
+ await mount(React.createElement(PetBattleSection,{data:data(battle({owner:true})),open,run,busy:false}));
+ assert.ok(!button('宗主：'),'not in the 斗法 tab');
+ await tools(data(battle({owner:true})),false);
+ assert.ok(button('宗主工具')&&!button('宗主：赏赐全员回满'),'folded at first');
+ await act(()=>button('宗主工具').props.onClick());
+ assert.ok(button('宗主：赏赐全员回满')&&button('宗主：灵宠道具价格')&&button('宗主：出征上限'));
  await act(()=>button('宗主：赏赐全员回满').props.onClick());
  assert.equal(forms.at(-1).action,'petReviveAll');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{});
  assert.ok(!button('宗主：恢复球友灵宠'),'no member to restore: no button');
- await mount(React.createElement(PetBattleSection,{data:data(battle({owner:true,reviveTargets:[{playerId:'q2',name:'乙',pets:2,hurt:1,wounded:1},{playerId:'q3',name:'丙',pets:1,hurt:0,wounded:0}]})),open,run,busy:false}),false);
+ await tools(data(battle({owner:true,reviveTargets:[{playerId:'q2',name:'乙',pets:2,hurt:1,wounded:1},{playerId:'q3',name:'丙',pets:1,hurt:0,wounded:0}]})));
  await act(()=>button('宗主：恢复球友灵宠').props.onClick());
  assert.equal(forms.at(-1).action,'petRevivePlayer');assert.deepEqual(forms.at(-1).values,{playerId:'q2'},'the hurt member first');
  assert.deepEqual(forms.at(-1).fields[0].options,[['q2','乙（2 只，1 只重伤）'],['q3','丙（1 只，都满血）']]);
@@ -107,7 +131,7 @@ try{
  assert.equal(forms.at(-1).action,'petBattleLimits');assert.deepEqual(forms.at(-1).values,{perDay:1,perWeek:3,challengedPerDay:2});
  assert.deepEqual(forms.at(-1).convert({perDay:'3',perWeek:'12',challengedPerDay:'4'}),{perDay:3,perWeek:12,challengedPerDay:4});
  // with 灵果, 灵蛋 and 催灵火 on sale, their prices are in the same form
- await mount(React.createElement(PetBattleSection,{data:{treasureShop:{balance:500,pets:{items:[pet()],battle:battle({owner:true}),eggPrice:300,quicken:{name:'催灵火',price:200,held:0},fruit:{name:'灵果',price:10,held:0,holdLimit:50,free:3}}}},open,run,busy:false}),false);
+ await tools({treasureShop:{balance:500,pets:{items:[pet()],battle:battle({owner:true}),eggPrice:300,quicken:{name:'催灵火',price:200,held:0},fruit:{name:'灵果',price:10,held:0,holdLimit:50,free:3}}}});
  await act(()=>button('宗主：灵宠道具价格').props.onClick());
  assert.deepEqual(forms.at(-1).values,{heal:80,revive:300,fruit:10,egg:300,quicken:200});assert.deepEqual(forms.at(-1).convert({heal:'20',revive:'40',fruit:'6',egg:'200',quicken:'50'}),{heal:20,revive:40,fruit:6,egg:200,quicken:50});
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle(),balance:500,open,busy:false}));

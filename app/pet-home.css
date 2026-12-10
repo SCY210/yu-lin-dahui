@@ -1,5 +1,6 @@
-/* 灵宠 (app/pet-home.tsx): the entry line, the dialog with the 3D stage, and the cards under it. */
-.pet-home{display:grid;gap:12px}
+/* 灵宠 (app/pet-home.tsx): the stage on top, then one tab at a time (灵宠 / 斗法 / 储物戒 / 商店). */
+.pet-home{display:grid;gap:10px}
+.pet-top,.pet-body{display:grid;gap:10px;min-width:0}
 .pet-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 16px}
 .pet-head h2{margin:0;font-size:22px;line-height:1.2}
 .pet-seal{display:inline-block;margin-left:8px;padding:1px 6px;border:2px solid #b3372a;border-radius:4px;color:#b3372a;font-size:13px;font-weight:600;vertical-align:4px}
@@ -7,7 +8,8 @@
 .pet-bar{height:8px;border-radius:5px;background:var(--border);overflow:hidden;margin-top:5px}
 .pet-bar i{display:block;height:100%;background:linear-gradient(90deg,#2c7a6b,#e7b84a);border-radius:5px;transition:width .4s}
 .pet-stage{position:relative}
-.pet-stage iframe{display:block;width:100%;height:clamp(380px,min(118vw,70svh),640px);border:0;background:transparent}
+/* low enough that the pet, its 气血 and the daily buttons fit on one phone screen */
+.pet-stage iframe{display:block;width:100%;height:clamp(300px,min(88vw,44svh),560px);border:0;background:transparent}
 .pet-flat{margin:6px 0 0;font-size:13px;color:var(--muted-foreground)}
 .pet-panel{display:grid;gap:8px;font-size:15px}
 .pet-panel p{margin:0}
@@ -24,7 +26,7 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
 .pet-card.on{border-color:#2c7a6b;box-shadow:inset 0 0 0 1px #2c7a6b}
 .pet-card b{font-weight:600}
 .pet-card small{display:block;color:var(--muted-foreground);font-size:13px;line-height:1.4}
-.pet-desk-pick{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px;color:var(--muted-foreground)}
+.pet-desk-pick{display:flex;flex-direction:row;align-items:center;gap:8px;margin-top:6px;font-size:13px;color:var(--muted-foreground)}
 .pet-desk-pick select{flex:1;min-width:0;min-height:36px;padding:4px 8px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--foreground);font:inherit;font-size:14px}
 .pet-card em{font-style:normal;font-size:12px;margin-left:6px;padding:1px 7px;border-radius:10px;background:#2c7a6b;color:#fff;white-space:nowrap}
 .pet-claim{border-color:#c9962e}
@@ -43,3 +45,46 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
 .pet-dot.potion-heal{height:28px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#e9ffe4,#6cc77a 55%,#2f8a4a)}
 .pet-dot.fruit{height:28px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff0e6,#ff9fb0 55%,#d9546e)}
 .pet-dot.potion-revive{height:28px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe6e0,#e4605a 55%,#a3242a)}
+
+/* Tabs under the stage: only the open one is shown. */
+.pet-tabs{display:flex;gap:4px;padding:4px;border-radius:14px;background:color-mix(in srgb,var(--border) 55%,transparent);overflow-x:auto;scrollbar-width:none}
+.pet-tabs button{flex:1 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:40px;padding:6px 10px;border:0;border-radius:10px;background:transparent;color:var(--muted-foreground);font:inherit;font-size:15px;font-weight:600;white-space:nowrap;cursor:pointer}
+.pet-tabs button[aria-selected=true]{background:var(--card);color:#2c7a6b;box-shadow:0 1px 3px rgb(0 0 0/.14)}
+.pet-tabs button:focus-visible{outline:2px solid var(--ring,#2c7a6b);outline-offset:1px}
+.pet-tabs small{font-size:12px;font-weight:500;color:var(--muted-foreground)}
+.pet-tab-news{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#e0453a;color:#fff;font-style:normal;font-size:11px;font-weight:700;line-height:18px;text-align:center}
+.pet-pane{display:grid;gap:10px;min-width:0}
+.pet-pane:empty{display:none}
+/* The pet tab: growth, carrying, and 技能 / 增益 / 说明 folded behind small buttons. */
+.pet-next{display:grid;gap:2px}
+.pet-next p small{display:inline;margin-left:6px;font-size:12px;color:var(--muted-foreground)}
+.pet-next>button{justify-self:start;margin-top:4px}
+.pet-next .pet-checks{display:flex;flex-wrap:wrap;gap:0 14px;font-size:14px}
+.pet-carry{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.pet-carry .pet-note{flex:1 1 170px}
+.pet-carry .pet-actions{gap:6px}
+.pet-carry .pet-actions button{min-height:38px;padding:6px 12px;font-size:14px}
+.pet-info{display:flex;flex-wrap:wrap;gap:6px}
+.pet-info button{display:inline-flex;align-items:center;min-height:34px;padding:4px 14px;border:1px solid var(--border);border-radius:17px;background:var(--card);color:var(--foreground);font:inherit;font-size:14px;cursor:pointer}
+.pet-info button::after{content:'';display:inline-block;width:5px;height:5px;margin-left:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .15s}
+.pet-info button[aria-expanded=true]{border-color:#2c7a6b;color:#2c7a6b;background:color-mix(in srgb,#2c7a6b 10%,var(--card))}
+.pet-info button[aria-expanded=true]::after{transform:translateY(1px) rotate(-135deg)}
+.pet-notes{display:grid;gap:4px}
+/* 储物戒 and 商店: one short row each, the button on the same line even on a phone. */
+.pet-ring,.pet-shop{gap:6px}
+.pet-ring>p,.pet-shop>p,.pet-pane>p{margin:0}
+.pet-ring .pet-card,.pet-shop .pet-card{padding:7px 10px;gap:2px 10px;border-radius:12px}
+.pet-shop .pet-card,.pet-ring .pet-desk{grid-template-columns:auto minmax(0,1fr) auto}
+.pet-shop .pet-card>button,.pet-ring .pet-desk>button{grid-column:auto;justify-self:end;min-height:38px;padding:6px 12px;font-size:14px;white-space:nowrap}
+.pet-shop .pet-card small,.pet-ring .pet-card small{font-size:12px}
+.pet-shop .pet-dot,.pet-ring .pet-dot{width:24px;height:30px}
+.pet-shop .pet-dot:is(.pill,.fruit,.potion-heal,.potion-revive){height:24px}
+.pet-fold{display:grid;gap:6px;min-width:0}
+.pet-fold-body{display:grid;gap:6px;min-width:0}
+/* Wide screens: the stage stays on the left while the tabs scroll on the right. */
+@media(min-width:900px){
+ .pet-home{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:16px 28px}
+ .pet-top{position:sticky;top:12px}
+ .pet-stage iframe{height:clamp(420px,62svh,620px)}
+}
+@media (prefers-reduced-motion:reduce){.pet-info button::after{transition:none}}

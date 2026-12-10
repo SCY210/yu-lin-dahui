@@ -20,6 +20,13 @@ async function mount(d){if(renderer)await act(()=>renderer.unmount());await act(
 const buttons=()=>renderer.root.findAllByType('button');
 const button=t=>buttons().find(b=>text(b).includes(t));
 const page=()=>text(renderer.toJSON());
+// 灵宠 / 斗法 / 储物戒 / 商店 under the stage: one at a time
+const tabs=()=>renderer.root.findAll(n=>n.type==='button'&&n.props.role==='tab');
+const tab=t=>tabs().find(b=>text(b).startsWith(t));
+const shownTab=()=>text(tabs().find(b=>b.props['aria-selected']));
+const showTab=async t=>{await act(()=>tab(t).props.onClick());assert.ok(shownTab().startsWith(t))};
+// 技能 / 增益 / 说明 under the pet: folded until tapped
+const info=t=>renderer.root.findAll(n=>n.type==='button'&&n.props['aria-expanded']!==undefined&&text(n)===t)[0];
 try{
  // No pet yet: the free egg names the draw pool, and claiming sends no payload of its own.
  await mount(data({canClaim:true}));
@@ -69,34 +76,83 @@ try{
  await act(()=>button('放入孵化巢').props.onClick());
  assert.equal(forms.at(-1).action,'petNest');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1'});
  await mount(data({items:[pet({id:'e2',inNest:true}),pet({inNest:false})],nest:'e2'}));
+ assert.ok(!button('还没开始孵'),'the 储物戒 list is in its own tab');
+ await showTab('储物戒');assert.ok(page().includes('储物戒里 2/20 只'));
  await act(()=>button('焰尾灵狸灵蛋还没开始孵').props.onClick());
+ assert.equal(shownTab(),'灵宠','picking a pet in the ring shows it');
  assert.equal(button('孵化巢里已有蛋').props.disabled,true);
  // A baby ready to grow is confirmed by the server once, without a click.
  runs.length=0;
  await mount(data({items:[pet({stage:'baby',carried:true,games:30,level:3,affinity:120,canGrow:true})]}));
  assert.deepEqual(runs,[['petGrow',{petId:'e1'}]]);
  assert.ok(page().includes('亲密 Lv.3 · 120 点'));
- // The buffs of the pet in view: the companion coin for its stage, its talent (locked for a baby) and 道缘.
+ // The buffs of the pet in view, folded under 「增益」: the companion coin for its stage, its talent (locked for a baby) and 道缘.
+ assert.ok(!page().includes('多得 1 羽币'),'folded at first');
+ await act(()=>info('增益').props.onClick());assert.equal(info('增益').props['aria-expanded'],true);
  assert.ok(page().includes('多得 1 羽币'));assert.ok(page().includes('天赋 · 燃心'));assert.ok(page().includes('长成成年后解锁'));assert.ok(page().includes('道缘各加 1'));assert.ok(page().includes('✓ 携带它打满 30 局（30/30）'));
+ // one of 技能 / 增益 / 说明 at a time
+ await act(()=>info('说明').props.onClick());
+ assert.ok(!page().includes('多得 1 羽币'));assert.ok(page().includes('长按抚摸、喂灵果、抛羽毛球都会加亲密度'));
+ await act(()=>info('说明').props.onClick());assert.ok(!page().includes('抛羽毛球都会加亲密度'),'and tapping again folds it');
  // An adult: 化形 needs the pill as well; carrying and renaming go through confirmations with strict payloads.
  await mount(data({items:[pet({stage:'adult',games:150,level:8,canAscend:true})],pills:0},400));
  assert.equal(button('服下化形丹').props.disabled,true,'no pill, no 化形');
- assert.equal(button('羽币不够').props.disabled,true,'400 coins cannot buy a 500 pill');
  await act(()=>button('携带它').props.onClick());
  assert.equal(forms.at(-1).action,'petCarry');assert.ok(forms.at(-1).description.includes('每天只能换一次'));
  await act(()=>button('改名字').props.onClick());
  assert.deepEqual(forms.at(-1).convert({petId:'e1',name:' 小火 '}),{petId:'e1',name:'小火'});
+ await showTab('商店');
+ assert.ok(page().includes('囊中 400 羽币'));assert.ok(!button('携带它'),'the pet panel is on its own tab');
+ assert.equal(button('羽币不够').props.disabled,true,'400 coins cannot buy a 500 pill');
  await mount(data({items:[pet({stage:'adult',games:150,level:8,canAscend:true})],pills:1,carryChangedToday:true}));
  await act(()=>button('服下化形丹').props.onClick());
  assert.equal(forms.at(-1).action,'petAscend');assert.ok(forms.at(-1).description.includes('不能变回'));
  assert.equal(button('今天已换过携带').props.disabled,true);
+ assert.ok(!button('买下'),'the shop is folded into its tab');
+ await showTab('商店');
  const buys=buttons().filter(b=>text(b).includes('买下'));assert.equal(buys.length,2,'an egg and a pill');
  await act(()=>buys[0].props.onClick());
  assert.equal(forms.at(-1).action,'petEggBuy');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{expectedPrice:300});
  assert.ok(forms.at(-1).description.includes('青羽灵雀 80%')&&forms.at(-1).description.includes('金霆灵龙 20%'),'the odds are shown');
  await act(()=>buys[1].props.onClick());
  assert.equal(forms.at(-1).action,'petPillBuy');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{expectedPrice:500});
- console.log('PASS pets UI: free egg, nest progress, busy nest, automatic growth, 化形 needs a pill, carry, rename, egg and pill confirmations');
+ // The tabs: 灵宠 first; 斗法 only with battle data; 储物戒 with any pet; the shop always.
+ const fighter=pet({stage:'baby',carried:true,games:3,level:1,affinity:10});
+ const battle=f=>({pets:{e1:{hp:40,max:60,full:3600000,wounded:false,spirit:false,wins:1,losses:0}},opponents:[{playerId:'B',name:'阿B',kind:'qilin',stage:'adult',level:3,hp:80,max:100,wounded:false,tired:false,busy:false}],
+  battles:[],unseen:0,sortiesToday:0,sortiesWeek:0,limits:{perDay:1,perWeek:3,challengedPerDay:2,rounds:12},block:null,busy:false,
+  potions:{heal:{name:'回春丹',price:80},revive:{name:'还魂丹',price:300}},potionsHeld:{heal:0,revive:0},potionHoldLimit:20,...f});
+ runs.length=0;
+ await mount(data({items:[fighter],battle:battle()}));
+ assert.deepEqual(tabs().map(text),['灵宠','斗法','储物戒1','商店']);assert.equal(shownTab(),'灵宠');
+ assert.ok(page().includes('气血 40/60')&&button('回春丹 · 80 羽币'),'气血 and the pills are on the first tab');
+ assert.ok(!page().includes('今天还能出征'),'斗法 waits for its tab');
+ assert.ok(!page().includes('燃心伤害'),'the moves are folded');
+ await act(()=>info('技能').props.onClick());assert.ok(page().includes('燃心伤害'));
+ await showTab('斗法');
+ assert.ok(page().includes('今天还能出征 1 次 · 本周 0/3'));assert.ok(button('挑战'));assert.ok(!page().includes('气血 40/60'));
+ assert.ok(!page().includes('规则：每天出征'),'the rules are folded');
+ await act(()=>button('斗法规则').props.onClick());assert.ok(page().includes('规则：每天出征 1 次、每周 3 次'));
+ assert.deepEqual(runs,[],'no news, nothing marked seen');
+ await mount(data({items:[fighter]}));
+ assert.deepEqual(tabs().map(text),['灵宠','储物戒1','商店'],'no 斗法 tab before 斗法 data');
+ // News opens 斗法 by itself: battles fought against this member while away (marked seen), or a pet of theirs away.
+ await mount(data({items:[fighter],battle:battle({unseen:2})}));
+ assert.equal(shownTab(),'斗法2');assert.ok(page().includes('2 条新战报'));
+ assert.deepEqual(runs,[['petBattleSeen',{}]]);
+ const rules={rope:{name:'缚灵索',perWeek:1,window:600000},ropes:[{id:'vine',name:'藤缚索',chance:0.01,price:10},{id:'rope',name:'缚灵索',chance:0.1,price:30},{id:'immortal',name:'捆仙索',chance:0.3,price:100}],ward:{name:'护主符',price:120,max:1},ransom:{name:'赎灵',price:150},days:3,alert:86400000,escapePerLevel:0.04,revenge:{boost:1.2,days:7},newcomerDays:30};
+ const awayPet=pet({id:'e2',kind:'water',name:'小澜',stage:'baby',carried:false,away:true});
+ await mount(data({items:[fighter,awayPet],battle:battle({pets:{e1:{hp:60,max:60,full:0,wounded:false,spirit:false,wins:1,losses:0},e2:{hp:10,max:60,full:0,wounded:true,spirit:false,wins:0,losses:1}},
+  capture:{off:false,rules,wards:0,ropesWeek:0,held:[],away:{e2:{kind:'water',stage:'baby',name:'小澜',byId:'C',byName:'阿C',left:7200000,guard:{kind:'qing',stage:'adult',level:4},triedToday:false}},all:null}})}));
+ assert.equal(shownTab(),'斗法!','a pet away opens 斗法 for the rescue');assert.ok(page().includes('营救「小澜」：在 阿C 座下'));
+ await act(()=>button('斗法规则').props.onClick());assert.ok(page().includes('三款任选（藤缚索 10 羽币、成功率 1%；缚灵索 30 羽币、成功率 10%；捆仙索 100 羽币、成功率 30%）'),'the three ropes are in the folded rules');
+ // The owner's tools sit folded at the foot of every tab.
+ await mount(data({items:[fighter],battle:battle({owner:true})}));
+ assert.ok(button('宗主工具')&&!button('宗主：赏赐全员回满'),'folded at first');
+ await showTab('商店');await act(()=>button('宗主工具').props.onClick());
+ assert.ok(button('宗主：赏赐全员回满')&&button('宗主：灵宠道具价格')&&button('宗主：出征上限'));
+ await mount(data({items:[fighter],battle:battle()}));
+ assert.ok(!button('宗主工具'),'members do not see them');
+ console.log('PASS pets UI: tabs, news opens 斗法, folded moves, buffs, notes and owner tools, free egg, nest progress, busy nest, automatic growth, 化形 needs a pill, carry, rename, egg and pill confirmations');
 }finally{if(renderer)await act(()=>renderer.unmount())}
 
 /* 模型缓存：三个页面引用模型和 kit.js 时带同一个版本号，改模型时一起改，手机就不会用一小时内的旧模型 */
