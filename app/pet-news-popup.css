@@ -1,0 +1,10 @@
+.pet-news-list{list-style:none;margin:.5rem 0 0;padding:0;display:grid;gap:.45rem;max-height:min(50vh,22rem);overflow-y:auto}
+.pet-news-list li{display:grid;grid-template-columns:auto 1fr;gap:.15rem .6rem;align-items:start;padding:.55rem .7rem;border-radius:.6rem;background:color-mix(in srgb,currentColor 5%,transparent)}
+.pet-news-list b{grid-row:span 2;display:grid;place-items:center;width:1.7rem;height:1.7rem;border-radius:50%;font-size:.85rem;color:#fff}
+.pet-news-list li.win b{background:#2f9e6b}
+.pet-news-list li.lose b{background:#c8553d}
+.pet-news-list span{line-height:1.45}
+.pet-news-list small{opacity:.65;font-size:.78rem}
+.pet-news-more{margin:.4rem 0 0;font-size:.85rem;opacity:.75}
+.pet-news-actions{display:flex;gap:.6rem;margin-top:.9rem}
+.pet-news-actions>button{flex:1}

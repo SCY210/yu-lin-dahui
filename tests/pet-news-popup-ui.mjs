@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import {build} from 'esbuild';import {mkdirSync} from 'node:fs';import {resolve} from 'node:path';import {pathToFileURL} from 'node:url';import React,{act} from 'react';import renderer from 'react-test-renderer';
+
+// 灵宠战报弹窗 (app/pet-news-popup.tsx): appears for battles fought against this member since they last looked, newest
+// first; 「知道了」 marks them seen once, 「去灵宠园看看」 opens the 灵宠园 (its 斗法 section marks them seen); blocked and
+// already-seen news shows nothing.
+mkdirSync('.test-output',{recursive:true});
+await build({entryPoints:['app/pet-news-popup.tsx'],outfile:'.test-output/pet-news-popup-ui.mjs',bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('.')},external:['react','react/*'],loader:{'.css':'empty'},plugins:[{name:'news-shell',setup(b){b.onResolve({filter:/components\/ui\/dialog$/},()=>({path:'dialog',namespace:'news-shell'}));b.onLoad({filter:/.*/,namespace:'news-shell'},()=>({loader:'js',contents:"import {createElement as h} from 'react';export const Dialog=({open,children,onOpenChange})=>open?h('section',{role:'dialog',onOpenChange},children):null;export const DialogContent=({children})=>h('article',null,children);export const DialogHeader=({children})=>children;export const DialogTitle=({children})=>h('h2',null,children);export const DialogDescription=({children})=>h('p',null,children);"}))}}]});
+const Popup=(await import(pathToFileURL(resolve('.test-output/pet-news-popup-ui.mjs')).href)).default;
+const prior=globalThis.IS_REACT_ACT_ENVIRONMENT;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n)?n.map(text).join(''):n?.children?.map(text).join('')??'';
+const t=Date.parse('2026-12-10T18:00:00Z');
+const log=(id,at,f={})=>({id,at,side:1,winner:0,knockout:true,attacker:{kind:'tiger',name:''},defender:{kind:'moon',name:'小婵'},attackerName:'阿虎',...f});
+const battle={seenAt:t,battles:[log('old',t-1000),log('mine',t+500,{side:0}),log('lost',t+1000,{rope:{result:'caught',at:t+2000}}),log('held',t+3000,{winner:1,knockout:false,rescue:'x',attacker:{kind:'qing',name:''},attackerName:'阿青'})]};
+let ui;const seen=[],opened=[];
+const base={battle,blocked:false,busy:false,seen:async()=>{seen.push(1)},onOpen:()=>opened.push(1)};
+const buttons=()=>ui.root.findAllByType('button'),button=s=>buttons().find(b=>text(b).includes(s));
+try{
+ await act(()=>{ui=renderer.create(React.createElement(Popup,{...base,blocked:true}))});assert.equal(ui.toJSON(),null,'blocked: waits for other prompts');
+ await act(()=>ui.update(React.createElement(Popup,{...base,battle:{...battle,seenAt:t+5000}})));assert.equal(ui.toJSON(),null,'nothing new');
+ await act(()=>ui.update(React.createElement(Popup,base)));
+ const page=text(ui.toJSON()),items=ui.root.findAllByType('li').map(text);
+ assert.ok(page.includes('你的灵宠挨揍了！'));assert.ok(page.includes('有 2 场斗法，1 场吃了亏'));
+ assert.equal(items.length,2,'only battles against me, newer than when I looked');
+ assert.ok(items[0].includes('阿青派青羽灵雀来营救，挑战你的小婵，守住了'),items[0]);
+ assert.ok(items[1].includes('阿虎派雷纹白虎来挑战你的小婵，你的灵宠被打到重伤，被缚灵索捆走了'),items[1]);
+ const ok=button('知道了').props.onClick;await act(()=>{ok();ok()});
+ assert.equal(seen.length,1,'marked seen once');assert.equal(ui.toJSON(),null,'and closed');
+ await act(()=>{ui=renderer.create(React.createElement(Popup,base))});
+ await act(()=>button('去灵宠园看看').props.onClick());
+ assert.equal(opened.length,1);assert.equal(seen.length,1,'the 斗法 section marks it seen when it unfolds');assert.equal(ui.toJSON(),null);
+ await act(()=>{ui=renderer.create(React.createElement(Popup,{...base,battle:{seenAt:0,battles:[log('won',t,{winner:1,knockout:false})]}}))});
+ assert.ok(text(ui.toJSON()).includes('有人来挑战你的灵宠'));assert.ok(text(ui.toJSON()).includes('都守住了'));
+ console.log('PASS pet news popup: only unseen battles against me, newest first, lost and held wording, seen once, open the 灵宠园, blocked');
+}finally{if(ui)await act(()=>ui.unmount());globalThis.IS_REACT_ACT_ENVIRONMENT=prior}

@@ -206,11 +206,11 @@ test('the battle view shows each pet, the opponents and the unseen battles, and 
  const ledger=realmLedger(s,t0);
  const a=petBattleView(s,acct(s,'A'),ledger,t0),b=petBattleView(s,acct(s,'B'),ledger,t0);
  assert.equal(a.battles[0].id,id);assert.equal(a.battles[0].side,0);assert.equal(a.unseen,0);
- assert.equal(b.battles[0].side,1);assert.equal(b.unseen,1);
+ assert.equal(b.battles[0].side,1);assert.equal(b.unseen,1);assert.equal(b.seenAt,0);
  assert.deepEqual(a.opponents.map(o=>o.playerId),['C','B'],'higher stages first');
  assert.equal(a.sortiesToday,1);assert.ok(a.block);
  apply(s,acct(s,'B'),'petBattleSeen',{},t0+1);
- assert.equal(petBattleView(s,acct(s,'B'),ledger,t0+1).unseen,0);
+ assert.equal(petBattleView(s,acct(s,'B'),ledger,t0+1).unseen,0);assert.equal(petBattleView(s,acct(s,'B'),ledger,t0+1).seenAt,t0+1,'the news popup knows what was looked at');
 });
 
 test('the owner sets the potion prices and heals the pets of every member at once, announced as a 宗门赏赐',()=>{
