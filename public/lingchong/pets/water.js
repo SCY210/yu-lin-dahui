@@ -145,9 +145,11 @@
     const eyes = eyesOn(K, head, [0.19, 0.05, 0.365], 1.65);
     const blush = blushOn(K, head, [0.28, -0.08, 0.29], 0.075);
     const { jaw, mouth } = lipsOn(K, head, [0, -0.15, 0.35], 0.8);
-    /* a little dorsal fin on the crown — the first sign of a koi */
-    const crest = new THREE.Group(); crest.position.set(0, 0.42, -0.14); crest.rotation.x = -0.55; head.add(crest);
-    crest.add(fin(K, { len: 0.17, spread: 0.45, lobes: 2, ribs: 3, thick: 0.02, c1: C.azure, c2: C.finTip, rib: C.deep, part: 'head', edge: true, glow: C.glow, nu: 10, nv: 3 }));
+    /* a little dorsal fin on the back of the fish body behind the head (not on the crown, where it read as a tail on the forehead) — the
+       first sign of a koi. The page nods the crest group itself, so the lean back along the body sits on an inner group. */
+    const crest = new THREE.Group(); crest.position.set(0.16, 0.92, -0.3); body.add(crest);
+    const crestLean = new THREE.Group(); crestLean.rotation.set(-0.6, -0.6, 0, 'YXZ'); crest.add(crestLean);
+    crestLean.add(fin(K, { len: 0.18, spread: 0.45, lobes: 2, ribs: 3, thick: 0.02, c1: C.azure, c2: C.finTip, rib: C.deep, part: 'belly', edge: true, glow: C.glow, nu: 10, nv: 3 }));
     /* small side fins */
     const wings = [], pfins = [];
     for (const s of [-1, 1]) {
@@ -362,7 +364,7 @@
       night: ['咕噜…Zzz…']
     },
     stageNotes: {
-      baby: '还没长大的鲤鱼苗，圆鼓鼓地缩在一颗水泡里漂着：奶白小肚皮，额头一点朱红，头顶一片小背鳍，叉形小尾巴从身后甩到右侧。',
+      baby: '还没长大的鲤鱼苗，圆鼓鼓地缩在一颗水泡里漂着：奶白小肚皮，额头一点朱红，背上一片小背鳍，叉形小尾巴从身后甩到右侧。',
       adult: '站起来的胖锦鲤：圆脑袋连着胖鱼身，身子往后收细、尾巴往身后右侧甩出，额顶丹红、身上朱红斑和鱼鳞纹，嘟嘟的鲤鱼嘴，背鳍、扇形胸鳍，站在两只圆鳍脚上，身后右侧甩着双叶大鲤鱼尾。',
       ascend: '鲤跃龙门：浮在半空，身子弓起穿过一圈水环，叉形纱尾往身后右侧甩起，长长的纱鳍和发光的丹顶冠鳍，身边绕着一颗龙珠。'
     },

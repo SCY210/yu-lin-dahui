@@ -98,3 +98,12 @@ try{
  assert.equal(forms.at(-1).action,'petPillBuy');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{expectedPrice:500});
  console.log('PASS pets UI: free egg, nest progress, busy nest, automatic growth, 化形 needs a pill, carry, rename, egg and pill confirmations');
 }finally{if(renderer)await act(()=>renderer.unmount())}
+
+/* 模型缓存：三个页面引用模型和 kit.js 时带同一个版本号，改模型时一起改，手机就不会用一小时内的旧模型 */
+{
+  const {readFileSync}=await import('node:fs');
+  const versions=['stage','desk','arena'].map(f=>[...readFileSync(`public/lingchong/${f}.html`,'utf8').matchAll(/(?:kit|pets\/[a-z]+|')\.js\?v=(\w+)/g)].map(m=>m[1]));
+  assert.equal(versions[0].length,9);assert.equal(versions[1].length,2);assert.equal(versions[2].length,2);
+  assert.equal(new Set(versions.flat()).size,1);
+  for(const f of ['stage','desk','arena'])assert.doesNotMatch(readFileSync(`public/lingchong/${f}.html`,'utf8'),/(?:kit|pets\/[a-z]+|')\.js["'][^?]/);
+}
