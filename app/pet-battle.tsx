@@ -3,7 +3,7 @@ import {lazy,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
-import {battleRecovery,battleRulesVersion,battleSpirit,elementFactor,elementOf,fight,skillsAt,sortieShare,woundHealAt,woundLine,woundShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
+import {battleRecovery,battleRulesVersion,replayableFrom,battleSpirit,elementFactor,elementOf,fight,skillsAt,sortieShare,woundHealAt,woundLine,woundShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
 import {PetMark} from './pet-mark';
 import {ropeLine,ropeOutcome,ropePct} from '../lib/client/rope-result';
 import {ropeOf} from '../lib/domain/pet-capture-rules';
@@ -259,7 +259,7 @@ function BattleLine({b}:{b:Log}){
 
 /** The replay: the arena in an iframe, the two health bars and what each step did, one step at a time. */
 function BattleReplay({log,onClose,onRope}:{log:Log;onClose:()=>void;onRope?:()=>void}){
- const result=useMemo(()=>log.v===battleRulesVersion?fight(log.attacker,log.defender,log.seed):null,[log]);
+ const result=useMemo(()=>log.v>=replayableFrom&&log.v<=battleRulesVersion?fight(log.attacker,log.defender,log.seed,log.v):null,[log]);
  const frame=useRef<HTMLIFrameElement>(null),[ready,setReady]=useState(false),[flat,setFlat]=useState(false),[at,setAt]=useState(-1);
  const steps=useMemo(()=>result?.steps??[],[result]),done=!result||at>=steps.length;
  const names=[log.side===0?'你的'+(log.attacker.name||label(log.attacker.kind)):log.attackerName+'的'+label(log.attacker.kind),log.side===1?'你的'+(log.defender.name||label(log.defender.kind)):log.defenderName+'的'+label(log.defender.kind)];

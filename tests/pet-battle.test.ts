@@ -5,7 +5,7 @@ import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {type PetKind,type PetRecord} from '../lib/domain/pets';
 import {battleMarks,markOf} from '../lib/domain/pet-buffs';
-import {fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince} from '../lib/domain/pet-battle-rules';
+import {edgeOf,petStats,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince} from '../lib/domain/pet-battle-rules';
 import {isWounded,limitsOf,petBattle,petBattleReset,petBattleLimits,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll,petRevivePlayer} from '../lib/domain/pet-battle';
 import {giftPackNotices} from '../lib/domain/gift-packs';
 import {realmLedger} from '../lib/domain/realm-rating';
@@ -309,4 +309,15 @@ test('宗主重置出征和防守次数: one member or everyone, at once; others
  assert.equal(theirs.challenged,undefined);assert.equal(dd.challenged,undefined);assert.equal(player(s,'D').pets!.sorties,undefined);
  petBattle(s,acct(s,'B'),{targetId:'C',petId:mine.id,requestId:uuid()},now,()=>0.5);
  assert.deepEqual(s.audits.filter(x=>x.action==='petBattleReset').map(x=>x.reason),['宗主重置B的出征和防守次数','宗主重置全体球友的出征和防守次数']);
+});
+
+test('阿尔宙斯 is stronger from battle rules v3 (攻击 and 气血 ×1.3 instead of ×1.18); a v2 battle still replays as it was fought',()=>{
+ assert.equal(edgeOf('arceus'),1.3);assert.equal(edgeOf('arceus',2),1.18);assert.equal(edgeOf('pikachu'),1.18);
+ for(const stage of ['baby','adult','ascend'] as const){
+  assert.ok(petMaxHp('arceus',stage,5)>petMaxHp('pikachu',stage,5)*1.05,stage);
+  assert.ok(petStats('arceus',stage,5).atk>Math.round(petStats('arceus',stage,5).atk/1.3*1.18),stage);
+ }
+ const a={kind:'arceus' as const,stage:'adult' as const,level:5,max:140,hp:140},b={kind:'qilin' as const,stage:'adult' as const,level:5,max:140,hp:140};
+ assert.notDeepEqual(fight(a,b,7,2).hp,fight(a,b,7).hp,'the v2 numbers are kept for old replays');
+ assert.deepEqual(fight(a,b,7,2),fight(a,b,7,2));
 });
