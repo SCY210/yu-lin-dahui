@@ -16,7 +16,7 @@ export const petTalents:Record<PetKind,PetTalent>={
  dragon:{name:'雷霆',effect:'一场赢满 3 局多给羽币',adult:4,ascend:6,limit:'每周 2 场'},
  phoenix:{name:'涅槃',effect:'一场里连输 2 局后赢下一局多给羽币',adult:4,ascend:7,limit:'每周 2 次'},
  qilin:{name:'祥瑞',effect:'完成悬赏令的羽币奖励按百分比加成',adult:25,ascend:40,limit:'每周 2 张'},
- tiger:{name:'虎威',effect:'一场里每赢下一局净胜 10 分及以上的局，多给羽币',adult:2,ascend:3,limit:'每场最多 3 次'},
+ tiger:{name:'虎威',effect:'一场里每赢下一局净胜 5 分及以上的局，多给羽币',adult:2,ascend:3,limit:'每场最多 3 次'},
  turtle:{name:'镇岳',effect:'一场打满 6 局多给羽币',adult:4,ascend:6,limit:'每周 2 场'},
  kun:{name:'扶摇',effect:'一场里输掉一局后紧接着连赢 2 局，多给羽币',adult:4,ascend:7,limit:'每周 2 场'},
  axolotl:{name:'再生',effect:'输球时连胜不断，这局照常扣分',adult:3,ascend:2,limit:'每场活动 1 次'},
@@ -31,7 +31,7 @@ export function talentStrength(kind:PetKind,stage:'adult'|'ascend'){
 export const petWeeklyLimit:Partial<Record<PetKind,number>>={fire:3,water:3,dragon:2,phoenix:2,qilin:2,turtle:2,kun:2};
 export const petTailwindPerEvent=3;
 /** 虎威: a game won by at least this many points counts, at most perEvent times an activity. */
-export const petTigerMargin={points:10,perEvent:3};
+export const petTigerMargin={points:5,perEvent:3};
 /** 镇岳: games in one activity it takes. */
 export const petTurtleGames=6;
 /** 道缘: partners who both carry a pet and win a game together each gain this, at most perEvent times an activity. */

@@ -62,14 +62,14 @@ test('顺风 pays each win after two in a row, three times an activity; 雷霆 a
  assert.deepEqual(petCoins(s,'p2').filter(r=>r[0]==='pet_talent').map(r=>r[2]),[4],'涅槃 for the win after two losses');
 });
 
-test('虎威 pays wins by 10 or more points three times an activity, 镇岳 an activity of six games, 扶摇 two wins straight after a loss',()=>{
+test('虎威 pays wins by 5 or more points, at most three times an activity, 镇岳 an activity of six games, 扶摇 two wins straight after a loss',()=>{
  const s=coinFixture();give(s,'p0','tiger','adult');give(s,'p1','turtle','ascend');give(s,'p2','kun','adult');give(s,'p3','kun','ascend');activateAutomaticCoins(s,at-hour);
  const e=coinEvent(s,'t',at+2*hour);for(const p of ['p0','p1','p2','p3'])coinSignup(s,e,p);
- // p0/p1 against p2/p3: won by 13 and 10, lost twice, won by 16 and by 12
- [[21,8],[21,11],[15,21],[19,21],[21,5],[21,9]].forEach(([a,b],i)=>{const start=e.start+60000+i*600000;coinMatch(s,e,'t-m'+i,{start,end:start+300000,scoreA:a,scoreB:b,games:[{a,b}]})});
+ // p0/p1 against p2/p3: won by 5 and by 2, lost twice, won by 6 and by 4
+ [[21,16],[21,19],[15,21],[19,21],[21,15],[21,17]].forEach(([a,b],i)=>{const start=e.start+60000+i*600000;coinMatch(s,e,'t-m'+i,{start,end:start+300000,scoreA:a,scoreB:b,games:[{a,b}]})});
  reconcileAutomaticCoins(s,at+12*hour);
  const talent=(p:string)=>petCoins(s,p).filter(r=>r[0]==='pet_talent').map(r=>r[2]);
- assert.deepEqual(talent('p0'),[6],'虎威: four wins by 10 or more, paid three times × 2');
+ assert.deepEqual(talent('p0'),[4],'虎威: only the wins by 5 and by 6 count, × 2');
  assert.deepEqual(talent('p1'),[6],'镇岳: six games, an ascended one gives 6');
  assert.deepEqual(talent('p2'),[4],'扶摇: lost the second game, then won the next two');
  assert.deepEqual(talent('p3'),[7]);
