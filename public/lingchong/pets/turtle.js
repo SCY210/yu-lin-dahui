@@ -5,7 +5,7 @@
 (function () {
   const LP = window.LingPets = window.LingPets || {};
   const C = {
-    skin: 0x82d1b0, skinD: 0x4fa883, cream: 0xf6ead0, shell: 0x2a3552, plate: 0x3d6b78, plateL: 0x5a95a0, gold: 0xe6bd5c, goldD: 0xb7873a,
+    skin: 0x82d1b0, skinD: 0x4fa883, cream: 0xf6ead0, shell: 0x2a3552, plate: 0x34506a, plateL: 0x3f6078, seam: 0x1a2238, gold: 0xe6bd5c, goldD: 0xb7873a,
     snake: 0x6a58c4, snakeD: 0x40338a, snakeB: 0xf3d27a, tongue: 0xe0405a, iris: 0x1d5446, mouth: 0x9a3b3b,
     glow: 0x7ff0d8, rune: 0x9ffff0, jade: 0x58c79a, jadeD: 0x2f8d6a, snow: 0xffffff, pine: 0x2f6b4a
   };
@@ -45,7 +45,7 @@
   }
   function mote(K, fx, parent, o) {
     const m = new K.THREE.Mesh(fx.mote, K.basic(o.color || C.glow, { transparent: true, opacity: 0, depthWrite: false }));
-    m.scale.setScalar(o.size); m.position.set(o.x, o.y, o.z); parent.add(m);
+    m.scale.setScalar(o.size); m.position.set(o.x, o.y, o.z); m.userData.fx = true; parent.add(m);
     fx.motes.push(Object.assign({ m, ph: fx.motes.length * 0.379 + 0.1, drift: 0.04, sp: 0.4 }, o));
   }
   function tube(K, fx, pts, prof, stops, o) {
@@ -86,17 +86,17 @@
     const dm = Object.assign({}, o.mat || {});
     const dome = part(fx.dome, C.shell, { part: 'belly', ow: 1.05, mat: dm }); dome.scale.set(E.a, E.b, E.c); dome.position.set(E.x, E.y, E.z); grp.add(dome);
     const under = part(fx.ball, C.cream, { part: 'belly', ow: 1.05 }); under.scale.set(E.a * 0.94, E.b * 0.32, E.c * 0.94); under.position.set(E.x, E.y - 0.01, E.z); grp.add(under);
-    const rim = part(new THREE.TorusGeometry(1, 0.03, 6, 40), C.gold, { part: 'belly', outline: false }); rim.rotation.x = Math.PI / 2; rim.scale.set(E.a * 1.0, E.c * 1.0, 0.9 * (o.k || 1)); rim.position.set(E.x, E.y + 0.005, E.z); grp.add(rim);
+    const rim = part(new THREE.TorusGeometry(1, 0.045, 8, 48), C.gold, { part: 'belly', ow: 1.04 }); rim.rotation.x = Math.PI / 2; rim.scale.set(E.a * 1.0, E.c * 1.0, 0.9 * (o.k || 1)); rim.position.set(E.x, E.y + 0.005, E.z); grp.add(rim);
     const pm = o.runes ? { emissive: new THREE.Color(C.glow), emissiveIntensity: 0.35 } : {};
-    const plates = [[0, 1.5, 1.05], [0, 1.0, 0.85], [Math.PI, 1.0, 0.85]];
-    for (const y of [0.78, 1.57, 2.36]) for (const s of [-1, 1]) plates.push([y * s, 0.66, 0.85]);
-    for (let i = 0; i < 12; i++) plates.push([(i + 0.5) / 12 * Math.PI * 2, 0.22, 0.6]);
+    /* fewer, bigger plates in a shade close to the shell, parted by dark seams (gold only round the rim) */
+    const plates = [[0, 1.57, 1.0]];
+    for (let i = 0; i < 6; i++) plates.push([(i + 0.5) / 6 * Math.PI * 2, 0.62, 0.95]);
     plates.forEach(([yaw, pitch, sz]) => {
       const h = new THREE.Group(); h.position.copy(ellAt(K, E, yaw, pitch, 0.985)); ellFace(h, E, yaw, pitch); grp.add(h);
-      const r = 0.1 * sz * (o.k || 1);
-      const ring = part(fx.hex, C.gold, { part: 'belly', ow: 1.08 }); ring.scale.set(r, r, 0.04); h.add(ring);
-      const pl = new THREE.Mesh(fx.hexTop, K.toon(pitch > 0.5 ? C.plate : C.plateL, pm)); pl.scale.set(r * 0.82, r * 0.82, 0.035 + r * 0.15); pl.position.z = 0.016; pl.userData.part = 'belly'; h.add(pl);
-      if (o.runes) { fx.mats.push({ mat: pl.material, base: 0.35 }); const dot = new THREE.Mesh(fx.mote, K.basic(C.rune)); dot.scale.set(r * 0.22, r * 0.22, 0.01); dot.position.z = 0.04 + r * 0.15; h.add(dot); }
+      const r = 0.14 * sz * (o.k || 1);
+      const ring = part(fx.hex, C.seam, { part: 'belly', outline: false }); ring.scale.set(r, r, 0.03); h.add(ring);
+      const pl = new THREE.Mesh(fx.hexTop, K.toon(pitch > 1 ? C.plateL : C.plate, pm)); pl.scale.set(r * 0.86, r * 0.86, 0.02 + r * 0.08); pl.position.z = 0.012; pl.userData.part = 'belly'; h.add(pl);
+      if (o.runes) { fx.mats.push({ mat: pl.material, base: 0.35 }); const dot = new THREE.Mesh(fx.mote, K.basic(C.rune)); dot.scale.set(r * 0.22, r * 0.22, 0.01); dot.position.z = 0.03 + r * 0.08; h.add(dot); }
     });
     return grp;
   }
@@ -134,7 +134,7 @@
     const eyes = [], blush = [], z = o.eye;
     for (const s of [-1, 1]) {
       const e = new THREE.Group(); e.position.copy(hdAt(K, E, 0.4 * s, 0.12, 1.012)); faceOut(e, 0.4 * s * 0.95, 0.1); head.add(e); eyes.push(e);
-      const hw = 0.085 * z, hh = 0.095 * z, L = lidLine(hw, hh, s, { lidIn: 0.45, lidOut: 1.0 });
+      const hw = 0.085 * z, hh = 0.095 * z, L = lidLine(hw, hh, s, { lidIn: 0.62, lidOut: 1.0 });
       const dec = (geo, c, a, b, zz, x, y, mg) => {
         const m = new THREE.Mesh(clipDisc(K, geo === fx.dot ? 10 : 22, a, b, x || 0, y || 0, xx => L(xx) - (mg == null ? hh * 0.15 : mg)), basic(c));
         m.scale.set(a, b, Math.max(a, b) * Math.max(a, b) / (2 * R)); m.position.set(x || 0, y || 0, zz); e.add(m);
@@ -144,7 +144,7 @@
       dec(fx.disc, INK, 0.054 * z, 0.064 * z, 0.006, 0, 0.006 * z);
       dec(fx.dot, 0xffffff, 0.024 * z, 0.026 * z, 0.009, 0.022 * z, 0.014 * z, -hh);
       dec(fx.dot, o.glint || 0xbfffee, 0.013 * z, 0.013 * z, 0.009, -0.022 * z, -0.032 * z);
-      browOn(K, e, hw, hh, s, R, L, { brow: C.skinD, browIn: 1.1, browOut: 1.58 });
+      browOn(K, e, hw, hh, s, R, L, { brow: C.skinD, browIn: 1.32, browOut: 1.5 });
       const b = new THREE.Mesh(fx.bead, basic(0xff8a8a, { transparent: true, opacity: 0.5 }));
       b.scale.set(o.blushR, o.blushR * 0.55, o.blushR * 0.3); b.position.copy(hdAt(K, E, 0.78 * s, -0.22, 0.99)); b.rotation.y = 0.7 * s; head.add(b); blush.push(b);
     }
@@ -191,6 +191,12 @@
     const stops = [o.c1 || C.snake, C.snakeD, C.snake, C.snake, C.snakeD, C.snake, C.snake, C.snakeD, C.snake, C.snake, C.snakeD, C.snake];
     const st = tube(K, fx, pts, t => o.r * (t < 0.1 ? 0.35 + t * 6.5 : 1 - 0.1 * t), stops, { part: 'tail', segs: o.segs || 40, rad: 9, mat: o.mat });
     parent.add(st.m);
+    if (o.belly) {
+      /* pale belly band along the underside / inner face of the coil */
+      const gm = st.m.geometry, col = gm.attributes.color, nor = gm.attributes.normal, cb = new THREE.Color(C.snakeB), tc = new THREE.Color();
+      for (let i = 0; i < col.count; i++) { const k = Math.min(1, Math.max(0, (-nor.getY(i) * 0.7 + nor.getZ(i) * 0.7 - 0.25) / 0.25)); if (k > 0) { tc.setRGB(col.getX(i), col.getY(i), col.getZ(i)).lerp(cb, k); col.setXYZ(i, tc.r, tc.g, tc.b); } }
+      col.needsUpdate = true;
+    }
     const end = st.curve.getPointAt(1), tan = st.curve.getTangentAt(1);
     const hd = new THREE.Group(); hd.position.copy(end); parent.add(hd);
     const look = o.look ? o.look.clone().normalize() : tan;
@@ -285,7 +291,7 @@
     neckOn(K, fx, body, V(0, o.y + 0.04, 0.36), V(0, o.y + 0.44, 0.68), 0.12, o.mat);
     const H = headOn(K, fx, body, { pos: V(0, o.y + 0.5, 0.74), r: 0.22, cy: 0.04, tiltX: -0.05, tiltZ: -0.1, tiltY: 0.12, eye: 0.88, blushR: 0.055, topY: 0.45, mat: o.mat, glint: o.glint });
     /* a gold diamond on the brow */
-    const gem = part(new THREE.OctahedronGeometry(1, 0), C.gold, { part: 'head', ow: 1.15, mat: o.gemMat }); gem.scale.set(0.04, 0.055, 0.018); gem.position.copy(hdAt(K, H.E, 0, 0.5, 1.01)); faceOut(gem, 0, 0.45); H.inner.add(gem);
+    const gem = part(new THREE.OctahedronGeometry(1, 0), C.gold, { part: 'head', ow: 1.15, mat: o.gemMat }); gem.scale.set(0.052, 0.072, 0.022); gem.position.copy(hdAt(K, H.E, 0, 0.5, 1.01)); faceOut(gem, 0, 0.45); H.inner.add(gem);
     if (o.gemMat) fx.mats.push({ mat: gem.material, base: o.gemMat.emissiveIntensity });
     return { E, legs, H };
   }
@@ -298,27 +304,34 @@
     const T = turtleBody(K, fx, body, { y: 0.32, legLen: 0.27 });
     const tail = new THREE.Group(); tail.position.set(0, 0.36, -0.7); body.add(tail);
     const P = (x, y, z) => V(x, y - 0.36, z + 0.7);
-    const pts = [P(0, 0.3, -0.76)];
-    for (let i = 0; i <= 10; i++) { const a = -Math.PI / 2 - i / 10 * Math.PI * 1.55, r = 1.06; pts.push(P(Math.cos(a) * 0.56 * r, 0.36 + i * 0.012, -0.1 + Math.sin(a) * 0.62 * r)); }
-    pts.push(P(-0.3, 0.55, -0.62), P(-0.12, 0.85, -0.56), P(0.04, 1.08, -0.36), P(0.06, 1.16, -0.12));
-    snakeOn(K, fx, tail, pts, { r: 0.065, segs: 64, horns: true, look: V(0, -0.25, 1) });
+    /* the snake hugs the shell for only part of a turn: from the back rim it climbs diagonally over the crown and rears up
+       beside the turtle's head, on its right */
+    const pts = snakePath(K, T.E, 1.18, [[-0.25, -0.05, -1], [-0.55, 0.42, -0.72], [-0.42, 0.86, -0.3], [0.1, 1, 0.05], [0.55, 0.74, 0.38]]).map(p => P(p.x, p.y, p.z));
+    pts.push(P(0.44, 0.9, 0.22), P(0.36, 1.1, 0.26));
+    snakeOn(K, fx, tail, pts, { r: 0.05, segs: 64, horns: true, belly: true, look: V(-0.1, -0.25, 1) });
     for (let i = 0; i < 3; i++) mote(K, fx, g, { x: (i - 1) * 0.45, y: 0.3 + i * 0.1, z: 0.1 - (i % 2) * 0.4, rise: 0.5, size: 0.022, sp: 0.3 + i * 0.07 });
     const hand = new THREE.Object3D(); hand.position.set(0, 0.02, 0.1); hand.rotation.set(0.2, 0, -0.55); T.legs[0].foot.add(hand);
     return { g, body, centerY: 0.45, head: T.H.head, mouth: T.H.mouth, top: T.H.top, eyes: T.H.eyes, blush: T.H.blush, jaw: T.H.jaw, crest: T.H.crest, wings: [T.legs[1].w, T.legs[0].w], tail, hand,
       lift: 0, hover: false, pitchK: 1, footprint: 1.15, bouncy: 0.8, update: animate(fx) };
   }
 
+  /* points hugging the shell ellipsoid E: unit directions pushed out to distance d */
+  function snakePath(K, E, d, dirs) {
+    return dirs.map(([x, y, z]) => { const v = K.V(x, y, z).normalize(); return K.V(E.x + E.a * v.x * d, E.y + E.b * v.y * d, E.z + E.c * v.z * d); });
+  }
   /* three jade peaks with snowy caps and a tiny pine, standing on the shell */
   function peaksOn(K, fx, parent, at, k) {
     const { THREE, part } = K, grp = new THREE.Group(); grp.position.copy(at); parent.add(grp);
     const cone = new THREE.ConeGeometry(1, 1, 7);
     if (!fx.peak) fx.peak = K.vgrad(new THREE.ConeGeometry(1, 1, 7), C.jadeD, C.jade, -0.5, 0.5);
-    [[0, 0, 0, 1], [-0.16, 0, 0.04, 0.72], [0.17, 0, -0.03, 0.78]].forEach(([x, y, z, s]) => {
-      const pk = part(fx.peak, 0xffffff, { part: 'belly', ow: 1.06, mat: { vertexColors: true } }); pk.scale.set(0.13 * s * k, 0.36 * s * k, 0.13 * s * k); pk.position.set(x * k, (y + 0.18 * s) * k, z * k); grp.add(pk);
-      const cap = part(cone, C.snow, { part: 'belly', ow: 1.08 }); cap.scale.set(0.055 * s * k, 0.12 * s * k, 0.055 * s * k); cap.position.set(x * k, (y + 0.31 * s) * k, z * k); grp.add(cap);
+    /* low glowing jade peaks (translucent, like carved jade), lightly capped */
+    const jm = { vertexColors: true, emissive: new THREE.Color(C.jade), emissiveIntensity: 0.3, transparent: true, opacity: 0.88 };
+    [[0, 0, 0, 1], [-0.17, 0, 0.04, 0.72], [0.18, 0, -0.03, 0.78]].forEach(([x, y, z, s]) => {
+      const h = 0.36 * 0.7;
+      const pk = part(fx.peak, 0xffffff, { part: 'belly', ow: 1.06, mat: jm }); pk.scale.set(0.14 * s * k, h * s * k, 0.14 * s * k); pk.position.set(x * k, (y + h / 2 * s) * k, z * k); grp.add(pk);
+      fx.mats.push({ mat: pk.material, base: 0.3 });
+      const cap = part(cone, C.snow, { part: 'belly', ow: 1.08, mat: { emissive: new THREE.Color(C.rune), emissiveIntensity: 0.2 } }); cap.scale.set(0.045 * s * k, 0.08 * s * k, 0.045 * s * k); cap.position.set(x * k, (y + (h - 0.04) * s) * k, z * k); grp.add(cap);
     });
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, 0.05, 5), K.toon(0x7a5230)); trunk.position.set(0.1 * k, 0.03, 0.12 * k); grp.add(trunk);
-    for (let i = 0; i < 2; i++) { const p = part(cone, C.pine, { ow: 1.15 }); p.scale.set(0.04 - i * 0.01, 0.06, 0.04 - i * 0.01); p.position.set(0.1 * k, 0.07 + i * 0.035, 0.12 * k); grp.add(p); }
     fx.bob.push({ o: grp, y: at.y, amp: 0.008, sp: 1.6, ph: 0 });
     return grp;
   }
@@ -328,30 +341,29 @@
   function buildAscend(K) {
     const { THREE, basic, V } = K, fx = makeFx(K);
     const glowMat = { emissive: new THREE.Color(C.glow), emissiveIntensity: 0.08 };
-    const g = new THREE.Group(); g.scale.setScalar(1.0);
+    const g = new THREE.Group(); g.scale.setScalar(1.2);
     const body = new THREE.Group(); g.add(body);
     const T = turtleBody(K, fx, body, { y: 0.4, legLen: 0.25, runes: true, mat: glowMat, glint: C.rune, gemMat: { emissive: new THREE.Color(C.gold), emissiveIntensity: 0.5 } });
-    peaksOn(K, fx, body, V(0, T.E.y + T.E.b - 0.04, T.E.z - 0.04), 1.7);
+    peaksOn(K, fx, body, V(0, T.E.y + T.E.b - 0.04, T.E.z - 0.12), 1.5);
     const tail = new THREE.Group(); tail.position.set(0, 0.44, -0.72); body.add(tail);
     const P = (x, y, z) => V(x, y - 0.44, z + 0.72);
-    const pts = [P(0, 0.36, -0.78)];
-    for (let i = 0; i <= 12; i++) { const a = -Math.PI / 2 - i / 12 * Math.PI * 1.7, r = 1.07; pts.push(P(Math.cos(a) * 0.56 * r, 0.44 + i * 0.014, -0.1 + Math.sin(a) * 0.62 * r)); }
-    pts.push(P(-0.36, 0.72, -0.5), P(-0.26, 1.1, -0.66), P(0.02, 1.42, -0.6), P(0.2, 1.56, -0.36), P(0.16, 1.56, -0.12));
-    snakeOn(K, fx, tail, pts, { r: 0.088, segs: 80, horns: true, look: V(-0.1, -0.35, 1), eyeC: C.rune, mat: glowMat, hornMat: { emissive: new THREE.Color(C.gold), emissiveIntensity: 0.4 } });
+    /* the great snake: up the back rim, round the left of the peaks and rearing high on the right of the turtle's head */
+    const pts = snakePath(K, T.E, 1.2, [[-0.25, -0.05, -1], [-0.6, 0.4, -0.7], [-0.75, 0.6, -0.05], [-0.2, 0.8, 0.5], [0.45, 0.68, 0.5]]).map(p => P(p.x, p.y, p.z));
+    pts.push(P(0.46, 0.92, 0.3), P(0.36, 1.12, 0.26), P(0.28, 1.2, 0.34));
+    snakeOn(K, fx, tail, pts, { r: 0.06, segs: 72, horns: true, belly: true, look: V(-0.1, -0.3, 1), eyeC: C.rune, mat: glowMat, hornMat: { emissive: new THREE.Color(C.gold), emissiveIntensity: 0.4 } });
     /* ripples spreading on the water below */
     for (let i = 0; i < 3; i++) {
-      const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.012, 3, 48), basic(C.glow, { transparent: true, opacity: 0.5, depthWrite: false })); m.rotation.x = Math.PI / 2; m.position.y = 0.02; body.add(m);
+      const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.02, 3, 48), basic(C.glow, { transparent: true, opacity: 0.5, depthWrite: false })); m.rotation.x = Math.PI / 2; m.position.y = 0.02; m.userData.fx = true; body.add(m);
       fx.ripples.push({ m, ph: i / 3, r0: 0.35, r1: 0.75 });
     }
     /* the eight trigrams on a turning ring */
-    const halo = new THREE.Group(); halo.position.set(0, 1.1, -1.0); g.add(halo);
+    const halo = new THREE.Group(); halo.position.set(0, 0.95, -0.9); g.add(halo); K.fx(halo);
     const ringMat = basic(C.gold, { transparent: true, opacity: 0.85 });
-    halo.add(new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.026, 4, 48), ringMat));
+    halo.add(new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.04, 6, 56), ringMat));
     const inner = new THREE.Group(); halo.add(inner);
-    inner.add(new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.012, 3, 40), basic(C.glow, { transparent: true, opacity: 0.6 })));
     const bar = new THREE.BoxGeometry(1, 1, 1), barMat = basic(C.gold);
     for (let i = 0; i < 8; i++) {
-      const a = i / 8 * Math.PI * 2, tg = new THREE.Group(); tg.position.set(Math.cos(a) * 0.96, Math.sin(a) * 0.96, 0); tg.rotation.z = a - Math.PI / 2; halo.add(tg);
+      const a = i / 8 * Math.PI * 2, tg = new THREE.Group(); tg.position.set(Math.cos(a) * 0.7, Math.sin(a) * 0.7, 0); tg.rotation.z = a - Math.PI / 2; halo.add(tg);
       for (let j = 0; j < 3; j++) {
         const y = (j - 1) * 0.045, broken = (i >> j) & 1;
         if (broken) for (const s of [-1, 1]) { const b = new THREE.Mesh(bar, barMat); b.scale.set(0.06, 0.026, 0.02); b.position.set(s * 0.045, y, 0); tg.add(b); }

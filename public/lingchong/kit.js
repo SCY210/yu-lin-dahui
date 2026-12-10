@@ -1,7 +1,7 @@
 /* Shared building kit for 灵宠 models. Everything is plain geometry + toon shading + ink outline; no images. */
 (function () {
   function makeKit(THREE) {
-    const grad = new THREE.DataTexture(new Uint8Array([120, 120, 120, 255, 195, 195, 195, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
+    const grad = new THREE.DataTexture(new Uint8Array([150, 150, 150, 255, 195, 195, 195, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
     grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.generateMipmaps = false; grad.needsUpdate = true;
     const INK = 0x1c2422;
     const outlineMat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
@@ -10,7 +10,13 @@
     function part(geo, color, o) {
       o = o || {};
       const m = new THREE.Mesh(geo, toon(color, o.mat));
-      if (o.outline !== false) { const ol = new THREE.Mesh(geo, outlineMat); ol.scale.setScalar(o.ow || 1.07); ol.raycast = noRay; m.add(ol); }
+      if (o.outline !== false) {
+        /* ink shell: scaled about the geometry's own centre (so off-centre parts stay ringed evenly); without an explicit ow the
+           shell is ~0.026 units thick whatever the part's size, so big bodies don't get a fat line and small bits still get one */
+        if (!geo.boundingSphere) geo.computeBoundingSphere();
+        const bs = geo.boundingSphere, ow = o.ow || Math.min(1.25, Math.max(1.03, 1 + 0.026 / Math.max(1e-3, bs.radius)));
+        const ol = new THREE.Mesh(geo, outlineMat); ol.scale.setScalar(ow); ol.position.copy(bs.center).multiplyScalar(1 - ow); ol.raycast = noRay; m.add(ol);
+      }
       if (o.part) m.userData.part = o.part;
       return m;
     }
@@ -41,7 +47,20 @@
       return g;
     }
     const V = (x, y, z) => new THREE.Vector3(x, y, z);
-    return { THREE, INK, grad, outlineMat, noRay, toon, part, basic, shade, vgrad, mix, plume, V };
+    /* halo / aura / motes / clouds: flag a group as effect so cameras frame the pet's body, not its glow */
+    const fx = o => { o.userData.fx = true; o.traverse(n => { n.raycast = noRay; }); return o; };
+    /* world bounding box of everything except effect groups (userData.fx) — used by the pages to frame a pet */
+    function bounds(root) {
+      const box = new THREE.Box3(), b = new THREE.Box3();
+      root.updateMatrixWorld(true);
+      (function walk(o) {
+        if (o.userData && o.userData.fx) return;
+        if (o.isMesh && o.visible !== false) { const gm = o.geometry; if (!gm.boundingBox) gm.computeBoundingBox(); b.copy(gm.boundingBox).applyMatrix4(o.matrixWorld); box.union(b); }
+        o.children.forEach(walk);
+      })(root);
+      return box.isEmpty() ? box.setFromObject(root) : box;
+    }
+    return { THREE, fx, bounds, INK, grad, outlineMat, noRay, toon, part, basic, shade, vgrad, mix, plume, V };
   }
   if (typeof window !== 'undefined') window.LingPetKit = makeKit;
   if (typeof module !== 'undefined') module.exports = makeKit;

@@ -3,14 +3,17 @@
 (function () {
   const LP = window.LingPets = window.LingPets || {};
   /* main teal, pale belly, deep teal accent, wind cyan for curls/tips (+ beak/feet, glow for the spirit form) */
-  const C = { body: 0x5cbfae, belly: 0xf0f9f3, deep: 0x2f8478, wind: 0x7fd8dc, beak: 0xf2c14e, feet: 0xe8964a, glow: 0xa6f0e2, shell: 0xfbf6ea, speck: 0xc9a77a };
+  const C = { body: 0x5cbfae, belly: 0xf0f9f3, deep: 0x2f8478, wind: 0x7fd8dc, beak: 0xf2c14e, feet: 0xe8964a, glow: 0xa6f0e2, shell: 0xfff1c8, speck: 0xb8925e, iris: 0x2f9a8a };
 
   /* ---------- small shared pieces ---------- */
   function eyesOn(K, head, pos, size) {
-    const { THREE, basic, INK } = K, eyes = [];
+    const { THREE, basic, INK, vgrad, mix } = K, eyes = [];
     for (const s of [-1, 1]) {
       const e = new THREE.Group(); e.position.set(pos[0] * s, pos[1], pos[2]); e.rotation.y = 0.32 * s;
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.075 * size, 12, 9), basic(INK)); ball.scale.set(1, 1.18, 0.55); e.add(ball);
+      /* teal iris (lighter towards the bottom) ringing a big ink pupil */
+      const r = 0.075 * size, iris = new THREE.Mesh(vgrad(new THREE.SphereGeometry(r, 20, 14), mix(C.iris, 0xd8fff4, 0.55), C.iris, -r, r * 0.2), basic(0xffffff, { vertexColors: true }));
+      iris.scale.set(1, 1.18, 0.55); e.add(iris);
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(r * 0.76, 16, 12), basic(INK)); ball.scale.set(1, 1.18, 0.55); ball.position.set(0, 0.012 * size, 0.012 * size); e.add(ball);
       const hl = new THREE.Mesh(new THREE.SphereGeometry(0.026 * size, 8, 6), basic(0xffffff)); hl.position.set(0.022 * size, 0.036 * size, 0.04 * size); e.add(hl);
       const hl2 = new THREE.Mesh(new THREE.SphereGeometry(0.012 * size, 6, 4), basic(0xffffff)); hl2.position.set(-0.022 * size, -0.032 * size, 0.04 * size); e.add(hl2);
       head.add(e); eyes.push(e);
@@ -28,7 +31,7 @@
   function beakOn(K, head, pos, k) {
     const { THREE, part, shade } = K;
     const beak = new THREE.Group(); beak.position.set(pos[0], pos[1], pos[2]); head.add(beak);
-    const bt = part(new THREE.ConeGeometry(0.08 * k, 0.17 * k, 8), C.beak, { part: 'head', ow: 1.12 }); bt.rotation.x = Math.PI / 2; bt.scale.set(1, 1, 0.75); bt.position.set(0, 0.015 * k, 0.08 * k); beak.add(bt);
+    const bt = part(new THREE.ConeGeometry(0.08 * k, 0.17 * k, 10), C.beak, { part: 'head', ow: 1.12 }); bt.rotation.x = Math.PI / 2 + 0.28; bt.scale.set(1, 1, 0.75); bt.position.set(0, 0.008 * k, 0.075 * k); beak.add(bt);
     const jaw = new THREE.Group(); beak.add(jaw);
     const bb = part(new THREE.ConeGeometry(0.06 * k, 0.13 * k, 8), shade(C.beak, 0.85), { part: 'head', ow: 1.12 }); bb.rotation.x = Math.PI / 2; bb.scale.set(1, 1, 0.6); bb.position.set(0, -0.025 * k, 0.06 * k); jaw.add(bb);
     const mouth = new THREE.Object3D(); mouth.position.set(pos[0], pos[1], pos[2] + 0.14 * k); head.add(mouth);
@@ -91,7 +94,7 @@
   function bellyCap(K, host, r, dir, ang, sx, sz, color, rim, mat) {
     const { THREE, toon, V } = K, q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dir.clone().normalize()), v = new THREE.Vector3();
     [[ang * 1.12, 1.008, rim], [ang, 1.016, color]].forEach(([a, k, c]) => {
-      const geo = new THREE.SphereGeometry(1, 20, 4, 0, Math.PI * 2, 0, a), p = geo.attributes.position;
+      const geo = new THREE.SphereGeometry(1, 48, 6, 0, Math.PI * 2, 0, a), p = geo.attributes.position;
       for (let i = 0; i < p.count; i++) { v.set(p.getX(i) * sx, p.getY(i), p.getZ(i) * sz).normalize().multiplyScalar(r * k).applyQuaternion(q); p.setXYZ(i, v.x, v.y, v.z); }
       geo.computeVertexNormals(); host.add(new THREE.Mesh(geo, toon(c, mat)));
     });
@@ -103,15 +106,17 @@
     const soft = c => mix(c, 0xffffff, 0.3);
     const g = new THREE.Group(); g.scale.setScalar(0.8);
     const body = new THREE.Group(); g.add(body);
-    const ball = part(new THREE.SphereGeometry(0.6, 20, 14), soft(C.body), { part: 'belly' }); ball.scale.set(1.06, 0.98, 1.02); ball.position.y = 0.6; body.add(ball);
+    const ball = part(new THREE.SphereGeometry(0.6, 36, 26), soft(C.body), { part: 'belly' }); ball.scale.set(1.06, 0.92, 1.02); ball.position.y = 0.57; body.add(ball);
     bellyCap(K, ball, 0.6, V(0, -0.42, 0.9), 0.62, 1.25, 0.95, C.belly, mix(C.belly, soft(C.body), 0.5));
-    const fill = part(new THREE.SphereGeometry(0.5, 12, 8), soft(C.body), { part: 'belly' }); fill.scale.set(1, 0.7, 0.95); fill.position.y = 0.86; body.add(fill);
+    const fill = part(new THREE.SphereGeometry(0.5, 24, 16), soft(C.body), { part: 'belly' }); fill.scale.set(0.84, 0.62, 0.85); fill.position.y = 0.88; body.add(fill);
     for (const s of [-1, 1]) { const ft = foot(K, 1.25); ft.position.set(0.24 * s, 0.04, 0.26); body.add(ft); }
-    const head = new THREE.Group(); head.position.set(0, 0.7, 0.03); body.add(head);
-    const skull = part(new THREE.SphereGeometry(0.46, 22, 16), soft(C.body), { part: 'head' }); skull.position.y = 0.2; head.add(skull);
-    const eyes = eyesOn(K, head, [0.17, 0.22, 0.43], 1.5);
+    const head = new THREE.Group(); head.position.set(0, 0.74, 0.03); body.add(head);
+    const skull = part(new THREE.SphereGeometry(0.46, 36, 26), soft(C.body), { part: 'head' }); skull.position.y = 0.2; head.add(skull);
+    /* pale cheeks and throat that run into the belly: a colour break between head and body */
+    bellyCap(K, skull, 0.46, V(0, -0.4, 0.92), 0.72, 1.5, 1.0, C.belly, mix(C.belly, soft(C.body), 0.5));
+    const eyes = eyesOn(K, head, [0.17, 0.2, 0.43], 1.55);
     const blush = blushOn(K, head, [0.3, 0.09, 0.34], 0.095);
-    const { jaw, mouth } = beakOn(K, head, [0, 0.11, 0.43], 0.95);
+    const { jaw, mouth } = beakOn(K, head, [0, 0.1, 0.43], 1.35);
     /* eggshell cap: one half-sphere whose rim is pushed into zig-zag teeth, plus three speckles */
     const shell = new THREE.Group(); shell.position.set(0.05, 0.47, -0.04); shell.rotation.set(-0.12, 0, -0.3); head.add(shell);
     const capGeo = new THREE.SphereGeometry(0.31, 16, 5, 0, Math.PI * 2, 0, Math.PI * 0.5), cp = capGeo.attributes.position;
@@ -119,7 +124,7 @@
     capGeo.computeVertexNormals();
     shell.add(part(capGeo, C.shell, { part: 'head', ow: 1.06, mat: { side: THREE.DoubleSide } }));
     [[0.5, 0.6], [2.2, 0.4], [4.4, 0.55]].forEach(([a, th]) => {
-      const sp = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), basic(C.speck));
+      const sp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 6), basic(C.speck));
       sp.position.set(Math.cos(a) * Math.sin(th) * 0.305, Math.cos(th) * 0.305, Math.sin(a) * Math.sin(th) * 0.305); sp.scale.set(1, 1, 0.4); sp.lookAt(0, 0, 0); shell.add(sp);
     });
     /* the crest: a single springy wind curl poking out from under the shell's front rim */
@@ -128,8 +133,10 @@
     /* wing nubs: little leaf feathers */
     const wings = [];
     for (const s of [-1, 1]) {
-      const w = new THREE.Group(); w.position.set(0.6 * s, 0.7, 0.02); w.userData.s = s; body.add(w);
-      const f = leaf(K, 0.13, 0.19, 0.06, -0.2, soft(C.deep), 'wing', { ws: 12, hs: 8 }); f.rotation.set(Math.PI + 0.3, s * Math.PI / 2, 0); f.position.set(0.0 * s, 0.06, 0.02); w.add(f);
+      const w = new THREE.Group(); w.position.set(0.6 * s, 0.72, 0.02); w.userData.s = s; body.add(w);
+      const sp = new THREE.Group(); sp.rotation.z = 0.42 * s; w.add(sp);
+      const f = leaf(K, 0.17, 0.27, 0.06, -0.2, soft(C.deep), 'wing', { ws: 14, hs: 10 }); f.rotation.set(Math.PI + 0.3, s * Math.PI / 2, 0); f.position.set(0.0 * s, 0.06, 0.02); sp.add(f);
+      const f2 = leaf(K, 0.1, 0.24, 0.03, -0.15, soft(C.wind), 'wing', { ws: 10, hs: 7, ow: 1.1 }); f2.rotation.set(Math.PI + 0.7, s * Math.PI / 2, 0); f2.position.set(-0.01 * s, 0.02, -0.06); sp.add(f2);
       wings.push(w);
     }
     /* stubby tail: two tiny leaves */
@@ -147,30 +154,33 @@
   function buildGrown(K, stage) {
     const { THREE, part, basic, vgrad, mix, V } = K;
     const spirit = stage === 'ascend';
-    const P = spirit ? { scale: 1.02, head: 0.9, wing: 1.25, lift: 0.34 } : { scale: 1, head: 1, wing: 1, lift: 0 };
+    const P = spirit ? { scale: 1.08, head: 0.95, wing: 1.25, lift: 0.34 } : { scale: 1, head: 1, wing: 1, lift: 0 };
     const glowMat = spirit ? { emissive: new THREE.Color(C.glow), emissiveIntensity: 0.22 } : undefined;
     const g = new THREE.Group(); g.scale.setScalar(P.scale);
     const body = new THREE.Group(); g.add(body);
     const torso = spirit
-      ? part(vgrad(new THREE.SphereGeometry(0.62, 20, 14), mix(C.body, C.glow, 0.55), C.body, -0.6, 0.5), 0xffffff, { part: 'belly', mat: { vertexColors: true, emissive: new THREE.Color(C.glow), emissiveIntensity: 0.12 } })
-      : part(new THREE.SphereGeometry(0.62, 20, 14), C.body, { part: 'belly' });
+      ? part(vgrad(new THREE.SphereGeometry(0.62, 36, 26), mix(C.body, C.glow, 0.55), C.body, -0.6, 0.5), 0xffffff, { part: 'belly', mat: { vertexColors: true, emissive: new THREE.Color(C.glow), emissiveIntensity: 0.12 } })
+      : part(new THREE.SphereGeometry(0.62, 36, 26), C.body, { part: 'belly' });
     if (spirit) torso.scale.set(0.88, 1.02, 0.92); else torso.scale.set(1, 0.94, 1.04);
     torso.position.y = 0.62; body.add(torso);
     bellyCap(K, torso, 0.62, V(0, -0.25, 0.97), 0.62, 1.2, 1.0, C.belly, mix(C.belly, C.body, 0.5), glowMat);
     const fill = spirit
-      ? part(new THREE.SphereGeometry(0.5, 12, 8), C.body, { part: 'belly', mat: { emissive: new THREE.Color(C.glow), emissiveIntensity: 0.12 } })
-      : part(new THREE.SphereGeometry(0.5, 12, 8), C.body, { part: 'belly' });
-    fill.scale.set(spirit ? 0.86 : 0.98, 0.7, 0.92); fill.position.set(0, 1.02, 0.03); body.add(fill);
+      ? part(new THREE.SphereGeometry(0.5, 24, 16), C.body, { part: 'belly', mat: { emissive: new THREE.Color(C.glow), emissiveIntensity: 0.12 } })
+      : part(new THREE.SphereGeometry(0.5, 24, 16), C.body, { part: 'belly' });
+    fill.scale.set((spirit ? 0.86 : 0.98) * 0.85, 0.62, 0.8); fill.position.set(0, 1.04, 0.03); body.add(fill);
     for (const s of [-1, 1]) {
       const ft = foot(K, 1); ft.position.set(0.22 * s, 0.04, 0.22);
       if (spirit) { ft.position.set(0.14 * s, 0.1, -0.05); ft.rotation.x = 0.9; }
       body.add(ft);
     }
     const head = new THREE.Group(); head.position.set(0, 1.0, 0.06); head.scale.setScalar(P.head); body.add(head);
-    const skull = part(new THREE.SphereGeometry(0.46, 20, 14), C.body, { part: 'head' }); skull.position.y = 0.17; head.add(skull);
-    const eyes = eyesOn(K, head, [0.17, 0.2, 0.41], spirit ? 1.15 : 1.12);
-    const blush = blushOn(K, head, [0.28, 0.08, 0.34], 0.07);
-    const { jaw, mouth } = beakOn(K, head, [0, 0.1, 0.43], 1);
+    const skull = part(new THREE.SphereGeometry(0.46, 36, 26), C.body, { part: 'head' }); skull.position.y = 0.17; head.add(skull);
+    /* sparrow colouring: a deep-teal cap from the crown down to just above the eyes, pale cheeks and throat flowing into the belly */
+    bellyCap(K, skull, 0.46, V(0, 1, -0.55), 0.92, 1.1, 1.0, C.deep, mix(C.deep, C.body, 0.5), glowMat);
+    bellyCap(K, skull, 0.46, V(0, -0.42, 0.9), 0.74, 1.55, 1.0, C.belly, mix(C.belly, C.body, 0.5), glowMat);
+    const eyes = eyesOn(K, head, [0.17, 0.18, 0.41], spirit ? 1.42 : 1.4);
+    const blush = blushOn(K, head, [0.28, 0.05, 0.34], 0.07);
+    const { jaw, mouth } = beakOn(K, head, [0, 0.07, 0.43], 1.55);
     /* crest: three 风纹 curls — the centre one tall and curling back, the side ones curling outward */
     const crest = new THREE.Group(); crest.position.set(0, 0.58, 0.04); head.add(crest);
     const cs = spirit ? 1.35 : 1;
@@ -181,16 +191,25 @@
     /* wings: a leaf-shaped deep-teal wing with a wind-cyan flight feather peeking out under it (ascend: a fan of four glowing primaries) */
     const wings = [];
     for (const s of [-1, 1]) {
-      const w = new THREE.Group(); w.position.set(0.57 * s, 0.86, -0.02); w.userData.s = s; body.add(w);
+      const w = new THREE.Group(); w.position.set(0.6 * s, 0.9, -0.02); w.userData.s = s; body.add(w);
+      /* spread 0.5 rad out from the body (hover pets already get +0.42 from the page) */
+      const sp = new THREE.Group(); sp.rotation.z = s * (spirit ? 0.08 : 0.36); w.add(sp);
       const cov = spirit
-        ? leaf(K, 0.23, 0.36, 0.08, -0.15, C.deep, 'wing', { ws: 10, hs: 7, mat: glowMat })
-        : leaf(K, 0.19, 0.31, 0.08, -0.2, C.deep, 'wing', { ws: 10, hs: 7 });
-      cov.rotation.set(Math.PI + 0.38, s * Math.PI / 2, 0); cov.position.set(0.0, 0.04, 0.02); w.add(cov);
-      if (spirit) for (let j = 0; j < 3; j++) {
-        const f = leaf(K, 0.13, 0.42 - j * 0.06, 0.03, -0.15, j % 2 ? C.deep : C.wind, 'wing', { ws: 10, hs: 7, ow: 1.1, mat: glowMat });
-        f.rotation.set(Math.PI + 0.55 + j * 0.4, s * Math.PI / 2, 0); f.position.set(-0.01 * s, -0.12, -0.05 - j * 0.05); w.add(f);
-      } else {
-        const f = leaf(K, 0.1, 0.25, 0.03, -0.15, C.wind, 'wing', { ws: 8, hs: 6, ow: 1.1 }); f.rotation.set(Math.PI + 0.75, s * Math.PI / 2, 0); f.position.set(-0.01 * s, -0.02, -0.08); w.add(f);
+        ? leaf(K, 0.26, 0.4, 0.08, -0.15, C.deep, 'wing', { ws: 14, hs: 10, mat: glowMat })
+        : leaf(K, 0.3, 0.5, 0.08, -0.2, C.deep, 'wing', { ws: 14, hs: 10 });
+      cov.rotation.set(Math.PI + 0.62, s * Math.PI / 2, 0); cov.position.set(0.0, 0.04, 0.02); sp.add(cov);
+      /* inner layer: wind-cyan flight feathers fanning out from under the covert */
+      if (!spirit) for (let j = 0; j < 2; j++) {
+        const f = leaf(K, 0.13, 0.42 - j * 0.06, 0.03, -0.15, j ? mix(C.wind, C.deep, 0.35) : C.wind, 'wing', { ws: 10, hs: 7, ow: 1.1 });
+        f.rotation.set(Math.PI + 0.82 + j * 0.3, s * Math.PI / 2, 0); f.position.set(-0.012 * s, -0.04, -0.06 - j * 0.04); sp.add(f);
+      }
+      if (spirit) {
+        /* a fan of glowing rounded flight feathers spreading up and out behind the shoulder (cancels the page's +0.42 hover tilt) */
+        const up = new THREE.Group(); up.position.set(-0.04 * s, 0.0, -0.12); up.rotation.z = -s * (0.42 + 0.5); w.add(up);
+        for (let j = 0; j < 4; j++) {
+          const f = leaf(K, 0.17, 0.44 - j * 0.05, 0.035, 0.1, j % 2 ? C.deep : C.wind, 'wing', { ws: 12, hs: 8, ow: 1.09, mat: glowMat });
+          f.rotation.set(0.1 - j * 0.38, s * Math.PI / 2, 0); f.position.z = -0.02 * j; up.add(f);
+        }
       }
       wings.push(w);
     }
@@ -201,10 +220,10 @@
       const f = leaf(K, 0.13, L, 0.035, 0, k ? C.deep : C.wind, 'tail', { ws: 10, hs: 7, ow: 1.1, mat: glowMat });
       f.rotation.set(-0.95 + k * 0.42, Math.PI / 2, 0); f.position.x = k * 0.03; tail.add(f);
     });
-    const streamL = spirit ? 2.1 : 1.0;
-    (spirit ? [-1, 0, 1] : [-1, 1]).forEach(k => {
-      const at = V(0.04 * k, 0.02, 0), Wd = spirit ? (k ? V(0.36 * k, 1.0, -0.5).normalize() : V(0, 0.4, -1).normalize()) : V(1.0 * k, 0.95, -0.5).normalize();
-      const Ud = k ? V(k, -0.3, -0.2).normalize() : V(0, 1, spirit ? 0 : -0.2).normalize();
+    const streamL = spirit ? 1.3 : 1.0;
+    [-1, 1].forEach(k => {
+      const at = V(0.04 * k, 0.02, 0), Wd = spirit ? V(0.36 * k, 1.0, -0.6).normalize() : V(0.35 * k, 0.8, -1).normalize();
+      const Ud = spirit ? V(k, -0.3, -0.2).normalize() : V(0.3 * k, 0.6, 0.7).normalize();
       tail.add(taper(K, curlCurve(K, at, Wd, Ud, streamL * (k ? 1 : (spirit ? 0.62 : 1.12)), Math.PI * (spirit ? 1.9 : 1.6), spirit ? 3.4 : 2.3), spirit ? 0.05 : 0.04, t => 1 - 0.7 * Math.pow(t, 1.5), C.deep, 'tail',
         { c2: spirit ? C.glow : C.wind, seg: spirit ? 26 : 16, mat: glowMat }));
     });
@@ -215,7 +234,7 @@
       /* a 风轮 behind the head: one thin ring and three comma-shaped gusts that turn slowly */
       const halo = new THREE.Group(); halo.position.set(0, 0.12, -0.45); head.add(halo);
       const hc = mix(C.glow, C.wind, 0.5), hm = basic(hc, { transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
-      halo.add(new THREE.Mesh(new THREE.RingGeometry(0.84, 0.885, 48), hm));
+      halo.add(new THREE.Mesh(new THREE.RingGeometry(0.8, 0.935, 64), hm));
       const wheel = new THREE.Group(); halo.add(wheel);
       for (let i = 0; i < 3; i++) {
         const a = i / 3 * Math.PI * 2 + 0.5, at = V(Math.cos(a) * 0.86, Math.sin(a) * 0.86, 0), Wd = V(-Math.sin(a), Math.cos(a), 0), Ud = V(-Math.cos(a), -Math.sin(a), 0);
@@ -228,7 +247,7 @@
       const motes = [];
       for (let i = 0; i < 6; i++) { const f = new THREE.Mesh(leafGeo, basic(i % 2 ? C.wind : C.glow)); aura.add(f); motes.push(f); }
       const mark = new THREE.Mesh(new THREE.OctahedronGeometry(0.05), basic(C.glow)); mark.scale.set(0.8, 1.5, 0.4); mark.position.set(0, 0.4, 0.39); mark.rotation.x = -0.4; head.add(mark);
-      [halo, aura].forEach(o => o.traverse(m => { m.raycast = K.noRay; }));
+      [halo, aura].forEach(K.fx);
       update = now => {
         wheel.rotation.z = now * 0.5;
         motes.forEach((f, i) => { const a = -now * 0.9 + i * 1.047; f.position.set(Math.cos(a) * 0.98, Math.sin(now * 2 + i) * 0.2 + 0.45 + (i % 3) * 0.25, Math.sin(a) * 0.98); f.rotation.set(now * 2 + i, now * 1.3, a); });

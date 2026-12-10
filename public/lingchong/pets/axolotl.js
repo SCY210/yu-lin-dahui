@@ -4,7 +4,7 @@
 (function () {
   const LP = window.LingPets = window.LingPets || {};
   const C = {
-    body: 0xf7a6c2, belly: 0xffe4ec, gill: 0xe2488a, gill2: 0xff93bd, petal: 0xffc4dc, fin: 0xffc4da, rim: 0xe8779f, toe: 0xec8db0,
+    body: 0xf58fb4, belly: 0xffe4ec, gill: 0xe2488a, gill2: 0xff93bd, petal: 0xffc4dc, fin: 0xffc4da, rim: 0xe8779f, toe: 0xec8db0,
     cheek: 0xff6d95, mouth: 0x7c2445, tongue: 0xff8fb0, gold: 0xf3c24f, gem: 0xff4d8d, pearl: 0xfff4f8, glow: 0xffb4da
   };
   const PI = Math.PI;
@@ -49,8 +49,9 @@
     const mat = K.toon(0xffffff, Object.assign({ vertexColors: true, emissive: new THREE.Color(C.glow), emissiveIntensity: 0.14 }, glow || {}));
     const ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.DoubleSide });
     return {
-      sph: new THREE.SphereGeometry(1, 16, 12), lo: new THREE.SphereGeometry(1, 10, 8), tiny: new THREE.SphereGeometry(1, 6, 4),
+      sph: new THREE.SphereGeometry(1, 16, 12), lo: new THREE.SphereGeometry(1, 14, 10), tiny: new THREE.SphereGeometry(1, 8, 6),
       eye: new THREE.SphereGeometry(1, 16, 10), hl: new THREE.SphereGeometry(1, 8, 6),
+      iris: K.vgrad(new THREE.SphereGeometry(1, 16, 10), 0xc0507e, 0x5a1d3c, -0.8, 0.5),
       blossom, petal, fil, mat, ink
     };
   }
@@ -113,7 +114,7 @@
        the hole exactly; opened, the dark mouth shows through */
     const sy = o.smileY, w = o.smileW;
     const yu1 = (sy - 0.01 - cy) / b, yu0 = (sy - 0.15 - cy) / b, wu = w * 1.1 / a;
-    const sg = skin(new THREE.SphereGeometry(1, 24, 16)), P = sg.attributes.position, I = sg.index.array, keep = [], cut = [];
+    const sg = skin(new THREE.SphereGeometry(1, 40, 28)), P = sg.attributes.position, I = sg.index.array, keep = [], cut = [];
     for (let i = 0; i < I.length; i += 3) {
       let x = 0, y = 0, z = 0;
       for (let k = 0; k < 3; k++) { x += P.getX(I[i + k]); y += P.getY(I[i + k]); z += P.getZ(I[i + k]); }
@@ -130,8 +131,11 @@
       const x = o.eyeX * s, y = o.eyeY, e = new THREE.Group();
       e.position.set(x, y, zAt(x, y) - 0.004); e.rotation.y = yawAt(x, y);
       const ball = new THREE.Mesh(X.eye, basic(INK)); ball.scale.set(0.07 * k, 0.078 * k, 0.035 * k); e.add(ball);
-      const hl = new THREE.Mesh(X.hl, basic(0xffffff)); hl.scale.setScalar(0.024 * k); hl.position.set(0.02 * k, 0.03 * k, 0.026 * k); e.add(hl);
-      if (o.hl2) { const h2 = new THREE.Mesh(X.hl, basic(0xffffff)); h2.scale.setScalar(0.012 * k); h2.position.set(-0.02 * k, -0.03 * k, 0.026 * k); e.add(h2); }
+      /* a plum iris ring around the pupil, lighter at the bottom */
+      const iris = new THREE.Mesh(X.iris, basic(0xffffff, { vertexColors: true })); iris.scale.set(0.052 * k, 0.058 * k, 0.01 * k); iris.position.set(0, -0.008 * k, 0.03 * k); e.add(iris);
+      const pupil = new THREE.Mesh(X.eye, basic(INK)); pupil.scale.set(0.036 * k, 0.04 * k, 0.01 * k); pupil.position.set(0, -0.004 * k, 0.034 * k); e.add(pupil);
+      const hl = new THREE.Mesh(X.hl, basic(0xffffff)); hl.scale.setScalar(0.024 * k); hl.position.set(0.02 * k, 0.03 * k, 0.04 * k); e.add(hl);
+      if (o.hl2) { const h2 = new THREE.Mesh(X.hl, basic(0xffffff)); h2.scale.setScalar(0.012 * k); h2.position.set(-0.02 * k, -0.03 * k, 0.04 * k); e.add(h2); }
       head.add(e); eyes.push(e);
     }
     const blush = [];
@@ -243,12 +247,12 @@
     for (let i = 1; i <= n; i++) sh.lineTo(i / n * L, o.top(i / n));
     if (o.top(1) - o.bot(1) > 1e-4) sh.lineTo(L, o.bot(1));
     for (let i = n - 1; i >= 1; i--) sh.lineTo(i / n * L, o.bot(i / n));
-    const fin = part(new THREE.ShapeGeometry(sh), C.fin, { part: o.part, outline: false, mat: Object.assign({ transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }, o.glow || {}) });
+    const fin = part(new THREE.ShapeGeometry(sh), C.fin, { part: o.part, outline: false, mat: Object.assign({ side: THREE.DoubleSide }, o.glow || {}) });
     fin.rotation.y = PI / 2; fin.position.z = o.z0; parent.add(fin);
     const pts = [];
     for (let i = 1; i <= n; i++) pts.push(new THREE.Vector3(0, o.top(i / n), o.z0 - i / n * L));
     if (o.both) for (let i = n - 1; i >= 2; i--) pts.push(new THREE.Vector3(0, o.bot(i / n), o.z0 - i / n * L));
-    const rim = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n * 2, 0.009, 4), basic(o.rimColor || C.rim)); rim.userData.part = o.part; parent.add(rim);
+    const rim = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n * 2, 0.014, 5), basic(o.rimColor || C.rim)); rim.userData.part = o.part; parent.add(rim);
     return fin;
   }
   /* a rounded paddle: rising from the root, tall in the middle, closing in a soft round tip */
@@ -260,8 +264,8 @@
   /* tapered tail core with a translucent paddle fin above and below */
   function tailOn(K, X, parent, o) {
     const { THREE, part } = K;
-    const tc = part(taperZ(new THREE.SphereGeometry(1, 14, 10), o.taper), C.body, { part: 'tail', ow: 1.08, mat: o.mat }); tc.scale.set(o.w, o.h, o.l); tc.position.set(0, 0.02, -o.l * 0.45); parent.add(tc);
-    finOn(K, parent, Object.assign({ z0: -0.04, L: o.fin, part: 'tail', both: true, glow: o.finGlow, rimColor: o.rim }, tailFin(o.up, o.dn)));
+    const tc = part(taperZ(new THREE.SphereGeometry(1, 20, 14), o.taper), C.body, { part: 'tail', ow: 1.08, mat: o.mat }); tc.scale.set(o.w, o.h, o.l); tc.position.set(0, 0.02, -o.l * 0.45); parent.add(tc);
+    finOn(K, parent, Object.assign({ z0: -0.04, L: o.fin, part: 'tail', both: true, glow: o.finGlow, rimColor: o.rim || C.gill }, tailFin(o.up, o.dn)));
   }
 
   /* ---------- crown: gold band, spikes tipped with pearls, pink gems ---------- */
@@ -336,17 +340,17 @@
     const body = new THREE.Group(); g.add(body);
     /* the body stands this high on its legs, so the legs show under the big round head */
     const up = 0.09;
-    const back = part(vgrad(new THREE.SphereGeometry(1, 18, 12), C.belly, C.body, -0.6, 0.4), 0xffffff, { part: 'belly', ow: 1.07, mat: { vertexColors: true } });
+    const back = part(vgrad(new THREE.SphereGeometry(1, 36, 26), C.belly, C.body, -0.6, 0.4), 0xffffff, { part: 'belly', ow: 1.07, mat: { vertexColors: true } });
     back.scale.set(0.38, 0.27, 0.42); back.position.set(0, 0.27 + up * 0.4, -0.2); body.add(back);
     /* the little chest sits tucked under the head (no separate chin showing below the face), same skin as the back */
-    const tummy = part(vgrad(new THREE.SphereGeometry(1, 16, 12), K.mix(C.belly, C.body, 0.6), C.body, -0.6, 0.6), 0xffffff, { part: 'belly', ow: 1.06, mat: { vertexColors: true } }); tummy.scale.set(0.24, 0.15, 0.2); tummy.position.set(0, 0.15 + up, 0.06); body.add(tummy);
+    const tummy = part(vgrad(new THREE.SphereGeometry(1, 32, 24), K.mix(C.belly, C.body, 0.6), C.body, -0.6, 0.6), 0xffffff, { part: 'belly', ow: 1.06, mat: { vertexColors: true } }); tummy.scale.set(0.24, 0.15, 0.2); tummy.position.set(0, 0.15 + up, 0.06); body.add(tummy);
     /* two stubby front legs, the same build as the grown-up's: a round upper leg, a padded paw on the ground, three toes */
     for (const s of [-1, 1]) legOn(K, X, body, { x: 0.27, y: 0.14 + up, z: 0.22, spread: 0.42, L: (0.11 + up) / Math.cos(0.42), r: 0.078 }, s);
 
     const head = new THREE.Group(); head.position.set(0, 0.48 + up, 0.04); body.add(head);
     const F = faceOn(K, X, head, { a: 0.56, b: 0.46, c: 0.5, cy: 0.07, eye: 1.6, eyeX: 0.25, eyeY: 0.09, hl2: true, blushX: 0.37, blushY: -0.05, blushR: 0.085, smileY: -0.1, smileW: 0.12, smileK: 2.2 });
     const GL = gillsOn(K, X, head, {
-      base: [0.47, 0.15, -0.1], r: 0.03, pairs: 1, fil: 0.09, tipR: 0.1,
+      base: [0.47, 0.15, -0.1], r: 0.042, pairs: 1, fil: 0.09, tipR: 0.13,
       fronds: GILL3.map((f, i) => Object.assign({ L: [0.2, 0.22, 0.17][i] }, f, { off: f.off.map(v => v * 0.9) }))
     });
     /* queen touch, size S: a pink pearl in a little gold cup, pinned at a tilt */
@@ -373,26 +377,26 @@
     const g = new THREE.Group();
     const body = new THREE.Group(); g.add(body);
     const T = { cy: 0.47, cz: -0.2, sy: 0.33, sz: 0.58, a: -0.12 }, tl = topline(T);
-    const torso = part(vgrad(new THREE.SphereGeometry(1, 20, 14), C.belly, C.body, -0.65, 0.2), 0xffffff, { part: 'belly', ow: 1.06, mat: { vertexColors: true } });
+    const torso = part(vgrad(new THREE.SphereGeometry(1, 36, 26), C.belly, C.body, -0.65, 0.2), 0xffffff, { part: 'belly', ow: 1.06, mat: { vertexColors: true } });
     torso.scale.set(0.42, T.sy, T.sz); torso.rotation.x = T.a; torso.position.set(0, T.cy, T.cz); body.add(torso);
-    finOn(K, body, { z0: -0.12, L: 0.66, top: t => tl(-0.12 - t * 0.66) + 0.12 * Math.pow(Math.sin(PI * t), 0.8), bot: t => tl(-0.12 - t * 0.66) - 0.08, part: 'belly' });
+    finOn(K, body, { z0: -0.12, L: 0.66, top: t => tl(-0.12 - t * 0.66) + 0.18 * Math.pow(Math.sin(PI * t), 0.8), bot: t => tl(-0.12 - t * 0.66) - 0.08, part: 'belly', rimColor: C.rim });
     for (const s of [-1, 1]) {
       legOn(K, X, body, { x: 0.24, y: 0.3, z: 0.1, spread: 0.4, L: 0.27 / Math.cos(0.4), r: 0.105 }, s);
       legOn(K, X, body, { x: 0.25, y: 0.25, z: -0.46, spread: 0.4, L: 0.22 / Math.cos(0.4), r: 0.1 }, s);
     }
 
     const head = new THREE.Group(); head.position.set(0, 0.8, 0.26); body.add(head);
-    const F = faceOn(K, X, head, { a: 0.6, b: 0.43, c: 0.47, cy: 0.1, eye: 1.15, hl2: true, eyeX: 0.29, eyeY: 0.16, blushX: 0.41, blushY: 0.02, blushR: 0.075, smileY: -0.05, smileW: 0.17, smileK: 1.6 });
+    const F = faceOn(K, X, head, { a: 0.6, b: 0.43, c: 0.47, cy: 0.1, eye: 1.42, hl2: true, eyeX: 0.33, eyeY: 0.15, blushX: 0.44, blushY: 0.0, blushR: 0.072, smileY: -0.07, smileW: 0.24, smileK: 0.9 });
     const GL = gillsOn(K, X, head, {
-      base: [0.5, 0.16, -0.12], r: 0.034, pairs: 3, fil: 0.13, tipR: 0.14,
+      base: [0.5, 0.16, -0.12], r: 0.048, pairs: 3, fil: 0.13, tipR: 0.18,
       fronds: GILL3.map((f, i) => Object.assign({ L: [0.34, 0.38, 0.3][i] }, f))
     });
     /* queen touch, size M: a mini crown worn at a jaunty tilt */
-    const crest = new THREE.Group(); crest.position.set(0.13, 0.52, 0.03); crest.rotation.z = -0.32; head.add(crest);
-    const cr = crownOn(K, X, { r: 0.12, h: 0.08, n: 5, spike: 0.09, gems: 1 }); cr.position.y = 0.025; crest.add(cr);
+    const crest = new THREE.Group(); crest.position.set(0.1, 0.51, 0.03); crest.rotation.z = -0.2; head.add(crest);
+    const cr = crownOn(K, X, { r: 0.16, h: 0.09, n: 5, spike: 0.11, gems: 1 }); cr.position.y = 0.025; crest.add(cr);
 
     const tail = new THREE.Group(); tail.position.set(0, 0.42, -0.68); body.add(tail);
-    tailOn(K, X, tail, { w: 0.1, h: 0.15, l: 0.23, taper: 0.7, fin: 0.6, up: 0.24, dn: 0.17 });
+    tailOn(K, X, tail, { w: 0.1, h: 0.15, l: 0.23, taper: 0.7, fin: 0.6, up: 0.3, dn: 0.21 });
 
     const top = new THREE.Object3D(); top.position.set(0, 0.8, 0); head.add(top);
     const hand = new THREE.Object3D(); hand.position.set(0.44, 0.3, 0.32); hand.rotation.set(0.2, 0, -0.55); body.add(hand);
@@ -400,6 +404,7 @@
       { x: 0.62, z: 0.5, y0: 0.9, h: 0.8, r: 0.05, sp: 0.25, ph: 0 },
       { x: -0.66, z: 0.4, y0: 1.0, h: 0.7, r: 0.04, sp: 0.3, ph: 0.45 }
     ]);
+    bubbles.forEach(b => K.fx(b.m));
     const update = animate({ fronds: GL.fronds, wave: 0.13, bubbles });
     update(0, 0, {});
     return { g, body, centerY: 0.47, head, mouth: F.mouth, top, eyes: F.eyes, blush: F.blush, jaw: F.jaw, crest, wings: GL.wings, tail, hand, lift: 0, hover: false, pitchK: 1, footprint: 1.05, bouncy: 1, update };
@@ -412,13 +417,13 @@
     const glowMat = { emissive: new THREE.Color(C.gill2), emissiveIntensity: 0.16 };
     const X = kitOf(K, glowMat);
     const glow = { emissive: new THREE.Color(C.glow), emissiveIntensity: 0.16 };
-    const finGlow = { emissive: new THREE.Color(C.glow), emissiveIntensity: 0.4 };
-    const g = new THREE.Group();
+    const finGlow = { emissive: new THREE.Color(C.gill2), emissiveIntensity: 0.12 };
+    const g = new THREE.Group(); g.scale.setScalar(1.07);
     const body = new THREE.Group(); g.add(body);
     const T = { cy: 0.56, cz: -0.16, sy: 0.33, sz: 0.58, a: -0.3 }, tl = topline(T);
-    const torso = part(vgrad(new THREE.SphereGeometry(1, 20, 14), mix(C.belly, C.glow, 0.3), C.body, -0.65, 0.2), 0xffffff, { part: 'belly', ow: 1.06, mat: Object.assign({ vertexColors: true }, glow) });
+    const torso = part(vgrad(new THREE.SphereGeometry(1, 36, 26), C.belly, C.body, -0.65, 0.2), 0xffffff, { part: 'belly', ow: 1.06, mat: Object.assign({ vertexColors: true }, glow) });
     torso.scale.set(0.4, T.sy, T.sz); torso.rotation.x = T.a; torso.position.set(0, T.cy, T.cz); body.add(torso);
-    finOn(K, body, { z0: -0.06, L: 0.7, top: t => tl(-0.06 - t * 0.7) + 0.18 * Math.pow(Math.sin(PI * t), 0.8), bot: t => tl(-0.06 - t * 0.7) - 0.08, part: 'belly', glow: finGlow, rimColor: C.gill2 });
+    finOn(K, body, { z0: -0.06, L: 0.7, top: t => tl(-0.06 - t * 0.7) + 0.26 * Math.pow(Math.sin(PI * t), 0.8), bot: t => tl(-0.06 - t * 0.7) - 0.08, part: 'belly', glow: finGlow, rimColor: C.gill });
     const legs = [];
     for (const s of [-1, 1]) {
       legs.push({ g: legOn(K, X, body, { x: 0.26, y: 0.45, z: 0.1, spread: 0.55, L: 0.2, r: 0.075, tuck: 0.9, mat: glow }, s), base: 0.9, ph: s > 0 ? 0 : PI });
@@ -426,10 +431,10 @@
     }
 
     const head = new THREE.Group(); head.position.set(0, 0.96, 0.22); body.add(head);
-    const F = faceOn(K, X, head, { a: 0.57, b: 0.42, c: 0.46, cy: 0.1, eye: 1.2, hl2: true, eyeX: 0.28, eyeY: 0.17, blushX: 0.39, blushY: 0.02, blushR: 0.072, smileY: -0.05, smileW: 0.17, smileK: 1.6, belly: mix(C.belly, C.glow, 0.2), glow: { emissive: new THREE.Color(C.glow), emissiveIntensity: 0.12 } });
+    const F = faceOn(K, X, head, { a: 0.57, b: 0.42, c: 0.46, cy: 0.1, eye: 1.42, hl2: true, eyeX: 0.33, eyeY: 0.15, blushX: 0.42, blushY: 0.0, blushR: 0.07, smileY: -0.07, smileW: 0.24, smileK: 0.9, belly: C.belly, glow: { emissive: new THREE.Color(C.glow), emissiveIntensity: 0.12 } });
     const stalkMat = { emissive: new THREE.Color(C.gill), emissiveIntensity: 0.2 };
     const GL = gillsOn(K, X, head, {
-      base: [0.48, 0.16, -0.12], r: 0.036, pairs: 3, fil: 0.14, tipR: 0.15, mid: true, stalkMat,
+      base: [0.48, 0.16, -0.12], r: 0.05, pairs: 3, fil: 0.14, tipR: 0.2, stalkMat,
       fronds: [
         { off: [0, 0.1, 0.02], dir: [0.3, 0.92, -0.35], L: 0.6 },
         { off: [0.02, 0, 0], dir: [0.9, 0.32, -0.4], L: 0.66 },
@@ -442,16 +447,16 @@
 
     const tail = new THREE.Group(); tail.position.set(0, 0.4, -0.62); body.add(tail);
     const tailInner = new THREE.Group(); tailInner.rotation.x = 0.32; tail.add(tailInner);
-    tailOn(K, X, tailInner, { w: 0.1, h: 0.15, l: 0.26, taper: 0.75, fin: 0.66, up: 0.3, dn: 0.21, mat: glow, finGlow, rim: C.gill2 });
+    tailOn(K, X, tailInner, { w: 0.1, h: 0.15, l: 0.26, taper: 0.75, fin: 0.66, up: 0.36, dn: 0.25, mat: glow, finGlow, rim: C.gill });
 
     /* one sakura wheel behind the head: a thin ring with five blossoms on it, slowly turning */
     const halo = new THREE.Group(); halo.position.set(0, 0.2, -0.5); head.add(halo);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 0.92, 40), basic(C.gill2, { transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false })); ring.raycast = noRay; halo.add(ring);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.77, 0.83, 48), basic(C.gill2, { transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false })); ring.raycast = noRay; halo.add(ring);
     for (let i = 0; i < 5; i++) {
-      const a = PI / 2 + i / 5 * PI * 2, h = new THREE.Group(); h.position.set(Math.cos(a) * 0.89, Math.sin(a) * 0.89, 0.01); h.rotation.z = a; halo.add(h);
+      const a = PI / 2 + i / 5 * PI * 2, h = new THREE.Group(); h.position.set(Math.cos(a) * 0.8, Math.sin(a) * 0.8, 0.01); h.rotation.z = a; halo.add(h);
       blossomOn(K, X, h, 0.12, { center: C.gem });
     }
-    bake(K, X, halo, null);
+    bake(K, X, halo, null); K.fx(halo);
     const bubbles = bubblesOn(K, X, g, [
       { x: 0.75, z: 0.35, y0: 0.2, h: 1.5, r: 0.06, sp: 0.16, ph: 0 },
       { x: -0.8, z: 0.25, y0: 0.3, h: 1.4, r: 0.05, sp: 0.19, ph: 0.5 }
@@ -463,6 +468,7 @@
       { x: -0.4, z: 0.45, y0: 1.7, h: 1.4, r: 0.055, sp: 0.13, ph: 0.9 }
     ]);
 
+    bubbles.forEach(b => K.fx(b.m)); petals.forEach(p => K.fx(p.m));
     const top = new THREE.Object3D(); top.position.set(0, 0.8, 0); head.add(top);
     const hand = new THREE.Object3D(); hand.position.set(0.42, 0.42, 0.3); hand.rotation.set(0.2, 0, -0.55); body.add(hand);
     const update = animate({ fronds: GL.fronds, wave: 0.11, bubbles, petals, legs, tailInner, spin: [[halo, 'z', 0.3]], glows: [[X.mat, 0.16]] });
@@ -487,7 +493,7 @@
     },
     stageNotes: {
       baby: '刚破壳的小肉团，几乎全是圆脑袋，咧着嘴笑，腮边三对短短的樱枝各顶一朵小樱花，两条短短的前腿（圆爪子三个脚趾，胸口收在大脑袋下面）和一截带鳍的短尾巴，头顶别着一颗粉珍珠。',
-      adult: '经典的粉色六角恐龙：宽脸大大的微笑，三对外腮长成樱花枝——枝上缀着花瓣、枝头各开一朵樱花；四只短腿站稳，半透明背鳍连到桨形尾鳍，头上歪戴一顶小金冠。',
+      adult: '经典的粉色六角恐龙：宽脸大大的微笑，三对外腮长成樱花枝——枝上缀着花瓣、枝头各开一朵樱花；四只短腿站稳，粉色背鳍连到桨形尾鳍，头上歪戴一顶小金冠。',
       ascend: '化形离地悬浮：外腮化作开满樱花的长花枝，微微发光，尾鳍上卷透光，头戴镶粉宝石的正冠，身后一圈缀着五朵樱花的光轮缓缓转动，花瓣飘落、气泡上浮。'
     },
     build(K, stage) { return stage === 'baby' ? buildBaby(K) : stage === 'adult' ? buildAdult(K) : buildAscend(K); }

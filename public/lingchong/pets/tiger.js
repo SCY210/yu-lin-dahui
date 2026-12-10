@@ -4,7 +4,7 @@
 (function () {
   const LP = window.LingPets = window.LingPets || {};
   const C = {
-    fur: 0xf6f8fd, shade: 0xd6ddf0, belly: 0xffffff, stripe: 0x2b2e5e, muz: 0xfffcf4, nose: 0xf28aa6, earIn: 0xffc6d3, mouth: 0x9a3b4b,
+    fur: 0xf6f8fd, shade: 0xb8c4e6, belly: 0xffffff, stripe: 0x2b2e5e, muz: 0xfffcf4, nose: 0xf28aa6, earIn: 0xffc6d3, mouth: 0x9a3b4b,
     iris: 0x1b63c8, irisL: 0x9be8ff, glow: 0x8fd8ff, bolt: 0xfff27a, boltE: 0xffd84a, volt: 0xb9a6ff, gold: 0xf2c94c, goldD: 0xc8922e,
     cloud: 0x474c7d, cloudL: 0x8f96c4
   };
@@ -39,12 +39,12 @@
       leaf: leafGeo(K, 10, 8), fang: new THREE.ConeGeometry(1, 1, 8), disc: capGeo(K, 22), dot: capGeo(K, 10), limb: new THREE.SphereGeometry(1, 12, 9)
     };
     /* skull: white with a cool blue-white crown */
-    const sg = new THREE.SphereGeometry(1, 28, 22), sp = sg.attributes.position;
+    const sg = new THREE.SphereGeometry(1, 36, 26), sp = sg.attributes.position;
     for (let i = 0; i < sp.count; i++) { const v = skullWarp(sp.getX(i), sp.getY(i), sp.getZ(i)); sp.setXYZ(i, v[0], v[1], v[2]); }
     sg.computeVertexNormals();
     fx.skull = paint(K, sg, [C.shade, C.fur, C.muz], (i, p) => (0.75 - p.getY(i)) / 1.0 + p.getZ(i) * 0.15);
     /* torso: cool blue-white back fading to a white belly */
-    fx.torso = paint(K, new THREE.SphereGeometry(1, 22, 16), [C.shade, C.fur, C.belly, C.belly], (i, p) => (0.8 - p.getY(i)) / 1.6);
+    fx.torso = paint(K, new THREE.SphereGeometry(1, 36, 26), [C.shade, C.fur, C.belly, C.belly], (i, p) => (0.8 - p.getY(i)) / 1.6);
     fx.boltGeo = boltGeo(K);
     return fx;
   }
@@ -70,7 +70,7 @@
   }
   function mote(K, fx, parent, o) {
     const m = new K.THREE.Mesh(fx.mote, K.basic(o.color || C.glow, { transparent: true, opacity: 0, depthWrite: false }));
-    m.scale.setScalar(o.size); m.position.set(o.x, o.y, o.z); parent.add(m);
+    m.scale.setScalar(o.size); m.position.set(o.x, o.y, o.z); m.userData.fx = true; parent.add(m);
     fx.motes.push(Object.assign({ m, ph: fx.motes.length * 0.379 + 0.1, drift: 0.04, sp: 0.4 }, o));
   }
   /* tapered tube along a curve, coloured along its length, with a fatter back-face copy as its ink outline */
@@ -180,7 +180,7 @@
     const eyes = [], blush = [], z = o.eye;
     for (const s of [-1, 1]) {
       const e = new THREE.Group(); e.position.copy(skAt(K, E, 0.37 * s, -0.04, 1.004)); faceOut(e, 0.37 * s * 0.85, -0.04); e.rotation.z = -0.12 * s * (o.slant || 1); head.add(e); eyes.push(e);
-      const hw = 0.085 * z, hh = 0.092 * z * o.eyeH, L = lidLine(hw, hh, s, { lidIn: 0.5, lidOut: 1.05 });
+      const hw = 0.085 * z, hh = 0.092 * z * o.eyeH, L = lidLine(hw, hh, s, { lidIn: 0.62, lidOut: 1.02 });
       const dec = (geo, c, a, b, zz, x, y, mg) => {
         const m = new THREE.Mesh(clipDisc(K, geo === fx.dot ? 10 : 22, a, b, x || 0, y || 0, xx => L(xx) - (mg == null ? hh * 0.15 : mg)), basic(c));
         m.scale.set(a, b, Math.max(a, b) * Math.max(a, b) / (2 * R)); m.position.set(x || 0, y || 0, zz); e.add(m); return m;
@@ -190,7 +190,7 @@
       dec(fx.disc, INK, 0.046 * z, 0.062 * z * o.eyeH, 0.007, 0, 0.004 * z);
       dec(fx.dot, 0xffffff, 0.022 * z, 0.024 * z, 0.01, 0.024 * z, 0.014 * z * o.eyeH, -hh);
       dec(fx.dot, 0xffffff, 0.012 * z, 0.012 * z, 0.01, -0.024 * z, -0.03 * z * o.eyeH);
-      browOn(K, e, hw, hh, s, R, L, { brow: C.stripe, browIn: 1.12, browOut: 1.62 });
+      browOn(K, e, hw, hh, s, R, L, { brow: C.stripe, browIn: 1.3, browOut: 1.52 });
       const b = new THREE.Mesh(fx.bead, basic(0xff8aa0, { transparent: true, opacity: 0.5 }));
       b.scale.set(o.blushR, o.blushR * 0.55, o.blushR * 0.3); b.position.copy(skAt(K, E, 0.78 * s, -0.3, 0.99)); b.rotation.y = 0.7 * s; head.add(b); blush.push(b);
     }
@@ -247,7 +247,8 @@
     const foot = new THREE.Group(); foot.position.copy(Pw); body.add(foot);
     const p = o.paw, paw = part(fx.ball, C.belly, { part: 'belly', ow: 1.1, mat }); paw.scale.set(p, p * 0.72, p * 1.15); paw.position.set(0, 0, p * 0.25); foot.add(paw);
     for (let i = -1; i <= 1; i++) { const toe = new THREE.Mesh(fx.bead, K.basic(C.stripe)); toe.scale.set(p * 0.05, p * 0.3, p * 0.05); toe.position.set(i * p * 0.36, p * 0.05, p * 1.33); toe.rotation.x = 0.2; foot.add(toe); }
-    if (o.band) band(K, fx, body, (u, v) => S.clone().lerp(Kn, v).add(V(Math.sin(u) * o.tr * 1.03 * (o.side || 1), 0, Math.cos(u) * o.tr * 1.08)), 6, t => [-1.1 + 2.2 * t, o.band, 0, 0.06 * (1 - Math.abs(t * 2 - 1) * 0.6)], { part: 'belly', glow: o.stripeGlow });
+    /* two stripes wrapping the outer side of each leg */
+    if (o.band) [[S, Kn, o.tr, o.band], [Kn, Pw, o.sr, 0.38]].forEach(([a, b, r, v0]) => band(K, fx, body, (u, v) => a.clone().lerp(b, v).add(V(Math.sin(u) * r * 1.04 * (o.side || 1), 0, Math.cos(u) * r * 1.08)), 6, t => [-1.0 + 2.0 * t, v0, 0, 0.055 * (1 - Math.abs(t * 2 - 1) * 0.6)], { part: 'belly', glow: o.stripeGlow }));
     return foot;
   }
   /* ringed tail: white with indigo bands, rising from the rump */
@@ -261,7 +262,7 @@
   /* a storm cloud: dark puffs with pale tops; bobs gently */
   function stormOn(K, fx, parent, pos, k, puffs) {
     const { THREE, part } = K, grp = new THREE.Group(); grp.position.copy(pos); parent.add(grp);
-    if (!fx.cloudGeo) fx.cloudGeo = K.vgrad(new THREE.SphereGeometry(1, 12, 8), C.cloud, C.cloudL, -0.7, 0.6);
+    if (!fx.cloudGeo) fx.cloudGeo = K.vgrad(new THREE.SphereGeometry(1, 16, 12), C.cloudL, 0xe8eafb, -0.7, 0.6);
     const mat = { vertexColors: true, emissive: new THREE.Color(C.volt), emissiveIntensity: 0.12 };
     puffs.forEach(([x, y, z, r]) => { const b = part(fx.cloudGeo, 0xffffff, { mat }); b.scale.set(r * k, r * k * 0.6, r * k * 0.85); b.position.set(x * k, y * k, z * k); grp.add(b); fx.mats.push({ mat: b.material, base: 0.12 }); });
     fx.bob.push({ o: grp, y: pos.y, amp: 0.02, sp: 2, ph: 0.4 });
@@ -332,12 +333,12 @@
     if (o.mat) fx.mats.push({ mat: torso.material, base: o.mat.emissiveIntensity });
     /* deep chest and shoulders rising to the neck */
     const chest = part(fx.torso, 0xffffff, { part: 'belly', mat: tm }); chest.scale.set(0.31, 0.36, 0.3); chest.position.set(0, o.y + 0.12, 0.28); chest.rotation.x = 0.5; body.add(chest);
-    bodyStripes(K, fx, frame, E, [[0.3, 0.045, 0.62], [0.14, 0.05, 0.85], [-0.04, 0.05, 0.9], [-0.22, 0.045, 0.85], [-0.4, 0.04, 0.7]], { glow: o.stripeGlow, em: C.glow });
+    bodyStripes(K, fx, frame, E, [[0.36, 0.06, 0.6], [0.22, 0.072, 0.82], [0.07, 0.075, 0.9], [-0.08, 0.075, 0.92], [-0.23, 0.07, 0.86], [-0.38, 0.062, 0.74], [-0.5, 0.05, 0.55]], { glow: o.stripeGlow, em: C.glow });
     let handFoot = null;
     o.legs.forEach(([S, Kn, Pw], i) => {
       let par = body, s0 = S;
       if (i === 0) { par = new THREE.Group(); par.position.copy(S); body.add(par); fx.paws.push({ o: par, s: 1, ph: 1.7, every: 6.5, lift: 1.0 }); s0 = V(0, 0, 0); Kn = Kn.clone().sub(S); Pw = Pw.clone().sub(S); }
-      const f = legOn(K, fx, par, s0, Kn, Pw, { tr: i >= 2 ? 0.15 : 0.125, sr: 0.085, paw: 0.105, mat: o.mat, band: i >= 2 ? 0.35 : undefined, side: S.x > 0 ? 1 : -1, stripeGlow: o.stripeGlow });
+      const f = legOn(K, fx, par, s0, Kn, Pw, { tr: i >= 2 ? 0.18 : 0.15, sr: 0.105, paw: 0.125, mat: o.mat, band: 0.4, side: S.x > 0 ? 1 : -1, stripeGlow: o.stripeGlow });
       if (i === 0) handFoot = f;
     });
     return { frame, handFoot };
@@ -348,16 +349,17 @@
   function buildAdult(K) {
     const { THREE, V } = K, fx = makeFx(K);
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+    /* shorter, sturdier legs (three-quarter length), the body carried lower */
     const legs = [
-      [V(0.19, 0.6, 0.28), V(0.21, 0.32, 0.34), V(0.21, 0.08, 0.38)],
-      [V(-0.19, 0.6, 0.28), V(-0.22, 0.32, 0.36), V(-0.23, 0.08, 0.4)],
-      [V(0.21, 0.68, -0.44), V(0.24, 0.36, -0.34), V(0.24, 0.08, -0.5)],
-      [V(-0.21, 0.68, -0.44), V(-0.24, 0.36, -0.42), V(-0.24, 0.08, -0.36)]
+      [V(0.19, 0.47, 0.28), V(0.21, 0.26, 0.34), V(0.21, 0.08, 0.38)],
+      [V(-0.19, 0.47, 0.28), V(-0.22, 0.26, 0.36), V(-0.23, 0.08, 0.4)],
+      [V(0.21, 0.53, -0.44), V(0.24, 0.29, -0.36), V(0.24, 0.08, -0.48)],
+      [V(-0.21, 0.53, -0.44), V(-0.24, 0.29, -0.42), V(-0.24, 0.08, -0.38)]
     ];
-    const B = tigerBody(K, fx, body, { y: 0.7, tilt: 0.07, legs, stripeGlow: 0.12 });
-    const H = headOn(K, fx, body, { pos: V(0, 0.98, 0.58), r: 0.34, cy: 0.14, eye: 1.02, eyeH: 0.86, slant: 1.5, blushR: 0.045, muz: 0.13, ear: 0.12, topY: 0.98, stripeGlow: 0.12, tiltX: 0.05, tiltY: 0.12, tiltZ: -0.1 });
-    ruffOn(K, fx, body, V(0, 0.94, 0.42), 0.95, {});
-    const T = tailOn(K, fx, body, V(0, 0.84, -0.66), [V(0, 0, 0.04), V(0, 0.06, -0.18), V(0.1, 0.3, -0.32), V(0.2, 0.58, -0.28), V(0.12, 0.76, -0.08)], { r0: 0.065, r1: 0.05 });
+    const B = tigerBody(K, fx, body, { y: 0.57, tilt: 0.07, legs, stripeGlow: 0.12 });
+    const H = headOn(K, fx, body, { pos: V(0, 0.86, 0.58), r: 0.355, cy: 0.14, eye: 1.04, eyeH: 0.9, slant: 1.2, blushR: 0.045, muz: 0.13, ear: 0.12, topY: 0.98, stripeGlow: 0.12, tiltX: 0.0, tiltY: 0.12, tiltZ: -0.1 });
+    ruffOn(K, fx, body, V(0, 0.81, 0.42), 0.95, {});
+    const T = tailOn(K, fx, body, V(0, 0.71, -0.66), [V(0, 0, 0.04), V(0, 0.06, -0.18), V(0.1, 0.3, -0.32), V(0.2, 0.58, -0.28), V(0.12, 0.76, -0.08)], { r0: 0.065, r1: 0.05 });
     /* a crackling ⚡ at the tail tip */
     bolt(K, fx, T.tail, 0.2, { at: T.end.clone().addScaledVector(T.tan, 0.09), rot: [0, 0.4, -0.3], glow: 0.45, part: 'tail' });
     zigOn(K, fx, T.tail, [T.end.clone().add(V(0.02, 0.02, 0)), T.end.clone().add(V(0.1, 0.08, 0.04)), T.end.clone().add(V(0.06, 0.14, 0.02)), T.end.clone().add(V(0.15, 0.22, 0.05))], 0.008, { rate: 7, duty: 0.3 });
@@ -370,24 +372,31 @@
   /* a white fur collar round the neck: tufts sweeping back and down */
   function ruffOn(K, fx, body, at, k, o) {
     const { part } = K;
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 8 - 0.5) * 3.6, t = part(fx.leaf, i % 2 ? C.fur : C.belly, { part: 'belly', ow: 1.1, mat: o.mat });
-      t.scale.set(0.09 * k, 0.2 * k, 0.06 * k); t.position.set(at.x + Math.sin(a) * 0.27 * k, at.y - Math.abs(Math.sin(a)) * 0.06 - (1 - Math.cos(a)) * 0.04, at.z + Math.cos(a) * 0.14 * k - 0.05);
+    /* three big tufts: one under the chin, one on each cheek side, each a fat point flanked by two smaller ones */
+    [-1.3, 0, 1.3].forEach(a0 => [[-0.3, 0.75], [0, 1], [0.3, 0.75]].forEach(([da, sz]) => {
+      const a = a0 + da, t = part(fx.leaf, da ? C.fur : C.belly, { part: 'belly', ow: 1.1, mat: o.mat });
+      t.scale.set(0.12 * k * sz, 0.26 * k * sz, 0.07 * k); t.position.set(at.x + Math.sin(a) * 0.27 * k, at.y - Math.abs(Math.sin(a)) * 0.06 - (1 - Math.cos(a)) * 0.04, at.z + Math.cos(a) * 0.14 * k - 0.05);
       t.rotation.order = 'YXZ'; t.rotation.set(Math.PI - 0.9 + Math.abs(a) * 0.1, a * 0.9, 0); body.add(t);
-    }
+    }));
   }
-  /* lightning wings: a fan of glowing feather-blades from each shoulder, each edged by a spark */
+  /* lightning wings: each wing is three bolt-outline blades (BOLT extruded) fanning up and out from the shoulder, white at the
+     root turning thunder-yellow at the tip */
   function wingsOn(K, fx, body, o) {
     const { THREE, part, V } = K, wings = [];
-    if (!fx.blade) fx.blade = paint(K, leafGeo(K, 10, 8), [C.fur, C.irisL, C.glow, C.volt], (i, p) => (p.getY(i) + 0.8) / 1.7);
+    if (!fx.wingBolt) {
+      const sh = new THREE.Shape(), pts = BOLT.map(([x, y]) => [x * 0.95, 0.5 - y]);
+      pts.forEach(([x, y], i) => (i ? sh.lineTo(x, y) : sh.moveTo(x, y)));
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.012, bevelSegments: 1, curveSegments: 1 });
+      geo.translate(0, 0, -0.025); fx.wingBolt = paint(K, geo, [C.fur, C.fur, C.bolt, C.boltE], (i, p) => p.getY(i));
+    }
     for (const s of [-1, 1]) {
       const w = new THREE.Group(); w.position.set(0.18 * s, o.y, o.z); w.userData.s = s; body.add(w);
-      for (let j = 0; j < 5; j++) {
-        const h = new THREE.Group(); h.rotation.order = 'YZX'; h.rotation.set(-0.4 - j * 0.12, s * 0.1, -s * (1.14 + j * 0.26));   /* the stage lifts hovering wings by 0.42 */ w.add(h);
-        const L = 1.05 - j * 0.13, m = part(fx.blade, 0xffffff, { part: 'wing', ow: 1.08, mat: { vertexColors: true, emissive: new THREE.Color(C.glow), emissiveIntensity: 0.3 } });
-        m.scale.set(0.13 - j * 0.01, L / 2, 0.03); m.position.y = L / 2; h.add(m); fx.mats.push({ mat: m.material, base: 0.3 });
-        if (j < 3) zigOn(K, fx, h, [V(0, L * 0.3, 0.03), V(0.03, L * 0.55, 0.03), V(-0.02, L * 0.7, 0.03), V(0.02, L * 0.98, 0.03)], 0.007, { rate: 8, duty: 0.4 });
-      }
+      [[1.0, 0.95, 0], [0.78, 1.35, 1], [0.58, 1.72, 2]].forEach(([L, ang, j]) => {
+        const h = new THREE.Group(); h.rotation.order = 'YZX'; h.rotation.set(-0.45 - j * 0.12, s * 0.1, -s * ang);   /* the stage lifts hovering wings by 0.42 */ w.add(h);
+        const m = part(fx.wingBolt, 0xffffff, { part: 'wing', ow: 1.06, mat: { vertexColors: true, emissive: new THREE.Color(C.boltE), emissiveIntensity: 0.22 } });
+        m.scale.set(s * L * 0.62, L, 1); h.add(m); fx.mats.push({ mat: m.material, base: 0.22 });
+        if (j === 0) zigOn(K, fx, h, [V(0, L * 0.2, 0.05), V(s * 0.04, L * 0.45, 0.05), V(-s * 0.03, L * 0.62, 0.05), V(s * 0.03, L * 0.9, 0.05)], 0.012, { rate: 8, duty: 0.4 });
+      });
       wings.push(w);
     }
     return wings;
@@ -398,41 +407,41 @@
   function buildAscend(K) {
     const { THREE, part, basic, V } = K, fx = makeFx(K);
     const glowMat = { emissive: new THREE.Color(C.glow), emissiveIntensity: 0.08 };
-    const g = new THREE.Group(); g.scale.setScalar(0.88);
+    const g = new THREE.Group(); g.scale.setScalar(1.06);
     const body = new THREE.Group(); g.add(body);
     const legs = [
-      [V(0.19, 0.82, 0.26), V(0.2, 0.5, 0.3), V(0.2, 0.26, 0.28)],
-      [V(-0.19, 0.8, 0.26), V(-0.2, 0.5, 0.3), V(-0.2, 0.26, 0.26)],
-      [V(0.21, 0.82, -0.44), V(0.22, 0.52, -0.38), V(0.21, 0.27, -0.46)],
-      [V(-0.21, 0.82, -0.44), V(-0.22, 0.52, -0.4), V(-0.21, 0.28, -0.5)]
+      [V(0.19, 0.68, 0.26), V(0.2, 0.44, 0.3), V(0.2, 0.26, 0.28)],
+      [V(-0.19, 0.67, 0.26), V(-0.2, 0.44, 0.3), V(-0.2, 0.26, 0.26)],
+      [V(0.21, 0.68, -0.44), V(0.22, 0.45, -0.38), V(0.21, 0.27, -0.46)],
+      [V(-0.21, 0.68, -0.44), V(-0.22, 0.45, -0.4), V(-0.21, 0.28, -0.5)]
     ];
-    const B = tigerBody(K, fx, body, { y: 0.88, tilt: -0.12, legs, stripeGlow: 0.55, mat: glowMat });
-    stormOn(K, fx, body, V(0, 0.14, -0.1), 0.26, [[0, 0, 0, 1.3], [-1.2, -0.12, 0.7, 1], [1.2, -0.1, 0.6, 1], [-1, -0.08, -1.5, 0.95], [1, -0.1, -1.4, 0.95], [0, 0.05, -2.2, 0.8]]);
-    [[-0.24, 0.1], [0.06, 0.32], [0.26, -0.3]].forEach(([x, z], i) => zigOn(K, fx, body, [V(x, 0.06, z), V(x + 0.05, -0.04, z), V(x - 0.03, -0.12, z + 0.02), V(x + 0.04, -0.24, z)], 0.012, { rate: 5, duty: 0.4, ph: i }));
-    const wings = wingsOn(K, fx, body, { y: 1.1, z: -0.04 });
-    const H = headOn(K, fx, body, { pos: V(0, 1.2, 0.54), r: 0.34, cy: 0.14, eye: 1.02, eyeH: 0.86, slant: 1.5, blushR: 0.045, muz: 0.13, ear: 0.12, topY: 1.12, stripeGlow: 0.6, mat: glowMat, tiltX: 0.03, tiltZ: 0.1 });
-    ruffOn(K, fx, body, V(0, 1.16, 0.36), 1.1, { mat: glowMat });
+    const B = tigerBody(K, fx, body, { y: 0.74, tilt: -0.12, legs, stripeGlow: 0.55, mat: glowMat });
+    const cloud = stormOn(K, fx, body, V(0, 0.14, -0.1), 0.26, [[0, 0, 0, 1.3], [-1.2, -0.12, 0.7, 1], [1.2, -0.1, 0.6, 1], [-1, -0.08, -1.5, 0.95], [1, -0.1, -1.4, 0.95], [0, 0.05, -2.2, 0.8]]);
+    /* electric veins crackling over the cloud */
+    [[-0.32, 0.12, 1], [0.3, 0.1, -1], [0.0, 0.2, 1]].forEach(([x, z, s], i) => zigOn(K, fx, cloud, [V(x, 0.08, z + 0.06), V(x + 0.07 * s, 0.03, z + 0.1), V(x + 0.03 * s, -0.03, z + 0.14), V(x + 0.11 * s, -0.08, z + 0.12)], 0.014, { color: C.bolt, rate: 3, duty: 0.7, ph: i * 1.7 }));
+    [[-0.24, 0.1], [0.06, 0.32], [0.26, -0.3]].forEach(([x, z], i) => zigOn(K, fx, body, [V(x, 0.06, z), V(x + 0.05, -0.04, z), V(x - 0.03, -0.12, z + 0.02), V(x + 0.04, -0.24, z)], 0.014, { rate: 5, duty: 0.4, ph: i }));
+    const wings = wingsOn(K, fx, body, { y: 0.96, z: -0.04 });
+    const H = headOn(K, fx, body, { pos: V(0, 1.06, 0.54), r: 0.355, cy: 0.14, eye: 1.04, eyeH: 0.9, slant: 1.2, blushR: 0.045, muz: 0.13, ear: 0.12, topY: 1.12, stripeGlow: 0.6, mat: glowMat, tiltX: 0.0, tiltZ: 0.1 });
+    ruffOn(K, fx, body, V(0, 1.02, 0.36), 1.1, { mat: glowMat });
     H.wings.forEach(w => { w.userData.s = 0; });
     /* thunder pearl floating over the 王 */
     const pearl = part(fx.ball, C.irisL, { part: 'head', ow: 1.12, mat: { emissive: new THREE.Color(C.glow), emissiveIntensity: 0.6 } }); pearl.scale.setScalar(0.065); H.crest.add(pearl); fx.mats.push({ mat: pearl.material, base: 0.6 });
     const pz = [];
     for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; pz.push(zigOn(K, fx, H.crest, [V(0, 0, 0), V(Math.cos(a) * 0.06, 0.03, Math.sin(a) * 0.06), V(Math.cos(a) * 0.1, -0.01, Math.sin(a) * 0.1), V(Math.cos(a) * 0.15, 0.02, Math.sin(a) * 0.15)], 0.006, { rate: 9, duty: 0.5, ph: i * 2 })); }
-    const T = tailOn(K, fx, body, V(0, 0.98, -0.66), [V(0, 0, 0.04), V(0, 0.06, -0.18), V(0.06, 0.3, -0.3), V(0.12, 0.6, -0.28), V(0.06, 0.82, -0.12)], { r0: 0.065, r1: 0.05, glowStripe: true, mat: glowMat });
+    const T = tailOn(K, fx, body, V(0, 0.84, -0.66), [V(0, 0, 0.04), V(0, 0.06, -0.18), V(0.06, 0.3, -0.3), V(0.12, 0.6, -0.28), V(0.06, 0.82, -0.12)], { r0: 0.065, r1: 0.05, glowStripe: true, mat: glowMat });
     bolt(K, fx, T.tail, 0.26, { at: T.end.clone().addScaledVector(T.tan, 0.12), rot: [0, 0.4, -0.2], glow: 0.6, part: 'tail' });
     /* ring of thunder drums */
-    const halo = new THREE.Group(); halo.position.set(0, 1.3, -0.95); g.add(halo);
+    const halo = new THREE.Group(); halo.position.set(0, 1.15, -0.95); g.add(halo); K.fx(halo);
     const ringMat = basic(C.gold, { transparent: true, opacity: 0.85 });
-    halo.add(new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.026, 4, 48), ringMat));
+    halo.add(new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.04, 6, 56), ringMat));
     const inner = new THREE.Group(); halo.add(inner);
-    inner.add(new THREE.Mesh(new THREE.TorusGeometry(0.96, 0.01, 3, 40), basic(C.volt, { transparent: true, opacity: 0.6 })));
-    const drumGeo = new THREE.CylinderGeometry(1, 1, 1, 14);
-    for (let i = 0; i < 8; i++) {
-      const a = i / 8 * Math.PI * 2, d = new THREE.Group(); d.position.set(Math.cos(a) * 1.1, Math.sin(a) * 1.1, 0); d.rotation.x = Math.PI / 2; halo.add(d);
-      const drum = part(drumGeo, 0xd9534f, { ow: 1.12 }); drum.scale.set(0.085, 0.07, 0.085); d.add(drum);
-      for (const y of [-1, 1]) { const rim = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.012, 4, 14), basic(C.gold)); rim.rotation.x = Math.PI / 2; rim.position.y = y * 0.036; d.add(rim); }
-      const face = new THREE.Mesh(new THREE.CircleGeometry(0.075, 14), basic(0xfff1c9)); face.rotation.x = -Math.PI / 2; face.position.y = 0.037; d.add(face);
+    const drumGeo = new THREE.CylinderGeometry(1, 1, 1, 18);
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2 + Math.PI / 2, d = new THREE.Group(); d.position.set(Math.cos(a) * 0.8, Math.sin(a) * 0.8, 0); d.rotation.x = Math.PI / 2; halo.add(d);
+      const drum = part(drumGeo, 0xd9534f, { ow: 1.1 }); drum.scale.set(0.12, 0.09, 0.12); d.add(drum);
+      for (const y of [-1, 1]) { const rim = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.016, 4, 18), basic(C.gold)); rim.rotation.x = Math.PI / 2; rim.position.y = y * 0.046; d.add(rim); }
+      const face = new THREE.Mesh(new THREE.CircleGeometry(0.105, 18), basic(0xfff1c9)); face.rotation.x = -Math.PI / 2; face.position.y = 0.047; d.add(face);
     }
-    for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.4; zigOn(K, fx, inner, [V(Math.cos(a) * 0.3, Math.sin(a) * 0.3, 0), V(Math.cos(a + 0.2) * 0.55, Math.sin(a + 0.2) * 0.55, 0), V(Math.cos(a - 0.1) * 0.72, Math.sin(a - 0.1) * 0.72, 0), V(Math.cos(a + 0.1) * 0.94, Math.sin(a + 0.1) * 0.94, 0)], 0.01, { rate: 4, duty: 0.3, ph: i * 3 }); }
     for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.3, r = 0.8 + (i % 3) * 0.1; mote(K, fx, g, { x: Math.cos(a) * r, y: 0.4 + (i % 3) * 0.15, z: Math.sin(a) * r * 0.7, rise: 1.3, size: 0.03, sp: 0.22 + (i % 3) * 0.05, drift: 0.06, color: i % 2 ? C.glow : C.bolt }); }
     const update = animate(fx, (now, dt, s, Hh) => {
       halo.rotation.z = now * 0.22; inner.rotation.z = -now * 0.5;

@@ -25,7 +25,7 @@
     for (const s of [-1, 1]) {
       const e = new THREE.Group(); e.position.set(pos[0] * s, pos[1], pos[2]); e.rotation.y = 0.32 * s;
       const ball = new THREE.Mesh(new THREE.SphereGeometry(0.075 * size, 14, 10), basic(INK)); ball.scale.set(1, 1.18, 0.55); e.add(ball);
-      const iris = new THREE.Mesh(new THREE.CircleGeometry(0.05 * size, 14), basic(0x6b3a12)); iris.scale.set(1, 1.18, 1); iris.position.set(0, -0.022 * size, 0.0405 * size); e.add(iris);
+      const iris = new THREE.Mesh(K.vgrad(new THREE.CircleGeometry(0.05 * size, 20), 0xffd35a, 0xe08a10, -0.05 * size, 0.03 * size), basic(0xffffff, { vertexColors: true })); iris.scale.set(1, 1.18, 1); iris.position.set(0, -0.022 * size, 0.0405 * size); e.add(iris);
       const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.036 * size, 12), basic(INK)); pupil.scale.set(1, 1.18, 1); pupil.position.set(0, -0.012 * size, 0.0415 * size); e.add(pupil);
       const hl = new THREE.Mesh(new THREE.SphereGeometry(0.025 * size, 8, 6), basic(0xffffff)); hl.position.set(0.022 * size, 0.035 * size, 0.04 * size); e.add(hl);
       const hl2 = new THREE.Mesh(new THREE.SphereGeometry(0.014 * size, 6, 4), basic(C.glow)); hl2.position.set(-0.02 * size, -0.032 * size, 0.04 * size); e.add(hl2);
@@ -153,7 +153,7 @@
     const fx = { whisk: [], sparks: [], arcs: [], flames: [], bolts: [] };
     const SC = V(0, 0.14, 0), SR = V(0.432, 0.376, 0.384);
     const onSkull = (x, y, z) => onEll(K, SC, SR, x, y, z);
-    const skull = part(vgrad(new THREE.SphereGeometry(0.4, 22, 16), shade(bc, 0.93), mix(bc, 0xffffff, 0.3), -0.35, 0.4), 0xffffff, { part: 'head', mat: { vertexColors: true } });
+    const skull = part(vgrad(new THREE.SphereGeometry(0.4, 36, 26), shade(bc, 0.93), mix(bc, 0xffffff, 0.3), -0.35, 0.4), 0xffffff, { part: 'head', mat: { vertexColors: true } });
     skull.scale.set(1.08, 0.94, 0.96); skull.position.copy(SC); head.add(skull);
     /* small rounded muzzle with two nostril dots and a tiny smile */
     const sd = baby ? 0.2 : 0.27;
@@ -211,7 +211,8 @@
     /* two whiskers (they are the "wings": a pivot the page swings, with an inner group the update sways):
        short sparking curls on the hatchling, long flowing ones later */
     const wPts = baby ? [[0, 0, 0], [0.09, -0.01, 0.02], [0.17, -0.02, -0.01], [0.21, 0.03, -0.05], [0.18, 0.07, -0.05], [0.15, 0.05, -0.02]]
-      : [[0, 0, 0], [0.16, -0.05, 0.04], [0.34, -0.09, -0.03], [0.5, -0.04, -0.16], [0.62, 0.05, -0.32], [0.7, 0.08, -0.5], [0.74, 0.03, -0.64], [0.7, -0.02, -0.68]].map(([x, y, z]) => asc ? [x * 1.1, y, z * 1.1] : [x, y, z]);
+      /* shorter whiskers (0.6x) that roll into a curl at the end instead of trailing off the picture */
+      : [[0, 0, 0], [0.1, -0.03, 0.02], [0.2, -0.055, -0.02], [0.29, -0.04, -0.09], [0.35, 0.01, -0.16], [0.35, 0.07, -0.21], [0.3, 0.09, -0.21], [0.27, 0.06, -0.17], [0.29, 0.03, -0.15]].map(([x, y, z]) => asc ? [x * 1.1, y, z * 1.1] : [x, y, z]);
     const wings = [];
     const w0 = new THREE.Color(baby ? C.goldLt : C.gold), w1 = new THREE.Color(baby ? C.cream : asc ? C.bolt : C.crimson);
     const wFn = (t, n, c, i, out) => out.copy(w0).lerp(w1, smooth(0.2, 1, t));
@@ -220,7 +221,7 @@
       const wp = new THREE.Group(); wp.position.set(0.19 * s, -0.03, 0.3 + sd * 0.45); wp.userData.s = s; head.add(wp); wings.push(wp);
       const wg = new THREE.Group(); wp.add(wg);
       const pts = wPts.map(([x, y, z]) => V(x * s, y, z));
-      wg.add(tube(K, pts, baby ? 0.018 : 0.024, t => 1 - 0.55 * t, 0xffffff, 'wing', { seg: baby ? 12 : 20, rad: 5, colorFn: wFn, mat: wm, ow: 0.012 }));
+      wg.add(tube(K, pts, baby ? 0.02 : 0.026, t => 1 - 0.3 * t, 0xffffff, 'wing', { seg: baby ? 12 : 24, rad: 6, colorFn: wFn, mat: wm, ow: 0.012 }));
       fx.whisk.push(wg);
       if (baby) {   /* the hatchling's whisker curls crackle */
         const tip = pts[pts.length - 1];
@@ -232,12 +233,13 @@
 
     /* mane = crest: a few swept-back tufts whose tips roll into 祥云 curls (fire once it ascends) */
     const crest = new THREE.Group(); crest.position.set(0, 0.3, -0.24); head.add(crest);
-    const maneCols = baby ? [C.softRed, C.softRed, C.goldLt] : asc ? [C.crimson, C.ember, C.flame] : [C.crimson, C.crimson, C.ember];
-    const angs = baby ? [-0.6, 0, 0.6] : [-1.5, -1, -0.5, 0, 0.5, 1, 1.5];
+    /* hatchling: two golden fin-ears sweeping out behind the cheeks; later: a fire mane (kept short so it frames the face) */
+    const maneCols = baby ? [C.goldDk, C.gold, C.goldLt] : asc ? [C.crimson, C.ember, C.flame] : [C.crimson, C.crimson, C.ember];
+    const angs = baby ? [-1.1, 1.1] : [-1.5, -1, -0.5, 0, 0.5, 1, 1.5];
     angs.forEach(a => {
-      const p = baby ? onSkull(Math.sin(a) * 0.8, 0.7, -0.85) : onSkull(Math.sin(a), Math.cos(a) * 0.9 + 0.05, -0.45);
-      const d = baby ? V(Math.sin(a) * 0.7, 0.35, -1) : V(Math.sin(a) * 1.2, Math.cos(a) * 0.95 + 0.1, -0.75);
-      const L = baby ? 0.26 : (asc ? 0.5 : 0.44) * (1 - Math.abs(a) * 0.12), r = L * (baby ? 0.26 : 0.3);
+      const p = baby ? onSkull(Math.sin(a) * 1.0, 0.25, -0.5) : onSkull(Math.sin(a), Math.cos(a) * 0.9 + 0.05, -0.45);
+      const d = baby ? V(Math.sin(a) * 1.0, 0.45, -0.7) : V(Math.sin(a) * 1.2, Math.cos(a) * 0.95 + 0.1, -0.75);
+      const L = baby ? 0.24 : (asc ? 0.5 : 0.44) * 0.8 * (1 - Math.abs(a) * 0.12), r = L * (baby ? 0.34 : 0.3);
       const f = flame(K, L, r, 'head', { cols: maneCols, gi: asc ? 0.35 : 0.05, curl: baby ? 2.6 : 1.7, segs: 8 });
       /* roll every tip backward and outward, away from the face */
       aimPivot(K, f, p.sub(crest.position), d, L, 0.22); if (!baby) f.rotateY(Math.PI - a * 0.6); crest.add(f); if (asc) fx.flames.push(f);
@@ -308,8 +310,25 @@
     fins(tm.userData.curve, Lt, t => f + t * (1 - f), 'tail', tail);
     const tc = tm.userData.curve;
     const tuft = tuftOn(K, tail, tc.getPointAt(0.985), tc.getTangentAt(1).add(V(0, 0.35, 0)), o.tuft, o.tuftCols, 'tail', o.gi || 0.05, o.flames);
-    return { tail, tuft };
+    return { tail, tuft, curve: bm.userData.curve, R: u => o.R(u * f) };
   }
+  /* a short dragon leg off the body curve at t: a chubby limb, a round paw and three ivory claw balls */
+  function legOn(K, body, curve, R, t, s, o) {
+    const { THREE, part, V } = K, p = curve.getPointAt(t), tan = curve.getTangentAt(t), up = V(0, 1, 0);
+    const side = new THREE.Vector3().crossVectors(tan, up); if (side.lengthSq() < 1e-4) side.set(1, 0, 0); side.normalize().multiplyScalar(s);
+    const fwd = V(tan.x, 0, tan.z); if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, 1); fwd.normalize();
+    const r = R(t), at = p.clone().addScaledVector(side, r * 0.7).add(V(0, -r * 0.35, 0));
+    const dir = side.clone().multiplyScalar(0.55).add(V(0, -1, 0)).addScaledVector(fwd, o.reach || 0.35).normalize(), L = o.L, lr = o.r;
+    const g = new THREE.Group(); g.position.copy(at); body.add(g);
+    const limb = part(new THREE.SphereGeometry(1, 16, 12), C.gold, { part: 'belly', ow: 1.1, mat: o.mat }); limb.scale.set(lr, L * 0.55, lr); limb.position.copy(dir).multiplyScalar(L * 0.4); limb.quaternion.setFromUnitVectors(up, dir); g.add(limb);
+    const pawAt = dir.clone().multiplyScalar(L * 0.9), paw = part(new THREE.SphereGeometry(1, 14, 10), C.goldLt, { part: 'belly', ow: 1.12, mat: o.mat }); paw.scale.set(lr * 1.25, lr * 0.85, lr * 1.3); paw.position.copy(pawAt); g.add(paw);
+    for (let i = -1; i <= 1; i++) {
+      const c = part(new THREE.SphereGeometry(1, 8, 6), C.claw, { part: 'belly', ow: 1.2 }); c.scale.setScalar(lr * 0.36);
+      c.position.copy(pawAt).addScaledVector(fwd, lr * 1.15).addScaledVector(side, i * lr * 0.62 / Math.max(1e-3, side.length())).add(V(0, -lr * 0.35, 0)); g.add(c);
+    }
+    return { g, paw: g.position.clone().add(pawAt), fwd };
+  }
+  const fatMid = R => u => R(u) * (1 + 0.2 * Math.exp(-Math.pow((u - 0.38) / 0.2, 2)));
   /* 祥云 puff cluster (decoration only, never tapped) */
   function cloudOn(K, parent, at, k, flip) {
     const { THREE, part, vgrad } = K, c = new THREE.Group(); c.position.copy(at); c.scale.setScalar(k); parent.add(c);
@@ -349,15 +368,17 @@
   function buildAdult(K) {
     const { THREE, V } = K;
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-    const H = headOn(K, body, 'adult', [0, 1.08, 0.17], 0.82);
+    const H = headOn(K, body, 'adult', [0, 1.12, 0.19], 1.02);
     const S = serpentOn(K, body, {
       pts: [V(0, 1.1, 0.1), V(0.03, 0.82, 0.14), V(0.3, 0.5, 0.1), V(0.8, 0.5, -0.18), V(0.62, 0.36, -0.52), V(0.1, 0.28, -0.5), V(-0.46, 0.42, -0.4), V(-0.86, 0.26, -0.12), V(-1.06, 0.46, 0.16)],
-      split: 5, R: radius(0.2, 0, 1.1), bc: C.gold, finGap: 0.13, fin: 0.3, finCols: [C.crimson, C.ember],
+      split: 5, R: fatMid(radius(0.2, 0, 1.1)), bc: C.gold, finGap: 0.26, fin: 0.3, finCols: [C.crimson, C.flame],
       tuft: [0.2, 0.28, 0.2], tuftCols: [C.crimson, C.crimson, C.ember]
     });
+    /* four short legs, three claws each */
+    [[0.2, 1], [0.2, -1], [0.62, 1], [0.62, -1]].forEach(([t, s]) => legOn(K, body, S.curve, S.R, t, s, { L: 0.26, r: 0.075 }));
     /* the two low coils rest on 祥云 */
-    cloudOn(K, g, V(0.24, 0.085, -0.52), 0.85, false);
-    cloudOn(K, g, V(-0.82, 0.085, -0.12), 0.8, true);
+    K.fx(cloudOn(K, g, V(0.24, 0.085, -0.52), 0.85, false));
+    K.fx(cloudOn(K, g, V(-0.82, 0.085, -0.12), 0.8, true));
     const hand = new THREE.Object3D(); hand.position.set(0.28, 0.62, 0.3); hand.rotation.set(0.2, 0, -0.55); body.add(hand);
     const update = (now, dt, st) => {
       const awake = !(st && st.sleep), t = now * (awake ? 1 : 0.4);
@@ -372,16 +393,18 @@
   /* ---------- 化形: flying higher through 祥云 in a long wave, glowing antlers, fire mane and crest, pearl before its mouth ---------- */
   function buildAscend(K) {
     const { THREE, basic, V, noRay } = K;
-    const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+    const g = new THREE.Group(), body = new THREE.Group(); g.add(body); g.scale.setScalar(1.07);
     const flames = [];
-    const H = headOn(K, body, 'ascend', [0, 1.22, 0.17], 0.8);
+    const H = headOn(K, body, 'ascend', [0, 1.26, 0.19], 1.0);
     H.fx.flames.forEach(f => flames.push(f));
     const S = serpentOn(K, body, {
       pts: [V(0, 1.24, 0.1), V(0.04, 0.94, 0.15), V(0.3, 0.62, 0.12), V(0.82, 0.7, -0.16), V(0.62, 0.48, -0.5), V(0.1, 0.34, -0.48), V(-0.44, 0.56, -0.42), V(-0.9, 0.4, -0.16), V(-1.12, 0.62, 0.08), V(-1.1, 0.92, 0.2), V(-0.92, 1.12, 0.18)],
-      split: 5, R: radius(0.21, 0, 1.1), bc: C.gold, finGap: 0.125, fin: 0.32, finCols: [C.crimson, C.flame],
+      split: 5, R: fatMid(radius(0.21, 0, 1.1)), bc: C.gold, finGap: 0.25, fin: 0.32, finCols: [C.crimson, C.flame],
       finMat: { emissive: new THREE.Color(C.ember), emissiveIntensity: 0.3 }, mat: { emissive: new THREE.Color(C.flame), emissiveIntensity: 0.08 },
       tuft: [0.26, 0.36, 0.26], tuftCols: null, gi: 0.35, flames
     });
+    const legMat = { emissive: new THREE.Color(C.flame), emissiveIntensity: 0.08 };
+    const legs = [[0.2, 1], [0.2, -1], [0.62, 1], [0.62, -1]].map(([t, s]) => legOn(K, body, S.curve, S.R, t, s, { L: 0.27, r: 0.078, mat: legMat, reach: t < 0.4 ? 0.9 : 0.35 }));
 
     /* ---- aura: a subtle rune wheel, two lightning arcs, four motes, the pearl, and three 祥云 it swims through ---- */
     const aura = new THREE.Group(); g.add(aura);
@@ -394,20 +417,8 @@
       }
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); return geo;
     };
-    const rune = new THREE.Group(); rune.position.set(0, 1.0, -0.82); aura.add(rune);
-    const wheel = new THREE.Group(); rune.add(wheel);
-    wheel.add(new THREE.Mesh(new THREE.RingGeometry(0.99, 1.04, 64), fxMat(C.bolt, 0.6)));
-    wheel.add(new THREE.Mesh(new THREE.RingGeometry(0.755, 0.77, 48), fxMat(C.flame, 0.5)));
-    const bars = [];
-    [[1, 1, 1], [1, 1, 0], [1, 0, 1], [1, 0, 0], [0, 1, 1], [0, 1, 0], [0, 0, 1], [0, 0, 0]].forEach((bits, k) => {   /* 先天八卦 */
-      const a = Math.PI / 2 - k * Math.PI / 4, tx = -Math.sin(a), ty = Math.cos(a);
-      bits.forEach((b, l) => {
-        const rr = 0.82 + l * 0.05, cx = Math.cos(a) * rr, cy = Math.sin(a) * rr;
-        if (b) bars.push([cx, cy, 0.16, 0.024, a + Math.PI / 2]);
-        else for (const sg of [-1, 1]) bars.push([cx + tx * 0.05 * sg, cy + ty * 0.05 * sg, 0.062, 0.024, a + Math.PI / 2]);
-      });
-    });
-    wheel.add(new THREE.Mesh(quadsGeo(bars), fxMat(C.flame, 0.6)));
+    /* (the bagua wheel is gone: it crowded the body) */
+    const wheel = new THREE.Group(); aura.add(wheel);
     let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
     const orbit = new THREE.Group(); aura.add(orbit);
     const arcs = [];
@@ -425,13 +436,16 @@
     }
     const motes = [];
     for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.04), basic(i % 2 ? C.spark : C.glow)); orbit.add(m); motes.push(m); }
-    const pearl = new THREE.Group(); pearl.position.set(0.38, 0.9, 0.8); aura.add(pearl);
+    /* the pearl is held between the front claws */
+    const fp = legs[0].paw.z > legs[1].paw.z ? legs[0].paw : legs[1].paw, pAt = fp.clone().add(V(0, 0.1, 0.1));
+    const pearl = new THREE.Group(); pearl.position.copy(pAt); aura.add(pearl);
     pearl.add(K.part(new THREE.SphereGeometry(0.105, 14, 10), C.pearl, { ow: 1.1, mat: { emissive: new THREE.Color(C.glow), emissiveIntensity: 0.45 } }));
     const pGlow = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 8), fxMat(C.glow, 0.35)); pearl.add(pGlow);
     const pSpin = new THREE.Group(); pearl.add(pSpin);
     for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2, f = new THREE.Mesh(new THREE.OctahedronGeometry(0.045), fxMat(i % 2 ? C.ember : C.flame, 0.85)); f.scale.set(0.5, 1.7, 0.5); f.position.set(Math.cos(a) * 0.16, Math.sin(a) * 0.16, 0); f.rotation.z = a - Math.PI / 2; pSpin.add(f); }
-    aura.traverse(o => { o.raycast = noRay; });
+    K.fx(aura);
     const clouds = [cloudOn(K, g, V(0.7, 0.42, 0.12), 0.9, false), cloudOn(K, g, V(-0.66, 0.3, -0.02), 1, true), cloudOn(K, g, V(0.05, 0.12, -0.62), 0.85, false)];
+    clouds.forEach(K.fx);
     clouds.forEach(c => { c.userData.y = c.position.y; });
     const hand = new THREE.Object3D(); hand.position.set(0.28, 0.76, 0.3); hand.rotation.set(0.2, 0, -0.55); body.add(hand);
 
@@ -441,7 +455,7 @@
       orbit.rotation.y = t * 0.8;
       arcs.forEach((vs, i) => { const on = awake && flick(t, i, 6, 0.55), v = Math.floor(t * 16 + i * 5) % 2; vs.forEach((vg, j) => { vg.visible = on && j === v; }); });
       motes.forEach((m, i) => { const a = i / motes.length * Math.PI * 2 + Math.PI / 4; m.position.set(Math.sin(a) * 1.05, 0.7 + (i % 2) * 0.5 + Math.sin(t * 2 + i) * 0.08, Math.cos(a) * 1.05); m.rotation.y = t * 3 + i; });
-      pearl.position.y = 0.9 + Math.sin(t * 1.8) * 0.05; pearl.position.x = 0.38 + Math.sin(t * 0.9) * 0.04;
+      pearl.position.y = pAt.y + Math.sin(t * 1.8) * 0.02;
       pSpin.rotation.z = t * 3; pGlow.scale.setScalar(1 + 0.15 * Math.sin(t * 5));
       clouds.forEach((c, i) => { c.position.y = c.userData.y + Math.sin(t * 0.9 + i * 2.1) * 0.03; });
       flicker(flames, t);

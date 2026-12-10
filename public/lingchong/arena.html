@@ -9,7 +9,7 @@
 <body>
 <canvas id="c"></canvas>
 <script src="three.min.js"></script>
-<script src="kit.js?v=20261210h"></script>
+<script src="kit.js?v=20261210i"></script>
 <script>
 /* 斗法回放 (docs/PET_BATTLE.md): two pets on a stone ring, facing each other. app/pet-battle.tsx fights the battle again
    from its seed and sends each step here by postMessage ('arena:step'); this page only acts it out. Health bars and
@@ -21,7 +21,7 @@ const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e
 if (!kinds.every(k => /^[a-z]+$/.test(k)) || !stages.every(s => ['baby', 'adult', 'ascend'].includes(s))) { toParent({ type: 'arena:error' }); return; }
 let left = 0;
 [...new Set(kinds)].forEach(k => {
-  left++; const s = document.createElement('script'); s.src = 'pets/' + k + '.js?v=20261210h';
+  left++; const s = document.createElement('script'); s.src = 'pets/' + k + '.js?v=20261210i';
   s.onload = () => { if (--left === 0) start(); }; s.onerror = () => toParent({ type: 'arena:error' }); document.head.appendChild(s);
 });
 
@@ -46,7 +46,7 @@ function start() {
   const P = [0, 1].map(i => {
     const B = defs[i].build(K, stages[i]), root = new THREE.Group(), turn = new THREE.Group(); turn.add(B.g); root.add(turn); scene.add(root);
     B.g.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(B.g), h = box.getSize(new THREE.Vector3()).y || 1, k = 1.5 / Math.max(1.1, h);
+    const box = K.bounds(B.g), h = box.getSize(new THREE.Vector3()).y || 1, k = 1.5 / Math.max(1.1, h);
     root.scale.setScalar(k);
     const x = i === 0 ? -1.45 : 1.45, face = i === 0 ? Math.PI / 2 - 0.45 : -Math.PI / 2 + 0.45;
     root.position.set(x, 0, 0); turn.rotation.y = face;

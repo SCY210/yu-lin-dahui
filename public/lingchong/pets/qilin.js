@@ -4,7 +4,7 @@
   const LP = window.LingPets = window.LingPets || {};
   /* main jade (with a pale mint face tint), cream, gold accent; the spirit glow is a pale gold so it reads against the jade */
   const C = {
-    jade: 0x4cb88a, jadeD: 0x2f8d66, mint: 0xa6e3c4, cream: 0xfff3dc, gold: 0xf0c04e, goldD: 0xc8922e, goldL: 0xffe7a3,
+    jade: 0x4cb88a, jadeD: 0x26795a, mint: 0xa6e3c4, cream: 0xfff3dc, gold: 0xf0c04e, goldD: 0xc8922e, goldL: 0xffe7a3,
     nose: 0x24503f, mouth: 0x9a3b3b, earIn: 0xffd9c6, iris: 0x1f6e52, glow: 0xffeaa6, f0: 0xffffff, f1: 0xffe38a, f2: 0xeea42a, flameE: 0xffb43a, gem: 0x5ff0b0, cloud2: 0xf3ead2
   };
 
@@ -38,15 +38,37 @@
       hoof: vgrad(new THREE.CylinderGeometry(1, 1.12, 1, 12), C.goldD, C.gold, -0.5, 0.5)
     };
     /* skull: jade, fading to pale mint on the lower face */
-    fx.skull = paint(K, new THREE.SphereGeometry(1, 22, 16), [C.jade, C.mint], (i, p) => (-p.getY(i) * 1.1 + p.getZ(i) * 0.4 - 0.25) / 0.35);
-    /* torso / neck: jade with a cream underside and chest */
-    fx.torso = paint(K, new THREE.SphereGeometry(1, 18, 12), [C.jade, C.cream], (i, p) => (-p.getY(i) * 0.95 + p.getZ(i) * 0.3 - 0.42) / 0.18);
-    fx.limb = new THREE.SphereGeometry(1, 10, 8); fx.shin = new THREE.SphereGeometry(1, 8, 6);
+    fx.skull = paint(K, new THREE.SphereGeometry(1, 44, 34), [C.jade, C.mint], (i, p) => (-p.getY(i) * 1.1 + p.getZ(i) * 0.4 - 0.25) / 0.35);
+    /* torso / neck: jade with a broad cream underside and chest */
+    fx.torso = paint(K, new THREE.SphereGeometry(1, 40, 30), [C.jade, C.cream], (i, p) => (-p.getY(i) * 0.95 + p.getZ(i) * 0.3 - 0.22) / 0.08);
+    fx.limb = new THREE.SphereGeometry(1, 14, 10);
+    /* shin: its local +y points at the hoof, so the darker jade stocking covers the lowest part of the leg */
+    fx.shin = vgrad(new THREE.SphereGeometry(1, 12, 10), C.jade, C.jadeD, -0.34, -0.22);
+    fx.iris = vgrad(capGeo(K, 22), C.iris, 0x5fd0a4, 0.1, -0.9);
     return fx;
+  }
+  /* a flame tongue (teardrop lathe, base at the origin, tip at +y): white core at the base -> gold -> orange at the tip */
+  function flameGeo(K) {
+    const { THREE } = K, pts = [];
+    for (let i = 0; i <= 9; i++) { const t = i / 9; pts.push(new THREE.Vector2(Math.max(1e-4, Math.pow(Math.sin(Math.PI * Math.pow(t, 0.62)), 0.85)), t)); }
+    const geo = new THREE.LatheGeometry(pts, 12), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + 0.14 * Math.pow(p.getY(i), 2.2));
+    geo.computeVertexNormals();
+    return paint(K, geo, [C.f0, C.f1, C.gold, C.f2], (i, pos) => Math.pow(pos.getY(i), 0.85));
+  }
+  /* one flame tongue aimed along dir; the list keeps it for the flicker */
+  function flameOn(K, fx, parent, at, dir, R, H, o) {
+    const { THREE, V } = K;
+    if (!fx.flameG) fx.flameG = flameGeo(K);
+    const holder = new THREE.Group(); holder.position.copy(at); holder.quaternion.setFromUnitVectors(V(0, 1, 0), dir.clone().normalize()); if (o.roll) holder.rotateY(o.roll); parent.add(holder);
+    const m = K.part(fx.flameG, 0xffffff, { part: o.part, ow: 1.1, mat: { vertexColors: true, emissive: new THREE.Color(C.flameE), emissiveIntensity: 0.3 } });
+    m.scale.set(R, H, R * 0.8); holder.add(m); fx.mats.push({ mat: m.material, base: 0.3 });
+    (fx.tongues = fx.tongues || []).push({ m, R, H, ph: fx.tongues.length * 1.37 });
+    return holder;
   }
   function mote(K, fx, parent, o) {
     const m = new K.THREE.Mesh(fx.mote, K.basic(o.color || C.glow, { transparent: true, opacity: 0, depthWrite: false }));
-    m.scale.setScalar(o.size); m.position.set(o.x, o.y, o.z); parent.add(m);
+    m.scale.setScalar(o.size); m.position.set(o.x, o.y, o.z); m.userData.fx = true; parent.add(m);
     fx.motes.push(Object.assign({ m, ph: fx.motes.length * 0.379 + 0.1, drift: 0.04, sp: 0.4 }, o));
   }
   /* tube along a curve whose radius follows prof(t), coloured along its length, with a slightly fatter back-face tube as its ink outline */
@@ -74,7 +96,7 @@
     pts.push(P(-L * 0.15, 0), P(L * 0.4, 0));
     const turns = o.turns || 1.6;
     for (let i = 0; i <= 7; i++) { const f = i / 7 * turns * Math.PI, k = 1 - 0.5 * f / (2 * Math.PI); pts.push(P(L + rc * k * Math.sin(f), rc - rc * k * Math.cos(f))); }
-    const r0 = o.r, prof = t => r0 * (t < 0.3 ? 1 : 1 - 0.65 * (t - 0.3) / 0.7);
+    const r0 = o.r, prof = o.prof || (t => r0 * (t < 0.3 ? 1 : 1 - 0.65 * (t - 0.3) / 0.7));
     const tb = tube(K, fx, pts, prof, o.stops || [C.cream, C.cream, C.goldL], { part: o.part || 'wing', segs: o.segs || 16, rad: 6, mat: o.mat, ow: 0.012 });
     parent.add(tb.m); return tb.m;
   }
@@ -89,8 +111,9 @@
   /* a jade scale plate edged in gold, lying on a body surface, its point downward */
   function scaleOn(K, fx, parent, E, yaw, pitch, k, o) {
     const { THREE, part } = K, grp = new THREE.Group(); grp.position.copy(ellAt(K, E, yaw, pitch, o.d || 0.99)); ellFace(grp, E, yaw, pitch); grp.rotateZ(Math.PI + (o.tilt || 0)); parent.add(grp);
+    /* gold outline only: the plate inside is the body's own jade */
     const rim = part(fx.scale, C.gold, { part: 'belly', ow: 1.1, mat: o.rimMat }); rim.scale.set(0.085 * k, 0.11 * k, 0.025 * k); grp.add(rim);
-    const plate = part(fx.scale, C.jadeD, { part: 'belly', outline: false, mat: o.mat }); plate.scale.set(0.062 * k, 0.082 * k, 0.026 * k); plate.position.set(0, 0.012 * k, 0.008 * k); grp.add(plate);
+    const plate = part(fx.scale, C.jade, { part: 'belly', outline: false, mat: o.mat }); plate.scale.set(0.066 * k, 0.088 * k, 0.026 * k); plate.position.set(0, 0.008 * k, 0.008 * k); grp.add(plate);
   }
 
   /* a row of small gold-edged plates along the spine */
@@ -114,7 +137,7 @@
       const e = new THREE.Group(); e.position.copy(ellAt(K, E, 0.4 * s, -0.04, 1.004)); faceOut(e, 0.4 * s * 0.85, -0.04); head.add(e); eyes.push(e);
       const dec = (geo, c, a, b, zz, x, y) => { const m = new THREE.Mesh(geo, basic(c)); m.scale.set(a, b, Math.max(a, b) * Math.max(a, b) / (2 * R)); m.position.set(x || 0, y || 0, zz); e.add(m); };
       dec(fx.disc, INK, 0.08 * z, 0.094 * z, 0);
-      dec(fx.disc, C.iris, 0.066 * z, 0.08 * z, 0.003);
+      { const m = new THREE.Mesh(fx.iris, basic(0xffffff, { vertexColors: true })); m.scale.set(0.066 * z, 0.08 * z, 0.08 * z * 0.08 * z / (2 * R)); m.position.z = 0.003; e.add(m); }
       dec(fx.disc, INK, 0.05 * z, 0.062 * z, 0.006, 0, 0.006 * z);
       dec(fx.dot, 0xffffff, 0.026 * z, 0.028 * z, 0.009, 0.022 * z, 0.03 * z);
       dec(fx.dot, o.glint || C.goldL, 0.014 * z, 0.014 * z, 0.009, -0.022 * z, -0.034 * z);
@@ -157,22 +180,23 @@
   function antler(K, fx, parent, s, k, o) {
     const { V, part } = K, P = (x, y, z) => V(s * x * k, y * k, z * k), mat = o.mat;
     const end = P(0.32, 0.52, -0.3);
-    const beam = tube(K, fx, [P(0.1, -0.06, 0.04), P(0.13, 0.1, 0), P(0.2, 0.26, -0.08), P(0.27, 0.4, -0.18), end], t => (0.055 - 0.022 * t) * k, [C.goldD, C.gold, C.goldL], { part: 'head', segs: 12, rad: 7, mat, ow: 0.016 });
+    const tk = o.tk || 1;
+    const beam = tube(K, fx, [P(0.1, -0.06, 0.04), P(0.13, 0.1, 0), P(0.2, 0.26, -0.08), P(0.27, 0.4, -0.18), end], t => (0.055 - 0.022 * t) * k * tk, [C.goldD, C.gold, C.goldL], { part: 'head', segs: 12, rad: 7, mat, ow: 0.016 });
     parent.add(beam.m);
     const tips = [end];
     for (const [t, d] of o.tines) {
       const a = beam.curve.getPointAt(t), b = a.clone().add(P(d[0], d[1], d[2])), mid = a.clone().lerp(b, 0.5).add(P(d[0] * 0.15, 0.02, 0));
-      parent.add(tube(K, fx, [a, mid, b], u => (0.038 - 0.01 * u) * k, [C.gold, C.goldL], { part: 'head', segs: 5, rad: 6, mat, ow: 0.015 }).m);
+      parent.add(tube(K, fx, [a, mid, b], u => (0.038 - 0.01 * u) * k * (o.fk || 1), [C.gold, C.goldL], { part: 'head', segs: 5, rad: 6, mat, ow: 0.015 }).m);
       tips.push(b);
     }
-    for (const t of tips) { const r = part(fx.tip, C.goldL, { part: 'head', ow: 1.18, mat }); r.scale.setScalar(0.03 * k); r.position.copy(t); parent.add(r); }
+    for (const t of tips) { const r = part(fx.tip, C.goldL, { part: 'head', ow: 1.18, mat }); r.scale.setScalar(0.03 * k * (o.fk || 1)); r.position.copy(t); parent.add(r); }
   }
   /* deer leg from shoulder S through knee Kn to hoof Hf: thigh, slim shin, cream fetlock tuft, gold hoof. Returns the hoof group. */
   function legOn(K, fx, body, S, Kn, Hf, o) {
     o = o || {};
     const { THREE, part, V, basic, INK } = K, up = V(0, 1, 0), mat = o.mat;
     [[S, Kn, o.tr || 0.12, fx.limb], [Kn, Hf, o.sr || 0.07, fx.shin]].forEach(([a, b, r, geo]) => {
-      const d = b.clone().sub(a), L = d.length(), m = part(geo, o.color || C.jade, { part: 'belly', mat, ow: 1.1 });
+      const shin = geo === fx.shin, d = b.clone().sub(a), L = d.length(), m = part(geo, shin ? 0xffffff : o.color || C.jade, { part: 'belly', mat: shin ? Object.assign({ vertexColors: true }, mat || {}) : mat, ow: 1.1 });
       m.scale.set(r, L * 0.5 + r * 0.6, r * 1.05); m.position.copy(a).lerp(b, 0.5); m.quaternion.setFromUnitVectors(up, d.normalize()); body.add(m);
     });
     const foot = new THREE.Group(); foot.position.copy(Hf); foot.quaternion.setFromUnitVectors(V(0, -1, 0), Hf.clone().sub(Kn).normalize()); body.add(foot);
@@ -257,8 +281,9 @@
     const neck = part(fx.torso, 0xffffff, { part: 'belly', mat: { vertexColors: true } }); neck.scale.set(0.2, 0.3, 0.21); neck.position.set(0, 0.95, 0.27); neck.rotation.x = 0.55; body.add(neck);
     /* gold-rimmed scale plates: one row along each flank and a ridge down the spine */
     for (const s of [-1, 1]) {
-      /* one row of small scales running front to back along the flank, following the body curve */
-      [0.85, 1.21, 1.57, 1.93, 2.29].forEach((yaw, i) => scaleOn(K, fx, frame, E, yaw * s, 0.3 - 0.03 * Math.abs(i - 2), 0.85 - 0.06 * Math.abs(i - 2), { d: 0.995 }));
+      /* two staggered rows of small gold-outlined scales along the flank */
+      [1.0, 1.35, 1.7, 2.05].forEach((yaw, i) => scaleOn(K, fx, frame, E, yaw * s, 0.42, 0.62, { d: 0.995 }));
+      [1.18, 1.53, 1.88].forEach((yaw, i) => scaleOn(K, fx, frame, E, yaw * s, 0.16, 0.62, { d: 0.995 }));
     }
     ridgeOn(K, fx, frame, E, {});
     let handFoot = null;
@@ -267,11 +292,13 @@
       if (i === 0) handFoot = f;
     });
     const H = headOn(K, fx, body, { pos: V(0, 1.12, 0.38), r: 0.44, cy: 0.18, eye: 1.2, blushR: 0.07, muz: 0.14, muzL: 1.25, earPitch: 0.22, earUp: 0.05, earL: 0.28, earW: 0.11, topY: 1.15 });
-    for (const s of [-1, 1]) antler(K, fx, H.crest, s, 1, { tines: [[0.4, [-0.05, 0.15, 0.08]], [0.7, [0.1, 0.1, 0.02]]] });
+    /* antlers 15% shorter, with short thick forks */
+    for (const s of [-1, 1]) antler(K, fx, H.crest, s, 0.85, { tk: 1.15, fk: 1.3, tines: [[0.4, [-0.04, 0.1, 0.06]], [0.7, [0.07, 0.07, 0.02]]] });
     const mark = new THREE.Mesh(fx.mote, basic(C.gold)); mark.scale.set(0.035, 0.06, 0.015); mark.position.copy(ellAt(K, H.E, 0, 0.5, 1.0)); faceOut(mark, 0, 0.5); H.head.add(mark);
-    /* cloud-curl mane behind the head and two more down the neck */
-    maneOn(K, fx, H, [V(0, 0.5, 0.02), V(0, 0.6, -0.2), V(0, 0.48, -0.42), V(0, 0.2, -0.54), V(0, -0.1, -0.6), V(0, -0.3, -0.7), V(0, -0.26, -0.86), V(0, -0.1, -0.88)],
-      { prof: t => 0.03 + 0.13 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.2)), 0.7), lobes: 5 });
+    /* mane: a row of small cream cloud curls running down the back of the head and along the spine */
+    const curlO = { len: 0.09, rc: 0.055, r: 0.05, part: 'wing', segs: 14, stops: [C.cream, C.cream, C.goldL] };
+    [0.75, 0.42, 0.1].forEach(p => curlOn(K, fx, H.head, ellAt(K, H.E, Math.PI, p, 0.96), V(0, 0.35, -1), V(0, 1, 0), curlO));
+    [1.2, 1.5].forEach(p => curlOn(K, fx, frame, ellAt(K, E, 0, p, 0.96), V(0, 0.45, -1), V(0, 1, 0), curlO));
     /* tail: a jade tube lifting from the rump into a cream cloud plume */
     const tail = tailOn(K, fx, body, V(0, 0.8, -0.56), [V(0, 0, 0.05), V(0, 0.06, -0.12), V(0.04, 0.24, -0.22), V(0.08, 0.42, -0.2)],
       { r0: 0.07, r1: 0.05, k: 0.12, curls: [[0, 0.2, -0.4, 1.1, 0], [0.7, -0.1, -0.3, 0.9, 1], [-0.7, -0.1, -0.3, 0.9, -1]] });
@@ -319,7 +346,7 @@
   function buildAscend(K) {
     const { THREE, part, basic, V } = K, fx = makeFx(K);
     const glowMat = { emissive: new THREE.Color(C.glow), emissiveIntensity: 0.1 };
-    const g = new THREE.Group(); g.scale.setScalar(0.9);
+    const g = new THREE.Group(); g.scale.setScalar(1.06);
     const body = new THREE.Group(); g.add(body);
     const E = { a: 0.36, b: 0.34, c: 0.52, x: 0, y: 0, z: 0 };
     const frame = new THREE.Group(); frame.position.set(0, 0.82, -0.08); frame.rotation.x = -0.18; body.add(frame);
@@ -328,12 +355,13 @@
     const rimMat = { emissive: new THREE.Color(C.goldL), emissiveIntensity: 0.4 };
     for (const s of [-1, 1]) {
       /* one row of small scales running front to back along the flank, following the body curve */
-      [0.85, 1.21, 1.57, 1.93, 2.29].forEach((yaw, i) => scaleOn(K, fx, frame, E, yaw * s, 0.3 - 0.03 * Math.abs(i - 2), 0.85 - 0.06 * Math.abs(i - 2), { rimMat, d: 0.995 }));
+      [1.0, 1.35, 1.7, 2.05].forEach(yaw => scaleOn(K, fx, frame, E, yaw * s, 0.42, 0.62, { rimMat, d: 0.995 }));
+      [1.18, 1.53, 1.88].forEach(yaw => scaleOn(K, fx, frame, E, yaw * s, 0.16, 0.62, { rimMat, d: 0.995 }));
     }
     ridgeOn(K, fx, frame, E, { rimMat });
-    /* legs mid-stride: right fore-hoof lifted high, the others treading the cloud */
+    /* legs mid-stride, all four hooves treading the cloud */
     const legs = [
-      [V(0.19, 0.8, 0.22), V(0.21, 0.66, 0.46), V(0.21, 0.44, 0.4)],
+      [V(0.19, 0.8, 0.22), V(0.2, 0.52, 0.34), V(0.2, 0.28, 0.3)],
       [V(-0.19, 0.76, 0.22), V(-0.2, 0.48, 0.28), V(-0.2, 0.26, 0.24)],
       [V(0.2, 0.78, -0.4), V(0.21, 0.5, -0.46), V(0.21, 0.27, -0.4)],
       [V(-0.2, 0.78, -0.4), V(-0.21, 0.52, -0.36), V(-0.21, 0.29, -0.48)]
@@ -347,34 +375,34 @@
     const H = headOn(K, fx, body, { pos: V(0, 1.32, 0.38), r: 0.44, cy: 0.18, eye: 1.2, blushR: 0.07, muz: 0.14, muzL: 1.25, earPitch: 0.22, earUp: 0.25, earL: 0.28, earW: 0.11, topY: 1.3, mat: glowMat, glint: C.goldL });
     /* grand glowing antlers: bigger, three tines each */
     const amat = { emissive: new THREE.Color(C.gold), emissiveIntensity: 0.32 };
-    for (const s of [-1, 1]) antler(K, fx, H.crest, s, 1.3, { mat: amat, tines: [[0.3, [-0.06, 0.16, 0.08]], [0.55, [0.13, 0.09, 0.02]], [0.8, [-0.04, 0.13, 0.04]]] });
+    for (const s of [-1, 1]) antler(K, fx, H.crest, s, 1.15, { mat: amat, tk: 1.1, fk: 1.2, tines: [[0.3, [-0.05, 0.13, 0.07]], [0.55, [0.1, 0.08, 0.02]], [0.8, [-0.03, 0.1, 0.03]]] });
     const mark = new THREE.Mesh(fx.mote, basic(C.goldL)); mark.scale.set(0.035, 0.06, 0.015); mark.position.copy(ellAt(K, H.E, 0, 0.5, 1.0)); faceOut(mark, 0, 0.5); H.head.add(mark);
-    /* one flowing flame-cloud mane sweeping back from the crown and down the neck, curling up at its tip */
-    const mane = ribbon(K, fx, [V(0, 0.46, 0.0), V(0, 0.66, -0.16), V(0, 0.62, -0.42), V(0, 0.38, -0.64), V(0, 0.08, -0.78), V(0, -0.06, -0.98), V(0, 0.08, -1.16), V(0, 0.28, -1.2)],
-      t => 0.03 + 0.22 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.35)), 0.7) * (1 - 0.35 * t), { part: 'wing', wx: 1.6, amp: 0.45, stops: [C.goldD, C.gold, C.f1, C.goldL], glow: 0.3, segs: 20, rad: 10 });
-    H.head.add(mane);
-    /* a big flame-cloud tail flowing up from the rump */
+    /* mane: six separate flame tongues down the back of the head and neck, each leaning back */
+    [[0.9, 0.17, 0.56], [0.55, 0.16, 0.54], [0.2, 0.14, 0.46]].forEach(([p, R, Hh], i) => {
+      for (const s of i ? [-1, 1] : [0]) flameOn(K, fx, H.head, ellAt(K, H.E, Math.PI + s * 0.5, p, 0.92), V(s * 0.6, 0.75 - i * 0.12, -1), R * 0.8, Hh, { part: 'wing', roll: s * 0.3 });
+    });
+    flameOn(K, fx, frame, ellAt(K, E, 0, 1.25, 0.95), V(0, 0.8, -1), 0.1, 0.3, { part: 'wing' });
+    /* tail: five flame tongues fanning up from the rump */
     const tail = new THREE.Group(); tail.position.set(0, 0.86, -0.58); body.add(tail);
-    const tailFlame = ribbon(K, fx, [V(0, 0, 0.06), V(0, 0.02, -0.18), V(0.05, 0.22, -0.38), V(0.12, 0.5, -0.44), V(0.16, 0.74, -0.34), V(0.12, 0.88, -0.18)],
-      t => 0.05 + 0.13 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.05)), 0.8), { part: 'tail', wx: 1.15, amp: 0.45, stops: [C.jade, C.mint, C.goldL, C.gold], glow: 0.3, segs: 18, rad: 10 });
-    tail.add(tailFlame);
+    tail.add(tube(K, fx, [V(0, 0, 0.06), V(0, 0.03, -0.1), V(0, 0.1, -0.18)], () => 0.06, [C.jade, C.jade], { part: 'tail', segs: 6, rad: 8, mat: glowMat }).m);
+    [[-0.5, 0.3, 0.09, 0.36], [-0.22, 0.75, 0.11, 0.5], [0, 1, 0.13, 0.62], [0.22, 0.75, 0.11, 0.5], [0.5, 0.3, 0.09, 0.36]].forEach(([x, y, R, Hh]) =>
+      flameOn(K, fx, tail, V(x * 0.08, 0.1, -0.18), V(x, y, -0.9 + y * 0.3), R, Hh, { part: 'tail' }));
     /* floating gem between the antlers */
     const gem = part(new THREE.OctahedronGeometry(0.09), C.gem, { part: 'head', ow: 1.14, mat: { emissive: new THREE.Color(0x2fd090), emissiveIntensity: 0.45 } }); gem.scale.y = 1.5; H.crest.add(gem);
     fx.mats.push({ mat: gem.material, base: 0.45 });
     /* ring behind: a gold hoop, a thin inner hoop and eight small gold studs, slowly turning */
-    const halo = new THREE.Group(); halo.position.set(0, 1.3, -0.85); g.add(halo);
+    const halo = new THREE.Group(); halo.position.set(0, 1.2, -0.85); g.add(halo);
     const ringMat = basic(C.gold, { transparent: true, opacity: 0.85 });
-    halo.add(new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.026, 4, 48), ringMat));
+    halo.add(new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.04, 6, 56), ringMat));
     const inner = new THREE.Group(); halo.add(inner);
-    inner.add(new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.01, 3, 40), basic(C.f2, { transparent: true, opacity: 0.6 })));
-    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, d = new THREE.Mesh(fx.mote, basic(C.goldL)); d.scale.set(0.035, 0.05, 0.02); d.position.set(Math.cos(a) * 0.95, Math.sin(a) * 0.95, 0); d.rotation.z = a; inner.add(d); }
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, d = new THREE.Mesh(fx.mote, basic(C.goldL)); d.scale.set(0.04, 0.06, 0.025); d.position.set(Math.cos(a) * 0.86, Math.sin(a) * 0.86, 0); d.rotation.z = a; inner.add(d); }
+    K.fx(halo);
     for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.3, r = 0.8 + (i % 3) * 0.1; mote(K, fx, g, { x: Math.cos(a) * r, y: 0.4 + (i % 3) * 0.15, z: Math.sin(a) * r * 0.7, rise: 1.3, size: 0.03, sp: 0.22 + (i % 3) * 0.05, drift: 0.06, color: i % 2 ? C.glow : C.goldL }); }
     const update = animate(fx, (now, dt, s, Hh) => {
       halo.rotation.z = now * 0.25; inner.rotation.z = -now * 0.5;
       ringMat.opacity = Math.min(1, (0.7 + 0.15 * Math.sin(now * 2.5)) * Hh);
       gem.position.set(0, 0.46 + Math.sin(now * 2.2) * 0.03, -0.1); gem.rotation.y = now * 1.6;
-      mane.scale.set(1 + Math.sin(now * 3.1) * 0.04, 1 + Math.sin(now * 2.3 + 1) * 0.03, 1 + Math.sin(now * 2.7) * 0.05);
-      tailFlame.scale.set(1 + Math.sin(now * 2.9 + 2) * 0.05, 1 + Math.sin(now * 2.1) * 0.04, 1);
+      fx.tongues.forEach(f => { const k = 0.08 * Math.sin(now * 8 + f.ph) + 0.04 * Math.sin(now * 19 + f.ph * 2); f.m.scale.set(f.R * (1 - k * 0.5), f.H * (1 + k), f.R * 0.8 * (1 - k * 0.5)); });
     });
     const hand = new THREE.Object3D(); hand.position.set(0, 0.04, 0.12); hand.rotation.set(0.2, 0, -0.55); handFoot.add(hand);
     return { g, body, centerY: 0.82, head: H.head, mouth: H.mouth, top: H.top, eyes: H.eyes, blush: H.blush, jaw: H.jaw, crest: H.crest, wings: H.wings, tail, hand,

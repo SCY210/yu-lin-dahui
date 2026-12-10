@@ -4,7 +4,7 @@
   const LP = window.LingPets = window.LingPets || {};
   /* palette: orange fur (main), cream (light: face mask, chest, tail band), flame gold->red (accent), deep rust socks, plus ink */
   const C = {
-    fur: 0xf2843c, fur2: 0xdc5a2c, sock: 0x8f3a26, cream: 0xfff1dc, earIn: 0xffd2bc, nose: 0x2e1a16, mouth: 0x9a3426,
+    fur: 0xf2843c, fur2: 0xdc5a2c, sock: 0xc4532c, cream: 0xfff1dc, earIn: 0xffd2bc, nose: 0x2e1a16, mouth: 0x9a3426,
     f0: 0xfff4b0, f1: 0xffa733, f2: 0xf0461e, glow: 0xffd46a, iris: 0xffa23a
   };
 
@@ -47,14 +47,14 @@
       geo: flameGeo(K, 10, 8), moteGeo: new THREE.OctahedronGeometry(1, 0),
       ball: new THREE.SphereGeometry(1, 14, 10), bead: new THREE.SphereGeometry(1, 10, 6), leaf: leafGeo(K, 10, 8), disc: capGeo(K, 22), dot: capGeo(K, 10) };
     /* skull with a fox mask: orange crown, cream cheeks and lower face sweeping up behind the eyes */
-    fx.skull = paint(K, new THREE.SphereGeometry(1, 22, 16), [C.fur, C.cream], (i, p) => {
+    fx.skull = paint(K, new THREE.SphereGeometry(1, 44, 34), [C.fur, C.cream], (i, p) => {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i), line = -0.24 + 0.32 * x * x;
-      return Math.min((line - y) / 0.07, (z - 0.25) / 0.15);
+      return Math.min((line - y) / 0.035, (z - 0.25) / 0.05);
     });
-    /* torso: fur with a cream chest and underside */
-    fx.torso = paint(K, new THREE.SphereGeometry(1, 18, 12), [C.fur, C.cream], (i, p) => (p.getZ(i) * 0.9 - p.getY(i) * 0.75 - 0.35) / 0.18);
-    /* slim leg: rust sock below, fur above */
-    fx.leg = vgrad(new THREE.SphereGeometry(1, 10, 8), C.sock, C.fur, -0.25, 0.15);
+    /* torso: fur with a cream chest and underside, a crisp edge between them */
+    fx.torso = paint(K, new THREE.SphereGeometry(1, 40, 30), [C.fur, C.cream], (i, p) => (p.getZ(i) * 0.9 - p.getY(i) * 0.75 - 0.35) / 0.08);
+    /* sturdy leg: a rust sock on the lowest 30% only, fur above */
+    fx.leg = vgrad(new THREE.SphereGeometry(1, 16, 14), C.sock, C.fur, -0.42, -0.36);
     /* ear: fur fading to a dark tip */
     const eg = new THREE.ConeGeometry(1, 1, 10, 1); eg.translate(0, 0.5, 0); fx.ear = vgrad(eg, C.fur, C.sock, 0.45, 0.95);
     const ig = new THREE.ConeGeometry(1, 1, 8, 1); ig.translate(0, 0.5, 0); fx.earIn = ig;
@@ -74,7 +74,7 @@
   /* a rising ember mote (update() only moves and fades it) */
   function mote(K, fx, parent, o) {
     const m = new K.THREE.Mesh(fx.moteGeo, K.basic(o.color || C.f0, { transparent: true, opacity: 0, depthWrite: false }));
-    m.scale.setScalar(o.size); m.position.set(o.x, o.y, o.z); parent.add(m);
+    m.scale.setScalar(o.size); m.position.set(o.x, o.y, o.z); m.userData.fx = true; parent.add(m);
     fx.motes.push(Object.assign({ m, ph: fx.motes.length * 0.379 + 0.1, drift: 0.04, sp: 0.6, alpha: 0.85 }, o));
   }
   /* fluffy fox tail: a tube whose radius follows prof(t), with soft twisting fur ridges, coloured along its length; a fatter back-face tube is its ink outline */
@@ -164,7 +164,9 @@
       const eb = new THREE.Group(); eb.rotation.order = 'YXZ'; eb.rotation.set(-0.12, side * 0.32, -side * o.earTilt); wg.add(eb);
       const ear = part(fx.ear, 0xffffff, { part: 'wing', ow: 1.1, mat: Object.assign({ vertexColors: true }, mat) }); ear.scale.set(o.earR, o.earH, o.earR * 0.5); eb.add(ear);
       const inner = part(fx.earIn, C.earIn, { part: 'wing', outline: false }); inner.scale.set(o.earR * 0.6, o.earH * 0.7, o.earR * 0.22); inner.position.set(0, o.earH * 0.05, o.earR * 0.36); inner.rotation.x = -0.12; eb.add(inner);
-      if (o.earF) { const f = flame(K, fx, o.earF[0], o.earF[1], { part: 'wing', glow: o.earF[2] || 0.4, flat: 0.75, sway: 0.1 }); f.position.y = o.earH * 0.84; eb.add(f); }
+      if (o.earGlow) { inner.material.emissive = new THREE.Color(C.f1); inner.material.emissiveIntensity = o.earGlow; fx.mats.push({ mat: inner.material, base: o.earGlow }); }
+      /* the ear-tip flame sits down on the tip (its narrow base buried in the ear) so it never floats */
+      if (o.earF) { const f = flame(K, fx, o.earF[0], o.earF[1], { part: 'wing', glow: o.earF[2] || 0.4, flat: 0.75, sway: 0.06 }); f.position.y = o.earH * 0.7; eb.add(f); }
       return wg;
     });
     const crest = new THREE.Group(); crest.position.copy(onSkull(K, sk, 0, 0.5, 0.99)); faceOut(crest, 0, 0.5); head.add(crest);
@@ -242,27 +244,29 @@
     const { THREE, part, V } = K, fx = makeFx(K);
     const g = new THREE.Group();
     const body = new THREE.Group(); g.add(body);
-    const torso = part(fx.torso, 0xffffff, { part: 'belly', mat: { vertexColors: true } }); torso.scale.set(0.34, 0.33, 0.52); torso.position.set(0, 0.62, -0.08); torso.rotation.x = -0.12; body.add(torso);
+    /* shorter, sturdier legs: the body sits lower */
+    const torso = part(fx.torso, 0xffffff, { part: 'belly', mat: { vertexColors: true } }); torso.scale.set(0.34, 0.33, 0.52); torso.position.set(0, 0.46, -0.08); torso.rotation.x = -0.12; body.add(torso);
     /* chest ruff: three cream fur points hanging under the chin */
     [[0, 0.17, 0], [-0.1, 0.12, 0.45], [0.1, 0.12, -0.45]].forEach(([x, r, rz]) => {
-      const t = part(fx.leaf, C.cream, { part: 'belly', ow: 1.1 }); t.scale.set(r * 0.62, r, r * 0.45); t.position.set(x, 0.62, 0.36); t.rotation.set(Math.PI - 0.5, 0, rz); body.add(t);
+      const t = part(fx.leaf, C.cream, { part: 'belly', ow: 1.1 }); t.scale.set(r * 0.62, r, r * 0.45); t.position.set(x, 0.46, 0.36); t.rotation.set(Math.PI - 0.5, 0, rz); body.add(t);
     });
     let hand = null;
     for (const s of [-1, 1]) {
-      const fl = legOn(K, fx, body, 0.15 * s, 0.6, 0.24, 0.6, 0.075);
+      const fl = legOn(K, fx, body, 0.15 * s, 0.42, 0.24, 0.42, 0.09);
       if (s > 0) hand = fl;
-      const haunch = part(fx.ball, C.fur, { part: 'belly' }); haunch.scale.set(0.13, 0.2, 0.2); haunch.position.set(0.19 * s, 0.5, -0.36); body.add(haunch);
-      legOn(K, fx, body, 0.19 * s, 0.46, -0.4, 0.46, 0.072);
+      const haunch = part(fx.ball, C.fur, { part: 'belly' }); haunch.scale.set(0.14, 0.19, 0.2); haunch.position.set(0.19 * s, 0.36, -0.36); body.add(haunch);
+      legOn(K, fx, body, 0.19 * s, 0.32, -0.4, 0.32, 0.088);
     }
-    const H = foxHead(K, fx, body, { pos: V(0, 1.04, 0.32), r: 0.42, cy: 0.14, eye: 1.2, eyeYaw: 0.37, eyePitch: -0.02, iris: C.iris, blushR: 0.07,
+    const H = foxHead(K, fx, body, { pos: V(0, 0.88, 0.32), r: 0.42, cy: 0.14, eye: 1.2, eyeYaw: 0.37, eyePitch: -0.02, iris: C.iris, blushR: 0.07,
       muzPitch: -0.32, muzL: 0.21, muzW: 0.15, ruff: 0.15, earYaw: 0.6, earPitch: 0.7, earTilt: 0.24, earR: 0.17, earH: 0.46, earF: [0.075, 0.22, 0.4] });
     markOn(K, fx, H.crest, C.f1, 1, 3);
     /* three bushy tails from the rump, each burning at the tip: a big one sweeping back and up behind, two smaller ones fanning out low to the
        sides. The tips stay below the ears and out beside the shoulders, so from the front no tail seems to grow out of the head. */
-    const tail = new THREE.Group(); tail.position.set(0, 0.62, -0.52); body.add(tail);
+    const tail = new THREE.Group(); tail.position.set(0, 0.46, -0.52); body.add(tail);
     const prof = (a, b) => t => a + b * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.06)), 0.75) + 0.015 * t;
     const tips = [];
-    for (const k of [-1, 1]) tips.push(tailOn(K, fx, tail, [V(0, 0, 0), V(k * 0.14, -0.02, -0.2), V(k * 0.44, 0.04, -0.3), V(k * 0.68, 0.16, -0.26), V(k * 0.84, 0.3, -0.14)],
+    /* the two side tails sweep back and up, not out sideways like arms */
+    for (const k of [-1, 1]) tips.push(tailOn(K, fx, tail, [V(0, 0, 0), V(k * 0.1, -0.01, -0.2), V(k * 0.3, 0.08, -0.4), V(k * 0.44, 0.26, -0.52), V(k * 0.5, 0.45, -0.55)],
       { prof: prof(0.05, 0.13), fR: 0.11, fH: 0.28, segs: 14, rad: 10, swing: 0.06 }).tip);
     tips.push(tailOn(K, fx, tail, [V(0, 0, 0), V(0, 0.02, -0.24), V(0.02, 0.16, -0.5), V(0.04, 0.4, -0.7), V(0.06, 0.66, -0.76)],
       { prof: prof(0.06, 0.17), fR: 0.14, fH: 0.38, segs: 16, rad: 10, swing: 0.05 }).tip);
@@ -275,7 +279,7 @@
   /* ---------- 化形: a fox spirit sitting upright in mid-air, glowing — golden flame ears, five flame tails fanned behind it like a halo, two foxfire wisps ---------- */
   function buildAscend(K) {
     const { THREE, part, basic, V } = K, fx = makeFx(K);
-    const g = new THREE.Group();
+    const g = new THREE.Group(); g.scale.setScalar(1.08);
     const body = new THREE.Group(); g.add(body);
     const glowMat = { emissive: new THREE.Color(0xff6a2a), emissiveIntensity: 0.1 };
     /* upright seated body, chest out */
@@ -294,7 +298,7 @@
       if (s > 0) hand = fl;
     }
     const H = foxHead(K, fx, body, { pos: V(0, 1.04, 0.08), r: 0.42, cy: 0.14, eye: 1.2, eyeYaw: 0.37, eyePitch: -0.02, iris: 0xffcc33, blushR: 0.07, mat: glowMat,
-      muzPitch: -0.32, muzL: 0.21, muzW: 0.15, ruff: 0.15, earYaw: 0.6, earPitch: 0.7, earTilt: 0.2, earR: 0.17, earH: 0.5, earF: [0.1, 0.34, 0.55] });
+      muzPitch: -0.32, muzL: 0.21, muzW: 0.15, ruff: 0.15, earYaw: 0.6, earPitch: 0.7, earTilt: 0.2, earR: 0.17, earH: 0.5, earGlow: 0.55 });
     markOn(K, fx, H.crest, C.glow, 1.1, 3);
     /* five flame tails rising from the rump and fanning out to both sides behind it like a half wheel of fire; the tips stay out beside the
        head and below the ears, so none of them reads as growing out of the forehead */
@@ -308,11 +312,11 @@
         { prof: t => 0.05 + b * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.06)), 0.75), stops: [C.fur, C.fur, C.fur, C.f1, C.f0], fR: b * 0.85, fH, glow: 0.5, segs: 14, rad: 10, mat: tailMat, swing: 0.04 + (i % 2) * 0.02 });
     });
     /* one clean fire ring behind the fan */
-    const wheel = new THREE.Group(); wheel.position.set(0, 0.95, -0.75); g.add(wheel);
+    const wheel = new THREE.Group(); wheel.position.set(0, 0.9, -0.75); g.add(wheel); K.fx(wheel);
     const ringMat = basic(C.f1, { transparent: true, opacity: 0.7 });
-    wheel.add(new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.03, 4, 48), ringMat));
+    wheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.045, 6, 56), ringMat));
     /* two foxfire wisps circling it */
-    const wisps = [-1, 1].map(s => { const f = flame(K, fx, 0.08, 0.22, { glow: 0.6, sway: 0.15 }); f.position.set(0.72 * s, 0.9, 0.3); g.add(f); return f; });
+    const wisps = [-1, 1].map(s => { const f = flame(K, fx, 0.08, 0.22, { glow: 0.6, sway: 0.15 }); f.position.set(0.72 * s, 0.9, 0.3); g.add(f); K.fx(f); return f; });
     for (let i = 0; i < 4; i++) {
       const a = i * 1.57 + 0.4, r = 0.75;
       mote(K, fx, g, { x: Math.cos(a) * r, y: 0.3 + (i % 2) * 0.2, z: Math.sin(a) * r * 0.7, rise: 1.3, size: 0.035, sp: 0.25 + (i % 3) * 0.07, drift: 0.07, alpha: 0.7, color: i % 2 ? C.glow : C.f0 });

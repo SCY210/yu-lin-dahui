@@ -8,15 +8,20 @@
 
   /* big glossy eyes with a sly half-lid: the lid is a cap of head-coloured skin whose ink rim reads as the eyelid line,
      tilted so the outer corners droop a little (smug and sneaky, never angry). Each eye is centred on its own origin. */
-  function eyesOn(K, head, pos, size, lidCol) {
+  function eyesOn(K, head, pos, size, lidCol, o) {
+    o = o || {};
     const { THREE, basic, part, INK } = K, eyes = [], r = 0.075 * size;
-    const ballG = new THREE.SphereGeometry(r, 12, 10), lidG = new THREE.SphereGeometry(r * 1.1, 12, 4, 0, Math.PI * 2, 0, 1.2);
+    const ballG = new THREE.SphereGeometry(r, 16, 12), lidG = new THREE.SphereGeometry(r * 1.1, 16, 5, 0, Math.PI * 2, 0, o.lid || 1.2);
+    const irisG = K.vgrad(new THREE.SphereGeometry(r * 0.78, 16, 10), 0x6f7fb8, 0x2a3360, -r * 0.7, r * 0.4);
     for (const s of [-1, 1]) {
       const e = new THREE.Group(); e.position.set(pos[0] * s, pos[1], pos[2]); e.rotation.y = 0.36 * s;
       const ball = new THREE.Mesh(ballG, basic(INK)); ball.scale.set(1, 1.18, 0.55); e.add(ball);
+      /* a navy iris ring (lighter underneath) around an ink pupil */
+      const iris = new THREE.Mesh(irisG, basic(0xffffff, { vertexColors: true })); iris.scale.set(1, 1.18, 0.3); iris.position.set(0, -0.06 * r, 0.38 * r); e.add(iris);
+      const pupil = new THREE.Mesh(ballG, basic(INK)); pupil.scale.set(0.5, 0.6, 0.15); pupil.position.set(0, -0.04 * r, 0.5 * r); e.add(pupil);
       const hl = new THREE.Mesh(new THREE.SphereGeometry(0.024 * size, 8, 6), basic(0xffffff)); hl.position.set(0.026 * size * s, 0.008 * size, 0.04 * size); e.add(hl);
       const hl2 = new THREE.Mesh(new THREE.SphereGeometry(0.011 * size, 6, 4), basic(0xffffff)); hl2.position.set(-0.02 * size * s, -0.04 * size, 0.04 * size); e.add(hl2);
-      const lid = part(lidG, lidCol, { part: 'head', ow: 1.08 }); lid.scale.set(1.02, 1.18, 0.62); lid.rotation.z = -0.1 * s; e.add(lid);
+      const lid = part(lidG, lidCol, { part: 'head', ow: 1.08 }); lid.scale.set(1.02, 1.18, 0.62); lid.rotation.z = (o.lift == null ? -0.1 : o.lift) * s; e.add(lid);
       head.add(e); eyes.push(e);
     }
     return eyes;
@@ -32,7 +37,7 @@
   /* boat-shaped duck body: an egg lying along z, chest round at the front, rear tapering and rising toward the tail.
      The cream breast is painted on with vertex colours (no separate chest blob poking through). */
   function duckBodyGeo(K, rx, ry, rz, rise, taper, top, breast) {
-    const { THREE } = K, geo = new THREE.SphereGeometry(1, 22, 16), p = geo.attributes.position, col = new Float32Array(p.count * 3);
+    const { THREE } = K, geo = new THREE.SphereGeometry(1, 40, 28), p = geo.attributes.position, col = new Float32Array(p.count * 3);
     const a = new THREE.Color(top), b = new THREE.Color(breast), t = new THREE.Color();
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i), tt = Math.max(0, -z);
@@ -111,8 +116,8 @@
     const prof = [[0.225, 0], [0.225, 0.07], [0.21, 0.15], [0.17, 0.205], [0.08, 0.2], [0, 0.17]].map(([x, y]) => new THREE.Vector2(x, y - 0.1));
     const crownG = new THREE.LatheGeometry(prof, 14); crownG.scale(1, 1, 0.86);
     const crown = part(crownG, C.spy, { part: 'head', ow: 1.07, mat: o.mat }); crown.position.y = 0.11; g.add(crown);
-    const bandG = new THREE.CylinderGeometry(0.229, 0.231, 0.05, 14, 1, true); bandG.scale(1, 1, 0.86);
-    const band = new THREE.Mesh(bandG, K.toon(o.band || C.band, o.bandMat)); band.position.y = 0.045; g.add(band);
+    const bandG = new THREE.CylinderGeometry(0.232, 0.234, 0.095, 18, 1, true); bandG.scale(1, 1, 0.86);
+    const band = new THREE.Mesh(bandG, K.toon(o.band || C.band, o.bandMat)); band.position.y = 0.06; g.add(band);
     return g;
   }
   const glintPulse = (glints, now, period, base) => {
@@ -134,8 +139,9 @@
     const torso = part(duckBodyGeo(K, 0.5, 0.44, 0.72, 0.48, 0.32, C.fluff, C.fluffLt), 0xffffff, { part: 'belly', mat: { vertexColors: true } }); torso.position.set(0, 0.52, -0.16); body.add(torso);
     feetOn(K, body, { x: 0.18, z: -0.12, k: 0.95, leg: 0.1 });
     const head = new THREE.Group(); head.position.set(0, 0.76, 0.18); body.add(head);
-    const skull = part(new THREE.SphereGeometry(0.46, 20, 14), C.fluff, { part: 'head' }); skull.position.set(0, 0.22, 0.04); head.add(skull);
-    const eyes = eyesOn(K, head, [0.17, 0.32, 0.45], 1.4, C.fluff);
+    const skull = part(new THREE.SphereGeometry(0.46, 36, 26), C.fluff, { part: 'head' }); skull.position.set(0, 0.22, 0.04); head.add(skull);
+    /* the duckling's lids only skim the top of the eye, lid line level: curious rather than sleepy */
+    const eyes = eyesOn(K, head, [0.17, 0.32, 0.45], 1.4, C.fluff, { lid: 0.9, lift: -0.05 });
     const blush = blushOn(K, head, [0.3, 0.16, 0.37], 0.085);
     const { jaw, mouth } = billOn(K, head, [0, 0.13, 0.42], { w: 0.17, h: 0.048, l: 0.11, flare: 0.42 });
     const crest = new THREE.Group(); crest.position.set(0, 0.66, -0.04); head.add(crest);
@@ -166,17 +172,17 @@
     const spirit = stage === 'ascend';
     const glowMat = spirit ? { emissive: new THREE.Color(C.glow), emissiveIntensity: 0.2 } : null;
     const softGlow = spirit ? { emissive: new THREE.Color(C.glow), emissiveIntensity: 0.06 } : null;
-    const g = new THREE.Group(); g.scale.setScalar(spirit ? 1.02 : 1);
+    const g = new THREE.Group(); g.scale.setScalar(spirit ? 1.07 : 1);
     const body = new THREE.Group(); g.add(body);
     const cy = 0.58;
     const bgeo = duckBodyGeo(K, 0.55, 0.42, 0.72, 0.5, 0.38, spirit ? mix(C.body, C.glow, 0.3) : C.body, spirit ? mix(C.belly, 0xffffff, 0.5) : C.belly);
     const torso = part(bgeo, 0xffffff, { part: 'belly', mat: Object.assign({ vertexColors: true }, spirit ? { emissive: new THREE.Color(C.glow), emissiveIntensity: 0.1 } : {}) });
     torso.position.set(0, cy, -0.12); body.add(torso);
     /* short thick neck joining head and body */
-    const neck = part(new THREE.SphereGeometry(0.27, 14, 10), C.body, { part: 'belly', mat: softGlow }); neck.scale.set(1, 1.1, 1); neck.position.set(0, cy + 0.26, 0.3); body.add(neck);
+    const neck = part(new THREE.SphereGeometry(0.27, 24, 16), C.body, { part: 'belly', mat: softGlow }); neck.scale.set(1, 1.1, 1); neck.position.set(0, cy + 0.26, 0.3); body.add(neck);
     feetOn(K, body, spirit ? { x: 0.22, z: -0.12, k: 1.42, leg: 0.15 } : { x: 0.21, z: -0.12, k: 1.3, leg: 0.15 });
     const head = new THREE.Group(); head.position.set(0, cy + 0.36, 0.36); body.add(head);
-    const skull = part(new THREE.SphereGeometry(0.4, 20, 14), C.body, { part: 'head', mat: softGlow }); skull.position.set(0, 0.2, 0.04); head.add(skull);
+    const skull = part(new THREE.SphereGeometry(0.4, 36, 26), C.body, { part: 'head', mat: softGlow }); skull.position.set(0, 0.2, 0.04); head.add(skull);
     const eyes = eyesOn(K, head, [0.155, spirit ? 0.31 : 0.33, spirit ? 0.39 : 0.385], 1.08, C.body);
     const blush = blushOn(K, head, [0.27, 0.16, 0.33], 0.072);
     const { jaw, mouth } = billOn(K, head, [0, 0.12, 0.38], { w: 0.19, h: 0.055, l: 0.17, flare: 0.45 });
@@ -186,7 +192,8 @@
       : { y: 0.56, z: 0.0, rx: 0.1, rz: -0.16, k: 1 });
     const shades = spirit
       ? shadesOn(K, head, { y: 0.31, z: 0.43, tilt: 0, r: 0.092, gap: 0.15, R: 0.4, worn: true, rim: C.glow, arms: 0.2 })
-      : shadesOn(K, head, { y: 0.2, z: 0.53, tilt: 0.15, roll: -0.07, r: 0.066, gap: 0.118, R: 0.4, arms: 0.2 });
+      /* adult: shades pushed down the face, covering only the lower half of the eyes so it peeks over them */
+      : shadesOn(K, head, { y: 0.275, z: 0.445, tilt: 0.12, roll: -0.05, r: 0.074, gap: 0.15, R: 0.4, arms: 0.2 });
     const wings = [];
     for (const s of [-1, 1]) {
       const w = new THREE.Group(); w.userData.s = s; body.add(w);
@@ -205,6 +212,10 @@
         const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.025, bevelSegments: 1, curveSegments: 5 });
         geo.computeBoundingBox(); const cx = (geo.boundingBox.min.x + geo.boundingBox.max.x) / 2, cyw = (geo.boundingBox.min.y + geo.boundingBox.max.y) / 2;
         geo.center(); vgrad(geo, C.glow, C.body, -0.16, 0.12);
+        { /* the outer wing tips take the hat-band lavender */
+          const p = geo.attributes.position, cl = geo.attributes.color, tc = new THREE.Color(C.band), t = new THREE.Color(), hx = (geo.boundingBox.max.x - geo.boundingBox.min.x) / 2;
+          for (let i = 0; i < p.count; i++) { const k = smooth(0.35, 0.85, p.getX(i) * s / hx); t.setRGB(cl.getX(i), cl.getY(i), cl.getZ(i)).lerp(tc, k); cl.setXYZ(i, t.r, t.g, t.b); }
+        }
         const wing = part(geo, 0xffffff, { part: 'wing', ow: 1.05, mat: { vertexColors: true, emissive: new THREE.Color(C.glow), emissiveIntensity: 0.12 } });
         wing.position.set(cx, cyw - 0.02, -0.12); fan.add(wing);
       } else {
@@ -224,6 +235,13 @@
     /* round off the curl's open ends so its ink shell never shows through */
     const capG = new THREE.SphereGeometry(spirit ? 0.032 : 0.028, 6, 4);
     for (const a of [0, Math.PI * 1.55]) { const cap = part(capG, spirit ? C.glow : C.body, { part: 'tail', ow: 1.15, mat: glowMat }); cap.position.set(Math.cos(a) * curlR, Math.sin(a) * curlR, 0); curl.add(cap); }
+    if (!spirit) {
+      /* a navy agent's bow tie under the bill, with a lavender knot */
+      const tie = new THREE.Group(); tie.position.set(0, cy + 0.13, 0.545); tie.rotation.x = -0.45; body.add(tie);
+      const wingG = new THREE.ConeGeometry(0.07, 0.13, 12); wingG.translate(0, -0.065, 0);
+      for (const s of [-1, 1]) { const w = part(wingG, C.spy, { part: 'belly', ow: 1.1 }); w.scale.set(1, 1, 0.45); w.rotation.z = s * Math.PI / 2; w.position.x = 0.012 * s; tie.add(w); }
+      const knot = part(new THREE.SphereGeometry(0.036, 12, 8), C.band, { part: 'belly', ow: 1.15 }); knot.scale.set(1, 1.1, 0.7); knot.position.z = 0.01; tie.add(knot);
+    }
     if (spirit) {
       /* a lavender agent's scarf knotted at the neck, two tails streaming back in the spirit wind */
       const scarf = new THREE.Group(); scarf.position.set(0, cy + 0.2, 0.28); body.add(scarf);
@@ -244,11 +262,12 @@
     let update;
     if (spirit) {
       const halo = new THREE.Group(); halo.position.set(0, 1.06, -0.62); g.add(halo);
-      halo.add(new THREE.Mesh(new THREE.RingGeometry(0.86, 0.92, 40), basic(C.glow, { transparent: true, opacity: 0.75, side: THREE.DoubleSide })));
+      halo.add(new THREE.Mesh(new THREE.RingGeometry(0.78, 0.84, 48), basic(C.glow, { transparent: true, opacity: 0.75, side: THREE.DoubleSide })));
       const dG = new THREE.OctahedronGeometry(0.045);
-      for (let i = 0; i < 4; i++) { const d = new THREE.Mesh(dG, basic(C.glow)); const a = i / 4 * Math.PI * 2 + Math.PI / 4; d.position.set(Math.cos(a) * 0.89, Math.sin(a) * 0.89, 0); d.scale.set(1, 1.6, 0.5); d.rotation.z = a; halo.add(d); }
+      for (let i = 0; i < 4; i++) { const d = new THREE.Mesh(dG, basic(C.glow)); const a = i / 4 * Math.PI * 2 + Math.PI / 4; d.position.set(Math.cos(a) * 0.81, Math.sin(a) * 0.81, 0); d.scale.set(1, 1.6, 0.5); d.rotation.z = a; halo.add(d); }
+      K.fx(halo);
       const motes = [], mG = new THREE.OctahedronGeometry(0.04);
-      for (let i = 0; i < 6; i++) { const f = new THREE.Mesh(mG, basic(i % 2 ? 0xffffff : C.glow, { transparent: true, opacity: 0.9 })); g.add(f); motes.push(f); }
+      for (let i = 0; i < 6; i++) { const f = new THREE.Mesh(mG, basic(i % 2 ? 0xffffff : C.glow, { transparent: true, opacity: 0.9 })); g.add(f); K.fx(f); motes.push(f); }
       update = now => {
         halo.rotation.z = now * 0.3;
         motes.forEach((f, i) => { const a = now * 0.7 + i * 1.047; f.position.set(Math.cos(a) * 1.15, 0.75 + Math.sin(now * 1.6 + i * 2) * 0.28, Math.sin(a) * 1.15); f.rotation.y = now * 2; f.material.opacity = 0.55 + 0.4 * Math.sin(now * 2 + i); });
