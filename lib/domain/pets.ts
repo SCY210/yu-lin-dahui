@@ -34,6 +34,8 @@ export const petFruitBuyInput=z.object({quantity:z.number().int().min(1).max(pet
 export const fruitPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.fruit??petFruitItem.price;
 /** The 灵蛋 price the owner set, or the default. */
 export const eggPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.egg??petEggPrice;
+/** The 催灵火 price the owner set, or the default. */
+export const quickenPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.quicken??petQuickenItem.price;
 export const petQuickenInput=z.object({petId:id,expectedPrice:z.number().int().min(1).max(1000000).optional(),useHeld:z.literal(true).optional(),requestId}).strict().refine(v=>(v.expectedPrice===undefined)!==(v.useHeld===undefined),'请选择用宗门赏赐的催灵火还是花羽币');
 /** 催灵火 a member still holds from 宗门赏赐 (lib/domain/gift-packs.ts). */
 export function quickensHeld(p:Pick<Player,'pets'>){
@@ -195,12 +197,12 @@ export function petQuicken(s:State,a:Account,input:unknown,now:number){
   if(quickensHeld(p)<1)fail(`你没有宗门赏赐的${petQuickenItem.name}了`);
   h.quickensUsed=(h.quickensUsed??0)+1;
  }else{
-  if(c.expectedPrice!==petQuickenItem.price)fail(`409: ${petQuickenItem.name}价格已更新，请刷新后重新确认`);
-  if(treasureBalance(s,p.id)<petQuickenItem.price)fail('囊中羽币不足');
-  appendTreasureLedger(s,{playerId:p.id,delta:-petQuickenItem.price,kind:'redeem',reason:petQuickenItem.name,actor:a.id,at:now,requestId:c.requestId});
+  if(c.expectedPrice!==quickenPriceOf(s))fail(`409: ${petQuickenItem.name}价格已更新，请刷新后重新确认`);
+  if(treasureBalance(s,p.id)<quickenPriceOf(s))fail('囊中羽币不足');
+  appendTreasureLedger(s,{playerId:p.id,delta:-quickenPriceOf(s),kind:'redeem',reason:petQuickenItem.name,actor:a.id,at:now,requestId:c.requestId});
  }
  pet.quickenedAt=now;
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petQuicken',reason:c.useHeld?'使用宗门赏赐的催灵火':'使用催灵火',changes:{playerId:p.id,petId:pet.id,kind:pet.kind,requestId:c.requestId,...(c.useHeld?{held:true}:{price:petQuickenItem.price})}});
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petQuicken',reason:c.useHeld?'使用宗门赏赐的催灵火':'使用催灵火',changes:{playerId:p.id,petId:pet.id,kind:pet.kind,requestId:c.requestId,...(c.useHeld?{held:true}:{price:quickenPriceOf(s)})}});
  return pet;
 }
 /** 破壳：进度满了由客户端播完演出后确认；服务器按记录核对，破壳后不再退回。 */
@@ -332,7 +334,7 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
    canHatch:stage==='egg'&&h?.nest===pet.id&&hatchProgress(pet,counted)>=petHatchGames,canGrow:!away&&canGrow(pet,companion),canAscend:!away&&canAscend(pet,companion),away,
    care:Object.fromEntries(Object.keys(petCareRules).map(k=>[k,pet.care?.day===day?pet.care[k as keyof typeof petCareRules]??0:0]))};
  });
- return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,quicken:{...petQuickenItem,held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
+ return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
   warmedToday:(h?.items??[]).some(x=>x.warmDays?.includes(day)),carryChangedToday:lastChange&&!lost,
   giftKinds:isClubOwner(s,a)?petKinds:[]};
 }

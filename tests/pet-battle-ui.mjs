@@ -99,10 +99,10 @@ try{
  await act(()=>button('宗主：出征上限').props.onClick());
  assert.equal(forms.at(-1).action,'petBattleLimits');assert.deepEqual(forms.at(-1).values,{perDay:1,perWeek:3,challengedPerDay:2});
  assert.deepEqual(forms.at(-1).convert({perDay:'3',perWeek:'12',challengedPerDay:'4'}),{perDay:3,perWeek:12,challengedPerDay:4});
- // with 灵果 and 灵蛋 on sale, their prices are in the same form
- await mount(React.createElement(PetBattleSection,{data:{treasureShop:{balance:500,pets:{items:[pet()],battle:battle({owner:true}),eggPrice:300,fruit:{name:'灵果',price:10,held:0,holdLimit:50,free:3}}}},open,run,busy:false}),false);
+ // with 灵果, 灵蛋 and 催灵火 on sale, their prices are in the same form
+ await mount(React.createElement(PetBattleSection,{data:{treasureShop:{balance:500,pets:{items:[pet()],battle:battle({owner:true}),eggPrice:300,quicken:{name:'催灵火',price:200,held:0},fruit:{name:'灵果',price:10,held:0,holdLimit:50,free:3}}}},open,run,busy:false}),false);
  await act(()=>button('宗主：灵宠道具价格').props.onClick());
- assert.deepEqual(forms.at(-1).values,{heal:80,revive:300,fruit:10,egg:300});assert.deepEqual(forms.at(-1).convert({heal:'20',revive:'40',fruit:'6',egg:'200'}),{heal:20,revive:40,fruit:6,egg:200});
+ assert.deepEqual(forms.at(-1).values,{heal:80,revive:300,fruit:10,egg:300,quicken:200});assert.deepEqual(forms.at(-1).convert({heal:'20',revive:'40',fruit:'6',egg:'200',quicken:'50'}),{heal:20,revive:40,fruit:6,egg:200,quicken:50});
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle(),balance:500,open,busy:false}));
  assert.equal(button('回春丹').props.disabled,true,'full 气血 needs no pill');assert.ok(page().includes('回春丹 · 气血已满'));
  // a kept pill is taken first, without coins, even when the coins would not do

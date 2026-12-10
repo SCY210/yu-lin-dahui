@@ -251,7 +251,7 @@ test('灵果 bought with coins are kept and fed after the day’s free ones, eac
  assert.equal(view(s,'B',t0).fruit.price,6,'an older page that leaves 灵果 out keeps its price');
 });
 
-test('the owner sets the 灵蛋 price; it applies from the next purchase and an older page keeps it',async()=>{
+test('the owner sets the 灵蛋 and 催灵火 prices; they apply from the next purchase and an older page keeps them',async()=>{
  const s=fixture(),owner=acct(s,'A'),b=acct(s,'B');
  treasureGrant(s,owner,{playerId:'B',amount:500,reason:'测试',requestId:crypto.randomUUID()},t0);
  assert.equal(view(s,'B',t0).eggPrice,300);
@@ -263,5 +263,12 @@ test('the owner sets the 灵蛋 price; it applies from the next purchase and an 
  assert.equal(treasureBalance(s,'B'),300);assert.equal(s.treasureLedger.at(-1)!.delta,-200);assert.equal((s.audits.at(-1)!.changes as {price?:number}).price,200);assert.ok(egg.id);
  await apply(s,owner,'petPotionPrice',{heal:20,revive:40,fruit:6},t0);
  assert.equal(view(s,'B',t0).eggPrice,200,'an older page that leaves 灵蛋 out keeps its price');
- assert.match(s.audits.at(-1)!.reason!,/灵蛋 200 羽币/);
+ assert.match(s.audits.at(-1)!.reason!,/灵蛋 200、催灵火 200 羽币/);
+ // 催灵火 on the egg that went into the nest
+ assert.equal(view(s,'B',t0).quicken.price,200);
+ await apply(s,owner,'petPotionPrice',{heal:20,revive:40,quicken:50},t0);
+ assert.equal(view(s,'B',t0).quicken.price,50);assert.equal(view(s,'B',t0).eggPrice,200,'leaving 灵蛋 out keeps it');
+ assert.throws(()=>petQuicken(s,b,{petId:egg.id,expectedPrice:200,requestId:crypto.randomUUID()},t0),/价格已更新/);
+ petQuicken(s,b,{petId:egg.id,expectedPrice:50,requestId:crypto.randomUUID()},t0);
+ assert.equal(treasureBalance(s,'B'),250);assert.ok(egg.quickenedAt);
 });
