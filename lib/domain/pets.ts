@@ -6,7 +6,7 @@ import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {eventRankingEnabled} from './event-ranking';
 import {realmLedger,type RatedGame} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
-import {affinityFor,levelProgress,petFeedAffinity,petEggSellPrice,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,type PetEggKind,petFruitItem,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petLevel,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetCarry,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
+import {affinityFor,fedAffinity,petLevelOf,petEggSellPrice,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,type PetEggKind,petFruitItem,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetCarry,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
 export * from './pet-catalog';
 import {petBattleActionNames,petBattleAdminActions,petCaptureAdminActions,petStats,type FightStage} from './pet-battle-rules';
 import {activeCapture} from './pet-capture-rules';
@@ -236,8 +236,8 @@ export function petHatch(s:State,a:Account,input:unknown,now:number){
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petHatch',reason:'灵蛋破壳',changes:{playerId:p.id,kind:pet.kind,petId:pet.id}});
  return pet;
 }
-export function canGrow(pet:PetRecord,games:number){return !!pet.hatchedAt&&!pet.grownAt&&games>=petGrowth.adult.games&&petLevel(pet.affinity)>=petGrowth.adult.level}
-export function canAscend(pet:PetRecord,games:number){return !!pet.grownAt&&!pet.ascendedAt&&games>=petGrowth.ascend.games&&petLevel(pet.affinity)>=petGrowth.ascend.level}
+export function canGrow(pet:PetRecord,games:number){return !!pet.hatchedAt&&!pet.grownAt&&games>=petGrowth.adult.games&&petLevelOf(pet)>=petGrowth.adult.level}
+export function canAscend(pet:PetRecord,games:number){return !!pet.grownAt&&!pet.ascendedAt&&games>=petGrowth.ascend.games&&petLevelOf(pet)>=petGrowth.ascend.level}
 /** 长成成年：条件满足后由客户端播完演出确认。 */
 export function petGrow(s:State,a:Account,input:unknown,now:number){
  const c=petGrowInput.parse(input),p=member(s,a,'培养灵宠'),h=holding(p),pet=petOf(p,c.petId);
@@ -372,13 +372,13 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
  const p=s.players.find(x=>x.id===a.playerId),h=p?.pets,counted=countedGames(s,games),day=petDay(now),carried=carriedOwnPet(h,now)?.id;
  const items=(h?.items??[]).map(pet=>{
   const stage=petStage(pet),companion=companionGames(pet,h?.carry,counted),away=!!activeCapture(pet,now);
-  return {id:pet.id,kind:pet.kind,name:pet.name??petInfo(pet.kind)?.name??'',source:pet.source,...(pet.hidden?{hidden:true}:{}),stage,affinity:pet.affinity,level:petLevel(pet.affinity),
+  return {id:pet.id,kind:pet.kind,name:pet.name??petInfo(pet.kind)?.name??'',source:pet.source,...(pet.hidden?{hidden:true}:{}),stage,affinity:pet.affinity,level:petLevelOf(pet),
    hatch:hatchProgress(pet,counted),inNest:h?.nest===pet.id,carried:carried===pet.id,games:companion,
    canHatch:stage==='egg'&&h?.nest===pet.id&&hatchProgress(pet,counted)>=petHatchGames,canGrow:!away&&canGrow(pet,companion),canAscend:!away&&canAscend(pet,companion),away,
    // 攻击、防御、气血上限 now and at the next stage (what a 破境丹 or growing up brings)
-   ...(stage==='egg'?{}:{stats:petStats(pet.kind,stage as FightStage,petLevel(pet.affinity)),...(stage==='ascend'?{}:{nextStats:petStats(pet.kind,stage==='baby'?'adult':'ascend',petLevel(pet.affinity))})}),
+   ...(stage==='egg'?{}:{stats:petStats(pet.kind,stage as FightStage,petLevelOf(pet)),...(stage==='ascend'?{}:{nextStats:petStats(pet.kind,stage==='baby'?'adult':'ascend',petLevelOf(pet))})}),
    // 喂同种灵宠: the duplicates that may be fed to it, and the 亲密 the next level needs
-   foods:foodsFor(h,pet,now),nextAffinity:affinityFor(petLevel(pet.affinity)+1),
+   foods:foodsFor(h,pet,now),nextAffinity:affinityFor(petLevelOf(pet)+1,pet.kind),
    care:Object.fromEntries(Object.keys(petCareRules).map(k=>[k,pet.care?.day===day?pet.care[k as keyof typeof petCareRules]??0:0]))};
  });
  return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,eggSellPrice:petEggSellPrice,breakItem:petBreakItem,breaks:h?.breaks??0,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,pokeEgg:{price:pokeEggPriceOf(s),odds:petPokeEggOdds},holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
@@ -416,10 +416,10 @@ export function petFeed(s:State,a:Account,input:unknown,now:number){
  if(!pet.hatchedAt)fail('要喂给已经破壳的灵宠');
  home(pet,now);
  const why=notFood(h,food,now);if(why)fail(why);
- const before=petLevel(pet.affinity),part=levelProgress(pet.affinity);
- pet.affinity=Math.max(pet.affinity+petFeedAffinity,affinityFor(before+1)+Math.floor(part*(affinityFor(before+2)-affinityFor(before+1))));
+ const before=petLevelOf(pet);
+ pet.affinity=fedAffinity(pet.affinity,pet.kind);
  h.items=h.items.filter(x=>x.id!==food.id);
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petFeed',reason:'把重复的灵宠喂给同种灵宠',changes:{playerId:p.id,petId:pet.id,foodId:food.id,kind:food.kind,level:[before,petLevel(pet.affinity)],requestId:c.requestId}});
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petFeed',reason:'把重复的灵宠喂给同种灵宠',changes:{playerId:p.id,petId:pet.id,foodId:food.id,kind:food.kind,level:[before,petLevelOf(pet)],requestId:c.requestId}});
  return pet;
 }
 /** 隐藏: only the owner of the club and 副宗主 (admins) may hide their pets; a hidden pet of anyone else counts as shown. */
@@ -440,7 +440,7 @@ export function petHide(s:State,a:Account,input:unknown,now:number){
 /** What everyone may see: the pet a member carries, for the mark beside their avatar. */
 export function carriedPetBadge(p:Pick<Player,'pets'>,now:number,hide=false):{kind:PetKind;stage:PetStage;level:number}|undefined{
  const pet=carriedOwnPet(p.pets,now);if(hide&&pet?.hidden)return undefined;
- return pet?{kind:pet.kind,stage:petStage(pet),level:petLevel(pet.affinity)}:undefined;
+ return pet?{kind:pet.kind,stage:petStage(pet),level:petLevelOf(pet)}:undefined;
 }
 /** For the owner's gift button on a profile: every pet, except a gift-only one this member already has. */
 export const giftablePets=(p:Pick<Player,'pets'>|undefined)=>petKinds.filter(k=>!(petGiftKinds.includes(k)&&p?.pets?.items.some(x=>x.kind===k)));

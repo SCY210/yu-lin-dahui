@@ -50,6 +50,7 @@ try{
  assert.ok(page().includes('青羽灵雀 · 幼崽 Lv.1 · 替补守家'));assert.ok(!page().includes('碧玉麒麟 · 成年 Lv.3 · 替补守家'));
  await act(()=>buttons().filter(b=>text(b)==='挑战')[1].props.onClick());
  assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{targetId:'C',petId:'p1'});assert.ok(forms.at(-1).description.includes('由它替补守家'));
+ assert.ok(forms.at(-1).description.includes('你高对方一阶，赢了击倒羽币和亲密减半'),'以大欺小 is said before the fight');
  // Out of sorties: every challenge is off, with the reason.
  await mount(React.createElement(PetBattleSection,{data:data(battle({sortiesToday:1,block:'今天已经出征过了，明天再来'})),open,run,busy:false}));
  assert.ok(page().includes('今天已经出征过了，明天再来，现在不能出征'));

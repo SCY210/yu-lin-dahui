@@ -59,13 +59,25 @@ export const petFruitItem={name:'灵果',price:10,holdLimit:50} as const;
  * 之前每级都是 50（petAffinityPerLevel）；已有灵宠的亲密由 lib/domain/pet-level-curve.ts 换算一次，等级不变。 */
 export const petLevelCurve={first:50,step:25} as const;
 export const petAffinityPerLevel=50;
-/** 从 0 亲密到 `level` 一共要多少亲密。 */
-export const affinityFor=(level:number)=>{const n=Math.max(0,level-1);return n*petLevelCurve.first+petLevelCurve.step*n*(n-1)/2};
-export const petLevel=(affinity:number)=>{let lv=1;while(affinityFor(lv+1)<=affinity)lv++;return lv};
+/** 稀有度越高升级越难（2026-12-10 起按宗主要求）：常见 ×0.8、珍稀和稀有 ×1.2、阿尔宙斯 ×1.5，乘在 petLevelCurve 上。 */
+export const petLevelScale={draw:0.8,rare:1.2,gift:1.2} as const;
+export const petKindLevelScale:Partial<Record<string,number>>={arceus:1.5};
+export const levelScaleOf=(kind:string)=>petKindLevelScale[kind]??petLevelScale[(petInfo(kind)?.pool??'draw') as keyof typeof petLevelScale];
+/** 不分稀有度的曲线：从 0 亲密到 `level` 一共要多少（2026-12-10 晚上那一版，换算旧亲密时用）。 */
+export const plainAffinityFor=(level:number)=>{const n=Math.max(0,level-1);return n*petLevelCurve.first+petLevelCurve.step*n*(n-1)/2};
+/** 这一种灵宠从 0 亲密到 `level` 一共要多少亲密。 */
+export const affinityFor=(level:number,kind:string)=>Math.round(plainAffinityFor(level)*levelScaleOf(kind));
+export const petLevel=(affinity:number,kind:string)=>{let lv=1;while(affinityFor(lv+1,kind)<=affinity)lv++;return lv};
+export const petLevelOf=(pet:{affinity:number;kind:string})=>petLevel(pet.affinity,pet.kind);
 /** 这一级里走了多少（0–1），给亲密进度条用。 */
+export const levelProgress=(affinity:number,kind:string)=>{const lv=petLevel(affinity,kind),from=affinityFor(lv,kind);return (affinity-from)/(affinityFor(lv+1,kind)-from)};
 /** 喂同种灵宠一次加的亲密（至少升一级）：刚开始能升 2–3 级，等级越高越少，最后每次一级。 */
 export const petFeedAffinity=300;
-export const levelProgress=(affinity:number)=>{const lv=petLevel(affinity),from=affinityFor(lv);return (affinity-from)/(affinityFor(lv+1)-from)};
+/** 喂同种灵宠后的亲密：加 petFeedAffinity，至少升一级（进度比例保留）。服务器和页面用同一个算法。 */
+export function fedAffinity(affinity:number,kind:string){
+ const lv=petLevel(affinity,kind),part=levelProgress(affinity,kind),next=affinityFor(lv+1,kind);
+ return Math.max(affinity+petFeedAffinity,next+Math.floor(part*(affinityFor(lv+2,kind)-next)));
+}
 /** Daily affinity from care, per Madrid day: taps (head or belly), stroking, fruit and catching the shuttle. */
 export const petCareRules={tap:{gain:1,max:10},stroke:{gain:1,max:20},fruit:{gain:5,max:3},catch:{gain:3,max:8}} as const;
 export type PetCareKind=keyof typeof petCareRules;
@@ -88,7 +100,7 @@ export type PetRecord={id:string;kind:PetKind;at:number;source:'draw'|'gift'|'sh
  /** When it was challenged, for the daily limit. */challenged?:number[];
  /** 羁押 (lib/domain/pet-capture.ts): every time it was caught; whether it is away now is worked out from these. */captures?:PetCapture[];
  /** When a 缚灵索 last failed on it (警觉: no rope for a while). */alert?:number;
- /** 亲密已按新曲线换算（lib/domain/pet-level-curve.ts）。 */curve?:2;
+ /** 亲密已按哪一版曲线换算（lib/domain/pet-level-curve.ts）：2 不分稀有度，3 按稀有度。 */curve?:2|3;
  /** 隐藏 (lib/domain/pets.ts petHide): the owner of the club or a 副宗主 keeps it out of everyone else's sight; it counts only while they hold that role. */hidden?:boolean;
  /** 夺灵索 (lib/domain/pet-capture.ts): whom it was taken from, and when; it has been this member's since. */taken?:{from:string;by:string;at:number}[]};
 /** One 羁押: who caught it, when, until when (3 days, or sooner when let go, ransomed, rescued or freed by the owner of

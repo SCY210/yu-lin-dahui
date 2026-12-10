@@ -46,6 +46,10 @@ export const battlePotions={heal:{name:'回春丹',price:20},revive:{name:'还�
 /** The most of each potion a member may keep. */
 export const potionHoldLimit=20;
 export type BattlePotion=keyof typeof battlePotions;
+/** 以大欺小（2026-12-10 起按宗主要求）：高品阶打赢低品阶，击倒羽币和亲密只给这么多：高一阶一半，高两阶三分之一。 */
+export const bullyShare=[1,1/2,1/3] as const;
+/** The share of the rewards for a winner of `winner` stage over a loser of `loser` stage. */
+export const winShare=(winner:FightStage,loser:FightStage)=>bullyShare[Math.max(0,Math.min(2,stageRank[winner]-stageRank[loser]))];
 /** 战意: what winning brings to the next activity. Coins and season points are worked out from the records. */
 export const battleSpirit={companion:2,talent:1.5,seasonPoints:1,affinity:5,knockout:10} as const;
 export const battleLogLimit=10;

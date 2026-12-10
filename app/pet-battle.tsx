@@ -3,7 +3,7 @@ import {lazy,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
-import {battleRecovery,battleRulesVersion,replayableFrom,battleSpirit,elementFactor,elementOf,fight,skillsAt,sortieShare,woundHealAt,woundLine,woundShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
+import {battleRecovery,battleRulesVersion,replayableFrom,battleSpirit,winShare,elementFactor,elementOf,fight,skillsAt,sortieShare,woundHealAt,woundLine,woundShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
 import {PetMark} from './pet-mark';
 import {ropeLine,ropeOutcome,ropePct} from '../lib/client/rope-result';
 import {ropeOf} from '../lib/domain/pet-capture-rules';
@@ -87,9 +87,11 @@ export function offReason(o:Opponent){
 export function fightersOf(data:ClubData,battle:BattleView){
  return data.treasureShop.pets.items.filter(p=>p.stage!=='egg'&&battle.pets[p.id]&&!battle.capture?.away[p.id]);
 }
+/** 以大欺小 (winShare): what a win over a lower stage still brings. */
+function bully(mine:FightStage,theirs:FightStage){const s=winShare(mine,theirs);return s===1?'':s===0.5?'你高对方一阶，赢了击倒羽币和亲密减半。':'你高对方两阶，赢了击倒羽币和亲密只得三分之一。'}
 export function askChallenge(open:CardContext['open'],battle:BattleView,mine:Pet,v:Fighter,o:Opponent){
  open('派灵宠出征','petBattle',{targetId:o.playerId,petId:mine.id},[],x=>({targetId:x.targetId,petId:x.petId}),
-  `派「${mine.name||label(mine.kind)}」（${petStageNames[mine.stage]} Lv.${mine.level}，气血 ${v.hp}/${v.max}）去挑战 ${o.name} 的${label(o.kind)}${o.standIn?'（带着的那只重伤了，由它替补守家）':''}（${petStageNames[o.stage]} Lv.${o.level}，气血 ${o.hp}/${o.max}）。${elementOf(mine.kind as never)}对${elementOf(o.kind as never)}，${relation(mine.kind,o.kind)}。打完不会回满血，被打空就重伤、缺席下一场活动；赢了得到战意。本周还能出征 ${battle.limits.perWeek-battle.sortiesWeek} 次。`);
+  `派「${mine.name||label(mine.kind)}」（${petStageNames[mine.stage]} Lv.${mine.level}，气血 ${v.hp}/${v.max}）去挑战 ${o.name} 的${label(o.kind)}${o.standIn?'（带着的那只重伤了，由它替补守家）':''}（${petStageNames[o.stage]} Lv.${o.level}，气血 ${o.hp}/${o.max}）。${elementOf(mine.kind as never)}对${elementOf(o.kind as never)}，${relation(mine.kind,o.kind)}。打完不会回满血，被打空就重伤、缺席下一场活动；赢了得到战意。${bully(mine.stage as FightStage,o.stage)}本周还能出征 ${battle.limits.perWeek-battle.sortiesWeek} 次。`);
 }
 export function askRescue(open:CardContext['open'],mine:Pet,v:Fighter,petId:string,a:Away){
  if(!a.guard)return;
@@ -200,7 +202,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
    <button type="button" className="ghost" onClick={()=>setReplayId(b.id)}>回放</button></div></li>)}</ul>
    {battle.battles.length>shownLogs&&<button type="button" className="ghost pb-more" aria-expanded={allLogs} onClick={()=>setAllLogs(x=>!x)}>{allLogs?`只看最近 ${shownLogs} 场`:`看全部 ${battle.battles.length} 场`}</button>}</>}
   <Fold label="斗法规则" note={capture&&!capture.off?'出征次数、击倒和缚灵索':'出征次数和击倒'}>
-   <p className="pet-note">规则：每天出征 {battle.limits.perDay} 次、每周 {battle.limits.perWeek} 次；不限品阶；每只灵宠每天最多被挑战 {battle.limits.challengedPerDay} 次；活动进行中不能斗法。击倒对方多得 {battleSpirit.knockout} 羽币。</p>
+   <p className="pet-note">规则：每天出征 {battle.limits.perDay} 次、每周 {battle.limits.perWeek} 次；不限品阶；每只灵宠每天最多被挑战 {battle.limits.challengedPerDay} 次；活动进行中不能斗法。击倒对方多得 {battleSpirit.knockout} 羽币；高品阶打赢低品阶，羽币和亲密减半，高两阶只得三分之一。</p>
    {rules&&!capture.off&&<p className="pet-note">斗法赢了、把对方灵宠打到重伤，10 分钟内可以甩一根缚灵索，几款任选（{rules.ropes.map(x=>`${x.name} ${x.price} 羽币、成功率 ${ropePct(x.chance)}%${'keep' in x&&x.keep?'、成功就永久归你':''}`).join('；')}），每周共 {rules.rope.perWeek} 根，捆住就押在你座下 {rules.days} 天。宗主赠予的灵宠和入门不满 {rules.newcomerDays} 天的球友不会被抓。</p>}
   </Fold>
   {garden}

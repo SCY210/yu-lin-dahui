@@ -3,7 +3,7 @@ import {isClubOwner} from './ownership';
 import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {carriedOwnPet,heldBy,isHiddenPet,holding,member,petDay,petOf,petStage} from './pets';
 import {madridWeek} from './pet-buffs';
-import {petHoldLimit,petLevel,type PetHolding,type PetRecord} from './pet-catalog';
+import {petHoldLimit,petLevelOf,type PetHolding,type PetRecord} from './pet-catalog';
 import {activeCapture,captureEnd,captureMs,captureRules,ropeKindIds,ropeOf} from './pet-capture-rules';
 import {fail,type Account,type Player,type State} from './types';
 
@@ -83,7 +83,7 @@ export function petRope(s:State,a:Account,input:unknown,now:number,random:()=>nu
   pet.name=undefined;pet.alert=undefined;pet.taken=[...(pet.taken??[]).slice(-9),{from:q.id,by:p.id,at:now}];
   h.items.push(pet);
  }else if(result==='caught'){
-  pet.captures=[...(pet.captures??[]).slice(-9),{by:p.id,at:now,until:now+captureMs,lv:petLevel(pet.affinity),petId:log.attacker.petId,battleId:log.id}];
+  pet.captures=[...(pet.captures??[]).slice(-9),{by:p.id,at:now,until:now+captureMs,lv:petLevelOf(pet),petId:log.attacker.petId,battleId:log.id}];
   carryAnother(qh,pet,now);
  }else pet.alert=now;
  const rope={result,chance,at:now,kind:kind.id};
@@ -150,10 +150,10 @@ export function revengeOn(attacker:Pick<Player,'pets'>,defenderId:string,now:num
 /** What everyone's 羁押 looks like to this member: the pets they hold, their own pets away, 护主符 and ropes. */
 export function captureView(s:State,a:Account,now:number){
  const p=s.players.find(x=>x.id===a.playerId),h=p?.pets,names=new Map(s.players.map(x=>[x.id,x.name]));
- const held=p?heldBy(s,p.id,now).map(({owner,pet,cap})=>({petId:pet.id,kind:pet.kind,stage:petStage(pet),level:petLevel(pet.affinity),ownerName:owner.name,left:captureEnd(pet,cap).at-now,
+ const held=p?heldBy(s,p.id,now).map(({owner,pet,cap})=>({petId:pet.id,kind:pet.kind,stage:petStage(pet),level:petLevelOf(pet),ownerName:owner.name,left:captureEnd(pet,cap).at-now,
   carried:(()=>{const last=[...(h?.carry??[])].sort((x,y)=>x.at-y.at).at(-1);return last?.petId===pet.id&&last.cap===cap.at})()})):[];
  const away=Object.fromEntries((h?.items??[]).flatMap(pet=>{const r=p&&rescueOf(s,p,pet.id,now);if(!r)return [];
-  return [[pet.id,{kind:pet.kind,stage:petStage(pet),name:pet.name??'',byId:r.cap.by,byName:names.get(r.cap.by)??'',left:captureEnd(pet,r.cap).at-now,guard:r.guard?{kind:r.guard.kind,stage:petStage(r.guard),level:petLevel(r.guard.affinity)}:null,triedToday:r.triedToday}]]}));
+  return [[pet.id,{kind:pet.kind,stage:petStage(pet),name:pet.name??'',byId:r.cap.by,byName:names.get(r.cap.by)??'',left:captureEnd(pet,r.cap).at-now,guard:r.guard?{kind:r.guard.kind,stage:petStage(r.guard),level:petLevelOf(r.guard)}:null,triedToday:r.triedToday}]]}));
  const all=isClubOwner(s,a)?s.players.flatMap(o=>(o.pets?.items??[]).flatMap(pet=>{const cap=activeCapture(pet,now);
   return cap?[{petId:pet.id,kind:pet.kind,ownerName:o.name,byName:names.get(cap.by)??'',left:captureEnd(pet,cap).at-now}]:[]})):null;
  return {off:captureOff(s),rules:captureRules,wards:h?.wards??0,ropesWeek:sameWeek(h?.ropes,now),held,away,all};

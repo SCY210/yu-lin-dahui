@@ -8,8 +8,8 @@ import {realmLedger} from '../lib/domain/realm-rating';
 import {levelFactor,petStats} from '../lib/domain/pet-battle-rules';
 import {giftPackNotices,treasureGiftPack} from '../lib/domain/gift-packs';
 import {petGardenView} from '../lib/domain/pet-garden';
-import {migratePetLevelCurve,petLevelCurveSince} from '../lib/domain/pet-level-curve';
-import {affinityFor,levelProgress,petBreakItem,petLevel} from '../lib/domain/pet-catalog';
+import {migratePetLevelCurve,petRarityCurveSince} from '../lib/domain/pet-level-curve';
+import {affinityFor,levelProgress,petBreakItem,petLevel,plainAffinityFor} from '../lib/domain/pet-catalog';
 import {petBattle,petBattleView,petHp} from '../lib/domain/pet-battle';
 import {ropeBlock} from '../lib/domain/pet-capture';
 import {projectClubState} from '../lib/club-view';
@@ -434,18 +434,20 @@ test('宝可梦灵蛋: 100 coins for one of the four 宝可梦, 阿尔宙斯 at 
  assert.equal(view(s,'B',t0).pillPrice,50);assert.equal(view(s,'B',t0).breakItem.price,150);
 });
 
-test('亲密 levels get harder: 50 to Lv.2, then 25 more each level; the old 50-a-level pets keep their level and progress once',()=>{
- assert.deepEqual([2,3,4,8,20].map(affinityFor),[50,125,225,875,5225]);
- assert.deepEqual([0,49,50,124,125,874,875].map(petLevel),[1,1,2,2,3,7,8]);
- assert.equal(levelProgress(175),0.5);
- const s=fixture(),later=petLevelCurveSince+day;
+test('亲密 levels get harder, and more so for rarer pets; pets from before keep their level and progress once',()=>{
+ assert.deepEqual([2,3,4,8,20].map(plainAffinityFor),[50,125,225,875,5225]);
+ assert.deepEqual(['fire','qilin','fairy','arceus'].map(k=>affinityFor(8,k)),[700,1050,1050,1313],'common ×0.8, rare and gift ×1.2, 阿尔宙斯 ×1.5');
+ assert.deepEqual([petLevel(875,'fire'),petLevel(875,'qilin')],[8,7],'the same 亲密: a lower level for the rarer one');
+ assert.equal(levelProgress(140,'fire'),0.5);
+ const s=fixture(),later=petRarityCurveSince+day;
  const b=acct(s,'B'),egg=petClaim(s,b,{requestId:crypto.randomUUID()},t0,()=>0);egg.affinity=1025;
- const other=petGift(s,acct(s,'A'),{playerId:'B',kind:'qilin'},t0);other.affinity=0;
- const fresh=petGift(s,acct(s,'A'),{playerId:'B',kind:'qing'},later);fresh.affinity=100;
- assert.equal(migratePetLevelCurve(s,later),true);assert.equal(fresh.affinity,100,'a pet from after the change is already on the new curve');
- assert.equal(petLevel(egg.affinity),21,'old Lv.21 (1025 = 20×50 + 25) stays Lv.21');
- assert.equal(egg.affinity,affinityFor(21)+Math.floor(0.5*(affinityFor(22)-affinityFor(21))),'and halfway, as before');
- assert.equal(other.affinity,0);assert.equal(migratePetLevelCurve(s,later+1),false,'once');assert.equal(migratePetLevelCurve(fixture(),later),false,'nothing to do, nothing changed');
+ const plain=petGift(s,acct(s,'A'),{playerId:'B',kind:'qilin'},t0);plain.affinity=125;plain.curve=2;
+ const fresh=petGift(s,acct(s,'A'),{playerId:'B',kind:'tiger'},later);fresh.affinity=100;
+ assert.equal(migratePetLevelCurve(s,later),true);assert.equal(fresh.affinity,100,'a pet from after the change is already on its curve');
+ assert.equal(petLevel(egg.affinity,egg.kind),21,'old Lv.21 (1025 = 20×50 + 25) stays Lv.21');
+ assert.equal(egg.affinity,affinityFor(21,egg.kind)+Math.floor(0.5*(affinityFor(22,egg.kind)-affinityFor(21,egg.kind))),'and halfway, as before');
+ assert.deepEqual([plain.affinity,petLevel(plain.affinity,'qilin')],[150,3],'one on the plain curve (Lv.3 at 125) is Lv.3 on its own');
+ assert.equal(migratePetLevelCurve(s,later+1),false,'once');assert.equal(migratePetLevelCurve(fixture(),later),false,'nothing to do, nothing changed');
  assert.equal(s.audits.filter(x=>x.action==='migratePetLevelCurve').length,1);
 });
 
@@ -456,19 +458,19 @@ test('喂同种灵宠: a duplicate fed to a hatched pet of the same kind gives 3
  const gift=petGift(s,owner,{playerId:'B',kind:'fire'},t0);
  p.pets!.carry=[{petId:carried.id,at:t0}];p.pets!.nest=nest.id;
  assert.deepEqual(view(s,'B',t0).items.find(x=>x.id===main.id)!.foods.sort(),[dup.id,egg.id].sort(),'only the duplicates that may go');
- assert.equal(view(s,'B',t0).items.find(x=>x.id===main.id)!.nextAffinity,125);
+ assert.equal(view(s,'B',t0).items.find(x=>x.id===main.id)!.nextAffinity,100,'Lv.3 of a common pet: 100');
  for(const [food,why] of [[gift,/宗主赠予/],[carried,/正带着/],[nest,/孵化巢/],[other,/同一种/],[main,/自己/]] as const)
   assert.throws(()=>petFeed(s,b,{petId:main.id,foodId:food.id,requestId:crypto.randomUUID()},t0),why);
  assert.throws(()=>petFeed(s,b,{petId:egg.id,foodId:dup.id,requestId:crypto.randomUUID()},t0),/已经破壳/);
  const requestId=crypto.randomUUID();
  petFeed(s,b,{petId:main.id,foodId:dup.id,requestId},t0);petFeed(s,b,{petId:main.id,foodId:dup.id,requestId},t0);
- assert.equal(petLevel(main.affinity),5);assert.equal(main.affinity,350,'early on: Lv.2 to Lv.5');
+ assert.equal(petLevel(main.affinity,'fire'),5);assert.equal(main.affinity,350,'early on: Lv.2 to Lv.5');
  assert.ok(!p.pets!.items.some(x=>x.id===dup.id),'the fed one is gone');
  assert.equal(s.audits.filter(x=>x.action==='petFeed').length,1,'once per request');
  await apply(s,b,'petFeed',{petId:main.id,foodId:egg.id,requestId:crypto.randomUUID()},t0);
- assert.equal(petLevel(main.affinity),6,'an egg counts too: 650 is Lv.6');
- main.affinity=affinityFor(20);const last=mk();petFeed(s,b,{petId:main.id,foodId:last.id,requestId:crypto.randomUUID()},t0);
- assert.equal(petLevel(main.affinity),21,'later on: still one level');assert.equal(main.affinity,affinityFor(21));
+ assert.equal(petLevel(main.affinity,'fire'),7,'an egg counts too: 650 is Lv.7 of a common pet');
+ main.affinity=affinityFor(20,'fire');const last=mk();petFeed(s,b,{petId:main.id,foodId:last.id,requestId:crypto.randomUUID()},t0);
+ assert.equal(petLevel(main.affinity,'fire'),21,'later on: still one level');assert.equal(main.affinity,affinityFor(21,'fire'));
  assert.throws(()=>petFeed(s,acct(s,'C'),{petId:main.id,foodId:carried.id,requestId:crypto.randomUUID()},t0));
 });
 

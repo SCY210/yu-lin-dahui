@@ -5,7 +5,7 @@ import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {type PetKind,type PetRecord} from '../lib/domain/pets';
 import {battleMarks,markOf} from '../lib/domain/pet-buffs';
-import {edgeOf,petStats,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince} from '../lib/domain/pet-battle-rules';
+import {edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince} from '../lib/domain/pet-battle-rules';
 import {isWounded,limitsOf,petBattle,petBattleReset,petBattleLimits,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll,petRevivePlayer} from '../lib/domain/pet-battle';
 import {giftPackNotices} from '../lib/domain/gift-packs';
 import {realmLedger} from '../lib/domain/realm-rating';
@@ -320,4 +320,17 @@ test('阿尔宙斯 is stronger from battle rules v3 (攻击 and 气血 ×1.3 ins
  const a={kind:'arceus' as const,stage:'adult' as const,level:5,max:140,hp:140},b={kind:'qilin' as const,stage:'adult' as const,level:5,max:140,hp:140};
  assert.notDeepEqual(fight(a,b,7,2).hp,fight(a,b,7).hp,'the v2 numbers are kept for old replays');
  assert.deepEqual(fight(a,b,7,2),fight(a,b,7,2));
+});
+
+test('以大欺小: beating a lower stage brings half the coins and 亲密, two stages lower a third; the lower one winning gets it all',()=>{
+ assert.deepEqual([winShare('ascend','baby'),winShare('adult','baby'),winShare('ascend','adult'),winShare('baby','ascend'),winShare('adult','adult')],[1/3,1/2,1/2,1,1]);
+ let checked=0;
+ for(let i=1;i<200&&checked<1;i++){
+  const s=fixture(),mine=give(s,'A','qilin','ascend'),theirs=give(s,'B','fire','baby');
+  const log=petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},t0,()=>i/200);
+  if(log.winner!==0||!log.knockout)continue;
+  assert.equal(log.coins,3,'10 coins → a third');assert.equal(mine.affinity,2,'5 亲密 → a third');
+  assert.equal(treasureBalance(s,'A'),3);assert.equal(theirs.affinity,0);checked++;
+ }
+ assert.equal(checked,1,'a knockout win was found');
 });

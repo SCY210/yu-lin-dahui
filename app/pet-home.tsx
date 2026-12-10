@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
-import {affinityFor,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
+import {fedAffinity,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
 import {petBondBonus,petCompanionCoins,petTalents,talentStrength} from '../lib/domain/pet-buffs';
 import {PetMark,eggColor} from './pet-mark';
 import {deskPetEvent,deskPetOf,deskPetPick,deskPetShown,setDeskPetPick,setDeskPetShown} from './desk-pet';
@@ -164,7 +164,7 @@ export function PetHome({data,open,run,busy=false}:Props){
  },[pet?.id,pet?.canGrow,queue]);
  const claim=()=>void queue('petClaim',{}).then(()=>{setViewId(null);setTab('pet')});
  const view=(id:string)=>{setViewId(id);setTab('pet')};
- const lv=pet&&pet.stage!=='egg'?levelProgress(pet.affinity)*100:0;
+ const lv=pet&&pet.stage!=='egg'?levelProgress(pet.affinity,pet.kind)*100:0;
  const battle=pets.battle,away=Object.keys(battle?.capture?.away??{}).length;
  const tabs:[Tab,string,React.ReactNode][]=[['pet','灵宠',null],
   ...(battle?[['battle','斗法',battle.unseen>0?<em className="pet-tab-news" aria-label={`${battle.unseen} 条新战报`}>{battle.unseen}</em>:away?<em className="pet-tab-news" aria-label="有灵宠被羁押">!</em>:null] as [Tab,string,React.ReactNode]]:[]),
@@ -237,8 +237,7 @@ function FeedButton({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open
  const foods=(pet.foods??[]).map(id=>pets.items.find(x=>x.id===id)).filter((x):x is Pet=>!!x);
  if(!foods.length)return null;
  // the same rule as the server: 300 亲密, at least one level (the progress in it kept)
- const lv=petLevel(pet.affinity),part=(pet.affinity-affinityFor(lv))/(affinityFor(lv+1)-affinityFor(lv));
- const to=petLevel(Math.max(pet.affinity+petFeedAffinity,affinityFor(lv+1)+Math.floor(part*(affinityFor(lv+2)-affinityFor(lv+1)))));
+ const lv=petLevel(pet.affinity,pet.kind),to=petLevel(fedAffinity(pet.affinity,pet.kind),pet.kind);
  const ask=()=>open('喂同种灵宠','petFeed',{petId:pet.id,foodId:foods[0].id},[{key:'foodId',label:'喂掉哪一只',type:'select',
   options:foods.map(x=>[x.id,`${title(x)} · ${petStageNames[x.stage]}${x.stage==='egg'?'':` Lv.${x.level}`}`])}],v=>({petId:v.petId,foodId:v.foodId}),
   `把一只重复的${label(pet.kind)}喂给「${title(pet)}」，加 ${petFeedAffinity} 亲密（至少升一级），从 Lv.${lv} 升到 Lv.${to}。等级越高，喂一只升得越少。喂掉的那只就没了，它的亲密、局数和战绩都不会留下，储物戒空出一格。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。`);
