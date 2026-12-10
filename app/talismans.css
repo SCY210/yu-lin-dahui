@@ -5,14 +5,13 @@
 .tl-head h2{display:flex;align-items:center;gap:8px;margin:0;font-size:18px}.tl-head h2 svg{color:#b23a26}
 .tl-edit{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:4px 10px;font-size:13px}
 .tl-rule{margin:8px 0 12px;font-size:12px;line-height:1.7;color:var(--ts-muted,#69708a)}
+.tl-rule .tl-only{color:#b23a26;font-weight:700}
 .tl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin:0;padding:0;list-style:none;min-width:0}
 .tl-card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:start;min-width:0;padding:12px;border:1px solid var(--ts-border,#e3e6f0);border-radius:14px;background:var(--ts-card,#fff)}
 .tl-on{border-color:#c9a24e;box-shadow:0 0 0 2px #e6c27866}
 .tl-body{display:flex;flex-direction:column;gap:4px;min-width:0}
 .tl-body strong{font-size:15px}.tl-body p{margin:0;font-size:12px;line-height:1.6;color:var(--ts-ink,#20243b)}
 .tl-body small{font-size:12px;color:var(--ts-muted,#69708a)}.tl-body .tl-live{color:#b23a26;font-weight:600}
-.tl-actions{grid-column:1/-1;display:flex;gap:6px;min-width:0}
-.tl-actions>button{flex:1 1 0;min-width:0;min-height:38px;padding:6px 8px;font-size:13px}
 /* 符纸：黄纸、朱砂边、中间一个字。 */
 .tl-paper{position:relative;display:grid;place-items:center;width:38px;height:56px;border-radius:3px;background:linear-gradient(180deg,#ffe58a,#f4c74a);box-shadow:inset 0 0 0 2px #f4c74a,inset 0 0 0 3px #c0392b,0 2px 6px #8a5a0033}
 .tl-paper::before,.tl-paper::after{content:'';position:absolute;left:50%;width:14px;height:2px;margin-left:-7px;background:#c0392b;border-radius:1px}

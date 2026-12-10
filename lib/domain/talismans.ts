@@ -2,7 +2,6 @@ import {z} from 'zod';
 import {isGuest} from './guests';
 import {isClubOwner} from './ownership';
 import {parseDomainCommand} from './command-contract';
-import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {eventRankingEnabled} from './event-ranking';
 import {bountyEvent,bountyOutcome} from './bounties';
 import {realmLedger,type RatedGame,type RealmLedger} from './realm-rating';
@@ -16,7 +15,8 @@ export * from './talisman-catalog';
 const price=z.number().int().min(1).max(1000000);
 export const talismanBuyInput=z.object({kind:z.enum(talismanKinds),expectedPrice:price,requestId:z.string().uuid()}).strict();
 export const talismanUseInput=z.object({kind:z.enum(talismanKinds)}).strict();
-export const talismanSettingsInput=z.object({prices:z.object(Object.fromEntries(talismanKinds.map(k=>[k,price])) as Record<TalismanKind,typeof price>).strict(),perQuarter:z.number().int().min(0).max(100)}).strict();
+/** `prices` is optional: 灵符 are no longer sold (2026-12-10), so the shop only sends `perQuarter`; older clients still send prices. */
+export const talismanSettingsInput=z.object({prices:z.object(Object.fromEntries(talismanKinds.map(k=>[k,price])) as Record<TalismanKind,typeof price>).strict().optional(),perQuarter:z.number().int().min(0).max(100)}).strict();
 const schemas={talismanBuy:talismanBuyInput,talismanUse:talismanUseInput,talismanSettings:talismanSettingsInput};
 export const talismanActions=Object.keys(schemas);
 export function isTalismanAction(action:string){return talismanActions.includes(action)}
@@ -107,18 +107,14 @@ function memberPlayer(s:State,a:Account,doing:string){
  if(!p?.enabled||isGuest(s,p.id)||!s.accounts.some(x=>x.playerId===p.id))fail(`只有已启用的正式球友可以${doing}`);
  return p;
 }
-/** 买一张灵符：扣羽币，收进储物戒，等自己挑时间用。同一请求编号重发只返回原结果。 */
-export function talismanBuy(s:State,a:Account,input:unknown,now:number){
- const c=talismanBuyInput.parse(input),p=memberPlayer(s,a,'购买灵符'),cost=talismanSettings(s).prices[c.kind],name=talismanName(c.kind);
+export const talismanNotForSale='灵符只能从机缘匣抽到，宝阁不再出售';
+/** 买灵符已停售（2026-12-10 群主要求）：灵符只能从机缘匣抽到。旧客户端发来的购买一律拒绝，不扣羽币；
+ * 停售前已经成功的同一请求编号重发时仍返回原来那张，不重复扣费。 */
+export function talismanBuy(s:State,a:Account,input:unknown){
+ const c=talismanBuyInput.parse(input),p=memberPlayer(s,a,'购买灵符'),name=talismanName(c.kind);
  const prior=s.treasureLedger.find(r=>r.actor===a.id&&r.requestId===c.requestId);
  if(prior){if(prior.playerId!==p.id||prior.kind!=='redeem'||prior.reason!==`灵符：${name}`)fail('此请求编号已经用于其他操作');return p.talismans?.find(t=>t.requestId===c.requestId)}
- if(c.expectedPrice!==cost)fail('409: 灵符价格已更新，请刷新后重新确认');
- if(treasureBalance(s,p.id)<cost)fail('囊中羽币不足');
- appendTreasureLedger(s,{playerId:p.id,delta:-cost,kind:'redeem',reason:`灵符：${name}`,actor:a.id,at:now,requestId:c.requestId});
- const record:TalismanRecord={id:crypto.randomUUID(),kind:c.kind,at:now,requestId:c.requestId};
- p.talismans=[...(p.talismans??[]),record];
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'talismanBuy',reason:'购买灵符',changes:{playerId:p.id,kind:c.kind,price:cost}});
- return record;
+ fail(talismanNotForSale);
 }
 /** 使用灵符：用掉储物戒里最早买的一张。同一种灵符一次只能有一张生效，每个排名季度每种最多用 perQuarter 张。 */
 export function talismanUse(s:State,a:Account,input:unknown,now:number){
@@ -132,16 +128,16 @@ export function talismanUse(s:State,a:Account,input:unknown,now:number){
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'talismanUse',reason:'使用灵符',changes:{playerId:p.id,kind:c.kind,talismanId:held.id}});
  return held;
 }
-/** 宗主调整灵符价格和每季可用张数；已买和已用的灵符不变。 */
+/** 宗主调整每季可用张数；已抽到和已用的灵符不变。灵符停售后宝阁不再发价格，没发价格时保留原来存的价格（只有旧客户端还会发）。 */
 export function updateTalismanSettings(s:State,a:Account,input:unknown,now:number){
  if(!isClubOwner(s,a))fail('403: 只有宗主可以调整灵符');
- const c=talismanSettingsInput.parse(input),before=talismanSettings(s);
- s.settings.talismans=c;
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'talismanSettings',reason:'调整灵符价格与每季次数',changes:{before,after:c}});
+ const c=talismanSettingsInput.parse(input),before=talismanSettings(s),prices=c.prices??s.settings.talismans?.prices;
+ s.settings.talismans={...(prices?{prices}:{}),perQuarter:c.perQuarter} as TalismanSettings;
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'talismanSettings',reason:c.prices?'调整灵符价格与每季次数':'调整灵符每季次数',changes:{before,after:s.settings.talismans}});
 }
 export function applyTalismans(s:State,a:Account,action:string,input:unknown,now:number){
  const parsed=parseDomainCommand(schemas,action,input);if(!parsed)return false;
- if(parsed.action==='talismanBuy')talismanBuy(s,a,parsed.payload,now);
+ if(parsed.action==='talismanBuy')talismanBuy(s,a,parsed.payload);
  else if(parsed.action==='talismanUse')talismanUse(s,a,parsed.payload,now);
  else updateTalismanSettings(s,a,parsed.payload,now);
  return true;

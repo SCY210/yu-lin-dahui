@@ -177,6 +177,32 @@ span.avatar.fds-face{width:var(--fds-face);height:var(--fds-face)}
 @media (max-height:620px){.fds{--fds-face:124px;--fds-stage:clamp(200px,40vh,300px)}.fds .fds-note{font-size:13px;line-height:1.6}.fds .fds-take{min-height:46px;margin-top:8px}}
 @media (max-height:520px) and (min-width:560px){.fds-body{flex-direction:row;gap:20px}.fds-stage{width:min(46vw,340px);height:min(86vh,320px)}.fds-copy{align-items:center;max-width:min(46vw,360px)}}
 @media (max-width:360px){.fds{--fds-face:132px}.fds .fds-take{min-width:180px}}
+/* 十连启匣的总揭晓 (FrameDrawTenShow)：十格依次浮现（约 1.3s），之后标题、合计和按钮出现（--fds-at 与 DRAW_TEN_REVEAL_MS 一致）。
+   灵环是静止图片，奖品插画的闪光和轻烟也停下，同屏十格只动 transform 和 opacity，且只动一次。 */
+.fds-ten{--fds-at:1.3s;--fds-ten-cell:clamp(58px,17vw,92px)}
+.fds-ten[data-skip]{--fds-at:.1s}
+.fds-ten-body{position:absolute;inset:0;z-index:5;display:flex;overflow-y:auto;overscroll-behavior:contain;padding:max(14px,env(safe-area-inset-top)) 12px max(18px,env(safe-area-inset-bottom))}
+.fds-ten-inner{margin:auto;display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;max-width:560px}
+.fds-ten-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;width:100%;margin:6px 0 0;padding:0;list-style:none}
+.fds-ten-cell{--edge:var(--tier-none,#9a948a);position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;padding:8px 3px 6px;border-radius:12px;border:1px solid color-mix(in srgb,var(--edge) 70%,transparent);background:radial-gradient(circle at 50% 38%,color-mix(in srgb,var(--edge) 26%,transparent),#0000004d 72%);animation:fds-ten-in .38s cubic-bezier(.2,.9,.3,1.2) calc(.12s + var(--i) * 85ms) both}
+.fds-ten[data-skip] .fds-ten-cell{animation:none}
+.fds-ten-purple{--edge:var(--tier-purple,#c08bff)}.fds-ten-blue{--edge:var(--tier-blue,#63b3ff)}.fds-ten-green{--edge:var(--tier-green,#6fd394)}.fds-ten-white{--edge:var(--tier-white,#e4ddd0)}
+.fds-ten-gold{--edge:#ffd36b;border-width:2px;box-shadow:0 0 0 1px #fff3c4aa,0 0 18px #ffcf6a88,inset 0 0 14px #ffd36b55}
+.fds-ten-none{opacity:.72}
+.fds-ten-art{display:grid;place-items:center;width:calc(var(--fds-ten-cell) * .72);height:calc(var(--fds-ten-cell) * .72)}
+.fds-ten-art .fpa{width:100%;height:100%}
+.fds-ten .fpa-glint,.fds-ten .fpa-puff{animation:none}
+span.avatar.fds-ten-face{width:calc(var(--fds-ten-cell) * .5);height:calc(var(--fds-ten-cell) * .5)}
+.fds-ten-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-width:100%;font-size:11px;line-height:1.35;color:var(--fds-sub);word-break:break-all}
+.fds-ten-gold .fds-ten-name{color:#ffe7a8;font-weight:700}
+.fds-ten-tag{position:absolute;top:-7px;left:50%;translate:-50% 0;padding:0 6px;border-radius:999px;font-size:10px;line-height:15px;white-space:nowrap;color:#4a2603;background:linear-gradient(180deg,#fff0c2,#e7b956)}
+.fds-ten-worn .fds-ten-tag{background:linear-gradient(180deg,#fffbe8,#ffd36b);box-shadow:0 0 8px #ffd36b}
+.fds .fds-ten-sum{display:flex;flex-direction:column;gap:3px;margin:4px 0 0;padding:8px 14px;list-style:none;font-size:13px;line-height:1.6;color:var(--fds-sub);border:1px solid color-mix(in srgb,var(--fds-g2) 45%,transparent);border-radius:12px;background:color-mix(in srgb,var(--fds-g2) 10%,transparent);animation:fds-up .45s ease-out calc(var(--fds-at) + .2s) both}
+.wuxia-theme .fds-ten-cell,.wuxia-theme .fds .fds-ten-sum{border-radius:4px}
+.fds-ten .fds-take{margin-top:4px;animation-delay:calc(var(--fds-at) + .3s)}
+@keyframes fds-ten-in{0%{transform:translateY(14px) scale(.6);opacity:0}100%{transform:none;opacity:1}}
+@media (max-width:360px){.fds-ten-grid{gap:5px}.fds-ten-name{font-size:10px}}
+@media (max-height:520px) and (min-width:560px){.fds-ten-inner{max-width:760px}.fds-ten-grid{grid-template-columns:repeat(10,minmax(0,1fr))}.fds-ten{--fds-ten-cell:clamp(52px,8.5vw,80px)}}
 /* 减少动态效果：不播开场，直接给出揭晓画面的最终状态。 */
 @media (prefers-reduced-motion:reduce){
  .fds *,.fds *::before,.fds *::after,.fds-veil{animation:none!important}

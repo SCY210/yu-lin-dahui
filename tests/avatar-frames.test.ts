@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {apply} from '../lib/domain/commands';
-import {avatarFrames,frameBase,frameBoxes,frameBoxPrice,frameDraw,frameDrawKeep,frameDrawOdds,frameDrawPity,frameDrawTotalWeight,frameEquip,framePrizeCoins,frameSell,frameSellPrice,frameSwap,frameUpgrade,frameUpgradeFor,framesInBox,openFrameBoxes,rollFramePrize,wornFrame} from '../lib/domain/avatar-frames';
+import {avatarFrames,frameBase,frameBoxes,frameBoxPrice,frameDraw,frameDrawBatch,frameDrawKeep,frameDrawPartId,frameDrawOdds,frameDrawPity,frameDrawTotalWeight,frameEquip,framePrizeCoins,ownedFrames,frameSell,frameSellPrice,frameSwap,frameUpgrade,frameUpgradeFor,framesInBox,openFrameBoxes,rollFramePrize,wornFrame} from '../lib/domain/avatar-frames';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {coinEpoch as at,coinFixture} from './helpers/automatic-coins-fixture';
+import {talismanUse} from '../lib/domain/talismans';
 import type {State} from '../lib/domain/types';
 
 const owner=(s:State)=>s.accounts[0],member=(s:State)=>s.accounts[1],classic=framesInBox('classic');
@@ -206,4 +207,86 @@ test('空空如也 gives nothing: no coins, no talisman, no frame, but the pity 
  assert.deepEqual(s.treasureLedger.slice(ledger).map(r=>[r.kind,r.delta,r.reason]),[['redeem',-frameBoxPrice,'机缘匣：空空如也']]);
  assert.equal(p.frameLuck?.classic,1);
  assert.deepEqual(p.frameEmpty,{count:1,at:[at]},'多谢惠顾 keeps its own count');
+});
+
+test('a talisman drawn from the 机缘匣 waits in the ring and is used like any other',()=>{
+ const s=funded(frameBoxPrice),p=s.players[1];
+ assert.equal(open(s,rollFor(o=>o.tier==='purple'&&o.talisman==='shield')).talisman,'shield');
+ talismanUse(s,member(s),{kind:'shield'},at+1000);
+ assert.equal(p.talismans?.[0].usedAt,at+1000);
+});
+
+/** Hands out the given rolls in order (the last one repeats). A rolled tier takes one roll; a frame pick takes one more;
+ * the pity frame takes only the pick. */
+const rolls=(...values:number[])=>{let i=0;return()=>values[Math.min(i++,values.length-1)]};
+const ten=(s:State,random:()=>number,requestId:string=crypto.randomUUID(),box:'classic'|'xmas'|'zodiac'='classic',extra:Record<string,unknown>={})=>frameDrawBatch(s,member(s),{box,count:10,expectedPrice:frameBoxes.find(b=>b.id===box)!.price,requestId,...extra},at,random);
+
+test('十连启匣 draws ten times in one command at ten times the price, each by the single-draw rules, and a resend charges nothing',()=>{
+ const s=funded(frameBoxPrice*10),p=s.players[1],requestId=crypto.randomUUID(),white=rollFor(o=>o.tier==='white');
+ const ledger=s.treasureLedger.length,got=ten(s,()=>white,requestId);
+ assert.equal(got.length,10);
+ assert.deepEqual(got.map(d=>d.requestId),Array.from({length:10},(_,i)=>frameDrawPartId(requestId,i)));
+ assert.deepEqual(got.map(d=>d.requestId).slice(0,3),[requestId,requestId+':2',requestId+':3'],'the first draw keeps the request id, the rest add :2 … :10');
+ assert.ok(got.every(d=>d.batch===requestId&&d.box==='classic'));
+ assert.deepEqual(got.map(d=>d.tier),[...Array(9).fill('white'),'gold'],'nine misses, then the pity frame');
+ const rows=s.treasureLedger.slice(ledger);
+ assert.deepEqual(rows.filter(r=>r.kind==='redeem').map(r=>r.delta),Array(10).fill(-frameBoxPrice),'ten charges at the box price, no discount');
+ assert.deepEqual(rows.filter(r=>r.kind==='prize').map(r=>r.delta),Array(9).fill(5));
+ assert.equal(new Set(rows.map(r=>r.requestId)).size,rows.length,'every ledger row has its own request id');
+ assert.equal(rows[0].reason,'机缘匣（十连 1/10）：开出 5 羽币');assert.ok(rows.at(-1)!.reason.startsWith('机缘匣（十连 10/10）：抽中「'));
+ assert.equal(treasureBalance(s,'p1'),45);
+ assert.equal(p.frameDraws?.length,10);assert.equal(p.frameLuck?.classic,0);assert.equal(p.avatarFrame,got[9].frameId);
+ assert.equal(s.audits.filter(a=>a.action==='frameDraw').length,10);
+ // The same request again: the same ten, nothing charged, paid or drawn.
+ const audits=s.audits.length,again=ten(s,()=>rollFor(o=>o.tier==='gold'),requestId);
+ assert.deepEqual(again,got);assert.equal(treasureBalance(s,'p1'),45);assert.equal(s.treasureLedger.length,ledger+19);assert.equal(p.frameDraws?.length,10);assert.equal(s.audits.length,audits);
+ assert.deepEqual(frameDraw(s,member(s),{count:10,expectedPrice:frameBoxPrice,requestId},at),got[9],'frameDraw answers with the last of the ten');
+});
+
+test('十连 keeps the pity count running from where it was, and a full ten always holds a frame',()=>{
+ const s=funded(frameBoxPrice*20),p=s.players[1],white=rollFor(o=>o.tier==='white');
+ p.frameLuck={classic:6};
+ const got=ten(s,()=>white);
+ assert.deepEqual(got.map(d=>d.tier),['white','white','white','gold','white','white','white','white','white','white'],'three more misses, the pity frame, then counting again');
+ assert.equal(p.frameLuck?.classic,6);
+ // From any count, ten draws reach the pity frame.
+ for(let luck=0;luck<frameDrawPity;luck++){const t=funded(frameBoxPrice*10);t.players[1].frameLuck={classic:luck};assert.ok(ten(t,()=>white).some(d=>d.tier==='gold'),'luck '+luck)}
+ // The newest frame drawn is the one worn.
+ const two=funded(frameBoxPrice*10),gold=rollFor(o=>o.tier==='gold');
+ const both=ten(two,rolls(gold,0,...Array(8).fill(white),gold,0.99));
+ assert.deepEqual(both.filter(d=>d.frameId).map(d=>d.frameId),[classic[0].id,classic.at(-1)!.id]);
+ assert.equal(two.players[1].avatarFrame,classic.at(-1)!.id,'the last new frame is worn');assert.equal(two.players[1].avatarFrames?.length,2);
+});
+
+test('十连 stops when the box is complete and charges only the draws made',()=>{
+ const s=funded(frameBoxPrice*10),p=s.players[1],xmas=framesInBox('xmas');
+ p.avatarFrames=[{id:xmas[0].id,at,requestId:'fixture-a'}];
+ const got=ten(s,()=>0,crypto.randomUUID(),'xmas');
+ assert.deepEqual(got.map(d=>d.tier),['gold','gold'],'two frames left, two draws');
+ assert.equal(treasureBalance(s,'p1'),frameBoxPrice*8,'only two draws are paid');
+ assert.equal(s.treasureLedger.filter(r=>r.kind==='redeem').length,2);
+ assert.deepEqual(new Set(ownedFrames(p)),new Set(xmas.map(f=>f.id)));
+ assert.throws(()=>ten(s,()=>0,crypto.randomUUID(),'xmas'),/已全部集齐/);
+});
+
+test('十连 needs coins for all ten up front and never draws part of it for lack of coins',()=>{
+ const s=funded(frameBoxPrice*10-1),p=s.players[1];
+ assert.throws(()=>ten(s,()=>0),/囊中羽币不足：十连启匣需要 300 羽币，囊中只有 299 羽币/);
+ assert.equal(treasureBalance(s,'p1'),frameBoxPrice*10-1);assert.equal(p.frameDraws,undefined);assert.equal(p.avatarFrames,undefined);
+ assert.equal(open(s,rollFor(o=>o.tier==='none')).tier,'none','one draw is still possible');
+ assert.throws(()=>frameDrawBatch(s,member(s),{count:5,expectedPrice:frameBoxPrice,requestId:crypto.randomUUID()},at),'only 1 or 10');
+});
+
+test('older clients without count draw once, exactly as before',async()=>{
+ const s=funded(frameBoxPrice*2),p=s.players[1],ledger=s.treasureLedger.length;
+ const once=frameDrawBatch(s,member(s),{expectedPrice:frameBoxPrice,requestId:crypto.randomUUID()},at,()=>rollFor(o=>o.tier==='green'&&'share' in o));
+ assert.equal(once.length,1);assert.equal(once[0].batch,undefined);assert.equal(once[0].coins,10);
+ assert.deepEqual(s.treasureLedger.slice(ledger).map(r=>[r.kind,r.delta,r.reason]),[['redeem',-frameBoxPrice,'机缘匣：开出 10 羽币'],['prize',10,'机缘匣奖励：10 羽币']]);
+ assert.equal(frameDrawBatch(s,member(s),{count:1,expectedPrice:frameBoxPrice,requestId:crypto.randomUUID()},at,()=>rollFor(o=>o.tier==='none')).length,1);
+ assert.equal(p.frameDraws?.length,2);
+ // Through the command path too.
+ const rich=funded(frameBoxPrice*10);
+ await apply(rich,member(rich),'frameDraw',{box:'zodiac',count:10,expectedPrice:frameBoxPrice,requestId:crypto.randomUUID()},at);
+ assert.equal(rich.players[1].frameDraws?.length,10);assert.equal(rich.treasureLedger.filter(r=>r.kind==='redeem').length,10);
+ assert.ok(rich.players[1].frameDraws!.some(d=>d.tier==='gold'));
 });

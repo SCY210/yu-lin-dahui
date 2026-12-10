@@ -6,7 +6,8 @@ import {doublesQuarterlyLeaderboard} from '../lib/domain/ranking';
 import {activeAvatarStreaks} from '../lib/domain/season-points';
 import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
-import {activeTalismans,talismanBuy,talismanCatalog,talismanEffects,talismanSettings,talismanUse,updateTalismanSettings,type TalismanKind} from '../lib/domain/talismans';
+import {activeTalismans,talismanBuy,talismanCatalog,talismanEffects,talismanNotForSale,talismanSettings,talismanUse,updateTalismanSettings,type TalismanKind} from '../lib/domain/talismans';
+import {appendTreasureLedger} from '../lib/domain/treasure-ledger';
 import {pointsBreakdown} from '../lib/client/ranking-breakdown';
 import {projectClubState} from '../lib/club-view';
 import {coinEpoch,coinEvent,coinFixture,coinMatch} from './helpers/automatic-coins-fixture';
@@ -83,31 +84,50 @@ test('替死符 gives back the penalty of the next failed bounty accepted after 
  assert.deepEqual([p3.bountyLostPoints,p3.talismanProxyPoints],[-10,0],'a bounty accepted before the talisman is not covered');
 });
 
-test('members buy talismans with coins, use one at a time and at most the quarterly limit',async()=>{
+/** A talisman waiting in the ring, as a 机缘匣 draw (or a purchase before 2026-12-10) left it. */
+function hold(s:State,kind:TalismanKind,at:number,playerId='p1'){
+ const p=s.players.find(p=>p.id===playerId)!;
+ p.talismans=[...(p.talismans??[]),{id:crypto.randomUUID(),kind,at,requestId:crypto.randomUUID()}];
+}
+
+test('talismans are no longer sold: talismanBuy is refused and charges nothing, while held ones stay usable within the quarterly limit',async()=>{
  const s=coinFixture(),member=s.accounts[1],t0=coinEpoch;
  treasureGrant(s,s.accounts[0],{playerId:'p1',amount:1000,reason:'Fictional grant',requestId:crypto.randomUUID()},t0);
+ const ledger=s.treasureLedger.length;
+ assert.throws(()=>talismanBuy(s,member,{kind:'double',expectedPrice:200,requestId:crypto.randomUUID()}),new RegExp(talismanNotForSale));
+ assert.equal(talismanNotForSale,'灵符只能从机缘匣抽到，宝阁不再出售');
+ await assert.rejects(async()=>apply(s,member,'talismanBuy',{kind:'shield',expectedPrice:60,requestId:crypto.randomUUID()},t0),/灵符只能从机缘匣抽到/,'an old client cannot buy either');
+ assert.equal(treasureBalance(s,'p1'),1000);assert.equal(s.treasureLedger.length,ledger);assert.equal(s.players[1].talismans,undefined);
+ // A purchase made before the stop: its resend still answers with the same talisman and is never charged again.
  const requestId=crypto.randomUUID();
- talismanBuy(s,member,{kind:'double',expectedPrice:200,requestId},t0);talismanBuy(s,member,{kind:'double',expectedPrice:200,requestId},t0);
- assert.equal(treasureBalance(s,'p1'),800,'a resent purchase is charged once');assert.equal(s.players[1].talismans?.length,1);
- assert.equal(s.treasureLedger.at(-1)!.reason,'灵符：聚灵符');
- assert.throws(()=>talismanBuy(s,member,{kind:'double',expectedPrice:150,requestId:crypto.randomUUID()},t0),/409/);
- await apply(s,member,'talismanBuy',{kind:'double',expectedPrice:200,requestId:crypto.randomUUID()},t0);
+ appendTreasureLedger(s,{playerId:'p1',delta:-200,kind:'redeem',reason:'灵符：聚灵符',actor:member.id,at:t0,requestId});
+ s.players[1].talismans=[{id:'bought-before',kind:'double',at:t0,requestId}];
+ assert.equal(talismanBuy(s,member,{kind:'double',expectedPrice:200,requestId})?.id,'bought-before');
+ assert.equal(treasureBalance(s,'p1'),800);assert.equal(s.players[1].talismans.length,1);
+ // Held talismans are used as before: one at a time, at most the quarterly limit.
+ hold(s,'double',t0);
  assert.throws(()=>talismanUse(s,member,{kind:'shield'},t0),/储物戒里没有/);
  talismanUse(s,member,{kind:'double'},t0);
  assert.throws(()=>talismanUse(s,member,{kind:'double'},t0+hour),/还在生效中/);
  await apply(s,member,'talismanUse',{kind:'double'},t0+2*hour);
  assert.equal(s.players[1].talismans!.filter(t=>t.usedAt!==undefined).length,2);
- updateTalismanSettings(s,s.accounts[0],{prices:{double:200,shield:60,streak:120,proxy:100},perQuarter:2},t0);
- talismanBuy(s,member,{kind:'double',expectedPrice:200,requestId:crypto.randomUUID()},t0);
+ // The owner sets only the quarterly limit now; the prices are left as they were.
+ updateTalismanSettings(s,s.accounts[0],{perQuarter:2},t0);
+ assert.deepEqual(talismanSettings(s),{prices:Object.fromEntries(talismanCatalog.map(t=>[t.id,t.price])),perQuarter:2});
+ hold(s,'double',t0);
  assert.throws(()=>talismanUse(s,member,{kind:'double'},t0+5*hour),/已用满 2 张/);
- const poor=coinFixture();assert.throws(()=>talismanBuy(poor,poor.accounts[1],{kind:'shield',expectedPrice:60,requestId:crypto.randomUUID()},t0),/囊中羽币不足/);
- const off=coinFixture();off.players[1].enabled=false;assert.throws(()=>talismanBuy(off,off.accounts[1],{kind:'shield',expectedPrice:60,requestId:crypto.randomUUID()},t0),/正式球友/);
+ // An older settings form still sends prices; they are kept but charge nothing, and a later save without them keeps them.
+ updateTalismanSettings(s,s.accounts[0],{prices:{double:250,shield:60,streak:120,proxy:100},perQuarter:3},t0);
+ updateTalismanSettings(s,s.accounts[0],{perQuarter:3},t0);assert.equal(talismanSettings(s).prices.double,250);
+ assert.throws(()=>talismanBuy(s,member,{kind:'double',expectedPrice:250,requestId:crypto.randomUUID()}),/灵符只能从机缘匣抽到/);
+ assert.throws(()=>updateTalismanSettings(s,member,{perQuarter:5},t0),/403/);
+ const off=coinFixture();off.players[1].enabled=false;assert.throws(()=>talismanBuy(off,off.accounts[1],{kind:'shield',expectedPrice:60,requestId:crypto.randomUUID()}),/正式球友/);
 });
 
 test('everyone sees which talismans are in force; only the member sees what they hold',()=>{
  const s=coinFixture(),t0=coinEpoch;
  treasureGrant(s,s.accounts[0],{playerId:'p1',amount:1000,reason:'Fictional grant',requestId:crypto.randomUUID()},t0);
- talismanBuy(s,s.accounts[1],{kind:'double',expectedPrice:200,requestId:crypto.randomUUID()},t0);talismanBuy(s,s.accounts[1],{kind:'shield',expectedPrice:60,requestId:crypto.randomUUID()},t0);
+ hold(s,'double',t0);hold(s,'shield',t0);
  talismanUse(s,s.accounts[1],{kind:'double'},t0);
  const other=projectClubState(structuredClone(s),s.accounts[2],'2035-01',2035,t0+hour),p1=other.players.find(p=>p.id==='p1')!;
  assert.deepEqual(p1.activeTalismans,[{kind:'double',usedAt:t0,until:t0+2*hour}]);
