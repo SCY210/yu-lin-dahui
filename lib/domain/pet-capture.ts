@@ -4,8 +4,7 @@ import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {carriedOwnPet,heldBy,holding,member,petDay,petOf,petStage} from './pets';
 import {madridWeek} from './pet-buffs';
 import {petLevel,type PetHolding,type PetRecord} from './pet-catalog';
-import {activeCapture,captureEnd,captureMs,captureRules,ropeChance} from './pet-capture-rules';
-import type {FightStage} from './pet-battle-rules';
+import {activeCapture,captureEnd,captureMs,captureRules,ropeKindIds,ropeOf} from './pet-capture-rules';
 import {fail,type Account,type Player,type State} from './types';
 
 /** 灵宠羁押 (docs/PET_BATTLE.md): after knocking a pet out in a battle they started, the winner may throw a 缚灵索 and,
@@ -15,7 +14,7 @@ import {fail,type Account,type Player,type State} from './types';
 const id=z.string().min(1).max(80);
 const requestId=z.string().uuid();
 const price=z.number().int().min(1).max(1000000);
-export const petRopeInput=z.object({battleId:z.string().uuid(),expectedPrice:price,requestId}).strict();
+export const petRopeInput=z.object({battleId:z.string().uuid(),kind:z.enum(ropeKindIds).optional(),expectedPrice:price,requestId}).strict();
 export const petWardInput=z.object({expectedPrice:price,requestId}).strict();
 export const petRansomInput=z.object({petId:id,expectedPrice:price,requestId}).strict();
 export const petReleaseInput=z.object({petId:id}).strict();
@@ -43,7 +42,6 @@ export function ropeBlock(s:Pick<State,'settings'|'matches'|'players'>,captor:Pi
  if(heldBy(s,captor.id,now).length)return '你座下已经押着一只了';
  if(sameWeek(captor.pets?.ropes,now)>=captureRules.rope.perWeek)return `缚灵索每周只能用 ${captureRules.rope.perWeek} 次`;
 }
-export const chanceFor=(pet:PetRecord)=>ropeChance(petLevel(pet.affinity),petStage(pet) as FightStage);
 /** Its owner was carrying it: carry another pet of theirs instead, if they have one at home. */
 function carryAnother(h:PetHolding,pet:PetRecord,now:number){
  if(carriedOwnPet(h,now)?.id!==undefined)return;
@@ -59,7 +57,7 @@ const paid=(s:State,a:Account,requestId:string)=>s.treasureLedger.find(r=>r.acto
 /** 甩缚灵索: within 10 minutes of knocking a pet out in a battle this member started and won. Used up either way. */
 export function petRope(s:State,a:Account,input:unknown,now:number,random:()=>number=Math.random){
  const c=petRopeInput.parse(input),p=member(s,a,'甩缚灵索'),h=holding(p);
- const prior=paid(s,a,c.requestId);if(prior){if(prior.reason!==captureRules.rope.name)fail('此请求编号已经用于其他操作');return h.battles?.find(b=>b.id===c.battleId)?.rope}
+ const prior=paid(s,a,c.requestId);if(prior){if(!captureRules.ropes.some(r=>r.name===prior.reason))fail('此请求编号已经用于其他操作');return h.battles?.find(b=>b.id===c.battleId)?.rope}
  const log=h.battles?.find(b=>b.id===c.battleId);
  if(!log||log.attacker.playerId!==p.id)fail('只能在自己发起的斗法之后甩缚灵索');
  if(log.rescue)fail('营救之战不能甩缚灵索');
@@ -69,10 +67,11 @@ export function petRope(s:State,a:Account,input:unknown,now:number,random:()=>nu
  const q=s.players.find(x=>x.id===log.defender.playerId),pet=q?.pets?.items.find(x=>x.id===log.defender.petId);
  if(!q||!pet)fail('对方的灵宠已经不在了');
  const block=ropeBlock(s,p,q,pet,now);if(block)fail(block);
- if(c.expectedPrice!==captureRules.rope.price)fail('409: 缚灵索价格已更新，请刷新后重新确认');
- pay(s,a,p,captureRules.rope.price,captureRules.rope.name,c.requestId,now);
+ const kind=ropeOf(c.kind);
+ if(c.expectedPrice!==kind.price)fail(`409: ${kind.name}价格已更新，请刷新后重新确认`);
+ pay(s,a,p,kind.price,kind.name,c.requestId,now);
  h.ropes=[...(h.ropes??[]).filter(t=>now-t<8*day),now];
- const chance=chanceFor(pet),qh=holding(q);
+ const chance=kind.chance,qh=holding(q);
  let result:'caught'|'broke'|'ward';
  if((qh.wards??0)>0){qh.wards=(qh.wards??0)-1;result='ward'}
  else result=random()<chance?'caught':'broke';
@@ -80,9 +79,9 @@ export function petRope(s:State,a:Account,input:unknown,now:number,random:()=>nu
   pet.captures=[...(pet.captures??[]).slice(-9),{by:p.id,at:now,until:now+captureMs,lv:petLevel(pet.affinity),petId:log.attacker.petId,battleId:log.id}];
   carryAnother(qh,pet,now);
  }else pet.alert=now;
- const rope={result,chance,at:now};
+ const rope={result,chance,at:now,kind:kind.id};
  for(const x of [h,qh])for(const b of x.battles??[])if(b.id===log.id)b.rope=rope;
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petRope',reason:'甩缚灵索',changes:{captor:p.id,owner:q.id,petId:pet.id,battleId:log.id,chance,result}});
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petRope',reason:'甩'+kind.name,changes:{captor:p.id,owner:q.id,petId:pet.id,battleId:log.id,kind:kind.id,chance,result}});
  return rope;
 }
 /** 护主符: carried until a 缚灵索 is thrown at one of this member's pets; at most one. */
@@ -156,5 +155,5 @@ export function captureView(s:State,a:Account,now:number){
 export function ropeOffer(s:State,p:Player|undefined,log:{id:string;at:number;attacker:{playerId:string};defender:{playerId:string;petId:string};winner:0|1;knockout:boolean;rescue?:string;rope?:unknown},now:number){
  if(!p||log.attacker.playerId!==p.id||log.winner!==0||!log.knockout||log.rescue||log.rope||now-log.at>captureRules.rope.window)return;
  const q=s.players.find(x=>x.id===log.defender.playerId),pet=q?.pets?.items.find(x=>x.id===log.defender.petId);if(!q||!pet)return;
- return {chance:chanceFor(pet),block:ropeBlock(s,p,q,pet,now)??null,until:log.at+captureRules.rope.window};
+ return {kinds:captureRules.ropes,block:ropeBlock(s,p,q,pet,now)??null,until:log.at+captureRules.rope.window};
 }

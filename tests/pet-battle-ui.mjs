@@ -117,20 +117,30 @@ try{
  await act(()=>button('服回春丹（存 2 颗）').props.onClick());
  assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'p1',kind:'heal',useHeld:true});assert.ok(forms.at(-1).description.includes('还有 2 颗'));
  // 羁押: the rope after a knock-out, in the record and at the end of the replay.
- const rules={rope:{name:'缚灵索',price:200,perWeek:1,window:600000},ward:{name:'护主符',price:120,max:1},ransom:{name:'赎灵',price:150},days:3,chance:{base:0.15,perLevel:0.01,adult:0.02,ascend:0.05,min:0.05},alert:86400000,escapePerLevel:0.04,revenge:{boost:1.2,days:7},newcomerDays:30};
+ const rules={rope:{name:'缚灵索',perWeek:1,window:600000},ropes:[{id:'vine',name:'藤缚索',chance:0.01,price:10},{id:'rope',name:'缚灵索',chance:0.1,price:30},{id:'immortal',name:'捆仙索',chance:0.3,price:100}],ward:{name:'护主符',price:120,max:1},ransom:{name:'赎灵',price:150},days:3,alert:86400000,escapePerLevel:0.04,revenge:{boost:1.2,days:7},newcomerDays:30};
  const capture=f=>({off:false,rules,wards:0,ropesWeek:0,held:[],away:{},all:null,...f});
- const ko=log({id:'b7',winner:0,knockout:true,ropeOffer:{chance:0.12,block:null,until:0}});
+ const ko=log({id:'b7',winner:0,knockout:true,ropeOffer:{kinds:rules.ropes,block:null,until:0}});
  await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[ko],capture:capture()})),open,run,busy:false}));
  await act(()=>button('回放').props.onClick());
  await act(()=>button('跳过').props.onClick());
  // the one in the replay comes after the one in the record
- await act(()=>buttons().filter(b=>text(b).includes('甩缚灵索 · 12%')).at(-1).props.onClick());
- assert.equal(forms.at(-1).action,'petRope');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{battleId:'b7',expectedPrice:200});
+ await act(()=>buttons().filter(b=>text(b).includes('甩缚灵索')).at(-1).props.onClick());
+ // three ropes to choose from; the dearest the purse allows (500 羽币) comes first, and the price follows the choice
+ assert.equal(forms.at(-1).action,'petRope');assert.deepEqual(forms.at(-1).values,{battleId:'b7',kind:'immortal'});
+ assert.deepEqual(forms.at(-1).fields[0].options,[['vine','藤缚索 · 成功率 1% · 10 羽币'],['rope','缚灵索 · 成功率 10% · 30 羽币'],['immortal','捆仙索 · 成功率 30% · 100 羽币']]);
+ assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{battleId:'b7',kind:'immortal',expectedPrice:100});
+ assert.deepEqual(forms.at(-1).convert({battleId:'b7',kind:'vine'}),{battleId:'b7',kind:'vine',expectedPrice:10});
  assert.equal(renderer.root.findAllByType('iframe').length,0,'the replay closes for the rope');
- await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[{...ko,ropeOffer:{chance:0.12,block:'它本周已经被羁押过一次',until:0}}],capture:capture()})),open,run,busy:false}));
+ await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[{...ko,ropeOffer:{kinds:rules.ropes,block:'它本周已经被羁押过一次',until:0}}],capture:capture()})),open,run,busy:false}));
  assert.equal(button('它本周已经被羁押过一次').props.disabled,true);
- await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[{...ko,ropeOffer:null,rope:{result:'caught',chance:0.12,at:0}}],capture:capture()})),open,run,busy:false}));
- assert.ok(page().includes('缚灵索捆住了它'));
+ await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[{...ko,ropeOffer:null,rope:{result:'caught',chance:0.3,at:0,kind:'immortal'}}],capture:capture()})),open,run,busy:false}));
+ assert.ok(page().includes('捆仙索捆住了它'));
+ // with 30 羽币 only the two cheaper ropes are affordable: the 缚灵索 comes first, the 捆仙索 says so
+ await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[ko],capture:capture()}),[pet()],30),open,run,busy:false}));
+ await act(()=>button('甩缚灵索').props.onClick());
+ assert.deepEqual(forms.at(-1).values,{battleId:'b7',kind:'rope'});assert.ok(forms.at(-1).fields[0].options[2][1].includes('羽币不足'));
+ await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[ko],capture:capture()}),[pet()],9),open,run,busy:false}));
+ assert.equal(button('甩缚灵索').props.disabled,true,'not even the cheapest rope');
  // A pet held: carry it or let it go; the 护主符; the owner of the club's switch and list.
  const held={petId:'B-water',kind:'water',stage:'baby',level:2,ownerName:'阿B',left:30*3600000,carried:false};
  await mount(React.createElement(PetBattleSection,{data:data(battle({capture:capture({held:[held],all:[{petId:'B-water',kind:'water',ownerName:'阿B',byName:'我',left:3600000}]})})),open,run,busy:false}));

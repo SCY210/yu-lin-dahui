@@ -21,7 +21,7 @@ const open=(title,action,values,fields,convert,description)=>forms.push({title,a
 const page=()=>text(ui.toJSON());
 const buttons=()=>ui.root.findAllByType('button'),button=t=>buttons().find(b=>text(b).includes(t));
 const mine={id:'p1',kind:'fire',name:'焰团',source:'draw',stage:'adult',affinity:120,level:3,hatch:6,inNest:false,carried:true,games:40,canHatch:false,canGrow:false,canAscend:false,care:{}};
-const rules={rope:{name:'缚灵索',price:200,perWeek:1,window:600000},ward:{name:'护主符',price:120,max:1},ransom:{name:'赎灵',price:150},days:3,chance:{base:0.15,perLevel:0.01,adult:0.02,ascend:0.05,min:0.05},alert:86400000,escapePerLevel:0.04,revenge:{boost:1.2,days:7},newcomerDays:30};
+const rules={rope:{name:'缚灵索',perWeek:1,window:600000},ropes:[{id:'vine',name:'藤缚索',chance:0.01,price:10},{id:'rope',name:'缚灵索',chance:0.1,price:30},{id:'immortal',name:'捆仙索',chance:0.3,price:100}],ward:{name:'护主符',price:120,max:1},ransom:{name:'赎灵',price:150},days:3,alert:86400000,escapePerLevel:0.04,revenge:{boost:1.2,days:7},newcomerDays:30};
 const battle=f=>({pets:{p1:{hp:100,max:104,full:0,wounded:false,spirit:false,wins:0,losses:0}},opponents:[{playerId:'B',name:'阿B',kind:'qilin',stage:'adult',level:3,hp:80,max:100,wounded:false,tired:false,busy:false}],
  battles:[],unseen:0,sortiesToday:0,sortiesWeek:0,limits:{perDay:1,perWeek:3,challengedPerDay:2,rounds:12},block:null,busy:false,potions:{heal:{name:'回春丹',price:80},revive:{name:'还魂丹',price:300}},
  capture:{off:false,rules,wards:0,ropesWeek:0,held:[],away:{},all:null},...f});
