@@ -4,8 +4,8 @@ import {petInfo,type PetKind,type PetStage} from './pet-catalog';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=4;
-/** The oldest rules a stored battle can still be replayed with (fight's `v`): v2, v3 and v4 differ only in kindEdge. */
+export const battleRulesVersion=5;
+/** The oldest rules a stored battle can still be replayed with (fight's `v`): v2 to v4 differ only in kindEdge, v5 adds dodgeOdds. */
 export const replayableFrom=2;
 export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
@@ -95,10 +95,15 @@ export const power:Record<PetKind,[number,number,number]>={qing:[0.959,1.097,1.0
 export const rarityEdge:Record<'draw'|'rare'|'gift',number>={draw:1,rare:1.18,gift:1.18};
 export const rarityOf=(kind:PetKind)=>petInfo(kind)?.pool??'draw';
 /** Single kinds stronger than their tier, from a rules version on: 阿尔宙斯 (2026-12-10, 宗主要求加强) from v3. */
-/** 密探灵鸭 weakened from v4 (2026-12-11, 宗主): ×1.14 instead of the gift ×1.18, about 35% against rare pets of its stage instead of 45%. */
-export const kindEdge:Partial<Record<PetKind,{edge:number;since:number}>>={arceus:{edge:1.3,since:3},duck:{edge:1.14,since:4}};
+/** 密探灵鸭: v4 only ×1.14 instead of the gift ×1.18 (2026-12-11); from v5 see dodgeOdds. */
+/** Per kind, from which rules version on: the last entry whose `since` the battle's version has reached counts. */
+export const kindEdge:Partial<Record<PetKind,{edge:number;since:number}[]>>={arceus:[{edge:1.3,since:3}],duck:[{edge:1.14,since:4},{edge:1.22,since:5}]};
+/** 密探灵鸭 from v5 (2026-12-11, 宗主: it was the dodging, not the numbers): 潜伏 dodges the next attack
+ * and 声东击西 makes the next move miss only with these odds; before v5 both always worked. Other dodges (扶摇) are as they were.
+ * To make up a little, ×1.22: about 36% against rare pets of its stage (it was 45%), still well ahead of the common ones. */
+export const dodgeOdds={lurk:0.6,feint:0.75,since:5};
 /** 稀有度加成 of a kind under the rules of version `v` (the current ones by default). */
-export const edgeOf=(kind:PetKind,v:number=battleRulesVersion)=>{const k=kindEdge[kind];return k&&v>=k.since?k.edge:rarityEdge[rarityOf(kind)]};
+export const edgeOf=(kind:PetKind,v:number=battleRulesVersion)=>{const k=kindEdge[kind]?.filter(x=>v>=x.since).at(-1);return k?k.edge:rarityEdge[rarityOf(kind)]};
 export const hpLean=(kind:PetKind)=>lean[kind]?.hp??1;
 export const petMaxHp=(kind:PetKind,stage:FightStage,level:number)=>Math.round(maxHp(stage,level)*hpLean(kind)*edgeOf(kind));
 /** 攻击、防御、气血上限 as a fight starts, for the 灵宠园 page: each stage, and each 亲密 Lv up to Lv.20, raises all three.
@@ -124,7 +129,7 @@ export const petSkills:Record<PetKind,[Skill,Skill,Skill,Skill]>={
  psyduck:[sk('basic','抓挠','普通攻击',0),sk('veil','抱头','先出手，本回合受伤减半'),sk('surge','念力','伤害 ×1.5，被克制也不减'),sk('nourish','祈雨','回复 30% 气血',4)],
  arceus:[sk('butt','撞击','普通攻击',0),sk('jade','宇宙力量','防御 +40% 三回合'),sk('quake','制裁光砾','伤害 ×1.5'),sk('bliss','自我再生','两回合受伤减半，回复 15% 气血',4)],
  pikachu:[sk('claw','撞击','普通攻击',0),sk('flash','电光一闪','伤害 ×1.1，20% 麻痹对方一回合'),sk('roar','十万伏特','伤害 ×1.7'),sk('thunder','打雷','伤害 ×1.7，无视防御',4)],
- duck:[sk('peck','啄啄','普通攻击',0),sk('lurk','潜伏','先出手，躲开对方下一次攻击'),sk('ambush','偷袭','对方还没出手时伤害 ×1.8'),sk('feint','声东击西','伤害 ×0.8，让对方下一招落空',4)],
+ duck:[sk('peck','啄啄','普通攻击',0),sk('lurk','潜伏','先出手，60% 机会躲开对方下一次攻击'),sk('ambush','偷袭','对方还没出手时伤害 ×1.8'),sk('feint','声东击西','伤害 ×0.8，75% 机会让对方下一招落空',4)],
  moon:[sk('basic','软拍','普通攻击',0),sk('lull','清辉','伤害 ×0.8，对方攻击 −20% 三回合'),sk('mend','月华','回复 20% 气血，本回合受伤减半'),sk('fullmoon','满月','先出手，伤害 ×1.5',4)],
 };
 export const skillCount:Record<FightStage,number>={baby:2,adult:3,ascend:4};
@@ -144,11 +149,11 @@ export function seededRandom(seed:number){
 }
 
 type Side={f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
- dodge:boolean;foiled:boolean;charged:boolean;stunned:boolean;reborn:boolean;lastHit:boolean;acted:boolean};
+ dodge:boolean;dodgeOdds:number;foiled:boolean;charged:boolean;stunned:boolean;reborn:boolean;lastHit:boolean;acted:boolean};
 function side(f:Fighter,v:number):Side{
  const base=stageStats[f.stage],l=lean[f.kind],lv=levelFactor(f.level);
  return {f,atk:base.atk*l.atk*power[f.kind][stageRank[f.stage]]*edgeOf(f.kind,v)*lv,def:base.def*l.def*lv,spd:base.spd*l.spd,hp:Math.max(0,Math.min(f.max,Math.round(f.hp))),cd:{},burn:0,guard:0,weak:0,armor:0,slow:0,
-  dodge:false,foiled:false,charged:false,stunned:false,reborn:false,lastHit:false,acted:false};
+  dodge:false,dodgeOdds:1,foiled:false,charged:false,stunned:false,reborn:false,lastHit:false,acted:false};
 }
 const damaging:Partial<Record<SkillId,number>>={basic:1,claw:1,butt:1,pat:1,peck:1,gust:1.2,spin:0.7,tailwind:1,spark:0.9,foxfire:1.6,kindle:1,surge:1.5,flash:1.1,roar:1.7,thunder:1.7,plume:1.4,cry:0.6,quake:1.5,bubble:0.8,tide:1.8,ambush:1.8,feint:0.8,swipe:1,slam:1,flap:1,rend:1.2,howl:1.3,storm:0.6,coil:1.1,mountain:1.5,soar:0.6,swallow:1.3,nine:1.7,lull:0.8,fullmoon:1.5};
 /** Moves that hit more than once, and how often. */
@@ -177,7 +182,8 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
  const hp=():[number,number]=>[s[0].hp,s[1].hp];
  let round=0;
  const hit=(me:Side,foe:Side,mult:number,opts:{ignoreDef?:boolean;noWeak?:boolean;crit?:number}={})=>{
-  if(foe.dodge){foe.dodge=false;return {damage:0,miss:true}}
+  // odds below 1 (潜伏 from v5) draw a number; a sure dodge does not, so older battles replay as they were
+  if(foe.dodge){foe.dodge=false;if(foe.dodgeOdds>=1||rand()<foe.dodgeOdds)return {damage:0,miss:true}}
   if(rand()<0.07)return {damage:0,miss:true};
   let el=elementFactor(me.f.kind,foe.f.kind);if(opts.noWeak&&el<1)el=1;
   const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?2:1),def=opts.ignoreDef?0:foe.def*(foe.armor?1.4:1);me.charged=false;
@@ -212,7 +218,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(move.id==='howl'&&hits[0]&&!hits[0].miss&&rand()<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
   if(move.id==='shell'){me.guard=Math.max(me.guard,2);step.note='玄甲护体'}
   if(move.id==='mountain'){me.armor=3;step.note='防御上升'}
-  if(move.id==='soar'){me.dodge=true;step.note='扶摇而上'}
+  if(move.id==='soar'){me.dodge=true;me.dodgeOdds=1;step.note='扶摇而上'}
   if(move.id==='flash'&&hits[0]&&!hits[0].miss&&rand()<0.2&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
   if(move.id==='cry'){foe.weak=3;step.note='对方攻击下降'}
   if(move.id==='lull'){foe.weak=3;step.note='对方攻击下降'}
@@ -222,8 +228,8 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(move.id==='veil'){me.guard=Math.max(me.guard,1);step.note='水幕护体'}
   if(move.id==='jade'){me.armor=3;step.note='防御上升'}
   if(move.id==='bliss'){me.guard=Math.max(me.guard,2);step.note='祥瑞护体'}
-  if(move.id==='lurk'){me.dodge=true;step.note='潜伏起来'}
-  if(move.id==='feint'&&hits[0]&&!hits[0].miss){foe.foiled=true;step.note='声东击西'}
+  if(move.id==='lurk'){me.dodge=true;me.dodgeOdds=v>=dodgeOdds.since?dodgeOdds.lurk:1;step.note='潜伏起来'}
+  if(move.id==='feint'&&hits[0]&&!hits[0].miss&&(v<dodgeOdds.since||rand()<dodgeOdds.feint)){foe.foiled=true;step.note='声东击西'}
   const share=heals[move.id];
   if(share!==undefined){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(me.f.max*share));step.heal=me.hp-before}
   if(move.id==='swallow'){const dealt=hits.reduce((n,h)=>n+h.damage,0),before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(dealt/2));if(me.hp>before)step.heal=me.hp-before}
