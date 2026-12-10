@@ -7,6 +7,7 @@ import {battleRecovery,battleRulesVersion,battleSpirit,elementFactor,elementOf,f
 import {PetMark} from './pet-mark';
 import Deferred from './deferred';
 const PetGardenDialog=lazy(()=>import('./pet-garden'));
+const ClubOverview=lazy(()=>import('./pet-overview'));
 import './pet-battle.css';
 
 /** 灵宠斗法 (docs/PET_BATTLE.md) on the 灵宠园 page: each pet's 气血 and moves, sending one out, the battles and their
@@ -44,7 +45,7 @@ export function PetVitals({pet,battle,balance,open,busy}:{pet:Pet;battle:BattleV
  const label2=(kind:'heal'|'revive')=>held[kind]>0?`服${battle.potions[kind].name}（存 ${held[kind]} 颗）`:`${battle.potions[kind].name} · ${battle.potions[kind].price} 羽币`;
  return <section className="pb-vitals" aria-label="气血与技能">
   <div className="pb-vitals-head"><b>气血 {v.hp}/{v.max}</b>
-   {v.wounded&&<em className="hurt">重伤</em>}{v.spirit&&<em className="spirit">战意</em>}
+   {v.wounded&&<em className="hurt">重伤 · 没精神</em>}{v.spirit&&<em className="spirit">战意</em>}
    <span>{v.wins} 胜 {v.losses} 负</span></div>
   <HpBar hp={v.hp} max={v.max}/>
   <p className="pet-note">{v.wounded?'重伤中：下一场活动里它不算携带（没有陪伴羽币、天赋和道缘加成），那场打完就好。':full?'气血是满的。':`不用管也会慢慢恢复，再过约 ${waitText(v.full)} 回满；带着它打球每局也回 ${Math.round(battleRecovery.game*100)}%，喂灵果回 ${Math.round(battleRecovery.fruit*100)}%。`}
@@ -148,13 +149,17 @@ function BattleSection({data,battle,open,run,busy,viewId}:{data:ClubData;battle:
  const prices=()=>open('丹药价格','petPotionPrice',{heal:battle.potions.heal.price,revive:battle.potions.revive.price},[
    {key:'heal',label:`${battle.potions.heal.name}价格（羽币）`,type:'number',min:1,max:100000,step:1},{key:'revive',label:`${battle.potions.revive.name}价格（羽币）`,type:'number',min:1,max:100000,step:1}],
   x=>({heal:Number(x.heal),revive:Number(x.revive)}),'改价从下一次购买起生效，已经存着的丹药不受影响；球友正开着旧价格的确认框时会提示刷新。会记入宗门事务记录。');
- const ownerTools=battle.owner&&<div className="pet-actions pb-owner"><button type="button" className="secondary" disabled={busy} onClick={reviveAll}>宗主：赏赐全员回满</button><button type="button" className="ghost" disabled={busy} onClick={prices}>宗主：丹药价格</button></div>;
+ const recordVisit=useCallback((id:string)=>{void run('petVisit',{playerId:id}).catch(()=>undefined)},[run]);
+ const [overview,setOverview]=useState(false);
+ const ownerTools=battle.owner&&<div className="pet-actions pb-owner"><button type="button" className="secondary" disabled={busy} onClick={reviveAll}>宗主：赏赐全员回满</button><button type="button" className="ghost" disabled={busy} onClick={prices}>宗主：丹药价格</button>
+  {battle.overview&&<button type="button" className="ghost" onClick={()=>setOverview(true)}>宗主：全宗斗法与光顾</button>}
+  {overview&&battle.overview&&<Deferred><ClubOverview view={battle.overview} onClose={()=>setOverview(false)}/></Deferred>}</div>;
  // no pet to send yet: the others' gardens can still be visited
  if(!fighters.length)return <section className="pb-section" aria-label="斗法">{toggle('还没有能出征的灵宠')}{expanded&&<><p className="pet-note">灵蛋破壳以后就能派它去和球友的灵宠斗法。先去球友的灵宠园逛逛吧。</p>
   {battle.opponents.length>0&&<ul className="pb-opponents">{battle.opponents.map(o=><li key={o.playerId}><PetMark kind={o.kind} stage={o.stage} size="ring"/><div><b>{o.name}</b><small>{label(o.kind)} · {petStageNames[o.stage]} Lv.{o.level}</small></div>
    <div className="pet-actions"><button type="button" className="ghost" onClick={()=>setVisit(o.playerId)}>光顾</button></div></li>)}</ul>}
   {ownerTools}</>}
-  {visit&&<Deferred><PetGardenDialog key={visit} playerId={visit} ctx={{data,open,busy}} onClose={()=>setVisit(null)}/></Deferred>}
+  {visit&&<Deferred><PetGardenDialog key={visit} playerId={visit} ctx={{data,open,busy,visit:recordVisit}} onClose={()=>setVisit(null)}/></Deferred>}
  </section>;
  const v=mine?battle.pets[mine.id]:undefined,stage=mine?.stage as FightStage|undefined;
  const left=Math.max(0,Math.min(battle.limits.perDay-battle.sortiesToday,battle.limits.perWeek-battle.sortiesWeek));
@@ -180,7 +185,7 @@ function BattleSection({data,battle,open,run,busy,viewId}:{data:ClubData;battle:
   {battle.battles.length>0&&<><h3>斗法记录</h3><ul className="pb-logs">{battle.battles.map(b=><li key={b.id}><BattleLine b={b}/><div className="pet-actions">
    {b.ropeOffer&&<button type="button" className="primary" disabled={busy||!!b.ropeOffer.block||balance<capture.rules.rope.price} title={b.ropeOffer.block??undefined} onClick={()=>rope(b)}>{b.ropeOffer.block??`甩缚灵索 · ${Math.round(b.ropeOffer.chance*100)}%`}</button>}
    <button type="button" className="ghost" onClick={()=>setReplayId(b.id)}>回放</button></div></li>)}</ul></>}</>}
-  {visit&&<Deferred><PetGardenDialog key={visit} playerId={visit} ctx={{data,open,busy}} onClose={()=>setVisit(null)}/></Deferred>}
+  {visit&&<Deferred><PetGardenDialog key={visit} playerId={visit} ctx={{data,open,busy,visit:recordVisit}} onClose={()=>setVisit(null)}/></Deferred>}
   {replay&&<BattleReplay key={replay.id} log={replay} onClose={closeReplay} onRope={replay.ropeOffer&&!replay.ropeOffer.block&&balance>=capture.rules.rope.price?()=>{closeReplay();rope(replay)}:undefined}/>}
  </section>;
 }

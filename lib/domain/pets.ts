@@ -28,13 +28,14 @@ export const petGiftInput=z.object({playerId:id,kind:z.enum(petKinds)}).strict()
 /** 宗主收回灵蛋：按 petId 指定；旧版页面只传 kind 时收回这一种里最早的那颗。 */
 export const petGiftRevokeInput=z.object({playerId:id,petId:id.optional(),kind:z.enum(petKinds).optional()}).strict().refine(v=>!!v.petId||!!v.kind,'要指定收回哪颗灵蛋');
 export const petEggBuyInput=z.object({expectedPrice:z.number().int().min(1).max(1000000),requestId}).strict();
+export const petVisitInput=z.object({playerId:id}).strict();
 export const petQuickenInput=z.object({petId:id,expectedPrice:z.number().int().min(1).max(1000000).optional(),useHeld:z.literal(true).optional(),requestId}).strict().refine(v=>(v.expectedPrice===undefined)!==(v.useHeld===undefined),'请选择用宗门赏赐的催灵火还是花羽币');
 /** 催灵火 a member still holds from 宗门赏赐 (lib/domain/gift-packs.ts). */
 export function quickensHeld(p:Pick<Player,'pets'>){
  const got=(p.pets?.quickenGifts??[]).reduce((n,g)=>n+g.quantity,0);
  return Math.max(0,got-(p.pets?.quickensUsed??0));
 }
-const schemas={petClaim:petClaimInput,petNest:petNestInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput,petGiftRevoke:petGiftRevokeInput,petEggBuy:petEggBuyInput,petQuicken:petQuickenInput};
+const schemas={petClaim:petClaimInput,petNest:petNestInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput,petGiftRevoke:petGiftRevokeInput,petEggBuy:petEggBuyInput,petQuicken:petQuickenInput,petVisit:petVisitInput};
 export const petActions=[...Object.keys(schemas),...petBattleActionNames,...petCaptureAdminActions,...petBattleAdminActions];
 /** A member's own pet actions touch only their own record, so they may rebase onto newer data (app/api/club/route.ts). */
 export const petSelfActions=petActions.filter(a=>a!=='petGift'&&a!=='petGiftRevoke'&&!([...petCaptureAdminActions,...petBattleAdminActions] as readonly string[]).includes(a));
@@ -164,6 +165,18 @@ export function petWarm(s:State,a:Account,input:unknown,now:number){
 }
 /** 催灵火：把孵化巢里的蛋一下子孵好，客户端随即播破壳演出并确认 petHatch。用宗门赏赐送的（useHeld）不花羽币，
  * 否则花羽币当场买一把。同一请求编号重发不重复扣费、不重复扣数量。 */
+/** 光顾 is recorded on the garden visited, once per visitor per Madrid day, the last 30 kept; only the owner reads them
+ * (lib/domain/pet-battle.ts petBattleView). Looking at one's own garden is not a visit. */
+export const visitKeep=30;
+export function petVisit(s:State,a:Account,input:unknown,now:number){
+ const c=petVisitInput.parse(input),me=member(s,a,'光顾灵宠园');
+ if(c.playerId===me.id)return;
+ const p=s.players.find(x=>x.id===c.playerId);
+ if(!p?.enabled||isGuest(s,p.id)||!s.accounts.some(x=>x.playerId===p.id))fail('这位球友没有灵宠园');
+ const h=holding(p),today=petDay(now);
+ if(h.visits?.some(v=>v.by===me.id&&petDay(v.at)===today))return;
+ h.visits=[...(h.visits??[]),{by:me.id,at:now}].slice(-visitKeep);
+}
 export function petQuicken(s:State,a:Account,input:unknown,now:number){
  const c=petQuickenInput.parse(input),p=member(s,a,'使用催灵火'),h=holding(p);
  const prior=s.treasureLedger.find(r=>r.actor===a.id&&r.requestId===c.requestId);
@@ -279,6 +292,7 @@ export function applyPets(s:State,a:Account,action:string,input:unknown,now:numb
   case 'petEggBuy':petEggBuy(s,a,parsed.payload,now);break;
   case 'petAscend':petAscend(s,a,parsed.payload,now);break;
   case 'petQuicken':petQuicken(s,a,parsed.payload,now);break;
+  case 'petVisit':petVisit(s,a,parsed.payload,now);break;
  }
  return true;
 }

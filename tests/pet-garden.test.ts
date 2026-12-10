@@ -2,6 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState,type State} from '../lib/domain/types';
 import {petGardenView} from '../lib/domain/pet-garden';
+import {petVisit} from '../lib/domain/pets';
+import {petBattleView} from '../lib/domain/pet-battle';
 import {realmLedger} from '../lib/domain/realm-rating';
 import type {PetKind,PetRecord} from '../lib/domain/pet-catalog';
 
@@ -49,4 +51,21 @@ test('only members visit, and only members are visited',()=>{
  s.players.find(p=>p.id==='A')!.enabled=false;
  assert.throws(()=>view(s,'A','B'),/只有已启用的正式球友/);
  const empty=view(s,'B','C');assert.deepEqual([empty.pets.length,empty.eggs,empty.held.length],[0,0,0]);
+});
+
+test('a visit is recorded once a day per visitor, and only the owner sees every visit and battle',()=>{
+ const s=fixture();s.settings.ownerAccountId='A';give(s,'B','fire');give(s,'C','dragon');
+ const acct=(id:string)=>s.accounts.find(a=>a.id===id)!;
+ petVisit(s,acct('C'),{playerId:'B'},t0);petVisit(s,acct('C'),{playerId:'B'},t0+3600000);petVisit(s,acct('B'),{playerId:'B'},t0);
+ assert.equal(s.players.find(p=>p.id==='B')!.pets!.visits!.length,1,'once a day, and never for one own garden');
+ petVisit(s,acct('C'),{playerId:'B'},t0+day);
+ assert.throws(()=>petVisit(s,acct('C'),{playerId:'G'},t0),/没有灵宠园/);
+ const side=(id:string,kind:'fire'|'dragon')=>({playerId:id,petId:id+'-'+kind,kind,stage:'baby' as const,level:1,hp:0,max:10,name:''});
+ const log={id:'b1',at:t0,v:1,seed:1,attacker:side('C','dragon'),defender:side('B','fire'),winner:0 as const,knockout:true,coins:0};
+ s.players.find(p=>p.id==='B')!.pets!.battles=[log];s.players.find(p=>p.id==='C')!.pets!.battles=[log];
+ const view=(id:string)=>petBattleView(s,acct(id),realmLedger(s,t0+day),t0+day);
+ assert.equal(view('B').overview,null,'members do not see it');
+ const o=view('A').overview!;
+ assert.equal(o.battles.length,1,'a battle kept by both sides is listed once');assert.deepEqual([o.battles[0].attacker.name,o.battles[0].defender.name],['球友C','球友B']);
+ assert.deepEqual(o.visits.map(v=>[v.by,v.to]),[['球友C','球友B'],['球友C','球友B']]);
 });

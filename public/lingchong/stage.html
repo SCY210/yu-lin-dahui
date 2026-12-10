@@ -107,9 +107,12 @@ const BASE_LINES = {
   loseTap: ['被你摸摸好多了', '嗯…打起精神'],
   event: ['今晚有活动！', '球拍我拿好了', '快去接龙！'],
   night: ['Zzz…'], wake: ['唔…再睡五分钟', '天还没亮呢…'],
-  noFruit: ['那是…灵果？'], drop: ['不给我吃吗？'], tired: ['今天玩累啦，明天再来']
+  noFruit: ['那是…灵果？'], drop: ['不给我吃吗？'], tired: ['今天玩累啦，明天再来'],
+  weary: ['没力气…', '让我歇一会儿', '好疼…抱抱', '打不动了…']
 };
 const pick = a => a[Math.floor(Math.random() * a.length)];
+/* 重伤 (docs/PET_BATTLE.md): the pet is 没精神 until it heals: head down, eyes half shut, no hops */
+const weary = () => !!(cur && cur.wounded && cur.stage !== 'egg');
 let LINES = BASE_LINES;
 
 /* ---------- state from the app ----------
@@ -147,7 +150,7 @@ function ui() {
   $('fruitN').textContent = fruitLeft;
   $('throwN').textContent = (visitor ? visitThrows : day.throws) + '/' + THROW_MAX;
   $('fruitBtn').disabled = fruitLeft <= 0; $('fruitBtn').hidden = visitor; document.querySelector('.tray').classList.toggle('visit', visitor);
-  $('hint').textContent = visitor && cur ? (cur.stage === 'egg' ? '来串门：点一点灵蛋会晃' : '来串门：点头 · 戳肚子 · 长按抚摸 · 抛羽毛球，逗它不加亲密度') : !cur ? '孵化巢空着' : cur.stage === 'egg' ? (cur.inNest ? '点蛋会晃 · 每天第一次长按捂蛋算半局' : '先放进孵化巢才会孵') : '点头 · 戳肚子 · 长按抚摸 · 左右拖空白处转身';
+  $('hint').textContent = weary() ? (visitor ? '它重伤了，没精神…' : '重伤了，没精神…打完下一场活动或服还魂丹就好') : visitor && cur ? (cur.stage === 'egg' ? '来串门：点一点灵蛋会晃' : '来串门：点头 · 戳肚子 · 长按抚摸 · 抛羽毛球，逗它不加亲密度') : !cur ? '孵化巢空着' : cur.stage === 'egg' ? (cur.inNest ? '点蛋会晃 · 每天第一次长按捂蛋算半局' : '先放进孵化巢才会孵') : '点头 · 戳肚子 · 长按抚摸 · 左右拖空白处转身';
 }
 function saveDay() { store.set('day', day); ui(); }
 /* ---------- sound ---------- */
@@ -336,7 +339,7 @@ function tap(p) {
   if (B.egg) { if (p) { play('wobble', 0.9); say(pick(EGG_LINES.tap)); chirp(1, 0.9); } return; }
   if (sleeping(now)) { if (p) wake(); return; }
   if (!p) return;
-  if (p === 'head') { play('hop', 0.6); say(pick(st.mood === 'lose' ? LINES.loseTap : LINES.head)); chirp(2); addAff(1, 'tap'); }
+  if (p === 'head') { play('hop', 0.6); say(pick(weary() ? LINES.weary : st.mood === 'lose' ? LINES.loseTap : LINES.head)); chirp(2); addAff(1, 'tap'); }
   else if (p === 'belly') { play('roll', 0.95); say(pick(LINES.belly)); chirp(3, 1.1); addAff(1, 'tap'); }
   else if (p === 'wing') { play('flap', 0.8); say(pick(LINES.wing)); chirp(1); }
   else if (p === 'tail') { play('spin', 0.85); say(pick(LINES.tail)); chirp(2, 0.8); }
@@ -521,13 +524,17 @@ function update(now, dt) {
   if (B.hover) { wingBase = 0.42; flap += Math.sin(now * 3.2) * 0.2; tailWag *= 0.6; }
   const moodOn = !B.egg;
   if (moodOn && st.mood === 'lose' && !A.act) { headX += 0.34; wingBase = B.hover ? 0.15 : -0.04; eye = 0.55; tailWag *= 0.3; }
+  if (moodOn && weary() && !A.act && !sleep) {
+    headX += 0.46; headZ += Math.sin(now * 0.7) * 0.06; wingBase = B.hover ? 0.08 : -0.1; eye = 0.32; tailWag *= 0.12; sq *= 0.6; hop -= 0.04;
+    if (now > A.fxAt) { A.fxAt = now + (reduce ? 5 : 3.2); particle('…', 'z', 10); }
+  }
   if (sleep) { eye = 0; headX += 0.28; headZ += 0.32; tailWag = 0; if (now > A.fxAt) { A.fxAt = now + 1.9; particle('Z', 'z', 10); } }
   if (moodOn && st.mood === 'win' && !A.act && !shot && !A.pet) {
     const c = (now % 1.9) / 1.9; if (c < 0.32) { const p = c / 0.32; hop += Math.sin(p * Math.PI) * 0.34; flap += Math.sin(p * Math.PI * 4) * 0.8; }
     if (now > A.fxAt) { A.fxAt = now + (reduce ? 2.5 : 0.9); particle('✦', 'spark', 120); }
   }
   /* idle quirks: look around, preen, little hop */
-  if (!A.act && !A.pet && !shot && !fruit && !sleep && now > A.idleAt) { A.idleKind = B.egg ? 'egg' : pick(['look', 'preen', 'hop']); A.idleT0 = now; A.idleAt = now + (B.egg ? 3 + Math.random() * 3 : 6 + Math.random() * 5); if (A.idleKind === 'hop') play('hop', 0.5); if (A.idleKind === 'egg') play('wobble', 0.7); }
+  if (!A.act && !A.pet && !shot && !fruit && !sleep && !weary() && now > A.idleAt) { A.idleKind = B.egg ? 'egg' : pick(['look', 'preen', 'hop']); A.idleT0 = now; A.idleAt = now + (B.egg ? 3 + Math.random() * 3 : 6 + Math.random() * 5); if (A.idleKind === 'hop') play('hop', 0.5); if (A.idleKind === 'egg') play('wobble', 0.7); }
   if (A.idleKind && now - A.idleT0 < 1.6) {
     const p = (now - A.idleT0) / 1.6;
     if (A.idleKind === 'look') headY += Math.sin(p * Math.PI * 2) * 0.6;

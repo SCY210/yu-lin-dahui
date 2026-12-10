@@ -39,14 +39,14 @@ function pickView(pets:PetsView,wanted:string|null){
 }
 
 /** The 3D stage. It is told what to show, and reports care back to the app. */
-function PetStage({pet,warmedToday,queue}:{pet:Pet|null;warmedToday:boolean;queue:ReturnType<typeof useQueue>}){
+function PetStage({pet,warmedToday,wounded=false,queue}:{pet:Pet|null;warmedToday:boolean;wounded?:boolean;queue:ReturnType<typeof useQueue>}){
  const frame=useRef<HTMLIFrameElement>(null),[ready,setReady]=useState(false),[flat,setFlat]=useState(false);
- const state=useRef({pet,warmedToday});
+ const state=useRef({pet,warmedToday,wounded});
  // Kept current after each render; effects below run after this one, so they send the latest state.
- useEffect(()=>{state.current={pet,warmedToday}});
+ useEffect(()=>{state.current={pet,warmedToday,wounded}});
  const send=useCallback(()=>{
   const p=state.current.pet,w=frame.current?.contentWindow;if(!w)return;
-  w.postMessage({type:'lc:state',warmedToday:state.current.warmedToday,pet:p&&{id:p.id,kind:p.kind,stage:p.stage,name:p.name,hatch:p.hatch,inNest:p.inNest,canHatch:p.canHatch,care:{...p.care}}},location.origin);
+  w.postMessage({type:'lc:state',warmedToday:state.current.warmedToday,pet:p&&{id:p.id,kind:p.kind,stage:p.stage,name:p.name,hatch:p.hatch,inNest:p.inNest,canHatch:p.canHatch,wounded:state.current.wounded,care:{...p.care}}},location.origin);
  },[]);
  useEffect(()=>{
   const listen=(e:MessageEvent)=>{
@@ -62,7 +62,7 @@ function PetStage({pet,warmedToday,queue}:{pet:Pet|null;warmedToday:boolean;queu
   };
   addEventListener('message',listen);return()=>removeEventListener('message',listen);
  },[queue,send]);
- const key=pet?[pet.id,pet.stage,pet.hatch,pet.inNest,pet.canHatch,pet.name,warmedToday,JSON.stringify(pet.care)].join('|'):'none';
+ const key=pet?[pet.id,pet.stage,pet.hatch,pet.inNest,pet.canHatch,pet.name,warmedToday,wounded,JSON.stringify(pet.care)].join('|'):'none';
  useEffect(()=>{if(ready)send()},[ready,key,send]);
  return <div className="pet-stage">
   <iframe ref={frame} src="/lingchong/stage.html" title={pet?'和'+title(pet)+'互动':'孵化巢'} loading="lazy"/>
@@ -147,12 +147,12 @@ export function PetHome({data,open,run,busy=false}:Props){
    <h2>{pet?title(pet):'孵化巢空着'}{pet&&<span className="pet-seal">{petStageNames[pet.stage]}</span>}</h2>
    {pet&&pet.stage!=='egg'&&<div className="pet-level"><b>亲密 Lv.{pet.level} · {count(pet.affinity)} 点</b><div className="pet-bar"><i style={{width:lv+'%'}}/></div></div>}
   </div>
-  <PetStage pet={pet} warmedToday={pets.warmedToday} queue={queue}/>
+  <PetStage pet={pet} warmedToday={pets.warmedToday} wounded={!!(pet&&pets.battle?.pets[pet.id]?.wounded)} queue={queue}/>
   {pet&&<PetPanel pet={pet} pets={pets} open={open} busy={busy} balance={data.treasureShop.balance}/>}
   <PetBattleSection data={data} open={open} run={run} busy={busy} viewId={pet?.id}/>
   {pets.canClaim&&<div className="pet-card pet-claim"><span className="pet-dot gold" aria-hidden="true"/><div><b>领取灵蛋 <em>免费</em></b><small>每人一颗，从{drawNames}里随机，领到后直接放进孵化巢。</small></div><button type="button" className="primary" disabled={busy} onClick={claim}>领取</button></div>}
   {pets.items.length>1&&<section className="pet-ring" aria-label="储物戒 · 灵宠"><h3>储物戒 · 灵宠</h3>{pets.items.map(p=><button type="button" key={p.id} className={'pet-card'+(p.id===pet?.id?' on':'')} aria-pressed={p.id===pet?.id} onClick={()=>setViewId(p.id)}>
-   {p.stage==='egg'?<span className="pet-dot" style={{background:eggColor[p.kind]}} aria-hidden="true"/>:<PetMark kind={p.kind} stage={p.stage} size="ring"/>}<div><b>{title(p)}{p.inNest&&<em>孵化巢中</em>}{p.carried&&<em>携带中</em>}{p.away&&<em className="away">被羁押</em>}</b><small>{p.stage==='egg'?(p.inNest?`孵化 ${half(p.hatch)}/${petHatchGames} 局`:'还没开始孵'):`${petStageNames[p.stage]} · ${label(p.kind)} · 陪伴 ${p.games} 局`}</small></div></button>)}</section>}
+   {p.stage==='egg'?<span className="pet-dot" style={{background:eggColor[p.kind]}} aria-hidden="true"/>:<PetMark kind={p.kind} stage={p.stage} size="ring"/>}<div><b>{title(p)}{p.inNest&&<em>孵化巢中</em>}{p.carried&&<em>携带中</em>}{p.away&&<em className="away">被羁押</em>}{!p.away&&pets.battle?.pets[p.id]?.wounded&&<em className="away">重伤 · 没精神</em>}</b><small>{p.stage==='egg'?(p.inNest?`孵化 ${half(p.hatch)}/${petHatchGames} 局`:'还没开始孵'):`${petStageNames[p.stage]} · ${label(p.kind)} · 陪伴 ${p.games} 局`}</small></div></button>)}</section>}
   {pets.items.length>0&&<DeskPetSwitch items={pets.items}/>}
   <PetEggCard data={data} open={open} busy={busy}/>
   <PotionCards data={data} open={open} busy={busy}/>

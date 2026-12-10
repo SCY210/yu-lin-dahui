@@ -226,6 +226,20 @@ export function applyPetBattle(s:State,a:Account,action:string,input:unknown,now
 }
 
 /** The member's own 斗法 view: each pet's 气血 and marks, what is left this week, their battles and who they may challenge. */
+/** For the owner only: every 斗法 and 光顾 in the club, newest first. Each battle is kept by both sides; counted once. */
+export const overviewLimit=60;
+function clubOverview(s:State){
+ const names=new Map(s.players.map(x=>[x.id,x.name])),seen=new Set<string>(),battles:PetBattleLog[]=[],visits:{by:string;to:string;at:number}[]=[];
+ for(const p of s.players){
+  for(const b of p.pets?.battles??[])if(!seen.has(b.id)){seen.add(b.id);battles.push(b)}
+  for(const v of p.pets?.visits??[])visits.push({by:v.by,to:p.id,at:v.at});
+ }
+ const side=(x:PetBattleSide)=>({name:names.get(x.playerId)??'',kind:x.kind,petName:x.name,stage:x.stage});
+ return {
+  battles:battles.sort((x,y)=>y.at-x.at).slice(0,overviewLimit).map(b=>({id:b.id,at:b.at,attacker:side(b.attacker),defender:side(b.defender),winner:b.winner,knockout:b.knockout,rescue:!!b.rescue,rope:b.rope?.result??null})),
+  visits:visits.sort((x,y)=>y.at-x.at).slice(0,overviewLimit).map(v=>({at:v.at,by:names.get(v.by)??'',to:names.get(v.to)??''})),
+ };
+}
 export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
  const p=s.players.find(x=>x.id===a.playerId),h=p?.pets,mine=p?countedGames(s,ledger.byPlayer.get(p.id)):[];
  const names=new Map(s.players.map(x=>[x.id,x.name]));
@@ -243,5 +257,5 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
   return {...b,attacker:side===0?b.attacker:{...b.attacker,name:''},defender:side===1?b.defender:{...b.defender,name:''},attackerName:names.get(b.attacker.playerId)??'',defenderName:names.get(b.defender.playerId)??'',side,ropeOffer:rope??null}});
  return {pets,opponents,battles,unseen:battles.filter(b=>b.side===1&&Math.max(b.at,b.rope?.at??0)>(h?.battleSeenAt??0)).length,capture:captureView(s,a,now),
   sortiesToday:sameDay(h?.sorties,now),sortiesWeek:sameWeek(h?.sorties,now),limits:battleLimits,block:sortieBlock(h,now)??null,
-  busy:!!p&&playingNow(s,p.id,now),potions:potionsOf(s),owner:isClubOwner(s,a),potionsHeld:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0},potionHoldLimit,revivedThisWeek:sameWeek(h?.revives,now)};
+  busy:!!p&&playingNow(s,p.id,now),potions:potionsOf(s),owner:isClubOwner(s,a),overview:isClubOwner(s,a)?clubOverview(s):null,potionsHeld:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0},potionHoldLimit,revivedThisWeek:sameWeek(h?.revives,now)};
 }

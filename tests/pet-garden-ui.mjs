@@ -6,17 +6,17 @@ import {pathToFileURL} from 'node:url';
 import React,{act} from 'react';
 import {create} from 'react-test-renderer';
 mkdirSync('.test-output',{recursive:true});
-await build({stdin:{contents:"export {default as Garden} from './app/pet-garden'; export {default as GardenButton} from './app/pet-garden-button';",resolveDir:process.cwd(),sourcefile:'pet-garden-entry.ts'},bundle:true,platform:'node',format:'esm',outfile:'.test-output/pet-garden-ui.mjs',jsx:'automatic',loader:{'.css':'empty','.webp':'empty','.png':'empty'},alias:{'@':resolve('.')},external:['react','react/*','react-dom','react-dom/*','lucide-react'],logLevel:'error',plugins:[{name:'test-dialog',setup(builder){
+await build({stdin:{contents:"export {default as Garden} from './app/pet-garden'; export {default as GardenButton} from './app/pet-garden-button'; export {default as Overview} from './app/pet-overview';",resolveDir:process.cwd(),sourcefile:'pet-garden-entry.ts'},bundle:true,platform:'node',format:'esm',outfile:'.test-output/pet-garden-ui.mjs',jsx:'automatic',loader:{'.css':'empty','.webp':'empty','.png':'empty'},alias:{'@':resolve('.')},external:['react','react/*','react-dom','react-dom/*','lucide-react'],logLevel:'error',plugins:[{name:'test-dialog',setup(builder){
  builder.onResolve({filter:/components\/ui\/dialog$/},()=>({path:'dialog',namespace:'test-dialog'}));
  builder.onLoad({filter:/.*/,namespace:'test-dialog'},()=>({loader:'js',contents:`import {createElement} from 'react';export const Dialog=({children,onOpenChange})=>createElement('div',{'data-dialog':true,onOpenChange},children);export const DialogContent=({children,...props})=>createElement('section',props,children);export const DialogHeader=({children})=>createElement('header',null,children);export const DialogTitle=({children})=>createElement('h2',null,children);export const DialogDescription=({children})=>createElement('p',null,children);`}));
 }}]});
-const {Garden}=await import(pathToFileURL(resolve('.test-output/pet-garden-ui.mjs')).href);
+const {Garden,Overview}=await import(pathToFileURL(resolve('.test-output/pet-garden-ui.mjs')).href);
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 globalThis.addEventListener=()=>{};globalThis.removeEventListener=()=>{};globalThis.location={origin:'https://club.example'};
 const oldFetch=globalThis.fetch,requests=[],replies=[];
 globalThis.fetch=async url=>{requests.push(String(url));const next=replies.shift();assert.ok(next,'unexpected request');return new Response(JSON.stringify(next.body),{status:next.status??200})};
 const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n)?n.map(text).join(''):n?.children?.map(text).join('')??'';
-let ui;const forms=[];
+let ui;const forms=[],visits=[];
 const open=(title,action,values,fields,convert,description)=>forms.push({title,action,values,convert,description});
 const page=()=>text(ui.toJSON());
 const buttons=()=>ui.root.findAllByType('button'),button=t=>buttons().find(b=>text(b).includes(t));
@@ -32,12 +32,13 @@ const garden={playerId:'B',name:'阿B',self:false,eggs:2,pets:[
  {id:'B-egg',kind:'fire',name:'',stage:'egg',level:1,hp:0,max:0,wins:0,losses:0,carried:false,wounded:false,away:null,hatch:2.5,inNest:true}],
  held:[{petId:'D-duck',kind:'duck',name:'鸭鸭',stage:'baby',ownerId:'D',ownerName:'阿D',left:3600000}]};
 async function mount(b,reply=garden){if(ui)await act(()=>ui.unmount());replies.push({body:reply});let closed=false;
- await act(async()=>{ui=create(React.createElement(Garden,{playerId:'B',ctx:{data:data(b),open,busy:false},onClose:()=>{closed=true}}))});
+ await act(async()=>{ui=create(React.createElement(Garden,{playerId:'B',ctx:{data:data(b),open,busy:false,visit:id=>visits.push(id)},onClose:()=>{closed=true}}))});
  await act(async()=>{await new Promise(r=>setTimeout(r,0))});return ()=>closed}
 try{
  // Every pet with its name, the carried one first, the eggs counted and the pet held there.
  let closed=await mount(battle());
  assert.equal(requests.at(-1),'/api/pet-garden?playerId=B');
+ assert.deepEqual(visits,['B'],'the visit is recorded');
  assert.ok(page().includes('阿B 的灵宠园'));assert.ok(page().includes('麒麒'));assert.ok(page().includes('沧澜灵鲤'),'an unnamed pet goes by its kind');
  assert.ok(page().includes('4 胜 2 负'));assert.ok(page().includes('焰尾灵狸灵蛋'));assert.ok(page().includes('孵化 2.5/6 局'));assert.ok(page().includes('座下羁押：阿D 的「鸭鸭」'));
  assert.equal(ui.root.findAllByType('iframe')[0].props.src,'/lingchong/stage.html');
@@ -65,5 +66,11 @@ try{
  await act(async()=>{ui=create(React.createElement(Garden,{playerId:'B',ctx:{data:data(battle()),open},onClose:()=>{}}))});
  await act(async()=>{await new Promise(r=>setTimeout(r,0))});
  assert.ok(page().includes('这位球友没有灵宠园'));
- console.log('PASS pet garden UI: every pet with names, eggs with progress and pets held, challenge and rescue from the visit, reasons on the button, empty and failed reads');
+ // 宗主：全宗斗法与光顾
+ if(ui)await act(()=>ui.unmount());
+ const side=(name,kind)=>({name,kind,petName:'',stage:'baby'});
+ await act(async()=>{ui=create(React.createElement(Overview,{view:{battles:[{id:'x',at:Date.UTC(2026,11,10,18),attacker:side('阿A','fire'),defender:side('阿B','qilin'),winner:0,knockout:true,rescue:false,rope:'caught'}],visits:[{at:Date.UTC(2026,11,10,19),by:'阿C',to:'阿D'}]},onClose:()=>{}}))});
+ assert.ok(page().includes('攻胜'));assert.ok(page().includes('阿A的焰尾灵狸挑战阿B的碧玉麒麟 · 击倒 · 缚灵索捆走了败方'));
+ await act(()=>button('光顾 1').props.onClick());assert.ok(page().includes('阿C 光顾了 阿D 的灵宠园'));
+ console.log('PASS pet garden UI: visit recorded, owner overview, every pet with names, eggs with progress and pets held, challenge and rescue from the visit, reasons on the button, empty and failed reads');
 }finally{if(ui)await act(()=>ui.unmount());globalThis.fetch=oldFetch}

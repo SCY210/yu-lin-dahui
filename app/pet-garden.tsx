@@ -15,7 +15,14 @@ import './pet-battle.css';
  * has hatched; any of them in 3D to play with (no affinity is given, an egg cannot be warmed), and a challenge or a
  * rescue straight from there. Read from /api/pet-garden; nothing is saved
  * by looking. Opened from the 斗法 opponents and from a member's profile. */
-type Ctx={data:ClubData;open:CardContext['open'];busy?:boolean};
+/** `visit` records the visit (lib/domain/pets.ts petVisit), sent once a day per garden from this device. */
+type Ctx={data:ClubData;open:CardContext['open'];busy?:boolean;visit?:(playerId:string)=>void};
+const madridDay=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid'});
+function noteVisit(ctx:Ctx,playerId:string){
+ if(!ctx.visit)return;const key='lc-visit:'+playerId+':'+madridDay.format(Date.now());
+ try{if(localStorage.getItem(key))return;localStorage.setItem(key,'1')}catch{/* private mode: send anyway, the server keeps one a day */}
+ ctx.visit(playerId);
+}
 type Pet=PetGardenView['pets'][number];
 const label=(kind:string)=>petInfo(kind)?.label??'灵宠';
 const title=(p:Pet)=>p.stage==='egg'?label(p.kind)+'灵蛋':p.name||label(p.kind);
@@ -25,7 +32,8 @@ const valid=(v:unknown):v is PetGardenView=>!!v&&typeof v==='object'&&'playerId'
 
 export default function PetGardenDialog({playerId,ctx,onClose}:{playerId:string;ctx:Ctx;onClose:()=>void}){
  const [garden,setGarden]=useState<PetGardenView|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[pick,setPick]=useState('');
- const active=useRef<AbortController|null>(null);
+ const active=useRef<AbortController|null>(null),ctxRef=useRef(ctx);
+ useEffect(()=>{ctxRef.current=ctx});
  const load=useCallback(async()=>{
   active.current?.abort();const controller=new AbortController();active.current=controller;
   try{
@@ -33,7 +41,7 @@ export default function PetGardenDialog({playerId,ctx,onClose}:{playerId:string;
    if(controller.signal.aborted)return;
    if(!response.ok)throw new Error(result&&typeof result==='object'&&'error' in result&&typeof result.error==='string'?result.error:'灵宠园读取失败');
    if(!valid(result)||result.playerId!==playerId)throw new Error('灵宠园已变化，请刷新重试');
-   setGarden(result);setError('');
+   setGarden(result);setError('');if(!result.self)noteVisit(ctxRef.current,playerId);
   }catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:'灵宠园读取失败')}
   finally{if(!controller.signal.aborted)setLoading(false)}
  },[playerId]);
@@ -68,7 +76,7 @@ function PetCard({pet,garden,ctx,onClose}:{pet:Pet;garden:PetGardenView;ctx:Ctx;
  const status=pet.away?`被 ${pet.away.byName} 羁押着，约 ${waitText(pet.away.left)}后回来。`:pet.wounded?'重伤中，下一场活动要歇着。':pet.carried?'正跟着主人，别人挑战时由它迎战。':'在储物戒里歇着。';
  return <section className="pb-vitals pg-card" aria-label={(pet.name||label(pet.kind))+'的情况'}>
   <div className="pb-vitals-head"><b>{pet.name||label(pet.kind)}</b><span>{label(pet.kind)} · {elementOf(pet.kind as never)} · {petStageNames[pet.stage]} Lv.{pet.level}</span></div>
-  <div className="pb-vitals-head"><b>气血 {pet.hp}/{pet.max}</b>{pet.wounded&&<em className="hurt">重伤</em>}{pet.away&&<em className="hurt">被羁押</em>}<span>{pet.wins} 胜 {pet.losses} 负</span></div>
+  <div className="pb-vitals-head"><b>气血 {pet.hp}/{pet.max}</b>{pet.wounded&&<em className="hurt">重伤 · 没精神</em>}{pet.away&&<em className="hurt">被羁押</em>}<span>{pet.wins} 胜 {pet.losses} 负</span></div>
   <HpBar hp={pet.hp} max={pet.max}/>
   <p className="pet-note">{status}</p>
   {!garden.self&&battle&&<>
@@ -99,7 +107,7 @@ function GardenStage({pet}:{pet:Pet}){
    if(e.data.type==='lc:ready')setReady(true);else if(e.data.type==='lc:nowebgl')setFlat(true)};
   addEventListener('message',listen);return()=>removeEventListener('message',listen);
  },[]);
- useEffect(()=>{if(ready)frame.current?.contentWindow?.postMessage({type:'lc:state',visitor:true,warmedToday:true,pet:{id:pet.id,kind:pet.kind,stage:pet.stage,name:pet.name,hatch:pet.stage==='egg'?pet.hatch:petHatchGames,inNest:pet.inNest,canHatch:false,care:{}}},location.origin)},[ready,pet.id,pet.kind,pet.stage,pet.name,pet.hatch,pet.inNest]);
+ useEffect(()=>{if(ready)frame.current?.contentWindow?.postMessage({type:'lc:state',visitor:true,warmedToday:true,pet:{id:pet.id,kind:pet.kind,stage:pet.stage,name:pet.name,hatch:pet.stage==='egg'?pet.hatch:petHatchGames,inNest:pet.inNest,canHatch:false,wounded:pet.wounded,care:{}}},location.origin)},[ready,pet.id,pet.kind,pet.stage,pet.name,pet.hatch,pet.inNest,pet.wounded]);
  return <div className="pet-stage pg-stage">
   <iframe ref={frame} src="/lingchong/stage.html" title={'和'+title(pet)+'玩'}/>
   {flat&&<p className="pet-flat">这台设备不支持 3D 显示，下面照样能看它的情况。</p>}
