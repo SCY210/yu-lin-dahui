@@ -67,10 +67,12 @@ export const levelScaleOf=(kind:string)=>petKindLevelScale[kind]??petLevelScale[
 export const plainAffinityFor=(level:number)=>{const n=Math.max(0,level-1);return n*petLevelCurve.first+petLevelCurve.step*n*(n-1)/2};
 /** 这一种灵宠从 0 亲密到 `level` 一共要多少亲密。 */
 export const affinityFor=(level:number,kind:string)=>Math.round(plainAffinityFor(level)*levelScaleOf(kind));
-export const petLevel=(affinity:number,kind:string)=>{let lv=1;while(affinityFor(lv+1,kind)<=affinity)lv++;return lv};
+/** 亲密等级最高 Lv.20（2026-12-11 起按宗主要求）：之前只有属性加成到 Lv.20 封顶，等级本身没封顶。满级后亲密照记，等级不再涨。 */
+export const petMaxLevel=20;
+export const petLevel=(affinity:number,kind:string)=>{let lv=1;while(lv<petMaxLevel&&affinityFor(lv+1,kind)<=affinity)lv++;return lv};
 export const petLevelOf=(pet:{affinity:number;kind:string})=>petLevel(pet.affinity,pet.kind);
 /** 这一级里走了多少（0–1），给亲密进度条用。 */
-export const levelProgress=(affinity:number,kind:string)=>{const lv=petLevel(affinity,kind),from=affinityFor(lv,kind);return (affinity-from)/(affinityFor(lv+1,kind)-from)};
+export const levelProgress=(affinity:number,kind:string)=>{const lv=petLevel(affinity,kind),from=affinityFor(lv,kind);return lv>=petMaxLevel?1:(affinity-from)/(affinityFor(lv+1,kind)-from)};
 /** 喂同种灵宠一次加的亲密（至少升一级）：刚开始能升 2–3 级，等级越高越少，最后每次一级。 */
 export const petFeedAffinity=300;
 /** 喂同种灵宠后的亲密：加 petFeedAffinity，至少升一级（进度比例保留）。服务器和页面用同一个算法。 */

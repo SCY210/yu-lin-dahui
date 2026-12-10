@@ -6,7 +6,7 @@ import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {eventRankingEnabled} from './event-ranking';
 import {realmLedger,type RatedGame} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
-import {affinityFor,fedAffinity,petLevelOf,petEggSellPrice,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,type PetEggKind,petFruitItem,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetCarry,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
+import {affinityFor,fedAffinity,petLevelOf,petMaxLevel,petEggSellPrice,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,type PetEggKind,petFruitItem,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetCarry,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
 export * from './pet-catalog';
 import {petBattleActionNames,petBattleAdminActions,petCaptureAdminActions,petStats,type FightStage} from './pet-battle-rules';
 import {activeCapture} from './pet-capture-rules';
@@ -378,7 +378,7 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
    // 攻击、防御、气血上限 now and at the next stage (what a 破境丹 or growing up brings)
    ...(stage==='egg'?{}:{stats:petStats(pet.kind,stage as FightStage,petLevelOf(pet)),...(stage==='ascend'?{}:{nextStats:petStats(pet.kind,stage==='baby'?'adult':'ascend',petLevelOf(pet))})}),
    // 喂同种灵宠: the duplicates that may be fed to it, and the 亲密 the next level needs
-   foods:foodsFor(h,pet,now),nextAffinity:affinityFor(petLevelOf(pet)+1,pet.kind),
+   foods:foodsFor(h,pet,now),...(petLevelOf(pet)<petMaxLevel?{nextAffinity:affinityFor(petLevelOf(pet)+1,pet.kind)}:{}),
    care:Object.fromEntries(Object.keys(petCareRules).map(k=>[k,pet.care?.day===day?pet.care[k as keyof typeof petCareRules]??0:0]))};
  });
  return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,eggSellPrice:petEggSellPrice,breakItem:petBreakItem,breaks:h?.breaks??0,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,pokeEgg:{price:pokeEggPriceOf(s),odds:petPokeEggOdds},holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
@@ -406,7 +406,7 @@ function notFood(h:PetHolding,food:PetRecord,now:number){
  if(h.nest===food.id)return '孵化巢里的蛋不能喂掉，先把它拿出来';
 }
 /** The duplicates that may be fed to this pet. */
-const foodsFor=(h:PetHolding|undefined,pet:PetRecord,now:number)=>!h||!pet.hatchedAt||activeCapture(pet,now)?[]:h.items.filter(x=>x.id!==pet.id&&x.kind===pet.kind&&!notFood(h,x,now)).map(x=>x.id);
+const foodsFor=(h:PetHolding|undefined,pet:PetRecord,now:number)=>!h||!pet.hatchedAt||activeCapture(pet,now)||petLevelOf(pet)>=petMaxLevel?[]:h.items.filter(x=>x.id!==pet.id&&x.kind===pet.kind&&!notFood(h,x,now)).map(x=>x.id);
 export function petFeed(s:State,a:Account,input:unknown,now:number){
  const c=petFeedInput.parse(input),p=member(s,a,'喂灵宠'),h=holding(p);
  if(s.audits.some(x=>x.action==='petFeed'&&x.actor===a.id&&(x.changes as {requestId?:string}|undefined)?.requestId===c.requestId))return petOf(p,c.petId);
@@ -414,6 +414,7 @@ export function petFeed(s:State,a:Account,input:unknown,now:number){
  if(pet.id===food.id)fail('不能喂给它自己');
  if(food.kind!==pet.kind)fail('只能喂给同一种的灵宠');
  if(!pet.hatchedAt)fail('要喂给已经破壳的灵宠');
+ if(petLevelOf(pet)>=petMaxLevel)fail(`它已经满级（Lv.${petMaxLevel}），不用再喂了`);
  home(pet,now);
  const why=notFood(h,food,now);if(why)fail(why);
  const before=petLevelOf(pet);

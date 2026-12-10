@@ -440,12 +440,12 @@ test('亲密 levels get harder, and more so for rarer pets; pets from before kee
  assert.deepEqual([petLevel(875,'fire'),petLevel(875,'qilin')],[8,7],'the same 亲密: a lower level for the rarer one');
  assert.equal(levelProgress(140,'fire'),0.5);
  const s=fixture(),later=petRarityCurveSince+day;
- const b=acct(s,'B'),egg=petClaim(s,b,{requestId:crypto.randomUUID()},t0,()=>0);egg.affinity=1025;
+ const b=acct(s,'B'),egg=petClaim(s,b,{requestId:crypto.randomUUID()},t0,()=>0);egg.affinity=725;
  const plain=petGift(s,acct(s,'A'),{playerId:'B',kind:'qilin'},t0);plain.affinity=125;plain.curve=2;
  const fresh=petGift(s,acct(s,'A'),{playerId:'B',kind:'tiger'},later);fresh.affinity=100;
  assert.equal(migratePetLevelCurve(s,later),true);assert.equal(fresh.affinity,100,'a pet from after the change is already on its curve');
- assert.equal(petLevel(egg.affinity,egg.kind),21,'old Lv.21 (1025 = 20×50 + 25) stays Lv.21');
- assert.equal(egg.affinity,affinityFor(21,egg.kind)+Math.floor(0.5*(affinityFor(22,egg.kind)-affinityFor(21,egg.kind))),'and halfway, as before');
+ assert.equal(petLevel(egg.affinity,egg.kind),15,'old Lv.15 (725 = 14×50 + 25) stays Lv.15');
+ assert.equal(egg.affinity,affinityFor(15,egg.kind)+Math.floor(0.5*(affinityFor(16,egg.kind)-affinityFor(15,egg.kind))),'and halfway, as before');
  assert.deepEqual([plain.affinity,petLevel(plain.affinity,'qilin')],[150,3],'one on the plain curve (Lv.3 at 125) is Lv.3 on its own');
  assert.equal(migratePetLevelCurve(s,later+1),false,'once');assert.equal(migratePetLevelCurve(fixture(),later),false,'nothing to do, nothing changed');
  assert.equal(s.audits.filter(x=>x.action==='migratePetLevelCurve').length,1);
@@ -469,8 +469,8 @@ test('喂同种灵宠: a duplicate fed to a hatched pet of the same kind gives 3
  assert.equal(s.audits.filter(x=>x.action==='petFeed').length,1,'once per request');
  await apply(s,b,'petFeed',{petId:main.id,foodId:egg.id,requestId:crypto.randomUUID()},t0);
  assert.equal(petLevel(main.affinity,'fire'),7,'an egg counts too: 650 is Lv.7 of a common pet');
- main.affinity=affinityFor(20,'fire');const last=mk();petFeed(s,b,{petId:main.id,foodId:last.id,requestId:crypto.randomUUID()},t0);
- assert.equal(petLevel(main.affinity,'fire'),21,'later on: still one level');assert.equal(main.affinity,affinityFor(21,'fire'));
+ main.affinity=affinityFor(17,'fire');const last=mk();petFeed(s,b,{petId:main.id,foodId:last.id,requestId:crypto.randomUUID()},t0);
+ assert.equal(petLevel(main.affinity,'fire'),18,'later on: still one level');assert.equal(main.affinity,affinityFor(18,'fire'));
  assert.throws(()=>petFeed(s,acct(s,'C'),{petId:main.id,foodId:carried.id,requestId:crypto.randomUUID()},t0));
 });
 
@@ -500,4 +500,17 @@ test('evolving fills 气血 to the new maximum and ends 重伤: growing up, 化�
   assert.equal(petStage(pet),step);const now=hp(t0+hour);
   assert.equal(now.hp,now.max,`full after reaching ${step}`);assert.ok(pet.wounds.every(w=>w.cured===t0+hour),'and no longer 重伤');
  }
+});
+
+test('亲密 tops out at Lv.20: more 亲密 is kept but the level stays, the bar is full, and it cannot be fed any more',()=>{
+ const s=fixture(),b=acct(s,'B'),p=s.players[1];
+ const mk=(affinity:number)=>{const x={id:crypto.randomUUID(),kind:'duck' as const,at:t0,source:'shop' as const,affinity,hatchedAt:t0};holding(p).items.push(x);return x};
+ const duck=mk(affinityFor(70,'duck')),dup=mk(0),young=mk(affinityFor(19,'duck'));
+ assert.deepEqual([petLevel(duck.affinity,'duck'),petLevel(affinityFor(20,'duck'),'duck'),petLevel(affinityFor(20,'duck')-1,'duck')],[20,20,19]);
+ assert.equal(levelProgress(duck.affinity,'duck'),1);
+ const v=view(s,'B',t0).items.find(x=>x.id===duck.id)!;
+ assert.deepEqual([v.level,v.nextAffinity,v.foods],[20,undefined,[]]);
+ assert.throws(()=>petFeed(s,b,{petId:duck.id,foodId:dup.id,requestId:crypto.randomUUID()},t0),/满级/);
+ petFeed(s,b,{petId:young.id,foodId:dup.id,requestId:crypto.randomUUID()},t0);
+ assert.equal(petLevel(young.affinity,'duck'),20,'a Lv.19 one fed up to Lv.20, no further');
 });
