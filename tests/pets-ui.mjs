@@ -115,8 +115,8 @@ try{
  assert.equal(forms.at(-1).action,'petFeed');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1',foodId:'e2'});
  assert.ok(forms.at(-1).description.includes('从 Lv.2 升到 Lv.5'),'60 + 300 = 360: Lv.5 starts at 350');
  // 卖蛋: an egg not from the owner
- await mount(data({items:[pet({stage:'egg',source:'shop',inNest:true}),pet({id:'g1',stage:'egg',source:'gift',inNest:false})],eggSellPrice:25},0));
- await act(()=>button('卖掉 · 得 25 羽币').props.onClick());
+ await mount(data({items:[pet({stage:'egg',source:'shop',inNest:true,sellPrice:50}),pet({id:'g1',stage:'egg',source:'gift',inNest:false})]},0));
+ await act(()=>button('卖掉 · 得 50 羽币').props.onClick());assert.ok(forms.at(-1).description.includes('买价的一半'));
  assert.equal(forms.at(-1).action,'petEggSell');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1'});assert.ok(forms.at(-1).description.includes('孵化进度会一起没了'));
  // 图鉴: only the kinds an egg can give, how to get each, and how many of it one has; gift-only kinds are left out
  await mount(data({items:[pet({source:'shop'}),pet({id:'e2',source:'shop'}),pet({id:'g1',kind:'axolotl',name:'小樱',source:'gift'})],eggOdds:[{kind:'qing',chance:0.8},{kind:'fire',chance:0.1},{kind:'dragon',chance:0.1}],pokeEgg:{price:100,odds:[{kind:'arceus',chance:0.01},{kind:'pikachu',chance:0.99}]}},0));

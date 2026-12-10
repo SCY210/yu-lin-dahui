@@ -100,7 +100,7 @@ function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props
    {pet.inNest&&!pet.canHatch&&held>0&&<button type="button" className="primary" disabled={busy} onClick={useHeld}>{`烧${quicken!.name}（宗门赏赐，还有 ${held} 把），马上破壳`}</button>}
    {!pet.inNest&&held>0&&<p className="pet-note">你有 {held} 把宗门赏赐的{quicken!.name}，放进孵化巢后可以烧，蛋马上破壳。</p>}
    {pet.inNest&&!pet.canHatch&&held<1&&quicken&&<button type="button" className="secondary" disabled={busy||balance<quicken.price} onClick={hurry}>{balance<quicken.price?`${quicken.name} · 羽币不够`:`烧${quicken.name} · ${count(quicken.price)} 羽币，马上破壳`}</button>}
-   <div className="pet-actions"><HideButton pet={pet} pets={pets} open={open} busy={busy}/><EggSellButton pet={pet} pets={pets} open={open} busy={busy}/></div>
+   <div className="pet-actions"><HideButton pet={pet} pets={pets} open={open} busy={busy}/><EggSellButton pet={pet} open={open} busy={busy}/></div>
   </div>;
  }
  const stage=pet.stage as Exclude<PetStage,'egg'>;
@@ -224,11 +224,11 @@ export function PetBook({data}:{data:ClubData}){
  </section>;
 }
 
-/** 卖蛋 (lib/domain/pets.ts petEggSell): an egg not from the owner goes back to the club for a few coins. */
-function EggSellButton({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open'];busy:boolean}){
- const price=pets.eggSellPrice;if(price===undefined||pet.source==='gift')return null;
+/** 卖蛋 (lib/domain/pets.ts petEggSell): an egg not from the owner goes back to the club for half of what was paid for it. */
+function EggSellButton({pet,open,busy}:{pet:Pet;open:Props['open'];busy:boolean}){
+ const price=pet.sellPrice;if(price===undefined||pet.source==='gift')return null;
  const ask=()=>open('卖灵蛋','petEggSell',{petId:pet.id},[],v=>({petId:v.petId}),
-  `把这颗${title(pet)}卖回宗门，得 ${count(price)} 羽币，储物戒空出一格。${pet.inNest||pet.hatch>0?'它的孵化进度会一起没了。':''}卖了就拿不回来。`);
+  `把这颗${title(pet)}卖回宗门，得 ${count(price)} 羽币（买价的一半），储物戒空出一格。${pet.inNest||pet.hatch>0?'它的孵化进度会一起没了。':''}卖了就拿不回来。`);
  return <button type="button" className="ghost" disabled={busy} onClick={ask}>{`卖掉 · 得 ${count(price)} 羽币`}</button>;
 }
 

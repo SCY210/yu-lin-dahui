@@ -474,11 +474,11 @@ test('喂同种灵宠: a duplicate fed to a hatched pet of the same kind gives 3
  assert.throws(()=>petFeed(s,acct(s,'C'),{petId:main.id,foodId:carried.id,requestId:crypto.randomUUID()},t0));
 });
 
-test('卖蛋: an unhatched egg not from the owner goes for 25 coins, the nest one too; once per request',()=>{
+test('卖蛋: an unhatched egg not from the owner goes for 25 coins (half the 灵蛋 price when nothing was paid), the nest one too; once per request',()=>{
  const s=fixture(),owner=acct(s,'A'),b=acct(s,'B'),p=s.players[1];
  const free=petClaim(s,b,{requestId:crypto.randomUUID()},t0,()=>0),gift=petGift(s,owner,{playerId:'B',kind:'qilin'},t0);
  const hatched=petGift(s,owner,{playerId:'B',kind:'fire'},t0);hatched.source='shop';hatched.hatchedAt=t0;
- assert.equal(p.pets!.nest,free.id);assert.equal(view(s,'B',t0).eggSellPrice,25);
+ assert.equal(p.pets!.nest,free.id);assert.equal(view(s,'B',t0).items.find(x=>x.id===free.id)!.sellPrice,25);assert.equal(view(s,'B',t0).items.find(x=>x.id===gift.id)!.sellPrice,undefined,'gifts cannot be sold');
  assert.throws(()=>petEggSell(s,b,{petId:gift.id,requestId:crypto.randomUUID()},t0),/宗主赠予/);
  assert.throws(()=>petEggSell(s,b,{petId:hatched.id,requestId:crypto.randomUUID()},t0),/还没破壳/);
  const before=treasureBalance(s,'B'),requestId=crypto.randomUUID();
@@ -486,6 +486,18 @@ test('卖蛋: an unhatched egg not from the owner goes for 25 coins, the nest on
  assert.equal(treasureBalance(s,'B'),before+25,'paid once');assert.equal(p.pets!.nest,undefined,'the nest is empty');
  assert.ok(!p.pets!.items.some(x=>x.id===free.id));assert.equal(s.treasureLedger.at(-1)!.reason,'卖灵蛋');
  assert.throws(()=>petEggSell(s,acct(s,'C'),{petId:gift.id,requestId:crypto.randomUUID()},t0));
+});
+
+test('卖蛋 pays half of what was paid: 25 for a 灵蛋, 50 for a 宝可梦灵蛋, half of a changed price, half the current price when none was kept',()=>{
+ const s=fixture(),owner=acct(s,'A'),b=acct(s,'B');
+ treasureGrant(s,owner,{playerId:'B',amount:1000,reason:'测试',requestId:crypto.randomUUID()},t0);
+ const spirit=petEggBuy(s,b,{expectedPrice:50,requestId:crypto.randomUUID()},t0,()=>0),poke=petEggBuy(s,b,{egg:'poke',expectedPrice:100,requestId:crypto.randomUUID()},t0,()=>0);
+ s.settings.petPotionPrices={heal:20,revive:40,spiritEgg:35,pokeEgg:120};
+ const cheap=petEggBuy(s,b,{expectedPrice:35,requestId:crypto.randomUUID()},t0,()=>0),old=petEggBuy(s,b,{egg:'poke',expectedPrice:120,requestId:crypto.randomUUID()},t0,()=>0);delete old.price;
+ const v=view(s,'B',t0),sell=(id:string)=>v.items.find(x=>x.id===id)!.sellPrice;
+ assert.equal(sell(spirit.id),25);assert.equal(sell(poke.id),50,'the price paid then, not the 120 now');assert.equal(sell(cheap.id),17,'half of 35, rounded down');assert.equal(sell(old.id),60,'no price kept: half the 宝可梦灵蛋 now');
+ const before=treasureBalance(s,'B');petEggSell(s,b,{petId:poke.id,requestId:crypto.randomUUID()},t0);
+ assert.equal(treasureBalance(s,'B'),before+50);assert.equal(s.treasureLedger.at(-1)!.delta,50);assert.equal((s.audits.at(-1)!.changes as {paid?:number}).paid,100);
 });
 
 test('evolving fills 气血 to the new maximum and ends 重伤: growing up, 化形 and 破境丹 alike',()=>{

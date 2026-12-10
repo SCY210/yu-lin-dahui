@@ -6,7 +6,7 @@ import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {eventRankingEnabled} from './event-ranking';
 import {realmLedger,type RatedGame} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
-import {affinityFor,fedAffinity,petLevelOf,petMaxLevel,petEggSellPrice,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,type PetEggKind,petFruitItem,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetCarry,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
+import {affinityFor,fedAffinity,petLevelOf,petMaxLevel,petPokeKinds,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,type PetEggKind,petFruitItem,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetCarry,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
 export * from './pet-catalog';
 import {petBattleActionNames,petBattleAdminActions,petCaptureAdminActions,petStats,type FightStage} from './pet-battle-rules';
 import {activeCapture} from './pet-capture-rules';
@@ -44,6 +44,9 @@ export const eggPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.
 export const pokeEggPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.pokeEgg??petPokeEggPrice;
 /** The two 宝阁灵蛋: name, price and odds. */
 export const eggOf=(s:Pick<State,'settings'>,egg:PetEggKind)=>egg==='poke'?{name:'宝可梦灵蛋',price:pokeEggPriceOf(s),odds:petPokeEggOdds}:{name:'灵蛋',price:eggPriceOf(s),odds:petEggOdds};
+/** 卖蛋价（2026-12-11 起按宗主要求）：买这颗蛋时付的羽币的一半，向下取整。没有买价的（免费领的，或记下买价之前买的）
+ * 按现在同一种灵蛋（宝可梦就是宝可梦灵蛋）价格的一半。 */
+export const eggSellPriceOf=(s:Pick<State,'settings'>,pet:PetRecord)=>Math.floor(Math.max(0,pet.price??eggOf(s,petPokeKinds.includes(pet.kind)?'poke':'spirit').price)/2);
 /** The 催灵火 price the owner set, or the default. */
 export const quickenPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.quicken??petQuickenItem.price;
 export const petQuickenInput=z.object({petId:id,expectedPrice:z.number().int().min(1).max(1000000).optional(),useHeld:z.literal(true).optional(),requestId}).strict().refine(v=>(v.expectedPrice===undefined)!==(v.useHeld===undefined),'请选择用宗门赏赐的催灵火还是花羽币');
@@ -379,15 +382,17 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
    ...(stage==='egg'?{}:{stats:petStats(pet.kind,stage as FightStage,petLevelOf(pet)),...(stage==='ascend'?{}:{nextStats:petStats(pet.kind,stage==='baby'?'adult':'ascend',petLevelOf(pet))})}),
    // 喂同种灵宠: the duplicates that may be fed to it, and the 亲密 the next level needs
    foods:foodsFor(h,pet,now),...(petLevelOf(pet)<petMaxLevel?{nextAffinity:affinityFor(petLevelOf(pet)+1,pet.kind)}:{}),
-   care:Object.fromEntries(Object.keys(petCareRules).map(k=>[k,pet.care?.day===day?pet.care[k as keyof typeof petCareRules]??0:0]))};
+   care:Object.fromEntries(Object.keys(petCareRules).map(k=>[k,pet.care?.day===day?pet.care[k as keyof typeof petCareRules]??0:0])),
+   // 卖蛋: what this egg sells for, half of what was paid for it
+   ...(stage==='egg'&&pet.source!=='gift'?{sellPrice:eggSellPriceOf(s,pet)}:{})};
  });
- return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,eggSellPrice:petEggSellPrice,breakItem:petBreakItem,breaks:h?.breaks??0,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,pokeEgg:{price:pokeEggPriceOf(s),odds:petPokeEggOdds},holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
+ return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,breakItem:petBreakItem,breaks:h?.breaks??0,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,pokeEgg:{price:pokeEggPriceOf(s),odds:petPokeEggOdds},holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
   warmedToday:(h?.items??[]).some(x=>x.warmDays?.includes(day)),
   giftKinds:isClubOwner(s,a)?petKinds:[],canHide:!!p&&canHidePets(s,p.id)};
 }
 /** 喂同种灵宠（2026-12-10 起按宗主要求）：把一只重复的灵宠或灵蛋喂给同一种的另一只已破壳灵宠，它加 petFeedAffinity 亲密，
  * 至少升一级（刚开始能升 2–3 级，后面每次一级；进度比例不变），喂掉的那只没了，腾出储物戒一格。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。 */
-/** 卖蛋：没破壳的灵蛋卖回宗门，得 petEggSellPrice 羽币，储物戒空出一格；孵化巢里的也能卖（孵化进度一起没了）。
+/** 卖蛋：没破壳的灵蛋卖回宗门，得买价一半的羽币（eggSellPriceOf），储物戒空出一格；孵化巢里的也能卖（孵化进度一起没了）。
  * 宗主赠予的不能卖。同一请求编号重发只算一次。 */
 export function petEggSell(s:State,a:Account,input:unknown,now:number){
  const c=petEggSellInput.parse(input),p=member(s,a,'卖蛋'),h=holding(p);
@@ -395,9 +400,10 @@ export function petEggSell(s:State,a:Account,input:unknown,now:number){
  const egg=petOf(p,c.petId);
  if(egg.hatchedAt)fail('只能卖还没破壳的灵蛋');
  if(egg.source==='gift')fail('宗主赠予的灵蛋不能卖');
+ const price=eggSellPriceOf(s,egg);
  h.items=h.items.filter(x=>x.id!==egg.id);if(h.nest===egg.id)h.nest=undefined;
- appendTreasureLedger(s,{playerId:p.id,delta:petEggSellPrice,kind:'refund',reason:'卖灵蛋',actor:a.id,at:now,requestId:c.requestId});
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petEggSell',reason:'卖灵蛋',changes:{playerId:p.id,petId:egg.id,kind:egg.kind,price:petEggSellPrice,requestId:c.requestId}});
+ appendTreasureLedger(s,{playerId:p.id,delta:price,kind:'refund',reason:'卖灵蛋',actor:a.id,at:now,requestId:c.requestId});
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petEggSell',reason:'卖灵蛋',changes:{playerId:p.id,petId:egg.id,kind:egg.kind,price,...(egg.price!==undefined?{paid:egg.price}:{}),requestId:c.requestId}});
 }
 function notFood(h:PetHolding,food:PetRecord,now:number){
  if(food.source==='gift')return '宗主赠予的灵宠不能喂掉';

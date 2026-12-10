@@ -32,8 +32,6 @@ export const petPokeKinds:PetKind[]=['fairy','psyduck','arceus','pikachu'];
 export const petPokeRare={kind:'arceus' as PetKind,chance:0.01};
 export const petPokeEggOdds:{kind:PetKind;chance:number}[]=petPokeKinds.map(kind=>({kind,chance:kind===petPokeRare.kind?petPokeRare.chance:(1-petPokeRare.chance)/(petPokeKinds.length-1)}));
 export const petPokeEggPrice=100;
-/** 卖蛋（2026-12-10 起按宗主要求）：没破壳的灵蛋卖回宗门，一颗得这么多羽币。 */
-export const petEggSellPrice=25;
 export const petEggKinds=['spirit','poke'] as const;
 export type PetEggKind=typeof petEggKinds[number];
 /** 储物戒最多放这么多只（蛋和灵宠都算）。 */
