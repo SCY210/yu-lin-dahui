@@ -67,21 +67,24 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
     <button class="item snd" id="soundBtn" type="button" aria-pressed="true">音效 开</button>
   </div>
 <script src="three.min.js"></script>
-<script src="kit.js?v=20261210moon2"></script>
-<script src="pets/qing.js?v=20261210moon2"></script>
-<script src="pets/fire.js?v=20261210moon2"></script>
-<script src="pets/water.js?v=20261210moon2"></script>
-<script src="pets/axolotl.js?v=20261210moon2"></script>
-<script src="pets/dragon.js?v=20261210moon2"></script>
-<script src="pets/phoenix.js?v=20261210moon2"></script>
-<script src="pets/qilin.js?v=20261210moon2"></script>
-<script src="pets/tiger.js?v=20261210moon2"></script>
-<script src="pets/turtle.js?v=20261210moon2"></script>
-<script src="pets/kun.js?v=20261210moon2"></script>
-<script src="pets/duck.js?v=20261210moon2"></script>
-<script src="pets/moon.js?v=20261210moon2"></script>
-<script src="pets/fairy.js?v=20261210moon2"></script>
-<script src="pets/psyduck.js?v=20261210moon2"></script>
+<script src="kit.js?v=20261210glb1"></script>
+<script src="glb-pets.js?v=20261210glb1"></script>
+<script src="pets/qing.js?v=20261210glb1"></script>
+<script src="pets/fire.js?v=20261210glb1"></script>
+<script src="pets/water.js?v=20261210glb1"></script>
+<script src="pets/axolotl.js?v=20261210glb1"></script>
+<script src="pets/dragon.js?v=20261210glb1"></script>
+<script src="pets/phoenix.js?v=20261210glb1"></script>
+<script src="pets/qilin.js?v=20261210glb1"></script>
+<script src="pets/tiger.js?v=20261210glb1"></script>
+<script src="pets/turtle.js?v=20261210glb1"></script>
+<script src="pets/kun.js?v=20261210glb1"></script>
+<script src="pets/duck.js?v=20261210glb1"></script>
+<script src="pets/moon.js?v=20261210glb1"></script>
+<script src="pets/fairy.js?v=20261210glb1"></script>
+<script src="pets/psyduck.js?v=20261210glb1"></script>
+<script src="pets/arceus.js?v=20261210glb1"></script>
+<script src="pets/pikachu.js?v=20261210glb1"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -158,7 +161,7 @@ function ui() {
   const fruitLeft = Math.max(0, capOf('fruit') - used('fruit'));
   $('fruitN').textContent = fruitLeft;
   $('throwN').textContent = (visitor ? visitThrows : day.throws) + '/' + THROW_MAX;
-  $('fruitBtn').disabled = fruitLeft <= 0; $('fruitBtn').hidden = visitor; document.querySelector('.tray').classList.toggle('visit', visitor);
+  $('fruitBtn').disabled = modelLoading || fruitLeft <= 0; $('shuttleBtn').disabled = modelLoading; $('fruitBtn').hidden = visitor; document.querySelector('.tray').classList.toggle('visit', visitor);
   $('hint').textContent = weary() ? (visitor ? '它重伤了，没精神…' : '重伤了，没精神…气血回到 25% 就好') : visitor && cur ? (cur.stage === 'egg' ? '来串门：点一点灵蛋会晃' : '来串门：点头 · 戳肚子 · 长按抚摸 · 抛羽毛球，逗它不加亲密度') : !cur ? '孵化巢空着' : cur.stage === 'egg' ? (cur.inNest ? '点蛋会晃 · 每天第一次长按捂蛋算半局' : '先放进孵化巢才会孵') : '点头 · 戳肚子 · 长按抚摸 · 左右拖空白处转身';
 }
 function saveDay() { store.set('day', day); ui(); }
@@ -181,7 +184,7 @@ function chirp(n, k) {
 }
 
 /* ---------- controls ---------- */
-let B = null, celebrateGrow = () => {};
+let B = null, modelLoading = false, celebrateGrow = () => {};
 /* owner state is computed, never picked: in the real app it comes from the club's records
    (won just now, losing streak, event today). The prototype can only know the time of day. */
 function computeMood() { const h = new Date().getHours(); return h < 6 ? 'night' : 'normal'; }
@@ -232,9 +235,9 @@ applyTheme();
 new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 
-/* ---------- the pet, built from primitives by its own file in pets/ ---------- */
+/* ---------- 共用舞台契约：普通几何模型同步构建，贴图模型先异步加载 ---------- */
 const root = new THREE.Group(); scene.add(root);
-function disposeTree(o) { o.traverse(n => { if (n.isMesh) { n.geometry.dispose(); if (n.material !== outlineMat) n.material.dispose(); } }); }
+function disposeTree(o) { if (o.userData.dispose) { o.userData.dispose(); return; } const textures = new Set(); o.traverse(n => { if (n.isMesh) { n.geometry.dispose(); for (const m of [].concat(n.material)) { if (m === outlineMat) continue; for (const value of Object.values(m)) if (value && value.isTexture) textures.add(value); m.dispose(); } } }); textures.forEach(t => t.dispose()); }
 function makeRacket() {
   const racket = new THREE.Group();
   const handle = part(new THREE.CylinderGeometry(0.022, 0.022, 0.42, 8), 0x8a5a3c, { ow: 1.25 }); handle.position.y = -0.2;
@@ -294,20 +297,45 @@ function buildEgg(pet) {
   const update = now => { const pulse = 0.5 + 0.5 * Math.sin(now * (2 + prog * 5)); shell.material.emissiveIntensity = prog * 0.4 * (0.5 + pulse * 0.5); glowRing.material.opacity = prog * 0.5 * (0.6 + pulse * 0.4); };
   return { g, body, centerY: 0.02, head, mouth, top, eyes: [], blush: [], jaw, wings: [], tail: null, crest: null, hand, lift: 0, hover: false, pitchK: 0.6, footprint: 0.8, lookK: 0.12, bouncy: 0.45, egg: true, colors: E, update, setProgress };
 }
-function buildPet() {
+let buildEpoch = 0;
+function attachPet(next) {
   if (B) { root.remove(B.g); disposeTree(B.g); }
-  const pet = cur ? PETS[cur.kind] : null;
-  LINES = Object.assign({}, BASE_LINES, (pet && pet.lines) || {});
-  const stg = st.stage;
-  B = !pet ? buildEgg(null) : stg === 'egg' ? buildEgg(pet) : pet.build(K, stg);
-  B.empty = !pet;
+  B = next;
   if (B.setProgress) B.setProgress(st.hatch / HATCH_FULL);
   B.racket = makeRacket(); B.racket.visible = false; (B.hand || B.head).add(B.racket);
   B.stars = new THREE.Group(); B.stars.position.copy(B.top.position).y -= 0.04; B.stars.visible = false; B.top.parent.add(B.stars);
   for (let i = 0; i < 3; i++) B.stars.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.06), basic(0xf5c542)));
-  root.add(B.g);
+  root.add(B.g); resize();
 }
-buildPet();
+async function buildPet() {
+  const epoch = ++buildEpoch, pet = cur ? PETS[cur.kind] : null, stg = st.stage;
+  growPending = false; A.pet = false; A.act = null; A.idleKind = null;
+  if (drag) { clearTimeout(drag.timer); drag = null; }
+  for (const item of [shot, fruit]) if (item) { scene.remove(item.mesh); disposeTree(item.mesh); }
+  shot = null; fruit = null;
+  LINES = Object.assign({}, BASE_LINES, (pet && pet.lines) || {});
+  modelLoading = !!(pet && stg !== 'egg' && pet.prepare);
+  loading.style.pointerEvents = 'none'; loading.textContent = '灵宠正踏云而来…';
+  loading.style.display = modelLoading ? 'grid' : 'none';
+  if (modelLoading) {
+    const placeholder = buildEgg(null); placeholder.empty = true; placeholder.g.visible = false; attachPet(placeholder); ui();
+  }
+  try {
+    if (modelLoading) await pet.prepare(K, stg);
+    if (epoch !== buildEpoch) return false;
+    const next = !pet ? buildEgg(null) : stg === 'egg' ? buildEgg(pet) : pet.build(K, stg);
+    next.empty = !pet; attachPet(next);
+    modelLoading = false; loading.style.display = 'none'; ui();
+    return true;
+  } catch (e) {
+    if (epoch !== buildEpoch) return false;
+    modelLoading = true; loading.style.display = 'grid'; loading.style.pointerEvents = 'auto';
+    loading.textContent = '灵宠模型加载失败，请检查网络后重试。';
+    const retry = document.createElement('button'); retry.type = 'button'; retry.textContent = '重新加载';
+    retry.onclick = () => buildPet(); loading.appendChild(retry); ui();
+    return false;
+  }
+}
 
 /* ---------- animation state ---------- */
 const A = { act: null, t0: 0, dur: 0, pet: false, petT: 0, yaw: 0, userYaw: 0, lastTouch: -9, pos: new THREE.Vector3(),
@@ -336,8 +364,9 @@ function burst(txt, cls, n) { const k = reduce ? 1 : n; for (let i = 0; i < k; i
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function toNdc(x, y) { const r = canvas.getBoundingClientRect(); ndc.set((x - r.left) / r.width * 2 - 1, -((y - r.top) / r.height) * 2 + 1); return ndc; }
 function hitPart(e) {
+  if (modelLoading) return null;
   toNdc(e.clientX, e.clientY); ray.setFromCamera(ndc, camera);
-  for (const h of ray.intersectObject(B.g, true)) { let o = h.object; while (o && !o.userData.part) o = o.parent; if (o) return o.userData.part; }
+  for (const h of ray.intersectObject(B.g, true)) { if (h.part) return h.part; let o = h.object; while (o && !o.userData.part) o = o.parent; if (o) return o.userData.part; }
   return null;
 }
 function setLook(x, y) { toNdc(x, y); A.look.copy(ndc); A.lookAt = clock(); }
@@ -355,6 +384,7 @@ function tap(p) {
 }
 let drag = null;
 canvas.addEventListener('pointerdown', e => {
+  if (modelLoading) return;
   audioInit();
   const p = hitPart(e);
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, t: performance.now(), part: p, moved: false, timer: 0 };
@@ -400,6 +430,7 @@ function moveFruit(x, y) {
 }
 const fruitBtn = $('fruitBtn');
 fruitBtn.addEventListener('pointerdown', e => {
+  if (modelLoading) return;
   if (B.egg) { say(B.empty ? '先领一颗灵蛋吧' : '蛋还不会吃东西'); return; }
   if (used('fruit') >= capOf('fruit') || fruit || shot) return;
   audioInit(); e.preventDefault();
@@ -421,7 +452,7 @@ function releaseFruit(e, cancelled) {
 fruitBtn.addEventListener('pointerup', e => releaseFruit(e, false));
 fruitBtn.addEventListener('pointercancel', e => releaseFruit(e, true));
 fruitBtn.addEventListener('keydown', e => {
-  if ((e.key === 'Enter' || e.key === ' ') && used('fruit') < capOf('fruit') && !fruit && !shot && !B.egg) {
+  if ((e.key === 'Enter' || e.key === ' ') && used('fruit') < capOf('fruit') && !fruit && !shot && !modelLoading && !B.egg) {
     e.preventDefault(); audioInit();
     fruit = { mesh: makePeach(), state: 'eat', t0: clock(), vel: new THREE.Vector3() };
     fruit.mesh.position.copy(beakWorld()).add(new THREE.Vector3(0, 0.3, 0.4)); scene.add(fruit.mesh);
@@ -450,6 +481,7 @@ function predict(pos, vel, catchY) {
   return { x: p.x, z: p.z, t: 4 };
 }
 function throwShuttle(dx, dy, ms) {
+  if (modelLoading) return;
   if (B.egg) { say(B.empty ? '先领一颗灵蛋吧' : '蛋可接不住球'); return; }
   if (shot || fruit) return;
   if ((visitor ? visitThrows : day.throws) >= THROW_MAX) { say(pick(LINES.tired)); return; }
@@ -523,7 +555,9 @@ function updateShot(now, dt) {
 const ease = p => p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
 function angLerp(a, b, k) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * k; }
 function update(now, dt) {
+  if (modelLoading) return;
   if (growPending && !shot && !fruit && !A.act && !A.hatching) { growPending = false; celebrateGrow(); }
+  if (modelLoading) return;
   const b = B; A.walking = false;
   if (shot) updateShot(now, dt);
   const sleep = sleeping(now);
@@ -642,7 +676,13 @@ function resize() {
   const w = stageEl.clientWidth, h = stageEl.clientHeight; if (!w || !h) return;
   renderer.setSize(w, h, false); camera.aspect = w / h;
   // Close enough that the pet fills the view; on narrow screens the platform's rim may run past the edges.
-  const dist = Math.max(4.9, 5.1 / camera.aspect);
+  let dist = Math.max(4.9, 5.1 / camera.aspect);
+  if (B && B.g.userData.modelId) {
+    // 长尾模型转到侧面仍须完整入镜；普通灵宠保持原来的取景。
+    const bounds = K.bounds(B.g), x = Math.max(Math.abs(bounds.min.x), Math.abs(bounds.max.x)), z = Math.max(Math.abs(bounds.min.z), Math.abs(bounds.max.z));
+    const halfAngle = Math.atan(Math.tan(17.5 * Math.PI / 180) * camera.aspect);
+    dist = Math.max(dist, (Math.hypot(x, z) + 0.15) / Math.sin(halfAngle));
+  }
   camera.position.set(0, 1.9, dist); camera.lookAt(0, 0.78, 0); camera.updateProjectionMatrix();
 }
 new ResizeObserver(resize).observe(stageEl); resize();
@@ -651,7 +691,6 @@ function frame() {
   raf = 0; if (!running || !visible) return;
   const now = clock(), dt = Math.min(0.05, now - last); last = now;
   update(now, dt); renderer.render(scene, camera);
-  if (loading.style.display !== 'none') loading.style.display = 'none';
   raf = requestAnimationFrame(frame);
 }
 function kick() { if (!raf && running && visible) { last = clock(); raf = requestAnimationFrame(frame); } }
@@ -674,9 +713,10 @@ function startHatch() {
   if (A.hatching) return;
   A.hatching = true; A.pet = false;
   play('shake', 1.7); say('要出来了！'); chirp(3, 0.8);
-  setTimeout(breakEgg, 1700);
+  const epoch = buildEpoch;
+  setTimeout(() => { if (epoch === buildEpoch) breakEgg(); }, 1700);
 }
-function breakEgg() {
+async function breakEgg() {
   const E = B.colors, at = B.head.getWorldPosition(new THREE.Vector3());
   [[0.56, 1, new THREE.Vector3(0.7, 3.4, 0.9)], [0, 0.56, new THREE.Vector3(-0.6, 1.4, 0.6)]].forEach(([t0, t1, vel]) => {
     const m = part(new THREE.LatheGeometry(eggPoints(t0, t1, 14), 36), E.shell, { ow: 1.04, mat: { side: THREE.DoubleSide } });
@@ -686,10 +726,11 @@ function breakEgg() {
   burst('✦', 'spark', 8);
   cur.stage = 'baby'; cur.hatch = HATCH_FULL; cur.canHatch = false;
   if (!visitor) toParent({ type: 'lc:hatched', petId: cur.id });
-  buildPet(); A.hatching = false; ui();
-  play('hop', 0.8); setTimeout(() => say(PETS[cur.kind].hatchLine || '你好呀，主人！'), 250); chirp(3, 1.1);
+  A.hatching = false;
+  if (!await buildPet()) return;
+  play('hop', 0.8); say(PETS[cur.kind].hatchLine || '你好呀，主人！'); chirp(3, 1.1);
 }
-celebrateGrow = () => { buildPet(); ui(); play('hop', 0.8); burst('✦', 'spark', 8); say(cur.stage === 'ascend' ? '化形！' : '长大啦！'); chirp(3); };
+celebrateGrow = async () => { if (!await buildPet()) return; play('hop', 0.8); burst('✦', 'spark', 8); say(cur.stage === 'ascend' ? '化形！' : '长大啦！'); chirp(3); };
 
 /* ---------- messages from the app ---------- */
 function applyTheme2(t) { if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme'); }
@@ -706,10 +747,10 @@ addEventListener('message', e => {
     const keepPending = pending; cur = next; pending = keepPending;
     if (before.stage === 'egg' && next.stage !== 'egg') buildPet();
     else if (grew) { if (shot || fruit || A.act) growPending = true; else celebrateGrow(); }
-    else if (next.stage === 'egg') B.setProgress(next.hatch / HATCH_FULL);
+    else if (next.stage === 'egg' && B.setProgress) B.setProgress(next.hatch / HATCH_FULL);
     if (next.name !== before.name) {}
   } else {
-    flush(); cur = next; A.pos.set(0, 0, 0); A.userYaw = 0; buildPet();
+    flush(); cur = next; A.hatching = false; A.pos.set(0, 0, 0); A.userYaw = 0; buildPet();
     if (cur) { if (cur.stage === 'egg') { play('wobble', 0.9); chirp(1, 0.9); } else { play('hop', 0.6); chirp(2); } }
   }
   if (cur && cur.stage === 'egg' && cur.canHatch && !A.hatching) setTimeout(() => { if (cur && cur.stage === 'egg' && cur.canHatch) startHatch(); }, 700);
@@ -719,6 +760,7 @@ const soundBtn = $('soundBtn');
 const soundUi = () => { soundBtn.textContent = soundOn ? '音效 开' : '音效 关'; soundBtn.setAttribute('aria-pressed', String(soundOn)); };
 soundBtn.addEventListener('click', () => { soundOn = !soundOn; store.set('sound', soundOn); soundUi(); if (soundOn) { audioInit(); chirp(1); } });
 soundUi();
+buildPet();
 ui();
 toParent({ type: 'lc:ready' });
 }

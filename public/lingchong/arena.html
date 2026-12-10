@@ -9,7 +9,8 @@
 <body>
 <canvas id="c"></canvas>
 <script src="three.min.js"></script>
-<script src="kit.js?v=20261210moon2"></script>
+<script src="kit.js?v=20261210glb1"></script>
+<script src="glb-pets.js?v=20261210glb1"></script>
 <script>
 /* 斗法回放 (docs/PET_BATTLE.md): two pets on a stone ring, facing each other. app/pet-battle.tsx fights the battle again
    from its seed and sends each step here by postMessage ('arena:step'); this page only acts it out. Health bars and
@@ -21,13 +22,16 @@ const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e
 if (!kinds.every(k => /^[a-z]+$/.test(k)) || !stages.every(s => ['baby', 'adult', 'ascend'].includes(s))) { toParent({ type: 'arena:error' }); return; }
 let left = 0;
 [...new Set(kinds)].forEach(k => {
-  left++; const s = document.createElement('script'); s.src = 'pets/' + k + '.js?v=20261210moon2';
+  left++; const s = document.createElement('script'); s.src = 'pets/' + k + '.js?v=20261210glb1';
   s.onload = () => { if (--left === 0) start(); }; s.onerror = () => toParent({ type: 'arena:error' }); document.head.appendChild(s);
 });
 
-function start() {
+async function start() {
   const defs = kinds.map(k => window.LingPets && window.LingPets[k]);
   if (defs.some(d => !d)) { toParent({ type: 'arena:error' }); return; }
+  const K = LingPetKit(THREE);
+  try { await Promise.all(defs.map((d, i) => d.prepare ? d.prepare(K, stages[i]) : null)); }
+  catch (e) { toParent({ type: 'arena:error' }); return; }
   const canvas = document.getElementById('c');
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' }); }
@@ -36,14 +40,13 @@ function start() {
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xffffff, 0x6f7f86, 0.6));
   const sun = new THREE.DirectionalLight(0xffffff, 0.6); sun.position.set(2, 6, 5); scene.add(sun);
-  const K = LingPetKit(THREE);
-
   /* the stone ring: a low cylinder with a lighter rim */
   const ring = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 3.3, 0.3, 40), K.toon(0xb9b3a4)); ring.position.y = -0.15; scene.add(ring);
   const rim = new THREE.Mesh(new THREE.TorusGeometry(3.1, 0.06, 6, 48), K.toon(0xe7d9a8)); rim.rotation.x = Math.PI / 2; scene.add(rim);
 
   /* each pet scaled to the same height, standing a little apart and turned to face the other (and a bit toward us) */
-  const P = [0, 1].map(i => {
+  let P;
+  try { P = [0, 1].map(i => {
     const B = defs[i].build(K, stages[i]), root = new THREE.Group(), turn = new THREE.Group(); turn.add(B.g); root.add(turn); scene.add(root);
     B.g.updateMatrixWorld(true);
     const box = K.bounds(B.g), h = box.getSize(new THREE.Vector3()).y || 1, k = 1.5 / Math.max(1.1, h);
@@ -51,8 +54,10 @@ function start() {
     const x = i === 0 ? -1.45 : 1.45, face = i === 0 ? Math.PI / 2 - 0.45 : -Math.PI / 2 + 0.45;
     root.position.set(x, 0, 0); turn.rotation.y = face;
     return { B, root, turn, x, face, dir: i === 0 ? 1 : -1, act: null, t0: 0, dur: 0, down: false, glow: 0, blinkAt: 1 + i, blinkT: -9 };
-  });
+  }); } catch (e) { renderer.dispose(); toParent({ type: 'arena:error' }); return; }
 
+  const modelBounds = new THREE.Box3();
+  if (P.some(p => p.B.g.userData.modelId)) P.forEach(p => modelBounds.union(K.bounds(p.root)));
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 60);
   camera.position.set(0, 2.3, 7.4); camera.lookAt(0, 0.7, 0);
   const clock = () => performance.now() / 1000;
@@ -121,7 +126,12 @@ function start() {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
     renderer.setSize(w, h, false); camera.aspect = w / h;
     /* narrow screens: step back so both pets fit */
-    camera.position.set(0, 2.3, Math.max(7.4, 8.9 / camera.aspect));
+    let distance = Math.max(7.4, 8.9 / camera.aspect);
+    if (!modelBounds.isEmpty()) {
+      const edge = Math.max(Math.abs(modelBounds.min.x), Math.abs(modelBounds.max.x)) + 0.4;
+      distance = Math.max(distance, Math.max(0, modelBounds.max.z) + edge / (Math.tan(16 * Math.PI / 180) * camera.aspect));
+    }
+    camera.position.set(0, 2.3, distance);
     camera.lookAt(0, 0.7, 0); camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(canvas); resize();

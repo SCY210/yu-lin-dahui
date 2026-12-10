@@ -159,3 +159,16 @@ test('羁押: while away a pet pays its captor, not its owner, and only if the c
  assert.deepEqual(petCoins(s).map(r=>r[1]),['e0','e0','e2','e2'],'the owner gets nothing while it is away');
  assert.deepEqual(petCoins(s,'p2').map(r=>[r[0],r[1],r[2]]),[['pet_companion','e0',1],['pet_companion','e1',2],['pet_talent','e1',1]],'the captor gets the grown pet\'s coins and talent, and nothing once it is home');
 });
+
+
+test('皮卡丘首胜与阿尔宙斯六局天赋沿用结算与每周上限，重读不重复发币',()=>{
+ const s=coinFixture();give(s,'p0','pikachu','ascend');give(s,'p1','arceus','adult');activateAutomaticCoins(s,at-hour);
+ for(let i=0;i<4;i++)activity(s,'gift'+i,at+(i+1)*3*hour,[false,true,false,true,false,true]);
+ reconcileAutomaticCoins(s,at+18*hour);
+ const talent=(id:string)=>petCoins(s,id).filter(r=>r[0]==='pet_talent').map(r=>r[2]);
+ assert.deepEqual(talent('p0'),[2,2,2]);assert.deepEqual(talent('p1'),[4,4]);
+ const before=structuredClone(s.treasureRewardClaims);reconcileAutomaticCoins(s,at+18*hour);assert.deepEqual(s.treasureRewardClaims,before);
+ const quiet=coinFixture();give(quiet,'p0','pikachu','adult');give(quiet,'p1','arceus','ascend');activateAutomaticCoins(quiet,at-hour);
+ activity(quiet,'short',at+2*hour,[false,false,false,false,false]);reconcileAutomaticCoins(quiet,at+12*hour);
+ assert.equal(petCoins(quiet).filter(r=>r[0]==='pet_talent').length,0);assert.equal(petCoins(quiet,'p1').filter(r=>r[0]==='pet_talent').length,0);
+});

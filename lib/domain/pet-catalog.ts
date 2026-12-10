@@ -15,6 +15,8 @@ export const petCatalog=[
  {id:'moon',label:'广寒灵兔',name:'小婵',element:'风',pool:'gift'},
  {id:'fairy',label:'皮皮',name:'皮皮',element:'风',pool:'gift'},
  {id:'psyduck',label:'可达鸭',name:'可达鸭',element:'水',pool:'gift'},
+ {id:'arceus',label:'阿尔宙斯',name:'阿尔宙斯',element:'土',pool:'gift'},
+ {id:'pikachu',label:'皮卡丘',name:'皮卡丘',element:'雷',pool:'gift'},
 ] as const;
 export type PetKind=typeof petCatalog[number]['id'];
 export const petKinds=petCatalog.map(p=>p.id) as [PetKind,...PetKind[]];
