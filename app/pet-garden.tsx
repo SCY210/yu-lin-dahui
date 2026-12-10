@@ -4,7 +4,7 @@ import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@
 import type {ClubData} from '../lib/contracts/club';
 import type {PetGardenView} from '../lib/domain/pet-garden';
 import {petHatchGames,petInfo,petStageNames} from '../lib/domain/pet-catalog';
-import {elementOf,type FightStage} from '../lib/domain/pet-battle-rules';
+import {elementOf} from '../lib/domain/pet-battle-rules';
 import type {CardContext} from './match-card';
 import {HpBar,askChallenge,askRescue,fightersOf,offReason,unfitFor} from './pet-battle';
 import {PetMark,eggColor} from './pet-mark';
@@ -70,7 +70,7 @@ function PetCard({pet,garden,ctx,onClose}:{pet:Pet;garden:PetGardenView;ctx:Ctx;
  const o=battle?.opponents.find(x=>x.playerId===garden.playerId);
  // only the pet carried now answers a challenge
  const target=pet.carried&&o?o:undefined;
- const why=!battle||garden.self?'':!mine?'你还没有能出征的灵宠':unfitFor(battle,v)||(battle.block??'')||(target?offReason(target,mine.stage as FightStage):'');
+ const why=!battle||garden.self?'':!mine?'你还没有能出征的灵宠':unfitFor(battle,v)||(battle.block??'')||(target?offReason(target):'');
  const rescues=battle?.capture?Object.entries(battle.capture.away).filter(([,a])=>a.byId===garden.playerId):[];
  const go=(f:()=>void)=>{onClose();f()};
  const status=pet.away?`被 ${pet.away.byName} 羁押着，约 ${waitText(pet.away.left)}后回来。`:pet.wounded?'重伤中，气血回到 25% 就好。':pet.carried?'正跟着主人，别人挑战时由它迎战。':'在储物戒里歇着。';

@@ -99,7 +99,7 @@ function sortieBlock(L:BattleLimits,h:PetHolding|undefined,now:number){
  if(sameWeek(h?.sorties,now)>=L.perWeek)return `本周已经出征 ${L.perWeek} 次了`;
 }
 
-/** 派灵宠出征: fight the pet the other member carries now. Only at their pet's stage or above (不能以大欺小).
+/** 派灵宠出征: fight the pet the other member carries now, whatever the stages of the two (2026-12-10: 以大欺小 allowed).
  * 营救 (`rescue`): fight the captor's pet that caught one's own instead; any stage, outside the sortie limits, once a
  * day, and winning brings it home and leaves the captor's pet 重伤 (its 气血 below 25%). */
 export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>number=Math.random){
@@ -114,8 +114,7 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
   if(!rescue.guard||!fightStage(rescue.guard))fail('对方座下没有能应战的灵宠');
   if(rescue.triedToday)fail('今天已经营救过一次了，明天再来');
  }
- const {q,pet:theirs}=rescue?{q:rival(s,c.targetId),pet:rescue.guard!}:opponent(s,c.targetId,now),theirStage=fightStage(theirs)!;
- if(!rescue&&stageRank[theirStage]<stageRank[stage])fail('不能以大欺小：只能挑战品阶不低于你出战灵宠的灵宠');
+ const {q,pet:theirs}=rescue?{q:rival(s,c.targetId),pet:rescue.guard!}:opponent(s,c.targetId,now);
  if(playingNow(s,p.id,now)||playingNow(s,q.id,now))fail('活动进行中不能斗法，等这场打完再来');
  const L=limitsOf(s);
  if(!rescue){const block=sortieBlock(L,h,now);if(block)fail(block)}
