@@ -140,8 +140,18 @@ export function PetHome({data,open,run,busy=false}:Props){
   {pets.canClaim&&<div className="pet-card pet-claim"><span className="pet-dot gold" aria-hidden="true"/><div><b>领取灵蛋 <em>免费</em></b><small>每人一颗，从{drawNames}里随机，领到后直接放进孵化巢。</small></div><button type="button" className="primary" disabled={busy} onClick={claim}>领取</button></div>}
   {pets.items.length>1&&<section className="pet-ring" aria-label="储物戒 · 灵宠"><h3>储物戒 · 灵宠</h3>{pets.items.map(p=><button type="button" key={p.id} className={'pet-card'+(p.id===pet?.id?' on':'')} aria-pressed={p.id===pet?.id} onClick={()=>setViewId(p.id)}>
    {p.stage==='egg'?<span className="pet-dot" style={{background:eggColor[p.kind]}} aria-hidden="true"/>:<PetMark kind={p.kind} stage={p.stage} size="ring"/>}<div><b>{title(p)}{p.inNest&&<em>孵化巢中</em>}{p.carried&&<em>携带中</em>}</b><small>{p.stage==='egg'?(p.inNest?`孵化 ${half(p.hatch)}/${petHatchGames} 局`:'还没开始孵'):`${petStageNames[p.stage]} · ${label(p.kind)} · 陪伴 ${p.games} 局`}</small></div></button>)}</section>}
+  <PetEggCard data={data} open={open} busy={busy}/>
   <div className="pet-card"><span className="pet-dot pill" aria-hidden="true"/><div><b>化形丹</b><small>成年灵宠化形用 · {count(pets.pillPrice)} 羽币 · 持有 {pets.pills} 颗</small></div><button type="button" className="secondary" disabled={busy||data.treasureShop.balance<pets.pillPrice} onClick={buyPill}>{data.treasureShop.balance<pets.pillPrice?'羽币不够':'买下'}</button></div>
  </div>;
+}
+
+/** 宝阁灵蛋 (lib/domain/pets.ts petEggBuy), on the 灵宠园 page and in 羽林宝阁: the price, the odds and the ring's room. */
+export function PetEggCard({data,open,busy}:{data:ClubData;open:CardContext['open'];busy:boolean}){
+ const pets=data.treasureShop.pets,full=pets.items.length>=pets.holdLimit,poor=data.treasureShop.balance<pets.eggPrice;
+ const odds=pets.eggOdds.map(o=>`${label(o.kind)} ${Math.round(o.chance*1000)/10}%`).join('、');
+ const buy=()=>open('购买灵蛋','petEggBuy',{expectedPrice:pets.eggPrice},[],v=>({expectedPrice:v.expectedPrice}),
+  `买 1 颗灵蛋，${count(pets.eggPrice)} 羽币，随机孵出一只灵宠，可能和已有的重复。概率：${odds}。孵化巢空着就直接放进去。囊中现有 ${count(data.treasureShop.balance)} 羽币。`);
+ return <div className="pet-card pet-egg-buy"><span className="pet-dot gold" aria-hidden="true"/><div><b>灵蛋</b><small>随机一只 · {count(pets.eggPrice)} 羽币 · 储物戒 {pets.items.length}/{pets.holdLimit}</small></div><button type="button" className="secondary" disabled={busy||full||poor} onClick={buy}>{full?'储物戒满了':poor?'羽币不够':'买下'}</button></div>;
 }
 
 /** 我的页 and 羽林宝阁 entry: one line about the pet in view, going to the 灵宠园 page. */

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {emptyState,type Match,type State} from '../lib/domain/types';
 import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
-import {petAscend,petCare,petCarry,petClaim,petDay,petDrawPool,petGift,petGrow,petHatch,petNest,petPillBuy,petRename,petView,petWarm,companionGames,countedGames,hatchProgress} from '../lib/domain/pets';
+import {petAscend,petCare,petCarry,petClaim,petDay,petDrawPool,petEggBuy,petEggOdds,petGift,petGiftRevoke,petGrow,petHatch,petNest,petPillBuy,petRename,petView,petWarm,companionGames,countedGames,hatchProgress} from '../lib/domain/pets';
 import {realmLedger} from '../lib/domain/realm-rating';
 import {projectClubState} from '../lib/club-view';
 import {coinEpoch,coinFixture} from './helpers/automatic-coins-fixture';
@@ -127,7 +127,7 @@ test('a gift egg replaces the free egg, and the owner can take back a gift egg b
  await assert.rejects(()=>apply(s,c,'petClaim',{requestId:crypto.randomUUID()},t0),/宗主赠予的灵蛋/);
  await assert.rejects(()=>apply(s,c,'petGiftRevoke',{playerId:'C',kind:'duck'},t0),/只有宗主/);
  const seen=()=>projectClubState(structuredClone(s),owner,'2026-10',2026,t0).players.find(x=>x.id==='C') as Record<string,unknown>;
- assert.deepEqual(seen().revocablePets,['axolotl','duck']);
+ assert.deepEqual((seen().revocablePets as {kind:string}[]).map(x=>x.kind),['axolotl','duck']);
  // Taking back the egg in the nest moves the next unhatched egg in.
  await apply(s,owner,'petGiftRevoke',{playerId:'C',kind:'axolotl'},t0+2);
  assert.deepEqual(h.items.map(x=>x.kind),['duck']);assert.equal(h.nest,duck.id);assert.equal(duck.nestAt,t0+2);
@@ -141,4 +141,39 @@ test('a gift egg replaces the free egg, and the owner can take back a gift egg b
  assert.equal(view().canClaim,true);
  await apply(s,c,'petClaim',{requestId:crypto.randomUUID()},t0);
  assert.equal(h.items.length,1);assert.equal(h.items[0].source,'draw');
+});
+
+test('宝阁灵蛋: 300 coins for a random egg by the posted odds, duplicates allowed, one charge per request, and a full ring refuses',()=>{
+ const s=fixture(),b=acct(s,'B');treasureGrant(s,acct(s,'A'),{playerId:'B',amount:2000,reason:'测试',requestId:crypto.randomUUID()},t0);
+ assert.ok(Math.abs(petEggOdds.reduce((n,o)=>n+o.chance,0)-1)<1e-9);
+ assert.deepEqual(petEggOdds.filter(o=>['dragon','phoenix','qilin'].includes(o.kind)).map(o=>Math.round(o.chance*1000)),[67,67,67]);
+ const requestId=crypto.randomUUID(),first=petEggBuy(s,b,{expectedPrice:300,requestId},t0,()=>0);
+ assert.equal(first.kind,'qing');assert.equal(first.source,'shop');assert.equal(first.price,300);
+ assert.equal(s.players[1].pets?.nest,first.id,'an empty nest takes the bought egg');
+ assert.equal(petEggBuy(s,b,{expectedPrice:300,requestId},t0+1),first,'a resent request returns the same egg');
+ assert.equal(treasureBalance(s,'B'),1700);
+ assert.equal(petEggBuy(s,b,{expectedPrice:300,requestId:crypto.randomUUID()},t0,()=>0.01).kind,'qing','the same kind can come again');
+ assert.equal(petEggBuy(s,b,{expectedPrice:300,requestId:crypto.randomUUID()},t0,()=>0.999).kind,'qilin');
+ assert.throws(()=>petEggBuy(s,b,{expectedPrice:250,requestId:crypto.randomUUID()},t0),/价格已更新/);
+ assert.equal(view(s,'B',t0).eggPrice,300);assert.equal(view(s,'B',t0).holdLimit,20);
+ const h=s.players[1].pets!;while(h.items.length<20)h.items.push({...h.items[0],id:'x'+h.items.length});
+ assert.throws(()=>petEggBuy(s,b,{expectedPrice:300,requestId:crypto.randomUUID()},t0),/最多放 20/);
+ const c=acct(s,'C');assert.throws(()=>petEggBuy(s,c,{expectedPrice:300,requestId:crypto.randomUUID()},t0),/羽币不足/);
+ assert.equal(s.players[2].pets?.items.length??0,0,'nothing is given without the coins');
+});
+
+test('the owner takes back any unhatched egg: a bought one is refunded, a free one cannot be claimed again',()=>{
+ const s=fixture(),owner=acct(s,'A'),b=acct(s,'B');treasureGrant(s,owner,{playerId:'B',amount:300,reason:'测试',requestId:crypto.randomUUID()},t0);
+ const free=petClaim(s,b,{requestId:crypto.randomUUID()},t0,()=>0);
+ const bought=petEggBuy(s,b,{expectedPrice:300,requestId:crypto.randomUUID()},t0+1,()=>0);
+ assert.equal(treasureBalance(s,'B'),0);
+ assert.throws(()=>petGiftRevoke(s,b,{playerId:'B',petId:bought.id},t0),/只有宗主/);
+ petGiftRevoke(s,owner,{playerId:'B',petId:bought.id},t0+2);
+ assert.equal(treasureBalance(s,'B'),300,'the price paid comes back');
+ assert.ok(s.treasureLedger.some(r=>r.playerId==='B'&&r.kind==='refund'&&r.delta===300));
+ petGiftRevoke(s,owner,{playerId:'B',petId:free.id},t0+3);
+ assert.equal(s.players[1].pets?.items.length,0);assert.equal(s.players[1].pets?.nest,undefined);
+ assert.equal(view(s,'B',t0+3).canClaim,false);
+ assert.throws(()=>petClaim(s,b,{requestId:crypto.randomUUID()},t0+4),/已经领过/);
+ assert.ok(s.audits.filter(x=>x.action==='petGiftRevoke').every(x=>x.reason==='宗主收回灵蛋'));
 });

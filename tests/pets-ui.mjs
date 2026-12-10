@@ -12,7 +12,7 @@ const listeners=[];globalThis.addEventListener=(type,fn)=>listeners.push(fn);glo
 const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n)?n.map(text).join(''):n?.children?.map(text).join('')??'';
 const care={tap:0,stroke:0,fruit:0,catch:0};
 const pet=(fields)=>({id:'e1',kind:'fire',name:'焰团',source:'draw',stage:'egg',affinity:0,level:1,hatch:2.5,inNest:true,carried:false,games:0,canHatch:false,canGrow:false,canAscend:false,care,...fields});
-const data=(pets,balance=600)=>({treasureShop:{balance,pets:{items:[],nest:null,pills:0,pillPrice:500,canClaim:false,warmedToday:false,carryChangedToday:false,giftKinds:[],...pets}}});
+const data=(pets,balance=600)=>({treasureShop:{balance,pets:{items:[],nest:null,pills:0,pillPrice:500,eggPrice:300,holdLimit:20,eggOdds:[{kind:'qing',chance:0.8},{kind:'dragon',chance:0.2}],canClaim:false,warmedToday:false,carryChangedToday:false,giftKinds:[],...pets}}});
 let renderer;const forms=[],runs=[];
 const open=(title,action,values,fields,convert,description)=>forms.push({title,action,values,fields,convert,description});
 const run=async(action,payload)=>{runs.push([action,payload])};
@@ -55,7 +55,11 @@ try{
  await act(()=>button('服下化形丹').props.onClick());
  assert.equal(forms.at(-1).action,'petAscend');assert.ok(forms.at(-1).description.includes('不能变回'));
  assert.equal(button('今天已换过携带').props.disabled,true);
- await act(()=>button('买下').props.onClick());
+ const buys=buttons().filter(b=>text(b).includes('买下'));assert.equal(buys.length,2,'an egg and a pill');
+ await act(()=>buys[0].props.onClick());
+ assert.equal(forms.at(-1).action,'petEggBuy');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{expectedPrice:300});
+ assert.ok(forms.at(-1).description.includes('青羽灵雀 80%')&&forms.at(-1).description.includes('金霆灵龙 20%'),'the odds are shown');
+ await act(()=>buys[1].props.onClick());
  assert.equal(forms.at(-1).action,'petPillBuy');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{expectedPrice:500});
- console.log('PASS pets UI: free egg, nest progress, busy nest, automatic growth, 化形 needs a pill, carry, rename and pill confirmations');
+ console.log('PASS pets UI: free egg, nest progress, busy nest, automatic growth, 化形 needs a pill, carry, rename, egg and pill confirmations');
 }finally{if(renderer)await act(()=>renderer.unmount())}

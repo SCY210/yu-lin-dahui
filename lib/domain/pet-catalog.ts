@@ -15,6 +15,12 @@ export const petKinds=petCatalog.map(p=>p.id) as [PetKind,...PetKind[]];
 /** The free egg every member draws once comes from these; rare pets are not given out yet, gift pets only by the owner. */
 export const petDrawPool:PetKind[]=petCatalog.filter(p=>p.pool==='draw').map(p=>p.id);
 export const petGiftKinds:PetKind[]=petCatalog.filter(p=>p.pool==='gift').map(p=>p.id);
+/** 宝阁灵蛋：常见灵宠合计 80%、珍稀灵宠合计 20%，各自均分；可以抽到已有的种类。 */
+export const petRareKinds:PetKind[]=petCatalog.filter(p=>p.pool==='rare').map(p=>p.id);
+export const petEggOdds:{kind:PetKind;chance:number}[]=[...petDrawPool.map(kind=>({kind,chance:0.8/petDrawPool.length})),...petRareKinds.map(kind=>({kind,chance:0.2/petRareKinds.length}))];
+export const petEggPrice=300;
+/** 储物戒最多放这么多只（蛋和灵宠都算）。 */
+export const petHoldLimit=20;
 export const petInfo=(kind:string)=>petCatalog.find(p=>p.id===kind);
 export const isPetKind=(kind:unknown):kind is PetKind=>typeof kind==='string'&&petKinds.includes(kind as PetKind);
 
@@ -36,7 +42,7 @@ export const petHatchAffinity=5;
 export const petNameMax=8;
 
 /** One egg or pet a member holds. Stage moments are stored once reached, so a later score correction never un-hatches. */
-export type PetRecord={id:string;kind:PetKind;at:number;source:'draw'|'gift';giftedBy?:string;requestId?:string;name?:string;
+export type PetRecord={id:string;kind:PetKind;at:number;source:'draw'|'gift'|'shop';giftedBy?:string;/** 宝阁灵蛋：买的时候付的羽币，宗主收回时照数退还。 */price?:number;requestId?:string;name?:string;
  /** When it went into the hatching nest; games after this count toward hatching. */nestAt?:number;
  /** Madrid days the egg was warmed by hand. */warmDays?:string[];
  hatchedAt?:number;grownAt?:number;ascendedAt?:number;affinity:number;

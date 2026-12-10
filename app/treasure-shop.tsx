@@ -11,7 +11,7 @@ import StorageRing,{hornUse} from './storage-ring';
 import FrameBox from './frame-box';
 import FrameBackpack,{ownedFrameCount} from './frame-backpack';
 import TalismanCounter,{TalismanBag} from './talismans';
-import {PetEntry} from './pet-home';
+import {PetEggCard,PetEntry} from './pet-home';
 import {productGiftPoints} from '../lib/domain/bond-tiers';
 import {defaultHornSpecs,formatHornSpecs,hornDuration,hornTextMax,parseHornSpecs} from '../lib/domain/horn';
 import {aliasNameMax,defaultAliasSpecs,isTimedKind} from '../lib/domain/alias';
@@ -167,7 +167,7 @@ export default function TreasureShop({data,open,busy=false,name,openPets}:Props&
   <RewardRules policy={shop.rewardPolicy} pendingCorrection={shop.pendingCorrection} streak={shop.streakReward} onEditStreak={shop.streakReward.canEdit?editStreak:undefined}/>
   <FrameBox data={data} open={open} busy={busy}/>
   <TalismanCounter data={data} open={open} busy={busy}/>
-  {openPets&&data.treasureShop.pets&&<section className="ts-pets" aria-label="灵宠园"><h2>灵宠园</h2><PetEntry data={data} onOpen={openPets}/></section>}
+  {openPets&&data.treasureShop.pets&&<section className="ts-pets" aria-label="灵宠园"><h2>灵宠园</h2><PetEntry data={data} onOpen={openPets}/><PetEggCard data={data} open={open} busy={busy}/></section>}
   <div className="ts-catalog-heading"><h2><ShoppingBag size={20}/>兑换宝物</h2><span>{catalog.length} 件宝物</span></div>
   <div className="ts-filters" role="group" aria-label="宝物类型">{([['all','全部'],['gift','道缘礼物'],['horn','传音玉简'],['alias','化名符'],['physical','实物礼品'],['digital','虚拟礼品']] as const).map(([key,label])=><button type="button" key={key} aria-pressed={filter===key} onClick={()=>setFilter(key)}>{label}</button>)}</div>
   {catalog.length?<div className="ts-products">{catalog.map(product=><ProductCard key={product.id} product={product} busy={busy} onOpen={()=>setSelectedId(product.id)}/>)}</div>:<div className="ts-empty"><Gift size={34} strokeWidth={1.25}/><strong>{products.some(p=>p.active)?'这一类还没有礼品':'宝物正在准备中'}</strong><p>{owner?'添加宝物、设置价格和库存，即可开放兑换。':'等宗主上架宝物，再来看看吧。'}</p>{owner&&<button type="button" className="secondary" disabled={busy} onClick={()=>editProduct()}><Plus size={17}/>添加宝物</button>}</div>}

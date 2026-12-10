@@ -50,6 +50,8 @@ try{
  r=await post('member1','petPillBuy',{expectedPrice:500},pill,stale);assert.equal(r.status,200,await r.clone().text());
  r=await post('member1','petPillBuy',{expectedPrice:500},pill);assert.equal(r.status,200);
  r=await post('member1','petPillBuy',{expectedPrice:450});assert.equal(r.status,409);
+ // 宝阁灵蛋 needs 300 coins and is refused when short; the owner takes back the free egg.
+ r=await post('member1','petEggBuy',{expectedPrice:300});assert.notEqual(r.status,200,'100 coins left is not enough');
  stored=await api.load();p=stored.players.find(x=>x.id==='p1');
  assert.equal(p.pets.pills,1);assert.equal(api.treasureBalance(stored,'p1'),100);assert.equal(p.pets.items.length,2);
  // The member's own view has everything; others see no records; the owner sees which gift pets are left.
@@ -60,5 +62,17 @@ try{
  assert.equal(other.treasureShop.pets.canClaim,true);
  const owner=(await (await get('owner')).json()).players.find(x=>x.id==='p1');
  assert.deepEqual(owner.giftablePets,['axolotl']);
- console.log('PASS pets API: envelope replay key, stale-revision claim, warm and pill purchase, one egg each, owner-only gifts, no double charge, private records');
+ assert.deepEqual(owner.revocablePets.map(x=>x.source).sort(),['draw','gift'],'every unhatched egg can be taken back');
+ // 宝阁灵蛋: charged once for a resent request; the owner takes it back and the coins return.
+ r=await post('owner','treasureGrant',{playerId:'p1',amount:500,reason:'测试'});assert.equal(r.status,200,await r.clone().text());
+ const egg2=crypto.randomUUID();
+ r=await post('member1','petEggBuy',{expectedPrice:300},egg2);assert.equal(r.status,200,await r.clone().text());
+ r=await post('member1','petEggBuy',{expectedPrice:300},egg2);assert.equal(r.status,200);
+ stored=await api.load();p=stored.players.find(x=>x.id==='p1');
+ const bought=p.pets.items.find(x=>x.source==='shop');
+ assert.equal(p.pets.items.length,3);assert.equal(api.treasureBalance(stored,'p1'),300);assert.equal(bought.requestId,egg2,'the envelope key is the purchase key');
+ r=await post('member1','petGiftRevoke',{playerId:'p1',petId:bought.id});assert.equal(r.status,403);
+ r=await post('owner','petGiftRevoke',{playerId:'p1',petId:bought.id});assert.equal(r.status,200,await r.clone().text());
+ stored=await api.load();assert.equal(api.treasureBalance(stored,'p1'),600);assert.equal(stored.players.find(x=>x.id==='p1').pets.items.length,2);
+ console.log('PASS pets API: envelope replay key, stale-revision claim, warm, pill and egg purchase, one egg each, owner-only gifts and take-back with refund, no double charge, private records');
 }finally{db.close();Date.now=originalNow;delete globalThis.__petsApi}

@@ -51,9 +51,10 @@ export default function PlayerProfile({p, stats, ctx}:any) {
   // 宗主赠予灵蛋: only the gift pets this member does not have yet (lib/domain/pets.ts petGift).
   const giftable:string[]=p.giftablePets??[];
   const giftPet=()=>ctx.open('赠予灵蛋','petGift',{playerId:p.id,kind:giftable[0]},[choice('kind','灵宠',giftable.map(k=>[k,petInfo(k)?.label??k]))],(v:Record<string,unknown>)=>({playerId:p.id,kind:v.kind}),`送${p.name}一颗灵蛋，收进对方的储物戒；孵化巢空着就直接放进去。收到后对方不能再免费领灵蛋。不扣羽币，会记入宗门事务记录。`);
-  // 取消赠予: only gift eggs that have not hatched (lib/domain/pets.ts petGiftRevoke).
-  const revocable:string[]=p.revocablePets??[];
-  const revokePet=()=>ctx.open('取消赠予','petGiftRevoke',{playerId:p.id,kind:revocable[0]},[choice('kind','灵蛋',revocable.map(k=>[k,petInfo(k)?.label??k]))],(v:Record<string,unknown>)=>({playerId:p.id,kind:v.kind}),`收回送给${p.name}、还没破壳的灵蛋。收回后对方如果没领过免费灵蛋，就可以去领一颗。会记入宗门事务记录。`);
+  // 收回灵蛋: any egg that has not hatched (lib/domain/pets.ts petGiftRevoke).
+  const revocable:{id:string;kind:string;source:string}[]=p.revocablePets??[];
+  const eggFrom:Record<string,string>={draw:'免费领的',gift:'宗主赠予',shop:'宝阁买的'};
+  const revokePet=()=>ctx.open('收回灵蛋','petGiftRevoke',{playerId:p.id,petId:revocable[0]?.id},[choice('petId','灵蛋',revocable.map(x=>[x.id,`${petInfo(x.kind)?.label??x.kind} · ${eggFrom[x.source]??''}${revocable.filter(y=>y.kind===x.kind).length>1?` · 第 ${revocable.filter(y=>y.kind===x.kind).indexOf(x)+1} 颗`:''}`]))],(v:Record<string,unknown>)=>({playerId:p.id,petId:v.petId}),`收回${p.name}一颗还没破壳的灵蛋。宝阁买的会退还羽币；免费领的收回后不能再领。会记入宗门事务记录。`);
   const rules = ctx.data.settings.rules;
   const state = stats ?? {};
   const range=tensionRange(p.profile);
@@ -91,7 +92,7 @@ export default function PlayerProfile({p, stats, ctx}:any) {
         {ctx.admin && canEdit && !genderOnly && <button type="button" className="pp-rename" onClick={()=>ctx.open('修改球友姓名', 'profile', {playerId:p.id, name:p.trueName??p.name}, [text('name', '球友姓名')])}>修改姓名</button>}
         {ctx.data.me.isOwner && !p.guestEventId && !p.guestFriendId && <button type="button" className="pp-rename" onClick={swapFrame}>调整灵环</button>}
         {ctx.data.me.isOwner && giftable.length>0 && <button type="button" className="pp-rename" onClick={giftPet}>赠予灵蛋</button>}
-        {ctx.data.me.isOwner && revocable.length>0 && <button type="button" className="pp-rename" onClick={revokePet}>取消赠予</button>}
+        {ctx.data.me.isOwner && revocable.length>0 && <button type="button" className="pp-rename" onClick={revokePet}>收回灵蛋</button>}
       </div>}
     </header>
 
