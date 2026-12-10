@@ -93,3 +93,7 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
  .pet-stage iframe{height:clamp(420px,62svh,620px)}
 }
 @media (prefers-reduced-motion:reduce){.pet-info button::after{transition:none}}
+/* 灵宠图鉴 */
+.pet-book-row{grid-template-columns:auto minmax(0,1fr)}
+.pet-book-forms{display:flex;gap:2px}
+.pet-book-row small{display:block}

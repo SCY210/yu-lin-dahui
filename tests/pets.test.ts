@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {emptyState,type Match,type State} from '../lib/domain/types';
 import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
-import {petFeed,holding,type PetRecord,petHide,petClaimInput,petEggBuyInput,petAscend,petBreak,petCare,petCarry,petClaim,petFruitBuy,petDay,petDrawPool,petEggBuy,petEggOdds,petGift,petGiftRevoke,petGrow,petHatch,petNest,petPillBuy,petQuicken,petRename,petView,petWarm,companionGames,countedGames,hatchProgress} from '../lib/domain/pets';
+import {petEggSell,petFeed,holding,type PetRecord,petHide,petClaimInput,petEggBuyInput,petAscend,petBreak,petCare,petCarry,petClaim,petFruitBuy,petDay,petDrawPool,petEggBuy,petEggOdds,petGift,petGiftRevoke,petGrow,petHatch,petNest,petPillBuy,petQuicken,petRename,petView,petWarm,companionGames,countedGames,hatchProgress} from '../lib/domain/pets';
 import {realmLedger} from '../lib/domain/realm-rating';
 import {levelFactor,petStats} from '../lib/domain/pet-battle-rules';
 import {giftPackNotices,treasureGiftPack} from '../lib/domain/gift-packs';
@@ -449,7 +449,7 @@ test('亲密 levels get harder: 50 to Lv.2, then 25 more each level; the old 50-
  assert.equal(s.audits.filter(x=>x.action==='migratePetLevelCurve').length,1);
 });
 
-test('喂同种灵宠: a duplicate fed to a hatched pet of the same kind gives one 亲密 level; gift, away, carried and nest pets cannot be fed',async()=>{
+test('喂同种灵宠: a duplicate fed to a hatched pet of the same kind gives 300 亲密, at least one level; gift, away, carried and nest pets cannot be fed',async()=>{
  const s=fixture(),owner=acct(s,'A'),b=acct(s,'B'),p=s.players[1];
  const mk=(extra:Partial<PetRecord>={})=>{const x={id:crypto.randomUUID(),kind:'fire' as const,at:t0,source:'shop' as const,affinity:0,hatchedAt:t0,...extra};holding(p).items.push(x);return x};
  const main=mk({affinity:50}),dup=mk({affinity:400}),egg=mk({hatchedAt:undefined}),carried=mk(),nest=mk({hatchedAt:undefined}),other=mk({kind:'qing'});
@@ -462,10 +462,26 @@ test('喂同种灵宠: a duplicate fed to a hatched pet of the same kind gives o
  assert.throws(()=>petFeed(s,b,{petId:egg.id,foodId:dup.id,requestId:crypto.randomUUID()},t0),/已经破壳/);
  const requestId=crypto.randomUUID();
  petFeed(s,b,{petId:main.id,foodId:dup.id,requestId},t0);petFeed(s,b,{petId:main.id,foodId:dup.id,requestId},t0);
- assert.equal(petLevel(main.affinity),3);assert.equal(main.affinity,125,'from the start of Lv.2 to the start of Lv.3');
+ assert.equal(petLevel(main.affinity),5);assert.equal(main.affinity,350,'early on: Lv.2 to Lv.5');
  assert.ok(!p.pets!.items.some(x=>x.id===dup.id),'the fed one is gone');
  assert.equal(s.audits.filter(x=>x.action==='petFeed').length,1,'once per request');
  await apply(s,b,'petFeed',{petId:main.id,foodId:egg.id,requestId:crypto.randomUUID()},t0);
- assert.equal(petLevel(main.affinity),4,'an egg counts too');
+ assert.equal(petLevel(main.affinity),6,'an egg counts too: 650 is Lv.6');
+ main.affinity=affinityFor(20);const last=mk();petFeed(s,b,{petId:main.id,foodId:last.id,requestId:crypto.randomUUID()},t0);
+ assert.equal(petLevel(main.affinity),21,'later on: still one level');assert.equal(main.affinity,affinityFor(21));
  assert.throws(()=>petFeed(s,acct(s,'C'),{petId:main.id,foodId:carried.id,requestId:crypto.randomUUID()},t0));
+});
+
+test('卖蛋: an unhatched egg not from the owner goes for 25 coins, the nest one too; once per request',()=>{
+ const s=fixture(),owner=acct(s,'A'),b=acct(s,'B'),p=s.players[1];
+ const free=petClaim(s,b,{requestId:crypto.randomUUID()},t0,()=>0),gift=petGift(s,owner,{playerId:'B',kind:'qilin'},t0);
+ const hatched=petGift(s,owner,{playerId:'B',kind:'fire'},t0);hatched.source='shop';hatched.hatchedAt=t0;
+ assert.equal(p.pets!.nest,free.id);assert.equal(view(s,'B',t0).eggSellPrice,25);
+ assert.throws(()=>petEggSell(s,b,{petId:gift.id,requestId:crypto.randomUUID()},t0),/宗主赠予/);
+ assert.throws(()=>petEggSell(s,b,{petId:hatched.id,requestId:crypto.randomUUID()},t0),/还没破壳/);
+ const before=treasureBalance(s,'B'),requestId=crypto.randomUUID();
+ petEggSell(s,b,{petId:free.id,requestId},t0);petEggSell(s,b,{petId:free.id,requestId},t0);
+ assert.equal(treasureBalance(s,'B'),before+25,'paid once');assert.equal(p.pets!.nest,undefined,'the nest is empty');
+ assert.ok(!p.pets!.items.some(x=>x.id===free.id));assert.equal(s.treasureLedger.at(-1)!.reason,'卖灵蛋');
+ assert.throws(()=>petEggSell(s,acct(s,'C'),{petId:gift.id,requestId:crypto.randomUUID()},t0));
 });

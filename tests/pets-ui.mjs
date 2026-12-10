@@ -111,9 +111,17 @@ try{
  assert.ok(!buttons().some(b=>text(b).includes('喂一只同种的')),'no duplicates, no button');
  await mount(data({items:[pet({stage:'baby',stats,foods:['e2'],affinity:60,level:2,nextAffinity:125}),pet({id:'e2',stage:'egg'})]},0));
  assert.ok(page().includes('亲密 Lv.2 · 60/125 点'));
- await act(()=>buttons().find(b=>text(b).includes('喂一只同种的 · 亲密 +1 级（有 1 只）')).props.onClick());
+ await act(()=>buttons().find(b=>text(b).includes('喂一只同种的 · 升到 Lv.5（有 1 只）')).props.onClick());
  assert.equal(forms.at(-1).action,'petFeed');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1',foodId:'e2'});
- assert.ok(forms.at(-1).description.includes('从 Lv.2 升到 Lv.3'));
+ assert.ok(forms.at(-1).description.includes('从 Lv.2 升到 Lv.5'),'60 + 300 = 360: Lv.5 starts at 350');
+ // 卖蛋: an egg not from the owner
+ await mount(data({items:[pet({stage:'egg',source:'shop',inNest:true}),pet({id:'g1',stage:'egg',source:'gift',inNest:false})],eggSellPrice:25},0));
+ await act(()=>button('卖掉 · 得 25 羽币').props.onClick());
+ assert.equal(forms.at(-1).action,'petEggSell');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1'});assert.ok(forms.at(-1).description.includes('孵化进度会一起没了'));
+ // 图鉴: every kind, how to get it, and how many of it one has
+ await showTab('图鉴');
+ assert.ok(page().includes('名录共')&&page().includes('你已有 1 种'));assert.ok(page().includes('焰尾灵狸已有 2 只'));assert.ok(page().includes('阿尔宙斯'));
+ assert.ok(page().includes('免费领取 · 灵蛋 80%'),'the odds from the shop');assert.ok(page().includes('斗法 +18%'));
  await mount(data({items:[pet({stage:'baby',stats})]},0));
  // 隐藏: only for the owner of the club and 副宗主
  assert.ok(!button('对别人隐藏'),'members cannot hide');
@@ -163,7 +171,7 @@ try{
   potions:{heal:{name:'回春丹',price:80},revive:{name:'还魂丹',price:300}},potionsHeld:{heal:0,revive:0},potionHoldLimit:20,...f});
  runs.length=0;
  await mount(data({items:[fighter],battle:battle()}));
- assert.deepEqual(tabs().map(text),['灵宠','斗法','储物戒1','商店']);assert.equal(shownTab(),'灵宠');
+ assert.deepEqual(tabs().map(text),['灵宠','斗法','储物戒1','商店','图鉴']);assert.equal(shownTab(),'灵宠');
  assert.ok(page().includes('气血 40/60')&&button('回春丹 · 80 羽币'),'气血 and the pills are on the first tab');
  assert.ok(!page().includes('今天还能出征'),'斗法 waits for its tab');
  assert.ok(!page().includes('燃心伤害'),'the moves are folded');
@@ -174,7 +182,7 @@ try{
  await act(()=>button('斗法规则').props.onClick());assert.ok(page().includes('规则：每天出征 1 次、每周 3 次'));
  assert.deepEqual(runs,[],'no news, nothing marked seen');
  await mount(data({items:[fighter]}));
- assert.deepEqual(tabs().map(text),['灵宠','储物戒1','商店'],'no 斗法 tab before 斗法 data');
+ assert.deepEqual(tabs().map(text),['灵宠','储物戒1','商店','图鉴'],'no 斗法 tab before 斗法 data');
  // News opens 斗法 by itself: battles fought against this member while away (the popup marks them seen), or a pet of theirs away.
  await mount(data({items:[fighter],battle:battle({unseen:2})}));
  assert.equal(shownTab(),'斗法2');assert.ok(page().includes('2 条新战报'));

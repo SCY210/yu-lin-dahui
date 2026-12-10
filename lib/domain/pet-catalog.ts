@@ -32,6 +32,8 @@ export const petPokeKinds:PetKind[]=['fairy','psyduck','arceus','pikachu'];
 export const petPokeRare={kind:'arceus' as PetKind,chance:0.01};
 export const petPokeEggOdds:{kind:PetKind;chance:number}[]=petPokeKinds.map(kind=>({kind,chance:kind===petPokeRare.kind?petPokeRare.chance:(1-petPokeRare.chance)/(petPokeKinds.length-1)}));
 export const petPokeEggPrice=100;
+/** 卖蛋（2026-12-10 起按宗主要求）：没破壳的灵蛋卖回宗门，一颗得这么多羽币。 */
+export const petEggSellPrice=25;
 export const petEggKinds=['spirit','poke'] as const;
 export type PetEggKind=typeof petEggKinds[number];
 /** 储物戒最多放这么多只（蛋和灵宠都算）。 */
@@ -61,6 +63,8 @@ export const petAffinityPerLevel=50;
 export const affinityFor=(level:number)=>{const n=Math.max(0,level-1);return n*petLevelCurve.first+petLevelCurve.step*n*(n-1)/2};
 export const petLevel=(affinity:number)=>{let lv=1;while(affinityFor(lv+1)<=affinity)lv++;return lv};
 /** 这一级里走了多少（0–1），给亲密进度条用。 */
+/** 喂同种灵宠一次加的亲密（至少升一级）：刚开始能升 2–3 级，等级越高越少，最后每次一级。 */
+export const petFeedAffinity=300;
 export const levelProgress=(affinity:number)=>{const lv=petLevel(affinity),from=affinityFor(lv);return (affinity-from)/(affinityFor(lv+1)-from)};
 /** Daily affinity from care, per Madrid day: taps (head or belly), stroking, fruit and catching the shuttle. */
 export const petCareRules={tap:{gain:1,max:10},stroke:{gain:1,max:20},fruit:{gain:5,max:3},catch:{gain:3,max:8}} as const;

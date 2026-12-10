@@ -31,6 +31,7 @@ export const petBattleLimitsInput=z.object({perDay:limit(battleLimitRange.perDay
 /** The 斗法 limits the owner set, or the defaults. */
 export function limitsOf(s:Pick<State,'settings'>):BattleLimits{return {...battleLimits,...s.settings.petBattleLimits}}
 export const petReviveAllInput=z.object({}).strict();
+export const petBattleResetInput=z.object({playerId:z.string().min(1).max(200).optional()}).strict();
 export const petRevivePlayerInput=z.object({playerId:z.string().min(1).max(200)}).strict();
 /** The potions at the prices the owner set, or the defaults. */
 export function potionsOf(s:Pick<State,'settings'>){
@@ -38,7 +39,7 @@ export function potionsOf(s:Pick<State,'settings'>){
  return {heal:{...battlePotions.heal,price:set?.heal??battlePotions.heal.price},revive:{...battlePotions.revive,price:set?.revive??battlePotions.revive.price}};
 }
 export const petBattleSeenInput=z.object({}).strict();
-const schemas={petBattle:petBattleInput,petPotion:petPotionInput,petPotionBuy:petPotionBuyInput,petPotionPrice:petPotionPriceInput,petBattleLimits:petBattleLimitsInput,petReviveAll:petReviveAllInput,petRevivePlayer:petRevivePlayerInput,petBattleSeen:petBattleSeenInput,...petCaptureSchemas};
+const schemas={petBattleReset:petBattleResetInput,petBattle:petBattleInput,petPotion:petPotionInput,petPotionBuy:petPotionBuyInput,petPotionPrice:petPotionPriceInput,petBattleLimits:petBattleLimitsInput,petReviveAll:petReviveAllInput,petRevivePlayer:petRevivePlayerInput,petBattleSeen:petBattleSeenInput,...petCaptureSchemas};
 
 const day=86400000;
 const fightStage=(pet:PetRecord):FightStage|undefined=>{const st=petStage(pet);return st==='egg'?undefined:st};
@@ -251,6 +252,22 @@ export function petRevivePlayer(s:State,a:Account,input:unknown,now:number){
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petRevivePlayer',reason:`宗主恢复${p.name}的灵宠：回满气血（${pets} 只，解除重伤 ${cured} 只）`,changes:{playerId:p.id,pets,cured}});
  return {pets,cured};
 }
+/** 宗主重置出征和防守次数（2026-12-10 起按宗主要求）：一位球友或全体，今天和本周已经出征的次数、每只灵宠今天已经被挑战的
+ * 次数都清零，马上可以再出征、再被挑战。营救每天一次不受影响。 */
+export function petBattleReset(s:State,a:Account,input:unknown,now:number){
+ if(!isClubOwner(s,a))fail('403: 只有宗主可以重置出征次数');
+ const c=petBattleResetInput.parse(input);
+ const targets=c.playerId?s.players.filter(p=>p.id===c.playerId):s.players.filter(p=>p.enabled&&!isGuest(s,p.id));
+ if(c.playerId&&(!targets[0]?.enabled||isGuest(s,c.playerId)))fail('找不到这位球友');
+ let players=0;
+ for(const p of targets){const h=p.pets;if(!h)continue;
+  const had=!!h.sorties?.length||h.items.some(x=>x.challenged?.length);
+  delete h.sorties;for(const pet of h.items)delete pet.challenged;if(had)players++;
+ }
+ const who=c.playerId?targets[0].name:'全体球友';
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBattleReset',reason:`宗主重置${who}的出征和防守次数`,changes:{...(c.playerId?{playerId:c.playerId}:{}),players}});
+ return {players};
+}
 /** For the owner: members whose hatched pets can be restored, with how many are hurt. */
 function reviveTargets(s:State,ledger:RealmLedger,now:number){
  return s.players.filter(p=>p.enabled&&!isGuest(s,p.id)).flatMap(p=>{
@@ -279,6 +296,7 @@ export function applyPetBattle(s:State,a:Account,action:string,input:unknown,now
   case 'petBattleLimits':petBattleLimits(s,a,parsed.payload,now);break;
   case 'petReviveAll':petReviveAll(s,a,parsed.payload,now);break;
   case 'petRevivePlayer':petRevivePlayer(s,a,parsed.payload,now);break;
+  case 'petBattleReset':petBattleReset(s,a,parsed.payload,now);break;
   case 'petBattleSeen':{const p=member(s,a,'查看战报');holding(p).battleSeenAt=now;break}
   case 'petRope':petRope(s,a,parsed.payload,now);break;
   case 'petWard':petWard(s,a,parsed.payload,now);break;

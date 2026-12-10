@@ -2,12 +2,12 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
-import {petDrawPool,petGrowth,petHatchGames,petInfo,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
+import {affinityFor,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
 import {petBondBonus,petCompanionCoins,petTalents,talentStrength} from '../lib/domain/pet-buffs';
 import {PetMark,eggColor} from './pet-mark';
 import {deskPetEvent,deskPetOf,deskPetPick,deskPetShown,setDeskPetPick,setDeskPetShown} from './desk-pet';
 import {PetBattleSection,PetOwnerTools,PetSkills,PetVitals,battleNews} from './pet-battle';
-import {battleRecovery} from '../lib/domain/pet-battle-rules';
+import {battleRecovery,edgeOf} from '../lib/domain/pet-battle-rules';
 import './pet-home.css';
 
 /** 灵宠 (docs/PETS.md): the member's eggs and pets. The 3D stage is public/lingchong/stage.html in an iframe; it sends
@@ -100,7 +100,7 @@ function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props
    {pet.inNest&&!pet.canHatch&&held>0&&<button type="button" className="primary" disabled={busy} onClick={useHeld}>{`烧${quicken!.name}（宗门赏赐，还有 ${held} 把），马上破壳`}</button>}
    {!pet.inNest&&held>0&&<p className="pet-note">你有 {held} 把宗门赏赐的{quicken!.name}，放进孵化巢后可以烧，蛋马上破壳。</p>}
    {pet.inNest&&!pet.canHatch&&held<1&&quicken&&<button type="button" className="secondary" disabled={busy||balance<quicken.price} onClick={hurry}>{balance<quicken.price?`${quicken.name} · 羽币不够`:`烧${quicken.name} · ${count(quicken.price)} 羽币，马上破壳`}</button>}
-   <HideButton pet={pet} pets={pets} open={open} busy={busy}/>
+   <div className="pet-actions"><HideButton pet={pet} pets={pets} open={open} busy={busy}/><EggSellButton pet={pet} pets={pets} open={open} busy={busy}/></div>
   </div>;
  }
  const stage=pet.stage as Exclude<PetStage,'egg'>;
@@ -151,7 +151,7 @@ function PetBuffs({kind,stage}:{kind:string;stage:Exclude<PetStage,'egg'>}){
  </section>;
 }
 
-type Tab='pet'|'battle'|'ring'|'shop';
+type Tab='pet'|'battle'|'ring'|'shop'|'book';
 /** The 灵宠园 page: the stage and the pet in view on top; under it one tab at a time — the pet, 斗法, the 储物戒 and
  * the shop — so the things used every day fit on one phone screen. 斗法 opens by itself when there is news. */
 export function PetHome({data,open,run,busy=false}:Props){
@@ -169,7 +169,7 @@ export function PetHome({data,open,run,busy=false}:Props){
  const tabs:[Tab,string,React.ReactNode][]=[['pet','灵宠',null],
   ...(battle?[['battle','斗法',battle.unseen>0?<em className="pet-tab-news" aria-label={`${battle.unseen} 条新战报`}>{battle.unseen}</em>:away?<em className="pet-tab-news" aria-label="有灵宠被羁押">!</em>:null] as [Tab,string,React.ReactNode]]:[]),
   ...(pets.items.length?[['ring','储物戒',<small key="n">{pets.items.length}</small>] as [Tab,string,React.ReactNode]]:[]),
-  ['shop','商店',null]];
+  ['shop','商店',null],['book','图鉴',null]];
  const shown=tabs.some(([k])=>k===tab)?tab:'pet';
  return <div className="pet-home">
   <div className="pet-top">
@@ -194,6 +194,7 @@ export function PetHome({data,open,run,busy=false}:Props){
      <FruitCard data={data} open={open} busy={busy}/>
      <PotionCards data={data} open={open} busy={busy}/>
      <PillCard data={data} open={open} busy={busy}/></section>}
+    {shown==='book'&&<PetBook data={data}/>}
    </div>
    <PetOwnerTools data={data} open={open} busy={busy}/>
   </div>
@@ -209,14 +210,38 @@ function PetStats({pet}:{pet:Pet}){
   <small>亲密每升一级三项都 +2%（到 Lv.20），长成成年、化形再大涨。</small></div>;
 }
 
+/** 灵宠图鉴（2026-12-10 起按宗主要求）：名录里每一种灵宠的三个形态、五行、怎么得到、斗法加成，以及自己有几只。 */
+export function PetBook({data}:{data:ClubData}){
+ const pets=data.treasureShop.pets,pct=(c:number)=>`${Math.round(c*1000)/10}%`;
+ const odds=new Map<string,string>([...pets.eggOdds.map(o=>[o.kind,`灵蛋 ${pct(o.chance)}`] as [string,string]),...(pets.pokeEgg?.odds??[]).map(o=>[o.kind,`宝可梦灵蛋 ${pct(o.chance)}`] as [string,string])]);
+ const how=(kind:string,pool:string)=>[pool==='draw'?'免费领取':'',odds.get(kind)??'',pool==='gift'?'宗主赠予':''].filter(Boolean).join(' · ')||'宗主赠予';
+ const tier={draw:'常见',rare:'珍稀',gift:'稀有'} as Record<string,string>;
+ return <section className="pet-ring pet-book" aria-label="灵宠图鉴"><p className="pet-note">名录共 {petCatalog.length} 种 · 你已有 {new Set(pets.items.map(x=>x.kind)).size} 种</p>
+  {petCatalog.map(c=>{const mine=pets.items.filter(x=>x.kind===c.id).length,edge=Math.round((edgeOf(c.id)-1)*100);
+   return <div className="pet-card pet-book-row" key={c.id}><span className="pet-book-forms" aria-hidden="true">{(['baby','adult','ascend'] as const).map(st=><PetMark key={st} kind={c.id} stage={st} size="ring"/>)}</span>
+    <div><b>{c.label}{mine>0&&<em>已有 {mine} 只</em>}</b><small>{tier[c.pool]??''} · {c.element}{edge>0?` · 斗法 +${edge}%`:''}</small><small>{how(c.id,c.pool)}</small></div></div>;})}
+ </section>;
+}
+
+/** 卖蛋 (lib/domain/pets.ts petEggSell): an egg not from the owner goes back to the club for a few coins. */
+function EggSellButton({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open'];busy:boolean}){
+ const price=pets.eggSellPrice;if(price===undefined||pet.source==='gift')return null;
+ const ask=()=>open('卖灵蛋','petEggSell',{petId:pet.id},[],v=>({petId:v.petId}),
+  `把这颗${title(pet)}卖回宗门，得 ${count(price)} 羽币，储物戒空出一格。${pet.inNest||pet.hatch>0?'它的孵化进度会一起没了。':''}卖了就拿不回来。`);
+ return <button type="button" className="ghost" disabled={busy} onClick={ask}>{`卖掉 · 得 ${count(price)} 羽币`}</button>;
+}
+
 /** 喂同种灵宠 (lib/domain/pets.ts petFeed): a duplicate of the same kind is fed to this one for one 亲密 Lv. */
 function FeedButton({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open'];busy:boolean}){
  const foods=(pet.foods??[]).map(id=>pets.items.find(x=>x.id===id)).filter((x):x is Pet=>!!x);
  if(!foods.length)return null;
+ // the same rule as the server: 300 亲密, at least one level (the progress in it kept)
+ const lv=petLevel(pet.affinity),part=(pet.affinity-affinityFor(lv))/(affinityFor(lv+1)-affinityFor(lv));
+ const to=petLevel(Math.max(pet.affinity+petFeedAffinity,affinityFor(lv+1)+Math.floor(part*(affinityFor(lv+2)-affinityFor(lv+1)))));
  const ask=()=>open('喂同种灵宠','petFeed',{petId:pet.id,foodId:foods[0].id},[{key:'foodId',label:'喂掉哪一只',type:'select',
   options:foods.map(x=>[x.id,`${title(x)} · ${petStageNames[x.stage]}${x.stage==='egg'?'':` Lv.${x.level}`}`])}],v=>({petId:v.petId,foodId:v.foodId}),
-  `把一只重复的${label(pet.kind)}喂给「${title(pet)}」，它的亲密从 Lv.${pet.level} 升到 Lv.${pet.level+1}（这一级的进度保留）。喂掉的那只就没了，它的亲密、局数和战绩都不会留下，储物戒空出一格。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。`);
- return <button type="button" className="secondary" disabled={busy} onClick={ask}>{`喂一只同种的 · 亲密 +1 级（有 ${foods.length} 只）`}</button>;
+  `把一只重复的${label(pet.kind)}喂给「${title(pet)}」，加 ${petFeedAffinity} 亲密（至少升一级），从 Lv.${lv} 升到 Lv.${to}。等级越高，喂一只升得越少。喂掉的那只就没了，它的亲密、局数和战绩都不会留下，储物戒空出一格。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。`);
+ return <button type="button" className="secondary" disabled={busy} onClick={ask}>{`喂一只同种的 · 升到 Lv.${to}（有 ${foods.length} 只）`}</button>;
 }
 
 /** 隐藏 (lib/domain/pets.ts petHide): the owner of the club and 副宗主 keep a pet out of everyone else's sight. */

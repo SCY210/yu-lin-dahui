@@ -6,7 +6,7 @@ import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {eventRankingEnabled} from './event-ranking';
 import {realmLedger,type RatedGame} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
-import {affinityFor,levelProgress,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,type PetEggKind,petFruitItem,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petLevel,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetCarry,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
+import {affinityFor,levelProgress,petFeedAffinity,petEggSellPrice,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,type PetEggKind,petFruitItem,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petLevel,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetCarry,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
 export * from './pet-catalog';
 import {petBattleActionNames,petBattleAdminActions,petCaptureAdminActions,petStats,type FightStage} from './pet-battle-rules';
 import {activeCapture} from './pet-capture-rules';
@@ -25,6 +25,7 @@ export const petCareInput=z.object({petId:id,...Object.fromEntries(petCareKinds.
 export const petPillBuyInput=z.object({expectedPrice:z.number().int().min(1).max(1000000),requestId}).strict();
 export const petAscendInput=z.object({petId:id}).strict();
 /** 破境丹: `useHeld` takes one kept from 宗门赏赐; otherwise it is bought at `expectedPrice`. */
+export const petEggSellInput=z.object({petId:id,requestId}).strict();
 export const petFeedInput=z.object({petId:id,foodId:id,requestId}).strict();
 export const petHideInput=z.object({petId:id,hidden:z.boolean()}).strict();
 export const petBreakInput=z.object({petId:id,useHeld:z.literal(true).optional(),expectedPrice:z.number().int().min(1).max(1000000).optional(),requestId}).strict().refine(v=>v.useHeld||v.expectedPrice!==undefined,'请确认破境丹价格');
@@ -51,7 +52,7 @@ export function quickensHeld(p:Pick<Player,'pets'>){
  const got=(p.pets?.quickenGifts??[]).reduce((n,g)=>n+g.quantity,0);
  return Math.max(0,got-(p.pets?.quickensUsed??0));
 }
-const schemas={petFeed:petFeedInput,petHide:petHideInput,petBreak:petBreakInput,petClaim:petClaimInput,petNest:petNestInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput,petGiftRevoke:petGiftRevokeInput,petEggBuy:petEggBuyInput,petQuicken:petQuickenInput,petVisit:petVisitInput,petFruitBuy:petFruitBuyInput};
+const schemas={petEggSell:petEggSellInput,petFeed:petFeedInput,petHide:petHideInput,petBreak:petBreakInput,petClaim:petClaimInput,petNest:petNestInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput,petGiftRevoke:petGiftRevokeInput,petEggBuy:petEggBuyInput,petQuicken:petQuickenInput,petVisit:petVisitInput,petFruitBuy:petFruitBuyInput};
 export const petActions=[...Object.keys(schemas),...petBattleActionNames,...petCaptureAdminActions,...petBattleAdminActions];
 /** A member's own pet actions touch only their own record, so they may rebase onto newer data (app/api/club/route.ts). */
 export const petSelfActions=petActions.filter(a=>a!=='petGift'&&a!=='petGiftRevoke'&&!([...petCaptureAdminActions,...petBattleAdminActions] as readonly string[]).includes(a));
@@ -355,6 +356,7 @@ export function applyPets(s:State,a:Account,action:string,input:unknown,now:numb
   case 'petBreak':petBreak(s,a,parsed.payload,now);break;
   case 'petHide':petHide(s,a,parsed.payload,now);break;
   case 'petFeed':petFeed(s,a,parsed.payload,now);break;
+  case 'petEggSell':petEggSell(s,a,parsed.payload,now);break;
  }
  return true;
 }
@@ -373,12 +375,24 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
    foods:foodsFor(h,pet,now),nextAffinity:affinityFor(petLevel(pet.affinity)+1),
    care:Object.fromEntries(Object.keys(petCareRules).map(k=>[k,pet.care?.day===day?pet.care[k as keyof typeof petCareRules]??0:0]))};
  });
- return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,breakItem:petBreakItem,breaks:h?.breaks??0,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,pokeEgg:{price:pokeEggPriceOf(s),odds:petPokeEggOdds},holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
+ return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,eggSellPrice:petEggSellPrice,breakItem:petBreakItem,breaks:h?.breaks??0,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,pokeEgg:{price:pokeEggPriceOf(s),odds:petPokeEggOdds},holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
   warmedToday:(h?.items??[]).some(x=>x.warmDays?.includes(day)),
   giftKinds:isClubOwner(s,a)?petKinds:[],canHide:!!p&&canHidePets(s,p.id)};
 }
-/** 喂同种灵宠（2026-12-10 起按宗主要求）：把一只重复的灵宠或灵蛋喂给同一种的另一只已破壳灵宠，它的亲密等级 +1
- * （这一级里的进度比例不变），喂掉的那只没了，腾出储物戒一格。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。 */
+/** 喂同种灵宠（2026-12-10 起按宗主要求）：把一只重复的灵宠或灵蛋喂给同一种的另一只已破壳灵宠，它加 petFeedAffinity 亲密，
+ * 至少升一级（刚开始能升 2–3 级，后面每次一级；进度比例不变），喂掉的那只没了，腾出储物戒一格。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。 */
+/** 卖蛋：没破壳的灵蛋卖回宗门，得 petEggSellPrice 羽币，储物戒空出一格；孵化巢里的也能卖（孵化进度一起没了）。
+ * 宗主赠予的不能卖。同一请求编号重发只算一次。 */
+export function petEggSell(s:State,a:Account,input:unknown,now:number){
+ const c=petEggSellInput.parse(input),p=member(s,a,'卖蛋'),h=holding(p);
+ if(s.treasureLedger.some(r=>r.actor===a.id&&r.requestId===c.requestId))return;
+ const egg=petOf(p,c.petId);
+ if(egg.hatchedAt)fail('只能卖还没破壳的灵蛋');
+ if(egg.source==='gift')fail('宗主赠予的灵蛋不能卖');
+ h.items=h.items.filter(x=>x.id!==egg.id);if(h.nest===egg.id)h.nest=undefined;
+ appendTreasureLedger(s,{playerId:p.id,delta:petEggSellPrice,kind:'refund',reason:'卖灵蛋',actor:a.id,at:now,requestId:c.requestId});
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petEggSell',reason:'卖灵蛋',changes:{playerId:p.id,petId:egg.id,kind:egg.kind,price:petEggSellPrice,requestId:c.requestId}});
+}
 function notFood(h:PetHolding,food:PetRecord,now:number){
  if(food.source==='gift')return '宗主赠予的灵宠不能喂掉';
  if(activeCapture(food,now))return '被羁押的灵宠不能喂掉';
@@ -397,7 +411,7 @@ export function petFeed(s:State,a:Account,input:unknown,now:number){
  home(pet,now);
  const why=notFood(h,food,now);if(why)fail(why);
  const before=petLevel(pet.affinity),part=levelProgress(pet.affinity);
- pet.affinity=affinityFor(before+1)+Math.floor(part*(affinityFor(before+2)-affinityFor(before+1)));
+ pet.affinity=Math.max(pet.affinity+petFeedAffinity,affinityFor(before+1)+Math.floor(part*(affinityFor(before+2)-affinityFor(before+1))));
  h.items=h.items.filter(x=>x.id!==food.id);
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petFeed',reason:'把重复的灵宠喂给同种灵宠',changes:{playerId:p.id,petId:pet.id,foodId:food.id,kind:food.kind,level:[before,petLevel(pet.affinity)],requestId:c.requestId}});
  return pet;

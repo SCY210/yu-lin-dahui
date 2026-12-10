@@ -6,7 +6,7 @@ import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {type PetKind,type PetRecord} from '../lib/domain/pets';
 import {battleMarks,markOf} from '../lib/domain/pet-buffs';
 import {fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince} from '../lib/domain/pet-battle-rules';
-import {isWounded,limitsOf,petBattle,petBattleLimits,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll,petRevivePlayer} from '../lib/domain/pet-battle';
+import {isWounded,limitsOf,petBattle,petBattleReset,petBattleLimits,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll,petRevivePlayer} from '../lib/domain/pet-battle';
 import {giftPackNotices} from '../lib/domain/gift-packs';
 import {realmLedger} from '../lib/domain/realm-rating';
 
@@ -293,4 +293,20 @@ test('守家: when the carried pet is 重伤 the next fit one stands in, the mos
  hurt(water);assert.equal(seen().kind,'qing','then the next');
  hurt(qing);assert.deepEqual([seen().kind,seen().wounded],['fire',true],'none fit: the carried one, 重伤');
  assert.equal(player(s,'B').pets!.carry!.at(-1)!.petId,fire.id,'what they carry is unchanged');
+});
+
+test('宗主重置出征和防守次数: one member or everyone, at once; others cannot',()=>{
+ const s=fixture(),now=t0,owner=acct(s,'A');
+ const mine=give(s,'B','qilin','adult'),theirs=give(s,'C','fire','baby'),dd=give(s,'D','water','baby');
+ const L=limitsOf(s);player(s,'B').pets!.sorties=Array(L.perWeek).fill(now-hour);theirs.challenged=Array(L.challengedPerDay).fill(now-hour);
+ player(s,'D').pets!.sorties=[now-hour];dd.challenged=[now-hour];
+ assert.throws(()=>petBattle(s,acct(s,'B'),{targetId:'C',petId:mine.id,requestId:uuid()},now),/出征/);
+ assert.throws(()=>petBattleReset(s,acct(s,'B'),{},now),/只有宗主/);
+ petBattleReset(s,owner,{playerId:'B'},now);
+ assert.equal(player(s,'B').pets!.sorties,undefined);assert.equal(player(s,'D').pets!.sorties!.length,1,'only that member');
+ assert.throws(()=>petBattle(s,acct(s,'B'),{targetId:'C',petId:mine.id,requestId:uuid()},now),/被挑战够多/,'C still had its defences used up');
+ petBattleReset(s,owner,{},now);
+ assert.equal(theirs.challenged,undefined);assert.equal(dd.challenged,undefined);assert.equal(player(s,'D').pets!.sorties,undefined);
+ petBattle(s,acct(s,'B'),{targetId:'C',petId:mine.id,requestId:uuid()},now,()=>0.5);
+ assert.deepEqual(s.audits.filter(x=>x.action==='petBattleReset').map(x=>x.reason),['宗主重置B的出征和防守次数','宗主重置全体球友的出征和防守次数']);
 });

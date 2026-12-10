@@ -9,7 +9,7 @@ export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBa
 /** The owner of the club's 羁押 controls: not a member's own action. */
 export const petCaptureAdminActions=['petCaptureSwitch','petCaptureFree'] as const;
 /** The owner's 斗法 tools: heal every member's pets at once, the potion prices, and the sortie limits. */
-export const petBattleAdminActions=['petReviveAll','petRevivePlayer','petPotionPrice','petBattleLimits'] as const;
+export const petBattleAdminActions=['petReviveAll','petRevivePlayer','petPotionPrice','petBattleLimits','petBattleReset'] as const;
 export type FightStage=Exclude<PetStage,'egg'>;
 export const stageRank:Record<FightStage,number>={baby:0,adult:1,ascend:2};
 
