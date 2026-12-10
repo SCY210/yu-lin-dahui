@@ -44,7 +44,7 @@ try{
  // Gifts are owner-only and land in the ring while the nest is busy.
  r=await post('member1','petGift',{playerId:'p1',kind:'duck'});assert.equal(r.status,403);
  r=await post('owner','petGift',{playerId:'p1',kind:'duck'});assert.equal(r.status,200,await r.clone().text());
- r=await post('owner','petGift',{playerId:'p1',kind:'qing'});assert.notEqual(r.status,200,'only gift pets');
+ r=await post('owner','petGift',{playerId:'p1',kind:'duck'});assert.notEqual(r.status,200,'a gift-only pet once each');
  // 化形丹: charged once for a resent request, refused on a changed price.
  const pill=crypto.randomUUID();
  r=await post('member1','petPillBuy',{expectedPrice:500},pill,stale);assert.equal(r.status,200,await r.clone().text());
