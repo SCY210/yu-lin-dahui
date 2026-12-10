@@ -141,6 +141,13 @@ try{
  assert.ok(forms.at(-1).description.includes('青羽灵雀 80%')&&forms.at(-1).description.includes('金霆灵龙 20%'),'the odds are shown');
  await act(()=>buys[1].props.onClick());
  assert.equal(forms.at(-1).action,'petPillBuy');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{expectedPrice:500});
+ // the 宝可梦灵蛋 beside it
+ await mount({...data({items:[]},600),treasureShop:{...data({items:[]},600).treasureShop,pets:{...data({items:[]},600).treasureShop.pets,pokeEgg:{price:100,odds:[{kind:'fairy',chance:0.25},{kind:'pikachu',chance:0.75}]}}}});
+ await showTab('商店');
+ const poke=buttons().filter(b=>text(b).includes('买下'));assert.equal(poke.length,3,'two eggs and a pill');
+ await act(()=>poke[1].props.onClick());
+ assert.equal(forms.at(-1).title,'购买宝可梦灵蛋');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{egg:'poke',expectedPrice:100});assert.ok(forms.at(-1).description.includes('皮卡丘 75%'));
+ await act(()=>poke[0].props.onClick());assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{expectedPrice:300});
  // The tabs: 灵宠 first; 斗法 only with battle data; 储物戒 with any pet; the shop always.
  const fighter=pet({stage:'baby',carried:true,games:3,level:1,affinity:10});
  const battle=f=>({pets:{e1:{hp:40,max:60,full:3600000,wounded:false,spirit:false,wins:1,losses:0}},opponents:[{playerId:'B',name:'阿B',kind:'qilin',stage:'adult',level:3,hp:80,max:100,wounded:false,tired:false,busy:false}],

@@ -47,13 +47,13 @@ try{
  r=await post('owner','petGift',{playerId:'p1',kind:'duck'});assert.notEqual(r.status,200,'a gift-only pet once each');
  // 化形丹: charged once for a resent request, refused on a changed price.
  const pill=crypto.randomUUID();
- r=await post('member1','petPillBuy',{expectedPrice:500},pill,stale);assert.equal(r.status,200,await r.clone().text());
- r=await post('member1','petPillBuy',{expectedPrice:500},pill);assert.equal(r.status,200);
- r=await post('member1','petPillBuy',{expectedPrice:450});assert.equal(r.status,409);
- // 宝阁灵蛋 needs 300 coins and is refused when short; the owner takes back the free egg.
- r=await post('member1','petEggBuy',{expectedPrice:300});assert.notEqual(r.status,200,'100 coins left is not enough');
+ r=await post('member1','petPillBuy',{expectedPrice:50},pill,stale);assert.equal(r.status,200,await r.clone().text());
+ r=await post('member1','petPillBuy',{expectedPrice:50},pill);assert.equal(r.status,200);
+ r=await post('member1','petPillBuy',{expectedPrice:45});assert.equal(r.status,409);
+ // 宝阁灵蛋 at an old price is refused; the owner takes back the free egg.
+ r=await post('member1','petEggBuy',{expectedPrice:300});assert.equal(r.status,409,'the old 300 is refused');
  stored=await api.load();p=stored.players.find(x=>x.id==='p1');
- assert.equal(p.pets.pills,1);assert.equal(api.treasureBalance(stored,'p1'),100);assert.equal(p.pets.items.length,2);
+ assert.equal(p.pets.pills,1);assert.equal(api.treasureBalance(stored,'p1'),550);assert.equal(p.pets.items.length,2);
  // The member's own view has everything; others see no records; the owner sees which gift pets are left.
  const mine=(await (await get('member1')).json()).treasureShop.pets;
  assert.equal(mine.items.length,2);assert.equal(mine.items[0].hatch,0.5);assert.equal(mine.warmedToday,true);assert.equal(mine.canClaim,false);assert.equal(mine.pills,1);
@@ -72,14 +72,14 @@ try{
  // 宝阁灵蛋: charged once for a resent request; the owner takes it back and the coins return.
  r=await post('owner','treasureGrant',{playerId:'p1',amount:500,reason:'测试'});assert.equal(r.status,200,await r.clone().text());
  const egg2=crypto.randomUUID();
- r=await post('member1','petEggBuy',{expectedPrice:300},egg2);assert.equal(r.status,200,await r.clone().text());
- r=await post('member1','petEggBuy',{expectedPrice:300},egg2);assert.equal(r.status,200);
+ r=await post('member1','petEggBuy',{expectedPrice:50},egg2);assert.equal(r.status,200,await r.clone().text());
+ r=await post('member1','petEggBuy',{expectedPrice:50},egg2);assert.equal(r.status,200);
  stored=await api.load();p=stored.players.find(x=>x.id==='p1');
  const bought=p.pets.items.find(x=>x.source==='shop');
- assert.equal(p.pets.items.length,3);assert.equal(api.treasureBalance(stored,'p1'),300);assert.equal(bought.requestId,egg2,'the envelope key is the purchase key');
+ assert.equal(p.pets.items.length,3);assert.equal(api.treasureBalance(stored,'p1'),1000);assert.equal(bought.requestId,egg2,'the envelope key is the purchase key');
  r=await post('member1','petGiftRevoke',{playerId:'p1',petId:bought.id});assert.equal(r.status,403);
  r=await post('owner','petGiftRevoke',{playerId:'p1',petId:bought.id});assert.equal(r.status,200,await r.clone().text());
- stored=await api.load();assert.equal(api.treasureBalance(stored,'p1'),600);assert.equal(stored.players.find(x=>x.id==='p1').pets.items.length,2);
+ stored=await api.load();assert.equal(api.treasureBalance(stored,'p1'),1050);assert.equal(stored.players.find(x=>x.id==='p1').pets.items.length,2);
  // 新增赠予种类通过原有宗主权限、事务及请求幂等发放，普通成员不能代发。
  r=await post('member1','petGift',{playerId:'p1',kind:'fairy'});assert.equal(r.status,403);
  const fairyGift=crypto.randomUUID();
@@ -87,7 +87,7 @@ try{
  r=await post('owner','petGift',{playerId:'p1',kind:'fairy'},fairyGift);assert.equal(r.status,200);
  r=await post('owner','petGift',{playerId:'p0',kind:'psyduck'});assert.equal(r.status,200,await r.clone().text());
  stored=await api.load();assert.equal(stored.players.find(x=>x.id==='p1').pets.items.filter(x=>x.kind==='fairy').length,1);assert.equal(stored.players.find(x=>x.id==='p0').pets.items.filter(x=>x.kind==='psyduck').length,1);
- assert.equal(stored.players.find(x=>x.id==='p1').pets.items.find(x=>x.kind==='fairy').hatchedAt,undefined);assert.equal(api.treasureBalance(stored,'p1'),600);
+ assert.equal(stored.players.find(x=>x.id==='p1').pets.items.find(x=>x.kind==='fairy').hatchedAt,undefined);assert.equal(api.treasureBalance(stored,'p1'),1050);
  for(const kind of ['arceus','pikachu']){
   r=await post('member1','petGift',{playerId:'p1',kind});assert.equal(r.status,403);
   const key=crypto.randomUUID();r=await post('owner','petGift',{playerId:'p1',kind},key);assert.equal(r.status,200,await r.clone().text());
@@ -95,7 +95,7 @@ try{
   r=await post('owner','petGift',{playerId:'p1',kind});assert.notEqual(r.status,200,'每人每种一次');
   const saved=await api.load(),pets=saved.players.find(x=>x.id==='p1').pets;
   assert.equal(pets.items.filter(x=>x.kind===kind).length,1);assert.equal(pets.items.find(x=>x.kind===kind).source,'gift');
-  assert.equal(api.treasureBalance(saved,'p1'),600);
+  assert.equal(api.treasureBalance(saved,'p1'),1050);
  }
  console.log('PASS pets API: envelope replay key, stale-revision claim, warm, pill and egg purchase, one egg each, owner-only gifts and take-back with refund, no double charge, private records');
 }finally{db.close();Date.now=originalNow;delete globalThis.__petsApi}

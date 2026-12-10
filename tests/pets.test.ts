@@ -95,8 +95,8 @@ test('carrying counts companion games, changes once a day, and growth and 化形
  second.grownAt=coinEpoch;second.affinity=400;
  assert.throws(()=>petAscend(s,m,{petId:second.id},coinEpoch),/没有化形丹/);
  const before=treasureBalance(s,p.id),requestId=crypto.randomUUID();
- petPillBuy(s,m,{expectedPrice:500,requestId},coinEpoch);petPillBuy(s,m,{expectedPrice:500,requestId},coinEpoch);
- assert.equal(treasureBalance(s,p.id),before-500,'a repeated request is charged once');
+ petPillBuy(s,m,{expectedPrice:50,requestId},coinEpoch);petPillBuy(s,m,{expectedPrice:50,requestId},coinEpoch);
+ assert.equal(treasureBalance(s,p.id),before-50,'a repeated request is charged once');
  assert.equal(p.pets!.pills,1);
  assert.throws(()=>petAscend(s,m,{petId:second.id},coinEpoch),/还不能化形/);
  assert.throws(()=>petPillBuy(s,m,{expectedPrice:400,requestId:crypto.randomUUID()},coinEpoch),/价格已更新/);
@@ -155,35 +155,35 @@ test('a gift egg replaces the free egg, and the owner can take back a gift egg b
  assert.equal(h.items.length,1);assert.equal(h.items[0].source,'draw');
 });
 
-test('宝阁灵蛋: 300 coins for a random egg by the posted odds, duplicates allowed, one charge per request, and a full ring refuses',()=>{
+test('宝阁灵蛋: 50 coins for a random egg by the posted odds, duplicates allowed, one charge per request, and a full ring refuses',()=>{
  const s=fixture(),b=acct(s,'B');treasureGrant(s,acct(s,'A'),{playerId:'B',amount:2000,reason:'测试',requestId:crypto.randomUUID()},t0);
  assert.ok(Math.abs(petEggOdds.reduce((n,o)=>n+o.chance,0)-1)<1e-9);
  assert.deepEqual(petEggOdds.filter(o=>['dragon','phoenix','qilin','tiger','turtle','kun'].includes(o.kind)).map(o=>Math.round(o.chance*1000)),[50,50,50,50,50,50]);
  assert.deepEqual(petEggOdds.filter(o=>petDrawPool.includes(o.kind)).map(o=>Math.round(o.chance*1000)),[233,233,233]);
- const requestId=crypto.randomUUID(),first=petEggBuy(s,b,{expectedPrice:300,requestId},t0,()=>0);
- assert.equal(first.kind,'qing');assert.equal(first.source,'shop');assert.equal(first.price,300);
+ const requestId=crypto.randomUUID(),first=petEggBuy(s,b,{expectedPrice:50,requestId},t0,()=>0);
+ assert.equal(first.kind,'qing');assert.equal(first.source,'shop');assert.equal(first.price,50);
  assert.equal(s.players[1].pets?.nest,first.id,'an empty nest takes the bought egg');
- assert.equal(petEggBuy(s,b,{expectedPrice:300,requestId},t0+1),first,'a resent request returns the same egg');
- assert.equal(treasureBalance(s,'B'),1700);
- assert.equal(petEggBuy(s,b,{expectedPrice:300,requestId:crypto.randomUUID()},t0,()=>0.01).kind,'qing','the same kind can come again');
- assert.equal(petEggBuy(s,b,{expectedPrice:300,requestId:crypto.randomUUID()},t0,()=>0.999).kind,'kun');
+ assert.equal(petEggBuy(s,b,{expectedPrice:50,requestId},t0+1),first,'a resent request returns the same egg');
+ assert.equal(treasureBalance(s,'B'),1950);
+ assert.equal(petEggBuy(s,b,{expectedPrice:50,requestId:crypto.randomUUID()},t0,()=>0.01).kind,'qing','the same kind can come again');
+ assert.equal(petEggBuy(s,b,{expectedPrice:50,requestId:crypto.randomUUID()},t0,()=>0.999).kind,'kun');
  assert.throws(()=>petEggBuy(s,b,{expectedPrice:250,requestId:crypto.randomUUID()},t0),/价格已更新/);
- assert.equal(view(s,'B',t0).eggPrice,300);assert.equal(view(s,'B',t0).holdLimit,20);
+ assert.equal(view(s,'B',t0).eggPrice,50);assert.equal(view(s,'B',t0).holdLimit,20);
  const h=s.players[1].pets!;while(h.items.length<20)h.items.push({...h.items[0],id:'x'+h.items.length});
- assert.throws(()=>petEggBuy(s,b,{expectedPrice:300,requestId:crypto.randomUUID()},t0),/最多放 20/);
- const c=acct(s,'C');assert.throws(()=>petEggBuy(s,c,{expectedPrice:300,requestId:crypto.randomUUID()},t0),/羽币不足/);
+ assert.throws(()=>petEggBuy(s,b,{expectedPrice:50,requestId:crypto.randomUUID()},t0),/最多放 20/);
+ const c=acct(s,'C');assert.throws(()=>petEggBuy(s,c,{expectedPrice:50,requestId:crypto.randomUUID()},t0),/羽币不足/);
  assert.equal(s.players[2].pets?.items.length??0,0,'nothing is given without the coins');
 });
 
 test('the owner takes back any unhatched egg: a bought one is refunded, a free one cannot be claimed again',()=>{
  const s=fixture(),owner=acct(s,'A'),b=acct(s,'B');treasureGrant(s,owner,{playerId:'B',amount:300,reason:'测试',requestId:crypto.randomUUID()},t0);
  const free=petClaim(s,b,{requestId:crypto.randomUUID()},t0,()=>0);
- const bought=petEggBuy(s,b,{expectedPrice:300,requestId:crypto.randomUUID()},t0+1,()=>0);
- assert.equal(treasureBalance(s,'B'),0);
+ const bought=petEggBuy(s,b,{expectedPrice:50,requestId:crypto.randomUUID()},t0+1,()=>0);
+ assert.equal(treasureBalance(s,'B'),250);
  assert.throws(()=>petGiftRevoke(s,b,{playerId:'B',petId:bought.id},t0),/只有宗主/);
  petGiftRevoke(s,owner,{playerId:'B',petId:bought.id},t0+2);
  assert.equal(treasureBalance(s,'B'),300,'the price paid comes back');
- assert.ok(s.treasureLedger.some(r=>r.playerId==='B'&&r.kind==='refund'&&r.delta===300));
+ assert.ok(s.treasureLedger.some(r=>r.playerId==='B'&&r.kind==='refund'&&r.delta===50));
  petGiftRevoke(s,owner,{playerId:'B',petId:free.id},t0+3);
  assert.equal(s.players[1].pets?.items.length,0);assert.equal(s.players[1].pets?.nest,undefined);
  assert.equal(view(s,'B',t0+3).canClaim,false);
@@ -262,16 +262,16 @@ test('灵果 bought with coins are kept and fed after the day’s free ones, eac
 test('the owner sets the 灵蛋 and 催灵火 prices; they apply from the next purchase and an older page keeps them',async()=>{
  const s=fixture(),owner=acct(s,'A'),b=acct(s,'B');
  treasureGrant(s,owner,{playerId:'B',amount:500,reason:'测试',requestId:crypto.randomUUID()},t0);
- assert.equal(view(s,'B',t0).eggPrice,300);
+ assert.equal(view(s,'B',t0).eggPrice,50);
  await assert.rejects(apply(s,b,'petPotionPrice',{heal:20,revive:40,egg:1},t0),/只有宗主/);
  await apply(s,owner,'petPotionPrice',{heal:20,revive:40,egg:200},t0);
  assert.equal(view(s,'B',t0).eggPrice,200);
- assert.throws(()=>petEggBuy(s,b,{expectedPrice:300,requestId:crypto.randomUUID()},t0),/价格已更新/,'a confirmation opened at the old price is refused');
+ assert.throws(()=>petEggBuy(s,b,{expectedPrice:50,requestId:crypto.randomUUID()},t0),/价格已更新/,'a confirmation opened at the old price is refused');
  const egg=petEggBuy(s,b,{expectedPrice:200,requestId:crypto.randomUUID()},t0,()=>0);
  assert.equal(treasureBalance(s,'B'),300);assert.equal(s.treasureLedger.at(-1)!.delta,-200);assert.equal((s.audits.at(-1)!.changes as {price?:number}).price,200);assert.ok(egg.id);
  await apply(s,owner,'petPotionPrice',{heal:20,revive:40,fruit:6},t0);
  assert.equal(view(s,'B',t0).eggPrice,200,'an older page that leaves 灵蛋 out keeps its price');
- assert.match(s.audits.at(-1)!.reason!,/灵蛋 200、催灵火 200 羽币/);
+ assert.match(s.audits.at(-1)!.reason!,/灵蛋 200、宝可梦灵蛋 100、催灵火 200 羽币/);
  // 催灵火 on the egg that went into the nest
  assert.equal(view(s,'B',t0).quicken.price,200);
  await apply(s,owner,'petPotionPrice',{heal:20,revive:40,quicken:50},t0);
@@ -281,18 +281,18 @@ test('the owner sets the 灵蛋 and 催灵火 prices; they apply from the next p
  assert.equal(treasureBalance(s,'B'),250);assert.ok(egg.quickenedAt);
 });
 
-test('a 破境丹 for 750 羽币 takes a hatched pet straight to the next stage, games and 亲密 aside, and each stage raises 攻击、防御 and 气血',()=>{
+test('a 破境丹 for 150 羽币 takes a hatched pet straight to the next stage, games and 亲密 aside, and each stage raises 攻击、防御 and 气血',()=>{
  const s=fixture(),m=acct(s,'B'),p=s.players[1];
  treasureGrant(s,acct(s,'A'),{playerId:'B',amount:2000,reason:'测试',requestId:crypto.randomUUID()},t0-day);
  const egg=petClaim(s,m,{requestId:crypto.randomUUID()},t0,()=>0);
- const use=(requestId=crypto.randomUUID(),expectedPrice=750)=>petBreak(s,m,{petId:egg.id,expectedPrice,requestId},t0+hour);
+ const use=(requestId=crypto.randomUUID(),expectedPrice=150)=>petBreak(s,m,{petId:egg.id,expectedPrice,requestId},t0+hour);
  assert.throws(()=>use(),/先孵出来/);
  egg.hatchedAt=t0;
  const baby=view(s,'B',t0).items[0];
  assert.equal(baby.stage,'baby');assert.equal(baby.canGrow,false,'no games, Lv.1: it could not grow up by itself');
  assert.throws(()=>use(undefined,700),/价格已更新/);
  const requestId=crypto.randomUUID();use(requestId);use(requestId);
- assert.equal(treasureBalance(s,'B'),2000-750,'a repeated request is charged once');
+ assert.equal(treasureBalance(s,'B'),2000-150,'a repeated request is charged once');
  const adult=view(s,'B',t0+hour).items[0];
  assert.equal(adult.stage,'adult');
  for(const k of ['atk','def','hp'] as const){assert.ok(adult.stats![k]>baby.stats![k],k);assert.equal(adult.stats![k],baby.nextStats![k],'the page said what it would become')}
@@ -303,12 +303,12 @@ test('a 破境丹 for 750 羽币 takes a hatched pet straight to the next stage,
  assert.equal(ascended.nextStats,undefined);
  assert.throws(()=>use(),/最终形态/);
  assert.throws(()=>use(),/最终形态/);
- assert.equal(treasureBalance(s,'B'),2000-1500);
- assert.throws(()=>petBreak(s,acct(s,'C'),{petId:egg.id,expectedPrice:750,requestId:crypto.randomUUID()},t0+hour));
+ assert.equal(treasureBalance(s,'B'),2000-300);
+ assert.throws(()=>petBreak(s,acct(s,'C'),{petId:egg.id,expectedPrice:150,requestId:crypto.randomUUID()},t0+hour));
  assert.equal(s.audits.filter(x=>x.action==='petBreak').length,2);
  // poor members are told so
  const s2=fixture(),m2=acct(s2,'C'),e2=petClaim(s2,m2,{requestId:crypto.randomUUID()},t0,()=>0);e2.hatchedAt=t0;
- assert.throws(()=>petBreak(s2,m2,{petId:e2.id,expectedPrice:750,requestId:crypto.randomUUID()},t0),/羽币不足/);
+ assert.throws(()=>petBreak(s2,m2,{petId:e2.id,expectedPrice:150,requestId:crypto.randomUUID()},t0),/羽币不足/);
 });
 
 test('each 亲密 Lv raises 攻击、防御 and 气血 by 2% up to Lv.20, and every level shows on the page',()=>{
@@ -341,7 +341,7 @@ test('阿尔宙斯和皮卡丘只由宗主赠予，每人每种一次，不进�
 test('the egg in the nest can be swapped for another; the one taken out keeps its games and goes on from there when it is back',()=>{
  const s=fixture(),m=acct(s,'B'),p=s.players[1];
  treasureGrant(s,acct(s,'A'),{playerId:'B',amount:2000,reason:'测试',requestId:crypto.randomUUID()},t0-day);
- const a=petClaim(s,m,{requestId:crypto.randomUUID()},t0,()=>0),b=petEggBuy(s,m,{expectedPrice:300,requestId:crypto.randomUUID()},t0,()=>0);
+ const a=petClaim(s,m,{requestId:crypto.randomUUID()},t0,()=>0),b=petEggBuy(s,m,{expectedPrice:50,requestId:crypto.randomUUID()},t0,()=>0);
  assert.equal(p.pets!.nest,a.id);
  play(s,t0+hour,2);
  assert.equal(hatchProgress(a,gamesOf(s,'B',t0+4*hour)),2);
@@ -412,4 +412,21 @@ test('宗主 and 副宗主 may hide any of their pets: nobody else sees, visits,
  s.accounts.find(x=>x.id==='C')!.role='member';assert.equal(petGardenView(s,b,'C',ledger,t).pets.length,1);
  petHide(s,owner,{petId:mine.id,hidden:false},t);
  assert.ok(petBattleView(s,b,ledger,t)!.opponents.some(o=>o.playerId==='A'),'shown again');
+});
+
+test('宝可梦灵蛋: 100 coins for one of the four 宝可梦 at 25% each; the 灵蛋 is 50 and an old stored 灵蛋 price no longer counts',async()=>{
+ const s=fixture(),owner=acct(s,'A'),b=acct(s,'B');
+ treasureGrant(s,owner,{playerId:'B',amount:500,reason:'测试',requestId:crypto.randomUUID()},t0);
+ s.settings.petPotionPrices={heal:20,revive:40,egg:300};
+ const v=view(s,'B',t0);assert.equal(v.eggPrice,50,'the price stored before the change is not read');assert.equal(v.pokeEgg.price,100);
+ assert.deepEqual(v.pokeEgg.odds.map(o=>[o.kind,o.chance]),[['fairy',0.25],['psyduck',0.25],['arceus',0.25],['pikachu',0.25]]);
+ assert.throws(()=>petEggBuy(s,b,{egg:'poke',expectedPrice:50,requestId:crypto.randomUUID()},t0),/宝可梦灵蛋价格已更新/);
+ const first=petEggBuy(s,b,{egg:'poke',expectedPrice:100,requestId:crypto.randomUUID()},t0,()=>0),last=petEggBuy(s,b,{egg:'poke',expectedPrice:100,requestId:crypto.randomUUID()},t0,()=>0.99);
+ assert.deepEqual([first.kind,last.kind,first.source,first.price],['fairy','pikachu','shop',100]);
+ assert.equal(treasureBalance(s,'B'),300);assert.equal(s.treasureLedger.at(-1)!.reason,'宝可梦灵蛋');
+ assert.equal(petEggBuy(s,b,{expectedPrice:50,requestId:crypto.randomUUID()},t0,()=>0).kind,'qing','the 灵蛋 stays as it was');
+ await apply(s,owner,'petPotionPrice',{heal:20,revive:40,egg:60,pokeEgg:120},t0);
+ assert.equal(view(s,'B',t0).eggPrice,60);assert.equal(view(s,'B',t0).pokeEgg.price,120);
+ await apply(s,owner,'petPotionPrice',{heal:20,revive:40},t0);assert.equal(view(s,'B',t0).pokeEgg.price,120,'an older page keeps it');
+ assert.equal(view(s,'B',t0).pillPrice,50);assert.equal(view(s,'B',t0).breakItem.price,150);
 });

@@ -26,7 +26,13 @@ export const petGiftKinds:PetKind[]=petCatalog.filter(p=>p.pool==='gift').map(p=
 /** 宝阁灵蛋：常见灵宠合计 80%、珍稀灵宠合计 20%，各自均分；可以抽到已有的种类。 */
 export const petRareKinds:PetKind[]=petCatalog.filter(p=>p.pool==='rare').map(p=>p.id);
 export const petEggOdds:{kind:PetKind;chance:number}[]=[...petDrawPool.map(kind=>({kind,chance:0.7/petDrawPool.length})),...petRareKinds.map(kind=>({kind,chance:0.3/petRareKinds.length}))];
-export const petEggPrice=300;
+export const petEggPrice=50;
+/** 宝可梦灵蛋（2026-12-10 起按宗主要求，中等奖池）：四种宝可梦各 25%。宗主仍可以单独赠送它们。 */
+export const petPokeKinds:PetKind[]=['fairy','psyduck','arceus','pikachu'];
+export const petPokeEggOdds:{kind:PetKind;chance:number}[]=petPokeKinds.map(kind=>({kind,chance:1/petPokeKinds.length}));
+export const petPokeEggPrice=100;
+export const petEggKinds=['spirit','poke'] as const;
+export type PetEggKind=typeof petEggKinds[number];
 /** 储物戒最多放这么多只（蛋和灵宠都算）。 */
 export const petHoldLimit=20;
 export const petInfo=(kind:string)=>petCatalog.find(p=>p.id===kind);
@@ -39,9 +45,9 @@ export const petHatchGames=6;
 export const petWarmGain=0.5;
 /** Growth: games played while carrying the pet and its affinity level. 化形 also takes one 化形丹. */
 export const petGrowth={adult:{games:30,level:3},ascend:{games:150,level:8}} as const;
-export const petPillPrice=500;
+export const petPillPrice=50;
 /** 破境丹: the next stage at once, whatever the games and 亲密 (lib/domain/pets.ts petBreak). */
-export const petBreakItem={name:'破境丹',price:750} as const;
+export const petBreakItem={name:'破境丹',price:150} as const;
 /** 催灵火：烧在孵化巢里的蛋上，它马上孵好（docs/PETS.md）。买了当场用。 */
 export const petQuickenItem={name:'催灵火',price:200} as const;
 /** 灵果 bought with coins (lib/domain/pets.ts petFruitBuy): fed after the day's free ones, each with the same affinity and 气血. */

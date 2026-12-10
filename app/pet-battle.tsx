@@ -222,13 +222,14 @@ function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;ope
  const reviveOne=()=>open('恢复球友灵宠','petRevivePlayer',{playerId:targets[0]?.playerId??''},[
    {key:'playerId',label:'球友',type:'select',options:targets.map(t=>[t.playerId,`${t.name}（${t.pets} 只${t.wounded?`，${t.wounded} 只重伤`:t.hurt?`，${t.hurt} 只没满血`:'，都满血'}）`])}],
   x=>({playerId:String(x.playerId)}),'这位球友的每只破壳灵宠（包括正被羁押的）马上回满气血、解除重伤，不用这位球友的还魂丹，也不扣羽币。只有这位球友会收到宗门赏赐提醒。会记入宗门事务记录。');
- const fruit=data.treasureShop.pets.fruit,eggPrice=data.treasureShop.pets.eggPrice,quickenPrice=data.treasureShop.pets.quicken?.price;
- const prices=()=>open('灵宠道具价格','petPotionPrice',{heal:battle.potions.heal.price,revive:battle.potions.revive.price,...(fruit?{fruit:fruit.price}:{}),...(eggPrice!==undefined?{egg:eggPrice}:{}),...(quickenPrice!==undefined?{quicken:quickenPrice}:{})},[
+ const fruit=data.treasureShop.pets.fruit,eggPrice=data.treasureShop.pets.eggPrice,pokePrice=data.treasureShop.pets.pokeEgg?.price,quickenPrice=data.treasureShop.pets.quicken?.price;
+ const prices=()=>open('灵宠道具价格','petPotionPrice',{heal:battle.potions.heal.price,revive:battle.potions.revive.price,...(fruit?{fruit:fruit.price}:{}),...(eggPrice!==undefined?{egg:eggPrice}:{}),...(pokePrice!==undefined?{pokeEgg:pokePrice}:{}),...(quickenPrice!==undefined?{quicken:quickenPrice}:{})},[
    {key:'heal',label:`${battle.potions.heal.name}价格（羽币）`,type:'number',min:1,max:100000,step:1},{key:'revive',label:`${battle.potions.revive.name}价格（羽币）`,type:'number',min:1,max:100000,step:1},
    ...(fruit?[{key:'fruit',label:`${fruit.name}价格（羽币一个）`,type:'number' as const,min:1,max:100000,step:1}]:[]),
    ...(eggPrice!==undefined?[{key:'egg',label:'灵蛋价格（羽币一颗）',type:'number' as const,min:1,max:100000,step:1}]:[]),
+   ...(pokePrice!==undefined?[{key:'pokeEgg',label:'宝可梦灵蛋价格（羽币一颗）',type:'number' as const,min:1,max:100000,step:1}]:[]),
    ...(quickenPrice!==undefined?[{key:'quicken',label:'催灵火价格（羽币一把）',type:'number' as const,min:1,max:100000,step:1}]:[])],
-  x=>({heal:Number(x.heal),revive:Number(x.revive),...(x.fruit!==undefined?{fruit:Number(x.fruit)}:{}),...(x.egg!==undefined?{egg:Number(x.egg)}:{}),...(x.quicken!==undefined?{quicken:Number(x.quicken)}:{})}),'改价从下一次购买起生效，已经存着的丹药、灵果、灵蛋和赏赐的催灵火不受影响；球友正开着旧价格的确认框时会提示刷新。会记入宗门事务记录。');
+  x=>({heal:Number(x.heal),revive:Number(x.revive),...(x.fruit!==undefined?{fruit:Number(x.fruit)}:{}),...(x.egg!==undefined?{egg:Number(x.egg)}:{}),...(x.pokeEgg!==undefined?{pokeEgg:Number(x.pokeEgg)}:{}),...(x.quicken!==undefined?{quicken:Number(x.quicken)}:{})}),'改价从下一次购买起生效，已经存着的丹药、灵果、灵蛋和赏赐的催灵火不受影响；球友正开着旧价格的确认框时会提示刷新。会记入宗门事务记录。');
  const L=battle.limits;
  const limits=()=>open('出征上限','petBattleLimits',{perDay:L.perDay,perWeek:L.perWeek,challengedPerDay:L.challengedPerDay},[
    {key:'perDay',label:'每人每天出征次数',type:'number',min:1,max:20,step:1},{key:'perWeek',label:'每人每周出征次数',type:'number',min:1,max:100,step:1},{key:'challengedPerDay',label:'每只灵宠每天最多被挑战次数',type:'number',min:1,max:20,step:1}],
