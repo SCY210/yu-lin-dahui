@@ -26,10 +26,11 @@ const pet=f=>({id:'p1',kind:'dragon',name:'小霆',stage:'adult',carried:true,..
 const data=items=>({treasureShop:{pets:{items}}});
 const runs=[];let opened=0;
 const run=async(a,p)=>{runs.push([a,p])};
-let renderer;
+let renderer,boxNode;
+const realNow=performance.now.bind(performance);let clockShift=0;performance.now=()=>realNow()+clockShift;
 async function mount(items,page='home'){
  const el=React.createElement(DeskPet,{data:data(items),page,onOpen:()=>opened++,run});
- await act(()=>{if(renderer)renderer.update(el);else renderer=create(el,{createNodeMock:n=>n.type==='iframe'?{contentWindow:frameWindow}:{style:{},offsetWidth:120,offsetHeight:40}})});
+ await act(()=>{if(renderer)renderer.update(el);else renderer=create(el,{createNodeMock:n=>n.type==='iframe'?{contentWindow:frameWindow}:n.props.className==='desk-pet'?(boxNode={style:{}}):{style:{},offsetWidth:120,offsetHeight:40}})});
 }
 const box=()=>renderer.root.findAll(n=>n.type==='div'&&n.props.className==='desk-pet')[0];
 const press=(type,x,y,id=1)=>box().props[{down:'onPointerDown',move:'onPointerMove',up:'onPointerUp'}[type]]({pointerId:id,clientX:x,clientY:y,type:'pointer'+type,currentTarget:{setPointerCapture(){}},preventDefault(){}});
@@ -87,9 +88,25 @@ try{
  assert.equal(store.get('lc-desk-pet'),'off');assert.equal(renderer.root.findAllByType('iframe').length,0);
  await act(()=>renderer.root.findAll(n=>n.type==='button'&&String(n.props['aria-label']).startsWith('放出桌宠'))[0].props.onClick());
  assert.equal(store.get('lc-desk-pet'),'on');assert.equal(renderer.root.findAllByType('iframe').length,1);
+ // It roams the screen, not just the bottom bar: it walks up and away from the bar, turned by depth as well as left/right.
+ const at=()=>{const m=/translate3d\((-?\d+)px,(-?\d+)px/.exec(boxNode.style.transform??'');return m?{x:+m[1],y:+m[2]}:null};
+ const ground=812-100+6,realRandom=Math.random;
+ const run=async(seconds)=>{for(let t=0;t<seconds;t+=0.05){clockShift+=50;await step(1)}};
+ try{
+  Math.random=()=>0.5;posted.length=0;
+  await run(9);
+  const walk=posted.find(m=>m.type==='desk:state'&&(m.walk||m.depth));
+  assert.ok(walk&&walk.depth<0,'it walks up the screen, away from the bar');
+  assert.ok(at().y<ground-100,'it has left the bottom bar: '+JSON.stringify(at()));
+  // Left alone, it walks back down to the bar before it dozes.
+  posted.length=0;await run(80);
+  assert.ok(posted.some(m=>m.type==='desk:state'&&m.depth>0),'it walks back down');
+  assert.ok(posted.some(m=>m.type==='desk:state'&&m.sleep===true),'then it dozes');
+  assert.equal(at().y,ground,'asleep on the bottom bar');
+ }finally{Math.random=realRandom}
  // On 灵宠园 the big stage already shows it.
  await mount([pet()],'pets');assert.equal(renderer.toJSON(),null);
  // A device without 3D: it quietly goes away.
  await mount([pet()],'ranking');await fromFrame({type:'desk:nowebgl'});assert.equal(renderer.toJSON(),null);
- console.log('PASS desk pet UI: eggs too, carried by default or the picked one, hidden on 灵宠园, tap line and bubble, drag and fall, hold to stroke, batched care, 收起 and 放出 per device, no 3D');
+ console.log('PASS desk pet UI: eggs too, carried by default or the picked one, roams the screen and dozes on the bar, hidden on 灵宠园, tap line and bubble, drag and fall, hold to stroke, batched care, 收起 and 放出 per device, no 3D');
 }finally{if(renderer)await act(()=>renderer.unmount())}

@@ -1,7 +1,5 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {ChevronRight} from 'lucide-react';
-import {PetParkLogo} from './club-icons';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petDrawPool,petGrowth,petHatchGames,petInfo,petStageNames,petAffinityPerLevel,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
@@ -165,17 +163,4 @@ export function PetEggCard({data,open,busy}:{data:ClubData;open:CardContext['ope
  const buy=()=>open('购买灵蛋','petEggBuy',{expectedPrice:pets.eggPrice},[],v=>({expectedPrice:v.expectedPrice}),
   `买 1 颗灵蛋，${count(pets.eggPrice)} 羽币，随机孵出一只灵宠，可能和已有的重复。概率：${odds}。孵化巢空着就直接放进去。囊中现有 ${count(data.treasureShop.balance)} 羽币。`);
  return <div className="pet-card pet-egg-buy"><span className="pet-dot gold" aria-hidden="true"/><div><b>灵蛋</b><small>随机一只 · {count(pets.eggPrice)} 羽币 · 储物戒 {pets.items.length}/{pets.holdLimit}</small></div><button type="button" className="secondary" disabled={busy||full||poor} onClick={buy}>{full?'储物戒满了':poor?'羽币不够':'买下'}</button></div>;
-}
-
-/** 我的页 and 羽林宝阁 entry: one line about the pet in view, going to the 灵宠园 page. */
-export function PetEntry({data,onOpen}:{data:ClubData;onOpen:()=>void}){
- const pets=data.treasureShop.pets,pet=pickView(pets,null);
- const line=pet?(pet.stage==='egg'?`${title(pet)} · 孵化 ${half(pet.hatch)}/${petHatchGames} 局`:`${title(pet)} · ${petStageNames[pet.stage]} · 亲密 Lv.${pet.level}`):pets.canClaim?'领一颗免费灵蛋':'孵化巢空着';
- return <>
-  <button type="button" className="pet-entry" onClick={onOpen}>
-   <span className="pet-entry-icon" aria-hidden="true"><PetParkLogo size={24}/></span>
-   <span className="pet-entry-text"><strong>灵宠{pets.items.length?` · ${pets.items.length} 只`:''}</strong><small>{line}</small></span>
-   <ChevronRight size={18} aria-hidden="true"/>
-  </button>
- </>;
 }

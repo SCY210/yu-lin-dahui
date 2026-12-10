@@ -1,9 +1,4 @@
 /* 灵宠 (app/pet-home.tsx): the entry line, the dialog with the 3D stage, and the cards under it. */
-.pet-entry{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:12px 14px;border-radius:14px;border:1px solid var(--border);background:var(--card);color:inherit;font:inherit;text-align:left;cursor:pointer}
-.pet-entry:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
-.pet-entry-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:color-mix(in srgb,#2c7a6b 14%,transparent);color:#2c7a6b;flex:none}
-.pet-entry-text{display:grid;flex:1;min-width:0}
-.pet-entry-text small{color:var(--muted-foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pet-home{display:grid;gap:12px}
 .pet-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 16px}
 .pet-head h2{margin:0;font-size:22px;line-height:1.2}
@@ -45,6 +40,3 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
 .pet-buffs b{display:inline-block;margin-right:6px;padding:0 7px;border-radius:9px;background:color-mix(in srgb,#2c7a6b 14%,transparent);color:#2c7a6b;font-size:12px;font-weight:600}
 .pet-buffs li.locked{color:var(--muted-foreground)}
 .pet-buffs li.locked b{background:var(--border);color:var(--muted-foreground)}
-.pet-entry-icon .pet-mark{width:34px;height:34px}
-.ts-pets{margin:18px 0}
-.ts-pets h2{margin:0;font-size:18px}

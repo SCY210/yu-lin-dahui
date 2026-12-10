@@ -6,8 +6,8 @@ import {petHatchGames,petInfo} from '../lib/domain/pet-catalog';
 import type {PetRun} from './pet-home';
 import './desk-pet.css';
 
-/** 桌宠 (docs/PETS.md): one of the player's pets, or an egg, walks along the top of the bottom bar on every page except
- * 灵宠园, where the big stage already shows it. By default it is the carried pet; with several, the player picks one. The 3D drawing is public/lingchong/desk.html in a small iframe that ignores the pointer; this
+/** 桌宠 (docs/PETS.md): one of the player's pets, or an egg, wanders the screen on every page except 灵宠园, where the
+ * big stage already shows it, and goes back to the bottom bar to doze. By default it is the carried pet; with several, the player picks one. The 3D drawing is public/lingchong/desk.html in a small iframe that ignores the pointer; this
  * component owns position and behaviour and sends the iframe what to do. Tap: it hops and says a line; hold: it is
  * stroked; drag: it is carried and dropped; the bubble offers 灵宠园 and 收起. Taps and strokes count as care, sent a few
  * at a time like on the stage, and the server caps them per day; an egg only rocks and talks. Whether it is shown and which
@@ -24,9 +24,9 @@ type DeskItem={id:string;kind:string;stage:string;carried?:boolean;inNest?:boole
 /** the picked pet if it is still in the ring, else the carried one, else the egg in the nest, else the first. */
 export function deskPetOf<T extends DeskItem>(items:T[],pick:string){return items.find(p=>p.id===pick)??items.find(p=>p.carried)??items.find(p=>p.inNest)??items[0]}
 
-const SIZE=100,SPEED=38,GRAVITY=2400,SLEEP_AFTER=70;
+const SIZE=100,SPEED=42,GRAVITY=2400,SLEEP_AFTER=70,TOP=56,DROP=28,SHAKE=900;
 type Mode='idle'|'walk'|'held'|'fall'|'sleep';
-type Press={id:number;x:number;y:number;t:number;moved:boolean;hold?:ReturnType<typeof setTimeout>;stroke?:ReturnType<typeof setInterval>};
+type Press={id:number;x:number;y:number;t:number;moved:boolean;travel:number;lx:number;ly:number;hold?:ReturnType<typeof setTimeout>;stroke?:ReturnType<typeof setInterval>};
 
 export default function DeskPet({data,page,onOpen,run}:{data:ClubData;page:string;onOpen:()=>void;run:PetRun}){
  const [shown,setShown]=useState(true),[pick,setPick]=useState(''),[failedSrc,setFailedSrc]=useState(''),[bubble,setBubble]=useState<string|null>(null);
@@ -36,11 +36,11 @@ export default function DeskPet({data,page,onOpen,run}:{data:ClubData;page:strin
  const failed=!!src&&failedSrc===src;
  const active=!!pet&&shown&&!failed&&page!=='pets';
  const frame=useRef<HTMLIFrameElement>(null),box=useRef<HTMLDivElement>(null),tip=useRef<HTMLDivElement>(null);
- const M=useRef({x:-1,y:0,vy:0,dir:0 as -1|0|1,mode:'idle' as Mode,goal:0,until:0,touched:0,ground:0,held:{dx:0,dy:0},pet:false});
+ const M=useRef({x:-1,y:0,vy:0,wx:0,wy:0,gx:0,gy:0,home:false,land:0,shaken:false,mode:'idle' as Mode,until:0,touched:0,ground:0,held:{dx:0,dy:0},pet:false});
  const placeRef=useRef<()=>void>(()=>undefined);
  const care=useRef<{tap:number;stroke:number;timer?:ReturnType<typeof setTimeout>;petId?:string;run:PetRun}>({tap:0,stroke:0,run});
  const send=useCallback((m:Record<string,unknown>)=>{frame.current?.contentWindow?.postMessage(m,location.origin)},[]);
- const sync=useCallback(()=>{const m=M.current;send({type:'desk:state',walk:m.mode==='walk'?m.dir:0,held:m.mode==='held'||m.mode==='fall',sleep:m.mode==='sleep',pet:m.pet,hidden:document.hidden})},[send]);
+ const sync=useCallback(()=>{const m=M.current;const w=m.mode==='walk';send({type:'desk:state',walk:w?Math.round(m.wx*100)/100:0,depth:w?Math.round(m.wy*100)/100:0,held:m.mode==='held'||m.mode==='fall',sleep:m.mode==='sleep',pet:m.pet,hidden:document.hidden})},[send]);
  const petId=egg?undefined:pet?.id;
  useEffect(()=>{care.current.petId=petId;care.current.run=run},[petId,run]);
  const flushCare=useCallback(()=>{const c=care.current;if(c.timer)clearTimeout(c.timer);c.timer=undefined;if(!c.petId||!(c.tap||c.stroke))return;
@@ -64,7 +64,8 @@ export default function DeskPet({data,page,onOpen,run}:{data:ClubData;page:strin
  /* each page change: a little hop where it stands */
  useEffect(()=>{if(active){const m=M.current;if(m.mode==='sleep'){m.mode='idle';sync()}m.touched=performance.now()/1000;send({type:'desk:act',act:'hop'})}},[page,active,send,sync]);
 
- /* movement: wander along the top of the bottom bar, fall back to it after a drop, doze when left alone */
+ /* movement: wander anywhere on the screen between the top bar and the bottom bar, land a little lower after a drop,
+  * and when left alone walk back to the bottom bar before dozing, so a sleeping pet never sits on a button for long */
  useEffect(()=>{
   if(!active)return;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -74,25 +75,34 @@ export default function DeskPet({data,page,onOpen,run}:{data:ClubData;page:strin
   const groundY=()=>{const nav=document.querySelector('.bottom-nav');const top=nav?nav.getBoundingClientRect().top:innerHeight;return Math.min(innerHeight,top)-SIZE+6};
   const groundNow=(now:number)=>{if(now-groundAt>0.5){groundAt=now;m.ground=groundY()}return m.ground};
   const m=M.current;m.ground=groundY();if(m.x<0){m.x=Math.max(8,innerWidth-SIZE-24);m.y=m.ground}m.touched=last;m.until=last+2;
+  const walkTo=(x:number,y:number,home=false)=>{const dx=x-m.x,dy=y-m.y,d=Math.hypot(dx,dy);if(d<20)return false;m.gx=x;m.gy=y;m.wx=dx/d;m.wy=dy/d;m.home=home;m.mode='walk';return true};
   let placedX=NaN,placedY=NaN;
   const place=()=>{const px=Math.round(m.x),py=Math.round(m.y);if(px===placedX&&py===placedY&&!tip.current)return;placedX=px;placedY=py;
-   if(box.current)box.current.style.transform=`translate3d(${Math.round(m.x)}px,${Math.round(m.y)}px,0)`;
-   if(tip.current){const w=tip.current.offsetWidth;tip.current.style.transform=`translate3d(${Math.round(Math.max(6,Math.min(innerWidth-w-6,m.x+SIZE/2-w/2)))}px,${Math.round(m.y-tip.current.offsetHeight-2)}px,0)`}};
+   if(box.current)box.current.style.transform=`translate3d(${px}px,${py}px,0)`;
+   /* the bubble sits above the pet, or below it when the pet is near the top */
+   if(tip.current){const w=tip.current.offsetWidth,h=tip.current.offsetHeight,above=py-h-2;tip.current.style.transform=`translate3d(${Math.round(Math.max(6,Math.min(innerWidth-w-6,m.x+SIZE/2-w/2)))}px,${above<6?py+SIZE+2:above}px,0)`}};
   const tick=()=>{
    raf=requestAnimationFrame(tick);
    const now=performance.now()/1000,dt=Math.min(0.05,now-last);last=now;
-   groundNow(now);const maxX=innerWidth-SIZE-4;let changed=false;
-   if(m.mode==='fall'){m.vy+=GRAVITY*dt;m.y+=m.vy*dt;if(m.y>=m.ground){m.y=m.ground;if(m.vy>700){send({type:'desk:act',act:'dizzy'});send({type:'desk:say',about:'drop'})}else send({type:'desk:act',act:'hop'});m.vy=0;m.mode='idle';m.until=now+2.5;changed=true}}
+   groundNow(now);const maxX=innerWidth-SIZE-4,top=Math.min(TOP,m.ground);let changed=false;
+   if(m.mode==='fall'){m.vy+=GRAVITY*dt;m.y+=m.vy*dt;if(m.y>=m.land){m.y=m.land;if(m.shaken){send({type:'desk:act',act:'dizzy'});send({type:'desk:say',about:'drop'})}else send({type:'desk:act',act:'hop'});m.vy=0;m.shaken=false;m.mode='idle';m.until=now+2.5;changed=true}}
    else if(m.mode!=='held'){
-    m.y+=(m.ground-m.y)*Math.min(1,dt*10);
-    if(m.mode==='walk'){m.x+=m.dir*SPEED*dt;if((m.dir>0&&m.x>=m.goal)||(m.dir<0&&m.x<=m.goal)||m.x<=4||m.x>=maxX){m.mode='idle';m.until=now+3+Math.random()*5;changed=true}}
+    if(m.y>m.ground)m.y+=(m.ground-m.y)*Math.min(1,dt*10); /* the bar moved up (keyboard, smaller window) */
+    if(m.mode==='walk'){
+     m.x+=m.wx*SPEED*dt;m.y+=m.wy*SPEED*dt;
+     if((m.gx-m.x)*m.wx+(m.gy-m.y)*m.wy<=0||m.x<=4||m.x>=maxX){if(m.home)m.gy=m.ground;m.mode='idle';m.until=now+(m.home?0:3+Math.random()*5);changed=true}
+    }
     else if(m.mode==='idle'&&now>m.until){
-     if(now-m.touched>SLEEP_AFTER){m.mode='sleep';changed=true}
-     else if(!reduce&&Math.random()<0.7){m.goal=Math.max(8,Math.min(maxX,m.x+(Math.random()-0.5)*innerWidth*0.7));if(Math.abs(m.goal-m.x)>20){m.dir=m.goal>m.x?1:-1;m.mode='walk';changed=true}else m.until=now+2}
+     if(now-m.touched>SLEEP_AFTER){if(m.y<m.ground-6&&walkTo(m.x,m.ground,true))changed=true;else{m.mode='sleep';changed=true}}
+     else if(!reduce&&Math.random()<0.7){
+      /* mostly somewhere on the screen, sometimes along the bottom bar */
+      const x=8+Math.random()*(maxX-8),y=Math.random()<0.35?m.ground:top+Math.random()*(m.ground-top);
+      if(walkTo(x,y))changed=true;else m.until=now+2;
+     }
      else{m.until=now+4+Math.random()*4;send({type:'desk:act',act:Math.random()<0.5?'flap':'hop'})}
     }
    }
-   m.x=Math.max(4,Math.min(maxX,m.x));
+   m.x=Math.max(4,Math.min(maxX,m.x));if(m.mode!=='held'&&m.mode!=='fall')m.y=Math.max(top,Math.min(m.ground,m.y));
    if(changed)sync();
    place();
   };
@@ -107,19 +117,21 @@ export default function DeskPet({data,page,onOpen,run}:{data:ClubData;page:strin
  const wake=()=>{const m=M.current;m.touched=performance.now()/1000;if(m.mode==='sleep'){m.mode='idle';m.until=m.touched+3;send({type:'desk:act',act:'wake'});send({type:'desk:say',about:'wake'});sync();return true}return false};
  const down=(e:React.PointerEvent)=>{
   if(P.current)return;try{e.currentTarget.setPointerCapture(e.pointerId)}catch{/* a pointer the browser no longer tracks */}
-  const p={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),moved:false} as Press;P.current=p;
+  const p={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),moved:false,travel:0,lx:e.clientX,ly:e.clientY} as Press;P.current=p;
   p.hold=setTimeout(()=>{if(P.current!==p||p.moved)return;wake();M.current.pet=true;sync();addCare('stroke');p.stroke=setInterval(()=>addCare('stroke'),700)},420);
  };
  const move=(e:React.PointerEvent)=>{
   const p=P.current;if(!p||p.id!==e.pointerId)return;const m=M.current;
   if(!p.moved&&Math.hypot(e.clientX-p.x,e.clientY-p.y)>8&&!m.pet){p.moved=true;clearTimeout(p.hold);wake();m.mode='held';m.held={dx:e.clientX-m.x,dy:e.clientY-m.y};setBubble(null);sync()}
+  p.travel+=Math.hypot(e.clientX-p.lx,e.clientY-p.ly);p.lx=e.clientX;p.ly=e.clientY;
   if(m.mode==='held'){m.x=Math.max(4,Math.min(innerWidth-SIZE-4,e.clientX-m.held.dx));m.y=Math.max(0,Math.min(m.ground,e.clientY-m.held.dy));placeRef.current()}
  };
  const up=(e:React.PointerEvent)=>{
   const p=P.current;if(!p||p.id!==e.pointerId)return;P.current=null;clearTimeout(p.hold);if(p.stroke)clearInterval(p.stroke);
   const m=M.current;m.touched=performance.now()/1000;
   if(m.pet){m.pet=false;sync();send({type:'desk:say',about:'pet'});return}
-  if(m.mode==='held'){m.mode=m.y<m.ground-4?'fall':'idle';m.vy=0;m.until=m.touched+2;sync();return}
+  /* let go: it drops a little and lands; swung around a lot, it lands dizzy */
+  if(m.mode==='held'){m.land=Math.max(Math.min(TOP,m.ground),Math.min(m.ground,m.y+DROP));m.shaken=p.travel>SHAKE;m.mode=m.y<m.land-2?'fall':'idle';m.vy=0;m.until=m.touched+2;sync();return}
   if(e.type==='pointercancel')return;
   if(wake())return;
   m.mode='idle';m.until=m.touched+3;sync();

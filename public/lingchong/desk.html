@@ -66,7 +66,7 @@ function start() {
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const LINES = B.egg ? { head: ['咚咚…', '里面好像动了一下', '蛋壳暖暖的'], pet: ['暖暖的…', '里面在动！', '快出来了吗？'], drop: ['蛋壳差点裂了！'], wake: ['咚…'] }
     : Object.assign({ head: ['啾！', '今晚打几局？'], pet: ['好舒服…', '主人最好了'], event: ['今晚有活动！'], drop: ['头好晕…'], wake: ['唔…再睡五分钟'] }, pet.lines || {});
-  const S = { walk: 0, held: false, sleep: false, act: null, t0: 0, dur: 0, pet: false, yaw: -0.35, blinkAt: 1, blinkT: -9, hidden: false };
+  const S = { walk: 0, depth: 0, held: false, sleep: false, act: null, t0: 0, dur: 0, pet: false, yaw: -0.35, blinkAt: 1, blinkT: -9, hidden: false };
   const clock = () => performance.now() / 1000;
   const play = (name, dur) => { S.act = name; S.t0 = clock(); S.dur = dur; };
 
@@ -74,7 +74,8 @@ function start() {
     if (e.origin !== location.origin || e.source !== parent || !e.data || typeof e.data.type !== 'string') return;
     const d = e.data;
     if (d.type === 'desk:state') {
-      S.walk = d.walk === -1 || d.walk === 1 ? d.walk : 0; S.held = !!d.held; S.sleep = !!d.sleep; S.pet = !!d.pet; S.hidden = !!d.hidden; kick();
+      const unit = v => typeof v === 'number' && isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0;
+      S.walk = unit(d.walk); S.depth = unit(d.depth); S.held = !!d.held; S.sleep = !!d.sleep; S.pet = !!d.pet; S.hidden = !!d.hidden; kick();
     } else if (d.type === 'desk:act' && ['hop', 'spin', 'flap', 'roll', 'dizzy', 'wake'].includes(d.act)) {
       play(d.act, { hop: 0.55, spin: 0.9, flap: 0.8, roll: 1.1, dizzy: 1.6, wake: 1.2 }[d.act]); kick();
     } else if (d.type === 'desk:say') {
@@ -92,9 +93,10 @@ function start() {
       if (now > S.blinkAt) { S.blinkT = now; S.blinkAt = now + 2.5 + Math.random() * 3; }
       const bt = (now - S.blinkT) / 0.16; if (bt >= 0 && bt < 1) eye = Math.min(eye, Math.abs(bt * 2 - 1));
     }
-    if (S.walk) { hop += Math.abs(Math.sin(now * 13)) * 0.08; flap += 0.2 + Math.abs(Math.sin(now * 13)) * 0.2; tailWag += Math.sin(now * 13) * 0.15; }
+    const moving = S.walk !== 0 || S.depth !== 0;
+    if (moving) { hop += Math.abs(Math.sin(now * 13)) * 0.08; flap += 0.2 + Math.abs(Math.sin(now * 13)) * 0.2; tailWag += Math.sin(now * 13) * 0.15; }
     if (S.held) { roll = Math.sin(now * 4) * 0.22; flap += 0.6 + Math.abs(Math.sin(now * 14)) * 0.6; eye = Math.min(eye, 0.35); jaw = 0.35; tailWag = Math.sin(now * 9) * 0.4; }
-    if (B.egg) { roll += Math.sin(now * (S.walk ? 13 : 2)) * (S.walk ? 0.12 : 0.03) + (S.pet ? Math.sin(now * 6) * 0.05 : 0); }
+    if (B.egg) { roll += Math.sin(now * (moving ? 13 : 2)) * (moving ? 0.12 : 0.03) + (S.pet ? Math.sin(now * 6) * 0.05 : 0); }
     if (S.pet) { eye = 0.12; headZ += Math.sin(now * 3) * 0.16 + 0.14; flap += 0.12 + Math.sin(now * 16) * 0.08; }
     if (S.act) {
       const p = (now - S.t0) / S.dur;
@@ -108,9 +110,10 @@ function start() {
         case 'wake': headX += 0.12 * (1 - p); eye = Math.min(eye, 0.4); headZ += Math.sin(p * Math.PI) * 0.15; break;
       }
     }
-    /* face the way it walks, otherwise a three-quarter turn toward the viewer */
-    const target = B.egg ? 0 : S.walk ? S.walk * 1.15 : -0.35;
-    S.yaw = angLerp(S.yaw, target, Math.min(1, dt * (S.walk ? 9 : 4)));
+    /* face the way it walks: sideways across the screen, toward the viewer walking down it, its back walking up it;
+       standing, a three-quarter turn toward the viewer */
+    const target = B.egg ? 0 : moving ? Math.atan2(S.walk, S.depth + 0.3) : -0.35;
+    S.yaw = angLerp(S.yaw, target, Math.min(1, dt * (moving ? 9 : 4)));
     const lift = B.lift ? B.lift + Math.sin(now * 1.6) * 0.07 : 0;
     root.position.set(0, lift, 0); root.rotation.y = S.yaw + yawFx;
     const c = B.centerY || 0.62;
@@ -136,7 +139,7 @@ function start() {
   let raf = 0, last = clock(), drawn = 0;
   function frame() {
     raf = 0; if (document.hidden || S.hidden) return;
-    const now = clock(), busy = S.walk || S.act || S.held || S.pet, gap = busy ? 1 / 30 : S.sleep ? 1 / 12 : 1 / 20;
+    const now = clock(), busy = S.walk || S.depth || S.act || S.held || S.pet, gap = busy ? 1 / 30 : S.sleep ? 1 / 12 : 1 / 20;
     if (now - drawn >= gap - 0.004) { update(now, Math.min(0.05, now - last)); last = now; drawn = now; renderer.render(scene, camera); }
     raf = requestAnimationFrame(frame);
   }
