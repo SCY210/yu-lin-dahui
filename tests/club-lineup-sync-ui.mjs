@@ -6,6 +6,7 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import React,{act} from 'react';
 import {create} from 'react-test-renderer';
+import {createHash} from 'node:crypto';
 mkdirSync('.test-output',{recursive:true});
 const fixture=globalThis.__clubLineupUi={route:{page:'events',eventId:'event',tab:'rounds'},navigation:{rankingSelection:null,navigate(){},reset(){}},ctx:null,reads:[],posts:[],toasts:[],postStatus:200,queuedReads:[]};
 const themeHooks=(readFileSync('app/club-app.tsx','utf8').match(/import\s*\{([^}]+)\}\s*from\s*['"]\.\/visual-theme['"]/)?.[1]??'useVisualTheme').split(',').map(name=>name.trim()).filter(name=>/^\w+$/.test(name));
@@ -37,6 +38,14 @@ const timers=new Map(),delays=[],listeners=new Map();let sequence=0,ui;
 const state=(revision,a=['p0','p1'],b=['p2','p3'])=>({revision,period:'2026-10',rankingYear:2026,settings:{name:'Fixture',rules:{}},accountNotice:{required:false,receipts:[]},me:{id:'admin-b',playerId:'p0',role:'admin'},players:[],events:[{id:'event',status:'open',livePlay:{enabled:true},title:'Fixture',start:Date.now()-3600000,end:Date.now()+3600000}],rounds:[{id:'round',eventId:'event',status:'playing'}],matches:[{id:'match',eventId:'event',roundId:'round',a,b,status:'playing',start:1,games:[],scoreA:null,scoreB:null}],bookings:[],registrations:[],attendance:[],costs:[],seasons:[],quarterlyLeaderboard:[],annualLeaderboard:[],challenges:[],tagVotes:[],awardVotes:[],photos:[],settlements:[],audits:[],accounts:[],drafts:[],deletedEvents:[],leaderboard:[],social:{stats:[],funny:[],personality:[],annual:[],arenas:{},courtBoards:{},matchLevels:{}},rotationPlans:{},achievements:{}});
 fixture.server=state(10);
 const response=value=>new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json',ETag:'"r'+value.revision+'"'}});
+// A minimal delta server (lib/contracts/club-parts.ts): one piece per top-level key, left out when its token is held.
+// `fixture.omit` names a part it leaves out although the client does not hold it, as a faulty server would.
+const partHash=(key,value)=>createHash('sha256').update(key+'\u0000'+JSON.stringify(value)).digest('base64url').slice(0,16);
+const partsResponse=(value,header)=>{
+ const tokens=new Set(header.slice(2).match(/.{5}/g)??[]),body={},$parts={};
+ for(const [key,item] of Object.entries(value)){const hash=key===fixture.omit?'Z'.repeat(16):partHash(key,item);$parts[key]=hash;if(!tokens.has(hash.slice(0,5))&&key!==fixture.omit)body[key]=item}
+ return new Response(JSON.stringify({...body,$parts}),{headers:{'Content-Type':'application/json',ETag:'"r'+value.revision+'"'}});
+};
 fixture.fetch=async(url,options={})=>{
  if(options.method==='POST'){
   const body=JSON.parse(options.body);fixture.posts.push(body);
@@ -45,7 +54,7 @@ fixture.fetch=async(url,options={})=>{
   return response({ok:true,revision:fixture.server.revision});
  }
  fixture.reads.push({url,headers:options.headers});
- const next=fixture.queuedReads.shift();return next instanceof Promise?await next:response(next??fixture.server);
+ const next=fixture.queuedReads.shift(),parts=fixture.parts&&options.headers?.['X-Club-Parts'];return next instanceof Promise?await next:parts?partsResponse(next??fixture.server,parts):response(next??fixture.server);
 };
 Object.defineProperty(globalThis,'window',{configurable:true,value:{addEventListener(){},removeEventListener(){}}});
 Object.defineProperty(globalThis,'document',{configurable:true,value:{hidden:false,addEventListener:(key,f)=>listeners.set(key,f),removeEventListener:key=>listeners.delete(key)}});
@@ -89,5 +98,21 @@ try{
  assert.ok(!fixture.reads.at(-1).url.includes('activity='));assert.equal(fixture.reads.at(-1).headers?.['If-None-Match'],undefined);
  await act(async()=>{finishFull(response(state(18)));await settle()});
  assert.equal(ui.root.findAllByProps({'data-lineup':true}).length,0);
- console.log('PASS club lineup UI: remote-admin editor invalidation, write races, scope switch gates, full-view recovery, stale closure/response rejection and fast polling');
+ // Delta reads: the first read of a scope holds nothing, later reads send what they hold and complete the answer into
+ // a new object equal to the full response; an answer that cannot be completed is read again in full without the header.
+ assert.ok(fixture.reads.every(r=>/^1:/.test(r.headers?.['X-Club-Parts'])),'every read so far offered parts');
+ fixture.parts=true;fixture.server=state(19);fixture.route={page:'events',eventId:'event',tab:'rounds'};
+ await act(async()=>{ui.update(React.createElement(App));await settle()});
+ assert.equal(fixture.reads.at(-1).headers['X-Club-Parts'],'1:','a new scope holds nothing yet');assert.equal(displayed().revision,19);
+ const plainCopy=value=>JSON.parse(JSON.stringify(value));
+ assert.deepEqual(plainCopy(fixture.ctx.data),plainCopy(fixture.server));assert.ok(!('$parts' in fixture.ctx.data));
+ const before=fixture.ctx.data;fixture.server=state(20,['p7','p1']);await refresh();
+ assert.match(fixture.reads.at(-1).headers['X-Club-Parts'],/^1:([A-Za-z0-9_-]{5})+$/,'the parts held are offered');
+ assert.deepEqual(displayed(),{revision:20,a:['p7','p1'],b:['p2','p3']});assert.deepEqual(plainCopy(fixture.ctx.data),plainCopy(fixture.server));
+ assert.notEqual(fixture.ctx.data,before,'a new object');assert.equal(fixture.ctx.data.players,before.players,'unchanged parts keep the object held');
+ const reads=fixture.reads.length;fixture.omit='matches';fixture.server=state(21,['p8','p1']);await refresh();
+ assert.equal(fixture.reads.length,reads+2,'an answer that cannot be completed is read again');
+ assert.deepEqual(fixture.reads.at(-1).headers,{},'in full, without the parts header or a validator');assert.deepEqual(displayed(),{revision:21,a:['p8','p1'],b:['p2','p3']});
+ fixture.omit=undefined;await refresh();assert.equal(fixture.reads.at(-1).headers['X-Club-Parts'],'1:','a full answer carries no parts to offer');
+ console.log('PASS club lineup UI: remote-admin editor invalidation, write races, scope switch gates, full-view recovery, stale closure/response rejection, fast polling and delta reads');
 }finally{if(ui)await act(()=>ui.unmount());for(const [key,value]of Object.entries(prior)){if(value)Object.defineProperty(globalThis,key,value);else delete globalThis[key]}delete globalThis.__clubLineupUi}

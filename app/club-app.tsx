@@ -57,6 +57,7 @@ import {createClubRefresh,syncFailureVisible} from '../lib/client/club-refresh';
 import {requestedActivity,scopePending,validResponseScope,clubRefreshVersion} from '../lib/client/club-scope';
 import {fastLineupRefresh,liveLineupFormChanged,readBelowRevision} from '../lib/client/lineup-sync';
 import {fetchReadWithRetry,fetchWithWakeRetry} from '../lib/client/wake-recovery';
+import {clubPartsHeader,clubPartsRequest,mergeClubParts,type HeldClubParts} from '../lib/client/club-parts';
 import {listenForSessionChanges,notifySessionChange} from '../lib/client/session-sync';
 import {flushSync} from 'react-dom';
 import {lazy,useEffect,useLayoutEffect,useState,useCallback,useRef} from 'react';
@@ -142,6 +143,8 @@ export default function ClubApp(){
  const refreshSequence=useRef(0),dataSnapshot=useRef<any>(null),actionInFlight=useRef(false),sessionInvalidated=useRef(false),pageActive=useRef(false);dataSnapshot.current=sessionInvalidated.current?null:data;
  useEffect(()=>{pageActive.current=true;return()=>{pageActive.current=false}},[]);
  const readValidator=useRef<{etag:string;period:string;year:number;scope:string}|null>(null);
+ // The part shapes and hashes (lib/client/club-parts.ts) of the very view held, with its month, year and scope.
+ const heldParts=useRef<HeldClubParts&{period:string;year:number;scope:string}|null>(null);
  const readKey=JSON.stringify([activityScope,period,year]),currentReadKey=useRef(readKey);currentReadKey.current=readKey;
  useLayoutEffect(()=>{refreshSequence.current++;readValidator.current=null},[activityScope,period,year]);
  const minimumReadRevision=useRef(0),lineupFormSnapshot=useRef<Form|null>(null);
@@ -151,21 +154,28 @@ export default function ClubApp(){
   if(sessionInvalidated.current||readKey!==currentReadKey.current)return;
   const request=++refreshSequence.current,snapshot=dataSnapshot.current,requestScope=options?.full?'':activityScope;
   const validator=readValidator.current?.period===period&&readValidator.current.year===year&&readValidator.current.scope===requestScope&&snapshot?.me?readValidator.current:null;
+  const kept=heldParts.current,held=kept&&kept.data===snapshot&&kept.period===period&&kept.year===year&&kept.scope===requestScope&&snapshot?.me?kept:null;
   try{
-   const r=await fetchReadWithRetry('/api/club?month='+period+'&year='+year+(requestScope?'&activity='+encodeURIComponent(requestScope):''),{cache:'no-store',headers:validator?{'If-None-Match':validator.etag}:{}});
+   // Ask only for the parts that changed; when the answer cannot be completed exactly from the view held, read once more
+   // in full without the header.
+   for(let parts=true;;parts=false){
+   const r=await fetchReadWithRetry('/api/club?month='+period+'&year='+year+(requestScope?'&activity='+encodeURIComponent(requestScope):''),{cache:'no-store',headers:parts?{...(validator?{'If-None-Match':validator.etag}:{}),[clubPartsHeader]:clubPartsRequest(held)}:{}});
    if(sessionInvalidated.current||readKey!==currentReadKey.current)return;
    if(request===refreshSequence.current&&[401,403].includes(r.status)){
-    readValidator.current=null;minimumReadRevision.current=0;dataSnapshot.current=null;setData(null);setForm(null);setDanger(null);setPreview(null);setBinding(false);setChangingPassword(false);setChangingUsername(false);
+    readValidator.current=null;heldParts.current=null;minimumReadRevision.current=0;dataSnapshot.current=null;setData(null);setForm(null);setDanger(null);setPreview(null);setBinding(false);setChangingPassword(false);setChangingUsername(false);
    }
    if(r.status===304){
-    if(!validator||!snapshot)throw new Error('资料缓存已更新，请重新加载');
+    if(!parts||!validator||!snapshot)throw new Error('资料缓存已更新，请重新加载');
     if(request===refreshSequence.current){failedRefreshes.current=0;lastSynced.current=Date.now();setError('')}
     return snapshot;
    }
-   const d:any=await r.json().catch(()=>{throw new Error('服务暂时无法响应，请稍后重试')});
+   const body:unknown=await r.json().catch(()=>{throw new Error('服务暂时无法响应，请稍后重试')});
    if(sessionInvalidated.current||readKey!==currentReadKey.current)return;
-   if(!r.ok)throw new Error(d.error||'暂时无法同步数据');
-   if(!isClubResponse(d))throw new Error('服务返回的资料暂不可用，请稍后重试');
+   if(!r.ok)throw new Error((body as {error?:string}|null)?.error||'暂时无法同步数据');
+   const merged=mergeClubParts(body,parts?held:null),d:typeof dataSnapshot.current=merged?.data;
+   // A part left out that this view does not hold, or parts completed for another account or scope.
+   if(parts&&(!merged||held&&merged.shapes&&(d?.me?.id!==snapshot.me.id||(d?.activityScope??'')!==(snapshot.activityScope??''))))continue;
+   if(!merged||!isClubResponse(d))throw new Error('服务返回的资料暂不可用，请稍后重试');
    if(!validResponseScope(d,requestScope))throw new Error('活动资料已切换，请重新加载');
    if(request===refreshSequence.current){
     if(readBelowRevision(d,minimumReadRevision.current)){readValidator.current=null;setError('资料仍在同步，请稍候');return dataSnapshot.current}
@@ -178,9 +188,11 @@ export default function ClubApp(){
     if(dataSnapshot.current?.me?.id&&dataSnapshot.current.me.id!==d.me?.id){setForm(null);setDanger(null);setPreview(null);setBinding(false);setChangingPassword(false);setChangingUsername(false)}
     if(dataSnapshot.current?.me?.id&&d.me?.id&&dataSnapshot.current.me.id===d.me.id){const old=dataSnapshot.current.achievements?.[d.me.playerId],next=d.achievements?.[d.me.playerId];if(old&&next){const fresh=achievementCatalog.filter(a=>typeof old.progress[a.id]?.level==='number'&&next.progress[a.id]?.level>old.progress[a.id].level);if(fresh.length)toast.success('仙箓晋品：'+fresh.map(a=>a.name+' · '+(achievementRanks[next.progress[a.id].level-1]?.name??'Lv.'+next.progress[a.id].level)).join('、'))}}
     const etag=r.headers.get('ETag');readValidator.current=etag&&d.me?{etag,period,year,scope:requestScope}:null;
+    heldParts.current=merged.shapes&&d.me?{data:d,shapes:merged.shapes,period,year,scope:requestScope}:null;
     dataSnapshot.current=d;setData(d);failedRefreshes.current=0;lastSynced.current=Date.now();setError('');
    }
    return d;
+   }
   }catch(e){if(request===refreshSequence.current){
    readValidator.current=null;failedRefreshes.current++;
    // A single slow poll stays quiet; the banner appears when the trouble persists, with nothing to show yet, or on a manual refresh.
@@ -192,7 +204,7 @@ export default function ClubApp(){
  useEffect(()=>{if(page==='simulation')return;const poll=createClubRefresh({refresh,available:()=>!document.hidden&&navigator.onLine,schedule:(callback,delay)=>setTimeout(callback,delay),cancel:timer=>clearTimeout(timer as ReturnType<typeof setTimeout>)},{base:liveRefreshing?3000:15000,maximum:liveRefreshing?3000:(page==='home'||activityScope?15000:60000),version:clubRefreshVersion});const wake=()=>poll.wake(),wakeSoon=()=>poll.wakeSoon(),immediate=['offline','yulin:push-changed'],spread=['online','focus','pageshow'];document.addEventListener('visibilitychange',wakeSoon);for(const name of immediate)window.addEventListener(name,wake);for(const name of spread)window.addEventListener(name,wakeSoon);return()=>{poll.stop();document.removeEventListener('visibilitychange',wakeSoon);for(const name of immediate)window.removeEventListener(name,wake);for(const name of spread)window.removeEventListener(name,wakeSoon)}},[refresh,liveRefreshing,page,activityScope]);
  useEffect(()=>{
   const invalidate=()=>{
-   if(sessionInvalidated.current)return;sessionInvalidated.current=true;readValidator.current=null;refreshSequence.current++;dataSnapshot.current=null;
+   if(sessionInvalidated.current)return;sessionInvalidated.current=true;readValidator.current=null;heldParts.current=null;refreshSequence.current++;dataSnapshot.current=null;
    flushSync(()=>{setData(null);setForm(null);setDanger(null);setPreview(null);setBinding(false);setChangingPassword(false);setChangingUsername(false);setBusy(false);setError('');setLoading(true)});
    location.replace('/');
   };

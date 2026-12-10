@@ -13,6 +13,7 @@ import { projectClubState } from '../../../lib/club-view';
 import { getAppUser } from '../../../lib/auth';
 import { save, committed, raw, clubReadVersion } from '../../../lib/store';
 import { createClubReadCache, clubViewValidUntil } from '../../../lib/club-read-cache';
+import { clubPartsHeader, clubReadBody } from '../../../lib/club-parts';
 import { apply, digest } from '../../../lib/domain/commands';
 import { month, fail } from '../../../lib/domain/types';
 import { leaderboard, replayRating } from '../../../lib/domain/ranking';
@@ -92,7 +93,8 @@ export async function GET(req: Request) {
         const scopedActivity=activityId&&s.events.some(e=>e.id===activityId&&e.deletedAt===undefined&&(a.role==='admin'||e.status!=='draft'||e.creatorId===a.id))?activityId:undefined;
         const token = readCache.remember({ noticeScope, revision: s.revision, settings: s.settings, account: a, profileRestrictions:s.profileRestrictions }, identity, period, year, clubViewValidUntil(s, a, now), now);
         const data: ClubData = { ...projectClubState(s, a, period, year, now, { revision: s.revision, consumeState:true, activityId:scopedActivity }), accountNotice, loginAccounts: a.role === 'admin' ? credentials : canManageMembers(a) ? credentials.filter(c => c.accountId === a.id || s.accounts.some(x => x.id === c.accountId && canManageAccount(s, a, x))) : [], auth: { method: user.method, username: ownUsername, passwordEnabled: !!ownCredential, isOwner: owner, canChangeUsername: canChangeOwnUsername(owner, ownCredential), usernameChangedAt: ownCredential?.usernameChangedAt ?? null } };
-        return Response.json(data, { headers: { 'Cache-Control': 'no-store', ...(token ? { 'ETag': token } : {}) } });
+        // Serialized part by part: shared parts reuse their JSON. With X-Club-Parts only the parts the client lacks are sent (lib/club-parts.ts).
+        return new Response(clubReadBody(data, req.headers.get(clubPartsHeader)), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...(token ? { 'ETag': token } : {}) } });
     }
     catch (e) {
         return error(e);

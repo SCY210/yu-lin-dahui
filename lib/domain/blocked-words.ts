@@ -31,6 +31,11 @@ const structuralKeys=new Set(['auth','loginAccounts','accounts','me','blockedWor
 /** Presentation only: keep identity, credentials, navigation links and historical facts intact. */
 export function maskClubContent<T>(value:T,words:readonly string[]=[]):T{
  if(!words.length)return value;
+ return clubContentMasker(words)(value,'') as T;
+}
+/** The walk of maskClubContent: `mask(value,key)` masks a value found under `key`, so masking each top-level entry of an
+ * object under its own key gives exactly maskClubContent of the whole object. */
+export function clubContentMasker(words:readonly string[]){
  const mask=blockedWordMasker(words);
  const walk=(node:unknown,key=''):unknown=>{
   if(structuralKeys.has(key))return node;
@@ -39,7 +44,7 @@ export function maskClubContent<T>(value:T,words:readonly string[]=[]):T{
   if(node&&typeof node==='object')return Object.fromEntries(Object.entries(node).map(([key,item])=>[key,walk(item,key)]));
   return node;
  };
- return walk(value) as T;
+ return walk;
 }
 
 /** Editing a masked but unchanged field must not overwrite its original or alter court identity. */

@@ -4,7 +4,7 @@ import {profileEditMode} from './domain/profile-permissions';
 import {canRecoverEvent,privateEventState} from './domain/event-privacy';
 import {eventStatusAt} from './domain/event-lifecycle';
 import {pointGrants} from './domain/point-grants';
-import {maskClubContent} from './domain/blocked-words';
+import {clubContentMasker} from './domain/blocked-words';
 import {canDeletePhoto} from './domain/photo-deletion';
 import {achievementSnapshot} from './domain/achievements';
 import {clubOwnerId,clubOwnerPlayerId,isClubOwner} from './domain/ownership';
@@ -28,7 +28,7 @@ import {rankingQuarter} from './ranking-quarter';
 import {calculateSettlementPreview} from './domain/money';
 import {markIgnoredUpdate} from './domain/settlement-state';
 import {socialHistoryParts,socialSnapshot} from './domain/social';
-import {sharedClubValue,sharedStateValue,sharedViewValidUntil,sharedRealmLedger} from './club-view-shared';
+import {deepFreeze,isSharedValue,sharedClubValue,sharedStateValue,sharedViewValidUntil,sharedRealmLedger} from './club-view-shared';
 import {rotationPlan} from './domain/play';
 import {bountyHonors,bountyOutcome,bountySettings,bountyOffer,bountyUpsetGap} from './domain/bounties';
 import {hornBroadcasts} from './domain/horn';
@@ -61,6 +61,20 @@ function prepareView(s:State,now:number){
  enableDefaultAttendance(s,now);const actualAttendance=s.attendance;applyDefaultAttendance(s);
  const aliased=applyAliases(s,now);
  return {state:s,actualAttendance,aliased};
+}
+/** Masked copies of shared parts, by top-level key and word list. */
+const maskedParts=new WeakMap<object,Map<string,unknown>>();
+/** maskClubContent of a whole view, entry by entry (clubContentMasker gives the same result). Masking is deterministic,
+ * so a part shared between requests is masked once into a shared, deep-frozen copy rather than copied per request. */
+function maskView<T extends object>(view:T,words:readonly string[]):T{
+ if(!words.length)return view;
+ const mask=clubContentMasker(words),list=JSON.stringify(words);
+ return Object.fromEntries(Object.entries(view).map(([key,value])=>{
+  if(!isSharedValue(value))return [key,mask(value,key)];
+  let copies=maskedParts.get(value);if(!copies)maskedParts.set(value,copies=new Map());
+  const id=key+'|'+list;if(!copies.has(id))copies.set(id,deepFreeze(mask(value,key)));
+  return [key,copies.get(id)];
+ })) as T;
 }
 /** `shared.revision`: the stored revision this state was loaded at. Only the read route passes it, so history-only
  * results can be reused across members' requests (lib/club-view-shared.ts); without it everything is computed.
@@ -129,16 +143,29 @@ function projectView(s:State,a:Account,period:string,year:number,now:number,shar
  // Members never see a realm during placement: rows and stats carry only the settled count and 修为 then.
  const realmView=(realm:RealmSnapshot)=>realm.placement?null:realm.realm;
  const board=<T extends {rating:number;realm:string;realmScore:RealmSnapshot}>(rows:T[])=>rows.map(r=>({...r,rating:admin?r.rating:null,realm:realmView(r.realmScore),realmScore:visibleRealm(r.realmScore)}));
- const fullSocial=socialSnapshot(s,period,year,now,history,ledger.snapshot,socialParts);
- const permanent=new Set(history.players.filter(p=>!guests.has(p.id)).map(p=>p.id));
- const social={...fullSocial,funny:fullSocial.funny.filter(st=>permanent.has(st.playerId)),personality:fullSocial.personality.filter(st=>permanent.has(st.playerId)),annual:fullSocial.annual.filter(st=>permanent.has(st.playerId)),stats:fullSocial.stats.filter(st=>permanent.has(st.playerId)).map(st=>({...st,tier:realmView(st.realmScore),realmScore:visibleRealm(st.realmScore)}))};
- const computeDrafts=()=>s.events.filter(e=>admin||e.creatorId===a.id).map(e=>markIgnoredUpdate(calculateSettlementPreview({...s,attendance:actualAttendance},e,now),e,s.settlements));
  // What the workspace holds is fixed by the drafts this viewer may see and the activity scope, so every viewer with
  // the same visibility shares these per-activity results (fee previews: administrators only, members see their own).
  const scope=visibility+'|'+(activityId??'');
- const drafts=admin?sharedStateValue(base,'drafts|'+scope,now,computeDrafts)??computeDrafts():computeDrafts();
+ // A part of the response that only the workspace decides, kept once per shared state and window. Kept parts are the
+ // same objects for every request, so the read route serializes and hashes each of them once (lib/club-parts.ts).
+ const workspacePart=<T,>(key:string,compute:()=>T):T=>sharedStateValue(base,key+'|'+scope,now,compute)??compute();
+ const social=workspacePart('social|'+period+'|'+year,()=>{
+  const fullSocial=socialSnapshot(s,period,year,now,history,ledger.snapshot,socialParts);
+  const permanent=new Set(history.players.filter(p=>!guests.has(p.id)).map(p=>p.id));
+  return {...fullSocial,funny:fullSocial.funny.filter(st=>permanent.has(st.playerId)),personality:fullSocial.personality.filter(st=>permanent.has(st.playerId)),annual:fullSocial.annual.filter(st=>permanent.has(st.playerId)),stats:fullSocial.stats.filter(st=>permanent.has(st.playerId)).map(st=>({...st,tier:realmView(st.realmScore),realmScore:visibleRealm(st.realmScore)}))};
+ });
+ // The boards differ only in what administrators see (修为 values).
+ const computeBoards=()=>({leaderboard:board(monthly),quarterlyLeaderboard:board(quarterly),annualLeaderboard:board(annual),singlesQuarterlyLeaderboard:board(singlesQuarterly),singlesAnnualLeaderboard:board(singlesAnnual)});
+ const boards=sharedStateValue(base,'boards|'+admin+'|'+(activityId??'')+'|'+period+'|'+year,now,computeBoards)??computeBoards();
+ // Signup rows are the same for every viewer of a workspace, except signup acknowledgements: each viewer sees them
+ // filtered (visibleActivityAcknowledgements), so only the rows that have some are rebuilt for each request.
+ const registrationView=({cancelledAt:_at,cancelledBy:_by,cancelledAs:_as,cancelReason:_reason,noticeAcknowledgements:_notice,...r}:State['registrations'][number],viewer:Account|null)=>{const notice=viewer?visibleActivityAcknowledgements(history,viewer,{...r,noticeAcknowledgements:_notice}):undefined,cancellation=cancellationView(history,{...r,cancelledAt:_at,cancelledBy:_by,cancelledAs:_as,cancelReason:_reason});return {...r,...(notice?.length?{noticeAcknowledgements:notice}:{}),...(cancellation?{cancellation}:{})}};
+ const signups=workspacePart('registrations',()=>s.registrations.map(r=>registrationView(r,null)));
+ const registrations=s.registrations.some(r=>r.noticeAcknowledgements?.length)?s.registrations.map((r,i)=>r.noticeAcknowledgements?.length?registrationView(r,a):signups[i]):signups;
+ const computeDrafts=()=>s.events.filter(e=>admin||e.creatorId===a.id).map(e=>markIgnoredUpdate(calculateSettlementPreview({...s,attendance:actualAttendance},e,now),e,s.settlements));
+ const drafts=admin?workspacePart('drafts',computeDrafts):computeDrafts();
  const computePlans=()=>Object.fromEntries(s.events.map(e=>[e.id,rotationPlan(s,e,now)]));
- return maskClubContent({
+ return maskView({
   ...(activityId?{activityScope:activityId}:{}),
   revision:s.revision,settings:{name:s.settings.name,rules:s.settings.rules,bounty:bountySettings(s),feePayees:(s.settings.feePayees??[]).map(({id,name,phone,createdBy,playerId})=>({id,name,phone,mine:createdBy===a.id,...(playerId?{playerId}:{}),...(playerId&&(playerId===ownerPlayerId||s.accounts.some(x=>x.playerId===playerId&&x.role==='admin'))?{leader:true}:{})})),...(admin?{blockedWords:s.settings.blockedWords??[]}:{}),...(pairingOddsView(history,a,now)?{pairingOdds:pairingOddsView(history,a,now)}:{}),...(apartPairsView(s,a)?{apartPairs:apartPairsView(s,a)}:{})},me:{...a,giftNotices:[...giftNotices(history,a,now),...giftPackNotices(history,a,now)].sort((x,y)=>x.at-y.at||x.id.localeCompare(y.id)),bonusNotices:bonusNotices(history,a,now),isOwner:isClubOwner(s,a)},permissions:{canManageRoles:admin&&isClubOwner(s,a),canManageBlockedWords:admin,canUseSimulation:canUseSimulation(a)},
   // Completed bounties are announced to the whole club for a day (the top banner, app/bounty-honor-banner.tsx).
@@ -155,22 +182,22 @@ function projectView(s:State,a:Account,period:string,year:number,now:number,shar
    // Bounty answers are private: each member sees their own (with its result once settled); administrators see all.
    // Who had an offer reissued is private like the answers: their own, or all for administrators.
    ...(e.bountyReissued?{bountyReissued:(list=>list.length?list:undefined)(e.bountyReissued.filter(r=>admin||r.playerId===a.playerId))}:{}),
-   ...(e.bounties?{bounties:e.bounties.filter(b=>admin||b.playerId===a.playerId).map(b=>({...b,outcome:bountyOutcome(s,e,b,now,id=>ledger.byPlayer.get(id)??[])}))}:{}),...(e.pointsChoice?{pointsChoice:{...e.pointsChoice,votes:e.pointsChoice.votes.map(v=>({...v,voterId:v.voterId===a.id?a.id:''}))}}:{}),...(e.shuttlePlan?{shuttlePlan:{...e.shuttlePlan,votes:e.shuttlePlan.votes.map(v=>({...v,voterId:v.voterId===a.id?a.id:''}))}}:{})})),deletedEvents,mergedEventTargets,bookings:s.bookings.map(b=>{const e=s.events.find(e=>e.id===b.eventId);return {...b,mapUrl:googleMapsUrl(b.venue??e?.venue??'',b.address??e?.address??'')}}),registrations:s.registrations.map(({cancelledAt:_at,cancelledBy:_by,cancelledAs:_as,cancelReason:_reason,noticeAcknowledgements:_notice,...r})=>{const notice=visibleActivityAcknowledgements(history,a,{...r,noticeAcknowledgements:_notice}),cancellation=cancellationView(history,{...r,cancelledAt:_at,cancelledBy:_by,cancelledAs:_as,cancelReason:_reason});return {...r,...(notice?.length?{noticeAcknowledgements:notice}:{}),...(cancellation?{cancellation}:{})}}),attendance:s.attendance,rounds:s.rounds,matches:s.matches.map(m=>withScorer(s,m)),costs:s.costs,seasons:s.seasons,
+   ...(e.bounties?{bounties:e.bounties.filter(b=>admin||b.playerId===a.playerId).map(b=>({...b,outcome:bountyOutcome(s,e,b,now,id=>ledger.byPlayer.get(id)??[])}))}:{}),...(e.pointsChoice?{pointsChoice:{...e.pointsChoice,votes:e.pointsChoice.votes.map(v=>({...v,voterId:v.voterId===a.id?a.id:''}))}}:{}),...(e.shuttlePlan?{shuttlePlan:{...e.shuttlePlan,votes:e.shuttlePlan.votes.map(v=>({...v,voterId:v.voterId===a.id?a.id:''}))}}:{})})),deletedEvents,mergedEventTargets,bookings:workspacePart('bookings',()=>s.bookings.map(b=>{const e=s.events.find(e=>e.id===b.eventId);return {...b,mapUrl:googleMapsUrl(b.venue??e?.venue??'',b.address??e?.address??'')}})),registrations,attendance:workspacePart('attendance',()=>s.attendance.slice()),rounds:workspacePart('rounds',()=>s.rounds.slice()),matches:workspacePart('matches',()=>s.matches.map(m=>withScorer(s,m))),costs:workspacePart('costs',()=>s.costs.slice()),seasons:s.seasons,
   // Compatibility for tabs opened before deployment; no monthly board is shown.
-  leaderboard:board(monthly),quarterlyLeaderboard:board(quarterly),rankingQuarter:quarter,annualLeaderboard:board(annual),rankingYear:year,period,
-  singlesQuarterlyLeaderboard:board(singlesQuarterly),singlesAnnualLeaderboard:board(singlesAnnual),
+  leaderboard:boards.leaderboard,quarterlyLeaderboard:boards.quarterlyLeaderboard,rankingQuarter:quarter,annualLeaderboard:boards.annualLeaderboard,rankingYear:year,period,
+  singlesQuarterlyLeaderboard:boards.singlesQuarterlyLeaderboard,singlesAnnualLeaderboard:boards.singlesAnnualLeaderboard,
   social,
   pointGrants:!activityId&&isClubOwner(s,a)?pointGrants(s):[],
   treasureShop:{...treasureShopView(s,a),talismans:talismanShopView(history,a,charms,now),pets:{...petView(history,a,ledger.byPlayer.get(a.playerId),now),battle:petBattleView(history,a,ledger,now)}},
   bonds:bondView(history,a,undefined,bonds),
-  matchBondTiers:matchBondView({...history,matches:s.matches.filter(m=>workspaceIds.has(m.eventId))},bonds),
-  achievements:activityId?Object.fromEntries(Object.entries(achievements).filter(([id])=>id===a.playerId)):achievements,
+  matchBondTiers:workspacePart('matchBondTiers',()=>matchBondView({...history,matches:s.matches.filter(m=>workspaceIds.has(m.eventId))},bonds)),
+  achievements:activityId?Object.fromEntries(Object.entries(achievements).filter(([id])=>id===a.playerId)):workspacePart('achievements',()=>achievements),
   challenges:s.challenges.filter(c=>matchIds.has(c.sourceMatchId)&&(!c.matchId||matchIds.has(c.matchId))),
   tagVotes:[] as State['tagVotes'],awardVotes:s.awardVotes.filter(v=>v.category==='mvp').map((v,i)=>{const event=s.events.find(e=>e.id===v.eventId),voter=event&&(a.role==='admin'||isClubOwner(s,a))?s.accounts.find(x=>x.id===v.voterId):undefined;return {...v,id:v.voterId===a.id?v.id:'award:'+v.eventId+':mvp:'+i,voterId:v.voterId===a.id?a.id:'',...(voter?{voterPlayerId:voter.playerId}:{})}}),
   photos:s.photos.filter(p=>(p.kind==='avatar'||p.kind==='racket')||workspaceIds.has(p.eventId??'')).map(({key,...p})=>({...p,canDelete:canDeletePhoto(s,a,{key,...p})})),
-  rotationPlans:sharedStateValue(base,'rotation|'+scope,now,computePlans)??computePlans(),settlements:s.settlements.map(x=>({...x,bills:x.bills,detail:x.detail})),
+  rotationPlans:sharedStateValue(base,'rotation|'+scope,now,computePlans)??computePlans(),settlements:workspacePart('settlements',()=>s.settlements.map(x=>({...x,bills:x.bills,detail:x.detail}))),
   // Only what paid status needs: who, for which activity, how much.
-  payments:s.payments.map(({eventId,playerId,cents,to})=>({eventId,playerId,cents,...(to?{to}:{})})),
+  payments:workspacePart('payments',()=>s.payments.map(({eventId,playerId,cents,to})=>({eventId,playerId,cents,...(to?{to}:{})}))),
   audits:admin&&!activityId?privateEventState(history,a).audits.slice(-50):[],accounts:canManageMembers(a)?s.accounts.map(account=>({...account,...(admin?{}:{email:''}),isOwner:account.id===ownerId,canEditProfileName:profileEditMode(s,account.playerId,a)==='full',canModify:admin?account.id!==ownerId||isClubOwner(s,a):canManageAccount(s,a,account)})):[],drafts,ratingHistory,
  },s.settings.blockedWords??[]);
 }

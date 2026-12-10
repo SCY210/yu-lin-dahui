@@ -85,6 +85,11 @@ export function deepFreeze<T>(value:T):T{
  for(const key of Object.keys(value))deepFreeze((value as Record<string,unknown>)[key]);
  return Object.freeze(value);
 }
+/** A value deepFreeze handled: a frozen object, or a list marked or frozen by it, whose content never changes. Only deepFreeze
+ * freezes or marks values in this code, so it is safe to cache what is derived from such a value by its identity. */
+export function isSharedValue(value:unknown):value is object{
+ return value!==null&&typeof value==='object'&&(Array.isArray(value)?isSharedRows(value):Object.isFrozen(value));
+}
 /** States shared between requests (lib/club-maintenance.ts): the clock window in which they stay exact, and values derived
  * from them alone. Weakly held, so they go when the state is evicted. */
 const sharedStates=new WeakMap<object,{from:number;until:number;derived:Map<string,unknown>}>();
