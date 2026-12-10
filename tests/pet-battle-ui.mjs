@@ -26,7 +26,10 @@ const data=(b,items=[pet()],balance=500)=>({treasureShop:{balance,pets:{items,ba
 let renderer;const forms=[],runs=[];
 const open=(title,action,values,fields,convert,description)=>forms.push({title,action,values,fields,convert,description});
 const run=async(action,payload)=>{runs.push([action,payload])};
-async function mount(el){if(renderer)await act(()=>renderer.unmount());await act(()=>{renderer=create(el)})}
+// 斗法 is folded until its header is tapped (or there is news); mount opens it unless told not to.
+const toggle=()=>renderer.root.findAll(n=>n.type==='button'&&n.props.className==='pb-toggle')[0];
+async function mount(el,unfold=true){if(renderer)await act(()=>renderer.unmount());await act(()=>{renderer=create(el)});
+ if(unfold&&toggle()&&toggle().props['aria-expanded']===false)await act(()=>toggle().props.onClick())}
 const buttons=()=>renderer.root.findAllByType('button');
 const button=t=>buttons().find(b=>text(b).includes(t));
 const page=()=>text(renderer.toJSON());
@@ -35,8 +38,10 @@ try{
  await mount(React.createElement(PetBattleSection,{data:data(undefined),open,run,busy:false}));
  assert.equal(renderer.toJSON(),null);
  // The opponents: a lower stage, a knocked-out pet and the element relation; challenging goes through a confirmation.
- await mount(React.createElement(PetBattleSection,{data:data(battle()),open,run,busy:false}));
- assert.ok(page().includes('今天还能出征 1 次 · 本周 1/3'));
+ await mount(React.createElement(PetBattleSection,{data:data(battle()),open,run,busy:false}),false);
+ assert.equal(toggle().props['aria-expanded'],false,'folded at first');assert.ok(!page().includes('碧玉麒麟'),'nothing but the header');
+ assert.ok(page().includes('今天还能出征 1 次 · 本周 1/3'),'the header still says how many sorties are left');
+ await act(()=>toggle().props.onClick());
  assert.ok(page().includes('碧玉麒麟 · 成年 Lv.3 · 五行无克'),'fire against earth');
  assert.equal(button('品阶低于你的').props.disabled,true,'不能以大欺小');
  assert.equal(button('重伤中').props.disabled,true);
@@ -82,7 +87,11 @@ try{
  assert.equal(forms.at(-1).action,'petPotion');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'p1',kind:'revive',expectedPrice:300});
  assert.ok(forms.at(-1).description.includes('解除重伤'));
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle(),balance:500,open,busy:false}));
- assert.equal(button('回春丹').props.disabled,true,'full 气血 needs no pill');
+ assert.equal(button('回春丹').props.disabled,true,'full 气血 needs no pill');assert.ok(page().includes('回春丹 · 气血已满'));
+ // a kept pill is taken first, without coins, even when the coins would not do
+ await mount(React.createElement(PetVitals,{pet:pet(),battle:battle({potionsHeld:{heal:2,revive:0},pets:{p1:{hp:30,max,full:5*3600000,wounded:false,spirit:false,wins:0,losses:1}}}),balance:0,open,busy:false}));
+ await act(()=>button('服回春丹（存 2 颗）').props.onClick());
+ assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'p1',kind:'heal',useHeld:true});assert.ok(forms.at(-1).description.includes('还有 2 颗'));
  // 羁押: the rope after a knock-out, in the record and at the end of the replay.
  const rules={rope:{name:'缚灵索',price:200,perWeek:1,window:600000},ward:{name:'护主符',price:120,max:1},ransom:{name:'赎灵',price:150},days:3,chance:{base:0.15,perLevel:0.01,adult:0.02,ascend:0.05,min:0.05},alert:86400000,escapePerLevel:0.04,revenge:{boost:1.2,days:7},newcomerDays:30};
  const capture=f=>({off:false,rules,wards:0,ropesWeek:0,held:[],away:{},all:null,...f});

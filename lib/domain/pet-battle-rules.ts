@@ -5,7 +5,7 @@ import {petInfo,type PetKind,type PetStage} from './pet-catalog';
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
 export const battleRulesVersion=1;
-export const petBattleActionNames=['petBattle','petPotion','petBattleSeen','petRope','petWard','petRansom','petRelease'] as const;
+export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
 export const petCaptureAdminActions=['petCaptureSwitch','petCaptureFree'] as const;
 export type FightStage=Exclude<PetStage,'egg'>;
@@ -20,6 +20,8 @@ export const battleRecovery={hour:0.04,game:0.01,fruit:0.15,heal:0.5} as const;
 export const sortieShare=0.25;
 export const battleLimits={perDay:1,perWeek:3,challengedPerDay:2,rounds:12} as const;
 export const battlePotions={heal:{name:'回春丹',price:80},revive:{name:'还魂丹',price:300,perWeek:1}} as const;
+/** The most of each potion a member may keep. */
+export const potionHoldLimit=20;
 export type BattlePotion=keyof typeof battlePotions;
 /** 战意: what winning brings to the next activity. Coins and season points are worked out from the records. */
 export const battleSpirit={companion:2,talent:1.5,seasonPoints:1,affinity:5,knockout:10} as const;

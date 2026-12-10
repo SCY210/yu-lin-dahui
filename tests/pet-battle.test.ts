@@ -6,7 +6,7 @@ import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {type PetKind,type PetRecord} from '../lib/domain/pets';
 import {battleMarks,markOf} from '../lib/domain/pet-buffs';
 import {fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt} from '../lib/domain/pet-battle-rules';
-import {isWounded,petBattle,petBattleView,petHp,petPotion} from '../lib/domain/pet-battle';
+import {isWounded,petBattle,petBattleView,petHp,petPotion,petPotionBuy} from '../lib/domain/pet-battle';
 import {realmLedger} from '../lib/domain/realm-rating';
 
 const t0=Date.parse('2026-10-05T08:00:00Z'),hour=3600000,day=24*hour;
@@ -122,6 +122,17 @@ test('回春丹 brings half back, 还魂丹 heals 重伤 once a week; both cost 
  assert.equal(pet.fight.hp,max);assert.ok(!isWounded(s,'A',pet,t0));assert.equal(treasureBalance(s,'A'),620);
  pet.fight={hp:1,at:t0};
  assert.throws(()=>petPotion(s,acct(s,'A'),{petId:pet.id,kind:'revive',expectedPrice:300,requestId:uuid()},t0+day),/每周只能服 1 颗/);
+ // bought ahead and kept: any time, at full 气血 too, one charge per request; a kept one is taken without coins
+ pet.fight={hp:max,at:t0};const buyId=uuid();
+ petPotionBuy(s,acct(s,'A'),{kind:'heal',expectedPrice:80,requestId:buyId},t0);petPotionBuy(s,acct(s,'A'),{kind:'heal',expectedPrice:80,requestId:buyId},t0);
+ assert.deepEqual([s.players.find(p=>p.id==='A')!.pets!.potions?.heal,treasureBalance(s,'A')],[1,540]);
+ assert.throws(()=>petPotion(s,acct(s,'A'),{petId:pet.id,kind:'revive',useHeld:true,requestId:uuid()},t0+8*day),/没有存着的还魂丹/);
+ pet.fight={hp:0,at:t0+day};const useId=uuid();
+ petPotion(s,acct(s,'A'),{petId:pet.id,kind:'heal',useHeld:true,requestId:useId},t0+day);petPotion(s,acct(s,'A'),{petId:pet.id,kind:'heal',useHeld:true,requestId:useId},t0+day);
+ assert.deepEqual([pet.fight.hp,s.players.find(p=>p.id==='A')!.pets!.potions?.heal,treasureBalance(s,'A')],[Math.round(max*0.5),0,540],'one kept pill, used once, no coins');
+ s.players.find(p=>p.id==='A')!.pets!.potions={heal:20};
+ assert.throws(()=>petPotionBuy(s,acct(s,'A'),{kind:'heal',expectedPrice:80,requestId:uuid()},t0),/最多存 20 颗/);
+ assert.equal(petBattleView(s,acct(s,'A'),realmLedger(s,t0+day),t0+day).potionsHeld.heal,20);
  // a cured knock-out does not keep it from its next activity
  const eventId=play(s,t0+day,['A','B'],['C','D']);
  assert.equal(markOf(battleMarks(s.players,s.matches),'A',eventId,pet.id).wounded,false);

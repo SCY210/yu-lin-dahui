@@ -7,6 +7,7 @@ import {petBondBonus,petCompanionCoins,petTalents,talentStrength} from '../lib/d
 import {PetMark,eggColor} from './pet-mark';
 import {deskPetEvent,deskPetOf,deskPetPick,deskPetShown,setDeskPetPick,setDeskPetShown} from './desk-pet';
 import {PetBattleSection,PetVitals} from './pet-battle';
+import {battleRecovery} from '../lib/domain/pet-battle-rules';
 import './pet-home.css';
 
 /** 灵宠 (docs/PETS.md): the member's eggs and pets. The 3D stage is public/lingchong/stage.html in an iframe; it sends
@@ -154,8 +155,21 @@ export function PetHome({data,open,run,busy=false}:Props){
    {p.stage==='egg'?<span className="pet-dot" style={{background:eggColor[p.kind]}} aria-hidden="true"/>:<PetMark kind={p.kind} stage={p.stage} size="ring"/>}<div><b>{title(p)}{p.inNest&&<em>孵化巢中</em>}{p.carried&&<em>携带中</em>}{p.away&&<em className="away">被羁押</em>}</b><small>{p.stage==='egg'?(p.inNest?`孵化 ${half(p.hatch)}/${petHatchGames} 局`:'还没开始孵'):`${petStageNames[p.stage]} · ${label(p.kind)} · 陪伴 ${p.games} 局`}</small></div></button>)}</section>}
   {pets.items.length>0&&<DeskPetSwitch items={pets.items}/>}
   <PetEggCard data={data} open={open} busy={busy}/>
+  <PotionCards data={data} open={open} busy={busy}/>
   <div className="pet-card"><span className="pet-dot pill" aria-hidden="true"/><div><b>化形丹</b><small>成年灵宠化形用 · {count(pets.pillPrice)} 羽币 · 持有 {pets.pills} 颗</small></div><button type="button" className="secondary" disabled={busy||data.treasureShop.balance<pets.pillPrice} onClick={buyPill}>{data.treasureShop.balance<pets.pillPrice?'羽币不够':'买下'}</button></div>
  </div>;
+}
+
+/** 回春丹 and 还魂丹 to keep for later (lib/domain/pet-battle.ts petPotionBuy): taken from the 气血 panel of a pet. */
+export function PotionCards({data,open,busy}:{data:ClubData;open:CardContext['open'];busy:boolean}){
+ const battle=data.treasureShop.pets.battle,balance=data.treasureShop.balance;if(!battle)return null;
+ const held=battle.potionsHeld??{heal:0,revive:0},limit=battle.potionHoldLimit??20;
+ const what={heal:`回复 ${Math.round(battleRecovery.heal*100)}% 气血`,revive:`回满气血并解除重伤，每周服 ${battle.potions.revive.perWeek} 颗`};
+ return <>{(['heal','revive'] as const).map(kind=>{const p=battle.potions[kind],full=held[kind]>=limit,poor=balance<p.price;
+  const buy=()=>open(`购买${p.name}`,'petPotionBuy',{kind,expectedPrice:p.price},[],v=>({kind:v.kind,expectedPrice:v.expectedPrice}),
+   `买 1 颗${p.name}存着，${count(p.price)} 羽币，${what[kind]}。要用时在灵宠的气血条下面点「服${p.name}」。囊中现有 ${count(balance)} 羽币。`);
+  return <div key={kind} className="pet-card"><span className={'pet-dot potion-'+kind} aria-hidden="true"/><div><b>{p.name}</b><small>{what[kind]} · {count(p.price)} 羽币 · 持有 {held[kind]} 颗</small></div>
+   <button type="button" className="secondary" disabled={busy||full||poor} onClick={buy}>{full?`最多存 ${limit} 颗`:poor?'羽币不够':'买下'}</button></div>})}</>;
 }
 
 /** 桌宠 on or off, and with several pets which one, kept on this device (app/desk-pet.tsx). */

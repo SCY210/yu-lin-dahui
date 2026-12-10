@@ -70,7 +70,7 @@ export type PetBattleLog={id:string;at:number;v:number;seed:number;attacker:PetB
  /** A rescue (营救): the caught pet the attacker came for. */rescue?:string;
  /** The 缚灵索 the winner threw after it, and how it went. */rope?:{result:'caught'|'broke'|'ward';chance:number;at:number}};
 export type PetQuickenGift={packId:string;title:string;from:string;quantity:number;at:number;message?:string};
-export type PetHolding={items:PetRecord[];nest?:string;carry?:PetCarry[];pills?:number;/** 催灵火 received in 宗门赏赐 (lib/domain/gift-packs.ts), one entry per pack; kept here, not as shop orders, which must name a real 宝阁 product. */quickenGifts?:PetQuickenGift[];/** Of those, how many were burnt. */quickensUsed?:number;claimedAt?:number;
+export type PetHolding={items:PetRecord[];nest?:string;carry?:PetCarry[];pills?:number;/** 回春丹 and 还魂丹 bought ahead and kept (lib/domain/pet-battle.ts petPotionBuy). */potions?:{heal?:number;revive?:number};/** 催灵火 received in 宗门赏赐 (lib/domain/gift-packs.ts), one entry per pack; kept here, not as shop orders, which must name a real 宝阁 product. */quickenGifts?:PetQuickenGift[];/** Of those, how many were burnt. */quickensUsed?:number;claimedAt?:number;
  /** 斗法: when this member set out, for the daily and weekly limits; the latest battles on either side; when they last
   * looked at them; when they took a 还魂丹. */sorties?:number[];battles?:PetBattleLog[];battleSeenAt?:number;revives?:number[];
  /** 羁押: 护主符 held, and when this member threw a 缚灵索 (weekly limit). */wards?:number;ropes?:number[]};

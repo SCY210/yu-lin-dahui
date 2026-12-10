@@ -6,7 +6,7 @@ import React,{act} from 'react';
 import {create} from 'react-test-renderer';
 
 await build({entryPoints:['app/pet-home.tsx'],outfile:'.test-output/pets-ui.mjs',bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('.')},external:['react','react/*','react-dom','react-dom/*'],loader:{'.css':'empty'},banner:{js:"import {createRequire} from 'node:module';const require=createRequire(import.meta.url);"}});
-const {PetHome}=await import(pathToFileURL(resolve('.test-output/pets-ui.mjs')).href);
+const {PetHome,PotionCards}=await import(pathToFileURL(resolve('.test-output/pets-ui.mjs')).href);
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const listeners=[];globalThis.addEventListener=(type,fn)=>listeners.push(fn);globalThis.removeEventListener=()=>{};globalThis.location={origin:'https://club.example'};
 const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n)?n.map(text).join(''):n?.children?.map(text).join('')??'';
@@ -38,6 +38,14 @@ try{
  assert.equal(button('羽币不够').props.disabled,true);
  await mount(data({items:[pet({inNest:false})]}));
  assert.ok(!button('烧催灵火'),'only the egg in the nest');
+ // 回春丹 and 还魂丹 can be bought ahead and kept.
+ if(renderer)await act(()=>renderer.unmount());
+ const potions={heal:{name:'回春丹',price:80},revive:{name:'还魂丹',price:300,perWeek:1}};
+ await act(()=>{renderer=create(React.createElement(PotionCards,{data:{treasureShop:{balance:100,pets:{battle:{potions,potionsHeld:{heal:3,revive:0},potionHoldLimit:20}}}},open,busy:false}))});
+ assert.ok(page().includes('回春丹'));assert.ok(page().includes('持有 3 颗'));
+ await act(()=>button('买下').props.onClick());
+ assert.equal(forms.at(-1).action,'petPotionBuy');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{kind:'heal',expectedPrice:80});
+ assert.equal(buttons()[1].props.disabled,true,'还魂丹 costs more than the purse');
  // 催灵火 from a 宗门赏赐 are burnt free, before any are bought.
  await mount(data({items:[pet()],nest:'e1',quicken:{name:'催灵火',price:200,held:2}}));
  await act(()=>button('宗门赏赐，还有 2 把').props.onClick());

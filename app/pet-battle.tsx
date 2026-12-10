@@ -36,8 +36,12 @@ export function PetVitals({pet,battle,balance,open,busy}:{pet:Pet;battle:BattleV
  const away=battle.capture?.away[pet.id];if(away)return <AwayBox pet={pet} away={away} capture={battle.capture} balance={balance} open={open} busy={busy}/>;
  const stage=pet.stage as FightStage,skills=skillsAt(pet.kind as never,stage),all=skillsAt(pet.kind as never,'ascend');
  const heal=battle.potions.heal,revive=battle.potions.revive,full=v.hp>=v.max;
- const take=(kind:'heal'|'revive')=>{const p=battle.potions[kind];open(`服用${p.name}`,'petPotion',{petId:pet.id,kind,expectedPrice:p.price},[],x=>({petId:x.petId,kind:x.kind,expectedPrice:x.expectedPrice}),
-  kind==='heal'?`花 ${p.price} 羽币，让它马上回复 ${Math.round(battleRecovery.heal*100)}% 气血。囊中现有 ${count(balance)} 羽币。`:`花 ${p.price} 羽币，让它马上回满气血${v.wounded?'并解除重伤，下一场活动照常陪你':''}。每周只能服 1 颗。囊中现有 ${count(balance)} 羽币。`)};
+ // a potion kept in the 储物戒 is taken first; without one it is bought and taken at once
+ const held=battle.potionsHeld??{heal:0,revive:0};
+ const take=(kind:'heal'|'revive')=>{const p=battle.potions[kind],own=held[kind]>0,effect=kind==='heal'?`让它马上回复 ${Math.round(battleRecovery.heal*100)}% 气血`:`让它马上回满气血${v.wounded?'并解除重伤，下一场活动照常陪你':''}`;
+  open(`服用${p.name}`,'petPotion',own?{petId:pet.id,kind,useHeld:true}:{petId:pet.id,kind,expectedPrice:p.price},[],x=>own?{petId:x.petId,kind:x.kind,useHeld:true}:{petId:x.petId,kind:x.kind,expectedPrice:x.expectedPrice},
+   (own?`用一颗存着的${p.name}（还有 ${held[kind]} 颗），`:`花 ${p.price} 羽币，`)+effect+(kind==='revive'?'。每周只能服 1 颗':'')+(own?'。':`。囊中现有 ${count(balance)} 羽币。`))};
+ const label2=(kind:'heal'|'revive')=>held[kind]>0?`服${battle.potions[kind].name}（存 ${held[kind]} 颗）`:`${battle.potions[kind].name} · ${battle.potions[kind].price} 羽币`;
  return <section className="pb-vitals" aria-label="气血与技能">
   <div className="pb-vitals-head"><b>气血 {v.hp}/{v.max}</b>
    {v.wounded&&<em className="hurt">重伤</em>}{v.spirit&&<em className="spirit">战意</em>}
@@ -47,8 +51,8 @@ export function PetVitals({pet,battle,balance,open,busy}:{pet:Pet;battle:BattleV
    {v.spirit?` 带着战意：下一场活动陪伴羽币 ×${battleSpirit.companion}、天赋羽币 ×${battleSpirit.talent}，每赢一局多 ${battleSpirit.seasonPoints} 季度积分。`:''}</p>
   <ul className="pb-skills">{all.map((s,i)=><li key={s.id} className={i<skills.length?'':'locked'}><b>{s.name}</b>{s.effect}{i>=skills.length?`（${i===2?'成年':'化形'}解锁）`:''}</li>)}</ul>
   <div className="pet-actions">
-   <button type="button" className="secondary" disabled={busy||full||balance<heal.price} onClick={()=>take('heal')}>{heal.name} · {heal.price} 羽币</button>
-   <button type="button" className="secondary" disabled={busy||(!v.wounded&&full)||balance<revive.price||battle.revivedThisWeek>=revive.perWeek} onClick={()=>take('revive')}>{battle.revivedThisWeek>=revive.perWeek?'还魂丹本周已服':`${revive.name} · ${revive.price} 羽币`}</button>
+   <button type="button" className="secondary" disabled={busy||full||(held.heal<1&&balance<heal.price)} onClick={()=>take('heal')}>{full?`${heal.name} · 气血已满`:label2('heal')}</button>
+   <button type="button" className="secondary" disabled={busy||(!v.wounded&&full)||(held.revive<1&&balance<revive.price)||battle.revivedThisWeek>=revive.perWeek} onClick={()=>take('revive')}>{battle.revivedThisWeek>=revive.perWeek?'还魂丹本周已服':!v.wounded&&full?`${revive.name} · 没有受伤`:label2('revive')}</button>
   </div>
  </section>;
 }
@@ -132,13 +136,17 @@ function BattleSection({data,battle,open,run,busy,viewId}:{data:ClubData;battle:
  const fresh=latest&&latest.id!==firstTop&&latest.side===0&&closed!==latest.id?latest:null;
  const replay=(replayId?battle.battles.find(b=>b.id===replayId):undefined)??fresh;
  const closeReplay=()=>{setReplayId(null);setClosed(latest?.id??null)};
- // battles fought against this member while away: seen once this section is open
+ // folded by default; open by itself when there is news: battles fought against this member, or a pet of theirs away
+ const [expanded,setExpanded]=useState(()=>battle.unseen>0||Object.keys(battle.capture?.away??{}).length>0);
+ const toggle=(note:string)=><button type="button" className="pb-toggle" aria-expanded={expanded} onClick={()=>setExpanded(x=>!x)}>
+  <b>斗法</b><small>{note}</small>{battle.unseen>0&&<em className="hurt">{battle.unseen} 条新战报</em>}<span aria-hidden="true">{expanded?'收起':'展开'}</span></button>;
+ // battles fought against this member while away: seen once this section is opened
  const seen=useRef(false);
- useEffect(()=>{if(battle.unseen&&!seen.current){seen.current=true;void run('petBattleSeen',{}).catch(()=>undefined)}},[battle.unseen,run]);
+ useEffect(()=>{if(expanded&&battle.unseen&&!seen.current){seen.current=true;void run('petBattleSeen',{}).catch(()=>undefined)}},[expanded,battle.unseen,run]);
  // no pet to send yet: the others' gardens can still be visited
- if(!fighters.length)return <section className="pb-section" aria-label="斗法"><h3>斗法</h3><p className="pet-note">灵蛋破壳以后就能派它去和球友的灵宠斗法。先去球友的灵宠园逛逛吧。</p>
+ if(!fighters.length)return <section className="pb-section" aria-label="斗法">{toggle('还没有能出征的灵宠')}{expanded&&<><p className="pet-note">灵蛋破壳以后就能派它去和球友的灵宠斗法。先去球友的灵宠园逛逛吧。</p>
   {battle.opponents.length>0&&<ul className="pb-opponents">{battle.opponents.map(o=><li key={o.playerId}><PetMark kind={o.kind} stage={o.stage} size="ring"/><div><b>{o.name}</b><small>{label(o.kind)} · {petStageNames[o.stage]} Lv.{o.level}</small></div>
-   <div className="pet-actions"><button type="button" className="ghost" onClick={()=>setVisit(o.playerId)}>光顾</button></div></li>)}</ul>}
+   <div className="pet-actions"><button type="button" className="ghost" onClick={()=>setVisit(o.playerId)}>光顾</button></div></li>)}</ul>}</>}
   {visit&&<Deferred><PetGardenDialog key={visit} playerId={visit} ctx={{data,open,busy}} onClose={()=>setVisit(null)}/></Deferred>}
  </section>;
  const v=mine?battle.pets[mine.id]:undefined,stage=mine?.stage as FightStage|undefined;
@@ -151,7 +159,7 @@ function BattleSection({data,battle,open,run,busy,viewId}:{data:ClubData;battle:
    `花 ${r.price} 羽币甩一根缚灵索捆 ${b.defenderName} 的${label(b.defender.kind)}，成功率 ${Math.round(o.chance*100)}%。捆住了就押在你座下 ${capture.rules.days} 天；没捆住绳子就断了，它 24 小时内会警觉。不管成不成都会用掉，本周不能再甩。囊中现有 ${count(balance)} 羽币。`)};
  const challenge=(o:Opponent)=>{if(mine&&v)askChallenge(open,battle,mine,v,o)};
  return <section className="pb-section" aria-label="斗法">
-  <h3>斗法 <small>今天还能出征 {left} 次 · 本周 {battle.sortiesWeek}/{battle.limits.perWeek}</small></h3>
+  {toggle(`今天还能出征 ${left} 次 · 本周 ${battle.sortiesWeek}/${battle.limits.perWeek}`)}{expanded&&<>
   {fighters.length>1&&<label className="pet-desk-pick">出征的灵宠<select value={mine?.id??''} onChange={e=>setPick(e.target.value)}>{fighters.map(p=><option key={p.id} value={p.id}>{p.name||label(p.kind)} · {petStageNames[p.stage]} · 气血 {battle.pets[p.id].hp}/{battle.pets[p.id].max}</option>)}</select></label>}
   {why&&<p className="pet-note pb-why">{why}，现在不能出征。</p>}
   {battle.opponents.length?<ul className="pb-opponents">{battle.opponents.map(o=>{
@@ -163,7 +171,7 @@ function BattleSection({data,battle,open,run,busy,viewId}:{data:ClubData;battle:
   {capture&&<CaptureBlock capture={capture} mine={mine} v={v} blocked={unfit} open={open} busy={busy} balance={balance}/>}
   {battle.battles.length>0&&<><h3>斗法记录</h3><ul className="pb-logs">{battle.battles.map(b=><li key={b.id}><BattleLine b={b}/><div className="pet-actions">
    {b.ropeOffer&&<button type="button" className="primary" disabled={busy||!!b.ropeOffer.block||balance<capture.rules.rope.price} title={b.ropeOffer.block??undefined} onClick={()=>rope(b)}>{b.ropeOffer.block??`甩缚灵索 · ${Math.round(b.ropeOffer.chance*100)}%`}</button>}
-   <button type="button" className="ghost" onClick={()=>setReplayId(b.id)}>回放</button></div></li>)}</ul></>}
+   <button type="button" className="ghost" onClick={()=>setReplayId(b.id)}>回放</button></div></li>)}</ul></>}</>}
   {visit&&<Deferred><PetGardenDialog key={visit} playerId={visit} ctx={{data,open,busy}} onClose={()=>setVisit(null)}/></Deferred>}
   {replay&&<BattleReplay key={replay.id} log={replay} onClose={closeReplay} onRope={replay.ropeOffer&&!replay.ropeOffer.block&&balance>=capture.rules.rope.price?()=>{closeReplay();rope(replay)}:undefined}/>}
  </section>;
