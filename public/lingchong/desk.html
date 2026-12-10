@@ -9,7 +9,8 @@
 <body>
 <canvas id="c"></canvas>
 <script src="three.min.js"></script>
-<script src="kit.js?v=20261210moon2"></script>
+<script src="kit.js?v=20261210glb1"></script>
+<script src="glb-pets.js?v=20261210glb1"></script>
 <script>
 /* 桌宠 (docs/PETS.md): the chosen pet (or egg) in a small transparent window that app/desk-pet.tsx moves around every page.
    The app decides where it goes and what it does and says so by postMessage; this page only draws it. It is kept light
@@ -20,7 +21,7 @@ const q = new URLSearchParams(location.search), kind = q.get('kind') || '', stag
 const hatch = Math.max(0, Math.min(1, Number(q.get('hatch')) || 0));
 const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e) {} };
 if (!/^[a-z]+$/.test(kind) || !['egg', 'baby', 'adult', 'ascend'].includes(stage)) { toParent({ type: 'desk:error' }); return; }
-const s = document.createElement('script'); s.src = 'pets/' + kind + '.js?v=20261210moon2';
+const s = document.createElement('script'); s.src = 'pets/' + kind + '.js?v=20261210glb1';
 s.onload = start; s.onerror = () => toParent({ type: 'desk:error' }); document.head.appendChild(s);
 
 /* 灵蛋: the same egg as the 灵宠园 stage (stage.html buildEgg), coloured by the pet, without the nest; it glows more the
@@ -42,9 +43,12 @@ function buildEgg(K, pet) {
   return { g, body, centerY: 0.02, head, jaw, eyes: [], blush: [], wings: [], tail: null, crest: null, lift: 0, hover: false, bouncy: 0.6, egg: true, update };
 }
 
-function start() {
+async function start() {
   const pet = window.LingPets && window.LingPets[kind];
   if (!pet) { toParent({ type: 'desk:error' }); return; }
+  const K = LingPetKit(THREE);
+  try { if (stage !== 'egg' && pet.prepare) await pet.prepare(K, stage); }
+  catch (e) { toParent({ type: 'desk:error' }); return; }
   const canvas = document.getElementById('c');
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' }); }
@@ -53,7 +57,10 @@ function start() {
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xffffff, 0x6f7f86, 0.55));
   const sun = new THREE.DirectionalLight(0xffffff, 0.62); sun.position.set(3, 6, 5); scene.add(sun);
-  const K = LingPetKit(THREE), B = stage === 'egg' ? buildEgg(K, pet) : pet.build(K, stage), root = new THREE.Group(); root.add(B.g); scene.add(root);
+  let B;
+  try { B = stage === 'egg' ? buildEgg(K, pet) : pet.build(K, stage); }
+  catch (e) { renderer.dispose(); toParent({ type: 'desk:error' }); return; }
+  const root = new THREE.Group(); root.add(B.g); scene.add(root);
 
   /* frame the resting pet: the camera looks at its middle from a little above, far enough that it fits */
   B.g.updateMatrixWorld(true);

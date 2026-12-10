@@ -29,13 +29,13 @@
 
 皮皮和可达鸭都不进入免费领取池和宝阁概率池，不改变原有常见、珍稀灵宠的抽取概率。宗主手动赠予仍沿用原有权限、每种限一只、储物戒上限和操作日志，来源记为赠予，不能被缚灵索羁押。
 
-模型按原版外观区分阶段：皮宝宝、皮皮、皮可西分别对应幼崽、成年、化形；可达鸭的幼年、成年抱头姿态和哥达鸭分别对应三个阶段。每阶段有独立的身体比例与结构，光顾、桌宠、头像和斗法共用这些模型与对应图标。
+模型按原版外观区分阶段：皮宝宝、皮皮、皮可西分别对应幼崽、成年、化形；可达鸭幼年、成年抬手抱头姿态和哥达鸭分别对应三个阶段。采用现成 GLB 的原始网格与贴图；可达鸭幼年和成年共用同一源模型，通过头身比例、腿长、体型和手臂姿态区分。光顾、桌宠、头像和斗法共用这些模型与对应图标。
 
 当前站点的已验证宗主授权的一次性赠蛋由 `grantPetLaunchGifts` 执行：只在原有宗主账号及唯一已启用副宗主都能确定时，向副宗主赠予皮皮、向宗主赠予可达鸭。两人都能收下才发放，不扣羽币、不孵化、不替换原来的巢位或携带。已持有同种赠蛋时复用，不多发。若身份不唯一、账号未启用或储物戒满了，跳过本次维护，不阻止网站读取。
 
 完成回执保存在 `settings.petLaunchGifts`，不加入网站视图或引导文案；两笔赠蛋和回执由同一版本事务保存，并发冲突整体重试。收回蛋、修改角色、更换副宗主或重新部署后都不重发。其他站点和普通虚构俱乐部不自动执行。新的斗法参数不改已有灵宠和旧斗法回放；界面只显示正常技能、气血等信息。
 
-形象参考：[官方皮宝宝图鉴](https://sg.portal-pokemon.com/pokedex/0173/)、[官方皮皮图鉴](https://sg.portal-pokemon.com/pokedex/0035/)、[官方皮可西图鉴](https://sg.portal-pokemon.com/pokedex/0036/)、[官方可达鸭图鉴](https://sg.portal-pokemon.com/pokedex/0054/)、[官方哥达鸭图鉴](https://sg.portal-pokemon.com/pokedex/0055/)。模型由项目内几何代码构建，不依赖外部图片加载。
+形象参考：[官方皮宝宝图鉴](https://sg.portal-pokemon.com/pokedex/0173/)、[官方皮皮图鉴](https://sg.portal-pokemon.com/pokedex/0035/)、[官方皮可西图鉴](https://sg.portal-pokemon.com/pokedex/0036/)、[官方可达鸭图鉴](https://sg.portal-pokemon.com/pokedex/0054/)、[官方哥达鸭图鉴](https://sg.portal-pokemon.com/pokedex/0055/)。现成模型来自 [Pokemon-3D-api/assets](https://github.com/Pokemon-3D-api/assets/tree/429de1288cea0d43f5b4f56305d2276e94239d65)，固定上游提交后下载到 `public/lingchong/models/`，贴图内嵌，不在运行时连接第三方模型服务。来源、上游元数据和修改记录见该目录的来源清单；Three.js 加载组件许可证在 `public/lingchong/vendor/`。仓库代码许可不代表宝可梦角色版权许可。
 
 ## 规则
 
@@ -106,7 +106,10 @@
 - 名录和数值：`lib/domain/pet-catalog.ts`。领取、赠予、孵化、照顾、携带、成长、化形丹和面板视图：`lib/domain/pets.ts`。记录存在球员资料的 `pets` 字段，不需要数据库迁移。
 - 孵化进度和陪伴局数用和修为相同的计分小局（`realmLedger`），排除练习活动，每次从记录重新计算。
 - 球友自己的灵宠操作只改自己的记录，所以和购买灵符一样不要求最新版本号（`petSelfActions`）；领取和买化形丹用写入请求的编号去重。
-- 界面：`app/pet-home.tsx`。3D 舞台是 `public/lingchong/stage.html`，用 iframe 嵌入，通过 `postMessage` 收到要显示的灵宠，把照顾、捂蛋和破壳报回应用。模型是 `public/lingchong/pets/*.js`，由代码里的几何体拼成，没有贴图；three.js r128 放在 `public/lingchong/three.min.js`（MIT 许可，文件头保留版权声明）。这些静态文件不参加 lint。
+- 界面：`app/pet-home.tsx`。3D 舞台是 `public/lingchong/stage.html`，用 iframe 嵌入，通过 `postMessage` 收到要显示的灵宠，把照顾、捂蛋和破壳报回应用。模型是 `public/lingchong/pets/*.js`，大多数由代码里的几何体拼成，皮皮和可达鸭通过 `glb-pets.js` 读取本地 GLB 和内嵌贴图；three.js r128 放在 `public/lingchong/three.min.js`（MIT 许可，文件头保留版权声明）。这些静态文件不参加 lint。
+- 现成模型没有动画片段。`glb-pets.js` 把舞台的头部、手臂、尾巴和嘴部动作映射到实际骨骼；无骨架的皮宝宝、皮皮在离线预处理时加入加权蒙皮，保留原始顶点、拓扑与贴图。眨眼和张嘴切换原有表情图集，嘴边、头顶和持拍点随对应骨骼移动。
+- 只有两种灵宠破壳后才懒加载本地 `GLTFLoader.js`、`SkeletonUtils.js` 和所需模型。离线移除 Draco 压缩，浏览器不用额外加载解码器或执行解码工作线程。同编号请求合并，失败后可重新加载；灵宠园显示重试按钮，桌宠和斗法沿用现有失败降级。
+- 切换灵宠和成长使用加载代次，过期请求不能覆盖新形态；等待期间暂停喂食与抛球。斗法两只相同模型分别克隆骨架、可变材质与表情纹理，一方动作不影响另一方。换模型时释放当前实例的绘图资源，不销毁共享原模型模板。赠蛋、抽取概率、数值和已有记录不随这次视觉替换而改动。
 - 增益：`lib/domain/pet-buffs.ts`（数值、携带判断、每周）；羽币在 `lib/domain/automatic-coins.ts` 的自动结算里（来源 `pet`）；「再生」「潜伏」「月华」和灵符一起在 `lib/domain/talismans.ts` 重放，积分在 `lib/domain/season-points.ts`；道缘在 `lib/domain/bonds.ts`。
 - 设备不支持 WebGL 时，舞台显示一句说明，孵化、成长和照顾照常记录。
 - 桌宠：`app/desk-pet.tsx` 管位置、走动和手势，3D 由 `public/lingchong/desk.html` 在一个不接收指针的小 iframe 里画；在 `app/club-app.tsx` 里挂在底栏旁边。

@@ -1,34 +1,107 @@
-// 离线运行实际 Three.js 模型，验证六个阶段的几何和舞台交互契约。
+// 读取实际 GLB 和 Three.js 加载器；图片仅在 Node 中替代解码，真实贴图另用浏览器验收。
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import vm from 'node:vm';
-const context=vm.createContext({window:{},console});
-for(const file of ['three.min.js','kit.js','pets/fairy.js','pets/psyduck.js'])vm.runInContext(readFileSync('public/lingchong/'+file,'utf8'),context,{filename:file});
-const T=context.THREE??context.window.THREE;
+class ImageStub {
+  width=1; height=1; listeners=new Map();
+  addEventListener(type,fn){this.listeners.set(type,fn)}
+  removeEventListener(type){this.listeners.delete(type)}
+  set src(value){this.value=value;queueMicrotask(()=>{this.onload?.();this.listeners.get('load')?.({target:this})})}
+}
+const window={URL};
+const context=vm.createContext({window,self:window,console,URL,Blob,TextDecoder,TextEncoder,Image:ImageStub,queueMicrotask,
+  document:{createElementNS(){return new ImageStub()}},setTimeout,clearTimeout});
+for(const file of ['three.min.js','kit.js','vendor/GLTFLoader.js','vendor/SkeletonUtils.js'])
+  vm.runInContext(readFileSync('public/lingchong/'+file,'utf8'),context,{filename:file});
+const T=context.THREE??window.THREE,K=window.LingPetKit(T),RealLoader=T.GLTFLoader,loads=new Map();
+let failId=54;
+T.GLTFLoader=class extends RealLoader {
+  load(url,onLoad,onProgress,onError){
+    const id=Number(url.match(/\/(\d+)\.glb/)[1]);loads.set(id,(loads.get(id)||0)+1);
+    if(id===failId){failId=null;queueMicrotask(()=>onError(new Error('测试临时网络故障')));return}
+    const bytes=readFileSync(`public/lingchong/models/${id}.glb`);
+    this.parse(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'',onLoad,onError);
+  }
+};
+// 预置本地加载器，prepare 不应触发远程脚本或模型请求。
+for(const file of ['glb-pets.js','pets/fairy.js','pets/psyduck.js'])vm.runInContext(readFileSync('public/lingchong/'+file,'utf8'),context,{filename:file});
+function meshSignature(model){
+  model.g.updateMatrixWorld(true);
+  const hash=createHash('sha256');let count=0;
+  model.g.traverse(m=>{
+    if(!m.isMesh)return;
+    m.skeleton?.update();const p=m.geometry.getAttribute('position'),v=new T.Vector3(),out=new Float32Array(p.count*3);
+    for(let i=0;i<p.count;i++){
+      v.fromBufferAttribute(p,i);if(m.isSkinnedMesh)m.boneTransform(i,v);v.applyMatrix4(m.matrixWorld);
+      assert.ok([v.x,v.y,v.z].every(Number.isFinite),'动作后顶点必须有限');v.toArray(out,i*3);
+    }
+    count+=p.count;hash.update(new Uint8Array(out.buffer));
+  });
+  assert.ok(count>1000&&count<200000,'模型保持适合手机的顶点规模');return hash.digest('hex');
+}
+function meshes(model){const result=[];model.g.traverse(o=>{if(o.isMesh)result.push(o)});return result}
+assert.throws(()=>window.LingPets.fairy.build(K,'baby'),/先加载/);
+await Promise.all([window.LingPets.fairy.prepare(K,'baby'),window.LingPets.fairy.prepare(K,'baby')]);
+assert.equal(loads.get(173),1,'并发准备同种模型只加载一次');
+await assert.rejects(window.LingPets.psyduck.prepare(K,'baby'),/临时网络故障/);
+await window.LingPets.psyduck.prepare(K,'baby');assert.equal(loads.get(54),2,'加载失败可重试');
 for(const kind of ['fairy','psyduck']){
  const signatures=[];
  for(const stage of ['baby','adult','ascend']){
-  const K=context.window.LingPetKit(T),model=context.window.LingPets[kind].build(K,stage);
+  const def=window.LingPets[kind];await def.prepare(K,stage);
+  const model=def.build(K,stage),another=def.build(K,stage);
   for(const name of ['g','body','head','jaw','mouth','top','crest','tail','hand'])assert.ok(model[name]?.isObject3D,kind+'/'+stage+'/'+name);
-  assert.equal(model.eyes.length,2);assert.equal(model.wings.length,2);assert.ok(model.wings.every(w=>w.userData.s===-1||w.userData.s===1));
-  const hash=createHash('sha256'),parts=new Set();let vertices=0;
-  model.g.traverse(o=>{
-   if(o.userData.part)parts.add(o.userData.part);
-   if(!o.geometry?.attributes.position)return;
-   const positions=o.geometry.attributes.position.array;vertices+=positions.length/3;
-   for(const n of positions)assert.ok(Number.isFinite(n),'顶点必须有限：'+kind+'/'+stage);
-   hash.update(new Uint8Array(positions.buffer,positions.byteOffset,positions.byteLength));
-  });
-  assert.ok(vertices>1000&&vertices<200000,'模型保持适合单只手机舞台的几何规模');
-  for(const part of ['head','belly','wing','tail'])assert.ok(parts.has(part),'保留触碰部位 '+part);
-  signatures.push(hash.digest('hex'));
-  // 舞台会按这些关节播放眨眼、低头、张嘴及挥手，施加动作之后仍须是有效三维模型。
-  model.head.rotation.x=.15;model.body.rotation.x=.1;model.jaw.rotation.x=.3;
-  model.eyes.forEach(e=>{e.scale.y=.12});model.wings.forEach(w=>{w.rotation.z=w.userData.s*.2});model.tail.rotation.y=.1;
+  assert.equal(model.eyes.length,2);assert.equal(model.wings.length,2);
+  const expected={fairy:{baby:173,adult:35,ascend:36},psyduck:{baby:54,adult:54,ascend:55}}[kind][stage];
+  assert.equal(model.g.userData.modelId,expected);
+  const a=meshes(model),b=meshes(another);assert.ok(a.some(m=>m.isSkinnedMesh),'原模型须有可驱动蒙皮');
+  for(let i=0;i<a.length;i++){
+   assert.notEqual(a[i].material,b[i].material,'对战两只宠物的表情材质独立');
+   if(a[i].material.map)assert.notEqual(a[i].material.map,b[i].material.map,'表情图集偏移独立');
+   if(a[i].skeleton)assert.notEqual(a[i].skeleton.bones[0],b[i].skeleton.bones[0],'骨骼独立');
+  }
+  const before=meshSignature(model),otherBefore=meshSignature(another);signatures.push(before);
+  model.head.rotation.set(.16,.3,.2);model.jaw.rotation.x=.3;model.eyes.forEach(e=>{e.scale.y=.12});
+  model.wings.forEach(w=>{w.rotation.z=w.userData.s*.6});model.tail.rotation.y=.3;
+  model.update(1,.03,{hop:.2,act:'lunge',pet:true});
+  assert.notEqual(meshSignature(model),before,'关节必须带动真实网格');
+  assert.equal(meshSignature(another),otherBefore,'一只互动不影响另一只');
+  assert.ok(a.some(m=>m.material.map&&(m.material.map.offset.x!==0||m.material.map.offset.y!==0)),'闭眼或张嘴须改变实际贴图');
   const box=K.bounds(model.g),size=box.getSize(new T.Vector3());assert.ok([size.x,size.y,size.z].every(n=>Number.isFinite(n)&&n>0));
+  let releasedMaterials=0,releasedTextures=0,releasedGeometry=0;
+  for(const mesh of a){mesh.material.addEventListener('dispose',()=>releasedMaterials++);mesh.material.map?.addEventListener('dispose',()=>releasedTextures++);mesh.geometry.addEventListener('dispose',()=>releasedGeometry++);}
+  model.g.userData.dispose();assert.equal(releasedMaterials,a.length,'退出释放实例材质');assert.ok(releasedTextures>0,'退出释放实例纹理');assert.equal(releasedGeometry,0,'共享原模型几何仍可复用');
+  assert.equal(meshSignature(another),otherBefore,'销毁一只不影响另一只');
   const icon=readFileSync(`public/lingchong/icons/${kind}-${stage}.webp`);assert.equal(icon.toString('ascii',0,4),'RIFF');assert.equal(icon.toString('ascii',8,12),'WEBP');assert.ok(icon.length>1000);
  }
- assert.equal(new Set(signatures).size,3,'三个阶段须有不同的实际几何，不能只缩放或改颜色');
+ assert.equal(new Set(signatures).size,3,'三个阶段须有不同的实际姿态、比例或模型');
 }
-console.log('PASS 六阶段灵宠模型：离线加载、独立几何、有限顶点、互动关节、动作后边界及六张 WebP 图标');
+const sources=JSON.parse(readFileSync('public/lingchong/models/sources.json','utf8'));
+for(const id of [173,35,36,54,55]){
+ const bytes=readFileSync(`public/lingchong/models/${id}.glb`);assert.equal(bytes.toString('ascii',0,4),'glTF');
+ const entry=sources.models.find(m=>m.id===id);assert.equal(entry.bytes,bytes.length);assert.equal(entry.sha256,createHash('sha256').update(bytes).digest('hex'),'资产与来源清单哈希一致');
+ const metadata=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)));
+ assert.ok(!metadata.extensionsRequired?.includes('KHR_draco_mesh_compression'),'线上无需额外 Draco 解码器');
+ assert.ok(metadata.images?.every(i=>i.bufferView!==undefined),'贴图随本地 GLB 提供');
+}
+// 在原舞台加载控制器上复现先慢后快、成长中切换、失败和重试，不复制其实现。
+const stage=readFileSync('public/lingchong/stage.html','utf8');
+const controller=stage.slice(stage.indexOf('let buildEpoch = 0;'),stage.indexOf('/* ---------- animation state'));
+let attempts=[];
+function makePet(){const g=new T.Group(),head=new T.Group(),top=new T.Group();g.add(head);head.add(top);return {g,head,top,hand:head,empty:true}}
+const loading={style:{},textContent:'',appendChild(node){this.retry=node}};
+const sandbox={THREE:T,B:null,cur:null,modelLoading:false,growPending:false,A:{},drag:null,shot:null,fruit:null,BASE_LINES:{},LINES:{},K,loading,
+ root:new T.Group(),scene:new T.Scene(),basic:()=>new T.MeshBasicMaterial(),makeRacket:()=>new T.Group(),buildEgg:()=>makePet(),disposeTree:()=>{},ui:()=>{},clearTimeout,
+ document:{createElement:()=>({})}};
+sandbox.PETS={fairy:{prepare:()=>new Promise((resolve,reject)=>attempts.push({resolve,reject})),build:()=>{const p=makePet();p.g.name='fairy';return p}},psyduck:{build:()=>{const p=makePet();p.g.name='psyduck';return p}}};
+sandbox.st={get stage(){return sandbox.cur?.stage||'egg'},hatch:6};sandbox.HATCH_FULL=6;
+vm.createContext(sandbox);vm.runInContext(controller+'\nthis.buildPet=buildPet;',sandbox);
+sandbox.cur={id:'a',kind:'fairy',stage:'baby'};const slow=sandbox.buildPet();assert.equal(sandbox.modelLoading,true);
+sandbox.cur={id:'b',kind:'psyduck',stage:'adult'};assert.equal(await sandbox.buildPet(),true);
+attempts.shift().resolve();assert.equal(await slow,false);assert.equal(sandbox.B.g.name,'psyduck','旧请求不能覆盖新选择');
+sandbox.cur={id:'a',kind:'fairy',stage:'baby'};const failed=sandbox.buildPet();attempts.shift().reject(new Error('断网'));
+assert.equal(await failed,false);assert.equal(sandbox.modelLoading,true);assert.equal(loading.style.display,'grid');assert.equal(typeof loading.retry.onclick,'function');
+const retried=loading.retry.onclick();attempts.shift().resolve();assert.equal(await retried,true);assert.equal(sandbox.B.g.name,'fairy');assert.equal(sandbox.modelLoading,false);
+assert.match(stage,/if \(h\.part\) return h\.part/,'射线采用蒙皮命中部位');
+console.log('PASS 现成 GLB：六阶段、真实蒙皮变形、图集表情、独立双实例、去重与重试、过期请求隔离、六张图标');

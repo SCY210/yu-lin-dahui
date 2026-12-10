@@ -1,0 +1,112 @@
+{
+  "upstream": "https://github.com/Pokemon-3D-api/assets",
+  "commit": "429de1288cea0d43f5b4f56305d2276e94239d65",
+  "upstreamCredits": "https://github.com/Pokemon-3D-api/assets/blob/429de1288cea0d43f5b4f56305d2276e94239d65/README.md#%EF%B8%8F-license--credits",
+  "rights": "The upstream project attributes the Pokémon assets to Nintendo, Creatures Inc. and GAME FREAK inc. The repository code license does not grant Pokémon IP rights.",
+  "sourceMap": {
+    "url": "https://github.com/Pokemon-3D-api/assets/blob/429de1288cea0d43f5b4f56305d2276e94239d65/scripts/model_map.json",
+    "contentsAtCommit": []
+  },
+  "processing": "Draco mesh data decoded offline with glTF Transform 4.2.1 and draco3dgltf 1.5.7. Original triangle indices, UV coordinates, image payloads and available source attribution retained. Local release assets contain no external URIs.",
+  "models": [
+    {
+      "id": 173,
+      "name": "Cleffa",
+      "file": "173.glb",
+      "upstreamUrl": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/429de1288cea0d43f5b4f56305d2276e94239d65/models/opt/regular/173.glb",
+      "upstreamBytes": 18244,
+      "upstreamSha256": "3ad60a4c632009710ccb374ef60f446d36c1697001f2da015b59449731946847",
+      "bytes": 92616,
+      "sha256": "8561294a8a298e005b2c93c507af3ac1be76790babf55b3c244f8d25bc325972",
+      "vertices": 1306,
+      "joints": 8,
+      "animations": 0,
+      "sourceAttribution": {
+        "author": "nguyenlouis32 (https://sketchfab.com/nguyenlouis32)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/cleffa-8071756ead9548eb8d734cd181b947df",
+        "title": "Cleffa"
+      },
+      "licenseNote": "License and author copied from upstream asset metadata.",
+      "adaptation": "Added an eight-joint weighted skin to the existing mesh for interaction. The face center follows the head at full weight, with the same smooth weight field on the body, eye and mouth vertices to keep facial seams closed during head turns."
+    },
+    {
+      "id": 35,
+      "name": "Clefairy",
+      "file": "35.glb",
+      "upstreamUrl": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/429de1288cea0d43f5b4f56305d2276e94239d65/models/opt/regular/35.glb",
+      "upstreamBytes": 18952,
+      "upstreamSha256": "d6db3655265d61e35d22bf184ededc8d4f09cb482e479641426582d0a7a4308a",
+      "bytes": 97676,
+      "sha256": "34c592dbb979f60a904d1bb780f5c6e039f2f7a1faddcefd8d269274e377b74c",
+      "vertices": 1386,
+      "joints": 8,
+      "animations": 0,
+      "sourceAttribution": {
+        "author": "nguyenlouis32 (https://sketchfab.com/nguyenlouis32)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/clefairy-44e5a8793036494d922ac0c91d6a4cfa",
+        "title": "Clefairy"
+      },
+      "licenseNote": "License and author copied from upstream asset metadata.",
+      "adaptation": "Added an eight-joint weighted skin to the existing mesh for interaction. The face center follows the head at full weight, with the same smooth weight field on the body, eye and mouth vertices to keep facial seams closed during head turns."
+    },
+    {
+      "id": 36,
+      "name": "Clefable",
+      "file": "36.glb",
+      "upstreamUrl": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/429de1288cea0d43f5b4f56305d2276e94239d65/models/opt/regular/36.glb",
+      "upstreamBytes": 45740,
+      "upstreamSha256": "1cd15789ac7f94468fd5fda337b4313c220481965e7350a118bddeeb73f64d46",
+      "bytes": 245504,
+      "sha256": "2c523c7ffe949f85c5e4789ef158615060d2fe3ee0bd78b049c8549abc243bb1",
+      "vertices": 2770,
+      "joints": 42,
+      "animations": 0,
+      "sourceAttribution": null,
+      "licenseNote": "No model-specific author or license provided in the upstream GLB or the model map at this commit.",
+      "adaptation": "Original joint hierarchy and skin weights retained."
+    },
+    {
+      "id": 54,
+      "name": "Psyduck",
+      "file": "54.glb",
+      "upstreamUrl": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/429de1288cea0d43f5b4f56305d2276e94239d65/models/opt/regular/54.glb",
+      "upstreamBytes": 49680,
+      "upstreamSha256": "6dafc814712170c46ec69b71043ff756674819db77871dd687fc486df72535a6",
+      "bytes": 251756,
+      "sha256": "b7447cd327a07c465f3a193a60fdd5d382b06b04afdb8f53ae6a4507fd7f048e",
+      "vertices": 2809,
+      "joints": 33,
+      "animations": 0,
+      "sourceAttribution": null,
+      "licenseNote": "No model-specific author or license provided in the upstream GLB or the model map at this commit.",
+      "adaptation": "Original joint hierarchy and skin weights retained."
+    },
+    {
+      "id": 55,
+      "name": "Golduck",
+      "file": "55.glb",
+      "upstreamUrl": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/429de1288cea0d43f5b4f56305d2276e94239d65/models/opt/regular/55.glb",
+      "upstreamBytes": 57764,
+      "upstreamSha256": "50bd1b5b6abf4cb2fb6643111197cfa06092b25db73ea8d0623d63fe0dc38b6b",
+      "bytes": 325308,
+      "sha256": "6361a9903e7e535835fe8187bb9b7a6cd605615bf6d14c54b6cd0e72357c15c5",
+      "vertices": 3773,
+      "joints": 49,
+      "animations": 0,
+      "sourceAttribution": null,
+      "licenseNote": "No model-specific author or license provided in the upstream GLB or the model map at this commit.",
+      "adaptation": "Original joint hierarchy and skin weights retained. Materialized the implicit all-zero eye joint-index accessor for Three r128."
+    }
+  ],
+  "vendor": {
+    "threeVersion": "0.128.0",
+    "source": "https://github.com/mrdoob/three.js/tree/r128/examples/js",
+    "files": [
+      "../vendor/GLTFLoader.js",
+      "../vendor/SkeletonUtils.js"
+    ],
+    "licenseFile": "../vendor/three-LICENSE.txt"
+  }
+}
