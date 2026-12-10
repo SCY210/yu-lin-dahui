@@ -132,11 +132,11 @@ function start() {
   }
   new ResizeObserver(resize).observe(canvas); resize();
 
-  /* 30 frames a second while it moves; a sleeping pet only breathes, so 12 is enough */
+  /* 30 frames a second while it moves or is played with; standing still it only breathes and blinks, so 20; asleep 12 */
   let raf = 0, last = clock(), drawn = 0;
   function frame() {
     raf = 0; if (document.hidden || S.hidden) return;
-    const now = clock(), gap = S.sleep && !S.act && !S.held ? 1 / 12 : 1 / 30;
+    const now = clock(), busy = S.walk || S.act || S.held || S.pet, gap = busy ? 1 / 30 : S.sleep ? 1 / 12 : 1 / 20;
     if (now - drawn >= gap - 0.004) { update(now, Math.min(0.05, now - last)); last = now; drawn = now; renderer.render(scene, camera); }
     raf = requestAnimationFrame(frame);
   }

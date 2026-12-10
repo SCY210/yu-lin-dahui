@@ -1,0 +1,14 @@
+# 静态文件缓存（Cloudflare Workers 静态资源读取这个文件；有了它 vinext 就不再自动生成，所以带哈希的构建产物也在这里写明）。
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# 灵宠：three.min.js 固定是 r128，几乎不变；模型、小图和 kit.js 偶尔更新，先用一小时内的缓存，过期后边用旧的边在后台取新的。
+# 页面（stage.html、desk.html）和应用一起改动，保持默认的每次校验，不在这里缓存。
+/lingchong/three.min.js
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+/lingchong/kit.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/lingchong/pets/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/lingchong/icons/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800

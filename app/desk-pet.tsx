@@ -69,14 +69,19 @@ export default function DeskPet({data,page,onOpen,run}:{data:ClubData;page:strin
   if(!active)return;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let raf=0,last=performance.now()/1000;
+  /* where the bottom bar is: measured twice a second rather than every frame, so the page is not asked for layout 60 times a second */
+  let groundAt=-1;
   const groundY=()=>{const nav=document.querySelector('.bottom-nav');const top=nav?nav.getBoundingClientRect().top:innerHeight;return Math.min(innerHeight,top)-SIZE+6};
+  const groundNow=(now:number)=>{if(now-groundAt>0.5){groundAt=now;m.ground=groundY()}return m.ground};
   const m=M.current;m.ground=groundY();if(m.x<0){m.x=Math.max(8,innerWidth-SIZE-24);m.y=m.ground}m.touched=last;m.until=last+2;
-  const place=()=>{if(box.current)box.current.style.transform=`translate3d(${Math.round(m.x)}px,${Math.round(m.y)}px,0)`;
+  let placedX=NaN,placedY=NaN;
+  const place=()=>{const px=Math.round(m.x),py=Math.round(m.y);if(px===placedX&&py===placedY&&!tip.current)return;placedX=px;placedY=py;
+   if(box.current)box.current.style.transform=`translate3d(${Math.round(m.x)}px,${Math.round(m.y)}px,0)`;
    if(tip.current){const w=tip.current.offsetWidth;tip.current.style.transform=`translate3d(${Math.round(Math.max(6,Math.min(innerWidth-w-6,m.x+SIZE/2-w/2)))}px,${Math.round(m.y-tip.current.offsetHeight-2)}px,0)`}};
   const tick=()=>{
    raf=requestAnimationFrame(tick);
    const now=performance.now()/1000,dt=Math.min(0.05,now-last);last=now;
-   m.ground=groundY();const maxX=innerWidth-SIZE-4;let changed=false;
+   groundNow(now);const maxX=innerWidth-SIZE-4;let changed=false;
    if(m.mode==='fall'){m.vy+=GRAVITY*dt;m.y+=m.vy*dt;if(m.y>=m.ground){m.y=m.ground;if(m.vy>700){send({type:'desk:act',act:'dizzy'});send({type:'desk:say',about:'drop'})}else send({type:'desk:act',act:'hop'});m.vy=0;m.mode='idle';m.until=now+2.5;changed=true}}
    else if(m.mode!=='held'){
     m.y+=(m.ground-m.y)*Math.min(1,dt*10);
