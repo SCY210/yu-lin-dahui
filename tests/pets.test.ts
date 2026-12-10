@@ -5,6 +5,7 @@ import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {petAscend,petCare,petCarry,petClaim,petDay,petDrawPool,petEggBuy,petEggOdds,petGift,petGiftRevoke,petGrow,petHatch,petNest,petPillBuy,petQuicken,petRename,petView,petWarm,companionGames,countedGames,hatchProgress} from '../lib/domain/pets';
 import {realmLedger} from '../lib/domain/realm-rating';
+import {giftPackNotices,treasureGiftPack} from '../lib/domain/gift-packs';
 import {projectClubState} from '../lib/club-view';
 import {coinEpoch,coinFixture} from './helpers/automatic-coins-fixture';
 
@@ -196,14 +197,28 @@ test('催灵火: 200 coins hatch the egg in the nest at once, charged once per r
  assert.throws(()=>petQuicken(s,a,{petId:egg.id,expectedPrice:200,requestId:crypto.randomUUID()},t0+3),/已经孵好/);
  petHatch(s,a,{petId:egg.id},t0+4);assert.equal(egg.hatchedAt,t0+4);
  assert.ok(s.audits.some(x=>x.action==='petQuicken'));
- // a visitor gives one for another member's egg in the nest, paid from the visitor's coins
- const c=acct(s,'C');treasureGrant(s,owner,{playerId:'C',amount:300,reason:'测试',requestId:crypto.randomUUID()},t0);
- const theirs=petClaim(s,acct(s,'D'),{requestId:crypto.randomUUID()},t0,()=>0);
- assert.throws(()=>petQuicken(s,c,{petId:theirs.id,playerId:'nobody',expectedPrice:200,requestId:crypto.randomUUID()},t0),/正式球友/);
- petQuicken(s,c,{petId:theirs.id,playerId:'D',expectedPrice:200,requestId:crypto.randomUUID()},t0+5);
- assert.deepEqual([treasureBalance(s,'C'),treasureBalance(s,'D'),theirs.quickenedBy],[100,0,'C']);
- assert.equal(view(s,'D',t0+6).items[0].canHatch,true,'the owner sees it ready to hatch');
- assert.ok(s.audits.some(x=>x.action==='petQuicken'&&x.reason==='赠送催灵火'));
  const poor=fixture();const e2=petClaim(poor,acct(poor,'B'),{requestId:crypto.randomUUID()},t0,()=>0);
  assert.throws(()=>petQuicken(poor,acct(poor,'B'),{petId:e2.id,expectedPrice:200,requestId:crypto.randomUUID()},t0),/羽币不足/);
+});
+
+test('宗门赏赐 can give 催灵火: the member holds them and burns one free on the egg in the nest, once per request',()=>{
+ const s=fixture(),owner=acct(s,'A'),b=acct(s,'B');
+ const egg=petClaim(s,b,{requestId:crypto.randomUUID()},t0,()=>0);
+ assert.throws(()=>treasureGiftPack(s,owner,{title:'孵蛋',playerIds:['B'],coins:5,petItem:'quicken',requestId:crypto.randomUUID()},t0),/选一种/);
+ assert.throws(()=>treasureGiftPack(s,b,{title:'孵蛋',playerIds:['B'],petItem:'quicken',requestId:crypto.randomUUID()},t0),/只有宗主/);
+ const packId=crypto.randomUUID();
+ treasureGiftPack(s,owner,{title:'孵蛋',playerIds:['B','C'],petItem:'quicken',quantity:2,requestId:packId},t0);
+ treasureGiftPack(s,owner,{title:'孵蛋',playerIds:['B','C'],petItem:'quicken',quantity:2,requestId:packId},t0);
+ assert.equal(view(s,'B',t0).quicken.held,2,'a resent pack gives nothing more');
+ assert.deepEqual(giftPackNotices(s,b,t0).map(n=>n.item),['催灵火 × 2']);
+ const requestId=crypto.randomUUID();
+ petQuicken(s,b,{petId:egg.id,useHeld:true,requestId},t0+1);petQuicken(s,b,{petId:egg.id,useHeld:true,requestId},t0+2);
+ const v=view(s,'B',t0+3);assert.equal(v.quicken.held,1,'one used once');assert.equal(v.items[0].canHatch,true);
+ assert.equal(treasureBalance(s,'B'),0,'no coins spent');
+ assert.ok(s.audits.some(x=>x.action==='petQuicken'&&x.reason==='使用宗门赏赐的催灵火'));
+ // none left: the free one is refused, buying still works
+ const c=acct(s,'C'),e2=petClaim(s,c,{requestId:crypto.randomUUID()},t0,()=>0);
+ s.players.find(p=>p.id==='C')!.pets!.quickensUsed=2;
+ assert.throws(()=>petQuicken(s,c,{petId:e2.id,useHeld:true,requestId:crypto.randomUUID()},t0),/没有宗门赏赐的催灵火/);
+ assert.throws(()=>petQuicken(s,c,{petId:e2.id,requestId:crypto.randomUUID()},t0),/请选择/);
 });

@@ -25,7 +25,7 @@ const rules={rope:{name:'缚灵索',price:200,perWeek:1,window:600000},ward:{nam
 const battle=f=>({pets:{p1:{hp:100,max:104,full:0,wounded:false,spirit:false,wins:0,losses:0}},opponents:[{playerId:'B',name:'阿B',kind:'qilin',stage:'adult',level:3,hp:80,max:100,wounded:false,tired:false,busy:false}],
  battles:[],unseen:0,sortiesToday:0,sortiesWeek:0,limits:{perDay:1,perWeek:3,challengedPerDay:2,rounds:12},block:null,busy:false,potions:{heal:{name:'回春丹',price:80},revive:{name:'还魂丹',price:300,perWeek:1}},revivedThisWeek:0,
  capture:{off:false,rules,wards:0,ropesWeek:0,held:[],away:{},all:null},...f});
-const data=b=>({treasureShop:{balance:500,pets:{items:[mine],battle:b,quicken:{name:'催灵火',price:200}}}});
+const data=b=>({treasureShop:{balance:500,pets:{items:[mine],battle:b}}});
 const garden={playerId:'B',name:'阿B',self:false,eggs:2,pets:[
  {id:'B-qilin',kind:'qilin',name:'麒麒',stage:'adult',level:3,hp:80,max:100,wins:4,losses:2,carried:true,wounded:false,away:null},
  {id:'B-water',kind:'water',name:'',stage:'baby',level:1,hp:60,max:60,wins:0,losses:0,carried:false,wounded:false,away:{byId:'C',byName:'阿C',left:5*3600000}},
@@ -50,10 +50,6 @@ try{
  // An egg: its progress, no challenge, and the stage shows the egg.
  await act(()=>buttons().find(b=>text(b).includes('焰尾灵狸灵蛋')).props.onClick());
  assert.ok(page().includes('2.5/6 局 · 42%'));assert.ok(page().includes('灵蛋不能被挑战'));assert.ok(!button('挑战它'));
- // A visitor may give a 催灵火 for the egg in the nest, from their own coins.
- await act(()=>button('送 TA 一把催灵火').props.onClick());
- assert.ok(closed());assert.equal(forms.at(-1).action,'petQuicken');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'B-egg',playerId:'B',expectedPrice:200});
- closed=await mount(battle());await act(()=>buttons().find(b=>text(b).includes('焰尾灵狸灵蛋')).props.onClick());
  // Out of sorties: the reason is on the button.
  await mount(battle({block:'今天已经出征过了，明天再来'}));
  assert.equal(button('今天已经出征过了').props.disabled,true);

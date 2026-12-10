@@ -5,9 +5,10 @@ import {appendTreasureLedger} from './treasure-ledger';
 import {giftMessageInput} from './bonds';
 import {giftNoticeDays,type GiftNotice} from './bond-tiers';
 import {fail,type Account,type State,type TreasureOrder} from './types';
+import {petQuickenItem,petQuickenProductId} from './pet-catalog';
 
-/** 宗门赏赐 (docs/GIFT_PACKS.md): the owner gives each chosen member the same coins, or the same shop product free of
- * charge, in one transaction. A pack moves no bond: it carries no giver or receiver, only its own pack fields. */
+/** 宗门赏赐 (docs/GIFT_PACKS.md): the owner gives each chosen member the same coins, the same shop product free of
+ * charge, or the same number of 催灵火 for their 灵宠 eggs (docs/PETS.md), in one transaction. A pack moves no bond: it carries no giver or receiver, only its own pack fields. */
 export const giftPackMaxMembers=200;
 const identifier=z.string().min(1).max(100);
 export const treasureGiftPackInput=z.object({
@@ -15,12 +16,13 @@ export const treasureGiftPackInput=z.object({
  playerIds:z.array(identifier).min(1,'请至少选择一位球友').max(giftPackMaxMembers,`一个赏赐最多发给 ${giftPackMaxMembers} 位球友`),
  coins:z.number().int().min(1).max(100000).optional(),
  productId:identifier.optional(),
+ petItem:z.enum(['quicken']).optional(),
  quantity:z.number().int().min(1).max(99).optional(),
  message:giftMessageInput.optional(),
  requestId:z.string().uuid(),
 }).strict().superRefine((c,ctx)=>{
- if((c.coins===undefined)===(c.productId===undefined))ctx.addIssue({code:z.ZodIssueCode.custom,path:['coins'],message:'赏赐内容请在羽币和宝物中选一种'});
- if(c.quantity!==undefined&&c.productId===undefined)ctx.addIssue({code:z.ZodIssueCode.custom,path:['quantity'],message:'只有宝物赏赐可以设置件数'});
+ if([c.coins,c.productId,c.petItem].filter(x=>x!==undefined).length!==1)ctx.addIssue({code:z.ZodIssueCode.custom,path:['coins'],message:'赏赐内容请在羽币、宝物和催灵火中选一种'});
+ if(c.quantity!==undefined&&c.productId===undefined&&c.petItem===undefined)ctx.addIssue({code:z.ZodIssueCode.custom,path:['quantity'],message:'只有宝物赏赐可以设置件数'});
 });
 
 function recipient(s:State,playerId:string){
@@ -40,6 +42,13 @@ export function treasureGiftPack(s:State,a:Account,input:unknown,now:number){
  if(c.coins!==undefined){
   for(const {player} of people)appendTreasureLedger(s,{playerId:player.id,delta:c.coins,kind:'grant',reason:`宗门赏赐「${c.title}」`,actor:a.id,at:now,requestId:`pack:${packId}:${player.id}`,...pack,...note});
   s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'treasureGiftPack',reason:`宗门赏赐「${c.title}」：每人 ${c.coins} 羽币，共 ${people.length} 人`,changes:{packId,count:people.length,coins:c.coins}});
+  return {packId,count:people.length};
+ }
+ if(c.petItem==='quicken'){
+  // 催灵火 are no shop stock: each member gets a delivered record, and the eggs panel counts what is left to burn.
+  const quantity=c.quantity??1;
+  for(const {player,account} of people)s.treasureOrders.push({id:crypto.randomUUID(),playerId:player.id,accountId:account.id,productId:petQuickenProductId,productName:petQuickenItem.name,kind:'digital',price:0,quantity,total:0,status:'fulfilled',created:now,updated:now,handledBy:a.id,requestId:`pack:${packId}:${player.id}`,...pack,...note});
+  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'treasureGiftPack',reason:`宗门赏赐「${c.title}」：每人「${petQuickenItem.name}」× ${quantity}，共 ${people.length} 人`,changes:{packId,count:people.length,petItem:'quicken',quantity}});
   return {packId,count:people.length};
  }
  const p=s.treasureProducts.find(p=>p.id===c.productId);if(!p)fail('宝物不存在，请刷新后重新选择');

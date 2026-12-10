@@ -34,6 +34,8 @@ export const petGrowth={adult:{games:30,level:3},ascend:{games:150,level:8}} as 
 export const petPillPrice=500;
 /** 催灵火：烧在孵化巢里的蛋上，它马上孵好（docs/PETS.md）。买了当场用。 */
 export const petQuickenItem={name:'催灵火',price:200} as const;
+/** The product id on the delivered record when 催灵火 come in a 宗门赏赐 (lib/domain/gift-packs.ts); not a shop product. */
+export const petQuickenProductId='pet:quicken';
 export const petAffinityPerLevel=50;
 export const petLevel=(affinity:number)=>Math.floor(affinity/petAffinityPerLevel)+1;
 /** Daily affinity from care, per Madrid day: taps (head or belly), stroking, fruit and catching the shuttle. */
@@ -48,7 +50,6 @@ export type PetRecord={id:string;kind:PetKind;at:number;source:'draw'|'gift'|'sh
  /** When it went into the hatching nest; games after this count toward hatching. */nestAt?:number;
  /** Madrid days the egg was warmed by hand. */warmDays?:string[];
  /** When a 催灵火 was burnt on it: it counts as fully warmed from then on. */quickenedAt?:number;
- /** The member who gave that 催灵火 while visiting, when it was not the owner. */quickenedBy?:string;
  hatchedAt?:number;grownAt?:number;ascendedAt?:number;affinity:number;
  /** Today's care counts (Madrid day), clamped to petCareRules. */care?:{day:string}&Partial<Record<PetCareKind,number>>;
  /** 斗法 (lib/domain/pet-battle.ts): 气血 as recorded at `at`; it recovers from there with time and games. */fight?:{hp:number;at:number};
@@ -70,7 +71,7 @@ export type PetBattleSide={playerId:string;petId:string;kind:PetKind;stage:'baby
 export type PetBattleLog={id:string;at:number;v:number;seed:number;attacker:PetBattleSide;defender:PetBattleSide;winner:0|1;knockout:boolean;coins:number;
  /** A rescue (营救): the caught pet the attacker came for. */rescue?:string;
  /** The 缚灵索 the winner threw after it, and how it went. */rope?:{result:'caught'|'broke'|'ward';chance:number;at:number}};
-export type PetHolding={items:PetRecord[];nest?:string;carry?:PetCarry[];pills?:number;claimedAt?:number;
+export type PetHolding={items:PetRecord[];nest?:string;carry?:PetCarry[];pills?:number;/** 催灵火 from 宗门赏赐 burnt so far; what is left is the gifted ones minus these. */quickensUsed?:number;claimedAt?:number;
  /** 斗法: when this member set out, for the daily and weekly limits; the latest battles on either side; when they last
   * looked at them; when they took a 还魂丹. */sorties?:number[];battles?:PetBattleLog[];battleSeenAt?:number;revives?:number[];
  /** 羁押: 护主符 held, and when this member threw a 缚灵索 (weekly limit). */wards?:number;ropes?:number[]};

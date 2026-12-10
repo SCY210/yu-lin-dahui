@@ -141,12 +141,13 @@ export default function TreasureShop({data,open,busy=false,name}:Props){
  const handleOrder=(o:Order,status:'fulfilled'|'cancelled')=>open(status==='fulfilled'?'确认礼品已完成':'取消兑换并退款','treasureOrder',{id:o.id,status},[],v=>({id:v.id,status:v.status}),status==='fulfilled'?`确认已向 ${playerName(o.giftTo??o.playerId)} 发放「${o.productName}」${o.quantity} 件？完成后将保留兑换记录。`:o.packTitle?`取消 ${playerName(o.playerId)} 在赏赐「${o.packTitle}」里的「${o.productName}」${o.quantity} 件并恢复库存。赏赐是免费发放的，没有羽币可退。`:`取消 ${playerName(o.playerId)} 的「${o.productName}」${o.quantity} 件，退回 ${count(o.total)} 羽币并恢复库存。`);
  const grant=()=>open('调整球友羽币','treasureGrant',{playerId:'',operation:'add',amount:10,adjustmentReason:''},[choice('playerId','球友',walletPlayers.map(p=>[p.id,p.name])),choice('operation','操作',[['add','发放羽币'],['subtract','扣除羽币']]),{key:'amount',label:'羽币数量（整数）',type:'number',min:1,max:1000000,step:1},{key:'adjustmentReason',label:'调整原因',type:'textarea',required:true}],v=>({playerId:v.playerId,amount:(v.operation==='subtract'?-1:1)*Number(v.amount),reason:String(v.adjustmentReason??'').trim()}),'只允许宗主操作，原因会出现在球友自己的羽币明细中。羽币独立于排行积分和修为，囊中羽币不能扣成负数。');
  const packProducts=products.filter(p=>!isTimedKind(p.kind));
- const giftPack=()=>open('发放宗门赏赐','treasureGiftPack',{title:'',form:'coins',coins:10,productId:packProducts[0]?.id??'',quantity:1,message:'',playerIds:[]},[
+ const giftPack=()=>open('发放宗门赏赐','treasureGiftPack',{title:'',form:'coins',coins:10,productId:packProducts[0]?.id??'',quantity:1,quickens:1,message:'',playerIds:[]},[
   {key:'title',label:'赏赐名称（最多30字）'},
-  choice('form','赏赐内容',[['coins','羽币'],...(packProducts.length?[['product','宝阁宝物']]:[])]),
+  choice('form','赏赐内容',[['coins','羽币'],...(packProducts.length?[['product','宝阁宝物']]:[]),['quicken','催灵火（灵蛋马上破壳）']]),
   {key:'coins',label:'每人羽币（整数）',type:'number',min:1,max:100000,step:1,when:{key:'form',value:'coins'}},
   {...choice('productId','宝物',packProducts.map(p=>[p.id,p.name+'（'+(p.active?'':'已下架 · ')+'库存 '+count(p.stock)+'）'])),when:{key:'form',value:'product'}},
   {key:'quantity',label:'每人件数',type:'number',min:1,max:99,step:1,when:{key:'form',value:'product'}},
+  {key:'quickens',label:'每人几把催灵火',type:'number',min:1,max:99,step:1,when:{key:'form',value:'quicken'}},
   {key:'message',label:'留言（可选，最多60字）',type:'textarea',required:false},
   {key:'playerIds',label:'发给哪些球友',type:'checklist',options:walletPlayers.map(p=>[p.id,p.name]),selectAll:true},
  ],v=>{
@@ -158,8 +159,9 @@ export default function TreasureShop({data,open,busy=false,name}:Props){
    const need=Number(v.quantity)*playerIds.length;if(p&&need>p.stock)stop('库存不足：赏赐共需 '+count(need)+' 件，「'+p.name+'」只剩 '+count(p.stock)+' 件');
    return {title,playerIds,productId:v.productId,quantity:Number(v.quantity),...(message?{message}:{})};
   }
+  if(v.form==='quicken')return {title,playerIds,petItem:'quicken',quantity:Number(v.quickens),...(message?{message}:{})};
   return {title,playerIds,coins:Number(v.coins),...(message?{message}:{})};
- },'给选中的每位球友发同一份赏赐，确认后立即送达，对方打开网站时会收到赏赐提醒。羽币直接存入囊中；宝物免费发放，从库存扣除（每人件数 × 人数），实物和虚拟礼品进入待处理兑换由宗主发放，道缘礼物直接进储物戒。已下架的宝物也可以放进赏赐；传音玉简和化名符不能放进赏赐。赏赐不增加道缘。');
+ },'给选中的每位球友发同一份赏赐，确认后立即送达，对方打开网站时会收到赏赐提醒。羽币直接存入囊中；宝物免费发放，从库存扣除（每人件数 × 人数），实物和虚拟礼品进入待处理兑换由宗主发放，道缘礼物直接进储物戒。已下架的宝物也可以放进赏赐；传音玉简和化名符不能放进赏赐。催灵火不占宝阁库存，直接记在对方名下，在灵宠园的灵蛋面板上烧，孵化巢里的蛋马上破壳。赏赐不增加道缘。');
  const editStreak=()=>open('调整连续到场奖励','treasureStreakReward',{coins:shop.streakReward.coins},[{key:'coins',label:`每连续 ${shop.streakReward.length} 场积分赛奖励的羽币（0 为关闭）`,type:'number',min:0,max:1000,step:1}],v=>({coins:Number(v.coins)}),`修改后只影响之后满 ${shop.streakReward.length} 场的奖励，已经发出的连续到场奖励不变。`);
  return <div className="treasure-shop">
   <header className="ts-header"><h1>羽林宝阁</h1><div className="ts-wallet" aria-label={'我的囊中羽币 '+count(shop.balance)} title="羽币来自活动奖励或宗主发放，用于兑换礼品；不影响排行积分与修为。"><Coins size={18} aria-hidden="true"/><strong>{count(shop.balance)}</strong><span>羽币</span></div></header>

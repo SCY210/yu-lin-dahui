@@ -52,8 +52,8 @@ test('宝物赏赐免费发放、按人数扣库存，取消时只恢复库存',
 test('只有宗主能发赏赐；名单、内容和传音玉简都会被拦下',()=>{
  const s=club(),pack=(input:object)=>({title:'Fictional pack',playerIds:['a'],requestId:crypto.randomUUID(),...input});
  for(const actor of [admin,m1])assert.throws(()=>treasureGiftPack(s,actor,pack({coins:5}),1),/403/);
- assert.throws(()=>treasureGiftPack(s,owner,pack({}),1),/羽币和宝物中选一种/);
- assert.throws(()=>treasureGiftPack(s,owner,pack({coins:5,productId:'x'}),1),/羽币和宝物中选一种/);
+ assert.throws(()=>treasureGiftPack(s,owner,pack({}),1),/羽币、宝物和催灵火中选一种/);
+ assert.throws(()=>treasureGiftPack(s,owner,pack({coins:5,productId:'x'}),1),/羽币、宝物和催灵火中选一种/);
  assert.throws(()=>treasureGiftPack(s,owner,pack({coins:5,playerIds:[]}),1),/至少选择一位/);
  assert.throws(()=>treasureGiftPack(s,owner,pack({coins:5,quantity:2}),1),/只有宝物赏赐/);
  s.players.find(p=>p.id==='b')!.enabled=false;

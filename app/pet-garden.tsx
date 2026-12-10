@@ -20,7 +20,6 @@ type Pet=PetGardenView['pets'][number];
 const label=(kind:string)=>petInfo(kind)?.label??'灵宠';
 const title=(p:Pet)=>p.stage==='egg'?label(p.kind)+'灵蛋':p.name||label(p.kind);
 const half=(n:number)=>Number.isInteger(n)?String(n):n.toFixed(1);
-const count=(n:number)=>new Intl.NumberFormat('zh-CN').format(n);
 function waitText(ms:number){const h=Math.floor(ms/3600000),m=Math.ceil(ms%3600000/60000);return h?`${h} 小时${m?` ${m} 分`:''}`:`${m} 分钟`}
 const valid=(v:unknown):v is PetGardenView=>!!v&&typeof v==='object'&&'playerId' in v&&'pets' in v&&Array.isArray((v as PetGardenView).pets);
 
@@ -49,7 +48,7 @@ export default function PetGardenDialog({playerId,ctx,onClose}:{playerId:string;
    <div className="pg-pets" role="group" aria-label="TA 的灵宠">{garden.pets.map(x=><button key={x.id} type="button" aria-pressed={x.id===pet?.id} onClick={()=>setPick(x.id)}>
     {x.stage==='egg'?<span className="pet-dot" style={{background:eggColor[x.kind]}} aria-hidden="true"/>:<PetMark kind={x.kind} stage={x.stage} size="ring"/>}
     <span><b>{title(x)}</b><small>{x.stage==='egg'?(x.inNest?`孵化 ${half(x.hatch)}/${petHatchGames} 局`:'还没开始孵'):`${petStageNames[x.stage]} Lv.${x.level}${x.carried?' · 携带中':''}${x.away?' · 被羁押':''}`}</small></span></button>)}</div>
-   {pet&&(pet.stage==='egg'?<EggCard pet={pet} garden={garden} ctx={ctx} onClose={onClose}/>:<PetCard pet={pet} garden={garden} ctx={ctx} onClose={onClose}/>)}
+   {pet&&(pet.stage==='egg'?<EggCard pet={pet}/>:<PetCard pet={pet} garden={garden} ctx={ctx} onClose={onClose}/>)}
   </>:<p className="pet-note">{garden.name} 的灵宠园还空着，连一颗灵蛋都没有。</p>)}
   {garden&&garden.held.map(h=><p key={h.petId} className="pet-note pg-held"><PetMark kind={h.kind} stage={h.stage} size="ring"/>座下羁押：{h.ownerName} 的「{h.name||label(h.kind)}」，约 {waitText(h.left)}后回去。</p>)}
  </DialogContent></Dialog>;
@@ -83,17 +82,12 @@ function PetCard({pet,garden,ctx,onClose}:{pet:Pet;garden:PetGardenView;ctx:Ctx;
  </section>;
 }
 
-/** An egg: how far it has hatched. It cannot be challenged or warmed by a visitor, but a visitor may give a 催灵火
- * for the egg in the nest, paid from their own coins (lib/domain/pets.ts petQuicken with playerId). */
-function EggCard({pet,garden,ctx,onClose}:{pet:Pet;garden:PetGardenView;ctx:Ctx;onClose:()=>void}){
- const pct=Math.round(pet.hatch/petHatchGames*100),quicken=ctx.data.treasureShop.pets.quicken,balance=ctx.data.treasureShop.balance;
- const can=!garden.self&&pet.inNest&&pet.hatch<petHatchGames&&quicken;
- const give=()=>{if(!quicken)return;onClose();ctx.open(`送${quicken.name}`,'petQuicken',{petId:pet.id,playerId:garden.playerId,expectedPrice:quicken.price},[],v=>({petId:v.petId,playerId:v.playerId,expectedPrice:v.expectedPrice}),
-  `花你自己的 ${count(quicken.price)} 羽币，在${garden.name}的孵化巢下烧一把${quicken.name}，这颗${title(pet)}马上孵好，TA 下次打开灵宠园就能看它破壳。囊中现有 ${count(balance)} 羽币。`)};
+/** An egg: how far it has hatched. It cannot be challenged or warmed by a visitor. */
+function EggCard({pet}:{pet:Pet}){
+ const pct=Math.round(pet.hatch/petHatchGames*100);
  return <section className="pet-panel pg-card" aria-label={title(pet)+'的情况'}>
   <div className="pet-hatch"><div><b>孵化进度</b><span>{half(pet.hatch)}/{petHatchGames} 局 · {pct}%</span></div><div className="pet-bar"><i style={{width:pct+'%'}}/></div></div>
-  <p className="pet-note">{pet.inNest?pet.hatch>=petHatchGames?'已经孵好了，等主人打开灵宠园就破壳。':'正放在孵化巢里，主人打满局数就会破壳。':'还在储物戒里，没放进孵化巢。'}灵蛋不能被挑战。</p>
-  {can&&<button type="button" className="secondary" disabled={!!ctx.busy||balance<quicken.price} onClick={give}>{balance<quicken.price?`${quicken.name} · 羽币不够`:`送 TA 一把${quicken.name} · ${count(quicken.price)} 羽币`}</button>}
+  <p className="pet-note">{pet.inNest?'正放在孵化巢里，主人打满局数就会破壳。':'还在储物戒里，没放进孵化巢。'}灵蛋不能被挑战。</p>
  </section>;
 }
 
