@@ -1,13 +1,13 @@
 'use client';
 import {useId} from 'react';
-import {framePrizeCoins,type FrameDrawOdd,type FrameDrawRecord,type FramePrizeTier} from '../lib/domain/avatar-frame-catalog';
+import {framePotionNames,framePrizeCoins,type FrameDrawOdd,type FrameDrawRecord,type FramePotion,type FramePrizeTier} from '../lib/domain/avatar-frame-catalog';
 import {talismanCatalog,talismanName,type TalismanKind} from '../lib/domain/talisman-catalog';
 import {talismanGlyph} from './talismans';
 import './frame-prize-art.css';
 
-/** 机缘匣里灵环以外的奖品：四种灵符、三档羽币和空空如也。展柜下层每样一格，开出时跑灯停在这一格，再全屏揭晓。 */
-export type FramePrizeKey=`prize:${TalismanKind|'blue'|'green'|'white'|'none'}`;
-export type FramePrizeItem={key:FramePrizeKey;tier:FramePrizeTier;name:string;talisman?:TalismanKind;coins?:number;weight:number};
+/** 机缘匣里灵环以外的奖品：四种灵符、两种灵宠丹药、三档羽币和空空如也。展柜下层每样一格，开出时跑灯停在这一格，再全屏揭晓。 */
+export type FramePrizeKey=`prize:${TalismanKind|FramePotion|'blue'|'green'|'white'|'none'}`;
+export type FramePrizeItem={key:FramePrizeKey;tier:FramePrizeTier;name:string;talisman?:TalismanKind;potion?:FramePotion;coins?:number;weight:number};
 
 /** The non-frame prizes of a box of this price, in the order of the odds table. */
 export function framePrizeItems(odds:readonly FrameDrawOdd[],price:number):FramePrizeItem[]{
@@ -15,12 +15,13 @@ export function framePrizeItems(odds:readonly FrameDrawOdd[],price:number):Frame
   if(o.tier==='gold')return [];
   if(o.tier==='none')return [{key:'prize:none',tier:'none',name:'空空如也',weight:o.weight}];
   if(o.tier==='purple')return [{key:`prize:${o.talisman as TalismanKind}`,tier:'purple',name:talismanName(o.talisman),talisman:o.talisman as TalismanKind,weight:o.weight}];
+  if('potion' in o)return [{key:`prize:${o.potion}`,tier:o.tier,name:framePotionNames[o.potion],potion:o.potion,weight:o.weight}];
   const coins=framePrizeCoins(price,o.share);
   return [{key:`prize:${o.tier}`,tier:o.tier,name:`${coins} 羽币`,coins,weight:o.weight}];
  });
 }
 /** Which prize compartment a non-frame draw landed on. */
-export function framePrizeKey(d:FrameDrawRecord):FramePrizeKey{return d.talisman?`prize:${d.talisman as TalismanKind}`:`prize:${d.tier==='gold'?'none':d.tier as 'blue'|'green'|'white'|'none'}`}
+export function framePrizeKey(d:FrameDrawRecord):FramePrizeKey{return d.talisman?`prize:${d.talisman as TalismanKind}`:d.potion?`prize:${d.potion}`:`prize:${d.tier==='gold'?'none':d.tier as 'blue'|'green'|'white'|'none'}`}
 export const talismanEffect=(id?:string)=>talismanCatalog.find(t=>t.id===id)?.effect;
 
 /** 方孔铜钱叠成一摞：白档一枚、绿档两枚、蓝档三枚，顶上一枚带档位颜色的光点。 */
@@ -72,9 +73,22 @@ function EmptyPouch(){
  </svg>;
 }
 
+/** 灵宠丹药：一颗圆丹，回春丹青绿、还魂丹朱红，各带一个字。 */
+function Pill({kind}:{kind:FramePotion}){
+ const id=useId().replace(/:/g,''),[hi,mid,lo]=kind==='heal'?['#e9ffe4','#6cc77a','#2f8a4a']:['#ffe6e0','#e4605a','#a3242a'];
+ return <svg viewBox="0 0 64 64" focusable="false">
+  <defs><radialGradient id={id} cx=".36" cy=".34" r=".75"><stop offset="0" stopColor={hi}/><stop offset=".55" stopColor={mid}/><stop offset="1" stopColor={lo}/></radialGradient></defs>
+  <ellipse cx="32" cy="56" rx="16" ry="3.4" fill="#000" opacity=".2"/>
+  <circle cx="32" cy="33" r="19" fill={`url(#${id})`} stroke={lo} strokeWidth="1"/>
+  <ellipse cx="25" cy="25" rx="6" ry="3.6" fill="#fff" opacity=".55" transform="rotate(-30 25 25)"/>
+  <text x="32" y="39.5" textAnchor="middle" fontSize="16" fontWeight="800" fill="#fffbe8" fontFamily="STKaiti,KaiTi,'Kaiti SC',serif">{kind==='heal'?'春':'魂'}</text>
+  <path className="fpa-glint" d="M47 13l1.6 3.6 3.6 1.6-3.6 1.6-1.6 3.6-1.6-3.6-3.6-1.6 3.6-1.6z"/>
+ </svg>;
+}
+
 /** One prize's picture, used in its compartment and, larger, in the full-screen reveal. */
-export function FramePrizeArt({prize,className=''}:{prize:Pick<FramePrizeItem,'tier'|'talisman'>;className?:string}){
+export function FramePrizeArt({prize,className=''}:{prize:Pick<FramePrizeItem,'tier'|'talisman'|'potion'>;className?:string}){
  return <span className={'fpa fpa-'+prize.tier+(className?' '+className:'')} aria-hidden="true">
-  {prize.talisman?<Talisman kind={prize.talisman}/>:prize.tier==='none'?<EmptyPouch/>:<CoinStack tier={prize.tier}/>}
+  {prize.talisman?<Talisman kind={prize.talisman}/>:prize.potion?<Pill kind={prize.potion}/>:prize.tier==='none'?<EmptyPouch/>:<CoinStack tier={prize.tier}/>}
  </span>;
 }

@@ -1,7 +1,7 @@
 /* Shared by the server rules (avatar-frames.ts) and the avatar on the page; no dependencies, so the client stays light. */
 /** 机缘匣 come in separate boxes (常驻、圣诞、新年、十二生肖、十二星座). One draw from a box costs that box's price and opens
  * one prize from frameDrawOdds below: a frame from that box the member does not own yet (gold, with a pity count), a 灵符
- * or 羽币. A new frame is worn at once; owned frames can be switched or taken off. A box with no frames yet is not on sale. */
+ * a 灵宠丹药 or 羽币. A new frame is worn at once; owned frames can be switched or taken off. A box with no frames yet is not on sale. */
 export const frameBoxes=[
  {id:'classic',name:'天机匣',price:30},
  {id:'xmas',name:'瑞雪匣',price:30},
@@ -53,10 +53,15 @@ export const avatarFrames=[
 export type AvatarFrameId=typeof avatarFrames[number]['id'];
 export type AvatarFrame=typeof avatarFrames[number];
 /** 机缘匣奖池（docs/TREASURE_SHOP.md）：每启匣一次按权重（合计 1000）开出一档奖励。金档是灵环，只出这个机缘匣里自己还没有的款；
- * 紫档是一张灵符，直接收进储物戒；蓝、绿、白档是羽币，按盒价的固定比例返还（取整到 5，至少 5）；「空空如也」什么也不出。2026-12-09 群主调整：每抽 30 羽币，灵环 5%，空空如也 30%。同一个机缘匣连续
+ * 紫档是一张灵符，直接收进储物戒；蓝、绿、白档是羽币，按盒价的固定比例返还（取整到 5，至少 5）；「空空如也」什么也不出。2026-12-09 群主调整：每抽 30 羽币，灵环 5%，空空如也 30%。
+ * 2026-12-10 宗主要求灵宠丹药也能抽到：还魂丹（蓝档）4%、回春丹（绿档）6%，收进储物戒的丹药里，这 10% 从 5 羽币的白档里匀出（15%→5%）。同一个机缘匣连续
  * frameDrawPity-1 次没出灵环时，下一抽必出灵环（天道酬勤），出了灵环就重新计数。 */
 export const frameDrawPity=10;
 export type FramePrizeTier='gold'|'purple'|'blue'|'green'|'white'|'none';
+/** 灵宠丹药 a draw may open (lib/domain/pet-battle-rules.ts battlePotions), kept in the member's pets.potions. */
+export type FramePotion='heal'|'revive';
+export const framePotionNames:Record<FramePotion,string>={heal:'回春丹',revive:'还魂丹'};
+export const framePotionEffects:Record<FramePotion,string>={heal:'灵宠服下回复 50% 气血。',revive:'灵宠服下回满气血并解除重伤。'};
 export const framePrizeTiers:{tier:FramePrizeTier;name:string}[]=[{tier:'gold',name:'金'},{tier:'purple',name:'紫'},{tier:'blue',name:'蓝'},{tier:'green',name:'绿'},{tier:'white',name:'白'},{tier:'none',name:'空'}];
 export const frameDrawOdds=[
  {tier:'gold',weight:50},
@@ -65,16 +70,18 @@ export const frameDrawOdds=[
  {tier:'purple',talisman:'proxy',weight:50},
  {tier:'purple',talisman:'shield',weight:105},
  {tier:'blue',share:2/3,weight:95},
+ {tier:'blue',potion:'revive',weight:40},
  {tier:'green',share:1/3,weight:185},
- {tier:'white',share:2/15,weight:150},
+ {tier:'green',potion:'heal',weight:60},
+ {tier:'white',share:2/15,weight:50},
  {tier:'none',weight:300},
-] as const satisfies readonly ({tier:'gold';weight:number}|{tier:'none';weight:number}|{tier:'purple';talisman:string;weight:number}|{tier:'blue'|'green'|'white';share:number;weight:number})[];
+] as const satisfies readonly ({tier:'gold';weight:number}|{tier:'none';weight:number}|{tier:'purple';talisman:string;weight:number}|{tier:'blue'|'green'|'white';share:number;weight:number}|{tier:'blue'|'green';potion:FramePotion;weight:number})[];
 export const frameDrawTotalWeight=frameDrawOdds.reduce((n,o)=>n+o.weight,0);
 export type FrameDrawOdd=typeof frameDrawOdds[number];
 /** The 羽币 a coin prize pays for a box of this price. */
 export function framePrizeCoins(price:number,share:number){return Math.max(5,Math.round(price*share/5)*5)}
 /** One draw, as kept on the member (the latest few) and shown in their own shop view. */
-export type FrameDrawRecord={requestId:string;box:FrameBoxId;at:number;tier:FramePrizeTier;frameId?:AvatarFrameId;talisman?:string;coins?:number};
+export type FrameDrawRecord={requestId:string;box:FrameBoxId;at:number;tier:FramePrizeTier;frameId?:AvatarFrameId;talisman?:string;coins?:number;potion?:FramePotion};
 /** The 常驻 box price, kept for older clients that read treasureShop.frameBox. */
 export const frameBoxPrice=frameBoxes[0].price;
 /** A drawn frame the member does not want can be sold back for this many 羽币; it leaves the collection and can be drawn again. */

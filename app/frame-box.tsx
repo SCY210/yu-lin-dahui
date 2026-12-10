@@ -8,7 +8,7 @@ import {FramedAvatar} from './avatar-frame';
 import {frameActions} from './frame-actions';
 import {FrameDrawShow,type DrawShowPrize,type DrawShowRect} from './frame-draw-show';
 import {FramePrizeArt,framePrizeItems,framePrizeKey,talismanEffect,type FramePrizeItem} from './frame-prize-art';
-import {avatarFrames,frameBase,frameDrawOdds,frameDrawPity,frameDrawTotalWeight,frameName,framePrizeCoins,framePrizeTiers,framesInBox,frameSellPrice,frameUpgradeFor,isAvatarFrame,openFrameBoxes,wornFrame,type AvatarFrameId,type FrameBoxId,type FrameDrawRecord,type FramePrizeTier} from '../lib/domain/avatar-frame-catalog';
+import {avatarFrames,frameBase,frameDrawOdds,frameDrawPity,frameDrawTotalWeight,frameName,framePotionEffects,framePotionNames,framePrizeCoins,framePrizeTiers,framesInBox,frameSellPrice,frameUpgradeFor,isAvatarFrame,openFrameBoxes,wornFrame,type AvatarFrameId,type FrameBoxId,type FrameDrawRecord,type FramePotion,type FramePrizeTier} from '../lib/domain/avatar-frame-catalog';
 import {talismanName} from '../lib/domain/talisman-catalog';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import './frame-box.css';
@@ -31,7 +31,8 @@ const tierName=(tier:FramePrizeTier)=>framePrizeTiers.find(t=>t.tier===tier)?.na
 const percent=(weight:number)=>(weight*100/frameDrawTotalWeight).toFixed(1).replace(/\.0$/,'')+'%';
 const goldChance=percent(frameDrawOdds.filter(o=>o.tier==='gold').reduce((n,o)=>n+o.weight,0));
 /** What one odds entry or one drawn prize is, in words. */
-function prizeLabel(p:{tier:FramePrizeTier;frameId?:string;talisman?:string;coins?:number}|typeof frameDrawOdds[number],price:number){
+function prizeLabel(p:{tier:FramePrizeTier;frameId?:string;talisman?:string;coins?:number;potion?:FramePotion}|typeof frameDrawOdds[number],price:number){
+ if('potion' in p&&p.potion)return framePotionNames[p.potion];
  if(p.tier==='gold')return 'frameId' in p&&p.frameId?`灵环「${frameName(p.frameId)}」`:'灵环（这个机缘匣里你还没有的款）';
  if(p.tier==='purple')return 'talisman' in p&&p.talisman?talismanName(p.talisman):'灵符';
  if(p.tier==='none')return '空空如也';
@@ -39,9 +40,10 @@ function prizeLabel(p:{tier:FramePrizeTier;frameId?:string;talisman?:string;coin
 }
 /** 开出灵环以外的奖品时，全屏演出（app/frame-draw-show.tsx）用的画面和文字。 */
 function prizeShow(prize:FrameDrawRecord,price:number,left:number):DrawShowPrize{
- const tier=prize.tier==='gold'?'none':prize.tier,art=<FramePrizeArt prize={{tier,talisman:prize.talisman as FramePrizeItem['talisman']}}/>;
+ const tier=prize.tier==='gold'?'none':prize.tier,art=<FramePrizeArt prize={{tier,talisman:prize.talisman as FramePrizeItem['talisman'],potion:prize.potion}}/>;
  if(tier==='none')return {tier,art,title:'空空如也',kicker:'羽林宝阁 · 机缘未至',note:'这一抽什么也没开出，天道酬勤照常计数，机缘还在后头。',line:left===1?'下一抽必出灵环':`再抽 ${left} 次内必出灵环`,take:'再接再厉'};
  if(prize.talisman)return {tier,art,title:`道友喜得「${talismanName(prize.talisman)}」`,note:talismanEffect(prize.talisman),line:`${tierName(tier)}档 · 已收进储物戒，自己挑时间使用`};
+ if(prize.potion)return {tier,art,title:`道友喜得「${framePotionNames[prize.potion]}」`,note:framePotionEffects[prize.potion],line:`${tierName(tier)}档 · 已收进储物戒，在灵宠的气血面板上服用`};
  return {tier,art,title:`道友喜得 ${prizeLabel(prize,price)}`,note:'羽币已到账，可以接着抽，也可以去宝阁换别的。',line:`${tierName(tier)}档 · 已存入你的羽币`};
 }
 const reducedMotion=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -49,7 +51,7 @@ const reducedMotion=()=>typeof matchMedia==='function'&&matchMedia('(prefers-red
 /** 机缘匣 in 羽林宝阁, laid out as a display cabinet: every frame sits in its own compartment wearing the member's
  * avatar. A draw gives one frame they do not own yet (lib/domain/avatar-frames.ts); when it lands, a lamp runs across
  * the compartments and stops on it, then FrameDrawShow reveals it full screen, flying out of that compartment (already
- * worn). Below the frames a second shelf shows the other prizes (灵符、羽币、空空如也); a draw that opens one of them
+ * worn). Below the frames a second shelf shows the other prizes (灵符、灵宠丹药、羽币、空空如也); a draw that opens one of them
  * runs the same lamp over both shelves, stops on that prize and plays the same reveal in the prize's tier colours. A compartment opens the frame's details, where an owned frame can be worn, taken off or sold back for
  * frameSellPrice 羽币 (it can be drawn again later). */
 export default function FrameBox({data,open,busy=false}:{data:ClubData;open:CardContext['open'];busy?:boolean}){
@@ -90,7 +92,7 @@ export default function FrameBox({data,open,busy=false}:{data:ClubData;open:Card
  // Each frame is a heavy animated SVG: a shelf of 6–12 moving at once dropped phones well under 30 fps, so the shelf
  // stays still apart from the frame being worn, and the detail dialog plays the chosen one.
  const face=(id:AvatarFrameId,size:string,still=false)=><FramedAvatar frame={id} size={size} still={still}><AvatarImage p={me} size="yf-avatar"/></FramedAvatar>;
- const draw=()=>{drawnFrom.current=new Set(owned);lastDraw.current=latest?.requestId;open(`抽${box.name}`,'frameDraw',{box:box.id,expectedPrice:price},[],v=>({box:v.box,expectedPrice:v.expectedPrice}),`花 ${count(price)} 羽币开启一次${box.name}：${goldChance} 开出灵环（只出你还没有的款，抽到后自动佩戴），否则开出灵符、羽币或空空如也。${left===1?'这一抽必出灵环。':`再抽 ${left} 次内必出灵环。`}囊中现有 ${count(balance)} 羽币，抽完剩余 ${count(balance-price)} 羽币（开出羽币另计）。`)};
+ const draw=()=>{drawnFrom.current=new Set(owned);lastDraw.current=latest?.requestId;open(`抽${box.name}`,'frameDraw',{box:box.id,expectedPrice:price},[],v=>({box:v.box,expectedPrice:v.expectedPrice}),`花 ${count(price)} 羽币开启一次${box.name}：${goldChance} 开出灵环（只出你还没有的款，抽到后自动佩戴），否则开出灵符、灵宠丹药、羽币或空空如也。${left===1?'这一抽必出灵环。':`再抽 ${left} 次内必出灵环。`}囊中现有 ${count(balance)} 羽币，抽完剩余 ${count(balance-price)} 羽币（开出羽币另计）。`)};
  const {wear,sell,upgrade}=frameActions(data,open),act=(go:()=>void)=>{setPicked(null);go()};
  const lamp=(id:string)=>{
   if(!run||run.box!==box.id)return '';
@@ -120,7 +122,7 @@ export default function FrameBox({data,open,busy=false}:{data:ClubData;open:Card
     <div><dt>已收集</dt><dd><strong>{ownedHere.length}</strong> / {shelf.length}</dd></div>
     <div><dt>天道酬勤</dt><dd>{complete?'—':left===1?<strong>本抽必出</strong>:<><strong>{left}</strong> 抽内</>}</dd></div>
    </dl>
-   <p className="fb-rule">每抽 <b className="fb-gold-text">{goldChance}</b> 开出灵环（金），否则开出灵符（紫）、羽币（蓝 · 绿 · 白）或空空如也；连续 {frameDrawPity-1} 次没出灵环，第 {frameDrawPity} 次必出。灵环只出你还没有的款；不想要的可以卖出，每款得 {count(frameSellPrice)} 羽币。</p>
+   <p className="fb-rule">每抽 <b className="fb-gold-text">{goldChance}</b> 开出灵环（金），否则开出灵符（紫）、灵宠丹药（蓝 · 绿）、羽币（蓝 · 绿 · 白）或空空如也；连续 {frameDrawPity-1} 次没出灵环，第 {frameDrawPity} 次必出。灵环只出你还没有的款；不想要的可以卖出，每款得 {count(frameSellPrice)} 羽币。</p>
    <details className="fb-odds"><summary>天机公示</summary>
     <table><thead><tr><th scope="col">档位</th><th scope="col">奖励</th><th scope="col">概率</th></tr></thead><tbody>
      {frameDrawOdds.map((o,i)=><tr key={i} className={'fb-tier-'+o.tier}><td><span className="fb-chip">{tierName(o.tier)}</span></td><td>{prizeLabel(o,price)}</td><td>{percent(o.weight)}</td></tr>)}
@@ -147,7 +149,7 @@ export default function FrameBox({data,open,busy=false}:{data:ClubData;open:Card
     </li>})}
     {Array.from({length:Math.max(blank3,blank4)},(_,i)=><li key={'blank'+i} className="fb-cell fb-blank" aria-hidden="true" data-c3={i<blank3?'':undefined} data-c4={i<blank4?'':undefined}><span className="fb-soon">虚位以待</span></li>)}
    </ul>
-   <div className="fb-subplaque" aria-hidden="true"><span>奇珍 · 灵符羽币</span></div>
+   <div className="fb-subplaque" aria-hidden="true"><span>奇珍 · 灵符丹药羽币</span></div>
    <ul className="fb-shelf fb-prize-shelf" aria-label={`其他奖品 · ${prizes.length} 样`}>
     {prizes.map(p=><li key={p.key} className={'fb-cell fb-pcell fb-tier-'+p.tier+lamp(p.key)}>
      <button type="button" ref={cellRef(p.key)} aria-label={`查看${p.name}（${tierName(p.tier)}档 · ${percentOf(p)}）`} aria-haspopup="dialog" disabled={busy||!!run} onClick={()=>setPickedPrize(p)}>
@@ -180,9 +182,9 @@ export default function FrameBox({data,open,busy=false}:{data:ClubData;open:Card
    </>:upgradedTo?<p className="fb-detail-state">已升级为「{upgradedTo.name}」· {worn===upgradedTo.id?'佩戴中':'收在储物戒'}</p>:<p className="fb-detail-state">尚未拥有 · 抽机缘匣随机可得</p>}
   </DialogContent></Dialog>}
   {pickedPrize&&<Dialog open onOpenChange={next=>{if(!next)setPickedPrize(null)}}><DialogContent className={'app-dialog fb-detail fb-prize-detail fb-tier-'+pickedPrize.tier}>
-   <DialogHeader><DialogTitle>{pickedPrize.name}</DialogTitle><DialogDescription>{pickedPrize.talisman?talismanEffect(pickedPrize.talisman):pickedPrize.tier==='none'?'什么也不出，天道酬勤照常计数。':`开出即到账 ${pickedPrize.name}。`}</DialogDescription></DialogHeader>
+   <DialogHeader><DialogTitle>{pickedPrize.name}</DialogTitle><DialogDescription>{pickedPrize.talisman?talismanEffect(pickedPrize.talisman):pickedPrize.potion?framePotionEffects[pickedPrize.potion]:pickedPrize.tier==='none'?'什么也不出，天道酬勤照常计数。':`开出即到账 ${pickedPrize.name}。`}</DialogDescription></DialogHeader>
    <div className="fb-detail-stage"><FramePrizeArt prize={pickedPrize} className="fb-prize-big"/></div>
-   <p className="fb-detail-state"><span className="fb-chip">{tierName(pickedPrize.tier)}</span> 每抽 {percentOf(pickedPrize)} · {pickedPrize.talisman?'开出后收进储物戒':pickedPrize.tier==='none'?'空空如也':'开出后存入羽币'}</p>
+   <p className="fb-detail-state"><span className="fb-chip">{tierName(pickedPrize.tier)}</span> 每抽 {percentOf(pickedPrize)} · {pickedPrize.talisman||pickedPrize.potion?'开出后收进储物戒':pickedPrize.tier==='none'?'空空如也':'开出后存入羽币'}</p>
   </DialogContent></Dialog>}
   {revealed?.prize&&<FrameDrawShow prize={prizeShow(revealed.prize,priceOf(revealed.prize.box),Math.max(1,frameDrawPity-(data.treasureShop.frameLuck?.[revealed.prize.box]??0)))} from={revealed.from} onClose={()=>setRevealed(null)}/>}
   {revealed?.id&&<FrameDrawShow frame={revealed.id} player={me} owned={ownedBase.filter(id=>boxOf(id)===boxOf(revealed.id!)).length} total={framesInBox(boxOf(revealed.id)).length} from={revealed.from} onClose={()=>setRevealed(null)}/>}

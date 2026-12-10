@@ -31,7 +31,7 @@ const drawButton=()=>buttons().find(b=>b.props.className?.includes('fb-draw'));
 const allCells=()=>renderer.root.findAll(n=>n.type==='li'&&n.props.className?.startsWith('fb-cell')&&!n.props.className.includes('fb-blank'));
 const cells=()=>allCells().filter(c=>!c.props.className.includes('fb-pcell'));
 const pcells=()=>allCells().filter(c=>c.props.className.includes('fb-pcell'));
-const prizeNames=['聚灵符','续脉符','替死符','金钟符','20 羽币','10 羽币','5 羽币','空空如也'];
+const prizeNames=['聚灵符','续脉符','替死符','金钟符','20 羽币','还魂丹','10 羽币','回春丹','5 羽币','空空如也'];
 const cellOf=name=>allCells().find(c=>c.findByType('button').props['aria-label'].startsWith('查看'+name));
 const lamps=()=>allCells().filter(c=>/fb-(lit|hit|trail)/.test(c.props.className)).map(c=>[text(c.findAll(n=>n.props.className==='fb-name')[0]),c.props.className.match(/fb-(lit|hit|trail2?)/)[0]]);
 const tagged=()=>cells().filter(c=>c.findAll(n=>n.type==='span'&&n.props.className==='fb-tag').length).map(c=>text(c.findAll(n=>n.props.className==='fb-name')[0]));
@@ -55,11 +55,12 @@ try{
  // 信息栏：价格、囊中羽币、已收集、规则和启匣一次按钮；卖出只在介绍里出现。
  const stats=text(renderer.root.findByProps({className:'fb-stats'}));
  for(const part of ['每抽30 羽币','囊中1,000 羽币','已收集2 / 6'])assert.ok(stats.includes(part),part);
- assert.ok(page().includes('每抽 5% 开出灵环（金），否则开出灵符（紫）、羽币（蓝 · 绿 · 白）或空空如也；连续 9 次没出灵环，第 10 次必出。灵环只出你还没有的款；不想要的可以卖出，每款得 50 羽币'));assert.ok(stats.includes('天道酬勤10 抽内'),'no draws yet: ten to go');assert.ok(!page().includes('必定集齐'),'sells make the old six-draw promise wrong');
+ assert.ok(page().includes('每抽 5% 开出灵环（金），否则开出灵符（紫）、灵宠丹药（蓝 · 绿）、羽币（蓝 · 绿 · 白）或空空如也；连续 9 次没出灵环，第 10 次必出。灵环只出你还没有的款；不想要的可以卖出，每款得 50 羽币'));assert.ok(stats.includes('天道酬勤10 抽内'),'no draws yet: ten to go');assert.ok(!page().includes('必定集齐'),'sells make the old six-draw promise wrong');
  // 下层奇珍格：灵环以外的奖品各占一格，写明概率和档位；点开看说明，不能操作。
  assert.deepEqual(pcells().map(c=>text(c.findAll(n=>n.props.className==='fb-name')[0])),prizeNames,'every other prize has a compartment, in odds order');
- assert.deepEqual(pcells().map(c=>text(c.findAll(n=>n.props.className==='fb-odd')[0])),['2%','4.5%','5%','10.5%','9.5%','18.5%','15%','30%']);
- assert.ok(pcells()[3].props.className.includes('fb-tier-purple'));assert.ok(pcells()[7].props.className.includes('fb-tier-none'));
+ assert.deepEqual(pcells().map(c=>text(c.findAll(n=>n.props.className==='fb-odd')[0])),['2%','4.5%','5%','10.5%','9.5%','4%','18.5%','6%','5%','30%']);
+ assert.ok(pcells()[3].props.className.includes('fb-tier-purple'));assert.ok(pcells()[9].props.className.includes('fb-tier-none'));
+ await view('还魂丹');assert.ok(page().includes('回满气血并解除重伤'));assert.ok(page().includes('每抽 4%'));assert.ok(page().includes('开出后收进储物戒'));
  await view('金钟符');assert.ok(titles().includes('金钟符'));assert.ok(page().includes('下一个输掉的计分小局不扣积分'));assert.ok(page().includes('每抽 10.5%'));assert.ok(page().includes('开出后收进储物戒'));assert.equal(sells().length,0);
  await view('空空如也');assert.ok(page().includes('天道酬勤照常计数'));
  assert.equal(text(drawButton()),'启匣一次 · 30 羽币');assert.ok(!drawButton().props.disabled);assert.equal(sells().length,0,'actions live in the details, not on the shelf');assert.equal(lamps().length,0);
@@ -94,7 +95,7 @@ try{
  assert.deepEqual(tagged(),['墨羽流云'],'the drawn compartment keeps its secret until the lamp stops');
  const seen=new Set(lit.map(l=>l[0]));await tick(300);lit=lamps();assert.ok(lit.some(l=>l[1]==='fb-trail'),'the lamp leaves a trail');lit.forEach(l=>seen.add(l[0]));
  for(let t=300;t<2100;t+=100){await tick(100);lamps().forEach(l=>seen.add(l[0]))}
- assert.equal(seen.size,14,'the lamp passes every frame and prize compartment');for(const n of [...names,...prizeNames])assert.ok(seen.has(n),n);assert.equal(revealTitle(),undefined);
+ assert.equal(seen.size,16,'the lamp passes every frame and prize compartment');for(const n of [...names,...prizeNames])assert.ok(seen.has(n),n);assert.equal(revealTitle(),undefined);
  await tick(200);assert.deepEqual(lamps(),[['竹林听风','fb-hit']],'the lamp stops on the drawn frame and only it flashes');assert.equal(revealTitle(),undefined,'the flash comes before the reveal');
  await tick(800);assert.equal(revealTitle(),'道友喜得「竹林听风」','a frame drawn back after a sale is revealed');
  assert.equal(globalThis.drawShow.frame,'bamboo-wind');assert.deepEqual(globalThis.drawShow.from,{x:12,y:34,width:100,height:140},'the full-screen reveal starts from the drawn compartment');
@@ -133,9 +134,9 @@ try{
  // 奖池：天机公示列出每一档；天道酬勤随连续没出灵环的次数倒数；开出灵符、羽币或空空如也都全屏揭晓（这里减少动态效果，不跑灯）。
  await mount({owned:['ink-feather'],balance:1000,draws:[],luck:{classic:7}});
  const odds=renderer.root.findByProps({className:'fb-odds'});const rows=odds.findAllByType('tr').slice(1).map(r=>r.findAllByType('td').map(text));
- assert.deepEqual(rows,[['金','灵环（这个机缘匣里你还没有的款）','5%'],['紫','聚灵符','2%'],['紫','续脉符','4.5%'],['紫','替死符','5%'],['紫','金钟符','10.5%'],['蓝','20 羽币','9.5%'],['绿','10 羽币','18.5%'],['白','5 羽币','15%'],['空','空空如也','30%']]);
+ assert.deepEqual(rows,[['金','灵环（这个机缘匣里你还没有的款）','5%'],['紫','聚灵符','2%'],['紫','续脉符','4.5%'],['紫','替死符','5%'],['紫','金钟符','10.5%'],['蓝','20 羽币','9.5%'],['蓝','还魂丹','4%'],['绿','10 羽币','18.5%'],['绿','回春丹','6%'],['白','5 羽币','5%'],['空','空空如也','30%']]);
  assert.ok(text(renderer.root.findByProps({className:'fb-stats'})).includes('天道酬勤3 抽内'));
- await press(drawButton(),'draw for a talisman');form=forms.at(-1);for(const part of ['5% 开出灵环','灵符、羽币或空空如也','再抽 3 次内必出灵环'])assert.ok(form.description.includes(part),part);
+ await press(drawButton(),'draw for a talisman');form=forms.at(-1);for(const part of ['5% 开出灵环','灵符、灵宠丹药、羽币或空空如也','再抽 3 次内必出灵环'])assert.ok(form.description.includes(part),part);
  await update({draws:[{requestId:'r1',box:'classic',at:1,tier:'purple',talisman:'shield'}],luck:{classic:8},balance:850});
  assert.equal(revealTitle(),'道友喜得「金钟符」','a talisman prize gets the full-screen reveal');assert.ok(globalThis.drawShow.prize.line.includes('紫档 · 已收进储物戒'));assert.equal(lamps().length,0);
  assert.ok(drawButton().props.disabled,'no second draw while the reveal is open');
@@ -150,6 +151,10 @@ try{
  assert.ok(titles().includes('空空如也'));assert.equal(globalThis.drawShow.prize.tier,'none');assert.ok(globalThis.drawShow.prize.note.includes('天道酬勤照常计数'));assert.equal(globalThis.drawShow.prize.line,'再抽 7 次内必出灵环');
  await press(button('再接再厉'),'close the empty reveal');assert.ok(!titles().includes('空空如也'));assert.ok(text(renderer.root.findByProps({className:'fb-recent'})).includes('空空如也'));
  await update({balance:820});assert.ok(!titles().includes('空空如也'),'a refresh without a new draw shows nothing');
+ // 灵宠丹药：收进储物戒，揭晓时写明作用。
+ await press(drawButton(),'draw a pill');await update({draws:[{requestId:'r10',box:'classic',at:10,tier:'blue',potion:'revive'},{requestId:'r9',box:'classic',at:9,tier:'none'}],luck:{classic:4},balance:790});
+ assert.equal(revealTitle(),'道友喜得「还魂丹」');assert.ok(globalThis.drawShow.prize.line.includes('蓝档 · 已收进储物戒'));assert.ok(globalThis.drawShow.prize.note.includes('解除重伤'));
+ await press(button('收下'),'take the pill');assert.ok(text(renderer.root.findByProps({className:'fb-recent'})).includes('还魂丹'));
  // 金档：收藏里多出一款，照旧揭晓灵环（这里仍是减少动态效果，直接揭晓），不弹奖励卡片。
  await press(drawButton(),'pity draw');await update({owned:['ink-feather','moon-mountain'],worn:'moon-mountain',draws:[{requestId:'r3',box:'classic',at:3,tier:'gold',frameId:'moon-mountain'}],luck:{classic:0}});
  assert.equal(globalThis.drawShow.prize,undefined);assert.equal(revealTitle(),'道友喜得「山月听潮」','gold reveals the frame (reduced motion is still on here, so at once)');

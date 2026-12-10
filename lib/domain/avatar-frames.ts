@@ -6,7 +6,7 @@ import {fail,type Account,type State} from './types';
 import {isClubOwner} from './ownership';
 import type {AvatarFrameId,FrameBoxId} from './avatar-frame-catalog';
 
-import {avatarFrames,frameBase,frameBoxes,frameDrawOdds,frameDrawPity,frameDrawTotalWeight,frameName,framePrizeCoins,frameSellPrice,frameUpgradeFor,framesInBox,isAvatarFrame,type FrameDrawOdd,type FrameDrawRecord} from './avatar-frame-catalog';
+import {avatarFrames,frameBase,frameBoxes,frameDrawOdds,framePotionNames,frameDrawPity,frameDrawTotalWeight,frameName,framePrizeCoins,frameSellPrice,frameUpgradeFor,framesInBox,isAvatarFrame,type FrameDrawOdd,type FrameDrawRecord} from './avatar-frame-catalog';
 import {talismanName} from './talisman-catalog';
 export {avatarFrames,frameBase,frameBoxes,frameBoxPrice,frameDrawOdds,frameDrawPity,frameDrawTotalWeight,framePrizeCoins,framePrizeTiers,type FrameDrawRecord,type FramePrizeTier,frameName,frameSellPrice,frameUpgradeFor,framesInBox,isAvatarFrame,openFrameBoxes,wornFrame,type AvatarFrameId,type FrameBoxId} from './avatar-frame-catalog';
 const frameIds=avatarFrames.map(f=>f.id) as [AvatarFrameId,...AvatarFrameId[]],boxIds=frameBoxes.map(b=>b.id) as [FrameBoxId,...FrameBoxId[]];
@@ -42,7 +42,7 @@ export function rollFramePrize(luck:number,random:()=>number):FrameDrawOdd{
 /** How many 空空如也 times a member keeps: enough to date the top 多谢惠顾 stage. */
 export const frameEmptyKeep=100;
 /** 启匣一次机缘匣：扣盒价，按 frameDrawOdds 开出一档奖励（金：这个机缘匣里还没有的灵环，抽到即佩戴；紫：一张灵符，收进储物戒；
- * 蓝绿白：羽币，另记一条奖励流水；空空如也：什么也不出）。同一机缘匣连续没出灵环的次数记在 frameLuck，满 frameDrawPity-1 次后下一抽必出灵环。
+ * 蓝绿白：羽币，另记一条奖励流水，或者一颗灵宠丹药，收进储物戒；空空如也：什么也不出）。同一机缘匣连续没出灵环的次数记在 frameLuck，满 frameDrawPity-1 次后下一抽必出灵环。
  * 每抽结果记在 frameDraws（只留最近 frameDrawKeep 条），同一请求编号重发只返回原结果，不重复扣费或发奖。 */
 export const frameDrawKeep=30;
 export function frameDraw(s:State,a:Account,input:unknown,now:number,random:()=>number=secureRandom):FrameDrawRecord|undefined{
@@ -69,6 +69,10 @@ export function frameDraw(s:State,a:Account,input:unknown,now:number,random:()=>
  }else if(odd.tier==='purple'){
   record.talisman=odd.talisman;reason=`${label}：开出${talismanName(odd.talisman)}`;
   p.talismans=[...(p.talismans??[]),{id:crypto.randomUUID(),kind:odd.talisman,at:now,requestId:c.requestId}];
+ }else if('potion' in odd){
+  // 灵宠丹药 go where bought ones are kept (lib/domain/pet-battle.ts petPotionBuy); a prize may go past the buying limit
+  record.potion=odd.potion;reason=`${label}：开出${framePotionNames[odd.potion]}`;
+  const h=p.pets=p.pets??{items:[]};h.potions={...h.potions,[odd.potion]:(h.potions?.[odd.potion]??0)+1};
  }else if(odd.tier==='none')reason=`${label}：空空如也`;
  else{record.coins=framePrizeCoins(price,odd.share);reason=`${label}：开出 ${record.coins} 羽币`}
  appendTreasureLedger(s,{playerId:p.id,delta:-price,kind:'redeem',reason,actor:a.id,at:now,requestId:c.requestId});
@@ -77,7 +81,7 @@ export function frameDraw(s:State,a:Account,input:unknown,now:number,random:()=>
  p.frameDraws=[...(p.frameDraws??[]),record].slice(-frameDrawKeep);
  // 「多谢惠顾」仙箓按累计次数推导；frameDraws 只留最近几条，所以另记总数和最早 100 次的时间（最高品阶 100 次）。
  if(odd.tier==='none'){const empty=p.frameEmpty??{count:0,at:[]};p.frameEmpty={count:empty.count+1,at:empty.at.length<frameEmptyKeep?[...empty.at,now]:empty.at}}
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'frameDraw',reason:'抽机缘匣',changes:{playerId:p.id,box:box.id,price,tier:odd.tier,...(record.frameId?{frameId:record.frameId}:{}),...(record.talisman?{talisman:record.talisman}:{}),...(record.coins?{coins:record.coins}:{})}});
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'frameDraw',reason:'抽机缘匣',changes:{playerId:p.id,box:box.id,price,tier:odd.tier,...(record.frameId?{frameId:record.frameId}:{}),...(record.talisman?{talisman:record.talisman}:{}),...(record.potion?{potion:record.potion}:{}),...(record.coins?{coins:record.coins}:{})}});
  return record;
 }
 export function frameEquip(s:State,a:Account,input:unknown){

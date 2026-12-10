@@ -165,6 +165,19 @@ test('the prize pool: gold is a frame, purple a talisman in the ring, and the co
  assert.deepEqual(s.audits.filter(a=>a.action==='frameDraw').map(a=>(a.changes as {tier:string}).tier),['purple','blue','gold']);
 });
 
+test('灵宠丹药 in the pool: 还魂丹 4%, 回春丹 6%, kept with the bought ones, past the buying limit too',()=>{
+ assert.deepEqual(frameDrawOdds.filter(o=>'potion' in o).map(o=>[o.tier,(o as {potion:string}).potion,o.weight]),[['blue','revive',40],['green','heal',60]]);
+ assert.deepEqual(frameDrawOdds.filter(o=>o.tier==='white').map(o=>o.weight),[50],'the 5-coin tier gave up the 10%');
+ const s=funded(frameBoxPrice*3),p=s.players[1];
+ const revive=open(s,rollFor(o=>'potion' in o&&o.potion==='revive'));
+ assert.deepEqual([revive.tier,revive.potion,revive.coins],['blue','revive',undefined]);
+ assert.deepEqual(p.pets?.potions,{revive:1},'a member with no pet yet keeps it too');
+ assert.equal(s.treasureLedger.at(-1)!.reason,'机缘匣：开出还魂丹');assert.equal(treasureBalance(s,'p1'),frameBoxPrice*2,'no coin prize');
+ p.pets!.potions={revive:1,heal:20};
+ assert.equal(open(s,rollFor(o=>'potion' in o&&o.potion==='heal')).potion,'heal');assert.deepEqual(p.pets?.potions,{revive:1,heal:21});
+ assert.deepEqual((s.audits.filter(a=>a.action==='frameDraw').at(-1)!.changes as {potion:string}).potion,'heal');
+});
+
 test('pity: after nine draws without a frame the tenth is a frame, then the count starts again, per box',()=>{
  assert.equal(frameDrawPity,10);
  const s=funded(frameBoxPrice*30),p=s.players[1],white=rollFor(o=>o.tier==='white');
