@@ -1,6 +1,7 @@
 'use client';
 import {useState} from 'react';
-import {Check,ChevronRight,Gem,Sparkles} from 'lucide-react';
+import {Check,ChevronRight,Sparkles} from 'lucide-react';
+import {RingIcon} from './club-icons';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {AvatarImage} from './avatar';
@@ -60,7 +61,7 @@ export function FrameBackpackEntry({data,open,busy=false,onOpenShop}:Props&{onOp
  const act:CardContext['open']=(...args)=>{setShow(false);open(...args)},toShop=()=>{setShow(false);onOpenShop()};
  return <>
   <button type="button" className="fbp-entry" aria-haspopup="dialog" onClick={()=>setShow(true)}>
-   <span className="fbp-entry-icon" aria-hidden="true"><Gem size={20}/></span>
+   <span className="fbp-entry-icon" aria-hidden="true"><RingIcon size={21}/></span>
    <span className="fbp-entry-text"><strong>储物戒 · 灵环 {list.length} 款 · 灵符 {held} 张 · 法宝 {items.length} 件</strong><small>{[worn?'佩戴中 · '+frameName(worn):'未佩戴',...live.map(name=>name+'生效中'),...(waiting?[waiting+' 件法宝待使用']:[])].join(' · ')}</small></span>
    <ChevronRight size={18} aria-hidden="true"/>
   </button>

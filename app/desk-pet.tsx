@@ -2,42 +2,50 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {PawPrint,X} from 'lucide-react';
 import type {ClubData} from '../lib/contracts/club';
-import {petInfo} from '../lib/domain/pet-catalog';
+import {petHatchGames,petInfo} from '../lib/domain/pet-catalog';
 import type {PetRun} from './pet-home';
 import './desk-pet.css';
 
-/** 桌宠 (docs/PETS.md): the carried pet walks along the top of the bottom bar on every page except 灵宠园, where the big
- * stage already shows it. The 3D drawing is public/lingchong/desk.html in a small iframe that ignores the pointer; this
+/** 桌宠 (docs/PETS.md): one of the player's pets, or an egg, walks along the top of the bottom bar on every page except
+ * 灵宠园, where the big stage already shows it. By default it is the carried pet; with several, the player picks one. The 3D drawing is public/lingchong/desk.html in a small iframe that ignores the pointer; this
  * component owns position and behaviour and sends the iframe what to do. Tap: it hops and says a line; hold: it is
  * stroked; drag: it is carried and dropped; the bubble offers 灵宠园 and 收起. Taps and strokes count as care, sent a few
- * at a time like on the stage, and the server caps them per day. Whether it is shown is kept on this device only. */
+ * at a time like on the stage, and the server caps them per day; an egg only rocks and talks. Whether it is shown and which
+ * one it is are kept on this device only. */
 
 export const deskPetKey='lc-desk-pet';
 export const deskPetEvent='lc-desk-pet-change';
 export function deskPetShown(){try{return localStorage.getItem(deskPetKey)!=='off'}catch{return true}}
 export function setDeskPetShown(on:boolean){try{localStorage.setItem(deskPetKey,on?'on':'off')}catch{}dispatchEvent(new Event(deskPetEvent))}
+export const deskPetPickKey='lc-desk-pet-pick';
+export function deskPetPick(){try{return localStorage.getItem(deskPetPickKey)??''}catch{return ''}}
+export function setDeskPetPick(id:string){try{localStorage.setItem(deskPetPickKey,id)}catch{}dispatchEvent(new Event(deskPetEvent))}
+type DeskItem={id:string;kind:string;stage:string;carried?:boolean;inNest?:boolean;hatch?:number};
+/** the picked pet if it is still in the ring, else the carried one, else the egg in the nest, else the first. */
+export function deskPetOf<T extends DeskItem>(items:T[],pick:string){return items.find(p=>p.id===pick)??items.find(p=>p.carried)??items.find(p=>p.inNest)??items[0]}
 
 const SIZE=100,SPEED=38,GRAVITY=2400,SLEEP_AFTER=70;
 type Mode='idle'|'walk'|'held'|'fall'|'sleep';
 type Press={id:number;x:number;y:number;t:number;moved:boolean;hold?:ReturnType<typeof setTimeout>;stroke?:ReturnType<typeof setInterval>};
 
 export default function DeskPet({data,page,onOpen,run}:{data:ClubData;page:string;onOpen:()=>void;run:PetRun}){
- const pet=data.treasureShop.pets?.items.find(p=>p.carried&&p.stage!=='egg');
- const [shown,setShown]=useState(true),[failed,setFailed]=useState(false),[bubble,setBubble]=useState<string|null>(null);
- useEffect(()=>{const sync=()=>setShown(deskPetShown());sync();addEventListener(deskPetEvent,sync);addEventListener('storage',sync);return()=>{removeEventListener(deskPetEvent,sync);removeEventListener('storage',sync)}},[]);
+ const [shown,setShown]=useState(true),[pick,setPick]=useState(''),[failedSrc,setFailedSrc]=useState(''),[bubble,setBubble]=useState<string|null>(null);
+ const pet=deskPetOf(data.treasureShop.pets?.items??[],pick),egg=pet?.stage==='egg';
+ useEffect(()=>{const sync=()=>{setShown(deskPetShown());setPick(deskPetPick())};sync();addEventListener(deskPetEvent,sync);addEventListener('storage',sync);return()=>{removeEventListener(deskPetEvent,sync);removeEventListener('storage',sync)}},[]);
+ const src=!pet?'':egg?`/lingchong/desk.html?kind=${pet.kind}&stage=egg&hatch=${Math.round(Math.min(1,(pet.hatch??0)/petHatchGames)*100)/100}`:`/lingchong/desk.html?kind=${pet.kind}&stage=${pet.stage}`;
+ const failed=!!src&&failedSrc===src;
  const active=!!pet&&shown&&!failed&&page!=='pets';
- const src=pet?`/lingchong/desk.html?kind=${pet.kind}&stage=${pet.stage}`:'';
  const frame=useRef<HTMLIFrameElement>(null),box=useRef<HTMLDivElement>(null),tip=useRef<HTMLDivElement>(null);
  const M=useRef({x:-1,y:0,vy:0,dir:0 as -1|0|1,mode:'idle' as Mode,goal:0,until:0,touched:0,ground:0,held:{dx:0,dy:0},pet:false});
  const placeRef=useRef<()=>void>(()=>undefined);
  const care=useRef<{tap:number;stroke:number;timer?:ReturnType<typeof setTimeout>;petId?:string;run:PetRun}>({tap:0,stroke:0,run});
  const send=useCallback((m:Record<string,unknown>)=>{frame.current?.contentWindow?.postMessage(m,location.origin)},[]);
  const sync=useCallback(()=>{const m=M.current;send({type:'desk:state',walk:m.mode==='walk'?m.dir:0,held:m.mode==='held'||m.mode==='fall',sleep:m.mode==='sleep',pet:m.pet,hidden:document.hidden})},[send]);
- const petId=pet?.id;
+ const petId=egg?undefined:pet?.id;
  useEffect(()=>{care.current.petId=petId;care.current.run=run},[petId,run]);
  const flushCare=useCallback(()=>{const c=care.current;if(c.timer)clearTimeout(c.timer);c.timer=undefined;if(!c.petId||!(c.tap||c.stroke))return;
   const payload={petId:c.petId,...(c.tap?{tap:c.tap}:{}),...(c.stroke?{stroke:c.stroke}:{})};c.tap=0;c.stroke=0;void c.run('petCare',payload).catch(()=>undefined)},[]);
- const addCare=useCallback((k:'tap'|'stroke')=>{const c=care.current;c[k]++;if(!c.timer)c.timer=setTimeout(flushCare,4000)},[flushCare]);
+ const addCare=useCallback((k:'tap'|'stroke')=>{const c=care.current;if(!c.petId)return;c[k]++;if(!c.timer)c.timer=setTimeout(flushCare,4000)},[flushCare]);
  useEffect(()=>()=>flushCare(),[flushCare]);
 
  /* lines come back from the iframe, which knows the pet's own lines */
@@ -47,10 +55,10 @@ export default function DeskPet({data,page,onOpen,run}:{data:ClubData;page:strin
    if(e.origin!==location.origin||e.source!==frame.current?.contentWindow||!e.data||typeof e.data.type!=='string')return;
    if(e.data.type==='desk:ready')sync();
    else if(e.data.type==='desk:line'&&typeof e.data.text==='string')setBubble(e.data.text);
-   else if(e.data.type==='desk:nowebgl'||e.data.type==='desk:error')setFailed(true);
+   else if(e.data.type==='desk:nowebgl'||e.data.type==='desk:error')setFailedSrc(src);
   };
   addEventListener('message',on);return()=>removeEventListener('message',on);
- },[active,sync]);
+ },[active,sync,src]);
  useEffect(()=>{if(!bubble)return;const t=setTimeout(()=>setBubble(null),3600);return()=>clearTimeout(t)},[bubble]);
 
  /* each page change: a little hop where it stands */
@@ -115,12 +123,12 @@ export default function DeskPet({data,page,onOpen,run}:{data:ClubData;page:strin
  const hide=()=>{setBubble(null);setDeskPetShown(false)};
 
  if(!pet||failed||page==='pets')return null;
- const name=pet.name||petInfo(pet.kind)?.name||'灵宠';
+ const name=pet.name||(egg?`${petInfo(pet.kind)?.name??''}灵蛋`:petInfo(pet.kind)?.name)||'灵宠';
  if(!shown)return <button type="button" className="desk-pet-tab" onClick={()=>setDeskPetShown(true)} aria-label={`放出桌宠${name}`} title={`放出${name}`}><PawPrint size={18} aria-hidden="true"/></button>;
  return <>
   <div ref={box} className="desk-pet" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} role="button" tabIndex={0} aria-label={`桌宠${name}：点一下打招呼，按住抚摸，拖动带它走`}
    onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();wake();send({type:'desk:act',act:'hop'});send({type:'desk:say',about:'head'});addCare('tap')}}}>
-   <iframe ref={frame} src={src} title={`桌宠${name}`} tabIndex={-1} aria-hidden="true"/>
+   <iframe key={src} ref={frame} src={src} title={`桌宠${name}`} tabIndex={-1} aria-hidden="true"/>
   </div>
   {bubble&&<div ref={tip} className="desk-pet-bubble" role="status"><span>{bubble}</span><button type="button" onClick={()=>{setBubble(null);onOpen()}}>灵宠园</button><button type="button" className="desk-pet-close" onClick={hide} aria-label="收起桌宠"><X size={14} aria-hidden="true"/></button></div>}
  </>;

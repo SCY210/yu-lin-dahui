@@ -11,16 +11,36 @@
 <script src="three.min.js"></script>
 <script src="kit.js"></script>
 <script>
-/* 桌宠 (docs/PETS.md): the carried pet in a small transparent window that app/desk-pet.tsx moves around every page.
+/* 桌宠 (docs/PETS.md): the chosen pet (or egg) in a small transparent window that app/desk-pet.tsx moves around every page.
    The app decides where it goes and what it does and says so by postMessage; this page only draws it. It is kept light
    for phones: one pet, no platform or shadow, at most 1.5x pixel ratio and 30 frames a second, and nothing while hidden. */
 (function () {
 'use strict';
 const q = new URLSearchParams(location.search), kind = q.get('kind') || '', stage = q.get('stage') || 'baby';
+const hatch = Math.max(0, Math.min(1, Number(q.get('hatch')) || 0));
 const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e) {} };
-if (!/^[a-z]+$/.test(kind) || !['baby', 'adult', 'ascend'].includes(stage)) { toParent({ type: 'desk:error' }); return; }
+if (!/^[a-z]+$/.test(kind) || !['egg', 'baby', 'adult', 'ascend'].includes(stage)) { toParent({ type: 'desk:error' }); return; }
 const s = document.createElement('script'); s.src = 'pets/' + kind + '.js';
 s.onload = start; s.onerror = () => toParent({ type: 'desk:error' }); document.head.appendChild(s);
+
+/* 灵蛋: the same egg as the 灵宠园 stage (stage.html buildEgg), coloured by the pet, without the nest; it glows more the
+   closer it is to hatching. It has no face or wings, so the shared motion only bounces and rocks it. */
+function buildEgg(K, pet) {
+  const E = Object.assign({ shell: 0xeef3ea, spot: 0x58b0a1, glow: 0x9fe8d6 }, (pet && pet.egg) || {}), H = 1.05;
+  const eggR = t => Math.max(0.001, Math.sin(t * Math.PI) * 0.44 * (1.1 - 0.28 * t)), eggY = t => (1 - Math.cos(t * Math.PI)) / 2 * H;
+  const pts = []; for (let i = 0; i <= 24; i++) { const t = i / 24; pts.push(new THREE.Vector2(eggR(t), eggY(t))); }
+  const g = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(); g.add(body); body.add(head);
+  const shell = K.part(K.vgrad(new THREE.LatheGeometry(pts, 32), E.shell, K.mix(E.shell, E.glow, 0.4), 0, H), 0xffffff,
+    { ow: 1.05, mat: { vertexColors: true, emissive: new THREE.Color(E.glow), emissiveIntensity: 0 } });
+  head.add(shell);
+  [[0.3, 0.35, 0], [1.4, 0.55, 1], [2.5, 0.3, 2], [3.3, 0.68, 0], [4.4, 0.45, 1], [5.4, 0.6, 2], [0.9, 0.8, 1], [2.0, 0.84, 0]].forEach(([a, t, k]) => {
+    const r = eggR(t) * 0.995, y = eggY(t), sp = new THREE.Mesh(new THREE.SphereGeometry(0.045 + k * 0.022, 10, 6), K.toon(E.spot));
+    sp.position.set(Math.sin(a) * r, y, Math.cos(a) * r); sp.lookAt(Math.sin(a) * r * 3, y, Math.cos(a) * r * 3); sp.scale.z = 0.3; head.add(sp);
+  });
+  const jaw = new THREE.Group(); head.add(jaw);
+  const update = now => { shell.material.emissiveIntensity = hatch * 0.4 * (0.75 + 0.25 * Math.sin(now * (2 + hatch * 5))); };
+  return { g, body, centerY: 0.02, head, jaw, eyes: [], blush: [], wings: [], tail: null, crest: null, lift: 0, hover: false, bouncy: 0.6, egg: true, update };
+}
 
 function start() {
   const pet = window.LingPets && window.LingPets[kind];
@@ -33,7 +53,7 @@ function start() {
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xffffff, 0x6f7f86, 0.55));
   const sun = new THREE.DirectionalLight(0xffffff, 0.62); sun.position.set(3, 6, 5); scene.add(sun);
-  const K = LingPetKit(THREE), B = pet.build(K, stage), root = new THREE.Group(); root.add(B.g); scene.add(root);
+  const K = LingPetKit(THREE), B = stage === 'egg' ? buildEgg(K, pet) : pet.build(K, stage), root = new THREE.Group(); root.add(B.g); scene.add(root);
 
   /* frame the resting pet: the camera looks at its middle from a little above, far enough that it fits */
   B.g.updateMatrixWorld(true);
@@ -44,7 +64,8 @@ function start() {
   camera.position.set(0, mid.y + dist * 0.18, dist); camera.lookAt(0, mid.y + 0.05, 0);
 
   const pick = a => a[Math.floor(Math.random() * a.length)];
-  const LINES = Object.assign({ head: ['啾！', '今晚打几局？'], pet: ['好舒服…', '主人最好了'], event: ['今晚有活动！'], drop: ['头好晕…'], wake: ['唔…再睡五分钟'] }, pet.lines || {});
+  const LINES = B.egg ? { head: ['咚咚…', '里面好像动了一下', '蛋壳暖暖的'], pet: ['暖暖的…', '里面在动！', '快出来了吗？'], drop: ['蛋壳差点裂了！'], wake: ['咚…'] }
+    : Object.assign({ head: ['啾！', '今晚打几局？'], pet: ['好舒服…', '主人最好了'], event: ['今晚有活动！'], drop: ['头好晕…'], wake: ['唔…再睡五分钟'] }, pet.lines || {});
   const S = { walk: 0, held: false, sleep: false, act: null, t0: 0, dur: 0, pet: false, yaw: -0.35, blinkAt: 1, blinkT: -9, hidden: false };
   const clock = () => performance.now() / 1000;
   const play = (name, dur) => { S.act = name; S.t0 = clock(); S.dur = dur; };
@@ -73,6 +94,7 @@ function start() {
     }
     if (S.walk) { hop += Math.abs(Math.sin(now * 13)) * 0.08; flap += 0.2 + Math.abs(Math.sin(now * 13)) * 0.2; tailWag += Math.sin(now * 13) * 0.15; }
     if (S.held) { roll = Math.sin(now * 4) * 0.22; flap += 0.6 + Math.abs(Math.sin(now * 14)) * 0.6; eye = Math.min(eye, 0.35); jaw = 0.35; tailWag = Math.sin(now * 9) * 0.4; }
+    if (B.egg) { roll += Math.sin(now * (S.walk ? 13 : 2)) * (S.walk ? 0.12 : 0.03) + (S.pet ? Math.sin(now * 6) * 0.05 : 0); }
     if (S.pet) { eye = 0.12; headZ += Math.sin(now * 3) * 0.16 + 0.14; flap += 0.12 + Math.sin(now * 16) * 0.08; }
     if (S.act) {
       const p = (now - S.t0) / S.dur;
@@ -87,7 +109,7 @@ function start() {
       }
     }
     /* face the way it walks, otherwise a three-quarter turn toward the viewer */
-    const target = S.walk ? S.walk * 1.15 : -0.35;
+    const target = B.egg ? 0 : S.walk ? S.walk * 1.15 : -0.35;
     S.yaw = angLerp(S.yaw, target, Math.min(1, dt * (S.walk ? 9 : 4)));
     const lift = B.lift ? B.lift + Math.sin(now * 1.6) * 0.07 : 0;
     root.position.set(0, lift, 0); root.rotation.y = S.yaw + yawFx;

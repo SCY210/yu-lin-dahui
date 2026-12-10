@@ -5,9 +5,10 @@ import {pathToFileURL} from 'node:url';
 import React,{act} from 'react';
 import {create} from 'react-test-renderer';
 
-// 桌宠 (app/desk-pet.tsx): who sees it, the tap/hold/drag gestures, care sent in batches, and 收起/放出 kept per device.
+// 桌宠 (app/desk-pet.tsx): which pet or egg it is, the tap/hold/drag gestures, care sent in batches, and 收起/放出 and the
+// pick kept per device.
 await build({entryPoints:['app/desk-pet.tsx'],outfile:'.test-output/desk-pet-ui.mjs',bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('.')},external:['react','react/*','react-dom','react-dom/*'],loader:{'.css':'empty'},banner:{js:"import {createRequire} from 'node:module';const require=createRequire(import.meta.url);"}});
-const {default:DeskPet}=await import(pathToFileURL(resolve('.test-output/desk-pet-ui.mjs')).href);
+const {default:DeskPet,setDeskPetPick}=await import(pathToFileURL(resolve('.test-output/desk-pet-ui.mjs')).href);
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const store=new Map(),listeners=new Map(),posted=[];
 globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v))};
@@ -35,9 +36,22 @@ const press=(type,x,y,id=1)=>box().props[{down:'onPointerDown',move:'onPointerMo
 const fromFrame=data=>act(()=>{for(const fn of listeners.get('message')??[])fn({origin:'https://club.example',source:frameWindow,data})});
 const realTimeout=setTimeout;const wait=ms=>new Promise(r=>realTimeout(r,ms));
 try{
- // Nobody carrying a hatched pet: nothing; an egg is not a desk pet either.
+ // No pets: nothing.
  await mount([]);assert.equal(renderer.toJSON(),null);
- await mount([pet({stage:'egg'})]);assert.equal(renderer.toJSON(),null);
+ // An egg can be a desk pet too: the window draws the egg, glowing by its hatch progress; tapping it is not sent as care.
+ await mount([pet({id:'e1',kind:'duck',stage:'egg',carried:false,inNest:true,hatch:3})]);
+ assert.equal(renderer.root.findByType('iframe').props.src,'/lingchong/desk.html?kind=duck&stage=egg&hatch=0.5');
+ await step(1);
+ await act(()=>{press('down',50,700,9);press('up',50,700,9)});
+ assert.ok(posted.some(m=>m.type==='desk:say'));
+ await act(()=>wait(4200));assert.equal(runs.length,0,'an egg is not cared for from the desk');
+ // Several pets: the carried one by default, the picked one once chosen, and back to the carried one if the pick is gone.
+ const two=[pet({id:'e1',kind:'duck',stage:'egg',carried:false,inNest:true,hatch:3}),pet()];
+ await mount(two);assert.equal(renderer.root.findByType('iframe').props.src,'/lingchong/desk.html?kind=dragon&stage=adult');
+ await act(()=>setDeskPetPick('e1'));assert.equal(store.get('lc-desk-pet-pick'),'e1');
+ assert.match(renderer.root.findByType('iframe').props.src,/kind=duck&stage=egg/);
+ await act(()=>setDeskPetPick('gone'));assert.equal(renderer.root.findByType('iframe').props.src,'/lingchong/desk.html?kind=dragon&stage=adult');
+ await act(()=>setDeskPetPick(''));
  // Carrying one: a small window draws it, given the kind and stage.
  await mount([pet()]);
  assert.equal(renderer.root.findByType('iframe').props.src,'/lingchong/desk.html?kind=dragon&stage=adult');
@@ -77,5 +91,5 @@ try{
  await mount([pet()],'pets');assert.equal(renderer.toJSON(),null);
  // A device without 3D: it quietly goes away.
  await mount([pet()],'ranking');await fromFrame({type:'desk:nowebgl'});assert.equal(renderer.toJSON(),null);
- console.log('PASS desk pet UI: only a carried hatched pet, hidden on 灵宠园, tap line and bubble, drag and fall, hold to stroke, batched care, 收起 and 放出 per device, no 3D');
+ console.log('PASS desk pet UI: eggs too, carried by default or the picked one, hidden on 灵宠园, tap line and bubble, drag and fall, hold to stroke, batched care, 收起 and 放出 per device, no 3D');
 }finally{if(renderer)await act(()=>renderer.unmount())}

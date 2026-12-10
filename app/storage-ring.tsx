@@ -1,6 +1,7 @@
 'use client';
 import {useState,type ReactNode} from 'react';
-import {Gem,Megaphone,Package,VenetianMask} from 'lucide-react';
+import {Megaphone,Package,VenetianMask} from 'lucide-react';
+import {RingIcon} from './club-icons';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import GiftArt,{productArtKind} from './gift-art';
@@ -53,7 +54,7 @@ export default function StorageRing({items,busy,name,onAir,onUseHorn,shelves,hea
  const [tab,setTab]=useState<Tab>(()=>!shelves||unused?'items':tabs.find(t=>t[2]>0)?.[0]??'frames');
  const summary=shelves?tabs.filter(t=>t[2]>0).map(([key,label,n])=>label+' '+n+(key==='frames'?' 款':key==='talismans'?' 张':' 件')).join(' · ')+(unused?' · '+unused+' 件待使用':''):items.length?items.length+' 件法宝'+(unused?' · '+unused+' 件待使用':''):'';
  return <section className={'ts-ring'+(heading?'':' ts-ring-bare')} aria-labelledby={heading?'ts-ring-title':undefined} aria-label={heading?undefined:'储物戒'}>
-  {heading&&<div className="ts-ring-head"><h2 id="ts-ring-title"><Gem size={19} aria-hidden="true"/>储物戒</h2><span>{summary||'空空如也'}</span></div>}
+  {heading&&<div className="ts-ring-head"><h2 id="ts-ring-title"><RingIcon size={19}/>储物戒</h2><span>{summary||'空空如也'}</span></div>}
   {shelves&&<div className="ts-ring-tabs" role="group" aria-label="储物戒分类">{tabs.map(([key,label,n])=><button type="button" key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}>{label}<span className="ts-ring-tab-count">{n}</span></button>)}</div>}
   {shelves&&tab==='frames'&&<div className="ts-ring-shelf">{shelves.frames}</div>}
   {shelves&&tab==='talismans'&&<div className="ts-ring-shelf">{shelves.talismans}</div>}
