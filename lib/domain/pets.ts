@@ -24,7 +24,8 @@ export const petRenameInput=z.object({petId:id,name:z.string().trim().min(1).max
 export const petCareInput=z.object({petId:id,...Object.fromEntries(petCareKinds.map(k=>[k,careCount.optional()])) as Record<typeof petCareKinds[number],z.ZodOptional<typeof careCount>>}).strict();
 export const petPillBuyInput=z.object({expectedPrice:z.number().int().min(1).max(1000000),requestId}).strict();
 export const petAscendInput=z.object({petId:id}).strict();
-export const petBreakInput=z.object({petId:id,expectedPrice:z.number().int().min(1).max(1000000),requestId}).strict();
+/** 破境丹: `useHeld` takes one kept from 宗门赏赐; otherwise it is bought at `expectedPrice`. */
+export const petBreakInput=z.object({petId:id,useHeld:z.literal(true).optional(),expectedPrice:z.number().int().min(1).max(1000000).optional(),requestId}).strict().refine(v=>v.useHeld||v.expectedPrice!==undefined,'请确认破境丹价格');
 export const petGiftInput=z.object({playerId:id,kind:z.enum(petKinds)}).strict();
 /** 宗主收回灵蛋：按 petId 指定；旧版页面只传 kind 时收回这一种里最早的那颗。 */
 export const petGiftRevokeInput=z.object({playerId:id,petId:id.optional(),kind:z.enum(petKinds).optional()}).strict().refine(v=>!!v.petId||!!v.kind,'要指定收回哪颗灵蛋');
@@ -302,21 +303,27 @@ export function petAscend(s:State,a:Account,input:unknown,now:number){
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petAscend',reason:'灵宠化形',changes:{playerId:p.id,kind:pet.kind,petId:pet.id}});
  return pet;
 }
-/** 破境丹：花羽币让破壳的灵宠马上升到下一阶（幼崽→成年→化形），不看局数和亲密，也不用化形丹。买了当场服下。 */
+/** 破境丹：让破壳的灵宠马上升到下一阶（幼崽→成年→化形），不看局数和亲密，也不用化形丹。宗门赏赐存着的先用（useHeld），
+ * 否则花羽币买了当场服下。 */
 export function petBreak(s:State,a:Account,input:unknown,now:number){
- const c=petBreakInput.parse(input),p=member(s,a,'使用破境丹'),pet=petOf(p,c.petId);
+ const c=petBreakInput.parse(input),p=member(s,a,'使用破境丹'),h=holding(p),pet=petOf(p,c.petId);
  const prior=s.treasureLedger.find(r=>r.actor===a.id&&r.requestId===c.requestId);
  if(prior){if(prior.playerId!==p.id||prior.reason!==petBreakItem.name)fail('此请求编号已经用于其他操作');return pet}
+ if(c.useHeld&&s.audits.some(x=>x.actor===a.id&&x.action==='petBreak'&&(x.changes as {requestId?:string}|undefined)?.requestId===c.requestId))return pet;
  if(!pet.hatchedAt)fail('灵蛋要先孵出来才能破境');
  if(pet.ascendedAt)fail('它已经化形，是最终形态了');
  if(activeCapture(pet,now))fail('它被押走了，回来以后才能破境');
- if(c.expectedPrice!==petBreakItem.price)fail(`409: ${petBreakItem.name}价格已更新，请刷新后重新确认`);
- if(treasureBalance(s,p.id)<petBreakItem.price)fail('囊中羽币不足');
+ if(c.useHeld){if(!(h.breaks??0))fail(`储物戒里没有${petBreakItem.name}`)}
+ else{
+  if(c.expectedPrice!==petBreakItem.price)fail(`409: ${petBreakItem.name}价格已更新，请刷新后重新确认`);
+  if(treasureBalance(s,p.id)<petBreakItem.price)fail('囊中羽币不足');
+ }
  home(pet,now);
  const from=petStage(pet);
- appendTreasureLedger(s,{playerId:p.id,delta:-petBreakItem.price,kind:'redeem',reason:petBreakItem.name,actor:a.id,at:now,requestId:c.requestId});
+ if(c.useHeld)h.breaks=(h.breaks??0)-1;
+ else appendTreasureLedger(s,{playerId:p.id,delta:-petBreakItem.price,kind:'redeem',reason:petBreakItem.name,actor:a.id,at:now,requestId:c.requestId});
  if(pet.grownAt)pet.ascendedAt=now;else pet.grownAt=now;
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBreak',reason:'服下破境丹',changes:{playerId:p.id,kind:pet.kind,petId:pet.id,from,to:petStage(pet),price:petBreakItem.price}});
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBreak',reason:'服下破境丹',changes:{playerId:p.id,kind:pet.kind,petId:pet.id,from,to:petStage(pet),requestId:c.requestId,...(c.useHeld?{held:true}:{price:petBreakItem.price})}});
  return pet;
 }
 export function applyPets(s:State,a:Account,action:string,input:unknown,now:number){
@@ -355,7 +362,7 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
    ...(stage==='egg'?{}:{stats:petStats(pet.kind,stage as FightStage,petLevel(pet.affinity)),...(stage==='ascend'?{}:{nextStats:petStats(pet.kind,stage==='baby'?'adult':'ascend',petLevel(pet.affinity))})}),
    care:Object.fromEntries(Object.keys(petCareRules).map(k=>[k,pet.care?.day===day?pet.care[k as keyof typeof petCareRules]??0:0]))};
  });
- return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,breakItem:petBreakItem,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
+ return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,breakItem:petBreakItem,breaks:h?.breaks??0,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
   warmedToday:(h?.items??[]).some(x=>x.warmDays?.includes(day)),
   giftKinds:isClubOwner(s,a)?petKinds:[]};
 }

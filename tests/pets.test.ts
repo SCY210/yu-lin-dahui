@@ -356,3 +356,29 @@ test('the egg in the nest can be swapped for another; the one taken out keeps it
  assert.equal(s.audits.filter(x=>x.reason==='孵化巢换蛋').length,2);
  assert.throws(()=>petHatch(s,m,{petId:b.id},t0+12*hour),/还没放进孵化巢|孵化巢/);
 });
+
+test('宗门赏赐 can give every 灵宠 item and 灵符: straight into each member, once per request, with a notice; a kept 破境丹 is taken free',()=>{
+ const s=fixture(),owner=acct(s,'A'),b=acct(s,'B'),B=s.players[1],C=s.players[2];
+ const give=(f:Record<string,unknown>,quantity=2)=>{const requestId=crypto.randomUUID();for(let i=0;i<2;i++)treasureGiftPack(s,owner,{title:'年终赏赐',playerIds:['B','C'],quantity,requestId,...f},t0)};
+ for(const petItem of ['fruit','pill','break','heal','revive','ward'])give({petItem});
+ give({talisman:'double'},3);
+ for(const p of [B,C]){
+  const h=p.pets!;
+  assert.deepEqual([h.fruits,h.pills,h.breaks,h.potions?.heal,h.potions?.revive,h.wards],[2,2,2,2,2,2],'a resent pack gives nothing more');
+  assert.equal(p.talismans?.filter(t=>t.kind==='double'&&t.usedAt===undefined).length,3);
+ }
+ assert.deepEqual(giftPackNotices(s,b,t0).map(n=>n.item).sort(),['灵果 × 2','化形丹 × 2','破境丹 × 2','回春丹 × 2','还魂丹 × 2','护主符 × 2','聚灵符 × 3'].sort());
+ assert.equal(s.treasureOrders.length,0,'no shop orders, no stock');assert.equal(treasureBalance(s,'B'),0);
+ assert.throws(()=>treasureGiftPack(s,owner,{title:'x',playerIds:['B'],petItem:'fruit',talisman:'double',requestId:crypto.randomUUID()},t0),/选一种/);
+ assert.throws(()=>treasureGiftPack(s,b,{title:'x',playerIds:['B'],petItem:'fruit',requestId:crypto.randomUUID()},t0),/只有宗主/);
+ // a kept 破境丹: taken without coins, once per request
+ const egg=petClaim(s,b,{requestId:crypto.randomUUID()},t0,()=>0);egg.hatchedAt=t0;
+ assert.equal(view(s,'B',t0).breaks,2);
+ const requestId=crypto.randomUUID();
+ petBreak(s,b,{petId:egg.id,useHeld:true,requestId},t0+1);petBreak(s,b,{petId:egg.id,useHeld:true,requestId},t0+2);
+ assert.equal(egg.grownAt,t0+1);assert.equal(egg.ascendedAt,undefined,'the resent request takes nothing more');assert.equal(B.pets!.breaks,1);
+ petBreak(s,b,{petId:egg.id,useHeld:true,requestId:crypto.randomUUID()},t0+3);
+ assert.equal(egg.ascendedAt,t0+3);assert.equal(B.pets!.breaks,0);assert.equal(treasureBalance(s,'B'),0);
+ const e2=petClaim(s,acct(s,'D'),{requestId:crypto.randomUUID()},t0,()=>0);e2.hatchedAt=t0;
+ assert.throws(()=>petBreak(s,acct(s,'D'),{petId:e2.id,useHeld:true,requestId:crypto.randomUUID()},t0),/储物戒里没有破境丹/);
+});

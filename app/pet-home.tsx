@@ -211,8 +211,12 @@ function BreakButton({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Pr
  const item=pets.breakItem;if(!item||pet.stage==='egg'||pet.stage==='ascend')return null;
  const to=pet.stage==='baby'?'成年':'化形',n=pet.nextStats,s=pet.stats;
  const gain=n&&s?`攻击 ${s.atk}→${n.atk}、防御 ${s.def}→${n.def}、气血 ${s.hp}→${n.hp}。`:'';
- const take=()=>open(`服下${item.name}`,'petBreak',{petId:pet.id,expectedPrice:item.price},[],v=>({petId:v.petId,expectedPrice:v.expectedPrice}),
+ const held=pets.breaks??0;
+ const take=()=>held>0?open(`服下${item.name}`,'petBreak',{petId:pet.id,useHeld:true},[],v=>({petId:v.petId,useHeld:true}),
+  `让「${title(pet)}」服下储物戒里的 1 颗${item.name}（宗门赏赐，还有 ${held} 颗），马上${to}，不用打满局数、不看亲密${pet.stage==='adult'?'，也不用化形丹':''}。${gain}${to==='化形'?'化形是最终形态，不能变回。':'成年后不能变回幼崽。'}`)
+  :open(`服下${item.name}`,'petBreak',{petId:pet.id,expectedPrice:item.price},[],v=>({petId:v.petId,expectedPrice:v.expectedPrice}),
   `花 ${count(item.price)} 羽币让「${title(pet)}」服下${item.name}，马上${to}，不用打满局数、不看亲密${pet.stage==='adult'?'，也不用化形丹':''}。${gain}${to==='化形'?'化形是最终形态，不能变回。':'成年后不能变回幼崽。'}囊中现有 ${count(balance)} 羽币。`);
+ if(held>0)return <button type="button" className="secondary" disabled={busy||pet.away} onClick={take}>{item.name} · 直接{to} · 储物戒里有 {held} 颗</button>;
  return <button type="button" className="secondary" disabled={busy||pet.away||balance<item.price} title={balance<item.price?'囊中羽币不足':undefined} onClick={take}>{item.name} · 直接{to} · {count(item.price)} 羽币</button>;
 }
 

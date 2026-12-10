@@ -107,6 +107,10 @@ try{
  assert.ok(forms.at(-1).description.includes('攻击 130→210'));assert.ok(forms.at(-1).description.includes('不用打满局数'));
  await mount(data({items:[pet({stage:'adult',stats,nextStats})],breakItem},700));
  assert.equal(button('破境丹 · 直接化形').props.disabled,true,'700 羽币 is not enough');
+ // one kept from 宗门赏赐 is taken free
+ await mount(data({items:[pet({stage:'baby',stats,nextStats})],breakItem,breaks:2},0));
+ await act(()=>button('储物戒里有 2 颗').props.onClick());
+ assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1',useHeld:true});assert.ok(forms.at(-1).description.includes('还有 2 颗'));
  await mount(data({items:[pet({stage:'ascend',stats})],breakItem},9000));
  assert.ok(!button('破境丹'),'nothing past 化形');assert.ok(!page().includes('破境 +'));
  // An adult: 化形 needs the pill as well; carrying and renaming go through confirmations with strict payloads.

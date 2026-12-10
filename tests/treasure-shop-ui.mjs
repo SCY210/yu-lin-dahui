@@ -50,6 +50,12 @@ try{
   assert.deepEqual(form.convert({title:' 年终赏赐 ',form:'coins',coins:'8',productId:products.options[0][0],quantity:1,message:' ',playerIds:[id],reason:'ignored'}),{title:'年终赏赐',playerIds:[id],coins:8});
   assert.deepEqual(form.convert({title:'挂件赏赐',form:'product',coins:8,productId:products.options[0][0],quantity:'1',message:'辛苦了',playerIds:[id]}),{title:'挂件赏赐',playerIds:[id],productId:products.options[0][0],quantity:1,message:'辛苦了'});
   assert.throws(()=>form.convert({title:'空赏赐',form:'coins',coins:8,playerIds:[]}),/至少选择一位/);
+  // every 灵宠 item and 灵符 can go in a pack
+  const kinds=form.fields.find(f=>f.key==='form').options.map(o=>o[0]);
+  for(const k of ['pet:quicken','pet:fruit','pet:pill','pet:break','pet:heal','pet:revive','pet:ward','talisman:double','talisman:shield','talisman:streak','talisman:proxy'])assert.ok(kinds.includes(k),k);
+  assert.deepEqual(form.convert({title:'灵宠赏赐',form:'pet:break',quickens:'2',message:'',playerIds:[id]}),{title:'灵宠赏赐',playerIds:[id],petItem:'break',quantity:2});
+  assert.deepEqual(form.convert({title:'灵符赏赐',form:'talisman:double',quickens:'3',message:'',playerIds:[id]}),{title:'灵符赏赐',playerIds:[id],talisman:'double',quantity:3});
+  assert.deepEqual(form.convert({title:'孵蛋',form:'pet:quicken',quickens:'1',message:'',playerIds:[id]}),{title:'孵蛋',playerIds:[id],petItem:'quicken',quantity:1});
   const soldOut=products.options.find(([,label])=>label.includes('已兑完'))[0];
   assert.throws(()=>form.convert({title:'缺货',form:'product',productId:soldOut,quantity:1,playerIds:[id]}),/库存不足/);}
  await mount({busy:true});assert.ok(buttons().filter(b=>b.props['aria-haspopup']==='dialog').every(b=>b.props.disabled));await expand('宗主管理');assert.ok(button('添加宝物').props.disabled);assert.ok(button('调整羽币').props.disabled);assert.ok(buttons().filter(b=>text(b).includes('确认完成')).every(b=>b.props.disabled));
