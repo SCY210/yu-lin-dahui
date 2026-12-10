@@ -6,7 +6,7 @@ import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {type PetKind,type PetRecord} from '../lib/domain/pets';
 import {battleMarks,markOf} from '../lib/domain/pet-buffs';
 import {fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince} from '../lib/domain/pet-battle-rules';
-import {isWounded,limitsOf,petBattle,petBattleLimits,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll} from '../lib/domain/pet-battle';
+import {isWounded,limitsOf,petBattle,petBattleLimits,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll,petRevivePlayer} from '../lib/domain/pet-battle';
 import {giftPackNotices} from '../lib/domain/gift-packs';
 import {realmLedger} from '../lib/domain/realm-rating';
 
@@ -62,6 +62,16 @@ test('雷纹白虎、镇岳玄武、北冥鲲鹏: 雷霆虎魄 hits three times,
  assert.deepEqual(petSkills.tiger.map(x=>x.name),['虎扑','裂空爪','虎啸','雷霆虎魄']);
  assert.deepEqual(skillsAt('turtle','baby').map(x=>x.id),['slam','shell']);
  assert.deepEqual(skillsAt('kun','ascend').map(x=>x.id),['flap','soar','swallow','nine']);
+});
+
+test('广寒灵兔: 清辉 weakens the other side, 月华 heals and guards, 满月 goes first',()=>{
+ const side=(kind:PetKind)=>{const max=petMaxHp(kind,'ascend',5);return {kind,stage:'ascend' as const,level:5,hp:max,max}};
+ assert.deepEqual(skillsAt('moon','ascend').map(x=>x.name),['软拍','清辉','月华','满月']);
+ const steps=[] as ReturnType<typeof fight>['steps'];
+ for(let seed=1;seed<=80;seed++)steps.push(...fight(side('moon'),side('qilin'),seed).steps.filter(x=>x.by===0));
+ assert.ok(steps.some(x=>x.move==='lull'&&x.note==='对方攻击下降'));
+ assert.ok(steps.some(x=>x.move==='mend'&&x.heal!==undefined&&x.note==='月华护体'));
+ assert.ok(steps.some(x=>x.move==='fullmoon'&&x.hits?.length===1));
 });
 
 test('气血 comes back 4% an hour and 1% a game it was carried for, never past the most it can have',()=>{
@@ -239,4 +249,21 @@ test('the owner sets the sortie limits: a day, a week, and how often one pet may
  assert.throws(()=>petBattle(s,acct(s,'D'),{targetId:'C',petId:'D-water',requestId:uuid()},t0+1),/被挑战够多了/,'one challenge a day for C now');
  petBattle(s,b,{targetId:'D',petId:mine.id,requestId:uuid()},t0+2,()=>0.5);rest();
  assert.throws(()=>petBattle(s,b,{targetId:'D',petId:mine.id,requestId:uuid()},t0+3),/今天已经出征 2 次了/);
+});
+
+test('the owner restores one member pets only, and only that member is told',()=>{
+ const s=fixture(),owner=acct(s,'A'),b=acct(s,'B'),c=acct(s,'C'),pb=give(s,'B','fire'),pc=give(s,'C','qilin');
+ pb.fight={hp:0,at:t0};pb.wounds=[{at:t0}];pc.fight={hp:3,at:t0};s.players.find(p=>p.id==='B')!.pets!.revives=[t0];
+ assert.deepEqual(petBattleView(s,owner,realmLedger(s,t0),t0).reviveTargets.map(t=>[t.playerId,t.pets,t.hurt,t.wounded]),[['B',1,1,1],['C',1,1,0]],'hurt first');
+ assert.deepEqual(petBattleView(s,b,realmLedger(s,t0),t0).reviveTargets,[],'members do not see the list');
+ assert.throws(()=>petRevivePlayer(s,b,{playerId:'B'},t0+1),/只有宗主/);
+ assert.throws(()=>petRevivePlayer(s,owner,{playerId:'D'},t0+1),/还没有破壳的灵宠/);
+ assert.throws(()=>petRevivePlayer(s,owner,{playerId:'nobody'},t0+1),/找不到/);
+ assert.deepEqual(petRevivePlayer(s,owner,{playerId:'B'},t0+1),{pets:1,cured:1});
+ assert.equal(pb.fight.hp,petMaxHp('fire','baby',1));assert.ok(!isWounded(pb,{hp:pb.fight.hp,max:petMaxHp('fire','baby',1)}));
+ assert.equal(pc.fight!.hp,3,'another member pet is untouched');
+ assert.deepEqual(s.players.find(p=>p.id==='B')!.pets!.revives,[t0],'no weekly 还魂丹 is used');
+ assert.equal(s.audits.at(-1)!.action,'petRevivePlayer');
+ assert.deepEqual(giftPackNotices(s,b,t0+2).map(n=>[n.pack,n.item]),[['灵宠回满','你的 1 只灵宠回满气血、解除重伤']]);
+ assert.deepEqual(giftPackNotices(s,c,t0+2),[],'only that member is told');
 });

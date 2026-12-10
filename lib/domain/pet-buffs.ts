@@ -4,11 +4,11 @@ import {woundHealMs,woundShareSince} from './pet-battle-rules';
 
 /** 灵宠增益 (docs/PETS.md). Only the pet a member carried when an activity started counts, and only once it has
  * hatched. Everything is replayed from the records like the points themselves, so a corrected score moves it too.
- * None of it touches 修为, realms, grouping or achievements; only 再生 and 潜伏 change season points. */
+ * None of it touches 修为, realms, grouping or achievements; only 再生, 潜伏 and 月华 change season points. */
 export const petCompanionCoins:Record<Exclude<PetStage,'egg'>,number>={baby:1,adult:2,ascend:3};
 export type PetTalent={name:string;effect:string;adult:number;ascend:number;limit:string};
 /** Unlocked when the pet is grown, stronger once it has ascended. `adult`/`ascend` are coins, except 祥瑞 (percent),
- * 再生 (the winning run it needs) and 潜伏 (the share of a win's base points). */
+ * 再生 (the winning run it needs), 潜伏 and 月华 (the share of a win's base points). */
 export const petTalents:Record<PetKind,PetTalent>={
  qing:{name:'顺风',effect:'一场里连赢 2 局以后，每再赢一局多给羽币',adult:1,ascend:2,limit:'每场最多 3 次'},
  fire:{name:'燃心',effect:'每场赢下的第一局多给羽币',adult:1,ascend:2,limit:'每周 3 场'},
@@ -23,11 +23,12 @@ export const petTalents:Record<PetKind,PetTalent>={
  fairy:{name:'月之祝福',effect:'每场赢下的第一局多给羽币',adult:1,ascend:2,limit:'每周 3 场'},
  psyduck:{name:'呆呆福气',effect:'每场第一次输球给安慰羽币',adult:1,ascend:2,limit:'每周 3 场'},
  duck:{name:'潜伏',effect:'一场里第一个输掉的局不扣分，反而加胜局基础分',adult:0.5,ascend:1,limit:'每场活动 1 次'},
+ moon:{name:'月华',effect:'一场里输过一局之后，赢下的第一局再多加胜局基础分',adult:0.5,ascend:1,limit:'每场活动 1 次'},
 };
 /** What a talent does at each stage, in words for the pet panel. */
 export function talentStrength(kind:PetKind,stage:'adult'|'ascend'){
  const t=petTalents[kind],v=t[stage];
- return kind==='qilin'?`+${v}%`:kind==='axolotl'?`连胜 ${v} 局起`:kind==='duck'?(v===1?'加一局':'加半局'):`+${v} 羽币`;
+ return kind==='qilin'?`+${v}%`:kind==='axolotl'?`连胜 ${v} 局起`:kind==='duck'||kind==='moon'?(v===1?'加一局':'加半局'):`+${v} 羽币`;
 }
 /** Weekly limits, per member: activities for 燃心, 润泽, 雷霆, 镇岳 and 扶摇, triggers for 涅槃, bounties for 祥瑞. */
 export const petWeeklyLimit:Partial<Record<PetKind,number>>={fire:3,water:3,fairy:3,psyduck:3,dragon:2,phoenix:2,qilin:2,turtle:2,kun:2};

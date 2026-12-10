@@ -105,6 +105,18 @@ test('潜伏 turns the first lost game of an activity into half a win (a whole o
  assert.deepEqual(season(ascended).rows.map(r=>r.points),[3]);
 });
 
+test('月华 adds half a win (a whole one once ascended) to the first game won after a loss in an activity',()=>{
+ const play=(stage:'baby'|'adult')=>{const s=coinFixture();give(s,'p0','moon',stage);
+  activity(s,'a',at+2*hour,[true,false,true,true]);activity(s,'b',at+6*hour,[false,false,true]);activity(s,'c',at+10*hour,[true,true]);return season(s)};
+ const {effects,rows}=play('adult'),plain=play('baby').rows;
+ assert.deepEqual(rows.map(r=>r.petMoonPoints),[0,0,1.5,0,0,0,1.5,0,0],'once an activity, only after a loss, never without one');
+ assert.equal(effects.moonlit.size,2);
+ assert.deepEqual(rows.map(r=>r.points-r.petMoonPoints),plain.map(r=>r.points),'nothing else changes: no upset or streak bonus on top, and a loss still costs its point');
+ const ascended=coinFixture();give(ascended,'p0','moon','ascend');activity(ascended,'a',at+2*hour,[false,true]);
+ assert.deepEqual(season(ascended).rows.map(r=>r.petMoonPoints),[0,3]);
+ assert.equal(play('baby').effects.moonlit.size,0,'a baby has no talent yet');
+});
+
 test('partners who both carry a pet gain 1 道缘 per game they win together, three times an activity',()=>{
  const s=coinFixture();activity(s,'a',at+2*hour,[true,true,true,true,false]);
  const pair=(st:State)=>bondPairs(st).find(p=>p.a==='p0'&&p.b==='p1')!.score;
