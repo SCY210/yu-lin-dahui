@@ -5,7 +5,7 @@ import {appendTreasureLedger} from './treasure-ledger';
 import {giftMessageInput} from './bonds';
 import {giftNoticeDays,type GiftNotice} from './bond-tiers';
 import {fail,type Account,type State,type TreasureOrder} from './types';
-import {petQuickenItem,petQuickenProductId} from './pet-catalog';
+import {petQuickenItem} from './pet-catalog';
 
 /** 宗门赏赐 (docs/GIFT_PACKS.md): the owner gives each chosen member the same coins, the same shop product free of
  * charge, or the same number of 催灵火 for their 灵宠 eggs (docs/PETS.md), in one transaction. A pack moves no bond: it carries no giver or receiver, only its own pack fields. */
@@ -36,7 +36,8 @@ function recipient(s:State,playerId:string){
 export function treasureGiftPack(s:State,a:Account,input:unknown,now:number){
  if(!isClubOwner(s,a))fail('403: 只有宗主可以发放赏赐');
  const c=treasureGiftPackInput.parse(input),packId=c.requestId,ids=[...new Set(c.playerIds)];
- const prior=s.treasureLedger.filter(r=>r.packId===packId).length+s.treasureOrders.filter(o=>o.packId===packId).length;
+ const prior=s.treasureLedger.filter(r=>r.packId===packId).length+s.treasureOrders.filter(o=>o.packId===packId).length
+  +s.players.filter(p=>p.pets?.quickenGifts?.some(g=>g.packId===packId)).length;
  if(prior)return {packId,count:prior};
  const people=ids.map(id=>recipient(s,id)),note=c.message?{message:c.message}:{},pack={packId,packTitle:c.title,packFrom:a.playerId};
  if(c.coins!==undefined){
@@ -45,9 +46,10 @@ export function treasureGiftPack(s:State,a:Account,input:unknown,now:number){
   return {packId,count:people.length};
  }
  if(c.petItem==='quicken'){
-  // 催灵火 are no shop stock: each member gets a delivered record, and the eggs panel counts what is left to burn.
+  // 催灵火 are no shop product (an order must name one in the database): each member's 灵宠 record keeps the pack, and
+  // the eggs panel counts what is left to burn.
   const quantity=c.quantity??1;
-  for(const {player,account} of people)s.treasureOrders.push({id:crypto.randomUUID(),playerId:player.id,accountId:account.id,productId:petQuickenProductId,productName:petQuickenItem.name,kind:'digital',price:0,quantity,total:0,status:'fulfilled',created:now,updated:now,handledBy:a.id,requestId:`pack:${packId}:${player.id}`,...pack,...note});
+  for(const {player} of people){const h=player.pets??={items:[]};(h.quickenGifts??=[]).push({packId,title:c.title,from:a.playerId,quantity,at:now,...note})}
   s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'treasureGiftPack',reason:`宗门赏赐「${c.title}」：每人「${petQuickenItem.name}」× ${quantity}，共 ${people.length} 人`,changes:{packId,count:people.length,petItem:'quicken',quantity}});
   return {packId,count:people.length};
  }
@@ -69,9 +71,10 @@ export function treasureGiftPack(s:State,a:Account,input:unknown,now:number){
 
 /** Packs this member received and has not acknowledged yet, shown in the gift popup with the sect as the giver. Their ids
  * start with `pack:` so they share the gift popup's acknowledgement list without meeting a ledger row id. */
-export function giftPackNotices(s:Pick<State,'treasureLedger'|'treasureOrders'>,a:Pick<Account,'playerId'|'giftSeen'>,now:number):GiftNotice[]{
+export function giftPackNotices(s:Pick<State,'treasureLedger'|'treasureOrders'>&Partial<Pick<State,'players'>>,a:Pick<Account,'playerId'|'giftSeen'>,now:number):GiftNotice[]{
  const seen=new Set(a.giftSeen??[]),since=now-giftNoticeDays*86400000,fresh=(id:string,at:number)=>at>=since&&at<=now&&!seen.has('pack:'+id);
  const coins=s.treasureLedger.filter(r=>r.packId&&r.playerId===a.playerId&&fresh(r.id,r.at)).map(r=>({id:'pack:'+r.id,fromPlayerId:r.packFrom??'',pack:r.packTitle??'',coins:r.delta,value:r.delta,affinity:0,...(r.message?{message:r.message}:{}),at:r.at}));
  const items=s.treasureOrders.filter(o=>o.packId&&o.playerId===a.playerId&&o.status!=='cancelled'&&fresh(o.id,o.created)).map(o=>({id:'pack:'+o.id,fromPlayerId:o.packFrom??'',pack:o.packTitle??'',coins:0,item:`${o.productName} × ${o.quantity}`,...(o.status==='fulfilled'?{instant:true}:{}),value:0,affinity:0,...(o.message?{message:o.message}:{}),at:o.created}));
- return [...coins,...items].sort((x,y)=>x.at-y.at||x.id.localeCompare(y.id));
+ const quickens=(s.players?.find(p=>p.id===a.playerId)?.pets?.quickenGifts??[]).filter(g=>fresh(g.packId,g.at)).map(g=>({id:'pack:'+g.packId,fromPlayerId:g.from,pack:g.title,coins:0,item:`${petQuickenItem.name} × ${g.quantity}`,instant:true,value:0,affinity:0,...(g.message?{message:g.message}:{}),at:g.at}));
+ return [...coins,...items,...quickens].sort((x,y)=>x.at-y.at||x.id.localeCompare(y.id));
 }

@@ -218,7 +218,7 @@ test('宗门赏赐 can give 催灵火: the member holds them and burns one free 
  assert.ok(s.audits.some(x=>x.action==='petQuicken'&&x.reason==='使用宗门赏赐的催灵火'));
  // none left: the free one is refused, buying still works
  const c=acct(s,'C'),e2=petClaim(s,c,{requestId:crypto.randomUUID()},t0,()=>0);
- s.players.find(p=>p.id==='C')!.pets!.quickensUsed=2;
+ s.players.find(p=>p.id==='C')!.pets!.quickensUsed=2;assert.equal(s.treasureOrders.length,0,'no shop orders: the database only takes orders for real products');
  assert.throws(()=>petQuicken(s,c,{petId:e2.id,useHeld:true,requestId:crypto.randomUUID()},t0),/没有宗门赏赐的催灵火/);
  assert.throws(()=>petQuicken(s,c,{petId:e2.id,requestId:crypto.randomUUID()},t0),/请选择/);
 });

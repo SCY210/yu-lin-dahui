@@ -63,6 +63,12 @@ try{
  const owner=(await (await get('owner')).json()).players.find(x=>x.id==='p1');
  assert.deepEqual(owner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','axolotl']);
  assert.deepEqual(owner.revocablePets.map(x=>x.source).sort(),['draw','gift'],'every unhatched egg can be taken back');
+ // 宗门赏赐 of 催灵火 goes through the real database (no shop order, which must name a real product).
+ const pack=crypto.randomUUID();
+ r=await post('owner','treasureGiftPack',{title:'孵蛋',playerIds:['p1'],petItem:'quicken',quantity:2},pack);assert.equal(r.status,200,await r.clone().text());
+ r=await post('owner','treasureGiftPack',{title:'孵蛋',playerIds:['p1'],petItem:'quicken',quantity:2},pack);assert.equal(r.status,200);
+ const gifted=(await (await get('member1')).json());
+ assert.equal(gifted.treasureShop.pets.quicken.held,2,'given once');assert.ok(gifted.me.giftNotices.some(n=>n.item==='催灵火 × 2'));
  // 宝阁灵蛋: charged once for a resent request; the owner takes it back and the coins return.
  r=await post('owner','treasureGrant',{playerId:'p1',amount:500,reason:'测试'});assert.equal(r.status,200,await r.clone().text());
  const egg2=crypto.randomUUID();
