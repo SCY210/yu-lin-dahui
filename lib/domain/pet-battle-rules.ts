@@ -71,9 +71,15 @@ export const lean:Record<PetKind,{atk:number;def:number;spd:number;hp:number}>={
  moon:{atk:0.96,def:1.0,spd:1.05,hp:1.02},
 };
 /** Each pet's attack at each stage (baby, adult, ascend), found by scripts/pet-battle-tune.ts. */
-export const power:Record<PetKind,[number,number,number]>={qing:[0.885,0.954,1.002],fire:[0.883,0.893,0.932],water:[1.042,1.023,0.893],dragon:[1.026,1.032,0.953],phoenix:[0.847,1.012,0.907],qilin:[0.967,0.941,0.983],tiger:[0.819,0.859,0.903],turtle:[0.947,0.761,0.802],kun:[0.745,0.736,0.799],axolotl:[1.028,0.979,0.916],duck:[0.964,1.004,1.017],moon:[0.897,0.859,0.883]};
+export const power:Record<PetKind,[number,number,number]>={qing:[0.959,1.097,1.041],fire:[0.904,0.986,0.904],water:[0.993,1.029,0.891],dragon:[1.001,1.043,0.941],phoenix:[0.814,0.999,0.914],qilin:[0.94,0.95,0.933],tiger:[0.814,0.863,0.895],turtle:[0.919,0.766,0.771],kun:[0.71,0.721,0.758],axolotl:[1.011,0.94,0.85],duck:[0.97,1.015,1.005],moon:[0.847,0.822,0.81]};
+/** 稀有度加成 (docs/PET_BATTLE.md): 珍稀 and 宗主赠予 pets hit harder and have more 气血 than the three common ones,
+ * by the same factor on both, so they win clearly against a common pet of the same stage. Each tier is balanced within
+ * itself by scripts/pet-battle-tune.ts. */
+export const rarityEdge:Record<'draw'|'rare'|'gift',number>={draw:1,rare:1.18,gift:1.18};
+export const rarityOf=(kind:PetKind)=>petInfo(kind)?.pool??'draw';
+export const edgeOf=(kind:PetKind)=>rarityEdge[rarityOf(kind)];
 export const hpLean=(kind:PetKind)=>lean[kind]?.hp??1;
-export const petMaxHp=(kind:PetKind,stage:FightStage,level:number)=>Math.round(maxHp(stage,level)*hpLean(kind));
+export const petMaxHp=(kind:PetKind,stage:FightStage,level:number)=>Math.round(maxHp(stage,level)*hpLean(kind)*edgeOf(kind));
 
 export type SkillId='basic'|'gust'|'spin'|'tailwind'|'spark'|'foxfire'|'kindle'|'veil'|'surge'|'nourish'|'claw'|'flash'|'roar'|'thunder'|'plume'|'cry'|'rebirth'|'butt'|'jade'|'quake'|'bliss'|'pat'|'bubble'|'regen'|'tide'|'peck'|'lurk'|'ambush'|'feint'|'swipe'|'rend'|'howl'|'storm'|'slam'|'shell'|'coil'|'mountain'|'flap'|'soar'|'swallow'|'nine'|'lull'|'mend'|'fullmoon';
 export type Skill={id:SkillId;name:string;effect:string;cd:number};
@@ -113,7 +119,7 @@ type Side={f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Recor
  dodge:boolean;foiled:boolean;charged:boolean;stunned:boolean;reborn:boolean;lastHit:boolean;acted:boolean};
 function side(f:Fighter):Side{
  const base=stageStats[f.stage],l=lean[f.kind],lv=1+Math.min(0.2,Math.max(0,f.level-1)*0.02);
- return {f,atk:base.atk*l.atk*power[f.kind][stageRank[f.stage]]*lv,def:base.def*l.def*lv,spd:base.spd*l.spd,hp:Math.max(0,Math.min(f.max,Math.round(f.hp))),cd:{},burn:0,guard:0,weak:0,armor:0,slow:0,
+ return {f,atk:base.atk*l.atk*power[f.kind][stageRank[f.stage]]*edgeOf(f.kind)*lv,def:base.def*l.def*lv,spd:base.spd*l.spd,hp:Math.max(0,Math.min(f.max,Math.round(f.hp))),cd:{},burn:0,guard:0,weak:0,armor:0,slow:0,
   dodge:false,foiled:false,charged:false,stunned:false,reborn:false,lastHit:false,acted:false};
 }
 const damaging:Partial<Record<SkillId,number>>={basic:1,claw:1,butt:1,pat:1,peck:1,gust:1.2,spin:0.7,tailwind:1,spark:0.9,foxfire:1.6,kindle:1,surge:1.5,flash:1.1,roar:1.7,thunder:1.7,plume:1.4,cry:0.6,quake:1.5,bubble:0.8,tide:1.8,ambush:1.8,feint:0.8,swipe:1,slam:1,flap:1,rend:1.2,howl:1.3,storm:0.6,coil:1.1,mountain:1.5,soar:0.6,swallow:1.3,nine:1.7,lull:0.8,fullmoon:1.5};
