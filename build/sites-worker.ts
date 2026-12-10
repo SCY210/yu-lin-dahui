@@ -4,7 +4,7 @@ import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 import { secureResponse } from "../lib/security-headers";
 import { cancelUnreadWriteBody } from "../lib/write-security";
 import { flushPushOutbox } from "../lib/push-outbox";
-import { requestMetric } from "../lib/observability";
+import { requestMetric, workerException } from "../lib/observability";
 import { hostingRequest } from "../lib/hosting-request";
 import { operatorExport } from "../lib/operator-export";
 import {legacySiteRedirect} from '../lib/legacy-redirect';
@@ -24,9 +24,23 @@ export default {
     ctx.waitUntil(flushPushOutbox(env).catch(()=>{console.warn('Push delivery deferred')}));
   },
   async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
+    // Uncaught throws only show up as scriptThrewException in analytics; record which stage failed (never the message).
+    const stage = { name: 'redirect' };
+    try {
+      return await serve(request, env, ctx, stage);
+    } catch (error) {
+      console.error(JSON.stringify(workerException(request, stage.name, error)));
+      throw error;
+    }
+  },
+};
+
+async function serve(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>, stage: { name: string }) {
     const moved=legacySiteRedirect(request,(env as Cloudflare.Env&{CLUB_REDIRECT_ORIGIN?:string}).CLUB_REDIRECT_ORIGIN);
     if(moved)return moved;
+    stage.name = 'hosting';
     request = hostingRequest(request, env.YULIN_HOSTING_PROVIDER);
+    stage.name = 'export';
     const exported = await operatorExport(request, env);
     if (exported) return exported;
     const started = performance.now();
@@ -49,7 +63,9 @@ export default {
         },
       };
     }
+    stage.name = 'handler';
     const response = await runWithConnectorBinding(binding, () => handler.fetch(request, env, ctx));
+    stage.name = 'respond';
     const cancellation = cancelUnreadWriteBody(request);
     if (cancellation) ctx.waitUntil(cancellation);
     if (response.ok && ['/api/club','/api/notifications'].includes(new URL(request.url).pathname)) {
@@ -62,5 +78,4 @@ export default {
       console.log(JSON.stringify(requestMetric(request, response.status, performance.now() - started, requestId)));
     }
     return secured;
-  },
-};
+}
