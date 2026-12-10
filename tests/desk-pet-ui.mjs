@@ -28,7 +28,7 @@ const run=async(a,p)=>{runs.push([a,p])};
 let renderer;
 async function mount(items,page='home'){
  const el=React.createElement(DeskPet,{data:data(items),page,onOpen:()=>opened++,run});
- await act(()=>{renderer?renderer.update(el):(renderer=create(el,{createNodeMock:n=>n.type==='iframe'?{contentWindow:frameWindow}:{style:{},offsetWidth:120,offsetHeight:40}}))});
+ await act(()=>{if(renderer)renderer.update(el);else renderer=create(el,{createNodeMock:n=>n.type==='iframe'?{contentWindow:frameWindow}:{style:{},offsetWidth:120,offsetHeight:40}})});
 }
 const box=()=>renderer.root.findAll(n=>n.type==='div'&&n.props.className==='desk-pet')[0];
 const press=(type,x,y,id=1)=>box().props[{down:'onPointerDown',move:'onPointerMove',up:'onPointerUp'}[type]]({pointerId:id,clientX:x,clientY:y,type:'pointer'+type,currentTarget:{setPointerCapture(){}},preventDefault(){}});
