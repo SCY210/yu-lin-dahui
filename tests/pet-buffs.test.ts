@@ -69,10 +69,10 @@ test('虎威 pays wins by 10 or more points three times an activity, 镇岳 an a
  [[21,8],[21,11],[15,21],[19,21],[21,5],[21,9]].forEach(([a,b],i)=>{const start=e.start+60000+i*600000;coinMatch(s,e,'t-m'+i,{start,end:start+300000,scoreA:a,scoreB:b,games:[{a,b}]})});
  reconcileAutomaticCoins(s,at+12*hour);
  const talent=(p:string)=>petCoins(s,p).filter(r=>r[0]==='pet_talent').map(r=>r[2]);
- assert.deepEqual(talent('p0'),[3],'虎威: four wins by 10 or more, paid three times');
- assert.deepEqual(talent('p1'),[4],'镇岳: six games, an ascended one gives 4');
- assert.deepEqual(talent('p2'),[2],'扶摇: lost the second game, then won the next two');
- assert.deepEqual(talent('p3'),[4]);
+ assert.deepEqual(talent('p0'),[6],'虎威: four wins by 10 or more, paid three times × 2');
+ assert.deepEqual(talent('p1'),[6],'镇岳: six games, an ascended one gives 6');
+ assert.deepEqual(talent('p2'),[4],'扶摇: lost the second game, then won the next two');
+ assert.deepEqual(talent('p3'),[7]);
  const quiet=coinFixture();give(quiet,'p2','kun','adult');give(quiet,'p1','turtle','adult');activateAutomaticCoins(quiet,at-hour);
  activity(quiet,'q',at+2*hour,[false,false,true,true,true]);   // p2 wins twice, then loses three
  reconcileAutomaticCoins(quiet,at+12*hour);
