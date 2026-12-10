@@ -36,7 +36,10 @@
       mote: new THREE.OctahedronGeometry(1, 0), ball: new THREE.SphereGeometry(1, 16, 12), bead: new THREE.SphereGeometry(1, 10, 6),
       disc: capGeo(K, 22), dot: capGeo(K, 10), leaf: leafGeo(K, 10, 8)
     };
-    fx.skull = paint(K, new THREE.SphereGeometry(1, 26, 18), hideStops, (i, p) => (p.getY(i) + 0.55) / 1.25);
+    const sg = new THREE.SphereGeometry(1, 30, 22), sp = sg.attributes.position;
+    for (let i = 0; i < sp.count; i++) { const v = headWarp(sp.getX(i), sp.getY(i), sp.getZ(i)); sp.setXYZ(i, v[0], v[1], v[2]); }
+    sg.computeVertexNormals();
+    fx.skull = paint(K, sg, hideStops, (i, p) => (p.getY(i) + 0.55) / 1.25);
     fx.feather = paint(K, leafGeo(K, 10, 8), [C.deep, C.mid, C.fin, C.tip], (i, p) => (p.getY(i) + 0.9) / 1.8);
     fx.featherG = paint(K, leafGeo(K, 10, 8), [C.mid, C.sky, C.tip, C.tip, C.gold], (i, p) => (p.getY(i) + 0.9) / 1.8);
     return fx;
@@ -83,6 +86,13 @@
     return h;
   }
   const ellAt = (K, E, yaw, pitch, d) => K.V(E.x + E.a * Math.cos(pitch) * Math.sin(yaw) * d, E.y + E.b * Math.sin(pitch) * d, E.z + E.c * Math.cos(pitch) * Math.cos(yaw) * d);
+  /* the whale head on a unit sphere: a big rounded brow (the melon) bulging forward over a broad, flatter lower jaw */
+  function headWarp(x, y, z) {
+    const f = Math.max(0, z), up = Math.exp(-Math.pow((y - 0.25) / 0.45, 2)), lo = Math.exp(-Math.pow((y + 0.35) / 0.3, 2));
+    const X = x * (1 + 0.12 * lo), Y = y < -0.45 ? -0.45 + (y + 0.45) * 0.6 : y, Z = z + 0.16 * up * f * f - 0.04 * lo * f;
+    return [X, Y, Z];
+  }
+  const hdAt = (K, E, yaw, pitch, d) => { const v = headWarp(Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), Math.cos(pitch) * Math.cos(yaw)); return K.V(E.x + E.a * v[0] * d, E.y + E.b * v[1] * d, E.z + E.c * v[2] * d); };
   function faceOut(o, yaw, pitch) { o.rotation.order = 'YXZ'; o.rotation.set(-pitch, yaw, 0); }
 
   /* ---------- head: the whale's big round front — big friendly eyes, a long whale smile, pale throat grooves ---------- */
@@ -94,7 +104,7 @@
     if (mat.emissive) fx.mats.push({ mat: skull.material, base: mat.emissiveIntensity });
     const eyes = [], blush = [], z = o.eye;
     for (const s of [-1, 1]) {
-      const e = new THREE.Group(); e.position.copy(ellAt(K, E, 0.5 * s, 0.12, 1.01)); faceOut(e, 0.5 * s * 0.9, 0.12); head.add(e); eyes.push(e);
+      const e = new THREE.Group(); e.position.copy(hdAt(K, E, 0.52 * s, 0.02, 1.01)); faceOut(e, 0.52 * s * 0.95, 0.02); head.add(e); eyes.push(e);
       const dec = (geo, c, a, b, zz, x, y) => { const m = new THREE.Mesh(geo, basic(c)); m.scale.set(a, b, Math.max(a, b) * Math.max(a, b) / (2 * R)); m.position.set(x || 0, y || 0, zz); e.add(m); };
       dec(fx.disc, INK, 0.08 * z, 0.09 * z, 0);
       dec(fx.disc, C.iris, 0.066 * z, 0.076 * z, 0.003);
@@ -103,18 +113,22 @@
       dec(fx.dot, 0xffffff, 0.028 * z, 0.03 * z, 0.01, 0.02 * z, 0.032 * z);
       dec(fx.dot, 0xffffff, 0.012 * z, 0.012 * z, 0.01, -0.024 * z, -0.026 * z);
       const b = new THREE.Mesh(fx.bead, basic(0xff9ab0, { transparent: true, opacity: 0.5 }));
-      b.scale.set(o.blushR, o.blushR * 0.55, o.blushR * 0.3); b.position.copy(ellAt(K, E, 0.82 * s, -0.12, 0.99)); b.rotation.y = 0.75 * s; head.add(b); blush.push(b);
+      b.scale.set(o.blushR, o.blushR * 0.55, o.blushR * 0.3); b.position.copy(hdAt(K, E, 0.82 * s, -0.12, 0.99)); b.rotation.y = 0.75 * s; head.add(b); blush.push(b);
     }
     /* a long whale smile that curls up at both ends, and pale throat grooves on the white underside, drawn on the surface */
     const line = (pts, r, c) => { const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, r, 4, false), basic(c)); head.add(m); return m; };
-    const smile = []; for (let i = 0; i <= 16; i++) { const u = i / 16 * 2 - 1; smile.push(ellAt(K, E, u * 0.95, -0.3 + 0.2 * Math.pow(Math.abs(u), 2.2), 1.005)); }
+    const smile = []; for (let i = 0; i <= 16; i++) { const u = i / 16 * 2 - 1; smile.push(hdAt(K, E, u * 1.05, -0.33 + 0.24 * Math.pow(Math.abs(u), 2.4), 1.005)); }
     line(smile, R * 0.016, INK);
-    for (let i = -2; i <= 2; i++) { const g = []; for (let k = 0; k <= 8; k++) g.push(ellAt(K, E, i * 0.16, -0.5 - k / 8 * 0.75, 1.004)); line(g, R * 0.01, C.groove); }
-    const mi = ellAt(K, E, 0, -0.32, 0.9), inside = new THREE.Mesh(fx.bead, basic(C.mouth)); inside.scale.set(R * 0.2, R * 0.07, R * 0.12); inside.position.copy(mi); head.add(inside);
-    const jaw = new THREE.Group(); jaw.position.copy(ellAt(K, E, 0, -0.3, 0.6)); head.add(jaw);
-    const chin = part(fx.ball, C.belly, { part: 'head', outline: false, mat }); chin.scale.set(R * 0.3, R * 0.08, R * 0.2); chin.position.copy(ellAt(K, E, 0, -0.45, 0.8)).sub(jaw.position); jaw.add(chin);
-    const mouth = new THREE.Object3D(); mouth.position.copy(ellAt(K, E, 0, -0.25, 1.1)); head.add(mouth);
-    const crest = new THREE.Group(); crest.position.copy(ellAt(K, E, 0, 1.15, 0.97)); head.add(crest);
+    for (let i = -2; i <= 2; i++) { const g = []; for (let k = 0; k <= 8; k++) g.push(hdAt(K, E, i * 0.16, -0.5 - k / 8 * 0.75, 1.004)); line(g, R * 0.01, C.groove); }
+    const mi = hdAt(K, E, 0, -0.32, 0.9), inside = new THREE.Mesh(fx.bead, basic(C.mouth)); inside.scale.set(R * 0.2, R * 0.07, R * 0.12); inside.position.copy(mi); head.add(inside);
+    const jaw = new THREE.Group(); jaw.position.copy(hdAt(K, E, 0, -0.3, 0.6)); head.add(jaw);
+    const chin = part(fx.ball, C.belly, { part: 'head', outline: false, mat }); chin.scale.set(R * 0.3, R * 0.08, R * 0.2); chin.position.copy(hdAt(K, E, 0, -0.45, 0.8)).sub(jaw.position); jaw.add(chin);
+    const mouth = new THREE.Object3D(); mouth.position.copy(hdAt(K, E, 0, -0.25, 1.1)); head.add(mouth);
+    /* white freckles over the deep-blue brow and crown, like the spots of a whale shark */
+    [[0, 0.62, 1], [-0.3, 0.5, 0.8], [0.3, 0.5, 0.8], [-0.62, 0.62, 0.9], [0.62, 0.62, 0.9], [-0.18, 0.86, 0.7], [0.18, 0.86, 0.7], [-0.95, 0.42, 0.7], [0.95, 0.42, 0.7], [-1.3, 0.55, 0.8], [1.3, 0.55, 0.8], [-0.5, 1.0, 0.6], [0.5, 1.0, 0.6]].forEach(([y, p, k]) => {
+      const d = new THREE.Mesh(fx.dot, basic(0xffffff, { transparent: true, opacity: 0.85 })); d.scale.set(R * 0.05 * k, R * 0.05 * k, R * 0.01); d.position.copy(hdAt(K, E, y, p, 1.006)); faceOut(d, y, p); head.add(d);
+    });
+    const crest = new THREE.Group(); crest.position.copy(hdAt(K, E, 0, 1.15, 0.97)); head.add(crest);
     const top = new THREE.Object3D(); top.position.set(0, o.topY, 0); head.add(top);
     return { head, E, eyes, blush, jaw, mouth, crest, top };
   }

@@ -28,12 +28,19 @@
     const fx = {
       mats: [], motes: [], bob: [], ripples: [], heat: 1,
       mote: new THREE.OctahedronGeometry(1, 0), ball: new THREE.SphereGeometry(1, 16, 12), bead: new THREE.SphereGeometry(1, 10, 6),
-      disc: capGeo(K, 22), dot: capGeo(K, 10), limb: new THREE.SphereGeometry(1, 12, 9),
+      disc: capGeo(K, 22), dot: capGeo(K, 10), hexDot: capGeo(K, 6), limb: new THREE.SphereGeometry(1, 12, 9),
       dome: new THREE.SphereGeometry(1, 30, 14, 0, Math.PI * 2, 0, Math.PI / 2),
       hex: new THREE.CylinderGeometry(1, 1, 1, 6).rotateX(Math.PI / 2), hexTop: new THREE.SphereGeometry(1, 6, 4, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2)
     };
     /* skin: sea-green with a cream throat and lower face */
-    fx.skull = paint(K, new THREE.SphereGeometry(1, 24, 18), [C.skin, C.skin, C.cream], (i, p) => (-p.getY(i) * 1.2 + p.getZ(i) * 0.2 - 0.32) / 0.45);
+    const sg = new THREE.SphereGeometry(1, 28, 20), sp = sg.attributes.position;
+    for (let i = 0; i < sp.count; i++) { const v = headWarp(sp.getX(i), sp.getY(i), sp.getZ(i)); sp.setXYZ(i, v[0], v[1], v[2]); }
+    sg.computeVertexNormals();
+    fx.skull = paint(K, sg, [C.skin, C.skin, C.cream], (i, p) => (-p.getY(i) * 1.3 + p.getZ(i) * 0.15 - 0.3) / 0.35);
+    /* the snake's head: broad at the back, a rounded snout in front, flat on top */
+    const nh = new THREE.SphereGeometry(1, 20, 14), np = nh.attributes.position;
+    for (let i = 0; i < np.count; i++) { const x = np.getX(i), y = np.getY(i), z = np.getZ(i), f = Math.max(0, z); np.setXYZ(i, x * (1 - 0.28 * f + 0.1 * Math.max(0, -z)), (y > 0 ? y * 0.8 : y) * (1 - 0.22 * f), z); }
+    nh.computeVertexNormals(); fx.snakeHead = nh;
     return fx;
   }
   function mote(K, fx, parent, o) {
@@ -58,6 +65,14 @@
     if (o.mat && o.mat.emissive) fx.mats.push({ mat: m.material, base: o.mat.emissiveIntensity });
     return { m, curve };
   }
+  /* the turtle head on a unit sphere: a rounded snout pushed forward, the brow sloping down to it, full cheeks, a flat crown */
+  function headWarp(x, y, z) {
+    const f = Math.max(0, z), c = Math.exp(-Math.pow((y + 0.2) / 0.4, 2));
+    let X = x * (1 + 0.1 * c), Y = y > 0.4 ? 0.4 + (y - 0.4) * 0.7 : y, Z = z * (z > 0 ? 1.14 : 0.92);
+    Y -= 0.12 * f * f * Math.max(0, Y);
+    return [X, Y, Z];
+  }
+  const hdAt = (K, E, yaw, pitch, d) => { const v = headWarp(Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), Math.cos(pitch) * Math.cos(yaw)); return K.V(E.x + E.a * v[0] * d, E.y + E.b * v[1] * d, E.z + E.c * v[2] * d); };
   const ellAt = (K, E, yaw, pitch, d) => K.V(E.x + E.a * Math.cos(pitch) * Math.sin(yaw) * d, E.y + E.b * Math.sin(pitch) * d, E.z + E.c * Math.cos(pitch) * Math.cos(yaw) * d);
   function faceOut(o, yaw, pitch) { o.rotation.order = 'YXZ'; o.rotation.set(-pitch, yaw, 0); }
   function ellFace(o, E, yaw, pitch) {
@@ -95,7 +110,7 @@
     if (mat.emissive) fx.mats.push({ mat: skull.material, base: mat.emissiveIntensity });
     const eyes = [], blush = [], z = o.eye;
     for (const s of [-1, 1]) {
-      const e = new THREE.Group(); e.position.copy(ellAt(K, E, 0.4 * s, 0.08, 1.012)); faceOut(e, 0.4 * s * 0.9, 0.08); head.add(e); eyes.push(e);
+      const e = new THREE.Group(); e.position.copy(hdAt(K, E, 0.44 * s, 0.14, 1.012)); faceOut(e, 0.44 * s * 0.95, 0.1); head.add(e); eyes.push(e);
       const dec = (geo, c, a, b, zz, x, y) => { const m = new THREE.Mesh(geo, basic(c)); m.scale.set(a, b, Math.max(a, b) * Math.max(a, b) / (2 * R)); m.position.set(x || 0, y || 0, zz); e.add(m); };
       dec(fx.disc, INK, 0.085 * z, 0.095 * z, 0);
       dec(fx.disc, C.iris, 0.068 * z, 0.078 * z, 0.003);
@@ -103,21 +118,24 @@
       dec(fx.dot, 0xffffff, 0.028 * z, 0.03 * z, 0.009, 0.022 * z, 0.03 * z);
       dec(fx.dot, o.glint || 0xbfffee, 0.013 * z, 0.013 * z, 0.009, -0.022 * z, -0.032 * z);
       const b = new THREE.Mesh(fx.bead, basic(0xff8a8a, { transparent: true, opacity: 0.5 }));
-      b.scale.set(o.blushR, o.blushR * 0.55, o.blushR * 0.3); b.position.copy(ellAt(K, E, 0.78 * s, -0.22, 0.99)); b.rotation.y = 0.7 * s; head.add(b); blush.push(b);
+      b.scale.set(o.blushR, o.blushR * 0.55, o.blushR * 0.3); b.position.copy(hdAt(K, E, 0.78 * s, -0.22, 0.99)); b.rotation.y = 0.7 * s; head.add(b); blush.push(b);
     }
     /* a soft rounded beak and a smile */
     /* no muzzle: two nostril dots and a wide smile on the round face */
-    const fz = ellAt(K, E, 0, -0.12, 1.0);
+    const fz = hdAt(K, E, 0, -0.12, 1.0);
     for (const s of [-1, 1]) { const n = new THREE.Mesh(fx.bead, basic(C.skinD)); n.scale.set(R * 0.026, R * 0.018, R * 0.015); n.position.set(s * R * 0.07, fz.y, fz.z - R * 0.002); head.add(n); }
-    const sm = ellAt(K, E, 0, -0.32, 1.0), smile = new THREE.Mesh(new THREE.TorusGeometry(R * 0.2, R * 0.017, 3, 14, Math.PI), basic(INK)); smile.position.set(0, sm.y + R * 0.1, sm.z + R * 0.005); smile.rotation.set(0.3, 0, Math.PI); head.add(smile);
+    const sm = hdAt(K, E, 0, -0.32, 1.0), smile = new THREE.Mesh(new THREE.TorusGeometry(R * 0.2, R * 0.017, 3, 14, Math.PI), basic(INK)); smile.position.set(0, sm.y + R * 0.1, sm.z + R * 0.005); smile.rotation.set(0.3, 0, Math.PI); head.add(smile);
     /* mouth: hidden inside the face until the jaw drops */
-    const mi = ellAt(K, E, 0, -0.34, 0.9), inside = new THREE.Mesh(fx.bead, basic(C.mouth)); inside.scale.set(R * 0.14, R * 0.07, R * 0.1); inside.position.copy(mi); head.add(inside);
-    const jaw = new THREE.Group(); jaw.position.copy(ellAt(K, E, 0, -0.3, 0.7)); head.add(jaw);
-    const chin = part(fx.ball, C.cream, { part: 'head', outline: false, mat }); chin.scale.set(R * 0.2, R * 0.08, R * 0.16); chin.position.copy(ellAt(K, E, 0, -0.42, 0.78)).sub(jaw.position); jaw.add(chin);
-    const mouth = new THREE.Object3D(); mouth.position.copy(ellAt(K, E, 0, -0.3, 1.1)); head.add(mouth);
+    const mi = hdAt(K, E, 0, -0.34, 0.9), inside = new THREE.Mesh(fx.bead, basic(C.mouth)); inside.scale.set(R * 0.14, R * 0.07, R * 0.1); inside.position.copy(mi); head.add(inside);
+    const jaw = new THREE.Group(); jaw.position.copy(hdAt(K, E, 0, -0.3, 0.7)); head.add(jaw);
+    const chin = part(fx.ball, C.cream, { part: 'head', outline: false, mat }); chin.scale.set(R * 0.2, R * 0.08, R * 0.16); chin.position.copy(hdAt(K, E, 0, -0.42, 0.78)).sub(jaw.position); jaw.add(chin);
+    const mouth = new THREE.Object3D(); mouth.position.copy(hdAt(K, E, 0, -0.3, 1.1)); head.add(mouth);
     /* a few darker freckle-scales on the crown */
-    [[0, 0.8, 1], [-0.3, 1.05, 0.7], [0.3, 1.05, 0.7]].forEach(([y, p, k]) => { const d = new THREE.Mesh(fx.dot, basic(C.skinD)); d.scale.set(R * 0.12 * k, R * 0.09 * k, R * 0.02); d.position.copy(ellAt(K, E, y, p, 1.003)); faceOut(d, y, p); head.add(d); });
-    const crest = new THREE.Group(); crest.position.copy(ellAt(K, E, 0, 1.0, 0.98)); head.add(crest);
+    /* hexagonal scales on the crown and down the back of the head, echoing the shell */
+    [[0, 0.95, 1], [-0.55, 0.85, 0.8], [0.55, 0.85, 0.8], [Math.PI, 0.7, 0.9], [Math.PI - 0.6, 0.45, 0.75], [Math.PI + 0.6, 0.45, 0.75], [1.35, 0.42, 0.65], [-1.35, 0.42, 0.65]].forEach(([y, p, k]) => {
+      const d = new THREE.Mesh(fx.hexDot, basic(C.skinD)); d.scale.set(R * 0.14 * k, R * 0.14 * k, R * 0.02); d.position.copy(hdAt(K, E, y, p, 1.004)); faceOut(d, y, p); head.add(d);
+    });
+    const crest = new THREE.Group(); crest.position.copy(hdAt(K, E, 0, 1.0, 0.98)); head.add(crest);
     const top = new THREE.Object3D(); top.position.set(0, o.topY, 0); head.add(top);
     return { head, E, eyes, blush, jaw, mouth, crest, top };
   }
@@ -148,17 +166,27 @@
     const hd = new THREE.Group(); hd.position.copy(end); parent.add(hd);
     const look = o.look ? o.look.clone().normalize() : tan;
     hd.quaternion.setFromUnitVectors(V(0, 0, 1), look);
-    const h = o.r * 1.9, mat = o.mat || {};
-    const skull = part(fx.ball, C.snake, { part: 'tail', ow: 1.1, mat }); skull.scale.set(h * 0.82, h * 0.62, h * 1.05); skull.position.z = h * 0.55; hd.add(skull);
-    const jawp = part(fx.ball, C.snakeB, { part: 'tail', ow: 1.1, mat }); jawp.scale.set(h * 0.66, h * 0.35, h * 0.9); jawp.position.set(0, -h * 0.22, h * 0.62); hd.add(jawp);
+    const h = o.r * 2.3, mat = o.mat || {};
+    const skull = part(fx.snakeHead, C.snake, { part: 'tail', ow: 1.1, mat }); skull.scale.set(h * 0.78, h * 0.62, h * 0.95); skull.position.set(0, h * 0.05, h * 0.5); hd.add(skull);
+    const jawp = part(fx.snakeHead, C.snakeB, { part: 'tail', ow: 1.08, mat }); jawp.scale.set(h * 0.6, h * 0.3, h * 0.82); jawp.position.set(0, -h * 0.22, h * 0.52); hd.add(jawp);
+    /* a darker diamond on the crown */
+    const dm = new THREE.Mesh(fx.hexDot, basic(C.snakeD)); dm.scale.set(h * 0.2, h * 0.28, h * 0.02); dm.position.set(0, h * 0.44, h * 0.38); dm.rotation.set(-Math.PI / 2 + 0.25, 0, 0); hd.add(dm);
     for (const s of [-1, 1]) {
-      const eye = new THREE.Mesh(fx.ball, basic(o.eyeC || 0xffe27a)); eye.scale.setScalar(h * 0.22); eye.position.set(s * h * 0.5, h * 0.2, h * 0.85); hd.add(eye);
-      const sl = new THREE.Mesh(fx.ball, basic(INK)); sl.scale.set(h * 0.06, h * 0.17, h * 0.06); sl.position.set(s * h * 0.62, h * 0.2, h * 0.95); hd.add(sl);
-      const gl = new THREE.Mesh(fx.bead, basic(0xffffff)); gl.scale.setScalar(h * 0.05); gl.position.set(s * h * 0.58, h * 0.3, h * 1.02); hd.add(gl);
-      if (o.horns) { const hn = part(new THREE.ConeGeometry(1, 1, 6), C.gold, { part: 'tail', ow: 1.15, mat: o.hornMat }); hn.scale.set(h * 0.12, h * 0.5, h * 0.12); hn.position.set(s * h * 0.32, h * 0.62, h * 0.25); hn.rotation.set(-0.7, 0, -s * 0.35); hd.add(hn); }
+      /* big round eyes set high on the sides, looking forward: ink ball, coloured iris, pupil, glints */
+      const eg = new THREE.Group(); eg.position.set(s * h * 0.54, h * 0.26, h * 0.78); eg.lookAt(eg.position.clone().add(V(s * 0.6, 0.2, 0.78))); hd.add(eg);
+      const ball = new THREE.Mesh(fx.ball, basic(INK)); ball.scale.set(h * 0.27, h * 0.29, h * 0.17); eg.add(ball);
+      const iris = new THREE.Mesh(fx.ball, basic(o.eyeC || 0xffd25a)); iris.scale.set(h * 0.2, h * 0.22, h * 0.1); iris.position.z = h * 0.08; eg.add(iris);
+      const pup = new THREE.Mesh(fx.ball, basic(INK)); pup.scale.set(h * 0.1, h * 0.15, h * 0.06); pup.position.z = h * 0.13; eg.add(pup);
+      const gl = new THREE.Mesh(fx.bead, basic(0xffffff)); gl.scale.set(h * 0.07, h * 0.075, h * 0.04); gl.position.set(h * 0.06, h * 0.08, h * 0.17); eg.add(gl);
+      const gl2 = new THREE.Mesh(fx.bead, basic(0xffffff)); gl2.scale.setScalar(h * 0.03); gl2.position.set(-h * 0.05, -h * 0.08, h * 0.16); eg.add(gl2);
+      const bl = new THREE.Mesh(fx.bead, basic(0xff8ab0, { transparent: true, opacity: 0.55 })); bl.scale.set(h * 0.12, h * 0.06, h * 0.05); bl.position.set(s * h * 0.46, -h * 0.06, h * 0.98); bl.rotation.y = s * 0.6; hd.add(bl);
+      const ns = new THREE.Mesh(fx.bead, basic(C.snakeD)); ns.scale.set(h * 0.035, h * 0.025, h * 0.02); ns.position.set(s * h * 0.1, h * 0.12, h * 1.36); hd.add(ns);
+      if (o.horns) { const hn = part(new THREE.ConeGeometry(1, 1, 6), C.gold, { part: 'tail', ow: 1.15, mat: o.hornMat }); hn.scale.set(h * 0.1, h * 0.42, h * 0.1); hn.position.set(s * h * 0.3, h * 0.5, h * 0.2); hn.rotation.set(-0.8, 0, -s * 0.4); hd.add(hn); }
     }
+    /* a little smile along the snout */
+    const sm = new THREE.Mesh(new THREE.TorusGeometry(h * 0.2, h * 0.025, 3, 12, Math.PI), basic(INK)); sm.position.set(0, -h * 0.03, h * 1.3); sm.rotation.set(-0.6, 0, Math.PI); hd.add(sm);
     /* forked tongue that flicks */
-    const tg = new THREE.Group(); tg.position.set(0, -h * 0.18, h * 1.5); hd.add(tg);
+    const tg = new THREE.Group(); tg.position.set(0, -h * 0.12, h * 1.38); hd.add(tg);
     for (const s of [-1, 1]) { const f = new THREE.Mesh(new THREE.CylinderGeometry(h * 0.03, h * 0.035, h * 0.45, 4), basic(C.tongue)); f.rotation.set(Math.PI / 2, 0, s * 0.4); f.position.set(s * h * 0.06, 0, h * 0.2); tg.add(f); }
     fx.tongue = tg;
     return { m: st.m, head: hd };
@@ -194,7 +222,7 @@
     const legs = [];
     [[0.27, 0.16, true], [-0.27, 0.16, true], [0.28, -0.3, false], [-0.28, -0.3, false]].forEach(([x, z, front]) => legs.push(legOn(K, fx, body, V(x, 0.24, z), Math.sign(x), front, { len: 0.2, r: 0.085 })));
     neckOn(K, fx, body, V(0, 0.3, 0.26), V(0, 0.5, 0.4), 0.12);
-    const H = headOn(K, fx, body, { pos: V(0, 0.52, 0.42), r: 0.3, cy: 0.06, eye: 1.1, blushR: 0.065, topY: 0.46 });
+    const H = headOn(K, fx, body, { pos: V(0, 0.52, 0.44), r: 0.28, cy: 0.06, eye: 1.12, blushR: 0.065, topY: 0.46 });
     /* the little snake: rises from behind the shell, curls once round the top and lifts its head */
     const tail = new THREE.Group(); tail.position.set(0, 0.36, -0.5); body.add(tail);
     const P = (x, y, z) => V(x, y - 0.36, z + 0.5);
@@ -214,9 +242,9 @@
     const legs = [];
     [[0.36, 0.22, true], [-0.36, 0.22, true], [0.37, -0.38, false], [-0.37, -0.38, false]].forEach(([x, z, front]) => legs.push(legOn(K, fx, body, V(x, o.y, z), Math.sign(x), front, { len: o.legLen, r: 0.11, mat: o.mat })));
     neckOn(K, fx, body, V(0, o.y + 0.04, 0.36), V(0, o.y + 0.3, 0.6), 0.13, o.mat);
-    const H = headOn(K, fx, body, { pos: V(0, o.y + 0.38, 0.66), r: 0.3, cy: 0.04, eye: 0.95, blushR: 0.055, topY: 0.45, mat: o.mat, glint: o.glint });
+    const H = headOn(K, fx, body, { pos: V(0, o.y + 0.36, 0.68), r: 0.27, cy: 0.04, eye: 1.0, blushR: 0.055, topY: 0.45, mat: o.mat, glint: o.glint });
     /* a gold diamond on the brow */
-    const gem = part(new THREE.OctahedronGeometry(1, 0), C.gold, { part: 'head', ow: 1.15, mat: o.gemMat }); gem.scale.set(0.04, 0.055, 0.018); gem.position.copy(ellAt(K, H.E, 0, 0.5, 1.0)); faceOut(gem, 0, 0.5); H.head.add(gem);
+    const gem = part(new THREE.OctahedronGeometry(1, 0), C.gold, { part: 'head', ow: 1.15, mat: o.gemMat }); gem.scale.set(0.04, 0.055, 0.018); gem.position.copy(hdAt(K, H.E, 0, 0.5, 1.01)); faceOut(gem, 0, 0.45); H.head.add(gem);
     if (o.gemMat) fx.mats.push({ mat: gem.material, base: o.gemMat.emissiveIntensity });
     return { E, legs, H };
   }

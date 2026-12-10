@@ -39,7 +39,10 @@
       leaf: leafGeo(K, 10, 8), disc: capGeo(K, 22), dot: capGeo(K, 10), limb: new THREE.SphereGeometry(1, 12, 9)
     };
     /* skull: white with a cool blue-white crown */
-    fx.skull = paint(K, new THREE.SphereGeometry(1, 24, 18), [C.shade, C.fur, C.muz], (i, p) => (0.75 - p.getY(i)) / 1.0 + p.getZ(i) * 0.15);
+    const sg = new THREE.SphereGeometry(1, 28, 22), sp = sg.attributes.position;
+    for (let i = 0; i < sp.count; i++) { const v = skullWarp(sp.getX(i), sp.getY(i), sp.getZ(i)); sp.setXYZ(i, v[0], v[1], v[2]); }
+    sg.computeVertexNormals();
+    fx.skull = paint(K, sg, [C.shade, C.fur, C.muz], (i, p) => (0.75 - p.getY(i)) / 1.0 + p.getZ(i) * 0.15);
     /* torso: cool blue-white back fading to a white belly */
     fx.torso = paint(K, new THREE.SphereGeometry(1, 22, 16), [C.shade, C.fur, C.belly, C.belly], (i, p) => (0.8 - p.getY(i)) / 1.6);
     fx.boltGeo = boltGeo(K);
@@ -104,6 +107,15 @@
     if (o.glow) fx.mats.push({ mat: m.material, base: o.glow });
     return m;
   }
+  /* the tiger skull on a unit sphere: full puffy cheeks below the eyes, a broad flat brow, the lower face pushed forward */
+  function skullWarp(x, y, z) {
+    const c = Math.exp(-Math.pow((y + 0.28) / 0.34, 2)), f = Math.max(0, z);
+    let X = x * (1 + 0.2 * c), Y = y > 0.35 ? 0.35 + (y - 0.35) * 0.82 : y, Z = z + 0.1 * c * f * f;
+    if (y < -0.55) Y = -0.55 + (y + 0.55) * 0.75;
+    return [X, Y, Z];
+  }
+  /* a point on the warped skull, for features that must sit on it */
+  const skAt = (K, E, yaw, pitch, d) => { const v = skullWarp(Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), Math.cos(pitch) * Math.cos(yaw)); return K.V(E.x + E.a * v[0] * d, E.y + E.b * v[1] * d, E.z + E.c * v[2] * d); };
   const ellAt = (K, E, yaw, pitch, d) => K.V(E.x + E.a * Math.cos(pitch) * Math.sin(yaw) * d, E.y + E.b * Math.sin(pitch) * d, E.z + E.c * Math.cos(pitch) * Math.cos(yaw) * d);
   function faceOut(o, yaw, pitch) { o.rotation.order = 'YXZ'; o.rotation.set(-pitch, yaw, 0); }
   /* a point on a torso ellipsoid: phi goes round its cross-section at z from the right flank (0) over the spine (pi/2) */
@@ -126,10 +138,10 @@
   function headOn(K, fx, body, o) {
     const { THREE, part, basic, INK } = K, mat = o.mat || {};
     const head = new THREE.Group(); head.position.copy(o.pos); body.add(head);
-    const R = o.r, E = { a: R * 1.1, b: R * 0.94, c: R * 0.96, x: 0, y: o.cy, z: 0 };
+    const R = o.r, E = { a: R * 1.06, b: R * 0.94, c: R * 0.94, x: 0, y: o.cy, z: 0 };
     const skull = part(fx.skull, 0xffffff, { part: 'head', mat: Object.assign({ vertexColors: true }, mat) }); skull.scale.set(E.a, E.b, E.c); skull.position.y = o.cy; head.add(skull);
     if (mat.emissive) fx.mats.push({ mat: skull.material, base: mat.emissiveIntensity });
-    const HP = (yaw, pitch) => ellAt(K, E, yaw, pitch, 1.01);
+    const HP = (yaw, pitch) => skAt(K, E, yaw, pitch, 1.01);
     /* 王: three bars and a stroke down the middle */
     const sm = { part: 'head', glow: o.stripeGlow, em: C.glow };
     [[0.78, 0.2], [0.64, 0.15], [0.5, 0.22]].forEach(([p, L]) => band(K, fx, head, HP, 8, t => [-L + 2 * L * t, p, 0, 0.032 * (1 - 0.5 * Math.pow(Math.abs(t * 2 - 1), 3))], sm));
@@ -143,7 +155,7 @@
     /* eyes */
     const eyes = [], blush = [], z = o.eye;
     for (const s of [-1, 1]) {
-      const e = new THREE.Group(); e.position.copy(ellAt(K, E, 0.38 * s, 0.02, 1.004)); faceOut(e, 0.38 * s * 0.85, 0.02); e.rotation.z = -0.12 * s * (o.slant || 1); head.add(e); eyes.push(e);
+      const e = new THREE.Group(); e.position.copy(skAt(K, E, 0.42 * s, 0.0, 1.004)); faceOut(e, 0.42 * s * 0.85, 0.0); e.rotation.z = -0.12 * s * (o.slant || 1); head.add(e); eyes.push(e);
       const dec = (geo, c, a, b, zz, x, y) => { const m = new THREE.Mesh(geo, basic(c)); m.scale.set(a, b, Math.max(a, b) * Math.max(a, b) / (2 * R)); m.position.set(x || 0, y || 0, zz); e.add(m); return m; };
       dec(fx.disc, INK, 0.085 * z, 0.092 * z * o.eyeH, 0);
       dec(fx.disc, C.iris, 0.07 * z, 0.078 * z * o.eyeH, 0.003);
@@ -152,36 +164,36 @@
       dec(fx.dot, 0xffffff, 0.026 * z, 0.028 * z, 0.01, 0.024 * z, 0.032 * z * o.eyeH);
       dec(fx.dot, 0xffffff, 0.012 * z, 0.012 * z, 0.01, -0.024 * z, -0.03 * z * o.eyeH);
       const b = new THREE.Mesh(fx.bead, basic(0xff8aa0, { transparent: true, opacity: 0.5 }));
-      b.scale.set(o.blushR, o.blushR * 0.55, o.blushR * 0.3); b.position.copy(ellAt(K, E, 0.78 * s, -0.3, 0.99)); b.rotation.y = 0.7 * s; head.add(b); blush.push(b);
+      b.scale.set(o.blushR, o.blushR * 0.55, o.blushR * 0.3); b.position.copy(skAt(K, E, 0.78 * s, -0.3, 0.99)); b.rotation.y = 0.7 * s; head.add(b); blush.push(b);
     }
     /* whisker pads, nose and chin */
-    const m = o.muz, M = ellAt(K, E, 0, -0.36, 0.9);
+    const m = o.muz, M = skAt(K, E, 0, -0.36, 0.9);
     for (const s of [-1, 1]) {
-      const pad = part(fx.ball, C.muz, { part: 'head', ow: 1.07, mat }); pad.scale.set(m * 0.62, m * 0.5, m * 0.55); pad.position.set(s * m * 0.5, M.y, M.z + m * 0.18); head.add(pad);
-      for (let i = 0; i < 3; i++) { const d = new THREE.Mesh(fx.bead, basic(C.stripe)); d.scale.setScalar(m * 0.05); d.position.set(s * m * (0.42 + 0.16 * (i % 2)), M.y + m * (0.12 - i * 0.12), M.z + m * 0.18 + m * 0.53 - Math.abs(i - 1) * m * 0.02); head.add(d); }
+      const pad = part(fx.ball, C.muz, { part: 'head', ow: 1.07, mat }); pad.scale.set(m * 0.62, m * 0.5, m * 0.55); pad.position.set(s * m * 0.5, M.y, M.z + m * 0.3); head.add(pad);
+      for (let i = 0; i < 3; i++) { const d = new THREE.Mesh(fx.bead, basic(C.stripe)); d.scale.setScalar(m * 0.05); d.position.set(s * m * (0.42 + 0.16 * (i % 2)), M.y + m * (0.12 - i * 0.12), M.z + m * 0.3 + m * 0.53 - Math.abs(i - 1) * m * 0.02); head.add(d); }
       /* whiskers: three fine pale lines fanning out of each pad */
       for (let i = 0; i < 3; i++) {
         const w = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.002, m * 2.2, 4), basic(0xffffff)); w.rotation.z = s * (Math.PI / 2 + (i - 1) * 0.22); w.rotation.y = -s * 0.35;
-        w.position.set(s * m * 1.5, M.y + m * (0.06 - i * 0.12), M.z + m * 0.15); head.add(w);
+        w.position.set(s * m * 1.5, M.y + m * (0.06 - i * 0.12), M.z + m * 0.27); head.add(w);
       }
     }
-    const nose = part(fx.bead, C.nose, { part: 'head', ow: 1.12 }); nose.scale.set(m * 0.36, m * 0.22, m * 0.2); nose.position.set(0, M.y + m * 0.38, M.z + m * 0.6); nose.rotation.x = 0.3; head.add(nose);
-    const glint = new THREE.Mesh(fx.bead, basic(0xffffff)); glint.scale.set(m * 0.09, m * 0.05, m * 0.05); glint.position.set(m * 0.1, M.y + m * 0.45, M.z + m * 0.75); head.add(glint);
+    const nose = part(fx.bead, C.nose, { part: 'head', ow: 1.12 }); nose.scale.set(m * 0.36, m * 0.22, m * 0.2); nose.position.set(0, M.y + m * 0.38, M.z + m * 0.72); nose.rotation.x = 0.3; head.add(nose);
+    const glint = new THREE.Mesh(fx.bead, basic(0xffffff)); glint.scale.set(m * 0.09, m * 0.05, m * 0.05); glint.position.set(m * 0.1, M.y + m * 0.45, M.z + m * 0.87); head.add(glint);
     const inside = new THREE.Mesh(fx.bead, basic(C.mouth)); inside.scale.set(m * 0.4, m * 0.25, m * 0.4); inside.position.set(0, M.y - m * 0.36, M.z + m * 0.1); head.add(inside);
     const jaw = new THREE.Group(); jaw.position.set(0, M.y - m * 0.3, M.z - m * 0.1); head.add(jaw);
-    const chin = part(fx.ball, C.muz, { part: 'head', ow: 1.08, mat }); chin.scale.set(m * 0.5, m * 0.26, m * 0.48); chin.position.set(0, -m * 0.12, m * 0.32); jaw.add(chin);
-    const mouth = new THREE.Object3D(); mouth.position.set(0, M.y - m * 0.3, M.z + m * 0.7); head.add(mouth);
+    const chin = part(fx.ball, C.muz, { part: 'head', ow: 1.08, mat }); chin.scale.set(m * 0.5, m * 0.26, m * 0.48); chin.position.set(0, -m * 0.12, m * 0.42); jaw.add(chin);
+    const mouth = new THREE.Object3D(); mouth.position.set(0, M.y - m * 0.3, M.z + m * 0.8); head.add(mouth);
     /* cheek ruff: white tufts sweeping out and down below the ears */
     for (const s of [-1, 1]) {
       [[1.3, -0.05, 1], [1.18, -0.32, 0.9], [0.98, -0.52, 0.72]].forEach(([yaw, p, k]) => {
         const t = part(fx.leaf, C.fur, { part: 'head', ow: 1.1, mat }); const q = k * R / 0.45; t.scale.set(0.085 * q, 0.17 * q, 0.06 * q);
-        t.position.copy(ellAt(K, E, yaw * s, p, 0.92)); t.rotation.order = 'YXZ'; t.rotation.set(0, s * 0.5, -s * (2.15 - p * 0.5)); head.add(t);
+        t.position.copy(skAt(K, E, yaw * s, p, 0.92)); t.rotation.order = 'YXZ'; t.rotation.set(0, s * 0.5, -s * (2.15 - p * 0.5)); head.add(t);
       });
     }
     /* ears = "wings": round, dark on the back with a white spot, pink inside */
     const wings = [];
     for (const s of [-1, 1]) {
-      const w = new THREE.Group(); w.position.copy(ellAt(K, E, 0.66 * s, 0.74, 0.92)); w.userData.s = s; head.add(w);
+      const w = new THREE.Group(); w.position.copy(skAt(K, E, 0.78 * s, 0.66, 0.9)); w.userData.s = s; head.add(w);
       const eb = new THREE.Group(); eb.rotation.order = 'YXZ'; eb.rotation.set(-0.1, s * 0.45, -s * 0.38); w.add(eb);
       const k = o.ear;
       const back = part(fx.ball, C.stripe, { part: 'wing', ow: 1.1, mat }); back.scale.set(k, k * 0.9, k * 0.42); back.position.y = k * 0.55; eb.add(back);
@@ -190,7 +202,7 @@
       const spot = new THREE.Mesh(fx.ball, K.toon(0xffffff)); spot.scale.set(k * 0.3, k * 0.26, k * 0.1); spot.position.set(0, k * 0.62, -k * 0.38); eb.add(spot);
       wings.push(w);
     }
-    const crest = new THREE.Group(); crest.position.copy(ellAt(K, E, 0, 1.0, 0.96)); head.add(crest);
+    const crest = new THREE.Group(); crest.position.copy(skAt(K, E, 0, 1.0, 0.96)); head.add(crest);
     const top = new THREE.Object3D(); top.position.set(0, o.topY, 0); head.add(top);
     return { head, E, eyes, blush, jaw, mouth, wings, crest, top };
   }
@@ -262,7 +274,7 @@
       const f = legOn(K, fx, body, V(x, 0.34, z), V(x, 0.18, z + 0.01), V(x, 0.07, z + 0.02), { tr: 0.12, sr: 0.09, paw: 0.1 });
       if (i === 0) handFoot = f;
     });
-    const H = headOn(K, fx, body, { pos: V(0, 0.74, 0.14), r: 0.48, cy: 0.2, eye: 1.5, eyeH: 1.05, slant: 0.6, blushR: 0.085, muz: 0.11, ear: 0.13, topY: 0.95 });
+    const H = headOn(K, fx, body, { pos: V(0, 0.74, 0.14), r: 0.48, cy: 0.2, eye: 1.68, eyeH: 1.05, slant: 0.6, blushR: 0.085, muz: 0.15, ear: 0.16, topY: 0.95 });
     /* a little ⚡ cowlick of fur on the crown */
     bolt(K, fx, H.crest, 0.2, { at: V(0.02, 0.06, -0.02), rot: [-0.2, 0.3, -0.25], glow: 0.25 });
     const T = tailOn(K, fx, body, V(0, 0.46, -0.46), [V(0, 0, 0.04), V(0, 0.02, -0.12), V(0.04, 0.14, -0.22), V(0.08, 0.3, -0.22), V(0.1, 0.4, -0.16)], { r0: 0.065, r1: 0.06 });
@@ -304,7 +316,7 @@
       [V(-0.21, 0.66, -0.44), V(-0.22, 0.34, -0.38), V(-0.21, 0.08, -0.42)]
     ];
     const B = tigerBody(K, fx, body, { y: 0.72, legs, stripeGlow: 0.12 });
-    const H = headOn(K, fx, body, { pos: V(0, 1.06, 0.5), r: 0.39, cy: 0.14, eye: 1.08, eyeH: 0.82, slant: 1.5, blushR: 0.05, muz: 0.12, ear: 0.115, topY: 1.05, stripeGlow: 0.12 });
+    const H = headOn(K, fx, body, { pos: V(0, 1.06, 0.5), r: 0.39, cy: 0.14, eye: 1.22, eyeH: 0.86, slant: 1.5, blushR: 0.05, muz: 0.15, ear: 0.14, topY: 1.05, stripeGlow: 0.12 });
     ruffOn(K, fx, body, V(0, 1.0, 0.36), 1, {});
     const T = tailOn(K, fx, body, V(0, 0.82, -0.66), [V(0, 0, 0.04), V(0, 0.02, -0.16), V(0.04, 0.2, -0.3), V(0.1, 0.46, -0.34), V(0.14, 0.66, -0.24)], { r0: 0.065, r1: 0.05 });
     /* a crackling ⚡ at the tail tip */
@@ -359,7 +371,7 @@
     stormOn(K, fx, body, V(0, 0.14, -0.1), 0.26, [[0, 0, 0, 1.3], [-1.2, -0.12, 0.7, 1], [1.2, -0.1, 0.6, 1], [-1, -0.08, -1.5, 0.95], [1, -0.1, -1.4, 0.95], [0, 0.05, -2.2, 0.8]]);
     [[-0.24, 0.1], [0.06, 0.32], [0.26, -0.3]].forEach(([x, z], i) => zigOn(K, fx, body, [V(x, 0.06, z), V(x + 0.05, -0.04, z), V(x - 0.03, -0.12, z + 0.02), V(x + 0.04, -0.24, z)], 0.012, { rate: 5, duty: 0.4, ph: i }));
     const wings = wingsOn(K, fx, body, { y: 1.1, z: -0.04 });
-    const H = headOn(K, fx, body, { pos: V(0, 1.24, 0.5), r: 0.39, cy: 0.14, eye: 1.08, eyeH: 0.82, slant: 1.5, blushR: 0.05, muz: 0.12, ear: 0.115, topY: 1.2, stripeGlow: 0.6, mat: glowMat });
+    const H = headOn(K, fx, body, { pos: V(0, 1.24, 0.5), r: 0.39, cy: 0.14, eye: 1.22, eyeH: 0.86, slant: 1.5, blushR: 0.05, muz: 0.15, ear: 0.14, topY: 1.2, stripeGlow: 0.6, mat: glowMat });
     ruffOn(K, fx, body, V(0, 1.16, 0.36), 1.1, { mat: glowMat });
     H.wings.forEach(w => { w.userData.s = 0; });
     /* thunder pearl floating over the 王 */
