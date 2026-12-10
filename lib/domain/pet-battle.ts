@@ -2,7 +2,7 @@ import {z} from 'zod';
 import {isGuest} from './guests';
 import {parseDomainCommand} from './command-contract';
 import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
-import {countedGames,carriedOwnPet,isHiddenPet,companionGames,eggPriceOf,pokeEggPriceOf,fruitPriceOf,quickenPriceOf,gamesOf,holding,member,petDay,petOf,petStage} from './pets';
+import {bestHomePet,countedGames,carriedOwnPet,isHiddenPet,companionGames,eggPriceOf,pokeEggPriceOf,fruitPriceOf,quickenPriceOf,gamesOf,holding,member,petDay,petOf,petStage} from './pets';
 import {activeCapture,captureRules} from './pet-capture-rules';
 import {captureView,petCaptureFree,petCaptureSchemas,petCaptureSwitch,petRansom,petRelease,petRope,petWard,rescueOf,revengeOn,ropeOffer} from './pet-capture';
 import {madridWeek} from './pet-buffs';
@@ -88,11 +88,12 @@ function rival(s:State,targetId:string){
  if(!q?.enabled||isGuest(s,q.id)||!s.accounts.some(x=>x.playerId===q.id))fail('对方不是已启用的正式球友');
  return q;
 }
-/** 守家: the pet a member carries defends; one caught from someone else does not fight. When the carried one is 重伤,
+/** 守家: the pet a member carries defends; one caught from someone else does not fight, so while carrying one (or after it
+ * went home) their own pet with the most 亲密 defends instead (自动携带, 2026-12-11, 宗主要求). When the carried one is 重伤,
  * the next one stands in (2026-12-10, 宗主要求): of their other hatched pets at home, not hidden and not 重伤, the one with
  * the most 亲密 (the order of their 灵宠园). With none fit, the carried one is still the target, and so not to be fought. */
 export function guardOf(s:State,q:Player,games:readonly RatedGame[],now:number){
- const carried=carriedOwnPet(q.pets,now);
+ const carried=carriedOwnPet(q.pets,now)??bestHomePet(q.pets,now);
  if(!carried||!fightStage(carried)||isHiddenPet(s,q.id,carried))return undefined;
  const fit=(x:PetRecord)=>!isWounded(x,petHp(x,q.pets,games,now));
  if(fit(carried))return {pet:carried,standIn:false};

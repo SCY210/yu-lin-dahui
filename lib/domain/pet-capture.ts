@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {isClubOwner} from './ownership';
 import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
-import {carriedOwnPet,heldBy,isHiddenPet,holding,member,petDay,petOf,petStage} from './pets';
+import {pickedOwnPet,heldBy,isHiddenPet,holding,member,petDay,petOf,petStage} from './pets';
 import {madridWeek} from './pet-buffs';
 import {petHoldLimit,petLevelOf,type PetHolding,type PetRecord} from './pet-catalog';
 import {activeCapture,captureEnd,captureMs,captureRules,ropeKindIds,ropeOf} from './pet-capture-rules';
@@ -45,7 +45,7 @@ export function ropeBlock(s:Pick<State,'settings'|'matches'|'players'|'accounts'
 }
 /** Its owner was carrying it: carry another pet of theirs instead, if they have one at home. */
 function carryAnother(h:PetHolding,pet:PetRecord,now:number){
- if(carriedOwnPet(h,now)?.id!==undefined)return;
+ if(pickedOwnPet(h,now)?.id!==undefined)return;
  const next=h.items.filter(x=>x!==pet&&x.hatchedAt&&!activeCapture(x,now)).sort((a,b)=>b.affinity-a.affinity)[0];
  if(next)h.carry=[...(h.carry??[]),{petId:next.id,at:now,free:true}];
 }

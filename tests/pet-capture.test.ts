@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import {emptyState,type Match,type State} from '../lib/domain/types';
 import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
-import {carriedOwnPet,companionGames,heldBy,petCarry,petCare,type PetKind,type PetRecord} from '../lib/domain/pets';
+import {autoCarry,carriedOwnPet,companionGames,heldBy,petCarry,petCare,type PetKind,type PetRecord} from '../lib/domain/pets';
 import {carriedAt,petCarriers} from '../lib/domain/pet-buffs';
 import {activeCapture,captureEnd,captureRules,ropeOf} from '../lib/domain/pet-capture-rules';
 import {petCaptureFree,petCaptureSwitch,petRansom,petRelease,petRope,petWard} from '../lib/domain/pet-capture';
 import {fight,petMaxHp} from '../lib/domain/pet-battle-rules';
-import {isWounded,petBattle,petBattleView,petHp} from '../lib/domain/pet-battle';
+import {guardOf,isWounded,petBattle,petBattleView,petHp} from '../lib/domain/pet-battle';
 import {realmLedger} from '../lib/domain/realm-rating';
 import type {PetBattleLog} from '../lib/domain/pet-catalog';
 
@@ -167,6 +167,26 @@ test('one held at a time, once a week a pet; 赎灵, letting it go and the owner
  assert.equal(activeCapture(d2,t0+day+hour),undefined);
 });
 
+test('自动携带: carrying a caught pet, the captor is still challenged with their own best pet; once it goes home they carry that one from then on',()=>{
+ const s=fixture(),low=give(s,'A','dragon',undefined,{affinity:10}),high=give(s,'A','qilin',undefined,{affinity:90}),b=give(s,'B','water');
+ rope(s,'A',knockedOut(s,'A',low,'B',b));
+ petCarry(s,acct(s,'A'),{petId:b.id},t0+min);
+ assert.equal(carriedOwnPet(player(s,'A').pets,t0+2*min),undefined,'a caught pet is not their own');
+ assert.equal(guardOf(s,player(s,'A'),[],t0+2*min)?.pet.id,high.id,'not out of reach while carrying it: the most 亲密 defends');
+ assert.equal(autoCarry(s,t0+2*min),false,'nothing to fix while it is still held');
+ petRelease(s,acct(s,'A'),{petId:b.id},t0+5*min);
+ assert.equal(guardOf(s,player(s,'A'),[],t0+6*min)?.pet.id,high.id);
+ assert.equal(autoCarry(s,t0+hour),true);assert.equal(autoCarry(s,t0+hour),false,'once');
+ const last=player(s,'A').pets!.carry!.at(-1)!;
+ assert.deepEqual([last.petId,last.at,last.from],[high.id,t0+5*min,undefined],'from the moment it went home');
+ assert.equal(carriedOwnPet(player(s,'A').pets,t0+hour)?.id,high.id);
+ assert.equal(s.audits.at(-1)!.action,'petAutoCarry');
+ // never picked one at all: the most 亲密 counts as carried, and the record follows
+ const c=player(s,'C');c.pets={items:[{id:'c1',kind:'fire',at:t0-day,source:'draw',affinity:5,hatchedAt:t0-day},{id:'c2',kind:'qing',at:t0-day,source:'draw',affinity:50,hatchedAt:t0-day},{id:'c3',kind:'water',at:t0-day,source:'draw',affinity:99}]};
+ assert.equal(carriedOwnPet(c.pets,t0+hour)?.id,'c2','an egg is not carried');
+ assert.equal(autoCarry(s,t0+hour),true);assert.equal(c.pets.carry!.at(-1)!.petId,'c2');
+});
+
 test('a pet slips home on its own on a day mark when its owner is fond enough of it',()=>{
  const sure={id:'x',captures:[]},cap={by:'A',at:t0,until:t0+3*day,lv:25,petId:'p',battleId:'b'};
  assert.deepEqual(captureEnd(sure,cap),{at:t0+day,how:'escape'},'Lv.25 × 4% always slips away on the first day');
@@ -192,7 +212,7 @@ test('营救: the owner fights the captor\'s pet once a day outside the limits; 
  assert.throws(()=>petBattle(s,acct(s,'C'),{targetId:'A',petId:'C-x',rescue:b.id,requestId:crypto.randomUUID()},t0+2*hour),/没有这只灵宠/);
 });
 
-test('a rescue that wins sends it home; the away pet cannot set out, and a caught pet is not challenged',()=>{
+test('a rescue that wins sends it home; the away pet cannot set out, and a caught pet does not defend',()=>{
  const s=fixture(),guard=give(s,'A','water'),b=give(s,'B','fire'),champ=give(s,'B','qilin','ascend',{affinity:2000});
  rope(s,'A',knockedOut(s,'A',guard,'B',b));
  assert.throws(()=>petBattle(s,acct(s,'B'),{targetId:'C',petId:b.id,requestId:crypto.randomUUID()},t0+hour),/羁押/);
@@ -201,12 +221,13 @@ test('a rescue that wins sends it home; the away pet cannot set out, and a caugh
  const log=petBattle(s,acct(s,'B'),{targetId:'A',petId:champ.id,rescue:b.id,requestId:crypto.randomUUID()},t0+hour,()=>0.1);
  assert.equal(log.winner,0);assert.equal(activeCapture(b,t0+hour),undefined);
  assert.ok(isWounded(guard,petHp(guard,player(s,'A').pets,[],t0+hour)),'its 气血 is left below 25%');
- // A carries a caught pet: others see no pet to challenge
+ // A carries a caught pet: it does not fight, so A's own pet with the most 亲密 defends (自动携带, 2026-12-11)
  const s2=fixture(),g2=give(s2,'A','water'),b2=give(s2,'B','fire');give(s2,'C','qing');
  rope(s2,'A',knockedOut(s2,'A',g2,'B',b2));petCarry(s2,acct(s2,'A'),{petId:b2.id},t0+2*min);
  const v=petBattleView(s2,acct(s2,'C'),realmLedger(s2,t0+hour),t0+hour);
- assert.ok(!v.opponents.some(o=>o.playerId==='A'));assert.ok(!v.opponents.some(o=>o.playerId==='B'),'B has nothing at home to carry');
- assert.throws(()=>petBattle(s2,acct(s2,'C'),{targetId:'A',petId:'C-qing',requestId:crypto.randomUUID()},t0+hour),/没有携带/);
+ assert.equal(v.opponents.find(o=>o.playerId==='A')?.kind,'water');assert.ok(!v.opponents.some(o=>o.playerId==='B'),'B has nothing at home to carry');
+ assert.equal(petBattle(s2,acct(s2,'C'),{targetId:'A',petId:'C-qing',requestId:crypto.randomUUID()},t0+hour).defender.petId,g2.id);
+ assert.throws(()=>petBattle(s2,acct(s2,'C'),{targetId:'B',petId:'C-qing',requestId:crypto.randomUUID()},t0+hour),/没有携带/);
 });
 
 test('the views: the rope offer after a knock-out, the pet held, the pet away, and the owner\'s list; commands run through apply',()=>{

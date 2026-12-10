@@ -92,10 +92,40 @@ export const petStage=(pet:PetRecord):PetStage=>pet.ascendedAt?'ascend':pet.grow
 const lastCarry=(h:PetHolding|undefined)=>{const list=h?.carry??[];return list.length?[...list].sort((a,b)=>a.at-b.at)[list.length-1]:undefined};
 /** The id last picked to carry, even if it is away in 羁押 now or was a caught pet since sent home. */
 export const carriedPetId=(h:PetHolding|undefined)=>lastCarry(h)?.petId;
-/** The member's own pet with them now: the one picked, unless it is away in 羁押. */
-export function carriedOwnPet(h:PetHolding|undefined,now:number){
+/** The own pet the carry records name now: the one picked, unless it is away in 羁押 or gone. */
+export function pickedOwnPet(h:PetHolding|undefined,now:number){
  const c=lastCarry(h),pet=c&&c.from===undefined?h?.items.find(x=>x.id===c.petId):undefined;
  return pet&&!activeCapture(pet,now)?pet:undefined;
+}
+/** 自动携带的人选：自己储物戒里已破壳、没被押走的灵宠中亲密最高的（同样高的取先得到的）。 */
+export function bestHomePet(h:PetHolding|undefined,now:number){
+ return (h?.items??[]).filter(x=>x.hatchedAt&&!activeCapture(x,now)).sort((a,b)=>b.affinity-a.affinity||a.at-b.at)[0];
+}
+/** The member's own pet with them now: the one picked, unless it is away in 羁押. 自动携带（2026-12-11 起按宗主要求）：
+ * 没选自己的灵宠时（从没选过，选的那只被押走、喂掉或被夺走）就算带着亲密最高的那只；记录由 autoCarry 补上。
+ * 带着押来的灵宠时仍算没带自己的（守家另见 lib/domain/pet-battle.ts guardOf）。 */
+export function carriedOwnPet(h:PetHolding|undefined,now:number){
+ const picked=pickedOwnPet(h,now);if(picked)return picked;
+ return lastCarry(h)?.from===undefined?bestHomePet(h,now):undefined;
+}
+/** 自动携带（2026-12-11 起按宗主要求）：谁身上没带自己的灵宠，也没带着还押在座下的灵宠，就补一条携带记录，带上亲密最高的
+ * 那只（bestHomePet）。押来的灵宠回去了的，从它回去那一刻算起；其余从现在算起。每次维护时跑一遍，没有要补的什么都不改。 */
+export function autoCarry(s:State,now:number){
+ const fixed:{playerId:string;petId:string}[]=[];
+ for(const p of s.players){const h=p.pets;if(!h?.items.length)continue;
+  const last=lastCarry(h);let at=now;
+  if(last&&last.from===undefined&&pickedOwnPet(h,now))continue;
+  if(last&&last.from!==undefined){
+   const cap=s.players.find(o=>o.id===last.from)?.pets?.items.find(x=>x.id===last.petId)?.captures?.find(c=>c.at===last.cap);
+   if(cap&&cap.until>now)continue;
+   if(cap)at=Math.max(last.at,cap.until);
+  }
+  const best=bestHomePet(h,now);if(!best)continue;
+  h.carry=[...(h.carry??[]),{petId:best.id,at:Math.max(at,best.hatchedAt??at),free:true}];fixed.push({playerId:p.id,petId:best.id});
+ }
+ if(!fixed.length)return false;
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:'system:pet-auto-carry',action:'petAutoCarry',reason:'没有携带自己的灵宠，自动携带亲密最高的一只',changes:{carried:fixed}});
+ return true;
 }
 /** A pet away in 羁押 cannot be cared for, grown or carried by its owner until it is back. */
 function home(pet:PetRecord,now:number){if(activeCapture(pet,now))fail('它被羁押在别人座下，回来以后才行')}
@@ -263,7 +293,7 @@ export function petCarry(s:State,a:Account,input:unknown,now:number){
  if(own)home(own,now);
  const list=h.carry??[],last=lastCarry(h);
  if(last?.petId===pet.id&&(own?last.from===undefined:last.cap===caught!.cap.at))return pet;
- const lost=!!last&&(last.from!==undefined?!heldBy(s,p.id,now).some(x=>x.pet.id===last.petId&&x.cap.at===last.cap):!carriedOwnPet(h,now));
+ const lost=!!last&&(last.from!==undefined?!heldBy(s,p.id,now).some(x=>x.pet.id===last.petId&&x.cap.at===last.cap):!pickedOwnPet(h,now));
  h.carry=[...list,{petId:pet.id,at:now,...(caught?{from:caught.owner.id,cap:caught.cap.at}:{}),...(lost?{free:true}:{})}];return pet;
 }
 export function petRename(s:State,a:Account,input:unknown){
