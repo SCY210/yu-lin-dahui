@@ -61,7 +61,7 @@ try{
  assert.equal(Object.hasOwn(seen,'pets'),false);assert.equal(Object.hasOwn(seen,'carriedPet'),false,'nothing carried yet');assert.equal(Object.hasOwn(seen,'giftablePets'),false);
  assert.equal(other.treasureShop.pets.canClaim,true);
  const owner=(await (await get('owner')).json()).players.find(x=>x.id==='p1');
- assert.deepEqual(owner.giftablePets,['axolotl']);
+ assert.deepEqual(owner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','axolotl']);
  assert.deepEqual(owner.revocablePets.map(x=>x.source).sort(),['draw','gift'],'every unhatched egg can be taken back');
  // 宝阁灵蛋: charged once for a resent request; the owner takes it back and the coins return.
  r=await post('owner','treasureGrant',{playerId:'p1',amount:500,reason:'测试'});assert.equal(r.status,200,await r.clone().text());

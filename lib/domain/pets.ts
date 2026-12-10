@@ -100,14 +100,13 @@ export function petClaim(s:State,a:Account,input:unknown,now:number,random:()=>n
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petClaim',reason:'领取灵蛋',changes:{playerId:p.id,kind,petId:pet.id}});
  return pet;
 }
-/** 宗主赠予灵蛋：只限赠予用的灵宠，每人每种一只。 */
+/** 宗主赠予灵蛋：名录里的任何灵宠都能送。赠予专属的灵宠（六角、灵鸭）每人每种一只，其他种类可以重复，储物戒满了不能送。 */
 export function petGift(s:State,a:Account,input:unknown,now:number){
  if(!isClubOwner(s,a))fail('403: 只有宗主可以赠予灵蛋');
  const c=petGiftInput.parse(input);
- if(!petGiftKinds.includes(c.kind))fail('这只灵宠不能赠予');
  const p=s.players.find(x=>x.id===c.playerId);
  if(!p?.enabled||isGuest(s,p.id)||!s.accounts.some(x=>x.playerId===p.id))fail('只能赠予已启用的正式球友');
- const h=holding(p);if(h.items.some(x=>x.kind===c.kind))fail(`对方已经有${petInfo(c.kind)?.label}了`);roomFor(h);
+ const h=holding(p);if(petGiftKinds.includes(c.kind)&&h.items.some(x=>x.kind===c.kind))fail(`对方已经有${petInfo(c.kind)?.label}了`);roomFor(h);
  const pet=newPet(c.kind,'gift',now,{giftedBy:a.id});h.items.push(pet);nestIfEmpty(h,pet,now);
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petGift',reason:'宗主赠予灵蛋',changes:{playerId:p.id,kind:c.kind,petId:pet.id}});
  return pet;
@@ -269,14 +268,14 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
  });
  return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,eggPrice:petEggPrice,eggOdds:petEggOdds,holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
   warmedToday:(h?.items??[]).some(x=>x.warmDays?.includes(day)),carryChangedToday:lastChange&&!lost,
-  giftKinds:isClubOwner(s,a)?petGiftKinds:[]};
+  giftKinds:isClubOwner(s,a)?petKinds:[]};
 }
 /** What everyone may see: the pet a member carries, for the mark beside their avatar. */
 export function carriedPetBadge(p:Pick<Player,'pets'>,now:number):{kind:PetKind;stage:PetStage;level:number}|undefined{
  const pet=carriedOwnPet(p.pets,now);
  return pet?{kind:pet.kind,stage:petStage(pet),level:petLevel(pet.affinity)}:undefined;
 }
-/** For the owner's gift button on a profile: the gift pets this member does not have yet. */
-export const giftablePets=(p:Pick<Player,'pets'>|undefined)=>petGiftKinds.filter(k=>!p?.pets?.items.some(x=>x.kind===k));
+/** For the owner's gift button on a profile: every pet, except a gift-only one this member already has. */
+export const giftablePets=(p:Pick<Player,'pets'>|undefined)=>petKinds.filter(k=>!(petGiftKinds.includes(k)&&p?.pets?.items.some(x=>x.kind===k)));
 /** For the owner's 收回灵蛋 button: every egg this member has not hatched yet, with where it came from. */
 export const revocablePets=(p:Pick<Player,'pets'>|undefined)=>(p?.pets?.items??[]).filter(x=>!x.hatchedAt).map(x=>({id:x.id,kind:x.kind,source:x.source}));

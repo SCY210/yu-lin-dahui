@@ -74,7 +74,7 @@ test('carrying counts companion games, changes once a day, and growth and 化形
  treasureGrant(s,owner,{playerId:p.id,amount:1000,reason:'测试',requestId:crypto.randomUUID()},coinEpoch);
  const first=petClaim(s,m,{requestId:crypto.randomUUID()},coinEpoch,()=>0),second=petGift(s,owner,{playerId:p.id,kind:'duck'},coinEpoch);
  assert.throws(()=>petGift(s,owner,{playerId:p.id,kind:'duck'},coinEpoch),/已经有/);
- assert.throws(()=>petGift(s,owner,{playerId:p.id,kind:'dragon'},coinEpoch),/不能赠予/);
+ assert.throws(()=>petGift(s,owner,{playerId:p.id,kind:'cat'},coinEpoch),'only pets in the catalogue');
  assert.throws(()=>petGift(s,m,{playerId:p.id,kind:'axolotl'},coinEpoch),/只有宗主/);
  assert.equal(p.pets?.nest,first.id,'a gift waits in the ring while the nest is busy');
  assert.throws(()=>petNest(s,m,{petId:second.id},coinEpoch),/已经有一颗蛋/);
@@ -114,7 +114,7 @@ test('pet actions go through the command entry for members, and other members on
  const own=projectClubState(structuredClone(s),b,'2026-10',2026,t0);
  assert.equal(own.treasureShop.pets.items[0].affinity,2);
  const seenByOwner=projectClubState(structuredClone(s),acct(s,'A'),'2026-10',2026,t0).players.find(x=>x.id==='B') as Record<string,unknown>;
- assert.deepEqual(seenByOwner.giftablePets,['axolotl','duck']);
+ assert.deepEqual(seenByOwner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','axolotl','duck'],'the owner may give any pet');
  assert.equal(petDay(Date.parse('2026-10-01T22:30:00Z')),'2026-10-02','days follow Madrid time');
 });
 
@@ -131,8 +131,12 @@ test('a gift egg replaces the free egg, and the owner can take back a gift egg b
  // Taking back the egg in the nest moves the next unhatched egg in.
  await apply(s,owner,'petGiftRevoke',{playerId:'C',kind:'axolotl'},t0+2);
  assert.deepEqual(h.items.map(x=>x.kind),['duck']);assert.equal(h.nest,duck.id);assert.equal(duck.nestAt,t0+2);
- assert.deepEqual(seen().giftablePets,['axolotl']);
+ assert.deepEqual(seen().giftablePets,['qing','fire','water','dragon','phoenix','qilin','axolotl'],'a gift-only pet once each; the others again and again');
  assert.ok(s.audits.some(x=>x.action==='petGiftRevoke'));
+ // any pet may be given, a common or rare one more than once; a gift-only one once
+ await apply(s,owner,'petGift',{playerId:'B',kind:'dragon'},t0+2);await apply(s,owner,'petGift',{playerId:'B',kind:'dragon'},t0+2);
+ assert.equal(s.players.find(x=>x.id==='B')!.pets!.items.filter(x=>x.kind==='dragon'&&x.source==='gift').length,2);
+ await assert.rejects(()=>apply(s,owner,'petGift',{playerId:'C',kind:'duck'},t0+2),/已经有密探灵鸭/);
  duck.hatchedAt=t0+3;h.nest=undefined;
  await assert.rejects(()=>apply(s,owner,'petGiftRevoke',{playerId:'C',kind:'duck'},t0),/已经破壳/);
  await assert.rejects(()=>apply(s,owner,'petGiftRevoke',{playerId:'C',kind:'qing'},t0),/没有这颗/);
