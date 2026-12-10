@@ -83,7 +83,8 @@ test('carrying counts companion games, changes once a day, and growth and 化形
  first.hatchedAt=second.hatchedAt=coinEpoch;p.pets!.nest=undefined;
  petCarry(s,m,{petId:first.id},coinEpoch);
  petCarry(s,m,{petId:second.id},coinEpoch+hour);
- assert.throws(()=>petCarry(s,m,{petId:first.id},coinEpoch+2*hour),/今天已经换过/);
+ petCarry(s,m,{petId:first.id},coinEpoch+2*hour);petCarry(s,m,{petId:second.id},coinEpoch+3*hour);
+ assert.equal(p.pets!.carry!.at(-1)!.petId,second.id,'no limit on changing who is carried');
  const carry=p.pets!.carry!;
  const fake=[60000,hour+60000,3*hour].map(d=>({start:coinEpoch+d})) as never[];
  assert.equal(companionGames(first,carry,fake),1);assert.equal(companionGames(second,carry,fake),2);

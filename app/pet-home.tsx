@@ -80,7 +80,7 @@ function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props
  const [info,setInfo]=useState<Info|null>(null);
  const nestBusy=!!pets.nest&&pets.nest!==pet.id;
  const rename=()=>open('给灵宠起名','petRename',{petId:pet.id,name:pet.name},[{key:'name',label:`名字（最多 ${petNameMax} 个字）`}],v=>({petId:v.petId,name:String(v.name??'').trim()}),'球友光顾你的灵宠园时能看到名字。');
- const carry=()=>open('携带灵宠','petCarry',{petId:pet.id},[],v=>({petId:v.petId}),`改为携带「${title(pet)}」。之后开始的比赛算它的陪伴局数。每天只能换一次携带。`);
+ const carry=()=>open('携带灵宠','petCarry',{petId:pet.id},[],v=>({petId:v.petId}),`改为携带「${title(pet)}」。之后开始的比赛算它的陪伴局数。携带随时可以换。`);
  const ascend=()=>open('服下化形丹','petAscend',{petId:pet.id},[],v=>({petId:v.petId}),`让「${title(pet)}」服下 1 颗化形丹，化形后是它的最终形态，不能变回。储物戒里有 ${pets.pills} 颗。`);
  const inNest=nestBusy?pets.items.find(x=>x.id===pets.nest):undefined;
  const nest=()=>inNest?open('换蛋','petNest',{petId:pet.id},[],v=>({petId:v.petId}),`把${title(inNest)}从孵化巢拿回储物戒，换${title(pet)}进去。拿出来的蛋保留已孵的 ${Math.round(inNest.hatch*10)/10} 局进度，以后放回去接着算。之后你每打完一局计分小局算 1 局，满 ${petHatchGames} 局破壳。`)
@@ -120,7 +120,7 @@ function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props
   <div className="pet-carry">
    <p className="pet-note">{pet.away?'它被羁押在别人座下，回来之前不能携带，照顾它也不加亲密度。':pet.carried?'携带中：你打的每一局都算它的陪伴局数。':'现在没有携带它，打球不算它的陪伴局数。'}</p>
    <div className="pet-actions">
-    {!pet.carried&&<button type="button" className="secondary" disabled={busy||pets.carryChangedToday||pet.away} onClick={carry}>{pet.away?'被羁押中':pets.carryChangedToday?'今天已换过携带':'携带它'}</button>}
+    {!pet.carried&&<button type="button" className="secondary" disabled={busy||pet.away} onClick={carry}>{pet.away?'被羁押中':'携带它'}</button>}
     <button type="button" className="ghost" disabled={busy} onClick={rename}>改名字</button>
    </div>
   </div>

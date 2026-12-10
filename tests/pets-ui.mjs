@@ -12,7 +12,7 @@ const listeners=[];globalThis.addEventListener=(type,fn)=>listeners.push(fn);glo
 const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n)?n.map(text).join(''):n?.children?.map(text).join('')??'';
 const care={tap:0,stroke:0,fruit:0,catch:0};
 const pet=(fields)=>({id:'e1',kind:'fire',name:'焰团',source:'draw',stage:'egg',affinity:0,level:1,hatch:2.5,inNest:true,carried:false,games:0,canHatch:false,canGrow:false,canAscend:false,care,...fields});
-const data=(pets,balance=600)=>({treasureShop:{balance,pets:{items:[],nest:null,pills:0,pillPrice:500,eggPrice:300,quicken:{name:'催灵火',price:200,held:0},holdLimit:20,eggOdds:[{kind:'qing',chance:0.8},{kind:'dragon',chance:0.2}],canClaim:false,warmedToday:false,carryChangedToday:false,giftKinds:[],...pets}}});
+const data=(pets,balance=600)=>({treasureShop:{balance,pets:{items:[],nest:null,pills:0,pillPrice:500,eggPrice:300,quicken:{name:'催灵火',price:200,held:0},holdLimit:20,eggOdds:[{kind:'qing',chance:0.8},{kind:'dragon',chance:0.2}],canClaim:false,warmedToday:false,giftKinds:[],...pets}}});
 let renderer;const forms=[],runs=[];
 const open=(title,action,values,fields,convert,description)=>forms.push({title,action,values,fields,convert,description});
 const run=async(action,payload)=>{runs.push([action,payload])};
@@ -113,16 +113,16 @@ try{
  await mount(data({items:[pet({stage:'adult',games:150,level:8,canAscend:true})],pills:0},400));
  assert.equal(button('服下化形丹').props.disabled,true,'no pill, no 化形');
  await act(()=>button('携带它').props.onClick());
- assert.equal(forms.at(-1).action,'petCarry');assert.ok(forms.at(-1).description.includes('每天只能换一次'));
+ assert.equal(forms.at(-1).action,'petCarry');assert.ok(forms.at(-1).description.includes('携带随时可以换'));
  await act(()=>button('改名字').props.onClick());
  assert.deepEqual(forms.at(-1).convert({petId:'e1',name:' 小火 '}),{petId:'e1',name:'小火'});
  await showTab('商店');
  assert.ok(page().includes('囊中 400 羽币'));assert.ok(!button('携带它'),'the pet panel is on its own tab');
  assert.equal(button('羽币不够').props.disabled,true,'400 coins cannot buy a 500 pill');
- await mount(data({items:[pet({stage:'adult',games:150,level:8,canAscend:true})],pills:1,carryChangedToday:true}));
+ await mount(data({items:[pet({stage:'adult',games:150,level:8,canAscend:true})],pills:1}));
  await act(()=>button('服下化形丹').props.onClick());
  assert.equal(forms.at(-1).action,'petAscend');assert.ok(forms.at(-1).description.includes('不能变回'));
- assert.equal(button('今天已换过携带').props.disabled,true);
+ assert.ok(!button('携带它').props.disabled,'no limit on changing who is carried');assert.ok(!page().includes('今天已换过携带'));
  assert.ok(!button('买下'),'the shop is folded into its tab');
  await showTab('商店');
  const buys=buttons().filter(b=>text(b).includes('买下'));assert.equal(buys.length,2,'an egg and a pill');

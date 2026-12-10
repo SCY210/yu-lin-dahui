@@ -235,8 +235,8 @@ export function petGrow(s:State,a:Account,input:unknown,now:number){
 export function heldBy(s:Pick<State,'players'>,playerId:string,now:number){
  return s.players.flatMap(o=>(o.pets?.items??[]).flatMap(pet=>{const cap=activeCapture(pet,now);return cap?.by===playerId?[{owner:o,pet,cap}]:[]}));
 }
-/** 携带：同一时间只带一只，每天只能换一次（第一次携带不算）。羁押来的灵宠也能带；被押走的不能。手上那只被押走了或者
- * 押来的已经回去了，再换一只不算换。 */
+/** 携带：同一时间只带一只，随时可以换（2026-12-10 起不限次数）。羁押来的灵宠也能带；被押走的不能。手上那只被押走了
+ * 或者押来的已经回去了，再换一只记为 free。 */
 export function petCarry(s:State,a:Account,input:unknown,now:number){
  const c=petCarryInput.parse(input),p=member(s,a,'携带灵宠'),h=holding(p),own=p.pets?.items.find(x=>x.id===c.petId);
  const caught=own?undefined:heldBy(s,p.id,now).find(x=>x.pet.id===c.petId);
@@ -247,8 +247,6 @@ export function petCarry(s:State,a:Account,input:unknown,now:number){
  const list=h.carry??[],last=lastCarry(h);
  if(last?.petId===pet.id&&(own?last.from===undefined:last.cap===caught!.cap.at))return pet;
  const lost=!!last&&(last.from!==undefined?!heldBy(s,p.id,now).some(x=>x.pet.id===last.petId&&x.cap.at===last.cap):!carriedOwnPet(h,now));
- const day=petDay(now);
- if(!lost&&list.length&&list.some((x,i)=>i>0&&!x.free&&petDay(x.at)===day))fail('今天已经换过携带的灵宠了，明天再换');
  h.carry=[...list,{petId:pet.id,at:now,...(caught?{from:caught.owner.id,cap:caught.cap.at}:{}),...(lost?{free:true}:{})}];return pet;
 }
 export function petRename(s:State,a:Account,input:unknown){
@@ -348,9 +346,6 @@ export function applyPets(s:State,a:Account,action:string,input:unknown,now:numb
 /** The member's own 灵宠 view: every egg and pet with what the records say about it. Nobody else sees this. */
 export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,now:number){
  const p=s.players.find(x=>x.id===a.playerId),h=p?.pets,counted=countedGames(s,games),day=petDay(now),carried=carriedOwnPet(h,now)?.id;
- const lastChange=[...(h?.carry??[])].sort((x,y)=>x.at-y.at).slice(1).some(x=>!x.free&&petDay(x.at)===day);
- // the pet with them was caught, or the one they caught went home: picking another is not a change of mind
- const last=lastCarry(h),lost=!!last&&!carried&&!(last.from!==undefined&&!!p&&heldBy(s,p.id,now).some(x=>x.pet.id===last.petId&&x.cap.at===last.cap));
  const items=(h?.items??[]).map(pet=>{
   const stage=petStage(pet),companion=companionGames(pet,h?.carry,counted),away=!!activeCapture(pet,now);
   return {id:pet.id,kind:pet.kind,name:pet.name??petInfo(pet.kind)?.name??'',source:pet.source,stage,affinity:pet.affinity,level:petLevel(pet.affinity),
@@ -361,7 +356,7 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
    care:Object.fromEntries(Object.keys(petCareRules).map(k=>[k,pet.care?.day===day?pet.care[k as keyof typeof petCareRules]??0:0]))};
  });
  return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,breakItem:petBreakItem,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
-  warmedToday:(h?.items??[]).some(x=>x.warmDays?.includes(day)),carryChangedToday:lastChange&&!lost,
+  warmedToday:(h?.items??[]).some(x=>x.warmDays?.includes(day)),
   giftKinds:isClubOwner(s,a)?petKinds:[]};
 }
 /** What everyone may see: the pet a member carries, for the mark beside their avatar. */
