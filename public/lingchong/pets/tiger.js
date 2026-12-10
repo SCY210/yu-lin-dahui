@@ -5,7 +5,7 @@
   const LP = window.LingPets = window.LingPets || {};
   const C = {
     fur: 0xf6f8fd, shade: 0xd6ddf0, belly: 0xffffff, stripe: 0x2b2e5e, muz: 0xfffcf4, nose: 0xf28aa6, earIn: 0xffc6d3, mouth: 0x9a3b4b,
-    iris: 0x2f9cf0, irisL: 0x9be8ff, glow: 0x8fd8ff, bolt: 0xfff27a, boltE: 0xffd84a, volt: 0xb9a6ff, gold: 0xf2c94c, goldD: 0xc8922e,
+    iris: 0x1b63c8, irisL: 0x9be8ff, glow: 0x8fd8ff, bolt: 0xfff27a, boltE: 0xffd84a, volt: 0xb9a6ff, gold: 0xf2c94c, goldD: 0xc8922e,
     cloud: 0x474c7d, cloudL: 0x8f96c4
   };
   /* a ⚡ outline, about one unit tall, centred */
@@ -36,7 +36,7 @@
     const fx = {
       mats: [], motes: [], flick: [], bob: [], heat: 1,
       mote: new THREE.OctahedronGeometry(1, 0), ball: new THREE.SphereGeometry(1, 16, 12), bead: new THREE.SphereGeometry(1, 10, 6),
-      leaf: leafGeo(K, 10, 8), disc: capGeo(K, 22), dot: capGeo(K, 10), limb: new THREE.SphereGeometry(1, 12, 9)
+      leaf: leafGeo(K, 10, 8), fang: new THREE.ConeGeometry(1, 1, 8), disc: capGeo(K, 22), dot: capGeo(K, 10), limb: new THREE.SphereGeometry(1, 12, 9)
     };
     /* skull: white with a cool blue-white crown */
     const sg = new THREE.SphereGeometry(1, 28, 22), sp = sg.attributes.position;
@@ -135,9 +135,33 @@
 
   /* ---------- head: wide white skull, 王 on the brow, big ice-blue eyes, whisker pads, pink nose, round ears with the
      white spot on their dark backs, a white cheek ruff ---------- */
+  /* fierce eyes: the top of each eye is cut off by a straight lid line that slopes down towards the nose. lidLine gives
+     that line's height at x on the eye's own frame (s: +1 for the eye on the +x side, whose outer corner is at +x) */
+  function lidLine(hw, hh, s, o) {
+    const yi = hh * (o.lidIn == null ? 0.3 : o.lidIn), yo = hh * (o.lidOut == null ? 0.72 : o.lidOut);
+    return x => (yi + yo) / 2 + (yo - yi) / (2 * hw) * s * x;
+  }
+  /* an eye decal disc (like capGeo) laid at ox,oy with radii a,b whose rim is pushed down below the line Lf */
+  function clipDisc(K, n, a, b, ox, oy, Lf) {
+    const geo = new K.THREE.CircleGeometry(1, n), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const u = p.getX(i), lim = (Lf(ox + a * u) - oy) / b, v = Math.min(p.getY(i), lim);
+      p.setY(i, v); p.setZ(i, -(u * u + v * v));
+    }
+    return geo;
+  }
+  /* the outer-corner flick of the lid line and a short thick brow, low at the inner end */
+  function browOn(K, e, hw, hh, s, R, L, o) {
+    const { THREE, basic, INK } = K, P = (x, y) => K.V(x, y, 0.012 - (x * x + y * y) / (2 * R));
+    const tube = (pts, r, c) => { const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, r, 5, false), basic(c)); e.add(m); return m; };
+    tube([P(s * hw * 0.55, L(s * hw * 0.55) - hh * 0.06), P(s * hw * 0.98, L(s * hw * 0.98) - hh * 0.04), P(s * hw * 1.28, L(s * hw) + hh * 0.12)], hw * 0.09, INK);
+    if (o.brow) tube([P(-s * hw * 0.8, hh * (o.browIn || 1.0)), P(0, hh * ((o.browIn || 1.0) * 0.55 + (o.browOut || 1.42) * 0.45)), P(s * hw * 0.85, hh * (o.browOut || 1.42))], hw * 0.13, o.brow);
+  }
   function headOn(K, fx, body, o) {
     const { THREE, part, basic, INK } = K, mat = o.mat || {};
-    const head = new THREE.Group(); head.position.copy(o.pos); body.add(head);
+    const outer = new THREE.Group(); outer.position.copy(o.pos); body.add(outer);
+    /* a fixed tilt inside the group the page turns: chin a little down and the head cocked, for attitude */
+    const head = new THREE.Group(); head.rotation.set(o.tiltX || 0, o.tiltY || 0, o.tiltZ || 0); outer.add(head);
     const R = o.r, E = { a: R * 1.06, b: R * 0.94, c: R * 0.94, x: 0, y: o.cy, z: 0 };
     const skull = part(fx.skull, 0xffffff, { part: 'head', mat: Object.assign({ vertexColors: true }, mat) }); skull.scale.set(E.a, E.b, E.c); skull.position.y = o.cy; head.add(skull);
     if (mat.emissive) fx.mats.push({ mat: skull.material, base: mat.emissiveIntensity });
@@ -155,14 +179,18 @@
     /* eyes */
     const eyes = [], blush = [], z = o.eye;
     for (const s of [-1, 1]) {
-      const e = new THREE.Group(); e.position.copy(skAt(K, E, 0.42 * s, 0.0, 1.004)); faceOut(e, 0.42 * s * 0.85, 0.0); e.rotation.z = -0.12 * s * (o.slant || 1); head.add(e); eyes.push(e);
-      const dec = (geo, c, a, b, zz, x, y) => { const m = new THREE.Mesh(geo, basic(c)); m.scale.set(a, b, Math.max(a, b) * Math.max(a, b) / (2 * R)); m.position.set(x || 0, y || 0, zz); e.add(m); return m; };
-      dec(fx.disc, INK, 0.085 * z, 0.092 * z * o.eyeH, 0);
+      const e = new THREE.Group(); e.position.copy(skAt(K, E, 0.37 * s, -0.04, 1.004)); faceOut(e, 0.37 * s * 0.85, -0.04); e.rotation.z = -0.12 * s * (o.slant || 1); head.add(e); eyes.push(e);
+      const hw = 0.085 * z, hh = 0.092 * z * o.eyeH, L = lidLine(hw, hh, s, { lidIn: 0.5, lidOut: 1.05 });
+      const dec = (geo, c, a, b, zz, x, y, mg) => {
+        const m = new THREE.Mesh(clipDisc(K, geo === fx.dot ? 10 : 22, a, b, x || 0, y || 0, xx => L(xx) - (mg == null ? hh * 0.15 : mg)), basic(c));
+        m.scale.set(a, b, Math.max(a, b) * Math.max(a, b) / (2 * R)); m.position.set(x || 0, y || 0, zz); e.add(m); return m;
+      };
+      dec(fx.disc, INK, 0.085 * z, 0.092 * z * o.eyeH, 0, 0, 0, 0);
       dec(fx.disc, C.iris, 0.07 * z, 0.078 * z * o.eyeH, 0.003);
-      dec(fx.disc, C.irisL, 0.05 * z, 0.04 * z * o.eyeH, 0.005, 0, -0.03 * z * o.eyeH);
-      dec(fx.disc, INK, 0.034 * z, 0.058 * z * o.eyeH, 0.007, 0, 0.004 * z);
-      dec(fx.dot, 0xffffff, 0.026 * z, 0.028 * z, 0.01, 0.024 * z, 0.032 * z * o.eyeH);
+      dec(fx.disc, INK, 0.046 * z, 0.062 * z * o.eyeH, 0.007, 0, 0.004 * z);
+      dec(fx.dot, 0xffffff, 0.022 * z, 0.024 * z, 0.01, 0.024 * z, 0.014 * z * o.eyeH, -hh);
       dec(fx.dot, 0xffffff, 0.012 * z, 0.012 * z, 0.01, -0.024 * z, -0.03 * z * o.eyeH);
+      browOn(K, e, hw, hh, s, R, L, { brow: C.stripe, browIn: 1.12, browOut: 1.62 });
       const b = new THREE.Mesh(fx.bead, basic(0xff8aa0, { transparent: true, opacity: 0.5 }));
       b.scale.set(o.blushR, o.blushR * 0.55, o.blushR * 0.3); b.position.copy(skAt(K, E, 0.78 * s, -0.3, 0.99)); b.rotation.y = 0.7 * s; head.add(b); blush.push(b);
     }
@@ -183,6 +211,8 @@
     const jaw = new THREE.Group(); jaw.position.set(0, M.y - m * 0.3, M.z - m * 0.1); head.add(jaw);
     const chin = part(fx.ball, C.muz, { part: 'head', ow: 1.08, mat }); chin.scale.set(m * 0.5, m * 0.26, m * 0.48); chin.position.set(0, -m * 0.12, m * 0.42); jaw.add(chin);
     const mouth = new THREE.Object3D(); mouth.position.set(0, M.y - m * 0.3, M.z + m * 0.8); head.add(mouth);
+    /* two little fangs peeking out under the whisker pads */
+    for (const s of [-1, 1]) { const f = part(fx.fang, 0xffffff, { part: 'head', ow: 1.18 }); f.scale.set(m * 0.08, m * 0.24, m * 0.07); f.rotation.x = Math.PI - 0.15; f.position.set(s * m * 0.3, M.y - m * 0.46, M.z + m * 0.74); head.add(f); }
     /* cheek ruff: white tufts sweeping out and down below the ears */
     for (const s of [-1, 1]) {
       [[1.3, -0.05, 1], [1.18, -0.32, 0.9], [0.98, -0.52, 0.72]].forEach(([yaw, p, k]) => {
@@ -204,7 +234,7 @@
     }
     const crest = new THREE.Group(); crest.position.copy(skAt(K, E, 0, 1.0, 0.96)); head.add(crest);
     const top = new THREE.Object3D(); top.position.set(0, o.topY, 0); head.add(top);
-    return { head, E, eyes, blush, jaw, mouth, wings, crest, top };
+    return { head: outer, inner: head, E, eyes, blush, jaw, mouth, wings, crest, top };
   }
 
   /* a leg from shoulder S through knee Kn to the paw at Pw: thick thigh, shin, big round paw with three toe beans */
@@ -271,10 +301,11 @@
     bodyStripes(K, fx, frame, E, [[0.02, 0.05, 0.75], [-0.16, 0.045, 0.65], [-0.31, 0.035, 0.5]], {});
     let handFoot = null;
     [[0.18, 0.16], [-0.18, 0.16], [0.2, -0.3], [-0.2, -0.3]].forEach(([x, z], i) => {
-      const f = legOn(K, fx, body, V(x, 0.34, z), V(x, 0.18, z + 0.01), V(x, 0.07, z + 0.02), { tr: 0.12, sr: 0.09, paw: 0.1 });
+      const f = i === 0 ? legOn(K, fx, body, V(x, 0.36, z), V(0.27, 0.36, 0.3), V(0.3, 0.44, 0.4), { tr: 0.12, sr: 0.09, paw: 0.1 })
+        : legOn(K, fx, body, V(x, 0.34, z), V(x * 1.1, 0.18, z + 0.01), V(x * 1.15, 0.07, z + 0.02), { tr: 0.12, sr: 0.09, paw: 0.1 });
       if (i === 0) handFoot = f;
     });
-    const H = headOn(K, fx, body, { pos: V(0, 0.74, 0.14), r: 0.48, cy: 0.2, eye: 1.68, eyeH: 1.05, slant: 0.6, blushR: 0.085, muz: 0.15, ear: 0.16, topY: 0.95 });
+    const H = headOn(K, fx, body, { pos: V(0, 0.7, 0.16), r: 0.42, cy: 0.2, eye: 1.4, eyeH: 1.0, slant: 0.6, blushR: 0.072, muz: 0.13, ear: 0.14, topY: 0.88, tiltX: 0.04, tiltZ: 0.14 });
     /* a little ⚡ cowlick of fur on the crown */
     bolt(K, fx, H.crest, 0.2, { at: V(0.02, 0.06, -0.02), rot: [-0.2, 0.3, -0.25], glow: 0.25 });
     const T = tailOn(K, fx, body, V(0, 0.46, -0.46), [V(0, 0, 0.04), V(0, 0.02, -0.12), V(0.04, 0.14, -0.22), V(0.08, 0.3, -0.22), V(0.1, 0.4, -0.16)], { r0: 0.065, r1: 0.06 });
@@ -310,15 +341,15 @@
     const { THREE, V } = K, fx = makeFx(K);
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
     const legs = [
-      [V(0.19, 0.64, 0.26), V(0.2, 0.34, 0.3), V(0.2, 0.08, 0.3)],
-      [V(-0.19, 0.64, 0.26), V(-0.2, 0.34, 0.28), V(-0.2, 0.08, 0.26)],
-      [V(0.21, 0.66, -0.44), V(0.22, 0.34, -0.36), V(0.21, 0.08, -0.46)],
-      [V(-0.21, 0.66, -0.44), V(-0.22, 0.34, -0.38), V(-0.21, 0.08, -0.42)]
+      [V(0.19, 0.6, 0.28), V(0.25, 0.42, 0.52), V(0.23, 0.3, 0.64)],
+      [V(-0.19, 0.6, 0.28), V(-0.22, 0.32, 0.36), V(-0.23, 0.08, 0.4)],
+      [V(0.21, 0.68, -0.44), V(0.24, 0.36, -0.34), V(0.24, 0.08, -0.5)],
+      [V(-0.21, 0.68, -0.44), V(-0.24, 0.36, -0.42), V(-0.24, 0.08, -0.36)]
     ];
-    const B = tigerBody(K, fx, body, { y: 0.72, legs, stripeGlow: 0.12 });
-    const H = headOn(K, fx, body, { pos: V(0, 1.06, 0.5), r: 0.39, cy: 0.14, eye: 1.22, eyeH: 0.86, slant: 1.5, blushR: 0.05, muz: 0.15, ear: 0.14, topY: 1.05, stripeGlow: 0.12 });
-    ruffOn(K, fx, body, V(0, 1.0, 0.36), 1, {});
-    const T = tailOn(K, fx, body, V(0, 0.82, -0.66), [V(0, 0, 0.04), V(0, 0.02, -0.16), V(0.04, 0.2, -0.3), V(0.1, 0.46, -0.34), V(0.14, 0.66, -0.24)], { r0: 0.065, r1: 0.05 });
+    const B = tigerBody(K, fx, body, { y: 0.7, tilt: 0.07, legs, stripeGlow: 0.12 });
+    const H = headOn(K, fx, body, { pos: V(0, 0.98, 0.58), r: 0.34, cy: 0.14, eye: 1.02, eyeH: 0.86, slant: 1.5, blushR: 0.045, muz: 0.13, ear: 0.12, topY: 0.98, stripeGlow: 0.12, tiltX: 0.05, tiltY: 0.12, tiltZ: -0.1 });
+    ruffOn(K, fx, body, V(0, 0.94, 0.42), 0.95, {});
+    const T = tailOn(K, fx, body, V(0, 0.84, -0.66), [V(0, 0, 0.04), V(0, 0.06, -0.18), V(0.1, 0.3, -0.32), V(0.2, 0.58, -0.28), V(0.12, 0.76, -0.08)], { r0: 0.065, r1: 0.05 });
     /* a crackling ⚡ at the tail tip */
     bolt(K, fx, T.tail, 0.2, { at: T.end.clone().addScaledVector(T.tan, 0.09), rot: [0, 0.4, -0.3], glow: 0.45, part: 'tail' });
     zigOn(K, fx, T.tail, [T.end.clone().add(V(0.02, 0.02, 0)), T.end.clone().add(V(0.1, 0.08, 0.04)), T.end.clone().add(V(0.06, 0.14, 0.02)), T.end.clone().add(V(0.15, 0.22, 0.05))], 0.008, { rate: 7, duty: 0.3 });
@@ -371,7 +402,7 @@
     stormOn(K, fx, body, V(0, 0.14, -0.1), 0.26, [[0, 0, 0, 1.3], [-1.2, -0.12, 0.7, 1], [1.2, -0.1, 0.6, 1], [-1, -0.08, -1.5, 0.95], [1, -0.1, -1.4, 0.95], [0, 0.05, -2.2, 0.8]]);
     [[-0.24, 0.1], [0.06, 0.32], [0.26, -0.3]].forEach(([x, z], i) => zigOn(K, fx, body, [V(x, 0.06, z), V(x + 0.05, -0.04, z), V(x - 0.03, -0.12, z + 0.02), V(x + 0.04, -0.24, z)], 0.012, { rate: 5, duty: 0.4, ph: i }));
     const wings = wingsOn(K, fx, body, { y: 1.1, z: -0.04 });
-    const H = headOn(K, fx, body, { pos: V(0, 1.24, 0.5), r: 0.39, cy: 0.14, eye: 1.22, eyeH: 0.86, slant: 1.5, blushR: 0.05, muz: 0.15, ear: 0.14, topY: 1.2, stripeGlow: 0.6, mat: glowMat });
+    const H = headOn(K, fx, body, { pos: V(0, 1.2, 0.54), r: 0.34, cy: 0.14, eye: 1.02, eyeH: 0.86, slant: 1.5, blushR: 0.045, muz: 0.13, ear: 0.12, topY: 1.12, stripeGlow: 0.6, mat: glowMat, tiltX: 0.03, tiltZ: 0.1 });
     ruffOn(K, fx, body, V(0, 1.16, 0.36), 1.1, { mat: glowMat });
     H.wings.forEach(w => { w.userData.s = 0; });
     /* thunder pearl floating over the 王 */
