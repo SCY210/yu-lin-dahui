@@ -118,10 +118,12 @@ try{
  await mount(data({items:[pet({stage:'egg',source:'shop',inNest:true}),pet({id:'g1',stage:'egg',source:'gift',inNest:false})],eggSellPrice:25},0));
  await act(()=>button('卖掉 · 得 25 羽币').props.onClick());
  assert.equal(forms.at(-1).action,'petEggSell');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1'});assert.ok(forms.at(-1).description.includes('孵化进度会一起没了'));
- // 图鉴: every kind, how to get it, and how many of it one has
+ // 图鉴: only the kinds an egg can give, how to get each, and how many of it one has; gift-only kinds are left out
+ await mount(data({items:[pet({source:'shop'}),pet({id:'e2',source:'shop'}),pet({id:'g1',kind:'axolotl',name:'小樱',source:'gift'})],eggOdds:[{kind:'qing',chance:0.8},{kind:'fire',chance:0.1},{kind:'dragon',chance:0.1}],pokeEgg:{price:100,odds:[{kind:'arceus',chance:0.01},{kind:'pikachu',chance:0.99}]}},0));
  await showTab('图鉴');
- assert.ok(page().includes('名录共')&&page().includes('你已有 1 种'));assert.ok(page().includes('焰尾灵狸已有 2 只'));assert.ok(page().includes('阿尔宙斯'));
- assert.ok(page().includes('免费领取 · 灵蛋 80%'),'the odds from the shop');assert.ok(page().includes('斗法 +18%'));
+ assert.ok(page().includes('灵蛋里抽得到的共 5 种')&&page().includes('你已有 1 种'),'the gift-only axolotl is not counted');assert.ok(page().includes('焰尾灵狸已有 2 只'));assert.ok(page().includes('阿尔宙斯'));
+ assert.ok(!page().includes('樱冠六角')&&!page().includes('密探灵鸭')&&!page().includes('皮皮'),'kinds no egg gives are not listed');
+ assert.ok(page().includes('免费领取 · 灵蛋 80%'),'the odds from the shop');assert.ok(page().includes('宝可梦灵蛋 1%'));assert.ok(page().includes('斗法 +18%'));
  await mount(data({items:[pet({stage:'baby',stats})]},0));
  // 隐藏: only for the owner of the club and 副宗主
  assert.ok(!button('对别人隐藏'),'members cannot hide');

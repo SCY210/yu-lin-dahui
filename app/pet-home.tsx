@@ -210,14 +210,15 @@ function PetStats({pet}:{pet:Pet}){
   <small>亲密每升一级三项都 +2%（到 Lv.20），长成成年、化形再大涨。</small></div>;
 }
 
-/** 灵宠图鉴（2026-12-10 起按宗主要求）：名录里每一种灵宠的三个形态、五行、怎么得到、斗法加成，以及自己有几只。 */
+/** 灵宠图鉴（2026-12-10 起按宗主要求）：只列灵蛋和宝可梦灵蛋里抽得到的灵宠，每种的三个形态、五行、怎么得到、斗法加成，以及自己有几只。 */
 export function PetBook({data}:{data:ClubData}){
  const pets=data.treasureShop.pets,pct=(c:number)=>`${Math.round(c*1000)/10}%`;
  const odds=new Map<string,string>([...pets.eggOdds.map(o=>[o.kind,`灵蛋 ${pct(o.chance)}`] as [string,string]),...(pets.pokeEgg?.odds??[]).map(o=>[o.kind,`宝可梦灵蛋 ${pct(o.chance)}`] as [string,string])]);
- const how=(kind:string,pool:string)=>[pool==='draw'?'免费领取':'',odds.get(kind)??'',pool==='gift'?'宗主赠予':''].filter(Boolean).join(' · ')||'宗主赠予';
+ const how=(kind:string,pool:string)=>[pool==='draw'?'免费领取':'',odds.get(kind)??'',pool==='gift'?'宗主赠予':''].filter(Boolean).join(' · ');
+ const listed=petCatalog.filter(c=>odds.has(c.id)),owned=new Set(pets.items.map(x=>x.kind).filter(k=>odds.has(k)));
  const tier={draw:'常见',rare:'珍稀',gift:'稀有'} as Record<string,string>;
- return <section className="pet-ring pet-book" aria-label="灵宠图鉴"><p className="pet-note">名录共 {petCatalog.length} 种 · 你已有 {new Set(pets.items.map(x=>x.kind)).size} 种</p>
-  {petCatalog.map(c=>{const mine=pets.items.filter(x=>x.kind===c.id).length,edge=Math.round((edgeOf(c.id)-1)*100);
+ return <section className="pet-ring pet-book" aria-label="灵宠图鉴"><p className="pet-note">灵蛋里抽得到的共 {listed.length} 种 · 你已有 {owned.size} 种</p>
+  {listed.map(c=>{const mine=pets.items.filter(x=>x.kind===c.id).length,edge=Math.round((edgeOf(c.id)-1)*100);
    return <div className="pet-card pet-book-row" key={c.id}><span className="pet-book-forms" aria-hidden="true">{(['baby','adult','ascend'] as const).map(st=><PetMark key={st} kind={c.id} stage={st} size="ring"/>)}</span>
     <div><b>{c.label}{mine>0&&<em>已有 {mine} 只</em>}</b><small>{tier[c.pool]??''} · {c.element}{edge>0?` · 斗法 +${edge}%`:''}</small><small>{how(c.id,c.pool)}</small></div></div>;})}
  </section>;
