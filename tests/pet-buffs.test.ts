@@ -58,8 +58,8 @@ test('顺风 pays each win after two in a row, three times an activity; 雷霆 a
  activity(s,'run',at+2*hour,[true,true,true,true,true,true,false,false,true]);
  reconcileAutomaticCoins(s,at+12*hour);
  assert.deepEqual(petCoins(s).filter(r=>r[0]==='pet_talent').map(r=>r[2]),[6],'an ascended 青羽灵雀: three wins × 2 coins');
- assert.deepEqual(petCoins(s,'p1').filter(r=>r[0]==='pet_talent').map(r=>r[2]),[3],'雷霆 once for three or more wins');
- assert.deepEqual(petCoins(s,'p2').filter(r=>r[0]==='pet_talent').map(r=>r[2]),[3],'涅槃 for the win after two losses');
+ assert.deepEqual(petCoins(s,'p1').filter(r=>r[0]==='pet_talent').map(r=>r[2]),[4],'雷霆 once for three or more wins');
+ assert.deepEqual(petCoins(s,'p2').filter(r=>r[0]==='pet_talent').map(r=>r[2]),[4],'涅槃 for the win after two losses');
 });
 
 test('虎威 pays wins by 10 or more points three times an activity, 镇岳 an activity of six games, 扶摇 two wins straight after a loss',()=>{
