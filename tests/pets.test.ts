@@ -151,7 +151,8 @@ test('a gift egg replaces the free egg, and the owner can take back a gift egg b
 test('宝阁灵蛋: 300 coins for a random egg by the posted odds, duplicates allowed, one charge per request, and a full ring refuses',()=>{
  const s=fixture(),b=acct(s,'B');treasureGrant(s,acct(s,'A'),{playerId:'B',amount:2000,reason:'测试',requestId:crypto.randomUUID()},t0);
  assert.ok(Math.abs(petEggOdds.reduce((n,o)=>n+o.chance,0)-1)<1e-9);
- assert.deepEqual(petEggOdds.filter(o=>['dragon','phoenix','qilin','tiger','turtle','kun'].includes(o.kind)).map(o=>Math.round(o.chance*1000)),[33,33,33,33,33,33]);
+ assert.deepEqual(petEggOdds.filter(o=>['dragon','phoenix','qilin','tiger','turtle','kun'].includes(o.kind)).map(o=>Math.round(o.chance*1000)),[50,50,50,50,50,50]);
+ assert.deepEqual(petEggOdds.filter(o=>petDrawPool.includes(o.kind)).map(o=>Math.round(o.chance*1000)),[233,233,233]);
  const requestId=crypto.randomUUID(),first=petEggBuy(s,b,{expectedPrice:300,requestId},t0,()=>0);
  assert.equal(first.kind,'qing');assert.equal(first.source,'shop');assert.equal(first.price,300);
  assert.equal(s.players[1].pets?.nest,first.id,'an empty nest takes the bought egg');

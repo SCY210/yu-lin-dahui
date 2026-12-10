@@ -20,7 +20,7 @@ export const petDrawPool:PetKind[]=petCatalog.filter(p=>p.pool==='draw').map(p=>
 export const petGiftKinds:PetKind[]=petCatalog.filter(p=>p.pool==='gift').map(p=>p.id);
 /** 宝阁灵蛋：常见灵宠合计 80%、珍稀灵宠合计 20%，各自均分；可以抽到已有的种类。 */
 export const petRareKinds:PetKind[]=petCatalog.filter(p=>p.pool==='rare').map(p=>p.id);
-export const petEggOdds:{kind:PetKind;chance:number}[]=[...petDrawPool.map(kind=>({kind,chance:0.8/petDrawPool.length})),...petRareKinds.map(kind=>({kind,chance:0.2/petRareKinds.length}))];
+export const petEggOdds:{kind:PetKind;chance:number}[]=[...petDrawPool.map(kind=>({kind,chance:0.7/petDrawPool.length})),...petRareKinds.map(kind=>({kind,chance:0.3/petRareKinds.length}))];
 export const petEggPrice=300;
 /** 储物戒最多放这么多只（蛋和灵宠都算）。 */
 export const petHoldLimit=20;
