@@ -23,6 +23,7 @@ import {bondHistory,bondView,giftNotices,matchBondView} from './domain/bonds';
 import {pairingOddsView} from './domain/pairing-odds';
 import {apartPairsView} from './domain/apart-pairs';
 import {withScorer} from './domain/score-conflict';
+import {deferHistory,historyCutoff} from './domain/deferred-history';
 import {guestIds,guestHostName,guestHostPlayerId,guestLevelAt} from './domain/guests';
 import {rankingQuarter} from './ranking-quarter';
 import {calculateSettlementPreview} from './domain/money';
@@ -146,6 +147,10 @@ function projectView(s:State,a:Account,period:string,year:number,now:number,shar
  // What the workspace holds is fixed by the drafts this viewer may see and the activity scope, so every viewer with
  // the same visibility shares these per-activity results (fee previews: administrators only, members see their own).
  const scope=visibility+'|'+(activityId??'');
+ // 历史按需 (lib/domain/deferred-history.ts): a full view leaves out the rounds and matches of activities that ended over
+ // 30 days ago; opening one reads its activity scope, which has them all. Everything above is computed from all of them.
+ const deferred=activityId?null:sharedStateValue(base,'deferred|'+scope+'|'+historyCutoff(now),now,()=>deferHistory(s,now))??deferHistory(s,now);
+ const sentMatches=deferred?.matches??s.matches,sentRounds=deferred?.rounds??s.rounds,historyKey=deferred?'|'+historyCutoff(now):'';
  // A part of the response that only the workspace decides, kept once per shared state and window. Kept parts are the
  // same objects for every request, so the read route serializes and hashes each of them once (lib/club-parts.ts).
  const workspacePart=<T,>(key:string,compute:()=>T):T=>sharedStateValue(base,key+'|'+scope,now,compute)??compute();
@@ -182,7 +187,7 @@ function projectView(s:State,a:Account,period:string,year:number,now:number,shar
    // Bounty answers are private: each member sees their own (with its result once settled); administrators see all.
    // Who had an offer reissued is private like the answers: their own, or all for administrators.
    ...(e.bountyReissued?{bountyReissued:(list=>list.length?list:undefined)(e.bountyReissued.filter(r=>admin||r.playerId===a.playerId))}:{}),
-   ...(e.bounties?{bounties:e.bounties.filter(b=>admin||b.playerId===a.playerId).map(b=>({...b,outcome:bountyOutcome(s,e,b,now,id=>ledger.byPlayer.get(id)??[])}))}:{}),...(e.pointsChoice?{pointsChoice:{...e.pointsChoice,votes:e.pointsChoice.votes.map(v=>({...v,voterId:v.voterId===a.id?a.id:''}))}}:{}),...(e.shuttlePlan?{shuttlePlan:{...e.shuttlePlan,votes:e.shuttlePlan.votes.map(v=>({...v,voterId:v.voterId===a.id?a.id:''}))}}:{})})),deletedEvents,mergedEventTargets,bookings:workspacePart('bookings',()=>s.bookings.map(b=>{const e=s.events.find(e=>e.id===b.eventId);return {...b,mapUrl:googleMapsUrl(b.venue??e?.venue??'',b.address??e?.address??'')}})),registrations,attendance:workspacePart('attendance',()=>s.attendance.slice()),rounds:workspacePart('rounds',()=>s.rounds.slice()),matches:workspacePart('matches',()=>s.matches.map(m=>withScorer(s,m))),costs:workspacePart('costs',()=>s.costs.slice()),seasons:s.seasons,
+   ...(e.bounties?{bounties:e.bounties.filter(b=>admin||b.playerId===a.playerId).map(b=>({...b,outcome:bountyOutcome(s,e,b,now,id=>ledger.byPlayer.get(id)??[])}))}:{}),...(e.pointsChoice?{pointsChoice:{...e.pointsChoice,votes:e.pointsChoice.votes.map(v=>({...v,voterId:v.voterId===a.id?a.id:''}))}}:{}),...(e.shuttlePlan?{shuttlePlan:{...e.shuttlePlan,votes:e.shuttlePlan.votes.map(v=>({...v,voterId:v.voterId===a.id?a.id:''}))}}:{})})),deletedEvents,mergedEventTargets,bookings:workspacePart('bookings',()=>s.bookings.map(b=>{const e=s.events.find(e=>e.id===b.eventId);return {...b,mapUrl:googleMapsUrl(b.venue??e?.venue??'',b.address??e?.address??'')}})),registrations,attendance:workspacePart('attendance',()=>s.attendance.slice()),rounds:workspacePart('rounds'+historyKey,()=>sentRounds.slice()),matches:workspacePart('matches'+historyKey,()=>sentMatches.map(m=>withScorer(s,m))),costs:workspacePart('costs',()=>s.costs.slice()),seasons:s.seasons,
   // Compatibility for tabs opened before deployment; no monthly board is shown.
   leaderboard:boards.leaderboard,quarterlyLeaderboard:boards.quarterlyLeaderboard,rankingQuarter:quarter,annualLeaderboard:boards.annualLeaderboard,rankingYear:year,period,
   singlesQuarterlyLeaderboard:boards.singlesQuarterlyLeaderboard,singlesAnnualLeaderboard:boards.singlesAnnualLeaderboard,
@@ -190,7 +195,8 @@ function projectView(s:State,a:Account,period:string,year:number,now:number,shar
   pointGrants:!activityId&&isClubOwner(s,a)?pointGrants(s):[],
   treasureShop:{...treasureShopView(s,a),talismans:talismanShopView(history,a,charms,now),pets:{...petView(history,a,ledger.byPlayer.get(a.playerId),now),battle:petBattleView(history,a,ledger,now)}},
   bonds:bondView(history,a,undefined,bonds),
-  matchBondTiers:workspacePart('matchBondTiers',()=>matchBondView({...history,matches:s.matches.filter(m=>workspaceIds.has(m.eventId))},bonds)),
+  matchBondTiers:workspacePart('matchBondTiers'+historyKey,()=>matchBondView({...history,matches:sentMatches.filter(m=>workspaceIds.has(m.eventId))},bonds)),
+  ...(deferred?.eventIds.length?{historyDeferred:deferred.eventIds}:{}),
   achievements:activityId?Object.fromEntries(Object.entries(achievements).filter(([id])=>id===a.playerId)):workspacePart('achievements',()=>achievements),
   challenges:s.challenges.filter(c=>matchIds.has(c.sourceMatchId)&&(!c.matchId||matchIds.has(c.matchId))),
   tagVotes:[] as State['tagVotes'],awardVotes:s.awardVotes.filter(v=>v.category==='mvp').map((v,i)=>{const event=s.events.find(e=>e.id===v.eventId),voter=event&&(a.role==='admin'||isClubOwner(s,a))?s.accounts.find(x=>x.id===v.voterId):undefined;return {...v,id:v.voterId===a.id?v.id:'award:'+v.eventId+':mvp:'+i,voterId:v.voterId===a.id?a.id:'',...(voter?{voterPlayerId:voter.playerId}:{})}}),

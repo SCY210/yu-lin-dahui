@@ -69,7 +69,7 @@ test('a stored view completes the first read after reopening to exactly the full
  assert.deepEqual(completed.data,full(later));
  // A day later the time-dependent parts (social stats, achievements, boards) are sent again; matches, rounds and
  // registrations, most of the view, come from the device.
- assert.ok(delta.length<fullBody.length/3,`only changed parts are sent (${delta.length} of ${fullBody.length} bytes)`);
+ assert.ok(delta.length<fullBody.length/2,`only changed parts are sent (${delta.length} of ${fullBody.length} bytes)`);
  clearSharedClubValues();
 });
 
