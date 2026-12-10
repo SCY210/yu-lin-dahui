@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>桌宠</title>
+<style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}canvas{display:block;width:100%;height:100%}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="three.min.js"></script>
+<script src="kit.js"></script>
+<script>
+/* 桌宠 (docs/PETS.md): the carried pet in a small transparent window that app/desk-pet.tsx moves around every page.
+   The app decides where it goes and what it does and says so by postMessage; this page only draws it. It is kept light
+   for phones: one pet, no platform or shadow, at most 1.5x pixel ratio and 30 frames a second, and nothing while hidden. */
+(function () {
+'use strict';
+const q = new URLSearchParams(location.search), kind = q.get('kind') || '', stage = q.get('stage') || 'baby';
+const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e) {} };
+if (!/^[a-z]+$/.test(kind) || !['baby', 'adult', 'ascend'].includes(stage)) { toParent({ type: 'desk:error' }); return; }
+const s = document.createElement('script'); s.src = 'pets/' + kind + '.js';
+s.onload = start; s.onerror = () => toParent({ type: 'desk:error' }); document.head.appendChild(s);
+
+function start() {
+  const pet = window.LingPets && window.LingPets[kind];
+  if (!pet) { toParent({ type: 'desk:error' }); return; }
+  const canvas = document.getElementById('c');
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' }); }
+  catch (e) { toParent({ type: 'desk:nowebgl' }); return; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); renderer.setClearColor(0x000000, 0);
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x6f7f86, 0.55));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.62); sun.position.set(3, 6, 5); scene.add(sun);
+  const K = LingPetKit(THREE), B = pet.build(K, stage), root = new THREE.Group(); root.add(B.g); scene.add(root);
+
+  /* frame the resting pet: the camera looks at its middle from a little above, far enough that it fits */
+  B.g.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(B.g), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60), rad = Math.max(size.x * 0.9, size.y, size.z * 0.9) * 0.62 + 0.15;
+  const dist = rad / Math.tan(15 * Math.PI / 180);
+  /* the pet stands on the window's bottom edge, so the floor sits a bit above the lower edge for hops and squash */
+  camera.position.set(0, mid.y + dist * 0.18, dist); camera.lookAt(0, mid.y + 0.05, 0);
+
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const LINES = Object.assign({ head: ['啾！', '今晚打几局？'], pet: ['好舒服…', '主人最好了'], event: ['今晚有活动！'], drop: ['头好晕…'], wake: ['唔…再睡五分钟'] }, pet.lines || {});
+  const S = { walk: 0, held: false, sleep: false, act: null, t0: 0, dur: 0, pet: false, yaw: -0.35, blinkAt: 1, blinkT: -9, hidden: false };
+  const clock = () => performance.now() / 1000;
+  const play = (name, dur) => { S.act = name; S.t0 = clock(); S.dur = dur; };
+
+  addEventListener('message', e => {
+    if (e.origin !== location.origin || e.source !== parent || !e.data || typeof e.data.type !== 'string') return;
+    const d = e.data;
+    if (d.type === 'desk:state') {
+      S.walk = d.walk === -1 || d.walk === 1 ? d.walk : 0; S.held = !!d.held; S.sleep = !!d.sleep; S.pet = !!d.pet; S.hidden = !!d.hidden; kick();
+    } else if (d.type === 'desk:act' && ['hop', 'spin', 'flap', 'roll', 'dizzy', 'wake'].includes(d.act)) {
+      play(d.act, { hop: 0.55, spin: 0.9, flap: 0.8, roll: 1.1, dizzy: 1.6, wake: 1.2 }[d.act]); kick();
+    } else if (d.type === 'desk:say') {
+      const set = LINES[d.about] || LINES.head; toParent({ type: 'desk:line', text: pick(set) });
+    }
+  });
+
+  const angLerp = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * k; };
+  function update(now, dt) {
+    let hop = 0, sq = Math.sin(now * (S.sleep ? 1.4 : 2.6)) * (S.sleep ? 0.035 : 0.02), roll = 0, flap = 0, headX = 0, headY = 0, headZ = 0,
+        eye = 1, jaw = 0, tailWag = Math.sin(now * 2.4) * 0.12, wingBase = 0.06, yawFx = 0;
+    if (B.hover) { wingBase = 0.42; flap += Math.sin(now * 3.2) * 0.2; tailWag *= 0.6; }
+    if (S.sleep) { eye = 0; headX += 0.28; headZ += 0.32; tailWag = 0; }
+    else {
+      if (now > S.blinkAt) { S.blinkT = now; S.blinkAt = now + 2.5 + Math.random() * 3; }
+      const bt = (now - S.blinkT) / 0.16; if (bt >= 0 && bt < 1) eye = Math.min(eye, Math.abs(bt * 2 - 1));
+    }
+    if (S.walk) { hop += Math.abs(Math.sin(now * 13)) * 0.08; flap += 0.2 + Math.abs(Math.sin(now * 13)) * 0.2; tailWag += Math.sin(now * 13) * 0.15; }
+    if (S.held) { roll = Math.sin(now * 4) * 0.22; flap += 0.6 + Math.abs(Math.sin(now * 14)) * 0.6; eye = Math.min(eye, 0.35); jaw = 0.35; tailWag = Math.sin(now * 9) * 0.4; }
+    if (S.pet) { eye = 0.12; headZ += Math.sin(now * 3) * 0.16 + 0.14; flap += 0.12 + Math.sin(now * 16) * 0.08; }
+    if (S.act) {
+      const p = (now - S.t0) / S.dur;
+      if (p >= 1) S.act = null;
+      else switch (S.act) {
+        case 'hop': if (p < 0.15) sq -= 0.16 * (p / 0.15); else { const k = (p - 0.15) / 0.85; hop += Math.sin(k * Math.PI) * 0.5 * (B.bouncy || 1); flap += Math.sin(k * Math.PI * 5) * 0.9; } break;
+        case 'spin': yawFx = p * p * (3 - 2 * p) * Math.PI * 2; hop += Math.sin(p * Math.PI) * 0.18; break;
+        case 'flap': flap += Math.abs(Math.sin(p * Math.PI * 8)) * 1.15; hop += Math.sin(p * Math.PI) * 0.14; break;
+        case 'roll': roll = Math.sin(p * Math.PI * 5) * 0.2 * (1 - p); hop += Math.sin(p * Math.PI) * 0.12; eye = Math.min(eye, 0.12); break;
+        case 'dizzy': headZ += Math.sin(now * 10) * 0.25; roll += Math.sin(now * 10) * 0.08; eye = Math.min(eye, 0.3); break;
+        case 'wake': headX += 0.12 * (1 - p); eye = Math.min(eye, 0.4); headZ += Math.sin(p * Math.PI) * 0.15; break;
+      }
+    }
+    /* face the way it walks, otherwise a three-quarter turn toward the viewer */
+    const target = S.walk ? S.walk * 1.15 : -0.35;
+    S.yaw = angLerp(S.yaw, target, Math.min(1, dt * (S.walk ? 9 : 4)));
+    const lift = B.lift ? B.lift + Math.sin(now * 1.6) * 0.07 : 0;
+    root.position.set(0, lift, 0); root.rotation.y = S.yaw + yawFx;
+    const c = B.centerY || 0.62;
+    B.body.scale.set(1 - sq * 0.5, 1 + sq, 1 - sq * 0.5);
+    B.body.rotation.z = roll; B.body.position.set(c * Math.sin(roll), hop + c - c * Math.cos(roll), 0);
+    B.head.rotation.set(headX, headY, headZ);
+    B.eyes.forEach(e => { e.scale.y = Math.max(0.08, eye); });
+    B.blush.forEach(m => { m.material.opacity = S.pet || S.held ? 0.9 : 0.5; });
+    B.jaw.rotation.x = jaw;
+    B.wings.forEach(w => { w.rotation.z = w.userData.s * (wingBase + flap * 0.9); });
+    if (B.tail) { B.tail.rotation.y = tailWag; B.tail.rotation.x = -hop * 0.4; }
+    if (B.crest) B.crest.rotation.x = Math.sin(now * 3) * 0.05 - hop * 0.3;
+    if (B.update) B.update(now, dt, { hop, sleep: S.sleep, pet: S.pet, act: S.act, mood: null });
+  }
+
+  function resize() {
+    const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(canvas); resize();
+
+  /* 30 frames a second while it moves; a sleeping pet only breathes, so 12 is enough */
+  let raf = 0, last = clock(), drawn = 0;
+  function frame() {
+    raf = 0; if (document.hidden || S.hidden) return;
+    const now = clock(), gap = S.sleep && !S.act && !S.held ? 1 / 12 : 1 / 30;
+    if (now - drawn >= gap - 0.004) { update(now, Math.min(0.05, now - last)); last = now; drawn = now; renderer.render(scene, camera); }
+    raf = requestAnimationFrame(frame);
+  }
+  function kick() { if (!raf && !document.hidden && !S.hidden) { last = clock(); raf = requestAnimationFrame(frame); } }
+  document.addEventListener('visibilitychange', kick);
+  kick();
+  toParent({ type: 'desk:ready', label: pet.label, height: size.y / (rad * 2) });
+}
+})();
+</script>
+</body>
+</html>

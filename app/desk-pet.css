@@ -1,0 +1,11 @@
+/* 桌宠 (app/desk-pet.tsx): a small window above the bottom bar, moved with transforms; the iframe ignores the pointer. */
+.desk-pet{position:fixed;left:0;top:0;width:100px;height:100px;z-index:31;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent;will-change:transform;user-select:none;-webkit-user-select:none}
+.desk-pet:active{cursor:grabbing}
+.desk-pet:focus-visible{outline:3px solid #8b83f4;outline-offset:2px;border-radius:50%}
+.desk-pet iframe{width:100%;height:100%;border:0;background:transparent;pointer-events:none;display:block}
+.desk-pet-bubble{position:fixed;left:0;top:0;z-index:32;display:flex;align-items:center;gap:6px;max-width:min(300px,calc(100vw - 12px));padding:5px 6px 5px 12px;background:#fff;color:#231e56;border:1.5px solid #231e56;border-radius:14px;font-size:14px;line-height:1.3;box-shadow:0 6px 18px #23244322;will-change:transform}
+.desk-pet-bubble span{flex:1;min-width:0}
+.desk-pet-bubble button{border:0;background:#efecfb;color:#5a4bc8;border-radius:9px;padding:5px 9px;font-size:13px;font-weight:600;min-height:30px;white-space:nowrap}
+.desk-pet-bubble .desk-pet-close{background:none;color:#737188;padding:5px;display:flex}
+.desk-pet-tab{position:fixed;right:0;bottom:118px;z-index:31;display:flex;align-items:center;justify-content:center;width:34px;height:40px;border:1px solid #e2e2ef;border-right:0;border-radius:12px 0 0 12px;background:#ffffffed;color:#5a4bc8;box-shadow:0 6px 18px #23244314}
+@media print{.desk-pet,.desk-pet-bubble,.desk-pet-tab{display:none}}

@@ -6,6 +6,7 @@ import type {CardContext} from './match-card';
 import {petDrawPool,petGrowth,petHatchGames,petInfo,petStageNames,petAffinityPerLevel,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
 import {petBondBonus,petCompanionCoins,petTalents,talentStrength} from '../lib/domain/pet-buffs';
 import {PetMark} from './pet-mark';
+import {deskPetEvent,deskPetShown,setDeskPetShown} from './desk-pet';
 import './pet-home.css';
 
 /** 灵宠 (docs/PETS.md): the member's eggs and pets. The 3D stage is public/lingchong/stage.html in an iframe; it sends
@@ -140,9 +141,17 @@ export function PetHome({data,open,run,busy=false}:Props){
   {pets.canClaim&&<div className="pet-card pet-claim"><span className="pet-dot gold" aria-hidden="true"/><div><b>领取灵蛋 <em>免费</em></b><small>每人一颗，从{drawNames}里随机，领到后直接放进孵化巢。</small></div><button type="button" className="primary" disabled={busy} onClick={claim}>领取</button></div>}
   {pets.items.length>1&&<section className="pet-ring" aria-label="储物戒 · 灵宠"><h3>储物戒 · 灵宠</h3>{pets.items.map(p=><button type="button" key={p.id} className={'pet-card'+(p.id===pet?.id?' on':'')} aria-pressed={p.id===pet?.id} onClick={()=>setViewId(p.id)}>
    {p.stage==='egg'?<span className="pet-dot" style={{background:eggColor[p.kind]}} aria-hidden="true"/>:<PetMark kind={p.kind} stage={p.stage} size="ring"/>}<div><b>{title(p)}{p.inNest&&<em>孵化巢中</em>}{p.carried&&<em>携带中</em>}</b><small>{p.stage==='egg'?(p.inNest?`孵化 ${half(p.hatch)}/${petHatchGames} 局`:'还没开始孵'):`${petStageNames[p.stage]} · ${label(p.kind)} · 陪伴 ${p.games} 局`}</small></div></button>)}</section>}
+  {pets.items.some(p=>p.carried&&p.stage!=='egg')&&<DeskPetSwitch/>}
   <PetEggCard data={data} open={open} busy={busy}/>
   <div className="pet-card"><span className="pet-dot pill" aria-hidden="true"/><div><b>化形丹</b><small>成年灵宠化形用 · {count(pets.pillPrice)} 羽币 · 持有 {pets.pills} 颗</small></div><button type="button" className="secondary" disabled={busy||data.treasureShop.balance<pets.pillPrice} onClick={buyPill}>{data.treasureShop.balance<pets.pillPrice?'羽币不够':'买下'}</button></div>
  </div>;
+}
+
+/** 桌宠 on or off, kept on this device (app/desk-pet.tsx). */
+function DeskPetSwitch(){
+ const [on,setOn]=useState(true);
+ useEffect(()=>{const sync=()=>setOn(deskPetShown());sync();addEventListener(deskPetEvent,sync);return()=>removeEventListener(deskPetEvent,sync)},[]);
+ return <div className="pet-card"><span className="pet-dot gold" aria-hidden="true"/><div><b>桌宠</b><small>携带的灵宠在每个页面的底栏上走来走去：点它打招呼，按住抚摸，拖着它走。</small></div><button type="button" className="secondary" aria-pressed={on} onClick={()=>setDeskPetShown(!on)}>{on?'收起':'放出来'}</button></div>;
 }
 
 /** 宝阁灵蛋 (lib/domain/pets.ts petEggBuy), on the 灵宠园 page and in 羽林宝阁: the price, the odds and the ring's room. */
