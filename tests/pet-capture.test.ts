@@ -43,10 +43,33 @@ function knockedOut(s:State,by:string,mine:PetRecord,target:string,theirs:PetRec
  theirs.wounds=[{at}];theirs.fight={hp:0,at};
  return log;
 }
-const rope=(s:State,by:string,log:PetBattleLog,now=t0+min,roll=0,kind:'vine'|'rope'|'immortal'='immortal')=>petRope(s,acct(s,by),{battleId:log.id,kind,expectedPrice:ropeOf(kind).price,requestId:crypto.randomUUID()},now,()=>roll)!;
+const rope=(s:State,by:string,log:PetBattleLog,now=t0+min,roll=0,kind:'vine'|'rope'|'immortal'|'soul'='immortal')=>petRope(s,acct(s,by),{battleId:log.id,kind,expectedPrice:ropeOf(kind).price,requestId:crypto.randomUUID()},now,()=>roll)!;
+
+test('a 夺灵索 for 50 羽币 takes the pet for good one time in a thousand: out of the ring of its owner and into the ring of the thrower',()=>{
+ const s=fixture(),mine=give(s,'A','dragon'),theirs=give(s,'B','water','adult',{affinity:500,name:'小蓝'}),other=give(s,'B','fire');
+ s.players[1].pets!.carry=[{petId:theirs.id,at:t0-day}];
+ const before=treasureBalance(s,'A'),log=knockedOut(s,'A',mine,'B',theirs);
+ const r=rope(s,'A',log,t0+min,0.0009,'soul');
+ assert.deepEqual([r.result,r.chance,r.kind],['taken',0.001,'soul']);
+ assert.equal(treasureBalance(s,'A'),before-50);
+ const A=s.players[0].pets!,B=s.players[1].pets!;
+ assert.ok(A.items.includes(theirs),'in the ring of the thrower');assert.ok(!B.items.includes(theirs),'gone from the ring of its owner');
+ assert.equal(theirs.name,undefined,'its old name stays with the old owner');assert.equal(theirs.affinity,500);assert.equal(theirs.grownAt!==undefined,true,'stage kept');
+ assert.equal(activeCapture(theirs,t0+10*day),undefined,'not a 3-day hold: it never goes back');
+ assert.deepEqual(theirs.taken?.map(x=>[x.from,x.by]),[['B','A']]);
+ assert.equal(B.carry!.at(-1)!.petId,other.id,'the old owner carries another one');
+ assert.equal(A.battles?.find(b=>b.id===log.id)?.rope?.result,'taken');assert.equal(B.battles?.find(b=>b.id===log.id)?.rope?.result,'taken','the record of the owner says so');
+ // just over 0.1% breaks like any other rope; a full ring cannot take one
+ const s2=fixture(),m2=give(s2,'A','dragon'),t2=give(s2,'B','water');
+ assert.equal(rope(s2,'A',knockedOut(s2,'A',m2,'B',t2),t0+min,0.001,'soul').result,'broke');assert.ok(s2.players[1].pets!.items.includes(t2));
+ const s3=fixture(),m3=give(s3,'A','dragon'),t3=give(s3,'B','water');
+ for(let i=0;i<19;i++)give(s3,'A','qing');
+ assert.throws(()=>rope(s3,'A',knockedOut(s3,'A',m3,'B',t3),t0+min,0,'soul'),/储物戒已经放满/);
+ assert.equal(treasureBalance(s3,'A'),2000,'nothing paid');
+});
 
 test('three 缚灵索: 1% for 10, 10% for 30 and 30% for 100 羽币, the same chance against any pet, 3 days either way',()=>{
- assert.deepEqual(captureRules.ropes.map(r=>[r.id,r.chance,r.price]),[['vine',0.01,10],['rope',0.1,30],['immortal',0.3,100]]);
+ assert.deepEqual(captureRules.ropes.map(r=>[r.id,r.chance,r.price]),[['vine',0.01,10],['rope',0.1,30],['immortal',0.3,100],['soul',0.001,50]]);
  assert.equal(captureRules.days,3);
  assert.equal(ropeOf(undefined).id,'rope','a request from before the three kinds means the plain 缚灵索');
  for(const [kind,chance,price] of [['vine',0.01,10],['rope',0.1,30],['immortal',0.3,100]] as const){
@@ -190,7 +213,7 @@ test('the views: the rope offer after a knock-out, the pet held, the pet away, a
  const s=fixture(),mine=give(s,'A','dragon'),theirs=give(s,'B','water');
  const log=knockedOut(s,'A',mine,'B',theirs),ledger=realmLedger(s,t0);
  const before=petBattleView(s,acct(s,'A'),ledger,t0+min);
- assert.deepEqual(before.battles[0].ropeOffer?.kinds.map(k=>k.id),['vine','rope','immortal']);assert.equal(before.battles[0].ropeOffer?.block,null);
+ assert.deepEqual(before.battles[0].ropeOffer?.kinds.map(k=>k.id),['vine','rope','immortal','soul']);assert.equal(before.battles[0].ropeOffer?.block,null);
  assert.equal(petBattleView(s,acct(s,'B'),ledger,t0+min).battles[0].ropeOffer,null,'only the winner who started it may throw');
  assert.equal(petBattleView(s,acct(s,'A'),ledger,t0+11*min).battles[0].ropeOffer,null);
  apply(s,acct(s,'A'),'petRope',{battleId:log.id,expectedPrice:30,requestId:crypto.randomUUID()},t0+min);

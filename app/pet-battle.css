@@ -84,3 +84,7 @@
 .pb-section .pb-opponents .pet-actions button{min-height:36px;padding:4px 10px;font-size:14px;line-height:1.25}
 .pb-section .pb-opponents .pet-actions .secondary{max-width:96px;white-space:normal}
 .pb-section .pb-opponents small{font-size:12px}
+.pb-rope-result .pb-replay-box{width:min(380px,100%);text-align:center}
+.pb-rope-title{font-size:20px}
+.pb-rope-result.taken .pb-rope-title,.pb-rope-result.caught .pb-rope-title{color:var(--primary)}
+.pb-rope-result .pet-actions{justify-content:center}

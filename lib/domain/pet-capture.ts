@@ -3,7 +3,7 @@ import {isClubOwner} from './ownership';
 import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {carriedOwnPet,heldBy,holding,member,petDay,petOf,petStage} from './pets';
 import {madridWeek} from './pet-buffs';
-import {petLevel,type PetHolding,type PetRecord} from './pet-catalog';
+import {petHoldLimit,petLevel,type PetHolding,type PetRecord} from './pet-catalog';
 import {activeCapture,captureEnd,captureMs,captureRules,ropeKindIds,ropeOf} from './pet-capture-rules';
 import {fail,type Account,type Player,type State} from './types';
 
@@ -67,15 +67,21 @@ export function petRope(s:State,a:Account,input:unknown,now:number,random:()=>nu
  const q=s.players.find(x=>x.id===log.defender.playerId),pet=q?.pets?.items.find(x=>x.id===log.defender.petId);
  if(!q||!pet)fail('对方的灵宠已经不在了');
  const block=ropeBlock(s,p,q,pet,now);if(block)fail(block);
- const kind=ropeOf(c.kind);
+ const kind=ropeOf(c.kind),keep='keep' in kind&&kind.keep;
  if(c.expectedPrice!==kind.price)fail(`409: ${kind.name}价格已更新，请刷新后重新确认`);
+ if(keep&&h.items.length>=petHoldLimit)fail(`储物戒已经放满 ${petHoldLimit} 只，装不下夺来的灵宠`);
  pay(s,a,p,kind.price,kind.name,c.requestId,now);
  h.ropes=[...(h.ropes??[]).filter(t=>now-t<8*day),now];
  const chance=kind.chance,qh=holding(q);
- let result:'caught'|'broke'|'ward';
+ let result:'caught'|'broke'|'ward'|'taken';
  if((qh.wards??0)>0){qh.wards=(qh.wards??0)-1;result='ward'}
- else result=random()<chance?'caught':'broke';
- if(result==='caught'){
+ else result=random()<chance?(keep?'taken':'caught'):'broke';
+ if(result==='taken'){
+  // 夺灵索: out of the owner's ring and into the thrower's for good; its old name goes with the old owner
+  qh.items=qh.items.filter(x=>x!==pet);carryAnother(qh,pet,now);
+  pet.name=undefined;pet.alert=undefined;pet.taken=[...(pet.taken??[]).slice(-9),{from:q.id,by:p.id,at:now}];
+  h.items.push(pet);
+ }else if(result==='caught'){
   pet.captures=[...(pet.captures??[]).slice(-9),{by:p.id,at:now,until:now+captureMs,lv:petLevel(pet.affinity),petId:log.attacker.petId,battleId:log.id}];
   carryAnother(qh,pet,now);
  }else pet.alert=now;

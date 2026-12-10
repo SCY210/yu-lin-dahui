@@ -5,6 +5,7 @@ import type {CardContext} from './match-card';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
 import {battleRecovery,battleRulesVersion,battleSpirit,elementFactor,elementOf,fight,skillsAt,sortieShare,woundHealAt,woundLine,woundShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
 import {PetMark} from './pet-mark';
+import {ropeLine,ropeOutcome,ropePct} from '../lib/client/rope-result';
 import {ropeOf} from '../lib/domain/pet-capture-rules';
 import Deferred from './deferred';
 const PetGardenDialog=lazy(()=>import('./pet-garden'));
@@ -155,6 +156,10 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
  const fresh=latest&&latest.id!==firstTop&&latest.side===0&&closed!==latest.id?latest:null;
  const replay=(replayId?battle.battles.find(b=>b.id===replayId):undefined)??fresh;
  const closeReplay=()=>{setReplayId(null);setClosed(latest?.id??null)};
+ // 缚灵索结算: a rope this member throws shows how it went as soon as its record arrives
+ const [ropesBefore]=useState(()=>new Set(battle.battles.filter(b=>b.side===0&&b.rope).map(b=>b.id))),[ropesShown,setRopesShown]=useState<string[]>([]);
+ const ropeDone=battle.battles.find(b=>b.side===0&&b.rope&&!ropesBefore.has(b.id)&&!ropesShown.includes(b.id));
+ const ropeBox=ropeDone&&<RopeResult log={ropeDone} days={capture?.rules.days??3} onClose={()=>setRopesShown(x=>[...x,ropeDone.id])}/>;
  // battles fought against this member while away: seen once this tab is shown
  const seen=useRef(false);
  useEffect(()=>{if(active&&battle.unseen&&!seen.current){seen.current=true;void run('petBattleSeen',{}).catch(()=>undefined)}},[active,battle.unseen,run]);
@@ -172,16 +177,16 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
  const unfit=mine?unfitFor(battle,v):'';
  const why=unfit||(!mine||!v?'':battle.block??'');
  const balance=data.treasureShop.balance;
- // 三款缚灵索 (lib/domain/pet-capture-rules.ts captureRules.ropes): pick one; the dearest one the purse allows comes first
+ // 缚灵索 (lib/domain/pet-capture-rules.ts captureRules.ropes): pick one; the surest one the purse allows comes first
  const ropes=capture?.rules.ropes??[],cheapest=ropes.length?Math.min(...ropes.map(x=>x.price)):Infinity;
- const rope=(b:Log)=>{const o=b.ropeOffer;if(!o)return;const affordable=[...ropes].reverse().find(x=>x.price<=balance)??ropes[0];
-  open('甩缚灵索','petRope',{battleId:b.id,kind:affordable.id},[{key:'kind',label:'选一根绳',type:'select',options:ropes.map(x=>[x.id,`${x.name} · 成功率 ${Math.round(x.chance*100)}% · ${x.price} 羽币${x.price>balance?'（羽币不足）':''}`])}],
+ const rope=(b:Log)=>{const o=b.ropeOffer;if(!o)return;const affordable=[...ropes].filter(x=>x.price<=balance).sort((x,y)=>y.chance-x.chance)[0]??ropes[0];
+  open('甩缚灵索','petRope',{battleId:b.id,kind:affordable.id},[{key:'kind',label:'选一根绳',type:'select',options:ropes.map(x=>[x.id,`${x.name} · 成功率 ${ropePct(x.chance)}% · ${x.price} 羽币${'keep' in x&&x.keep?' · 成功就永久归你':''}${x.price>balance?'（羽币不足）':''}`])}],
    x=>{const k=ropes.find(y=>y.id===x.kind)??affordable;return {battleId:x.battleId,kind:k.id,expectedPrice:k.price}},
    `甩一根绳捆 ${b.defenderName} 的${label(b.defender.kind)}。捆住了就押在你座下 ${capture.rules.days} 天；没捆住绳子就断了，它 24 小时内会警觉。不管成不成都会用掉，本周不能再甩。囊中现有 ${count(balance)} 羽币。`)};
  const challenge=(o:Opponent)=>{if(mine&&v)askChallenge(open,battle,mine,v,o)};
  const rules=capture?.rules,logs=allLogs?battle.battles:battle.battles.slice(0,shownLogs);
  const replayBox=replay&&<BattleReplay key={replay.id} log={replay} onClose={closeReplay} onRope={replay.ropeOffer&&!replay.ropeOffer.block&&balance>=cheapest?()=>{closeReplay();rope(replay)}:undefined}/>;
- if(!active)return replayBox||null;
+ if(!active)return replayBox||ropeBox?<>{replayBox}{ropeBox}</>:null;
  return <section className="pb-section" aria-label="斗法">
   <div className="pb-head"><b>今天还能出征 {left} 次 · 本周 {battle.sortiesWeek}/{battle.limits.perWeek}</b>{news}</div>
   {fighters.length>1&&<label className="pet-desk-pick">出征的灵宠<select value={mine?.id??''} onChange={e=>setPick(e.target.value)}>{fighters.map(p=><option key={p.id} value={p.id}>{p.name||label(p.kind)} · {petStageNames[p.stage]} · 气血 {battle.pets[p.id].hp}/{battle.pets[p.id].max}</option>)}</select></label>}
@@ -198,10 +203,11 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
    {battle.battles.length>shownLogs&&<button type="button" className="ghost pb-more" aria-expanded={allLogs} onClick={()=>setAllLogs(x=>!x)}>{allLogs?`只看最近 ${shownLogs} 场`:`看全部 ${battle.battles.length} 场`}</button>}</>}
   <Fold label="斗法规则" note={capture&&!capture.off?'出征次数、击倒和缚灵索':'出征次数和击倒'}>
    <p className="pet-note">规则：每天出征 {battle.limits.perDay} 次、每周 {battle.limits.perWeek} 次；不限品阶；每只灵宠每天最多被挑战 {battle.limits.challengedPerDay} 次；活动进行中不能斗法。击倒对方多得 {battleSpirit.knockout} 羽币。</p>
-   {rules&&!capture.off&&<p className="pet-note">斗法赢了、把对方灵宠打到重伤，10 分钟内可以甩一根缚灵索，三款任选（{rules.ropes.map(x=>`${x.name} ${x.price} 羽币、成功率 ${Math.round(x.chance*100)}%`).join('；')}），每周共 {rules.rope.perWeek} 根，捆住就押在你座下 {rules.days} 天。宗主赠予的灵宠和入门不满 {rules.newcomerDays} 天的球友不会被抓。</p>}
+   {rules&&!capture.off&&<p className="pet-note">斗法赢了、把对方灵宠打到重伤，10 分钟内可以甩一根缚灵索，几款任选（{rules.ropes.map(x=>`${x.name} ${x.price} 羽币、成功率 ${ropePct(x.chance)}%${'keep' in x&&x.keep?'、成功就永久归你':''}`).join('；')}），每周共 {rules.rope.perWeek} 根，捆住就押在你座下 {rules.days} 天。宗主赠予的灵宠和入门不满 {rules.newcomerDays} 天的球友不会被抓。</p>}
   </Fold>
   {garden}
   {replayBox}
+  {ropeBox}
  </section>;
 }
 
@@ -245,7 +251,7 @@ function BattleLine({b}:{b:Log}){
  return <div><b className={won?'win':'lose'}>{won?'胜':'负'}</b>{me===0?`你的${mine.name||label(mine.kind)}${b.rescue?'去营救，':''}挑战${who}的${label(theirs.kind)}`:`${who}派${label(theirs.kind)}${b.rescue?'来营救，':'来'}挑战你的${mine.name||label(mine.kind)}`}
   {b.knockout?(won?' · 击倒对方':' · 被击倒'):''}{b.knockout&&won&&b.coins?` · +${b.coins} 羽币`:''}
   {b.rescue?(me===0?(won?' · 救回来了':' · 没能救回'):(won?' · 守住了':' · 被对方救走了')):''}
-  {b.rope?' · '+(n=>b.rope.result==='caught'?(me===0?n+'捆住了它':'被'+n+'捆走了'):b.rope.result==='ward'?n+'被护主符挡下':n+'被挣断了')(ropeOf(b.rope.kind).name):''}<small>{when}</small></div>;
+  {b.rope?' · '+ropeLine(b.rope,me):''}<small>{when}</small></div>;
 }
 
 /** The replay: the arena in an iframe, the two health bars and what each step did, one step at a time. */
@@ -294,4 +300,14 @@ function caption(s:BattleStep,names:string[]){
  if(s.note&&!s.rise)text+=`（${s.note}）`;
  if(s.rise)text+=`。${foe}倒下了，又浴火重生！`;else if(s.down)text+=`。${foe}倒下了！`;
  return text+(text.endsWith('！')?'':'。');
+}
+
+/** 缚灵索结算 (docs/PET_BATTLE.md): how the rope just thrown went, shown once its record arrives. */
+function RopeResult({log,days,onClose}:{log:Log;days:number;onClose:()=>void}){
+ const r=log.rope!,o=ropeOutcome(r,days,log.defenderName,label(log.defender.kind));
+ return <div className={'pb-replay pb-rope-result '+r.result} role="dialog" aria-modal="true" aria-label="缚灵索结算">
+  <div className="pb-replay-box"><b className="pb-rope-title">{o.title}</b><p>{o.text}</p>
+   <small className="pet-note">{ropeOf(r.kind).name} · 成功率 {ropePct(r.chance)}% · 花了 {ropeOf(r.kind).price} 羽币</small>
+   <div className="pet-actions"><button type="button" className="primary" onClick={onClose}>知道了</button></div></div>
+ </div>;
 }

@@ -31,5 +31,7 @@ try{
  assert.equal(opened.length,1);assert.equal(seen.length,1,'the 斗法 section marks it seen when it unfolds');assert.equal(ui.toJSON(),null);
  await act(()=>{ui=renderer.create(React.createElement(Popup,{...base,battle:{seenAt:0,battles:[log('won',t,{winner:1,knockout:false})]}}))});
  assert.ok(text(ui.toJSON()).includes('有人来挑战你的灵宠'));assert.ok(text(ui.toJSON()).includes('都守住了'));
+ await act(()=>{ui=renderer.create(React.createElement(Popup,{...base,battle:{seenAt:0,battles:[log('taken',t,{rope:{result:'taken',at:t+1,kind:'soul'}})]}}))});
+ assert.ok(text(ui.toJSON()).includes('被夺灵索夺走，永久归对方所有'));assert.ok(text(ui.toJSON()).includes('你的灵宠挨揍了！'));
  console.log('PASS pet news popup: only unseen battles against me, newest first, lost and held wording, seen once, open the 灵宠园, blocked');
 }finally{if(ui)await act(()=>ui.unmount());globalThis.IS_REACT_ACT_ENVIRONMENT=prior}

@@ -155,7 +155,7 @@ try{
  await mount(data({items:[fighter,awayPet],battle:battle({pets:{e1:{hp:60,max:60,full:0,wounded:false,spirit:false,wins:1,losses:0},e2:{hp:10,max:60,full:0,wounded:true,spirit:false,wins:0,losses:1}},
   capture:{off:false,rules,wards:0,ropesWeek:0,held:[],away:{e2:{kind:'water',stage:'baby',name:'小澜',byId:'C',byName:'阿C',left:7200000,guard:{kind:'qing',stage:'adult',level:4},triedToday:false}},all:null}})}));
  assert.equal(shownTab(),'斗法!','a pet away opens 斗法 for the rescue');assert.ok(page().includes('营救「小澜」：在 阿C 座下'));
- await act(()=>button('斗法规则').props.onClick());assert.ok(page().includes('三款任选（藤缚索 10 羽币、成功率 1%；缚灵索 30 羽币、成功率 10%；捆仙索 100 羽币、成功率 30%）'),'the three ropes are in the folded rules');
+ await act(()=>button('斗法规则').props.onClick());assert.ok(page().includes('几款任选（藤缚索 10 羽币、成功率 1%；缚灵索 30 羽币、成功率 10%；捆仙索 100 羽币、成功率 30%）'),'the ropes are in the folded rules');
  // The owner's tools sit folded at the foot of every tab.
  await mount(data({items:[fighter],battle:battle({owner:true})}));
  assert.ok(button('宗主工具')&&!button('宗主：赏赐全员回满'),'folded at first');

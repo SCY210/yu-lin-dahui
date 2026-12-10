@@ -68,7 +68,8 @@ export type PetRecord={id:string;kind:PetKind;at:number;source:'draw'|'gift'|'sh
  /** When it won: 战意 for the next activity its owner plays. */spirits?:number[];wins?:number;losses?:number;
  /** When it was challenged, for the daily limit. */challenged?:number[];
  /** 羁押 (lib/domain/pet-capture.ts): every time it was caught; whether it is away now is worked out from these. */captures?:PetCapture[];
- /** When a 缚灵索 last failed on it (警觉: no rope for a while). */alert?:number};
+ /** When a 缚灵索 last failed on it (警觉: no rope for a while). */alert?:number;
+ /** 夺灵索 (lib/domain/pet-capture.ts): whom it was taken from, and when; it has been this member's since. */taken?:{from:string;by:string;at:number}[]};
 /** One 羁押: who caught it, when, until when (3 days, or sooner when let go, ransomed, rescued or freed by the owner of
  * the club), the owner's affinity level then (the daily chance to slip away) and the captor's pet that caught it. */
 export type PetCapture={by:string;at:number;until:number;lv:number;petId:string;battleId:string;how?:'release'|'ransom'|'rescue'|'free';
@@ -81,7 +82,7 @@ export type PetCarry={petId:string;at:number;
 export type PetBattleSide={playerId:string;petId:string;kind:PetKind;stage:'baby'|'adult'|'ascend';level:number;hp:number;max:number;name:string;/** 报仇: damage ×boost. */boost?:number};
 export type PetBattleLog={id:string;at:number;v:number;seed:number;attacker:PetBattleSide;defender:PetBattleSide;winner:0|1;knockout:boolean;coins:number;
  /** A rescue (营救): the caught pet the attacker came for. */rescue?:string;
- /** The 缚灵索 the winner threw after it, and how it went. */rope?:{result:'caught'|'broke'|'ward';chance:number;at:number;/** Which of the three 缚灵索 (lib/domain/pet-capture-rules.ts); none before there were three. */kind?:string}};
+ /** The 缚灵索 the winner threw after it, and how it went. */rope?:{/** taken: a 夺灵索 made the pet the winner's for good. */result:'caught'|'broke'|'ward'|'taken';chance:number;at:number;/** Which of the three 缚灵索 (lib/domain/pet-capture-rules.ts); none before there were three. */kind?:string}};
 export type PetQuickenGift={packId:string;title:string;from:string;quantity:number;at:number;message?:string};
 export type PetHolding={items:PetRecord[];/** 光顾: who looked round this 灵宠园 and when, once a visitor a day, newest last (lib/domain/pets.ts petVisit). */visits?:{by:string;at:number}[];nest?:string;carry?:PetCarry[];pills?:number;/** 回春丹 and 还魂丹 bought ahead and kept (lib/domain/pet-battle.ts petPotionBuy). */potions?:{heal?:number;revive?:number};/** 催灵火 received in 宗门赏赐 (lib/domain/gift-packs.ts), one entry per pack; kept here, not as shop orders, which must name a real 宝阁 product. */quickenGifts?:PetQuickenGift[];/** 宗主恢复这位球友的灵宠 (lib/domain/pet-battle.ts petRevivePlayer), newest last, for the gift popup. */ownerRevives?:{id:string;at:number;from:string;pets:number}[];/** Of those, how many were burnt. */quickensUsed?:number;/** 灵果 bought and not fed yet. */fruits?:number;claimedAt?:number;
  /** 斗法: when this member set out, for the daily and weekly limits; the latest battles on either side; when they last

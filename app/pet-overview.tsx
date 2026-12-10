@@ -14,7 +14,7 @@ export default function ClubOverview({view,onClose}:{view:Overview;onClose:()=>v
  const [tab,setTab]=useState<'battles'|'visits'>('battles');
  const when=(t:number)=>new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(t);
  const pet=(x:Overview['battles'][number]['attacker'])=>`${x.name}的${x.petName||label(x.kind)}`;
- const rope={caught:'缚灵索捆走了败方',broke:'缚灵索被挣断',ward:'缚灵索被护主符挡下'};
+ const rope={caught:'缚灵索捆走了败方',broke:'缚灵索被挣断',ward:'缚灵索被护主符挡下',taken:'夺灵索把败方的灵宠夺为己有'};
  return <Dialog open onOpenChange={o=>{if(!o)onClose()}}><DialogContent className="app-dialog">
   <DialogHeader className="text-left"><DialogTitle>全宗斗法与光顾</DialogTitle><DialogDescription>只有宗主能看。各列最近 60 条；每位球友的斗法只保留最近 10 场，光顾每人每天对同一家只记一次。</DialogDescription></DialogHeader>
   <div className="ts-ring-tabs pb-overview-tabs" role="group" aria-label="记录种类"><button type="button" aria-pressed={tab==='battles'} onClick={()=>setTab('battles')}>斗法 {view.battles.length}</button><button type="button" aria-pressed={tab==='visits'} onClick={()=>setTab('visits')}>光顾 {view.visits.length}</button></div>
