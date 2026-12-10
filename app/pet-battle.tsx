@@ -146,6 +146,11 @@ function BattleSection({data,battle,open,run,busy,viewId}:{data:ClubData;battle:
  useEffect(()=>{if(expanded&&battle.unseen&&!seen.current){seen.current=true;void run('petBattleSeen',{}).catch(()=>undefined)}},[expanded,battle.unseen,run]);
  // the owner's tools (lib/domain/pet-battle.ts petReviveAll, petPotionPrice, petBattleLimits), shown under the 斗法 header even while it is folded
  const reviveAll=()=>open('赏赐全员回满','petReviveAll',{},[],()=>({}),'所有球友的每只破壳灵宠马上回满气血、解除重伤，不用他们的还魂丹，也不扣羽币。球友打开网站时会收到宗门赏赐提醒。会记入宗门事务记录。');
+ // 宗主恢复一位球友的灵宠 (petRevivePlayer): pick the member; the hurt ones are listed first
+ const targets=battle.reviveTargets??[];
+ const reviveOne=()=>open('恢复球友灵宠','petRevivePlayer',{playerId:targets[0]?.playerId??''},[
+   {key:'playerId',label:'球友',type:'select',options:targets.map(t=>[t.playerId,`${t.name}（${t.pets} 只${t.wounded?`，${t.wounded} 只重伤`:t.hurt?`，${t.hurt} 只没满血`:'，都满血'}）`])}],
+  x=>({playerId:String(x.playerId)}),'这位球友的每只破壳灵宠（包括正被羁押的）马上回满气血、解除重伤，不用这位球友的还魂丹，也不扣羽币。只有这位球友会收到宗门赏赐提醒。会记入宗门事务记录。');
  const fruit=data.treasureShop.pets.fruit,eggPrice=data.treasureShop.pets.eggPrice,quickenPrice=data.treasureShop.pets.quicken?.price;
  const prices=()=>open('灵宠道具价格','petPotionPrice',{heal:battle.potions.heal.price,revive:battle.potions.revive.price,...(fruit?{fruit:fruit.price}:{}),...(eggPrice!==undefined?{egg:eggPrice}:{}),...(quickenPrice!==undefined?{quicken:quickenPrice}:{})},[
    {key:'heal',label:`${battle.potions.heal.name}价格（羽币）`,type:'number',min:1,max:100000,step:1},{key:'revive',label:`${battle.potions.revive.name}价格（羽币）`,type:'number',min:1,max:100000,step:1},
@@ -159,7 +164,7 @@ function BattleSection({data,battle,open,run,busy,viewId}:{data:ClubData;battle:
   x=>({perDay:Number(x.perDay),perWeek:Number(x.perWeek),challengedPerDay:Number(x.challengedPerDay)}),'马上生效，对所有球友都一样。每周次数不能少于每天次数；营救不占出征次数。会记入宗门事务记录。');
  const recordVisit=useCallback((id:string)=>{void run('petVisit',{playerId:id}).catch(()=>undefined)},[run]);
  const [overview,setOverview]=useState(false);
- const ownerTools=battle.owner&&<div className="pet-actions pb-owner"><button type="button" className="secondary" disabled={busy} onClick={reviveAll}>宗主：赏赐全员回满</button><button type="button" className="ghost" disabled={busy} onClick={prices}>宗主：灵宠道具价格</button><button type="button" className="ghost" disabled={busy} onClick={limits}>宗主：出征上限</button>
+ const ownerTools=battle.owner&&<div className="pet-actions pb-owner"><button type="button" className="secondary" disabled={busy} onClick={reviveAll}>宗主：赏赐全员回满</button>{targets.length>0&&<button type="button" className="secondary" disabled={busy} onClick={reviveOne}>宗主：恢复球友灵宠</button>}<button type="button" className="ghost" disabled={busy} onClick={prices}>宗主：灵宠道具价格</button><button type="button" className="ghost" disabled={busy} onClick={limits}>宗主：出征上限</button>
   {battle.overview&&<button type="button" className="ghost" onClick={()=>setOverview(true)}>宗主：全宗斗法与光顾</button>}
   {overview&&battle.overview&&<Deferred><ClubOverview view={battle.overview} onClose={()=>setOverview(false)}/></Deferred>}</div>;
  // no pet to send yet: the others' gardens can still be visited
