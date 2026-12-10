@@ -414,12 +414,13 @@ test('宗主 and 副宗主 may hide any of their pets: nobody else sees, visits,
  assert.ok(petBattleView(s,b,ledger,t)!.opponents.some(o=>o.playerId==='A'),'shown again');
 });
 
-test('宝可梦灵蛋: 100 coins for one of the four 宝可梦 at 25% each; the 灵蛋 is 50 and an old stored 灵蛋 price no longer counts',async()=>{
+test('宝可梦灵蛋: 100 coins for one of the four 宝可梦, 阿尔宙斯 at 1% and the rest 33% each; the 灵蛋 is 50 and an old stored 灵蛋 price no longer counts',async()=>{
  const s=fixture(),owner=acct(s,'A'),b=acct(s,'B');
  treasureGrant(s,owner,{playerId:'B',amount:500,reason:'测试',requestId:crypto.randomUUID()},t0);
  s.settings.petPotionPrices={heal:20,revive:40,egg:300};
  const v=view(s,'B',t0);assert.equal(v.eggPrice,50,'the price stored before the change is not read');assert.equal(v.pokeEgg.price,100);
- assert.deepEqual(v.pokeEgg.odds.map(o=>[o.kind,o.chance]),[['fairy',0.25],['psyduck',0.25],['arceus',0.25],['pikachu',0.25]]);
+ assert.deepEqual(v.pokeEgg.odds.map(o=>[o.kind,Math.round(o.chance*1000)/10]),[['fairy',33],['psyduck',33],['arceus',1],['pikachu',33]]);
+ assert.ok(Math.abs(v.pokeEgg.odds.reduce((n,o)=>n+o.chance,0)-1)<1e-9);
  assert.throws(()=>petEggBuy(s,b,{egg:'poke',expectedPrice:50,requestId:crypto.randomUUID()},t0),/宝可梦灵蛋价格已更新/);
  const first=petEggBuy(s,b,{egg:'poke',expectedPrice:100,requestId:crypto.randomUUID()},t0,()=>0),last=petEggBuy(s,b,{egg:'poke',expectedPrice:100,requestId:crypto.randomUUID()},t0,()=>0.99);
  assert.deepEqual([first.kind,last.kind,first.source,first.price],['fairy','pikachu','shop',100]);

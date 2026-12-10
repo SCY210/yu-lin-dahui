@@ -27,9 +27,10 @@ export const petGiftKinds:PetKind[]=petCatalog.filter(p=>p.pool==='gift').map(p=
 export const petRareKinds:PetKind[]=petCatalog.filter(p=>p.pool==='rare').map(p=>p.id);
 export const petEggOdds:{kind:PetKind;chance:number}[]=[...petDrawPool.map(kind=>({kind,chance:0.7/petDrawPool.length})),...petRareKinds.map(kind=>({kind,chance:0.3/petRareKinds.length}))];
 export const petEggPrice=50;
-/** 宝可梦灵蛋（2026-12-10 起按宗主要求，中等奖池）：四种宝可梦各 25%。宗主仍可以单独赠送它们。 */
+/** 宝可梦灵蛋（2026-12-10 起按宗主要求，中等奖池）：阿尔宙斯 1%，皮皮、可达鸭、皮卡丘各 33%。宗主仍可以单独赠送它们。 */
 export const petPokeKinds:PetKind[]=['fairy','psyduck','arceus','pikachu'];
-export const petPokeEggOdds:{kind:PetKind;chance:number}[]=petPokeKinds.map(kind=>({kind,chance:1/petPokeKinds.length}));
+export const petPokeRare={kind:'arceus' as PetKind,chance:0.01};
+export const petPokeEggOdds:{kind:PetKind;chance:number}[]=petPokeKinds.map(kind=>({kind,chance:kind===petPokeRare.kind?petPokeRare.chance:(1-petPokeRare.chance)/(petPokeKinds.length-1)}));
 export const petPokeEggPrice=100;
 export const petEggKinds=['spirit','poke'] as const;
 export type PetEggKind=typeof petEggKinds[number];
