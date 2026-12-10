@@ -129,7 +129,7 @@
   }
   const skinGrad = (K, geo, yLo, yHi, c1, c2) => K.vgrad(geo, c1 || C.pearl, c2 || C.aqua, yLo, yHi);
 
-  /* ---------- 幼崽: a round koi fry with a cream tummy, a tiny dorsal fin, tail flicked to one side, floating inside a water bubble ---------- */
+  /* ---------- 幼崽: a round koi fry with a cream tummy and a big forked tail at the back, floating inside a water bubble ---------- */
   function buildBaby(K) {
     const { THREE, part, basic, V, noRay } = K;
     const g = new THREE.Group();
@@ -145,11 +145,6 @@
     const eyes = eyesOn(K, head, [0.19, 0.05, 0.365], 1.65);
     const blush = blushOn(K, head, [0.28, -0.08, 0.29], 0.075);
     const { jaw, mouth } = lipsOn(K, head, [0, -0.15, 0.35], 0.8);
-    /* a little dorsal fin on the back of the fish body behind the head (not on the crown, where it read as a tail on the forehead) — the
-       first sign of a koi. The page nods the crest group itself, so the lean back along the body sits on an inner group. */
-    const crest = new THREE.Group(); crest.position.set(0.2, 0.86, -0.4); body.add(crest);
-    const crestLean = new THREE.Group(); crestLean.rotation.set(-0.6, -0.6, 0, 'YXZ'); crest.add(crestLean);
-    crestLean.add(fin(K, { len: 0.18, spread: 0.45, lobes: 2, ribs: 3, thick: 0.02, c1: C.azure, c2: C.finTip, rib: C.deep, part: 'belly', edge: true, glow: C.glow, nu: 10, nv: 3 }));
     /* small side fins */
     const wings = [], pfins = [];
     for (const s of [-1, 1]) {
@@ -157,10 +152,12 @@
       const f = fin(K, { len: 0.2, spread: 0.55, lobes: 2, ribs: 3, thick: 0.022, c1: C.azure, c2: C.finTip, rib: C.deep, part: 'wing', glow: C.glow, nu: 10, nv: 3 });
       f.rotation.set(0, 0.4 * s, -s * (Math.PI / 2 + 0.45)); w.add(f); wings.push(w); pfins.push(f);
     }
-    /* forked tail fin flicked out to the right, low beside the body, so it never reads as part of the head */
-    const tail = new THREE.Group(); tail.position.set(0.2, 0.56, -0.3); body.add(tail);
-    const tf = fin(K, { len: 0.36, spread: 0.66, lobes: 2, ribs: 5, c1: C.azure, c2: K.mix(C.peach, C.coral, 0.35), rib: C.deep, part: 'tail', glow: C.glow, nu: 14 });
-    orient(K, tf, V(0.9, 0.12, -0.42), V(-0.2, 0.1, 1)); tail.add(tf);
+    /* a proper fish tail: a big forked fin standing upright at the low back end of the body, pointing back and a little to the right, so
+       it reads as a tail from the side and peeks out beside the body from the front. No fin on the head or back: there it read as a tail
+       growing from the forehead. */
+    const tail = new THREE.Group(); tail.position.set(0.26, 0.62, -0.38); body.add(tail);
+    const tf = fin(K, { len: 0.42, spread: 0.7, lobes: 2, ribs: 5, thick: 0.03, c1: C.azure, c2: K.mix(C.peach, C.coral, 0.35), rib: C.deep, part: 'tail', glow: C.glow, nu: 14 });
+    orient(K, tf, V(0.8, 0.2, -0.58), V(0.58, 0, 0.8)); tail.add(tf);
     /* the water bubble: faint shell, one curved shine, a few rising bubbles */
     const bub = new THREE.Group(); bub.position.set(0, 0.78, -0.04); body.add(bub);
     const fxMat = (c, op, extra) => basic(c, Object.assign({ transparent: true, opacity: op, depthWrite: false }, extra || {}));
@@ -183,7 +180,7 @@
         m.scale.setScalar(0.02 + 0.02 * Math.sin(p * Math.PI)); m.material.opacity = 0.7 * Math.sin(p * Math.PI);
       });
     };
-    return { g, body, centerY: 0.64, head, mouth, top, eyes, blush, jaw, crest, wings, tail, hand, lift: 0.15, hover: true, pitchK: 1.35, footprint: 0.95, bouncy: 1.35, update };
+    return { g, body, centerY: 0.64, head, mouth, top, eyes, blush, jaw, crest: null, wings, tail, hand, lift: 0.15, hover: true, pitchK: 1.35, footprint: 0.95, bouncy: 1.35, update };
   }
 
   /* ---------- 成年: a standing koi on two round fin-feet — a smaller head on a plump fish body that tapers back and curls up into a big koi tail;
@@ -364,7 +361,7 @@
       night: ['咕噜…Zzz…']
     },
     stageNotes: {
-      baby: '还没长大的鲤鱼苗，圆鼓鼓地缩在一颗水泡里漂着：奶白小肚皮，额头一点朱红，背上一片小背鳍，叉形小尾巴从身后甩到右侧。',
+      baby: '还没长大的鲤鱼苗，圆鼓鼓地缩在一颗水泡里漂着：奶白小肚皮，额头一点朱红，身后一条叉形小鱼尾往后摆着。',
       adult: '站起来的胖锦鲤：圆脑袋连着胖鱼身，身子往后收细、尾巴往身后右侧甩出，额顶丹红、身上朱红斑和鱼鳞纹，嘟嘟的鲤鱼嘴，背鳍、扇形胸鳍，站在两只圆鳍脚上，身后右侧甩着双叶大鲤鱼尾。',
       ascend: '鲤跃龙门：浮在半空，身子弓起穿过一圈水环，叉形纱尾往身后右侧甩起，长长的纱鳍和发光的丹顶冠鳍，身边绕着一颗龙珠。'
     },

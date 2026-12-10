@@ -250,3 +250,18 @@ test('灵果 bought with coins are kept and fed after the day’s free ones, eac
  await apply(s,owner,'petPotionPrice',{heal:20,revive:40},t0);
  assert.equal(view(s,'B',t0).fruit.price,6,'an older page that leaves 灵果 out keeps its price');
 });
+
+test('the owner sets the 灵蛋 price; it applies from the next purchase and an older page keeps it',async()=>{
+ const s=fixture(),owner=acct(s,'A'),b=acct(s,'B');
+ treasureGrant(s,owner,{playerId:'B',amount:500,reason:'测试',requestId:crypto.randomUUID()},t0);
+ assert.equal(view(s,'B',t0).eggPrice,300);
+ await assert.rejects(apply(s,b,'petPotionPrice',{heal:20,revive:40,egg:1},t0),/只有宗主/);
+ await apply(s,owner,'petPotionPrice',{heal:20,revive:40,egg:200},t0);
+ assert.equal(view(s,'B',t0).eggPrice,200);
+ assert.throws(()=>petEggBuy(s,b,{expectedPrice:300,requestId:crypto.randomUUID()},t0),/价格已更新/,'a confirmation opened at the old price is refused');
+ const egg=petEggBuy(s,b,{expectedPrice:200,requestId:crypto.randomUUID()},t0,()=>0);
+ assert.equal(treasureBalance(s,'B'),300);assert.equal(s.treasureLedger.at(-1)!.delta,-200);assert.equal((s.audits.at(-1)!.changes as {price?:number}).price,200);assert.ok(egg.id);
+ await apply(s,owner,'petPotionPrice',{heal:20,revive:40,fruit:6},t0);
+ assert.equal(view(s,'B',t0).eggPrice,200,'an older page that leaves 灵蛋 out keeps its price');
+ assert.match(s.audits.at(-1)!.reason!,/灵蛋 200 羽币/);
+});

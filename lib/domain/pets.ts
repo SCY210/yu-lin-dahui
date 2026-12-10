@@ -32,6 +32,8 @@ export const petVisitInput=z.object({playerId:id}).strict();
 export const petFruitBuyInput=z.object({quantity:z.number().int().min(1).max(petFruitItem.holdLimit),expectedPrice:z.number().int().min(1).max(1000000),requestId}).strict();
 /** The price of one 灵果: the owner's, or the default. */
 export const fruitPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.fruit??petFruitItem.price;
+/** The 灵蛋 price the owner set, or the default. */
+export const eggPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.egg??petEggPrice;
 export const petQuickenInput=z.object({petId:id,expectedPrice:z.number().int().min(1).max(1000000).optional(),useHeld:z.literal(true).optional(),requestId}).strict().refine(v=>(v.expectedPrice===undefined)!==(v.useHeld===undefined),'请选择用宗门赏赐的催灵火还是花羽币');
 /** 催灵火 a member still holds from 宗门赏赐 (lib/domain/gift-packs.ts). */
 export function quickensHeld(p:Pick<Player,'pets'>){
@@ -137,17 +139,17 @@ export function petGiftRevoke(s:State,a:Account,input:unknown,now:number){
 }
 /** 宝阁灵蛋：扣羽币，按 petEggOdds 随机一只（可能和已有的重复），收进储物戒；孵化巢空着就直接放进去。同一请求编号重发不重复扣费。 */
 export function petEggBuy(s:State,a:Account,input:unknown,now:number,random:()=>number=Math.random){
- const c=petEggBuyInput.parse(input),p=member(s,a,'购买灵蛋'),h=holding(p);
+ const c=petEggBuyInput.parse(input),p=member(s,a,'购买灵蛋'),h=holding(p),price=eggPriceOf(s);
  const prior=h.items.find(x=>x.requestId===c.requestId);if(prior)return prior;
  if(s.treasureLedger.some(r=>r.actor===a.id&&r.requestId===c.requestId))fail('此请求编号已经用于其他操作');
- if(c.expectedPrice!==petEggPrice)fail('409: 灵蛋价格已更新，请刷新后重新确认');
+ if(c.expectedPrice!==price)fail('409: 灵蛋价格已更新，请刷新后重新确认');
  roomFor(h);
- if(treasureBalance(s,p.id)<petEggPrice)fail('囊中羽币不足');
+ if(treasureBalance(s,p.id)<price)fail('囊中羽币不足');
  let roll=random(),kind=petEggOdds[petEggOdds.length-1].kind;
  for(const o of petEggOdds){if(roll<o.chance){kind=o.kind;break}roll-=o.chance}
- appendTreasureLedger(s,{playerId:p.id,delta:-petEggPrice,kind:'redeem',reason:'灵蛋',actor:a.id,at:now,requestId:c.requestId});
- const pet=newPet(kind,'shop',now,{requestId:c.requestId,price:petEggPrice});h.items.push(pet);nestIfEmpty(h,pet,now);
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petEggBuy',reason:'宝阁购买灵蛋',changes:{playerId:p.id,kind,petId:pet.id,price:petEggPrice}});
+ appendTreasureLedger(s,{playerId:p.id,delta:-price,kind:'redeem',reason:'灵蛋',actor:a.id,at:now,requestId:c.requestId});
+ const pet=newPet(kind,'shop',now,{requestId:c.requestId,price});h.items.push(pet);nestIfEmpty(h,pet,now);
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petEggBuy',reason:'宝阁购买灵蛋',changes:{playerId:p.id,kind,petId:pet.id,price}});
  return pet;
 }
 /** 放入孵化巢：孵化巢一次只放一颗；之后打完的计分小局才算进度。 */
@@ -330,7 +332,7 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
    canHatch:stage==='egg'&&h?.nest===pet.id&&hatchProgress(pet,counted)>=petHatchGames,canGrow:!away&&canGrow(pet,companion),canAscend:!away&&canAscend(pet,companion),away,
    care:Object.fromEntries(Object.keys(petCareRules).map(k=>[k,pet.care?.day===day?pet.care[k as keyof typeof petCareRules]??0:0]))};
  });
- return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,quicken:{...petQuickenItem,held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},eggPrice:petEggPrice,eggOdds:petEggOdds,holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
+ return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,quicken:{...petQuickenItem,held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
   warmedToday:(h?.items??[]).some(x=>x.warmDays?.includes(day)),carryChangedToday:lastChange&&!lost,
   giftKinds:isClubOwner(s,a)?petKinds:[]};
 }
