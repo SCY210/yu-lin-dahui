@@ -19,11 +19,15 @@ function give(s:State,id:string,kind:PetKind,extra:Partial<PetRecord>={}){
 }
 const view=(s:State,viewer:string,target:string,now=t0)=>petGardenView(s,s.accounts.find(a=>a.id===viewer)!,target,realmLedger(s,now),now);
 
-test('a visit shows every hatched pet with its name, the carried one first; eggs are only counted',()=>{
+test('a visit shows every pet with its name, the carried one first, then the eggs with their progress, the nest first',()=>{
  const s=fixture();give(s,'B','fire',{name:'小火',wins:3,losses:1});give(s,'B','qilin',{affinity:400});give(s,'B','water',{hatchedAt:undefined});
  const v=view(s,'A','B');
  assert.equal(v.name,'球友B');assert.equal(v.self,false);assert.equal(v.eggs,1);
- assert.deepEqual(v.pets.map(p=>[p.name,p.carried]),[['小火',true],['麟宝',false]],'names are shown, the default one when unnamed');
+ assert.deepEqual(v.pets.map(p=>[p.name,p.carried]),[['小火',true],['麟宝',false],['',false]],'names are shown, the default one when unnamed');
+ assert.deepEqual([v.pets[2].stage,v.pets[2].kind,v.pets[2].hatch,v.pets[2].inNest],['egg','water',0,false]);
+ // an egg in the nest comes first among the eggs, with its progress
+ const s2=fixture();give(s2,'C','qing',{hatchedAt:undefined});const nested=give(s2,'C','duck',{hatchedAt:undefined,quickenedAt:t0-day});s2.players.find(p=>p.id==='C')!.pets!.nest=nested.id;
+ const c=view(s2,'A','C');assert.equal(c.eggs,2);assert.deepEqual(c.pets.map(p=>[p.kind,p.inNest,p.hatch]),[['duck',true,6],['qing',false,0]],'a garden of eggs only can be visited');
  assert.deepEqual([v.pets[0].wins,v.pets[0].losses,v.pets[0].level],[3,1,3]);
  assert.equal(v.pets[0].hp,v.pets[0].max);
  assert.equal(view(s,'B','B').self,true);

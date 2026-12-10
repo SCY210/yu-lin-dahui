@@ -4,7 +4,7 @@ import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petDrawPool,petGrowth,petHatchGames,petInfo,petStageNames,petAffinityPerLevel,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
 import {petBondBonus,petCompanionCoins,petTalents,talentStrength} from '../lib/domain/pet-buffs';
-import {PetMark} from './pet-mark';
+import {PetMark,eggColor} from './pet-mark';
 import {deskPetEvent,deskPetOf,deskPetPick,deskPetShown,setDeskPetPick,setDeskPetShown} from './desk-pet';
 import {PetBattleSection,PetVitals} from './pet-battle';
 import './pet-home.css';
@@ -20,7 +20,6 @@ const half=(n:number)=>Number.isInteger(n)?String(n):n.toFixed(1);
 const label=(kind:string)=>petInfo(kind)?.label??'灵宠';
 const title=(p:Pet)=>p.stage==='egg'?label(p.kind)+'灵蛋':p.name||label(p.kind);
 const drawNames=petDrawPool.map(label).join('、');
-const eggColor:Record<string,string>={qing:'#6fbcae',fire:'#f4995d',water:'#7cc0ea',dragon:'#f5be45',phoenix:'#e45a66',qilin:'#5cc497',axolotl:'#f9b4cc',duck:'#fff6e4'};
 
 /** Pet actions are small and frequent: one at a time, and a save already in flight is retried quietly. */
 function useQueue(run:PetRun){

@@ -135,7 +135,12 @@ function BattleSection({data,battle,open,run,busy,viewId}:{data:ClubData;battle:
  // battles fought against this member while away: seen once this section is open
  const seen=useRef(false);
  useEffect(()=>{if(battle.unseen&&!seen.current){seen.current=true;void run('petBattleSeen',{}).catch(()=>undefined)}},[battle.unseen,run]);
- if(!fighters.length)return <section className="pb-section" aria-label="斗法"><h3>斗法</h3><p className="pet-note">灵蛋破壳以后就能派它去和球友的灵宠斗法。</p></section>;
+ // no pet to send yet: the others' gardens can still be visited
+ if(!fighters.length)return <section className="pb-section" aria-label="斗法"><h3>斗法</h3><p className="pet-note">灵蛋破壳以后就能派它去和球友的灵宠斗法。先去球友的灵宠园逛逛吧。</p>
+  {battle.opponents.length>0&&<ul className="pb-opponents">{battle.opponents.map(o=><li key={o.playerId}><PetMark kind={o.kind} stage={o.stage} size="ring"/><div><b>{o.name}</b><small>{label(o.kind)} · {petStageNames[o.stage]} Lv.{o.level}</small></div>
+   <div className="pet-actions"><button type="button" className="ghost" onClick={()=>setVisit(o.playerId)}>光顾</button></div></li>)}</ul>}
+  {visit&&<Deferred><PetGardenDialog key={visit} playerId={visit} ctx={{data,open,busy}} onClose={()=>setVisit(null)}/></Deferred>}
+ </section>;
  const v=mine?battle.pets[mine.id]:undefined,stage=mine?.stage as FightStage|undefined;
  const left=Math.max(0,Math.min(battle.limits.perDay-battle.sortiesToday,battle.limits.perWeek-battle.sortiesWeek));
  const unfit=mine?unfitFor(battle,v):'';

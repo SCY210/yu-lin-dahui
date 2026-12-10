@@ -81,8 +81,8 @@ export default function PlayerProfile({p, stats, ctx}:any) {
       <div className="pp-identity">
         <p className="pp-eyebrow"><span className="pp-perspective">{isOwn ? '我的档案' : p.name+'的档案'}</span></p>
         <h2>{p.name}<AliasNote p={p}/><CarriedPetMark p={p}/></h2>
-        {/* 光顾灵宠园 (app/pet-garden.tsx): anyone carrying a pet can be visited */}
-        {!isOwn&&p.carriedPet&&!p.guestEventId&&<PetGardenButton playerId={p.id} name={p.name} ctx={ctx}/>}
+        {/* 光顾灵宠园 (app/pet-garden.tsx): every member's garden can be visited, eggs and all */}
+        {!isOwn&&!p.guest&&!p.guestEventId&&p.enabled!==false&&<PetGardenButton playerId={p.id} name={p.name} ctx={ctx}/>}
         <div className="pp-badges">
           <RealmHistoryButton playerId={p.id} accountId={ctx.data.me.id} name={p.name}>{state.provisional || state.realmScore?.placement ? <PlacementBadge className="pp-tier" games={state.realmScore?.ratedGames} total={state.realmScore?.placementGames} /> : state.tier ? <RealmBadge className="pp-tier" realm={state.tier} stage={state.realmScore?.stage} /> : <span className="pp-tier">暂无境界</span>}</RealmHistoryButton>
           <span className="pp-state">{state.form || '样本不足'}{state.formValue != null ? ` · ${state.formValue}/100` : ''}</span>

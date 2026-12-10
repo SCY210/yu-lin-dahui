@@ -28,7 +28,8 @@ const battle=f=>({pets:{p1:{hp:100,max:104,full:0,wounded:false,spirit:false,win
 const data=b=>({treasureShop:{balance:500,pets:{items:[mine],battle:b}}});
 const garden={playerId:'B',name:'阿B',self:false,eggs:2,pets:[
  {id:'B-qilin',kind:'qilin',name:'麒麒',stage:'adult',level:3,hp:80,max:100,wins:4,losses:2,carried:true,wounded:false,away:null},
- {id:'B-water',kind:'water',name:'',stage:'baby',level:1,hp:60,max:60,wins:0,losses:0,carried:false,wounded:false,away:{byId:'C',byName:'阿C',left:5*3600000}}],
+ {id:'B-water',kind:'water',name:'',stage:'baby',level:1,hp:60,max:60,wins:0,losses:0,carried:false,wounded:false,away:{byId:'C',byName:'阿C',left:5*3600000}},
+ {id:'B-egg',kind:'fire',name:'',stage:'egg',level:1,hp:0,max:0,wins:0,losses:0,carried:false,wounded:false,away:null,hatch:2.5,inNest:true}],
  held:[{petId:'D-duck',kind:'duck',name:'鸭鸭',stage:'baby',ownerId:'D',ownerName:'阿D',left:3600000}]};
 async function mount(b,reply=garden){if(ui)await act(()=>ui.unmount());replies.push({body:reply});let closed=false;
  await act(async()=>{ui=create(React.createElement(Garden,{playerId:'B',ctx:{data:data(b),open,busy:false},onClose:()=>{closed=true}}))});
@@ -38,7 +39,7 @@ try{
  let closed=await mount(battle());
  assert.equal(requests.at(-1),'/api/pet-garden?playerId=B');
  assert.ok(page().includes('阿B 的灵宠园'));assert.ok(page().includes('麒麒'));assert.ok(page().includes('沧澜灵鲤'),'an unnamed pet goes by its kind');
- assert.ok(page().includes('4 胜 2 负'));assert.ok(page().includes('储物戒里还有 2 颗灵蛋'));assert.ok(page().includes('座下羁押：阿D 的「鸭鸭」'));
+ assert.ok(page().includes('4 胜 2 负'));assert.ok(page().includes('焰尾灵狸灵蛋'));assert.ok(page().includes('孵化 2.5/6 局'));assert.ok(page().includes('座下羁押：阿D 的「鸭鸭」'));
  assert.equal(ui.root.findAllByType('iframe')[0].props.src,'/lingchong/stage.html');
  // Challenge the carried pet straight from here: the dialog closes and the usual confirmation opens.
  await act(()=>button('派「焰团」挑战它').props.onClick());
@@ -46,6 +47,9 @@ try{
  // A pet that is not carried does not answer a challenge; one away shows where it is.
  await act(()=>buttons().find(b=>text(b).includes('沧澜灵鲤')).props.onClick());
  assert.ok(!button('挑战它'));assert.ok(page().includes('被 阿C 羁押着'));assert.ok(page().includes('只有 TA 正携带的那只会迎战'));
+ // An egg: its progress, no challenge, and the stage shows the egg.
+ await act(()=>buttons().find(b=>text(b).includes('焰尾灵狸灵蛋')).props.onClick());
+ assert.ok(page().includes('2.5/6 局 · 42%'));assert.ok(page().includes('灵蛋不能被挑战'));assert.ok(!button('挑战它'));
  // Out of sorties: the reason is on the button.
  await mount(battle({block:'今天已经出征过了，明天再来'}));
  assert.equal(button('今天已经出征过了').props.disabled,true);
@@ -54,12 +58,12 @@ try{
  await mount(battle({capture:{off:false,rules,wards:0,ropesWeek:0,held:[],away:{p9:away},all:null}}));
  await act(()=>button('营救「小澜」').props.onClick());
  assert.deepEqual([forms.at(-1).action,forms.at(-1).convert(forms.at(-1).values)],['petBattle',{targetId:'B',petId:'p1',rescue:'p9'}]);
- // Nothing hatched yet, and a failed read.
- await mount(battle(),{...garden,pets:[],held:[]});
- assert.ok(page().includes('阿B 还没有破壳的灵宠，储物戒里有 2 颗灵蛋在等着孵'));
+ // An empty garden, and a failed read.
+ await mount(battle(),{...garden,pets:[],eggs:0,held:[]});
+ assert.ok(page().includes('阿B 的灵宠园还空着'));
  if(ui)await act(()=>ui.unmount());replies.push({body:{error:'这位球友没有灵宠园'},status:400});
  await act(async()=>{ui=create(React.createElement(Garden,{playerId:'B',ctx:{data:data(battle()),open},onClose:()=>{}}))});
  await act(async()=>{await new Promise(r=>setTimeout(r,0))});
  assert.ok(page().includes('这位球友没有灵宠园'));
- console.log('PASS pet garden UI: every pet with names, eggs and pets held, challenge and rescue from the visit, reasons on the button, empty and failed reads');
+ console.log('PASS pet garden UI: every pet with names, eggs with progress and pets held, challenge and rescue from the visit, reasons on the button, empty and failed reads');
 }finally{if(ui)await act(()=>ui.unmount());globalThis.fetch=oldFetch}

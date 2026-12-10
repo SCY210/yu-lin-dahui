@@ -147,7 +147,7 @@ function ui() {
   $('fruitN').textContent = fruitLeft;
   $('throwN').textContent = (visitor ? visitThrows : day.throws) + '/' + THROW_MAX;
   $('fruitBtn').disabled = fruitLeft <= 0; $('fruitBtn').hidden = visitor; document.querySelector('.tray').classList.toggle('visit', visitor);
-  $('hint').textContent = visitor && cur ? '来串门：点头 · 戳肚子 · 长按抚摸 · 抛羽毛球，逗它不加亲密度' : !cur ? '孵化巢空着' : cur.stage === 'egg' ? (cur.inNest ? '点蛋会晃 · 每天第一次长按捂蛋算半局' : '先放进孵化巢才会孵') : '点头 · 戳肚子 · 长按抚摸 · 左右拖空白处转身';
+  $('hint').textContent = visitor && cur ? (cur.stage === 'egg' ? '来串门：点一点灵蛋会晃' : '来串门：点头 · 戳肚子 · 长按抚摸 · 抛羽毛球，逗它不加亲密度') : !cur ? '孵化巢空着' : cur.stage === 'egg' ? (cur.inNest ? '点蛋会晃 · 每天第一次长按捂蛋算半局' : '先放进孵化巢才会孵') : '点头 · 戳肚子 · 长按抚摸 · 左右拖空白处转身';
 }
 function saveDay() { store.set('day', day); ui(); }
 /* ---------- sound ---------- */
@@ -643,6 +643,7 @@ kick();
 /* ---------- hatching and growth, confirmed by the server ---------- */
 const debris = [];
 function warmEgg() {
+  if (visitor) { say('别人家的蛋，摸摸就好'); return; }
   if (!cur || !cur.inNest) { say('先放进孵化巢才会孵哦'); return; }
   if (warmedToday) { say('今天已经捂过了，打球孵得更快'); return; }
   warmedToday = true; toParent({ type: 'lc:warm', petId: cur.id });
@@ -664,7 +665,7 @@ function breakEgg() {
   });
   burst('✦', 'spark', 8);
   cur.stage = 'baby'; cur.hatch = HATCH_FULL; cur.canHatch = false;
-  toParent({ type: 'lc:hatched', petId: cur.id });
+  if (!visitor) toParent({ type: 'lc:hatched', petId: cur.id });
   buildPet(); A.hatching = false; ui();
   play('hop', 0.8); setTimeout(() => say(PETS[cur.kind].hatchLine || '你好呀，主人！'), 250); chirp(3, 1.1);
 }

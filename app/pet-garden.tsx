@@ -3,20 +3,23 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import type {ClubData} from '../lib/contracts/club';
 import type {PetGardenView} from '../lib/domain/pet-garden';
-import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
+import {petHatchGames,petInfo,petStageNames} from '../lib/domain/pet-catalog';
 import {elementOf,type FightStage} from '../lib/domain/pet-battle-rules';
 import type {CardContext} from './match-card';
 import {HpBar,askChallenge,askRescue,fightersOf,offReason,unfitFor} from './pet-battle';
-import {PetMark} from './pet-mark';
+import {PetMark,eggColor} from './pet-mark';
 import './pet-home.css';
 import './pet-battle.css';
 
-/** 光顾灵宠园 (docs/PETS.md): another member's pets, their names, 气血 and records, the one carried in 3D to play with
- * (no affinity is given), and a challenge or a rescue straight from there. Read from /api/pet-garden; nothing is saved
+/** 光顾灵宠园 (docs/PETS.md): another member's pets, their names, 气血 and records, and their eggs with how far each
+ * has hatched; any of them in 3D to play with (no affinity is given, an egg cannot be warmed), and a challenge or a
+ * rescue straight from there. Read from /api/pet-garden; nothing is saved
  * by looking. Opened from the 斗法 opponents and from a member's profile. */
 type Ctx={data:ClubData;open:CardContext['open'];busy?:boolean};
 type Pet=PetGardenView['pets'][number];
 const label=(kind:string)=>petInfo(kind)?.label??'灵宠';
+const title=(p:Pet)=>p.stage==='egg'?label(p.kind)+'灵蛋':p.name||label(p.kind);
+const half=(n:number)=>Number.isInteger(n)?String(n):n.toFixed(1);
 function waitText(ms:number){const h=Math.floor(ms/3600000),m=Math.ceil(ms%3600000/60000);return h?`${h} 小时${m?` ${m} 分`:''}`:`${m} 分钟`}
 const valid=(v:unknown):v is PetGardenView=>!!v&&typeof v==='object'&&'playerId' in v&&'pets' in v&&Array.isArray((v as PetGardenView).pets);
 
@@ -38,15 +41,15 @@ export default function PetGardenDialog({playerId,ctx,onClose}:{playerId:string;
  const pet=garden?.pets.find(x=>x.id===pick)??garden?.pets.find(x=>x.carried)??garden?.pets[0];
  return <Dialog open onOpenChange={o=>{if(!o)onClose()}}><DialogContent className="app-dialog pg-dialog">
   <DialogHeader className="text-left"><DialogTitle>{garden?garden.name+' 的灵宠园':'灵宠园'}</DialogTitle>
-   <DialogDescription>来串门：看看 TA 的每只灵宠，逗它玩（不加亲密度），也可以直接派你的灵宠来挑战。</DialogDescription></DialogHeader>
+   <DialogDescription>来串门：看看 TA 的每只灵宠和灵蛋，逗它玩（不加亲密度），也可以直接派你的灵宠来挑战。</DialogDescription></DialogHeader>
   {loading&&<p role="status">正在推开园门…</p>}{error&&<p role="alert">{error}</p>}
   {garden&&(garden.pets.length?<>
    {pet&&<GardenStage pet={pet}/>}
    <div className="pg-pets" role="group" aria-label="TA 的灵宠">{garden.pets.map(x=><button key={x.id} type="button" aria-pressed={x.id===pet?.id} onClick={()=>setPick(x.id)}>
-    <PetMark kind={x.kind} stage={x.stage} size="ring"/><span><b>{x.name||label(x.kind)}</b><small>{petStageNames[x.stage]} Lv.{x.level}{x.carried?' · 携带中':''}{x.away?' · 被羁押':''}</small></span></button>)}</div>
-   {pet&&<PetCard pet={pet} garden={garden} ctx={ctx} onClose={onClose}/>}
-  </>:<p className="pet-note">{garden.name} 还没有破壳的灵宠{garden.eggs?`，储物戒里有 ${garden.eggs} 颗灵蛋在等着孵`:''}。</p>)}
-  {garden&&garden.pets.length>0&&garden.eggs>0&&<p className="pet-note">储物戒里还有 {garden.eggs} 颗灵蛋。</p>}
+    {x.stage==='egg'?<span className="pet-dot" style={{background:eggColor[x.kind]}} aria-hidden="true"/>:<PetMark kind={x.kind} stage={x.stage} size="ring"/>}
+    <span><b>{title(x)}</b><small>{x.stage==='egg'?(x.inNest?`孵化 ${half(x.hatch)}/${petHatchGames} 局`:'还没开始孵'):`${petStageNames[x.stage]} Lv.${x.level}${x.carried?' · 携带中':''}${x.away?' · 被羁押':''}`}</small></span></button>)}</div>
+   {pet&&(pet.stage==='egg'?<EggCard pet={pet}/>:<PetCard pet={pet} garden={garden} ctx={ctx} onClose={onClose}/>)}
+  </>:<p className="pet-note">{garden.name} 的灵宠园还空着，连一颗灵蛋都没有。</p>)}
   {garden&&garden.held.map(h=><p key={h.petId} className="pet-note pg-held"><PetMark kind={h.kind} stage={h.stage} size="ring"/>座下羁押：{h.ownerName} 的「{h.name||label(h.kind)}」，约 {waitText(h.left)}后回去。</p>)}
  </DialogContent></Dialog>;
 }
@@ -79,6 +82,15 @@ function PetCard({pet,garden,ctx,onClose}:{pet:Pet;garden:PetGardenView;ctx:Ctx;
  </section>;
 }
 
+/** An egg: how far it has hatched. It cannot be challenged or warmed by a visitor. */
+function EggCard({pet}:{pet:Pet}){
+ const pct=Math.round(pet.hatch/petHatchGames*100);
+ return <section className="pet-panel pg-card" aria-label={title(pet)+'的情况'}>
+  <div className="pet-hatch"><div><b>孵化进度</b><span>{half(pet.hatch)}/{petHatchGames} 局 · {pct}%</span></div><div className="pet-bar"><i style={{width:pct+'%'}}/></div></div>
+  <p className="pet-note">{pet.inNest?'正放在孵化巢里，主人打满局数就会破壳。':'还在储物戒里，没放进孵化巢。'}灵蛋不能被挑战。</p>
+ </section>;
+}
+
 /** The 3D stage in visitor mode: the pet plays along, and nothing is sent back. */
 function GardenStage({pet}:{pet:Pet}){
  const frame=useRef<HTMLIFrameElement>(null),[ready,setReady]=useState(false),[flat,setFlat]=useState(false);
@@ -87,9 +99,9 @@ function GardenStage({pet}:{pet:Pet}){
    if(e.data.type==='lc:ready')setReady(true);else if(e.data.type==='lc:nowebgl')setFlat(true)};
   addEventListener('message',listen);return()=>removeEventListener('message',listen);
  },[]);
- useEffect(()=>{if(ready)frame.current?.contentWindow?.postMessage({type:'lc:state',visitor:true,warmedToday:true,pet:{id:pet.id,kind:pet.kind,stage:pet.stage,name:pet.name,hatch:6,inNest:false,canHatch:false,care:{}}},location.origin)},[ready,pet.id,pet.kind,pet.stage,pet.name]);
+ useEffect(()=>{if(ready)frame.current?.contentWindow?.postMessage({type:'lc:state',visitor:true,warmedToday:true,pet:{id:pet.id,kind:pet.kind,stage:pet.stage,name:pet.name,hatch:pet.stage==='egg'?pet.hatch:petHatchGames,inNest:pet.inNest,canHatch:false,care:{}}},location.origin)},[ready,pet.id,pet.kind,pet.stage,pet.name,pet.hatch,pet.inNest]);
  return <div className="pet-stage pg-stage">
-  <iframe ref={frame} src="/lingchong/stage.html" title={'和'+(pet.name||label(pet.kind))+'玩'}/>
+  <iframe ref={frame} src="/lingchong/stage.html" title={'和'+title(pet)+'玩'}/>
   {flat&&<p className="pet-flat">这台设备不支持 3D 显示，下面照样能看它的情况。</p>}
  </div>;
 }
