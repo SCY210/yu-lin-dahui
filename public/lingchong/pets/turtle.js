@@ -26,7 +26,7 @@
   function makeFx(K) {
     const { THREE } = K;
     const fx = {
-      mats: [], motes: [], bob: [], ripples: [], heat: 1,
+      mats: [], motes: [], bob: [], ripples: [], paws: [], heat: 1,
       mote: new THREE.OctahedronGeometry(1, 0), ball: new THREE.SphereGeometry(1, 16, 12), bead: new THREE.SphereGeometry(1, 10, 6),
       disc: capGeo(K, 22), dot: capGeo(K, 10), hexDot: capGeo(K, 6), limb: new THREE.SphereGeometry(1, 12, 9),
       dome: new THREE.SphereGeometry(1, 30, 14, 0, Math.PI * 2, 0, Math.PI / 2),
@@ -233,6 +233,11 @@
       const H = fx.heat, pulse = 0.82 + 0.18 * Math.sin(now * 3);
       for (const g of fx.mats) g.mat.emissiveIntensity = g.base * pulse * H;
       for (const c of fx.bob) c.o.position.y = c.y + Math.sin(now * c.sp + c.ph) * c.amp;
+      /* now and then a front foot lifts and stamps down */
+      for (const p of fx.paws) {
+        const t = (now + p.ph) % p.every, k = s.sleep || t > 0.9 ? 0 : Math.sin(Math.PI * Math.min(1, t / 0.7)) * (t < 0.7 ? 1 : 0);
+        p.o.rotation.x = -k * p.lift;
+      }
       if (fx.tongue) { const k = (now * 0.7) % 1; fx.tongue.scale.z = s.sleep ? 0.01 : k < 0.12 ? Math.sin(k / 0.12 * Math.PI) : 0.01; fx.tongue.visible = fx.tongue.scale.z > 0.05; }
       for (const r of fx.ripples) { const t = (now * 0.35 + r.ph) % 1; r.m.scale.setScalar(r.r0 + t * r.r1); r.m.material.opacity = (1 - t) * 0.55 * Math.min(1, H); }
       for (const p of fx.motes) {
@@ -254,7 +259,8 @@
     const E = { a: 0.44, b: 0.34, c: 0.46, x: 0, y: 0.24, z: -0.08 };
     shellOn(K, fx, body, E, { k: 0.95 });
     const legs = [];
-    [[0.27, 0.16, true], [-0.27, 0.16, true], [0.28, -0.3, false], [-0.28, -0.3, false]].forEach(([x, z, front], i) => legs.push(legOn(K, fx, body, V(x, 0.24, z), Math.sign(x), front, { len: 0.2, r: 0.085, dir: i === 0 ? V(0.5, -0.15, 1) : null })));
+    [[0.27, 0.16, true], [-0.27, 0.16, true], [0.28, -0.3, false], [-0.28, -0.3, false]].forEach(([x, z, front], i) => legs.push(legOn(K, fx, body, V(x, 0.24, z), Math.sign(x), front, { len: 0.2, r: 0.085 })));
+    fx.paws.push({ o: legs[0].w, ph: 2.1, every: 6, lift: 0.9 });
     neckOn(K, fx, body, V(0, 0.3, 0.26), V(0, 0.6, 0.46), 0.1);
     const H = headOn(K, fx, body, { pos: V(0, 0.64, 0.5), r: 0.24, cy: 0.06, tiltX: -0.05, tiltZ: 0.12, eye: 0.98, blushR: 0.065, topY: 0.46 });
     /* the little snake: rises from behind the shell, curls once round the top and lifts its head */
@@ -274,7 +280,8 @@
     const E = { a: 0.56, b: 0.42, c: 0.62, x: 0, y: o.y, z: -0.1 };
     shellOn(K, fx, body, E, { k: 1.25, runes: o.runes, mat: o.mat });
     const legs = [];
-    [[0.36, 0.22, true], [-0.36, 0.22, true], [0.37, -0.38, false], [-0.37, -0.38, false]].forEach(([x, z, front], i) => legs.push(legOn(K, fx, body, V(x, o.y, z), Math.sign(x), front, { len: o.legLen, r: 0.11, mat: o.mat, dir: i === 0 && o.lift ? V(0.55, -0.35, 1) : null })));
+    [[0.36, 0.22, true], [-0.36, 0.22, true], [0.37, -0.38, false], [-0.37, -0.38, false]].forEach(([x, z, front], i) => legs.push(legOn(K, fx, body, V(x, o.y, z), Math.sign(x), front, { len: o.legLen, r: 0.11, mat: o.mat })));
+    fx.paws.push({ o: legs[0].w, ph: 3.3, every: 7, lift: 0.8 });
     neckOn(K, fx, body, V(0, o.y + 0.04, 0.36), V(0, o.y + 0.44, 0.68), 0.12, o.mat);
     const H = headOn(K, fx, body, { pos: V(0, o.y + 0.5, 0.74), r: 0.22, cy: 0.04, tiltX: -0.05, tiltZ: -0.1, tiltY: 0.12, eye: 0.88, blushR: 0.055, topY: 0.45, mat: o.mat, glint: o.glint });
     /* a gold diamond on the brow */
@@ -288,7 +295,7 @@
   function buildAdult(K) {
     const { THREE, V } = K, fx = makeFx(K);
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body); g.scale.setScalar(1.12);
-    const T = turtleBody(K, fx, body, { y: 0.32, legLen: 0.27, lift: true });
+    const T = turtleBody(K, fx, body, { y: 0.32, legLen: 0.27 });
     const tail = new THREE.Group(); tail.position.set(0, 0.36, -0.7); body.add(tail);
     const P = (x, y, z) => V(x, y - 0.36, z + 0.7);
     const pts = [P(0, 0.3, -0.76)];

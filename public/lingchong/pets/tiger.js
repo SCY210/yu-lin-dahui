@@ -34,7 +34,7 @@
   function makeFx(K) {
     const { THREE } = K;
     const fx = {
-      mats: [], motes: [], flick: [], bob: [], heat: 1,
+      mats: [], motes: [], flick: [], bob: [], paws: [], heat: 1,
       mote: new THREE.OctahedronGeometry(1, 0), ball: new THREE.SphereGeometry(1, 16, 12), bead: new THREE.SphereGeometry(1, 10, 6),
       leaf: leafGeo(K, 10, 8), fang: new THREE.ConeGeometry(1, 1, 8), disc: capGeo(K, 22), dot: capGeo(K, 10), limb: new THREE.SphereGeometry(1, 12, 9)
     };
@@ -285,6 +285,11 @@
         p.m.scale.setScalar(p.size * (1 - t * 0.6)); p.m.rotation.y = now * 3 + p.ph;
         p.m.material.opacity = Math.sin(t * Math.PI) * (s.sleep ? 0.25 : 0.85) * Math.min(1, H);
       }
+      /* now and then a front paw lifts and swipes, then goes back down */
+      for (const p of fx.paws) {
+        const t = (now + p.ph) % p.every, k = s.sleep || t > 1.1 ? 0 : Math.sin(Math.PI * t / 1.1);
+        p.o.rotation.x = -k * (p.lift + 0.22 * Math.sin(t * 13)); p.o.rotation.z = p.s * k * 0.12;
+      }
       if (extra) extra(now, dt, s, H);
     };
   }
@@ -301,8 +306,9 @@
     bodyStripes(K, fx, frame, E, [[0.02, 0.05, 0.75], [-0.16, 0.045, 0.65], [-0.31, 0.035, 0.5]], {});
     let handFoot = null;
     [[0.18, 0.16], [-0.18, 0.16], [0.2, -0.3], [-0.2, -0.3]].forEach(([x, z], i) => {
-      const f = i === 0 ? legOn(K, fx, body, V(x, 0.36, z), V(0.27, 0.36, 0.3), V(0.3, 0.44, 0.4), { tr: 0.12, sr: 0.09, paw: 0.1 })
-        : legOn(K, fx, body, V(x, 0.34, z), V(x * 1.1, 0.18, z + 0.01), V(x * 1.15, 0.07, z + 0.02), { tr: 0.12, sr: 0.09, paw: 0.1 });
+      let par = body, at = V(x, 0.34, z);
+      if (i === 0) { par = new THREE.Group(); par.position.copy(at); body.add(par); fx.paws.push({ o: par, s: 1, ph: 0.4, every: 5.5, lift: 1.1 }); at = V(0, 0, 0); }
+      const f = legOn(K, fx, par, at, at.clone().add(V(x * 0.1, -0.16, 0.01)), at.clone().add(V(x * 0.15, -0.27, 0.02)), { tr: 0.12, sr: 0.09, paw: 0.1 });
       if (i === 0) handFoot = f;
     });
     const H = headOn(K, fx, body, { pos: V(0, 0.7, 0.16), r: 0.42, cy: 0.2, eye: 1.4, eyeH: 1.0, slant: 0.6, blushR: 0.072, muz: 0.13, ear: 0.14, topY: 0.88, tiltX: 0.04, tiltZ: 0.14 });
@@ -329,7 +335,9 @@
     bodyStripes(K, fx, frame, E, [[0.3, 0.045, 0.62], [0.14, 0.05, 0.85], [-0.04, 0.05, 0.9], [-0.22, 0.045, 0.85], [-0.4, 0.04, 0.7]], { glow: o.stripeGlow, em: C.glow });
     let handFoot = null;
     o.legs.forEach(([S, Kn, Pw], i) => {
-      const f = legOn(K, fx, body, S, Kn, Pw, { tr: i >= 2 ? 0.15 : 0.125, sr: 0.085, paw: 0.105, mat: o.mat, band: i >= 2 ? 0.35 : undefined, side: S.x > 0 ? 1 : -1, stripeGlow: o.stripeGlow });
+      let par = body, s0 = S;
+      if (i === 0) { par = new THREE.Group(); par.position.copy(S); body.add(par); fx.paws.push({ o: par, s: 1, ph: 1.7, every: 6.5, lift: 1.0 }); s0 = V(0, 0, 0); Kn = Kn.clone().sub(S); Pw = Pw.clone().sub(S); }
+      const f = legOn(K, fx, par, s0, Kn, Pw, { tr: i >= 2 ? 0.15 : 0.125, sr: 0.085, paw: 0.105, mat: o.mat, band: i >= 2 ? 0.35 : undefined, side: S.x > 0 ? 1 : -1, stripeGlow: o.stripeGlow });
       if (i === 0) handFoot = f;
     });
     return { frame, handFoot };
@@ -341,7 +349,7 @@
     const { THREE, V } = K, fx = makeFx(K);
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
     const legs = [
-      [V(0.19, 0.6, 0.28), V(0.25, 0.42, 0.52), V(0.23, 0.3, 0.64)],
+      [V(0.19, 0.6, 0.28), V(0.21, 0.32, 0.34), V(0.21, 0.08, 0.38)],
       [V(-0.19, 0.6, 0.28), V(-0.22, 0.32, 0.36), V(-0.23, 0.08, 0.4)],
       [V(0.21, 0.68, -0.44), V(0.24, 0.36, -0.34), V(0.24, 0.08, -0.5)],
       [V(-0.21, 0.68, -0.44), V(-0.24, 0.36, -0.42), V(-0.24, 0.08, -0.36)]
@@ -393,7 +401,7 @@
     const g = new THREE.Group(); g.scale.setScalar(0.88);
     const body = new THREE.Group(); g.add(body);
     const legs = [
-      [V(0.19, 0.82, 0.26), V(0.21, 0.66, 0.5), V(0.21, 0.46, 0.46)],
+      [V(0.19, 0.82, 0.26), V(0.2, 0.5, 0.3), V(0.2, 0.26, 0.28)],
       [V(-0.19, 0.8, 0.26), V(-0.2, 0.5, 0.3), V(-0.2, 0.26, 0.26)],
       [V(0.21, 0.82, -0.44), V(0.22, 0.52, -0.38), V(0.21, 0.27, -0.46)],
       [V(-0.21, 0.82, -0.44), V(-0.22, 0.52, -0.4), V(-0.21, 0.28, -0.5)]
