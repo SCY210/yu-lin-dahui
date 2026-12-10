@@ -257,13 +257,14 @@
     const H = foxHead(K, fx, body, { pos: V(0, 1.04, 0.32), r: 0.42, cy: 0.14, eye: 1.2, eyeYaw: 0.37, eyePitch: -0.02, iris: C.iris, blushR: 0.07,
       muzPitch: -0.32, muzL: 0.21, muzW: 0.15, ruff: 0.15, earYaw: 0.6, earPitch: 0.7, earTilt: 0.24, earR: 0.17, earH: 0.46, earF: [0.075, 0.22, 0.4] });
     markOn(K, fx, H.crest, C.f1, 1, 3);
-    /* three bushy tails from the rump: a big one sweeping up the middle and two smaller ones fanning to the sides, each burning at the tip */
+    /* three bushy tails from the rump, each burning at the tip: a big one sweeping back and up behind, two smaller ones fanning out low to the
+       sides. The tips stay below the ears and out beside the shoulders, so from the front no tail seems to grow out of the head. */
     const tail = new THREE.Group(); tail.position.set(0, 0.62, -0.52); body.add(tail);
     const prof = (a, b) => t => a + b * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.06)), 0.75) + 0.015 * t;
     const tips = [];
-    for (const k of [-1, 1]) tips.push(tailOn(K, fx, tail, [V(0, 0, 0), V(k * 0.12, 0.02, -0.2), V(k * 0.36, 0.2, -0.34), V(k * 0.52, 0.48, -0.32), V(k * 0.56, 0.72, -0.22)],
+    for (const k of [-1, 1]) tips.push(tailOn(K, fx, tail, [V(0, 0, 0), V(k * 0.14, -0.02, -0.2), V(k * 0.44, 0.04, -0.3), V(k * 0.68, 0.16, -0.26), V(k * 0.84, 0.3, -0.14)],
       { prof: prof(0.05, 0.13), fR: 0.11, fH: 0.28, segs: 14, rad: 10, swing: 0.06 }).tip);
-    tips.push(tailOn(K, fx, tail, [V(0, 0, 0), V(0, 0.04, -0.22), V(0.04, 0.3, -0.42), V(0.08, 0.66, -0.44), V(0.08, 0.94, -0.3)],
+    tips.push(tailOn(K, fx, tail, [V(0, 0, 0), V(0, 0.02, -0.24), V(0.02, 0.16, -0.5), V(0.04, 0.4, -0.7), V(0.06, 0.66, -0.76)],
       { prof: prof(0.06, 0.17), fR: 0.14, fH: 0.38, segs: 16, rad: 10, swing: 0.05 }).tip);
     for (let i = 0; i < 2; i++) mote(K, fx, tail, { x: tips[2].x, y: tips[2].y - 0.1, z: tips[2].z, rise: 0.4, size: 0.024, sp: 0.55 + i * 0.2, drift: 0.05, color: i ? C.f1 : C.f0 });
     const hp = new THREE.Object3D(); hp.position.copy(hand.paw.position).add(V(0, 0.04, 0.04)); hp.rotation.set(0.2, 0, -0.55); hand.leg.add(hp);
@@ -295,13 +296,14 @@
     const H = foxHead(K, fx, body, { pos: V(0, 1.04, 0.08), r: 0.42, cy: 0.14, eye: 1.2, eyeYaw: 0.37, eyePitch: -0.02, iris: 0xffcc33, blushR: 0.07, mat: glowMat,
       muzPitch: -0.32, muzL: 0.21, muzW: 0.15, ruff: 0.15, earYaw: 0.6, earPitch: 0.7, earTilt: 0.2, earR: 0.17, earH: 0.5, earF: [0.1, 0.34, 0.55] });
     markOn(K, fx, H.crest, C.glow, 1.1, 3);
-    /* five flame tails rising from the rump and fanning out behind it like a halo of fire */
+    /* five flame tails rising from the rump and fanning out to both sides behind it like a half wheel of fire; the tips stay out beside the
+       head and below the ears, so none of them reads as growing out of the forehead */
     const tail = new THREE.Group(); tail.position.set(0, 0.22, -0.34); body.add(tail);
     /* tips sit on an arc around the head: each tail climbs behind the back, then sweeps out to its tip */
-    const fan = [[-68, 0.92, 0.12, 0.32], [-34, 0.9, 0.13, 0.36], [0, 0.4, 0.14, 0.38], [34, 0.9, 0.13, 0.36], [68, 0.92, 0.12, 0.32]];
+    const fan = [[-100, 0.95, 0.12, 0.32], [-55, 0.95, 0.13, 0.36], [0, 0.4, 0.14, 0.38], [55, 0.95, 0.13, 0.36], [100, 0.95, 0.12, 0.32]];
     const tailMat = { emissive: new THREE.Color(0xff6a1a), emissiveIntensity: 0.16 };
     fan.forEach(([deg, R, b, fH], i) => {
-      const th = deg * Math.PI / 180, tx = Math.sin(th) * R, ty = 0.9 + Math.cos(th) * R * 0.85;
+      const th = deg * Math.PI / 180, tx = Math.sin(th) * R, ty = 0.75 + Math.cos(th) * R * 0.6;
       tailOn(K, fx, tail, [V(0, 0, 0), V(tx * 0.04, 0.2, -0.16), V(tx * 0.22, 0.52, -0.3), V(tx * 0.62, 0.52 + (ty - 0.52) * 0.78, -0.32), V(tx, ty, -0.22)],
         { prof: t => 0.05 + b * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.06)), 0.75), stops: [C.fur, C.fur, C.fur, C.f1, C.f0], fR: b * 0.85, fH, glow: 0.5, segs: 14, rad: 10, mat: tailMat, swing: 0.04 + (i % 2) * 0.02 });
     });
@@ -341,8 +343,8 @@
     },
     stageNotes: {
       baby: '坐着的小狐崽：大脑袋配一对大尖耳朵，尖尖的奶白小嘴筒，脸颊两撮白绒毛，穿着深色小袜子，身后一条和身子一样大的蓬松尾巴，尾尖燃着火苗。',
-      adult: '四腿站立的灵狐：嘴筒更长，高高的尖耳朵尖燃着火，额头一个火字印，胸口一圈白绒毛，细腿深色袜子，身后三条大火尾扬起。',
-      ascend: '端坐着浮在半空、浑身微微发光：耳尖燃起金焰，五条火尾在身后展开成扇形的火焰光轮，额心火印发亮，两团狐火绕身飘动，身后一圈旋转的火环。'
+      adult: '四腿站立的灵狐：嘴筒更长，高高的尖耳朵尖燃着火，额头一个火字印，胸口一圈白绒毛，细腿深色袜子，身后三条大火尾：一条往后扬起，两条往两边摆开。',
+      ascend: '端坐着浮在半空、浑身微微发光：耳尖燃起金焰，五条火尾在身后往两侧展开成扇形的火焰光轮，额心火印发亮，两团狐火绕身飘动，身后一圈旋转的火环。'
     },
     build(K, stage) { return stage === 'baby' ? buildBaby(K) : stage === 'adult' ? buildAdult(K) : buildAscend(K); }
   };

@@ -155,10 +155,10 @@
       const f = fin(K, { len: 0.2, spread: 0.55, lobes: 2, ribs: 3, thick: 0.022, c1: C.azure, c2: C.finTip, rib: C.deep, part: 'wing', glow: C.glow, nu: 10, nv: 3 });
       f.rotation.set(0, 0.4 * s, -s * (Math.PI / 2 + 0.45)); w.add(f); wings.push(w); pfins.push(f);
     }
-    /* forked tail fin flicked out to the right so it shows beside the head */
-    const tail = new THREE.Group(); tail.position.set(0.22, 0.74, -0.37); body.add(tail);
+    /* forked tail fin flicked out to the right, low beside the body, so it never reads as part of the head */
+    const tail = new THREE.Group(); tail.position.set(0.2, 0.56, -0.3); body.add(tail);
     const tf = fin(K, { len: 0.36, spread: 0.66, lobes: 2, ribs: 5, c1: C.azure, c2: K.mix(C.peach, C.coral, 0.35), rib: C.deep, part: 'tail', glow: C.glow, nu: 14 });
-    orient(K, tf, V(0.75, 0.65, -0.1), V(-0.2, 0.1, 1)); tail.add(tf);
+    orient(K, tf, V(0.9, 0.12, -0.42), V(-0.2, 0.1, 1)); tail.add(tf);
     /* the water bubble: faint shell, one curved shine, a few rising bubbles */
     const bub = new THREE.Group(); bub.position.set(0, 0.78, -0.04); body.add(bub);
     const fxMat = (c, op, extra) => basic(c, Object.assign({ transparent: true, opacity: op, depthWrite: false }, extra || {}));
@@ -210,8 +210,9 @@
       const f = fin(K, { len: 0.36, spread: 0.6, lobes: 3, ribs: 5, c1: C.azure, c2: C.finTip, rib: C.deep, part: 'wing', glow: C.glow });
       f.rotation.set(0, 0.45 * s, -s * (Math.PI / 2 + 0.4)); w.add(f); wings.push(w); pfins.push(f);
     }
-    /* the fish body carries on behind: a plump tapering tail body sweeping back and curling up, a coral patch on its back */
-    const spine = new THREE.CatmullRomCurve3([V(0, 0.6, -0.18), V(0.02, 0.5, -0.5), V(0.1, 0.56, -0.8), V(0.22, 0.8, -0.98), V(0.32, 1.08, -1.0)]);
+    /* the fish body carries on behind: a plump tapering tail body sweeping back and out to the right at body height (not up behind the
+       head, where from the front the fan looked as if it grew from the forehead), a coral patch on its back */
+    const spine = new THREE.CatmullRomCurve3([V(0, 0.6, -0.18), V(0.02, 0.5, -0.5), V(0.12, 0.5, -0.8), V(0.3, 0.58, -0.98), V(0.5, 0.7, -1.02)]);
     const aqC = new THREE.Color(C.aqua), pC = new THREE.Color(C.pearl), coC = new THREE.Color(C.coral);
     body.add(tube(K, spine, 0.4, t => 1 - 0.74 * Math.pow(t, 0.9), 0xffffff, 'belly', { t1: 0.45, seg: 9, rad: 12, ow: 0.02,
       colorFn: (t, n, out) => out.copy(pC).lerp(aqC, 0.3 + 0.6 * smooth(-0.5, 0.6, n.y)).lerp(coC, 0.95 * smooth(0.4, 0.55, n.y - n.x * 0.4) * (smooth(0.18, 0.24, t) - smooth(0.38, 0.44, t))) }));
@@ -260,8 +261,9 @@
     const g = new THREE.Group();
     const body = new THREE.Group(); g.add(body);
     const glowMat = { emissive: new THREE.Color(C.glow), emissiveIntensity: 0.12 };
-    /* the arching body: starts inside the head, dips, then the tail end rises behind */
-    const spine = new THREE.CatmullRomCurve3([V(0, 1.04, 0.04), V(0, 0.8, -0.2), V(0.05, 0.6, -0.42), V(0.14, 0.52, -0.66), V(0.24, 0.66, -0.86), V(0.3, 0.94, -0.95)]);
+    /* the arching body: starts inside the head, dips, then the tail end flicks up and out to the right behind (kept low and to the side,
+       so from the front the tail fan shows beside the body instead of sprouting from the head) */
+    const spine = new THREE.CatmullRomCurve3([V(0, 1.04, 0.04), V(0, 0.8, -0.2), V(0.05, 0.6, -0.42), V(0.16, 0.5, -0.66), V(0.34, 0.56, -0.86), V(0.54, 0.7, -0.94)]);
     const R = t => 0.38 * (1 - 0.72 * Math.pow(t, 0.95)) * (0.82 + 0.18 * smooth(0, 0.16, t));
     const azC = new THREE.Color(C.azure), aqC = new THREE.Color(C.aqua), pC = new THREE.Color(C.pearl), coC = new THREE.Color(C.coral), glC = new THREE.Color(C.glow);
     const skin = (t, n, out) => {
@@ -360,9 +362,9 @@
       night: ['咕噜…Zzz…']
     },
     stageNotes: {
-      baby: '还没长大的鲤鱼苗，圆鼓鼓地缩在一颗水泡里漂着：奶白小肚皮，额头一点朱红，头顶一片小背鳍，叉形小尾巴甩在身侧。',
-      adult: '站起来的胖锦鲤：圆脑袋连着胖鱼身，身子往后收细、尾巴高高翘起，额顶丹红、身上朱红斑和鱼鳞纹，嘟嘟的鲤鱼嘴，背鳍、扇形胸鳍，站在两只圆鳍脚上，身后翘着双叶大鲤鱼尾。',
-      ascend: '鲤跃龙门：浮在半空，身子弓起穿过一圈水环，叉形纱尾高高翘在身后，长长的纱鳍和发光的丹顶冠鳍，身边绕着一颗龙珠。'
+      baby: '还没长大的鲤鱼苗，圆鼓鼓地缩在一颗水泡里漂着：奶白小肚皮，额头一点朱红，头顶一片小背鳍，叉形小尾巴从身后甩到右侧。',
+      adult: '站起来的胖锦鲤：圆脑袋连着胖鱼身，身子往后收细、尾巴往身后右侧甩出，额顶丹红、身上朱红斑和鱼鳞纹，嘟嘟的鲤鱼嘴，背鳍、扇形胸鳍，站在两只圆鳍脚上，身后右侧甩着双叶大鲤鱼尾。',
+      ascend: '鲤跃龙门：浮在半空，身子弓起穿过一圈水环，叉形纱尾往身后右侧甩起，长长的纱鳍和发光的丹顶冠鳍，身边绕着一颗龙珠。'
     },
     build(K, stage) { return stage === 'baby' ? buildBaby(K) : stage === 'adult' ? buildAdult(K) : buildAscend(K); }
   };
