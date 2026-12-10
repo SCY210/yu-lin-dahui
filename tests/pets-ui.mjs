@@ -103,7 +103,7 @@ try{
 {
   const {readFileSync}=await import('node:fs');
   const versions=['stage','desk','arena'].map(f=>[...readFileSync(`public/lingchong/${f}.html`,'utf8').matchAll(/(?:kit|pets\/[a-z]+|')\.js\?v=(\w+)/g)].map(m=>m[1]));
-  assert.equal(versions[0].length,12);assert.equal(versions[1].length,2);assert.equal(versions[2].length,2);
+  assert.equal(versions[0].length,14);assert.equal(versions[1].length,2);assert.equal(versions[2].length,2);
   assert.equal(new Set(versions.flat()).size,1);
   for(const f of ['stage','desk','arena'])assert.doesNotMatch(readFileSync(`public/lingchong/${f}.html`,'utf8'),/(?:kit|pets\/[a-z]+|')\.js["'][^?]/);
 }

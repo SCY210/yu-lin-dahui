@@ -68,9 +68,11 @@ export const lean:Record<PetKind,{atk:number;def:number;spd:number;hp:number}>={
  kun:{atk:1,def:1,spd:1.05,hp:1},
  axolotl:{atk:0.924,def:1.03,spd:0.95,hp:1.05},
  duck:{atk:1.016,def:0.95,spd:1.1,hp:0.97},
+ fairy:{atk:1.23,def:1.23,spd:1.18,hp:1.15},
+ psyduck:{atk:1.26,def:1.22,spd:1.22,hp:1.14},
 };
 /** Each pet's attack at each stage (baby, adult, ascend), found by scripts/pet-battle-tune.ts. */
-export const power:Record<PetKind,[number,number,number]>={qing:[0.885,0.954,1.002],fire:[0.883,0.893,0.932],water:[1.042,1.023,0.893],dragon:[1.026,1.032,0.953],phoenix:[0.847,1.012,0.907],qilin:[0.967,0.941,0.983],tiger:[0.819,0.859,0.903],turtle:[0.947,0.761,0.802],kun:[0.745,0.736,0.799],axolotl:[1.028,0.979,0.916],duck:[0.964,1.004,1.017]};
+export const power:Record<PetKind,[number,number,number]>={qing:[0.885,0.954,1.002],fire:[0.883,0.893,0.932],water:[1.042,1.023,0.893],dragon:[1.026,1.032,0.953],phoenix:[0.847,1.012,0.907],qilin:[0.967,0.941,0.983],tiger:[0.819,0.859,0.903],turtle:[0.947,0.761,0.802],kun:[0.745,0.736,0.799],axolotl:[1.028,0.979,0.916],duck:[0.964,1.004,1.017],fairy:[1,1,1],psyduck:[1,1,1]};
 export const hpLean=(kind:PetKind)=>lean[kind]?.hp??1;
 export const petMaxHp=(kind:PetKind,stage:FightStage,level:number)=>Math.round(maxHp(stage,level)*hpLean(kind));
 
@@ -89,6 +91,8 @@ export const petSkills:Record<PetKind,[Skill,Skill,Skill,Skill]>={
  turtle:[sk('slam','甲撞','普通攻击',0),sk('shell','玄甲','先出手，两回合受伤减半'),sk('coil','玄蛇缠','伤害 ×1.1，中毒 3 回合'),sk('mountain','镇岳','伤害 ×1.5，防御 +40% 三回合',4)],
  kun:[sk('flap','振翅','普通攻击',0),sk('soar','扶摇','伤害 ×0.6，躲开对方下一次攻击'),sk('swallow','鲸吞','伤害 ×1.3，回复造成伤害一半的气血'),sk('nine','九万里','先出手，伤害 ×1.7',4)],
  axolotl:[sk('pat','拍打','普通攻击',0),sk('bubble','泡泡','伤害 ×0.8，对方变慢三回合'),sk('regen','再生','回复 25% 气血'),sk('tide','樱潮','伤害 ×1.8',4)],
+ fairy:[sk('pat','拍打','普通攻击',0),sk('cry','撒娇','伤害 ×0.6，对方攻击 −20% 三回合'),sk('regen','月光','回复 25% 气血'),sk('tide','月亮之力','伤害 ×1.8',4)],
+ psyduck:[sk('basic','抓挠','普通攻击',0),sk('veil','抱头','先出手，本回合受伤减半'),sk('surge','念力','伤害 ×1.5，被克制也不减'),sk('nourish','祈雨','回复 30% 气血',4)],
  duck:[sk('peck','啄啄','普通攻击',0),sk('lurk','潜伏','先出手，躲开对方下一次攻击'),sk('ambush','偷袭','对方还没出手时伤害 ×1.8'),sk('feint','声东击西','伤害 ×0.8，让对方下一招落空',4)],
 };
 export const skillCount:Record<FightStage,number>={baby:2,adult:3,ascend:4};
