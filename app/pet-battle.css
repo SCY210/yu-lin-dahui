@@ -43,7 +43,17 @@
 .pb-held small{display:block;color:var(--muted-foreground);font-size:13px;line-height:1.4}
 .pb-held .pet-actions,.pb-logs .pet-actions{margin:0;flex-wrap:nowrap}
 .pet-card em.away{background:#b3372a}
-@media(max-width:420px){.pb-opponents li,.pb-held{grid-template-columns:auto minmax(0,1fr)}.pb-opponents li>button,.pb-held>button,.pb-held>.pet-actions{grid-column:1/-1;justify-self:start}.pb-logs li{grid-template-columns:1fr}.pb-logs .pet-actions{justify-self:start}}
+.pb-opponents .pet-actions{margin:0;flex-wrap:nowrap}
+/* 光顾灵宠园 (app/pet-garden.tsx) */
+.pg-dialog{max-height:92svh;overflow:auto;display:grid;gap:10px}
+.pg-stage iframe{height:clamp(300px,min(90vw,52svh),460px)}
+.pg-pets{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.pg-pets button{display:flex;align-items:center;gap:8px;flex:none;padding:6px 10px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--foreground);text-align:left;font:inherit;font-size:14px}
+.pg-pets button[aria-pressed=true]{border-color:#2c7a6b;box-shadow:0 0 0 2px color-mix(in srgb,#2c7a6b 25%,transparent)}
+.pg-pets small{display:block;color:var(--muted-foreground);font-size:12px}
+.pg-held{display:flex;align-items:center;gap:8px;margin:0}
+.pp-garden{display:inline-flex;align-items:center;gap:6px}
+@media(max-width:420px){.pb-opponents li,.pb-held{grid-template-columns:auto minmax(0,1fr)}.pb-opponents li>button,.pb-opponents li>.pet-actions,.pb-held>button,.pb-held>.pet-actions{grid-column:1/-1;justify-self:start}.pb-logs li{grid-template-columns:1fr}.pb-logs .pet-actions{justify-self:start}}
 @media (prefers-reduced-motion:reduce){.pb-hp i{transition:none}}
 
 /* 灵宠斗法 (app/pet-battle.tsx): a red dot on 灵宠 when someone fought this member's pet while they were away */

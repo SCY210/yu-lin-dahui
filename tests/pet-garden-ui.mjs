@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import {build} from 'esbuild';
+import {mkdirSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import React,{act} from 'react';
+import {create} from 'react-test-renderer';
+mkdirSync('.test-output',{recursive:true});
+await build({stdin:{contents:"export {default as Garden} from './app/pet-garden'; export {default as GardenButton} from './app/pet-garden-button';",resolveDir:process.cwd(),sourcefile:'pet-garden-entry.ts'},bundle:true,platform:'node',format:'esm',outfile:'.test-output/pet-garden-ui.mjs',jsx:'automatic',loader:{'.css':'empty','.webp':'empty','.png':'empty'},alias:{'@':resolve('.')},external:['react','react/*','react-dom','react-dom/*','lucide-react'],logLevel:'error',plugins:[{name:'test-dialog',setup(builder){
+ builder.onResolve({filter:/components\/ui\/dialog$/},()=>({path:'dialog',namespace:'test-dialog'}));
+ builder.onLoad({filter:/.*/,namespace:'test-dialog'},()=>({loader:'js',contents:`import {createElement} from 'react';export const Dialog=({children,onOpenChange})=>createElement('div',{'data-dialog':true,onOpenChange},children);export const DialogContent=({children,...props})=>createElement('section',props,children);export const DialogHeader=({children})=>createElement('header',null,children);export const DialogTitle=({children})=>createElement('h2',null,children);export const DialogDescription=({children})=>createElement('p',null,children);`}));
+}}]});
+const {Garden}=await import(pathToFileURL(resolve('.test-output/pet-garden-ui.mjs')).href);
+globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+globalThis.addEventListener=()=>{};globalThis.removeEventListener=()=>{};globalThis.location={origin:'https://club.example'};
+const oldFetch=globalThis.fetch,requests=[],replies=[];
+globalThis.fetch=async url=>{requests.push(String(url));const next=replies.shift();assert.ok(next,'unexpected request');return new Response(JSON.stringify(next.body),{status:next.status??200})};
+const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n)?n.map(text).join(''):n?.children?.map(text).join('')??'';
+let ui;const forms=[];
+const open=(title,action,values,fields,convert,description)=>forms.push({title,action,values,convert,description});
+const page=()=>text(ui.toJSON());
+const buttons=()=>ui.root.findAllByType('button'),button=t=>buttons().find(b=>text(b).includes(t));
+const mine={id:'p1',kind:'fire',name:'焰团',source:'draw',stage:'adult',affinity:120,level:3,hatch:6,inNest:false,carried:true,games:40,canHatch:false,canGrow:false,canAscend:false,care:{}};
+const rules={rope:{name:'缚灵索',price:200,perWeek:1,window:600000},ward:{name:'护主符',price:120,max:1},ransom:{name:'赎灵',price:150},days:3,chance:{base:0.15,perLevel:0.01,adult:0.02,ascend:0.05,min:0.05},alert:86400000,escapePerLevel:0.04,revenge:{boost:1.2,days:7},newcomerDays:30};
+const battle=f=>({pets:{p1:{hp:100,max:104,full:0,wounded:false,spirit:false,wins:0,losses:0}},opponents:[{playerId:'B',name:'阿B',kind:'qilin',stage:'adult',level:3,hp:80,max:100,wounded:false,tired:false,busy:false}],
+ battles:[],unseen:0,sortiesToday:0,sortiesWeek:0,limits:{perDay:1,perWeek:3,challengedPerDay:2,rounds:12},block:null,busy:false,potions:{heal:{name:'回春丹',price:80},revive:{name:'还魂丹',price:300,perWeek:1}},revivedThisWeek:0,
+ capture:{off:false,rules,wards:0,ropesWeek:0,held:[],away:{},all:null},...f});
+const data=b=>({treasureShop:{balance:500,pets:{items:[mine],battle:b}}});
+const garden={playerId:'B',name:'阿B',self:false,eggs:2,pets:[
+ {id:'B-qilin',kind:'qilin',name:'麒麒',stage:'adult',level:3,hp:80,max:100,wins:4,losses:2,carried:true,wounded:false,away:null},
+ {id:'B-water',kind:'water',name:'',stage:'baby',level:1,hp:60,max:60,wins:0,losses:0,carried:false,wounded:false,away:{byId:'C',byName:'阿C',left:5*3600000}}],
+ held:[{petId:'D-duck',kind:'duck',name:'鸭鸭',stage:'baby',ownerId:'D',ownerName:'阿D',left:3600000}]};
+async function mount(b,reply=garden){if(ui)await act(()=>ui.unmount());replies.push({body:reply});let closed=false;
+ await act(async()=>{ui=create(React.createElement(Garden,{playerId:'B',ctx:{data:data(b),open,busy:false},onClose:()=>{closed=true}}))});
+ await act(async()=>{await new Promise(r=>setTimeout(r,0))});return ()=>closed}
+try{
+ // Every pet with its name, the carried one first, the eggs counted and the pet held there.
+ let closed=await mount(battle());
+ assert.equal(requests.at(-1),'/api/pet-garden?playerId=B');
+ assert.ok(page().includes('阿B 的灵宠园'));assert.ok(page().includes('麒麒'));assert.ok(page().includes('沧澜灵鲤'),'an unnamed pet goes by its kind');
+ assert.ok(page().includes('4 胜 2 负'));assert.ok(page().includes('储物戒里还有 2 颗灵蛋'));assert.ok(page().includes('座下羁押：阿D 的「鸭鸭」'));
+ assert.equal(ui.root.findAllByType('iframe')[0].props.src,'/lingchong/stage.html');
+ // Challenge the carried pet straight from here: the dialog closes and the usual confirmation opens.
+ await act(()=>button('派「焰团」挑战它').props.onClick());
+ assert.ok(closed());assert.equal(forms.at(-1).action,'petBattle');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{targetId:'B',petId:'p1'});
+ // A pet that is not carried does not answer a challenge; one away shows where it is.
+ await act(()=>buttons().find(b=>text(b).includes('沧澜灵鲤')).props.onClick());
+ assert.ok(!button('挑战它'));assert.ok(page().includes('被 阿C 羁押着'));assert.ok(page().includes('只有 TA 正携带的那只会迎战'));
+ // Out of sorties: the reason is on the button.
+ await mount(battle({block:'今天已经出征过了，明天再来'}));
+ assert.equal(button('今天已经出征过了').props.disabled,true);
+ // B holds one of mine: a rescue from here.
+ const away={kind:'water',stage:'baby',name:'小澜',byId:'B',byName:'阿B',left:3600000,guard:{kind:'qilin',stage:'adult',level:3},triedToday:false};
+ await mount(battle({capture:{off:false,rules,wards:0,ropesWeek:0,held:[],away:{p9:away},all:null}}));
+ await act(()=>button('营救「小澜」').props.onClick());
+ assert.deepEqual([forms.at(-1).action,forms.at(-1).convert(forms.at(-1).values)],['petBattle',{targetId:'B',petId:'p1',rescue:'p9'}]);
+ // Nothing hatched yet, and a failed read.
+ await mount(battle(),{...garden,pets:[],held:[]});
+ assert.ok(page().includes('阿B 还没有破壳的灵宠，储物戒里有 2 颗灵蛋在等着孵'));
+ if(ui)await act(()=>ui.unmount());replies.push({body:{error:'这位球友没有灵宠园'},status:400});
+ await act(async()=>{ui=create(React.createElement(Garden,{playerId:'B',ctx:{data:data(battle()),open},onClose:()=>{}}))});
+ await act(async()=>{await new Promise(r=>setTimeout(r,0))});
+ assert.ok(page().includes('这位球友没有灵宠园'));
+ console.log('PASS pet garden UI: every pet with names, eggs and pets held, challenge and rescue from the visit, reasons on the button, empty and failed reads');
+}finally{if(ui)await act(()=>ui.unmount());globalThis.fetch=oldFetch}

@@ -30,6 +30,7 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
 .hint{position:absolute;left:12px;bottom:10px;right:12px;margin:0;font-size:13px;color:var(--mute);text-align:center;pointer-events:none}
 .loading{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:var(--mute);font-size:15px;pointer-events:none;padding:20px;text-align:center}
 .tray{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;margin:8px 0 0}
+.tray.visit{grid-template-columns:minmax(0,1fr) auto}
 .item{display:flex;align-items:center;gap:10px;min-height:64px;padding:8px 12px;border-radius:16px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;text-align:left;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .item svg{width:40px;height:40px;flex:none}
 .item span{display:block;font-weight:600;line-height:1.25}
@@ -112,11 +113,13 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 let LINES = BASE_LINES;
 
 /* ---------- state from the app ----------
-   The app sends {type:'lc:state', pet, warmedToday, theme}; pet is null for an empty nest. Care is batched and sent back
-   as {type:'lc:care'}; the server clamps it to the daily limits (lib/domain/pet-catalog.ts petCareRules). */
+   The app sends {type:'lc:state', pet, warmedToday, theme, visitor}; pet is null for an empty nest. Care is batched and sent
+   back as {type:'lc:care'}; the server clamps it to the daily limits (lib/domain/pet-catalog.ts petCareRules). A visitor
+   (someone looking round another member's 灵宠园, app/pet-garden.tsx) only plays: nothing is sent, no fruit, and the
+   shuttles thrown are counted apart from the day's own. */
 const CARE_MAX = { tap: 10, stroke: 20, fruit: 3, catch: 8 };
 const toParent = msg => { try { parent.postMessage(msg, location.origin); } catch (e) {} };
-let cur = null, warmedToday = false, growPending = false, pending = { tap: 0, stroke: 0, fruit: 0, catch: 0 }, flushTimer = 0;
+let cur = null, visitor = false, visitThrows = 0, warmedToday = false, growPending = false, pending = { tap: 0, stroke: 0, fruit: 0, catch: 0 }, flushTimer = 0;
 const st = {
   mood: 'normal',
   get pet() { return cur ? cur.kind : null; },
@@ -135,15 +138,16 @@ function flush() {
 addEventListener('pagehide', flush);
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 function addAff(n, kind) {
+  if (visitor) return;
   if (!cur || cur.stage === 'egg' || !kind || used(kind) >= CARE_MAX[kind]) return;
   pending[kind]++; clearTimeout(flushTimer); flushTimer = setTimeout(flush, 4000);
 }
 function ui() {
   const fruitLeft = Math.max(0, CARE_MAX.fruit - used('fruit'));
   $('fruitN').textContent = fruitLeft;
-  $('throwN').textContent = day.throws + '/' + THROW_MAX;
-  $('fruitBtn').disabled = fruitLeft <= 0;
-  $('hint').textContent = !cur ? '孵化巢空着' : cur.stage === 'egg' ? (cur.inNest ? '点蛋会晃 · 每天第一次长按捂蛋算半局' : '先放进孵化巢才会孵') : '点头 · 戳肚子 · 长按抚摸 · 左右拖空白处转身';
+  $('throwN').textContent = (visitor ? visitThrows : day.throws) + '/' + THROW_MAX;
+  $('fruitBtn').disabled = fruitLeft <= 0; $('fruitBtn').hidden = visitor; document.querySelector('.tray').classList.toggle('visit', visitor);
+  $('hint').textContent = visitor && cur ? '来串门：点头 · 戳肚子 · 长按抚摸 · 抛羽毛球，逗它不加亲密度' : !cur ? '孵化巢空着' : cur.stage === 'egg' ? (cur.inNest ? '点蛋会晃 · 每天第一次长按捂蛋算半局' : '先放进孵化巢才会孵') : '点头 · 戳肚子 · 长按抚摸 · 左右拖空白处转身';
 }
 function saveDay() { store.set('day', day); ui(); }
 /* ---------- sound ---------- */
@@ -436,7 +440,7 @@ function predict(pos, vel, catchY) {
 function throwShuttle(dx, dy, ms) {
   if (B.egg) { say(B.empty ? '先领一颗灵蛋吧' : '蛋可接不住球'); return; }
   if (shot || fruit) return;
-  if (day.throws >= THROW_MAX) { say(pick(LINES.tired)); return; }
+  if ((visitor ? visitThrows : day.throws) >= THROW_MAX) { say(pick(LINES.tired)); return; }
   const now = clock();
   if (st.mood === 'night') A.wakeUntil = now + 8;
   const power = Math.max(0.4, Math.min(2.6, dy / ms));
@@ -447,7 +451,7 @@ function throwShuttle(dx, dy, ms) {
   const reach = r <= R_REACH && Math.hypot(land.x - A.pos.x, land.z - A.pos.z) / SPEED + 0.15 <= land.t + 0.08;
   const mesh = makeShuttle(); mesh.position.copy(pos); scene.add(mesh);
   shot = { mesh, pos, vel, t: 0, land, reach, state: 'fly', jumped: false, t1: 0 };
-  day.throws++; saveDay(); chirp(1, 1.2);
+  if (visitor) { visitThrows++; ui(); } else { day.throws++; saveDay(); } chirp(1, 1.2);
   if (A.act === 'sleep') A.act = null;
 }
 const shuttleBtn = $('shuttleBtn');
@@ -672,6 +676,7 @@ addEventListener('message', e => {
   if (e.origin !== location.origin || e.source !== parent || !e.data || e.data.type !== 'lc:state') return;
   const d = e.data, next = d.pet && PETS[d.pet.kind] ? Object.assign({ care: {} }, d.pet) : null;
   warmedToday = !!d.warmedToday; if (d.mood) st.mood = d.mood; applyTheme2(d.theme);
+  if (!!d.visitor !== visitor) { visitor = !!d.visitor; visitThrows = 0; pending = { tap: 0, stroke: 0, fruit: 0, catch: 0 }; }
   const before = cur;
   if (before && next && before.id === next.id) {
     if (A.hatching) { return; }

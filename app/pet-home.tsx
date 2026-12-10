@@ -75,7 +75,7 @@ function Check({ok,children}:{ok:boolean;children:React.ReactNode}){return <li c
 /** Everything about one pet under the stage: progress, growth and the buttons that change it. */
 function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props['open'];busy:boolean;balance:number}){
  const nestBusy=!!pets.nest&&pets.nest!==pet.id;
- const rename=()=>open('给灵宠起名','petRename',{petId:pet.id,name:pet.name},[{key:'name',label:`名字（最多 ${petNameMax} 个字）`}],v=>({petId:v.petId,name:String(v.name??'').trim()}),'名字只有你自己看得到。');
+ const rename=()=>open('给灵宠起名','petRename',{petId:pet.id,name:pet.name},[{key:'name',label:`名字（最多 ${petNameMax} 个字）`}],v=>({petId:v.petId,name:String(v.name??'').trim()}),'球友光顾你的灵宠园时能看到名字。');
  const carry=()=>open('携带灵宠','petCarry',{petId:pet.id},[],v=>({petId:v.petId}),`改为携带「${title(pet)}」。之后开始的比赛算它的陪伴局数。每天只能换一次携带。`);
  const ascend=()=>open('服下化形丹','petAscend',{petId:pet.id},[],v=>({petId:v.petId}),`让「${title(pet)}」服下 1 颗化形丹，化形后是它的最终形态，不能变回。储物戒里有 ${pets.pills} 颗。`);
  const nest=()=>open('放入孵化巢','petNest',{petId:pet.id},[],v=>({petId:v.petId}),`把${title(pet)}放进孵化巢。之后你每打完一局计分小局算 1 局，满 ${petHatchGames} 局破壳。`);
