@@ -15,8 +15,21 @@ export function createRefreshDelay(policy:RefreshPolicy){
  };
 }
 
+/** The 「暂时无法同步」 banner waits for trouble that persists: two failures in a row, or a failure while the
+ * shown data is over 30 seconds old. A manual refresh, or nothing yet to show, reports at once. */
+export function syncFailureVisible({manual=false,hasData=true,failures,lastSyncedAt,now=Date.now()}:{manual?:boolean;hasData?:boolean;failures:number;lastSyncedAt:number;now?:number}){
+ return manual||!hasData||failures>=2||now-lastSyncedAt>30000;
+}
+
+/** Spread scheduled polls so clients that started together drift apart: about ±20%, but never more than
+ * 500 ms either way, so a 3 second live poll stays near 3 seconds. */
+export function jitterDelay(delay:number,random:()=>number=Math.random){
+ const spread=delay<=5000?Math.min(500,delay*0.2):delay*0.2;
+ return Math.max(0,Math.round(delay+(random()*2-1)*spread));
+}
+
 /** One request at a time, with a quiet background and one refresh on returning. */
-export function createClubRefresh(port:RefreshPort,interval:number|RefreshPolicy=15000){
+export function createClubRefresh(port:RefreshPort,interval:number|RefreshPolicy=15000,{random=Math.random,wakeSpread=1500}:{random?:()=>number;wakeSpread?:number}={}){
  let stopped=false,running=false,pending=false,timer:unknown=null;
  const adaptive=typeof interval==='number'?null:createRefreshDelay(interval);
  const clear=()=>{if(timer!==null)port.cancel(timer);timer=null};
@@ -29,12 +42,20 @@ export function createClubRefresh(port:RefreshPort,interval:number|RefreshPolicy
   finally{
    running=false;
    if(stopped||!port.available()){pending=false;return}
-   if(pending){pending=false;void run()}else timer=port.schedule(()=>{timer=null;if(port.available())void run()},adaptive?adaptive.next(result,failed):interval as number);
+   if(pending){pending=false;void run()}else timer=port.schedule(()=>{timer=null;if(port.available())void run()},jitterDelay(adaptive?adaptive.next(result,failed):interval as number,random));
   }
  };
  void run(); // Load once even when opened in the background.
  return {
   wake(){clear();adaptive?.reset();if(port.available())void run();else pending=false},
+  /** A wake from the background (focus, online, pageshow, visibility): refresh after a random short delay so
+   * every client does not hit the server in the same instant. A request already running covers it. */
+  wakeSoon(){
+   clear();adaptive?.reset();
+   if(stopped||!port.available()){pending=false;return}
+   if(running)return;
+   timer=port.schedule(()=>{timer=null;if(port.available())void run()},Math.round(random()*wakeSpread));
+  },
   stop(){stopped=true;pending=false;clear()},
  };
 }

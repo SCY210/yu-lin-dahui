@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fetchWithWakeRetry,isChunkLoadError,reloadOnceForNewVersion} from '../lib/client/wake-recovery';
+import {fetchReadWithRetry,fetchWithWakeRetry,isChunkLoadError,reloadOnceForNewVersion,retryAfterDelay} from '../lib/client/wake-recovery';
 
 const ok=new Response('{}',{status:200});
 function memory(){const values=new Map<string,string>();return {getItem:(k:string)=>values.get(k)??null,setItem:(k:string,v:string)=>{values.set(k,v)}}}
@@ -50,4 +50,50 @@ test('新版本自动刷新一分钟内最多一次，存储不可用时交给�
  assert.equal(reloadOnceForNewVersion(null,reload),false);
  assert.equal(reloadOnceForNewVersion({getItem:()=>{throw new Error('blocked')},setItem:()=>{}},reload),false);
  assert.equal(reloads,2);
+});
+
+const res=(status:number,headers:Record<string,string>={})=>new Response(status===304?null:'{}',{status,headers});
+const noWait=async()=>{};
+test('后台读取：网络失败、502/503/504、429 先安静重试两次，随后成功',async()=>{
+ for(const status of [429,502,503,504]){
+  const queue:(Response|Error)[]=[new TypeError('Load failed'),res(status)];const good=res(200);queue.push(good);let calls=0;
+  const got=await fetchReadWithRetry('/api/club',undefined,{fetcher:async()=>{calls++;const item=queue.shift()!;if(item instanceof Error)throw item;return item},wait:noWait,random:()=>0.5});
+  assert.equal(got,good);assert.equal(calls,3);
+ }
+});
+test('后台读取：重试用尽后返回最后的错误响应或抛出网络错误；普通 4xx 与 304 不重试',async()=>{
+ let calls=0;const last=res(503);
+ assert.equal(await fetchReadWithRetry('/api/club',undefined,{fetcher:async()=>{calls++;return calls<3?res(503):last},wait:noWait}),last);assert.equal(calls,3);
+ calls=0;await assert.rejects(fetchReadWithRetry('/api/club',undefined,{fetcher:async()=>{calls++;throw new TypeError('Load failed')},wait:noWait}),/Load failed/);assert.equal(calls,3);
+ for(const status of [200,304,401,403,404,500]){calls=0;const r=res(status);assert.equal(await fetchReadWithRetry('/api/club',undefined,{fetcher:async()=>{calls++;return r},wait:noWait}),r);assert.equal(calls,1,String(status))}
+});
+test('后台读取：退避带抖动并遵守 Retry-After（有上限）',async()=>{
+ const waits:number[]=[];let calls=0;
+ await fetchReadWithRetry('/api/club',undefined,{fetcher:async()=>++calls<3?res(503):res(200),wait:async(ms)=>{waits.push(ms)},random:()=>0.5});
+ assert.deepEqual(waits,[500,1000]);
+ waits.length=0;calls=0;
+ await fetchReadWithRetry('/api/club',undefined,{fetcher:async()=>++calls<3?res(429,{'Retry-After':calls===1?'2':'600'}):res(200),wait:async(ms)=>{waits.push(ms)},random:()=>0});
+ assert.deepEqual(waits,[2000,5000]);
+ waits.length=0;calls=0;
+ await fetchReadWithRetry('/api/club',undefined,{fetcher:async()=>++calls<2?res(503,{'Retry-After':'abc'}):res(200),wait:async(ms)=>{waits.push(ms)},random:()=>0.5});
+ assert.deepEqual(waits,[500]);
+ assert.equal(retryAfterDelay(res(503,{'Retry-After':new Date(10_000).toUTCString()}),60000,4000),6000);
+});
+test('后台读取：超时中止挂起的请求并重试，仍保留调用方的取消信号',async()=>{
+ let calls=0;const hang=(_u:string,init?:RequestInit)=>new Promise<Response>((_,reject)=>{const stop=()=>reject(new DOMException('aborted','AbortError'));if(init!.signal!.aborted)stop();else init!.signal!.addEventListener('abort',stop)});
+ const ok=res(200);
+ assert.equal(await fetchReadWithRetry('/api/club',undefined,{timeout:10,fetcher:(u,i)=>++calls<2?hang(u,i):Promise.resolve(ok),wait:noWait}),ok);assert.equal(calls,2);
+ calls=0;await assert.rejects(fetchReadWithRetry('/api/club',undefined,{timeout:5,fetcher:(u,i)=>{calls++;return hang(u,i)},wait:noWait}),/请求超时/);assert.equal(calls,3);
+ const controller=new AbortController();calls=0;
+ const pending=fetchReadWithRetry('/api/club',{signal:controller.signal},{timeout:1000,fetcher:(u,i)=>{calls++;return hang(u,i)},wait:noWait});
+ controller.abort();await assert.rejects(pending,/aborted/);assert.equal(calls,1,'调用方取消后不再重试');
+ calls=0;assert.ok(controller.signal.aborted);await assert.rejects(fetchReadWithRetry('/api/club',{signal:controller.signal},{fetcher:(u,i)=>{calls++;return hang(u,i)},wait:noWait}));assert.equal(calls,1);
+});
+test('后台读取：每次请求带自己的超时信号，写入请求不走读取重试',async()=>{
+ const signals:(AbortSignal|null|undefined)[]=[];
+ await fetchReadWithRetry('/api/club',{cache:'no-store'},{fetcher:async(_u,i)=>{signals.push(i?.signal);assert.equal(i?.cache,'no-store');return res(200)}});
+ assert.ok(signals[0]&&!signals[0].aborted);
+ let calls=0;
+ assert.equal((await fetchReadWithRetry('/api/club',{method:'POST'},{fetcher:async()=>{calls++;return res(503)},wait:noWait})).status,503);assert.equal(calls,1,'POST 的 503 不重试');
+ calls=0;await assert.rejects(fetchReadWithRetry('/api/club',{method:'POST'},{fetcher:async()=>{calls++;throw new TypeError('Load failed')},wait:noWait,}),/Load failed/);assert.equal(calls,2,'POST 仍只有原来的唤醒重试一次');
 });

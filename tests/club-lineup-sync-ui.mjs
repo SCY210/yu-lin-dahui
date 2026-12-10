@@ -23,7 +23,7 @@ await build({entryPoints:['app/club-app.tsx'],outfile:'.test-output/club-lineup-
    :a.path==='toast'?`export const Toaster=()=>null;export const toast=Object.fromEntries(['info','success','error'].map(kind=>[kind,message=>globalThis.__clubLineupUi.toasts.push({kind,message})]));`
    :a.path==='navigation'?`import{createContext}from'react';export const ClubNavigationContext=createContext(null);export const useClubNavigation=()=>({route:globalThis.__clubLineupUi.route,navigation:globalThis.__clubLineupUi.navigation});`
    :a.path==='session'?`export const listenForSessionChanges=()=>({stop(){}});export const notifySessionChange=()=>{};`
-   :a.path==='transport'?`export const fetchWithWakeRetry=(...args)=>globalThis.__clubLineupUi.fetch(...args);`
+   :a.path==='transport'?`export const fetchWithWakeRetry=(...args)=>globalThis.__clubLineupUi.fetch(...args);export const fetchReadWithRetry=(...args)=>globalThis.__clubLineupUi.fetch(...args);`
    :['./score-reminder','./bonus-popup','./notification-prompt'].includes(a.path)?`export default function Capture(props){globalThis.__clubLineupUi[${JSON.stringify(a.path)}]=props;return null}`
    :a.path==='./event-view'?`import{createElement as h}from'react';export default function View({ctx}){globalThis.__clubLineupUi.ctx=ctx;const m=ctx.data.matches[0];return h('section',{},h('pre',{'data-lineup':true},JSON.stringify({revision:ctx.data.revision,a:m.a,b:m.b})),h('button',{id:'open-lineup',onClick:()=>ctx.open('调整上场人员','liveLineup',{matchId:m.id,expectedA:[...m.a],expectedB:[...m.b],a:[...m.b],b:[...m.a]},[])},'调整阵容'));}`
    :a.path==='./forms-dialog'?`import{createElement as h}from'react';export default function Forms({form,action}){return form?h('section',{'data-editor':true},h('pre',{},JSON.stringify(form.values)),h('button',{id:'save-lineup',onClick:()=>void action(form.action,form.values).catch(()=>{})},'保存阵容')):null;}`
@@ -51,7 +51,7 @@ Object.defineProperty(globalThis,'window',{configurable:true,value:{addEventList
 Object.defineProperty(globalThis,'document',{configurable:true,value:{hidden:false,addEventListener:(key,f)=>listeners.set(key,f),removeEventListener:key=>listeners.delete(key)}});
 Object.defineProperty(globalThis,'navigator',{configurable:true,value:{onLine:true}});
 Object.defineProperty(globalThis,'IS_REACT_ACT_ENVIRONMENT',{configurable:true,value:true});
-globalThis.setTimeout=(fn,ms,...args)=>{if(ms===3000||ms===15000){const id=++sequence;timers.set(id,fn);delays.push(ms);return id}return prior.setTimeout.value(fn,ms,...args)};
+globalThis.setTimeout=(fn,ms,...args)=>{if(ms>=2500&&ms<=3500||ms>=12000&&ms<=18000){const id=++sequence;timers.set(id,fn);delays.push(ms<=3500?3000:15000);return id}return prior.setTimeout.value(fn,ms,...args)};
 globalThis.clearTimeout=id=>{if(timers.has(id))timers.delete(id);else prior.clearTimeout.value(id)};
 const pause=()=>new Promise(resolve=>prior.setTimeout.value(resolve,0));
 const settle=async()=>{await pause();await pause();await pause()};

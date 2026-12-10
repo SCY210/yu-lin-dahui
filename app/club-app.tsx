@@ -53,10 +53,10 @@ import {ChristmasHero} from './christmas';
 import {SpringHero} from './spring-festival';
 import {FestivalHeroes} from './festivals';
 import {isClubResponse} from '../lib/client/club-response';
-import {createClubRefresh} from '../lib/client/club-refresh';
+import {createClubRefresh,syncFailureVisible} from '../lib/client/club-refresh';
 import {requestedActivity,scopePending,validResponseScope,clubRefreshVersion} from '../lib/client/club-scope';
 import {fastLineupRefresh,liveLineupFormChanged,readBelowRevision} from '../lib/client/lineup-sync';
-import {fetchWithWakeRetry} from '../lib/client/wake-recovery';
+import {fetchReadWithRetry,fetchWithWakeRetry} from '../lib/client/wake-recovery';
 import {listenForSessionChanges,notifySessionChange} from '../lib/client/session-sync';
 import {flushSync} from 'react-dom';
 import {lazy,useEffect,useLayoutEffect,useState,useCallback,useRef} from 'react';
@@ -146,19 +146,20 @@ export default function ClubApp(){
  useLayoutEffect(()=>{refreshSequence.current++;readValidator.current=null},[activityScope,period,year]);
  const minimumReadRevision=useRef(0),lineupFormSnapshot=useRef<Form|null>(null);
  useLayoutEffect(()=>{lineupFormSnapshot.current=form},[form]);
- const refresh=useCallback(async(options?:{full?:boolean})=>{
+ const failedRefreshes=useRef(0),lastSynced=useRef(Date.now());
+ const refresh=useCallback(async(options?:{full?:boolean;manual?:boolean})=>{
   if(sessionInvalidated.current||readKey!==currentReadKey.current)return;
   const request=++refreshSequence.current,snapshot=dataSnapshot.current,requestScope=options?.full?'':activityScope;
   const validator=readValidator.current?.period===period&&readValidator.current.year===year&&readValidator.current.scope===requestScope&&snapshot?.me?readValidator.current:null;
   try{
-   const r=await fetchWithWakeRetry('/api/club?month='+period+'&year='+year+(requestScope?'&activity='+encodeURIComponent(requestScope):''),{cache:'no-store',headers:validator?{'If-None-Match':validator.etag}:{}});
+   const r=await fetchReadWithRetry('/api/club?month='+period+'&year='+year+(requestScope?'&activity='+encodeURIComponent(requestScope):''),{cache:'no-store',headers:validator?{'If-None-Match':validator.etag}:{}});
    if(sessionInvalidated.current||readKey!==currentReadKey.current)return;
    if(request===refreshSequence.current&&[401,403].includes(r.status)){
     readValidator.current=null;minimumReadRevision.current=0;dataSnapshot.current=null;setData(null);setForm(null);setDanger(null);setPreview(null);setBinding(false);setChangingPassword(false);setChangingUsername(false);
    }
    if(r.status===304){
     if(!validator||!snapshot)throw new Error('资料缓存已更新，请重新加载');
-    if(request===refreshSequence.current)setError('');
+    if(request===refreshSequence.current){failedRefreshes.current=0;lastSynced.current=Date.now();setError('')}
     return snapshot;
    }
    const d:any=await r.json().catch(()=>{throw new Error('服务暂时无法响应，请稍后重试')});
@@ -177,14 +178,18 @@ export default function ClubApp(){
     if(dataSnapshot.current?.me?.id&&dataSnapshot.current.me.id!==d.me?.id){setForm(null);setDanger(null);setPreview(null);setBinding(false);setChangingPassword(false);setChangingUsername(false)}
     if(dataSnapshot.current?.me?.id&&d.me?.id&&dataSnapshot.current.me.id===d.me.id){const old=dataSnapshot.current.achievements?.[d.me.playerId],next=d.achievements?.[d.me.playerId];if(old&&next){const fresh=achievementCatalog.filter(a=>typeof old.progress[a.id]?.level==='number'&&next.progress[a.id]?.level>old.progress[a.id].level);if(fresh.length)toast.success('仙箓晋品：'+fresh.map(a=>a.name+' · '+(achievementRanks[next.progress[a.id].level-1]?.name??'Lv.'+next.progress[a.id].level)).join('、'))}}
     const etag=r.headers.get('ETag');readValidator.current=etag&&d.me?{etag,period,year,scope:requestScope}:null;
-    dataSnapshot.current=d;setData(d);setError('');
+    dataSnapshot.current=d;setData(d);failedRefreshes.current=0;lastSynced.current=Date.now();setError('');
    }
    return d;
-  }catch(e){if(request===refreshSequence.current){readValidator.current=null;setError((e as Error).message)}}
+  }catch(e){if(request===refreshSequence.current){
+   readValidator.current=null;failedRefreshes.current++;
+   // A single slow poll stays quiet; the banner appears when the trouble persists, with nothing to show yet, or on a manual refresh.
+   if(syncFailureVisible({manual:options?.manual,hasData:!!dataSnapshot.current,failures:failedRefreshes.current,lastSyncedAt:lastSynced.current}))setError((e as Error).message);
+  }}
   finally{if(request===refreshSequence.current)setLoading(false)}
  },[period,year,activityScope,readKey]);
  const liveRefreshing=(page==='events'&&tab==='rounds'&&(!data||scopePending(data,activityScope)))||fastLineupRefresh(page,eventId,tab,data);
- useEffect(()=>{if(page==='simulation')return;const poll=createClubRefresh({refresh,available:()=>!document.hidden&&navigator.onLine,schedule:(callback,delay)=>setTimeout(callback,delay),cancel:timer=>clearTimeout(timer as ReturnType<typeof setTimeout>)},{base:liveRefreshing?3000:15000,maximum:liveRefreshing?3000:(page==='home'||activityScope?15000:60000),version:clubRefreshVersion});const wake=()=>poll.wake(),events=['online','offline','focus','pageshow','yulin:push-changed'];document.addEventListener('visibilitychange',wake);for(const name of events)window.addEventListener(name,wake);return()=>{poll.stop();document.removeEventListener('visibilitychange',wake);for(const name of events)window.removeEventListener(name,wake)}},[refresh,liveRefreshing,page,activityScope]);
+ useEffect(()=>{if(page==='simulation')return;const poll=createClubRefresh({refresh,available:()=>!document.hidden&&navigator.onLine,schedule:(callback,delay)=>setTimeout(callback,delay),cancel:timer=>clearTimeout(timer as ReturnType<typeof setTimeout>)},{base:liveRefreshing?3000:15000,maximum:liveRefreshing?3000:(page==='home'||activityScope?15000:60000),version:clubRefreshVersion});const wake=()=>poll.wake(),wakeSoon=()=>poll.wakeSoon(),immediate=['offline','yulin:push-changed'],spread=['online','focus','pageshow'];document.addEventListener('visibilitychange',wakeSoon);for(const name of immediate)window.addEventListener(name,wake);for(const name of spread)window.addEventListener(name,wakeSoon);return()=>{poll.stop();document.removeEventListener('visibilitychange',wakeSoon);for(const name of immediate)window.removeEventListener(name,wake);for(const name of spread)window.removeEventListener(name,wakeSoon)}},[refresh,liveRefreshing,page,activityScope]);
  useEffect(()=>{
   const invalidate=()=>{
    if(sessionInvalidated.current)return;sessionInvalidated.current=true;readValidator.current=null;refreshSequence.current++;dataSnapshot.current=null;
@@ -272,7 +277,7 @@ export default function ClubApp(){
  {data.me?.playerId&&page!=='simulation'&&<Deferred><GenderPrompt key={data.me.id} gender={myGender} blocked={busy||!!popupBounty||!!error||!!form||!!danger||!!preview||binding||changingPassword||changingUsername||visitBonuses.length>0||visitGifts.length>0} onClose={()=>setGenderAsked(true)} onFill={()=>open('填写性别','profileGender',{playerId:data.me.playerId,gender:myGender??'undisclosed'},[{...choice('gender','性别（排场男女搭配要用）',genderOptions.map(([value,label])=>[value,label])),highlight:true}])}/></Deferred>}
  {data.me?.playerId&&page!=='simulation'&&<Deferred><PhonePrompt key={data.me.id} phone={myPhone} blocked={busy||!!popupBounty||!!error||!!form||!!danger||!!preview||binding||changingPassword||changingUsername||visitBonuses.length>0||visitGifts.length>0||(needsGender(myGender)&&!genderAsked)} onClose={()=>setPhoneAsked(true)} onFill={()=>open('填写电话号码','profilePhone',{playerId:data.me.playerId,phone:myPhone??''},[{key:'phone',label:'电话号码（分摊转账用，仅宗主、副宗主和与你互相转账的道友可见）',type:'tel',highlight:true}],(v:{playerId:string;phone:string})=>({playerId:v.playerId,phone:String(v.phone??'').trim()}))}/></Deferred>}
  {data.me&&page!=='simulation'&&<Deferred><NotificationPrompt key={data.me.id} accountId={data.me.id} blocked={busy||!!popupBounty||!!error||!!form||!!danger||!!preview||binding||changingPassword||changingUsername||visitBonuses.length>0||visitGifts.length>0||(needsGender(myGender)&&!genderAsked)||(needsPhone(myPhone)&&!phoneAsked)}/></Deferred>}
- {error&&<p className="connection-note" role="status">暂时无法同步，正在显示上次数据。网络恢复后会自动更新。<button type="button" className="connection-refresh" onClick={()=>void refresh()}>立即刷新</button></p>}
+ {error&&<p className="connection-note" role="status">暂时无法同步，正在显示上次数据。网络恢复后会自动更新。<button type="button" className="connection-refresh" onClick={()=>void refresh({manual:true})}>立即刷新</button></p>}
  {(data.setup||data.join)?<section className="card onboarding"><p className="eyebrow">相聚羽林 · 共赴球场</p><h1>{data.setup?'建立你的羽林大会':'加入羽毛球群'}</h1><p>{data.setup?'私有预览只对网站所有者开放。初始化后，这个已验证账号成为首位副宗主。':'输入群邀请码加入，邀请码不会授予副宗主权限。'}</p><p className="muted">原账号身份已验证</p><button className="primary" onClick={()=>open(data.setup?'初始化宗门':'加入群组',data.setup?'initialize':'join',{name:data.user.name==='Seedy'?'本地测试副宗主':'',invite:''},[text('name','我的昵称'),text('invite',data.setup?'设置至少8位群邀请码':'群邀请码')])}>{data.setup?'初始化群组':'输入邀请码加入'}</button><button onClick={signOut} className="ghost">退出登录</button></section>:<>
  {page==='home'&&<><div className="heading home-heading"><div><p className="eyebrow">{wuxia?'今日 · 赴约':'今日开局'}</p><h1>{wuxia?<><span className="wuxia-greeting-name">{name(data.me.playerId)}，</span><span className="wuxia-greeting-line">今日论剑。</span></>:<>{name(data.me.playerId)}，球场见。</>}</h1></div><Image unoptimized className="home-shuttle" src="/shuttlecock.webp" width={512} height={470} alt="" aria-hidden="true"/><div className="actions"><button className="secondary" onClick={()=>openProfile('')}>球友圈</button></div><ChristmasHero/><SpringHero/><FestivalHeroes/></div>
   <HomeBounties data={data} busy={busy} onOpen={id=>openEvent(id,'overview')} respond={(o,accept)=>void action('bountyRespond',{eventId:o.eventId,playerId:o.playerId,accept},false).catch(()=>{})}/><HomeArrival events={data.events} players={data.players} me={data.me} now={Date.now()} busy={busy} onOpen={id=>openEvent(id,'rounds')} onArrive={(name,payload)=>void action(name,payload,false).catch(()=>{})}/><HomeUnpaid settlements={data.settlements} payments={data.payments} players={data.players} me={data.me} events={data.events} busy={busy} onOpen={id=>openEvent(id,'fees',{section:'pay'})} onMarkPaid={bills=>void (async()=>{for(const bill of bills)await action('feePaid',{...bill,paid:true,reason:'标记已付款'},false)})().catch(()=>{})} onMarkTransfers={list=>void (async()=>{for(const t of list)await action('feeTransferPaid',{...t,paid:true,reason:'标记已转账'},false)})().catch(()=>{})} onOpenAll={()=>setPage('money')}/><HomeFeesOwed settlements={data.settlements} payments={data.payments??[]} players={data.players} me={data.me} admin={admin||!!data.me.isOwner} now={Date.now()} events={data.events} busy={busy} onOpen={id=>openEvent(id,'fees',{section:'pay'})} onMarkTransfers={list=>void (async()=>{for(const t of list)await action('feeTransferPaid',{...t,paid:true,reason:'标记已收到转账'},false)})().catch(()=>{})} onOpenAll={()=>setPage('money')}/>
