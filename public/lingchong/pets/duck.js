@@ -76,7 +76,6 @@
     const { THREE, part } = K, geo = footGeo(THREE), legG = o.leg ? new THREE.CylinderGeometry(0.05 * o.k, 0.055 * o.k, o.leg, 8, 1, true) : null;
     for (const s of [-1, 1]) {
       const ft = part(geo, C.bill, { ow: 1.08, part: 'belly' }); ft.scale.setScalar(o.k);
-      if (o.tuck) { ft.position.set(o.x * s, o.tuck, o.z); ft.rotation.set(0.38, Math.PI, 0); body.add(ft); continue; }   /* flat under the belly, toes trailing back like a flying duck */
       ft.position.set(o.x * s, 0.03 * o.k, o.z); ft.rotation.y = 0.22 * s; body.add(ft);
       if (legG) { const lg = part(legG, C.bill, { ow: 1.15, part: 'belly' }); lg.position.set(o.x * s, o.leg / 2 + 0.03, o.z - 0.07 * o.k); body.add(lg); }
     }
@@ -175,7 +174,7 @@
     torso.position.set(0, cy, -0.12); body.add(torso);
     /* short thick neck joining head and body */
     const neck = part(new THREE.SphereGeometry(0.27, 14, 10), C.body, { part: 'belly', mat: softGlow }); neck.scale.set(1, 1.1, 1); neck.position.set(0, cy + 0.26, 0.3); body.add(neck);
-    if (spirit) feetOn(K, body, { x: 0.13, z: -0.38, k: 0.9, tuck: 0.22 }); else feetOn(K, body, { x: 0.21, z: -0.12, k: 1.3, leg: 0.15 });
+    feetOn(K, body, spirit ? { x: 0.22, z: -0.12, k: 1.42, leg: 0.15 } : { x: 0.21, z: -0.12, k: 1.3, leg: 0.15 });
     const head = new THREE.Group(); head.position.set(0, cy + 0.36, 0.36); body.add(head);
     const skull = part(new THREE.SphereGeometry(0.4, 20, 14), C.body, { part: 'head', mat: softGlow }); skull.position.set(0, 0.2, 0.04); head.add(skull);
     const eyes = eyesOn(K, head, [0.155, spirit ? 0.31 : 0.33, spirit ? 0.39 : 0.385], 1.08, C.body);
@@ -228,7 +227,7 @@
     if (spirit) {
       /* a lavender agent's scarf knotted at the neck, two tails streaming back in the spirit wind */
       const scarf = new THREE.Group(); scarf.position.set(0, cy + 0.2, 0.28); body.add(scarf);
-      const ringG = new THREE.TorusGeometry(0.29, 0.05, 6, 20); ringG.scale(1, 1, 0.92);
+      const ringG = new THREE.TorusGeometry(0.29, 0.05, 6, 16); ringG.scale(1, 1, 0.92);
       const ring = part(ringG, C.band, { part: 'belly', ow: 1.06, mat: { emissive: new THREE.Color(C.glow), emissiveIntensity: 0.15 } }); ring.rotation.x = Math.PI / 2 - 0.35; scarf.add(ring);
       const knot = part(new THREE.SphereGeometry(0.06, 8, 6), C.band, { part: 'belly', ow: 1.12 }); knot.position.set(0.16, -0.06, 0.22); scarf.add(knot);
       const ribG = new THREE.SphereGeometry(1, 8, 6); ribG.translate(0, -1, 0);
@@ -244,8 +243,8 @@
 
     let update;
     if (spirit) {
-      const halo = new THREE.Group(); halo.position.set(0, 1.0, -0.62); g.add(halo);
-      halo.add(new THREE.Mesh(new THREE.RingGeometry(0.86, 0.92, 48), basic(C.glow, { transparent: true, opacity: 0.75, side: THREE.DoubleSide })));
+      const halo = new THREE.Group(); halo.position.set(0, 1.06, -0.62); g.add(halo);
+      halo.add(new THREE.Mesh(new THREE.RingGeometry(0.86, 0.92, 40), basic(C.glow, { transparent: true, opacity: 0.75, side: THREE.DoubleSide })));
       const dG = new THREE.OctahedronGeometry(0.045);
       for (let i = 0; i < 4; i++) { const d = new THREE.Mesh(dG, basic(C.glow)); const a = i / 4 * Math.PI * 2 + Math.PI / 4; d.position.set(Math.cos(a) * 0.89, Math.sin(a) * 0.89, 0); d.scale.set(1, 1.6, 0.5); d.rotation.z = a; halo.add(d); }
       const motes = [], mG = new THREE.OctahedronGeometry(0.04);
@@ -259,7 +258,7 @@
     } else {
       update = now => { glintPulse(shades.glints, now, 4.5, 0.55); curl.rotation.x = Math.sin(now * 2.2) * 0.08; };
     }
-    return { g, body, centerY: cy, head, mouth, top, eyes, blush, jaw, crest, wings, tail, hand, lift: spirit ? 0.4 : 0, hover: spirit, pitchK: spirit ? 0.9 : 1, footprint: spirit ? 0.85 : 1.1, bouncy: 1, update };
+    return { g, body, centerY: cy, head, mouth, top, eyes, blush, jaw, crest, wings, tail, hand, lift: 0, hover: spirit, pitchK: spirit ? 0.9 : 1, footprint: spirit ? 1.15 : 1.1, bouncy: 1, update };
   }
 
   LP.duck = {
@@ -281,7 +280,7 @@
     stageNotes: {
       baby: '毛茸茸的鹅黄小鸭，像只小黄鸭玩具：圆脑袋顶在身子前头，一双半眯的机灵眼，短宽扁嘴，屁股上翘一撮尾巴毛，迷你墨镜推在额头上。',
       adult: '白胖的大鸭子，身子像条小船前圆后翘：头戴一顶藏青小礼帽，圆墨镜滑到宽宽的橙色扁嘴上，半眯着眼从镜框上方偷瞄；翅膀贴在两侧，蹼掌稳稳踩地，尾巴上翘一根小卷羽。',
-      ascend: '化形离地悬浮，还是那副前圆后翘的鸭子身形：双翅向后展开、羽尖泛着淡紫灵光，双蹼平收在肚子下，礼帽换上发光帽带，墨镜正式戴好，颈间一条随风飘动的淡紫围巾，卷羽变大发光，身后一圈光环，几点光尘环绕。'
+      ascend: '化形后稳稳站在石台上，还是那副前圆后翘的鸭子身形，一双更大的橙色蹼掌踩地：双翅向后展开、羽尖泛着淡紫灵光，礼帽换上发光帽带，墨镜正式戴好，颈间一条随风飘动的淡紫围巾，卷羽变大发光，身后一圈光环，几点光尘环绕。'
     },
     build(K, stage) { return stage === 'baby' ? buildBaby(K) : buildGrown(K, stage); }
   };
