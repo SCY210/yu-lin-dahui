@@ -32,9 +32,10 @@ export const bountyKey=(eventId:string,playerId:string)=>eventId+':'+playerId;
  * the effect with it. `doubled`, `shielded` and `kept` hold game keys (gameKey); `spared` holds bounty keys
  * (bountyKey). `consumed` lists the talismans already spent on a game or bounty.
  * The 灵宠 talents replay here too (lib/domain/pet-buffs.ts): 再生 adds its game to `kept` and to `revived`; 潜伏 puts the
- * first lost game of an activity in `lurked` with the share of a win's base points it earns. A talent goes before a
+ * first lost game of an activity in `lurked` with the share of a win's base points it earns; 月华 puts the first game won
+ * after a loss in the same activity in `moonlit` with the share of a win's base points it adds. A talent goes before a
  * talisman, so the talisman stays for a later game. */
-export type TalismanEffects={doubled:Set<string>;shielded:Set<string>;kept:Set<string>;spared:Set<string>;consumed:Set<string>;revived:Set<string>;lurked:Map<string,number>;spirited:Set<string>};
+export type TalismanEffects={doubled:Set<string>;shielded:Set<string>;kept:Set<string>;spared:Set<string>;consumed:Set<string>;revived:Set<string>;lurked:Map<string,number>;moonlit:Map<string,number>;spirited:Set<string>};
 type Use={id:string;kind:TalismanKind;usedAt:number};
 function usesOf(s:Pick<State,'players'>){
  const uses=new Map<string,Use[]>();
@@ -49,13 +50,13 @@ function claim(list:Use[]|undefined,kind:TalismanKind,start:number,consumed:Set<
  return !!use;
 }
 export function talismanEffects(s:Pick<State,'players'|'events'|'matches'|'audits'>,games:RatedGame[],now:number):TalismanEffects{
- const effects:TalismanEffects={doubled:new Set(),shielded:new Set(),kept:new Set(),spared:new Set(),consumed:new Set(),revived:new Set(),lurked:new Map(),spirited:new Set()};
+ const effects:TalismanEffects={doubled:new Set(),shielded:new Set(),kept:new Set(),spared:new Set(),consumed:new Set(),revived:new Set(),lurked:new Map(),moonlit:new Map(),spirited:new Set()};
  const uses=usesOf(s),pets=petCarriers(s.players);if(!uses.size&&!pets.size)return effects;
  const marks=battleMarks(s.players,s.matches);
  const events=new Map(s.events.map(e=>[e.id,e])),matches=new Map(s.matches.map(m=>[m.id,m])),window=doubleTalismanHours*3600000;
  // The same games and order as the season points (lib/domain/ranking.ts): practice activities never count.
  const counted=games.filter(g=>(uses.has(g.playerId)||pets.has(g.playerId))&&matches.has(g.matchId)&&(()=>{const e=events.get(g.eventId);return !e||eventRankingEnabled(e)})()).sort(replayOrder);
- const streaks=new Map<string,number>(),lost=new Set<string>(),revivedIn=new Set<string>();
+ const streaks=new Map<string,number>(),lost=new Set<string>(),revivedIn=new Set<string>(),moonIn=new Set<string>();
  for(const g of counted){
   const list=uses.get(g.playerId),key=gameKey(g),activity=g.eventId+'|'+g.playerId;
   const at=events.get(g.eventId)?.start??g.start,carried=pets.has(g.playerId)?carriedAt(pets.get(g.playerId),at):undefined;
@@ -65,6 +66,7 @@ export function talismanEffects(s:Pick<State,'players'|'events'|'matches'|'audit
   if(g.won&&mark?.spirit)effects.spirited.add(key);
   if(g.won){
    if(list?.some(u=>u.kind==='double'&&u.usedAt<=g.start&&g.start<u.usedAt+window))effects.doubled.add(key);
+   if(talent?.kind==='moon'&&lost.has(activity)&&!moonIn.has(activity)){effects.moonlit.set(key,talent.value);moonIn.add(activity)}
   }else if(talent?.kind==='duck'&&!lost.has(activity))effects.lurked.set(key,talent.value);
   else if(claim(list,'shield',g.start,effects.consumed))effects.shielded.add(key);
   if(!g.won)lost.add(activity);

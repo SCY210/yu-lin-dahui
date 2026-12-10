@@ -115,7 +115,7 @@ test('pet actions go through the command entry for members, and other members on
  const own=projectClubState(structuredClone(s),b,'2026-10',2026,t0);
  assert.equal(own.treasureShop.pets.items[0].affinity,2);
  const seenByOwner=projectClubState(structuredClone(s),acct(s,'A'),'2026-10',2026,t0).players.find(x=>x.id==='B') as Record<string,unknown>;
- assert.deepEqual(seenByOwner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','duck'],'the owner may give any pet');
+ assert.deepEqual(seenByOwner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','duck','moon'],'the owner may give any pet');
  assert.equal(petDay(Date.parse('2026-10-01T22:30:00Z')),'2026-10-02','days follow Madrid time');
 });
 
@@ -132,12 +132,14 @@ test('a gift egg replaces the free egg, and the owner can take back a gift egg b
  // Taking back the egg in the nest moves the next unhatched egg in.
  await apply(s,owner,'petGiftRevoke',{playerId:'C',kind:'axolotl'},t0+2);
  assert.deepEqual(h.items.map(x=>x.kind),['duck']);assert.equal(h.nest,duck.id);assert.equal(duck.nestAt,t0+2);
- assert.deepEqual(seen().giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl'],'a gift-only pet once each; the others again and again');
+ assert.deepEqual(seen().giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','moon'],'a gift-only pet once each; the others again and again');
  assert.ok(s.audits.some(x=>x.action==='petGiftRevoke'));
  // any pet may be given, a common or rare one more than once; a gift-only one once
  await apply(s,owner,'petGift',{playerId:'B',kind:'dragon'},t0+2);await apply(s,owner,'petGift',{playerId:'B',kind:'dragon'},t0+2);
  assert.equal(s.players.find(x=>x.id==='B')!.pets!.items.filter(x=>x.kind==='dragon'&&x.source==='gift').length,2);
  await assert.rejects(()=>apply(s,owner,'petGift',{playerId:'C',kind:'duck'},t0+2),/已经有密探灵鸭/);
+ await apply(s,owner,'petGift',{playerId:'B',kind:'moon'},t0+2);
+ await assert.rejects(()=>apply(s,owner,'petGift',{playerId:'B',kind:'moon'},t0+2),/已经有广寒灵兔/);
  duck.hatchedAt=t0+3;h.nest=undefined;
  await assert.rejects(()=>apply(s,owner,'petGiftRevoke',{playerId:'C',kind:'duck'},t0),/已经破壳/);
  await assert.rejects(()=>apply(s,owner,'petGiftRevoke',{playerId:'C',kind:'qing'},t0),/没有这颗/);

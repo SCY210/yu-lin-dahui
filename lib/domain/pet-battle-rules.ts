@@ -68,13 +68,14 @@ export const lean:Record<PetKind,{atk:number;def:number;spd:number;hp:number}>={
  kun:{atk:1,def:1,spd:1.05,hp:1},
  axolotl:{atk:0.924,def:1.03,spd:0.95,hp:1.05},
  duck:{atk:1.016,def:0.95,spd:1.1,hp:0.97},
+ moon:{atk:0.96,def:1.0,spd:1.05,hp:1.02},
 };
 /** Each pet's attack at each stage (baby, adult, ascend), found by scripts/pet-battle-tune.ts. */
-export const power:Record<PetKind,[number,number,number]>={qing:[0.885,0.954,1.002],fire:[0.883,0.893,0.932],water:[1.042,1.023,0.893],dragon:[1.026,1.032,0.953],phoenix:[0.847,1.012,0.907],qilin:[0.967,0.941,0.983],tiger:[0.819,0.859,0.903],turtle:[0.947,0.761,0.802],kun:[0.745,0.736,0.799],axolotl:[1.028,0.979,0.916],duck:[0.964,1.004,1.017]};
+export const power:Record<PetKind,[number,number,number]>={qing:[0.885,0.954,1.002],fire:[0.883,0.893,0.932],water:[1.042,1.023,0.893],dragon:[1.026,1.032,0.953],phoenix:[0.847,1.012,0.907],qilin:[0.967,0.941,0.983],tiger:[0.819,0.859,0.903],turtle:[0.947,0.761,0.802],kun:[0.745,0.736,0.799],axolotl:[1.028,0.979,0.916],duck:[0.964,1.004,1.017],moon:[0.897,0.859,0.883]};
 export const hpLean=(kind:PetKind)=>lean[kind]?.hp??1;
 export const petMaxHp=(kind:PetKind,stage:FightStage,level:number)=>Math.round(maxHp(stage,level)*hpLean(kind));
 
-export type SkillId='basic'|'gust'|'spin'|'tailwind'|'spark'|'foxfire'|'kindle'|'veil'|'surge'|'nourish'|'claw'|'flash'|'roar'|'thunder'|'plume'|'cry'|'rebirth'|'butt'|'jade'|'quake'|'bliss'|'pat'|'bubble'|'regen'|'tide'|'peck'|'lurk'|'ambush'|'feint'|'swipe'|'rend'|'howl'|'storm'|'slam'|'shell'|'coil'|'mountain'|'flap'|'soar'|'swallow'|'nine';
+export type SkillId='basic'|'gust'|'spin'|'tailwind'|'spark'|'foxfire'|'kindle'|'veil'|'surge'|'nourish'|'claw'|'flash'|'roar'|'thunder'|'plume'|'cry'|'rebirth'|'butt'|'jade'|'quake'|'bliss'|'pat'|'bubble'|'regen'|'tide'|'peck'|'lurk'|'ambush'|'feint'|'swipe'|'rend'|'howl'|'storm'|'slam'|'shell'|'coil'|'mountain'|'flap'|'soar'|'swallow'|'nine'|'lull'|'mend'|'fullmoon';
 export type Skill={id:SkillId;name:string;effect:string;cd:number};
 const sk=(id:SkillId,name:string,effect:string,cd=3):Skill=>({id,name,effect,cd});
 /** The four moves of each pet: the first two as a baby, the third once grown, the last once ascended. */
@@ -90,6 +91,7 @@ export const petSkills:Record<PetKind,[Skill,Skill,Skill,Skill]>={
  kun:[sk('flap','振翅','普通攻击',0),sk('soar','扶摇','伤害 ×0.6，躲开对方下一次攻击'),sk('swallow','鲸吞','伤害 ×1.3，回复造成伤害一半的气血'),sk('nine','九万里','先出手，伤害 ×1.7',4)],
  axolotl:[sk('pat','拍打','普通攻击',0),sk('bubble','泡泡','伤害 ×0.8，对方变慢三回合'),sk('regen','再生','回复 25% 气血'),sk('tide','樱潮','伤害 ×1.8',4)],
  duck:[sk('peck','啄啄','普通攻击',0),sk('lurk','潜伏','先出手，躲开对方下一次攻击'),sk('ambush','偷袭','对方还没出手时伤害 ×1.8'),sk('feint','声东击西','伤害 ×0.8，让对方下一招落空',4)],
+ moon:[sk('basic','软拍','普通攻击',0),sk('lull','清辉','伤害 ×0.8，对方攻击 −20% 三回合'),sk('mend','月华','回复 20% 气血，本回合受伤减半'),sk('fullmoon','满月','先出手，伤害 ×1.5',4)],
 };
 export const skillCount:Record<FightStage,number>={baby:2,adult:3,ascend:4};
 export const skillsAt=(kind:PetKind,stage:FightStage)=>petSkills[kind].slice(0,skillCount[stage]);
@@ -114,11 +116,11 @@ function side(f:Fighter):Side{
  return {f,atk:base.atk*l.atk*power[f.kind][stageRank[f.stage]]*lv,def:base.def*l.def*lv,spd:base.spd*l.spd,hp:Math.max(0,Math.min(f.max,Math.round(f.hp))),cd:{},burn:0,guard:0,weak:0,armor:0,slow:0,
   dodge:false,foiled:false,charged:false,stunned:false,reborn:false,lastHit:false,acted:false};
 }
-const damaging:Partial<Record<SkillId,number>>={basic:1,claw:1,butt:1,pat:1,peck:1,gust:1.2,spin:0.7,tailwind:1,spark:0.9,foxfire:1.6,kindle:1,surge:1.5,flash:1.1,roar:1.7,thunder:1.7,plume:1.4,cry:0.6,quake:1.5,bubble:0.8,tide:1.8,ambush:1.8,feint:0.8,swipe:1,slam:1,flap:1,rend:1.2,howl:1.3,storm:0.6,coil:1.1,mountain:1.5,soar:0.6,swallow:1.3,nine:1.7};
+const damaging:Partial<Record<SkillId,number>>={basic:1,claw:1,butt:1,pat:1,peck:1,gust:1.2,spin:0.7,tailwind:1,spark:0.9,foxfire:1.6,kindle:1,surge:1.5,flash:1.1,roar:1.7,thunder:1.7,plume:1.4,cry:0.6,quake:1.5,bubble:0.8,tide:1.8,ambush:1.8,feint:0.8,swipe:1,slam:1,flap:1,rend:1.2,howl:1.3,storm:0.6,coil:1.1,mountain:1.5,soar:0.6,swallow:1.3,nine:1.7,lull:0.8,fullmoon:1.5};
 /** Moves that hit more than once, and how often. */
 const hitsOf:Partial<Record<SkillId,number>>={spin:2,storm:3};
-const heals:Partial<Record<SkillId,number>>={nourish:0.3,regen:0.25,bliss:0.15};
-const first=new Set<SkillId>(['gust','veil','lurk','shell','nine']);
+const heals:Partial<Record<SkillId,number>>={nourish:0.3,regen:0.25,bliss:0.15,mend:0.2};
+const first=new Set<SkillId>(['gust','veil','lurk','shell','nine','fullmoon']);
 
 /** The move a pet picks this round: healing when it is low, its hardest hit when the other is nearly down, a guard
  * when it is hurt, otherwise any ready move, the special ones a little more often. */
@@ -179,6 +181,8 @@ export function fight(a:Fighter,b:Fighter,seed:number):BattleResult{
   if(move.id==='soar'){me.dodge=true;step.note='扶摇而上'}
   if(move.id==='flash'&&hits[0]&&!hits[0].miss&&rand()<0.2&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
   if(move.id==='cry'){foe.weak=3;step.note='对方攻击下降'}
+  if(move.id==='lull'){foe.weak=3;step.note='对方攻击下降'}
+  if(move.id==='mend'){me.guard=Math.max(me.guard,1);step.note='月华护体'}
   if(move.id==='bubble'){foe.slow=3;step.note='对方变慢'}
   if(move.id==='kindle'){me.charged=true;step.note='下一击 ×2'}
   if(move.id==='veil'){me.guard=Math.max(me.guard,1);step.note='水幕护体'}

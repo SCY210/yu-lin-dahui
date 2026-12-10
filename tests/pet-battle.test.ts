@@ -64,6 +64,16 @@ test('雷纹白虎、镇岳玄武、北冥鲲鹏: 雷霆虎魄 hits three times,
  assert.deepEqual(skillsAt('kun','ascend').map(x=>x.id),['flap','soar','swallow','nine']);
 });
 
+test('广寒灵兔: 清辉 weakens the other side, 月华 heals and guards, 满月 goes first',()=>{
+ const side=(kind:PetKind)=>{const max=petMaxHp(kind,'ascend',5);return {kind,stage:'ascend' as const,level:5,hp:max,max}};
+ assert.deepEqual(skillsAt('moon','ascend').map(x=>x.name),['软拍','清辉','月华','满月']);
+ const steps=[] as ReturnType<typeof fight>['steps'];
+ for(let seed=1;seed<=80;seed++)steps.push(...fight(side('moon'),side('qilin'),seed).steps.filter(x=>x.by===0));
+ assert.ok(steps.some(x=>x.move==='lull'&&x.note==='对方攻击下降'));
+ assert.ok(steps.some(x=>x.move==='mend'&&x.heal!==undefined&&x.note==='月华护体'));
+ assert.ok(steps.some(x=>x.move==='fullmoon'&&x.hits?.length===1));
+});
+
 test('气血 comes back 4% an hour and 1% a game it was carried for, never past the most it can have',()=>{
  assert.equal(hpNow(undefined,100,t0,0),100);
  assert.equal(hpNow({hp:0,at:t0},100,t0+10*hour,0),40);
