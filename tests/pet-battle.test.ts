@@ -6,7 +6,7 @@ import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {type PetKind,type PetRecord} from '../lib/domain/pets';
 import {battleMarks,markOf} from '../lib/domain/pet-buffs';
 import {fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt} from '../lib/domain/pet-battle-rules';
-import {isWounded,petBattle,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll} from '../lib/domain/pet-battle';
+import {isWounded,limitsOf,petBattle,petBattleLimits,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll} from '../lib/domain/pet-battle';
 import {giftPackNotices} from '../lib/domain/gift-packs';
 import {realmLedger} from '../lib/domain/realm-rating';
 
@@ -110,29 +110,30 @@ test('a pet needs a quarter of its 气血 to set out, and a knocked-out one can 
  assert.equal(markOf(battleMarks(s.players,s.matches),'B',eventId,theirs.id).wounded,true,'it sat that activity out');
 });
 
-test('回春丹 brings half back, 还魂丹 heals 重伤 once a week; both cost coins',()=>{
+test('回春丹 brings half back, 还魂丹 heals 重伤 any number of times; both cost coins',()=>{
  const s=fixture(),pet=give(s,'A','phoenix');
  treasureGrant(s,acct(s,'A'),{playerId:'A',amount:1000,reason:'测试',requestId:uuid()},t0);
  const max=petMaxHp('phoenix','baby',1);
- assert.throws(()=>petPotion(s,acct(s,'A'),{petId:pet.id,kind:'heal',expectedPrice:80,requestId:uuid()},t0),/气血是满的/);
+ assert.throws(()=>petPotion(s,acct(s,'A'),{petId:pet.id,kind:'heal',expectedPrice:20,requestId:uuid()},t0),/气血是满的/);
  pet.fight={hp:0,at:t0};pet.wounds=[{at:t0}];
- petPotion(s,acct(s,'A'),{petId:pet.id,kind:'heal',expectedPrice:80,requestId:uuid()},t0);
- assert.equal(pet.fight.hp,Math.round(max*0.5));assert.equal(treasureBalance(s,'A'),920);
- assert.throws(()=>petPotion(s,acct(s,'A'),{petId:pet.id,kind:'revive',expectedPrice:250,requestId:uuid()},t0),/价格已更新/);
- petPotion(s,acct(s,'A'),{petId:pet.id,kind:'revive',expectedPrice:300,requestId:uuid()},t0);
- assert.equal(pet.fight.hp,max);assert.ok(!isWounded(s,'A',pet,t0));assert.equal(treasureBalance(s,'A'),620);
- pet.fight={hp:1,at:t0};
- assert.throws(()=>petPotion(s,acct(s,'A'),{petId:pet.id,kind:'revive',expectedPrice:300,requestId:uuid()},t0+day),/每周只能服 1 颗/);
+ petPotion(s,acct(s,'A'),{petId:pet.id,kind:'heal',expectedPrice:20,requestId:uuid()},t0);
+ assert.equal(pet.fight.hp,Math.round(max*0.5));assert.equal(treasureBalance(s,'A'),980);
+ assert.throws(()=>petPotion(s,acct(s,'A'),{petId:pet.id,kind:'revive',expectedPrice:300,requestId:uuid()},t0),/价格已更新/);
+ petPotion(s,acct(s,'A'),{petId:pet.id,kind:'revive',expectedPrice:40,requestId:uuid()},t0);
+ assert.equal(pet.fight.hp,max);assert.ok(!isWounded(s,'A',pet,t0));assert.equal(treasureBalance(s,'A'),940);
+ pet.fight={hp:1,at:t0};pet.wounds=[{at:t0}];
+ petPotion(s,acct(s,'A'),{petId:pet.id,kind:'revive',expectedPrice:40,requestId:uuid()},t0+day);
+ assert.deepEqual([pet.fight.hp,isWounded(s,'A',pet,t0+day),treasureBalance(s,'A')],[max,false,900],'a second 还魂丹 the same week works');
  // bought ahead and kept: any time, at full 气血 too, one charge per request; a kept one is taken without coins
  pet.fight={hp:max,at:t0};const buyId=uuid();
- petPotionBuy(s,acct(s,'A'),{kind:'heal',expectedPrice:80,requestId:buyId},t0);petPotionBuy(s,acct(s,'A'),{kind:'heal',expectedPrice:80,requestId:buyId},t0);
- assert.deepEqual([s.players.find(p=>p.id==='A')!.pets!.potions?.heal,treasureBalance(s,'A')],[1,540]);
+ petPotionBuy(s,acct(s,'A'),{kind:'heal',expectedPrice:20,requestId:buyId},t0);petPotionBuy(s,acct(s,'A'),{kind:'heal',expectedPrice:20,requestId:buyId},t0);
+ assert.deepEqual([s.players.find(p=>p.id==='A')!.pets!.potions?.heal,treasureBalance(s,'A')],[1,880]);
  assert.throws(()=>petPotion(s,acct(s,'A'),{petId:pet.id,kind:'revive',useHeld:true,requestId:uuid()},t0+8*day),/没有存着的还魂丹/);
  pet.fight={hp:0,at:t0+day};const useId=uuid();
  petPotion(s,acct(s,'A'),{petId:pet.id,kind:'heal',useHeld:true,requestId:useId},t0+day);petPotion(s,acct(s,'A'),{petId:pet.id,kind:'heal',useHeld:true,requestId:useId},t0+day);
- assert.deepEqual([pet.fight.hp,s.players.find(p=>p.id==='A')!.pets!.potions?.heal,treasureBalance(s,'A')],[Math.round(max*0.5),0,540],'one kept pill, used once, no coins');
+ assert.deepEqual([pet.fight.hp,s.players.find(p=>p.id==='A')!.pets!.potions?.heal,treasureBalance(s,'A')],[Math.round(max*0.5),0,880],'one kept pill, used once, no coins');
  s.players.find(p=>p.id==='A')!.pets!.potions={heal:20};
- assert.throws(()=>petPotionBuy(s,acct(s,'A'),{kind:'heal',expectedPrice:80,requestId:uuid()},t0),/最多存 20 颗/);
+ assert.throws(()=>petPotionBuy(s,acct(s,'A'),{kind:'heal',expectedPrice:20,requestId:uuid()},t0),/最多存 20 颗/);
  assert.equal(petBattleView(s,acct(s,'A'),realmLedger(s,t0+day),t0+day).potionsHeld.heal,20);
  // a cured knock-out does not keep it from its next activity
  const eventId=play(s,t0+day,['A','B'],['C','D']);
@@ -166,7 +167,7 @@ test('the owner sets the potion prices and heals the pets of every member at onc
  petPotionPrice(s,owner,{heal:60,revive:250},t0);
  assert.deepEqual([petBattleView(s,b,realmLedger(s,t0),t0).potions.heal.price,petBattleView(s,b,realmLedger(s,t0),t0).owner],[60,false]);
  assert.equal(petBattleView(s,owner,realmLedger(s,t0),t0).owner,true);
- assert.throws(()=>petPotionBuy(s,b,{kind:'heal',expectedPrice:80,requestId:uuid()},t0),/价格已更新/,'an old confirmation is refused');
+ assert.throws(()=>petPotionBuy(s,b,{kind:'heal',expectedPrice:20,requestId:uuid()},t0),/价格已更新/,'an old confirmation is refused');
  petPotionBuy(s,b,{kind:'revive',expectedPrice:250,requestId:uuid()},t0);assert.equal(treasureBalance(s,'B'),750);
  // both knocked out; one 还魂丹 already taken this week
  pb.fight={hp:0,at:t0};pb.wounds=[{at:t0}];pc.fight={hp:3,at:t0};s.players.find(p=>p.id==='B')!.pets!.revives=[t0];
@@ -178,4 +179,21 @@ test('the owner sets the potion prices and heals the pets of every member at onc
  assert.equal(treasureBalance(s,'B'),750,'no coins move');
  assert.deepEqual(giftPackNotices(s,b,t0+2).map(n=>[n.pack,n.item]),[['灵宠全员回满','所有灵宠回满气血、解除重伤']]);
  assert.deepEqual(giftPackNotices(s,acct(s,'D'),t0+2),[],'a member with no pet is not told');
+});
+
+test('the owner sets the sortie limits: a day, a week, and how often one pet may be challenged a day',async()=>{
+ const s=fixture(),owner=acct(s,'A'),b=acct(s,'B'),mine=give(s,'B','fire'),pc=give(s,'C','qing'),pd=give(s,'D','water');
+ // after each fight every pet is back on its feet, so only the limits stop the next one
+ const rest=()=>{for(const x of [mine,pc,pd]){x.fight=undefined;x.wounds=[]}};
+ assert.deepEqual(limitsOf(s),{perDay:1,perWeek:3,challengedPerDay:2,rounds:12},'the defaults');
+ assert.throws(()=>petBattleLimits(s,b,{perDay:3,perWeek:10,challengedPerDay:3},t0),/只有宗主/);
+ assert.throws(()=>petBattleLimits(s,owner,{perDay:5,perWeek:3,challengedPerDay:3},t0),/每周次数不能少于每天次数/);
+ assert.throws(()=>petBattleLimits(s,owner,{perDay:0,perWeek:3,challengedPerDay:3},t0));
+ await apply(s,owner,'petBattleLimits',{perDay:2,perWeek:10,challengedPerDay:1},t0);
+ assert.deepEqual(petBattleView(s,b,realmLedger(s,t0),t0).limits,{perDay:2,perWeek:10,challengedPerDay:1,rounds:12});
+ assert.ok(s.audits.some(x=>x.action==='petBattleLimits'));
+ petBattle(s,b,{targetId:'C',petId:mine.id,requestId:uuid()},t0,()=>0.5);rest();
+ assert.throws(()=>petBattle(s,acct(s,'D'),{targetId:'C',petId:'D-water',requestId:uuid()},t0+1),/被挑战够多了/,'one challenge a day for C now');
+ petBattle(s,b,{targetId:'D',petId:mine.id,requestId:uuid()},t0+2,()=>0.5);rest();
+ assert.throws(()=>petBattle(s,b,{targetId:'D',petId:mine.id,requestId:uuid()},t0+3),/今天已经出征 2 次了/);
 });

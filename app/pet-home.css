@@ -41,4 +41,5 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
 .pet-buffs li.locked{color:var(--muted-foreground)}
 .pet-buffs li.locked b{background:var(--border);color:var(--muted-foreground)}
 .pet-dot.potion-heal{height:28px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#e9ffe4,#6cc77a 55%,#2f8a4a)}
+.pet-dot.fruit{height:28px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff0e6,#ff9fb0 55%,#d9546e)}
 .pet-dot.potion-revive{height:28px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe6e0,#e4605a 55%,#a3242a)}

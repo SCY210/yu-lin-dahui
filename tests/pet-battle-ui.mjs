@@ -21,7 +21,7 @@ const battle=f=>({pets:{p1:{hp:max,max,full:0,wounded:false,spirit:false,wins:2,
   {playerId:'C',name:'阿C',kind:'qing',stage:'baby',level:1,hp:60,max:60,wounded:false,tired:false,busy:false},
   {playerId:'D',name:'阿D',kind:'water',stage:'ascend',level:4,hp:0,max:140,wounded:true,tired:false,busy:false}],
  battles:[],unseen:0,sortiesToday:0,sortiesWeek:1,limits:{perDay:1,perWeek:3,challengedPerDay:2,rounds:12},block:null,busy:false,
- potions:{heal:{name:'回春丹',price:80},revive:{name:'还魂丹',price:300,perWeek:1}},revivedThisWeek:0,...f});
+ potions:{heal:{name:'回春丹',price:80},revive:{name:'还魂丹',price:300}},...f});
 const data=(b,items=[pet()],balance=500)=>({treasureShop:{balance,pets:{items,battle:b}}});
 let renderer;const forms=[],runs=[];
 const open=(title,action,values,fields,convert,description)=>forms.push({title,action,values,fields,convert,description});
@@ -90,12 +90,19 @@ try{
  await mount(React.createElement(PetBattleSection,{data:data(battle()),open,run,busy:false}));
  assert.ok(!button('宗主：'),'members do not see them');
  await mount(React.createElement(PetBattleSection,{data:data(battle({owner:true})),open,run,busy:false}),false);
- assert.equal(toggle().props['aria-expanded'],false);assert.ok(button('宗主：赏赐全员回满')&&button('宗主：丹药价格'),'the owner finds them without unfolding 斗法');
+ assert.equal(toggle().props['aria-expanded'],false);assert.ok(button('宗主：赏赐全员回满')&&button('宗主：丹药和灵果价格')&&button('宗主：出征上限'),'the owner finds them without unfolding 斗法');
  await act(()=>button('宗主：赏赐全员回满').props.onClick());
  assert.equal(forms.at(-1).action,'petReviveAll');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{});
- await act(()=>button('宗主：丹药价格').props.onClick());
+ await act(()=>button('宗主：丹药和灵果价格').props.onClick());
  assert.equal(forms.at(-1).action,'petPotionPrice');assert.deepEqual(forms.at(-1).convert({heal:'60',revive:'250'}),{heal:60,revive:250});
  assert.deepEqual(forms.at(-1).values,{heal:80,revive:300},'opens at the current prices');
+ await act(()=>button('宗主：出征上限').props.onClick());
+ assert.equal(forms.at(-1).action,'petBattleLimits');assert.deepEqual(forms.at(-1).values,{perDay:1,perWeek:3,challengedPerDay:2});
+ assert.deepEqual(forms.at(-1).convert({perDay:'3',perWeek:'12',challengedPerDay:'4'}),{perDay:3,perWeek:12,challengedPerDay:4});
+ // with 灵果 on sale, its price is in the same form
+ await mount(React.createElement(PetBattleSection,{data:{treasureShop:{balance:500,pets:{items:[pet()],battle:battle({owner:true}),fruit:{name:'灵果',price:10,held:0,holdLimit:50,free:3}}}},open,run,busy:false}),false);
+ await act(()=>button('宗主：丹药和灵果价格').props.onClick());
+ assert.deepEqual(forms.at(-1).values,{heal:80,revive:300,fruit:10});assert.deepEqual(forms.at(-1).convert({heal:'20',revive:'40',fruit:'6'}),{heal:20,revive:40,fruit:6});
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle(),balance:500,open,busy:false}));
  assert.equal(button('回春丹').props.disabled,true,'full 气血 needs no pill');assert.ok(page().includes('回春丹 · 气血已满'));
  // a kept pill is taken first, without coins, even when the coins would not do

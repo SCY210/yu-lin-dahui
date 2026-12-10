@@ -130,6 +130,9 @@ const st = {
   get hatch() { return cur ? cur.hatch : 0; }
 };
 const used = k => (cur && cur.care ? cur.care[k] || 0 : 0) + pending[k];
+/* the day's free 灵果, then the ones bought and kept (pet.fruits): fixed when the app sends the state, so care sent
+   since then (already in cur.care) still counts against it */
+const capOf = k => k === 'fruit' && cur && cur.fruitCap !== undefined ? cur.fruitCap : CARE_MAX[k];
 let day = store.get('day', null);
 if (!day || day.d !== todayKey) day = { d: todayKey, throws: 0 };
 function flush() {
@@ -142,11 +145,11 @@ addEventListener('pagehide', flush);
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 function addAff(n, kind) {
   if (visitor) return;
-  if (!cur || cur.stage === 'egg' || !kind || used(kind) >= CARE_MAX[kind]) return;
+  if (!cur || cur.stage === 'egg' || !kind || used(kind) >= capOf(kind)) return;
   pending[kind]++; clearTimeout(flushTimer); flushTimer = setTimeout(flush, 4000);
 }
 function ui() {
-  const fruitLeft = Math.max(0, CARE_MAX.fruit - used('fruit'));
+  const fruitLeft = Math.max(0, capOf('fruit') - used('fruit'));
   $('fruitN').textContent = fruitLeft;
   $('throwN').textContent = (visitor ? visitThrows : day.throws) + '/' + THROW_MAX;
   $('fruitBtn').disabled = fruitLeft <= 0; $('fruitBtn').hidden = visitor; document.querySelector('.tray').classList.toggle('visit', visitor);
@@ -392,7 +395,7 @@ function moveFruit(x, y) {
 const fruitBtn = $('fruitBtn');
 fruitBtn.addEventListener('pointerdown', e => {
   if (B.egg) { say(B.empty ? '先领一颗灵蛋吧' : '蛋还不会吃东西'); return; }
-  if (used('fruit') >= CARE_MAX.fruit || fruit || shot) return;
+  if (used('fruit') >= capOf('fruit') || fruit || shot) return;
   audioInit(); e.preventDefault();
   try { fruitBtn.setPointerCapture(e.pointerId); } catch (err) {}
   if (st.mood === 'night') { A.wakeUntil = clock() + 6; }
@@ -412,7 +415,7 @@ function releaseFruit(e, cancelled) {
 fruitBtn.addEventListener('pointerup', e => releaseFruit(e, false));
 fruitBtn.addEventListener('pointercancel', e => releaseFruit(e, true));
 fruitBtn.addEventListener('keydown', e => {
-  if ((e.key === 'Enter' || e.key === ' ') && used('fruit') < CARE_MAX.fruit && !fruit && !shot && !B.egg) {
+  if ((e.key === 'Enter' || e.key === ' ') && used('fruit') < capOf('fruit') && !fruit && !shot && !B.egg) {
     e.preventDefault(); audioInit();
     fruit = { mesh: makePeach(), state: 'eat', t0: clock(), vel: new THREE.Vector3() };
     fruit.mesh.position.copy(beakWorld()).add(new THREE.Vector3(0, 0.3, 0.4)); scene.add(fruit.mesh);
@@ -683,6 +686,7 @@ function applyTheme2(t) { if (t === 'dark' || t === 'light') document.documentEl
 addEventListener('message', e => {
   if (e.origin !== location.origin || e.source !== parent || !e.data || e.data.type !== 'lc:state') return;
   const d = e.data, next = d.pet && PETS[d.pet.kind] ? Object.assign({ care: {} }, d.pet) : null;
+  if (next) next.fruitCap = Math.max(CARE_MAX.fruit, next.care.fruit || 0) + Math.max(0, Math.floor(Number(next.fruits) || 0));
   warmedToday = !!d.warmedToday; if (d.mood) st.mood = d.mood; applyTheme2(d.theme);
   if (!!d.visitor !== visitor) { visitor = !!d.visitor; visitThrows = 0; pending = { tap: 0, stroke: 0, fruit: 0, catch: 0 }; }
   const before = cur;

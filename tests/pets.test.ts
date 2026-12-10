@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {emptyState,type Match,type State} from '../lib/domain/types';
 import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
-import {petAscend,petCare,petCarry,petClaim,petDay,petDrawPool,petEggBuy,petEggOdds,petGift,petGiftRevoke,petGrow,petHatch,petNest,petPillBuy,petQuicken,petRename,petView,petWarm,companionGames,countedGames,hatchProgress} from '../lib/domain/pets';
+import {petAscend,petCare,petCarry,petClaim,petFruitBuy,petDay,petDrawPool,petEggBuy,petEggOdds,petGift,petGiftRevoke,petGrow,petHatch,petNest,petPillBuy,petQuicken,petRename,petView,petWarm,companionGames,countedGames,hatchProgress} from '../lib/domain/pets';
 import {realmLedger} from '../lib/domain/realm-rating';
 import {giftPackNotices,treasureGiftPack} from '../lib/domain/gift-packs';
 import {projectClubState} from '../lib/club-view';
@@ -221,4 +221,32 @@ test('宗门赏赐 can give 催灵火: the member holds them and burns one free 
  s.players.find(p=>p.id==='C')!.pets!.quickensUsed=2;assert.equal(s.treasureOrders.length,0,'no shop orders: the database only takes orders for real products');
  assert.throws(()=>petQuicken(s,c,{petId:e2.id,useHeld:true,requestId:crypto.randomUUID()},t0),/没有宗门赏赐的催灵火/);
  assert.throws(()=>petQuicken(s,c,{petId:e2.id,requestId:crypto.randomUUID()},t0),/请选择/);
+});
+
+test('灵果 bought with coins are kept and fed after the day’s free ones, each with affinity and 气血',async()=>{
+ const s=fixture(),owner=acct(s,'A'),b=acct(s,'B'),pet=petClaim(s,b,{requestId:crypto.randomUUID()},t0);pet.hatchedAt=t0;
+ treasureGrant(s,owner,{playerId:'B',amount:100,reason:'测试',requestId:crypto.randomUUID()},t0);
+ assert.deepEqual(view(s,'B',t0).fruit,{name:'灵果',price:10,held:0,holdLimit:50,free:3});
+ const id=crypto.randomUUID();
+ petFruitBuy(s,b,{quantity:4,expectedPrice:10,requestId:id},t0);petFruitBuy(s,b,{quantity:4,expectedPrice:10,requestId:id},t0);
+ assert.deepEqual([s.players[1].pets!.fruits,treasureBalance(s,'B')],[4,60],'a repeated request is charged once');
+ assert.throws(()=>petFruitBuy(s,b,{quantity:1,expectedPrice:8,requestId:crypto.randomUUID()},t0),/价格已更新/);
+ assert.throws(()=>petFruitBuy(s,b,{quantity:7,expectedPrice:10,requestId:crypto.randomUUID()},t0),/羽币不足/);
+ s.players[1].pets!.fruits=48;
+ assert.throws(()=>petFruitBuy(s,b,{quantity:3,expectedPrice:10,requestId:crypto.randomUUID()},t0),/最多存 50 个，现在还能买 2 个/);
+ s.players[1].pets!.fruits=4;
+ // the free three first, then the bought ones; 气血 comes back for every one
+ pet.fight={hp:1,at:t0};
+ await apply(s,b,'petCare',{petId:pet.id,fruit:2},t0);
+ assert.deepEqual([pet.affinity,s.players[1].pets!.fruits],[10,4],'two free ones');
+ await apply(s,b,'petCare',{petId:pet.id,fruit:5},t0+1);
+ assert.deepEqual([pet.affinity,s.players[1].pets!.fruits,pet.care?.fruit],[35,0,7],'one free one and all four bought ones');
+ assert.ok(pet.fight.hp>1);
+ assert.equal(petCare(s,b,{petId:pet.id,fruit:3},t0+2),0,'none left');
+ // the owner's price
+ await apply(s,owner,'petPotionPrice',{heal:20,revive:40,fruit:6},t0);
+ assert.equal(view(s,'B',t0).fruit.price,6);
+ petFruitBuy(s,b,{quantity:2,expectedPrice:6,requestId:crypto.randomUUID()},t0);assert.equal(treasureBalance(s,'B'),48);
+ await apply(s,owner,'petPotionPrice',{heal:20,revive:40},t0);
+ assert.equal(view(s,'B',t0).fruit.price,6,'an older page that leaves 灵果 out keeps its price');
 });

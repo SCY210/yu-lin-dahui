@@ -34,6 +34,8 @@ export const petGrowth={adult:{games:30,level:3},ascend:{games:150,level:8}} as 
 export const petPillPrice=500;
 /** 催灵火：烧在孵化巢里的蛋上，它马上孵好（docs/PETS.md）。买了当场用。 */
 export const petQuickenItem={name:'催灵火',price:200} as const;
+/** 灵果 bought with coins (lib/domain/pets.ts petFruitBuy): fed after the day's free ones, each with the same affinity and 气血. */
+export const petFruitItem={name:'灵果',price:10,holdLimit:50} as const;
 export const petAffinityPerLevel=50;
 export const petLevel=(affinity:number)=>Math.floor(affinity/petAffinityPerLevel)+1;
 /** Daily affinity from care, per Madrid day: taps (head or belly), stroking, fruit and catching the shuttle. */
@@ -70,7 +72,7 @@ export type PetBattleLog={id:string;at:number;v:number;seed:number;attacker:PetB
  /** A rescue (营救): the caught pet the attacker came for. */rescue?:string;
  /** The 缚灵索 the winner threw after it, and how it went. */rope?:{result:'caught'|'broke'|'ward';chance:number;at:number}};
 export type PetQuickenGift={packId:string;title:string;from:string;quantity:number;at:number;message?:string};
-export type PetHolding={items:PetRecord[];/** 光顾: who looked round this 灵宠园 and when, once a visitor a day, newest last (lib/domain/pets.ts petVisit). */visits?:{by:string;at:number}[];nest?:string;carry?:PetCarry[];pills?:number;/** 回春丹 and 还魂丹 bought ahead and kept (lib/domain/pet-battle.ts petPotionBuy). */potions?:{heal?:number;revive?:number};/** 催灵火 received in 宗门赏赐 (lib/domain/gift-packs.ts), one entry per pack; kept here, not as shop orders, which must name a real 宝阁 product. */quickenGifts?:PetQuickenGift[];/** Of those, how many were burnt. */quickensUsed?:number;claimedAt?:number;
+export type PetHolding={items:PetRecord[];/** 光顾: who looked round this 灵宠园 and when, once a visitor a day, newest last (lib/domain/pets.ts petVisit). */visits?:{by:string;at:number}[];nest?:string;carry?:PetCarry[];pills?:number;/** 回春丹 and 还魂丹 bought ahead and kept (lib/domain/pet-battle.ts petPotionBuy). */potions?:{heal?:number;revive?:number};/** 催灵火 received in 宗门赏赐 (lib/domain/gift-packs.ts), one entry per pack; kept here, not as shop orders, which must name a real 宝阁 product. */quickenGifts?:PetQuickenGift[];/** Of those, how many were burnt. */quickensUsed?:number;/** 灵果 bought and not fed yet. */fruits?:number;claimedAt?:number;
  /** 斗法: when this member set out, for the daily and weekly limits; the latest battles on either side; when they last
   * looked at them; when they took a 还魂丹. */sorties?:number[];battles?:PetBattleLog[];battleSeenAt?:number;revives?:number[];
  /** 羁押: 护主符 held, and when this member threw a 缚灵索 (weekly limit). */wards?:number;ropes?:number[]};

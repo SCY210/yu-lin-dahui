@@ -41,7 +41,7 @@ export function PetVitals({pet,battle,balance,open,busy}:{pet:Pet;battle:BattleV
  const held=battle.potionsHeld??{heal:0,revive:0};
  const take=(kind:'heal'|'revive')=>{const p=battle.potions[kind],own=held[kind]>0,effect=kind==='heal'?`让它马上回复 ${Math.round(battleRecovery.heal*100)}% 气血`:`让它马上回满气血${v.wounded?'并解除重伤，下一场活动照常陪你':''}`;
   open(`服用${p.name}`,'petPotion',own?{petId:pet.id,kind,useHeld:true}:{petId:pet.id,kind,expectedPrice:p.price},[],x=>own?{petId:x.petId,kind:x.kind,useHeld:true}:{petId:x.petId,kind:x.kind,expectedPrice:x.expectedPrice},
-   (own?`用一颗存着的${p.name}（还有 ${held[kind]} 颗），`:`花 ${p.price} 羽币，`)+effect+(kind==='revive'?'。每周只能服 1 颗':'')+(own?'。':`。囊中现有 ${count(balance)} 羽币。`))};
+   (own?`用一颗存着的${p.name}（还有 ${held[kind]} 颗），`:`花 ${p.price} 羽币，`)+effect+(own?'。':`。囊中现有 ${count(balance)} 羽币。`))};
  const label2=(kind:'heal'|'revive')=>held[kind]>0?`服${battle.potions[kind].name}（存 ${held[kind]} 颗）`:`${battle.potions[kind].name} · ${battle.potions[kind].price} 羽币`;
  return <section className="pb-vitals" aria-label="气血与技能">
   <div className="pb-vitals-head"><b>气血 {v.hp}/{v.max}</b>
@@ -53,7 +53,7 @@ export function PetVitals({pet,battle,balance,open,busy}:{pet:Pet;battle:BattleV
   <ul className="pb-skills">{all.map((s,i)=><li key={s.id} className={i<skills.length?'':'locked'}><b>{s.name}</b>{s.effect}{i>=skills.length?`（${i===2?'成年':'化形'}解锁）`:''}</li>)}</ul>
   <div className="pet-actions">
    <button type="button" className="secondary" disabled={busy||full||(held.heal<1&&balance<heal.price)} onClick={()=>take('heal')}>{full?`${heal.name} · 气血已满`:label2('heal')}</button>
-   <button type="button" className="secondary" disabled={busy||(!v.wounded&&full)||(held.revive<1&&balance<revive.price)||battle.revivedThisWeek>=revive.perWeek} onClick={()=>take('revive')}>{battle.revivedThisWeek>=revive.perWeek?'还魂丹本周已服':!v.wounded&&full?`${revive.name} · 没有受伤`:label2('revive')}</button>
+   <button type="button" className="secondary" disabled={busy||(!v.wounded&&full)||(held.revive<1&&balance<revive.price)} onClick={()=>take('revive')}>{!v.wounded&&full?`${revive.name} · 没有受伤`:label2('revive')}</button>
   </div>
  </section>;
 }
@@ -144,14 +144,20 @@ function BattleSection({data,battle,open,run,busy,viewId}:{data:ClubData;battle:
  // battles fought against this member while away: seen once this section is opened
  const seen=useRef(false);
  useEffect(()=>{if(expanded&&battle.unseen&&!seen.current){seen.current=true;void run('petBattleSeen',{}).catch(()=>undefined)}},[expanded,battle.unseen,run]);
- // the owner's tools (lib/domain/pet-battle.ts petReviveAll, petPotionPrice), shown under the 斗法 header even while it is folded
- const reviveAll=()=>open('赏赐全员回满','petReviveAll',{},[],()=>({}),'所有球友的每只破壳灵宠马上回满气血、解除重伤，不占他们每周的还魂丹，也不扣羽币。球友打开网站时会收到宗门赏赐提醒。会记入宗门事务记录。');
- const prices=()=>open('丹药价格','petPotionPrice',{heal:battle.potions.heal.price,revive:battle.potions.revive.price},[
-   {key:'heal',label:`${battle.potions.heal.name}价格（羽币）`,type:'number',min:1,max:100000,step:1},{key:'revive',label:`${battle.potions.revive.name}价格（羽币）`,type:'number',min:1,max:100000,step:1}],
-  x=>({heal:Number(x.heal),revive:Number(x.revive)}),'改价从下一次购买起生效，已经存着的丹药不受影响；球友正开着旧价格的确认框时会提示刷新。会记入宗门事务记录。');
+ // the owner's tools (lib/domain/pet-battle.ts petReviveAll, petPotionPrice, petBattleLimits), shown under the 斗法 header even while it is folded
+ const reviveAll=()=>open('赏赐全员回满','petReviveAll',{},[],()=>({}),'所有球友的每只破壳灵宠马上回满气血、解除重伤，不用他们的还魂丹，也不扣羽币。球友打开网站时会收到宗门赏赐提醒。会记入宗门事务记录。');
+ const fruit=data.treasureShop.pets.fruit;
+ const prices=()=>open('丹药和灵果价格','petPotionPrice',{heal:battle.potions.heal.price,revive:battle.potions.revive.price,...(fruit?{fruit:fruit.price}:{})},[
+   {key:'heal',label:`${battle.potions.heal.name}价格（羽币）`,type:'number',min:1,max:100000,step:1},{key:'revive',label:`${battle.potions.revive.name}价格（羽币）`,type:'number',min:1,max:100000,step:1},
+   ...(fruit?[{key:'fruit',label:`${fruit.name}价格（羽币一个）`,type:'number' as const,min:1,max:100000,step:1}]:[])],
+  x=>({heal:Number(x.heal),revive:Number(x.revive),...(x.fruit!==undefined?{fruit:Number(x.fruit)}:{})}),'改价从下一次购买起生效，已经存着的丹药和灵果不受影响；球友正开着旧价格的确认框时会提示刷新。会记入宗门事务记录。');
+ const L=battle.limits;
+ const limits=()=>open('出征上限','petBattleLimits',{perDay:L.perDay,perWeek:L.perWeek,challengedPerDay:L.challengedPerDay},[
+   {key:'perDay',label:'每人每天出征次数',type:'number',min:1,max:20,step:1},{key:'perWeek',label:'每人每周出征次数',type:'number',min:1,max:100,step:1},{key:'challengedPerDay',label:'每只灵宠每天最多被挑战次数',type:'number',min:1,max:20,step:1}],
+  x=>({perDay:Number(x.perDay),perWeek:Number(x.perWeek),challengedPerDay:Number(x.challengedPerDay)}),'马上生效，对所有球友都一样。每周次数不能少于每天次数；营救不占出征次数。会记入宗门事务记录。');
  const recordVisit=useCallback((id:string)=>{void run('petVisit',{playerId:id}).catch(()=>undefined)},[run]);
  const [overview,setOverview]=useState(false);
- const ownerTools=battle.owner&&<div className="pet-actions pb-owner"><button type="button" className="secondary" disabled={busy} onClick={reviveAll}>宗主：赏赐全员回满</button><button type="button" className="ghost" disabled={busy} onClick={prices}>宗主：丹药价格</button>
+ const ownerTools=battle.owner&&<div className="pet-actions pb-owner"><button type="button" className="secondary" disabled={busy} onClick={reviveAll}>宗主：赏赐全员回满</button><button type="button" className="ghost" disabled={busy} onClick={prices}>宗主：丹药和灵果价格</button><button type="button" className="ghost" disabled={busy} onClick={limits}>宗主：出征上限</button>
   {battle.overview&&<button type="button" className="ghost" onClick={()=>setOverview(true)}>宗主：全宗斗法与光顾</button>}
   {overview&&battle.overview&&<Deferred><ClubOverview view={battle.overview} onClose={()=>setOverview(false)}/></Deferred>}</div>;
  // no pet to send yet: the others' gardens can still be visited

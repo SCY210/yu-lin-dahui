@@ -8,8 +8,8 @@ export const battleRulesVersion=1;
 export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
 export const petCaptureAdminActions=['petCaptureSwitch','petCaptureFree'] as const;
-/** The owner's 斗法 tools: heal every member's pets at once, and the potion prices. */
-export const petBattleAdminActions=['petReviveAll','petPotionPrice'] as const;
+/** The owner's 斗法 tools: heal every member's pets at once, the potion prices, and the sortie limits. */
+export const petBattleAdminActions=['petReviveAll','petPotionPrice','petBattleLimits'] as const;
 export type FightStage=Exclude<PetStage,'egg'>;
 export const stageRank:Record<FightStage,number>={baby:0,adult:1,ascend:2};
 
@@ -20,8 +20,12 @@ export const maxHp=(stage:FightStage,level:number)=>Math.round(stageHp[stage]*(1
 export const battleRecovery={hour:0.04,game:0.01,fruit:0.15,heal:0.5} as const;
 /** It may set out with at least this share of its 气血. */
 export const sortieShare=0.25;
+/** The defaults; the owner may change perDay, perWeek and challengedPerDay within battleLimitRange (lib/domain/pet-battle.ts limitsOf). */
 export const battleLimits={perDay:1,perWeek:3,challengedPerDay:2,rounds:12} as const;
-export const battlePotions={heal:{name:'回春丹',price:80},revive:{name:'还魂丹',price:300,perWeek:1}} as const;
+export const battleLimitRange={perDay:20,perWeek:100,challengedPerDay:20} as const;
+export type BattleLimits={perDay:number;perWeek:number;challengedPerDay:number;rounds:number};
+/** Default prices; the owner may change them. 还魂丹 has no weekly limit. */
+export const battlePotions={heal:{name:'回春丹',price:20},revive:{name:'还魂丹',price:40}} as const;
 /** The most of each potion a member may keep. */
 export const potionHoldLimit=20;
 export type BattlePotion=keyof typeof battlePotions;

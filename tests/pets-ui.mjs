@@ -6,7 +6,7 @@ import React,{act} from 'react';
 import {create} from 'react-test-renderer';
 
 await build({entryPoints:['app/pet-home.tsx'],outfile:'.test-output/pets-ui.mjs',bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('.')},external:['react','react/*','react-dom','react-dom/*'],loader:{'.css':'empty'},banner:{js:"import {createRequire} from 'node:module';const require=createRequire(import.meta.url);"}});
-const {PetHome,PotionCards}=await import(pathToFileURL(resolve('.test-output/pets-ui.mjs')).href);
+const {PetHome,PotionCards,FruitCard}=await import(pathToFileURL(resolve('.test-output/pets-ui.mjs')).href);
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const listeners=[];globalThis.addEventListener=(type,fn)=>listeners.push(fn);globalThis.removeEventListener=()=>{};globalThis.location={origin:'https://club.example'};
 const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n)?n.map(text).join(''):n?.children?.map(text).join('')??'';
@@ -40,12 +40,24 @@ try{
  assert.ok(!button('烧催灵火'),'only the egg in the nest');
  // 回春丹 and 还魂丹 can be bought ahead and kept.
  if(renderer)await act(()=>renderer.unmount());
- const potions={heal:{name:'回春丹',price:80},revive:{name:'还魂丹',price:300,perWeek:1}};
+ const potions={heal:{name:'回春丹',price:80},revive:{name:'还魂丹',price:300}};
  await act(()=>{renderer=create(React.createElement(PotionCards,{data:{treasureShop:{balance:100,pets:{battle:{potions,potionsHeld:{heal:3,revive:0},potionHoldLimit:20}}}},open,busy:false}))});
  assert.ok(page().includes('回春丹'));assert.ok(page().includes('持有 3 颗'));
  await act(()=>button('买下').props.onClick());
  assert.equal(forms.at(-1).action,'petPotionBuy');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{kind:'heal',expectedPrice:80});
  assert.equal(buttons()[1].props.disabled,true,'还魂丹 costs more than the purse');
+ // 灵果 are bought by the handful, as many as the purse and the room allow
+ await act(()=>renderer.unmount());
+ const fruitData=(balance,held=0)=>({treasureShop:{balance,pets:{fruit:{name:'灵果',price:10,held,holdLimit:50,free:3}}}});
+ await act(()=>{renderer=create(React.createElement(FruitCard,{data:fruitData(35,2),open,busy:false}))});
+ assert.ok(page().includes('每天免费 3 个'));assert.ok(page().includes('存着 2 个'));
+ await act(()=>button('买灵果').props.onClick());
+ assert.equal(forms.at(-1).action,'petFruitBuy');assert.deepEqual(forms.at(-1).values,{quantity:3,expectedPrice:10});assert.equal(forms.at(-1).fields[0].max,3);
+ assert.deepEqual(forms.at(-1).convert({quantity:'2',expectedPrice:10}),{quantity:2,expectedPrice:10});
+ await act(()=>renderer.unmount());await act(()=>{renderer=create(React.createElement(FruitCard,{data:fruitData(5),open,busy:false}))});
+ assert.equal(button('羽币不够').props.disabled,true);
+ await act(()=>renderer.unmount());await act(()=>{renderer=create(React.createElement(FruitCard,{data:fruitData(500,50),open,busy:false}))});
+ assert.equal(button('最多存 50 个').props.disabled,true);
  // 催灵火 from a 宗门赏赐 are burnt free, before any are bought.
  await mount(data({items:[pet()],nest:'e1',quicken:{name:'催灵火',price:200,held:2}}));
  await act(()=>button('宗门赏赐，还有 2 把').props.onClick());

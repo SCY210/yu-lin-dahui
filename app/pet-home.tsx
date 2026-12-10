@@ -39,14 +39,14 @@ function pickView(pets:PetsView,wanted:string|null){
 }
 
 /** The 3D stage. It is told what to show, and reports care back to the app. */
-function PetStage({pet,warmedToday,wounded=false,queue}:{pet:Pet|null;warmedToday:boolean;wounded?:boolean;queue:ReturnType<typeof useQueue>}){
+function PetStage({pet,warmedToday,wounded=false,fruits=0,queue}:{pet:Pet|null;warmedToday:boolean;wounded?:boolean;fruits?:number;queue:ReturnType<typeof useQueue>}){
  const frame=useRef<HTMLIFrameElement>(null),[ready,setReady]=useState(false),[flat,setFlat]=useState(false);
- const state=useRef({pet,warmedToday,wounded});
+ const state=useRef({pet,warmedToday,wounded,fruits});
  // Kept current after each render; effects below run after this one, so they send the latest state.
- useEffect(()=>{state.current={pet,warmedToday,wounded}});
+ useEffect(()=>{state.current={pet,warmedToday,wounded,fruits}});
  const send=useCallback(()=>{
   const p=state.current.pet,w=frame.current?.contentWindow;if(!w)return;
-  w.postMessage({type:'lc:state',warmedToday:state.current.warmedToday,pet:p&&{id:p.id,kind:p.kind,stage:p.stage,name:p.name,hatch:p.hatch,inNest:p.inNest,canHatch:p.canHatch,wounded:state.current.wounded,care:{...p.care}}},location.origin);
+  w.postMessage({type:'lc:state',warmedToday:state.current.warmedToday,pet:p&&{id:p.id,kind:p.kind,stage:p.stage,name:p.name,hatch:p.hatch,inNest:p.inNest,canHatch:p.canHatch,wounded:state.current.wounded,fruits:state.current.fruits,care:{...p.care}}},location.origin);
  },[]);
  useEffect(()=>{
   const listen=(e:MessageEvent)=>{
@@ -147,7 +147,7 @@ export function PetHome({data,open,run,busy=false}:Props){
    <h2>{pet?title(pet):'孵化巢空着'}{pet&&<span className="pet-seal">{petStageNames[pet.stage]}</span>}</h2>
    {pet&&pet.stage!=='egg'&&<div className="pet-level"><b>亲密 Lv.{pet.level} · {count(pet.affinity)} 点</b><div className="pet-bar"><i style={{width:lv+'%'}}/></div></div>}
   </div>
-  <PetStage pet={pet} warmedToday={pets.warmedToday} wounded={!!(pet&&pets.battle?.pets[pet.id]?.wounded)} queue={queue}/>
+  <PetStage pet={pet} warmedToday={pets.warmedToday} wounded={!!(pet&&pets.battle?.pets[pet.id]?.wounded)} fruits={pets.fruit?.held??0} queue={queue}/>
   {pet&&<PetPanel pet={pet} pets={pets} open={open} busy={busy} balance={data.treasureShop.balance}/>}
   <PetBattleSection data={data} open={open} run={run} busy={busy} viewId={pet?.id}/>
   {pets.canClaim&&<div className="pet-card pet-claim"><span className="pet-dot gold" aria-hidden="true"/><div><b>领取灵蛋 <em>免费</em></b><small>每人一颗，从{drawNames}里随机，领到后直接放进孵化巢。</small></div><button type="button" className="primary" disabled={busy} onClick={claim}>领取</button></div>}
@@ -155,6 +155,7 @@ export function PetHome({data,open,run,busy=false}:Props){
    {p.stage==='egg'?<span className="pet-dot" style={{background:eggColor[p.kind]}} aria-hidden="true"/>:<PetMark kind={p.kind} stage={p.stage} size="ring"/>}<div><b>{title(p)}{p.inNest&&<em>孵化巢中</em>}{p.carried&&<em>携带中</em>}{p.away&&<em className="away">被羁押</em>}{!p.away&&pets.battle?.pets[p.id]?.wounded&&<em className="away">重伤 · 没精神</em>}</b><small>{p.stage==='egg'?(p.inNest?`孵化 ${half(p.hatch)}/${petHatchGames} 局`:'还没开始孵'):`${petStageNames[p.stage]} · ${label(p.kind)} · 陪伴 ${p.games} 局`}</small></div></button>)}</section>}
   {pets.items.length>0&&<DeskPetSwitch items={pets.items}/>}
   <PetEggCard data={data} open={open} busy={busy}/>
+  <FruitCard data={data} open={open} busy={busy}/>
   <PotionCards data={data} open={open} busy={busy}/>
   <div className="pet-card"><span className="pet-dot pill" aria-hidden="true"/><div><b>化形丹</b><small>成年灵宠化形用 · {count(pets.pillPrice)} 羽币 · 持有 {pets.pills} 颗</small></div><button type="button" className="secondary" disabled={busy||data.treasureShop.balance<pets.pillPrice} onClick={buyPill}>{data.treasureShop.balance<pets.pillPrice?'羽币不够':'买下'}</button></div>
  </div>;
@@ -164,12 +165,23 @@ export function PetHome({data,open,run,busy=false}:Props){
 export function PotionCards({data,open,busy}:{data:ClubData;open:CardContext['open'];busy:boolean}){
  const battle=data.treasureShop.pets.battle,balance=data.treasureShop.balance;if(!battle)return null;
  const held=battle.potionsHeld??{heal:0,revive:0},limit=battle.potionHoldLimit??20;
- const what={heal:`回复 ${Math.round(battleRecovery.heal*100)}% 气血`,revive:`回满气血并解除重伤，每周服 ${battle.potions.revive.perWeek} 颗`};
+ const what={heal:`回复 ${Math.round(battleRecovery.heal*100)}% 气血`,revive:'回满气血并解除重伤'};
  return <>{(['heal','revive'] as const).map(kind=>{const p=battle.potions[kind],full=held[kind]>=limit,poor=balance<p.price;
   const buy=()=>open(`购买${p.name}`,'petPotionBuy',{kind,expectedPrice:p.price},[],v=>({kind:v.kind,expectedPrice:v.expectedPrice}),
    `买 1 颗${p.name}存着，${count(p.price)} 羽币，${what[kind]}。要用时在灵宠的气血条下面点「服${p.name}」。囊中现有 ${count(balance)} 羽币。`);
   return <div key={kind} className="pet-card"><span className={'pet-dot potion-'+kind} aria-hidden="true"/><div><b>{p.name}</b><small>{what[kind]} · {count(p.price)} 羽币 · 持有 {held[kind]} 颗</small></div>
    <button type="button" className="secondary" disabled={busy||full||poor} onClick={buy}>{full?`最多存 ${limit} 颗`:poor?'羽币不够':'买下'}</button></div>})}</>;
+}
+
+/** 灵果 bought with coins (lib/domain/pets.ts petFruitBuy): fed on the stage once the day's free ones are gone. */
+export function FruitCard({data,open,busy}:{data:ClubData;open:CardContext['open'];busy:boolean}){
+ const f=data.treasureShop.pets.fruit,balance=data.treasureShop.balance;if(!f)return null;
+ const room=Math.max(0,f.holdLimit-f.held),most=Math.min(room,Math.floor(balance/f.price)),poor=most<1&&room>0;
+ const buy=()=>open(`购买${f.name}`,'petFruitBuy',{quantity:Math.min(5,most),expectedPrice:f.price},[{key:'quantity',label:`买几个（最多 ${most} 个）`,type:'number',min:1,max:most,step:1}],
+  v=>({quantity:Number(v.quantity),expectedPrice:v.expectedPrice}),
+  `${f.name} ${count(f.price)} 羽币一个，买来存着。每天先喂 ${f.free} 个免费的，喂完以后在灵宠园里接着拖灵果喂它，用的就是买来的：每个一样加亲密度、回 ${Math.round(battleRecovery.fruit*100)}% 气血。最多存 ${f.holdLimit} 个。囊中现有 ${count(balance)} 羽币。`);
+ return <div className="pet-card"><span className="pet-dot fruit" aria-hidden="true"/><div><b>{f.name}</b><small>每天免费 {f.free} 个，喂完接着喂买来的 · {count(f.price)} 羽币一个 · 存着 {f.held} 个</small></div>
+  <button type="button" className="secondary" disabled={busy||room<1||poor} onClick={buy}>{room<1?`最多存 ${f.holdLimit} 个`:poor?'羽币不够':'买灵果'}</button></div>;
 }
 
 /** 桌宠 on or off, and with several pets which one, kept on this device (app/desk-pet.tsx). */
