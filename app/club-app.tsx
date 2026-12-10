@@ -202,6 +202,18 @@ export default function ClubApp(){
  },[period,year,activityScope,readKey]);
  const liveRefreshing=(page==='events'&&tab==='rounds'&&(!data||scopePending(data,activityScope)))||fastLineupRefresh(page,eventId,tab,data);
  useEffect(()=>{if(page==='simulation')return;const poll=createClubRefresh({refresh,available:()=>!document.hidden&&navigator.onLine,schedule:(callback,delay)=>setTimeout(callback,delay),cancel:timer=>clearTimeout(timer as ReturnType<typeof setTimeout>)},{base:liveRefreshing?3000:15000,maximum:liveRefreshing?3000:(page==='home'||activityScope?15000:60000),version:clubRefreshVersion});const wake=()=>poll.wake(),wakeSoon=()=>poll.wakeSoon(),immediate=['offline','yulin:push-changed'],spread=['online','focus','pageshow'];document.addEventListener('visibilitychange',wakeSoon);for(const name of immediate)window.addEventListener(name,wake);for(const name of spread)window.addEventListener(name,wakeSoon);return()=>{poll.stop();document.removeEventListener('visibilitychange',wakeSoon);for(const name of immediate)window.removeEventListener(name,wake);for(const name of spread)window.removeEventListener(name,wakeSoon)}},[refresh,liveRefreshing,page,activityScope]);
+ // The screens a member opens next (活动详情、排名、道友、表单、记分) are separate downloads. Fetch them once the phone is idle,
+ // so the first tap shows the screen at once instead of 「正在加载…」. Skipped on data saver or 2G; a failed fetch is ignored and
+ // the screen still loads on demand.
+ const signedIn=!!data?.me;
+ useEffect(()=>{
+  if(!signedIn)return;
+  const connection=(navigator as Navigator&{connection?:{saveData?:boolean;effectiveType?:string}}).connection;
+  if(connection?.saveData||/2g/.test(connection?.effectiveType??''))return;
+  const warm=()=>{for(const load of [()=>import('./event-view'),()=>import('./ranking-view'),()=>import('./social-hub'),()=>import('./forms-dialog'),()=>import('./score-dialog')])load().catch(()=>{})};
+  if(typeof requestIdleCallback==='function'){const handle=requestIdleCallback(warm,{timeout:5000});return()=>cancelIdleCallback(handle)}
+  const timer=setTimeout(warm,2500);return()=>clearTimeout(timer);
+ },[signedIn]);
  useEffect(()=>{
   const invalidate=()=>{
    if(sessionInvalidated.current)return;sessionInvalidated.current=true;readValidator.current=null;heldParts.current=null;refreshSequence.current++;dataSnapshot.current=null;
