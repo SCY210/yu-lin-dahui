@@ -63,15 +63,18 @@ export const lean:Record<PetKind,{atk:number;def:number;spd:number;hp:number}>={
  dragon:{atk:0.838,def:1,spd:0.97,hp:1},
  phoenix:{atk:1.052,def:0.97,spd:1.03,hp:0.97},
  qilin:{atk:1.18,def:1.1,spd:0.92,hp:1.03},
+ tiger:{atk:1.08,def:0.95,spd:1.08,hp:0.97},
+ turtle:{atk:0.9,def:1.2,spd:0.85,hp:1.1},
+ kun:{atk:1,def:1,spd:1.05,hp:1},
  axolotl:{atk:0.924,def:1.03,spd:0.95,hp:1.05},
  duck:{atk:1.016,def:0.95,spd:1.1,hp:0.97},
 };
 /** Each pet's attack at each stage (baby, adult, ascend), found by scripts/pet-battle-tune.ts. */
-export const power:Record<PetKind,[number,number,number]>={qing:[0.932,0.981,1.054],fire:[0.978,0.936,1.006],water:[1.051,1.001,0.918],dragon:[1.024,1.011,0.961],phoenix:[0.903,1.049,0.976],qilin:[1.009,0.935,1.028],axolotl:[1.053,0.97,0.943],duck:[0.972,0.984,1.028]};
+export const power:Record<PetKind,[number,number,number]>={qing:[0.885,0.954,1.002],fire:[0.883,0.893,0.932],water:[1.042,1.023,0.893],dragon:[1.026,1.032,0.953],phoenix:[0.847,1.012,0.907],qilin:[0.967,0.941,0.983],tiger:[0.819,0.859,0.903],turtle:[0.947,0.761,0.802],kun:[0.745,0.736,0.799],axolotl:[1.028,0.979,0.916],duck:[0.964,1.004,1.017]};
 export const hpLean=(kind:PetKind)=>lean[kind]?.hp??1;
 export const petMaxHp=(kind:PetKind,stage:FightStage,level:number)=>Math.round(maxHp(stage,level)*hpLean(kind));
 
-export type SkillId='basic'|'gust'|'spin'|'tailwind'|'spark'|'foxfire'|'kindle'|'veil'|'surge'|'nourish'|'claw'|'flash'|'roar'|'thunder'|'plume'|'cry'|'rebirth'|'butt'|'jade'|'quake'|'bliss'|'pat'|'bubble'|'regen'|'tide'|'peck'|'lurk'|'ambush'|'feint';
+export type SkillId='basic'|'gust'|'spin'|'tailwind'|'spark'|'foxfire'|'kindle'|'veil'|'surge'|'nourish'|'claw'|'flash'|'roar'|'thunder'|'plume'|'cry'|'rebirth'|'butt'|'jade'|'quake'|'bliss'|'pat'|'bubble'|'regen'|'tide'|'peck'|'lurk'|'ambush'|'feint'|'swipe'|'rend'|'howl'|'storm'|'slam'|'shell'|'coil'|'mountain'|'flap'|'soar'|'swallow'|'nine';
 export type Skill={id:SkillId;name:string;effect:string;cd:number};
 const sk=(id:SkillId,name:string,effect:string,cd=3):Skill=>({id,name,effect,cd});
 /** The four moves of each pet: the first two as a baby, the third once grown, the last once ascended. */
@@ -82,6 +85,9 @@ export const petSkills:Record<PetKind,[Skill,Skill,Skill,Skill]>={
  dragon:[sk('claw','龙爪','普通攻击',0),sk('flash','电光','伤害 ×1.1，20% 麻痹对方一回合'),sk('roar','雷鸣','伤害 ×1.7'),sk('thunder','雷霆','伤害 ×1.7，无视防御',4)],
  phoenix:[sk('basic','啄击','普通攻击',0),sk('plume','焰羽','伤害 ×1.4'),sk('cry','凤鸣','伤害 ×0.6，对方攻击 −20% 三回合'),sk('rebirth','涅槃','本场第一次倒下时以 30% 气血复活（自动）',99)],
  qilin:[sk('butt','顶撞','普通攻击',0),sk('jade','玉甲','防御 +40% 三回合'),sk('quake','地鸣','伤害 ×1.5'),sk('bliss','祥瑞','两回合受伤减半，回复 15% 气血',4)],
+ tiger:[sk('swipe','虎扑','普通攻击',0),sk('rend','裂空爪','伤害 ×1.2，会心几率翻倍'),sk('howl','虎啸','伤害 ×1.3，30% 麻痹对方一回合'),sk('storm','雷霆虎魄','连击 3 次，每次 ×0.6',4)],
+ turtle:[sk('slam','甲撞','普通攻击',0),sk('shell','玄甲','先出手，两回合受伤减半'),sk('coil','玄蛇缠','伤害 ×1.1，中毒 3 回合'),sk('mountain','镇岳','伤害 ×1.5，防御 +40% 三回合',4)],
+ kun:[sk('flap','振翅','普通攻击',0),sk('soar','扶摇','伤害 ×0.6，躲开对方下一次攻击'),sk('swallow','鲸吞','伤害 ×1.3，回复造成伤害一半的气血'),sk('nine','九万里','先出手，伤害 ×1.7',4)],
  axolotl:[sk('pat','拍打','普通攻击',0),sk('bubble','泡泡','伤害 ×0.8，对方变慢三回合'),sk('regen','再生','回复 25% 气血'),sk('tide','樱潮','伤害 ×1.8',4)],
  duck:[sk('peck','啄啄','普通攻击',0),sk('lurk','潜伏','先出手，躲开对方下一次攻击'),sk('ambush','偷袭','对方还没出手时伤害 ×1.8'),sk('feint','声东击西','伤害 ×0.8，让对方下一招落空',4)],
 };
@@ -101,16 +107,18 @@ export function seededRandom(seed:number){
  return ()=>{a=(a+0x6d2b79f5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296};
 }
 
-type Side={f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;guard:number;weak:number;armor:number;slow:number;
+type Side={f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
  dodge:boolean;foiled:boolean;charged:boolean;stunned:boolean;reborn:boolean;lastHit:boolean;acted:boolean};
 function side(f:Fighter):Side{
  const base=stageStats[f.stage],l=lean[f.kind],lv=1+Math.min(0.2,Math.max(0,f.level-1)*0.02);
  return {f,atk:base.atk*l.atk*power[f.kind][stageRank[f.stage]]*lv,def:base.def*l.def*lv,spd:base.spd*l.spd,hp:Math.max(0,Math.min(f.max,Math.round(f.hp))),cd:{},burn:0,guard:0,weak:0,armor:0,slow:0,
   dodge:false,foiled:false,charged:false,stunned:false,reborn:false,lastHit:false,acted:false};
 }
-const damaging:Partial<Record<SkillId,number>>={basic:1,claw:1,butt:1,pat:1,peck:1,gust:1.2,spin:0.7,tailwind:1,spark:0.9,foxfire:1.6,kindle:1,surge:1.5,flash:1.1,roar:1.7,thunder:1.7,plume:1.4,cry:0.6,quake:1.5,bubble:0.8,tide:1.8,ambush:1.8,feint:0.8};
+const damaging:Partial<Record<SkillId,number>>={basic:1,claw:1,butt:1,pat:1,peck:1,gust:1.2,spin:0.7,tailwind:1,spark:0.9,foxfire:1.6,kindle:1,surge:1.5,flash:1.1,roar:1.7,thunder:1.7,plume:1.4,cry:0.6,quake:1.5,bubble:0.8,tide:1.8,ambush:1.8,feint:0.8,swipe:1,slam:1,flap:1,rend:1.2,howl:1.3,storm:0.6,coil:1.1,mountain:1.5,soar:0.6,swallow:1.3,nine:1.7};
+/** Moves that hit more than once, and how often. */
+const hitsOf:Partial<Record<SkillId,number>>={spin:2,storm:3};
 const heals:Partial<Record<SkillId,number>>={nourish:0.3,regen:0.25,bliss:0.15};
-const first=new Set<SkillId>(['gust','veil','lurk']);
+const first=new Set<SkillId>(['gust','veil','lurk','shell','nine']);
 
 /** The move a pet picks this round: healing when it is low, its hardest hit when the other is nearly down, a guard
  * when it is hurt, otherwise any ready move, the special ones a little more often. */
@@ -119,8 +127,8 @@ function choose(me:Side,foe:Side,rand:()=>number):Skill{
  const share=me.hp/me.f.max,foeShare=foe.hp/foe.f.max;
  const heal=ready.find(s=>heals[s.id]!==undefined);
  if(heal&&share<0.45)return heal;
- if(foeShare<0.25){const hit=[...ready].filter(s=>damaging[s.id]!==undefined).sort((a,b)=>(damaging[b.id]!*(b.id==='spin'?2:1))-(damaging[a.id]!*(a.id==='spin'?2:1)))[0];if(hit)return hit}
- const weights=ready.map((s):number=>heals[s.id]!==undefined?(share<0.8?1.5:0):['veil','lurk','jade'].includes(s.id)?(share<0.7?2:0.7):s.cd?2.2:1);
+ if(foeShare<0.25){const hit=[...ready].filter(s=>damaging[s.id]!==undefined).sort((a,b)=>damaging[b.id]!*(hitsOf[b.id]??1)-damaging[a.id]!*(hitsOf[a.id]??1))[0];if(hit)return hit}
+ const weights=ready.map((s):number=>heals[s.id]!==undefined?(share<0.8?1.5:0):['veil','lurk','jade','shell'].includes(s.id)?(share<0.7?2:0.7):s.cd?2.2:1);
  const sum=weights.reduce((a,b)=>a+b,0);let r=rand()*sum;
  for(let i=0;i<ready.length;i++){r-=weights[i];if(r<0)return ready[i]}
  return ready[0];
@@ -132,14 +140,14 @@ export function fight(a:Fighter,b:Fighter,seed:number):BattleResult{
  const rand=seededRandom(seed),s:[Side,Side]=[side(a),side(b)],steps:BattleStep[]=[];
  const hp=():[number,number]=>[s[0].hp,s[1].hp];
  let round=0;
- const hit=(me:Side,foe:Side,mult:number,opts:{ignoreDef?:boolean;noWeak?:boolean}={})=>{
+ const hit=(me:Side,foe:Side,mult:number,opts:{ignoreDef?:boolean;noWeak?:boolean;crit?:number}={})=>{
   if(foe.dodge){foe.dodge=false;return {damage:0,miss:true}}
   if(rand()<0.07)return {damage:0,miss:true};
   let el=elementFactor(me.f.kind,foe.f.kind);if(opts.noWeak&&el<1)el=1;
   const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?2:1),def=opts.ignoreDef?0:foe.def*(foe.armor?1.4:1);me.charged=false;
   // defence takes a share off rather than a fixed amount, so a small edge in numbers stays a small edge
   let dmg=atk*mult*(0.7+rand()*0.6)*el*10/(10+def*0.5);
-  const crit=rand()<0.18;if(crit)dmg*=1.5;
+  const crit=rand()<(opts.crit??0.18);if(crit)dmg*=1.5;
   if(foe.guard)dmg*=0.5;
   const damage=Math.max(1,Math.round(dmg));foe.hp=Math.max(0,foe.hp-damage);
   return {damage,...(crit?{crit}:{}),...(el>1?{strong:true}:{}),...(el<1?{weak:true}:{})};
@@ -157,12 +165,18 @@ export function fight(a:Fighter,b:Fighter,seed:number):BattleResult{
   if(move.cd)me.cd[move.id]=move.cd;
   const hits:NonNullable<BattleStep['hits']>=[];
   const mult=damaging[move.id];
-  if(move.id==='spin'){hits.push(hit(me,foe,mult!));if(foe.hp>0)hits.push(hit(me,foe,mult!))}
+  if(hitsOf[move.id]){for(let k=0;k<hitsOf[move.id]!;k++)if(!k||foe.hp>0)hits.push(hit(me,foe,mult!))}
+  else if(move.id==='rend')hits.push(hit(me,foe,mult!,{crit:0.36}));
   else if(move.id==='ambush')hits.push(hit(me,foe,foe.acted?1:mult!));
   else if(move.id==='surge')hits.push(hit(me,foe,mult!,{noWeak:true}));
   else if(move.id==='thunder')hits.push(hit(me,foe,mult!,{ignoreDef:true}));
   else if(mult!==undefined)hits.push(hit(me,foe,mult));
-  if(move.id==='spark'&&hits[0]&&!hits[0].miss){foe.burn=3;step.note='灼烧'}
+  if(move.id==='spark'&&hits[0]&&!hits[0].miss){foe.burn=3;foe.burnBy='spark';step.note='灼烧'}
+  if(move.id==='coil'&&hits[0]&&!hits[0].miss){foe.burn=3;foe.burnBy='coil';step.note='中毒'}
+  if(move.id==='howl'&&hits[0]&&!hits[0].miss&&rand()<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
+  if(move.id==='shell'){me.guard=Math.max(me.guard,2);step.note='玄甲护体'}
+  if(move.id==='mountain'){me.armor=3;step.note='防御上升'}
+  if(move.id==='soar'){me.dodge=true;step.note='扶摇而上'}
   if(move.id==='flash'&&hits[0]&&!hits[0].miss&&rand()<0.2&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
   if(move.id==='cry'){foe.weak=3;step.note='对方攻击下降'}
   if(move.id==='bubble'){foe.slow=3;step.note='对方变慢'}
@@ -174,6 +188,7 @@ export function fight(a:Fighter,b:Fighter,seed:number):BattleResult{
   if(move.id==='feint'&&hits[0]&&!hits[0].miss){foe.foiled=true;step.note='声东击西'}
   const share=heals[move.id];
   if(share!==undefined){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(me.f.max*share));step.heal=me.hp-before}
+  if(move.id==='swallow'){const dealt=hits.reduce((n,h)=>n+h.damage,0),before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(dealt/2));if(me.hp>before)step.heal=me.hp-before}
   if(hits.length)step.hits=hits;
   me.lastHit=hits.length>0&&hits.every(h=>!h.miss);
   step.hp=hp();fall(1-i as 0|1,step);step.hp=hp();steps.push(step);
@@ -191,7 +206,7 @@ export function fight(a:Fighter,b:Fighter,seed:number):BattleResult{
   for(const i of order){if(over())break;act(i,moves[i])}
   for(const i of [0,1] as const){
    const me=s[i];
-   if(me.burn&&me.hp>0&&!over()){const burn=Math.max(1,Math.round(me.f.max*0.05));me.hp=Math.max(0,me.hp-burn);me.burn--;const step:BattleStep={round,by:(1-i) as 0|1,move:'spark',name:'灼烧',burn,hp:hp()};fall(i,step);step.hp=hp();steps.push(step)}
+   if(me.burn&&me.hp>0&&!over()){const burn=Math.max(1,Math.round(me.f.max*0.05));me.hp=Math.max(0,me.hp-burn);me.burn--;const poison=me.burnBy==='coil',step:BattleStep={round,by:(1-i) as 0|1,move:poison?'coil':'spark',name:poison?'中毒':'灼烧',burn,hp:hp()};fall(i,step);step.hp=hp();steps.push(step)}
    for(const k of Object.keys(me.cd) as SkillId[])if(me.cd[k])me.cd[k]!--;
    if(me.guard)me.guard--;if(me.weak)me.weak--;if(me.armor)me.armor--;if(me.slow)me.slow--;
   }

@@ -243,7 +243,7 @@ function BattleReplay({log,onClose,onRope}:{log:Log;onClose:()=>void;onRope?:()=
 }
 function caption(s:BattleStep,names:string[]){
  const who=names[s.by],foe=names[1-s.by];
- if(s.burn)return `${foe}被灼烧，掉了 ${s.burn} 点气血${s.down?'，倒下了':''}。`;
+ if(s.burn)return `${foe}${s.name==='中毒'?'中了蛇毒':'被灼烧'}，掉了 ${s.burn} 点气血${s.down?'，倒下了':''}。`;
  if(s.stunned||s.foiled)return `第 ${s.round} 回合：${who}${s.note}。`;
  let text=`第 ${s.round} 回合：${who}使出「${s.name}」`;
  if(s.hits?.length)text+='，'+s.hits.map(h=>h.miss?'被躲开了':`造成 ${h.damage} 点伤害${h.crit?'（会心！）':''}${h.strong?'（克制）':''}`).join('，再');

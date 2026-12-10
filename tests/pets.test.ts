@@ -115,7 +115,7 @@ test('pet actions go through the command entry for members, and other members on
  const own=projectClubState(structuredClone(s),b,'2026-10',2026,t0);
  assert.equal(own.treasureShop.pets.items[0].affinity,2);
  const seenByOwner=projectClubState(structuredClone(s),acct(s,'A'),'2026-10',2026,t0).players.find(x=>x.id==='B') as Record<string,unknown>;
- assert.deepEqual(seenByOwner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','axolotl','duck'],'the owner may give any pet');
+ assert.deepEqual(seenByOwner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','duck'],'the owner may give any pet');
  assert.equal(petDay(Date.parse('2026-10-01T22:30:00Z')),'2026-10-02','days follow Madrid time');
 });
 
@@ -132,7 +132,7 @@ test('a gift egg replaces the free egg, and the owner can take back a gift egg b
  // Taking back the egg in the nest moves the next unhatched egg in.
  await apply(s,owner,'petGiftRevoke',{playerId:'C',kind:'axolotl'},t0+2);
  assert.deepEqual(h.items.map(x=>x.kind),['duck']);assert.equal(h.nest,duck.id);assert.equal(duck.nestAt,t0+2);
- assert.deepEqual(seen().giftablePets,['qing','fire','water','dragon','phoenix','qilin','axolotl'],'a gift-only pet once each; the others again and again');
+ assert.deepEqual(seen().giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl'],'a gift-only pet once each; the others again and again');
  assert.ok(s.audits.some(x=>x.action==='petGiftRevoke'));
  // any pet may be given, a common or rare one more than once; a gift-only one once
  await apply(s,owner,'petGift',{playerId:'B',kind:'dragon'},t0+2);await apply(s,owner,'petGift',{playerId:'B',kind:'dragon'},t0+2);
@@ -151,14 +151,14 @@ test('a gift egg replaces the free egg, and the owner can take back a gift egg b
 test('宝阁灵蛋: 300 coins for a random egg by the posted odds, duplicates allowed, one charge per request, and a full ring refuses',()=>{
  const s=fixture(),b=acct(s,'B');treasureGrant(s,acct(s,'A'),{playerId:'B',amount:2000,reason:'测试',requestId:crypto.randomUUID()},t0);
  assert.ok(Math.abs(petEggOdds.reduce((n,o)=>n+o.chance,0)-1)<1e-9);
- assert.deepEqual(petEggOdds.filter(o=>['dragon','phoenix','qilin'].includes(o.kind)).map(o=>Math.round(o.chance*1000)),[67,67,67]);
+ assert.deepEqual(petEggOdds.filter(o=>['dragon','phoenix','qilin','tiger','turtle','kun'].includes(o.kind)).map(o=>Math.round(o.chance*1000)),[33,33,33,33,33,33]);
  const requestId=crypto.randomUUID(),first=petEggBuy(s,b,{expectedPrice:300,requestId},t0,()=>0);
  assert.equal(first.kind,'qing');assert.equal(first.source,'shop');assert.equal(first.price,300);
  assert.equal(s.players[1].pets?.nest,first.id,'an empty nest takes the bought egg');
  assert.equal(petEggBuy(s,b,{expectedPrice:300,requestId},t0+1),first,'a resent request returns the same egg');
  assert.equal(treasureBalance(s,'B'),1700);
  assert.equal(petEggBuy(s,b,{expectedPrice:300,requestId:crypto.randomUUID()},t0,()=>0.01).kind,'qing','the same kind can come again');
- assert.equal(petEggBuy(s,b,{expectedPrice:300,requestId:crypto.randomUUID()},t0,()=>0.999).kind,'qilin');
+ assert.equal(petEggBuy(s,b,{expectedPrice:300,requestId:crypto.randomUUID()},t0,()=>0.999).kind,'kun');
  assert.throws(()=>petEggBuy(s,b,{expectedPrice:250,requestId:crypto.randomUUID()},t0),/价格已更新/);
  assert.equal(view(s,'B',t0).eggPrice,300);assert.equal(view(s,'B',t0).holdLimit,20);
  const h=s.players[1].pets!;while(h.items.length<20)h.items.push({...h.items[0],id:'x'+h.items.length});

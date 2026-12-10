@@ -9,7 +9,7 @@ import {seasonGamePointsFactor} from './game-points';
 import {appendTreasureLedger,automaticRewardPool,sumCoinAmounts} from './treasure-ledger';
 import {eventRankingEnabled} from './event-ranking';
 import {bountyOutcome} from './bounties';
-import {battleMarks,carriedAt,madridWeek,markOf,petCarriers,petCompanionCoins,petTailwindPerEvent,petWeeklyLimit,talentAt} from './pet-buffs';
+import {battleMarks,carriedAt,madridWeek,markOf,petCarriers,petCompanionCoins,petTailwindPerEvent,petTigerMargin,petTurtleGames,petWeeklyLimit,talentAt} from './pet-buffs';
 import {battleSpirit} from './pet-battle-rules';
 import type {RatedGame} from './realm-rating';
 import {fail,type Event,type State,type TreasureRewardClaim} from './types';
@@ -120,6 +120,9 @@ function petCoinClaims(s:State,now:number,events:Map<string,Event>,members:Set<s
   else if(talent.kind==='dragon'){if(room>0&&games.filter(g=>g.won).length>=3){times=1;amount=talent.value}}
   else if(talent.kind==='phoenix'){let losses=0;for(const g of games){if(g.won){if(losses>=2&&times<room)times++;losses=0}else losses++}amount=times*talent.value}
   else if(talent.kind==='qilin'){for(const b of e.bounties??[])if(times<room&&b.playerId===playerId&&b.coins>0&&bountyOutcome(s,e,b,now,id=>rated.byPlayer.get(id)??[])==='completed'){times++;amount+=Math.ceil(b.coins*talent.value/100)}}
+  else if(talent.kind==='tiger'){for(const g of games)if(g.won&&g.margin>=petTigerMargin.points&&times<petTigerMargin.perEvent)times++;amount=times*talent.value}
+  else if(talent.kind==='turtle'){if(room>0&&games.length>=petTurtleGames){times=1;amount=talent.value}}
+  else if(talent.kind==='kun'){if(room>0&&games.some((g,i)=>i>0&&i+1<games.length&&!games[i-1].won&&g.won&&games[i+1].won)){times=1;amount=talent.value}}
   if(add('pet_talent',amount)&&limit!==undefined)weekly.set(limitKey,(weekly.get(limitKey)??0)+times);
  }
  return claims;

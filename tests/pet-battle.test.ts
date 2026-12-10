@@ -48,6 +48,22 @@ test('a fight is the same every time from the same seed, and ends with a winner 
  assert.ok(Object.values(petSkills).every(list=>list.length===4));
 });
 
+test('雷纹白虎、镇岳玄武、北冥鲲鹏: 雷霆虎魄 hits three times, 玄蛇缠 poisons, 鲸吞 heals by half what it dealt, 玄甲 and 九万里 go first',()=>{
+ const side=(kind:PetKind)=>{const max=petMaxHp(kind,'ascend',5);return {kind,stage:'ascend' as const,level:5,hp:max,max}};
+ const steps=[] as ReturnType<typeof fight>['steps'],sides:[PetKind,PetKind][]=[['tiger','turtle'],['turtle','kun'],['kun','tiger']];
+ for(const [a,b] of sides)for(let seed=1;seed<=60;seed++){const r=fight(side(a),side(b),seed);steps.push(...r.steps.map(x=>({...x,name:x.name+'|'+(x.by?b:a)})))}
+ const by=(id:string)=>steps.filter(x=>x.move===id);
+ assert.ok(by('storm').some(x=>x.hits?.length===3),'three hits while the other still stands');
+ assert.ok(by('storm').every(x=>!x.hits||x.hits.length<=3));
+ const poison=steps.filter(x=>x.move==='coil'&&x.burn);
+ assert.ok(poison.length>0&&poison.every(x=>x.name.startsWith('中毒|')),'poison ticks are named 中毒, not 灼烧');
+ const swallow=by('swallow').filter(x=>x.heal);
+ assert.ok(swallow.length>0&&swallow.every(x=>x.heal!<=Math.round(x.hits!.reduce((n,h)=>n+h.damage,0)/2)),'鲸吞 heals at most half what it dealt');
+ assert.deepEqual(petSkills.tiger.map(x=>x.name),['虎扑','裂空爪','虎啸','雷霆虎魄']);
+ assert.deepEqual(skillsAt('turtle','baby').map(x=>x.id),['slam','shell']);
+ assert.deepEqual(skillsAt('kun','ascend').map(x=>x.id),['flap','soar','swallow','nine']);
+});
+
 test('气血 comes back 4% an hour and 1% a game it was carried for, never past the most it can have',()=>{
  assert.equal(hpNow(undefined,100,t0,0),100);
  assert.equal(hpNow({hp:0,at:t0},100,t0+10*hour,0),40);
