@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import {activityNoticeVersion} from '../activity-notice';
 import {canManageEvent} from './permissions';
+import {findById} from './shared-rows';
 import {fail,type Account,type Registration,type State} from './types';
 
 /** The browser confirms the displayed version; identity and time are server-owned. */
@@ -18,7 +19,7 @@ export function recordActivityAcknowledgement(r:Registration,a:Account,now:numbe
 
 /** Other members cannot inspect an individual's acknowledgement history. */
 export function visibleActivityAcknowledgements(s:State,a:Account,r:Registration){
- const event=s.events.find(e=>e.id===r.eventId);
+ const event=findById(s.events,r.eventId);
  const records=event&&canManageEvent(a,event)?r.noticeAcknowledgements:r.noticeAcknowledgements?.filter(record=>record.playerId===a.playerId||record.actorId===a.id);
- return records?.map(({actorId,...record})=>{const account=s.accounts.find(account=>account.id===actorId),actorName=s.players.find(player=>player.id===account?.playerId)?.name??'操作球友';return {...record,actorId:'',actorName,actorIsMe:actorId===a.id}});
+ return records?.map(({actorId,...record})=>{const account=findById(s.accounts,actorId),actorName=findById(s.players,account?.playerId)?.name??'操作球友';return {...record,actorId:'',actorName,actorIsMe:actorId===a.id}});
 }

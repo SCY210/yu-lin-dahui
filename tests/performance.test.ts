@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {month,type State} from '../lib/domain/types';
 import {projectClubState} from '../lib/club-view';
-import {clearSharedClubValues,refreshStrength,sharedClubValue,sharedRealmLedger,sharedViewValidUntil} from '../lib/club-view-shared';
+import {clearSharedClubValues,refreshStrength,shareState,sharedClubValue,sharedRealmLedger,sharedStateUntil,sharedViewValidUntil} from '../lib/club-view-shared';
 import {mergeStrengthRating} from '../lib/domain/ranking';
 import {realmLedger} from '../lib/domain/realm-rating';
 import {activateAutomaticCoins,reconcileAutomaticCoins} from '../lib/domain/automatic-coins';
@@ -103,6 +103,19 @@ test('a club-sized view stays far below the old cost, and shared viewers are che
  assert.ok(plain<35*copy,`per-request projection took ${copies(plain)} (budget 35)`);
  assert.ok(shared<8*copy,`shared projection took ${copies(shared)} per viewer (budget 8)`);
  assert.ok(shared<plain,`sharing must be cheaper (${copies(shared)} vs ${copies(plain)})`);
+});
+
+test('viewers of a shared maintained state skip the copy and the viewer-independent work',()=>{
+ const {s,now}=club(30),period=periodAt(now),year=Number(period.slice(0,4)),viewers=s.accounts.slice(0,10);
+ clearSharedClubValues();
+ // As the read route holds a revision (lib/club-maintenance.ts): one frozen state, its first viewer derives the rest.
+ const state=shareState(structuredClone(s),now,sharedStateUntil(s,now));
+ projectClubState(state,viewers[0],period,year,now,{revision:s.revision,consumeState:true});
+ let i=0,j=0;const [copy,owned,frozen]=fastest(9,()=>{structuredClone(s)},()=>{projectClubState(s,viewers[++i%10],period,year,now,{revision:s.revision})},()=>{projectClubState(state,viewers[++j%10],period,year,now,{revision:s.revision,consumeState:true})});
+ clearSharedClubValues();
+ // Measured 0.7 state copies per viewer, against 2.4 when every request copied and prepared its own state.
+ assert.ok(frozen<2*copy,`a viewer of the shared state took ${(frozen/copy).toFixed(1)} state copies (budget 2)`);
+ assert.ok(frozen<owned,`sharing the state must be cheaper (${(frozen/copy).toFixed(1)} vs ${(owned/copy).toFixed(1)} copies)`);
 });
 
 test('maintenance of an unchanged revision is cheap once shared',()=>{

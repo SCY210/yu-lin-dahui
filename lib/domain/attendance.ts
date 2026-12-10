@@ -1,5 +1,6 @@
 import type {Attendance,Event,State} from './types';
 import {registrationSpans} from './booking-signups';
+import {rowsWhere} from './shared-rows';
 
 export function usesAutomaticAttendance(e:Event){return e.attendanceMode==='automatic'}
 
@@ -13,12 +14,12 @@ export function enableDefaultAttendance(s:State,now:number){
 // Planned intervals are shared by grouping, voting and billing. Consumers which
 // report elapsed participation must clip these intervals to their own clock.
 export function attendanceForEvent(s:State,e:Event):Attendance[]{
- if(!usesAutomaticAttendance(e))return s.attendance.filter(a=>a.eventId===e.id);
- const regs=s.registrations.filter(r=>r.eventId===e.id);
+ if(!usesAutomaticAttendance(e))return rowsWhere(s.attendance,'eventId',e.id);
+ const regs=rowsWhere(s.registrations,'eventId',e.id);
  const spans:Attendance[]=e.status==='cancelled'?[]:regs.flatMap(r=>registrationSpans(s,e,r));
  // Cancellation archives preserve participation already incurred. Old manual
  // records remain stored, but do not override the new default for formal members.
- spans.push(...s.attendance.filter(a=>a.eventId===e.id&&a.end!==null&&(a.source==='automatic'||regs.some(r=>r.playerId===a.playerId&&r.status==='cancelled'))));
+ spans.push(...rowsWhere(s.attendance,'eventId',e.id).filter(a=>a.end!==null&&(a.source==='automatic'||regs.some(r=>r.playerId===a.playerId&&r.status==='cancelled'))));
  const result:Attendance[]=[];
  for(const playerId of [...new Set(spans.map(a=>a.playerId))]){
   const rows=spans.filter(a=>a.playerId===playerId).map(a=>({...a,start:Math.max(e.start,a.start),end:Math.min(e.end,a.end??e.end)})).filter(a=>a.end>a.start).sort((a,b)=>a.start-b.start||a.end-b.end);

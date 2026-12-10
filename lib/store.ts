@@ -40,6 +40,20 @@ export async function load(): Promise<State> { return (await loadWithRestore()).
  * sometimes need an untouched "previous" snapshot (maintenance, before saving) avoid cloning on every request. */
 export async function loadWithRestore(options:{incremental?:boolean}={}): Promise<{ state: State; restore: () => State }> {
     if(options.incremental){
+        const {restore}=await readClubSnapshot();
+        return {state:restore(),restore};
+    }
+    const result = await raw().batch<Record<string, unknown>>([
+        raw().prepare('SELECT COALESCE(MAX(revision),0) AS revision FROM commits'),
+        raw().prepare('SELECT payload FROM settings WHERE id = ?').bind('club'),
+        ...names.map(table => raw().prepare(`SELECT id,payload FROM ${table}`)),
+    ]);
+    const restore = () => stateFromRows(result);
+    return { state: restore(), restore };
+}
+/** The incremental snapshot's revision, known before any row is decoded, plus `restore`, which decodes an independent
+ * state from it. Readers that already hold a maintained state of this revision skip decoding (lib/club-maintenance.ts). */
+export async function readClubSnapshot(): Promise<{ revision: number; restore: () => State }> {
         const db=raw();let reader=incrementalStores.get(db);
         if(!reader){reader=createIncrementalStore(db,names);incrementalStores.set(db,reader)}
         const snapshot=await reader.read();
@@ -58,15 +72,7 @@ export async function loadWithRestore(options:{incremental?:boolean}={}): Promis
             const policy=profileRestrictionsFromConfig(env.PROFILE_GENDER_ONLY_PLAYER_IDS);if(policy)state.profileRestrictions=policy;
             return state;
         };
-        return {state:restore(),restore};
-    }
-    const result = await raw().batch<Record<string, unknown>>([
-        raw().prepare('SELECT COALESCE(MAX(revision),0) AS revision FROM commits'),
-        raw().prepare('SELECT payload FROM settings WHERE id = ?').bind('club'),
-        ...names.map(table => raw().prepare(`SELECT id,payload FROM ${table}`)),
-    ]);
-    const restore = () => stateFromRows(result);
-    return { state: restore(), restore };
+        return {revision:snapshot.revision,restore};
 }
 function stateFromRows(result: D1Result<Record<string, unknown>>[]): State {
     const state = emptyState();

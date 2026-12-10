@@ -34,11 +34,17 @@ export const kFactor=(ratedGames:number)=>ratedGames<realmPolicy.provisionalGame
 /** Change for one player who scored `result` (1 win, 0 loss) against an opponent rating. */
 export function eloChange(own:number,opponent:number,result:0|1,ratedGames:number){return roundDelta(kFactor(ratedGames)*(result-expectedScore(own,opponent)))}
 /** True once `inactivityMonths` calendar months have passed since the last rated game ended. */
+/** Read paths ask for the deadline of every rated game several times (realm replays, clock boundaries); it depends
+ * on the end time alone, so recent answers are remembered. */
+const deadlines=new Map<number,number>();
 export function inactivityDeadline(lastEnd:number){
+ const known=deadlines.get(lastEnd);if(known!==undefined)return known;
  const due=new Date(lastEnd),day=due.getUTCDate();
  due.setUTCDate(1);due.setUTCMonth(due.getUTCMonth()+realmPolicy.inactivityMonths);
  const lastDay=new Date(Date.UTC(due.getUTCFullYear(),due.getUTCMonth()+1,0)).getUTCDate();
- due.setUTCDate(Math.min(day,lastDay));return due.getTime();
+ due.setUTCDate(Math.min(day,lastDay));
+ if(deadlines.size>=20000)deadlines.clear();
+ deadlines.set(lastEnd,due.getTime());return due.getTime();
 }
 export function inactiveAt(lastEnd:number,at:number){return at>=inactivityDeadline(lastEnd)}
 export function rawRealmIndex(score:number){let index=0;for(let i=1;i<realms.length;i++)if(finite(score,realmPolicy.start)>=realms[i].minimum)index=i;return index}

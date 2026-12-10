@@ -50,7 +50,8 @@ export async function GET(req: Request) {
                 return new Response(null, { status: 304, headers: { 'Cache-Control': 'no-store', 'ETag': matched } });
             }
         }
-        const s = await loadClubState({incremental:url.searchParams.get('export')!=='1'&&!url.searchParams.has('noticeExport')});
+        // Ordinary reads may share one maintained, read-only state per revision with this isolate's other requests.
+        const s = await loadClubState({incremental:url.searchParams.get('export')!=='1'&&!url.searchParams.has('noticeExport'),shared:true});
         if (!s.settings.initialized)
             return response({ setup: true, user: { name: user.displayName, email: user.email } });
         const a = s.accounts.find(a => a.id === user.userId);

@@ -9,45 +9,88 @@ import {enableRoleRankedEvents} from './domain/event-ranking';
 import {enableEloRealms} from './domain/realm-rating';
 import {enableSignedRanking} from './domain/signed-ranking';
 import {mergeStrengthRating,strengthAlgorithm} from './domain/ranking';
-import {refreshStrength,sharedRealmLedger} from './club-view-shared';
+import {refreshStrength,shareState,sharedRealmLedger,sharedStateUntil} from './club-view-shared';
 import {fail,month} from './domain/types';
-import {loadWithRestore,save,raw} from './store';
+import {loadWithRestore,readClubSnapshot,save,raw} from './store';
 import type {State} from './domain/types';
 import {enableDefaultAttendance} from './domain/attendance';
 import {ensureClubOwner,clubOwnerId} from './domain/ownership';
 import {runRequestedEventDateRepair,requestedEventDateRepair} from './requested-event-date-repair';
 import {runRequestedThursdaySplit,requestedThursdaySplit} from './requested-thursday-split';
 
-/** Upgrade current activities once; completed historical attendance stays intact. */
-export async function loadClubState(options:{incremental?:boolean}={}){
+/** One maintenance pass over a freshly decoded state: saves what changed. `quiet` is true when nothing had to be saved,
+ * so the state is exactly the stored revision plus the clock-driven 修为 refresh. Returns null when a concurrent writer
+ * won and another attempt may follow. */
+async function maintain(state:State,restore:()=>State,now:number,retry:boolean):Promise<{state:State;quiet:boolean}|null>{
+ let snapshot:State|null=null;const previous=()=>snapshot??=restore();
+ const ownershipChanged=ensureClubOwner(state),attendanceChanged=enableDefaultAttendance(state,now),rankingChanged=enableSignedRanking(state,now),allRankedChanged=enableAllRanked(state,now),rankedEventsChanged=enableRoleRankedEvents(state,now),realmMigration=enableEloRealms(state,now);
+ // While nothing has changed yet, this state is exactly the stored revision, so the clock-driven 修为 refresh and the
+ // coin ledger can be shared between requests of the same revision (lib/club-view-shared.ts).
+ const quiet=!ownershipChanged&&!attendanceChanged&&!rankingChanged&&!allRankedChanged&&!rankedEventsChanged&&!realmMigration;
+ const strengthMerge=quiet&&state.settings.initialized&&state.settings.strengthVersion===strengthAlgorithm?refreshStrength(state,now):mergeStrengthRating(state,now);
+ const pointsStarted=await startDuePointsSessions(state,now,apply);
+ const unplayedDeleted=deleteUnplayedPlanned(state,now);
+ const coinPolicyStarted=activateAutomaticCoins(state,coinRewardStart(env.CF_VERSION_METADATA?.timestamp,now));
+ const coinRewardsChanged=reconcileAutomaticCoins(state,now,quiet&&!strengthMerge&&!pointsStarted&&!unplayedDeleted.length&&!coinPolicyStarted?sharedRealmLedger(state,now):undefined);
+ if(!unplayedDeleted.length&&!coinPolicyStarted&&!coinRewardsChanged&&!pointsStarted&&!ownershipChanged&&!attendanceChanged&&!realmMigration&&!rankingChanged&&!allRankedChanged&&!rankedEventsChanged&&!strengthMerge)return {state,quiet:true};
+ if(unplayedDeleted.length)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:planned-cleanup',action:'deleteUnplayedPlanned',reason:'活动结束，删除未开打也未录分的预排对局',changes:{matchIds:unplayedDeleted}});
+ if(ownershipChanged)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:club-owner',action:'protectClubOwner',reason:'为已验证的网站所有者启用宗主最高权限保护',changes:{accountId:clubOwnerId(state)}});
+ if(attendanceChanged)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:default-attendance',action:'enableDefaultAttendance',reason:'正式报名默认参加，移除签到操作'});
+ if(realmMigration)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:elo-realms',action:'enableEloRealms',reason:'累计成长规则停用，境界改由修为（Elo，每人从1000起）决定；按全部已有比赛记录从头回算，季度与年度榜积分改为修为变化之和',changes:realmMigration});
+ if(strengthMerge)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:strength-merge',action:'mergeStrengthRating',reason:'分组实力统一为修为：自动分组、搭档模式和让分建议改用与显示相同的修为分数（双打和单打都计入）',changes:strengthMerge});
+ if(rankingChanged)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:signed-ranking',action:'enableSignedRanking',reason:'启用胜局加分、负局扣分与负积分；只更新默认规则和本月赛季，境界与实力分不变',changes:{period:month(now),rulesBefore:previous().settings.rules,rulesAfter:state.settings.rules,seasonsBefore:previous().seasons,seasonsAfter:state.seasons}});
+ try{await save(state,'club-maintenance:'+crypto.randomUUID(),previous());return {state,quiet:false}}catch(error){
+  if(retry&&String(error).includes('UNIQUE constraint failed: commits'))return null;
+  throw error;
+ }
+}
+
+/** The read-only club state of the latest revision, shared by every GET of this isolate. It is deep-frozen and served
+ * only inside the clock window in which a fresh maintenance pass would still change nothing (sharedStateUntil). Only
+ * one is held: requests always read the newest revision, and a state already handed out stays with its requests. */
+const sharedStates=new Map<number,{from:number;until:number;state:State}>(),sharedLimit=1;
+const pendingStates=new Map<number,Promise<State|null>>();
+function sharedEntry(revision:number,now:number){const hit=sharedStates.get(revision);return hit&&hit.from<=now&&now<hit.until?hit.state:null}
+/** The maintained state of the latest revision, decoded and maintained once per isolate and revision instead of once
+ * per request. Returns null when this request must take the ordinary path (a write happened or another one won). */
+async function sharedClubState():Promise<State|null>{
+ const {revision,restore}=await readClubSnapshot();
+ const now=Date.now(),hit=sharedEntry(revision,now);
+ if(hit)return hit;
+ // Requests arriving together after a write wait for one pass instead of each decoding and maintaining the club.
+ const running=pendingStates.get(revision);
+ if(running){const state=await running.catch(()=>null);return state&&sharedEntry(revision,Date.now())===state?state:null}
+ const job=(async()=>{
+  const result=await maintain(restore(),restore,now,true);
+  if(!result?.quiet)return result?.state??null;
+  const state=result.state,until=sharedStateUntil(state,now);
+  if(until<=now)return state;
+  shareState(state,now,until);
+  sharedStates.delete(revision);sharedStates.set(revision,{from:now,until,state});
+  while(sharedStates.size>sharedLimit)sharedStates.delete(sharedStates.keys().next().value!);
+  return state;
+ })();
+ pendingStates.set(revision,job);
+ try{return await job}finally{pendingStates.delete(revision)}
+}
+
+/** Upgrade current activities once; completed historical attendance stays intact. `shared` (incremental GET reads
+ * only) may return a deep-frozen state shared with other requests of the same revision: callers must not modify it. */
+export async function loadClubState(options:{incremental?:boolean;shared?:boolean}={}){
  const keys=[requestedEventDateRepair.key,requestedThursdaySplit.key];
  const done=new Set((await raw().prepare('SELECT key FROM commits WHERE key IN (?,?)').bind(...keys).all<{key:string}>()).results.map(row=>row.key));
  // Keep pending jobs ordered; completed jobs share one indexed lookup.
  if(!done.has(requestedEventDateRepair.key))await runRequestedEventDateRepair();
  if(!done.has(requestedThursdaySplit.key))await runRequestedThursdaySplit();
+ if(options.shared&&options.incremental){const state=await sharedClubState();if(state)return state}
  for(let attempt=0;attempt<4;attempt++){
   // The untouched snapshot is only needed when something changes; rebuild it from the fetched rows on demand.
-  const {state,restore}=await loadWithRestore(options),now=Date.now();let snapshot:State|null=null;const previous=()=>snapshot??=restore();
-  const ownershipChanged=ensureClubOwner(state),attendanceChanged=enableDefaultAttendance(state,now),rankingChanged=enableSignedRanking(state,now),allRankedChanged=enableAllRanked(state,now),rankedEventsChanged=enableRoleRankedEvents(state,now),realmMigration=enableEloRealms(state,now);
-  // While nothing has changed yet, this state is exactly the stored revision, so the clock-driven 修为 refresh and the
-  // coin ledger can be shared between requests of the same revision (lib/club-view-shared.ts).
-  const quiet=!ownershipChanged&&!attendanceChanged&&!rankingChanged&&!allRankedChanged&&!rankedEventsChanged&&!realmMigration;
-  const strengthMerge=quiet&&state.settings.initialized&&state.settings.strengthVersion===strengthAlgorithm?refreshStrength(state,now):mergeStrengthRating(state,now);
-  const pointsStarted=await startDuePointsSessions(state,now,apply);
-  const unplayedDeleted=deleteUnplayedPlanned(state,now);
-  const coinPolicyStarted=activateAutomaticCoins(state,coinRewardStart(env.CF_VERSION_METADATA?.timestamp,now));
-  const coinRewardsChanged=reconcileAutomaticCoins(state,now,quiet&&!strengthMerge&&!pointsStarted&&!unplayedDeleted.length&&!coinPolicyStarted?sharedRealmLedger(state,now):undefined);
-  if(!unplayedDeleted.length&&!coinPolicyStarted&&!coinRewardsChanged&&!pointsStarted&&!ownershipChanged&&!attendanceChanged&&!realmMigration&&!rankingChanged&&!allRankedChanged&&!rankedEventsChanged&&!strengthMerge)return state;
-  if(unplayedDeleted.length)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:planned-cleanup',action:'deleteUnplayedPlanned',reason:'活动结束，删除未开打也未录分的预排对局',changes:{matchIds:unplayedDeleted}});
-  if(ownershipChanged)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:club-owner',action:'protectClubOwner',reason:'为已验证的网站所有者启用宗主最高权限保护',changes:{accountId:clubOwnerId(state)}});
-  if(attendanceChanged)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:default-attendance',action:'enableDefaultAttendance',reason:'正式报名默认参加，移除签到操作'});
-  if(realmMigration)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:elo-realms',action:'enableEloRealms',reason:'累计成长规则停用，境界改由修为（Elo，每人从1000起）决定；按全部已有比赛记录从头回算，季度与年度榜积分改为修为变化之和',changes:realmMigration});
-  if(strengthMerge)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:strength-merge',action:'mergeStrengthRating',reason:'分组实力统一为修为：自动分组、搭档模式和让分建议改用与显示相同的修为分数（双打和单打都计入）',changes:strengthMerge});
-  if(rankingChanged)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:signed-ranking',action:'enableSignedRanking',reason:'启用胜局加分、负局扣分与负积分；只更新默认规则和本月赛季，境界与实力分不变',changes:{period:month(now),rulesBefore:previous().settings.rules,rulesAfter:state.settings.rules,seasonsBefore:previous().seasons,seasonsAfter:state.seasons}});
-  try{await save(state,'club-maintenance:'+crypto.randomUUID(),previous());return state}catch(error){
-   if(attempt<3&&String(error).includes('UNIQUE constraint failed: commits'))continue;
-   throw error;
-  }
+  const {state,restore}=await loadWithRestore(options),result=await maintain(state,restore,Date.now(),attempt<3);
+  if(result)return result.state;
  }
  fail('409: 活动数据正在更新，请稍后重试');
 }
+
+/** Test hooks: the revisions held, and forgetting every shared maintained state. */
+export function sharedClubStateRevisions(){return [...sharedStates.keys()]}
+export function clearSharedClubStates(){sharedStates.clear();pendingStates.clear()}

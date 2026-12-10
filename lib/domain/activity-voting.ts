@@ -45,6 +45,9 @@ export function mvpWinners(s:Pick<State,'awardVotes'>,e:Pick<Event,'id'|'start'|
 }
 /** Season points for MVPs, on the activity's singles or doubles board in the month it started. */
 export function mvpPointAdjustments(s:Pick<State,'events'|'awardVotes'>,now:number){
+ // Group the votes once instead of scanning every vote for every activity; each group keeps the stored order.
+ const votes=new Map<string,State['awardVotes']>();
+ for(const v of s.awardVotes){const list=votes.get(v.eventId);if(list)list.push(v);else votes.set(v.eventId,[v])}
  return s.events.filter(canAwardMvpPoints).flatMap(e=>
-  mvpWinners(s,e,now).map(playerId=>({playerId,eventId:e.id,period:month(e.start),format:eventFormat(e) as 'singles'|'doubles',delta:mvpPoints})));
+  mvpWinners({awardVotes:votes.get(e.id)??[]},e,now).map(playerId=>({playerId,eventId:e.id,period:month(e.start),format:eventFormat(e) as 'singles'|'doubles',delta:mvpPoints})));
 }

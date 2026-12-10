@@ -6,6 +6,9 @@ import {inactivityDeadline,realmLedger} from './domain/realm-rating';
 import {replayRating} from './domain/ranking';
 import {nextQuarterStart} from './ranking-quarter';
 import {madridEpoch} from './time-planning';
+import {clubViewValidUntil} from './club-read-cache';
+import {isSharedRows,markSharedRows} from './domain/shared-rows';
+import type {Account} from './domain/types';
 
 /** Most of a club view (修为 ledger, ranking boards, history statistics) is computed from the full history and
  * is the same for every viewer. Within one Worker isolate it is computed once per stored revision and reused by
@@ -64,6 +67,44 @@ export function refreshStrength(state:State,now:number){
  for(const p of state.players){const r=result.players.get(p.id);if(r){p.rating=r.rating;p.ratedGames=r.ratedGames}}
  state.ratingChanges=result.changes.map(change=>({...change}));
  return null;
+}
+
+let strictArrays=false;
+/** Test hook: also freeze the arrays of shared values, so a test fails on any in-place change of a shared list. */
+export function freezeSharedArrays(on:boolean){strictArrays=on}
+/** Freeze a value and every object it holds; its arrays are marked as shared rows (lib/domain/shared-rows.ts) and
+ * frozen only under freezeSharedArrays. A subtree already handled is skipped. Reading each property first also
+ * settles lazily decoded fields (lib/store.ts) before they are frozen. */
+export function deepFreeze<T>(value:T):T{
+ if(value===null||typeof value!=='object'||Object.isFrozen(value))return value;
+ if(Array.isArray(value)){
+  if(isSharedRows(value))return value;
+  markSharedRows(value);for(const item of value)deepFreeze(item);
+  return strictArrays?Object.freeze(value):value;
+ }
+ for(const key of Object.keys(value))deepFreeze((value as Record<string,unknown>)[key]);
+ return Object.freeze(value);
+}
+/** States shared between requests (lib/club-maintenance.ts): the clock window in which they stay exact, and values derived
+ * from them alone. Weakly held, so they go when the state is evicted. */
+const sharedStates=new WeakMap<object,{from:number;until:number;derived:Map<string,unknown>}>();
+/** Until when a maintained state stays exactly what a fresh load and maintenance pass would give, and every view built
+ * from it what a fresh projection would give: the next clock boundary of the history-only results or of any viewer's
+ * conditional read (an administrator's covers every activity). Never later than those windows allow. */
+const everyone:Account={id:'',email:'',role:'admin',playerId:''};
+export function sharedStateUntil(s:State,now:number){return Math.min(sharedViewValidUntil(s,now),clubViewValidUntil(s,everyone,now))}
+/** Mark a maintained state as shared by every request of its revision from `from` until `until`: it is deep-frozen
+ * (deepFreeze), so a caller that tried to change a row would fail loudly instead of leaking into another member's view. */
+export function shareState<T extends object>(state:T,from:number,until:number):T{
+ deepFreeze(state);sharedStates.set(state,{from,until,derived:new Map()});return state;
+}
+/** A value computed from a shared state and the clock alone, once per state while its window lasts; undefined when
+ * `state` is not shared or `now` is outside its window (the caller then computes as usual). The result is deep-frozen. */
+export function sharedStateValue<T>(state:object,key:string,now:number,compute:()=>T):T|undefined{
+ const shared=sharedStates.get(state);
+ if(!shared||now<shared.from||now>=shared.until)return undefined;
+ if(!shared.derived.has(key))shared.derived.set(key,deepFreeze(compute()));
+ return shared.derived.get(key) as T;
 }
 
 /** Test hook: forget every shared result. */
