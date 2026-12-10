@@ -80,11 +80,15 @@ function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props
  const ascend=()=>open('服下化形丹','petAscend',{petId:pet.id},[],v=>({petId:v.petId}),`让「${title(pet)}」服下 1 颗化形丹，化形后是它的最终形态，不能变回。储物戒里有 ${pets.pills} 颗。`);
  const nest=()=>open('放入孵化巢','petNest',{petId:pet.id},[],v=>({petId:v.petId}),`把${title(pet)}放进孵化巢。之后你每打完一局计分小局算 1 局，满 ${petHatchGames} 局破壳。`);
  if(pet.stage==='egg'){
-  const pct=Math.round(pet.hatch/petHatchGames*100);
+  const pct=Math.round(pet.hatch/petHatchGames*100),quicken=pets.quicken;
+  const hurry=()=>quicken&&open(`烧${quicken.name}`,'petQuicken',{petId:pet.id,expectedPrice:quicken.price},[],v=>({petId:v.petId,expectedPrice:v.expectedPrice}),
+   `花 ${count(quicken.price)} 羽币在孵化巢下烧一把${quicken.name}，${title(pet)}不用再等 ${petHatchGames} 局，马上破壳。囊中现有 ${count(balance)} 羽币。`);
   return <div className="pet-panel">
    <div className="pet-hatch"><div><b>孵化进度</b><span>{half(pet.hatch)}/{petHatchGames} 局 · {pct}%</span></div><div className="pet-bar"><i style={{width:pct+'%'}}/></div></div>
    <p className="pet-note">{pet.inNest?`放在孵化巢里，你每打完一局计分小局加 1，满 ${petHatchGames} 局破壳；练习活动不算。`:'还没放进孵化巢。'}每天第一次在上面长按把蛋捂热，算半局{pets.warmedToday?'，今天已经捂过了':''}。</p>
    {!pet.inNest&&<button type="button" className="primary" disabled={busy||nestBusy} onClick={nest}>{nestBusy?'孵化巢里已有蛋':'放入孵化巢'}</button>}
+   {/* 催灵火 (lib/domain/pets.ts petQuicken): the egg in the nest hatches at once; the stage then plays the hatching */}
+   {pet.inNest&&!pet.canHatch&&quicken&&<button type="button" className="secondary" disabled={busy||balance<quicken.price} onClick={hurry}>{balance<quicken.price?`${quicken.name} · 羽币不够`:`烧${quicken.name} · ${count(quicken.price)} 羽币，马上破壳`}</button>}
   </div>;
  }
  const stage=pet.stage as Exclude<PetStage,'egg'>;

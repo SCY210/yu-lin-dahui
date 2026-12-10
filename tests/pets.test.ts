@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {emptyState,type Match,type State} from '../lib/domain/types';
 import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
-import {petAscend,petCare,petCarry,petClaim,petDay,petDrawPool,petEggBuy,petEggOdds,petGift,petGiftRevoke,petGrow,petHatch,petNest,petPillBuy,petRename,petView,petWarm,companionGames,countedGames,hatchProgress} from '../lib/domain/pets';
+import {petAscend,petCare,petCarry,petClaim,petDay,petDrawPool,petEggBuy,petEggOdds,petGift,petGiftRevoke,petGrow,petHatch,petNest,petPillBuy,petQuicken,petRename,petView,petWarm,companionGames,countedGames,hatchProgress} from '../lib/domain/pets';
 import {realmLedger} from '../lib/domain/realm-rating';
 import {projectClubState} from '../lib/club-view';
 import {coinEpoch,coinFixture} from './helpers/automatic-coins-fixture';
@@ -180,4 +180,22 @@ test('the owner takes back any unhatched egg: a bought one is refunded, a free o
  assert.equal(view(s,'B',t0+3).canClaim,false);
  assert.throws(()=>petClaim(s,b,{requestId:crypto.randomUUID()},t0+4),/已经领过/);
  assert.ok(s.audits.filter(x=>x.action==='petGiftRevoke').every(x=>x.reason==='宗主收回灵蛋'));
+});
+
+test('催灵火: 200 coins hatch the egg in the nest at once, charged once per request, never for an egg elsewhere or already done',()=>{
+ const s=fixture(),a=acct(s,'B'),owner=acct(s,'A');
+ treasureGrant(s,owner,{playerId:'B',amount:500,reason:'测试',requestId:crypto.randomUUID()},t0);
+ const egg=petClaim(s,a,{requestId:crypto.randomUUID()},t0,()=>0),other=petGift(s,owner,{playerId:'B',kind:'duck'},t0);
+ assert.equal(view(s,'B',t0).items[0].canHatch,false);
+ assert.throws(()=>petQuicken(s,a,{petId:other.id,expectedPrice:200,requestId:crypto.randomUUID()},t0),/先把蛋放进孵化巢/);
+ assert.throws(()=>petQuicken(s,a,{petId:egg.id,expectedPrice:150,requestId:crypto.randomUUID()},t0),/价格已更新/);
+ const requestId=crypto.randomUUID();
+ petQuicken(s,a,{petId:egg.id,expectedPrice:200,requestId},t0+1);petQuicken(s,a,{petId:egg.id,expectedPrice:200,requestId},t0+2);
+ assert.equal(treasureBalance(s,'B'),300,'charged once');
+ const v=view(s,'B',t0+3).items.find(x=>x.id===egg.id)!;assert.equal(v.hatch,6);assert.equal(v.canHatch,true);
+ assert.throws(()=>petQuicken(s,a,{petId:egg.id,expectedPrice:200,requestId:crypto.randomUUID()},t0+3),/已经孵好/);
+ petHatch(s,a,{petId:egg.id},t0+4);assert.equal(egg.hatchedAt,t0+4);
+ assert.ok(s.audits.some(x=>x.action==='petQuicken'));
+ const poor=fixture();const e2=petClaim(poor,acct(poor,'B'),{requestId:crypto.randomUUID()},t0,()=>0);
+ assert.throws(()=>petQuicken(poor,acct(poor,'B'),{petId:e2.id,expectedPrice:200,requestId:crypto.randomUUID()},t0),/羽币不足/);
 });

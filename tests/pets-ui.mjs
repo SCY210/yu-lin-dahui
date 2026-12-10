@@ -12,7 +12,7 @@ const listeners=[];globalThis.addEventListener=(type,fn)=>listeners.push(fn);glo
 const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n)?n.map(text).join(''):n?.children?.map(text).join('')??'';
 const care={tap:0,stroke:0,fruit:0,catch:0};
 const pet=(fields)=>({id:'e1',kind:'fire',name:'焰团',source:'draw',stage:'egg',affinity:0,level:1,hatch:2.5,inNest:true,carried:false,games:0,canHatch:false,canGrow:false,canAscend:false,care,...fields});
-const data=(pets,balance=600)=>({treasureShop:{balance,pets:{items:[],nest:null,pills:0,pillPrice:500,eggPrice:300,holdLimit:20,eggOdds:[{kind:'qing',chance:0.8},{kind:'dragon',chance:0.2}],canClaim:false,warmedToday:false,carryChangedToday:false,giftKinds:[],...pets}}});
+const data=(pets,balance=600)=>({treasureShop:{balance,pets:{items:[],nest:null,pills:0,pillPrice:500,eggPrice:300,quicken:{name:'催灵火',price:200},holdLimit:20,eggOdds:[{kind:'qing',chance:0.8},{kind:'dragon',chance:0.2}],canClaim:false,warmedToday:false,carryChangedToday:false,giftKinds:[],...pets}}});
 let renderer;const forms=[],runs=[];
 const open=(title,action,values,fields,convert,description)=>forms.push({title,action,values,fields,convert,description});
 const run=async(action,payload)=>{runs.push([action,payload])};
@@ -30,6 +30,14 @@ try{
  // An egg in the nest shows its progress; one waiting in the ring can be put in when the nest is free.
  await mount(data({items:[pet()],nest:'e1'}));
  assert.ok(page().includes('焰尾灵狸灵蛋'));assert.ok(page().includes('2.5/6 局 · 42%'));assert.ok(page().includes('练习活动不算'));
+ // 催灵火: the egg in the nest hatches at once for coins.
+ await act(()=>button('烧催灵火').props.onClick());
+ assert.equal(forms.at(-1).action,'petQuicken');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1',expectedPrice:200});
+ assert.ok(forms.at(-1).description.includes('马上破壳'));
+ await mount(data({items:[pet()],nest:'e1'},100));
+ assert.equal(button('羽币不够').props.disabled,true);
+ await mount(data({items:[pet({inNest:false})]}));
+ assert.ok(!button('烧催灵火'),'only the egg in the nest');
  await mount(data({items:[pet({inNest:false})]}));
  await act(()=>button('放入孵化巢').props.onClick());
  assert.equal(forms.at(-1).action,'petNest');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1'});
