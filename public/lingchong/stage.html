@@ -683,6 +683,11 @@ function resize() {
     const halfAngle = Math.atan(Math.tan(17.5 * Math.PI / 180) * camera.aspect);
     dist = Math.max(dist, (Math.hypot(x, z) + 0.15) / Math.sin(halfAngle));
   }
+  if (B) {
+    // 化形飘起来（lift，上下浮动）或头冠很高的灵宠：最高时头顶也要在画面里，不够就把镜头往后拉（2026-12-10）。
+    const top = K.bounds(B.g).max.y - root.position.y + (B.lift ? B.lift + 0.1 : 0) + 0.15, half = 17.5 * Math.PI / 180;
+    for (let i = 0; i < 60 && Math.atan2(top - 1.9, dist) + Math.atan2(1.9 - 0.78, dist) > half; i++) dist += 0.1;
+  }
   camera.position.set(0, 1.9, dist); camera.lookAt(0, 0.78, 0); camera.updateProjectionMatrix();
 }
 new ResizeObserver(resize).observe(stageEl); resize();
