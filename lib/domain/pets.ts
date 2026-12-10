@@ -97,6 +97,11 @@ export function carriedOwnPet(h:PetHolding|undefined,now:number){
 /** A pet away in 羁押 cannot be cared for, grown or carried by its owner until it is back. */
 function home(pet:PetRecord,now:number){if(activeCapture(pet,now))fail('它被羁押在别人座下，回来以后才行')}
 
+/** 进化（长成成年、化形、破境丹）以后气血回满、重伤解除：气血上限变大了，旧的气血不再算数（2026-12-10 修）。 */
+function evolved(pet:PetRecord,now:number){
+ delete pet.fight;
+ if(pet.wounds?.some(w=>w.cured===undefined))pet.wounds=pet.wounds.map(w=>w.cured===undefined?{...w,cured:now}:w);
+}
 export function member(s:State,a:Account,doing:string){
  const p=s.players.find(p=>p.id===a.playerId);
  if(!p?.enabled||isGuest(s,p.id)||!s.accounts.some(x=>x.playerId===p.id))fail(`只有已启用的正式球友可以${doing}`);
@@ -238,7 +243,7 @@ export function petGrow(s:State,a:Account,input:unknown,now:number){
  const c=petGrowInput.parse(input),p=member(s,a,'培养灵宠'),h=holding(p),pet=petOf(p,c.petId);
  if(pet.grownAt)return pet;home(pet,now);
  if(!canGrow(pet,companionGames(pet,h.carry,gamesOf(s,p.id,now))))fail(`还不能长大：要携带它打满 ${petGrowth.adult.games} 局，亲密到 Lv.${petGrowth.adult.level}`);
- pet.grownAt=now;return pet;
+ pet.grownAt=now;evolved(pet,now);return pet;
 }
 /** Whom a member holds in 羁押 now: the pet, its owner and the capture. */
 export function heldBy(s:Pick<State,'players'>,playerId:string,now:number){
@@ -307,7 +312,7 @@ export function petAscend(s:State,a:Account,input:unknown,now:number){
  if(pet.ascendedAt)return pet;home(pet,now);
  if(!(h.pills??0))fail('储物戒里没有化形丹');
  if(!canAscend(pet,companionGames(pet,h.carry,gamesOf(s,p.id,now))))fail(`还不能化形：要成年、携带它打满 ${petGrowth.ascend.games} 局、亲密到 Lv.${petGrowth.ascend.level}`);
- h.pills=(h.pills??0)-1;pet.ascendedAt=now;
+ h.pills=(h.pills??0)-1;pet.ascendedAt=now;evolved(pet,now);
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petAscend',reason:'灵宠化形',changes:{playerId:p.id,kind:pet.kind,petId:pet.id}});
  return pet;
 }
@@ -331,6 +336,7 @@ export function petBreak(s:State,a:Account,input:unknown,now:number){
  if(c.useHeld)h.breaks=(h.breaks??0)-1;
  else appendTreasureLedger(s,{playerId:p.id,delta:-petBreakItem.price,kind:'redeem',reason:petBreakItem.name,actor:a.id,at:now,requestId:c.requestId});
  if(pet.grownAt)pet.ascendedAt=now;else pet.grownAt=now;
+ evolved(pet,now);
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBreak',reason:'服下破境丹',changes:{playerId:p.id,kind:pet.kind,petId:pet.id,from,to:petStage(pet),requestId:c.requestId,...(c.useHeld?{held:true}:{price:petBreakItem.price})}});
  return pet;
 }

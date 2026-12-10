@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import {emptyState,type Match,type State} from '../lib/domain/types';
 import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
-import {petEggSell,petFeed,holding,type PetRecord,petHide,petClaimInput,petEggBuyInput,petAscend,petBreak,petCare,petCarry,petClaim,petFruitBuy,petDay,petDrawPool,petEggBuy,petEggOdds,petGift,petGiftRevoke,petGrow,petHatch,petNest,petPillBuy,petQuicken,petRename,petView,petWarm,companionGames,countedGames,hatchProgress} from '../lib/domain/pets';
+import {petEggSell,petFeed,petStage,holding,type PetRecord,petHide,petClaimInput,petEggBuyInput,petAscend,petBreak,petCare,petCarry,petClaim,petFruitBuy,petDay,petDrawPool,petEggBuy,petEggOdds,petGift,petGiftRevoke,petGrow,petHatch,petNest,petPillBuy,petQuicken,petRename,petView,petWarm,companionGames,countedGames,hatchProgress} from '../lib/domain/pets';
 import {realmLedger} from '../lib/domain/realm-rating';
 import {levelFactor,petStats} from '../lib/domain/pet-battle-rules';
 import {giftPackNotices,treasureGiftPack} from '../lib/domain/gift-packs';
 import {petGardenView} from '../lib/domain/pet-garden';
 import {migratePetLevelCurve,petLevelCurveSince} from '../lib/domain/pet-level-curve';
-import {affinityFor,levelProgress,petLevel} from '../lib/domain/pet-catalog';
-import {petBattle,petBattleView} from '../lib/domain/pet-battle';
+import {affinityFor,levelProgress,petBreakItem,petLevel} from '../lib/domain/pet-catalog';
+import {petBattle,petBattleView,petHp} from '../lib/domain/pet-battle';
 import {ropeBlock} from '../lib/domain/pet-capture';
 import {projectClubState} from '../lib/club-view';
 import {coinEpoch,coinFixture} from './helpers/automatic-coins-fixture';
@@ -484,4 +484,18 @@ test('卖蛋: an unhatched egg not from the owner goes for 25 coins, the nest on
  assert.equal(treasureBalance(s,'B'),before+25,'paid once');assert.equal(p.pets!.nest,undefined,'the nest is empty');
  assert.ok(!p.pets!.items.some(x=>x.id===free.id));assert.equal(s.treasureLedger.at(-1)!.reason,'卖灵蛋');
  assert.throws(()=>petEggSell(s,acct(s,'C'),{petId:gift.id,requestId:crypto.randomUUID()},t0));
+});
+
+test('evolving fills 气血 to the new maximum and ends 重伤: growing up, 化形 and 破境丹 alike',()=>{
+ const s=fixture(),m=acct(s,'B'),p=s.players[1];
+ treasureGrant(s,acct(s,'A'),{playerId:'B',amount:2000,reason:'测试',requestId:crypto.randomUUID()},t0);
+ const pet=petClaim(s,m,{requestId:crypto.randomUUID()},t0,()=>0);pet.hatchedAt=t0;
+ const hp=(at:number)=>petHp(pet,p.pets,[],at);
+ for(const step of ['adult','ascend']){
+  pet.fight={hp:1,at:t0+hour};pet.wounds=[{at:t0+hour,heals:t0+day}];
+  assert.ok(hp(t0+hour).hp<hp(t0+hour).max);
+  petBreak(s,m,{petId:pet.id,expectedPrice:petBreakItem.price,requestId:crypto.randomUUID()},t0+hour);
+  assert.equal(petStage(pet),step);const now=hp(t0+hour);
+  assert.equal(now.hp,now.max,`full after reaching ${step}`);assert.ok(pet.wounds.every(w=>w.cured===t0+hour),'and no longer 重伤');
+ }
 });
