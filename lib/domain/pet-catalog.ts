@@ -48,6 +48,7 @@ export type PetRecord={id:string;kind:PetKind;at:number;source:'draw'|'gift'|'sh
  /** When it went into the hatching nest; games after this count toward hatching. */nestAt?:number;
  /** Madrid days the egg was warmed by hand. */warmDays?:string[];
  /** When a 催灵火 was burnt on it: it counts as fully warmed from then on. */quickenedAt?:number;
+ /** The member who gave that 催灵火 while visiting, when it was not the owner. */quickenedBy?:string;
  hatchedAt?:number;grownAt?:number;ascendedAt?:number;affinity:number;
  /** Today's care counts (Madrid day), clamped to petCareRules. */care?:{day:string}&Partial<Record<PetCareKind,number>>;
  /** 斗法 (lib/domain/pet-battle.ts): 气血 as recorded at `at`; it recovers from there with time and games. */fight?:{hp:number;at:number};

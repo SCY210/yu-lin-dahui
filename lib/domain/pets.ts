@@ -28,7 +28,7 @@ export const petGiftInput=z.object({playerId:id,kind:z.enum(petKinds)}).strict()
 /** 宗主收回灵蛋：按 petId 指定；旧版页面只传 kind 时收回这一种里最早的那颗。 */
 export const petGiftRevokeInput=z.object({playerId:id,petId:id.optional(),kind:z.enum(petKinds).optional()}).strict().refine(v=>!!v.petId||!!v.kind,'要指定收回哪颗灵蛋');
 export const petEggBuyInput=z.object({expectedPrice:z.number().int().min(1).max(1000000),requestId}).strict();
-export const petQuickenInput=z.object({petId:id,expectedPrice:z.number().int().min(1).max(1000000),requestId}).strict();
+export const petQuickenInput=z.object({petId:id,playerId:id.optional(),expectedPrice:z.number().int().min(1).max(1000000),requestId}).strict();
 const schemas={petClaim:petClaimInput,petNest:petNestInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput,petGiftRevoke:petGiftRevokeInput,petEggBuy:petEggBuyInput,petQuicken:petQuickenInput};
 export const petActions=[...Object.keys(schemas),...petBattleActionNames,...petCaptureAdminActions];
 /** A member's own pet actions touch only their own record, so they may rebase onto newer data (app/api/club/route.ts). */
@@ -157,20 +157,24 @@ export function petWarm(s:State,a:Account,input:unknown,now:number){
  if(h.items.some(x=>x.warmDays?.includes(day)))fail('今天已经捂过蛋了');
  pet.warmDays=[...(pet.warmDays??[]),day];return pet;
 }
-/** 催灵火：花羽币把孵化巢里的蛋一下子孵好，客户端随即播破壳演出并确认 petHatch。同一请求编号重发不重复扣费。 */
+/** 催灵火：花羽币把孵化巢里的蛋一下子孵好，客户端随即播破壳演出并确认 petHatch。光顾时也能送给别人：带上
+ * playerId，羽币从送的人那里扣，蛋的主人下次打开灵宠园就看到它破壳。同一请求编号重发不重复扣费。 */
 export function petQuicken(s:State,a:Account,input:unknown,now:number){
- const c=petQuickenInput.parse(input),p=member(s,a,'使用催灵火'),h=holding(p);
+ const c=petQuickenInput.parse(input),me=member(s,a,'使用催灵火');
+ const gift=c.playerId!==undefined&&c.playerId!==me.id,p=gift?s.players.find(x=>x.id===c.playerId):me;
+ if(!p?.enabled||isGuest(s,p.id)||!s.accounts.some(x=>x.playerId===p.id))fail('只能送给已启用的正式球友');
+ const h=holding(p);
  const prior=s.treasureLedger.find(r=>r.actor===a.id&&r.requestId===c.requestId);
- if(prior){if(prior.playerId!==p.id||prior.reason!==petQuickenItem.name)fail('此请求编号已经用于其他操作');return petOf(p,c.petId)}
+ if(prior){if(prior.playerId!==me.id||prior.reason!==petQuickenItem.name)fail('此请求编号已经用于其他操作');return petOf(p,c.petId)}
  const pet=petOf(p,c.petId);
  if(pet.hatchedAt)fail('它已经破壳了');
- if(h.nest!==pet.id)fail('先把蛋放进孵化巢，再烧催灵火');
+ if(h.nest!==pet.id)fail(gift?'这颗蛋不在孵化巢里，催灵火只能烧在孵化巢里的蛋上':'先把蛋放进孵化巢，再烧催灵火');
  if(hatchProgress(pet,gamesOf(s,p.id,now))>=petHatchGames)fail('它已经孵好了，等它破壳就行');
  if(c.expectedPrice!==petQuickenItem.price)fail(`409: ${petQuickenItem.name}价格已更新，请刷新后重新确认`);
- if(treasureBalance(s,p.id)<petQuickenItem.price)fail('囊中羽币不足');
- appendTreasureLedger(s,{playerId:p.id,delta:-petQuickenItem.price,kind:'redeem',reason:petQuickenItem.name,actor:a.id,at:now,requestId:c.requestId});
- pet.quickenedAt=now;
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petQuicken',reason:'使用催灵火',changes:{playerId:p.id,petId:pet.id,kind:pet.kind,price:petQuickenItem.price}});
+ if(treasureBalance(s,me.id)<petQuickenItem.price)fail('囊中羽币不足');
+ appendTreasureLedger(s,{playerId:me.id,delta:-petQuickenItem.price,kind:'redeem',reason:petQuickenItem.name,actor:a.id,at:now,requestId:c.requestId});
+ pet.quickenedAt=now;if(gift)pet.quickenedBy=me.id;
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petQuicken',reason:gift?'赠送催灵火':'使用催灵火',changes:{playerId:p.id,petId:pet.id,kind:pet.kind,price:petQuickenItem.price,...(gift?{from:me.id}:{})}});
  return pet;
 }
 /** 破壳：进度满了由客户端播完演出后确认；服务器按记录核对，破壳后不再退回。 */

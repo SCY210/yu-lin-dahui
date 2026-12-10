@@ -196,6 +196,14 @@ test('催灵火: 200 coins hatch the egg in the nest at once, charged once per r
  assert.throws(()=>petQuicken(s,a,{petId:egg.id,expectedPrice:200,requestId:crypto.randomUUID()},t0+3),/已经孵好/);
  petHatch(s,a,{petId:egg.id},t0+4);assert.equal(egg.hatchedAt,t0+4);
  assert.ok(s.audits.some(x=>x.action==='petQuicken'));
+ // a visitor gives one for another member's egg in the nest, paid from the visitor's coins
+ const c=acct(s,'C');treasureGrant(s,owner,{playerId:'C',amount:300,reason:'测试',requestId:crypto.randomUUID()},t0);
+ const theirs=petClaim(s,acct(s,'D'),{requestId:crypto.randomUUID()},t0,()=>0);
+ assert.throws(()=>petQuicken(s,c,{petId:theirs.id,playerId:'nobody',expectedPrice:200,requestId:crypto.randomUUID()},t0),/正式球友/);
+ petQuicken(s,c,{petId:theirs.id,playerId:'D',expectedPrice:200,requestId:crypto.randomUUID()},t0+5);
+ assert.deepEqual([treasureBalance(s,'C'),treasureBalance(s,'D'),theirs.quickenedBy],[100,0,'C']);
+ assert.equal(view(s,'D',t0+6).items[0].canHatch,true,'the owner sees it ready to hatch');
+ assert.ok(s.audits.some(x=>x.action==='petQuicken'&&x.reason==='赠送催灵火'));
  const poor=fixture();const e2=petClaim(poor,acct(poor,'B'),{requestId:crypto.randomUUID()},t0,()=>0);
  assert.throws(()=>petQuicken(poor,acct(poor,'B'),{petId:e2.id,expectedPrice:200,requestId:crypto.randomUUID()},t0),/羽币不足/);
 });
