@@ -170,7 +170,7 @@ export function PetEggCard({data,open,busy}:{data:ClubData;open:CardContext['ope
 /** 我的页 and 羽林宝阁 entry: one line about the pet in view, going to the 灵宠园 page. */
 export function PetEntry({data,onOpen}:{data:ClubData;onOpen:()=>void}){
  const pets=data.treasureShop.pets,pet=pickView(pets,null);
- const line=pet?`${title(pet)} · ${petStageNames[pet.stage]}${pet.stage==='egg'?` · 孵化 ${half(pet.hatch)}/${petHatchGames} 局`:` · 亲密 Lv.${pet.level}`}`:pets.canClaim?'领一颗免费灵蛋':'孵化巢空着';
+ const line=pet?(pet.stage==='egg'?`${title(pet)} · 孵化 ${half(pet.hatch)}/${petHatchGames} 局`:`${title(pet)} · ${petStageNames[pet.stage]} · 亲密 Lv.${pet.level}`):pets.canClaim?'领一颗免费灵蛋':'孵化巢空着';
  return <>
   <button type="button" className="pet-entry" onClick={onOpen}>
    <span className="pet-entry-icon" aria-hidden="true"><PetParkLogo size={24}/></span>

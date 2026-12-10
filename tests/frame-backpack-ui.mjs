@@ -58,12 +58,12 @@ try{
  await mount({owned:[],onOpenShop:undefined});assert.equal(buttons().length,0,'no shop button without onOpenShop');
  // 入口卡片：储物戒里的灵环、灵符、法宝数量和当前佩戴款；点开是储物戒对话框，操作时先关闭对话框。
  await mount({view:'entry',owned,worn:'bamboo-wind'});assert.equal(buttons().length,1);
- const entry=buttons()[0];assert.ok(text(entry).includes('储物戒 · 灵环 3 款 · 灵符 0 张 · 法宝 0 件'));assert.ok(text(entry).includes('佩戴中 · 竹林听风'));assert.equal(entry.props['aria-haspopup'],'dialog');assert.ok(!dialogOpen());
+ const entry=buttons()[0];assert.ok(text(entry).includes('储物戒灵环 3 款 · 灵符 0 张 · 法宝 0 件'));assert.ok(text(entry).includes('佩戴中 · 竹林听风'));assert.equal(entry.props['aria-haspopup'],'dialog');assert.ok(!dialogOpen());
  await press(entry,'open ring');assert.ok(dialogOpen());assert.equal(cells().length,3);assert.equal(tab('灵环').props['aria-pressed'],true,'opens on 灵环');assert.equal(tab('灵符'),undefined,'no 灵符 tab before the counter opens');
  await press(tab('法宝'),'items tab');assert.ok(page().includes('戒中尚无法宝'));assert.equal(cells().length,0);await press(tab('灵环'),'frames tab');assert.equal(cells().length,3);
  const count=forms.length;await press(labelled('佩戴山月听潮'),'wear from dialog');assert.equal(forms.length,count+1);assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{frameId:'moon-mountain'});assert.ok(!dialogOpen(),'the confirmation takes over from the dialog');
- await mount({view:'entry',owned:owned.slice(0,1)});assert.ok(text(buttons()[0]).includes('储物戒 · 灵环 1 款'));assert.ok(text(buttons()[0]).includes('未佩戴'));
- await mount({view:'entry',owned:[]});assert.ok(text(buttons()[0]).includes('储物戒 · 灵环 0 款'));
+ await mount({view:'entry',owned:owned.slice(0,1)});assert.ok(text(buttons()[0]).includes('储物戒灵环 1 款'));assert.ok(text(buttons()[0]).includes('未佩戴'));
+ await mount({view:'entry',owned:[]});assert.ok(text(buttons()[0]).includes('储物戒灵环 0 款'));
  await press(buttons()[0],'open empty ring');const visits=shopVisits;await press(buttons().find(b=>text(b)==='去宝阁启匣一次'),'shop from dialog');assert.equal(shopVisits,visits+1);assert.ok(!dialogOpen());
   // 有待使用的传音玉简时，储物戒先打开「法宝」，入口卡片也提醒；玉简在对话框里就能用。
  const horn={id:'fixture-horn',kind:'horn',productName:'虚构传音玉简',quantity:1,hornHours:1,at:nov(21),fromPlayerId:'fixture-player'};
