@@ -53,8 +53,15 @@ export const petBreakItem={name:'破境丹',price:150} as const;
 export const petQuickenItem={name:'催灵火',price:200} as const;
 /** 灵果 bought with coins (lib/domain/pets.ts petFruitBuy): fed after the day's free ones, each with the same affinity and 气血. */
 export const petFruitItem={name:'灵果',price:10,holdLimit:50} as const;
+/** 亲密等级（2026-12-10 起按宗主要求越往上越难）：Lv.1 升 Lv.2 要 50 亲密，之后每一级比上一级多要 25。
+ * 之前每级都是 50（petAffinityPerLevel）；已有灵宠的亲密由 lib/domain/pet-level-curve.ts 换算一次，等级不变。 */
+export const petLevelCurve={first:50,step:25} as const;
 export const petAffinityPerLevel=50;
-export const petLevel=(affinity:number)=>Math.floor(affinity/petAffinityPerLevel)+1;
+/** 从 0 亲密到 `level` 一共要多少亲密。 */
+export const affinityFor=(level:number)=>{const n=Math.max(0,level-1);return n*petLevelCurve.first+petLevelCurve.step*n*(n-1)/2};
+export const petLevel=(affinity:number)=>{let lv=1;while(affinityFor(lv+1)<=affinity)lv++;return lv};
+/** 这一级里走了多少（0–1），给亲密进度条用。 */
+export const levelProgress=(affinity:number)=>{const lv=petLevel(affinity),from=affinityFor(lv);return (affinity-from)/(affinityFor(lv+1)-from)};
 /** Daily affinity from care, per Madrid day: taps (head or belly), stroking, fruit and catching the shuttle. */
 export const petCareRules={tap:{gain:1,max:10},stroke:{gain:1,max:20},fruit:{gain:5,max:3},catch:{gain:3,max:8}} as const;
 export type PetCareKind=keyof typeof petCareRules;
@@ -77,6 +84,7 @@ export type PetRecord={id:string;kind:PetKind;at:number;source:'draw'|'gift'|'sh
  /** When it was challenged, for the daily limit. */challenged?:number[];
  /** 羁押 (lib/domain/pet-capture.ts): every time it was caught; whether it is away now is worked out from these. */captures?:PetCapture[];
  /** When a 缚灵索 last failed on it (警觉: no rope for a while). */alert?:number;
+ /** 亲密已按新曲线换算（lib/domain/pet-level-curve.ts）。 */curve?:2;
  /** 隐藏 (lib/domain/pets.ts petHide): the owner of the club or a 副宗主 keeps it out of everyone else's sight; it counts only while they hold that role. */hidden?:boolean;
  /** 夺灵索 (lib/domain/pet-capture.ts): whom it was taken from, and when; it has been this member's since. */taken?:{from:string;by:string;at:number}[]};
 /** One 羁押: who caught it, when, until when (3 days, or sooner when let go, ransomed, rescued or freed by the owner of

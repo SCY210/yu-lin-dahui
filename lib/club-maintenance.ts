@@ -3,6 +3,7 @@ import {env} from 'cloudflare:workers';
 import {activateAutomaticCoins,reconcileAutomaticCoins} from './domain/automatic-coins';
 import {coinRewardStart} from './coin-reward-clock';
 import {grantPetLaunchGifts} from './domain/pet-launch-gifts';
+import {migratePetLevelCurve} from './domain/pet-level-curve';
 import {startDuePointsSessions} from './domain/points-auto-start';
 import {deleteUnplayedPlanned} from './domain/planned-cleanup';
 import {enableAllRanked} from './domain/all-ranked';
@@ -27,14 +28,14 @@ async function maintain(state:State,restore:()=>State,now:number,retry:boolean):
  const ownershipChanged=ensureClubOwner(state),attendanceChanged=enableDefaultAttendance(state,now),rankingChanged=enableSignedRanking(state,now),allRankedChanged=enableAllRanked(state,now),rankedEventsChanged=enableRoleRankedEvents(state,now),realmMigration=enableEloRealms(state,now);
  // While nothing has changed yet, this state is exactly the stored revision, so the clock-driven 修为 refresh and the
  // coin ledger can be shared between requests of the same revision (lib/club-view-shared.ts).
- const launchGiftsChanged=grantPetLaunchGifts(state,now);
- const quiet=!launchGiftsChanged&&!ownershipChanged&&!attendanceChanged&&!rankingChanged&&!allRankedChanged&&!rankedEventsChanged&&!realmMigration;
+ const launchGiftsChanged=grantPetLaunchGifts(state,now),levelCurveChanged=migratePetLevelCurve(state,now);
+ const quiet=!launchGiftsChanged&&!levelCurveChanged&&!ownershipChanged&&!attendanceChanged&&!rankingChanged&&!allRankedChanged&&!rankedEventsChanged&&!realmMigration;
  const strengthMerge=quiet&&state.settings.initialized&&state.settings.strengthVersion===strengthAlgorithm?refreshStrength(state,now):mergeStrengthRating(state,now);
  const pointsStarted=await startDuePointsSessions(state,now,apply);
  const unplayedDeleted=deleteUnplayedPlanned(state,now);
  const coinPolicyStarted=activateAutomaticCoins(state,coinRewardStart(env.CF_VERSION_METADATA?.timestamp,now));
  const coinRewardsChanged=reconcileAutomaticCoins(state,now,quiet&&!strengthMerge&&!pointsStarted&&!unplayedDeleted.length&&!coinPolicyStarted?sharedRealmLedger(state,now):undefined);
- if(!launchGiftsChanged&&!unplayedDeleted.length&&!coinPolicyStarted&&!coinRewardsChanged&&!pointsStarted&&!ownershipChanged&&!attendanceChanged&&!realmMigration&&!rankingChanged&&!allRankedChanged&&!rankedEventsChanged&&!strengthMerge)return {state,quiet:true};
+ if(!launchGiftsChanged&&!levelCurveChanged&&!unplayedDeleted.length&&!coinPolicyStarted&&!coinRewardsChanged&&!pointsStarted&&!ownershipChanged&&!attendanceChanged&&!realmMigration&&!rankingChanged&&!allRankedChanged&&!rankedEventsChanged&&!strengthMerge)return {state,quiet:true};
  if(unplayedDeleted.length)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:planned-cleanup',action:'deleteUnplayedPlanned',reason:'活动结束，删除未开打也未录分的预排对局',changes:{matchIds:unplayedDeleted}});
  if(ownershipChanged)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:club-owner',action:'protectClubOwner',reason:'为已验证的网站所有者启用宗主最高权限保护',changes:{accountId:clubOwnerId(state)}});
  if(attendanceChanged)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:default-attendance',action:'enableDefaultAttendance',reason:'正式报名默认参加，移除签到操作'});

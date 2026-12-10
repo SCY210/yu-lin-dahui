@@ -171,7 +171,7 @@ export async function POST(req: Request) {
                 if (!rebaseLineup && !['register', 'cancel', 'courtRegister', 'courtCancel', 'friend', 'friendSignup', 'profile', 'shuttleVote', 'pointsModeVote', 'feePaid', 'treasureRedeem', 'frameDraw', 'frameSell', 'frameUpgrade', 'frameEquip', 'talismanBuy', 'talismanUse', ...petSelfActions].includes(body.action) && body.revision !== s.revision)
                     fail('409: 数据已更新，请刷新后重试');
                 // Domain replay keys come from the authenticated write envelope, never a client-selected payload key.
-                const payload = ['treasureGrant','treasureGiftPack','treasureRedeem','frameDraw','frameSell','frameUpgrade','talismanBuy','petClaim','petPillBuy','petEggBuy','petBattle','petPotion','petPotionBuy','petRope','petWard','petRansom','petQuicken','petFruitBuy','petBreak'].includes(body.action) && body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload)
+                const payload = ['treasureGrant','treasureGiftPack','treasureRedeem','frameDraw','frameSell','frameUpgrade','talismanBuy','petClaim','petPillBuy','petEggBuy','petBattle','petPotion','petPotionBuy','petRope','petWard','petRansom','petQuicken','petFruitBuy','petBreak','petFeed'].includes(body.action) && body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload)
                     ? { ...body.payload, requestId: body.requestId } : body.payload;
                 const preview = await apply(s, a, body.action, payload, Date.now());
                 if (body.action === 'historyPreview' && preview)

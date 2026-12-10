@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
-import {petDrawPool,petGrowth,petHatchGames,petInfo,petStageNames,petAffinityPerLevel,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
+import {petDrawPool,petGrowth,petHatchGames,petInfo,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
 import {petBondBonus,petCompanionCoins,petTalents,talentStrength} from '../lib/domain/pet-buffs';
 import {PetMark,eggColor} from './pet-mark';
 import {deskPetEvent,deskPetOf,deskPetPick,deskPetShown,setDeskPetPick,setDeskPetShown} from './desk-pet';
@@ -124,6 +124,7 @@ function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props
     {!pet.carried&&<button type="button" className="secondary" disabled={busy||pet.away} onClick={carry}>{pet.away?'被羁押中':'携带它'}</button>}
     <button type="button" className="ghost" disabled={busy} onClick={rename}>改名字</button>
     <HideButton pet={pet} pets={pets} open={open} busy={busy}/>
+    <FeedButton pet={pet} pets={pets} open={open} busy={busy}/>
    </div>
   </div>
   <div className="pet-info" role="group" aria-label="技能、增益和说明">{infoNames.map(([k,name])=><button type="button" key={k} aria-expanded={info===k} onClick={()=>setInfo(x=>x===k?null:k)}>{name}</button>)}</div>
@@ -163,7 +164,7 @@ export function PetHome({data,open,run,busy=false}:Props){
  },[pet?.id,pet?.canGrow,queue]);
  const claim=()=>void queue('petClaim',{}).then(()=>{setViewId(null);setTab('pet')});
  const view=(id:string)=>{setViewId(id);setTab('pet')};
- const lv=pet&&pet.stage!=='egg'?pet.affinity%petAffinityPerLevel/petAffinityPerLevel*100:0;
+ const lv=pet&&pet.stage!=='egg'?levelProgress(pet.affinity)*100:0;
  const battle=pets.battle,away=Object.keys(battle?.capture?.away??{}).length;
  const tabs:[Tab,string,React.ReactNode][]=[['pet','灵宠',null],
   ...(battle?[['battle','斗法',battle.unseen>0?<em className="pet-tab-news" aria-label={`${battle.unseen} 条新战报`}>{battle.unseen}</em>:away?<em className="pet-tab-news" aria-label="有灵宠被羁押">!</em>:null] as [Tab,string,React.ReactNode]]:[]),
@@ -174,7 +175,7 @@ export function PetHome({data,open,run,busy=false}:Props){
   <div className="pet-top">
    <div className="pet-head">
     <h2>{pet?title(pet):'孵化巢空着'}{pet&&<span className="pet-seal">{petStageNames[pet.stage]}</span>}</h2>
-    {pet&&pet.stage!=='egg'&&<div className="pet-level"><b>亲密 Lv.{pet.level} · {count(pet.affinity)} 点</b><div className="pet-bar"><i style={{width:lv+'%'}}/></div></div>}
+    {pet&&pet.stage!=='egg'&&<div className="pet-level"><b>亲密 Lv.{pet.level} · {count(pet.affinity)}{pet.nextAffinity?`/${count(pet.nextAffinity)}`:''} 点</b><div className="pet-bar"><i style={{width:lv+'%'}}/></div></div>}
    </div>
    <PetStage pet={pet} warmedToday={pets.warmedToday} wounded={!!(pet&&battle?.pets[pet.id]?.wounded)} fruits={pets.fruit?.held??0} queue={queue}/>
   </div>
@@ -206,6 +207,16 @@ function PetStats({pet}:{pet:Pet}){
  const rows:[string,number,number|undefined][]=[['攻击',s.atk,n?.atk],['防御',s.def,n?.def],['气血',s.hp,n?.hp]];
  return <div className="pet-stats" aria-label="属性">{rows.map(([name,v,next])=><span key={name}>{name} <b>{v}</b>{next!==undefined&&next>v&&<em>破境 +{next-v}</em>}</span>)}
   <small>亲密每升一级三项都 +2%（到 Lv.20），长成成年、化形再大涨。</small></div>;
+}
+
+/** 喂同种灵宠 (lib/domain/pets.ts petFeed): a duplicate of the same kind is fed to this one for one 亲密 Lv. */
+function FeedButton({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open'];busy:boolean}){
+ const foods=(pet.foods??[]).map(id=>pets.items.find(x=>x.id===id)).filter((x):x is Pet=>!!x);
+ if(!foods.length)return null;
+ const ask=()=>open('喂同种灵宠','petFeed',{petId:pet.id,foodId:foods[0].id},[{key:'foodId',label:'喂掉哪一只',type:'select',
+  options:foods.map(x=>[x.id,`${title(x)} · ${petStageNames[x.stage]}${x.stage==='egg'?'':` Lv.${x.level}`}`])}],v=>({petId:v.petId,foodId:v.foodId}),
+  `把一只重复的${label(pet.kind)}喂给「${title(pet)}」，它的亲密从 Lv.${pet.level} 升到 Lv.${pet.level+1}（这一级的进度保留）。喂掉的那只就没了，它的亲密、局数和战绩都不会留下，储物戒空出一格。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。`);
+ return <button type="button" className="secondary" disabled={busy} onClick={ask}>{`喂一只同种的 · 亲密 +1 级（有 ${foods.length} 只）`}</button>;
 }
 
 /** 隐藏 (lib/domain/pets.ts petHide): the owner of the club and 副宗主 keep a pet out of everyone else's sight. */

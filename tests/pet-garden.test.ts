@@ -30,7 +30,7 @@ test('a visit shows every pet with its name, the carried one first, then the egg
  // an egg in the nest comes first among the eggs, with its progress
  const s2=fixture();give(s2,'C','qing',{hatchedAt:undefined});const nested=give(s2,'C','duck',{hatchedAt:undefined,quickenedAt:t0-day});s2.players.find(p=>p.id==='C')!.pets!.nest=nested.id;
  const c=view(s2,'A','C');assert.equal(c.eggs,2);assert.deepEqual(c.pets.map(p=>[p.kind,p.inNest,p.hatch]),[['duck',true,6],['qing',false,0]],'a garden of eggs only can be visited');
- assert.deepEqual([v.pets[0].wins,v.pets[0].losses,v.pets[0].level],[3,1,3]);
+ assert.deepEqual([v.pets[0].wins,v.pets[0].losses,v.pets[0].level],[3,1,2],'120 亲密: Lv.2 (Lv.3 needs 125)');
  assert.equal(v.pets[0].hp,v.pets[0].max);
  assert.equal(view(s,'B','B').self,true);
 });

@@ -87,9 +87,9 @@ try{
  assert.ok(page().includes('在储物戒里等着，已孵 2.5 局'));
  // A baby ready to grow is confirmed by the server once, without a click.
  runs.length=0;
- await mount(data({items:[pet({stage:'baby',carried:true,games:30,level:3,affinity:120,canGrow:true})]}));
+ await mount(data({items:[pet({stage:'baby',carried:true,games:30,level:3,affinity:130,nextAffinity:225,canGrow:true})]}));
  assert.deepEqual(runs,[['petGrow',{petId:'e1'}]]);
- assert.ok(page().includes('亲密 Lv.3 · 120 点'));
+ assert.ok(page().includes('亲密 Lv.3 · 130/225 点'),'how far to the next level');
  // The buffs of the pet in view, folded under 「增益」: the companion coin for its stage, its talent (locked for a baby) and 道缘.
  assert.ok(!page().includes('多得 1 羽币'),'folded at first');
  await act(()=>info('增益').props.onClick());assert.equal(info('增益').props['aria-expanded'],true);
@@ -107,6 +107,14 @@ try{
  assert.ok(forms.at(-1).description.includes('攻击 130→210'));assert.ok(forms.at(-1).description.includes('不用打满局数'));
  await mount(data({items:[pet({stage:'adult',stats,nextStats})],breakItem},700));
  assert.equal(button('破境丹 · 直接化形').props.disabled,true,'700 羽币 is not enough');
+ // 喂同种灵宠: the duplicates the server allows, one picked in the form
+ assert.ok(!buttons().some(b=>text(b).includes('喂一只同种的')),'no duplicates, no button');
+ await mount(data({items:[pet({stage:'baby',stats,foods:['e2'],affinity:60,level:2,nextAffinity:125}),pet({id:'e2',stage:'egg'})]},0));
+ assert.ok(page().includes('亲密 Lv.2 · 60/125 点'));
+ await act(()=>buttons().find(b=>text(b).includes('喂一只同种的 · 亲密 +1 级（有 1 只）')).props.onClick());
+ assert.equal(forms.at(-1).action,'petFeed');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1',foodId:'e2'});
+ assert.ok(forms.at(-1).description.includes('从 Lv.2 升到 Lv.3'));
+ await mount(data({items:[pet({stage:'baby',stats})]},0));
  // 隐藏: only for the owner of the club and 副宗主
  assert.ok(!button('对别人隐藏'),'members cannot hide');
  await mount(data({items:[pet({stage:'baby',stats}),pet({id:'e2',stage:'adult',hidden:true})],canHide:true},0));
