@@ -334,15 +334,16 @@
     const { THREE, part, basic, vgrad } = K, X = kitOf(K);
     const g = new THREE.Group(); g.scale.setScalar(1.05);
     const body = new THREE.Group(); g.add(body);
+    /* the body stands this high on its legs, so the legs show under the big round head */
+    const up = 0.09;
     const back = part(vgrad(new THREE.SphereGeometry(1, 18, 12), C.belly, C.body, -0.6, 0.4), 0xffffff, { part: 'belly', ow: 1.07, mat: { vertexColors: true } });
-    back.scale.set(0.38, 0.27, 0.42); back.position.set(0, 0.27, -0.2); body.add(back);
-    const tummy = part(X.sph, K.mix(C.belly, C.body, 0.55), { part: 'belly', ow: 1.06 }); tummy.scale.set(0.25, 0.16, 0.19); tummy.position.set(0, 0.16, 0.32); body.add(tummy);
-    for (const s of [-1, 1]) {
-      const p = part(X.lo, C.body, { part: 'belly', ow: 1.12 }); p.scale.set(0.09, 0.055, 0.1); p.position.set(0.24 * s, 0.045, 0.24); body.add(p);
-      for (let i = 0; i < 2; i++) { const t = part(X.tiny, C.toe, { part: 'belly', ow: 1.25 }); t.scale.set(0.026, 0.022, 0.03); t.position.set(0.24 * s + (i - 0.5) * 0.06, 0.035, 0.335); body.add(t); }
-    }
+    back.scale.set(0.38, 0.27, 0.42); back.position.set(0, 0.27 + up * 0.4, -0.2); body.add(back);
+    /* the little chest sits tucked under the head (no separate chin showing below the face), same skin as the back */
+    const tummy = part(vgrad(new THREE.SphereGeometry(1, 16, 12), K.mix(C.belly, C.body, 0.6), C.body, -0.6, 0.6), 0xffffff, { part: 'belly', ow: 1.06, mat: { vertexColors: true } }); tummy.scale.set(0.24, 0.15, 0.2); tummy.position.set(0, 0.15 + up, 0.06); body.add(tummy);
+    /* two stubby front legs, the same build as the grown-up's: a round upper leg, a padded paw on the ground, three toes */
+    for (const s of [-1, 1]) legOn(K, X, body, { x: 0.27, y: 0.14 + up, z: 0.22, spread: 0.42, L: (0.11 + up) / Math.cos(0.42), r: 0.078 }, s);
 
-    const head = new THREE.Group(); head.position.set(0, 0.48, 0.04); body.add(head);
+    const head = new THREE.Group(); head.position.set(0, 0.48 + up, 0.04); body.add(head);
     const F = faceOn(K, X, head, { a: 0.56, b: 0.46, c: 0.5, cy: 0.07, eye: 1.6, eyeX: 0.25, eyeY: 0.09, hl2: true, blushX: 0.37, blushY: -0.05, blushR: 0.085, smileY: -0.1, smileW: 0.12, smileK: 2.2 });
     const GL = gillsOn(K, X, head, {
       base: [0.47, 0.15, -0.1], r: 0.03, pairs: 1, fil: 0.09, tipR: 0.1,
@@ -356,14 +357,14 @@
     for (const s of [-1, 1]) { const lf = flat(K, X, X.petal, 'head', 1.2); lf.scale.set(0.05, 0.065, 1); lf.position.set(0.055 * s, 0.035, 0.01); lf.rotation.z = -s * 1.2; crest.add(lf); }
     bake(K, X, crest, 'head');
 
-    const tail = new THREE.Group(); tail.position.set(0, 0.26, -0.55); body.add(tail);
+    const tail = new THREE.Group(); tail.position.set(0, 0.26 + up, -0.55); body.add(tail);
     tailOn(K, X, tail, { w: 0.08, h: 0.1, l: 0.14, taper: 0.6, fin: 0.3, up: 0.11, dn: 0.07 });
 
     const top = new THREE.Object3D(); top.position.set(0, 0.82, 0); head.add(top);
-    const hand = new THREE.Object3D(); hand.position.set(0.32, 0.22, 0.32); hand.rotation.set(0.2, 0, -0.55); hand.scale.setScalar(0.75); body.add(hand);
+    const hand = new THREE.Object3D(); hand.position.set(0.32, 0.22 + up, 0.32); hand.rotation.set(0.2, 0, -0.55); hand.scale.setScalar(0.75); body.add(hand);
     const update = animate({ fronds: GL.fronds, wave: 0.2 });
     update(0, 0, {});
-    return { g, body, centerY: 0.25, head, mouth: F.mouth, top, eyes: F.eyes, blush: F.blush, jaw: F.jaw, crest, wings: GL.wings, tail, hand, lift: 0, hover: false, pitchK: 1.35, footprint: 1, bouncy: 1.5, update };
+    return { g, body, centerY: 0.25 + up, head, mouth: F.mouth, top, eyes: F.eyes, blush: F.blush, jaw: F.jaw, crest, wings: GL.wings, tail, hand, lift: 0, hover: false, pitchK: 1.35, footprint: 1, bouncy: 1.5, update };
   }
 
   /* ---------- 成年: the classic chibi axolotl on four stubby legs, sakura-branch gills, paddle tail, tilted mini crown ---------- */
@@ -485,7 +486,7 @@
       catch: ['平抽接住！', '这球我抽回去了！', '女王面前没有漏球']
     },
     stageNotes: {
-      baby: '刚破壳的小肉团，几乎全是圆脑袋，咧着嘴笑，腮边三对短短的樱枝各顶一朵小樱花，两只前爪肉垫和一截带鳍的短尾巴，头顶别着一颗粉珍珠。',
+      baby: '刚破壳的小肉团，几乎全是圆脑袋，咧着嘴笑，腮边三对短短的樱枝各顶一朵小樱花，两条短短的前腿（圆爪子三个脚趾，胸口收在大脑袋下面）和一截带鳍的短尾巴，头顶别着一颗粉珍珠。',
       adult: '经典的粉色六角恐龙：宽脸大大的微笑，三对外腮长成樱花枝——枝上缀着花瓣、枝头各开一朵樱花；四只短腿站稳，半透明背鳍连到桨形尾鳍，头上歪戴一顶小金冠。',
       ascend: '化形离地悬浮：外腮化作开满樱花的长花枝，微微发光，尾鳍上卷透光，头戴镶粉宝石的正冠，身后一圈缀着五朵樱花的光轮缓缓转动，花瓣飘落、气泡上浮。'
     },
