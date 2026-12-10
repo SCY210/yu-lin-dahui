@@ -20,3 +20,10 @@ export function petNews(battle:{battles:readonly NewsLog[];seenAt?:number}|undef
   return {id:b.id,at:Math.max(b.at,b.rope?.at??0),won:won&&b.rope?.result!=='caught'&&b.rope?.result!=='taken',text:parts.join('，')};
  }).sort((x,y)=>y.at-x.at);
 }
+
+/** 斗法回放或缚灵索结算正开着：战报弹窗等它关了再弹，免得两个窗口叠在一起（2026-12-11）。 */
+let replaysOpen=0;const replayListeners=new Set<()=>void>();
+export const replayOpenNow=()=>replaysOpen>0;
+export function subscribeReplayOpen(f:()=>void){replayListeners.add(f);return ()=>{replayListeners.delete(f)}}
+/** Call on mount of a replay dialog; the returned function on unmount. */
+export function holdReplayOpen(){replaysOpen++;replayListeners.forEach(f=>f());let done=false;return ()=>{if(done)return;done=true;replaysOpen--;replayListeners.forEach(f=>f())}}

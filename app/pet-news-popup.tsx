@@ -1,16 +1,16 @@
 'use client';
-import {useRef,useState} from 'react';
+import {useRef,useState,useSyncExternalStore} from 'react';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
-import {petNews,type NewsLog} from '../lib/client/pet-news';
+import {petNews,replayOpenNow,subscribeReplayOpen,type NewsLog} from '../lib/client/pet-news';
 import './pet-news-popup.css';
 
 /** 灵宠战报弹窗 (docs/PET_BATTLE.md): shown on any page, 灵宠园 included, when someone challenged this member's pets since
- * they last looked. Either button marks the news seen; 「去灵宠园看看」 (not offered on the 灵宠园 itself) also goes there. */
+ * they last looked; it waits while a 斗法回放 or 缚灵索结算 is open. Either button marks the news seen; 「去灵宠园看看」 (not offered on the 灵宠园 itself) also goes there. */
 export default function PetNewsPopup({battle,blocked,busy,seen,onOpen}:{battle:{battles:readonly NewsLog[];seenAt?:number}|undefined;blocked:boolean;busy:boolean;seen:()=>Promise<unknown>;onOpen?:()=>void}){
  const [closed,setClosed]=useState(false);
  const sent=useRef(false);
- const news=petNews(battle);
- if(closed||blocked||!news.length)return null;
+ const news=petNews(battle),replaying=useSyncExternalStore(subscribeReplayOpen,replayOpenNow,()=>false);
+ if(closed||blocked||replaying||!news.length)return null;
  const lost=news.filter(n=>!n.won).length;
  const when=(at:number)=>new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(at);
  const acknowledge=()=>{if(busy||sent.current)return;sent.current=true;setClosed(true);void seen().catch(()=>{})};

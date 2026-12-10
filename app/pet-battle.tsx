@@ -6,6 +6,7 @@ import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
 import {battleRecovery,battleRulesVersion,replayableFrom,battleSpirit,winShare,elementFactor,elementOf,fight,skillsAt,sortieShare,woundHealAt,woundLine,woundShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
 import {PetMark} from './pet-mark';
 import {ropeLine,ropeOutcome,ropePct} from '../lib/client/rope-result';
+import {holdReplayOpen} from '../lib/client/pet-news';
 import {ropeOf} from '../lib/domain/pet-capture-rules';
 import Deferred from './deferred';
 const PetGardenDialog=lazy(()=>import('./pet-garden'));
@@ -151,13 +152,14 @@ export function battleNews(battle:BattleView|undefined){
 const shownLogs=3;
 function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;battle:BattleView;open:CardContext['open'];run:Run;busy:boolean;viewId?:string;active:boolean}){
  const capture=battle.capture,fighters=fightersOf(data,battle),[visit,setVisit]=useState<string|null>(null);
- const [pick,setPick]=useState(''),[replayId,setReplayId]=useState<string|null>(null),[closed,setClosed]=useState<string|null>(null),[allLogs,setAllLogs]=useState(false);
+ const [pick,setPick]=useState(''),[replayId,setReplayId]=useState<string|null>(null),[closed,setClosed]=useState<string[]>([]),[allLogs,setAllLogs]=useState(false);
  const mine=fighters.find(p=>p.id===pick)??fighters.find(p=>p.id===viewId)??fighters.find(p=>p.carried)??fighters[0];
- // a battle this member just started plays by itself once its record arrives
- const [firstTop]=useState(()=>battle.battles[0]?.id),latest=battle.battles[0];
- const fresh=latest&&latest.id!==firstTop&&latest.side===0&&closed!==latest.id?latest:null;
+ // a battle this member just started plays by itself once its record arrives, even if someone challenges them meanwhile
+ // and that battle lands on top of the list (it used to take the newest record and so cut the replay short, 2026-12-11)
+ const [before]=useState(()=>new Set(battle.battles.map(b=>b.id)));
+ const fresh=battle.battles.find(b=>b.side===0&&!before.has(b.id)&&!closed.includes(b.id))??null;
  const replay=(replayId?battle.battles.find(b=>b.id===replayId):undefined)??fresh;
- const closeReplay=()=>{setReplayId(null);setClosed(latest?.id??null)};
+ const closeReplay=()=>{setReplayId(null);if(replay)setClosed(x=>[...x,replay.id])};
  // 缚灵索结算: a rope this member throws shows how it went as soon as its record arrives
  const [ropesBefore]=useState(()=>new Set(battle.battles.filter(b=>b.side===0&&b.rope).map(b=>b.id))),[ropesShown,setRopesShown]=useState<string[]>([]);
  const ropeDone=battle.battles.find(b=>b.side===0&&b.rope&&!ropesBefore.has(b.id)&&!ropesShown.includes(b.id));
@@ -261,6 +263,7 @@ function BattleLine({b}:{b:Log}){
 
 /** The replay: the arena in an iframe, the two health bars and what each step did, one step at a time. */
 function BattleReplay({log,onClose,onRope}:{log:Log;onClose:()=>void;onRope?:()=>void}){
+ useEffect(()=>holdReplayOpen(),[]);
  const result=useMemo(()=>log.v>=replayableFrom&&log.v<=battleRulesVersion?fight(log.attacker,log.defender,log.seed,log.v):null,[log]);
  const frame=useRef<HTMLIFrameElement>(null),[ready,setReady]=useState(false),[flat,setFlat]=useState(false),[at,setAt]=useState(-1);
  const steps=useMemo(()=>result?.steps??[],[result]),done=!result||at>=steps.length;
@@ -309,6 +312,7 @@ function caption(s:BattleStep,names:string[]){
 
 /** 缚灵索结算 (docs/PET_BATTLE.md): how the rope just thrown went, shown once its record arrives. */
 function RopeResult({log,days,onClose}:{log:Log;days:number;onClose:()=>void}){
+ useEffect(()=>holdReplayOpen(),[]);
  const r=log.rope!,o=ropeOutcome(r,days,log.defenderName,label(log.defender.kind));
  return <div className={'pb-replay pb-rope-result '+r.result} role="dialog" aria-modal="true" aria-label="缚灵索结算">
   <div className="pb-replay-box"><b className="pb-rope-title">{o.title}</b><p>{o.text}</p>

@@ -81,6 +81,14 @@ try{
  await act(()=>button('离开').props.onClick());
  await act(()=>renderer.update(React.createElement(PetBattleSection,{data:data(battle({battles:[started]})),open,run,busy:false})));
  assert.equal(renderer.root.findAllByType('iframe').length,0,'and does not reopen');
+ // someone challenges this member while their own battle is on its way: that battle lands on top, theirs still plays
+ await mount(React.createElement(PetBattleSection,{data:data(battle()),open,run,busy:false}));
+ const own=log({id:'b10'}),against=log({id:'b11',side:1});
+ await act(()=>renderer.update(React.createElement(PetBattleSection,{data:data(battle({battles:[own]})),open,run,busy:false})));
+ await act(()=>renderer.update(React.createElement(PetBattleSection,{data:data(battle({battles:[against,own]})),open,run,busy:false})));
+ assert.equal(renderer.root.findAllByType('iframe').length,1,'the own replay is not cut short');
+ await act(()=>button('离开').props.onClick());
+ assert.equal(renderer.root.findAllByType('iframe').length,0,'and closes when closed');
  // it plays even while another tab is open, since the section stays mounted
  await mount(React.createElement(PetBattleSection,{data:data(battle()),open,run,busy:false,active:false}));
  await act(()=>renderer.update(React.createElement(PetBattleSection,{data:data(battle({battles:[started]})),open,run,busy:false,active:false})));
