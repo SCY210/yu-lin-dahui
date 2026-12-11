@@ -6,7 +6,7 @@
   const assets = new Map(), pending = new Map(), scripts = new Map();
   const base = typeof document !== 'undefined' && document.currentScript
     ? new URL('.', document.currentScript.src).href : '/lingchong/';
-  const version = '?v=20261211kun1';
+  const version = '?v=20261211puni3';
   const poseBounds = new WeakMap();
   function modelId(kind, stage) {
     const id = stages[kind] && stages[kind][stage];
@@ -25,12 +25,13 @@
     scripts.set(name, task);
     return task;
   }
+  function loaders(K) { return Promise.all(['GLTFLoader','SkeletonUtils'].map(name=>K.THREE[name]?undefined:vendor(name))); }
   async function prepare(K, kind, stage) {
     const id = modelId(kind, stage);
     if (assets.has(id)) return;
     if (!pending.has(id)) {
       const task = (async () => {
-        await Promise.all(['GLTFLoader', 'SkeletonUtils'].map(name => K.THREE[name] ? undefined : vendor(name)));
+        await loaders(K);
         const loader = new K.THREE.GLTFLoader();
         const gltf = await new Promise((resolve, reject) => loader.load(base + 'models/' + id + '.glb' + version, resolve, undefined, reject));
         assets.set(id, gltf.scene);
@@ -285,5 +286,5 @@
     return {g,body,head,tail,crest,jaw,eyes,wings,blush:[],mouth,top,hand,update,
       centerY:h*.48,headDown:.16,footprint:h*.63,bouncy:baby?1.12:.94};
   }
-  window.LingPetGLB = {prepare,build};
+  window.LingPetGLB = {prepare,build,loaders};
 })();
