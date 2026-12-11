@@ -5,7 +5,7 @@ import {gamesOf,holding,member,newPet,petOf} from './pets';
 import {activeCapture} from './pet-capture-rules';
 import {inDuel} from './pet-duel-store';
 import {battleSide,fightStage,hpRate,isWounded,petHp,setFight} from './pet-battle';
-import {battleRulesVersion,sortieShare,woundHealAt,woundShare} from './pet-battle-rules';
+import {battleRulesVersion,sortieShare,woundHealAt} from './pet-battle-rules';
 import {bossFighter,raidQueue,raidRulesVersion,timelineOf,type RaidBoss,type RaidFighter} from './pet-raid-rules';
 import {petInfo,type PetKind} from './pet-catalog';
 import {isClubOwner} from './ownership';
