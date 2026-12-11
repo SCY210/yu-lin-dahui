@@ -8,6 +8,7 @@ import {raidEnrage,rageOf,raidProject,raidRulesVersion,raidStepMs,timelineOf,typ
 import {madridDateTime} from '../lib/time-planning';
 import {epoch} from './form-fields';
 import {PetMark} from './pet-mark';
+import {RaidStory} from './raid-story';
 import './pet-raid.css';
 
 /** 首领战 (docs/PET_RAID.md) on the 斗法 tab: the boss on now and its 气血, picking the pets that go (all of them at
@@ -52,6 +53,7 @@ export function RaidBlock({data,battle,open,busy}:{data:ClubData;battle:BattleVi
  const box=watching?<RaidStage key={watching.id} go={watching} raid={r} live now={now} onClose={()=>setClosed(c=>[...c,watching.id])}/>
   :replay?<RaidStage key={'r'+replay.id} go={replay} raid={r} now={now} onClose={()=>setReplay(null)}/>:null;
  return <section className={'raid'+(r.on?'':' raid-over')} aria-label="首领战">
+  {r.on&&!r.wonAt&&<RaidStory raid={r}/>}
   <div className="raid-head"><b>首领战 · 昆仑</b><span>{r.wonAt?'白泽已被打倒':r.stoppedAt?'宗主已结束':r.on&&now<r.endAt?`还剩 ${left(r.endAt-now)}`:'时间到了，没有打倒白泽'}</span></div>
   <ol className="raid-stages">{r.bosses.map((b,i)=>{const hp=i===r.stage?proj.hp:b.hp,down=b.down||i===r.stage&&!!proj.fell;
    return <li key={i} className={down?'down':i===r.stage&&r.on?'now':''}>
@@ -108,7 +110,7 @@ function Prizes({raid:r,me}:{raid:Raid;me:Raid['myPrize']}){
 function RaidRules({raid:r}:{raid:Raid}){
  const [open,setOpen]=useState(false);
  return <div className="pet-fold"><button type="button" className="pb-toggle" aria-expanded={open} onClick={()=>setOpen(x=>!x)}><b>首领战规则</b><small>出手、结算和奖励</small><span aria-hidden="true">{open?'收起':'展开'}</span></button>
-  {open&&<div className="pet-fold-body"><p className="pet-note">三大护法依次出场，都打倒以后白泽现身。首领的气血全宗门共享，谁打掉的就算谁的伤害。每次出手 {r.price} 羽币，不限次数；可以只派一只，也可以全部一起上。灵宠用自己的气血，打完不会自动回满，倒下的会重伤。不限回合，从第 {raidEnrage.from} 回合起首领每回合攻击多 {Math.round(raidEnrage.per*100)}%（狂暴）。</p>
+  {open&&<div className="pet-fold-body"><p className="pet-note">三大护法依次出场，都打倒以后白泽现身，四位都是 Lv.100。首领的气血全宗门共享，按时间实时扣减，谁打掉的就算谁的伤害；有人打倒首领时，别人正在打的那一场也当场停下。每次出手 {r.price} 羽币，不限次数；可以只派一只，也可以全部一起上。灵宠用自己的气血，打完不会自动回满，倒下的会重伤。不限回合，从第 {raidEnrage.from} 回合起首领每回合攻击多 {Math.round(raidEnrage.per*100)}%（狂暴）。</p>
    <p className="pet-note">只有打倒白泽才发奖，按整场累计伤害排名（同样多的，先打到的在前）：第 1 名白泽灵蛋 + 200 羽币；第 2–6 名随机一颗护法灵蛋，另有 150、120、100、80、70 羽币；第 7–10 名 60、50、40、30 羽币；第 11 名起每人 20 羽币。时间到了白泽没倒，就没有奖励。首领战得到的灵蛋可以孵化、喂养，不能卖。</p></div>}</div>;
 }
 
@@ -116,7 +118,7 @@ function OwnerStart({open,busy,defaults}:{open:CardContext['open'];busy:boolean;
  return <div className="pet-actions"><button type="button" className="secondary" disabled={busy} onClick={()=>open('开启首领战','petRaidStart',{endAt:madridDateTime(Date.now()).slice(0,10)+'T23:59',price:defaults.price,guardianHp:defaults.guardianHp,bossHp:defaults.bossHp},
   [{key:'endAt',label:'结束时间',type:'datetime-local'},{key:'price',label:'每次出手的羽币',type:'number'},{key:'guardianHp',label:'每位护法的气血',type:'number'},{key:'bossHp',label:'白泽的气血',type:'number'}],
   x=>({endAt:epoch(String(x.endAt)),price:Number(x.price),guardianHp:Number(x.guardianHp),bossHp:Number(x.bossHp)}),
-  '三大护法依次出场，再是白泽（防御 ×5、会群攻）。打倒白泽的那一下按伤害排名发奖；时间到了没打倒就不发奖。开启后所有球友都能看到。')}>宗主：开启首领战</button></div>;
+  '三大护法依次出场，再是白泽（都是 Lv.100，白泽会群攻）。打倒白泽的那一下按伤害排名发奖；时间到了没打倒就不发奖。开启后所有球友都会看到「白泽降临」的活动介绍和顶部横幅。')}>宗主：开启首领战</button></div>;
 }
 /** The owner, until 白泽 falls or it is called off (also once time has run out: a later end opens it again). Each form sends
  * only what was changed: the boss's 气血 moves while goes are on, so it is never sent back unchanged. */

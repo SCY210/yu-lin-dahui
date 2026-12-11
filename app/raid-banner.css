@@ -1,0 +1,13 @@
+/* 白泽降临: like the 传音 strip (app/horn-banner.css), ice-blue, scrolling right to left. */
+.raid-banner{--raid:#2f6fb3;display:flex;align-items:center;gap:8px;width:100%;margin:0 0 8px;padding:5px 6px 5px 8px;border:1px solid color-mix(in srgb,var(--raid) 40%,transparent);border-radius:10px;background:linear-gradient(90deg,color-mix(in srgb,#7fc4ff 26%,var(--card)),var(--card));color:var(--foreground);font:inherit;text-align:left;overflow:hidden;cursor:pointer}
+.raid-banner:focus-visible{outline:2px solid var(--raid);outline-offset:2px}
+.raid-banner-seal{display:grid;place-items:center;flex-shrink:0;width:26px;height:26px;border-radius:8px;background:var(--raid);color:#eef7ff}
+.raid-banner-window{flex:1;min-width:0;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent)}
+.raid-banner-track{display:flex;gap:48px;width:max-content;padding-right:48px;animation:raid-banner-scroll 26s linear infinite;font-size:14px;font-weight:700;white-space:nowrap}
+.raid-banner:hover .raid-banner-track,.raid-banner:focus-visible .raid-banner-track{animation-play-state:paused}
+@keyframes raid-banner-scroll{from{transform:translateX(0)}to{transform:translateX(calc(-50% - 24px))}}
+@media (prefers-reduced-motion:reduce){
+ .raid-banner-window{mask-image:none}
+ .raid-banner-track{width:auto;animation:none;white-space:normal}
+ .raid-banner-track>span[aria-hidden]{display:none}
+}

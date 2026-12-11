@@ -1,4 +1,5 @@
 'use client';
+import {onPetTab,takePetTab} from '../lib/client/pet-tab';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
@@ -165,7 +166,9 @@ export function PetHome({data,open,run,busy=false}:Props){
  const pet=pickView(pets,viewId),grown=useRef(new Set<string>());
  // battles fought against this member while away, or a pet of theirs away in 羁押: 斗法 is the tab shown first
  // a duel under way (back after a reload while in its room) shows 斗法 first too
- const [tab,setTab]=useState<Tab>(()=>battleNews(pets.battle)||pets.battle?.duel?.current?.status==='accepted'?'battle':'pet');
+ // asked for from elsewhere (the 首领战 banner and its intro, lib/client/pet-tab.ts): 斗法
+ const [tab,setTab]=useState<Tab>(()=>takePetTab()==='battle'||battleNews(pets.battle)||pets.battle?.duel?.current?.status==='accepted'?'battle':'pet');
+ useEffect(()=>onPetTab(t=>setTab(t)),[]);
  useEffect(()=>{
   if(pet?.canGrow&&!grown.current.has(pet.id)){grown.current.add(pet.id);void queue('petGrow',{petId:pet.id})}
  },[pet?.id,pet?.canGrow,queue]);

@@ -1,0 +1,15 @@
+/* 白泽降临: the 首领战 told as a story and in three steps (app/raid-intro.tsx). */
+.raid-story{display:grid;gap:8px;padding:12px;border-radius:14px;background:linear-gradient(170deg,#1f3657,#33557d 55%,#6d8fb6);color:#f1f7ff;box-shadow:inset 0 0 0 1px rgb(255 255 255/.12)}
+.raid-story-cast{display:flex;align-items:flex-end;justify-content:center;gap:4px}
+.raid-story-cast>*{filter:drop-shadow(0 2px 4px rgb(0 0 0/.25))}
+.raid-story-lead{transform:scale(1.45);transform-origin:bottom center;margin:0 10px}
+.raid-story-tale{margin:0;font-size:14px;line-height:1.6;letter-spacing:.3px}
+.raid-story-tale b{color:#ffe7a0}
+.raid-story-steps{margin:0;padding:0;list-style:none;display:grid;gap:5px;counter-reset:s}
+.raid-story-steps li{position:relative;padding:6px 8px 6px 34px;border-radius:10px;background:rgb(255 255 255/.1);font-size:13px;line-height:1.5}
+.raid-story-steps li::before{counter-increment:s;content:counter(s);position:absolute;left:8px;top:7px;width:19px;height:19px;border-radius:50%;background:#ffd36b;color:#4a3300;font-size:12px;font-weight:800;display:grid;place-items:center}
+.raid-story-steps b{margin-right:6px;color:#ffe7a0}
+.raid-story-note{margin:0;font-size:12px;opacity:.85}
+.raid-story.compact .raid-story-tale{font-size:13px}
+.raid-intro-popup{max-height:92dvh;overflow:auto}
+.raid-intro-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
