@@ -22,6 +22,16 @@ Linux for feature branches, main, and pull requests, with read-only permissions.
 Configure the two `Verify` jobs as required repository checks when adopting the
 workflow; merely committing a workflow does not enforce branch protection.
 
+**Permission guard** (2026-12-11, at the owner's request: the owner and the deputy owners must not have identical
+permissions, and nobody else may slip such rules in). `.github/workflows/permission-guard.yml` runs the main branch's
+`scripts/permission-guard.mjs` on `pull_request_target`; it only reads the pull request's diff and reviews through the
+API and never checks out or runs its code. A pull request that changes a permission check (`isClubOwner`, the admin
+role, the owner account protection and the like), `AGENTS.md`, `.github/` or the guard itself fails the
+`permission-guard` check unless the owner (SCY210) approved its latest commit; after approving, re-run that check.
+To make it block merging, import `.github/permission-guard-ruleset.json` under Settings → Rules → Rulesets: it makes
+`permission-guard` a required check on main that only the owner may bypass. A collaborator's pull-request-only bypass
+of `main-review-policy` does not cover this separate ruleset.
+
 Useful individual commands:
 
 | Command | Scope |

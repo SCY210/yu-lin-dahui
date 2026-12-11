@@ -1,0 +1,28 @@
+name: 权限守卫
+# 改动权限判断、项目规定或仓库流程的 PR，必须有宗主批准最新提交才能通过（scripts/permission-guard.mjs）。
+# pull_request_target 运行主线上的守卫，只通过 API 读取 PR 的改动，不检出、不运行 PR 里的代码。
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  permission-guard:
+    name: permission-guard
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Owner approval for permission changes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: node scripts/permission-guard.mjs
