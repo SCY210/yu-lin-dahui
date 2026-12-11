@@ -9,8 +9,8 @@
 <body>
 <canvas id="c"></canvas>
 <script src="three.min.js"></script>
-<script src="kit.js?v=20261211puni4"></script>
-<script src="glb-pets.js?v=20261211puni4"></script>
+<script src="kit.js?v=20261211puni5"></script>
+<script src="glb-pets.js?v=20261211puni5"></script>
 <script>
 /* 斗法回放 (docs/PET_BATTLE.md): two pets on a stone ring, facing each other. app/pet-battle.tsx fights the battle again
    from its seed and sends each step here by postMessage ('arena:step'); this page only acts it out. Health bars and
@@ -22,7 +22,7 @@ const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e
 if (!kinds.every(k => /^[a-z]+$/.test(k)) || !stages.every(s => ['baby', 'adult', 'ascend'].includes(s))) { toParent({ type: 'arena:error' }); return; }
 let left = 0;
 [...new Set(kinds)].forEach(k => {
-  left++; const s = document.createElement('script'); s.src = 'pets/' + k + '.js?v=20261211puni4';
+  left++; const s = document.createElement('script'); s.src = 'pets/' + k + '.js?v=20261211puni5';
   s.onload = () => { if (--left === 0) start(); }; s.onerror = () => toParent({ type: 'arena:error' }); document.head.appendChild(s);
 });
 
@@ -275,7 +275,8 @@ async function start() {
     const d = e.data;
     if (d.type === 'arena:step' && (d.by === 0 || d.by === 1)) {
       const me = P[d.by], foe = P[1 - d.by];me.skill=d.move;
-      if (d.stunned) play(me, 'dizzy', 0.9);
+      if (d.passive) { play(me, d.heal ? 'heal' : 'buff', 0.8); if(d.hit&&!d.miss)setTimeout(()=>play(foe,'hurt',.6),250); }
+      else if (d.stunned) play(me, 'dizzy', 0.9);
       else if (d.foiled) play(me, 'whiff', 0.8);
       else if (d.burn) play(foe, 'hurt', 0.6);
       else if (d.hit && typeof d.move === 'string' && moveFx[d.move]) {

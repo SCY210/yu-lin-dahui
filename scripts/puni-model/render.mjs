@@ -25,6 +25,16 @@ window.renderPet=async(stage,pose,size=768,sharedFrame=false,angle=-.16)=>{
  cam.position.set(center.x,center.y+.07,center.z+span/(2*Math.tan(16*Math.PI/180)));cam.lookAt(center);
  r.setSize(size,size);r.render(scene,cam);return r.domElement.toDataURL('image/webp',.90);
 };
+window.animatePet=(t)=>{
+ model.head.rotation.set(Math.sin(t*2.7)*.035,Math.sin(t*1.8)*.04,Math.sin(t*1.6)*.025);
+ model.wings.forEach(w=>w.rotation.z=w.userData.s*Math.sin(t*2)*.18);model.tail.rotation.y=Math.sin(t*1.4)*.08;
+ model.g.rotation.y=-.16+Math.sin(t*Math.PI/1.8)*.13;
+ model.update(t,.10,{act:t<1.8?'eat':'cheer',skill:t>2.7?'seal_life':undefined});r.render(scene,cam);
+};
+window.neutralPet=()=>{
+ model.g.traverse(m=>{if(m.isMesh){m.material.vertexColors=false;m.material.color.setHex(0x5d6164);m.material.metalness=0;m.material.roughness=.76;m.material.emissiveIntensity=0;m.material.needsUpdate=true}});
+ r.render(scene,cam);return r.domElement.toDataURL('image/webp',.94);
+};
 </script>`;
 const server=createServer((req,res)=>{const u=new URL(req.url,'http://localhost');if(u.pathname==='/'){res.setHeader('content-type','text/html');res.end(html);return}const file=resolve(root,'.'+decodeURIComponent(u.pathname));if(!file.startsWith(root+sep)){res.statusCode=403;res.end();return}try{res.setHeader('content-type',file.endsWith('.js')?'text/javascript':'application/octet-stream');res.end(readFileSync(file))}catch{res.statusCode=404;res.end()}});
 await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
@@ -42,7 +52,7 @@ try{
  // 对照图直接截图三个实际 WebGL 画布，不使用概念图或图像生成。
  const comparison=await browser.newPage({viewport:{width:1536,height:620}});
  await comparison.setContent('<body style="margin:0;background:#13130e;color:#ead8a4;font-family:Microsoft YaHei,sans-serif"><div style="display:flex" id="row"></div></body>');
- for(const [stage,label]of [['baby','幼崽 · 六翼抱芽'],['adult','成长 · 展翼垂叶'],['ascend','化形 · 七印圣灵']]){
+ for(const [stage,label]of [['baby','幼崽 · 柔金初醒'],['adult','成长 · 金纹渐显'],['ascend','化形 · 七印圣灵']]){
   await comparison.evaluate(({url,label})=>{
    const panel=document.createElement('div');panel.style='width:512px;text-align:center';
    const iframe=document.createElement('iframe');iframe.style='width:512px;height:512px;border:0';iframe.src=url;panel.appendChild(iframe);
@@ -51,4 +61,15 @@ try{
   const frame=comparison.frames().at(-1);await frame.waitForFunction(()=>typeof renderPet==='function');await frame.evaluate(stage=>renderPet(stage,false,512,true),stage);
  }
  await comparison.screenshot({path:resolve(output,'comparison.png')});
+ if(process.argv.includes('--source-comparison')){
+  const colored=await p.evaluate(()=>renderPet('ascend',false,640)),neutral=await p.evaluate(()=>neutralPet());
+  await comparison.setViewportSize({width:1280,height:710});
+  await comparison.evaluate(({neutral,colored})=>{document.getElementById('row').replaceChildren();[neutral,colored].forEach((src,i)=>{const panel=document.createElement('div');panel.style='width:640px;text-align:center';const img=document.createElement('img');img.src=src;img.width=640;img.height=640;panel.appendChild(img);const label=document.createElement('div');label.style='font-size:23px;margin-top:12px;letter-spacing:2px';label.textContent=i===0?'PUNI3 原形 · 灰模':'同一原形 · 上色适配';panel.appendChild(label);document.getElementById('row').appendChild(panel)})},{neutral,colored});
+  await comparison.waitForFunction(()=>[...document.images].every(x=>x.complete));await comparison.screenshot({path:resolve(output,'source-color.png')});
+ }
+ if(process.argv.includes('--motion-frames')){
+  mkdirSync(resolve(output,'motion'),{recursive:true});await p.evaluate(()=>renderPet('ascend',false));
+  for(let i=0;i<36;i++){await p.evaluate(t=>animatePet(t),i/10);await p.screenshot({path:resolve(output,'motion',String(i).padStart(3,'0')+'.png')})}
+  console.log('motion');
+ }
 }finally{await browser.close();await new Promise(ok=>server.close(ok))}

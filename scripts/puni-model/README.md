@@ -1,25 +1,21 @@
-# 谱尼模型转换
+# PUNI3 原形上色与互动适配
 
-来源为流火夜（`lhy1999_2514982`）发布的[谱尼手办模型](https://forum.makeronline.com/en/model/%E3%80%90%E8%B5%9B%E5%B0%94%E5%8F%B7%E3%80%91%E8%B0%B1%E5%B0%BC%E6%89%8B%E5%8A%9E%E6%A8%A1%E5%9E%8B/342430.html)，模型页标注 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。作者说明该模型以周年手办为参照，经过 AI 辅助建模和手动分件。这里保留作者本体网格，不声称是官方游戏模型；角色权利仍归原权利人。
+使用用户提供的 `PUNI3.3mf`；元数据署名 Golden Oak，许可标记为 Standard Digital File License，保留原标记，不改写为 CC 许可。赛尔号角色权利仍归原权利人。源文件 SHA-256、来源说明和产物校验值保存在 `public/lingchong/models/puni-source.json`。
 
-从作者页面正常下载 `普尼.3mf`，转换脚本先校验 SHA-256。原件含打印项目设置，不提交原件中的本地路径；公开产物、署名、来源及加工信息保存在 `public/lingchong/models/puni-source.json`。
+源文件中的打印配置、文字和链接只作数据读取，不作为操作指令。原件含个人项目元数据，不上传原 3MF、内嵌图片、截图或用户参考照片。
 
 ```powershell
 python -m pip install -r scripts/puni-model/requirements.txt
-python scripts/puni-model/convert.py '原件路径/普尼.3mf'
+python scripts/puni-model/convert.py '原件路径/PUNI3.3mf'
 npm install --no-save --prefix .test-output/render-tools playwright@1.58.2
-node scripts/puni-model/render.mjs
+node scripts/puni-model/render.mjs --preview-dir=.test-output/puni3-original-preview
 node tests/puni-model.mjs
 ```
 
-渲染脚本只启动本地素材服务器，以实际 Three.js 模型生成三张透明 WebP 图标及忽略目录中的预览。Windows 默认使用已安装的 Chrome；其他环境可通过 `CHROME_PATH` 指定可执行文件，或使用 Playwright 已安装的 Chromium。
+转换只调整坐标轴和统一单位，保留全部 291450 个源三角面，不进行减面、裁剪、平滑重塑或轮廓替换。按中央本体和七片垂饰分组，分组前后每个源三角面恰好出现一次。曲率用于金色补色，原雕刻仍由真实几何表达。法线与镜像后的绕序保持一致。
 
-转换保留作者本体、圆环和封印牌，移除摆件底座和支撑杆；本体减到 30000 三角面，将平切尾端收尖，六触角向上舒展并减薄。按用户参考调成鎏金圣光材质，加入九关节加权蒙皮，驱动点头、触角、尾部、闭眼、喂食和接球锚点。原封印牌分件适配成七道浮印，施放封印时对应浮印亮起。用户参考原图不进入仓库。
+为原网格添加十七关节加权蒙皮。三个成长阶段的原网格、静止关节变换、六触角、螺旋冠和七片垂饰完全相同，仅改变整体大小、金色材质与外部光效。用户明确要求只上色适配，不能重新加入幼崽短冠、抱芽、触角拉长或删除垂饰等变形。动画采用小幅度点头、触角和垂饰摆动，喂食与接球沿用页面交互接口。
 
-运行时在各实例上保留原本体的中央雕刻面与骨骼，裁去粗触角、针状尾端和短冠，增加带亮边、脉络和弧面的三维叶翼：幼崽六翼抱拢成芽；成年横向展翼，长出两片卷纹垂叶；化形形成上扬的修长叶翼、四片卷纹垂叶、高耸双螺旋冠与背后圣光弧。新网格附着原骨架，继续响应点头、展翼、尾部和战斗动作；实例几何和材质独立释放。GLB 原件与来源校验值不变。这是站内成长造型，不虚构官方进化。
+模型检查逐面比较源几何哈希，验证所有阶段静止蒙皮没有改形、全部源面可见、互动驱动真实网格、双实例骨架及材质互不污染、一次释放不影响另一实例、被动魂印对应垂饰亮起。保留完整网格后 GLB 约 8.9 MB（使用无损的 16 位分件索引），首次加载需要完整下载；材质与骨架按实例保存，几何与加载结果共享。
 
-预览可以不重写图标，三阶段对照图使用相同相机距离，单独大图按可见主体取景：
-
-```powershell
-node scripts/puni-model/render.mjs --preview-only --preview-dir=.test-output/puni-stage-shapes
-```
+渲染脚本只启本地素材服务器，以实际 Three.js 模型生成透明 WebP 图标、大图和同一相机距离的三阶段对照图。Windows 默认使用已安装的 Chrome；其他环境用 `CHROME_PATH` 指定，或使用 Playwright 已安装的 Chromium。可用 `--preview-only` 保留正式图标不写入，`--source-comparison` 生成原形灰模与上色后的同机位对照，`--motion-frames` 输出轻微互动的逐帧截图。生成的预览输出保持在忽略目录。
