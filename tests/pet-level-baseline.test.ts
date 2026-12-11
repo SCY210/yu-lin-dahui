@@ -7,6 +7,7 @@ import {migratePetLevelCurve} from '../lib/domain/pet-level-curve';
 import {bestHomePet,petCare,petClaim,petFeed,petView} from '../lib/domain/pets';
 import {petBattle} from '../lib/domain/pet-battle';
 import {fight} from '../lib/domain/pet-battle-rules';
+import {duelRoster} from '../lib/domain/pet-duel';
 
 const now=petHundredLevelSince+86400000;
 function fixture(){
@@ -59,6 +60,8 @@ test('修复后照顾、固定300喂养只推进新进度，界面和自动携�
  assert.equal('levelBaseline' in shown,false);
  const genuine=oldPet({at:now,affinity:affinityFor(22,'fire')});p.pets!.items.push(genuine);
  assert.equal(bestHomePet(p.pets,now),genuine,'历史溢出不抢走携带位置');
+ const roster=duelRoster(s,p,now);assert.equal(roster[0].petId,genuine.id);
+ const restored=roster.find(x=>x.petId===pet.id)!;assert.equal(restored.level,21);assert.equal(restored.affinity,start+625);
 });
 
 test('旧高等级战报不改写或重新计算；修复后的新战斗使用20级并正常增加获胜亲密',()=>{

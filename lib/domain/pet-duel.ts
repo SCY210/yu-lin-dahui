@@ -3,7 +3,7 @@ import {parseDomainCommand} from './command-contract';
 import {appendTreasureLedger} from './treasure-ledger';
 import {gamesOf,holding,isHiddenPet,member} from './pets';
 import {activeCapture} from './pet-capture-rules';
-import {petInfo,petLevelOf,type PetRecord} from './pet-catalog';
+import {petInfo,petAffinityOf,petLevelOf,type PetRecord} from './pet-catalog';
 import {battleSpirit,restingUntil,sortieShare,stageRank,winShare,woundHealAt,type FightStage} from './pet-battle-rules';
 import {fightStage,isWounded,limitsOf,petHp,playingNow,rival,setFight,sortieBlock} from './pet-battle';
 import {duelSizes,duelWaitingFor,type DuelFighter,type DuelState} from './pet-duel-rules';
@@ -26,10 +26,10 @@ export function duelRoster(s:State,p:Player,now:number):DuelFighter[]{
  const h=p.pets,games=gamesOf(s,p.id,now);
  return (h?.items??[]).filter(pet=>fightStage(pet)&&!activeCapture(pet,now)&&!isHiddenPet(s,p.id,pet)&&restingUntil(pet)<=now)
   .map(pet=>({pet,hp:petHp(pet,h,games,now)})).filter(({pet,hp})=>!isWounded(pet,hp)&&hp.hp>=hp.max*sortieShare)
-  .sort((x,y)=>y.pet.affinity-x.pet.affinity)
+  .sort((x,y)=>petAffinityOf(y.pet)-petAffinityOf(x.pet))
   .map(({pet,hp})=>{const stage=fightStage(pet)!,level=petLevelOf(pet);
    // 防御和出征一样按真实身份算（lib/domain/pet-defense.ts），开打时定下
-   return {petId:pet.id,kind:pet.kind,stage,level,hp:hp.hp,max:hp.max,defense:petDefenseOf(s,p.id,pet.kind,stage,level),name:pet.name??petInfo(pet.kind)?.name??'',affinity:pet.affinity}});
+   return {petId:pet.id,kind:pet.kind,stage,level,hp:hp.hp,max:hp.max,defense:petDefenseOf(s,p.id,pet.kind,stage,level),name:pet.name??petInfo(pet.kind)?.name??'',affinity:petAffinityOf(pet)}});
 }
 const keep=(s:State,d:PetDuel)=>{s.settings.petDuels=[...duelsOf(s).filter(x=>x.id!==d.id),d].slice(-duelsKept)};
 
