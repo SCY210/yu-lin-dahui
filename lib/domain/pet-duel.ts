@@ -6,10 +6,11 @@ import {activeCapture} from './pet-capture-rules';
 import {petInfo,petLevelOf,type PetRecord} from './pet-catalog';
 import {battleSpirit,restingUntil,sortieShare,stageRank,winShare,woundHealAt,type FightStage} from './pet-battle-rules';
 import {fightStage,isWounded,limitsOf,petHp,playingNow,rival,setFight,sortieBlock} from './pet-battle';
-import {duelSizes,duelWaitingFor,type DuelFighter,type DuelState} from './pet-duel-rules';
+import {duelSizes,duelWaitingFor,type DuelFighter,type DuelSize,type DuelState} from './pet-duel-rules';
 import {duelInviteMs,duelLogLimit,duelOf,duelsKept,duelsOf,liveDuel,type PetDuel,type PetDuelLog} from './pet-duel-store';
 import {fail,type Account,type Player,type State} from './types';
 import {petDefenseOf} from './pet-defense';
+import {isGuest} from './guests';
 
 /** 灵宠约战 (docs/PET_DUEL.md) in the club's records: asking, answering, calling off, and what a finished duel leaves
  * behind. The duel itself is fought in a room (lib/pet-duel-room.ts) with lib/domain/pet-duel-rules.ts. */
@@ -30,6 +31,25 @@ export function duelRoster(s:State,p:Player,now:number):DuelFighter[]{
   .map(({pet,hp})=>{const stage=fightStage(pet)!,level=petLevelOf(pet);
    // 防御和出征一样按真实身份算（lib/domain/pet-defense.ts），开打时定下
    return {petId:pet.id,kind:pet.kind,stage,level,hp:hp.hp,max:hp.max,defense:petDefenseOf(s,p.id,pet.kind,stage,level),name:pet.name??petInfo(pet.kind)?.name??'',affinity:pet.affinity}});
+}
+/** Why this member cannot look for a duel of this size now, if they cannot: the same as asking someone. */
+export function duelMatchBlock(s:State,p:Player|undefined,size:number,now:number):string|undefined{
+ if(!p?.enabled||isGuest(s,p.id)||!s.accounts.some(x=>x.playerId===p.id))return '只有已启用的正式球友能约战';
+ if(!(duelSizes as readonly number[]).includes(size))return '约战只能比 1～3 只';
+ if(playingNow(s,p.id,now))return '活动进行中不能约战，等这场打完再来';
+ const block=sortieBlock(limitsOf(s),p.pets,now);if(block)return block;
+ if(duelOf(s,p.id,now))return '你已经有一场约战了，先打完它';
+ if(duelRoster(s,p,now).length<size)return `你能出战的灵宠不够 ${size} 只：要已破壳、没重伤、气血不少于 25%`;
+}
+/** 匹配 (lib/pet-duel-lobby.ts): two members looking for a duel of the same size meet; it starts as accepted, and both
+ * use a sortie when it ends. `id` makes it safe to try again. */
+export function petDuelMatch(s:State,from:string,to:string,size:DuelSize,id:string,now:number){
+ const prior=duelsOf(s).find(d=>d.id===id);if(prior)return prior;
+ if(from===to)fail('不能和自己约战');
+ for(const playerId of [from,to]){const why=duelMatchBlock(s,s.players.find(x=>x.id===playerId),size,now);if(why)fail(why)}
+ const d:PetDuel={id,from,to,size,at:now,status:'accepted',acceptedAt:now,match:true};keep(s,d);
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:'system:pet-duel',action:'petDuelMatch',reason:'灵宠约战匹配',changes:{duelId:id,from,to,size}});
+ return d;
 }
 const keep=(s:State,d:PetDuel)=>{s.settings.petDuels=[...duelsOf(s).filter(x=>x.id!==d.id),d].slice(-duelsKept)};
 
@@ -106,7 +126,8 @@ export function settlePetDuel(s:State,duelId:string,st:DuelState,now:number):Pet
   });
  });
  coins=Math.round(coins);
- const challenger=holding(players[0]);challenger.sorties=[...(challenger.sorties??[]).filter(t=>now-t<8*86400000),now];
+ // the one who asked uses a sortie; matched, both asked
+ for(const p of d.match?players:[players[0]]){const h=holding(p!);h.sorties=[...(h.sorties??[]).filter(t=>now-t<8*86400000),now]}
  const log:PetDuelLog={id:d.id,at:now,size:d.size,players:[d.from,d.to],names:[players[0].name,players[1].name],
   pets:st.sides.map(side=>side.pets.map(x=>({petId:x.petId,kind:x.f.kind,stage:x.f.stage,level:x.f.level,name:x.name,hp:x.f.hp,max:x.f.max,end:x.hp}))) as PetDuelLog['pets'],
   winner:won,reason:st.end.reason,coins,steps:st.steps};

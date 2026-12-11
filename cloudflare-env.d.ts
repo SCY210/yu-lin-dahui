@@ -9,6 +9,8 @@ declare namespace Cloudflare {
     DB?: D1Database;
     /** 灵宠约战的对战房间 (lib/pet-duel-room.ts). */
     PET_DUEL?: DurableObjectNamespace<import('./lib/pet-duel-room').PetDuelRoom>;
+    /** 约战匹配大厅 (lib/pet-duel-lobby.ts). */
+    PET_DUEL_LOBBY?: DurableObjectNamespace<import('./lib/pet-duel-lobby').PetDuelLobby>;
     BUCKET?: R2Bucket;
     IMAGES?: ImagesBinding;
     PUSH_VAPID_PUBLIC_KEY?: string;

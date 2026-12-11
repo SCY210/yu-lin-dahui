@@ -4,7 +4,8 @@ import type {DuelEnd,DuelSize,DuelStep} from './pet-duel-rules';
 
 /** 灵宠约战 (docs/PET_DUEL.md) as the club keeps it: the invitations, and each finished duel in both members' records. */
 export type PetDuel={id:string;from:string;to:string;size:DuelSize;at:number;status:'invited'|'accepted'|'declined'|'cancelled'|'done';
- acceptedAt?:number;doneAt?:number;winner?:string};
+ acceptedAt?:number;doneAt?:number;winner?:string;
+ /** 匹配来的（lib/pet-duel-lobby.ts）：两边都是自己要打的，都算一次出征。 */match?:true};
 export type PetDuelLogPet={petId:string;kind:string;stage:FightStage;level:number;name:string;hp:number;max:number;end:number};
 export type PetDuelLog={id:string;at:number;size:DuelSize;players:[string,string];names:[string,string];pets:[PetDuelLogPet[],PetDuelLogPet[]];
  winner:0|1;reason:DuelEnd['reason'];coins:number;steps:DuelStep[]};

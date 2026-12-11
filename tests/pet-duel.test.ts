@@ -5,7 +5,7 @@ import {apply} from '../lib/domain/commands';
 import {treasureBalance} from '../lib/domain/treasure-shop';
 import {type PetKind,type PetRecord} from '../lib/domain/pets';
 import {petBattle,petBattleView,petHp} from '../lib/domain/pet-battle';
-import {duelRoster,petDuelAnswer,petDuelCancel,petDuelInvite,settlePetDuel} from '../lib/domain/pet-duel';
+import {duelMatchBlock,duelRoster,petDuelAnswer,petDuelCancel,petDuelInvite,petDuelMatch,settlePetDuel} from '../lib/domain/pet-duel';
 import {applyDuelMove,duelWaitingFor,forfeitDuel,startDuel,timeoutMove} from '../lib/domain/pet-duel-rules';
 import {duelInviteMs,duelStaleMs,inDuel} from '../lib/domain/pet-duel-store';
 import {realmLedger} from '../lib/domain/realm-rating';
@@ -83,4 +83,22 @@ test('leaving the room: the one who stayed wins, with no coins when nothing fell
  const st=startDuel([{playerId:'A',pets:duelRoster(s,player(s,'A'),t0)},{playerId:'B',pets:duelRoster(s,player(s,'B'),t0)}],1);
  forfeitDuel(st,1,'left');const log=settlePetDuel(s,d.id,st,t0+1000)!;
  assert.deepEqual([log.winner,log.reason,log.coins],[0,'left',0]);assert.equal(player(s,'A').pets!.items[0].wins,1);
+});
+
+test('约战匹配: who may look for a duel, the match starts accepted, and both use a sortie when it ends',()=>{
+ const s=fixture();give(s,'A','fire');give(s,'A','qing');give(s,'B','water');give(s,'C','qilin');
+ assert.equal(duelMatchBlock(s,player(s,'A'),2,t0),undefined);
+ assert.match(duelMatchBlock(s,player(s,'B'),2,t0)!,/不够 2 只/);
+ assert.match(duelMatchBlock(s,player(s,'B'),4,t0)!,/1～3 只/);
+ assert.match(duelMatchBlock(s,undefined,1,t0)!,/正式球友/);
+ assert.throws(()=>petDuelMatch(s,'A','A',1,uuid(),t0),/自己/);
+ assert.throws(()=>petDuelMatch(s,'A','B',2,uuid(),t0),/不够 2 只/,'checked again when they meet');
+ const id=uuid(),d=petDuelMatch(s,'A','B',1,id,t0);
+ assert.equal(d.status,'accepted');assert.equal(d.match,true);assert.ok(inDuel(s,'A',t0)&&inDuel(s,'B',t0));
+ assert.equal(petDuelMatch(s,'A','B',1,id,t0).id,id,'once per id');
+ assert.match(duelMatchBlock(s,player(s,'C'),1,t0)??'',/^$/);assert.match(duelMatchBlock(s,player(s,'A'),1,t0)!,/已经有一场约战/);
+ const log=settlePetDuel(s,id,fightOut(s,id),t0+60000)!;assert.ok(log);
+ assert.equal(player(s,'A').pets!.sorties!.length,1);assert.equal(player(s,'B').pets!.sorties!.length,1,'matched: both asked for it');
+ assert.match(duelMatchBlock(s,player(s,'A'),1,t0+60000)!,/出征/,'it counted as the sortie of the day');
+ assert.equal(duelMatchBlock(s,player(s,'A'),1,t0+day),undefined,'free again the next day');
 });

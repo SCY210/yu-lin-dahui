@@ -10,7 +10,7 @@ import {sqliteD1} from './helpers/sqlite-d1.mjs';
 
 mkdirSync('.test-output',{recursive:true});
 const fixture=globalThis.__petDuel={env:{},identity:new AsyncLocalStorage()};
-await build({stdin:{contents:`export {POST} from './app/api/club/route';export {POST as ticket} from './app/api/pet-duel/route';export {PetDuelRoom} from './lib/pet-duel-room';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';`,resolveDir:process.cwd(),loader:'ts'},
+await build({stdin:{contents:`export {POST} from './app/api/club/route';export {POST as ticket} from './app/api/pet-duel/route';export {GET as lobbyCount,POST as matchTicket} from './app/api/pet-duel/match/route';export {PetDuelRoom} from './lib/pet-duel-room';export {PetDuelLobby} from './lib/pet-duel-lobby';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';`,resolveDir:process.cwd(),loader:'ts'},
  outfile:'.test-output/pet-duel-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-duel',setup(b){
  b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'duel'}));
  b.onResolve({filter:/(?:^|\/)auth$/},()=>({path:'auth',namespace:'duel'}));
@@ -25,17 +25,17 @@ let clock=api.coinEpoch;const originalNow=Date.now;Date.now=()=>clock;
 
 // One room object per duel, as Durable Objects are; its storage, sockets and alarm are plain objects here.
 const rooms=new Map();
-function roomFor(name){
- if(!rooms.has(name)){
-  const storage=new Map(),sockets=[];let alarm=null;
-  const ctx={storage:{get:async k=>structuredClone(storage.get(k)),put:async(k,v)=>{storage.set(k,structuredClone(v))},setAlarm:async t=>{alarm=t},deleteAlarm:async()=>{alarm=null}},
-   acceptWebSocket:ws=>{sockets.push(ws)},getWebSockets:()=>sockets.filter(ws=>!ws.closed),setWebSocketAutoResponse:()=>{},blockConcurrencyWhile:async f=>f()};
-  const room=new api.PetDuelRoom(ctx,fixture.env);room.alarmAt=()=>alarm;rooms.set(name,room);
- }
- return rooms.get(name);
+function fakeObject(Kind){
+ const storage=new Map(),sockets=[];let alarm=null;
+ const ctx={storage:{get:async k=>structuredClone(storage.get(k)),put:async(k,v)=>{storage.set(k,structuredClone(v))},delete:async k=>storage.delete(k),setAlarm:async t=>{alarm=t},deleteAlarm:async()=>{alarm=null}},
+  acceptWebSocket:ws=>{sockets.push(ws)},getWebSockets:()=>sockets.filter(ws=>!ws.closed),setWebSocketAutoResponse:()=>{},blockConcurrencyWhile:async f=>f()};
+ const o=new Kind(ctx,fixture.env);o.alarmAt=()=>alarm;return o;
 }
+function roomFor(name){if(!rooms.has(name))rooms.set(name,fakeObject(api.PetDuelRoom));return rooms.get(name)}
 fixture.env.PET_DUEL={idFromName:name=>name,get:name=>({fetch:(url,init)=>roomFor(name).fetch(new Request(url,init))})};
-const socket=()=>({sent:[],closed:false,send(m){this.sent.push(JSON.parse(m))},serializeAttachment(v){this.att=v},deserializeAttachment(){return this.att},close(){this.closed=true},
+const lobby=fakeObject(api.PetDuelLobby);
+fixture.env.PET_DUEL_LOBBY={idFromName:name=>name,get:name=>{assert.equal(name,'lobby');return {fetch:(url,init)=>lobby.fetch(new Request(url,init))}}};
+const socket=()=>({sent:[],closed:false,readyState:1,send(m){if(this.closed)throw new Error('closed');this.sent.push(JSON.parse(m))},serializeAttachment(v){this.att=v},deserializeAttachment(){return this.att},close(){this.closed=true;this.readyState=3},
  get last(){return this.sent.filter(m=>m.t==='room').at(-1)}});
 
 const identity=id=>({userId:id,method:'password',displayName:'Fictional '+id});
@@ -105,5 +105,29 @@ try{
  assert.ok(a.pets.items.every(p=>p.fought===clock-0||p.fought<=clock),'both rest after it');
  await room.alarm();assert.equal((await api.load()).revision,stored.revision,'settled once');
  r=await ticket('member1',duel.id);assert.equal(r.status,409,'a finished duel has no room to go back to');
- console.log('PASS pet duel: invite, tickets, both in the room, picks and the slow picker, turns, a timeout, leaving, the result saved once');
+
+ // 匹配: the next day. Both look for 1 against 1 in the lobby and meet; a third one with too few pets cannot even look.
+ clock+=86400000;
+ const matchTicket=(id,size)=>fixture.identity.run(identity(id),()=>api.matchTicket(new Request(origin+'/api/pet-duel/match',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({size})})));
+ const seek=async(id,size)=>{const r=await matchTicket(id,size);assert.equal(r.status,200,await r.clone().text());const {url}=await r.json(),u=new URL(url,origin);
+  assert.equal(u.pathname,'/api/pet-duel/match-ws');const t=u.searchParams.get('t'),ticket=await lobby.ctx.storage.get('ticket:'+t);assert.ok(ticket);
+  const ws=socket();await lobby.join(ws,ticket);return ws};
+ r=await matchTicket('member3',1);assert.equal(r.status,409);assert.match((await r.json()).error,/不够 1 只/);
+ r=await matchTicket('member1',4);assert.equal(r.status,400);
+ const seekA=await seek('member1',1);
+ assert.equal(seekA.sent.at(-1).t,'waiting');assert.equal(seekA.sent.at(-1).waiting[1],1);assert.equal(lobby.alarmAt(),clock+180000,'three minutes at most');
+ r=await fixture.identity.run(identity('member2'),()=>api.lobbyCount());assert.deepEqual((await r.json()).waiting,{1:1,2:0,3:0},'others can see someone is waiting');
+ const seekB2=await seek('member2',2);assert.equal(seekB2.sent.at(-1).t,'waiting','another size does not meet');
+ const seekB=await seek('member2',1);assert.ok(seekB2.closed,'a newer search of the same member takes over');assert.equal(seekB2.sent.at(-1).t,'replaced');
+ const met=seekA.sent.at(-1);assert.equal(met.t,'matched');assert.deepEqual(seekB.sent.at(-1),met);assert.ok(seekA.closed&&seekB.closed);
+ stored=await api.load();const m=stored.settings.petDuels.find(x=>x.id===met.duelId);
+ assert.equal(m.status,'accepted');assert.equal(m.match,true);assert.equal(m.from,'p1','the one who waited longer');assert.equal(m.to,'p2');
+ const a1=await enter('member1',m.id),b1=await enter('member2',m.id);assert.equal(b1.last.phase,'picking');assert.equal(a1.last.phase,'picking','into the room as usual');
+ r=await matchTicket('member1',1);assert.equal(r.status,409,'one duel at a time');
+ // nobody comes: after three minutes the search ends
+ clock+=86400000*2;
+ const alone=await seek('member3',1).catch(()=>null);assert.equal(alone,null,'member3 still cannot');
+ const waitA=await seek('member1',1);clock+=179000;await lobby.alarm();assert.equal(waitA.sent.at(-1).t,'waiting');
+ clock+=1000;await lobby.alarm();assert.equal(waitA.sent.at(-1).t,'timeout');assert.ok(waitA.closed);assert.equal(lobby.alarmAt(),null)
+ console.log('PASS pet duel: invite, tickets, both in the room, picks and the slow picker, turns, a timeout, leaving, the result saved once; matching in the lobby, one search each, the timeout');
 }finally{Date.now=originalNow;db.close?.()}
