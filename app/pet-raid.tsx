@@ -42,17 +42,55 @@ function projected(r:Raid,t:number){
  return {hp:p.hp,fell:p.fell,done:p.done};
 }
 
+/** Whichever is newer: the raid in the club view, or the one read on its own. */
+const newer=(a:RaidView|undefined,b:RaidView|null)=>b&&(!a||(b.raid?.asOf??Infinity)>(a.raid?.asOf??0))?b:a;
+/** Something the rest of the page shows has changed (one's own go over, a boss down, the raid over): fetch the whole
+ * club view now (app/club-app.tsx listens). */
+const clubStale=()=>window.dispatchEvent(new Event('yulin:club-stale'));
+/** CPU (2026-12-11): while goes are being fought, the 斗法 page follows the raid on its own (/api/pet-raid, built from the
+ * shared state without the rest of the club view), every 10 seconds when one's own go is on and 15 otherwise; the whole
+ * view, which the server rebuilds after every save, is then read only every 30–60 seconds (app/club-app.tsx). */
+function useFreshRaid(view:RaidView|undefined){
+ const [fresh,setFresh]=useState<RaidView|null>(null),cur=newer(view,fresh),r=cur?.raid??null;
+ const every=r?.live.length?(r.mine?10000:15000):0,key=r?`${r.id}:${r.stage}:${r.mine??''}`:'';
+ const last=useRef(cur);
+ useEffect(()=>{last.current=cur},[cur]);
+ useEffect(()=>{
+  if(!every)return;
+  let stopped=false,timer:ReturnType<typeof setTimeout>|undefined;
+  const tick=async()=>{
+   if(stopped)return;
+   if(!document.hidden)try{
+    const res=await fetch('/api/pet-raid',{cache:'no-store',credentials:'same-origin'});
+    if(res.ok&&!stopped){
+     const next=await res.json() as RaidView,was=last.current?.raid,now=next.raid;
+     setFresh(next);
+     if(was&&(!now||now.id!==was.id||now.stage!==was.stage||(!!was.mine&&!now.mine)||(!!now.wonAt&&!was.wonAt)||now.on!==was.on))clubStale();
+    }
+   }catch{/* the club view's own refresh reports the connection */}
+   if(!stopped)timer=setTimeout(tick,every);
+  };
+  timer=setTimeout(tick,every);
+  return()=>{stopped=true;clearTimeout(timer)};
+ },[every,key]);
+ return cur;
+}
 export function RaidBlock({data,battle,open,busy}:{data:ClubData;battle:BattleView;open:CardContext['open'];run:Run;busy:boolean}){
- const view=battle.raid as RaidView|undefined,r=view?.raid??null;
+ const view=useFreshRaid(battle.raid as RaidView|undefined),r=view?.raid??null;
  const now=useServerClock(r?.asOf??0,!!r?.live.length);
  // one's own go fills the screen, live, until it is over (宗主 2026-12-11: no leaving mid-fight); the last finished one can be watched again
  const mine=r?.live.find(x=>x.id===r.mine)??null,[closed,setClosed]=useState<string[]>([]),[replay,setReplay]=useState<Log|null>(null);
- const watching=mine&&!closed.includes(mine.id)?mine:null;
+ // the go is kept on screen after the server has settled it, with its result, until 「返回」
+ const [held,setHeld]=useState<{go:Live;raid:Raid}|null>(null);
+ if(mine&&r&&(held?.go!==mine||held.raid!==r))setHeld({go:mine,raid:r});
+ const watching=held&&!closed.includes(held.go.id)?held:null,settled=!!watching&&!mine;
+ const final=settled&&r?.last?.id===watching.go.id?r.last:null;
+ const after=settled&&r&&watching?{dealt:final?.dealt??null,won:!!final?.won,fellByOther:!final?.won&&(r.stage>watching.go.stage||!!r.wonAt)}:undefined;
  if(!view)return null;
  if(!r)return view.canStart?<section className="raid raid-off"><b>首领战</b><p className="pet-note">还没有开启。</p><OwnerStart open={open} busy={busy} defaults={view.defaults}/></section>:null;
  const owner=battle.owner,proj=projected(r,now),on=r.on&&now<r.endAt&&!(proj.fell&&r.stage===r.bosses.length-1);
  const fighting=!!mine&&now<timelineOf(mine as RaidGo).end&&!proj.fell;
- const box=watching?<RaidStage key={watching.id} go={watching} raid={r} live now={now} onClose={()=>setClosed(c=>[...c,watching.id])}/>
+ const box=watching?<RaidStage key={watching.go.id} go={watching.go} raid={watching.raid} live now={now} after={after} onClose={()=>setClosed(c=>[...c,watching.go.id])}/>
   :replay?<RaidStage key={'r'+replay.id} go={replay} raid={r} now={now} onClose={()=>setReplay(null)}/>:null;
  return <section className={'raid'+(r.on?'':' raid-over')} aria-label="首领战">
   {r.on&&!r.wonAt&&<RaidStory raid={r}/>}
@@ -164,7 +202,8 @@ function OwnerTools({raid:r,boss,hp,open,busy}:{raid:Raid;boss:Raid['bosses'][nu
 
 /** One go in the boss view. `live`: on the server's clock, the boss's 气血 being everyone's at that moment, and stopping
  * where the boss fell, whoever brought it down. Otherwise a replay of a finished go, as far as it counted. */
-function RaidStage({go,raid:r,live,now,onClose}:{go:Live|Log;raid:Raid;live?:boolean;now:number;onClose:()=>void}){
+/** `after`: one's own live go that the server has since settled, shown at its end with what it really did. */
+function RaidStage({go,raid:r,live,now,after,onClose}:{go:Live|Log;raid:Raid;live?:boolean;now:number;after?:{dealt:number|null;won:boolean;fellByOther:boolean};onClose:()=>void}){
  const ok=go.v===raidRulesVersion,line=useMemo(()=>ok?timelineOf(go as RaidGo):null,[go,ok]);
  const frame=useRef<HTMLIFrameElement>(null),[ready,setReady]=useState(false),[flat,setFlat]=useState(false),[local,setLocal]=useState(0);
  const post=useCallback((m:unknown)=>frame.current?.contentWindow?.postMessage(m,location.origin),[]);
@@ -173,7 +212,7 @@ function RaidStage({go,raid:r,live,now,onClose}:{go:Live|Log;raid:Raid;live?:boo
  const fellAt=live&&proj?.fell&&r.stage===stageAt?proj.fell.t:Infinity;
  const shown=!line?0:live?line.events.filter(e=>e.t<=Math.min(now,fellAt)).length:Math.min(local,go.done||line.events.length);
  const total=live?line?.events.length??0:go.done||line?.events.length||0;
- const over=live?(now>=Math.min(line?.end??0,fellAt)||(proj?.fell!==undefined&&r.stage===stageAt)):shown>=total;
+ const over=!!after||(live?(now>=Math.min(line?.end??0,fellAt)||(proj?.fell!==undefined&&r.stage===stageAt)):shown>=total);
  useEffect(()=>{const listen=(e:MessageEvent)=>{if(e.origin!==location.origin||e.source!==frame.current?.contentWindow||!e.data)return;
   if(e.data.type==='raid:ready')setReady(true);else if(e.data.type==='raid:nowebgl'||e.data.type==='raid:error'){setFlat(true);setReady(true)}};
   addEventListener('message',listen);return()=>removeEventListener('message',listen)},[]);
@@ -193,12 +232,12 @@ function RaidStage({go,raid:r,live,now,onClose}:{go:Live|Log;raid:Raid;live?:boo
    post({type:'raid:step',step:{...s,hp,...moveLook(s,go)}});post({type:'raid:rage',rage:Math.round(rageOf(s.round)*100)})}
   // the boss's 气血 is everyone's: it moves between one's own moves too, and falls here whoever brought it down
   if(live&&proj)post({type:'raid:boss',hp:proj.hp,...(proj.fell&&proj.fell.goId!==go.id?{note:'被同门打倒了'}:{})});
-  if(over)post({type:'raid:end',won:live?proj?.fell?.goId===go.id:!!(go as Log).won});
+  if(over)post({type:'raid:end',won:after?after.won:live?proj?.fell?.goId===go.id:!!(go as Log).won});
  },[ready,line,shown,over,live,proj?.hp]); // eslint-disable-line react-hooks/exhaustive-deps
- const step=shown>0&&line?line.steps[shown-1]:null,dealt=live?projectedDealt(r,go,now):go.dealt;
+ const step=shown>0&&line?line.steps[shown-1]:null,dealt=after?.dealt??(live?projectedDealt(r,go,now):go.dealt);
  const fellBy=live&&proj?.fell&&r.stage===stageAt?proj.fell:null;
  // 宗主 2026-12-11: the fight fills the screen, no words over it and no way out until it is over; then only the result
- const head=fellBy?(fellBy.goId===go.id?`打倒了${boss.name}！`:`${boss.name}被同门打倒了`)
+const head=after?.won?`打倒了${boss.name}！`:after?.fellByOther?`${boss.name}被同门打倒了`:fellBy?(fellBy.goId===go.id?`打倒了${boss.name}！`:`${boss.name}被同门打倒了`)
   :live?'全队倒下':(go as Log).won?`打倒了${go.boss.name}！`:`对${go.boss.name}`;
  const host=useSyncExternalStore(noStore,()=>document.body,()=>null);
  useEffect(()=>{const root=document.documentElement,was=root.style.overflow;root.style.overflow='hidden';return()=>{root.style.overflow=was}},[]);
