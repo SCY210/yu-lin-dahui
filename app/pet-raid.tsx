@@ -3,7 +3,7 @@ import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
-import {sortieShare} from '../lib/domain/pet-battle-rules';
+import {petArts,sortieShare,type ArtId} from '../lib/domain/pet-battle-rules';
 import {raidEnrage,rageOf,raidProject,raidRulesVersion,raidStepMs,timelineOf,type RaidGo,type RaidStep} from '../lib/domain/pet-raid-rules';
 import {madridDateTime} from '../lib/time-planning';
 import {epoch} from './form-fields';
@@ -65,7 +65,7 @@ export function RaidBlock({data,battle,open,busy}:{data:ClubData;battle:BattleVi
   {r.feed.length>0&&<><h3>战况</h3><ul className="raid-feed">{r.feed.slice(0,6).map((x,i)=><li key={i}><b>{x.name}</b> 带 {x.pets} 只灵宠打掉{r.bosses[x.stage]?.name??''} {count(x.damage)}{x.down?'，把它打倒了！':''}</li>)}</ul></>}
   {r.last&&!fighting&&<div className="pet-actions"><button type="button" className="ghost" onClick={()=>setReplay(r.last)}>回放我上一次出手</button></div>}
   <RaidRules raid={r}/>
-  {owner&&r.on&&<OwnerTools raid={r} boss={r.bosses[r.stage]} open={open} busy={busy}/>}
+  {owner&&!r.wonAt&&!r.stoppedAt&&!(proj.fell&&r.stage===r.bosses.length-1)&&<OwnerTools raid={r} boss={r.bosses[r.stage]} hp={proj.hp} open={open} busy={busy}/>}
   {owner&&!r.on&&view.canStart&&<OwnerStart open={open} busy={busy} defaults={view.defaults}/>}
   {box}
  </section>;
@@ -118,11 +118,16 @@ function OwnerStart({open,busy,defaults}:{open:CardContext['open'];busy:boolean;
   x=>({endAt:epoch(String(x.endAt)),price:Number(x.price),guardianHp:Number(x.guardianHp),bossHp:Number(x.bossHp)}),
   '三大护法依次出场，再是白泽（防御 ×5、会群攻）。打倒白泽的那一下按伤害排名发奖；时间到了没打倒就不发奖。开启后所有球友都能看到。')}>宗主：开启首领战</button></div>;
 }
-function OwnerTools({raid:r,boss,open,busy}:{raid:Raid;boss:Raid['bosses'][number];open:CardContext['open'];busy:boolean}){
+/** The owner, until 白泽 falls or it is called off (also once time has run out: a later end opens it again). Each form sends
+ * only what was changed: the boss's 气血 moves while goes are on, so it is never sent back unchanged. */
+function OwnerTools({raid:r,boss,hp,open,busy}:{raid:Raid;boss:Raid['bosses'][number];hp:number;open:CardContext['open'];busy:boolean}){
+ const endAt=madridDateTime(r.endAt).slice(0,16);
  return <div className="pet-actions">
-  <button type="button" className="secondary" disabled={busy} onClick={()=>open('调整首领战','petRaidEdit',{endAt:madridDateTime(r.endAt).slice(0,16),price:r.price,hp:boss.hp},
-   [{key:'endAt',label:'结束时间',type:'datetime-local'},{key:'price',label:'每次出手的羽币',type:'number'},{key:'hp',label:`${boss.name}剩下的气血（上限 ${count(boss.max)}）`,type:'number'}],
-   x=>({endAt:epoch(String(x.endAt)),price:Number(x.price),hp:Number(x.hp)}),'改了马上生效。')}>宗主：调整首领战</button>
+  <button type="button" className="secondary" disabled={busy} onClick={()=>open('修改结束时间','petRaidEdit',{endAt},
+   [{key:'endAt',label:'结束时间',type:'datetime-local'}],x=>({endAt:epoch(String(x.endAt))}),'改了马上生效。时间已经到了的，改到以后就重新开打。')}>宗主：修改结束时间</button>
+  <button type="button" className="secondary" disabled={busy} onClick={()=>open('调整首领战','petRaidEdit',{price:r.price,hp},
+   [{key:'price',label:'每次出手的羽币',type:'number'},{key:'hp',label:`${boss.name}剩下的气血（上限 ${count(boss.max)}）`,type:'number'}],
+   x=>({...(Number(x.price)!==r.price?{price:Number(x.price)}:{}),...(Number(x.hp)!==hp?{hp:Number(x.hp)}:{})}),'改了马上生效。气血不改就照现在实时的算。')}>宗主：调整首领战</button>
   <button type="button" className="ghost" disabled={busy} onClick={()=>open('结束首领战','petRaidStop',{},[],()=>({}),'现在就结束，不发奖。已经花掉的羽币不退。')}>宗主：结束（不发奖）</button>
  </div>;
 }
@@ -155,7 +160,7 @@ function RaidStage({go,raid:r,live,now,onClose}:{go:Live|Log;raid:Raid;live?:boo
  useEffect(()=>{if(!ready||!line)return;
   while(sent.current<shown){const s=line.steps[sent.current++];
    const hp=live&&proj?{team:s.hp.team,boss:raidProject(boss.hp,boss.max,r.live as RaidGo[],line.events[sent.current-1].t).hp}:s.hp;
-   post({type:'raid:step',step:{...s,hp}});post({type:'raid:rage',rage:Math.round(rageOf(s.round)*100)})}
+   post({type:'raid:step',step:{...s,hp,...moveLook(s,go)}});post({type:'raid:rage',rage:Math.round(rageOf(s.round)*100)})}
   // the boss's 气血 is everyone's: it moves between one's own moves too, and falls here whoever brought it down
   if(live&&proj)post({type:'raid:boss',hp:proj.hp,...(proj.fell&&proj.fell.goId!==go.id?{note:'被同门打倒了'}:{})});
   if(over)post({type:'raid:end',won:live?proj?.fell?.goId===go.id:!!(go as Log).won});
@@ -180,6 +185,11 @@ function RaidStage({go,raid:r,live,now,onClose}:{go:Live|Log;raid:Raid;live?:boo
 function projectedDealt(r:Raid,go:Live|Log,t:number){
  const line=timelineOf(go as RaidGo),p=projected(r,t),until=p.fell&&p.fell.t<t?p.fell.t:t;
  return Math.min(go.boss.hp,line.events.filter(e=>e.t<=until&&e.delta>0).reduce((n,e)=>n+e.delta,0));
+}
+/** How a move looks in the boss view: its 五行 (a 秘术 by its own) and whether it comes big. */
+function moveLook(s:RaidStep,go:Live|Log){
+ const kind=s.by===0?go.team[s.pet]?.kind:go.boss.kind,art=s.move&&s.move in petArts?petArts[s.move as ArtId]:undefined;
+ return {el:art?.element??(kind?petInfo(kind)?.element:undefined)??'通用',big:!!art};
 }
 function raidCaption(s:RaidStep,log:Live|Log){
  const pet=(k:number)=>log.team[k]?.name||label(log.team[k]?.kind??''),boss=log.boss.name,rage=rageOf(s.round)?`（狂暴 +${Math.round(rageOf(s.round)*100)}%）`:'';

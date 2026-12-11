@@ -138,6 +138,7 @@ test('打倒白泽的那一下结算：第 1 名白泽蛋 + 200，第 2–6 名�
  assert.deepEqual(r.prizes.map(x=>x.damage),[...r.prizes.map(x=>x.damage)].sort((a,b)=>b-a),'by damage');
  assert.equal(raidCoinsFor(11),20);
  heal(s,4);assert.throws(()=>hit(s,4,first.t+10),/已经被打倒/);
+ assert.throws(()=>petRaidEdit(s,acct(s,0),{endAt:end+3600000},first.t+10),/已经被打倒/);
  assert.equal(advancePetRaid(s,first.t+20),false);
  assert.equal(s.audits.filter(x=>x.action==='petRaidWin').length,1,'once');
  assert.ok(raidOver(s,first.t+20));
@@ -152,6 +153,12 @@ test('时间到了白泽没倒：正在打的停在结束时间，不发奖，�
  assert.throws(()=>hit(s,2,end),/已经结束/);
  assert.equal(r.live.length,0);assert.ok(r.logs.p1.done<timelineOf(go).events.length);assert.ok(timelineOf(go).events.slice(0,r.logs.p1.done).every(e=>e.t<=end));
  assert.equal(r.prizes,undefined);assert.ok(raidOver(s,end));
+ // the owner may still move the end later: it opens again; an earlier one too, while it is on
+ assert.throws(()=>petRaidEdit(s,acct(s,0),{},end+1000),/没有改动/);
+ petRaidEdit(s,acct(s,0),{endAt:end+7200000},end+1000);assert.equal(r.endAt,end+7200000);assert.equal(raidOver(s,end+2000),false);
+ heal(s,2);const again=hit(s,2,end+2000);assert.equal(again.stage,0);
+ petRaidEdit(s,acct(s,0),{endAt:end+3600000},end+3000);assert.equal(r.endAt,end+3600000);
+ assert.equal(r.bosses[0].hp,50000-r.logs.p1.dealt,'an end-time change leaves the 气血 alone');
  const t=fixture();petRaidStart(t,acct(t,0),{endAt:end},now,cast);const q=t.settings.petRaid!;
  petRaidEdit(t,acct(t,0),{endAt:end+3600000,hp:1234,price:3},now);
  assert.equal(q.endAt,end+3600000);assert.equal(q.bosses[0].hp,1234);assert.equal(q.price,3);

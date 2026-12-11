@@ -130,11 +130,14 @@ export function petRaidStart(s:State,a:Account,input:unknown,now:number,cast:Rai
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petRaidStart',reason:'宗主开启首领战',changes:{raidId:r.id,endAt:r.endAt,price:r.price,hp:bosses.map(b=>b.max)}});
  return r;
 }
-/** The owner, while it is on: a later or earlier end, the price of a go, or the 气血 the boss on now has left. */
+/** The owner, until 白泽 falls or it is called off: a later or earlier end (time having run out, a later one opens it
+ * again), the price of a go, or the 气血 the boss on now has left. */
 export function petRaidEdit(s:State,a:Account,input:unknown,now:number){
  owner(s,a);const c=petRaidEditInput.parse(input),r=raidOf(s);if(!r)fail('现在没有首领战');
  advanceRaid(s,r,now,a.id);
- if(!raidOn(r,now))fail('现在没有进行中的首领战');
+ if(r.wonAt)fail('白泽已经被打倒了，首领战结束了');
+ if(r.stoppedAt)fail('首领战已经结束了');
+ if(!Object.keys(c).length)fail('没有改动');
  if(c.endAt!==undefined)r.endAt=endTime(c.endAt,now);
  if(c.price!==undefined)r.price=c.price;
  if(c.hp!==undefined){const b=r.bosses[r.stage];b.hp=Math.min(c.hp,b.max)}

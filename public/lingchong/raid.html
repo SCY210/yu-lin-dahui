@@ -29,6 +29,8 @@ canvas{display:block;width:100%;height:100%}
 .float.heal{color:#eaffea;text-shadow:0 1px 3px #13612c,0 0 6px #43c46b;font-size:14px}
 .float.miss{color:#f5f5f5;text-shadow:0 1px 3px #444;font-size:13px}
 .float.crit{font-size:23px}
+.float.skill{color:#fff6d8;text-shadow:0 1px 3px #6b4300,0 0 8px #ffbf3c;font-size:15px;letter-spacing:1px}
+.float.skill.big{font-size:19px;color:#fff;text-shadow:0 1px 3px #7a1f00,0 0 10px #ff8a3c,0 0 18px #ffd36b}
 </style>
 </head>
 <body>
@@ -132,6 +134,120 @@ async function start() {
     fx(0.9, t => { ring.scale.setScalar(1 + t * 10); ring.material.opacity = 0.85 * (1 - t / 0.9); sky.material.opacity = 0.9 * (1 - t / 0.9); },
       () => { scene.remove(ring); scene.remove(sky); ring.geometry.dispose(); ring.material.dispose(); sky.material.dispose(); });
   }
+
+  /* 技能特效: every move is drawn by its 五行 (app/pet-raid.tsx sends `el`; a 秘术 goes by its own and comes bigger):
+     火 a fireball, 水 a stream of water orbs and a splash, 雷 a bolt from the sky, 风 spinning wind blades, 土 rock spikes
+     out of the ground, 破军 a golden slash. Each is a few meshes and glow sprites for about a second, then disposed.
+     `sz` scales it up for the boss, which stands four times a pet's height. Returns how long until it lands, in seconds. */
+  const ease = k => k < 0 ? 0 : k > 1 ? 1 : k * k * (3 - 2 * k);
+  const arcAt = (a, b, k, lift, out) => out.lerpVectors(a, b, k).setY(a.y + (b.y - a.y) * k + Math.sin(k * Math.PI) * lift);
+  const chestOfPet = p => p.root.position.clone().setY(0.65), chestOfBoss = () => new THREE.Vector3(0, 2.4, -3.3);
+  const drop = o => { scene.remove(o); if (o.material) o.material.dispose(); if (o.userData.ownGeo) o.geometry.dispose(); };
+  const group = () => { const list = []; return { list, add(o) { scene.add(o); list.push(o); return o; }, glow(color, size, op) { const g = glow(color, size, op); list.push(g); return g; }, end() { list.forEach(drop); } }; };
+  const ballGeo = new THREE.SphereGeometry(1, 16, 12), coneGeo = new THREE.ConeGeometry(1, 1, 6), bladeGeo = new THREE.TorusGeometry(1, 0.09, 6, 24, Math.PI * 1.2), ringGeo = new THREE.RingGeometry(0.85, 1, 40);
+  function sparks(at, color, n, size, speed, life = 0.7) {
+    const G = group(), ps = [];
+    for (let i = 0; i < n; i++) { const g = G.glow(color, size, 1), a = Math.random() * Math.PI * 2, u = Math.random() * 2 - 1, r = Math.sqrt(1 - u * u);
+      g.position.copy(at); ps.push({ g, v: new THREE.Vector3(Math.cos(a) * r, Math.abs(u) + 0.3, Math.sin(a) * r).multiplyScalar(speed * (0.6 + Math.random() * 0.6)) }); }
+    let last = 0;
+    fx(life, t => { const dt = t - last; last = t; ps.forEach(p => { p.v.y -= 6 * dt; p.g.position.addScaledVector(p.v, dt); p.g.material.opacity = 1 - t / life; }); }, () => G.end());
+  }
+  function burst(at, color, size) { flash(at, color, size); }
+  /* 火: a fireball with a trail of embers, bursting in flames */
+  function fireFx(from, to, big, sz = 1) {
+    const G = group(), k0 = (big ? 1.6 : 1) * sz, core = G.glow(0xfff1b0, 0.5 * k0, 1), ball = G.glow(0xff7a1a, 1.1 * k0, 0.95), trail = [];
+    for (let i = 0; i < 7; i++) trail.push(G.glow(i % 2 ? 0xff5a1a : 0xffb02e, 0.5 * k0 * (1 - i / 9), 0.8));
+    const v = new THREE.Vector3(), path = [], go = 0.5;
+    fx(go, t => { const k = ease(t / go); arcAt(from, to, k, 0.9, v); core.position.copy(v); ball.position.copy(v); ball.scale.setScalar(1.1 * k0 * (1 + Math.sin(t * 40) * 0.1));
+      path.unshift(v.clone()); trail.forEach((g, i) => { const q = path[Math.min(path.length - 1, (i + 1) * 2)]; g.position.copy(q); g.material.opacity = 0.8 * (1 - i / 8); }); },
+      () => { G.end(); burst(to, 0xffa040, 2.2 * k0); sparks(to, 0xff8a2a, big ? 18 : 11, 0.16 * k0, 3.4 * sz); sparks(to, 0xffe08a, 6, 0.1 * sz, 2 * sz); });
+    return go;
+  }
+  /* 水: a string of water orbs in an arc, then a splash ring and droplets */
+  function waterFx(from, to, big, sz = 1) {
+    const G = group(), n = big ? 9 : 6, orbs = [];
+    for (let i = 0; i < n; i++) { const m = G.add(new THREE.Mesh(ballGeo, new THREE.MeshPhongMaterial({ color: 0x8fdcff, emissive: 0x2a8fd0, emissiveIntensity: 0.5, specular: 0xffffff, shininess: 100, transparent: true, opacity: 0.75, depthWrite: false })));
+      const h = G.glow(0x7fd0ff, 0.5, 0.5); m.visible = h.visible = false; orbs.push({ m, h, lag: i * 0.05, r: (0.12 + Math.random() * 0.08) * (big ? 1.4 : 1) * sz, side: (Math.random() - 0.5) * 0.8 }); }
+    const v = new THREE.Vector3(), go = 0.55, dur = go + n * 0.05;
+    fx(dur, t => orbs.forEach(o => { const k = (t - o.lag) / go; o.m.visible = o.h.visible = k >= 0 && k < 1; if (!o.m.visible) return;
+      arcAt(from, to, ease(k), 0.7, v); v.x += Math.sin(k * Math.PI) * o.side; o.m.position.copy(v); o.m.scale.setScalar(o.r); o.h.position.copy(v); o.h.scale.setScalar(o.r * 4); }),
+      () => G.end());
+    setTimeout(() => { const R = group(), ring = R.add(new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x9fe6ff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })));
+      ring.rotation.x = -Math.PI / 2; ring.position.set(to.x, 0.05, to.z);
+      fx(0.6, t => { ring.scale.setScalar((0.3 + t * (big ? 4 : 2.6)) * sz); ring.material.opacity = 0.9 * (1 - t / 0.6); }, () => R.end());
+      sparks(to, 0xbfeeff, big ? 16 : 10, 0.12 * sz, 3 * sz); kick(); }, go * 1000);
+    return go;
+  }
+  /* 雷: the sky flickers and a jagged bolt cracks down, twice */
+  function boltPath(top, bottom) {
+    const pts = [top.clone()], n = 9;
+    for (let i = 1; i < n; i++) { const k = i / n; pts.push(new THREE.Vector3(top.x + (bottom.x - top.x) * k + (Math.random() - 0.5) * 0.7, top.y + (bottom.y - top.y) * k, top.z + (bottom.z - top.z) * k + (Math.random() - 0.5) * 0.4)); }
+    pts.push(bottom.clone()); const path = new THREE.CurvePath(); for (let i = 1; i < pts.length; i++) path.add(new THREE.LineCurve3(pts[i - 1], pts[i])); return path;
+  }
+  function thunderFx(from, to, big, sz = 1) {
+    const G = group(), top = new THREE.Vector3(to.x + (Math.random() - 0.5) * 0.8, to.y + 7, to.z - 0.5), w = (big ? 1.7 : 1) * sz;
+    const charge = G.glow(0xffe45c, 0.3, 1); charge.position.copy(from);
+    const bolts = [0, 1].map(() => { const path = boltPath(top, to);
+      return [[0.04, 0xfffbe0, 1], [0.09, 0xffc21a, 0.9], [0.22, 0xffe14a, 0.4]].map(([r, color, o]) => { const m = G.add(new THREE.Mesh(new THREE.TubeGeometry(path, 36, r * w, 5, false), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending })));
+        m.userData.ownGeo = true; m.userData.o = o; m.visible = false; return m; }); });
+    const sky = G.glow(0xfff6c8, 12, 0); sky.position.set(to.x, to.y + 4, to.z - 2);
+    let sparked = false;
+    fx(0.8, t => { charge.scale.setScalar(t < 0.22 ? 0.3 + t * 4 : 0.001); charge.material.opacity = t < 0.22 ? 0.6 + Math.sin(t * 60) * 0.4 : 0;
+      const on = t > 0.22 && t < 0.6, which = t < 0.4 ? 0 : 1, fl = 0.65 + 0.35 * Math.abs(Math.sin(t * 70));
+      bolts.forEach((b, i) => b.forEach(m => { m.visible = on && i === which; m.material.opacity = m.userData.o * fl; }));
+      sky.material.opacity = on ? 0.25 * fl : 0;
+      if (t > 0.24 && !sparked) { sparked = true; burst(to, 0xfff2a0, 2 * w); sparks(to, 0xffe14a, big ? 18 : 12, 0.12 * w, 3.4 * sz); } }, () => G.end());
+    return 0.26;
+  }
+  /* 风: green-white blades of wind spin across, and a gust whirls round the target */
+  function windFx(from, to, big, sz = 1) {
+    const G = group(), n = big ? 5 : 3, blades = [], dir = to.clone().sub(from);
+    for (let i = 0; i < n; i++) { const m = G.add(new THREE.Mesh(bladeGeo, new THREE.MeshBasicMaterial({ color: i % 2 ? 0xd8ffe8 : 0x7fe8b0, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })));
+      m.visible = false; blades.push({ m, lag: i * 0.08, off: (i - (n - 1) / 2) * 0.35 * sz, s: (big ? 0.55 : 0.4) * (1 - i * 0.06) * sz }); }
+    const v = new THREE.Vector3(), go = 0.45, dur = go + n * 0.08;
+    fx(dur, t => blades.forEach(b => { const k = (t - b.lag) / go; b.m.visible = k >= 0 && k < 1; if (!b.m.visible) return;
+      v.lerpVectors(from, to, k); v.x += b.off * Math.sin(k * Math.PI); v.y += Math.sin(k * Math.PI) * 0.3; b.m.position.copy(v); b.m.scale.setScalar(b.s);
+      b.m.lookAt(v.clone().add(dir)); b.m.rotateZ(t * 26); }), () => G.end());
+    setTimeout(() => { const W = group(), ws = [0, 1, 2].map(i => { const m = W.add(new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xbfffd8, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false })));
+        m.rotation.x = -Math.PI / 2; m.position.set(to.x, (0.2 + i * 0.45) * sz, to.z); return m; });
+      fx(0.7, t => ws.forEach((m, i) => { m.scale.setScalar((0.4 + t * 1.6) * (1 - i * 0.15) * (big ? 1.5 : 1) * sz); m.rotation.z = t * 9; m.material.opacity = 0.7 * (1 - t / 0.7); }), () => W.end());
+      sparks(to, 0xc8ffe0, 8, 0.1 * sz, 2.6 * sz); kick(); }, go * 1000);
+    return go;
+  }
+  /* 土: a crack runs to the target and rock spikes burst out of the ground round it */
+  function earthFx(from, to, big, sz = 1) {
+    const G = group(), n = big ? 9 : 6, spikes = [], ground = new THREE.Vector3(to.x, 0, to.z), r0 = (big ? 0.9 : 0.6) * sz;
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + Math.random() * 0.4, m = G.add(new THREE.Mesh(coneGeo, K.toon(i % 2 ? 0x9b7a4e : 0xb8925c)));
+      const rr = r0 * (0.5 + Math.random() * 0.6); m.position.set(ground.x + Math.cos(a) * rr, 0, ground.z + Math.sin(a) * rr * 0.7); m.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35);
+      m.scale.set(0.001, 0.001, 0.001); spikes.push({ m, h: (big ? 1.5 : 1.05) * (0.6 + Math.random() * 0.6) * sz, w: (0.22 + Math.random() * 0.12) * sz, lag: 0.25 + Math.random() * 0.1 }); }
+    const dust = G.glow(0xd9c39a, 0.5, 0); dust.position.set(ground.x, 0.4, ground.z);
+    fx(1.1, t => { spikes.forEach(s => { const k = (t - s.lag) / 0.18, out = k < 0 ? 0 : k < 1 ? ease(k) : t > 0.85 ? Math.max(0, 1 - (t - 0.85) / 0.25) : 1;
+        s.m.scale.set(s.w * Math.max(0.001, out), s.h * Math.max(0.001, out), s.w * Math.max(0.001, out)); s.m.position.y = s.h * out * 0.45; });
+      dust.material.opacity = t > 0.25 ? Math.max(0, 0.7 - (t - 0.25)) : 0; dust.scale.setScalar((1 + t * 3) * sz); }, () => G.end());
+    setTimeout(() => { sparks(ground.clone().setY(0.3 * sz), 0xc9a873, big ? 14 : 9, 0.13 * sz, 2.8 * sz); kick(); }, 270);
+    return 0.3;
+  }
+  /* 破军 (通用): a great golden slash across the target */
+  function slashFx(from, to, big, sz = 1) {
+    const G = group(), m = G.add(new THREE.Mesh(new THREE.TorusGeometry(1, 0.06, 6, 30, Math.PI * 0.9), new THREE.MeshBasicMaterial({ color: 0xffe7a0, transparent: true, opacity: 1, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })));
+    m.userData.ownGeo = true; m.position.copy(to); m.lookAt(camera.position); m.rotateZ(-0.6); const s0 = (big ? 1.4 : 1) * sz;
+    fx(0.5, t => { m.scale.setScalar(s0 * (0.4 + t * 2)); m.material.opacity = 1 - t / 0.5; m.rotateZ(0.08); }, () => G.end());
+    burst(to, 0xffd36b, 2 * s0); sparks(to, 0xffe7a0, 10, 0.12 * s0, 3 * s0);
+    return 0.15;
+  }
+  const skillFx = { 火: fireFx, 水: waterFx, 雷: thunderFx, 风: windFx, 土: earthFx, 通用: slashFx };
+  /* 五行 of a move: a two-element pet (樱冠六角: 水雷) takes either one */
+  const fxOf = el => { const c = [...String(el || '')].filter(x => skillFx[x] || x === '通'); const k = String(el) === '通用' ? '通用' : c.length ? c[Math.floor(Math.random() * c.length)] : '通用'; return skillFx[k] || slashFx; };
+  /* 回气血: green sparkles rising round it; 加持: a gold ring of light at its feet */
+  function healFx(at, size) {
+    const G = group(), ps = []; for (let i = 0; i < 10; i++) { const g = G.glow(i % 2 ? 0x9bffb0 : 0xe8ffe0, 0.14 * size, 0); ps.push({ g, a: (i / 10) * Math.PI * 2, lag: i * 0.05 }); }
+    fx(1.1, t => ps.forEach(p => { const k = (t - p.lag) / 0.9; if (k < 0) return; p.g.position.set(at.x + Math.cos(p.a + k * 3) * 0.6 * size, at.y - 0.4 * size + k * 1.6 * size, at.z + Math.sin(p.a + k * 3) * 0.45 * size); p.g.material.opacity = Math.max(0, Math.sin(Math.min(1, k) * Math.PI)); }), () => G.end());
+  }
+  function buffFx(at, size) {
+    const G = group(), ring = G.add(new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffd36b, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(at.x, 0.05, at.z); const col = G.glow(0xffe7a0, 1.4 * size, 0.6); col.position.set(at.x, 0.8 * size, at.z);
+    fx(0.9, t => { ring.scale.setScalar((0.3 + t * 1.2) * size); ring.material.opacity = 0.9 * (1 - t / 0.9); col.material.opacity = 0.6 * Math.sin(t / 0.9 * Math.PI); col.scale.set(1.2 * size, (1 + t * 2) * size, 1); }, () => G.end());
+  }
   const hitText = h => h.miss ? ['闪开', 'miss'] : h.immune ? ['透明', 'miss'] : ['-' + h.damage, h.crit ? 'crit' : ''];
 
   /* one step from app/pet-raid.tsx: who moved, who got hit, everyone's 气血 after */
@@ -143,23 +259,29 @@ async function start() {
       else if (p && s.kind === 'skip') { float(overPet(p), s.note || '动弹不得', 'miss'); play(p, 'hurt', 0.4); }
       else if (p) {
         const hits = s.hits || [];
-        play(p, hits.length ? 'lunge' : 'cheer', 0.6);
-        if (hits.length) setTimeout(() => { play(boss, 'hurt', 0.4); flash(new THREE.Vector3(p.home.x * 0.3, 2.4, -2.6), hits.some(h => h.crit) ? 0xffd36b : 0xfff2b0, 1.2);
-          hits.forEach((h, i) => setTimeout(() => { const [x, c] = hitText(h); float(overBoss(), x, c); }, i * 120)); }, 260);
-        if (s.heal) float(overPet(p), '+' + s.heal, 'heal');
+        if (s.name) float(overPet(p).setY(1.9), s.name, 'skill' + (s.big ? ' big' : ''));
+        play(p, hits.length ? 'cast' : 'cheer', 0.7);
+        if (hits.length) { const land = fxOf(s.el)(chestOfPet(p), chestOfBoss(), !!s.big, 2.2);
+          setTimeout(() => { play(boss, 'hurt', 0.4); hits.forEach((h, i) => setTimeout(() => { const [x, c] = hitText(h); float(overBoss(), x, c); }, i * 120)); kick(); }, land * 1000); }
+        else if (!s.heal) buffFx(p.root.position, 1);
+        if (s.heal) { healFx(chestOfPet(p), 1); float(overPet(p), '+' + s.heal, 'heal'); }
       }
     } else {
       if (s.kind === 'burn') { float(overBoss(), (s.name || '灼烧') + ' -' + s.burn, 'aoe'); play(boss, 'hurt', 0.4); }
       else if (s.kind === 'skip') float(overBoss(), s.note || '动弹不得', 'miss');
       else if (s.kind === 'aoe') {
-        play(boss, 'cast', 1); wave();
+        play(boss, 'cast', 1); wave(); if (s.name) float(new THREE.Vector3(0, 5.6, -3.6), s.name, 'skill big');
+        (s.targets || []).forEach(k => { const p = P[k]; if (p) setTimeout(() => { flash(chestOfPet(p), 0xbfeaff, 1.3); kick(); }, 250 + p.home.distanceTo(boss.home) * 45); });
         (s.targets || []).forEach((k, i) => { const p = P[k], h = (s.hits || [])[i]; if (!p || !h) return;
           setTimeout(() => { play(p, 'hurt', 0.45); const [x, c] = hitText(h); float(overPet(p), x, c || 'aoe'); }, 250 + p.home.distanceTo(boss.home) * 45); });
       } else {
         const k = (s.targets || [])[0], p = P[k], hits = s.hits || [];
-        play(boss, hits.length ? 'lunge' : 'cast', 0.6);
-        if (p && hits.length) setTimeout(() => { play(p, 'hurt', 0.45); hits.forEach((h, i) => setTimeout(() => { const [x, c] = hitText(h); float(overPet(p), x, c); }, i * 120)); }, 260);
-        if (s.heal) float(overBoss(), '+' + s.heal, 'heal');
+        if (s.name) float(new THREE.Vector3(0, 5.6, -3.6), s.name, 'skill big');
+        play(boss, 'cast', 0.7);
+        if (p && hits.length) { const land = fxOf(s.el)(chestOfBoss(), chestOfPet(p), true, 1);
+          setTimeout(() => { play(p, 'hurt', 0.45); hits.forEach((h, i) => setTimeout(() => { const [x, c] = hitText(h); float(overPet(p), x, c); }, i * 120)); kick(); }, land * 1000); }
+        else if (!s.heal) buffFx(boss.home, 2.6);
+        if (s.heal) { healFx(chestOfBoss(), 2.4); float(overBoss(), '+' + s.heal, 'heal'); }
       }
     }
     // once down (raid:boss, someone else's blow) it stays down
