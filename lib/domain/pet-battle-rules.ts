@@ -150,10 +150,10 @@ export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,num
  psyduck:[{since:16,p:[0.84,0.905,0.735]}],
  arceus:[{since:16,p:[0.955,1.021,1.124]}],
  pikachu:[{since:16,p:[1.254,1.259,1.084]}],
- wolf:[{since:16,p:[0.82,0.882,0.974]}],
- panda:[{since:16,p:[1.05,0.92,1.05]}],
- leopard:[{since:16,p:[0.97,1.04,1.16]}],
- baize:[{since:16,p:[0.84,1.09,1]}]};
+ wolf:[{since:16,p:[0.79,0.848,0.974]}],
+ panda:[{since:16,p:[0.985,0.848,0.956]}],
+ leopard:[{since:16,p:[0.943,1.029,1.174]}],
+ baize:[{since:16,p:[0.861,1.129,1]}]};
 /** 赢了回血 (2026-12-11, 宗主; changed to winnerHp below the same day): the side that won gets 气血 back once the fight is over. Defending (守家, side 1) and
  * winning, it is back where it was before the fight; setting out (出征, side 0) and winning, half of what it lost this
  * fight comes back. The replay still shows the fight as it was; the losing side keeps what it has left. In 约战
@@ -182,10 +182,11 @@ export const powerOf=(kind:PetKind,stage:FightStage,v:number=battleRulesVersion)
  * itself by scripts/pet-battle-tune.ts. */
 export const rarityEdge:Record<'draw'|'rare'|'gift',number>={draw:1,rare:1.18,gift:1.18};
 export const rarityOf=(kind:PetKind)=>petInfo(kind)?.pool??'draw';
-/** Single kinds stronger than their tier, from a rules version on: 阿尔宙斯 (2026-12-10, 宗主要求加强) from v3. */
+/** Single kinds stronger than their tier, from a rules version on: 阿尔宙斯 (2026-12-10, 宗主要求加强) from v3;
+ * 昆仑白泽 (2026-12-11, 宗主: a bit stronger than the rare pets) like 密探灵鸭, about 57% against them. */
 /** 密探灵鸭: v4 only ×1.14 instead of the gift ×1.18 (2026-12-11); from v5 see dodgeOdds. */
 /** Per kind, from which rules version on: the last entry whose `since` the battle's version has reached counts. */
-export const kindEdge:Partial<Record<PetKind,{edge:number;since:number}[]>>={arceus:[{edge:1.3,since:3}],baize:[{edge:1.3,since:0}],duck:[{edge:1.14,since:4},{edge:1.22,since:5}]};
+export const kindEdge:Partial<Record<PetKind,{edge:number;since:number}[]>>={arceus:[{edge:1.3,since:3}],baize:[{edge:1.22,since:0}],duck:[{edge:1.14,since:4},{edge:1.22,since:5}]};
 /** 密探灵鸭 from v5 (2026-12-11, 宗主: it was the dodging, not the numbers): 潜伏 dodges the next attack
  * and 声东击西 makes the next move miss only with these odds; before v5 both always worked. Other dodges (扶摇) are as they were.
  * To make up a little, ×1.22: about 36% against rare pets of its stage (it was 45%), still well ahead of the common ones. */
