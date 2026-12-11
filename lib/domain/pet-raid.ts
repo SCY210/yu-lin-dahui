@@ -205,7 +205,8 @@ export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=
   return {pet,hp};
  });
  if(treasureBalance(s,p.id)<r.price)fail('囊中羽币不足');
- const boss=r.bosses[r.stage],foe={...bossFighter(boss),...(boss.aoe?{aoe:boss.aoe,aoeName:boss.aoeName}:{})};
+ // 白泽（首领）不受五行克制（2026-12-11 宗主）：存在这一场的首领上，回放照这一场来；护法照旧
+ const boss=r.bosses[r.stage],foe={...bossFighter(boss),...(boss.aoe?{aoe:boss.aoe,aoeName:boss.aoeName}:{}),...(boss.role==='首领'?{noElement:true}:{})};
  const atk=r.atk??1,fighters=team.map(x=>({...battleSide(p,x.pet,x.hp),...(atk!==1?{boost:atk}:{})})),seed=Math.floor(random()*4294967296)>>>0;
  const go:RaidLog={id:c.requestId,playerId:p.id,at:now,v:raidRulesVersion,bv:battleRulesVersion,seed,stage:r.stage,boss:foe,team:fighters,petIds:c.petIds,end:now,done:0,dealt:0};
  go.end=timelineOf(go).end;

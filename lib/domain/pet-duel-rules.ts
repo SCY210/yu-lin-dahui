@@ -16,7 +16,8 @@ export type DuelSize=typeof duelSizes[number];
 /** How long a player has for each choice, and how long one may be out of the room before losing. */
 export const duelTurnMs=20000;
 
-export type DuelFighter=Fighter&{petId:string;name:string;affinity?:number};
+export type DuelFighter=Fighter&{petId:string;name:string;affinity?:number;
+ /** 不受五行克制：它打别人、别人打它都按 ×1（首领战的白泽，2026-12-11 宗主）。存在每一场里，旧战报没有这一项，照旧。 */noElement?:boolean};
 export type PetState=Side&{petId:string;name:string;/** came in and has not moved yet */fresh:boolean;/** its last attack missed */missed:boolean;
  /** 首领战：首领这一招对它最多还能打掉多少气血（pet-raid-rules.ts raidSurvive），只在首领出招时有 */capLeft?:number};
 export type DuelSide={playerId:string;pets:PetState[];active:number;moves:number};
@@ -134,7 +135,7 @@ export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:{
  if(foe.clear)return {damage:0,immune:true};
  if(foe.dodge){foe.dodge=false;if(foe.dodgeOdds>=1||draw(st)<foe.dodgeOdds)return {damage:0,miss:true}}
  if(draw(st)<0.07)return {damage:0,miss:true};
- let el=duelElement(me.f.kind,foe.f.kind,st.bv);if(opts.noWeak&&el<1)el=1;
+ let el=(me.f as DuelFighter).noElement||(foe.f as DuelFighter).noElement?1:duelElement(me.f.kind,foe.f.kind,st.bv);if(opts.noWeak&&el<1)el=1;
  const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?2:1),def=opts.ignoreDef?0:foe.def*(foe.armor?1.4:1);me.charged=false;
  let dmg=atk*mult*(0.7+draw(st)*0.6)*el*10/(10+def*defenseScale(foe.f.level,st.bv)*0.5);
  const crit=draw(st)<(opts.crit??0.18)+(me.critUp??0);if(crit)dmg*=1.5;

@@ -335,8 +335,9 @@ const lvClamp=(lv:number|undefined)=>Math.min(skillMaxLevel,Math.max(1,Math.floo
 export const artTierSince=24;
 /** v24 秘术伤害和回血再乘的种类系数，用模拟调出来（scripts/pet-art-tune.ts：化形 Lv.20、技能全修满、每种带破军和自己五行的秘术，
  * 同稀有度互打）：耐打或会复活的灵宠能多放几次秘术，靠特色技能的灵宠带秘术要让出技能，不调的话强弱会大洗牌。宗主选了折中：
- * 往不带秘术时的强弱调，但系数只在 0.8～1.25 之间，秘术对每种灵宠都还是高一档。没列的是 1。 */
-export const artKindFactor:Partial<Record<PetKind,number>>={qing:0.98,fire:1.25,water:0.82,dragon:1.2,phoenix:0.8,qilin:0.8,turtle:0.81,kun:1.16,axolotl:1.25,duck:1.25,moon:1.11,fairy:1.25,psyduck:1.25,pikachu:1.2,wolf:1.13,panda:0.8,leopard:1.25,baize:0.8};
+ * 往不带秘术时的强弱调，但系数只在 0.8～1.25 之间，秘术对每种灵宠都还是高一档。赤霞灵凰另外削到 0.6（宗主：会复活，带满秘术
+ * 仍太强）：同稀有度平均胜率约 73%→57%，和白虎、鲲鹏相当。没列的是 1。 */
+export const artKindFactor:Partial<Record<PetKind,number>>={qing:0.98,fire:1.25,water:0.82,dragon:1.2,phoenix:0.6,qilin:0.8,turtle:0.81,kun:1.16,axolotl:1.25,duck:1.25,moon:1.11,fairy:1.25,psyduck:1.25,pikachu:1.2,wolf:1.13,panda:0.8,leopard:1.25,baize:0.8};
 /** What a 秘术 does at a level under rules `v`; from v24 its damage and healing ×the kind's artKindFactor. */
 export function artPower(id:ArtId,level:number,v:number=battleRulesVersion,kind?:PetKind):{mult?:number;hits?:number;odds?:number;heal?:number;crit?:number}{
  const k=lvClamp(level)-1,f=kind?artKindFactor[kind]??1:1,r=(x:number)=>Math.round(x*f*100)/100;

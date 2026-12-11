@@ -118,18 +118,18 @@ test('技能等级在战斗里：伤害、冷却和秘术；v6 及以前的战�
  assert.equal(st.steps.at(-1)!.move,'sanmei');assert.equal(st.sides[0].pets[0].cd.sanmei,3,'cools down');
 });
 
-test('秘术高一档（第 24 版）：Lv.1 就不比自己最强的招弱，修满更强；按种类系数只在 0.8～1.25；旧战报照原数值',()=>{
+test('秘术高一档（第 24 版）：Lv.1 就不比自己最强的招弱，修满更强；按种类系数 0.8～1.25，赤霞灵凰削到 0.6；旧战报照原数值',()=>{
  assert.equal(artTierSince,24);
  const best=Math.max(...Object.values(damaging).map(x=>x??0));
- for(const kind of ['phoenix','fire','duck','tiger'] as const){
+ for(const kind of ['fire','duck','tiger','qilin'] as const){
   const f=(lv:number)=>artPower('pojun',lv,24,kind).mult!;
   assert.ok(f(1)>=best-0.1,`${kind} 破军 Lv.1 ×${f(1)} against the best own move ×${best}`);assert.ok(f(5)>f(1)+0.4);
  }
- assert.deepEqual(artPower('pojun',1,24,'phoenix'),{mult:1.84,crit:0.25});assert.deepEqual(artPower('pojun',5,24,'duck'),{mult:3.63,crit:0.45});
+ assert.deepEqual(artPower('pojun',1,24,'phoenix'),{mult:1.38,crit:0.25},'赤霞灵凰 weakened (宗主: it rises again)');assert.deepEqual(artPower('pojun',5,24,'duck'),{mult:3.63,crit:0.45});
  assert.equal(artPower('pojun',3,24,'tiger').mult,2.6,'a kind not listed: ×1');
  // before v24 nothing changes, whatever the kind
  assert.deepEqual(artPower('pojun',1,23,'duck'),{mult:1,crit:0.18});assert.deepEqual(artPower('sanmei',5,23,'fire'),{mult:1.8});
- assert.equal(artEffect('pojun',1,24,'phoenix'),'伤害 ×1.84，会心几率 25%');
+ assert.equal(artEffect('pojun',1,24,'phoenix'),'伤害 ×1.38，会心几率 25%');
  const max=petMaxHp('phoenix','ascend',20),base={kind:'phoenix' as const,stage:'ascend' as const,level:20,hp:max,max};
  const art={...base,skills:{pojun:1},arts:['pojun' as const],moves:['pojun'] as const};
  for(let seed=1;seed<=40;seed++)assert.deepEqual(fight({...art,moves:[...art.moves]},base,seed,23).winner,fight({...art,moves:[...art.moves]},base,seed,23).winner);

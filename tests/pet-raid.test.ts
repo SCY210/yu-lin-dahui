@@ -275,3 +275,14 @@ test('宗主改首领战奖励：只有宗主能改，名次和灵蛋范围要�
   if(x.rank===1)assert.equal(x.egg!.kind,'dragon');else if(x.rank===2)assert.ok(['tiger','turtle','qilin'].includes(x.egg!.kind));else assert.equal(x.egg,undefined);
  }
 });
+
+test('白泽（首领）不受五行克制：只有首领那一场带标记，两边都按 ×1；护法照旧克制；旧出手照原样回放',()=>{
+ const s=fixture(),r=petRaidStart(s,acct(s,0),{endAt:end},now,cast);
+ const guardGo=hit(s,1);assert.equal(guardGo.boss.noElement,undefined,'a 护法 keeps the elements');
+ r.stage=3;const leadGo=hit(s,2,now+1000);assert.equal(leadGo.boss.noElement,true,'the 首领 does not');
+ const flagged=(f:typeof leadGo)=>raidFight(f.team,f.boss,f.seed,f.bv).steps.flatMap(x=>x.hits??[]).filter(h=>h.strong||h.weak).length;
+ assert.equal(flagged(leadGo),0,'no hit on or from the 首领 is strong or weak');
+ const withElements={...leadGo,boss:{...leadGo.boss,noElement:undefined}};
+ assert.ok(flagged(withElements)>0,'the same go with the elements: 雷 beats 水, 水 is weak against it');
+ assert.deepEqual(petRaidView(s,acct(s,2),now+1000).raid!.live.find(x=>x.id===leadGo.id)!.boss.noElement,true,'the page replays it the same way');
+});
