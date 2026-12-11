@@ -140,6 +140,15 @@ try{
  assert.deepEqual(forms.at(-1).values.playerIds,['q2','q3'],'all ticked at first');assert.deepEqual(forms.at(-1).fields[0].options.map(o=>o[1]),['乙','丙']);
  assert.deepEqual(forms.at(-1).convert({playerIds:['q2','q3']}),{},'all of them: everyone');assert.deepEqual(forms.at(-1).convert({playerIds:['q3']}),{playerIds:['q3']});
  assert.throws(()=>forms.at(-1).convert({playerIds:[]}),/至少选一位/);
+ // 宗主提升球友灵宠 (petOwnerBoost): one pet from the list; stage, level or both, blank keeps it
+ assert.ok(!button('宗主：提升球友灵宠'),'no hatched pet anywhere: no button');
+ await tools(data(battle({owner:true,boostTargets:[{playerId:'q2',petId:'x1',player:'乙',name:'樱桃',kind:'axolotl',label:'樱冠六角',stage:'ascend',level:4},{playerId:'q3',petId:'x2',player:'丙',name:'',kind:'fire',label:'焰尾灵狸',stage:'baby',level:1}]})));
+ await act(()=>button('宗主：提升球友灵宠').props.onClick());
+ assert.equal(forms.at(-1).action,'petOwnerBoost');assert.deepEqual(forms.at(-1).values,{pet:'q2|x1',stage:'',level:''});
+ assert.deepEqual(forms.at(-1).fields[0].options,[['q2|x1','乙 · 樱桃（樱冠六角，化形 Lv.4）'],['q3|x2','丙 · 焰尾灵狸（焰尾灵狸，幼崽 Lv.1）']]);
+ assert.deepEqual(forms.at(-1).convert({pet:'q2|x1',stage:'',level:20}),{playerId:'q2',petId:'x1',level:20});
+ assert.deepEqual(forms.at(-1).convert({pet:'q3|x2',stage:'ascend',level:''}),{playerId:'q3',petId:'x2',stage:'ascend'});
+ assert.throws(()=>forms.at(-1).convert({pet:'q3|x2',stage:'',level:''}),/请选品阶或填亲密等级/);
  await act(()=>button('宗主：灵宠道具价格').props.onClick());
  assert.equal(forms.at(-1).action,'petPotionPrice');assert.deepEqual(forms.at(-1).convert({heal:'60',revive:'250'}),{heal:60,revive:250});
  assert.deepEqual(forms.at(-1).values,{heal:80,revive:300},'opens at the current prices');

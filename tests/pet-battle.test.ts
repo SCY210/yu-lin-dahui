@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {emptyState,type Match,type State} from '../lib/domain/types';
 import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
-import {type PetKind,type PetRecord} from '../lib/domain/pets';
+import {affinityFor,petAffinityOf,petLevelOf,petStage,type PetKind,type PetRecord} from '../lib/domain/pets';
 import {battleMarks,markOf} from '../lib/domain/pet-buffs';
 import {heals,supportEffects,carrySkillLevels,rebirthShare,petDefense,battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince} from '../lib/domain/pet-battle-rules';
 import {isWounded,limitsOf,petBattle,petBattleReset,petBattleLimits,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll,petRevivePlayer} from '../lib/domain/pet-battle';
@@ -298,6 +298,28 @@ test('the owner sets the sortie limits: a day, a week, and how often one pet may
  assert.throws(()=>petBattle(s,acct(s,'D'),{targetId:'C',petId:'D-water',requestId:uuid()},t0+1),/被挑战够多了/,'one challenge a day for C now');
  petBattle(s,b,{targetId:'D',petId:mine.id,requestId:uuid()},t0+2,()=>0.5);rest();
  assert.throws(()=>petBattle(s,b,{targetId:'D',petId:mine.id,requestId:uuid()},t0+3),/今天已经出征 2 次了/);
+});
+
+test('宗主提升球友灵宠: only the owner, only up, stage and 亲密 level to the start of that level, full 气血',async()=>{
+ const s=fixture(),owner=acct(s,'A'),b=acct(s,'B'),pet=give(s,'B','fire');
+ pet.fight={hp:1,at:t0};pet.wounds=[{at:t0}];
+ assert.deepEqual(petBattleView(s,owner,realmLedger(s,t0),t0).boostTargets.map(t=>[t.playerId,t.petId,t.stage,t.level]),[['B','B-fire','baby',1]]);
+ assert.deepEqual(petBattleView(s,b,realmLedger(s,t0),t0).boostTargets,[],'members do not see the list');
+ await assert.rejects(apply(s,b,'petOwnerBoost',{playerId:'B',petId:pet.id,level:5},t0),/只有宗主/);
+ await apply(s,owner,'petOwnerBoost',{playerId:'B',petId:pet.id,stage:'ascend',level:20},t0+1);
+ assert.equal(petStage(pet),'ascend');assert.equal(petLevelOf(pet),20);assert.equal(petAffinityOf(pet),affinityFor(20,'fire'));
+ assert.equal(pet.fight,undefined,'full 气血 again');assert.ok(pet.wounds!.every(w=>w.cured!==undefined),'重伤 is over');
+ assert.equal(s.audits.at(-1)!.action,'petOwnerBoost');assert.match(s.audits.at(-1)!.reason,/品阶幼崽→化形，亲密 Lv\.1→Lv\.20/);
+ await assert.rejects(apply(s,owner,'petOwnerBoost',{playerId:'B',petId:pet.id,stage:'adult'},t0+2),/只能提升：它现在已经是化形/);
+ await assert.rejects(apply(s,owner,'petOwnerBoost',{playerId:'B',petId:pet.id,level:10},t0+2),/只能提升：它现在已经 Lv\.20/);
+ await assert.rejects(apply(s,owner,'petOwnerBoost',{playerId:'B',petId:pet.id,level:20},t0+2),/已经是这个品阶和等级/);
+ await assert.rejects(apply(s,owner,'petOwnerBoost',{playerId:'B',petId:pet.id},t0+2),/要选提升到哪一阶/);
+ // a pet with a 百级 baseline: the level counts from its offset, the stored 亲密 keeps the old part
+ const old=give(s,'C','axolotl','adult',{affinity:9000,levelBaseline:{version:1,at:t0,affinity:9000,offset:8000}});
+ await apply(s,owner,'petOwnerBoost',{playerId:'C',petId:old.id,level:30},t0+3);
+ assert.equal(petLevelOf(old),30);assert.equal(old.affinity,affinityFor(30,'axolotl')+8000);assert.equal(petStage(old),'adult','stage left as it was');
+ const egg=give(s,'D','qing');delete egg.hatchedAt;
+ await assert.rejects(apply(s,owner,'petOwnerBoost',{playerId:'D',petId:egg.id,level:3},t0+4),/孵出来/);
 });
 
 test('the owner restores one member pets only, and only that member is told',()=>{

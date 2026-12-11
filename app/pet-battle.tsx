@@ -226,6 +226,16 @@ function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;ope
  const resetOptions:[string,string][]=(battle.reviveTargets??[]).map(t=>[t.playerId,t.name]);
  const reset=()=>open('重置出征和防守次数','petBattleReset',{playerIds:resetOptions.map(o=>o[0])},[{key:'playerIds',label:'重置哪些球友',type:'checklist',options:resetOptions,selectAll:true}],
   x=>{const ids=Array.isArray(x.playerIds)?x.playerIds.map(String):[];if(!ids.length)throw new Error('请至少选一位球友');return ids.length===resetOptions.length?{}:{playerIds:ids}},'今天和本周已经出征的次数、每只灵宠今天已经被挑战的次数都清零，马上可以再出征、再被挑战。营救每天一次不受影响。会记入宗门事务记录。');
+ // 宗主提升球友灵宠 (petOwnerBoost): pick one hatched pet; raise its stage, its 亲密 level, or both (blank = as it is)
+ const boost=battle.boostTargets??[],stageNames:Record<string,string>={baby:'幼崽',adult:'成年',ascend:'化形'};
+ const raise=()=>open('提升球友灵宠','petOwnerBoost',{pet:boost[0]?`${boost[0].playerId}|${boost[0].petId}`:'',stage:'',level:''},[
+   {key:'pet',label:'灵宠',type:'select',options:boost.map(t=>[`${t.playerId}|${t.petId}`,`${t.player} · ${t.name||t.label}（${t.label}，${stageNames[t.stage]} Lv.${t.level}）`])},
+   {key:'stage',label:'品阶提升到',type:'select',options:[['','不变'],['adult','成年'],['ascend','化形']]},
+   {key:'level',label:'亲密等级提升到（Lv.1–100，留空不变）',type:'number',min:1,max:100,step:1,optional:true}],
+  x=>{const [playerId,petId]=String(x.pet).split('|'),level=x.level===''||x.level===undefined||x.level===null?undefined:Number(x.level);
+   if(!x.stage&&level===undefined)throw new Error('请选品阶或填亲密等级');
+   return {playerId,petId,...(x.stage?{stage:String(x.stage)}:{}),...(level!==undefined?{level}:{})}},
+  '只升不降：不看局数和亲密，不用化形丹，也不扣任何人的羽币。升品阶后气血回满、解除重伤。亲密直接设到那一级的起点。会记入宗门事务记录。');
  const fruit=data.treasureShop.pets.fruit,eggPrice=data.treasureShop.pets.eggPrice,pokePrice=data.treasureShop.pets.pokeEgg?.price,quickenPrice=data.treasureShop.pets.quicken?.price,wisdomPrice=battle.learning?.wisdom.price;
  const prices=()=>open('灵宠道具价格','petPotionPrice',{heal:battle.potions.heal.price,revive:battle.potions.revive.price,...(fruit?{fruit:fruit.price}:{}),...(eggPrice!==undefined?{egg:eggPrice}:{}),...(pokePrice!==undefined?{pokeEgg:pokePrice}:{}),...(quickenPrice!==undefined?{quicken:quickenPrice}:{}),...(wisdomPrice!==undefined?{wisdom:wisdomPrice}:{})},[
    {key:'heal',label:`${battle.potions.heal.name}价格（羽币）`,type:'number',min:1,max:100000,step:1},{key:'revive',label:`${battle.potions.revive.name}价格（羽币）`,type:'number',min:1,max:100000,step:1},
@@ -241,8 +251,8 @@ function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;ope
   x=>({perDay:Number(x.perDay),perWeek:Number(x.perWeek),challengedPerDay:Number(x.challengedPerDay)}),'马上生效，对所有球友都一样。每周次数不能少于每天次数；营救不占出征次数。会记入宗门事务记录。');
  const [overview,setOverview]=useState(false);
  return <>
-  <Fold label="宗主工具" note="回满、价格、出征上限、全宗记录" className="pb-owner-fold">
-   <div className="pet-actions pb-owner"><button type="button" className="secondary" disabled={busy} onClick={reviveAll}>宗主：赏赐全员回满</button>{targets.length>0&&<button type="button" className="secondary" disabled={busy} onClick={reviveOne}>宗主：恢复球友灵宠</button>}<button type="button" className="ghost" disabled={busy} onClick={prices}>宗主：灵宠道具价格</button><button type="button" className="ghost" disabled={busy} onClick={limits}>宗主：出征上限</button><button type="button" className="ghost" disabled={busy} onClick={reset}>宗主：重置出征和防守次数</button>
+  <Fold label="宗主工具" note="回满、提升、价格、出征上限、全宗记录" className="pb-owner-fold">
+   <div className="pet-actions pb-owner"><button type="button" className="secondary" disabled={busy} onClick={reviveAll}>宗主：赏赐全员回满</button>{targets.length>0&&<button type="button" className="secondary" disabled={busy} onClick={reviveOne}>宗主：恢复球友灵宠</button>}{boost.length>0&&<button type="button" className="secondary" disabled={busy} onClick={raise}>宗主：提升球友灵宠</button>}<button type="button" className="ghost" disabled={busy} onClick={prices}>宗主：灵宠道具价格</button><button type="button" className="ghost" disabled={busy} onClick={limits}>宗主：出征上限</button><button type="button" className="ghost" disabled={busy} onClick={reset}>宗主：重置出征和防守次数</button>
     {battle.overview&&<button type="button" className="ghost" onClick={()=>setOverview(true)}>宗主：全宗斗法与光顾</button>}</div>
   </Fold>
   {overview&&battle.overview&&<Deferred><ClubOverview view={battle.overview} onClose={()=>setOverview(false)}/></Deferred>}

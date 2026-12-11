@@ -31,6 +31,8 @@ export const petFeedInput=z.object({petId:id,foodId:id,requestId}).strict();
 export const petHideInput=z.object({petId:id,hidden:z.boolean()}).strict();
 export const petBreakInput=z.object({petId:id,useHeld:z.literal(true).optional(),expectedPrice:z.number().int().min(1).max(1000000).optional(),requestId}).strict().refine(v=>v.useHeld||v.expectedPrice!==undefined,'请确认破境丹价格');
 export const petGiftInput=z.object({playerId:id,kind:z.enum(petKinds)}).strict();
+/** 宗主提升灵宠：提升到哪一阶、亲密到哪一级，至少给一个。 */
+export const petOwnerBoostInput=z.object({playerId:id,petId:id,stage:z.enum(['adult','ascend']).optional(),level:z.number().int().min(1).max(petMaxLevel).optional()}).strict().refine(v=>v.stage!==undefined||v.level!==undefined,'要选提升到哪一阶或亲密到哪一级');
 /** 宗主收回灵蛋：按 petId 指定；旧版页面只传 kind 时收回这一种里最早的那颗。 */
 export const petGiftRevokeInput=z.object({playerId:id,petId:id.optional(),kind:z.enum(petKinds).optional()}).strict().refine(v=>!!v.petId||!!v.kind,'要指定收回哪颗灵蛋');
 export const petEggBuyInput=z.object({egg:z.enum(petEggKinds).optional(),expectedPrice:z.number().int().min(1).max(1000000),requestId}).strict();
@@ -56,10 +58,10 @@ export function quickensHeld(p:Pick<Player,'pets'>){
  const got=(p.pets?.quickenGifts??[]).reduce((n,g)=>n+g.quantity,0);
  return Math.max(0,got-(p.pets?.quickensUsed??0));
 }
-const schemas={petEggSell:petEggSellInput,petFeed:petFeedInput,petHide:petHideInput,petBreak:petBreakInput,petClaim:petClaimInput,petNest:petNestInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput,petGiftRevoke:petGiftRevokeInput,petEggBuy:petEggBuyInput,petQuicken:petQuickenInput,petVisit:petVisitInput,petFruitBuy:petFruitBuyInput};
+const schemas={petOwnerBoost:petOwnerBoostInput,petEggSell:petEggSellInput,petFeed:petFeedInput,petHide:petHideInput,petBreak:petBreakInput,petClaim:petClaimInput,petNest:petNestInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput,petGiftRevoke:petGiftRevokeInput,petEggBuy:petEggBuyInput,petQuicken:petQuickenInput,petVisit:petVisitInput,petFruitBuy:petFruitBuyInput};
 export const petActions=[...Object.keys(schemas),...petBattleActionNames,...petCaptureAdminActions,...petBattleAdminActions];
 /** A member's own pet actions touch only their own record, so they may rebase onto newer data (app/api/club/route.ts). */
-export const petSelfActions=petActions.filter(a=>a!=='petGift'&&a!=='petGiftRevoke'&&!([...petCaptureAdminActions,...petBattleAdminActions] as readonly string[]).includes(a));
+export const petSelfActions=petActions.filter(a=>a!=='petGift'&&a!=='petGiftRevoke'&&a!=='petOwnerBoost'&&!([...petCaptureAdminActions,...petBattleAdminActions] as readonly string[]).includes(a));
 /** 收到宗主赠予的灵蛋就不再免费领取。 */
 const hasGift=(h:PetHolding|undefined)=>!!h?.items.some(x=>x.source==='gift');
 function roomFor(h:PetHolding){if(h.items.length>=petHoldLimit)fail(`储物戒最多放 ${petHoldLimit} 只灵宠和灵蛋`)}
@@ -175,6 +177,36 @@ export function petGift(s:State,a:Account,input:unknown,now:number){
  const pet=newPet(c.kind,'gift',now,{giftedBy:a.id});h.items.push(pet);nestIfEmpty(h,pet,now);
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petGift',reason:'宗主赠予灵蛋',changes:{playerId:p.id,kind:c.kind,petId:pet.id}});
  return pet;
+}
+const stageOrder:Record<PetStage,number>={egg:-1,baby:0,adult:1,ascend:2};
+const stageLabel:Record<PetStage,string>={egg:'灵蛋',baby:'幼崽',adult:'成年',ascend:'化形'};
+/** 宗主提升灵宠（2026-12-11 起，按宗主要求）：宗主给任何一位已启用正式球友（包括自己）的一只破壳灵宠，直接提升品阶和亲密
+ * 等级，只升不降。不看局数、亲密和化形丹，不扣任何人的羽币；正被羁押的也行。升品阶和破境丹一样气血回满、解除重伤；亲密
+ * 直接设到那一级的起点（有百级起点的照样按 offset 换算）。记入宗门事务记录。 */
+export function petOwnerBoost(s:State,a:Account,input:unknown,now:number){
+ if(!isClubOwner(s,a))fail('403: 只有宗主可以提升球友的灵宠');
+ const c=petOwnerBoostInput.parse(input),p=s.players.find(x=>x.id===c.playerId);
+ if(!p?.enabled||isGuest(s,p.id)||!s.accounts.some(x=>x.playerId===p.id))fail('只能提升已启用正式球友的灵宠');
+ const pet=petOf(p,c.petId);
+ if(!pet.hatchedAt)fail('灵蛋要先孵出来才能提升');
+ const fromStage=petStage(pet),fromLevel=petLevelOf(pet);
+ if(c.stage&&stageOrder[c.stage]<stageOrder[fromStage])fail(`只能提升：它现在已经是${stageLabel[fromStage]}`);
+ if(c.level!==undefined&&c.level<fromLevel)fail(`只能提升：它现在已经 Lv.${fromLevel}`);
+ const stageUp=!!c.stage&&stageOrder[c.stage]>stageOrder[fromStage],levelUp=c.level!==undefined&&c.level>fromLevel;
+ if(!stageUp&&!levelUp)fail('它已经是这个品阶和等级了');
+ if(stageUp){if(!pet.grownAt)pet.grownAt=now;if(c.stage==='ascend')pet.ascendedAt=now;evolved(pet,now)}
+ if(levelUp)pet.affinity=affinityFor(c.level!,pet.kind)+(pet.levelBaseline?.offset??0);
+ const toStage=petStage(pet),toLevel=petLevelOf(pet),name=pet.name??petInfo(pet.kind)?.name??'';
+ const what=[stageUp?`品阶${stageLabel[fromStage]}→${stageLabel[toStage]}`:'',levelUp?`亲密 Lv.${fromLevel}→Lv.${toLevel}`:''].filter(Boolean).join('，');
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petOwnerBoost',reason:`宗主提升${p.name}的${petInfo(pet.kind)?.label??''}「${name}」：${what}`,
+  changes:{playerId:p.id,petId:pet.id,kind:pet.kind,fromStage,toStage,fromLevel,toLevel}});
+ return pet;
+}
+/** For the owner: every hatched pet of an enabled member, to pick one to raise. */
+export function boostTargets(s:State){
+ return s.players.filter(p=>p.enabled&&!isGuest(s,p.id)&&s.accounts.some(x=>x.playerId===p.id)).flatMap(p=>(p.pets?.items??[]).filter(x=>x.hatchedAt).map(pet=>({
+  playerId:p.id,petId:pet.id,player:p.name,name:pet.name??petInfo(pet.kind)?.name??'',kind:pet.kind,label:petInfo(pet.kind)?.label??pet.kind,stage:petStage(pet),level:petLevelOf(pet)})))
+  .sort((x,y)=>x.player.localeCompare(y.player,'zh-CN')||stageOrder[y.stage]-stageOrder[x.stage]||y.level-x.level);
 }
 /** 宗主收回灵蛋：任何还没破壳的蛋都能收回（免费领的、赠予的、宝阁买的）。宝阁买的照付的羽币退还；免费领的收回后不能再领。
  * 它在孵化巢里就空出巢，换上储物戒里下一颗没孵的蛋。 */
@@ -397,6 +429,7 @@ export function applyPets(s:State,a:Account,action:string,input:unknown,now:numb
   case 'petHide':petHide(s,a,parsed.payload,now);break;
   case 'petFeed':petFeed(s,a,parsed.payload,now);break;
   case 'petEggSell':petEggSell(s,a,parsed.payload,now);break;
+  case 'petOwnerBoost':petOwnerBoost(s,a,parsed.payload,now);break;
  }
  return true;
 }
