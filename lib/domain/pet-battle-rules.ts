@@ -4,9 +4,9 @@ import {petInfo,petMaxLevel,type PetKind,type PetStage} from './pet-catalog';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=8;
+export const battleRulesVersion=9;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
- * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）。 */
+ * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。 */
 export const replayableFrom=2;
 export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
@@ -91,7 +91,7 @@ export const lean:Record<PetKind,{atk:number;def:number;spd:number;hp:number}>={
 /** Each pet's attack at each stage (baby, adult, ascend), found by scripts/pet-battle-tune.ts. */
 export const power:Record<PetKind,[number,number,number]>={qing:[0.959,1.097,1.041],fire:[0.904,0.986,0.904],water:[0.993,1.029,0.891],dragon:[1.001,1.043,0.941],phoenix:[0.814,0.999,0.914],qilin:[0.94,0.95,0.933],tiger:[0.814,0.863,0.895],turtle:[0.919,0.766,0.771],kun:[0.71,0.721,0.758],axolotl:[1.011,0.94,0.85],duck:[0.97,1.015,1.005],moon:[0.847,0.822,0.81],fairy:[1,1,1],psyduck:[1,1,1],arceus:[0.94,0.95,0.933],pikachu:[1.001,1.043,0.941]};
 /** 攻击系数从某一版规则起改了的种类：樱冠六角 v8 换了新技能，按新技能重调（2026-12-11 宗主）。旧战报仍用 power。 */
-export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,number]}[]>>={axolotl:[{since:8,p:[0.867,0.901,0.794]}]};
+export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,number]}[]>>={axolotl:[{since:8,p:[0.867,0.901,0.794]},{since:9,p:[0.867,0.83,0.726]}]};
 /** The attack factor of a kind at a stage under rules `v`. */
 export const powerOf=(kind:PetKind,stage:FightStage,v:number=battleRulesVersion)=>{const o=powerFrom[kind]?.filter(x=>v>=x.since).at(-1);return (o?o.p:power[kind])[stageRank[stage]]};
 /** 稀有度加成 (docs/PET_BATTLE.md): 珍稀 and 宗主赠予 pets hit harder and have more 气血 than the three common ones,
@@ -107,6 +107,15 @@ export const kindEdge:Partial<Record<PetKind,{edge:number;since:number}[]>>={arc
  * and 声东击西 makes the next move miss only with these odds; before v5 both always worked. Other dodges (扶摇) are as they were.
  * To make up a little, ×1.22: about 36% against rare pets of its stage (it was 45%), still well ahead of the common ones. */
 export const dodgeOdds={lurk:0.6,feint:0.75,since:5};
+/** 变透明（v9 起，2026-12-11 宗主）：成年和化形的樱冠六角，一场里气血第一次掉到一半以下时身体变透明，
+ * 接下来两回合受伤减半（和玄甲一样的护体），每场一次。不是闪避：照样会被打中。 */
+/** guard 3: what is left of this round wears one off, so the next two rounds (in 约战 the other side's next two moves) are halved. */
+export const clearSkin={kind:'axolotl' as PetKind,below:0.5,guard:3,since:9};
+/** Whether `me` turns clear now; marks it so it happens once. */
+export function turnsClear(me:Side,v:number){
+ if(v<clearSkin.since||me.cleared||me.f.kind!==clearSkin.kind||me.f.stage==='baby'||me.hp<=0||me.hp>=me.f.max*clearSkin.below)return false;
+ me.cleared=true;me.guard=Math.max(me.guard,clearSkin.guard);return true;
+}
 /** 稀有度加成 of a kind under the rules of version `v` (the current ones by default). */
 export const edgeOf=(kind:PetKind,v:number=battleRulesVersion)=>{const k=kindEdge[kind]?.filter(x=>v>=x.since).at(-1);return k?k.edge:rarityEdge[rarityOf(kind)]};
 export const hpLean=(kind:PetKind)=>lean[kind]?.hp??1;
@@ -211,7 +220,7 @@ export function movePower(f:Pick<Fighter,'skills'>,id:SkillId,v:number=battleRul
 export type Fighter={kind:PetKind;stage:FightStage;level:number;hp:number;max:number;/** 技能等级（v7 起，悟道丹）：没有的按 Lv.1。 */skills?:Partial<Record<SkillId,number>>;/** 带进这一战的秘术（v7 起）。 */arts?:ArtId[];/** 实际开战防御，保存在战报中用于确定性回放。 */defense?:number;/** 报仇 (lib/domain/pet-capture.ts): its hits do this much more. */boost?:number};
 /** What happened, step by step, for the replay. `hp` is both sides after the step. */
 export type BattleStep={round:number;by:0|1;move:SkillId;name:string;hits?:{damage:number;crit?:boolean;miss?:boolean;strong?:boolean;weak?:boolean}[];
- heal?:number;burn?:number;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;foiled?:boolean;hp:[number,number]};
+ heal?:number;burn?:number;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;foiled?:boolean;/** 这一方变透明了（v9） */clear?:0|1;hp:[number,number]};
 export type BattleResult={winner:0|1;rounds:number;hp:[number,number];knockout:boolean;steps:BattleStep[]};
 
 /** mulberry32: small, fast and the same everywhere. */
@@ -222,7 +231,7 @@ export function seededRandom(seed:number){
 
 /** One pet in a fight; 约战 (lib/domain/pet-duel-rules.ts) uses the same. */
 export type Side={f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
- dodge:boolean;dodgeOdds:number;foiled:boolean;charged:boolean;stunned:boolean;reborn:boolean;lastHit:boolean;acted:boolean};
+ dodge:boolean;dodgeOdds:number;foiled:boolean;charged:boolean;stunned:boolean;reborn:boolean;lastHit:boolean;acted:boolean;/** 变透明用过了 */cleared?:boolean};
 export function side(f:Fighter,v:number):Side{
  const base=stageStats[f.stage],l=lean[f.kind],lv=levelFactor(f.level,v);
  const def=v>=6&&typeof f.defense==='number'&&Number.isFinite(f.defense)&&f.defense>0?f.defense:base.def*l.def*lv;
@@ -269,7 +278,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   return {damage,...(crit?{crit}:{}),...(el>1?{strong:true}:{}),...(el<1?{weak:true}:{})};
  };
  const fall=(i:0|1,step:BattleStep)=>{
-  const me=s[i];if(me.hp>0)return;
+  const me=s[i];if(me.hp>0){if(turnsClear(me,v))step.clear=i;return}
   if(me.f.stage==='ascend'&&me.f.kind==='phoenix'&&!me.reborn){me.reborn=true;me.hp=Math.round(me.f.max*0.3);step.rise=true;step.note='涅槃重生';return}
   step.down=true;
  };

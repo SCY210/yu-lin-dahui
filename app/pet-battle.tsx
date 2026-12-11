@@ -276,7 +276,7 @@ function BattleReplay({log,onClose,onRope}:{log:Log;onClose:()=>void;onRope?:()=
   if(at<0||!result)return;
   if(at>=steps.length){post({type:'arena:end',winner:result.winner});return}
   const s=steps[at];
-  post({type:'arena:step',by:s.by,move:s.move,hit:!!s.hits?.length&&!s.burn,miss:!!s.hits?.length&&s.hits.every(h=>h.miss),heal:!!s.heal,burn:!!s.burn,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:1-s.by});
+  post({type:'arena:step',by:s.by,move:s.move,hit:!!s.hits?.length&&!s.burn,miss:!!s.hits?.length&&s.hits.every(h=>h.miss),heal:!!s.heal,burn:!!s.burn,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:1-s.by,clear:s.clear});
   const t=setTimeout(()=>setAt(at+1),s.down||s.rise?1700:1250);return()=>clearTimeout(t);
  },[at,result,steps,post]);
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose()};addEventListener('keydown',key);return()=>removeEventListener('keydown',key)},[onClose]);
@@ -297,14 +297,15 @@ function BattleReplay({log,onClose,onRope}:{log:Log;onClose:()=>void;onRope?:()=
 }
 function caption(s:BattleStep,names:string[]){
  const who=names[s.by],foe=names[1-s.by];
- if(s.burn)return `${foe}${s.name==='中毒'?'中了蛇毒':'被灼烧'}，掉了 ${s.burn} 点气血${s.down?'，倒下了':''}。`;
+ const clear=s.clear===undefined?'':`${names[s.clear]}身体变透明了，接下来两回合受伤减半。`;
+ if(s.burn)return `${foe}${s.name==='中毒'?'中了蛇毒':'被灼烧'}，掉了 ${s.burn} 点气血${s.down?'，倒下了':''}。${clear}`;
  if(s.stunned||s.foiled)return `第 ${s.round} 回合：${who}${s.note}。`;
  let text=`第 ${s.round} 回合：${who}使出「${s.name}」`;
  if(s.hits?.length)text+='，'+s.hits.map(h=>h.miss?'被躲开了':`造成 ${h.damage} 点伤害${h.crit?'（会心！）':''}${h.strong?'（克制）':''}`).join('，再');
  if(s.heal)text+=`，回复 ${s.heal} 点气血`;
  if(s.note&&!s.rise)text+=`（${s.note}）`;
  if(s.rise)text+=`。${foe}倒下了，又浴火重生！`;else if(s.down)text+=`。${foe}倒下了！`;
- return text+(text.endsWith('！')?'':'。');
+ return text+(text.endsWith('！')?'':'。')+clear;
 }
 
 /** 缚灵索结算 (docs/PET_BATTLE.md): how the rope just thrown went, shown once its record arrives. */

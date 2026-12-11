@@ -114,7 +114,7 @@ try{
  r=await post('member1','petBattle',{...battlePayload,defense:10000});assert.equal(r.status,400);
  r=await post('member1','petBattle',battlePayload);assert.equal(r.status,200,await r.clone().text());
  const afterBattle=await api.load(),savedBattle=afterBattle.players.find(x=>x.id==='p1').pets.battles[0];
- assert.equal(savedBattle.v,8);assert.equal(savedBattle.attacker.defense,api.petDefense('fire','adult',99));assert.equal(savedBattle.defender.defense,api.petDefense('fire','adult',60)*2);
+ assert.equal(savedBattle.v,9);assert.equal(savedBattle.attacker.defense,api.petDefense('fire','adult',99));assert.equal(savedBattle.defender.defense,api.petDefense('fire','adult',60)*2);
  const replay=api.fight(savedBattle.attacker,savedBattle.defender,savedBattle.seed,savedBattle.v);assert.equal(replay.winner,savedBattle.winner);
  assert.deepEqual(replay.hp,[afterBattle.players.find(x=>x.id==='p1').pets.items.find(x=>x.id===regular.id).fight.hp,afterBattle.players.find(x=>x.id==='p0').pets.items.find(x=>x.id===own.id).fight.hp]);
  // 旧满级修复走维护事务；并发读取只建立一次起点，之后的照顾、喂养和重发只增加新进度。

@@ -1,5 +1,5 @@
 import type {PetKind} from './pet-catalog';
-import {artPower,battleRulesVersion,beats,damaging,elementOf,heals,hitsOf,isArt,movesOf,side,skillDamageFactor,skillHealFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId} from './pet-battle-rules';
+import {artPower,battleRulesVersion,turnsClear,beats,damaging,elementOf,heals,hitsOf,isArt,movesOf,side,skillDamageFactor,skillHealFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId} from './pet-battle-rules';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
  * Everything here is pure: the room (lib/pet-duel-room.ts) keeps a DuelState, applies each move with applyDuelMove and
@@ -20,7 +20,7 @@ type PetState=Side&{petId:string;name:string;/** came in and has not moved yet *
 export type DuelSide={playerId:string;pets:PetState[];active:number;moves:number};
 export type DuelHit={damage:number;crit?:boolean;miss?:boolean;strong?:boolean;weak?:boolean};
 export type DuelStep={n:number;by:0|1;pet:number;kind:'skill'|'switch'|'replace'|'skip'|'burn'|'forfeit';move?:SkillId;name?:string;
- to?:number;hits?:DuelHit[];heal?:number;burn?:number;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;foiled?:boolean;
+ to?:number;hits?:DuelHit[];heal?:number;burn?:number;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;foiled?:boolean;/** 这一方变透明了（规则 v9） */clear?:0|1;
  hp:[number[],number[]];active:[number,number]};
 export type DuelEnd={winner:0|1;reason:'knockout'|'limit'|'forfeit'|'left'};
 export type DuelState={v:number;bv:number;rng:number;turn:0|1;/** a side whose pet fell picks the next one before anyone moves */replace?:0|1;
@@ -114,7 +114,7 @@ export function forfeitDuel(st:DuelState,i:0|1,reason:'forfeit'|'left'){
 }
 
 function fall(st:DuelState,i:0|1,step:DuelStep){
- const p=activeOf(st,i);if(p.hp>0)return false;
+ const p=activeOf(st,i);if(p.hp>0){if(turnsClear(p,st.bv))step.clear=i;return false}
  if(p.f.stage==='ascend'&&p.f.kind==='phoenix'&&!p.reborn){p.reborn=true;p.hp=Math.round(p.f.max*0.3);step.rise=true;step.note='涅槃重生';return false}
  step.down=true;return true;
 }

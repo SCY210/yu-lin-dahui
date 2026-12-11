@@ -44,7 +44,7 @@ export function DuelStage({st,you,names,onPlaying}:{st:DuelState;you:0|1;names:[
   if(s.kind==='skill'){
    setBanner({side:me,text:s.name??'',n:s.n});
    const hits=s.hits??[],miss=!!hits.length&&hits.every(h=>h.miss);
-   post({type:'arena:step',by:me,move:s.move,hit:!!hits.length,miss,heal:!!s.heal,burn:false,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:foe});
+   post({type:'arena:step',by:me,move:s.move,hit:!!hits.length,miss,heal:!!s.heal,burn:false,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:foe,...(s.clear===undefined?{}:{clear:s.clear===you?0:1})});
    setAct({n:s.n,moves:me===0?[s.stunned?'dizzy':hits.length?'lunge':s.heal?'heal':'buff',hits.length?(miss?'dodge':'hurt'):'']:[hits.length?(miss?'dodge':'hurt'):'',s.stunned?'dizzy':hits.length?'lunge':s.heal?'heal':'buff']});
    const out:Omit<Fx,'id'>[]=hits.map(h=>h.miss?{side:foe,text:'闪避',cls:'miss'}:{side:foe,text:`${h.crit?'会心 ':''}${h.strong?'克制 ':''}-${h.damage}`,cls:h.crit?'crit':'hit'});
    if(s.heal)out.push({side:me,text:`+${s.heal}`,cls:'heal'});
@@ -53,13 +53,14 @@ export function DuelStage({st,you,names,onPlaying}:{st:DuelState;you:0|1;names:[
    if(s.note&&!s.rise)out.push({side:me,text:s.note,cls:'note'});
    if(s.rise)out.push({side:foe,text:'涅槃重生',cls:'heal'});
    if(s.down)out.push({side:foe,text:'倒下',cls:'down'});
+   if(s.clear!==undefined)out.push({side:s.clear===you?0:1,text:'变透明',cls:'note'});
    setTimeout(()=>float(out),320);
    if(s.down||hits.some(h=>h.crit)){setTimeout(()=>setShake(true),340);setTimeout(()=>setShake(false),800)}
   }else if(s.kind==='burn'){
    // the pet burning is `by` itself: the arena shows the hurt on the other of the two it is told
-   post({type:'arena:step',by:(1-me) as 0|1,burn:true,down:!!s.down,rise:!!s.rise,downSide:me});
+   post({type:'arena:step',by:(1-me) as 0|1,burn:true,down:!!s.down,rise:!!s.rise,downSide:me,...(s.clear===undefined?{}:{clear:me})});
    setAct({n:s.n,moves:me===0?['hurt','']:['','hurt']});
-   float([{side:me,text:`${s.name??'灼烧'} -${s.burn??0}`,cls:'burn'},...(s.down?[{side:me,text:'倒下',cls:'down'}]:[])]);
+   float([{side:me,text:`${s.name??'灼烧'} -${s.burn??0}`,cls:'burn'},...(s.down?[{side:me,text:'倒下',cls:'down'}]:[]),...(s.clear!==undefined?[{side:me,text:'变透明',cls:'note'}]:[])]);
   }else if(s.kind==='switch'||s.kind==='replace'){
    const p=st.sides[s.by].pets[s.to??s.active[s.by]];
    setBanner({side:me,text:`${s.by===you?'换上':names[s.by]+'换上'}${p?.name||label(p?.f.kind??'')}`,n:s.n});

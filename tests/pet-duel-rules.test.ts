@@ -62,6 +62,14 @@ test('樱冠六角 from rules v8: 爱心光波 draws back half the damage, 樱�
  if(!hit.hits![0].miss)assert.equal(hit.heal,Math.round(hit.hits![0].damage/2));
  const laser=(defense:number)=>{const d=duel([f('axolotl','ascend')],[f('turtle','ascend',{defense})],4);d.turn=0;play(d,0,'laser');return d.steps.at(-1)!.hits![0].damage};
  assert.equal(laser(5),laser(500),'樱花激光 ignores defence');
+ // 变透明 (v9): below half 气血 for the first time, a grown one is guarded, once; a baby, or under v8, is not
+ const clear=(stage:FightStage,bv?:number)=>{const d=duel([f('axolotl',stage,{hp:60})],[f('tiger','ascend')],5,bv);d.turn=1;
+  for(let k=0;k<30&&!d.end&&d.steps.every(x=>x.clear===undefined);k++){if(d.replace!==undefined)break;play(d,1,'swipe');if(!d.end&&d.replace===undefined)play(d,0,'bubbleshot')}
+  return d};
+ const grown=clear('adult'),mark=grown.steps.find(x=>x.clear!==undefined);
+ assert.ok(mark,'turns clear');assert.equal(mark!.clear,0);assert.ok(grown.sides[0].pets[0].cleared);
+ assert.ok(!clear('baby').steps.some(x=>x.clear!==undefined),'not as a baby');
+ assert.ok(!clear('adult',8).steps.some(x=>x.clear!==undefined),'not under rules v8');
  const old=duel([f('axolotl')],[f('fire')],9,7);assert.deepEqual(readySkills(old,0).map(s=>s.id),['pat','bubble','regen']);
 });
 
