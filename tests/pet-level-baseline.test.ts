@@ -61,6 +61,8 @@ test('修复后照顾、固定300喂养只推进新进度，界面和自动携�
  const genuine=oldPet({at:now,affinity:affinityFor(22,'fire')});p.pets!.items.push(genuine);
  assert.equal(bestHomePet(p.pets,now),genuine,'历史溢出不抢走携带位置');
  const roster=duelRoster(s,p,now);assert.equal(roster[0].petId,genuine.id);
+ const noHistory=new Proxy(s,{get(target,key){if(key==='matches')throw new Error('已有计数时不应重放修为账本');return Reflect.get(target,key)}});
+ assert.deepEqual(duelRoster(noHistory,p,now,[]),roster,'轮询复用已算好的陪伴局数，结果一致');
  const restored=roster.find(x=>x.petId===pet.id)!;assert.equal(restored.level,21);assert.equal(restored.affinity,start+625);
 });
 

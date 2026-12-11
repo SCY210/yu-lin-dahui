@@ -10,6 +10,7 @@ import {duelSizes,duelWaitingFor,type DuelFighter,type DuelState} from './pet-du
 import {duelInviteMs,duelLogLimit,duelOf,duelsKept,duelsOf,liveDuel,type PetDuel,type PetDuelLog} from './pet-duel-store';
 import {fail,type Account,type Player,type State} from './types';
 import {petDefenseOf} from './pet-defense';
+import type {RatedGame} from './realm-rating';
 
 /** 灵宠约战 (docs/PET_DUEL.md) in the club's records: asking, answering, calling off, and what a finished duel leaves
  * behind. The duel itself is fought in a room (lib/pet-duel-room.ts) with lib/domain/pet-duel-rules.ts. */
@@ -22,10 +23,10 @@ export const petDuelActions=Object.keys(schemas);
 
 /** The pets a member may take into a duel, the ones with the most 亲密 first: hatched, at home, not hidden, not 重伤,
  * with a quarter of their 气血 and not resting from a fight just now. */
-export function duelRoster(s:State,p:Player,now:number):DuelFighter[]{
- const h=p.pets,games=gamesOf(s,p.id,now);
+export function duelRoster(s:State,p:Player,now:number,games?:readonly RatedGame[]):DuelFighter[]{
+ const h=p.pets,counted=games??gamesOf(s,p.id,now);
  return (h?.items??[]).filter(pet=>fightStage(pet)&&!activeCapture(pet,now)&&!isHiddenPet(s,p.id,pet)&&restingUntil(pet)<=now)
-  .map(pet=>({pet,hp:petHp(pet,h,games,now)})).filter(({pet,hp})=>!isWounded(pet,hp)&&hp.hp>=hp.max*sortieShare)
+  .map(pet=>({pet,hp:petHp(pet,h,counted,now)})).filter(({pet,hp})=>!isWounded(pet,hp)&&hp.hp>=hp.max*sortieShare)
   .sort((x,y)=>petAffinityOf(y.pet)-petAffinityOf(x.pet))
   .map(({pet,hp})=>{const stage=fightStage(pet)!,level=petLevelOf(pet);
    // 防御和出征一样按真实身份算（lib/domain/pet-defense.ts），开打时定下
@@ -118,12 +119,12 @@ export function settlePetDuel(s:State,duelId:string,st:DuelState,now:number):Pet
 }
 
 /** The member's own 约战 view, part of the 斗法 view: invitations to them and from them, the one accepted, past duels. */
-export function petDuelView(s:State,p:Player|undefined,now:number){
+export function petDuelView(s:State,p:Player|undefined,now:number,games?:readonly RatedGame[]){
  if(!p)return {sizes:[...duelSizes],roster:0,current:undefined,incoming:[],logs:[]};
  const names=new Map(s.players.map(x=>[x.id,x.name]));
  const current=duelOf(s,p.id,now),view=(d:PetDuel)=>({id:d.id,from:d.from,to:d.to,fromName:names.get(d.from)??'',toName:names.get(d.to)??'',size:d.size,status:d.status,
   mine:d.from===p.id,expires:d.status==='invited'?d.at+duelInviteMs:undefined});
- return {sizes:[...duelSizes],roster:duelRoster(s,p,now).length,current:current&&view(current),
+ return {sizes:[...duelSizes],roster:duelRoster(s,p,now,games).length,current:current&&view(current),
   incoming:duelsOf(s).filter(d=>d.to===p.id&&d.status==='invited'&&liveDuel(d,now)).map(view),
   logs:(p.pets?.duels??[]).map(l=>({...l,side:(l.players[0]===p.id?0:1) as 0|1}))};
 }

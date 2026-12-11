@@ -351,5 +351,5 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
   return {...b,attacker:side===0?b.attacker:{...b.attacker,name:''},defender:side===1?b.defender:{...b.defender,name:''},attackerName:names.get(b.attacker.playerId)??'',defenderName:names.get(b.defender.playerId)??'',side,ropeOffer:rope??null}});
  return {pets,opponents,battles,unseen:battles.filter(b=>b.side===1&&Math.max(b.at,b.rope?.at??0)>(h?.battleSeenAt??0)).length,seenAt:h?.battleSeenAt??0,capture:captureView(s,a,now),
   sortiesToday:sameDay(h?.sorties,now),sortiesWeek:sameWeek(h?.sorties,now),limits:L,block:sortieBlock(L,h,now)??null,
-  busy:!!p&&playingNow(s,p.id,now),potions:potionsOf(s),owner:isClubOwner(s,a),overview:isClubOwner(s,a)?clubOverview(s):null,reviveTargets:isClubOwner(s,a)?reviveTargets(s,ledger,now):[],potionsHeld:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0},potionHoldLimit,duel:petDuelView(s,p,now)};
+  busy:!!p&&playingNow(s,p.id,now),potions:potionsOf(s),owner:isClubOwner(s,a),overview:isClubOwner(s,a)?clubOverview(s):null,reviveTargets:isClubOwner(s,a)?reviveTargets(s,ledger,now):[],potionsHeld:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0},potionHoldLimit,duel:petDuelView(s,p,now,mine)};
 }
