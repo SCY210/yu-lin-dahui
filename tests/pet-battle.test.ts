@@ -5,7 +5,7 @@ import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {affinityFor,petAffinityOf,petLevelOf,petStage,type PetKind,type PetRecord} from '../lib/domain/pets';
 import {battleMarks,markOf} from '../lib/domain/pet-buffs';
-import {heals,supportEffects,carrySkillLevels,rebirthShare,petDefense,battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince} from '../lib/domain/pet-battle-rules';
+import {elementOf,elementsOf,elementSteps,elementFactor,artsFor,heals,supportEffects,carrySkillLevels,rebirthShare,petDefense,battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince} from '../lib/domain/pet-battle-rules';
 import {winnerHp,isWounded,limitsOf,petBattle,petBattleReset,petBattleLimits,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll,petRevivePlayer} from '../lib/domain/pet-battle';
 import {giftPackNotices} from '../lib/domain/gift-packs';
 import {applyDuelMove,startDuel} from '../lib/domain/pet-duel-rules';
@@ -100,6 +100,22 @@ test('技能更丰富 (v10): every kind has a move that heals, guards or dodges;
  applyDuelMove(st,0,{type:'skill',skill:'crouch'});
  const t=st.sides[0].pets[0];assert.equal(st.steps.at(-1)!.move,'crouch');assert.ok(t.guard>=1);assert.equal(t.charged,true);
  applyDuelMove(st,1,{type:'skill',skill:'breeze'});assert.equal(st.steps.at(-1)!.note,'清风护体');
+});
+
+test('樱冠六角水雷双系 (v11): 克制 with either element, both elements weigh on the defence, 秘术 of both; older battles as before',()=>{
+ assert.equal(elementOf('axolotl'),'水雷');assert.deepEqual(elementsOf('axolotl'),['水','雷']);assert.deepEqual(elementsOf('axolotl',10),['水']);
+ // attacking: 水 beats 火, 雷 beats 水; against 雷 it strikes with 雷 (no 克制) rather than 水 (被克)
+ assert.equal(elementSteps('axolotl','fire'),1);assert.equal(elementSteps('axolotl','water'),1);assert.equal(elementSteps('axolotl','dragon'),0);
+ assert.equal(elementSteps('axolotl','dragon',10),-1,'v10: only 水, which 雷 beats');
+ // defending: 雷 beats its 水, 土 beats its 雷; 火 and 水 are each held off by one of them
+ assert.equal(elementSteps('dragon','axolotl'),1);assert.equal(elementSteps('qilin','axolotl'),1);assert.equal(elementSteps('fire','axolotl'),-1);assert.equal(elementSteps('water','axolotl'),-1);assert.equal(elementSteps('qing','axolotl'),0);
+ assert.equal(elementSteps('qilin','axolotl',10),0,'v10: 土 against 水, nothing');
+ assert.equal(elementFactor('axolotl','fire'),1.1);assert.equal(elementFactor('fire','axolotl'),0.91);assert.equal(elementFactor('fire','water'),0.91);
+ assert.deepEqual(artsFor('axolotl'),['xuanbing','shenlei','pojun'],'水 and 雷 秘术 both');
+ const side=(kind:PetKind)=>{const max=petMaxHp(kind,'ascend',20);return {kind,stage:'ascend' as const,level:20,hp:max,max}};
+ const old=fight(side('axolotl'),side('dragon'),9,10);assert.deepEqual(old,fight(side('axolotl'),side('dragon'),9,10));
+ assert.ok(old.steps.filter(x=>x.by===0&&x.hits).some(x=>x.hits!.some(h=>h.weak)),'v10: 水 is still 被克 by 雷');
+ assert.ok(fight(side('axolotl'),side('dragon'),9).steps.every(x=>x.by!==0||!x.hits?.some(h=>h.weak)),'v11: it strikes with 雷 instead');
 });
 
 test('广寒灵兔: 清辉 weakens the other side, 月华 heals and guards, 满月 goes first',()=>{

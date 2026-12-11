@@ -96,7 +96,7 @@ function Fight({view,left,send,onClose}:{view:RoomView;left:number|null;send:(m:
  const pets=useMemo(()=>[st.sides[0].pets.map(p=>({name:p.name,kind:p.f.kind})),st.sides[1].pets.map(p=>({name:p.name,kind:p.f.kind}))] as [{name:string;kind:string}[],{name:string;kind:string}[]],[st]);
  const lines=st.steps.slice(-8).reverse().map(x=>({n:x.n,text:duelStepText(x,you,view.names,pets)}));
  // its own moves at their levels, then the 秘术 it carries (docs/PET_SKILLS.md)
- const edge=duelElement(me.f.kind,foe.f.kind),skills=movesOf(me.f,st.bv).filter(s=>s.id!=='rebirth');
+ const edge=duelElement(me.f.kind,foe.f.kind,st.bv),skills=movesOf(me.f,st.bv).filter(s=>s.id!=='rebirth');
  const move=(m:DuelMove)=>send({t:'move',move:m});
  const away=view.absent[them]!==null;
  return <div className="pd-fight">

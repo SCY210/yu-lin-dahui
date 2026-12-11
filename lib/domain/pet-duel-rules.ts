@@ -1,5 +1,5 @@
 import type {PetKind} from './pet-catalog';
-import {rebirthShare,supportMove,artPower,battleRulesVersion,turnsClear,beats,damaging,elementOf,heals,hitsOf,isArt,movesOf,side,skillDamageFactor,skillHealFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId} from './pet-battle-rules';
+import {rebirthShare,supportMove,artPower,battleRulesVersion,turnsClear,damaging,heals,hitsOf,isArt,movesOf,side,skillDamageFactor,skillHealFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
  * Everything here is pure: the room (lib/pet-duel-room.ts) keeps a DuelState, applies each move with applyDuelMove and
@@ -31,7 +31,7 @@ export type DuelMove={type:'skill';skill:SkillId}|{type:'switch';to:number};
 function draw(st:DuelState){
  st.rng=(st.rng+0x6d2b79f5)>>>0;let t=st.rng;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;
 }
-export function duelElement(a:PetKind,b:PetKind){const x=elementOf(a),y=elementOf(b);return beats[x]===y?duelElementEdge.strong:beats[y]===x?duelElementEdge.weak:1}
+export function duelElement(a:PetKind,b:PetKind,v:number=battleRulesVersion){return edgeFactor(elementSteps(a,b,v),duelElementEdge)}
 const pet=(f:DuelFighter,bv:number):PetState=>({...side(f,bv),petId:f.petId,name:f.name,fresh:true,missed:false});
 const activeOf=(st:DuelState,i:0|1)=>st.sides[i].pets[st.sides[i].active];
 const standing=(s:DuelSide)=>s.pets.filter(p=>p.hp>0).length;
@@ -121,7 +121,7 @@ function fall(st:DuelState,i:0|1,step:DuelStep){
 function hit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:{ignoreDef?:boolean;noWeak?:boolean;crit?:number}={}):DuelHit{
  if(foe.dodge){foe.dodge=false;if(foe.dodgeOdds>=1||draw(st)<foe.dodgeOdds)return {damage:0,miss:true}}
  if(draw(st)<0.07)return {damage:0,miss:true};
- let el=duelElement(me.f.kind,foe.f.kind);if(opts.noWeak&&el<1)el=1;
+ let el=duelElement(me.f.kind,foe.f.kind,st.bv);if(opts.noWeak&&el<1)el=1;
  const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?2:1),def=opts.ignoreDef?0:foe.def*(foe.armor?1.4:1);me.charged=false;
  let dmg=atk*mult*(0.7+draw(st)*0.6)*el*10/(10+def*0.5);
  const crit=draw(st)<(opts.crit??0.18);if(crit)dmg*=1.5;

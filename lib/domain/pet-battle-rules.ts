@@ -4,10 +4,10 @@ import {petInfo,petMaxLevel,type PetKind,type PetStage} from './pet-catalog';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=10;
+export const battleRulesVersion=11;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
- * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）。 */
+ * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）。 */
 export const replayableFrom=2;
 export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
@@ -65,8 +65,19 @@ export type Element='风'|'火'|'水'|'雷'|'土';
 /** Kept mild on purpose: luck and moves matter more than who counters whom. */
 export const elementEdge={strong:1.1,weak:0.91} as const;
 export const beats:Record<Element,Element>={水:'火',火:'风',风:'土',土:'雷',雷:'水'};
+/** A kind's element as shown: one character, or two for a 双系 kind (樱冠六角 is 水雷). */
 export const elementOf=(kind:PetKind)=>(petInfo(kind)?.element??'土') as Element;
-export function elementFactor(a:PetKind,b:PetKind){const x=elementOf(a),y=elementOf(b);return beats[x]===y?elementEdge.strong:beats[y]===x?elementEdge.weak:1}
+/** 双系 (v11, 2026-12-11 宗主: 六角是水雷系): the elements a kind fights with under rules `v`; before v11 only the first. */
+export const dualSince=11;
+export const elementsOf=(kind:PetKind,v:number=battleRulesVersion):Element[]=>{const all=[...elementOf(kind)] as Element[];return v>=dualSince?all:all.slice(0,1)};
+/** 克制 in steps: +1 for each of the defender's elements the attacker's element beats, −1 for each that beats it. A 双系
+ * attacker strikes with whichever of its elements does best. One element against one gives −1, 0 or +1 as before. */
+export function elementSteps(a:PetKind,b:PetKind,v:number=battleRulesVersion){
+ const ys=elementsOf(b,v);
+ return Math.max(...elementsOf(a,v).map(x=>ys.reduce((n,y)=>n+(beats[x]===y?1:beats[y]===x?-1:0),0)));
+}
+export const edgeFactor=(steps:number,edge:{strong:number;weak:number})=>steps>0?edge.strong**steps:steps<0?edge.weak**-steps:1;
+export function elementFactor(a:PetKind,b:PetKind,v:number=battleRulesVersion){return edgeFactor(elementSteps(a,b,v),elementEdge)}
 
 /** Attack, defence and speed at each stage; each kind leans one way. Tuned with scripts/pet-battle-sim.mjs so any two
  * pets of the same stage at full 气血 win 40% to 60% of the time. */
@@ -187,7 +198,7 @@ export const petArts:Record<ArtId,{name:string;element:Element|'通用';cd:numbe
 export const artIds=Object.keys(petArts) as ArtId[];
 export const isArt=(id:string):id is ArtId=>id in petArts;
 /** 秘术 a kind may learn: its element's, and 破军. */
-export const artsFor=(kind:PetKind)=>artIds.filter(id=>petArts[id].element===elementOf(kind)||petArts[id].element==='通用');
+export const artsFor=(kind:PetKind)=>artIds.filter(id=>petArts[id].element==='通用'||(elementsOf(kind) as string[]).includes(petArts[id].element));
 /** How many 秘术 it takes into a fight: none as a baby, one grown (the one chosen), both once ascended. */
 export const artSlots:Record<FightStage,number>={baby:0,adult:1,ascend:2};
 const lvClamp=(lv:number|undefined)=>Math.min(skillMaxLevel,Math.max(1,Math.floor(lv??1)));
@@ -301,7 +312,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   // odds below 1 (潜伏 from v5) draw a number; a sure dodge does not, so older battles replay as they were
   if(foe.dodge){foe.dodge=false;if(foe.dodgeOdds>=1||rand()<foe.dodgeOdds)return {damage:0,miss:true}}
   if(rand()<0.07)return {damage:0,miss:true};
-  let el=elementFactor(me.f.kind,foe.f.kind);if(opts.noWeak&&el<1)el=1;
+  let el=elementFactor(me.f.kind,foe.f.kind,v);if(opts.noWeak&&el<1)el=1;
   const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?2:1),def=opts.ignoreDef?0:foe.def*(foe.armor?1.4:1);me.charged=false;
   // defence takes a share off rather than a fixed amount, so a small edge in numbers stays a small edge
   let dmg=atk*mult*(0.7+rand()*0.6)*el*10/(10+def*0.5);

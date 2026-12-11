@@ -10,7 +10,7 @@ export const petCatalog=[
  {id:'tiger',label:'雷纹白虎',name:'小啸',element:'雷',pool:'rare'},
  {id:'turtle',label:'镇岳玄武',name:'小玄',element:'土',pool:'rare'},
  {id:'kun',label:'北冥鲲鹏',name:'小鲲',element:'风',pool:'rare'},
- {id:'axolotl',label:'樱冠六角',name:'小樱',element:'水',pool:'gift'},
+ {id:'axolotl',label:'樱冠六角',name:'小樱',element:'水雷',pool:'gift'},
  {id:'duck',label:'密探灵鸭',name:'小谍',element:'水',pool:'gift'},
  {id:'moon',label:'广寒灵兔',name:'小婵',element:'风',pool:'gift'},
  {id:'fairy',label:'皮皮',name:'皮皮',element:'风',pool:'gift'},
