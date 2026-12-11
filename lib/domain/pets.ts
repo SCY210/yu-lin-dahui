@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {petHundredLevelSince} from './pet-level-baseline';
 import {isGuest} from './guests';
-import {hasOwnerPermissions} from './ownership';
+import {isClubOwner} from './ownership';
 import {parseDomainCommand} from './command-contract';
 import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {eventRankingEnabled} from './event-ranking';
@@ -184,7 +184,7 @@ export function petClaim(s:State,a:Account,input:unknown,now:number,random:()=>n
 }
 /** 宗主赠予灵蛋：名录里除昆仑四灵（只在首领战里得到）以外的灵宠都能送。赠予专属的灵宠（六角、灵鸭）每人每种一只，其他种类可以重复，储物戒满了不能送。 */
 export function petGift(s:State,a:Account,input:unknown,now:number){
- if(!hasOwnerPermissions(s,a))fail('403: 只有宗主或副宗主可以赠予灵蛋');
+ if(!isClubOwner(s,a))fail('403: 只有宗主可以赠予灵蛋');
  const c=petGiftInput.parse(input);if(isExclusivePet(c.kind))fail('谱尼为定向发放的专属灵宠');if(isRaidPet(c.kind))fail(`${petInfo(c.kind)?.label}只能在首领战里得到`);
  const p=s.players.find(x=>x.id===c.playerId);
  if(!p?.enabled||isGuest(s,p.id)||!s.accounts.some(x=>x.playerId===p.id))fail('只能赠予已启用的正式球友');
@@ -199,7 +199,7 @@ const stageLabel:Record<PetStage,string>={egg:'灵蛋',baby:'幼崽',adult:'成�
  * 等级，只升不降。不看局数、亲密和化形丹，不扣任何人的羽币；正被羁押的也行。升品阶和破境丹一样气血回满、解除重伤；亲密
  * 直接设到那一级的起点（有百级起点的照样按 offset 换算）。记入宗门事务记录。 */
 export function petOwnerBoost(s:State,a:Account,input:unknown,now:number){
- if(!hasOwnerPermissions(s,a))fail('403: 只有宗主或副宗主可以提升球友的灵宠');
+ if(!isClubOwner(s,a))fail('403: 只有宗主可以提升球友的灵宠');
  const c=petOwnerBoostInput.parse(input),p=s.players.find(x=>x.id===c.playerId);
  if(!p?.enabled||isGuest(s,p.id)||!s.accounts.some(x=>x.playerId===p.id))fail('只能提升已启用正式球友的灵宠');
  const pet=petOf(p,c.petId);
@@ -226,7 +226,7 @@ export function boostTargets(s:State){
 /** 宗主收回灵蛋：任何还没破壳的蛋都能收回（免费领的、赠予的、宝阁买的）。宝阁买的照付的羽币退还；免费领的收回后不能再领。
  * 它在孵化巢里就空出巢，换上储物戒里下一颗没孵的蛋。 */
 export function petGiftRevoke(s:State,a:Account,input:unknown,now:number){
- if(!hasOwnerPermissions(s,a))fail('403: 只有宗主或副宗主可以收回灵蛋');
+ if(!isClubOwner(s,a))fail('403: 只有宗主可以收回灵蛋');
  const c=petGiftRevokeInput.parse(input),p=s.players.find(x=>x.id===c.playerId),h=p?.pets;
  const pet=c.petId?h?.items.find(x=>x.id===c.petId):h?.items.find(x=>x.kind===c.kind&&!x.hatchedAt)??h?.items.find(x=>x.kind===c.kind);
  if(!p||!h||!pet)fail('对方没有这颗灵蛋');
@@ -513,7 +513,7 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
  });
  return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,breakItem:petBreakItem,breaks:h?.breaks??0,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},natureItem:{name:petNatureItem.name,price:naturePriceOf(s)},peach:{name:petPeachItem.name,price:peachPriceOf(s),held:h?.peaches??0,holdLimit:petPeachItem.holdLimit,gain:petPeachItem.gain},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,pokeEgg:{price:pokeEggPriceOf(s),odds:petPokeEggOdds},...(kunlunEggOpen(s,now)?{kunlunEgg:{price:kunlunEggPriceOf(s),odds:petKunlunEggOdds}}:{}),holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
   warmedToday:(h?.items??[]).some(x=>x.warmDays?.includes(day)),
-  giftKinds:hasOwnerPermissions(s,a)?petKinds.filter(k=>!isRaidPet(k)&&!isExclusivePet(k)):[],canHide:!!p&&canHidePets(s,p.id)};
+  giftKinds:isClubOwner(s,a)?petKinds.filter(k=>!isRaidPet(k)&&!isExclusivePet(k)):[],canHide:!!p&&canHidePets(s,p.id)};
 }
 /** 喂同种灵宠（2026-12-10 起按宗主要求）：把一只重复的灵宠或灵蛋喂给同一种的另一只已破壳灵宠，它加 petFeedAffinity 亲密，
  * 沿用逐级递增的升级曲线，不保底升一级，喂掉的那只没了，腾出储物戒一格。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。 */
@@ -559,7 +559,7 @@ export function petFeed(s:State,a:Account,input:unknown,now:number){
 }
 /** 隐藏: only the owner of the club and 副宗主 (admins) may hide their pets; a hidden pet of anyone else counts as shown. */
 export function canHidePets(s:Pick<State,'accounts'|'settings'>,playerId:string){
- const a=s.accounts.find(x=>x.playerId===playerId);return !!a&&(a.role==='admin'||hasOwnerPermissions(s as State,a));
+ const a=s.accounts.find(x=>x.playerId===playerId);return !!a&&(a.role==='admin'||isClubOwner(s as State,a));
 }
 /** Whether others may not see, visit, challenge or rope this pet of `playerId`. */
 export const isHiddenPet=(s:Pick<State,'accounts'|'settings'>,playerId:string,pet:Pick<PetRecord,'hidden'>|undefined)=>!!pet?.hidden&&canHidePets(s,playerId);

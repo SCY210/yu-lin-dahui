@@ -56,7 +56,7 @@ test('口号字段沿用本人编辑与宗主保护，普通道友不能改他�
  const {s}=fixture();s.settings.ownerAccountId=s.accounts[0].id;
  s.accounts[2].role='admin';
  const profile={years:3,hand:'left',preference:'doubles',style:'防守',equipment:'测试球拍',motto:'越权口号'};
- for(const [actor,target] of [[s.accounts[1],'C'],[s.accounts[1],'A']] as const){
+ for(const [actor,target] of [[s.accounts[1],'C'],[s.accounts[2],'A']] as const){
   const before=structuredClone(s);await assert.rejects(()=>apply(s,actor,'profileDetails',{...profile,playerId:target},start),/403/);assert.deepEqual(s,before);
  }
  const before=structuredClone(s);await assert.rejects(()=>apply(s,s.accounts[1],'profile',{playerId:'B',name:'越权改名'},start),/403/);assert.deepEqual(s,before);

@@ -4,7 +4,7 @@ import {friendSignupCreatesGuest} from '../../../lib/domain/friend-signup';
 import { privateEventState } from '../../../lib/domain/event-privacy';
 import { assertWriteRequest, releaseRejectedWriteBody, writeErrorResponse } from '../../../lib/write-security';
 import { cleanExpiredRateLimits, consumeRateLimit, reserveDailyCreation, trustedClientIP } from '../../../lib/rate-limit';
-import { isClubOwner,hasOwnerPermissions } from '../../../lib/domain/ownership';
+import { isClubOwner } from '../../../lib/domain/ownership';
 import { canChangeOwnUsername } from '../../../lib/username-policy';
 import { readJsonBody } from '../../../lib/request-body';
 import type { ClubData } from '../../../lib/contracts/club';
@@ -65,7 +65,7 @@ export async function GET(req: Request) {
         const accountNotice=accountNoticeView(s,a,content);
         if(url.searchParams.has('noticeExport')){
             const all=url.searchParams.get('noticeExport')==='all';
-            if(all&&!hasOwnerPermissions(s,a))return response({error:'403: 仅宗主或副宗主可以导出全部确认记录'},403);
+            if(all&&!isClubOwner(s,a))return response({error:'403: 仅宗主可以导出全部确认记录'},403);
             return new Response(JSON.stringify({exportedAt:Date.now(),currentVersion:content.version,contentHash:content.contentHash,receipts:all?s.accountNoticeReceipts:accountNotice.receipts},null,2),{headers:{'Content-Type':'application/json','Content-Disposition':'attachment; filename="activity-notice-receipts.json"','Cache-Control':'no-store'}});
         }
         if (url.searchParams.get('export') === '1') {
@@ -93,7 +93,7 @@ export async function GET(req: Request) {
         // A deleted, merged or newly private activity returns a fresh full view so navigation can recover safely.
         const scopedActivity=activityId&&s.events.some(e=>e.id===activityId&&e.deletedAt===undefined&&(a.role==='admin'||e.status!=='draft'||e.creatorId===a.id))?activityId:undefined;
         const token = readCache.remember({ noticeScope, revision: s.revision, settings: s.settings, account: a, profileRestrictions:s.profileRestrictions }, identity, period, year, clubViewValidUntil(s, a, now), now);
-        const data: ClubData = { ...projectClubState(s, a, period, year, now, { revision: s.revision, consumeState:true, activityId:scopedActivity }), accountNotice, loginAccounts: a.role === 'admin' ? credentials : canManageMembers(a) ? credentials.filter(c => c.accountId === a.id || s.accounts.some(x => x.id === c.accountId && canManageAccount(s, a, x))) : [], auth: { method: user.method, username: ownUsername, passwordEnabled: !!ownCredential, isOwner: owner, canChangeUsername: canChangeOwnUsername(hasOwnerPermissions(s,a), ownCredential), usernameChangedAt: ownCredential?.usernameChangedAt ?? null } };
+        const data: ClubData = { ...projectClubState(s, a, period, year, now, { revision: s.revision, consumeState:true, activityId:scopedActivity }), accountNotice, loginAccounts: a.role === 'admin' ? credentials : canManageMembers(a) ? credentials.filter(c => c.accountId === a.id || s.accounts.some(x => x.id === c.accountId && canManageAccount(s, a, x))) : [], auth: { method: user.method, username: ownUsername, passwordEnabled: !!ownCredential, isOwner: owner, canChangeUsername: canChangeOwnUsername(owner, ownCredential), usernameChangedAt: ownCredential?.usernameChangedAt ?? null } };
         // Serialized part by part: shared parts reuse their JSON. With X-Club-Parts only the parts the client lacks are sent (lib/club-parts.ts).
         return new Response(clubReadBody(data, req.headers.get(clubPartsHeader)), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...(token ? { 'ETag': token } : {}) } });
     }

@@ -88,14 +88,14 @@ test('不存在的活动与无效删除原因被拒绝，不修改原状态',asy
  await assert.rejects(()=>apply(s,owner,'deleteEvent',{eventId:'own',reason:'x'.repeat(501)},at));assert.deepEqual(s,before);
 });
 
-test('普通道友看不到删除列表、关联导出与审计，创建者与管理者可恢复',async()=>{
- const s=fixture(),otherAdmin={...outsider,role:'member' as const};s.accounts[1]=otherAdmin;
+test('其他副宗主也看不到删除列表、关联导出与审计，不能直接恢复；创建者和宗主可恢复',async()=>{
+ const s=fixture(),otherAdmin={...outsider,role:'admin' as const};s.accounts[1]=otherAdmin;
  await apply(s,owner,'deleteEvent',{eventId:'own',reason:'移除私有活动'},at+3600000);
  s.audits.push({id:'creation',actor:owner.id,at,action:'event',reason:'created',changes:{title:s.events[0].title}},
   {id:'nested',actor:owner.id,at,action:'score',reason:'score',changes:{input:{matchId:'own-match'}}},
   {id:'keep',actor:outsider.id,at,action:'eventStatus',reason:'live',changes:{eventId:'other'}});
  const before=structuredClone(s),view=projectClubState(s,otherAdmin,'2026-10',2026,at+3600000),exported=privateEventState(s,otherAdmin);
- assert.deepEqual(view.deletedEvents,[]);assert.deepEqual(view.audits,[]);
+ assert.deepEqual(view.deletedEvents,[]);assert.deepEqual(view.audits.map(a=>a.id),['keep']);
  assert.deepEqual(exported.events.map(e=>e.id),['other']);assert.ok(!exported.matches.some(m=>m.eventId==='own'));
  assert.ok(!exported.photos.some(p=>p.eventId==='own'));assert.deepEqual(exported.challenges,[]);
  assert.deepEqual(exported.audits.map(a=>a.id),['keep']);assert.deepEqual(s,before);

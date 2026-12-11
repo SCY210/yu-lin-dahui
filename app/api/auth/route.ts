@@ -86,7 +86,7 @@ export async function POST(req: Request) {
         }
         if (action === 'changeUsername') {
             const p = changeUsernameInput.parse(input), meta = await loginAccountMetadata(user.userId);
-            await consumeRateLimit('changeUsername:' + user.userId, meta.canManageAll ? 40 : 8, 15 * 60000, { message: '修改账号尝试较多，请15分钟后重试' });
+            await consumeRateLimit('changeUsername:' + user.userId, meta.isOwner ? 40 : 8, 15 * 60000, { message: '修改账号尝试较多，请15分钟后重试' });
             const changed = await changeLoginUsername(user, p, req);
             if (!changed.signedOut)
                 return result(changed, req);

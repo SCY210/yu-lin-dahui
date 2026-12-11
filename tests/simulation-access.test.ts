@@ -17,9 +17,9 @@ test('simulation capability accepts only an admin role or an explicit stored boo
  assert.equal(canUseSimulation({role:'member',simulationTester:true}),true);
  for(const value of [false,undefined,'true',1])assert.equal(canUseSimulation({role:'member',simulationTester:value as boolean}),false);
 });
-test('宗主和副宗主均可管理长老权限 without changing the member role',async()=>{
- const {s,owner,tester,member}=fixture(),before=structuredClone(s);
- for(const actor of [tester,member]){await assert.rejects(()=>apply(s,actor,'simulationAccess',grant,Date.now()),/403/);assert.deepEqual(s,before)}
+test('only the owner grants and revokes tester access without changing the member role',async()=>{
+ const {s,owner,admin,tester,member}=fixture(),before=structuredClone(s);
+ for(const actor of [admin,tester,member]){await assert.rejects(()=>apply(s,actor,'simulationAccess',grant,Date.now()),/403/);assert.deepEqual(s,before)}
  await apply(s,owner,'simulationAccess',grant,Date.now());assert.equal(tester.role,'member');assert.equal(tester.simulationTester,true);assert.equal(canUseSimulation(tester),true);
  assert.equal(s.audits.at(-1)?.actor,'owner');assert.equal(s.audits.at(-1)?.action,'simulationAccess');
  await apply(s,owner,'simulationAccess',{...grant,enabled:false},Date.now());assert.equal(tester.role,'member');assert.equal(canUseSimulation(tester),false);

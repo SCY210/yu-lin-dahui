@@ -238,13 +238,6 @@ test('宗主实时调护法和白泽的防御倍数：只管没倒下的，已�
  assert.equal(s.audits.filter(x=>x.action==='petRaidEdit').length,2);
 });
 
-test('副宗主可实时调整首领防御与攻击设置，撤权后即不能再调',()=>{
- const s=fixture();petRaidStart(s,acct(s,0),{endAt:end},now,cast);const deputy=acct(s,1);deputy.role='admin';
- petRaidEdit(s,deputy,{guardianGuard:2,bossGuard:4,atk:3},now+1000);
- assert.deepEqual(s.settings.petRaid!.bosses.map(b=>b.guard),[2,2,2,4]);assert.equal(s.settings.petRaid!.atk,3);assert.equal(s.audits.at(-1)!.actor,deputy.id);
- deputy.role='member';const before=structuredClone(s);assert.throws(()=>petRaidEdit(s,deputy,{bossGuard:5},now+2000),/403/);assert.deepEqual(s,before);
-});
-
 // 2026-12-11 宗主：球友攻击加成也可以实时调；下一场出手起，每只出战灵宠的伤害 ×这个
 test('宗主调球友攻击加成：下一场出手的灵宠都带上加成，同一场打得比不加成多；调回 1 就去掉',()=>{
  const s=fixture();petRaidStart(s,acct(s,0),{endAt:end},now,cast);const r=s.settings.petRaid!;

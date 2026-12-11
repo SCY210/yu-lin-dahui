@@ -1,6 +1,6 @@
 import {guestNameKey} from './guest-names';
 import {eventFormat} from './match-format';
-import {clubOwnerId,hasOwnerPermissions} from './ownership';
+import {clubOwnerId,isClubOwner} from './ownership';
 import {cancellationDeadline} from './cancellation';
 import {bookingCapacity,bookingOccupancy,bookingRows,syncRegistration} from './booking-signups';
 import {fail,type Account,type BookingSignup,type Event,type Registration,type State} from './types';
@@ -20,7 +20,7 @@ export function upgradeActivitySignups(s:State,e:Event){
 
 /** Upcoming activities only. Originals stay in the recoverable archive. */
 export function mergeUpcomingActivities(s:State,a:Account,targetId:string,sourceIds:string[],now:number,reason:string){
- if(!hasOwnerPermissions(s,a)||a.role!=='admin')fail('403: 只有宗主或副宗主可以合并活动');
+ if(!isClubOwner(s,a)||a.role!=='admin')fail('403: 只有宗主可以合并活动');
  if(!sourceIds.length||sourceIds.length>10||new Set([targetId,...sourceIds]).size!==sourceIds.length+1)fail('请选择不同的活动');
  const work=structuredClone(s),target=work.events.find(e=>e.id===targetId&&e.deletedAt===undefined)??fail('保留的活动不存在');
  const sources=sourceIds.map(id=>work.events.find(e=>e.id===id&&e.deletedAt===undefined)??fail('待合并活动不存在'));

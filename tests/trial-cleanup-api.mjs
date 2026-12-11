@@ -28,8 +28,7 @@ const acceptanceFixture={accounts:sqlite.prepare('SELECT payload FROM accounts')
 const revision=()=>Number(sqlite.prepare('SELECT COALESCE(MAX(revision),0) AS n FROM commits').get().n);
 const post=(action,requestId=crypto.randomUUID(),revisionValue=revision(),origin='https://fixture.invalid')=>POST(new Request('https://fixture.invalid/api/trial-cleanup',{method:'POST',headers:{'Content-Type':'application/json',Origin:origin},body:JSON.stringify({action,requestId,revision:revisionValue})}));
 assert.equal((await GET()).status,200);
-globalThis.__trialUser={userId:targets[0][0]};assert.equal((await GET()).status,403);assert.equal((await post('remove')).status,403);assert.equal(count('players'),5);
-globalThis.__trialUser={userId:'admin'};assert.equal((await GET()).status,200,'副宗主可查看清理入口');
+globalThis.__trialUser={userId:'admin'};assert.equal((await GET()).status,403);assert.equal((await post('remove')).status,403);assert.equal(count('players'),5);
 globalThis.__trialUser={userId:'owner'};assert.equal((await post('remove',crypto.randomUUID(),0,'https://other.invalid')).status,403);assert.equal((await post('remove',crypto.randomUUID(),99)).status,409);
 forceFailure=true;assert.equal((await post('remove')).status,503);assert.equal(count('players'),5);assert.equal(count('password_credentials'),3);assert.equal(count('auth_sessions'),1);assert.equal(count('trial_credential_archive'),0);assert.equal(revision(),0);forceFailure=false;
 const key=crypto.randomUUID();assert.equal((await post('remove',key)).status,200);assert.equal(count('accounts'),2);assert.equal(count('players'),2);assert.equal(count('password_credentials'),0);assert.equal(count('auth_sessions'),0);assert.equal(count('trial_credential_archive'),1);

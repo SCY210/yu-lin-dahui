@@ -65,8 +65,8 @@ try{
  assert.equal(await api.reconcileAutomaticCoins(stored,clock),false);
  const memberExport=await get('member1','?export=1');assert.equal(memberExport.status,403);
  await saveChange(next=>{next.accounts.find(a=>a.id==='member2').role='admin'});
- const adminExport=await get('member2','?export=1');assert.equal(adminExport.status,200);const exported=await adminExport.json();assert.deepEqual(exported.treasureRewardClaims,(await api.load()).treasureRewardClaims,'副宗主与宗主查看相同的奖励记录');
- assert.deepEqual(exported.settings.automaticCoins.excludedEventIds,(await api.load()).settings.automaticCoins.excludedEventIds,'副宗主可查看管理导出');assert.ok((await api.load()).settings.automaticCoins.excludedEventIds.includes(old.id),'Filtering an export must not mutate authoritative rollout exclusions');
+ const adminExport=await get('member2','?export=1');assert.equal(adminExport.status,200);const exported=await adminExport.json();assert.ok((exported.treasureRewardClaims??[]).every(r=>r.playerId==='p2'),'Non-owner export must not disclose others reward claims');
+ assert.deepEqual(exported.settings.automaticCoins.excludedEventIds,[],'Non-owner exports must not reveal private historical activity IDs');assert.ok((await api.load()).settings.automaticCoins.excludedEventIds.includes(old.id),'Filtering an export must not mutate authoritative rollout exclusions');
  // Reloaded debt must survive a genuine redemption and independent manual funding.
  await saveChange(next=>{const m=next.matches.find(m=>m.eventId===e.id);m.status='complete';m.games=[{a:21,b:19}];m.scoreA=21;m.scoreB=19});await api.loadClubState();
  const productResponse=await post('owner','treasureProduct',{name:'Fictional debt gift',description:'',price:8,stock:1,kind:'physical',active:true});assert.equal(productResponse.status,200);

@@ -7,7 +7,7 @@ import {pointGrants} from './domain/point-grants';
 import {clubContentMasker} from './domain/blocked-words';
 import {canDeletePhoto} from './domain/photo-deletion';
 import {achievementSnapshot} from './domain/achievements';
-import {clubOwnerId,clubOwnerPlayerId,isClubOwner,hasOwnerPermissions} from './domain/ownership';
+import {clubOwnerId,clubOwnerPlayerId,isClubOwner} from './domain/ownership';
 import {canManageAccount,canManageMembers} from './domain/member-managers';
 import {month,type State,type Account} from './domain/types';
 import {activeAvatarStreaks} from './domain/season-points';
@@ -117,7 +117,7 @@ function projectView(s:State,a:Account,period:string,year:number,now:number,shar
  // own all share one result per revision.
  const visibility=admin?'admin':'drafts:'+history.events.filter(e=>e.status==='draft'&&e.creatorId===a.id).map(e=>e.id).sort().join(',');
  // 灵符 (lib/domain/talismans.ts): what each used talisman did, from the same ledger as the boards.
- const charms=sharedStateValue(base,'charms',now,()=>ledgerTalismanEffects(history,ledger,now))??ledgerTalismanEffects(history,ledger,now),ownerView=hasOwnerPermissions(s,a);
+ const charms=sharedStateValue(base,'charms',now,()=>ledgerTalismanEffects(history,ledger,now))??ledgerTalismanEffects(history,ledger,now),ownerView=isClubOwner(s,a);
  const computeVisible=()=>({achievements:achievementSnapshot({...history,events:s.events,matches:s.matches},now),avatarStreaks:activeAvatarStreaks(streakGames,historicalMatches,rankingQuarter(month(now)),charms.kept)});
  const {achievements,avatarStreaks}=shared?sharedClubValue(shared.revision+'|'+visibility,now,()=>sharedViewValidUntil(history,now),computeVisible):computeVisible();
  // Bond facts depend on stored history, not the viewer. Selection and admin access stay in bondView per request.
@@ -172,7 +172,7 @@ function projectView(s:State,a:Account,period:string,year:number,now:number,shar
  const computePlans=()=>Object.fromEntries(s.events.map(e=>[e.id,rotationPlan(s,e,now)]));
  return maskView({
   ...(activityId?{activityScope:activityId}:{}),
-  revision:s.revision,settings:{name:s.settings.name,rules:s.settings.rules,bounty:bountySettings(s),feePayees:(s.settings.feePayees??[]).map(({id,name,phone,createdBy,playerId})=>({id,name,phone,mine:createdBy===a.id,...(playerId?{playerId}:{}),...(playerId&&(playerId===ownerPlayerId||s.accounts.some(x=>x.playerId===playerId&&x.role==='admin'))?{leader:true}:{})})),...(admin?{blockedWords:s.settings.blockedWords??[]}:{}),...(pairingOddsView(history,a,now)?{pairingOdds:pairingOddsView(history,a,now)}:{}),...(apartPairsView(s,a)?{apartPairs:apartPairsView(s,a)}:{})},me:{...a,giftNotices:[...giftNotices(history,a,now),...giftPackNotices(history,a,now)].sort((x,y)=>x.at-y.at||x.id.localeCompare(y.id)),bonusNotices:bonusNotices(history,a,now),isOwner:isClubOwner(s,a)},permissions:{canManageRoles:hasOwnerPermissions(s,a),canManageBlockedWords:admin,canUseSimulation:canUseSimulation(a)},
+  revision:s.revision,settings:{name:s.settings.name,rules:s.settings.rules,bounty:bountySettings(s),feePayees:(s.settings.feePayees??[]).map(({id,name,phone,createdBy,playerId})=>({id,name,phone,mine:createdBy===a.id,...(playerId?{playerId}:{}),...(playerId&&(playerId===ownerPlayerId||s.accounts.some(x=>x.playerId===playerId&&x.role==='admin'))?{leader:true}:{})})),...(admin?{blockedWords:s.settings.blockedWords??[]}:{}),...(pairingOddsView(history,a,now)?{pairingOdds:pairingOddsView(history,a,now)}:{}),...(apartPairsView(s,a)?{apartPairs:apartPairsView(s,a)}:{})},me:{...a,giftNotices:[...giftNotices(history,a,now),...giftPackNotices(history,a,now)].sort((x,y)=>x.at-y.at||x.id.localeCompare(y.id)),bonusNotices:bonusNotices(history,a,now),isOwner:isClubOwner(s,a)},permissions:{canManageRoles:admin&&isClubOwner(s,a),canManageBlockedWords:admin,canUseSimulation:canUseSimulation(a)},
   // Completed bounties are announced to the whole club for a day (the top banner, app/bounty-honor-banner.tsx).
   bountyHonors:bountyHonors(history,now,id=>ledger.byPlayer.get(id)??[]),
   // Bought 传音玉简 texts scroll at the top for everyone until they expire (app/horn-banner.tsx).
@@ -182,7 +182,7 @@ function projectView(s:State,a:Account,period:string,year:number,now:number,shar
    ...(_pets?(badge=>badge?{carriedPet:badge}:{})(carriedPetBadge({pets:_pets},now,p.id!==a.playerId&&canHidePets(s,p.id))):{}),...(ownerView&&members.has(p.id)?{giftablePets:giftablePets({pets:_pets}),revocablePets:revocablePets({pets:_pets})}:{}),...aliased.get(p.id),...(p.avatarFrames?{avatarFrames:p.avatarFrames.map(f=>({id:f.id,at:f.at}))}:{}),
    // Talismans in force are public (the seal by the name); what a member holds stays in their own shop view.
    ...(_talismans?.length?(list=>list.length?{activeTalismans:list}:{})(activeTalismans({talismans:_talismans},charms,now)):{}),winningStreak:p.enabled&&members.has(p.id)?avatarStreaks.get(p.id)?.winningStreak??noStreak:noStreak,losingStreak:p.enabled&&members.has(p.id)?avatarStreaks.get(p.id)?.losingStreak??noStreak:noStreak,...(guests.has(p.id)?{guest:true,guestHost:guestHostName(s,p.id)??'球友',guestHostId:guestHostPlayerId(s,p.id),guestLevel:guestLevelAt(p)}:{}),profileEditMode:profileEditMode(s,p.id,a),protectedOwner:p.id===ownerPlayerId,...(p.profile?{profile:Object.fromEntries(Object.entries(p.profile).filter(([key])=>!hiddenProfileKeys.includes(key)&&(key!=='phone'||showPhone(p.id))))}:{}),...(!admin?{rating:null,initialRating:null,ratingReason:''}:{}),ownerId:p.ownerId===a.id?a.id:''})),
-  events:s.events.map(e=>({...e,canViewCourtOccupancy:hasOwnerPermissions(s,a)||!!e.creatorId&&e.creatorId===a.id,mapUrl:googleMapsUrl(e.venue,e.address),
+  events:s.events.map(e=>({...e,canViewCourtOccupancy:a.id===ownerId||!!e.creatorId&&e.creatorId===a.id,mapUrl:googleMapsUrl(e.venue,e.address),
    ...(bountyOffer(s,e,a.playerId,now,()=>upsetOfferEligible(s,e,a.playerId,now,ledger.snapshot,bountyUpsetGap))?.kind==='upset'?{bountyUpsetEligible:true}:{}),
    // Bounty answers are private: each member sees their own (with its result once settled); administrators see all.
    // Who had an offer reissued is private like the answers: their own, or all for administrators.
@@ -192,7 +192,7 @@ function projectView(s:State,a:Account,period:string,year:number,now:number,shar
   leaderboard:boards.leaderboard,quarterlyLeaderboard:boards.quarterlyLeaderboard,rankingQuarter:quarter,annualLeaderboard:boards.annualLeaderboard,rankingYear:year,period,
   singlesQuarterlyLeaderboard:boards.singlesQuarterlyLeaderboard,singlesAnnualLeaderboard:boards.singlesAnnualLeaderboard,
   social,
-  pointGrants:!activityId&&hasOwnerPermissions(s,a)?pointGrants(s):[],
+  pointGrants:!activityId&&isClubOwner(s,a)?pointGrants(s):[],
   treasureShop:{...treasureShopView(s,a),talismans:talismanShopView(history,a,charms,now),pets:{...petView(history,a,ledger.byPlayer.get(a.playerId),now),battle:petBattleView(history,a,ledger,now)}},
   bonds:bondView(history,a,undefined,bonds),
   matchBondTiers:workspacePart('matchBondTiers'+historyKey,()=>matchBondView({...history,matches:sentMatches.filter(m=>workspaceIds.has(m.eventId))},bonds)),
@@ -204,6 +204,6 @@ function projectView(s:State,a:Account,period:string,year:number,now:number,shar
   rotationPlans:sharedStateValue(base,'rotation|'+scope,now,computePlans)??computePlans(),settlements:workspacePart('settlements',()=>s.settlements.map(x=>({...x,bills:x.bills,detail:x.detail}))),
   // Only what paid status needs: who, for which activity, how much.
   payments:workspacePart('payments',()=>s.payments.map(({eventId,playerId,cents,to})=>({eventId,playerId,cents,...(to?{to}:{})}))),
-  audits:admin&&!activityId?privateEventState(history,a).audits.slice(-50):[],accounts:canManageMembers(a)?s.accounts.map(account=>({...account,...(admin?{}:{email:''}),isOwner:account.id===ownerId,canEditProfileName:profileEditMode(s,account.playerId,a)==='full',canModify:admin?hasOwnerPermissions(s,a):canManageAccount(s,a,account)})):[],drafts,ratingHistory,
+  audits:admin&&!activityId?privateEventState(history,a).audits.slice(-50):[],accounts:canManageMembers(a)?s.accounts.map(account=>({...account,...(admin?{}:{email:''}),isOwner:account.id===ownerId,canEditProfileName:profileEditMode(s,account.playerId,a)==='full',canModify:admin?account.id!==ownerId||isClubOwner(s,a):canManageAccount(s,a,account)})):[],drafts,ratingHistory,
  },s.settings.blockedWords??[]);
 }

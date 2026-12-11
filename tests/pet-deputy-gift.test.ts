@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState} from '../lib/domain/types';
-import {clubOwnerId,hasOwnerPermissions,isClubOwner} from '../lib/domain/ownership';
+import {clubOwnerId} from '../lib/domain/ownership';
 import {grantPetDeputyGift} from '../lib/domain/pet-deputy-gift';
 import {giftablePets,petGift,petView,newPet} from '../lib/domain/pets';
 import {petKinds,petDrawPool,petEggOdds,petPokeEggOdds,petKunlunEggOdds,petHoldLimit,petLevelOf,affinityFor} from '../lib/domain/pet-catalog';
@@ -10,13 +10,6 @@ import {ropeBlock} from '../lib/domain/pet-capture';
 import {coinFixture,coinEpoch} from './helpers/automatic-coins-fixture';
 
 function fixture(){const s=coinFixture(),id=clubOwnerId(emptyState());s.settings.ownerAccountId=id;s.accounts[0].id=id;s.accounts[1].role='admin';return s}
-test('权限只认服务端角色，撤权立即生效，身份标签不变，数组插删不留下过期索引',()=>{
- const s=fixture(),deputy=s.accounts[1];assert.equal(isClubOwner(s,deputy),false);assert.equal(hasOwnerPermissions(s,deputy),true);
- assert.equal(hasOwnerPermissions(s,{id:s.accounts[2].id,role:'admin'} as never),false);assert.equal(hasOwnerPermissions(s,{id:'missing',role:'admin'} as never),false);
- deputy.role='member';assert.equal(hasOwnerPermissions(s,{...deputy,role:'admin'} as never),false);
- deputy.role='admin';assert.equal(hasOwnerPermissions(s,deputy),true);s.accounts.splice(0,1);assert.equal(hasOwnerPermissions(s,deputy),true);
- s.accounts.splice(0,1);assert.equal(hasOwnerPermissions(s,deputy),false);s.accounts.push(deputy);assert.equal(hasOwnerPermissions(s,deputy),true);
-});
 test('谱尼只发给唯一副宗主一次，保留原巢位、旧赠蛋回执、羽币和其他球友',()=>{
  const s=fixture();petGift(s,s.accounts[0],{playerId:s.players[1].id,kind:'fairy'},coinEpoch-1);
  const oldPet=structuredClone(s.players[1].pets!.items[0]),nest=s.players[1].pets!.nest,others=structuredClone([s.players[0],...s.players.slice(2)]),money=structuredClone(s.treasureLedger);

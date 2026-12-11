@@ -43,7 +43,7 @@ test('日志沿用已删除活动和宝阁隐私，屏蔽词处理及管理员�
  s.events=[{id:'deleted',creatorId:'owner',title:'已删除的活动',deletedAt:1} as Event];
  s.audits=[row('visible',now),{...row('private',now),changes:{eventId:'deleted'}},{...row('treasure',now),action:'treasureGrant',changes:{playerId:'p1'}}];
  s.settings.blockedWords=['测试操作'];
- const page=auditLogPage(s,admin,now);assert.deepEqual(page.audits.map(a=>a.id),['visible','treasure','private']);assert.equal(page.audits[0].reason,'****');
+ const page=auditLogPage(s,admin,now);assert.deepEqual(page.audits.map(a=>a.id),['visible']);assert.equal(page.audits[0].reason,'****');
  assert.equal(auditLogPage(s,owner,now).audits.length,3);
  assert.throws(()=>auditLogPage(s,{...admin,role:'member'},now),/仅宗主或副宗主/);
 });

@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {hasOwnerPermissions} from './ownership';
+import {isClubOwner} from './ownership';
 import {isGuest} from './guests';
 import {appendTreasureLedger} from './treasure-ledger';
 import {giftMessageInput} from './bonds';
@@ -44,7 +44,7 @@ function recipient(s:State,playerId:string){
 /** One pack: one ledger row (coins) or one free order (product) per member, all keyed by the pack. A retry of the same
  * request changes nothing; a product pack takes its whole quantity from stock at once, or fails whole. */
 export function treasureGiftPack(s:State,a:Account,input:unknown,now:number){
- if(!hasOwnerPermissions(s,a))fail('403: 只有宗主或副宗主可以发放赏赐');
+ if(!isClubOwner(s,a))fail('403: 只有宗主可以发放赏赐');
  const c=treasureGiftPackInput.parse(input),packId=c.requestId,ids=[...new Set(c.playerIds)];
  const prior=s.treasureLedger.filter(r=>r.packId===packId).length+s.treasureOrders.filter(o=>o.packId===packId).length
   +s.players.filter(p=>p.pets?.quickenGifts?.some(g=>g.packId===packId)||p.packItems?.some(g=>g.packId===packId)).length;

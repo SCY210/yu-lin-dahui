@@ -8,7 +8,7 @@ import {battleSide,fightStage,hpRate,isWounded,petHp,setFight} from './pet-battl
 import {battleRulesVersion,sortieShare,woundHealAt} from './pet-battle-rules';
 import {bossFighter,raidPrizes,raidQueue,raidRulesVersion,timelineOf,type RaidEvent,type RaidBoss,type RaidFighter} from './pet-raid-rules';
 import {petInfo,type PetKind} from './pet-catalog';
-import {hasOwnerPermissions} from './ownership';
+import {isClubOwner} from './ownership';
 import {fail,type Account,type State} from './types';
 
 /** 首领战 (docs/PET_RAID.md, 2026-12-11 宗主): the owner opens it with an end time; three 护法 one after another, then
@@ -64,7 +64,7 @@ function endTime(endAt:number,now:number){
  if(endAt>now+maxDays*86400000)fail(`首领战最长 ${maxDays} 天`);
  return endAt;
 }
-function owner(s:State,a:Account){if(!hasOwnerPermissions(s,a))fail('403: 只有宗主或副宗主可以开关首领战')}
+function owner(s:State,a:Account){if(!isClubOwner(s,a))fail('403: 只有宗主可以开关首领战')}
 
 /** Where each pet of a go stands after its `done` moves. */
 const teamAfter=(f:RaidLog)=>f.done?timelineOf(f).steps[f.done-1].hp.team:f.team.map(x=>x.hp);
@@ -235,7 +235,7 @@ function settleRaid(s:State,r:PetRaid,now:number,actor:string,random:()=>number)
 /** What a member sees, the clock played forward to now on a copy: the bosses, the board, the goes being fought (to
  * work the 气血 out between refreshes; others' pets go without their names), their own last go, and after a win the prizes. */
 export function petRaidView(s:State,a:Account,now:number){
- const stored=raidOf(s),ownerNow=hasOwnerPermissions(s,a),ready=raidCast.every(x=>!!petInfo(x.kind as PetKind));
+ const stored=raidOf(s),ownerNow=isClubOwner(s,a),ready=raidCast.every(x=>!!petInfo(x.kind as PetKind));
  if(!stored)return {raid:null,canStart:ownerNow&&ready,defaults:raidDefaults};
  const r=structuredClone(stored);advanceRaid(s,r,now,a.id,Math.random,true);
  const names=new Map(s.players.map(x=>[x.id,x.name])),ranking=raidRanking(r),me=ranking.find(x=>x.playerId===a.playerId);

@@ -41,7 +41,7 @@ import {applyGuestFriends} from './guest-friends';
 import {isGuest} from './guests';
 import { initialSignupDeadline, signupClosed, signupCloseHours, eventStatusAt } from './event-lifecycle';
 import { blockedWordsInput, normalizeBlockedWords, restoreMaskedEdits } from './blocked-words';
-import { assertPlayerMutable, assertAccountMutable, clubOwnerId, hasOwnerPermissions } from './ownership';
+import { assertPlayerMutable, assertAccountMutable, clubOwnerId, isClubOwner } from './ownership';
 import { z } from 'zod';
 import { pointGrantInput } from './point-grants';
 import { upgradeActivitySignups } from './event-merge';
@@ -194,8 +194,8 @@ export async function apply(s: State, a: Account, action: string, input: unknown
         case 'grantPoints': {
             const p = command.payload;
             if(isGuest(s,p.playerId))fail('临时来宾不累计积分或修为');
-            if (!hasOwnerPermissions(s, a))
-                fail('403: 只有宗主或副宗主可以调整积分或修为');
+            if (!isClubOwner(s, a))
+                fail('403: 只有宗主可以调整积分或修为');
             if (!player(p.playerId).enabled)
                 fail('该球友已停用，不能调整积分或修为');
             break;
@@ -911,7 +911,7 @@ export async function apply(s: State, a: Account, action: string, input: unknown
         }
         case 'simulationAccess': {
             const p = command.payload;
-            if (!hasOwnerPermissions(s, a)) fail('403: 只有宗主或副宗主可以调整长老权限');
+            if (!isClubOwner(s, a)) fail('403: 只有宗主可以调整长老权限');
             const target = s.accounts.find(account => account.id === p.accountId) ?? fail('账号不存在');
             if (target.id === clubOwnerId(s)) fail('宗主已具备模拟权限，无需设置长老');
             if (target.role !== 'member') fail('长老权限仅用于普通道友，副宗主已具备模拟权限');
@@ -920,8 +920,8 @@ export async function apply(s: State, a: Account, action: string, input: unknown
         }
         case 'role': {
             const p = command.payload;
-            if (clubOwnerId(s) && !hasOwnerPermissions(s, a))
-                fail('403: 只有宗主或副宗主可以调整账号权限');
+            if (clubOwnerId(s) && !isClubOwner(s, a))
+                fail('403: 只有宗主可以调整账号权限');
             const acc = s.accounts.find(x => x.id === p.accountId) ?? fail('账号不存在');
             assertAccountMutable(s, a, acc.id);
             if (acc.id === clubOwnerId(s))

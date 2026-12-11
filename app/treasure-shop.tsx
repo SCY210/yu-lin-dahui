@@ -114,7 +114,7 @@ function LedgerRow({row}:{row:Ledger}){
 
 export default function TreasureShop({data,open,busy=false,name}:Props){
  const [filter,setFilter]=useState<'all'|'physical'|'digital'|'gift'|'horn'|'alias'>('all'),[selectedId,setSelectedId]=useState<string|null>(null);
- const shop=data.treasureShop,owner=!!(data.me.isOwner||data.me.role==='admin'),ownId=data.me.playerId,playerName=name??((id:string)=>data.players.find(p=>p.id===id)?.name??'已移除球友');
+ const shop=data.treasureShop,owner=!!data.me.isOwner,ownId=data.me.playerId,playerName=name??((id:string)=>data.players.find(p=>p.id===id)?.name??'已移除球友');
  const products:Product[]=shop.products,orders:Order[]=shop.orders,ledger:Ledger[]=shop.ledger;
  const catalog=products.filter(p=>p.active&&(filter==='all'||p.kind===filter)),selectedProduct=products.find(p=>p.id===selectedId&&p.active);
  const ownOrders=orders.filter(o=>o.playerId===ownId).sort((a,b)=>b.created-a.created||b.id.localeCompare(a.id));

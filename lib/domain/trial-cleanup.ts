@@ -1,5 +1,5 @@
 import {fail,type State,type Account,type Player,type Registration} from './types';
-import {hasOwnerPermissions} from './ownership';
+import {isClubOwner} from './ownership';
 import {promoteLegacy,promoteBooking} from './booking-signups';
 
 // Exact trial identities verified against the live Site; names alone never authorize removal.
@@ -11,7 +11,7 @@ export const trialTargets=[
 type Backup={accounts:Account[];players:Player[];registrations:Registration[];tagVotes:State['tagVotes']};
 const accountIds=new Set<string>(trialTargets.map(t=>t.accountId));
 const playerIds=new Set<string>(trialTargets.map(t=>t.playerId));
-function authorize(s:State,a:Account){if(!hasOwnerPermissions(s,a)||a.role!=='admin')fail('403: 只有宗主或副宗主可处理试用账号')}
+function authorize(s:State,a:Account){if(!isClubOwner(s,a)||a.role!=='admin')fail('403: 只有宗主可处理试用账号')}
 function validBackup(b:Backup){return b?.accounts?.length===3&&b?.players?.length===3&&trialTargets.every(t=>b.accounts.some(a=>a.id===t.accountId&&a.playerId===t.playerId&&a.role==='member')&&b.players.some(p=>p.id===t.playerId&&p.ownerId===t.accountId&&p.name===t.name))}
 export function trialBackup(s:State){
  const restored=new Set(s.audits.filter(a=>a.action==='restoreTrialAccounts').map(a=>(a.changes as {archiveId?:string})?.archiveId));
