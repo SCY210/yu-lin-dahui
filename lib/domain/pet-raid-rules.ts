@@ -31,9 +31,13 @@ export function bossFighter(b:Pick<RaidBoss,'kind'|'name'|'level'|'max'|'hp'|'bo
  return {kind:b.kind,stage,level:b.level,hp:Math.max(0,b.hp),max:b.max,defense:petDefense(b.kind,stage,b.level)*b.guard,boost:b.boost,bulk:b.max/body,petId:'boss',name:b.name};
 }
 
-/** 不能秒杀（2026-12-11 宗主）：首领一招最多打掉对方气血上限的这么多，单体 40%、群攻 25%，狂暴和暴击也一样；
- * 满血的灵宠至少要挨三招才会倒。只管首领打灵宠，灵宠打首领不限。 */
-export const raidHitCap={single:0.4,aoe:0.25} as const;
+/** 不能秒杀（2026-12-11 宗主）：气血还有一半以上的灵宠，首领一招打不倒它，最少留 1 点；
+ * 大伤害照样打出来，只是不会一下就倒，人人都能多打几回合。狂暴和暴击也一样。只管首领打灵宠。 */
+export const raidSurvive=0.5;
+/** 首领战奖励：前 10 名的羽币，第 11 名起每人 rest；第 2–6 名另有一颗护法灵蛋，第 1 名是白泽灵蛋 */
+export const raidPrizes={coins:[200,150,120,100,80,70,60,50,40,30],rest:20,guardianEggRanks:[2,6]} as const;
+/** how much one boss move may still take from this pet: all but 1 while it has half its 气血 or more */
+const capOf=(p:{hp:number;f:{max:number}})=>p.hp>=p.f.max*raidSurvive?p.hp-1:undefined;
 export function raidFight(team:RaidFighter[],boss:RaidFighter&{aoe?:number;aoeName?:string},seed:number,bv:number=battleRulesVersion):RaidResult{
  const st:DuelState=startDuel([{playerId:'team',pets:team},{playerId:'boss',pets:[boss]}],seed,bv);
  const pick=seededRandom((seed^0x9e3779b9)>>>0),me=st.sides[0],foe=st.sides[1].pets[0],start=foe.hp,steps:RaidStep[]=[];
@@ -70,13 +74,13 @@ export function raidFight(team:RaidFighter[],boss:RaidFighter&{aoe?:number;aoeNa
     if(boss.aoe&&bossMoves%boss.aoe===0){
      // 群攻: one hit on every pet standing; a stunned boss loses the move like any other
      if(foe.stunned){foe.stunned=false;steps.push({n:steps.length,round,by:1,pet:0,kind:'skip',stunned:true,note:'被定住，动弹不得',hp:hp()});continue}
-     const hits=alive.map(t=>{const p=me.pets[t];p.capLeft=Math.round(p.f.max*raidHitCap.aoe);const h=duelHit(st,foe,p,1);delete p.capLeft;return h});
+     const hits=alive.map(t=>{const p=me.pets[t];p.capLeft=capOf(p);const h=duelHit(st,foe,p,1);delete p.capLeft;return h});
      const down=alive.filter(t=>me.pets[t].hp<=0);
      for(const t of down){const p=me.pets[t];if(p.f.stage==='ascend'&&rebirthNote[p.f.kind]&&!p.reborn){p.reborn=true;p.hp=Math.round(p.f.max*rebirthShare(bv))}}
      steps.push({n:steps.length,round,by:1,pet:0,kind:'aoe',move:'aoe',name:boss.aoeName??'群攻',targets:alive,hits,...(down.filter(t=>me.pets[t].hp<=0).length?{down:down.filter(t=>me.pets[t].hp<=0)}:{}),hp:hp()});
     }else{
      me.active=alive[Math.floor(pick()*alive.length)];
-     const p=me.pets[me.active];p.capLeft=Math.round(p.f.max*raidHitCap.single);
+     const p=me.pets[me.active];p.capLeft=capOf(p);
      move(1,choose(foe,p,pick,bv).id);delete p.capLeft;
     }
    }

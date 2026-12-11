@@ -4,7 +4,7 @@ import {emptyState,type State} from '../lib/domain/types';
 import {affinityFor} from '../lib/domain/pet-catalog';
 import {appendTreasureLedger,treasureBalance} from '../lib/domain/treasure-ledger';
 import {advancePetRaid,advanceRaid,petRaidEdit,petRaidHit,petRaidStart,petRaidStop,petRaidView,raidCoinsFor,raidOver,raidPrizes,type RaidCast} from '../lib/domain/pet-raid';
-import {bossFighter,raidFight,raidHitCap,raidProject,timelineOf,raidTiming,type RaidGo} from '../lib/domain/pet-raid-rules';
+import {bossFighter,raidFight,raidProject,raidSurvive,timelineOf,raidTiming,type RaidGo} from '../lib/domain/pet-raid-rules';
 import {petMaxHp,restingUntil} from '../lib/domain/pet-battle-rules';
 import {petBattleView} from '../lib/domain/pet-battle';
 import {realmLedger} from '../lib/domain/realm-rating';
@@ -180,9 +180,9 @@ test('首领白泽倒下就是倒下，不会瑞兽重生',()=>{
  assert.ok(!res.steps.some(x=>x.rise||x.note==='瑞兽重生'),'no rise for the boss');
 });
 
-// 不能秒杀：首领一招最多打掉气血上限的 40%（群攻 25%），狂暴到很后面、暴击也一样；满血的灵宠至少挨三招才倒
-test('首领一招打不死满血的灵宠：单体最多 40%、群攻最多 25%，狂暴也一样',()=>{
- let moves=0,late=0;
+// 不能秒杀：气血还有一半以上的灵宠一招打不倒（最少留 1 点），大伤害照样有
+test('首领一招打不倒还有一半以上气血的灵宠，但大伤害照样打得出来',()=>{
+ let moves=0,late=0,big=0;
  for(const [kind,boost,guard,aoe] of [['wolf',0.7,1,0],['leopard',0.7,1,0],['baize',0.9,3,3]] as const)for(let seed=1;seed<=25;seed++){
   // weak ones fall early; strong Lv.100 ones last into 狂暴
   const strong=seed%2===0,stage=strong?'ascend' as const:'adult' as const,level=strong?100:30;
@@ -191,10 +191,11 @@ test('首领一招打不死满血的灵宠：单体最多 40%、群攻最多 25%
   const r=raidFight(team,boss,seed);let hp=team.map(t=>t.max);
   for(const x of r.steps){
    if(x.by===1&&x.hits?.length)(x.targets??[]).forEach((t,i)=>{const d=x.kind==='aoe'?x.hits![i].damage:x.hits!.reduce((n,h)=>n+h.damage,0);moves++;if(x.round>=30)late++;
-    assert.ok(d<=Math.round(team[t].max*(x.kind==='aoe'?raidHitCap.aoe:raidHitCap.single)),`${kind} seed ${seed} round ${x.round}: ${d} of ${team[t].max}`);
-    if(hp[t]>=team[t].max)assert.ok(x.hp.team[t]>0,'a full pet survives one move')});
+    if(d>=team[t].max*0.4)big++;
+    if(hp[t]>=team[t].max*raidSurvive)assert.ok(x.hp.team[t]>=1,`${kind} seed ${seed} round ${x.round}: ${hp[t]} of ${team[t].max} fell to one move`)});
    hp=x.hp.team.slice();
   }
  }
  assert.ok(moves>500&&late>0,'enough moves, some under 狂暴');
+ assert.ok(big>0,'big hits still land');
 });

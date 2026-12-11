@@ -6,7 +6,7 @@ import {activeCapture} from './pet-capture-rules';
 import {inDuel} from './pet-duel-store';
 import {battleSide,fightStage,hpRate,isWounded,petHp,setFight} from './pet-battle';
 import {battleRulesVersion,sortieShare,woundHealAt} from './pet-battle-rules';
-import {bossFighter,raidQueue,raidRulesVersion,timelineOf,type RaidBoss,type RaidFighter} from './pet-raid-rules';
+import {bossFighter,raidPrizes,raidQueue,raidRulesVersion,timelineOf,type RaidBoss,type RaidFighter} from './pet-raid-rules';
 import {petInfo,type PetKind} from './pet-catalog';
 import {isClubOwner} from './ownership';
 import {fail,type Account,type State} from './types';
@@ -27,8 +27,8 @@ export const raidCast:RaidCast=[{kind:'wolf',role:'护法'},{kind:'panda',role:'
 /** 首领都是 Lv.100 出场；白泽防御 ×3（2026-12-11 宗主：宗主会发奖励加速），每 3 招群攻一次。 */
 export const raidDefaults={price:5,guardianHp:50000,bossHp:100000,
  guardian:{level:100,boost:0.7,guard:1},boss:{level:100,boost:0.9,guard:3,aoe:3,aoeName:'万象天辉'}} as const;
-/** 名次奖励：第 1 名白泽蛋，第 2–6 名随机一颗护法蛋；羽币按名次，第 11 名起参与奖。 */
-export const raidPrizes={coins:[200,150,120,100,80,70,60,50,40,30],rest:20,guardianEggRanks:[2,6]} as const;
+/** 名次奖励（表在 pet-raid-rules.ts，页面也要用）：第 1 名白泽蛋，第 2–6 名随机一颗护法蛋；羽币按名次，第 11 名起参与奖。 */
+export {raidPrizes};
 export const raidFeedLimit=30,raidTeamLimit=20;
 
 /** One go: what it takes to fight it again, and how far it has counted (`done` moves, `dealt` 气血 off the boss). */

@@ -18,7 +18,7 @@ export const duelTurnMs=20000;
 
 export type DuelFighter=Fighter&{petId:string;name:string;affinity?:number};
 export type PetState=Side&{petId:string;name:string;/** came in and has not moved yet */fresh:boolean;/** its last attack missed */missed:boolean;
- /** 首领战：首领这一招对它最多还能打掉多少气血（pet-raid-rules.ts raidHitCap），只在首领出招时有 */capLeft?:number};
+ /** 首领战：首领这一招对它最多还能打掉多少气血（pet-raid-rules.ts raidSurvive），只在首领出招时有 */capLeft?:number};
 export type DuelSide={playerId:string;pets:PetState[];active:number;moves:number};
 export type DuelHit={damage:number;crit?:boolean;miss?:boolean;strong?:boolean;weak?:boolean;/** 打在透明的身上（规则 v12） */immune?:boolean};
 export type DuelStep={n:number;by:0|1;pet:number;kind:'skill'|'switch'|'replace'|'skip'|'burn'|'forfeit';move?:SkillId;name?:string;
@@ -140,7 +140,7 @@ export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:{
  const crit=draw(st)<(opts.crit??0.18)+(me.critUp??0);if(crit)dmg*=1.5;
  if(foe.guard)dmg*=0.5;
  let damage=Math.max(1,Math.round(dmg));
- // 首领战（pet-raid-rules.ts raidHitCap）：首领这一招对它最多还能打掉多少；普通斗法和约战没有这一项
+ // 首领战（pet-raid-rules.ts raidSurvive）：首领这一招对它最多还能打掉多少；普通斗法和约战没有这一项
  if(foe.capLeft!==undefined){damage=Math.min(damage,Math.max(0,foe.capLeft));foe.capLeft-=damage}
  foe.hp=Math.max(0,foe.hp-damage);
  return {damage,...(crit?{crit}:{}),...(el>1?{strong:true}:{}),...(el<1?{weak:true}:{})};
