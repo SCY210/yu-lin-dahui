@@ -5,12 +5,12 @@ import {isNature,petNatures,type NatureId} from './pet-natures';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=19;
+export const battleRulesVersion=20;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
- * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）。 */
+ * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）。 */
 export const replayableFrom=2;
-export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip','petRaidHit'] as const;
+export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip','petLoadout','petRaidHit'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
 export const petCaptureAdminActions=['petCaptureSwitch','petCaptureFree'] as const;
 /** The owner's 斗法 tools: heal every member's pets at once, the potion prices, and the sortie limits. */
@@ -324,11 +324,22 @@ export const wisdomCost={up:(level:number)=>lvClamp(level),learn:3,artUp:(level:
 /** The level of a move in a fight under rules `v`: always 1 before v7. */
 export const skillLevelOf=(f:Pick<Fighter,'skills'>,id:SkillId,v:number=battleRulesVersion)=>v>=7?lvClamp(f.skills?.[id]):1;
 /** The moves it has in a fight under rules `v`: those of its stage (a Lv.5 one cooling down faster), then its 秘术. */
-export function movesOf(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'>,v:number=battleRulesVersion):Skill[]{
+export function movesOf(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'>,v:number=battleRulesVersion):Skill[]{
  const own=skillsAt(f.kind,f.stage,v);if(v<7)return own;
  const arts=(f.arts??[]).filter(id=>isArt(id)&&artsFor(f.kind).includes(id)).slice(0,artSlots[f.stage]);
- return [...own.map(s=>s.cd>=2&&skillLevelOf(f,s.id,v)>=skillMaxLevel?{...s,cd:s.cd-1}:s),
+ const all=[...own.map(s=>s.cd>=2&&skillLevelOf(f,s.id,v)>=skillMaxLevel?{...s,cd:s.cd-1}:s),
   ...arts.map(id=>({id,name:petArts[id].name,effect:artEffect(id,skillLevelOf(f,id,v)),cd:petArts[id].cd}))];
+ return v<loadoutSince?all:pickLoadout(all,f.moves);
+}
+/** 携带四技能 (v20, 2026-12-11 宗主): a pet takes at most loadoutSize moves into a fight. Its 普通攻击 (the first move, no
+ * cooldown) always comes, so it never stands with nothing ready; the other three are those chosen (Fighter.moves) that
+ * it has, then, if fewer, the next ones in order. Before v20 it took all it had (up to six once ascended). */
+export const loadoutSince=20,loadoutSize=4;
+export function pickLoadout<T extends {id:string}>(all:readonly T[],chosen:readonly string[]|undefined):T[]{
+ const [basic,...rest]=all;if(!basic)return [];
+ const picked=rest.filter(s=>chosen?.includes(s.id)).slice(0,loadoutSize-1);
+ for(const s of rest)if(picked.length<loadoutSize-1&&!picked.includes(s))picked.push(s);
+ return [basic,...rest.filter(s=>picked.includes(s))];
 }
 /** How hard a move hits in all, for picking the hardest one: the same as before for v6 and older. */
 export function movePower(f:Pick<Fighter,'skills'>,id:SkillId,v:number=battleRulesVersion){
@@ -337,7 +348,7 @@ export function movePower(f:Pick<Fighter,'skills'>,id:SkillId,v:number=battleRul
 }
 
 /** One side as it went into the fight. */
-export type Fighter={kind:PetKind;stage:FightStage;level:number;hp:number;max:number;/** 技能等级（v7 起，悟道丹）：没有的按 Lv.1。 */skills?:Partial<Record<SkillId,number>>;/** 带进这一战的秘术（v7 起）。 */arts?:ArtId[];/** 实际开战防御，保存在战报中用于确定性回放。 */defense?:number;/** 报仇 (lib/domain/pet-capture.ts): its hits do this much more. */boost?:number;/** 性格（v18 起生效，lib/domain/pet-natures.ts）；旧战报没有。 */nature?:NatureId;
+export type Fighter={kind:PetKind;stage:FightStage;level:number;hp:number;max:number;/** 技能等级（v7 起，悟道丹）：没有的按 Lv.1。 */skills?:Partial<Record<SkillId,number>>;/** 带进这一战的秘术（v7 起）。 */arts?:ArtId[];/** 自己选的携带技能（v19 起，普通攻击以外最多三个）；没选按顺序取前几个。 */moves?:SkillId[];/** 实际开战防御，保存在战报中用于确定性回放。 */defense?:number;/** 报仇 (lib/domain/pet-capture.ts): its hits do this much more. */boost?:number;/** 性格（v18 起生效，lib/domain/pet-natures.ts）；旧战报没有。 */nature?:NatureId;
  /** 首领战的首领（lib/domain/pet-raid.ts，2026-12-11 起）：气血是普通身形的几倍。按气血上限算的灼烧、中毒、回血、涅槃和透明回血
   * 都按普通身形（max ÷ bulk）算，不然一次灼烧就是几千。普通斗法和旧战报没有这一项，照旧。 */bulk?:number};
 /** The 气血 that percentage effects count from: the max, or for a raid boss its ordinary body. */

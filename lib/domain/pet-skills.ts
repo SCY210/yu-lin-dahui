@@ -5,7 +5,7 @@ import {treasureBalance} from './treasure-shop';
 import {holding,member,petOf,petStage} from './pets';
 import {activeCapture} from './pet-capture-rules';
 import {isClubOwner} from './ownership';
-import {carrySkillLevels,artSlots,artsFor,isArt,petArts,skillMaxLevel,skillsAt,wisdomCost,type ArtId,type FightStage,type SkillId} from './pet-battle-rules';
+import {carrySkillLevels,artSlots,artsFor,isArt,loadoutSize,movesOf,petArts,skillMaxLevel,skillsAt,wisdomCost,type ArtId,type FightStage,type SkillId} from './pet-battle-rules';
 import type {PetRecord} from './pet-catalog';
 import {fail,type Account,type State} from './types';
 
@@ -23,7 +23,8 @@ export const petWisdomBuyInput=z.object({quantity:z.number().int().min(1).max(20
 export const petSkillUpInput=z.object({petId:id,skill:skillId,requestId}).strict();
 export const petArtLearnInput=z.object({petId:id,art:skillId,requestId}).strict();
 export const petArtEquipInput=z.object({petId:id,art:skillId}).strict();
-const schemas={petWisdomBuy:petWisdomBuyInput,petSkillUp:petSkillUpInput,petArtLearn:petArtLearnInput,petArtEquip:petArtEquipInput};
+export const petLoadoutInput=z.object({petId:id,moves:z.array(skillId).min(1).max(loadoutSize-1)}).strict();
+const schemas={petWisdomBuy:petWisdomBuyInput,petSkillUp:petSkillUpInput,petArtLearn:petArtLearnInput,petArtEquip:petArtEquipInput,petLoadout:petLoadoutInput};
 export const petSkillActions=Object.keys(schemas) as (keyof typeof schemas)[];
 
 const stageOf=(pet:PetRecord):FightStage|undefined=>{const st=petStage(pet);return st==='egg'?undefined:st};
@@ -35,8 +36,22 @@ export function equippedArts(pet:Pick<PetRecord,'kind'|'arts'|'artOn'>,stage:Fig
  if(stage==='adult'){const on=pet.artOn&&known.includes(pet.artOn)?pet.artOn:known[0];return on?[on]:[]}
  return [];
 }
-/** What a pet takes into a fight from its learning: its levels and its 秘术 (lib/domain/pet-battle.ts fighter, pet-duel.ts). */
-export const fightLearning=(pet:PetRecord,stage:FightStage)=>{const arts=equippedArts(pet,stage);return {...(pet.skills?{skills:{...carrySkillLevels(pet.kind,pet.skills)}}:{}),...(arts.length?{arts}:{})}};
+/** What it may carry besides its 普通攻击 (携带四技能, rules v20): its own moves of its stage, then the 秘术 it has learnt. */
+export function loadoutChoices(pet:Pick<PetRecord,'kind'|'arts'>,stage:FightStage):{id:SkillId;name:string}[]{
+ const own=skillsAt(pet.kind,stage).slice(1).map(s=>({id:s.id,name:s.name}));
+ const arts=artSlots[stage]?(pet.arts??[]).filter((a):a is ArtId=>isArt(a)&&artsFor(pet.kind).includes(a)).map(a=>({id:a as SkillId,name:petArts[a].name})):[];
+ return [...own,...arts];
+}
+/** The 秘术 it takes along: those in its chosen moves if it chose any, else as before (equippedArts). */
+function carriedArts(pet:PetRecord,stage:FightStage):ArtId[]{
+ const known=(pet.arts??[]).filter(a=>isArt(a)&&artsFor(pet.kind).includes(a));
+ const chosen=known.filter((x):x is ArtId=>isArt(x)&&(pet.loadout??[]).includes(x)).slice(0,artSlots[stage]);
+ return chosen.length?chosen:equippedArts(pet,stage);
+}
+/** What a pet takes into a fight from its learning: its levels, its 秘术 and the moves it chose (lib/domain/pet-battle.ts fighter, pet-duel.ts). */
+export const fightLearning=(pet:PetRecord,stage:FightStage)=>{const arts=carriedArts(pet,stage);return {...(pet.skills?{skills:{...carrySkillLevels(pet.kind,pet.skills)}}:{}),...(arts.length?{arts}:{}),...(pet.loadout?.length?{moves:[...pet.loadout]}:{})}};
+/** The four moves it takes into a fight now, 普通攻击 first. */
+export const carriedMoves=(pet:PetRecord,stage:FightStage)=>movesOf({kind:pet.kind,stage,...fightLearning(pet,stage)}).map(s=>s.id);
 
 function done(s:State,a:Account,action:string,requestId:string){
  return s.audits.some(x=>x.action===action&&x.actor===a.id&&(x.changes as {requestId?:string}|undefined)?.requestId===requestId);
@@ -91,6 +106,18 @@ export function petArtEquip(s:State,a:Account,input:unknown){
  const c=petArtEquipInput.parse(input),p=member(s,a,'换秘术'),pet=petOf(p,c.petId);
  if(!isArt(c.art)||!(pet.arts??[]).includes(c.art))fail('它还没学会这个秘术');
  pet.artOn=c.art;
+ if(pet.loadout?.some(isArt))pet.loadout=[...new Set(pet.loadout.map(x=>isArt(x)?c.art:x))] as SkillId[];
+}
+/** 换技能 (携带四技能, 2026-12-11 宗主): which moves besides its 普通攻击 it takes into 斗法 and 约战, at most three. Free. */
+export function petLoadout(s:State,a:Account,input:unknown){
+ const c=petLoadoutInput.parse(input),p=member(s,a,'换技能'),pet=petOf(p,c.petId),stage=stageOf(pet);
+ if(!stage)fail('灵蛋还不会技能');
+ const choices=loadoutChoices(pet,stage).map(x=>x.id),moves=[...new Set(c.moves)] as SkillId[];
+ if(moves.length!==c.moves.length)fail('同一个技能只能带一次');
+ const bad=moves.find(x=>!choices.includes(x));if(bad)fail(isArt(bad)?'它还没学会这个秘术':'它现在还没有这个技能');
+ const arts=moves.filter(isArt);if(arts.length>artSlots[stage])fail(`${stage==='adult'?'成年':'现在'}最多带 ${artSlots[stage]} 个秘术`);
+ pet.loadout=moves;if(stage==='adult'&&arts[0])pet.artOn=arts[0];
+ return pet.loadout;
 }
 export function applyPetSkills(s:State,a:Account,action:string,input:unknown,now:number){
  const parsed=parseDomainCommand(schemas,action,input);if(!parsed)return false;
@@ -99,6 +126,7 @@ export function applyPetSkills(s:State,a:Account,action:string,input:unknown,now
   case 'petSkillUp':petSkillUp(s,a,parsed.payload,now);break;
   case 'petArtLearn':petArtLearn(s,a,parsed.payload,now);break;
   case 'petArtEquip':petArtEquip(s,a,parsed.payload);break;
+  case 'petLoadout':petLoadout(s,a,parsed.payload);break;
  }
  return true;
 }
@@ -107,5 +135,5 @@ export function petSkillView(s:State,a:Account){
  const p=s.players.find(x=>x.id===a.playerId);
  return {wisdom:{name:wisdomPill.name,price:wisdomPriceOf(s),held:p?.pets?.potions?.wisdom??0,limit:wisdomHoldLimit},owner:isClubOwner(s,a),
   pets:Object.fromEntries((p?.pets?.items??[]).filter(pet=>stageOf(pet)).map(pet=>[pet.id,{skills:{...carrySkillLevels(pet.kind,pet.skills)},arts:pet.arts??[],artOn:pet.artOn??null,
-   equipped:equippedArts(pet,stageOf(pet)!)}]))};
+   equipped:carriedArts(pet,stageOf(pet)!),carried:carriedMoves(pet,stageOf(pet)!),choices:loadoutChoices(pet,stageOf(pet)!)}]))};
 }
