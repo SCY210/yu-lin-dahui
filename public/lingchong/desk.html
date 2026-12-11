@@ -9,8 +9,8 @@
 <body>
 <canvas id="c"></canvas>
 <script src="three.min.js"></script>
-<script src="kit.js?v=20261211dragon4"></script>
-<script src="glb-pets.js?v=20261211dragon4"></script>
+<script src="kit.js?v=20261211dragon5"></script>
+<script src="glb-pets.js?v=20261211dragon5"></script>
 <script>
 /* 桌宠 (docs/PETS.md): the chosen pet (or egg) in a small transparent window that app/desk-pet.tsx moves around every page.
    The app decides where it goes and what it does and says so by postMessage; this page only draws it. It is kept light
@@ -21,7 +21,7 @@ const q = new URLSearchParams(location.search), kind = q.get('kind') || '', stag
 const hatch = Math.max(0, Math.min(1, Number(q.get('hatch')) || 0));
 const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e) {} };
 if (!/^[a-z]+$/.test(kind) || !['egg', 'baby', 'adult', 'ascend'].includes(stage)) { toParent({ type: 'desk:error' }); return; }
-const s = document.createElement('script'); s.src = 'pets/' + kind + '.js?v=20261211dragon4';
+const s = document.createElement('script'); s.src = 'pets/' + kind + '.js?v=20261211dragon5';
 s.onload = start; s.onerror = () => toParent({ type: 'desk:error' }); document.head.appendChild(s);
 
 /* 灵蛋: the same egg as the 灵宠园 stage (stage.html buildEgg), coloured by the pet, without the nest; it glows more the

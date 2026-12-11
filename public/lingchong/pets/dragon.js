@@ -1,6 +1,6 @@
 /* 金霆灵龙 — rare thunder-and-gold Chinese dragon, serpentine. 幼崽: a chubby dragonling curled into a crescent, head up,
    little round-tipped antlers, a jagged red crest and sparking whisker curls; 成年 (redesigned 2026-12-11 to look fierce, not
-   like a worm): scowling brow ridges, a long muzzle with nostril slits and a half-open mouth (red throat, fangs top and bottom, flame beard), big swept-back antlers, flame mane, long streaming whiskers,
+   like a worm): scowling brow ridges, a muzzle grown out of the skull with nostril slits, a closed mouth line curling up at the cheek, two fangs over the lip and a flame beard, big swept-back antlers, flame mane, long streaming whiskers,
    a smaller head (0.8x) on a body with overlapping fish scales over the back, that rises and dives through 祥云 in humps, a tall jagged crest, hooked talons and elbow flames;
    化形: higher humps and the tail raised, violet-lit antlers and brows, fire mane/crest/tail tip, a pearl in its claws, lightning arcs.
    See pets/CONTRACT.md. */
@@ -157,8 +157,27 @@
     const fx = { whisk: [], sparks: [], arcs: [], flames: [], bolts: [] };
     const SC = V(0, 0.14, 0), SR = V(0.432, 0.376, 0.384);
     const onSkull = (x, y, z) => onEll(K, SC, SR, x, y, z);
-    const skull = part(vgrad(new THREE.SphereGeometry(0.4, 36, 26), shade(bc, 0.93), mix(bc, 0xffffff, 0.3), -0.35, 0.4), 0xffffff, { part: 'head', mat: { vertexColors: true } });
+    /* grown dragons: the muzzle grows out of the skull itself (one seamless surface), gold on top and cream underneath */
+    const deform = v => {
+      const n = v.clone().normalize(), w = smooth(0.15, 0.8, n.z) * Math.exp(-Math.pow((n.y + 0.38) / 0.34, 2)) * Math.exp(-Math.pow(n.x / 0.5, 2));
+      return V(v.x * (1 - 0.25 * w), v.y * (1 - 0.12 * w), v.z + 0.3 * w);
+    };
+    let skullGeo;
+    if (baby) skullGeo = vgrad(new THREE.SphereGeometry(0.4, 36, 26), shade(bc, 0.93), mix(bc, 0xffffff, 0.3), -0.35, 0.4);
+    else {
+      skullGeo = new THREE.SphereGeometry(0.4, 48, 34);
+      const p = skullGeo.attributes.position, col = new Float32Array(p.count * 3), v = new THREE.Vector3(), lo = new THREE.Color(shade(bc, 0.93)), hi = new THREE.Color(mix(bc, 0xffffff, 0.3)), cr = new THREE.Color(C.cream), tc = new THREE.Color();
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i); const n = v.clone().normalize(), d = deform(v); p.setXYZ(i, d.x, d.y, d.z);
+        tc.copy(lo).lerp(hi, smooth(-0.35, 0.4, d.y)).lerp(cr, 0.85 * smooth(-0.35, -0.65, n.y) * smooth(0.2, 0.7, n.z) * Math.exp(-Math.pow(n.x / 0.4, 2)));
+        col[i * 3] = tc.r; col[i * 3 + 1] = tc.g; col[i * 3 + 2] = tc.b;
+      }
+      skullGeo.setAttribute('color', new THREE.BufferAttribute(col, 3)); skullGeo.computeVertexNormals();
+    }
+    const skull = part(skullGeo, 0xffffff, { part: 'head', mat: { vertexColors: true } });
     skull.scale.set(1.08, 0.94, 0.96); skull.position.copy(SC); head.add(skull);
+    /* a point on that surface, in head space, from a direction (azimuth phi from the front, elevation th) */
+    const onFace = (phi, th, out) => deform(V(Math.sin(phi) * Math.cos(th), Math.sin(th), Math.cos(phi) * Math.cos(th)).multiplyScalar(0.4 + (out || 0))).multiply(skull.scale).add(SC);
     const sd = baby ? 0.2 : 0.36;
     let jaw;
     if (baby) {   /* small rounded muzzle with two nostril dots and a tiny smile */
@@ -172,34 +191,21 @@
       jaw = new THREE.Group(); jaw.position.set(0, -0.1, 0.14); head.add(jaw);
       const chin = part(new THREE.SphereGeometry(0.15, 14, 10), C.cream, { part: 'head' }); chin.scale.set(1.1, 0.45, 0.6 + sd * 3); chin.position.set(0, -0.06, 0.18 + (sd - 0.2) * 0.5); jaw.add(chin);
     } else {
-      /* a long dragon muzzle, gold on top and cream underneath, flat-topped and narrowing to the nose, with curled nostrils;
-         the mouth hangs a little open on a dark red throat, with fangs top and bottom and a flame beard under the chin */
-      const muzzleGeo = (r, sx, sy, sz, taper, flat) => {
-        const geo = new THREE.SphereGeometry(r, 24, 16), p = geo.attributes.position;
-        for (let i = 0; i < p.count; i++) {
-          const z = p.getZ(i) / r, k = 1 - taper * Math.max(0, z);
-          p.setXYZ(i, p.getX(i) * sx * k, p.getY(i) * sy * (p.getY(i) > 0 ? flat : 1) * (0.85 + 0.15 * k), p.getZ(i) * sz);
-        }
-        geo.computeVertexNormals(); return geo;
-      };
-      const upper = part(vgrad(muzzleGeo(0.2, 0.95, 0.55, 1.85, 0.3, 0.8), C.cream, bc, -0.08, 0.06), 0xffffff, { part: 'head', mat: { vertexColors: true } });
-      upper.position.set(0, 0.0, 0.3); upper.rotation.x = -0.06; head.add(upper);
-      const nTip = 0.3 + 0.2 * 1.85 * 0.92;
-      for (const s of [-1, 1]) {   /* slanted nostril slits under a small flared ridge */
-        const hole = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 6), basic(0x5a2a14)); hole.scale.set(1.5, 0.5, 0.6); hole.rotation.set(-0.5, 0.35 * s, -0.55 * s); hole.position.set(0.05 * s, 0.062, nTip - 0.025); head.add(hole);
-        const ridge = part(new THREE.SphereGeometry(0.03, 10, 8), shade(bc, 0.92), { part: 'head', ow: 1.12 }); ridge.scale.set(1.3, 0.55, 0.9); ridge.rotation.z = -0.5 * s; ridge.position.set(0.072 * s, 0.078, nTip - 0.05); head.add(ridge);
+      /* closed mouth: one ink line along each side of the muzzle that curls up at the cheek, two ivory fangs over the lip,
+         slanted nostrils near the tip; the chin under the line is the jaw the pages drop when it eats or roars */
+      const ink = basic(INK);
+      for (const s of [-1, 1]) {
+        const pts = []; for (let i = 0; i <= 12; i++) { const a = i / 12; pts.push(onFace(s * 1.05 * a, -0.52 + 0.3 * smooth(0.6, 1, a), 0.004)); }
+        head.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.01, 5), ink));
+        const fp = onFace(s * 0.3, -0.5, -0.01), fg = part(new THREE.ConeGeometry(0.018, 0.065, 6), C.claw, { part: 'head', ow: 1.2 });
+        fg.rotation.x = Math.PI + 0.25; fg.position.copy(fp).add(V(0, -0.025, 0.008)); head.add(fg);
+        const np = onFace(s * 0.2, -0.12, 0.002), hole = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), basic(0x5a2a14));
+        hole.scale.set(1.5, 0.5, 0.5); hole.position.copy(np); hole.lookAt(np.clone().sub(SC).multiplyScalar(2).add(SC)); hole.rotateZ(-0.5 * s); head.add(hole);
       }
-      /* the throat seen through the open mouth */
-      const throat = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8), basic(0x7a1f2b)); throat.scale.set(0.8, 0.32, 1.55); throat.position.set(0, -0.1, 0.36); head.add(throat);
-      const fang = (parent, x, y, z, L, up) => { const f = part(new THREE.ConeGeometry(L * 0.3, L, 6), C.claw, { part: 'head', ow: 1.2 }); if (!up) f.rotation.x = Math.PI; f.position.set(x, y + (up ? L / 2 : -L / 2), z); parent.add(f); };
-      for (const s of [-1, 1]) { fang(head, 0.085 * s, -0.075, 0.55, 0.085, false); fang(head, 0.11 * s, -0.07, 0.42, 0.055, false); }
       jaw = new THREE.Group(); jaw.position.set(0, -0.1, 0.14); head.add(jaw);
-      const open = new THREE.Group(); open.rotation.x = 0.17; jaw.add(open);
-      const lower = part(vgrad(muzzleGeo(0.16, 0.85, 0.42, 1.75, 0.3, 1), C.cream, mix(C.cream, bc, 0.6), -0.05, 0.05), 0xffffff, { part: 'head', mat: { vertexColors: true } });
-      lower.position.set(0, -0.05, 0.25); open.add(lower);
-      for (const s of [-1, 1]) fang(open, 0.065 * s, -0.01, 0.44, 0.05, true);
+      const chin = part(vgrad(new THREE.SphereGeometry(1, 16, 10), C.cream, mix(C.cream, bc, 0.35), -1, 1), 0xffffff, { part: 'head', mat: { vertexColors: true } }); chin.scale.set(0.1, 0.04, 0.17); chin.position.set(0, 0.012, 0.24); jaw.add(chin);
       const beard = flame(K, 0.2, 0.06, 'head', { cols: [C.crimson, C.crimson, C.ember], gi: asc ? 0.3 : 0.05, bend: 0.35 });
-      aimPivot(K, beard, V(0, -0.1, 0.2), V(0, -1, -0.55), 0.2, 0.15); open.add(beard); if (asc) fx.flames.push(beard);
+      aimPivot(K, beard, V(0, -0.04, 0.22), V(0, -1, -0.55), 0.2, 0.15); jaw.add(beard); if (asc) fx.flames.push(beard);
     }
     const eyes = eyesOn(K, head, [0.2, baby ? 0.19 : 0.18, 0.335], baby ? 1.6 : 1.3, baby ? { lid: 1.05, lift: 0.18, col: shade(bc, 0.97) } : { lid: 1.12, lift: 0, col: shade(bc, 0.95) });
     const blush = baby ? blushOn(K, head, [0.3, 0.0, 0.27], 0.075) : [];
@@ -581,7 +587,7 @@
     },
     stageNotes: {
       baby: '胖乎乎的小金龙弯成月牙趴着，昂着大脑袋和琥珀色大眼睛，头顶一对圆头小鹿角，背上一片片小金鳞，背上一排高低错落的小红鳍，卷卷的龙须尖上噼啪冒电火花。',
-      adult: '昂首怒目的金龙：压低的红眉骨，长长的龙吻配斜挑的鼻孔，嘴巴微张露出红色喉咙和上下獠牙，下巴一撮火焰龙须；一对后掠的大鹿角，火焰鬃毛和两根飘到身后的长龙须；背上一片片层层叠叠的金鳞，身子在祥云间一起一伏，从头到尾一排高低交错的赤红背鳍，四只爪子带着弯钩利爪，肘后冒火，尾尖一大簇火。',
+      adult: '昂首怒目的金龙：压低的红眉骨，龙吻从脸上自然长出，配斜挑的鼻孔，紧闭的嘴角往上一挑，两颗獠牙压在嘴唇上，下巴一撮火焰龙须；一对后掠的大鹿角，火焰鬃毛和两根飘到身后的长龙须；背上一片片层层叠叠的金鳞，身子在祥云间一起一伏，从头到尾一排高低交错的赤红背鳍，四只爪子带着弯钩利爪，肘后冒火，尾尖一大簇火。',
       ascend: '腾空穿云的雷龙：身子拉成更高的波浪在祥云间穿行，尾巴高高扬起，龙角和眉骨泛紫光，鬃毛、背鳍、肘火和尾尖都燃起火焰，爪间戏着一颗发光的龙珠，周身电弧闪动。'
     },
     build(K, stage) { return stage === 'baby' ? buildBaby(K) : stage === 'adult' ? buildAdult(K) : buildAscend(K); }
