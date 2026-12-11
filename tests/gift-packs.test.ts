@@ -11,7 +11,7 @@ function club(){
  s.players=s.accounts.map(a=>({id:a.playerId,ownerId:a.id,name:'Fictional '+a.playerId,initialRating:1000,rating:1000,ratedGames:0,enabled:true,ratingReason:''}));
  return s;
 }
-const [owner,admin,m1]=[0,1,2].map(i=>club().accounts[i]);
+const [owner,m1]=[0,2].map(i=>club().accounts[i]);
 
 test('宗主给一群人发羽币赏赐：每人一笔，重试不重复，不算道缘',()=>{
  const s=club(),requestId=crypto.randomUUID();
@@ -49,9 +49,9 @@ test('宝物赏赐免费发放、按人数扣库存，取消时只恢复库存',
  assert.deepEqual(bondPairs(s),[]);
 });
 
-test('只有宗主能发赏赐；名单、内容和传音玉简都会被拦下',()=>{
+test('宗主和副宗主能发赏赐；名单、内容和传音玉简都会被拦下',()=>{
  const s=club(),pack=(input:object)=>({title:'Fictional pack',playerIds:['a'],requestId:crypto.randomUUID(),...input});
- for(const actor of [admin,m1])assert.throws(()=>treasureGiftPack(s,actor,pack({coins:5}),1),/403/);
+ for(const actor of [m1])assert.throws(()=>treasureGiftPack(s,actor,pack({coins:5}),1),/403/);
  assert.throws(()=>treasureGiftPack(s,owner,pack({}),1),/羽币、宝物、灵宠道具和灵符中选一种/);
  assert.throws(()=>treasureGiftPack(s,owner,pack({coins:5,productId:'x'}),1),/羽币、宝物、灵宠道具和灵符中选一种/);
  assert.throws(()=>treasureGiftPack(s,owner,pack({coins:5,playerIds:[]}),1),/至少选择一位/);

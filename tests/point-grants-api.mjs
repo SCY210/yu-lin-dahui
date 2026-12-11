@@ -24,7 +24,7 @@ try{
  const post=(body,extra={})=>api.POST(new Request(origin+'/api/club',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...extra},body:JSON.stringify(body)}));
  const command=(revision,requestId=crypto.randomUUID(),values=payload)=>({action:'grantPoints',payload:values,revision,requestId});
  user(null);assert.equal((await post(command(s.revision))).status,401);
- for(const id of ['admin','member']){user(id);assert.equal((await post(command(s.revision,undefined,{...payload,isOwner:true,actor:'owner'}))).status,403)}
+ for(const id of ['member']){user(id);assert.equal((await post(command(s.revision,undefined,{...payload,isOwner:true,actor:'owner'}))).status,403)}
  user('owner');assert.equal((await post(command(s.revision),{Origin:'https://attacker.invalid'})).status,403);
  assert.equal((await post(command(s.revision,undefined,{...payload,points:-1001}))).status,400);
  assert.equal((await post(command(s.revision-1))).status,409);
@@ -37,7 +37,7 @@ try{
  const concurrent=await Promise.all([post(command(stored.revision)),post(command(stored.revision))]);assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,409]);
  assert.equal((await api.load()).audits.length,2);const revalidate=await api.GET(new Request(origin+'/api/club?month=2026-10&year=2026',{headers:{'If-None-Match':etag}}));assert.equal(revalidate.status,200);assert.equal((await revalidate.json()).quarterlyLeaderboard.find(r=>r.playerId==='p2').points,50);
  user('member');const member=await (await get()).json();assert.deepEqual(member.pointGrants,[]);assert.equal(member.quarterlyLeaderboard.find(r=>r.playerId==='p2').manualPoints,50);assert.equal(member.quarterlyLeaderboard.find(r=>r.playerId==='p2').games,0);
- const beforeDeduction=await api.load();for(const id of ['admin','member']){user(id);assert.equal((await post(command(beforeDeduction.revision,undefined,{...payload,points:-75}))).status,403)}
+ const beforeDeduction=await api.load();for(const id of ['member']){user(id);assert.equal((await post(command(beforeDeduction.revision,undefined,{...payload,points:-75}))).status,403)}
  user('owner');const deduction=command(beforeDeduction.revision,undefined,{...payload,points:-75,reason:'纠正积分'});assert.equal((await post(deduction)).status,200);assert.equal((await post(deduction)).status,200);
  const deducted=await api.load();assert.equal(deducted.audits.length,3);assert.equal(deducted.audits.at(-1).changes.points,-75);assert.equal(deducted.audits.at(-1).actor,'owner');const deductionView=await (await get()).json();for(const rows of [deductionView.quarterlyLeaderboard,deductionView.annualLeaderboard])assert.equal(rows.find(r=>r.playerId==='p2').points,-25);assert.equal(deductionView.pointGrants.length,3);
  const rollbackDeduction=structuredClone(deducted);rollbackDeduction.audits.push({...deducted.audits.at(-1),id:crypto.randomUUID()});await assert.rejects(()=>api.save(rollbackDeduction,'owner:'+deduction.requestId,deducted),/UNIQUE/);assert.equal((await api.load()).audits.length,3);
@@ -49,8 +49,8 @@ try{
  const raisedView=await (await get()).json();assert.equal(raisedView.social.stats.find(p=>p.playerId==='p2').realmScore.score,1125);assert.equal(raisedView.social.stats.find(p=>p.playerId==='p2').realmScore.ratedGames,0);
  assert.equal(raisedView.quarterlyLeaderboard.find(p=>p.playerId==='p2').points,-25);assert.equal(raisedView.pointGrants.at(-1).points,0);
  user('member');const memberRating=await (await get()).json();assert.equal(memberRating.social.stats.find(p=>p.playerId==='p2').realmScore.score,1125);assert.deepEqual(memberRating.pointGrants,[]);
- for(const id of ['admin','member']){user(id);assert.equal((await post(command(raised.revision,undefined,{...ratingBody.payload,isOwner:true}))).status,403)}
- for(const id of ['admin','member']){user(id);assert.equal((await post(command(raised.revision,undefined,{...ratingBody.payload,rating:-75,isOwner:true,actor:'owner'}))).status,403)}
+ for(const id of ['member']){user(id);assert.equal((await post(command(raised.revision,undefined,{...ratingBody.payload,isOwner:true}))).status,403)}
+ for(const id of ['member']){user(id);assert.equal((await post(command(raised.revision,undefined,{...ratingBody.payload,rating:-75,isOwner:true,actor:'owner'}))).status,403)}
  user('owner');const lowerBody=command(raised.revision,undefined,{...ratingBody.payload,rating:-75,reason:'宗主手动减少修为'});
  assert.equal((await post(lowerBody)).status,200);assert.equal((await post(lowerBody)).status,200);
  const lowered=await api.load();assert.equal(lowered.audits.length,5);assert.equal(lowered.audits.at(-1).changes.rating,-75);assert.equal(lowered.audits.at(-1).actor,'owner');assert.deepEqual(lowered.matches,raised.matches);

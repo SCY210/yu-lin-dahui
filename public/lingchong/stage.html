@@ -40,6 +40,7 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
 .item:focus-visible{outline:3px solid var(--jade);outline-offset:2px}
 @media(max-width:420px){.item{min-height:56px;padding:6px 8px;gap:6px}.item svg{width:32px;height:32px}.item small{display:none}}
 @media (prefers-reduced-motion:reduce){.p{animation-duration:.8s}.bar i{transition:none}}
+.stage[data-pet='puni']{background:radial-gradient(ellipse at 50% 75%,#3b2b13 0%,#17150e 45%,#0d100e 100%)}.stage[data-pet='puni'] .sun{background:#e8c67b;opacity:.13;filter:blur(16px)}.stage[data-pet='puni'] .hills{opacity:.15}.stage[data-pet='puni'] .hint{color:#e5d7b6}
 </style>
 </head>
 <body>
@@ -67,28 +68,29 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
     <button class="item snd" id="soundBtn" type="button" aria-pressed="true">音效 开</button>
   </div>
 <script src="three.min.js"></script>
-<script src="kit.js?v=20261211kun1"></script>
-<script src="glb-pets.js?v=20261211kun1"></script>
-<script src="pets/qing.js?v=20261211kun1"></script>
-<script src="pets/fire.js?v=20261211kun1"></script>
-<script src="pets/water.js?v=20261211kun1"></script>
-<script src="pets/axolotl.js?v=20261211kun1"></script>
-<script src="pets/dragon.js?v=20261211kun1"></script>
-<script src="pets/phoenix.js?v=20261211kun1"></script>
-<script src="pets/qilin.js?v=20261211kun1"></script>
-<script src="pets/tiger.js?v=20261211kun1"></script>
-<script src="pets/turtle.js?v=20261211kun1"></script>
-<script src="pets/kun.js?v=20261211kun1"></script>
-<script src="pets/duck.js?v=20261211kun1"></script>
-<script src="pets/moon.js?v=20261211kun1"></script>
-<script src="pets/fairy.js?v=20261211kun1"></script>
-<script src="pets/psyduck.js?v=20261211kun1"></script>
-<script src="pets/arceus.js?v=20261211kun1"></script>
-<script src="pets/pikachu.js?v=20261211kun1"></script>
-<script src="pets/wolf.js?v=20261211kun1"></script>
-<script src="pets/panda.js?v=20261211kun1"></script>
-<script src="pets/leopard.js?v=20261211kun1"></script>
-<script src="pets/baize.js?v=20261211kun1"></script>
+<script src="kit.js?v=20261211puni3"></script>
+<script src="glb-pets.js?v=20261211puni3"></script>
+<script src="pets/qing.js?v=20261211puni3"></script>
+<script src="pets/fire.js?v=20261211puni3"></script>
+<script src="pets/water.js?v=20261211puni3"></script>
+<script src="pets/axolotl.js?v=20261211puni3"></script>
+<script src="pets/dragon.js?v=20261211puni3"></script>
+<script src="pets/phoenix.js?v=20261211puni3"></script>
+<script src="pets/qilin.js?v=20261211puni3"></script>
+<script src="pets/tiger.js?v=20261211puni3"></script>
+<script src="pets/turtle.js?v=20261211puni3"></script>
+<script src="pets/kun.js?v=20261211puni3"></script>
+<script src="pets/duck.js?v=20261211puni3"></script>
+<script src="pets/moon.js?v=20261211puni3"></script>
+<script src="pets/fairy.js?v=20261211puni3"></script>
+<script src="pets/psyduck.js?v=20261211puni3"></script>
+<script src="pets/arceus.js?v=20261211puni3"></script>
+<script src="pets/pikachu.js?v=20261211puni3"></script>
+<script src="pets/wolf.js?v=20261211puni3"></script>
+<script src="pets/panda.js?v=20261211puni3"></script>
+<script src="pets/leopard.js?v=20261211puni3"></script>
+<script src="pets/baize.js?v=20261211puni3"></script>
+<script src="pets/puni.js?v=20261211puni3"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -215,7 +217,7 @@ const { INK, outlineMat, noRay, toon, part, basic, shade, vgrad, mix, plume, V }
 const R_PLAT = 1.7, R_REACH = 1.5;
 const ground = part(new THREE.CylinderGeometry(R_PLAT, R_PLAT + 0.1, 0.16, 56), 0xd3d9d0, { ow: 1.02 });
 ground.position.y = -0.08; scene.add(ground);
-const deco = [];
+const deco = [], grass = [];
 [[0.7, 0.13], [2.3, 0.1], [3.9, 0.16], [5.2, 0.09]].forEach(([a, r]) => {
   const rock = part(new THREE.DodecahedronGeometry(r), 0xa9b3ab, { ow: 1.1 });
   rock.position.set(Math.sin(a) * 1.42, r * 0.5, Math.cos(a) * 1.42 - 0.2); rock.rotation.set(a, a * 2, 0); scene.add(rock); deco.push(rock);
@@ -223,7 +225,7 @@ const deco = [];
 [[1.4, 0], [4.6, 1]].forEach(([a]) => {
   for (let i = 0; i < 3; i++) {
     const g = part(new THREE.ConeGeometry(0.035, 0.22 + i * 0.05, 6), 0x5f9a5a, { ow: 1.15 });
-    g.position.set(Math.sin(a) * 1.5 + (i - 1) * 0.06, 0.11 + i * 0.025, Math.cos(a) * 1.5); g.rotation.z = (i - 1) * 0.3; scene.add(g);
+    g.position.set(Math.sin(a) * 1.5 + (i - 1) * 0.06, 0.11 + i * 0.025, Math.cos(a) * 1.5); g.rotation.z = (i - 1) * 0.3; scene.add(g);grass.push(g);
   }
 });
 const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.62, 32), basic(INK, { transparent: true, opacity: 0.16, depthWrite: false }));
@@ -232,7 +234,9 @@ shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.004; scene.add(shadow);
 function applyTheme() {
   const t = document.documentElement.getAttribute('data-theme');
   const dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-  ground.material.color.set(dark ? 0x34403f : 0xd3d9d0);
+  const holy=stageEl.dataset.pet==='puni';
+  ground.material.color.set(holy?0x19160f:dark ? 0x34403f : 0xd3d9d0);
+  deco.forEach(r=>{r.visible=!holy});grass.forEach(r=>{r.visible=!holy});
   deco.forEach(r => r.material.color.set(dark ? 0x56625f : 0xa9b3ab));
   shadow.material.opacity = dark ? 0.35 : 0.16;
 }
@@ -313,6 +317,7 @@ function attachPet(next) {
   root.add(B.g); resize();
 }
 async function buildPet() {
+  stageEl.dataset.pet=cur?.kind||'';applyTheme();
   const epoch = ++buildEpoch, pet = cur ? PETS[cur.kind] : null, stg = st.stage;
   growPending = false; A.pet = false; A.act = null; A.idleKind = null;
   if (drag) { clearTimeout(drag.timer); drag = null; }

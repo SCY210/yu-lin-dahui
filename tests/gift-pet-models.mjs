@@ -92,7 +92,7 @@ let attempts=[];
 function makePet(){const g=new T.Group(),head=new T.Group(),top=new T.Group();g.add(head);head.add(top);return {g,head,top,hand:head,empty:true}}
 const loading={style:{},textContent:'',appendChild(node){this.retry=node}};
 const sandbox={THREE:T,B:null,cur:null,modelLoading:false,growPending:false,A:{},drag:null,shot:null,fruit:null,BASE_LINES:{},LINES:{},K,loading,
- root:new T.Group(),scene:new T.Scene(),basic:()=>new T.MeshBasicMaterial(),makeRacket:()=>new T.Group(),buildEgg:()=>makePet(),disposeTree:()=>{},resize:()=>{},ui:()=>{},clearTimeout,
+ stageEl:{dataset:{}},applyTheme:()=>{},root:new T.Group(),scene:new T.Scene(),basic:()=>new T.MeshBasicMaterial(),makeRacket:()=>new T.Group(),buildEgg:()=>makePet(),disposeTree:()=>{},resize:()=>{},ui:()=>{},clearTimeout,
  document:{createElement:()=>({})}};
 sandbox.PETS={fairy:{prepare:()=>new Promise((resolve,reject)=>attempts.push({resolve,reject})),build:()=>{const p=makePet();p.g.name='fairy';return p}},psyduck:{build:()=>{const p=makePet();p.g.name='psyduck';return p}}};
 sandbox.st={get stage(){return sandbox.cur?.stage||'egg'},hatch:6};sandbox.HATCH_FULL=6;

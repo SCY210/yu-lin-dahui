@@ -3,7 +3,7 @@ import {isGuest} from './guests';
 import {parseDomainCommand} from './command-contract';
 import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {fail,type Account,type Player,type State} from './types';
-import {isClubOwner} from './ownership';
+import {hasOwnerPermissions} from './ownership';
 import type {AvatarFrameId,FrameBoxId} from './avatar-frame-catalog';
 
 import {avatarFrames,frameBase,frameBoxes,frameDrawOdds,framePotionNames,frameDrawPity,frameDrawTotalWeight,frameName,framePrizeCoins,frameSellPrice,frameUpgradeFor,framesInBox,isAvatarFrame,type FrameDrawOdd,type FrameDrawRecord} from './avatar-frame-catalog';
@@ -125,7 +125,7 @@ export function frameSell(s:State,a:Account,input:unknown,now:number){
 /** 宗主调整灵环：把球友的一款灵环换成另一款（或只添加一款），并给他戴上。不动羽币，记入宗门事务记录。
  * 换成的款式已经在收藏里时只换下原来那款并戴上它，不会重复。 */
 export function frameSwap(s:State,a:Account,input:unknown,now:number){
- if(!isClubOwner(s,a))fail('403: 只有宗主可以调整球友的灵环');
+ if(!hasOwnerPermissions(s,a))fail('403: 只有宗主或副宗主可以调整球友的灵环');
  const c=frameSwapInput.parse(input),p=s.players.find(p=>p.id===c.playerId);
  if(!p||isGuest(s,p.id))fail('找不到这位正式球友');
  const owned=ownedFrames(p);

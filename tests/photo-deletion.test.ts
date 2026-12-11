@@ -25,9 +25,9 @@ test('上传者与副宗主可删除活动照片，关联人物和活动创建�
 test('本人可删除副宗主上传的战拍照片和头像；其他道友不能删除',()=>{
  const {s,photo,a}=fixture();for(const kind of ['racket','avatar'] as const){photo.kind=kind;photo.ownerId='admin';assert.equal(canDeletePhoto(s,a('subject'),photo),true);assert.equal(canDeletePhoto(s,a('other'),photo),false)}
 });
-test('宗主档案照片受保护，其他副宗主或上传者也不能删除',()=>{
- const {s,photo,a}=fixture();photo.playerIds=['owner-player'];for(const kind of ['racket','avatar'] as const){photo.kind=kind;photo.ownerId='admin';assert.equal(canDeletePhoto(s,a('admin'),photo),false);assert.equal(canDeletePhoto(s,a('owner'),photo),true)}
- photo.kind='photo';s.players[0].avatarId=photo.id;assert.equal(canDeletePhoto(s,a('admin'),photo),false);
+test('宗主档案照片受保护，普通上传者不能删除，副宗主与宗主相同',()=>{
+ const {s,photo,a}=fixture();photo.playerIds=['owner-player'];for(const kind of ['racket','avatar'] as const){photo.kind=kind;photo.ownerId='admin';assert.equal(canDeletePhoto(s,a('other'),photo),false);assert.equal(canDeletePhoto(s,a('owner'),photo),true)}
+ photo.kind='photo';s.players[0].avatarId=photo.id;assert.equal(canDeletePhoto(s,a('other'),photo),false);
 });
 test('删除当前头像恢复默认头像，删除旧头像不覆盖新头像，也不影响其他照片',()=>{
  const {s,photo,a}=fixture();photo.kind='avatar';photo.playerIds=['subject-player'];const subject=s.players.find(p=>p.id==='subject-player')!;subject.avatarId=photo.id;s.photos.push({...photo,id:'other-photo',key:'media/other-photo'});

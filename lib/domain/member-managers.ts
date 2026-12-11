@@ -1,4 +1,4 @@
-import {assertAccountMutable,clubOwnerId} from './ownership';
+import {assertAccountMutable,clubOwnerId,hasOwnerPermissions} from './ownership';
 import {fail,type Account,type State} from './types';
 
 /** Who manages member accounts and recorded friends (docs/TESTER_MEMBER_MANAGEMENT.md): administrators, and testers, the
@@ -10,7 +10,7 @@ export function canManageMembers(a:Pick<Account,'role'|'simulationTester'>|null|
  * a tester manages ordinary members only, never an administrator or another tester, so a tester cannot take over an
  * account with more rights than an ordinary member. */
 export function canManageAccount(s:State,a:Account,target:Pick<Account,'id'|'role'|'simulationTester'>){
- if(target.id===clubOwnerId(s)&&a.id!==target.id)return false;
+ if(target.id===clubOwnerId(s)&&!hasOwnerPermissions(s,a))return false;
  if(a.role==='admin')return true;
  return a.simulationTester===true&&target.role==='member'&&target.simulationTester!==true;
 }

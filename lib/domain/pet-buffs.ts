@@ -10,6 +10,7 @@ export type PetTalent={name:string;effect:string;adult:number;ascend:number;limi
 /** Unlocked when the pet is grown, stronger once it has ascended. `adult`/`ascend` are coins, except 祥瑞 (percent),
  * 再生 (the winning run it needs), 潜伏 and 月华 (the share of a win's base points). */
 export const petTalents:Record<PetKind,PetTalent>={
+ puni:{name:'圣灵祝福',effect:'每场赢下的第一局多给羽币',adult:1,ascend:2,limit:'每周 3 场'},
  qing:{name:'顺风',effect:'一场里连赢 2 局以后，每再赢一局多给羽币',adult:1,ascend:2,limit:'每场最多 3 次'},
  fire:{name:'燃心',effect:'每场赢下的第一局多给羽币',adult:1,ascend:2,limit:'每周 3 场'},
  water:{name:'润泽',effect:'每场第一次输球给安慰羽币',adult:1,ascend:2,limit:'每周 3 场'},
@@ -37,7 +38,7 @@ export function talentStrength(kind:PetKind,stage:'adult'|'ascend'){
  return kind==='qilin'?`+${v}%`:kind==='axolotl'?`连胜 ${v} 局起`:kind==='duck'||kind==='moon'?(v===1?'加一局':'加半局'):`+${v} 羽币`;
 }
 /** Weekly limits, per member: activities for 燃心, 润泽, 雷霆, 镇岳 and 扶摇, triggers for 涅槃, bounties for 祥瑞. */
-export const petWeeklyLimit:Partial<Record<PetKind,number>>={fire:3,water:3,fairy:3,psyduck:3,pikachu:3,panda:3,leopard:3,baize:2,arceus:2,dragon:2,phoenix:2,qilin:2,turtle:2,kun:2};
+export const petWeeklyLimit:Partial<Record<PetKind,number>>={puni:3,fire:3,water:3,fairy:3,psyduck:3,pikachu:3,panda:3,leopard:3,baize:2,arceus:2,dragon:2,phoenix:2,qilin:2,turtle:2,kun:2};
 export const petTailwindPerEvent=3;
 /** 虎威: a game won by at least this many points counts, at most perEvent times an activity. */
 export const petTigerMargin={points:5,perEvent:3};

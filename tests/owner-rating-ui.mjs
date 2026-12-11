@@ -13,7 +13,7 @@ const prior=globalThis.IS_REACT_ACT_ENVIRONMENT;globalThis.IS_REACT_ACT_ENVIRONM
 const at=Date.UTC(2026,9,12),players=[{id:'owner',name:'Owner',enabled:true,rating:999,realmScore:{score:1000}},{id:'member',name:'Member',enabled:true,rating:1050},{id:'disabled',name:'Disabled',enabled:false},{id:'guest',name:'Guest',enabled:true,guest:true},{id:'event-guest',name:'Event guest',enabled:true,guestEventId:'event'}];
 const pointGrants=[{id:'rating',playerId:'member',period:'2026-10',points:0,rating:100,reason:'Manual rating',at},{id:'points',playerId:'member',period:'2026-10',points:10,rating:0,reason:'Points only',at:at-1},{id:'mixed',playerId:'member',period:'2026-10',points:5,rating:-20,reason:'Mixed correction',at:at-2}];
 const calls=[],open=(...args)=>calls.push(args),text=n=>typeof n==='string'?n:(Array.isArray(n)?n:n?.children??[]).map(text).join('');
-const mount=async(isOwner=true,busy=false,list=players)=>{if(ui)await act(()=>ui.unmount());await act(()=>{ui=create(React.createElement(Panel,{data:{me:{isOwner,role:'admin'},players:list,pointGrants,social:{stats:[{playerId:'owner',realmScore:{score:1000}},{playerId:'member',realmScore:{score:1050}}]}},open,busy}))})};
+const mount=async(isOwner=true,busy=false,list=players,role='admin')=>{if(ui)await act(()=>ui.unmount());await act(()=>{ui=create(React.createElement(Panel,{data:{me:{isOwner,role},players:list,pointGrants,social:{stats:[{playerId:'owner',realmScore:{score:1000}},{playerId:'member',realmScore:{score:1050}}]}},open,busy}))})};
 try{
  await mount();assert.ok(text(ui.toJSON()).includes('手动调整修为'));assert.ok(text(ui.toJSON()).includes('可提高或减少修为'));
  const button=ui.root.findAllByType('button').find(b=>text(b)==='调整修为');assert.ok(button&&!button.props.disabled);await act(()=>button.props.onClick());
@@ -27,7 +27,8 @@ try{
  assert.equal(convert({playerId:'member',operation:'increase',rating:'-80'}).rating,80);
  assert.ok(text(ui.toJSON()).includes('+100'));assert.ok(text(ui.toJSON()).includes('-20'),'the rating ledger displays reductions');
  assert.ok(text(ui.toJSON()).includes('修为调整记录 · 2'));const pointHistory=ui.root.findByProps({'aria-label':'手动积分调整记录'});assert.ok(!text(pointHistory).includes('Manual rating'));assert.ok(text(pointHistory).includes('Points only'));
- await mount(false);assert.equal(ui.toJSON(),null,'ordinary administrators have no owner rating controls');
+ await mount(false);assert.ok(text(ui.toJSON()).includes('手动调整修为'),'副宗主可调整修为');
+ await mount(false,false,players,'member');assert.equal(ui.toJSON(),null,'普通成员没有调整入口');
  await mount(true,true);assert.ok(ui.root.findAllByType('button').every(b=>b.props.disabled));
  await mount(true,false,players.filter(p=>!p.enabled||p.guest||p.guestEventId));assert.ok(ui.root.findAllByType('button').every(b=>b.props.disabled),'no eligible member means no grant action');
  console.log('PASS owner rating UI: owner-only increase/decrease entry, current score, permanent enabled players, signed rating-only payloads, bounded amounts, signed history and busy state');

@@ -17,7 +17,7 @@ try{
  failWrite=true;await assert.rejects(api.loadClubState(),/forced gift rollback/);failWrite=false;
  const failed=await api.load();assert.equal(failed.settings.petLaunchGifts,undefined);assert.ok(failed.players.every(p=>!p.pets));
  const results=await Promise.all(Array.from({length:8},()=>api.loadClubState()));
- const saved=await api.load();assert.ok(saved.settings.petLaunchGifts);assert.equal(saved.players[0].pets.items.filter(p=>p.kind==='psyduck').length,1);assert.equal(saved.players[1].pets.items.filter(p=>p.kind==='fairy').length,1);assert.equal(saved.audits.filter(a=>a.action==='petGift').length,2);
+ const saved=await api.load();assert.ok(saved.settings.petLaunchGifts);assert.equal(saved.players[0].pets.items.filter(p=>p.kind==='psyduck').length,1);assert.equal(saved.players[1].pets.items.filter(p=>p.kind==='fairy').length,1);assert.equal(saved.audits.filter(a=>a.action==='petGift').length,3);assert.equal(saved.players[1].pets.items.filter(p=>p.kind==='puni').length,1);assert.ok(saved.settings.petDeputyGift);
  assert.ok(results.every(s=>s.revision===saved.revision));assert.ok(saved.players.slice(2).every(p=>!p.pets));
  api.clearSharedClubStates();const again=await api.loadClubState();assert.deepEqual(again.settings.petLaunchGifts,saved.settings.petLaunchGifts);assert.equal((await api.load()).revision,saved.revision);
  console.log('PASS 一次性赠蛋接口：真实事务回滚、八次并发只发一份、持久化回执、重读不重发及其他球友不变');

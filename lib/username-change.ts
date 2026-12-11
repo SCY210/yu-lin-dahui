@@ -3,7 +3,7 @@ import {getAppUser,hashToken,sessionCookie,type AppUser} from './auth';
 import {checkPassword,normalizeUsername} from './password';
 import {usernameTaken} from './username-lookup';
 import {emptyState,type Account} from './domain/types';
-import {isClubOwner} from './domain/ownership';
+import {isClubOwner,hasOwnerPermissions} from './domain/ownership';
 import {RequestError} from './request-body';
 import {canChangeOwnUsername,type ChangeUsernameInput} from './username-policy';
 
@@ -25,16 +25,16 @@ export async function loginAccountMetadata(accountId:string){
  const actor:Account|undefined=account?JSON.parse(account.payload):undefined;
  if(actor)state.accounts.push(actor);
  const credential=(rows[2].results[0] as {username:string;usernameChangedAt:number|null}|undefined)??null;
- const isOwner=!!actor&&isClubOwner(state,actor);
- return {username:credential?.username??null,passwordEnabled:!!credential,isOwner,canChangeUsername:canChangeOwnUsername(isOwner,credential),usernameChangedAt:credential?.usernameChangedAt??null};
+ const isOwner=!!actor&&isClubOwner(state,actor),canManageAll=!!actor&&hasOwnerPermissions(state,actor);
+ return {username:credential?.username??null,passwordEnabled:!!credential,isOwner,canManageAll,canChangeUsername:canChangeOwnUsername(canManageAll,credential),usernameChangedAt:credential?.usernameChangedAt??null};
 }
 
 /** Actor authentication and the target's credential snapshot must both survive
  * until the same atomic batch. Username changes do not alter account/player IDs. */
 export async function changeLoginUsername(user:AppUser,input:ChangeUsernameInput,req:Request):Promise<UsernameChangeResult>{
  const initial=await load(),actor=initial.accounts.find(a=>a.id===user.userId)??reject('账号不可用',403);
- const targetId=input.accountId??actor.id,owner=isClubOwner(initial,actor);
- if(targetId!==actor.id&&!owner)reject('只有宗主可以修改其他人的登录账号',403);
+ const targetId=input.accountId??actor.id,owner=hasOwnerPermissions(initial,actor);
+ if(targetId!==actor.id&&!owner)reject('只有宗主或副宗主可以修改其他人的登录账号',403);
  if(!initial.accounts.some(a=>a.id===targetId))reject('目标账号不存在',404);
  const actorCredential=await snapshot(actor.id);
  if(actorCredential){
@@ -49,8 +49,8 @@ export async function changeLoginUsername(user:AppUser,input:ChangeUsernameInput
  for(let attempt=0;attempt<4;attempt++){
   const freshUser=await getAppUser();
   if(!freshUser||freshUser.userId!==actor.id||freshUser.method!==user.method)reject('登录已失效，请重新登录',401);
-  const state=await load(),freshActor=state.accounts.find(a=>a.id===actor.id)??reject('账号不可用',403),freshOwner=isClubOwner(state,freshActor);
-  if(targetId!==actor.id&&!freshOwner)reject('宗主权限已变更',403);
+  const state=await load(),freshActor=state.accounts.find(a=>a.id===actor.id)??reject('账号不可用',403),freshOwner=hasOwnerPermissions(state,freshActor);
+  if(targetId!==actor.id&&!freshOwner)reject('管理权限已变更',403);
   if(freshOwner!==owner)reject('账号权限已更新，请刷新重试',409);
   if(!state.accounts.some(a=>a.id===targetId))reject('目标账号不存在',404);
   if(!unchanged(actorCredential,await snapshot(actor.id)))reject('本人登录凭据已更新，请重新验证',401);

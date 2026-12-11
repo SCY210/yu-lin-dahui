@@ -324,14 +324,14 @@ test('所有灵宠的每一级都提升攻击、防御和气血，属性成长�
 });
 
 
-test('阿尔宙斯和皮卡丘只由宗主赠予，每人每种一次，不进入任何抽蛋池',async()=>{
+test('阿尔宙斯和皮卡丘只由宗主或副宗主赠予，每人每种一次，不进入任何抽蛋池',async()=>{
  for(const kind of ['arceus','pikachu'] as const){
   const s=fixture(),owner=acct(s,'A'),deputy=acct(s,'B'),member=acct(s,'C');deputy.role='admin';
   assert.ok(!petDrawPool.includes(kind)&&!petEggOdds.some(o=>o.kind===kind));
   assert.equal(petClaimInput.safeParse({requestId:crypto.randomUUID(),kind}).success,false);
   assert.equal(petEggBuyInput.safeParse({requestId:crypto.randomUUID(),expectedPrice:300,kind}).success,false);
   await assert.rejects(()=>apply(s,member,'petGift',{playerId:'C',kind},t0),/只有宗主/);
-  await assert.rejects(()=>apply(s,deputy,'petGift',{playerId:'C',kind},t0),/只有宗主/);
+  await apply(s,deputy,'petGift',{playerId:'B',kind},t0);assert.ok(s.players[1].pets!.items.some(p=>p.kind===kind));
   const old=petGift(s,owner,{playerId:'C',kind:'dragon'},t0-1),h=s.players.find(p=>p.id==='C')!.pets!,nest=h.nest;
   const before=treasureBalance(s,'C');await apply(s,owner,'petGift',{playerId:'C',kind},t0);
   const given=h.items.find(p=>p.kind===kind)!;assert.equal(given.source,'gift');assert.equal(given.hatchedAt,undefined);

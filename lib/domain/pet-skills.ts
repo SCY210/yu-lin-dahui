@@ -4,8 +4,8 @@ import {appendTreasureLedger} from './treasure-ledger';
 import {treasureBalance} from './treasure-shop';
 import {holding,member,petOf,petStage} from './pets';
 import {activeCapture} from './pet-capture-rules';
-import {isClubOwner} from './ownership';
-import {carrySkillLevels,artSlots,artsFor,isArt,loadoutSize,movesOf,petArts,skillMaxLevel,skillsAt,wisdomCost,type ArtId,type FightStage,type SkillId} from './pet-battle-rules';
+import {hasOwnerPermissions} from './ownership';
+import {skillEffectId,carrySkillLevels,artSlots,artsFor,isArt,loadoutSize,movesOf,petArts,skillMaxLevel,skillsAt,wisdomCost,type ArtId,type FightStage,type SkillId} from './pet-battle-rules';
 import type {PetRecord} from './pet-catalog';
 import {fail,type Account,type State} from './types';
 
@@ -84,7 +84,7 @@ export function petSkillUp(s:State,a:Account,input:unknown,now:number){
  if(done(s,a,'petSkillUp',c.requestId))return;
  const stage=usable(pet,now),skill=c.skill as SkillId,art=isArt(skill);
  if(art?!(pet.arts??[]).includes(skill):!skillsAt(pet.kind,stage).some(x=>x.id===skill))fail(art?'它还没学会这个秘术':'它现在还没有这个技能');
- if(skill==='rebirth')fail('这一招是天生的，不用修炼');
+ if(skillEffectId(skill)==='rebirth')fail('这一招是天生的，不用修炼');
  const level=skillLevel(pet,skill);if(level>=skillMaxLevel)fail('已经修炼到满级了');
  const cost=art?wisdomCost.artUp(level):wisdomCost.up(level);spend(h,cost);
  pet.skills={...pet.skills,[skill]:level+1};
@@ -133,7 +133,7 @@ export function applyPetSkills(s:State,a:Account,action:string,input:unknown,now
 /** For the 灵宠园 page: the price, how many this member holds, and each of their hatched pets' learning. */
 export function petSkillView(s:State,a:Account){
  const p=s.players.find(x=>x.id===a.playerId);
- return {wisdom:{name:wisdomPill.name,price:wisdomPriceOf(s),held:p?.pets?.potions?.wisdom??0,limit:wisdomHoldLimit},owner:isClubOwner(s,a),
+ return {wisdom:{name:wisdomPill.name,price:wisdomPriceOf(s),held:p?.pets?.potions?.wisdom??0,limit:wisdomHoldLimit},owner:hasOwnerPermissions(s,a),
   pets:Object.fromEntries((p?.pets?.items??[]).filter(pet=>stageOf(pet)).map(pet=>[pet.id,{skills:{...carrySkillLevels(pet.kind,pet.skills)},arts:pet.arts??[],artOn:pet.artOn??null,
    equipped:carriedArts(pet,stageOf(pet)!),carried:carriedMoves(pet,stageOf(pet)!),choices:loadoutChoices(pet,stageOf(pet)!)}]))};
 }

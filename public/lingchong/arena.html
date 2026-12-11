@@ -9,8 +9,8 @@
 <body>
 <canvas id="c"></canvas>
 <script src="three.min.js"></script>
-<script src="kit.js?v=20261211kun1"></script>
-<script src="glb-pets.js?v=20261211kun1"></script>
+<script src="kit.js?v=20261211puni3"></script>
+<script src="glb-pets.js?v=20261211puni3"></script>
 <script>
 /* 斗法回放 (docs/PET_BATTLE.md): two pets on a stone ring, facing each other. app/pet-battle.tsx fights the battle again
    from its seed and sends each step here by postMessage ('arena:step'); this page only acts it out. Health bars and
@@ -22,7 +22,7 @@ const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e
 if (!kinds.every(k => /^[a-z]+$/.test(k)) || !stages.every(s => ['baby', 'adult', 'ascend'].includes(s))) { toParent({ type: 'arena:error' }); return; }
 let left = 0;
 [...new Set(kinds)].forEach(k => {
-  left++; const s = document.createElement('script'); s.src = 'pets/' + k + '.js?v=20261211kun1';
+  left++; const s = document.createElement('script'); s.src = 'pets/' + k + '.js?v=20261211puni3';
   s.onload = () => { if (--left === 0) start(); }; s.onerror = () => toParent({ type: 'arena:error' }); document.head.appendChild(s);
 });
 
@@ -274,7 +274,7 @@ async function start() {
     if (e.origin !== location.origin || e.source !== parent || !e.data || typeof e.data.type !== 'string') return;
     const d = e.data;
     if (d.type === 'arena:step' && (d.by === 0 || d.by === 1)) {
-      const me = P[d.by], foe = P[1 - d.by];
+      const me = P[d.by], foe = P[1 - d.by];me.skill=d.move;
       if (d.stunned) play(me, 'dizzy', 0.9);
       else if (d.foiled) play(me, 'whiff', 0.8);
       else if (d.burn) play(foe, 'hurt', 0.6);
@@ -287,7 +287,7 @@ async function start() {
       else play(me, 'buff', 0.8);
       if (d.clear === 0 || d.clear === 1) setTimeout(() => { clearFx(P[d.clear]); kick(); }, 650);
       if (d.down) setTimeout(() => { P[d.downSide].down = true; }, 650);
-      if (d.rise) setTimeout(() => { P[d.downSide].down = false; P[d.downSide].glow = 1; play(P[d.downSide], 'heal', 1); }, 900);
+      if (d.rise) setTimeout(() => { P[d.downSide].down = false; P[d.downSide].glow = 1;P[d.downSide].skill='seal_cycle'; play(P[d.downSide], 'heal', 1); }, 900);
       kick();
     } else if (d.type === 'arena:reset') { P.forEach(p => { p.down = false; p.act = null; p.glow = 0; p.clearAt = undefined; setClear(p, 1); }); kick(); }
     else if (d.type === 'arena:end' && (d.winner === 0 || d.winner === 1)) { play(P[d.winner], 'cheer', 1.6); kick(); }
@@ -332,7 +332,7 @@ async function start() {
       B.jaw.rotation.x = p.act === 'lunge' || p.act === 'cheer' || p.act === 'cast' ? 0.35 : 0;
       B.wings.forEach(w => { w.rotation.z = w.userData.s * ((B.hover ? 0.42 : 0.06) + flap * 0.9); });
       if (B.tail) B.tail.rotation.y = Math.sin(now * 2.4 + p.dir) * 0.15;
-      if (B.update) B.update(now, dt, { hop, sleep: p.down, pet: false, act: p.act, mood: null });
+      if (B.update) B.update(now, dt, { hop, sleep: p.down, pet: false, act: p.act, skill:p.skill, mood: null });
       B.g.traverse(o => { if (o.material && o.material.emissive && o.userData.baseEm === undefined) o.userData.baseEm = o.material.emissiveIntensity || 0;
         if (o.material && o.material.emissive) o.material.emissiveIntensity = o.userData.baseEm + p.glow * 0.5; });
       if (Math.abs(p.root.rotation.z - lie) > 0.01) busy = true;

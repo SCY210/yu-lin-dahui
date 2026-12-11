@@ -13,7 +13,7 @@ test('administrators and testers manage members; a tester only ordinary members,
  assert.deepEqual([owner,admin,tester,member].map(canManageMembers),[true,true,true,false]);
  const may=(a:Account)=>s.accounts.filter(t=>canManageAccount(s,a,t)).map(t=>t.id);
  assert.deepEqual(may(owner),['owner','admin','tester','tester2','member']);
- assert.deepEqual(may(admin),['admin','tester','tester2','member'],'the owner’s account is the owner’s alone');
+ assert.deepEqual(may(admin),may(owner),'副宗主拥有相同账号管理权限');
  assert.deepEqual(may(tester),['member']);
 });
 

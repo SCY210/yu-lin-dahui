@@ -32,8 +32,9 @@ try{
  signIn('owner');assert.equal((await api.GET(new Request(origin+'/api/club'))).status,200);
  signIn(null);assert.equal((await post('A')).status,401);
  signIn('outsider');const untouched=await api.load(),forbidden=await post('A');assert.equal(forbidden.status,403,await forbidden.clone().text());assert.deepEqual(await api.load(),untouched);
- signIn('admin');assert.equal((await post('A',crypto.randomUUID(),{payload:{bookingId:'A',isOwner:true}})).status,403);assert.deepEqual(await api.load(),untouched,'an unrelated admin cannot cancel or forge owner access');
+ signIn('outsider');assert.equal((await post('A',crypto.randomUUID(),{payload:{bookingId:'A',isOwner:true}})).status,403);assert.deepEqual(await api.load(),untouched,'普通成员不能伪造宗主权限');
  signIn('creator');assert.equal((await post('A',crypto.randomUUID(),{origin:'https://attacker.example'})).status,403);
+ signIn('admin'); // 非发起人的副宗主也可取消，失败回滚及并发保障保持一致。
  database.injectFailure(query=>/DELETE FROM bookings/i.test(query));assert.equal((await post('A')).status,503);database.injectFailure(null);assert.deepEqual(await api.load(),untouched,'booking, signups, audit and revision roll back together');
  const key=crypto.randomUUID(),results=await Promise.all([post('A',key),post('A',key)]);assert.ok(results.every(r=>r.status===200||r.status===409),JSON.stringify(await Promise.all(results.map(async r=>({status:r.status,body:await r.clone().text()})))));assert.ok(results.some(r=>r.status===200));
  let current=await api.load();assert.deepEqual(current.bookings.map(b=>b.id).sort(),['B','C']);

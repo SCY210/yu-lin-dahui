@@ -254,7 +254,7 @@ async function start() {
   function step(s) {
     const t = s.hp || { team: [], boss: 0 };
     if (s.by === 0) {
-      const p = P[s.pet];
+      const p = P[s.pet];if(p)p.skill=s.move;
       if (p && s.kind === 'burn') { float(overPet(p), (s.name || '灼烧') + ' -' + s.burn, 'aoe'); play(p, 'hurt', 0.4); }
       else if (p && s.kind === 'skip') { float(overPet(p), s.note || '动弹不得', 'miss'); play(p, 'hurt', 0.4); }
       else if (p) {
@@ -323,7 +323,7 @@ async function start() {
     if (B.jaw) B.jaw.rotation.x = p.act === 'lunge' || p.act === 'cast' || p.act === 'cheer' ? 0.35 : 0;
     (B.wings || []).forEach(w => { w.rotation.z = w.userData.s * ((B.hover ? 0.42 : 0.06) + flap * 0.9); });
     if (B.tail) B.tail.rotation.y = Math.sin(now * 2.4) * 0.15;
-    if (B.update) B.update(now, dt, { hop, sleep: p.down, pet: false, act: p.act, mood: null });
+    if (B.update) B.update(now, dt, { hop, sleep: p.down, pet: false, act: p.act, skill:p.skill, mood: null });
     return busy;
   }
   let raf = 0, last = clock(), drawn = 0, idle = 0;

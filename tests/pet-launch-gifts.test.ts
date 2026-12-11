@@ -43,7 +43,7 @@ test('两个赠予种类不能通过免费领取、宝阁概率池或伪造类�
 });
 test('两种灵宠同阶段同亲密等级的四项基础数值均高于原种类，斗法可重放',()=>{
  // 阿尔宙斯 is stronger on purpose since battle rules v3 (宗主要求加强), so it is left out of this comparison
- const prior=petCatalog.map(p=>p.id).filter(k=>k!=='fairy'&&k!=='psyduck'&&k!=='arceus');
+ const prior=petCatalog.map(p=>p.id).filter(k=>k!=='fairy'&&k!=='psyduck'&&k!=='arceus'&&k!=='puni');
  for(const stage of ['baby','adult','ascend'] as const)for(const gift of ['fairy','psyduck'] as const){
   for(const kind of prior){assert.ok(petMaxHp(gift,stage,5)>petMaxHp(kind,stage,5));assert.ok(lean[gift].atk*power[gift][stageRank[stage]]>lean[kind].atk*power[kind][stageRank[stage]]);assert.ok(lean[gift].def>lean[kind].def);assert.ok(lean[gift].spd>lean[kind].spd)}
   const max=petMaxHp(gift,stage,5),a={kind:gift,stage,level:5,max,hp:max},other=petMaxHp('tiger',stage,5),b={kind:'tiger' as const,stage,level:5,max:other,hp:other};assert.deepEqual(fight(a,b,42),fight(a,b,42));

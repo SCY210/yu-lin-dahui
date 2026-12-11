@@ -1,14 +1,14 @@
-import {isClubOwner} from './ownership';
+import {hasOwnerPermissions} from './ownership';
 import type {Account,Event,State} from './types';
 
 export function canRecoverEvent(s:State,a:Pick<Account,'id'>,e:Pick<Event,'creatorId'>){
- return isClubOwner(s,a)||e.creatorId===a.id;
+ return hasOwnerPermissions(s,a)||e.creatorId===a.id;
 }
 
 /** Keep deleted workspaces out of administrative exports and audit views too.
  * Persisted records and the historical scoring ledger are never changed. */
 export function privateEventState(s:State,a:Account):State{
- if(!isClubOwner(s,a)){
+ if(!hasOwnerPermissions(s,a)){
   const policy=s.settings.automaticCoins;
   if(policy)s={...s,settings:{...s.settings,automaticCoins:{...policy,excludedEventIds:[]}}};
   const receipts=s.accountNoticeReceipts??[],ownReceipts=receipts.filter(r=>r.accountId===a.id);
