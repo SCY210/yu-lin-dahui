@@ -6,7 +6,7 @@ import {activeCapture} from './pet-capture-rules';
 import {inDuel} from './pet-duel-store';
 import {battleSide,fightStage,hpRate,isWounded,petHp,setFight} from './pet-battle';
 import {battleRulesVersion,sortieShare,woundHealAt} from './pet-battle-rules';
-import {bossFighter,raidPrizes,raidQueue,raidRulesVersion,timelineOf,type RaidBoss,type RaidFighter} from './pet-raid-rules';
+import {bossFighter,raidPrizes,raidQueue,raidRulesVersion,timelineOf,type RaidEvent,type RaidBoss,type RaidFighter} from './pet-raid-rules';
 import {petInfo,type PetKind} from './pet-catalog';
 import {isClubOwner} from './ownership';
 import {fail,type Account,type State} from './types';
@@ -112,8 +112,26 @@ function finishGo(s:State,r:PetRaid,f:RaidLog,at:number,o:{cut?:boolean;won?:boo
  });
 }
 /** Before a write and on a read (lib/club-maintenance.ts): settle what the clock has decided. True when it changed the state. */
+/** Damage one go's events from index `from` through time `until` (cumulative sums cached per timeline). */
+const dealtSums=new WeakMap<readonly RaidEvent[],number[]>();
+function dealtUntil(events:readonly RaidEvent[],from:number,until:number){
+ let sums=dealtSums.get(events);
+ if(!sums){sums=[0];for(const e of events)sums.push(sums[sums.length-1]+Math.max(0,e.delta));dealtSums.set(events,sums)}
+ let lo=from,hi=events.length;while(lo<hi){const m=(lo+hi)>>1;if(events[m].t<=until)lo=m+1;else hi=m}
+ return sums[lo]-sums[from];
+}
+/** Whether the clock may have decided something by now: the end time or a stop, a go played out, or enough damage
+ * landed that the boss could be down (heals ignored, so this never says no when it might). Cheap: no copy, no replay.
+ * Every read runs this (lib/club-maintenance.ts); only a yes pays for the full trial below. */
+export function raidDue(r:PetRaid,now:number){
+ if(!r.live?.length||r.wonAt)return false;
+ if(now>=r.endAt||r.stoppedAt!==undefined)return true;
+ let dealt=0;
+ for(const f of r.live){const t=timelineOf(f);if(t.end<=now)return true;dealt+=dealtUntil(t.events,f.done,now)}
+ return dealt>=r.bosses[r.stage].hp;
+}
 export function advancePetRaid(s:State,now:number){
- const r=raidOf(s);if(!r||!r.live?.length)return false;
+ const r=raidOf(s);if(!r||!raidDue(r,now))return false;
  const trial=structuredClone(r);
  if(!advanceRaid(s,trial,now,'system',Math.random,true))return false;
  return advanceRaid(s,r,now,s.settings.ownerAccountId??'system');
