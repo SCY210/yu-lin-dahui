@@ -67,7 +67,7 @@ export function DuelStage({st,you,names,onPlaying}:{st:DuelState;you:0|1;names:[
    setBanner({side:me,text:`${s.by===you?'换上':names[s.by]+'换上'}${p?.name||label(p?.f.kind??'')}`,n:s.n});
    if(s.clearHeal)float([{side:me,text:`透明回血 +${s.clearHeal}`,cls:'heal'}]);
   }else if(s.kind==='skip'){
-   post({type:'arena:step',by:me,stunned:true});float([{side:me,text:'动弹不得',cls:'note'}]);
+   post({type:'arena:step',by:me,stunned:!!s.stunned,foiled:!!s.foiled});float([{side:me,text:s.note??'动弹不得',cls:'note'}]);
   }
  },[float,post,st.sides,you,names]);
  // the queue plays one step at a time; kept in a ref so each step can schedule the next
