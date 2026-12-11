@@ -6,7 +6,7 @@ import {bestHomePet,countedGames,carriedOwnPet,isHiddenPet,companionGames,eggPri
 import {activeCapture,captureRules} from './pet-capture-rules';
 import {captureView,petCaptureFree,petCaptureSchemas,petCaptureSwitch,petRansom,petRelease,petRope,petWard,rescueOf,revengeOn,ropeOffer} from './pet-capture';
 import {madridWeek} from './pet-buffs';
-import {petInfo,petLevelOf,type PetBattleLog,type PetBattleSide,type PetHolding,type PetRecord} from './pet-catalog';
+import {petInfo,petAffinityOf,petLevelOf,type PetBattleLog,type PetBattleSide,type PetHolding,type PetRecord} from './pet-catalog';
 import {battleLimitRange,battleLimits,battleLogLimit,battlePotions,restingUntil,battleRecovery,potionHoldLimit,battleRulesVersion,battleSpirit,winShare,fight,hpNow,msToFull,petMaxHp,sortieShare,stageRank,woundHealAt,woundLine,woundShare,type BattleLimits,type FightStage} from './pet-battle-rules';
 import type {RatedGame,RealmLedger} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
@@ -99,7 +99,7 @@ export function guardOf(s:State,q:Player,games:readonly RatedGame[],now:number){
  if(!carried||!fightStage(carried)||isHiddenPet(s,q.id,carried))return undefined;
  const fit=(x:PetRecord)=>!isWounded(x,petHp(x,q.pets,games,now));
  if(fit(carried))return {pet:carried,standIn:false};
- const next=(q.pets?.items??[]).filter(x=>x.id!==carried.id&&fightStage(x)&&!activeCapture(x,now)&&!isHiddenPet(s,q.id,x)&&fit(x)).sort((x,y)=>y.affinity-x.affinity)[0];
+ const next=(q.pets?.items??[]).filter(x=>x.id!==carried.id&&fightStage(x)&&!activeCapture(x,now)&&!isHiddenPet(s,q.id,x)&&fit(x)).sort((x,y)=>petAffinityOf(y)-petAffinityOf(x))[0];
  return next?{pet:next,standIn:true}:{pet:carried,standIn:false};
 }
 function opponent(s:State,targetId:string,now:number){

@@ -207,6 +207,13 @@ try{
  await act(()=>button('喂一只同种的').props.onClick());
  assert.ok(forms.at(-1).description.includes('固定加 300 亲密'));assert.ok(forms.at(-1).description.includes('仍为 Lv.89'));
  assert.ok(forms.at(-1).description.includes('距离下一级还需'));assert.ok(!forms.at(-1).description.includes('至少升一级'));
+ // 受影响旧宠解释修复后的20级起点，正常灵宠和已继续升级的灵宠不显示。
+ await mount(data({items:[pet({stage:'adult',level:20,affinity:4180,nextAffinity:4600,levelRestored:true})]}));
+ assert.ok(page().includes('旧版满级已保留，新增亲密可继续升级。'));
+ await mount(data({items:[pet({stage:'adult',level:20,affinity:4180,nextAffinity:4600})]}));
+ assert.ok(!page().includes('旧版满级已保留'));
+ await mount(data({items:[pet({stage:'adult',level:21,affinity:4600,nextAffinity:5040,levelRestored:true})]}));
+ assert.ok(!page().includes('旧版满级已保留'));
  // 百级属性文案、满级进度与同种喂养。
  await mount(data({items:[pet({stage:'adult',level:100,affinity:120000,stats:{atk:300,def:400,hp:500},foods:[]})]}));
  assert.ok(page().includes('到 Lv.100'));assert.ok(page().includes('满级'));assert.ok(!button('喂一只同种的'));
