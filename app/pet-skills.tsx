@@ -1,7 +1,7 @@
 'use client';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
-import {skillEffectId,artEffect,artSlots,artsFor,elementOf,isArt,loadoutSize,petArts,skillGrowth,skillGrowthOf,skillLevelNote,skillMaxLevel,skillsAt,wisdomCost,type ArtId,type FightStage,type SkillId} from '../lib/domain/pet-battle-rules';
+import {hasPuniSeal,puniPassives,skillEffectId,artEffect,artSlots,artsFor,elementOf,isArt,loadoutSize,petArts,skillGrowth,skillGrowthOf,skillLevelNote,skillMaxLevel,skillsAt,wisdomCost,type ArtId,type FightStage,type SkillId} from '../lib/domain/pet-battle-rules';
 
 /** 技能与秘术 (docs/PET_SKILLS.md) in a pet's panel: each move's level and what the next one costs in 悟道丹, the 秘术 it may
  * learn, and which it carries. 悟道丹 are bought in the 商店 (WisdomCard); the server checks everything again
@@ -23,6 +23,8 @@ export function PetSkillPanel({pet,learning,open,busy}:{pet:Pet;learning:Learnin
  const button=(cost:number,label:string,onClick:()=>void,off=false)=><button type="button" className="secondary" disabled={busy||off||!learning||held<cost} onClick={onClick}>{held<cost?`${label} · 要 ${cost} 颗（有 ${held}）`:`${label} · ${cost} 颗`}</button>;
  return <section className="pk-skills" aria-label="技能与秘术">
   <Loadout pet={pet} stage={stage} mine={mine} open={open} busy={busy}/>
+  {pet.kind==='puni'&&<div aria-label="七道被动魂印"><h4>七道魂印 · 被动</h4><p className="pet-note">随成长自动解锁、自动触发，不占四个主动技能位，不消耗悟道丹。以下为本站回合机制的适配效果。</p>
+   <ul className="pb-skills">{puniPassives.map(s=>{const active=hasPuniSeal({kind:'puni',stage},s.id);return <li key={s.id} className={active?'':'locked'}><b>{s.name}魂印</b>{s.effect}{!active?`（${s.stage==='adult'?'成年':'化形'}解锁）`:' · 已觉醒'}</li>})}</ul></div>}
   <p className="pet-note">储物戒里有 {held} 颗{pill}（商店里买）。技能最高 Lv.{skillMaxLevel}：每级伤害和回复 +{pct1(skillGrowthOf(pet.kind as never).dmg)}%，只防守的招式每级另回复 {pct1(skillGrowth.guardHeal*skillGrowthOf(pet.kind as never).dmg/skillGrowth.step)}% 气血（每种灵宠按平衡调过）。</p>
   <ul className="pb-skills">{all.map(s=>{const open_=now.some(x=>x.id===s.id),lv=lvOf(mine?.skills,s.id),max=lv>=skillMaxLevel,passive=skillEffectId(s.id)==='rebirth',note=skillLevelNote(lv,s.id,s.cd,pet.kind as never),cost=wisdomCost.up(lv);
    return <li key={s.id} className={open_?'':'locked'}><b>{s.name}{open_&&!passive?` Lv.${lv}`:''}</b>{s.effect}{note?`（${note}）`:''}{!open_?`（${skillsAt(pet.kind as never,'adult').some(x=>x.id===s.id)?'成年':'化形'}解锁）`:''}

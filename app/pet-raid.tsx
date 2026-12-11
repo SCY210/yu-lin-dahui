@@ -278,6 +278,7 @@ function raidCaption(s:RaidStep,log:Live|Log){
  const dealt=(s.hits??[]).map(h=>h.miss?'被躲开':h.immune?'没有伤到':`${h.damage}${h.crit?'（会心）':''}`).join('、');
  if(s.kind==='burn')return `第 ${s.round} 回合：${s.by===0?pet(s.pet):boss}${s.name==='中毒'?'中毒':'被灼烧'}，掉了 ${s.burn} 点气血。`;
  if(s.kind==='skip')return `第 ${s.round} 回合：${s.by===0?pet(s.pet):boss}${s.note??'动弹不得'}。`;
+ if(s.kind==='passive')return `第 ${s.round} 回合：${s.by===0?pet(s.pet):boss}自动触发「${s.name}」${dealt?`：${dealt}`:''}${s.heal?`，回复 ${s.heal}`:''}${s.note?`（${s.note}）`:''}。`;
  if(s.kind==='aoe')return `第 ${s.round} 回合：${boss}放出「${s.name}」，打到全队${rage}${s.down?.length?`，${s.down.map(pet).join('、')}倒下了`:''}。`;
  if(s.by===1)return `第 ${s.round} 回合：${boss}对${pet(s.targets?.[0]??0)}使出「${s.name}」${dealt?`：${dealt}`:''}${rage}${s.down?.length?`，${pet(s.down[0])}倒下了`:''}。`;
  return `第 ${s.round} 回合：${pet(s.pet)}使出「${s.name}」${dealt?`：${dealt}`:''}${s.heal?`，回复 ${s.heal}`:''}${s.bossDown?`，${boss}倒下了！`:''}。`;

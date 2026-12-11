@@ -114,7 +114,7 @@ try{
  r=await post('member1','petBattle',{...battlePayload,defense:10000});assert.equal(r.status,400);
  r=await post('member1','petBattle',battlePayload);assert.equal(r.status,200,await r.clone().text());
  const afterBattle=await api.load(),savedBattle=afterBattle.players.find(x=>x.id==='p1').pets.battles[0];
- assert.equal(savedBattle.v,24);assert.equal(savedBattle.attacker.defense,api.petDefense('fire','adult',99));assert.equal(savedBattle.defender.defense,api.petDefense('fire','adult',60),'the 宗主 defending: no doubling (2026-12-11)');
+ assert.equal(savedBattle.v,25);assert.equal(savedBattle.attacker.defense,api.petDefense('fire','adult',99));assert.equal(savedBattle.defender.defense,api.petDefense('fire','adult',60),'the 宗主 defending: no doubling (2026-12-11)');
  const replay=api.fight(savedBattle.attacker,savedBattle.defender,savedBattle.seed,savedBattle.v);assert.equal(replay.winner,savedBattle.winner);
 // v19: a win over a lower level brings less back (Lv.99 over Lv.60: nothing)
 const sides=[savedBattle.attacker,savedBattle.defender],share=api.rewardShare(sides[replay.winner],sides[1-replay.winner],savedBattle.v);

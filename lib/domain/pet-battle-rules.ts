@@ -5,7 +5,7 @@ import {isNature,petNatures,type NatureId} from './pet-natures';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=24;
+export const battleRulesVersion=25;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
  * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）；v21 等级压制从相差 10 级才开始（levelGrace）；v22 技能每级差距加大（skillGrowth）。 v24 秘术高一档（artTierSince）：每个秘术 Lv.1 就和灵宠自己最强的招差不多，修满明显更强。*/
@@ -297,10 +297,24 @@ export const puniSkills:Skill[]=[
  sk('seal_cycle','轮回封印','携带后，本场第一次倒下时以 40% 气血复活（自动）',99),petSkills.puni[3],
 ];
 export const puniSkillCount:Record<FightStage,number>={baby:3,adult:6,ascend:9};
+/** v25：七道魂印独立于主动招式与四技能槽；v23、v24 战报仍按原来的选装封印回放。 */
+export const puniPassiveSince=25;
+export const puniPassives:{id:PuniSealId;name:string;effect:string;stage:FightStage}[]=[
+ {id:'seal_void',name:'虚无',effect:'受到攻击伤害后，自动免疫下一次攻击伤害（对首领无效）',stage:'baby'},
+ {id:'seal_element',name:'元素',effect:'登场清除对手的回合增益；清除成功使其下一次技能失效（对首领无效）',stage:'baby'},
+ {id:'seal_energy',name:'能量',effect:'回合结束时，附加自身已损失气血 50% 的固定伤害',stage:'adult'},
+ {id:'seal_life',name:'生命',effect:'回合结束回复 25% 气血，随机两个冷却中的技能再减少 1 回合冷却',stage:'adult'},
+ {id:'seal_cycle',name:'轮回',effect:'每场一次，濒死时回溯至上次回合结束的气血、冷却与能力状态（对首领无效）',stage:'ascend'},
+ {id:'seal_eternal',name:'永恒',effect:'气血高于对手时，每轮优先行动；约战每轮双方仍各行动一次（对首领无效）',stage:'adult'},
+ {id:'seal_purity',name:'圣洁',effect:'自动免疫灼烧、中毒、麻痹、扑空与能力下降',stage:'ascend'},
+];
+const puniActive:Skill[]=[petSkills.puni[0],sk('roar','旋灭裂空阵','伤害 ×1.7'),sk('regen','圣光吟诵','回复 25% 气血',4),petSkills.puni[3]];
+export const hasPuniSeal=(f:Pick<Fighter,'kind'|'stage'>,id:PuniSealId,v:number=battleRulesVersion)=>v>=puniPassiveSince&&f.kind==='puni'&&puniPassives.some(s=>s.id===id&&stageRank[f.stage]>=stageRank[s.stage]);
 const sealEffects:Partial<Record<SkillId,SkillId>>={seal_void:'lurk',seal_element:'surge',seal_energy:'crouch',seal_life:'nourish',seal_cycle:'rebirth',seal_purity:'bliss'};
 export const skillEffectId=(id:SkillId):SkillId=>sealEffects[id]??id;
 /** The moves of a kind at a stage under rules `v`. */
 export const skillsAt=(kind:PetKind,stage:FightStage,v:number=battleRulesVersion)=>{
+ if(kind==='puni'&&v>=puniPassiveSince)return puniActive.slice(0,stage==='baby'?2:stage==='adult'?3:4);
  if(kind==='puni'&&v>=23)return puniSkills.slice(0,puniSkillCount[stage]);
  const before=skillsBefore[kind],base=before&&v<before.until?before.list:petSkills[kind];
  const swap=skillSwaps[kind],list=swap&&v<swap.since?base.map((x,i)=>i===swap.slot?swap.old:x):base;
@@ -409,7 +423,7 @@ export function movesOf(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'>,v
  const arts=(f.arts??[]).filter(id=>isArt(id)&&artsFor(f.kind).includes(id)).slice(0,artSlots[f.stage]);
  const all=[...own.map(s=>{const cut=skillCdCut(s.id,s.cd,skillLevelOf(f,s.id,v),v);return cut?{...s,cd:s.cd-cut}:s}),
   ...arts.map(id=>({id,name:petArts[id].name,effect:artEffect(id,skillLevelOf(f,id,v),v,f.kind),cd:petArts[id].cd}))];
- return v<loadoutSince?all:pickLoadout(all,f.moves??(f.kind==='puni'?['seal_void','seal_life','thunder']:undefined));
+ return v<loadoutSince?all:pickLoadout(all,f.moves??(f.kind==='puni'&&v<puniPassiveSince?['seal_void','seal_life','thunder']:undefined));
 }
 /** 携带四技能 (v20, 2026-12-11 宗主): a pet takes at most loadoutSize moves into a fight. Its 普通攻击 (the first move, no
  * cooldown) always comes, so it never stands with nothing ready; the other three are those chosen (Fighter.moves) that
@@ -434,7 +448,7 @@ export type Fighter={kind:PetKind;stage:FightStage;level:number;hp:number;max:nu
 /** The 气血 that percentage effects count from: the max, or for a raid boss its ordinary body. */
 export const bodyOf=(f:Pick<Fighter,'max'|'bulk'>)=>typeof f.bulk==='number'&&Number.isFinite(f.bulk)&&f.bulk>1?f.max/f.bulk:f.max;
 /** What happened, step by step, for the replay. `hp` is both sides after the step. */
-export type BattleStep={round:number;by:0|1;move:SkillId;name:string;hits?:{damage:number;crit?:boolean;miss?:boolean;strong?:boolean;weak?:boolean;/** 打在透明的身上（v12） */immune?:boolean}[];
+export type BattleStep={round:number;by:0|1;move:SkillId;name:string;passive?:boolean;hits?:{damage:number;crit?:boolean;miss?:boolean;strong?:boolean;weak?:boolean;seal?:PuniSealId;/** 打在透明的身上（v12） */immune?:boolean}[];
  heal?:number;/** `by` 透明中回的气血（v12） */clearHeal?:number;burn?:number;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;foiled?:boolean;/** 这一方变透明了（v9） */clear?:0|1;hp:[number,number]};
 export type BattleResult={winner:0|1;rounds:number;hp:[number,number];knockout:boolean;steps:BattleStep[]};
 
@@ -446,14 +460,55 @@ export function seededRandom(seed:number){
 
 /** One pet in a fight; 约战 (lib/domain/pet-duel-rules.ts) uses the same. */
 export type Side={f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
- dodge:boolean;dodgeOdds:number;foiled:boolean;charged:boolean;stunned:boolean;reborn:boolean;lastHit:boolean;acted:boolean;/** 性格加的会心几率（v18） */critUp:number;/** 变透明用过了 */cleared?:boolean;/** 还透明几回合（v12，clearImmune） */clear?:number};
+ dodge:boolean;dodgeOdds:number;foiled:boolean;charged:boolean;stunned:boolean;reborn:boolean;lastHit:boolean;acted:boolean;/** 性格加的会心几率（v18） */critUp:number;/** 变透明用过了 */cleared?:boolean;/** 还透明几回合（v12，clearImmune） */clear?:number;
+ puni?:{shield:boolean;entered:boolean;memory:PuniMemory};puniBlocked?:boolean};
+type PuniMemory=Pick<Side,'hp'|'cd'|'burn'|'guard'|'weak'|'armor'|'slow'|'charged'|'stunned'|'foiled'|'dodge'|'dodgeOdds'>;
+export type PuniEvent={id:PuniSealId;note:string;heal?:number;damage?:number;rise?:boolean};
+const memoryOf=(me:Side):PuniMemory=>({hp:me.hp,cd:{...me.cd},burn:me.burn,guard:me.guard,weak:me.weak,armor:me.armor,slow:me.slow,charged:me.charged,stunned:me.stunned,foiled:me.foiled,dodge:me.dodge,dodgeOdds:me.dodgeOdds});
+export function puniRemember(me:Side,v:number){if(v>=puniPassiveSince&&me.puni&&me.hp>0)me.puni.memory=memoryOf(me)}
+export const puniFirst=(me:Side,foe:Side,v:number)=>hasPuniSeal(me.f,'seal_eternal',v)&&!foe.f.bulk&&me.hp>foe.hp;
+export function puniEnter(me:Side,foe:Side,v:number):PuniEvent|undefined{
+ if(v<puniPassiveSince||!me.puni||me.puni.entered)return;me.puni.entered=true;
+ if(!hasPuniSeal(me.f,'seal_element',v)||foe.f.bulk)return;
+ if(!foe.guard&&!foe.armor&&!foe.charged&&!foe.dodge&&!foe.clear)return;
+ foe.guard=0;foe.armor=0;foe.charged=false;foe.dodge=false;foe.clear=0;foe.puniBlocked=true;
+ return {id:'seal_element',note:'元素魂印：清除对手回合增益，封住下一次技能'};
+}
+export function puniPreventHit(me:Side,foe:Side,v:number){
+ if(v<puniPassiveSince||!me.puni?.shield||foe.f.bulk)return false;
+ me.puni.shield=false;return true;
+}
+export function puniDamaged(me:Side,foe:Side,v:number){if(hasPuniSeal(me.f,'seal_void',v)&&me.puni&&!foe.f.bulk)me.puni.shield=true}
+export function puniPurify(me:Side,v:number):PuniEvent|undefined{
+ if(!hasPuniSeal(me.f,'seal_purity',v)||!me.burn&&!me.weak&&!me.slow&&!me.stunned&&!me.foiled)return;
+ me.burn=0;me.weak=0;me.slow=0;me.stunned=false;me.foiled=false;
+ return {id:'seal_purity',note:'圣洁魂印：免疫异常与能力下降'};
+}
+export function puniRewind(me:Side,foe:Side,v:number){
+ if(me.hp>0||me.reborn||!me.puni||foe.f.bulk||!hasPuniSeal(me.f,'seal_cycle',v))return false;
+ const saved=me.puni.memory;Object.assign(me,{...saved,cd:{...saved.cd},hp:Math.min(me.f.max,Math.max(1,saved.hp))});me.reborn=true;return true;
+}
+/** 网站没有 PP，生命以随机两个技能额外减冷却替代；轮回在致命伤时立即回溯，避免轮流约战中重复等待。 */
+export function puniTurnEnd(me:Side,foe:Side,v:number,rand:()=>number,emit:(e:PuniEvent)=>void){
+ if(v<puniPassiveSince||me.f.kind!=='puni'||me.hp<=0)return;
+ if(hasPuniSeal(me.f,'seal_energy',v)&&foe.hp>0){const damage=Math.min(foe.hp,Math.max(0,Math.round((bodyOf(me.f)-me.hp)*.5)));if(damage){foe.hp-=damage;emit({id:'seal_energy',damage,note:'能量魂印：损失气血化为固定伤害'})}}
+ if(hasPuniSeal(me.f,'seal_life',v)){
+  const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(bodyOf(me.f)*.25));
+  const keys=(Object.keys(me.cd) as SkillId[]).filter(k=>(me.cd[k]??0)>0).sort();let restored=0;
+  while(keys.length&&restored<2){const [id]=keys.splice(Math.floor(rand()*keys.length),1);me.cd[id]!--;restored++}
+  if(me.hp>before||restored)emit({id:'seal_life',heal:me.hp-before,note:`生命魂印：回气${restored?'，两个技能以内的冷却减少':''}`});
+ }
+ puniRemember(me,v);
+}
 export function side(f:Fighter,v:number):Side{
  const base=stageStats[f.stage],l=lean[f.kind],lv=levelFactor(f.level,v);
  const def=v>=6&&typeof f.defense==='number'&&Number.isFinite(f.defense)&&f.defense>0?f.defense:base.def*l.def*lv;
  // 性格 (v18): on top of everything else, the stored 开战防御 included, so a replay works it out the same way
  const n=v>=natureSince&&isNature(f.nature)?petNatures[f.nature]:{atk:0,def:0,spd:0,crit:0};
- return {f,atk:base.atk*l.atk*powerOf(f.kind,f.stage,v)*edgeOf(f.kind,v)*lv*(1+(n.atk??0)),def:def*(1+(n.def??0)),spd:base.spd*l.spd*(1+(n.spd??0)),hp:Math.max(0,Math.min(f.max,Math.round(f.hp))),cd:{},burn:0,guard:0,weak:0,armor:0,slow:0,
+ const result:Side={f,atk:base.atk*l.atk*powerOf(f.kind,f.stage,v)*edgeOf(f.kind,v)*lv*(1+(n.atk??0)),def:def*(1+(n.def??0)),spd:base.spd*l.spd*(1+(n.spd??0)),hp:Math.max(0,Math.min(f.max,Math.round(f.hp))),cd:{},burn:0,guard:0,weak:0,armor:0,slow:0,
   dodge:false,dodgeOdds:1,foiled:false,charged:false,stunned:false,reborn:false,lastHit:false,acted:false,critUp:n.crit??0};
+ if(f.kind==='puni'&&v>=puniPassiveSince)result.puni={shield:false,entered:false,memory:memoryOf(result)};
+ return result;
 }
 /** 性格 counts from this version of the rules on. */
 export const natureSince=18;
@@ -492,7 +547,7 @@ export function supportMove(id:SkillId,me:Pick<Side,'guard'|'armor'|'charged'>,s
 }
 
 /** 轮回只有携带时生效；原有灵凰、白泽的自动重生规则保持原样。 */
-export function canRebirth(f:Fighter,v:number){return f.stage==='ascend'&&!!rebirthNote[f.kind]&&(f.kind!=='puni'||v>=23&&movesOf(f,v).some(s=>s.id==='seal_cycle'))}
+export function canRebirth(f:Fighter,v:number){return f.stage==='ascend'&&!!rebirthNote[f.kind]&&(f.kind!=='puni'||v>=23&&v<puniPassiveSince&&movesOf(f,v).some(s=>s.id==='seal_cycle'))}
 export function puniSealEffect(id:SkillId,me:Side,step:{note?:string}){
  if(id==='seal_void'){me.dodgeOdds=1;step.note='虚无封印：闪避下一击'}
  if(id==='seal_purity'){me.burn=0;me.weak=0;me.slow=0;me.foiled=false;step.note='圣洁封印：净化护体'}
@@ -509,6 +564,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
  let round=0;
  const hit=(me:Side,foe:Side,mult:number,opts:{ignoreDef?:boolean;noWeak?:boolean;crit?:number}={})=>{
   if(foe.clear)return {damage:0,immune:true};
+  if(puniPreventHit(foe,me,v))return {damage:0,immune:true,seal:'seal_void' as const};
   // odds below 1 (潜伏 from v5) draw a number; a sure dodge does not, so older battles replay as they were
   if(foe.dodge){foe.dodge=false;if(foe.dodgeOdds>=1||rand()<foe.dodgeOdds)return {damage:0,miss:true}}
   if(rand()<0.07)return {damage:0,miss:true};
@@ -519,20 +575,28 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const crit=rand()<(opts.crit??0.18)+me.critUp;if(crit)dmg*=1.5;
   if(foe.guard)dmg*=0.5;
   const damage=Math.max(1,Math.round(dmg));foe.hp=Math.max(0,foe.hp-damage);
+  puniDamaged(foe,me,v);
   return {damage,...(crit?{crit}:{}),...(el>1?{strong:true}:{}),...(el<1?{weak:true}:{})};
  };
  const fall=(i:0|1,step:BattleStep)=>{
   const me=s[i];if(me.hp>0){if(turnsClear(me,v))step.clear=i;return}
+  if(puniRewind(me,s[1-i as 0|1],v)){step.rise=true;step.note='轮回魂印：回溯至上次回合结束的状态';return}
   if(canRebirth(me.f,v)&&!me.reborn){me.reborn=true;me.hp=Math.round(bodyOf(me.f)*rebirthShare(v));step.rise=true;step.note=rebirthNote[me.f.kind];return}
   step.down=true;
+ };
+ const passive=(i:0|1,e:PuniEvent)=>{
+  const step:BattleStep={round,by:i,move:e.id,name:`魂印·${puniPassives.find(x=>x.id===e.id)!.name}`,passive:true,note:e.note,...(e.heal?{heal:e.heal}:{}),...(e.damage?{hits:[{damage:e.damage}]}:{}),hp:hp()};
+  if(e.damage)fall(1-i as 0|1,step);step.hp=hp();steps.push(step);
  };
  const act=(i:0|1,move:Skill)=>{
   const me=s[i],foe=s[1-i as 0|1];me.acted=true;
   const step:BattleStep={round,by:i,move:move.id,name:move.name,hp:hp()};
+  const purified=puniPurify(me,v);if(purified)passive(i,purified);
   // 透明回血: once a round, from the round after it turned clear
   if(me.clear&&me.clear<clearImmune.rounds&&me.hp>0){const n=clearHeal(me);if(n)step.clearHeal=n}
   if(me.stunned){me.stunned=false;step.stunned=true;step.note='被麻痹，动弹不得';step.hp=hp();steps.push(step);return}
   if(me.foiled){me.foiled=false;step.foiled=true;step.note='被声东击西骗过，扑了个空';step.hp=hp();steps.push(step);me.lastHit=false;return}
+  if(me.puniBlocked){me.puniBlocked=false;step.foiled=true;step.note='元素魂印：本次技能失效';step.hp=hp();steps.push(step);return}
   if(move.cd)me.cd[move.id]=move.cd;
   const hits:NonNullable<BattleStep['hits']>=[];
   const lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv,v,me.f.kind):undefined;
@@ -571,8 +635,11 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(share!==undefined){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(bodyOf(me.f)*share));step.heal=me.hp-before}
   if(move.id==='swallow'||move.id==='heart'){const dealt=hits.reduce((n,h)=>n+h.damage,0),before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(dealt/2));if(me.hp>before)step.heal=me.hp-before}
   if(hits.length)step.hits=hits;
+  const immune=puniPurify(foe,v);
   me.lastHit=hits.length>0&&hits.every(h=>!h.miss);
   step.hp=hp();fall(1-i as 0|1,step);step.hp=hp();steps.push(step);
+  if(immune)passive(1-i as 0|1,immune);
+  if(hits.some(h=>h.seal==='seal_void'))passive(1-i as 0|1,{id:'seal_void',note:'虚无魂印：免疫这次攻击伤害'});
   if(move.id==='tailwind'&&me.lastHit&&foe.hp>0){
    const again:BattleStep={round,by:i,move:'basic',name:'顺风追击',hits:[hit(me,foe,1)],hp:hp()};again.hp=hp();fall(1-i as 0|1,again);again.hp=hp();steps.push(again);
   }
@@ -580,10 +647,12 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
  const over=()=>s[0].hp<=0||s[1].hp<=0;
  while(round<roundsAt(v)&&!over()){
   round++;s[0].acted=s[1].acted=false;
+  for(const i of [0,1] as const){const event=puniEnter(s[i],s[1-i as 0|1],v);if(event)passive(i,event)}
   const moves:[Skill,Skill]=[choose(s[0],s[1],rand,v),choose(s[1],s[0],rand,v)];
   // A quick move goes first; otherwise the faster pet is more likely to, never sure to.
   const quick=[first.has(skillEffectId(moves[0].id)),first.has(skillEffectId(moves[1].id))],speed=(i:0|1)=>s[i].spd*(s[i].slow?0.6:1);
-  const lead=quick[0]!==quick[1]?quick[0]:rand()<speed(0)/(speed(0)+speed(1)),order:(0|1)[]=lead?[0,1]:[1,0];
+  const lead=puniFirst(s[0],s[1],v)?true:puniFirst(s[1],s[0],v)?false:quick[0]!==quick[1]?quick[0]:rand()<speed(0)/(speed(0)+speed(1)),order:(0|1)[]=lead?[0,1]:[1,0];
+  if(puniFirst(s[order[0]],s[order[1]],v))passive(order[0],{id:'seal_eternal',note:'永恒魂印：气血占优，优先行动'});
   for(const i of order){if(over())break;act(i,moves[i])}
   for(const i of [0,1] as const){
    const me=s[i];
@@ -592,6 +661,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
    for(const k of Object.keys(me.cd) as SkillId[])if(me.cd[k])me.cd[k]!--;
    if(me.guard)me.guard--;if(me.weak)me.weak--;if(me.armor)me.armor--;if(me.slow)me.slow--;if(me.clear)me.clear--;
   }
+  if(!over())for(const i of [0,1] as const){if(over())break;puniTurnEnd(s[i],s[1-i as 0|1],v,rand,e=>passive(i,e))}
  }
  // the replay shows it on the first steps of the fight
  opening.forEach((i,k)=>{const at=steps.slice(k).find(x=>x.clear===undefined);if(at)at.clear=i});
