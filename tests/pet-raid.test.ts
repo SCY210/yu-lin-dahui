@@ -286,3 +286,28 @@ test('白泽（首领）不受五行克制：只有首领那一场带标记，�
  assert.ok(flagged(withElements)>0,'the same go with the elements: 雷 beats 水, 水 is weak against it');
  assert.deepEqual(petRaidView(s,acct(s,2),now+1000).raid!.live.find(x=>x.id===leadGo.id)!.boss.noElement,true,'the page replays it the same way');
 });
+
+test('宗主取消排名资格：伤害照样打在首领身上，但不进榜、不领奖，名次往前补；可以恢复；只有宗主能改；谱尼不能出战',()=>{
+ const s=fixture(),r=petRaidStart(s,acct(s,0),{endAt:end},now,cast);
+ for(const i of [1,2,3])hit(s,i,now+i*1000);
+ const later=now+600000;advanceRaid(s,r,later,'a0');
+ const before=petRaidView(s,acct(s,0),later).raid!,hpBefore=r.bosses[r.stage].hp,cheat=before.board[0].playerId;
+ assert.equal(before.entrants!.length,3,'the owner sees everyone who took part');assert.equal(petRaidView(s,acct(s,2),later).raid!.entrants,null,'members do not');
+ assert.throws(()=>petRaidEdit(s,acct(s,1),{exclude:{playerId:cheat,on:true}},later),/只有宗主/);
+ assert.throws(()=>petRaidEdit(s,acct(s,0),{exclude:{playerId:'p7',on:true}},later),/没有参加/);
+ petRaidEdit(s,acct(s,0),{exclude:{playerId:cheat,on:true}},later);
+ assert.deepEqual(r.excluded,[cheat]);assert.equal(r.bosses[r.stage].hp,hpBefore,'the damage stays on the boss');
+ const after=petRaidView(s,acct(s,0),later).raid!;
+ assert.ok(!after.board.some(x=>x.playerId===cheat));assert.equal(after.board[0].playerId,before.board[1].playerId,'the next one moves up');assert.equal(after.players,2);
+ const own=petRaidView(s,s.accounts.find(x=>x.playerId===cheat)!,later).raid!;assert.equal(own.me,null);assert.equal(own.excludedMe,true);
+ assert.equal(after.entrants!.find(x=>x.playerId===cheat)!.excluded,true);
+ petRaidEdit(s,acct(s,0),{exclude:{playerId:cheat,on:false}},later);assert.equal(r.excluded,undefined,'restored');
+ petRaidEdit(s,acct(s,0),{exclude:{playerId:cheat,on:true}},later);
+ // prizes skip them: knock everything down with the remaining players
+ r.stage=r.bosses.length-1;for(const b of r.bosses)b.hp=b===r.bosses[r.stage]?1:0;
+ const other=[1,2,3].find(i=>'p'+i!==cheat)!;heal(s,other);hit(s,other,later+1000);advanceRaid(s,r,later+3600000,'a0');
+ assert.ok(r.wonAt,'白泽 down');assert.ok(!r.prizes!.some(x=>x.playerId===cheat),'no prize for them');assert.equal(r.prizes![0].rank,1);
+ // 谱尼 cannot join a go
+ const s2=fixture(),r2=petRaidStart(s2,acct(s2,0),{endAt:end},now,cast);s2.players[1].pets!.items[0].kind='puni';
+ assert.throws(()=>hit(s2,1),/谱尼不能参加首领战/);assert.equal(r2.live.length,0);
+});

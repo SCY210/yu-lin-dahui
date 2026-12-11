@@ -116,7 +116,8 @@ export function RaidBlock({data,battle,open,busy}:{data:ClubData;battle:BattleVi
 
 /** Pick the pets that go: every pet fit to fight is ticked to begin with. */
 function Attack({data,battle,raid:r,open,busy}:{data:ClubData;battle:BattleView;raid:Raid;open:CardContext['open'];busy:boolean}){
- const pets=data.treasureShop.pets.items.filter(p=>p.stage!=='egg'&&battle.pets[p.id]&&!battle.capture?.away[p.id]);
+ // 谱尼不能参加首领战（lib/domain/pet-raid.ts）
+ const pets=data.treasureShop.pets.items.filter(p=>p.stage!=='egg'&&p.kind!=='puni'&&battle.pets[p.id]&&!battle.capture?.away[p.id]);
  const why=(id:string)=>{const v=battle.pets[id];return v.wounded?'重伤未愈':v.hp<v.max*sortieShare?`气血不到 ${Math.round(sortieShare*100)}%`:''};
  const fit=pets.filter(p=>!why(p.id)).map(p=>p.id);
  const [picked,setPicked]=useState<string[]>(fit);
@@ -159,6 +160,7 @@ function Board({raid:r,players}:{raid:Raid;players:readonly BoardPlayer[]}){
    <span className="raid-no">{r.me.rank}</span>{face(r.me.playerId,'我','raid-mini')}
    <div className="raid-who"><b>我</b><small>离第 {tenth.rank} 名还差 {count(Math.max(0,tenth.damage-r.me.damage)+1)}</small></div>
    <div className="raid-num"><strong>{count(r.me.damage)}</strong>{chip(r.me.rank)}</div></li></ul>}
+  {r.excludedMe&&<p className="pet-note">宗主取消了你这次首领战的排名资格：打出的伤害照样算在首领身上，但不进排行榜、不领奖。</p>}
  </div>;
 }
 function Prizes({raid:r,me}:{raid:Raid;me:Raid['myPrize']}){
@@ -198,6 +200,11 @@ function OwnerTools({raid:r,boss,hp,open,busy}:{raid:Raid;boss:Raid['bosses'][nu
     {key:'eggFrom',label:'护法灵蛋：从第几名（不发就填 0）',type:'number'},{key:'eggTo',label:'护法灵蛋：到第几名（不发就填 0）',type:'number'}],
    x=>({reward:{coins:coinsTyped(String(x.coins??'')),rest:Number(x.rest),eggs:[Number(x.eggFrom),Number(x.eggTo)]}}),
    `第 1 名固定得${r.bosses[r.bosses.length-1]?.name??'白泽'}灵蛋。改了马上生效，打倒${r.bosses[r.bosses.length-1]?.name??'白泽'}的那一刻按这里发。`)}>宗主：修改奖励</button>
+  {!!r.entrants?.length&&<button type="button" className="secondary" disabled={busy} onClick={()=>{const list=r.entrants!;open('排名资格','petRaidEdit',{playerId:list[0].playerId,on:list[0].excluded?'restore':'cancel'},
+   [{key:'playerId',label:'参战的球友',type:'select',options:list.map(x=>[x.playerId,`${x.name} · 伤害 ${count(x.damage)}${x.excluded?' · 已取消资格':''}`] as [string,string])},
+    {key:'on',label:'怎么处理',type:'select',options:[['cancel','取消排名资格'],['restore','恢复排名资格']]}],
+   x=>({exclude:{playerId:String(x.playerId),on:x.on==='cancel'}}),
+   '取消以后，这位球友打出的伤害照样算在首领身上，但不进排行榜、不领奖，名次由后面的人补上。打倒白泽发奖之前随时可以恢复。')}}>宗主：排名资格</button>}
   <button type="button" className="ghost" disabled={busy} onClick={()=>open('结束首领战','petRaidStop',{},[],()=>({}),'现在就结束，不发奖。已经花掉的羽币不退。')}>宗主：结束（不发奖）</button>
  </div>;
 }
