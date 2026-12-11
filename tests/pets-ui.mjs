@@ -131,6 +131,8 @@ try{
  const breakItem={name:'破境丹',price:750},stats={atk:130,def:80,hp:58},nextStats={atk:210,def:100,hp:97};
  await mount(data({items:[pet({stage:'baby',stats,nextStats})],breakItem},800));
  assert.ok(page().includes('攻击 130'));assert.ok(page().includes('破境 +80'));assert.ok(page().includes('气血 58'));assert.ok(page().includes('亲密每升一级三项都 +2%'));
+ // every hatched pet's 攻击、防御、气血 also shows in the 储物戒 list, not only for the one on the stage
+ await showTab('储物戒');assert.ok(page().includes('攻击 130 · 防御 80 · 气血 58'));await showTab('灵宠');
  await act(()=>button('破境丹 · 直接成年').props.onClick());
  assert.equal(forms.at(-1).action,'petBreak');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1',expectedPrice:750});
  assert.ok(forms.at(-1).description.includes('攻击 130→210'));assert.ok(forms.at(-1).description.includes('不用打满局数'));
