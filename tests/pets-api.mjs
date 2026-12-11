@@ -10,7 +10,7 @@ import {seedAccountNoticeFixture} from './helpers/account-notice.mjs';
 
 mkdirSync('.test-output',{recursive:true});
 const fixture=globalThis.__petsApi={env:{},identity:new AsyncLocalStorage()};
-await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {treasureBalance,treasureGrant} from './lib/domain/treasure-shop';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';`,resolveDir:process.cwd(),loader:'ts'},outfile:'.test-output/pets-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-pets',setup(b){
+await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';export {petStats,petDefense,fight} from './lib/domain/pet-battle-rules';export {affinityFor} from './lib/domain/pet-catalog';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {treasureBalance,treasureGrant} from './lib/domain/treasure-shop';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';`,resolveDir:process.cwd(),loader:'ts'},outfile:'.test-output/pets-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-pets',setup(b){
  b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'pets'}));
  b.onResolve({filter:/(?:^|\/)auth$/},()=>({path:'auth',namespace:'pets'}));
  b.onLoad({filter:/.*/,namespace:'pets'},a=>({loader:'js',contents:a.path==='env'?'export const env=globalThis.__petsApi.env;':'export const getAppUser=async()=>globalThis.__petsApi.identity.getStore()??null;export const passwordEnabled=async()=>true;'}));
@@ -97,5 +97,25 @@ try{
   assert.equal(pets.items.filter(x=>x.kind===kind).length,1);assert.equal(pets.items.find(x=>x.kind===kind).source,'gift');
   assert.equal(api.treasureBalance(saved,'p1'),1050);
  }
+ // 百级与实际防御经过真实接口和 SQLite 持久化；请求不能覆盖开战属性。
+ stored=await api.load();
+ const playerPet=(id,level)=>{
+  const p=stored.players.find(x=>x.id===id),pet={id:'defense-'+id,kind:'fire',at:api.coinEpoch-86400000,source:'draw',hatchedAt:api.coinEpoch-86400000,grownAt:api.coinEpoch-3600000,affinity:api.affinityFor(level,'fire'),curve:3};
+  p.pets??={items:[]};p.pets.items.push(pet);p.pets.carry=[{petId:pet.id,at:api.coinEpoch-3600000}];return pet;
+ };
+ const own=playerPet('p0',60),regular=playerPet('p1',99);
+ await api.save(stored,'fictional-defense-fixture',await api.load());
+ const ownerView=(await (await get('owner')).json()).treasureShop.pets.items.find(x=>x.id===own.id);
+ const memberView=(await (await get('member1')).json()).treasureShop.pets.items.find(x=>x.id===regular.id);
+ assert.equal(ownerView.level,60);assert.equal(ownerView.stats.def,Math.round(api.petDefense('fire','adult',60)*20));
+ assert.equal(ownerView.stats.atk,api.petStats('fire','adult',60).atk);
+ assert.equal(memberView.level,99);assert.equal(memberView.nextAffinity,api.affinityFor(100,'fire'));assert.equal(memberView.stats.def,api.petStats('fire','adult',99).def);
+ const battlePayload={targetId:'p0',petId:regular.id};
+ r=await post('member1','petBattle',{...battlePayload,defense:10000});assert.equal(r.status,400);
+ r=await post('member1','petBattle',battlePayload);assert.equal(r.status,200,await r.clone().text());
+ const afterBattle=await api.load(),savedBattle=afterBattle.players.find(x=>x.id==='p1').pets.battles[0];
+ assert.equal(savedBattle.v,6);assert.equal(savedBattle.attacker.defense,api.petDefense('fire','adult',99));assert.equal(savedBattle.defender.defense,api.petDefense('fire','adult',60)*2);
+ const replay=api.fight(savedBattle.attacker,savedBattle.defender,savedBattle.seed,savedBattle.v);assert.equal(replay.winner,savedBattle.winner);
+ assert.deepEqual(replay.hp,[afterBattle.players.find(x=>x.id==='p1').pets.items.find(x=>x.id===regular.id).fight.hp,afterBattle.players.find(x=>x.id==='p0').pets.items.find(x=>x.id===own.id).fight.hp]);
  console.log('PASS pets API: envelope replay key, stale-revision claim, warm, pill and egg purchase, one egg each, owner-only gifts and take-back with refund, no double charge, private records');
 }finally{db.close();Date.now=originalNow;delete globalThis.__petsApi}

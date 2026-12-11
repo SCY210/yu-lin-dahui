@@ -1,11 +1,11 @@
-import {petInfo,type PetKind,type PetStage} from './pet-catalog';
+import {petInfo,petMaxLevel,type PetKind,type PetStage} from './pet-catalog';
 
 /** 灵宠斗法 (docs/PET_BATTLE.md): the numbers and the fight itself. Shared by the server, which fights with a random seed
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=5;
-/** The oldest rules a stored battle can still be replayed with (fight's `v`): v2 to v4 differ only in kindEdge, v5 adds dodgeOdds. */
+export const battleRulesVersion=6;
+/** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照。 */
 export const replayableFrom=2;
 export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
@@ -15,9 +15,9 @@ export const petBattleAdminActions=['petReviveAll','petRevivePlayer','petPotionP
 export type FightStage=Exclude<PetStage,'egg'>;
 export const stageRank:Record<FightStage,number>={baby:0,adult:1,ascend:2};
 
-/** 亲密 Lv: each level past the first adds 2% to 攻击、防御 and 气血上限, up to Lv.20 (+38%). */
-export const levelBoost={perLevel:0.02,maxLevel:20} as const;
-export const levelFactor=(level:number)=>1+(Math.min(levelBoost.maxLevel,Math.max(1,level))-1)*levelBoost.perLevel;
+/** 每级攻击、防御和气血上限 +2%，当前到 Lv.100（+198%）；v2–v5 保留 Lv.20（+38%）上限。 */
+export const levelBoost={perLevel:0.02,maxLevel:petMaxLevel} as const;
+export const levelFactor=(level:number,v:number=battleRulesVersion)=>1+(Math.min(v<6?20:levelBoost.maxLevel,Math.max(1,level))-1)*levelBoost.perLevel;
 /** 气血上限：幼崽 60、成年 100、化形 140，再按亲密等级加成（levelFactor）. */
 export const stageHp:Record<FightStage,number>={baby:60,adult:100,ascend:140};
 export const maxHp=(stage:FightStage,level:number)=>Math.round(stageHp[stage]*levelFactor(level));
@@ -106,9 +106,10 @@ export const dodgeOdds={lurk:0.6,feint:0.75,since:5};
 export const edgeOf=(kind:PetKind,v:number=battleRulesVersion)=>{const k=kindEdge[kind]?.filter(x=>v>=x.since).at(-1);return k?k.edge:rarityEdge[rarityOf(kind)]};
 export const hpLean=(kind:PetKind)=>lean[kind]?.hp??1;
 export const petMaxHp=(kind:PetKind,stage:FightStage,level:number)=>Math.round(maxHp(stage,level)*hpLean(kind)*edgeOf(kind));
-/** 攻击、防御、气血上限 as a fight starts, for the 灵宠园 page: each stage, and each 亲密 Lv up to Lv.20, raises all three.
+/** 攻击、防御、气血上限 as a fight starts, for the 灵宠园 page: each stage, and each 亲密 Lv up to Lv.100, raises all three.
  * 攻击 and 防御 are shown ×10 so a single level shows; 气血 is the real 气血上限. */
-export const petStats=(kind:PetKind,stage:FightStage,level:number)=>{const s=side({kind,stage,level,hp:0,max:0},battleRulesVersion);return {atk:Math.round(s.atk*10),def:Math.round(s.def*10),hp:petMaxHp(kind,stage,level)}};
+export const petDefense=(kind:PetKind,stage:FightStage,level:number)=>stageStats[stage].def*lean[kind].def*levelFactor(level);
+export const petStats=(kind:PetKind,stage:FightStage,level:number,defense?:number)=>{const s=side({kind,stage,level,hp:0,max:0,defense},battleRulesVersion);return {atk:Math.round(s.atk*10),def:Math.round(s.def*10),hp:petMaxHp(kind,stage,level)}};
 
 export type SkillId='basic'|'gust'|'spin'|'tailwind'|'spark'|'foxfire'|'kindle'|'veil'|'surge'|'nourish'|'claw'|'flash'|'roar'|'thunder'|'plume'|'cry'|'rebirth'|'butt'|'jade'|'quake'|'bliss'|'pat'|'bubble'|'regen'|'tide'|'peck'|'lurk'|'ambush'|'feint'|'swipe'|'rend'|'howl'|'storm'|'slam'|'shell'|'coil'|'mountain'|'flap'|'soar'|'swallow'|'nine'|'lull'|'mend'|'fullmoon';
 export type Skill={id:SkillId;name:string;effect:string;cd:number};
@@ -136,7 +137,7 @@ export const skillCount:Record<FightStage,number>={baby:2,adult:3,ascend:4};
 export const skillsAt=(kind:PetKind,stage:FightStage)=>petSkills[kind].slice(0,skillCount[stage]);
 
 /** One side as it went into the fight. */
-export type Fighter={kind:PetKind;stage:FightStage;level:number;hp:number;max:number;/** 报仇 (lib/domain/pet-capture.ts): its hits do this much more. */boost?:number};
+export type Fighter={kind:PetKind;stage:FightStage;level:number;hp:number;max:number;/** 实际开战防御，保存在战报中用于确定性回放。 */defense?:number;/** 报仇 (lib/domain/pet-capture.ts): its hits do this much more. */boost?:number};
 /** What happened, step by step, for the replay. `hp` is both sides after the step. */
 export type BattleStep={round:number;by:0|1;move:SkillId;name:string;hits?:{damage:number;crit?:boolean;miss?:boolean;strong?:boolean;weak?:boolean}[];
  heal?:number;burn?:number;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;foiled?:boolean;hp:[number,number]};
@@ -151,8 +152,9 @@ export function seededRandom(seed:number){
 type Side={f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
  dodge:boolean;dodgeOdds:number;foiled:boolean;charged:boolean;stunned:boolean;reborn:boolean;lastHit:boolean;acted:boolean};
 function side(f:Fighter,v:number):Side{
- const base=stageStats[f.stage],l=lean[f.kind],lv=levelFactor(f.level);
- return {f,atk:base.atk*l.atk*power[f.kind][stageRank[f.stage]]*edgeOf(f.kind,v)*lv,def:base.def*l.def*lv,spd:base.spd*l.spd,hp:Math.max(0,Math.min(f.max,Math.round(f.hp))),cd:{},burn:0,guard:0,weak:0,armor:0,slow:0,
+ const base=stageStats[f.stage],l=lean[f.kind],lv=levelFactor(f.level,v);
+ const def=v>=6&&typeof f.defense==='number'&&Number.isFinite(f.defense)&&f.defense>0?f.defense:base.def*l.def*lv;
+ return {f,atk:base.atk*l.atk*power[f.kind][stageRank[f.stage]]*edgeOf(f.kind,v)*lv,def,spd:base.spd*l.spd,hp:Math.max(0,Math.min(f.max,Math.round(f.hp))),cd:{},burn:0,guard:0,weak:0,armor:0,slow:0,
   dodge:false,dodgeOdds:1,foiled:false,charged:false,stunned:false,reborn:false,lastHit:false,acted:false};
 }
 const damaging:Partial<Record<SkillId,number>>={basic:1,claw:1,butt:1,pat:1,peck:1,gust:1.2,spin:0.7,tailwind:1,spark:0.9,foxfire:1.6,kindle:1,surge:1.5,flash:1.1,roar:1.7,thunder:1.7,plume:1.4,cry:0.6,quake:1.5,bubble:0.8,tide:1.8,ambush:1.8,feint:0.8,swipe:1,slam:1,flap:1,rend:1.2,howl:1.3,storm:0.6,coil:1.1,mountain:1.5,soar:0.6,swallow:1.3,nine:1.7,lull:0.8,fullmoon:1.5};

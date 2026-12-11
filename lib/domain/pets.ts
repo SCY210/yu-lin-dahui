@@ -8,7 +8,8 @@ import {realmLedger,type RatedGame} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
 import {affinityFor,fedAffinity,petLevelOf,petMaxLevel,petPokeKinds,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,type PetEggKind,petFruitItem,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetCarry,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
 export * from './pet-catalog';
-import {petBattleActionNames,petBattleAdminActions,petCaptureAdminActions,petStats,type FightStage} from './pet-battle-rules';
+import {petBattleActionNames,petBattleAdminActions,petCaptureAdminActions,petDefense,petStats,type FightStage} from './pet-battle-rules';
+import {petDefenseFactor} from './pet-defense';
 import {activeCapture} from './pet-capture-rules';
 
 const id=z.string().min(1).max(80);
@@ -403,15 +404,17 @@ export function applyPets(s:State,a:Account,action:string,input:unknown,now:numb
 /** The member's own 灵宠 view: every egg and pet with what the records say about it. Nobody else sees this. */
 export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,now:number){
  const p=s.players.find(x=>x.id===a.playerId),h=p?.pets,counted=countedGames(s,games),day=petDay(now),carried=carriedOwnPet(h,now)?.id;
+ const defenseFactor=petDefenseFactor(s,a.playerId);
  const items=(h?.items??[]).map(pet=>{
-  const stage=petStage(pet),companion=companionGames(pet,h?.carry,counted),away=!!activeCapture(pet,now);
-  return {id:pet.id,kind:pet.kind,name:pet.name??petInfo(pet.kind)?.name??'',source:pet.source,...(pet.hidden?{hidden:true}:{}),stage,affinity:pet.affinity,level:petLevelOf(pet),
+  const stage=petStage(pet),companion=companionGames(pet,h?.carry,counted),away=!!activeCapture(pet,now),level=petLevelOf(pet);
+  const stats=(st:FightStage)=>petStats(pet.kind,st,level,petDefense(pet.kind,st,level)*defenseFactor);
+  return {id:pet.id,kind:pet.kind,name:pet.name??petInfo(pet.kind)?.name??'',source:pet.source,...(pet.hidden?{hidden:true}:{}),stage,affinity:pet.affinity,level,
    hatch:hatchProgress(pet,counted),inNest:h?.nest===pet.id,carried:carried===pet.id,games:companion,
    canHatch:stage==='egg'&&h?.nest===pet.id&&hatchProgress(pet,counted)>=petHatchGames,canGrow:!away&&canGrow(pet,companion),canAscend:!away&&canAscend(pet,companion),away,
    // 攻击、防御、气血上限 now and at the next stage (what a 破境丹 or growing up brings)
-   ...(stage==='egg'?{}:{stats:petStats(pet.kind,stage as FightStage,petLevelOf(pet)),...(stage==='ascend'?{}:{nextStats:petStats(pet.kind,stage==='baby'?'adult':'ascend',petLevelOf(pet))})}),
+   ...(stage==='egg'?{}:{stats:stats(stage as FightStage),...(stage==='ascend'?{}:{nextStats:stats(stage==='baby'?'adult':'ascend')})}),
    // 喂同种灵宠: the duplicates that may be fed to it, and the 亲密 the next level needs
-   foods:foodsFor(h,pet,now),...(petLevelOf(pet)<petMaxLevel?{nextAffinity:affinityFor(petLevelOf(pet)+1,pet.kind)}:{}),
+   foods:foodsFor(h,pet,now),...(level<petMaxLevel?{nextAffinity:affinityFor(level+1,pet.kind)}:{}),
    care:Object.fromEntries(Object.keys(petCareRules).map(k=>[k,pet.care?.day===day?pet.care[k as keyof typeof petCareRules]??0:0])),
    // 卖蛋: what this egg sells for, half of what was paid for it
    ...(stage==='egg'&&pet.source!=='gift'?{sellPrice:eggSellPriceOf(s,pet)}:{})};
@@ -421,7 +424,7 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
   giftKinds:isClubOwner(s,a)?petKinds:[],canHide:!!p&&canHidePets(s,p.id)};
 }
 /** 喂同种灵宠（2026-12-10 起按宗主要求）：把一只重复的灵宠或灵蛋喂给同一种的另一只已破壳灵宠，它加 petFeedAffinity 亲密，
- * 至少升一级（刚开始能升 2–3 级，后面每次一级；进度比例不变），喂掉的那只没了，腾出储物戒一格。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。 */
+ * 沿用逐级递增的升级曲线，不保底升一级，喂掉的那只没了，腾出储物戒一格。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。 */
 /** 卖蛋：没破壳的灵蛋卖回宗门，得买价一半的羽币（eggSellPriceOf），储物戒空出一格；孵化巢里的也能卖（孵化进度一起没了）。
  * 宗主赠予的不能卖。同一请求编号重发只算一次。 */
 export function petEggSell(s:State,a:Account,input:unknown,now:number){
