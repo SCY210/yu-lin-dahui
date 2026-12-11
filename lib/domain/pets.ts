@@ -528,14 +528,16 @@ function notFood(h:PetHolding,food:PetRecord,now:number){
  if(carriedOwnPet(h,now)?.id===food.id)return '正带着的灵宠不能喂掉，先换一只携带';
  if(h.nest===food.id)return '孵化巢里的蛋不能喂掉，先把它拿出来';
 }
-/** The duplicates that may be fed to this pet. */
-const foodsFor=(h:PetHolding|undefined,pet:PetRecord,now:number)=>!h||!pet.hatchedAt||activeCapture(pet,now)||petLevelOf(pet)>=petMaxLevel?[]:h.items.filter(x=>x.id!==pet.id&&x.kind===pet.kind&&!notFood(h,x,now)).map(x=>x.id);
+/** 喂灵蛋不限种类（2026-12-11 起按宗主要求）：没破壳的灵蛋可以喂给任何一种已破壳的灵宠；已破壳的仍只能喂给同一种。 */
+export const canFeedOn=(food:Pick<PetRecord,'kind'|'hatchedAt'>,pet:Pick<PetRecord,'kind'>)=>!food.hatchedAt||food.kind===pet.kind;
+/** The duplicates, and any egg, that may be fed to this pet. */
+const foodsFor=(h:PetHolding|undefined,pet:PetRecord,now:number)=>!h||!pet.hatchedAt||activeCapture(pet,now)||petLevelOf(pet)>=petMaxLevel?[]:h.items.filter(x=>x.id!==pet.id&&canFeedOn(x,pet)&&!notFood(h,x,now)).map(x=>x.id);
 export function petFeed(s:State,a:Account,input:unknown,now:number){
  const c=petFeedInput.parse(input),p=member(s,a,'喂灵宠'),h=holding(p);
  if(s.audits.some(x=>x.action==='petFeed'&&x.actor===a.id&&(x.changes as {requestId?:string}|undefined)?.requestId===c.requestId))return petOf(p,c.petId);
  const pet=petOf(p,c.petId),food=petOf(p,c.foodId);
  if(pet.id===food.id)fail('不能喂给它自己');
- if(food.kind!==pet.kind)fail('只能喂给同一种的灵宠');
+ if(!canFeedOn(food,pet))fail('已破壳的灵宠只能喂给同一种的灵宠，灵蛋才能喂给别种');
  if(!pet.hatchedAt)fail('要喂给已经破壳的灵宠');
  if(petLevelOf(pet)>=petMaxLevel)fail(`它已经满级（Lv.${petMaxLevel}），不用再喂了`);
  home(pet,now);
@@ -543,7 +545,7 @@ export function petFeed(s:State,a:Account,input:unknown,now:number){
  const before=petLevelOf(pet);
  const affinity=petAffinityOf(pet);pet.affinity+=fedAffinity(affinity,pet.kind)-affinity;
  h.items=h.items.filter(x=>x.id!==food.id);
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petFeed',reason:'把重复的灵宠喂给同种灵宠',changes:{playerId:p.id,petId:pet.id,foodId:food.id,kind:food.kind,level:[before,petLevelOf(pet)],requestId:c.requestId}});
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petFeed',reason:food.hatchedAt?'把重复的灵宠喂给同种灵宠':food.kind===pet.kind?'把灵蛋喂给同种灵宠':'把灵蛋喂给别种灵宠',changes:{playerId:p.id,petId:pet.id,foodId:food.id,kind:food.kind,level:[before,petLevelOf(pet)],requestId:c.requestId}});
  return pet;
 }
 /** 隐藏: only the owner of the club and 副宗主 (admins) may hide their pets; a hidden pet of anyone else counts as shown. */

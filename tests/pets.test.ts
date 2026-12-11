@@ -455,12 +455,13 @@ test('亲密 levels get harder, and more so for rarer pets; pets from before kee
 test('喂同种灵宠: a duplicate fed to a hatched pet of the same kind gives exactly 300 亲密; gift, away, carried and nest pets cannot be fed',async()=>{
  const s=fixture(),owner=acct(s,'A'),b=acct(s,'B'),p=s.players[1];
  const mk=(extra:Partial<PetRecord>={})=>{const x={id:crypto.randomUUID(),kind:'fire' as const,at:t0,source:'shop' as const,affinity:0,hatchedAt:t0,...extra};holding(p).items.push(x);return x};
- const main=mk({affinity:50}),dup=mk({affinity:400}),egg=mk({hatchedAt:undefined}),carried=mk(),nest=mk({hatchedAt:undefined}),other=mk({kind:'qing'});
+ const main=mk({affinity:50}),dup=mk({affinity:400}),egg=mk({hatchedAt:undefined}),carried=mk(),nest=mk({hatchedAt:undefined}),other=mk({kind:'qing'}),otherEgg=mk({kind:'qing',hatchedAt:undefined});
  const gift=petGift(s,owner,{playerId:'B',kind:'fire'},t0);
  p.pets!.carry=[{petId:carried.id,at:t0}];p.pets!.nest=nest.id;
- assert.deepEqual(view(s,'B',t0).items.find(x=>x.id===main.id)!.foods.sort(),[dup.id,egg.id].sort(),'only the duplicates that may go');
+ assert.deepEqual(view(s,'B',t0).items.find(x=>x.id===main.id)!.foods.sort(),[dup.id,egg.id,otherEgg.id].sort(),'the duplicates that may go, and any egg (2026-12-11)');
+ assert.deepEqual(view(s,'B',t0).items.find(x=>x.id===other.id)!.foods.sort(),[egg.id,otherEgg.id].sort(),'eggs of any kind, not a hatched pet of another kind');
  assert.equal(view(s,'B',t0).items.find(x=>x.id===main.id)!.nextAffinity,100,'Lv.3 of a common pet: 100');
- for(const [food,why] of [[gift,/宗主赠予/],[carried,/正带着/],[nest,/孵化巢/],[other,/同一种/],[main,/自己/]] as const)
+ for(const [food,why] of [[gift,/宗主赠予/],[carried,/正带着/],[nest,/孵化巢/],[other,/只能喂给同一种/],[main,/自己/]] as const)
   assert.throws(()=>petFeed(s,b,{petId:main.id,foodId:food.id,requestId:crypto.randomUUID()},t0),why);
  assert.throws(()=>petFeed(s,b,{petId:egg.id,foodId:dup.id,requestId:crypto.randomUUID()},t0),/已经破壳/);
  const requestId=crypto.randomUUID();
@@ -470,6 +471,10 @@ test('喂同种灵宠: a duplicate fed to a hatched pet of the same kind gives e
  assert.equal(s.audits.filter(x=>x.action==='petFeed').length,1,'once per request');
  await apply(s,b,'petFeed',{petId:main.id,foodId:egg.id,requestId:crypto.randomUUID()},t0);
  assert.equal(petLevel(main.affinity,'fire'),7,'an egg counts too: 650 is Lv.7 of a common pet');
+ // 灵蛋不限种类: a 灵雀 egg fed to the 灵狸
+ await apply(s,b,'petFeed',{petId:main.id,foodId:otherEgg.id,requestId:crypto.randomUUID()},t0);
+ assert.equal(main.affinity,950);assert.ok(!p.pets!.items.some(x=>x.id===otherEgg.id));
+ assert.ok(s.audits.some(x=>x.action==='petFeed'&&x.reason==='把灵蛋喂给别种灵宠'));
  main.affinity=affinityFor(17,'fire');const last=mk();petFeed(s,b,{petId:main.id,foodId:last.id,requestId:crypto.randomUUID()},t0);
  assert.equal(petLevel(main.affinity,'fire'),17,'高等级喂一只不再保底升级');assert.equal(main.affinity,affinityFor(17,'fire')+300);
  assert.throws(()=>petFeed(s,acct(s,'C'),{petId:main.id,foodId:carried.id,requestId:crypto.randomUUID()},t0));
