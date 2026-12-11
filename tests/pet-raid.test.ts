@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {emptyState,type State} from '../lib/domain/types';
 import {affinityFor} from '../lib/domain/pet-catalog';
 import {appendTreasureLedger,treasureBalance} from '../lib/domain/treasure-ledger';
-import {advancePetRaid,advanceRaid,petRaidEdit,petRaidHit,petRaidStart,petRaidStop,petRaidView,raidCoinsFor,raidOver,raidPrizes,type RaidCast} from '../lib/domain/pet-raid';
+import {advancePetRaid,advanceRaid,raidDue,petRaidEdit,petRaidHit,petRaidStart,petRaidStop,petRaidView,raidCoinsFor,raidOver,raidPrizes,type RaidCast} from '../lib/domain/pet-raid';
 import {bossFighter,raidFight,raidProject,raidSurvive,timelineOf,raidTiming,type RaidGo} from '../lib/domain/pet-raid-rules';
 import {petMaxHp,restingUntil} from '../lib/domain/pet-battle-rules';
 import {petBattleView} from '../lib/domain/pet-battle';
@@ -198,4 +198,25 @@ test('首领一招打不倒还有一半以上气血的灵宠，但大伤害照�
  }
  assert.ok(moves>500&&late>0,'enough moves, some under 狂暴');
  assert.ok(big>0,'big hits still land');
+});
+
+// 每次读取都先用 raidDue 粗判：它说"没事"的时候，完整试跑也一定没有要保存的结果；大多数读取可以直接跳过
+test('raidDue 只在可能有结果时才放行完整试跑，从不漏掉一场打完、首领倒下或时间到',()=>{
+ const s=fixture(6);petRaidStart(s,acct(s,0),{endAt:now+40*60000},now,cast);const r=s.settings.petRaid!;
+ for(const b of r.bosses)b.hp=b.max=6000;
+ let t=now,skipped=0,checked=0,decided=0;
+ for(let i=1;i<6;i++)hit(s,i,now+i*2000);
+ const last=now+30*60000;
+ for(;t<=last;t+=1500){
+  // someone comes back for more as soon as their go is settled
+  for(let i=1;i<6;i++)if(!r.live.some(f=>f.playerId==='p'+i)&&!r.wonAt&&t<last-120000){heal(s,i);try{hit(s,i,t)}catch{/* 首领战已结束 */}}
+  const due=raidDue(r,t),trial=structuredClone(r),decisive=advanceRaid(s,trial,t,'x',Math.random,true);
+  checked++;if(!due)skipped++;
+  assert.ok(due||!decisive,`at +${t-now} ms raidDue said no, but the clock decided something`);
+  if(advancePetRaid(s,t))decided++;
+ }
+ assert.ok(decided>3&&r.stage>0,`goes ended and bosses fell along the way (${decided}, stage ${r.stage})`);
+ assert.ok(skipped>checked/2,`most reads skip the trial (${skipped}/${checked})`);
+ // the end time always lets it through while anyone is still fighting
+ heal(s,1);if(!r.wonAt){hit(s,1,last);assert.equal(raidDue(r,r.endAt),true)}
 });

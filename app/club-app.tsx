@@ -224,10 +224,11 @@ export default function ClubApp(){
   }}
   finally{if(request===refreshSequence.current)setLoading(false)}
  },[period,year,activityScope,readKey,diskRead,cacheWriter]);
- // 首领战正在有人打（lib/domain/pet-raid.ts）：灵宠园 3 秒一刷，别人新出手的也能很快算进首领的实时气血
- const raidLive=page==='pets'&&!!data?.treasureShop?.pets?.battle?.raid?.raid?.live?.length;
- const liveRefreshing=(page==='events'&&tab==='rounds'&&(!data||scopePending(data,activityScope)))||fastLineupRefresh(page,eventId,tab,data)||raidLive;
- useEffect(()=>{if(page==='simulation')return;const poll=createClubRefresh({refresh,available:()=>!document.hidden&&navigator.onLine,schedule:(callback,delay)=>setTimeout(callback,delay),cancel:timer=>clearTimeout(timer as ReturnType<typeof setTimeout>)},{base:liveRefreshing?3000:15000,maximum:liveRefreshing?3000:(page==='home'||activityScope?15000:60000),version:clubRefreshVersion});const wake=()=>poll.wake(),wakeSoon=()=>poll.wakeSoon(),immediate=['offline','yulin:push-changed'],spread=['online','focus','pageshow'];document.addEventListener('visibilitychange',wakeSoon);for(const name of immediate)window.addEventListener(name,wake);for(const name of spread)window.addEventListener(name,wakeSoon);return()=>{poll.stop();document.removeEventListener('visibilitychange',wakeSoon);for(const name of immediate)window.removeEventListener(name,wake);for(const name of spread)window.removeEventListener(name,wakeSoon)}},[refresh,liveRefreshing,page,activityScope]);
+ // 首领的气血由手机按时间自己算（raidProject），不用勤问：自己那一场在打 10 秒一刷，只有别人在打 15 秒一刷，好让新出手的人很快算进来
+ const raid=page==='pets'?data?.treasureShop?.pets?.battle?.raid?.raid:undefined;
+ const raidPoll=raid?.live?.length?(raid.live.some((x:{id:string})=>x.id===raid.mine)?10000:15000):0;
+ const liveRefreshing=(page==='events'&&tab==='rounds'&&(!data||scopePending(data,activityScope)))||fastLineupRefresh(page,eventId,tab,data);
+ useEffect(()=>{if(page==='simulation')return;const poll=createClubRefresh({refresh,available:()=>!document.hidden&&navigator.onLine,schedule:(callback,delay)=>setTimeout(callback,delay),cancel:timer=>clearTimeout(timer as ReturnType<typeof setTimeout>)},{base:liveRefreshing?3000:raidPoll||15000,maximum:liveRefreshing?3000:raidPoll||(page==='home'||activityScope?15000:60000),version:clubRefreshVersion});const wake=()=>poll.wake(),wakeSoon=()=>poll.wakeSoon(),immediate=['offline','yulin:push-changed'],spread=['online','focus','pageshow'];document.addEventListener('visibilitychange',wakeSoon);for(const name of immediate)window.addEventListener(name,wake);for(const name of spread)window.addEventListener(name,wakeSoon);return()=>{poll.stop();document.removeEventListener('visibilitychange',wakeSoon);for(const name of immediate)window.removeEventListener(name,wake);for(const name of spread)window.removeEventListener(name,wakeSoon)}},[refresh,liveRefreshing,raidPoll,page,activityScope]);
  // The screens a member opens next (活动详情、排名、道友、表单、记分) are separate downloads. Fetch them once the phone is idle,
  // so the first tap shows the screen at once instead of 「正在加载…」. Skipped on data saver or 2G; a failed fetch is ignored and
  // the screen still loads on demand.
