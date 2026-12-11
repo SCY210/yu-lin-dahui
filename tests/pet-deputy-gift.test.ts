@@ -31,7 +31,7 @@ test('谱尼不进任何蛋池或普通赠予列表，不能伪造发放给别�
  grantPetDeputyGift(s,coinEpoch);const pet=s.players[1].pets!.items[0];assert.match(ropeBlock(s,s.players[2],s.players[1],pet,coinEpoch)!,/赠予/);
 });
 test('谱尼同阶段同级攻防血远高于其他种类，百级仍按递增曲线；旧战报不受影响',()=>{
- assert.equal(battleRulesVersion,25);
+ assert.equal(battleRulesVersion,26);
  for(const stage of ['baby','adult','ascend'] as const)for(const level of [1,20,100]){const special=petStats('puni',stage,level);for(const kind of petKinds.filter(k=>k!=='puni')){const normal=petStats(kind,stage,level);for(const key of ['atk','def','hp'] as const)assert.ok(special[key]>=normal[key]*3,`${kind} ${stage} Lv.${level} ${key}`)}}
  const pet=newPet('puni','gift',coinEpoch);pet.affinity=affinityFor(20,'puni');assert.equal(petLevelOf(pet),20);pet.affinity=affinityFor(21,'puni');assert.equal(petLevelOf(pet),21);assert.ok(affinityFor(100,'puni')-affinityFor(99,'puni')>affinityFor(21,'puni')-affinityFor(20,'puni'));
  for(const kind of petKinds.filter(k=>k!=='puni')){const max=petMaxHp(kind,'adult',20),enemyMax=petMaxHp('dragon','adult',20),a={kind,stage:'adult' as const,level:20,hp:max,max},b={kind:'dragon' as const,stage:'adult' as const,level:20,hp:enemyMax,max:enemyMax};assert.deepEqual(fight(a,b,67,23),fight(a,b,67,22))}
