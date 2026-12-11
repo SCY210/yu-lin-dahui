@@ -31,7 +31,7 @@ test('所有人的防御都按原值（2026-12-11 起去掉宗主和副宗主守
  const input={targetId:deputy.playerId,petId:pet.id,requestId:crypto.randomUUID()};
  assert.equal(petBattleInput.safeParse({...input,defense:10000}).success,false,'the page cannot name a defence');
  const log=petBattle(s,owner,input,now,()=>0.5);
- assert.equal(log.v,26);assert.equal(battleRulesVersion,26);
+ assert.equal(log.v,27);assert.equal(battleRulesVersion,27);
  assert.equal(log.attacker.defense,petDefense('fire','adult',30),'宗主出征按原值');assert.equal(log.defender.defense,petDefense('fire','adult',30),'副宗主守家也按原值');
  const result=fight(log.attacker,log.defender,log.seed,log.v);
  assert.equal(result.winner,log.winner);assert.equal(result.knockout,log.knockout);
