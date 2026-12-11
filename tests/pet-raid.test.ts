@@ -340,7 +340,7 @@ test('每次出手最多派 6 只灵宠（宗主 2026-12-11，原来 20 只）',
 
 test('小雪带满级玄冰封（首领战专属）：会冰封灵宠，冰住的那只少动一回合，战报写「被冰封」',()=>{
  const snow=bossFighter({kind:'leopard',name:'小雪',level:100,max:50000,hp:50000,boost:0.7,guard:0.5});
- assert.deepEqual(snow.arts,['xuanbing']);assert.equal(snow.skills!.xuanbing,5);assert.deepEqual(snow.moves,['swipe','rend','crouch','xuanbing']);
+ assert.deepEqual(snow.arts,['xuanbing']);assert.equal(snow.skills!.xuanbing,5);assert.equal(snow.iceOdds,0.9,'90%, above the Lv.5 80%');assert.deepEqual(snow.moves,['swipe','rend','crouch','xuanbing']);
  assert.equal(bossFighter({kind:'panda',name:'团团',level:100,max:50000,hp:50000,boost:0.7,guard:0.5}).arts,undefined,'the others are as they were');
  const team=(['tiger','qilin','kun'] as const).map(kind=>{const m=petMaxHp(kind,'ascend',20);return {kind,stage:'ascend' as const,level:20,hp:m,max:m,defense:petDefense(kind,'ascend',20),petId:kind,name:kind}});
  let froze=0,iced=0;

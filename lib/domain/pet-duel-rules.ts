@@ -17,7 +17,8 @@ export type DuelSize=typeof duelSizes[number];
 export const duelTurnMs=20000;
 
 export type DuelFighter=Fighter&{petId:string;name:string;affinity?:number;
- /** 不受五行克制：它打别人、别人打它都按 ×1（首领战的白泽，2026-12-11 宗主）。存在每一场里，旧战报没有这一项，照旧。 */noElement?:boolean};
+ /** 不受五行克制：它打别人、别人打它都按 ×1（首领战的白泽，2026-12-11 宗主）。存在每一场里，旧战报没有这一项，照旧。 */noElement?:boolean;
+ /** 玄冰封冰封的几率，盖过秘术等级算的（首领战小雪，pet-raid-rules.ts raidBossKit） */iceOdds?:number};
 export type PetState=Side&{petId:string;name:string;/** came in and has not moved yet */fresh:boolean;/** its last attack missed */missed:boolean;
  /** 首领战：首领这一招对它最多还能打掉多少气血（pet-raid-rules.ts raidSurvive），只在首领出招时有 */capLeft?:number};
 export type DuelSide={playerId:string;pets:PetState[];active:number;moves:number};
@@ -168,7 +169,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(effect==='spark'&&landed){foe.burn=3;foe.burnBy='spark';step.note='灼烧'}
  if(effect==='coil'&&landed){foe.burn=3;foe.burnBy='coil';step.note='中毒'}
  if(effect==='sanmei'&&landed){foe.burn=3;foe.burnBy='spark';step.note='三昧真火灼烧'}
- if(effect==='xuanbing'&&landed&&draw(st)<art!.odds!&&foe.hp>0){foe.stunned=true;foe.iced=true;step.note='冰封'}
+ if(effect==='xuanbing'&&landed&&draw(st)<((me.f as DuelFighter).iceOdds??art!.odds!)&&foe.hp>0){foe.stunned=true;foe.iced=true;step.note='冰封'}
  if(effect==='budong'){me.guard=Math.max(me.guard,2);step.note='不动明王护体'}
  if(effect==='howl'&&landed&&draw(st)<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
  if(effect==='flash'&&landed&&draw(st)<0.2&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
