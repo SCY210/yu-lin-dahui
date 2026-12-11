@@ -5,7 +5,7 @@
   let asset,pending;
   async function prepare(K) {
     if(asset)return;
-    if(!pending)pending=(async()=>{await window.LingPetGLB.loaders(K);const loader=new K.THREE.GLTFLoader();asset=(await new Promise((ok,no)=>loader.load(base+'models/puni.glb?v=20261211puni2',ok,undefined,no))).scene;})().finally(()=>{pending=null});
+    if(!pending)pending=(async()=>{await window.LingPetGLB.loaders(K);const loader=new K.THREE.GLTFLoader();asset=(await new Promise((ok,no)=>loader.load(base+'models/puni.glb?v=20261211puni3',ok,undefined,no))).scene;})().finally(()=>{pending=null});
     await pending;
   }
   function build(K,stage) {
@@ -53,7 +53,7 @@
       const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(a,3));ownGeometries.add(geo);const lines=new T.LineSegments(geo,lineMat);lines.raycast=K.noRay;if(plane)lines.rotation.x=-Math.PI/2;return lines;
     }
     positions.forEach((xyz,i)=>{
-      const seal=sealSource.clone();seal.material=sealSource.material.clone();mats.add(seal.material);seal.visible=i<(baby?2:ascend?7:5);seal.position.set(...xyz);seal.scale.setScalar(baby?.6:.87);seal.rotation.y=xyz[0]*-.36;seal.userData.part='wing';
+      const seal=sealSource.clone();seal.material=sealSource.material.clone();mats.add(seal.material);seal.visible=(baby?[0,1]:ascend?[0,1,2,3,4,5,6]:[0,1,2,3,5]).includes(i);seal.userData.seal=sealIds[i];seal.position.set(...xyz);seal.scale.setScalar(baby?.6:.87);seal.rotation.y=xyz[0]*-.36;seal.userData.part='wing';
       const mark=glyph(.071,5+i%3);mark.position.set(0,-.065,.115);seal.add(mark);scene.add(seal);seals.push({mesh:seal,base:seal.position.clone(),material:seal.material});
     });
     const floor=glyph(1.13,7,true);floor.position.y=.045;K.fx(floor);scene.add(floor);
