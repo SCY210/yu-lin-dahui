@@ -6,7 +6,7 @@ import {activeCapture} from './pet-capture-rules';
 import {inDuel} from './pet-duel-store';
 import {battleSide,fightStage,hpRate,isWounded,petHp,setFight} from './pet-battle';
 import {battleRulesVersion,sortieShare,woundHealAt} from './pet-battle-rules';
-import {bossFighter,raidPrizes,raidQueue,raidRulesVersion,timelineOf,type RaidEvent,type RaidBoss,type RaidFighter} from './pet-raid-rules';
+import {bossFighter,raidPrizes,raidRewardOf,rewardCoins,rewardEgg,type RaidReward,raidQueue,raidRulesVersion,timelineOf,type RaidEvent,type RaidBoss,type RaidFighter} from './pet-raid-rules';
 import {petInfo,type PetKind} from './pet-catalog';
 import {isClubOwner} from './ownership';
 import {fail,type Account,type State} from './types';
@@ -40,6 +40,7 @@ export type PetRaid={id:string;by:string;at:number;endAt:number;price:number;sta
  damage:Record<string,{d:number;at:number;hits:number}>;
  feed:{at:number;playerId:string;stage:number;damage:number;pets:number;down?:boolean}[];
  /** 球友攻击加成：每只出战灵宠的伤害 ×这个，宗主实时调（2026-12-11），没有就是 1 */atk?:number;
+ /** 宗主改过的奖励（raidRewardOf） */reward?:RaidReward;
  /** goes still being fought */live:RaidLog[];
  /** each member's last finished go, to watch again */logs:Record<string,RaidLog>;wonAt?:number;stoppedAt?:number;prizes?:RaidPrize[]};
 
@@ -47,7 +48,11 @@ const id=z.string().min(1).max(80),requestId=z.string().uuid(),hp=z.number().int
 export const petRaidStartInput=z.object({endAt:z.number().int(),price:z.number().int().min(0).max(1000).optional(),guardianHp:hp.optional(),bossHp:hp.optional()}).strict();
 /** 防御倍数（2026-12-11 宗主可以实时调）：0.5–10 倍，按一位小数算。 */
 const guard=z.number().min(0.5).max(10).transform(x=>Math.round(x*10)/10);
-export const petRaidEditInput=z.object({endAt:z.number().int().optional(),price:z.number().int().min(0).max(1000).optional(),hp:hp.optional(),guardianGuard:guard.optional(),bossGuard:guard.optional(),atk:guard.optional()}).strict();
+const coin=z.number().int().min(0).max(10000);
+/** 奖励（2026-12-11 宗主可以改）：从第 1 名起最多 50 个名次的羽币，之后每人一样多；护法灵蛋第几名到第几名，都是 0 就不发。 */
+const rewardInput=z.object({coins:z.array(coin).min(1).max(50),rest:coin,eggs:z.tuple([z.number().int().min(0).max(200),z.number().int().min(0).max(200)])}).strict()
+ .refine(w=>w.eggs[0]===0&&w.eggs[1]===0||w.eggs[0]>=2&&w.eggs[0]<=w.eggs[1],{message:'护法灵蛋的名次要从第 2 名起、前小后大，不发就都填 0'});
+export const petRaidEditInput=z.object({endAt:z.number().int().optional(),price:z.number().int().min(0).max(1000).optional(),hp:hp.optional(),guardianGuard:guard.optional(),bossGuard:guard.optional(),atk:guard.optional(),reward:rewardInput.optional()}).strict();
 export const petRaidStopInput=z.object({}).strict();
 export const petRaidHitInput=z.object({petIds:z.array(id).min(1).max(raidTeamLimit),expectedPrice:z.number().int().min(0).max(1000),requestId}).strict();
 const schemas={petRaidStart:petRaidStartInput,petRaidEdit:petRaidEditInput,petRaidStop:petRaidStopInput,petRaidHit:petRaidHitInput};
@@ -165,6 +170,7 @@ export function petRaidEdit(s:State,a:Account,input:unknown,now:number){
  // 防御：只管还没被打倒的；已经开打的那一场照它开打时的防御打完，下一场起按新的
  for(const b of r.bosses)if(b.downAt===undefined){const g=b.role==='首领'?c.bossGuard:c.guardianGuard;if(g!==undefined)b.guard=g}
  if(c.atk!==undefined){if(c.atk===1)delete r.atk;else r.atk=c.atk}
+ if(c.reward)r.reward={coins:c.reward.coins,rest:c.reward.rest,eggs:[c.reward.eggs[0],c.reward.eggs[1]]};
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petRaidEdit',reason:'宗主调整首领战',changes:{raidId:r.id,...c}});
 }
 /** Called off: the goes on now stop where they are, no prizes. */
@@ -215,17 +221,17 @@ export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=
 export function raidRanking(r:PetRaid){
  return Object.entries(r.damage).filter(([,x])=>x.d>0).sort(([ia,x],[ib,y])=>y.d-x.d||x.at-y.at||(ia<ib?-1:1)).map(([playerId,x],i)=>({playerId,rank:i+1,damage:x.d,hits:x.hits}));
 }
-export const raidCoinsFor=(rank:number)=>raidPrizes.coins[rank-1]??raidPrizes.rest;
+export const raidCoinsFor=(rank:number,w:RaidReward=raidRewardOf({}))=>rewardCoins(w,rank);
 function settleRaid(s:State,r:PetRaid,now:number,actor:string,random:()=>number){
  if(r.prizes)return;
  const guardians=r.bosses.filter(b=>b.role==='护法').map(b=>b.kind),lead=r.bosses[r.bosses.length-1].kind;
- const [lo,hi]=raidPrizes.guardianEggRanks;
+ const w=raidRewardOf(r);
  r.prizes=raidRanking(r).flatMap(({playerId,rank,damage})=>{
   const p=s.players.find(x=>x.id===playerId);if(!p)return [];
-  const kind=rank===1?lead:rank>=lo&&rank<=hi&&guardians.length?guardians[Math.min(guardians.length-1,Math.floor(random()*guardians.length))]:undefined;
+  const egg0=rewardEgg(w,rank),kind=egg0==='lead'?lead:egg0==='guardian'&&guardians.length?guardians[Math.min(guardians.length-1,Math.floor(random()*guardians.length))]:undefined;
   let egg:RaidPrize['egg'];
   if(kind){const pet=newPet(kind,'raid',now);holding(p).items.push(pet);egg={kind,petId:pet.id}}
-  const coins=raidCoinsFor(rank);
+  const coins=raidCoinsFor(rank,w);
   if(coins)appendTreasureLedger(s,{playerId,delta:coins,kind:'prize',reason:`首领战第 ${rank} 名`,actor,at:now,requestId:`pet-raid:${r.id}:${playerId}`});
   return [{playerId,rank,damage,coins,...(egg?{egg}:{})}];
  });
@@ -241,7 +247,7 @@ export function petRaidView(s:State,a:Account,now:number){
  const names=new Map(s.players.map(x=>[x.id,x.name])),ranking=raidRanking(r),me=ranking.find(x=>x.playerId===a.playerId);
  const named=<T extends {playerId:string}>(x:T)=>({...x,name:names.get(x.playerId)??''});
  const go=(f:RaidLog)=>({...named(f),team:f.playerId===a.playerId?f.team:f.team.map(x=>({...x,name:''}))});
- return {canStart:ownerNow&&ready&&!raidOn(r,now),defaults:raidDefaults,raid:{id:r.id,asOf:now,on:raidOn(r,now),at:r.at,endAt:r.endAt,price:r.price,atk:r.atk??1,stage:r.stage,
+ return {canStart:ownerNow&&ready&&!raidOn(r,now),defaults:raidDefaults,raid:{id:r.id,asOf:now,on:raidOn(r,now),at:r.at,endAt:r.endAt,price:r.price,atk:r.atk??1,reward:raidRewardOf(r),stage:r.stage,
   bosses:r.bosses.map(b=>({kind:b.kind,name:b.name,role:b.role,level:b.level,max:b.max,hp:b.hp,guard:b.guard,aoe:b.aoe??null,aoeName:b.aoeName??null,down:b.downAt!==undefined,downAt:b.downAt??null,downByName:b.downBy?names.get(b.downBy)??'':null})),
   board:ranking.slice(0,10).map(named),me:me??null,players:ranking.length,hits:Object.values(r.damage).reduce((n,x)=>n+x.hits,0),
   feed:r.feed.slice(0,12).map(named),live:r.live.map(go),mine:r.live.find(x=>x.playerId===a.playerId)?.id??null,last:r.logs[a.playerId]??null,

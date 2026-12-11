@@ -251,3 +251,27 @@ test('宗主调球友攻击加成：下一场出手的灵宠都带上加成，�
  petRaidEdit(s,acct(s,0),{atk:1},now+4);assert.equal(r.atk,undefined);
  assert.ok(hit(s,2,now+5).team.every(x=>x.boost===undefined));
 });
+
+// 2026-12-11 宗主：首领战奖励也可以改；打倒白泽那一刻按改过的发，第 1 名的白泽灵蛋不变
+test('宗主改首领战奖励：只有宗主能改，名次和灵蛋范围要合理，打倒白泽时按改过的发',()=>{
+ const s=fixture();petRaidStart(s,acct(s,0),{endAt:end},now,cast);const r=s.settings.petRaid!;
+ assert.deepEqual(petRaidView(s,acct(s,1),now).raid!.reward,{coins:[...raidPrizes.coins],rest:raidPrizes.rest,eggs:[...raidPrizes.guardianEggRanks]});
+ const reward={coins:[500,300],rest:0,eggs:[2,2] as [number,number]};
+ assert.throws(()=>petRaidEdit(s,acct(s,1),{reward},now+1));
+ assert.throws(()=>petRaidEdit(s,acct(s,0),{reward:{...reward,eggs:[1,3]}},now+1),/第 2 名起/);
+ assert.throws(()=>petRaidEdit(s,acct(s,0),{reward:{...reward,eggs:[4,3]}},now+1));
+ assert.throws(()=>petRaidEdit(s,acct(s,0),{reward:{...reward,coins:[]}},now+1));
+ assert.throws(()=>petRaidEdit(s,acct(s,0),{reward:{...reward,coins:[Number.NaN]}},now+1));
+ petRaidEdit(s,acct(s,0),{reward},now+1);assert.deepEqual(r.reward,reward);
+ assert.deepEqual(petRaidView(s,acct(s,1),now+2).raid!.reward,reward);
+ assert.equal(raidCoinsFor(1,r.reward),500);assert.equal(raidCoinsFor(3,r.reward),0);
+ // three members hit 白泽 in turn; the third brings it down
+ r.stage=3;r.bosses.slice(0,3).forEach(b=>{b.hp=0;b.downAt=now});
+ let t=now+3;for(const i of [1,2]){r.bosses[3].hp=100000;const go=hit(s,i,t);t=go.end;advancePetRaid(s,t);heal(s,i)}
+ r.bosses[3].hp=1;const last=hit(s,3,t),first=timelineOf(last).events.find(e=>e.delta>0)!;advancePetRaid(s,first.t);
+ assert.ok(r.prizes&&r.prizes.length===3);
+ for(const x of r.prizes){
+  assert.equal(x.coins,[500,300,0][x.rank-1]);
+  if(x.rank===1)assert.equal(x.egg!.kind,'dragon');else if(x.rank===2)assert.ok(['tiger','turtle','qilin'].includes(x.egg!.kind));else assert.equal(x.egg,undefined);
+ }
+});

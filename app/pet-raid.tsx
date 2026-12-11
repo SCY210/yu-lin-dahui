@@ -5,12 +5,13 @@ import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
 import {petArts,petDefense,sortieShare,type ArtId} from '../lib/domain/pet-battle-rules';
-import {raidEnrage,rageOf,raidPrizes,raidProject,raidRulesVersion,raidStepMs,timelineOf,type RaidGo,type RaidStep} from '../lib/domain/pet-raid-rules';
+import {raidEnrage,rageOf,raidProject,raidRulesVersion,raidStepMs,timelineOf,type RaidGo,type RaidStep} from '../lib/domain/pet-raid-rules';
 import {madridDateTime} from '../lib/time-planning';
 import {epoch} from './form-fields';
 import {PetMark} from './pet-mark';
 import {AvatarImage} from './avatar';
 import {RaidStory} from './raid-story';
+import {coinsTyped,rewardAt,rewardOr,rewardRules} from './raid-reward';
 import './pet-raid.css';
 
 /** 首领战 (docs/PET_RAID.md) on the 斗法 tab: the boss on now and its 气血, picking the pets that go (all of them at
@@ -136,10 +137,6 @@ function Attack({data,battle,raid:r,open,busy}:{data:ClubData;battle:BattleView;
 }
 
 /** What a place would bring if 白泽 falls: the egg for the top six, coins for all. */
-function prizeOf(rank:number,lead:string){
- const coins=raidPrizes.coins[rank-1]??raidPrizes.rest,[lo,hi]=raidPrizes.guardianEggRanks;
- return {egg:rank===1?lead+'灵蛋':rank>=lo&&rank<=hi?'护法灵蛋':'',coins};
-}
 type BoardPlayer={id:string;name?:string;avatarId?:string};
 function Board({raid:r,players}:{raid:Raid;players:readonly BoardPlayer[]}){
  if(!r.board.length)return <p className="pet-note">还没有人出手，第一个打出伤害的就是榜首。</p>;
@@ -147,7 +144,7 @@ function Board({raid:r,players}:{raid:Raid;players:readonly BoardPlayer[]}){
  const me=r.me?.playerId,inTop=r.me&&r.me.rank<=r.board.length,tenth=r.board[r.board.length-1];
  const face=(id:string,name:string,size='')=><AvatarImage p={{...byId.get(id),name}} size={size}/>;
  // while it is on, what each place stands to win; afterwards 奖励 shows what was given
- const chip=(rank:number)=>{if(!r.on)return null;const p=prizeOf(rank,lead);return <span className="raid-prize">{p.egg&&<i>{p.egg}</i>}{p.coins} 羽币</span>};
+ const chip=(rank:number)=>{if(!r.on)return null;const p=rewardAt(r.reward,rank,lead);return <span className="raid-prize">{p.egg&&<i>{p.egg}</i>}{p.coins} 羽币</span>};
  const podium=r.board.slice(0,3),order=[podium[1],podium[0],podium[2]].filter(Boolean);
  return <div className="raid-rank">
   <div className="raid-rank-head"><b>伤害排行</b><small>{r.players} 人上榜 · 出手 {r.hits} 次</small></div>
@@ -173,7 +170,7 @@ function RaidRules({raid:r}:{raid:Raid}){
  const [open,setOpen]=useState(false);
  return <div className="pet-fold"><button type="button" className="pb-toggle" aria-expanded={open} onClick={()=>setOpen(x=>!x)}><b>首领战规则</b><small>出手、结算和奖励</small><span aria-hidden="true">{open?'收起':'展开'}</span></button>
   {open&&<div className="pet-fold-body"><p className="pet-note">三大护法依次出场，都打倒以后白泽现身，四位都是 Lv.100{guardText(r)}。首领一招打不倒气血还有一半以上的灵宠，不会被秒杀。首领的气血全宗门共享，按时间实时扣减，谁打掉的就算谁的伤害；有人打倒首领时，别人正在打的那一场也当场停下。每次出手 {r.price} 羽币，不限次数；可以只派一只，也可以全部一起上。灵宠用自己的气血，打完不会自动回满，倒下的会重伤。不限回合，从第 {raidEnrage.from} 回合起首领每回合攻击多 {Math.round(raidEnrage.per*100)}%（狂暴）。</p>
-   <p className="pet-note">只有打倒白泽才发奖，按整场累计伤害排名（同样多的，先打到的在前）：第 1 名白泽灵蛋 + 200 羽币；第 2–6 名随机一颗护法灵蛋，另有 150、120、100、80、70 羽币；第 7–10 名 60、50、40、30 羽币；第 11 名起每人 20 羽币。时间到了白泽没倒，就没有奖励。首领战得到的灵蛋可以孵化、喂养，不能卖。</p></div>}</div>;
+   <p className="pet-note">只有打倒白泽才发奖，按整场累计伤害排名（同样多的，先打到的在前）：{rewardRules(r.reward,r.bosses[r.bosses.length-1]?.name??'白泽')}。时间到了白泽没倒，就没有奖励。首领战得到的灵蛋可以孵化、喂养，不能卖。</p></div>}</div>;
 }
 
 function OwnerStart({open,busy,defaults}:{open:CardContext['open'];busy:boolean;defaults:RaidView['defaults']}){
@@ -196,6 +193,11 @@ function OwnerTools({raid:r,boss,hp,open,busy}:{raid:Raid;boss:Raid['bosses'][nu
    x=>({...(Number(x.price)!==r.price?{price:Number(x.price)}:{}),...(Number(x.hp)!==hp?{hp:Number(x.hp)}:{}),
     ...(guardiansLeft&&Number(x.guardianGuard)!==guardianGuard?{guardianGuard:Number(x.guardianGuard)}:{}),...(Number(x.bossGuard)!==bossGuard?{bossGuard:Number(x.bossGuard)}:{}),...(Number(x.atk)!==r.atk?{atk:Number(x.atk)}:{})}),
    '改了马上生效。气血不改就照现在实时的算。防御和攻击倍数从下一场出手起生效，正在打的那一场照开打时的打完。')}>宗主：调整首领战</button>
+  <button type="button" className="secondary" disabled={busy} onClick={()=>open('修改奖励','petRaidEdit',{coins:rewardOr(r.reward).coins.join(', '),rest:rewardOr(r.reward).rest,eggFrom:rewardOr(r.reward).eggs[0],eggTo:rewardOr(r.reward).eggs[1]},
+   [{key:'coins',label:'从第 1 名起每名的羽币（用逗号隔开，最多 50 个）'},{key:'rest',label:'再往后每人的羽币',type:'number'},
+    {key:'eggFrom',label:'护法灵蛋：从第几名（不发就填 0）',type:'number'},{key:'eggTo',label:'护法灵蛋：到第几名（不发就填 0）',type:'number'}],
+   x=>({reward:{coins:coinsTyped(String(x.coins??'')),rest:Number(x.rest),eggs:[Number(x.eggFrom),Number(x.eggTo)]}}),
+   `第 1 名固定得${r.bosses[r.bosses.length-1]?.name??'白泽'}灵蛋。改了马上生效，打倒${r.bosses[r.bosses.length-1]?.name??'白泽'}的那一刻按这里发。`)}>宗主：修改奖励</button>
   <button type="button" className="ghost" disabled={busy} onClick={()=>open('结束首领战','petRaidStop',{},[],()=>({}),'现在就结束，不发奖。已经花掉的羽币不退。')}>宗主：结束（不发奖）</button>
  </div>;
 }

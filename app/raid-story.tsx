@@ -1,6 +1,7 @@
 'use client';
 import type {ClubData} from '../lib/contracts/club';
 import {PetMark} from './pet-mark';
+import {rewardShort} from './raid-reward';
 import './raid-intro.css';
 
 /** 白泽降临 (docs/PET_RAID.md): the 首领战 told to everyone, as a story and in three steps: the card at the top of the
@@ -16,7 +17,7 @@ export function RaidStory({raid:r,compact}:{raid:RaidStoryRaid;compact?:boolean}
   <ol className="raid-story-steps">
    <li><b>出战</b>灵宠园「斗法」里选好灵宠，可以全部一起上。每次出手 {r.price} 羽币，不限次数。</li>
    <li><b>共斗</b>首领的气血全宗门共享，实时扣减。谁打掉的就算谁的伤害，护法和{lead?.name??'白泽'}的伤害合在一起排名。</li>
-   <li><b>论功</b>打倒{lead?.name??'白泽'}的那一刻结算：伤害第 1 名得{lead?.name??'白泽'}灵蛋 + 200 羽币；第 2–6 名各得一颗护法灵蛋；前 10 名羽币递减，人人有份。</li>
+   <li><b>论功</b>打倒{lead?.name??'白泽'}的那一刻结算：{rewardShort(r.reward,lead?.name??'白泽')}</li>
   </ol>
   <p className="raid-story-note">截止 {when(r.endAt)}，到时没打倒{lead?.name??'白泽'}就不发奖。灵宠打完会掉气血、可能重伤，恢复了再上。</p>
  </div>;
