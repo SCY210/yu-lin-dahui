@@ -4,9 +4,31 @@
  const LP=window.LingPets=window.LingPets||{},base=typeof document!=='undefined'&&document.currentScript?new URL('../',document.currentScript.src).href:'/lingchong/';
  const sealIds=['seal_void','seal_element','seal_energy','seal_life','seal_cycle','seal_eternal','seal_purity'];
  let asset,pending;
+ const sheenCache=new WeakMap();
+ // 模型自带的柔光反射环境，保持灵宠园、桌面、斗法与首领战里的银白高光一致。
+ function sheenOf(T){
+  if(sheenCache.has(T))return sheenCache.get(T);
+  const N=64,faces=[],V=(x,y,z)=>new T.Vector3(x,y,z),lights=[
+   {dir:V(-.72,.35,1).normalize(),u:.23,v:1.10,power:1.55,color:[1,.985,.94]},
+   {dir:V(.85,.45,.75).normalize(),u:.27,v:.85,power:1.10,color:[.90,.95,1]},
+   {dir:V(0,1,.20).normalize(),u:.70,v:.36,power:.85,color:[1,.98,.90]},
+  ];
+  for(const light of lights){light.right=V(0,1,0).cross(light.dir).normalize();light.up=light.dir.clone().cross(light.right).normalize()}
+  for(let face=0;face<6;face++){
+   const data=new Uint8Array(N*N*4);
+   for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const u=(x+.5)/N*2-1,v=(y+.5)/N*2-1,d=(face===0?V(1,-v,-u):face===1?V(-1,-v,u):face===2?V(u,1,v):face===3?V(u,-1,-v):face===4?V(u,-v,1):V(-u,-v,-1)).normalize();
+    const c=[.30,.30,.275];
+    for(const light of lights){const f=d.dot(light.dir);if(f<=0)continue;const a=d.dot(light.right)/f/light.u,b=d.dot(light.up)/f/light.v,w=Math.exp(-(a*a*a*a+b*b*b*b)*1.25)*light.power;for(let k=0;k<3;k++)c[k]+=w*light.color[k]}
+    const at=(y*N+x)*4;for(let k=0;k<3;k++)data[at+k]=Math.round(Math.min(1,c[k])*255);data[at+3]=255;
+   }
+   faces.push(new T.DataTexture(data,N,N,T.RGBAFormat));
+  }
+  const env=new T.CubeTexture(faces);env.format=T.RGBAFormat;env.encoding=T.LinearEncoding;env.minFilter=T.LinearMipmapLinearFilter;env.magFilter=T.LinearFilter;env.generateMipmaps=true;env.needsUpdate=true;sheenCache.set(T,env);return env;
+ }
  async function prepare(K){
   if(asset)return;
-  if(!pending)pending=(async()=>{await window.LingPetGLB.loaders(K);asset=(await new Promise((ok,no)=>new K.THREE.GLTFLoader().load(base+'models/puni.glb?v=20261211puni5',ok,undefined,no))).scene;})().finally(()=>{pending=null});
+  if(!pending)pending=(async()=>{await window.LingPetGLB.loaders(K);asset=(await new Promise((ok,no)=>new K.THREE.GLTFLoader().load(base+'models/puni.glb?v=20261211puni6',ok,undefined,no))).scene;})().finally(()=>{pending=null});
   await pending;
  }
  function build(K,stage){
@@ -18,8 +40,13 @@
    if(n.isBone)bones.set(n.name,n);
    if(!n.isMesh)return;
    n.material=n.material.clone();mats.add(n.material);n.frustumCulled=false;n.material.skinning=!!n.isSkinnedMesh;n.material.vertexColors=true;
-   n.material.emissive=new T.Color(0x9b742d);n.material.emissiveIntensity=ascend?.035:.02;
-   n.material.metalness=ascend?.36:baby?.20:.28;n.material.roughness=baby?.64:ascend?.48:.56;
+   n.material.emissive=new T.Color(0xdcd5ba);n.material.emissiveIntensity=ascend?.014:.008;
+   n.material.envMap=sheenOf(T);n.material.envMapIntensity=ascend?1.25:1.10;
+   n.material.metalness=ascend?.62:baby?.48:.55;n.material.roughness=baby?.38:ascend?.30:.34;
+   n.material.onBeforeCompile=shader=>{
+    shader.uniforms.puniEdgeGain={value:ascend?.25:baby?.12:.18};shader.uniforms.puniBodyGlow={value:ascend?.26:baby?.18:.22};
+    shader.fragmentShader='uniform float puniEdgeGain;\n uniform float puniBodyGlow;\n'+shader.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );','float puniCarving = smoothstep(.55, .82, diffuseColor.r);\n outgoingLight += diffuseColor.rgb * puniBodyGlow + vec3(1.0, .965, .84) * (pow(clamp(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 3.2) * puniEdgeGain + puniCarving * .12);\n gl_FragColor = vec4( outgoingLight, diffuseColor.a );');
+   };
    n.userData.part=n.name==='Body'?'belly':'tail';
    if(n.name.startsWith('Pendant')){
     const index=Number(n.name.slice(7));n.userData.seal=sealIds[index];n.userData.growthPendant=index;seals[index]=n;
@@ -34,12 +61,12 @@
    const eye=point(bones.get('Head'),s*.038,.075,.165);eye.rotation.z=-s*.32;eye.userData.part='head';eyes.push(eye);
   }
   const mouth=point(bones.get('Head'),0,-.015,.17),top=point(bones.get('Crown'),0,.58,.04),hand=point(bones.get('LRibbon1'),-.51,.08,.07);
-  const lineMat=new T.LineBasicMaterial({color:0xe9ce8d,transparent:true,opacity:ascend?.56:.35});mats.add(lineMat);
+  const lineMat=new T.LineBasicMaterial({color:0xddd1a9,transparent:true,opacity:ascend?.56:.35});mats.add(lineMat);
   function ring(radius,y){const pts=[];for(let i=0;i<=96;i++){const a=i/96*Math.PI*2;pts.push(new T.Vector3(Math.cos(a)*radius,y,Math.sin(a)*radius))}const geo=new T.BufferGeometry().setFromPoints(pts);geometries.add(geo);const line=new T.Line(geo,lineMat);K.fx(line);scene.add(line);return line}
   const floor=ring(ascend?1.08:.96,-.025);if(!baby)ring(ascend?.99:.88,-.025);
   const motes=new Float32Array(48*3);for(let i=0;i<48;i++){const a=i*2.39996,r=.35+(i%11)*.065;motes[i*3]=Math.cos(a)*r;motes[i*3+1]=.3+(i%17)*.13;motes[i*3+2]=Math.sin(a)*r}
   const dustGeo=new T.BufferGeometry();dustGeo.setAttribute('position',new T.BufferAttribute(motes,3));geometries.add(dustGeo);
-  const dustMat=new T.PointsMaterial({color:0xffe6aa,size:.01,transparent:true,opacity:.45,depthWrite:false});mats.add(dustMat);const dust=new T.Points(dustGeo,dustMat);K.fx(dust);scene.add(dust);
+  const dustMat=new T.PointsMaterial({color:0xf1e8c9,size:.01,transparent:true,opacity:.45,depthWrite:false});mats.add(dustMat);const dust=new T.Points(dustGeo,dustMat);K.fx(dust);scene.add(dust);
   const rest=new Map([...bones].map(([name,b])=>[name,b.quaternion.clone()]));
   const rotation=new T.Quaternion(),euler=new T.Euler();
   const rotate=(name,x,y,z)=>{const b=bones.get(name);b.quaternion.copy(rest.get(name)).multiply(rotation.setFromEuler(euler.set(x,y,z)))};
@@ -55,7 +82,7 @@
    const lit=sealIds.indexOf(state.skill);
    for(let i=0;i<7;i++){
     rotate('Seal'+i,(Math.sin(now*1.1+i)-Math.sin(i))*.006+tail.rotation.x*.07,tail.rotation.y*.07,(Math.sin(now*.9+i)-Math.sin(i))*.006+tail.rotation.z*.06+(eating?.010:0));
-    seals[i].material.emissiveIntensity=state.act&&i===lit?1.10:ascend?.035:.02;
+    seals[i].material.emissiveIntensity=state.act&&i===lit?1.10:ascend?.014:.008;
    }
    floor.rotation.y=now*.07;dust.rotation.y=now*.035;mouth.scale.y=1+jaw.rotation.x;
   }

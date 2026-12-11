@@ -25,10 +25,10 @@ edges=mesh.edges_unique;a,b=edges.T
 adj=sparse.coo_matrix((np.ones(len(a)*2),(np.r_[a,b],np.r_[b,a])),shape=(len(vertices),len(vertices))).tocsr()
 avg=adj@vertices/np.asarray(adj.sum(axis=1));curvature=-np.einsum('ij,ij->i',avg-vertices,normals)
 q=max(np.quantile(np.abs(curvature),.95),1e-8);ridge=np.clip(curvature/q,-1,1)
-base=np.where((vertices[:,1]>1.63)[:,None],np.array([.76,.57,.26]),np.array([.42,.34,.19]))
-light=np.clip(ridge,0,1)[:,None]*.72
-colors=base*(1-light)+np.array([.95,.85,.58])*light
-colors*=1-np.clip(-ridge,0,1)[:,None]*.23
+base=np.where((vertices[:,1]>1.63)[:,None],np.array([.63,.54,.36]),np.array([.30,.275,.225]))
+light=np.clip((ridge-.08)/.65,0,1)[:,None]*.92
+colors=base*(1-light)+np.array([.95,.90,.76])*light
+colors*=1-np.clip(-ridge,0,1)[:,None]*.36
 colors=np.column_stack([np.rint(np.clip(colors,0,1)*255).astype('uint8'),np.full(len(vertices),255,dtype='uint8')])
 # 七片原装垂饰按方位分区；一个原三角面只进入一个分件，最终形态逐面保留。
 angles=np.linspace(np.pi/2,np.pi/2+2*np.pi,8)[:-1]
