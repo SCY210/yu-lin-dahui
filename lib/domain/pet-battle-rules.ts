@@ -4,10 +4,10 @@ import {petInfo,petMaxLevel,type PetKind,type PetStage} from './pet-catalog';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=13;
+export const battleRulesVersion=14;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
- * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）。 */
+ * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角。 */
 export const replayableFrom=2;
 export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
@@ -70,11 +70,14 @@ export const elementOf=(kind:PetKind)=>(petInfo(kind)?.element??'土') as Elemen
 /** 双系 (v11, 2026-12-11 宗主: 六角是水雷系): the elements a kind fights with under rules `v`; before v11 only the first. */
 export const dualSince=11;
 export const elementsOf=(kind:PetKind,v:number=battleRulesVersion):Element[]=>{const all=[...elementOf(kind)] as Element[];return v>=dualSince?all:all.slice(0,1)};
+/** 同系不克 (v14, 2026-12-11 宗主: 雷系克制水雷系是 bug): an element never counters a defender that has that element too, so
+ * 雷 no longer beats the 水雷 樱冠六角 through its 水 side. Being countered still counts as before. */
+export const sameElementSince=14;
 /** 克制 in steps: +1 for each of the defender's elements the attacker's element beats, −1 for each that beats it. A 双系
  * attacker strikes with whichever of its elements does best. One element against one gives −1, 0 or +1 as before. */
 export function elementSteps(a:PetKind,b:PetKind,v:number=battleRulesVersion){
  const ys=elementsOf(b,v);
- return Math.max(...elementsOf(a,v).map(x=>ys.reduce((n,y)=>n+(beats[x]===y?1:beats[y]===x?-1:0),0)));
+ return Math.max(...elementsOf(a,v).map(x=>{const n=ys.reduce((n,y)=>n+(beats[x]===y?1:beats[y]===x?-1:0),0);return v>=sameElementSince&&ys.includes(x)?Math.min(n,0):n}));
 }
 export const edgeFactor=(steps:number,edge:{strong:number;weak:number})=>steps>0?edge.strong**steps:steps<0?edge.weak**-steps:1;
 export function elementFactor(a:PetKind,b:PetKind,v:number=battleRulesVersion){return edgeFactor(elementSteps(a,b,v),elementEdge)}

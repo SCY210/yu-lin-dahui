@@ -102,13 +102,20 @@ test('技能更丰富 (v10): every kind has a move that heals, guards or dodges;
  applyDuelMove(st,1,{type:'skill',skill:'breeze'});assert.equal(st.steps.at(-1)!.note,'清风护体');
 });
 
+test('同系不克 (v14): 雷 no longer counters the 水雷 樱冠六角; v13 battles as before',()=>{
+ for(const k of ['dragon','tiger','pikachu'] as PetKind[]){assert.equal(elementOf(k),'雷');assert.equal(elementSteps(k,'axolotl'),0,k);assert.equal(elementFactor(k,'axolotl'),1);assert.equal(elementSteps(k,'axolotl',13),1,'v13: '+k);}
+ assert.equal(elementSteps('axolotl','dragon'),0,'both ways even');
+ assert.equal(elementSteps('qilin','axolotl'),1,'土 still beats its 雷 side');assert.equal(elementSteps('water','axolotl'),-1,'its 雷 side still beats 水');
+ assert.equal(elementSteps('dragon','water'),1,'雷 still beats a pure 水');assert.equal(elementSteps('dragon','dragon'),0);
+});
+
 test('樱冠六角水雷双系 (v11): 克制 with either element, both elements weigh on the defence, 秘术 of both; older battles as before',()=>{
  assert.equal(elementOf('axolotl'),'水雷');assert.deepEqual(elementsOf('axolotl'),['水','雷']);assert.deepEqual(elementsOf('axolotl',10),['水']);
  // attacking: 水 beats 火, 雷 beats 水; against 雷 it strikes with 雷 (no 克制) rather than 水 (被克)
  assert.equal(elementSteps('axolotl','fire'),1);assert.equal(elementSteps('axolotl','water'),1);assert.equal(elementSteps('axolotl','dragon'),0);
  assert.equal(elementSteps('axolotl','dragon',10),-1,'v10: only 水, which 雷 beats');
  // defending: 雷 beats its 水, 土 beats its 雷; 火 and 水 are each held off by one of them
- assert.equal(elementSteps('dragon','axolotl'),1);assert.equal(elementSteps('qilin','axolotl'),1);assert.equal(elementSteps('fire','axolotl'),-1);assert.equal(elementSteps('water','axolotl'),-1);assert.equal(elementSteps('qing','axolotl'),0);
+ assert.equal(elementSteps('dragon','axolotl',13),1);assert.equal(elementSteps('qilin','axolotl'),1);assert.equal(elementSteps('fire','axolotl'),-1);assert.equal(elementSteps('water','axolotl'),-1);assert.equal(elementSteps('qing','axolotl'),0);
  assert.equal(elementSteps('qilin','axolotl',10),0,'v10: 土 against 水, nothing');
  assert.equal(elementFactor('axolotl','fire'),1.1);assert.equal(elementFactor('fire','axolotl'),0.91);assert.equal(elementFactor('fire','water'),0.91);
  assert.deepEqual(artsFor('axolotl'),['xuanbing','shenlei','pojun'],'水 and 雷 秘术 both');
