@@ -1,7 +1,7 @@
 /* 金霆灵龙 — rare thunder-and-gold Chinese dragon, serpentine. 幼崽: a chubby dragonling curled into a crescent, head up,
    little round-tipped antlers, a jagged red crest and sparking whisker curls; 成年 (redesigned 2026-12-11 to look fierce, not
-   like a worm): scowling brow ridges, a longer snout with two fangs, big swept-back antlers, flame mane, long streaming whiskers,
-   a smaller head (0.8x) on a diamond-scaled body that rises and dives through 祥云 in humps, a tall jagged crest, hooked talons and elbow flames;
+   like a worm): scowling brow ridges, a long muzzle with nostril slits and a half-open mouth (red throat, fangs top and bottom, flame beard), big swept-back antlers, flame mane, long streaming whiskers,
+   a smaller head (0.8x) on a body with overlapping fish scales over the back, that rises and dives through 祥云 in humps, a tall jagged crest, hooked talons and elbow flames;
    化形: higher humps and the tail raised, violet-lit antlers and brows, fire mane/crest/tail tip, a pearl in its claws, lightning arcs.
    See pets/CONTRACT.md. */
 (function () {
@@ -159,21 +159,48 @@
     const onSkull = (x, y, z) => onEll(K, SC, SR, x, y, z);
     const skull = part(vgrad(new THREE.SphereGeometry(0.4, 36, 26), shade(bc, 0.93), mix(bc, 0xffffff, 0.3), -0.35, 0.4), 0xffffff, { part: 'head', mat: { vertexColors: true } });
     skull.scale.set(1.08, 0.94, 0.96); skull.position.copy(SC); head.add(skull);
-    /* small rounded muzzle with two nostril dots and a tiny smile */
     const sd = baby ? 0.2 : 0.36;
-    const snout = part(vgrad(new THREE.SphereGeometry(0.2, 18, 12), C.cream, mix(bc, C.cream, 0.45), -0.14, 0.12), 0xffffff, { part: 'head', mat: { vertexColors: true } });
-    snout.scale.set(baby ? 1.15 : 1.0, baby ? 0.72 : 0.62, sd / 0.2); snout.position.set(0, baby ? -0.02 : -0.01, 0.3); head.add(snout);
-    for (const s of [-1, 1]) {
-      const nd = new THREE.Mesh(new THREE.SphereGeometry(0.019, 6, 4), basic(0x7a4a1c)); nd.scale.set(1.3, 0.8, 0.5); nd.position.set(0.065 * s, 0.05, 0.3 + sd * 0.82); nd.rotation.y = 0.3 * s; head.add(nd);
+    let jaw;
+    if (baby) {   /* small rounded muzzle with two nostril dots and a tiny smile */
+      const snout = part(vgrad(new THREE.SphereGeometry(0.2, 18, 12), C.cream, mix(bc, C.cream, 0.45), -0.14, 0.12), 0xffffff, { part: 'head', mat: { vertexColors: true } });
+      snout.scale.set(1.15, 0.72, sd / 0.2); snout.position.set(0, -0.02, 0.3); head.add(snout);
+      for (const s of [-1, 1]) {
+        const nd = new THREE.Mesh(new THREE.SphereGeometry(0.019, 6, 4), basic(0x7a4a1c)); nd.scale.set(1.3, 0.8, 0.5); nd.position.set(0.065 * s, 0.05, 0.3 + sd * 0.82); nd.rotation.y = 0.3 * s; head.add(nd);
+      }
+      const smile = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 4, 10, Math.PI), basic(INK)); smile.rotation.z = Math.PI; smile.position.set(0, -0.06, 0.3 + sd * 0.93); head.add(smile);
+      const inner = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 6), basic(0x6e2232)); inner.scale.set(1.3, 0.45, 1.1); inner.position.set(0, -0.12, 0.3 + sd * 0.3); head.add(inner);
+      jaw = new THREE.Group(); jaw.position.set(0, -0.1, 0.14); head.add(jaw);
+      const chin = part(new THREE.SphereGeometry(0.15, 14, 10), C.cream, { part: 'head' }); chin.scale.set(1.1, 0.45, 0.6 + sd * 3); chin.position.set(0, -0.06, 0.18 + (sd - 0.2) * 0.5); jaw.add(chin);
+    } else {
+      /* a long dragon muzzle, gold on top and cream underneath, flat-topped and narrowing to the nose, with curled nostrils;
+         the mouth hangs a little open on a dark red throat, with fangs top and bottom and a flame beard under the chin */
+      const muzzleGeo = (r, sx, sy, sz, taper, flat) => {
+        const geo = new THREE.SphereGeometry(r, 24, 16), p = geo.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          const z = p.getZ(i) / r, k = 1 - taper * Math.max(0, z);
+          p.setXYZ(i, p.getX(i) * sx * k, p.getY(i) * sy * (p.getY(i) > 0 ? flat : 1) * (0.85 + 0.15 * k), p.getZ(i) * sz);
+        }
+        geo.computeVertexNormals(); return geo;
+      };
+      const upper = part(vgrad(muzzleGeo(0.2, 0.95, 0.55, 1.85, 0.3, 0.8), C.cream, bc, -0.08, 0.06), 0xffffff, { part: 'head', mat: { vertexColors: true } });
+      upper.position.set(0, 0.0, 0.3); upper.rotation.x = -0.06; head.add(upper);
+      const nTip = 0.3 + 0.2 * 1.85 * 0.92;
+      for (const s of [-1, 1]) {   /* slanted nostril slits under a small flared ridge */
+        const hole = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 6), basic(0x5a2a14)); hole.scale.set(1.5, 0.5, 0.6); hole.rotation.set(-0.5, 0.35 * s, -0.55 * s); hole.position.set(0.05 * s, 0.062, nTip - 0.025); head.add(hole);
+        const ridge = part(new THREE.SphereGeometry(0.03, 10, 8), shade(bc, 0.92), { part: 'head', ow: 1.12 }); ridge.scale.set(1.3, 0.55, 0.9); ridge.rotation.z = -0.5 * s; ridge.position.set(0.072 * s, 0.078, nTip - 0.05); head.add(ridge);
+      }
+      /* the throat seen through the open mouth */
+      const throat = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8), basic(0x7a1f2b)); throat.scale.set(0.8, 0.32, 1.55); throat.position.set(0, -0.1, 0.36); head.add(throat);
+      const fang = (parent, x, y, z, L, up) => { const f = part(new THREE.ConeGeometry(L * 0.3, L, 6), C.claw, { part: 'head', ow: 1.2 }); if (!up) f.rotation.x = Math.PI; f.position.set(x, y + (up ? L / 2 : -L / 2), z); parent.add(f); };
+      for (const s of [-1, 1]) { fang(head, 0.085 * s, -0.075, 0.55, 0.085, false); fang(head, 0.11 * s, -0.07, 0.42, 0.055, false); }
+      jaw = new THREE.Group(); jaw.position.set(0, -0.1, 0.14); head.add(jaw);
+      const open = new THREE.Group(); open.rotation.x = 0.17; jaw.add(open);
+      const lower = part(vgrad(muzzleGeo(0.16, 0.85, 0.42, 1.75, 0.3, 1), C.cream, mix(C.cream, bc, 0.6), -0.05, 0.05), 0xffffff, { part: 'head', mat: { vertexColors: true } });
+      lower.position.set(0, -0.05, 0.25); open.add(lower);
+      for (const s of [-1, 1]) fang(open, 0.065 * s, -0.01, 0.44, 0.05, true);
+      const beard = flame(K, 0.2, 0.06, 'head', { cols: [C.crimson, C.crimson, C.ember], gi: asc ? 0.3 : 0.05, bend: 0.35 });
+      aimPivot(K, beard, V(0, -0.1, 0.2), V(0, -1, -0.55), 0.2, 0.15); open.add(beard); if (asc) fx.flames.push(beard);
     }
-    if (baby) { const smile = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 4, 10, Math.PI), basic(INK)); smile.rotation.z = Math.PI; smile.position.set(0, -0.06, 0.3 + sd * 0.93); head.add(smile); }
-    else {   /* a hard mouth line and two ivory fangs over the lower lip */
-      const lip = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.007, 4, 14, Math.PI * 0.7), basic(INK)); lip.rotation.set(Math.PI / 2 + 0.25, 0, Math.PI * 0.15 + Math.PI); lip.position.set(0, -0.07, 0.3 + sd * 0.55); head.add(lip);
-      for (const s of [-1, 1]) { const f = part(new THREE.ConeGeometry(0.022, 0.07, 6), C.claw, { part: 'head', ow: 1.2 }); f.rotation.x = Math.PI; f.position.set(0.075 * s, -0.1, 0.3 + sd * 0.78); head.add(f); }
-    }
-    const inner = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 6), basic(0x6e2232)); inner.scale.set(1.3, 0.45, 1.1); inner.position.set(0, -0.12, 0.3 + sd * 0.3); head.add(inner);
-    const jaw = new THREE.Group(); jaw.position.set(0, -0.1, 0.14); head.add(jaw);
-    const chin = part(new THREE.SphereGeometry(0.15, 14, 10), C.cream, { part: 'head' }); chin.scale.set(1.1, 0.45, 0.6 + sd * 3); chin.position.set(0, -0.06, 0.18 + (sd - 0.2) * 0.5); jaw.add(chin);
     const eyes = eyesOn(K, head, [0.2, baby ? 0.19 : 0.18, 0.335], baby ? 1.6 : 1.3, baby ? { lid: 1.05, lift: 0.18, col: shade(bc, 0.97) } : { lid: 1.12, lift: 0, col: shade(bc, 0.95) });
     const blush = baby ? blushOn(K, head, [0.3, 0.0, 0.27], 0.075) : [];
     if (!baby) {   /* heavy brow ridges, low over the snout and sweeping up and back: a scowl */
@@ -293,6 +320,45 @@
     return g;
   }
 
+  /* one tile of overlapping fish scales, two rows tall, drawn tail-side first so each row tucks under the one nearer the
+     head; grey on white, so the material colour tints it. Shared by every dragon on the page. */
+  let scaleTex = null;
+  function scaleTexture(THREE) {
+    if (scaleTex) return scaleTex;
+    const S = 128, cv = document.createElement('canvas'); cv.width = S; cv.height = S;
+    const g = cv.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, S, S);
+    const r = S * 0.56;
+    for (let k = 4; k >= -2; k--) for (let m = -1; m <= 2; m++) {
+      const cx = m * S + (k % 2 ? S / 2 : 0), cy = k * S / 2 - S * 0.2;
+      const gr = g.createRadialGradient(cx, cy - r * 0.35, r * 0.1, cx, cy, r);
+      gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.62, '#f4f1ea'); gr.addColorStop(1, '#b9ab90');
+      g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#7a5a2a'; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, r - 2, 0.12, Math.PI - 0.12); g.stroke();
+    }
+    scaleTex = new THREE.CanvasTexture(cv); scaleTex.wrapS = scaleTex.wrapT = THREE.RepeatWrapping;
+    return scaleTex;
+  }
+  /* a thin shell over the back sector of a tube: scales `cell` wide, laid along the body with their round edges toward the tail */
+  function scaleSkin(K, curve, Rfn, backFn, color, cell, seg, partName, mat) {
+    const { THREE } = K, rad = 18, A = 1.95, L = curve.getLength(), pos = [], uv = [], idx = [];
+    const c = new THREE.Vector3(), tan = new THREE.Vector3(), side = new THREE.Vector3();
+    for (let i = 0; i <= seg; i++) {
+      const t = i / seg; curve.getPointAt(t, c); curve.getTangentAt(t, tan);
+      const back = backFn(t); back.addScaledVector(tan, -back.dot(tan)).normalize(); side.crossVectors(tan, back).normalize();
+      const r = Rfn(t);
+      for (let j = 0; j <= rad; j++) {
+        const a = -A + 2 * A * j / rad, ca = Math.cos(a) * (r + 0.004), sa = Math.sin(a) * (r + 0.004);
+        pos.push(c.x + back.x * ca + side.x * sa, c.y + back.y * ca + side.y * sa, c.z + back.z * ca + side.z * sa);
+        uv.push(a * r / cell, -t * L / (cell * 0.5));
+      }
+    }
+    for (let i = 0; i < seg; i++) for (let j = 0; j < rad; j++) { const a = i * (rad + 1) + j, b2 = a + 1, c2 = a + rad + 1, d = c2 + 1; idx.push(a, b2, c2, b2, d, c2); }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, K.toon(color, Object.assign({ map: scaleTexture(THREE) }, mat || {})));
+    m.userData.part = partName; return m;
+  }
+
   /* the serpent body: one strongly tapering line (thick behind the head, thin at the tail) split into body + tail,
      a thin cream belly stripe underneath, a continuous crimson fin crest along the spine and a flame tuft on the tail tip */
   function serpentOn(K, body, o) {
@@ -301,13 +367,9 @@
     const Lb = new THREE.CatmullRomCurve3(bodyPts).getLength(), Lt = new THREE.CatmullRomCurve3(tailPts).getLength(), f = Lb / (Lb + Lt);
     const gC = new THREE.Color(o.bc), pC = new THREE.Color(C.plate), pD = new THREE.Color(C.plate).lerp(new THREE.Color(C.goldLt), 0.6), dC = new THREE.Color(o.bc).lerp(new THREE.Color(C.goldDk), 0.45), bd = new THREE.Vector3();
     /* gold scales with a darker spine line, and a cream belly made of alternating plates (one ring each) */
-    /* the back is a lattice of diamond scales (every other vertex darker, staggered ring to ring) */
-    const sC = new THREE.Color(o.bc).lerp(new THREE.Color(C.goldDk), 0.55);
     const colorFor = map => (t, n, c, i, out, j) => {
       const w = smooth(0.05, 0.2, map(t)); bd.set(0, -0.25 - 0.75 * w, 1 - w).normalize(); const k = n.dot(bd);
-      out.copy(gC);
-      if (o.scales && (i + j) % 2) out.lerp(sC, o.scales);
-      out.lerp(dC, smooth(-0.55, -0.95, k)).lerp(i % 2 ? pD : pC, smooth(0.5, 0.8, k));
+      out.copy(gC).lerp(dC, smooth(-0.55, -0.95, k)).lerp(i % 2 ? pD : pC, smooth(0.5, 0.8, k));
     };
     const bm = tube(K, bodyPts, 1, t => o.R(t * f), 0xffffff, 'belly', { seg: o.seg || 36, rad: o.rad || 12, ow: 0.02, colorFn: colorFor(t => t * f), mat: o.mat });
     body.add(bm);
@@ -316,6 +378,11 @@
     const tm = tube(K, tailPts.map(p => p.clone().sub(root)), 1, t => o.R(f + t * (1 - f)), 0xffffff, 'tail', { seg: o.seg || 36, rad: 10, ow: 0.018, colorFn: colorFor(t => f + t * (1 - f)), mat: o.mat });
     tail.add(tm);
     const joint = part(new THREE.SphereGeometry(o.R(f), 10, 8), o.bc, { part: 'tail', outline: false }); tail.add(joint);
+    if (o.scales) {   /* overlapping scales over the back half; the cream belly plates stay as painted */
+      const backAt = map => t => { const w = smooth(0.05, 0.2, map(t)); return V(0, 0.25 + 0.75 * w, w - 1).normalize(); };
+      bm.add(scaleSkin(K, bm.userData.curve, t => o.R(t * f), backAt(t => t * f), o.bc, o.scales, o.seg || 36, 'belly', o.mat));
+      tm.add(scaleSkin(K, tm.userData.curve, t => o.R(f + t * (1 - f)), backAt(t => f + t * (1 - f)), o.bc, o.scales, o.seg || 36, 'tail', o.mat));
+    }
     /* crest: closely spaced fins that lean toward the tail, sized with the body */
     const dorsal = tan => V(0, 1, -1.3 * Math.abs(tan.y));
     const fins = (curve, len, map, partName, parent) => {
@@ -378,7 +445,7 @@
     const H = headOn(K, body, 'baby', [0, 0.66, 0.12], 0.98);
     const S = serpentOn(K, body, {
       pts: [V(0, 0.62, 0.08), V(0.06, 0.36, 0.12), V(0.36, 0.24, 0.08), V(0.58, 0.23, -0.2), V(0.42, 0.21, -0.5), V(0, 0.2, -0.6), V(-0.42, 0.2, -0.46), V(-0.6, 0.2, -0.14), V(-0.5, 0.26, 0.14)],
-      split: 4, R: u => 0.055 + 0.2 * (1 - u), bc: soft(C.gold), seg: 40, rad: 14, scales: 0.3, finGap: 0.12, fin: 0.21, finAlt: 0.6, finCols: [C.crimson, C.goldLt],
+      split: 4, R: u => 0.055 + 0.2 * (1 - u), bc: soft(C.gold), seg: 40, rad: 14, scales: 0.1, finGap: 0.12, fin: 0.21, finAlt: 0.6, finCols: [C.crimson, C.goldLt],
       tuft: [0.13, 0.16], tuftCols: [C.softRed, C.softRed, C.goldLt]
     });
     const hand = new THREE.Object3D(); hand.position.set(0.26, 0.4, 0.3); hand.rotation.set(0.2, 0, -0.55); hand.scale.setScalar(0.75); body.add(hand);
@@ -400,7 +467,7 @@
     /* the body rises and dives through the clouds in humps instead of lying on the stone */
     const S = serpentOn(K, body, {
       pts: [V(0, 1.2, 0.1), V(0.03, 0.9, 0.15), V(0.3, 0.6, 0.12), V(0.74, 0.86, -0.12), V(0.66, 0.42, -0.5), V(0.1, 0.28, -0.52), V(-0.42, 0.8, -0.42), V(-0.86, 0.3, -0.14), V(-1.1, 0.7, 0.12)],
-      split: 5, R: radius(0.19, 0, 0.9), bc: C.gold, seg: 56, rad: 14, scales: 0.4, finGap: 0.18, fin: 0.42, finAlt: 0.62, finCols: [C.crimson, C.flame],
+      split: 5, R: radius(0.19, 0, 0.9), bc: C.gold, seg: 56, rad: 14, scales: 0.14, finGap: 0.18, fin: 0.42, finAlt: 0.62, finCols: [C.crimson, C.flame],
       tuft: [0.28, 0.4, 0.28], tuftCols: [C.crimson, C.crimson, C.ember]
     });
     /* four short legs, three claws each */
@@ -428,7 +495,7 @@
     H.fx.flames.forEach(f => flames.push(f));
     const S = serpentOn(K, body, {
       pts: [V(0, 1.24, 0.1), V(0.04, 0.94, 0.15), V(0.3, 0.64, 0.12), V(0.8, 0.98, -0.16), V(0.64, 0.46, -0.5), V(0.1, 0.34, -0.5), V(-0.44, 0.92, -0.42), V(-0.9, 0.44, -0.16), V(-1.14, 0.7, 0.08), V(-1.12, 1.02, 0.2), V(-0.92, 1.22, 0.18)],
-      split: 5, R: radius(0.2, 0, 0.9), bc: C.gold, seg: 64, rad: 14, scales: 0.4, finGap: 0.18, fin: 0.44, finAlt: 0.62, finCols: [C.crimson, C.flame],
+      split: 5, R: radius(0.2, 0, 0.9), bc: C.gold, seg: 64, rad: 14, scales: 0.14, finGap: 0.18, fin: 0.44, finAlt: 0.62, finCols: [C.crimson, C.flame],
       finMat: { emissive: new THREE.Color(C.ember), emissiveIntensity: 0.3 }, mat: { emissive: new THREE.Color(C.flame), emissiveIntensity: 0.08 },
       tuft: [0.32, 0.46, 0.32], tuftCols: null, gi: 0.35, flames
     });
@@ -513,8 +580,8 @@
       night: ['呼…Zzz…（噼啪）']
     },
     stageNotes: {
-      baby: '胖乎乎的小金龙弯成月牙趴着，昂着大脑袋和琥珀色大眼睛，头顶一对圆头小鹿角，金鳞身子，背上一排高低错落的小红鳍，卷卷的龙须尖上噼啪冒电火花。',
-      adult: '昂首怒目的金龙：压低的红眉骨、长吻上露出两颗獠牙，一对后掠的大鹿角，火焰鬃毛和两根飘到身后的长龙须；修长的菱纹金鳞身子在祥云间一起一伏，从头到尾一排高低交错的赤红背鳍，四只爪子带着弯钩利爪，肘后冒火，尾尖一大簇火。',
+      baby: '胖乎乎的小金龙弯成月牙趴着，昂着大脑袋和琥珀色大眼睛，头顶一对圆头小鹿角，背上一片片小金鳞，背上一排高低错落的小红鳍，卷卷的龙须尖上噼啪冒电火花。',
+      adult: '昂首怒目的金龙：压低的红眉骨，长长的龙吻配斜挑的鼻孔，嘴巴微张露出红色喉咙和上下獠牙，下巴一撮火焰龙须；一对后掠的大鹿角，火焰鬃毛和两根飘到身后的长龙须；背上一片片层层叠叠的金鳞，身子在祥云间一起一伏，从头到尾一排高低交错的赤红背鳍，四只爪子带着弯钩利爪，肘后冒火，尾尖一大簇火。',
       ascend: '腾空穿云的雷龙：身子拉成更高的波浪在祥云间穿行，尾巴高高扬起，龙角和眉骨泛紫光，鬃毛、背鳍、肘火和尾尖都燃起火焰，爪间戏着一颗发光的龙珠，周身电弧闪动。'
     },
     build(K, stage) { return stage === 'baby' ? buildBaby(K) : stage === 'adult' ? buildAdult(K) : buildAscend(K); }

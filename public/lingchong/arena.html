@@ -9,8 +9,8 @@
 <body>
 <canvas id="c"></canvas>
 <script src="three.min.js"></script>
-<script src="kit.js?v=20261211dragon3"></script>
-<script src="glb-pets.js?v=20261211dragon3"></script>
+<script src="kit.js?v=20261211dragon4"></script>
+<script src="glb-pets.js?v=20261211dragon4"></script>
 <script>
 /* 斗法回放 (docs/PET_BATTLE.md): two pets on a stone ring, facing each other. app/pet-battle.tsx fights the battle again
    from its seed and sends each step here by postMessage ('arena:step'); this page only acts it out. Health bars and
@@ -22,7 +22,7 @@ const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e
 if (!kinds.every(k => /^[a-z]+$/.test(k)) || !stages.every(s => ['baby', 'adult', 'ascend'].includes(s))) { toParent({ type: 'arena:error' }); return; }
 let left = 0;
 [...new Set(kinds)].forEach(k => {
-  left++; const s = document.createElement('script'); s.src = 'pets/' + k + '.js?v=20261211dragon3';
+  left++; const s = document.createElement('script'); s.src = 'pets/' + k + '.js?v=20261211dragon4';
   s.onload = () => { if (--left === 0) start(); }; s.onerror = () => toParent({ type: 'arena:error' }); document.head.appendChild(s);
 });
 
