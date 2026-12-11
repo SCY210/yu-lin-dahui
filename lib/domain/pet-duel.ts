@@ -5,7 +5,7 @@ import {gamesOf,holding,isHiddenPet,member} from './pets';
 import {activeCapture} from './pet-capture-rules';
 import {petInfo,petAffinityOf,petLevelOf,type PetRecord} from './pet-catalog';
 import {winnerHp,battleSpirit,restingUntil,sortieShare,stageRank,winShare,woundHealAt,type FightStage} from './pet-battle-rules';
-import {addTally,fightStage,hpRate,isWounded,keepSorties,limitsOf,petHp,playingNow,rival,setFight,sortieBlock} from './pet-battle';
+import {addTally,fightStage,hpRate,isWounded,keepSorties,limitsOf,petHp,rival,setFight,sortieBlock} from './pet-battle';
 import {duelSizes,duelWaitingFor,type DuelFighter,type DuelSize,type DuelState} from './pet-duel-rules';
 import {duelInviteMs,duelLogLimit,duelOf,duelsKept,duelsOf,liveDuel,type PetDuel,type PetDuelLog} from './pet-duel-store';
 import {fail,type Account,type Player,type State} from './types';
@@ -38,7 +38,6 @@ export function duelRoster(s:State,p:Player,now:number,games?:readonly RatedGame
 export function duelMatchBlock(s:State,p:Player|undefined,size:number,now:number):string|undefined{
  if(!p?.enabled||isGuest(s,p.id)||!s.accounts.some(x=>x.playerId===p.id))return '只有已启用的正式球友能约战';
  if(!(duelSizes as readonly number[]).includes(size))return '约战只能比 1～3 只';
- if(playingNow(s,p.id,now))return '活动进行中不能约战，等这场打完再来';
  const block=sortieBlock(limitsOf(s),p.pets,now);if(block)return block;
  if(duelOf(s,p.id,now))return '你已经有一场约战了，先打完它';
  if(duelRoster(s,p,now).length<size)return `你能出战的灵宠不够 ${size} 只：要已破壳、没重伤、气血不少于 25%`;
@@ -60,7 +59,6 @@ export function petDuelInvite(s:State,a:Account,input:unknown,now:number){
  const prior=duelsOf(s).find(d=>d.id===c.requestId);if(prior){if(prior.from!==p.id)fail('此请求编号已经用于其他操作');return prior}
  if(c.targetId===p.id)fail('不能和自己约战');
  const q=rival(s,c.targetId);
- if(playingNow(s,p.id,now)||playingNow(s,q.id,now))fail('活动进行中不能约战，等这场打完再来');
  const block=sortieBlock(limitsOf(s),p.pets,now);if(block)fail(block);
  if(duelOf(s,p.id,now))fail('你已经有一场约战了，先打完或取消');
  if(duelOf(s,q.id,now))fail('对方正在约战，稍后再来');

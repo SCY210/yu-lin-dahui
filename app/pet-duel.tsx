@@ -19,7 +19,7 @@ export function DuelBlock({battle,run,busy}:{battle:BattleView;run:Run;busy:bool
 function Duel({battle,duel:d,run,busy}:{battle:BattleView;duel:BattleView['duel'];run:Run;busy:boolean}){
  const [size,setSize]=useState(1),[matching,setMatching]=useState<number|null>(null),[shown,setShown]=useState<string|null>(null);
  const current=d.current,lobby=useLobby(matching===null);
- const block=battle.block??(battle.busy?'活动进行中不能约战':'');
+ const block=battle.block??'';
  const sizes=d.sizes.filter(n=>n<=Math.max(1,d.roster));
  const matched=useCallback((duelId:string)=>{setMatching(null);openDuelRoom(duelId)},[]);
  // fetch the room's code now, while this page's version is still the one served: after a new version, a match found

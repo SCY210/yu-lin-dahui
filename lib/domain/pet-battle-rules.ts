@@ -4,10 +4,10 @@ import {petInfo,petMaxLevel,type PetKind,type PetStage} from './pet-catalog';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=16;
+export const battleRulesVersion=17;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
- * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）。 */
+ * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）。 */
 export const replayableFrom=2;
 export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
@@ -181,6 +181,9 @@ export const clearSkin={kind:'axolotl' as PetKind,below:0.5,guard:3,since:9};
 /** v12 起（2026-12-11 宗主）：透明的两回合完全不受伤（灼烧、中毒也不掉），这两回合每回合回复 10% 气血。
  * rounds 3: the rest of the round it turned clear in and two more; in 约战 the other side's next two moves. */
 export const clearImmune={since:12,rounds:3,heal:0.1};
+/** v17 起（2026-12-11 宗主：残血开局也得触发）：开打时气血就不到一半，一上场就变透明——斗法里是第 1、2 回合免伤、各回 10%，
+ * 约战里是轮到任一方出招、它在场上时（开局、换上场都算）。之前要等它再挨一下才会触发。 */
+export const clearOpenSince=17;
 /** Whether `me` turns clear now; marks it so it happens once. */
 export function turnsClear(me:Side,v:number){
  if(v<clearSkin.since||me.cleared||me.f.kind!==clearSkin.kind||me.f.stage==='baby'||me.hp<=0||me.hp>=me.f.max*clearSkin.below)return false;
@@ -368,6 +371,9 @@ export function supportMove(id:SkillId,me:Pick<Side,'guard'|'armor'|'charged'>,s
  * with the larger share of its 气血 wins, and nobody is knocked out. A tie goes to the side that was challenged. */
 export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersion):BattleResult{
  const rand=seededRandom(seed),s:[Side,Side]=[side(a,v),side(b,v)],steps:BattleStep[]=[];
+ // 残血开局 (v17): already below half, it turns clear before the first round; clear for rounds 1 and 2
+ const opening=v>=clearOpenSince?([0,1] as const).filter(i=>turnsClear(s[i],v)):[];
+ for(const i of opening)s[i].clear=clearImmune.rounds-1;
  const hp=():[number,number]=>[s[0].hp,s[1].hp];
  let round=0;
  const hit=(me:Side,foe:Side,mult:number,opts:{ignoreDef?:boolean;noWeak?:boolean;crit?:number}={})=>{
@@ -455,6 +461,8 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
    if(me.guard)me.guard--;if(me.weak)me.weak--;if(me.armor)me.armor--;if(me.slow)me.slow--;if(me.clear)me.clear--;
   }
  }
+ // the replay shows it on the first steps of the fight
+ opening.forEach((i,k)=>{const at=steps.slice(k).find(x=>x.clear===undefined);if(at)at.clear=i});
  const knockout=over();
  const winner:0|1=s[1].hp<=0?0:s[0].hp<=0?1:s[0].hp/s[0].f.max>s[1].hp/s[1].f.max?0:1;
  return {winner,rounds:round,hp:hp(),knockout,steps};

@@ -1,5 +1,5 @@
 import type {PetKind} from './pet-catalog';
-import {defenseScale,clearHeal,rebirthShare,supportMove,artPower,battleRulesVersion,turnsClear,damaging,heals,hitsOf,isArt,movesOf,side,skillDamageFactor,skillHealFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
+import {clearOpenSince,defenseScale,clearHeal,rebirthShare,supportMove,artPower,battleRulesVersion,turnsClear,damaging,heals,hitsOf,isArt,movesOf,side,skillDamageFactor,skillHealFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
  * Everything here is pure: the room (lib/pet-duel-room.ts) keeps a DuelState, applies each move with applyDuelMove and
@@ -81,6 +81,9 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
  }
  me.moves++;
  const p=activeOf(st,i);
+ // 残血开局 (v17): a 樱冠六角 on the field already below half (from the start, or switched in) turns clear now
+ let opened:0|1|undefined;
+ if(st.bv>=clearOpenSince)for(const j of [i,1-i] as (0|1)[])if(turnsClear(activeOf(st,j),st.bv))opened=j;
  // at the start of its own move, what protected it through the other side's moves wears off
  if(p.guard)p.guard--;if(p.armor)p.armor--;
  // 透明 (v12) counts its own moves too: each one while still clear afterwards brings back 10%
@@ -108,6 +111,7 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
   }
  }
  if(healed&&st.steps[from])st.steps[from].clearHeal=healed;
+ if(opened!==undefined&&st.steps[from]&&st.steps[from].clear===undefined)st.steps[from].clear=opened;
  if(!st.end){st.turn=(1-i) as 0|1;checkLimit(st)}
  return st.steps.slice(from);
 }

@@ -125,6 +125,22 @@ test('樱冠六角水雷双系 (v11): 克制 with either element, both elements 
  assert.ok(fight(side('axolotl'),side('dragon'),9).steps.every(x=>x.by!==0||!x.hits?.some(h=>h.weak)),'v11: it strikes with 雷 instead');
 });
 
+test('樱冠六角残血开局 (v17): below half from the start, clear at once: no harm in rounds 1 and 2, 10% back in each',()=>{
+ const max=petMaxHp('axolotl','adult',20),tg=petMaxHp('tiger','adult',20);let landed=0;
+ for(let seed=1;seed<=30;seed++){
+  const r=fight({kind:'axolotl',stage:'adult',level:20,hp:Math.floor(max*0.4),max},{kind:'tiger',stage:'adult',level:20,hp:tg,max:tg},seed);
+  assert.equal(r.steps[0].clear,0,'shown on the first step');
+  for(const x of r.steps.filter(x=>x.round<=2&&x.by===1))assert.ok(!x.hits||x.hits.every(h=>h.immune&&h.damage===0),'no harm in rounds 1 and 2');
+  const heals=r.steps.filter(x=>x.clearHeal);assert.ok(heals.length>=1&&heals.length<=2&&heals.every(x=>x.round<=2&&x.by===0));
+  assert.equal(r.steps.filter(x=>x.clear!==undefined).length,1,'once a fight');
+  const old=fight({kind:'axolotl',stage:'adult',level:20,hp:Math.floor(max*0.4),max},{kind:'tiger',stage:'adult',level:20,hp:tg,max:tg},seed,16);
+  if(old.steps.filter(x=>x.by===1&&x.round===1).some(x=>x.hits?.some(h=>!h.miss&&h.damage>0)))landed++;
+ }
+ assert.ok(landed>15,'v16: round 1 hits still land');
+ const baby=petMaxHp('axolotl','baby',20),tb=petMaxHp('tiger','baby',20);
+ assert.ok(!fight({kind:'axolotl',stage:'baby',level:20,hp:Math.floor(baby*0.4),max:baby},{kind:'tiger',stage:'baby',level:20,hp:tb,max:tb},1).steps.some(x=>x.clear!==undefined),'not a baby');
+});
+
 test('调平衡 (v16): 防御减伤按 Lv.20 换算，同等级对打的胜率不随等级变；攻击重调，旧战报照旧',()=>{
  assert.equal(defenseScale(20,16),1);assert.ok(defenseScale(60,16)<1&&defenseScale(1,16)>1);assert.equal(defenseScale(60,15),1,'v15 and before: as it was');
  assert.deepEqual(['baby','adult','ascend'].map(x=>powerOf('fairy',x as FightStage,15)),power.fairy,'v15: 皮皮 as it was');
@@ -255,7 +271,7 @@ test('斗法: both pets keep what is left, the battle is kept by both sides, and
  assert.throws(()=>petBattle(s2,acct(s2,'A'),{targetId:'A',petId:big.id,requestId:uuid()},t0),/不能挑战自己/);
 });
 
-test('sorties run out and come back, a pet is challenged twice a day at most, and nobody fights during an activity',()=>{
+test('sorties run out and come back, a pet is challenged twice a day at most, and an activity on does not stop a battle',()=>{
  const s=fixture(),mine=give(s,'A','qilin','ascend',{affinity:500});give(s,'B','qilin','ascend');give(s,'C','qilin','ascend');give(s,'D','qilin','ascend');
  player(s,'A').pets!.sorties=Array(5).fill(t0-60000);
  assert.throws(()=>petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},t0),/出征次数用完了/);
@@ -267,7 +283,10 @@ test('sorties run out and come back, a pet is challenged twice a day at most, an
  const s3=fixture();const a3=give(s3,'A','fire');give(s3,'B','water');
  s3.events.push({id:'live',start:t0-hour,end:t0+hour,status:'open'} as State['events'][number]);
  s3.registrations.push({id:'r',eventId:'live',playerId:'B',status:'confirmed'} as State['registrations'][number]);
- assert.throws(()=>petBattle(s3,acct(s3,'A'),{targetId:'B',petId:a3.id,requestId:uuid()},t0),/活动进行中/);
+ s3.registrations.push({id:'r2',eventId:'live',playerId:'A',status:'confirmed'} as State['registrations'][number]);
+ // 2026-12-11 宗主：活动进行中也能斗法
+ assert.ok(petBattle(s3,acct(s3,'A'),{targetId:'B',petId:a3.id,requestId:uuid()},t0).id,'both signed up to the activity on now: still fights');
+ assert.equal(petBattleView(s3,acct(s3,'A'),realmLedger(s3,t0),t0).busy,false);
 });
 
 test('a pet needs a quarter of its 气血 to set out, and a knocked-out one is 重伤 until its 气血 is back at 25%',()=>{

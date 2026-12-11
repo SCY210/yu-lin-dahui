@@ -86,10 +86,6 @@ export function hasSpirit(s:Pick<State,'matches'>,playerId:string,pet:PetRecord)
  const last=Math.max(...(pet.spirits??[]));if(!Number.isFinite(last))return false;
  return !s.matches.some(m=>m.end!=null&&(m.start??m.end)>last&&(m.a.includes(playerId)||m.b.includes(playerId)));
 }
-/** Someone signed up to an activity that is on right now can neither set out nor be challenged. */
-export function playingNow(s:State,playerId:string,now:number){
- return s.events.some(e=>e.deletedAt===undefined&&!['cancelled','draft'].includes(e.status)&&e.start<=now&&now<e.end&&s.registrations.some(r=>r.eventId===e.id&&r.playerId===playerId&&r.status==='confirmed'));
-}
 const sameDay=(times:readonly number[]|undefined,now:number)=>(times??[]).filter(t=>petDay(t)===petDay(now)).length;
 const sameWeek=(times:readonly number[]|undefined,now:number)=>(times??[]).filter(t=>madridWeek(t)===madridWeek(now)).length;
 const recent=(times:readonly number[]|undefined,now:number,keep:number)=>(times??[]).filter(t=>now-t<keep);
@@ -156,7 +152,6 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
   if(rescue.triedToday)fail('今天已经营救过一次了，明天再来');
  }
  const {q,pet:theirs}=rescue?{q:rival(s,c.targetId),pet:rescue.guard!}:opponent(s,c.targetId,now);
- if(playingNow(s,p.id,now)||playingNow(s,q.id,now))fail('活动进行中不能斗法，等这场打完再来');
  if(inDuel(s,p.id,now))fail('你正在约战，打完再出征');
  if(inDuel(s,q.id,now))fail('对方正在约战，稍后再来');
  if(restingUntil(mine)>now)fail(`它刚打完一场，喘口气再出征（约 ${Math.ceil((restingUntil(mine)-now)/60000)} 分钟）`);
@@ -382,7 +377,7 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
   const games=countedGames(s,ledger.byPlayer.get(q.id)),guard=guardOf(s,q,games,now),pet=guard?.pet,stage=pet&&fightStage(pet);if(!guard||!pet||!stage)return [];
   const hp=petHp(pet,q.pets,games,now,hourShare(L));
   return [{playerId:q.id,name:q.name,kind:pet.kind,stage,level:petLevelOf(pet),hp:hp.hp,max:hp.max,wounded:isWounded(pet,hp),...(guard.standIn?{standIn:true}:{}),
-   tired:sameDay(pet.challenged,now)>=L.challengedPerDay,busy:playingNow(s,q.id,now),...(restingUntil(pet)>now?{fighting:true}:{})}];
+   tired:sameDay(pet.challenged,now)>=L.challengedPerDay,busy:false,...(restingUntil(pet)>now?{fighting:true}:{})}];
  }).sort((x,y)=>stageRank[y.stage]-stageRank[x.stage]||y.level-x.level||x.name.localeCompare(y.name,'zh-CN'));
  // a pet's name is seen only by its owner, so the other side's is left out
  const battles=(h?.battles??[]).map(b=>{const side=(b.attacker.playerId===p?.id?0:1) as 0|1;
@@ -390,5 +385,6 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
   return {...b,attacker:side===0?b.attacker:{...b.attacker,name:''},defender:side===1?b.defender:{...b.defender,name:''},attackerName:names.get(b.attacker.playerId)??'',defenderName:names.get(b.defender.playerId)??'',side,ropeOffer:rope??null}});
  return {pets,opponents,battles,unseen:battles.filter(b=>b.side===1&&Math.max(b.at,b.rope?.at??0)>(h?.battleSeenAt??0)).length,seenAt:h?.battleSeenAt??0,capture:captureView(s,a,now),
   sortiesToday:sameDay(h?.sorties,now),sortiesWeek:sameWeek(h?.sorties,now),sorties:sortieState(L,h?.sorties,now),limits:L,block:sortieBlock(L,h,now)??null,
-  busy:!!p&&playingNow(s,p.id,now),potions:potionsOf(s),owner:isClubOwner(s,a),overview:isClubOwner(s,a)?clubOverview(s,now):null,reviveTargets:isClubOwner(s,a)?reviveTargets(s,ledger,now):[],boostTargets:isClubOwner(s,a)?boostTargets(s):[],potionsHeld:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0},potionHoldLimit,duel:petDuelView(s,p,now,mine),learning:petSkillView(s,a)};
+  // 活动进行中也能斗法（2026-12-11 宗主），busy 只为旧页面保留
+  busy:false,potions:potionsOf(s),owner:isClubOwner(s,a),overview:isClubOwner(s,a)?clubOverview(s,now):null,reviveTargets:isClubOwner(s,a)?reviveTargets(s,ledger,now):[],boostTargets:isClubOwner(s,a)?boostTargets(s):[],potionsHeld:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0},potionHoldLimit,duel:petDuelView(s,p,now,mine),learning:petSkillView(s,a)};
 }

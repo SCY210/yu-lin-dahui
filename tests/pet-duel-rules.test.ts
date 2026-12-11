@@ -83,6 +83,18 @@ test('樱冠六角 from rules v8: 爱心光波 draws back half the damage, 樱�
 
 test('约战每边最多 50 招（规则 v15 起），之前 40 招',()=>{assert.equal(duelMovesAt(15),50);assert.equal(duelMovesAt(14),40)});
 
+test('樱冠六角残血开局 (v17): already below half when it comes on, it turns clear at the next move; v16 waited for a hit',()=>{
+ const low=(bv?:number)=>{const max=petMaxHp('axolotl','adult',5);return duel([f('axolotl','adult',{hp:Math.floor(max*0.4)})],[f('tiger','adult')],3,bv)};
+ const d=low();d.turn=1;play(d,1,'swipe');
+ const first=d.steps.at(-1)!;assert.equal(first.clear,0,'shown on the first move');assert.ok(first.hits!.every(h=>h.immune&&h.damage===0),'and the hit does nothing');
+ play(d,0,'bubbleshot');assert.ok(d.steps.at(-1)!.clearHeal!>0,'透明回血 on its own move');
+ const old=low(16);old.turn=1;play(old,1,'swipe');assert.equal(old.steps.at(-1)!.clear===0&&old.steps.at(-1)!.hits!.some(h=>h.immune),false,'v16: not before a hit');
+ // switched in below half: the same
+ const max=petMaxHp('axolotl','adult',5),sw=duel([f('fire','adult'),f('axolotl','adult',{hp:Math.floor(max*0.3),petId:'ax'})],[f('tiger','adult')],4);sw.turn=0;
+ applyDuelMove(sw,0,{type:'switch',to:1});play(sw,1,'swipe');
+ assert.ok(sw.steps.some(x=>x.clear===0),'turns clear once on the field');assert.ok(sw.steps.at(-1)!.hits!.every(h=>h.immune));
+});
+
 test('a fallen pet: its side picks the next before anyone moves; the last one down ends it',()=>{
  const st=duel([f('tiger','ascend')],[f('qing','baby',{hp:1}),f('fire','baby',{hp:1})],2);st.turn=0;
  for(let k=0;k<20&&st.replace===undefined&&!st.end;k++){play(st,0,'swipe');if(st.replace===undefined&&!st.end)play(st,1,'basic')}
