@@ -179,5 +179,9 @@ try{
  await rejectUnchanged('member','treasureRedeem',giftInput,503);database.injectFailure(null);
  const instantRaceKey=crypto.randomUUID(),instantRevision=(await api.load()).revision;const instantRace=await Promise.all([0,1].map(()=>post('member','treasureRedeem',giftInput,{requestId:instantRaceKey,revision:instantRevision})));assert.ok(instantRace.every(r=>r.status===200));
  state=await api.load();assert.equal(state.treasureOrders.filter(o=>o.requestId===instantRaceKey).length,1);assert.equal(api.treasureBalance(state,'p2'),senderCoins-6);assert.equal((await view('member')).bonds.rows.find(r=>r.playerId==='p3').score,6);
+ // 笑纳礼物 from a page loaded before the club changed still saves; refused as stale, the gift popped up again next visit
+ const giftIds=(await view('other')).me.giftNotices.map(n=>n.id),staleRevision=(await api.load()).revision-1;assert.ok(giftIds.length);
+ await succeed('other','giftSeen',{ids:giftIds},{revision:staleRevision});assert.deepEqual((await view('other')).me.giftNotices,[]);
+ state=await succeed('other','bonusSeen',{ids:['fictional-bonus']},{revision:staleRevision});assert.ok(state.accounts.find(a=>a.id==='other').bonusSeen.includes('fictional-bonus'));
  console.log('PASS treasure shop API: true-owner permissions, bound SQL, persisted independent wallet, validation, immutable receipts, private projection, replay, racing purchases, stock/funds guards, cancellation/refund and transactional rollback');
 }finally{database.injectFailure(null);database.close();delete globalThis.__treasureShopTest}
