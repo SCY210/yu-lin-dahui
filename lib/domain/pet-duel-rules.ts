@@ -1,5 +1,5 @@
 import type {PetKind} from './pet-catalog';
-import {bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,rebirthShare,supportMove,artPower,battleRulesVersion,turnsClear,damaging,heals,hitsOf,isArt,movesOf,side,skillDamageFactor,skillHealFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
+import {bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,rebirthShare,supportMove,artPower,battleRulesVersion,turnsClear,damaging,hitsOf,isArt,movesOf,side,skillDamageFactor,moveHealShare,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
  * Everything here is pure: the room (lib/pet-duel-room.ts) keeps a DuelState, applies each move with applyDuelMove and
@@ -154,7 +154,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(me.foiled){me.foiled=false;step.kind='skip';step.foiled=true;step.note='被声东击西骗过，扑了个空';me.missed=true;st.steps.push(step);return}
  if(move.cd)me.cd[move.id]=move.cd;
  const v=st.bv,lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv):undefined;
- const base=damaging[move.id],hits:DuelHit[]=[],mult=base===undefined?undefined:v>=7?base*skillDamageFactor(lv):base;
+ const base=damaging[move.id],hits:DuelHit[]=[],mult=base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base;
  if(art){if(art.mult!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(duelHit(st,me,foe,art.mult,{ignoreDef:move.id==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
  else if(hitsOf[move.id]){for(let k=0;k<hitsOf[move.id]!;k++)if(!k||foe.hp>0)hits.push(duelHit(st,me,foe,mult!))}
  else if(move.id==='rend')hits.push(duelHit(st,me,foe,mult!,{crit:0.36}));
@@ -184,7 +184,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(move.id==='lurk'){me.dodge=true;me.dodgeOdds=lurkOdds;step.note='潜伏起来'}
  supportMove(move.id,me,step);
  if(move.id==='feint'&&landed&&draw(st)<feintOdds){foe.foiled=true;step.note='声东击西'}
- const share=art?.heal??(heals[move.id]===undefined?undefined:v>=7?heals[move.id]!*skillHealFactor(lv):heals[move.id]);
+ const share=art?.heal??moveHealShare(move.id,lv,v,me.f.kind);
  if(share!==undefined){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(bodyOf(me.f)*share));step.heal=me.hp-before}
  if(move.id==='swallow'||move.id==='heart'){const dealt=hits.reduce((n,h)=>n+h.damage,0),before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(dealt/2));if(me.hp>before)step.heal=me.hp-before}
  if(hits.length){step.hits=hits;me.missed=!landed}
