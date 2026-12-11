@@ -63,7 +63,7 @@ export default function PetDuelRoomDialog({duelId,onClose,onDone}:{duelId:string
 function Waiting({view}:{view:RoomView}){
  const other=view.names[1-view.you];
  return <div className="pd-wait"><p>{view.present[1-view.you]?`${other}已经在房间里了，马上开始。`:`等${other}进入房间……`}</p>
-  <p className="pet-note">对方接受后进入房间，两边都到齐了就开始选灵宠。邀请 2 分钟内有效。</p></div>;
+  <p className="pet-note">两边都到齐了就开始选灵宠。5 分钟内对方没进来，这场约战自动取消，不算出征。</p></div>;
 }
 
 function Picking({view,order,setOrder,left,send}:{view:RoomView;order:string[];setOrder:(f:(x:string[])=>string[])=>void;left:number|null;send:(m:unknown)=>void}){

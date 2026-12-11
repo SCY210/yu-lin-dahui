@@ -102,6 +102,16 @@ export function applyPetDuel(s:State,a:Account,action:string,input:unknown,now:n
  return true;
 }
 
+/** A duel that never got to the fight (nobody came into the room in time, or a side no longer had pets enough): the room
+ * closes it, so it no longer shows as on, nor keeps the two from setting out or looking for another (2026-12-11). Only an
+ * accepted one; returns whether it changed. */
+export function closePetDuel(s:State,duelId:string,now:number,note:string){
+ const d=duelsOf(s).find(x=>x.id===duelId);
+ if(!d||d.status!=='accepted')return false;
+ keep(s,{...d,status:'cancelled',doneAt:now});
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:'system:pet-duel',action:'petDuelClose',reason:'灵宠约战没有开打：'+note,changes:{duelId:d.id}});
+ return true;
+}
 /** A finished duel, from the room: each pet's 气血 as it ended, 重伤 for the fallen, the winner's pets get 战意 and 亲密
  * and the winner the 击倒 coins for each fallen pet (以大欺小 counted pet by pet), the challenger a sortie, both a record.
  * Called once per duel; a second call, or one for a duel no longer accepted, changes nothing. */

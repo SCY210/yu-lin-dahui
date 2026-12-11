@@ -129,5 +129,21 @@ try{
  const alone=await seek('member3',1).catch(()=>null);assert.equal(alone,null,'member3 still cannot');
  const waitA=await seek('member1',1);clock+=179000;await lobby.alarm();assert.equal(waitA.sent.at(-1).t,'waiting');
  clock+=1000;await lobby.alarm();assert.equal(waitA.sent.at(-1).t,'timeout');assert.ok(waitA.closed);assert.equal(lobby.alarmAt(),null)
- console.log('PASS pet duel: invite, tickets, both in the room, picks and the slow picker, turns, a timeout, leaving, the result saved once; matching in the lobby, one search each, the timeout');
+ // matched, but only one comes into the room: after 5 minutes the room closes and so does the duel — no longer on, nobody
+ // kept from looking again, no sortie used (it used to stay 「开始了」 for half an hour)
+ const pair=async()=>{const x=await seek('member1',1),y=await seek('member2',1);const id=x.sent.at(-1).duelId;assert.equal(y.sent.at(-1).duelId,id);return id};
+ const lone=await pair(),room1=roomFor(lone);
+ assert.ok(await room1.ctx.storage.get('meta'),'the lobby opens the room at once');assert.equal(room1.alarmAt(),clock+300000,'its clock runs');
+ const onlyA=await enter('member1',lone);assert.equal(onlyA.last.phase,'waiting');
+ clock+=300000;await room1.alarm();
+ assert.equal(onlyA.last.phase,'over');assert.equal(onlyA.last.settled,true,'the page refreshes the club data');assert.match(onlyA.last.note,/没有开始/);
+ stored=await api.load();assert.equal(stored.settings.petDuels.find(x=>x.id===lone).status,'cancelled');
+ assert.ok(stored.audits.some(x=>x.action==='petDuelClose'&&x.changes.duelId===lone));
+ assert.equal(stored.players.find(p=>p.id==='p1').pets.sorties?.filter(t=>t>clock-day).length??0,0,'no sortie used');
+ assert.equal(room1.alarmAt(),null,'nothing more to do');
+ // matched and nobody comes in at all: the room's own clock closes it the same way
+ const none=await pair();clock+=300000;await roomFor(none).alarm();
+ stored=await api.load();assert.equal(stored.settings.petDuels.find(x=>x.id===none).status,'cancelled');
+ r=await matchTicket('member1',1);assert.equal(r.status,200,'free to look again');
+ console.log('PASS pet duel: invite, tickets, both in the room, picks and the slow picker, turns, a timeout, leaving, the result saved once; matching in the lobby, one search each, the timeout, a duel nobody came to closes');
 }finally{Date.now=originalNow;db.close?.()}

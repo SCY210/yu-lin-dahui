@@ -84,6 +84,9 @@ export class PetDuelLobby extends DurableObject<Cloudflare.Env>{
   if(dropped)return 'dropped';
   const previous=structuredClone(s),id=crypto.randomUUID();
   try{petDuelMatch(s,a.s.playerId,b.s.playerId,size,id,now);await save(s,'pet-duel-match:'+id,previous)}catch{return 'busy'}
+  // open the room now: its clock runs even if neither comes in, and then it closes the duel (lib/pet-duel-room.ts)
+  const rooms=this.env.PET_DUEL,names=[a,b].map(x=>s.players.find(p=>p.id===x.s.playerId)?.name??'');
+  if(rooms)try{await rooms.get(rooms.idFromName(id)).fetch('https://pet-duel/open',{method:'POST',body:JSON.stringify({duelId:id,players:[a.s.playerId,b.s.playerId],names,size})})}catch{/* entering opens it too */}
   for(const x of [a,b])this.bye(x.ws,{t:'matched',duelId:id})
   return 'met';
  }

@@ -1,7 +1,7 @@
 import {DurableObject} from 'cloudflare:workers';
 import {loadClubState} from './club-maintenance';
 import {save} from './store';
-import {duelRoster,settlePetDuel} from './domain/pet-duel';
+import {closePetDuel,duelRoster,settlePetDuel} from './domain/pet-duel';
 import {liveDuel,duelsOf} from './domain/pet-duel-store';
 import {applyDuelMove,duelTurnMs,duelWaitingFor,forfeitDuel,startDuel,timeoutMove,type DuelFighter,type DuelMove,type DuelState} from './domain/pet-duel-rules';
 import {battleRulesVersion} from './domain/pet-battle-rules';
@@ -27,10 +27,13 @@ export class PetDuelRoom extends DurableObject<Cloudflare.Env>{
 
  async fetch(req:Request){
   const url=new URL(req.url);
-  if(url.pathname==='/ticket'&&req.method==='POST'){
-   const b=await req.json() as {duelId:string;playerId:string;players:[string,string];names:[string,string];size:number};
+  if((url.pathname==='/ticket'||url.pathname==='/open')&&req.method==='POST'){
+   const b=await req.json() as {duelId:string;playerId?:string;players:[string,string];names:[string,string];size:number};
    let meta=await this.meta();
    if(!meta){meta={duelId:b.duelId,players:b.players,names:b.names,size:b.size,created:Date.now()};await this.ctx.storage.put('meta',meta);await this.ctx.storage.setAlarm(Date.now()+openMs)}
+   // opened by the lobby: the room just starts its clock
+   if(url.pathname==='/open')return new Response(null,{status:meta.duelId===b.duelId?204:409});
+   if(!b.playerId)return new Response('no player',{status:400});
    if(meta.duelId!==b.duelId||!meta.players.includes(b.playerId))return new Response('not yours',{status:403});
    const token=crypto.randomUUID();await this.ctx.storage.put('ticket:'+token,b.playerId);
    return Response.json({token});
@@ -49,6 +52,7 @@ export class PetDuelRoom extends DurableObject<Cloudflare.Env>{
   await this.ctx.blockConcurrencyWhile(async()=>{
    const room=await this.room();room.absent[side]=null;
    if(room.phase==='waiting'&&this.present(0)&&this.present(1))await this.begin(room);
+   if(room.phase==='over'&&!room.settled)await this.settle(room,meta);
    await this.store(room);this.send(room,meta);
   });
  }
@@ -96,7 +100,7 @@ export class PetDuelRoom extends DurableObject<Cloudflare.Env>{
     if(who!==undefined&&room.deadline&&now>=room.deadline){applyDuelMove(st,who,timeoutMove(st,who))}
     this.after(room);
    }
-   if(room.phase==='over'&&room.duel&&!room.settled)await this.settle(room,meta);
+   if(room.phase==='over'&&!room.settled)await this.settle(room,meta);
    await this.store(room);this.send(room,meta);
   });
  }
@@ -120,13 +124,19 @@ export class PetDuelRoom extends DurableObject<Cloudflare.Env>{
  private after(room:Room){
   if(room.duel!.end){room.phase='over';room.deadline=undefined}else room.deadline=Date.now()+duelTurnMs;
  }
- /** Write the result to the club; tried again by the alarm if the club is busy. */
+ /** Write the result to the club, or close the duel there when it never got to a fight; tried again by the alarm if the
+  * club is busy. */
  private async settle(room:Room,meta:DuelRoomMeta){
+  const note=room.note;
   try{
-   const s=await loadClubState(),previous=structuredClone(s),log=settlePetDuel(s,meta.duelId,room.duel!,Date.now());
-   if(log)await save(s,'pet-duel:'+meta.duelId,previous);
-   room.settled=true;room.coins=log?.coins??0;
-  }catch{room.note='结果正在保存，请稍候'}
+   const s=await loadClubState(),previous=structuredClone(s),now=Date.now();
+   if(room.duel){
+    const log=settlePetDuel(s,meta.duelId,room.duel,now);
+    if(log)await save(s,'pet-duel:'+meta.duelId,previous);
+    room.coins=log?.coins??0;
+   }else if(closePetDuel(s,meta.duelId,now,note??'约战已关闭'))await save(s,'pet-duel-close:'+meta.duelId,previous);
+   room.settled=true;
+  }catch{if(room.duel)room.note='结果正在保存，请稍候'}
  }
  private async store(room:Room){
   await this.ctx.storage.put('room',room);
@@ -134,7 +144,7 @@ export class PetDuelRoom extends DurableObject<Cloudflare.Env>{
   if(room.deadline)times.push(room.deadline);
   for(const t of room.absent)if(t!==null)times.push(t+duelTurnMs);
   if(room.phase==='waiting'&&meta)times.push(meta.created+openMs);
-  if(room.phase==='over'&&room.duel&&!room.settled)times.push(Date.now()+5000);
+  if(room.phase==='over'&&!room.settled)times.push(Date.now()+5000);
   if(times.length)await this.ctx.storage.setAlarm(Math.min(...times));else await this.ctx.storage.deleteAlarm();
  }
  /** Each player sees the room from their side: their own pets to pick from, never the random numbers to come. */
