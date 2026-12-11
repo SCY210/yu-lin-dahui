@@ -23,6 +23,9 @@ import { clubReminderStatements } from '../../../lib/reminder-store';
 import { canRebaseLineupWrite } from '../../../lib/lineup-write';
 import {reconcileAutomaticCoins} from '../../../lib/domain/automatic-coins';
 import {petSelfActions} from '../../../lib/domain/pets';
+/** 笑纳礼物 and the 额外加分 notice only add ids to the member's own read list, so a page loaded before someone else's
+ * change may still save them; refusing them as stale made the same 赏赐 pop up again on the next visit. */
+const readReceipts=['giftSeen','bonusSeen'];
 import {seekingDuel} from '../../../lib/pet-duel-seeking';
 export const dynamic = 'force-dynamic';
 const response = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -169,7 +172,7 @@ export async function POST(req: Request) {
             await reserveDailyCreation(user.userId, body.requestId, creationAction, account.role === 'admin');
         }
 
-                if (!rebaseLineup && !['register', 'cancel', 'courtRegister', 'courtCancel', 'friend', 'friendSignup', 'profile', 'shuttleVote', 'pointsModeVote', 'feePaid', 'treasureRedeem', 'frameDraw', 'frameSell', 'frameUpgrade', 'frameEquip', 'talismanBuy', 'talismanUse', ...petSelfActions].includes(body.action) && body.revision !== s.revision)
+                if (!rebaseLineup && ![...readReceipts, 'register', 'cancel', 'courtRegister', 'courtCancel', 'friend', 'friendSignup', 'profile', 'shuttleVote', 'pointsModeVote', 'feePaid', 'treasureRedeem', 'frameDraw', 'frameSell', 'frameUpgrade', 'frameEquip', 'talismanBuy', 'talismanUse', ...petSelfActions].includes(body.action) && body.revision !== s.revision)
                     fail('409: 数据已更新，请刷新后重试');
                 // Domain replay keys come from the authenticated write envelope, never a client-selected payload key.
                 const payload = ['treasureGrant','treasureGiftPack','treasureRedeem','frameDraw','frameSell','frameUpgrade','talismanBuy','petClaim','petPillBuy','petEggBuy','petBattle','petRaidHit','petDuelInvite','petPotion','petPotionBuy','petWisdomBuy','petSkillUp','petArtLearn','petRope','petWard','petRansom','petQuicken','petFruitBuy','petPeachBuy','petPeachFeed','petNature','petBreak','petFeed','petEggSell'].includes(body.action) && body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload)
@@ -189,7 +192,7 @@ export async function POST(req: Request) {
             }
             catch (e) {
                 if (String(e).includes('UNIQUE constraint failed: commits') && attempt < 4) {
-                    if (!rebaseLineup && !['acknowledgeActivityNotice', 'register', 'cancel', 'courtRegister', 'courtCancel', 'join', 'initialize', 'friend', 'friendSignup', 'profile', 'shuttleVote', 'pointsModeVote', 'feePaid', 'treasureRedeem', 'frameDraw', 'frameSell', 'frameUpgrade', 'frameEquip', 'talismanBuy', 'talismanUse', ...petSelfActions].includes(body.action))
+                    if (!rebaseLineup && !['acknowledgeActivityNotice', ...readReceipts, 'register', 'cancel', 'courtRegister', 'courtCancel', 'join', 'initialize', 'friend', 'friendSignup', 'profile', 'shuttleVote', 'pointsModeVote', 'feePaid', 'treasureRedeem', 'frameDraw', 'frameSell', 'frameUpgrade', 'frameEquip', 'talismanBuy', 'talismanUse', ...petSelfActions].includes(body.action))
                         fail('409: 其他副宗主刚刚保存了变更，请刷新重试');
                     continue;
                 }
