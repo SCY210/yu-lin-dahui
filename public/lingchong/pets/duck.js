@@ -1,6 +1,6 @@
 /* 密探灵鸭 — a spirit duck on a secret mission, gifted to 碟中谍. 2026-12-11 (宗主要求「炫酷一点、不要那么呆」): chin up,
-   a sharp-eyed duckling with spiky crest; grown, a sleek upright agent in a wraparound visor, rakish fedora, popped
-   trench-coat collar and an earpiece; ascended, the visor glows and the wings turn navy to violet. See pets/CONTRACT.md
+   a sharp-eyed duckling with spiky crest; grown, a sleek upright agent in gold aviator shades, rakish fedora, popped
+   trench-coat collar and an earpiece; ascended, the shades glow and the wings turn navy to violet. See pets/CONTRACT.md
    for what build() must return. */
 (function () {
   const LP = window.LingPets = window.LingPets || {};
@@ -114,35 +114,47 @@
     const band = new THREE.Mesh(bandG, K.toon(o.band || C.band, o.bandMat)); band.position.y = 0.06; g.add(band);
     return g;
   }
-  /* wraparound spy visor: a slice of a sphere round the skull centre `c`, hugging the face at eye level. It is an open
-     surface, so instead of an ink shell its edges are traced with thin ink tubes. The eyes stay behind it. */
-  function visorOn(K, head, o) {
-    const { THREE, basic, INK } = K;
-    const g = new THREE.Group(); g.position.set(o.c[0], o.c[1], o.c[2]); g.rotation.x = o.tilt || 0; head.add(g);
-    const R = o.R, w = o.w, phi0 = Math.PI / 2 - w / 2;
-    /* sport-shade outline: the top edge dips into a V over the bill (a sharp, determined brow), the bottom edge rises a
-       little at the middle; theta is measured down from the top of the skull */
-    const edgeK = ph => 1 - Math.abs(ph - Math.PI / 2) / (w / 2);
-    const top = ph => o.t1 + o.v * edgeK(ph) * edgeK(ph), bot = ph => o.t2 - o.notch * Math.pow(edgeK(ph), 6);
-    const at = (th, ph, r) => new THREE.Vector3(-r * Math.cos(ph) * Math.sin(th), r * Math.cos(th), r * Math.sin(ph) * Math.sin(th));
-    const N = 40, M = 6, pos = [], idx = [];
-    for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) { const ph = phi0 + w * i / N, th = top(ph) + (bot(ph) - top(ph)) * j / M; pos.push(...at(th, ph, R).toArray()); }
-    for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b2 = a + 1, c = a + N + 1, d = c + 1; idx.push(a, c, b2, b2, c, d); }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-    K.vgrad(geo, o.low, o.high, R * Math.cos(o.t2), R * Math.cos(o.t1));
-    const lens = new THREE.Mesh(geo, K.toon(0xffffff, Object.assign({ vertexColors: true }, o.mat || {})));
-    lens.userData.part = 'head'; g.add(lens);
-    const ink = basic(INK), tube = (pts, n) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n, o.ink || 0.013, 5), ink);
-    for (const f of [top, bot]) { const pts = []; for (let i = 0; i <= 32; i++) { const ph = phi0 + w * i / 32; pts.push(at(f(ph), ph, R + 0.003)); } g.add(tube(pts, 64)); }
-    for (const ph of [phi0, phi0 + w]) g.add(tube([at(top(ph), ph, R + 0.003), at(bot(ph), ph, R + 0.003)], 4));
-    /* cartoon shine: a wide and a thin slanted streak on each lens */
-    const glints = [];
-    for (const [ph, wid, len] of [[0.5, 0.05, 0.85], [0.36, 0.018, 0.7], [-0.42, 0.04, 0.6], [-0.54, 0.014, 0.45]]) {
-      const p0 = Math.PI / 2 + ph, mid = (top(p0) + bot(p0)) / 2, pnt = at(mid, p0, R + 0.008);
-      const gl = new THREE.Mesh(new THREE.PlaneGeometry(wid, (bot(p0) - top(p0)) * R * len), basic(0xffffff, { transparent: true, opacity: 0.6, side: THREE.DoubleSide }));
-      gl.position.copy(pnt); gl.lookAt(pnt.clone().multiplyScalar(2)); gl.rotateZ(-0.55); g.add(gl); glints.push(gl);
+  /* aviator shades: two gold-rimmed teardrop lenses sitting on the face over the eyes, each turned to follow the head and
+     dropping toward the bill, joined by a thin bridge, arms running back toward the ears. Lenses are a dark gradient with
+     slanted shine streaks. */
+  function glassesOn(K, face, o) {
+    const { THREE, part, basic } = K;
+    const drop = k => {
+      const sh = new THREE.Shape(), w = 0.1 * k, h = 0.06 * k;
+      sh.moveTo(-w, h); sh.lineTo(w * 0.9, h * 1.05); sh.quadraticCurveTo(w * 1.1, h, w * 0.95, -h * 0.4);
+      sh.quadraticCurveTo(w * 0.7, -h * 1.9, 0, -h * 1.7); sh.quadraticCurveTo(-w * 0.9, -h * 1.4, -w, h);
+      return sh;
+    };
+    const depth = 0.016, c = new THREE.Vector3(...o.c), R = o.R, glints = [], ends = [];
+    face.updateWorldMatrix(true, false);
+    for (const s of [-1, 1]) {
+      const n = new THREE.Vector3(o.eye[0] * s, o.eye[1], o.eye[2]).sub(c).normalize(), P = c.clone().addScaledVector(n, R + 0.018);
+      const g = new THREE.Group(); g.position.copy(P); face.add(g); g.lookAt(face.localToWorld(P.clone().add(n))); g.rotateZ(-s * (o.roll || 0));
+      const lensG = K.vgrad(new THREE.ShapeGeometry(drop(1), 12), o.low, o.high, -0.07, 0.07);
+      const lens = new THREE.Mesh(lensG, K.toon(0xffffff, Object.assign({ vertexColors: true }, o.lensMat || {}))); lens.position.z = 0.004; lens.userData.part = 'head'; g.add(lens);
+      const fr = drop(1.1); fr.holes.push(drop(1));
+      const frG = new THREE.ExtrudeGeometry(fr, { depth, bevelEnabled: false, curveSegments: 12 }); frG.translate(0, 0, -depth / 2);
+      g.add(part(frG, o.frame, { part: 'head', ow: 1.04, mat: o.frameMat }));
+      /* the drop leans toward the bill: mirror the right lens */
+      if (s === 1) g.scale.x = -1;
+      for (const [x, wid, len] of [[-0.035, 0.026, 0.1], [0.0, 0.01, 0.08]]) {
+        const gl = new THREE.Mesh(new THREE.PlaneGeometry(wid, len), basic(0xffffff, { transparent: true, opacity: 0.6 })); gl.position.set(x, 0.004, 0.009); gl.rotation.z = -0.6; g.add(gl); glints.push(gl);
+      }
+      ends.push({ g, s, m: s === 1 ? -1 : 1 });
     }
-    return { g, glints, at, top, bot, lens };
+    /* bridge and arms, in the face's own space */
+    face.updateWorldMatrix(true, true);
+    const toFace = v => face.worldToLocal(v.clone());
+    const inner = e => toFace(e.g.localToWorld(new THREE.Vector3(-e.s * 0.098 * e.m, 0.03, 0)));
+    const outer = e => toFace(e.g.localToWorld(new THREE.Vector3(e.s * 0.108 * e.m, 0.035, 0)));
+    const bMat = { part: 'head', ow: 1.25, mat: o.frameMat }, thick = 0.008;
+    const a = inner(ends[0]), b = inner(ends[1]), mid = a.clone().add(b).multiplyScalar(0.5); mid.z += 0.02; mid.y += 0.008;
+    face.add(part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, mid, b]), 10, thick, 5), o.frame, bMat));
+    for (const e of ends) {
+      const p0 = outer(e), back = new THREE.Vector3(o.c[0] + e.s * R * 0.97, p0.y + 0.01, o.c[2] - 0.06);
+      face.add(part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([p0, p0.clone().lerp(back, 0.5).add(new THREE.Vector3(e.s * 0.035, 0, 0)), back]), 10, thick * 0.8, 5), o.frame, bMat));
+    }
+    return { glints };
   }
   /* popped trench-coat collar: stiff pointed navy flaps standing up round the back and sides of the neck, flared out */
   function collarOn(K, body, o) {
@@ -211,7 +223,7 @@
     return { g, body, centerY: 0.55, head, mouth, top, eyes, blush, jaw, crest, wings, tail, hand, lift: 0, hover: false, pitchK: 1.3, footprint: 0.95, bouncy: 1.4, headDown: 0.1, update };
   }
 
-  /* ---------- 成年 / 化形: a sleek upright agent — chest out, head high, visor on, fedora tipped low ---------- */
+  /* ---------- 成年 / 化形: a sleek upright agent — chest out, head high, aviators on, fedora tipped low ---------- */
   function buildGrown(K, stage) {
     const { THREE, part, basic, mix } = K;
     const spirit = stage === 'ascend';
@@ -231,24 +243,19 @@
     /* everything on the head is carried chin-up */
     const face = new THREE.Group(); face.rotation.x = -0.08; head.add(face);
     const skull = part(new THREE.SphereGeometry(0.38, 36, 26), C.body, { part: 'head', mat: softGlow }); skull.position.set(0, 0.2, 0.04); face.add(skull);
-    /* the eyes sit behind the visor (the pages still blink them) */
+    /* the eyes sit behind the shades (the pages still blink them) */
     const eyes = eyesOn(K, face, [0.15, 0.32, 0.33], 0.9, C.body);
     const blush = [];
     /* a slimmer, longer bill with only a little flare */
     const { jaw, mouth } = billOn(K, face, [0, 0.15, 0.34], { w: 0.14, h: 0.05, l: 0.22, flare: 0.18 });
-    const visor = visorOn(K, face, {
-      c: [0, 0.2, 0.04], R: 0.4, w: 2.3, t1: 1.02, t2: 1.5, v: 0.2, notch: 0.06, tilt: 0,
-      high: spirit ? 0x221a52 : 0x161b33, low: spirit ? 0x8f7dff : 0x5b4fb0,
-      mat: spirit ? { emissive: new THREE.Color(0x6b5cff), emissiveIntensity: 0.22 } : { emissive: new THREE.Color(0x3a3470), emissiveIntensity: 0.15 }
+    const shades = glassesOn(K, face, {
+      c: [0, 0.2, 0.04], R: 0.38, eye: [0.15, 0.31, 0.33], roll: 0.06,
+      high: spirit ? 0x2a1f6a : 0x0d1020, low: spirit ? 0x9a88ff : 0x3a3f72,
+      frame: spirit ? 0xf0d27a : 0xd9b45a,
+      lensMat: spirit ? { emissive: new THREE.Color(0x6b5cff), emissiveIntensity: 0.3 } : null,
+      frameMat: spirit ? { emissive: new THREE.Color(0xffd77a), emissiveIntensity: 0.35 } : null
     });
-    let scan = null;
-    if (spirit) {
-      /* a glowing scan line runs across the ascended visor */
-      const pts = []; for (let i = 0; i <= 24; i++) { const ph = Math.PI / 2 - 1.1 + 2.2 * i / 24; pts.push(visor.at((visor.top(ph) + visor.bot(ph)) / 2, ph, 0.404)); }
-      scan = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.009, 4), basic(0xffffff, { transparent: true, opacity: 0.9 }));
-      visor.g.add(scan);
-    }
-    /* the fedora is the crest (the page rocks it gently), tipped low over the visor at a rakish angle */
+    /* the fedora is the crest (the page rocks it gently), tipped low over the shades at a rakish angle */
     const crest = hatOn(K, face, spirit
       ? { y: 0.55, z: 0.0, rx: 0.2, rz: -0.2, k: 0.98, mat: softGlow, band: C.band, bandMat: { emissive: new THREE.Color(C.band), emissiveIntensity: 0.3 } }
       : { y: 0.54, z: 0.01, rx: 0.22, rz: -0.22, k: 0.98 });
@@ -331,11 +338,10 @@
       update = now => {
         halo.rotation.z = now * 0.3;
         motes.forEach((f, i) => { const a = now * 0.7 + i * 1.047; f.position.set(Math.cos(a) * 1.15, 0.75 + Math.sin(now * 1.6 + i * 2) * 0.28, Math.sin(a) * 1.15); f.rotation.y = now * 2; f.material.opacity = 0.55 + 0.4 * Math.sin(now * 2 + i); });
-        glintPulse(visor.glints, now, 3.6, 0.45);
-        const k = (now * 0.8) % 1; scan.rotation.x = (k - 0.5) * 0.26; scan.material.opacity = 0.35 + 0.6 * Math.sin(k * Math.PI);
+        glintPulse(shades.glints, now, 3.6, 0.45);
       };
     } else {
-      update = now => { glintPulse(visor.glints, now, 4.5, 0.55); curl.rotation.x = Math.sin(now * 2.2) * 0.08; };
+      update = now => { glintPulse(shades.glints, now, 4.5, 0.55); curl.rotation.x = Math.sin(now * 2.2) * 0.08; };
     }
     return { g, body, centerY: cy, head, mouth, top, eyes, blush, jaw, crest, wings, tail, hand, lift: 0, hover: spirit, pitchK: spirit ? 0.9 : 1, footprint: spirit ? 1.15 : 1.1, bouncy: 1, headDown: 0.06, update };
   }
@@ -358,8 +364,8 @@
     },
     stageNotes: {
       baby: '毛茸茸的鹅黄小鸭：圆脑袋高高抬着，一双眼角压低的锐利小眼睛，头顶三根往后梳的尖翘呆毛，短扁嘴，迷你墨镜推在额头上，一副随时出任务的机灵样。',
-      adult: '挺胸抬头的白色特工鸭，身子修长前高后翘：一圈藏青包脸护目墨镜泛着紫光，藏青礼帽压低斜戴，竖起的风衣立领，胸前一条藏青细领带，脸侧一只淡紫耳麦拖着卷线；翅尖染成藏青，尾巴上翘一根藏青卷羽。',
-      ascend: '化形后的特工鸭：护目镜亮起淡紫灵光，一道扫描光来回扫过；双翅展开，从藏青渐变到淡紫、羽尖发白；礼帽换上发光帽带，领带亮起淡紫灵光，身后一圈光环，几点光尘环绕。'
+      adult: '挺胸抬头的白色特工鸭，身子修长前高后翘：一副金边飞行员墨镜，深色泪滴镜片带着反光，藏青礼帽压低斜戴，竖起的风衣立领，胸前一条藏青细领带，脸侧一只淡紫耳麦拖着卷线；翅尖染成藏青，尾巴上翘一根藏青卷羽。',
+      ascend: '化形后的特工鸭：金边墨镜微微发光，镜片亮起淡紫灵光；双翅展开，从藏青渐变到淡紫、羽尖发白；礼帽换上发光帽带，领带亮起淡紫灵光，身后一圈光环，几点光尘环绕。'
     },
     build(K, stage) { return stage === 'baby' ? buildBaby(K) : buildGrown(K, stage); }
   };
