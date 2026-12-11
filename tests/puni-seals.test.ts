@@ -5,7 +5,7 @@ import {startDuel,applyDuelMove,type DuelFighter} from '../lib/domain/pet-duel-r
 import {petLoadout,petSkillUp,loadoutChoices} from '../lib/domain/pet-skills';
 import {coinFixture,coinEpoch} from './helpers/automatic-coins-fixture';
 const ids=['seal_void','seal_element','seal_energy','seal_life','seal_cycle','seal_eternal','seal_purity'] as const;
-function duel(chosen:SkillId[],hp=1000){const f:DuelFighter={kind:'puni',stage:'ascend',level:20,hp,max:1000,petId:'puni',name:'谱尼',moves:chosen},enemy:DuelFighter={...f,hp:100000,max:100000,petId:'enemy',name:'对手',moves:[]};const st=startDuel([{playerId:'a',pets:[f]},{playerId:'b',pets:[enemy]}],42,22);st.turn=0;return st}
+function duel(chosen:SkillId[],hp=1000){const f:DuelFighter={kind:'puni',stage:'ascend',level:20,hp,max:1000,petId:'puni',name:'谱尼',moves:chosen},enemy:DuelFighter={...f,hp:100000,max:100000,petId:'enemy',name:'对手',moves:[]};const st=startDuel([{playerId:'a',pets:[f]},{playerId:'b',pets:[enemy]}],42,23);st.turn=0;return st}
 test('七大封印全部可见并按品阶解锁；每场仍只带四技能，其他灵宠不能学',()=>{
  const all=skillsAt('puni','ascend');for(const id of ids)assert.equal(all.filter(s=>s.id===id).length,1);assert.equal(new Set(all.map(s=>s.id)).size,9);
  assert.equal(skillsAt('puni','baby').length,3);assert.equal(skillsAt('puni','adult').length,6);assert.equal(all.length,9);assert.deepEqual(elementsOf('puni'),['圣灵']);for(const kind of ['qing','fire','water','turtle','dragon'] as const){assert.equal(elementFactor('puni',kind),1);assert.equal(elementFactor(kind,'puni'),1)}
@@ -26,7 +26,7 @@ test('永恒重置其他技能冷却，圣洁净化负面状态并恢复护体',
 });
 test('轮回必须携带且只复活一次；自动斗法与约战都实际生效并可确定性回放',()=>{
  const st=duel(['seal_cycle'],1);st.turn=1;st.sides[1].pets[0].f.boost=100;const first=applyDuelMove(st,1,{type:'skill',skill:'basic'});assert.equal(first[0].rise,true);assert.equal(st.sides[0].pets[0].hp,400);assert.match(first[0].note!,/轮回/);applyDuelMove(st,0,{type:'skill',skill:'basic'});applyDuelMove(st,1,{type:'skill',skill:'basic'});assert.equal(st.end?.winner,1);assert.equal(st.steps.filter(x=>x.rise).length,1);
- const f:Fighter={kind:'puni',stage:'ascend',level:20,hp:1,max:1000,moves:['seal_cycle']};assert.equal(canRebirth(f,22),true);assert.equal(canRebirth({...f,moves:['seal_void']},22),false);
- const foe:Fighter={kind:'dragon',stage:'ascend',level:100,hp:100000,max:100000,boost:100};const a=fight(f,foe,42,22);assert.equal(a.steps.filter(x=>x.rise).length,1);assert.deepEqual(a,fight(f,foe,42,22));
+ const f:Fighter={kind:'puni',stage:'ascend',level:20,hp:1,max:1000,moves:['seal_cycle']};assert.equal(canRebirth(f,23),true);assert.equal(canRebirth({...f,moves:['seal_void']},23),false);
+ const foe:Fighter={kind:'dragon',stage:'ascend',level:100,hp:100000,max:100000,boost:100};const a=fight(f,foe,42,23);assert.equal(a.steps.filter(x=>x.rise).length,1);assert.deepEqual(a,fight(f,foe,42,23));
  assert.ok(petMaxHp('puni','ascend',20)>0);
 });

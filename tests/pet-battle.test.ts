@@ -5,7 +5,7 @@ import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {affinityFor,petAffinityOf,petLevelOf,petStage,type PetKind,type PetRecord} from '../lib/domain/pets';
 import {battleMarks,markOf} from '../lib/domain/pet-buffs';
-import {skillEffectId,levelShare,defenseScale,fineOf,levelGap,rewardShare,power,winnerHalfHp,winnerHpAt,winnerHealSince,winnerMaxSince,roundsAt,elementOf,elementsOf,elementSteps,elementFactor,artsFor,heals,supportEffects,carrySkillLevels,rebirthShare,petDefense,battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince,powerOf,type FightStage} from '../lib/domain/pet-battle-rules';
+import {skillEffectId,movesOf,skillDamageFactor,skillHealFactor,moveHealShare,skillLevelNote,levelShare,defenseScale,fineOf,levelGap,rewardShare,power,winnerHalfHp,winnerHpAt,winnerHealSince,winnerMaxSince,roundsAt,elementOf,elementsOf,elementSteps,elementFactor,artsFor,heals,supportEffects,carrySkillLevels,rebirthShare,petDefense,battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince,powerOf,type FightStage} from '../lib/domain/pet-battle-rules';
 import {winnerHp,isWounded,recovering,limitsOf,hpRate,sortieState,petBattle,petBattleReset,petBattleLimits,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll,petRevivePlayer} from '../lib/domain/pet-battle';
 import {giftPackNotices} from '../lib/domain/gift-packs';
 import {applyDuelMove,startDuel} from '../lib/domain/pet-duel-rules';
@@ -676,4 +676,14 @@ test('等级压制从相差 10 级才开始 (v21): under 10 levels all of it; fr
  assert.equal(rewardShare({stage:'ascend',level:20},{stage:'adult',level:15},21),0.5,'a stage higher: half, the 5 levels take nothing');
  assert.equal(rewardShare({stage:'adult',level:8},{stage:'adult',level:1},21),1);
  assert.equal(fineOf({stage:'adult',level:8},{stage:'adult',level:1},21),5,'losing to one 7 levels higher costs the full 5');
+});
+
+test('技能每一级都有差距 (v22): kind-tuned growth, guard moves heal a little, no Lv.5 cooldown jump; v21 as before',()=>{
+ assert.equal(Math.round((skillDamageFactor(5,22,'fire')-1)*100),22);assert.equal(Math.round((skillDamageFactor(5,21,'fire')-1)*100),12);
+ assert.equal(Math.round((skillHealFactor(3,22,'water')-1)*1000),55);assert.equal(Math.round((skillHealFactor(3,21,'water')-1)*100),12);
+ assert.equal(moveHealShare('veil',1,22,'water'),undefined,'Lv.1 guard: no heal');assert.ok(Math.abs(moveHealShare('veil',3,22,'water')!-0.015*0.55*2)<1e-9);
+ assert.equal(moveHealShare('veil',5,21,'water'),undefined,'v21: a guard move does not heal');assert.equal(moveHealShare('foxfire',5,22,'fire'),undefined);
+ const fox=(v:number)=>movesOf({kind:'fire',stage:'ascend',skills:{foxfire:5}},v).find(s=>s.id==='foxfire')!.cd;
+ assert.equal(fox(21),2);assert.equal(fox(22),3);
+ assert.match(skillLevelNote(3,'veil',3,'water'),/另回复 2% 气血/);assert.ok(!skillLevelNote(5,'foxfire',3,'fire').includes('冷却'));
 });

@@ -5,10 +5,10 @@ import {isNature,petNatures,type NatureId} from './pet-natures';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=22;
+export const battleRulesVersion=23;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
- * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）；v21 等级压制从相差 10 级才开始（levelGrace）。 */
+ * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）；v21 等级压制从相差 10 级才开始（levelGrace）；v22 技能每级差距加大（skillGrowth）。 */
 export const replayableFrom=2;
 export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip','petLoadout','petRaidHit'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
@@ -126,7 +126,7 @@ export function elementFactor(a:PetKind,b:PetKind,v:number=battleRulesVersion){r
 /** Attack, defence and speed at each stage; each kind leans one way. Tuned with scripts/pet-battle-sim.mjs so any two
  * pets of the same stage at full 气血 win 40% to 60% of the time. */
 const stageStats:Record<FightStage,{atk:number;def:number;spd:number}>={baby:{atk:15,def:8,spd:10},adult:{atk:22,def:10,spd:10},ascend:{atk:29,def:12,spd:10}};
-/** v22 新增谱尼；其他种类沿用原系数，历史战报按其保存的版本回放。 */
+/** v23 新增谱尼；其他种类沿用原系数，历史战报按其保存的版本回放。 */
 export const lean:Record<PetKind,{atk:number;def:number;spd:number;hp:number}>={
  puni:{atk:6,def:6,spd:3,hp:6},
  qing:{atk:1.016,def:0.92,spd:1.15,hp:0.97},
@@ -301,7 +301,7 @@ const sealEffects:Partial<Record<SkillId,SkillId>>={seal_void:'lurk',seal_elemen
 export const skillEffectId=(id:SkillId):SkillId=>sealEffects[id]??id;
 /** The moves of a kind at a stage under rules `v`. */
 export const skillsAt=(kind:PetKind,stage:FightStage,v:number=battleRulesVersion)=>{
- if(kind==='puni'&&v>=22)return puniSkills.slice(0,puniSkillCount[stage]);
+ if(kind==='puni'&&v>=23)return puniSkills.slice(0,puniSkillCount[stage]);
  const before=skillsBefore[kind],base=before&&v<before.until?before.list:petSkills[kind];
  const swap=skillSwaps[kind],list=swap&&v<swap.since?base.map((x,i)=>i===swap.slot?swap.old:x):base;
  return list.slice(0,skillCount[stage]);
@@ -354,10 +354,34 @@ export function artEffect(id:ArtId,level:number){
   case 'pojun':return `伤害 ${times(p.mult!)}，会心几率 ${pct(p.crit!)}%`;
  }
 }
-/** A pet's own move at a higher level: damage and healing up, and at Lv.5 one move less to cool down. */
-export const skillDamageFactor=(level:number)=>1+0.03*(lvClamp(level)-1);
-export const skillHealFactor=(level:number)=>1+0.06*(lvClamp(level)-1);
-export const skillLevelNote=(level:number)=>{const lv=lvClamp(level);return lv<=1?'':`伤害 +${pct(skillDamageFactor(lv)-1)}%、回复 +${pct(skillHealFactor(lv)-1)}%${lv>=skillMaxLevel?'、冷却 −1':''}`};
+/** A pet's own move at a higher level. Before v22 each level gave +3% damage and +6% healing and Lv.5 one turn less to
+ * cool down; heal-heavy kinds then gained far more from 悟道丹 than the others (Lv.5 against Lv.1: 60% to 100%), and most
+ * of it came at Lv.5. From v22 (2026-12-11 宗主: 技能平衡、每一级都要有差距) every level adds the same kind-tuned share to
+ * damage and healing (skillGrowthOf) and no cooldown jump, so each level is a step and every kind gains about alike. */
+export const skillGrowth={since:22,old:{dmg:0.03,heal:0.06},step:0.05,guardHeal:0.015} as const;
+/** Per-kind factor on skillGrowth.step (v22), tuned by simulation (化形 Lv.20, every kind against every other): all moves
+ * at Lv.5 against the field at Lv.1 wins about 22 points more often than at Lv.1, alike for every kind, and with every
+ * kind at Lv.5 each wins about as often as with every kind at Lv.1, so training does not reshuffle who is strong. Kinds that heal or guard a lot get less. */
+export const skillGrowthKind:Partial<Record<PetKind,number>>={qing:0.8,fire:1.1,water:0.55,dragon:0.8,phoenix:0.8,qilin:0.5,tiger:0.7,turtle:0.7,kun:0.9,axolotl:0.85,duck:0.95,moon:0.75,fairy:0.75,psyduck:0.55,arceus:0.65,pikachu:0.8,wolf:0.85,panda:0.65,leopard:0.7,baize:0.75};
+export const skillGrowthOf=(kind:PetKind|undefined,v:number=battleRulesVersion)=>v>=skillGrowth.since?{dmg:skillGrowth.step*(kind?skillGrowthKind[kind]??1:1),heal:skillGrowth.step*(kind?skillGrowthKind[kind]??1:1)}:skillGrowth.old;
+export const skillDamageFactor=(level:number,v:number=battleRulesVersion,kind?:PetKind)=>1+skillGrowthOf(kind,v).dmg*(lvClamp(level)-1);
+export const skillHealFactor=(level:number,v:number=battleRulesVersion,kind?:PetKind)=>1+skillGrowthOf(kind,v).heal*(lvClamp(level)-1);
+/** A move that neither hits nor heals (水幕、玉甲、玄甲、虎踞、潜伏…): from v22 each level above 1 also brings back a little
+ * 气血 (skillGrowth.guardHeal a level, times the kind's factor), so training it is a step too. */
+export const guardOnly=(id:SkillId)=>{const effect=skillEffectId(id);return damaging[effect]===undefined&&heals[effect]===undefined&&effect!=='rebirth'&&!isArt(id)};
+/** The share of 气血 a move brings back at `level` under rules `v`, or undefined: its own healing grown with the level, and from
+ * v22 a guard-only move's small heal. Used by 斗法 and 约战 alike. */
+export function moveHealShare(id:SkillId,level:number,v:number,kind?:PetKind){
+ id=skillEffectId(id);
+ if(heals[id]!==undefined)return v>=7?heals[id]!*skillHealFactor(level,v,kind):heals[id];
+ if(v>=skillGrowth.since&&guardOnly(id)&&lvClamp(level)>1)return skillGrowth.guardHeal*(kind?skillGrowthKind[kind]??1:1)*(lvClamp(level)-1);
+ return undefined;
+}
+/** How many turns faster a move cools down at `level`: one at Lv.5, before v22 only. */
+export const skillCdCut=(id:SkillId,cd:number,level:number,v:number=battleRulesVersion)=>cd>=2&&lvClamp(level)>=skillMaxLevel&&v<skillGrowth.since?1:0;
+export const skillLevelNote=(level:number,id?:SkillId,cd=3,kind?:PetKind)=>{const lv=lvClamp(level),cut=id?skillCdCut(id,cd,lv):lv>=skillMaxLevel?1:0,hits=!id||damaging[skillEffectId(id)]!==undefined,mends=!id||heals[skillEffectId(id)]!==undefined,guard=id&&guardOnly(id)?moveHealShare(id,lv,battleRulesVersion,kind):undefined;
+ const parts=[hits?`伤害 +${pct(skillDamageFactor(lv,battleRulesVersion,kind)-1)}%`:'',mends?`回复 +${pct(skillHealFactor(lv,battleRulesVersion,kind)-1)}%`:'',guard?`另回复 ${pct(guard)}% 气血`:'',cut?`冷却 −${cut}`:''].filter(Boolean);
+ return lv<=1||!parts.length?'':parts.join('、')};
 /** 悟道丹 for the next level: its own move from Lv.n takes n; learning a 秘术 takes 3, and from Lv.n it takes n+1. */
 export const wisdomCost={up:(level:number)=>lvClamp(level),learn:3,artUp:(level:number)=>lvClamp(level)+1} as const;
 /** The level of a move in a fight under rules `v`: always 1 before v7. */
@@ -366,7 +390,7 @@ export const skillLevelOf=(f:Pick<Fighter,'skills'>,id:SkillId,v:number=battleRu
 export function movesOf(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'>,v:number=battleRulesVersion):Skill[]{
  const own=skillsAt(f.kind,f.stage,v);if(v<7)return own;
  const arts=(f.arts??[]).filter(id=>isArt(id)&&artsFor(f.kind).includes(id)).slice(0,artSlots[f.stage]);
- const all=[...own.map(s=>s.cd>=2&&skillLevelOf(f,s.id,v)>=skillMaxLevel?{...s,cd:s.cd-1}:s),
+ const all=[...own.map(s=>{const cut=skillCdCut(s.id,s.cd,skillLevelOf(f,s.id,v),v);return cut?{...s,cd:s.cd-cut}:s}),
   ...arts.map(id=>({id,name:petArts[id].name,effect:artEffect(id,skillLevelOf(f,id,v)),cd:petArts[id].cd}))];
  return v<loadoutSince?all:pickLoadout(all,f.moves??(f.kind==='puni'?['seal_void','seal_life','thunder']:undefined));
 }
@@ -383,7 +407,7 @@ export function pickLoadout<T extends {id:string}>(all:readonly T[],chosen:reado
 /** How hard a move hits in all, for picking the hardest one: the same as before for v6 and older. */
 export function movePower(f:Pick<Fighter,'skills'>,id:SkillId,v:number=battleRulesVersion){
  if(isArt(id)){const p=artPower(id,skillLevelOf(f,id,v));return (p.mult??0)*(p.hits??1)}
- const effect=skillEffectId(id),m=damaging[effect];return m===undefined?undefined:m*(hitsOf[effect]??1)*(v>=7?skillDamageFactor(skillLevelOf(f,id,v)):1);
+ const effect=skillEffectId(id),m=damaging[effect];return m===undefined?undefined:m*(hitsOf[effect]??1)*(v>=7?skillDamageFactor(skillLevelOf(f,id,v),v,(f as Partial<Fighter>).kind):1);
 }
 
 /** One side as it went into the fight. */
@@ -451,7 +475,7 @@ export function supportMove(id:SkillId,me:Pick<Side,'guard'|'armor'|'charged'>,s
 }
 
 /** 轮回只有携带时生效；原有灵凰、白泽的自动重生规则保持原样。 */
-export function canRebirth(f:Fighter,v:number){return f.stage==='ascend'&&!!rebirthNote[f.kind]&&(f.kind!=='puni'||v>=22&&movesOf(f,v).some(s=>s.id==='seal_cycle'))}
+export function canRebirth(f:Fighter,v:number){return f.stage==='ascend'&&!!rebirthNote[f.kind]&&(f.kind!=='puni'||v>=23&&movesOf(f,v).some(s=>s.id==='seal_cycle'))}
 export function puniSealEffect(id:SkillId,me:Side,step:{note?:string}){
  if(id==='seal_void'){me.dodgeOdds=1;step.note='虚无封印：闪避下一击'}
  if(id==='seal_purity'){me.burn=0;me.weak=0;me.slow=0;me.foiled=false;step.note='圣洁封印：净化护体'}
@@ -496,7 +520,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const hits:NonNullable<BattleStep['hits']>=[];
   const lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv):undefined;
   const effect=skillEffectId(move.id);
-  const base=damaging[effect],mult=base===undefined?undefined:v>=7?base*skillDamageFactor(lv):base;
+  const base=damaging[effect],mult=base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base;
   if(art){if(art.mult!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(hit(me,foe,art.mult,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
   else if(hitsOf[effect]){for(let k=0;k<hitsOf[effect]!;k++)if(!k||foe.hp>0)hits.push(hit(me,foe,mult!))}
   else if(effect==='rend')hits.push(hit(me,foe,mult!,{crit:0.36}));
@@ -526,7 +550,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(effect==='lurk'){me.dodge=true;me.dodgeOdds=v>=dodgeOdds.since?dodgeOdds.lurk:1;step.note='潜伏起来'}
   supportMove(effect,me,step);puniSealEffect(move.id,me,step);
   if(effect==='feint'&&hits[0]&&!hits[0].miss&&(v<dodgeOdds.since||rand()<dodgeOdds.feint)){foe.foiled=true;step.note='声东击西'}
-  const share=art?.heal??(heals[effect]===undefined?undefined:v>=7?heals[effect]!*skillHealFactor(lv):heals[effect]);
+  const share=art?.heal??moveHealShare(move.id,lv,v,me.f.kind);
   if(share!==undefined){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(bodyOf(me.f)*share));step.heal=me.hp-before}
   if(move.id==='swallow'||move.id==='heart'){const dealt=hits.reduce((n,h)=>n+h.damage,0),before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(dealt/2));if(me.hp>before)step.heal=me.hp-before}
   if(hits.length)step.hits=hits;
