@@ -6,7 +6,24 @@ import type {DuelStep} from '../domain/pet-duel-rules';
 let openRoom:string|null=null;const listeners=new Set<()=>void>();
 export const duelRoomNow=()=>openRoom;
 export function subscribeDuelRoom(f:()=>void){listeners.add(f);return ()=>{listeners.delete(f)}}
-export function openDuelRoom(id:string|null){openRoom=id;listeners.forEach(f=>f())}
+/** The open room is kept for the tab too: when opening it reloads the page (its code changed with a new version of the
+ * site, usually while waiting in 匹配), the room opens again once the page is back (resumeDuelRoom). */
+const roomKey='yulin-duel-room';
+const tabStore=()=>{try{return typeof sessionStorage==='undefined'?null:sessionStorage}catch{return null}};
+export function openDuelRoom(id:string|null){
+ openRoom=id;
+ try{const s=tabStore();if(id)s?.setItem(roomKey,id);else s?.removeItem(roomKey)}catch{/* private mode: only no resuming */}
+ listeners.forEach(f=>f());
+}
+/** With the club data: `live` is this member's duel under way (accepted), if any. The room this tab had open opens again;
+ * once that duel is no longer under way, it is forgotten. */
+type TabStore=Pick<Storage,'getItem'|'removeItem'>|null;
+export function resumeDuelRoom(live:string|undefined,store:TabStore=tabStore()){
+ let kept:string|null=null;try{kept=store?.getItem(roomKey)??null}catch{return}
+ if(!kept)return;
+ if(kept!==live){try{store?.removeItem(roomKey)}catch{/* nothing to forget */}return}
+ if(openRoom!==live){openRoom=live;listeners.forEach(f=>f())}
+}
 
 export const duelEndText={knockout:'全部击倒',limit:'打满回合比剩余气血',forfeit:'认输',left:'离开房间超过 20 秒'} as const;
 const label=(kind:string)=>petInfo(kind)?.label??'灵宠';

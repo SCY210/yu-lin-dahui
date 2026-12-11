@@ -161,7 +161,8 @@ export function PetHome({data,open,run,busy=false}:Props){
  const pets=data.treasureShop.pets,queue=useQueue(run),[viewId,setViewId]=useState<string|null>(null);
  const pet=pickView(pets,viewId),grown=useRef(new Set<string>());
  // battles fought against this member while away, or a pet of theirs away in 羁押: 斗法 is the tab shown first
- const [tab,setTab]=useState<Tab>(()=>battleNews(pets.battle)?'battle':'pet');
+ // a duel under way (back after a reload while in its room) shows 斗法 first too
+ const [tab,setTab]=useState<Tab>(()=>battleNews(pets.battle)||pets.battle?.duel?.current?.status==='accepted'?'battle':'pet');
  useEffect(()=>{
   if(pet?.canGrow&&!grown.current.has(pet.id)){grown.current.add(pet.id);void queue('petGrow',{petId:pet.id})}
  },[pet?.id,pet?.canGrow,queue]);

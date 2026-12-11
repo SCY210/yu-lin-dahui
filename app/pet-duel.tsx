@@ -22,6 +22,9 @@ function Duel({battle,duel:d,run,busy}:{battle:BattleView;duel:BattleView['duel'
  const block=battle.block??(battle.busy?'活动进行中不能约战':'');
  const sizes=d.sizes.filter(n=>n<=Math.max(1,d.roster));
  const matched=useCallback((duelId:string)=>{setMatching(null);openDuelRoom(duelId)},[]);
+ // fetch the room's code now, while this page's version is still the one served: after a new version, a match found
+ // later would otherwise have to reload the page to open the room
+ useEffect(()=>{void import('./pet-duel-room').catch(()=>undefined)},[]);
  const others=Object.entries(lobby??{}).filter(([,n])=>n>0);
  return <section className="pd-invite" aria-label="约战">
   <b>约战 <small>随机匹配一位同时在找对手的球友，两人轮流亲自出招</small></b>

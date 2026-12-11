@@ -62,7 +62,7 @@ import {clearClubCache,createClubCacheWriter,readClubCache} from '../lib/client/
 import {listenForSessionChanges,notifySessionChange} from '../lib/client/session-sync';
 import {flushSync} from 'react-dom';
 import {Activity,lazy,useEffect,useLayoutEffect,useState,useCallback,useRef,useSyncExternalStore} from 'react';
-import {duelRoomNow,openDuelRoom,subscribeDuelRoom} from '../lib/client/pet-duel';
+import {duelRoomNow,openDuelRoom,resumeDuelRoom,subscribeDuelRoom} from '../lib/client/pet-duel';
 import {Home,CalendarDays,Trophy,User,Plus,Clock,Users,Settings,Download,PawPrint} from 'lucide-react';
 import {Toaster,toast} from 'sonner';
 import {month,type Event} from '../lib/domain/types';
@@ -287,6 +287,11 @@ export default function ClubApp(){
  // 灵宠约战 (docs/PET_DUEL.md): the room of the duel, whichever page opened it
  const duelRoom=useSyncExternalStore(subscribeDuelRoom,duelRoomNow,()=>null);
  const duelDone=useCallback(()=>{void refresh()},[refresh]);
+ // the room this tab had open comes back after a reload (a new version of the site while matching), while that duel is on
+ const liveDuel=data?.treasureShop?.pets?.battle?.duel?.current;
+ const liveDuelId=liveDuel?.status==='accepted'?liveDuel.id:undefined;
+ const duelPlayer=data?.me?.playerId;
+ useEffect(()=>{if(duelPlayer)resumeDuelRoom(liveDuelId)},[duelPlayer,liveDuelId]);
  const open=(title:string,a:string,v:Record<string,unknown>,fields:Field[],convert?:Form['convert'],description?:string)=>setForm(prepareTreasureForm({title,action:a,values:v,fields,convert,description}));
  live.current.open=open;
  const formatSelection=(format=rankingFormat)=>format==='singles'?{format:'singles' as const}:{};
