@@ -333,7 +333,9 @@
   function legOn(K, body, curve, R, t, s, o) {
     const { THREE, part, V } = K, p = curve.getPointAt(t), tan = curve.getTangentAt(t), up = V(0, 1, 0);
     const side = new THREE.Vector3().crossVectors(tan, up); if (side.lengthSq() < 1e-4) side.set(1, 0, 0); side.normalize().multiplyScalar(s);
-    const fwd = V(tan.x, 0, tan.z); if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, 1); fwd.normalize();
+    /* the curve runs head to tail, so the way the dragon faces is against its tangent; turn that toward the viewer a little
+       so the paws and talons read from the front */
+    const fwd = V(-tan.x, 0, -tan.z); if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, 1); fwd.normalize().lerp(V(0, 0, 1), o.face == null ? 0.5 : o.face).normalize();
     const r = R(t), at = p.clone().addScaledVector(side, r * 0.7).add(V(0, -r * 0.35, 0));
     const dir = side.clone().multiplyScalar(0.55).add(V(0, -1, 0)).addScaledVector(fwd, o.reach || 0.35).normalize(), L = o.L, lr = o.r;
     const g = new THREE.Group(); g.position.copy(at); body.add(g);
@@ -342,13 +344,15 @@
       aimPivot(K, f, dir.clone().multiplyScalar(L * 0.35), fwd.clone().negate().add(V(0, 0.6, 0)).addScaledVector(side, 0.4), lr * 2.6, 0.1); g.add(f); if (o.flames) o.flames.push(f);
     }
     const limb = part(new THREE.SphereGeometry(1, 16, 12), C.gold, { part: 'belly', ow: 1.1, mat: o.mat }); limb.scale.set(lr, L * 0.55, lr); limb.position.copy(dir).multiplyScalar(L * 0.4); limb.quaternion.setFromUnitVectors(up, dir); g.add(limb);
-    const pawAt = dir.clone().multiplyScalar(L * 0.9), paw = part(new THREE.SphereGeometry(1, 14, 10), C.goldLt, { part: 'belly', ow: 1.12, mat: o.mat }); paw.scale.set(lr * 1.25, lr * 0.85, lr * 1.3); paw.position.copy(pawAt); g.add(paw);
-    /* three hooked ivory talons */
-    const sideN = side.clone().normalize();
+    const pawAt = dir.clone().multiplyScalar(L * 0.9), paw = part(new THREE.SphereGeometry(1, 14, 10), C.goldLt, { part: 'belly', ow: 1.12, mat: o.mat }); paw.scale.set(lr * 1.05, lr * 0.78, lr * 1.0); paw.position.copy(pawAt); g.add(paw);
+    /* three toes splayed forward, each ending in an ivory talon that hooks down to grip */
+    const sideN = side.clone().normalize(), toeG = new THREE.SphereGeometry(1, 10, 8), talG = new THREE.ConeGeometry(lr * 0.22, lr * 0.75, 6);
     for (let i = -1; i <= 1; i++) {
-      const at = pawAt.clone().addScaledVector(fwd, lr * 1.0).addScaledVector(sideN, i * lr * 0.62).add(V(0, -lr * 0.2, 0));
-      const d = fwd.clone().addScaledVector(sideN, i * 0.35).add(V(0, -0.9, 0)), Lc = lr * 0.95;
-      g.add(aim(K, part(new THREE.ConeGeometry(lr * 0.26, Lc, 6), C.claw, { part: 'belly', ow: 1.18 }), at, d, Lc, 0.25));
+      const td = fwd.clone().addScaledVector(sideN, i * 0.45).add(V(0, -0.15, 0)).normalize(), tl = lr * (i ? 0.75 : 0.9);
+      const base = pawAt.clone().addScaledVector(td, lr * 0.7);
+      const toe = part(toeG, C.goldLt, { part: 'belly', ow: 1.14, mat: o.mat }); toe.scale.set(lr * 0.34, tl * 0.6, lr * 0.34); g.add(aim(K, toe, base, td, tl * 1.2, 0.5));
+      const tip = base.clone().addScaledVector(td, tl * 0.55);
+      g.add(aim(K, part(talG, C.claw, { part: 'belly', ow: 1.18 }), tip, td.clone().add(V(0, -1.1, 0)), lr * 0.75, 0.3));
     }
     return { g, paw: g.position.clone().add(pawAt), fwd };
   }
