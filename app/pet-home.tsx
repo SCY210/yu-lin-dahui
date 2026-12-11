@@ -8,6 +8,7 @@ import {PetMark,eggColor} from './pet-mark';
 import {deskPetEvent,deskPetOf,deskPetPick,deskPetShown,setDeskPetPick,setDeskPetShown} from './desk-pet';
 import {PetBattleSection,PetOwnerTools,PetVitals,battleNews} from './pet-battle';
 import {PetSkillPanel,WisdomCard} from './pet-skills';
+import {TourButton} from './new-feature-tour';
 import {battleRecovery,edgeOf} from '../lib/domain/pet-battle-rules';
 import './pet-home.css';
 
@@ -182,6 +183,7 @@ export function PetHome({data,open,run,busy=false}:Props){
   </div>
   <div className="pet-body">
    {pets.canClaim&&<div className="pet-card pet-claim"><span className="pet-dot gold" aria-hidden="true"/><div><b>领取灵蛋 <em>免费</em></b><small>每人一颗，从{drawNames}里随机，领到后直接放进孵化巢。</small></div><button type="button" className="primary" disabled={busy} onClick={claim}>领取</button></div>}
+   {battle?.learning&&<div className="nf-again-row"><TourButton wisdom={battle.learning.wisdom}/></div>}
    <div className="pet-tabs" role="tablist" aria-label="灵宠园">{tabs.map(([k,name,extra])=><button type="button" role="tab" key={k} aria-selected={shown===k} onClick={()=>setTab(k)}>{name}{extra}</button>)}</div>
    <div className="pet-pane" role="tabpanel" aria-label={tabs.find(([k])=>k===shown)?.[1]}>
     {shown==='pet'&&(pet?<PetPanel pet={pet} pets={pets} open={open} busy={busy} balance={data.treasureShop.balance}/>:<p className="pet-note">储物戒里还没有灵宠。{pets.canClaim?'先领取上面的免费灵蛋，':''}也可以在「商店」买一颗灵蛋。</p>)}

@@ -81,12 +81,14 @@ const TreasureShop=lazy(()=>import('./treasure-shop'));
 import {TreasureIcon} from './treasure-entry';
 import BonusPopup from './bonus-popup';
 import GiftPopup from './gift-popup';
+import {tourSeen} from '../lib/client/feature-tour';
 import {prepareTreasureForm,formWriteRequestId} from '../lib/client/treasure-write';
 import {registerClubWebMcp} from '../lib/client/club-webmcp';
 const AccountManager=lazy(()=>import('./account-manager'));
 // 天机战帖 announcement and the four's call to court (docs/DUELS.md); loaded once a duel game has started.
 const DuelAlert=lazy(()=>import('./duel-alert'));
 const PetNewsPopup=lazy(()=>import('./pet-news-popup'));
+const TourPopup=lazy(()=>import('./new-feature-tour'));
 const PetDuelRoomDialog=lazy(()=>import('./pet-duel-room'));
 const GuestManager=lazy(()=>import('./guest-manager'));
 const BlockedWordsManager=lazy(()=>import('./blocked-words-manager'));
@@ -324,6 +326,7 @@ export default function ClubApp(){
  {data.me&&page!=='simulation'&&<Deferred><NotificationPrompt key={data.me.id} accountId={data.me.id} blocked={busy||!!popupBounty||!!error||!!form||!!danger||!!preview||binding||changingPassword||changingUsername||visitBonuses.length>0||visitGifts.length>0||(needsGender(myGender)&&!genderAsked)||(needsPhone(myPhone)&&!phoneAsked)}/></Deferred>}
  {data.me?.playerId&&duelRoom&&<Deferred><PetDuelRoomDialog key={duelRoom} duelId={duelRoom} onClose={()=>openDuelRoom(null)} onDone={duelDone}/></Deferred>}
  {data.me?.playerId&&page!=='simulation'&&(data.treasureShop?.pets?.battle?.unseen??0)>0&&<Deferred><PetNewsPopup key={data.me.id} battle={data.treasureShop.pets.battle} busy={busy} blocked={busy||!!popupBounty||visitBonuses.length>0||visitGifts.length>0||!!error||!!form||!!danger||!!preview||binding||changingPassword||changingUsername||(needsGender(myGender)&&!genderAsked)||(needsPhone(myPhone)&&!phoneAsked)||startedDuels(data,Date.now()).length>0} seen={()=>petRun('petBattleSeen',{})} onOpen={page==='pets'?undefined:()=>setPage('pets')}/></Deferred>}
+ {data.me?.playerId&&page!=='simulation'&&data.treasureShop?.pets?.battle?.duel&&data.treasureShop.pets.battle.learning&&!tourSeen(data.me.id)&&<Deferred><TourPopup key={'tour-'+data.me.id} accountId={data.me.id} wisdom={data.treasureShop.pets.battle.learning.wisdom} blocked={busy||!!popupBounty||visitBonuses.length>0||visitGifts.length>0||!!error||!!form||!!danger||!!preview||binding||changingPassword||changingUsername||(needsGender(myGender)&&!genderAsked)||(needsPhone(myPhone)&&!phoneAsked)||startedDuels(data,Date.now()).length>0||(data.treasureShop.pets.battle.unseen??0)>0} onOpen={page==='pets'?undefined:()=>setPage('pets')}/></Deferred>}
  {error&&<p className="connection-note" role="status">暂时无法同步，正在显示上次数据。网络恢复后会自动更新。<button type="button" className="connection-refresh" onClick={()=>void refresh({manual:true})}>立即刷新</button></p>}
  {(data.setup||data.join)?<section className="card onboarding"><p className="eyebrow">相聚羽林 · 共赴球场</p><h1>{data.setup?'建立你的羽林大会':'加入羽毛球群'}</h1><p>{data.setup?'私有预览只对网站所有者开放。初始化后，这个已验证账号成为首位副宗主。':'输入群邀请码加入，邀请码不会授予副宗主权限。'}</p><p className="muted">原账号身份已验证</p><button className="primary" onClick={()=>open(data.setup?'初始化宗门':'加入群组',data.setup?'initialize':'join',{name:data.user.name==='Seedy'?'本地测试副宗主':'',invite:''},[text('name','我的昵称'),text('invite',data.setup?'设置至少8位群邀请码':'群邀请码')])}>{data.setup?'初始化群组':'输入邀请码加入'}</button><button onClick={signOut} className="ghost">退出登录</button></section>:<>
  {page==='home'&&<><div className="heading home-heading"><div><p className="eyebrow">{wuxia?'今日 · 赴约':'今日开局'}</p><h1>{wuxia?<><span className="wuxia-greeting-name">{name(data.me.playerId)}，</span><span className="wuxia-greeting-line">今日论剑。</span></>:<>{name(data.me.playerId)}，球场见。</>}</h1></div><Image unoptimized className="home-shuttle" src="/shuttlecock.webp" width={512} height={470} alt="" aria-hidden="true"/><div className="actions"><button className="secondary" onClick={()=>openProfile('')}>球友圈</button></div><ChristmasHero/><SpringHero/><FestivalHeroes/></div>
