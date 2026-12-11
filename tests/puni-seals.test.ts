@@ -10,9 +10,9 @@ test('七大封印全部可见并按品阶解锁；每场仍只带四技能，�
  const all=skillsAt('puni','ascend');for(const id of ids)assert.equal(all.filter(s=>s.id===id).length,1);assert.equal(new Set(all.map(s=>s.id)).size,9);
  assert.equal(skillsAt('puni','baby').length,3);assert.equal(skillsAt('puni','adult').length,6);assert.equal(all.length,9);assert.deepEqual(elementsOf('puni'),['圣灵']);for(const kind of ['qing','fire','water','turtle','dragon'] as const){assert.equal(elementFactor('puni',kind),1);assert.equal(elementFactor(kind,'puni'),1)}
  const s=coinFixture(),a=s.accounts[1];s.players[1].pets={items:[{id:'puni',kind:'puni',at:coinEpoch,hatchedAt:coinEpoch,grownAt:coinEpoch,ascendedAt:coinEpoch,source:'gift',affinity:0}],potions:{wisdom:20}};
- const p=s.players[1].pets.items[0];assert.equal(loadoutChoices(p,'ascend').length,8);
+ const p=s.players[1].pets.items[0];assert.equal(loadoutChoices(p,'ascend').length,9,'v25: 普通攻击 too');
  petLoadout(s,a,{petId:p.id,moves:['seal_cycle','seal_purity','seal_eternal']});assert.deepEqual(movesOf({...p,stage:'ascend',moves:p.loadout}).map(x=>x.id),['basic','seal_eternal','seal_purity','seal_cycle']);
- assert.throws(()=>petLoadout(s,a,{petId:p.id,moves:ids.slice(0,4)}));p.kind='qing' as typeof p.kind;assert.throws(()=>petSkillUp(s,a,{petId:p.id,skill:'seal_void',requestId:crypto.randomUUID()},coinEpoch),/技能/);
+ assert.throws(()=>petLoadout(s,a,{petId:p.id,moves:ids.slice(0,5)}),'at most four (v25: 普通攻击 may be left out)');p.kind='qing' as typeof p.kind;assert.throws(()=>petSkillUp(s,a,{petId:p.id,skill:'seal_void',requestId:crypto.randomUUID()},coinEpoch),/技能/);
 });
 test('虚无必闪下一次攻击，元素有伤害，能量护体并蓄力，生命恢复气血',()=>{
  const st=duel(['seal_void','seal_element','seal_energy']);applyDuelMove(st,0,{type:'skill',skill:'seal_void'});assert.equal(st.sides[0].pets[0].dodgeOdds,1);const hit=applyDuelMove(st,1,{type:'skill',skill:'basic'});assert.equal(hit[0].hits![0].miss,true);assert.equal(st.sides[0].pets[0].hp,1000);

@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
 import {elementOf,movesOf,skillLevelOf} from '../lib/domain/pet-battle-rules';
-import {duelElement,type DuelFighter,type DuelMove,type DuelState} from '../lib/domain/pet-duel-rules';
+import {duelElement,readySkills,type DuelFighter,type DuelMove,type DuelState} from '../lib/domain/pet-duel-rules';
 import {duelEndText,duelStepText} from '../lib/client/pet-duel';
 import {holdReplayOpen} from '../lib/client/pet-news';
 import {PetMark} from './pet-mark';
@@ -96,7 +96,8 @@ function Fight({view,left,send,onClose}:{view:RoomView;left:number|null;send:(m:
  const pets=useMemo(()=>[st.sides[0].pets.map(p=>({name:p.name,kind:p.f.kind})),st.sides[1].pets.map(p=>({name:p.name,kind:p.f.kind}))] as [{name:string;kind:string}[],{name:string;kind:string}[]],[st]);
  const lines=st.steps.slice(-8).reverse().map(x=>({n:x.n,text:duelStepText(x,you,view.names,pets)}));
  // its own moves at their levels, then the 秘术 it carries (docs/PET_SKILLS.md)
- const edge=duelElement(me.f.kind,foe.f.kind,st.bv),skills=movesOf(me.f,st.bv).filter(s=>s.id!=='rebirth');
+ // 携带的技能；四个都在冷却时（v25 起普攻可以不带），本能的普通攻击也列出来（readySkills）
+ const carried=movesOf(me.f,st.bv).filter(s=>s.id!=='rebirth'),edge=duelElement(me.f.kind,foe.f.kind,st.bv),skills=[...carried,...readySkills(st,you).filter(s=>!carried.some(c=>c.id===s.id))];
  const move=(m:DuelMove)=>send({t:'move',move:m});
  const away=view.absent[them]!==null;
  return <div className="pd-fight">

@@ -23,7 +23,7 @@ export const petWisdomBuyInput=z.object({quantity:z.number().int().min(1).max(20
 export const petSkillUpInput=z.object({petId:id,skill:skillId,requestId}).strict();
 export const petArtLearnInput=z.object({petId:id,art:skillId,requestId}).strict();
 export const petArtEquipInput=z.object({petId:id,art:skillId}).strict();
-export const petLoadoutInput=z.object({petId:id,moves:z.array(skillId).min(1).max(loadoutSize-1)}).strict();
+export const petLoadoutInput=z.object({petId:id,moves:z.array(skillId).min(1).max(loadoutSize)}).strict();
 const schemas={petWisdomBuy:petWisdomBuyInput,petSkillUp:petSkillUpInput,petArtLearn:petArtLearnInput,petArtEquip:petArtEquipInput,petLoadout:petLoadoutInput};
 export const petSkillActions=Object.keys(schemas) as (keyof typeof schemas)[];
 
@@ -38,7 +38,8 @@ export function equippedArts(pet:Pick<PetRecord,'kind'|'arts'|'artOn'>,stage:Fig
 }
 /** What it may carry besides its 普通攻击 (携带四技能, rules v20): its own moves of its stage, then the 秘术 it has learnt. */
 export function loadoutChoices(pet:Pick<PetRecord,'kind'|'arts'>,stage:FightStage):{id:SkillId;name:string}[]{
- const own=skillsAt(pet.kind,stage).slice(1).map(s=>({id:s.id,name:s.name}));
+ // v25 起普通攻击也能换掉，所以也在可选的里面
+ const own=skillsAt(pet.kind,stage).map(s=>({id:s.id,name:s.name}));
  const arts=artSlots[stage]?(pet.arts??[]).filter((a):a is ArtId=>isArt(a)&&artsFor(pet.kind).includes(a)).map(a=>({id:a as SkillId,name:petArts[a].name})):[];
  return [...own,...arts];
 }
@@ -108,7 +109,8 @@ export function petArtEquip(s:State,a:Account,input:unknown){
  pet.artOn=c.art;
  if(pet.loadout?.some(isArt))pet.loadout=[...new Set(pet.loadout.map(x=>isArt(x)?c.art:x))] as SkillId[];
 }
-/** 换技能 (携带四技能, 2026-12-11 宗主): which moves besides its 普通攻击 it takes into 斗法 and 约战, at most three. Free. */
+/** 换技能 (携带四技能, 2026-12-11 宗主): which moves it takes into 斗法 and 约战, at most four; from rules v25 its 普通攻击 too
+ * can be left at home (pickLoadout). Free. */
 export function petLoadout(s:State,a:Account,input:unknown){
  const c=petLoadoutInput.parse(input),p=member(s,a,'换技能'),pet=petOf(p,c.petId),stage=stageOf(pet);
  if(!stage)fail('灵蛋还不会技能');

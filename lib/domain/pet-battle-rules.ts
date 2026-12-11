@@ -5,10 +5,10 @@ import {isNature,petNatures,type NatureId} from './pet-natures';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=24;
+export const battleRulesVersion=25;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
- * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）；v21 等级压制从相差 10 级才开始（levelGrace）；v22 技能每级差距加大（skillGrowth）。 v24 秘术高一档（artTierSince）：每个秘术 Lv.1 就和灵宠自己最强的招差不多，修满明显更强。*/
+ * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）；v21 等级压制从相差 10 级才开始（levelGrace）；v22 技能每级差距加大（skillGrowth）。 v24 秘术高一档（artTierSince）：每个秘术 Lv.1 就和灵宠自己最强的招差不多，修满明显更强。v25 普攻也能换掉（freeLoadoutSince）：四个携带技能随便选，四个都在冷却时本能地普通攻击一下。*/
 export const replayableFrom=2;
 export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip','petLoadout','petRaidHit'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
@@ -409,13 +409,21 @@ export function movesOf(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'>,v
  const arts=(f.arts??[]).filter(id=>isArt(id)&&artsFor(f.kind).includes(id)).slice(0,artSlots[f.stage]);
  const all=[...own.map(s=>{const cut=skillCdCut(s.id,s.cd,skillLevelOf(f,s.id,v),v);return cut?{...s,cd:s.cd-cut}:s}),
   ...arts.map(id=>({id,name:petArts[id].name,effect:artEffect(id,skillLevelOf(f,id,v),v,f.kind),cd:petArts[id].cd}))];
- return v<loadoutSince?all:pickLoadout(all,f.moves??(f.kind==='puni'?['seal_void','seal_life','thunder']:undefined));
+ return v<loadoutSince?all:pickLoadout(all,f.moves??(f.kind==='puni'?['seal_void','seal_life','thunder']:undefined),v);
 }
 /** 携带四技能 (v20, 2026-12-11 宗主): a pet takes at most loadoutSize moves into a fight. Its 普通攻击 (the first move, no
  * cooldown) always comes, so it never stands with nothing ready; the other three are those chosen (Fighter.moves) that
  * it has, then, if fewer, the next ones in order. Before v20 it took all it had (up to six once ascended). */
 export const loadoutSince=20,loadoutSize=4;
-export function pickLoadout<T extends {id:string}>(all:readonly T[],chosen:readonly string[]|undefined):T[]{
+/** 普攻也能换掉（v25，2026-12-11 宗主）：四个携带技能从它所有的技能里随便选，普通攻击也可以不带。选的不到四个时照旧按顺序补满
+ * （先补普通攻击），所以只选过三个的灵宠和以前一模一样。四个都在冷却时，它本能地普通攻击一下（usableMoves），不会卡住。 */
+export const freeLoadoutSince=25;
+export function pickLoadout<T extends {id:string}>(all:readonly T[],chosen:readonly string[]|undefined,v:number=battleRulesVersion):T[]{
+ if(v>=freeLoadoutSince&&chosen?.length){
+  const picked=all.filter(s=>chosen.includes(s.id)).slice(0,loadoutSize);
+  for(const s of all)if(picked.length<loadoutSize&&!picked.includes(s))picked.push(s);
+  return all.filter(s=>picked.includes(s));
+ }
  const [basic,...rest]=all;if(!basic)return [];
  const picked=rest.filter(s=>chosen?.includes(s.id)).slice(0,loadoutSize-1);
  for(const s of rest)if(picked.length<loadoutSize-1&&!picked.includes(s))picked.push(s);
@@ -469,8 +477,15 @@ const first=new Set<SkillId>(['gust','veil','lurk','shell','nine','fullmoon','br
 
 /** The move a pet picks this round: healing when it is low, its hardest hit when the other is nearly down, a guard
  * when it is hurt, otherwise any ready move, the special ones a little more often. */
+/** The moves it can use now: those it carries that are not cooling down. From v25, when none is ready (it left its 普通攻击
+ * at home and all four are cooling down), its 普通攻击 anyway. */
+export function usableMoves(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'>,cd:Partial<Record<string,number>>,v:number):Skill[]{
+ const ready=movesOf(f,v).filter(s=>skillEffectId(s.id)!=='rebirth'&&!(cd[s.id]??0));
+ if(ready.length||v<freeLoadoutSince)return ready;
+ const basic=skillsAt(f.kind,f.stage,v)[0];return basic?[basic]:[];
+}
 export function choose(me:Side,foe:Side,rand:()=>number,v:number):Skill{
- const ready=movesOf(me.f,v).filter(s=>skillEffectId(s.id)!=='rebirth'&&!(me.cd[s.id]??0));
+ const ready=usableMoves(me.f,me.cd,v);
  const share=me.hp/me.f.max,foeShare=foe.hp/foe.f.max;
  const heal=ready.find(s=>heals[skillEffectId(s.id)]!==undefined||s.id==='budong');
  if(heal&&share<0.45)return heal;
