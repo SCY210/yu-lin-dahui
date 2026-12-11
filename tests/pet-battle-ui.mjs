@@ -53,7 +53,7 @@ try{
  assert.ok(page().includes('青羽灵雀 · 幼崽 Lv.1 · 替补守家'));assert.ok(!page().includes('碧玉麒麟 · 成年 Lv.3 · 替补守家'));
  await act(()=>buttons().filter(b=>text(b)==='挑战')[1].props.onClick());
  assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{targetId:'C',petId:'p1'});assert.ok(forms.at(-1).description.includes('由它替补守家'));
- assert.ok(forms.at(-1).description.includes('你比对方高 1 阶、高 2 级，赢了击倒羽币、亲密和回血只有平常的 40%（回复上限 20% 的气血）。输了扣 5 羽币。'),'以大欺小 by stage and level is said before the fight');
+ assert.ok(forms.at(-1).description.includes('你比对方高 1 阶，赢了击倒羽币、亲密和回血只有平常的 50%（回复上限 25% 的气血）。输了扣 5 羽币。'),'以大欺小 by stage is said before the fight; 2 levels higher takes nothing off (v21)');
  // Out of sorties: every challenge is off, with the reason.
  await mount(React.createElement(PetBattleSection,{data:data(battle({sorties:{left:0,cap:5,next:Date.now()+7*60000},block:'出征次数用完了，约 7 分钟后回来 1 次'})),open,run,busy:false}));
  assert.ok(page().includes('出征次数用完了，约 7 分钟后回来 1 次，现在不能出征'));assert.ok(page().includes('还能出征 0/5 次 · 约 7 分钟后回来 1 次'));

@@ -94,7 +94,7 @@ test('修炼: its own moves to Lv.5 (1+2+3+4 悟道丹), 秘术 of its element o
  // what goes into a fight: levels and the 秘术 carried, for the auto battle and the duel alike
  give(s,'A','water','adult');
  const log=petBattle(s,acct(s,'B'),{targetId:'A',petId:fox.id,requestId:uuid()},t0,()=>0.4);
- assert.equal(log.v,20);assert.equal(log.attacker.skills!.foxfire,5);assert.deepEqual(log.attacker.arts,['pojun']);
+ assert.equal(log.v,21);assert.equal(log.attacker.skills!.foxfire,5);assert.deepEqual(log.attacker.arts,['pojun']);
  assert.deepEqual(fight(log.attacker,log.defender,log.seed,log.v).winner,log.winner,'the replay fights the same');
  const roster=duelRoster(s,player(s,'B'),t0+day).find(f=>f.petId===fox.id)!;assert.deepEqual(roster.arts,['pojun']);assert.equal(roster.skills!.pojun,5);
 });

@@ -5,7 +5,7 @@ import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {affinityFor,petAffinityOf,petLevelOf,petStage,type PetKind,type PetRecord} from '../lib/domain/pets';
 import {battleMarks,markOf} from '../lib/domain/pet-buffs';
-import {defenseScale,fineOf,levelGap,rewardShare,power,winnerHalfHp,winnerHpAt,winnerHealSince,winnerMaxSince,roundsAt,elementOf,elementsOf,elementSteps,elementFactor,artsFor,heals,supportEffects,carrySkillLevels,rebirthShare,petDefense,battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince,powerOf,type FightStage} from '../lib/domain/pet-battle-rules';
+import {levelShare,defenseScale,fineOf,levelGap,rewardShare,power,winnerHalfHp,winnerHpAt,winnerHealSince,winnerMaxSince,roundsAt,elementOf,elementsOf,elementSteps,elementFactor,artsFor,heals,supportEffects,carrySkillLevels,rebirthShare,petDefense,battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince,powerOf,type FightStage} from '../lib/domain/pet-battle-rules';
 import {winnerHp,isWounded,recovering,limitsOf,hpRate,sortieState,petBattle,petBattleReset,petBattleLimits,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll,petRevivePlayer} from '../lib/domain/pet-battle';
 import {giftPackNotices} from '../lib/domain/gift-packs';
 import {applyDuelMove,startDuel} from '../lib/domain/pet-duel-rules';
@@ -644,4 +644,13 @@ test('密探灵鸭: v4 ×1.14; from v5 潜伏 and 声东击西 work only sometim
  assert.ok(v4.length>50&&v4.every(Boolean),'v4: 潜伏 always dodges');
  const rate=v5.filter(Boolean).length/v5.length;assert.ok(rate>0.5&&rate<0.75,`v5: about 60% plus the usual 7% miss, got ${rate}`);
  assert.deepEqual(fight(duck,tiger,42,4),fight(duck,tiger,42,4),'the same seed, the same battle');
+});
+
+test('等级压制从相差 10 级才开始 (v21): under 10 levels all of it; from 10 one tenth off a level; v19–v20 as before',()=>{
+ assert.equal(levelShare(20,20,21),1);assert.equal(levelShare(14,5,21),1,'9 levels: all of it');assert.equal(levelShare(15,5,21),0.9);
+ assert.equal(Math.round(levelShare(20,5,21)*10)/10,0.4);assert.equal(levelShare(25,5,21),0);assert.equal(levelShare(5,20,21),1,'a lower one beating a higher one: all of it');
+ assert.equal(Math.round(levelShare(14,5,20)*10)/10,0.1,'v20: a tenth a level');
+ assert.equal(rewardShare({stage:'ascend',level:20},{stage:'adult',level:15},21),0.5,'a stage higher: half, the 5 levels take nothing');
+ assert.equal(rewardShare({stage:'adult',level:8},{stage:'adult',level:1},21),1);
+ assert.equal(fineOf({stage:'adult',level:8},{stage:'adult',level:1},21),5,'losing to one 7 levels higher costs the full 5');
 });
