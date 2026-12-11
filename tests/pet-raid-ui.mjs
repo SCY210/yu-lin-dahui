@@ -53,4 +53,17 @@ await act(async()=>r.unmount());
 r=await mount(1,true);
 assert.equal(button(r,'观战：球友1'),undefined,'one\'s own go opens by itself, not as 观战');
 await act(async()=>r.unmount());
-console.log('PASS pet raid UI: the owner watches a go on now and leaves at will; members cannot');
+// 每次最多派 6 只 (宗主 2026-12-11): eight healthy pets, the first six ticked, the others cannot be ticked until one is untaken
+{const items=[...Array(8)].map((_,k)=>({id:'q'+k,kind:['fire','qing','water'][k%3],name:'',stage:'adult',level:60}));
+ const battle={raid:d.petRaidView(s,s.accounts[2],at),owner:false,pets:Object.fromEntries(items.map(p=>[p.id,{hp:100,max:100,wounded:false}]))};
+ const data={players:[],treasureShop:{balance:100,pets:{items,battle}}};
+ await act(async()=>{r=create(React.createElement(RaidBlock,{data,battle,open:()=>{},run:async()=>{},busy:false}))});
+ const boxes=()=>r.root.findAll(n=>n.type==='input'&&n.props.type==='checkbox');
+ assert.equal(boxes().filter(b=>b.props.checked).length,6);assert.ok(boxes().slice(6).every(b=>b.props.disabled&&!b.props.checked));
+ assert.ok(text(r.toJSON()).includes('每次最多派 6 只灵宠，已选 6 只'));assert.ok(button(r,'出手 · 6 只'));
+ await act(async()=>boxes()[0].props.onChange());assert.equal(boxes()[6].props.disabled,false,'one untaken frees a place');
+ await act(async()=>boxes()[6].props.onChange());await act(async()=>boxes()[7].props.onChange());
+ assert.equal(boxes().filter(b=>b.props.checked).length,6,'still six at most');
+ await act(async()=>button(r,'全不选').props.onClick());await act(async()=>button(r,'选满 6 只').props.onClick());assert.ok(button(r,'出手 · 6 只'));
+ await act(async()=>r.unmount());}
+console.log('PASS pet raid UI: the owner watches a go on now and leaves at will; members cannot; six pets a go at most');

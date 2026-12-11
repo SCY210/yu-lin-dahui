@@ -14,6 +14,8 @@ export const raidRulesVersion=1;
 export const raidEnrage={from:30,per:0.1} as const;
 /** A safety net only: with 狂暴 no fight gets anywhere near it. */
 export const raidRoundCap=400;
+/** 每次出手最多派几只灵宠（宗主 2026-12-11：从 20 改成 6）；页面的勾选也按它限制。 */
+export const raidTeamLimit=6;
 
 export type RaidBoss={kind:PetKind;name:string;level:number;max:number;hp:number;/** its hits ×this */boost:number;/** its defence ×this */guard:number;
  /** 群攻: every this many of its moves hits every pet */aoe?:number;aoeName?:string};

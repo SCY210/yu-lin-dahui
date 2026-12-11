@@ -6,13 +6,13 @@ import {activeCapture} from './pet-capture-rules';
 import {inDuel} from './pet-duel-store';
 import {battleSide,fightStage,hpRate,isWounded,petHp,setFight} from './pet-battle';
 import {battleRulesVersion,sortieShare,woundHealAt} from './pet-battle-rules';
-import {bossFighter,raidPrizes,raidRewardOf,rewardCoins,rewardEgg,type RaidReward,raidQueue,raidRulesVersion,timelineOf,type RaidEvent,type RaidBoss,type RaidFighter} from './pet-raid-rules';
+import {bossFighter,raidPrizes,raidTeamLimit,raidRewardOf,rewardCoins,rewardEgg,type RaidReward,raidQueue,raidRulesVersion,timelineOf,type RaidEvent,type RaidBoss,type RaidFighter} from './pet-raid-rules';
 import {petInfo,type PetKind} from './pet-catalog';
 import {isClubOwner} from './ownership';
 import {fail,type Account,type State} from './types';
 
 /** 首领战 (docs/PET_RAID.md, 2026-12-11 宗主): the owner opens it with an end time; three 护法 one after another, then
- * 白泽, all at Lv.100. A member pays a few 羽币 a go and sends any of their pets, all of them at once if they like, against
+ * 白泽, all at Lv.100. A member pays a few 羽币 a go and sends up to raidTeamLimit (6) of their pets at once against
  * the boss on now; the pets fight with their own 气血 and keep what is left.
  *
  * 实时: a go is fought once when it starts (pet-raid-rules.ts raidFight), but its moves land on the clock
@@ -28,8 +28,8 @@ export const raidCast:RaidCast=[{kind:'wolf',role:'护法'},{kind:'panda',role:'
 export const raidDefaults={price:5,guardianHp:50000,bossHp:100000,
  guardian:{level:100,boost:0.7,guard:1},boss:{level:100,boost:0.9,guard:3,aoe:3,aoeName:'万象天辉'}} as const;
 /** 名次奖励（表在 pet-raid-rules.ts，页面也要用）：第 1 名白泽蛋，第 2–6 名随机一颗护法蛋；羽币按名次，第 11 名起参与奖。 */
-export {raidPrizes};
-export const raidFeedLimit=30,raidTeamLimit=20;
+export {raidPrizes,raidTeamLimit};
+export const raidFeedLimit=30;
 
 /** One go: what it takes to fight it again, and how far it has counted (`done` moves, `dealt` 气血 off the boss). */
 export type RaidLog={id:string;playerId:string;at:number;v:number;bv:number;seed:number;stage:number;boss:RaidFighter&{aoe?:number;aoeName?:string};team:RaidFighter[];
@@ -57,7 +57,7 @@ export const petRaidEditInput=z.object({endAt:z.number().int().optional(),price:
  /** 取消（on）或恢复某位参战球友的排名资格 */exclude:z.object({playerId:id,on:z.boolean()}).strict().optional(),
  /** 撤回某位球友打在现在这位首领身上的伤害：首领加回这么多气血，他的伤害扣掉这么多 */revoke:z.object({playerId:id,amount:hp}).strict().optional()}).strict();
 export const petRaidStopInput=z.object({}).strict();
-export const petRaidHitInput=z.object({petIds:z.array(id).min(1).max(raidTeamLimit),expectedPrice:z.number().int().min(0).max(1000),requestId}).strict();
+export const petRaidHitInput=z.object({petIds:z.array(id).min(1).max(50),expectedPrice:z.number().int().min(0).max(1000),requestId}).strict();
 const schemas={petRaidStart:petRaidStartInput,petRaidEdit:petRaidEditInput,petRaidStop:petRaidStopInput,petRaidHit:petRaidHitInput};
 export const petRaidAdminActions=['petRaidStart','petRaidEdit','petRaidStop'] as const;
 
@@ -202,6 +202,7 @@ export function petRaidStop(s:State,a:Account,input:unknown,now:number){
 export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=>number=Math.random){
  const c=petRaidHitInput.parse(input),p=member(s,a,'参加首领战'),r=raidOf(s);
  if(!r)fail('现在没有首领战');
+ if(new Set(c.petIds).size>raidTeamLimit)fail(`每次最多派 ${raidTeamLimit} 只灵宠`);
  const prior=r.live?.find(x=>x.id===c.requestId)??(r.logs[p.id]?.id===c.requestId?r.logs[p.id]:undefined);if(prior)return prior;
  advanceRaid(s,r,now,a.id,random);
  if(r.wonAt)fail('白泽已经被打倒了');

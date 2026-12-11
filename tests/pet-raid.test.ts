@@ -327,3 +327,13 @@ test('宗主撤回伤害：现在这位首领加回气血，那位球友的伤�
  b.hp=b.max-10;assert.throws(()=>petRaidEdit(s,acct(s,0),{revoke:{playerId:'p2',amount:Math.min(11,r.damage.p2.d)}},later),/最多加回到/);
  assert.equal(s.audits.at(-1)!.action,'petRaidEdit');
 });
+
+test('每次出手最多派 6 只灵宠（宗主 2026-12-11，原来 20 只）',()=>{
+ const s=fixture(2),p=s.players[1];
+ p.pets!.items.push(...[3,4,5,6].map(k=>({...structuredClone(p.pets!.items[k%3]),id:`p1-${k}`})));
+ petRaidStart(s,acct(s,0),{endAt:end},now,cast);
+ const seven=p.pets!.items.map(x=>x.id);assert.equal(seven.length,7);
+ assert.throws(()=>hit(s,1,now,seven),/每次最多派 6 只灵宠/);
+ assert.equal(s.settings.petRaid!.live.length,0,'nothing was sent');
+ const go=hit(s,1,now,seven.slice(0,6));assert.equal(go.team.length,6);
+});
