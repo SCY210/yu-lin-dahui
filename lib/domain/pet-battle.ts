@@ -35,7 +35,8 @@ export const petBattleLimitsInput=z.object({perDay:limit(battleLimitRange.perDay
 /** The 斗法 limits the owner set, or the defaults. */
 export function limitsOf(s:Pick<State,'settings'>):BattleLimits{return {...battleLimits,...s.settings.petBattleLimits}}
 export const petReviveAllInput=z.object({}).strict();
-export const petBattleResetInput=z.object({playerId:z.string().min(1).max(200).optional()}).strict();
+/** Everyone (nothing given), one member (playerId) or the members ticked (playerIds, 2026-12-11). */
+export const petBattleResetInput=z.object({playerId:z.string().min(1).max(200).optional(),playerIds:z.array(z.string().min(1).max(200)).min(1).max(500).optional()}).strict();
 export const petRevivePlayerInput=z.object({playerId:z.string().min(1).max(200)}).strict();
 /** The potions at the prices the owner set, or the defaults. */
 export function potionsOf(s:Pick<State,'settings'>){
@@ -276,15 +277,16 @@ export function petRevivePlayer(s:State,a:Account,input:unknown,now:number){
 export function petBattleReset(s:State,a:Account,input:unknown,now:number){
  if(!isClubOwner(s,a))fail('403: 只有宗主可以重置出征次数');
  const c=petBattleResetInput.parse(input);
- const targets=c.playerId?s.players.filter(p=>p.id===c.playerId):s.players.filter(p=>p.enabled&&!isGuest(s,p.id));
- if(c.playerId&&(!targets[0]?.enabled||isGuest(s,c.playerId)))fail('找不到这位球友');
+ const ids=c.playerIds?[...new Set(c.playerIds)]:c.playerId?[c.playerId]:undefined;
+ const targets=ids?ids.map(id=>s.players.find(p=>p.id===id)):s.players.filter(p=>p.enabled&&!isGuest(s,p.id));
+ if(ids&&targets.some(p=>!p?.enabled||isGuest(s,p.id)))fail('找不到这位球友');
  let players=0;
- for(const p of targets){const h=p.pets;if(!h)continue;
+ for(const p of targets){const h=p!.pets;if(!h)continue;
   const had=!!h.sorties?.length||h.items.some(x=>x.challenged?.length);
   delete h.sorties;for(const pet of h.items)delete pet.challenged;if(had)players++;
  }
- const who=c.playerId?targets[0].name:'全体球友';
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBattleReset',reason:`宗主重置${who}的出征和防守次数`,changes:{...(c.playerId?{playerId:c.playerId}:{}),players}});
+ const names=targets.map(p=>p!.name),who=!ids?'全体球友':names.length>5?`${names.slice(0,5).join('、')} 等 ${names.length} 位球友`:names.join('、');
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBattleReset',reason:`宗主重置${who}的出征和防守次数`,changes:{...(ids?.length===1?{playerId:ids[0]}:ids?{playerIds:ids}:{}),players}});
  return {players};
 }
 /** For the owner: members whose hatched pets can be restored, with how many are hurt. */

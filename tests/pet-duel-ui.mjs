@@ -13,7 +13,7 @@ const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n
 
 // the browser side: a ticket from /api/pet-duel, then one socket
 const sockets=[],tickets=[];
-globalThis.location={origin:'http://club.example'};
+globalThis.location={origin:'http://club.example'};globalThis.addEventListener??=()=>{};globalThis.removeEventListener??=()=>{};
 const json=b=>new Response(JSON.stringify(b),{status:200});
 globalThis.fetch=async(url,init)=>{
  if(url==='/api/pet-duel/match')return init?.method==='POST'?(tickets.push([url,JSON.parse(init.body)]),json({url:'/api/pet-duel/match-ws?t=m'})):json({waiting:{1:0,2:1,3:0}});
@@ -59,10 +59,19 @@ try{
  assert.ok(page().includes('等阿虎出招'));assert.ok(!button('换上大白'),'no moves out of turn');
  assert.ok(page().includes('阿虎离开了房间'),'an absent opponent is flagged');
  assert.ok(ui.root.findAllByType('li').some(li=>text(li).includes('你的焰团用')),'the move shows in the log');
+ // the move is acted out on the stage: its name, then the damage floating over the other pet
+ const hitStep=st.steps.at(-1),cls=n=>ui.root.findAll(x=>typeof x.props.className==='string'&&x.props.className.split(' ').includes(n));
+ assert.equal(text(cls('pd-banner')[0]),hitStep.name,'the name of the move');
+ const wait=ms=>act(async()=>{await new Promise(r=>setTimeout(r,ms))});
+ await wait(400);
+ const dmg=hitStep.hits[0];assert.ok(cls('pd-fx').some(x=>text(x).includes(dmg.miss?'闪避':`-${dmg.damage}`)),'the damage floats up');
+ assert.ok(ui.root.findAllByType('iframe')[0].props.src.startsWith('/lingchong/arena.html?a=fire&as=adult&b=qing'),'mine on the left');
+ await wait(1300);assert.equal(cls('pd-banner').length,0,'done acting');
 
  // they give up: I win, the result is saved, then closing
  forfeitDuel(st,1,'forfeit');
  await say(view({phase:'over',present:[true,true],duel:st,settled:true,coins:0}));
+ assert.ok(page().includes('胜负揭晓中'),'the last move plays before the result');await wait(600);
  assert.ok(page().includes('你赢了！')&&page().includes('认输'),page());assert.equal(done,1,'the club data is refreshed once the result is in');
  await say(view({phase:'over',present:[true,true],duel:st,settled:true,coins:0}));assert.equal(done,1,'only once');
  await act(()=>button('关闭').props.onClick());assert.equal(closed.length,1);
@@ -91,5 +100,5 @@ try{
  await say({t:'timeout'});assert.ok(page().includes('3 分钟内没有匹配到对手'));await act(async()=>button('知道了').props.onClick());
  assert.ok(!page().includes('约战匹配'));
  await act(()=>ui.unmount());
- console.log('PASS pet duel ui: ticket and socket, picking in order, my turn and theirs, the log, the result once, matching');
+ console.log('PASS pet duel ui: ticket and socket, picking in order, my turn and theirs, moves acted out on the stage, the log, the result once, matching');
 }finally{globalThis.IS_REACT_ACT_ENVIRONMENT=prior}

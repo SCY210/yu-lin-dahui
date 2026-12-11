@@ -24,3 +24,37 @@
 .pd-result b{font-size:20px}.pd-result.win b{color:var(--primary)}
 .pd-invite{display:grid;gap:8px;padding:10px;border-radius:14px;background:var(--muted)}
 .pd-invite-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+/* 约战的舞台 (app/pet-duel-stage.tsx): the arena of the 斗法回放, with the moves and damage floating over it */
+.pd-stage{display:grid;gap:8px}
+.pd-ring{position:relative;overflow:hidden;border-radius:14px;background:linear-gradient(#e9f3ee,#f6efe0)}
+.pd-ring iframe{display:block;width:100%;height:clamp(200px,52vw,300px);border:0}
+.pd-ring.shake{animation:pd-shake .42s}
+@keyframes pd-shake{0%,100%{transform:none}20%{transform:translate(-6px,2px)}40%{transform:translate(5px,-2px)}60%{transform:translate(-4px,1px)}80%{transform:translate(3px,0)}}
+.pd-banner{position:absolute;top:12px;left:12px;max-width:60%;padding:5px 14px;border-radius:999px;background:#b3372a;color:#fff;font-weight:700;font-size:15px;box-shadow:0 4px 14px rgba(120,30,20,.3);animation:pd-banner 1.1s ease-out both;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pd-banner.right{left:auto;right:12px;background:#2f4f7a;animation-name:pd-banner-r}
+@keyframes pd-banner{0%{opacity:0;transform:translateX(-30px) scale(.8)}18%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+@keyframes pd-banner-r{0%{opacity:0;transform:translateX(30px) scale(.8)}18%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+.pd-fx{position:absolute;top:42%;left:24%;transform:translateX(-50%);font-weight:800;font-size:22px;color:#c0392b;text-shadow:0 2px 0 #fff,0 0 10px #fff;pointer-events:none;white-space:nowrap;animation:pd-float 1.4s ease-out both}
+.pd-fx.right{left:76%}
+.pd-fx:nth-of-type(2n){margin-top:-26px}.pd-fx:nth-of-type(3n){margin-top:-52px}
+.pd-fx.crit{font-size:28px;color:#e4572e}
+.pd-fx.heal{color:#2c7a6b}.pd-fx.miss,.pd-fx.note{color:#3d5a80;font-size:18px}.pd-fx.note{top:64%;margin-top:0!important}.pd-fx.burn{color:#d35400;font-size:18px}
+.pd-fx.down{color:#fff;background:#2b2521;padding:2px 12px;border-radius:8px;text-shadow:none;font-size:18px}
+@keyframes pd-float{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}15%{opacity:1;transform:translate(-50%,0) scale(1.15)}30%{transform:translate(-50%,-6px) scale(1)}100%{opacity:0;transform:translate(-50%,-48px)}}
+.pd-flat{display:flex;justify-content:space-around;align-items:flex-end;height:clamp(200px,52vw,300px);padding:0 8% 18px}
+.pd-flat-pet img{width:clamp(90px,26vw,140px);height:auto}
+.pd-flat-pet.right img{transform:scaleX(-1)}
+.pd-flat-pet.lunge{animation:pd-lunge .7s}.pd-flat-pet.right.lunge{animation-name:pd-lunge-r}
+.pd-flat-pet.hurt{animation:pd-hurt .6s .3s}.pd-flat-pet.dodge{animation:pd-dodge .6s .3s}
+.pd-flat-pet.heal,.pd-flat-pet.buff{animation:pd-glow .9s}.pd-flat-pet.dizzy{animation:pd-dizzy .9s}
+.pd-flat-pet.down{opacity:.35;filter:grayscale(1);transform:rotate(-80deg) translateY(30%);transition:all .5s .6s}
+@keyframes pd-lunge{40%{transform:translateX(45%) translateY(-8px)}}
+@keyframes pd-lunge-r{40%{transform:translateX(-45%) translateY(-8px)}}
+@keyframes pd-hurt{0%,100%{transform:none;filter:none}30%{transform:translateX(-8px);filter:brightness(1.6) saturate(.4)}60%{transform:translateX(6px)}}
+@keyframes pd-dodge{50%{transform:translateY(-26px)}}
+@keyframes pd-glow{50%{filter:drop-shadow(0 0 14px #ffe27a) brightness(1.2)}}
+@keyframes pd-dizzy{25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
+@media (prefers-reduced-motion:reduce){.pd-ring.shake,.pd-banner,.pd-flat-pet{animation:none!important}.pd-fx{animation-duration:1.4s;animation-name:pd-fade}@keyframes pd-fade{0%,80%{opacity:1}100%{opacity:0}}}
+.pd-sides{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pd-side{display:grid;gap:2px;min-width:0}.pd-side:not(.mine){text-align:right}.pd-side:not(.mine) .pd-bench{justify-content:flex-end}
+.pd-side .pd-bench{justify-content:flex-start}.pd-side small{font-size:12px;color:var(--muted-foreground)}

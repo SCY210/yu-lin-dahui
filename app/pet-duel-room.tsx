@@ -1,12 +1,12 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
-import {elementOf,movesOf,skillLevelOf,type FightStage} from '../lib/domain/pet-battle-rules';
+import {elementOf,movesOf,skillLevelOf} from '../lib/domain/pet-battle-rules';
 import {duelElement,type DuelFighter,type DuelMove,type DuelState} from '../lib/domain/pet-duel-rules';
 import {duelEndText,duelStepText} from '../lib/client/pet-duel';
 import {holdReplayOpen} from '../lib/client/pet-news';
 import {PetMark} from './pet-mark';
-import {HpBar} from './pet-battle';
+import {DuelStage} from './pet-duel-stage';
 import './pet-duel.css';
 
 /** 灵宠约战的对战房间 (docs/PET_DUEL.md, lib/pet-duel-room.ts): get a ticket, join the room by WebSocket, then pick the pets,
@@ -80,16 +80,16 @@ function Picking({view,order,setOrder,left,send}:{view:RoomView;order:string[];s
 }
 
 const marks=(p:Pet)=>[p.guard?'护体':'',p.armor?'防御↑':'',p.weak?'攻击↓':'',p.burn?(p.burnBy==='coil'?'中毒':'灼烧'):'',p.stunned?'麻痹':'',p.dodge?'闪避':'',p.charged?'蓄力':'',p.foiled?'被骗':''].filter(Boolean);
-function Card({p,mine,owner}:{p:Pet;mine:boolean;owner:string}){
- return <div className={'pd-card'+(mine?' mine':'')}><PetMark kind={p.f.kind} stage={p.f.stage} size="ring"/>
-  <div><b>{mine?'你的':owner+'的'}{p.name||label(p.f.kind)}</b><small>{label(p.f.kind)} · {elementOf(p.f.kind)} · {petStageNames[p.f.stage as FightStage]} Lv.{p.f.level}</small>
-   <HpBar hp={p.hp} max={p.f.max}/><small>气血 {p.hp}/{p.f.max}{marks(p).length?' · '+marks(p).join(' '):''}</small></div></div>;
-}
-function Bench({pets,active}:{pets:Pet[];active:number}){
- return <div className="pd-bench">{pets.map((p,k)=><span key={k} className={(k===active?'on ':'')+(p.hp<=0?'down':'')} title={`${p.name||label(p.f.kind)} ${p.hp}/${p.f.max}`}><PetMark kind={p.f.kind} stage={p.f.stage} size="name"/></span>)}</div>;
+/** Under the stage: each side's team (the one on the ring larger, fallen ones greyed), its five element and what is on it now. */
+function Side({pets,active,mine,owner}:{pets:Pet[];active:number;mine:boolean;owner:string}){
+ const p=pets[active],m=marks(p);
+ return <div className={'pd-side'+(mine?' mine':'')}>
+  <div className="pd-bench">{pets.map((x,k)=><span key={k} className={(k===active?'on ':'')+(x.hp<=0?'down':'')} title={`${x.name||label(x.f.kind)} ${x.hp}/${x.f.max}`}><PetMark kind={x.f.kind} stage={x.f.stage} size="name"/></span>)}</div>
+  <small>{mine?'你':owner} · {label(p.f.kind)} · {elementOf(p.f.kind)}系{m.length?' · '+m.join(' '):''}</small></div>;
 }
 
 function Fight({view,left,send,onClose}:{view:RoomView;left:number|null;send:(m:unknown)=>void;onClose:()=>void}){
+ const [playing,setPlaying]=useState(false);
  const st=view.duel!,you=view.you,them=(1-you) as 0|1,mine=st.sides[you],theirs=st.sides[them];
  const me=mine.pets[mine.active],foe=theirs.pets[theirs.active];
  const waiting=st.end?undefined:st.replace??st.turn,myTurn=waiting===you,choosing=st.replace===you;
@@ -100,22 +100,20 @@ function Fight({view,left,send,onClose}:{view:RoomView;left:number|null;send:(m:
  const move=(m:DuelMove)=>send({t:'move',move:m});
  const away=view.absent[them]!==null;
  return <div className="pd-fight">
-  <Bench pets={theirs.pets} active={theirs.active}/>
-  <Card p={foe} mine={false} owner={view.names[them]}/>
-  <Card p={me} mine owner=""/>
-  <Bench pets={mine.pets} active={mine.active}/>
-  {st.end?<div className={'pd-result '+(st.end.winner===you?'win':'lose')}><b>{st.end.winner===you?'你赢了！':'你输了。'}</b>
+  <DuelStage st={st} you={you} names={view.names} onPlaying={setPlaying}/>
+  <div className="pd-sides"><Side pets={mine.pets} active={mine.active} mine owner=""/><Side pets={theirs.pets} active={theirs.active} mine={false} owner={view.names[them]}/></div>
+  {st.end&&playing?<p className="pd-turn">胜负揭晓中……</p>:st.end?<div className={'pd-result '+(st.end.winner===you?'win':'lose')}><b>{st.end.winner===you?'你赢了！':'你输了。'}</b>
     <span>{duelEndText[st.end.reason]}{view.settled&&view.coins&&st.end.winner===you?`，得 ${view.coins} 羽币`:''}</span>
     {!view.settled&&<small>正在记录结果……</small>}<button type="button" className="primary" onClick={onClose}>关闭</button></div>
   :<>
    <p className={'pd-turn'+(myTurn?' mine':'')}>{choosing?'你的灵宠倒下了，选下一只上场':myTurn?'轮到你出招':`等${view.names[them]}出招`}<span className="pd-clock">{left??''} 秒</span>
     {away&&<em>{view.names[them]}离开了房间，20 秒内不回来就算认输</em>}</p>
-   {myTurn&&!choosing&&<div className="pd-moves">
+   {myTurn&&!choosing&&!playing&&<div className="pd-moves">
     <small>{edge>1?'你克制对方，伤害 ×1.3':edge<1?'你被对方克制，伤害 ×0.77':'五行无克'}</small>
     {skills.map(s=>{const cd=me.cd[s.id]??0;return <button key={s.id} type="button" className={cd?'ghost':'secondary'} disabled={!!cd} onClick={()=>move({type:'skill',skill:s.id})} title={s.effect}>
      <b>{s.name}{st.bv>=7&&skillLevelOf(me.f,s.id,st.bv)>1?` Lv.${skillLevelOf(me.f,s.id,st.bv)}`:''}{cd?` · 冷却 ${cd}`:''}</b><small>{s.effect}</small></button>})}
    </div>}
-   {myTurn&&mine.pets.length>1&&<div className="pd-switch">{mine.pets.map((p,k)=>k!==mine.active&&p.hp>0&&<button key={k} type="button" className="ghost" onClick={()=>move({type:'switch',to:k})}>
+   {myTurn&&!playing&&mine.pets.length>1&&<div className="pd-switch">{mine.pets.map((p,k)=>k!==mine.active&&p.hp>0&&<button key={k} type="button" className="ghost" onClick={()=>move({type:'switch',to:k})}>
     {choosing?'派':'换上'}{p.name||label(p.f.kind)}（{p.hp}/{p.f.max}）</button>)}</div>}
    {!choosing&&<button type="button" className="ghost pd-giveup" onClick={()=>{if(confirm('确定认输？'))send({t:'forfeit'})}}>认输</button>}
   </>}

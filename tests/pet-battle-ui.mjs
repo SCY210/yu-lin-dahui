@@ -136,8 +136,10 @@ try{
  assert.deepEqual(forms.at(-1).fields[0].options,[['q2','乙（2 只，1 只重伤）'],['q3','丙（1 只，都满血）']]);
  assert.deepEqual(forms.at(-1).convert({playerId:'q3'}),{playerId:'q3'});
  await act(()=>button('宗主：重置出征和防守次数').props.onClick());
- assert.equal(forms.at(-1).action,'petBattleReset');assert.deepEqual(forms.at(-1).convert({playerId:''}),{},'everyone');assert.deepEqual(forms.at(-1).convert({playerId:'B'}),{playerId:'B'});
- assert.deepEqual(forms.at(-1).fields[0].options[0],['','全体球友']);
+ assert.equal(forms.at(-1).action,'petBattleReset');assert.equal(forms.at(-1).fields[0].type,'checklist');assert.equal(forms.at(-1).fields[0].selectAll,true,'全选 and 清空');
+ assert.deepEqual(forms.at(-1).values.playerIds,['q2','q3'],'all ticked at first');assert.deepEqual(forms.at(-1).fields[0].options.map(o=>o[1]),['乙','丙']);
+ assert.deepEqual(forms.at(-1).convert({playerIds:['q2','q3']}),{},'all of them: everyone');assert.deepEqual(forms.at(-1).convert({playerIds:['q3']}),{playerIds:['q3']});
+ assert.throws(()=>forms.at(-1).convert({playerIds:[]}),/至少选一位/);
  await act(()=>button('宗主：灵宠道具价格').props.onClick());
  assert.equal(forms.at(-1).action,'petPotionPrice');assert.deepEqual(forms.at(-1).convert({heal:'60',revive:'250'}),{heal:60,revive:250});
  assert.deepEqual(forms.at(-1).values,{heal:80,revive:300},'opens at the current prices');

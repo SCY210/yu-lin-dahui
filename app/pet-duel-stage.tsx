@@ -1,0 +1,101 @@
+'use client';
+import {useCallback,useEffect,useRef,useState} from 'react';
+import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
+import type {FightStage} from '../lib/domain/pet-battle-rules';
+import type {DuelState,DuelStep} from '../lib/domain/pet-duel-rules';
+import {PetMark} from './pet-mark';
+import {HpBar} from './pet-battle';
+
+/** 约战的舞台 (app/pet-duel-room.tsx): the two pets on the stone ring of the 斗法回放 (public/lingchong/arena.html), this
+ * member's on the left. Each move the room sends is acted out in turn — the attacker lunges, the other recoils or dodges,
+ * heals glow, a pet that falls goes down — with the move's name, the damage and what it did floating over the ring, and
+ * the 气血 bars follow the acting rather than jumping ahead. A switch brings the new pet on. Without 3D the two pictures
+ * do the same in CSS. Moves already made when the room was opened are not played again. */
+type Pet=DuelState['sides'][number]['pets'][number];
+type Fx={id:number;side:0|1;text:string;cls:string};
+const label=(kind:string)=>petInfo(kind)?.label??'灵宠';
+/** How long each kind of step is acted out. */
+export const stepMs=(s:DuelStep)=>s.kind==='skill'?(s.down||s.rise?1700:1250):s.kind==='burn'?900:s.kind==='forfeit'?400:1000;
+
+export function DuelStage({st,you,names,onPlaying}:{st:DuelState;you:0|1;names:[string,string];onPlaying?:(playing:boolean)=>void}){
+ const them=(1-you) as 0|1;
+ const seen=useRef(st.steps.length),queue=useRef<DuelStep[]>([]),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),fxId=useRef(0);
+ const [shown,setShown]=useState<DuelStep|null>(null),[fx,setFx]=useState<Fx[]>([]),[banner,setBanner]=useState<{side:0|1;text:string;n:number}|null>(null);
+ const [act,setAct]=useState<{n:number;moves:[string,string]}|null>(null),[shake,setShake]=useState(false),[flat,setFlat]=useState(false),[ready,setReady]=useState('');
+ const frame=useRef<HTMLIFrameElement>(null);
+ // what is on the stage: the step being acted out, or the room as it stands once all are played
+ const actives:[number,number]=shown?shown.active:[st.sides[0].active,st.sides[1].active];
+ const hpOf=(i:0|1,k:number)=>shown?shown.hp[i][k]:st.sides[i].pets[k].hp;
+ const pet=(i:0|1)=>st.sides[i].pets[actives[i]];
+ const left=pet(you),right=pet(them);
+ const src=`/lingchong/arena.html?a=${left.f.kind}&as=${left.f.stage}&b=${right.f.kind}&bs=${right.f.stage}`;
+ const post=useCallback((m:Record<string,unknown>)=>{try{frame.current?.contentWindow?.postMessage(m,location.origin)}catch{/* gone */}},[]);
+ useEffect(()=>{
+  const listen=(e:MessageEvent)=>{if(e.origin!==location.origin||e.source!==frame.current?.contentWindow||!e.data)return;
+   if(e.data.type==='arena:ready')setReady(frame.current?.getAttribute('src')??'');else if(e.data.type==='arena:nowebgl'||e.data.type==='arena:error')setFlat(true)};
+  addEventListener('message',listen);return()=>removeEventListener('message',listen);
+ },[]);
+ const float=useCallback((items:Omit<Fx,'id'>[])=>{
+  const made=items.map(x=>({...x,id:++fxId.current}));setFx(f=>[...f.slice(-8),...made]);
+  setTimeout(()=>setFx(f=>f.filter(x=>!made.includes(x))),1500);
+ },[]);
+ const perform=useCallback((s:DuelStep)=>{
+  const me:0|1=s.by===you?0:1,foe=(1-me) as 0|1;
+  if(s.kind==='skill'){
+   setBanner({side:me,text:s.name??'',n:s.n});
+   const hits=s.hits??[],miss=!!hits.length&&hits.every(h=>h.miss);
+   post({type:'arena:step',by:me,hit:!!hits.length,miss,heal:!!s.heal,burn:false,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:foe});
+   setAct({n:s.n,moves:me===0?[s.stunned?'dizzy':hits.length?'lunge':s.heal?'heal':'buff',hits.length?(miss?'dodge':'hurt'):'']:[hits.length?(miss?'dodge':'hurt'):'',s.stunned?'dizzy':hits.length?'lunge':s.heal?'heal':'buff']});
+   const out:Omit<Fx,'id'>[]=hits.map(h=>h.miss?{side:foe,text:'闪避',cls:'miss'}:{side:foe,text:`${h.crit?'会心 ':''}${h.strong?'克制 ':''}-${h.damage}`,cls:h.crit?'crit':'hit'});
+   if(s.heal)out.push({side:me,text:`+${s.heal}`,cls:'heal'});
+   if(s.stunned)out.push({side:me,text:'麻痹',cls:'note'});
+   if(s.foiled)out.push({side:me,text:'被骗了',cls:'note'});
+   if(s.note&&!s.rise)out.push({side:me,text:s.note,cls:'note'});
+   if(s.rise)out.push({side:foe,text:'涅槃重生',cls:'heal'});
+   if(s.down)out.push({side:foe,text:'倒下',cls:'down'});
+   setTimeout(()=>float(out),320);
+   if(s.down||hits.some(h=>h.crit)){setTimeout(()=>setShake(true),340);setTimeout(()=>setShake(false),800)}
+  }else if(s.kind==='burn'){
+   // the pet burning is `by` itself: the arena shows the hurt on the other of the two it is told
+   post({type:'arena:step',by:(1-me) as 0|1,burn:true,down:!!s.down,rise:!!s.rise,downSide:me});
+   setAct({n:s.n,moves:me===0?['hurt','']:['','hurt']});
+   float([{side:me,text:`${s.name??'灼烧'} -${s.burn??0}`,cls:'burn'},...(s.down?[{side:me,text:'倒下',cls:'down'}]:[])]);
+  }else if(s.kind==='switch'||s.kind==='replace'){
+   const p=st.sides[s.by].pets[s.to??s.active[s.by]];
+   setBanner({side:me,text:`${s.by===you?'换上':names[s.by]+'换上'}${p?.name||label(p?.f.kind??'')}`,n:s.n});
+  }else if(s.kind==='skip'){
+   post({type:'arena:step',by:me,stunned:true});float([{side:me,text:'动弹不得',cls:'note'}]);
+  }
+ },[float,post,st.sides,you,names]);
+ // the queue plays one step at a time; kept in a ref so each step can schedule the next
+ const play=useRef<()=>void>(()=>{});
+ useEffect(()=>{play.current=()=>{
+  const s=queue.current.shift();
+  if(!s){timer.current=undefined;setShown(null);setBanner(null);onPlaying?.(false);return}
+  setShown(s);perform(s);timer.current=setTimeout(()=>play.current(),stepMs(s));
+ }},[perform,onPlaying]);
+ useEffect(()=>{
+  if(st.steps.length<seen.current)seen.current=0;
+  const fresh=st.steps.slice(seen.current);seen.current=st.steps.length;
+  if(!fresh.length)return;
+  queue.current.push(...fresh);
+  if(!timer.current){onPlaying?.(true);play.current()}
+ },[st.steps,onPlaying]);
+ useEffect(()=>()=>clearTimeout(timer.current),[]);
+ // once everything is played: the winner cheers
+ const winner=st.end?(st.end.winner===you?0:1):null;
+ useEffect(()=>{if(winner!==null&&!shown&&ready===src)post({type:'arena:end',winner})},[winner,shown,ready,src,post]);
+ const bar=(i:0|1,k:number,p:Pet,mine:boolean)=><div className={mine?'':'right'}>
+  <b>{mine?'你的':names[i]+'的'}{p.name||label(p.f.kind)}</b>
+  <small>{petStageNames[p.f.stage as FightStage]} Lv.{p.f.level} · {hpOf(i,k)}/{p.f.max}</small><HpBar hp={hpOf(i,k)} max={p.f.max}/></div>;
+ return <div className="pd-stage">
+  <div className="pb-replay-bars">{bar(you,actives[you],left,true)}{bar(them,actives[them],right,false)}</div>
+  <div className={'pd-ring'+(shake?' shake':'')}>
+   {!flat&&<iframe key={src} ref={frame} src={src} title="约战"/>}
+   {flat&&<div className="pd-flat">{[left,right].map((p,i)=><span key={i+':'+p.petId+':'+(act?.n??'')} className={'pd-flat-pet'+(i===1?' right':'')+(act?' '+(act.moves[i]||''):'')+(hpOf(i===0?you:them,actives[i===0?you:them])<=0?' down':'')} data-n={act?.n}>
+    <PetMark kind={p.f.kind} stage={p.f.stage} size="entry"/></span>)}</div>}
+   {banner&&<span key={banner.n} className={'pd-banner'+(banner.side===1?' right':'')}>{banner.text}</span>}
+   {fx.map(x=><span key={x.id} className={`pd-fx ${x.cls}${x.side===1?' right':''}`}>{x.text}</span>)}
+  </div>
+ </div>;
+}

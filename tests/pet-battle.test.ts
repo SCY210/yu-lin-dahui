@@ -309,6 +309,11 @@ test('宗主重置出征和防守次数: one member or everyone, at once; others
  assert.equal(theirs.challenged,undefined);assert.equal(dd.challenged,undefined);assert.equal(player(s,'D').pets!.sorties,undefined);
  petBattle(s,acct(s,'B'),{targetId:'C',petId:mine.id,requestId:uuid()},now,()=>0.5);
  assert.deepEqual(s.audits.filter(x=>x.action==='petBattleReset').map(x=>x.reason),['宗主重置B的出征和防守次数','宗主重置全体球友的出征和防守次数']);
+ // several at once (勾选): only those ticked; someone unknown stops it
+ petBattleReset(s,owner,{playerIds:['B','D']},now);
+ assert.equal(player(s,'B').pets!.sorties,undefined);assert.ok((theirs as {challenged?:number[]}).challenged?.length,'C was not ticked');
+ assert.match(s.audits.at(-1)!.reason!,/宗主重置B、D的出征和防守次数/);assert.deepEqual((s.audits.at(-1)!.changes as {playerIds:string[]}).playerIds,['B','D']);
+ assert.throws(()=>petBattleReset(s,owner,{playerIds:['B','nobody']},now),/找不到这位球友/);
 });
 
 test('阿尔宙斯 is stronger from battle rules v3 (攻击 and 气血 ×1.3 instead of ×1.18); a v2 battle still replays as it was fought',()=>{
