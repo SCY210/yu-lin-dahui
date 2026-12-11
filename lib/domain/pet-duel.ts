@@ -114,10 +114,13 @@ export function closePetDuel(s:State,duelId:string,now:number,note:string){
 }
 /** A finished duel, from the room: each pet's 气血 as it ended, 重伤 for the fallen, the winner's pets get 战意 and 亲密
  * and the winner the 击倒 coins for each fallen pet (以大欺小 counted pet by pet), the challenger a sortie, both a record.
- * Called once per duel; a second call, or one for a duel no longer accepted, changes nothing. */
+ * Called once per duel; a second call, or one for a duel no longer accepted, changes nothing.
+ * Written late (past duelStaleMs, a room that could not save it in time): the result, records, 亲密 and coins still count,
+ * but the pets are left as they are now — no 气血, 重伤, rest or 战意 from long ago — and no sortie is used today. */
 export function settlePetDuel(s:State,duelId:string,st:DuelState,now:number):PetDuelLog|undefined{
  const d=duelsOf(s).find(x=>x.id===duelId);
  if(!d||d.status!=='accepted'||!st.end||duelWaitingFor(st)!==undefined)return;
+ const late=!liveDuel(d,now);
  if(st.sides[0].playerId!==d.from||st.sides[1].playerId!==d.to)fail('约战双方对不上');
  const players=[s.players.find(x=>x.id===d.from),s.players.find(x=>x.id===d.to)];
  if(!players[0]||!players[1])return;
@@ -130,20 +133,23 @@ export function settlePetDuel(s:State,duelId:string,st:DuelState,now:number):Pet
   side.pets.forEach((x,k)=>{
    const pet:PetRecord|undefined=h.items.find(y=>y.id===x.petId);if(!pet)return;
    const before={hp:x.f.hp,max:x.f.max};
-   setFight(pet,before,x.hp,now);pet.fought=now;
-   if(x.hp<=0){pet.wounds=[...(pet.wounds??[]).slice(-4),{at:now,heals:woundHealAt(0,before.max,now)}];if(i===lost)coins+=battleSpirit.knockout*winShare(stageAt(top(won)),x.f.stage)}
+   if(!late){setFight(pet,before,x.hp,now);pet.fought=now}
+   if(x.hp<=0){if(!late)pet.wounds=[...(pet.wounds??[]).slice(-4),{at:now,heals:woundHealAt(0,before.max,now)}];if(i===lost)coins+=battleSpirit.knockout*winShare(stageAt(top(won)),x.f.stage)}
    if(!played(i as 0|1,k))return;
-   if(i===won){pet.spirits=[...(pet.spirits??[]).slice(-4),now];pet.affinity+=Math.round(battleSpirit.affinity*winShare(x.f.stage,stageAt(top(lost))));pet.wins=(pet.wins??0)+1}
+   if(i===won){if(!late)pet.spirits=[...(pet.spirits??[]).slice(-4),now];pet.affinity+=Math.round(battleSpirit.affinity*winShare(x.f.stage,stageAt(top(lost))));pet.wins=(pet.wins??0)+1}
    else pet.losses=(pet.losses??0)+1;
   });
  });
  coins=Math.round(coins);
  // the one who asked uses a sortie; matched, both asked
- for(const p of d.match?players:[players[0]]){const h=holding(p!);h.sorties=[...(h.sorties??[]).filter(t=>now-t<8*86400000),now];addTally(h,now,{sorties:1})}
+  for(const p of late?[]:d.match?players:[players[0]]){const h=holding(p!);h.sorties=[...(h.sorties??[]).filter(t=>now-t<8*86400000),now];addTally(h,now,{sorties:1})}
  const log:PetDuelLog={id:d.id,at:now,size:d.size,players:[d.from,d.to],names:[players[0].name,players[1].name],
   pets:st.sides.map(side=>side.pets.map(x=>({petId:x.petId,kind:x.f.kind,stage:x.f.stage,level:x.f.level,name:x.name,hp:x.f.hp,max:x.f.max,end:x.hp}))) as PetDuelLog['pets'],
   winner:won,reason:st.end.reason,coins,steps:st.steps};
- if(coins)appendTreasureLedger(s,{playerId:players[won]!.id,delta:coins,kind:'prize',reason:'约战击倒对方',actor:'system:pet-duel',at:now,requestId:`pet-duel:${d.id}`});
+ // booked under the winner's own account, as 出征 books it under the attacker's: the ledger only takes accounts as the actor
+ // (until 2026-12-11 it said 'system:pet-duel', so every duel with 击倒羽币 failed to save and stayed 「开始了」)
+ const payee=s.accounts.find(x=>x.playerId===players[won]!.id);
+ if(coins&&payee)appendTreasureLedger(s,{playerId:players[won]!.id,delta:coins,kind:'prize',reason:'约战击倒对方',actor:payee.id,at:now,requestId:`pet-duel:${d.id}`});
  for(const p of players)holding(p!).duels=[log,...(holding(p!).duels??[]).filter(x=>x.id!==log.id)].slice(0,duelLogLimit);
  keep(s,{...d,status:'done',doneAt:now,winner:players[won]!.id});
  s.audits.push({id:crypto.randomUUID(),at:now,actor:'system:pet-duel',action:'petDuelSettle',reason:'灵宠约战结束',changes:{duelId:d.id,winner:players[won]!.id,reason:st.end.reason,coins}});

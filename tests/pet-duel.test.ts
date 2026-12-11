@@ -78,6 +78,19 @@ test('a finished duel: 气血 as it ended, 重伤 for the fallen, coins and 战�
  const v=petBattleView(s,acct(s,'B'),realmLedger(s,t0+60000),t0+60000).duel;assert.equal(v.logs[0].side,1);assert.equal(v.logs[0].winner,0);
 });
 
+test('a result written late (the room could not save it in time): the record and coins count, the pets are left as they are now',()=>{
+ const s=fixture();give(s,'A','tiger','ascend',{affinity:100});give(s,'B','qing','baby');
+ const id=uuid();petDuelMatch(s,'A','B',1,id,t0);
+ const st=fightOut(s,id),late=t0+duelStaleMs+60000;assert.equal(st.end!.winner,0);
+ const log=settlePetDuel(s,id,st,late)!;assert.ok(log,'still written');assert.ok(log.coins>0);
+ assert.equal(treasureBalance(s,'A'),log.coins);
+ const row=s.treasureLedger.find(x=>x.requestId==='pet-duel:'+id)!;assert.equal(row.actor,acct(s,'A').id,'booked under the winner’s account');
+ const tiger=player(s,'A').pets!.items[0],bird=player(s,'B').pets!.items[0];
+ assert.equal(tiger.fought,undefined);assert.equal(bird.wounds,undefined,'no 重伤 from long ago');assert.equal(tiger.wins,1);
+ assert.equal(player(s,'A').pets!.sorties,undefined,'no sortie used today');assert.equal(player(s,'A').pets!.duels![0].id,id);
+ assert.equal(s.settings.petDuels!.find(x=>x.id===id)!.status,'done');
+});
+
 test('leaving the room: the one who stayed wins, with no coins when nothing fell',()=>{
  const s=fixture();give(s,'A','fire');give(s,'B','water');
  const d=petDuelInvite(s,acct(s,'A'),{targetId:'B',size:1,requestId:uuid()},t0);petDuelAnswer(s,acct(s,'B'),{duelId:d.id,accept:true},t0);

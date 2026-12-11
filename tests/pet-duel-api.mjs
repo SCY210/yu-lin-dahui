@@ -145,5 +145,20 @@ try{
  const none=await pair();clock+=300000;await roomFor(none).alarm();
  stored=await api.load();assert.equal(stored.settings.petDuels.find(x=>x.id===none).status,'cancelled');
  r=await matchTicket('member1',1);assert.equal(r.status,200,'free to look again');
- console.log('PASS pet duel: invite, tickets, both in the room, picks and the slow picker, turns, a timeout, leaving, the result saved once; matching in the lobby, one search each, the timeout, a duel nobody came to closes');
+ // a duel won by knocking the other out pays 击倒羽币: the whole result must still be written (it used to be refused by
+ // the ledger's account check, so it stayed 「开始了」 and nothing was recorded)
+ clock+=day;
+ let seeded=await api.load();const prev=structuredClone(seeded);
+ seeded.players.find(p=>p.id==='p2').pets.items.push(pet('b3','duck',{grownAt:undefined,affinity:5}));
+ await api.save(seeded,'fictional-baby',prev);
+ const ko=await pair(),koA=await enter('member1',ko),koB=await enter('member2',ko);
+ await say(ko,koA,{t:'pick',pets:['a1']});await say(ko,koB,{t:'pick',pets:['b3']});assert.equal(koA.last.phase,'fighting');
+ for(let k=0;k<80&&!koA.last.duel.end;k++){const st=koA.last.duel,who=st.turn;await say(ko,[koA,koB][who],{t:'move',move:{type:'skill',skill:who===0?'swipe':'peck'}})}
+ const end=koA.last.duel.end;assert.equal(end.reason,'knockout',JSON.stringify(end));
+ assert.equal(koA.last.settled,true,'written at once');assert.ok(koA.last.coins>0,'the winner gets 击倒羽币');
+ stored=await api.load();assert.equal(stored.settings.petDuels.find(x=>x.id===ko).status,'done');
+ const winner=end.winner===0?'p1':'p2',paid=stored.treasureLedger.find(x=>x.requestId==='pet-duel:'+ko);
+ assert.equal(paid.playerId,winner);assert.equal(paid.delta,koA.last.coins);assert.equal(stored.accounts.find(x=>x.id===paid.actor)?.playerId,winner,'booked under the account of the winner');
+ assert.equal(stored.players.find(p=>p.id==='p1').pets.duels[0].id,ko);
+ console.log('PASS pet duel: invite, tickets, both in the room, picks and the slow picker, turns, a timeout, leaving, the result saved once; matching in the lobby, one search each, the timeout, a duel nobody came to closes, a knockout pays and is written');
 }finally{Date.now=originalNow;db.close?.()}

@@ -13,7 +13,7 @@ import {battleRulesVersion} from './domain/pet-battle-rules';
  * hibernation between moves. */
 export type DuelRoomMeta={duelId:string;players:[string,string];names:[string,string];size:number;created:number};
 type Room={phase:'waiting'|'picking'|'fighting'|'over';rosters?:[DuelFighter[],DuelFighter[]];picks:[string[]|null,string[]|null];
- duel?:DuelState;deadline?:number;absent:[number|null,number|null];settled?:boolean;coins?:number;note?:string};
+ duel?:DuelState;deadline?:number;absent:[number|null,number|null];settled?:boolean;coins?:number;note?:string;/** failed tries to write the result: each waits longer */tries?:number};
 export type DuelClientMessage={t:'pick';pets:string[]}|{t:'move';move:DuelMove}|{t:'forfeit'};
 /** The room gives up on a duel nobody started this long after it was opened. */
 const openMs=5*60000;
@@ -136,7 +136,7 @@ export class PetDuelRoom extends DurableObject<Cloudflare.Env>{
     room.coins=log?.coins??0;
    }else if(closePetDuel(s,meta.duelId,now,note??'约战已关闭'))await save(s,'pet-duel-close:'+meta.duelId,previous);
    room.settled=true;
-  }catch{if(room.duel)room.note='结果正在保存，请稍候'}
+  }catch{room.tries=(room.tries??0)+1;if(room.duel)room.note='结果正在保存，请稍候'}
  }
  private async store(room:Room){
   await this.ctx.storage.put('room',room);
@@ -144,7 +144,8 @@ export class PetDuelRoom extends DurableObject<Cloudflare.Env>{
   if(room.deadline)times.push(room.deadline);
   for(const t of room.absent)if(t!==null)times.push(t+duelTurnMs);
   if(room.phase==='waiting'&&meta)times.push(meta.created+openMs);
-  if(room.phase==='over'&&!room.settled)times.push(Date.now()+5000);
+  // 5 seconds, then longer and longer (at most 10 minutes) while the club keeps refusing
+  if(room.phase==='over'&&!room.settled)times.push(Date.now()+Math.min(600000,5000*2**Math.min(7,room.tries??0)));
   if(times.length)await this.ctx.storage.setAlarm(Math.min(...times));else await this.ctx.storage.deleteAlarm();
  }
  /** Each player sees the room from their side: their own pets to pick from, never the random numbers to come. */
