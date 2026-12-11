@@ -86,12 +86,16 @@ export function RaidBlock({data,battle,open,busy}:{data:ClubData;battle:BattleVi
  if(mine&&r&&(held?.go!==mine||held.raid!==r))setHeld({go:mine,raid:r});
  const watching=held&&!closed.includes(held.go.id)?held:null,settled=!!watching&&!mine;
  const final=settled&&r?.last?.id===watching.go.id?r.last:null;
+ // 宗主观战 (2026-12-11): the owner opens anyone's go that is on now, live, as its own player sees it, and leaves at any time
+ const [spect,setSpect]=useState<{go:Live;raid:Raid}|null>(null),spectNow=spect&&r?.live.find(x=>x.id===spect.go.id);
+ if(spect&&spectNow&&r&&(spect.go!==spectNow||spect.raid!==r))setSpect({go:spectNow,raid:r});
  const after=settled&&r&&watching?{dealt:final?.dealt??null,won:!!final?.won,fellByOther:!final?.won&&(r.stage>watching.go.stage||!!r.wonAt)}:undefined;
  if(!view)return null;
  if(!r)return view.canStart?<section className="raid raid-off"><b>首领战</b><p className="pet-note">还没有开启。</p><OwnerStart open={open} busy={busy} defaults={view.defaults}/></section>:null;
  const owner=battle.owner,proj=projected(r,now),on=r.on&&now<r.endAt&&!(proj.fell&&r.stage===r.bosses.length-1);
  const fighting=!!mine&&now<timelineOf(mine as RaidGo).end&&!proj.fell;
  const box=watching?<RaidStage key={watching.go.id} go={watching.go} raid={watching.raid} live now={now} after={after} onClose={()=>setClosed(c=>[...c,watching.go.id])}/>
+  :spect?<RaidStage key={'w'+spect.go.id} go={spect.go} raid={spect.raid} live watch={spect.go.name} now={now} onClose={()=>setSpect(null)}/>
   :replay?<RaidStage key={'r'+replay.id} go={replay} raid={r} now={now} onClose={()=>setReplay(null)}/>:null;
  return <section className={'raid'+(r.on?'':' raid-over')} aria-label="首领战">
   {r.on&&!r.wonAt&&<RaidStory raid={r}/>}
@@ -101,6 +105,7 @@ export function RaidBlock({data,battle,open,busy}:{data:ClubData;battle:BattleVi
    <PetMark kind={b.kind} stage="ascend" size="ring"/><div><b>{b.name}</b><small>{b.role} Lv.{b.level}{b.guard!==1?` · 防御 ×${b.guard}`:''}{b.aoe?' · 群攻':''}</small>
     <div className="raid-hp"><i style={{width:Math.max(0,Math.min(100,hp/b.max*100))+'%'}}/></div><small>{down?`已被打倒${b.downByName?`（最后一击：${b.downByName}）`:''}`:`${count(hp)} / ${count(b.max)}`}</small></div></li>})}</ol>
   {r.live.length>0&&<p className="pet-note raid-now">正在打：{r.live.map(x=>x.name).join('、')}</p>}
+  {owner&&r.live.some(x=>x.id!==r.mine)&&<div className="pet-actions raid-watch">{r.live.filter(x=>x.id!==r.mine).map(x=><button type="button" key={x.id} className="ghost" onClick={()=>setSpect({go:x,raid:r})}>观战：{x.name}</button>)}</div>}
   {on&&!fighting&&<Attack data={data} battle={battle} raid={r} open={open} busy={busy}/>}
   {r.prizes&&<Prizes raid={r} me={r.myPrize}/>}
   <Board raid={r} players={data.players}/>
@@ -219,7 +224,7 @@ function OwnerTools({raid:r,boss,hp,open,busy}:{raid:Raid;boss:Raid['bosses'][nu
 /** One go in the boss view. `live`: on the server's clock, the boss's 气血 being everyone's at that moment, and stopping
  * where the boss fell, whoever brought it down. Otherwise a replay of a finished go, as far as it counted. */
 /** `after`: one's own live go that the server has since settled, shown at its end with what it really did. */
-function RaidStage({go,raid:r,live,now,after,onClose}:{go:Live|Log;raid:Raid;live?:boolean;now:number;after?:{dealt:number|null;won:boolean;fellByOther:boolean};onClose:()=>void}){
+function RaidStage({go,raid:r,live,watch,now,after,onClose}:{go:Live|Log;raid:Raid;live?:boolean;/** 宗主观战: whose go this is; 「退出观战」 any time */watch?:string;now:number;after?:{dealt:number|null;won:boolean;fellByOther:boolean};onClose:()=>void}){
  const ok=go.v===raidRulesVersion,line=useMemo(()=>ok?timelineOf(go as RaidGo):null,[go,ok]);
  const frame=useRef<HTMLIFrameElement>(null),[ready,setReady]=useState(false),[flat,setFlat]=useState(false),[local,setLocal]=useState(0);
  const post=useCallback((m:unknown)=>frame.current?.contentWindow?.postMessage(m,location.origin),[]);
@@ -259,10 +264,11 @@ const head=after?.won?`打倒了${boss.name}！`:after?.fellByOther?`${boss.name
  useEffect(()=>{const root=document.documentElement,was=root.style.overflow;root.style.overflow='hidden';return()=>{root.style.overflow=was}},[]);
  const src=`/lingchong/raid.html?boss=${go.boss.kind}&team=${go.team.map(f=>`${f.kind}:${f.stage}`).join(',')}`;
  if(!host)return null;
- return createPortal(<div className="raid-full" role="dialog" aria-modal="true" aria-label={live?'首领战':'首领战回放'}>
+ return createPortal(<div className="raid-full" role="dialog" aria-modal="true" aria-label={watch?`观战：${watch}`:live?'首领战':'首领战回放'}>
   {!flat&&line&&<iframe ref={frame} src={src} title="首领战"/>}
   {flat&&line&&!over&&<p className="raid-flat" aria-live="polite">{step?raidCaption(step,go):'…'}</p>}
   {!live&&line&&!over&&<button type="button" className="raid-skip" onClick={()=>setLocal(total)}>跳过</button>}
+  {watch&&!over&&<button type="button" className="raid-skip" onClick={onClose}>{`观战 ${watch} · 退出`}</button>}
   {(over||!line)&&<div className="raid-result">
    {line?<><b>{head}</b><strong>{count(live?dealt:go.dealt)}</strong><small>这次的伤害</small></>:<b>规则刚更新，刷新页面再看</b>}
    <button type="button" className="primary" onClick={onClose}>返回</button>
