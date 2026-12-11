@@ -10,7 +10,7 @@ import {giftPackNotices,treasureGiftPack} from '../lib/domain/gift-packs';
 import {petGardenView} from '../lib/domain/pet-garden';
 import {migratePetLevelCurve,petRarityCurveSince} from '../lib/domain/pet-level-curve';
 import {affinityFor,fedAffinity,levelProgress,petBreakItem,petCatalog,petLevel,petMaxLevel,plainAffinityFor} from '../lib/domain/pet-catalog';
-import {petBattle,petBattleView,petHp} from '../lib/domain/pet-battle';
+import {petBattle,petBattleView,petHp,hpRate} from '../lib/domain/pet-battle';
 import {ropeBlock} from '../lib/domain/pet-capture';
 import {projectClubState} from '../lib/club-view';
 import {coinEpoch,coinFixture} from './helpers/automatic-coins-fixture';
@@ -505,7 +505,7 @@ test('evolving fills 气血 to the new maximum and ends 重伤: growing up, 化�
  const s=fixture(),m=acct(s,'B'),p=s.players[1];
  treasureGrant(s,acct(s,'A'),{playerId:'B',amount:2000,reason:'测试',requestId:crypto.randomUUID()},t0);
  const pet=petClaim(s,m,{requestId:crypto.randomUUID()},t0,()=>0);pet.hatchedAt=t0;
- const hp=(at:number)=>petHp(pet,p.pets,[],at);
+ const hp=(at:number)=>petHp(pet,p.pets,[],at,hpRate(s));
  for(const step of ['adult','ascend']){
   pet.fight={hp:1,at:t0+hour};pet.wounds=[{at:t0+hour,heals:t0+day}];
   assert.ok(hp(t0+hour).hp<hp(t0+hour).max);

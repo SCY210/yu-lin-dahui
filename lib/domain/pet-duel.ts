@@ -5,7 +5,7 @@ import {gamesOf,holding,isHiddenPet,member} from './pets';
 import {activeCapture} from './pet-capture-rules';
 import {petInfo,petAffinityOf,petLevelOf,type PetRecord} from './pet-catalog';
 import {winnerHp,battleSpirit,restingUntil,sortieShare,stageRank,winShare,woundHealAt,type FightStage} from './pet-battle-rules';
-import {addTally,fightStage,isWounded,limitsOf,petHp,playingNow,rival,setFight,sortieBlock} from './pet-battle';
+import {addTally,fightStage,hpRate,isWounded,keepSorties,limitsOf,petHp,playingNow,rival,setFight,sortieBlock} from './pet-battle';
 import {duelSizes,duelWaitingFor,type DuelFighter,type DuelSize,type DuelState} from './pet-duel-rules';
 import {duelInviteMs,duelLogLimit,duelOf,duelsKept,duelsOf,liveDuel,type PetDuel,type PetDuelLog} from './pet-duel-store';
 import {fail,type Account,type Player,type State} from './types';
@@ -26,9 +26,9 @@ export const petDuelActions=Object.keys(schemas);
 /** The pets a member may take into a duel, the ones with the most 亲密 first: hatched, at home, not hidden, not 重伤,
  * with a quarter of their 气血 and not resting from a fight just now. */
 export function duelRoster(s:State,p:Player,now:number,games?:readonly RatedGame[]):DuelFighter[]{
- const h=p.pets,counted=games??gamesOf(s,p.id,now);
+ const h=p.pets,counted=games??gamesOf(s,p.id,now),rate=hpRate(s);
  return (h?.items??[]).filter(pet=>fightStage(pet)&&!activeCapture(pet,now)&&!isHiddenPet(s,p.id,pet)&&restingUntil(pet)<=now)
-  .map(pet=>({pet,hp:petHp(pet,h,counted,now)})).filter(({pet,hp})=>!isWounded(pet,hp)&&hp.hp>=hp.max*sortieShare)
+  .map(pet=>({pet,hp:petHp(pet,h,counted,now,rate)})).filter(({pet,hp})=>!isWounded(pet,hp)&&hp.hp>=hp.max*sortieShare)
   .sort((x,y)=>petAffinityOf(y.pet)-petAffinityOf(x.pet))
   .map(({pet,hp})=>{const stage=fightStage(pet)!,level=petLevelOf(pet);
    // 约战不是守家：防御按原值（lib/domain/pet-defense.ts），开打时定下
@@ -77,7 +77,7 @@ export function petDuelAnswer(s:State,a:Account,input:unknown,now:number){
  if(d.status!=='invited'||!liveDuel(d,now))fail('这场约战已经过期或取消了');
  if(c.accept){
   const q=rival(s,d.from);
-  const block=sortieBlock(limitsOf(s),q.pets,now);if(block)fail('对方今天不能再出征了');
+  const block=sortieBlock(limitsOf(s),q.pets,now);if(block)fail('对方的出征次数用完了');
   if(duelRoster(s,p,now).length<d.size)fail(`你能出战的灵宠不够 ${d.size} 只`);
   if(duelRoster(s,q,now).length<d.size)fail(`对方能出战的灵宠不够 ${d.size} 只了`);
  }
@@ -127,15 +127,15 @@ export function settlePetDuel(s:State,duelId:string,st:DuelState,now:number):Pet
  const won=st.end.winner,lost=(1-won) as 0|1,played=(side:0|1,k:number)=>k===0||st.steps.some(x=>x.by===side&&(x.kind==='switch'||x.kind==='replace')&&x.to===k);
  const top=(side:0|1)=>Math.max(...st.sides[side].pets.filter((_,k)=>played(side,k)).map(p=>stageRank[p.f.stage]));
  const stageAt=(rank:number)=>(['baby','adult','ascend'] as FightStage[])[rank];
- let coins=0;
+ let coins=0;const rate=hpRate(s);
  st.sides.forEach((side,i)=>{
   const p=players[i]!,h=holding(p);
   side.pets.forEach((x,k)=>{
    const pet:PetRecord|undefined=h.items.find(y=>y.id===x.petId);if(!pet)return;
    const before={hp:x.f.hp,max:x.f.max};
    // 赢了回血: the winner's pets still standing get back half of what they lost (both sides set out in 约战)
-   if(!late){setFight(pet,before,i===won&&x.hp>0?winnerHp(0,before.hp,x.hp):x.hp,now);pet.fought=now}
-   if(x.hp<=0){if(!late)pet.wounds=[...(pet.wounds??[]).slice(-4),{at:now,heals:woundHealAt(0,before.max,now)}];if(i===lost)coins+=battleSpirit.knockout*winShare(stageAt(top(won)),x.f.stage)}
+   if(!late){setFight(pet,before,i===won&&x.hp>0?winnerHp(0,before.hp,x.hp):x.hp,now,rate);pet.fought=now}
+   if(x.hp<=0){if(!late)pet.wounds=[...(pet.wounds??[]).slice(-4),{at:now,heals:woundHealAt(0,before.max,now,rate)}];if(i===lost)coins+=battleSpirit.knockout*winShare(stageAt(top(won)),x.f.stage)}
    if(!played(i as 0|1,k))return;
    if(i===won){if(!late)pet.spirits=[...(pet.spirits??[]).slice(-4),now];pet.affinity+=Math.round(battleSpirit.affinity*winShare(x.f.stage,stageAt(top(lost))));pet.wins=(pet.wins??0)+1}
    else pet.losses=(pet.losses??0)+1;
@@ -143,7 +143,7 @@ export function settlePetDuel(s:State,duelId:string,st:DuelState,now:number):Pet
  });
  coins=Math.round(coins);
  // the one who asked uses a sortie; matched, both asked
-  for(const p of late?[]:d.match?players:[players[0]]){const h=holding(p!);h.sorties=[...(h.sorties??[]).filter(t=>now-t<8*86400000),now];addTally(h,now,{sorties:1})}
+  for(const p of late?[]:d.match?players:[players[0]]){const h=holding(p!);h.sorties=[...keepSorties(limitsOf(s),h.sorties,now),now];addTally(h,now,{sorties:1})}
  const log:PetDuelLog={id:d.id,at:now,size:d.size,players:[d.from,d.to],names:[players[0].name,players[1].name],
   pets:st.sides.map(side=>side.pets.map(x=>({petId:x.petId,kind:x.f.kind,stage:x.f.stage,level:x.f.level,name:x.name,hp:x.f.hp,max:x.f.max,end:x.hp}))) as PetDuelLog['pets'],
   winner:won,reason:st.end.reason,coins,steps:st.steps};

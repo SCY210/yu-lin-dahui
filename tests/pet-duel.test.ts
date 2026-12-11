@@ -4,7 +4,7 @@ import {emptyState,type State} from '../lib/domain/types';
 import {apply} from '../lib/domain/commands';
 import {treasureBalance} from '../lib/domain/treasure-shop';
 import {type PetKind,type PetRecord} from '../lib/domain/pets';
-import {petBattle,petBattleView,petHp} from '../lib/domain/pet-battle';
+import {petBattle,petBattleView,petHp,hpRate} from '../lib/domain/pet-battle';
 import {winnerHp} from '../lib/domain/pet-battle-rules';
 import {duelMatchBlock,duelRoster,petDuelAnswer,petDuelCancel,petDuelInvite,petDuelMatch,settlePetDuel} from '../lib/domain/pet-duel';
 import {applyDuelMove,duelWaitingFor,forfeitDuel,startDuel,timeoutMove} from '../lib/domain/pet-duel-rules';
@@ -70,7 +70,7 @@ test('a finished duel: 气血 as it ended (the winner gets half of what it lost 
  const fallen=st.sides[1].pets.filter(p=>p.hp<=0).length;assert.ok(fallen>=1);
  assert.equal(log.coins,Math.round(fallen*10/3),'two stages above: a third of 10 for each');assert.equal(treasureBalance(s,'A'),log.coins);
  const tiger=player(s,'A').pets!.items[0],water=player(s,'B').pets!.items.find(p=>p.kind==='water')!;
- const t=st.sides[0].pets[0];assert.equal(petHp(tiger,player(s,'A').pets,[],t0+60000).hp,winnerHp(0,t.f.hp,t.hp),'赢了回血: half of what it lost');
+ const t=st.sides[0].pets[0];assert.equal(petHp(tiger,player(s,'A').pets,[],t0+60000,hpRate(s)).hp,winnerHp(0,t.f.hp,t.hp),'赢了回血: half of what it lost');
  if(water.fight&&water.fight.hp>0)assert.equal(water.fight.hp,st.sides[1].pets.find(p=>p.petId===water.id)!.hp,'the losing side keeps what it has left');
  assert.equal(tiger.wins,1);assert.equal(tiger.affinity,100+2,'5 亲密, a third against babies');assert.equal(tiger.fought,t0+60000);
  if(water.fight?.hp===0)assert.equal(water.wounds?.length,1);
@@ -116,6 +116,8 @@ test('约战匹配: who may look for a duel, the match starts accepted, and both
  assert.match(duelMatchBlock(s,player(s,'C'),1,t0)??'',/^$/);assert.match(duelMatchBlock(s,player(s,'A'),1,t0)!,/已经有一场约战/);
  const log=settlePetDuel(s,id,fightOut(s,id),t0+60000)!;assert.ok(log);
  assert.equal(player(s,'A').pets!.sorties!.length,1);assert.equal(player(s,'B').pets!.sorties!.length,1,'matched: both asked for it');
- assert.match(duelMatchBlock(s,player(s,'A'),1,t0+60000)!,/出征/,'it counted as the sortie of the day');
- assert.equal(duelMatchBlock(s,player(s,'A'),1,t0+day),undefined,'free again the next day');
+ assert.equal(duelMatchBlock(s,player(s,'A'),1,t0+60000),undefined,'one of five used');
+ player(s,'A').pets!.sorties=Array(5).fill(t0+60000);
+ assert.match(duelMatchBlock(s,player(s,'A'),1,t0+2*60000)!,/出征次数用完了/,'a duel uses a sortie like setting out');
+ assert.equal(duelMatchBlock(s,player(s,'A'),1,t0+11*60000),undefined,'one comes back ten minutes on');
 });

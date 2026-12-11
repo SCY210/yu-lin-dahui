@@ -29,7 +29,7 @@ export default function ClubOverview({view,onClose}:{view:Overview;onClose:()=>v
 function Members({list,limits,when}:{list:Overview['members'];limits:Overview['limits'];when:(t:number)=>string}){
  if(!list.length)return <p className="pet-note">还没有正式球友。</p>;
  const day=(t:number)=>when(t).split(' ')[0];
- return <><p className="pet-note">出征上限每天 {limits.perDay} 次、每周 {limits.perWeek} 次；每只灵宠每天最多被挑战 {limits.challengedPerDay} 次。今天和本周按上限计数，宗主重置后从 0 算；累计不受重置影响。被挑战多的排在前面。</p>
+ return <><p className="pet-note">出征次数最多攒 {limits.sortieCap} 次，用掉的每 {limits.sortieEvery} 分钟回来 1 次；每只灵宠每天最多被挑战 {limits.challengedPerDay} 次。今天和本周的次数宗主重置后从 0 算（重置也让出征次数马上攒满）；累计不受重置影响。被挑战多的排在前面。</p>
   <ul className="pb-logs pb-members">{list.map(m=><li key={m.playerId}><div><b className="pb-member-name">{m.name}</b>
    出征 今天 {m.sortiesToday} · 本周 {m.sortiesWeek}　被挑战 今天 {m.challengedToday} · 本周 {m.challengedWeek}
    <small>{m.tally?`累计（${day(m.tally.since)} 起）：出征 ${m.tally.sorties} 次，被挑战 ${m.tally.challenged} 次，其中守家输 ${m.tally.beaten} 次`:'累计：还没有记录'} · 灵宠总战绩 {m.wins} 胜 {m.losses} 负</small></div></li>)}</ul></>;

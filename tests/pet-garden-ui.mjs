@@ -23,7 +23,7 @@ const buttons=()=>ui.root.findAllByType('button'),button=t=>buttons().find(b=>te
 const mine={id:'p1',kind:'fire',name:'焰团',source:'draw',stage:'adult',affinity:120,level:3,hatch:6,inNest:false,carried:true,games:40,canHatch:false,canGrow:false,canAscend:false,care:{}};
 const rules={rope:{name:'缚灵索',perWeek:1,window:600000},ropes:[{id:'vine',name:'藤缚索',chance:0.01,price:10},{id:'rope',name:'缚灵索',chance:0.1,price:30},{id:'immortal',name:'捆仙索',chance:0.3,price:100}],ward:{name:'护主符',price:120,max:1},ransom:{name:'赎灵',price:150},days:3,alert:86400000,escapePerLevel:0.04,revenge:{boost:1.2,days:7},newcomerDays:30};
 const battle=f=>({pets:{p1:{hp:100,max:104,full:0,wounded:false,spirit:false,wins:0,losses:0}},opponents:[{playerId:'B',name:'阿B',kind:'qilin',stage:'adult',level:3,hp:80,max:100,wounded:false,tired:false,busy:false}],
- battles:[],unseen:0,sortiesToday:0,sortiesWeek:0,limits:{perDay:1,perWeek:3,challengedPerDay:2,rounds:12},block:null,busy:false,potions:{heal:{name:'回春丹',price:80},revive:{name:'还魂丹',price:300}},
+ battles:[],unseen:0,sortiesToday:0,sortiesWeek:0,sorties:{left:1,cap:5,next:null},limits:{sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2,rounds:12},block:null,busy:false,potions:{heal:{name:'回春丹',price:80},revive:{name:'还魂丹',price:300}},
  capture:{off:false,rules,wards:0,ropesWeek:0,held:[],away:{},all:null},...f});
 const data=b=>({treasureShop:{balance:500,pets:{items:[mine],battle:b}}});
 const garden={playerId:'B',name:'阿B',self:false,eggs:2,pets:[
@@ -69,13 +69,13 @@ try{
  // 宗主：全宗斗法与光顾
  if(ui)await act(()=>ui.unmount());
  const side=(name,kind)=>({name,kind,petName:'',stage:'baby'});
- await act(async()=>{ui=create(React.createElement(Overview,{view:{battles:[{id:'x',at:Date.UTC(2026,11,10,18),attacker:side('阿A','fire'),defender:side('阿B','qilin'),winner:0,knockout:true,rescue:false,rope:'caught'}],visits:[{at:Date.UTC(2026,11,10,19),by:'阿C',to:'阿D'}],limits:{perDay:1,perWeek:3,challengedPerDay:2,rounds:12},
+ await act(async()=>{ui=create(React.createElement(Overview,{view:{battles:[{id:'x',at:Date.UTC(2026,11,10,18),attacker:side('阿A','fire'),defender:side('阿B','qilin'),winner:0,knockout:true,rescue:false,rope:'caught'}],visits:[{at:Date.UTC(2026,11,10,19),by:'阿C',to:'阿D'}],sorties:{left:1,cap:5,next:null},limits:{sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2,rounds:12},
   members:[{playerId:'b',name:'阿B',sortiesToday:0,sortiesWeek:1,challengedToday:2,challengedWeek:5,wins:3,losses:6,tally:{since:Date.UTC(2026,11,11,9),sorties:4,challenged:9,beaten:6}},
    {playerId:'c',name:'阿C',sortiesToday:0,sortiesWeek:0,challengedToday:0,challengedWeek:0,wins:0,losses:0,tally:null}]},onClose:()=>{}}))});
  // the 球友 tab comes first: each one's 出征 and 被挑战, today, this week and in all
  assert.ok(page().includes('出征 今天 0 · 本周 1　被挑战 今天 2 · 本周 5'),page());
  assert.ok(page().includes('累计（12/11 起）：出征 4 次，被挑战 9 次，其中守家输 6 次 · 灵宠总战绩 3 胜 6 负'));
- assert.ok(page().includes('累计：还没有记录'));assert.ok(page().includes('出征上限每天 1 次、每周 3 次'));
+ assert.ok(page().includes('累计：还没有记录'));assert.ok(page().includes('出征次数最多攒 5 次，用掉的每 10 分钟回来 1 次'));
  await act(()=>button('斗法 1').props.onClick());
  assert.ok(page().includes('攻胜'));assert.ok(page().includes('阿A的焰尾灵狸挑战阿B的碧玉麒麟 · 击倒 · 缚灵索捆走了败方'));
  await act(()=>button('光顾 1').props.onClick());assert.ok(page().includes('阿C 光顾了 阿D 的灵宠园'));

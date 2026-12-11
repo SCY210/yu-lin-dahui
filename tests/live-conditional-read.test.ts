@@ -100,3 +100,12 @@ test('the five-whole-minute cutoff for automatic gap games is a registered clock
  e.schedulingMode='planned';e.pointsPlan={start:e.start,end:cut,roundMinutes:15};
  assert.equal(clubViewValidUntil(s,s.accounts[0],cut-5*minute),cut-5*minute+1);
 });
+
+test('a sortie coming back and 重伤 ending by time are registered clock boundaries (灵宠斗法)',()=>{
+ const s=createSimulation(base).state,a=s.accounts.find(x=>x.playerId)!,p=s.players.find(x=>x.id===a.playerId)!,now=base-6*60*minute;
+ assert.ok(clubViewValidUntil(s,a,now)>now+4*minute,'nothing pet-related: the usual window');
+ p.pets={items:[],sorties:[now-8*minute]};
+ assert.equal(clubViewValidUntil(s,a,now),now+2*minute,'the used sortie comes back 10 minutes after it was used');
+ p.pets={items:[{id:'x',kind:'fire',at:0,source:'draw',affinity:0,hatchedAt:0,wounds:[{at:now-minute,heals:now+minute}]}]};
+ assert.equal(clubViewValidUntil(s,a,now),now+minute,'重伤 is over then');
+});

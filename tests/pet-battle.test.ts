@@ -6,7 +6,7 @@ import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {affinityFor,petAffinityOf,petLevelOf,petStage,type PetKind,type PetRecord} from '../lib/domain/pets';
 import {battleMarks,markOf} from '../lib/domain/pet-buffs';
 import {elementOf,elementsOf,elementSteps,elementFactor,artsFor,heals,supportEffects,carrySkillLevels,rebirthShare,petDefense,battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince,powerOf,type FightStage} from '../lib/domain/pet-battle-rules';
-import {winnerHp,isWounded,limitsOf,petBattle,petBattleReset,petBattleLimits,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll,petRevivePlayer} from '../lib/domain/pet-battle';
+import {winnerHp,isWounded,limitsOf,hpRate,sortieState,petBattle,petBattleReset,petBattleLimits,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll,petRevivePlayer} from '../lib/domain/pet-battle';
 import {giftPackNotices} from '../lib/domain/gift-packs';
 import {applyDuelMove,startDuel} from '../lib/domain/pet-duel-rules';
 import {realmLedger} from '../lib/domain/realm-rating';
@@ -168,16 +168,32 @@ test('广寒灵兔: 清辉 weakens the other side, 月华 heals and guards, 满�
  assert.ok(steps.some(x=>x.move==='fullmoon'&&x.hits?.length===1));
 });
 
-test('气血 comes back 4% an hour and 1% a game it was carried for, never past the most it can have',()=>{
- assert.equal(hpNow(undefined,100,t0,0),100);
- assert.equal(hpNow({hp:0,at:t0},100,t0+10*hour,0),40);
- assert.equal(hpNow({hp:0,at:t0},100,t0+10*hour,5),45);
- assert.equal(hpNow({hp:90,at:t0},100,t0+10*hour,0),100);
+test('气血 comes back by time at the pace the owner sets (by default full in an hour) and 1% a game it was carried for, never past the most',()=>{
+ assert.equal(hpNow(undefined,100,t0,0,1),100);
+ assert.equal(hpNow({hp:0,at:t0},100,t0+hour/2,0,1),50,'full in an hour: half in half an hour');
+ assert.equal(hpNow({hp:0,at:t0},100,t0+hour/2,5,1),55);
+ assert.equal(hpNow({hp:90,at:t0},100,t0+hour,0,1),100);
+ assert.equal(hpNow({hp:0,at:t0},100,t0+10*hour,0,0.04),40,'the old pace, 4% an hour');
  const s=fixture(),pet=give(s,'B','water');pet.fight={hp:10,at:t0};
+ assert.equal(hpRate(s),1,'the default: full in 60 minutes, whatever its stage');
  play(s,t0+hour,['B','C'],['A','D']);
  const games=realmLedger(s,t0+2*hour).byPlayer.get('B')??[];
  const max=petMaxHp('water','baby',1);
- assert.equal(petHp(pet,player(s,'B').pets,games,t0+2*hour).hp,Math.floor(10+max*(0.08+0.01)));
+ assert.equal(petHp(pet,player(s,'B').pets,games,t0+2*hour,0.04).hp,Math.floor(10+max*(0.08+0.01)));
+ assert.equal(petHp(pet,player(s,'B').pets,games,t0+2*hour,hpRate(s)).hp,max);
+ s.settings.petBattleLimits={fullMinutes:240};assert.equal(hpRate(s),0.25,'the owner made it four hours');
+ assert.equal(petHp(pet,player(s,'B').pets,[],t0+hour,hpRate(s)).hp,Math.floor(10+max*0.25));
+});
+
+test('出征次数: up to 5 held, each one used comes back 10 minutes later; more on record than it holds runs into no debt',()=>{
+ const L={sortieCap:5,sortieEvery:10},m=60000,five=[t0,t0+m,t0+2*m,t0+3*m,t0+4*m];
+ assert.deepEqual(sortieState(L,[],t0),{left:5,cap:5,next:null});
+ assert.deepEqual(sortieState(L,[t0],t0),{left:4,cap:5,next:t0+10*m});
+ assert.deepEqual(sortieState(L,five,t0+4*m),{left:0,cap:5,next:t0+10*m},'all five used in five minutes');
+ assert.deepEqual(sortieState(L,five,t0+10*m),{left:1,cap:5,next:t0+20*m});
+ assert.deepEqual(sortieState(L,five,t0+50*m),{left:5,cap:5,next:null},'all back 50 minutes on');
+ assert.equal(sortieState(L,Array(9).fill(t0),t0+10*m).left,1);
+ assert.equal(sortieState({sortieCap:2,sortieEvery:30},[t0],t0+29*m).left,1,'the owner may change both');
 });
 
 test('赢了回血: 守家赢了回到开打前，出征赢了补回这场掉的一半',()=>{
@@ -206,7 +222,8 @@ test('斗法: both pets keep what is left, the battle is kept by both sides, and
  assert.equal(player(s,'A').pets?.battles?.[0].id,log.id);assert.equal(player(s,'B').pets?.battles?.[0].id,log.id);
  const winner=log.winner===0?mine:theirs;assert.equal(winner.wins,1);assert.equal(winner.affinity,5);assert.equal(winner.spirits?.length,1);
  assert.equal(petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:log.id},t0+1),log,'the same request returns the same battle');
- assert.throws(()=>petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},t0+hour),/今天已经出征过/);
+ player(s,'A').pets!.sorties=Array(5).fill(t0+hour-60000);
+ assert.throws(()=>petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},t0+hour),/出征次数用完了，约 9 分钟后回来 1 次/);
  assert.throws(()=>petBattle(s,acct(s,'D'),{targetId:'A',petId:'x',requestId:uuid()},t0),/没有这只灵宠/);
  // any stage may fight any stage: an adult a baby, a baby an adult
  const s2=fixture(),big=give(s2,'A','qing','adult');give(s2,'B','fire','baby');give(s2,'C','qilin','adult');const small=give(s2,'D','duck','baby');
@@ -215,16 +232,12 @@ test('斗法: both pets keep what is left, the battle is kept by both sides, and
  assert.throws(()=>petBattle(s2,acct(s2,'A'),{targetId:'A',petId:big.id,requestId:uuid()},t0),/不能挑战自己/);
 });
 
-test('three battles a week at most, a pet is challenged twice a day at most, and nobody fights during an activity',()=>{
+test('sorties run out and come back, a pet is challenged twice a day at most, and nobody fights during an activity',()=>{
  const s=fixture(),mine=give(s,'A','qilin','ascend',{affinity:500});give(s,'B','qilin','ascend');give(s,'C','qilin','ascend');give(s,'D','qilin','ascend');
- const at=(d:number)=>t0+d*day;
- for(const d of [0,1,2]){
-  mine.fight=undefined;mine.wounds=[];
-  petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},at(d));
-  const b=player(s,'B').pets!.items[0];b.fight=undefined;b.wounds=[];
- }
- mine.fight=undefined;mine.wounds=[];
- assert.throws(()=>petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},at(3)),/本周已经出征 3 次/);
+ player(s,'A').pets!.sorties=Array(5).fill(t0-60000);
+ assert.throws(()=>petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},t0),/出征次数用完了/);
+ assert.equal(petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},t0+9*60000).attacker.petId,mine.id,'one came back 10 minutes after it was used');
+ assert.deepEqual(sortieState(limitsOf(s),player(s,'A').pets!.sorties,t0+9*60000),{left:0,cap:5,next:t0+19*60000},'and is used again');
  const s2=fixture();give(s2,'A','fire');give(s2,'C','fire');give(s2,'D','fire');const b2=give(s2,'B','fire');
  for(const id of ['A','C']){petBattle(s2,acct(s2,id),{targetId:'B',petId:id+'-fire',requestId:uuid()},t0);b2.fight=undefined;b2.fought=undefined;b2.wounds=[]}
  assert.throws(()=>petBattle(s2,acct(s2,'D'),{targetId:'B',petId:'D-fire',requestId:uuid()},t0),/被挑战够多/);
@@ -236,10 +249,11 @@ test('three battles a week at most, a pet is challenged twice a day at most, and
 
 test('a pet needs a quarter of its 气血 to set out, and a knocked-out one is 重伤 until its 气血 is back at 25%',()=>{
  const s=fixture(),mine=give(s,'A','fire'),theirs=give(s,'B','water'),max=petMaxHp('water','baby',1),ko=t0-hour;
+ s.settings.petBattleLimits={fullMinutes:25*60};const rate=hpRate(s);// the old pace, 4% an hour, as the owner may set it
  mine.fight={hp:5,at:t0};
  assert.throws(()=>petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},t0),/气血不到 25%/);
- mine.fight=undefined;theirs.wounds=[{at:ko,heals:woundHealAt(0,max,ko)}];theirs.fight={hp:0,at:ko};
- const hpAt=(t:number)=>petHp(theirs,player(s,'B').pets,[],t);
+ mine.fight=undefined;theirs.wounds=[{at:ko,heals:woundHealAt(0,max,ko,rate)}];theirs.fight={hp:0,at:ko};
+ const hpAt=(t:number)=>petHp(theirs,player(s,'B').pets,[],t,rate);
  assert.ok(isWounded(theirs,hpAt(t0)));
  assert.throws(()=>petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},t0),/重伤未愈/);
  // by time alone (4% an hour) it takes about 6½ hours; it does not need to be full
@@ -250,7 +264,7 @@ test('a pet needs a quarter of its 气血 to set out, and a knocked-out one is �
  // an activity B starts before then counts it as not carried
  const eventId=play(s,t0+hour,['B','C'],['A','D']);
  assert.equal(markOf(battleMarks(s.players,s.matches),'B',eventId,theirs.id).wounded,true,'it sat that activity out');
- const s2=fixture(),late=give(s2,'B','water');late.wounds=[{at:ko,heals:woundHealAt(0,max,ko)}];late.fight={hp:0,at:ko};
+ const s2=fixture(),late=give(s2,'B','water');late.wounds=[{at:ko,heals:woundHealAt(0,max,ko,rate)}];late.fight={hp:0,at:ko};
  const later=play(s2,ko+7*hour,['B','C'],['A','D']);
  assert.equal(markOf(battleMarks(s2.players,s2.matches),'B',later,late.id).wounded,false,'healed before the next activity: it counts as carried');
 });
@@ -263,11 +277,11 @@ test('an older 重伤 with no heal time keeps the old rule for past activities a
 });
 
 test('灵果 or a 回春丹 that brings 气血 back to 25% ends 重伤 at once',async()=>{
- const s=fixture(),pet=give(s,'A','fire'),max=petMaxHp('fire','baby',1),hpAt=(t:number)=>petHp(pet,player(s,'A').pets,[],t);
- pet.fight={hp:0,at:t0};pet.wounds=[{at:t0,heals:woundHealAt(0,max,t0)}];
+ const s=fixture(),pet=give(s,'A','fire'),max=petMaxHp('fire','baby',1),hpAt=(t:number)=>petHp(pet,player(s,'A').pets,[],t,hpRate(s));
+ pet.fight={hp:0,at:t0};pet.wounds=[{at:t0,heals:woundHealAt(0,max,t0,hpRate(s))}];
  await apply(s,acct(s,'A'),'petCare',{petId:pet.id,fruit:1},t0+1);
  assert.ok(isWounded(pet,hpAt(t0+1)),'one 灵果 (15%) is not enough');
- assert.equal(pet.wounds[0].cured,undefined);assert.equal(pet.wounds[0].heals,woundHealAt(pet.fight.hp,max,t0+1),'time from there');
+ assert.equal(pet.wounds[0].cured,undefined);assert.equal(pet.wounds[0].heals,woundHealAt(pet.fight.hp,max,t0+1,hpRate(s)),'time from there');
  await apply(s,acct(s,'A'),'petCare',{petId:pet.id,fruit:1},t0+2);
  assert.ok(!isWounded(pet,hpAt(t0+2)));assert.equal(pet.wounds[0].cured,t0+2,'a second one lifts it');
  const eventId=play(s,t0+hour,['A','B'],['C','D']);
@@ -286,7 +300,7 @@ test('回春丹 brings half back, 还魂丹 heals 重伤 any number of times; bo
  assert.throws(()=>petPotion(s,acct(s,'A'),{petId:pet.id,kind:'revive',expectedPrice:300,requestId:uuid()},t0),/价格已更新/);
  petPotion(s,acct(s,'A'),{petId:pet.id,kind:'revive',expectedPrice:40,requestId:uuid()},t0);
  assert.equal(pet.fight.hp,max);assert.ok(!isWounded(pet,{hp:pet.fight.hp,max}));assert.equal(treasureBalance(s,'A'),940);
- pet.fight={hp:1,at:t0};pet.wounds=[{at:t0}];
+ pet.fight={hp:1,at:t0+day};pet.wounds=[{at:t0+day}];
  petPotion(s,acct(s,'A'),{petId:pet.id,kind:'revive',expectedPrice:40,requestId:uuid()},t0+day);
  assert.deepEqual([pet.fight.hp,isWounded(pet,{hp:pet.fight.hp,max}),treasureBalance(s,'A')],[max,false,900],'a second 还魂丹 the same week works');
  // bought ahead and kept: any time, at full 气血 too, one charge per request; a kept one is taken without coins
@@ -320,7 +334,7 @@ test('the battle view shows each pet, the opponents and the unseen battles, and 
  assert.equal(a.battles[0].id,id);assert.equal(a.battles[0].side,0);assert.equal(a.unseen,0);
  assert.equal(b.battles[0].side,1);assert.equal(b.unseen,1);assert.equal(b.seenAt,0);
  assert.deepEqual(a.opponents.map(o=>o.playerId),['C','B'],'higher stages first');
- assert.equal(a.sortiesToday,1);assert.ok(a.block);
+ assert.equal(a.sortiesToday,1);assert.deepEqual(a.sorties,{left:4,cap:5,next:t0+10*60000});assert.equal(a.block,null,'four more to go');
  apply(s,acct(s,'B'),'petBattleSeen',{},t0+1);
  assert.equal(petBattleView(s,acct(s,'B'),ledger,t0+1).unseen,0);assert.equal(petBattleView(s,acct(s,'B'),ledger,t0+1).seenAt,t0+1,'the news popup knows what was looked at');
 });
@@ -346,21 +360,26 @@ test('the owner sets the potion prices and heals the pets of every member at onc
  assert.deepEqual(giftPackNotices(s,acct(s,'D'),t0+2),[],'a member with no pet is not told');
 });
 
-test('the owner sets the sortie limits: a day, a week, and how often one pet may be challenged a day',async()=>{
+test('the owner sets the sortie count, how soon one comes back, the time to full 气血 and how often one pet may be challenged',async()=>{
  const s=fixture(),owner=acct(s,'A'),b=acct(s,'B'),mine=give(s,'B','fire'),pc=give(s,'C','qing'),pd=give(s,'D','water');
  // after each fight every pet is back on its feet, so only the limits stop the next one
  const rest=()=>{for(const x of [mine,pc,pd]){x.fight=undefined;x.fought=undefined;x.wounds=[]}};
- assert.deepEqual(limitsOf(s),{perDay:1,perWeek:3,challengedPerDay:2,rounds:12},'the defaults');
- assert.throws(()=>petBattleLimits(s,b,{perDay:3,perWeek:10,challengedPerDay:3},t0),/只有宗主/);
- assert.throws(()=>petBattleLimits(s,owner,{perDay:5,perWeek:3,challengedPerDay:3},t0),/每周次数不能少于每天次数/);
- assert.throws(()=>petBattleLimits(s,owner,{perDay:0,perWeek:3,challengedPerDay:3},t0));
- await apply(s,owner,'petBattleLimits',{perDay:2,perWeek:10,challengedPerDay:1},t0);
- assert.deepEqual(petBattleView(s,b,realmLedger(s,t0),t0).limits,{perDay:2,perWeek:10,challengedPerDay:1,rounds:12});
- assert.ok(s.audits.some(x=>x.action==='petBattleLimits'));
+ assert.deepEqual(limitsOf(s),{sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2,rounds:12},'the defaults');
+ s.settings.petBattleLimits={perDay:1,perWeek:3,challengedPerDay:2};
+ assert.deepEqual(limitsOf(s),{sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2,rounds:12},'the old day and week limits are no longer read');
+ const set={sortieCap:2,sortieEvery:30,fullMinutes:120,challengedPerDay:1};
+ assert.throws(()=>petBattleLimits(s,b,set,t0),/只有宗主/);
+ assert.throws(()=>petBattleLimits(s,owner,{...set,sortieCap:0},t0));
+ assert.throws(()=>petBattleLimits(s,owner,{...set,fullMinutes:5},t0));
+ assert.throws(()=>petBattleLimits(s,owner,{perDay:2,perWeek:10,challengedPerDay:1},t0),'an older page with the old fields is refused');
+ await apply(s,owner,'petBattleLimits',set,t0);
+ assert.deepEqual(petBattleView(s,b,realmLedger(s,t0),t0).limits,{...set,rounds:12});
+ assert.equal(hpRate(s),0.5,'full in two hours now');
+ assert.ok(s.audits.some(x=>x.action==='petBattleLimits'&&x.reason.includes('最多攒 2 次出征')));
  petBattle(s,b,{targetId:'C',petId:mine.id,requestId:uuid()},t0,()=>0.5);rest();
  assert.throws(()=>petBattle(s,acct(s,'D'),{targetId:'C',petId:'D-water',requestId:uuid()},t0+1),/被挑战够多了/,'one challenge a day for C now');
  petBattle(s,b,{targetId:'D',petId:mine.id,requestId:uuid()},t0+2,()=>0.5);rest();
- assert.throws(()=>petBattle(s,b,{targetId:'D',petId:mine.id,requestId:uuid()},t0+3),/今天已经出征 2 次了/);
+ assert.throws(()=>petBattle(s,b,{targetId:'D',petId:mine.id,requestId:uuid()},t0+3),/出征次数用完了，约 30 分钟后回来 1 次/);
 });
 
 test('蟠桃: bought and kept, fed a few at a time for 60 亲密 each; 灵果 fed a few at a time, free ones first',async()=>{
@@ -453,7 +472,7 @@ test('守家: when the carried pet is 重伤 the next fit one stands in, the mos
 test('宗主重置出征和防守次数: one member or everyone, at once; others cannot',()=>{
  const s=fixture(),now=t0,owner=acct(s,'A');
  const mine=give(s,'B','qilin','adult'),theirs=give(s,'C','fire','baby'),dd=give(s,'D','water','baby');
- const L=limitsOf(s);player(s,'B').pets!.sorties=Array(L.perWeek).fill(now-hour);theirs.challenged=Array(L.challengedPerDay).fill(now-hour);
+ const L=limitsOf(s);player(s,'B').pets!.sorties=Array(L.sortieCap).fill(now-60000);theirs.challenged=Array(L.challengedPerDay).fill(now-hour);
  player(s,'D').pets!.sorties=[now-hour];dd.challenged=[now-hour];
  assert.throws(()=>petBattle(s,acct(s,'B'),{targetId:'C',petId:mine.id,requestId:uuid()},now),/出征/);
  assert.throws(()=>petBattleReset(s,acct(s,'B'),{},now),/只有宗主/);

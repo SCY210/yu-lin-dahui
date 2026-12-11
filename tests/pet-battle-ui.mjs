@@ -20,7 +20,7 @@ const battle=f=>({pets:{p1:{hp:max,max,full:0,wounded:false,spirit:false,wins:2,
  opponents:[{playerId:'B',name:'阿B',kind:'qilin',stage:'adult',level:3,hp:80,max:100,wounded:false,tired:false,busy:false},
   {playerId:'C',name:'阿C',kind:'qing',stage:'baby',level:1,hp:60,max:60,wounded:false,tired:false,busy:false,standIn:true},
   {playerId:'D',name:'阿D',kind:'water',stage:'ascend',level:4,hp:0,max:140,wounded:true,tired:false,busy:false}],
- battles:[],unseen:0,sortiesToday:0,sortiesWeek:1,limits:{perDay:1,perWeek:3,challengedPerDay:2,rounds:12},block:null,busy:false,
+ battles:[],unseen:0,sortiesToday:0,sortiesWeek:1,sorties:{left:1,cap:5,next:null},limits:{sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2,rounds:12},block:null,busy:false,
  potions:{heal:{name:'回春丹',price:80},revive:{name:'还魂丹',price:300}},...f});
 const data=(b,items=[pet()],balance=500)=>({treasureShop:{balance,pets:{items,battle:b}}});
 let renderer;const forms=[],runs=[];
@@ -39,7 +39,7 @@ try{
  await mount(React.createElement(PetBattleSection,{data:data(battle()),open,run,busy:false,active:false}));
  assert.equal(renderer.toJSON(),null,'another tab is open: nothing shown');
  await act(()=>renderer.update(React.createElement(PetBattleSection,{data:data(battle()),open,run,busy:false,active:true})));
- assert.ok(page().includes('今天还能出征 1 次 · 本周 1/3'),'the head says how many sorties are left');
+ assert.ok(page().includes('还能出征 1/5 次'),'the head says how many sorties are left');
  assert.ok(page().includes('碧玉麒麟 · 成年 Lv.3 · 五行无克'),'fire against earth');
  assert.ok(!page().includes('品阶低于你的'),'any stage may be challenged');
  assert.equal(button('重伤中').props.disabled,true);
@@ -52,8 +52,8 @@ try{
  assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{targetId:'C',petId:'p1'});assert.ok(forms.at(-1).description.includes('由它替补守家'));
  assert.ok(forms.at(-1).description.includes('你高对方一阶，赢了击倒羽币和亲密减半'),'以大欺小 is said before the fight');
  // Out of sorties: every challenge is off, with the reason.
- await mount(React.createElement(PetBattleSection,{data:data(battle({sortiesToday:1,block:'今天已经出征过了，明天再来'})),open,run,busy:false}));
- assert.ok(page().includes('今天已经出征过了，明天再来，现在不能出征'));
+ await mount(React.createElement(PetBattleSection,{data:data(battle({sorties:{left:0,cap:5,next:Date.now()+7*60000},block:'出征次数用完了，约 7 分钟后回来 1 次'})),open,run,busy:false}));
+ assert.ok(page().includes('出征次数用完了，约 7 分钟后回来 1 次，现在不能出征'));assert.ok(page().includes('还能出征 0/5 次 · 约 7 分钟后回来 1 次'));
  assert.equal(button('挑战').props.disabled,true);
  // A battle fought against this member while away: marked seen, and its replay plays the stored seed.
  runs.length=0;
@@ -92,7 +92,7 @@ try{
  // it plays even while another tab is open, since the section stays mounted
  await mount(React.createElement(PetBattleSection,{data:data(battle()),open,run,busy:false,active:false}));
  await act(()=>renderer.update(React.createElement(PetBattleSection,{data:data(battle({battles:[started]})),open,run,busy:false,active:false})));
- assert.equal(renderer.root.findAllByType('iframe').length,1,'the replay opens over another tab');assert.ok(!page().includes('今天还能出征'));
+ assert.equal(renderer.root.findAllByType('iframe').length,1,'the replay opens over another tab');assert.ok(!page().includes('还能出征'));
  // the record shows the latest three, the rest on request; the rules are folded
  const many=['b1','b2','b3','b4','b5'].map(id=>log({id}));
  await mount(React.createElement(PetBattleSection,{data:data(battle({battles:many})),open,run,busy:false}));
@@ -101,9 +101,9 @@ try{
  assert.equal(buttons().filter(b=>text(b)==='回放').length,5);
  await act(()=>button('只看最近 3 场').props.onClick());
  assert.equal(buttons().filter(b=>text(b)==='回放').length,3);
- assert.ok(!page().includes('规则：每天出征'),'the rules are folded');
+ assert.ok(!page().includes('规则：出征次数'),'the rules are folded');
  await act(()=>button('斗法规则').props.onClick());
- assert.ok(page().includes('规则：每天出征 1 次、每周 3 次；不限品阶；每只灵宠每天最多被挑战 2 次'));
+ assert.ok(page().includes('规则：出征次数最多攒 5 次，用掉的每 10 分钟回来 1 次；气血不用管 1 小时从空到满；不限品阶；每只灵宠每天最多被挑战 2 次'));
  // A battle from older rules shows only the result.
  await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[log({v:1})]})),open,run,busy:false}));
  await act(()=>button('回放').props.onClick());
@@ -137,7 +137,7 @@ try{
  await tools(data(battle({owner:true})),false);
  assert.ok(button('宗主工具')&&!button('宗主：赏赐全员回满'),'folded at first');
  await act(()=>button('宗主工具').props.onClick());
- assert.ok(button('宗主：赏赐全员回满')&&button('宗主：灵宠道具价格')&&button('宗主：出征上限'));
+ assert.ok(button('宗主：赏赐全员回满')&&button('宗主：灵宠道具价格')&&button('宗主：出征次数和回血'));
  await act(()=>button('宗主：赏赐全员回满').props.onClick());
  assert.equal(forms.at(-1).action,'petReviveAll');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{});
  assert.ok(!button('宗主：恢复球友灵宠'),'no member to restore: no button');
@@ -163,9 +163,9 @@ try{
  await act(()=>button('宗主：灵宠道具价格').props.onClick());
  assert.equal(forms.at(-1).action,'petPotionPrice');assert.deepEqual(forms.at(-1).convert({heal:'60',revive:'250'}),{heal:60,revive:250});
  assert.deepEqual(forms.at(-1).values,{heal:80,revive:300},'opens at the current prices');
- await act(()=>button('宗主：出征上限').props.onClick());
- assert.equal(forms.at(-1).action,'petBattleLimits');assert.deepEqual(forms.at(-1).values,{perDay:1,perWeek:3,challengedPerDay:2});
- assert.deepEqual(forms.at(-1).convert({perDay:'3',perWeek:'12',challengedPerDay:'4'}),{perDay:3,perWeek:12,challengedPerDay:4});
+ await act(()=>button('宗主：出征次数和回血').props.onClick());
+ assert.equal(forms.at(-1).action,'petBattleLimits');assert.deepEqual(forms.at(-1).values,{sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2});
+ assert.deepEqual(forms.at(-1).convert({sortieCap:'8',sortieEvery:'5',fullMinutes:'90',challengedPerDay:'4'}),{sortieCap:8,sortieEvery:5,fullMinutes:90,challengedPerDay:4});
  // with 灵果, 灵蛋 and 催灵火 on sale, their prices are in the same form
  await tools({treasureShop:{balance:500,pets:{items:[pet()],battle:battle({owner:true}),eggPrice:300,pokeEgg:{price:100,odds:[]},quicken:{name:'催灵火',price:200,held:0},fruit:{name:'灵果',price:10,held:0,holdLimit:50,free:3}}}});
  await act(()=>button('宗主：灵宠道具价格').props.onClick());

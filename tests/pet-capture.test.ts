@@ -8,7 +8,7 @@ import {carriedAt,petCarriers} from '../lib/domain/pet-buffs';
 import {activeCapture,captureEnd,captureRules,ropeOf} from '../lib/domain/pet-capture-rules';
 import {petCaptureFree,petCaptureSwitch,petRansom,petRelease,petRope,petWard} from '../lib/domain/pet-capture';
 import {fight,petMaxHp} from '../lib/domain/pet-battle-rules';
-import {winnerHp,guardOf,isWounded,petBattle,petBattleView,petHp} from '../lib/domain/pet-battle';
+import {winnerHp,guardOf,isWounded,petBattle,petBattleView,petHp,hpRate} from '../lib/domain/pet-battle';
 import {realmLedger} from '../lib/domain/realm-rating';
 import type {PetBattleLog} from '../lib/domain/pet-catalog';
 
@@ -221,7 +221,7 @@ test('a rescue that wins sends it home; the away pet cannot set out, and a caugh
  guard.fight={hp:1,at:t0+hour};
  const log=petBattle(s,acct(s,'B'),{targetId:'A',petId:champ.id,rescue:b.id,requestId:crypto.randomUUID()},t0+hour,()=>0.1);
  assert.equal(log.winner,0);assert.equal(activeCapture(b,t0+hour),undefined);
- assert.ok(isWounded(guard,petHp(guard,player(s,'A').pets,[],t0+hour)),'its 气血 is left below 25%');
+ assert.ok(isWounded(guard,petHp(guard,player(s,'A').pets,[],t0+hour,hpRate(s))),'its 气血 is left below 25%');
  // A carries a caught pet: it does not fight, so A's own pet with the most 亲密 defends (自动携带, 2026-12-11)
  const s2=fixture(),g2=give(s2,'A','water'),b2=give(s2,'B','fire');give(s2,'C','qing');
  rope(s2,'A',knockedOut(s2,'A',g2,'B',b2));petCarry(s2,acct(s2,'A'),{petId:b2.id},t0+2*min);

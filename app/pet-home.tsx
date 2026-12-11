@@ -134,7 +134,7 @@ function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props
   {info==='skills'&&<PetSkillPanel pet={pet} learning={pets.battle?.learning} open={open} busy={busy}/>}
   {info==='buffs'&&<PetBuffs kind={pet.kind} stage={stage}/>}
   {info==='notes'&&<div className="pet-notes">
-   {pets.battle&&<p className="pet-note">气血不用管也会慢慢恢复；带着它打球每局回 {Math.round(battleRecovery.game*100)}%，喂灵果回 {Math.round(battleRecovery.fruit*100)}%，回春丹回 {Math.round(battleRecovery.heal*100)}%，还魂丹回满并解除重伤。</p>}
+   {pets.battle&&<p className="pet-note">气血不用管也会慢慢恢复，从空到满约 {pets.battle.limits.fullMinutes} 分钟；带着它打球每局回 {Math.round(battleRecovery.game*100)}%，喂灵果回 {Math.round(battleRecovery.fruit*100)}%，回春丹回 {Math.round(battleRecovery.heal*100)}%，还魂丹回满并解除重伤。</p>}
    {!pet.away&&<p className="pet-note">点它、戳肚子、长按抚摸、喂灵果、抛羽毛球都会加亲密度，每天有上限。</p>}
   </div>}
  </div>;

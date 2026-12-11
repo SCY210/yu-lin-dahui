@@ -23,7 +23,8 @@ export const levelFactor=(level:number,v:number=battleRulesVersion)=>1+(Math.min
 /** 气血上限：幼崽 60、成年 100、化形 140，再按亲密等级加成（levelFactor）. */
 export const stageHp:Record<FightStage,number>={baby:60,adult:100,ascend:140};
 export const maxHp=(stage:FightStage,level:number)=>Math.round(stageHp[stage]*levelFactor(level));
-/** Recovery, as a share of the most it can have: each hour, each game it is carried for, a 灵果, a 回春丹. */
+/** Recovery, as a share of the most it can have: each game it is carried for, a 灵果, a 回春丹. `hour` is the old rate by time
+ * (4% an hour), kept for 重伤 from before woundShareSince; by time it now comes back at hourShare (宗主可改，默认 1 小时回满). */
 export const battleRecovery={hour:0.04,game:0.01,fruit:0.15,heal:0.5} as const;
 /** It may set out with at least this share of its 气血. */
 export const sortieShare=0.25;
@@ -36,13 +37,17 @@ export const woundShareSince=Date.parse('2026-12-11T00:00:00+01:00');
 /** The 气血 that ends 重伤: woundShare of its most, rounded up, as 气血 is counted in whole points. */
 export const woundLine=(max:number)=>Math.ceil(max*woundShare);
 /** When 气血 `hp` of `max`, recorded at `at`, is back at woundLine by time alone. */
-export const woundHealAt=(hp:number,max:number,at:number)=>at+Math.max(0,Math.ceil((woundLine(max)-hp)/(max*battleRecovery.hour)*3600000));
+export const woundHealAt=(hp:number,max:number,at:number,rate:number)=>at+Math.max(0,Math.ceil((woundLine(max)-hp)/(max*rate)*3600000));
 /** A 重伤 from before woundShareSince, with no `heals` recorded, ends by time alone this long after the knock-out. */
 export const woundHealMs=Math.ceil(woundShare/battleRecovery.hour*3600000);
-/** The defaults; the owner may change perDay, perWeek and challengedPerDay within battleLimitRange (lib/domain/pet-battle.ts limitsOf). */
-export const battleLimits={perDay:1,perWeek:3,challengedPerDay:2,rounds:12} as const;
-export const battleLimitRange={perDay:20,perWeek:100,challengedPerDay:20} as const;
-export type BattleLimits={perDay:number;perWeek:number;challengedPerDay:number;rounds:number};
+/** The defaults; the owner may change all but `rounds` within battleLimitRange (lib/domain/pet-battle.ts limitsOf). 2026-12-11 起
+ * （宗主要求）出征次数像体力一样攒着：最多 sortieCap 次，用掉的每 sortieEvery 分钟回来 1 次（之前每天 1 次、每周 3 次）；
+ * 气血只靠时间从空到满要 fullMinutes 分钟（之前每小时 4%，约 25 小时）。 */
+export const battleLimits={sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2,rounds:12} as const;
+export const battleLimitRange={sortieCap:[1,20],sortieEvery:[1,720],fullMinutes:[10,4320],challengedPerDay:[1,20]} as const;
+export type BattleLimits={sortieCap:number;sortieEvery:number;fullMinutes:number;challengedPerDay:number;rounds:number};
+/** 气血每小时回上限的几成（只靠时间）。 */
+export const hourShare=(L:Pick<BattleLimits,'fullMinutes'>)=>60/L.fullMinutes;
 /** Default prices; the owner may change them. 还魂丹 has no weekly limit. */
 export const battlePotions={heal:{name:'回春丹',price:20},revive:{name:'还魂丹',price:40}} as const;
 /** The most of each potion a member may keep. */
@@ -419,11 +424,11 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
  return {winner,rounds:round,hp:hp(),knockout,steps};
 }
 
-/** 气血 now, from what was recorded at `at`: it comes back each hour and with each game it was carried for. */
-export function hpNow(stored:{hp:number;at:number}|undefined,max:number,now:number,games:number){
+/** 气血 now, from what was recorded at `at`: it comes back with time (`rate` of its most an hour, hourShare) and with each game it was carried for. */
+export function hpNow(stored:{hp:number;at:number}|undefined,max:number,now:number,games:number,rate:number){
  if(!stored)return max;
  const hours=Math.max(0,now-stored.at)/3600000;
- return Math.min(max,Math.floor(stored.hp+max*(battleRecovery.hour*hours+battleRecovery.game*games)));
+ return Math.min(max,Math.floor(stored.hp+max*(rate*hours+battleRecovery.game*games)));
 }
 /** Milliseconds until it is full again without playing. */
-export const msToFull=(hp:number,max:number)=>hp>=max?0:Math.ceil((max-hp)/(max*battleRecovery.hour)*3600000);
+export const msToFull=(hp:number,max:number,rate:number)=>hp>=max?0:Math.ceil((max-hp)/(max*rate)*3600000);

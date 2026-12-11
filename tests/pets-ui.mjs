@@ -180,19 +180,19 @@ try{
  // The tabs: 灵宠 first; 斗法 only with battle data; 储物戒 with any pet; the shop always.
  const fighter=pet({stage:'baby',carried:true,games:3,level:1,affinity:10});
  const battle=f=>({pets:{e1:{hp:40,max:60,full:3600000,wounded:false,spirit:false,wins:1,losses:0}},opponents:[{playerId:'B',name:'阿B',kind:'qilin',stage:'adult',level:3,hp:80,max:100,wounded:false,tired:false,busy:false}],
-  battles:[],unseen:0,sortiesToday:0,sortiesWeek:0,limits:{perDay:1,perWeek:3,challengedPerDay:2,rounds:12},block:null,busy:false,
+  battles:[],unseen:0,sortiesToday:0,sortiesWeek:0,sorties:{left:1,cap:5,next:null},limits:{sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2,rounds:12},block:null,busy:false,
   potions:{heal:{name:'回春丹',price:80},revive:{name:'还魂丹',price:300}},potionsHeld:{heal:0,revive:0},potionHoldLimit:20,...f});
  runs.length=0;
  await mount(data({items:[fighter],battle:battle()}));
  assert.deepEqual(tabs().map(text),['灵宠','斗法','储物戒1','商店','图鉴']);assert.equal(shownTab(),'灵宠');
  assert.ok(page().includes('气血 40/60')&&button('回春丹 · 80 羽币'),'气血 and the pills are on the first tab');
- assert.ok(!page().includes('今天还能出征'),'斗法 waits for its tab');
+ assert.ok(!page().includes('还能出征'),'斗法 waits for its tab');
  assert.ok(!page().includes('浴火回复'),'the moves are folded');
  await act(()=>info('技能').props.onClick());assert.ok(page().includes('浴火回复'));
  await showTab('斗法');
- assert.ok(page().includes('今天还能出征 1 次 · 本周 0/3'));assert.ok(button('挑战'));assert.ok(!page().includes('气血 40/60'));
- assert.ok(!page().includes('规则：每天出征'),'the rules are folded');
- await act(()=>button('斗法规则').props.onClick());assert.ok(page().includes('规则：每天出征 1 次、每周 3 次'));
+ assert.ok(page().includes('还能出征 1/5 次'));assert.ok(button('挑战'));assert.ok(!page().includes('气血 40/60'));
+ assert.ok(!page().includes('规则：出征次数'),'the rules are folded');
+ await act(()=>button('斗法规则').props.onClick());assert.ok(page().includes('规则：出征次数最多攒 5 次，用掉的每 10 分钟回来 1 次'));
  assert.deepEqual(runs,[],'no news, nothing marked seen');
  await mount(data({items:[fighter]}));
  assert.deepEqual(tabs().map(text),['灵宠','储物戒1','商店','图鉴'],'no 斗法 tab before 斗法 data');
@@ -210,7 +210,7 @@ try{
  await mount(data({items:[fighter],battle:battle({owner:true})}));
  assert.ok(button('宗主工具')&&!button('宗主：赏赐全员回满'),'folded at first');
  await showTab('商店');await act(()=>button('宗主工具').props.onClick());
- assert.ok(button('宗主：赏赐全员回满')&&button('宗主：灵宠道具价格')&&button('宗主：出征上限'));
+ assert.ok(button('宗主：赏赐全员回满')&&button('宗主：灵宠道具价格')&&button('宗主：出征次数和回血'));
  await mount(data({items:[fighter],battle:battle()}));
  assert.ok(!button('宗主工具'),'members do not see them');
  // 高等级不能保证一次升级，确认前明确显示剩余亲密。

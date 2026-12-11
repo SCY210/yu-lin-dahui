@@ -2,7 +2,7 @@ import {isGuest} from './guests';
 import {carriedOwnPet,countedGames,hatchProgress,heldBy,isHiddenPet,petStage} from './pets';
 import {petInfo,petLevelOf} from './pet-catalog';
 import {activeCapture,captureEnd} from './pet-capture-rules';
-import {isWounded,petHp} from './pet-battle';
+import {hpRate,isWounded,petHp} from './pet-battle';
 import type {RealmLedger} from './realm-rating';
 import {fail,type Account,type State} from './types';
 
@@ -17,7 +17,7 @@ export function petGardenView(s:State,a:Account,playerId:string,ledger:RealmLedg
  const h=p.pets,games=countedGames(s,ledger.byPlayer.get(p.id)),carried=carriedOwnPet(h,now)?.id,names=new Map(s.players.map(x=>[x.id,x.name]));
  // 隐藏: pets the owner of the club or a 副宗主 keeps out of sight are not shown to anyone else
  const shown=(h?.items??[]).filter(x=>p.id===a.playerId||!isHiddenPet(s,p.id,x)),hatched=shown.filter(x=>x.hatchedAt);
- const pets=hatched.map(pet=>{const cap=activeCapture(pet,now),hp=petHp(pet,h,games,now);
+ const pets=hatched.map(pet=>{const cap=activeCapture(pet,now),hp=petHp(pet,h,games,now,hpRate(s));
   return {id:pet.id,kind:pet.kind,name:pet.name??petInfo(pet.kind)?.name??'',stage:petStage(pet),level:petLevelOf(pet),hp:hp.hp,max:hp.max,wins:pet.wins??0,losses:pet.losses??0,
    carried:pet.id===carried,wounded:isWounded(pet,hp),away:cap?{byId:cap.by,byName:names.get(cap.by)??'',left:captureEnd(pet,cap).at-now}:null,hatch:0,inNest:false}})
   .sort((x,y)=>Number(y.carried)-Number(x.carried)||y.level-x.level);
