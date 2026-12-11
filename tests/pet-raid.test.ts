@@ -218,7 +218,7 @@ test('raidDue 只在可能有结果时才放行完整试跑，从不漏掉一场
  assert.ok(decided>3&&r.stage>0,`goes ended and bosses fell along the way (${decided}, stage ${r.stage})`);
  assert.ok(skipped>checked/2,`most reads skip the trial (${skipped}/${checked})`);
  // the end time always lets it through while anyone is still fighting
- heal(s,1);if(!r.wonAt){hit(s,1,last);assert.equal(raidDue(r,r.endAt),true)}
+ heal(s,1);appendTreasureLedger(s,{playerId:'p1',delta:100,kind:'grant',reason:'test',actor:'a0',at:last-1,requestId:crypto.randomUUID()});if(!r.wonAt){hit(s,1,last);assert.equal(raidDue(r,r.endAt),true)}
 });
 
 // 2026-12-11 宗主：护法和白泽的防御倍数可以实时调；正在打的那一场照开打时的打完，下一场起按新的
@@ -346,4 +346,45 @@ test('小雪带满级玄冰封（首领战专属）：会冰封灵宠，冰住�
  let froze=0,iced=0;
  for(let seed=1;seed<30;seed++){const r=raidFight(team,snow,seed);froze+=r.steps.filter(x=>x.by===1&&x.note==='冰封').length;iced+=r.steps.filter(x=>x.by===0&&x.stunned&&x.note==='被冰封，动弹不得').length}
  assert.ok(froze>0,'it freezes');assert.ok(iced>0,'a frozen pet loses its move');
+});
+
+test('白泽带三护法（宗主 2026-12-11）：护法每场 1 万满血重来，灵宠随机打白泽或护法，四个都会出手；只有打在白泽身上的扣它气血',()=>{
+ const team=(['tiger','qilin','kun','turtle'] as const).map(kind=>{const m=petMaxHp(kind,'ascend',80);return {kind,stage:'ascend' as const,level:80,hp:m,max:m,defense:petDefense(kind,'ascend',80),boost:3,petId:kind,name:kind}});
+ const lead={...bossFighter({kind:'dragon',name:'白泽',level:100,max:100000,hp:100000,boost:0.9,guard:1}),aoe:3,aoeName:'万象天辉',noElement:true};
+ const esc=(['wolf','panda','leopard'] as const).map(kind=>bossFighter({kind,name:kind,level:100,max:10000,hp:10000,boost:0.7,guard:0.5}));
+ const plain=raidFight(team,lead,5);assert.equal(plain.escorts,undefined,'without escorts as before');assert.ok(plain.steps.every(x=>x.target===undefined&&x.hp.escorts===undefined));
+ const targets=new Set<number>(),movers=new Set<number>();
+ for(let seed=1;seed<=12;seed++){
+  const r=raidFight(team,lead,seed,undefined,esc);
+  assert.equal(r.escorts!.length,3);
+  for(const x of r.steps){
+   assert.equal(x.hp.escorts!.length,3);
+   if(x.by===0&&x.target!==undefined)targets.add(x.target);
+   if(x.by===1&&x.foe!==undefined)movers.add(x.foe);
+   if(x.by===0&&x.hits?.length&&x.target!==0)assert.ok(!x.bossDown,'a hit on an escort never brings 白泽 down');
+  }
+  // 白泽 only loses 气血 to hits on it (and its own burns)
+  let prev=lead.hp;for(const x of r.steps){if(x.hp.boss<prev)assert.ok(x.target===0||x.kind==='burn'&&x.foe===0,`step ${x.n}`);prev=x.hp.boss}
+  // a fallen escort is never picked again
+  const fell=new Map<number,number>();r.steps.forEach(x=>{if(x.foeDown!==undefined)fell.set(x.foeDown,x.n)});
+  for(const [k,n] of fell)assert.ok(r.steps.every(x=>x.n<=n||x.target!==k&&x.foe!==k),'down stays down');
+ }
+ assert.deepEqual([...targets].sort(),[0,1,2,3],'pets go for 白泽 and each escort');assert.deepEqual([...movers].sort(),[0,1,2,3],'all four move');
+});
+
+test('白泽这一关出手：带上三护法（照护法的设定、各 1 万），打护法的伤害算进排名，白泽只扣打在它身上的；旧的出手照旧回放',()=>{
+ const s=fixture(3);petRaidStart(s,acct(s,0),{endAt:end},now,cast);const r=s.settings.petRaid!;
+ const g0=hit(s,1);assert.equal(g0.escorts,undefined,'a 护法 stage has none');
+ advanceRaid(s,r,g0.end+1,'x');heal(s,1);
+ r.stage=3;const before=r.bosses[3].hp,had=r.damage.p2?.d??0;
+ const go=hit(s,2,g0.end+2);
+ assert.deepEqual(go.escorts!.map(x=>[x.kind,x.hp,x.max]),[['tiger',10000,10000],['turtle',10000,10000],['qilin',10000,10000]]);
+ assert.equal(go.escorts![0].defense,bossFighter({...r.bosses[0],max:10000,hp:10000}).defense,'the 护法 settings');
+ const line=timelineOf(go),onBoss=line.events.reduce((n,e)=>n+Math.max(0,e.delta),0),onEsc=line.events.reduce((n,e)=>n+(e.escort??0),0);
+ assert.ok(onEsc>0,'it hits the escorts');
+ advanceRaid(s,r,go.end+1,'x');
+ assert.ok(before-r.bosses[3].hp<=onBoss,'only hits on 白泽 come off it');
+ assert.equal(r.damage.p2.d-had,r.logs.p2.dealt,'what the go dealt is on the board');
+ assert.equal(r.logs.p2.dealt,Math.min(onBoss,before)+onEsc);
+ const v=petRaidView(s,acct(s,2),go.end+2).raid!;assert.equal(v.escortHp,10000);assert.equal(v.last!.escorts!.length,3);
 });

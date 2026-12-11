@@ -10,7 +10,8 @@ import type {PetKind} from './pet-catalog';
  * driven one pet at a time: each round every pet still standing moves in order of speed, the boss among them. No round
  * limit: from round `enrage.from` the boss hits harder every round (狂暴), so every fight ends. 白泽 hits the whole team
  * every few of its moves (群攻). */
-export const raidRulesVersion=1;
+/** 2: 白泽带三护法（RaidGo.escorts）；1 的回放照旧，页面认得比它旧的 */
+export const raidRulesVersion=2;
 export const raidEnrage={from:30,per:0.1} as const;
 /** A safety net only: with 狂暴 no fight gets anywhere near it. */
 export const raidRoundCap=400;
@@ -23,8 +24,9 @@ export type RaidFighter=DuelFighter;
 /** One move, as the page shows it. `by` 0 is the team (`pet` which one), 1 the boss; `targets` the pets the boss hit. */
 export type RaidStep={n:number;round:number;by:0|1;pet:number;kind:DuelStep['kind']|'aoe';move?:string;name?:string;targets?:number[];
  hits?:DuelStep['hits'];heal?:number;burn?:number;note?:string;down?:number[];bossDown?:boolean;rise?:boolean;stunned?:boolean;foiled?:boolean;
- hp:{team:number[];boss:number}};
-export type RaidResult={steps:RaidStep[];rounds:number;team:number[];boss:number;won:boolean;damage:number};
+ /** 白泽带三护法：灵宠打的是首领那边第几只（0 是白泽），首领那边出手的是第几只，倒下的护法 */target?:number;foe?:number;foeDown?:number;
+ hp:{team:number[];boss:number;/** 护法的气血 */escorts?:number[]}};
+export type RaidResult={steps:RaidStep[];rounds:number;team:number[];boss:number;won:boolean;damage:number;escorts?:number[]};
 
 /** The boss as a fighter: an ascended pet of its kind at its level, with the whole club's 气血 on it. Percentage effects
  * (灼烧, 回血) count from an ordinary body (bulk, pet-battle-rules.ts bodyOf). */
@@ -51,55 +53,70 @@ export const rewardCoins=(w:RaidReward,rank:number)=>w.coins[rank-1]??w.rest;
 export const rewardEgg=(w:RaidReward,rank:number)=>rank===1?'lead':w.eggs[0]>0&&rank>=w.eggs[0]&&rank<=w.eggs[1]?'guardian':null;
 /** how much one boss move may still take from this pet: all but 1 while it has half its 气血 or more */
 const capOf=(p:{hp:number;f:{max:number}})=>p.hp>=p.f.max*raidSurvive?p.hp-1:undefined;
-export function raidFight(team:RaidFighter[],boss:RaidFighter&{aoe?:number;aoeName?:string},seed:number,bv:number=battleRulesVersion):RaidResult{
- const st:DuelState=startDuel([{playerId:'team',pets:team},{playerId:'boss',pets:[boss]}],seed,bv);
- const pick=seededRandom((seed^0x9e3779b9)>>>0),me=st.sides[0],foe=st.sides[1].pets[0],start=foe.hp,steps:RaidStep[]=[];
+export function raidFight(team:RaidFighter[],boss:RaidFighter&{aoe?:number;aoeName?:string},seed:number,bv:number=battleRulesVersion,escorts:readonly RaidFighter[]=[]):RaidResult{
+ // 白泽带三护法（2026-12-11 宗主）: the boss's side is the boss (0) and its escorts (1…), all on the field at once
+ const st:DuelState=startDuel([{playerId:'team',pets:team},{playerId:'boss',pets:[boss,...escorts]}],seed,bv);
+ const pick=seededRandom((seed^0x9e3779b9)>>>0),me=st.sides[0],them=st.sides[1],foe=them.pets[0],start=foe.hp,steps:RaidStep[]=[],withEscorts=escorts.length>0;
  // the boss never gets back up (白泽's 瑞兽重生 is for members' pets): its 气血 is the whole club's, and a fall ends the raid stage
  foe.reborn=true;
- const baseBoost=boss.boost??1;let round=0,bossMoves=0;
- const hp=()=>({team:me.pets.map(p=>p.hp),boss:foe.hp});
+ const baseBoost=them.pets.map(p=>p.f.boost??1);let round=0,bossMoves=0;
+ const hp=()=>({team:me.pets.map(p=>p.hp),boss:foe.hp,...(withEscorts?{escorts:them.pets.slice(1).map(p=>p.hp)}:{})});
  const standing=()=>me.pets.map((p,k)=>p.hp>0?k:-1).filter(k=>k>=0);
+ const foesUp=()=>them.pets.map((p,k)=>p.hp>0?k:-1).filter(k=>k>=0);
  const push=(x:DuelStep,extra:Partial<RaidStep>={})=>{
   const by=x.by,down:number[]=[];
   if(by===1&&x.down&&x.kind!=='burn')down.push(x.active[0]);
   if(by===0&&x.kind==='burn'&&x.down)down.push(x.pet);
+  // which of the boss's side fell: the one hit (a pet's move) or the one burning (its own turn)
+  const fallen=(by===0&&x.down&&x.kind!=='burn')?x.active[1]:(by===1&&x.kind==='burn'&&x.down)?x.pet:undefined;
   steps.push({n:steps.length,round,by,pet:by===0?x.pet:0,kind:x.kind,move:x.move,name:x.name,...(by===1&&x.kind!=='burn'?{targets:[x.active[0]]}:{}),
    ...(x.hits?{hits:x.hits}:{}),...(x.heal?{heal:x.heal}:{}),...(x.burn?{burn:x.burn}:{}),...(x.note?{note:x.note}:{}),...(down.length?{down}:{}),
-   ...((by===0&&x.down&&x.kind!=='burn')||(by===1&&x.kind==='burn'&&x.down)?{bossDown:true}:{}),...(x.rise?{rise:true}:{}),...(x.stunned?{stunned:true}:{}),...(x.foiled?{foiled:true}:{}),
-   ...extra,hp:{team:x.hp[0].slice(),boss:x.hp[1][0]}});
+   ...(fallen===0?{bossDown:true}:fallen!==undefined?{foeDown:fallen}:{}),...(x.rise?{rise:true}:{}),...(x.stunned?{stunned:true}:{}),...(x.foiled?{foiled:true}:{}),
+   ...(withEscorts?(by===0?(x.kind==='burn'?{}:{target:x.active[1]}):{foe:x.kind==='burn'?x.pet:x.active[1]}):{}),
+   ...extra,hp:{team:x.hp[0].slice(),boss:x.hp[1][0],...(withEscorts?{escorts:x.hp[1].slice(1)}:{})}});
  };
  // one move through the 约战 engine: no move limit, no waiting for a replacement
  const move=(i:0|1,skill:string)=>{st.end=undefined;st.replace=undefined;st.turn=i;st.sides[i].moves=0;
   for(const x of applyDuelMove(st,i,{type:'skill',skill:skill as never}))push(x)};
  while(foe.hp>0&&standing().length&&round<raidRoundCap){
   round++;
-  if(rageOf(round))foe.f={...foe.f,boost:baseBoost*(1+rageOf(round))};
-  // who moves this round, fastest first; the boss after a pet just as fast
-  const order=[...standing().map(k=>({k,spd:me.pets[k].spd})),{k:-1,spd:foe.spd}].sort((a,b)=>b.spd-a.spd||(a.k<0?1:b.k<0?-1:a.k-b.k));
-  for(const {k} of order){
+  if(rageOf(round))them.pets.forEach((p,k)=>{p.f={...p.f,boost:baseBoost[k]*(1+rageOf(round))}});
+  // who moves this round, fastest first; the boss's side after a pet just as fast, the boss before its escorts
+  const order=[...standing().map(k=>({k,side:0,spd:me.pets[k].spd})),...foesUp().map(k=>({k,side:1,spd:them.pets[k].spd}))]
+   .sort((a,b)=>b.spd-a.spd||a.side-b.side||a.k-b.k);
+  for(const {k,side} of order){
    if(foe.hp<=0||!standing().length)break;
-   if(k>=0){
+   if(side===0){
     const p=me.pets[k];if(p.hp<=0)continue;
-    me.active=k;move(0,choose(p,foe,pick,bv).id);
-   }else{
-    bossMoves++;
+    me.active=k;
+    // with escorts each pet goes for one of the boss's side still standing, at random (宗主 2026-12-11)
+    if(withEscorts){const up=foesUp();them.active=up[Math.floor(pick()*up.length)]}
+    move(0,choose(p,them.pets[them.active],pick,bv).id);
+   }else if(k===0){
+    bossMoves++;them.active=0;
     const alive=standing();
     if(boss.aoe&&bossMoves%boss.aoe===0){
      // 群攻: one hit on every pet standing; a stunned boss loses the move like any other
-     if(foe.stunned){foe.stunned=false;steps.push({n:steps.length,round,by:1,pet:0,kind:'skip',stunned:true,note:'被定住，动弹不得',hp:hp()});continue}
+     if(foe.stunned){foe.stunned=false;foe.iced=false;steps.push({n:steps.length,round,by:1,pet:0,kind:'skip',stunned:true,note:'被定住，动弹不得',...(withEscorts?{foe:0}:{}),hp:hp()});continue}
      const hits=alive.map(t=>{const p=me.pets[t];p.capLeft=capOf(p);const h=duelHit(st,foe,p,1);delete p.capLeft;return h});
      const down=alive.filter(t=>me.pets[t].hp<=0);
      for(const t of down){const p=me.pets[t];if(canRebirth(p.f,bv)&&!p.reborn){p.reborn=true;p.hp=Math.round(p.f.max*rebirthShare(bv))}}
-     steps.push({n:steps.length,round,by:1,pet:0,kind:'aoe',move:'aoe',name:boss.aoeName??'群攻',targets:alive,hits,...(down.filter(t=>me.pets[t].hp<=0).length?{down:down.filter(t=>me.pets[t].hp<=0)}:{}),hp:hp()});
+     steps.push({n:steps.length,round,by:1,pet:0,kind:'aoe',move:'aoe',name:boss.aoeName??'群攻',targets:alive,hits,...(down.filter(t=>me.pets[t].hp<=0).length?{down:down.filter(t=>me.pets[t].hp<=0)}:{}),...(withEscorts?{foe:0}:{}),hp:hp()});
     }else{
      me.active=alive[Math.floor(pick()*alive.length)];
      const p=me.pets[me.active];p.capLeft=capOf(p);
      move(1,choose(foe,p,pick,bv).id);delete p.capLeft;
     }
+   }else{
+    // an escort: one pet at random, one move, never more than the boss's own cap
+    const e=them.pets[k];if(e.hp<=0)continue;
+    const alive=standing();them.active=k;me.active=alive[Math.floor(pick()*alive.length)];
+    const p=me.pets[me.active];p.capLeft=capOf(p);
+    move(1,choose(e,p,pick,bv).id);delete p.capLeft;
    }
   }
  }
- return {steps,rounds:round,team:me.pets.map(p=>p.hp),boss:foe.hp,won:foe.hp<=0,damage:start-foe.hp};
+ return {steps,rounds:round,team:me.pets.map(p=>p.hp),boss:foe.hp,won:foe.hp<=0,damage:start-foe.hp,...(withEscorts?{escorts:them.pets.slice(1).map(p=>p.hp)}:{})};
 }
 
 /** 实时（2026-12-11 宗主）: a go is fought once when it starts, but its moves land on the clock, one after another from
@@ -107,22 +124,26 @@ export function raidFight(team:RaidFighter[],boss:RaidFighter&{aoe?:number;aoeNa
  * moves up to then, in time order (raidQueue); the move that brings it to 0 ends every go still going at that moment. */
 export const raidTiming={lead:1500,step:400,aoe:800} as const;
 export const raidStepMs=(s:Pick<RaidStep,'kind'>)=>s.kind==='aoe'?raidTiming.aoe:raidTiming.step;
-/** One move of a go on the clock: when it lands and how much 气血 it takes off the boss (negative: the boss healed). */
-export type RaidEvent={t:number;i:number;delta:number};
-export function raidTimeline(steps:RaidStep[],at:number,bossStart:number):{events:RaidEvent[];end:number}{
- let t=at+raidTiming.lead,prev=bossStart;
- const events=steps.map((s,i)=>{const e={t,i,delta:prev-s.hp.boss};prev=s.hp.boss;t+=raidStepMs(s);return e});
+/** One move of a go on the clock: when it lands and how much 气血 it takes off the boss (negative: the boss healed), and
+ * off 白泽's escorts (`escort`, only what they lost: it counts for the ranking, not against the boss). */
+export type RaidEvent={t:number;i:number;delta:number;escort?:number};
+export function raidTimeline(steps:RaidStep[],at:number,bossStart:number,escortStart?:readonly number[]):{events:RaidEvent[];end:number}{
+ let t=at+raidTiming.lead,prev=bossStart,prevEsc=escortStart?[...escortStart]:undefined;
+ const events=steps.map((s,i)=>{const e:RaidEvent={t,i,delta:prev-s.hp.boss};prev=s.hp.boss;
+  if(prevEsc&&s.hp.escorts){const lost=s.hp.escorts.reduce((n,x,k)=>n+Math.max(0,prevEsc![k]-Math.max(0,x)),0);if(lost>0)e.escort=lost;prevEsc=s.hp.escorts.map(x=>Math.max(0,x))}
+  t+=raidStepMs(s);return e});
  return {events,end:t};
 }
 /** The moves of the goes on now that land after the `done` ones and by `until`, in the order they count: by time, then
  * the go that started first, then its own order. The same order on the server and on every phone. */
 /** A go as stored (lib/domain/pet-raid.ts RaidLog): enough to fight it again and to know how far it has counted. */
-export type RaidGo={id:string;playerId:string;at:number;seed:number;bv:number;team:RaidFighter[];boss:RaidFighter&{aoe?:number;aoeName?:string};done:number};
+export type RaidGo={id:string;playerId:string;at:number;seed:number;bv:number;team:RaidFighter[];boss:RaidFighter&{aoe?:number;aoeName?:string};done:number;
+ /** 白泽带的三护法（2026-12-11 宗主），每场满血重来 */escorts?:RaidFighter[]};
 /** A go's moves on the clock. Fighting it again takes about a millisecond; kept for the goes seen lately. */
 const timelines=new Map<string,{steps:RaidStep[];events:RaidEvent[];end:number}>();
-export function timelineOf(f:Pick<RaidGo,'id'|'at'|'seed'|'bv'|'team'|'boss'>){
+export function timelineOf(f:Pick<RaidGo,'id'|'at'|'seed'|'bv'|'team'|'boss'|'escorts'>){
  const known=timelines.get(f.id);if(known)return known;
- const steps=raidFight(f.team,f.boss,f.seed,f.bv).steps,t={steps,...raidTimeline(steps,f.at,f.boss.hp)};
+ const steps=raidFight(f.team,f.boss,f.seed,f.bv,f.escorts).steps,t={steps,...raidTimeline(steps,f.at,f.boss.hp,f.escorts?.map(x=>x.hp))};
  timelines.set(f.id,t);if(timelines.size>64)timelines.delete(timelines.keys().next().value!);
  return t;
 }

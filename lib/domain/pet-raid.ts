@@ -25,15 +25,17 @@ export type RaidCast={kind:string;role:'护法'|'首领'}[];
 /** 三大护法，再是白泽。 */
 export const raidCast:RaidCast=[{kind:'wolf',role:'护法'},{kind:'panda',role:'护法'},{kind:'leopard',role:'护法'},{kind:'baize',role:'首领'}];
 /** 首领都是 Lv.100 出场；白泽防御 ×3（2026-12-11 宗主：宗主会发奖励加速），每 3 招群攻一次。 */
-export const raidDefaults={price:5,guardianHp:50000,bossHp:100000,
+/** 白泽身边的三护法（2026-12-11 宗主）：每场各 1 万气血满血重来，和白泽一起上；灵宠随机打其中一个。 */
+export const raidDefaults={price:5,guardianHp:50000,bossHp:100000,escortHp:10000,
  guardian:{level:100,boost:0.7,guard:1},boss:{level:100,boost:0.9,guard:3,aoe:3,aoeName:'万象天辉'}} as const;
 /** 名次奖励（表在 pet-raid-rules.ts，页面也要用）：第 1 名白泽蛋，第 2–6 名随机一颗护法蛋；羽币按名次，第 11 名起参与奖。 */
 export {raidPrizes,raidTeamLimit};
 export const raidFeedLimit=30;
 
-/** One go: what it takes to fight it again, and how far it has counted (`done` moves, `dealt` 气血 off the boss). */
+/** One go: what it takes to fight it again, and how far it has counted (`done` moves, `dealt` 气血 off the boss and,
+ * at 白泽, off its escorts too: that counts for the ranking but not against 白泽). */
 export type RaidLog={id:string;playerId:string;at:number;v:number;bv:number;seed:number;stage:number;boss:RaidFighter&{aoe?:number;aoeName?:string};team:RaidFighter[];
- petIds:string[];end:number;done:number;dealt:number;/** it ended early: the boss fell (to this go or another) or time ran out */cut?:boolean;won?:boolean};
+ petIds:string[];end:number;done:number;dealt:number;/** 白泽的三护法，这一场的（每场满血重来） */escorts?:RaidFighter[];/** it ended early: the boss fell (to this go or another) or time ran out */cut?:boolean;won?:boolean};
 export type RaidPrize={playerId:string;rank:number;damage:number;coins:number;egg?:{kind:string;petId:string}};
 export type PetRaid={id:string;by:string;at:number;endAt:number;price:number;stage:number;
  bosses:(RaidBoss&{role:'护法'|'首领';downAt?:number;downBy?:string})[];
@@ -90,6 +92,8 @@ export function advanceRaid(s:State,r:PetRaid,now:number,actor:string,random:()=
    if(e.delta>0){const d=Math.min(e.delta,boss.hp);boss.hp-=d;f.dealt+=d;
     if(d>0){const m=r.damage[f.playerId]??{d:0,at:e.t,hits:0};r.damage[f.playerId]={...m,d:m.d+d,at:e.t}}}
    else if(e.delta<0)boss.hp=Math.min(boss.max,boss.hp-e.delta);
+   // 打在护法身上的算进这一场的伤害和排名，不扣白泽的气血
+   if(e.escort){f.dealt+=e.escort;const m=r.damage[f.playerId]??{d:0,at:e.t,hits:0};r.damage[f.playerId]={...m,d:m.d+e.escort,at:e.t}}
    f.done=e.i+1;
    if(boss.hp<=0){
     boss.hp=0;boss.downAt=e.t;boss.downBy=f.playerId;fell=true;decisive=true;
@@ -227,8 +231,10 @@ export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=
  if(treasureBalance(s,p.id)<r.price)fail('囊中羽币不足');
  // 白泽（首领）不受五行克制（2026-12-11 宗主）：存在这一场的首领上，回放照这一场来；护法照旧
  const boss=r.bosses[r.stage],foe={...bossFighter(boss),...(boss.aoe?{aoe:boss.aoe,aoeName:boss.aoeName}:{}),...(boss.role==='首领'?{noElement:true}:{})};
+ // 白泽带着三护法一起上（2026-12-11 宗主）：护法照各自的设定，只是每场 1 万气血满血重来
+ const escorts=boss.role==='首领'?r.bosses.filter(b=>b.role==='护法').map(b=>bossFighter({...b,max:raidDefaults.escortHp,hp:raidDefaults.escortHp})):[];
  const atk=r.atk??1,fighters=team.map(x=>({...battleSide(p,x.pet,x.hp),...(atk!==1?{boost:atk}:{})})),seed=Math.floor(random()*4294967296)>>>0;
- const go:RaidLog={id:c.requestId,playerId:p.id,at:now,v:raidRulesVersion,bv:battleRulesVersion,seed,stage:r.stage,boss:foe,team:fighters,petIds:c.petIds,end:now,done:0,dealt:0};
+ const go:RaidLog={id:c.requestId,playerId:p.id,at:now,v:raidRulesVersion,bv:battleRulesVersion,seed,stage:r.stage,boss:foe,team:fighters,petIds:c.petIds,end:now,done:0,dealt:0,...(escorts.length?{escorts}:{})};
  go.end=timelineOf(go).end;
  if(r.price)appendTreasureLedger(s,{playerId:p.id,delta:-r.price,kind:'redeem',reason:'首领战出手',actor:a.id,at:now,requestId:c.requestId});
  for(const x of team)x.pet.raidUntil=go.end;
@@ -272,7 +278,7 @@ export function petRaidView(s:State,a:Account,now:number){
   onBoss:r.feed.filter(f=>f.playerId===playerId&&f.stage===r.stage).reduce((n,f)=>n+f.damage,0)})):null;
  const named=<T extends {playerId:string}>(x:T)=>({...x,name:names.get(x.playerId)??''});
  const go=(f:RaidLog)=>({...named(f),team:f.playerId===a.playerId?f.team:f.team.map(x=>({...x,name:''}))});
- return {canStart:ownerNow&&ready&&!raidOn(r,now),defaults:raidDefaults,raid:{id:r.id,asOf:now,on:raidOn(r,now),at:r.at,endAt:r.endAt,price:r.price,atk:r.atk??1,reward:raidRewardOf(r),stage:r.stage,
+ return {canStart:ownerNow&&ready&&!raidOn(r,now),defaults:raidDefaults,raid:{id:r.id,asOf:now,on:raidOn(r,now),at:r.at,endAt:r.endAt,price:r.price,atk:r.atk??1,escortHp:raidDefaults.escortHp,reward:raidRewardOf(r),stage:r.stage,
   bosses:r.bosses.map(b=>({kind:b.kind,name:b.name,role:b.role,level:b.level,max:b.max,hp:b.hp,guard:b.guard,aoe:b.aoe??null,aoeName:b.aoeName??null,down:b.downAt!==undefined,downAt:b.downAt??null,downByName:b.downBy?names.get(b.downBy)??'':null})),
   board:ranking.slice(0,10).map(named),me:me??null,players:ranking.length,hits:Object.values(r.damage).reduce((n,x)=>n+x.hits,0),
   feed:r.feed.slice(0,12).map(named),live:r.live.map(go),mine:r.live.find(x=>x.playerId===a.playerId)?.id??null,last:r.logs[a.playerId]??null,
