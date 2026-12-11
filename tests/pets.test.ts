@@ -273,7 +273,7 @@ test('the owner sets the 灵蛋 and 催灵火 prices; they apply from the next p
  assert.equal(treasureBalance(s,'B'),300);assert.equal(s.treasureLedger.at(-1)!.delta,-200);assert.equal((s.audits.at(-1)!.changes as {price?:number}).price,200);assert.ok(egg.id);
  await apply(s,owner,'petPotionPrice',{heal:20,revive:40,fruit:6},t0);
  assert.equal(view(s,'B',t0).eggPrice,200,'an older page that leaves 灵蛋 out keeps its price');
- assert.match(s.audits.at(-1)!.reason!,/灵蛋 200、宝可梦灵蛋 100、催灵火 200、悟道丹 30、蟠桃 100、洗心丹 100 羽币/);
+ assert.match(s.audits.at(-1)!.reason!,/灵蛋 200、宝可梦灵蛋 100、昆仑灵蛋 100、催灵火 200、悟道丹 30、蟠桃 100、洗心丹 100 羽币/);
  // 催灵火 on the egg that went into the nest
  assert.equal(view(s,'B',t0).quicken.price,200);
  await apply(s,owner,'petPotionPrice',{heal:20,revive:40,quicken:50},t0);
@@ -442,9 +442,26 @@ test('昆仑四灵 only come from the boss raid: no egg sells them and the owner
   assert.ok(!sold.includes(kind),kind+' is in no 宝阁灵蛋');assert.ok(!petDrawPool.includes(kind),kind+' is not drawn for free');
   assert.throws(()=>petGift(s,owner,{playerId:'B',kind},t0),/只能在首领战里得到/);
  }
- assert.ok(!('kunlunEgg' in v),'there is no 昆仑灵蛋 to buy');
+ assert.ok(!('kunlunEgg' in v),'no 昆仑灵蛋 before any 首领战');
  assert.deepEqual(view(s,'A',t0).giftKinds.filter(k=>isRaidPet(k)),[]);
- assert.throws(()=>petEggBuy(s,b,{egg:'kunlun',expectedPrice:100,requestId:crypto.randomUUID()} as never,t0));
+ assert.throws(()=>petEggBuy(s,b,{egg:'kunlun',expectedPrice:100,requestId:crypto.randomUUID()},t0),/首领战结束以后/);
+});
+
+test('昆仑灵蛋 opens in the shop once a 首领战 is over, won or not: 霜月白狼、竹灵熊猫、踏雪灵豹 33% each, 昆仑白泽 1%',async()=>{
+ const s=fixture(),owner=acct(s,'A'),b=acct(s,'B');
+ treasureGrant(s,owner,{playerId:'B',amount:500,reason:'测试',requestId:crypto.randomUUID()},t0);
+ s.settings.petRaid={endAt:t0+3600000} as never;
+ assert.ok(!('kunlunEgg' in view(s,'B',t0)),'not while the 首领战 is on');
+ assert.throws(()=>petEggBuy(s,b,{egg:'kunlun',expectedPrice:100,requestId:crypto.randomUUID()},t0),/首领战结束以后/);
+ for(const end of [{endAt:t0-1},{endAt:t0+3600000,wonAt:t0-1},{endAt:t0+3600000,stoppedAt:t0-1}]){s.settings.petRaid=end as never;assert.equal(view(s,'B',t0).kunlunEgg?.price,100,JSON.stringify(end))}
+ const v=view(s,'B',t0),k=v.kunlunEgg!;
+ assert.deepEqual(k.odds.map(o=>[o.kind,Math.round(o.chance*1000)/10]),[['wolf',33],['panda',33],['leopard',33],['baize',1]]);
+ assert.ok(Math.abs(k.odds.reduce((n,o)=>n+o.chance,0)-1)<1e-9);
+ const first=petEggBuy(s,b,{egg:'kunlun',expectedPrice:100,requestId:crypto.randomUUID()},t0,()=>0),rare=petEggBuy(s,b,{egg:'kunlun',expectedPrice:100,requestId:crypto.randomUUID()},t0,()=>0.995);
+ assert.deepEqual([first.kind,rare.kind,first.source,first.price],['wolf','baize','shop',100]);
+ assert.equal(treasureBalance(s,'B'),300);assert.equal(s.treasureLedger.at(-1)!.reason,'昆仑灵蛋');
+ await apply(s,owner,'petPotionPrice',{heal:20,revive:40,kunlunEgg:80},t0);
+ assert.equal(view(s,'B',t0).kunlunEgg?.price,80);assert.equal(view(s,'B',t0).pokeEgg.price,100,'the 宝可梦灵蛋 keeps its own price');
 });
 
 test('亲密 levels get harder, and more so for rarer pets; pets from before keep their level and progress once',()=>{

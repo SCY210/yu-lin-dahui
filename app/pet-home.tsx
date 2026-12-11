@@ -238,7 +238,7 @@ function PetNature({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Prop
 /** 灵宠图鉴（2026-12-10 起按宗主要求）：列灵蛋和宝可梦灵蛋里抽得到的灵宠，以及首领战奖励的昆仑四灵（2026-12-11），每种的三个形态、五行、怎么得到、斗法加成，以及自己有几只。 */
 export function PetBook({data}:{data:ClubData}){
  const pets=data.treasureShop.pets,pct=(c:number)=>`${Math.round(c*1000)/10}%`;
- const odds=new Map<string,string>([...pets.eggOdds.map(o=>[o.kind,`灵蛋 ${pct(o.chance)}`] as [string,string]),...(pets.pokeEgg?.odds??[]).map(o=>[o.kind,`宝可梦灵蛋 ${pct(o.chance)}`] as [string,string]),...petRaidKinds.map(kind=>[kind,'首领战奖励'] as [string,string])]);
+ const odds=new Map<string,string>([...pets.eggOdds.map(o=>[o.kind,`灵蛋 ${pct(o.chance)}`] as [string,string]),...(pets.pokeEgg?.odds??[]).map(o=>[o.kind,`宝可梦灵蛋 ${pct(o.chance)}`] as [string,string]),...petRaidKinds.map(kind=>{const o=pets.kunlunEgg?.odds.find(x=>x.kind===kind);return [kind,'首领战奖励'+(o?` · 昆仑灵蛋 ${pct(o.chance)}`:'')] as [string,string]})]);
  const how=(kind:string,pool:string)=>[pool==='draw'?'免费领取':'',odds.get(kind)??'',pool==='gift'&&!isRaidPet(kind)?'宗主赠予':''].filter(Boolean).join(' · ');
  const listed=petCatalog.filter(c=>odds.has(c.id)),owned=new Set(pets.items.map(x=>x.kind).filter(k=>odds.has(k)));
  const tier={draw:'常见',rare:'珍稀',gift:'稀有'} as Record<string,string>;
@@ -373,12 +373,14 @@ export function PetEggCard({data,open,busy}:{data:ClubData;open:CardContext['ope
   <EggBuy data={data} open={open} busy={busy} name="灵蛋" egg="spirit" price={pets.eggPrice} odds={pets.eggOdds}/>
   {/* 宝可梦灵蛋 (中等奖池): one of the four 宝可梦, each 25% */}
   {pets.pokeEgg&&<EggBuy data={data} open={open} busy={busy} name="宝可梦灵蛋" egg="poke" price={pets.pokeEgg.price} odds={pets.pokeEgg.odds}/>}
+  {/* 昆仑灵蛋: only once a 首领战 is over (lib/domain/pets.ts kunlunEggOpen) */}
+  {pets.kunlunEgg&&<EggBuy data={data} open={open} busy={busy} name="昆仑灵蛋" egg="kunlun" price={pets.kunlunEgg.price} odds={pets.kunlunEgg.odds}/>}
  </>;
 }
-function EggBuy({data,open,busy,name,egg,price,odds:list}:{data:ClubData;open:CardContext['open'];busy:boolean;name:string;egg:'spirit'|'poke';price:number;odds:readonly {kind:string;chance:number}[]}){
+function EggBuy({data,open,busy,name,egg,price,odds:list}:{data:ClubData;open:CardContext['open'];busy:boolean;name:string;egg:'spirit'|'poke'|'kunlun';price:number;odds:readonly {kind:string;chance:number}[]}){
  const pets=data.treasureShop.pets,full=pets.items.length>=pets.holdLimit,poor=data.treasureShop.balance<price;
  const odds=list.map(o=>`${label(o.kind)} ${Math.round(o.chance*1000)/10}%`).join('、');
- const buy=()=>open(`购买${name}`,'petEggBuy',{egg,expectedPrice:price},[],v=>({...(v.egg==='poke'?{egg:'poke'}:{}),expectedPrice:v.expectedPrice}),
+ const buy=()=>open(`购买${name}`,'petEggBuy',{egg,expectedPrice:price},[],v=>({...(v.egg==='poke'||v.egg==='kunlun'?{egg:v.egg}:{}),expectedPrice:v.expectedPrice}),
   `买 1 颗${name}，${count(price)} 羽币，随机孵出一只灵宠，可能和已有的重复。概率：${odds}。孵化巢空着就直接放进去。囊中现有 ${count(data.treasureShop.balance)} 羽币。`);
  return <div className="pet-card pet-egg-buy"><span className="pet-dot gold" aria-hidden="true"/><div><b>{name}</b><small>随机一只 · {count(price)} 羽币 · 储物戒 {pets.items.length}/{pets.holdLimit}</small></div><button type="button" className="secondary" disabled={busy||full||poor} onClick={buy}>{full?'储物戒满了':poor?'羽币不够':'买下'}</button></div>;
 }

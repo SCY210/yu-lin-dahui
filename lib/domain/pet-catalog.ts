@@ -36,11 +36,15 @@ export const petPokeKinds:PetKind[]=['fairy','psyduck','arceus','pikachu'];
 export const petPokeRare={kind:'arceus' as PetKind,chance:0.01};
 export const petPokeEggOdds:{kind:PetKind;chance:number}[]=petPokeKinds.map(kind=>({kind,chance:kind===petPokeRare.kind?petPokeRare.chance:(1-petPokeRare.chance)/(petPokeKinds.length-1)}));
 export const petPokeEggPrice=100;
-/** 昆仑四灵（2026-12-11 起按宗主要求）：霜月白狼、竹灵熊猫、踏雪灵豹、昆仑白泽只在首领战里得到——白泽给第一名，
- * 另外三只随机给第二到第四名。不进免费领取、灵蛋和宝可梦灵蛋，宝阁不卖，宗主也不能单独赠送。 */
+/** 昆仑四灵（2026-12-11 起按宗主要求）：霜月白狼、竹灵熊猫、踏雪灵豹、昆仑白泽先作首领战的奖励（lib/domain/pet-raid.ts）；
+ * 首领战结束以后宝阁才卖昆仑灵蛋。不进免费领取、灵蛋和宝可梦灵蛋，宗主也不能单独赠送。 */
 export const petRaidKinds:PetKind[]=['wolf','panda','leopard','baize'];
 export const isRaidPet=(kind:string)=>(petRaidKinds as string[]).includes(kind);
-export const petEggKinds=['spirit','poke'] as const;
+/** 昆仑灵蛋（2026-12-11 宗主定）：首领战结束以后（不论打没打赢）宝阁才上架，默认 100 羽币一颗，霜月白狼、竹灵熊猫、踏雪灵豹各 33%，昆仑白泽 1%。 */
+export const petKunlunRare={kind:'baize' as PetKind,chance:0.01};
+export const petKunlunEggOdds:{kind:PetKind;chance:number}[]=petRaidKinds.map(kind=>({kind,chance:kind===petKunlunRare.kind?petKunlunRare.chance:(1-petKunlunRare.chance)/(petRaidKinds.length-1)}));
+export const petKunlunEggPrice=100;
+export const petEggKinds=['spirit','poke','kunlun'] as const;
 export type PetEggKind=typeof petEggKinds[number];
 /** 储物戒最多放这么多只（蛋和灵宠都算）。 */
 export const petHoldLimit=20;

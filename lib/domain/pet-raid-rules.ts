@@ -1,5 +1,5 @@
 import {applyDuelMove,duelHit,startDuel,type DuelFighter,type DuelState,type DuelStep} from './pet-duel-rules';
-import {battleRulesVersion,choose,petDefense,petMaxHp,rebirthShare,seededRandom,type FightStage} from './pet-battle-rules';
+import {battleRulesVersion,choose,petDefense,petMaxHp,rebirthNote,rebirthShare,seededRandom,type FightStage} from './pet-battle-rules';
 /** How much harder the boss hits in a round: 狂暴 from round raidEnrage.from on. */
 export const rageOf=(round:number)=>round>=raidEnrage.from?raidEnrage.per*(round-raidEnrage.from+1):0;
 import type {PetKind} from './pet-catalog';
@@ -34,6 +34,8 @@ export function bossFighter(b:Pick<RaidBoss,'kind'|'name'|'level'|'max'|'hp'|'bo
 export function raidFight(team:RaidFighter[],boss:RaidFighter&{aoe?:number;aoeName?:string},seed:number,bv:number=battleRulesVersion):RaidResult{
  const st:DuelState=startDuel([{playerId:'team',pets:team},{playerId:'boss',pets:[boss]}],seed,bv);
  const pick=seededRandom((seed^0x9e3779b9)>>>0),me=st.sides[0],foe=st.sides[1].pets[0],start=foe.hp,steps:RaidStep[]=[];
+ // the boss never gets back up (白泽's 瑞兽重生 is for members' pets): its 气血 is the whole club's, and a fall ends the raid stage
+ foe.reborn=true;
  const baseBoost=boss.boost??1;let round=0,bossMoves=0;
  const hp=()=>({team:me.pets.map(p=>p.hp),boss:foe.hp});
  const standing=()=>me.pets.map((p,k)=>p.hp>0?k:-1).filter(k=>k>=0);
@@ -67,7 +69,7 @@ export function raidFight(team:RaidFighter[],boss:RaidFighter&{aoe?:number;aoeNa
      if(foe.stunned){foe.stunned=false;steps.push({n:steps.length,round,by:1,pet:0,kind:'skip',stunned:true,note:'被定住，动弹不得',hp:hp()});continue}
      const hits=alive.map(t=>duelHit(st,foe,me.pets[t],1));
      const down=alive.filter(t=>me.pets[t].hp<=0);
-     for(const t of down){const p=me.pets[t];if(p.f.stage==='ascend'&&p.f.kind==='phoenix'&&!p.reborn){p.reborn=true;p.hp=Math.round(p.f.max*rebirthShare(bv))}}
+     for(const t of down){const p=me.pets[t];if(p.f.stage==='ascend'&&rebirthNote[p.f.kind]&&!p.reborn){p.reborn=true;p.hp=Math.round(p.f.max*rebirthShare(bv))}}
      steps.push({n:steps.length,round,by:1,pet:0,kind:'aoe',move:'aoe',name:boss.aoeName??'群攻',targets:alive,hits,...(down.filter(t=>me.pets[t].hp<=0).length?{down:down.filter(t=>me.pets[t].hp<=0)}:{}),hp:hp()});
     }else{
      me.active=alive[Math.floor(pick()*alive.length)];

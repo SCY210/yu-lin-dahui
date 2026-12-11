@@ -26,10 +26,12 @@ function fixture(players=8){
 const acct=(s:State,i:number)=>s.accounts[i];
 const hit=(s:State,i:number,at=now,petIds=[`p${i}-0`,`p${i}-1`,`p${i}-2`])=>petRaidHit(s,acct(s,i),{petIds,expectedPrice:s.settings.petRaid!.price,requestId:crypto.randomUUID()},at,()=>0.37);
 
-test('首领战：只有宗主能开，昆仑灵宠没上架时开不了；默认 5 万护法、10 万白泽、防御 ×5、5 羽币一次',()=>{
+test('首领战：只有宗主能开，昆仑四灵上架了就能用真的阵容；默认 5 万护法、10 万白泽、防御 ×5、5 羽币一次',()=>{
  const s=fixture();
  assert.throws(()=>petRaidStart(s,acct(s,1),{endAt:end},now,cast),/只有宗主/);
- assert.throws(()=>petRaidStart(s,acct(s,0),{endAt:end},now),/还没上架/,'the real cast needs the 昆仑 pets');
+ assert.throws(()=>petRaidStart(s,acct(s,0),{endAt:end},now,[...cast.slice(0,3),{kind:'nope',role:'首领'}] as never),/还没上架/,'a cast pet not in the catalog');
+ {const real=petRaidStart(structuredClone(s),acct(s,0),{endAt:end},now);
+  assert.deepEqual(real.bosses.map(b=>[b.kind,b.name,b.role]),[['wolf','小霜','护法'],['panda','团团','护法'],['leopard','小雪','护法'],['baize','白泽','首领']])}
  assert.throws(()=>petRaidStart(s,acct(s,0),{endAt:now+1000},now,cast),/一分钟以后/);
  const r=petRaidStart(s,acct(s,0),{endAt:end},now,cast);
  assert.deepEqual(r.bosses.map(b=>[b.role,b.max,b.guard]),[['护法',50000,1],['护法',50000,1],['护法',50000,1],['首领',100000,5]]);
@@ -120,4 +122,13 @@ test('时间到了白泽没倒：不发奖，也不能再打；宗主可以改�
  petRaidStop(s,acct(s,0),{},end-500);assert.ok(r.stoppedAt);assert.throws(()=>hit(s,2,end-400),/已经结束/);
  assert.equal(r.prizes,undefined);
  const view=petRaidView(s,acct(s,1),end-400);assert.equal(view.raid!.on,false);assert.equal(view.raid!.me!.rank,1);
+});
+
+// 白泽是首领时不会「瑞兽重生」：它的气血是全宗门的，倒下就是这一关打完；球友自己的白泽化形照样能重生一次。
+test('首领白泽倒下就是倒下，不会瑞兽重生',()=>{
+ const boss=bossFighter({kind:'baize',name:'白泽',level:100,max:300,hp:300,boost:0.9,guard:1});
+ const team=[0,1,2].map(i=>{const max=petMaxHp('dragon','ascend',100);return {kind:'dragon' as const,stage:'ascend' as const,level:100,hp:max,max,petId:'t'+i,name:'龙'+i}});
+ const res=raidFight(team,boss,7);
+ assert.ok(res.won,'three Lv.100 dragons finish a 300-气血 boss');assert.equal(res.boss,0);
+ assert.ok(!res.steps.some(x=>x.rise||x.note==='瑞兽重生'),'no rise for the boss');
 });
