@@ -3,7 +3,7 @@ import {lazy,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
-import {winnerHpAt,winnerMaxSince,winnerMaxShare,winnerHealSince,clearImmune,battleRecovery,battleRulesVersion,replayableFrom,battleSpirit,winShare,elementFactor,elementOf,fight,sortieShare,woundHealAt,woundLine,woundShare,hourShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
+import {winnerHpAt,winnerMaxSince,winnerMaxShare,winnerHealSince,clearImmune,battleRecovery,battleRulesVersion,replayableFrom,battleSpirit,winShare,elementFactor,elementOf,fight,recoverLine,recoverShare,sortieShare,woundHealAt,woundLine,woundShare,hourShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
 import {PetMark} from './pet-mark';
 import {ropeLine,ropeOutcome,ropePct} from '../lib/client/rope-result';
 import {holdReplayOpen} from '../lib/client/pet-news';
@@ -62,6 +62,7 @@ export function PetVitals({pet,battle,balance,open,busy}:{pet:Pet;battle:BattleV
    <span>{v.wins} 胜 {v.losses} 负</span></div>
   <HpBar hp={v.hp} max={v.max}/>
   <p className="pet-note">{v.wounded?`重伤中：气血回到 ${woundLine(v.max)}（${Math.round(woundShare*100)}%）就好，不用回满；不用管约 ${waitText(woundHealAt(v.hp,v.max,0,hourShare(battle.limits)))}，喂灵果、服回春丹更快。在那之前开始的活动里它不算携带（没有陪伴羽币、天赋和道缘加成）。`:full?'气血是满的。':`不用管也会慢慢恢复，再过约 ${waitText(v.full)} 回满。`}
+   {v.recovering?` 气血回到 ${recoverLine(v.max)}（${Math.round(recoverShare*100)}%）之前，别人不能挑战它。`:''}
    {v.spirit?` 带着战意：下一场活动陪伴羽币 ×${battleSpirit.companion}、天赋羽币 ×${battleSpirit.talent}，每赢一局多 ${battleSpirit.seasonPoints} 季度积分。`:''}</p>
   <div className="pet-actions">
    <button type="button" className="secondary" disabled={busy||full||(held.heal<1&&balance<heal.price)} onClick={()=>take('heal')}>{full?`${heal.name} · 气血已满`:label2('heal')}</button>
@@ -79,7 +80,7 @@ export function unfitFor(battle:BattleView,v:Fighter|undefined){
 }
 /** Why this opponent cannot be challenged by that pet, if it cannot. */
 export function offReason(o:Opponent){
- return o.wounded?'重伤中':o.fighting?'正在斗法':o.tired?'今天被挑战够了':'';
+ return o.wounded?'重伤中':o.recovering?'重伤后休养中':o.fighting?'正在斗法':o.tired?'今天被挑战够了':'';
 }
 /** The pet to send by default: the one carried, if it may fight. */
 export function fightersOf(data:ClubData,battle:BattleView){

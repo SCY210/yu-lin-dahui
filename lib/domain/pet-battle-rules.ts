@@ -46,6 +46,10 @@ export const woundLine=(max:number)=>Math.ceil(max*woundShare);
 export const woundHealAt=(hp:number,max:number,at:number,rate:number)=>at+Math.max(0,Math.ceil((woundLine(max)-hp)/(max*rate)*3600000));
 /** A 重伤 from before woundShareSince, with no `heals` recorded, ends by time alone this long after the knock-out. */
 export const woundHealMs=Math.ceil(woundShare/battleRecovery.hour*3600000);
+/** 重伤后休养（2026-12-11 宗主要求）：被打空之后，气血回到上限的这一成（向上取整）之前，别的球友不能挑战它（替补守家也跳过它）。
+ * 它自己出过 25% 就能出征，营救也照旧；它自己再打一场，休养就结束。 */
+export const recoverShare=0.5;
+export const recoverLine=(max:number)=>Math.ceil(max*recoverShare);
 /** The defaults; the owner may change all but `rounds` within battleLimitRange (lib/domain/pet-battle.ts limitsOf). 2026-12-11 起
  * （宗主要求）出征次数像体力一样攒着：最多 sortieCap 次，用掉的每 sortieEvery 分钟回来 1 次（之前每天 1 次、每周 3 次）；
  * 气血只靠时间从空到满要 fullMinutes 分钟（之前每小时 4%，约 25 小时）。 */

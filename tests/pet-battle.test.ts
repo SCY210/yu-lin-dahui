@@ -6,7 +6,7 @@ import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {affinityFor,petAffinityOf,petLevelOf,petStage,type PetKind,type PetRecord} from '../lib/domain/pets';
 import {battleMarks,markOf} from '../lib/domain/pet-buffs';
 import {defenseScale,power,winnerHalfHp,winnerHpAt,winnerHealSince,winnerMaxSince,roundsAt,elementOf,elementsOf,elementSteps,elementFactor,artsFor,heals,supportEffects,carrySkillLevels,rebirthShare,petDefense,battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince,powerOf,type FightStage} from '../lib/domain/pet-battle-rules';
-import {winnerHp,isWounded,limitsOf,hpRate,sortieState,petBattle,petBattleReset,petBattleLimits,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll,petRevivePlayer} from '../lib/domain/pet-battle';
+import {winnerHp,isWounded,recovering,limitsOf,hpRate,sortieState,petBattle,petBattleReset,petBattleLimits,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll,petRevivePlayer} from '../lib/domain/pet-battle';
 import {giftPackNotices} from '../lib/domain/gift-packs';
 import {applyDuelMove,startDuel} from '../lib/domain/pet-duel-rules';
 import {realmLedger} from '../lib/domain/realm-rating';
@@ -509,6 +509,34 @@ test('守家: when the carried pet is 重伤 the next fit one stands in, the mos
  hurt(water);assert.equal(seen().kind,'qing','then the next');
  hurt(qing);assert.deepEqual([seen().kind,seen().wounded],['fire',true],'none fit: the carried one, 重伤');
  assert.equal(player(s,'B').pets!.carry!.at(-1)!.petId,fire.id,'what they carry is unchanged');
+});
+
+test('重伤后休养: a knocked-out pet may not be challenged until its 气血 is back at 50%; a fight of its own ends that',()=>{
+ const s=fixture(),mine=give(s,'A','qilin','adult'),fire=give(s,'B','fire'),max=petMaxHp('fire','baby',1),rate=hpRate(s),line=Math.ceil(max/2);
+ fire.fight={hp:0,at:t0};fire.fought=t0;fire.wounds=[{at:t0,heals:woundHealAt(0,max,t0,rate)}];
+ const hpAt=(t:number)=>petHp(fire,player(s,'B').pets,[],t,rate),when=(hp:number)=>t0+Math.ceil(hp/(max*rate)*3600000);
+ const seen=(t:number)=>petBattleView(s,acct(s,'A'),realmLedger(s,t),t)!.opponents.find(o=>o.playerId==='B')!;
+ const quarter=when(Math.ceil(max/4)),half=when(line);
+ assert.ok(!isWounded(fire,hpAt(quarter)),'out of 重伤 at 25%');
+ assert.ok(recovering(fire,hpAt(quarter))&&hpAt(quarter).hp<line);
+ assert.equal(seen(quarter).recovering,true);
+ assert.equal(petBattleView(s,acct(s,'B'),realmLedger(s,quarter),quarter)!.pets[fire.id].recovering,true,'its owner sees it too');
+ assert.throws(()=>petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},quarter),/刚被打倒，气血回到 50% 之前不能挑战/);
+ assert.ok(!recovering(fire,hpAt(half))&&!('recovering' in seen(half)),'back at 50%: fair game again');
+ assert.ok(petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},half,()=>0.5).id);
+ // a fit pet of theirs stands in meanwhile, as for 重伤
+ const s2=fixture(),a2=give(s2,'A','qilin','adult'),w2=give(s2,'B','water','baby',{affinity:1}),f2=give(s2,'B','fire');
+ f2.fight={hp:0,at:t0};f2.fought=t0;f2.wounds=[{at:t0,heals:woundHealAt(0,max,t0,rate)}];
+ const sub=petBattleView(s2,acct(s2,'A'),realmLedger(s2,quarter),quarter)!.opponents.find(o=>o.playerId==='B')!;
+ assert.deepEqual([sub.kind,sub.standIn],['water',true]);
+ assert.equal(petBattle(s2,acct(s2,'A'),{targetId:'B',petId:a2.id,requestId:uuid()},quarter,()=>0.5).defender.petId,w2.id);
+ // it may set out itself once out of 重伤: only being challenged waits for 50%
+ const s3=fixture(),f3=give(s3,'B','fire'),c3=give(s3,'C','qing');c3.fight={hp:1,at:quarter};
+ f3.fight={hp:0,at:t0};f3.fought=t0;f3.wounds=[{at:t0,heals:woundHealAt(0,max,t0,rate)}];
+ assert.ok(petBattle(s3,acct(s3,'B'),{targetId:'C',petId:f3.id,requestId:uuid()},quarter,()=>0.5).id);
+ // and a fight of its own after the knock-out ends 重伤后休养, even under 50%
+ assert.ok(!recovering({...f3,wounds:[{at:t0}],fought:quarter},{hp:line-1,max}));
+ assert.ok(recovering({...f3,wounds:[{at:t0}],fought:t0},{hp:line-1,max}));
 });
 
 test('宗主重置出征和防守次数: one member or everyone, at once; others cannot',()=>{

@@ -19,7 +19,8 @@ const log=(f)=>{const attacker=side('me','fire','adult','焰团'),defender=side(
 const battle=f=>({pets:{p1:{hp:max,max,full:0,wounded:false,spirit:false,wins:2,losses:1}},
  opponents:[{playerId:'B',name:'阿B',kind:'qilin',stage:'adult',level:3,hp:80,max:100,wounded:false,tired:false,busy:false},
   {playerId:'C',name:'阿C',kind:'qing',stage:'baby',level:1,hp:60,max:60,wounded:false,tired:false,busy:false,standIn:true},
-  {playerId:'D',name:'阿D',kind:'water',stage:'ascend',level:4,hp:0,max:140,wounded:true,tired:false,busy:false}],
+  {playerId:'D',name:'阿D',kind:'water',stage:'ascend',level:4,hp:0,max:140,wounded:true,tired:false,busy:false},
+  {playerId:'E',name:'阿E',kind:'fire',stage:'baby',level:1,hp:20,max:60,wounded:false,recovering:true,tired:false,busy:false}],
  battles:[],unseen:0,sortiesToday:0,sortiesWeek:1,sorties:{left:1,cap:5,next:null},limits:{sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2,rounds:12},block:null,busy:false,
  potions:{heal:{name:'回春丹',price:80},revive:{name:'还魂丹',price:300}},...f});
 const data=(b,items=[pet()],balance=500)=>({treasureShop:{balance,pets:{items,battle:b}}});
@@ -43,6 +44,7 @@ try{
  assert.ok(page().includes('碧玉麒麟 · 成年 Lv.3 · 五行无克'),'fire against earth');
  assert.ok(!page().includes('品阶低于你的'),'any stage may be challenged');
  assert.equal(button('重伤中').props.disabled,true);
+ assert.equal(button('重伤后休养中').props.disabled,true,'knocked out and not yet back at 50%');
  await act(()=>button('挑战').props.onClick());
  assert.equal(forms.at(-1).action,'petBattle');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{targetId:'B',petId:'p1'});
  assert.ok(forms.at(-1).description.includes('被打空就重伤'));
@@ -123,6 +125,10 @@ try{
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle({pets:{p1:{hp:10,max,full:5*3600000,wounded:true,spirit:false,wins:0,losses:1}}}),balance:500,open,busy:false}));
  assert.ok(page().includes(`气血 10/${max}`));assert.ok(page().includes('重伤'));
  assert.ok(page().includes(`气血回到 ${Math.ceil(max*0.25)}（25%）就好，不用回满`),'重伤 ends at a quarter, not at full');assert.ok(page().includes('在那之前开始的活动里它不算携带'));
+ assert.ok(!page().includes('别人不能挑战它'),'no 重伤后休养 flag: nothing said');
+ await mount(React.createElement(PetVitals,{pet:pet(),battle:battle({pets:{p1:{hp:30,max,full:3600000,wounded:false,recovering:true,spirit:false,wins:0,losses:1}}}),balance:500,open,busy:false}));
+ assert.ok(page().includes(`气血回到 ${Math.ceil(max*0.5)}（50%）之前，别人不能挑战它`),'重伤后休养');
+ await mount(React.createElement(PetVitals,{pet:pet(),battle:battle({pets:{p1:{hp:10,max,full:5*3600000,wounded:true,spirit:false,wins:0,losses:1}}}),balance:500,open,busy:false}));
  assert.ok(!page().includes('燃心伤害'),'the moves are in app/pet-skills.tsx (tests/pet-skills-ui.mjs)');
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle({pets:{p1:{hp:10,max,full:5*3600000,wounded:true,spirit:false,wins:0,losses:1}}}),balance:500,open,busy:false}));
  await act(()=>button('还魂丹').props.onClick());

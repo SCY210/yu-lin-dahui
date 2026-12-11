@@ -7,7 +7,7 @@ import {activeCapture,captureRules} from './pet-capture-rules';
 import {captureView,petCaptureFree,petCaptureSchemas,petCaptureSwitch,petRansom,petRelease,petRope,petWard,rescueOf,revengeOn,ropeOffer} from './pet-capture';
 import {madridWeek} from './pet-buffs';
 import {petInfo,petAffinityOf,petLevelOf,type PetBattleLog,type PetBattleSide,type PetHolding,type PetRecord} from './pet-catalog';
-import {winnerHp,battleLimitRange,battleLimits,battleLogLimit,battlePotions,restingUntil,battleRecovery,potionHoldLimit,battleRulesVersion,battleSpirit,winShare,fight,hpNow,hourShare,msToFull,petMaxHp,sortieShare,stageRank,woundHealAt,woundLine,woundShare,type BattleLimits,type FightStage} from './pet-battle-rules';
+import {winnerHp,battleLimitRange,battleLimits,battleLogLimit,battlePotions,restingUntil,battleRecovery,potionHoldLimit,battleRulesVersion,battleSpirit,winShare,fight,hpNow,hourShare,msToFull,petMaxHp,recoverLine,recoverShare,sortieShare,stageRank,woundHealAt,woundLine,woundShare,type BattleLimits,type FightStage} from './pet-battle-rules';
 import type {RatedGame,RealmLedger} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
 import {isClubOwner} from './ownership';
@@ -71,6 +71,14 @@ export function petHp(pet:PetRecord,h:PetHolding|undefined,games:readonly RatedG
 export function isWounded(pet:PetRecord,hp:{hp:number;max:number}){
  return (pet.wounds??[]).some(w=>w.cured===undefined)&&hp.hp<woundLine(hp.max);
 }
+/** 重伤后休养: its latest 重伤 is from its last fight and its 气血 is not yet back at recoverLine. Others may not challenge it
+ * (a 重伤 one included). A fight of its own (setting out once out of 重伤) ends it, as does climbing back to recoverLine. */
+export function recovering(pet:PetRecord,hp:{hp:number;max:number}){
+ const last=Math.max(...(pet.wounds??[]).map(w=>w.at));
+ return Number.isFinite(last)&&last>=(pet.fought??0)&&hp.hp<recoverLine(hp.max);
+}
+/** May others challenge it now: not 重伤 and not 重伤后休养. */
+const challengeable=(pet:PetRecord,hp:{hp:number;max:number})=>!isWounded(pet,hp)&&!recovering(pet,hp);
 export {winnerHp} from './pet-battle-rules';
 /** Records 气血 `hp` now, `before` being what it had just before. A 重伤 it had already climbed out of by time ends when it
  * did, one this lifts it out of ends now, and one it stays in gets the time when time alone will end it. */
@@ -121,7 +129,8 @@ export function rival(s:State,targetId:string){
 export function guardOf(s:State,q:Player,games:readonly RatedGame[],now:number){
  const carried=carriedOwnPet(q.pets,now)??bestHomePet(q.pets,now);
  if(!carried||!fightStage(carried)||isHiddenPet(s,q.id,carried))return undefined;
- const rate=hpRate(s),fit=(x:PetRecord)=>!isWounded(x,petHp(x,q.pets,games,now,rate));
+ // 重伤后休养 (气血 under recoverShare after a knock-out) counts as 重伤 here: it neither defends nor may be challenged
+ const rate=hpRate(s),fit=(x:PetRecord)=>challengeable(x,petHp(x,q.pets,games,now,rate));
  if(fit(carried))return {pet:carried,standIn:false};
  const next=(q.pets?.items??[]).filter(x=>x.id!==carried.id&&fightStage(x)&&!activeCapture(x,now)&&!isHiddenPet(s,q.id,x)&&fit(x)).sort((x,y)=>petAffinityOf(y)-petAffinityOf(x))[0];
  return next?{pet:next,standIn:true}:{pet:carried,standIn:false};
@@ -163,6 +172,7 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
  const rate=hourShare(L),myHp=petHp(mine,h,gamesOf(s,p.id,now),now,rate),theirHp=petHp(theirs,q.pets,gamesOf(s,q.id,now),now,rate);
  if(isWounded(mine,myHp))fail(`它重伤未愈，气血回到 ${Math.round(woundShare*100)}% 就好：慢慢会恢复，也可以喂灵果或服丹药`);
  if(!rescue&&isWounded(theirs,theirHp))fail('对方的灵宠重伤未愈，不能挑战');
+ if(!rescue&&recovering(theirs,theirHp))fail(`对方的灵宠刚被打倒，气血回到 ${Math.round(recoverShare*100)}% 之前不能挑战`);
  if(myHp.hp<myHp.max*sortieShare)fail(`气血不到 ${Math.round(sortieShare*100)}%，先养一养再出征`);
  if(!rescue&&theirHp.hp<1)fail('对方的灵宠还没缓过来');
  // a rescue goes ahead even against a worn-out guard: it still stands up to fight
@@ -374,11 +384,11 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
  const L=limitsOf(s),p=s.players.find(x=>x.id===a.playerId),h=p?.pets,mine=p?countedGames(s,ledger.byPlayer.get(p.id)):[];
  const names=new Map(s.players.map(x=>[x.id,x.name]));
  const pets=Object.fromEntries((h?.items??[]).filter(x=>fightStage(x)).map(pet=>{const hp=petHp(pet,h,mine,now,hourShare(L));
-  return [pet.id,{...hp,...(restingUntil(pet,L)>now?{resting:restingUntil(pet,L)}:{}),full:msToFull(hp.hp,hp.max,hourShare(L)),wounded:isWounded(pet,hp),spirit:!!p&&hasSpirit(s,p.id,pet),wins:pet.wins??0,losses:pet.losses??0}]}));
+  return [pet.id,{...hp,...(restingUntil(pet,L)>now?{resting:restingUntil(pet,L)}:{}),full:msToFull(hp.hp,hp.max,hourShare(L)),wounded:isWounded(pet,hp),recovering:recovering(pet,hp),spirit:!!p&&hasSpirit(s,p.id,pet),wins:pet.wins??0,losses:pet.losses??0}]}));
  const opponents=!p?[]:s.players.filter(q=>q.id!==p.id&&q.enabled&&!isGuest(s,q.id)&&s.accounts.some(x=>x.playerId===q.id)).flatMap(q=>{
   const games=countedGames(s,ledger.byPlayer.get(q.id)),guard=guardOf(s,q,games,now),pet=guard?.pet,stage=pet&&fightStage(pet);if(!guard||!pet||!stage)return [];
   const hp=petHp(pet,q.pets,games,now,hourShare(L));
-  return [{playerId:q.id,name:q.name,kind:pet.kind,stage,level:petLevelOf(pet),hp:hp.hp,max:hp.max,wounded:isWounded(pet,hp),...(guard.standIn?{standIn:true}:{}),
+  return [{playerId:q.id,name:q.name,kind:pet.kind,stage,level:petLevelOf(pet),hp:hp.hp,max:hp.max,wounded:isWounded(pet,hp),...(recovering(pet,hp)?{recovering:true}:{}),...(guard.standIn?{standIn:true}:{}),
    tired:sameDay(pet.challenged,now)>=L.challengedPerDay,busy:false,...(restingUntil(pet,L)>now?{fighting:true}:{})}];
  }).sort((x,y)=>stageRank[y.stage]-stageRank[x.stage]||y.level-x.level||x.name.localeCompare(y.name,'zh-CN'));
  // a pet's name is seen only by its owner, so the other side's is left out
