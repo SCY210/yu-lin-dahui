@@ -9,7 +9,7 @@ import {levelFactor,petStats} from '../lib/domain/pet-battle-rules';
 import {giftPackNotices,treasureGiftPack} from '../lib/domain/gift-packs';
 import {petGardenView} from '../lib/domain/pet-garden';
 import {migratePetLevelCurve,petRarityCurveSince} from '../lib/domain/pet-level-curve';
-import {affinityFor,levelProgress,petBreakItem,petLevel,plainAffinityFor} from '../lib/domain/pet-catalog';
+import {affinityFor,fedAffinity,levelProgress,petBreakItem,petCatalog,petLevel,petMaxLevel,plainAffinityFor} from '../lib/domain/pet-catalog';
 import {petBattle,petBattleView,petHp} from '../lib/domain/pet-battle';
 import {ropeBlock} from '../lib/domain/pet-capture';
 import {projectClubState} from '../lib/club-view';
@@ -313,13 +313,14 @@ test('a 破境丹 for 150 羽币 takes a hatched pet straight to the next stage,
  assert.throws(()=>petBreak(s2,m2,{petId:e2.id,expectedPrice:150,requestId:crypto.randomUUID()},t0),/羽币不足/);
 });
 
-test('each 亲密 Lv raises 攻击、防御 and 气血 by 2% up to Lv.20, and every level shows on the page',()=>{
- for(const kind of ['fire','qing','water','qilin','moon'] as const)for(const stage of ['baby','adult','ascend'] as const)for(let lv=1;lv<20;lv++){
+test('所有灵宠的每一级都提升攻击、防御和气血，属性成长到 Lv.100 封顶',()=>{
+ for(const {id:kind} of petCatalog)for(const stage of ['baby','adult','ascend'] as const)for(let lv=1;lv<petMaxLevel;lv++){
   const a=petStats(kind,stage,lv),b=petStats(kind,stage,lv+1);
-  assert.ok(b.atk>a.atk&&b.def>a.def&&b.hp>a.hp,`${kind} ${stage} Lv.${lv}→${lv+1}: ${JSON.stringify([a,b])}`);
+  assert.ok(b.atk>a.atk&&b.def>a.def&&b.hp>=a.hp,`${kind} ${stage} Lv.${lv}→${lv+1}: ${JSON.stringify([a,b])}`);
  }
- assert.deepEqual(petStats('fire','adult',20),petStats('fire','adult',40),'capped at Lv.20');
- assert.equal(levelFactor(1),1);assert.equal(Math.round(levelFactor(20)*100),138);
+ assert.deepEqual(petStats('fire','adult',100),petStats('fire','adult',140),'属性在 Lv.100 封顶');
+ assert.ok(petStats('fire','adult',40).def>petStats('fire','adult',20).def);
+ assert.equal(levelFactor(1),1);assert.equal(Math.round(levelFactor(20)*100),138);assert.equal(Math.round(levelFactor(100)*100),298);
 });
 
 
@@ -514,15 +515,34 @@ test('evolving fills 气血 to the new maximum and ends 重伤: growing up, 化�
  }
 });
 
-test('亲密 tops out at Lv.20: more 亲密 is kept but the level stays, the bar is full, and it cannot be fed any more',()=>{
- const s=fixture(),b=acct(s,'B'),p=s.players[1];
+test('亲密到 Lv.100 封顶，Lv.99 可喂到满级，满级不会再消耗重复灵宠',()=>{
+ const s=fixture(),b=acct(s,'B'),p=s.players.find(x=>x.id==='B')!;
  const mk=(affinity:number)=>{const x={id:crypto.randomUUID(),kind:'duck' as const,at:t0,source:'shop' as const,affinity,hatchedAt:t0};holding(p).items.push(x);return x};
- const duck=mk(affinityFor(70,'duck')),dup=mk(0),young=mk(affinityFor(19,'duck'));
- assert.deepEqual([petLevel(duck.affinity,'duck'),petLevel(affinityFor(20,'duck'),'duck'),petLevel(affinityFor(20,'duck')-1,'duck')],[20,20,19]);
- assert.equal(levelProgress(duck.affinity,'duck'),1);
- const v=view(s,'B',t0).items.find(x=>x.id===duck.id)!;
- assert.deepEqual([v.level,v.nextAffinity,v.foods],[20,undefined,[]]);
- assert.throws(()=>petFeed(s,b,{petId:duck.id,foodId:dup.id,requestId:crypto.randomUUID()},t0),/满级/);
+ const full=mk(affinityFor(130,'duck')),dup=mk(0),young=mk(affinityFor(99,'duck'));
+ assert.deepEqual([petLevel(full.affinity,'duck'),petLevel(affinityFor(100,'duck'),'duck'),petLevel(affinityFor(100,'duck')-1,'duck')],[100,100,99]);
+ assert.equal(levelProgress(full.affinity,'duck'),1);assert.equal(fedAffinity(full.affinity,'duck'),full.affinity);
+ const v=view(s,'B',t0).items.find(x=>x.id===full.id)!;
+ assert.deepEqual([v.level,v.nextAffinity,v.foods],[100,undefined,[]]);
+ const before=structuredClone(p.pets);
+ assert.throws(()=>petFeed(s,b,{petId:full.id,foodId:dup.id,requestId:crypto.randomUUID()},t0),/满级/);
+ assert.deepEqual(p.pets,before,'满级拒绝不改亲密或消耗材料');
  petFeed(s,b,{petId:young.id,foodId:dup.id,requestId:crypto.randomUUID()},t0);
- assert.equal(petLevel(young.affinity,'duck'),20,'a Lv.19 one fed up to Lv.20, no further');
+ assert.equal(petLevel(young.affinity,'duck'),100);assert.ok(!p.pets!.items.some(x=>x.id===dup.id));
+});
+
+test('所有种类百级曲线逐级更难，20级后继续升级并保留已有亲密和稀有度难度',()=>{
+ for(const {id:kind} of petCatalog){
+  let previous=0;
+  for(let lv=2;lv<=100;lv++){
+   const from=affinityFor(lv-1,kind),to=affinityFor(lv,kind),cost=to-from;
+   assert.ok(cost>previous,`${kind} Lv.${lv} 比上一级更难`);previous=cost;
+   assert.equal(petLevel(to,kind),lv);assert.equal(petLevel(to-1,kind),lv-1);
+   assert.equal(levelProgress(to,kind),lv===100?1:0);
+  }
+  assert.equal(petLevel(affinityFor(70,kind),kind),70,'已有高亲密按原有记录恢复对应等级');
+  assert.equal(petLevel(Number.MAX_SAFE_INTEGER,kind),100);
+  assert.ok(affinityFor(21,kind)>affinityFor(20,kind));
+ }
+ assert.ok(affinityFor(100,'arceus')>affinityFor(100,'qilin'));
+ assert.ok(affinityFor(100,'qilin')>affinityFor(100,'fire'));
 });

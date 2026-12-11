@@ -11,6 +11,7 @@ import {battleLimitRange,battleLimits,battleLogLimit,battlePotions,restingUntil,
 import type {RatedGame,RealmLedger} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
 import {isClubOwner} from './ownership';
+import {petDefenseOf} from './pet-defense';
 
 /** 灵宠斗法 (docs/PET_BATTLE.md): send a pet to fight the pet another member carries. The server fights with a random
  * seed (lib/domain/pet-battle-rules.ts), keeps what is left of both pets' 气血, and records the battle for both sides
@@ -80,8 +81,9 @@ function playingNow(s:State,playerId:string,now:number){
 const sameDay=(times:readonly number[]|undefined,now:number)=>(times??[]).filter(t=>petDay(t)===petDay(now)).length;
 const sameWeek=(times:readonly number[]|undefined,now:number)=>(times??[]).filter(t=>madridWeek(t)===madridWeek(now)).length;
 const recent=(times:readonly number[]|undefined,now:number,keep:number)=>(times??[]).filter(t=>now-t<keep);
-function fighter(p:Player,pet:PetRecord,hp:{hp:number;max:number}):PetBattleSide{
- return {playerId:p.id,petId:pet.id,kind:pet.kind,stage:fightStage(pet)!,level:petLevelOf(pet),hp:hp.hp,max:hp.max,name:pet.name??petInfo(pet.kind)?.name??''};
+function fighter(s:State,p:Player,pet:PetRecord,hp:{hp:number;max:number}):PetBattleSide{
+ const stage=fightStage(pet)!,level=petLevelOf(pet);
+ return {playerId:p.id,petId:pet.id,kind:pet.kind,stage,level,hp:hp.hp,max:hp.max,defense:petDefenseOf(s,p.id,pet.kind,stage,level),name:pet.name??petInfo(pet.kind)?.name??''};
 }
 function rival(s:State,targetId:string){
  const q=s.players.find(x=>x.id===targetId);
@@ -141,7 +143,7 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
  // a rescue goes ahead even against a worn-out guard: it still stands up to fight
  if(rescue)theirHp.hp=Math.max(1,theirHp.hp);
  const revenge=revengeOn(p,q.id,now);
- const attacker={...fighter(p,mine,myHp),...(revenge?{boost:captureRules.revenge.boost}:{})},defender=fighter(q,theirs,theirHp),seed=Math.floor(random()*4294967296)>>>0;
+ const attacker={...fighter(s,p,mine,myHp),...(revenge?{boost:captureRules.revenge.boost}:{})},defender=fighter(s,q,theirs,theirHp),seed=Math.floor(random()*4294967296)>>>0;
  const r=fight(attacker,defender,seed);
  if(revenge)revenge.avenged=true;
  const sides=[{p,h,pet:mine},{p:q,h:holding(q),pet:theirs}] as const;

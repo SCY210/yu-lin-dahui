@@ -202,6 +202,10 @@ try{
  assert.ok(button('宗主：赏赐全员回满')&&button('宗主：灵宠道具价格')&&button('宗主：出征上限'));
  await mount(data({items:[fighter],battle:battle()}));
  assert.ok(!button('宗主工具'),'members do not see them');
+ // 百级属性文案、满级进度与同种喂养。
+ await mount(data({items:[pet({stage:'adult',level:100,affinity:120000,stats:{atk:300,def:400,hp:500},foods:[]})]}));
+ assert.ok(page().includes('到 Lv.100'));assert.ok(page().includes('满级'));assert.ok(!button('喂一只同种的'));
+ assert.ok(!page().includes('身份加成')&&!page().includes('防御翻倍')&&!page().includes('潜规则'));
  console.log('PASS pets UI: tabs, news opens 斗法, folded moves, buffs, notes and owner tools, free egg, nest progress, busy nest, automatic growth, 化形 needs a pill, carry, rename, egg and pill confirmations');
 }finally{if(renderer)await act(()=>renderer.unmount())}
 

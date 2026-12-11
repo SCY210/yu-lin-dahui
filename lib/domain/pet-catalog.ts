@@ -65,9 +65,13 @@ export const levelScaleOf=(kind:string)=>petKindLevelScale[kind]??petLevelScale[
 export const plainAffinityFor=(level:number)=>{const n=Math.max(0,level-1);return n*petLevelCurve.first+petLevelCurve.step*n*(n-1)/2};
 /** 这一种灵宠从 0 亲密到 `level` 一共要多少亲密。 */
 export const affinityFor=(level:number,kind:string)=>Math.round(plainAffinityFor(level)*levelScaleOf(kind));
-/** 亲密等级最高 Lv.20（2026-12-11 起按宗主要求）：之前只有属性加成到 Lv.20 封顶，等级本身没封顶。满级后亲密照记，等级不再涨。 */
-export const petMaxLevel=20;
-export const petLevel=(affinity:number,kind:string)=>{let lv=1;while(lv<petMaxLevel&&affinityFor(lv+1,kind)<=affinity)lv++;return lv};
+/** 亲密等级最高 Lv.100；沿用逐级递增及稀有度难度，不重置已有亲密。满级后亲密照记，等级不再涨。 */
+export const petMaxLevel=100;
+export function petLevel(affinity:number,kind:string){
+ let lo=1,hi=petMaxLevel;
+ while(lo<hi){const mid=Math.ceil((lo+hi)/2);if(affinityFor(mid,kind)<=affinity)lo=mid;else hi=mid-1}
+ return lo;
+}
 export const petLevelOf=(pet:{affinity:number;kind:string})=>petLevel(pet.affinity,pet.kind);
 /** 这一级里走了多少（0–1），给亲密进度条用。 */
 export const levelProgress=(affinity:number,kind:string)=>{const lv=petLevel(affinity,kind),from=affinityFor(lv,kind);return lv>=petMaxLevel?1:(affinity-from)/(affinityFor(lv+1,kind)-from)};
@@ -75,7 +79,8 @@ export const levelProgress=(affinity:number,kind:string)=>{const lv=petLevel(aff
 export const petFeedAffinity=300;
 /** 喂同种灵宠后的亲密：加 petFeedAffinity，至少升一级（进度比例保留）。服务器和页面用同一个算法。 */
 export function fedAffinity(affinity:number,kind:string){
- const lv=petLevel(affinity,kind),part=levelProgress(affinity,kind),next=affinityFor(lv+1,kind);
+ const lv=petLevel(affinity,kind);if(lv>=petMaxLevel)return affinity;
+ const part=levelProgress(affinity,kind),next=affinityFor(lv+1,kind);
  return Math.max(affinity+petFeedAffinity,next+Math.floor(part*(affinityFor(lv+2,kind)-next)));
 }
 /** Daily affinity from care, per Madrid day: taps (head or belly), stroking, fruit and catching the shuttle. */
@@ -113,7 +118,7 @@ export type PetCarry={petId:string;at:number;
  /** Carrying a pet caught from another member (羁押): its owner and when it was caught. */from?:string;cap?:number;
  /** Not a change of mind (the carried pet was caught or came back), so it does not use up the day's one change. */free?:boolean};
 /** One 斗法 as fought: the seed and both pets as they went in, enough to fight it again for the replay. Kept by both sides. */
-export type PetBattleSide={playerId:string;petId:string;kind:PetKind;stage:'baby'|'adult'|'ascend';level:number;hp:number;max:number;name:string;/** 报仇: damage ×boost. */boost?:number};
+export type PetBattleSide={playerId:string;petId:string;kind:PetKind;stage:'baby'|'adult'|'ascend';level:number;hp:number;max:number;name:string;/** 开战时的实际防御，旧战报未保存则按原规则推导。 */defense?:number;/** 报仇: damage ×boost. */boost?:number};
 export type PetBattleLog={id:string;at:number;v:number;seed:number;attacker:PetBattleSide;defender:PetBattleSide;winner:0|1;knockout:boolean;coins:number;
  /** A rescue (营救): the caught pet the attacker came for. */rescue?:string;
  /** The 缚灵索 the winner threw after it, and how it went. */rope?:{/** taken: a 夺灵索 made the pet the winner's for good. */result:'caught'|'broke'|'ward'|'taken';chance:number;at:number;/** Which of the three 缚灵索 (lib/domain/pet-capture-rules.ts); none before there were three. */kind?:string}};

@@ -207,7 +207,7 @@ function PetStats({pet}:{pet:Pet}){
  if(!pet.stats)return null;const s=pet.stats,n=pet.nextStats;
  const rows:[string,number,number|undefined][]=[['攻击',s.atk,n?.atk],['防御',s.def,n?.def],['气血',s.hp,n?.hp]];
  return <div className="pet-stats" aria-label="属性">{rows.map(([name,v,next])=><span key={name}>{name} <b>{v}</b>{next!==undefined&&next>v&&<em>破境 +{next-v}</em>}</span>)}
-  <small>亲密每升一级三项都 +2%（到 Lv.20），长成成年、化形再大涨。</small></div>;
+  <small>亲密每升一级三项都 +2%（到 Lv.100），长成成年、化形再大涨。</small></div>;
 }
 
 /** 灵宠图鉴（2026-12-10 起按宗主要求）：只列灵蛋和宝可梦灵蛋里抽得到的灵宠，每种的三个形态、五行、怎么得到、斗法加成，以及自己有几只。 */
