@@ -107,7 +107,11 @@ try{
  // A battle from older rules shows only the result.
  await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[log({v:1})]})),open,run,busy:false}));
  await act(()=>button('回放').props.onClick());
- assert.ok(page().includes('旧规则'));
+ assert.ok(page().includes('很早以前的规则'));assert.ok(!button('刷新'));
+ // A battle from rules newer than the page (the site was just updated) asks for a refresh, not "old rules".
+ await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[log({v:999})]})),open,run,busy:false}));
+ await act(()=>button('回放').props.onClick());
+ assert.ok(page().includes('刚更新的规则')&&!page().includes('很早以前'));assert.ok(button('刷新'));
  // The pet panel: 气血, marks, moves locked by stage, and the two pills.
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle({pets:{p1:{hp:10,max,full:5*3600000,wounded:true,spirit:false,wins:0,losses:1}}}),balance:500,open,busy:false}));
  assert.ok(page().includes(`气血 10/${max}`));assert.ok(page().includes('重伤'));

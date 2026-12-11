@@ -272,6 +272,8 @@ function BattleLine({b}:{b:Log}){
 function BattleReplay({log,onClose,onRope}:{log:Log;onClose:()=>void;onRope?:()=>void}){
  useEffect(()=>holdReplayOpen(),[]);
  const result=useMemo(()=>log.v>=replayableFrom&&log.v<=battleRulesVersion?fight(log.attacker,log.defender,log.seed,log.v):null,[log]);
+ // fought under rules newer than this page knows: the site was updated after the page loaded, so a refresh shows it
+ const newer=log.v>battleRulesVersion;
  const frame=useRef<HTMLIFrameElement>(null),[ready,setReady]=useState(false),[flat,setFlat]=useState(false),[at,setAt]=useState(-1);
  const steps=useMemo(()=>result?.steps??[],[result]),done=!result||at>=steps.length;
  const names=[log.side===0?'你的'+(log.attacker.name||label(log.attacker.kind)):log.attackerName+'的'+label(log.attacker.kind),log.side===1?'你的'+(log.defender.name||label(log.defender.kind)):log.defenderName+'的'+label(log.defender.kind)];
@@ -298,8 +300,9 @@ function BattleReplay({log,onClose,onRope}:{log:Log;onClose:()=>void;onRope?:()=
   <div className="pb-replay-box">
    <div className="pb-replay-bars">{[log.attacker,log.defender].map((f,i)=><div key={i} className={i===1?'right':''}><b>{names[i]}</b><small>{petStageNames[f.stage]} Lv.{f.level} · {hp[i]}/{f.max}</small><HpBar hp={hp[i]} max={f.max}/></div>)}</div>
    <div className="pb-arena">{!flat&&<iframe ref={frame} src={src} title="斗法回放"/>}{flat&&<p className="pet-note">这台设备不支持 3D 显示，下面照样逐回合显示战况。</p>}</div>
-   <p className="pb-caption" aria-live="polite">{!result?'这场斗法是旧规则打的，只能看结果。':done?(won?`赢了！${log.knockout?'把对方打到重伤。':'打满回合，剩余气血比对方多。'}`:`输了。${log.knockout?'被打到重伤，下一场活动它要歇着。':'打满回合，剩余气血比对方少。'}`):shown?caption(shown,names):'准备开打…'}</p>
+   <p className="pb-caption" aria-live="polite">{!result?(newer?'这场斗法用的是刚更新的规则，这个页面还是更新前的版本。刷新一下就能看回放。':'这场斗法是很早以前的规则打的，只能看结果。'):done?(won?`赢了！${log.knockout?'把对方打到重伤。':'打满回合，剩余气血比对方多。'}`:`输了。${log.knockout?'被打到重伤，下一场活动它要歇着。':'打满回合，剩余气血比对方少。'}`):shown?caption(shown,names):'准备开打…'}</p>
    <div className="pet-actions">{!done&&<button type="button" className="ghost" onClick={()=>setAt(steps.length)}>跳过</button>}
+    {newer&&<button type="button" className="primary" onClick={()=>location.reload()}>刷新</button>}
     {done&&onRope&&<button type="button" className="primary" onClick={onRope}>甩缚灵索</button>}
     <button type="button" className={done&&onRope?'ghost':'primary'} onClick={onClose}>{done?'关闭':'离开'}</button></div>
   </div>
