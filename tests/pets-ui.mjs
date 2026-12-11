@@ -6,7 +6,7 @@ import React,{act} from 'react';
 import {create} from 'react-test-renderer';
 
 await build({entryPoints:['app/pet-home.tsx'],outfile:'.test-output/pets-ui.mjs',bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('.')},external:['react','react/*','react-dom','react-dom/*'],loader:{'.css':'empty'},banner:{js:"import {createRequire} from 'node:module';const require=createRequire(import.meta.url);"}});
-const {PetHome,PotionCards,FruitCard}=await import(pathToFileURL(resolve('.test-output/pets-ui.mjs')).href);
+const {PetHome,PotionCards,FruitCard,PeachCard}=await import(pathToFileURL(resolve('.test-output/pets-ui.mjs')).href);
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const listeners=[];globalThis.addEventListener=(type,fn)=>listeners.push(fn);globalThis.removeEventListener=()=>{};globalThis.location={origin:'https://club.example'};
 const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n)?n.map(text).join(''):n?.children?.map(text).join('')??'';
@@ -65,6 +65,17 @@ try{
  assert.equal(button('羽币不够').props.disabled,true);
  await act(()=>renderer.unmount());await act(()=>{renderer=create(React.createElement(FruitCard,{data:fruitData(500,50),open,busy:false}))});
  assert.equal(button('最多存 50 个').props.disabled,true);
+ // 蟠桃: bought by the handful too; fed from the pet panel, as many as chosen, like 灵果
+ await act(()=>renderer.unmount());
+ await act(()=>{renderer=create(React.createElement(PeachCard,{data:{treasureShop:{balance:350,pets:{peach:{name:'蟠桃',price:100,held:1,holdLimit:50,gain:60}}}},open,busy:false}))});
+ assert.ok(page().includes('每个亲密 +60'));await act(()=>button('买蟠桃').props.onClick());
+ assert.equal(forms.at(-1).action,'petPeachBuy');assert.equal(forms.at(-1).fields[0].max,3);assert.deepEqual(forms.at(-1).convert({quantity:'2',expectedPrice:100}),{quantity:2,expectedPrice:100});
+ await mount(data({items:[pet({stage:'baby',inNest:false,care:{...care,fruit:1}})],fruit:{name:'灵果',price:10,held:4,holdLimit:50,free:3},peach:{name:'蟠桃',price:100,held:2,holdLimit:50,gain:60}}));
+ await act(()=>button('喂灵果 · 选几个（可喂 6 个）').props.onClick());
+ assert.equal(forms.at(-1).action,'petCare');assert.equal(forms.at(-1).values.quantity,2,'the free ones left by default');assert.equal(forms.at(-1).fields[0].max,6);
+ assert.deepEqual(forms.at(-1).convert({petId:'e1',quantity:5}),{petId:'e1',fruit:5});
+ await act(()=>button('喂蟠桃 · 选几个（存着 2 个）').props.onClick());
+ assert.equal(forms.at(-1).action,'petPeachFeed');assert.deepEqual(forms.at(-1).convert({petId:'e1',quantity:2}),{petId:'e1',quantity:2});
  // 催灵火 from a 宗门赏赐 are burnt free, before any are bought.
  await mount(data({items:[pet()],nest:'e1',quicken:{name:'催灵火',price:200,held:2}}));
  await act(()=>button('宗门赏赐，还有 2 把').props.onClick());

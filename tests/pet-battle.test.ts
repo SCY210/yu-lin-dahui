@@ -318,6 +318,26 @@ test('the owner sets the sortie limits: a day, a week, and how often one pet may
  assert.throws(()=>petBattle(s,b,{targetId:'D',petId:mine.id,requestId:uuid()},t0+3),/今天已经出征 2 次了/);
 });
 
+test('蟠桃: bought and kept, fed a few at a time for 60 亲密 each; 灵果 fed a few at a time, free ones first',async()=>{
+ const s=fixture(),owner=acct(s,'A'),b=acct(s,'B'),pet=give(s,'B','fire'),h=()=>player(s,'B').pets!;
+ treasureGrant(s,owner,{playerId:'B',amount:1000,reason:'测试',requestId:uuid()},t0);
+ const buy=uuid();
+ await apply(s,b,'petPeachBuy',{quantity:3,expectedPrice:100,requestId:buy},t0);await apply(s,b,'petPeachBuy',{quantity:3,expectedPrice:100,requestId:buy},t0);
+ assert.equal(h().peaches,3,'the same request buys once');assert.equal(treasureBalance(s,'B'),700);
+ await assert.rejects(apply(s,b,'petPeachBuy',{quantity:1,expectedPrice:80,requestId:uuid()},t0),/价格已更新/);
+ const feed=uuid();
+ await apply(s,b,'petPeachFeed',{petId:pet.id,quantity:2,requestId:feed},t0+1);await apply(s,b,'petPeachFeed',{petId:pet.id,quantity:2,requestId:feed},t0+1);
+ assert.equal(pet.affinity,120,'2 × 60, once');assert.equal(h().peaches,1);
+ await assert.rejects(apply(s,b,'petPeachFeed',{petId:pet.id,quantity:2,requestId:uuid()},t0+2),/只有 1 个蟠桃/);
+ // the owner sets its price with the others
+ petPotionPrice(s,owner,{heal:20,revive:40,peach:150},t0+3);
+ await assert.rejects(apply(s,b,'petPeachBuy',{quantity:1,expectedPrice:100,requestId:uuid()},t0+4),/价格已更新/);
+ // 灵果 a few at a time: today's 3 free ones first, then the bought ones
+ h().fruits=4;const before=pet.affinity;
+ await apply(s,b,'petCare',{petId:pet.id,fruit:5},t0+5);
+ assert.equal(pet.affinity-before,25);assert.equal(h().fruits,2,'3 free and 2 bought');
+});
+
 test('宗主提升球友灵宠: only the owner, only up, stage and 亲密 level to the start of that level, full 气血',async()=>{
  const s=fixture(),owner=acct(s,'A'),b=acct(s,'B'),pet=give(s,'B','fire');
  pet.fight={hp:1,at:t0};pet.wounds=[{at:t0}];

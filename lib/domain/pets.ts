@@ -7,7 +7,7 @@ import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {eventRankingEnabled} from './event-ranking';
 import {realmLedger,type RatedGame} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
-import {affinityFor,fedAffinity,petAffinityOf,petLevelOf,petMaxLevel,petPokeKinds,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,type PetEggKind,petFruitItem,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetCarry,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
+import {affinityFor,fedAffinity,petAffinityOf,petLevelOf,petMaxLevel,petPokeKinds,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,type PetEggKind,petFruitItem,petPeachItem,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetCarry,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
 export * from './pet-catalog';
 import {petBattleActionNames,petBattleAdminActions,petCaptureAdminActions,petDefense,petStats,type FightStage} from './pet-battle-rules';
 import {activeCapture} from './pet-capture-rules';
@@ -38,6 +38,10 @@ export const petGiftRevokeInput=z.object({playerId:id,petId:id.optional(),kind:z
 export const petEggBuyInput=z.object({egg:z.enum(petEggKinds).optional(),expectedPrice:z.number().int().min(1).max(1000000),requestId}).strict();
 export const petVisitInput=z.object({playerId:id}).strict();
 export const petFruitBuyInput=z.object({quantity:z.number().int().min(1).max(petFruitItem.holdLimit),expectedPrice:z.number().int().min(1).max(1000000),requestId}).strict();
+export const petPeachBuyInput=z.object({quantity:z.number().int().min(1).max(petPeachItem.holdLimit),expectedPrice:z.number().int().min(1).max(1000000),requestId}).strict();
+export const petPeachFeedInput=z.object({petId:id,quantity:z.number().int().min(1).max(petPeachItem.holdLimit),requestId}).strict();
+/** The price of one 蟠桃: the owner's, or the default. */
+export const peachPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.peach??petPeachItem.price;
 /** The price of one 灵果: the owner's, or the default. */
 export const fruitPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.fruit??petFruitItem.price;
 /** The 灵蛋 price the owner set, or the default. */
@@ -58,7 +62,7 @@ export function quickensHeld(p:Pick<Player,'pets'>){
  const got=(p.pets?.quickenGifts??[]).reduce((n,g)=>n+g.quantity,0);
  return Math.max(0,got-(p.pets?.quickensUsed??0));
 }
-const schemas={petOwnerBoost:petOwnerBoostInput,petEggSell:petEggSellInput,petFeed:petFeedInput,petHide:petHideInput,petBreak:petBreakInput,petClaim:petClaimInput,petNest:petNestInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput,petGiftRevoke:petGiftRevokeInput,petEggBuy:petEggBuyInput,petQuicken:petQuickenInput,petVisit:petVisitInput,petFruitBuy:petFruitBuyInput};
+const schemas={petPeachBuy:petPeachBuyInput,petPeachFeed:petPeachFeedInput,petOwnerBoost:petOwnerBoostInput,petEggSell:petEggSellInput,petFeed:petFeedInput,petHide:petHideInput,petBreak:petBreakInput,petClaim:petClaimInput,petNest:petNestInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput,petGiftRevoke:petGiftRevokeInput,petEggBuy:petEggBuyInput,petQuicken:petQuickenInput,petVisit:petVisitInput,petFruitBuy:petFruitBuyInput};
 export const petActions=[...Object.keys(schemas),...petBattleActionNames,...petCaptureAdminActions,...petBattleAdminActions];
 /** A member's own pet actions touch only their own record, so they may rebase onto newer data (app/api/club/route.ts). */
 export const petSelfActions=petActions.filter(a=>a!=='petGift'&&a!=='petGiftRevoke'&&a!=='petOwnerBoost'&&!([...petCaptureAdminActions,...petBattleAdminActions] as readonly string[]).includes(a));
@@ -372,6 +376,31 @@ export function petFruitBuy(s:State,a:Account,input:unknown,now:number){
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petFruitBuy',reason:`购买灵果 ${c.quantity} 个`,changes:{playerId:p.id,quantity:c.quantity,price}});
  return h.fruits;
 }
+/** 蟠桃：花羽币买来存着，最多 petPeachItem.holdLimit 个；同一请求编号重发不重复扣费。 */
+export function petPeachBuy(s:State,a:Account,input:unknown,now:number){
+ const c=petPeachBuyInput.parse(input),p=member(s,a,'购买蟠桃'),h=holding(p),price=peachPriceOf(s),total=price*c.quantity;
+ const prior=s.treasureLedger.find(r=>r.actor===a.id&&r.requestId===c.requestId);
+ if(prior){if(prior.playerId!==p.id||prior.kind!=='redeem'||prior.reason!==petPeachItem.name)fail('此请求编号已经用于其他操作');return h.peaches??0}
+ if(c.expectedPrice!==price)fail(`409: ${petPeachItem.name}价格已更新，请刷新后重新确认`);
+ const held=h.peaches??0;if(held+c.quantity>petPeachItem.holdLimit)fail(`${petPeachItem.name}最多存 ${petPeachItem.holdLimit} 个，现在还能买 ${Math.max(0,petPeachItem.holdLimit-held)} 个`);
+ if(treasureBalance(s,p.id)<total)fail('囊中羽币不足');
+ appendTreasureLedger(s,{playerId:p.id,delta:-total,kind:'redeem',reason:petPeachItem.name,actor:a.id,at:now,requestId:c.requestId});
+ h.peaches=held+c.quantity;
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petPeachBuy',reason:`购买${petPeachItem.name} ${c.quantity} 个`,changes:{playerId:p.id,quantity:c.quantity,price}});
+ return h.peaches;
+}
+/** 喂蟠桃：一次喂几个存着的蟠桃，每个加 petPeachItem.gain 亲密，不占每天照顾的次数。同一请求编号重发只算一次。 */
+export function petPeachFeed(s:State,a:Account,input:unknown,now:number){
+ const c=petPeachFeedInput.parse(input),p=member(s,a,'喂蟠桃'),h=holding(p),pet=petOf(p,c.petId);
+ if(s.audits.some(x=>x.actor===a.id&&x.action==='petPeachFeed'&&(x.changes as {requestId?:string}|undefined)?.requestId===c.requestId))return pet;
+ if(!pet.hatchedAt)fail('灵蛋还没破壳');home(pet,now);
+ if(petLevelOf(pet)>=petMaxLevel)fail(`它已经 Lv.${petMaxLevel}，亲密满了`);
+ const held=h.peaches??0;if(held<c.quantity)fail(`储物戒里只有 ${held} 个${petPeachItem.name}`);
+ const from=petLevelOf(pet),gain=c.quantity*petPeachItem.gain;
+ h.peaches=held-c.quantity;pet.affinity+=gain;
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petPeachFeed',reason:`喂${petPeachItem.name} ${c.quantity} 个，亲密 +${gain}`,changes:{playerId:p.id,petId:pet.id,quantity:c.quantity,gain,fromLevel:from,toLevel:petLevelOf(pet),requestId:c.requestId}});
+ return pet;
+}
 /** 化形：成年灵宠满足局数和亲密度，服下一颗化形丹。 */
 export function petAscend(s:State,a:Account,input:unknown,now:number){
  const c=petAscendInput.parse(input),p=member(s,a,'化形'),h=holding(p),pet=petOf(p,c.petId);
@@ -425,6 +454,8 @@ export function applyPets(s:State,a:Account,action:string,input:unknown,now:numb
   case 'petQuicken':petQuicken(s,a,parsed.payload,now);break;
   case 'petVisit':petVisit(s,a,parsed.payload,now);break;
   case 'petFruitBuy':petFruitBuy(s,a,parsed.payload,now);break;
+  case 'petPeachBuy':petPeachBuy(s,a,parsed.payload,now);break;
+  case 'petPeachFeed':petPeachFeed(s,a,parsed.payload,now);break;
   case 'petBreak':petBreak(s,a,parsed.payload,now);break;
   case 'petHide':petHide(s,a,parsed.payload,now);break;
   case 'petFeed':petFeed(s,a,parsed.payload,now);break;
@@ -451,7 +482,7 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
    // 卖蛋: what this egg sells for, half of what was paid for it
    ...(stage==='egg'&&pet.source!=='gift'?{sellPrice:eggSellPriceOf(s,pet)}:{})};
  });
- return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,breakItem:petBreakItem,breaks:h?.breaks??0,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,pokeEgg:{price:pokeEggPriceOf(s),odds:petPokeEggOdds},holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
+ return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,breakItem:petBreakItem,breaks:h?.breaks??0,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},peach:{name:petPeachItem.name,price:peachPriceOf(s),held:h?.peaches??0,holdLimit:petPeachItem.holdLimit,gain:petPeachItem.gain},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,pokeEgg:{price:pokeEggPriceOf(s),odds:petPokeEggOdds},holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
   warmedToday:(h?.items??[]).some(x=>x.warmDays?.includes(day)),
   giftKinds:isClubOwner(s,a)?petKinds:[],canHide:!!p&&canHidePets(s,p.id)};
 }

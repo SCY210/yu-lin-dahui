@@ -44,6 +44,7 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
 .pet-buffs li.locked b{background:var(--border);color:var(--muted-foreground)}
 .pet-dot.potion-heal{height:28px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#e9ffe4,#6cc77a 55%,#2f8a4a)}
 .pet-dot.fruit{height:28px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff0e6,#ff9fb0 55%,#d9546e)}
+.pet-dot.peach{height:28px;border-radius:50% 50% 46% 46%/58% 58% 42% 42%;background:radial-gradient(circle at 38% 30%,#fffaf0,#ffc7a6 40%,#ff7f8f 72%,#c94d6b)}
 .pet-dot.potion-revive{height:28px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe6e0,#e4605a 55%,#a3242a)}
 .pet-dot.potion-wisdom{height:28px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6d8,#e2b84a 55%,#8a5a12)}
 /* 技能与秘术 (app/pet-skills.tsx) */
@@ -87,7 +88,7 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
 .pet-shop .pet-card>button,.pet-ring .pet-desk>button{grid-column:auto;justify-self:end;min-height:38px;padding:6px 12px;font-size:14px;white-space:nowrap}
 .pet-shop .pet-card small,.pet-ring .pet-card small{font-size:12px}
 .pet-shop .pet-dot,.pet-ring .pet-dot{width:24px;height:30px}
-.pet-shop .pet-dot:is(.pill,.fruit,.potion-heal,.potion-revive,.potion-wisdom){height:24px}
+.pet-shop .pet-dot:is(.pill,.fruit,.peach,.potion-heal,.potion-revive,.potion-wisdom){height:24px}
 .pet-fold{display:grid;gap:6px;min-width:0}
 .pet-fold-body{display:grid;gap:6px;min-width:0}
 /* Wide screens: the stage stays on the left while the tabs scroll on the right. */

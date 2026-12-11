@@ -53,6 +53,8 @@ export const petBreakItem={name:'破境丹',price:150} as const;
 export const petQuickenItem={name:'催灵火',price:200} as const;
 /** 灵果 bought with coins (lib/domain/pets.ts petFruitBuy): fed after the day's free ones, each with the same affinity and 气血. */
 export const petFruitItem={name:'灵果',price:10,holdLimit:50} as const;
+/** 蟠桃（2026-12-11 起按宗主要求）：高品阶灵果，只加亲密，一个顶 12 个灵果，按亲密算比灵果略划算。买来存着，在灵宠面板选几个一次喂。 */
+export const petPeachItem={name:'蟠桃',price:100,holdLimit:50,gain:60} as const;
 /** 亲密等级（2026-12-10 起按宗主要求越往上越难）：Lv.1 升 Lv.2 要 50 亲密，之后每一级比上一级多要 25。
  * 之前每级都是 50（petAffinityPerLevel）；已有灵宠的亲密由 lib/domain/pet-level-curve.ts 换算一次，等级不变。 */
 export const petLevelCurve={first:50,step:25} as const;
@@ -123,7 +125,7 @@ export type PetBattleLog={id:string;at:number;v:number;seed:number;attacker:PetB
  /** A rescue (营救): the caught pet the attacker came for. */rescue?:string;
  /** The 缚灵索 the winner threw after it, and how it went. */rope?:{/** taken: a 夺灵索 made the pet the winner's for good. */result:'caught'|'broke'|'ward'|'taken';chance:number;at:number;/** Which of the three 缚灵索 (lib/domain/pet-capture-rules.ts); none before there were three. */kind?:string}};
 export type PetQuickenGift={packId:string;title:string;from:string;quantity:number;at:number;message?:string};
-export type PetHolding={items:PetRecord[];/** 光顾: who looked round this 灵宠园 and when, once a visitor a day, newest last (lib/domain/pets.ts petVisit). */visits?:{by:string;at:number}[];nest?:string;carry?:PetCarry[];pills?:number;/** 回春丹 and 还魂丹 bought ahead and kept (lib/domain/pet-battle.ts petPotionBuy). */potions?:{heal?:number;revive?:number;/** 悟道丹 (lib/domain/pet-skills.ts). */wisdom?:number};/** 催灵火 received in 宗门赏赐 (lib/domain/gift-packs.ts), one entry per pack; kept here, not as shop orders, which must name a real 宝阁 product. */quickenGifts?:PetQuickenGift[];/** 宗主恢复这位球友的灵宠 (lib/domain/pet-battle.ts petRevivePlayer), newest last, for the gift popup. */ownerRevives?:{id:string;at:number;from:string;pets:number}[];/** Of those, how many were burnt. */quickensUsed?:number;/** 灵果 bought and not fed yet. */fruits?:number;claimedAt?:number;
+export type PetHolding={items:PetRecord[];/** 光顾: who looked round this 灵宠园 and when, once a visitor a day, newest last (lib/domain/pets.ts petVisit). */visits?:{by:string;at:number}[];nest?:string;carry?:PetCarry[];pills?:number;/** 回春丹 and 还魂丹 bought ahead and kept (lib/domain/pet-battle.ts petPotionBuy). */potions?:{heal?:number;revive?:number;/** 悟道丹 (lib/domain/pet-skills.ts). */wisdom?:number};/** 催灵火 received in 宗门赏赐 (lib/domain/gift-packs.ts), one entry per pack; kept here, not as shop orders, which must name a real 宝阁 product. */quickenGifts?:PetQuickenGift[];/** 宗主恢复这位球友的灵宠 (lib/domain/pet-battle.ts petRevivePlayer), newest last, for the gift popup. */ownerRevives?:{id:string;at:number;from:string;pets:number}[];/** Of those, how many were burnt. */quickensUsed?:number;/** 灵果 bought and not fed yet. */fruits?:number;/** 蟠桃 kept (lib/domain/pets.ts petPeachBuy). */peaches?:number;claimedAt?:number;
  /** 斗法: when this member set out, for the daily and weekly limits; the latest battles on either side; when they last
   * looked at them; when they took a 还魂丹. */sorties?:number[];battles?:PetBattleLog[];battleSeenAt?:number;revives?:number[];
  /** 累计（2026-12-11 起，宗主总览用，宗主重置出征次数也不清）：出征（含匹配约战）、被挑战（含营救）、守家输了几次，从 since 开始记。 */

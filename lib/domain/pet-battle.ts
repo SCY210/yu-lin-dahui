@@ -2,7 +2,7 @@ import {z} from 'zod';
 import {isGuest} from './guests';
 import {parseDomainCommand} from './command-contract';
 import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
-import {boostTargets,bestHomePet,countedGames,carriedOwnPet,isHiddenPet,companionGames,eggPriceOf,pokeEggPriceOf,fruitPriceOf,quickenPriceOf,gamesOf,holding,member,petDay,petOf,petStage} from './pets';
+import {boostTargets,bestHomePet,countedGames,carriedOwnPet,isHiddenPet,companionGames,eggPriceOf,pokeEggPriceOf,fruitPriceOf,peachPriceOf,quickenPriceOf,gamesOf,holding,member,petDay,petOf,petStage} from './pets';
 import {activeCapture,captureRules} from './pet-capture-rules';
 import {captureView,petCaptureFree,petCaptureSchemas,petCaptureSwitch,petRansom,petRelease,petRope,petWard,rescueOf,revengeOn,ropeOffer} from './pet-capture';
 import {madridWeek} from './pet-buffs';
@@ -29,7 +29,7 @@ export const petPotionInput=z.object({petId:id,kind:potionKind,expectedPrice:pri
 export const petPotionBuyInput=z.object({kind:potionKind,expectedPrice:price,requestId}).strict();
 const ownerPrice=z.number().int().min(1).max(100000);
 /** 灵果 is optional so an older page that only sends the two potions still works. */
-export const petPotionPriceInput=z.object({heal:ownerPrice,revive:ownerPrice,fruit:ownerPrice.optional(),egg:ownerPrice.optional(),pokeEgg:ownerPrice.optional(),quicken:ownerPrice.optional(),wisdom:ownerPrice.optional()}).strict();
+export const petPotionPriceInput=z.object({heal:ownerPrice,revive:ownerPrice,fruit:ownerPrice.optional(),egg:ownerPrice.optional(),pokeEgg:ownerPrice.optional(),quicken:ownerPrice.optional(),wisdom:ownerPrice.optional(),peach:ownerPrice.optional()}).strict();
 const limit=(most:number)=>z.number().int().min(1).max(most);
 export const petBattleLimitsInput=z.object({perDay:limit(battleLimitRange.perDay),perWeek:limit(battleLimitRange.perWeek),challengedPerDay:limit(battleLimitRange.challengedPerDay)}).strict().refine(v=>v.perWeek>=v.perDay,'每周次数不能少于每天次数');
 /** The 斗法 limits the owner set, or the defaults. */
@@ -231,9 +231,9 @@ export function petPotion(s:State,a:Account,input:unknown,now:number){
 export function petPotionPrice(s:State,a:Account,input:unknown,now:number){
  if(!isClubOwner(s,a))fail('403: 只有宗主可以改丹药价格');
  const c=petPotionPriceInput.parse(input),before=potionsOf(s),fruitBefore=fruitPriceOf(s),fruit=c.fruit??fruitBefore,eggBefore=eggPriceOf(s),egg=c.egg??eggBefore,quickenBefore=quickenPriceOf(s),quicken=c.quicken??quickenBefore,pokeBefore=pokeEggPriceOf(s),pokeEgg=c.pokeEgg??pokeBefore;
- const wisdomBefore=wisdomPriceOf(s),wisdom=c.wisdom??wisdomBefore;
- s.settings.petPotionPrices={heal:c.heal,revive:c.revive,fruit,spiritEgg:egg,pokeEgg,quicken,wisdom};
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petPotionPrice',reason:`灵宠道具价格：回春丹 ${c.heal}、还魂丹 ${c.revive}、灵果 ${fruit}、灵蛋 ${egg}、宝可梦灵蛋 ${pokeEgg}、催灵火 ${quicken}、悟道丹 ${wisdom} 羽币`,changes:{wisdom:[wisdomBefore,wisdom],heal:[before.heal.price,c.heal],revive:[before.revive.price,c.revive],fruit:[fruitBefore,fruit],egg:[eggBefore,egg],pokeEgg:[pokeBefore,pokeEgg],quicken:[quickenBefore,quicken]}});
+ const wisdomBefore=wisdomPriceOf(s),wisdom=c.wisdom??wisdomBefore,peachBefore=peachPriceOf(s),peach=c.peach??peachBefore;
+ s.settings.petPotionPrices={heal:c.heal,revive:c.revive,fruit,spiritEgg:egg,pokeEgg,quicken,wisdom,peach};
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petPotionPrice',reason:`灵宠道具价格：回春丹 ${c.heal}、还魂丹 ${c.revive}、灵果 ${fruit}、灵蛋 ${egg}、宝可梦灵蛋 ${pokeEgg}、催灵火 ${quicken}、悟道丹 ${wisdom}、蟠桃 ${peach} 羽币`,changes:{wisdom:[wisdomBefore,wisdom],peach:[peachBefore,peach],heal:[before.heal.price,c.heal],revive:[before.revive.price,c.revive],fruit:[fruitBefore,fruit],egg:[eggBefore,egg],pokeEgg:[pokeBefore,pokeEgg],quicken:[quickenBefore,quicken]}});
 }
 /** 宗主改出征上限: each member's sorties a day and a week, and how often one pet may be challenged a day. From now on. */
 export function petBattleLimits(s:State,a:Account,input:unknown,now:number){

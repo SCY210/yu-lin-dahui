@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
-import {affinityFor,fedAffinity,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
+import {affinityFor,fedAffinity,petCareRules,petMaxLevel,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
 import {petBondBonus,petCompanionCoins,petTalents,talentStrength} from '../lib/domain/pet-buffs';
 import {PetMark,eggColor} from './pet-mark';
 import {deskPetEvent,deskPetOf,deskPetPick,deskPetShown,setDeskPetPick,setDeskPetShown} from './desk-pet';
@@ -109,6 +109,7 @@ function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props
  return <div className="pet-panel">
   <PetVitals pet={pet} battle={pets.battle} balance={balance} open={open} busy={busy}/>
   <PetStats pet={pet}/>
+  <FeedButtons pet={pet} pets={pets} open={open} busy={busy}/>
   {stage==='baby'&&<div className="pet-next"><p><b>下一步：长成成年</b><small>两项都满足就自动长大</small></p><ul className="pet-checks">
    <Check ok={pet.games>=petGrowth.adult.games}>携带它打满 {petGrowth.adult.games} 局（{Math.min(pet.games,petGrowth.adult.games)}/{petGrowth.adult.games}）</Check>
    <Check ok={pet.level>=petGrowth.adult.level}>亲密到 Lv.{petGrowth.adult.level}（现在 Lv.{pet.level}）</Check></ul>
@@ -195,6 +196,7 @@ export function PetHome({data,open,run,busy=false}:Props){
     {shown==='shop'&&<section className="pet-shop" aria-label="商店"><p className="pet-note">囊中 {count(data.treasureShop.balance)} 羽币 · 买下前都会先确认</p>
      <PetEggCard data={data} open={open} busy={busy}/>
      <FruitCard data={data} open={open} busy={busy}/>
+     <PeachCard data={data} open={open} busy={busy}/>
      <PotionCards data={data} open={open} busy={busy}/>
      <WisdomCard data={data} open={open} busy={busy}/>
      <PillCard data={data} open={open} busy={busy}/></section>}
@@ -302,6 +304,36 @@ export function FruitCard({data,open,busy}:{data:ClubData;open:CardContext['open
   `${f.name} ${count(f.price)} 羽币一个，买来存着。每天先喂 ${f.free} 个免费的，喂完以后在灵宠园里接着点灵果喂它，用的就是买来的：每个一样加亲密度、回 ${Math.round(battleRecovery.fruit*100)}% 气血。最多存 ${f.holdLimit} 个。囊中现有 ${count(balance)} 羽币。`);
  return <div className="pet-card"><span className="pet-dot fruit" aria-hidden="true"/><div><b>{f.name}</b><small>每天免费 {f.free} 个，喂完接着喂买来的 · {count(f.price)} 羽币一个 · 存着 {f.held} 个</small></div>
   <button type="button" className="secondary" disabled={busy||room<1||poor} onClick={buy}>{room<1?`最多存 ${f.holdLimit} 个`:poor?'羽币不够':'买灵果'}</button></div>;
+}
+
+/** 蟠桃 bought with coins (lib/domain/pets.ts petPeachBuy): a richer 灵果, fed from the pet panel a few at a time. */
+export function PeachCard({data,open,busy}:{data:ClubData;open:CardContext['open'];busy:boolean}){
+ const f=data.treasureShop.pets.peach,balance=data.treasureShop.balance;if(!f)return null;
+ const room=Math.max(0,f.holdLimit-f.held),most=Math.min(room,Math.floor(balance/f.price)),poor=most<1&&room>0;
+ const buy=()=>open(`购买${f.name}`,'petPeachBuy',{quantity:Math.min(1,most),expectedPrice:f.price},[{key:'quantity',label:`买几个（最多 ${most} 个）`,type:'number',min:1,max:most,step:1}],
+  v=>({quantity:Number(v.quantity),expectedPrice:v.expectedPrice}),
+  `${f.name} ${count(f.price)} 羽币一个，买来存着。每个加 ${f.gain} 亲密（灵果加 ${petCareRules.fruit.gain}），不占每天照顾的次数，不回气血。在灵宠面板点「喂${f.name}」，选几个一次喂。最多存 ${f.holdLimit} 个。囊中现有 ${count(balance)} 羽币。`);
+ return <div className="pet-card"><span className="pet-dot peach" aria-hidden="true"/><div><b>{f.name}</b><small>高品阶灵果 · 每个亲密 +{f.gain} · {count(f.price)} 羽币一个 · 存着 {f.held} 个</small></div>
+  <button type="button" className="secondary" disabled={busy||room<1||poor} onClick={buy}>{room<1?`最多存 ${f.holdLimit} 个`:poor?'羽币不够':`买${f.name}`}</button></div>;
+}
+
+/** 一次喂几个（2026-12-11，宗主要求）：灵果 through petCare (today's free ones first, then the bought ones) and 蟠桃
+ * through petPeachFeed; the form asks how many, so nobody has to tap them in one by one. */
+function FeedButtons({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open'];busy:boolean}){
+ const f=pets.fruit,peach=pets.peach;if(pet.away||pet.stage==='egg')return null;
+ const freeLeft=f?Math.max(0,f.free-((pet.care as Record<string,number>|undefined)?.fruit??0)):0,fruitMost=f?Math.min(100,freeLeft+f.held):0;
+ const full=pet.level>=petMaxLevel,peachMost=peach&&!full?peach.held:0;
+ const feedFruit=()=>open(`喂${f!.name}`,'petCare',{petId:pet.id,quantity:freeLeft>0?freeLeft:1},[{key:'quantity',label:`喂几个（最多 ${fruitMost} 个）`,type:'number',min:1,max:fruitMost,step:1}],
+  v=>({petId:v.petId,fruit:Number(v.quantity)}),
+  `给「${title(pet)}」喂${f!.name}：先喂今天免费的（还剩 ${freeLeft} 个），再喂存着的（${f!.held} 个）。每个加 ${petCareRules.fruit.gain} 亲密、回 ${Math.round(battleRecovery.fruit*100)}% 气血。`);
+ const feedPeach=()=>open(`喂${peach!.name}`,'petPeachFeed',{petId:pet.id,quantity:1},[{key:'quantity',label:`喂几个（存着 ${peachMost} 个）`,type:'number',min:1,max:peachMost,step:1}],
+  v=>({petId:v.petId,quantity:Number(v.quantity)}),
+  `给「${title(pet)}」喂${peach!.name}，每个加 ${peach!.gain} 亲密。现在 Lv.${pet.level}。`);
+ if(fruitMost<1&&peachMost<1)return null;
+ return <div className="pet-actions pet-feed">
+  {fruitMost>0&&<button type="button" className="secondary" disabled={busy} onClick={feedFruit}>喂{f!.name} · 选几个（可喂 {fruitMost} 个）</button>}
+  {peachMost>0&&<button type="button" className="secondary" disabled={busy} onClick={feedPeach}>喂{peach!.name} · 选几个（存着 {peachMost} 个）</button>}
+ </div>;
 }
 
 /** 桌宠 on or off, and with several pets which one, kept on this device (app/desk-pet.tsx). */
