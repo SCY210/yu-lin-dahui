@@ -39,6 +39,15 @@ try{
   assert.equal(buttons().filter(b=>text(b)==='光顾').length,6);assert.ok(!page().includes('球友0'),'the knocked-out one goes to the end');
   await act(()=>button('看全部 9 位球友').props.onClick());assert.equal(buttons().filter(b=>text(b)==='光顾').length,9);
   assert.ok(!page().includes('首领战'),'no raid, no switch');}
+ // 约战 apart from 自动斗法 (宗主 2026-12-11): an invite opens on 约战; 自动斗法 still has the opponents
+ {globalThis.document={visibilityState:'hidden',addEventListener(){},removeEventListener(){}}; // the lobby count waits for a visible page
+  const invite={sizes:[1,2,3],roster:3,logs:[],current:{id:'d1',status:'pending',mine:false,fromName:'阿B',toName:'我',size:1}};
+  await mount(React.createElement(PetBattleSection,{data:data(battle({duel:invite})),open,run,busy:false}));
+  const part=t=>renderer.root.findAll(n=>n.type==='button'&&n.props['aria-pressed']!==undefined&&text(n).startsWith(t))[0];
+  assert.equal(part('约战').props['aria-pressed'],true);assert.ok(page().includes('阿B邀你约战'));assert.ok(!page().includes('挑战'),'no opponents on 约战');
+  await act(()=>part('自动斗法').props.onClick());assert.ok(button('挑战'));
+  assert.ok(renderer.root.findAll(n=>n.type==='div'&&n.props.hidden===true).length,'约战 stays mounted, hidden');
+  await act(()=>renderer.unmount());renderer=null;delete globalThis.document;}
  // Data saved before 斗法 existed renders nothing rather than failing.
  await mount(React.createElement(PetBattleSection,{data:data(undefined),open,run,busy:false}));
  assert.equal(renderer.toJSON(),null);
@@ -81,8 +90,14 @@ try{
  await act(()=>button('回放').props.onClick());
  assert.equal(renderer.root.findAllByType('iframe')[0].props.src,'/lingchong/arena.html?a=qilin&as=adult&b=fire&bs=adult');
  assert.ok(page().includes('准备开打'));
+ // 回放搞好一点 (宗主 2026-12-11): 2 倍速 while it plays; at the end every step is listed, and 再看一遍 starts it over
+ await act(()=>button('1 倍速').props.onClick());assert.ok(button('2 倍速'));
  await act(()=>button('跳过').props.onClick());
  assert.ok(page().includes(r.winner===1?'赢了！':'输了。'),'the replay ends as the battle did');
+ assert.equal(renderer.root.findAll(n=>n.type==='ol'&&n.props.className==='pb-replay-log')[0].findAllByType('li').length,r.steps.length,'every step in the list');
+ assert.ok(page().includes(`打完 · 共 ${r.rounds} 回合`));
+ await act(()=>button('再看一遍').props.onClick());assert.ok(page().includes('准备开打'));assert.equal(button('关闭'),undefined);
+ await act(()=>button('跳过').props.onClick());
  assert.ok(page().includes(`${r.hp[1]}/${lost.defender.max}`),'and shows what was left');
  await act(()=>button('关闭').props.onClick());
  assert.equal(renderer.root.findAllByType('iframe').length,0);

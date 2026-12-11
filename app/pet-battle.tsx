@@ -161,8 +161,10 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
  const capture=battle.capture,fighters=fightersOf(data,battle),[visit,setVisit]=useState<string|null>(null);
  const [pick,setPick]=useState(''),[replayId,setReplayId]=useState<string|null>(null),[closed,setClosed]=useState<string[]>([]),[allLogs,setAllLogs]=useState(false);
  // 整齐一点 (宗主 2026-12-11): 首领战 and 日常斗法 one at a time, 首领战 first while it is on; the opponents six at a time
- const [part,setPart]=useState<'raid'|'daily'|null>(null),[allOpponents,setAllOpponents]=useState(false);
- const raidShown=!!battle.raid&&(!!battle.raid.raid||!!battle.raid.canStart),showing=raidShown?part??(battle.raid?.raid?.on?'raid':'daily'):'daily';
+ // 约战 and 自动斗法 apart too (宗主 2026-12-11): an invite or a 约战 under way opens on 约战 and marks its tab
+ const [part,setPart]=useState<'raid'|'auto'|'duel'|null>(null),[allOpponents,setAllOpponents]=useState(false);
+ const raidShown=!!battle.raid&&(!!battle.raid.raid||!!battle.raid.canStart),duelShown=!!battle.duel,duelNews=!!battle.duel?.current;
+ const showing=part==='raid'&&!raidShown||part==='duel'&&!duelShown?'auto':part??(duelNews?'duel':raidShown&&battle.raid?.raid?.on?'raid':'auto');
  const mine=fighters.find(p=>p.id===pick)??fighters.find(p=>p.id===viewId)??fighters.find(p=>p.carried)??fighters[0];
  // a battle this member just started plays by itself once its record arrives, even if someone challenges them meanwhile
  // and that battle lands on top of the list (it used to take the newest record and so cut the replay short, 2026-12-11)
@@ -204,12 +206,15 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
  const replayBox=replay&&<BattleReplay key={replay.id} log={replay} onClose={closeReplay} onRope={replay.ropeOffer&&!replay.ropeOffer.block&&balance>=cheapest?()=>{closeReplay();rope(replay)}:undefined}/>;
  if(!active)return replayBox||ropeBox?<>{replayBox}{ropeBox}</>:null;
  return <section className="pb-section" aria-label="斗法">
-  {raidShown&&<div className="pet-mode pb-parts" role="group" aria-label="斗法内容">
-   <button type="button" aria-pressed={showing==='raid'} onClick={()=>setPart('raid')}>首领战{battle.raid?.raid?.on?<em className="pb-live" aria-label="进行中"/>:null}</button>
-   <button type="button" aria-pressed={showing==='daily'} onClick={()=>setPart('daily')}>日常斗法{battle.unseen>0&&<em className="pet-tab-news" aria-label={`${battle.unseen} 条新战报`}>{battle.unseen}</em>}</button>
+  {(raidShown||duelShown)&&<div className="pet-mode pb-parts" role="group" aria-label="斗法内容">
+   {raidShown&&<button type="button" aria-pressed={showing==='raid'} onClick={()=>setPart('raid')}>首领战{battle.raid?.raid?.on?<em className="pb-live" aria-label="进行中"/>:null}</button>}
+   <button type="button" aria-pressed={showing==='auto'} onClick={()=>setPart('auto')}>自动斗法{battle.unseen>0&&<em className="pet-tab-news" aria-label={`${battle.unseen} 条新战报`}>{battle.unseen}</em>}</button>
+   {duelShown&&<button type="button" aria-pressed={showing==='duel'} onClick={()=>setPart('duel')}>约战{duelNews&&<em className="pb-live" aria-label="有约战"/>}</button>}
   </div>}
   {showing==='raid'&&<RaidBlock data={data} battle={battle} open={open} run={run} busy={busy}/>}
-  {showing==='daily'&&<>
+  {/* kept mounted while another part is shown, so a search for an opponent goes on */}
+  {duelShown&&<div hidden={showing!=='duel'}><DuelBlock battle={battle} run={run} busy={busy}/></div>}
+  {showing==='auto'&&<>
   <div className="pb-head"><b>还能出征 {sorties.left}/{sorties.cap} 次{sorties.next?` · 约 ${waitText(Math.max(0,sorties.next-clock))}后回来 1 次`:''}</b>{news}</div>
   {fighters.length>1&&<label className="pet-desk-pick">出征的灵宠<select value={mine?.id??''} onChange={e=>setPick(e.target.value)}>{fighters.map(p=><option key={p.id} value={p.id}>{p.name||label(p.kind)} · {petStageNames[p.stage]} · 气血 {battle.pets[p.id].hp}/{battle.pets[p.id].max}</option>)}</select></label>}
   {why&&<p className="pet-note pb-why">{why}，现在不能出征。</p>}
@@ -219,7 +224,6 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
     <div className="pet-actions"><button type="button" className="ghost" onClick={()=>setVisit(o.playerId)}>光顾</button><button type="button" className="secondary" disabled={busy||!!why||!!off} onClick={()=>challenge(o)}>{off||'挑战'}</button></div></li>})}</ul>
    {opponents.length>shownOpponents&&<button type="button" className="ghost pb-more" aria-expanded={allOpponents} onClick={()=>setAllOpponents(x=>!x)}>{allOpponents?'收起':`看全部 ${opponents.length} 位球友`}</button>}</>
    :<p className="pet-note">还没有别的球友携带破壳的灵宠。</p>}
-  <DuelBlock battle={battle} run={run} busy={busy}/>
   {capture&&<CaptureBlock capture={capture} mine={mine} v={v} blocked={unfit} open={open} busy={busy} balance={balance}/>}
   {battle.battles.length>0&&<><h3>斗法记录 <small>最近 {battle.battles.length} 场</small></h3><ul className="pb-logs">{logs.map(b=><li key={b.id}><BattleLine b={b}/><div className="pet-actions">
    {b.ropeOffer&&<button type="button" className="primary" disabled={busy||!!b.ropeOffer.block||balance<cheapest} title={b.ropeOffer.block??undefined} onClick={()=>rope(b)}>{b.ropeOffer.block??'甩缚灵索'}</button>}
@@ -311,6 +315,9 @@ function BattleReplay({log,onClose,onRope}:{log:Log;onClose:()=>void;onRope?:()=
  // fought under rules newer than this page knows: the site was updated after the page loaded, so a refresh shows it
  const newer=log.v>battleRulesVersion;
  const frame=useRef<HTMLIFrameElement>(null),[ready,setReady]=useState(false),[flat,setFlat]=useState(false),[at,setAt]=useState(-1);
+ // 回放搞好一点 (宗主 2026-12-11): 2 倍速, 再看一遍 (a fresh arena), and every step so far kept in a list
+ const [fast,setFast]=useState(false),[take,setTake]=useState(0);
+ const again=()=>{setTake(x=>x+1);setReady(flat);setAt(-1)};
  const steps=useMemo(()=>result?.steps??[],[result]),done=!result||at>=steps.length;
  const names=[log.side===0?'你的'+(log.attacker.name||label(log.attacker.kind)):log.attackerName+'的'+label(log.attacker.kind),log.side===1?'你的'+(log.defender.name||label(log.defender.kind)):log.defenderName+'的'+label(log.defender.kind)];
  const post=useCallback((m:Record<string,unknown>)=>frame.current?.contentWindow?.postMessage(m,location.origin),[]);
@@ -325,8 +332,8 @@ function BattleReplay({log,onClose,onRope}:{log:Log;onClose:()=>void;onRope?:()=
   if(at>=steps.length){post({type:'arena:end',winner:result.winner});return}
   const s=steps[at];
   post({type:'arena:step',by:s.by,move:s.move,hit:!!s.hits?.length&&!s.burn,miss:!!s.hits?.length&&s.hits.every(h=>h.miss||h.immune),heal:!!s.heal||!!s.clearHeal,burn:!!s.burn,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:1-s.by,clear:s.clear});
-  const t=setTimeout(()=>setAt(at+1),s.down||s.rise?1700:1250);return()=>clearTimeout(t);
- },[at,result,steps,post]);
+  const t=setTimeout(()=>setAt(at+1),(s.down||s.rise?1700:1250)/(fast?2:1));return()=>clearTimeout(t);
+ },[at,result,steps,post,fast]);
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose()};addEventListener('keydown',key);return()=>removeEventListener('keydown',key)},[onClose]);
  const shown=at<0?null:steps[Math.min(at,steps.length-1)];
  // at the end, the winner's 气血 as it was kept: 赢了回血 (winnerHp) puts some of what it lost back
@@ -340,14 +347,29 @@ function BattleReplay({log,onClose,onRope}:{log:Log;onClose:()=>void;onRope?:()=
  return <div className="pb-replay" role="dialog" aria-modal="true" aria-label="斗法回放">
   <div className="pb-replay-box">
    <div className="pb-replay-bars">{[log.attacker,log.defender].map((f,i)=><div key={i} className={i===1?'right':''}><b>{names[i]}</b><small>{petStageNames[f.stage]} Lv.{f.level} · {hp[i]}/{f.max}</small><HpBar hp={hp[i]} max={f.max}/></div>)}</div>
-   <div className="pb-arena">{!flat&&<iframe ref={frame} src={src} title="斗法回放"/>}{flat&&<p className="pet-note">这台设备不支持 3D 显示，下面照样逐回合显示战况。</p>}</div>
+   <div className="pb-arena">{!flat&&<iframe key={take} ref={frame} src={src} title="斗法回放"/>}
+    {shown&&!done&&<StepFloats key={at} step={shown}/>}{flat&&<p className="pet-note">这台设备不支持 3D 显示，下面照样逐回合显示战况。</p>}</div>
    <p className="pb-caption" aria-live="polite">{!result?(newer?'这场斗法用的是刚更新的规则，这个页面还是更新前的版本。刷新一下就能看回放。':'这场斗法是很早以前的规则打的，只能看结果。'):done?(won?`赢了！${log.knockout?'把对方打到重伤。':'打满回合，剩余气血比对方多。'}${back}`:`输了。${log.knockout?'被打到重伤，下一场活动它要歇着。':'打满回合，剩余气血比对方少。'}`):shown?caption(shown,names,log.v):'准备开打…'}</p>
+   {result&&steps.length>0&&<div className="pb-replay-progress"><small>{done?`打完 · 共 ${result.rounds} 回合`:shown?`第 ${shown.round} 回合`:'准备'}</small><span><i style={{width:`${Math.round(Math.max(0,Math.min(at,steps.length))/steps.length*100)}%`}}/></span></div>}
+   {result&&at>0&&<ol className="pb-replay-log" aria-label="每一步">{steps.slice(0,Math.min(at,steps.length)).map((s,i)=><li key={i} className={s.by===log.side?'mine':''}>{caption(s,names,log.v)}</li>).reverse()}</ol>}
    <div className="pet-actions">{!done&&<button type="button" className="ghost" onClick={()=>setAt(steps.length)}>跳过</button>}
+    {!done&&result&&<button type="button" className="ghost" aria-pressed={fast} onClick={()=>setFast(x=>!x)}>{fast?'2 倍速':'1 倍速'}</button>}
+    {done&&result&&steps.length>0&&<button type="button" className="ghost" onClick={again}>再看一遍</button>}
     {newer&&<button type="button" className="primary" onClick={()=>location.reload()}>刷新</button>}
     {done&&onRope&&<button type="button" className="primary" onClick={onRope}>甩缚灵索</button>}
     <button type="button" className={done&&onRope?'ghost':'primary'} onClick={onClose}>{done?'关闭':'离开'}</button></div>
   </div>
  </div>;
+}
+/** Over the arena for one step: the 气血 each side lost or got back, a miss, 会心 a little bigger. Side 0 stands on the left. */
+function StepFloats({step:s}:{step:BattleStep}){
+ const marks:{side:0|1;text:string;tone:string}[]=[],foe=(1-s.by) as 0|1;
+ if(s.burn)marks.push({side:foe,text:`-${s.burn}`,tone:'burn'});
+ for(const h of s.hits??[])marks.push(h.miss?{side:foe,text:'躲开',tone:'miss'}:h.immune?{side:foe,text:'透明',tone:'miss'}:{side:foe,text:`-${h.damage}`,tone:h.crit?'crit':'hit'});
+ if(s.heal)marks.push({side:s.by,text:`+${s.heal}`,tone:'heal'});
+ if(s.clearHeal)marks.push({side:s.by,text:`+${s.clearHeal}`,tone:'heal'});
+ if(!marks.length)return null;
+ return <div className="pb-floats" aria-hidden="true">{marks.map((m,i)=><b key={i} className={`${m.side?'right':'left'} ${m.tone}`} style={{animationDelay:`${i*0.18}s`}}>{m.text}</b>)}</div>;
 }
 function caption(s:BattleStep,names:string[],v:number){
  const who=names[s.by],foe=names[1-s.by];
