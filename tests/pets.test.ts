@@ -452,7 +452,7 @@ test('亲密 levels get harder, and more so for rarer pets; pets from before kee
  assert.equal(s.audits.filter(x=>x.action==='migratePetLevelCurve').length,1);
 });
 
-test('喂同种灵宠: a duplicate fed to a hatched pet of the same kind gives 300 亲密, at least one level; gift, away, carried and nest pets cannot be fed',async()=>{
+test('喂同种灵宠: a duplicate fed to a hatched pet of the same kind gives exactly 300 亲密; gift, away, carried and nest pets cannot be fed',async()=>{
  const s=fixture(),owner=acct(s,'A'),b=acct(s,'B'),p=s.players[1];
  const mk=(extra:Partial<PetRecord>={})=>{const x={id:crypto.randomUUID(),kind:'fire' as const,at:t0,source:'shop' as const,affinity:0,hatchedAt:t0,...extra};holding(p).items.push(x);return x};
  const main=mk({affinity:50}),dup=mk({affinity:400}),egg=mk({hatchedAt:undefined}),carried=mk(),nest=mk({hatchedAt:undefined}),other=mk({kind:'qing'});
@@ -471,7 +471,7 @@ test('喂同种灵宠: a duplicate fed to a hatched pet of the same kind gives 3
  await apply(s,b,'petFeed',{petId:main.id,foodId:egg.id,requestId:crypto.randomUUID()},t0);
  assert.equal(petLevel(main.affinity,'fire'),7,'an egg counts too: 650 is Lv.7 of a common pet');
  main.affinity=affinityFor(17,'fire');const last=mk();petFeed(s,b,{petId:main.id,foodId:last.id,requestId:crypto.randomUUID()},t0);
- assert.equal(petLevel(main.affinity,'fire'),18,'later on: still one level');assert.equal(main.affinity,affinityFor(18,'fire'));
+ assert.equal(petLevel(main.affinity,'fire'),17,'高等级喂一只不再保底升级');assert.equal(main.affinity,affinityFor(17,'fire')+300);
  assert.throws(()=>petFeed(s,acct(s,'C'),{petId:main.id,foodId:carried.id,requestId:crypto.randomUUID()},t0));
 });
 
@@ -515,10 +515,10 @@ test('evolving fills 气血 to the new maximum and ends 重伤: growing up, 化�
  }
 });
 
-test('亲密到 Lv.100 封顶，Lv.99 可喂到满级，满级不会再消耗重复灵宠',()=>{
+test('亲密到 Lv.100 封顶，Lv.99 亲密足够后可喂到满级，满级不会再消耗重复灵宠',()=>{
  const s=fixture(),b=acct(s,'B'),p=s.players.find(x=>x.id==='B')!;
  const mk=(affinity:number)=>{const x={id:crypto.randomUUID(),kind:'duck' as const,at:t0,source:'shop' as const,affinity,hatchedAt:t0};holding(p).items.push(x);return x};
- const full=mk(affinityFor(130,'duck')),dup=mk(0),young=mk(affinityFor(99,'duck'));
+ const full=mk(affinityFor(130,'duck')),dup=mk(0),young=mk(affinityFor(100,'duck')-100);
  assert.deepEqual([petLevel(full.affinity,'duck'),petLevel(affinityFor(100,'duck'),'duck'),petLevel(affinityFor(100,'duck')-1,'duck')],[100,100,99]);
  assert.equal(levelProgress(full.affinity,'duck'),1);assert.equal(fedAffinity(full.affinity,'duck'),full.affinity);
  const v=view(s,'B',t0).items.find(x=>x.id===full.id)!;
@@ -545,4 +545,20 @@ test('所有种类百级曲线逐级更难，20级后继续升级并保留已有
  }
  assert.ok(affinityFor(100,'arceus')>affinityFor(100,'qilin'));
  assert.ok(affinityFor(100,'qilin')>affinityFor(100,'fire'));
+});
+
+
+test('喂同种灵宠固定加 300 亲密，高等级累计多次才能升级，重试不重复加亲密',()=>{
+ for(const {id:kind} of petCatalog)for(const lv of [1,20,50,99]){
+  const from=affinityFor(lv,kind);assert.equal(fedAffinity(from,kind)-from,300);
+  if(lv>=50)assert.equal(petLevel(fedAffinity(from,kind),kind),lv);
+ }
+ const s=fixture(),p=s.players[1],b=acct(s,'B'),from=affinityFor(99,'fire');
+ const main={id:'high',kind:'fire' as const,at:t0,hatchedAt:t0,source:'shop' as const,affinity:from};holding(p).items.push(main);
+ for(let i=0;i<7;i++){
+  const food={...main,id:'food'+i,affinity:0};p.pets!.items.push(food);const key=crypto.randomUUID();
+  petFeed(s,b,{petId:main.id,foodId:food.id,requestId:key},t0);petFeed(s,b,{petId:main.id,foodId:food.id,requestId:key},t0);
+  assert.equal(main.affinity,from+(i+1)*300);
+  assert.equal(petLevel(main.affinity,'fire'),i<6?99:100);
+ }
 });

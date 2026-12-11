@@ -424,7 +424,7 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
   giftKinds:isClubOwner(s,a)?petKinds:[],canHide:!!p&&canHidePets(s,p.id)};
 }
 /** 喂同种灵宠（2026-12-10 起按宗主要求）：把一只重复的灵宠或灵蛋喂给同一种的另一只已破壳灵宠，它加 petFeedAffinity 亲密，
- * 至少升一级（刚开始能升 2–3 级，后面每次一级；进度比例不变），喂掉的那只没了，腾出储物戒一格。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。 */
+ * 沿用逐级递增的升级曲线，不保底升一级，喂掉的那只没了，腾出储物戒一格。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。 */
 /** 卖蛋：没破壳的灵蛋卖回宗门，得买价一半的羽币（eggSellPriceOf），储物戒空出一格；孵化巢里的也能卖（孵化进度一起没了）。
  * 宗主赠予的不能卖。同一请求编号重发只算一次。 */
 export function petEggSell(s:State,a:Account,input:unknown,now:number){

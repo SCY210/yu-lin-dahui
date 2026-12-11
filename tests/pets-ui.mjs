@@ -111,7 +111,7 @@ try{
  assert.ok(!buttons().some(b=>text(b).includes('喂一只同种的')),'no duplicates, no button');
  await mount(data({items:[pet({stage:'baby',stats,foods:['e2'],affinity:60,level:2,nextAffinity:125}),pet({id:'e2',stage:'egg'})]},0));
  assert.ok(page().includes('亲密 Lv.2 · 60/125 点'));
- await act(()=>buttons().find(b=>text(b).includes('喂一只同种的 · 升到 Lv.5（有 1 只）')).props.onClick());
+ await act(()=>buttons().find(b=>text(b).includes('喂一只同种的 · +300 亲密（有 1 只）')).props.onClick());
  assert.equal(forms.at(-1).action,'petFeed');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1',foodId:'e2'});
  assert.ok(forms.at(-1).description.includes('从 Lv.2 升到 Lv.5'),'60 + 300 = 360: Lv.5 starts at 350');
  // 卖蛋: an egg not from the owner
@@ -202,6 +202,11 @@ try{
  assert.ok(button('宗主：赏赐全员回满')&&button('宗主：灵宠道具价格')&&button('宗主：出征上限'));
  await mount(data({items:[fighter],battle:battle()}));
  assert.ok(!button('宗主工具'),'members do not see them');
+ // 高等级不能保证一次升级，确认前明确显示剩余亲密。
+ await mount(data({items:[pet({stage:'adult',affinity:80280,level:89,stats,foods:['e2']}),pet({id:'e2',stage:'egg'})]}));
+ await act(()=>button('喂一只同种的').props.onClick());
+ assert.ok(forms.at(-1).description.includes('固定加 300 亲密'));assert.ok(forms.at(-1).description.includes('仍为 Lv.89'));
+ assert.ok(forms.at(-1).description.includes('距离下一级还需'));assert.ok(!forms.at(-1).description.includes('至少升一级'));
  // 百级属性文案、满级进度与同种喂养。
  await mount(data({items:[pet({stage:'adult',level:100,affinity:120000,stats:{atk:300,def:400,hp:500},foods:[]})]}));
  assert.ok(page().includes('到 Lv.100'));assert.ok(page().includes('满级'));assert.ok(!button('喂一只同种的'));

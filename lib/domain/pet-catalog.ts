@@ -75,14 +75,9 @@ export function petLevel(affinity:number,kind:string){
 export const petLevelOf=(pet:{affinity:number;kind:string})=>petLevel(pet.affinity,pet.kind);
 /** 这一级里走了多少（0–1），给亲密进度条用。 */
 export const levelProgress=(affinity:number,kind:string)=>{const lv=petLevel(affinity,kind),from=affinityFor(lv,kind);return lv>=petMaxLevel?1:(affinity-from)/(affinityFor(lv+1,kind)-from)};
-/** 喂同种灵宠一次加的亲密（至少升一级）：刚开始能升 2–3 级，等级越高越少，最后每次一级。 */
+/** 喂同种灵宠固定增加 300 亲密，与照顾一样沿用递增曲线，不再保底升一级。 */
 export const petFeedAffinity=300;
-/** 喂同种灵宠后的亲密：加 petFeedAffinity，至少升一级（进度比例保留）。服务器和页面用同一个算法。 */
-export function fedAffinity(affinity:number,kind:string){
- const lv=petLevel(affinity,kind);if(lv>=petMaxLevel)return affinity;
- const part=levelProgress(affinity,kind),next=affinityFor(lv+1,kind);
- return Math.max(affinity+petFeedAffinity,next+Math.floor(part*(affinityFor(lv+2,kind)-next)));
-}
+export const fedAffinity=(affinity:number,kind:string)=>petLevel(affinity,kind)>=petMaxLevel?affinity:affinity+petFeedAffinity;
 /** Daily affinity from care, per Madrid day: taps (head or belly), stroking, fruit and catching the shuttle. */
 export const petCareRules={tap:{gain:1,max:10},stroke:{gain:1,max:20},fruit:{gain:5,max:3},catch:{gain:3,max:8}} as const;
 export type PetCareKind=keyof typeof petCareRules;

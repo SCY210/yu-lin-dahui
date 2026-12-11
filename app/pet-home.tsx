@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
-import {fedAffinity,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
+import {affinityFor,fedAffinity,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
 import {petBondBonus,petCompanionCoins,petTalents,talentStrength} from '../lib/domain/pet-buffs';
 import {PetMark,eggColor} from './pet-mark';
 import {deskPetEvent,deskPetOf,deskPetPick,deskPetShown,setDeskPetPick,setDeskPetShown} from './desk-pet';
@@ -236,12 +236,13 @@ function EggSellButton({pet,open,busy}:{pet:Pet;open:Props['open'];busy:boolean}
 function FeedButton({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open'];busy:boolean}){
  const foods=(pet.foods??[]).map(id=>pets.items.find(x=>x.id===id)).filter((x):x is Pet=>!!x);
  if(!foods.length)return null;
- // the same rule as the server: 300 亲密, at least one level (the progress in it kept)
- const lv=petLevel(pet.affinity,pet.kind),to=petLevel(fedAffinity(pet.affinity,pet.kind),pet.kind);
+ // 与服务端一致：固定加亲密，高等级可能需要多只才能升一级。
+ const lv=petLevel(pet.affinity,pet.kind),after=fedAffinity(pet.affinity,pet.kind),to=petLevel(after,pet.kind);
+ const result=to>lv?`从 Lv.${lv} 升到 Lv.${to}`:`仍为 Lv.${lv}，距离下一级还需 ${count(Math.max(0,affinityFor(lv+1,pet.kind)-after))} 亲密`;
  const ask=()=>open('喂同种灵宠','petFeed',{petId:pet.id,foodId:foods[0].id},[{key:'foodId',label:'喂掉哪一只',type:'select',
   options:foods.map(x=>[x.id,`${title(x)} · ${petStageNames[x.stage]}${x.stage==='egg'?'':` Lv.${x.level}`}`])}],v=>({petId:v.petId,foodId:v.foodId}),
-  `把一只重复的${label(pet.kind)}喂给「${title(pet)}」，加 ${petFeedAffinity} 亲密（至少升一级），从 Lv.${lv} 升到 Lv.${to}。等级越高，喂一只升得越少。喂掉的那只就没了，它的亲密、局数和战绩都不会留下，储物戒空出一格。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。`);
- return <button type="button" className="secondary" disabled={busy} onClick={ask}>{`喂一只同种的 · 升到 Lv.${to}（有 ${foods.length} 只）`}</button>;
+  `把一只重复的${label(pet.kind)}喂给「${title(pet)}」，固定加 ${petFeedAffinity} 亲密，${result}。等级越高，升级所需亲密越多，可能需要喂多只才能升级。喂掉的那只就没了，它的亲密、局数和战绩都不会留下，储物戒空出一格。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。`);
+ return <button type="button" className="secondary" disabled={busy} onClick={ask}>{`喂一只同种的 · +${petFeedAffinity} 亲密（有 ${foods.length} 只）`}</button>;
 }
 
 /** 隐藏 (lib/domain/pets.ts petHide): the owner of the club and 副宗主 keep a pet out of everyone else's sight. */
