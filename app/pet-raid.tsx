@@ -5,7 +5,7 @@ import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
 import {petArts,petDefense,sortieShare,type ArtId} from '../lib/domain/pet-battle-rules';
-import {raidEnrage,rageOf,raidProject,raidTeamLimit,raidRulesVersion,raidStepMs,timelineOf,type RaidGo,type RaidStep} from '../lib/domain/pet-raid-rules';
+import {raidBossKit,raidEnrage,rageOf,raidProject,raidTeamLimit,raidRulesVersion,raidStepMs,timelineOf,type RaidGo,type RaidStep} from '../lib/domain/pet-raid-rules';
 import {madridDateTime} from '../lib/time-planning';
 import {epoch} from './form-fields';
 import {PetMark} from './pet-mark';
@@ -102,7 +102,7 @@ export function RaidBlock({data,battle,open,busy}:{data:ClubData;battle:BattleVi
   <div className="raid-head"><b>首领战 · 昆仑</b><span>{r.wonAt?'白泽已被打倒':r.stoppedAt?'宗主已结束':r.on&&now<r.endAt?`还剩 ${left(r.endAt-now)}`:'时间到了，没有打倒白泽'}</span></div>
   <ol className="raid-stages">{r.bosses.map((b,i)=>{const hp=i===r.stage?proj.hp:b.hp,down=b.down||i===r.stage&&!!proj.fell;
    return <li key={i} className={down?'down':i===r.stage&&r.on?'now':''}>
-   <PetMark kind={b.kind} stage="ascend" size="ring"/><div><b>{b.name}</b><small>{b.role} Lv.{b.level}{b.guard!==1?` · 防御 ×${b.guard}`:''}{b.aoe?' · 群攻':''}</small>
+   <PetMark kind={b.kind} stage="ascend" size="ring"/><div><b>{b.name}</b><small>{b.role} Lv.{b.level}{b.guard!==1?` · 防御 ×${b.guard}`:''}{b.aoe?' · 群攻':''}{(raidBossKit[b.kind as keyof typeof raidBossKit]?.arts??[]).map(x=>` · ${petArts[x as ArtId].name}`).join('')}</small>
     <div className="raid-hp"><i style={{width:Math.max(0,Math.min(100,hp/b.max*100))+'%'}}/></div><small>{down?`已被打倒${b.downByName?`（最后一击：${b.downByName}）`:''}`:`${count(hp)} / ${count(b.max)}`}</small></div></li>})}</ol>
   {r.live.length>0&&<p className="pet-note raid-now">正在打：{r.live.map(x=>x.name).join('、')}</p>}
   {owner&&r.live.some(x=>x.id!==r.mine)&&<div className="pet-actions raid-watch">{r.live.filter(x=>x.id!==r.mine).map(x=><button type="button" key={x.id} className="ghost" onClick={()=>setSpect({go:x,raid:r})}>观战：{x.name}</button>)}</div>}

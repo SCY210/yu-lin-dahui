@@ -151,7 +151,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  const mine=st.sides[i],me=activeOf(st,i),foe=activeOf(st,(1-i) as 0|1),j=(1-i) as 0|1;
  const step:DuelStep={n:st.steps.length,by:i,pet:mine.active,kind:'skill',move:move.id,name:move.name,...snapshot(st)};
  const wasFresh=foe.fresh,foeMissed=foe.missed;me.fresh=false;
- if(me.stunned){me.stunned=false;step.kind='skip';step.stunned=true;step.note='被麻痹，动弹不得';st.steps.push(step);return}
+ if(me.stunned){me.stunned=false;step.kind='skip';step.stunned=true;step.note=me.iced?'被冰封，动弹不得':'被麻痹，动弹不得';me.iced=false;st.steps.push(step);return}
  if(me.foiled){me.foiled=false;step.kind='skip';step.foiled=true;step.note='被声东击西骗过，扑了个空';me.missed=true;st.steps.push(step);return}
  if(move.cd)me.cd[move.id]=move.cd;
  const v=st.bv,lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv,v,me.f.kind):undefined;
@@ -168,7 +168,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(effect==='spark'&&landed){foe.burn=3;foe.burnBy='spark';step.note='灼烧'}
  if(effect==='coil'&&landed){foe.burn=3;foe.burnBy='coil';step.note='中毒'}
  if(effect==='sanmei'&&landed){foe.burn=3;foe.burnBy='spark';step.note='三昧真火灼烧'}
- if(effect==='xuanbing'&&landed&&draw(st)<art!.odds!&&foe.hp>0){foe.stunned=true;step.note='冰封'}
+ if(effect==='xuanbing'&&landed&&draw(st)<art!.odds!&&foe.hp>0){foe.stunned=true;foe.iced=true;step.note='冰封'}
  if(effect==='budong'){me.guard=Math.max(me.guard,2);step.note='不动明王护体'}
  if(effect==='howl'&&landed&&draw(st)<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
  if(effect==='flash'&&landed&&draw(st)<0.2&&foe.hp>0){foe.stunned=true;step.note='麻痹'}

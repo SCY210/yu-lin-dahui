@@ -5,7 +5,7 @@ import {affinityFor} from '../lib/domain/pet-catalog';
 import {appendTreasureLedger,treasureBalance} from '../lib/domain/treasure-ledger';
 import {advancePetRaid,advanceRaid,raidDue,petRaidEdit,petRaidHit,petRaidStart,petRaidStop,petRaidView,raidCoinsFor,raidOver,raidPrizes,type RaidCast} from '../lib/domain/pet-raid';
 import {bossFighter,raidFight,raidProject,raidSurvive,timelineOf,raidTiming,type RaidGo} from '../lib/domain/pet-raid-rules';
-import {petMaxHp,restingUntil} from '../lib/domain/pet-battle-rules';
+import {petDefense,petMaxHp,restingUntil} from '../lib/domain/pet-battle-rules';
 import {petBattleView} from '../lib/domain/pet-battle';
 import {realmLedger} from '../lib/domain/realm-rating';
 import {apply} from '../lib/domain/commands';
@@ -336,4 +336,14 @@ test('每次出手最多派 6 只灵宠（宗主 2026-12-11，原来 20 只）',
  assert.throws(()=>hit(s,1,now,seven),/每次最多派 6 只灵宠/);
  assert.equal(s.settings.petRaid!.live.length,0,'nothing was sent');
  const go=hit(s,1,now,seven.slice(0,6));assert.equal(go.team.length,6);
+});
+
+test('小雪带满级玄冰封（首领战专属）：会冰封灵宠，冰住的那只少动一回合，战报写「被冰封」',()=>{
+ const snow=bossFighter({kind:'leopard',name:'小雪',level:100,max:50000,hp:50000,boost:0.7,guard:0.5});
+ assert.deepEqual(snow.arts,['xuanbing']);assert.equal(snow.skills!.xuanbing,5);assert.deepEqual(snow.moves,['swipe','rend','crouch','xuanbing']);
+ assert.equal(bossFighter({kind:'panda',name:'团团',level:100,max:50000,hp:50000,boost:0.7,guard:0.5}).arts,undefined,'the others are as they were');
+ const team=(['tiger','qilin','kun'] as const).map(kind=>{const m=petMaxHp(kind,'ascend',20);return {kind,stage:'ascend' as const,level:20,hp:m,max:m,defense:petDefense(kind,'ascend',20),petId:kind,name:kind}});
+ let froze=0,iced=0;
+ for(let seed=1;seed<30;seed++){const r=raidFight(team,snow,seed);froze+=r.steps.filter(x=>x.by===1&&x.note==='冰封').length;iced+=r.steps.filter(x=>x.by===0&&x.stunned&&x.note==='被冰封，动弹不得').length}
+ assert.ok(froze>0,'it freezes');assert.ok(iced>0,'a frozen pet loses its move');
 });
