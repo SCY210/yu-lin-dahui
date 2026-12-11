@@ -105,9 +105,9 @@ export function addTally(h:PetHolding,now:number,add:Partial<Record<'sorties'|'c
  const t=h.tally??{since:now,sorties:0,challenged:0,beaten:0};
  h.tally={...t,sorties:t.sorties+(add.sorties??0),challenged:t.challenged+(add.challenged??0),beaten:t.beaten+(add.beaten??0)};
 }
-function fighter(s:State,p:Player,pet:PetRecord,hp:{hp:number;max:number},home=false):PetBattleSide{
+function fighter(p:Player,pet:PetRecord,hp:{hp:number;max:number}):PetBattleSide{
  const stage=fightStage(pet)!,level=petLevelOf(pet);
- return {playerId:p.id,petId:pet.id,kind:pet.kind,stage,level,hp:hp.hp,max:hp.max,defense:petDefenseOf(s,p.id,pet.kind,stage,level,home),nature:natureOf(pet),name:pet.name??petInfo(pet.kind)?.name??'',...fightLearning(pet,stage)};
+ return {playerId:p.id,petId:pet.id,kind:pet.kind,stage,level,hp:hp.hp,max:hp.max,defense:petDefenseOf(pet.kind,stage,level),nature:natureOf(pet),name:pet.name??petInfo(pet.kind)?.name??'',...fightLearning(pet,stage)};
 }
 export function rival(s:State,targetId:string){
  const q=s.players.find(x=>x.id===targetId);
@@ -168,7 +168,7 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
  // a rescue goes ahead even against a worn-out guard: it still stands up to fight
  if(rescue)theirHp.hp=Math.max(1,theirHp.hp);
  const revenge=revengeOn(p,q.id,now);
- const attacker={...fighter(s,p,mine,myHp),...(revenge?{boost:captureRules.revenge.boost}:{})},defender=fighter(s,q,theirs,theirHp,true),seed=Math.floor(random()*4294967296)>>>0;
+ const attacker={...fighter(p,mine,myHp),...(revenge?{boost:captureRules.revenge.boost}:{})},defender=fighter(q,theirs,theirHp),seed=Math.floor(random()*4294967296)>>>0;
  const r=fight(attacker,defender,seed);
  if(revenge)revenge.avenged=true;
  const sides=[{p,h,pet:mine},{p:q,h:holding(q),pet:theirs}] as const;

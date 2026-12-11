@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {emptyState} from '../lib/domain/types';
 import {petCatalog,affinityFor} from '../lib/domain/pet-catalog';
-import {petDefenseFactor,petDefenseOf} from '../lib/domain/pet-defense';
+import {petDefenseOf} from '../lib/domain/pet-defense';
 import {battleRulesVersion,fight,levelFactor,petDefense,petMaxHp,petStats} from '../lib/domain/pet-battle-rules';
 import {petBattle,petBattleInput,winnerHp} from '../lib/domain/pet-battle';
 import {petView} from '../lib/domain/pets';
@@ -18,20 +18,10 @@ function fixture(){
  return s;
 }
 
-test('宗主及副宗主所有种类、阶段的防御只在守家时翻倍；出征和约战按原值；普通道友与长老不加成，身份取自存储',()=>{
- const s=fixture();
- for(const {id:kind} of petCatalog)for(const stage of ['baby','adult','ascend'] as const)for(const level of [1,20,100]){
-  const normal=petDefense(kind,stage,level);
-  for(const id of ['owner','deputy']){assert.equal(petDefenseOf(s,id,kind,stage,level,true),normal*2);assert.equal(petDefenseOf(s,id,kind,stage,level,false),normal)}
-  for(const id of ['tester','member','missing'])for(const home of [true,false])assert.equal(petDefenseOf(s,id,kind,stage,level,home),normal);
- }
- assert.equal(petDefenseFactor(s,'owner'),2,'宗主按已保存的宗主账号识别，不依赖昵称或角色规范化');
- s.accounts.find(a=>a.id==='deputy')!.role='member';assert.equal(petDefenseFactor(s,'deputy'),1);
- s.accounts.find(a=>a.id==='member')!.role='admin';assert.equal(petDefenseFactor(s,'member'),2);
-});
-
-test('属性面板按原值；开战快照里只有守家的一方翻倍，换身份后旧战报不变，客户端不能指定防御',()=>{
- const s=fixture(),owner=s.accounts[0],deputy=s.accounts[1];
+test('所有人的防御都按原值（2026-12-11 起去掉宗主和副宗主守家翻倍）；开战快照照存，之前翻倍的旧战报照原样回放',()=>{
+ for(const {id:kind} of petCatalog)for(const stage of ['baby','adult','ascend'] as const)for(const level of [1,20,100])
+  assert.equal(petDefenseOf(kind,stage,level),petDefense(kind,stage,level));
+ const s=fixture(),owner=s.accounts[0],deputy=s.accounts[1],member=s.accounts[3];
  // the panel counts the pet's 性格 (v18), the same for everyone
  const view=petView(s,owner,[],now),pet=view.items[0],normal=petStats('fire','adult',30,undefined,pet.nature);
  assert.equal(pet.stats!.def,normal.def);
@@ -39,20 +29,22 @@ test('属性面板按原值；开战快照里只有守家的一方翻倍，换�
  assert.equal(pet.nextStats!.def,petStats('fire','ascend',30,undefined,pet.nature).def);
  assert.ok(!Object.keys(pet).some(k=>/factor|multiplier|role|bonus/i.test(k)));
  const input={targetId:deputy.playerId,petId:pet.id,requestId:crypto.randomUUID()};
- assert.equal(petBattleInput.safeParse({...input,defense:10000}).success,false);
+ assert.equal(petBattleInput.safeParse({...input,defense:10000}).success,false,'the page cannot name a defence');
  const log=petBattle(s,owner,input,now,()=>0.5);
  assert.equal(log.v,18);assert.equal(battleRulesVersion,18);
- assert.equal(log.attacker.defense,petDefense('fire','adult',30),'宗主出征不加成');assert.equal(log.defender.defense,petDefense('fire','adult',30)*2,'副宗主守家翻倍');
+ assert.equal(log.attacker.defense,petDefense('fire','adult',30),'宗主出征按原值');assert.equal(log.defender.defense,petDefense('fire','adult',30),'副宗主守家也按原值');
  const result=fight(log.attacker,log.defender,log.seed,log.v);
  assert.equal(result.winner,log.winner);assert.equal(result.knockout,log.knockout);
  const r=result;assert.deepEqual(r.hp.map((h:number,i:number)=>i===r.winner?winnerHp(i as 0|1,[log.attacker.hp,log.defender.hp][i],h,[log.attacker.max,log.defender.max][i]):h),[s.players[0].pets!.items[0].fight!.hp,s.players[1].pets!.items[0].fight!.hp]);
- s.settings.ownerAccountId='tester';deputy.role='member';
- assert.equal(petDefenseFactor(s,'owner'),1);assert.equal(petDefenseFactor(s,'deputy'),1);
- assert.deepEqual(fight(log.attacker,log.defender,log.seed,log.v),result);
- // 即使调用方传来的账号角色被伪造，防御仍按真实账号记录计算。
- const forged={...s.accounts[3],role:'admin' as const};
- const next=petBattle(s,forged,{targetId:'tester',petId:'member-pet',requestId:crypto.randomUUID()},now,()=>0.2);
- assert.equal(next.attacker.defense,petDefense('fire','adult',30));
+ // the 宗主 defending is the same as anyone
+ const home=petBattle(s,member,{targetId:'owner',petId:'member-pet',requestId:crypto.randomUUID()},now+3600000,()=>0.2);
+ assert.equal(home.defender.defense,petDefense('fire','adult',30));
+ // an older battle stored with the doubled 守家 defence still replays from that number
+ const old={...log,defender:{...log.defender,defense:petDefense('fire','adult',30)*2}};
+ const dealt=(x:ReturnType<typeof fight>)=>x.steps.filter(y=>y.by===0&&y.round===1).flatMap(y=>y.hits??[]).reduce((n,h)=>n+h.damage,0);
+ const first=fight(old.attacker,old.defender,old.seed,old.v);
+ assert.deepEqual(fight(old.attacker,old.defender,old.seed,old.v),first,'the same every time');
+ assert.ok(dealt(first)<=dealt(result),'its stored doubled defence still takes less damage in the first round');
 });
 
 test('实际防御参与伤害计算，未改变攻击与气血，非法快照安全回退',()=>{
