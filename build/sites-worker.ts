@@ -12,6 +12,8 @@ import {runCoinRewardSweep} from '../lib/coin-reward-sweep';
 import {runFeeReminderSweep} from '../lib/fee-reminder-sweep';
 import {runBountyReminderSweep} from '../lib/bounty-reminder-sweep';
 import {loadClubState} from '../lib/club-maintenance';
+import {petDuelSocket} from '../lib/pet-duel-socket';
+export {PetDuelRoom} from '../lib/pet-duel-room';
 
 export default {
   async scheduled(controller:ScheduledController,env:Cloudflare.Env,ctx:ExecutionContext){
@@ -40,6 +42,9 @@ async function serve(request: Request, env: Cloudflare.Env, ctx: ExecutionContex
     if(moved)return moved;
     stage.name = 'hosting';
     request = hostingRequest(request, env.YULIN_HOSTING_PROVIDER);
+    stage.name = 'duel';
+    const duel = petDuelSocket(request, env);
+    if (duel) return duel;
     stage.name = 'export';
     const exported = await operatorExport(request, env);
     if (exported) return exported;

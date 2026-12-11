@@ -1,0 +1,86 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {emptyState,type State} from '../lib/domain/types';
+import {apply} from '../lib/domain/commands';
+import {treasureBalance} from '../lib/domain/treasure-shop';
+import {type PetKind,type PetRecord} from '../lib/domain/pets';
+import {petBattle,petBattleView,petHp} from '../lib/domain/pet-battle';
+import {duelRoster,petDuelAnswer,petDuelCancel,petDuelInvite,settlePetDuel} from '../lib/domain/pet-duel';
+import {applyDuelMove,duelWaitingFor,forfeitDuel,startDuel,timeoutMove} from '../lib/domain/pet-duel-rules';
+import {duelInviteMs,duelStaleMs,inDuel} from '../lib/domain/pet-duel-store';
+import {realmLedger} from '../lib/domain/realm-rating';
+
+const t0=Date.parse('2026-10-05T08:00:00Z'),day=86400000;
+function fixture(){
+ const s=emptyState();
+ for(const id of ['A','B','C']){s.players.push({id,name:'阿'+id,ownerId:id,initialRating:1000,rating:1000,ratedGames:0,enabled:true,ratingReason:''});s.accounts.push({id,email:'',role:id==='A'?'admin':'member',playerId:id})}
+ s.settings.ownerAccountId='A';return s;
+}
+const acct=(s:State,id:string)=>s.accounts.find(a=>a.id===id)!;
+const player=(s:State,id:string)=>s.players.find(p=>p.id===id)!;
+function give(s:State,id:string,kind:PetKind,stage:'baby'|'adult'|'ascend'='baby',extra:Partial<PetRecord>={}){
+ const pet:PetRecord={id:id+'-'+kind,kind,at:t0-30*day,source:'draw',affinity:0,hatchedAt:t0-20*day,...(stage!=='baby'?{grownAt:t0-10*day}:{}),...(stage==='ascend'?{ascendedAt:t0-5*day}:{}),...extra};
+ const p=player(s,id);p.pets=p.pets??{items:[]};p.pets.items.push(pet);return pet;
+}
+const uuid=()=>crypto.randomUUID();
+/** Fight it out with plain attacks, the fallen side bringing in its next pet. */
+function fightOut(s:State,duelId:string,seed=5){
+ const d=s.settings.petDuels!.find(x=>x.id===duelId)!;
+ const st=startDuel([{playerId:d.from,pets:duelRoster(s,player(s,d.from),t0).slice(0,d.size)},{playerId:d.to,pets:duelRoster(s,player(s,d.to),t0).slice(0,d.size)}],seed);
+ for(let k=0;k<300&&!st.end;k++){const who=duelWaitingFor(st)!;applyDuelMove(st,who,timeoutMove(st,who))}
+ return st;
+}
+
+test('约战: invite, answer, call off; one duel at a time; both need enough pets that may fight; it runs out',()=>{
+ const s=fixture();give(s,'A','fire');give(s,'A','qing');give(s,'B','water');give(s,'C','qilin');
+ assert.throws(()=>petDuelInvite(s,acct(s,'A'),{targetId:'B',size:2,requestId:uuid()},t0),/对方能出战的灵宠不够 2 只/);
+ assert.throws(()=>petDuelInvite(s,acct(s,'A'),{targetId:'A',size:1,requestId:uuid()},t0),/自己/);
+ const requestId=uuid(),d=petDuelInvite(s,acct(s,'A'),{targetId:'B',size:1,requestId},t0);
+ assert.equal(petDuelInvite(s,acct(s,'A'),{targetId:'B',size:1,requestId},t0).id,d.id,'once per request');
+ assert.throws(()=>petDuelInvite(s,acct(s,'A'),{targetId:'C',size:1,requestId:uuid()},t0),/已经有一场约战/);
+ assert.throws(()=>petDuelInvite(s,acct(s,'C'),{targetId:'B',size:1,requestId:uuid()},t0),/对方正在约战/);
+ const view=petBattleView(s,acct(s,'B'),realmLedger(s,t0),t0).duel;
+ assert.equal(view.incoming.length,1);assert.equal(view.incoming[0].fromName,'阿A');assert.equal(view.incoming[0].expires,t0+duelInviteMs);
+ assert.throws(()=>petDuelAnswer(s,acct(s,'C'),{duelId:d.id,accept:true},t0),/没有这场约战/);
+ assert.throws(()=>petDuelAnswer(s,acct(s,'B'),{duelId:d.id,accept:true},t0+duelInviteMs),/过期/);
+ petDuelAnswer(s,acct(s,'B'),{duelId:d.id,accept:false},t0+1000);
+ assert.equal(s.settings.petDuels![0].status,'declined');
+ const again=petDuelInvite(s,acct(s,'A'),{targetId:'B',size:1,requestId:uuid()},t0+2000);
+ petDuelCancel(s,acct(s,'A'),{duelId:again.id});assert.equal(s.settings.petDuels!.at(-1)!.status,'cancelled');
+ const third=petDuelInvite(s,acct(s,'A'),{targetId:'B',size:1,requestId:uuid()},t0+3000);
+ petDuelAnswer(s,acct(s,'B'),{duelId:third.id,accept:true},t0+4000);
+ assert.throws(()=>petDuelCancel(s,acct(s,'A'),{duelId:third.id}),/已经回应/);
+ assert.equal(inDuel(s,'A',t0+5000),true);
+ assert.throws(()=>petBattle(s,acct(s,'C'),{targetId:'B',petId:'C-qilin',requestId:uuid()},t0+5000),/对方正在约战/);
+ assert.equal(inDuel(s,'A',t0+4000+duelStaleMs),false,'an accepted duel nobody finished counts for nothing after half an hour');
+});
+
+test('a finished duel: 气血 as it ended, 重伤 for the fallen, coins and 战意 for the winner, a sortie for the challenger, a record for both; once',async()=>{
+ const s=fixture();give(s,'A','tiger','ascend',{affinity:100});give(s,'A','fire','baby');
+ give(s,'B','qing','baby');give(s,'B','water','baby',{affinity:50});
+ const d=petDuelInvite(s,acct(s,'A'),{targetId:'B',size:2,requestId:uuid()},t0);
+ await apply(s,acct(s,'B'),'petDuelAnswer',{duelId:d.id,accept:true},t0+1000);
+ assert.deepEqual(duelRoster(s,player(s,'A'),t0).map(x=>x.petId),['A-tiger','A-fire'],'most 亲密 first');
+ const st=fightOut(s,d.id);
+ assert.equal(st.end!.winner,0,'a 化形 tiger beats two babies');
+ const log=settlePetDuel(s,d.id,st,t0+60000)!;
+ assert.equal(settlePetDuel(s,d.id,st,t0+60001),undefined,'only once');
+ const fallen=st.sides[1].pets.filter(p=>p.hp<=0).length;assert.ok(fallen>=1);
+ assert.equal(log.coins,Math.round(fallen*10/3),'two stages above: a third of 10 for each');assert.equal(treasureBalance(s,'A'),log.coins);
+ const tiger=player(s,'A').pets!.items[0],water=player(s,'B').pets!.items.find(p=>p.kind==='water')!;
+ assert.equal(petHp(tiger,player(s,'A').pets,[],t0+60000).hp,st.sides[0].pets[0].hp);
+ assert.equal(tiger.wins,1);assert.equal(tiger.affinity,100+2,'5 亲密, a third against babies');assert.equal(tiger.fought,t0+60000);
+ if(water.fight?.hp===0)assert.equal(water.wounds?.length,1);
+ assert.equal(player(s,'A').pets!.sorties!.length,1);assert.equal(player(s,'B').pets!.sorties,undefined);
+ assert.equal(player(s,'A').pets!.duels![0].id,d.id);assert.equal(player(s,'B').pets!.duels![0].id,d.id);
+ assert.equal(s.settings.petDuels!.at(-1)!.status,'done');assert.equal(inDuel(s,'A',t0+60000),false);
+ const v=petBattleView(s,acct(s,'B'),realmLedger(s,t0+60000),t0+60000).duel;assert.equal(v.logs[0].side,1);assert.equal(v.logs[0].winner,0);
+});
+
+test('leaving the room: the one who stayed wins, with no coins when nothing fell',()=>{
+ const s=fixture();give(s,'A','fire');give(s,'B','water');
+ const d=petDuelInvite(s,acct(s,'A'),{targetId:'B',size:1,requestId:uuid()},t0);petDuelAnswer(s,acct(s,'B'),{duelId:d.id,accept:true},t0);
+ const st=startDuel([{playerId:'A',pets:duelRoster(s,player(s,'A'),t0)},{playerId:'B',pets:duelRoster(s,player(s,'B'),t0)}],1);
+ forfeitDuel(st,1,'left');const log=settlePetDuel(s,d.id,st,t0+1000)!;
+ assert.deepEqual([log.winner,log.reason,log.coins],[0,'left',0]);assert.equal(player(s,'A').pets!.items[0].wins,1);
+});

@@ -1,0 +1,129 @@
+import {z} from 'zod';
+import {parseDomainCommand} from './command-contract';
+import {appendTreasureLedger} from './treasure-ledger';
+import {gamesOf,holding,isHiddenPet,member} from './pets';
+import {activeCapture} from './pet-capture-rules';
+import {petInfo,petLevelOf,type PetRecord} from './pet-catalog';
+import {battleSpirit,restingUntil,sortieShare,stageRank,winShare,woundHealAt,type FightStage} from './pet-battle-rules';
+import {fightStage,isWounded,limitsOf,petHp,playingNow,rival,setFight,sortieBlock} from './pet-battle';
+import {duelSizes,duelWaitingFor,type DuelFighter,type DuelState} from './pet-duel-rules';
+import {duelInviteMs,duelLogLimit,duelOf,duelsKept,duelsOf,liveDuel,type PetDuel,type PetDuelLog} from './pet-duel-store';
+import {fail,type Account,type Player,type State} from './types';
+import {petDefenseOf} from './pet-defense';
+
+/** 灵宠约战 (docs/PET_DUEL.md) in the club's records: asking, answering, calling off, and what a finished duel leaves
+ * behind. The duel itself is fought in a room (lib/pet-duel-room.ts) with lib/domain/pet-duel-rules.ts. */
+const id=z.string().min(1).max(80);
+export const petDuelInviteInput=z.object({targetId:id,size:z.union([z.literal(1),z.literal(2),z.literal(3)]),requestId:z.string().uuid()}).strict();
+export const petDuelAnswerInput=z.object({duelId:id,accept:z.boolean()}).strict();
+export const petDuelCancelInput=z.object({duelId:id}).strict();
+const schemas={petDuelInvite:petDuelInviteInput,petDuelAnswer:petDuelAnswerInput,petDuelCancel:petDuelCancelInput};
+export const petDuelActions=Object.keys(schemas);
+
+/** The pets a member may take into a duel, the ones with the most 亲密 first: hatched, at home, not hidden, not 重伤,
+ * with a quarter of their 气血 and not resting from a fight just now. */
+export function duelRoster(s:State,p:Player,now:number):DuelFighter[]{
+ const h=p.pets,games=gamesOf(s,p.id,now);
+ return (h?.items??[]).filter(pet=>fightStage(pet)&&!activeCapture(pet,now)&&!isHiddenPet(s,p.id,pet)&&restingUntil(pet)<=now)
+  .map(pet=>({pet,hp:petHp(pet,h,games,now)})).filter(({pet,hp})=>!isWounded(pet,hp)&&hp.hp>=hp.max*sortieShare)
+  .sort((x,y)=>y.pet.affinity-x.pet.affinity)
+  .map(({pet,hp})=>{const stage=fightStage(pet)!,level=petLevelOf(pet);
+   // 防御和出征一样按真实身份算（lib/domain/pet-defense.ts），开打时定下
+   return {petId:pet.id,kind:pet.kind,stage,level,hp:hp.hp,max:hp.max,defense:petDefenseOf(s,p.id,pet.kind,stage,level),name:pet.name??petInfo(pet.kind)?.name??'',affinity:pet.affinity}});
+}
+const keep=(s:State,d:PetDuel)=>{s.settings.petDuels=[...duelsOf(s).filter(x=>x.id!==d.id),d].slice(-duelsKept)};
+
+export function petDuelInvite(s:State,a:Account,input:unknown,now:number){
+ const c=petDuelInviteInput.parse(input),p=member(s,a,'约战');
+ const prior=duelsOf(s).find(d=>d.id===c.requestId);if(prior){if(prior.from!==p.id)fail('此请求编号已经用于其他操作');return prior}
+ if(c.targetId===p.id)fail('不能和自己约战');
+ const q=rival(s,c.targetId);
+ if(playingNow(s,p.id,now)||playingNow(s,q.id,now))fail('活动进行中不能约战，等这场打完再来');
+ const block=sortieBlock(limitsOf(s),p.pets,now);if(block)fail(block);
+ if(duelOf(s,p.id,now))fail('你已经有一场约战了，先打完或取消');
+ if(duelOf(s,q.id,now))fail('对方正在约战，稍后再来');
+ if(duelRoster(s,p,now).length<c.size)fail(`你能出战的灵宠不够 ${c.size} 只：要已破壳、没重伤、气血不少于 25%`);
+ if(duelRoster(s,q,now).length<c.size)fail(`对方能出战的灵宠不够 ${c.size} 只`);
+ const d:PetDuel={id:c.requestId,from:p.id,to:q.id,size:c.size,at:now,status:'invited'};keep(s,d);
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petDuelInvite',reason:'灵宠约战',changes:{duelId:d.id,from:p.id,to:q.id,size:c.size}});
+ return d;
+}
+export function petDuelAnswer(s:State,a:Account,input:unknown,now:number){
+ const c=petDuelAnswerInput.parse(input),p=member(s,a,'回应约战'),d=duelsOf(s).find(x=>x.id===c.duelId);
+ if(!d||d.to!==p.id)fail('没有这场约战');
+ if(d.status==='accepted'&&c.accept)return d;
+ if(d.status!=='invited'||!liveDuel(d,now))fail('这场约战已经过期或取消了');
+ if(c.accept){
+  const q=rival(s,d.from);
+  const block=sortieBlock(limitsOf(s),q.pets,now);if(block)fail('对方今天不能再出征了');
+  if(duelRoster(s,p,now).length<d.size)fail(`你能出战的灵宠不够 ${d.size} 只`);
+  if(duelRoster(s,q,now).length<d.size)fail(`对方能出战的灵宠不够 ${d.size} 只了`);
+ }
+ const next:PetDuel={...d,status:c.accept?'accepted':'declined',...(c.accept?{acceptedAt:now}:{})};keep(s,next);
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petDuelAnswer',reason:c.accept?'接受约战':'拒绝约战',changes:{duelId:d.id,accept:c.accept}});
+ return next;
+}
+export function petDuelCancel(s:State,a:Account,input:unknown){
+ const c=petDuelCancelInput.parse(input),p=member(s,a,'取消约战'),d=duelsOf(s).find(x=>x.id===c.duelId);
+ if(!d||d.from!==p.id)fail('没有这场约战');
+ if(d.status==='cancelled')return d;
+ if(d.status!=='invited')fail('对方已经回应了，不能取消');
+ const next:PetDuel={...d,status:'cancelled'};keep(s,next);return next;
+}
+export function applyPetDuel(s:State,a:Account,action:string,input:unknown,now:number){
+ const parsed=parseDomainCommand(schemas,action,input);if(!parsed)return false;
+ switch(parsed.action){
+  case 'petDuelInvite':petDuelInvite(s,a,parsed.payload,now);break;
+  case 'petDuelAnswer':petDuelAnswer(s,a,parsed.payload,now);break;
+  case 'petDuelCancel':petDuelCancel(s,a,parsed.payload);break;
+ }
+ return true;
+}
+
+/** A finished duel, from the room: each pet's 气血 as it ended, 重伤 for the fallen, the winner's pets get 战意 and 亲密
+ * and the winner the 击倒 coins for each fallen pet (以大欺小 counted pet by pet), the challenger a sortie, both a record.
+ * Called once per duel; a second call, or one for a duel no longer accepted, changes nothing. */
+export function settlePetDuel(s:State,duelId:string,st:DuelState,now:number):PetDuelLog|undefined{
+ const d=duelsOf(s).find(x=>x.id===duelId);
+ if(!d||d.status!=='accepted'||!st.end||duelWaitingFor(st)!==undefined)return;
+ if(st.sides[0].playerId!==d.from||st.sides[1].playerId!==d.to)fail('约战双方对不上');
+ const players=[s.players.find(x=>x.id===d.from),s.players.find(x=>x.id===d.to)];
+ if(!players[0]||!players[1])return;
+ const won=st.end.winner,lost=(1-won) as 0|1,played=(side:0|1,k:number)=>k===0||st.steps.some(x=>x.by===side&&(x.kind==='switch'||x.kind==='replace')&&x.to===k);
+ const top=(side:0|1)=>Math.max(...st.sides[side].pets.filter((_,k)=>played(side,k)).map(p=>stageRank[p.f.stage]));
+ const stageAt=(rank:number)=>(['baby','adult','ascend'] as FightStage[])[rank];
+ let coins=0;
+ st.sides.forEach((side,i)=>{
+  const p=players[i]!,h=holding(p);
+  side.pets.forEach((x,k)=>{
+   const pet:PetRecord|undefined=h.items.find(y=>y.id===x.petId);if(!pet)return;
+   const before={hp:x.f.hp,max:x.f.max};
+   setFight(pet,before,x.hp,now);pet.fought=now;
+   if(x.hp<=0){pet.wounds=[...(pet.wounds??[]).slice(-4),{at:now,heals:woundHealAt(0,before.max,now)}];if(i===lost)coins+=battleSpirit.knockout*winShare(stageAt(top(won)),x.f.stage)}
+   if(!played(i as 0|1,k))return;
+   if(i===won){pet.spirits=[...(pet.spirits??[]).slice(-4),now];pet.affinity+=Math.round(battleSpirit.affinity*winShare(x.f.stage,stageAt(top(lost))));pet.wins=(pet.wins??0)+1}
+   else pet.losses=(pet.losses??0)+1;
+  });
+ });
+ coins=Math.round(coins);
+ const challenger=holding(players[0]);challenger.sorties=[...(challenger.sorties??[]).filter(t=>now-t<8*86400000),now];
+ const log:PetDuelLog={id:d.id,at:now,size:d.size,players:[d.from,d.to],names:[players[0].name,players[1].name],
+  pets:st.sides.map(side=>side.pets.map(x=>({petId:x.petId,kind:x.f.kind,stage:x.f.stage,level:x.f.level,name:x.name,hp:x.f.hp,max:x.f.max,end:x.hp}))) as PetDuelLog['pets'],
+  winner:won,reason:st.end.reason,coins,steps:st.steps};
+ if(coins)appendTreasureLedger(s,{playerId:players[won]!.id,delta:coins,kind:'prize',reason:'约战击倒对方',actor:'system:pet-duel',at:now,requestId:`pet-duel:${d.id}`});
+ for(const p of players)holding(p!).duels=[log,...(holding(p!).duels??[]).filter(x=>x.id!==log.id)].slice(0,duelLogLimit);
+ keep(s,{...d,status:'done',doneAt:now,winner:players[won]!.id});
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:'system:pet-duel',action:'petDuelSettle',reason:'灵宠约战结束',changes:{duelId:d.id,winner:players[won]!.id,reason:st.end.reason,coins}});
+ return log;
+}
+
+/** The member's own 约战 view, part of the 斗法 view: invitations to them and from them, the one accepted, past duels. */
+export function petDuelView(s:State,p:Player|undefined,now:number){
+ if(!p)return {sizes:[...duelSizes],roster:0,current:undefined,incoming:[],logs:[]};
+ const names=new Map(s.players.map(x=>[x.id,x.name]));
+ const current=duelOf(s,p.id,now),view=(d:PetDuel)=>({id:d.id,from:d.from,to:d.to,fromName:names.get(d.from)??'',toName:names.get(d.to)??'',size:d.size,status:d.status,
+  mine:d.from===p.id,expires:d.status==='invited'?d.at+duelInviteMs:undefined});
+ return {sizes:[...duelSizes],roster:duelRoster(s,p,now).length,current:current&&view(current),
+  incoming:duelsOf(s).filter(d=>d.to===p.id&&d.status==='invited'&&liveDuel(d,now)).map(view),
+  logs:(p.pets?.duels??[]).map(l=>({...l,side:(l.players[0]===p.id?0:1) as 0|1}))};
+}

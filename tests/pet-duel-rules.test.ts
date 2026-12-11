@@ -1,0 +1,92 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import type {PetKind} from '../lib/domain/pet-catalog';
+import {petMaxHp,side,type FightStage} from '../lib/domain/pet-battle-rules';
+import {applyDuelMove,duelElement,duelMoveLimit,duelOutcome,duelWaitingFor,forfeitDuel,readySkills,startDuel,timeoutMove,type DuelFighter,type DuelState} from '../lib/domain/pet-duel-rules';
+
+const f=(kind:PetKind,stage:FightStage='adult',extra:Partial<DuelFighter>={}):DuelFighter=>{const max=petMaxHp(kind,stage,5);return {kind,stage,level:5,hp:max,max,petId:kind+'-'+stage,name:kind,...extra}};
+const duel=(a:DuelFighter[],b:DuelFighter[],seed=7)=>startDuel([{playerId:'A',pets:a},{playerId:'B',pets:b}],seed);
+const play=(st:DuelState,i:0|1,skill:string)=>applyDuelMove(st,i,{type:'skill',skill:skill as never});
+
+test('约战: the faster lead moves first (the challenged side on a tie), then the two sides take turns; out of turn is refused',()=>{
+ const st=duel([f('qing')],[f('turtle')]);
+ assert.ok(side(f('qing'),5).spd>side(f('turtle'),5).spd);assert.equal(st.turn,0);
+ assert.equal(duel([f('fire')],[f('fire')]).turn,1,'equally fast: the challenged side');
+ assert.throws(()=>play(st,1,'slam'),/还没轮到你/);
+ play(st,0,'basic');assert.equal(st.turn,1);assert.equal(duelWaitingFor(st),1);
+ play(st,1,'slam');assert.equal(st.turn,0);
+ assert.throws(()=>play(st,0,'tailwind'),/用不了/,'a 化形 skill of a 成年 pet');
+});
+
+test('克制 counts for more: ×1.3 and ×0.77',()=>{
+ assert.deepEqual([duelElement('water','fire'),duelElement('fire','water'),duelElement('fire','fire')],[1.3,0.77,1]);
+});
+
+test('cooldowns count its own moves: a cooldown-3 skill is ready again on the third move after',()=>{
+ const st=duel([f('fire')],[f('turtle')],3);st.turn=0;
+ const turn=(skill:string)=>{play(st,0,skill);if(!st.end)play(st,1,'slam')};
+ turn('spark');assert.ok(!readySkills(st,0).some(s=>s.id==='spark'));
+ turn('basic');assert.ok(!readySkills(st,0).some(s=>s.id==='spark'));
+ turn('basic');assert.ok(readySkills(st,0).some(s=>s.id==='spark'),'like the auto battle: two moves in between');
+});
+
+test('switching costs the move and the new pet takes the next hit; 偷袭 hits a fresh one ×1.8',()=>{
+ const st=duel([f('duck'),f('fire')],[f('water'),f('qing')],11);st.turn=1;
+ applyDuelMove(st,1,{type:'switch',to:1});
+ assert.equal(st.sides[1].active,1);assert.equal(st.turn,0);assert.equal(st.steps.at(-1)!.kind,'switch');
+ assert.throws(()=>applyDuelMove(st,0,{type:'switch',to:0}),/后备/,'not to the one already in');
+ const before=st.sides[1].pets[1].hp;play(st,0,'ambush');const h=st.steps.at(-1)!.hits![0];
+ if(!h.miss)assert.ok(before-st.sides[1].pets[1].hp>0);
+ assert.equal(st.sides[1].pets[1].fresh,true,'fresh until it moves');
+ if(!st.end&&st.replace===undefined){play(st,1,'basic');assert.equal(st.sides[1].pets[1].fresh,false)}
+});
+
+test('水幕 halves the damage of the other side\'s next move, not the one after',()=>{
+ const guarded=duel([f('water')],[f('tiger')],5);guarded.turn=0;
+ play(guarded,0,'veil');assert.equal(guarded.sides[0].pets[0].guard,1);
+ play(guarded,1,'swipe');assert.equal(guarded.sides[0].pets[0].guard,1,'still on during their move');
+ play(guarded,0,'basic');assert.equal(guarded.sides[0].pets[0].guard,0,'gone once it moves again');
+});
+
+test('泡泡 adds one to every cooling skill of the other pet',()=>{
+ const st=duel([f('axolotl')],[f('fire')],9);st.turn=0;
+ play(st,0,'bubble');
+ if(!st.steps.at(-1)!.hits![0].miss)assert.deepEqual([st.sides[1].pets[0].cd.spark,st.sides[1].pets[0].cd.foxfire],[1,1]);
+});
+
+test('a fallen pet: its side picks the next before anyone moves; the last one down ends it',()=>{
+ const st=duel([f('tiger','ascend')],[f('qing','baby',{hp:1}),f('fire','baby',{hp:1})],2);st.turn=0;
+ for(let k=0;k<20&&st.replace===undefined&&!st.end;k++){play(st,0,'swipe');if(st.replace===undefined&&!st.end)play(st,1,'basic')}
+ assert.equal(st.replace,1);assert.equal(duelWaitingFor(st),1);
+ assert.throws(()=>play(st,1,'basic'));assert.throws(()=>applyDuelMove(st,1,{type:'switch',to:0}),/还没倒下/);
+ assert.deepEqual(timeoutMove(st,1),{type:'switch',to:1});
+ applyDuelMove(st,1,timeoutMove(st,1));assert.equal(st.replace,undefined);assert.equal(st.turn,1,'the side whose turn it was moves');
+ for(let k=0;k<20&&!st.end;k++){if(st.turn===1)play(st,1,'basic');else play(st,0,'swipe')}
+ assert.deepEqual(st.end,{winner:0,reason:'knockout'});
+ const out=duelOutcome(st);assert.deepEqual(out[1].pets.map(p=>[p.down,p.played]),[[true,true],[true,true]]);assert.equal(out[0].pets[0].played,true);
+ assert.throws(()=>play(st,0,'swipe'),/结束/);
+});
+
+test('timing out plays the plain attack; giving up or leaving hands the win over',()=>{
+ const st=duel([f('fire')],[f('water')],4);
+ assert.deepEqual(timeoutMove(st,st.turn),{type:'skill',skill:st.turn===0?'basic':'basic'});
+ forfeitDuel(st,0,'left');assert.deepEqual(st.end,{winner:1,reason:'left'});assert.deepEqual(forfeitDuel(st,1,'forfeit'),[]);
+});
+
+test('any duel ends: knocked out, or after 40 moves a side by the share of 气血 left; the same seed plays the same',()=>{
+ const kinds:PetKind[]=['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','fairy','psyduck','arceus','pikachu','duck','moon'];
+ let limits=0;
+ for(let seed=1;seed<200;seed++){
+  const pick=(k:number,n:number)=>Array.from({length:n},(_,j)=>f(kinds[(seed*3+k*5+j*7)%kinds.length],(['baby','adult','ascend'] as const)[(seed+j)%3]));
+  const n=1+seed%3,st=duel(pick(0,n),pick(1,n),seed),again=duel(pick(0,n),pick(1,n),seed);
+  for(let k=0;k<500&&!st.end;k++){
+   const who=duelWaitingFor(st)!,ready=readySkills(st,who),bench=st.sides[who].pets.findIndex((p,j)=>p.hp>0&&j!==st.sides[who].active);
+   const move=st.replace===who?timeoutMove(st,who):k%7===3&&bench>=0?{type:'switch' as const,to:bench}:{type:'skill' as const,skill:ready[k%ready.length].id};
+   applyDuelMove(st,who,move);applyDuelMove(again,who,move);
+  }
+  assert.ok(st.end,`seed ${seed} ends`);assert.deepEqual(st,again);
+  if(st.end!.reason==='limit'){limits++;assert.ok(st.sides.every(s=>s.moves===duelMoveLimit))}
+  else assert.ok(st.sides[1-st.end!.winner].pets.every(p=>p.hp<=0));
+ }
+ assert.ok(limits<100,'most end by a knockout');
+});

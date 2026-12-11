@@ -7,6 +7,8 @@ declare namespace Cloudflare {
     CF_VERSION_METADATA?: {id:string;timestamp:string;tag?:string};
     PROFILE_GENDER_ONLY_PLAYER_IDS?: string;
     DB?: D1Database;
+    /** 灵宠约战的对战房间 (lib/pet-duel-room.ts). */
+    PET_DUEL?: DurableObjectNamespace<import('./lib/pet-duel-room').PetDuelRoom>;
     BUCKET?: R2Bucket;
     IMAGES?: ImagesBinding;
     PUSH_VAPID_PUBLIC_KEY?: string;
