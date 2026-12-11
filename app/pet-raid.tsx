@@ -4,7 +4,7 @@ import {createPortal} from 'react-dom';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
-import {petArts,sortieShare,type ArtId} from '../lib/domain/pet-battle-rules';
+import {petArts,petDefense,sortieShare,type ArtId} from '../lib/domain/pet-battle-rules';
 import {raidEnrage,rageOf,raidPrizes,raidProject,raidRulesVersion,raidStepMs,timelineOf,type RaidGo,type RaidStep} from '../lib/domain/pet-raid-rules';
 import {madridDateTime} from '../lib/time-planning';
 import {epoch} from './form-fields';
@@ -59,7 +59,7 @@ export function RaidBlock({data,battle,open,busy}:{data:ClubData;battle:BattleVi
   <div className="raid-head"><b>首领战 · 昆仑</b><span>{r.wonAt?'白泽已被打倒':r.stoppedAt?'宗主已结束':r.on&&now<r.endAt?`还剩 ${left(r.endAt-now)}`:'时间到了，没有打倒白泽'}</span></div>
   <ol className="raid-stages">{r.bosses.map((b,i)=>{const hp=i===r.stage?proj.hp:b.hp,down=b.down||i===r.stage&&!!proj.fell;
    return <li key={i} className={down?'down':i===r.stage&&r.on?'now':''}>
-   <PetMark kind={b.kind} stage="ascend" size="ring"/><div><b>{b.name}</b><small>{b.role} Lv.{b.level}{b.guard>1?` · 防御 ×${b.guard}`:''}{b.aoe?' · 群攻':''}</small>
+   <PetMark kind={b.kind} stage="ascend" size="ring"/><div><b>{b.name}</b><small>{b.role} Lv.{b.level}{b.guard!==1?` · 防御 ×${b.guard}`:''}{b.aoe?' · 群攻':''}</small>
     <div className="raid-hp"><i style={{width:Math.max(0,Math.min(100,hp/b.max*100))+'%'}}/></div><small>{down?`已被打倒${b.downByName?`（最后一击：${b.downByName}）`:''}`:`${count(hp)} / ${count(b.max)}`}</small></div></li>})}</ol>
   {r.live.length>0&&<p className="pet-note raid-now">正在打：{r.live.map(x=>x.name).join('、')}</p>}
   {on&&!fighting&&<Attack data={data} battle={battle} raid={r} open={open} busy={busy}/>}
@@ -134,7 +134,7 @@ function Prizes({raid:r,me}:{raid:Raid;me:Raid['myPrize']}){
 function RaidRules({raid:r}:{raid:Raid}){
  const [open,setOpen]=useState(false);
  return <div className="pet-fold"><button type="button" className="pb-toggle" aria-expanded={open} onClick={()=>setOpen(x=>!x)}><b>首领战规则</b><small>出手、结算和奖励</small><span aria-hidden="true">{open?'收起':'展开'}</span></button>
-  {open&&<div className="pet-fold-body"><p className="pet-note">三大护法依次出场，都打倒以后白泽现身，四位都是 Lv.100，白泽防御 ×3。首领一招打不倒气血还有一半以上的灵宠，不会被秒杀。首领的气血全宗门共享，按时间实时扣减，谁打掉的就算谁的伤害；有人打倒首领时，别人正在打的那一场也当场停下。每次出手 {r.price} 羽币，不限次数；可以只派一只，也可以全部一起上。灵宠用自己的气血，打完不会自动回满，倒下的会重伤。不限回合，从第 {raidEnrage.from} 回合起首领每回合攻击多 {Math.round(raidEnrage.per*100)}%（狂暴）。</p>
+  {open&&<div className="pet-fold-body"><p className="pet-note">三大护法依次出场，都打倒以后白泽现身，四位都是 Lv.100{guardText(r)}。首领一招打不倒气血还有一半以上的灵宠，不会被秒杀。首领的气血全宗门共享，按时间实时扣减，谁打掉的就算谁的伤害；有人打倒首领时，别人正在打的那一场也当场停下。每次出手 {r.price} 羽币，不限次数；可以只派一只，也可以全部一起上。灵宠用自己的气血，打完不会自动回满，倒下的会重伤。不限回合，从第 {raidEnrage.from} 回合起首领每回合攻击多 {Math.round(raidEnrage.per*100)}%（狂暴）。</p>
    <p className="pet-note">只有打倒白泽才发奖，按整场累计伤害排名（同样多的，先打到的在前）：第 1 名白泽灵蛋 + 200 羽币；第 2–6 名随机一颗护法灵蛋，另有 150、120、100、80、70 羽币；第 7–10 名 60、50、40、30 羽币；第 11 名起每人 20 羽币。时间到了白泽没倒，就没有奖励。首领战得到的灵蛋可以孵化、喂养，不能卖。</p></div>}</div>;
 }
 
@@ -147,13 +147,17 @@ function OwnerStart({open,busy,defaults}:{open:CardContext['open'];busy:boolean;
 /** The owner, until 白泽 falls or it is called off (also once time has run out: a later end opens it again). Each form sends
  * only what was changed: the boss's 气血 moves while goes are on, so it is never sent back unchanged. */
 function OwnerTools({raid:r,boss,hp,open,busy}:{raid:Raid;boss:Raid['bosses'][number];hp:number;open:CardContext['open'];busy:boolean}){
- const endAt=madridDateTime(r.endAt).slice(0,16);
+ const endAt=madridDateTime(r.endAt).slice(0,16),guardOf=(role:string)=>(r.bosses.find(b=>b.role===role&&!b.down)??r.bosses.find(b=>b.role===role))?.guard??1;
+ const guardianGuard=guardOf('护法'),bossGuard=guardOf('首领'),guardiansLeft=r.bosses.some(b=>b.role==='护法'&&!b.down);
  return <div className="pet-actions">
   <button type="button" className="secondary" disabled={busy} onClick={()=>open('修改结束时间','petRaidEdit',{endAt},
    [{key:'endAt',label:'结束时间',type:'datetime-local'}],x=>({endAt:epoch(String(x.endAt))}),'改了马上生效。时间已经到了的，改到以后就重新开打。')}>宗主：修改结束时间</button>
-  <button type="button" className="secondary" disabled={busy} onClick={()=>open('调整首领战','petRaidEdit',{price:r.price,hp},
-   [{key:'price',label:'每次出手的羽币',type:'number'},{key:'hp',label:`${boss.name}剩下的气血（上限 ${count(boss.max)}）`,type:'number'}],
-   x=>({...(Number(x.price)!==r.price?{price:Number(x.price)}:{}),...(Number(x.hp)!==hp?{hp:Number(x.hp)}:{})}),'改了马上生效。气血不改就照现在实时的算。')}>宗主：调整首领战</button>
+  <button type="button" className="secondary" disabled={busy} onClick={()=>open('调整首领战','petRaidEdit',{price:r.price,hp,...(guardiansLeft?{guardianGuard}:{}),bossGuard},
+   [{key:'price',label:'每次出手的羽币',type:'number'},{key:'hp',label:`${boss.name}剩下的气血（上限 ${count(boss.max)}）`,type:'number'},
+    ...(guardiansLeft?[{key:'guardianGuard',label:'护法的防御倍数（0.5–10）',type:'number'} as const]:[]),{key:'bossGuard',label:`${r.bosses[r.bosses.length-1].name}的防御倍数（0.5–10）`,type:'number'}],
+   x=>({...(Number(x.price)!==r.price?{price:Number(x.price)}:{}),...(Number(x.hp)!==hp?{hp:Number(x.hp)}:{}),
+    ...(guardiansLeft&&Number(x.guardianGuard)!==guardianGuard?{guardianGuard:Number(x.guardianGuard)}:{}),...(Number(x.bossGuard)!==bossGuard?{bossGuard:Number(x.bossGuard)}:{})}),
+   '改了马上生效。气血不改就照现在实时的算。防御倍数从下一场出手起生效，正在打的那一场照开打时的打完。')}>宗主：调整首领战</button>
   <button type="button" className="ghost" disabled={busy} onClick={()=>open('结束首领战','petRaidStop',{},[],()=>({}),'现在就结束，不发奖。已经花掉的羽币不退。')}>宗主：结束（不发奖）</button>
  </div>;
 }
@@ -177,7 +181,7 @@ function RaidStage({go,raid:r,live,now,onClose}:{go:Live|Log;raid:Raid;live?:boo
  useEffect(()=>{if(!ready||!line)return;
   const first=live?Math.max(0,shown-1):0;sent.current=first;
   const start=first?line.steps[first-1].hp:{team:go.team.map(x=>x.hp),boss:go.boss.hp};
-  post({type:'raid:init',boss:{name:boss?.name??go.boss.name,max:go.boss.max,hp:live&&proj?proj.hp:start.boss,guard:boss?.guard??1,role:boss?.role??'首领'},
+  post({type:'raid:init',boss:{name:boss?.name??go.boss.name,max:go.boss.max,hp:live&&proj?proj.hp:start.boss,guard:goGuard(go),role:boss?.role??'首领'},
    team:go.team.map((f,i)=>({name:f.name||label(f.kind),max:f.max,hp:start.team[i]})),stages:r.bosses.map((b,i)=>({name:b.name.slice(-2),done:i<stageAt,now:i===stageAt})),note:live?'实时':'回放'});
  },[ready]); // eslint-disable-line react-hooks/exhaustive-deps
  // a replay steps on by itself
@@ -211,6 +215,13 @@ function RaidStage({go,raid:r,live,now,onClose}:{go:Live|Log;raid:Raid;live?:boo
  </div>,host);
 }
 const noStore=()=>()=>{};
+/** The 防御倍数 a go was fought with: the boss's defence over its own kind's at that level. */
+const goGuard=(go:Live|Log)=>{const own=petDefense(go.boss.kind,'ascend',go.boss.level);return Math.round((go.boss.defense??own)/own*10)/10};
+/** 「，白泽防御 ×3」 and the like, from what the owner has set now. */
+function guardText(r:Raid){
+ const g=r.bosses.find(b=>b.role==='护法')?.guard??1,lead=r.bosses[r.bosses.length-1];
+ return `${g!==1?`，护法防御 ×${g}`:''}${lead&&lead.guard!==1?`，${lead.name}防御 ×${lead.guard}`:''}`;
+}
 /** What one's own go has taken off the boss so far, on the clock. */
 function projectedDealt(r:Raid,go:Live|Log,t:number){
  const line=timelineOf(go as RaidGo),p=projected(r,t),until=p.fell&&p.fell.t<t?p.fell.t:t;
