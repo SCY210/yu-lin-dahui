@@ -37,10 +37,15 @@ const mount=async(i,owner)=>{
 };
 const buttons=r=>r.root.findAll(n=>n.type==='button');
 const button=(r,label)=>buttons(r).find(b=>text(b.props.children).startsWith(label));
+const fold=(r,label)=>buttons(r).find(b=>b.props.className==='pb-toggle'&&b.findAll(n=>n.type==='b'&&n.props.children===label).length);
 
 // 宗主观战 (2026-12-11): the owner opens 球友1's go, which is on now, in the boss view, and may leave at any time
 let r=await mount(0,true);
 assert.ok(text(r.toJSON()).includes('正在打：球友1'));
+// 整齐一点 (宗主 2026-12-11): the story and the owner's tools stay folded until tapped
+assert.equal(button(r,'宗主：修改结束时间'),undefined);assert.ok(!text(r.toJSON()).includes('昆仑山巅'));
+await act(async()=>fold(r,'宗主工具').props.onClick());assert.ok(button(r,'宗主：修改结束时间'));
+await act(async()=>fold(r,'活动说明').props.onClick());assert.ok(text(r.toJSON()).includes('每次最多派 6 只一起上'));
 await act(async()=>button(r,'观战：球友1').props.onClick());
 assert.ok(r.root.findAll(n=>n.props?.['aria-label']==='观战：球友1').length,'the boss view opens on 球友1\'s go');
 await act(async()=>button(r,'观战 球友1 · 退出').props.onClick());
@@ -66,4 +71,4 @@ await act(async()=>r.unmount());
  assert.equal(boxes().filter(b=>b.props.checked).length,6,'still six at most');
  await act(async()=>button(r,'全不选').props.onClick());await act(async()=>button(r,'选满 6 只').props.onClick());assert.ok(button(r,'出手 · 6 只'));
  await act(async()=>r.unmount());}
-console.log('PASS pet raid UI: the owner watches a go on now and leaves at will; members cannot; six pets a go at most');
+console.log('PASS pet raid UI: story and owner tools folded; the owner watches a go on now and leaves at will; members cannot; six pets a go at most');

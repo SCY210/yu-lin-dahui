@@ -33,6 +33,12 @@ const buttons=()=>renderer.root.findAllByType('button');
 const button=t=>buttons().find(b=>text(b).includes(t));
 const page=()=>text(renderer.toJSON());
 try{
+ // 整齐一点 (宗主 2026-12-11): six opponents at a time, the ones that can be challenged first; the rest on request
+ {const many=[...Array(9)].map((_,k)=>({playerId:'M'+k,name:'球友'+k,kind:'qing',stage:'adult',level:3,hp:k===0?0:80,max:100,wounded:k===0,tired:false,busy:false}));
+  await mount(React.createElement(PetBattleSection,{data:data(battle({opponents:many})),open,run,busy:false}));
+  assert.equal(buttons().filter(b=>text(b)==='光顾').length,6);assert.ok(!page().includes('球友0'),'the knocked-out one goes to the end');
+  await act(()=>button('看全部 9 位球友').props.onClick());assert.equal(buttons().filter(b=>text(b)==='光顾').length,9);
+  assert.ok(!page().includes('首领战'),'no raid, no switch');}
  // Data saved before 斗法 existed renders nothing rather than failing.
  await mount(React.createElement(PetBattleSection,{data:data(undefined),open,run,busy:false}));
  assert.equal(renderer.toJSON(),null);
@@ -182,7 +188,7 @@ try{
  await act(()=>button('宗主：灵宠道具价格').props.onClick());
  assert.deepEqual(forms.at(-1).values,{heal:80,revive:300,fruit:10,egg:300,pokeEgg:100,quicken:200});assert.deepEqual(forms.at(-1).convert({heal:'20',revive:'40',fruit:'6',egg:'200',pokeEgg:'120',quicken:'50'}),{heal:20,revive:40,fruit:6,egg:200,pokeEgg:120,quicken:50});
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle(),balance:500,open,busy:false}));
- assert.equal(button('回春丹').props.disabled,true,'full 气血 needs no pill');assert.ok(page().includes('回春丹 · 气血已满'));
+ assert.equal(button('回春丹'),undefined,'full 气血 and unhurt: no pill buttons at all');assert.equal(button('还魂丹'),undefined);
  // a kept pill is taken first, without coins, even when the coins would not do
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle({potionsHeld:{heal:2,revive:0},pets:{p1:{hp:30,max,full:5*3600000,wounded:false,spirit:false,wins:0,losses:1}}}),balance:0,open,busy:false}));
  await act(()=>button('服回春丹（存 2 颗）').props.onClick());
