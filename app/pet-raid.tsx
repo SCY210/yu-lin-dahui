@@ -1,5 +1,5 @@
 'use client';
-import {useCallback,useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState,useSyncExternalStore,type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
@@ -98,7 +98,7 @@ export function RaidBlock({data,battle,open,busy}:{data:ClubData;battle:BattleVi
   :spect?<RaidStage key={'w'+spect.go.id} go={spect.go} raid={spect.raid} live watch={spect.go.name} now={now} onClose={()=>setSpect(null)}/>
   :replay?<RaidStage key={'r'+replay.id} go={replay} raid={r} now={now} onClose={()=>setReplay(null)}/>:null;
  return <section className={'raid'+(r.on?'':' raid-over')} aria-label="首领战">
-  {r.on&&!r.wonAt&&<RaidStory raid={r}/>}
+  {r.on&&!r.wonAt&&<RaidFold label="活动说明" note="来历、怎么出战、怎么共斗、怎么领奖"><RaidStory raid={r}/></RaidFold>}
   <div className="raid-head"><b>首领战 · 昆仑</b><span>{r.wonAt?'白泽已被打倒':r.stoppedAt?'宗主已结束':r.on&&now<r.endAt?`还剩 ${left(r.endAt-now)}`:'时间到了，没有打倒白泽'}</span></div>
   <ol className="raid-stages">{r.bosses.map((b,i)=>{const hp=i===r.stage?proj.hp:b.hp,down=b.down||i===r.stage&&!!proj.fell;
    return <li key={i} className={down?'down':i===r.stage&&r.on?'now':''}>
@@ -113,7 +113,7 @@ export function RaidBlock({data,battle,open,busy}:{data:ClubData;battle:BattleVi
   {r.feed.some(x=>x.damage>0)&&<><h3>战况</h3><ul className="raid-feed">{r.feed.filter(x=>x.damage>0).slice(0,6).map((x,i)=><li key={i}><b>{x.name}</b> 带 {x.pets} 只灵宠打掉{r.bosses[x.stage]?.name??''} {count(x.damage)}{x.down?'，把它打倒了！':''}</li>)}</ul></>}
   {r.last&&!fighting&&<div className="pet-actions"><button type="button" className="ghost" onClick={()=>setReplay(r.last)}>回放我上一次出手</button></div>}
   <RaidRules raid={r}/>
-  {owner&&!r.wonAt&&!r.stoppedAt&&!(proj.fell&&r.stage===r.bosses.length-1)&&<OwnerTools raid={r} boss={r.bosses[r.stage]} hp={proj.hp} open={open} busy={busy}/>}
+  {owner&&!r.wonAt&&!r.stoppedAt&&!(proj.fell&&r.stage===r.bosses.length-1)&&<RaidFold label="宗主工具" note="结束时间、调整首领、奖励、排名资格、撤回伤害"><OwnerTools raid={r} boss={r.bosses[r.stage]} hp={proj.hp} open={open} busy={busy}/></RaidFold>}
   {owner&&!r.on&&view.canStart&&<OwnerStart open={open} busy={busy} defaults={view.defaults}/>}
   {box}
  </section>;
@@ -175,6 +175,12 @@ function Prizes({raid:r,me}:{raid:Raid;me:Raid['myPrize']}){
  return <div className="raid-prizes"><b>白泽被打倒了！奖励已经发出：</b>
   {me&&<p className="raid-mine">你第 {me.rank} 名：{me.egg?`${nameOf(me.egg.kind)}灵蛋（已放进储物戒）、`:''}{me.coins} 羽币。</p>}
   <ul>{(r.prizes??[]).slice(0,10).map(x=><li key={x.playerId}>第 {x.rank} 名 {x.name}：{x.egg?`${nameOf(x.egg.kind)}灵蛋 + `:''}{x.coins} 羽币</li>)}</ul></div>;
+}
+/** 整齐一点 (宗主 2026-12-11): a part of the 首领战 folded until tapped, like 首领战规则. */
+function RaidFold({label,note,children}:{label:string;note:string;children:ReactNode}){
+ const [open,setOpen]=useState(false);
+ return <div className="pet-fold"><button type="button" className="pb-toggle" aria-expanded={open} onClick={()=>setOpen(x=>!x)}><b>{label}</b><small>{note}</small><span aria-hidden="true">{open?'收起':'展开'}</span></button>
+  {open&&<div className="pet-fold-body">{children}</div>}</div>;
 }
 function RaidRules({raid:r}:{raid:Raid}){
  const [open,setOpen]=useState(false);
