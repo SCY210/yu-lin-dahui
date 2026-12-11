@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {petHundredLevelSince} from './pet-level-baseline';
 import {isGuest} from './guests';
 import {isClubOwner} from './ownership';
 import {parseDomainCommand} from './command-contract';
@@ -6,7 +7,7 @@ import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {eventRankingEnabled} from './event-ranking';
 import {realmLedger,type RatedGame} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
-import {affinityFor,fedAffinity,petLevelOf,petMaxLevel,petPokeKinds,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,type PetEggKind,petFruitItem,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetCarry,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
+import {affinityFor,fedAffinity,petAffinityOf,petLevelOf,petMaxLevel,petPokeKinds,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,type PetEggKind,petFruitItem,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetCarry,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
 export * from './pet-catalog';
 import {petBattleActionNames,petBattleAdminActions,petCaptureAdminActions,petDefense,petStats,type FightStage} from './pet-battle-rules';
 import {petDefenseFactor} from './pet-defense';
@@ -100,7 +101,7 @@ export function pickedOwnPet(h:PetHolding|undefined,now:number){
 }
 /** 自动携带的人选：自己储物戒里已破壳、没被押走的灵宠中亲密最高的（同样高的取先得到的）。 */
 export function bestHomePet(h:PetHolding|undefined,now:number){
- return (h?.items??[]).filter(x=>x.hatchedAt&&!activeCapture(x,now)).sort((a,b)=>b.affinity-a.affinity||a.at-b.at)[0];
+ return (h?.items??[]).filter(x=>x.hatchedAt&&!activeCapture(x,now)).sort((a,b)=>petAffinityOf(b)-petAffinityOf(a)||a.at-b.at)[0];
 }
 /** The member's own pet with them now: the one picked, unless it is away in 羁押. 自动携带（2026-12-11 起按宗主要求）：
  * 没选自己的灵宠时（从没选过，选的那只被押走、喂掉或被夺走）就算带着亲密最高的那只；记录由 autoCarry 补上。
@@ -148,7 +149,7 @@ export function petOf(p:Player,petId:string){
  return pet;
 }
 export function gamesOf(s:State,playerId:string,now:number){return countedGames(s,realmLedger(s,now).byPlayer.get(playerId))}
-function newPet(kind:PetKind,source:PetRecord['source'],now:number,extra:Partial<PetRecord>={}):PetRecord{return {id:crypto.randomUUID(),kind,at:now,source,affinity:0,...extra}}
+function newPet(kind:PetKind,source:PetRecord['source'],now:number,extra:Partial<PetRecord>={}):PetRecord{return {id:crypto.randomUUID(),kind,at:now,source,affinity:0,...(now>=petHundredLevelSince?{levelBaseline:{version:1 as const,at:now,affinity:0,offset:0}}:{}),...extra}}
 /** Put an egg straight into the nest when the nest is empty. */
 function nestIfEmpty(h:PetHolding,pet:PetRecord,now:number){if(!h.nest){h.nest=pet.id;pet.nestAt=now}}
 
@@ -408,7 +409,7 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
  const items=(h?.items??[]).map(pet=>{
   const stage=petStage(pet),companion=companionGames(pet,h?.carry,counted),away=!!activeCapture(pet,now),level=petLevelOf(pet);
   const stats=(st:FightStage)=>petStats(pet.kind,st,level,petDefense(pet.kind,st,level)*defenseFactor);
-  return {id:pet.id,kind:pet.kind,name:pet.name??petInfo(pet.kind)?.name??'',source:pet.source,...(pet.hidden?{hidden:true}:{}),stage,affinity:pet.affinity,level,
+  return {id:pet.id,kind:pet.kind,name:pet.name??petInfo(pet.kind)?.name??'',source:pet.source,...(pet.hidden?{hidden:true}:{}),stage,affinity:petAffinityOf(pet),level,...(pet.levelBaseline?.offset?{levelRestored:true}:{}),
    hatch:hatchProgress(pet,counted),inNest:h?.nest===pet.id,carried:carried===pet.id,games:companion,
    canHatch:stage==='egg'&&h?.nest===pet.id&&hatchProgress(pet,counted)>=petHatchGames,canGrow:!away&&canGrow(pet,companion),canAscend:!away&&canAscend(pet,companion),away,
    // 攻击、防御、气血上限 now and at the next stage (what a 破境丹 or growing up brings)
@@ -457,7 +458,7 @@ export function petFeed(s:State,a:Account,input:unknown,now:number){
  home(pet,now);
  const why=notFood(h,food,now);if(why)fail(why);
  const before=petLevelOf(pet);
- pet.affinity=fedAffinity(pet.affinity,pet.kind);
+ const affinity=petAffinityOf(pet);pet.affinity+=fedAffinity(affinity,pet.kind)-affinity;
  h.items=h.items.filter(x=>x.id!==food.id);
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petFeed',reason:'把重复的灵宠喂给同种灵宠',changes:{playerId:p.id,petId:pet.id,foodId:food.id,kind:food.kind,level:[before,petLevelOf(pet)],requestId:c.requestId}});
  return pet;

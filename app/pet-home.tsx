@@ -175,7 +175,7 @@ export function PetHome({data,open,run,busy=false}:Props){
   <div className="pet-top">
    <div className="pet-head">
     <h2>{pet?title(pet):'孵化巢空着'}{pet&&<span className="pet-seal">{petStageNames[pet.stage]}</span>}</h2>
-    {pet&&pet.stage!=='egg'&&<div className="pet-level"><b>亲密 Lv.{pet.level}{pet.nextAffinity?` · ${count(pet.affinity)}/${count(pet.nextAffinity)} 点`:'（满级）'}</b><div className="pet-bar"><i style={{width:lv+'%'}}/></div></div>}
+    {pet&&pet.stage!=='egg'&&<div className="pet-level"><b>亲密 Lv.{pet.level}{pet.nextAffinity?` · ${count(pet.affinity)}/${count(pet.nextAffinity)} 点`:'（满级）'}</b><div className="pet-bar"><i style={{width:lv+'%'}}/></div>{pet.levelRestored&&pet.level===20&&<small>旧版满级已保留，新增亲密可继续升级。</small>}</div>}
    </div>
    <PetStage pet={pet} warmedToday={pets.warmedToday} wounded={!!(pet&&battle?.pets[pet.id]?.wounded)} fruits={pets.fruit?.held??0} queue={queue}/>
   </div>

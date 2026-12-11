@@ -72,7 +72,9 @@ export function petLevel(affinity:number,kind:string){
  while(lo<hi){const mid=Math.ceil((lo+hi)/2);if(affinityFor(mid,kind)<=affinity)lo=mid;else hi=mid-1}
  return lo;
 }
-export const petLevelOf=(pet:{affinity:number;kind:string})=>petLevel(pet.affinity,pet.kind);
+/** 旧版封顶时的溢出亲密留在原记录里，只用建立起点后的新增亲密升级。 */
+export const petAffinityOf=(pet:Pick<PetRecord,'affinity'|'levelBaseline'>)=>Math.max(0,pet.affinity-(pet.levelBaseline?.offset??0));
+export const petLevelOf=(pet:Pick<PetRecord,'affinity'|'kind'|'levelBaseline'>)=>petLevel(petAffinityOf(pet),pet.kind);
 /** 这一级里走了多少（0–1），给亲密进度条用。 */
 export const levelProgress=(affinity:number,kind:string)=>{const lv=petLevel(affinity,kind),from=affinityFor(lv,kind);return lv>=petMaxLevel?1:(affinity-from)/(affinityFor(lv+1,kind)-from)};
 /** 喂同种灵宠固定增加 300 亲密，与照顾一样沿用递增曲线，不再保底升一级。 */
@@ -92,6 +94,7 @@ export type PetRecord={id:string;kind:PetKind;at:number;source:'draw'|'gift'|'sh
  /** Madrid days the egg was warmed by hand. */warmDays?:string[];
  /** When a 催灵火 was burnt on it: it counts as fully warmed from then on. */quickenedAt?:number;
  hatchedAt?:number;grownAt?:number;ascendedAt?:number;affinity:number;
+ /** 百级起点：历史亲密不删；offset 不再参与升级，之后新增的亲密照常累计。只建立一次。 */levelBaseline?:{version:1;at:number;affinity:number;offset:number};
  /** Today's care counts (Madrid day), clamped to petCareRules. */care?:{day:string}&Partial<Record<PetCareKind,number>>;
  /** 斗法 (lib/domain/pet-battle.ts): 气血 as recorded at `at`; it recovers from there with time and games. */fight?:{hp:number;at:number};
  /** When it last fought, either side: it rests for battleRestMs. */fought?:number;

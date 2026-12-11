@@ -3,7 +3,7 @@ import {isClubOwner} from './ownership';
 import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {pickedOwnPet,heldBy,isHiddenPet,holding,member,petDay,petOf,petStage} from './pets';
 import {madridWeek} from './pet-buffs';
-import {petHoldLimit,petLevelOf,type PetHolding,type PetRecord} from './pet-catalog';
+import {petHoldLimit,petAffinityOf,petLevelOf,type PetHolding,type PetRecord} from './pet-catalog';
 import {activeCapture,captureEnd,captureMs,captureRules,ropeKindIds,ropeOf} from './pet-capture-rules';
 import {fail,type Account,type Player,type State} from './types';
 
@@ -46,7 +46,7 @@ export function ropeBlock(s:Pick<State,'settings'|'matches'|'players'|'accounts'
 /** Its owner was carrying it: carry another pet of theirs instead, if they have one at home. */
 function carryAnother(h:PetHolding,pet:PetRecord,now:number){
  if(pickedOwnPet(h,now)?.id!==undefined)return;
- const next=h.items.filter(x=>x!==pet&&x.hatchedAt&&!activeCapture(x,now)).sort((a,b)=>b.affinity-a.affinity)[0];
+ const next=h.items.filter(x=>x!==pet&&x.hatchedAt&&!activeCapture(x,now)).sort((a,b)=>petAffinityOf(b)-petAffinityOf(a))[0];
  if(next)h.carry=[...(h.carry??[]),{petId:next.id,at:now,free:true}];
 }
 function pay(s:State,a:Account,p:Player,amount:number,reason:string,requestId:string,now:number){
@@ -140,7 +140,7 @@ export function petCaptureFree(s:State,a:Account,input:unknown,now:number){
 export function rescueOf(s:Pick<State,'players'|'accounts'|'settings'>,owner:Pick<Player,'id'|'pets'>,petId:string,now:number){
  const pet=owner.pets?.items.find(x=>x.id===petId),cap=pet&&activeCapture(pet,now);if(!pet||!cap)return;
  const captor=s.players.find(x=>x.id===cap.by),fit=(x:PetRecord)=>!!x.hatchedAt&&!activeCapture(x,now)&&!(captor&&isHiddenPet(s,captor.id,x));
- const guard=captor?.pets?.items.find(x=>x.id===cap.petId&&fit(x))??captor?.pets?.items.filter(fit).sort((a,b)=>b.affinity-a.affinity)[0];
+ const guard=captor?.pets?.items.find(x=>x.id===cap.petId&&fit(x))??captor?.pets?.items.filter(fit).sort((a,b)=>petAffinityOf(b)-petAffinityOf(a))[0];
  return {pet,cap,captor,guard,triedToday:(cap.tries??[]).some(t=>petDay(t)===petDay(now))};
 }
 /** 报仇: an owner whose pet this member caught in the last 7 days, and who has not hit back yet. */

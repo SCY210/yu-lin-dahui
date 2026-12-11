@@ -117,5 +117,31 @@ try{
  assert.equal(savedBattle.v,6);assert.equal(savedBattle.attacker.defense,api.petDefense('fire','adult',99));assert.equal(savedBattle.defender.defense,api.petDefense('fire','adult',60)*2);
  const replay=api.fight(savedBattle.attacker,savedBattle.defender,savedBattle.seed,savedBattle.v);assert.equal(replay.winner,savedBattle.winner);
  assert.deepEqual(replay.hp,[afterBattle.players.find(x=>x.id==='p1').pets.items.find(x=>x.id===regular.id).fight.hp,afterBattle.players.find(x=>x.id==='p0').pets.items.find(x=>x.id===own.id).fight.hp]);
+ // 旧满级修复走维护事务；并发读取只建立一次起点，之后的照顾、喂养和重发只增加新进度。
+ stored=await api.load();
+ const oldPet={id:'legacy-capped',kind:'fire',at:Date.parse('2026-12-10T23:30:00Z'),source:'shop',hatchedAt:Date.parse('2026-12-10T23:30:00Z'),affinity:1000000,curve:3};
+ const food={...oldPet,id:'legacy-food',affinity:0,hatchedAt:undefined};
+ stored.players.find(x=>x.id==='p1').pets.items.push(oldPet,food);
+ await api.save(stored,'fictional-legacy-fixture',await api.load());
+ const reads=await Promise.all([get('member1'),get('owner'),get('member2')]);
+ for(const read of reads)assert.equal(read.status,200,await read.clone().text());
+ const fixed=(await reads[0].json()).treasureShop.pets.items.find(x=>x.id===oldPet.id);
+ assert.equal(fixed.level,20);assert.equal(fixed.affinity,api.affinityFor(20,'fire'));assert.equal(fixed.levelRestored,true);
+ stored=await api.load();
+ const fixedRecord=stored.players.find(x=>x.id==='p1').pets.items.find(x=>x.id===oldPet.id),baseline=structuredClone(fixedRecord.levelBaseline);
+ assert.equal(fixedRecord.affinity,1000000);assert.equal(baseline.offset,1000000-api.affinityFor(20,'fire'));
+ assert.deepEqual(stored.players.find(x=>x.id==='p1').pets.battles[0],savedBattle,'历史战报不改写');
+ const migrations=stored.audits.filter(x=>x.action==='migratePetLevelBaseline').length;
+ r=await post('member1','petFeed',{petId:oldPet.id,foodId:own.id});assert.notEqual(r.status,200);
+ r=await post('member1','petCare',{petId:oldPet.id,tap:10});assert.equal(r.status,200,await r.clone().text());
+ const feedKey=crypto.randomUUID();
+ for(let i=0;i<2;i++){r=await post('member1','petFeed',{petId:oldPet.id,foodId:food.id},feedKey);assert.equal(r.status,200,await r.clone().text())}
+ await get('member1');stored=await api.load();
+ const progressed=stored.players.find(x=>x.id==='p1').pets.items.find(x=>x.id===oldPet.id);
+ assert.equal(progressed.affinity,1000310);assert.deepEqual(progressed.levelBaseline,baseline);
+ assert.equal(stored.audits.filter(x=>x.action==='migratePetLevelBaseline').length,migrations);
+ assert.ok(!stored.players.find(x=>x.id==='p1').pets.items.some(x=>x.id===food.id));
+ const progressView=(await (await get('member1')).json()).treasureShop.pets.items.find(x=>x.id===oldPet.id);
+ assert.equal(progressView.level,20);assert.equal(progressView.affinity,api.affinityFor(20,'fire')+310);
  console.log('PASS pets API: envelope replay key, stale-revision claim, warm, pill and egg purchase, one egg each, owner-only gifts and take-back with refund, no double charge, private records');
 }finally{db.close();Date.now=originalNow;delete globalThis.__petsApi}
