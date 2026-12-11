@@ -153,7 +153,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(me.stunned){me.stunned=false;step.kind='skip';step.stunned=true;step.note='被麻痹，动弹不得';st.steps.push(step);return}
  if(me.foiled){me.foiled=false;step.kind='skip';step.foiled=true;step.note='被声东击西骗过，扑了个空';me.missed=true;st.steps.push(step);return}
  if(move.cd)me.cd[move.id]=move.cd;
- const v=st.bv,lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv):undefined;
+ const v=st.bv,lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv,v,me.f.kind):undefined;
  const effect=skillEffectId(move.id);
  const base=damaging[effect],hits:DuelHit[]=[],mult=base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base;
  if(art){if(art.mult!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(duelHit(st,me,foe,art.mult,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}

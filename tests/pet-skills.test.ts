@@ -7,7 +7,7 @@ import type {PetKind,PetRecord} from '../lib/domain/pets';
 import {petBattle} from '../lib/domain/pet-battle';
 import {duelRoster} from '../lib/domain/pet-duel';
 import {carriedMoves,equippedArts,fightLearning,loadoutChoices,wisdomHoldLimit,wisdomPill} from '../lib/domain/pet-skills';
-import {loadoutSince,pickLoadout,artsFor,artEffect,fight,movesOf,petMaxHp,skillDamageFactor,wisdomCost} from '../lib/domain/pet-battle-rules';
+import {loadoutSince,pickLoadout,artsFor,artEffect,artPower,artTierSince,damaging,fight,movesOf,petMaxHp,skillDamageFactor,wisdomCost} from '../lib/domain/pet-battle-rules';
 import {startDuel,applyDuelMove,readySkills} from '../lib/domain/pet-duel-rules';
 
 const t0=Date.parse('2026-10-05T08:00:00Z'),day=86400000;
@@ -94,7 +94,7 @@ test('修炼: its own moves to Lv.5 (1+2+3+4 悟道丹), 秘术 of its element o
  // what goes into a fight: levels and the 秘术 carried, for the auto battle and the duel alike
  give(s,'A','water','adult');
  const log=petBattle(s,acct(s,'B'),{targetId:'A',petId:fox.id,requestId:uuid()},t0,()=>0.4);
- assert.equal(log.v,23);assert.equal(log.attacker.skills!.foxfire,5);assert.deepEqual(log.attacker.arts,['pojun']);
+ assert.equal(log.v,24);assert.equal(log.attacker.skills!.foxfire,5);assert.deepEqual(log.attacker.arts,['pojun']);
  assert.deepEqual(fight(log.attacker,log.defender,log.seed,log.v).winner,log.winner,'the replay fights the same');
  const roster=duelRoster(s,player(s,'B'),t0+day).find(f=>f.petId===fox.id)!;assert.deepEqual(roster.arts,['pojun']);assert.equal(roster.skills!.pojun,5);
 });
@@ -104,7 +104,7 @@ test('技能等级在战斗里：伤害、冷却和秘术；v6 及以前的战�
  const top={...base,skills:{basic:5,spark:5,foxfire:5,pojun:5,sanmei:5},arts:['sanmei' as const]};
  assert.deepEqual(movesOf(top,6).map(m=>m.id),['basic','spark','foxfire'],'v6: no 秘术, no levels');
  const v7=movesOf(top,7);assert.deepEqual(v7.map(m=>m.id),['basic','spark','foxfire','sanmei']);
- assert.equal(v7.find(m=>m.id==='foxfire')!.cd,2,'Lv.5 cools down one move faster');assert.equal(v7.find(m=>m.id==='sanmei')!.effect,artEffect('sanmei',5));
+ assert.equal(v7.find(m=>m.id==='foxfire')!.cd,2,'Lv.5 cools down one move faster');assert.equal(v7.find(m=>m.id==='sanmei')!.effect,artEffect('sanmei',5,7));
  assert.deepEqual(movesOf({...top,arts:['sanmei','pojun']},7).filter(m=>m.id==='pojun'||m.id==='sanmei').map(m=>m.id),['sanmei'],'grown: one 秘术 at most');
  assert.deepEqual(movesOf({...top,arts:['xuanbing']},7).map(m=>m.id),['basic','spark','foxfire'],'a 秘术 of another element does nothing');
  for(let seed=1;seed<=50;seed++)assert.deepEqual(fight(top,base,seed,6),fight(base,base,seed,6),'old rules ignore what was learnt');
@@ -116,4 +116,24 @@ test('技能等级在战斗里：伤害、冷却和秘术；v6 及以前的战�
  const who=st.turn;if(who===1)applyDuelMove(st,1,{type:'skill',skill:'basic'});
  assert.ok(readySkills(st,0).some(m=>m.id==='sanmei'));applyDuelMove(st,0,{type:'skill',skill:'sanmei'});
  assert.equal(st.steps.at(-1)!.move,'sanmei');assert.equal(st.sides[0].pets[0].cd.sanmei,3,'cools down');
+});
+
+test('秘术高一档（第 24 版）：Lv.1 就不比自己最强的招弱，修满更强；按种类系数只在 0.8～1.25；旧战报照原数值',()=>{
+ assert.equal(artTierSince,24);
+ const best=Math.max(...Object.values(damaging).map(x=>x??0));
+ for(const kind of ['phoenix','fire','duck','tiger'] as const){
+  const f=(lv:number)=>artPower('pojun',lv,24,kind).mult!;
+  assert.ok(f(1)>=best-0.1,`${kind} 破军 Lv.1 ×${f(1)} against the best own move ×${best}`);assert.ok(f(5)>f(1)+0.4);
+ }
+ assert.deepEqual(artPower('pojun',1,24,'phoenix'),{mult:1.84,crit:0.25});assert.deepEqual(artPower('pojun',5,24,'duck'),{mult:3.63,crit:0.45});
+ assert.equal(artPower('pojun',3,24,'tiger').mult,2.6,'a kind not listed: ×1');
+ // before v24 nothing changes, whatever the kind
+ assert.deepEqual(artPower('pojun',1,23,'duck'),{mult:1,crit:0.18});assert.deepEqual(artPower('sanmei',5,23,'fire'),{mult:1.8});
+ assert.equal(artEffect('pojun',1,24,'phoenix'),'伤害 ×1.84，会心几率 25%');
+ const max=petMaxHp('phoenix','ascend',20),base={kind:'phoenix' as const,stage:'ascend' as const,level:20,hp:max,max};
+ const art={...base,skills:{pojun:1},arts:['pojun' as const],moves:['pojun'] as const};
+ for(let seed=1;seed<=40;seed++)assert.deepEqual(fight({...art,moves:[...art.moves]},base,seed,23).winner,fight({...art,moves:[...art.moves]},base,seed,23).winner);
+ let wins=0;for(let seed=1;seed<=300;seed++)if(fight({...art,moves:[...art.moves]},base,seed,24).winner===0)wins++;
+ let old=0;for(let seed=1;seed<=300;seed++)if(fight({...art,moves:[...art.moves]},base,seed,23).winner===0)old++;
+ assert.ok(wins>old+20,`a Lv.1 秘术 now helps (${wins} against ${old} of 300)`);
 });

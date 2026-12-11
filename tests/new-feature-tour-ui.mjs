@@ -21,7 +21,7 @@ try{
  await act(()=>button('下一步').props.onClick());assert.ok(page().includes('45 羽币一颗，最多存 60 颗'),'the price the owner set');assert.ok(page().includes('修满一招共 10 颗'));
  await act(()=>button('上一步').props.onClick());assert.ok(page().includes('2/4'));
  await act(()=>button('下一步').props.onClick());await act(()=>button('下一步').props.onClick());
- assert.ok(page().includes('4/4')&&page().includes('三昧真火')&&page().includes('九霄神雷')&&page().includes('伤害 ×1.6，会心几率 38%'),'the six 秘术 with Lv.1 and Lv.5');
+ assert.ok(page().includes('4/4')&&page().includes('三昧真火')&&page().includes('九霄神雷')&&page().includes('伤害 ×2.9，会心几率 45%'),'the six 秘术 with Lv.1 and Lv.5');
  assert.ok(!button('下一步')&&!button('跳过'));assert.equal(tourSeen('acc-1'),false);
  await act(()=>button('去灵宠园').props.onClick());assert.equal(opened,1);assert.equal(ui.toJSON(),null);assert.equal(tourSeen('acc-1'),true);
  await act(()=>ui.unmount());

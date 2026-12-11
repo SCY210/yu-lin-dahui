@@ -5,10 +5,10 @@ import {isNature,petNatures,type NatureId} from './pet-natures';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=23;
+export const battleRulesVersion=24;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
- * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）；v21 等级压制从相差 10 级才开始（levelGrace）；v22 技能每级差距加大（skillGrowth）。 */
+ * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）；v21 等级压制从相差 10 级才开始（levelGrace）；v22 技能每级差距加大（skillGrowth）。 v24 秘术高一档（artTierSince）：每个秘术 Lv.1 就和灵宠自己最强的招差不多，修满明显更强。*/
 export const replayableFrom=2;
 export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip','petLoadout','petRaidHit'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
@@ -329,9 +329,25 @@ export const artsFor=(kind:PetKind)=>artIds.filter(id=>petArts[id].element==='�
 /** How many 秘术 it takes into a fight: none as a baby, one grown (the one chosen), both once ascended. */
 export const artSlots:Record<FightStage,number>={baby:0,adult:1,ascend:2};
 const lvClamp=(lv:number|undefined)=>Math.min(skillMaxLevel,Math.max(1,Math.floor(lv??1)));
-/** What a 秘术 does at a level. */
-export function artPower(id:ArtId,level:number):{mult?:number;hits?:number;odds?:number;heal?:number;crit?:number}{
- const k=lvClamp(level)-1;
+/** 秘术高一档（v24，2026-12-11 宗主：秘术应该比灵宠自己的技能高一档，要不然谁买）：从 v24 起 Lv.1 就和灵宠自己最强的招
+ * （×1.7～1.9）差不多，每级照旧往上加，修满比任何自己的招都强一截；冷却照旧 4 回合。之前（v7～v23）秘术 Lv.1 比自己的强招弱，
+ * 要修到 Lv.4～5 才追上，旧战报照原数值回放。 */
+export const artTierSince=24;
+/** v24 秘术伤害和回血再乘的种类系数，用模拟调出来（scripts/pet-art-tune.ts：化形 Lv.20、技能全修满、每种带破军和自己五行的秘术，
+ * 同稀有度互打）：耐打或会复活的灵宠能多放几次秘术，靠特色技能的灵宠带秘术要让出技能，不调的话强弱会大洗牌。宗主选了折中：
+ * 往不带秘术时的强弱调，但系数只在 0.8～1.25 之间，秘术对每种灵宠都还是高一档。没列的是 1。 */
+export const artKindFactor:Partial<Record<PetKind,number>>={qing:0.98,fire:1.25,water:0.82,dragon:1.2,phoenix:0.8,qilin:0.8,turtle:0.81,kun:1.16,axolotl:1.25,duck:1.25,moon:1.11,fairy:1.25,psyduck:1.25,pikachu:1.2,wolf:1.13,panda:0.8,leopard:1.25,baize:0.8};
+/** What a 秘术 does at a level under rules `v`; from v24 its damage and healing ×the kind's artKindFactor. */
+export function artPower(id:ArtId,level:number,v:number=battleRulesVersion,kind?:PetKind):{mult?:number;hits?:number;odds?:number;heal?:number;crit?:number}{
+ const k=lvClamp(level)-1,f=kind?artKindFactor[kind]??1:1,r=(x:number)=>Math.round(x*f*100)/100;
+ if(v>=artTierSince)switch(id){
+  case 'sanmei':return {mult:r(2.1+0.2*k)};
+  case 'xuanbing':return {mult:r(1.6+0.1*k),odds:0.4+0.1*k};
+  case 'wanjian':return {mult:r(0.6+0.05*k),hits:4};
+  case 'shenlei':return {mult:r(2+0.2*k)};
+  case 'budong':return {heal:r(0.3+0.05*k)};
+  case 'pojun':return {mult:r(2.3+0.15*k),crit:0.25+0.05*k};
+ }
  switch(id){
   case 'sanmei':return {mult:1+0.2*k};
   case 'xuanbing':return {mult:0.8,odds:0.25+0.1*k};
@@ -343,8 +359,8 @@ export function artPower(id:ArtId,level:number):{mult?:number;hits?:number;odds?
 }
 const pct=(x:number)=>Math.round(x*100);
 const times=(x:number)=>`×${Math.round(x*100)/100}`;
-export function artEffect(id:ArtId,level:number){
- const p=artPower(id,level);
+export function artEffect(id:ArtId,level:number,v:number=battleRulesVersion,kind?:PetKind){
+ const p=artPower(id,level,v,kind);
  switch(id){
   case 'sanmei':return `伤害 ${times(p.mult!)}，灼烧 3 回合`;
   case 'xuanbing':return `伤害 ${times(p.mult!)}，${pct(p.odds!)}% 冰封对方一回合`;
@@ -391,7 +407,7 @@ export function movesOf(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'>,v
  const own=skillsAt(f.kind,f.stage,v);if(v<7)return own;
  const arts=(f.arts??[]).filter(id=>isArt(id)&&artsFor(f.kind).includes(id)).slice(0,artSlots[f.stage]);
  const all=[...own.map(s=>{const cut=skillCdCut(s.id,s.cd,skillLevelOf(f,s.id,v),v);return cut?{...s,cd:s.cd-cut}:s}),
-  ...arts.map(id=>({id,name:petArts[id].name,effect:artEffect(id,skillLevelOf(f,id,v)),cd:petArts[id].cd}))];
+  ...arts.map(id=>({id,name:petArts[id].name,effect:artEffect(id,skillLevelOf(f,id,v),v,f.kind),cd:petArts[id].cd}))];
  return v<loadoutSince?all:pickLoadout(all,f.moves??(f.kind==='puni'?['seal_void','seal_life','thunder']:undefined));
 }
 /** 携带四技能 (v20, 2026-12-11 宗主): a pet takes at most loadoutSize moves into a fight. Its 普通攻击 (the first move, no
@@ -406,7 +422,7 @@ export function pickLoadout<T extends {id:string}>(all:readonly T[],chosen:reado
 }
 /** How hard a move hits in all, for picking the hardest one: the same as before for v6 and older. */
 export function movePower(f:Pick<Fighter,'skills'>,id:SkillId,v:number=battleRulesVersion){
- if(isArt(id)){const p=artPower(id,skillLevelOf(f,id,v));return (p.mult??0)*(p.hits??1)}
+ if(isArt(id)){const p=artPower(id,skillLevelOf(f,id,v),v,(f as Partial<Fighter>).kind);return (p.mult??0)*(p.hits??1)}
  const effect=skillEffectId(id),m=damaging[effect];return m===undefined?undefined:m*(hitsOf[effect]??1)*(v>=7?skillDamageFactor(skillLevelOf(f,id,v),v,(f as Partial<Fighter>).kind):1);
 }
 
@@ -518,7 +534,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(me.foiled){me.foiled=false;step.foiled=true;step.note='被声东击西骗过，扑了个空';step.hp=hp();steps.push(step);me.lastHit=false;return}
   if(move.cd)me.cd[move.id]=move.cd;
   const hits:NonNullable<BattleStep['hits']>=[];
-  const lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv):undefined;
+  const lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv,v,me.f.kind):undefined;
   const effect=skillEffectId(move.id);
   const base=damaging[effect],mult=base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base;
   if(art){if(art.mult!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(hit(me,foe,art.mult,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}

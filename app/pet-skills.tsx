@@ -30,9 +30,9 @@ export function PetSkillPanel({pet,learning,open,busy}:{pet:Pet;learning:Learnin
     {open_&&!passive&&max&&<small className="pk-max">已满级</small>}</li>})}</ul>
   <h4>秘术 <small>{slots?`${elementOf(pet.kind as never)}系和通用的可以学，${stage==='adult'?'成年最多带 1 个':'化形最多带 2 个'}，算在四个携带技能里`:'成年以后才能学'}</small></h4>
   <ul className="pb-skills">{arts.map(id=>{const art=petArts[id as ArtId],learnt=known.includes(id),lv=lvOf(mine?.skills,id),on=equipped.includes(id);
-   const learn=()=>open(`学秘术：${art.name}`,'petArtLearn',{petId:pet.id,art:id},[],x=>({petId:x.petId,art:x.art}),`用 ${wisdomCost.learn} 颗${pill}学会${art.name}（Lv.1：${artEffect(id,1)}；修炼到 Lv.5：${artEffect(id,5)}）。储物戒里有 ${held} 颗。`);
-   const upArt=()=>up(id,art.name,wisdomCost.artUp(lv),lv,artEffect(id,lv+1));
-   return <li key={id} className={learnt?'':'locked'}><b>{art.name}{learnt?` Lv.${lv}`:''}</b>{artEffect(id,learnt?lv:1)}{!learnt?`（满级：${artEffect(id,skillMaxLevel)}）`:''}{learnt&&slots?on?' · 带着':' · 没带':''}
+   const learn=()=>open(`学秘术：${art.name}`,'petArtLearn',{petId:pet.id,art:id},[],x=>({petId:x.petId,art:x.art}),`用 ${wisdomCost.learn} 颗${pill}学会${art.name}（Lv.1：${artEffect(id,1,undefined,pet.kind as never)}；修炼到 Lv.5：${artEffect(id,5,undefined,pet.kind as never)}）。储物戒里有 ${held} 颗。`);
+   const upArt=()=>up(id,art.name,wisdomCost.artUp(lv),lv,artEffect(id,lv+1,undefined,pet.kind as never));
+   return <li key={id} className={learnt?'':'locked'}><b>{art.name}{learnt?` Lv.${lv}`:''}</b>{artEffect(id,learnt?lv:1,undefined,pet.kind as never)}{!learnt?`（满级：${artEffect(id,skillMaxLevel,undefined,pet.kind as never)}）`:''}{learnt&&slots?on?' · 带着':' · 没带':''}
     <div className="pet-actions">
      {!learnt&&slots>0&&button(wisdomCost.learn,'学习',learn)}
      {learnt&&lv<skillMaxLevel&&button(wisdomCost.artUp(lv),`修炼到 Lv.${lv+1}`,upArt)}
