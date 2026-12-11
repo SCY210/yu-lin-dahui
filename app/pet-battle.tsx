@@ -276,7 +276,7 @@ function BattleReplay({log,onClose,onRope}:{log:Log;onClose:()=>void;onRope?:()=
   if(at<0||!result)return;
   if(at>=steps.length){post({type:'arena:end',winner:result.winner});return}
   const s=steps[at];
-  post({type:'arena:step',by:s.by,hit:!!s.hits?.length&&!s.burn,miss:!!s.hits?.length&&s.hits.every(h=>h.miss),heal:!!s.heal,burn:!!s.burn,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:1-s.by});
+  post({type:'arena:step',by:s.by,move:s.move,hit:!!s.hits?.length&&!s.burn,miss:!!s.hits?.length&&s.hits.every(h=>h.miss),heal:!!s.heal,burn:!!s.burn,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:1-s.by});
   const t=setTimeout(()=>setAt(at+1),s.down||s.rise?1700:1250);return()=>clearTimeout(t);
  },[at,result,steps,post]);
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose()};addEventListener('keydown',key);return()=>removeEventListener('keydown',key)},[onClose]);

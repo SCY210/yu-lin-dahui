@@ -144,7 +144,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  else if(move.id==='rend')hits.push(hit(st,me,foe,mult!,{crit:0.36}));
  else if(move.id==='ambush')hits.push(hit(st,me,foe,wasFresh||foeMissed?mult!:1));
  else if(move.id==='surge')hits.push(hit(st,me,foe,mult!,{noWeak:true}));
- else if(move.id==='thunder')hits.push(hit(st,me,foe,mult!,{ignoreDef:true}));
+ else if(move.id==='thunder'||move.id==='laser')hits.push(hit(st,me,foe,mult!,{ignoreDef:true}));
  else if(mult!==undefined)hits.push(hit(st,me,foe,mult));
  const landed=hits.length>0&&hits.every(h=>!h.miss);
  if(move.id==='spark'&&landed){foe.burn=3;foe.burnBy='spark';step.note='灼烧'}
@@ -154,6 +154,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(move.id==='budong'){me.guard=Math.max(me.guard,2);step.note='不动明王护体'}
  if(move.id==='howl'&&landed&&draw(st)<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
  if(move.id==='flash'&&landed&&draw(st)<0.2&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
+ if(move.id==='zap'&&landed&&draw(st)<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
  if(move.id==='shell'){me.guard=Math.max(me.guard,2);step.note='玄甲护体'}
  if(move.id==='mountain'){me.armor=3;step.note='防御上升'}
  if(move.id==='soar'){me.dodge=true;me.dodgeOdds=1;step.note='扶摇而上'}
@@ -168,7 +169,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(move.id==='feint'&&landed&&draw(st)<feintOdds){foe.foiled=true;step.note='声东击西'}
  const share=art?.heal??(heals[move.id]===undefined?undefined:v>=7?heals[move.id]!*skillHealFactor(lv):heals[move.id]);
  if(share!==undefined){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(me.f.max*share));step.heal=me.hp-before}
- if(move.id==='swallow'){const dealt=hits.reduce((n,h)=>n+h.damage,0),before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(dealt/2));if(me.hp>before)step.heal=me.hp-before}
+ if(move.id==='swallow'||move.id==='heart'){const dealt=hits.reduce((n,h)=>n+h.damage,0),before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(dealt/2));if(me.hp>before)step.heal=me.hp-before}
  if(hits.length){step.hits=hits;me.missed=!landed}
  Object.assign(step,snapshot(st));
  const down=fall(st,j,step);Object.assign(step,snapshot(st));st.steps.push(step);

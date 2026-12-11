@@ -5,7 +5,7 @@ import {petMaxHp,side,type FightStage} from '../lib/domain/pet-battle-rules';
 import {applyDuelMove,duelElement,duelMoveLimit,duelOutcome,duelWaitingFor,forfeitDuel,readySkills,startDuel,timeoutMove,type DuelFighter,type DuelState} from '../lib/domain/pet-duel-rules';
 
 const f=(kind:PetKind,stage:FightStage='adult',extra:Partial<DuelFighter>={}):DuelFighter=>{const max=petMaxHp(kind,stage,5);return {kind,stage,level:5,hp:max,max,petId:kind+'-'+stage,name:kind,...extra}};
-const duel=(a:DuelFighter[],b:DuelFighter[],seed=7)=>startDuel([{playerId:'A',pets:a},{playerId:'B',pets:b}],seed);
+const duel=(a:DuelFighter[],b:DuelFighter[],seed=7,bv?:number)=>startDuel([{playerId:'A',pets:a},{playerId:'B',pets:b}],seed,bv);
 const play=(st:DuelState,i:0|1,skill:string)=>applyDuelMove(st,i,{type:'skill',skill:skill as never});
 
 test('约战: the faster lead moves first (the challenged side on a tie), then the two sides take turns; out of turn is refused',()=>{
@@ -48,10 +48,21 @@ test('水幕 halves the damage of the other side\'s next move, not the one after
  play(guarded,0,'basic');assert.equal(guarded.sides[0].pets[0].guard,0,'gone once it moves again');
 });
 
-test('泡泡 adds one to every cooling skill of the other pet',()=>{
- const st=duel([f('axolotl')],[f('fire')],9);st.turn=0;
+test('泡泡 adds one to every cooling skill of the other pet (rules v7, before 樱冠六角 changed its moves)',()=>{
+ const st=duel([f('axolotl')],[f('fire')],9,7);st.turn=0;
  play(st,0,'bubble');
  if(!st.steps.at(-1)!.hits![0].miss)assert.deepEqual([st.sides[1].pets[0].cd.spark,st.sides[1].pets[0].cd.foxfire],[1,1]);
+});
+
+test('樱冠六角 from rules v8: 爱心光波 draws back half the damage, 樱花激光 ignores defence, the old moves are gone',()=>{
+ const st=duel([f('axolotl','ascend',{hp:50})],[f('turtle','ascend')],3);st.turn=0;
+ assert.deepEqual(readySkills(st,0).map(s=>s.id),['bubbleshot','heart','zap','laser']);
+ assert.throws(()=>play(st,0,'bubble'),/用不了/);
+ play(st,0,'heart');const hit=st.steps.at(-1)!;
+ if(!hit.hits![0].miss)assert.equal(hit.heal,Math.round(hit.hits![0].damage/2));
+ const laser=(defense:number)=>{const d=duel([f('axolotl','ascend')],[f('turtle','ascend',{defense})],4);d.turn=0;play(d,0,'laser');return d.steps.at(-1)!.hits![0].damage};
+ assert.equal(laser(5),laser(500),'樱花激光 ignores defence');
+ const old=duel([f('axolotl')],[f('fire')],9,7);assert.deepEqual(readySkills(old,0).map(s=>s.id),['pat','bubble','regen']);
 });
 
 test('a fallen pet: its side picks the next before anyone moves; the last one down ends it',()=>{

@@ -67,6 +67,8 @@ test('雷纹白虎、镇岳玄武、北冥鲲鹏: 雷霆虎魄 hits three times,
 test('广寒灵兔: 清辉 weakens the other side, 月华 heals and guards, 满月 goes first',()=>{
  const side=(kind:PetKind)=>{const max=petMaxHp(kind,'ascend',5);return {kind,stage:'ascend' as const,level:5,hp:max,max}};
  assert.deepEqual(skillsAt('moon','ascend').map(x=>x.name),['软拍','清辉','月华','满月']);
+ assert.deepEqual(skillsAt('axolotl','ascend').map(x=>x.name),['泡泡弹','爱心光波','霹雷','樱花激光'],'樱冠六角 from rules v8');
+ assert.deepEqual(skillsAt('axolotl','ascend',7).map(x=>x.name),['拍打','泡泡','再生','樱潮'],'older battles replay with its old moves');
  const steps=[] as ReturnType<typeof fight>['steps'];
  for(let seed=1;seed<=80;seed++)steps.push(...fight(side('moon'),side('qilin'),seed).steps.filter(x=>x.by===0));
  assert.ok(steps.some(x=>x.move==='lull'&&x.note==='对方攻击下降'));
