@@ -88,3 +88,4 @@
 .pb-rope-title{font-size:20px}
 .pb-rope-result.taken .pb-rope-title,.pb-rope-result.caught .pb-rope-title{color:var(--primary)}
 .pb-rope-result .pet-actions{justify-content:center}
+.pb-members .pb-member-name{background:var(--primary,#b3372a)}

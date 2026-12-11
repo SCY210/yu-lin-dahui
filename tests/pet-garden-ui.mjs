@@ -69,8 +69,15 @@ try{
  // 宗主：全宗斗法与光顾
  if(ui)await act(()=>ui.unmount());
  const side=(name,kind)=>({name,kind,petName:'',stage:'baby'});
- await act(async()=>{ui=create(React.createElement(Overview,{view:{battles:[{id:'x',at:Date.UTC(2026,11,10,18),attacker:side('阿A','fire'),defender:side('阿B','qilin'),winner:0,knockout:true,rescue:false,rope:'caught'}],visits:[{at:Date.UTC(2026,11,10,19),by:'阿C',to:'阿D'}]},onClose:()=>{}}))});
+ await act(async()=>{ui=create(React.createElement(Overview,{view:{battles:[{id:'x',at:Date.UTC(2026,11,10,18),attacker:side('阿A','fire'),defender:side('阿B','qilin'),winner:0,knockout:true,rescue:false,rope:'caught'}],visits:[{at:Date.UTC(2026,11,10,19),by:'阿C',to:'阿D'}],limits:{perDay:1,perWeek:3,challengedPerDay:2,rounds:12},
+  members:[{playerId:'b',name:'阿B',sortiesToday:0,sortiesWeek:1,challengedToday:2,challengedWeek:5,wins:3,losses:6,tally:{since:Date.UTC(2026,11,11,9),sorties:4,challenged:9,beaten:6}},
+   {playerId:'c',name:'阿C',sortiesToday:0,sortiesWeek:0,challengedToday:0,challengedWeek:0,wins:0,losses:0,tally:null}]},onClose:()=>{}}))});
+ // the 球友 tab comes first: each one's 出征 and 被挑战, today, this week and in all
+ assert.ok(page().includes('出征 今天 0 · 本周 1　被挑战 今天 2 · 本周 5'),page());
+ assert.ok(page().includes('累计（12/11 起）：出征 4 次，被挑战 9 次，其中守家输 6 次 · 灵宠总战绩 3 胜 6 负'));
+ assert.ok(page().includes('累计：还没有记录'));assert.ok(page().includes('出征上限每天 1 次、每周 3 次'));
+ await act(()=>button('斗法 1').props.onClick());
  assert.ok(page().includes('攻胜'));assert.ok(page().includes('阿A的焰尾灵狸挑战阿B的碧玉麒麟 · 击倒 · 缚灵索捆走了败方'));
  await act(()=>button('光顾 1').props.onClick());assert.ok(page().includes('阿C 光顾了 阿D 的灵宠园'));
- console.log('PASS pet garden UI: visit recorded, owner overview, every pet with names, eggs with progress and pets held, challenge and rescue from the visit, reasons on the button, empty and failed reads');
+ console.log('PASS pet garden UI: visit recorded, owner overview with sorties and challenges per member, every pet with names, eggs with progress and pets held, challenge and rescue from the visit, reasons on the button, empty and failed reads');
 }finally{if(ui)await act(()=>ui.unmount());globalThis.fetch=oldFetch}

@@ -5,7 +5,7 @@ import {gamesOf,holding,isHiddenPet,member} from './pets';
 import {activeCapture} from './pet-capture-rules';
 import {petInfo,petAffinityOf,petLevelOf,type PetRecord} from './pet-catalog';
 import {battleSpirit,restingUntil,sortieShare,stageRank,winShare,woundHealAt,type FightStage} from './pet-battle-rules';
-import {fightStage,isWounded,limitsOf,petHp,playingNow,rival,setFight,sortieBlock} from './pet-battle';
+import {addTally,fightStage,isWounded,limitsOf,petHp,playingNow,rival,setFight,sortieBlock} from './pet-battle';
 import {duelSizes,duelWaitingFor,type DuelFighter,type DuelSize,type DuelState} from './pet-duel-rules';
 import {duelInviteMs,duelLogLimit,duelOf,duelsKept,duelsOf,liveDuel,type PetDuel,type PetDuelLog} from './pet-duel-store';
 import {fail,type Account,type Player,type State} from './types';
@@ -129,7 +129,7 @@ export function settlePetDuel(s:State,duelId:string,st:DuelState,now:number):Pet
  });
  coins=Math.round(coins);
  // the one who asked uses a sortie; matched, both asked
- for(const p of d.match?players:[players[0]]){const h=holding(p!);h.sorties=[...(h.sorties??[]).filter(t=>now-t<8*86400000),now]}
+ for(const p of d.match?players:[players[0]]){const h=holding(p!);h.sorties=[...(h.sorties??[]).filter(t=>now-t<8*86400000),now];addTally(h,now,{sorties:1})}
  const log:PetDuelLog={id:d.id,at:now,size:d.size,players:[d.from,d.to],names:[players[0].name,players[1].name],
   pets:st.sides.map(side=>side.pets.map(x=>({petId:x.petId,kind:x.f.kind,stage:x.f.stage,level:x.f.level,name:x.name,hp:x.f.hp,max:x.f.max,end:x.hp}))) as PetDuelLog['pets'],
   winner:won,reason:st.end.reason,coins,steps:st.steps};

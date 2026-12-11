@@ -84,6 +84,11 @@ export function playingNow(s:State,playerId:string,now:number){
 const sameDay=(times:readonly number[]|undefined,now:number)=>(times??[]).filter(t=>petDay(t)===petDay(now)).length;
 const sameWeek=(times:readonly number[]|undefined,now:number)=>(times??[]).filter(t=>madridWeek(t)===madridWeek(now)).length;
 const recent=(times:readonly number[]|undefined,now:number,keep:number)=>(times??[]).filter(t=>now-t<keep);
+/** Add to a member's 累计 (PetHolding.tally): what the owner of the club sees in the overview. */
+export function addTally(h:PetHolding,now:number,add:Partial<Record<'sorties'|'challenged'|'beaten',number>>){
+ const t=h.tally??{since:now,sorties:0,challenged:0,beaten:0};
+ h.tally={...t,sorties:t.sorties+(add.sorties??0),challenged:t.challenged+(add.challenged??0),beaten:t.beaten+(add.beaten??0)};
+}
 function fighter(s:State,p:Player,pet:PetRecord,hp:{hp:number;max:number},home=false):PetBattleSide{
  const stage=fightStage(pet)!,level=petLevelOf(pet);
  return {playerId:p.id,petId:pet.id,kind:pet.kind,stage,level,hp:hp.hp,max:hp.max,defense:petDefenseOf(s,p.id,pet.kind,stage,level,home),name:pet.name??petInfo(pet.kind)?.name??'',...fightLearning(pet,stage)};
@@ -162,11 +167,12 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
   if(i===r.winner){x.pet.spirits=[...(x.pet.spirits??[]).slice(-4),now];x.pet.affinity+=Math.round(battleSpirit.affinity*share);x.pet.wins=(x.pet.wins??0)+1}
   else x.pet.losses=(x.pet.losses??0)+1;
  });
+ addTally(h,now,{sorties:rescue?0:1});addTally(holding(q),now,{challenged:1,beaten:r.winner===0?1:0});
  if(rescue){
   rescue.cap.tries=[...(rescue.cap.tries??[]).slice(-4),now];
   if(r.winner===0){rescue.cap.until=now;rescue.cap.how='rescue'}
  }else{
-  theirs.challenged=[...recent(theirs.challenged,now,2*day),now];
+  theirs.challenged=[...recent(theirs.challenged,now,8*day),now];
   h.sorties=[...recent(h.sorties,now,8*day),now];
  }
  const coins=r.knockout?Math.round(battleSpirit.knockout*share):0,log:PetBattleLog={id:c.requestId,at:now,v:battleRulesVersion,seed,attacker,defender,winner:r.winner,knockout:r.knockout,coins,...(rescue?{rescue:rescue.pet.id}:{})};
@@ -324,7 +330,15 @@ export function applyPetBattle(s:State,a:Account,action:string,input:unknown,now
 /** The member's own 斗法 view: each pet's 气血 and marks, what is left this week, their battles and who they may challenge. */
 /** For the owner only: every 斗法 and 光顾 in the club, newest first. Each battle is kept by both sides; counted once. */
 export const overviewLimit=60;
-function clubOverview(s:State){
+/** 宗主看每位球友：今天和本周出征、灵宠被挑战几次（宗主重置后从 0 算），累计（不受重置影响）和灵宠的胜负；被挑战多的排前面。 */
+function memberCounts(s:State,now:number){
+ return s.players.filter(p=>p.enabled&&!isGuest(s,p.id)&&s.accounts.some(x=>x.playerId===p.id)).map(p=>{const h=p.pets,items=h?.items??[];
+  const challenged=items.flatMap(x=>x.challenged??[]);
+  return {playerId:p.id,name:p.name,sortiesToday:sameDay(h?.sorties,now),sortiesWeek:sameWeek(h?.sorties,now),challengedToday:sameDay(challenged,now),challengedWeek:sameWeek(challenged,now),
+   wins:items.reduce((n,x)=>n+(x.wins??0),0),losses:items.reduce((n,x)=>n+(x.losses??0),0),tally:h?.tally??null};
+ }).sort((x,y)=>y.challengedWeek-x.challengedWeek||y.sortiesWeek-x.sortiesWeek||(y.tally?.challenged??0)-(x.tally?.challenged??0)||x.name.localeCompare(y.name,'zh-CN'));
+}
+function clubOverview(s:State,now:number){
  const names=new Map(s.players.map(x=>[x.id,x.name])),seen=new Set<string>(),battles:PetBattleLog[]=[],visits:{by:string;to:string;at:number}[]=[];
  for(const p of s.players){
   for(const b of p.pets?.battles??[])if(!seen.has(b.id)){seen.add(b.id);battles.push(b)}
@@ -334,6 +348,7 @@ function clubOverview(s:State){
  return {
   battles:battles.sort((x,y)=>y.at-x.at).slice(0,overviewLimit).map(b=>({id:b.id,at:b.at,attacker:side(b.attacker),defender:side(b.defender),winner:b.winner,knockout:b.knockout,rescue:!!b.rescue,rope:b.rope?.result??null})),
   visits:visits.sort((x,y)=>y.at-x.at).slice(0,overviewLimit).map(v=>({at:v.at,by:names.get(v.by)??'',to:names.get(v.to)??''})),
+  members:memberCounts(s,now),limits:limitsOf(s),
  };
 }
 export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
@@ -353,5 +368,5 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
   return {...b,attacker:side===0?b.attacker:{...b.attacker,name:''},defender:side===1?b.defender:{...b.defender,name:''},attackerName:names.get(b.attacker.playerId)??'',defenderName:names.get(b.defender.playerId)??'',side,ropeOffer:rope??null}});
  return {pets,opponents,battles,unseen:battles.filter(b=>b.side===1&&Math.max(b.at,b.rope?.at??0)>(h?.battleSeenAt??0)).length,seenAt:h?.battleSeenAt??0,capture:captureView(s,a,now),
   sortiesToday:sameDay(h?.sorties,now),sortiesWeek:sameWeek(h?.sorties,now),limits:L,block:sortieBlock(L,h,now)??null,
-  busy:!!p&&playingNow(s,p.id,now),potions:potionsOf(s),owner:isClubOwner(s,a),overview:isClubOwner(s,a)?clubOverview(s):null,reviveTargets:isClubOwner(s,a)?reviveTargets(s,ledger,now):[],potionsHeld:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0},potionHoldLimit,duel:petDuelView(s,p,now,mine),learning:petSkillView(s,a)};
+  busy:!!p&&playingNow(s,p.id,now),potions:potionsOf(s),owner:isClubOwner(s,a),overview:isClubOwner(s,a)?clubOverview(s,now):null,reviveTargets:isClubOwner(s,a)?reviveTargets(s,ledger,now):[],potionsHeld:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0},potionHoldLimit,duel:petDuelView(s,p,now,mine),learning:petSkillView(s,a)};
 }
