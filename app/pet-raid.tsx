@@ -152,12 +152,12 @@ function OwnerTools({raid:r,boss,hp,open,busy}:{raid:Raid;boss:Raid['bosses'][nu
  return <div className="pet-actions">
   <button type="button" className="secondary" disabled={busy} onClick={()=>open('修改结束时间','petRaidEdit',{endAt},
    [{key:'endAt',label:'结束时间',type:'datetime-local'}],x=>({endAt:epoch(String(x.endAt))}),'改了马上生效。时间已经到了的，改到以后就重新开打。')}>宗主：修改结束时间</button>
-  <button type="button" className="secondary" disabled={busy} onClick={()=>open('调整首领战','petRaidEdit',{price:r.price,hp,...(guardiansLeft?{guardianGuard}:{}),bossGuard},
+  <button type="button" className="secondary" disabled={busy} onClick={()=>open('调整首领战','petRaidEdit',{price:r.price,hp,...(guardiansLeft?{guardianGuard}:{}),bossGuard,atk:r.atk},
    [{key:'price',label:'每次出手的羽币',type:'number'},{key:'hp',label:`${boss.name}剩下的气血（上限 ${count(boss.max)}）`,type:'number'},
-    ...(guardiansLeft?[{key:'guardianGuard',label:'护法的防御倍数（0.5–10）',type:'number'} as const]:[]),{key:'bossGuard',label:`${r.bosses[r.bosses.length-1].name}的防御倍数（0.5–10）`,type:'number'}],
+    ...(guardiansLeft?[{key:'guardianGuard',label:'护法的防御倍数（0.5–10）',type:'number'} as const]:[]),{key:'bossGuard',label:`${r.bosses[r.bosses.length-1].name}的防御倍数（0.5–10）`,type:'number'},{key:'atk',label:'球友灵宠的攻击加成倍数（0.5–10）',type:'number'}],
    x=>({...(Number(x.price)!==r.price?{price:Number(x.price)}:{}),...(Number(x.hp)!==hp?{hp:Number(x.hp)}:{}),
-    ...(guardiansLeft&&Number(x.guardianGuard)!==guardianGuard?{guardianGuard:Number(x.guardianGuard)}:{}),...(Number(x.bossGuard)!==bossGuard?{bossGuard:Number(x.bossGuard)}:{})}),
-   '改了马上生效。气血不改就照现在实时的算。防御倍数从下一场出手起生效，正在打的那一场照开打时的打完。')}>宗主：调整首领战</button>
+    ...(guardiansLeft&&Number(x.guardianGuard)!==guardianGuard?{guardianGuard:Number(x.guardianGuard)}:{}),...(Number(x.bossGuard)!==bossGuard?{bossGuard:Number(x.bossGuard)}:{}),...(Number(x.atk)!==r.atk?{atk:Number(x.atk)}:{})}),
+   '改了马上生效。气血不改就照现在实时的算。防御和攻击倍数从下一场出手起生效，正在打的那一场照开打时的打完。')}>宗主：调整首领战</button>
   <button type="button" className="ghost" disabled={busy} onClick={()=>open('结束首领战','petRaidStop',{},[],()=>({}),'现在就结束，不发奖。已经花掉的羽币不退。')}>宗主：结束（不发奖）</button>
  </div>;
 }
@@ -220,7 +220,7 @@ const goGuard=(go:Live|Log)=>{const own=petDefense(go.boss.kind,'ascend',go.boss
 /** 「，白泽防御 ×3」 and the like, from what the owner has set now. */
 function guardText(r:Raid){
  const g=r.bosses.find(b=>b.role==='护法')?.guard??1,lead=r.bosses[r.bosses.length-1];
- return `${g!==1?`，护法防御 ×${g}`:''}${lead&&lead.guard!==1?`，${lead.name}防御 ×${lead.guard}`:''}`;
+ return `${g!==1?`，护法防御 ×${g}`:''}${lead&&lead.guard!==1?`，${lead.name}防御 ×${lead.guard}`:''}${r.atk!==1?`，球友灵宠攻击 ×${r.atk}`:''}`;
 }
 /** What one's own go has taken off the boss so far, on the clock. */
 function projectedDealt(r:Raid,go:Live|Log,t:number){

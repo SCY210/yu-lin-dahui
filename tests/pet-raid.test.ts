@@ -237,3 +237,17 @@ test('宗主实时调护法和白泽的防御倍数：只管没倒下的，已�
  assert.deepEqual(r.bosses.map(b=>b.guard),[2,4,4,5]);
  assert.equal(s.audits.filter(x=>x.action==='petRaidEdit').length,2);
 });
+
+// 2026-12-11 宗主：球友攻击加成也可以实时调；下一场出手起，每只出战灵宠的伤害 ×这个
+test('宗主调球友攻击加成：下一场出手的灵宠都带上加成，同一场打得比不加成多；调回 1 就去掉',()=>{
+ const s=fixture();petRaidStart(s,acct(s,0),{endAt:end},now,cast);const r=s.settings.petRaid!;
+ assert.equal(petRaidView(s,acct(s,1),now).raid!.atk,1);
+ assert.throws(()=>petRaidEdit(s,acct(s,1),{atk:2},now+1));
+ petRaidEdit(s,acct(s,0),{atk:2},now+1);assert.equal(r.atk,2);
+ const go=hit(s,1,now+2);assert.ok(go.team.every(x=>x.boost===2));
+ const fight=(team:typeof go.team)=>raidFight(team,go.boss,go.seed,go.bv).steps.reduce((n,x)=>Math.max(n,go.boss.hp-x.hp.boss),0);
+ assert.ok(fight(go.team)>fight(go.team.map(x=>({...x,boost:undefined}))),'boosted pets take more off the boss');
+ assert.equal(petRaidView(s,acct(s,2),now+3).raid!.atk,2);
+ petRaidEdit(s,acct(s,0),{atk:1},now+4);assert.equal(r.atk,undefined);
+ assert.ok(hit(s,2,now+5).team.every(x=>x.boost===undefined));
+});
