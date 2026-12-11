@@ -10,6 +10,7 @@ import {duelSizes,duelWaitingFor,type DuelFighter,type DuelSize,type DuelState} 
 import {duelInviteMs,duelLogLimit,duelOf,duelsKept,duelsOf,liveDuel,type PetDuel,type PetDuelLog} from './pet-duel-store';
 import {fail,type Account,type Player,type State} from './types';
 import {petDefenseOf} from './pet-defense';
+import {natureOf} from './pet-natures';
 import type {RatedGame} from './realm-rating';
 import {isGuest} from './guests';
 import {fightLearning} from './pet-skills';
@@ -32,7 +33,7 @@ export function duelRoster(s:State,p:Player,now:number,games?:readonly RatedGame
   .sort((x,y)=>petAffinityOf(y.pet)-petAffinityOf(x.pet))
   .map(({pet,hp})=>{const stage=fightStage(pet)!,level=petLevelOf(pet);
    // 约战不是守家：防御按原值（lib/domain/pet-defense.ts），开打时定下
-   return {petId:pet.id,kind:pet.kind,stage,level,hp:hp.hp,max:hp.max,defense:petDefenseOf(s,p.id,pet.kind,stage,level,false),...fightLearning(pet,stage),name:pet.name??petInfo(pet.kind)?.name??'',affinity:petAffinityOf(pet)}});
+   return {petId:pet.id,kind:pet.kind,stage,level,hp:hp.hp,max:hp.max,defense:petDefenseOf(s,p.id,pet.kind,stage,level,false),nature:natureOf(pet),...fightLearning(pet,stage),name:pet.name??petInfo(pet.kind)?.name??'',affinity:petAffinityOf(pet)}});
 }
 /** Why this member cannot look for a duel of this size now, if they cannot: the same as asking someone. */
 export function duelMatchBlock(s:State,p:Player|undefined,size:number,now:number):string|undefined{

@@ -32,15 +32,16 @@ test('宗主及副宗主所有种类、阶段的防御只在守家时翻倍；�
 
 test('属性面板按原值；开战快照里只有守家的一方翻倍，换身份后旧战报不变，客户端不能指定防御',()=>{
  const s=fixture(),owner=s.accounts[0],deputy=s.accounts[1];
- const view=petView(s,owner,[],now),pet=view.items[0],normal=petStats('fire','adult',30);
+ // the panel counts the pet's 性格 (v18), the same for everyone
+ const view=petView(s,owner,[],now),pet=view.items[0],normal=petStats('fire','adult',30,undefined,pet.nature);
  assert.equal(pet.stats!.def,normal.def);
  assert.equal(pet.stats!.atk,normal.atk);assert.equal(pet.stats!.hp,normal.hp);
- assert.equal(pet.nextStats!.def,petStats('fire','ascend',30).def);
+ assert.equal(pet.nextStats!.def,petStats('fire','ascend',30,undefined,pet.nature).def);
  assert.ok(!Object.keys(pet).some(k=>/factor|multiplier|role|bonus/i.test(k)));
  const input={targetId:deputy.playerId,petId:pet.id,requestId:crypto.randomUUID()};
  assert.equal(petBattleInput.safeParse({...input,defense:10000}).success,false);
  const log=petBattle(s,owner,input,now,()=>0.5);
- assert.equal(log.v,17);assert.equal(battleRulesVersion,17);
+ assert.equal(log.v,18);assert.equal(battleRulesVersion,18);
  assert.equal(log.attacker.defense,petDefense('fire','adult',30),'宗主出征不加成');assert.equal(log.defender.defense,petDefense('fire','adult',30)*2,'副宗主守家翻倍');
  const result=fight(log.attacker,log.defender,log.seed,log.v);
  assert.equal(result.winner,log.winner);assert.equal(result.knockout,log.knockout);

@@ -1,13 +1,14 @@
 import {petInfo,petMaxLevel,type PetKind,type PetStage} from './pet-catalog';
+import {isNature,petNatures,type NatureId} from './pet-natures';
 
 /** 灵宠斗法 (docs/PET_BATTLE.md): the numbers and the fight itself. Shared by the server, which fights with a random seed
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=17;
+export const battleRulesVersion=18;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
- * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）。 */
+ * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）。 */
 export const replayableFrom=2;
 export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
@@ -201,7 +202,7 @@ export const petMaxHp=(kind:PetKind,stage:FightStage,level:number)=>Math.round(m
 /** 攻击、防御、气血上限 as a fight starts, for the 灵宠园 page: each stage, and each 亲密 Lv up to Lv.100, raises all three.
  * 攻击 and 防御 are shown ×10 so a single level shows; 气血 is the real 气血上限. */
 export const petDefense=(kind:PetKind,stage:FightStage,level:number)=>stageStats[stage].def*lean[kind].def*levelFactor(level);
-export const petStats=(kind:PetKind,stage:FightStage,level:number,defense?:number)=>{const s=side({kind,stage,level,hp:0,max:0,defense},battleRulesVersion);return {atk:Math.round(s.atk*10),def:Math.round(s.def*10),hp:petMaxHp(kind,stage,level)}};
+export const petStats=(kind:PetKind,stage:FightStage,level:number,defense?:number,nature?:NatureId)=>{const s=side({kind,stage,level,hp:0,max:0,defense,nature},battleRulesVersion);return {atk:Math.round(s.atk*10),def:Math.round(s.def*10),hp:petMaxHp(kind,stage,level)}};
 
 export type SkillId=ArtId|'basic'|'gust'|'spin'|'tailwind'|'spark'|'foxfire'|'kindle'|'veil'|'surge'|'nourish'|'claw'|'flash'|'roar'|'thunder'|'plume'|'cry'|'rebirth'|'butt'|'jade'|'quake'|'bliss'|'pat'|'bubble'|'regen'|'tide'|'peck'|'lurk'|'ambush'|'feint'|'swipe'|'rend'|'howl'|'storm'|'slam'|'shell'|'coil'|'mountain'|'flap'|'soar'|'swallow'|'nine'|'lull'|'mend'|'fullmoon'|'bubbleshot'|'heart'|'zap'|'laser'|'breeze'|'ember'|'scale'|'crouch';
 export type Skill={id:SkillId;name:string;effect:string;cd:number};
@@ -315,7 +316,7 @@ export function movePower(f:Pick<Fighter,'skills'>,id:SkillId,v:number=battleRul
 }
 
 /** One side as it went into the fight. */
-export type Fighter={kind:PetKind;stage:FightStage;level:number;hp:number;max:number;/** 技能等级（v7 起，悟道丹）：没有的按 Lv.1。 */skills?:Partial<Record<SkillId,number>>;/** 带进这一战的秘术（v7 起）。 */arts?:ArtId[];/** 实际开战防御，保存在战报中用于确定性回放。 */defense?:number;/** 报仇 (lib/domain/pet-capture.ts): its hits do this much more. */boost?:number};
+export type Fighter={kind:PetKind;stage:FightStage;level:number;hp:number;max:number;/** 技能等级（v7 起，悟道丹）：没有的按 Lv.1。 */skills?:Partial<Record<SkillId,number>>;/** 带进这一战的秘术（v7 起）。 */arts?:ArtId[];/** 实际开战防御，保存在战报中用于确定性回放。 */defense?:number;/** 报仇 (lib/domain/pet-capture.ts): its hits do this much more. */boost?:number;/** 性格（v18 起生效，lib/domain/pet-natures.ts）；旧战报没有。 */nature?:NatureId};
 /** What happened, step by step, for the replay. `hp` is both sides after the step. */
 export type BattleStep={round:number;by:0|1;move:SkillId;name:string;hits?:{damage:number;crit?:boolean;miss?:boolean;strong?:boolean;weak?:boolean;/** 打在透明的身上（v12） */immune?:boolean}[];
  heal?:number;/** `by` 透明中回的气血（v12） */clearHeal?:number;burn?:number;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;foiled?:boolean;/** 这一方变透明了（v9） */clear?:0|1;hp:[number,number]};
@@ -329,13 +330,17 @@ export function seededRandom(seed:number){
 
 /** One pet in a fight; 约战 (lib/domain/pet-duel-rules.ts) uses the same. */
 export type Side={f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
- dodge:boolean;dodgeOdds:number;foiled:boolean;charged:boolean;stunned:boolean;reborn:boolean;lastHit:boolean;acted:boolean;/** 变透明用过了 */cleared?:boolean;/** 还透明几回合（v12，clearImmune） */clear?:number};
+ dodge:boolean;dodgeOdds:number;foiled:boolean;charged:boolean;stunned:boolean;reborn:boolean;lastHit:boolean;acted:boolean;/** 性格加的会心几率（v18） */critUp:number;/** 变透明用过了 */cleared?:boolean;/** 还透明几回合（v12，clearImmune） */clear?:number};
 export function side(f:Fighter,v:number):Side{
  const base=stageStats[f.stage],l=lean[f.kind],lv=levelFactor(f.level,v);
  const def=v>=6&&typeof f.defense==='number'&&Number.isFinite(f.defense)&&f.defense>0?f.defense:base.def*l.def*lv;
- return {f,atk:base.atk*l.atk*powerOf(f.kind,f.stage,v)*edgeOf(f.kind,v)*lv,def,spd:base.spd*l.spd,hp:Math.max(0,Math.min(f.max,Math.round(f.hp))),cd:{},burn:0,guard:0,weak:0,armor:0,slow:0,
-  dodge:false,dodgeOdds:1,foiled:false,charged:false,stunned:false,reborn:false,lastHit:false,acted:false};
+ // 性格 (v18): on top of everything else, the stored 开战防御 included, so a replay works it out the same way
+ const n=v>=natureSince&&isNature(f.nature)?petNatures[f.nature]:{atk:0,def:0,spd:0,crit:0};
+ return {f,atk:base.atk*l.atk*powerOf(f.kind,f.stage,v)*edgeOf(f.kind,v)*lv*(1+(n.atk??0)),def:def*(1+(n.def??0)),spd:base.spd*l.spd*(1+(n.spd??0)),hp:Math.max(0,Math.min(f.max,Math.round(f.hp))),cd:{},burn:0,guard:0,weak:0,armor:0,slow:0,
+  dodge:false,dodgeOdds:1,foiled:false,charged:false,stunned:false,reborn:false,lastHit:false,acted:false,critUp:n.crit??0};
 }
+/** 性格 counts from this version of the rules on. */
+export const natureSince=18;
 export const damaging:Partial<Record<SkillId,number>>={basic:1,claw:1,butt:1,pat:1,peck:1,gust:1.2,spin:0.7,tailwind:1,spark:0.9,foxfire:1.6,kindle:1,surge:1.5,flash:1.1,roar:1.7,thunder:1.7,plume:1.4,cry:0.6,quake:1.5,bubble:0.8,tide:1.8,ambush:1.8,feint:0.8,swipe:1,slam:1,flap:1,rend:1.2,howl:1.3,storm:0.6,coil:1.1,mountain:1.5,soar:0.6,swallow:1.3,nine:1.7,lull:0.8,fullmoon:1.5,bubbleshot:1,heart:1.2,zap:1.5,laser:1.9};
 /** Moves that hit more than once, and how often. */
 export const hitsOf:Partial<Record<SkillId,number>>={spin:2,storm:3};
@@ -386,7 +391,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?2:1),def=opts.ignoreDef?0:foe.def*(foe.armor?1.4:1);me.charged=false;
   // defence takes a share off rather than a fixed amount, so a small edge in numbers stays a small edge
   let dmg=atk*mult*(0.7+rand()*0.6)*el*10/(10+def*defenseScale(foe.f.level,v)*0.5);
-  const crit=rand()<(opts.crit??0.18);if(crit)dmg*=1.5;
+  const crit=rand()<(opts.crit??0.18)+me.critUp;if(crit)dmg*=1.5;
   if(foe.guard)dmg*=0.5;
   const damage=Math.max(1,Math.round(dmg));foe.hp=Math.max(0,foe.hp-damage);
   return {damage,...(crit?{crit}:{}),...(el>1?{strong:true}:{}),...(el<1?{weak:true}:{})};

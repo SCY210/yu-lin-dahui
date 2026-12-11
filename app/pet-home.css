@@ -75,6 +75,13 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
 .pet-stats b{font-size:16px}
 .pet-stats em{margin-left:4px;font-style:normal;font-size:12px;color:var(--primary)}
 .pet-stats small{flex-basis:100%;font-size:12px;color:var(--muted-foreground)}
+/* 性格 (app/pet-home.tsx PetNature): the rare ones in gold, 天纵 in red */
+.pet-nature{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;padding:8px 10px;border:1px solid var(--border);border-radius:12px}
+.pet-nature p{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin:0;flex:1 1 12em}
+.pet-nature em{font-style:normal;font-size:12px;padding:0 6px;border-radius:8px;background:color-mix(in srgb,var(--border) 60%,transparent);color:var(--muted-foreground)}
+.pet-nature small{flex-basis:100%;font-size:13px;color:var(--muted-foreground)}
+.pet-nature.rare em{background:#f3e3b5;color:#7a5a12}
+.pet-nature.legend{border-color:#d9a33a}.pet-nature.legend em{background:#b3372a;color:#fff}
 .pet-next p small{display:inline;margin-left:6px;font-size:12px;color:var(--muted-foreground)}
 .pet-next>button{justify-self:start;margin-top:4px}
 .pet-next .pet-checks{display:flex;flex-wrap:wrap;gap:0 14px;font-size:14px}

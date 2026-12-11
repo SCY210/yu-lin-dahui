@@ -83,6 +83,14 @@ try{
  assert.deepEqual(forms.at(-1).convert({petId:'e1',quantity:5}),{petId:'e1',fruit:5});
  await act(()=>button('喂蟠桃 · 选几个（存着 2 个）').props.onClick());
  assert.equal(forms.at(-1).action,'petPeachFeed');assert.deepEqual(forms.at(-1).convert({petId:'e1',quantity:2}),{petId:'e1',quantity:2});
+ // 性格: shown with what it does; 洗心丹 draws another one for 羽币 after a confirmation that lists the odds
+ await mount(data({items:[pet({stage:'adult',inNest:false,nature:'brave'})],natureItem:{name:'洗心丹',price:100}}));
+ assert.ok(page().includes('性格 · 勇猛'));assert.ok(page().includes('攻击 +5%，防御 −6%'));
+ await act(()=>button('洗心丹 · 换性格 · 100 羽币').props.onClick());
+ assert.equal(forms.at(-1).action,'petNature');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1',expectedPrice:100});
+ assert.ok(forms.at(-1).description.includes('不会和现在的「勇猛」一样')&&forms.at(-1).description.includes('天纵（传说）'));
+ await mount(data({items:[pet({stage:'adult',inNest:false,nature:'genius'})],natureItem:{name:'洗心丹',price:100}},50));
+ assert.equal(button('羽币不够').props.disabled,true);
  // 催灵火 from a 宗门赏赐 are burnt free, before any are bought.
  await mount(data({items:[pet()],nest:'e1',quicken:{name:'催灵火',price:200,held:2}}));
  await act(()=>button('宗门赏赐，还有 2 把').props.onClick());

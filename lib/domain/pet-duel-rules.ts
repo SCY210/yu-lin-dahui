@@ -135,7 +135,7 @@ function hit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:{ignoreDef?:
  let el=duelElement(me.f.kind,foe.f.kind,st.bv);if(opts.noWeak&&el<1)el=1;
  const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?2:1),def=opts.ignoreDef?0:foe.def*(foe.armor?1.4:1);me.charged=false;
  let dmg=atk*mult*(0.7+draw(st)*0.6)*el*10/(10+def*defenseScale(foe.f.level,st.bv)*0.5);
- const crit=draw(st)<(opts.crit??0.18);if(crit)dmg*=1.5;
+ const crit=draw(st)<(opts.crit??0.18)+(me.critUp??0);if(crit)dmg*=1.5;
  if(foe.guard)dmg*=0.5;
  const damage=Math.max(1,Math.round(dmg));foe.hp=Math.max(0,foe.hp-damage);
  return {damage,...(crit?{crit}:{}),...(el>1?{strong:true}:{}),...(el<1?{weak:true}:{})};

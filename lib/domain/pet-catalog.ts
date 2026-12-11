@@ -109,6 +109,7 @@ export type PetRecord={id:string;kind:PetKind;at:number;source:'draw'|'gift'|'sh
  /** 羁押 (lib/domain/pet-capture.ts): every time it was caught; whether it is away now is worked out from these. */captures?:PetCapture[];
  /** When a 缚灵索 last failed on it (警觉: no rope for a while). */alert?:number;
  /** 亲密已按哪一版曲线换算（lib/domain/pet-level-curve.ts）：2 不分稀有度，3 按稀有度。 */curve?:2|3;
+ /** 性格 (lib/domain/pet-natures.ts): set once 洗心丹 has drawn one; before that natureOf picks it from the id. */nature?:import('./pet-natures').NatureId;
  /** 隐藏 (lib/domain/pets.ts petHide): the owner of the club or a 副宗主 keeps it out of everyone else's sight; it counts only while they hold that role. */hidden?:boolean;
  /** 夺灵索 (lib/domain/pet-capture.ts): whom it was taken from, and when; it has been this member's since. */taken?:{from:string;by:string;at:number}[]};
 /** One 羁押: who caught it, when, until when (3 days, or sooner when let go, ransomed, rescued or freed by the owner of
@@ -120,7 +121,7 @@ export type PetCarry={petId:string;at:number;
  /** Carrying a pet caught from another member (羁押): its owner and when it was caught. */from?:string;cap?:number;
  /** Not a change of mind (the carried pet was caught or came back), so it does not use up the day's one change. */free?:boolean};
 /** One 斗法 as fought: the seed and both pets as they went in, enough to fight it again for the replay. Kept by both sides. */
-export type PetBattleSide={playerId:string;petId:string;kind:PetKind;stage:'baby'|'adult'|'ascend';level:number;hp:number;max:number;name:string;/** 开战时的实际防御，旧战报未保存则按原规则推导。 */defense?:number;/** 报仇: damage ×boost. */boost?:number;/** 技能等级和带进去的秘术（v7 起）。 */skills?:Partial<Record<import('./pet-battle-rules').SkillId,number>>;arts?:import('./pet-battle-rules').ArtId[]};
+export type PetBattleSide={playerId:string;petId:string;kind:PetKind;stage:'baby'|'adult'|'ascend';level:number;hp:number;max:number;name:string;/** 开战时的实际防御，旧战报未保存则按原规则推导。 */defense?:number;/** 报仇: damage ×boost. */boost?:number;/** 性格（v18 起）。 */nature?:import('./pet-natures').NatureId;/** 技能等级和带进去的秘术（v7 起）。 */skills?:Partial<Record<import('./pet-battle-rules').SkillId,number>>;arts?:import('./pet-battle-rules').ArtId[]};
 export type PetBattleLog={id:string;at:number;v:number;seed:number;attacker:PetBattleSide;defender:PetBattleSide;winner:0|1;knockout:boolean;coins:number;
  /** A rescue (营救): the caught pet the attacker came for. */rescue?:string;
  /** The 缚灵索 the winner threw after it, and how it went. */rope?:{/** taken: a 夺灵索 made the pet the winner's for good. */result:'caught'|'broke'|'ward'|'taken';chance:number;at:number;/** Which of the three 缚灵索 (lib/domain/pet-capture-rules.ts); none before there were three. */kind?:string}};

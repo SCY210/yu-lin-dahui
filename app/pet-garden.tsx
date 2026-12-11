@@ -8,6 +8,7 @@ import {elementOf} from '../lib/domain/pet-battle-rules';
 import type {CardContext} from './match-card';
 import {HpBar,askChallenge,askRescue,fightersOf,offReason,unfitFor} from './pet-battle';
 import {PetMark,eggColor} from './pet-mark';
+import {natureEffect,natureTierNames,petNatures} from '../lib/domain/pet-natures';
 import {FamilyStage,StageModeSwitch,atHome,useStageMode} from './pet-family';
 import './pet-home.css';
 import './pet-battle.css';
@@ -80,6 +81,7 @@ function PetCard({pet,garden,ctx,onClose}:{pet:Pet;garden:PetGardenView;ctx:Ctx;
  const status=pet.away?`被 ${pet.away.byName} 羁押着，约 ${waitText(pet.away.left)}后回来。`:pet.wounded?'重伤中，气血回到 25% 就好。':pet.carried?'正跟着主人，别人挑战时由它迎战。':'在储物戒里歇着。';
  return <section className="pb-vitals pg-card" aria-label={(pet.name||label(pet.kind))+'的情况'}>
   <div className="pb-vitals-head"><b>{pet.name||label(pet.kind)}</b><span>{label(pet.kind)} · {elementOf(pet.kind as never)} · {petStageNames[pet.stage]} Lv.{pet.level}</span></div>
+  {pet.nature&&<p className="pet-note">性格「{petNatures[pet.nature].name}」（{natureTierNames[petNatures[pet.nature].tier]}）：斗法和约战里{natureEffect(pet.nature)}。</p>}
   <div className="pb-vitals-head"><b>气血 {pet.hp}/{pet.max}</b>{pet.wounded&&<em className="hurt">重伤 · 没精神</em>}{pet.away&&<em className="hurt">被羁押</em>}<span>{pet.wins} 胜 {pet.losses} 负</span></div>
   <HpBar hp={pet.hp} max={pet.max}/>
   <p className="pet-note">{status}</p>

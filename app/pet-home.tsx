@@ -5,6 +5,7 @@ import type {CardContext} from './match-card';
 import {affinityFor,fedAffinity,petCareRules,petMaxLevel,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
 import {petBondBonus,petCompanionCoins,petTalents,talentStrength} from '../lib/domain/pet-buffs';
 import {FamilyStage,StageModeSwitch,atHome,useStageMode} from './pet-family';
+import {natureEffect,natureIds,natureOdds,natureTierNames,petNatures} from '../lib/domain/pet-natures';
 import {PetMark,eggColor} from './pet-mark';
 import {deskPetEvent,deskPetOf,deskPetPick,deskPetShown,setDeskPetPick,setDeskPetShown} from './desk-pet';
 import {PetBattleSection,PetOwnerTools,PetVitals,battleNews} from './pet-battle';
@@ -110,6 +111,7 @@ function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props
  return <div className="pet-panel">
   <PetVitals pet={pet} battle={pets.battle} balance={balance} open={open} busy={busy}/>
   <PetStats pet={pet}/>
+  <PetNature pet={pet} pets={pets} open={open} busy={busy} balance={balance}/>
   <FeedButtons pet={pet} pets={pets} open={open} busy={busy}/>
   {stage==='baby'&&<div className="pet-next"><p><b>下一步：长成成年</b><small>两项都满足就自动长大</small></p><ul className="pet-checks">
    <Check ok={pet.games>=petGrowth.adult.games}>携带它打满 {petGrowth.adult.games} 局（{Math.min(pet.games,petGrowth.adult.games)}/{petGrowth.adult.games}）</Check>
@@ -220,6 +222,17 @@ function PetStats({pet}:{pet:Pet}){
  const rows:[string,number,number|undefined][]=[['攻击',s.atk,n?.atk],['防御',s.def,n?.def],['气血',s.hp,n?.hp]];
  return <div className="pet-stats" aria-label="属性">{rows.map(([name,v,next])=><span key={name}>{name} <b>{v}</b>{next!==undefined&&next>v&&<em>破境 +{next-v}</em>}</span>)}
   <small>亲密每升一级三项都 +2%（到 Lv.100），长成成年、化形再大涨。</small></div>;
+}
+
+/** 性格 (lib/domain/pet-natures.ts): what it adds or takes away in 斗法 and 约战, and 洗心丹 to draw another one at once. */
+function PetNature({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props['open'];busy:boolean;balance:number}){
+ const id=pet.nature,item=pets.natureItem;if(!id||!item)return null;
+ const n=petNatures[id],odds=natureIds.filter(x=>x!==id).map(x=>`${petNatures[x].name}（${natureTierNames[petNatures[x].tier]}）${Math.round(natureOdds(x)/(1-natureOdds(id))*100)}%：${natureEffect(x)}`).join('；');
+ const draw=()=>open(`服下${item.name}`,'petNature',{petId:pet.id,expectedPrice:item.price},[],v=>({petId:v.petId,expectedPrice:v.expectedPrice}),
+  `花 ${count(item.price)} 羽币让「${title(pet)}」服下${item.name}，马上随机换一个性格，不会和现在的「${n.name}」一样。换了就是新的，不能换回，想要别的就再服一颗。几率：${odds}。`);
+ const short=balance<item.price;
+ return <div className={'pet-nature '+n.tier}><p><b>性格 · {n.name}</b><em>{natureTierNames[n.tier]}</em><small>斗法和约战里{natureEffect(id)}</small></p>
+  <button type="button" className="secondary" disabled={busy||!!pet.away||short} onClick={draw}>{pet.away?'被羁押，回来再换':short?`羽币不够（${item.name} ${count(item.price)}）`:`${item.name} · 换性格 · ${count(item.price)} 羽币`}</button></div>;
 }
 
 /** 灵宠图鉴（2026-12-10 起按宗主要求）：只列灵蛋和宝可梦灵蛋里抽得到的灵宠，每种的三个形态、五行、怎么得到、斗法加成，以及自己有几只。 */
