@@ -1,7 +1,7 @@
 'use client';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
-import {artEffect,artSlots,artsFor,elementOf,isArt,loadoutSize,petArts,skillLevelNote,skillMaxLevel,skillsAt,wisdomCost,type ArtId,type FightStage,type SkillId} from '../lib/domain/pet-battle-rules';
+import {artEffect,artSlots,artsFor,elementOf,isArt,loadoutSize,petArts,skillGrowth,skillGrowthOf,skillLevelNote,skillMaxLevel,skillsAt,wisdomCost,type ArtId,type FightStage,type SkillId} from '../lib/domain/pet-battle-rules';
 
 /** 技能与秘术 (docs/PET_SKILLS.md) in a pet's panel: each move's level and what the next one costs in 悟道丹, the 秘术 it may
  * learn, and which it carries. 悟道丹 are bought in the 商店 (WisdomCard); the server checks everything again
@@ -10,6 +10,7 @@ type PetsView=ClubData['treasureShop']['pets'];
 type Pet=PetsView['items'][number];
 type Learning=NonNullable<PetsView['battle']>['learning'];
 const count=(n:number)=>new Intl.NumberFormat('zh-CN').format(n);
+const pct1=(x:number)=>`${Math.round(x*1000)/10}`;
 const lvOf=(skills:Partial<Record<string,number>>|undefined,id:string)=>Math.min(skillMaxLevel,Math.max(1,skills?.[id]??1));
 
 export function PetSkillPanel({pet,learning,open,busy}:{pet:Pet;learning:Learning|undefined;open:CardContext['open'];busy:boolean}){
@@ -22,10 +23,10 @@ export function PetSkillPanel({pet,learning,open,busy}:{pet:Pet;learning:Learnin
  const button=(cost:number,label:string,onClick:()=>void,off=false)=><button type="button" className="secondary" disabled={busy||off||!learning||held<cost} onClick={onClick}>{held<cost?`${label} · 要 ${cost} 颗（有 ${held}）`:`${label} · ${cost} 颗`}</button>;
  return <section className="pk-skills" aria-label="技能与秘术">
   <Loadout pet={pet} stage={stage} mine={mine} open={open} busy={busy}/>
-  <p className="pet-note">储物戒里有 {held} 颗{pill}（商店里买）。技能最高 Lv.{skillMaxLevel}：每级伤害 +3%、回复 +6%，满级冷却少一回合。</p>
-  <ul className="pb-skills">{all.map((s,i)=>{const open_=i<now.length,lv=lvOf(mine?.skills,s.id),max=lv>=skillMaxLevel,passive=s.id==='rebirth',note=skillLevelNote(lv),cost=wisdomCost.up(lv);
+  <p className="pet-note">储物戒里有 {held} 颗{pill}（商店里买）。技能最高 Lv.{skillMaxLevel}：每级伤害和回复 +{pct1(skillGrowthOf(pet.kind as never).dmg)}%，只防守的招式每级另回复 {pct1(skillGrowth.guardHeal*skillGrowthOf(pet.kind as never).dmg/skillGrowth.step)}% 气血（每种灵宠按平衡调过）。</p>
+  <ul className="pb-skills">{all.map((s,i)=>{const open_=i<now.length,lv=lvOf(mine?.skills,s.id),max=lv>=skillMaxLevel,passive=s.id==='rebirth',note=skillLevelNote(lv,s.id,s.cd,pet.kind as never),cost=wisdomCost.up(lv);
    return <li key={s.id} className={open_?'':'locked'}><b>{s.name}{open_&&!passive?` Lv.${lv}`:''}</b>{s.effect}{note?`（${note}）`:''}{!open_?`（${i===2?'成年':'化形'}解锁）`:''}
-    {open_&&!passive&&!max&&<div className="pet-actions">{button(cost,`修炼到 Lv.${lv+1}`,()=>up(s.id,s.name,cost,lv,skillLevelNote(lv+1)))}</div>}
+    {open_&&!passive&&!max&&<div className="pet-actions">{button(cost,`修炼到 Lv.${lv+1}`,()=>up(s.id,s.name,cost,lv,skillLevelNote(lv+1,s.id,s.cd,pet.kind as never)))}</div>}
     {open_&&!passive&&max&&<small className="pk-max">已满级</small>}</li>})}</ul>
   <h4>秘术 <small>{slots?`${elementOf(pet.kind as never)}系和通用的可以学，${stage==='adult'?'成年最多带 1 个':'化形最多带 2 个'}，算在四个携带技能里`:'成年以后才能学'}</small></h4>
   <ul className="pb-skills">{arts.map(id=>{const art=petArts[id as ArtId],learnt=known.includes(id),lv=lvOf(mine?.skills,id),on=equipped.includes(id);

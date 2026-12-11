@@ -94,7 +94,7 @@ test('修炼: its own moves to Lv.5 (1+2+3+4 悟道丹), 秘术 of its element o
  // what goes into a fight: levels and the 秘术 carried, for the auto battle and the duel alike
  give(s,'A','water','adult');
  const log=petBattle(s,acct(s,'B'),{targetId:'A',petId:fox.id,requestId:uuid()},t0,()=>0.4);
- assert.equal(log.v,21);assert.equal(log.attacker.skills!.foxfire,5);assert.deepEqual(log.attacker.arts,['pojun']);
+ assert.equal(log.v,22);assert.equal(log.attacker.skills!.foxfire,5);assert.deepEqual(log.attacker.arts,['pojun']);
  assert.deepEqual(fight(log.attacker,log.defender,log.seed,log.v).winner,log.winner,'the replay fights the same');
  const roster=duelRoster(s,player(s,'B'),t0+day).find(f=>f.petId===fox.id)!;assert.deepEqual(roster.arts,['pojun']);assert.equal(roster.skills!.pojun,5);
 });
@@ -110,7 +110,7 @@ test('技能等级在战斗里：伤害、冷却和秘术；v6 及以前的战�
  for(let seed=1;seed<=50;seed++)assert.deepEqual(fight(top,base,seed,6),fight(base,base,seed,6),'old rules ignore what was learnt');
  let used=0,wins=0;for(let seed=1;seed<=300;seed++){const r=fight(top,base,seed,7);if(r.steps.some(x=>x.move==='sanmei'))used++;if(r.winner===0)wins++}
  assert.ok(used>200,'the 秘术 gets used');assert.ok(wins>200,`fully trained wins most (${wins}/300)`);
- assert.equal(skillDamageFactor(5),1.12);assert.equal(wisdomCost.up(1)+wisdomCost.up(2)+wisdomCost.up(3)+wisdomCost.up(4),10);
+ assert.equal(skillDamageFactor(5,21),1.12);assert.equal(Math.round(skillDamageFactor(5,22,'fire')*100)/100,1.22,'v22: by kind');assert.equal(wisdomCost.up(1)+wisdomCost.up(2)+wisdomCost.up(3)+wisdomCost.up(4),10);
  // the duel offers the 秘术 too
  const st=startDuel([{playerId:'A',pets:[{...top,petId:'a',name:''}]},{playerId:'B',pets:[{...base,petId:'b',name:''}]}],7);
  const who=st.turn;if(who===1)applyDuelMove(st,1,{type:'skill',skill:'basic'});
