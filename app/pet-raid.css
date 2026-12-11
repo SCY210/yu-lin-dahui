@@ -10,8 +10,10 @@
 .raid-stages li.now{outline:2px solid #ffb84d;background:#fff8e8}.raid-stages li.down{opacity:.55}
 .raid-hp{height:6px;border-radius:4px;background:#d5dde8;overflow:hidden;margin:3px 0 1px}.raid-hp i{display:block;height:100%;background:linear-gradient(90deg,#ff6b6b,#ffb36b)}
 .raid-team{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
-.raid-team label{display:flex;align-items:center;gap:5px;padding:4px 6px;border-radius:10px;background:rgb(255 255 255/.75);cursor:pointer;min-width:0}
-.raid-team label>span{min-width:0}.raid-team b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.raid-team small{display:block;font-size:10.5px;color:#4b6080}
+.raid-team label{display:flex;flex-direction:row;align-items:center;gap:5px;padding:4px 6px;border-radius:10px;background:rgb(255 255 255/.75);cursor:pointer;min-width:0}
+.raid-team label>span{min-width:0}
+/* the site's form defaults make every input a full-width box */
+.raid-team input[type=checkbox]{flex:none;width:18px;height:18px;min-height:0;margin:0;padding:0;box-shadow:none;accent-color:#4f6fd8}.raid-team b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.raid-team small{display:block;font-size:10.5px;color:#4b6080}
 .raid-team li.off label{opacity:.5;cursor:default}
 .raid-board{list-style:none;margin:0;padding:0;display:grid;gap:3px}
 .raid-board li{display:flex;gap:8px;align-items:baseline;padding:4px 8px;border-radius:8px;background:rgb(255 255 255/.6);font-size:13px}
