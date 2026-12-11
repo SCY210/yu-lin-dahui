@@ -109,3 +109,58 @@
 .pb-rope-result.taken .pb-rope-title,.pb-rope-result.caught .pb-rope-title{color:var(--primary)}
 .pb-rope-result .pet-actions{justify-content:center}
 .pb-members .pb-member-name{background:var(--primary,#b3372a)}
+/* 自动斗法好看一点 (宗主 2026-12-11)：出征灵宠卡、对手卡片、战报卡片 */
+.pb-me{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center;padding:12px 14px;border-radius:16px;color:#fff;background:linear-gradient(135deg,#1f5f54,#2c7a6b 55%,#3f9a7e);box-shadow:0 6px 18px rgb(31 95 84/.25)}
+.pb-me.hurt{background:linear-gradient(135deg,#6b2c26,#9a3b31 60%,#b9573f)}
+.pb-me-pet{display:grid;place-items:center;width:72px;height:72px;border-radius:50%;background:rgb(255 255 255/.16);box-shadow:inset 0 0 0 2px rgb(255 255 255/.25)}
+.pb-me-pet .pet-mark{width:60px;height:60px}
+.pb-me-info{min-width:0;display:grid;gap:2px}
+.pb-me-info>b{display:flex;align-items:center;gap:8px;font-size:18px;line-height:1.3}
+.pb-me small{color:rgb(255 255 255/.86)}
+.pb-me-info>small{font-size:12px}
+.pb-me .pb-section em,.pb-me-info em{background:#e0453a;color:#fff;font-size:11px}
+.pb-me-hp{display:flex;align-items:center;gap:8px}
+.pb-me-hp .pb-hp{flex:1;margin:0;background:rgb(255 255 255/.25)}
+.pb-me-hp span{font-size:12px;font-variant-numeric:tabular-nums;opacity:.9}
+.pb-me-foot{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:6px;padding-top:8px;border-top:1px solid rgb(255 255 255/.2);font-size:14px}
+.pb-me-foot small{font-size:12px}
+.pb-me-record{margin-left:auto}
+.pb-pips{display:inline-flex;gap:4px}
+.pb-pips i{width:10px;height:10px;border-radius:50%;background:rgb(255 255 255/.25)}
+.pb-pips i.on{background:#ffd56a;box-shadow:0 0 6px rgb(255 213 106/.7)}
+.pb-pick{display:grid;gap:6px}
+.pb-pick>small{color:var(--muted-foreground);font-size:12px}
+.pb-pick>div{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin}
+.pb-pick button{flex:none;display:flex;align-items:center;gap:6px;min-width:112px;padding:5px 10px 5px 6px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--foreground);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.pb-pick button span{display:grid;min-width:0;flex:1}
+.pb-pick button[aria-pressed=true]{border-color:#2c7a6b;box-shadow:0 0 0 2px color-mix(in srgb,#2c7a6b 25%,transparent);font-weight:600}
+.pb-pick .pet-mark-ring{width:30px;height:30px}
+.pb-sub{display:flex;align-items:baseline;gap:6px;margin:4px 0 0!important}
+.pb-foes{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pb-foes li{position:relative;display:grid;justify-items:center;gap:2px;padding:10px 10px 10px;border:1px solid var(--border);border-radius:14px;background:linear-gradient(180deg,color-mix(in srgb,#2c7a6b 7%,var(--card)),var(--card) 55%);text-align:center;min-width:0}
+.pb-foes li.off{opacity:.62}
+.pb-foes .pet-mark-entry{width:44px;height:44px}
+.pb-foes b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.pb-foes small{color:var(--muted-foreground);font-size:12px}
+.pb-foes .pb-hp{width:100%}
+.pb-tags{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;min-height:20px}
+.pb-section .pb-tags em{padding:1px 8px;border-radius:9px;background:color-mix(in srgb,var(--border) 70%,transparent);color:var(--muted-foreground);font-size:11px}
+.pb-section .pb-tags em.up{background:color-mix(in srgb,#2c7a6b 16%,transparent);color:#1f6f5e}
+.pb-section .pb-tags em.down{background:color-mix(in srgb,#b3372a 14%,transparent);color:#a2342a}
+.pb-foe-go{width:100%;margin-top:5px;min-height:34px;padding:4px 8px}
+.pb-foe-visit{all:unset;position:absolute;top:6px;right:8px;padding:2px 6px;border-radius:8px;font-size:12px;color:var(--muted-foreground);cursor:pointer}
+.pb-foe-visit:hover,.pb-foe-visit:focus-visible{background:color-mix(in srgb,var(--border) 60%,transparent);color:var(--foreground)}
+.pb-records li{grid-template-columns:auto minmax(0,1fr) auto;padding:8px 10px;border-radius:12px;border:1px solid var(--border);border-left-width:4px}
+.pb-records li.win{border-left-color:#2c7a6b;background:color-mix(in srgb,#2c7a6b 5%,var(--card))}
+.pb-records li.lose{border-left-color:#a7aba8}
+.pb-rec-vs{display:flex;align-items:center;gap:2px}
+.pb-rec-vs .pet-mark-ring{width:30px;height:30px}
+.pb-rec-vs i{font-style:normal;font-size:10px;font-weight:800;color:var(--muted-foreground)}
+.pb-records .pet-actions{flex-direction:column;align-items:stretch;gap:4px}
+.pb-records .pet-actions button{min-height:32px;padding:3px 10px;font-size:13px}
+.pb-records small{font-size:12px}
+.pb-records li.rope{grid-template-columns:auto minmax(0,1fr)}
+.pb-records li.rope>.pet-actions{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;justify-content:flex-end}
+/* 羁押 as a card of its own */
+.pb-section>.pb-capture{padding:10px 12px;border:1px solid color-mix(in srgb,#8a5a2b 30%,var(--border));border-radius:14px;background:color-mix(in srgb,#c9962e 7%,var(--card))}
+.pb-capture h3{display:flex;align-items:baseline;gap:6px}

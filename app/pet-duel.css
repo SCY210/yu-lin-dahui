@@ -22,8 +22,37 @@
 .pd-log li:first-child{font-weight:600}
 .pd-result{display:grid;gap:6px;justify-items:center;text-align:center;padding:12px;border-radius:14px;background:var(--muted)}
 .pd-result b{font-size:20px}.pd-result.win b{color:var(--primary)}
-.pd-invite{display:grid;gap:8px;padding:10px;border-radius:14px;background:var(--muted)}
-.pd-invite-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pd-invite{display:grid;gap:10px}
+.pd-invite-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-radius:12px;background:rgb(255 255 255/.14)}
+.pd-invite-row span{flex:1;min-width:10em;font-weight:600}
+/* 约战好看一点 (宗主 2026-12-11)：横幅、只数按钮、大按钮、要点、记录卡片 */
+.pd-hero{display:grid;gap:12px;padding:14px;border-radius:16px;color:#fff;background:radial-gradient(120% 90% at 100% 0%,#7b5bd6 0%,transparent 60%),linear-gradient(135deg,#2a2f6b,#40338a 60%,#5b3d99);box-shadow:0 6px 18px rgb(64 51 138/.28)}
+.pd-hero-head{display:flex;align-items:center;gap:12px}
+.pd-hero-head b{display:block;font-size:19px;letter-spacing:.06em}
+.pd-hero-head small{display:block;font-size:12px;color:rgb(255 255 255/.82);line-height:1.45}
+.pd-vs{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;font-weight:900;font-size:15px;font-style:italic;color:#2a2f6b;background:linear-gradient(135deg,#ffe07a,#f3a33c);box-shadow:0 0 0 3px rgb(255 255 255/.25),0 4px 10px rgb(0 0 0/.25)}
+.pd-sizes{display:grid;grid-template-columns:repeat(auto-fit,minmax(80px,1fr));gap:8px}
+.pd-sizes button{display:grid;gap:1px;justify-items:center;padding:8px 4px;border:1px solid rgb(255 255 255/.28);border-radius:12px;background:rgb(255 255 255/.08);color:#fff;font:inherit;cursor:pointer}
+.pd-sizes button b{font-size:15px}
+.pd-sizes button small{font-size:11px;color:rgb(255 255 255/.75)}
+.pd-sizes button[aria-pressed=true]{background:#fff;color:#40338a;border-color:#fff;box-shadow:0 3px 10px rgb(0 0 0/.2)}
+.pd-sizes button[aria-pressed=true] small{color:#6d5fb0}
+.pd-sizes button:focus-visible{outline:2px solid #ffe07a;outline-offset:2px}
+.pd-go{width:100%;min-height:46px;font-size:16px;letter-spacing:.08em;background:linear-gradient(90deg,#f3a33c,#ffcf5a)!important;color:#3a2a00!important;border:0!important;box-shadow:0 4px 12px rgb(243 163 60/.35)}
+.pd-go:disabled{opacity:.55;box-shadow:none}
+.pd-lobby{font-size:12px;color:#ffe9a8}
+.pd-block{font-size:12px;color:#ffc9c2}
+.pd-facts{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.pd-facts span{padding:2px 9px;border-radius:999px;background:color-mix(in srgb,#40338a 9%,transparent);color:#4a3f8f;font-size:12px}
+.pd-rules-toggle{all:unset;margin-left:auto;font-size:12px;color:var(--muted-foreground);cursor:pointer;padding:2px 4px;border-radius:6px}
+.pd-rules-toggle:focus-visible{outline:2px solid var(--ring)}
+.pd-records li{grid-template-columns:auto minmax(0,1fr) auto}
+.pd-records li>.pd-log{grid-column:1/-1}
+.pd-rec-teams{display:flex;align-items:center;gap:3px}
+.pd-rec-teams span{display:flex}
+.pd-rec-teams span .pet-mark-ring{width:26px;height:26px}
+.pd-rec-teams span .pet-mark-ring+.pet-mark-ring{margin-left:-8px}
+.pd-rec-teams i{font-style:normal;font-size:10px;font-weight:800;color:var(--muted-foreground)}
 /* 约战的舞台 (app/pet-duel-stage.tsx): the arena of the 斗法回放, with the moves and damage floating over it */
 .pd-stage{display:grid;gap:8px}
 .pd-ring{position:relative;overflow:hidden;border-radius:14px;background:linear-gradient(#e9f3ee,#f6efe0)}

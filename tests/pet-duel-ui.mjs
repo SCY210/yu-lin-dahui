@@ -81,10 +81,11 @@ try{
  const battle={block:null,busy:false,opponents:[],duel:{sizes:[1,2,3],roster:2,current:null,incoming:[],logs:[]}};
  await act(async()=>{ui=renderer.create(React.createElement(DuelBlock,{battle,run:async()=>{},busy:false}))});
  await act(async()=>{await new Promise(r=>setTimeout(r,0))});
- const select=ui.root.findByType('select');
- assert.deepEqual(select.props.children.map(o=>o.props.value),[1,2],'no more than the pets I can field');
- assert.ok(text(select).includes('2 只对 2 只（1 人在等）'),text(select));assert.ok(page().includes('现在有人在找对手：2 只对 2 只 1 人'));
- await act(()=>select.props.onChange({target:{value:'2'}}));
+ // the sizes are buttons (宗主 2026-12-11), each saying how many wait for it
+ const sizes=ui.root.find(n=>n.type==='div'&&n.props['aria-label']==='比几只').findAllByType('button');
+ assert.deepEqual(sizes.map(b=>text(b.findByType('b'))),['1 对 1','2 对 2'],'no more than the pets I can field');
+ assert.ok(text(sizes[1]).includes('1 人在等'),text(sizes[1]));assert.ok(page().includes('现在有人在找对手：2 只对 2 只 1 人'));
+ await act(()=>sizes[1].props.onClick());assert.equal(ui.root.find(n=>n.type==='div'&&n.props['aria-label']==='比几只').findAllByType('button')[1].props['aria-pressed'],true);
  await act(async()=>{button('开始匹配').props.onClick()});await act(async()=>{await new Promise(r=>setTimeout(r,0))});
  assert.deepEqual(tickets.at(-1),['/api/pet-duel/match',{size:2}]);assert.equal(ws().url,'ws://club.example/api/pet-duel/match-ws?t=m');
  assert.ok(page().includes('约战匹配 · 2 只对 2 只')&&page().includes('正在进入匹配大厅'));
