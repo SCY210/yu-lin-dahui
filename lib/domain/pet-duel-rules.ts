@@ -1,5 +1,5 @@
 import type {PetKind} from './pet-catalog';
-import {artPower,battleRulesVersion,turnsClear,beats,damaging,elementOf,heals,hitsOf,isArt,movesOf,side,skillDamageFactor,skillHealFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId} from './pet-battle-rules';
+import {rebirthShare,supportMove,artPower,battleRulesVersion,turnsClear,beats,damaging,elementOf,heals,hitsOf,isArt,movesOf,side,skillDamageFactor,skillHealFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId} from './pet-battle-rules';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
  * Everything here is pure: the room (lib/pet-duel-room.ts) keeps a DuelState, applies each move with applyDuelMove and
@@ -115,7 +115,7 @@ export function forfeitDuel(st:DuelState,i:0|1,reason:'forfeit'|'left'){
 
 function fall(st:DuelState,i:0|1,step:DuelStep){
  const p=activeOf(st,i);if(p.hp>0){if(turnsClear(p,st.bv))step.clear=i;return false}
- if(p.f.stage==='ascend'&&p.f.kind==='phoenix'&&!p.reborn){p.reborn=true;p.hp=Math.round(p.f.max*0.3);step.rise=true;step.note='涅槃重生';return false}
+ if(p.f.stage==='ascend'&&p.f.kind==='phoenix'&&!p.reborn){p.reborn=true;p.hp=Math.round(p.f.max*rebirthShare(st.bv));step.rise=true;step.note='涅槃重生';return false}
  step.down=true;return true;
 }
 function hit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:{ignoreDef?:boolean;noWeak?:boolean;crit?:number}={}):DuelHit{
@@ -166,6 +166,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(move.id==='jade'){me.armor=3;step.note='防御上升'}
  if(move.id==='bliss'){me.guard=Math.max(me.guard,2);step.note='祥瑞护体'}
  if(move.id==='lurk'){me.dodge=true;me.dodgeOdds=lurkOdds;step.note='潜伏起来'}
+ supportMove(move.id,me,step);
  if(move.id==='feint'&&landed&&draw(st)<feintOdds){foe.foiled=true;step.note='声东击西'}
  const share=art?.heal??(heals[move.id]===undefined?undefined:v>=7?heals[move.id]!*skillHealFactor(lv):heals[move.id]);
  if(share!==undefined){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(me.f.max*share));step.heal=me.hp-before}

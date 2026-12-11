@@ -16,7 +16,7 @@ try{
  await act(()=>{ui=renderer.create(React.createElement(PetSkillPanel,{pet:fox,learning:learning(5,{f1:{skills:{foxfire:5,spark:2,sanmei:2},arts:['sanmei'],artOn:'sanmei',equipped:['sanmei']}}),open,busy:false}))});
  assert.ok(page().includes('储物戒里有 5 颗悟道丹'));
  assert.ok(page().includes('狐火 Lv.5')&&page().includes('冷却 −1')&&page().includes('已满级'),page());
- assert.ok(page().includes('火星 Lv.2'));assert.ok(page().includes('燃心伤害 ×1，下一击 ×2（化形解锁）'),'a locked move shows what it does and when it opens');assert.ok(page().includes('燃心')&&page().includes('化形解锁'),'locked moves greyed with the stage that opens them');
+ assert.ok(page().includes('火星 Lv.2'));assert.ok(page().includes('浴火回复 10% 气血，下一击 ×2（化形解锁）'),'a locked move shows what it does and when it opens');assert.ok(page().includes('浴火')&&page().includes('化形解锁'),'locked moves greyed with the stage that opens them');
  await act(()=>button('修炼到 Lv.3 · 2 颗').props.onClick());
  assert.deepEqual(opened.at(-1).mapped,{petId:'f1',skill:'spark'});assert.equal(opened.at(-1).action,'petSkillUp');assert.match(opened.at(-1).note,/用 2 颗悟道丹，把火星从 Lv.2 修炼到 Lv.3/);
  assert.ok(page().includes('三昧真火 Lv.2')&&page().includes('带着'));

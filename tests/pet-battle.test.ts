@@ -5,9 +5,10 @@ import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {type PetKind,type PetRecord} from '../lib/domain/pets';
 import {battleMarks,markOf} from '../lib/domain/pet-buffs';
-import {battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince} from '../lib/domain/pet-battle-rules';
+import {heals,supportEffects,carrySkillLevels,rebirthShare,petDefense,battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince} from '../lib/domain/pet-battle-rules';
 import {isWounded,limitsOf,petBattle,petBattleReset,petBattleLimits,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll,petRevivePlayer} from '../lib/domain/pet-battle';
 import {giftPackNotices} from '../lib/domain/gift-packs';
+import {applyDuelMove,startDuel} from '../lib/domain/pet-duel-rules';
 import {realmLedger} from '../lib/domain/realm-rating';
 
 const t0=Date.parse('2026-10-05T08:00:00Z'),hour=3600000,day=24*hour;
@@ -59,9 +60,46 @@ test('雷纹白虎、镇岳玄武、北冥鲲鹏: 雷霆虎魄 hits three times,
  assert.ok(poison.length>0&&poison.every(x=>x.name.startsWith('中毒|')),'poison ticks are named 中毒, not 灼烧');
  const swallow=by('swallow').filter(x=>x.heal);
  assert.ok(swallow.length>0&&swallow.every(x=>x.heal!<=Math.round(x.hits!.reduce((n,h)=>n+h.damage,0)/2)),'鲸吞 heals at most half what it dealt');
- assert.deepEqual(petSkills.tiger.map(x=>x.name),['虎扑','裂空爪','虎啸','雷霆虎魄']);
+ assert.deepEqual(petSkills.tiger.map(x=>x.name),['虎扑','裂空爪','虎踞','雷霆虎魄']);
+ assert.deepEqual(skillsAt('tiger','ascend',7).map(x=>x.name),['虎扑','裂空爪','虎啸','雷霆虎魄'],'older battles keep the moves they had');
  assert.deepEqual(skillsAt('turtle','baby').map(x=>x.id),['slam','shell']);
  assert.deepEqual(skillsAt('kun','ascend').map(x=>x.id),['flap','soar','swallow','nine']);
+});
+
+test('技能更丰富 (v10): every kind has a move that heals, guards or dodges; the new ones work in 斗法 and 约战; old battles and trained levels keep',()=>{
+ const support=new Set<string>([...Object.keys(heals),...Object.keys(supportEffects),'heart','veil','shell','jade','mountain','soar','lurk','rebirth','swallow']);
+ for(const [kind,list] of Object.entries(petSkills))assert.ok(list.some(x=>support.has(x.id)),kind+' has a move that is not only an attack');
+ assert.deepEqual(skillsAt('qing','ascend').map(x=>x.name),['啄击','疾风','清风护羽','顺风']);
+ assert.deepEqual(skillsAt('fire','ascend').map(x=>x.name),['抓挠','火星','狐火','浴火']);
+ assert.deepEqual(skillsAt('dragon','baby').map(x=>x.name),['龙爪','龙鳞']);
+ assert.deepEqual(skillsAt('qing','ascend',7).map(x=>x.id),['basic','gust','spin','tailwind']);
+ assert.deepEqual(skillsAt('fire','ascend',7).map(x=>x.id),['basic','spark','foxfire','kindle']);
+ assert.deepEqual(skillsAt('dragon','ascend',7).map(x=>x.id),['claw','flash','roar','thunder']);
+ // a level trained on the move that went carries to the one in its place
+ assert.deepEqual(carrySkillLevels('tiger',{howl:3,rend:2}),{howl:3,rend:2,crouch:3});
+ assert.deepEqual(carrySkillLevels('tiger',{howl:2,crouch:4}),{howl:2,crouch:4});
+ assert.deepEqual(carrySkillLevels('water',{veil:2}),{veil:2});
+ // in 斗法: each new move shows up, heals or guards as it says
+ const side=(kind:PetKind)=>{const max=petMaxHp(kind,'ascend',20);return {kind,stage:'ascend' as const,level:20,hp:max,max}};
+ const steps=[] as ReturnType<typeof fight>['steps'];
+ for(const [a,b] of [['qing','fire'],['dragon','tiger'],['tiger','qing'],['fire','dragon']] as [PetKind,PetKind][])for(let seed=1;seed<=40;seed++)steps.push(...fight(side(a),side(b),seed).steps);
+ const by=(id:string)=>steps.filter(x=>x.move===id);
+ for(const id of ['breeze','ember','scale','crouch'])assert.ok(by(id).length>0,id+' gets used');
+ assert.ok(by('breeze').some(x=>x.heal)&&by('breeze').every(x=>!x.hits),'清风护羽 heals, hits nothing');
+ assert.ok(by('scale').some(x=>x.heal)&&by('scale').every(x=>x.note==='防御上升'));
+ assert.ok(by('ember').some(x=>x.heal)&&by('crouch').every(x=>!x.heal&&x.note?.includes('下一击 ×2')));
+ // a v7 battle replays as it was: none of the new moves
+ const old=fight(side('tiger'),side('dragon'),5,7);assert.ok(old.steps.every(x=>!['breeze','ember','scale','crouch'].includes(x.move)));
+ assert.deepEqual(old,fight(side('tiger'),side('dragon'),5,7));
+ // 涅槃 rises with 40% from v10, 30% before
+ assert.equal(rebirthShare(10),0.4);assert.equal(rebirthShare(9),0.3);
+ // in 约战: 虎踞 guards two turns and charges the next hit
+ const pet=(kind:PetKind,id:string)=>({...side(kind),petId:id,name:'',defense:petDefense(kind,'ascend',20)});
+ const st=startDuel([{playerId:'A',pets:[pet('tiger','t')]},{playerId:'B',pets:[pet('qing','q')]}],3);
+ if(st.turn===1)applyDuelMove(st,1,{type:'skill',skill:'basic'});
+ applyDuelMove(st,0,{type:'skill',skill:'crouch'});
+ const t=st.sides[0].pets[0];assert.equal(st.steps.at(-1)!.move,'crouch');assert.ok(t.guard>=1);assert.equal(t.charged,true);
+ applyDuelMove(st,1,{type:'skill',skill:'breeze'});assert.equal(st.steps.at(-1)!.note,'清风护体');
 });
 
 test('广寒灵兔: 清辉 weakens the other side, 月华 heals and guards, 满月 goes first',()=>{
@@ -282,7 +320,8 @@ test('the owner restores one member pets only, and only that member is told',()=
 
 test('阿尔宙斯与皮卡丘四招随阶段解锁，双方斗法可重放且不改变原宠物参数',()=>{
  assert.deepEqual(skillsAt('arceus','baby').map(m=>m.name),['撞击','宇宙力量']);
- assert.deepEqual(skillsAt('pikachu','ascend').map(m=>m.name),['撞击','电光一闪','十万伏特','打雷']);
+ assert.deepEqual(skillsAt('pikachu','ascend').map(m=>m.name),['撞击','电磁护盾','十万伏特','打雷']);
+ assert.deepEqual(skillsAt('pikachu','ascend',7).map(m=>m.name),['撞击','电光一闪','十万伏特','打雷']);
  for(const stage of ['baby','adult','ascend'] as const){
   const side=(kind:PetKind)=>{const max=petMaxHp(kind,stage,5);return {kind,stage,level:5,max,hp:max}};
   const a=side('arceus'),b=side('pikachu'),result=fight(a,b,2035);

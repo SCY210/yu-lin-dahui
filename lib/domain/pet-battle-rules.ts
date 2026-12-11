@@ -4,9 +4,10 @@ import {petInfo,petMaxLevel,type PetKind,type PetStage} from './pet-catalog';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=9;
+export const battleRulesVersion=10;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
- * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。 */
+ * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
+ * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）。 */
 export const replayableFrom=2;
 export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
@@ -125,25 +126,25 @@ export const petMaxHp=(kind:PetKind,stage:FightStage,level:number)=>Math.round(m
 export const petDefense=(kind:PetKind,stage:FightStage,level:number)=>stageStats[stage].def*lean[kind].def*levelFactor(level);
 export const petStats=(kind:PetKind,stage:FightStage,level:number,defense?:number)=>{const s=side({kind,stage,level,hp:0,max:0,defense},battleRulesVersion);return {atk:Math.round(s.atk*10),def:Math.round(s.def*10),hp:petMaxHp(kind,stage,level)}};
 
-export type SkillId=ArtId|'basic'|'gust'|'spin'|'tailwind'|'spark'|'foxfire'|'kindle'|'veil'|'surge'|'nourish'|'claw'|'flash'|'roar'|'thunder'|'plume'|'cry'|'rebirth'|'butt'|'jade'|'quake'|'bliss'|'pat'|'bubble'|'regen'|'tide'|'peck'|'lurk'|'ambush'|'feint'|'swipe'|'rend'|'howl'|'storm'|'slam'|'shell'|'coil'|'mountain'|'flap'|'soar'|'swallow'|'nine'|'lull'|'mend'|'fullmoon'|'bubbleshot'|'heart'|'zap'|'laser';
+export type SkillId=ArtId|'basic'|'gust'|'spin'|'tailwind'|'spark'|'foxfire'|'kindle'|'veil'|'surge'|'nourish'|'claw'|'flash'|'roar'|'thunder'|'plume'|'cry'|'rebirth'|'butt'|'jade'|'quake'|'bliss'|'pat'|'bubble'|'regen'|'tide'|'peck'|'lurk'|'ambush'|'feint'|'swipe'|'rend'|'howl'|'storm'|'slam'|'shell'|'coil'|'mountain'|'flap'|'soar'|'swallow'|'nine'|'lull'|'mend'|'fullmoon'|'bubbleshot'|'heart'|'zap'|'laser'|'breeze'|'ember'|'scale'|'crouch';
 export type Skill={id:SkillId;name:string;effect:string;cd:number};
 const sk=(id:SkillId,name:string,effect:string,cd=3):Skill=>({id,name,effect,cd});
 /** The four moves of each pet: the first two as a baby, the third once grown, the last once ascended. */
 export const petSkills:Record<PetKind,[Skill,Skill,Skill,Skill]>={
- qing:[sk('basic','啄击','普通攻击',0),sk('gust','疾风','本回合先出手，伤害 ×1.2'),sk('spin','回旋羽刃','连击 2 次，每次 ×0.7'),sk('tailwind','顺风','上一招打中了就立刻再动一次',4)],
- fire:[sk('basic','抓挠','普通攻击',0),sk('spark','火星','伤害 ×0.9，灼烧 3 回合'),sk('foxfire','狐火','伤害 ×1.6'),sk('kindle','燃心','伤害 ×1，下一击 ×2',4)],
+ qing:[sk('basic','啄击','普通攻击',0),sk('gust','疾风','本回合先出手，伤害 ×1.2'),sk('breeze','清风护羽','先出手，本回合受伤减半，回复 15% 气血'),sk('tailwind','顺风','上一招打中了就立刻再动一次',4)],
+ fire:[sk('basic','抓挠','普通攻击',0),sk('spark','火星','伤害 ×0.9，灼烧 3 回合'),sk('foxfire','狐火','伤害 ×1.6'),sk('ember','浴火','回复 10% 气血，下一击 ×2',4)],
  water:[sk('basic','甩尾','普通攻击',0),sk('veil','水幕','先出手，本回合受伤减半'),sk('surge','涌潮','伤害 ×1.5，被克制也不减'),sk('nourish','润泽','回复 30% 气血',4)],
- dragon:[sk('claw','龙爪','普通攻击',0),sk('flash','电光','伤害 ×1.1，20% 麻痹对方一回合'),sk('roar','雷鸣','伤害 ×1.7'),sk('thunder','雷霆','伤害 ×1.7，无视防御',4)],
- phoenix:[sk('basic','啄击','普通攻击',0),sk('plume','焰羽','伤害 ×1.4'),sk('cry','凤鸣','伤害 ×0.6，对方攻击 −20% 三回合'),sk('rebirth','涅槃','本场第一次倒下时以 30% 气血复活（自动）',99)],
+ dragon:[sk('claw','龙爪','普通攻击',0),sk('scale','龙鳞','防御 +40% 三回合，回复 12% 气血'),sk('roar','雷鸣','伤害 ×1.7'),sk('thunder','雷霆','伤害 ×1.7，无视防御',4)],
+ phoenix:[sk('basic','啄击','普通攻击',0),sk('plume','焰羽','伤害 ×1.4'),sk('cry','凤鸣','伤害 ×0.6，对方攻击 −20% 三回合'),sk('rebirth','涅槃','本场第一次倒下时以 40% 气血复活（自动）',99)],
  qilin:[sk('butt','顶撞','普通攻击',0),sk('jade','玉甲','防御 +40% 三回合'),sk('quake','地鸣','伤害 ×1.5'),sk('bliss','祥瑞','两回合受伤减半，回复 15% 气血',4)],
- tiger:[sk('swipe','虎扑','普通攻击',0),sk('rend','裂空爪','伤害 ×1.2，会心几率翻倍'),sk('howl','虎啸','伤害 ×1.3，30% 麻痹对方一回合'),sk('storm','雷霆虎魄','连击 3 次，每次 ×0.6',4)],
+ tiger:[sk('swipe','虎扑','普通攻击',0),sk('rend','裂空爪','伤害 ×1.2，会心几率翻倍'),sk('crouch','虎踞','两回合受伤减半，下一击 ×2'),sk('storm','雷霆虎魄','连击 3 次，每次 ×0.6',4)],
  turtle:[sk('slam','甲撞','普通攻击',0),sk('shell','玄甲','先出手，两回合受伤减半'),sk('coil','玄蛇缠','伤害 ×1.1，中毒 3 回合'),sk('mountain','镇岳','伤害 ×1.5，防御 +40% 三回合',4)],
  kun:[sk('flap','振翅','普通攻击',0),sk('soar','扶摇','伤害 ×0.6，躲开对方下一次攻击'),sk('swallow','鲸吞','伤害 ×1.3，回复造成伤害一半的气血'),sk('nine','九万里','先出手，伤害 ×1.7',4)],
  axolotl:[sk('bubbleshot','泡泡弹','普通攻击，吐出一串泡泡',0),sk('heart','爱心光波','伤害 ×1.2，回复造成伤害一半的气血'),sk('zap','霹雷','伤害 ×1.5，30% 麻痹对方一回合'),sk('laser','樱花激光','伤害 ×1.9，无视防御',4)],
  fairy:[sk('pat','拍打','普通攻击',0),sk('cry','撒娇','伤害 ×0.6，对方攻击 −20% 三回合'),sk('regen','月光','回复 25% 气血'),sk('tide','月亮之力','伤害 ×1.8',4)],
  psyduck:[sk('basic','抓挠','普通攻击',0),sk('veil','抱头','先出手，本回合受伤减半'),sk('surge','念力','伤害 ×1.5，被克制也不减'),sk('nourish','祈雨','回复 30% 气血',4)],
  arceus:[sk('butt','撞击','普通攻击',0),sk('jade','宇宙力量','防御 +40% 三回合'),sk('quake','制裁光砾','伤害 ×1.5'),sk('bliss','自我再生','两回合受伤减半，回复 15% 气血',4)],
- pikachu:[sk('claw','撞击','普通攻击',0),sk('flash','电光一闪','伤害 ×1.1，20% 麻痹对方一回合'),sk('roar','十万伏特','伤害 ×1.7'),sk('thunder','打雷','伤害 ×1.7，无视防御',4)],
+ pikachu:[sk('claw','撞击','普通攻击',0),sk('scale','电磁护盾','防御 +40% 三回合，回复 12% 气血'),sk('roar','十万伏特','伤害 ×1.7'),sk('thunder','打雷','伤害 ×1.7，无视防御',4)],
  duck:[sk('peck','啄啄','普通攻击',0),sk('lurk','潜伏','先出手，60% 机会躲开对方下一次攻击'),sk('ambush','偷袭','对方还没出手时伤害 ×1.8'),sk('feint','声东击西','伤害 ×0.8，75% 机会让对方下一招落空',4)],
  moon:[sk('basic','软拍','普通攻击',0),sk('lull','清辉','伤害 ×0.8，对方攻击 −20% 三回合'),sk('mend','月华','回复 20% 气血，本回合受伤减半'),sk('fullmoon','满月','先出手，伤害 ×1.5',4)],
 };
@@ -152,7 +153,27 @@ export const skillsBefore:Partial<Record<PetKind,{until:number;list:[Skill,Skill
  axolotl:{until:8,list:[sk('pat','拍打','普通攻击',0),sk('bubble','泡泡','伤害 ×0.8，对方变慢三回合'),sk('regen','再生','回复 25% 气血'),sk('tide','樱潮','伤害 ×1.8',4)]},
 };
 export const skillCount:Record<FightStage,number>={baby:2,adult:3,ascend:4};
-export const skillsAt=(kind:PetKind,stage:FightStage,v:number=battleRulesVersion)=>{const old=skillsBefore[kind];return (old&&v<old.until?old.list:petSkills[kind]).slice(0,skillCount[stage])};
+/** 技能更丰富 (v10, 2026-12-11 宗主: 四个技能不要都是进攻的): the five kinds whose moves were all attacks each trade one for a
+ * move that heals or guards. `old` is the move it had before, for older battles; a level trained on it (悟道丹) carries over. */
+export const skillSwaps:Partial<Record<PetKind,{slot:number;old:Skill;since:number}>>={
+ qing:{slot:2,old:sk('spin','回旋羽刃','连击 2 次，每次 ×0.7'),since:10},
+ fire:{slot:3,old:sk('kindle','燃心','伤害 ×1，下一击 ×2',4),since:10},
+ dragon:{slot:1,old:sk('flash','电光','伤害 ×1.1，20% 麻痹对方一回合'),since:10},
+ tiger:{slot:2,old:sk('howl','虎啸','伤害 ×1.3，30% 麻痹对方一回合'),since:10},
+ pikachu:{slot:1,old:sk('flash','电光一闪','伤害 ×1.1，20% 麻痹对方一回合'),since:10},
+};
+/** The moves of a kind at a stage under rules `v`. */
+export const skillsAt=(kind:PetKind,stage:FightStage,v:number=battleRulesVersion)=>{
+ const before=skillsBefore[kind],base=before&&v<before.until?before.list:petSkills[kind];
+ const swap=skillSwaps[kind],list=swap&&v<swap.since?base.map((x,i)=>i===swap.slot?swap.old:x):base;
+ return list.slice(0,skillCount[stage]);
+};
+/** A pet's trained levels with the one of a swapped-out move carried to the move that took its place. */
+export function carrySkillLevels<T extends Partial<Record<SkillId,number>>>(kind:PetKind,skills:T|undefined):T|undefined{
+ const swap=skillSwaps[kind];if(!swap||!skills)return skills;
+ const from=skills[swap.old.id],to=petSkills[kind][swap.slot].id;
+ return from===undefined||(skills[to]??0)>=from?skills:{...skills,[to]:from};
+}
 
 /** 悟道丹 (docs/PET_SKILLS.md, 2026-12-11 宗主): every move has a level, Lv.1 to Lv.5, and a grown pet may learn 秘术 of
  * its own element or the common one. Its own moves get a little stronger each level and cool down one move faster at
@@ -241,8 +262,10 @@ export function side(f:Fighter,v:number):Side{
 export const damaging:Partial<Record<SkillId,number>>={basic:1,claw:1,butt:1,pat:1,peck:1,gust:1.2,spin:0.7,tailwind:1,spark:0.9,foxfire:1.6,kindle:1,surge:1.5,flash:1.1,roar:1.7,thunder:1.7,plume:1.4,cry:0.6,quake:1.5,bubble:0.8,tide:1.8,ambush:1.8,feint:0.8,swipe:1,slam:1,flap:1,rend:1.2,howl:1.3,storm:0.6,coil:1.1,mountain:1.5,soar:0.6,swallow:1.3,nine:1.7,lull:0.8,fullmoon:1.5,bubbleshot:1,heart:1.2,zap:1.5,laser:1.9};
 /** Moves that hit more than once, and how often. */
 export const hitsOf:Partial<Record<SkillId,number>>={spin:2,storm:3};
-export const heals:Partial<Record<SkillId,number>>={nourish:0.3,regen:0.25,bliss:0.15,mend:0.2};
-const first=new Set<SkillId>(['gust','veil','lurk','shell','nine','fullmoon']);
+/** 涅槃: the share of 气血 it rises with; more from v10, where fights with the new heal-or-guard moves last longer. */
+export const rebirthShare=(v:number=battleRulesVersion)=>v>=10?0.4:0.3;
+export const heals:Partial<Record<SkillId,number>>={nourish:0.3,regen:0.25,bliss:0.15,mend:0.2,breeze:0.15,ember:0.1,scale:0.12};
+const first=new Set<SkillId>(['gust','veil','lurk','shell','nine','fullmoon','breeze']);
 
 /** The move a pet picks this round: healing when it is low, its hardest hit when the other is nearly down, a guard
  * when it is hurt, otherwise any ready move, the special ones a little more often. */
@@ -252,10 +275,20 @@ function choose(me:Side,foe:Side,rand:()=>number,v:number):Skill{
  const heal=ready.find(s=>heals[s.id]!==undefined||s.id==='budong');
  if(heal&&share<0.45)return heal;
  if(foeShare<0.25){const hit=[...ready].filter(s=>movePower(me.f,s.id,v)).sort((a,b)=>movePower(me.f,b.id,v)!-movePower(me.f,a.id,v)!)[0];if(hit)return hit}
- const weights=ready.map((s):number=>heals[s.id]!==undefined?(share<0.8?1.5:0):['veil','lurk','jade','shell','budong'].includes(s.id)?(share<0.7?2:0.7):s.cd?2.2:1);
+ const weights=ready.map((s):number=>heals[s.id]!==undefined?(share<0.8?1.5:0):['veil','lurk','jade','shell','budong','crouch'].includes(s.id)?(share<0.7?2:0.7):s.cd?2.2:1);
  const sum=weights.reduce((a,b)=>a+b,0);let r=rand()*sum;
  for(let i=0;i<ready.length;i++){r-=weights[i];if(r<0)return ready[i]}
  return ready[0];
+}
+
+/** The heal-or-guard moves of v10 (skillSwaps), in 斗法 and 约战 alike: what they do besides the healing in `heals`.
+ * guard: rounds of 受伤减半; armor: rounds of 防御 +40%; charge: the next hit ×2. */
+export const supportEffects:Partial<Record<SkillId,{guard?:number;armor?:number;charge?:boolean;note:string}>>={
+ breeze:{guard:1,note:'清风护体'},ember:{charge:true,note:'浴火重燃，下一击 ×2'},scale:{armor:3,note:'防御上升'},crouch:{guard:2,charge:true,note:'虎踞蓄势，下一击 ×2'},
+};
+export function supportMove(id:SkillId,me:Pick<Side,'guard'|'armor'|'charged'>,step:{note?:string}){
+ const e=supportEffects[id];if(!e)return;
+ if(e.guard)me.guard=Math.max(me.guard,e.guard);if(e.armor)me.armor=Math.max(me.armor,e.armor);if(e.charge)me.charged=true;step.note=e.note;
 }
 
 /** Fight it out: at most battleLimits.rounds rounds; a pet with no 气血 left loses. If both stand at the end, the one
@@ -279,7 +312,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
  };
  const fall=(i:0|1,step:BattleStep)=>{
   const me=s[i];if(me.hp>0){if(turnsClear(me,v))step.clear=i;return}
-  if(me.f.stage==='ascend'&&me.f.kind==='phoenix'&&!me.reborn){me.reborn=true;me.hp=Math.round(me.f.max*0.3);step.rise=true;step.note='涅槃重生';return}
+  if(me.f.stage==='ascend'&&me.f.kind==='phoenix'&&!me.reborn){me.reborn=true;me.hp=Math.round(me.f.max*rebirthShare(v));step.rise=true;step.note='涅槃重生';return}
   step.down=true;
  };
  const act=(i:0|1,move:Skill)=>{
@@ -318,6 +351,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(move.id==='jade'){me.armor=3;step.note='防御上升'}
   if(move.id==='bliss'){me.guard=Math.max(me.guard,2);step.note='祥瑞护体'}
   if(move.id==='lurk'){me.dodge=true;me.dodgeOdds=v>=dodgeOdds.since?dodgeOdds.lurk:1;step.note='潜伏起来'}
+  supportMove(move.id,me,step);
   if(move.id==='feint'&&hits[0]&&!hits[0].miss&&(v<dodgeOdds.since||rand()<dodgeOdds.feint)){foe.foiled=true;step.note='声东击西'}
   const share=art?.heal??(heals[move.id]===undefined?undefined:v>=7?heals[move.id]!*skillHealFactor(lv):heals[move.id]);
   if(share!==undefined){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(me.f.max*share));step.heal=me.hp-before}

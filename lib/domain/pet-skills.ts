@@ -5,7 +5,7 @@ import {treasureBalance} from './treasure-shop';
 import {holding,member,petOf,petStage} from './pets';
 import {activeCapture} from './pet-capture-rules';
 import {isClubOwner} from './ownership';
-import {artSlots,artsFor,isArt,petArts,skillMaxLevel,skillsAt,wisdomCost,type ArtId,type FightStage,type SkillId} from './pet-battle-rules';
+import {carrySkillLevels,artSlots,artsFor,isArt,petArts,skillMaxLevel,skillsAt,wisdomCost,type ArtId,type FightStage,type SkillId} from './pet-battle-rules';
 import type {PetRecord} from './pet-catalog';
 import {fail,type Account,type State} from './types';
 
@@ -27,7 +27,7 @@ const schemas={petWisdomBuy:petWisdomBuyInput,petSkillUp:petSkillUpInput,petArtL
 export const petSkillActions=Object.keys(schemas) as (keyof typeof schemas)[];
 
 const stageOf=(pet:PetRecord):FightStage|undefined=>{const st=petStage(pet);return st==='egg'?undefined:st};
-export const skillLevel=(pet:Pick<PetRecord,'skills'>,skill:SkillId)=>Math.min(skillMaxLevel,Math.max(1,pet.skills?.[skill]??1));
+export const skillLevel=(pet:Pick<PetRecord,'skills'|'kind'>,skill:SkillId)=>Math.min(skillMaxLevel,Math.max(1,carrySkillLevels(pet.kind,pet.skills)?.[skill]??1));
 /** The 秘术 it takes into a fight: none as a baby; grown, the one chosen (or the first learnt); ascended, all it knows. */
 export function equippedArts(pet:Pick<PetRecord,'kind'|'arts'|'artOn'>,stage:FightStage):ArtId[]{
  const known=(pet.arts??[]).filter(a=>isArt(a)&&artsFor(pet.kind).includes(a));
@@ -36,7 +36,7 @@ export function equippedArts(pet:Pick<PetRecord,'kind'|'arts'|'artOn'>,stage:Fig
  return [];
 }
 /** What a pet takes into a fight from its learning: its levels and its 秘术 (lib/domain/pet-battle.ts fighter, pet-duel.ts). */
-export const fightLearning=(pet:PetRecord,stage:FightStage)=>{const arts=equippedArts(pet,stage);return {...(pet.skills?{skills:{...pet.skills}}:{}),...(arts.length?{arts}:{})}};
+export const fightLearning=(pet:PetRecord,stage:FightStage)=>{const arts=equippedArts(pet,stage);return {...(pet.skills?{skills:{...carrySkillLevels(pet.kind,pet.skills)}}:{}),...(arts.length?{arts}:{})}};
 
 function done(s:State,a:Account,action:string,requestId:string){
  return s.audits.some(x=>x.action===action&&x.actor===a.id&&(x.changes as {requestId?:string}|undefined)?.requestId===requestId);
@@ -106,6 +106,6 @@ export function applyPetSkills(s:State,a:Account,action:string,input:unknown,now
 export function petSkillView(s:State,a:Account){
  const p=s.players.find(x=>x.id===a.playerId);
  return {wisdom:{name:wisdomPill.name,price:wisdomPriceOf(s),held:p?.pets?.potions?.wisdom??0,limit:wisdomHoldLimit},owner:isClubOwner(s,a),
-  pets:Object.fromEntries((p?.pets?.items??[]).filter(pet=>stageOf(pet)).map(pet=>[pet.id,{skills:{...pet.skills},arts:pet.arts??[],artOn:pet.artOn??null,
+  pets:Object.fromEntries((p?.pets?.items??[]).filter(pet=>stageOf(pet)).map(pet=>[pet.id,{skills:{...carrySkillLevels(pet.kind,pet.skills)},arts:pet.arts??[],artOn:pet.artOn??null,
    equipped:equippedArts(pet,stageOf(pet)!)}]))};
 }

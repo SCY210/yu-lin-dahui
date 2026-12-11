@@ -40,7 +40,7 @@ test('属性面板按原值；开战快照里只有守家的一方翻倍，换�
  const input={targetId:deputy.playerId,petId:pet.id,requestId:crypto.randomUUID()};
  assert.equal(petBattleInput.safeParse({...input,defense:10000}).success,false);
  const log=petBattle(s,owner,input,now,()=>0.5);
- assert.equal(log.v,9);assert.equal(battleRulesVersion,9);
+ assert.equal(log.v,10);assert.equal(battleRulesVersion,10);
  assert.equal(log.attacker.defense,petDefense('fire','adult',30),'宗主出征不加成');assert.equal(log.defender.defense,petDefense('fire','adult',30)*2,'副宗主守家翻倍');
  const result=fight(log.attacker,log.defender,log.seed,log.v);
  assert.equal(result.winner,log.winner);assert.equal(result.knockout,log.knockout);

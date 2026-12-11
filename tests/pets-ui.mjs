@@ -176,8 +176,8 @@ try{
  assert.deepEqual(tabs().map(text),['灵宠','斗法','储物戒1','商店','图鉴']);assert.equal(shownTab(),'灵宠');
  assert.ok(page().includes('气血 40/60')&&button('回春丹 · 80 羽币'),'气血 and the pills are on the first tab');
  assert.ok(!page().includes('今天还能出征'),'斗法 waits for its tab');
- assert.ok(!page().includes('燃心伤害'),'the moves are folded');
- await act(()=>info('技能').props.onClick());assert.ok(page().includes('燃心伤害'));
+ assert.ok(!page().includes('浴火回复'),'the moves are folded');
+ await act(()=>info('技能').props.onClick());assert.ok(page().includes('浴火回复'));
  await showTab('斗法');
  assert.ok(page().includes('今天还能出征 1 次 · 本周 0/3'));assert.ok(button('挑战'));assert.ok(!page().includes('气血 40/60'));
  assert.ok(!page().includes('规则：每天出征'),'the rules are folded');
