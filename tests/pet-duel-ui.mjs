@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {build} from 'esbuild';import {mkdirSync} from 'node:fs';import {resolve} from 'node:path';import {pathToFileURL} from 'node:url';import React,{act} from 'react';import renderer from 'react-test-renderer';
 
 // 灵宠约战的对战房间 (app/pet-duel-room.tsx) and the 约战 block (app/pet-duel.tsx): get a ticket, join by WebSocket, pick in
-// order, take a turn (and not out of turn), switch, see the result; the duels come from the real engine.
+// order, take a turn (and not out of turn), switch, see the result; look for an opponent and meet one. The duels come from
+// the real engine.
 mkdirSync('.test-output',{recursive:true});
 await build({stdin:{contents:"export {default as Room} from './app/pet-duel-room.tsx';export {DuelBlock} from './app/pet-duel.tsx';export {startDuel,applyDuelMove,forfeitDuel} from './lib/domain/pet-duel-rules.ts';export {petMaxHp} from './lib/domain/pet-battle-rules.ts';export {duelRoomNow} from './lib/client/pet-duel.ts';",resolveDir:resolve('.'),loader:'ts'},
  outfile:'.test-output/pet-duel-ui.mjs',bundle:true,platform:'node',format:'esm',jsx:'automatic',external:['react','react-dom','react-test-renderer'],loader:{'.css':'empty'},logLevel:'warning'});
@@ -13,7 +14,12 @@ const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n
 // the browser side: a ticket from /api/pet-duel, then one socket
 const sockets=[],tickets=[];
 globalThis.location={origin:'http://club.example'};
-globalThis.fetch=async(url,init)=>{tickets.push([url,JSON.parse(init.body)]);return new Response(JSON.stringify({url:'/api/pet-duel/ws?duel=d1&t=tok'}),{status:200})};
+const json=b=>new Response(JSON.stringify(b),{status:200});
+globalThis.fetch=async(url,init)=>{
+ if(url==='/api/pet-duel/match')return init?.method==='POST'?(tickets.push([url,JSON.parse(init.body)]),json({url:'/api/pet-duel/match-ws?t=m'})):json({waiting:{1:0,2:1,3:0}});
+ tickets.push([url,JSON.parse(init.body)]);return json({url:'/api/pet-duel/ws?duel=d1&t=tok'});
+};
+globalThis.document={visibilityState:'visible'};
 globalThis.WebSocket=class{constructor(url){this.url=url;this.sent=[];sockets.push(this);queueMicrotask(()=>this.onopen?.())}send(m){this.sent.push(m)}close(){this.closed=true}};
 globalThis.confirm=()=>true;
 const ws=()=>sockets.at(-1),moves=()=>ws().sent.filter(m=>m!=='ping').map(m=>JSON.parse(m));
@@ -62,18 +68,28 @@ try{
  await act(()=>button('关闭').props.onClick());assert.equal(closed.length,1);
  await act(()=>ui.unmount());
 
- // the 约战 block: ask someone, the asker goes into the room to wait once the invitation shows up
- const runs=[];const run=async(a,p)=>{runs.push([a,p])};
- const battle={block:null,busy:false,opponents:[{playerId:'p2',name:'阿虎'}],duel:{sizes:[1,2,3],roster:2,current:null,incoming:[],logs:[]}};
- await act(async()=>{ui=renderer.create(React.createElement(DuelBlock,{battle,run,busy:false}))});
- const selects=ui.root.findAllByType('select');
- assert.deepEqual(selects[1].props.children.map(o=>o.props.value),[1,2],'no more than the pets I can field');
- assert.equal(button('约战').props.disabled,true,'pick someone first');
- await act(()=>selects[0].props.onChange({target:{value:'p2'}}));await act(()=>selects[1].props.onChange({target:{value:'2'}}));
- await act(async()=>button('约战').props.onClick());assert.deepEqual(runs.at(-1),['petDuelInvite',{targetId:'p2',size:2}]);
- const current={id:'d9',mine:true,status:'invited',size:2,toName:'阿虎',fromName:'阿青'};
- await act(()=>ui.update(React.createElement(DuelBlock,{battle:{...battle,duel:{...battle.duel,current}},run,busy:false})));
- assert.equal(duelRoomNow(),'d9','into the room to wait');assert.ok(page().includes('已邀请阿虎约战'));
- await act(async()=>button('取消').props.onClick());assert.deepEqual(runs.at(-1),['petDuelCancel',{duelId:'d9'}]);
- console.log('PASS pet duel ui: ticket and socket, picking in order, my turn and theirs, the log, the result once, inviting');
+ // the 约战 block: pick a size (someone waits for 2 against 2), look for an opponent, wait, meet, into the room
+ const battle={block:null,busy:false,opponents:[],duel:{sizes:[1,2,3],roster:2,current:null,incoming:[],logs:[]}};
+ await act(async()=>{ui=renderer.create(React.createElement(DuelBlock,{battle,run:async()=>{},busy:false}))});
+ await act(async()=>{await new Promise(r=>setTimeout(r,0))});
+ const select=ui.root.findByType('select');
+ assert.deepEqual(select.props.children.map(o=>o.props.value),[1,2],'no more than the pets I can field');
+ assert.ok(text(select).includes('2 只对 2 只（1 人在等）'),text(select));assert.ok(page().includes('现在有人在找对手：2 只对 2 只 1 人'));
+ await act(()=>select.props.onChange({target:{value:'2'}}));
+ await act(async()=>{button('开始匹配').props.onClick()});await act(async()=>{await new Promise(r=>setTimeout(r,0))});
+ assert.deepEqual(tickets.at(-1),['/api/pet-duel/match',{size:2}]);assert.equal(ws().url,'ws://club.example/api/pet-duel/match-ws?t=m');
+ assert.ok(page().includes('约战匹配 · 2 只对 2 只')&&page().includes('正在进入匹配大厅'));
+ await say({t:'waiting',size:2,since:Date.now()-5000,waiting:{1:0,2:2,3:0},now:Date.now()});
+ assert.ok(page().includes('已等 5 秒'),page());assert.ok(page().includes('还有 1 人也在等'));
+ await say({t:'matched',duelId:'d9'});
+ assert.equal(duelRoomNow(),'d9','into the room');assert.ok(!page().includes('约战匹配'),'the search closes');
+ // giving up: the lobby is told, and a timeout says so
+ await act(async()=>{button('开始匹配').props.onClick()});await act(async()=>{await new Promise(r=>setTimeout(r,0))});
+ const searching=ws();await act(async()=>button('不等了').props.onClick());
+ assert.deepEqual(searching.sent.filter(m=>m!=='ping'),['cancel']);assert.ok(searching.closed);
+ await act(async()=>{button('开始匹配').props.onClick()});await act(async()=>{await new Promise(r=>setTimeout(r,0))});
+ await say({t:'timeout'});assert.ok(page().includes('3 分钟内没有匹配到对手'));await act(async()=>button('知道了').props.onClick());
+ assert.ok(!page().includes('约战匹配'));
+ await act(()=>ui.unmount());
+ console.log('PASS pet duel ui: ticket and socket, picking in order, my turn and theirs, the log, the result once, matching');
 }finally{globalThis.IS_REACT_ACT_ENVIRONMENT=prior}
