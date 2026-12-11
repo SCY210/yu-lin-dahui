@@ -311,3 +311,18 @@ test('宗主取消排名资格：伤害照样打在首领身上，但不进榜�
  const s2=fixture(),r2=petRaidStart(s2,acct(s2,0),{endAt:end},now,cast);s2.players[1].pets!.items[0].kind='puni';
  assert.throws(()=>hit(s2,1),/谱尼不能参加首领战/);assert.equal(r2.live.length,0);
 });
+
+test('宗主撤回伤害：现在这位首领加回气血，那位球友的伤害扣掉；不能超过他打的、不能超过首领上限；只有宗主',()=>{
+ const s=fixture(),r=petRaidStart(s,acct(s,0),{endAt:end},now,cast);
+ hit(s,1);hit(s,2,now+500);const later=now+600000;advanceRaid(s,r,later,'a0');
+ const b=r.bosses[r.stage],hp0=b.hp,d1=r.damage.p1.d,entry=petRaidView(s,acct(s,0),later).raid!.entrants!.find(x=>x.playerId==='p1')!;
+ assert.equal(entry.onBoss,d1,'what p1 dealt on the boss now, from the feed');
+ assert.throws(()=>petRaidEdit(s,acct(s,1),{revoke:{playerId:'p1',amount:1}},later),/只有宗主/);
+ assert.throws(()=>petRaidEdit(s,acct(s,0),{revoke:{playerId:'p1',amount:d1+1}},later),/一共只打了/);
+ assert.throws(()=>petRaidEdit(s,acct(s,0),{revoke:{playerId:'p5',amount:1}},later),/没有参加/);
+ petRaidEdit(s,acct(s,0),{revoke:{playerId:'p1',amount:d1}},later);
+ assert.equal(b.hp,hp0+d1);assert.equal(r.damage.p1.d,0);assert.equal(r.damage.p1.hits,1,'the go still counts as made');
+ assert.ok(!petRaidView(s,acct(s,0),later).raid!.board.some(x=>x.playerId==='p1'),'no damage left: off the board');
+ b.hp=b.max-10;assert.throws(()=>petRaidEdit(s,acct(s,0),{revoke:{playerId:'p2',amount:Math.min(11,r.damage.p2.d)}},later),/最多加回到/);
+ assert.equal(s.audits.at(-1)!.action,'petRaidEdit');
+});

@@ -54,7 +54,8 @@ const coin=z.number().int().min(0).max(10000);
 const rewardInput=z.object({coins:z.array(coin).min(1).max(50),rest:coin,eggs:z.tuple([z.number().int().min(0).max(200),z.number().int().min(0).max(200)])}).strict()
  .refine(w=>w.eggs[0]===0&&w.eggs[1]===0||w.eggs[0]>=2&&w.eggs[0]<=w.eggs[1],{message:'护法灵蛋的名次要从第 2 名起、前小后大，不发就都填 0'});
 export const petRaidEditInput=z.object({endAt:z.number().int().optional(),price:z.number().int().min(0).max(1000).optional(),hp:hp.optional(),guardianGuard:guard.optional(),bossGuard:guard.optional(),atk:guard.optional(),reward:rewardInput.optional(),
- /** 取消（on）或恢复某位参战球友的排名资格 */exclude:z.object({playerId:id,on:z.boolean()}).strict().optional()}).strict();
+ /** 取消（on）或恢复某位参战球友的排名资格 */exclude:z.object({playerId:id,on:z.boolean()}).strict().optional(),
+ /** 撤回某位球友打在现在这位首领身上的伤害：首领加回这么多气血，他的伤害扣掉这么多 */revoke:z.object({playerId:id,amount:hp}).strict().optional()}).strict();
 export const petRaidStopInput=z.object({}).strict();
 export const petRaidHitInput=z.object({petIds:z.array(id).min(1).max(raidTeamLimit),expectedPrice:z.number().int().min(0).max(1000),requestId}).strict();
 const schemas={petRaidStart:petRaidStartInput,petRaidEdit:petRaidEditInput,petRaidStop:petRaidStopInput,petRaidHit:petRaidHitInput};
@@ -178,6 +179,14 @@ export function petRaidEdit(s:State,a:Account,input:unknown,now:number){
   const rest=(r.excluded??[]).filter(x=>x!==playerId);if(on)rest.push(playerId);
   if(rest.length)r.excluded=rest;else delete r.excluded;
  }
+ // 撤回伤害（2026-12-11 宗主：用谱尼犯规打出的伤害）：只能加回现在这位首领的气血，已经倒下的不救回来
+ if(c.revoke){
+  const {playerId,amount}=c.revoke,mine=r.damage[playerId],b=r.bosses[r.stage];
+  if(!mine)fail('这位球友没有参加这次首领战');
+  if(amount>mine.d)fail(`他一共只打了 ${mine.d} 点伤害`);
+  if(b.hp+amount>b.max)fail(`${b.name}最多加回到 ${b.max} 气血，现在是 ${b.hp}`);
+  b.hp+=amount;r.damage[playerId]={...mine,d:mine.d-amount};
+ }
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petRaidEdit',reason:'宗主调整首领战',changes:{raidId:r.id,...c}});
 }
 /** Called off: the goes on now stop where they are, no prizes. */
@@ -256,7 +265,9 @@ export function petRaidView(s:State,a:Account,now:number){
  const r=structuredClone(stored);advanceRaid(s,r,now,a.id,Math.random,true);
  const names=new Map(s.players.map(x=>[x.id,x.name])),ranking=raidRanking(r),me=ranking.find(x=>x.playerId===a.playerId);
  // 宗主看全部参战的人（取消或恢复排名资格用）；被取消的本人只知道自己被取消了
- const entrants=ownerNow?Object.entries(r.damage).filter(([,x])=>x.d>0||x.hits>0).sort(([,x],[,y])=>y.d-x.d).map(([playerId,x])=>({playerId,name:names.get(playerId)??'',damage:x.d,excluded:!!r.excluded?.includes(playerId)})):null;
+ // onBoss：最近的出手记录（最多 30 条）里，他打在现在这位首领身上的伤害，撤回伤害时作参考
+ const entrants=ownerNow?Object.entries(r.damage).filter(([,x])=>x.d>0||x.hits>0).sort(([,x],[,y])=>y.d-x.d).map(([playerId,x])=>({playerId,name:names.get(playerId)??'',damage:x.d,excluded:!!r.excluded?.includes(playerId),
+  onBoss:r.feed.filter(f=>f.playerId===playerId&&f.stage===r.stage).reduce((n,f)=>n+f.damage,0)})):null;
  const named=<T extends {playerId:string}>(x:T)=>({...x,name:names.get(x.playerId)??''});
  const go=(f:RaidLog)=>({...named(f),team:f.playerId===a.playerId?f.team:f.team.map(x=>({...x,name:''}))});
  return {canStart:ownerNow&&ready&&!raidOn(r,now),defaults:raidDefaults,raid:{id:r.id,asOf:now,on:raidOn(r,now),at:r.at,endAt:r.endAt,price:r.price,atk:r.atk??1,reward:raidRewardOf(r),stage:r.stage,

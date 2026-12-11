@@ -205,6 +205,12 @@ function OwnerTools({raid:r,boss,hp,open,busy}:{raid:Raid;boss:Raid['bosses'][nu
     {key:'on',label:'怎么处理',type:'select',options:[['cancel','取消排名资格'],['restore','恢复排名资格']]}],
    x=>({exclude:{playerId:String(x.playerId),on:x.on==='cancel'}}),
    '取消以后，这位球友打出的伤害照样算在首领身上，但不进排行榜、不领奖，名次由后面的人补上。打倒白泽发奖之前随时可以恢复。')}}>宗主：排名资格</button>}
+  {!!r.entrants?.length&&<button type="button" className="secondary" disabled={busy} onClick={()=>{const list=r.entrants!,first=[...list].sort((x,y)=>Number(y.excluded)-Number(x.excluded)||(y.onBoss??0)-(x.onBoss??0))[0];
+   open('撤回伤害','petRaidEdit',{playerId:first.playerId,amount:first.onBoss??0},
+   [{key:'playerId',label:'哪位球友',type:'select',options:list.map(x=>[x.playerId,`${x.name} · 总伤害 ${count(x.damage)} · 最近打在${boss.name}身上 ${count(x.onBoss??0)}${x.excluded?' · 已取消资格':''}`] as [string,string])},
+    {key:'amount',label:`撤回多少伤害（${boss.name}加回这么多气血）`,type:'number'}],
+   x=>({revoke:{playerId:String(x.playerId),amount:Number(x.amount)}}),
+   `${boss.name}马上加回这么多气血（最多加到上限 ${count(boss.max)}），这位球友的伤害扣掉这么多。已经倒下的首领救不回来，只能撤回打在${boss.name}身上的。`)}}>宗主：撤回伤害</button>}
   <button type="button" className="ghost" disabled={busy} onClick={()=>open('结束首领战','petRaidStop',{},[],()=>({}),'现在就结束，不发奖。已经花掉的羽币不退。')}>宗主：结束（不发奖）</button>
  </div>;
 }
