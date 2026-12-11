@@ -5,7 +5,7 @@ import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {affinityFor,petAffinityOf,petLevelOf,petStage,type PetKind,type PetRecord} from '../lib/domain/pets';
 import {battleMarks,markOf} from '../lib/domain/pet-buffs';
-import {movesOf,skillDamageFactor,skillHealFactor,moveHealShare,skillLevelNote,levelShare,defenseScale,fineOf,levelGap,rewardShare,power,winnerHalfHp,winnerHpAt,winnerHealSince,winnerMaxSince,roundsAt,elementOf,elementsOf,elementSteps,elementFactor,artsFor,heals,supportEffects,carrySkillLevels,rebirthShare,petDefense,battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince,powerOf,type FightStage} from '../lib/domain/pet-battle-rules';
+import {skillEffectId,movesOf,skillDamageFactor,skillHealFactor,moveHealShare,skillLevelNote,levelShare,defenseScale,fineOf,levelGap,rewardShare,power,winnerHalfHp,winnerHpAt,winnerHealSince,winnerMaxSince,roundsAt,elementOf,elementsOf,elementSteps,elementFactor,artsFor,heals,supportEffects,carrySkillLevels,rebirthShare,petDefense,battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince,powerOf,type FightStage} from '../lib/domain/pet-battle-rules';
 import {winnerHp,isWounded,recovering,limitsOf,hpRate,sortieState,petBattle,petBattleReset,petBattleLimits,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll,petRevivePlayer} from '../lib/domain/pet-battle';
 import {giftPackNotices} from '../lib/domain/gift-packs';
 import {applyDuelMove,startDuel} from '../lib/domain/pet-duel-rules';
@@ -68,7 +68,7 @@ test('雷纹白虎、镇岳玄武、北冥鲲鹏: 雷霆虎魄 hits three times,
 
 test('技能更丰富 (v10): every kind has a move that heals, guards or dodges; the new ones work in 斗法 and 约战; old battles and trained levels keep',()=>{
  const support=new Set<string>([...Object.keys(heals),...Object.keys(supportEffects),'heart','veil','shell','jade','mountain','soar','lurk','rebirth','swallow']);
- for(const [kind,list] of Object.entries(petSkills))assert.ok(list.some(x=>support.has(x.id)),kind+' has a move that is not only an attack');
+ for(const [kind,list] of Object.entries(petSkills))assert.ok(list.some(x=>support.has(skillEffectId(x.id))),kind+' has a move that is not only an attack');
  assert.deepEqual(skillsAt('qing','ascend').map(x=>x.name),['啄击','疾风','清风护羽','顺风']);
  assert.deepEqual(skillsAt('fire','ascend').map(x=>x.name),['抓挠','火星','狐火','浴火']);
  assert.deepEqual(skillsAt('dragon','baby').map(x=>x.name),['龙爪','龙鳞']);

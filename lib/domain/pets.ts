@@ -7,7 +7,7 @@ import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {eventRankingEnabled} from './event-ranking';
 import {realmLedger,type RatedGame} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
-import {affinityFor,fedAffinity,petAffinityOf,petLevelOf,petMaxLevel,petPokeKinds,isRaidPet,petKunlunEggOdds,petKunlunEggPrice,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,type PetEggKind,petFruitItem,petPeachItem,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetCarry,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
+import {isExclusivePet,affinityFor,fedAffinity,petAffinityOf,petLevelOf,petMaxLevel,petPokeKinds,isRaidPet,petKunlunEggOdds,petKunlunEggPrice,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,type PetEggKind,petFruitItem,petPeachItem,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetCarry,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
 export * from './pet-catalog';
 import {petBattleActionNames,petBattleAdminActions,petCaptureAdminActions,petDefense,petStats,type FightStage} from './pet-battle-rules';
 import {drawNature,natureOf,petNatureItem,petNatures} from './pet-natures';
@@ -185,7 +185,7 @@ export function petClaim(s:State,a:Account,input:unknown,now:number,random:()=>n
 /** 宗主赠予灵蛋：名录里除昆仑四灵（只在首领战里得到）以外的灵宠都能送。赠予专属的灵宠（六角、灵鸭）每人每种一只，其他种类可以重复，储物戒满了不能送。 */
 export function petGift(s:State,a:Account,input:unknown,now:number){
  if(!isClubOwner(s,a))fail('403: 只有宗主可以赠予灵蛋');
- const c=petGiftInput.parse(input);if(isRaidPet(c.kind))fail(`${petInfo(c.kind)?.label}只能在首领战里得到`);
+ const c=petGiftInput.parse(input);if(isExclusivePet(c.kind))fail('谱尼为定向发放的专属灵宠');if(isRaidPet(c.kind))fail(`${petInfo(c.kind)?.label}只能在首领战里得到`);
  const p=s.players.find(x=>x.id===c.playerId);
  if(!p?.enabled||isGuest(s,p.id)||!s.accounts.some(x=>x.playerId===p.id))fail('只能赠予已启用的正式球友');
  const h=holding(p);if(petGiftKinds.includes(c.kind)&&h.items.some(x=>x.kind===c.kind))fail(`对方已经有${petInfo(c.kind)?.label}了`);roomFor(h);
@@ -513,7 +513,7 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
  });
  return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,breakItem:petBreakItem,breaks:h?.breaks??0,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},natureItem:{name:petNatureItem.name,price:naturePriceOf(s)},peach:{name:petPeachItem.name,price:peachPriceOf(s),held:h?.peaches??0,holdLimit:petPeachItem.holdLimit,gain:petPeachItem.gain},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,pokeEgg:{price:pokeEggPriceOf(s),odds:petPokeEggOdds},...(kunlunEggOpen(s,now)?{kunlunEgg:{price:kunlunEggPriceOf(s),odds:petKunlunEggOdds}}:{}),holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
   warmedToday:(h?.items??[]).some(x=>x.warmDays?.includes(day)),
-  giftKinds:isClubOwner(s,a)?petKinds.filter(k=>!isRaidPet(k)):[],canHide:!!p&&canHidePets(s,p.id)};
+  giftKinds:isClubOwner(s,a)?petKinds.filter(k=>!isRaidPet(k)&&!isExclusivePet(k)):[],canHide:!!p&&canHidePets(s,p.id)};
 }
 /** 喂同种灵宠（2026-12-10 起按宗主要求）：把一只重复的灵宠或灵蛋喂给同一种的另一只已破壳灵宠，它加 petFeedAffinity 亲密，
  * 沿用逐级递增的升级曲线，不保底升一级，喂掉的那只没了，腾出储物戒一格。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。 */
@@ -578,6 +578,6 @@ export function carriedPetBadge(p:Pick<Player,'pets'>,now:number,hide=false):{ki
  return pet?{kind:pet.kind,stage:petStage(pet),level:petLevelOf(pet)}:undefined;
 }
 /** For the owner's gift button on a profile: every pet, except a gift-only one this member already has. */
-export const giftablePets=(p:Pick<Player,'pets'>|undefined)=>petKinds.filter(k=>!isRaidPet(k)&&!(petGiftKinds.includes(k)&&p?.pets?.items.some(x=>x.kind===k)));
+export const giftablePets=(p:Pick<Player,'pets'>|undefined)=>petKinds.filter(k=>!isRaidPet(k)&&!isExclusivePet(k)&&!(petGiftKinds.includes(k)&&p?.pets?.items.some(x=>x.kind===k)));
 /** For the owner's 收回灵蛋 button: every egg this member has not hatched yet, with where it came from. */
 export const revocablePets=(p:Pick<Player,'pets'>|undefined)=>(p?.pets?.items??[]).filter(x=>!x.hatchedAt).map(x=>({id:x.id,kind:x.kind,source:x.source}));

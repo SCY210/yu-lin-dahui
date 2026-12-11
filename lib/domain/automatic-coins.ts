@@ -115,7 +115,7 @@ function petCoinClaims(s:State,now:number,events:Map<string,Event>,members:Set<s
   const limitKey=madridWeek(e.start)+'|'+playerId,limit=petWeeklyLimit[talent.kind],room=limit===undefined?Infinity:limit-(weekly.get(limitKey)??0);
   let times=0,amount=0;
   if(talent.kind==='qing'||talent.kind==='wolf'){let run=0;for(const g of games){run=g.won?run+1:0;if(run>=3&&times<petTailwindPerEvent)times++}amount=times*talent.value}
-  else if(talent.kind==='fire'||talent.kind==='fairy'||talent.kind==='pikachu'||talent.kind==='leopard'){if(room>0&&games.some(g=>g.won)){times=1;amount=talent.value}}
+  else if(talent.kind==='puni'||talent.kind==='fire'||talent.kind==='fairy'||talent.kind==='pikachu'||talent.kind==='leopard'){if(room>0&&games.some(g=>g.won)){times=1;amount=talent.value}}
   else if(talent.kind==='water'||talent.kind==='psyduck'||talent.kind==='panda'){if(room>0&&games.some(g=>!g.won)){times=1;amount=talent.value}}
   else if(talent.kind==='dragon'||talent.kind==='baize'){if(room>0&&games.filter(g=>g.won).length>=3){times=1;amount=talent.value}}
   else if(talent.kind==='phoenix'){let losses=0;for(const g of games){if(g.won){if(losses>=2&&times<room)times++;losses=0}else losses++}amount=times*talent.value}

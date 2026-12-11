@@ -9,8 +9,8 @@
 <body>
 <canvas id="c"></canvas>
 <script src="three.min.js"></script>
-<script src="kit.js?v=20261211kun1"></script>
-<script src="glb-pets.js?v=20261211kun1"></script>
+<script src="kit.js?v=20261211puni3"></script>
+<script src="glb-pets.js?v=20261211puni3"></script>
 <script>
 /* 桌宠 (docs/PETS.md): the chosen pet (or egg) in a small transparent window that app/desk-pet.tsx moves around every page.
    The app decides where it goes and what it does and says so by postMessage; this page only draws it. It is kept light
@@ -21,7 +21,7 @@ const q = new URLSearchParams(location.search), kind = q.get('kind') || '', stag
 const hatch = Math.max(0, Math.min(1, Number(q.get('hatch')) || 0));
 const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e) {} };
 if (!/^[a-z]+$/.test(kind) || !['egg', 'baby', 'adult', 'ascend'].includes(stage)) { toParent({ type: 'desk:error' }); return; }
-const s = document.createElement('script'); s.src = 'pets/' + kind + '.js?v=20261211kun1';
+const s = document.createElement('script'); s.src = 'pets/' + kind + '.js?v=20261211puni3';
 s.onload = start; s.onerror = () => toParent({ type: 'desk:error' }); document.head.appendChild(s);
 
 /* 灵蛋: the same egg as the 灵宠园 stage (stage.html buildEgg), coloured by the pet, without the nest; it glows more the
@@ -65,8 +65,9 @@ async function start() {
   /* frame the resting pet: the camera looks at its middle from a little above, far enough that it fits */
   B.g.updateMatrixWorld(true);
   const box = K.bounds(B.g), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
-  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60), rad = Math.max(size.x * 0.9, size.y, size.z * 0.9) * 0.62 + 0.15;
-  const dist = rad / Math.tan(15 * Math.PI / 180);
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
+  const distanceFor=aspect=>(Math.max(size.x*.9/Math.min(1,aspect),size.y,size.z*.9)*.62+.15)/Math.tan(15*Math.PI/180);
+  const dist=distanceFor(1);
   /* the pet stands on the window's bottom edge, so the floor sits a bit above the lower edge for hops and squash */
   camera.position.set(0, mid.y + dist * 0.18, dist); camera.lookAt(0, mid.y + 0.05, 0);
 
@@ -142,7 +143,8 @@ async function start() {
 
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
-    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false); camera.aspect = w / h;
+    const fit=distanceFor(camera.aspect);camera.position.set(0,mid.y+fit*.18,fit);camera.lookAt(0,mid.y+.05,0);camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(canvas); resize();
 

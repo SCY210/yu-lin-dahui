@@ -21,11 +21,14 @@ export const petCatalog=[
  {id:'panda',label:'竹灵熊猫',name:'团团',element:'土',pool:'gift'},
  {id:'leopard',label:'踏雪灵豹',name:'小雪',element:'水',pool:'gift'},
  {id:'baize',label:'昆仑白泽',name:'白泽',element:'火',pool:'gift'},
+ {id:'puni',label:'谱尼',name:'谱尼',element:'圣灵',pool:'gift'},
 ] as const;
 export type PetKind=typeof petCatalog[number]['id'];
 export const petKinds=petCatalog.map(p=>p.id) as [PetKind,...PetKind[]];
 /** The free egg every member draws once comes from these; rare pets are not given out yet, gift pets only by the owner. */
 export const petDrawPool:PetKind[]=petCatalog.filter(p=>p.pool==='draw').map(p=>p.id);
+/** 定向发放，不进入任何概率池或普通赠予清单。 */
+export const isExclusivePet=(kind:string)=>kind==='puni';
 export const petGiftKinds:PetKind[]=petCatalog.filter(p=>p.pool==='gift').map(p=>p.id);
 /** 宝阁灵蛋：常见灵宠合计 80%、珍稀灵宠合计 20%，各自均分；可以抽到已有的种类。 */
 export const petRareKinds:PetKind[]=petCatalog.filter(p=>p.pool==='rare').map(p=>p.id);

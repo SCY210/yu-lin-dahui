@@ -1,5 +1,5 @@
 import type {PetKind} from './pet-catalog';
-import {bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,rebirthShare,supportMove,artPower,battleRulesVersion,turnsClear,damaging,hitsOf,isArt,movesOf,side,skillDamageFactor,moveHealShare,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
+import {canRebirth,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,rebirthShare,supportMove,artPower,battleRulesVersion,turnsClear,damaging,hitsOf,isArt,movesOf,side,skillDamageFactor,moveHealShare,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
  * Everything here is pure: the room (lib/pet-duel-room.ts) keeps a DuelState, applies each move with applyDuelMove and
@@ -47,7 +47,7 @@ export function startDuel(teams:[{playerId:string;pets:DuelFighter[]},{playerId:
  return {v:duelRulesVersion,bv,rng:seed>>>0,turn,sides,steps:[]};
 }
 /** The skills it may use now: those of its stage, not cooling down. 涅槃 works by itself. */
-export function readySkills(st:DuelState,i:0|1):Skill[]{const me=activeOf(st,i);return movesOf(me.f,st.bv).filter(s=>s.id!=='rebirth'&&!(me.cd[s.id]??0))}
+export function readySkills(st:DuelState,i:0|1):Skill[]{const me=activeOf(st,i);return movesOf(me.f,st.bv).filter(s=>skillEffectId(s.id)!=='rebirth'&&!(me.cd[s.id]??0))}
 /** What a player who lets the time run out does: the plain attack, or the first pet still standing. */
 export function timeoutMove(st:DuelState,i:0|1):DuelMove{
  if(st.replace===i)return {type:'switch',to:st.sides[i].pets.findIndex(p=>p.hp>0)};
@@ -96,7 +96,7 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
   st.steps.push({n:st.steps.length,by:i,pet:move.to,kind:'switch',to:move.to,name:me.pets[move.to].name,...snapshot(st)});
  }else{
   const skill=movesOf(p.f,st.bv).find(s=>s.id===move.skill);
-  if(!skill||skill.id==='rebirth'||(p.cd[skill.id]??0))throw new Error('这个技能现在用不了');
+  if(!skill||skillEffectId(skill.id)==='rebirth'||(p.cd[skill.id]??0))throw new Error('这个技能现在用不了');
   act(st,i,skill);
   if(!st.end){
    // its own move done: cooldowns tick, 攻击下降 counts its moves, 灼烧 and 中毒 hurt
@@ -126,7 +126,7 @@ export function forfeitDuel(st:DuelState,i:0|1,reason:'forfeit'|'left'){
 
 function fall(st:DuelState,i:0|1,step:DuelStep){
  const p=activeOf(st,i);if(p.hp>0){if(turnsClear(p,st.bv))step.clear=i;return false}
- if(p.f.stage==='ascend'&&rebirthNote[p.f.kind]&&!p.reborn){p.reborn=true;p.hp=Math.round(bodyOf(p.f)*rebirthShare(st.bv));step.rise=true;step.note=rebirthNote[p.f.kind];return false}
+ if(canRebirth(p.f,st.bv)&&!p.reborn){p.reborn=true;p.hp=Math.round(bodyOf(p.f)*rebirthShare(st.bv));step.rise=true;step.note=rebirthNote[p.f.kind];return false}
  step.down=true;return true;
 }
 /** One hit (exported for the 首领战 group attack, lib/domain/pet-raid-rules.ts). */
@@ -154,36 +154,37 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(me.foiled){me.foiled=false;step.kind='skip';step.foiled=true;step.note='被声东击西骗过，扑了个空';me.missed=true;st.steps.push(step);return}
  if(move.cd)me.cd[move.id]=move.cd;
  const v=st.bv,lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv):undefined;
- const base=damaging[move.id],hits:DuelHit[]=[],mult=base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base;
- if(art){if(art.mult!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(duelHit(st,me,foe,art.mult,{ignoreDef:move.id==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
- else if(hitsOf[move.id]){for(let k=0;k<hitsOf[move.id]!;k++)if(!k||foe.hp>0)hits.push(duelHit(st,me,foe,mult!))}
- else if(move.id==='rend')hits.push(duelHit(st,me,foe,mult!,{crit:0.36}));
- else if(move.id==='ambush')hits.push(duelHit(st,me,foe,wasFresh||foeMissed?mult!:1));
- else if(move.id==='surge')hits.push(duelHit(st,me,foe,mult!,{noWeak:true}));
- else if(move.id==='thunder'||move.id==='laser')hits.push(duelHit(st,me,foe,mult!,{ignoreDef:true}));
+ const effect=skillEffectId(move.id);
+ const base=damaging[effect],hits:DuelHit[]=[],mult=base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base;
+ if(art){if(art.mult!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(duelHit(st,me,foe,art.mult,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
+ else if(hitsOf[effect]){for(let k=0;k<hitsOf[effect]!;k++)if(!k||foe.hp>0)hits.push(duelHit(st,me,foe,mult!))}
+ else if(effect==='rend')hits.push(duelHit(st,me,foe,mult!,{crit:0.36}));
+ else if(effect==='ambush')hits.push(duelHit(st,me,foe,wasFresh||foeMissed?mult!:1));
+ else if(effect==='surge')hits.push(duelHit(st,me,foe,mult!,{noWeak:true}));
+ else if(effect==='thunder'||effect==='laser')hits.push(duelHit(st,me,foe,mult!,{ignoreDef:true}));
  else if(mult!==undefined)hits.push(duelHit(st,me,foe,mult));
  const landed=hits.length>0&&hits.every(h=>!h.miss);
- if(move.id==='spark'&&landed){foe.burn=3;foe.burnBy='spark';step.note='灼烧'}
- if(move.id==='coil'&&landed){foe.burn=3;foe.burnBy='coil';step.note='中毒'}
- if(move.id==='sanmei'&&landed){foe.burn=3;foe.burnBy='spark';step.note='三昧真火灼烧'}
- if(move.id==='xuanbing'&&landed&&draw(st)<art!.odds!&&foe.hp>0){foe.stunned=true;step.note='冰封'}
- if(move.id==='budong'){me.guard=Math.max(me.guard,2);step.note='不动明王护体'}
- if(move.id==='howl'&&landed&&draw(st)<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
- if(move.id==='flash'&&landed&&draw(st)<0.2&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
- if(move.id==='zap'&&landed&&draw(st)<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
- if(move.id==='shell'){me.guard=Math.max(me.guard,2);step.note='玄甲护体'}
- if(move.id==='mountain'){me.armor=3;step.note='防御上升'}
- if(move.id==='soar'){me.dodge=true;me.dodgeOdds=1;step.note='扶摇而上'}
- if(move.id==='cry'||move.id==='lull'){foe.weak=3;step.note='对方攻击下降'}
- if(move.id==='mend'){me.guard=Math.max(me.guard,1);step.note='月华护体'}
- if(move.id==='bubble'){for(const s of movesOf(foe.f,v))if(s.cd>0&&s.id!=='rebirth')foe.cd[s.id]=(foe.cd[s.id]??0)+1;step.note='对方技能冷却 +1'}
- if(move.id==='kindle'){me.charged=true;step.note='下一击 ×2'}
- if(move.id==='veil'){me.guard=Math.max(me.guard,1);step.note='水幕护体'}
- if(move.id==='jade'){me.armor=3;step.note='防御上升'}
- if(move.id==='bliss'){me.guard=Math.max(me.guard,2);step.note='祥瑞护体'}
- if(move.id==='lurk'){me.dodge=true;me.dodgeOdds=lurkOdds;step.note='潜伏起来'}
- supportMove(move.id,me,step);
- if(move.id==='feint'&&landed&&draw(st)<feintOdds){foe.foiled=true;step.note='声东击西'}
+ if(effect==='spark'&&landed){foe.burn=3;foe.burnBy='spark';step.note='灼烧'}
+ if(effect==='coil'&&landed){foe.burn=3;foe.burnBy='coil';step.note='中毒'}
+ if(effect==='sanmei'&&landed){foe.burn=3;foe.burnBy='spark';step.note='三昧真火灼烧'}
+ if(effect==='xuanbing'&&landed&&draw(st)<art!.odds!&&foe.hp>0){foe.stunned=true;step.note='冰封'}
+ if(effect==='budong'){me.guard=Math.max(me.guard,2);step.note='不动明王护体'}
+ if(effect==='howl'&&landed&&draw(st)<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
+ if(effect==='flash'&&landed&&draw(st)<0.2&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
+ if(effect==='zap'&&landed&&draw(st)<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
+ if(effect==='shell'){me.guard=Math.max(me.guard,2);step.note='玄甲护体'}
+ if(effect==='mountain'){me.armor=3;step.note='防御上升'}
+ if(effect==='soar'){me.dodge=true;me.dodgeOdds=1;step.note='扶摇而上'}
+ if(effect==='cry'||effect==='lull'){foe.weak=3;step.note='对方攻击下降'}
+ if(effect==='mend'){me.guard=Math.max(me.guard,1);step.note='月华护体'}
+ if(effect==='bubble'){for(const s of movesOf(foe.f,v))if(s.cd>0&&s.id!=='rebirth')foe.cd[s.id]=(foe.cd[s.id]??0)+1;step.note='对方技能冷却 +1'}
+ if(effect==='kindle'){me.charged=true;step.note='下一击 ×2'}
+ if(effect==='veil'){me.guard=Math.max(me.guard,1);step.note='水幕护体'}
+ if(effect==='jade'){me.armor=3;step.note='防御上升'}
+ if(effect==='bliss'){me.guard=Math.max(me.guard,2);step.note='祥瑞护体'}
+ if(effect==='lurk'){me.dodge=true;me.dodgeOdds=lurkOdds;step.note='潜伏起来'}
+ supportMove(effect,me,step);puniSealEffect(move.id,me,step);
+ if(effect==='feint'&&landed&&draw(st)<feintOdds){foe.foiled=true;step.note='声东击西'}
  const share=art?.heal??moveHealShare(move.id,lv,v,me.f.kind);
  if(share!==undefined){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(bodyOf(me.f)*share));step.heal=me.hp-before}
  if(move.id==='swallow'||move.id==='heart'){const dealt=hits.reduce((n,h)=>n+h.damage,0),before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(dealt/2));if(me.hp>before)step.heal=me.hp-before}
