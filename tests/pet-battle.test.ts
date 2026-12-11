@@ -5,7 +5,7 @@ import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {affinityFor,petAffinityOf,petLevelOf,petStage,type PetKind,type PetRecord} from '../lib/domain/pets';
 import {battleMarks,markOf} from '../lib/domain/pet-buffs';
-import {elementOf,elementsOf,elementSteps,elementFactor,artsFor,heals,supportEffects,carrySkillLevels,rebirthShare,petDefense,battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince} from '../lib/domain/pet-battle-rules';
+import {elementOf,elementsOf,elementSteps,elementFactor,artsFor,heals,supportEffects,carrySkillLevels,rebirthShare,petDefense,battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince,powerOf,type FightStage} from '../lib/domain/pet-battle-rules';
 import {winnerHp,isWounded,limitsOf,petBattle,petBattleReset,petBattleLimits,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll,petRevivePlayer} from '../lib/domain/pet-battle';
 import {giftPackNotices} from '../lib/domain/gift-packs';
 import {applyDuelMove,startDuel} from '../lib/domain/pet-duel-rules';
@@ -116,6 +116,15 @@ test('樱冠六角水雷双系 (v11): 克制 with either element, both elements 
  const old=fight(side('axolotl'),side('dragon'),9,10);assert.deepEqual(old,fight(side('axolotl'),side('dragon'),9,10));
  assert.ok(old.steps.filter(x=>x.by===0&&x.hits).some(x=>x.hits!.some(h=>h.weak)),'v10: 水 is still 被克 by 雷');
  assert.ok(fight(side('axolotl'),side('dragon'),9).steps.every(x=>x.by!==0||!x.hits?.some(h=>h.weak)),'v11: it strikes with 雷 instead');
+});
+
+test('密探灵鸭加强 (v13): it hits harder from v13 on; older battles replay with the old attack',()=>{
+ assert.deepEqual(['baby','adult','ascend'].map(x=>powerOf('duck',x as FightStage)),[1.07,1.16,1.27]);
+ assert.deepEqual(['baby','adult','ascend'].map(x=>powerOf('duck',x as FightStage,12)),[0.97,1.015,1.005],'v12 and before: as it was');
+ const side=(kind:PetKind)=>{const max=petMaxHp(kind,'ascend',20);return {kind,stage:'ascend' as const,level:20,hp:max,max}};
+ const old=fight(side('duck'),side('qilin'),5,12);assert.deepEqual(old,fight(side('duck'),side('qilin'),5,12),'v12 replays the same');
+ const hit=(r:ReturnType<typeof fight>)=>r.steps.find(x=>x.by===0&&x.hits?.some(h=>!h.miss&&h.damage>0))!.hits!.find(h=>!h.miss)!.damage;
+ assert.ok(hit(fight(side('duck'),side('qilin'),5))>hit(old),'v13: its first hit lands harder');
 });
 
 test('广寒灵兔: 清辉 weakens the other side, 月华 heals and guards, 满月 goes first',()=>{
