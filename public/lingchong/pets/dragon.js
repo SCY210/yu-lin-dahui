@@ -1,7 +1,7 @@
 /* 金霆灵龙 — rare thunder-and-gold Chinese dragon, serpentine. 幼崽: a chubby dragonling curled into a crescent, head up,
    little round-tipped antlers, a jagged red crest and sparking whisker curls; 成年 (redesigned 2026-12-11 to look fierce, not
    like a worm): scowling brow ridges, a longer snout with two fangs, big swept-back antlers, flame mane, long streaming whiskers,
-   a slim diamond-scaled body that rises and dives through 祥云 in humps, a tall jagged crest, hooked talons and elbow flames;
+   a smaller head (0.8x) on a diamond-scaled body that rises and dives through 祥云 in humps, a tall jagged crest, hooked talons and elbow flames;
    化形: higher humps and the tail raised, violet-lit antlers and brows, fire mane/crest/tail tip, a pearl in its claws, lightning arcs.
    See pets/CONTRACT.md. */
 (function () {
@@ -207,7 +207,7 @@
         [[V(0.1 * s, 0.24, -0.19), 0.031], [V(0.1 * s, 0.17, 0.02), 0.02]].forEach(([p, r]) => { const b = part(tipG, C.goldLt, { part: 'head', ow: 1.25 }); b.scale.setScalar(r); b.position.copy(p); a.add(b); });
         continue;
       }
-      const hk = asc ? 1.28 : 1.3;
+      const hk = asc ? 1.4 : 1.42;
       const a = new THREE.Group(); a.position.copy(onSkull(0.36 * s, 1, -0.2)); a.position.y -= 0.02; a.scale.setScalar(hk); head.add(a);
       const h0 = new THREE.Color(asc ? C.goldLt : C.ivory), h1 = new THREE.Color(asc ? C.bolt : C.gold);
       const hFn = (t, n, c, i, out) => out.copy(h0).lerp(h1, smooth(0.1, 1, t));
@@ -396,11 +396,11 @@
   function buildAdult(K) {
     const { THREE, V } = K;
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-    const H = headOn(K, body, 'adult', [0, 1.22, 0.2], 1.0);
+    const H = headOn(K, body, 'adult', [0, 1.2, 0.2], 0.8);
     /* the body rises and dives through the clouds in humps instead of lying on the stone */
     const S = serpentOn(K, body, {
       pts: [V(0, 1.2, 0.1), V(0.03, 0.9, 0.15), V(0.3, 0.6, 0.12), V(0.74, 0.86, -0.12), V(0.66, 0.42, -0.5), V(0.1, 0.28, -0.52), V(-0.42, 0.8, -0.42), V(-0.86, 0.3, -0.14), V(-1.1, 0.7, 0.12)],
-      split: 5, R: radius(0.16, 0, 1.0), bc: C.gold, seg: 56, rad: 14, scales: 0.4, finGap: 0.18, fin: 0.42, finAlt: 0.62, finCols: [C.crimson, C.flame],
+      split: 5, R: radius(0.19, 0, 0.9), bc: C.gold, seg: 56, rad: 14, scales: 0.4, finGap: 0.18, fin: 0.42, finAlt: 0.62, finCols: [C.crimson, C.flame],
       tuft: [0.28, 0.4, 0.28], tuftCols: [C.crimson, C.crimson, C.ember]
     });
     /* four short legs, three claws each */
@@ -424,11 +424,11 @@
     const { THREE, basic, V, noRay } = K;
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body); g.scale.setScalar(1.07);
     const flames = [];
-    const H = headOn(K, body, 'ascend', [0, 1.26, 0.19], 1.0);
+    const H = headOn(K, body, 'ascend', [0, 1.24, 0.19], 0.8);
     H.fx.flames.forEach(f => flames.push(f));
     const S = serpentOn(K, body, {
       pts: [V(0, 1.24, 0.1), V(0.04, 0.94, 0.15), V(0.3, 0.64, 0.12), V(0.8, 0.98, -0.16), V(0.64, 0.46, -0.5), V(0.1, 0.34, -0.5), V(-0.44, 0.92, -0.42), V(-0.9, 0.44, -0.16), V(-1.14, 0.7, 0.08), V(-1.12, 1.02, 0.2), V(-0.92, 1.22, 0.18)],
-      split: 5, R: radius(0.17, 0, 1.0), bc: C.gold, seg: 64, rad: 14, scales: 0.4, finGap: 0.18, fin: 0.44, finAlt: 0.62, finCols: [C.crimson, C.flame],
+      split: 5, R: radius(0.2, 0, 0.9), bc: C.gold, seg: 64, rad: 14, scales: 0.4, finGap: 0.18, fin: 0.44, finAlt: 0.62, finCols: [C.crimson, C.flame],
       finMat: { emissive: new THREE.Color(C.ember), emissiveIntensity: 0.3 }, mat: { emissive: new THREE.Color(C.flame), emissiveIntensity: 0.08 },
       tuft: [0.32, 0.46, 0.32], tuftCols: null, gi: 0.35, flames
     });
