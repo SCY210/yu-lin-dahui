@@ -89,8 +89,8 @@ export function fightersOf(data:ClubData,battle:BattleView){
 }
 type Rank={stage:FightStage;level:number};
 /** What a win brings (以大欺小 by stage and, from v19, by level: rewardShare) and what losing costs (fineOf). */
-export function stakes(mine:Rank,theirs:Rank){
- const s=rewardShare(mine,theirs,battleRulesVersion),fine=fineOf(theirs,mine,battleRulesVersion);
+export function stakes(mine:Rank,theirs:Rank,fineBase?:number){
+ const s=rewardShare(mine,theirs,battleRulesVersion),fine=fineOf(theirs,mine,battleRulesVersion,fineBase);
  // a level gap is named only once it takes something off (v21: 10 levels or more)
  const ds=stageRank[mine.stage]-stageRank[theirs.stage],dl=mine.level-theirs.level,gap=[ds>0?`高 ${ds} 阶`:'',levelShare(mine.level,theirs.level,battleRulesVersion)<1?`高 ${dl} 级`:''].filter(Boolean).join('、');
  const win=s>=1?`赢了得到战意，还能回复上限 ${Math.round(winnerMaxShare*100)}% 的气血。`:s<=0?`你比对方${gap}，赢了没有战意、击倒羽币和亲密，也不回血。`:`你比对方${gap}，赢了击倒羽币、亲密和回血只有平常的 ${Math.round(s*100)}%（回复上限 ${Math.round(winnerMaxShare*s*100)}% 的气血）。`;
@@ -98,7 +98,7 @@ export function stakes(mine:Rank,theirs:Rank){
 }
 export function askChallenge(open:CardContext['open'],battle:BattleView,mine:Pet,v:Fighter,o:Opponent){
  open('派灵宠出征','petBattle',{targetId:o.playerId,petId:mine.id},[],x=>({targetId:x.targetId,petId:x.petId}),
-  `派「${mine.name||label(mine.kind)}」（${petStageNames[mine.stage]} Lv.${mine.level}，气血 ${v.hp}/${v.max}）去挑战 ${o.name} 的${label(o.kind)}${o.standIn?'（带着的那只重伤了，由它替补守家）':''}（${petStageNames[o.stage]} Lv.${o.level}，气血 ${o.hp}/${o.max}）。${elementOf(mine.kind as never)}对${elementOf(o.kind as never)}，${relation(mine.kind,o.kind)}。打完不会回满血，被打空就重伤、缺席下一场活动；${stakes({stage:mine.stage as FightStage,level:mine.level},{stage:o.stage,level:o.level})}出征次数还剩 ${sortiesOf(battle).left}/${battle.limits.sortieCap}，用掉的每 ${battle.limits.sortieEvery} 分钟回来 1 次。`);
+  `派「${mine.name||label(mine.kind)}」（${petStageNames[mine.stage]} Lv.${mine.level}，气血 ${v.hp}/${v.max}）去挑战 ${o.name} 的${label(o.kind)}${o.standIn?'（带着的那只重伤了，由它替补守家）':''}（${petStageNames[o.stage]} Lv.${o.level}，气血 ${o.hp}/${o.max}）。${elementOf(mine.kind as never)}对${elementOf(o.kind as never)}，${relation(mine.kind,o.kind)}。打完不会回满血，被打空就重伤、缺席下一场活动；${stakes({stage:mine.stage as FightStage,level:mine.level},{stage:o.stage,level:o.level},battle.rewards?.fine)}出征次数还剩 ${sortiesOf(battle).left}/${battle.limits.sortieCap}，用掉的每 ${battle.limits.sortieEvery} 分钟回来 1 次。`);
 }
 export function askRescue(open:CardContext['open'],mine:Pet,v:Fighter,petId:string,a:Away){
  if(!a.guard)return;
@@ -215,7 +215,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
    <button type="button" className="ghost" onClick={()=>setReplayId(b.id)}>回放</button></div></li>)}</ul>
    {battle.battles.length>shownLogs&&<button type="button" className="ghost pb-more" aria-expanded={allLogs} onClick={()=>setAllLogs(x=>!x)}>{allLogs?`只看最近 ${shownLogs} 场`:`看全部 ${battle.battles.length} 场`}</button>}</>}
   <Fold label="斗法规则" note={capture&&!capture.off?'出征次数、击倒和缚灵索':'出征次数和击倒'}>
-   <p className="pet-note">规则：出征次数最多攒 {battle.limits.sortieCap} 次，用掉的每 {battle.limits.sortieEvery} 分钟回来 1 次；气血不用管 {waitText(battle.limits.fullMinutes*60000)}从空到满；不限品阶；每只灵宠每天最多被挑战 {battle.limits.challengedPerDay} 次；打完一场{(battle.limits.restMinutes??1)>0?`喘口气 ${battle.limits.restMinutes??1} 分钟才能再斗`:'不用等就能再斗'}；活动进行中也能斗法。击倒对方多得 {battleSpirit.knockout} 羽币；高品阶打赢低品阶，羽币和亲密减半，高两阶只得三分之一。</p>
+   <p className="pet-note">规则：出征次数最多攒 {battle.limits.sortieCap} 次，用掉的每 {battle.limits.sortieEvery} 分钟回来 1 次；气血不用管 {waitText(battle.limits.fullMinutes*60000)}从空到满；不限品阶；每只灵宠每天最多被挑战 {battle.limits.challengedPerDay} 次；打完一场{(battle.limits.restMinutes??1)>0?`喘口气 ${battle.limits.restMinutes??1} 分钟才能再斗`:'不用等就能再斗'}；活动进行中也能斗法。击倒对方多得 {battle.rewards?.knockout??battleSpirit.knockout} 羽币，赢了亲密 +{battle.rewards?.affinity??battleSpirit.affinity}，出征输了扣 {battle.rewards?.fine??5} 羽币；高品阶打赢低品阶，羽币和亲密减半，高两阶只得三分之一。</p>
    {rules&&!capture.off&&<p className="pet-note">斗法赢了、把对方灵宠打到重伤，10 分钟内可以甩一根缚灵索，几款任选（{rules.ropes.map(x=>`${x.name} ${x.price} 羽币、成功率 ${ropePct(x.chance)}%${'keep' in x&&x.keep?'、成功就永久归你':''}`).join('；')}），每周共 {rules.rope.perWeek} 根，捆住就押在你座下 {rules.days} 天。宗主赠予的灵宠和入门不满 {rules.newcomerDays} 天的球友不会被抓。</p>}
   </Fold>
   {garden}
@@ -268,10 +268,15 @@ function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;ope
    {key:'sortieCap',label:'出征次数最多攒几次',type:'number',min:1,max:20,step:1},{key:'sortieEvery',label:'用掉的出征次数每几分钟回来 1 次',type:'number',min:1,max:720,step:1},
    {key:'fullMinutes',label:'气血只靠时间从空到满要几分钟',type:'number',min:10,max:4320,step:1},{key:'challengedPerDay',label:'每只灵宠每天最多被挑战次数',type:'number',min:1,max:20,step:1},{key:'restMinutes',label:'打完一场喘口气（冷却）几分钟，0 是不用等',type:'number',min:0,max:120,step:1}],
   x=>({sortieCap:Number(x.sortieCap),sortieEvery:Number(x.sortieEvery),fullMinutes:Number(x.fullMinutes),challengedPerDay:Number(x.challengedPerDay),restMinutes:Number(x.restMinutes)}),'马上生效，对所有球友都一样。回血按气血上限的比例算，幼崽、成年、化形都一样快；带着打球、灵果和丹药另外回血。营救不占出征次数。会记入宗门事务记录。');
+ const R=battle.rewards??{knockout:battleSpirit.knockout,affinity:battleSpirit.affinity,fine:5};
+ const rewards=()=>open('斗法奖励','petBattleRewards',{knockout:R.knockout,affinity:R.affinity,fine:R.fine},[
+   {key:'knockout',label:'击倒对方得几羽币',type:'number',min:0,max:1000,step:1},{key:'affinity',label:'赢了灵宠亲密加几',type:'number',min:0,max:100,step:1},
+   {key:'fine',label:'出征输了扣几羽币（守家输了不扣，0 是不扣）',type:'number',min:0,max:1000,step:1}],
+  x=>({knockout:Number(x.knockout),affinity:Number(x.affinity),fine:Number(x.fine)}),'从下一场斗法起生效，对所有球友都一样；以前的战报不变。以大欺小照旧打折（高品阶或高 10 级以上打赢，奖励和扣的羽币按比例减少）。约战和首领战不受影响。会记入宗门事务记录。');
  const [overview,setOverview]=useState(false);
  return <>
-  <Fold label="宗主工具" note="回满、提升、价格、出征次数、冷却和回血、全宗记录" className="pb-owner-fold">
-   <div className="pet-actions pb-owner"><button type="button" className="secondary" disabled={busy} onClick={reviveAll}>宗主：赏赐全员回满</button>{targets.length>0&&<button type="button" className="secondary" disabled={busy} onClick={reviveOne}>宗主：恢复球友灵宠</button>}{boost.length>0&&<button type="button" className="secondary" disabled={busy} onClick={raise}>宗主：提升球友灵宠</button>}<button type="button" className="ghost" disabled={busy} onClick={prices}>宗主：灵宠道具价格</button><button type="button" className="ghost" disabled={busy} onClick={limits}>宗主：出征次数、冷却和回血</button><button type="button" className="ghost" disabled={busy} onClick={reset}>宗主：重置出征和防守次数</button>
+  <Fold label="宗主工具" note="回满、提升、价格、出征次数、冷却和回血、斗法奖励、全宗记录" className="pb-owner-fold">
+   <div className="pet-actions pb-owner"><button type="button" className="secondary" disabled={busy} onClick={reviveAll}>宗主：赏赐全员回满</button>{targets.length>0&&<button type="button" className="secondary" disabled={busy} onClick={reviveOne}>宗主：恢复球友灵宠</button>}{boost.length>0&&<button type="button" className="secondary" disabled={busy} onClick={raise}>宗主：提升球友灵宠</button>}<button type="button" className="ghost" disabled={busy} onClick={prices}>宗主：灵宠道具价格</button><button type="button" className="ghost" disabled={busy} onClick={limits}>宗主：出征次数、冷却和回血</button><button type="button" className="ghost" disabled={busy} onClick={rewards}>宗主：斗法奖励</button><button type="button" className="ghost" disabled={busy} onClick={reset}>宗主：重置出征和防守次数</button>
     {battle.overview&&<button type="button" className="ghost" onClick={()=>setOverview(true)}>宗主：全宗斗法与光顾</button>}</div>
   </Fold>
   {overview&&battle.overview&&<Deferred><ClubOverview view={battle.overview} onClose={()=>setOverview(false)}/></Deferred>}

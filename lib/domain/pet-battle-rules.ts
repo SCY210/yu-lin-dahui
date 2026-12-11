@@ -14,7 +14,7 @@ export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBa
 /** The owner of the club's 羁押 controls: not a member's own action. */
 export const petCaptureAdminActions=['petCaptureSwitch','petCaptureFree'] as const;
 /** The owner's 斗法 tools: heal every member's pets at once, the potion prices, and the sortie limits. */
-export const petBattleAdminActions=['petReviveAll','petRevivePlayer','petPotionPrice','petBattleLimits','petBattleReset','petRaidStart','petRaidEdit','petRaidStop'] as const;
+export const petBattleAdminActions=['petReviveAll','petRevivePlayer','petPotionPrice','petBattleLimits','petBattleRewards','petBattleReset','petRaidStart','petRaidEdit','petRaidStop'] as const;
 export type FightStage=Exclude<PetStage,'egg'>;
 export const stageRank:Record<FightStage,number>={baby:0,adult:1,ascend:2};
 
@@ -90,7 +90,11 @@ export const rewardShare=(winner:{stage:FightStage;level:number},loser:{stage:Fi
 /** 斗法输了扣羽币（v19 起，2026-12-11 宗主）：只有出征的一方输了才扣（守家输了不扣），扣 coins × rewardShare（赢家是对方：
  * 被比自己高很多的打输了扣得少，以下犯上输了扣满），营救不扣；囊中不够就扣到 0 为止。 */
 export const loseFine={since:19,coins:5};
-export const fineOf=(winner:{stage:FightStage;level:number},loser:{stage:FightStage;level:number},v:number)=>v<loseFine.since?0:Math.round(loseFine.coins*rewardShare(winner,loser,v));
+/** 宗主可改的斗法奖励（2026-12-11 宗主，lib/domain/pet-battle.ts rewardsOf）：击倒羽币、赢了加的亲密、进攻方输了扣的羽币；
+ * 以大欺小照旧按 rewardShare 折算。不改的用默认值（battleSpirit.knockout、battleSpirit.affinity、loseFine.coins）。 */
+export type BattleRewards={knockout:number;affinity:number;fine:number};
+export const battleRewardRange={knockout:[0,1000],affinity:[0,100],fine:[0,1000]} as const;
+export const fineOf=(winner:{stage:FightStage;level:number},loser:{stage:FightStage;level:number},v:number,coins:number=loseFine.coins)=>v<loseFine.since?0:Math.round(coins*rewardShare(winner,loser,v));
 /** 战意: what winning brings to the next activity. Coins and season points are worked out from the records. */
 export const battleSpirit={companion:2,talent:1.5,seasonPoints:1,affinity:5,knockout:10} as const;
 export const battleLogLimit=10;
