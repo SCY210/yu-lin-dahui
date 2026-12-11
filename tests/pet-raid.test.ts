@@ -4,7 +4,7 @@ import {emptyState,type State} from '../lib/domain/types';
 import {affinityFor} from '../lib/domain/pet-catalog';
 import {appendTreasureLedger,treasureBalance} from '../lib/domain/treasure-ledger';
 import {advancePetRaid,advanceRaid,petRaidEdit,petRaidHit,petRaidStart,petRaidStop,petRaidView,raidCoinsFor,raidOver,raidPrizes,type RaidCast} from '../lib/domain/pet-raid';
-import {bossFighter,raidFight,raidProject,timelineOf,raidTiming,type RaidGo} from '../lib/domain/pet-raid-rules';
+import {bossFighter,raidFight,raidHitCap,raidProject,timelineOf,raidTiming,type RaidGo} from '../lib/domain/pet-raid-rules';
 import {petMaxHp,restingUntil} from '../lib/domain/pet-battle-rules';
 import {petBattleView} from '../lib/domain/pet-battle';
 import {realmLedger} from '../lib/domain/realm-rating';
@@ -27,15 +27,15 @@ const acct=(s:State,i:number)=>s.accounts[i];
 const hit=(s:State,i:number,at=now,petIds=[`p${i}-0`,`p${i}-1`,`p${i}-2`])=>petRaidHit(s,acct(s,i),{petIds,expectedPrice:s.settings.petRaid!.price,requestId:crypto.randomUUID()},at,()=>0.37);
 const heal=(s:State,i:number)=>s.players[i].pets!.items.forEach(p=>{delete p.fight;delete p.wounds;delete p.raidUntil});
 
-test('首领战：只有宗主能开，昆仑四灵上架了就能用真的阵容；四位首领都是 Lv.100，白泽防御不翻倍；5 羽币一次',()=>{
+test('首领战：只有宗主能开，昆仑四灵上架了就能用真的阵容；四位首领都是 Lv.100，白泽防御 ×3；5 羽币一次',()=>{
  const s=fixture();
  assert.throws(()=>petRaidStart(s,acct(s,1),{endAt:end},now,cast),/只有宗主/);
  assert.throws(()=>petRaidStart(s,acct(s,0),{endAt:end},now,[...cast.slice(0,3),{kind:'nope',role:'首领'}] as never),/还没上架/,'a cast pet not in the catalog');
  {const real=petRaidStart(structuredClone(s),acct(s,0),{endAt:end},now);
-  assert.deepEqual(real.bosses.map(b=>[b.kind,b.name,b.role,b.level,b.guard]),[['wolf','小霜','护法',100,1],['panda','团团','护法',100,1],['leopard','小雪','护法',100,1],['baize','白泽','首领',100,1]])}
+  assert.deepEqual(real.bosses.map(b=>[b.kind,b.name,b.role,b.level,b.guard]),[['wolf','小霜','护法',100,1],['panda','团团','护法',100,1],['leopard','小雪','护法',100,1],['baize','白泽','首领',100,3]])}
  assert.throws(()=>petRaidStart(s,acct(s,0),{endAt:now+1000},now,cast),/一分钟以后/);
  const r=petRaidStart(s,acct(s,0),{endAt:end},now,cast);
- assert.deepEqual(r.bosses.map(b=>[b.role,b.level,b.max,b.guard]),[['护法',100,50000,1],['护法',100,50000,1],['护法',100,50000,1],['首领',100,100000,1]]);
+ assert.deepEqual(r.bosses.map(b=>[b.role,b.level,b.max,b.guard]),[['护法',100,50000,1],['护法',100,50000,1],['护法',100,50000,1],['首领',100,100000,3]]);
  assert.equal(r.price,5);assert.equal(r.bosses[3].aoe,3);
  assert.throws(()=>petRaidStart(s,acct(s,0),{endAt:end},now,cast),/已经有一场/);
 });
@@ -178,4 +178,23 @@ test('首领白泽倒下就是倒下，不会瑞兽重生',()=>{
  const res=raidFight(team,boss,7);
  assert.ok(res.won,'three Lv.100 dragons finish a 300-气血 boss');assert.equal(res.boss,0);
  assert.ok(!res.steps.some(x=>x.rise||x.note==='瑞兽重生'),'no rise for the boss');
+});
+
+// 不能秒杀：首领一招最多打掉气血上限的 40%（群攻 25%），狂暴到很后面、暴击也一样；满血的灵宠至少挨三招才倒
+test('首领一招打不死满血的灵宠：单体最多 40%、群攻最多 25%，狂暴也一样',()=>{
+ let moves=0,late=0;
+ for(const [kind,boost,guard,aoe] of [['wolf',0.7,1,0],['leopard',0.7,1,0],['baize',0.9,3,3]] as const)for(let seed=1;seed<=25;seed++){
+  // weak ones fall early; strong Lv.100 ones last into 狂暴
+  const strong=seed%2===0,stage=strong?'ascend' as const:'adult' as const,level=strong?100:30;
+  const team=(['fire','qing','turtle'] as const).map((k,i)=>{const max=petMaxHp(k,stage,level);return {kind:k,stage,level,hp:max,max,petId:'t'+i,name:k}});
+  const boss={...bossFighter({kind,name:'首领',level:100,max:100000,hp:100000,boost,guard}),...(aoe?{aoe,aoeName:'群攻'}:{})};
+  const r=raidFight(team,boss,seed);let hp=team.map(t=>t.max);
+  for(const x of r.steps){
+   if(x.by===1&&x.hits?.length)(x.targets??[]).forEach((t,i)=>{const d=x.kind==='aoe'?x.hits![i].damage:x.hits!.reduce((n,h)=>n+h.damage,0);moves++;if(x.round>=30)late++;
+    assert.ok(d<=Math.round(team[t].max*(x.kind==='aoe'?raidHitCap.aoe:raidHitCap.single)),`${kind} seed ${seed} round ${x.round}: ${d} of ${team[t].max}`);
+    if(hp[t]>=team[t].max)assert.ok(x.hp.team[t]>0,'a full pet survives one move')});
+   hp=x.hp.team.slice();
+  }
+ }
+ assert.ok(moves>500&&late>0,'enough moves, some under 狂暴');
 });

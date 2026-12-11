@@ -110,7 +110,7 @@ function Prizes({raid:r,me}:{raid:Raid;me:Raid['myPrize']}){
 function RaidRules({raid:r}:{raid:Raid}){
  const [open,setOpen]=useState(false);
  return <div className="pet-fold"><button type="button" className="pb-toggle" aria-expanded={open} onClick={()=>setOpen(x=>!x)}><b>首领战规则</b><small>出手、结算和奖励</small><span aria-hidden="true">{open?'收起':'展开'}</span></button>
-  {open&&<div className="pet-fold-body"><p className="pet-note">三大护法依次出场，都打倒以后白泽现身，四位都是 Lv.100。首领的气血全宗门共享，按时间实时扣减，谁打掉的就算谁的伤害；有人打倒首领时，别人正在打的那一场也当场停下。每次出手 {r.price} 羽币，不限次数；可以只派一只，也可以全部一起上。灵宠用自己的气血，打完不会自动回满，倒下的会重伤。不限回合，从第 {raidEnrage.from} 回合起首领每回合攻击多 {Math.round(raidEnrage.per*100)}%（狂暴）。</p>
+  {open&&<div className="pet-fold-body"><p className="pet-note">三大护法依次出场，都打倒以后白泽现身，四位都是 Lv.100，白泽防御 ×3。首领一招最多打掉灵宠气血上限的四成（群攻两成半），不会一招秒杀。首领的气血全宗门共享，按时间实时扣减，谁打掉的就算谁的伤害；有人打倒首领时，别人正在打的那一场也当场停下。每次出手 {r.price} 羽币，不限次数；可以只派一只，也可以全部一起上。灵宠用自己的气血，打完不会自动回满，倒下的会重伤。不限回合，从第 {raidEnrage.from} 回合起首领每回合攻击多 {Math.round(raidEnrage.per*100)}%（狂暴）。</p>
    <p className="pet-note">只有打倒白泽才发奖，按整场累计伤害排名（同样多的，先打到的在前）：第 1 名白泽灵蛋 + 200 羽币；第 2–6 名随机一颗护法灵蛋，另有 150、120、100、80、70 羽币；第 7–10 名 60、50、40、30 羽币；第 11 名起每人 20 羽币。时间到了白泽没倒，就没有奖励。首领战得到的灵蛋可以孵化、喂养，不能卖。</p></div>}</div>;
 }
 
@@ -118,7 +118,7 @@ function OwnerStart({open,busy,defaults}:{open:CardContext['open'];busy:boolean;
  return <div className="pet-actions"><button type="button" className="secondary" disabled={busy} onClick={()=>open('开启首领战','petRaidStart',{endAt:madridDateTime(Date.now()).slice(0,10)+'T23:59',price:defaults.price,guardianHp:defaults.guardianHp,bossHp:defaults.bossHp},
   [{key:'endAt',label:'结束时间',type:'datetime-local'},{key:'price',label:'每次出手的羽币',type:'number'},{key:'guardianHp',label:'每位护法的气血',type:'number'},{key:'bossHp',label:'白泽的气血',type:'number'}],
   x=>({endAt:epoch(String(x.endAt)),price:Number(x.price),guardianHp:Number(x.guardianHp),bossHp:Number(x.bossHp)}),
-  '三大护法依次出场，再是白泽（都是 Lv.100，白泽会群攻）。打倒白泽的那一下按伤害排名发奖；时间到了没打倒就不发奖。开启后所有球友都会看到「白泽降临」的活动介绍和顶部横幅。')}>宗主：开启首领战</button></div>;
+  '三大护法依次出场，再是白泽（都是 Lv.100，白泽防御 ×3、会群攻；首领一招最多打掉灵宠四成气血）。打倒白泽的那一下按伤害排名发奖；时间到了没打倒就不发奖。开启后所有球友都会看到「白泽降临」的活动介绍和顶部横幅。')}>宗主：开启首领战</button></div>;
 }
 /** The owner, until 白泽 falls or it is called off (also once time has run out: a later end opens it again). Each form sends
  * only what was changed: the boss's 气血 moves while goes are on, so it is never sent back unchanged. */

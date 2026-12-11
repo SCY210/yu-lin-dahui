@@ -31,6 +31,9 @@ export function bossFighter(b:Pick<RaidBoss,'kind'|'name'|'level'|'max'|'hp'|'bo
  return {kind:b.kind,stage,level:b.level,hp:Math.max(0,b.hp),max:b.max,defense:petDefense(b.kind,stage,b.level)*b.guard,boost:b.boost,bulk:b.max/body,petId:'boss',name:b.name};
 }
 
+/** 不能秒杀（2026-12-11 宗主）：首领一招最多打掉对方气血上限的这么多，单体 40%、群攻 25%，狂暴和暴击也一样；
+ * 满血的灵宠至少要挨三招才会倒。只管首领打灵宠，灵宠打首领不限。 */
+export const raidHitCap={single:0.4,aoe:0.25} as const;
 export function raidFight(team:RaidFighter[],boss:RaidFighter&{aoe?:number;aoeName?:string},seed:number,bv:number=battleRulesVersion):RaidResult{
  const st:DuelState=startDuel([{playerId:'team',pets:team},{playerId:'boss',pets:[boss]}],seed,bv);
  const pick=seededRandom((seed^0x9e3779b9)>>>0),me=st.sides[0],foe=st.sides[1].pets[0],start=foe.hp,steps:RaidStep[]=[];
@@ -67,13 +70,14 @@ export function raidFight(team:RaidFighter[],boss:RaidFighter&{aoe?:number;aoeNa
     if(boss.aoe&&bossMoves%boss.aoe===0){
      // 群攻: one hit on every pet standing; a stunned boss loses the move like any other
      if(foe.stunned){foe.stunned=false;steps.push({n:steps.length,round,by:1,pet:0,kind:'skip',stunned:true,note:'被定住，动弹不得',hp:hp()});continue}
-     const hits=alive.map(t=>duelHit(st,foe,me.pets[t],1));
+     const hits=alive.map(t=>{const p=me.pets[t];p.capLeft=Math.round(p.f.max*raidHitCap.aoe);const h=duelHit(st,foe,p,1);delete p.capLeft;return h});
      const down=alive.filter(t=>me.pets[t].hp<=0);
      for(const t of down){const p=me.pets[t];if(p.f.stage==='ascend'&&rebirthNote[p.f.kind]&&!p.reborn){p.reborn=true;p.hp=Math.round(p.f.max*rebirthShare(bv))}}
      steps.push({n:steps.length,round,by:1,pet:0,kind:'aoe',move:'aoe',name:boss.aoeName??'群攻',targets:alive,hits,...(down.filter(t=>me.pets[t].hp<=0).length?{down:down.filter(t=>me.pets[t].hp<=0)}:{}),hp:hp()});
     }else{
      me.active=alive[Math.floor(pick()*alive.length)];
-     move(1,choose(foe,me.pets[me.active],pick,bv).id);
+     const p=me.pets[me.active];p.capLeft=Math.round(p.f.max*raidHitCap.single);
+     move(1,choose(foe,p,pick,bv).id);delete p.capLeft;
     }
    }
   }

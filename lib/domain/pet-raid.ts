@@ -24,9 +24,9 @@ import {fail,type Account,type State} from './types';
 export type RaidCast={kind:string;role:'护法'|'首领'}[];
 /** 三大护法，再是白泽。 */
 export const raidCast:RaidCast=[{kind:'wolf',role:'护法'},{kind:'panda',role:'护法'},{kind:'leopard',role:'护法'},{kind:'baize',role:'首领'}];
-/** 首领都是 Lv.100 出场；白泽防御不翻倍（2026-12-11 宗主），每 3 招群攻一次。 */
+/** 首领都是 Lv.100 出场；白泽防御 ×3（2026-12-11 宗主：宗主会发奖励加速），每 3 招群攻一次。 */
 export const raidDefaults={price:5,guardianHp:50000,bossHp:100000,
- guardian:{level:100,boost:0.7,guard:1},boss:{level:100,boost:0.9,guard:1,aoe:3,aoeName:'万象天辉'}} as const;
+ guardian:{level:100,boost:0.7,guard:1},boss:{level:100,boost:0.9,guard:3,aoe:3,aoeName:'万象天辉'}} as const;
 /** 名次奖励：第 1 名白泽蛋，第 2–6 名随机一颗护法蛋；羽币按名次，第 11 名起参与奖。 */
 export const raidPrizes={coins:[200,150,120,100,80,70,60,50,40,30],rest:20,guardianEggRanks:[2,6]} as const;
 export const raidFeedLimit=30,raidTeamLimit=20;
