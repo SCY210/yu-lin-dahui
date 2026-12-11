@@ -44,7 +44,9 @@ export type PetRaid={id:string;by:string;at:number;endAt:number;price:number;sta
 
 const id=z.string().min(1).max(80),requestId=z.string().uuid(),hp=z.number().int().min(1).max(100000000);
 export const petRaidStartInput=z.object({endAt:z.number().int(),price:z.number().int().min(0).max(1000).optional(),guardianHp:hp.optional(),bossHp:hp.optional()}).strict();
-export const petRaidEditInput=z.object({endAt:z.number().int().optional(),price:z.number().int().min(0).max(1000).optional(),hp:hp.optional()}).strict();
+/** 防御倍数（2026-12-11 宗主可以实时调）：0.5–10 倍，按一位小数算。 */
+const guard=z.number().min(0.5).max(10).transform(x=>Math.round(x*10)/10);
+export const petRaidEditInput=z.object({endAt:z.number().int().optional(),price:z.number().int().min(0).max(1000).optional(),hp:hp.optional(),guardianGuard:guard.optional(),bossGuard:guard.optional()}).strict();
 export const petRaidStopInput=z.object({}).strict();
 export const petRaidHitInput=z.object({petIds:z.array(id).min(1).max(raidTeamLimit),expectedPrice:z.number().int().min(0).max(1000),requestId}).strict();
 const schemas={petRaidStart:petRaidStartInput,petRaidEdit:petRaidEditInput,petRaidStop:petRaidStopInput,petRaidHit:petRaidHitInput};
@@ -159,6 +161,8 @@ export function petRaidEdit(s:State,a:Account,input:unknown,now:number){
  if(c.endAt!==undefined)r.endAt=endTime(c.endAt,now);
  if(c.price!==undefined)r.price=c.price;
  if(c.hp!==undefined){const b=r.bosses[r.stage];b.hp=Math.min(c.hp,b.max)}
+ // 防御：只管还没被打倒的；已经开打的那一场照它开打时的防御打完，下一场起按新的
+ for(const b of r.bosses)if(b.downAt===undefined){const g=b.role==='首领'?c.bossGuard:c.guardianGuard;if(g!==undefined)b.guard=g}
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petRaidEdit',reason:'宗主调整首领战',changes:{raidId:r.id,...c}});
 }
 /** Called off: the goes on now stop where they are, no prizes. */

@@ -293,7 +293,7 @@ async function start() {
     const d = e.data;
     if (d.type === 'raid:init') {
       bossMax = d.boss.max || 1; $('bossName').textContent = d.boss.name || ''; $('bossRole').textContent = d.boss.role || '首领';
-      const def = $('bossDef'); def.hidden = !(d.boss.guard > 1); def.textContent = '防御 ×' + d.boss.guard;
+      const def = $('bossDef'); def.hidden = !(d.boss.guard && d.boss.guard !== 1); def.textContent = '防御 ×' + d.boss.guard;
       setBoss(d.boss.hp);
       $('stages').innerHTML = ''; (d.stages || []).forEach(x => { const s = document.createElement('span'); s.className = x.done ? 'done' : x.now ? 'now' : ''; s.textContent = x.name; $('stages').appendChild(s); });
       if (d.note) { const s = document.createElement('span'); s.style.marginLeft = 'auto'; s.textContent = d.note; $('stages').appendChild(s); }
