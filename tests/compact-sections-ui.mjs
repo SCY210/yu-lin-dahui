@@ -38,7 +38,7 @@ try{
  const originalAccount=data.me,originalCreator=e.creatorId;
  for(const competition of [false,true]){
   if(competition)e.tournament={phase:'setup'};else delete e.tournament;
-  for(const [account,creator,visible] of [[{...originalAccount,id:'unrelated-admin',role:'admin',isOwner:false},'owner',false],[{...originalAccount,role:'member',isOwner:false},'owner',true],[{...originalAccount,isOwner:true},'other-creator',true],[{...originalAccount,id:'unrelated-tester',role:'member',simulationTester:true,isOwner:false},'owner',false]]){
+  for(const [account,creator,visible] of [[{...originalAccount,id:'unrelated-admin',role:'admin',isOwner:false},'owner',true],[{...originalAccount,role:'member',isOwner:false},'owner',true],[{...originalAccount,isOwner:true},'other-creator',true],[{...originalAccount,id:'unrelated-tester',role:'member',simulationTester:true,isOwner:false},'owner',false]]){
    data.me=account;e.creatorId=creator;await mount(Signup,{e,ctx,rules:data.settings.rules});assert.equal(buttons().some(b=>text(b)==='取消场地'),competition&&visible,(competition?'competition':'activity')+' / '+account.id);
   }
  }

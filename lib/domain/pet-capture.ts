@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {isClubOwner} from './ownership';
+import {hasOwnerPermissions} from './ownership';
 import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {pickedOwnPet,heldBy,isHiddenPet,holding,member,petDay,petOf,petStage} from './pets';
 import {madridWeek} from './pet-buffs';
@@ -123,13 +123,13 @@ export function petRelease(s:State,a:Account,input:unknown,now:number){
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petRelease',reason:'提前放回羁押的灵宠',changes:{owner:held.owner.id,captor:p.id,petId:held.pet.id}});
 }
 export function petCaptureSwitch(s:State,a:Account,input:unknown,now:number){
- if(!isClubOwner(s,a))fail('403: 只有宗主可以开关羁押');
+ if(!hasOwnerPermissions(s,a))fail('403: 只有宗主或副宗主可以开关羁押');
  const c=petCaptureSwitchInput.parse(input);
  s.settings.petCapture={...s.settings.petCapture,off:!c.enabled};
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petCaptureSwitch',reason:c.enabled?'开启灵宠羁押':'关闭灵宠羁押',changes:{enabled:c.enabled}});
 }
 export function petCaptureFree(s:State,a:Account,input:unknown,now:number){
- if(!isClubOwner(s,a))fail('403: 只有宗主可以放回被羁押的灵宠');
+ if(!hasOwnerPermissions(s,a))fail('403: 只有宗主或副宗主可以放回被羁押的灵宠');
  const c=petCaptureFreeInput.parse(input),owner=s.players.find(o=>o.pets?.items.some(x=>x.id===c.petId)),pet=owner?.pets?.items.find(x=>x.id===c.petId);
  if(!owner||!pet)fail('找不到这只灵宠');
  const cap=endCapture(pet,now,'free');
@@ -154,7 +154,7 @@ export function captureView(s:State,a:Account,now:number){
   carried:(()=>{const last=[...(h?.carry??[])].sort((x,y)=>x.at-y.at).at(-1);return last?.petId===pet.id&&last.cap===cap.at})()})):[];
  const away=Object.fromEntries((h?.items??[]).flatMap(pet=>{const r=p&&rescueOf(s,p,pet.id,now);if(!r)return [];
   return [[pet.id,{kind:pet.kind,stage:petStage(pet),name:pet.name??'',byId:r.cap.by,byName:names.get(r.cap.by)??'',left:captureEnd(pet,r.cap).at-now,guard:r.guard?{kind:r.guard.kind,stage:petStage(r.guard),level:petLevelOf(r.guard)}:null,triedToday:r.triedToday}]]}));
- const all=isClubOwner(s,a)?s.players.flatMap(o=>(o.pets?.items??[]).flatMap(pet=>{const cap=activeCapture(pet,now);
+ const all=hasOwnerPermissions(s,a)?s.players.flatMap(o=>(o.pets?.items??[]).flatMap(pet=>{const cap=activeCapture(pet,now);
   return cap?[{petId:pet.id,kind:pet.kind,ownerName:o.name,byName:names.get(cap.by)??'',left:captureEnd(pet,cap).at-now}]:[]})):null;
  return {off:captureOff(s),rules:captureRules,wards:h?.wards??0,ropesWeek:sameWeek(h?.ropes,now),held,away,all};
 }

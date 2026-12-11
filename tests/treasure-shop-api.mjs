@@ -47,7 +47,7 @@ try{
  await view('owner');
  await rejectUnchanged(null,'treasureProduct',productInput,401);
  await rejectUnchanged('owner','treasureProduct',productInput,403,{headers:{Origin:'https://attacker.invalid'}});
- for(const actor of ['member','admin']){
+ for(const actor of ['member']){
   await rejectUnchanged(actor,'treasureProduct',productInput,403);
   await rejectUnchanged(actor,'treasureGrant',{playerId:'p2',amount:30,reason:'Fictional grant'},403);
   await rejectUnchanged(actor,'treasureProduct',{...productInput,isOwner:true,actor:'owner'});
@@ -89,18 +89,18 @@ try{
  state=await editProduct(gift.id,{name:'Renamed gift',price:50,stock:10});
  assert.equal(state.treasureProducts.find(p=>p.id===gift.id).expectedVersion,undefined,'Editor version token is input metadata, not persisted product content');
  assert.equal(state.treasureOrders[0].productName,productInput.name);assert.equal(state.treasureOrders[0].price,7);assert.equal(state.treasureOrders[0].total,14);
- for(const actor of ['member','other','admin'])await rejectUnchanged(actor,'treasureOrder',{id:order.id,status:'fulfilled'},403);
+ for(const actor of ['member','other'])await rejectUnchanged(actor,'treasureOrder',{id:order.id,status:'fulfilled'},403);
  await rejectUnchanged('admin','treasureOrder',{id:order.id,status:'fulfilled',isOwner:true});
  await rejectUnchanged('owner','treasureOrder',{id:order.id,status:'forged'});
  const me=await view('member','?playerId=p3'),other=await view('other'),admin=await view('admin'),owner=await view('owner');
  assert.equal(me.treasureShop.balance,86);assert.ok(me.treasureShop.orders.every(o=>o.playerId==='p2'));assert.ok(me.treasureShop.ledger.every(l=>l.playerId==='p2'));
  assert.ok(other.treasureShop.orders.every(o=>o.playerId==='p3'));assert.ok(other.treasureShop.ledger.every(l=>l.playerId==='p3'));
- for(const visible of [me,other,admin]){assert.deepEqual(visible.treasureShop.wallets,[]);assert.equal(visible.treasureProducts,undefined);assert.equal(visible.treasureLedger,undefined);assert.equal(visible.treasureOrders,undefined)}
+ for(const visible of [me,other]){assert.deepEqual(visible.treasureShop.wallets,[]);assert.equal(visible.treasureProducts,undefined);assert.equal(visible.treasureLedger,undefined);assert.equal(visible.treasureOrders,undefined)}
  for(const o of me.treasureShop.orders)for(const field of ['accountId','requestId','handledBy'])assert.equal(o[field],undefined);
  for(const l of me.treasureShop.ledger)for(const field of ['actor','requestId'])assert.equal(l[field],undefined);
- assert.ok(owner.treasureShop.wallets.some(w=>w.playerId==='p2'&&w.balance===86));assert.ok(owner.treasureShop.orders.some(o=>o.id===order.id));
+ assert.deepEqual(admin.treasureShop.wallets,owner.treasureShop.wallets);assert.ok(owner.treasureShop.wallets.some(w=>w.playerId==='p2'&&w.balance===86));assert.ok(owner.treasureShop.orders.some(o=>o.id===order.id));
  assert.equal((await get('member','?export=1')).status,403);
- const adminExport=await view('admin','?export=1');assert.ok(adminExport.treasureLedger.every(l=>l.playerId==='p1'));assert.ok(adminExport.treasureOrders.every(o=>o.playerId==='p1'));assert.ok(adminExport.audits.every(a=>!a.action.startsWith('treasure')||a.changes?.playerId==='p1'));
+ const adminExport=await view('admin','?export=1');assert.deepEqual(adminExport.treasureLedger,(await api.load()).treasureLedger);assert.deepEqual(adminExport.treasureOrders,(await api.load()).treasureOrders);assert.deepEqual(adminExport.audits,(await api.load()).audits);
  state=await editProduct(gift.id,{price:50,stock:10,active:false});
  await rejectUnchanged('member','treasureRedeem',{productId:gift.id,expectedPrice:7});
  const cancelKey=crypto.randomUUID();state=await succeed('owner','treasureOrder',{id:order.id,status:'cancelled'},{requestId:cancelKey});
@@ -172,7 +172,7 @@ try{
  state=await succeed('member','treasureRedeem',giftInput,{requestId:giftKey});const instantOrder=state.treasureOrders.find(o=>o.requestId===giftKey);
  assert.equal(instantOrder.status,'fulfilled');assert.equal(api.treasureBalance(state,'p2'),senderCoins-3);assert.equal(api.treasureBalance(state,'p3'),recipientCoins);
  const senderView=await view('member'),receiverView=await view('other');assert.equal(senderView.bonds.rows.find(r=>r.playerId==='p3').score,3);assert.equal(receiverView.bonds.rows.find(r=>r.playerId==='p2').score,3);assert.ok(receiverView.me.giftNotices.some(n=>n.item==='Fictional instant bond gift × 1'&&n.message==='Good game'&&n.instant===true&&n.affinity===3));
- assert.deepEqual(senderView.treasureShop.giftRecipients.map(p=>p.id).sort(),['p0','p1','p3']);assert.equal((await view('admin')).treasureShop.orders.some(o=>o.id===instantOrder.id),false);
+ assert.deepEqual(senderView.treasureShop.giftRecipients.map(p=>p.id).sort(),['p0','p1','p3']);assert.equal((await view('admin')).treasureShop.orders.some(o=>o.id===instantOrder.id),true);
  const single=await api.load();await succeed('member','treasureRedeem',giftInput,{requestId:giftKey});assert.deepEqual(await api.load(),single);
  await rejectUnchanged('owner','treasureOrder',{id:instantOrder.id,status:'cancelled'});
  database.injectFailure(query=>query.startsWith('INSERT INTO treasureOrders'));

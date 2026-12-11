@@ -54,13 +54,12 @@ test('runtime policy parsing is bounded and fail-closed; validators invalidate w
  assert.equal(cache.matches(token,{...version,profileRestrictions:undefined},identity,'2026-10',2026,2),false);
 });
 
-test('only the verified club owner can override profile restrictions, including media controls',async()=>{
+test('宗主与副宗主均可管理受限档案及媒体，普通成员受限制',async()=>{
  const s=fixture();s.accounts[2].role='admin';
- const before=structuredClone(s);
- await assert.rejects(()=>apply(s,s.accounts[2],'profileDetails',fullProfile,1),/403/);assert.deepEqual(s,before);
+ await apply(s,s.accounts[2],'profileDetails',fullProfile,1);assert.equal(s.players[1].profile?.racket,'changed');
  await apply(s,s.accounts[0],'profileDetails',fullProfile,1);assert.equal(s.players[1].profile?.racket,'changed');
  await apply(s,s.accounts[0],'profile',{playerId:'restricted-player',name:'Owner edited name'},1);assert.equal(s.players[1].name,'Owner edited name');
  const ownerView=projectClubState(s,s.accounts[0],'2026-10',2026,1),adminView=projectClubState(s,s.accounts[2],'2026-10',2026,1);
  assert.equal(ownerView.players.find(p=>p.id==='restricted-player')?.profileEditMode,'full');assert.equal(ownerView.accounts.find(a=>a.id==='restricted')?.canEditProfileName,true);
- assert.equal(adminView.players.find(p=>p.id==='restricted-player')?.profileEditMode,'gender-only');
+ assert.equal(adminView.players.find(p=>p.id==='restricted-player')?.profileEditMode,'full');
 });

@@ -1,6 +1,6 @@
 import {z} from 'zod';
 import {isGuest} from './guests';
-import {isClubOwner} from './ownership';
+import {hasOwnerPermissions} from './ownership';
 import {parseDomainCommand} from './command-contract';
 import {eventRankingEnabled} from './event-ranking';
 import {bountyEvent,bountyOutcome} from './bounties';
@@ -130,7 +130,7 @@ export function talismanUse(s:State,a:Account,input:unknown,now:number){
 }
 /** 宗主调整每季可用张数；已抽到和已用的灵符不变。灵符停售后宝阁不再发价格，没发价格时保留原来存的价格（只有旧客户端还会发）。 */
 export function updateTalismanSettings(s:State,a:Account,input:unknown,now:number){
- if(!isClubOwner(s,a))fail('403: 只有宗主可以调整灵符');
+ if(!hasOwnerPermissions(s,a))fail('403: 只有宗主或副宗主可以调整灵符');
  const c=talismanSettingsInput.parse(input),before=talismanSettings(s),prices=c.prices??s.settings.talismans?.prices;
  s.settings.talismans={...(prices?{prices}:{}),perQuarter:c.perQuarter} as TalismanSettings;
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'talismanSettings',reason:c.prices?'调整灵符价格与每季次数':'调整灵符每季次数',changes:{before,after:s.settings.talismans}});
@@ -145,5 +145,5 @@ export function applyTalismans(s:State,a:Account,action:string,input:unknown,now
 /** The shop's 符箓 counter and the member's own talismans. */
 export function talismanShopView(s:State,a:Account,effects:TalismanEffects,now:number){
  const settings=talismanSettings(s),p=s.players.find(p=>p.id===a.playerId),active=activeTalismans(p,effects,now);
- return {perQuarter:settings.perQuarter,canEdit:isClubOwner(s,a),items:talismanCatalog.map(t=>({kind:t.id,name:t.name,effect:t.effect,price:settings.prices[t.id],held:heldTalismans(p,t.id).length,used:usedThisQuarter(p,t.id,now),active:active.find(x=>x.kind===t.id)??null}))};
+ return {perQuarter:settings.perQuarter,canEdit:hasOwnerPermissions(s,a),items:talismanCatalog.map(t=>({kind:t.id,name:t.name,effect:t.effect,price:settings.prices[t.id],held:heldTalismans(p,t.id).length,used:usedThisQuarter(p,t.id,now),active:active.find(x=>x.kind===t.id)??null}))};
 }

@@ -1,12 +1,12 @@
-import {clubOwnerPlayerId,isClubOwner} from './ownership';
+import {clubOwnerPlayerId,hasOwnerPermissions} from './ownership';
 import {genderOnlyProfile} from './profile-permissions';
 import {fail,type State,type Account,type Photo} from './types';
 
 export function canDeletePhoto(s:State,a:Account,photo:Photo){
- if(!isClubOwner(s,a)&&((photo.kind!=='photo'&&photo.playerIds.some(id=>genderOnlyProfile(s,id)))||s.players.some(p=>p.avatarId===photo.id&&genderOnlyProfile(s,p.id))))return false;
+ if(!hasOwnerPermissions(s,a)&&((photo.kind!=='photo'&&photo.playerIds.some(id=>genderOnlyProfile(s,id)))||s.players.some(p=>p.avatarId===photo.id&&genderOnlyProfile(s,p.id))))return false;
  const ownerPlayer=clubOwnerPlayerId(s);
  const protectedTarget=ownerPlayer&&((photo.kind!=='photo'&&photo.playerIds.includes(ownerPlayer))||s.players.some(p=>p.id===ownerPlayer&&p.avatarId===photo.id));
- if(protectedTarget&&!isClubOwner(s,a))return false;
+ if(protectedTarget&&!hasOwnerPermissions(s,a))return false;
  return a.role==='admin'||photo.ownerId===a.id||(photo.kind!=='photo'&&photo.playerIds.includes(a.playerId));
 }
 

@@ -23,12 +23,12 @@ test('新宗主状态和旧已验证账号可幂等规范化，最高角色不�
 test('指定宗主后不会产生固定旧账号与新宗主同时具有最高权限的情况',()=>{
  const s=fixture();s.accounts.push({...admin,id:'uoVo7RaSrpRMqVTmKzLB3vvo0m9s8pOKfx7c6JAUxtROd5NVdL4z7B'});assert.equal(isClubOwner(s,s.accounts.at(-1)!),false);assert.equal(isClubOwner(s,owner),true);
 });
-for(const actor of [admin,member])for(const [action,payload]of [['profile',{playerId:owner.playerId,name:'篡改'}],['profileDetails',profile],['rating',{playerId:owner.playerId,value:500,enabled:false,reason:'停用宗主'}],['role',{accountId:owner.id,role:'member',reason:'降级宗主'}]] as const)test(actor.role+'不能修改宗主 '+action,async()=>{
+for(const actor of [member])for(const [action,payload]of [['profile',{playerId:owner.playerId,name:'篡改'}],['profileDetails',profile],['rating',{playerId:owner.playerId,value:500,enabled:false,reason:'停用宗主'}],['role',{accountId:owner.id,role:'member',reason:'降级宗主'}]] as const)test(actor.role+'不能修改宗主 '+action,async()=>{
  const s=fixture(),before=structuredClone(s);await assert.rejects(()=>apply(s,actor,action,payload,at),/403/);assert.deepEqual(s,before);
 });
 test('社群命令直接调用也保护宗主；账号和照片目标检查不依赖界面',async()=>{
- const s=fixture();await assert.rejects(()=>applySocial(s,admin,'profileDetails',profile,at),/403/);
- assert.throws(()=>assertAccountMutable(s,admin,owner.id),/403/);assert.throws(()=>assertPlayerMutable(s,admin,owner.playerId),/403/);
+ const s=fixture();await assert.rejects(()=>applySocial(s,member,'profileDetails',profile,at),/403/);
+ assert.throws(()=>assertAccountMutable(s,member,owner.id),/403/);assert.throws(()=>assertPlayerMutable(s,member,owner.playerId),/403/);
  assert.doesNotThrow(()=>assertAccountMutable(s,owner,owner.id));assert.doesNotThrow(()=>assertPlayerMutable(s,owner,owner.playerId));
 });
 test('宗主可以改自己的名字、档案和初始实力，省略playerId时仍正确指向本人',async()=>{
@@ -36,8 +36,8 @@ test('宗主可以改自己的名字、档案和初始实力，省略playerId时
  await apply(s,owner,'profileDetails',profile,at);assert.equal(s.players[0].profile?.racket,'测试战拍');await apply(s,owner,'rating',{playerId:owner.playerId,value:1200,enabled:true,reason:'本人调整'},at);assert.equal(s.players[0].initialRating,1200);
  assert.equal(isClubOwner(s,owner),true);
 });
-test('只有宗主可以升降副宗主，宗主本人也不能把自己降级',async()=>{
- const s=fixture();await assert.rejects(()=>apply(s,admin,'role',{accountId:member.id,role:'admin',reason:'自行提权'},at),/宗主/);
+test('宗主和副宗主可以管理角色，宗主本人也不能把自己降级',async()=>{
+ const s=fixture();await apply(s,admin,'role',{accountId:member.id,role:'admin',reason:'副宗主授权'},at);assert.equal(s.accounts[2].role,'admin');
  await assert.rejects(()=>apply(s,owner,'role',{accountId:owner.id,role:'member',reason:'误操作'},at),/最高权限/);assert.equal(s.accounts[0].role,'admin');
  await apply(s,owner,'role',{accountId:member.id,role:'admin',reason:'宗主授权'},at);assert.equal(s.accounts[2].role,'admin');await apply(s,owner,'role',{accountId:admin.id,role:'member',reason:'宗主降级'},at);assert.equal(s.accounts[1].role,'member');
 });
@@ -48,13 +48,13 @@ test('普通副宗主仍可维护道友资料，道友只能修改自己，setti
 });
 test('投影为界面标注最高权限、保护名单与可用操作，不暴露密码或允许伪造身份',()=>{
  const s=fixture(),ov=projectClubState(s,owner,'2026-10',2026,at),av=projectClubState(s,admin,'2026-10',2026,at),mv=projectClubState(s,member,'2026-10',2026,at);
- assert.equal(ov.me.isOwner,true);assert.equal(ov.permissions.canManageRoles,true);assert.equal(av.me.isOwner,false);assert.equal(av.permissions.canManageRoles,false);
- assert.equal(av.accounts.find(a=>a.id===owner.id)!.canModify,false);assert.equal(ov.accounts.find(a=>a.id===owner.id)!.canModify,true);assert.equal(av.players.find(p=>p.id===owner.playerId)!.protectedOwner,true);
+ assert.equal(ov.me.isOwner,true);assert.equal(ov.permissions.canManageRoles,true);assert.equal(av.me.isOwner,false);assert.equal(av.permissions.canManageRoles,true);
+ assert.equal(av.accounts.find(a=>a.id===owner.id)!.canModify,true);assert.equal(ov.accounts.find(a=>a.id===owner.id)!.canModify,true);assert.equal(av.players.find(p=>p.id===owner.playerId)!.protectedOwner,true);
  assert.deepEqual(mv.accounts,[]);assert.equal('ownerAccountId' in mv.settings,false);assert.ok(mv.players.every(p=>p.rating===null));assert.equal(s.accounts.length,3);
 });
-test('宗主记录缺失时不能退回普通副宗主分配角色，原始球员仍不能被接管',async()=>{
+test('宗主记录缺失时副宗主仍可管理业务，宗主身份保持原值',async()=>{
  const s=emptyState();s.accounts=[{...admin},{...member}];s.players=[{id:'17799d9d-ca2d-4da1-aedb-bd1459030557',ownerId:'unknown',name:'原宗主',initialRating:1000,rating:1000,ratedGames:0,enabled:true,ratingReason:''}];
- await assert.rejects(()=>apply(s,admin,'role',{accountId:member.id,role:'admin',reason:'接管'},at),/宗主/);
- assert.throws(()=>assertPlayerMutable(s,admin,s.players[0].id),/403/);
- const v=projectClubState(s,admin,'2026-10',2026,at);assert.equal(v.permissions.canManageRoles,false);assert.equal(v.players[0].protectedOwner,true);
+ await apply(s,admin,'role',{accountId:member.id,role:'admin',reason:'副宗主授权'},at);
+ assert.doesNotThrow(()=>assertPlayerMutable(s,admin,s.players[0].id));
+ const v=projectClubState(s,admin,'2026-10',2026,at);assert.equal(v.permissions.canManageRoles,true);assert.equal(v.players[0].protectedOwner,true);
 });

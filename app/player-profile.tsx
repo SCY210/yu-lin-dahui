@@ -40,7 +40,7 @@ export default function PlayerProfile({p, stats, ctx}:any) {
   if (!p) return null;
   const profile = {...defaults, ...p.profile};
   const isOwn = p.id === ctx.data.me.playerId;
-  const canEdit = isOwn || (ctx.admin && (!p.protectedOwner || ctx.data.me.isOwner));
+  const canEdit = isOwn || (ctx.admin && (!p.protectedOwner || (ctx.data.me.isOwner||ctx.data.me.role==='admin')));
   const genderOnly=p.profileEditMode==='gender-only';
   // 宗主调整灵环: swap one of the member's frames for another (or add one) and put it on. No coins move (frameSwap).
   // 「不换下，只添加」needs a non-empty option value: the form's required select treats '' as unanswered and blocks saving.
@@ -93,9 +93,9 @@ export default function PlayerProfile({p, stats, ctx}:any) {
       {canEdit && <div className="pp-header-actions"><Deferred><AvatarEditor ctx={ctx} playerId={p.id} className="pp-edit"/></Deferred>
         <button type="button" className="pp-edit" onClick={edit}><Pencil size={16} aria-hidden="true"/>{genderOnly?'修改性别':'编辑档案'}</button>
         {ctx.admin && canEdit && !genderOnly && <button type="button" className="pp-rename" onClick={()=>ctx.open('修改球友姓名', 'profile', {playerId:p.id, name:p.trueName??p.name}, [text('name', '球友姓名')])}>修改姓名</button>}
-        {ctx.data.me.isOwner && !p.guestEventId && !p.guestFriendId && <button type="button" className="pp-rename" onClick={swapFrame}>调整灵环</button>}
-        {ctx.data.me.isOwner && giftable.length>0 && <button type="button" className="pp-rename" onClick={giftPet}>赠予灵蛋</button>}
-        {ctx.data.me.isOwner && revocable.length>0 && <button type="button" className="pp-rename" onClick={revokePet}>收回灵蛋</button>}
+        {(ctx.data.me.isOwner||ctx.data.me.role==='admin') && !p.guestEventId && !p.guestFriendId && <button type="button" className="pp-rename" onClick={swapFrame}>调整灵环</button>}
+        {(ctx.data.me.isOwner||ctx.data.me.role==='admin') && giftable.length>0 && <button type="button" className="pp-rename" onClick={giftPet}>赠予灵蛋</button>}
+        {(ctx.data.me.isOwner||ctx.data.me.role==='admin') && revocable.length>0 && <button type="button" className="pp-rename" onClick={revokePet}>收回灵蛋</button>}
       </div>}
     </header>
 

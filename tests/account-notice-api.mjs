@@ -73,9 +73,9 @@ try{
  const ownExport=await read(member,'?noticeExport=1');assert.equal(ownExport.status,200);assert.match(ownExport.headers.get('Content-Disposition'),/attachment/);assert.deepEqual((await ownExport.json()).receipts,[receipt]);
  for(const id of ['admin','other']){
   const view=await (await read(cookies[id])).json();assert.deepEqual(view.accountNotice.receipts,[]);assert.ok(!JSON.stringify(view).includes(receipt.id),'another account never sees the private receipt');
-  assert.equal((await read(cookies[id],'?noticeExport=all')).status,403);
+  assert.equal((await read(cookies[id],'?noticeExport=all')).status,id==='admin'?200:403);
  }
- const adminExport=await (await read(cookies.admin,'?export=1')).json();assert.ok(!JSON.stringify(adminExport).includes(receipt.id),'legacy full export cannot bypass owner-only evidence');
+ const adminExport=await (await read(cookies.admin,'?export=1')).json();assert.ok(JSON.stringify(adminExport).includes(receipt.id),'副宗主拥有与宗主相同的导出权限');
  const all=await read(cookies.owner,'?noticeExport=all');assert.equal(all.status,200);assert.deepEqual((await all.json()).receipts,[receipt],'owner can inspect evidence before own acceptance');
  assert.equal((await post(member,'profileGender',{playerId:'p2',gender:'other'},{revision:(await api.load()).revision})).status,200,'normal authorized writes keep working after a confirmation sent by an older app');
  assert.deepEqual((await api.load()).registrations,oldRegistration,'account gate never backfills activity-specific confirmations');

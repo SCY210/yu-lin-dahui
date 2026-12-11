@@ -1,5 +1,5 @@
 import {applyDuelMove,duelHit,startDuel,type DuelFighter,type DuelState,type DuelStep} from './pet-duel-rules';
-import {battleRulesVersion,choose,petDefense,petMaxHp,rebirthNote,rebirthShare,seededRandom,type FightStage} from './pet-battle-rules';
+import {canRebirth,battleRulesVersion,choose,petDefense,petMaxHp,rebirthShare,seededRandom,type FightStage} from './pet-battle-rules';
 /** How much harder the boss hits in a round: 狂暴 from round raidEnrage.from on. */
 export const rageOf=(round:number)=>round>=raidEnrage.from?raidEnrage.per*(round-raidEnrage.from+1):0;
 import type {PetKind} from './pet-catalog';
@@ -76,7 +76,7 @@ export function raidFight(team:RaidFighter[],boss:RaidFighter&{aoe?:number;aoeNa
      if(foe.stunned){foe.stunned=false;steps.push({n:steps.length,round,by:1,pet:0,kind:'skip',stunned:true,note:'被定住，动弹不得',hp:hp()});continue}
      const hits=alive.map(t=>{const p=me.pets[t];p.capLeft=capOf(p);const h=duelHit(st,foe,p,1);delete p.capLeft;return h});
      const down=alive.filter(t=>me.pets[t].hp<=0);
-     for(const t of down){const p=me.pets[t];if(p.f.stage==='ascend'&&rebirthNote[p.f.kind]&&!p.reborn){p.reborn=true;p.hp=Math.round(p.f.max*rebirthShare(bv))}}
+     for(const t of down){const p=me.pets[t];if(canRebirth(p.f,bv)&&!p.reborn){p.reborn=true;p.hp=Math.round(p.f.max*rebirthShare(bv))}}
      steps.push({n:steps.length,round,by:1,pet:0,kind:'aoe',move:'aoe',name:boss.aoeName??'群攻',targets:alive,hits,...(down.filter(t=>me.pets[t].hp<=0).length?{down:down.filter(t=>me.pets[t].hp<=0)}:{}),hp:hp()});
     }else{
      me.active=alive[Math.floor(pick()*alive.length)];

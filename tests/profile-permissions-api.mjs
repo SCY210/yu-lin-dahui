@@ -29,7 +29,7 @@ try{
  delete fixture.env.PROFILE_GENDER_ONLY_PLAYER_IDS;const changed=await read(token);assert.equal(changed.status,200);assert.equal((await changed.json()).players.find(p=>p.id==='restricted-player').profileEditMode,'full');fixture.env.PROFILE_GENDER_ONLY_PLAYER_IDS='["restricted-player"]';
  const before=await api.load();assert.equal((await command('profileGender',{playerId:'restricted-player',gender:'other',reason:'Routine form audit metadata'})).status,200);let after=await api.load();assert.deepEqual(after.players[1].profile,{...before.players[1].profile,gender:'other'});assert.equal(after.players[1].avatarId,'avatar');
  assert.equal((await command('profileGender',{playerId:'restricted-player',gender:'male',name:'injected'})).status,400);
- for(const actor of ['restricted','administrator']){
+ for(const actor of ['restricted']){
   fixture.actor=actor;
   assert.equal((await command('profileDetails',{playerId:'restricted-player',gender:'male',years:9,hand:'right',preference:'all',style:'changed',equipment:'changed',racket:'changed',isOwner:true})).status,403);
   assert.equal((await command('profile',{playerId:'restricted-player',name:'changed'})).status,403);
@@ -40,7 +40,7 @@ try{
  }
  assert.equal(fixture.writes,0);assert.equal(fixture.deletes,0);assert.equal(fixture.reservations,0);after=await api.load();assert.equal(after.photos.length,2);assert.equal(after.players[1].name,'Fictional restricted');assert.deepEqual(after.players[1].profile,{...before.players[1].profile,gender:'other'});
  assert.equal(db.sql.prepare('SELECT payload FROM players WHERE id=?').get('restricted-player').payload.includes('profileRestrictions'),false);
- fixture.actor='owner';const ownerView=await (await read()).json();assert.equal(ownerView.players.find(p=>p.id==='restricted-player').profileEditMode,'full');assert.ok(ownerView.photos.every(p=>p.canDelete));assert.equal(ownerView.accounts.find(a=>a.id==='restricted').canEditProfileName,true);
+ fixture.actor='administrator';const ownerView=await (await read()).json();assert.equal(ownerView.players.find(p=>p.id==='restricted-player').profileEditMode,'full');assert.ok(ownerView.photos.every(p=>p.canDelete));assert.equal(ownerView.accounts.find(a=>a.id==='restricted').canEditProfileName,true);
  assert.equal((await command('profileDetails',{playerId:'restricted-player',gender:'female',years:7,hand:'right',preference:'all',style:'owner edited',equipment:'owner edited',racket:'owner edited'})).status,200);
  assert.equal((await command('profile',{playerId:'restricted-player',name:'Owner edited name'})).status,200);
  for(const kind of ['avatar','racket']){assert.equal((await upload(kind,'restricted-player')).status,200);const revision=(await api.load()).revision;assert.equal((await api.remove(request('/api/photos/'+kind,{action:'delete',requestId:crypto.randomUUID(),revision}),{params:Promise.resolve({id:kind})})).status,200)}

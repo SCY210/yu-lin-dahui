@@ -1,0 +1,24 @@
+{
+  "title": "【赛尔号】谱尼手办模型",
+  "author": "流火夜",
+  "authorHandle": "lhy1999_2514982",
+  "source": "https://forum.makeronline.com/en/model/【赛尔号】谱尼手办模型/342430.html",
+  "license": {
+    "name": "Creative Commons Attribution 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "rights": "模型作者声明采用 CC BY 4.0；赛尔号角色的知识产权仍归原权利人。作者说明原件为 AI 辅助建模并手动分件的周年手办造型。",
+  "sourceFile": "普尼.3mf",
+  "sourceBytes": 7921690,
+  "sourceSha256": "79166c84abb428c20bae1cf37cb6bde6a3edc68af30e55eecd6198893aaec23a",
+  "file": "puni.glb",
+  "bytes": 1235060,
+  "sha256": "bc6ff8b8005eeddd974a8e6eb99cd5936f5213c1e0e7e5a77fd3ec27a070780c",
+  "adaptation": "保留作者本体、圆环和封印牌网格；移除摆件底座和支撑杆；本体减至 30000 三角面，平切尾端收尖，六触角向上舒展并减薄，按用户参考改为鎏金圣光材质，加入九关节加权蒙皮；原封印牌适配七道浮印，增加几何纹章、圣环和光尘。幼崽、成年、化形逐步展开与显印，不冒充官方进化形态。",
+  "pipeline": "scripts/puni-model/convert.py 与 render.mjs",
+  "dependencies": {
+    "numpy": "2.5.5",
+    "trimesh": "5.2.4",
+    "fast-simplification": "0.2.0"
+  }
+}

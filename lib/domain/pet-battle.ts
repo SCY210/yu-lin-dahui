@@ -10,7 +10,7 @@ import {petInfo,petAffinityOf,petLevelOf,type PetBattleLog,type PetBattleSide,ty
 import {winnerHp,battleLimitRange,battleLimits,battleLogLimit,battlePotions,restingUntil,battleRecovery,potionHoldLimit,battleRulesVersion,battleSpirit,fineOf,rewardShare,fight,hpNow,hourShare,msToFull,petMaxHp,recoverLine,recoverShare,sortieShare,stageRank,woundHealAt,woundLine,woundShare,type BattleLimits,type FightStage} from './pet-battle-rules';
 import type {RatedGame,RealmLedger} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
-import {isClubOwner} from './ownership';
+import {hasOwnerPermissions} from './ownership';
 import {petDefenseOf} from './pet-defense';
 import {natureOf} from './pet-natures';
 import {fightLearning,petSkillView,wisdomPriceOf} from './pet-skills';
@@ -252,7 +252,7 @@ export function petPotion(s:State,a:Account,input:unknown,now:number){
 /** 宗主改灵宠道具价格（丹药、灵果、灵蛋、催灵火）: applies from the next purchase; a confirmation opened at the old price is refused (409).
  * An older page that leaves 灵果, 灵蛋 or 催灵火 out keeps their prices. */
 export function petPotionPrice(s:State,a:Account,input:unknown,now:number){
- if(!isClubOwner(s,a))fail('403: 只有宗主可以改丹药价格');
+ if(!hasOwnerPermissions(s,a))fail('403: 只有宗主或副宗主可以改丹药价格');
  const c=petPotionPriceInput.parse(input),before=potionsOf(s),fruitBefore=fruitPriceOf(s),fruit=c.fruit??fruitBefore,eggBefore=eggPriceOf(s),egg=c.egg??eggBefore,quickenBefore=quickenPriceOf(s),quicken=c.quicken??quickenBefore,pokeBefore=pokeEggPriceOf(s),pokeEgg=c.pokeEgg??pokeBefore,kunlunBefore=kunlunEggPriceOf(s),kunlunEgg=c.kunlunEgg??kunlunBefore;
  const wisdomBefore=wisdomPriceOf(s),wisdom=c.wisdom??wisdomBefore,peachBefore=peachPriceOf(s),peach=c.peach??peachBefore,natureBefore=naturePriceOf(s),nature=c.nature??natureBefore;
  s.settings.petPotionPrices={heal:c.heal,revive:c.revive,fruit,spiritEgg:egg,pokeEgg,kunlunEgg,quicken,wisdom,peach,nature};
@@ -261,7 +261,7 @@ export function petPotionPrice(s:State,a:Account,input:unknown,now:number){
 /** 宗主改出征次数和回血: how many sorties a member can hold and how often one comes back, how long 气血 takes to come back
  * in full by time alone, and how often one pet may be challenged a day. From now on. */
 export function petBattleLimits(s:State,a:Account,input:unknown,now:number){
- if(!isClubOwner(s,a))fail('403: 只有宗主可以改出征次数、冷却和回血');
+ if(!hasOwnerPermissions(s,a))fail('403: 只有宗主或副宗主可以改出征次数、冷却和回血');
  const c=petBattleLimitsInput.parse(input),before=limitsOf(s);
  const rest=c.restMinutes??before.restMinutes;
  s.settings.petBattleLimits={sortieCap:c.sortieCap,sortieEvery:c.sortieEvery,fullMinutes:c.fullMinutes,challengedPerDay:c.challengedPerDay,restMinutes:rest};
@@ -270,7 +270,7 @@ export function petBattleLimits(s:State,a:Account,input:unknown,now:number){
 /** 宗主赏赐全员回满: every member's hatched pet, wherever it is, gets its full 气血 back and leaves 重伤, at once. It is
  * no 还魂丹: nobody's weekly 还魂丹 is used up, and no coins move. */
 export function petReviveAll(s:State,a:Account,input:unknown,now:number){
- if(!isClubOwner(s,a))fail('403: 只有宗主可以赏赐全员回满');
+ if(!hasOwnerPermissions(s,a))fail('403: 只有宗主或副宗主可以赏赐全员回满');
  petReviveAllInput.parse(input);
  let pets=0,cured=0;
  for(const p of s.players){
@@ -296,7 +296,7 @@ function reviveHolding(h:PetHolding|undefined,now:number){
 /** 宗主恢复一位球友的灵宠: like 赏赐全员回满, for one member only (docs/PET_BATTLE.md). Their hatched pets, wherever they
  * are, get full 气血 back and leave 重伤; no 还魂丹 is used and no coins move. Only that member is told. */
 export function petRevivePlayer(s:State,a:Account,input:unknown,now:number){
- if(!isClubOwner(s,a))fail('403: 只有宗主可以恢复球友的灵宠');
+ if(!hasOwnerPermissions(s,a))fail('403: 只有宗主或副宗主可以恢复球友的灵宠');
  const c=petRevivePlayerInput.parse(input),p=s.players.find(x=>x.id===c.playerId);
  if(!p||!p.enabled||isGuest(s,p.id))fail('找不到这位球友');
  const {pets,cured}=reviveHolding(p.pets,now);
@@ -308,7 +308,7 @@ export function petRevivePlayer(s:State,a:Account,input:unknown,now:number){
 /** 宗主重置出征和防守次数（2026-12-10 起按宗主要求）：一位球友或全体，今天和本周已经出征的次数、每只灵宠今天已经被挑战的
  * 次数都清零，马上可以再出征、再被挑战。营救每天一次不受影响。 */
 export function petBattleReset(s:State,a:Account,input:unknown,now:number){
- if(!isClubOwner(s,a))fail('403: 只有宗主可以重置出征次数');
+ if(!hasOwnerPermissions(s,a))fail('403: 只有宗主或副宗主可以重置出征次数');
  const c=petBattleResetInput.parse(input);
  const ids=c.playerIds?[...new Set(c.playerIds)]:c.playerId?[c.playerId]:undefined;
  const targets=ids?ids.map(id=>s.players.find(p=>p.id===id)):s.players.filter(p=>p.enabled&&!isGuest(s,p.id));
@@ -404,5 +404,5 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
  return {pets,opponents,battles,unseen:battles.filter(b=>b.side===1&&Math.max(b.at,b.rope?.at??0)>(h?.battleSeenAt??0)).length,seenAt:h?.battleSeenAt??0,capture:captureView(s,a,now),
   sortiesToday:sameDay(h?.sorties,now),sortiesWeek:sameWeek(h?.sorties,now),sorties:sortieState(L,h?.sorties,now),limits:L,block:sortieBlock(L,h,now)??null,
   // 活动进行中也能斗法（2026-12-11 宗主），busy 只为旧页面保留
-  raid:petRaidView(s,a,now),busy:false,potions:potionsOf(s),owner:isClubOwner(s,a),overview:isClubOwner(s,a)?clubOverview(s,now):null,reviveTargets:isClubOwner(s,a)?reviveTargets(s,ledger,now):[],boostTargets:isClubOwner(s,a)?boostTargets(s):[],potionsHeld:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0},potionHoldLimit,duel:petDuelView(s,p,now,mine),learning:petSkillView(s,a)};
+  raid:petRaidView(s,a,now),busy:false,potions:potionsOf(s),owner:hasOwnerPermissions(s,a),overview:hasOwnerPermissions(s,a)?clubOverview(s,now):null,reviveTargets:hasOwnerPermissions(s,a)?reviveTargets(s,ledger,now):[],boostTargets:hasOwnerPermissions(s,a)?boostTargets(s):[],potionsHeld:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0},potionHoldLimit,duel:petDuelView(s,p,now,mine),learning:petSkillView(s,a)};
 }
