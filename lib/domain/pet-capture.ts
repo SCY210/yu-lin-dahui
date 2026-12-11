@@ -14,7 +14,7 @@ import {fail,type Account,type Player,type State} from './types';
 const id=z.string().min(1).max(80);
 const requestId=z.string().uuid();
 const price=z.number().int().min(1).max(1000000);
-export const petRopeInput=z.object({battleId:z.string().uuid(),kind:z.enum(ropeKindIds).optional(),expectedPrice:price,requestId}).strict();
+export const petRopeInput=z.object({battleId:z.string().uuid(),kind:z.enum(ropeKindIds).optional(),expectedPrice:price,requestId,/** 团体斗法：捆对方被击倒的哪一只 */petId:z.string().min(1).max(80).optional()}).strict();
 export const petWardInput=z.object({expectedPrice:price,requestId}).strict();
 export const petRansomInput=z.object({petId:id,expectedPrice:price,requestId}).strict();
 export const petReleaseInput=z.object({petId:id}).strict();
@@ -65,7 +65,9 @@ export function petRope(s:State,a:Account,input:unknown,now:number,random:()=>nu
  if(log.winner!==0||!log.knockout)fail('要赢下斗法、并把对方打到重伤才能甩缚灵索');
  if(log.rope)fail('这一场已经甩过缚灵索了');
  if(now-log.at>captureRules.rope.window)fail(`斗法结束超过 ${captureRules.rope.window/60000} 分钟，对方已经逃远了`);
- const q=s.players.find(x=>x.id===log.defender.playerId),pet=q?.pets?.items.find(x=>x.id===log.defender.petId);
+ // 团体斗法：从对方被击倒的灵宠里挑一只（2026-12-11 宗主）
+ const target=log.team?ropeTarget(log,c.petId):log.defender.petId;
+ const q=s.players.find(x=>x.id===log.defender.playerId),pet=q?.pets?.items.find(x=>x.id===target);
  if(!q||!pet)fail('对方的灵宠已经不在了');
  const block=ropeBlock(s,p,q,pet,now);if(block)fail(block);
  const kind=ropeOf(c.kind),keep='keep' in kind&&kind.keep;
@@ -86,7 +88,7 @@ export function petRope(s:State,a:Account,input:unknown,now:number,random:()=>nu
   pet.captures=[...(pet.captures??[]).slice(-9),{by:p.id,at:now,until:now+captureMs,lv:petLevelOf(pet),petId:log.attacker.petId,battleId:log.id}];
   carryAnother(qh,pet,now);
  }else pet.alert=now;
- const rope={result,chance,at:now,kind:kind.id};
+ const rope={result,chance,at:now,kind:kind.id,...(log.team?{petId:pet.id}:{})};
  for(const x of [h,qh])for(const b of x.battles??[])if(b.id===log.id)b.rope=rope;
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petRope',reason:'甩'+kind.name,changes:{captor:p.id,owner:q.id,petId:pet.id,battleId:log.id,kind:kind.id,chance,result}});
  return rope;
@@ -159,8 +161,26 @@ export function captureView(s:State,a:Account,now:number){
  return {off:captureOff(s),rules:captureRules,wards:h?.wards??0,ropesWeek:sameWeek(h?.ropes,now),held,away,all};
 }
 /** For the battle list: whether a 缚灵索 may still be thrown after this battle, and at what chance. */
-export function ropeOffer(s:State,p:Player|undefined,log:{id:string;at:number;attacker:{playerId:string};defender:{playerId:string;petId:string};winner:0|1;knockout:boolean;rescue?:string;rope?:unknown},now:number){
+/** The pet of theirs a 缚灵索 after a 团体斗法 goes for: one that was knocked out. */
+function ropeTarget(log:RopeLog,petId:string|undefined){
+ const team=log.team!;
+ if(!petId)fail('选一只对方被击倒的灵宠');
+ const k=team.defenders.findIndex(x=>x.petId===petId);
+ if(k<0||team.ends[1][k]>0)fail('只能捆对方被击倒的灵宠');
+ return petId;
+}
+type RopeLog={id:string;at:number;attacker:{playerId:string};defender:{playerId:string;petId:string};winner:0|1;knockout:boolean;rescue?:string;rope?:unknown;
+ team?:{defenders:{petId:string;kind:string;stage:string;level:number}[];ends:[number[],number[]]}};
+/** 团体斗法 (2026-12-11) offers each of theirs that was knocked out (`targets`); `block` is set only when none can be caught. */
+export function ropeOffer(s:State,p:Player|undefined,log:RopeLog,now:number){
  if(!p||log.attacker.playerId!==p.id||log.winner!==0||!log.knockout||log.rescue||log.rope||now-log.at>captureRules.rope.window)return;
- const q=s.players.find(x=>x.id===log.defender.playerId),pet=q?.pets?.items.find(x=>x.id===log.defender.petId);if(!q||!pet)return;
+ const q=s.players.find(x=>x.id===log.defender.playerId);if(!q)return;
+ if(log.team){
+  const targets=log.team.defenders.flatMap((d,k)=>{const pet=log.team!.ends[1][k]<=0?q.pets?.items.find(x=>x.id===d.petId):undefined;
+   return pet?[{petId:d.petId,kind:d.kind,stage:d.stage,level:d.level,block:ropeBlock(s,p,q,pet,now)??null}]:[]});
+  if(!targets.length)return;
+  return {kinds:captureRules.ropes,block:targets.some(x=>!x.block)?null:targets[0].block,until:log.at+captureRules.rope.window,targets};
+ }
+ const pet=q.pets?.items.find(x=>x.id===log.defender.petId);if(!pet)return;
  return {kinds:captureRules.ropes,block:ropeBlock(s,p,q,pet,now)??null,until:log.at+captureRules.rope.window};
 }
