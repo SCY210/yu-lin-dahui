@@ -55,7 +55,7 @@
       root.updateMatrixWorld(true);
       (function walk(o) {
         if (o.userData && o.userData.fx) return;
-        if (o.isMesh && o.visible !== false) { const gm = o.geometry; if (!gm.boundingBox) gm.computeBoundingBox(); b.copy(gm.boundingBox).applyMatrix4(o.matrixWorld); box.union(b); }
+        if (o.isMesh && o.visible !== false) { const gm = o.geometry; if (!gm.boundingBox) gm.computeBoundingBox(); b.copy(o.userData.poseBounds || gm.boundingBox).applyMatrix4(o.matrixWorld); box.union(b); }
         o.children.forEach(walk);
       })(root);
       return box.isEmpty() ? box.setFromObject(root) : box;

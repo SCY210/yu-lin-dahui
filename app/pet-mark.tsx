@@ -7,7 +7,7 @@ export function PetMark({kind,stage,size='name',level}:{kind:string;stage:string
  const info=petInfo(kind);if(!info||stage==='egg')return null;
  const seal=(level??0)>=8,label=info.label+(seal?' · 亲密印记':'');
  // eslint-disable-next-line @next/next/no-img-element -- A tiny fixed-size static icon; the Workers build has no image optimiser.
- return <img className={'pet-mark pet-mark-'+size+(seal?stage==='ascend'?' pet-mark-gold':' pet-mark-seal':'')} src={`/lingchong/icons/${kind}-${stage}.webp`}
+ return <img className={'pet-mark pet-mark-'+size+(seal?stage==='ascend'?' pet-mark-gold':' pet-mark-seal':'')} src={`/lingchong/icons/${kind}-${stage}.webp${kind==='puni'?'?v=20261212puni7':''}`}
   alt={size==='ring'||size==='entry'?'':label} title={label} loading="lazy" decoding="async" width={96} height={96}/>;
 }
 /** The shell colour of each kind's egg, matching the 3D egg on the stage. */

@@ -1,24 +1,30 @@
 {
-  "title": "【赛尔号】谱尼手办模型",
-  "author": "流火夜",
-  "authorHandle": "lhy1999_2514982",
-  "source": "https://forum.makeronline.com/en/model/【赛尔号】谱尼手办模型/342430.html",
+  "title": "PUNI3 谱尼模型",
+  "author": "Golden Oak（原文件元数据）",
+  "source": "用户提供的 PUNI3.3mf",
   "license": {
-    "name": "Creative Commons Attribution 4.0",
-    "url": "https://creativecommons.org/licenses/by/4.0/"
+    "name": "Standard Digital File License（原文件标记，未改为 CC 许可）"
   },
-  "rights": "模型作者声明采用 CC BY 4.0；赛尔号角色的知识产权仍归原权利人。作者说明原件为 AI 辅助建模并手动分件的周年手办造型。",
-  "sourceFile": "普尼.3mf",
-  "sourceBytes": 7921690,
-  "sourceSha256": "79166c84abb428c20bae1cf37cb6bde6a3edc68af30e55eecd6198893aaec23a",
+  "rights": "赛尔号角色的知识产权归原权利人。",
+  "sourceFile": "PUNI3.3mf",
+  "sourceBytes": 4695409,
+  "sourceSha256": "7d72f24f41bdf6ba21c84c97312c8a1bf43999150ff0ae44adfb8838e1ef206e",
   "file": "puni.glb",
-  "bytes": 1235060,
-  "sha256": "bc6ff8b8005eeddd974a8e6eb99cd5936f5213c1e0e7e5a77fd3ec27a070780c",
-  "adaptation": "保留作者本体、圆环和封印牌网格；移除摆件底座和支撑杆；本体减至 30000 三角面，平切尾端收尖，六触角向上舒展并减薄，按用户参考改为鎏金圣光材质，加入九关节加权蒙皮；原封印牌适配七道浮印，增加几何纹章、圣环和光尘。幼崽、成年、化形逐步展开与显印，不冒充官方进化形态。",
+  "bytes": 8907904,
+  "sha256": "bd41bc19a586b55ec12fd9c62781db64a9774b1a2e0c0cec847e6c3aff8fc052",
+  "sourceTriangles": 291450,
+  "triangles": 291450,
+  "parts": {
+    "Body": 61616,
+    "Pendant0": 28083,
+    "Pendant1": 32965,
+    "Pendant2": 36826,
+    "Pendant3": 28549,
+    "Pendant4": 28818,
+    "Pendant5": 39319,
+    "Pendant6": 35274
+  },
+  "adaptation": "全部阶段保留原始 291450 个三角面、雕刻纹路、六触角、螺旋冠、圣环和七片垂饰；只校正坐标朝向、统一单位、上色并适配十七关节轻微互动。三阶段只改变整体大小、材质与外部光效，静止网格和骨架不改形，不减面、不裁剪、不重塑。",
   "pipeline": "scripts/puni-model/convert.py 与 render.mjs",
-  "dependencies": {
-    "numpy": "2.5.5",
-    "trimesh": "5.2.4",
-    "fast-simplification": "0.2.0"
-  }
+  "geometrySha256": "025816f7e8870c311a30123864359f5a8a252fd6987af2a7191bd9072c49ce42"
 }

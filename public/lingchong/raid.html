@@ -42,8 +42,8 @@ canvas{display:block;width:100%;height:100%}
 </div></div>
 <div class="team" id="team"></div>
 <script src="three.min.js"></script>
-<script src="kit.js?v=20261211raid"></script>
-<script src="glb-pets.js?v=20261211raid"></script>
+<script src="kit.js?v=20261212puni7"></script>
+<script src="glb-pets.js?v=20261212puni7"></script>
 <script>
 /* 首领战回放 (docs/PET_RAID.md): the boss across the snowy platform, much bigger than a pet, facing us; my pets in front
    with their backs to us. app/pet-raid.tsx fights the go again from its seed (lib/domain/pet-raid-rules.ts) and sends each
@@ -57,7 +57,7 @@ const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e
 if (!/^[a-z]+$/.test(bossKind) || !team.length || team.length > 20 || !team.every(t => /^[a-z]+$/.test(t.kind) && ['baby', 'adult', 'ascend'].includes(t.stage))) { toParent({ type: 'raid:error' }); return; }
 const kinds = [...new Set([bossKind, ...team.map(t => t.kind)])];
 let left = kinds.length;
-kinds.forEach(k => { const s = document.createElement('script'); s.src = 'pets/' + k + '.js?v=20261211raid';
+kinds.forEach(k => { const s = document.createElement('script'); s.src = 'pets/' + k + '.js?v=20261212puni7';
   s.onload = () => { if (--left === 0) start(); }; s.onerror = () => toParent({ type: 'raid:error' }); document.head.appendChild(s); });
 
 async function start() {

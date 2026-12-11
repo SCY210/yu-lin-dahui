@@ -6,7 +6,7 @@
   const assets = new Map(), pending = new Map(), scripts = new Map();
   const base = typeof document !== 'undefined' && document.currentScript
     ? new URL('.', document.currentScript.src).href : '/lingchong/';
-  const version = '?v=20261211puni3';
+  const version = '?v=20261212puni7';
   const poseBounds = new WeakMap();
   function modelId(kind, stage) {
     const id = stages[kind] && stages[kind][stage];
