@@ -1,8 +1,8 @@
-/* 金霆灵龙 — rare thunder-and-gold Chinese dragon, legless and serpentine. 幼崽: a chubby dragonling curled into a crescent,
-   head up, with little round-tipped antlers and sparking whisker curls; 成年: head raised, body swimming in a low horizontal S above the stone,
-   swept-back antlers, crimson flame mane with curled tips, long whiskers, a fin crest from head to tail, low coils resting on 祥云;
-   化形: flying higher through 祥云 in a longer wave with the tail raised, violet-lit antlers, fire mane/crest/tail tip,
-   a pearl at its throat, a violet-gold bagua wheel, two lightning arcs.
+/* 金霆灵龙 — rare thunder-and-gold Chinese dragon, serpentine. 幼崽: a chubby dragonling curled into a crescent, head up,
+   little round-tipped antlers, a jagged red crest and sparking whisker curls; 成年 (redesigned 2026-12-11 to look fierce, not
+   like a worm): scowling brow ridges, a longer snout with two fangs, big swept-back antlers, flame mane, long streaming whiskers,
+   a slim diamond-scaled body that rises and dives through 祥云 in humps, a tall jagged crest, hooked talons and elbow flames;
+   化形: higher humps and the tail raised, violet-lit antlers and brows, fire mane/crest/tail tip, a pearl in its claws, lightning arcs.
    See pets/CONTRACT.md. */
 (function () {
   const LP = window.LingPets = window.LingPets || {};
@@ -20,8 +20,11 @@
   const BOLT = [[0.05, 0.5], [0.32, 0.5], [0.08, 0.06], [0.26, 0.06], [-0.22, -0.5], [-0.02, -0.04], [-0.2, -0.04]];
 
   /* ---------- small builders ---------- */
-  function eyesOn(K, head, pos, size) {
-    const { THREE, basic, INK } = K, eyes = [];
+  function eyesOn(K, head, pos, size, o) {
+    o = o || {};
+    const { THREE, basic, part, INK } = K, eyes = [];
+    /* a lid in the head's colour slanting down toward the snout gives the dragon a fierce, narrowed stare */
+    const lidG = o.lid ? new THREE.SphereGeometry(0.075 * size * 1.12, 16, 5, 0, Math.PI * 2, 0, o.lid) : null;
     for (const s of [-1, 1]) {
       const e = new THREE.Group(); e.position.set(pos[0] * s, pos[1], pos[2]); e.rotation.y = 0.32 * s;
       const ball = new THREE.Mesh(new THREE.SphereGeometry(0.075 * size, 14, 10), basic(INK)); ball.scale.set(1, 1.18, 0.55); e.add(ball);
@@ -29,6 +32,7 @@
       const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.036 * size, 12), basic(INK)); pupil.scale.set(1, 1.18, 1); pupil.position.set(0, -0.012 * size, 0.0415 * size); e.add(pupil);
       const hl = new THREE.Mesh(new THREE.SphereGeometry(0.025 * size, 8, 6), basic(0xffffff)); hl.position.set(0.022 * size, 0.035 * size, 0.04 * size); e.add(hl);
       const hl2 = new THREE.Mesh(new THREE.SphereGeometry(0.014 * size, 6, 4), basic(C.glow)); hl2.position.set(-0.02 * size, -0.032 * size, 0.04 * size); e.add(hl2);
+      if (lidG) { const lid = part(lidG, o.col, { part: 'head', ow: 1.08 }); lid.scale.set(1.04, 1.2, 0.62); lid.rotation.z = o.lift * s; e.add(lid); }
       head.add(e); eyes.push(e);
     }
     return eyes;
@@ -66,7 +70,7 @@
         for (let j = 0; j <= rad; j++) {
           const id = i * (rad + 1) + j; n.fromBufferAttribute(nor, id);
           pos.setXYZ(id, c.x + n.x * k, c.y + n.y * k, c.z + n.z * k);
-          if (col) { colorFn(t, n, c, i, tc); col[id * 3] = tc.r; col[id * 3 + 1] = tc.g; col[id * 3 + 2] = tc.b; }
+          if (col) { colorFn(t, n, c, i, tc, j); col[id * 3] = tc.r; col[id * 3 + 1] = tc.g; col[id * 3 + 2] = tc.b; }
         }
       }
       if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -156,18 +160,26 @@
     const skull = part(vgrad(new THREE.SphereGeometry(0.4, 36, 26), shade(bc, 0.93), mix(bc, 0xffffff, 0.3), -0.35, 0.4), 0xffffff, { part: 'head', mat: { vertexColors: true } });
     skull.scale.set(1.08, 0.94, 0.96); skull.position.copy(SC); head.add(skull);
     /* small rounded muzzle with two nostril dots and a tiny smile */
-    const sd = baby ? 0.2 : 0.27;
+    const sd = baby ? 0.2 : 0.36;
     const snout = part(vgrad(new THREE.SphereGeometry(0.2, 18, 12), C.cream, mix(bc, C.cream, 0.45), -0.14, 0.12), 0xffffff, { part: 'head', mat: { vertexColors: true } });
-    snout.scale.set(1.15, 0.72, sd / 0.2); snout.position.set(0, -0.02, 0.3); head.add(snout);
+    snout.scale.set(baby ? 1.15 : 1.0, baby ? 0.72 : 0.62, sd / 0.2); snout.position.set(0, baby ? -0.02 : -0.01, 0.3); head.add(snout);
     for (const s of [-1, 1]) {
       const nd = new THREE.Mesh(new THREE.SphereGeometry(0.019, 6, 4), basic(0x7a4a1c)); nd.scale.set(1.3, 0.8, 0.5); nd.position.set(0.065 * s, 0.05, 0.3 + sd * 0.82); nd.rotation.y = 0.3 * s; head.add(nd);
     }
-    const smile = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 4, 10, Math.PI), basic(INK)); smile.rotation.z = Math.PI; smile.position.set(0, -0.06, 0.3 + sd * 0.93); head.add(smile);
+    if (baby) { const smile = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 4, 10, Math.PI), basic(INK)); smile.rotation.z = Math.PI; smile.position.set(0, -0.06, 0.3 + sd * 0.93); head.add(smile); }
+    else {   /* a hard mouth line and two ivory fangs over the lower lip */
+      const lip = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.007, 4, 14, Math.PI * 0.7), basic(INK)); lip.rotation.set(Math.PI / 2 + 0.25, 0, Math.PI * 0.15 + Math.PI); lip.position.set(0, -0.07, 0.3 + sd * 0.55); head.add(lip);
+      for (const s of [-1, 1]) { const f = part(new THREE.ConeGeometry(0.022, 0.07, 6), C.claw, { part: 'head', ow: 1.2 }); f.rotation.x = Math.PI; f.position.set(0.075 * s, -0.1, 0.3 + sd * 0.78); head.add(f); }
+    }
     const inner = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 6), basic(0x6e2232)); inner.scale.set(1.3, 0.45, 1.1); inner.position.set(0, -0.12, 0.3 + sd * 0.3); head.add(inner);
     const jaw = new THREE.Group(); jaw.position.set(0, -0.1, 0.14); head.add(jaw);
     const chin = part(new THREE.SphereGeometry(0.15, 14, 10), C.cream, { part: 'head' }); chin.scale.set(1.1, 0.45, 0.6 + sd * 3); chin.position.set(0, -0.06, 0.18 + (sd - 0.2) * 0.5); jaw.add(chin);
-    const eyes = eyesOn(K, head, [0.2, baby ? 0.19 : 0.17, 0.335], baby ? 1.6 : 1.35);
-    const blush = blushOn(K, head, [0.3, 0.0, 0.27], baby ? 0.075 : 0.065);
+    const eyes = eyesOn(K, head, [0.2, baby ? 0.19 : 0.18, 0.335], baby ? 1.6 : 1.3, baby ? { lid: 1.05, lift: 0.18, col: shade(bc, 0.97) } : { lid: 1.12, lift: 0, col: shade(bc, 0.95) });
+    const blush = baby ? blushOn(K, head, [0.3, 0.0, 0.27], 0.075) : [];
+    if (!baby) {   /* heavy brow ridges, low over the snout and sweeping up and back: a scowl */
+      const bFn = (t, n, c, i, out) => out.copy(new THREE.Color(C.goldDk)).lerp(new THREE.Color(asc ? C.bolt : C.crimson), smooth(0.4, 1, t));
+      for (const s of [-1, 1]) head.add(tube(K, [V(0.07 * s, 0.25, 0.39), V(0.17 * s, 0.3, 0.37), V(0.27 * s, 0.35, 0.29), V(0.34 * s, 0.42, 0.16)], 0.036, t => 1 - 0.75 * t, 0xffffff, 'head', { seg: 10, rad: 6, colorFn: bFn, ow: 0.012 }));
+    }
     /* forehead lightning mark */
     const fb = boltM(K, baby ? 0.09 : asc ? 0.12 : 0.1, asc ? C.glow : C.bolt, C.bolt, asc ? 0.9 : 0.3, 'head'); fb.position.set(0, 0.36, 0.322); fb.rotation.x = -0.62; head.add(fb); fx.bolts.push(fb);
 
@@ -195,7 +207,7 @@
         [[V(0.1 * s, 0.24, -0.19), 0.031], [V(0.1 * s, 0.17, 0.02), 0.02]].forEach(([p, r]) => { const b = part(tipG, C.goldLt, { part: 'head', ow: 1.25 }); b.scale.setScalar(r); b.position.copy(p); a.add(b); });
         continue;
       }
-      const hk = asc ? 1.1 : 1.12;
+      const hk = asc ? 1.28 : 1.3;
       const a = new THREE.Group(); a.position.copy(onSkull(0.36 * s, 1, -0.2)); a.position.y -= 0.02; a.scale.setScalar(hk); head.add(a);
       const h0 = new THREE.Color(asc ? C.goldLt : C.ivory), h1 = new THREE.Color(asc ? C.bolt : C.gold);
       const hFn = (t, n, c, i, out) => out.copy(h0).lerp(h1, smooth(0.1, 1, t));
@@ -212,7 +224,8 @@
        short sparking curls on the hatchling, long flowing ones later */
     const wPts = baby ? [[0, 0, 0], [0.09, -0.01, 0.02], [0.17, -0.02, -0.01], [0.21, 0.03, -0.05], [0.18, 0.07, -0.05], [0.15, 0.05, -0.02]]
       /* shorter whiskers (0.6x) that roll into a curl at the end instead of trailing off the picture */
-      : [[0, 0, 0], [0.1, -0.03, 0.02], [0.2, -0.055, -0.02], [0.29, -0.04, -0.09], [0.35, 0.01, -0.16], [0.35, 0.07, -0.21], [0.3, 0.09, -0.21], [0.27, 0.06, -0.17], [0.29, 0.03, -0.15]].map(([x, y, z]) => asc ? [x * 1.1, y, z * 1.1] : [x, y, z]);
+      /* long whiskers streaming back past the cheeks in a lazy S */
+      : [[0, 0, 0], [0.1, -0.03, 0.02], [0.22, -0.07, -0.03], [0.34, -0.08, -0.15], [0.43, -0.03, -0.3], [0.5, 0.04, -0.45], [0.56, 0.03, -0.6]].map(([x, y, z]) => asc ? [x * 1.1, y, z * 1.1] : [x, y, z]);
     const wings = [];
     const w0 = new THREE.Color(baby ? C.goldLt : C.gold), w1 = new THREE.Color(baby ? C.cream : asc ? C.bolt : C.crimson);
     const wFn = (t, n, c, i, out) => out.copy(w0).lerp(w1, smooth(0.2, 1, t));
@@ -221,7 +234,7 @@
       const wp = new THREE.Group(); wp.position.set(0.19 * s, -0.03, 0.3 + sd * 0.45); wp.userData.s = s; head.add(wp); wings.push(wp);
       const wg = new THREE.Group(); wp.add(wg);
       const pts = wPts.map(([x, y, z]) => V(x * s, y, z));
-      wg.add(tube(K, pts, baby ? 0.02 : 0.026, t => 1 - 0.3 * t, 0xffffff, 'wing', { seg: baby ? 12 : 24, rad: 6, colorFn: wFn, mat: wm, ow: 0.012 }));
+      wg.add(tube(K, pts, baby ? 0.02 : 0.028, baby ? t => 1 - 0.3 * t : t => 1 - 0.8 * t, 0xffffff, 'wing', { seg: baby ? 12 : 24, rad: 6, colorFn: wFn, mat: wm, ow: 0.012 }));
       fx.whisk.push(wg);
       if (baby) {   /* the hatchling's whisker curls crackle */
         const tip = pts[pts.length - 1];
@@ -239,7 +252,7 @@
     angs.forEach(a => {
       const p = baby ? onSkull(Math.sin(a) * 1.0, 0.25, -0.5) : onSkull(Math.sin(a), Math.cos(a) * 0.9 + 0.05, -0.45);
       const d = baby ? V(Math.sin(a) * 1.0, 0.45, -0.7) : V(Math.sin(a) * 1.2, Math.cos(a) * 0.95 + 0.1, -0.75);
-      const L = baby ? 0.24 : (asc ? 0.5 : 0.44) * 0.8 * (1 - Math.abs(a) * 0.12), r = L * (baby ? 0.34 : 0.3);
+      const L = baby ? 0.24 : (asc ? 0.5 : 0.44) * 1.05 * (1 - Math.abs(a) * 0.12), r = L * (baby ? 0.34 : 0.3);
       const f = flame(K, L, r, 'head', { cols: maneCols, gi: asc ? 0.35 : 0.05, curl: baby ? 2.6 : 1.7, segs: 8 });
       /* roll every tip backward and outward, away from the face */
       aimPivot(K, f, p.sub(crest.position), d, L, 0.22); if (!baby) f.rotateY(Math.PI - a * 0.6); crest.add(f); if (asc) fx.flames.push(f);
@@ -288,11 +301,15 @@
     const Lb = new THREE.CatmullRomCurve3(bodyPts).getLength(), Lt = new THREE.CatmullRomCurve3(tailPts).getLength(), f = Lb / (Lb + Lt);
     const gC = new THREE.Color(o.bc), pC = new THREE.Color(C.plate), pD = new THREE.Color(C.plate).lerp(new THREE.Color(C.goldLt), 0.6), dC = new THREE.Color(o.bc).lerp(new THREE.Color(C.goldDk), 0.45), bd = new THREE.Vector3();
     /* gold scales with a darker spine line, and a cream belly made of alternating plates (one ring each) */
-    const colorFor = map => (t, n, c, i, out) => {
+    /* the back is a lattice of diamond scales (every other vertex darker, staggered ring to ring) */
+    const sC = new THREE.Color(o.bc).lerp(new THREE.Color(C.goldDk), 0.55);
+    const colorFor = map => (t, n, c, i, out, j) => {
       const w = smooth(0.05, 0.2, map(t)); bd.set(0, -0.25 - 0.75 * w, 1 - w).normalize(); const k = n.dot(bd);
-      out.copy(gC).lerp(dC, smooth(-0.55, -0.95, k)).lerp(i % 2 ? pD : pC, smooth(0.5, 0.8, k));
+      out.copy(gC);
+      if (o.scales && (i + j) % 2) out.lerp(sC, o.scales);
+      out.lerp(dC, smooth(-0.55, -0.95, k)).lerp(i % 2 ? pD : pC, smooth(0.5, 0.8, k));
     };
-    const bm = tube(K, bodyPts, 1, t => o.R(t * f), 0xffffff, 'belly', { seg: o.seg || 36, rad: 12, ow: 0.02, colorFn: colorFor(t => t * f), mat: o.mat });
+    const bm = tube(K, bodyPts, 1, t => o.R(t * f), 0xffffff, 'belly', { seg: o.seg || 36, rad: o.rad || 12, ow: 0.02, colorFn: colorFor(t => t * f), mat: o.mat });
     body.add(bm);
     const root = tailPts[0];
     const tail = new THREE.Group(); tail.position.copy(root); body.add(tail);
@@ -304,7 +321,7 @@
     const fins = (curve, len, map, partName, parent) => {
       const n = Math.max(3, Math.round(len / o.finGap)), ts = [];
       for (let i = 0; i < n; i++) ts.push((i + 0.5) / n);
-      spinesOn(K, parent, curve, ts, t => o.R(map(t)), dorsal, (i, t) => o.fin * (0.35 + 0.65 * o.R(map(t)) / o.R(0.1)), o.finCols, partName, o.finMat);
+      spinesOn(K, parent, curve, ts, t => o.R(map(t)), dorsal, (i, t) => o.fin * (0.35 + 0.65 * o.R(map(t)) / o.R(0.1)) * (o.finAlt && i % 2 ? o.finAlt : 1), o.finCols, partName, o.finMat);
     };
     fins(bm.userData.curve, Lb, t => t * f, 'belly', body);
     fins(tm.userData.curve, Lt, t => f + t * (1 - f), 'tail', tail);
@@ -320,11 +337,18 @@
     const r = R(t), at = p.clone().addScaledVector(side, r * 0.7).add(V(0, -r * 0.35, 0));
     const dir = side.clone().multiplyScalar(0.55).add(V(0, -1, 0)).addScaledVector(fwd, o.reach || 0.35).normalize(), L = o.L, lr = o.r;
     const g = new THREE.Group(); g.position.copy(at); body.add(g);
+    if (o.elbow) {   /* a little flame licking back off each elbow */
+      const f = flame(K, lr * 2.6, lr * 0.8, 'belly', { cols: [C.crimson, C.ember, C.flame], gi: o.elbowGi || 0.1, bend: 0.3 });
+      aimPivot(K, f, dir.clone().multiplyScalar(L * 0.35), fwd.clone().negate().add(V(0, 0.6, 0)).addScaledVector(side, 0.4), lr * 2.6, 0.1); g.add(f); if (o.flames) o.flames.push(f);
+    }
     const limb = part(new THREE.SphereGeometry(1, 16, 12), C.gold, { part: 'belly', ow: 1.1, mat: o.mat }); limb.scale.set(lr, L * 0.55, lr); limb.position.copy(dir).multiplyScalar(L * 0.4); limb.quaternion.setFromUnitVectors(up, dir); g.add(limb);
     const pawAt = dir.clone().multiplyScalar(L * 0.9), paw = part(new THREE.SphereGeometry(1, 14, 10), C.goldLt, { part: 'belly', ow: 1.12, mat: o.mat }); paw.scale.set(lr * 1.25, lr * 0.85, lr * 1.3); paw.position.copy(pawAt); g.add(paw);
+    /* three hooked ivory talons */
+    const sideN = side.clone().normalize();
     for (let i = -1; i <= 1; i++) {
-      const c = part(new THREE.SphereGeometry(1, 8, 6), C.claw, { part: 'belly', ow: 1.2 }); c.scale.setScalar(lr * 0.36);
-      c.position.copy(pawAt).addScaledVector(fwd, lr * 1.15).addScaledVector(side, i * lr * 0.62 / Math.max(1e-3, side.length())).add(V(0, -lr * 0.35, 0)); g.add(c);
+      const at = pawAt.clone().addScaledVector(fwd, lr * 1.0).addScaledVector(sideN, i * lr * 0.62).add(V(0, -lr * 0.2, 0));
+      const d = fwd.clone().addScaledVector(sideN, i * 0.35).add(V(0, -0.9, 0)), Lc = lr * 0.95;
+      g.add(aim(K, part(new THREE.ConeGeometry(lr * 0.26, Lc, 6), C.claw, { part: 'belly', ow: 1.18 }), at, d, Lc, 0.25));
     }
     return { g, paw: g.position.clone().add(pawAt), fwd };
   }
@@ -350,7 +374,7 @@
     const H = headOn(K, body, 'baby', [0, 0.66, 0.12], 0.98);
     const S = serpentOn(K, body, {
       pts: [V(0, 0.62, 0.08), V(0.06, 0.36, 0.12), V(0.36, 0.24, 0.08), V(0.58, 0.23, -0.2), V(0.42, 0.21, -0.5), V(0, 0.2, -0.6), V(-0.42, 0.2, -0.46), V(-0.6, 0.2, -0.14), V(-0.5, 0.26, 0.14)],
-      split: 4, R: u => 0.055 + 0.2 * (1 - u), bc: soft(C.gold), seg: 32, finGap: 0.15, fin: 0.16, finCols: [C.softRed, C.goldLt],
+      split: 4, R: u => 0.055 + 0.2 * (1 - u), bc: soft(C.gold), seg: 40, rad: 14, scales: 0.3, finGap: 0.12, fin: 0.21, finAlt: 0.6, finCols: [C.crimson, C.goldLt],
       tuft: [0.13, 0.16], tuftCols: [C.softRed, C.softRed, C.goldLt]
     });
     const hand = new THREE.Object3D(); hand.position.set(0.26, 0.4, 0.3); hand.rotation.set(0.2, 0, -0.55); hand.scale.setScalar(0.75); body.add(hand);
@@ -368,18 +392,19 @@
   function buildAdult(K) {
     const { THREE, V } = K;
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-    const H = headOn(K, body, 'adult', [0, 1.12, 0.19], 1.02);
+    const H = headOn(K, body, 'adult', [0, 1.22, 0.2], 1.0);
+    /* the body rises and dives through the clouds in humps instead of lying on the stone */
     const S = serpentOn(K, body, {
-      pts: [V(0, 1.1, 0.1), V(0.03, 0.82, 0.14), V(0.3, 0.5, 0.1), V(0.8, 0.5, -0.18), V(0.62, 0.36, -0.52), V(0.1, 0.28, -0.5), V(-0.46, 0.42, -0.4), V(-0.86, 0.26, -0.12), V(-1.06, 0.46, 0.16)],
-      split: 5, R: fatMid(radius(0.2, 0, 1.1)), bc: C.gold, finGap: 0.26, fin: 0.3, finCols: [C.crimson, C.flame],
-      tuft: [0.2, 0.28, 0.2], tuftCols: [C.crimson, C.crimson, C.ember]
+      pts: [V(0, 1.2, 0.1), V(0.03, 0.9, 0.15), V(0.3, 0.6, 0.12), V(0.74, 0.86, -0.12), V(0.66, 0.42, -0.5), V(0.1, 0.28, -0.52), V(-0.42, 0.8, -0.42), V(-0.86, 0.3, -0.14), V(-1.1, 0.7, 0.12)],
+      split: 5, R: radius(0.16, 0, 1.0), bc: C.gold, seg: 56, rad: 14, scales: 0.4, finGap: 0.18, fin: 0.42, finAlt: 0.62, finCols: [C.crimson, C.flame],
+      tuft: [0.28, 0.4, 0.28], tuftCols: [C.crimson, C.crimson, C.ember]
     });
     /* four short legs, three claws each */
-    [[0.2, 1], [0.2, -1], [0.62, 1], [0.62, -1]].forEach(([t, s]) => legOn(K, body, S.curve, S.R, t, s, { L: 0.26, r: 0.075 }));
+    [[0.2, 1], [0.2, -1], [0.62, 1], [0.62, -1]].forEach(([t, s]) => legOn(K, body, S.curve, S.R, t, s, { L: 0.26, r: 0.07, elbow: true }));
     /* the two low coils rest on 祥云 */
-    K.fx(cloudOn(K, g, V(0.24, 0.085, -0.52), 0.85, false));
-    K.fx(cloudOn(K, g, V(-0.82, 0.085, -0.12), 0.8, true));
-    const hand = new THREE.Object3D(); hand.position.set(0.28, 0.62, 0.3); hand.rotation.set(0.2, 0, -0.55); body.add(hand);
+    K.fx(cloudOn(K, g, V(0.24, 0.13, -0.52), 0.9, false));
+    K.fx(cloudOn(K, g, V(-0.82, 0.15, -0.12), 0.85, true));
+    const hand = new THREE.Object3D(); hand.position.set(0.28, 0.7, 0.3); hand.rotation.set(0.2, 0, -0.55); body.add(hand);
     const update = (now, dt, st) => {
       const awake = !(st && st.sleep), t = now * (awake ? 1 : 0.4);
       swayWhiskers(H.fx.whisk, t, 1);
@@ -398,13 +423,13 @@
     const H = headOn(K, body, 'ascend', [0, 1.26, 0.19], 1.0);
     H.fx.flames.forEach(f => flames.push(f));
     const S = serpentOn(K, body, {
-      pts: [V(0, 1.24, 0.1), V(0.04, 0.94, 0.15), V(0.3, 0.62, 0.12), V(0.82, 0.7, -0.16), V(0.62, 0.48, -0.5), V(0.1, 0.34, -0.48), V(-0.44, 0.56, -0.42), V(-0.9, 0.4, -0.16), V(-1.12, 0.62, 0.08), V(-1.1, 0.92, 0.2), V(-0.92, 1.12, 0.18)],
-      split: 5, R: fatMid(radius(0.21, 0, 1.1)), bc: C.gold, finGap: 0.25, fin: 0.32, finCols: [C.crimson, C.flame],
+      pts: [V(0, 1.24, 0.1), V(0.04, 0.94, 0.15), V(0.3, 0.64, 0.12), V(0.8, 0.98, -0.16), V(0.64, 0.46, -0.5), V(0.1, 0.34, -0.5), V(-0.44, 0.92, -0.42), V(-0.9, 0.44, -0.16), V(-1.14, 0.7, 0.08), V(-1.12, 1.02, 0.2), V(-0.92, 1.22, 0.18)],
+      split: 5, R: radius(0.17, 0, 1.0), bc: C.gold, seg: 64, rad: 14, scales: 0.4, finGap: 0.18, fin: 0.44, finAlt: 0.62, finCols: [C.crimson, C.flame],
       finMat: { emissive: new THREE.Color(C.ember), emissiveIntensity: 0.3 }, mat: { emissive: new THREE.Color(C.flame), emissiveIntensity: 0.08 },
-      tuft: [0.26, 0.36, 0.26], tuftCols: null, gi: 0.35, flames
+      tuft: [0.32, 0.46, 0.32], tuftCols: null, gi: 0.35, flames
     });
     const legMat = { emissive: new THREE.Color(C.flame), emissiveIntensity: 0.08 };
-    const legs = [[0.2, 1], [0.2, -1], [0.62, 1], [0.62, -1]].map(([t, s]) => legOn(K, body, S.curve, S.R, t, s, { L: 0.27, r: 0.078, mat: legMat, reach: t < 0.4 ? 0.9 : 0.35 }));
+    const legs = [[0.2, 1], [0.2, -1], [0.62, 1], [0.62, -1]].map(([t, s]) => legOn(K, body, S.curve, S.R, t, s, { L: 0.27, r: 0.072, mat: legMat, reach: t < 0.4 ? 0.9 : 0.35, elbow: true, elbowGi: 0.35, flames }));
 
     /* ---- aura: a subtle rune wheel, two lightning arcs, four motes, the pearl, and three 祥云 it swims through ---- */
     const aura = new THREE.Group(); g.add(aura);
@@ -484,9 +509,9 @@
       night: ['呼…Zzz…（噼啪）']
     },
     stageNotes: {
-      baby: '胖乎乎的小金龙弯成月牙趴着，昂着大脑袋和琥珀色大眼睛，头顶一对圆头小鹿角，脑后三撮卷卷的小红鬃，背上一排软软的小红鳍，卷卷的龙须尖上噼啪冒电火花。',
-      adult: '昂首的金龙：一对后掠的大鹿角、尖梢微卷的赤红火焰鬃毛和两根长龙须，金鳞身子游成一道横向的 S 形，低处的两弯稳稳搭在两朵祥云上，从头到尾一条红色背鳍，尾尖一簇火。',
-      ascend: '腾空穿云的雷龙：身子拉成更长的波浪在祥云间游动，尾巴高高扬起，龙角泛紫光，鬃毛、背鳍和尾尖都燃起火焰，颈前戏着一颗发光的龙珠，身后一圈紫金八卦法阵和电弧。'
+      baby: '胖乎乎的小金龙弯成月牙趴着，昂着大脑袋和琥珀色大眼睛，头顶一对圆头小鹿角，金鳞身子，背上一排高低错落的小红鳍，卷卷的龙须尖上噼啪冒电火花。',
+      adult: '昂首怒目的金龙：压低的红眉骨、长吻上露出两颗獠牙，一对后掠的大鹿角，火焰鬃毛和两根飘到身后的长龙须；修长的菱纹金鳞身子在祥云间一起一伏，从头到尾一排高低交错的赤红背鳍，四只爪子带着弯钩利爪，肘后冒火，尾尖一大簇火。',
+      ascend: '腾空穿云的雷龙：身子拉成更高的波浪在祥云间穿行，尾巴高高扬起，龙角和眉骨泛紫光，鬃毛、背鳍、肘火和尾尖都燃起火焰，爪间戏着一颗发光的龙珠，周身电弧闪动。'
     },
     build(K, stage) { return stage === 'baby' ? buildBaby(K) : stage === 'adult' ? buildAdult(K) : buildAscend(K); }
   };
