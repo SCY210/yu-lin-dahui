@@ -40,7 +40,7 @@ test('属性面板与开战快照使用实际防御，换身份后旧战报不�
  const input={targetId:deputy.playerId,petId:pet.id,requestId:crypto.randomUUID()};
  assert.equal(petBattleInput.safeParse({...input,defense:10000}).success,false);
  const log=petBattle(s,owner,input,now,()=>0.5);
- assert.equal(log.v,5);assert.equal(battleRulesVersion,5);
+ assert.equal(log.v,6);assert.equal(battleRulesVersion,6);
  for(const side of [log.attacker,log.defender])assert.equal(side.defense,petDefense('fire','adult',30)*2);
  const result=fight(log.attacker,log.defender,log.seed,log.v);
  assert.equal(result.winner,log.winner);assert.equal(result.knockout,log.knockout);
@@ -65,11 +65,11 @@ test('实际防御参与伤害计算，未改变攻击与气血，非法快照�
  assert.deepEqual(fight(a,{...a,defense:Infinity},42),fight(a,a,42));
 });
 
-test('v2、v3、v4 完整回放与改动前的结果摘要一致，旧战报继续使用 Lv.20 属性上限',()=>{
+test('v2、v3、v4、v5 完整回放与改动前的结果摘要一致，旧战报继续使用 Lv.20 属性上限',()=>{
  const a={kind:'arceus' as const,stage:'ascend' as const,level:70,hp:180,max:180},b={kind:'duck' as const,stage:'ascend' as const,level:36,hp:175,max:175};
- // 摘要取自改动前的 2f595c1，覆盖所有战斗步骤和最终胜负。
- const goldens={2:'09eece10c98c4641b117767d76f375f8f2e4341269e47841a4cba060ad3aa941',3:'d56723c9dd219b0fe4be367aaae5ce41b853e6562d7690667f55cf4d4da4fe40',4:'850855f7feeebd489a8fbd9d50cd971c5c810e950d16ee11bc9c83f0ef776ac4'};
- for(const v of [2,3,4] as const){
+ // v2–v4 摘要取自改动前的 2f595c1，v5 取自 0b430ee，覆盖所有战斗步骤和最终胜负。
+ const goldens={2:'09eece10c98c4641b117767d76f375f8f2e4341269e47841a4cba060ad3aa941',3:'d56723c9dd219b0fe4be367aaae5ce41b853e6562d7690667f55cf4d4da4fe40',4:'850855f7feeebd489a8fbd9d50cd971c5c810e950d16ee11bc9c83f0ef776ac4',5:'db727c41feb056cdbe342aa75d8eb92b56f90e2d860fa33dc071c89bf52ff8bf'};
+ for(const v of [2,3,4,5] as const){
   assert.equal(createHash('sha256').update(JSON.stringify(fight(a,b,18735,v))).digest('hex'),goldens[v]);
   assert.equal(levelFactor(100,v),levelFactor(20,v));
   assert.deepEqual(fight({...a,defense:1000},b,18735,v),fight(a,b,18735,v),'旧版本忽略新增快照字段');

@@ -347,7 +347,14 @@ test('喘口气: a pet that just fought, either side, can neither set out nor be
  petBattle(s,acct(s,'C'),{targetId:'B',petId:'C-qing',requestId:uuid()},t0+battleRestMs,()=>0.5);
 });
 
-test('密探灵鸭 from v4: ×1.14 instead of ×1.18; battles from before keep the old edge',()=>{
- assert.deepEqual([edgeOf('duck',3),edgeOf('duck',4),edgeOf('moon',4)],[1.18,1.14,1.18]);
- assert.ok(petStats('duck','ascend',20).atk<petStats('tiger','ascend',20).atk*1.06);
+test('密探灵鸭: v4 ×1.14; from v5 潜伏 and 声东击西 work only sometimes, ×1.22 to make up; older battles replay as they were',()=>{
+ assert.deepEqual([edgeOf('duck',3),edgeOf('duck',4),edgeOf('duck',5),edgeOf('moon',5),edgeOf('arceus',5)],[1.18,1.14,1.22,1.18,1.3]);
+ const duck={kind:'duck' as const,stage:'ascend' as const,level:10,hp:300,max:300},tiger={kind:'tiger' as const,stage:'ascend' as const,level:10,hp:300,max:300};
+ // after 潜伏, the other side's next attack: always a miss before v5, now and then a hit from v5
+ const after=(v:number)=>{const out:boolean[]=[];for(let seed=1;seed<400;seed++){const st=fight(duck,tiger,seed,v).steps;
+  st.forEach((x,i)=>{if(x.by===0&&x.move==='lurk'&&!x.stunned&&!x.foiled){const next=st.slice(i+1).find(y=>y.by===1&&y.hits?.length);if(next)out.push(!!next.hits![0].miss)}})}return out};
+ const v4=after(4),v5=after(5);
+ assert.ok(v4.length>50&&v4.every(Boolean),'v4: 潜伏 always dodges');
+ const rate=v5.filter(Boolean).length/v5.length;assert.ok(rate>0.5&&rate<0.75,`v5: about 60% plus the usual 7% miss, got ${rate}`);
+ assert.deepEqual(fight(duck,tiger,42,4),fight(duck,tiger,42,4),'the same seed, the same battle');
 });
