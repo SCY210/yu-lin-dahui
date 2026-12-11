@@ -372,19 +372,26 @@ test('白泽带三护法（宗主 2026-12-11）：护法每场 1 万满血重来
  assert.deepEqual([...targets].sort(),[0,1,2,3],'pets go for 白泽 and each escort');assert.deepEqual([...movers].sort(),[0,1,2,3],'all four move');
 });
 
-test('白泽这一关出手：带上三护法（照护法的设定、各 1 万），打护法的伤害算进排名，白泽只扣打在它身上的；旧的出手照旧回放',()=>{
- const s=fixture(3);petRaidStart(s,acct(s,0),{endAt:end},now,cast);const r=s.settings.petRaid!;
- const g0=hit(s,1);assert.equal(g0.escorts,undefined,'a 护法 stage has none');
+test('白泽这一关出手：护法气血全宗共享（各 1 万），打掉的算进排名，倒下就没了；白泽只扣打在它身上的',()=>{
+ const s=fixture(4);petRaidStart(s,acct(s,0),{endAt:end},now,cast);const r=s.settings.petRaid!;
+ const g0=hit(s,1);assert.equal(g0.escorts,undefined,'a 护法 stage has none');assert.equal(r.escorts,undefined);
  advanceRaid(s,r,g0.end+1,'x');heal(s,1);
- r.stage=3;const before=r.bosses[3].hp,had=r.damage.p2?.d??0;
+ r.stage=3;const v0=petRaidView(s,acct(s,2),g0.end+1).raid!;assert.deepEqual(v0.escorts.map(x=>[x.kind,x.hp]),[['tiger',10000],['turtle',10000],['qilin',10000]],'shown full before anyone goes');
+ const before=r.bosses[3].hp,had=r.damage.p2?.d??0;
  const go=hit(s,2,g0.end+2);
  assert.deepEqual(go.escorts!.map(x=>[x.kind,x.hp,x.max]),[['tiger',10000,10000],['turtle',10000,10000],['qilin',10000,10000]]);
  assert.equal(go.escorts![0].defense,bossFighter({...r.bosses[0],max:10000,hp:10000}).defense,'the 护法 settings');
- const line=timelineOf(go),onBoss=line.events.reduce((n,e)=>n+Math.max(0,e.delta),0),onEsc=line.events.reduce((n,e)=>n+(e.escort??0),0);
- assert.ok(onEsc>0,'it hits the escorts');
+ const line=timelineOf(go),onBoss=line.events.reduce((n,e)=>n+Math.max(0,e.delta),0);
  advanceRaid(s,r,go.end+1,'x');
  assert.ok(before-r.bosses[3].hp<=onBoss,'only hits on 白泽 come off it');
+ const lost=r.escorts!.reduce((n,e)=>n+e.max-e.hp,0);assert.ok(lost>0,'the escorts kept what they lost');
  assert.equal(r.damage.p2.d-had,r.logs.p2.dealt,'what the go dealt is on the board');
- assert.equal(r.logs.p2.dealt,Math.min(onBoss,before)+onEsc);
- const v=petRaidView(s,acct(s,2),go.end+2).raid!;assert.equal(v.escortHp,10000);assert.equal(v.last!.escorts!.length,3);
+ assert.equal(r.logs.p2.dealt,Math.min(onBoss,before)+lost);
+ // the next go meets them as they are now
+ heal(s,3);const next=hit(s,3,go.end+2);assert.deepEqual(next.escorts!.map(x=>x.hp),r.escorts!.map(x=>x.hp));
+ advanceRaid(s,r,next.end+1,'x');
+ // one brought down stays down: it never moves or gets picked again, and nothing more counts on it
+ r.escorts![1].hp=0;heal(s,1);const after=hit(s,1,next.end+2);assert.equal(after.escorts![1].hp,0);
+ const steps=timelineOf(after).steps;assert.ok(steps.every(x=>x.target!==2&&x.foe!==2),'the fallen one sits it out');
+ const v=petRaidView(s,acct(s,1),after.end+1).raid!;assert.equal(v.escorts[1].hp,0);assert.equal(v.last!.escorts!.length,3);
 });

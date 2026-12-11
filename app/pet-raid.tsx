@@ -39,8 +39,14 @@ function useServerClock(asOf:number,live:boolean){
 }
 /** The raid as it stands at `t`: the boss on now and its 气血, from the data and the goes still being fought. */
 function projected(r:Raid,t:number){
- const b=r.bosses[r.stage],p=raidProject(b.hp,b.max,r.live as RaidGo[],t);
- return {hp:p.hp,fell:p.fell,done:p.done};
+ const b=r.bosses[r.stage],p=raidProject(b.hp,b.max,r.live as RaidGo[],t,escortsAt(r));
+ return {hp:p.hp,fell:p.fell,done:p.done,escorts:p.escorts};
+}
+/** 白泽这一关的三护法，全宗共享的气血（只在白泽这一关算） */
+function escortsAt(r:Raid){return r.bosses[r.stage]?.role==='首领'?r.escorts:undefined}
+/** 「护法：小霜 8,200 · 团团 已倒下」 */
+function escortLine(r:Raid,hp:readonly number[]|undefined){
+ return '护法：'+r.escorts.map((e,k)=>{const h=hp?.[k]??e.hp;return `${e.name} ${h<=0?'已倒下':`${count(h)} / ${count(e.max)}`}`}).join(' · ');
 }
 
 /** Whichever is newer: the raid in the club view, or the one read on its own. */
@@ -102,8 +108,9 @@ export function RaidBlock({data,battle,open,busy}:{data:ClubData;battle:BattleVi
   <div className="raid-head"><b>首领战 · 昆仑</b><span>{r.wonAt?'白泽已被打倒':r.stoppedAt?'宗主已结束':r.on&&now<r.endAt?`还剩 ${left(r.endAt-now)}`:'时间到了，没有打倒白泽'}</span></div>
   <ol className="raid-stages">{r.bosses.map((b,i)=>{const hp=i===r.stage?proj.hp:b.hp,down=b.down||i===r.stage&&!!proj.fell;
    return <li key={i} className={down?'down':i===r.stage&&r.on?'now':''}>
-   <PetMark kind={b.kind} stage="ascend" size="ring"/><div><b>{b.name}</b><small>{b.role} Lv.{b.level}{b.guard!==1?` · 防御 ×${b.guard}`:''}{b.aoe?' · 群攻':''}{b.role==='首领'?` · 带三护法（各 ${count(r.escortHp)} 气血，每场满血）`:''}{(raidBossKit[b.kind as keyof typeof raidBossKit]?.arts??[]).map(x=>` · ${petArts[x as ArtId].name}`).join('')}</small>
-    <div className="raid-hp"><i style={{width:Math.max(0,Math.min(100,hp/b.max*100))+'%'}}/></div><small>{down?`已被打倒${b.downByName?`（最后一击：${b.downByName}）`:''}`:`${count(hp)} / ${count(b.max)}`}</small></div></li>})}</ol>
+   <PetMark kind={b.kind} stage="ascend" size="ring"/><div><b>{b.name}</b><small>{b.role} Lv.{b.level}{b.guard!==1?` · 防御 ×${b.guard}`:''}{b.aoe?' · 群攻':''}{b.role==='首领'?' · 带三护法':''}{(raidBossKit[b.kind as keyof typeof raidBossKit]?.arts??[]).map(x=>` · ${petArts[x as ArtId].name}`).join('')}</small>
+    <div className="raid-hp"><i style={{width:Math.max(0,Math.min(100,hp/b.max*100))+'%'}}/></div><small>{down?`已被打倒${b.downByName?`（最后一击：${b.downByName}）`:''}`:`${count(hp)} / ${count(b.max)}`}</small>
+    {b.role==='首领'&&!down&&<small>{escortLine(r,i===r.stage?proj.escorts:undefined)}</small>}</div></li>})}</ol>
   {r.live.length>0&&<p className="pet-note raid-now">正在打：{r.live.map(x=>x.name).join('、')}</p>}
   {owner&&r.live.some(x=>x.id!==r.mine)&&<div className="pet-actions raid-watch">{r.live.filter(x=>x.id!==r.mine).map(x=><button type="button" key={x.id} className="ghost" onClick={()=>setSpect({go:x,raid:r})}>观战：{x.name}</button>)}</div>}
   {on&&!fighting&&<Attack data={data} battle={battle} raid={r} open={open} busy={busy}/>}
@@ -185,7 +192,7 @@ function RaidFold({label,note,children}:{label:string;note:string;children:React
 function RaidRules({raid:r}:{raid:Raid}){
  const [open,setOpen]=useState(false);
  return <div className="pet-fold"><button type="button" className="pb-toggle" aria-expanded={open} onClick={()=>setOpen(x=>!x)}><b>首领战规则</b><small>出手、结算和奖励</small><span aria-hidden="true">{open?'收起':'展开'}</span></button>
-  {open&&<div className="pet-fold-body"><p className="pet-note">三大护法依次出场，都打倒以后白泽现身，四位都是 Lv.100{guardText(r)}。到了白泽这一关，三大护法会回到它身边一起上：每次出手护法都是满血（各 {count(r.escortHp)} 气血），灵宠每招随机打白泽或某个护法，打在护法身上的伤害也算进排名，但只有打在白泽身上的才扣它的气血。首领一招打不倒气血还有一半以上的灵宠，不会被秒杀。首领的气血全宗门共享，按时间实时扣减，谁打掉的就算谁的伤害；有人打倒首领时，别人正在打的那一场也当场停下。每次出手 {r.price} 羽币，不限次数；可以只派一只，每次最多派 {raidTeamLimit} 只一起上。灵宠用自己的气血，打完不会自动回满，倒下的会重伤。不限回合，从第 {raidEnrage.from} 回合起首领每回合攻击多 {Math.round(raidEnrage.per*100)}%（狂暴）。</p>
+  {open&&<div className="pet-fold-body"><p className="pet-note">三大护法依次出场，都打倒以后白泽现身，四位都是 Lv.100{guardText(r)}。到了白泽这一关，三大护法会回到它身边一起上：护法各 {count(r.escortHp)} 气血，也是全宗门共享、实时扣减，倒下了就不再回来；灵宠每招随机打白泽或还没倒下的护法，打在护法身上的伤害也算进排名，但只有打在白泽身上的才扣白泽的气血。首领一招打不倒气血还有一半以上的灵宠，不会被秒杀。首领的气血全宗门共享，按时间实时扣减，谁打掉的就算谁的伤害；有人打倒首领时，别人正在打的那一场也当场停下。每次出手 {r.price} 羽币，不限次数；可以只派一只，每次最多派 {raidTeamLimit} 只一起上。灵宠用自己的气血，打完不会自动回满，倒下的会重伤。不限回合，从第 {raidEnrage.from} 回合起首领每回合攻击多 {Math.round(raidEnrage.per*100)}%（狂暴）。</p>
    <p className="pet-note">只有打倒白泽才发奖，按整场累计伤害排名（同样多的，先打到的在前）：{rewardRules(r.reward,r.bosses[r.bosses.length-1]?.name??'白泽')}。时间到了白泽没倒，就没有奖励。首领战得到的灵蛋可以孵化、喂养，不能卖。</p></div>}</div>;
 }
 
@@ -250,17 +257,18 @@ function RaidStage({go,raid:r,live,watch,now,after,onClose}:{go:Live|Log;raid:Ra
   const first=live?Math.max(0,shown-1):0;sent.current=first;
   const start=first?line.steps[first-1].hp:{team:go.team.map(x=>x.hp),boss:go.boss.hp,escorts:go.escorts?.map(x=>x.hp)};
   post({type:'raid:init',boss:{name:boss?.name??go.boss.name,max:go.boss.max,hp:live&&proj?proj.hp:start.boss,guard:goGuard(go),role:boss?.role??'首领'},
-   team:go.team.map((f,i)=>({name:f.name||label(f.kind),max:f.max,hp:start.team[i]})),escorts:(go.escorts??[]).map((f,i)=>({name:f.name,max:f.max,hp:start.escorts?.[i]??f.hp})),stages:r.bosses.map((b,i)=>({name:b.name.slice(-2),done:i<stageAt,now:i===stageAt})),note:live?'实时':'回放'});
+   team:go.team.map((f,i)=>({name:f.name||label(f.kind),max:f.max,hp:start.team[i]})),escorts:(go.escorts??[]).map((f,i)=>({name:f.name,max:f.max,hp:live&&proj?proj.escorts[i]??f.hp:start.escorts?.[i]??f.hp})),stages:r.bosses.map((b,i)=>({name:b.name.slice(-2),done:i<stageAt,now:i===stageAt})),note:live?'实时':'回放'});
  },[ready]); // eslint-disable-line react-hooks/exhaustive-deps
  // a replay steps on by itself
  useEffect(()=>{if(live||!ready||!line||local>=total)return;const t=setTimeout(()=>setLocal(x=>x+1),local?raidStepMs(line.steps[local-1]):900);return()=>clearTimeout(t)},[live,ready,line,local,total]);
  // send what is due: live, the boss's 气血 is everyone's at that moment
  useEffect(()=>{if(!ready||!line)return;
   while(sent.current<shown){const s=line.steps[sent.current++];
-   const hp=live&&proj?{...s.hp,boss:raidProject(boss.hp,boss.max,r.live as RaidGo[],line.events[sent.current-1].t).hp}:s.hp;
+   const at=live&&proj?raidProject(boss.hp,boss.max,r.live as RaidGo[],line.events[sent.current-1].t,escortsAt(r)):null;
+   const hp=at?{...s.hp,boss:at.hp,...(s.hp.escorts?{escorts:at.escorts}:{})}:s.hp;
    post({type:'raid:step',step:{...s,hp,...moveLook(s,go)}});post({type:'raid:rage',rage:Math.round(rageOf(s.round)*100)})}
   // the boss's 气血 is everyone's: it moves between one's own moves too, and falls here whoever brought it down
-  if(live&&proj)post({type:'raid:boss',hp:proj.hp,...(proj.fell&&proj.fell.goId!==go.id?{note:'被同门打倒了'}:{})});
+  if(live&&proj)post({type:'raid:boss',hp:proj.hp,...(go.escorts?.length?{escorts:proj.escorts}:{}),...(proj.fell&&proj.fell.goId!==go.id?{note:'被同门打倒了'}:{})});
   if(over)post({type:'raid:end',won:after?after.won:live?proj?.fell?.goId===go.id:!!(go as Log).won});
  },[ready,line,shown,over,live,proj?.hp]); // eslint-disable-line react-hooks/exhaustive-deps
  const step=shown>0&&line?line.steps[shown-1]:null,dealt=after?.dealt??(live?projectedDealt(r,go,now):go.dealt);
@@ -296,7 +304,7 @@ function projectedDealt(r:Raid,go:Live|Log,t:number){
  const line=timelineOf(go as RaidGo),p=projected(r,t),until=p.fell&&p.fell.t<t?p.fell.t:t;
  const due=line.events.filter(e=>e.t<=until);
  // 打在白泽身上的最多是它这一场开打时的气血；打在护法身上的另算
- return Math.min(go.boss.hp,due.reduce((n,e)=>n+Math.max(0,e.delta),0))+due.reduce((n,e)=>n+(e.escort??0),0);
+ return Math.min(go.boss.hp,due.reduce((n,e)=>n+Math.max(0,e.delta),0))+due.reduce((n,e)=>n+(e.esc??[]).reduce((m,x)=>m+Math.max(0,x),0),0);
 }
 /** How a move looks in the boss view: its 五行 (a 秘术 by its own) and whether it comes big. */
 function moveLook(s:RaidStep,go:Live|Log){

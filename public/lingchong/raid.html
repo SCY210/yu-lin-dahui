@@ -319,7 +319,10 @@ async function start() {
     } else if (d.type === 'raid:step' && d.step) step(d.step);
     /* 实时: the boss's 气血 is everyone's (app/pet-raid.tsx), so it moves between one's own steps too; at 0 it falls here,
        whoever brought it down */
-    else if (d.type === 'raid:boss') { setBoss(d.hp); if (d.hp <= 0 && !boss.down) { play(boss, 'hurt', 1); boss.down = true; if (d.note) float(overBoss(), d.note, 'crit'); } kick(); }
+    else if (d.type === 'raid:boss') { setBoss(d.hp);
+      /* 白泽's escorts: their 气血 is everyone's too, and one brought down by anyone lies down here */
+      (d.escorts || []).forEach((h, i) => { const e = E[i]; if (!e) return; setEsc(e, h); if (h <= 0 && !e.down) { e.down = true; play(e, 'hurt', 0.6); } });
+      if (d.hp <= 0 && !boss.down) { play(boss, 'hurt', 1); boss.down = true; if (d.note) float(overBoss(), d.note, 'crit'); } kick(); }
     else if (d.type === 'raid:rage') { const r = $('rage'); r.hidden = !d.rage; r.textContent = '狂暴 +' + d.rage + '%'; }
     else if (d.type === 'raid:end') { if (d.won) { play(boss, 'hurt', 1); boss.down = true; } P.forEach(p => { if (!p.down) play(p, 'cheer', 1.2); }); kick(); }
   });

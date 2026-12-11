@@ -125,20 +125,27 @@ export function raidFight(team:RaidFighter[],boss:RaidFighter&{aoe?:number;aoeNa
 export const raidTiming={lead:1500,step:400,aoe:800} as const;
 export const raidStepMs=(s:Pick<RaidStep,'kind'>)=>s.kind==='aoe'?raidTiming.aoe:raidTiming.step;
 /** One move of a go on the clock: when it lands and how much 气血 it takes off the boss (negative: the boss healed), and
- * off 白泽's escorts (`escort`, only what they lost: it counts for the ranking, not against the boss). */
-export type RaidEvent={t:number;i:number;delta:number;escort?:number};
+ * off each of 白泽's escorts (`esc`, the same way). The escorts' 气血 is the whole club's too (宗主 2026-12-12): what a
+ * go takes off them counts for the ranking; once one is down it stays down. */
+export type RaidEvent={t:number;i:number;delta:number;esc?:number[]};
 export function raidTimeline(steps:RaidStep[],at:number,bossStart:number,escortStart?:readonly number[]):{events:RaidEvent[];end:number}{
- let t=at+raidTiming.lead,prev=bossStart,prevEsc=escortStart?[...escortStart]:undefined;
+ let t=at+raidTiming.lead,prev=bossStart,prevEsc=escortStart?.map(x=>Math.max(0,x));
  const events=steps.map((s,i)=>{const e:RaidEvent={t,i,delta:prev-s.hp.boss};prev=s.hp.boss;
-  if(prevEsc&&s.hp.escorts){const lost=s.hp.escorts.reduce((n,x,k)=>n+Math.max(0,prevEsc![k]-Math.max(0,x)),0);if(lost>0)e.escort=lost;prevEsc=s.hp.escorts.map(x=>Math.max(0,x))}
+  if(prevEsc&&s.hp.escorts){const now=s.hp.escorts.map(x=>Math.max(0,x)),d=now.map((x,k)=>prevEsc![k]-x);if(d.some(x=>x!==0))e.esc=d;prevEsc=now}
   t+=raidStepMs(s);return e});
  return {events,end:t};
+}
+/** 白泽's escorts' shared 气血 after one move: a hit takes off what is left, at most; a heal works only on one still standing. */
+export function escortsAfter(hp:readonly number[],max:readonly number[],esc:readonly number[]|undefined){
+ if(!esc)return {hp:[...hp],took:hp.map(()=>0)};
+ const took=hp.map((x,k)=>esc[k]>0?Math.min(esc[k],x):0);
+ return {hp:hp.map((x,k)=>esc[k]>0?x-took[k]:esc[k]<0&&x>0?Math.min(max[k],x-esc[k]):x),took};
 }
 /** The moves of the goes on now that land after the `done` ones and by `until`, in the order they count: by time, then
  * the go that started first, then its own order. The same order on the server and on every phone. */
 /** A go as stored (lib/domain/pet-raid.ts RaidLog): enough to fight it again and to know how far it has counted. */
 export type RaidGo={id:string;playerId:string;at:number;seed:number;bv:number;team:RaidFighter[];boss:RaidFighter&{aoe?:number;aoeName?:string};done:number;
- /** 白泽带的三护法（2026-12-11 宗主），每场满血重来 */escorts?:RaidFighter[]};
+ /** 白泽带的三护法（2026-12-11 宗主），开打时全宗共享的气血（2026-12-12），倒下的是 0 */escorts?:RaidFighter[]};
 /** A go's moves on the clock. Fighting it again takes about a millisecond; kept for the goes seen lately. */
 const timelines=new Map<string,{steps:RaidStep[];events:RaidEvent[];end:number}>();
 export function timelineOf(f:Pick<RaidGo,'id'|'at'|'seed'|'bv'|'team'|'boss'|'escorts'>){
@@ -149,13 +156,15 @@ export function timelineOf(f:Pick<RaidGo,'id'|'at'|'seed'|'bv'|'team'|'boss'|'es
 }
 /** The boss's 气血 at `until`, from `hp` with the goes counted up to their `done`: for a page between refreshes. Stops at
  * the move that brings it to 0, and says whose go that was. */
-export function raidProject(hp:number,max:number,goes:RaidGo[],until:number){
+export function raidProject(hp:number,max:number,goes:RaidGo[],until:number,escorts?:readonly {hp:number;max:number}[]){
  const done=new Map(goes.map(f=>[f.id,f.done]));let fell:{t:number;goId:string;playerId:string}|undefined;
+ let esc=escorts?.map(x=>x.hp)??[];const escMax=escorts?.map(x=>x.max)??[];
  for(const e of raidQueue(goes.map(f=>({f,events:timelineOf(f).events})),until)){
   hp=e.delta>0?Math.max(0,hp-e.delta):Math.min(max,hp-e.delta);done.set(e.f.id,e.i+1);
+  if(escorts)esc=escortsAfter(esc,escMax,e.esc).hp;
   if(hp<=0){fell={t:e.t,goId:e.f.id,playerId:e.f.playerId};break}
  }
- return {hp,done,fell};
+ return {hp,done,fell,escorts:esc};
 }
 export function raidQueue<F extends {id:string;at:number;done:number}>(goes:{f:F;events:RaidEvent[]}[],until:number){
  return goes.flatMap(({f,events})=>events.slice(f.done).filter(e=>e.t<=until).map(e=>({...e,f})))
