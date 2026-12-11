@@ -5,7 +5,7 @@ import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {affinityFor,petAffinityOf,petLevelOf,petStage,type PetKind,type PetRecord} from '../lib/domain/pets';
 import {battleMarks,markOf} from '../lib/domain/pet-buffs';
-import {winnerHalfHp,winnerHpAt,winnerHealSince,winnerMaxSince,roundsAt,elementOf,elementsOf,elementSteps,elementFactor,artsFor,heals,supportEffects,carrySkillLevels,rebirthShare,petDefense,battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince,powerOf,type FightStage} from '../lib/domain/pet-battle-rules';
+import {defenseScale,power,winnerHalfHp,winnerHpAt,winnerHealSince,winnerMaxSince,roundsAt,elementOf,elementsOf,elementSteps,elementFactor,artsFor,heals,supportEffects,carrySkillLevels,rebirthShare,petDefense,battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince,powerOf,type FightStage} from '../lib/domain/pet-battle-rules';
 import {winnerHp,isWounded,limitsOf,hpRate,sortieState,petBattle,petBattleReset,petBattleLimits,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll,petRevivePlayer} from '../lib/domain/pet-battle';
 import {giftPackNotices} from '../lib/domain/gift-packs';
 import {applyDuelMove,startDuel} from '../lib/domain/pet-duel-rules';
@@ -125,8 +125,18 @@ test('樱冠六角水雷双系 (v11): 克制 with either element, both elements 
  assert.ok(fight(side('axolotl'),side('dragon'),9).steps.every(x=>x.by!==0||!x.hits?.some(h=>h.weak)),'v11: it strikes with 雷 instead');
 });
 
+test('调平衡 (v16): 防御减伤按 Lv.20 换算，同等级对打的胜率不随等级变；攻击重调，旧战报照旧',()=>{
+ assert.equal(defenseScale(20,16),1);assert.ok(defenseScale(60,16)<1&&defenseScale(1,16)>1);assert.equal(defenseScale(60,15),1,'v15 and before: as it was');
+ assert.deepEqual(['baby','adult','ascend'].map(x=>powerOf('fairy',x as FightStage,15)),power.fairy,'v15: 皮皮 as it was');
+ assert.ok(powerOf('fairy','adult')<power.fairy[1]&&powerOf('kun','adult')>power.kun[1],'皮皮 down, 鲲鹏 up');
+ // same pair, same seeds: a level changes 攻击、防御 and 气血 alike, so the fight goes the same way at Lv.1 and Lv.80
+ const at=(kind:PetKind,level:number)=>{const max=petMaxHp(kind,'adult',level);return {kind,stage:'adult' as const,level,hp:max,max}};
+ const wins=(level:number)=>{let w=0;for(let seed=1;seed<=120;seed++)if(fight(at('fairy',level),at('tiger',level),seed).winner===0)w++;return w};
+ assert.ok(Math.abs(wins(1)-wins(80))<=14,`${wins(1)} vs ${wins(80)}`);
+});
+
 test('密探灵鸭加强 (v13): it hits harder from v13 on; older battles replay with the old attack',()=>{
- assert.deepEqual(['baby','adult','ascend'].map(x=>powerOf('duck',x as FightStage)),[1.07,1.16,1.27]);
+ assert.deepEqual(['baby','adult','ascend'].map(x=>powerOf('duck',x as FightStage,15)),[1.07,1.16,1.27],'v13 to v15');
  assert.deepEqual(['baby','adult','ascend'].map(x=>powerOf('duck',x as FightStage,12)),[0.97,1.015,1.005],'v12 and before: as it was');
  const side=(kind:PetKind)=>{const max=petMaxHp(kind,'ascend',20);return {kind,stage:'ascend' as const,level:20,hp:max,max}};
  const old=fight(side('duck'),side('qilin'),5,12);assert.deepEqual(old,fight(side('duck'),side('qilin'),5,12),'v12 replays the same');

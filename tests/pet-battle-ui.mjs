@@ -14,7 +14,7 @@ const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n
 const pet=f=>({id:'p1',kind:'fire',name:'焰团',source:'draw',stage:'adult',affinity:120,level:3,hatch:6,inNest:false,carried:true,games:40,canHatch:false,canGrow:false,canAscend:false,care:{},...f});
 const max=petMaxHp('fire','adult',3);
 const side=(playerId,kind,stage,name)=>({playerId,petId:playerId+'-'+kind,kind,stage,level:3,hp:petMaxHp(kind,stage,3),max:petMaxHp(kind,stage,3),name});
-const log=(f)=>{const attacker=side('me','fire','adult','焰团'),defender=side('B','qilin','adult',''),seed=4242,r=fight(attacker,defender,seed);
+const log=(f)=>{const attacker=side('me','fire','adult','焰团'),defender=side('B','qilin','adult',''),seed=4242,r=fight(attacker,defender,seed,f?.v??2);
  return {id:'b1',at:Date.parse('2026-12-10T18:00:00Z'),v:2,seed,attacker,defender,winner:r.winner,knockout:r.knockout,coins:r.knockout?10:0,attackerName:'我',defenderName:'阿B',side:0,...f}};
 const battle=f=>({pets:{p1:{hp:max,max,full:0,wounded:false,spirit:false,wins:2,losses:1}},
  opponents:[{playerId:'B',name:'阿B',kind:'qilin',stage:'adult',level:3,hp:80,max:100,wounded:false,tired:false,busy:false},
@@ -58,7 +58,7 @@ try{
  // A battle fought against this member while away: marked seen, and its replay plays the stored seed.
  runs.length=0;
  const lost=log({side:1,attackerName:'阿B',defenderName:'我',attacker:side('B','qilin','adult',''),defender:side('me','fire','adult','焰团')});
- const r=fight(lost.attacker,lost.defender,lost.seed);Object.assign(lost,{winner:r.winner,knockout:r.knockout});
+ const r=fight(lost.attacker,lost.defender,lost.seed,lost.v);Object.assign(lost,{winner:r.winner,knockout:r.knockout});
  // the section never marks news seen by itself: the 战报弹窗 does, on any page
  await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[lost],unseen:1})),open,run,busy:false,active:false}));
  assert.deepEqual(runs,[]);

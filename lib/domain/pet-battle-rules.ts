@@ -4,10 +4,10 @@ import {petInfo,petMaxLevel,type PetKind,type PetStage} from './pet-catalog';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=15;
+export const battleRulesVersion=16;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
- * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招。 */
+ * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）。 */
 export const replayableFrom=2;
 export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
@@ -22,6 +22,11 @@ export const levelBoost={perLevel:0.02,maxLevel:petMaxLevel} as const;
 export const levelFactor=(level:number,v:number=battleRulesVersion)=>1+(Math.min(v<6?20:levelBoost.maxLevel,Math.max(1,level))-1)*levelBoost.perLevel;
 /** 气血上限：幼崽 60、成年 100、化形 140，再按亲密等级加成（levelFactor）. */
 export const stageHp:Record<FightStage,number>={baby:60,adult:100,ascend:140};
+/** v16 起（2026-12-11 宗主要求调平衡）：防御减伤按 Lv.20 换算。减伤是 10/(10+防×0.5)，不是按比例，等级越高防御高的
+ * 灵宠占便宜越多（Lv.20 调平的，Lv.60 时皮皮对同级胜率从 50% 涨到 80%）。换算后同等级对打的胜率不随等级变；
+ * 等级高的一方仍然攻击和气血都更高。 */
+export const defenseAtSince=16,defenseAtLevel=20;
+export const defenseScale=(level:number,v:number)=>v>=defenseAtSince?levelFactor(defenseAtLevel,v)/levelFactor(level,v):1;
 export const maxHp=(stage:FightStage,level:number)=>Math.round(stageHp[stage]*levelFactor(level));
 /** Recovery, as a share of the most it can have: each game it is carried for, a 灵果, a 回春丹. `hour` is the old rate by time
  * (4% an hour), kept for 重伤 from before woundShareSince; by time it now comes back at hourShare (宗主可改，默认 1 小时回满). */
@@ -115,8 +120,24 @@ export const lean:Record<PetKind,{atk:number;def:number;spd:number;hp:number}>={
 export const power:Record<PetKind,[number,number,number]>={qing:[0.959,1.097,1.041],fire:[0.904,0.986,0.904],water:[0.993,1.029,0.891],dragon:[1.001,1.043,0.941],phoenix:[0.814,0.999,0.914],qilin:[0.94,0.95,0.933],tiger:[0.814,0.863,0.895],turtle:[0.919,0.766,0.771],kun:[0.71,0.721,0.758],axolotl:[1.011,0.94,0.85],duck:[0.97,1.015,1.005],moon:[0.847,0.822,0.81],fairy:[1,1,1],psyduck:[1,1,1],arceus:[0.94,0.95,0.933],pikachu:[1.001,1.043,0.941]};
 /** 攻击系数从某一版规则起改了的种类：樱冠六角 v8 换了新技能，按新技能重调（2026-12-11 宗主）；v12 透明免伤回血以后攻击调低，
  * 让同品阶胜率约七成（宗主要求）；密探灵鸭 v13 加强到对同品阶珍稀灵宠平均约 55%（亲密 Lv.5–30，2026-12-11 宗主：比珍稀灵宠强一点）。
- * 旧战报仍用 power。 */
-export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,number]}[]>>={axolotl:[{since:8,p:[0.867,0.901,0.794]},{since:9,p:[0.867,0.83,0.726]},{since:12,p:[0.867,0.765,0.68]}],duck:[{since:13,p:[1.07,1.16,1.27]}]};
+ * v16（2026-12-11 宗主：调平衡，不算六角）：全部重调，同品阶、同稀有度对打各约五成（樱冠六角约七成、密探灵鸭约 55%、
+ * 阿尔宙斯对珍稀约 65%，保持原来的定位）；见 docs/PET_BATTLE.md。旧战报仍用 power。 */
+export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,number]}[]>>={qing:[{since:16,p:[1.053,1.226,1.271]}],
+ fire:[{since:16,p:[0.974,1.083,1.165]}],
+ water:[{since:16,p:[1.116,1.205,1.18]}],
+ dragon:[{since:16,p:[1.254,1.259,1.084]}],
+ phoenix:[{since:16,p:[0.869,1.13,1.048]}],
+ qilin:[{since:16,p:[1.022,1.092,1.229]}],
+ tiger:[{since:16,p:[0.924,1,1.127]}],
+ turtle:[{since:16,p:[1.022,0.894,1.017]}],
+ kun:[{since:16,p:[0.82,0.882,0.974]}],
+ axolotl:[{since:8,p:[0.867,0.901,0.794]},{since:9,p:[0.867,0.83,0.726]},{since:12,p:[0.867,0.765,0.68]},{since:16,p:[0.978,0.839,0.74]}],
+ duck:[{since:13,p:[1.07,1.16,1.27]},{since:16,p:[1.218,1.321,1.461]}],
+ moon:[{since:16,p:[0.959,1.005,1.132]}],
+ fairy:[{since:16,p:[0.659,0.493,0.545]}],
+ psyduck:[{since:16,p:[0.84,0.905,0.735]}],
+ arceus:[{since:16,p:[0.955,1.021,1.124]}],
+ pikachu:[{since:16,p:[1.254,1.259,1.084]}]};
 /** 赢了回血 (2026-12-11, 宗主; changed to winnerHp below the same day): the side that won gets 气血 back once the fight is over. Defending (守家, side 1) and
  * winning, it is back where it was before the fight; setting out (出征, side 0) and winning, half of what it lost this
  * fight comes back. The replay still shows the fight as it was; the losing side keeps what it has left. In 约战
@@ -357,7 +378,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   let el=elementFactor(me.f.kind,foe.f.kind,v);if(opts.noWeak&&el<1)el=1;
   const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?2:1),def=opts.ignoreDef?0:foe.def*(foe.armor?1.4:1);me.charged=false;
   // defence takes a share off rather than a fixed amount, so a small edge in numbers stays a small edge
-  let dmg=atk*mult*(0.7+rand()*0.6)*el*10/(10+def*0.5);
+  let dmg=atk*mult*(0.7+rand()*0.6)*el*10/(10+def*defenseScale(foe.f.level,v)*0.5);
   const crit=rand()<(opts.crit??0.18);if(crit)dmg*=1.5;
   if(foe.guard)dmg*=0.5;
   const damage=Math.max(1,Math.round(dmg));foe.hp=Math.max(0,foe.hp-damage);
