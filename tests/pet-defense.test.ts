@@ -5,7 +5,7 @@ import {emptyState} from '../lib/domain/types';
 import {petCatalog,affinityFor} from '../lib/domain/pet-catalog';
 import {petDefenseFactor,petDefenseOf} from '../lib/domain/pet-defense';
 import {battleRulesVersion,fight,levelFactor,petDefense,petMaxHp,petStats} from '../lib/domain/pet-battle-rules';
-import {petBattle,petBattleInput} from '../lib/domain/pet-battle';
+import {petBattle,petBattleInput,winnerHp} from '../lib/domain/pet-battle';
 import {petView} from '../lib/domain/pets';
 
 const now=Date.parse('2026-12-11T12:00:00Z');
@@ -44,7 +44,7 @@ test('属性面板按原值；开战快照里只有守家的一方翻倍，换�
  assert.equal(log.attacker.defense,petDefense('fire','adult',30),'宗主出征不加成');assert.equal(log.defender.defense,petDefense('fire','adult',30)*2,'副宗主守家翻倍');
  const result=fight(log.attacker,log.defender,log.seed,log.v);
  assert.equal(result.winner,log.winner);assert.equal(result.knockout,log.knockout);
- assert.deepEqual(result.hp,[s.players[0].pets!.items[0].fight!.hp,s.players[1].pets!.items[0].fight!.hp]);
+ const r=result;assert.deepEqual(r.hp.map((h:number,i:number)=>i===r.winner?winnerHp(i as 0|1,[log.attacker.hp,log.defender.hp][i],h):h),[s.players[0].pets!.items[0].fight!.hp,s.players[1].pets!.items[0].fight!.hp]);
  s.settings.ownerAccountId='tester';deputy.role='member';
  assert.equal(petDefenseFactor(s,'owner'),1);assert.equal(petDefenseFactor(s,'deputy'),1);
  assert.deepEqual(fight(log.attacker,log.defender,log.seed,log.v),result);

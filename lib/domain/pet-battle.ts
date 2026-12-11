@@ -63,6 +63,13 @@ export function petHp(pet:PetRecord,h:PetHolding|undefined,games:readonly RatedG
 export function isWounded(pet:PetRecord,hp:{hp:number;max:number}){
  return (pet.wounds??[]).some(w=>w.cured===undefined)&&hp.hp<woundLine(hp.max);
 }
+/** 赢了回血 (2026-12-11, 宗主): the side that won gets 气血 back once the fight is over. Defending (守家, side 1) and
+ * winning, it is back where it was before the fight; setting out (出征, side 0) and winning, half of what it lost this
+ * fight comes back. The replay still shows the fight as it was; the losing side keeps what it has left. */
+export function winnerHp(side:0|1,before:number,after:number){
+ if(after>=before)return after;
+ return side===1?before:after+Math.round((before-after)/2);
+}
 /** Records 气血 `hp` now, `before` being what it had just before. A 重伤 it had already climbed out of by time ends when it
  * did, one this lifts it out of ends now, and one it stays in gets the time when time alone will end it. */
 export function setFight(pet:PetRecord,before:{hp:number;max:number},hp:number,now:number){
@@ -162,7 +169,8 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
  const share=winShare(r.winner===0?attacker.stage:defender.stage,r.winner===0?defender.stage:attacker.stage);
  sides.forEach((x,i)=>{
   // a guard beaten in a rescue is left 重伤 too: its 气血 goes below the line
-  const before=i===0?myHp:theirHp,beaten=rescue&&i===1&&r.winner===0,hp=beaten?Math.min(r.hp[i],woundLine(before.max)-1):r.hp[i];
+  const before=i===0?myHp:theirHp,beaten=rescue&&i===1&&r.winner===0,fought=beaten?Math.min(r.hp[i],woundLine(before.max)-1):r.hp[i];
+  const hp=i===r.winner?winnerHp(i,before.hp,fought):fought;
   setFight(x.pet,before,hp,now);x.pet.fought=now;
   if(r.hp[i]<=0||beaten)x.pet.wounds=[...(x.pet.wounds??[]).slice(-4),{at:now,heals:woundHealAt(Math.max(0,hp),before.max,now)}];
   if(i===r.winner){x.pet.spirits=[...(x.pet.spirits??[]).slice(-4),now];x.pet.affinity+=Math.round(battleSpirit.affinity*share);x.pet.wins=(x.pet.wins??0)+1}

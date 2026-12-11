@@ -87,7 +87,7 @@ export function fightersOf(data:ClubData,battle:BattleView){
 function bully(mine:FightStage,theirs:FightStage){const s=winShare(mine,theirs);return s===1?'':s===0.5?'你高对方一阶，赢了击倒羽币和亲密减半。':'你高对方两阶，赢了击倒羽币和亲密只得三分之一。'}
 export function askChallenge(open:CardContext['open'],battle:BattleView,mine:Pet,v:Fighter,o:Opponent){
  open('派灵宠出征','petBattle',{targetId:o.playerId,petId:mine.id},[],x=>({targetId:x.targetId,petId:x.petId}),
-  `派「${mine.name||label(mine.kind)}」（${petStageNames[mine.stage]} Lv.${mine.level}，气血 ${v.hp}/${v.max}）去挑战 ${o.name} 的${label(o.kind)}${o.standIn?'（带着的那只重伤了，由它替补守家）':''}（${petStageNames[o.stage]} Lv.${o.level}，气血 ${o.hp}/${o.max}）。${elementOf(mine.kind as never)}对${elementOf(o.kind as never)}，${relation(mine.kind,o.kind)}。打完不会回满血，被打空就重伤、缺席下一场活动；赢了得到战意。${bully(mine.stage as FightStage,o.stage)}本周还能出征 ${battle.limits.perWeek-battle.sortiesWeek} 次。`);
+  `派「${mine.name||label(mine.kind)}」（${petStageNames[mine.stage]} Lv.${mine.level}，气血 ${v.hp}/${v.max}）去挑战 ${o.name} 的${label(o.kind)}${o.standIn?'（带着的那只重伤了，由它替补守家）':''}（${petStageNames[o.stage]} Lv.${o.level}，气血 ${o.hp}/${o.max}）。${elementOf(mine.kind as never)}对${elementOf(o.kind as never)}，${relation(mine.kind,o.kind)}。打完不会回满血，被打空就重伤、缺席下一场活动；赢了得到战意，还能补回这场掉的一半气血（守家赢了回到开打前）。${bully(mine.stage as FightStage,o.stage)}本周还能出征 ${battle.limits.perWeek-battle.sortiesWeek} 次。`);
 }
 export function askRescue(open:CardContext['open'],mine:Pet,v:Fighter,petId:string,a:Away){
  if(!a.guard)return;

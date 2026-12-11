@@ -6,7 +6,7 @@ import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {affinityFor,petAffinityOf,petLevelOf,petStage,type PetKind,type PetRecord} from '../lib/domain/pets';
 import {battleMarks,markOf} from '../lib/domain/pet-buffs';
 import {heals,supportEffects,carrySkillLevels,rebirthShare,petDefense,battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince} from '../lib/domain/pet-battle-rules';
-import {isWounded,limitsOf,petBattle,petBattleReset,petBattleLimits,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll,petRevivePlayer} from '../lib/domain/pet-battle';
+import {winnerHp,isWounded,limitsOf,petBattle,petBattleReset,petBattleLimits,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll,petRevivePlayer} from '../lib/domain/pet-battle';
 import {giftPackNotices} from '../lib/domain/gift-packs';
 import {applyDuelMove,startDuel} from '../lib/domain/pet-duel-rules';
 import {realmLedger} from '../lib/domain/realm-rating';
@@ -135,11 +135,29 @@ test('气血 comes back 4% an hour and 1% a game it was carried for, never past 
  assert.equal(petHp(pet,player(s,'B').pets,games,t0+2*hour).hp,Math.floor(10+max*(0.08+0.01)));
 });
 
+test('赢了回血: 守家赢了回到开打前，出征赢了补回这场掉的一半',()=>{
+ assert.equal(winnerHp(1,80,30),80);assert.equal(winnerHp(0,80,30),55);assert.equal(winnerHp(0,80,31),56,'rounded');
+ assert.equal(winnerHp(0,50,60),60,'never takes 气血 away');assert.equal(winnerHp(1,50,50),50);
+ // in a real battle: whoever wins, the stored 气血 follows the rule; the loser keeps what the fight left
+ const seen=new Set<number>();
+ for(let k=0;k<12;k++){
+  const s=fixture(),mine=give(s,'A','dragon','adult'),theirs=give(s,'B',k%2?'water':'tiger','adult');
+  mine.fight={hp:Math.round(petMaxHp('dragon','adult',5)*0.8),at:t0-1};theirs.fight={hp:Math.round(petMaxHp(theirs.kind,'adult',5)*0.7),at:t0-1};
+  const log=petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},t0,()=>k/12),r=fight(log.attacker,log.defender,log.seed);
+  const won=log.winner===0?mine:theirs,lost=log.winner===0?theirs:mine,start=[log.attacker.hp,log.defender.hp][log.winner];
+  if(log.winner===1)assert.equal(won.fight!.hp,start,'守家赢了：回到开打前');
+  else assert.equal(won.fight!.hp,r.hp[0]+Math.round((start-r.hp[0])/2),'出征赢了：补回一半');
+  assert.equal(lost.fight!.hp,r.hp[1-log.winner]);seen.add(log.winner);
+ }
+ assert.equal(seen.size,2,'both sides win some');
+});
+
 test('斗法: both pets keep what is left, the battle is kept by both sides, and the limits hold',()=>{
  const s=fixture(),mine=give(s,'A','dragon','adult'),theirs=give(s,'B','water','adult');give(s,'C','fire','baby');
  const log=petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},t0,()=>0.5);
  assert.equal(mine.fight?.hp,log.winner===0||!log.knockout?mine.fight?.hp:0);
- assert.deepEqual([mine.fight?.hp,theirs.fight?.hp],fight(log.attacker,log.defender,log.seed).hp,'the stored seed fights the same battle again');
+ const r=fight(log.attacker,log.defender,log.seed);assert.equal(r.winner,log.winner,'the stored seed fights the same battle again');
+ assert.deepEqual([mine.fight?.hp,theirs.fight?.hp],r.hp.map((h:number,i:number)=>i===r.winner?winnerHp(i as 0|1,[log.attacker.hp,log.defender.hp][i],h):h),'the winner gets 气血 back, the loser keeps what is left');
  assert.equal(player(s,'A').pets?.battles?.[0].id,log.id);assert.equal(player(s,'B').pets?.battles?.[0].id,log.id);
  const winner=log.winner===0?mine:theirs;assert.equal(winner.wins,1);assert.equal(winner.affinity,5);assert.equal(winner.spirits?.length,1);
  assert.equal(petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:log.id},t0+1),log,'the same request returns the same battle');
