@@ -1,5 +1,5 @@
 import type {PetKind} from './pet-catalog';
-import {rebirthShare,supportMove,artPower,battleRulesVersion,turnsClear,damaging,heals,hitsOf,isArt,movesOf,side,skillDamageFactor,skillHealFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
+import {clearHeal,rebirthShare,supportMove,artPower,battleRulesVersion,turnsClear,damaging,heals,hitsOf,isArt,movesOf,side,skillDamageFactor,skillHealFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
  * Everything here is pure: the room (lib/pet-duel-room.ts) keeps a DuelState, applies each move with applyDuelMove and
@@ -18,9 +18,9 @@ export const duelTurnMs=20000;
 export type DuelFighter=Fighter&{petId:string;name:string;affinity?:number};
 type PetState=Side&{petId:string;name:string;/** came in and has not moved yet */fresh:boolean;/** its last attack missed */missed:boolean};
 export type DuelSide={playerId:string;pets:PetState[];active:number;moves:number};
-export type DuelHit={damage:number;crit?:boolean;miss?:boolean;strong?:boolean;weak?:boolean};
+export type DuelHit={damage:number;crit?:boolean;miss?:boolean;strong?:boolean;weak?:boolean;/** 打在透明的身上（规则 v12） */immune?:boolean};
 export type DuelStep={n:number;by:0|1;pet:number;kind:'skill'|'switch'|'replace'|'skip'|'burn'|'forfeit';move?:SkillId;name?:string;
- to?:number;hits?:DuelHit[];heal?:number;burn?:number;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;foiled?:boolean;/** 这一方变透明了（规则 v9） */clear?:0|1;
+ to?:number;hits?:DuelHit[];heal?:number;/** 透明中回的气血（规则 v12） */clearHeal?:number;burn?:number;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;foiled?:boolean;/** 这一方变透明了（规则 v9） */clear?:0|1;
  hp:[number[],number[]];active:[number,number]};
 export type DuelEnd={winner:0|1;reason:'knockout'|'limit'|'forfeit'|'left'};
 export type DuelState={v:number;bv:number;rng:number;turn:0|1;/** a side whose pet fell picks the next one before anyone moves */replace?:0|1;
@@ -81,6 +81,8 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
  const p=activeOf(st,i);
  // at the start of its own move, what protected it through the other side's moves wears off
  if(p.guard)p.guard--;if(p.armor)p.armor--;
+ // 透明 (v12) counts its own moves too: each one while still clear afterwards brings back 10%
+ let healed=0;if(p.clear){p.clear--;if(p.clear&&p.hp>0)healed=clearHeal(p)}
  if(move.type==='switch'){
   if(move.to===me.active||!me.pets[move.to]||me.pets[move.to].hp<=0)throw new Error('选一只还没倒下的后备灵宠');
   for(const k of Object.keys(p.cd) as SkillId[])if(p.cd[k])p.cd[k]!--;
@@ -94,7 +96,8 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
    // its own move done: cooldowns tick, 攻击下降 counts its moves, 灼烧 and 中毒 hurt
    for(const k of Object.keys(p.cd) as SkillId[])if(p.cd[k])p.cd[k]!--;
    if(p.weak)p.weak--;
-   if(p.burn&&p.hp>0){
+   if(p.burn&&p.clear)p.burn--;
+   else if(p.burn&&p.hp>0){
     const burn=Math.max(1,Math.round(p.f.max*0.05));p.hp=Math.max(0,p.hp-burn);p.burn--;
     const step:DuelStep={n:st.steps.length,by:i,pet:me.active,kind:'burn',name:p.burnBy==='coil'?'中毒':'灼烧',burn,...snapshot(st)};
     fall(st,i,step);Object.assign(step,snapshot(st));st.steps.push(step);
@@ -102,6 +105,7 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
    }
   }
  }
+ if(healed&&st.steps[from])st.steps[from].clearHeal=healed;
  if(!st.end){st.turn=(1-i) as 0|1;checkLimit(st)}
  return st.steps.slice(from);
 }
@@ -119,6 +123,7 @@ function fall(st:DuelState,i:0|1,step:DuelStep){
  step.down=true;return true;
 }
 function hit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:{ignoreDef?:boolean;noWeak?:boolean;crit?:number}={}):DuelHit{
+ if(foe.clear)return {damage:0,immune:true};
  if(foe.dodge){foe.dodge=false;if(foe.dodgeOdds>=1||draw(st)<foe.dodgeOdds)return {damage:0,miss:true}}
  if(draw(st)<0.07)return {damage:0,miss:true};
  let el=duelElement(me.f.kind,foe.f.kind,st.bv);if(opts.noWeak&&el<1)el=1;

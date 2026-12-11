@@ -43,11 +43,12 @@ export function DuelStage({st,you,names,onPlaying}:{st:DuelState;you:0|1;names:[
   const me:0|1=s.by===you?0:1,foe=(1-me) as 0|1;
   if(s.kind==='skill'){
    setBanner({side:me,text:s.name??'',n:s.n});
-   const hits=s.hits??[],miss=!!hits.length&&hits.every(h=>h.miss);
-   post({type:'arena:step',by:me,move:s.move,hit:!!hits.length,miss,heal:!!s.heal,burn:false,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:foe,...(s.clear===undefined?{}:{clear:s.clear===you?0:1})});
+   const hits=s.hits??[],miss=!!hits.length&&hits.every(h=>h.miss||h.immune);
+   post({type:'arena:step',by:me,move:s.move,hit:!!hits.length,miss,heal:!!s.heal||!!s.clearHeal,burn:false,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:foe,...(s.clear===undefined?{}:{clear:s.clear===you?0:1})});
    setAct({n:s.n,moves:me===0?[s.stunned?'dizzy':hits.length?'lunge':s.heal?'heal':'buff',hits.length?(miss?'dodge':'hurt'):'']:[hits.length?(miss?'dodge':'hurt'):'',s.stunned?'dizzy':hits.length?'lunge':s.heal?'heal':'buff']});
-   const out:Omit<Fx,'id'>[]=hits.map(h=>h.miss?{side:foe,text:'闪避',cls:'miss'}:{side:foe,text:`${h.crit?'会心 ':''}${h.strong?'克制 ':''}-${h.damage}`,cls:h.crit?'crit':'hit'});
+   const out:Omit<Fx,'id'>[]=hits.map(h=>h.miss?{side:foe,text:'闪避',cls:'miss'}:h.immune?{side:foe,text:'透明免伤',cls:'miss'}:{side:foe,text:`${h.crit?'会心 ':''}${h.strong?'克制 ':''}-${h.damage}`,cls:h.crit?'crit':'hit'});
    if(s.heal)out.push({side:me,text:`+${s.heal}`,cls:'heal'});
+   if(s.clearHeal)out.push({side:me,text:`透明回血 +${s.clearHeal}`,cls:'heal'});
    if(s.stunned)out.push({side:me,text:'麻痹',cls:'note'});
    if(s.foiled)out.push({side:me,text:'被骗了',cls:'note'});
    if(s.note&&!s.rise)out.push({side:me,text:s.note,cls:'note'});
@@ -64,6 +65,7 @@ export function DuelStage({st,you,names,onPlaying}:{st:DuelState;you:0|1;names:[
   }else if(s.kind==='switch'||s.kind==='replace'){
    const p=st.sides[s.by].pets[s.to??s.active[s.by]];
    setBanner({side:me,text:`${s.by===you?'换上':names[s.by]+'换上'}${p?.name||label(p?.f.kind??'')}`,n:s.n});
+   if(s.clearHeal)float([{side:me,text:`透明回血 +${s.clearHeal}`,cls:'heal'}]);
   }else if(s.kind==='skip'){
    post({type:'arena:step',by:me,stunned:true});float([{side:me,text:'动弹不得',cls:'note'}]);
   }

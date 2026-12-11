@@ -7,7 +7,7 @@ import {activeCapture,captureRules} from './pet-capture-rules';
 import {captureView,petCaptureFree,petCaptureSchemas,petCaptureSwitch,petRansom,petRelease,petRope,petWard,rescueOf,revengeOn,ropeOffer} from './pet-capture';
 import {madridWeek} from './pet-buffs';
 import {petInfo,petAffinityOf,petLevelOf,type PetBattleLog,type PetBattleSide,type PetHolding,type PetRecord} from './pet-catalog';
-import {battleLimitRange,battleLimits,battleLogLimit,battlePotions,restingUntil,battleRecovery,potionHoldLimit,battleRulesVersion,battleSpirit,winShare,fight,hpNow,msToFull,petMaxHp,sortieShare,stageRank,woundHealAt,woundLine,woundShare,type BattleLimits,type FightStage} from './pet-battle-rules';
+import {winnerHp,battleLimitRange,battleLimits,battleLogLimit,battlePotions,restingUntil,battleRecovery,potionHoldLimit,battleRulesVersion,battleSpirit,winShare,fight,hpNow,msToFull,petMaxHp,sortieShare,stageRank,woundHealAt,woundLine,woundShare,type BattleLimits,type FightStage} from './pet-battle-rules';
 import type {RatedGame,RealmLedger} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
 import {isClubOwner} from './ownership';
@@ -63,13 +63,7 @@ export function petHp(pet:PetRecord,h:PetHolding|undefined,games:readonly RatedG
 export function isWounded(pet:PetRecord,hp:{hp:number;max:number}){
  return (pet.wounds??[]).some(w=>w.cured===undefined)&&hp.hp<woundLine(hp.max);
 }
-/** 赢了回血 (2026-12-11, 宗主): the side that won gets 气血 back once the fight is over. Defending (守家, side 1) and
- * winning, it is back where it was before the fight; setting out (出征, side 0) and winning, half of what it lost this
- * fight comes back. The replay still shows the fight as it was; the losing side keeps what it has left. */
-export function winnerHp(side:0|1,before:number,after:number){
- if(after>=before)return after;
- return side===1?before:after+Math.round((before-after)/2);
-}
+export {winnerHp} from './pet-battle-rules';
 /** Records 气血 `hp` now, `before` being what it had just before. A 重伤 it had already climbed out of by time ends when it
  * did, one this lifts it out of ends now, and one it stays in gets the time when time alone will end it. */
 export function setFight(pet:PetRecord,before:{hp:number;max:number},hp:number,now:number){

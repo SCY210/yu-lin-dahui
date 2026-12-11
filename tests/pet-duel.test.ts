@@ -5,6 +5,7 @@ import {apply} from '../lib/domain/commands';
 import {treasureBalance} from '../lib/domain/treasure-shop';
 import {type PetKind,type PetRecord} from '../lib/domain/pets';
 import {petBattle,petBattleView,petHp} from '../lib/domain/pet-battle';
+import {winnerHp} from '../lib/domain/pet-battle-rules';
 import {duelMatchBlock,duelRoster,petDuelAnswer,petDuelCancel,petDuelInvite,petDuelMatch,settlePetDuel} from '../lib/domain/pet-duel';
 import {applyDuelMove,duelWaitingFor,forfeitDuel,startDuel,timeoutMove} from '../lib/domain/pet-duel-rules';
 import {duelInviteMs,duelStaleMs,inDuel} from '../lib/domain/pet-duel-store';
@@ -56,7 +57,7 @@ test('约战: invite, answer, call off; one duel at a time; both need enough pet
  assert.equal(inDuel(s,'A',t0+4000+duelStaleMs),false,'an accepted duel nobody finished counts for nothing after half an hour');
 });
 
-test('a finished duel: 气血 as it ended, 重伤 for the fallen, coins and 战意 for the winner, a sortie for the challenger, a record for both; once',async()=>{
+test('a finished duel: 气血 as it ended (the winner gets half of what it lost back), 重伤 for the fallen, coins and 战意 for the winner, a sortie for the challenger, a record for both; once',async()=>{
  const s=fixture();give(s,'A','tiger','ascend',{affinity:100});give(s,'A','fire','baby');
  give(s,'B','qing','baby');give(s,'B','water','baby',{affinity:50});
  const d=petDuelInvite(s,acct(s,'A'),{targetId:'B',size:2,requestId:uuid()},t0);
@@ -69,7 +70,8 @@ test('a finished duel: 气血 as it ended, 重伤 for the fallen, coins and 战�
  const fallen=st.sides[1].pets.filter(p=>p.hp<=0).length;assert.ok(fallen>=1);
  assert.equal(log.coins,Math.round(fallen*10/3),'two stages above: a third of 10 for each');assert.equal(treasureBalance(s,'A'),log.coins);
  const tiger=player(s,'A').pets!.items[0],water=player(s,'B').pets!.items.find(p=>p.kind==='water')!;
- assert.equal(petHp(tiger,player(s,'A').pets,[],t0+60000).hp,st.sides[0].pets[0].hp);
+ const t=st.sides[0].pets[0];assert.equal(petHp(tiger,player(s,'A').pets,[],t0+60000).hp,winnerHp(0,t.f.hp,t.hp),'赢了回血: half of what it lost');
+ if(water.fight&&water.fight.hp>0)assert.equal(water.fight.hp,st.sides[1].pets.find(p=>p.petId===water.id)!.hp,'the losing side keeps what it has left');
  assert.equal(tiger.wins,1);assert.equal(tiger.affinity,100+2,'5 亲密, a third against babies');assert.equal(tiger.fought,t0+60000);
  if(water.fight?.hp===0)assert.equal(water.wounds?.length,1);
  assert.equal(player(s,'A').pets!.sorties!.length,1);assert.equal(player(s,'B').pets!.sorties,undefined);

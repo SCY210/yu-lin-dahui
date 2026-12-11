@@ -3,7 +3,7 @@ import {lazy,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
-import {battleRecovery,battleRulesVersion,replayableFrom,battleSpirit,winShare,elementFactor,elementOf,fight,sortieShare,woundHealAt,woundLine,woundShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
+import {winnerHp,winnerHealSince,clearImmune,battleRecovery,battleRulesVersion,replayableFrom,battleSpirit,winShare,elementFactor,elementOf,fight,sortieShare,woundHealAt,woundLine,woundShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
 import {PetMark} from './pet-mark';
 import {ropeLine,ropeOutcome,ropePct} from '../lib/client/rope-result';
 import {holdReplayOpen} from '../lib/client/pet-news';
@@ -289,19 +289,22 @@ function BattleReplay({log,onClose,onRope}:{log:Log;onClose:()=>void;onRope?:()=
   if(at<0||!result)return;
   if(at>=steps.length){post({type:'arena:end',winner:result.winner});return}
   const s=steps[at];
-  post({type:'arena:step',by:s.by,move:s.move,hit:!!s.hits?.length&&!s.burn,miss:!!s.hits?.length&&s.hits.every(h=>h.miss),heal:!!s.heal,burn:!!s.burn,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:1-s.by,clear:s.clear});
+  post({type:'arena:step',by:s.by,move:s.move,hit:!!s.hits?.length&&!s.burn,miss:!!s.hits?.length&&s.hits.every(h=>h.miss||h.immune),heal:!!s.heal||!!s.clearHeal,burn:!!s.burn,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:1-s.by,clear:s.clear});
   const t=setTimeout(()=>setAt(at+1),s.down||s.rise?1700:1250);return()=>clearTimeout(t);
  },[at,result,steps,post]);
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose()};addEventListener('keydown',key);return()=>removeEventListener('keydown',key)},[onClose]);
  const shown=at<0?null:steps[Math.min(at,steps.length-1)];
- const hp=done&&result?result.hp:shown?shown.hp:[log.attacker.hp,log.defender.hp];
+ // at the end, the winner's 气血 as it was kept: 赢了回血 (winnerHp) puts some of what it lost back
+ const healed=done&&result&&log.at>=winnerHealSince?winnerHp(log.winner,[log.attacker.hp,log.defender.hp][log.winner]!,result.hp[log.winner]!):undefined;
+ const hp=done&&result?result.hp.map((x,i)=>i===log.winner&&healed!==undefined?healed:x):shown?shown.hp:[log.attacker.hp,log.defender.hp];
+ const back=healed!==undefined&&result&&healed>result.hp[log.winner]!?(log.winner===1?`${names[1]}守住了家，气血回到开打前的 ${healed}。`:`${names[0]}赢了，补回这场掉的一半气血，现在 ${healed}。`):'';
  const won=log.winner===log.side;
  const src=`/lingchong/arena.html?a=${log.attacker.kind}&as=${log.attacker.stage}&b=${log.defender.kind}&bs=${log.defender.stage}`;
  return <div className="pb-replay" role="dialog" aria-modal="true" aria-label="斗法回放">
   <div className="pb-replay-box">
    <div className="pb-replay-bars">{[log.attacker,log.defender].map((f,i)=><div key={i} className={i===1?'right':''}><b>{names[i]}</b><small>{petStageNames[f.stage]} Lv.{f.level} · {hp[i]}/{f.max}</small><HpBar hp={hp[i]} max={f.max}/></div>)}</div>
    <div className="pb-arena">{!flat&&<iframe ref={frame} src={src} title="斗法回放"/>}{flat&&<p className="pet-note">这台设备不支持 3D 显示，下面照样逐回合显示战况。</p>}</div>
-   <p className="pb-caption" aria-live="polite">{!result?(newer?'这场斗法用的是刚更新的规则，这个页面还是更新前的版本。刷新一下就能看回放。':'这场斗法是很早以前的规则打的，只能看结果。'):done?(won?`赢了！${log.knockout?'把对方打到重伤。':'打满回合，剩余气血比对方多。'}`:`输了。${log.knockout?'被打到重伤，下一场活动它要歇着。':'打满回合，剩余气血比对方少。'}`):shown?caption(shown,names):'准备开打…'}</p>
+   <p className="pb-caption" aria-live="polite">{!result?(newer?'这场斗法用的是刚更新的规则，这个页面还是更新前的版本。刷新一下就能看回放。':'这场斗法是很早以前的规则打的，只能看结果。'):done?(won?`赢了！${log.knockout?'把对方打到重伤。':'打满回合，剩余气血比对方多。'}${back}`:`输了。${log.knockout?'被打到重伤，下一场活动它要歇着。':'打满回合，剩余气血比对方少。'}`):shown?caption(shown,names,log.v):'准备开打…'}</p>
    <div className="pet-actions">{!done&&<button type="button" className="ghost" onClick={()=>setAt(steps.length)}>跳过</button>}
     {newer&&<button type="button" className="primary" onClick={()=>location.reload()}>刷新</button>}
     {done&&onRope&&<button type="button" className="primary" onClick={onRope}>甩缚灵索</button>}
@@ -309,13 +312,14 @@ function BattleReplay({log,onClose,onRope}:{log:Log;onClose:()=>void;onRope?:()=
   </div>
  </div>;
 }
-function caption(s:BattleStep,names:string[]){
+function caption(s:BattleStep,names:string[],v:number){
  const who=names[s.by],foe=names[1-s.by];
- const clear=s.clear===undefined?'':`${names[s.clear]}身体变透明了，接下来两回合受伤减半。`;
+ const clear=s.clear===undefined?'':v>=clearImmune.since?`${names[s.clear]}身体变透明了，接下来两回合不受伤害，每回合回复 ${Math.round(clearImmune.heal*100)}% 气血。`:`${names[s.clear]}身体变透明了，接下来两回合受伤减半。`;
+ const healed=s.clearHeal?`${who}透明中回复 ${s.clearHeal} 点气血，`:'';
  if(s.burn)return `${foe}${s.name==='中毒'?'中了蛇毒':'被灼烧'}，掉了 ${s.burn} 点气血${s.down?'，倒下了':''}。${clear}`;
- if(s.stunned||s.foiled)return `第 ${s.round} 回合：${who}${s.note}。`;
- let text=`第 ${s.round} 回合：${who}使出「${s.name}」`;
- if(s.hits?.length)text+='，'+s.hits.map(h=>h.miss?'被躲开了':`造成 ${h.damage} 点伤害${h.crit?'（会心！）':''}${h.strong?'（克制）':''}`).join('，再');
+ if(s.stunned||s.foiled)return `第 ${s.round} 回合：${healed}${who}${s.note}。`;
+ let text=`第 ${s.round} 回合：${healed}${who}使出「${s.name}」`;
+ if(s.hits?.length)text+='，'+s.hits.map(h=>h.miss?'被躲开了':h.immune?'打在透明的身体上，没有受伤':`造成 ${h.damage} 点伤害${h.crit?'（会心！）':''}${h.strong?'（克制）':''}`).join('，再');
  if(s.heal)text+=`，回复 ${s.heal} 点气血`;
  if(s.note&&!s.rise)text+=`（${s.note}）`;
  if(s.rise)text+=`。${foe}倒下了，又浴火重生！`;else if(s.down)text+=`。${foe}倒下了！`;

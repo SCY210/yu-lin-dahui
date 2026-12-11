@@ -4,10 +4,10 @@ import {petInfo,petMaxLevel,type PetKind,type PetStage} from './pet-catalog';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=11;
+export const battleRulesVersion=12;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
- * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）。 */
+ * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）。 */
 export const replayableFrom=2;
 export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
@@ -102,8 +102,18 @@ export const lean:Record<PetKind,{atk:number;def:number;spd:number;hp:number}>={
 };
 /** Each pet's attack at each stage (baby, adult, ascend), found by scripts/pet-battle-tune.ts. */
 export const power:Record<PetKind,[number,number,number]>={qing:[0.959,1.097,1.041],fire:[0.904,0.986,0.904],water:[0.993,1.029,0.891],dragon:[1.001,1.043,0.941],phoenix:[0.814,0.999,0.914],qilin:[0.94,0.95,0.933],tiger:[0.814,0.863,0.895],turtle:[0.919,0.766,0.771],kun:[0.71,0.721,0.758],axolotl:[1.011,0.94,0.85],duck:[0.97,1.015,1.005],moon:[0.847,0.822,0.81],fairy:[1,1,1],psyduck:[1,1,1],arceus:[0.94,0.95,0.933],pikachu:[1.001,1.043,0.941]};
-/** 攻击系数从某一版规则起改了的种类：樱冠六角 v8 换了新技能，按新技能重调（2026-12-11 宗主）。旧战报仍用 power。 */
-export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,number]}[]>>={axolotl:[{since:8,p:[0.867,0.901,0.794]},{since:9,p:[0.867,0.83,0.726]}]};
+/** 攻击系数从某一版规则起改了的种类：樱冠六角 v8 换了新技能，按新技能重调（2026-12-11 宗主）；v12 透明免伤回血以后攻击调低，
+ * 让同品阶胜率约七成（宗主要求）。旧战报仍用 power。 */
+export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,number]}[]>>={axolotl:[{since:8,p:[0.867,0.901,0.794]},{since:9,p:[0.867,0.83,0.726]},{since:12,p:[0.867,0.765,0.68]}]};
+/** 赢了回血 (2026-12-11, 宗主): the side that won gets 气血 back once the fight is over. Defending (守家, side 1) and
+ * winning, it is back where it was before the fight; setting out (出征, side 0) and winning, half of what it lost this
+ * fight comes back. The replay still shows the fight as it was; the losing side keeps what it has left. In 约战
+ * (lib/domain/pet-duel.ts) both sides set out: the winner's pets still standing get half back. From winnerHealSince on. */
+export const winnerHealSince=Date.parse('2026-12-11T10:15:44Z');
+export function winnerHp(side:0|1,before:number,after:number){
+ if(after>=before)return after;
+ return side===1?before:after+Math.round((before-after)/2);
+}
 /** The attack factor of a kind at a stage under rules `v`. */
 export const powerOf=(kind:PetKind,stage:FightStage,v:number=battleRulesVersion)=>{const o=powerFrom[kind]?.filter(x=>v>=x.since).at(-1);return (o?o.p:power[kind])[stageRank[stage]]};
 /** 稀有度加成 (docs/PET_BATTLE.md): 珍稀 and 宗主赠予 pets hit harder and have more 气血 than the three common ones,
@@ -123,11 +133,18 @@ export const dodgeOdds={lurk:0.6,feint:0.75,since:5};
  * 接下来两回合受伤减半（和玄甲一样的护体），每场一次。不是闪避：照样会被打中。 */
 /** guard 3: what is left of this round wears one off, so the next two rounds (in 约战 the other side's next two moves) are halved. */
 export const clearSkin={kind:'axolotl' as PetKind,below:0.5,guard:3,since:9};
+/** v12 起（2026-12-11 宗主）：透明的两回合完全不受伤（灼烧、中毒也不掉），这两回合每回合回复 10% 气血。
+ * rounds 3: the rest of the round it turned clear in and two more; in 约战 the other side's next two moves. */
+export const clearImmune={since:12,rounds:3,heal:0.1};
 /** Whether `me` turns clear now; marks it so it happens once. */
 export function turnsClear(me:Side,v:number){
  if(v<clearSkin.since||me.cleared||me.f.kind!==clearSkin.kind||me.f.stage==='baby'||me.hp<=0||me.hp>=me.f.max*clearSkin.below)return false;
- me.cleared=true;me.guard=Math.max(me.guard,clearSkin.guard);return true;
+ me.cleared=true;
+ if(v>=clearImmune.since)me.clear=clearImmune.rounds;else me.guard=Math.max(me.guard,clearSkin.guard);
+ return true;
 }
+/** 透明回血 (v12): 10% of its 气血上限; what it actually got back. */
+export function clearHeal(me:Side){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(me.f.max*clearImmune.heal));return me.hp-before}
 /** 稀有度加成 of a kind under the rules of version `v` (the current ones by default). */
 export const edgeOf=(kind:PetKind,v:number=battleRulesVersion)=>{const k=kindEdge[kind]?.filter(x=>v>=x.since).at(-1);return k?k.edge:rarityEdge[rarityOf(kind)]};
 export const hpLean=(kind:PetKind)=>lean[kind]?.hp??1;
@@ -251,8 +268,8 @@ export function movePower(f:Pick<Fighter,'skills'>,id:SkillId,v:number=battleRul
 /** One side as it went into the fight. */
 export type Fighter={kind:PetKind;stage:FightStage;level:number;hp:number;max:number;/** 技能等级（v7 起，悟道丹）：没有的按 Lv.1。 */skills?:Partial<Record<SkillId,number>>;/** 带进这一战的秘术（v7 起）。 */arts?:ArtId[];/** 实际开战防御，保存在战报中用于确定性回放。 */defense?:number;/** 报仇 (lib/domain/pet-capture.ts): its hits do this much more. */boost?:number};
 /** What happened, step by step, for the replay. `hp` is both sides after the step. */
-export type BattleStep={round:number;by:0|1;move:SkillId;name:string;hits?:{damage:number;crit?:boolean;miss?:boolean;strong?:boolean;weak?:boolean}[];
- heal?:number;burn?:number;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;foiled?:boolean;/** 这一方变透明了（v9） */clear?:0|1;hp:[number,number]};
+export type BattleStep={round:number;by:0|1;move:SkillId;name:string;hits?:{damage:number;crit?:boolean;miss?:boolean;strong?:boolean;weak?:boolean;/** 打在透明的身上（v12） */immune?:boolean}[];
+ heal?:number;/** `by` 透明中回的气血（v12） */clearHeal?:number;burn?:number;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;foiled?:boolean;/** 这一方变透明了（v9） */clear?:0|1;hp:[number,number]};
 export type BattleResult={winner:0|1;rounds:number;hp:[number,number];knockout:boolean;steps:BattleStep[]};
 
 /** mulberry32: small, fast and the same everywhere. */
@@ -263,7 +280,7 @@ export function seededRandom(seed:number){
 
 /** One pet in a fight; 约战 (lib/domain/pet-duel-rules.ts) uses the same. */
 export type Side={f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
- dodge:boolean;dodgeOdds:number;foiled:boolean;charged:boolean;stunned:boolean;reborn:boolean;lastHit:boolean;acted:boolean;/** 变透明用过了 */cleared?:boolean};
+ dodge:boolean;dodgeOdds:number;foiled:boolean;charged:boolean;stunned:boolean;reborn:boolean;lastHit:boolean;acted:boolean;/** 变透明用过了 */cleared?:boolean;/** 还透明几回合（v12，clearImmune） */clear?:number};
 export function side(f:Fighter,v:number):Side{
  const base=stageStats[f.stage],l=lean[f.kind],lv=levelFactor(f.level,v);
  const def=v>=6&&typeof f.defense==='number'&&Number.isFinite(f.defense)&&f.defense>0?f.defense:base.def*l.def*lv;
@@ -309,6 +326,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
  const hp=():[number,number]=>[s[0].hp,s[1].hp];
  let round=0;
  const hit=(me:Side,foe:Side,mult:number,opts:{ignoreDef?:boolean;noWeak?:boolean;crit?:number}={})=>{
+  if(foe.clear)return {damage:0,immune:true};
   // odds below 1 (潜伏 from v5) draw a number; a sure dodge does not, so older battles replay as they were
   if(foe.dodge){foe.dodge=false;if(foe.dodgeOdds>=1||rand()<foe.dodgeOdds)return {damage:0,miss:true}}
   if(rand()<0.07)return {damage:0,miss:true};
@@ -329,6 +347,8 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
  const act=(i:0|1,move:Skill)=>{
   const me=s[i],foe=s[1-i as 0|1];me.acted=true;
   const step:BattleStep={round,by:i,move:move.id,name:move.name,hp:hp()};
+  // 透明回血: once a round, from the round after it turned clear
+  if(me.clear&&me.clear<clearImmune.rounds&&me.hp>0){const n=clearHeal(me);if(n)step.clearHeal=n}
   if(me.stunned){me.stunned=false;step.stunned=true;step.note='被麻痹，动弹不得';step.hp=hp();steps.push(step);return}
   if(me.foiled){me.foiled=false;step.foiled=true;step.note='被声东击西骗过，扑了个空';step.hp=hp();steps.push(step);me.lastHit=false;return}
   if(move.cd)me.cd[move.id]=move.cd;
@@ -384,9 +404,10 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   for(const i of order){if(over())break;act(i,moves[i])}
   for(const i of [0,1] as const){
    const me=s[i];
-   if(me.burn&&me.hp>0&&!over()){const burn=Math.max(1,Math.round(me.f.max*0.05));me.hp=Math.max(0,me.hp-burn);me.burn--;const poison=me.burnBy==='coil',step:BattleStep={round,by:(1-i) as 0|1,move:poison?'coil':'spark',name:poison?'中毒':'灼烧',burn,hp:hp()};fall(i,step);step.hp=hp();steps.push(step)}
+   if(me.burn&&me.clear)me.burn--;
+   else if(me.burn&&me.hp>0&&!over()){const burn=Math.max(1,Math.round(me.f.max*0.05));me.hp=Math.max(0,me.hp-burn);me.burn--;const poison=me.burnBy==='coil',step:BattleStep={round,by:(1-i) as 0|1,move:poison?'coil':'spark',name:poison?'中毒':'灼烧',burn,hp:hp()};fall(i,step);step.hp=hp();steps.push(step)}
    for(const k of Object.keys(me.cd) as SkillId[])if(me.cd[k])me.cd[k]!--;
-   if(me.guard)me.guard--;if(me.weak)me.weak--;if(me.armor)me.armor--;if(me.slow)me.slow--;
+   if(me.guard)me.guard--;if(me.weak)me.weak--;if(me.armor)me.armor--;if(me.slow)me.slow--;if(me.clear)me.clear--;
   }
  }
  const knockout=over();

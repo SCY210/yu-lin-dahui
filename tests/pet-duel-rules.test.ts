@@ -70,6 +70,14 @@ test('樱冠六角 from rules v8: 爱心光波 draws back half the damage, 樱�
  assert.ok(mark,'turns clear');assert.equal(mark!.clear,0);assert.ok(grown.sides[0].pets[0].cleared);
  assert.ok(!clear('baby').steps.some(x=>x.clear!==undefined),'not as a baby');
  assert.ok(!clear('adult',8).steps.some(x=>x.clear!==undefined),'not under rules v8');
+ // v12: the other side's next two moves do no harm, and its own two moves in that time each bring back 10%
+ {const d=grown,k=d.steps.indexOf(mark!),max=d.sides[0].pets[0].f.max;
+  for(let n=0;n<4&&!d.end&&d.replace===undefined;n++){if(d.turn===1)play(d,1,'swipe');else play(d,0,'bubbleshot')}
+  const after=d.steps.slice(k+1).filter(x=>x.kind==='skill');
+  const theirs=after.filter(x=>x.by===1).slice(0,2),mine=after.filter(x=>x.by===0).slice(0,2);
+  for(const x of theirs)assert.ok(x.hits!.every(h=>h.immune&&h.damage===0),'immune');
+  for(const x of mine)assert.ok(x.clearHeal!>0&&x.clearHeal!<=Math.round(max*0.1),'透明回血');
+  assert.equal(mine.length,2);assert.ok(!d.sides[0].pets[0].clear,'worn off after its own two moves');}
  const old=duel([f('axolotl')],[f('fire')],9,7);assert.deepEqual(readySkills(old,0).map(s=>s.id),['pat','bubble','regen']);
 });
 

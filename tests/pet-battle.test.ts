@@ -132,6 +132,19 @@ test('广寒灵兔: 清辉 weakens the other side, 月华 heals and guards, 满�
   assert.ok(!fight({kind:'axolotl',stage:'baby',level:5,hp:baby,max:baby},{kind:'tiger',stage:'baby',level:5,hp:tb,max:tb},seed).steps.some(x=>x.clear!==undefined));
   assert.ok(!fight({kind:'axolotl',stage:'adult',level:5,hp:ax,max:ax},{kind:'tiger',stage:'adult',level:5,hp:tg,max:tg},seed,8).steps.some(x=>x.clear!==undefined));
  }
+ // v12: while clear it takes no harm for the rest of that round and two more, and gets 10% back in each of those two
+ let seen=0;
+ for(let seed=1;seed<80;seed++){
+  const ax=petMaxHp('axolotl','adult',5),tg=petMaxHp('tiger','adult',5),r=fight({kind:'axolotl',stage:'adult',level:5,hp:ax,max:ax},{kind:'tiger',stage:'adult',level:5,hp:tg,max:tg},seed);
+  const k=r.steps.findIndex(x=>x.clear!==undefined);if(k<0)continue;seen++;
+  const at=r.steps[k].round,during=r.steps.slice(k+1).filter(x=>x.round<=at+2);
+  for(const x of during){if(x.by===1)assert.ok(!x.hits||x.hits.every(h=>h.immune&&h.damage===0),'no harm while clear');assert.ok(!(x.burn&&x.by===1),'no 灼烧 either')}
+  const heals=r.steps.filter(x=>x.clearHeal);assert.ok(heals.length<=2);
+  for(const x of heals){assert.ok(x.round>at&&x.round<=at+2&&x.by===0);assert.ok(x.clearHeal!<=Math.round(ax*0.1))}
+  assert.ok(r.steps.filter(x=>x.by===1&&x.round>at+2).every(x=>!x.hits?.some(h=>h.immune)),'then it can be hurt again');
+  assert.ok(!fight({kind:'axolotl',stage:'adult',level:5,hp:ax,max:ax},{kind:'tiger',stage:'adult',level:5,hp:tg,max:tg},seed,11).steps.some(x=>x.clearHeal||x.hits?.some(h=>h.immune)),'v11: only halved');
+ }
+ assert.ok(seen>5);
  const steps=[] as ReturnType<typeof fight>['steps'];
  for(let seed=1;seed<=80;seed++)steps.push(...fight(side('moon'),side('qilin'),seed).steps.filter(x=>x.by===0));
  assert.ok(steps.some(x=>x.move==='lull'&&x.note==='对方攻击下降'));

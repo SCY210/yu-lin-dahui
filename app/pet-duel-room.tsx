@@ -103,7 +103,7 @@ function Fight({view,left,send,onClose}:{view:RoomView;left:number|null;send:(m:
   <DuelStage st={st} you={you} names={view.names} onPlaying={setPlaying}/>
   <div className="pd-sides"><Side pets={mine.pets} active={mine.active} mine owner=""/><Side pets={theirs.pets} active={theirs.active} mine={false} owner={view.names[them]}/></div>
   {st.end&&playing?<p className="pd-turn">胜负揭晓中……</p>:st.end?<div className={'pd-result '+(st.end.winner===you?'win':'lose')}><b>{st.end.winner===you?'你赢了！':'你输了。'}</b>
-    <span>{duelEndText[st.end.reason]}{view.settled&&view.coins&&st.end.winner===you?`，得 ${view.coins} 羽币`:''}</span>
+    <span>{duelEndText[st.end.reason]}{view.settled&&view.coins&&st.end.winner===you?`，得 ${view.coins} 羽币`:''}{view.settled&&st.end.winner===you?'。没倒下的灵宠补回这场掉的一半气血':''}</span>
     {!view.settled&&<small>正在记录结果……</small>}<button type="button" className="primary" onClick={onClose}>关闭</button></div>
   :<>
    <p className={'pd-turn'+(myTurn?' mine':'')}>{choosing?'你的灵宠倒下了，选下一只上场':myTurn?'轮到你出招':`等${view.names[them]}出招`}<span className="pd-clock">{left??''} 秒</span>

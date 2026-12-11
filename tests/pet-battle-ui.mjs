@@ -7,7 +7,7 @@ import {create} from 'react-test-renderer';
 
 await build({entryPoints:['app/pet-battle.tsx'],outfile:'.test-output/pet-battle-ui.mjs',bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('.')},external:['react','react/*','react-dom','react-dom/*'],loader:{'.css':'empty','.webp':'empty','.png':'empty'},logLevel:'error'});
 const {PetBattleSection,PetVitals,PetOwnerTools}=await import(pathToFileURL(resolve('.test-output/pet-battle-ui.mjs')).href);
-const {fight,petMaxHp}=await import(pathToFileURL(resolve('.test-output/pet-battle-ui.mjs')).href).then(()=>build({entryPoints:['lib/domain/pet-battle-rules.ts'],outfile:'.test-output/pet-battle-rules.mjs',bundle:true,platform:'node',format:'esm',logLevel:'error'})).then(()=>import(pathToFileURL(resolve('.test-output/pet-battle-rules.mjs')).href));
+const {fight,petMaxHp,winnerHp,battleRulesVersion}=await import(pathToFileURL(resolve('.test-output/pet-battle-ui.mjs')).href).then(()=>build({entryPoints:['lib/domain/pet-battle-rules.ts'],outfile:'.test-output/pet-battle-rules.mjs',bundle:true,platform:'node',format:'esm',logLevel:'error'})).then(()=>import(pathToFileURL(resolve('.test-output/pet-battle-rules.mjs')).href));
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 globalThis.addEventListener=()=>{};globalThis.removeEventListener=()=>{};globalThis.location={origin:'https://club.example'};
 const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n)?n.map(text).join(''):n?.children?.map(text).join('')??'';
@@ -112,6 +112,13 @@ try{
  await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[log({v:999})]})),open,run,busy:false}));
  await act(()=>button('回放').props.onClick());
  assert.ok(page().includes('刚更新的规则')&&!page().includes('很早以前'));assert.ok(button('刷新'));
+ // 赢了回血: at the end of a recent battle the winner's bar shows the 气血 it kept, half of what it lost back
+ {const attacker=side('me','fire','adult','焰团'),defender=side('B','qilin','adult','');let seed=1,r=fight(attacker,defender,seed);
+  while(!(r.winner===0&&r.hp[0]<attacker.hp-1))r=fight(attacker,defender,++seed);
+  const kept=winnerHp(0,attacker.hp,r.hp[0]);
+  await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[log({v:battleRulesVersion,seed,at:Date.parse('2026-12-11T20:00:00Z'),winner:0,knockout:r.knockout})]})),open,run,busy:false}));
+  await act(()=>button('回放').props.onClick());await act(()=>button('跳过').props.onClick());
+  assert.ok(page().includes(`补回这场掉的一半气血，现在 ${kept}`),page());assert.ok(page().includes(`${kept}/${attacker.max}`));}
  // The pet panel: 气血, marks, moves locked by stage, and the two pills.
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle({pets:{p1:{hp:10,max,full:5*3600000,wounded:true,spirit:false,wins:0,losses:1}}}),balance:500,open,busy:false}));
  assert.ok(page().includes(`气血 10/${max}`));assert.ok(page().includes('重伤'));
