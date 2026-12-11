@@ -56,9 +56,9 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
     <p class="hint" id="hint">点头 · 戳肚子 · 长按抚摸 · 左右拖空白处转身</p>
   </section>
   <div class="tray">
-    <button class="item" id="fruitBtn" type="button" aria-label="灵果，按住拖到灵宠嘴边喂它">
+    <button class="item" id="fruitBtn" type="button" aria-label="灵果，点一下喂它">
       <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 9c-2-4-7-5-9-3 3 0 6 2 9 3z" fill="#5f9a5a" stroke="#1c2422" stroke-width="1.5"/><circle cx="20" cy="23" r="12" fill="#f4a0a2" stroke="#1c2422" stroke-width="1.8"/><path d="M20 11c-2 5-2 18 0 24" fill="none" stroke="#d9707a" stroke-width="1.5"/><circle cx="15" cy="18" r="2.5" fill="#fff" opacity=".7"/></svg>
-      <div><span>灵果 <b id="fruitN">3</b></span><small>按住拖到它嘴边</small></div>
+      <div><span>灵果 <b id="fruitN">3</b></span><small>点一下喂它</small></div>
     </button>
     <button class="item" id="shuttleBtn" type="button" aria-label="羽毛球，往上滑抛出">
       <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M13 6 L27 6 L23 26 L17 26Z" fill="#fff" stroke="#1c2422" stroke-width="1.6"/><path d="M15 12h10M16 18h8" stroke="#2c7a6b" stroke-width="1.6"/><path d="M15 27a5 5 0 0 0 10 0z" fill="#efe6d2" stroke="#1c2422" stroke-width="1.6"/></svg>
@@ -429,35 +429,54 @@ function moveFruit(x, y) {
   const s = toScreen(fruit.mesh.position); A.look.set(s.ndc.x, s.ndc.y); A.lookAt = clock();
 }
 const fruitBtn = $('fruitBtn');
+/* 喂灵果 (2026-12-11): a tap feeds it at once; dragging it to the pet still works, and letting go anywhere near its head
+   counts too. Before, only a drop right at the mouth counted, and some models' mouths were hard to hit, so they "would
+   not eat". */
+const canFeed = () => used('fruit') < capOf('fruit') && !fruit && !shot && !modelLoading && !B.egg;
+function feedNow() {
+  if (st.mood === 'night') { A.wakeUntil = clock() + 6; }
+  fruit = { mesh: makePeach(), state: 'eat', t0: clock(), vel: new THREE.Vector3() };
+  fruit.mesh.position.copy(beakWorld()).add(new THREE.Vector3(0, 0.3, 0.4)); scene.add(fruit.mesh);
+  eat();
+}
+function eat() {
+  fruit.state = 'eat'; fruit.t0 = clock(); addAff(5, 'fruit'); ui();
+  play('eat', 1.3); chirp(2, 1.15); burst('♥', 'heart', 3); setTimeout(() => say(pick(LINES.eat)), 1150);
+}
+let press = null;
 fruitBtn.addEventListener('pointerdown', e => {
   if (modelLoading) return;
   if (B.egg) { say(B.empty ? '先领一颗灵蛋吧' : '蛋还不会吃东西'); return; }
-  if (used('fruit') >= capOf('fruit') || fruit || shot) return;
+  if (!canFeed()) return;
   audioInit(); e.preventDefault();
   try { fruitBtn.setPointerCapture(e.pointerId); } catch (err) {}
-  if (st.mood === 'night') { A.wakeUntil = clock() + 6; }
-  fruit = { mesh: makePeach(), id: e.pointerId, state: 'held', t0: 0, vel: new THREE.Vector3() };
-  scene.add(fruit.mesh); moveFruit(e.clientX, e.clientY); say(pick(LINES.noFruit));
+  press = { id: e.pointerId, x: e.clientX, y: e.clientY };
 });
-fruitBtn.addEventListener('pointermove', e => { if (fruit && fruit.state === 'held' && e.pointerId === fruit.id) moveFruit(e.clientX, e.clientY); });
+fruitBtn.addEventListener('pointermove', e => {
+  if (!press || e.pointerId !== press.id) return;
+  if (!fruit && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 12 && canFeed()) {
+    // a drag: the fruit follows the finger
+    if (st.mood === 'night') { A.wakeUntil = clock() + 6; }
+    fruit = { mesh: makePeach(), id: e.pointerId, state: 'held', t0: 0, vel: new THREE.Vector3() };
+    scene.add(fruit.mesh); say(pick(LINES.noFruit));
+  }
+  if (fruit && fruit.state === 'held' && e.pointerId === fruit.id) moveFruit(e.clientX, e.clientY);
+});
 function releaseFruit(e, cancelled) {
-  if (!fruit || fruit.state !== 'held' || e.pointerId !== fruit.id) return;
-  const d = fruit.mesh.position.distanceTo(beakWorld());
-  if (!cancelled && d < 0.75) {
-    fruit.state = 'eat'; fruit.t0 = clock(); addAff(5, 'fruit'); ui();
-    play('eat', 1.3); chirp(2, 1.15); burst('♥', 'heart', 3);
-    setTimeout(() => say(pick(LINES.eat)), 1150);
-  } else { fruit.state = 'drop'; fruit.t0 = clock(); say(pick(LINES.drop)); }
+  if (!press || e.pointerId !== press.id) return;
+  press = null;
+  if (!fruit) { if (!cancelled && canFeed()) feedNow(); return; }
+  if (fruit.state !== 'held' || e.pointerId !== fruit.id) return;
+  // near the mouth in the scene, or on screen anywhere within a fifth of the stage of its head
+  const m = toScreen(beakWorld(new THREE.Vector3())), f = toScreen(fruit.mesh.position);
+  const near = fruit.mesh.position.distanceTo(beakWorld()) < 0.75 || Math.hypot(m.x - f.x, m.y - f.y) < Math.max(70, stageEl.clientWidth * 0.2);
+  if (!cancelled && near) eat();
+  else { fruit.state = 'drop'; fruit.t0 = clock(); say(pick(LINES.drop)); }
 }
 fruitBtn.addEventListener('pointerup', e => releaseFruit(e, false));
 fruitBtn.addEventListener('pointercancel', e => releaseFruit(e, true));
 fruitBtn.addEventListener('keydown', e => {
-  if ((e.key === 'Enter' || e.key === ' ') && used('fruit') < capOf('fruit') && !fruit && !shot && !modelLoading && !B.egg) {
-    e.preventDefault(); audioInit();
-    fruit = { mesh: makePeach(), state: 'eat', t0: clock(), vel: new THREE.Vector3() };
-    fruit.mesh.position.copy(beakWorld()).add(new THREE.Vector3(0, 0.3, 0.4)); scene.add(fruit.mesh);
-    addAff(5, 'fruit'); ui(); play('eat', 1.3); chirp(2, 1.15); burst('♥', 'heart', 3); setTimeout(() => say(pick(LINES.eat)), 1150);
-  }
+  if ((e.key === 'Enter' || e.key === ' ') && canFeed()) { e.preventDefault(); audioInit(); feedNow(); }
 });
 
 /* ---------- shuttlecock ---------- */

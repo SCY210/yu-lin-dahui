@@ -299,7 +299,7 @@ export function FruitCard({data,open,busy}:{data:ClubData;open:CardContext['open
  const room=Math.max(0,f.holdLimit-f.held),most=Math.min(room,Math.floor(balance/f.price)),poor=most<1&&room>0;
  const buy=()=>open(`购买${f.name}`,'petFruitBuy',{quantity:Math.min(5,most),expectedPrice:f.price},[{key:'quantity',label:`买几个（最多 ${most} 个）`,type:'number',min:1,max:most,step:1}],
   v=>({quantity:Number(v.quantity),expectedPrice:v.expectedPrice}),
-  `${f.name} ${count(f.price)} 羽币一个，买来存着。每天先喂 ${f.free} 个免费的，喂完以后在灵宠园里接着拖灵果喂它，用的就是买来的：每个一样加亲密度、回 ${Math.round(battleRecovery.fruit*100)}% 气血。最多存 ${f.holdLimit} 个。囊中现有 ${count(balance)} 羽币。`);
+  `${f.name} ${count(f.price)} 羽币一个，买来存着。每天先喂 ${f.free} 个免费的，喂完以后在灵宠园里接着点灵果喂它，用的就是买来的：每个一样加亲密度、回 ${Math.round(battleRecovery.fruit*100)}% 气血。最多存 ${f.holdLimit} 个。囊中现有 ${count(balance)} 羽币。`);
  return <div className="pet-card"><span className="pet-dot fruit" aria-hidden="true"/><div><b>{f.name}</b><small>每天免费 {f.free} 个，喂完接着喂买来的 · {count(f.price)} 羽币一个 · 存着 {f.held} 个</small></div>
   <button type="button" className="secondary" disabled={busy||room<1||poor} onClick={buy}>{room<1?`最多存 ${f.holdLimit} 个`:poor?'羽币不够':'买灵果'}</button></div>;
 }
