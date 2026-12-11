@@ -41,6 +41,10 @@ try{
  assert.deepEqual(visits,['B'],'the visit is recorded');
  assert.ok(page().includes('阿B 的灵宠园'));assert.ok(page().includes('麒麒'));assert.ok(page().includes('沧澜灵鲤'),'an unnamed pet goes by its kind');
  assert.ok(page().includes('4 胜 2 负'));assert.ok(page().includes('焰尾灵狸灵蛋'));assert.ok(page().includes('孵化 2.5/6 局'));assert.ok(page().includes('座下羁押：阿D 的「鸭鸭」'));
+ // 全家福 first: every pet at home on one platform (the one away in 羁押 is not there); 「单只互动」 is the single stage
+ assert.equal(ui.root.findAllByType('iframe')[0].props.src,'/lingchong/garden.html');
+ assert.ok(button('全家福 · 2'),'two at home, the one held away left out');
+ await act(()=>button('单只互动').props.onClick());
  assert.equal(ui.root.findAllByType('iframe')[0].props.src,'/lingchong/stage.html');
  // Challenge the carried pet straight from here: the dialog closes and the usual confirmation opens.
  await act(()=>button('派「焰团」挑战它').props.onClick());

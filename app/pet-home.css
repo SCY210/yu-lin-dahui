@@ -11,6 +11,14 @@
 /* low enough that the pet, its 气血 and the daily buttons fit on one phone screen */
 .pet-stage iframe{display:block;width:100%;height:clamp(300px,min(88vw,44svh),560px);border:0;background:transparent}
 .pet-flat{margin:6px 0 0;font-size:13px;color:var(--muted-foreground)}
+/* 全家福 / 单只互动 (app/pet-family.tsx) */
+.pet-mode{display:inline-flex;gap:2px;margin:0 0 6px;padding:3px;border-radius:12px;background:color-mix(in srgb,var(--border) 55%,transparent)}
+.pet-mode button{min-height:34px;padding:4px 12px;border:0;border-radius:9px;background:transparent;color:var(--muted-foreground);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.pet-mode button[aria-pressed=true]{background:var(--card);color:#2c7a6b;box-shadow:0 1px 3px rgb(0 0 0/.14)}
+.pet-mode button:focus-visible{outline:2px solid var(--ring,#2c7a6b);outline-offset:1px}
+.pet-family-flat{display:flex;flex-wrap:wrap;gap:8px}
+.pet-family-flat button{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--foreground);font:inherit;font-size:14px}
+.pet-family-flat button[aria-pressed=true]{border-color:#2c7a6b;box-shadow:0 0 0 2px color-mix(in srgb,#2c7a6b 25%,transparent)}
 .pet-panel{display:grid;gap:8px;font-size:15px}
 .pet-panel p{margin:0}
 .pet-panel>button{justify-self:start}

@@ -4,6 +4,7 @@ import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {affinityFor,fedAffinity,petCareRules,petMaxLevel,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
 import {petBondBonus,petCompanionCoins,petTalents,talentStrength} from '../lib/domain/pet-buffs';
+import {FamilyStage,StageModeSwitch,atHome,useStageMode} from './pet-family';
 import {PetMark,eggColor} from './pet-mark';
 import {deskPetEvent,deskPetOf,deskPetPick,deskPetShown,setDeskPetPick,setDeskPetShown} from './desk-pet';
 import {PetBattleSection,PetOwnerTools,PetVitals,battleNews} from './pet-battle';
@@ -170,6 +171,8 @@ export function PetHome({data,open,run,busy=false}:Props){
  const view=(id:string)=>{setViewId(id);setTab('pet')};
  const lv=pet&&pet.stage!=='egg'?levelProgress(pet.affinity,pet.kind)*100:0;
  const battle=pets.battle,away=Object.keys(battle?.capture?.away??{}).length;
+ // 全家福: every pet at home on one platform; tapping one shows it below, 「单只互动」 to feed and play with it
+ const home=atHome(pets.items).map(p=>({...p,wounded:!!battle?.pets[p.id]?.wounded})),[mode,setMode]=useStageMode('home',home.length);
  const tabs:[Tab,string,React.ReactNode][]=[['pet','灵宠',null],
   ...(battle?[['battle','斗法',battle.unseen>0?<em className="pet-tab-news" aria-label={`${battle.unseen} 条新战报`}>{battle.unseen}</em>:away?<em className="pet-tab-news" aria-label="有灵宠被羁押">!</em>:null] as [Tab,string,React.ReactNode]]:[]),
   ...(pets.items.length?[['ring','储物戒',<small key="n">{pets.items.length}</small>] as [Tab,string,React.ReactNode]]:[]),
@@ -181,7 +184,9 @@ export function PetHome({data,open,run,busy=false}:Props){
     <h2>{pet?title(pet):'孵化巢空着'}{pet&&<span className="pet-seal">{petStageNames[pet.stage]}</span>}</h2>
     {pet&&pet.stage!=='egg'&&<div className="pet-level"><b>亲密 Lv.{pet.level}{pet.nextAffinity?` · ${count(pet.affinity)}/${count(pet.nextAffinity)} 点`:'（满级）'}</b><div className="pet-bar"><i style={{width:lv+'%'}}/></div>{pet.levelRestored&&pet.level===20&&<small>旧版满级已保留，新增亲密可继续升级。</small>}</div>}
    </div>
-   <PetStage pet={pet} warmedToday={pets.warmedToday} wounded={!!(pet&&battle?.pets[pet.id]?.wounded)} fruits={pets.fruit?.held??0} queue={queue}/>
+   <StageModeSwitch mode={mode} set={setMode} count={home.length}/>
+   {mode==='all'?<FamilyStage pets={home} focus={pet?.id} onPick={view} title={'全家福：'+home.length+' 只灵宠'}/>
+    :<PetStage pet={pet} warmedToday={pets.warmedToday} wounded={!!(pet&&battle?.pets[pet.id]?.wounded)} fruits={pets.fruit?.held??0} queue={queue}/>}
   </div>
   <div className="pet-body">
    {pets.canClaim&&<div className="pet-card pet-claim"><span className="pet-dot gold" aria-hidden="true"/><div><b>领取灵蛋 <em>免费</em></b><small>每人一颗，从{drawNames}里随机，领到后直接放进孵化巢。</small></div><button type="button" className="primary" disabled={busy} onClick={claim}>领取</button></div>}

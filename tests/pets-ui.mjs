@@ -35,6 +35,13 @@ try{
  await act(async()=>{button('领取').props.onClick()});
  assert.deepEqual(runs.at(-1),['petClaim',{}]);
  // An egg in the nest shows its progress; one waiting in the ring can be put in when the nest is free.
+ // 全家福: with two or more pets at home they are all on one platform first; one away in 羁押 is not there
+ await mount(data({items:[pet(),pet({id:'b2',kind:'qing',name:'青青',stage:'baby',inNest:false}),pet({id:'b3',kind:'water',stage:'adult',inNest:false,away:{byId:'C'}})],nest:'e1'}));
+ assert.equal(renderer.root.findAllByType('iframe')[0].props.src,'/lingchong/garden.html');assert.ok(button('全家福 · 2'));
+ await act(()=>button('单只互动').props.onClick());
+ assert.equal(renderer.root.findAllByType('iframe')[0].props.src,'/lingchong/stage.html','the single stage to feed and play');
+ await act(()=>button('全家福').props.onClick());
+ assert.equal(renderer.root.findAllByType('iframe')[0].props.src,'/lingchong/garden.html');
  await mount(data({items:[pet()],nest:'e1'}));
  assert.ok(page().includes('焰尾灵狸灵蛋'));assert.ok(page().includes('2.5/6 局 · 42%'));assert.ok(page().includes('练习活动不算'));
  // 催灵火: the egg in the nest hatches at once for coins.

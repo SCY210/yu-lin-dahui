@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>全家福</title>
+<style>
+/* 全家福 (docs/PETS.md): every pet of one member on one platform. Embedded by app/pet-family.tsx; the app sends the pets by
+   postMessage and is told which one was tapped. Nothing is saved here and no care is given: playing with one pet is the
+   single stage (stage.html). */
+:root{--ink:#1c2422;--mute:#56635d;--jade:#2c7a6b;--seal:#b3372a;--card:#f6f7f3;--line:#c7d0c6;--sky1:#f4f6f0;--sky2:#dbe3d9;--hill1:#c6d0c4;--hill2:#a8b6aa;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--ink:#e3e9e4;--mute:#9aa8a1;--jade:#6cc2ae;--seal:#e0705c;--card:#192125;--line:#2c373b;--sky1:#18232b;--sky2:#0f161b;--hill1:#1e2a2f;--hill2:#27363b;color-scheme:dark}}
+:root[data-theme=dark]{--ink:#e3e9e4;--mute:#9aa8a1;--jade:#6cc2ae;--seal:#e0705c;--card:#192125;--line:#2c373b;--sky1:#18232b;--sky2:#0f161b;--hill1:#1e2a2f;--hill2:#27363b;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:transparent;overflow:hidden;color:var(--ink);font:14px/1.4 "PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif}
+.stage{position:relative;height:100%;border-radius:18px;overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2));border:1px solid var(--line);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.hills{position:absolute;inset:auto 0 0 0;width:100%;height:62%;pointer-events:none}
+.hills .h1{fill:var(--hill1)}.hills .h2{fill:var(--hill2)}
+.sun{position:absolute;top:22px;right:26px;width:38px;height:38px;border-radius:50%;background:var(--seal);opacity:.7;pointer-events:none}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:pointer}
+.tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.tag{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:1px 7px;border-radius:9px;background:color-mix(in srgb,var(--card) 82%,transparent);border:1px solid var(--line);font-size:12px;white-space:nowrap;color:var(--ink);will-change:transform}
+.tag[hidden]{display:none}
+.tag.on{border-color:var(--jade);background:var(--jade);color:#fff;font-weight:600;z-index:2}
+.tag.hurt::after{content:" · 没精神";color:var(--seal)}
+.tag.on.hurt::after{color:#ffd9d2}
+.hint{position:absolute;left:12px;bottom:10px;right:12px;margin:0;font-size:13px;color:var(--mute);text-align:center;pointer-events:none}
+.loading{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:var(--mute);font-size:15px;pointer-events:none;padding:20px;text-align:center}
+</style>
+</head>
+<body>
+<section class="stage" aria-label="全家福">
+  <div class="sun" aria-hidden="true"></div>
+  <svg class="hills" viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true">
+    <path class="h1" d="M0 120 L40 90 L80 108 L130 60 L175 100 L210 82 L260 112 L300 70 L350 104 L400 86 L400 200 L0 200Z"/>
+    <path class="h2" d="M0 150 L50 126 L95 140 L150 112 L200 138 L250 120 L310 146 L360 124 L400 138 L400 200 L0 200Z"/>
+  </svg>
+  <canvas id="c"></canvas>
+  <div class="tags" id="tags" aria-hidden="true"></div>
+  <p class="loading" id="loading">灵宠们正踏云而来…</p>
+  <p class="hint" id="hint">点一只看它的情况 · 左右拖动转一圈</p>
+</section>
+<script src="three.min.js"></script>
+<script src="kit.js?v=20261211axo2"></script>
+<script src="glb-pets.js?v=20261211axo2"></script>
+<script>
+(function () {
+'use strict';
+/* Kept light for phones like the desk pet and the arena: no outlines are added beyond the models' own, the pixel ratio
+   drops as more pets come on (1.5, 1.25, then 1), 30 frames a second while any pet walks and 15 standing, and nothing
+   at all while the page or the frame is hidden. Pet files load once per kind; the 宝可梦 models once per form. */
+const VER = '?v=20261211axo2';
+const $ = id => document.getElementById(id);
+const canvas = $('c'), tagsEl = $('tags'), loading = $('loading');
+const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e) {} };
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const STAGES = ['egg', 'baby', 'adult', 'ascend'];
+if (!window.THREE || !window.LingPetKit) { loading.textContent = '3D 库没有加载出来，请检查网络后刷新。'; return; }
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' }); }
+catch (e) { loading.textContent = '这台设备不支持 3D 显示。'; toParent({ type: 'gd:nowebgl' }); return; }
+renderer.setClearColor(0x000000, 0);
+const K = LingPetKit(THREE);
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x6f7f86, 0.55));
+const sun = new THREE.DirectionalLight(0xffffff, 0.62); sun.position.set(3, 6, 5); scene.add(sun);
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 80);
+const world = new THREE.Group(); scene.add(world);
+const ground = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.03, 0.16, 64), K.toon(0xd3d9d0)); ground.position.y = -0.08; world.add(ground);
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.52, 40), K.basic(0x2c7a6b, { transparent: true, opacity: 0.85, depthWrite: false }));
+ring.rotation.x = -Math.PI / 2; ring.position.y = 0.006; ring.visible = false; world.add(ring);
+const shadowGeo = new THREE.CircleGeometry(0.4, 24), shadowMat = K.basic(K.INK, { transparent: true, opacity: 0.16, depthWrite: false });
+function applyTheme() {
+  const t = document.documentElement.getAttribute('data-theme');
+  const dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+  ground.material.color.set(dark ? 0x34403f : 0xd3d9d0); shadowMat.opacity = dark ? 0.35 : 0.16;
+  ring.material.color.set(dark ? 0x6cc2ae : 0x2c7a6b);
+}
+applyTheme(); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+
+/* ---------- pet files: one script per kind, loaded when first needed ---------- */
+const kindTasks = new Map();
+function loadKind(kind) {
+  if (!kindTasks.has(kind)) kindTasks.set(kind, new Promise(resolve => {
+    if (window.LingPets && window.LingPets[kind]) { resolve(window.LingPets[kind]); return; }
+    const s = document.createElement('script'); s.src = 'pets/' + kind + '.js' + VER;
+    s.onload = () => resolve((window.LingPets && window.LingPets[kind]) || null); s.onerror = () => resolve(null);
+    document.head.appendChild(s);
+  }));
+  return kindTasks.get(kind);
+}
+
+/* 灵蛋: the egg of the single stage and the desk pet, without the nest; it glows more the closer it is to hatching */
+function buildEgg(def, hatch) {
+  const E = Object.assign({ shell: 0xeef3ea, spot: 0x58b0a1, glow: 0x9fe8d6 }, (def && def.egg) || {}), H = 1.05;
+  const eggR = t => Math.max(0.001, Math.sin(t * Math.PI) * 0.44 * (1.1 - 0.28 * t)), eggY = t => (1 - Math.cos(t * Math.PI)) / 2 * H;
+  const pts = []; for (let i = 0; i <= 20; i++) { const t = i / 20; pts.push(new THREE.Vector2(eggR(t), eggY(t))); }
+  const g = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(); g.add(body); body.add(head);
+  const shell = K.part(K.vgrad(new THREE.LatheGeometry(pts, 28), E.shell, K.mix(E.shell, E.glow, 0.4), 0, H), 0xffffff,
+    { ow: 1.05, mat: { vertexColors: true, emissive: new THREE.Color(E.glow), emissiveIntensity: 0 } });
+  head.add(shell);
+  [[0.3, 0.35, 0], [1.4, 0.55, 1], [2.5, 0.3, 2], [3.3, 0.68, 0], [4.4, 0.45, 1], [5.4, 0.6, 2], [0.9, 0.8, 1], [2.0, 0.84, 0]].forEach(([a, t, k]) => {
+    const r = eggR(t) * 0.995, y = eggY(t), sp = new THREE.Mesh(new THREE.SphereGeometry(0.045 + k * 0.022, 10, 6), K.toon(E.spot));
+    sp.position.set(Math.sin(a) * r, y, Math.cos(a) * r); sp.lookAt(Math.sin(a) * r * 3, y, Math.cos(a) * r * 3); sp.scale.z = 0.3; head.add(sp);
+  });
+  const B = { g, body, centerY: 0.02, head, jaw: new THREE.Group(), eyes: [], blush: [], wings: [], tail: null, crest: null, lift: 0, egg: true, hatch };
+  B.update = now => { shell.material.emissiveIntensity = B.hatch * 0.4 * (0.75 + 0.25 * Math.sin(now * (2 + B.hatch * 5))); };
+  return B;
+}
+function dispose(o) {
+  if (o.userData.dispose) { o.userData.dispose(); return; }
+  o.traverse(n => { if (n.isMesh) { n.geometry.dispose(); [].concat(n.material).forEach(m => { if (m !== K.outlineMat && m !== shadowMat) m.dispose(); }); } });
+}
+
+/* ---------- the pets on the platform ---------- */
+const P = new Map();   /* id -> pet on stage */
+let wanted = [], focus = null, hidden = false, layout = { rx: 2, rz: 1.4, h: 1.2 }, firstDone = false;
+const clock = () => performance.now() / 1000;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const sig = p => p.kind + '|' + p.stage;
+async function place(p) {
+  const def = await loadKind(p.kind);
+  if (!def) return null;
+  if (p.stage !== 'egg' && def.prepare) await def.prepare(K, p.stage);
+  return p.stage === 'egg' ? buildEgg(def, p.hatch) : def.build(K, p.stage);
+}
+function setPets(list) {
+  wanted = list;
+  const keep = new Set(list.map(p => p.id));
+  for (const [id, x] of P) if (!keep.has(id) || x.sig !== sig(list.find(p => p.id === id))) remove(id);
+  planLayout();
+  let waiting = 0;
+  list.forEach((p, i) => {
+    const x = P.get(p.id);
+    if (x) { x.data = p; x.home.copy(homeOf(i)); if (x.B && x.B.egg) x.B.hatch = p.hatch; return; }
+    const slot = { id: p.id, sig: sig(p), data: p, B: null, home: homeOf(i), pending: true };
+    P.set(p.id, slot); waiting++;
+    place(p).then(B => {
+      if (P.get(p.id) !== slot) { if (B) dispose(B.g); return; }
+      slot.pending = false;
+      if (!B) { P.delete(p.id); done(); return; }
+      attach(slot, B); for (const y of P.values()) if (y.tag) label(y); done();
+    }, () => { if (P.get(p.id) === slot) P.delete(p.id); done(); });
+  });
+  function done() { if (--waiting <= 0) { firstDone = true; loading.style.display = 'none'; if (!P.size) { loading.style.display = 'grid'; loading.textContent = '灵宠模型加载失败，请检查网络后刷新。'; } } }
+  if (!waiting) { firstDone = true; loading.style.display = P.size ? 'none' : 'grid'; if (!list.length) loading.textContent = '这里还没有灵宠。'; }
+  tune(); kick();
+}
+function remove(id) {
+  const x = P.get(id); if (!x) return;
+  if (x.root) { world.remove(x.root); dispose(x.B.g); x.tag.remove(); }
+  P.delete(id);
+}
+function attach(x, B) {
+  const root = new THREE.Group(), turn = new THREE.Group(); turn.add(B.g); root.add(turn);
+  B.g.updateMatrixWorld(true);
+  const box = K.bounds(B.g), size = box.getSize(new THREE.Vector3());
+  const k = (B.egg ? layout.h * 0.72 : layout.h) / Math.max(0.8, size.y);
+  root.scale.setScalar(k);
+  const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.004 / k;
+  sh.scale.setScalar(Math.max(size.x, size.z) * 0.75 + 0.2); root.add(sh);
+  root.position.copy(x.home); world.add(root);
+  const tag = document.createElement('span'); tag.className = 'tag'; tagsEl.appendChild(tag);
+  Object.assign(x, { B, root, turn, tag, height: size.y * k, scale: k, top: (box.max.y + 0.08) * k, yaw: rnd(-0.6, 0.6), target: null,
+    restUntil: clock() + rnd(0.5, 4), act: null, t0: 0, dur: 0, blinkAt: rnd(1, 4), blinkT: -9, phase: rnd(0, 6) });
+  label(x);
+}
+function label(x) {
+  x.tag.textContent = x.data.name || (x.B.egg ? '灵蛋' : (window.LingPets[x.data.kind] && window.LingPets[x.data.kind].label) || '灵宠');
+  x.tag.classList.toggle('on', x.data.id === focus); x.tag.hidden = P.size > 8 && x.data.id !== focus; x.tag.classList.toggle('hurt', !!x.data.wounded && !x.B.egg);
+}
+/* homes: a sunflower spread over an ellipse sized to the count and to the frame's shape; the platform follows */
+function planLayout() {
+  const n = Math.max(1, wanted.length), w = canvas.clientWidth || 360, hgt = canvas.clientHeight || 360, aspect = w / hgt;
+  const h = n > 12 ? 0.95 : n > 6 ? 1.05 : n > 2 ? 1.2 : 1.35, area = n * h * h * 1.9 + 0.5;
+  const ratio = Math.max(1.1, Math.min(2.2, aspect * 1.25)), rz = Math.sqrt(area / (Math.PI * ratio)), rx = rz * ratio;
+  layout = { rx, rz, h, n };
+  ground.scale.set(rx + h * 0.55, 1, rz + h * 0.55);
+  frame();
+}
+function homeOf(i) {
+  const n = Math.max(1, wanted.length), { rx, rz } = layout;
+  if (n === 1) return new THREE.Vector3(0, 0, 0);
+  const r = Math.sqrt((i + 0.5) / n) * 0.9, a = i * 2.39996 + 0.6;
+  return new THREE.Vector3(Math.cos(a) * rx * r, 0, Math.sin(a) * rz * r);
+}
+/* the camera looks down on the platform at about 34 degrees from as near as it can while the rim and the tallest
+   pets still fit, a strip left at the bottom for the hint; found by halving, as the fit depends on the frame's shape */
+const fitPts = [];
+function frame() {
+  const w = canvas.clientWidth || 360, hgt = canvas.clientHeight || 360, { rx, rz, h } = layout;
+  camera.aspect = w / hgt;
+  fitPts.length = 0;
+  for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, x = Math.cos(a) * (rx + h * 0.5), z = Math.sin(a) * (rz + h * 0.5); fitPts.push(new THREE.Vector3(x, 0, z), new THREE.Vector3(x * 0.85, h * 1.5, z * 0.85)); }
+  const el = 34 * Math.PI / 180, dir = new THREE.Vector3(0, Math.sin(el), Math.cos(el)), v = new THREE.Vector3();
+  let ty = h * 0.3;
+  const place = d => { camera.position.copy(dir).multiplyScalar(d).add(v.set(0, ty, 0)); camera.lookAt(0, ty, 0); camera.updateMatrixWorld(); camera.updateProjectionMatrix(); };
+  const extent = () => { let x = 0, lo = Infinity, hi = -Infinity; for (const p of fitPts) { v.copy(p).project(camera); x = Math.max(x, Math.abs(v.x)); lo = Math.min(lo, v.y); hi = Math.max(hi, v.y); } return { x, lo, hi }; };
+  const bottom = -1 + 2 * Math.min(0.2, 34 / hgt);
+  for (let pass = 0; pass < 2; pass++) {
+    let near = 1, far = 80;
+    for (let k = 0; k < 24; k++) { const d = (near + far) / 2; place(d); const e = extent(); if (e.x > 0.94 || e.hi > 0.9 || e.lo < bottom) near = d; else far = d; }
+    place(far);
+    /* centre the platform in the space between the hint and the top */
+    const e = extent(), mid = (e.hi + e.lo) / 2 - (0.9 + bottom) / 2;
+    ty += mid * Math.tan(15 * Math.PI / 180) * far * 0.9;
+  }
+}
+function tune() {
+  const n = P.size || wanted.length, dpr = window.devicePixelRatio || 1;
+  renderer.setPixelRatio(Math.min(dpr, n > 10 ? 1 : n > 4 ? 1.25 : 1.5));
+  resize();
+}
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
+  renderer.setSize(w, h, false); planLayout(); wanted.forEach((p, i) => { const x = P.get(p.id); if (x) x.home.copy(homeOf(i)); }); kick();
+}
+new ResizeObserver(resize).observe(canvas);
+
+/* ---------- motion: the desk pet's, per pet; each strolls near its home now and then ---------- */
+const angLerp = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * k; };
+const tmp = new THREE.Vector3(), camPos = new THREE.Vector3();
+function animate(x, now, dt) {
+  const B = x.B, hurt = !!x.data.wounded && !B.egg;
+  let hop = 0, sq = Math.sin(now * 2.6 + x.phase) * 0.02, roll = 0, flap = 0, headX = 0, headZ = 0, eye = 1, tailWag = Math.sin(now * 2.4 + x.phase) * 0.12, wingBase = 0.06, yawFx = 0;
+  if (B.hover) { wingBase = 0.42; flap += Math.sin(now * 3.2 + x.phase) * 0.2; tailWag *= 0.6; }
+  if (now > x.blinkAt) { x.blinkT = now; x.blinkAt = now + 2.5 + Math.random() * 3; }
+  const bt = (now - x.blinkT) / 0.16; if (bt >= 0 && bt < 1) eye = Math.min(eye, Math.abs(bt * 2 - 1));
+  if (hurt) { headX += 0.5; eye = Math.min(eye, 0.4); sq *= 0.5; tailWag = 0; }
+  /* strolling: eggs stay put, a wounded pet rests, reduced motion keeps everyone at home */
+  let moving = false;
+  if (!B.egg && !hurt && !reduce) {
+    if (!x.target && now > x.restUntil) {
+      const a = rnd(0, Math.PI * 2), r = rnd(0.2, 0.75) * layout.h;
+      x.target = x.home.clone().add(tmp.set(Math.cos(a) * r, 0, Math.sin(a) * r * 0.8));
+    }
+    if (x.target) {
+      tmp.copy(x.target).sub(x.root.position); tmp.y = 0; const d = tmp.length();
+      if (d < 0.03) { x.target = null; x.restUntil = now + rnd(3, 9); }
+      else { const step = Math.min(d, dt * 0.45 * layout.h); x.root.position.addScaledVector(tmp.normalize(), step); moving = true; x.face = Math.atan2(tmp.x, tmp.z); }
+    }
+  } else if (x.root.position.distanceTo(x.home) > 0.02) { x.root.position.lerp(x.home, Math.min(1, dt * 2)); }
+  /* keep a little room between neighbours */
+  for (const y of P.values()) {
+    if (y === x || !y.root) continue;
+    tmp.copy(x.root.position).sub(y.root.position); tmp.y = 0; const d = tmp.length(), min = (x.height + y.height) * 0.34;
+    if (d > 0.0001 && d < min) x.root.position.addScaledVector(tmp.normalize(), (min - d) * 0.5);
+  }
+  if (moving) { hop += Math.abs(Math.sin(now * 11 + x.phase)) * 0.07; flap += 0.2 + Math.abs(Math.sin(now * 11)) * 0.2; tailWag += Math.sin(now * 11) * 0.15; }
+  if (B.egg) roll += Math.sin(now * 2 + x.phase) * 0.03;
+  if (x.act) {
+    const p = (now - x.t0) / x.dur;
+    if (p >= 1) x.act = null;
+    else if (x.act === 'hop') { if (p < 0.15) sq -= 0.16 * (p / 0.15); else { const k = (p - 0.15) / 0.85; hop += Math.sin(k * Math.PI) * 0.45 * (B.bouncy || 1); flap += Math.sin(k * Math.PI * 5) * 0.9; } }
+    else if (x.act === 'wobble') roll += Math.sin(p * Math.PI * 4) * 0.18 * (1 - p);
+  }
+  /* standing it turns three-quarters toward the viewer; walking, the way it goes */
+  const eye3 = world.worldToLocal(camPos.copy(camera.position)), toCam = Math.atan2(eye3.x - x.root.position.x, eye3.z - x.root.position.z);
+  const want = B.egg ? 0 : moving ? x.face : toCam + (x.phase % 1 - 0.5) * 0.9;
+  x.yaw = angLerp(x.yaw, want, Math.min(1, dt * (moving ? 7 : 2.5)));
+  x.turn.rotation.y = x.yaw + yawFx;
+  const lift = B.lift ? B.lift + Math.sin(now * 1.6 + x.phase) * 0.07 : 0;
+  x.turn.position.y = lift;
+  const c = B.centerY || 0.62;
+  B.body.scale.set(1 - sq * 0.5, 1 + sq, 1 - sq * 0.5);
+  B.body.rotation.z = roll; B.body.position.set(c * Math.sin(roll), hop + c - c * Math.cos(roll), 0);
+  const down = B.headDown != null ? B.headDown : 0.22;
+  B.body.rotation.x = headX > down ? Math.min(headX - down, 0.6) * 0.35 : 0;
+  B.head.rotation.set(Math.min(headX, down), 0, headZ);
+  B.eyes.forEach(e => { e.scale.y = Math.max(0.08, eye); });
+  if (B.jaw) B.jaw.rotation.x = 0;
+  B.wings.forEach(w => { w.rotation.z = w.userData.s * (wingBase + flap * 0.9); });
+  if (B.tail) { B.tail.rotation.y = tailWag; B.tail.rotation.x = -hop * 0.4; }
+  if (B.crest) B.crest.rotation.x = Math.sin(now * 3) * 0.05 - hop * 0.3;
+  if (B.update) B.update(now, dt, { hop, sleep: false, pet: false, act: x.act, mood: null });
+  return moving || !!x.act;
+}
+
+/* ---------- tapping: the nearest pet under the finger, by its projected outline ---------- */
+const proj = new THREE.Vector3();
+function screenOf(v) { proj.copy(v).project(camera); return { x: (proj.x + 1) / 2 * canvas.clientWidth, y: (1 - proj.y) / 2 * canvas.clientHeight, z: proj.z }; }
+function petAt(cx, cy) {
+  let best = null, bestZ = Infinity;
+  for (const x of P.values()) {
+    if (!x.root) continue;
+    const foot = screenOf(x.root.getWorldPosition(new THREE.Vector3())), head = screenOf(x.root.localToWorld(new THREE.Vector3(0, x.top / x.scale, 0)));
+    const hgt = Math.max(24, foot.y - head.y), wid = hgt * 0.5 + 10;
+    if (Math.abs(cx - foot.x) <= wid && cy <= foot.y + 12 && cy >= head.y - 8 && foot.z < bestZ) { best = x; bestZ = foot.z; }
+  }
+  return best;
+}
+let drag = null;
+canvas.addEventListener('pointerdown', e => { drag = { id: e.pointerId, x: e.clientX, y: e.clientY, last: e.clientX, moved: false, t: performance.now() }; try { canvas.setPointerCapture(e.pointerId); } catch (err) {} });
+canvas.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 10) drag.moved = true;
+  if (drag.moved) { world.rotation.y += (e.clientX - drag.last) * 0.01; kick(); }
+  drag.last = e.clientX;
+});
+canvas.addEventListener('pointerup', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const tapped = !drag.moved && performance.now() - drag.t < 500; drag = null;
+  if (!tapped) return;
+  const r = canvas.getBoundingClientRect(), x = petAt(e.clientX - r.left, e.clientY - r.top);
+  if (!x) return;
+  x.act = x.B.egg ? 'wobble' : 'hop'; x.t0 = clock(); x.dur = x.B.egg ? 0.9 : 0.6;
+  setFocus(x.data.id); toParent({ type: 'gd:pick', petId: x.data.id }); kick();
+});
+canvas.addEventListener('pointercancel', () => { drag = null; });
+function setFocus(id) { focus = id; for (const x of P.values()) if (x.tag) label(x); }
+
+/* ---------- drawing ---------- */
+let raf = 0, last = clock(), drawn = 0;
+function draw() {
+  raf = 0; if (document.hidden || hidden) return;
+  const now = clock(), dt = Math.min(0.05, now - last);
+  let busy = false;
+  if (now - drawn >= (P.size > 10 ? 1 / 24 : 1 / 30) - 0.004) {
+    for (const x of P.values()) if (x.root && animate(x, now, dt)) busy = true;
+    const f = focus && P.get(focus);
+    ring.visible = !!(f && f.root);
+    if (ring.visible) { ring.position.set(f.root.position.x, 0.006, f.root.position.z); ring.scale.setScalar(Math.max(0.9, f.height * 0.75)); }
+    renderer.render(scene, camera);
+    for (const x of P.values()) {
+      if (!x.root) continue;
+      const s = screenOf(x.root.localToWorld(tmp.set(0, x.top / x.scale, 0)));
+      x.tag.style.transform = `translate(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px) translate(-50%,-100%)`;
+    }
+    last = now; drawn = now; idle = busy || drag ? 0 : idle + 1;
+  }
+  /* standing still only breathes and blinks: 15 frames a second is plenty */
+  raf = idle > 30 ? (setTimeout(() => { raf = 0; kick(); }, 1000 / 15), -1) : requestAnimationFrame(draw);
+}
+let idle = 0;
+function kick() { if (!raf && !document.hidden && !hidden) { last = clock(); raf = requestAnimationFrame(draw); } }
+document.addEventListener('visibilitychange', kick);
+
+/* ---------- from the app ---------- */
+addEventListener('message', e => {
+  if (e.origin !== location.origin || e.source !== parent || !e.data || typeof e.data.type !== 'string') return;
+  const d = e.data;
+  if (d.type === 'gd:state' && Array.isArray(d.pets)) {
+    const t = d.theme; if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme'); applyTheme();
+    const list = d.pets.filter(p => p && typeof p.id === 'string' && /^[a-z]+$/.test(p.kind) && STAGES.includes(p.stage)).slice(0, 30)
+      .map(p => ({ id: p.id, kind: p.kind, stage: p.stage, name: typeof p.name === 'string' ? p.name.slice(0, 20) : '', wounded: !!p.wounded, hatch: Math.max(0, Math.min(1, Number(p.hatch) || 0)) }));
+    focus = typeof d.focus === 'string' ? d.focus : null;
+    setPets(list); for (const x of P.values()) if (x.tag) label(x);
+  } else if (d.type === 'gd:focus') { setFocus(typeof d.focus === 'string' ? d.focus : null); kick(); }
+  else if (d.type === 'gd:hidden') { hidden = !!d.hidden; kick(); }
+});
+toParent({ type: 'gd:ready' });
+})();
+</script>
+</body>
+</html>

@@ -8,6 +8,7 @@ import {elementOf} from '../lib/domain/pet-battle-rules';
 import type {CardContext} from './match-card';
 import {HpBar,askChallenge,askRescue,fightersOf,offReason,unfitFor} from './pet-battle';
 import {PetMark,eggColor} from './pet-mark';
+import {FamilyStage,StageModeSwitch,atHome,useStageMode} from './pet-family';
 import './pet-home.css';
 import './pet-battle.css';
 
@@ -47,12 +48,15 @@ export default function PetGardenDialog({playerId,ctx,onClose}:{playerId:string;
  },[playerId]);
  useEffect(()=>{let cancelled=false;queueMicrotask(()=>{if(!cancelled)void load()});return ()=>{cancelled=true;active.current?.abort()}},[load]);
  const pet=garden?.pets.find(x=>x.id===pick)??garden?.pets.find(x=>x.carried)??garden?.pets[0];
+ // 全家福: all of TA's pets at home together; tap one to see it, 「单只互动」 to play with it
+ const home=atHome(garden?.pets??[]).map(x=>({...x,hatch:x.stage==='egg'?x.hatch??0:0})),[mode,setMode]=useStageMode('visit',home.length);
  return <Dialog open onOpenChange={o=>{if(!o)onClose()}}><DialogContent className="app-dialog pg-dialog">
   <DialogHeader className="text-left"><DialogTitle>{garden?garden.name+' 的灵宠园':'灵宠园'}</DialogTitle>
    <DialogDescription>来串门：看看 TA 的每只灵宠和灵蛋，逗它玩（不加亲密度），也可以直接派你的灵宠来挑战。</DialogDescription></DialogHeader>
   {loading&&<p role="status">正在推开园门…</p>}{error&&<p role="alert">{error}</p>}
   {garden&&(garden.pets.length?<>
-   {pet&&<GardenStage pet={pet}/>}
+   <StageModeSwitch mode={mode} set={setMode} count={home.length}/>
+   {mode==='all'?<div className="pg-stage"><FamilyStage pets={home} focus={pet?.id} onPick={setPick} title={garden.name+' 的全家福'}/></div>:pet&&<GardenStage pet={pet}/>}
    <div className="pg-pets" role="group" aria-label="TA 的灵宠">{garden.pets.map(x=><button key={x.id} type="button" aria-pressed={x.id===pet?.id} onClick={()=>setPick(x.id)}>
     {x.stage==='egg'?<span className="pet-dot" style={{background:eggColor[x.kind]}} aria-hidden="true"/>:<PetMark kind={x.kind} stage={x.stage} size="ring"/>}
     <span><b>{title(x)}</b><small>{x.stage==='egg'?(x.inNest?`孵化 ${half(x.hatch)}/${petHatchGames} 局`:'还没开始孵'):`${petStageNames[x.stage]} Lv.${x.level}${x.carried?' · 携带中':''}${x.away?' · 被羁押':''}`}</small></span></button>)}</div>
