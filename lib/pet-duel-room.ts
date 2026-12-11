@@ -1,0 +1,149 @@
+import {DurableObject} from 'cloudflare:workers';
+import {loadClubState} from './club-maintenance';
+import {save} from './store';
+import {duelRoster,settlePetDuel} from './domain/pet-duel';
+import {liveDuel,duelsOf} from './domain/pet-duel-store';
+import {applyDuelMove,duelTurnMs,duelWaitingFor,forfeitDuel,startDuel,timeoutMove,type DuelFighter,type DuelMove,type DuelState} from './domain/pet-duel-rules';
+import {battleRulesVersion} from './domain/pet-battle-rules';
+
+/** 灵宠约战的对战房间 (docs/PET_DUEL.md): one Durable Object per duel. Both players connect by WebSocket with a ticket from
+ * /api/pet-duel; the room waits for both, lets each pick their pets, takes their moves in turn with 20 seconds for each,
+ * plays the plain attack when time runs out, hands the win over when someone stays away 20 seconds, and once it is over
+ * writes the result to the club (settlePetDuel) and tells both. Its state lives in its own storage, so it survives
+ * hibernation between moves. */
+export type DuelRoomMeta={duelId:string;players:[string,string];names:[string,string];size:number;created:number};
+type Room={phase:'waiting'|'picking'|'fighting'|'over';rosters?:[DuelFighter[],DuelFighter[]];picks:[string[]|null,string[]|null];
+ duel?:DuelState;deadline?:number;absent:[number|null,number|null];settled?:boolean;coins?:number;note?:string};
+export type DuelClientMessage={t:'pick';pets:string[]}|{t:'move';move:DuelMove}|{t:'forfeit'};
+/** The room gives up on a duel nobody started this long after it was opened. */
+const openMs=5*60000;
+const sideOf=(ws:WebSocket)=>Number(ws.deserializeAttachment()?.side) as 0|1;
+
+export class PetDuelRoom extends DurableObject<Cloudflare.Env>{
+ constructor(ctx:DurableObjectState,env:Cloudflare.Env){super(ctx,env);ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'))}
+ private async meta(){return this.ctx.storage.get<DuelRoomMeta>('meta')}
+ private async room(){return (await this.ctx.storage.get<Room>('room'))??{phase:'waiting',picks:[null,null],absent:[null,null]} as Room}
+ private present(side:0|1){return this.ctx.getWebSockets().some(ws=>sideOf(ws)===side)}
+
+ async fetch(req:Request){
+  const url=new URL(req.url);
+  if(url.pathname==='/ticket'&&req.method==='POST'){
+   const b=await req.json() as {duelId:string;playerId:string;players:[string,string];names:[string,string];size:number};
+   let meta=await this.meta();
+   if(!meta){meta={duelId:b.duelId,players:b.players,names:b.names,size:b.size,created:Date.now()};await this.ctx.storage.put('meta',meta);await this.ctx.storage.setAlarm(Date.now()+openMs)}
+   if(meta.duelId!==b.duelId||!meta.players.includes(b.playerId))return new Response('not yours',{status:403});
+   const token=crypto.randomUUID();await this.ctx.storage.put('ticket:'+token,b.playerId);
+   return Response.json({token});
+  }
+  if(req.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('expected websocket',{status:426});
+  const meta=await this.meta(),player=meta&&await this.ctx.storage.get<string>('ticket:'+(url.searchParams.get('t')??''));
+  if(!meta||!player)return new Response('no ticket',{status:403});
+  const pair=new WebSocketPair();
+  await this.join(pair[1],meta,player);
+  return new Response(null,{status:101,webSocket:pair[0]});
+ }
+ /** A player's socket joins: they are back, and with both in, the duel can start. */
+ async join(ws:WebSocket,meta:DuelRoomMeta,player:string){
+  const side=meta.players.indexOf(player) as 0|1;
+  this.ctx.acceptWebSocket(ws);ws.serializeAttachment({side});
+  await this.ctx.blockConcurrencyWhile(async()=>{
+   const room=await this.room();room.absent[side]=null;
+   if(room.phase==='waiting'&&this.present(0)&&this.present(1))await this.begin(room);
+   await this.store(room);this.send(room,meta);
+  });
+ }
+
+ async webSocketMessage(ws:WebSocket,data:string|ArrayBuffer){
+  if(typeof data!=='string'||data.length>2000)return;
+  let msg:DuelClientMessage;try{msg=JSON.parse(data)}catch{return}
+  const side=sideOf(ws);
+  await this.ctx.blockConcurrencyWhile(async()=>{
+   const room=await this.room(),meta=(await this.meta())!;
+   try{
+    if(msg.t==='pick'&&room.phase==='picking'){
+     const mine=room.rosters![side],ids=Array.isArray(msg.pets)?msg.pets.filter(x=>typeof x==='string'):[];
+     if(ids.length!==meta.size||new Set(ids).size!==ids.length||!ids.every(x=>mine.some(p=>p.petId===x)))throw new Error(`要选 ${meta.size} 只不同的灵宠`);
+     room.picks[side]=ids;if(room.picks[0]&&room.picks[1])this.fight(room,meta);
+    }else if(msg.t==='move'&&room.phase==='fighting'){applyDuelMove(room.duel!,side,msg.move);this.after(room)}
+    else if(msg.t==='forfeit'&&room.phase==='fighting'){forfeitDuel(room.duel!,side,'forfeit');this.after(room)}
+   }catch(error){ws.send(JSON.stringify({t:'error',message:error instanceof Error?error.message:'操作无效'}));return}
+   if(room.phase==='over'&&!room.settled)await this.settle(room,meta);
+   await this.store(room);this.send(room,meta);
+  });
+ }
+ async webSocketClose(ws:WebSocket){await this.gone(ws)}
+ async webSocketError(ws:WebSocket){await this.gone(ws)}
+ private async gone(ws:WebSocket){
+  const side=sideOf(ws);
+  await this.ctx.blockConcurrencyWhile(async()=>{
+   const room=await this.room(),meta=await this.meta();if(!meta)return;
+   if(!this.ctx.getWebSockets().some(x=>x!==ws&&sideOf(x)===side)&&room.phase!=='over'){room.absent[side]=Date.now();await this.store(room);this.send(room,meta)}
+  });
+ }
+
+ async alarm(){
+  await this.ctx.blockConcurrencyWhile(async()=>{
+   const room=await this.room(),meta=await this.meta(),now=Date.now();if(!meta)return;
+   if(room.phase==='waiting'&&now>=meta.created+openMs){room.phase='over';room.note='约战没有开始，已关闭'}
+   if(room.phase==='picking'&&room.deadline&&now>=room.deadline){
+    for(const i of [0,1] as const)room.picks[i]??=room.rosters![i].slice(0,meta.size).map(p=>p.petId);
+    this.fight(room,meta);
+   }
+   if(room.phase==='fighting'){
+    const st=room.duel!;
+    for(const i of [0,1] as const)if(room.absent[i]!==null&&now>=room.absent[i]!+duelTurnMs&&!st.end)forfeitDuel(st,i,'left');
+    const who=duelWaitingFor(st);
+    if(who!==undefined&&room.deadline&&now>=room.deadline){applyDuelMove(st,who,timeoutMove(st,who))}
+    this.after(room);
+   }
+   if(room.phase==='over'&&room.duel&&!room.settled)await this.settle(room,meta);
+   await this.store(room);this.send(room,meta);
+  });
+ }
+
+ /** Both are in: read who may fight from the club, as it is now. */
+ private async begin(room:Room){
+  const meta=(await this.meta())!,s=await loadClubState(),now=Date.now(),d=duelsOf(s).find(x=>x.id===meta.duelId);
+  if(!d||d.status!=='accepted'||!liveDuel(d,now))return;
+  const roster=(id:string)=>{const p=s.players.find(x=>x.id===id);return p?duelRoster(s,p,now):[]};
+  room.rosters=[roster(meta.players[0]),roster(meta.players[1])];
+  if(room.rosters.some(r=>r.length<meta.size)){room.phase='over';room.note='有一方能出战的灵宠不够了，约战取消';return}
+  room.phase='picking';room.deadline=now+duelTurnMs;
+ }
+ private fight(room:Room,meta:DuelRoomMeta){
+  const team=(i:0|1)=>room.picks[i]!.map(id=>room.rosters![i].find(p=>p.petId===id)!);
+  const seed=crypto.getRandomValues(new Uint32Array(1))[0];
+  room.duel=startDuel([{playerId:meta.players[0],pets:team(0)},{playerId:meta.players[1],pets:team(1)}],seed,battleRulesVersion);
+  room.phase='fighting';room.deadline=Date.now()+duelTurnMs;
+ }
+ /** After a move: over, or the next one has 20 seconds. */
+ private after(room:Room){
+  if(room.duel!.end){room.phase='over';room.deadline=undefined}else room.deadline=Date.now()+duelTurnMs;
+ }
+ /** Write the result to the club; tried again by the alarm if the club is busy. */
+ private async settle(room:Room,meta:DuelRoomMeta){
+  try{
+   const s=await loadClubState(),previous=structuredClone(s),log=settlePetDuel(s,meta.duelId,room.duel!,Date.now());
+   if(log)await save(s,'pet-duel:'+meta.duelId,previous);
+   room.settled=true;room.coins=log?.coins??0;
+  }catch{room.note='结果正在保存，请稍候'}
+ }
+ private async store(room:Room){
+  await this.ctx.storage.put('room',room);
+  const meta=await this.meta(),times:number[]=[];
+  if(room.deadline)times.push(room.deadline);
+  for(const t of room.absent)if(t!==null)times.push(t+duelTurnMs);
+  if(room.phase==='waiting'&&meta)times.push(meta.created+openMs);
+  if(room.phase==='over'&&room.duel&&!room.settled)times.push(Date.now()+5000);
+  if(times.length)await this.ctx.storage.setAlarm(Math.min(...times));else await this.ctx.storage.deleteAlarm();
+ }
+ /** Each player sees the room from their side: their own pets to pick from, never the random numbers to come. */
+ private send(room:Room,meta:DuelRoomMeta){
+  for(const ws of this.ctx.getWebSockets()){
+   const side=sideOf(ws),duel=room.duel&&{...room.duel,rng:0};
+   try{ws.send(JSON.stringify({t:'room',you:side,phase:room.phase,size:meta.size,names:meta.names,present:[this.present(0),this.present(1)],
+    absent:room.absent,deadline:room.deadline??null,roster:room.phase==='picking'?room.rosters?.[side]??[]:[],picked:[!!room.picks[0],!!room.picks[1]],
+    duel,settled:!!room.settled,coins:room.coins??0,note:room.note??null,now:Date.now()}))}catch{/* closed meanwhile */}
+  }
+ }
+}

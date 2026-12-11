@@ -1,0 +1,26 @@
+/* 灵宠约战 (app/pet-duel-room.tsx, app/pet-duel.tsx) */
+.pd-box{gap:12px}
+.pd-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pd-wait{text-align:center;padding:12px 0}
+.pd-clock{margin-left:8px;font-variant-numeric:tabular-nums;color:var(--muted-foreground)}
+.pd-roster{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.pd-roster button{width:100%;display:flex;align-items:center;gap:10px;text-align:left;padding:8px 10px}
+.pd-roster small,.pd-card small,.pd-moves small{display:block;font-weight:400;font-size:12px;opacity:.8}
+.pd-fight{display:grid;gap:8px}
+.pd-card{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;padding:10px;border-radius:14px;background:var(--muted)}
+.pd-card.mine{outline:2px solid color-mix(in srgb,var(--primary) 45%,transparent)}
+.pd-bench{display:flex;gap:6px;justify-content:center;min-height:8px}
+.pd-bench span{opacity:.75}.pd-bench span.on{opacity:1;transform:scale(1.1)}.pd-bench span.down{opacity:.25;filter:grayscale(1)}
+.pd-turn{margin:0;text-align:center;font-weight:600}.pd-turn.mine{color:var(--primary)}
+.pd-turn em{display:block;font-style:normal;font-weight:400;font-size:12px;color:#c0392b}
+.pd-moves{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pd-moves>small{grid-column:1/-1;text-align:center}
+.pd-moves button{text-align:left;padding:8px 10px}
+.pd-switch{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.pd-giveup{justify-self:center;font-size:12px}
+.pd-log{list-style:none;margin:0;padding:8px 10px;display:grid;gap:4px;font-size:13px;border-radius:12px;background:var(--muted);max-height:160px;overflow:auto}
+.pd-log li:first-child{font-weight:600}
+.pd-result{display:grid;gap:6px;justify-items:center;text-align:center;padding:12px;border-radius:14px;background:var(--muted)}
+.pd-result b{font-size:20px}.pd-result.win b{color:var(--primary)}
+.pd-invite{display:grid;gap:8px;padding:10px;border-radius:14px;background:var(--muted)}
+.pd-invite-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}

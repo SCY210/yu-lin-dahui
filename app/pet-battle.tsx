@@ -9,6 +9,8 @@ import {ropeLine,ropeOutcome,ropePct} from '../lib/client/rope-result';
 import {holdReplayOpen} from '../lib/client/pet-news';
 import {ropeOf} from '../lib/domain/pet-capture-rules';
 import Deferred from './deferred';
+import {DuelBlock} from './pet-duel';
+import './pet-duel.css';
 const PetGardenDialog=lazy(()=>import('./pet-garden'));
 const ClubOverview=lazy(()=>import('./pet-overview'));
 import './pet-battle.css';
@@ -198,6 +200,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
    return <li key={o.playerId}><PetMark kind={o.kind} stage={o.stage} size="ring"/><div><b>{o.name}</b><small>{label(o.kind)} · {petStageNames[o.stage]} Lv.{o.level}{o.standIn?' · 替补守家':''}{mine?` · ${relation(mine.kind,o.kind)}`:''}</small><HpBar hp={o.hp} max={o.max} small/></div>
     <div className="pet-actions"><button type="button" className="ghost" onClick={()=>setVisit(o.playerId)}>光顾</button><button type="button" className="secondary" disabled={busy||!!why||!!off} onClick={()=>challenge(o)}>{off||'挑战'}</button></div></li>})}</ul>
    :<p className="pet-note">还没有别的球友携带破壳的灵宠。</p>}
+  <DuelBlock battle={battle} run={run} busy={busy}/>
   {capture&&<CaptureBlock capture={capture} mine={mine} v={v} blocked={unfit} open={open} busy={busy} balance={balance}/>}
   {battle.battles.length>0&&<><h3>斗法记录 <small>最近 {battle.battles.length} 场</small></h3><ul className="pb-logs">{logs.map(b=><li key={b.id}><BattleLine b={b}/><div className="pet-actions">
    {b.ropeOffer&&<button type="button" className="primary" disabled={busy||!!b.ropeOffer.block||balance<cheapest} title={b.ropeOffer.block??undefined} onClick={()=>rope(b)}>{b.ropeOffer.block??'甩缚灵索'}</button>}

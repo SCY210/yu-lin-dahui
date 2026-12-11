@@ -61,7 +61,8 @@ import {clubPartsHeader,clubPartsRequest,mergeClubParts,type HeldClubParts} from
 import {clearClubCache,createClubCacheWriter,readClubCache} from '../lib/client/club-cache';
 import {listenForSessionChanges,notifySessionChange} from '../lib/client/session-sync';
 import {flushSync} from 'react-dom';
-import {Activity,lazy,useEffect,useLayoutEffect,useState,useCallback,useRef} from 'react';
+import {Activity,lazy,useEffect,useLayoutEffect,useState,useCallback,useRef,useSyncExternalStore} from 'react';
+import {duelRoomNow,openDuelRoom,subscribeDuelRoom} from '../lib/client/pet-duel';
 import {Home,CalendarDays,Trophy,User,Plus,Clock,Users,Settings,Download,PawPrint} from 'lucide-react';
 import {Toaster,toast} from 'sonner';
 import {month,type Event} from '../lib/domain/types';
@@ -86,6 +87,8 @@ const AccountManager=lazy(()=>import('./account-manager'));
 // 天机战帖 announcement and the four's call to court (docs/DUELS.md); loaded once a duel game has started.
 const DuelAlert=lazy(()=>import('./duel-alert'));
 const PetNewsPopup=lazy(()=>import('./pet-news-popup'));
+const PetDuelInvite=lazy(()=>import('./pet-duel-invite'));
+const PetDuelRoomDialog=lazy(()=>import('./pet-duel-room'));
 const GuestManager=lazy(()=>import('./guest-manager'));
 const BlockedWordsManager=lazy(()=>import('./blocked-words-manager'));
 const PairingOddsPanel=lazy(()=>import('./pairing-odds-panel'));
@@ -280,6 +283,9 @@ export default function ClubApp(){
  const myGender:string|undefined=data?.players?.find((p:PlayerView)=>p.id===data?.me?.playerId)?.profile?.gender;
  const myPhone:string|undefined=data?.players?.find((p:PlayerView)=>p.id===data?.me?.playerId)?.profile?.phone;
  const petRun=(a:string,payload:Record<string,unknown>)=>action(a,payload,false,true);
+ // 灵宠约战 (docs/PET_DUEL.md): the room of the duel opened anywhere, and an invitation to this member on any page
+ const duelRoom=useSyncExternalStore(subscribeDuelRoom,duelRoomNow,()=>null),duelInvite=data?.treasureShop?.pets?.battle?.duel?.incoming?.[0];
+ const duelDone=useCallback(()=>{void refresh()},[refresh]);
  const open=(title:string,a:string,v:Record<string,unknown>,fields:Field[],convert?:Form['convert'],description?:string)=>setForm(prepareTreasureForm({title,action:a,values:v,fields,convert,description}));
  live.current.open=open;
  const formatSelection=(format=rankingFormat)=>format==='singles'?{format:'singles' as const}:{};
@@ -317,6 +323,8 @@ export default function ClubApp(){
  {data.me?.playerId&&page!=='simulation'&&<Deferred><GenderPrompt key={data.me.id} gender={myGender} blocked={busy||!!popupBounty||!!error||!!form||!!danger||!!preview||binding||changingPassword||changingUsername||visitBonuses.length>0||visitGifts.length>0} onClose={()=>setGenderAsked(true)} onFill={()=>open('填写性别','profileGender',{playerId:data.me.playerId,gender:myGender??'undisclosed'},[{...choice('gender','性别（排场男女搭配要用）',genderOptions.map(([value,label])=>[value,label])),highlight:true}])}/></Deferred>}
  {data.me?.playerId&&page!=='simulation'&&<Deferred><PhonePrompt key={data.me.id} phone={myPhone} blocked={busy||!!popupBounty||!!error||!!form||!!danger||!!preview||binding||changingPassword||changingUsername||visitBonuses.length>0||visitGifts.length>0||(needsGender(myGender)&&!genderAsked)} onClose={()=>setPhoneAsked(true)} onFill={()=>open('填写电话号码','profilePhone',{playerId:data.me.playerId,phone:myPhone??''},[{key:'phone',label:'电话号码（分摊转账用，仅宗主、副宗主和与你互相转账的道友可见）',type:'tel',highlight:true}],(v:{playerId:string;phone:string})=>({playerId:v.playerId,phone:String(v.phone??'').trim()}))}/></Deferred>}
  {data.me&&page!=='simulation'&&<Deferred><NotificationPrompt key={data.me.id} accountId={data.me.id} blocked={busy||!!popupBounty||!!error||!!form||!!danger||!!preview||binding||changingPassword||changingUsername||visitBonuses.length>0||visitGifts.length>0||(needsGender(myGender)&&!genderAsked)||(needsPhone(myPhone)&&!phoneAsked)}/></Deferred>}
+ {data.me?.playerId&&duelRoom&&<Deferred><PetDuelRoomDialog key={duelRoom} duelId={duelRoom} onClose={()=>openDuelRoom(null)} onDone={duelDone}/></Deferred>}
+ {data.me?.playerId&&!duelRoom&&duelInvite&&<Deferred><PetDuelInvite key={duelInvite.id} invite={duelInvite} busy={busy} run={petRun}/></Deferred>}
  {data.me?.playerId&&page!=='simulation'&&(data.treasureShop?.pets?.battle?.unseen??0)>0&&<Deferred><PetNewsPopup key={data.me.id} battle={data.treasureShop.pets.battle} busy={busy} blocked={busy||!!popupBounty||visitBonuses.length>0||visitGifts.length>0||!!error||!!form||!!danger||!!preview||binding||changingPassword||changingUsername||(needsGender(myGender)&&!genderAsked)||(needsPhone(myPhone)&&!phoneAsked)||startedDuels(data,Date.now()).length>0} seen={()=>petRun('petBattleSeen',{})} onOpen={page==='pets'?undefined:()=>setPage('pets')}/></Deferred>}
  {error&&<p className="connection-note" role="status">暂时无法同步，正在显示上次数据。网络恢复后会自动更新。<button type="button" className="connection-refresh" onClick={()=>void refresh({manual:true})}>立即刷新</button></p>}
  {(data.setup||data.join)?<section className="card onboarding"><p className="eyebrow">相聚羽林 · 共赴球场</p><h1>{data.setup?'建立你的羽林大会':'加入羽毛球群'}</h1><p>{data.setup?'私有预览只对网站所有者开放。初始化后，这个已验证账号成为首位副宗主。':'输入群邀请码加入，邀请码不会授予副宗主权限。'}</p><p className="muted">原账号身份已验证</p><button className="primary" onClick={()=>open(data.setup?'初始化宗门':'加入群组',data.setup?'initialize':'join',{name:data.user.name==='Seedy'?'本地测试副宗主':'',invite:''},[text('name','我的昵称'),text('invite',data.setup?'设置至少8位群邀请码':'群邀请码')])}>{data.setup?'初始化群组':'输入邀请码加入'}</button><button onClick={signOut} className="ghost">退出登录</button></section>:<>

@@ -1,0 +1,123 @@
+'use client';
+import {useEffect,useMemo,useRef,useState} from 'react';
+import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
+import {elementOf,skillsAt,type FightStage} from '../lib/domain/pet-battle-rules';
+import {duelElement,type DuelFighter,type DuelMove,type DuelState} from '../lib/domain/pet-duel-rules';
+import {duelEndText,duelStepText} from '../lib/client/pet-duel';
+import {holdReplayOpen} from '../lib/client/pet-news';
+import {PetMark} from './pet-mark';
+import {HpBar} from './pet-battle';
+import './pet-duel.css';
+
+/** 灵宠约战的对战房间 (docs/PET_DUEL.md, lib/pet-duel-room.ts): get a ticket, join the room by WebSocket, then pick the pets,
+ * take turns and see how it ends. The room decides everything; this only shows what it sends and passes on the choices. */
+type RoomView={t:'room';you:0|1;phase:'waiting'|'picking'|'fighting'|'over';size:number;names:[string,string];present:[boolean,boolean];
+ absent:[number|null,number|null];deadline:number|null;roster:DuelFighter[];picked:[boolean,boolean];duel?:DuelState;settled:boolean;coins:number;note:string|null;now:number};
+type Pet=DuelState['sides'][number]['pets'][number];
+const label=(kind:string)=>petInfo(kind)?.label??'灵宠';
+
+export default function PetDuelRoomDialog({duelId,onClose,onDone}:{duelId:string;onClose:()=>void;onDone:()=>void}){
+ const [view,setView]=useState<RoomView|null>(null),[error,setError]=useState(''),[lost,setLost]=useState(false),[order,setOrder]=useState<string[]>([]);
+ const [skew,setSkew]=useState(0),[now,setNow]=useState(()=>Date.now());
+ const socket=useRef<WebSocket|null>(null),over=useRef(false),done=useRef(false);
+ useEffect(()=>holdReplayOpen(),[]);
+ useEffect(()=>{const id=setInterval(()=>setNow(Date.now()),250);return ()=>clearInterval(id)},[]);
+ useEffect(()=>{
+  let stop=false,tries=0,ping:ReturnType<typeof setInterval>|undefined,url='';
+  const connect=async()=>{
+   try{
+    if(!url){
+     const r=await fetch('/api/pet-duel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({duelId}),credentials:'same-origin'});
+     const body=await r.json().catch(()=>({})) as {url?:string;error?:string};
+     if(!r.ok||!body.url)throw new Error(body.error||'进不了对战房间');
+     url=body.url;
+    }
+    if(stop)return;
+    const ws=new WebSocket(location.origin.replace(/^http/,'ws')+url);socket.current=ws;
+    ws.onopen=()=>{tries=0;setLost(false);ping=setInterval(()=>{try{ws.send('ping')}catch{/* closing */}},10000)};
+    ws.onmessage=e=>{if(e.data==='pong')return;try{const m=JSON.parse(e.data);
+     if(m.t==='room'){setView(m);setSkew(m.now-Date.now());if(m.phase==='over')over.current=true;if(m.settled&&!done.current){done.current=true;onDone()}}
+     else if(m.t==='error')setError(m.message)}catch{/* ignore */}};
+    ws.onclose=()=>{clearInterval(ping);if(stop||over.current)return;setLost(true);if(tries++<8)setTimeout(()=>void connect(),1000*Math.min(tries,3))};
+   }catch(e){if(!stop)setError(e instanceof Error?e.message:'进不了对战房间')}
+  };
+  void connect();
+  return ()=>{stop=true;clearInterval(ping);socket.current?.close()};
+ },[duelId,onDone]);
+ const send=(m:unknown)=>{setError('');try{socket.current?.send(JSON.stringify(m))}catch{setError('连接断了，正在重连')}};
+ const left=view?.deadline?Math.max(0,Math.ceil((view.deadline-(now+skew))/1000)):null;
+ const close=()=>{if(view&&view.phase!=='over'&&view.phase!=='waiting'&&!confirm('现在离开，20 秒内不回来就算认输。确定离开？'))return;onClose()};
+ return <div className="pb-replay pd-room" role="dialog" aria-modal="true" aria-label="灵宠约战">
+  <div className="pb-replay-box pd-box">
+   <div className="pd-top"><b>灵宠约战{view?` · ${view.names[0]} 对 ${view.names[1]} · ${view.size} 只`:''}</b><button type="button" className="ghost" onClick={close}>离开</button></div>
+   {lost&&<p className="pet-note pb-why">连接断了，正在重连……</p>}
+   {error&&<p className="pet-note pb-why" role="alert">{error}</p>}
+   {!view?<p className="pet-note">正在进入房间……</p>:
+    view.phase==='waiting'?<Waiting view={view}/>:
+    view.phase==='picking'?<Picking view={view} order={order} setOrder={setOrder} left={left} send={send}/>:
+    view.duel?<Fight view={view} left={left} send={send} onClose={onClose}/>:<p className="pet-note">{view.note??'约战已经结束。'}</p>}
+  </div>
+ </div>;
+}
+
+function Waiting({view}:{view:RoomView}){
+ const other=view.names[1-view.you];
+ return <div className="pd-wait"><p>{view.present[1-view.you]?`${other}已经在房间里了，马上开始。`:`等${other}进入房间……`}</p>
+  <p className="pet-note">对方接受后进入房间，两边都到齐了就开始选灵宠。邀请 2 分钟内有效。</p></div>;
+}
+
+function Picking({view,order,setOrder,left,send}:{view:RoomView;order:string[];setOrder:(f:(x:string[])=>string[])=>void;left:number|null;send:(m:unknown)=>void}){
+ const mine=view.picked[view.you];
+ if(mine)return <p className="pd-wait">已经选好了，等{view.names[1-view.you]}选……{left!==null&&` ${left} 秒`}</p>;
+ const toggle=(id:string)=>setOrder(x=>x.includes(id)?x.filter(y=>y!==id):x.length<view.size?[...x,id]:x);
+ return <div className="pd-pick">
+  <p><b>选 {view.size} 只出战</b>，按点的顺序上场，第一只先上。<span className="pd-clock">{left??''} 秒</span></p>
+  <ul className="pd-roster">{view.roster.map(p=>{const at=order.indexOf(p.petId);return <li key={p.petId}><button type="button" className={at>=0?'primary':'ghost'} onClick={()=>toggle(p.petId)} aria-pressed={at>=0}>
+   <PetMark kind={p.kind} stage={p.stage} size="ring"/><span><b>{at>=0?`${at+1}. `:''}{p.name||label(p.kind)}</b><small>{label(p.kind)} · {elementOf(p.kind)} · {petStageNames[p.stage]} Lv.{p.level} · 气血 {p.hp}/{p.max}</small></span></button></li>})}</ul>
+  <button type="button" className="primary" disabled={order.length!==view.size} onClick={()=>send({t:'pick',pets:order})}>就这 {view.size} 只</button>
+  <p className="pet-note">20 秒内没选好，就按亲密从高到低自动上场。</p>
+ </div>;
+}
+
+const marks=(p:Pet)=>[p.guard?'护体':'',p.armor?'防御↑':'',p.weak?'攻击↓':'',p.burn?(p.burnBy==='coil'?'中毒':'灼烧'):'',p.stunned?'麻痹':'',p.dodge?'闪避':'',p.charged?'蓄力':'',p.foiled?'被骗':''].filter(Boolean);
+function Card({p,mine,owner}:{p:Pet;mine:boolean;owner:string}){
+ return <div className={'pd-card'+(mine?' mine':'')}><PetMark kind={p.f.kind} stage={p.f.stage} size="ring"/>
+  <div><b>{mine?'你的':owner+'的'}{p.name||label(p.f.kind)}</b><small>{label(p.f.kind)} · {elementOf(p.f.kind)} · {petStageNames[p.f.stage as FightStage]} Lv.{p.f.level}</small>
+   <HpBar hp={p.hp} max={p.f.max}/><small>气血 {p.hp}/{p.f.max}{marks(p).length?' · '+marks(p).join(' '):''}</small></div></div>;
+}
+function Bench({pets,active}:{pets:Pet[];active:number}){
+ return <div className="pd-bench">{pets.map((p,k)=><span key={k} className={(k===active?'on ':'')+(p.hp<=0?'down':'')} title={`${p.name||label(p.f.kind)} ${p.hp}/${p.f.max}`}><PetMark kind={p.f.kind} stage={p.f.stage} size="name"/></span>)}</div>;
+}
+
+function Fight({view,left,send,onClose}:{view:RoomView;left:number|null;send:(m:unknown)=>void;onClose:()=>void}){
+ const st=view.duel!,you=view.you,them=(1-you) as 0|1,mine=st.sides[you],theirs=st.sides[them];
+ const me=mine.pets[mine.active],foe=theirs.pets[theirs.active];
+ const waiting=st.end?undefined:st.replace??st.turn,myTurn=waiting===you,choosing=st.replace===you;
+ const pets=useMemo(()=>[st.sides[0].pets.map(p=>({name:p.name,kind:p.f.kind})),st.sides[1].pets.map(p=>({name:p.name,kind:p.f.kind}))] as [{name:string;kind:string}[],{name:string;kind:string}[]],[st]);
+ const lines=st.steps.slice(-8).reverse().map(x=>({n:x.n,text:duelStepText(x,you,view.names,pets)}));
+ const edge=duelElement(me.f.kind,foe.f.kind),skills=skillsAt(me.f.kind,me.f.stage as FightStage).filter(s=>s.id!=='rebirth');
+ const move=(m:DuelMove)=>send({t:'move',move:m});
+ const away=view.absent[them]!==null;
+ return <div className="pd-fight">
+  <Bench pets={theirs.pets} active={theirs.active}/>
+  <Card p={foe} mine={false} owner={view.names[them]}/>
+  <Card p={me} mine owner=""/>
+  <Bench pets={mine.pets} active={mine.active}/>
+  {st.end?<div className={'pd-result '+(st.end.winner===you?'win':'lose')}><b>{st.end.winner===you?'你赢了！':'你输了。'}</b>
+    <span>{duelEndText[st.end.reason]}{view.settled&&view.coins&&st.end.winner===you?`，得 ${view.coins} 羽币`:''}</span>
+    {!view.settled&&<small>正在记录结果……</small>}<button type="button" className="primary" onClick={onClose}>关闭</button></div>
+  :<>
+   <p className={'pd-turn'+(myTurn?' mine':'')}>{choosing?'你的灵宠倒下了，选下一只上场':myTurn?'轮到你出招':`等${view.names[them]}出招`}<span className="pd-clock">{left??''} 秒</span>
+    {away&&<em>{view.names[them]}离开了房间，20 秒内不回来就算认输</em>}</p>
+   {myTurn&&!choosing&&<div className="pd-moves">
+    <small>{edge>1?'你克制对方，伤害 ×1.3':edge<1?'你被对方克制，伤害 ×0.77':'五行无克'}</small>
+    {skills.map(s=>{const cd=me.cd[s.id]??0;return <button key={s.id} type="button" className={cd?'ghost':'secondary'} disabled={!!cd} onClick={()=>move({type:'skill',skill:s.id})} title={s.effect}>
+     <b>{s.name}{cd?` · 冷却 ${cd}`:''}</b><small>{s.effect}</small></button>})}
+   </div>}
+   {myTurn&&mine.pets.length>1&&<div className="pd-switch">{mine.pets.map((p,k)=>k!==mine.active&&p.hp>0&&<button key={k} type="button" className="ghost" onClick={()=>move({type:'switch',to:k})}>
+    {choosing?'派':'换上'}{p.name||label(p.f.kind)}（{p.hp}/{p.f.max}）</button>)}</div>}
+   {!choosing&&<button type="button" className="ghost pd-giveup" onClick={()=>{if(confirm('确定认输？'))send({t:'forfeit'})}}>认输</button>}
+  </>}
+  <ol className="pd-log">{lines.map(l=><li key={l.n}>{l.text}</li>)}</ol>
+ </div>;
+}

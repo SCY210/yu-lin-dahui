@@ -1,0 +1,182 @@
+import type {PetKind} from './pet-catalog';
+import {battleRulesVersion,beats,damaging,elementOf,heals,hitsOf,side,skillsAt,type Fighter,type FightStage,type Side,type Skill,type SkillId} from './pet-battle-rules';
+
+/** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
+ * Everything here is pure: the room (lib/pet-duel-room.ts) keeps a DuelState, applies each move with applyDuelMove and
+ * sends both players the result. The numbers are the auto battle's (pet-battle-rules.ts) apart from the element edge,
+ * and the moves that went first there mean something else when the two sides take turns. */
+export const duelRulesVersion=1;
+/** 克制 counts for more here than in the auto battle, so picking and switching pets matter. */
+export const duelElementEdge={strong:1.3,weak:0.77} as const;
+/** Each side's moves at most; a switch, a skipped move and a timed-out one all count. */
+export const duelMoveLimit=40;
+export const duelSizes=[1,2,3] as const;
+export type DuelSize=typeof duelSizes[number];
+/** How long a player has for each choice, and how long one may be out of the room before losing. */
+export const duelTurnMs=20000;
+
+export type DuelFighter=Fighter&{petId:string;name:string;affinity?:number};
+type PetState=Side&{petId:string;name:string;/** came in and has not moved yet */fresh:boolean;/** its last attack missed */missed:boolean};
+export type DuelSide={playerId:string;pets:PetState[];active:number;moves:number};
+export type DuelHit={damage:number;crit?:boolean;miss?:boolean;strong?:boolean;weak?:boolean};
+export type DuelStep={n:number;by:0|1;pet:number;kind:'skill'|'switch'|'replace'|'skip'|'burn'|'forfeit';move?:SkillId;name?:string;
+ to?:number;hits?:DuelHit[];heal?:number;burn?:number;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;foiled?:boolean;
+ hp:[number[],number[]];active:[number,number]};
+export type DuelEnd={winner:0|1;reason:'knockout'|'limit'|'forfeit'|'left'};
+export type DuelState={v:number;bv:number;rng:number;turn:0|1;/** a side whose pet fell picks the next one before anyone moves */replace?:0|1;
+ sides:[DuelSide,DuelSide];steps:DuelStep[];end?:DuelEnd};
+export type DuelMove={type:'skill';skill:SkillId}|{type:'switch';to:number};
+
+/** mulberry32, its state kept in the DuelState so a room can stop and pick up again. */
+function draw(st:DuelState){
+ st.rng=(st.rng+0x6d2b79f5)>>>0;let t=st.rng;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;
+}
+export function duelElement(a:PetKind,b:PetKind){const x=elementOf(a),y=elementOf(b);return beats[x]===y?duelElementEdge.strong:beats[y]===x?duelElementEdge.weak:1}
+const pet=(f:DuelFighter,bv:number):PetState=>({...side(f,bv),petId:f.petId,name:f.name,fresh:true,missed:false});
+const activeOf=(st:DuelState,i:0|1)=>st.sides[i].pets[st.sides[i].active];
+const standing=(s:DuelSide)=>s.pets.filter(p=>p.hp>0).length;
+const snapshot=(st:DuelState):Pick<DuelStep,'hp'|'active'>=>({hp:[st.sides[0].pets.map(p=>p.hp),st.sides[1].pets.map(p=>p.hp)],active:[st.sides[0].active,st.sides[1].active]});
+
+/** Start: side 0 challenged side 1. Each team in the order chosen, its first pet going in first. The faster lead moves
+ * first; equally fast, the challenged side does. */
+export function startDuel(teams:[{playerId:string;pets:DuelFighter[]},{playerId:string;pets:DuelFighter[]}],seed:number,bv:number=battleRulesVersion):DuelState{
+ const sides=teams.map(t=>({playerId:t.playerId,pets:t.pets.map(f=>pet(f,bv)),active:0,moves:0})) as [DuelSide,DuelSide];
+ const turn:0|1=sides[0].pets[0].spd>sides[1].pets[0].spd?0:1;
+ return {v:duelRulesVersion,bv,rng:seed>>>0,turn,sides,steps:[]};
+}
+/** The skills it may use now: those of its stage, not cooling down. 涅槃 works by itself. */
+export function readySkills(st:DuelState,i:0|1):Skill[]{const me=activeOf(st,i);return skillsAt(me.f.kind,me.f.stage).filter(s=>s.id!=='rebirth'&&!(me.cd[s.id]??0))}
+/** What a player who lets the time run out does: the plain attack, or the first pet still standing. */
+export function timeoutMove(st:DuelState,i:0|1):DuelMove{
+ if(st.replace===i)return {type:'switch',to:st.sides[i].pets.findIndex(p=>p.hp>0)};
+ return {type:'skill',skill:readySkills(st,i)[0]?.id??skillsAt(activeOf(st,i).f.kind,activeOf(st,i).f.stage)[0].id};
+}
+/** Whose choice it is now, if the duel is not over. */
+export const duelWaitingFor=(st:DuelState):0|1|undefined=>st.end?undefined:st.replace??st.turn;
+
+function finish(st:DuelState,end:DuelEnd){st.end=end}
+function checkLimit(st:DuelState){
+ if(st.end||st.sides[0].moves<duelMoveLimit||st.sides[1].moves<duelMoveLimit)return;
+ const share=(s:DuelSide)=>s.pets.reduce((n,p)=>n+p.hp,0)/s.pets.reduce((n,p)=>n+p.f.max,0);
+ finish(st,{winner:share(st.sides[0])>share(st.sides[1])?0:1,reason:'limit'});
+}
+/** After `i`'s pet falls: the duel is over, or that side picks its next pet. */
+function fallen(st:DuelState,i:0|1){
+ if(!standing(st.sides[i]))finish(st,{winner:(1-i) as 0|1,reason:'knockout'});
+ else st.replace=i;
+}
+
+/** Apply a player's choice. Throws on a choice that is not theirs to make or not allowed; the room then ignores it. */
+export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
+ if(st.end)throw new Error('约战已经结束');
+ if(duelWaitingFor(st)!==i)throw new Error('还没轮到你');
+ const from=st.steps.length,me=st.sides[i];
+ if(st.replace===i){
+  if(move.type!=='switch'||!me.pets[move.to]||me.pets[move.to].hp<=0)throw new Error('选一只还没倒下的灵宠上场');
+  me.active=move.to;me.pets[move.to].fresh=true;st.replace=undefined;
+  st.steps.push({n:st.steps.length,by:i,pet:move.to,kind:'replace',to:move.to,name:me.pets[move.to].name,...snapshot(st)});
+  return st.steps.slice(from);
+ }
+ me.moves++;
+ const p=activeOf(st,i);
+ // at the start of its own move, what protected it through the other side's moves wears off
+ if(p.guard)p.guard--;if(p.armor)p.armor--;
+ if(move.type==='switch'){
+  if(move.to===me.active||!me.pets[move.to]||me.pets[move.to].hp<=0)throw new Error('选一只还没倒下的后备灵宠');
+  for(const k of Object.keys(p.cd) as SkillId[])if(p.cd[k])p.cd[k]!--;
+  me.active=move.to;me.pets[move.to].fresh=true;
+  st.steps.push({n:st.steps.length,by:i,pet:move.to,kind:'switch',to:move.to,name:me.pets[move.to].name,...snapshot(st)});
+ }else{
+  const skill=skillsAt(p.f.kind,p.f.stage).find(s=>s.id===move.skill);
+  if(!skill||skill.id==='rebirth'||(p.cd[skill.id]??0))throw new Error('这个技能现在用不了');
+  act(st,i,skill);
+  if(!st.end){
+   // its own move done: cooldowns tick, 攻击下降 counts its moves, 灼烧 and 中毒 hurt
+   for(const k of Object.keys(p.cd) as SkillId[])if(p.cd[k])p.cd[k]!--;
+   if(p.weak)p.weak--;
+   if(p.burn&&p.hp>0){
+    const burn=Math.max(1,Math.round(p.f.max*0.05));p.hp=Math.max(0,p.hp-burn);p.burn--;
+    const step:DuelStep={n:st.steps.length,by:i,pet:me.active,kind:'burn',name:p.burnBy==='coil'?'中毒':'灼烧',burn,...snapshot(st)};
+    fall(st,i,step);Object.assign(step,snapshot(st));st.steps.push(step);
+    if(p.hp<=0)fallen(st,i);
+   }
+  }
+ }
+ if(!st.end){st.turn=(1-i) as 0|1;checkLimit(st)}
+ return st.steps.slice(from);
+}
+/** Leaving the room or giving up: the other side wins. */
+export function forfeitDuel(st:DuelState,i:0|1,reason:'forfeit'|'left'){
+ if(st.end)return [];
+ st.steps.push({n:st.steps.length,by:i,pet:st.sides[i].active,kind:'forfeit',...snapshot(st)});
+ finish(st,{winner:(1-i) as 0|1,reason});
+ return st.steps.slice(-1);
+}
+
+function fall(st:DuelState,i:0|1,step:DuelStep){
+ const p=activeOf(st,i);if(p.hp>0)return false;
+ if(p.f.stage==='ascend'&&p.f.kind==='phoenix'&&!p.reborn){p.reborn=true;p.hp=Math.round(p.f.max*0.3);step.rise=true;step.note='涅槃重生';return false}
+ step.down=true;return true;
+}
+function hit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:{ignoreDef?:boolean;noWeak?:boolean;crit?:number}={}):DuelHit{
+ if(foe.dodge){foe.dodge=false;if(foe.dodgeOdds>=1||draw(st)<foe.dodgeOdds)return {damage:0,miss:true}}
+ if(draw(st)<0.07)return {damage:0,miss:true};
+ let el=duelElement(me.f.kind,foe.f.kind);if(opts.noWeak&&el<1)el=1;
+ const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?2:1),def=opts.ignoreDef?0:foe.def*(foe.armor?1.4:1);me.charged=false;
+ let dmg=atk*mult*(0.7+draw(st)*0.6)*el*10/(10+def*0.5);
+ const crit=draw(st)<(opts.crit??0.18);if(crit)dmg*=1.5;
+ if(foe.guard)dmg*=0.5;
+ const damage=Math.max(1,Math.round(dmg));foe.hp=Math.max(0,foe.hp-damage);
+ return {damage,...(crit?{crit}:{}),...(el>1?{strong:true}:{}),...(el<1?{weak:true}:{})};
+}
+const lurkOdds=0.6,feintOdds=0.75;
+function act(st:DuelState,i:0|1,move:Skill){
+ const mine=st.sides[i],me=activeOf(st,i),foe=activeOf(st,(1-i) as 0|1),j=(1-i) as 0|1;
+ const step:DuelStep={n:st.steps.length,by:i,pet:mine.active,kind:'skill',move:move.id,name:move.name,...snapshot(st)};
+ const wasFresh=foe.fresh,foeMissed=foe.missed;me.fresh=false;
+ if(me.stunned){me.stunned=false;step.kind='skip';step.stunned=true;step.note='被麻痹，动弹不得';st.steps.push(step);return}
+ if(me.foiled){me.foiled=false;step.kind='skip';step.foiled=true;step.note='被声东击西骗过，扑了个空';me.missed=true;st.steps.push(step);return}
+ if(move.cd)me.cd[move.id]=move.cd;
+ const hits:DuelHit[]=[],mult=damaging[move.id];
+ if(hitsOf[move.id]){for(let k=0;k<hitsOf[move.id]!;k++)if(!k||foe.hp>0)hits.push(hit(st,me,foe,mult!))}
+ else if(move.id==='rend')hits.push(hit(st,me,foe,mult!,{crit:0.36}));
+ else if(move.id==='ambush')hits.push(hit(st,me,foe,wasFresh||foeMissed?mult!:1));
+ else if(move.id==='surge')hits.push(hit(st,me,foe,mult!,{noWeak:true}));
+ else if(move.id==='thunder')hits.push(hit(st,me,foe,mult!,{ignoreDef:true}));
+ else if(mult!==undefined)hits.push(hit(st,me,foe,mult));
+ const landed=hits.length>0&&hits.every(h=>!h.miss);
+ if(move.id==='spark'&&landed){foe.burn=3;foe.burnBy='spark';step.note='灼烧'}
+ if(move.id==='coil'&&landed){foe.burn=3;foe.burnBy='coil';step.note='中毒'}
+ if(move.id==='howl'&&landed&&draw(st)<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
+ if(move.id==='flash'&&landed&&draw(st)<0.2&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
+ if(move.id==='shell'){me.guard=Math.max(me.guard,2);step.note='玄甲护体'}
+ if(move.id==='mountain'){me.armor=3;step.note='防御上升'}
+ if(move.id==='soar'){me.dodge=true;me.dodgeOdds=1;step.note='扶摇而上'}
+ if(move.id==='cry'||move.id==='lull'){foe.weak=3;step.note='对方攻击下降'}
+ if(move.id==='mend'){me.guard=Math.max(me.guard,1);step.note='月华护体'}
+ if(move.id==='bubble'){for(const s of skillsAt(foe.f.kind,foe.f.stage))if(s.cd>0&&s.id!=='rebirth')foe.cd[s.id]=(foe.cd[s.id]??0)+1;step.note='对方技能冷却 +1'}
+ if(move.id==='kindle'){me.charged=true;step.note='下一击 ×2'}
+ if(move.id==='veil'){me.guard=Math.max(me.guard,1);step.note='水幕护体'}
+ if(move.id==='jade'){me.armor=3;step.note='防御上升'}
+ if(move.id==='bliss'){me.guard=Math.max(me.guard,2);step.note='祥瑞护体'}
+ if(move.id==='lurk'){me.dodge=true;me.dodgeOdds=lurkOdds;step.note='潜伏起来'}
+ if(move.id==='feint'&&landed&&draw(st)<feintOdds){foe.foiled=true;step.note='声东击西'}
+ const share=heals[move.id];
+ if(share!==undefined){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(me.f.max*share));step.heal=me.hp-before}
+ if(move.id==='swallow'){const dealt=hits.reduce((n,h)=>n+h.damage,0),before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(dealt/2));if(me.hp>before)step.heal=me.hp-before}
+ if(hits.length){step.hits=hits;me.missed=!landed}
+ Object.assign(step,snapshot(st));
+ const down=fall(st,j,step);Object.assign(step,snapshot(st));st.steps.push(step);
+ if(down){fallen(st,j);return}
+ if(move.id==='tailwind'&&landed&&foe.hp>0){
+  const again:DuelStep={n:st.steps.length,by:i,pet:mine.active,kind:'skill',move:'basic',name:'顺风追击',hits:[hit(st,me,foe,1)],...snapshot(st)};
+  Object.assign(again,snapshot(st));const fell=fall(st,j,again);Object.assign(again,snapshot(st));st.steps.push(again);
+  if(fell)fallen(st,j);
+ }
+}
+
+/** What each side's pets went through, for the records and rewards: 气血 at the end, who fell, who went in. */
+export function duelOutcome(st:DuelState){
+ return st.sides.map(s=>({playerId:s.playerId,pets:s.pets.map((p,k)=>({petId:p.petId,hp:p.hp,max:p.f.max,stage:p.f.stage as FightStage,down:p.hp<=0,
+  played:k===0||st.steps.some(x=>(x.kind==='switch'||x.kind==='replace')&&x.to===k&&st.sides[x.by]===s)}))}));
+}

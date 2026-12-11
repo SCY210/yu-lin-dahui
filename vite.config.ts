@@ -85,6 +85,11 @@ export default defineConfig(async ({ command }) => {
           ...(localTest ? localTest.bindings : {}),
           ...(command === "serve"
             ? {
+                // 灵宠约战的对战房间 (lib/pet-duel-room.ts); the Cloudflare build has it in wrangler.cloudflare.json.
+                ...(standaloneCloudflare ? {} : {
+                  durable_objects: {bindings: [{name: "PET_DUEL", class_name: "PetDuelRoom"}]},
+                  migrations: [{tag: "pet-duel-v1", new_sqlite_classes: ["PetDuelRoom"]}],
+                }),
                 services: [
                   {
                     binding: "CONNECTORS",

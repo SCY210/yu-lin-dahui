@@ -7,7 +7,7 @@ import {petInfo,petMaxLevel,type PetKind,type PetStage} from './pet-catalog';
 export const battleRulesVersion=6;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照。 */
 export const replayableFrom=2;
-export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease'] as const;
+export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
 export const petCaptureAdminActions=['petCaptureSwitch','petCaptureFree'] as const;
 /** The owner's 斗法 tools: heal every member's pets at once, the potion prices, and the sortie limits. */
@@ -58,11 +58,11 @@ export const battleLogLimit=10;
 export const battleRestMs=3*60000;
 export const restingUntil=(pet:{fought?:number})=>(pet.fought??0)+battleRestMs;
 
-type Element='风'|'火'|'水'|'雷'|'土';
+export type Element='风'|'火'|'水'|'雷'|'土';
 /** 水克火、火克风、风克土、土克雷、雷克水. */
 /** Kept mild on purpose: luck and moves matter more than who counters whom. */
 export const elementEdge={strong:1.1,weak:0.91} as const;
-const beats:Record<Element,Element>={水:'火',火:'风',风:'土',土:'雷',雷:'水'};
+export const beats:Record<Element,Element>={水:'火',火:'风',风:'土',土:'雷',雷:'水'};
 export const elementOf=(kind:PetKind)=>(petInfo(kind)?.element??'土') as Element;
 export function elementFactor(a:PetKind,b:PetKind){const x=elementOf(a),y=elementOf(b);return beats[x]===y?elementEdge.strong:beats[y]===x?elementEdge.weak:1}
 
@@ -149,18 +149,19 @@ export function seededRandom(seed:number){
  return ()=>{a=(a+0x6d2b79f5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296};
 }
 
-type Side={f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
+/** One pet in a fight; 约战 (lib/domain/pet-duel-rules.ts) uses the same. */
+export type Side={f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
  dodge:boolean;dodgeOdds:number;foiled:boolean;charged:boolean;stunned:boolean;reborn:boolean;lastHit:boolean;acted:boolean};
-function side(f:Fighter,v:number):Side{
+export function side(f:Fighter,v:number):Side{
  const base=stageStats[f.stage],l=lean[f.kind],lv=levelFactor(f.level,v);
  const def=v>=6&&typeof f.defense==='number'&&Number.isFinite(f.defense)&&f.defense>0?f.defense:base.def*l.def*lv;
  return {f,atk:base.atk*l.atk*power[f.kind][stageRank[f.stage]]*edgeOf(f.kind,v)*lv,def,spd:base.spd*l.spd,hp:Math.max(0,Math.min(f.max,Math.round(f.hp))),cd:{},burn:0,guard:0,weak:0,armor:0,slow:0,
   dodge:false,dodgeOdds:1,foiled:false,charged:false,stunned:false,reborn:false,lastHit:false,acted:false};
 }
-const damaging:Partial<Record<SkillId,number>>={basic:1,claw:1,butt:1,pat:1,peck:1,gust:1.2,spin:0.7,tailwind:1,spark:0.9,foxfire:1.6,kindle:1,surge:1.5,flash:1.1,roar:1.7,thunder:1.7,plume:1.4,cry:0.6,quake:1.5,bubble:0.8,tide:1.8,ambush:1.8,feint:0.8,swipe:1,slam:1,flap:1,rend:1.2,howl:1.3,storm:0.6,coil:1.1,mountain:1.5,soar:0.6,swallow:1.3,nine:1.7,lull:0.8,fullmoon:1.5};
+export const damaging:Partial<Record<SkillId,number>>={basic:1,claw:1,butt:1,pat:1,peck:1,gust:1.2,spin:0.7,tailwind:1,spark:0.9,foxfire:1.6,kindle:1,surge:1.5,flash:1.1,roar:1.7,thunder:1.7,plume:1.4,cry:0.6,quake:1.5,bubble:0.8,tide:1.8,ambush:1.8,feint:0.8,swipe:1,slam:1,flap:1,rend:1.2,howl:1.3,storm:0.6,coil:1.1,mountain:1.5,soar:0.6,swallow:1.3,nine:1.7,lull:0.8,fullmoon:1.5};
 /** Moves that hit more than once, and how often. */
-const hitsOf:Partial<Record<SkillId,number>>={spin:2,storm:3};
-const heals:Partial<Record<SkillId,number>>={nourish:0.3,regen:0.25,bliss:0.15,mend:0.2};
+export const hitsOf:Partial<Record<SkillId,number>>={spin:2,storm:3};
+export const heals:Partial<Record<SkillId,number>>={nourish:0.3,regen:0.25,bliss:0.15,mend:0.2};
 const first=new Set<SkillId>(['gust','veil','lurk','shell','nine','fullmoon']);
 
 /** The move a pet picks this round: healing when it is low, its hardest hit when the other is nearly down, a guard
