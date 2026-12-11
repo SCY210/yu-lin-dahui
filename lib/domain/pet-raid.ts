@@ -41,7 +41,7 @@ export type PetRaid={id:string;by:string;at:number;endAt:number;price:number;sta
  feed:{at:number;playerId:string;stage:number;damage:number;pets:number;down?:boolean}[];
  /** 球友攻击加成：每只出战灵宠的伤害 ×这个，宗主实时调（2026-12-11），没有就是 1 */atk?:number;
  /** 宗主改过的奖励（raidRewardOf） */reward?:RaidReward;
- /** 宗主取消了排名资格的球友（2026-12-11）：打出的伤害照样算在首领身上，但不进排行榜、不领奖；宗主可以恢复 */excluded?:string[];
+ /** 宗主取消了资格的球友（2026-12-11）：不能再出手；打出的伤害照样算在首领身上，但不进排行榜、不领奖；宗主可以恢复 */excluded?:string[];
  /** goes still being fought */live:RaidLog[];
  /** each member's last finished go, to watch again */logs:Record<string,RaidLog>;wonAt?:number;stoppedAt?:number;prizes?:RaidPrize[]};
 
@@ -207,6 +207,7 @@ export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=
  if(r.wonAt)fail('白泽已经被打倒了');
  if(!raidOn(r,now))fail('首领战已经结束');
  if(c.expectedPrice!==r.price)fail('409: 出手的羽币已更新，请刷新后重新确认');
+ if(r.excluded?.includes(p.id))fail('宗主取消了你这次首领战的资格，不能再出手');
  if(r.live.some(x=>x.playerId===p.id))fail('你的灵宠还在打，这一场打完再出手');
  if(new Set(c.petIds).size!==c.petIds.length)fail('同一只灵宠只能上一次');
  if(inDuel(s,p.id,now))fail('你正在约战，打完再来');

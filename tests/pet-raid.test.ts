@@ -300,6 +300,7 @@ test('宗主取消排名资格：伤害照样打在首领身上，但不进榜�
  const after=petRaidView(s,acct(s,0),later).raid!;
  assert.ok(!after.board.some(x=>x.playerId===cheat));assert.equal(after.board[0].playerId,before.board[1].playerId,'the next one moves up');assert.equal(after.players,2);
  const own=petRaidView(s,s.accounts.find(x=>x.playerId===cheat)!,later).raid!;assert.equal(own.me,null);assert.equal(own.excludedMe,true);
+ {const i=Number(cheat.slice(1));heal(s,i);assert.throws(()=>hit(s,i,later),/取消了你这次首领战的资格/,'no more goes');}
  assert.equal(after.entrants!.find(x=>x.playerId===cheat)!.excluded,true);
  petRaidEdit(s,acct(s,0),{exclude:{playerId:cheat,on:false}},later);assert.equal(r.excluded,undefined,'restored');
  petRaidEdit(s,acct(s,0),{exclude:{playerId:cheat,on:true}},later);

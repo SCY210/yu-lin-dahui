@@ -123,6 +123,7 @@ function Attack({data,battle,raid:r,open,busy}:{data:ClubData;battle:BattleView;
  const [picked,setPicked]=useState<string[]>(fit);
  const chosen=picked.filter(id=>fit.includes(id)),balance=data.treasureShop.balance,boss=r.bosses[r.stage];
  const toggle=(id:string)=>setPicked(x=>x.includes(id)?x.filter(y=>y!==id):[...x,id]);
+ if(r.excludedMe)return <p className="pet-note">宗主取消了你这次首领战的资格，不能再出手。</p>;
  if(!pets.length)return <p className="pet-note">还没有破壳的灵宠，孵出来就能参加首领战。</p>;
  const go=()=>open('首领战出手','petRaidHit',{petIds:chosen,expectedPrice:r.price},[],x=>({petIds:x.petIds,expectedPrice:x.expectedPrice}),
   `派 ${chosen.length} 只灵宠一起打${boss.name}${r.price?`，花 ${r.price} 羽币`:''}。它们用自己现在的气血上阵，打到全队倒下或${boss.name}倒下为止；打完剩多少气血就是多少，倒下的会重伤，要慢慢恢复或服丹药。${boss.aoe?`${boss.name}每 ${boss.aoe} 招放一次群攻，打到全队。`:''}从第 ${raidEnrage.from} 回合起它越打越狠。囊中现有 ${count(balance)} 羽币。`);
@@ -160,7 +161,7 @@ function Board({raid:r,players}:{raid:Raid;players:readonly BoardPlayer[]}){
    <span className="raid-no">{r.me.rank}</span>{face(r.me.playerId,'我','raid-mini')}
    <div className="raid-who"><b>我</b><small>离第 {tenth.rank} 名还差 {count(Math.max(0,tenth.damage-r.me.damage)+1)}</small></div>
    <div className="raid-num"><strong>{count(r.me.damage)}</strong>{chip(r.me.rank)}</div></li></ul>}
-  {r.excludedMe&&<p className="pet-note">宗主取消了你这次首领战的排名资格：打出的伤害照样算在首领身上，但不进排行榜、不领奖。</p>}
+  {r.excludedMe&&<p className="pet-note">宗主取消了你这次首领战的资格：不能再出手，之前打出的伤害不进排行榜、不领奖。</p>}
  </div>;
 }
 function Prizes({raid:r,me}:{raid:Raid;me:Raid['myPrize']}){
@@ -204,7 +205,7 @@ function OwnerTools({raid:r,boss,hp,open,busy}:{raid:Raid;boss:Raid['bosses'][nu
    [{key:'playerId',label:'参战的球友',type:'select',options:list.map(x=>[x.playerId,`${x.name} · 伤害 ${count(x.damage)}${x.excluded?' · 已取消资格':''}`] as [string,string])},
     {key:'on',label:'怎么处理',type:'select',options:[['cancel','取消排名资格'],['restore','恢复排名资格']]}],
    x=>({exclude:{playerId:String(x.playerId),on:x.on==='cancel'}}),
-   '取消以后，这位球友打出的伤害照样算在首领身上，但不进排行榜、不领奖，名次由后面的人补上。打倒白泽发奖之前随时可以恢复。')}}>宗主：排名资格</button>}
+   '取消以后，这位球友不能再出手；之前打出的伤害照样算在首领身上（要退回用「撤回伤害」），但不进排行榜、不领奖，名次由后面的人补上。打倒白泽发奖之前随时可以恢复。')}}>宗主：排名资格</button>}
   {!!r.entrants?.length&&<button type="button" className="secondary" disabled={busy} onClick={()=>{const list=r.entrants!,first=[...list].sort((x,y)=>Number(y.excluded)-Number(x.excluded)||(y.onBoss??0)-(x.onBoss??0))[0];
    open('撤回伤害','petRaidEdit',{playerId:first.playerId,amount:first.onBoss??0},
    [{key:'playerId',label:'哪位球友',type:'select',options:list.map(x=>[x.playerId,`${x.name} · 总伤害 ${count(x.damage)} · 最近打在${boss.name}身上 ${count(x.onBoss??0)}${x.excluded?' · 已取消资格':''}`] as [string,string])},
