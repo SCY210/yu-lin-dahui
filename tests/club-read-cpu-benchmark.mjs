@@ -5,9 +5,9 @@
 // this process on separate databases, alternating which goes first, so machine load affects both alike.
 // Fictional data only (tests/helpers/large-club-fixture.ts); no remote binding, real record, password or token is
 // used. Local Node elapsed time without the time spent inside SQLite (a D1 network wait in production); not a
-// Cloudflare CPU measurement. 150 activities (3,000 matches, 1.5 times the real club) keep the stored club under the
-// incremental reader's 16 MiB snapshot cap (lib/incremental-store.ts); above it (try --activities=208) every read
-// falls back to a full read and decode.
+// Cloudflare CPU measurement. 150 activities (3,000 matches) keep the stored club under the incremental reader's
+// 32 MiB snapshot cap (lib/incremental-store.ts); above it every read falls back to a full read and decode. The real
+// club passed the earlier 16 MiB cap in December 2026 (docs/PERFORMANCE_BUDGET.md).
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {mkdirSync,writeFileSync} from 'node:fs';

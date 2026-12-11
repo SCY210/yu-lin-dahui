@@ -4,7 +4,12 @@ export type StoredRow={id:string;payload:string};
 type Head={revision:number;cursor:number;first:number};
 type Change={seq:number;table_name:string;row_id:string;payload:string|null};
 type Snapshot={head:Head;tables:Map<string,Map<string,string>>;bytes:number};
-const maximumChanges=4096,maximumBytes=16*1024*1024;
+/** The retained snapshot is bounded so one isolate never keeps an unbounded copy. A read over the cap still works but
+ * falls back to a full read on every request, which multiplies D1 rows read and CPU: in December 2026 the real club
+ * reached 17.46 MiB (UTF-16) and crossed the earlier 16 MiB cap. Every request already materialises the whole state, so
+ * the cap only limits the one copy kept between requests; 32 MiB keeps that copy well inside the 128 MB isolate. */
+export const maximumSnapshotBytes=32*1024*1024;
+const maximumChanges=4096,maximumBytes=maximumSnapshotBytes;
 const headQuery=`SELECT COALESCE((SELECT MAX(revision) FROM commits),0) AS revision,
  COALESCE((SELECT MAX(seq) FROM club_changes),0) AS cursor,
  COALESCE((SELECT MIN(seq) FROM club_changes),0) AS first`;
@@ -13,6 +18,8 @@ export function createIncrementalStore(db:D1Database,names:readonly string[]){
  let cached:Snapshot|null=null;
  // Serialize cache updates, not request projections. Each caller still verifies the database after preceding callers.
  let queue:Promise<unknown>=Promise.resolve();
+ // One warning per isolate when the cache cannot be kept, so the fallback shows up in Worker logs instead of only in the bill.
+ let warned=false;
  const allowed=new Set(['settings',...names]);
  function head(row:Record<string,unknown>):Head{
   const result={revision:Number(row.revision),cursor:Number(row.cursor),first:Number(row.first)};
@@ -52,7 +59,9 @@ export function createIncrementalStore(db:D1Database,names:readonly string[]){
  }
  return {
   async read(){
-   const job=queue.then(async()=>{const snapshot=await next();cached=snapshot.bytes<=maximumBytes?snapshot:null;return snapshot});queue=job.then(()=>undefined,()=>undefined);
+   const job=queue.then(async()=>{const snapshot=await next();cached=snapshot.bytes<=maximumBytes?snapshot:null;
+    if(!cached&&!warned){warned=true;console.warn('incremental snapshot over cap; every read falls back to a full read',{bytes:snapshot.bytes,cap:maximumBytes})}
+    return snapshot});queue=job.then(()=>undefined,()=>undefined);
    const snapshot=await job;
    // The restore closure captures an immutable snapshot, never the moving cache head.
    return {revision:snapshot.head.revision,rows:(name:string):StoredRow[]=>Array.from(snapshot.tables.get(name)??[],([id,payload])=>({id,payload}))};
