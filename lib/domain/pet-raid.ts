@@ -6,33 +6,41 @@ import {activeCapture} from './pet-capture-rules';
 import {inDuel} from './pet-duel-store';
 import {battleSide,fightStage,hpRate,isWounded,petHp,setFight} from './pet-battle';
 import {battleRulesVersion,sortieShare,woundHealAt,woundShare} from './pet-battle-rules';
-import {bossFighter,raidFight,raidRulesVersion,type RaidBoss,type RaidFighter} from './pet-raid-rules';
+import {bossFighter,raidQueue,raidRulesVersion,timelineOf,type RaidBoss,type RaidFighter} from './pet-raid-rules';
 import {petInfo,type PetKind} from './pet-catalog';
 import {isClubOwner} from './ownership';
 import {fail,type Account,type State} from './types';
 
 /** 首领战 (docs/PET_RAID.md, 2026-12-11 宗主): the owner opens it with an end time; three 护法 one after another, then
- * 白泽. A member pays a few 羽币 a go and sends any of their pets, all of them at once if they like, against the boss on
- * now; the pets fight with their own 气血 and keep what is left. Everyone hits the same boss: each go is one write,
- * worked out on the latest 气血 (a write that lost the race is run again on the newer state, app/api/club/route.ts), so
- * the go that brings 白泽 to 0 is exactly one, and that write hands out the prizes. If time runs out first, nobody gets
- * one. The fight itself is pet-raid-rules.ts. */
+ * 白泽, all at Lv.100. A member pays a few 羽币 a go and sends any of their pets, all of them at once if they like, against
+ * the boss on now; the pets fight with their own 气血 and keep what is left.
+ *
+ * 实时: a go is fought once when it starts (pet-raid-rules.ts raidFight), but its moves land on the clock
+ * (raidTimeline), and everyone's goes against the same boss count together in time order (raidQueue). advanceRaid plays
+ * the clock forward: the move that brings the boss to 0 ends every go still going at that moment (their pets keep the
+ * 气血 they had then) and brings on the next boss; 白泽 falling hands out the prizes, once. Pages work out the 气血 between
+ * saves the same way (petRaidView, app/pet-raid.tsx), so a save is needed only when a go starts, ends or a boss falls:
+ * on the next write (lib/domain/commands.ts) or read (lib/club-maintenance.ts). */
 export type RaidCast={kind:string;role:'护法'|'首领'}[];
 /** 三大护法，再是白泽。 */
 export const raidCast:RaidCast=[{kind:'wolf',role:'护法'},{kind:'panda',role:'护法'},{kind:'leopard',role:'护法'},{kind:'baize',role:'首领'}];
+/** 首领都是 Lv.100 出场；白泽防御不翻倍（2026-12-11 宗主），每 3 招群攻一次。 */
 export const raidDefaults={price:5,guardianHp:50000,bossHp:100000,
- guardian:{level:80,boost:0.7,guard:1},boss:{level:100,boost:0.9,guard:5,aoe:3,aoeName:'万象天辉'}} as const;
+ guardian:{level:100,boost:0.7,guard:1},boss:{level:100,boost:0.9,guard:1,aoe:3,aoeName:'万象天辉'}} as const;
 /** 名次奖励：第 1 名白泽蛋，第 2–6 名随机一颗护法蛋；羽币按名次，第 11 名起参与奖。 */
 export const raidPrizes={coins:[200,150,120,100,80,70,60,50,40,30],rest:20,guardianEggRanks:[2,6]} as const;
 export const raidFeedLimit=30,raidTeamLimit=20;
 
-export type RaidLog={id:string;at:number;v:number;bv:number;seed:number;stage:number;boss:RaidFighter&{aoe?:number;aoeName?:string};team:RaidFighter[];damage:number;won:boolean};
+/** One go: what it takes to fight it again, and how far it has counted (`done` moves, `dealt` 气血 off the boss). */
+export type RaidLog={id:string;playerId:string;at:number;v:number;bv:number;seed:number;stage:number;boss:RaidFighter&{aoe?:number;aoeName?:string};team:RaidFighter[];
+ petIds:string[];end:number;done:number;dealt:number;/** it ended early: the boss fell (to this go or another) or time ran out */cut?:boolean;won?:boolean};
 export type RaidPrize={playerId:string;rank:number;damage:number;coins:number;egg?:{kind:string;petId:string}};
 export type PetRaid={id:string;by:string;at:number;endAt:number;price:number;stage:number;
  bosses:(RaidBoss&{role:'护法'|'首领';downAt?:number;downBy?:string})[];
  damage:Record<string,{d:number;at:number;hits:number}>;
  feed:{at:number;playerId:string;stage:number;damage:number;pets:number;down?:boolean}[];
- logs:Record<string,RaidLog>;wonAt?:number;stoppedAt?:number;prizes?:RaidPrize[]};
+ /** goes still being fought */live:RaidLog[];
+ /** each member's last finished go, to watch again */logs:Record<string,RaidLog>;wonAt?:number;stoppedAt?:number;prizes?:RaidPrize[]};
 
 const id=z.string().min(1).max(80),requestId=z.string().uuid(),hp=z.number().int().min(1).max(100000000);
 export const petRaidStartInput=z.object({endAt:z.number().int(),price:z.number().int().min(0).max(1000).optional(),guardianHp:hp.optional(),bossHp:hp.optional()}).strict();
@@ -43,7 +51,7 @@ const schemas={petRaidStart:petRaidStartInput,petRaidEdit:petRaidEditInput,petRa
 export const petRaidAdminActions=['petRaidStart','petRaidEdit','petRaidStop'] as const;
 
 export const raidOf=(s:Pick<State,'settings'>)=>s.settings.petRaid;
-/** Open for attacks now. */
+/** Open for new goes now. */
 export const raidOn=(r:PetRaid|undefined,now:number):r is PetRaid=>!!r&&!r.wonAt&&!r.stoppedAt&&now<r.endAt;
 /** Over, won or not: what comes after it (the 昆仑灵蛋 in the shop) may open. */
 export const raidOver=(s:Pick<State,'settings'>,now:number)=>{const r=raidOf(s);return !!r&&!raidOn(r,now)};
@@ -55,40 +63,102 @@ function endTime(endAt:number,now:number){
 }
 function owner(s:State,a:Account){if(!isClubOwner(s,a))fail('403: 只有宗主可以开关首领战')}
 
+/** Where each pet of a go stands after its `done` moves. */
+const teamAfter=(f:RaidLog)=>f.done?timelineOf(f).steps[f.done-1].hp.team:f.team.map(x=>x.hp);
+
+/** Play the clock forward to `now` (no further than the end time). `dry` works on a copy for a page: no pets, 羽币 or
+ * prizes touched. Returns whether anything a save needs happened: a go ended, a boss fell, or the end time passed. */
+export function advanceRaid(s:State,r:PetRaid,now:number,actor:string,random:()=>number=Math.random,dry=false){
+ let decisive=false;const until=Math.min(now,r.endAt);
+ r.live??=[];
+ for(;;){
+  const boss=r.bosses[r.stage];if(r.wonAt||!r.live.length)break;
+  let fell=false;
+  for(const e of raidQueue(r.live.map(f=>({f,events:timelineOf(f).events})),until)){
+   const f=e.f;
+   if(e.delta>0){const d=Math.min(e.delta,boss.hp);boss.hp-=d;f.dealt+=d;
+    if(d>0){const m=r.damage[f.playerId]??{d:0,at:e.t,hits:0};r.damage[f.playerId]={...m,d:m.d+d,at:e.t}}}
+   else if(e.delta<0)boss.hp=Math.min(boss.max,boss.hp-e.delta);
+   f.done=e.i+1;
+   if(boss.hp<=0){
+    boss.hp=0;boss.downAt=e.t;boss.downBy=f.playerId;fell=true;decisive=true;
+    for(const g of r.live)finishGo(s,r,g,e.t,{cut:g.done<timelineOf(g).events.length,won:g===f},dry);
+    r.live=[];
+    if(r.stage<r.bosses.length-1)r.stage++;
+    else{r.wonAt=e.t;if(!dry)settleRaid(s,r,e.t,actor,random)}
+    break;
+   }
+  }
+  if(!fell)break;
+ }
+ // goes played out to the end, or stopped by the end time or by the owner
+ const stop=now>=r.endAt?r.endAt:r.stoppedAt;
+ for(const f of [...r.live]){const t=timelineOf(f);
+  if(f.done>=t.events.length&&t.end<=now||stop!==undefined){finishGo(s,r,f,Math.min(t.end,stop??Infinity),{cut:f.done<t.events.length},dry);r.live=r.live.filter(x=>x!==f);decisive=true}}
+ return decisive;
+}
+function finishGo(s:State,r:PetRaid,f:RaidLog,at:number,o:{cut?:boolean;won?:boolean},dry:boolean){
+ const log:RaidLog={...f,...(o.cut?{cut:true}:{}),...(o.won?{won:true}:{})};
+ r.logs[f.playerId]=log;
+ r.feed=[{at,playerId:f.playerId,stage:f.stage,damage:f.dealt,pets:f.team.length,...(o.won?{down:true}:{})},...r.feed].slice(0,raidFeedLimit);
+ if(dry)return;
+ const p=s.players.find(x=>x.id===f.playerId);if(!p)return;
+ const left=teamAfter(f),rate=hpRate(s);
+ f.petIds.forEach((petId,i)=>{const pet=p.pets?.items.find(x=>x.id===petId);if(!pet)return;
+  delete pet.raidUntil;
+  const before={hp:f.team[i].hp,max:f.team[i].max};
+  setFight(pet,before,Math.max(0,left[i]),at,rate);
+  if(left[i]<=0)pet.wounds=[...(pet.wounds??[]).slice(-4),{at,heals:woundHealAt(0,before.max,at,rate)}];
+ });
+}
+/** Before a write and on a read (lib/club-maintenance.ts): settle what the clock has decided. True when it changed the state. */
+export function advancePetRaid(s:State,now:number){
+ const r=raidOf(s);if(!r||!r.live?.length)return false;
+ const trial=structuredClone(r);
+ if(!advanceRaid(s,trial,now,'system',Math.random,true))return false;
+ return advanceRaid(s,r,now,s.settings.ownerAccountId??'system');
+}
+
 export function petRaidStart(s:State,a:Account,input:unknown,now:number,cast:RaidCast=raidCast){
  owner(s,a);const c=petRaidStartInput.parse(input);
  if(raidOn(raidOf(s),now))fail('已经有一场首领战在进行');
  const missing=cast.filter(x=>!petInfo(x.kind as PetKind));if(missing.length)fail('首领战的灵宠还没上架');
  const d=raidDefaults,bosses=cast.map(x=>{const lead=x.role==='首领',o=lead?d.boss:d.guardian,max=lead?c.bossHp??d.bossHp:c.guardianHp??d.guardianHp;
   return {kind:x.kind as PetKind,name:petInfo(x.kind as PetKind)!.name,role:x.role,level:o.level,max,hp:max,boost:o.boost,guard:o.guard,...(lead?{aoe:d.boss.aoe,aoeName:d.boss.aoeName}:{})}});
- const r:PetRaid={id:crypto.randomUUID(),by:a.id,at:now,endAt:endTime(c.endAt,now),price:c.price??d.price,stage:0,bosses,damage:{},feed:[],logs:{}};
+ const r:PetRaid={id:crypto.randomUUID(),by:a.id,at:now,endAt:endTime(c.endAt,now),price:c.price??d.price,stage:0,bosses,damage:{},feed:[],live:[],logs:{}};
  s.settings.petRaid=r;
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petRaidStart',reason:'宗主开启首领战',changes:{raidId:r.id,endAt:r.endAt,price:r.price,hp:bosses.map(b=>b.max)}});
  return r;
 }
 /** The owner, while it is on: a later or earlier end, the price of a go, or the 气血 the boss on now has left. */
 export function petRaidEdit(s:State,a:Account,input:unknown,now:number){
- owner(s,a);const c=petRaidEditInput.parse(input),r=raidOf(s);if(!raidOn(r,now))fail('现在没有进行中的首领战');
+ owner(s,a);const c=petRaidEditInput.parse(input),r=raidOf(s);if(!r)fail('现在没有首领战');
+ advanceRaid(s,r,now,a.id);
+ if(!raidOn(r,now))fail('现在没有进行中的首领战');
  if(c.endAt!==undefined)r.endAt=endTime(c.endAt,now);
  if(c.price!==undefined)r.price=c.price;
  if(c.hp!==undefined){const b=r.bosses[r.stage];b.hp=Math.min(c.hp,b.max)}
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petRaidEdit',reason:'宗主调整首领战',changes:{raidId:r.id,...c}});
 }
-/** Called off: no prizes. */
+/** Called off: the goes on now stop where they are, no prizes. */
 export function petRaidStop(s:State,a:Account,input:unknown,now:number){
- owner(s,a);petRaidStopInput.parse(input);const r=raidOf(s);if(!raidOn(r,now))fail('现在没有进行中的首领战');
- r.stoppedAt=now;
+ owner(s,a);petRaidStopInput.parse(input);const r=raidOf(s);if(!r)fail('现在没有首领战');
+ advanceRaid(s,r,now,a.id);
+ if(!raidOn(r,now))fail('现在没有进行中的首领战');
+ r.stoppedAt=now;advanceRaid(s,r,now,a.id);
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petRaidStop',reason:'宗主结束首领战（不发奖）',changes:{raidId:r.id}});
 }
 
-/** 出手: the chosen pets, all on the field together, against the boss on now. */
+/** 出手: the chosen pets, all on the field together, against the boss on now, on the clock from now. */
 export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=>number=Math.random){
  const c=petRaidHitInput.parse(input),p=member(s,a,'参加首领战'),r=raidOf(s);
- const prior=r?.logs[p.id];if(prior?.id===c.requestId)return prior;
  if(!r)fail('现在没有首领战');
+ const prior=r.live?.find(x=>x.id===c.requestId)??(r.logs[p.id]?.id===c.requestId?r.logs[p.id]:undefined);if(prior)return prior;
+ advanceRaid(s,r,now,a.id,random);
  if(r.wonAt)fail('白泽已经被打倒了');
  if(!raidOn(r,now))fail('首领战已经结束');
  if(c.expectedPrice!==r.price)fail('409: 出手的羽币已更新，请刷新后重新确认');
+ if(r.live.some(x=>x.playerId===p.id))fail('你的灵宠还在打，这一场打完再出手');
  if(new Set(c.petIds).size!==c.petIds.length)fail('同一只灵宠只能上一次');
  if(inDuel(s,p.id,now))fail('你正在约战，打完再来');
  const h=holding(p),rate=hpRate(s),games=gamesOf(s,p.id,now);
@@ -97,32 +167,21 @@ export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=
   if(!stage)fail('灵蛋不能上阵，孵出来才行');
   if(activeCapture(pet,now))fail(`「${name}」被羁押在别人座下`);
   const hp=petHp(pet,h,games,now,rate);
-  if(isWounded(pet,hp))fail(`「${name}」重伤未愈，气血回到 ${Math.round(woundShare*100)}% 就好`);
+  if(isWounded(pet,hp))fail(`「${name}」重伤未愈，先恢复一下`);
   if(hp.hp<hp.max*sortieShare)fail(`「${name}」气血不到 ${Math.round(sortieShare*100)}%，先养一养`);
   return {pet,hp};
  });
  if(treasureBalance(s,p.id)<r.price)fail('囊中羽币不足');
  const boss=r.bosses[r.stage],foe={...bossFighter(boss),...(boss.aoe?{aoe:boss.aoe,aoeName:boss.aoeName}:{})};
  const fighters=team.map(x=>battleSide(p,x.pet,x.hp)),seed=Math.floor(random()*4294967296)>>>0;
- const res=raidFight(fighters,foe,seed);
+ const go:RaidLog={id:c.requestId,playerId:p.id,at:now,v:raidRulesVersion,bv:battleRulesVersion,seed,stage:r.stage,boss:foe,team:fighters,petIds:c.petIds,end:now,done:0,dealt:0};
+ go.end=timelineOf(go).end;
  if(r.price)appendTreasureLedger(s,{playerId:p.id,delta:-r.price,kind:'redeem',reason:'首领战出手',actor:a.id,at:now,requestId:c.requestId});
- team.forEach((x,i)=>{
-  const left=res.team[i];setFight(x.pet,x.hp,left,now,rate);
-  if(left<=0)x.pet.wounds=[...(x.pet.wounds??[]).slice(-4),{at:now,heals:woundHealAt(0,x.hp.max,now,rate)}];
- });
- boss.hp=res.boss;
- const mine=r.damage[p.id]??{d:0,at:now,hits:0};
- r.damage[p.id]={d:mine.d+res.damage,at:res.damage>0?now:mine.at,hits:mine.hits+1};
- const log:RaidLog={id:c.requestId,at:now,v:raidRulesVersion,bv:battleRulesVersion,seed,stage:r.stage,boss:foe,team:fighters,damage:res.damage,won:res.won};
- r.logs[p.id]=log;
- r.feed=[{at:now,playerId:p.id,stage:r.stage,damage:res.damage,pets:team.length,...(res.won?{down:true}:{})},...r.feed].slice(0,raidFeedLimit);
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petRaidHit',reason:`首领战出手：${boss.name}`,changes:{raidId:r.id,stage:r.stage,pets:team.length,damage:res.damage,...(res.won?{down:true}:{})}});
- if(res.won){
-  boss.downAt=now;boss.downBy=p.id;
-  if(r.stage<r.bosses.length-1)r.stage++;
-  else{r.wonAt=now;settleRaid(s,r,now,a.id,random)}
- }
- return log;
+ for(const x of team)x.pet.raidUntil=go.end;
+ r.live.push(go);
+ const mine=r.damage[p.id]??{d:0,at:now,hits:0};r.damage[p.id]={...mine,hits:mine.hits+1};
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petRaidHit',reason:`首领战出手：${boss.name}`,changes:{raidId:r.id,stage:r.stage,pets:team.length,goId:go.id}});
+ return go;
 }
 
 /** 打倒白泽：名次按累计伤害，同样多的先打到的在前。蛋直接放进储物戒（满了也放），羽币记入宝阁。 */
@@ -146,18 +205,20 @@ function settleRaid(s:State,r:PetRaid,now:number,actor:string,random:()=>number)
  s.audits.push({id:crypto.randomUUID(),at:now,actor,action:'petRaidWin',reason:'首领战打倒白泽，按伤害发奖',changes:{raidId:r.id,players:r.prizes.length}});
 }
 
-/** What a member sees: the bosses, the board, their own last go to watch again, and after a win the prizes. */
+/** What a member sees, the clock played forward to now on a copy: the bosses, the board, the goes being fought (to
+ * work the 气血 out between refreshes; others' pets go without their names), their own last go, and after a win the prizes. */
 export function petRaidView(s:State,a:Account,now:number){
- const r=raidOf(s),ownerNow=isClubOwner(s,a),ready=raidCast.every(x=>!!petInfo(x.kind as PetKind));
- if(!r)return {raid:null,canStart:ownerNow&&ready,defaults:raidDefaults};
+ const stored=raidOf(s),ownerNow=isClubOwner(s,a),ready=raidCast.every(x=>!!petInfo(x.kind as PetKind));
+ if(!stored)return {raid:null,canStart:ownerNow&&ready,defaults:raidDefaults};
+ const r=structuredClone(stored);advanceRaid(s,r,now,a.id,Math.random,true);
  const names=new Map(s.players.map(x=>[x.id,x.name])),ranking=raidRanking(r),me=ranking.find(x=>x.playerId===a.playerId);
  const named=<T extends {playerId:string}>(x:T)=>({...x,name:names.get(x.playerId)??''});
- const last=r.logs[a.playerId];
- return {canStart:ownerNow&&ready&&!raidOn(r,now),defaults:raidDefaults,raid:{id:r.id,on:raidOn(r,now),at:r.at,endAt:r.endAt,price:r.price,stage:r.stage,
-  bosses:r.bosses.map(b=>({kind:b.kind,name:b.name,role:b.role,level:b.level,max:b.max,hp:b.hp,guard:b.guard,aoe:b.aoe??null,aoeName:b.aoeName??null,down:b.downAt!==undefined,downByName:b.downBy?names.get(b.downBy)??'':null})),
+ const go=(f:RaidLog)=>({...named(f),team:f.playerId===a.playerId?f.team:f.team.map(x=>({...x,name:''}))});
+ return {canStart:ownerNow&&ready&&!raidOn(r,now),defaults:raidDefaults,raid:{id:r.id,asOf:now,on:raidOn(r,now),at:r.at,endAt:r.endAt,price:r.price,stage:r.stage,
+  bosses:r.bosses.map(b=>({kind:b.kind,name:b.name,role:b.role,level:b.level,max:b.max,hp:b.hp,guard:b.guard,aoe:b.aoe??null,aoeName:b.aoeName??null,down:b.downAt!==undefined,downAt:b.downAt??null,downByName:b.downBy?names.get(b.downBy)??'':null})),
   board:ranking.slice(0,10).map(named),me:me??null,players:ranking.length,hits:Object.values(r.damage).reduce((n,x)=>n+x.hits,0),
-  feed:r.feed.slice(0,12).map(named),last:last??null,wonAt:r.wonAt??null,stoppedAt:r.stoppedAt??null,
-  prizes:r.prizes?.map(named)??null,myPrize:r.prizes?.find(x=>x.playerId===a.playerId)??null}};
+  feed:r.feed.slice(0,12).map(named),live:r.live.map(go),mine:r.live.find(x=>x.playerId===a.playerId)?.id??null,last:r.logs[a.playerId]??null,
+  wonAt:r.wonAt??null,stoppedAt:r.stoppedAt??null,prizes:r.prizes?.map(named)??null,myPrize:r.prizes?.find(x=>x.playerId===a.playerId)??null}};
 }
 
 export function applyPetRaid(s:State,a:Account,action:string,input:unknown,now:number){

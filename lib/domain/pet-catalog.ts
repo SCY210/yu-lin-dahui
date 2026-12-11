@@ -100,6 +100,7 @@ export type PetRecord={id:string;kind:PetKind;at:number;source:'draw'|'gift'|'sh
  /** Today's care counts (Madrid day), clamped to petCareRules. */care?:{day:string}&Partial<Record<PetCareKind,number>>;
  /** 斗法 (lib/domain/pet-battle.ts): 气血 as recorded at `at`; it recovers from there with time and games. */fight?:{hp:number;at:number};
  /** When it last fought, either side: it rests for battleRestMs. */fought?:number;
+ /** 首领战：正在打的那一场到这个时候才结算（lib/domain/pet-raid.ts），之前不能出征、被挑战或约战。 */raidUntil?:number;
  /** 悟道丹 (lib/domain/pet-skills.ts): each move's level (Lv.1 when missing), the 秘术 it has learnt, and the one a grown pet carries. */
  skills?:Partial<Record<import('./pet-battle-rules').SkillId,number>>;arts?:import('./pet-battle-rules').ArtId[];artOn?:import('./pet-battle-rules').ArtId;
  /** When it was knocked out (重伤, docs/PET_BATTLE.md). It ends (`cured`) once 气血 is back at 25% or with a 还魂丹; until then `heals` is

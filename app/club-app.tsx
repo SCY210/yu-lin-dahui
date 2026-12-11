@@ -220,7 +220,9 @@ export default function ClubApp(){
   }}
   finally{if(request===refreshSequence.current)setLoading(false)}
  },[period,year,activityScope,readKey,diskRead,cacheWriter]);
- const liveRefreshing=(page==='events'&&tab==='rounds'&&(!data||scopePending(data,activityScope)))||fastLineupRefresh(page,eventId,tab,data);
+ // 首领战正在有人打（lib/domain/pet-raid.ts）：灵宠园 3 秒一刷，别人新出手的也能很快算进首领的实时气血
+ const raidLive=page==='pets'&&!!data?.treasureShop?.pets?.battle?.raid?.raid?.live?.length;
+ const liveRefreshing=(page==='events'&&tab==='rounds'&&(!data||scopePending(data,activityScope)))||fastLineupRefresh(page,eventId,tab,data)||raidLive;
  useEffect(()=>{if(page==='simulation')return;const poll=createClubRefresh({refresh,available:()=>!document.hidden&&navigator.onLine,schedule:(callback,delay)=>setTimeout(callback,delay),cancel:timer=>clearTimeout(timer as ReturnType<typeof setTimeout>)},{base:liveRefreshing?3000:15000,maximum:liveRefreshing?3000:(page==='home'||activityScope?15000:60000),version:clubRefreshVersion});const wake=()=>poll.wake(),wakeSoon=()=>poll.wakeSoon(),immediate=['offline','yulin:push-changed'],spread=['online','focus','pageshow'];document.addEventListener('visibilitychange',wakeSoon);for(const name of immediate)window.addEventListener(name,wake);for(const name of spread)window.addEventListener(name,wakeSoon);return()=>{poll.stop();document.removeEventListener('visibilitychange',wakeSoon);for(const name of immediate)window.removeEventListener(name,wake);for(const name of spread)window.removeEventListener(name,wakeSoon)}},[refresh,liveRefreshing,page,activityScope]);
  // The screens a member opens next (活动详情、排名、道友、表单、记分) are separate downloads. Fetch them once the phone is idle,
  // so the first tap shows the screen at once instead of 「正在加载…」. Skipped on data saver or 2G; a failed fetch is ignored and

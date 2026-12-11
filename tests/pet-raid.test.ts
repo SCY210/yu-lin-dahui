@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {emptyState,type State} from '../lib/domain/types';
 import {affinityFor} from '../lib/domain/pet-catalog';
 import {appendTreasureLedger,treasureBalance} from '../lib/domain/treasure-ledger';
-import {petRaidEdit,petRaidHit,petRaidStart,petRaidStop,petRaidView,raidCoinsFor,raidOver,raidPrizes,type RaidCast} from '../lib/domain/pet-raid';
-import {bossFighter,raidFight} from '../lib/domain/pet-raid-rules';
-import {petMaxHp} from '../lib/domain/pet-battle-rules';
+import {advancePetRaid,advanceRaid,petRaidEdit,petRaidHit,petRaidStart,petRaidStop,petRaidView,raidCoinsFor,raidOver,raidPrizes,type RaidCast} from '../lib/domain/pet-raid';
+import {bossFighter,raidFight,raidProject,timelineOf,raidTiming,type RaidGo} from '../lib/domain/pet-raid-rules';
+import {petMaxHp,restingUntil} from '../lib/domain/pet-battle-rules';
 import {petBattleView} from '../lib/domain/pet-battle';
 import {realmLedger} from '../lib/domain/realm-rating';
 import {apply} from '../lib/domain/commands';
@@ -18,55 +18,89 @@ function fixture(players=8){
  for(let i=0;i<players;i++){
   const id='p'+i;s.accounts.push({id:'a'+i,email:'',playerId:id,role:'member'});
   s.players.push({id,name:'球友'+i,ownerId:'a'+i,initialRating:1000,rating:1000,ratedGames:0,enabled:true,ratingReason:'',
-   pets:{items:[0,1,2].map(k=>({id:`${id}-${k}`,kind:(['fire','qing','water'] as const)[k],source:'draw' as const,at:now-86400000,hatchedAt:now-86400000,grownAt:now-3600000,affinity:affinityFor(40,'fire'),curve:3}))}});
+   pets:{items:[0,1,2].map(k=>({id:`${id}-${k}`,kind:(['fire','qing','water'] as const)[k],source:'draw' as const,at:now-86400000,hatchedAt:now-86400000,grownAt:now-3600000,affinity:affinityFor(60,'fire'),curve:3}))}});
   appendTreasureLedger(s,{playerId:id,delta:100,kind:'grant',reason:'test',actor:'a0',at:now-1000,requestId:crypto.randomUUID()});
  }
  return s;
 }
 const acct=(s:State,i:number)=>s.accounts[i];
 const hit=(s:State,i:number,at=now,petIds=[`p${i}-0`,`p${i}-1`,`p${i}-2`])=>petRaidHit(s,acct(s,i),{petIds,expectedPrice:s.settings.petRaid!.price,requestId:crypto.randomUUID()},at,()=>0.37);
+const heal=(s:State,i:number)=>s.players[i].pets!.items.forEach(p=>{delete p.fight;delete p.wounds;delete p.raidUntil});
 
-test('首领战：只有宗主能开，昆仑灵宠没上架时开不了；默认 5 万护法、10 万白泽、防御 ×5、5 羽币一次',()=>{
+test('首领战：只有宗主能开，昆仑灵宠没上架时开不了；四位首领都是 Lv.100，白泽防御不翻倍；5 羽币一次',()=>{
  const s=fixture();
  assert.throws(()=>petRaidStart(s,acct(s,1),{endAt:end},now,cast),/只有宗主/);
  assert.throws(()=>petRaidStart(s,acct(s,0),{endAt:end},now),/还没上架/,'the real cast needs the 昆仑 pets');
  assert.throws(()=>petRaidStart(s,acct(s,0),{endAt:now+1000},now,cast),/一分钟以后/);
  const r=petRaidStart(s,acct(s,0),{endAt:end},now,cast);
- assert.deepEqual(r.bosses.map(b=>[b.role,b.max,b.guard]),[['护法',50000,1],['护法',50000,1],['护法',50000,1],['首领',100000,5]]);
+ assert.deepEqual(r.bosses.map(b=>[b.role,b.level,b.max,b.guard]),[['护法',100,50000,1],['护法',100,50000,1],['护法',100,50000,1],['首领',100,100000,1]]);
  assert.equal(r.price,5);assert.equal(r.bosses[3].aoe,3);
  assert.throws(()=>petRaidStart(s,acct(s,0),{endAt:end},now,cast),/已经有一场/);
 });
 
-test('出手：几只灵宠一起上，扣 5 羽币，用自己的气血、打完留下剩的；同一请求只算一次；价格变了要重新确认',async()=>{
- const s=fixture();petRaidStart(s,acct(s,0),{endAt:end},now,cast);
- const log=hit(s,1);
- assert.equal(log.team.length,3);assert.ok(log.damage>0);
- assert.equal(treasureBalance(s,'p1'),95);
- const r=s.settings.petRaid!;assert.equal(r.bosses[0].hp,50000-log.damage);assert.equal(r.damage.p1.d,log.damage);
- // replays the same from what is stored
- const again=raidFight(log.team,log.boss,log.seed,log.bv);assert.equal(again.damage,log.damage);assert.equal(again.boss,r.bosses[0].hp);
- // the pets keep what they have left: every one of them fell here (the boss is far stronger than three Lv.40 pets)
- const pets=s.players[1].pets!.items;assert.ok(pets.every(p=>p.fight&&p.fight.hp===again.team[pets.indexOf(p)]));
- assert.ok(pets.filter(p=>p.fight!.hp<=0).every(p=>p.wounds?.length),'the fallen ones are 重伤');
- assert.throws(()=>hit(s,1,now+1000),/重伤未愈|气血不到/,'they need to recover first');
- // same request, once
+test('出手按时间实时打：开打扣 5 羽币，灵宠这一场打完才结算气血；没打完不能再出手，也不能被挑战',async()=>{
+ const s=fixture();petRaidStart(s,acct(s,0),{endAt:end},now,cast);const r=s.settings.petRaid!;
+ const go=hit(s,1),line=timelineOf(go);
+ assert.equal(treasureBalance(s,'p1'),95);assert.equal(r.bosses[0].hp,50000,'nothing has landed yet');
+ assert.equal(line.events[0].t,now+raidTiming.lead);assert.equal(go.end,line.end);
+ const pets=s.players[1].pets!.items;assert.ok(pets.every(p=>p.raidUntil===go.end&&restingUntil(p)>=go.end),'busy until it is over');
+ assert.throws(()=>hit(s,1,now+1000),/还在打/);
+ // halfway: the page and the server agree, and nothing needs saving yet
+ const mid=line.events[Math.floor(line.events.length/2)].t;
+ assert.equal(advancePetRaid(s,mid),false,'a go part way through needs no save');
+ const view=petRaidView(s,acct(s,2),mid).raid!,proj=raidProject(50000,50000,r.live as RaidGo[],mid);
+ assert.equal(view.bosses[0].hp,proj.hp);assert.ok(proj.hp<50000);assert.equal(view.live.length,1);
+ assert.equal(view.live[0].team[0].name,'','others do not see the pets\' names');
+ // over: the pets keep what they had left, the fallen ones 重伤
+ assert.equal(advancePetRaid(s,go.end),true);
+ const dealt=line.events.reduce((n,e)=>n+Math.max(0,e.delta),0)-line.events.reduce((n,e)=>n+Math.max(0,-e.delta),0);
+ assert.equal(r.bosses[0].hp,50000-dealt);assert.equal(r.live.length,0);assert.equal(r.logs.p1.done,line.events.length);
+ const left=line.steps.at(-1)!.hp.team;
+ pets.forEach((p,i)=>{assert.equal(p.fight!.hp,Math.max(0,left[i]));assert.equal(p.raidUntil,undefined);if(left[i]<=0)assert.ok(p.wounds?.length)});
+ assert.equal(r.damage.p1.d,line.events.reduce((n,e)=>n+Math.max(0,e.delta),0));
+ // same request, once; a changed price must be confirmed
  const requestId=crypto.randomUUID();
- const once=petRaidHit(s,acct(s,2),{petIds:['p2-0'],expectedPrice:5,requestId},now,()=>0.5),twice=petRaidHit(s,acct(s,2),{petIds:['p2-0'],expectedPrice:5,requestId},now,()=>0.9);
+ const once=petRaidHit(s,acct(s,2),{petIds:['p2-0'],expectedPrice:5,requestId},go.end,()=>0.5),twice=petRaidHit(s,acct(s,2),{petIds:['p2-0'],expectedPrice:5,requestId},go.end,()=>0.9);
  assert.equal(once,twice);assert.equal(treasureBalance(s,'p2'),95);
- assert.throws(()=>petRaidHit(s,acct(s,3),{petIds:['p3-0'],expectedPrice:6,requestId:crypto.randomUUID()},now),/409/);
- assert.throws(()=>petRaidHit(s,acct(s,3),{petIds:['p3-0','p3-0'],expectedPrice:5,requestId:crypto.randomUUID()},now),/只能上一次/);
- assert.throws(()=>petRaidHit(s,acct(s,3),{petIds:['p2-1'],expectedPrice:5,requestId:crypto.randomUUID()},now),/没有这只/);
+ assert.throws(()=>petRaidHit(s,acct(s,3),{petIds:['p3-0'],expectedPrice:6,requestId:crypto.randomUUID()},go.end),/409/);
+ assert.throws(()=>petRaidHit(s,acct(s,3),{petIds:['p3-0','p3-0'],expectedPrice:5,requestId:crypto.randomUUID()},go.end),/只能上一次/);
+ assert.throws(()=>petRaidHit(s,acct(s,3),{petIds:['p2-1'],expectedPrice:5,requestId:crypto.randomUUID()},go.end),/没有这只/);
  // through the command layer, as the page sends it
- await apply(s,acct(s,4),'petRaidHit',{petIds:['p4-0','p4-1'],expectedPrice:5,requestId:crypto.randomUUID()},now);
- assert.equal(treasureBalance(s,'p4'),95);
+ await apply(s,acct(s,4),'petRaidHit',{petIds:['p4-0','p4-1'],expectedPrice:5,requestId:crypto.randomUUID()},go.end);
+ assert.equal(treasureBalance(s,'p4'),95);assert.equal(r.live.length,2);
  const poor=fixture(2);petRaidStart(poor,acct(poor,0),{endAt:end},now,cast);
  appendTreasureLedger(poor,{playerId:'p1',delta:-98,kind:'redeem',reason:'test',actor:'a1',at:now,requestId:crypto.randomUUID()});
  assert.throws(()=>hit(poor,1),/羽币不足/);
 });
 
+test('实时共享气血：一边把首领打倒，另一边正在打的那一场当场停下，气血按那一刻算；下一位首领出场',()=>{
+ const s=fixture();petRaidStart(s,acct(s,0),{endAt:end},now,cast);const r=s.settings.petRaid!;
+ const a=hit(s,1,now),b=hit(s,2,now+700),la=timelineOf(a),lb=timelineOf(b);
+ // leave the boss just enough 气血 to fall a little after both have started hitting
+ const merged=[...la.events.map(e=>({...e,who:'a'})),...lb.events.map(e=>({...e,who:'b'}))].sort((x,y)=>x.t-y.t||(x.who<y.who?-1:1));
+ let need=0,kill:typeof merged[number]|undefined;for(const e of merged){if(e.t<now+5000)continue;need+=Math.max(0,e.delta);if(e.delta>0&&need>300){kill=e;break}}
+ assert.ok(kill,'both goes reach that far');
+ const before=merged.filter(e=>e.t<kill!.t||e===kill).reduce((n,e)=>n+e.delta,0);
+ r.bosses[0].hp=before;
+ assert.equal(advancePetRaid(s,kill!.t-1),false);
+ const p=raidProject(before,50000,r.live as RaidGo[],kill!.t);assert.equal(p.hp,0);assert.equal(p.fell!.t,kill!.t);
+ assert.equal(advancePetRaid(s,kill!.t),true);
+ assert.equal(r.stage,1);assert.equal(r.bosses[0].hp,0);assert.equal(r.bosses[0].downAt,kill!.t);assert.equal(r.bosses[0].downBy,kill!.who==='a'?'p1':'p2');
+ assert.equal(r.live.length,0,'both goes stop at that moment');
+ for(const [go,line,pid,i] of [[a,la,'p1',1],[b,lb,'p2',2]] as const){
+  const log=r.logs[pid];assert.ok(log.done<line.events.length,'cut short');assert.ok(log.cut);
+  assert.ok(line.events.slice(0,log.done).every(e=>e.t<=kill!.t));
+  const left=log.done?line.steps[log.done-1].hp.team:go.team.map(x=>x.hp);
+  s.players[i].pets!.items.forEach((x,k)=>{assert.equal(x.fight!.hp,Math.max(0,left[k]));assert.equal(x.fight!.at,kill!.t)});
+ }
+ assert.equal(r.damage.p1.d+r.damage.p2.d,before,'every point of 气血 counted to someone, none twice');
+ // the next one starts fresh
+ heal(s,1);const next=hit(s,1,kill!.t+10);assert.equal(next.stage,1);assert.equal(next.boss.kind,'turtle');assert.equal(next.boss.hp,50000);
+});
+
 test('白泽的群攻打到全队；狂暴让每一场都打得完',()=>{
  const team=['fire','qing','water','turtle','kun'].map((k,i)=>{const max=petMaxHp(k as never,'ascend',100);return {kind:k as never,stage:'ascend' as const,level:100,hp:max,max,petId:'x'+i,name:k}});
- const boss=bossFighter({kind:'dragon',name:'白泽',level:100,max:100000,hp:100000,boost:0.9,guard:5});
+ const boss=bossFighter({kind:'dragon',name:'白泽',level:100,max:100000,hp:100000,boost:0.9,guard:1});
  for(let seed=1;seed<=10;seed++){
   const r=raidFight(team,{...boss,aoe:3,aoeName:'万象天辉'},seed);
   const aoe=r.steps.filter(x=>x.kind==='aoe');assert.ok(aoe.length>0);
@@ -76,18 +110,18 @@ test('白泽的群攻打到全队；狂暴让每一场都打得完',()=>{
  }
 });
 
-test('打倒护法换下一位；最后打倒白泽那一下结算：第 1 名白泽蛋 + 200，第 2–6 名护法蛋，羽币按名次；之后不能再打',()=>{
+test('打倒白泽的那一下结算：第 1 名白泽蛋 + 200，第 2–6 名护法蛋，羽币按名次；只发一次，之后不能再打',()=>{
  const s=fixture(12);petRaidStart(s,acct(s,0),{endAt:end},now,cast);const r=s.settings.petRaid!;
- // everyone gets some damage in on the first 护法, more the later they come
- for(let i=1;i<12;i++){r.bosses[0].hp=50000;hit(s,i,now+i);s.players[i].pets!.items.forEach(p=>{delete p.fight;delete p.wounds})}
- r.bosses[0].hp=1;const down=hit(s,1,now+100);assert.ok(down.won);assert.equal(r.stage,1);assert.ok(r.bosses[0].downAt);
- s.players[1].pets!.items.forEach(p=>{delete p.fight;delete p.wounds});
- r.bosses[1].hp=1;hit(s,2,now+200);r.bosses[2].hp=1;s.players[2].pets!.items.forEach(p=>{delete p.fight;delete p.wounds});hit(s,2,now+300);
- assert.equal(r.stage,3);assert.equal(r.bosses[3].max,100000);
+ r.stage=3;r.bosses.slice(0,3).forEach(b=>{b.hp=0;b.downAt=now});
+ // everyone gets some damage in: one go each, one after another
+ let t=now;
+ for(let i=1;i<12;i++){r.bosses[3].hp=100000;const go=hit(s,i,t);t=go.end;advancePetRaid(s,t);heal(s,i)}
+ assert.ok(Object.keys(r.damage).length>=10);
  const before=new Map(s.players.map(p=>[p.id,treasureBalance(s,p.id)])),eggs=new Map(s.players.map(p=>[p.id,p.pets!.items.length]));
- s.players[3].pets!.items.forEach(p=>{delete p.fight;delete p.wounds});
- r.bosses[3].hp=1;const last=hit(s,3,now+400);assert.ok(last.won);
- assert.ok(r.wonAt);assert.ok(r.prizes&&r.prizes.length===11);
+ r.bosses[3].hp=1;const last=hit(s,3,t);
+ const first=timelineOf(last).events.find(e=>e.delta>0)!;
+ advancePetRaid(s,first.t);
+ assert.equal(r.wonAt,first.t);assert.ok(r.prizes&&r.prizes.length>=10);
  const top=r.prizes[0],lead=s.players.find(p=>p.id===top.playerId)!;
  assert.equal(top.rank,1);assert.equal(top.egg!.kind,'dragon');assert.equal(top.coins,200);
  assert.ok(lead.pets!.items.some(p=>p.id===top.egg!.petId&&p.source==='raid'&&!p.hatchedAt));
@@ -101,23 +135,29 @@ test('打倒护法换下一位；最后打倒白泽那一下结算：第 1 名�
  }
  assert.deepEqual(r.prizes.map(x=>x.damage),[...r.prizes.map(x=>x.damage)].sort((a,b)=>b-a),'by damage');
  assert.equal(raidCoinsFor(11),20);
- assert.throws(()=>hit(s,4,now+500),/已经被打倒/);
- assert.equal(s.audits.filter(x=>x.action==='petRaidWin').length,1);
- assert.ok(raidOver(s,now+500));
- // a 首领战 egg cannot be sold
- const v=petBattleView(s,acct(s,0),realmLedger(s,now+500),now+500);
- assert.equal(v.raid.raid!.prizes!.length,11);assert.equal(v.raid.raid!.on,false);
+ heal(s,4);assert.throws(()=>hit(s,4,first.t+10),/已经被打倒/);
+ assert.equal(advancePetRaid(s,first.t+20),false);
+ assert.equal(s.audits.filter(x=>x.action==='petRaidWin').length,1,'once');
+ assert.ok(raidOver(s,first.t+20));
+ const v=petBattleView(s,acct(s,0),realmLedger(s,first.t+20),first.t+20);
+ assert.equal(v.raid.raid!.prizes!.length,r.prizes.length);assert.equal(v.raid.raid!.on,false);
 });
 
-test('时间到了白泽没倒：不发奖，也不能再打；宗主可以改结束时间和首领剩下的气血，或者直接结束',()=>{
+test('时间到了白泽没倒：正在打的停在结束时间，不发奖，也不能再打；宗主可以改结束时间和首领剩下的气血，或者直接结束',()=>{
  const s=fixture();petRaidStart(s,acct(s,0),{endAt:end},now,cast);const r=s.settings.petRaid!;
- hit(s,1);
+ const go=hit(s,1,end-3000);
  assert.equal(raidOver(s,now),false);
- assert.throws(()=>hit(s,2,end),/已经结束/);assert.equal(r.prizes,undefined);assert.ok(raidOver(s,end));
- petRaidEdit(s,acct(s,0),{endAt:end+3600000,hp:1234,price:3},end-1000);
- assert.equal(r.endAt,end+3600000);assert.equal(r.bosses[0].hp,1234);assert.equal(r.price,3);
- assert.throws(()=>petRaidEdit(s,acct(s,1),{hp:1},now),/只有宗主/);
- petRaidStop(s,acct(s,0),{},end-500);assert.ok(r.stoppedAt);assert.throws(()=>hit(s,2,end-400),/已经结束/);
- assert.equal(r.prizes,undefined);
- const view=petRaidView(s,acct(s,1),end-400);assert.equal(view.raid!.on,false);assert.equal(view.raid!.me!.rank,1);
+ assert.throws(()=>hit(s,2,end),/已经结束/);
+ assert.equal(r.live.length,0);assert.ok(r.logs.p1.done<timelineOf(go).events.length);assert.ok(timelineOf(go).events.slice(0,r.logs.p1.done).every(e=>e.t<=end));
+ assert.equal(r.prizes,undefined);assert.ok(raidOver(s,end));
+ const t=fixture();petRaidStart(t,acct(t,0),{endAt:end},now,cast);const q=t.settings.petRaid!;
+ petRaidEdit(t,acct(t,0),{endAt:end+3600000,hp:1234,price:3},now);
+ assert.equal(q.endAt,end+3600000);assert.equal(q.bosses[0].hp,1234);assert.equal(q.price,3);
+ assert.throws(()=>petRaidEdit(t,acct(t,1),{hp:1},now),/只有宗主/);
+ hit(t,2,now+10);
+ petRaidStop(t,acct(t,0),{},now+20);assert.ok(q.stoppedAt);assert.equal(q.live.length,0);assert.throws(()=>hit(t,3,now+30),/已经结束/);
+ assert.equal(q.prizes,undefined);
+ const view=petRaidView(t,acct(t,2),now+40);assert.equal(view.raid!.on,false);
+ // a dry run on a copy changes nothing
+ const copy=structuredClone(q);advanceRaid(t,copy,now+50,'a0',Math.random,true);assert.deepEqual(copy.bosses,q.bosses);
 });

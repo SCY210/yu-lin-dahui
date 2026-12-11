@@ -9,7 +9,7 @@ import {applyTalismans,isTalismanAction} from './talismans';
 import {applyPets,isPetAction} from './pets';
 import {applyPetBattle,fruitHeal} from './pet-battle';
 import {applyPetDuel} from './pet-duel';
-import {applyPetRaid} from './pet-raid';
+import {advancePetRaid,applyPetRaid} from './pet-raid';
 import {applyPetSkills} from './pet-skills';
 import {applyBond,isBondAction} from './bonds';
 import {applyPairingOdds} from './pairing-odds';
@@ -122,6 +122,8 @@ export async function apply(s: State, a: Account, action: string, input: unknown
     if(applyTreasure(s,a,action,input,now)) return null;
     if(applyFrames(s,a,action,input,now)) return null;
     if(applyTalismans(s,a,action,input,now)) return null;
+    // 首领战: what the clock has decided (a go ended, a boss fell) counts before any pet action sees the pets
+    if(action.startsWith('pet'))advancePetRaid(s,now);
     if(action==='petCare'){fruitHeal(s,a,(input as {petId?:unknown}|null)?.petId,now,()=>applyPets(s,a,action,input,now));return null}
     if(applyPets(s,a,action,input,now)) return null;
     if(applyPetBattle(s,a,action,input,now)) return null;

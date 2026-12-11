@@ -78,3 +78,42 @@ export function raidFight(team:RaidFighter[],boss:RaidFighter&{aoe?:number;aoeNa
  }
  return {steps,rounds:round,team:me.pets.map(p=>p.hp),boss:foe.hp,won:foe.hp<=0,damage:start-foe.hp};
 }
+
+/** 实时（2026-12-11 宗主）: a go is fought once when it starts, but its moves land on the clock, one after another from
+ * `at` + lead, so several members' goes against the same boss interleave. The boss's 气血 at any moment is everyone's
+ * moves up to then, in time order (raidQueue); the move that brings it to 0 ends every go still going at that moment. */
+export const raidTiming={lead:1500,step:400,aoe:800} as const;
+export const raidStepMs=(s:Pick<RaidStep,'kind'>)=>s.kind==='aoe'?raidTiming.aoe:raidTiming.step;
+/** One move of a go on the clock: when it lands and how much 气血 it takes off the boss (negative: the boss healed). */
+export type RaidEvent={t:number;i:number;delta:number};
+export function raidTimeline(steps:RaidStep[],at:number,bossStart:number):{events:RaidEvent[];end:number}{
+ let t=at+raidTiming.lead,prev=bossStart;
+ const events=steps.map((s,i)=>{const e={t,i,delta:prev-s.hp.boss};prev=s.hp.boss;t+=raidStepMs(s);return e});
+ return {events,end:t};
+}
+/** The moves of the goes on now that land after the `done` ones and by `until`, in the order they count: by time, then
+ * the go that started first, then its own order. The same order on the server and on every phone. */
+/** A go as stored (lib/domain/pet-raid.ts RaidLog): enough to fight it again and to know how far it has counted. */
+export type RaidGo={id:string;playerId:string;at:number;seed:number;bv:number;team:RaidFighter[];boss:RaidFighter&{aoe?:number;aoeName?:string};done:number};
+/** A go's moves on the clock. Fighting it again takes about a millisecond; kept for the goes seen lately. */
+const timelines=new Map<string,{steps:RaidStep[];events:RaidEvent[];end:number}>();
+export function timelineOf(f:Pick<RaidGo,'id'|'at'|'seed'|'bv'|'team'|'boss'>){
+ const known=timelines.get(f.id);if(known)return known;
+ const steps=raidFight(f.team,f.boss,f.seed,f.bv).steps,t={steps,...raidTimeline(steps,f.at,f.boss.hp)};
+ timelines.set(f.id,t);if(timelines.size>64)timelines.delete(timelines.keys().next().value!);
+ return t;
+}
+/** The boss's 气血 at `until`, from `hp` with the goes counted up to their `done`: for a page between refreshes. Stops at
+ * the move that brings it to 0, and says whose go that was. */
+export function raidProject(hp:number,max:number,goes:RaidGo[],until:number){
+ const done=new Map(goes.map(f=>[f.id,f.done]));let fell:{t:number;goId:string;playerId:string}|undefined;
+ for(const e of raidQueue(goes.map(f=>({f,events:timelineOf(f).events})),until)){
+  hp=e.delta>0?Math.max(0,hp-e.delta):Math.min(max,hp-e.delta);done.set(e.f.id,e.i+1);
+  if(hp<=0){fell={t:e.t,goId:e.f.id,playerId:e.f.playerId};break}
+ }
+ return {hp,done,fell};
+}
+export function raidQueue<F extends {id:string;at:number;done:number}>(goes:{f:F;events:RaidEvent[]}[],until:number){
+ return goes.flatMap(({f,events})=>events.slice(f.done).filter(e=>e.t<=until).map(e=>({...e,f})))
+  .sort((a,b)=>a.t-b.t||a.f.at-b.f.at||(a.f.id<b.f.id?-1:a.f.id>b.f.id?1:0)||a.i-b.i);
+}
