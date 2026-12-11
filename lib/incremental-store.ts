@@ -1,9 +1,12 @@
 /** Server-only raw-row snapshots. Every reuse checks D1 in a fresh transaction; callers get their own parsed state.
  * Nothing here is sent to clients or used to authorize a viewer. SQL triggers include deletes and non-store writers. */
+import {historyNeutral} from './history-key';
 export type StoredRow={id:string;payload:string};
 type Head={revision:number;cursor:number;first:number};
 type Change={seq:number;table_name:string;row_id:string;payload:string|null};
-type Snapshot={head:Head;tables:Map<string,Map<string,string>>;bytes:number};
+/** `history`: the same while every change since it was set left the club history alone (lib/history-key.ts). Named by
+ * revision and change cursor, so a write that bypasses the store (no new revision) still gets a new one. */
+type Snapshot={head:Head;tables:Map<string,Map<string,string>>;bytes:number;history:string};
 /** The retained snapshot is bounded so one isolate never keeps an unbounded copy. A read over the cap still works but
  * falls back to a full read on every request, which multiplies D1 rows read and CPU: in December 2026 the real club
  * reached 17.46 MiB (UTF-16) and crossed the earlier 16 MiB cap. Every request already materialises the whole state, so
@@ -33,7 +36,8 @@ export function createIncrementalStore(db:D1Database,names:readonly string[]){
   const rows=new Map(tables.map((name,i)=>[name,new Map(batch[i+1].results.map(row=>{
    const id=String(row.id),payload=String(row.payload);bytes+=2*(id.length+payload.length);return [id,payload];
   }))]));
-  return {head:head(batch[0].results[0]),tables:rows,bytes};
+  const top=head(batch[0].results[0]);
+  return {head:top,tables:rows,bytes,history:'f'+top.revision+'.'+top.cursor};
  }
  async function next():Promise<Snapshot>{
   const before=cached;
@@ -46,16 +50,17 @@ export function createIncrementalStore(db:D1Database,names:readonly string[]){
   if(latest.cursor<before.head.cursor||latest.revision<before.head.revision||
      (latest.first>before.head.cursor+1)||changes.length>maximumChanges||
      (latest.cursor>before.head.cursor&&changes.at(-1)?.seq!==latest.cursor))return full();
-  const tables=new Map(before.tables),copied=new Set<string>();let bytes=before.bytes;
+  const tables=new Map(before.tables),copied=new Set<string>();let bytes=before.bytes,neutral=true;
   for(const change of changes){
    if(!allowed.has(change.table_name)||(change.table_name==='settings'&&change.row_id!=='club'))throw new Error('Invalid incremental snapshot table');
    if(!copied.has(change.table_name)){tables.set(change.table_name,new Map(tables.get(change.table_name)));copied.add(change.table_name)}
    const table=tables.get(change.table_name)!,old=table.get(change.row_id);
+   if(neutral&&!historyNeutral(change.table_name,old,change.payload))neutral=false;
    if(old!==undefined)bytes-=2*(change.row_id.length+old.length);
    if(change.payload===null)table.delete(change.row_id);
    else{table.set(change.row_id,change.payload);bytes+=2*(change.row_id.length+change.payload.length)}
   }
-  return {head:latest,tables,bytes};
+  return {head:latest,tables,bytes,history:neutral?before.history:'r'+latest.revision+'.'+latest.cursor};
  }
  return {
   async read(){
@@ -64,7 +69,7 @@ export function createIncrementalStore(db:D1Database,names:readonly string[]){
     return snapshot});queue=job.then(()=>undefined,()=>undefined);
    const snapshot=await job;
    // The restore closure captures an immutable snapshot, never the moving cache head.
-   return {revision:snapshot.head.revision,rows:(name:string):StoredRow[]=>Array.from(snapshot.tables.get(name)??[],([id,payload])=>({id,payload}))};
+   return {revision:snapshot.head.revision,history:snapshot.history,rows:(name:string):StoredRow[]=>Array.from(snapshot.tables.get(name)??[],([id,payload])=>({id,payload}))};
   },
  };
 }

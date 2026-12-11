@@ -1,3 +1,4 @@
+import {historyKeyOf} from './history-key';
 import {googleMapsUrl} from './venues';
 import {canUseSimulation} from './domain/simulation-access';
 import {profileEditMode} from './domain/profile-permissions';
@@ -107,8 +108,11 @@ function projectView(s:State,a:Account,period:string,year:number,now:number,shar
  // Realms, 修为 and strength labels settle per activity, while ranking points stay live.
  const guests=sharedStateValue(base,'guests',now,()=>guestIds(history))??guestIds(history);
  const quarter=rankingQuarter(period);
+ // The history-only results key by the history version of the shared, unchanged state (lib/history-key.ts): a 首领战
+ // save leaves them alone. Any other state keys by its revision, as before.
+ const historyVersion=shared&&Object.isFrozen(base)?historyKeyOf(base)??shared.revision:shared?.revision;
  const computeShared=()=>{const ledger=shared?sharedRealmLedger(history,now):realmLedger(history,now);return {ledger,monthly:activityId?[]:leaderboard(history,period,now,ledger),quarterly:activityId?[]:quarterlyLeaderboard(history,quarter,now,ledger),annual:activityId?[]:annualLeaderboard(history,year,now,ledger),singlesQuarterly:activityId?[]:singlesQuarterlyLeaderboard(history,quarter,now,ledger),singlesAnnual:activityId?[]:singlesAnnualLeaderboard(history,year,now,ledger),socialParts:activityId?{stats:[],funny:[],annual:[]}:socialHistoryParts(history,period,year,ledger.snapshot)}};
- const {ledger,monthly,quarterly,annual,singlesQuarterly,singlesAnnual,socialParts}=shared?sharedClubValue((activityId?'activity|':'')+shared.revision+'|'+period+'|'+year,now,()=>sharedViewValidUntil(history,now),computeShared):computeShared();
+ const {ledger,monthly,quarterly,annual,singlesQuarterly,singlesAnnual,socialParts}=shared?sharedClubValue((activityId?'activity|':'')+historyVersion+'|'+period+'|'+year,now,()=>sharedViewValidUntil(history,now),computeShared):computeShared();
  const historicalMatches=new Map(history.matches.map(m=>[m.id,m]));
  const visibleHistory=new Set(history.events.filter(e=>admin||e.status!=='draft'||e.creatorId===a.id).map(e=>e.id));
  const knownEvents=new Set(history.events.map(e=>e.id));
@@ -117,11 +121,11 @@ function projectView(s:State,a:Account,period:string,year:number,now:number,shar
  // own all share one result per revision.
  const visibility=admin?'admin':'drafts:'+history.events.filter(e=>e.status==='draft'&&e.creatorId===a.id).map(e=>e.id).sort().join(',');
  // 灵符 (lib/domain/talismans.ts): what each used talisman did, from the same ledger as the boards.
- const charms=sharedStateValue(base,'charms',now,()=>ledgerTalismanEffects(history,ledger,now))??ledgerTalismanEffects(history,ledger,now),ownerView=isClubOwner(s,a);
+ const charms=(shared?sharedClubValue('charms|'+historyVersion,now,()=>sharedViewValidUntil(history,now),()=>ledgerTalismanEffects(history,ledger,now)):undefined)??ledgerTalismanEffects(history,ledger,now),ownerView=isClubOwner(s,a);
  const computeVisible=()=>({achievements:achievementSnapshot({...history,events:s.events,matches:s.matches},now),avatarStreaks:activeAvatarStreaks(streakGames,historicalMatches,rankingQuarter(month(now)),charms.kept)});
- const {achievements,avatarStreaks}=shared?sharedClubValue(shared.revision+'|'+visibility,now,()=>sharedViewValidUntil(history,now),computeVisible):computeVisible();
+ const {achievements,avatarStreaks}=shared?sharedClubValue(historyVersion+'|'+visibility,now,()=>sharedViewValidUntil(history,now),computeVisible):computeVisible();
  // Bond facts depend on stored history, not the viewer. Selection and admin access stay in bondView per request.
- const bonds=shared?sharedClubValue('bonds|'+shared.revision,now,()=>sharedViewValidUntil(history,now),()=>bondHistory(history)):bondHistory(history);
+ const bonds=shared?sharedClubValue('bonds|'+historyVersion,now,()=>sharedViewValidUntil(history,now),()=>bondHistory(history)):bondHistory(history);
  const noStreak={singles:0,doubles:0};
  const members=new Set(history.accounts.map(account=>account.playerId));
  // Normal screens never consume a per-game rating replay. The explicit history preview still returns it,

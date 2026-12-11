@@ -1,3 +1,4 @@
+import {rememberHistoryKey} from './history-key';
 import { env } from 'cloudflare:workers';
 import { emptyState, type State, type Account } from './domain/types';
 import { parseStoredObject, PersistenceError } from './persistence-payload';
@@ -70,6 +71,7 @@ export async function readClubSnapshot(): Promise<{ revision: number; restore: (
                 else assignRecords(state,name,snapshot.rows(name));
             }
             const policy=profileRestrictionsFromConfig(env.PROFILE_GENDER_ONLY_PLAYER_IDS);if(policy)state.profileRestrictions=policy;
+            rememberHistoryKey(state,snapshot.history);
             return state;
         };
         return {revision:snapshot.revision,restore};
