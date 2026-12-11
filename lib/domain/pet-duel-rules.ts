@@ -1,5 +1,5 @@
 import type {PetKind} from './pet-catalog';
-import {usableMoves,canRebirth,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,rebirthShare,supportMove,artPower,battleRulesVersion,turnsClear,damaging,hitsOf,isArt,movesOf,side,skillDamageFactor,moveHealShare,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
+import {usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type PuniSealId,type PuniEvent,canRebirth,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,rebirthShare,supportMove,artPower,battleRulesVersion,turnsClear,damaging,hitsOf,isArt,movesOf,side,skillDamageFactor,moveHealShare,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
  * Everything here is pure: the room (lib/pet-duel-room.ts) keeps a DuelState, applies each move with applyDuelMove and
@@ -22,8 +22,8 @@ export type DuelFighter=Fighter&{petId:string;name:string;affinity?:number;
 export type PetState=Side&{petId:string;name:string;/** came in and has not moved yet */fresh:boolean;/** its last attack missed */missed:boolean;
  /** 首领战：首领这一招对它最多还能打掉多少气血（pet-raid-rules.ts raidSurvive），只在首领出招时有 */capLeft?:number};
 export type DuelSide={playerId:string;pets:PetState[];active:number;moves:number};
-export type DuelHit={damage:number;crit?:boolean;miss?:boolean;strong?:boolean;weak?:boolean;/** 打在透明的身上（规则 v12） */immune?:boolean};
-export type DuelStep={n:number;by:0|1;pet:number;kind:'skill'|'switch'|'replace'|'skip'|'burn'|'forfeit';move?:SkillId;name?:string;
+export type DuelHit={damage:number;crit?:boolean;miss?:boolean;strong?:boolean;weak?:boolean;seal?:PuniSealId;/** 打在透明的身上（规则 v12） */immune?:boolean};
+export type DuelStep={n:number;by:0|1;pet:number;kind:'skill'|'passive'|'switch'|'replace'|'skip'|'burn'|'forfeit';move?:SkillId;name?:string;
  to?:number;hits?:DuelHit[];heal?:number;/** 透明中回的气血（规则 v12） */clearHeal?:number;burn?:number;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;foiled?:boolean;/** 这一方变透明了（规则 v9） */clear?:0|1;
  hp:[number[],number[]];active:[number,number]};
 export type DuelEnd={winner:0|1;reason:'knockout'|'limit'|'forfeit'|'left'};
@@ -45,7 +45,7 @@ const snapshot=(st:DuelState):Pick<DuelStep,'hp'|'active'>=>({hp:[st.sides[0].pe
  * first; equally fast, the challenged side does. */
 export function startDuel(teams:[{playerId:string;pets:DuelFighter[]},{playerId:string;pets:DuelFighter[]}],seed:number,bv:number=battleRulesVersion):DuelState{
  const sides=teams.map(t=>({playerId:t.playerId,pets:t.pets.map(f=>pet(f,bv)),active:0,moves:0})) as [DuelSide,DuelSide];
- const turn:0|1=sides[0].pets[0].spd>sides[1].pets[0].spd?0:1;
+ const a=sides[0].pets[0],b=sides[1].pets[0],turn:0|1=puniFirst(a,b,bv)?0:puniFirst(b,a,bv)?1:a.spd>b.spd?0:1;
  return {v:duelRulesVersion,bv,rng:seed>>>0,turn,sides,steps:[]};
 }
 /** The skills it may use now: those of its stage, not cooling down. 涅槃 works by itself. */
@@ -70,6 +70,11 @@ function fallen(st:DuelState,i:0|1){
  if(!standing(st.sides[i]))finish(st,{winner:(1-i) as 0|1,reason:'knockout'});
  else st.replace=i;
 }
+function passive(st:DuelState,i:0|1,e:PuniEvent){
+ const step:DuelStep={n:st.steps.length,by:i,pet:st.sides[i].active,kind:'passive',move:e.id,name:`魂印·${puniPassives.find(x=>x.id===e.id)!.name}`,note:e.note,...(e.heal?{heal:e.heal}:{}),...(e.damage?{hits:[{damage:e.damage}]}:{}),...snapshot(st)};
+ if(e.damage&&fall(st,1-i as 0|1,step))fallen(st,1-i as 0|1);Object.assign(step,snapshot(st));st.steps.push(step);
+}
+function enter(st:DuelState,i:0|1){const event=puniEnter(activeOf(st,i),activeOf(st,1-i as 0|1),st.bv);if(event)passive(st,i,event)}
 
 /** Apply a player's choice. Throws on a choice that is not theirs to make or not allowed; the room then ignores it. */
 export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
@@ -79,7 +84,9 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
  if(st.replace===i){
   if(move.type!=='switch'||!me.pets[move.to]||me.pets[move.to].hp<=0)throw new Error('选一只还没倒下的灵宠上场');
   me.active=move.to;me.pets[move.to].fresh=true;st.replace=undefined;
+  if(me.pets[move.to].puni)me.pets[move.to].puni!.entered=false;
   st.steps.push({n:st.steps.length,by:i,pet:move.to,kind:'replace',to:move.to,name:me.pets[move.to].name,...snapshot(st)});
+  enter(st,i);
   return st.steps.slice(from);
  }
  me.moves++;
@@ -87,6 +94,9 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
  // 残血开局 (v17): a 樱冠六角 on the field already below half (from the start, or switched in) turns clear now
  let opened:0|1|undefined;
  if(st.bv>=clearOpenSince)for(const j of [i,1-i] as (0|1)[])if(turnsClear(activeOf(st,j),st.bv))opened=j;
+ enter(st,i);enter(st,1-i as 0|1);
+ if(me.moves===st.sides[1-i as 0|1].moves+1&&puniFirst(p,activeOf(st,1-i as 0|1),st.bv))passive(st,i,{id:'seal_eternal',note:'永恒魂印：气血占优，优先行动'});
+ const immune=puniPurify(p,st.bv);if(immune)passive(st,i,immune);
  // at the start of its own move, what protected it through the other side's moves wears off
  if(p.guard)p.guard--;if(p.armor)p.armor--;
  // 透明 (v12) counts its own moves too: each one while still clear afterwards brings back 10%
@@ -95,7 +105,9 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
   if(move.to===me.active||!me.pets[move.to]||me.pets[move.to].hp<=0)throw new Error('选一只还没倒下的后备灵宠');
   for(const k of Object.keys(p.cd) as SkillId[])if(p.cd[k])p.cd[k]!--;
   me.active=move.to;me.pets[move.to].fresh=true;
+  if(me.pets[move.to].puni)me.pets[move.to].puni!.entered=false;
   st.steps.push({n:st.steps.length,by:i,pet:move.to,kind:'switch',to:move.to,name:me.pets[move.to].name,...snapshot(st)});
+  enter(st,i);
  }else{
   const skill=usableMoves(p.f,p.cd,st.bv).find(s=>s.id===move.skill);
   if(!skill)throw new Error('这个技能现在用不了');
@@ -112,10 +124,11 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
     if(p.hp<=0)fallen(st,i);
    }
   }
+  if(!st.end)puniTurnEnd(p,activeOf(st,1-i as 0|1),st.bv,()=>draw(st),e=>passive(st,i,e));
  }
  if(healed&&st.steps[from])st.steps[from].clearHeal=healed;
  if(opened!==undefined&&st.steps[from]&&st.steps[from].clear===undefined)st.steps[from].clear=opened;
- if(!st.end){st.turn=(1-i) as 0|1;checkLimit(st)}
+ if(!st.end){st.turn=(1-i) as 0|1;if(st.sides[0].moves===st.sides[1].moves){if(puniFirst(activeOf(st,0),activeOf(st,1),st.bv))st.turn=0;else if(puniFirst(activeOf(st,1),activeOf(st,0),st.bv))st.turn=1}checkLimit(st)}
  return st.steps.slice(from);
 }
 /** Leaving the room or giving up: the other side wins. */
@@ -128,12 +141,14 @@ export function forfeitDuel(st:DuelState,i:0|1,reason:'forfeit'|'left'){
 
 function fall(st:DuelState,i:0|1,step:DuelStep){
  const p=activeOf(st,i);if(p.hp>0){if(turnsClear(p,st.bv))step.clear=i;return false}
+ if(puniRewind(p,activeOf(st,1-i as 0|1),st.bv)){step.rise=true;step.note='轮回魂印：回溯至上次回合结束的状态';return false}
  if(canRebirth(p.f,st.bv)&&!p.reborn){p.reborn=true;p.hp=Math.round(bodyOf(p.f)*rebirthShare(st.bv));step.rise=true;step.note=rebirthNote[p.f.kind];return false}
  step.down=true;return true;
 }
 /** One hit (exported for the 首领战 group attack, lib/domain/pet-raid-rules.ts). */
 export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:{ignoreDef?:boolean;noWeak?:boolean;crit?:number}={}):DuelHit{
  if(foe.clear)return {damage:0,immune:true};
+ if(puniPreventHit(foe,me,st.bv))return {damage:0,immune:true,seal:'seal_void'};
  if(foe.dodge){foe.dodge=false;if(foe.dodgeOdds>=1||draw(st)<foe.dodgeOdds)return {damage:0,miss:true}}
  if(draw(st)<0.07)return {damage:0,miss:true};
  let el=(me.f as DuelFighter).noElement||(foe.f as DuelFighter).noElement?1:duelElement(me.f.kind,foe.f.kind,st.bv);if(opts.noWeak&&el<1)el=1;
@@ -145,6 +160,7 @@ export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:{
  // 首领战（pet-raid-rules.ts raidSurvive）：首领这一招对它最多还能打掉多少；普通斗法和约战没有这一项
  if(foe.capLeft!==undefined){damage=Math.min(damage,Math.max(0,foe.capLeft));foe.capLeft-=damage}
  foe.hp=Math.max(0,foe.hp-damage);
+ if(damage)puniDamaged(foe,me,st.bv);
  return {damage,...(crit?{crit}:{}),...(el>1?{strong:true}:{}),...(el<1?{weak:true}:{})};
 }
 const lurkOdds=0.6,feintOdds=0.75;
@@ -154,6 +170,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  const wasFresh=foe.fresh,foeMissed=foe.missed;me.fresh=false;
  if(me.stunned){me.stunned=false;step.kind='skip';step.stunned=true;step.note=me.iced?'被冰封，动弹不得':'被麻痹，动弹不得';me.iced=false;st.steps.push(step);return}
  if(me.foiled){me.foiled=false;step.kind='skip';step.foiled=true;step.note='被声东击西骗过，扑了个空';me.missed=true;st.steps.push(step);return}
+ if(me.puniBlocked){me.puniBlocked=false;step.kind='skip';step.foiled=true;step.note='元素魂印：本次技能失效';st.steps.push(step);return}
  if(move.cd)me.cd[move.id]=move.cd;
  const v=st.bv,lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv,v,me.f.kind):undefined;
  const effect=skillEffectId(move.id);
@@ -179,7 +196,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(effect==='soar'){me.dodge=true;me.dodgeOdds=1;step.note='扶摇而上'}
  if(effect==='cry'||effect==='lull'){foe.weak=3;step.note='对方攻击下降'}
  if(effect==='mend'){me.guard=Math.max(me.guard,1);step.note='月华护体'}
- if(effect==='bubble'){for(const s of movesOf(foe.f,v))if(s.cd>0&&s.id!=='rebirth')foe.cd[s.id]=(foe.cd[s.id]??0)+1;step.note='对方技能冷却 +1'}
+ if(effect==='bubble'){if(hasPuniSeal(foe.f,'seal_purity',v))step.note='圣洁魂印：免疫冷却延长';else{for(const s of movesOf(foe.f,v))if(s.cd>0&&s.id!=='rebirth')foe.cd[s.id]=(foe.cd[s.id]??0)+1;step.note='对方技能冷却 +1'}}
  if(effect==='kindle'){me.charged=true;step.note='下一击 ×2'}
  if(effect==='veil'){me.guard=Math.max(me.guard,1);step.note='水幕护体'}
  if(effect==='jade'){me.armor=3;step.note='防御上升'}
@@ -191,8 +208,11 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(share!==undefined){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(bodyOf(me.f)*share));step.heal=me.hp-before}
  if(move.id==='swallow'||move.id==='heart'){const dealt=hits.reduce((n,h)=>n+h.damage,0),before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(dealt/2));if(me.hp>before)step.heal=me.hp-before}
  if(hits.length){step.hits=hits;me.missed=!landed}
+ const purified=puniPurify(foe,v);
  Object.assign(step,snapshot(st));
  const down=fall(st,j,step);Object.assign(step,snapshot(st));st.steps.push(step);
+ if(purified)passive(st,j,purified);
+ if(hits.some(h=>h.seal==='seal_void'))passive(st,j,{id:'seal_void',note:'虚无魂印：免疫这次攻击伤害'});
  if(down){fallen(st,j);return}
  if(move.id==='tailwind'&&landed&&foe.hp>0){
   const again:DuelStep={n:st.steps.length,by:i,pet:mine.active,kind:'skill',move:'basic',name:'顺风追击',hits:[duelHit(st,me,foe,1)],...snapshot(st)};

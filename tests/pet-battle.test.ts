@@ -239,10 +239,10 @@ test('赢了回血: 赢的一方回复上限 50% 的气血，不超过上限；�
  assert.equal(winnerHpAt(winnerHealSince-1,0,80,30,100),30,'before 赢了回血: nothing');assert.equal(winnerHpAt(winnerHealSince,0,80,30,100),55);assert.equal(winnerHpAt(winnerMaxSince,0,80,30,100),80);
  // in a real battle: whoever wins, the stored 气血 follows the rule; the loser keeps what the fight left
  const seen=new Set<number>();
- for(let k=0;k<12;k++){
+ for(let k=0;k<24;k++){
   const s=fixture(),mine=give(s,'A','dragon','adult'),theirs=give(s,'B',k%2?'water':'tiger','adult');
   mine.fight={hp:Math.round(petMaxHp('dragon','adult',5)*0.8),at:t0-1};theirs.fight={hp:Math.round(petMaxHp(theirs.kind,'adult',5)*0.7),at:t0-1};
-  const log=petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},t0,()=>k/12),r=fight(log.attacker,log.defender,log.seed);
+  const log=petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},t0,()=>k/24),r=fight(log.attacker,log.defender,log.seed);
   const won=log.winner===0?mine:theirs,lost=log.winner===0?theirs:mine,start=[log.attacker.hp,log.defender.hp][log.winner];
   const max=[log.attacker.max,log.defender.max][log.winner],left=r.hp[log.winner],back=Math.min(max,left+Math.round(max/2));
   if(log.winner===1)assert.equal(won.fight!.hp,Math.max(start,back),'守家赢了：回复上限一半，不低于开打前');

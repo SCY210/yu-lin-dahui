@@ -39,6 +39,9 @@ try{
  // a baby: two moves, no 秘术 yet
  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'b',kind:'water',stage:'baby'},learning:learning(9,{b:{skills:{},arts:[],artOn:null,equipped:[]}}),open,busy:false})));
  assert.ok(page().includes('成年以后才能学'));assert.ok(!button('学习'));
+ // 谱尼魂印单列为被动，没有修炼或携带按钮；普通主动招式与秘术仍可升级。
+ await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'p',kind:'puni',stage:'ascend'},learning:learning(20,{p:{skills:{},arts:[],equipped:[],carried:['basic','roar','regen','thunder'],choices:[]}}),open,busy:false})));
+ const souls=ui.root.findByProps({'aria-label':'七道被动魂印'});assert.equal(souls.findAllByType('li').length,7);assert.equal(souls.findAllByType('button').length,0);assert.ok(text(souls).includes('不占四个主动技能位'));assert.ok(page().includes('圣灵魔闪光 Lv.1'));
  await act(()=>ui.unmount());
  // the 商店 card: buy several at once at the price shown
  const data={treasureShop:{balance:100,pets:{battle:{learning:learning(58,{})}}}};

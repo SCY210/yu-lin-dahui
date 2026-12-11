@@ -4,6 +4,7 @@ import {holdReplayOpen} from '../lib/client/pet-news';
 import type {ClubData} from '../lib/contracts/club';
 import {petInfo} from '../lib/domain/pet-catalog';
 import {duelEndText,duelStepText,openDuelRoom} from '../lib/client/pet-duel';
+import {PetMark} from './pet-mark';
 
 /** 灵宠约战 (docs/PET_DUEL.md) in the 斗法 section: look for an opponent in the lobby (lib/pet-duel-lobby.ts), see where
  * the duel stands, go into its room, and the past duels with their moves. The room itself is app/pet-duel-room.tsx. */
@@ -17,7 +18,7 @@ export function DuelBlock({battle,run,busy}:{battle:BattleView;run:Run;busy:bool
  return battle.duel?<Duel battle={battle} duel={battle.duel} run={run} busy={busy}/>:null;
 }
 function Duel({battle,duel:d,run,busy}:{battle:BattleView;duel:BattleView['duel'];run:Run;busy:boolean}){
- const [size,setSize]=useState(1),[matching,setMatching]=useState<number|null>(null),[shown,setShown]=useState<string|null>(null);
+ const [size,setSize]=useState(1),[matching,setMatching]=useState<number|null>(null),[shown,setShown]=useState<string|null>(null),[rules,setRules]=useState(false);
  const current=d.current,lobby=useLobby(matching===null);
  const block=battle.block??'';
  const sizes=d.sizes.filter(n=>n<=Math.max(1,d.roster));
@@ -27,25 +28,32 @@ function Duel({battle,duel:d,run,busy}:{battle:BattleView;duel:BattleView['duel'
  useEffect(()=>{void import('./pet-duel-room').catch(()=>undefined)},[]);
  const others=Object.entries(lobby??{}).filter(([,n])=>n>0);
  return <section className="pd-invite" aria-label="约战">
-  <b>约战 <small>随机匹配一位同时在找对手的球友，两人轮流亲自出招</small></b>
+  {/* 好看一点 (宗主 2026-12-11): a banner with the sizes as buttons and one big button; the past duels as cards */}
+  <div className="pd-hero">
+  <div className="pd-hero-head"><span className="pd-vs" aria-hidden="true">VS</span><div><b>约战</b><small>随机匹配一位同时在找对手的球友，两人轮流亲自出招</small></div></div>
   {current?current.status==='accepted'?<div className="pd-invite-row"><span>和{current.mine?current.toName:current.fromName}的约战开始了</span><button type="button" className="primary" onClick={()=>openDuelRoom(current.id)}>进入房间</button></div>
    :current.mine?<div className="pd-invite-row"><span>已邀请{current.toName}约战（各 {current.size} 只），等对方回应</span>
     <button type="button" className="ghost" disabled={busy} onClick={()=>void run('petDuelCancel',{duelId:current.id}).catch(()=>undefined)}>取消</button></div>
    :<div className="pd-invite-row"><span>{current.fromName}邀你约战（各 {current.size} 只）</span>
     <button type="button" className="primary" disabled={busy} onClick={()=>void run('petDuelAnswer',{duelId:current.id,accept:true}).then(()=>openDuelRoom(current.id)).catch(()=>undefined)}>接受</button>
     <button type="button" className="ghost" disabled={busy} onClick={()=>void run('petDuelAnswer',{duelId:current.id,accept:false}).catch(()=>undefined)}>拒绝</button></div>
-  :<div className="pd-invite-row">
-    <select aria-label="比几只" value={size} onChange={e=>setSize(Number(e.target.value))}>{sizes.map(n=><option key={n} value={n}>{n} 只对 {n} 只{lobby?.[n]?`（${lobby[n]} 人在等）`:''}</option>)}</select>
-    <button type="button" className="secondary" disabled={busy||!!block||d.roster<size} onClick={()=>setMatching(size)}>开始匹配</button>
-   </div>}
-  {!current&&others.length>0&&<small className="pet-note pd-lobby">现在有人在找对手：{others.map(([n,k])=>`${n} 只对 ${n} 只 ${k} 人`).join('、')}，选一样的只数就能马上配上。</small>}
-  {!current&&(block||d.roster<1)&&<small className="pet-note">{block||'还没有能出战的灵宠'}</small>}
-  <small className="pet-note">只和选了一样只数的人配对，最多等 3 分钟，匹配期间别人不能出征打你。算一次出征。每招 20 秒，超时自动普通攻击；离开房间超过 20 秒算认输。约战里五行克制 ×1.3，可以换宠。</small>
-  {d.logs.length>0&&<ul className="pb-logs">{d.logs.map(l=>{const you=l.side,won=l.winner===you,them=(1-you) as 0|1;
-   return <li key={l.id}><span><b className={won?'win':'lose'}>{won?'胜':'负'}</b> 约战{l.names[them]} · {l.size} 只 · {reasonText[l.reason]}{won&&l.coins?` · +${l.coins} 羽币`:''}</span>
+  :<>
+    <div className="pd-sizes" role="group" aria-label="比几只">{sizes.map(n=><button key={n} type="button" aria-pressed={size===n} onClick={()=>setSize(n)}><b>{n} 对 {n}</b><small>{lobby?.[n]?`${lobby[n]} 人在等`:'各派 '+n+' 只'}</small></button>)}</div>
+    <button type="button" className="primary pd-go" disabled={busy||!!block||d.roster<size} onClick={()=>setMatching(size)}>开始匹配</button>
+   </>}
+  {!current&&others.length>0&&<small className="pd-lobby">现在有人在找对手：{others.map(([n,k])=>`${n} 只对 ${n} 只 ${k} 人`).join('、')}，选一样的只数就能马上配上。</small>}
+  {!current&&(block||d.roster<1)&&<small className="pd-block">{block||'还没有能出战的灵宠'}</small>}
+  </div>
+  <div className="pd-facts"><span>最多等 3 分钟</span><span>每招 20 秒</span><span>克制 ×1.3</span><span>可以换宠</span><span>算一次出征</span>
+   <button type="button" className="pd-rules-toggle" aria-expanded={rules} onClick={()=>setRules(x=>!x)}>{rules?'收起':'完整规则'}</button></div>
+  {rules&&<small className="pet-note">只和选了一样只数的人配对，最多等 3 分钟，匹配期间别人不能出征打你。算一次出征。每招 20 秒，超时自动普通攻击；离开房间超过 20 秒算认输。约战里五行克制 ×1.3，可以换宠。</small>}
+  {d.logs.length>0&&<><h3 className="pb-sub">约战记录 <small>最近 {d.logs.length} 场</small></h3><ul className="pb-logs pb-records pd-records">{d.logs.map(l=>{const you=l.side,won=l.winner===you,them=(1-you) as 0|1;
+   return <li key={l.id} className={won?'win':'lose'}><div className="pd-rec-teams" aria-hidden="true"><span>{l.pets[you].map(p=><PetMark key={p.petId} kind={p.kind} stage={p.stage} size="ring"/>)}</span><i>VS</i><span>{l.pets[them].map(p=><PetMark key={p.petId} kind={p.kind} stage={p.stage} size="ring"/>)}</span></div>
+    <div><b className={won?'win':'lose'}>{won?'胜':'负'}</b> 约战{l.names[them]} · {l.size} 只 · {reasonText[l.reason]}{won&&l.coins?` · +${l.coins} 羽币`:''}
+     <small>{l.pets[you].map(p=>`${p.name||label(p.kind)} ${p.end}/${p.max}`).join('、')}</small></div>
     <div className="pet-actions"><button type="button" className="ghost" aria-expanded={shown===l.id} onClick={()=>setShown(x=>x===l.id?null:l.id)}>{shown===l.id?'收起':'看过程'}</button></div>
     {shown===l.id&&<ol className="pd-log">{l.steps.map(x=><li key={x.n}>{duelStepText(x,you,l.names,[l.pets[0].map(p=>({name:p.name,kind:p.kind})),l.pets[1].map(p=>({name:p.name,kind:p.kind}))])}</li>)}</ol>}
-    <small className="pet-note">{l.pets[you].map(p=>`${p.name||label(p.kind)} ${p.end}/${p.max}`).join('、')}</small></li>})}</ul>}
+    </li>})}</ul></>}
  {matching!==null&&<Matching size={matching} onMatched={matched} onClose={()=>setMatching(null)}/>}
  </section>;
 }

@@ -56,7 +56,7 @@ try{
  assert.equal(renderer.toJSON(),null,'another tab is open: nothing shown');
  await act(()=>renderer.update(React.createElement(PetBattleSection,{data:data(battle()),open,run,busy:false,active:true})));
  assert.ok(page().includes('还能出征 1/5 次'),'the head says how many sorties are left');
- assert.ok(page().includes('碧玉麒麟 · 成年 Lv.3 · 五行无克'),'fire against earth');
+ assert.ok(page().includes('碧玉麒麟 · 成年 Lv.3')&&page().includes('五行无克'),'fire against earth');
  assert.ok(!page().includes('品阶低于你的'),'any stage may be challenged');
  assert.equal(button('重伤中').props.disabled,true);
  assert.equal(button('重伤后休养中').props.disabled,true,'knocked out and not yet back at 50%');
@@ -65,13 +65,14 @@ try{
  assert.ok(forms.at(-1).description.includes('被打空就重伤'));
  assert.ok(forms.at(-1).description.includes('赢了得到战意，还能回复上限 50% 的气血。输了扣 5 羽币。'),'the same stage and level: all of it, and what losing costs');
  // 阿C's carried pet is 重伤: another of theirs stands in, and says so
- assert.ok(page().includes('青羽灵雀 · 幼崽 Lv.1 · 替补守家'));assert.ok(!page().includes('碧玉麒麟 · 成年 Lv.3 · 替补守家'));
+ {const card=name=>text(renderer.root.findAll(n=>n.type==='li'&&text(n).includes(name))[0]);
+  assert.ok(card('阿C').includes('青羽灵雀 · 幼崽 Lv.1')&&card('阿C').includes('替补守家'));assert.ok(!card('阿B').includes('替补守家'));}
  await act(()=>buttons().filter(b=>text(b)==='挑战')[1].props.onClick());
  assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{targetId:'C',petId:'p1'});assert.ok(forms.at(-1).description.includes('由它替补守家'));
  assert.ok(forms.at(-1).description.includes('你比对方高 1 阶，赢了击倒羽币、亲密和回血只有平常的 50%（回复上限 25% 的气血）。输了扣 5 羽币。'),'以大欺小 by stage is said before the fight; 2 levels higher takes nothing off (v21)');
  // Out of sorties: every challenge is off, with the reason.
  await mount(React.createElement(PetBattleSection,{data:data(battle({sorties:{left:0,cap:5,next:Date.now()+7*60000},block:'出征次数用完了，约 7 分钟后回来 1 次'})),open,run,busy:false}));
- assert.ok(page().includes('出征次数用完了，约 7 分钟后回来 1 次，现在不能出征'));assert.ok(page().includes('还能出征 0/5 次 · 约 7 分钟后回来 1 次'));
+ assert.ok(page().includes('出征次数用完了，约 7 分钟后回来 1 次，现在不能出征'));assert.ok(page().includes('还能出征 0/5 次')&&page().includes('约 7 分钟后回来 1 次'));
  assert.equal(button('挑战').props.disabled,true);
  // A battle fought against this member while away: marked seen, and its replay plays the stored seed.
  runs.length=0;
@@ -272,5 +273,25 @@ try{
  await mount(React.createElement(PetVitals,{pet:two[1],battle:both,balance:500,open,busy:false}));
  assert.ok(page().includes('在 阿C 座下'));assert.ok(page().includes('约 2 小时后回来'));assert.ok(!page().includes('回春丹'));
  await act(()=>button('赎灵').props.onClick());assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'p2',expectedPrice:150});
+ // 团体斗法 (宗主 2026-12-11): 2–3 of one's own against as many of theirs; the record says how many fell; the replay plays it
+ {const three=[pet(),pet({id:'p2',kind:'water',name:'小澜',carried:false}),pet({id:'p3',kind:'qing',name:'青青',carried:false})];
+  const fit={hp:max,max,full:0,wounded:false,spirit:false,wins:0,losses:0};
+  const view=battle({pets:{p1:fit,p2:fit,p3:fit},opponents:[{playerId:'B',name:'阿B',kind:'qilin',stage:'adult',level:3,hp:80,max:100,wounded:false,tired:false,busy:false,team:2}]});
+  await mount(React.createElement(PetBattleSection,{data:data(view,three),open,run,busy:false}));
+  await act(()=>button('团体战 · 最多 2 只').props.onClick());
+  const f=forms.at(-1);assert.equal(f.action,'petBattle');assert.deepEqual(f.values.team,['p1','p2'],'the one picked leads, as many as they have');
+  assert.deepEqual(f.convert({...f.values,team:['p3','p1']}),{targetId:'B',petId:'p1',team:['p1','p3']},'in the list order');
+  assert.throws(()=>f.convert({...f.values,team:['p1']}),/至少派 2 只/);assert.throws(()=>f.convert({...f.values,team:['p1','p2','p3']}),/最多派 2 只/);
+  assert.match(f.description,/只占 1 次出征/);
+  const a=[side('me','fire','adult','焰团'),side('me','water','adult','小澜')],d=[side('B','qilin','adult',''),side('B','qing','adult','')];
+  const teamLog={...log(),id:'t1',v:battleRulesVersion,attacker:a[0],defender:d[0],winner:0,knockout:true,coins:25,team:{attackers:a,defenders:d,ends:[[30,0],[0,0]],played:[[true,true],[true,true]]},
+   ropeOffer:{kinds:[],block:null,until:Date.now()+600000,targets:[{petId:d[0].petId,kind:'qilin',stage:'adult',level:3,block:null},{petId:d[1].petId,kind:'qing',stage:'adult',level:3,block:'它正警觉'}]}};
+  await mount(React.createElement(PetBattleSection,{data:data(battle({pets:{p1:fit},battles:[teamLog],capture:{rules:{ropes:[{id:'rope',name:'缚灵索',chance:0.1,price:30}],rope:{perWeek:1},days:3,newcomerDays:30,ransom:{price:150},ward:{price:50,max:1}},away:{},held:[],wards:0}}),[pet()]),open,run,busy:false}));
+  assert.ok(page().includes('你派 2 只灵宠团体挑战阿B')&&page().includes('击倒 2 只 · 倒下 1 只')&&page().includes('+25 羽币'),page());
+  await act(()=>button('甩缚灵索').props.onClick());
+  const r=forms.at(-1);assert.equal(r.action,'petRope');assert.deepEqual(r.fields[0].options.map(o=>o[0]),[d[0].petId],'only one a rope can catch');
+  assert.deepEqual(r.convert(r.values),{battleId:'t1',kind:'rope',expectedPrice:30,petId:d[0].petId});
+  await act(()=>button('回放').props.onClick());assert.ok(button('跳过'),'the stage plays it');
+  await act(()=>button('跳过').props.onClick());assert.ok(page().includes('赢了！')&&page().includes('倒下了')&&page().includes('剩 30/'),page());}
  console.log('PASS pet battle UI: opponents and limits, challenge confirmation, unseen battles, replay from the seed, old rules, 气血 and pills, 羁押');
 }finally{if(renderer)await act(()=>renderer.unmount())}

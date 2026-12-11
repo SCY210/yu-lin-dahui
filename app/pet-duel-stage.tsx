@@ -41,18 +41,18 @@ export function DuelStage({st,you,names,onPlaying}:{st:DuelState;you:0|1;names:[
  },[]);
  const perform=useCallback((s:DuelStep)=>{
   const me:0|1=s.by===you?0:1,foe=(1-me) as 0|1;
-  if(s.kind==='skill'){
+  if(s.kind==='skill'||s.kind==='passive'){
    setBanner({side:me,text:s.name??'',n:s.n});
    const hits=s.hits??[],miss=!!hits.length&&hits.every(h=>h.miss||h.immune);
-   post({type:'arena:step',by:me,move:s.move,hit:!!hits.length,miss,heal:!!s.heal||!!s.clearHeal,burn:false,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:foe,...(s.clear===undefined?{}:{clear:s.clear===you?0:1})});
+   post({type:'arena:step',by:me,move:s.move,passive:s.kind==='passive',hit:!!hits.length,miss,heal:!!s.heal||!!s.clearHeal,burn:false,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:foe,...(s.clear===undefined?{}:{clear:s.clear===you?0:1})});
    setAct({n:s.n,moves:me===0?[s.stunned?'dizzy':hits.length?'lunge':s.heal?'heal':'buff',hits.length?(miss?'dodge':'hurt'):'']:[hits.length?(miss?'dodge':'hurt'):'',s.stunned?'dizzy':hits.length?'lunge':s.heal?'heal':'buff']});
-   const out:Omit<Fx,'id'>[]=hits.map(h=>h.miss?{side:foe,text:'闪避',cls:'miss'}:h.immune?{side:foe,text:'透明免伤',cls:'miss'}:{side:foe,text:`${h.crit?'会心 ':''}${h.strong?'克制 ':''}-${h.damage}`,cls:h.crit?'crit':'hit'});
+   const out:Omit<Fx,'id'>[]=hits.map(h=>h.miss?{side:foe,text:'闪避',cls:'miss'}:h.immune?{side:foe,text:h.seal==='seal_void'?'虚无免伤':'透明免伤',cls:'miss'}:{side:foe,text:`${h.crit?'会心 ':''}${h.strong?'克制 ':''}-${h.damage}`,cls:h.crit?'crit':'hit'});
    if(s.heal)out.push({side:me,text:`+${s.heal}`,cls:'heal'});
    if(s.clearHeal)out.push({side:me,text:`透明回血 +${s.clearHeal}`,cls:'heal'});
    if(s.stunned)out.push({side:me,text:'麻痹',cls:'note'});
    if(s.foiled)out.push({side:me,text:'被骗了',cls:'note'});
    if(s.note&&!s.rise)out.push({side:me,text:s.note,cls:'note'});
-   if(s.rise)out.push({side:foe,text:'涅槃重生',cls:'heal'});
+   if(s.rise)out.push({side:foe,text:s.note?.includes('轮回')?'轮回回溯':'涅槃重生',cls:'heal'});
    if(s.down)out.push({side:foe,text:'倒下',cls:'down'});
    if(s.clear!==undefined)out.push({side:s.clear===you?0:1,text:'变透明',cls:'note'});
    setTimeout(()=>float(out),320);
@@ -67,7 +67,7 @@ export function DuelStage({st,you,names,onPlaying}:{st:DuelState;you:0|1;names:[
    setBanner({side:me,text:`${s.by===you?'换上':names[s.by]+'换上'}${p?.name||label(p?.f.kind??'')}`,n:s.n});
    if(s.clearHeal)float([{side:me,text:`透明回血 +${s.clearHeal}`,cls:'heal'}]);
   }else if(s.kind==='skip'){
-   post({type:'arena:step',by:me,stunned:true});float([{side:me,text:'动弹不得',cls:'note'}]);
+   post({type:'arena:step',by:me,stunned:!!s.stunned,foiled:!!s.foiled});float([{side:me,text:s.note??'动弹不得',cls:'note'}]);
   }
  },[float,post,st.sides,you,names]);
  // the queue plays one step at a time; kept in a ref so each step can schedule the next

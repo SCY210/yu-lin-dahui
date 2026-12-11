@@ -275,7 +275,8 @@ async function start() {
     const d = e.data;
     if (d.type === 'arena:step' && (d.by === 0 || d.by === 1)) {
       const me = P[d.by], foe = P[1 - d.by];me.skill=d.move;
-      if (d.stunned) play(me, 'dizzy', 0.9);
+      if (d.passive) { play(me, d.heal ? 'heal' : 'buff', 0.8); if(d.hit&&!d.miss)setTimeout(()=>play(foe,'hurt',.6),250); }
+      else if (d.stunned) play(me, 'dizzy', 0.9);
       else if (d.foiled) play(me, 'whiff', 0.8);
       else if (d.burn) play(foe, 'hurt', 0.6);
       else if (d.hit && typeof d.move === 'string' && moveFx[d.move]) {

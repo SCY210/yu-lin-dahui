@@ -1,0 +1,81 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {emptyState,type Match,type State} from '../lib/domain/types';
+import {apply} from '../lib/domain/commands';
+import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
+import {type PetKind,type PetRecord} from '../lib/domain/pets';
+import {petBattle,petBattleView,teamGuards,rewardsOf} from '../lib/domain/pet-battle';
+import {petRope,ropeOffer} from '../lib/domain/pet-capture';
+import {teamFight,teamPlayed} from '../lib/domain/pet-team-battle';
+import {realmLedger} from '../lib/domain/realm-rating';
+
+const t0=Date.parse('2026-10-05T08:00:00Z'),day=86400000;
+function fixture(){
+ const s=emptyState();
+ for(const id of ['A','B','C']){s.players.push({id,name:id,ownerId:id,initialRating:1000,rating:1000,ratedGames:0,enabled:true,ratingReason:''});s.accounts.push({id,email:'',role:id==='A'?'admin':'member',playerId:id})}
+ s.settings.ownerAccountId='A';
+ // long-standing members: past 新人保护
+ const at=t0-60*day;s.matches.push({id:'m0',eventId:'e0',roundId:'r0',courtId:'court',a:['B'],b:['C'],status:'complete',start:at,end:at+20*60000,scoreA:21,scoreB:10,games:[{a:21,b:10}],monthly:true,elo:true,locked:false,enteredBy:'A'} as Match);
+ return s;
+}
+const acct=(s:State,id:string)=>s.accounts.find(a=>a.id===id)!;
+const player=(s:State,id:string)=>s.players.find(p=>p.id===id)!;
+function give(s:State,id:string,kind:PetKind,stage:'baby'|'adult'|'ascend'='ascend',extra:Partial<PetRecord>={}){
+ const pet:PetRecord={id:id+'-'+kind,kind,at:t0-30*day,source:'draw',affinity:0,hatchedAt:t0-20*day,...(stage!=='baby'?{grownAt:t0-10*day}:{}),...(stage==='ascend'?{ascendedAt:t0-5*day}:{}),...extra};
+ const p=player(s,id);p.pets=p.pets??{items:[]};p.pets.items.push(pet);if(!p.pets.carry)p.pets.carry=[{petId:pet.id,at:t0-20*day}];
+ return pet;
+}
+const uuid=()=>crypto.randomUUID();
+const grant=(s:State,id:string,amount:number)=>treasureGrant(s,acct(s,'A'),{playerId:id,amount,reason:'测试',requestId:uuid()},t0);
+
+test('团体斗法：2–3 只对同样只数，一次出征；奖励和惩罚按只数算；对方能应战的不够就不能打',async()=>{
+ const s=fixture();
+ const b=[give(s,'B','tiger'),give(s,'B','qilin'),give(s,'B','dragon')];
+ const c=[give(s,'C','fire','baby'),give(s,'C','water','baby',{affinity:50}),give(s,'C','qing','baby',{affinity:10})];
+ grant(s,'B',100);grant(s,'C',100);
+ // their order: the carried one first, then by 亲密
+ assert.deepEqual(teamGuards(s,player(s,'C'),[],t0).map(x=>x.pet.kind),['fire','water','qing']);
+ assert.equal(petBattleView(s,acct(s,'B'),realmLedger(s,t0),t0).opponents.find(o=>o.playerId==='C')!.team,3);
+ await assert.rejects(apply(s,acct(s,'B'),'petBattle',{targetId:'C',petId:b[1].id,team:[b[0].id,b[1].id],requestId:uuid()},t0),/打头阵/);
+ await assert.rejects(apply(s,acct(s,'B'),'petBattle',{targetId:'C',petId:b[0].id,team:[b[0].id,b[0].id],requestId:uuid()},t0),/只能派一次/);
+ await assert.rejects(apply(s,acct(s,'B'),'petBattle',{targetId:'C',petId:b[0].id,team:[b[0].id,b[1].id,b[2].id,b[0].id],requestId:uuid()},t0));
+ const before=treasureBalance(s,'B'),aff=b.map(x=>x.affinity);
+ const log=petBattle(s,acct(s,'B'),{targetId:'C',petId:b[0].id,team:b.map(x=>x.id),requestId:uuid()},t0,()=>0.5);
+ assert.ok(log.team);assert.equal(log.team.attackers.length,3);assert.equal(log.team.defenders.length,3);
+ assert.equal(log.attacker.petId,b[0].id);assert.equal(log.defender.petId,c[0].id);
+ // the replay fights it again the same way
+ const again=teamFight(log.team.attackers,log.team.defenders,log.seed,log.v);
+ assert.deepEqual([again.sides[0].pets.map(x=>x.hp),again.sides[1].pets.map(x=>x.hp)],log.team.ends);
+ assert.deepEqual([teamPlayed(again,0),teamPlayed(again,1)],log.team.played);
+ assert.equal(log.winner,0,'three ascended against three babies');
+ const R=rewardsOf(s),knocked=log.team.ends[1].filter(x=>x<=0).length;
+ // 以大欺小: two stages above, so a third of everything
+ assert.equal(log.coins,Math.round(R.knockout/3*knocked)+(log.team.sweep??0));assert.equal(treasureBalance(s,'B'),before+log.coins);
+ b.forEach((x,k)=>{if(log.team!.played[0][k])assert.equal(x.affinity-aff[k],Math.round(R.affinity/3))});
+ assert.equal(player(s,'B').pets!.sorties!.length,1,'one sortie for the whole team');
+ c.forEach((x,k)=>{if(log.team!.played[1][k])assert.equal(x.challenged?.length,1)});
+ assert.ok(player(s,'C').pets!.battles![0].id===log.id,'both sides keep it');
+ // 缚灵索: one of theirs knocked out
+ if(log.knockout){
+  const offer=ropeOffer(s,player(s,'B'),log,t0+1000)!;assert.equal(offer.targets!.length,3);
+  assert.throws(()=>petRope(s,acct(s,'B'),{battleId:log.id,kind:'rope',expectedPrice:30,requestId:uuid()},t0+1000),/选一只/);
+  const target=log.team.defenders[1].petId;
+  const rope=petRope(s,acct(s,'B'),{battleId:log.id,kind:'rope',expectedPrice:30,petId:target,requestId:uuid()},t0+1000,()=>0)!;
+  assert.equal(rope.result,'caught');assert.equal(rope.petId,target);
+  assert.equal(c[1].captures?.at(-1)?.by,'B','the one picked is caught, not their lead');assert.equal(c[0].captures,undefined);
+ }else assert.fail('three ascended should knock all three babies out');
+ // they have none left fit to fight now: no 团体斗法
+ await assert.rejects(apply(s,acct(s,'C'),'petBattle',{targetId:'B',petId:c[0].id,team:[c[0].id,c[1].id],requestId:uuid()},t0+3*60000),/./);
+});
+
+test('团体斗法输了：出征的一方扣 罚款 × 只数；营救只能单挑',async()=>{
+ const s=fixture();
+ const b=[give(s,'B','fire','baby'),give(s,'B','water','baby')],c=[give(s,'C','tiger'),give(s,'C','qilin')];
+ grant(s,'B',100);
+ const log=petBattle(s,acct(s,'B'),{targetId:'C',petId:b[0].id,team:b.map(x=>x.id),requestId:uuid()},t0,()=>0.5);
+ assert.equal(log.winner,1);
+ // the strongest of theirs is two stages above the strongest of ours: the fine is a third, of 5 × 2
+ assert.equal(log.fine,Math.round(rewardsOf(s).fine*2/3));assert.equal(treasureBalance(s,'B'),100-log.fine!);
+ assert.throws(()=>petBattle(s,acct(s,'B'),{targetId:'C',petId:b[0].id,team:b.map(x=>x.id),rescue:c[0].id,requestId:uuid()},t0+day),/营救只能单挑/);
+ assert.equal(c.length,2);
+});

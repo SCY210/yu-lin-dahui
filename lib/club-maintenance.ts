@@ -3,6 +3,7 @@ import {env} from 'cloudflare:workers';
 import {activateAutomaticCoins,reconcileAutomaticCoins} from './domain/automatic-coins';
 import {coinRewardStart} from './coin-reward-clock';
 import {grantPetDeputyGift} from './domain/pet-deputy-gift';
+import {refundPuniSealTraining} from './domain/pet-puni-migration';
 import {grantPetLaunchGifts} from './domain/pet-launch-gifts';
 import {migratePetLevelCurve} from './domain/pet-level-curve';
 import {migratePetLevelBaseline} from './domain/pet-level-baseline';
@@ -35,7 +36,8 @@ async function maintain(state:State,restore:()=>State,now:number,retry:boolean):
  // While nothing has changed yet, this state is exactly the stored revision, so the clock-driven 修为 refresh and the
  // coin ledger can be shared between requests of the same revision (lib/club-view-shared.ts).
  const launchGiftsChanged=grantPetLaunchGifts(state,now),deputyGiftChanged=grantPetDeputyGift(state,now),levelCurveChanged=migratePetLevelCurve(state,now),levelBaselineChanged=[migratePetLevelBaseline(state,now),fixPetLevelInflation(state,now)].some(Boolean),carryChanged=[autoCarry(state,now),advancePetRaid(state,now)].some(Boolean);
- const quiet=!deputyGiftChanged&&!launchGiftsChanged&&!levelCurveChanged&&!levelBaselineChanged&&!carryChanged&&!ownershipChanged&&!attendanceChanged&&!rankingChanged&&!allRankedChanged&&!rankedEventsChanged&&!realmMigration;
+ const puniTrainingChanged=refundPuniSealTraining(state,now);
+ const quiet=!puniTrainingChanged&&!deputyGiftChanged&&!launchGiftsChanged&&!levelCurveChanged&&!levelBaselineChanged&&!carryChanged&&!ownershipChanged&&!attendanceChanged&&!rankingChanged&&!allRankedChanged&&!rankedEventsChanged&&!realmMigration;
  // A changed state is no longer what was stored: its history-only results key by revision again (lib/history-key.ts).
  if(!quiet)forgetHistoryKey(state);
  const strengthMerge=quiet&&state.settings.initialized&&state.settings.strengthVersion===strengthAlgorithm?refreshStrength(state,now):mergeStrengthRating(state,now);
@@ -43,7 +45,7 @@ async function maintain(state:State,restore:()=>State,now:number,retry:boolean):
  const unplayedDeleted=deleteUnplayedPlanned(state,now);
  const coinPolicyStarted=activateAutomaticCoins(state,coinRewardStart(env.CF_VERSION_METADATA?.timestamp,now));
  const coinRewardsChanged=reconcileAutomaticCoins(state,now,quiet&&!strengthMerge&&!pointsStarted&&!unplayedDeleted.length&&!coinPolicyStarted?sharedRealmLedger(state,now):undefined);
- if(!deputyGiftChanged&&!launchGiftsChanged&&!levelCurveChanged&&!levelBaselineChanged&&!carryChanged&&!unplayedDeleted.length&&!coinPolicyStarted&&!coinRewardsChanged&&!pointsStarted&&!ownershipChanged&&!attendanceChanged&&!realmMigration&&!rankingChanged&&!allRankedChanged&&!rankedEventsChanged&&!strengthMerge)return {state,quiet:true};
+ if(!puniTrainingChanged&&!deputyGiftChanged&&!launchGiftsChanged&&!levelCurveChanged&&!levelBaselineChanged&&!carryChanged&&!unplayedDeleted.length&&!coinPolicyStarted&&!coinRewardsChanged&&!pointsStarted&&!ownershipChanged&&!attendanceChanged&&!realmMigration&&!rankingChanged&&!allRankedChanged&&!rankedEventsChanged&&!strengthMerge)return {state,quiet:true};
  if(unplayedDeleted.length)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:planned-cleanup',action:'deleteUnplayedPlanned',reason:'活动结束，删除未开打也未录分的预排对局',changes:{matchIds:unplayedDeleted}});
  if(ownershipChanged)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:club-owner',action:'protectClubOwner',reason:'为已验证的网站所有者启用宗主最高权限保护',changes:{accountId:clubOwnerId(state)}});
  if(attendanceChanged)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:default-attendance',action:'enableDefaultAttendance',reason:'正式报名默认参加，移除签到操作'});
