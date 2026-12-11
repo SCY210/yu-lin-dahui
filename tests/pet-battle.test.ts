@@ -527,13 +527,15 @@ test('v19: 等级压制, less for beating a lower level (rewards and 赢了回�
  const log=petBattle(s,acct(s,'A'),{targetId:'B',petId:big.id,requestId:uuid()},t0,()=>0.5);
  assert.deepEqual([log.winner,log.coins,log.fine,big.affinity,big.spirits,treasureBalance(s,'B'),small.losses],[0,0,undefined,affinityFor(20,'qilin'),undefined,100,1]);
  assert.equal(big.fight!.hp,fight(log.attacker,log.defender,log.seed,log.v).hp[0],'no 气血 back: what the fight left');
- // the same level: the loser pays 5, and with only 3 left pays 3
- const s2=fixture(),c=give(s2,'C','qilin','adult'),d=give(s2,'D','qilin','adult');
- treasureGrant(s2,acct(s2,'A'),{playerId:'C',amount:100,reason:'测试',requestId:uuid()},t0);treasureGrant(s2,acct(s2,'A'),{playerId:'D',amount:3,reason:'测试',requestId:uuid()},t0);
- const l2=petBattle(s2,acct(s2,'C'),{targetId:'D',petId:c.id,requestId:uuid()},t0,()=>0.5);
- const paid=l2.winner===0?3:5;assert.equal(l2.fine,paid);
- assert.deepEqual([treasureBalance(s2,'C'),treasureBalance(s2,'D')],l2.winner===0?[100+l2.coins,0]:[95,3+l2.coins]);
- assert.equal((l2.winner===0?c:d).spirits?.length,1,'a fair win still brings 战意');
+ // only the side that set out pays, when it loses (2026-12-11 宗主): 5 at the same stage and level, or what it has
+ const s2=fixture(),weak=give(s2,'C','fire','adult'),strong=give(s2,'D','qilin','adult'),grant=(id:string,amount:number)=>treasureGrant(s2,acct(s2,'A'),{playerId:id,amount,reason:'测试',requestId:uuid()},t0);
+ grant('C',3);grant('D',100);
+ const l2=petBattle(s2,acct(s2,'C'),{targetId:'D',petId:weak.id,requestId:uuid()},t0,()=>0.5);
+ assert.deepEqual([l2.winner,l2.fine,treasureBalance(s2,'C'),treasureBalance(s2,'D')],[1,3,0,100+l2.coins],'it had only 3');
+ assert.equal(strong.spirits?.length,1,'a fair win still brings 战意');
+ grant('C',50);
+ const l3=petBattle(s2,acct(s2,'D'),{targetId:'C',petId:strong.id,requestId:uuid()},t0+hour,()=>0.5);
+ assert.deepEqual([l3.winner,l3.fine,treasureBalance(s2,'C')],[0,undefined,50],'losing at home costs nothing');
 });
 
 test('重伤后休养: a knocked-out pet may not be challenged until its 气血 is back at 50%; a fight of its own ends that',()=>{

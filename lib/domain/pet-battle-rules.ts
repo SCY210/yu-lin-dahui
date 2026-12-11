@@ -80,8 +80,8 @@ export const levelBully={since:19,per:0.1};
 export const levelShare=(winner:number,loser:number,v:number)=>v<levelBully.since?1:Math.max(0,1-levelBully.per*Math.max(0,winner-loser));
 /** What a win over `loser` still brings `winner`, under rules `v`: 1 is all of it. */
 export const rewardShare=(winner:{stage:FightStage;level:number},loser:{stage:FightStage;level:number},v:number)=>winShare(winner.stage,loser.stage)*levelShare(winner.level,loser.level,v);
-/** 斗法输了扣羽币（v19 起，2026-12-11 宗主）：输的一方，出征的和守家的都算，扣 coins × rewardShare（赢家是对方：被比自己高很多的打输了
- * 扣得少，以下犯上输了扣满），营救不扣；囊中不够就扣到 0 为止。 */
+/** 斗法输了扣羽币（v19 起，2026-12-11 宗主）：只有出征的一方输了才扣（守家输了不扣），扣 coins × rewardShare（赢家是对方：
+ * 被比自己高很多的打输了扣得少，以下犯上输了扣满），营救不扣；囊中不够就扣到 0 为止。 */
 export const loseFine={since:19,coins:5};
 export const fineOf=(winner:{stage:FightStage;level:number},loser:{stage:FightStage;level:number},v:number)=>v<loseFine.since?0:Math.round(loseFine.coins*rewardShare(winner,loser,v));
 /** 战意: what winning brings to the next activity. Coins and season points are worked out from the records. */
