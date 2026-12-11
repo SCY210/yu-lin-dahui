@@ -69,7 +69,7 @@ export function petSkillUp(s:State,a:Account,input:unknown,now:number){
  if(done(s,a,'petSkillUp',c.requestId))return;
  const stage=usable(pet,now),skill=c.skill as SkillId,art=isArt(skill);
  if(art?!(pet.arts??[]).includes(skill):!skillsAt(pet.kind,stage).some(x=>x.id===skill))fail(art?'它还没学会这个秘术':'它现在还没有这个技能');
- if(skill==='rebirth')fail('涅槃是天生的，不用修炼');
+ if(skill==='rebirth')fail('这一招是天生的，不用修炼');
  const level=skillLevel(pet,skill);if(level>=skillMaxLevel)fail('已经修炼到满级了');
  const cost=art?wisdomCost.artUp(level):wisdomCost.up(level);spend(h,cost);
  pet.skills={...pet.skills,[skill]:level+1};

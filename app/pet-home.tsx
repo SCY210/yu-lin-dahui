@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
-import {affinityFor,fedAffinity,petCareRules,petMaxLevel,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
+import {affinityFor,fedAffinity,petCareRules,petMaxLevel,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petRaidKinds,isRaidPet,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
 import {petBondBonus,petCompanionCoins,petTalents,talentStrength} from '../lib/domain/pet-buffs';
 import {FamilyStage,StageModeSwitch,atHome,useStageMode} from './pet-family';
 import {natureEffect,natureIds,natureOdds,natureTierNames,petNatures} from '../lib/domain/pet-natures';
@@ -235,11 +235,11 @@ function PetNature({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Prop
   <button type="button" className="secondary" disabled={busy||!!pet.away||short} onClick={draw}>{pet.away?'被羁押，回来再换':short?`羽币不够（${item.name} ${count(item.price)}）`:`${item.name} · 换性格 · ${count(item.price)} 羽币`}</button></div>;
 }
 
-/** 灵宠图鉴（2026-12-10 起按宗主要求）：只列灵蛋和宝可梦灵蛋里抽得到的灵宠，每种的三个形态、五行、怎么得到、斗法加成，以及自己有几只。 */
+/** 灵宠图鉴（2026-12-10 起按宗主要求）：列灵蛋和宝可梦灵蛋里抽得到的灵宠，以及首领战奖励的昆仑四灵（2026-12-11），每种的三个形态、五行、怎么得到、斗法加成，以及自己有几只。 */
 export function PetBook({data}:{data:ClubData}){
  const pets=data.treasureShop.pets,pct=(c:number)=>`${Math.round(c*1000)/10}%`;
- const odds=new Map<string,string>([...pets.eggOdds.map(o=>[o.kind,`灵蛋 ${pct(o.chance)}`] as [string,string]),...(pets.pokeEgg?.odds??[]).map(o=>[o.kind,`宝可梦灵蛋 ${pct(o.chance)}`] as [string,string])]);
- const how=(kind:string,pool:string)=>[pool==='draw'?'免费领取':'',odds.get(kind)??'',pool==='gift'?'宗主赠予':''].filter(Boolean).join(' · ');
+ const odds=new Map<string,string>([...pets.eggOdds.map(o=>[o.kind,`灵蛋 ${pct(o.chance)}`] as [string,string]),...(pets.pokeEgg?.odds??[]).map(o=>[o.kind,`宝可梦灵蛋 ${pct(o.chance)}`] as [string,string]),...petRaidKinds.map(kind=>[kind,'首领战奖励'] as [string,string])]);
+ const how=(kind:string,pool:string)=>[pool==='draw'?'免费领取':'',odds.get(kind)??'',pool==='gift'&&!isRaidPet(kind)?'宗主赠予':''].filter(Boolean).join(' · ');
  const listed=petCatalog.filter(c=>odds.has(c.id)),owned=new Set(pets.items.map(x=>x.kind).filter(k=>odds.has(k)));
  const tier={draw:'常见',rare:'珍稀',gift:'稀有'} as Record<string,string>;
  return <section className="pet-ring pet-book" aria-label="灵宠图鉴"><p className="pet-note">灵蛋里抽得到的共 {listed.length} 种 · 你已有 {owned.size} 种</p>

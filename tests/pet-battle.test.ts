@@ -618,3 +618,12 @@ test('密探灵鸭: v4 ×1.14; from v5 潜伏 and 声东击西 work only sometim
  const rate=v5.filter(Boolean).length/v5.length;assert.ok(rate>0.5&&rate<0.75,`v5: about 60% plus the usual 7% miss, got ${rate}`);
  assert.deepEqual(fight(duck,tiger,42,4),fight(duck,tiger,42,4),'the same seed, the same battle');
 });
+
+test('昆仑四灵各有四招，白泽按赠予稀有度并在化形时会瑞兽重生',()=>{
+ for(const kind of ['wolf','panda','leopard','baize'] as const){assert.equal(petSkills[kind].length,4);assert.ok(powerOf(kind,'ascend')>0)}
+ assert.equal(edgeOf('baize'),1.3);assert.equal(edgeOf('wolf'),edgeOf('tiger'));
+ const notes=new Set<string>();
+ for(let seed=1;seed<200&&!notes.has('瑞兽重生');seed++){const m=petMaxHp('baize','ascend',20),d=petMaxHp('dragon','ascend',20);
+  for(const st of fight({kind:'baize',stage:'ascend',level:20,hp:Math.round(m*0.2),max:m},{kind:'dragon',stage:'ascend',level:20,hp:d,max:d},seed).steps)if(st.note)notes.add(st.note)}
+ assert.ok(notes.has('瑞兽重生'),'白泽化形第一次倒下时会复活');
+});

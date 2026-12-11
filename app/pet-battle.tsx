@@ -326,7 +326,7 @@ function caption(s:BattleStep,names:string[],v:number){
  const who=names[s.by],foe=names[1-s.by];
  const clear=s.clear===undefined?'':v>=clearImmune.since?`${names[s.clear]}身体变透明了，接下来两回合不受伤害，每回合回复 ${Math.round(clearImmune.heal*100)}% 气血。`:`${names[s.clear]}身体变透明了，接下来两回合受伤减半。`;
  const healed=s.clearHeal?`${who}透明中回复 ${s.clearHeal} 点气血，`:'';
- if(s.burn)return `${foe}${s.name==='中毒'?'中了蛇毒':'被灼烧'}，掉了 ${s.burn} 点气血${s.down?'，倒下了':''}。${clear}`;
+ if(s.burn)return `${foe}${s.name==='中毒'?'中了毒':'被灼烧'}，掉了 ${s.burn} 点气血${s.down?'，倒下了':''}。${clear}`;
  if(s.stunned||s.foiled)return `第 ${s.round} 回合：${healed}${who}${s.note}。`;
  let text=`第 ${s.round} 回合：${healed}${who}使出「${s.name}」`;
  if(s.hits?.length)text+='，'+s.hits.map(h=>h.miss?'被躲开了':h.immune?'打在透明的身体上，没有受伤':`造成 ${h.damage} 点伤害${h.crit?'（会心！）':''}${h.strong?'（克制）':''}`).join('，再');

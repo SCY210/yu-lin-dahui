@@ -9,7 +9,7 @@ import {levelFactor,petStats} from '../lib/domain/pet-battle-rules';
 import {giftPackNotices,treasureGiftPack} from '../lib/domain/gift-packs';
 import {petGardenView} from '../lib/domain/pet-garden';
 import {migratePetLevelCurve,petRarityCurveSince} from '../lib/domain/pet-level-curve';
-import {affinityFor,fedAffinity,levelProgress,petBreakItem,petCatalog,petLevel,petMaxLevel,plainAffinityFor} from '../lib/domain/pet-catalog';
+import {affinityFor,fedAffinity,levelProgress,petBreakItem,petCatalog,petLevel,petMaxLevel,petRaidKinds,isRaidPet,plainAffinityFor} from '../lib/domain/pet-catalog';
 import {petBattle,petBattleView,petHp,hpRate} from '../lib/domain/pet-battle';
 import {ropeBlock} from '../lib/domain/pet-capture';
 import {projectClubState} from '../lib/club-view';
@@ -122,7 +122,7 @@ test('pet actions go through the command entry for members, and other members on
  const own=projectClubState(structuredClone(s),b,'2026-10',2026,t0);
  assert.equal(own.treasureShop.pets.items[0].affinity,2);
  const seenByOwner=projectClubState(structuredClone(s),acct(s,'A'),'2026-10',2026,t0).players.find(x=>x.id==='B') as Record<string,unknown>;
- assert.deepEqual(seenByOwner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','duck','moon','fairy','psyduck','arceus','pikachu'],'the owner may give any pet');
+ assert.deepEqual(seenByOwner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','duck','moon','fairy','psyduck','arceus','pikachu'],'the owner may give any pet but the four boss-raid ones');
  assert.equal(petDay(Date.parse('2026-10-01T22:30:00Z')),'2026-10-02','days follow Madrid time');
 });
 
@@ -433,6 +433,18 @@ test('宝可梦灵蛋: 100 coins for one of the four 宝可梦, 阿尔宙斯 at 
  assert.equal(view(s,'B',t0).eggPrice,60);assert.equal(view(s,'B',t0).pokeEgg.price,120);
  await apply(s,owner,'petPotionPrice',{heal:20,revive:40},t0);assert.equal(view(s,'B',t0).pokeEgg.price,120,'an older page keeps it');
  assert.equal(view(s,'B',t0).pillPrice,50);assert.equal(view(s,'B',t0).breakItem.price,150);
+});
+
+test('昆仑四灵 only come from the boss raid: no egg sells them and the owner cannot gift them',async()=>{
+ const s=fixture(),owner=acct(s,'A'),b=acct(s,'B');
+ const v=view(s,'B',t0),sold=[...v.eggOdds,...v.pokeEgg.odds].map(o=>o.kind);
+ for(const kind of petRaidKinds){
+  assert.ok(!sold.includes(kind),kind+' is in no 宝阁灵蛋');assert.ok(!petDrawPool.includes(kind),kind+' is not drawn for free');
+  assert.throws(()=>petGift(s,owner,{playerId:'B',kind},t0),/只能在首领战里得到/);
+ }
+ assert.ok(!('kunlunEgg' in v),'there is no 昆仑灵蛋 to buy');
+ assert.deepEqual(view(s,'A',t0).giftKinds.filter(k=>isRaidPet(k)),[]);
+ assert.throws(()=>petEggBuy(s,b,{egg:'kunlun',expectedPrice:100,requestId:crypto.randomUUID()} as never,t0));
 });
 
 test('亲密 levels get harder, and more so for rarer pets; pets from before keep their level and progress once',()=>{

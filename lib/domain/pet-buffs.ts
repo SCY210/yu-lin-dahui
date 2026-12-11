@@ -25,6 +25,10 @@ export const petTalents:Record<PetKind,PetTalent>={
  arceus:{name:'创世庇佑',effect:'一场打满 6 局多给羽币',adult:4,ascend:6,limit:'每周 2 场'},
  pikachu:{name:'蓄电',effect:'每场赢下的第一局多给羽币',adult:1,ascend:2,limit:'每周 3 场'},
  duck:{name:'潜伏',effect:'一场里第一个输掉的局不扣分，反而加胜局基础分',adult:0.5,ascend:1,limit:'每场活动 1 次'},
+ wolf:{name:'狼群',effect:'一场里连赢 2 局以后，每再赢一局多给羽币',adult:1,ascend:2,limit:'每场最多 3 次'},
+ panda:{name:'憨福',effect:'每场第一次输球给安慰羽币',adult:1,ascend:2,limit:'每周 3 场'},
+ leopard:{name:'雪影',effect:'每场赢下的第一局多给羽币',adult:1,ascend:2,limit:'每周 3 场'},
+ baize:{name:'瑞兆',effect:'一场赢满 3 局多给羽币',adult:4,ascend:6,limit:'每周 2 场'},
  moon:{name:'月华',effect:'一场里输过一局之后，赢下的第一局再多加胜局基础分',adult:0.5,ascend:1,limit:'每场活动 1 次'},
 };
 /** What a talent does at each stage, in words for the pet panel. */
@@ -33,7 +37,7 @@ export function talentStrength(kind:PetKind,stage:'adult'|'ascend'){
  return kind==='qilin'?`+${v}%`:kind==='axolotl'?`连胜 ${v} 局起`:kind==='duck'||kind==='moon'?(v===1?'加一局':'加半局'):`+${v} 羽币`;
 }
 /** Weekly limits, per member: activities for 燃心, 润泽, 雷霆, 镇岳 and 扶摇, triggers for 涅槃, bounties for 祥瑞. */
-export const petWeeklyLimit:Partial<Record<PetKind,number>>={fire:3,water:3,fairy:3,psyduck:3,pikachu:3,arceus:2,dragon:2,phoenix:2,qilin:2,turtle:2,kun:2};
+export const petWeeklyLimit:Partial<Record<PetKind,number>>={fire:3,water:3,fairy:3,psyduck:3,pikachu:3,panda:3,leopard:3,baize:2,arceus:2,dragon:2,phoenix:2,qilin:2,turtle:2,kun:2};
 export const petTailwindPerEvent=3;
 /** 虎威: a game won by at least this many points counts, at most perEvent times an activity. */
 export const petTigerMargin={points:5,perEvent:3};
