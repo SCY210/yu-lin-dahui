@@ -1,5 +1,5 @@
 import type {PetKind} from './pet-catalog';
-import {clearOpenSince,defenseScale,clearHeal,rebirthShare,supportMove,artPower,battleRulesVersion,turnsClear,damaging,heals,hitsOf,isArt,movesOf,side,skillDamageFactor,skillHealFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
+import {bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthShare,supportMove,artPower,battleRulesVersion,turnsClear,damaging,heals,hitsOf,isArt,movesOf,side,skillDamageFactor,skillHealFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
  * Everything here is pure: the room (lib/pet-duel-room.ts) keeps a DuelState, applies each move with applyDuelMove and
@@ -17,7 +17,7 @@ export type DuelSize=typeof duelSizes[number];
 export const duelTurnMs=20000;
 
 export type DuelFighter=Fighter&{petId:string;name:string;affinity?:number};
-type PetState=Side&{petId:string;name:string;/** came in and has not moved yet */fresh:boolean;/** its last attack missed */missed:boolean};
+export type PetState=Side&{petId:string;name:string;/** came in and has not moved yet */fresh:boolean;/** its last attack missed */missed:boolean};
 export type DuelSide={playerId:string;pets:PetState[];active:number;moves:number};
 export type DuelHit={damage:number;crit?:boolean;miss?:boolean;strong?:boolean;weak?:boolean;/** 打在透明的身上（规则 v12） */immune?:boolean};
 export type DuelStep={n:number;by:0|1;pet:number;kind:'skill'|'switch'|'replace'|'skip'|'burn'|'forfeit';move?:SkillId;name?:string;
@@ -103,7 +103,7 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
    if(p.weak)p.weak--;
    if(p.burn&&p.clear)p.burn--;
    else if(p.burn&&p.hp>0){
-    const burn=Math.max(1,Math.round(p.f.max*0.05));p.hp=Math.max(0,p.hp-burn);p.burn--;
+    const burn=Math.max(1,Math.round(bodyOf(p.f)*0.05));p.hp=Math.max(0,p.hp-burn);p.burn--;
     const step:DuelStep={n:st.steps.length,by:i,pet:me.active,kind:'burn',name:p.burnBy==='coil'?'中毒':'灼烧',burn,...snapshot(st)};
     fall(st,i,step);Object.assign(step,snapshot(st));st.steps.push(step);
     if(p.hp<=0)fallen(st,i);
@@ -125,10 +125,11 @@ export function forfeitDuel(st:DuelState,i:0|1,reason:'forfeit'|'left'){
 
 function fall(st:DuelState,i:0|1,step:DuelStep){
  const p=activeOf(st,i);if(p.hp>0){if(turnsClear(p,st.bv))step.clear=i;return false}
- if(p.f.stage==='ascend'&&p.f.kind==='phoenix'&&!p.reborn){p.reborn=true;p.hp=Math.round(p.f.max*rebirthShare(st.bv));step.rise=true;step.note='涅槃重生';return false}
+ if(p.f.stage==='ascend'&&p.f.kind==='phoenix'&&!p.reborn){p.reborn=true;p.hp=Math.round(bodyOf(p.f)*rebirthShare(st.bv));step.rise=true;step.note='涅槃重生';return false}
  step.down=true;return true;
 }
-function hit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:{ignoreDef?:boolean;noWeak?:boolean;crit?:number}={}):DuelHit{
+/** One hit (exported for the 首领战 group attack, lib/domain/pet-raid-rules.ts). */
+export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:{ignoreDef?:boolean;noWeak?:boolean;crit?:number}={}):DuelHit{
  if(foe.clear)return {damage:0,immune:true};
  if(foe.dodge){foe.dodge=false;if(foe.dodgeOdds>=1||draw(st)<foe.dodgeOdds)return {damage:0,miss:true}}
  if(draw(st)<0.07)return {damage:0,miss:true};
@@ -150,13 +151,13 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(move.cd)me.cd[move.id]=move.cd;
  const v=st.bv,lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv):undefined;
  const base=damaging[move.id],hits:DuelHit[]=[],mult=base===undefined?undefined:v>=7?base*skillDamageFactor(lv):base;
- if(art){if(art.mult!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(hit(st,me,foe,art.mult,{ignoreDef:move.id==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
- else if(hitsOf[move.id]){for(let k=0;k<hitsOf[move.id]!;k++)if(!k||foe.hp>0)hits.push(hit(st,me,foe,mult!))}
- else if(move.id==='rend')hits.push(hit(st,me,foe,mult!,{crit:0.36}));
- else if(move.id==='ambush')hits.push(hit(st,me,foe,wasFresh||foeMissed?mult!:1));
- else if(move.id==='surge')hits.push(hit(st,me,foe,mult!,{noWeak:true}));
- else if(move.id==='thunder'||move.id==='laser')hits.push(hit(st,me,foe,mult!,{ignoreDef:true}));
- else if(mult!==undefined)hits.push(hit(st,me,foe,mult));
+ if(art){if(art.mult!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(duelHit(st,me,foe,art.mult,{ignoreDef:move.id==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
+ else if(hitsOf[move.id]){for(let k=0;k<hitsOf[move.id]!;k++)if(!k||foe.hp>0)hits.push(duelHit(st,me,foe,mult!))}
+ else if(move.id==='rend')hits.push(duelHit(st,me,foe,mult!,{crit:0.36}));
+ else if(move.id==='ambush')hits.push(duelHit(st,me,foe,wasFresh||foeMissed?mult!:1));
+ else if(move.id==='surge')hits.push(duelHit(st,me,foe,mult!,{noWeak:true}));
+ else if(move.id==='thunder'||move.id==='laser')hits.push(duelHit(st,me,foe,mult!,{ignoreDef:true}));
+ else if(mult!==undefined)hits.push(duelHit(st,me,foe,mult));
  const landed=hits.length>0&&hits.every(h=>!h.miss);
  if(move.id==='spark'&&landed){foe.burn=3;foe.burnBy='spark';step.note='灼烧'}
  if(move.id==='coil'&&landed){foe.burn=3;foe.burnBy='coil';step.note='中毒'}
@@ -180,14 +181,14 @@ function act(st:DuelState,i:0|1,move:Skill){
  supportMove(move.id,me,step);
  if(move.id==='feint'&&landed&&draw(st)<feintOdds){foe.foiled=true;step.note='声东击西'}
  const share=art?.heal??(heals[move.id]===undefined?undefined:v>=7?heals[move.id]!*skillHealFactor(lv):heals[move.id]);
- if(share!==undefined){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(me.f.max*share));step.heal=me.hp-before}
+ if(share!==undefined){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(bodyOf(me.f)*share));step.heal=me.hp-before}
  if(move.id==='swallow'||move.id==='heart'){const dealt=hits.reduce((n,h)=>n+h.damage,0),before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(dealt/2));if(me.hp>before)step.heal=me.hp-before}
  if(hits.length){step.hits=hits;me.missed=!landed}
  Object.assign(step,snapshot(st));
  const down=fall(st,j,step);Object.assign(step,snapshot(st));st.steps.push(step);
  if(down){fallen(st,j);return}
  if(move.id==='tailwind'&&landed&&foe.hp>0){
-  const again:DuelStep={n:st.steps.length,by:i,pet:mine.active,kind:'skill',move:'basic',name:'顺风追击',hits:[hit(st,me,foe,1)],...snapshot(st)};
+  const again:DuelStep={n:st.steps.length,by:i,pet:mine.active,kind:'skill',move:'basic',name:'顺风追击',hits:[duelHit(st,me,foe,1)],...snapshot(st)};
   Object.assign(again,snapshot(st));const fell=fall(st,j,again);Object.assign(again,snapshot(st));st.steps.push(again);
   if(fell)fallen(st,j);
  }

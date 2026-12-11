@@ -10,11 +10,11 @@ export const battleRulesVersion=18;
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
  * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）。 */
 export const replayableFrom=2;
-export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip'] as const;
+export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip','petRaidHit'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
 export const petCaptureAdminActions=['petCaptureSwitch','petCaptureFree'] as const;
 /** The owner's 斗法 tools: heal every member's pets at once, the potion prices, and the sortie limits. */
-export const petBattleAdminActions=['petReviveAll','petRevivePlayer','petPotionPrice','petBattleLimits','petBattleReset'] as const;
+export const petBattleAdminActions=['petReviveAll','petRevivePlayer','petPotionPrice','petBattleLimits','petBattleReset','petRaidStart','petRaidEdit','petRaidStop'] as const;
 export type FightStage=Exclude<PetStage,'egg'>;
 export const stageRank:Record<FightStage,number>={baby:0,adult:1,ascend:2};
 
@@ -198,7 +198,7 @@ export function turnsClear(me:Side,v:number){
  return true;
 }
 /** 透明回血 (v12): 10% of its 气血上限; what it actually got back. */
-export function clearHeal(me:Side){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(me.f.max*clearImmune.heal));return me.hp-before}
+export function clearHeal(me:Side){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(bodyOf(me.f)*clearImmune.heal));return me.hp-before}
 /** 稀有度加成 of a kind under the rules of version `v` (the current ones by default). */
 export const edgeOf=(kind:PetKind,v:number=battleRulesVersion)=>{const k=kindEdge[kind]?.filter(x=>v>=x.since).at(-1);return k?k.edge:rarityEdge[rarityOf(kind)]};
 export const hpLean=(kind:PetKind)=>lean[kind]?.hp??1;
@@ -320,7 +320,11 @@ export function movePower(f:Pick<Fighter,'skills'>,id:SkillId,v:number=battleRul
 }
 
 /** One side as it went into the fight. */
-export type Fighter={kind:PetKind;stage:FightStage;level:number;hp:number;max:number;/** 技能等级（v7 起，悟道丹）：没有的按 Lv.1。 */skills?:Partial<Record<SkillId,number>>;/** 带进这一战的秘术（v7 起）。 */arts?:ArtId[];/** 实际开战防御，保存在战报中用于确定性回放。 */defense?:number;/** 报仇 (lib/domain/pet-capture.ts): its hits do this much more. */boost?:number;/** 性格（v18 起生效，lib/domain/pet-natures.ts）；旧战报没有。 */nature?:NatureId};
+export type Fighter={kind:PetKind;stage:FightStage;level:number;hp:number;max:number;/** 技能等级（v7 起，悟道丹）：没有的按 Lv.1。 */skills?:Partial<Record<SkillId,number>>;/** 带进这一战的秘术（v7 起）。 */arts?:ArtId[];/** 实际开战防御，保存在战报中用于确定性回放。 */defense?:number;/** 报仇 (lib/domain/pet-capture.ts): its hits do this much more. */boost?:number;/** 性格（v18 起生效，lib/domain/pet-natures.ts）；旧战报没有。 */nature?:NatureId;
+ /** 首领战的首领（lib/domain/pet-raid.ts，2026-12-11 起）：气血是普通身形的几倍。按气血上限算的灼烧、中毒、回血、涅槃和透明回血
+  * 都按普通身形（max ÷ bulk）算，不然一次灼烧就是几千。普通斗法和旧战报没有这一项，照旧。 */bulk?:number};
+/** The 气血 that percentage effects count from: the max, or for a raid boss its ordinary body. */
+export const bodyOf=(f:Pick<Fighter,'max'|'bulk'>)=>typeof f.bulk==='number'&&Number.isFinite(f.bulk)&&f.bulk>1?f.max/f.bulk:f.max;
 /** What happened, step by step, for the replay. `hp` is both sides after the step. */
 export type BattleStep={round:number;by:0|1;move:SkillId;name:string;hits?:{damage:number;crit?:boolean;miss?:boolean;strong?:boolean;weak?:boolean;/** 打在透明的身上（v12） */immune?:boolean}[];
  heal?:number;/** `by` 透明中回的气血（v12） */clearHeal?:number;burn?:number;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;foiled?:boolean;/** 这一方变透明了（v9） */clear?:0|1;hp:[number,number]};
@@ -355,7 +359,7 @@ const first=new Set<SkillId>(['gust','veil','lurk','shell','nine','fullmoon','br
 
 /** The move a pet picks this round: healing when it is low, its hardest hit when the other is nearly down, a guard
  * when it is hurt, otherwise any ready move, the special ones a little more often. */
-function choose(me:Side,foe:Side,rand:()=>number,v:number):Skill{
+export function choose(me:Side,foe:Side,rand:()=>number,v:number):Skill{
  const ready=movesOf(me.f,v).filter(s=>s.id!=='rebirth'&&!(me.cd[s.id]??0));
  const share=me.hp/me.f.max,foeShare=foe.hp/foe.f.max;
  const heal=ready.find(s=>heals[s.id]!==undefined||s.id==='budong');
@@ -402,7 +406,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
  };
  const fall=(i:0|1,step:BattleStep)=>{
   const me=s[i];if(me.hp>0){if(turnsClear(me,v))step.clear=i;return}
-  if(me.f.stage==='ascend'&&me.f.kind==='phoenix'&&!me.reborn){me.reborn=true;me.hp=Math.round(me.f.max*rebirthShare(v));step.rise=true;step.note='涅槃重生';return}
+  if(me.f.stage==='ascend'&&me.f.kind==='phoenix'&&!me.reborn){me.reborn=true;me.hp=Math.round(bodyOf(me.f)*rebirthShare(v));step.rise=true;step.note='涅槃重生';return}
   step.down=true;
  };
  const act=(i:0|1,move:Skill)=>{
@@ -446,7 +450,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   supportMove(move.id,me,step);
   if(move.id==='feint'&&hits[0]&&!hits[0].miss&&(v<dodgeOdds.since||rand()<dodgeOdds.feint)){foe.foiled=true;step.note='声东击西'}
   const share=art?.heal??(heals[move.id]===undefined?undefined:v>=7?heals[move.id]!*skillHealFactor(lv):heals[move.id]);
-  if(share!==undefined){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(me.f.max*share));step.heal=me.hp-before}
+  if(share!==undefined){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(bodyOf(me.f)*share));step.heal=me.hp-before}
   if(move.id==='swallow'||move.id==='heart'){const dealt=hits.reduce((n,h)=>n+h.damage,0),before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(dealt/2));if(me.hp>before)step.heal=me.hp-before}
   if(hits.length)step.hits=hits;
   me.lastHit=hits.length>0&&hits.every(h=>!h.miss);
@@ -466,7 +470,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   for(const i of [0,1] as const){
    const me=s[i];
    if(me.burn&&me.clear)me.burn--;
-   else if(me.burn&&me.hp>0&&!over()){const burn=Math.max(1,Math.round(me.f.max*0.05));me.hp=Math.max(0,me.hp-burn);me.burn--;const poison=me.burnBy==='coil',step:BattleStep={round,by:(1-i) as 0|1,move:poison?'coil':'spark',name:poison?'中毒':'灼烧',burn,hp:hp()};fall(i,step);step.hp=hp();steps.push(step)}
+   else if(me.burn&&me.hp>0&&!over()){const burn=Math.max(1,Math.round(bodyOf(me.f)*0.05));me.hp=Math.max(0,me.hp-burn);me.burn--;const poison=me.burnBy==='coil',step:BattleStep={round,by:(1-i) as 0|1,move:poison?'coil':'spark',name:poison?'中毒':'灼烧',burn,hp:hp()};fall(i,step);step.hp=hp();steps.push(step)}
    for(const k of Object.keys(me.cd) as SkillId[])if(me.cd[k])me.cd[k]!--;
    if(me.guard)me.guard--;if(me.weak)me.weak--;if(me.armor)me.armor--;if(me.slow)me.slow--;if(me.clear)me.clear--;
   }

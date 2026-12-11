@@ -1,0 +1,24 @@
+/* 首领战 (app/pet-raid.tsx) */
+.raid{display:grid;gap:8px;margin:0 0 14px;padding:12px;border-radius:16px;background:linear-gradient(160deg,#eef6ff,#dde9f6);color:#1d2a3a;box-shadow:0 2px 10px rgb(30 60 100/.12)}
+.raid h3{margin:4px 0 0;font-size:15px}.raid h3 small{font-weight:400;opacity:.7;font-size:12px}
+.raid-off{background:var(--card)}
+.raid-over{opacity:.96}
+.raid-head{display:flex;align-items:baseline;gap:8px}.raid-head b{font-size:17px;letter-spacing:1px}.raid-head span{margin-left:auto;font-size:13px;color:#3d5878}
+.raid-stages{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.raid-stages li{display:flex;gap:6px;align-items:center;padding:6px;border-radius:12px;background:rgb(255 255 255/.7);min-width:0}
+.raid-stages li>div{min-width:0;flex:1}.raid-stages b{display:block;font-size:13px}.raid-stages small{display:block;font-size:11px;color:#4b6080;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.raid-stages li.now{outline:2px solid #ffb84d;background:#fff8e8}.raid-stages li.down{opacity:.55}
+.raid-hp{height:6px;border-radius:4px;background:#d5dde8;overflow:hidden;margin:3px 0 1px}.raid-hp i{display:block;height:100%;background:linear-gradient(90deg,#ff6b6b,#ffb36b)}
+.raid-team{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.raid-team label{display:flex;align-items:center;gap:5px;padding:4px 6px;border-radius:10px;background:rgb(255 255 255/.75);cursor:pointer;min-width:0}
+.raid-team label>span{min-width:0}.raid-team b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.raid-team small{display:block;font-size:10.5px;color:#4b6080}
+.raid-team li.off label{opacity:.5;cursor:default}
+.raid-board{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.raid-board li{display:flex;gap:8px;align-items:baseline;padding:4px 8px;border-radius:8px;background:rgb(255 255 255/.6);font-size:13px}
+.raid-board li span{width:22px;font-weight:700;color:#b07a10}.raid-board li em{margin-left:auto;font-style:normal;font-variant-numeric:tabular-nums}
+.raid-board li.me{background:#fff3cf}
+.raid-feed{margin:0;padding-left:18px;font-size:12.5px;color:#34465e}
+.raid-prizes{padding:8px 10px;border-radius:12px;background:#fff6dc}.raid-prizes ul{margin:4px 0 0;padding-left:18px;font-size:12.5px}.raid-mine{margin:4px 0;font-weight:700;color:#8a5a00}
+.raid-replay{width:min(620px,100%)}
+.raid-arena{position:relative;height:min(68vh,560px);border-radius:14px;overflow:hidden;background:#c9dcef}
+.raid-arena iframe{width:100%;height:100%;border:0;display:block}

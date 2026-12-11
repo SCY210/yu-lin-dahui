@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>首领战</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+ background:radial-gradient(ellipse at 50% 18%,#eef6ff 0%,#c9dcef 38%,#8fa9c4 72%,#5f7690 100%)}
+canvas{display:block;width:100%;height:100%}
+.hud{position:absolute;left:0;right:0;top:0;padding:8px 10px 0;pointer-events:none}
+.boss{background:rgba(20,30,48,.74);color:#fff;border-radius:12px;padding:7px 10px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.boss .row{display:flex;align-items:baseline;gap:6px;font-size:13px}
+.boss b{font-size:15px;letter-spacing:1px}
+.tag{font-size:11px;padding:1px 6px;border-radius:8px;background:#ffd36b;color:#4a3300}
+.tag.def{background:#9fd3ff;color:#06314f}.tag.rage{background:#ff8a8a;color:#4a0000}
+.num{margin-left:auto;font-variant-numeric:tabular-nums;font-size:12px;opacity:.92}
+.bar{height:9px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden;margin-top:5px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#ff6b6b,#ffb36b);transition:width .3s}
+.stages{display:flex;gap:5px;margin-top:5px;font-size:11px}
+.stages span{padding:1px 6px;border-radius:8px;background:rgba(255,255,255,.14)}
+.stages .done{text-decoration:line-through;opacity:.6}.stages .now{background:#ffd36b;color:#4a3300}
+.team{position:absolute;left:0;right:0;bottom:0;padding:0 8px 8px;display:flex;gap:5px;justify-content:center;flex-wrap:wrap;pointer-events:none}
+.pet{background:rgba(255,255,255,.88);border-radius:9px;padding:3px 6px;min-width:56px;max-width:92px;font-size:11px;color:#223;box-shadow:0 1px 6px rgba(0,0,0,.18);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pet .bar{height:5px;margin-top:2px;background:#dde3ea}.pet .bar i{background:linear-gradient(90deg,#43c46b,#9be15d)}
+.pet.low .bar i{background:#f0a23c}.pet.down{opacity:.42}
+.float{position:absolute;font-weight:800;color:#fff;text-shadow:0 1px 3px #a3172f,0 0 6px #ff6b6b;font-size:19px;pointer-events:none;transition:transform .9s ease-out,opacity .9s;white-space:nowrap}
+.float.aoe{color:#e6f7ff;text-shadow:0 1px 3px #0c4a7a,0 0 8px #5ec8ff;font-size:14px}
+.float.heal{color:#eaffea;text-shadow:0 1px 3px #13612c,0 0 6px #43c46b;font-size:14px}
+.float.miss{color:#f5f5f5;text-shadow:0 1px 3px #444;font-size:13px}
+.float.crit{font-size:23px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud"><div class="boss">
+ <div class="row"><b id="bossName"></b><span class="tag" id="bossRole"></span><span class="tag def" id="bossDef" hidden></span><span class="tag rage" id="rage" hidden></span><span class="num" id="bossNum"></span></div>
+ <div class="bar"><i id="bossBar" style="width:100%"></i></div>
+ <div class="stages" id="stages"></div>
+</div></div>
+<div class="team" id="team"></div>
+<script src="three.min.js"></script>
+<script src="kit.js?v=20261211raid"></script>
+<script src="glb-pets.js?v=20261211raid"></script>
+<script>
+/* 首领战回放 (docs/PET_RAID.md): the boss across the snowy platform, much bigger than a pet, facing us; my pets in front
+   with their backs to us. app/pet-raid.tsx fights the go again from its seed (lib/domain/pet-raid-rules.ts) and sends each
+   step here ('raid:step'); this page acts it out and draws the 气血 bars itself. Light like the 斗法 replay: at most 1.5x
+   pixel ratio, 30 frames a second, fewer pixels with a big team. */
+(function () {
+'use strict';
+const q = new URLSearchParams(location.search), bossKind = q.get('boss') || '';
+const team = (q.get('team') || '').split(',').filter(Boolean).map(x => { const [kind, stage] = x.split(':'); return { kind, stage: stage || 'adult' }; });
+const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e) {} };
+if (!/^[a-z]+$/.test(bossKind) || !team.length || team.length > 20 || !team.every(t => /^[a-z]+$/.test(t.kind) && ['baby', 'adult', 'ascend'].includes(t.stage))) { toParent({ type: 'raid:error' }); return; }
+const kinds = [...new Set([bossKind, ...team.map(t => t.kind)])];
+let left = kinds.length;
+kinds.forEach(k => { const s = document.createElement('script'); s.src = 'pets/' + k + '.js?v=20261211raid';
+  s.onload = () => { if (--left === 0) start(); }; s.onerror = () => toParent({ type: 'raid:error' }); document.head.appendChild(s); });
+
+async function start() {
+  const all = [{ kind: bossKind, stage: 'ascend' }, ...team], K = LingPetKit(THREE);
+  if (all.some(t => !window.LingPets || !LingPets[t.kind])) { toParent({ type: 'raid:error' }); return; }
+  try { await Promise.all(all.map(t => LingPets[t.kind].prepare ? LingPets[t.kind].prepare(K, t.stage) : null)); } catch (e) { toParent({ type: 'raid:error' }); return; }
+  const canvas = document.getElementById('c');
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: team.length <= 6, alpha: true, powerPreference: 'low-power' }); }
+  catch (e) { toParent({ type: 'raid:nowebgl' }); return; }
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, team.length > 8 ? 1 : 1.5)); renderer.setClearColor(0, 0);
+  const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xb7cbe0, 14, 30);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x6f7f96, 0.65));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.65); sun.position.set(3, 8, 6); scene.add(sun);
+  /* 昆仑山巅: a wide snowy platform, an ice-blue rune ring under the boss, mountains far off */
+  const plat = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 8, 0.4, 56), K.toon(0xdfe6ee)); plat.position.y = -0.2; scene.add(plat);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(7.5, 0.08, 6, 64), K.toon(0xa9c8e8)); rim.rotation.x = Math.PI / 2; scene.add(rim);
+  const rune = new THREE.Mesh(new THREE.RingGeometry(2.3, 2.55, 64), new THREE.MeshBasicMaterial({ color: 0x7fd0ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+  rune.rotation.x = -Math.PI / 2; rune.position.set(0, 0.02, -4.2); rune.scale.setScalar(1.3); scene.add(rune);
+  const hills = [[-16, 6.5, 0xc4d4e6], [-12, 8.5, 0xd6e2ee], [-8, 5.2, 0xc4d4e6], [-4, 7.4, 0xd6e2ee], [0, 9, 0xc4d4e6], [4, 6.2, 0xd6e2ee], [8, 8, 0xc4d4e6], [12, 5.6, 0xd6e2ee], [16, 7.2, 0xc4d4e6]];
+  hills.forEach(([x, h, c], i) => { const m = new THREE.Mesh(new THREE.ConeGeometry(3 + (i % 3) * 0.6, h, 6), K.toon(c)); m.position.set(x, h / 2 - 1.2, -17 - (i % 2) * 3); scene.add(m); });
+
+  const mk = (t, height) => { const B = LingPets[t.kind].build(K, t.stage), root = new THREE.Group(), turn = new THREE.Group(); turn.add(B.g); root.add(turn); scene.add(root);
+    B.g.updateMatrixWorld(true); const h = K.bounds(B.g).getSize(new THREE.Vector3()).y || 1; root.scale.setScalar(height / Math.max(1.1, h));
+    return { B, root, turn, act: null, t0: 0, dur: 0, down: false, lie: 0, home: new THREE.Vector3() }; };
+  let boss, P;
+  try {
+    boss = mk(all[0], 5.4); boss.home.set(0, 0, -4.2); boss.root.position.copy(boss.home);
+    P = team.map(t => mk(t, 1.25));
+  } catch (e) { renderer.dispose(); toParent({ type: 'raid:error' }); return; }
+  const n = P.length, camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);
+  /* my pets in rows, the nearest first, each turned toward the boss */
+  function place() {
+    const tall = camera.aspect < 0.8, per = tall ? 3 : 6, gap = tall ? 1.05 : 1.25;
+    P.forEach((p, i) => { const row = Math.floor(i / per), inRow = Math.min(per, n - row * per), k = i % per, x = (k - (inRow - 1) / 2) * gap, z = 3.1 - row * 1.15;
+      p.home.set(x, 0, z); p.turn.rotation.y = Math.PI + Math.atan2(x, z + 4.2) * 0.9; });
+  }
+  function resize() {
+    const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
+    renderer.setSize(w, h, false); camera.aspect = w / h;
+    const tall = camera.aspect < 0.8, rows = Math.ceil(n / (tall ? 3 : 6)), back = Math.max(0, rows - 2) * 0.9;
+    camera.fov = tall ? 60 : 40; camera.position.set(0, (tall ? 3.4 : 3.6) + back * 0.3, (tall ? 9.6 : 10.5) + back); camera.lookAt(0, tall ? 2.0 : 1.8, -1.2); camera.updateProjectionMatrix(); place();
+  }
+  new ResizeObserver(resize).observe(canvas); resize();
+
+  /* the HUD */
+  const $ = id => document.getElementById(id), teamEl = $('team'), bossBar = $('bossBar'), bossNum = $('bossNum');
+  P.forEach(p => { const d = document.createElement('div'); d.className = 'pet'; d.innerHTML = '<span></span><div class="bar"><i style="width:100%"></i></div>'; teamEl.appendChild(d); p.el = d; });
+  let bossMax = 1;
+  const fmt = n => Math.max(0, Math.round(n)).toLocaleString('zh-CN');
+  const setBoss = hp => { bossNum.textContent = `气血 ${fmt(hp)} / ${fmt(bossMax)}`; bossBar.style.width = Math.max(0, Math.min(100, hp / bossMax * 100)) + '%'; };
+  const setPet = (p, hp) => { p.hp = hp; const r = p.max ? hp / p.max : 0; p.el.querySelector('i').style.width = Math.max(0, Math.min(100, r * 100)) + '%'; p.el.classList.toggle('low', r > 0 && r <= 0.25); p.el.classList.toggle('down', hp <= 0); };
+  const screen = v => { const p = v.clone().project(camera); return { x: (p.x + 1) / 2 * canvas.clientWidth, y: (1 - p.y) / 2 * canvas.clientHeight }; };
+  function float(at, text, cls) {
+    const e = document.createElement('div'); e.className = 'float' + (cls ? ' ' + cls : ''); e.textContent = text; const s = screen(at);
+    e.style.left = (s.x - 18 + (Math.random() - 0.5) * 24) + 'px'; e.style.top = (s.y - 10) + 'px'; document.body.appendChild(e);
+    requestAnimationFrame(() => { e.style.transform = 'translateY(-42px)'; e.style.opacity = '0'; }); setTimeout(() => e.remove(), 1000);
+  }
+  const overBoss = () => new THREE.Vector3((Math.random() - 0.5) * 1.4, 3.6, -3.4), overPet = p => p.root.position.clone().setY(1.5);
+
+  /* effects */
+  const FX = [], clock = () => performance.now() / 1000;
+  const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.3, 'rgba(255,255,255,.6)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const glow = (color, size, op) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: op })); s.scale.setScalar(size); scene.add(s); return s; };
+  const fx = (dur, step, end) => FX.push({ t0: clock(), dur, step, end });
+  const play = (p, act, dur) => { p.act = act; p.t0 = clock(); p.dur = dur; };
+  function flash(at, color, size) { const s = glow(color, size, 0.9); s.position.copy(at); fx(0.35, t => { s.material.opacity = 0.9 * (1 - t / 0.35); s.scale.setScalar(size * (1 + t * 2.5)); }, () => { scene.remove(s); s.material.dispose(); }); }
+  /* 群攻: a ring of ice-blue light rolls out from under the boss across the platform */
+  function wave() {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), new THREE.MeshBasicMaterial({ color: 0x8fdcff, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(0, 0.06, -4.2); scene.add(ring);
+    const sky = glow(0xbfeaff, 3.4, 0.9); sky.position.set(0, 5.4, -4.2);
+    fx(0.9, t => { ring.scale.setScalar(1 + t * 10); ring.material.opacity = 0.85 * (1 - t / 0.9); sky.material.opacity = 0.9 * (1 - t / 0.9); },
+      () => { scene.remove(ring); scene.remove(sky); ring.geometry.dispose(); ring.material.dispose(); sky.material.dispose(); });
+  }
+  const hitText = h => h.miss ? ['闪开', 'miss'] : h.immune ? ['透明', 'miss'] : ['-' + h.damage, h.crit ? 'crit' : ''];
+
+  /* one step from app/pet-raid.tsx: who moved, who got hit, everyone's 气血 after */
+  function step(s) {
+    const t = s.hp || { team: [], boss: 0 };
+    if (s.by === 0) {
+      const p = P[s.pet];
+      if (p && s.kind === 'burn') { float(overPet(p), (s.name || '灼烧') + ' -' + s.burn, 'aoe'); play(p, 'hurt', 0.4); }
+      else if (p && s.kind === 'skip') { float(overPet(p), s.note || '动弹不得', 'miss'); play(p, 'hurt', 0.4); }
+      else if (p) {
+        const hits = s.hits || [];
+        play(p, hits.length ? 'lunge' : 'cheer', 0.6);
+        if (hits.length) setTimeout(() => { play(boss, 'hurt', 0.4); flash(new THREE.Vector3(p.home.x * 0.3, 2.4, -2.6), hits.some(h => h.crit) ? 0xffd36b : 0xfff2b0, 1.2);
+          hits.forEach((h, i) => setTimeout(() => { const [x, c] = hitText(h); float(overBoss(), x, c); }, i * 120)); }, 260);
+        if (s.heal) float(overPet(p), '+' + s.heal, 'heal');
+      }
+    } else {
+      if (s.kind === 'burn') { float(overBoss(), (s.name || '灼烧') + ' -' + s.burn, 'aoe'); play(boss, 'hurt', 0.4); }
+      else if (s.kind === 'skip') float(overBoss(), s.note || '动弹不得', 'miss');
+      else if (s.kind === 'aoe') {
+        play(boss, 'cast', 1); wave();
+        (s.targets || []).forEach((k, i) => { const p = P[k], h = (s.hits || [])[i]; if (!p || !h) return;
+          setTimeout(() => { play(p, 'hurt', 0.45); const [x, c] = hitText(h); float(overPet(p), x, c || 'aoe'); }, 250 + p.home.distanceTo(boss.home) * 45); });
+      } else {
+        const k = (s.targets || [])[0], p = P[k], hits = s.hits || [];
+        play(boss, hits.length ? 'lunge' : 'cast', 0.6);
+        if (p && hits.length) setTimeout(() => { play(p, 'hurt', 0.45); hits.forEach((h, i) => setTimeout(() => { const [x, c] = hitText(h); float(overPet(p), x, c); }, i * 120)); }, 260);
+        if (s.heal) float(overBoss(), '+' + s.heal, 'heal');
+      }
+    }
+    setTimeout(() => { setBoss(t.boss); P.forEach((p, i) => { if (t.team[i] !== undefined) { setPet(p, t.team[i]); p.down = t.team[i] <= 0; } }); boss.down = t.boss <= 0; }, s.kind === 'aoe' ? 600 : 300);
+    kick();
+  }
+  addEventListener('message', e => {
+    if (e.origin !== location.origin || e.source !== parent || !e.data) return;
+    const d = e.data;
+    if (d.type === 'raid:init') {
+      bossMax = d.boss.max || 1; $('bossName').textContent = d.boss.name || ''; $('bossRole').textContent = d.boss.role || '首领';
+      const def = $('bossDef'); def.hidden = !(d.boss.guard > 1); def.textContent = '防御 ×' + d.boss.guard;
+      setBoss(d.boss.hp);
+      $('stages').innerHTML = ''; (d.stages || []).forEach(x => { const s = document.createElement('span'); s.className = x.done ? 'done' : x.now ? 'now' : ''; s.textContent = x.name; $('stages').appendChild(s); });
+      if (d.note) { const s = document.createElement('span'); s.style.marginLeft = 'auto'; s.textContent = d.note; $('stages').appendChild(s); }
+      P.forEach((p, i) => { const x = (d.team || [])[i] || {}; p.max = x.max || 1; p.el.querySelector('span').textContent = x.name || ''; setPet(p, x.hp ?? p.max); p.down = (x.hp ?? 1) <= 0; });
+      kick();
+    } else if (d.type === 'raid:step' && d.step) step(d.step);
+    else if (d.type === 'raid:rage') { const r = $('rage'); r.hidden = !d.rage; r.textContent = '狂暴 +' + d.rage + '%'; }
+    else if (d.type === 'raid:end') { if (d.won) { play(boss, 'hurt', 1); boss.down = true; } P.forEach(p => { if (!p.down) play(p, 'cheer', 1.2); }); kick(); }
+  });
+
+  function pose(p, now, dt, toward, big) {
+    let lunge = 0, hop = 0, roll = 0, flap = 0, busy = false;
+    if (p.act) { busy = true; const t = (now - p.t0) / p.dur; if (t >= 1) p.act = null; else switch (p.act) {
+      case 'lunge': lunge = Math.sin(Math.min(1, t * 1.6) * Math.PI) * (big ? 0.8 : 1.3); hop = Math.sin(t * Math.PI) * 0.25; flap = Math.abs(Math.sin(t * Math.PI * 6)); break;
+      case 'hurt': lunge = -Math.sin(t * Math.PI) * 0.3; roll = Math.sin(t * Math.PI * 6) * 0.15 * (1 - t); break;
+      case 'cast': hop = Math.sin(t * Math.PI) * 0.35; flap = Math.abs(Math.sin(t * Math.PI * 4)); break;
+      case 'cheer': hop = Math.abs(Math.sin(t * Math.PI * 3)) * 0.4; flap = Math.abs(Math.sin(t * Math.PI * 10)); break; } }
+    const B = p.B, c = B.centerY || 0.62;
+    /* knocked out: falls over sideways */
+    const lie = p.down ? 1.3 : 0; p.lie += (lie - p.lie) * Math.min(1, dt * 8); if (Math.abs(p.lie - lie) > 0.01) busy = true;
+    p.root.position.copy(p.home).addScaledVector(toward, lunge); p.root.position.y = (B.lift || 0) * 0.5; p.root.rotation.z = p.lie;
+    B.body.rotation.z = roll; B.body.position.set(c * Math.sin(roll), hop + c - c * Math.cos(roll), 0);
+    if (B.eyes) B.eyes.forEach(e => { e.scale.y = p.down ? 0.08 : 1; });
+    if (B.jaw) B.jaw.rotation.x = p.act === 'lunge' || p.act === 'cast' || p.act === 'cheer' ? 0.35 : 0;
+    (B.wings || []).forEach(w => { w.rotation.z = w.userData.s * ((B.hover ? 0.42 : 0.06) + flap * 0.9); });
+    if (B.tail) B.tail.rotation.y = Math.sin(now * 2.4) * 0.15;
+    if (B.update) B.update(now, dt, { hop, sleep: p.down, pet: false, act: p.act, mood: null });
+    return busy;
+  }
+  let raf = 0, last = clock(), drawn = 0, idle = 0;
+  const fps = n > 8 ? 1 / 24 : 1 / 30, forward = new THREE.Vector3(0, 0, 1);
+  function frame() {
+    raf = 0; if (document.hidden) return;
+    const now = clock();
+    if (now - drawn >= fps - 0.004) {
+      const dt = Math.min(0.05, now - last); last = now; drawn = now; rune.rotation.z += dt * 0.3;
+      let busy = pose(boss, now, dt, forward, true);
+      P.forEach(p => { busy = pose(p, now, dt, boss.home.clone().sub(p.home).setY(0).normalize()) || busy; });
+      for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i], t = now - f.t0; if (t >= f.dur) { f.end && f.end(); FX.splice(i, 1); } else f.step(t); }
+      renderer.render(scene, camera); idle = busy || FX.length ? 0 : idle + 1;
+    }
+    raf = idle > 30 ? (setTimeout(() => { raf = 0; kick(); }, 60), -1) : requestAnimationFrame(frame);
+  }
+  function kick() { if (!raf && !document.hidden) { last = clock(); raf = requestAnimationFrame(frame); } }
+  document.addEventListener('visibilitychange', kick);
+  kick();
+  toParent({ type: 'raid:ready' });
+}
+})();
+</script>
+</body>
+</html>

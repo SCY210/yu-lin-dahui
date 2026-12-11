@@ -158,7 +158,7 @@ export function petOf(p:Player,petId:string){
  return pet;
 }
 export function gamesOf(s:State,playerId:string,now:number){return countedGames(s,realmLedger(s,now).byPlayer.get(playerId))}
-function newPet(kind:PetKind,source:PetRecord['source'],now:number,extra:Partial<PetRecord>={}):PetRecord{return {id:crypto.randomUUID(),kind,at:now,source,affinity:0,...(now>=petHundredLevelSince?{levelBaseline:{version:1 as const,at:now,affinity:0,offset:0}}:{}),...extra}}
+export function newPet(kind:PetKind,source:PetRecord['source'],now:number,extra:Partial<PetRecord>={}):PetRecord{return {id:crypto.randomUUID(),kind,at:now,source,affinity:0,...(now>=petHundredLevelSince?{levelBaseline:{version:1 as const,at:now,affinity:0,offset:0}}:{}),...extra}}
 /** Put an egg straight into the nest when the nest is empty. */
 function nestIfEmpty(h:PetHolding,pet:PetRecord,now:number){if(!h.nest){h.nest=pet.id;pet.nestAt=now}}
 
@@ -501,7 +501,7 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
    foods:foodsFor(h,pet,now),...(level<petMaxLevel?{nextAffinity:affinityFor(level+1,pet.kind)}:{}),
    care:Object.fromEntries(Object.keys(petCareRules).map(k=>[k,pet.care?.day===day?pet.care[k as keyof typeof petCareRules]??0:0])),
    // 卖蛋: what this egg sells for, half of what was paid for it
-   ...(stage==='egg'&&pet.source!=='gift'?{sellPrice:eggSellPriceOf(s,pet)}:{})};
+   ...(stage==='egg'&&pet.source!=='gift'&&pet.source!=='raid'?{sellPrice:eggSellPriceOf(s,pet)}:{})};
  });
  return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,breakItem:petBreakItem,breaks:h?.breaks??0,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},natureItem:{name:petNatureItem.name,price:naturePriceOf(s)},peach:{name:petPeachItem.name,price:peachPriceOf(s),held:h?.peaches??0,holdLimit:petPeachItem.holdLimit,gain:petPeachItem.gain},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,pokeEgg:{price:pokeEggPriceOf(s),odds:petPokeEggOdds},holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
   warmedToday:(h?.items??[]).some(x=>x.warmDays?.includes(day)),
@@ -517,6 +517,7 @@ export function petEggSell(s:State,a:Account,input:unknown,now:number){
  const egg=petOf(p,c.petId);
  if(egg.hatchedAt)fail('只能卖还没破壳的灵蛋');
  if(egg.source==='gift')fail('宗主赠予的灵蛋不能卖');
+ if(egg.source==='raid')fail('首领战奖励的灵蛋不能卖');
  const price=eggSellPriceOf(s,egg);
  h.items=h.items.filter(x=>x.id!==egg.id);if(h.nest===egg.id)h.nest=undefined;
  appendTreasureLedger(s,{playerId:p.id,delta:price,kind:'refund',reason:'卖灵蛋',actor:a.id,at:now,requestId:c.requestId});

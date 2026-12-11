@@ -90,7 +90,7 @@ export const petHatchAffinity=5;
 export const petNameMax=8;
 
 /** One egg or pet a member holds. Stage moments are stored once reached, so a later score correction never un-hatches. */
-export type PetRecord={id:string;kind:PetKind;at:number;source:'draw'|'gift'|'shop';giftedBy?:string;/** 宝阁灵蛋：买的时候付的羽币，宗主收回时照数退还。 */price?:number;requestId?:string;name?:string;
+export type PetRecord={id:string;kind:PetKind;at:number;source:'draw'|'gift'|'shop'|/** 首领战奖励（lib/domain/pet-raid.ts） */'raid';giftedBy?:string;/** 宝阁灵蛋：买的时候付的羽币，宗主收回时照数退还。 */price?:number;requestId?:string;name?:string;
  /** When it went into the hatching nest; games after this count toward hatching. Unset while it waits in the ring. */nestAt?:number;
  /** Earlier stays in the nest before it was swapped out for another egg: games in these count too. */nestSpans?:[number,number][];
  /** Madrid days the egg was warmed by hand. */warmDays?:string[];

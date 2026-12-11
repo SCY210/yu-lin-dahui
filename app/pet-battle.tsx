@@ -10,6 +10,7 @@ import {holdReplayOpen} from '../lib/client/pet-news';
 import {ropeOf} from '../lib/domain/pet-capture-rules';
 import Deferred from './deferred';
 import {DuelBlock} from './pet-duel';
+import {RaidBlock} from './pet-raid';
 import './pet-duel.css';
 const PetGardenDialog=lazy(()=>import('./pet-garden'));
 const ClubOverview=lazy(()=>import('./pet-overview'));
@@ -191,6 +192,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
  const replayBox=replay&&<BattleReplay key={replay.id} log={replay} onClose={closeReplay} onRope={replay.ropeOffer&&!replay.ropeOffer.block&&balance>=cheapest?()=>{closeReplay();rope(replay)}:undefined}/>;
  if(!active)return replayBox||ropeBox?<>{replayBox}{ropeBox}</>:null;
  return <section className="pb-section" aria-label="斗法">
+  <RaidBlock data={data} battle={battle} open={open} run={run} busy={busy}/>
   <div className="pb-head"><b>还能出征 {sorties.left}/{sorties.cap} 次{sorties.next?` · 约 ${waitText(Math.max(0,sorties.next-clock))}后回来 1 次`:''}</b>{news}</div>
   {fighters.length>1&&<label className="pet-desk-pick">出征的灵宠<select value={mine?.id??''} onChange={e=>setPick(e.target.value)}>{fighters.map(p=><option key={p.id} value={p.id}>{p.name||label(p.kind)} · {petStageNames[p.stage]} · 气血 {battle.pets[p.id].hp}/{battle.pets[p.id].max}</option>)}</select></label>}
   {why&&<p className="pet-note pb-why">{why}，现在不能出征。</p>}

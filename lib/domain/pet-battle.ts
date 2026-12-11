@@ -16,6 +16,7 @@ import {natureOf} from './pet-natures';
 import {fightLearning,petSkillView,wisdomPriceOf} from './pet-skills';
 import {inDuel} from './pet-duel-store';
 import {petDuelView} from './pet-duel';
+import {petRaidView} from './pet-raid';
 
 /** 灵宠斗法 (docs/PET_BATTLE.md): send a pet to fight the pet another member carries. The server fights with a random
  * seed (lib/domain/pet-battle-rules.ts), keeps what is left of both pets' 气血, and records the battle for both sides
@@ -113,7 +114,8 @@ export function addTally(h:PetHolding,now:number,add:Partial<Record<'sorties'|'c
  const t=h.tally??{since:now,sorties:0,challenged:0,beaten:0};
  h.tally={...t,sorties:t.sorties+(add.sorties??0),challenged:t.challenged+(add.challenged??0),beaten:t.beaten+(add.beaten??0)};
 }
-function fighter(p:Player,pet:PetRecord,hp:{hp:number;max:number}):PetBattleSide{
+/** A pet as it goes into a fight (斗法, and 首领战 in lib/domain/pet-raid.ts). */
+export function battleSide(p:Player,pet:PetRecord,hp:{hp:number;max:number}):PetBattleSide{
  const stage=fightStage(pet)!,level=petLevelOf(pet);
  return {playerId:p.id,petId:pet.id,kind:pet.kind,stage,level,hp:hp.hp,max:hp.max,defense:petDefenseOf(pet.kind,stage,level),nature:natureOf(pet),name:pet.name??petInfo(pet.kind)?.name??'',...fightLearning(pet,stage)};
 }
@@ -178,7 +180,7 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
  // a rescue goes ahead even against a worn-out guard: it still stands up to fight
  if(rescue)theirHp.hp=Math.max(1,theirHp.hp);
  const revenge=revengeOn(p,q.id,now);
- const attacker={...fighter(p,mine,myHp),...(revenge?{boost:captureRules.revenge.boost}:{})},defender=fighter(q,theirs,theirHp),seed=Math.floor(random()*4294967296)>>>0;
+ const attacker={...battleSide(p,mine,myHp),...(revenge?{boost:captureRules.revenge.boost}:{})},defender=battleSide(q,theirs,theirHp),seed=Math.floor(random()*4294967296)>>>0;
  const r=fight(attacker,defender,seed);
  if(revenge)revenge.avenged=true;
  const sides=[{p,h,pet:mine},{p:q,h:holding(q),pet:theirs}] as const;
@@ -398,5 +400,5 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
  return {pets,opponents,battles,unseen:battles.filter(b=>b.side===1&&Math.max(b.at,b.rope?.at??0)>(h?.battleSeenAt??0)).length,seenAt:h?.battleSeenAt??0,capture:captureView(s,a,now),
   sortiesToday:sameDay(h?.sorties,now),sortiesWeek:sameWeek(h?.sorties,now),sorties:sortieState(L,h?.sorties,now),limits:L,block:sortieBlock(L,h,now)??null,
   // 活动进行中也能斗法（2026-12-11 宗主），busy 只为旧页面保留
-  busy:false,potions:potionsOf(s),owner:isClubOwner(s,a),overview:isClubOwner(s,a)?clubOverview(s,now):null,reviveTargets:isClubOwner(s,a)?reviveTargets(s,ledger,now):[],boostTargets:isClubOwner(s,a)?boostTargets(s):[],potionsHeld:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0},potionHoldLimit,duel:petDuelView(s,p,now,mine),learning:petSkillView(s,a)};
+  raid:petRaidView(s,a,now),busy:false,potions:potionsOf(s),owner:isClubOwner(s,a),overview:isClubOwner(s,a)?clubOverview(s,now):null,reviveTargets:isClubOwner(s,a)?reviveTargets(s,ledger,now):[],boostTargets:isClubOwner(s,a)?boostTargets(s):[],potionsHeld:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0},potionHoldLimit,duel:petDuelView(s,p,now,mine),learning:petSkillView(s,a)};
 }
