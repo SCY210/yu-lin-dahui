@@ -4,10 +4,10 @@ import {petInfo,petMaxLevel,type PetKind,type PetStage} from './pet-catalog';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=14;
+export const battleRulesVersion=15;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
- * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角。 */
+ * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招。 */
 export const replayableFrom=2;
 export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
@@ -45,6 +45,9 @@ export const woundHealMs=Math.ceil(woundShare/battleRecovery.hour*3600000);
  * 气血只靠时间从空到满要 fullMinutes 分钟（之前每小时 4%，约 25 小时）。 */
 export const battleLimits={sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2,rounds:12} as const;
 export const battleLimitRange={sortieCap:[1,20],sortieEvery:[1,720],fullMinutes:[10,4320],challengedPerDay:[1,20]} as const;
+/** 回合上限：v15 起 50 回合（2026-12-11 宗主），之前 12 回合（battleLimits.rounds）。 */
+export const roundsSince={v:15,rounds:50};
+export const roundsAt=(v:number)=>v>=roundsSince.v?roundsSince.rounds:battleLimits.rounds;
 export type BattleLimits={sortieCap:number;sortieEvery:number;fullMinutes:number;challengedPerDay:number;rounds:number};
 /** 气血每小时回上限的几成（只靠时间）。 */
 export const hourShare=(L:Pick<BattleLimits,'fullMinutes'>)=>60/L.fullMinutes;
@@ -114,14 +117,26 @@ export const power:Record<PetKind,[number,number,number]>={qing:[0.959,1.097,1.0
  * 让同品阶胜率约七成（宗主要求）；密探灵鸭 v13 加强到对同品阶珍稀灵宠平均约 55%（亲密 Lv.5–30，2026-12-11 宗主：比珍稀灵宠强一点）。
  * 旧战报仍用 power。 */
 export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,number]}[]>>={axolotl:[{since:8,p:[0.867,0.901,0.794]},{since:9,p:[0.867,0.83,0.726]},{since:12,p:[0.867,0.765,0.68]}],duck:[{since:13,p:[1.07,1.16,1.27]}]};
-/** 赢了回血 (2026-12-11, 宗主): the side that won gets 气血 back once the fight is over. Defending (守家, side 1) and
+/** 赢了回血 (2026-12-11, 宗主; changed to winnerHp below the same day): the side that won gets 气血 back once the fight is over. Defending (守家, side 1) and
  * winning, it is back where it was before the fight; setting out (出征, side 0) and winning, half of what it lost this
  * fight comes back. The replay still shows the fight as it was; the losing side keeps what it has left. In 约战
  * (lib/domain/pet-duel.ts) both sides set out: the winner's pets still standing get half back. From winnerHealSince on. */
 export const winnerHealSince=Date.parse('2026-12-11T10:15:44Z');
-export function winnerHp(side:0|1,before:number,after:number){
+/** The first rule, for battles from winnerHealSince until winnerMaxSince: half of what it lost; 守家 back to the start. */
+export function winnerHalfHp(side:0|1,before:number,after:number){
  if(after>=before)return after;
  return side===1?before:after+Math.round((before-after)/2);
+}
+/** From winnerMaxSince (2026-12-11 宗主: 胜利了恢复上限的 50%): the winner gets back half of its 气血上限, up to full;
+ * a 守家 win still ends no lower than it started. */
+export const winnerMaxSince=Date.parse('2026-12-11T11:15:00Z'),winnerMaxShare=0.5;
+export function winnerHp(side:0|1,before:number,after:number,max:number){
+ const gained=Math.max(after,Math.min(max,after+Math.round(max*winnerMaxShare)));
+ return side===1?Math.max(before,gained):gained;
+}
+/** 赢了回血 as it was when a battle at `at` was fought: none before winnerHealSince. */
+export function winnerHpAt(at:number,side:0|1,before:number,after:number,max:number){
+ return at>=winnerMaxSince?winnerHp(side,before,after,max):at>=winnerHealSince?winnerHalfHp(side,before,after):after;
 }
 /** The attack factor of a kind at a stage under rules `v`. */
 export const powerOf=(kind:PetKind,stage:FightStage,v:number=battleRulesVersion)=>{const o=powerFrom[kind]?.filter(x=>v>=x.since).at(-1);return (o?o.p:power[kind])[stageRank[stage]]};
@@ -328,7 +343,7 @@ export function supportMove(id:SkillId,me:Pick<Side,'guard'|'armor'|'charged'>,s
  if(e.guard)me.guard=Math.max(me.guard,e.guard);if(e.armor)me.armor=Math.max(me.armor,e.armor);if(e.charge)me.charged=true;step.note=e.note;
 }
 
-/** Fight it out: at most battleLimits.rounds rounds; a pet with no 气血 left loses. If both stand at the end, the one
+/** Fight it out: at most roundsAt(v) rounds; a pet with no 气血 left loses. If both stand at the end, the one
  * with the larger share of its 气血 wins, and nobody is knocked out. A tie goes to the side that was challenged. */
 export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersion):BattleResult{
  const rand=seededRandom(seed),s:[Side,Side]=[side(a,v),side(b,v)],steps:BattleStep[]=[];
@@ -404,7 +419,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   }
  };
  const over=()=>s[0].hp<=0||s[1].hp<=0;
- while(round<battleLimits.rounds&&!over()){
+ while(round<roundsAt(v)&&!over()){
   round++;s[0].acted=s[1].acted=false;
   const moves:[Skill,Skill]=[choose(s[0],s[1],rand,v),choose(s[1],s[0],rand,v)];
   // A quick move goes first; otherwise the faster pet is more likely to, never sure to.

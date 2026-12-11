@@ -115,10 +115,10 @@ try{
  // 赢了回血: at the end of a recent battle the winner's bar shows the 气血 it kept, half of what it lost back
  {const attacker=side('me','fire','adult','焰团'),defender=side('B','qilin','adult','');let seed=1,r=fight(attacker,defender,seed);
   while(!(r.winner===0&&r.hp[0]<attacker.hp-1))r=fight(attacker,defender,++seed);
-  const kept=winnerHp(0,attacker.hp,r.hp[0]);
+  const kept=winnerHp(0,attacker.hp,r.hp[0],attacker.max);
   await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[log({v:battleRulesVersion,seed,at:Date.parse('2026-12-11T20:00:00Z'),winner:0,knockout:r.knockout})]})),open,run,busy:false}));
   await act(()=>button('回放').props.onClick());await act(()=>button('跳过').props.onClick());
-  assert.ok(page().includes(`补回这场掉的一半气血，现在 ${kept}`),page());assert.ok(page().includes(`${kept}/${attacker.max}`));}
+  assert.ok(page().includes(`赢了，回复上限 50% 的气血，现在 ${kept}`),page());assert.ok(page().includes(`${kept}/${attacker.max}`));}
  // The pet panel: 气血, marks, moves locked by stage, and the two pills.
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle({pets:{p1:{hp:10,max,full:5*3600000,wounded:true,spirit:false,wins:0,losses:1}}}),balance:500,open,busy:false}));
  assert.ok(page().includes(`气血 10/${max}`));assert.ok(page().includes('重伤'));

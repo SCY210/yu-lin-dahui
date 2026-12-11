@@ -70,7 +70,7 @@ test('a finished duel: 气血 as it ended (the winner gets half of what it lost 
  const fallen=st.sides[1].pets.filter(p=>p.hp<=0).length;assert.ok(fallen>=1);
  assert.equal(log.coins,Math.round(fallen*10/3),'two stages above: a third of 10 for each');assert.equal(treasureBalance(s,'A'),log.coins);
  const tiger=player(s,'A').pets!.items[0],water=player(s,'B').pets!.items.find(p=>p.kind==='water')!;
- const t=st.sides[0].pets[0];assert.equal(petHp(tiger,player(s,'A').pets,[],t0+60000,hpRate(s)).hp,winnerHp(0,t.f.hp,t.hp),'赢了回血: half of what it lost');
+ const t=st.sides[0].pets[0];assert.equal(petHp(tiger,player(s,'A').pets,[],t0+60000,hpRate(s)).hp,winnerHp(0,t.f.hp,t.hp,t.f.max),'赢了回血: half of its 气血上限');
  if(water.fight&&water.fight.hp>0)assert.equal(water.fight.hp,st.sides[1].pets.find(p=>p.petId===water.id)!.hp,'the losing side keeps what it has left');
  assert.equal(tiger.wins,1);assert.equal(tiger.affinity,100+2,'5 亲密, a third against babies');assert.equal(tiger.fought,t0+60000);
  if(water.fight?.hp===0)assert.equal(water.wounds?.length,1);

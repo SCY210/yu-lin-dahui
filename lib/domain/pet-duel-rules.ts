@@ -8,8 +8,9 @@ import {clearHeal,rebirthShare,supportMove,artPower,battleRulesVersion,turnsClea
 export const duelRulesVersion=1;
 /** 克制 counts for more here than in the auto battle, so picking and switching pets matter. */
 export const duelElementEdge={strong:1.3,weak:0.77} as const;
-/** Each side's moves at most; a switch, a skipped move and a timed-out one all count. */
-export const duelMoveLimit=40;
+/** Each side's moves at most; a switch, a skipped move and a timed-out one all count. 50 from rules v15 (2026-12-11 宗主), 40 before. */
+export const duelMoveLimit=40,duelMovesFrom={v:15,moves:50};
+export const duelMovesAt=(bv:number)=>bv>=duelMovesFrom.v?duelMovesFrom.moves:duelMoveLimit;
 export const duelSizes=[1,2,3] as const;
 export type DuelSize=typeof duelSizes[number];
 /** How long a player has for each choice, and how long one may be out of the room before losing. */
@@ -56,7 +57,8 @@ export const duelWaitingFor=(st:DuelState):0|1|undefined=>st.end?undefined:st.re
 
 function finish(st:DuelState,end:DuelEnd){st.end=end}
 function checkLimit(st:DuelState){
- if(st.end||st.sides[0].moves<duelMoveLimit||st.sides[1].moves<duelMoveLimit)return;
+ const limit=duelMovesAt(st.bv);
+ if(st.end||st.sides[0].moves<limit||st.sides[1].moves<limit)return;
  const share=(s:DuelSide)=>s.pets.reduce((n,p)=>n+p.hp,0)/s.pets.reduce((n,p)=>n+p.f.max,0);
  finish(st,{winner:share(st.sides[0])>share(st.sides[1])?0:1,reason:'limit'});
 }

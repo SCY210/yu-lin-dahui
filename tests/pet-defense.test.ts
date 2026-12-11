@@ -40,11 +40,11 @@ test('属性面板按原值；开战快照里只有守家的一方翻倍，换�
  const input={targetId:deputy.playerId,petId:pet.id,requestId:crypto.randomUUID()};
  assert.equal(petBattleInput.safeParse({...input,defense:10000}).success,false);
  const log=petBattle(s,owner,input,now,()=>0.5);
- assert.equal(log.v,14);assert.equal(battleRulesVersion,14);
+ assert.equal(log.v,15);assert.equal(battleRulesVersion,15);
  assert.equal(log.attacker.defense,petDefense('fire','adult',30),'宗主出征不加成');assert.equal(log.defender.defense,petDefense('fire','adult',30)*2,'副宗主守家翻倍');
  const result=fight(log.attacker,log.defender,log.seed,log.v);
  assert.equal(result.winner,log.winner);assert.equal(result.knockout,log.knockout);
- const r=result;assert.deepEqual(r.hp.map((h:number,i:number)=>i===r.winner?winnerHp(i as 0|1,[log.attacker.hp,log.defender.hp][i],h):h),[s.players[0].pets!.items[0].fight!.hp,s.players[1].pets!.items[0].fight!.hp]);
+ const r=result;assert.deepEqual(r.hp.map((h:number,i:number)=>i===r.winner?winnerHp(i as 0|1,[log.attacker.hp,log.defender.hp][i],h,[log.attacker.max,log.defender.max][i]):h),[s.players[0].pets!.items[0].fight!.hp,s.players[1].pets!.items[0].fight!.hp]);
  s.settings.ownerAccountId='tester';deputy.role='member';
  assert.equal(petDefenseFactor(s,'owner'),1);assert.equal(petDefenseFactor(s,'deputy'),1);
  assert.deepEqual(fight(log.attacker,log.defender,log.seed,log.v),result);

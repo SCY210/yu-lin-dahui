@@ -181,7 +181,7 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
  sides.forEach((x,i)=>{
   // a guard beaten in a rescue is left 重伤 too: its 气血 goes below the line
   const before=i===0?myHp:theirHp,beaten=rescue&&i===1&&r.winner===0,fought=beaten?Math.min(r.hp[i],woundLine(before.max)-1):r.hp[i];
-  const hp=i===r.winner?winnerHp(i,before.hp,fought):fought;
+  const hp=i===r.winner?winnerHp(i,before.hp,fought,before.max):fought;
   setFight(x.pet,before,hp,now,rate);x.pet.fought=now;
   if(r.hp[i]<=0||beaten)x.pet.wounds=[...(x.pet.wounds??[]).slice(-4),{at:now,heals:woundHealAt(Math.max(0,hp),before.max,now,rate)}];
   if(i===r.winner){x.pet.spirits=[...(x.pet.spirits??[]).slice(-4),now];x.pet.affinity+=Math.round(battleSpirit.affinity*share);x.pet.wins=(x.pet.wins??0)+1}

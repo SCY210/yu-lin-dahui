@@ -133,8 +133,8 @@ export function settlePetDuel(s:State,duelId:string,st:DuelState,now:number):Pet
   side.pets.forEach((x,k)=>{
    const pet:PetRecord|undefined=h.items.find(y=>y.id===x.petId);if(!pet)return;
    const before={hp:x.f.hp,max:x.f.max};
-   // 赢了回血: the winner's pets still standing get back half of what they lost (both sides set out in 约战)
-   if(!late){setFight(pet,before,i===won&&x.hp>0?winnerHp(0,before.hp,x.hp):x.hp,now,rate);pet.fought=now}
+   // 赢了回血: the winner's pets still standing get back half of their 气血上限 (both sides set out in 约战)
+   if(!late){setFight(pet,before,i===won&&x.hp>0?winnerHp(0,before.hp,x.hp,before.max):x.hp,now,rate);pet.fought=now}
    if(x.hp<=0){if(!late)pet.wounds=[...(pet.wounds??[]).slice(-4),{at:now,heals:woundHealAt(0,before.max,now,rate)}];if(i===lost)coins+=battleSpirit.knockout*winShare(stageAt(top(won)),x.f.stage)}
    if(!played(i as 0|1,k))return;
    if(i===won){if(!late)pet.spirits=[...(pet.spirits??[]).slice(-4),now];pet.affinity+=Math.round(battleSpirit.affinity*winShare(x.f.stage,stageAt(top(lost))));pet.wins=(pet.wins??0)+1}

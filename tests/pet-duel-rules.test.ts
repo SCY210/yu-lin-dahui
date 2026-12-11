@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import type {PetKind} from '../lib/domain/pet-catalog';
 import {petMaxHp,side,type FightStage} from '../lib/domain/pet-battle-rules';
-import {applyDuelMove,duelElement,duelMoveLimit,duelOutcome,duelWaitingFor,forfeitDuel,readySkills,startDuel,timeoutMove,type DuelFighter,type DuelState} from '../lib/domain/pet-duel-rules';
+import {applyDuelMove,duelElement,duelMovesAt,duelOutcome,duelWaitingFor,forfeitDuel,readySkills,startDuel,timeoutMove,type DuelFighter,type DuelState} from '../lib/domain/pet-duel-rules';
 
 const f=(kind:PetKind,stage:FightStage='adult',extra:Partial<DuelFighter>={}):DuelFighter=>{const max=petMaxHp(kind,stage,5);return {kind,stage,level:5,hp:max,max,petId:kind+'-'+stage,name:kind,...extra}};
 const duel=(a:DuelFighter[],b:DuelFighter[],seed=7,bv?:number)=>startDuel([{playerId:'A',pets:a},{playerId:'B',pets:b}],seed,bv);
@@ -81,6 +81,8 @@ test('樱冠六角 from rules v8: 爱心光波 draws back half the damage, 樱�
  const old=duel([f('axolotl')],[f('fire')],9,7);assert.deepEqual(readySkills(old,0).map(s=>s.id),['pat','bubble','regen']);
 });
 
+test('约战每边最多 50 招（规则 v15 起），之前 40 招',()=>{assert.equal(duelMovesAt(15),50);assert.equal(duelMovesAt(14),40)});
+
 test('a fallen pet: its side picks the next before anyone moves; the last one down ends it',()=>{
  const st=duel([f('tiger','ascend')],[f('qing','baby',{hp:1}),f('fire','baby',{hp:1})],2);st.turn=0;
  for(let k=0;k<20&&st.replace===undefined&&!st.end;k++){play(st,0,'swipe');if(st.replace===undefined&&!st.end)play(st,1,'basic')}
@@ -112,7 +114,7 @@ test('any duel ends: knocked out, or after 40 moves a side by the share of 气�
    applyDuelMove(st,who,move);applyDuelMove(again,who,move);
   }
   assert.ok(st.end,`seed ${seed} ends`);assert.deepEqual(st,again);
-  if(st.end!.reason==='limit'){limits++;assert.ok(st.sides.every(s=>s.moves===duelMoveLimit))}
+  if(st.end!.reason==='limit'){limits++;assert.ok(st.sides.every(s=>s.moves===duelMovesAt(st.bv)))}
   else assert.ok(st.sides[1-st.end!.winner].pets.every(p=>p.hp<=0));
  }
  assert.ok(limits<100,'most end by a knockout');
