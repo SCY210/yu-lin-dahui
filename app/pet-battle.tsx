@@ -65,10 +65,11 @@ export function PetVitals({pet,battle,balance,open,busy}:{pet:Pet;battle:BattleV
   <p className="pet-note">{v.wounded?`重伤中：气血回到 ${woundLine(v.max)}（${Math.round(woundShare*100)}%）就好，不用回满；不用管约 ${waitText(woundHealAt(v.hp,v.max,0,hourShare(battle.limits)))}，喂灵果、服回春丹更快。在那之前开始的活动里它不算携带（没有陪伴羽币、天赋和道缘加成）。`:full?'气血是满的。':`不用管也会慢慢恢复，再过约 ${waitText(v.full)} 回满。`}
    {v.recovering?` 气血回到 ${recoverLine(v.max)}（${Math.round(recoverShare*100)}%）之前，别人不能挑战它。`:''}
    {v.spirit?` 带着战意：下一场活动陪伴羽币 ×${battleSpirit.companion}、天赋羽币 ×${battleSpirit.talent}，每赢一局多 ${battleSpirit.seasonPoints} 季度积分。`:''}</p>
-  <div className="pet-actions">
+  {/* 整齐一点 (宗主 2026-12-11): full and unhurt, neither pill can be taken, so no buttons */}
+  {(!full||v.wounded)&&<div className="pet-actions">
    <button type="button" className="secondary" disabled={busy||full||(held.heal<1&&balance<heal.price)} onClick={()=>take('heal')}>{full?`${heal.name} · 气血已满`:label2('heal')}</button>
    <button type="button" className="secondary" disabled={busy||(!v.wounded&&full)||(held.revive<1&&balance<revive.price)} onClick={()=>take('revive')}>{!v.wounded&&full?`${revive.name} · 没有受伤`:label2('revive')}</button>
-  </div>
+  </div>}
  </section>;
 }
 
@@ -89,8 +90,8 @@ export function fightersOf(data:ClubData,battle:BattleView){
 }
 type Rank={stage:FightStage;level:number};
 /** What a win brings (以大欺小 by stage and, from v19, by level: rewardShare) and what losing costs (fineOf). */
-export function stakes(mine:Rank,theirs:Rank){
- const s=rewardShare(mine,theirs,battleRulesVersion),fine=fineOf(theirs,mine,battleRulesVersion);
+export function stakes(mine:Rank,theirs:Rank,fineBase?:number){
+ const s=rewardShare(mine,theirs,battleRulesVersion),fine=fineOf(theirs,mine,battleRulesVersion,fineBase);
  // a level gap is named only once it takes something off (v21: 10 levels or more)
  const ds=stageRank[mine.stage]-stageRank[theirs.stage],dl=mine.level-theirs.level,gap=[ds>0?`高 ${ds} 阶`:'',levelShare(mine.level,theirs.level,battleRulesVersion)<1?`高 ${dl} 级`:''].filter(Boolean).join('、');
  const win=s>=1?`赢了得到战意，还能回复上限 ${Math.round(winnerMaxShare*100)}% 的气血。`:s<=0?`你比对方${gap}，赢了没有战意、击倒羽币和亲密，也不回血。`:`你比对方${gap}，赢了击倒羽币、亲密和回血只有平常的 ${Math.round(s*100)}%（回复上限 ${Math.round(winnerMaxShare*s*100)}% 的气血）。`;
@@ -98,7 +99,7 @@ export function stakes(mine:Rank,theirs:Rank){
 }
 export function askChallenge(open:CardContext['open'],battle:BattleView,mine:Pet,v:Fighter,o:Opponent){
  open('派灵宠出征','petBattle',{targetId:o.playerId,petId:mine.id},[],x=>({targetId:x.targetId,petId:x.petId}),
-  `派「${mine.name||label(mine.kind)}」（${petStageNames[mine.stage]} Lv.${mine.level}，气血 ${v.hp}/${v.max}）去挑战 ${o.name} 的${label(o.kind)}${o.standIn?'（带着的那只重伤了，由它替补守家）':''}（${petStageNames[o.stage]} Lv.${o.level}，气血 ${o.hp}/${o.max}）。${elementOf(mine.kind as never)}对${elementOf(o.kind as never)}，${relation(mine.kind,o.kind)}。打完不会回满血，被打空就重伤、缺席下一场活动；${stakes({stage:mine.stage as FightStage,level:mine.level},{stage:o.stage,level:o.level})}出征次数还剩 ${sortiesOf(battle).left}/${battle.limits.sortieCap}，用掉的每 ${battle.limits.sortieEvery} 分钟回来 1 次。`);
+  `派「${mine.name||label(mine.kind)}」（${petStageNames[mine.stage]} Lv.${mine.level}，气血 ${v.hp}/${v.max}）去挑战 ${o.name} 的${label(o.kind)}${o.standIn?'（带着的那只重伤了，由它替补守家）':''}（${petStageNames[o.stage]} Lv.${o.level}，气血 ${o.hp}/${o.max}）。${elementOf(mine.kind as never)}对${elementOf(o.kind as never)}，${relation(mine.kind,o.kind)}。打完不会回满血，被打空就重伤、缺席下一场活动；${stakes({stage:mine.stage as FightStage,level:mine.level},{stage:o.stage,level:o.level},battle.rewards?.fine)}出征次数还剩 ${sortiesOf(battle).left}/${battle.limits.sortieCap}，用掉的每 ${battle.limits.sortieEvery} 分钟回来 1 次。`);
 }
 export function askRescue(open:CardContext['open'],mine:Pet,v:Fighter,petId:string,a:Away){
  if(!a.guard)return;
@@ -155,10 +156,15 @@ export function PetBattleSection({data,open,run,busy,viewId,active=true}:{data:C
 export function battleNews(battle:BattleView|undefined){
  return !!battle&&(battle.unseen>0||Object.keys(battle.capture?.away??{}).length>0);
 }
-const shownLogs=3;
+const shownLogs=3,shownOpponents=6;
 function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;battle:BattleView;open:CardContext['open'];run:Run;busy:boolean;viewId?:string;active:boolean}){
  const capture=battle.capture,fighters=fightersOf(data,battle),[visit,setVisit]=useState<string|null>(null);
  const [pick,setPick]=useState(''),[replayId,setReplayId]=useState<string|null>(null),[closed,setClosed]=useState<string[]>([]),[allLogs,setAllLogs]=useState(false);
+ // 整齐一点 (宗主 2026-12-11): 首领战 and 日常斗法 one at a time, 首领战 first while it is on; the opponents six at a time
+ // 约战 and 自动斗法 apart too (宗主 2026-12-11): an invite or a 约战 under way opens on 约战 and marks its tab
+ const [part,setPart]=useState<'raid'|'auto'|'duel'|null>(null),[allOpponents,setAllOpponents]=useState(false);
+ const raidShown=!!battle.raid&&(!!battle.raid.raid||!!battle.raid.canStart),duelShown=!!battle.duel,duelNews=!!battle.duel?.current;
+ const showing=part==='raid'&&!raidShown||part==='duel'&&!duelShown?'auto':part??(duelNews?'duel':raidShown&&battle.raid?.raid?.on?'raid':'auto');
  const mine=fighters.find(p=>p.id===pick)??fighters.find(p=>p.id===viewId)??fighters.find(p=>p.carried)??fighters[0];
  // a battle this member just started plays by itself once its record arrives, even if someone challenges them meanwhile
  // and that battle lands on top of the list (it used to take the newest record and so cut the replay short, 2026-12-11)
@@ -196,28 +202,38 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
    `甩一根绳捆 ${b.defenderName} 的${label(b.defender.kind)}。捆住了就押在你座下 ${capture.rules.days} 天；没捆住绳子就断了，它 24 小时内会警觉。不管成不成都会用掉，本周不能再甩。囊中现有 ${count(balance)} 羽币。`)};
  const challenge=(o:Opponent)=>{if(mine&&v)askChallenge(open,battle,mine,v,o)};
  const rules=capture?.rules,logs=allLogs?battle.battles:battle.battles.slice(0,shownLogs);
+ const opponents=[...battle.opponents].sort((x,y)=>Number(!!offReason(x))-Number(!!offReason(y))),listed=allOpponents?opponents:opponents.slice(0,shownOpponents);
  const replayBox=replay&&<BattleReplay key={replay.id} log={replay} onClose={closeReplay} onRope={replay.ropeOffer&&!replay.ropeOffer.block&&balance>=cheapest?()=>{closeReplay();rope(replay)}:undefined}/>;
  if(!active)return replayBox||ropeBox?<>{replayBox}{ropeBox}</>:null;
  return <section className="pb-section" aria-label="斗法">
-  <RaidBlock data={data} battle={battle} open={open} run={run} busy={busy}/>
+  {(raidShown||duelShown)&&<div className="pet-mode pb-parts" role="group" aria-label="斗法内容">
+   {raidShown&&<button type="button" aria-pressed={showing==='raid'} onClick={()=>setPart('raid')}>首领战{battle.raid?.raid?.on?<em className="pb-live" aria-label="进行中"/>:null}</button>}
+   <button type="button" aria-pressed={showing==='auto'} onClick={()=>setPart('auto')}>自动斗法{battle.unseen>0&&<em className="pet-tab-news" aria-label={`${battle.unseen} 条新战报`}>{battle.unseen}</em>}</button>
+   {duelShown&&<button type="button" aria-pressed={showing==='duel'} onClick={()=>setPart('duel')}>约战{duelNews&&<em className="pb-live" aria-label="有约战"/>}</button>}
+  </div>}
+  {showing==='raid'&&<RaidBlock data={data} battle={battle} open={open} run={run} busy={busy}/>}
+  {/* kept mounted while another part is shown, so a search for an opponent goes on */}
+  {duelShown&&<div hidden={showing!=='duel'}><DuelBlock battle={battle} run={run} busy={busy}/></div>}
+  {showing==='auto'&&<>
   <div className="pb-head"><b>还能出征 {sorties.left}/{sorties.cap} 次{sorties.next?` · 约 ${waitText(Math.max(0,sorties.next-clock))}后回来 1 次`:''}</b>{news}</div>
   {fighters.length>1&&<label className="pet-desk-pick">出征的灵宠<select value={mine?.id??''} onChange={e=>setPick(e.target.value)}>{fighters.map(p=><option key={p.id} value={p.id}>{p.name||label(p.kind)} · {petStageNames[p.stage]} · 气血 {battle.pets[p.id].hp}/{battle.pets[p.id].max}</option>)}</select></label>}
   {why&&<p className="pet-note pb-why">{why}，现在不能出征。</p>}
-  {battle.opponents.length?<ul className="pb-opponents">{battle.opponents.map(o=>{
+  {battle.opponents.length?<><ul className="pb-opponents">{listed.map(o=>{
    const off=offReason(o);
    return <li key={o.playerId}><PetMark kind={o.kind} stage={o.stage} size="ring"/><div><b>{o.name}</b><small>{label(o.kind)} · {petStageNames[o.stage]} Lv.{o.level}{o.standIn?' · 替补守家':''}{mine?` · ${relation(mine.kind,o.kind)}`:''}</small><HpBar hp={o.hp} max={o.max} small/></div>
     <div className="pet-actions"><button type="button" className="ghost" onClick={()=>setVisit(o.playerId)}>光顾</button><button type="button" className="secondary" disabled={busy||!!why||!!off} onClick={()=>challenge(o)}>{off||'挑战'}</button></div></li>})}</ul>
+   {opponents.length>shownOpponents&&<button type="button" className="ghost pb-more" aria-expanded={allOpponents} onClick={()=>setAllOpponents(x=>!x)}>{allOpponents?'收起':`看全部 ${opponents.length} 位球友`}</button>}</>
    :<p className="pet-note">还没有别的球友携带破壳的灵宠。</p>}
-  <DuelBlock battle={battle} run={run} busy={busy}/>
   {capture&&<CaptureBlock capture={capture} mine={mine} v={v} blocked={unfit} open={open} busy={busy} balance={balance}/>}
   {battle.battles.length>0&&<><h3>斗法记录 <small>最近 {battle.battles.length} 场</small></h3><ul className="pb-logs">{logs.map(b=><li key={b.id}><BattleLine b={b}/><div className="pet-actions">
    {b.ropeOffer&&<button type="button" className="primary" disabled={busy||!!b.ropeOffer.block||balance<cheapest} title={b.ropeOffer.block??undefined} onClick={()=>rope(b)}>{b.ropeOffer.block??'甩缚灵索'}</button>}
    <button type="button" className="ghost" onClick={()=>setReplayId(b.id)}>回放</button></div></li>)}</ul>
    {battle.battles.length>shownLogs&&<button type="button" className="ghost pb-more" aria-expanded={allLogs} onClick={()=>setAllLogs(x=>!x)}>{allLogs?`只看最近 ${shownLogs} 场`:`看全部 ${battle.battles.length} 场`}</button>}</>}
   <Fold label="斗法规则" note={capture&&!capture.off?'出征次数、击倒和缚灵索':'出征次数和击倒'}>
-   <p className="pet-note">规则：出征次数最多攒 {battle.limits.sortieCap} 次，用掉的每 {battle.limits.sortieEvery} 分钟回来 1 次；气血不用管 {waitText(battle.limits.fullMinutes*60000)}从空到满；不限品阶；每只灵宠每天最多被挑战 {battle.limits.challengedPerDay} 次；打完一场{(battle.limits.restMinutes??1)>0?`喘口气 ${battle.limits.restMinutes??1} 分钟才能再斗`:'不用等就能再斗'}；活动进行中也能斗法。击倒对方多得 {battleSpirit.knockout} 羽币；高品阶打赢低品阶，羽币和亲密减半，高两阶只得三分之一。</p>
+   <p className="pet-note">规则：出征次数最多攒 {battle.limits.sortieCap} 次，用掉的每 {battle.limits.sortieEvery} 分钟回来 1 次；气血不用管 {waitText(battle.limits.fullMinutes*60000)}从空到满；不限品阶；每只灵宠每天最多被挑战 {battle.limits.challengedPerDay} 次；打完一场{(battle.limits.restMinutes??1)>0?`喘口气 ${battle.limits.restMinutes??1} 分钟才能再斗`:'不用等就能再斗'}；活动进行中也能斗法。击倒对方多得 {battle.rewards?.knockout??battleSpirit.knockout} 羽币，赢了亲密 +{battle.rewards?.affinity??battleSpirit.affinity}，出征输了扣 {battle.rewards?.fine??5} 羽币；高品阶打赢低品阶，羽币和亲密减半，高两阶只得三分之一。</p>
    {rules&&!capture.off&&<p className="pet-note">斗法赢了、把对方灵宠打到重伤，10 分钟内可以甩一根缚灵索，几款任选（{rules.ropes.map(x=>`${x.name} ${x.price} 羽币、成功率 ${ropePct(x.chance)}%${'keep' in x&&x.keep?'、成功就永久归你':''}`).join('；')}），每周共 {rules.rope.perWeek} 根，捆住就押在你座下 {rules.days} 天。宗主赠予的灵宠和入门不满 {rules.newcomerDays} 天的球友不会被抓。</p>}
   </Fold>
+  </>}
   {garden}
   {replayBox}
   {ropeBox}
@@ -268,10 +284,15 @@ function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;ope
    {key:'sortieCap',label:'出征次数最多攒几次',type:'number',min:1,max:20,step:1},{key:'sortieEvery',label:'用掉的出征次数每几分钟回来 1 次',type:'number',min:1,max:720,step:1},
    {key:'fullMinutes',label:'气血只靠时间从空到满要几分钟',type:'number',min:10,max:4320,step:1},{key:'challengedPerDay',label:'每只灵宠每天最多被挑战次数',type:'number',min:1,max:20,step:1},{key:'restMinutes',label:'打完一场喘口气（冷却）几分钟，0 是不用等',type:'number',min:0,max:120,step:1}],
   x=>({sortieCap:Number(x.sortieCap),sortieEvery:Number(x.sortieEvery),fullMinutes:Number(x.fullMinutes),challengedPerDay:Number(x.challengedPerDay),restMinutes:Number(x.restMinutes)}),'马上生效，对所有球友都一样。回血按气血上限的比例算，幼崽、成年、化形都一样快；带着打球、灵果和丹药另外回血。营救不占出征次数。会记入宗门事务记录。');
+ const R=battle.rewards??{knockout:battleSpirit.knockout,affinity:battleSpirit.affinity,fine:5};
+ const rewards=()=>open('斗法奖励','petBattleRewards',{knockout:R.knockout,affinity:R.affinity,fine:R.fine},[
+   {key:'knockout',label:'击倒对方得几羽币',type:'number',min:0,max:1000,step:1},{key:'affinity',label:'赢了灵宠亲密加几',type:'number',min:0,max:100,step:1},
+   {key:'fine',label:'出征输了扣几羽币（守家输了不扣，0 是不扣）',type:'number',min:0,max:1000,step:1}],
+  x=>({knockout:Number(x.knockout),affinity:Number(x.affinity),fine:Number(x.fine)}),'从下一场斗法起生效，对所有球友都一样；以前的战报不变。以大欺小照旧打折（高品阶或高 10 级以上打赢，奖励和扣的羽币按比例减少）。约战和首领战不受影响。会记入宗门事务记录。');
  const [overview,setOverview]=useState(false);
  return <>
-  <Fold label="宗主工具" note="回满、提升、价格、出征次数、冷却和回血、全宗记录" className="pb-owner-fold">
-   <div className="pet-actions pb-owner"><button type="button" className="secondary" disabled={busy} onClick={reviveAll}>宗主：赏赐全员回满</button>{targets.length>0&&<button type="button" className="secondary" disabled={busy} onClick={reviveOne}>宗主：恢复球友灵宠</button>}{boost.length>0&&<button type="button" className="secondary" disabled={busy} onClick={raise}>宗主：提升球友灵宠</button>}<button type="button" className="ghost" disabled={busy} onClick={prices}>宗主：灵宠道具价格</button><button type="button" className="ghost" disabled={busy} onClick={limits}>宗主：出征次数、冷却和回血</button><button type="button" className="ghost" disabled={busy} onClick={reset}>宗主：重置出征和防守次数</button>
+  <Fold label="宗主工具" note="回满、提升、价格、出征次数、冷却和回血、斗法奖励、全宗记录" className="pb-owner-fold">
+   <div className="pet-actions pb-owner"><button type="button" className="secondary" disabled={busy} onClick={reviveAll}>宗主：赏赐全员回满</button>{targets.length>0&&<button type="button" className="secondary" disabled={busy} onClick={reviveOne}>宗主：恢复球友灵宠</button>}{boost.length>0&&<button type="button" className="secondary" disabled={busy} onClick={raise}>宗主：提升球友灵宠</button>}<button type="button" className="ghost" disabled={busy} onClick={prices}>宗主：灵宠道具价格</button><button type="button" className="ghost" disabled={busy} onClick={limits}>宗主：出征次数、冷却和回血</button><button type="button" className="ghost" disabled={busy} onClick={rewards}>宗主：斗法奖励</button><button type="button" className="ghost" disabled={busy} onClick={reset}>宗主：重置出征和防守次数</button>
     {battle.overview&&<button type="button" className="ghost" onClick={()=>setOverview(true)}>宗主：全宗斗法与光顾</button>}</div>
   </Fold>
   {overview&&battle.overview&&<Deferred><ClubOverview view={battle.overview} onClose={()=>setOverview(false)}/></Deferred>}
@@ -294,6 +315,9 @@ function BattleReplay({log,onClose,onRope}:{log:Log;onClose:()=>void;onRope?:()=
  // fought under rules newer than this page knows: the site was updated after the page loaded, so a refresh shows it
  const newer=log.v>battleRulesVersion;
  const frame=useRef<HTMLIFrameElement>(null),[ready,setReady]=useState(false),[flat,setFlat]=useState(false),[at,setAt]=useState(-1);
+ // 回放搞好一点 (宗主 2026-12-11): 2 倍速, 再看一遍 (a fresh arena), and every step so far kept in a list
+ const [fast,setFast]=useState(false),[take,setTake]=useState(0);
+ const again=()=>{setTake(x=>x+1);setReady(flat);setAt(-1)};
  const steps=useMemo(()=>result?.steps??[],[result]),done=!result||at>=steps.length;
  const names=[log.side===0?'你的'+(log.attacker.name||label(log.attacker.kind)):log.attackerName+'的'+label(log.attacker.kind),log.side===1?'你的'+(log.defender.name||label(log.defender.kind)):log.defenderName+'的'+label(log.defender.kind)];
  const post=useCallback((m:Record<string,unknown>)=>frame.current?.contentWindow?.postMessage(m,location.origin),[]);
@@ -308,8 +332,8 @@ function BattleReplay({log,onClose,onRope}:{log:Log;onClose:()=>void;onRope?:()=
   if(at>=steps.length){post({type:'arena:end',winner:result.winner});return}
   const s=steps[at];
   post({type:'arena:step',by:s.by,move:s.move,passive:s.passive,hit:!!s.hits?.length&&!s.burn,miss:!!s.hits?.length&&s.hits.every(h=>h.miss||h.immune),heal:!!s.heal||!!s.clearHeal,burn:!!s.burn,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:1-s.by,clear:s.clear});
-  const t=setTimeout(()=>setAt(at+1),s.down||s.rise?1700:1250);return()=>clearTimeout(t);
- },[at,result,steps,post]);
+  const t=setTimeout(()=>setAt(at+1),(s.down||s.rise?1700:1250)/(fast?2:1));return()=>clearTimeout(t);
+ },[at,result,steps,post,fast]);
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose()};addEventListener('keydown',key);return()=>removeEventListener('keydown',key)},[onClose]);
  const shown=at<0?null:steps[Math.min(at,steps.length-1)];
  // at the end, the winner's 气血 as it was kept: 赢了回血 (winnerHp) puts some of what it lost back
@@ -323,14 +347,29 @@ function BattleReplay({log,onClose,onRope}:{log:Log;onClose:()=>void;onRope?:()=
  return <div className="pb-replay" role="dialog" aria-modal="true" aria-label="斗法回放">
   <div className="pb-replay-box">
    <div className="pb-replay-bars">{[log.attacker,log.defender].map((f,i)=><div key={i} className={i===1?'right':''}><b>{names[i]}</b><small>{petStageNames[f.stage]} Lv.{f.level} · {hp[i]}/{f.max}</small><HpBar hp={hp[i]} max={f.max}/></div>)}</div>
-   <div className="pb-arena">{!flat&&<iframe ref={frame} src={src} title="斗法回放"/>}{flat&&<p className="pet-note">这台设备不支持 3D 显示，下面照样逐回合显示战况。</p>}</div>
+   <div className="pb-arena">{!flat&&<iframe key={take} ref={frame} src={src} title="斗法回放"/>}
+    {shown&&!done&&<StepFloats key={at} step={shown}/>}{flat&&<p className="pet-note">这台设备不支持 3D 显示，下面照样逐回合显示战况。</p>}</div>
    <p className="pb-caption" aria-live="polite">{!result?(newer?'这场斗法用的是刚更新的规则，这个页面还是更新前的版本。刷新一下就能看回放。':'这场斗法是很早以前的规则打的，只能看结果。'):done?(won?`赢了！${log.knockout?'把对方打到重伤。':'打满回合，剩余气血比对方多。'}${back}`:`输了。${log.knockout?'被打到重伤，下一场活动它要歇着。':'打满回合，剩余气血比对方少。'}`):shown?caption(shown,names,log.v):'准备开打…'}</p>
+   {result&&steps.length>0&&<div className="pb-replay-progress"><small>{done?`打完 · 共 ${result.rounds} 回合`:shown?`第 ${shown.round} 回合`:'准备'}</small><span><i style={{width:`${Math.round(Math.max(0,Math.min(at,steps.length))/steps.length*100)}%`}}/></span></div>}
+   {result&&at>0&&<ol className="pb-replay-log" aria-label="每一步">{steps.slice(0,Math.min(at,steps.length)).map((s,i)=><li key={i} className={s.by===log.side?'mine':''}>{caption(s,names,log.v)}</li>).reverse()}</ol>}
    <div className="pet-actions">{!done&&<button type="button" className="ghost" onClick={()=>setAt(steps.length)}>跳过</button>}
+    {!done&&result&&<button type="button" className="ghost" aria-pressed={fast} onClick={()=>setFast(x=>!x)}>{fast?'2 倍速':'1 倍速'}</button>}
+    {done&&result&&steps.length>0&&<button type="button" className="ghost" onClick={again}>再看一遍</button>}
     {newer&&<button type="button" className="primary" onClick={()=>location.reload()}>刷新</button>}
     {done&&onRope&&<button type="button" className="primary" onClick={onRope}>甩缚灵索</button>}
     <button type="button" className={done&&onRope?'ghost':'primary'} onClick={onClose}>{done?'关闭':'离开'}</button></div>
   </div>
  </div>;
+}
+/** Over the arena for one step: the 气血 each side lost or got back, a miss, 会心 a little bigger. Side 0 stands on the left. */
+function StepFloats({step:s}:{step:BattleStep}){
+ const marks:{side:0|1;text:string;tone:string}[]=[],foe=(1-s.by) as 0|1;
+ if(s.burn)marks.push({side:foe,text:`-${s.burn}`,tone:'burn'});
+ for(const h of s.hits??[])marks.push(h.miss?{side:foe,text:'躲开',tone:'miss'}:h.immune?{side:foe,text:'透明',tone:'miss'}:{side:foe,text:`-${h.damage}`,tone:h.crit?'crit':'hit'});
+ if(s.heal)marks.push({side:s.by,text:`+${s.heal}`,tone:'heal'});
+ if(s.clearHeal)marks.push({side:s.by,text:`+${s.clearHeal}`,tone:'heal'});
+ if(!marks.length)return null;
+ return <div className="pb-floats" aria-hidden="true">{marks.map((m,i)=><b key={i} className={`${m.side?'right':'left'} ${m.tone}`} style={{animationDelay:`${i*0.18}s`}}>{m.text}</b>)}</div>;
 }
 function caption(s:BattleStep,names:string[],v:number){
  const who=names[s.by],foe=names[1-s.by];

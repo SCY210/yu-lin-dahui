@@ -1,5 +1,5 @@
 import {applyDuelMove,duelHit,startDuel,type DuelFighter,type DuelState,type DuelStep} from './pet-duel-rules';
-import {canRebirth,battleRulesVersion,choose,petDefense,petMaxHp,rebirthShare,seededRandom,type FightStage} from './pet-battle-rules';
+import {canRebirth,battleRulesVersion,choose,petDefense,petMaxHp,rebirthShare,seededRandom,type Fighter,type FightStage} from './pet-battle-rules';
 /** How much harder the boss hits in a round: 狂暴 from round raidEnrage.from on. */
 export const rageOf=(round:number)=>round>=raidEnrage.from?raidEnrage.per*(round-raidEnrage.from+1):0;
 import type {PetKind} from './pet-catalog';
@@ -14,6 +14,8 @@ export const raidRulesVersion=1;
 export const raidEnrage={from:30,per:0.1} as const;
 /** A safety net only: with 狂暴 no fight gets anywhere near it. */
 export const raidRoundCap=400;
+/** 每次出手最多派几只灵宠（宗主 2026-12-11：从 20 改成 6）；页面的勾选也按它限制。 */
+export const raidTeamLimit=6;
 
 export type RaidBoss={kind:PetKind;name:string;level:number;max:number;hp:number;/** its hits ×this */boost:number;/** its defence ×this */guard:number;
  /** 群攻: every this many of its moves hits every pet */aoe?:number;aoeName?:string};
@@ -26,9 +28,14 @@ export type RaidResult={steps:RaidStep[];rounds:number;team:number[];boss:number
 
 /** The boss as a fighter: an ascended pet of its kind at its level, with the whole club's 气血 on it. Percentage effects
  * (灼烧, 回血) count from an ordinary body (bulk, pet-battle-rules.ts bodyOf). */
+/** 首领战专属招式（2026-12-11 宗主）：小雪（踏雪灵豹）带满级秘术「玄冰封」（伤害 ×2.5，冰封被打的那只灵宠一回合；几率 iceOdds 90%，宗主嫌满级的 80% 低），
+ * 换掉雪崩连爪。从下一场出手起生效；已经开打的那一场照开打时的打完（每一场存着开打时的首领）。 */
+export const raidBossKit:Partial<Record<PetKind,Pick<Fighter,'arts'|'skills'|'moves'>&{iceOdds?:number}>>={
+ leopard:{arts:['xuanbing'],skills:{xuanbing:5},moves:['swipe','rend','crouch','xuanbing'],iceOdds:0.9}};
 export function bossFighter(b:Pick<RaidBoss,'kind'|'name'|'level'|'max'|'hp'|'boost'|'guard'>):RaidFighter{
- const stage:FightStage='ascend',body=petMaxHp(b.kind,stage,b.level);
- return {kind:b.kind,stage,level:b.level,hp:Math.max(0,b.hp),max:b.max,defense:petDefense(b.kind,stage,b.level)*b.guard,boost:b.boost,bulk:b.max/body,petId:'boss',name:b.name};
+ const stage:FightStage='ascend',body=petMaxHp(b.kind,stage,b.level),kit=raidBossKit[b.kind];
+ return {kind:b.kind,stage,level:b.level,hp:Math.max(0,b.hp),max:b.max,defense:petDefense(b.kind,stage,b.level)*b.guard,boost:b.boost,bulk:b.max/body,petId:'boss',name:b.name,
+  ...(kit?{arts:[...kit.arts!],skills:{...kit.skills},moves:[...kit.moves!],...(kit.iceOdds!==undefined?{iceOdds:kit.iceOdds}:{})}:{})};
 }
 
 /** 不能秒杀（2026-12-11 宗主）：气血还有一半以上的灵宠，首领一招打不倒它，最少留 1 点；

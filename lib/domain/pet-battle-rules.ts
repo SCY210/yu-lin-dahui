@@ -5,16 +5,16 @@ import {isNature,petNatures,type NatureId} from './pet-natures';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=25;
+export const battleRulesVersion=26;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
- * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）；v21 等级压制从相差 10 级才开始（levelGrace）；v22 技能每级差距加大（skillGrowth）。 v24 秘术高一档（artTierSince）：每个秘术 Lv.1 就和灵宠自己最强的招差不多，修满明显更强。*/
+ * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）；v21 等级压制从相差 10 级才开始（levelGrace）；v22 技能每级差距加大（skillGrowth）。 v24 秘术高一档（artTierSince）：每个秘术 Lv.1 就和灵宠自己最强的招差不多，修满明显更强。v25 普攻也能换掉（freeLoadoutSince）：四个携带技能随便选，四个都在冷却时本能地普通攻击一下。*/
 export const replayableFrom=2;
 export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip','petLoadout','petRaidHit'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
 export const petCaptureAdminActions=['petCaptureSwitch','petCaptureFree'] as const;
 /** The owner's 斗法 tools: heal every member's pets at once, the potion prices, and the sortie limits. */
-export const petBattleAdminActions=['petReviveAll','petRevivePlayer','petPotionPrice','petBattleLimits','petBattleReset','petRaidStart','petRaidEdit','petRaidStop'] as const;
+export const petBattleAdminActions=['petReviveAll','petRevivePlayer','petPotionPrice','petBattleLimits','petBattleRewards','petBattleReset','petRaidStart','petRaidEdit','petRaidStop'] as const;
 export type FightStage=Exclude<PetStage,'egg'>;
 export const stageRank:Record<FightStage,number>={baby:0,adult:1,ascend:2};
 
@@ -90,7 +90,11 @@ export const rewardShare=(winner:{stage:FightStage;level:number},loser:{stage:Fi
 /** 斗法输了扣羽币（v19 起，2026-12-11 宗主）：只有出征的一方输了才扣（守家输了不扣），扣 coins × rewardShare（赢家是对方：
  * 被比自己高很多的打输了扣得少，以下犯上输了扣满），营救不扣；囊中不够就扣到 0 为止。 */
 export const loseFine={since:19,coins:5};
-export const fineOf=(winner:{stage:FightStage;level:number},loser:{stage:FightStage;level:number},v:number)=>v<loseFine.since?0:Math.round(loseFine.coins*rewardShare(winner,loser,v));
+/** 宗主可改的斗法奖励（2026-12-11 宗主，lib/domain/pet-battle.ts rewardsOf）：击倒羽币、赢了加的亲密、进攻方输了扣的羽币；
+ * 以大欺小照旧按 rewardShare 折算。不改的用默认值（battleSpirit.knockout、battleSpirit.affinity、loseFine.coins）。 */
+export type BattleRewards={knockout:number;affinity:number;fine:number};
+export const battleRewardRange={knockout:[0,1000],affinity:[0,100],fine:[0,1000]} as const;
+export const fineOf=(winner:{stage:FightStage;level:number},loser:{stage:FightStage;level:number},v:number,coins:number=loseFine.coins)=>v<loseFine.since?0:Math.round(coins*rewardShare(winner,loser,v));
 /** 战意: what winning brings to the next activity. Coins and season points are worked out from the records. */
 export const battleSpirit={companion:2,talent:1.5,seasonPoints:1,affinity:5,knockout:10} as const;
 export const battleLogLimit=10;
@@ -297,8 +301,8 @@ export const puniSkills:Skill[]=[
  sk('seal_cycle','轮回封印','携带后，本场第一次倒下时以 40% 气血复活（自动）',99),petSkills.puni[3],
 ];
 export const puniSkillCount:Record<FightStage,number>={baby:3,adult:6,ascend:9};
-/** v25：七道魂印独立于主动招式与四技能槽；v23、v24 战报仍按原来的选装封印回放。 */
-export const puniPassiveSince=25;
+/** v26：七道魂印独立于主动招式与四技能槽；v23 至 v25 战报仍按原来的选装封印回放。 */
+export const puniPassiveSince=26;
 export const puniPassives:{id:PuniSealId;name:string;effect:string;stage:FightStage}[]=[
  {id:'seal_void',name:'虚无',effect:'受到攻击伤害后，自动免疫下一次攻击伤害（对首领无效）',stage:'baby'},
  {id:'seal_element',name:'元素',effect:'登场清除对手的回合增益；清除成功使其下一次技能失效（对首领无效）',stage:'baby'},
@@ -423,13 +427,21 @@ export function movesOf(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'>,v
  const arts=(f.arts??[]).filter(id=>isArt(id)&&artsFor(f.kind).includes(id)).slice(0,artSlots[f.stage]);
  const all=[...own.map(s=>{const cut=skillCdCut(s.id,s.cd,skillLevelOf(f,s.id,v),v);return cut?{...s,cd:s.cd-cut}:s}),
   ...arts.map(id=>({id,name:petArts[id].name,effect:artEffect(id,skillLevelOf(f,id,v),v,f.kind),cd:petArts[id].cd}))];
- return v<loadoutSince?all:pickLoadout(all,f.moves??(f.kind==='puni'&&v<puniPassiveSince?['seal_void','seal_life','thunder']:undefined));
+ return v<loadoutSince?all:pickLoadout(all,f.moves??(f.kind==='puni'&&v<puniPassiveSince?['seal_void','seal_life','thunder']:undefined),v);
 }
 /** 携带四技能 (v20, 2026-12-11 宗主): a pet takes at most loadoutSize moves into a fight. Its 普通攻击 (the first move, no
  * cooldown) always comes, so it never stands with nothing ready; the other three are those chosen (Fighter.moves) that
  * it has, then, if fewer, the next ones in order. Before v20 it took all it had (up to six once ascended). */
 export const loadoutSince=20,loadoutSize=4;
-export function pickLoadout<T extends {id:string}>(all:readonly T[],chosen:readonly string[]|undefined):T[]{
+/** 普攻也能换掉（v25，2026-12-11 宗主）：四个携带技能从它所有的技能里随便选，普通攻击也可以不带。选的不到四个时照旧按顺序补满
+ * （先补普通攻击），所以只选过三个的灵宠和以前一模一样。四个都在冷却时，它本能地普通攻击一下（usableMoves），不会卡住。 */
+export const freeLoadoutSince=25;
+export function pickLoadout<T extends {id:string}>(all:readonly T[],chosen:readonly string[]|undefined,v:number=battleRulesVersion):T[]{
+ if(v>=freeLoadoutSince&&chosen?.length){
+  const picked=all.filter(s=>chosen.includes(s.id)).slice(0,loadoutSize);
+  for(const s of all)if(picked.length<loadoutSize&&!picked.includes(s))picked.push(s);
+  return all.filter(s=>picked.includes(s));
+ }
  const [basic,...rest]=all;if(!basic)return [];
  const picked=rest.filter(s=>chosen?.includes(s.id)).slice(0,loadoutSize-1);
  for(const s of rest)if(picked.length<loadoutSize-1&&!picked.includes(s))picked.push(s);
@@ -460,11 +472,11 @@ export function seededRandom(seed:number){
 
 /** One pet in a fight; 约战 (lib/domain/pet-duel-rules.ts) uses the same. */
 export type Side={f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
- dodge:boolean;dodgeOdds:number;foiled:boolean;charged:boolean;stunned:boolean;reborn:boolean;lastHit:boolean;acted:boolean;/** 性格加的会心几率（v18） */critUp:number;/** 变透明用过了 */cleared?:boolean;/** 还透明几回合（v12，clearImmune） */clear?:number;
+ dodge:boolean;dodgeOdds:number;foiled:boolean;charged:boolean;stunned:boolean;/** 玄冰封只管战报文字。 */iced?:boolean;reborn:boolean;lastHit:boolean;acted:boolean;/** 性格加的会心几率（v18） */critUp:number;/** 变透明用过了 */cleared?:boolean;/** 还透明几回合（v12，clearImmune） */clear?:number;
  puni?:{shield:boolean;entered:boolean;memory:PuniMemory};puniBlocked?:boolean};
-type PuniMemory=Pick<Side,'hp'|'cd'|'burn'|'guard'|'weak'|'armor'|'slow'|'charged'|'stunned'|'foiled'|'dodge'|'dodgeOdds'>;
+type PuniMemory=Pick<Side,'hp'|'cd'|'burn'|'guard'|'weak'|'armor'|'slow'|'charged'|'stunned'|'iced'|'foiled'|'dodge'|'dodgeOdds'>;
 export type PuniEvent={id:PuniSealId;note:string;heal?:number;damage?:number;rise?:boolean};
-const memoryOf=(me:Side):PuniMemory=>({hp:me.hp,cd:{...me.cd},burn:me.burn,guard:me.guard,weak:me.weak,armor:me.armor,slow:me.slow,charged:me.charged,stunned:me.stunned,foiled:me.foiled,dodge:me.dodge,dodgeOdds:me.dodgeOdds});
+const memoryOf=(me:Side):PuniMemory=>({hp:me.hp,cd:{...me.cd},burn:me.burn,guard:me.guard,weak:me.weak,armor:me.armor,slow:me.slow,charged:me.charged,stunned:me.stunned,iced:me.iced,foiled:me.foiled,dodge:me.dodge,dodgeOdds:me.dodgeOdds});
 export function puniRemember(me:Side,v:number){if(v>=puniPassiveSince&&me.puni&&me.hp>0)me.puni.memory=memoryOf(me)}
 export const puniFirst=(me:Side,foe:Side,v:number)=>hasPuniSeal(me.f,'seal_eternal',v)&&!foe.f.bulk&&me.hp>foe.hp;
 export function puniEnter(me:Side,foe:Side,v:number):PuniEvent|undefined{
@@ -524,8 +536,15 @@ const first=new Set<SkillId>(['gust','veil','lurk','shell','nine','fullmoon','br
 
 /** The move a pet picks this round: healing when it is low, its hardest hit when the other is nearly down, a guard
  * when it is hurt, otherwise any ready move, the special ones a little more often. */
+/** The moves it can use now: those it carries that are not cooling down. From v25, when none is ready (it left its 普通攻击
+ * at home and all four are cooling down), its 普通攻击 anyway. */
+export function usableMoves(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'>,cd:Partial<Record<string,number>>,v:number):Skill[]{
+ const ready=movesOf(f,v).filter(s=>skillEffectId(s.id)!=='rebirth'&&!(cd[s.id]??0));
+ if(ready.length||v<freeLoadoutSince)return ready;
+ const basic=skillsAt(f.kind,f.stage,v)[0];return basic?[basic]:[];
+}
 export function choose(me:Side,foe:Side,rand:()=>number,v:number):Skill{
- const ready=movesOf(me.f,v).filter(s=>skillEffectId(s.id)!=='rebirth'&&!(me.cd[s.id]??0));
+ const ready=usableMoves(me.f,me.cd,v);
  const share=me.hp/me.f.max,foeShare=foe.hp/foe.f.max;
  const heal=ready.find(s=>heals[skillEffectId(s.id)]!==undefined||s.id==='budong');
  if(heal&&share<0.45)return heal;
@@ -594,7 +613,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const purified=puniPurify(me,v);if(purified)passive(i,purified);
   // 透明回血: once a round, from the round after it turned clear
   if(me.clear&&me.clear<clearImmune.rounds&&me.hp>0){const n=clearHeal(me);if(n)step.clearHeal=n}
-  if(me.stunned){me.stunned=false;step.stunned=true;step.note='被麻痹，动弹不得';step.hp=hp();steps.push(step);return}
+  if(me.stunned){me.stunned=false;step.stunned=true;step.note=me.iced?'被冰封，动弹不得':'被麻痹，动弹不得';me.iced=false;step.hp=hp();steps.push(step);return}
   if(me.foiled){me.foiled=false;step.foiled=true;step.note='被声东击西骗过，扑了个空';step.hp=hp();steps.push(step);me.lastHit=false;return}
   if(me.puniBlocked){me.puniBlocked=false;step.foiled=true;step.note='元素魂印：本次技能失效';step.hp=hp();steps.push(step);return}
   if(move.cd)me.cd[move.id]=move.cd;
@@ -612,7 +631,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(effect==='spark'&&hits[0]&&!hits[0].miss){foe.burn=3;foe.burnBy='spark';step.note='灼烧'}
   if(effect==='coil'&&hits[0]&&!hits[0].miss){foe.burn=3;foe.burnBy='coil';step.note='中毒'}
   if(effect==='sanmei'&&hits[0]&&!hits[0].miss){foe.burn=3;foe.burnBy='spark';step.note='三昧真火灼烧'}
-  if(effect==='xuanbing'&&hits[0]&&!hits[0].miss&&rand()<art!.odds!&&foe.hp>0){foe.stunned=true;step.note='冰封'}
+  if(effect==='xuanbing'&&hits[0]&&!hits[0].miss&&rand()<art!.odds!&&foe.hp>0){foe.stunned=true;foe.iced=true;step.note='冰封'}
   if(effect==='budong'){me.guard=Math.max(me.guard,2);step.note='不动明王护体'}
   if(effect==='howl'&&hits[0]&&!hits[0].miss&&rand()<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
   if(effect==='shell'){me.guard=Math.max(me.guard,2);step.note='玄甲护体'}

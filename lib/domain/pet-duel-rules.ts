@@ -1,5 +1,5 @@
 import type {PetKind} from './pet-catalog';
-import {hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type PuniSealId,type PuniEvent,canRebirth,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,rebirthShare,supportMove,artPower,battleRulesVersion,turnsClear,damaging,hitsOf,isArt,movesOf,side,skillDamageFactor,moveHealShare,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
+import {usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type PuniSealId,type PuniEvent,canRebirth,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,rebirthShare,supportMove,artPower,battleRulesVersion,turnsClear,damaging,hitsOf,isArt,movesOf,side,skillDamageFactor,moveHealShare,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
  * Everything here is pure: the room (lib/pet-duel-room.ts) keeps a DuelState, applies each move with applyDuelMove and
@@ -17,7 +17,8 @@ export type DuelSize=typeof duelSizes[number];
 export const duelTurnMs=20000;
 
 export type DuelFighter=Fighter&{petId:string;name:string;affinity?:number;
- /** 不受五行克制：它打别人、别人打它都按 ×1（首领战的白泽，2026-12-11 宗主）。存在每一场里，旧战报没有这一项，照旧。 */noElement?:boolean};
+ /** 不受五行克制：它打别人、别人打它都按 ×1（首领战的白泽，2026-12-11 宗主）。存在每一场里，旧战报没有这一项，照旧。 */noElement?:boolean;
+ /** 玄冰封冰封的几率，盖过秘术等级算的（首领战小雪，pet-raid-rules.ts raidBossKit） */iceOdds?:number};
 export type PetState=Side&{petId:string;name:string;/** came in and has not moved yet */fresh:boolean;/** its last attack missed */missed:boolean;
  /** 首领战：首领这一招对它最多还能打掉多少气血（pet-raid-rules.ts raidSurvive），只在首领出招时有 */capLeft?:number};
 export type DuelSide={playerId:string;pets:PetState[];active:number;moves:number};
@@ -48,7 +49,7 @@ export function startDuel(teams:[{playerId:string;pets:DuelFighter[]},{playerId:
  return {v:duelRulesVersion,bv,rng:seed>>>0,turn,sides,steps:[]};
 }
 /** The skills it may use now: those of its stage, not cooling down. 涅槃 works by itself. */
-export function readySkills(st:DuelState,i:0|1):Skill[]{const me=activeOf(st,i);return movesOf(me.f,st.bv).filter(s=>skillEffectId(s.id)!=='rebirth'&&!(me.cd[s.id]??0))}
+export function readySkills(st:DuelState,i:0|1):Skill[]{const me=activeOf(st,i);return usableMoves(me.f,me.cd,st.bv)}
 /** What a player who lets the time run out does: the plain attack, or the first pet still standing. */
 export function timeoutMove(st:DuelState,i:0|1):DuelMove{
  if(st.replace===i)return {type:'switch',to:st.sides[i].pets.findIndex(p=>p.hp>0)};
@@ -108,8 +109,8 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
   st.steps.push({n:st.steps.length,by:i,pet:move.to,kind:'switch',to:move.to,name:me.pets[move.to].name,...snapshot(st)});
   enter(st,i);
  }else{
-  const skill=movesOf(p.f,st.bv).find(s=>s.id===move.skill);
-  if(!skill||skillEffectId(skill.id)==='rebirth'||(p.cd[skill.id]??0))throw new Error('这个技能现在用不了');
+  const skill=usableMoves(p.f,p.cd,st.bv).find(s=>s.id===move.skill);
+  if(!skill)throw new Error('这个技能现在用不了');
   act(st,i,skill);
   if(!st.end){
    // its own move done: cooldowns tick, 攻击下降 counts its moves, 灼烧 and 中毒 hurt
@@ -167,7 +168,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  const mine=st.sides[i],me=activeOf(st,i),foe=activeOf(st,(1-i) as 0|1),j=(1-i) as 0|1;
  const step:DuelStep={n:st.steps.length,by:i,pet:mine.active,kind:'skill',move:move.id,name:move.name,...snapshot(st)};
  const wasFresh=foe.fresh,foeMissed=foe.missed;me.fresh=false;
- if(me.stunned){me.stunned=false;step.kind='skip';step.stunned=true;step.note='被麻痹，动弹不得';st.steps.push(step);return}
+ if(me.stunned){me.stunned=false;step.kind='skip';step.stunned=true;step.note=me.iced?'被冰封，动弹不得':'被麻痹，动弹不得';me.iced=false;st.steps.push(step);return}
  if(me.foiled){me.foiled=false;step.kind='skip';step.foiled=true;step.note='被声东击西骗过，扑了个空';me.missed=true;st.steps.push(step);return}
  if(me.puniBlocked){me.puniBlocked=false;step.kind='skip';step.foiled=true;step.note='元素魂印：本次技能失效';st.steps.push(step);return}
  if(move.cd)me.cd[move.id]=move.cd;
@@ -185,7 +186,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(effect==='spark'&&landed){foe.burn=3;foe.burnBy='spark';step.note='灼烧'}
  if(effect==='coil'&&landed){foe.burn=3;foe.burnBy='coil';step.note='中毒'}
  if(effect==='sanmei'&&landed){foe.burn=3;foe.burnBy='spark';step.note='三昧真火灼烧'}
- if(effect==='xuanbing'&&landed&&draw(st)<art!.odds!&&foe.hp>0){foe.stunned=true;step.note='冰封'}
+ if(effect==='xuanbing'&&landed&&draw(st)<((me.f as DuelFighter).iceOdds??art!.odds!)&&foe.hp>0){foe.stunned=true;foe.iced=true;step.note='冰封'}
  if(effect==='budong'){me.guard=Math.max(me.guard,2);step.note='不动明王护体'}
  if(effect==='howl'&&landed&&draw(st)<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
  if(effect==='flash'&&landed&&draw(st)<0.2&&foe.hp>0){foe.stunned=true;step.note='麻痹'}

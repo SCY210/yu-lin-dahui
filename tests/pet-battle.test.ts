@@ -5,8 +5,8 @@ import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {affinityFor,petAffinityOf,petLevelOf,petStage,type PetKind,type PetRecord} from '../lib/domain/pets';
 import {battleMarks,markOf} from '../lib/domain/pet-buffs';
-import {skillEffectId,movesOf,skillDamageFactor,skillHealFactor,moveHealShare,skillLevelNote,levelShare,defenseScale,fineOf,levelGap,rewardShare,power,winnerHalfHp,winnerHpAt,winnerHealSince,winnerMaxSince,roundsAt,elementOf,elementsOf,elementSteps,elementFactor,artsFor,heals,supportEffects,carrySkillLevels,rebirthShare,petDefense,battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince,powerOf,type FightStage} from '../lib/domain/pet-battle-rules';
-import {winnerHp,isWounded,recovering,limitsOf,hpRate,sortieState,petBattle,petBattleReset,petBattleLimits,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll,petRevivePlayer} from '../lib/domain/pet-battle';
+import {battleRulesVersion,skillEffectId,movesOf,skillDamageFactor,skillHealFactor,moveHealShare,skillLevelNote,levelShare,defenseScale,fineOf,levelGap,rewardShare,power,winnerHalfHp,winnerHpAt,winnerHealSince,winnerMaxSince,roundsAt,elementOf,elementsOf,elementSteps,elementFactor,artsFor,heals,supportEffects,carrySkillLevels,rebirthShare,petDefense,battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince,powerOf,type FightStage} from '../lib/domain/pet-battle-rules';
+import {winnerHp,isWounded,recovering,limitsOf,hpRate,sortieState,petBattle,petBattleReset,petBattleLimits,petBattleRewards,rewardsOf,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll,petRevivePlayer} from '../lib/domain/pet-battle';
 import {giftPackNotices} from '../lib/domain/gift-packs';
 import {applyDuelMove,startDuel} from '../lib/domain/pet-duel-rules';
 import {realmLedger} from '../lib/domain/realm-rating';
@@ -686,4 +686,24 @@ test('技能每一级都有差距 (v22): kind-tuned growth, guard moves heal a l
  const fox=(v:number)=>movesOf({kind:'fire',stage:'ascend',skills:{foxfire:5}},v).find(s=>s.id==='foxfire')!.cd;
  assert.equal(fox(21),2);assert.equal(fox(22),3);
  assert.match(skillLevelNote(3,'veil',3,'water'),/另回复 2% 气血/);assert.ok(!skillLevelNote(5,'foxfire',3,'fire').includes('冷却'));
+});
+
+test('宗主改斗法奖励：击倒羽币、赢了亲密、出征输了扣的羽币，从下一场起；只有宗主；以大欺小照旧打折',async()=>{
+ const s=fixture(),owner=acct(s,'A');
+ assert.deepEqual(rewardsOf(s),{knockout:10,affinity:5,fine:5},'the defaults');
+ assert.throws(()=>petBattleRewards(s,acct(s,'B'),{knockout:20,affinity:8,fine:2},t0),/只有宗主/);
+ assert.throws(()=>petBattleRewards(s,owner,{knockout:-1,affinity:8,fine:2},t0));
+ assert.throws(()=>petBattleRewards(s,owner,{knockout:20,affinity:101,fine:2},t0));
+ await apply(s,owner,'petBattleRewards',{knockout:20,affinity:8,fine:2},t0);
+ assert.deepEqual(rewardsOf(s),{knockout:20,affinity:8,fine:2});
+ assert.ok(s.audits.some(x=>x.action==='petBattleRewards'&&x.reason.includes('击倒对方得 20 羽币')));
+ assert.deepEqual(petBattleView(s,acct(s,'B'),realmLedger(s,t0),t0).rewards,{knockout:20,affinity:8,fine:2});
+ // the same fight as the 'only the side that set out pays' one: the weak one sets out and loses
+ const weak=give(s,'C','fire','adult'),strong=give(s,'D','qilin','adult');
+ treasureGrant(s,owner,{playerId:'C',amount:50,reason:'测试',requestId:uuid()},t0);
+ const aff=strong.affinity,log=petBattle(s,acct(s,'C'),{targetId:'D',petId:weak.id,requestId:uuid()},t0,()=>0.5);
+ assert.equal(log.winner,1);assert.equal(log.fine,2,'2 now, not 5');assert.equal(treasureBalance(s,'C'),48);
+ assert.equal(strong.affinity-aff,8,'亲密 +8 now');assert.equal(log.coins,log.knockout?20:0,'a knockout brings 20 now');
+ // 以大欺小 still takes its share off
+ assert.equal(fineOf({stage:'ascend',level:1},{stage:'baby',level:1},battleRulesVersion,20),Math.round(20*rewardShare({stage:'ascend',level:1},{stage:'baby',level:1},battleRulesVersion)));
 });

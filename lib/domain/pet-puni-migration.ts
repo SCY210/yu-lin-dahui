@@ -1,7 +1,7 @@
 import {puniPassives,skillMaxLevel,type SkillId} from './pet-battle-rules';
 import type {State} from './types';
 
-/** v25 封印改为天生被动：原先修炼封印用掉的悟道丹原数退回，不删除主动招式或秘术的等级。 */
+/** v26 封印改为天生被动：原先修炼封印用掉的悟道丹原数退回，不删除主动招式或秘术的等级。 */
 export function refundPuniSealTraining(s:State,now:number){
  let changed=false;const ids=new Set<SkillId>(puniPassives.map(x=>x.id));
  for(const p of s.players){const h=p.pets;if(!h)continue;

@@ -6,13 +6,13 @@ import {activeCapture} from './pet-capture-rules';
 import {inDuel} from './pet-duel-store';
 import {battleSide,fightStage,hpRate,isWounded,petHp,setFight} from './pet-battle';
 import {battleRulesVersion,sortieShare,woundHealAt} from './pet-battle-rules';
-import {bossFighter,raidPrizes,raidRewardOf,rewardCoins,rewardEgg,type RaidReward,raidQueue,raidRulesVersion,timelineOf,type RaidEvent,type RaidBoss,type RaidFighter} from './pet-raid-rules';
+import {bossFighter,raidPrizes,raidTeamLimit,raidRewardOf,rewardCoins,rewardEgg,type RaidReward,raidQueue,raidRulesVersion,timelineOf,type RaidEvent,type RaidBoss,type RaidFighter} from './pet-raid-rules';
 import {petInfo,type PetKind} from './pet-catalog';
 import {isClubOwner} from './ownership';
 import {fail,type Account,type State} from './types';
 
 /** 首领战 (docs/PET_RAID.md, 2026-12-11 宗主): the owner opens it with an end time; three 护法 one after another, then
- * 白泽, all at Lv.100. A member pays a few 羽币 a go and sends any of their pets, all of them at once if they like, against
+ * 白泽, all at Lv.100. A member pays a few 羽币 a go and sends up to raidTeamLimit (6) of their pets at once against
  * the boss on now; the pets fight with their own 气血 and keep what is left.
  *
  * 实时: a go is fought once when it starts (pet-raid-rules.ts raidFight), but its moves land on the clock
@@ -28,8 +28,8 @@ export const raidCast:RaidCast=[{kind:'wolf',role:'护法'},{kind:'panda',role:'
 export const raidDefaults={price:5,guardianHp:50000,bossHp:100000,
  guardian:{level:100,boost:0.7,guard:1},boss:{level:100,boost:0.9,guard:3,aoe:3,aoeName:'万象天辉'}} as const;
 /** 名次奖励（表在 pet-raid-rules.ts，页面也要用）：第 1 名白泽蛋，第 2–6 名随机一颗护法蛋；羽币按名次，第 11 名起参与奖。 */
-export {raidPrizes};
-export const raidFeedLimit=30,raidTeamLimit=20;
+export {raidPrizes,raidTeamLimit};
+export const raidFeedLimit=30;
 
 /** One go: what it takes to fight it again, and how far it has counted (`done` moves, `dealt` 气血 off the boss). */
 export type RaidLog={id:string;playerId:string;at:number;v:number;bv:number;seed:number;stage:number;boss:RaidFighter&{aoe?:number;aoeName?:string};team:RaidFighter[];
@@ -41,6 +41,7 @@ export type PetRaid={id:string;by:string;at:number;endAt:number;price:number;sta
  feed:{at:number;playerId:string;stage:number;damage:number;pets:number;down?:boolean}[];
  /** 球友攻击加成：每只出战灵宠的伤害 ×这个，宗主实时调（2026-12-11），没有就是 1 */atk?:number;
  /** 宗主改过的奖励（raidRewardOf） */reward?:RaidReward;
+ /** 宗主取消了资格的球友（2026-12-11）：不能再出手；打出的伤害照样算在首领身上，但不进排行榜、不领奖；宗主可以恢复 */excluded?:string[];
  /** goes still being fought */live:RaidLog[];
  /** each member's last finished go, to watch again */logs:Record<string,RaidLog>;wonAt?:number;stoppedAt?:number;prizes?:RaidPrize[]};
 
@@ -52,9 +53,11 @@ const coin=z.number().int().min(0).max(10000);
 /** 奖励（2026-12-11 宗主可以改）：从第 1 名起最多 50 个名次的羽币，之后每人一样多；护法灵蛋第几名到第几名，都是 0 就不发。 */
 const rewardInput=z.object({coins:z.array(coin).min(1).max(50),rest:coin,eggs:z.tuple([z.number().int().min(0).max(200),z.number().int().min(0).max(200)])}).strict()
  .refine(w=>w.eggs[0]===0&&w.eggs[1]===0||w.eggs[0]>=2&&w.eggs[0]<=w.eggs[1],{message:'护法灵蛋的名次要从第 2 名起、前小后大，不发就都填 0'});
-export const petRaidEditInput=z.object({endAt:z.number().int().optional(),price:z.number().int().min(0).max(1000).optional(),hp:hp.optional(),guardianGuard:guard.optional(),bossGuard:guard.optional(),atk:guard.optional(),reward:rewardInput.optional()}).strict();
+export const petRaidEditInput=z.object({endAt:z.number().int().optional(),price:z.number().int().min(0).max(1000).optional(),hp:hp.optional(),guardianGuard:guard.optional(),bossGuard:guard.optional(),atk:guard.optional(),reward:rewardInput.optional(),
+ /** 取消（on）或恢复某位参战球友的排名资格 */exclude:z.object({playerId:id,on:z.boolean()}).strict().optional(),
+ /** 撤回某位球友打在现在这位首领身上的伤害：首领加回这么多气血，他的伤害扣掉这么多 */revoke:z.object({playerId:id,amount:hp}).strict().optional()}).strict();
 export const petRaidStopInput=z.object({}).strict();
-export const petRaidHitInput=z.object({petIds:z.array(id).min(1).max(raidTeamLimit),expectedPrice:z.number().int().min(0).max(1000),requestId}).strict();
+export const petRaidHitInput=z.object({petIds:z.array(id).min(1).max(50),expectedPrice:z.number().int().min(0).max(1000),requestId}).strict();
 const schemas={petRaidStart:petRaidStartInput,petRaidEdit:petRaidEditInput,petRaidStop:petRaidStopInput,petRaidHit:petRaidHitInput};
 export const petRaidAdminActions=['petRaidStart','petRaidEdit','petRaidStop'] as const;
 
@@ -171,6 +174,19 @@ export function petRaidEdit(s:State,a:Account,input:unknown,now:number){
  for(const b of r.bosses)if(b.downAt===undefined){const g=b.role==='首领'?c.bossGuard:c.guardianGuard;if(g!==undefined)b.guard=g}
  if(c.atk!==undefined){if(c.atk===1)delete r.atk;else r.atk=c.atk}
  if(c.reward)r.reward={coins:c.reward.coins,rest:c.reward.rest,eggs:[c.reward.eggs[0],c.reward.eggs[1]]};
+ if(c.exclude){
+  const {playerId,on}=c.exclude;if(!r.damage[playerId])fail('这位球友没有参加这次首领战');
+  const rest=(r.excluded??[]).filter(x=>x!==playerId);if(on)rest.push(playerId);
+  if(rest.length)r.excluded=rest;else delete r.excluded;
+ }
+ // 撤回伤害（2026-12-11 宗主：用谱尼犯规打出的伤害）：只能加回现在这位首领的气血，已经倒下的不救回来
+ if(c.revoke){
+  const {playerId,amount}=c.revoke,mine=r.damage[playerId],b=r.bosses[r.stage];
+  if(!mine)fail('这位球友没有参加这次首领战');
+  if(amount>mine.d)fail(`他一共只打了 ${mine.d} 点伤害`);
+  if(b.hp+amount>b.max)fail(`${b.name}最多加回到 ${b.max} 气血，现在是 ${b.hp}`);
+  b.hp+=amount;r.damage[playerId]={...mine,d:mine.d-amount};
+ }
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petRaidEdit',reason:'宗主调整首领战',changes:{raidId:r.id,...c}});
 }
 /** Called off: the goes on now stop where they are, no prizes. */
@@ -186,11 +202,13 @@ export function petRaidStop(s:State,a:Account,input:unknown,now:number){
 export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=>number=Math.random){
  const c=petRaidHitInput.parse(input),p=member(s,a,'参加首领战'),r=raidOf(s);
  if(!r)fail('现在没有首领战');
+ if(new Set(c.petIds).size>raidTeamLimit)fail(`每次最多派 ${raidTeamLimit} 只灵宠`);
  const prior=r.live?.find(x=>x.id===c.requestId)??(r.logs[p.id]?.id===c.requestId?r.logs[p.id]:undefined);if(prior)return prior;
  advanceRaid(s,r,now,a.id,random);
  if(r.wonAt)fail('白泽已经被打倒了');
  if(!raidOn(r,now))fail('首领战已经结束');
  if(c.expectedPrice!==r.price)fail('409: 出手的羽币已更新，请刷新后重新确认');
+ if(r.excluded?.includes(p.id))fail('宗主取消了你这次首领战的资格，不能再出手');
  if(r.live.some(x=>x.playerId===p.id))fail('你的灵宠还在打，这一场打完再出手');
  if(new Set(c.petIds).size!==c.petIds.length)fail('同一只灵宠只能上一次');
  if(inDuel(s,p.id,now))fail('你正在约战，打完再来');
@@ -198,6 +216,8 @@ export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=
  const team=c.petIds.map(petId=>{
   const pet=petOf(p,petId),stage=fightStage(pet),name=pet.name??petInfo(pet.kind)?.name??'灵宠';
   if(!stage)fail('灵蛋不能上阵，孵出来才行');
+  // 谱尼不能参加首领战（2026-12-11 宗主：用谱尼打首领算犯规）
+  if(pet.kind==='puni')fail('谱尼不能参加首领战');
   if(activeCapture(pet,now))fail(`「${name}」被羁押在别人座下`);
   const hp=petHp(pet,h,games,now,rate);
   if(isWounded(pet,hp))fail(`「${name}」重伤未愈，先恢复一下`);
@@ -220,7 +240,7 @@ export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=
 
 /** 打倒白泽：名次按累计伤害，同样多的先打到的在前。蛋直接放进储物戒（满了也放），羽币记入宝阁。 */
 export function raidRanking(r:PetRaid){
- return Object.entries(r.damage).filter(([,x])=>x.d>0).sort(([ia,x],[ib,y])=>y.d-x.d||x.at-y.at||(ia<ib?-1:1)).map(([playerId,x],i)=>({playerId,rank:i+1,damage:x.d,hits:x.hits}));
+ return Object.entries(r.damage).filter(([playerId,x])=>x.d>0&&!r.excluded?.includes(playerId)).sort(([ia,x],[ib,y])=>y.d-x.d||x.at-y.at||(ia<ib?-1:1)).map(([playerId,x],i)=>({playerId,rank:i+1,damage:x.d,hits:x.hits}));
 }
 export const raidCoinsFor=(rank:number,w:RaidReward=raidRewardOf({}))=>rewardCoins(w,rank);
 function settleRaid(s:State,r:PetRaid,now:number,actor:string,random:()=>number){
@@ -246,13 +266,18 @@ export function petRaidView(s:State,a:Account,now:number){
  if(!stored)return {raid:null,canStart:ownerNow&&ready,defaults:raidDefaults};
  const r=structuredClone(stored);advanceRaid(s,r,now,a.id,Math.random,true);
  const names=new Map(s.players.map(x=>[x.id,x.name])),ranking=raidRanking(r),me=ranking.find(x=>x.playerId===a.playerId);
+ // 宗主看全部参战的人（取消或恢复排名资格用）；被取消的本人只知道自己被取消了
+ // onBoss：最近的出手记录（最多 30 条）里，他打在现在这位首领身上的伤害，撤回伤害时作参考
+ const entrants=ownerNow?Object.entries(r.damage).filter(([,x])=>x.d>0||x.hits>0).sort(([,x],[,y])=>y.d-x.d).map(([playerId,x])=>({playerId,name:names.get(playerId)??'',damage:x.d,excluded:!!r.excluded?.includes(playerId),
+  onBoss:r.feed.filter(f=>f.playerId===playerId&&f.stage===r.stage).reduce((n,f)=>n+f.damage,0)})):null;
  const named=<T extends {playerId:string}>(x:T)=>({...x,name:names.get(x.playerId)??''});
  const go=(f:RaidLog)=>({...named(f),team:f.playerId===a.playerId?f.team:f.team.map(x=>({...x,name:''}))});
  return {canStart:ownerNow&&ready&&!raidOn(r,now),defaults:raidDefaults,raid:{id:r.id,asOf:now,on:raidOn(r,now),at:r.at,endAt:r.endAt,price:r.price,atk:r.atk??1,reward:raidRewardOf(r),stage:r.stage,
   bosses:r.bosses.map(b=>({kind:b.kind,name:b.name,role:b.role,level:b.level,max:b.max,hp:b.hp,guard:b.guard,aoe:b.aoe??null,aoeName:b.aoeName??null,down:b.downAt!==undefined,downAt:b.downAt??null,downByName:b.downBy?names.get(b.downBy)??'':null})),
   board:ranking.slice(0,10).map(named),me:me??null,players:ranking.length,hits:Object.values(r.damage).reduce((n,x)=>n+x.hits,0),
   feed:r.feed.slice(0,12).map(named),live:r.live.map(go),mine:r.live.find(x=>x.playerId===a.playerId)?.id??null,last:r.logs[a.playerId]??null,
-  wonAt:r.wonAt??null,stoppedAt:r.stoppedAt??null,prizes:r.prizes?.map(named)??null,myPrize:r.prizes?.find(x=>x.playerId===a.playerId)??null}};
+  wonAt:r.wonAt??null,stoppedAt:r.stoppedAt??null,prizes:r.prizes?.map(named)??null,myPrize:r.prizes?.find(x=>x.playerId===a.playerId)??null,
+  excludedMe:!!r.excluded?.includes(a.playerId),entrants}};
 }
 
 export function applyPetRaid(s:State,a:Account,action:string,input:unknown,now:number){

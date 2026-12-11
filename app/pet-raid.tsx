@@ -1,11 +1,11 @@
 'use client';
-import {useCallback,useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState,useSyncExternalStore,type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
 import {petArts,petDefense,sortieShare,type ArtId} from '../lib/domain/pet-battle-rules';
-import {raidEnrage,rageOf,raidProject,raidRulesVersion,raidStepMs,timelineOf,type RaidGo,type RaidStep} from '../lib/domain/pet-raid-rules';
+import {raidBossKit,raidEnrage,rageOf,raidProject,raidTeamLimit,raidRulesVersion,raidStepMs,timelineOf,type RaidGo,type RaidStep} from '../lib/domain/pet-raid-rules';
 import {madridDateTime} from '../lib/time-planning';
 import {epoch} from './form-fields';
 import {PetMark} from './pet-mark';
@@ -14,7 +14,7 @@ import {RaidStory} from './raid-story';
 import {coinsTyped,rewardAt,rewardOr,rewardRules} from './raid-reward';
 import './pet-raid.css';
 
-/** 首领战 (docs/PET_RAID.md) on the 斗法 tab: the boss on now and its 气血, picking the pets that go (all of them at
+/** 首领战 (docs/PET_RAID.md) on the 斗法 tab: the boss on now and its 气血, picking the pets that go (up to raidTeamLimit at
  * once if one likes), the damage board, and one's own go played live in the boss view (public/lingchong/raid.html). The
  * server decides everything (lib/domain/pet-raid.ts); between refreshes this page works the shared 气血 out on the clock
  * the same way (raidProject), so a boss brought down by someone else stops this go on screen at that very moment. */
@@ -86,21 +86,26 @@ export function RaidBlock({data,battle,open,busy}:{data:ClubData;battle:BattleVi
  if(mine&&r&&(held?.go!==mine||held.raid!==r))setHeld({go:mine,raid:r});
  const watching=held&&!closed.includes(held.go.id)?held:null,settled=!!watching&&!mine;
  const final=settled&&r?.last?.id===watching.go.id?r.last:null;
+ // 宗主观战 (2026-12-11): the owner opens anyone's go that is on now, live, as its own player sees it, and leaves at any time
+ const [spect,setSpect]=useState<{go:Live;raid:Raid}|null>(null),spectNow=spect&&r?.live.find(x=>x.id===spect.go.id);
+ if(spect&&spectNow&&r&&(spect.go!==spectNow||spect.raid!==r))setSpect({go:spectNow,raid:r});
  const after=settled&&r&&watching?{dealt:final?.dealt??null,won:!!final?.won,fellByOther:!final?.won&&(r.stage>watching.go.stage||!!r.wonAt)}:undefined;
  if(!view)return null;
  if(!r)return view.canStart?<section className="raid raid-off"><b>首领战</b><p className="pet-note">还没有开启。</p><OwnerStart open={open} busy={busy} defaults={view.defaults}/></section>:null;
  const owner=battle.owner,proj=projected(r,now),on=r.on&&now<r.endAt&&!(proj.fell&&r.stage===r.bosses.length-1);
  const fighting=!!mine&&now<timelineOf(mine as RaidGo).end&&!proj.fell;
  const box=watching?<RaidStage key={watching.go.id} go={watching.go} raid={watching.raid} live now={now} after={after} onClose={()=>setClosed(c=>[...c,watching.go.id])}/>
+  :spect?<RaidStage key={'w'+spect.go.id} go={spect.go} raid={spect.raid} live watch={spect.go.name} now={now} onClose={()=>setSpect(null)}/>
   :replay?<RaidStage key={'r'+replay.id} go={replay} raid={r} now={now} onClose={()=>setReplay(null)}/>:null;
  return <section className={'raid'+(r.on?'':' raid-over')} aria-label="首领战">
-  {r.on&&!r.wonAt&&<RaidStory raid={r}/>}
+  {r.on&&!r.wonAt&&<RaidFold label="活动说明" note="来历、怎么出战、怎么共斗、怎么领奖"><RaidStory raid={r}/></RaidFold>}
   <div className="raid-head"><b>首领战 · 昆仑</b><span>{r.wonAt?'白泽已被打倒':r.stoppedAt?'宗主已结束':r.on&&now<r.endAt?`还剩 ${left(r.endAt-now)}`:'时间到了，没有打倒白泽'}</span></div>
   <ol className="raid-stages">{r.bosses.map((b,i)=>{const hp=i===r.stage?proj.hp:b.hp,down=b.down||i===r.stage&&!!proj.fell;
    return <li key={i} className={down?'down':i===r.stage&&r.on?'now':''}>
-   <PetMark kind={b.kind} stage="ascend" size="ring"/><div><b>{b.name}</b><small>{b.role} Lv.{b.level}{b.guard!==1?` · 防御 ×${b.guard}`:''}{b.aoe?' · 群攻':''}</small>
+   <PetMark kind={b.kind} stage="ascend" size="ring"/><div><b>{b.name}</b><small>{b.role} Lv.{b.level}{b.guard!==1?` · 防御 ×${b.guard}`:''}{b.aoe?' · 群攻':''}{(raidBossKit[b.kind as keyof typeof raidBossKit]?.arts??[]).map(x=>` · ${petArts[x as ArtId].name}`).join('')}</small>
     <div className="raid-hp"><i style={{width:Math.max(0,Math.min(100,hp/b.max*100))+'%'}}/></div><small>{down?`已被打倒${b.downByName?`（最后一击：${b.downByName}）`:''}`:`${count(hp)} / ${count(b.max)}`}</small></div></li>})}</ol>
   {r.live.length>0&&<p className="pet-note raid-now">正在打：{r.live.map(x=>x.name).join('、')}</p>}
+  {owner&&r.live.some(x=>x.id!==r.mine)&&<div className="pet-actions raid-watch">{r.live.filter(x=>x.id!==r.mine).map(x=><button type="button" key={x.id} className="ghost" onClick={()=>setSpect({go:x,raid:r})}>观战：{x.name}</button>)}</div>}
   {on&&!fighting&&<Attack data={data} battle={battle} raid={r} open={open} busy={busy}/>}
   {r.prizes&&<Prizes raid={r} me={r.myPrize}/>}
   <Board raid={r} players={data.players}/>
@@ -108,7 +113,7 @@ export function RaidBlock({data,battle,open,busy}:{data:ClubData;battle:BattleVi
   {r.feed.some(x=>x.damage>0)&&<><h3>战况</h3><ul className="raid-feed">{r.feed.filter(x=>x.damage>0).slice(0,6).map((x,i)=><li key={i}><b>{x.name}</b> 带 {x.pets} 只灵宠打掉{r.bosses[x.stage]?.name??''} {count(x.damage)}{x.down?'，把它打倒了！':''}</li>)}</ul></>}
   {r.last&&!fighting&&<div className="pet-actions"><button type="button" className="ghost" onClick={()=>setReplay(r.last)}>回放我上一次出手</button></div>}
   <RaidRules raid={r}/>
-  {owner&&!r.wonAt&&!r.stoppedAt&&!(proj.fell&&r.stage===r.bosses.length-1)&&<OwnerTools raid={r} boss={r.bosses[r.stage]} hp={proj.hp} open={open} busy={busy}/>}
+  {owner&&!r.wonAt&&!r.stoppedAt&&!(proj.fell&&r.stage===r.bosses.length-1)&&<RaidFold label="宗主工具" note="结束时间、调整首领、奖励、排名资格、撤回伤害"><OwnerTools raid={r} boss={r.bosses[r.stage]} hp={proj.hp} open={open} busy={busy}/></RaidFold>}
   {owner&&!r.on&&view.canStart&&<OwnerStart open={open} busy={busy} defaults={view.defaults}/>}
   {box}
  </section>;
@@ -116,21 +121,25 @@ export function RaidBlock({data,battle,open,busy}:{data:ClubData;battle:BattleVi
 
 /** Pick the pets that go: every pet fit to fight is ticked to begin with. */
 function Attack({data,battle,raid:r,open,busy}:{data:ClubData;battle:BattleView;raid:Raid;open:CardContext['open'];busy:boolean}){
- const pets=data.treasureShop.pets.items.filter(p=>p.stage!=='egg'&&battle.pets[p.id]&&!battle.capture?.away[p.id]);
+ // 谱尼不能参加首领战（lib/domain/pet-raid.ts）
+ const pets=data.treasureShop.pets.items.filter(p=>p.stage!=='egg'&&p.kind!=='puni'&&battle.pets[p.id]&&!battle.capture?.away[p.id]);
  const why=(id:string)=>{const v=battle.pets[id];return v.wounded?'重伤未愈':v.hp<v.max*sortieShare?`气血不到 ${Math.round(sortieShare*100)}%`:''};
  const fit=pets.filter(p=>!why(p.id)).map(p=>p.id);
- const [picked,setPicked]=useState<string[]>(fit);
+ // 每次最多 raidTeamLimit 只（宗主 2026-12-11）：一开始勾上前几只，勾满以后别的勾不上
+ const full=fit.slice(0,raidTeamLimit),[picked,setPicked]=useState<string[]>(full);
  const chosen=picked.filter(id=>fit.includes(id)),balance=data.treasureShop.balance,boss=r.bosses[r.stage];
- const toggle=(id:string)=>setPicked(x=>x.includes(id)?x.filter(y=>y!==id):[...x,id]);
+ const toggle=(id:string)=>setPicked(x=>x.includes(id)?x.filter(y=>y!==id):x.filter(y=>fit.includes(y)).length>=raidTeamLimit?x:[...x,id]);
+ if(r.excludedMe)return <p className="pet-note">宗主取消了你这次首领战的资格，不能再出手。</p>;
  if(!pets.length)return <p className="pet-note">还没有破壳的灵宠，孵出来就能参加首领战。</p>;
  const go=()=>open('首领战出手','petRaidHit',{petIds:chosen,expectedPrice:r.price},[],x=>({petIds:x.petIds,expectedPrice:x.expectedPrice}),
   `派 ${chosen.length} 只灵宠一起打${boss.name}${r.price?`，花 ${r.price} 羽币`:''}。它们用自己现在的气血上阵，打到全队倒下或${boss.name}倒下为止；打完剩多少气血就是多少，倒下的会重伤，要慢慢恢复或服丹药。${boss.aoe?`${boss.name}每 ${boss.aoe} 招放一次群攻，打到全队。`:''}从第 ${raidEnrage.from} 回合起它越打越狠。囊中现有 ${count(balance)} 羽币。`);
  return <div className="raid-attack">
+  {pets.length>raidTeamLimit&&<p className="pet-note">每次最多派 {raidTeamLimit} 只灵宠，已选 {chosen.length} 只。</p>}
   <ul className="raid-team">{pets.map(p=>{const v=battle.pets[p.id],no=why(p.id);return <li key={p.id} className={no?'off':''}>
-   <label><input type="checkbox" checked={!no&&picked.includes(p.id)} disabled={!!no} onChange={()=>toggle(p.id)}/><PetMark kind={p.kind} stage={p.stage} size="ring"/>
+   <label><input type="checkbox" checked={!no&&picked.includes(p.id)} disabled={!!no||!picked.includes(p.id)&&chosen.length>=raidTeamLimit} onChange={()=>toggle(p.id)}/><PetMark kind={p.kind} stage={p.stage} size="ring"/>
     <span><b>{p.name||label(p.kind)}</b><small>{petStageNames[p.stage]} Lv.{p.level} · 气血 {v.hp}/{v.max}{no?` · ${no}`:''}</small></span></label></li>})}</ul>
   <div className="pet-actions">
-   {fit.length>1&&<button type="button" className="ghost" onClick={()=>setPicked(chosen.length===fit.length?[]:fit)}>{chosen.length===fit.length?'全不选':'全选'}</button>}
+   {fit.length>1&&<button type="button" className="ghost" onClick={()=>setPicked(chosen.length===full.length?[]:full)}>{chosen.length===full.length?'全不选':fit.length>raidTeamLimit?`选满 ${raidTeamLimit} 只`:'全选'}</button>}
    <button type="button" className="primary" disabled={busy||!chosen.length||balance<r.price} onClick={go}>{!chosen.length?(fit.length?'先选灵宠':'灵宠都要先恢复'):balance<r.price?'羽币不够':`出手 · ${chosen.length} 只${r.price?` · ${r.price} 羽币`:''}`}</button>
   </div>
  </div>;
@@ -159,6 +168,7 @@ function Board({raid:r,players}:{raid:Raid;players:readonly BoardPlayer[]}){
    <span className="raid-no">{r.me.rank}</span>{face(r.me.playerId,'我','raid-mini')}
    <div className="raid-who"><b>我</b><small>离第 {tenth.rank} 名还差 {count(Math.max(0,tenth.damage-r.me.damage)+1)}</small></div>
    <div className="raid-num"><strong>{count(r.me.damage)}</strong>{chip(r.me.rank)}</div></li></ul>}
+  {r.excludedMe&&<p className="pet-note">宗主取消了你这次首领战的资格：不能再出手，之前打出的伤害不进排行榜、不领奖。</p>}
  </div>;
 }
 function Prizes({raid:r,me}:{raid:Raid;me:Raid['myPrize']}){
@@ -166,10 +176,16 @@ function Prizes({raid:r,me}:{raid:Raid;me:Raid['myPrize']}){
   {me&&<p className="raid-mine">你第 {me.rank} 名：{me.egg?`${nameOf(me.egg.kind)}灵蛋（已放进储物戒）、`:''}{me.coins} 羽币。</p>}
   <ul>{(r.prizes??[]).slice(0,10).map(x=><li key={x.playerId}>第 {x.rank} 名 {x.name}：{x.egg?`${nameOf(x.egg.kind)}灵蛋 + `:''}{x.coins} 羽币</li>)}</ul></div>;
 }
+/** 整齐一点 (宗主 2026-12-11): a part of the 首领战 folded until tapped, like 首领战规则. */
+function RaidFold({label,note,children}:{label:string;note:string;children:ReactNode}){
+ const [open,setOpen]=useState(false);
+ return <div className="pet-fold"><button type="button" className="pb-toggle" aria-expanded={open} onClick={()=>setOpen(x=>!x)}><b>{label}</b><small>{note}</small><span aria-hidden="true">{open?'收起':'展开'}</span></button>
+  {open&&<div className="pet-fold-body">{children}</div>}</div>;
+}
 function RaidRules({raid:r}:{raid:Raid}){
  const [open,setOpen]=useState(false);
  return <div className="pet-fold"><button type="button" className="pb-toggle" aria-expanded={open} onClick={()=>setOpen(x=>!x)}><b>首领战规则</b><small>出手、结算和奖励</small><span aria-hidden="true">{open?'收起':'展开'}</span></button>
-  {open&&<div className="pet-fold-body"><p className="pet-note">三大护法依次出场，都打倒以后白泽现身，四位都是 Lv.100{guardText(r)}。首领一招打不倒气血还有一半以上的灵宠，不会被秒杀。首领的气血全宗门共享，按时间实时扣减，谁打掉的就算谁的伤害；有人打倒首领时，别人正在打的那一场也当场停下。每次出手 {r.price} 羽币，不限次数；可以只派一只，也可以全部一起上。灵宠用自己的气血，打完不会自动回满，倒下的会重伤。不限回合，从第 {raidEnrage.from} 回合起首领每回合攻击多 {Math.round(raidEnrage.per*100)}%（狂暴）。</p>
+  {open&&<div className="pet-fold-body"><p className="pet-note">三大护法依次出场，都打倒以后白泽现身，四位都是 Lv.100{guardText(r)}。首领一招打不倒气血还有一半以上的灵宠，不会被秒杀。首领的气血全宗门共享，按时间实时扣减，谁打掉的就算谁的伤害；有人打倒首领时，别人正在打的那一场也当场停下。每次出手 {r.price} 羽币，不限次数；可以只派一只，每次最多派 {raidTeamLimit} 只一起上。灵宠用自己的气血，打完不会自动回满，倒下的会重伤。不限回合，从第 {raidEnrage.from} 回合起首领每回合攻击多 {Math.round(raidEnrage.per*100)}%（狂暴）。</p>
    <p className="pet-note">只有打倒白泽才发奖，按整场累计伤害排名（同样多的，先打到的在前）：{rewardRules(r.reward,r.bosses[r.bosses.length-1]?.name??'白泽')}。时间到了白泽没倒，就没有奖励。首领战得到的灵蛋可以孵化、喂养，不能卖。</p></div>}</div>;
 }
 
@@ -198,6 +214,17 @@ function OwnerTools({raid:r,boss,hp,open,busy}:{raid:Raid;boss:Raid['bosses'][nu
     {key:'eggFrom',label:'护法灵蛋：从第几名（不发就填 0）',type:'number'},{key:'eggTo',label:'护法灵蛋：到第几名（不发就填 0）',type:'number'}],
    x=>({reward:{coins:coinsTyped(String(x.coins??'')),rest:Number(x.rest),eggs:[Number(x.eggFrom),Number(x.eggTo)]}}),
    `第 1 名固定得${r.bosses[r.bosses.length-1]?.name??'白泽'}灵蛋。改了马上生效，打倒${r.bosses[r.bosses.length-1]?.name??'白泽'}的那一刻按这里发。`)}>宗主：修改奖励</button>
+  {!!r.entrants?.length&&<button type="button" className="secondary" disabled={busy} onClick={()=>{const list=r.entrants!;open('排名资格','petRaidEdit',{playerId:list[0].playerId,on:list[0].excluded?'restore':'cancel'},
+   [{key:'playerId',label:'参战的球友',type:'select',options:list.map(x=>[x.playerId,`${x.name} · 伤害 ${count(x.damage)}${x.excluded?' · 已取消资格':''}`] as [string,string])},
+    {key:'on',label:'怎么处理',type:'select',options:[['cancel','取消排名资格'],['restore','恢复排名资格']]}],
+   x=>({exclude:{playerId:String(x.playerId),on:x.on==='cancel'}}),
+   '取消以后，这位球友不能再出手；之前打出的伤害照样算在首领身上（要退回用「撤回伤害」），但不进排行榜、不领奖，名次由后面的人补上。打倒白泽发奖之前随时可以恢复。')}}>宗主：排名资格</button>}
+  {!!r.entrants?.length&&<button type="button" className="secondary" disabled={busy} onClick={()=>{const list=r.entrants!,first=[...list].sort((x,y)=>Number(y.excluded)-Number(x.excluded)||(y.onBoss??0)-(x.onBoss??0))[0];
+   open('撤回伤害','petRaidEdit',{playerId:first.playerId,amount:first.onBoss??0},
+   [{key:'playerId',label:'哪位球友',type:'select',options:list.map(x=>[x.playerId,`${x.name} · 总伤害 ${count(x.damage)} · 最近打在${boss.name}身上 ${count(x.onBoss??0)}${x.excluded?' · 已取消资格':''}`] as [string,string])},
+    {key:'amount',label:`撤回多少伤害（${boss.name}加回这么多气血）`,type:'number'}],
+   x=>({revoke:{playerId:String(x.playerId),amount:Number(x.amount)}}),
+   `${boss.name}马上加回这么多气血（最多加到上限 ${count(boss.max)}），这位球友的伤害扣掉这么多。已经倒下的首领救不回来，只能撤回打在${boss.name}身上的。`)}}>宗主：撤回伤害</button>}
   <button type="button" className="ghost" disabled={busy} onClick={()=>open('结束首领战','petRaidStop',{},[],()=>({}),'现在就结束，不发奖。已经花掉的羽币不退。')}>宗主：结束（不发奖）</button>
  </div>;
 }
@@ -205,7 +232,7 @@ function OwnerTools({raid:r,boss,hp,open,busy}:{raid:Raid;boss:Raid['bosses'][nu
 /** One go in the boss view. `live`: on the server's clock, the boss's 气血 being everyone's at that moment, and stopping
  * where the boss fell, whoever brought it down. Otherwise a replay of a finished go, as far as it counted. */
 /** `after`: one's own live go that the server has since settled, shown at its end with what it really did. */
-function RaidStage({go,raid:r,live,now,after,onClose}:{go:Live|Log;raid:Raid;live?:boolean;now:number;after?:{dealt:number|null;won:boolean;fellByOther:boolean};onClose:()=>void}){
+function RaidStage({go,raid:r,live,watch,now,after,onClose}:{go:Live|Log;raid:Raid;live?:boolean;/** 宗主观战: whose go this is; 「退出观战」 any time */watch?:string;now:number;after?:{dealt:number|null;won:boolean;fellByOther:boolean};onClose:()=>void}){
  const ok=go.v===raidRulesVersion,line=useMemo(()=>ok?timelineOf(go as RaidGo):null,[go,ok]);
  const frame=useRef<HTMLIFrameElement>(null),[ready,setReady]=useState(false),[flat,setFlat]=useState(false),[local,setLocal]=useState(0);
  const post=useCallback((m:unknown)=>frame.current?.contentWindow?.postMessage(m,location.origin),[]);
@@ -245,10 +272,11 @@ const head=after?.won?`打倒了${boss.name}！`:after?.fellByOther?`${boss.name
  useEffect(()=>{const root=document.documentElement,was=root.style.overflow;root.style.overflow='hidden';return()=>{root.style.overflow=was}},[]);
  const src=`/lingchong/raid.html?boss=${go.boss.kind}&team=${go.team.map(f=>`${f.kind}:${f.stage}`).join(',')}`;
  if(!host)return null;
- return createPortal(<div className="raid-full" role="dialog" aria-modal="true" aria-label={live?'首领战':'首领战回放'}>
+ return createPortal(<div className="raid-full" role="dialog" aria-modal="true" aria-label={watch?`观战：${watch}`:live?'首领战':'首领战回放'}>
   {!flat&&line&&<iframe ref={frame} src={src} title="首领战"/>}
   {flat&&line&&!over&&<p className="raid-flat" aria-live="polite">{step?raidCaption(step,go):'…'}</p>}
   {!live&&line&&!over&&<button type="button" className="raid-skip" onClick={()=>setLocal(total)}>跳过</button>}
+  {watch&&!over&&<button type="button" className="raid-skip" onClick={onClose}>{`观战 ${watch} · 退出`}</button>}
   {(over||!line)&&<div className="raid-result">
    {line?<><b>{head}</b><strong>{count(live?dealt:go.dealt)}</strong><small>这次的伤害</small></>:<b>规则刚更新，刷新页面再看</b>}
    <button type="button" className="primary" onClick={onClose}>返回</button>

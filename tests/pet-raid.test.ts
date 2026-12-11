@@ -5,7 +5,7 @@ import {affinityFor} from '../lib/domain/pet-catalog';
 import {appendTreasureLedger,treasureBalance} from '../lib/domain/treasure-ledger';
 import {advancePetRaid,advanceRaid,raidDue,petRaidEdit,petRaidHit,petRaidStart,petRaidStop,petRaidView,raidCoinsFor,raidOver,raidPrizes,type RaidCast} from '../lib/domain/pet-raid';
 import {bossFighter,raidFight,raidProject,raidSurvive,timelineOf,raidTiming,type RaidGo} from '../lib/domain/pet-raid-rules';
-import {petMaxHp,restingUntil} from '../lib/domain/pet-battle-rules';
+import {petDefense,petMaxHp,restingUntil} from '../lib/domain/pet-battle-rules';
 import {petBattleView} from '../lib/domain/pet-battle';
 import {realmLedger} from '../lib/domain/realm-rating';
 import {apply} from '../lib/domain/commands';
@@ -285,4 +285,65 @@ test('白泽（首领）不受五行克制：只有首领那一场带标记，�
  const withElements={...leadGo,boss:{...leadGo.boss,noElement:undefined}};
  assert.ok(flagged(withElements)>0,'the same go with the elements: 雷 beats 水, 水 is weak against it');
  assert.deepEqual(petRaidView(s,acct(s,2),now+1000).raid!.live.find(x=>x.id===leadGo.id)!.boss.noElement,true,'the page replays it the same way');
+});
+
+test('宗主取消排名资格：伤害照样打在首领身上，但不进榜、不领奖，名次往前补；可以恢复；只有宗主能改；谱尼不能出战',()=>{
+ const s=fixture(),r=petRaidStart(s,acct(s,0),{endAt:end},now,cast);
+ for(const i of [1,2,3])hit(s,i,now+i*1000);
+ const later=now+600000;advanceRaid(s,r,later,'a0');
+ const before=petRaidView(s,acct(s,0),later).raid!,hpBefore=r.bosses[r.stage].hp,cheat=before.board[0].playerId;
+ assert.equal(before.entrants!.length,3,'the owner sees everyone who took part');assert.equal(petRaidView(s,acct(s,2),later).raid!.entrants,null,'members do not');
+ assert.throws(()=>petRaidEdit(s,acct(s,1),{exclude:{playerId:cheat,on:true}},later),/只有宗主/);
+ assert.throws(()=>petRaidEdit(s,acct(s,0),{exclude:{playerId:'p7',on:true}},later),/没有参加/);
+ petRaidEdit(s,acct(s,0),{exclude:{playerId:cheat,on:true}},later);
+ assert.deepEqual(r.excluded,[cheat]);assert.equal(r.bosses[r.stage].hp,hpBefore,'the damage stays on the boss');
+ const after=petRaidView(s,acct(s,0),later).raid!;
+ assert.ok(!after.board.some(x=>x.playerId===cheat));assert.equal(after.board[0].playerId,before.board[1].playerId,'the next one moves up');assert.equal(after.players,2);
+ const own=petRaidView(s,s.accounts.find(x=>x.playerId===cheat)!,later).raid!;assert.equal(own.me,null);assert.equal(own.excludedMe,true);
+ {const i=Number(cheat.slice(1));heal(s,i);assert.throws(()=>hit(s,i,later),/取消了你这次首领战的资格/,'no more goes');}
+ assert.equal(after.entrants!.find(x=>x.playerId===cheat)!.excluded,true);
+ petRaidEdit(s,acct(s,0),{exclude:{playerId:cheat,on:false}},later);assert.equal(r.excluded,undefined,'restored');
+ petRaidEdit(s,acct(s,0),{exclude:{playerId:cheat,on:true}},later);
+ // prizes skip them: knock everything down with the remaining players
+ r.stage=r.bosses.length-1;for(const b of r.bosses)b.hp=b===r.bosses[r.stage]?1:0;
+ const other=[1,2,3].find(i=>'p'+i!==cheat)!;heal(s,other);hit(s,other,later+1000);advanceRaid(s,r,later+3600000,'a0');
+ assert.ok(r.wonAt,'白泽 down');assert.ok(!r.prizes!.some(x=>x.playerId===cheat),'no prize for them');assert.equal(r.prizes![0].rank,1);
+ // 谱尼 cannot join a go
+ const s2=fixture(),r2=petRaidStart(s2,acct(s2,0),{endAt:end},now,cast);s2.players[1].pets!.items[0].kind='puni';
+ assert.throws(()=>hit(s2,1),/谱尼不能参加首领战/);assert.equal(r2.live.length,0);
+});
+
+test('宗主撤回伤害：现在这位首领加回气血，那位球友的伤害扣掉；不能超过他打的、不能超过首领上限；只有宗主',()=>{
+ const s=fixture(),r=petRaidStart(s,acct(s,0),{endAt:end},now,cast);
+ hit(s,1);hit(s,2,now+500);const later=now+600000;advanceRaid(s,r,later,'a0');
+ const b=r.bosses[r.stage],hp0=b.hp,d1=r.damage.p1.d,entry=petRaidView(s,acct(s,0),later).raid!.entrants!.find(x=>x.playerId==='p1')!;
+ assert.equal(entry.onBoss,d1,'what p1 dealt on the boss now, from the feed');
+ assert.throws(()=>petRaidEdit(s,acct(s,1),{revoke:{playerId:'p1',amount:1}},later),/只有宗主/);
+ assert.throws(()=>petRaidEdit(s,acct(s,0),{revoke:{playerId:'p1',amount:d1+1}},later),/一共只打了/);
+ assert.throws(()=>petRaidEdit(s,acct(s,0),{revoke:{playerId:'p5',amount:1}},later),/没有参加/);
+ petRaidEdit(s,acct(s,0),{revoke:{playerId:'p1',amount:d1}},later);
+ assert.equal(b.hp,hp0+d1);assert.equal(r.damage.p1.d,0);assert.equal(r.damage.p1.hits,1,'the go still counts as made');
+ assert.ok(!petRaidView(s,acct(s,0),later).raid!.board.some(x=>x.playerId==='p1'),'no damage left: off the board');
+ b.hp=b.max-10;assert.throws(()=>petRaidEdit(s,acct(s,0),{revoke:{playerId:'p2',amount:Math.min(11,r.damage.p2.d)}},later),/最多加回到/);
+ assert.equal(s.audits.at(-1)!.action,'petRaidEdit');
+});
+
+test('每次出手最多派 6 只灵宠（宗主 2026-12-11，原来 20 只）',()=>{
+ const s=fixture(2),p=s.players[1];
+ p.pets!.items.push(...[3,4,5,6].map(k=>({...structuredClone(p.pets!.items[k%3]),id:`p1-${k}`})));
+ petRaidStart(s,acct(s,0),{endAt:end},now,cast);
+ const seven=p.pets!.items.map(x=>x.id);assert.equal(seven.length,7);
+ assert.throws(()=>hit(s,1,now,seven),/每次最多派 6 只灵宠/);
+ assert.equal(s.settings.petRaid!.live.length,0,'nothing was sent');
+ const go=hit(s,1,now,seven.slice(0,6));assert.equal(go.team.length,6);
+});
+
+test('小雪带满级玄冰封（首领战专属）：会冰封灵宠，冰住的那只少动一回合，战报写「被冰封」',()=>{
+ const snow=bossFighter({kind:'leopard',name:'小雪',level:100,max:50000,hp:50000,boost:0.7,guard:0.5});
+ assert.deepEqual(snow.arts,['xuanbing']);assert.equal(snow.skills!.xuanbing,5);assert.equal(snow.iceOdds,0.9,'90%, above the Lv.5 80%');assert.deepEqual(snow.moves,['swipe','rend','crouch','xuanbing']);
+ assert.equal(bossFighter({kind:'panda',name:'团团',level:100,max:50000,hp:50000,boost:0.7,guard:0.5}).arts,undefined,'the others are as they were');
+ const team=(['tiger','qilin','kun'] as const).map(kind=>{const m=petMaxHp(kind,'ascend',20);return {kind,stage:'ascend' as const,level:20,hp:m,max:m,defense:petDefense(kind,'ascend',20),petId:kind,name:kind}});
+ let froze=0,iced=0;
+ for(let seed=1;seed<30;seed++){const r=raidFight(team,snow,seed);froze+=r.steps.filter(x=>x.by===1&&x.note==='冰封').length;iced+=r.steps.filter(x=>x.by===0&&x.stunned&&x.note==='被冰封，动弹不得').length}
+ assert.ok(froze>0,'it freezes');assert.ok(iced>0,'a frozen pet loses its move');
 });

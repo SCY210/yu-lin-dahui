@@ -44,19 +44,19 @@ export function PetSkillPanel({pet,learning,open,busy}:{pet:Pet;learning:Learnin
  </section>;
 }
 
-/** 携带技能 (rules v20): at most four moves into 斗法 and 约战, its 普通攻击 always one of them; 换技能 picks the other three. */
+/** 携带技能 (rules v20; v25: 普通攻击 can be swapped out too): at most four moves into 斗法 and 约战, picked by 换技能. */
 function Loadout({pet,stage,mine,open,busy}:{pet:Pet;stage:FightStage;mine:NonNullable<Learning>['pets'][string]|undefined;open:CardContext['open'];busy:boolean}){
  const carried=mine?.carried,choices=mine?.choices??[];if(!carried?.length)return null;
  const names=new Map<string,string>([...skillsAt(pet.kind as never,stage).map(s=>[s.id,s.name] as [string,string]),...choices.map(c=>[c.id,c.name] as [string,string])]);
- const rest=Math.min(loadoutSize-1,choices.length),slots=artSlots[stage];
- const swap=()=>open('换技能','petLoadout',{petId:pet.id,moves:carried.slice(1)},[{key:'moves',label:`除了${names.get(carried[0])??'普通攻击'}，再带哪 ${rest} 个`,type:'checklist',options:choices.map(c=>[c.id,c.name+(isArt(c.id)?'（秘术）':'')])}],
+ const rest=Math.min(loadoutSize,choices.length),slots=artSlots[stage];
+ const swap=()=>open('换技能','petLoadout',{petId:pet.id,moves:carried},[{key:'moves',label:`带哪 ${rest} 个（普通攻击也可以不带）`,type:'checklist',options:choices.map(c=>[c.id,c.name+(isArt(c.id)?'（秘术）':'')])}],
   x=>{const moves=(x.moves as string[]|undefined)??[];
-   if(!moves.length)throw new Error('至少选一个');if(moves.length>loadoutSize-1)throw new Error(`最多选 ${loadoutSize-1} 个`);
+   if(!moves.length)throw new Error('至少选一个');if(moves.length>loadoutSize)throw new Error(`最多选 ${loadoutSize} 个`);
    if(moves.filter(m=>isArt(m)).length>slots)throw new Error(`${stage==='adult'?'成年':'现在'}最多带 ${slots} 个秘术`);
    return {petId:x.petId,moves}},
-  `每只灵宠斗法和约战最多带 ${loadoutSize} 个技能：${names.get(carried[0])??'普通攻击'}一直带着，其余三个自己选。${slots?`秘术也算在里面，${stage==='adult'?'成年最多带 1 个':'化形最多带 2 个'}。`:''}换技能不花悟道丹，修炼的等级都保留，下一场起生效。`);
+  `每只灵宠斗法和约战最多带 ${loadoutSize} 个技能，自己选，普通攻击也可以换掉；四个都在冷却时，它会本能地普通攻击一下。选不满 ${loadoutSize} 个的按顺序补上。${slots?`秘术也算在里面，${stage==='adult'?'成年最多带 1 个':'化形最多带 2 个'}。`:''}换技能不花悟道丹，修炼的等级都保留，下一场起生效。`);
  return <div className="pk-loadout"><p className="pet-note"><b>携带技能 {carried.length}/{loadoutSize}</b>：{carried.map(id=>names.get(id)??id).join('、')}</p>
-  {choices.length>loadoutSize-1&&<div className="pet-actions"><button type="button" className="secondary" disabled={busy} onClick={swap}>换技能</button></div>}</div>;
+  {choices.length>loadoutSize&&<div className="pet-actions"><button type="button" className="secondary" disabled={busy} onClick={swap}>换技能</button></div>}</div>;
 }
 
 /** 悟道丹 in the 商店: bought and kept, like 回春丹 and 还魂丹; spent in each pet's 技能 panel. */

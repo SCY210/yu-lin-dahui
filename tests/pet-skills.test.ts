@@ -7,7 +7,7 @@ import type {PetKind,PetRecord} from '../lib/domain/pets';
 import {petBattle} from '../lib/domain/pet-battle';
 import {duelRoster} from '../lib/domain/pet-duel';
 import {carriedMoves,equippedArts,fightLearning,loadoutChoices,wisdomHoldLimit,wisdomPill} from '../lib/domain/pet-skills';
-import {loadoutSince,pickLoadout,artsFor,artEffect,artPower,artTierSince,damaging,fight,movesOf,petMaxHp,skillDamageFactor,wisdomCost} from '../lib/domain/pet-battle-rules';
+import {freeLoadoutSince,usableMoves,loadoutSince,pickLoadout,artsFor,artEffect,artPower,artTierSince,damaging,fight,movesOf,petMaxHp,skillDamageFactor,wisdomCost} from '../lib/domain/pet-battle-rules';
 import {startDuel,applyDuelMove,readySkills} from '../lib/domain/pet-duel-rules';
 
 const t0=Date.parse('2026-10-05T08:00:00Z'),day=86400000;
@@ -32,10 +32,10 @@ test('携带四技能 (v20): at most four moves, 普通攻击 always; 换技能 
  const ids=(v:number)=>movesOf({kind:'fire',stage:'ascend',...fightLearning(fox,'ascend')},v).map(m=>m.id);
  assert.deepEqual(ids(loadoutSince-1),['basic','spark','foxfire','ember','sanmei','pojun'],'before v20: all six');
  assert.deepEqual(ids(loadoutSince),['basic','spark','foxfire','ember'],'not chosen: the first four');
- assert.deepEqual(loadoutChoices(fox,'ascend').map(c=>c.id),['spark','foxfire','ember','sanmei','pojun']);
+ assert.deepEqual(loadoutChoices(fox,'ascend').map(c=>c.id),['basic','spark','foxfire','ember','sanmei','pojun'],'v25: 普通攻击 can be chosen or left out');
  await run(s,'B','petLoadout',{petId:fox.id,moves:['pojun','foxfire','sanmei']});
  assert.deepEqual(carriedMoves(fox,'ascend'),['basic','foxfire','sanmei','pojun'],'普通攻击 first, then in order');
- await assert.rejects(run(s,'B','petLoadout',{petId:fox.id,moves:['spark','foxfire','ember','sanmei']}),/Too big|至多|<=3|3/);
+ await assert.rejects(run(s,'B','petLoadout',{petId:fox.id,moves:['basic','spark','foxfire','ember','sanmei']}),/Too big|至多|<=4|4/);
  await assert.rejects(run(s,'B','petLoadout',{petId:fox.id,moves:['xuanbing']}),/还没学会/);
  await assert.rejects(run(s,'B','petLoadout',{petId:fox.id,moves:['spark','spark']}),/只能带一次/);
  await assert.rejects(run(s,'A','petLoadout',{petId:fox.id,moves:['spark']}),/./,'only its own keeper');
@@ -43,6 +43,7 @@ test('携带四技能 (v20): at most four moves, 普通攻击 always; 换技能 
  for(let seed=1;seed<40;seed++){const m=petMaxHp('fire','ascend',20);fight({kind:'fire',stage:'ascend',level:20,hp:m,max:m,...fightLearning(fox,'ascend')},{kind:'qilin',stage:'ascend',level:20,hp:m,max:m},seed)}
  // a chosen one it no longer has is skipped and the next fills in
  assert.deepEqual(pickLoadout([{id:'a'},{id:'b'},{id:'c'},{id:'d'},{id:'e'}],['e','x']).map(m=>m.id),['a','b','c','e']);
+ assert.deepEqual(pickLoadout([{id:'a'},{id:'b'},{id:'c'},{id:'d'},{id:'e'}],['e','x'],24).map(m=>m.id),['a','b','c','e'],'v24 the same');
  // grown: one 秘术, chosen here as well
  const kit=give(s,'B','fire','adult');kit.arts=['sanmei','pojun'];kit.artOn='sanmei';
  await assert.rejects(run(s,'B','petLoadout',{petId:kit.id,moves:['spark','sanmei','pojun']}),/成年最多带 1 个秘术/);
@@ -94,7 +95,7 @@ test('修炼: its own moves to Lv.5 (1+2+3+4 悟道丹), 秘术 of its element o
  // what goes into a fight: levels and the 秘术 carried, for the auto battle and the duel alike
  give(s,'A','water','adult');
  const log=petBattle(s,acct(s,'B'),{targetId:'A',petId:fox.id,requestId:uuid()},t0,()=>0.4);
- assert.equal(log.v,25);assert.equal(log.attacker.skills!.foxfire,5);assert.deepEqual(log.attacker.arts,['pojun']);
+ assert.equal(log.v,26);assert.equal(log.attacker.skills!.foxfire,5);assert.deepEqual(log.attacker.arts,['pojun']);
  assert.deepEqual(fight(log.attacker,log.defender,log.seed,log.v).winner,log.winner,'the replay fights the same');
  const roster=duelRoster(s,player(s,'B'),t0+day).find(f=>f.petId===fox.id)!;assert.deepEqual(roster.arts,['pojun']);assert.equal(roster.skills!.pojun,5);
 });
@@ -136,4 +137,19 @@ test('秘术高一档（第 24 版）：Lv.1 就不比自己最强的招弱，�
  let wins=0;for(let seed=1;seed<=300;seed++)if(fight({...art,moves:[...art.moves]},base,seed,24).winner===0)wins++;
  let old=0;for(let seed=1;seed<=300;seed++)if(fight({...art,moves:[...art.moves]},base,seed,23).winner===0)old++;
  assert.ok(wins>old+20,`a Lv.1 秘术 now helps (${wins} against ${old} of 300)`);
+});
+
+test('普攻也能换掉 (v25): four chosen without 普通攻击; with all four cooling down it still hits with its 普通攻击',async()=>{
+ const s=fixture(),fox=give(s,'B','fire','ascend');fox.arts=['sanmei','pojun'];fox.skills={sanmei:1,pojun:1};
+ await run(s,'B','petLoadout',{petId:fox.id,moves:['pojun','foxfire','sanmei','ember']});
+ assert.deepEqual(carriedMoves(fox,'ascend'),['foxfire','ember','sanmei','pojun'],'no 普通攻击');
+ const f={kind:'fire' as const,stage:'ascend' as const,...fightLearning(fox,'ascend')};
+ assert.deepEqual(movesOf(f,freeLoadoutSince-1).map(m=>m.id),['basic','foxfire','ember','sanmei'],'v24: 普通攻击 always, the first three chosen in order');
+ const allCooling=Object.fromEntries(movesOf(f).map(m=>[m.id,2]));
+ assert.deepEqual(usableMoves(f,allCooling,freeLoadoutSince).map(m=>m.id),['basic'],'all cooling: 普通攻击 by instinct');
+ assert.deepEqual(usableMoves(f,{},freeLoadoutSince).map(m=>m.id),['foxfire','ember','sanmei','pojun']);
+ for(let seed=1;seed<40;seed++){const m=petMaxHp('fire','ascend',20);const r=fight({...f,level:20,hp:m,max:m},{kind:'qilin',stage:'ascend',level:20,hp:m,max:m},seed);assert.ok(r.steps.length>0)}
+ // three chosen, as before v25: 普通攻击 fills the fourth place, the same as it was
+ await run(s,'B','petLoadout',{petId:fox.id,moves:['pojun','foxfire','sanmei']});
+ assert.deepEqual(carriedMoves(fox,'ascend'),['basic','foxfire','sanmei','pojun']);
 });

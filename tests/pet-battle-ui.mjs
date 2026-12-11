@@ -33,6 +33,21 @@ const buttons=()=>renderer.root.findAllByType('button');
 const button=t=>buttons().find(b=>text(b).includes(t));
 const page=()=>text(renderer.toJSON());
 try{
+ // 整齐一点 (宗主 2026-12-11): six opponents at a time, the ones that can be challenged first; the rest on request
+ {const many=[...Array(9)].map((_,k)=>({playerId:'M'+k,name:'球友'+k,kind:'qing',stage:'adult',level:3,hp:k===0?0:80,max:100,wounded:k===0,tired:false,busy:false}));
+  await mount(React.createElement(PetBattleSection,{data:data(battle({opponents:many})),open,run,busy:false}));
+  assert.equal(buttons().filter(b=>text(b)==='光顾').length,6);assert.ok(!page().includes('球友0'),'the knocked-out one goes to the end');
+  await act(()=>button('看全部 9 位球友').props.onClick());assert.equal(buttons().filter(b=>text(b)==='光顾').length,9);
+  assert.ok(!page().includes('首领战'),'no raid, no switch');}
+ // 约战 apart from 自动斗法 (宗主 2026-12-11): an invite opens on 约战; 自动斗法 still has the opponents
+ {globalThis.document={visibilityState:'hidden',addEventListener(){},removeEventListener(){}}; // the lobby count waits for a visible page
+  const invite={sizes:[1,2,3],roster:3,logs:[],current:{id:'d1',status:'pending',mine:false,fromName:'阿B',toName:'我',size:1}};
+  await mount(React.createElement(PetBattleSection,{data:data(battle({duel:invite})),open,run,busy:false}));
+  const part=t=>renderer.root.findAll(n=>n.type==='button'&&n.props['aria-pressed']!==undefined&&text(n).startsWith(t))[0];
+  assert.equal(part('约战').props['aria-pressed'],true);assert.ok(page().includes('阿B邀你约战'));assert.ok(!page().includes('挑战'),'no opponents on 约战');
+  await act(()=>part('自动斗法').props.onClick());assert.ok(button('挑战'));
+  assert.ok(renderer.root.findAll(n=>n.type==='div'&&n.props.hidden===true).length,'约战 stays mounted, hidden');
+  await act(()=>renderer.unmount());renderer=null;delete globalThis.document;}
  // Data saved before 斗法 existed renders nothing rather than failing.
  await mount(React.createElement(PetBattleSection,{data:data(undefined),open,run,busy:false}));
  assert.equal(renderer.toJSON(),null);
@@ -75,8 +90,14 @@ try{
  await act(()=>button('回放').props.onClick());
  assert.equal(renderer.root.findAllByType('iframe')[0].props.src,'/lingchong/arena.html?a=qilin&as=adult&b=fire&bs=adult');
  assert.ok(page().includes('准备开打'));
+ // 回放搞好一点 (宗主 2026-12-11): 2 倍速 while it plays; at the end every step is listed, and 再看一遍 starts it over
+ await act(()=>button('1 倍速').props.onClick());assert.ok(button('2 倍速'));
  await act(()=>button('跳过').props.onClick());
  assert.ok(page().includes(r.winner===1?'赢了！':'输了。'),'the replay ends as the battle did');
+ assert.equal(renderer.root.findAll(n=>n.type==='ol'&&n.props.className==='pb-replay-log')[0].findAllByType('li').length,r.steps.length,'every step in the list');
+ assert.ok(page().includes(`打完 · 共 ${r.rounds} 回合`));
+ await act(()=>button('再看一遍').props.onClick());assert.ok(page().includes('准备开打'));assert.equal(button('关闭'),undefined);
+ await act(()=>button('跳过').props.onClick());
  assert.ok(page().includes(`${r.hp[1]}/${lost.defender.max}`),'and shows what was left');
  await act(()=>button('关闭').props.onClick());
  assert.equal(renderer.root.findAllByType('iframe').length,0);
@@ -182,7 +203,7 @@ try{
  await act(()=>button('宗主：灵宠道具价格').props.onClick());
  assert.deepEqual(forms.at(-1).values,{heal:80,revive:300,fruit:10,egg:300,pokeEgg:100,quicken:200});assert.deepEqual(forms.at(-1).convert({heal:'20',revive:'40',fruit:'6',egg:'200',pokeEgg:'120',quicken:'50'}),{heal:20,revive:40,fruit:6,egg:200,pokeEgg:120,quicken:50});
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle(),balance:500,open,busy:false}));
- assert.equal(button('回春丹').props.disabled,true,'full 气血 needs no pill');assert.ok(page().includes('回春丹 · 气血已满'));
+ assert.equal(button('回春丹'),undefined,'full 气血 and unhurt: no pill buttons at all');assert.equal(button('还魂丹'),undefined);
  // a kept pill is taken first, without coins, even when the coins would not do
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle({potionsHeld:{heal:2,revive:0},pets:{p1:{hp:30,max,full:5*3600000,wounded:false,spirit:false,wins:0,losses:1}}}),balance:0,open,busy:false}));
  await act(()=>button('服回春丹（存 2 颗）').props.onClick());

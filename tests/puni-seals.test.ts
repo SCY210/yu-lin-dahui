@@ -14,20 +14,20 @@ test('v23 旧战报保留选装七封印、三阶段与四技能槽',()=>{
  assert.equal(skillsAt('puni','baby',23).length,3);assert.equal(skillsAt('puni','adult',23).length,6);assert.equal(all.length,9);assert.deepEqual(elementsOf('puni'),['圣灵']);for(const kind of ['qing','fire','water','turtle','dragon'] as const){assert.equal(elementFactor('puni',kind),1);assert.equal(elementFactor(kind,'puni'),1)}
  assert.deepEqual(movesOf({kind:'puni',stage:'ascend',moves:['seal_cycle','seal_purity','seal_eternal']},23).map(x=>x.id),['basic','seal_eternal','seal_purity','seal_cycle']);
 });
-test('v23、v24 的已结算战报逐步结果与主线冻结样本完全一致',()=>{
+test('v23 至 v25 的已结算战报逐步结果与主线冻结样本完全一致',()=>{
  const hash=createHash('sha256');
- for(const v of [23,24])for(const stage of ['baby','adult','ascend'] as const)for(let seed=1;seed<=8;seed++){
+ for(const v of [23,24,25])for(const stage of ['baby','adult','ascend'] as const)for(let seed=1;seed<=8;seed++){
   const a:Fighter={kind:'puni',stage,level:20,hp:stage==='ascend'?1:1700,max:2000,skills:{seal_energy:3,seal_life:4,thunder:3,pojun:5},arts:['pojun'],moves:['seal_cycle','seal_energy','pojun']};
   const b:Fighter={kind:'dragon',stage:'ascend',level:20,hp:5000,max:5000,boost:25,defense:50,skills:{thunder:5,pojun:5},arts:['pojun'],moves:['thunder','pojun','scale']};
   hash.update(JSON.stringify(fight(a,b,seed,v)));
  }
- assert.equal(hash.digest('hex'),'c6e296ac95b1d74177c8e5874eb638dc797365b79415e91a90da39574744f52e');
+ assert.equal(hash.digest('hex'),'ace658f45683287c950b7355e0163a8e68d2c529d9accb74941862a22b2e10f3');
 });
 function soulDuel(stage:FightStage='ascend',hp=1000,enemy:Partial<DuelFighter>={}){
  const f:DuelFighter={kind:'puni',stage,level:20,hp,max:1000,petId:'puni',name:'谱尼'},foe:DuelFighter={kind:'dragon',stage:'ascend',level:20,hp:100000,max:100000,boost:.2,petId:'foe',name:'对手',...enemy};
- const st=startDuel([{playerId:'a',pets:[f]},{playerId:'b',pets:[foe]}],42,25);st.turn=0;return st;
+ const st=startDuel([{playerId:'a',pets:[f]},{playerId:'b',pets:[foe]}],42,26);st.turn=0;return st;
 }
-test('v25 七印是随成长自动解锁的被动，不占技能槽，也不能选装或消耗丹药修炼',()=>{
+test('v26 七印是随成长自动解锁的被动，不占技能槽，也不能选装或消耗丹药修炼',()=>{
  assert.equal(puniPassives.length,7);assert.equal(ids.filter(id=>hasPuniSeal({kind:'puni',stage:'baby'},id)).length,2);assert.equal(ids.filter(id=>hasPuniSeal({kind:'puni',stage:'adult'},id)).length,5);
  for(const id of ids){assert.equal(hasPuniSeal({kind:'puni',stage:'ascend'},id),true);assert.equal(hasPuniSeal({kind:'qing',stage:'ascend'},id),false)}
  const s=coinFixture(),a=s.accounts[1];s.players[1].pets={items:[{id:'puni',kind:'puni',at:coinEpoch,hatchedAt:coinEpoch,grownAt:coinEpoch,ascendedAt:coinEpoch,source:'gift',affinity:0}],potions:{wisdom:20}};
@@ -59,7 +59,7 @@ test('轮回无须携带且仅回溯一次；永恒不额外增加行动次数�
  const first=applyDuelMove(st,1,{type:'skill',skill:'claw'});assert.equal(first[0].rise,true);assert.equal(p.hp,1000);assert.match(first[0].note!,/回溯/);
  for(let i=0;i<10&&!st.end;i++){st.turn=1;applyDuelMove(st,1,{type:'skill',skill:'claw'})}assert.equal(st.end?.winner,1);assert.equal(st.steps.filter(x=>x.rise).length,1);
  const boss=soulDuel('ascend',1,{boost:1000000,bulk:50});boss.turn=1;assert.equal(applyDuelMove(boss,1,{type:'skill',skill:'claw'})[0].rise,undefined);assert.equal(boss.end?.winner,1);
- const order=soulDuel('adult',1000,{hp:10,max:100000});assert.equal(puniFirst(order.sides[0].pets[0],order.sides[1].pets[0],25),true);assert.equal(puniFirst(order.sides[0].pets[0],{...order.sides[1].pets[0],f:{...order.sides[1].pets[0].f,bulk:2}},25),false);
+ const order=soulDuel('adult',1000,{hp:10,max:100000});assert.equal(puniFirst(order.sides[0].pets[0],order.sides[1].pets[0],26),true);assert.equal(puniFirst(order.sides[0].pets[0],{...order.sides[1].pets[0],f:{...order.sides[1].pets[0].f,bulk:2}},26),false);
  const priority=soulDuel('adult',1000,{hp:900,max:100000,boost:0,defense:100000000});priority.sides[0].pets[0].spd=1;priority.sides[1].pets[0].spd=10000;
  const fast=applyDuelMove(priority,0,{type:'skill',skill:'basic'});assert.ok(fast.some(x=>x.kind==='passive'&&x.move==='seal_eternal'));assert.equal(priority.turn,1);
  applyDuelMove(priority,1,{type:'skill',skill:'claw'});assert.equal(priority.turn,0);assert.deepEqual(priority.sides.map(x=>x.moves),[1,1]);
@@ -70,9 +70,9 @@ test('旧封印修炼消耗完整退回且幂等，保留主动招式、秘术�
 });
 test('自动斗法与首领战使用同一被动规则，确定性回放不把魂印当主动技能',()=>{
  const f:DuelFighter={kind:'puni',stage:'ascend',level:20,hp:200,max:1000,petId:'puni',name:'谱尼'},foe:Fighter={kind:'dragon',stage:'ascend',level:20,hp:100000,max:100000,boost:.1};
- const a=fight(f,foe,42,25);assert.ok(a.steps.some(s=>s.passive&&s.move==='seal_life'));assert.deepEqual(a,fight(f,foe,42,25));assert.equal(a.steps.some(s=>ids.includes(s.move as never)&&!s.passive),false);
- const boss=bossFighter({kind:'baize',name:'白泽',level:100,max:100000,hp:100000,boost:2,guard:3});const raid=raidFight([f],boss,42,25);
- assert.ok(raid.steps.some(s=>s.kind==='passive'&&s.move==='seal_life'));assert.deepEqual(raid,raidFight([f],boss,42,25));
+ const a=fight(f,foe,42,26);assert.ok(a.steps.some(s=>s.passive&&s.move==='seal_life'));assert.deepEqual(a,fight(f,foe,42,26));assert.equal(a.steps.some(s=>ids.includes(s.move as never)&&!s.passive),false);
+ const boss=bossFighter({kind:'baize',name:'白泽',level:100,max:100000,hp:100000,boost:2,guard:3});const raid=raidFight([f],boss,42,26);
+ assert.ok(raid.steps.some(s=>s.kind==='passive'&&s.move==='seal_life'));assert.deepEqual(raid,raidFight([f],boss,42,26));
 });
 test('虚无必闪下一次攻击，元素有伤害，能量护体并蓄力，生命恢复气血',()=>{
  const st=duel(['seal_void','seal_element','seal_energy']);applyDuelMove(st,0,{type:'skill',skill:'seal_void'});assert.equal(st.sides[0].pets[0].dodgeOdds,1);const hit=applyDuelMove(st,1,{type:'skill',skill:'basic'});assert.equal(hit[0].hits![0].miss,true);assert.equal(st.sides[0].pets[0].hp,1000);

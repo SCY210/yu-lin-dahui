@@ -27,15 +27,15 @@ try{
  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:fox,learning:learning(1,{f1:{skills:{sanmei:2,pojun:1},arts:['sanmei','pojun'],artOn:'sanmei',equipped:['sanmei']}}),open,busy:false})));
  await act(()=>button('换成这个').props.onClick());assert.deepEqual(opened.at(-1).mapped,{petId:'f1',art:'pojun'});assert.equal(opened.at(-1).action,'petArtEquip');
  assert.ok(button('要 3 颗（有 1）').props.disabled);
- // 携带技能: four at most, 普通攻击 always; 换技能 picks the other three from its moves and 秘术
- const choices=[{id:'spark',name:'火星'},{id:'foxfire',name:'狐火'},{id:'ember',name:'浴火'},{id:'sanmei',name:'三昧真火'},{id:'pojun',name:'破军'}];
+ // 携带技能: four at most; from v25 换技能 picks all four, 普通攻击 among them (or not)
+ const choices=[{id:'basic',name:'抓挠'},{id:'spark',name:'火星'},{id:'foxfire',name:'狐火'},{id:'ember',name:'浴火'},{id:'sanmei',name:'三昧真火'},{id:'pojun',name:'破军'}];
  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{...fox,stage:'ascend'},learning:learning(1,{f1:{skills:{},arts:['sanmei','pojun'],artOn:'sanmei',equipped:['sanmei'],carried:['basic','foxfire','ember','sanmei'],choices}}),open,busy:false})));
  assert.ok(page().includes('携带技能 4/4')&&page().includes('抓挠、狐火、浴火、三昧真火'),page());
  assert.ok(page().includes('破军')&&page().includes('没带'),'a 秘术 left out says so');
  await act(()=>button('换技能').props.onClick());
- assert.equal(opened.at(-1).action,'petLoadout');assert.deepEqual(opened.at(-1).mapped,{petId:'f1',moves:['foxfire','ember','sanmei']});
- assert.deepEqual(opened.at(-1).fields[0].options.map(o=>o[1]),['火星','狐火','浴火','三昧真火（秘术）','破军（秘术）']);
- assert.match(opened.at(-1).note,/最多带 4 个技能/);
+ assert.equal(opened.at(-1).action,'petLoadout');assert.deepEqual(opened.at(-1).mapped,{petId:'f1',moves:['basic','foxfire','ember','sanmei']});
+ assert.deepEqual(opened.at(-1).fields[0].options.map(o=>o[1]),['抓挠','火星','狐火','浴火','三昧真火（秘术）','破军（秘术）']);
+ assert.match(opened.at(-1).note,/最多带 4 个技能/);assert.match(opened.at(-1).note,/普通攻击也可以换掉/);
  // a baby: two moves, no 秘术 yet
  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'b',kind:'water',stage:'baby'},learning:learning(9,{b:{skills:{},arts:[],artOn:null,equipped:[]}}),open,busy:false})));
  assert.ok(page().includes('成年以后才能学'));assert.ok(!button('学习'));
