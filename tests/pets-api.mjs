@@ -107,7 +107,7 @@ try{
  await api.save(stored,'fictional-defense-fixture',await api.load());
  const ownerView=(await (await get('owner')).json()).treasureShop.pets.items.find(x=>x.id===own.id);
  const memberView=(await (await get('member1')).json()).treasureShop.pets.items.find(x=>x.id===regular.id);
- assert.equal(ownerView.level,60);assert.equal(ownerView.stats.def,Math.round(api.petDefense('fire','adult',60)*20));
+ assert.equal(ownerView.level,60);assert.equal(ownerView.stats.def,api.petStats('fire','adult',60).def,'the panel shows the plain defense');
  assert.equal(ownerView.stats.atk,api.petStats('fire','adult',60).atk);
  assert.equal(memberView.level,99);assert.equal(memberView.nextAffinity,api.affinityFor(100,'fire'));assert.equal(memberView.stats.def,api.petStats('fire','adult',99).def);
  const battlePayload={targetId:'p0',petId:regular.id};

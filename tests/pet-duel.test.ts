@@ -9,6 +9,7 @@ import {duelMatchBlock,duelRoster,petDuelAnswer,petDuelCancel,petDuelInvite,petD
 import {applyDuelMove,duelWaitingFor,forfeitDuel,startDuel,timeoutMove} from '../lib/domain/pet-duel-rules';
 import {duelInviteMs,duelStaleMs,inDuel} from '../lib/domain/pet-duel-store';
 import {realmLedger} from '../lib/domain/realm-rating';
+import {petDefense} from '../lib/domain/pet-battle-rules';
 
 const t0=Date.parse('2026-10-05T08:00:00Z'),day=86400000;
 function fixture(){
@@ -88,6 +89,7 @@ test('leaving the room: the one who stayed wins, with no coins when nothing fell
 test('约战匹配: who may look for a duel, the match starts accepted, and both use a sortie when it ends',()=>{
  const s=fixture();give(s,'A','fire');give(s,'A','qing');give(s,'B','water');give(s,'C','qilin');
  assert.equal(duelMatchBlock(s,player(s,'A'),2,t0),undefined);
+ for(const f of duelRoster(s,player(s,'A'),t0))assert.equal(f.defense,petDefense(f.kind,f.stage,f.level),'宗主的灵宠约战时不加防御（只有守家时翻倍）');
  assert.match(duelMatchBlock(s,player(s,'B'),2,t0)!,/不够 2 只/);
  assert.match(duelMatchBlock(s,player(s,'B'),4,t0)!,/1～3 只/);
  assert.match(duelMatchBlock(s,undefined,1,t0)!,/正式球友/);

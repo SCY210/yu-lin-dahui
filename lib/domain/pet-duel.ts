@@ -30,8 +30,8 @@ export function duelRoster(s:State,p:Player,now:number,games?:readonly RatedGame
   .map(pet=>({pet,hp:petHp(pet,h,counted,now)})).filter(({pet,hp})=>!isWounded(pet,hp)&&hp.hp>=hp.max*sortieShare)
   .sort((x,y)=>petAffinityOf(y.pet)-petAffinityOf(x.pet))
   .map(({pet,hp})=>{const stage=fightStage(pet)!,level=petLevelOf(pet);
-   // 防御和出征一样按真实身份算（lib/domain/pet-defense.ts），开打时定下
-   return {petId:pet.id,kind:pet.kind,stage,level,hp:hp.hp,max:hp.max,defense:petDefenseOf(s,p.id,pet.kind,stage,level),name:pet.name??petInfo(pet.kind)?.name??'',affinity:petAffinityOf(pet)}});
+   // 约战不是守家：防御按原值（lib/domain/pet-defense.ts），开打时定下
+   return {petId:pet.id,kind:pet.kind,stage,level,hp:hp.hp,max:hp.max,defense:petDefenseOf(s,p.id,pet.kind,stage,level,false),name:pet.name??petInfo(pet.kind)?.name??'',affinity:petAffinityOf(pet)}});
 }
 /** Why this member cannot look for a duel of this size now, if they cannot: the same as asking someone. */
 export function duelMatchBlock(s:State,p:Player|undefined,size:number,now:number):string|undefined{

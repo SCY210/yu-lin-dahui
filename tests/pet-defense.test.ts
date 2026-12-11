@@ -18,30 +18,30 @@ function fixture(){
  return s;
 }
 
-test('宗主及副宗主所有种类、阶段的防御翻倍；普通道友与长老不加成，身份取自存储',()=>{
+test('宗主及副宗主所有种类、阶段的防御只在守家时翻倍；出征和约战按原值；普通道友与长老不加成，身份取自存储',()=>{
  const s=fixture();
  for(const {id:kind} of petCatalog)for(const stage of ['baby','adult','ascend'] as const)for(const level of [1,20,100]){
   const normal=petDefense(kind,stage,level);
-  for(const id of ['owner','deputy'])assert.equal(petDefenseOf(s,id,kind,stage,level),normal*2);
-  for(const id of ['tester','member','missing'])assert.equal(petDefenseOf(s,id,kind,stage,level),normal);
+  for(const id of ['owner','deputy']){assert.equal(petDefenseOf(s,id,kind,stage,level,true),normal*2);assert.equal(petDefenseOf(s,id,kind,stage,level,false),normal)}
+  for(const id of ['tester','member','missing'])for(const home of [true,false])assert.equal(petDefenseOf(s,id,kind,stage,level,home),normal);
  }
  assert.equal(petDefenseFactor(s,'owner'),2,'宗主按已保存的宗主账号识别，不依赖昵称或角色规范化');
  s.accounts.find(a=>a.id==='deputy')!.role='member';assert.equal(petDefenseFactor(s,'deputy'),1);
  s.accounts.find(a=>a.id==='member')!.role='admin';assert.equal(petDefenseFactor(s,'member'),2);
 });
 
-test('属性面板与开战快照使用实际防御，换身份后旧战报不变，客户端不能指定防御',()=>{
+test('属性面板按原值；开战快照里只有守家的一方翻倍，换身份后旧战报不变，客户端不能指定防御',()=>{
  const s=fixture(),owner=s.accounts[0],deputy=s.accounts[1];
  const view=petView(s,owner,[],now),pet=view.items[0],normal=petStats('fire','adult',30);
- assert.equal(pet.stats!.def,Math.round(petDefense('fire','adult',30)*20));
+ assert.equal(pet.stats!.def,normal.def);
  assert.equal(pet.stats!.atk,normal.atk);assert.equal(pet.stats!.hp,normal.hp);
- assert.equal(pet.nextStats!.def,Math.round(petDefense('fire','ascend',30)*20));
+ assert.equal(pet.nextStats!.def,petStats('fire','ascend',30).def);
  assert.ok(!Object.keys(pet).some(k=>/factor|multiplier|role|bonus/i.test(k)));
  const input={targetId:deputy.playerId,petId:pet.id,requestId:crypto.randomUUID()};
  assert.equal(petBattleInput.safeParse({...input,defense:10000}).success,false);
  const log=petBattle(s,owner,input,now,()=>0.5);
  assert.equal(log.v,6);assert.equal(battleRulesVersion,6);
- for(const side of [log.attacker,log.defender])assert.equal(side.defense,petDefense('fire','adult',30)*2);
+ assert.equal(log.attacker.defense,petDefense('fire','adult',30),'宗主出征不加成');assert.equal(log.defender.defense,petDefense('fire','adult',30)*2,'副宗主守家翻倍');
  const result=fight(log.attacker,log.defender,log.seed,log.v);
  assert.equal(result.winner,log.winner);assert.equal(result.knockout,log.knockout);
  assert.deepEqual(result.hp,[s.players[0].pets!.items[0].fight!.hp,s.players[1].pets!.items[0].fight!.hp]);
