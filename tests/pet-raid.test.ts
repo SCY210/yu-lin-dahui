@@ -237,3 +237,10 @@ test('宗主实时调护法和白泽的防御倍数：只管没倒下的，已�
  assert.deepEqual(r.bosses.map(b=>b.guard),[2,4,4,5]);
  assert.equal(s.audits.filter(x=>x.action==='petRaidEdit').length,2);
 });
+
+test('副宗主可实时调整首领防御，撤权后即不能再调',()=>{
+ const s=fixture();petRaidStart(s,acct(s,0),{endAt:end},now,cast);const deputy=acct(s,1);deputy.role='admin';
+ petRaidEdit(s,deputy,{guardianGuard:2,bossGuard:4},now+1000);
+ assert.deepEqual(s.settings.petRaid!.bosses.map(b=>b.guard),[2,2,2,4]);assert.equal(s.audits.at(-1)!.actor,deputy.id);
+ deputy.role='member';const before=structuredClone(s);assert.throws(()=>petRaidEdit(s,deputy,{bossGuard:5},now+2000),/403/);assert.deepEqual(s,before);
+});
