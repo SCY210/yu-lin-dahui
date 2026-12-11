@@ -308,13 +308,13 @@
     for (const a of [0, Math.PI * 1.55]) { const cap = part(capG, spirit ? C.glow : C.spy, { part: 'tail', ow: 1.15, mat: glowMat }); cap.position.set(Math.cos(a) * curlR, Math.sin(a) * curlR, 0); curl.add(cap); }
     /* a skinny agent's tie down the white shirt-front of the chest: navy, glowing violet once ascended */
     {
-      const tie = new THREE.Group(); tie.position.set(0, cy + 0.27, 0.56); tie.rotation.x = 0.1; body.add(tie);
+      const tie = new THREE.Group(); tie.position.set(0, cy + 0.27, 0.575); tie.rotation.x = 0.06; body.add(tie);
       const tieMat = spirit ? { emissive: new THREE.Color(0x6b5cff), emissiveIntensity: 0.25 } : null, tieCol = spirit ? 0x5a4bc8 : C.spy;
       const knot = part(new THREE.CylinderGeometry(0.045, 0.03, 0.06, 4), tieCol, { part: 'belly', ow: 1.15, mat: tieMat }); knot.rotation.y = Math.PI / 4; knot.scale.z = 0.5; tie.add(knot);
       const sh = new THREE.Shape(); sh.moveTo(-0.028, 0); sh.lineTo(0.028, 0); sh.lineTo(0.055, -0.26); sh.lineTo(0, -0.32); sh.lineTo(-0.055, -0.26); sh.lineTo(-0.028, 0);
       const bladeG = new THREE.ExtrudeGeometry(sh, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 1 });
-      const blade = part(bladeG, tieCol, { part: 'belly', ow: 1.08, mat: tieMat }); blade.position.set(0, -0.03, 0.0); blade.rotation.x = -0.12; tie.add(blade);
-      const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.018), basic(spirit ? 0xffffff : C.band)); stripe.position.set(0, -0.16, 0.022); stripe.rotation.set(-0.12, 0, 0.5); tie.add(stripe);
+      const blade = part(bladeG, tieCol, { part: 'belly', ow: 1.08, mat: tieMat }); blade.position.set(0, -0.03, 0.0); blade.rotation.x = -0.2; tie.add(blade);
+      const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.018), basic(spirit ? 0xffffff : C.band)); stripe.position.set(0, -0.16, 0.04); stripe.rotation.set(-0.2, 0, 0.5); tie.add(stripe);
     }
     const top = new THREE.Object3D(); top.position.set(0, 0.88, 0); face.add(top);
     const hand = new THREE.Object3D(); hand.position.set(0.1, -0.12, 0.12); hand.rotation.set(0.2, 0, -0.55); wings[1].add(hand);
