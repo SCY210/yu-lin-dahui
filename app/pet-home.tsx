@@ -69,6 +69,9 @@ function PetStage({pet,warmedToday,wounded=false,fruits=0,queue}:{pet:Pet|null;w
  },[queue,send]);
  const key=pet?[pet.id,pet.stage,pet.hatch,pet.inNest,pet.canHatch,pet.name,warmedToday,wounded,JSON.stringify(pet.care)].join('|'):'none';
  useEffect(()=>{if(ready)send()},[ready,key,send]);
+ // 破壳 is confirmed when the stage has played it (lc:hatched); a device without 3D cannot play it, so it confirms here
+ const hatchAsked=useRef<string|null>(null);
+ useEffect(()=>{if(flat&&pet&&pet.stage==='egg'&&pet.canHatch&&hatchAsked.current!==pet.id){hatchAsked.current=pet.id;void queue('petHatch',{petId:pet.id})}},[flat,pet,queue]);
  return <div className="pet-stage">
   <iframe ref={frame} src="/lingchong/stage.html" title={pet?'和'+title(pet)+'互动':'孵化巢'} loading="lazy"/>
   {flat&&<p className="pet-flat">这台设备不支持 3D 显示，灵宠的孵化、成长和照顾都照常记录。</p>}
@@ -190,7 +193,8 @@ export function PetHome({data,open,run,busy=false}:Props){
     {pet&&pet.stage!=='egg'&&<div className="pet-level"><b>亲密 Lv.{pet.level}{pet.nextAffinity?` · ${count(pet.affinity)}/${count(pet.nextAffinity)} 点`:'（满级）'}</b><div className="pet-bar"><i style={{width:lv+'%'}}/></div>{pet.levelRestored&&pet.level===20&&<small>旧版满级已保留，新增亲密可继续升级。</small>}</div>}
    </div>
    <StageModeSwitch mode={mode} set={setMode} count={home.length}/>
-   {mode==='all'?<FamilyStage pets={home} focus={pet?.id} onPick={view} title={'全家福：'+home.length+' 只灵宠'}/>
+   {/* 全家福 cannot play 破壳 (only the single stage confirms it): an egg ready to hatch gets the single stage */}
+   {mode==='all'&&!(pet?.stage==='egg'&&pet.canHatch)?<FamilyStage pets={home} focus={pet?.id} onPick={view} title={'全家福：'+home.length+' 只灵宠'}/>
     :<PetStage pet={pet} warmedToday={pets.warmedToday} wounded={!!(pet&&battle?.pets[pet.id]?.wounded)} fruits={pets.fruit?.held??0} queue={queue}/>}
   </div>
   <div className="pet-body">

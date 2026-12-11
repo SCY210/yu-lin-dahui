@@ -42,6 +42,9 @@ try{
  assert.equal(renderer.root.findAllByType('iframe')[0].props.src,'/lingchong/stage.html','the single stage to feed and play');
  await act(()=>button('全家福').props.onClick());
  assert.equal(renderer.root.findAllByType('iframe')[0].props.src,'/lingchong/garden.html');
+ // an egg ready to hatch (2026-12-11 bug: it stayed at 100% in 全家福, which never confirms 破壳): the single stage plays it
+ await mount(data({items:[pet({hatch:6,canHatch:true}),pet({id:'b2',kind:'qing',name:'青青',stage:'baby',inNest:false})],nest:'e1'}));
+ assert.equal(renderer.root.findAllByType('iframe')[0].props.src,'/lingchong/stage.html','破壳 needs the single stage');
  await mount(data({items:[pet()],nest:'e1'}));
  assert.ok(page().includes('焰尾灵狸灵蛋'));assert.ok(page().includes('2.5/6 局 · 42%'));assert.ok(page().includes('练习活动不算'));
  // 催灵火: the egg in the nest hatches at once for coins.
