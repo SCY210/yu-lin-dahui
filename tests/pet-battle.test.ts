@@ -618,3 +618,26 @@ test('密探灵鸭: v4 ×1.14; from v5 潜伏 and 声东击西 work only sometim
  const rate=v5.filter(Boolean).length/v5.length;assert.ok(rate>0.5&&rate<0.75,`v5: about 60% plus the usual 7% miss, got ${rate}`);
  assert.deepEqual(fight(duck,tiger,42,4),fight(duck,tiger,42,4),'the same seed, the same battle');
 });
+
+test('昆仑四灵各有四招，白泽比赠予稀有度强一档并在化形时会瑞兽重生',()=>{
+ for(const kind of ['wolf','panda','leopard','baize'] as const){assert.equal(petSkills[kind].length,4);assert.ok(powerOf(kind,'ascend')>0)}
+ assert.equal(edgeOf('baize'),1.22);assert.equal(edgeOf('wolf'),edgeOf('tiger'));
+ const notes=new Set<string>();
+ for(let seed=1;seed<200&&!notes.has('瑞兽重生');seed++){const m=petMaxHp('baize','ascend',20),d=petMaxHp('dragon','ascend',20);
+  for(const st of fight({kind:'baize',stage:'ascend',level:20,hp:Math.round(m*0.2),max:m},{kind:'dragon',stage:'ascend',level:20,hp:d,max:d},seed).steps)if(st.note)notes.add(st.note)}
+ assert.ok(notes.has('瑞兽重生'),'白泽化形第一次倒下时会复活');
+});
+
+// 2026-12-11 宗主：三大护法和珍稀灵宠差不多，白泽比珍稀的强一点（第 18 版规则，Lv.5、20、30）。
+test('昆仑四灵对六只珍稀灵宠：三大护法约五成，白泽约五成七',()=>{
+ const rare=['dragon','phoenix','qilin','tiger','turtle','kun'] as const;
+ const rate=(a:'wolf'|'panda'|'leopard'|'baize',stage:'baby'|'adult'|'ascend')=>{let w=0,c=0;
+  for(const level of [5,20,30])for(const b of rare)for(let i=0;i<120;i++){const ma=petMaxHp(a,stage,level),mb=petMaxHp(b,stage,level),flip=i%2===1,seed=(i*7919+level*104729+13)>>>0;
+   const r=flip?fight({kind:b,stage,level,hp:mb,max:mb},{kind:a,stage,level,hp:ma,max:ma},seed):fight({kind:a,stage,level,hp:ma,max:ma},{kind:b,stage,level,hp:mb,max:mb},seed);
+   if((r.winner===0)!==flip)w++;c++}
+  return w/c};
+ for(const stage of ['baby','adult','ascend'] as const){
+  for(const k of ['wolf','panda','leopard'] as const){const r=rate(k,stage);assert.ok(r>0.44&&r<0.56,`${k} ${stage}: ${r}`)}
+  const r=rate('baize',stage);assert.ok(r>0.52&&r<0.63,`baize ${stage}: ${r}`);
+ }
+});

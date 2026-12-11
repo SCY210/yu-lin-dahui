@@ -7,7 +7,7 @@ import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {eventRankingEnabled} from './event-ranking';
 import {realmLedger,type RatedGame} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
-import {affinityFor,fedAffinity,petAffinityOf,petLevelOf,petMaxLevel,petPokeKinds,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,type PetEggKind,petFruitItem,petPeachItem,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetCarry,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
+import {affinityFor,fedAffinity,petAffinityOf,petLevelOf,petMaxLevel,petPokeKinds,isRaidPet,petKunlunEggOdds,petKunlunEggPrice,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,type PetEggKind,petFruitItem,petPeachItem,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetCarry,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
 export * from './pet-catalog';
 import {petBattleActionNames,petBattleAdminActions,petCaptureAdminActions,petDefense,petStats,type FightStage} from './pet-battle-rules';
 import {drawNature,natureOf,petNatureItem,petNatures} from './pet-natures';
@@ -53,11 +53,18 @@ export const fruitPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices
 export const eggPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.spiritEgg??petEggPrice;
 /** The 宝可梦灵蛋 price the owner set, or the default. */
 export const pokeEggPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.pokeEgg??petPokeEggPrice;
-/** The two 宝阁灵蛋: name, price and odds. */
-export const eggOf=(s:Pick<State,'settings'>,egg:PetEggKind)=>egg==='poke'?{name:'宝可梦灵蛋',price:pokeEggPriceOf(s),odds:petPokeEggOdds}:{name:'灵蛋',price:eggPriceOf(s),odds:petEggOdds};
+/** The 昆仑灵蛋 price the owner set, or the default. */
+export const kunlunEggPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.kunlunEgg??petKunlunEggPrice;
+/** 昆仑灵蛋在宝阁上架了没有：有过一场首领战，而且已经结束（打赢、宗主结束或时间到）。和 lib/domain/pet-raid.ts 的 raidOver 一样，
+ * 不从那里引入，因为 pet-raid.ts 引入了这个文件。 */
+export const kunlunEggOpen=(s:Pick<State,'settings'>,now:number)=>{const r=s.settings.petRaid;return !!r&&(!!r.wonAt||!!r.stoppedAt||now>=r.endAt)};
+/** The three 宝阁灵蛋: name, price and odds. */
+export const eggOf=(s:Pick<State,'settings'>,egg:PetEggKind)=>egg==='poke'?{name:'宝可梦灵蛋',price:pokeEggPriceOf(s),odds:petPokeEggOdds}:egg==='kunlun'?{name:'昆仑灵蛋',price:kunlunEggPriceOf(s),odds:petKunlunEggOdds}:{name:'灵蛋',price:eggPriceOf(s),odds:petEggOdds};
+/** Which 宝阁灵蛋 a kind comes out of, for an egg bought before its price was kept. */
+export const eggKindOf=(kind:PetKind):PetEggKind=>petPokeKinds.includes(kind)?'poke':isRaidPet(kind)?'kunlun':'spirit';
 /** 卖蛋价（2026-12-11 起按宗主要求）：买这颗蛋时付的羽币的一半，向下取整。没有买价的（免费领的，或记下买价之前买的）
- * 按现在同一种灵蛋（宝可梦就是宝可梦灵蛋）价格的一半。 */
-export const eggSellPriceOf=(s:Pick<State,'settings'>,pet:PetRecord)=>Math.floor(Math.max(0,pet.price??eggOf(s,petPokeKinds.includes(pet.kind)?'poke':'spirit').price)/2);
+ * 按现在同一种灵蛋（宝可梦就是宝可梦灵蛋，昆仑四灵就是昆仑灵蛋）价格的一半。 */
+export const eggSellPriceOf=(s:Pick<State,'settings'>,pet:PetRecord)=>Math.floor(Math.max(0,pet.price??eggOf(s,eggKindOf(pet.kind)).price)/2);
 /** The 催灵火 price the owner set, or the default. */
 export const quickenPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.quicken??petQuickenItem.price;
 export const petQuickenInput=z.object({petId:id,expectedPrice:z.number().int().min(1).max(1000000).optional(),useHeld:z.literal(true).optional(),requestId}).strict().refine(v=>(v.expectedPrice===undefined)!==(v.useHeld===undefined),'请选择用宗门赏赐的催灵火还是花羽币');
@@ -175,10 +182,10 @@ export function petClaim(s:State,a:Account,input:unknown,now:number,random:()=>n
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petClaim',reason:'领取灵蛋',changes:{playerId:p.id,kind,petId:pet.id}});
  return pet;
 }
-/** 宗主赠予灵蛋：名录里的任何灵宠都能送。赠予专属的灵宠（六角、灵鸭）每人每种一只，其他种类可以重复，储物戒满了不能送。 */
+/** 宗主赠予灵蛋：名录里除昆仑四灵（只在首领战里得到）以外的灵宠都能送。赠予专属的灵宠（六角、灵鸭）每人每种一只，其他种类可以重复，储物戒满了不能送。 */
 export function petGift(s:State,a:Account,input:unknown,now:number){
  if(!isClubOwner(s,a))fail('403: 只有宗主可以赠予灵蛋');
- const c=petGiftInput.parse(input);
+ const c=petGiftInput.parse(input);if(isRaidPet(c.kind))fail(`${petInfo(c.kind)?.label}只能在首领战里得到`);
  const p=s.players.find(x=>x.id===c.playerId);
  if(!p?.enabled||isGuest(s,p.id)||!s.accounts.some(x=>x.playerId===p.id))fail('只能赠予已启用的正式球友');
  const h=holding(p);if(petGiftKinds.includes(c.kind)&&h.items.some(x=>x.kind===c.kind))fail(`对方已经有${petInfo(c.kind)?.label}了`);roomFor(h);
@@ -233,6 +240,7 @@ export function petGiftRevoke(s:State,a:Account,input:unknown,now:number){
 /** 宝阁灵蛋：扣羽币，按 petEggOdds 随机一只（可能和已有的重复），收进储物戒；孵化巢空着就直接放进去。同一请求编号重发不重复扣费。 */
 export function petEggBuy(s:State,a:Account,input:unknown,now:number,random:()=>number=Math.random){
  const c=petEggBuyInput.parse(input),p=member(s,a,'购买灵蛋'),h=holding(p),egg=eggOf(s,c.egg??'spirit'),price=egg.price;
+ if(c.egg==='kunlun'&&!kunlunEggOpen(s,now))fail('昆仑灵蛋要等首领战结束以后才上架');
  const prior=h.items.find(x=>x.requestId===c.requestId);if(prior)return prior;
  if(s.treasureLedger.some(r=>r.actor===a.id&&r.requestId===c.requestId))fail('此请求编号已经用于其他操作');
  if(c.expectedPrice!==price)fail(`409: ${egg.name}价格已更新，请刷新后重新确认`);
@@ -503,9 +511,9 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
    // 卖蛋: what this egg sells for, half of what was paid for it
    ...(stage==='egg'&&pet.source!=='gift'&&pet.source!=='raid'?{sellPrice:eggSellPriceOf(s,pet)}:{})};
  });
- return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,breakItem:petBreakItem,breaks:h?.breaks??0,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},natureItem:{name:petNatureItem.name,price:naturePriceOf(s)},peach:{name:petPeachItem.name,price:peachPriceOf(s),held:h?.peaches??0,holdLimit:petPeachItem.holdLimit,gain:petPeachItem.gain},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,pokeEgg:{price:pokeEggPriceOf(s),odds:petPokeEggOdds},holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
+ return {items,nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,breakItem:petBreakItem,breaks:h?.breaks??0,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},natureItem:{name:petNatureItem.name,price:naturePriceOf(s)},peach:{name:petPeachItem.name,price:peachPriceOf(s),held:h?.peaches??0,holdLimit:petPeachItem.holdLimit,gain:petPeachItem.gain},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,pokeEgg:{price:pokeEggPriceOf(s),odds:petPokeEggOdds},...(kunlunEggOpen(s,now)?{kunlunEgg:{price:kunlunEggPriceOf(s),odds:petKunlunEggOdds}}:{}),holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
   warmedToday:(h?.items??[]).some(x=>x.warmDays?.includes(day)),
-  giftKinds:isClubOwner(s,a)?petKinds:[],canHide:!!p&&canHidePets(s,p.id)};
+  giftKinds:isClubOwner(s,a)?petKinds.filter(k=>!isRaidPet(k)):[],canHide:!!p&&canHidePets(s,p.id)};
 }
 /** 喂同种灵宠（2026-12-10 起按宗主要求）：把一只重复的灵宠或灵蛋喂给同一种的另一只已破壳灵宠，它加 petFeedAffinity 亲密，
  * 沿用逐级递增的升级曲线，不保底升一级，喂掉的那只没了，腾出储物戒一格。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。 */
@@ -570,6 +578,6 @@ export function carriedPetBadge(p:Pick<Player,'pets'>,now:number,hide=false):{ki
  return pet?{kind:pet.kind,stage:petStage(pet),level:petLevelOf(pet)}:undefined;
 }
 /** For the owner's gift button on a profile: every pet, except a gift-only one this member already has. */
-export const giftablePets=(p:Pick<Player,'pets'>|undefined)=>petKinds.filter(k=>!(petGiftKinds.includes(k)&&p?.pets?.items.some(x=>x.kind===k)));
+export const giftablePets=(p:Pick<Player,'pets'>|undefined)=>petKinds.filter(k=>!isRaidPet(k)&&!(petGiftKinds.includes(k)&&p?.pets?.items.some(x=>x.kind===k)));
 /** For the owner's 收回灵蛋 button: every egg this member has not hatched yet, with where it came from. */
 export const revocablePets=(p:Pick<Player,'pets'>|undefined)=>(p?.pets?.items??[]).filter(x=>!x.hatchedAt).map(x=>({id:x.id,kind:x.kind,source:x.source}));

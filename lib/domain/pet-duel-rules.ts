@@ -1,5 +1,5 @@
 import type {PetKind} from './pet-catalog';
-import {bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthShare,supportMove,artPower,battleRulesVersion,turnsClear,damaging,heals,hitsOf,isArt,movesOf,side,skillDamageFactor,skillHealFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
+import {bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,rebirthShare,supportMove,artPower,battleRulesVersion,turnsClear,damaging,heals,hitsOf,isArt,movesOf,side,skillDamageFactor,skillHealFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
  * Everything here is pure: the room (lib/pet-duel-room.ts) keeps a DuelState, applies each move with applyDuelMove and
@@ -125,7 +125,7 @@ export function forfeitDuel(st:DuelState,i:0|1,reason:'forfeit'|'left'){
 
 function fall(st:DuelState,i:0|1,step:DuelStep){
  const p=activeOf(st,i);if(p.hp>0){if(turnsClear(p,st.bv))step.clear=i;return false}
- if(p.f.stage==='ascend'&&p.f.kind==='phoenix'&&!p.reborn){p.reborn=true;p.hp=Math.round(bodyOf(p.f)*rebirthShare(st.bv));step.rise=true;step.note='涅槃重生';return false}
+ if(p.f.stage==='ascend'&&rebirthNote[p.f.kind]&&!p.reborn){p.reborn=true;p.hp=Math.round(bodyOf(p.f)*rebirthShare(st.bv));step.rise=true;step.note=rebirthNote[p.f.kind];return false}
  step.down=true;return true;
 }
 /** One hit (exported for the 首领战 group attack, lib/domain/pet-raid-rules.ts). */

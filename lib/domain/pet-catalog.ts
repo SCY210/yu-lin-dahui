@@ -17,6 +17,10 @@ export const petCatalog=[
  {id:'psyduck',label:'可达鸭',name:'可达鸭',element:'水',pool:'gift'},
  {id:'arceus',label:'阿尔宙斯',name:'阿尔宙斯',element:'土',pool:'gift'},
  {id:'pikachu',label:'皮卡丘',name:'皮卡丘',element:'雷',pool:'gift'},
+ {id:'wolf',label:'霜月白狼',name:'小霜',element:'风',pool:'gift'},
+ {id:'panda',label:'竹灵熊猫',name:'团团',element:'土',pool:'gift'},
+ {id:'leopard',label:'踏雪灵豹',name:'小雪',element:'水',pool:'gift'},
+ {id:'baize',label:'昆仑白泽',name:'白泽',element:'火',pool:'gift'},
 ] as const;
 export type PetKind=typeof petCatalog[number]['id'];
 export const petKinds=petCatalog.map(p=>p.id) as [PetKind,...PetKind[]];
@@ -32,7 +36,15 @@ export const petPokeKinds:PetKind[]=['fairy','psyduck','arceus','pikachu'];
 export const petPokeRare={kind:'arceus' as PetKind,chance:0.01};
 export const petPokeEggOdds:{kind:PetKind;chance:number}[]=petPokeKinds.map(kind=>({kind,chance:kind===petPokeRare.kind?petPokeRare.chance:(1-petPokeRare.chance)/(petPokeKinds.length-1)}));
 export const petPokeEggPrice=100;
-export const petEggKinds=['spirit','poke'] as const;
+/** 昆仑四灵（2026-12-11 起按宗主要求）：霜月白狼、竹灵熊猫、踏雪灵豹、昆仑白泽先作首领战的奖励（lib/domain/pet-raid.ts）；
+ * 首领战结束以后宝阁才卖昆仑灵蛋。不进免费领取、灵蛋和宝可梦灵蛋，宗主也不能单独赠送。 */
+export const petRaidKinds:PetKind[]=['wolf','panda','leopard','baize'];
+export const isRaidPet=(kind:string)=>(petRaidKinds as string[]).includes(kind);
+/** 昆仑灵蛋（2026-12-11 宗主定）：首领战结束以后（不论打没打赢）宝阁才上架，默认 100 羽币一颗，霜月白狼、竹灵熊猫、踏雪灵豹各 33%，昆仑白泽 1%。 */
+export const petKunlunRare={kind:'baize' as PetKind,chance:0.01};
+export const petKunlunEggOdds:{kind:PetKind;chance:number}[]=petRaidKinds.map(kind=>({kind,chance:kind===petKunlunRare.kind?petKunlunRare.chance:(1-petKunlunRare.chance)/(petRaidKinds.length-1)}));
+export const petKunlunEggPrice=100;
+export const petEggKinds=['spirit','poke','kunlun'] as const;
 export type PetEggKind=typeof petEggKinds[number];
 /** 储物戒最多放这么多只（蛋和灵宠都算）。 */
 export const petHoldLimit=20;
@@ -59,9 +71,9 @@ export const petPeachItem={name:'蟠桃',price:100,holdLimit:50,gain:60} as cons
  * 之前每级都是 50（petAffinityPerLevel）；已有灵宠的亲密由 lib/domain/pet-level-curve.ts 换算一次，等级不变。 */
 export const petLevelCurve={first:50,step:25} as const;
 export const petAffinityPerLevel=50;
-/** 稀有度越高升级越难（2026-12-10 起按宗主要求）：常见 ×0.8、珍稀和稀有 ×1.2、阿尔宙斯 ×1.5，乘在 petLevelCurve 上。 */
+/** 稀有度越高升级越难（2026-12-10 起按宗主要求）：常见 ×0.8、珍稀和稀有 ×1.2、阿尔宙斯和昆仑白泽 ×1.5，乘在 petLevelCurve 上。 */
 export const petLevelScale={draw:0.8,rare:1.2,gift:1.2} as const;
-export const petKindLevelScale:Partial<Record<string,number>>={arceus:1.5};
+export const petKindLevelScale:Partial<Record<string,number>>={arceus:1.5,baize:1.5};
 export const levelScaleOf=(kind:string)=>petKindLevelScale[kind]??petLevelScale[(petInfo(kind)?.pool??'draw') as keyof typeof petLevelScale];
 /** 不分稀有度的曲线：从 0 亲密到 `level` 一共要多少（2026-12-10 晚上那一版，换算旧亲密时用）。 */
 export const plainAffinityFor=(level:number)=>{const n=Math.max(0,level-1);return n*petLevelCurve.first+petLevelCurve.step*n*(n-1)/2};

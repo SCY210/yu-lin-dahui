@@ -122,9 +122,15 @@ export const lean:Record<PetKind,{atk:number;def:number;spd:number;hp:number}>={
  arceus:{atk:1.18,def:1.1,spd:0.92,hp:1.03},
  pikachu:{atk:0.838,def:1,spd:0.97,hp:1},
  moon:{atk:0.96,def:1.0,spd:1.05,hp:1.02},
+ /* 昆仑灵蛋 (2026-12-11): each takes the build and moves of a rare pet it resembles, so the balance found for that pet holds —
+  * 白狼 like 鲲鹏 (swift, lifesteal), 熊猫 like 玄武 (tough), 雪豹 like 白虎 (cat, crits and combos), 白泽 like 赤霞灵凰 (revives once). */
+ wolf:{atk:1,def:1,spd:1.05,hp:1},
+ panda:{atk:0.9,def:1.2,spd:0.85,hp:1.1},
+ leopard:{atk:1.08,def:0.95,spd:1.08,hp:0.97},
+ baize:{atk:1.052,def:0.97,spd:1.03,hp:0.97},
 };
 /** Each pet's attack at each stage (baby, adult, ascend), found by scripts/pet-battle-tune.ts. */
-export const power:Record<PetKind,[number,number,number]>={qing:[0.959,1.097,1.041],fire:[0.904,0.986,0.904],water:[0.993,1.029,0.891],dragon:[1.001,1.043,0.941],phoenix:[0.814,0.999,0.914],qilin:[0.94,0.95,0.933],tiger:[0.814,0.863,0.895],turtle:[0.919,0.766,0.771],kun:[0.71,0.721,0.758],axolotl:[1.011,0.94,0.85],duck:[0.97,1.015,1.005],moon:[0.847,0.822,0.81],fairy:[1,1,1],psyduck:[1,1,1],arceus:[0.94,0.95,0.933],pikachu:[1.001,1.043,0.941]};
+export const power:Record<PetKind,[number,number,number]>={qing:[0.959,1.097,1.041],fire:[0.904,0.986,0.904],water:[0.993,1.029,0.891],dragon:[1.001,1.043,0.941],phoenix:[0.814,0.999,0.914],qilin:[0.94,0.95,0.933],tiger:[0.814,0.863,0.895],turtle:[0.919,0.766,0.771],kun:[0.71,0.721,0.758],axolotl:[1.011,0.94,0.85],duck:[0.97,1.015,1.005],moon:[0.847,0.822,0.81],fairy:[1,1,1],psyduck:[1,1,1],arceus:[0.94,0.95,0.933],pikachu:[1.001,1.043,0.941],wolf:[0.71,0.721,0.758],panda:[0.919,0.766,0.771],leopard:[0.814,0.863,0.895],baize:[0.814,0.999,0.914]};
 /** 攻击系数从某一版规则起改了的种类：樱冠六角 v8 换了新技能，按新技能重调（2026-12-11 宗主）；v12 透明免伤回血以后攻击调低，
  * 让同品阶胜率约七成（宗主要求）；密探灵鸭 v13 加强到对同品阶珍稀灵宠平均约 55%（亲密 Lv.5–30，2026-12-11 宗主：比珍稀灵宠强一点）。
  * v16（2026-12-11 宗主：调平衡，不算六角）：全部重调，同品阶、同稀有度对打各约五成（樱冠六角约七成、密探灵鸭约 55%、
@@ -144,7 +150,11 @@ export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,num
  fairy:[{since:16,p:[0.659,0.493,0.545]}],
  psyduck:[{since:16,p:[0.84,0.905,0.735]}],
  arceus:[{since:16,p:[0.955,1.021,1.124]}],
- pikachu:[{since:16,p:[1.254,1.259,1.084]}]};
+ pikachu:[{since:16,p:[1.254,1.259,1.084]}],
+ wolf:[{since:16,p:[0.79,0.848,0.974]}],
+ panda:[{since:16,p:[0.985,0.848,0.956]}],
+ leopard:[{since:16,p:[0.943,1.029,1.174]}],
+ baize:[{since:16,p:[0.861,1.129,1]}]};
 /** 赢了回血 (2026-12-11, 宗主; changed to winnerHp below the same day): the side that won gets 气血 back once the fight is over. Defending (守家, side 1) and
  * winning, it is back where it was before the fight; setting out (出征, side 0) and winning, half of what it lost this
  * fight comes back. The replay still shows the fight as it was; the losing side keeps what it has left. In 约战
@@ -173,10 +183,11 @@ export const powerOf=(kind:PetKind,stage:FightStage,v:number=battleRulesVersion)
  * itself by scripts/pet-battle-tune.ts. */
 export const rarityEdge:Record<'draw'|'rare'|'gift',number>={draw:1,rare:1.18,gift:1.18};
 export const rarityOf=(kind:PetKind)=>petInfo(kind)?.pool??'draw';
-/** Single kinds stronger than their tier, from a rules version on: 阿尔宙斯 (2026-12-10, 宗主要求加强) from v3. */
+/** Single kinds stronger than their tier, from a rules version on: 阿尔宙斯 (2026-12-10, 宗主要求加强) from v3;
+ * 昆仑白泽 (2026-12-11, 宗主: a bit stronger than the rare pets) like 密探灵鸭, about 57% against them. */
 /** 密探灵鸭: v4 only ×1.14 instead of the gift ×1.18 (2026-12-11); from v5 see dodgeOdds. */
 /** Per kind, from which rules version on: the last entry whose `since` the battle's version has reached counts. */
-export const kindEdge:Partial<Record<PetKind,{edge:number;since:number}[]>>={arceus:[{edge:1.3,since:3}],duck:[{edge:1.14,since:4},{edge:1.22,since:5}]};
+export const kindEdge:Partial<Record<PetKind,{edge:number;since:number}[]>>={arceus:[{edge:1.3,since:3}],baize:[{edge:1.22,since:0}],duck:[{edge:1.14,since:4},{edge:1.22,since:5}]};
 /** 密探灵鸭 from v5 (2026-12-11, 宗主: it was the dodging, not the numbers): 潜伏 dodges the next attack
  * and 声东击西 makes the next move miss only with these odds; before v5 both always worked. Other dodges (扶摇) are as they were.
  * To make up a little, ×1.22: about 36% against rare pets of its stage (it was 45%), still well ahead of the common ones. */
@@ -230,6 +241,10 @@ export const petSkills:Record<PetKind,[Skill,Skill,Skill,Skill]>={
  pikachu:[sk('claw','撞击','普通攻击',0),sk('scale','电磁护盾','防御 +40% 三回合，回复 12% 气血'),sk('roar','十万伏特','伤害 ×1.7'),sk('thunder','打雷','伤害 ×1.7，无视防御',4)],
  duck:[sk('peck','啄啄','普通攻击',0),sk('lurk','潜伏','先出手，60% 机会躲开对方下一次攻击'),sk('ambush','偷袭','对方还没出手时伤害 ×1.8'),sk('feint','声东击西','伤害 ×0.8，75% 机会让对方下一招落空',4)],
  moon:[sk('basic','软拍','普通攻击',0),sk('lull','清辉','伤害 ×0.8，对方攻击 −20% 三回合'),sk('mend','月华','回复 20% 气血，本回合受伤减半'),sk('fullmoon','满月','先出手，伤害 ×1.5',4)],
+ wolf:[sk('flap','撕咬','普通攻击',0),sk('soar','踏雪无痕','伤害 ×0.6，躲开对方下一次攻击'),sk('swallow','饮血','伤害 ×1.3，回复造成伤害一半的气血'),sk('nine','啸月','先出手，伤害 ×1.7',4)],
+ panda:[sk('slam','熊掌','普通攻击',0),sk('shell','团团抱竹','先出手，两回合受伤减半'),sk('coil','飞竹镖','伤害 ×1.1，中毒 3 回合'),sk('mountain','泰山压顶','伤害 ×1.5，防御 +40% 三回合',4)],
+ leopard:[sk('swipe','扑击','普通攻击',0),sk('rend','冰棱爪','伤害 ×1.2，会心几率翻倍'),sk('crouch','伏雪','两回合受伤减半，下一击 ×2'),sk('storm','雪崩连爪','连击 3 次，每次 ×0.6',4)],
+ baize:[sk('basic','灵角','普通攻击',0),sk('plume','昆仑神火','伤害 ×1.4'),sk('cry','知万物','伤害 ×0.6，对方攻击 −20% 三回合'),sk('rebirth','瑞兽不灭','本场第一次倒下时以 40% 气血复活（自动）',99)],
 };
 /** 换过技能的种类以前的技能：规则版本小于 until 的战报（回放、还没打完的约战）照旧用这些。 */
 export const skillsBefore:Partial<Record<PetKind,{until:number;list:[Skill,Skill,Skill,Skill]}>>={
@@ -355,6 +370,8 @@ export const damaging:Partial<Record<SkillId,number>>={basic:1,claw:1,butt:1,pat
 export const hitsOf:Partial<Record<SkillId,number>>={spin:2,storm:3};
 /** 涅槃: the share of 气血 it rises with; more from v10, where fights with the new heal-or-guard moves last longer. */
 export const rebirthShare=(v:number=battleRulesVersion)=>v>=10?0.4:0.3;
+/** Who gets back up once, ascended, and what the replay says: 赤霞灵凰 and, from 2026-12-11, 昆仑白泽. */
+export const rebirthNote:Partial<Record<PetKind,string>>={phoenix:'涅槃重生',baize:'瑞兽重生'};
 export const heals:Partial<Record<SkillId,number>>={nourish:0.3,regen:0.25,bliss:0.15,mend:0.2,breeze:0.15,ember:0.1,scale:0.12};
 const first=new Set<SkillId>(['gust','veil','lurk','shell','nine','fullmoon','breeze']);
 
@@ -407,7 +424,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
  };
  const fall=(i:0|1,step:BattleStep)=>{
   const me=s[i];if(me.hp>0){if(turnsClear(me,v))step.clear=i;return}
-  if(me.f.stage==='ascend'&&me.f.kind==='phoenix'&&!me.reborn){me.reborn=true;me.hp=Math.round(bodyOf(me.f)*rebirthShare(v));step.rise=true;step.note='涅槃重生';return}
+  if(me.f.stage==='ascend'&&rebirthNote[me.f.kind]&&!me.reborn){me.reborn=true;me.hp=Math.round(bodyOf(me.f)*rebirthShare(v));step.rise=true;step.note=rebirthNote[me.f.kind];return}
   step.down=true;
  };
  const act=(i:0|1,move:Skill)=>{

@@ -27,10 +27,12 @@ const acct=(s:State,i:number)=>s.accounts[i];
 const hit=(s:State,i:number,at=now,petIds=[`p${i}-0`,`p${i}-1`,`p${i}-2`])=>petRaidHit(s,acct(s,i),{petIds,expectedPrice:s.settings.petRaid!.price,requestId:crypto.randomUUID()},at,()=>0.37);
 const heal=(s:State,i:number)=>s.players[i].pets!.items.forEach(p=>{delete p.fight;delete p.wounds;delete p.raidUntil});
 
-test('首领战：只有宗主能开，昆仑灵宠没上架时开不了；四位首领都是 Lv.100，白泽防御不翻倍；5 羽币一次',()=>{
+test('首领战：只有宗主能开，昆仑四灵上架了就能用真的阵容；四位首领都是 Lv.100，白泽防御不翻倍；5 羽币一次',()=>{
  const s=fixture();
  assert.throws(()=>petRaidStart(s,acct(s,1),{endAt:end},now,cast),/只有宗主/);
- assert.throws(()=>petRaidStart(s,acct(s,0),{endAt:end},now),/还没上架/,'the real cast needs the 昆仑 pets');
+ assert.throws(()=>petRaidStart(s,acct(s,0),{endAt:end},now,[...cast.slice(0,3),{kind:'nope',role:'首领'}] as never),/还没上架/,'a cast pet not in the catalog');
+ {const real=petRaidStart(structuredClone(s),acct(s,0),{endAt:end},now);
+  assert.deepEqual(real.bosses.map(b=>[b.kind,b.name,b.role,b.level,b.guard]),[['wolf','小霜','护法',100,1],['panda','团团','护法',100,1],['leopard','小雪','护法',100,1],['baize','白泽','首领',100,1]])}
  assert.throws(()=>petRaidStart(s,acct(s,0),{endAt:now+1000},now,cast),/一分钟以后/);
  const r=petRaidStart(s,acct(s,0),{endAt:end},now,cast);
  assert.deepEqual(r.bosses.map(b=>[b.role,b.level,b.max,b.guard]),[['护法',100,50000,1],['护法',100,50000,1],['护法',100,50000,1],['首领',100,100000,1]]);
@@ -160,4 +162,13 @@ test('时间到了白泽没倒：正在打的停在结束时间，不发奖，�
  const view=petRaidView(t,acct(t,2),now+40);assert.equal(view.raid!.on,false);
  // a dry run on a copy changes nothing
  const copy=structuredClone(q);advanceRaid(t,copy,now+50,'a0',Math.random,true);assert.deepEqual(copy.bosses,q.bosses);
+});
+
+// 白泽是首领时不会「瑞兽重生」：它的气血是全宗门的，倒下就是这一关打完；球友自己的白泽化形照样能重生一次。
+test('首领白泽倒下就是倒下，不会瑞兽重生',()=>{
+ const boss=bossFighter({kind:'baize',name:'白泽',level:100,max:300,hp:300,boost:0.9,guard:1});
+ const team=[0,1,2].map(i=>{const max=petMaxHp('dragon','ascend',100);return {kind:'dragon' as const,stage:'ascend' as const,level:100,hp:max,max,petId:'t'+i,name:'龙'+i}});
+ const res=raidFight(team,boss,7);
+ assert.ok(res.won,'three Lv.100 dragons finish a 300-气血 boss');assert.equal(res.boss,0);
+ assert.ok(!res.steps.some(x=>x.rise||x.note==='瑞兽重生'),'no rise for the boss');
 });
