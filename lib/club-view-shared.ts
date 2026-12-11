@@ -1,3 +1,4 @@
+import {historyKeyOf} from './history-key';
 import type {State} from './domain/types';
 import {nextAliasEnd} from './domain/alias';
 import {month} from './domain/types';
@@ -49,12 +50,14 @@ export function sharedClubValue<T>(key:string,now:number,validUntil:()=>number,c
 }
 
 /** The 修为 ledger of an unchanged stored revision (the maintenance coin reconciliation). */
-export function sharedRealmLedger(s:State,now:number){return sharedClubValue('coin-ledger|'+s.revision,now,()=>sharedViewValidUntil(s,now),()=>realmLedger(s,now))}
+/** Keyed by the history version when the state has one (lib/history-key.ts): a 首领战 save leaves it alone. */
+const historyOrRevision=(s:State)=>historyKeyOf(s)??String(s.revision);
+export function sharedRealmLedger(s:State,now:number){return sharedClubValue('coin-ledger|'+historyOrRevision(s),now,()=>sharedViewValidUntil(s,now),()=>realmLedger(s,now))}
 
 /** Same effect as mergeStrengthRating once the migration marker is set (it returns null): the clock-driven 修为
  * refresh of every player and the rating change list, computed once per revision and validity window. */
 function strengthResult(state:State,now:number){
- return sharedClubValue('strength|'+state.revision,now,()=>sharedViewValidUntil(state,now),()=>{
+ return sharedClubValue('strength|'+historyOrRevision(state),now,()=>sharedViewValidUntil(state,now),()=>{
   // replayRating only mutates players and replaces ratingChanges. Do not clone/parse the entire
   // club (especially audits and old derived history) to get an independent replay.
   const work={players:state.players.map(p=>({...p})),matches:state.matches,events:state.events,accounts:state.accounts,audits:state.audits,ratingChanges:[] as State['ratingChanges']};

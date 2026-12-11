@@ -25,7 +25,7 @@ if (!unitOnly) {
   // requiring a running Worker are separate and must never target production.
   const suites = [
     'image-loading-ui', 'photo-read-api', 'photo-auth-api', 'photo-variants-runtime', 'app-select-ui', 'booking-claims-api', 'booking-claims-ui', 'audit-log-api', 'audit-log-ui',
-    'incremental-club-read', 'club-activity-api', 'club-entry-ui', 'deferred-render-ui',
+    'incremental-club-read', 'history-key-read', 'club-activity-api', 'club-entry-ui', 'deferred-render-ui',
     'winning-streak-api-ui', 'ranking-breakdown-ui', 'avatar-fire-ui',
     'score-conflict-api', 'score-conflict-ui',
     'compact-match-ui', 'points-participation-api', 'points-participation-ui', 'points-auto-start-api',
