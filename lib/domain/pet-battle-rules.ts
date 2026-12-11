@@ -48,12 +48,12 @@ export const woundHealMs=Math.ceil(woundShare/battleRecovery.hour*3600000);
 /** The defaults; the owner may change all but `rounds` within battleLimitRange (lib/domain/pet-battle.ts limitsOf). 2026-12-11 起
  * （宗主要求）出征次数像体力一样攒着：最多 sortieCap 次，用掉的每 sortieEvery 分钟回来 1 次（之前每天 1 次、每周 3 次）；
  * 气血只靠时间从空到满要 fullMinutes 分钟（之前每小时 4%，约 25 小时）。 */
-export const battleLimits={sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2,rounds:12} as const;
-export const battleLimitRange={sortieCap:[1,20],sortieEvery:[1,720],fullMinutes:[10,4320],challengedPerDay:[1,20]} as const;
+export const battleLimits={sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2,restMinutes:1,rounds:12} as const;
+export const battleLimitRange={sortieCap:[1,20],sortieEvery:[1,720],fullMinutes:[10,4320],challengedPerDay:[1,20],restMinutes:[0,120]} as const;
 /** 回合上限：v15 起 50 回合（2026-12-11 宗主），之前 12 回合（battleLimits.rounds）。 */
 export const roundsSince={v:15,rounds:50};
 export const roundsAt=(v:number)=>v>=roundsSince.v?roundsSince.rounds:battleLimits.rounds;
-export type BattleLimits={sortieCap:number;sortieEvery:number;fullMinutes:number;challengedPerDay:number;rounds:number};
+export type BattleLimits={sortieCap:number;sortieEvery:number;fullMinutes:number;challengedPerDay:number;/** 喘口气（冷却）几分钟 */restMinutes:number;rounds:number};
 /** 气血每小时回上限的几成（只靠时间）。 */
 export const hourShare=(L:Pick<BattleLimits,'fullMinutes'>)=>60/L.fullMinutes;
 /** Default prices; the owner may change them. 还魂丹 has no weekly limit. */
@@ -68,10 +68,11 @@ export const winShare=(winner:FightStage,loser:FightStage)=>bullyShare[Math.max(
 /** 战意: what winning brings to the next activity. Coins and season points are worked out from the records. */
 export const battleSpirit={companion:2,talent:1.5,seasonPoints:1,affinity:5,knockout:10} as const;
 export const battleLogLimit=10;
-/** 喘口气 (2026-12-11, 宗主): a pet that just fought, either side, can neither set out nor be challenged for this long, so
- * one pet is never in two fights at once as the members see it (a replay plays for about this long). */
-export const battleRestMs=3*60000;
-export const restingUntil=(pet:{fought?:number})=>(pet.fought??0)+battleRestMs;
+/** 喘口气 (2026-12-11, 宗主): a pet that just fought, either side, can neither set out nor be challenged for a while, so
+ * one pet is never in two fights at once as the members see it. 3 minutes at first; the same day 1 minute, and the owner
+ * may change it (restMinutes in the 斗法 limits, lib/domain/pet-battle.ts limitsOf). */
+export const battleRestMs=battleLimits.restMinutes*60000;
+export const restingUntil=(pet:{fought?:number},L:Pick<BattleLimits,'restMinutes'>=battleLimits)=>(pet.fought??0)+L.restMinutes*60000;
 
 export type Element='风'|'火'|'水'|'雷'|'土';
 /** 水克火、火克风、风克土、土克雷、雷克水. */

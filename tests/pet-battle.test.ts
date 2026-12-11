@@ -406,16 +406,16 @@ test('the owner sets the sortie count, how soon one comes back, the time to full
  const s=fixture(),owner=acct(s,'A'),b=acct(s,'B'),mine=give(s,'B','fire'),pc=give(s,'C','qing'),pd=give(s,'D','water');
  // after each fight every pet is back on its feet, so only the limits stop the next one
  const rest=()=>{for(const x of [mine,pc,pd]){x.fight=undefined;x.fought=undefined;x.wounds=[]}};
- assert.deepEqual(limitsOf(s),{sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2,rounds:12},'the defaults');
+ assert.deepEqual(limitsOf(s),{sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2,restMinutes:1,rounds:12},'the defaults');
  s.settings.petBattleLimits={perDay:1,perWeek:3,challengedPerDay:2};
- assert.deepEqual(limitsOf(s),{sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2,rounds:12},'the old day and week limits are no longer read');
+ assert.deepEqual(limitsOf(s),{sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2,restMinutes:1,rounds:12},'the old day and week limits are no longer read');
  const set={sortieCap:2,sortieEvery:30,fullMinutes:120,challengedPerDay:1};
  assert.throws(()=>petBattleLimits(s,b,set,t0),/只有宗主/);
  assert.throws(()=>petBattleLimits(s,owner,{...set,sortieCap:0},t0));
  assert.throws(()=>petBattleLimits(s,owner,{...set,fullMinutes:5},t0));
  assert.throws(()=>petBattleLimits(s,owner,{perDay:2,perWeek:10,challengedPerDay:1},t0),'an older page with the old fields is refused');
  await apply(s,owner,'petBattleLimits',set,t0);
- assert.deepEqual(petBattleView(s,b,realmLedger(s,t0),t0).limits,{...set,rounds:12});
+ assert.deepEqual(petBattleView(s,b,realmLedger(s,t0),t0).limits,{...set,restMinutes:1,rounds:12},'an older page leaves 喘口气 as it was');
  assert.equal(hpRate(s),0.5,'full in two hours now');
  assert.ok(s.audits.some(x=>x.action==='petBattleLimits'&&x.reason.includes('最多攒 2 次出征')));
  petBattle(s,b,{targetId:'C',petId:mine.id,requestId:uuid()},t0,()=>0.5);rest();
@@ -556,16 +556,27 @@ test('以大欺小: beating a lower stage brings half the coins and 亲密, two 
  assert.equal(checked,1,'a knockout win was found');
 });
 
-test('喘口气: a pet that just fought, either side, can neither set out nor be challenged for three minutes',()=>{
+test('喘口气: a pet that just fought, either side, can neither set out nor be challenged for a minute; the owner can change it',async()=>{
  const s=fixture(),a=give(s,'A','fire'),b=give(s,'B','water');give(s,'C','qing');
  petBattle(s,acct(s,'A'),{targetId:'B',petId:a.id,requestId:uuid()},t0,()=>0.5);
  for(const x of [a,b]){x.fight=undefined;x.wounds=[]}
- assert.throws(()=>petBattle(s,acct(s,'C'),{targetId:'B',petId:'C-qing',requestId:uuid()},t0+60000),/对方的灵宠正在斗法，过 2 分钟再来/,'B\'s pet was just in a fight');
- assert.throws(()=>petBattle(s,acct(s,'C'),{targetId:'A',petId:'C-qing',requestId:uuid()},t0+60000),/正在斗法/,'so was the one A sent');
- assert.equal(petBattleView(s,acct(s,'C'),realmLedger(s,t0+60000),t0+60000).opponents.find(o=>o.playerId==='B')?.fighting,true);
- assert.equal(petBattleView(s,acct(s,'B'),realmLedger(s,t0+60000),t0+60000).pets[b.id].resting,t0+battleRestMs);
- assert.throws(()=>petBattle(s,acct(s,'B'),{targetId:'C',petId:b.id,requestId:uuid()},t0+60000),/它刚打完一场，喘口气再出征/);
+ assert.throws(()=>petBattle(s,acct(s,'C'),{targetId:'B',petId:'C-qing',requestId:uuid()},t0+30000),/对方的灵宠正在斗法，过 1 分钟再来/,'B\'s pet was just in a fight');
+ assert.throws(()=>petBattle(s,acct(s,'C'),{targetId:'A',petId:'C-qing',requestId:uuid()},t0+30000),/正在斗法/,'so was the one A sent');
+ assert.equal(petBattleView(s,acct(s,'C'),realmLedger(s,t0+30000),t0+30000).opponents.find(o=>o.playerId==='B')?.fighting,true);
+ assert.equal(petBattleView(s,acct(s,'B'),realmLedger(s,t0+30000),t0+30000).pets[b.id].resting,t0+battleRestMs);
+ assert.throws(()=>petBattle(s,acct(s,'B'),{targetId:'C',petId:b.id,requestId:uuid()},t0+30000),/它刚打完一场，喘口气再出征/);
+ assert.equal(battleRestMs,60000,'a minute by default');
  petBattle(s,acct(s,'C'),{targetId:'B',petId:'C-qing',requestId:uuid()},t0+battleRestMs,()=>0.5);
+ // the owner sets 5 minutes: from now on, for every pet
+ await apply(s,acct(s,'A'),'petBattleLimits',{sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:5,restMinutes:5},t0+battleRestMs);
+ const later=t0+battleRestMs+3*60000;for(const x of [a,b])x.fight=undefined;
+ assert.throws(()=>petBattle(s,acct(s,'A'),{targetId:'C',petId:a.id,requestId:uuid()},t0+battleRestMs+60000),/喘口气/,'A fought at t0: rests until t0+5 minutes now');
+ assert.ok(s.audits.some(x=>x.action==='petBattleLimits'&&x.reason.includes('喘口气 5 分钟')));
+ // 0: no wait at all
+ await apply(s,acct(s,'A'),'petBattleLimits',{sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:5,restMinutes:0},later);
+ for(const x of [a,b])x.fight=undefined;
+ assert.ok(petBattle(s,acct(s,'A'),{targetId:'B',petId:a.id,requestId:uuid()},later,()=>0.5).id,'right after a fight');
+ assert.throws(()=>petBattleLimits(s,acct(s,'A'),{sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:5,restMinutes:121},later));
 });
 
 test('密探灵鸭: v4 ×1.14; from v5 潜伏 and 声东击西 work only sometimes, ×1.22 to make up; older battles replay as they were',()=>{

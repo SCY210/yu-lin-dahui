@@ -27,7 +27,7 @@ export const petDuelActions=Object.keys(schemas);
  * with a quarter of their 气血 and not resting from a fight just now. */
 export function duelRoster(s:State,p:Player,now:number,games?:readonly RatedGame[]):DuelFighter[]{
  const h=p.pets,counted=games??gamesOf(s,p.id,now),rate=hpRate(s);
- return (h?.items??[]).filter(pet=>fightStage(pet)&&!activeCapture(pet,now)&&!isHiddenPet(s,p.id,pet)&&restingUntil(pet)<=now)
+ return (h?.items??[]).filter(pet=>fightStage(pet)&&!activeCapture(pet,now)&&!isHiddenPet(s,p.id,pet)&&restingUntil(pet,limitsOf(s))<=now)
   .map(pet=>({pet,hp:petHp(pet,h,counted,now,rate)})).filter(({pet,hp})=>!isWounded(pet,hp)&&hp.hp>=hp.max*sortieShare)
   .sort((x,y)=>petAffinityOf(y.pet)-petAffinityOf(x.pet))
   .map(({pet,hp})=>{const stage=fightStage(pet)!,level=petLevelOf(pet);

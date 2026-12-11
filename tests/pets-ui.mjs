@@ -210,7 +210,7 @@ try{
  await mount(data({items:[fighter],battle:battle({owner:true})}));
  assert.ok(button('宗主工具')&&!button('宗主：赏赐全员回满'),'folded at first');
  await showTab('商店');await act(()=>button('宗主工具').props.onClick());
- assert.ok(button('宗主：赏赐全员回满')&&button('宗主：灵宠道具价格')&&button('宗主：出征次数和回血'));
+ assert.ok(button('宗主：赏赐全员回满')&&button('宗主：灵宠道具价格')&&button('宗主：出征次数、冷却和回血'));
  await mount(data({items:[fighter],battle:battle()}));
  assert.ok(!button('宗主工具'),'members do not see them');
  // 高等级不能保证一次升级，确认前明确显示剩余亲密。

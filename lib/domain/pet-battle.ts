@@ -31,12 +31,12 @@ const ownerPrice=z.number().int().min(1).max(100000);
 /** 灵果 is optional so an older page that only sends the two potions still works. */
 export const petPotionPriceInput=z.object({heal:ownerPrice,revive:ownerPrice,fruit:ownerPrice.optional(),egg:ownerPrice.optional(),pokeEgg:ownerPrice.optional(),quicken:ownerPrice.optional(),wisdom:ownerPrice.optional(),peach:ownerPrice.optional()}).strict();
 const ranged=([least,most]:readonly [number,number])=>z.number().int().min(least).max(most);
-export const petBattleLimitsInput=z.object({sortieCap:ranged(battleLimitRange.sortieCap),sortieEvery:ranged(battleLimitRange.sortieEvery),fullMinutes:ranged(battleLimitRange.fullMinutes),challengedPerDay:ranged(battleLimitRange.challengedPerDay)}).strict();
+export const petBattleLimitsInput=z.object({sortieCap:ranged(battleLimitRange.sortieCap),sortieEvery:ranged(battleLimitRange.sortieEvery),fullMinutes:ranged(battleLimitRange.fullMinutes),challengedPerDay:ranged(battleLimitRange.challengedPerDay),/** 旧页面不发，沿用原值 */restMinutes:ranged(battleLimitRange.restMinutes).optional()}).strict();
 /** The 斗法 limits the owner set, or the defaults. */
 /** 2026-12-11 以前存下的每天、每周出征次数不再读取。 */
 export function limitsOf(s:Pick<State,'settings'>):BattleLimits{
  const set=s.settings.petBattleLimits,L:BattleLimits={...battleLimits};
- for(const k of ['sortieCap','sortieEvery','fullMinutes','challengedPerDay'] as const){const v=set?.[k];if(typeof v==='number')L[k]=v}
+ for(const k of ['sortieCap','sortieEvery','fullMinutes','challengedPerDay','restMinutes'] as const){const v=set?.[k];if(typeof v==='number')L[k]=v}
  return L;
 }
 /** 气血每小时回上限的几成（宗主设的回满时间）。 */
@@ -154,9 +154,9 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
  const {q,pet:theirs}=rescue?{q:rival(s,c.targetId),pet:rescue.guard!}:opponent(s,c.targetId,now);
  if(inDuel(s,p.id,now))fail('你正在约战，打完再出征');
  if(inDuel(s,q.id,now))fail('对方正在约战，稍后再来');
- if(restingUntil(mine)>now)fail(`它刚打完一场，喘口气再出征（约 ${Math.ceil((restingUntil(mine)-now)/60000)} 分钟）`);
- if(restingUntil(theirs)>now)fail(`对方的灵宠正在斗法，过 ${Math.ceil((restingUntil(theirs)-now)/60000)} 分钟再来`);
  const L=limitsOf(s);
+ if(restingUntil(mine,L)>now)fail(`它刚打完一场，喘口气再出征（约 ${Math.ceil((restingUntil(mine,L)-now)/60000)} 分钟）`);
+ if(restingUntil(theirs,L)>now)fail(`对方的灵宠正在斗法，过 ${Math.ceil((restingUntil(theirs,L)-now)/60000)} 分钟再来`);
  if(!rescue){const block=sortieBlock(L,h,now);if(block)fail(block)}
  if(!rescue&&sameDay(theirs.challenged,now)>=L.challengedPerDay)fail('对方的灵宠今天已经被挑战够多了，明天再来');
  const rate=hourShare(L),myHp=petHp(mine,h,gamesOf(s,p.id,now),now,rate),theirHp=petHp(theirs,q.pets,gamesOf(s,q.id,now),now,rate);
@@ -244,10 +244,11 @@ export function petPotionPrice(s:State,a:Account,input:unknown,now:number){
 /** 宗主改出征次数和回血: how many sorties a member can hold and how often one comes back, how long 气血 takes to come back
  * in full by time alone, and how often one pet may be challenged a day. From now on. */
 export function petBattleLimits(s:State,a:Account,input:unknown,now:number){
- if(!isClubOwner(s,a))fail('403: 只有宗主可以改出征次数和回血');
+ if(!isClubOwner(s,a))fail('403: 只有宗主可以改出征次数、冷却和回血');
  const c=petBattleLimitsInput.parse(input),before=limitsOf(s);
- s.settings.petBattleLimits={sortieCap:c.sortieCap,sortieEvery:c.sortieEvery,fullMinutes:c.fullMinutes,challengedPerDay:c.challengedPerDay};
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBattleLimits',reason:`出征次数和回血：最多攒 ${c.sortieCap} 次出征，每 ${c.sortieEvery} 分钟回来 1 次；气血只靠时间 ${c.fullMinutes} 分钟回满；每只灵宠每天最多被挑战 ${c.challengedPerDay} 次`,changes:{sortieCap:[before.sortieCap,c.sortieCap],sortieEvery:[before.sortieEvery,c.sortieEvery],fullMinutes:[before.fullMinutes,c.fullMinutes],challengedPerDay:[before.challengedPerDay,c.challengedPerDay]}});
+ const rest=c.restMinutes??before.restMinutes;
+ s.settings.petBattleLimits={sortieCap:c.sortieCap,sortieEvery:c.sortieEvery,fullMinutes:c.fullMinutes,challengedPerDay:c.challengedPerDay,restMinutes:rest};
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBattleLimits',reason:`出征次数和回血：最多攒 ${c.sortieCap} 次出征，每 ${c.sortieEvery} 分钟回来 1 次；气血只靠时间 ${c.fullMinutes} 分钟回满；每只灵宠每天最多被挑战 ${c.challengedPerDay} 次；打完喘口气 ${rest} 分钟`,changes:{sortieCap:[before.sortieCap,c.sortieCap],sortieEvery:[before.sortieEvery,c.sortieEvery],fullMinutes:[before.fullMinutes,c.fullMinutes],challengedPerDay:[before.challengedPerDay,c.challengedPerDay],restMinutes:[before.restMinutes,rest]}});
 }
 /** 宗主赏赐全员回满: every member's hatched pet, wherever it is, gets its full 气血 back and leaves 重伤, at once. It is
  * no 还魂丹: nobody's weekly 还魂丹 is used up, and no coins move. */
@@ -372,12 +373,12 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
  const L=limitsOf(s),p=s.players.find(x=>x.id===a.playerId),h=p?.pets,mine=p?countedGames(s,ledger.byPlayer.get(p.id)):[];
  const names=new Map(s.players.map(x=>[x.id,x.name]));
  const pets=Object.fromEntries((h?.items??[]).filter(x=>fightStage(x)).map(pet=>{const hp=petHp(pet,h,mine,now,hourShare(L));
-  return [pet.id,{...hp,...(restingUntil(pet)>now?{resting:restingUntil(pet)}:{}),full:msToFull(hp.hp,hp.max,hourShare(L)),wounded:isWounded(pet,hp),spirit:!!p&&hasSpirit(s,p.id,pet),wins:pet.wins??0,losses:pet.losses??0}]}));
+  return [pet.id,{...hp,...(restingUntil(pet,L)>now?{resting:restingUntil(pet,L)}:{}),full:msToFull(hp.hp,hp.max,hourShare(L)),wounded:isWounded(pet,hp),spirit:!!p&&hasSpirit(s,p.id,pet),wins:pet.wins??0,losses:pet.losses??0}]}));
  const opponents=!p?[]:s.players.filter(q=>q.id!==p.id&&q.enabled&&!isGuest(s,q.id)&&s.accounts.some(x=>x.playerId===q.id)).flatMap(q=>{
   const games=countedGames(s,ledger.byPlayer.get(q.id)),guard=guardOf(s,q,games,now),pet=guard?.pet,stage=pet&&fightStage(pet);if(!guard||!pet||!stage)return [];
   const hp=petHp(pet,q.pets,games,now,hourShare(L));
   return [{playerId:q.id,name:q.name,kind:pet.kind,stage,level:petLevelOf(pet),hp:hp.hp,max:hp.max,wounded:isWounded(pet,hp),...(guard.standIn?{standIn:true}:{}),
-   tired:sameDay(pet.challenged,now)>=L.challengedPerDay,busy:false,...(restingUntil(pet)>now?{fighting:true}:{})}];
+   tired:sameDay(pet.challenged,now)>=L.challengedPerDay,busy:false,...(restingUntil(pet,L)>now?{fighting:true}:{})}];
  }).sort((x,y)=>stageRank[y.stage]-stageRank[x.stage]||y.level-x.level||x.name.localeCompare(y.name,'zh-CN'));
  // a pet's name is seen only by its owner, so the other side's is left out
  const battles=(h?.battles??[]).map(b=>{const side=(b.attacker.playerId===p?.id?0:1) as 0|1;

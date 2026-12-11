@@ -137,7 +137,7 @@ try{
  await tools(data(battle({owner:true})),false);
  assert.ok(button('宗主工具')&&!button('宗主：赏赐全员回满'),'folded at first');
  await act(()=>button('宗主工具').props.onClick());
- assert.ok(button('宗主：赏赐全员回满')&&button('宗主：灵宠道具价格')&&button('宗主：出征次数和回血'));
+ assert.ok(button('宗主：赏赐全员回满')&&button('宗主：灵宠道具价格')&&button('宗主：出征次数、冷却和回血'));
  await act(()=>button('宗主：赏赐全员回满').props.onClick());
  assert.equal(forms.at(-1).action,'petReviveAll');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{});
  assert.ok(!button('宗主：恢复球友灵宠'),'no member to restore: no button');
@@ -163,9 +163,9 @@ try{
  await act(()=>button('宗主：灵宠道具价格').props.onClick());
  assert.equal(forms.at(-1).action,'petPotionPrice');assert.deepEqual(forms.at(-1).convert({heal:'60',revive:'250'}),{heal:60,revive:250});
  assert.deepEqual(forms.at(-1).values,{heal:80,revive:300},'opens at the current prices');
- await act(()=>button('宗主：出征次数和回血').props.onClick());
- assert.equal(forms.at(-1).action,'petBattleLimits');assert.deepEqual(forms.at(-1).values,{sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2});
- assert.deepEqual(forms.at(-1).convert({sortieCap:'8',sortieEvery:'5',fullMinutes:'90',challengedPerDay:'4'}),{sortieCap:8,sortieEvery:5,fullMinutes:90,challengedPerDay:4});
+ await act(()=>button('宗主：出征次数、冷却和回血').props.onClick());
+ assert.equal(forms.at(-1).action,'petBattleLimits');assert.deepEqual(forms.at(-1).values,{sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2,restMinutes:1});
+ assert.deepEqual(forms.at(-1).convert({sortieCap:'8',sortieEvery:'5',fullMinutes:'90',challengedPerDay:'4',restMinutes:'0'}),{sortieCap:8,sortieEvery:5,fullMinutes:90,challengedPerDay:4,restMinutes:0});
  // with 灵果, 灵蛋 and 催灵火 on sale, their prices are in the same form
  await tools({treasureShop:{balance:500,pets:{items:[pet()],battle:battle({owner:true}),eggPrice:300,pokeEgg:{price:100,odds:[]},quicken:{name:'催灵火',price:200,held:0},fruit:{name:'灵果',price:10,held:0,holdLimit:50,free:3}}}});
  await act(()=>button('宗主：灵宠道具价格').props.onClick());
