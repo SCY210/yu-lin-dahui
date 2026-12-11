@@ -7,7 +7,7 @@ import {activeCapture,captureRules} from './pet-capture-rules';
 import {captureView,petCaptureFree,petCaptureSchemas,petCaptureSwitch,petRansom,petRelease,petRope,petWard,rescueOf,revengeOn,ropeOffer} from './pet-capture';
 import {madridWeek} from './pet-buffs';
 import {petInfo,petAffinityOf,petLevelOf,type PetBattleLog,type PetBattleSide,type PetHolding,type PetRecord} from './pet-catalog';
-import {winnerHp,battleLimitRange,battleLimits,battleLogLimit,battlePotions,restingUntil,battleRecovery,potionHoldLimit,battleRulesVersion,battleSpirit,winShare,fight,hpNow,hourShare,msToFull,petMaxHp,recoverLine,recoverShare,sortieShare,stageRank,woundHealAt,woundLine,woundShare,type BattleLimits,type FightStage} from './pet-battle-rules';
+import {winnerHp,battleLimitRange,battleLimits,battleLogLimit,battlePotions,restingUntil,battleRecovery,potionHoldLimit,battleRulesVersion,battleSpirit,fineOf,rewardShare,fight,hpNow,hourShare,msToFull,petMaxHp,recoverLine,recoverShare,sortieShare,stageRank,woundHealAt,woundLine,woundShare,type BattleLimits,type FightStage} from './pet-battle-rules';
 import type {RatedGame,RealmLedger} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
 import {isClubOwner} from './ownership';
@@ -184,15 +184,16 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
  const r=fight(attacker,defender,seed);
  if(revenge)revenge.avenged=true;
  const sides=[{p,h,pet:mine},{p:q,h:holding(q),pet:theirs}] as const;
- // 以大欺小: a higher stage beating a lower one gets half the rewards, two stages higher a third
- const share=winShare(r.winner===0?attacker.stage:defender.stage,r.winner===0?defender.stage:attacker.stage);
+ // 以大欺小: a higher stage beating a lower one gets half the rewards, two stages higher a third; from v19 each level
+ // above the loser takes a tenth more off (rewardShare), 赢了回血 included, and with nothing left there is no 战意 either
+ const [won,lost]=r.winner===0?[attacker,defender]:[defender,attacker],share=rewardShare(won,lost,battleRulesVersion);
  sides.forEach((x,i)=>{
   // a guard beaten in a rescue is left 重伤 too: its 气血 goes below the line
   const before=i===0?myHp:theirHp,beaten=rescue&&i===1&&r.winner===0,fought=beaten?Math.min(r.hp[i],woundLine(before.max)-1):r.hp[i];
-  const hp=i===r.winner?winnerHp(i,before.hp,fought,before.max):fought;
+  const hp=i===r.winner?winnerHp(i,before.hp,fought,before.max,share):fought;
   setFight(x.pet,before,hp,now,rate);x.pet.fought=now;
   if(r.hp[i]<=0||beaten)x.pet.wounds=[...(x.pet.wounds??[]).slice(-4),{at:now,heals:woundHealAt(Math.max(0,hp),before.max,now,rate)}];
-  if(i===r.winner){x.pet.spirits=[...(x.pet.spirits??[]).slice(-4),now];x.pet.affinity+=Math.round(battleSpirit.affinity*share);x.pet.wins=(x.pet.wins??0)+1}
+  if(i===r.winner){if(share>0)x.pet.spirits=[...(x.pet.spirits??[]).slice(-4),now];x.pet.affinity+=Math.round(battleSpirit.affinity*share);x.pet.wins=(x.pet.wins??0)+1}
   else x.pet.losses=(x.pet.losses??0)+1;
  });
  addTally(h,now,{sorties:rescue?0:1});addTally(holding(q),now,{challenged:1,beaten:r.winner===0?1:0});
@@ -203,8 +204,11 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
   theirs.challenged=[...recent(theirs.challenged,now,8*day),now];
   h.sorties=[...keepSorties(L,h.sorties,now),now];
  }
- const coins=r.knockout?Math.round(battleSpirit.knockout*share):0,log:PetBattleLog={id:c.requestId,at:now,v:battleRulesVersion,seed,attacker,defender,winner:r.winner,knockout:r.knockout,coins,...(rescue?{rescue:rescue.pet.id}:{})};
+ // 斗法输了扣羽币 (v19): not in a rescue; only what the loser has
+ const loser=sides[1-r.winner as 0|1].p,fine=rescue?0:Math.min(treasureBalance(s,loser.id),fineOf(won,lost,battleRulesVersion));
+ const coins=r.knockout?Math.round(battleSpirit.knockout*share):0,log:PetBattleLog={id:c.requestId,at:now,v:battleRulesVersion,seed,attacker,defender,winner:r.winner,knockout:r.knockout,coins,...(fine?{fine}:{}),...(rescue?{rescue:rescue.pet.id}:{})};
  if(coins)appendTreasureLedger(s,{playerId:sides[r.winner].p.id,delta:coins,kind:'prize',reason:'斗法击倒对方',actor:a.id,at:now,requestId:`pet-battle:${c.requestId}`});
+ if(fine)appendTreasureLedger(s,{playerId:loser.id,delta:-fine,kind:'redeem',reason:'斗法输了',actor:a.id,at:now,requestId:`pet-battle-fine:${c.requestId}`});
  for(const x of sides)x.h.battles=[log,...(x.h.battles??[])].slice(0,battleLogLimit);
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBattle',reason:'灵宠斗法',changes:{attacker:p.id,defender:q.id,winner:sides[r.winner].p.id,knockout:r.knockout,battleId:log.id,...(rescue?{rescue:rescue.pet.id,rescued:r.winner===0}:{}),...(revenge?{revenge:true}:{})}});
  return log;

@@ -5,12 +5,12 @@ import {isNature,petNatures,type NatureId} from './pet-natures';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=18;
+export const battleRulesVersion=20;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
- * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）。 */
+ * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）。 */
 export const replayableFrom=2;
-export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip','petRaidHit'] as const;
+export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip','petLoadout','petRaidHit'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
 export const petCaptureAdminActions=['petCaptureSwitch','petCaptureFree'] as const;
 /** The owner's 斗法 tools: heal every member's pets at once, the potion prices, and the sortie limits. */
@@ -27,6 +27,10 @@ export const stageHp:Record<FightStage,number>={baby:60,adult:100,ascend:140};
  * 灵宠占便宜越多（Lv.20 调平的，Lv.60 时皮皮对同级胜率从 50% 涨到 80%）。换算后同等级对打的胜率不随等级变；
  * 等级高的一方仍然攻击和气血都更高。 */
 export const defenseAtSince=16,defenseAtLevel=20;
+/** 等级压制（v19 起，2026-12-11 宗主：拉大等级差距）：每高对方 1 级，打出的伤害 ×perLevel，低 1 级就 ÷perLevel，最多按 cap 级算。
+ * 和亲密等级本身的攻击、气血加成叠加；低两三级还有机会越级，差十几级基本打不过。 */
+export const levelGapRule={since:19,perLevel:1.015,cap:20};
+export const levelGap=(mine:number,theirs:number,v:number)=>v<levelGapRule.since?1:levelGapRule.perLevel**Math.max(-levelGapRule.cap,Math.min(levelGapRule.cap,Math.max(1,mine)-Math.max(1,theirs)));
 export const defenseScale=(level:number,v:number)=>v>=defenseAtSince?levelFactor(defenseAtLevel,v)/levelFactor(level,v):1;
 export const maxHp=(stage:FightStage,level:number)=>Math.round(stageHp[stage]*levelFactor(level));
 /** Recovery, as a share of the most it can have: each game it is carried for, a 灵果, a 回春丹. `hour` is the old rate by time
@@ -70,6 +74,16 @@ export type BattlePotion=keyof typeof battlePotions;
 export const bullyShare=[1,1/2,1/3] as const;
 /** The share of the rewards for a winner of `winner` stage over a loser of `loser` stage. */
 export const winShare=(winner:FightStage,loser:FightStage)=>bullyShare[Math.max(0,Math.min(2,stageRank[winner]-stageRank[loser]))];
+/** 打等级比自己低的（v19 起，2026-12-11 宗主）：赢家每比输家高 1 级，击倒羽币、亲密和赢了回血少一成，高 10 级以上就都没有，
+ * 也不得战意。和以大欺小（品阶）相乘。 */
+export const levelBully={since:19,per:0.1};
+export const levelShare=(winner:number,loser:number,v:number)=>v<levelBully.since?1:Math.max(0,1-levelBully.per*Math.max(0,winner-loser));
+/** What a win over `loser` still brings `winner`, under rules `v`: 1 is all of it. */
+export const rewardShare=(winner:{stage:FightStage;level:number},loser:{stage:FightStage;level:number},v:number)=>winShare(winner.stage,loser.stage)*levelShare(winner.level,loser.level,v);
+/** 斗法输了扣羽币（v19 起，2026-12-11 宗主）：输的一方，出征的和守家的都算，扣 coins × rewardShare（赢家是对方：被比自己高很多的打输了
+ * 扣得少，以下犯上输了扣满），营救不扣；囊中不够就扣到 0 为止。 */
+export const loseFine={since:19,coins:5};
+export const fineOf=(winner:{stage:FightStage;level:number},loser:{stage:FightStage;level:number},v:number)=>v<loseFine.since?0:Math.round(loseFine.coins*rewardShare(winner,loser,v));
 /** 战意: what winning brings to the next activity. Coins and season points are worked out from the records. */
 export const battleSpirit={companion:2,talent:1.5,seasonPoints:1,affinity:5,knockout:10} as const;
 export const battleLogLimit=10;
@@ -134,23 +148,25 @@ export const power:Record<PetKind,[number,number,number]>={qing:[0.959,1.097,1.0
 /** 攻击系数从某一版规则起改了的种类：樱冠六角 v8 换了新技能，按新技能重调（2026-12-11 宗主）；v12 透明免伤回血以后攻击调低，
  * 让同品阶胜率约七成（宗主要求）；密探灵鸭 v13 加强到对同品阶珍稀灵宠平均约 55%（亲密 Lv.5–30，2026-12-11 宗主：比珍稀灵宠强一点）。
  * v16（2026-12-11 宗主：调平衡，不算六角）：全部重调，同品阶、同稀有度对打各约五成（樱冠六角约七成、密探灵鸭约 55%、
- * 阿尔宙斯对珍稀约 65%，保持原来的定位）；见 docs/PET_BATTLE.md。旧战报仍用 power。 */
-export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,number]}[]>>={qing:[{since:16,p:[1.053,1.226,1.271]}],
- fire:[{since:16,p:[0.974,1.083,1.165]}],
- water:[{since:16,p:[1.116,1.205,1.18]}],
- dragon:[{since:16,p:[1.254,1.259,1.084]}],
- phoenix:[{since:16,p:[0.869,1.13,1.048]}],
- qilin:[{since:16,p:[1.022,1.092,1.229]}],
- tiger:[{since:16,p:[0.924,1,1.127]}],
- turtle:[{since:16,p:[1.022,0.894,1.017]}],
- kun:[{since:16,p:[0.82,0.882,0.974]}],
- axolotl:[{since:8,p:[0.867,0.901,0.794]},{since:9,p:[0.867,0.83,0.726]},{since:12,p:[0.867,0.765,0.68]},{since:16,p:[0.978,0.839,0.74]}],
- duck:[{since:13,p:[1.07,1.16,1.27]},{since:16,p:[1.218,1.321,1.461]}],
- moon:[{since:16,p:[0.959,1.005,1.132]}],
- fairy:[{since:16,p:[0.659,0.493,0.545]}],
- psyduck:[{since:16,p:[0.84,0.905,0.735]}],
- arceus:[{since:16,p:[0.955,1.021,1.124]}],
- pikachu:[{since:16,p:[1.254,1.259,1.084]}],
+ * 阿尔宙斯对珍稀约 65%，保持原来的定位）；见 docs/PET_BATTLE.md。旧战报仍用 power。
+ * v19（2026-12-11 宗主：整体调平衡，樱冠六角太超模）：再全部重调（scripts/pet-battle-tune.ts 的做法，Lv.20），同稀有度对打各约五成，
+ * 樱冠六角也回到约五成；密探灵鸭对珍稀约 55%、阿尔宙斯约 65% 照旧。 */
+export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,number]}[]>>={qing:[{since:16,p:[1.053,1.226,1.271]},{since:19,p:[1.155,1.318,1.338]}],
+ fire:[{since:16,p:[0.974,1.083,1.165]},{since:19,p:[1.134,1.174,1.262]}],
+ water:[{since:16,p:[1.116,1.205,1.18]},{since:19,p:[1.226,1.234,1.275]}],
+ dragon:[{since:16,p:[1.254,1.259,1.084]},{since:19,p:[1.225,1.251,1.117]}],
+ phoenix:[{since:16,p:[0.869,1.13,1.048]},{since:19,p:[0.877,1.145,1.057]}],
+ qilin:[{since:16,p:[1.022,1.092,1.229]},{since:19,p:[0.998,1.09,1.221]}],
+ tiger:[{since:16,p:[0.924,1,1.127]},{since:19,p:[0.918,1,1.15]}],
+ turtle:[{since:16,p:[1.022,0.894,1.017]},{since:19,p:[0.997,0.906,1.037]}],
+ kun:[{since:16,p:[0.82,0.882,0.974]},{since:19,p:[0.816,0.886,1.004]}],
+ axolotl:[{since:8,p:[0.867,0.901,0.794]},{since:9,p:[0.867,0.83,0.726]},{since:12,p:[0.867,0.765,0.68]},{since:16,p:[0.978,0.839,0.74]},{since:19,p:[0.857,0.746,0.664]}],
+ duck:[{since:13,p:[1.07,1.16,1.27]},{since:16,p:[1.218,1.321,1.461]},{since:19,p:[1.204,1.343,1.505]}],
+ moon:[{since:16,p:[0.959,1.005,1.132]},{since:19,p:[0.956,0.985,1.137]}],
+ fairy:[{since:16,p:[0.659,0.493,0.545]},{since:19,p:[0.648,0.477,0.552]}],
+ psyduck:[{since:16,p:[0.84,0.905,0.735]},{since:19,p:[0.825,0.911,0.759]}],
+ arceus:[{since:16,p:[0.955,1.021,1.124]},{since:19,p:[0.93,1.01,1.128]}],
+ pikachu:[{since:16,p:[1.254,1.259,1.084]},{since:19,p:[1.225,1.251,1.117]}],
  wolf:[{since:16,p:[0.79,0.848,0.974]}],
  panda:[{since:16,p:[0.985,0.848,0.956]}],
  leopard:[{since:16,p:[0.943,1.029,1.174]}],
@@ -168,13 +184,14 @@ export function winnerHalfHp(side:0|1,before:number,after:number){
 /** From winnerMaxSince (2026-12-11 宗主: 胜利了恢复上限的 50%): the winner gets back half of its 气血上限, up to full;
  * a 守家 win still ends no lower than it started. */
 export const winnerMaxSince=Date.parse('2026-12-11T11:15:00Z'),winnerMaxShare=0.5;
-export function winnerHp(side:0|1,before:number,after:number,max:number){
- const gained=Math.max(after,Math.min(max,after+Math.round(max*winnerMaxShare)));
+export function winnerHp(side:0|1,before:number,after:number,max:number,share=1){
+ // v19: a win over a lower level (rewardShare) brings less back; 守家 still ends no lower than it started
+ const gained=Math.max(after,Math.min(max,after+Math.round(max*winnerMaxShare*share)));
  return side===1?Math.max(before,gained):gained;
 }
 /** 赢了回血 as it was when a battle at `at` was fought: none before winnerHealSince. */
-export function winnerHpAt(at:number,side:0|1,before:number,after:number,max:number){
- return at>=winnerMaxSince?winnerHp(side,before,after,max):at>=winnerHealSince?winnerHalfHp(side,before,after):after;
+export function winnerHpAt(at:number,side:0|1,before:number,after:number,max:number,share=1){
+ return at>=winnerMaxSince?winnerHp(side,before,after,max,share):at>=winnerHealSince?winnerHalfHp(side,before,after):after;
 }
 /** The attack factor of a kind at a stage under rules `v`. */
 export const powerOf=(kind:PetKind,stage:FightStage,v:number=battleRulesVersion)=>{const o=powerFrom[kind]?.filter(x=>v>=x.since).at(-1);return (o?o.p:power[kind])[stageRank[stage]]};
@@ -323,11 +340,22 @@ export const wisdomCost={up:(level:number)=>lvClamp(level),learn:3,artUp:(level:
 /** The level of a move in a fight under rules `v`: always 1 before v7. */
 export const skillLevelOf=(f:Pick<Fighter,'skills'>,id:SkillId,v:number=battleRulesVersion)=>v>=7?lvClamp(f.skills?.[id]):1;
 /** The moves it has in a fight under rules `v`: those of its stage (a Lv.5 one cooling down faster), then its 秘术. */
-export function movesOf(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'>,v:number=battleRulesVersion):Skill[]{
+export function movesOf(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'>,v:number=battleRulesVersion):Skill[]{
  const own=skillsAt(f.kind,f.stage,v);if(v<7)return own;
  const arts=(f.arts??[]).filter(id=>isArt(id)&&artsFor(f.kind).includes(id)).slice(0,artSlots[f.stage]);
- return [...own.map(s=>s.cd>=2&&skillLevelOf(f,s.id,v)>=skillMaxLevel?{...s,cd:s.cd-1}:s),
+ const all=[...own.map(s=>s.cd>=2&&skillLevelOf(f,s.id,v)>=skillMaxLevel?{...s,cd:s.cd-1}:s),
   ...arts.map(id=>({id,name:petArts[id].name,effect:artEffect(id,skillLevelOf(f,id,v)),cd:petArts[id].cd}))];
+ return v<loadoutSince?all:pickLoadout(all,f.moves);
+}
+/** 携带四技能 (v20, 2026-12-11 宗主): a pet takes at most loadoutSize moves into a fight. Its 普通攻击 (the first move, no
+ * cooldown) always comes, so it never stands with nothing ready; the other three are those chosen (Fighter.moves) that
+ * it has, then, if fewer, the next ones in order. Before v20 it took all it had (up to six once ascended). */
+export const loadoutSince=20,loadoutSize=4;
+export function pickLoadout<T extends {id:string}>(all:readonly T[],chosen:readonly string[]|undefined):T[]{
+ const [basic,...rest]=all;if(!basic)return [];
+ const picked=rest.filter(s=>chosen?.includes(s.id)).slice(0,loadoutSize-1);
+ for(const s of rest)if(picked.length<loadoutSize-1&&!picked.includes(s))picked.push(s);
+ return [basic,...rest.filter(s=>picked.includes(s))];
 }
 /** How hard a move hits in all, for picking the hardest one: the same as before for v6 and older. */
 export function movePower(f:Pick<Fighter,'skills'>,id:SkillId,v:number=battleRulesVersion){
@@ -336,7 +364,7 @@ export function movePower(f:Pick<Fighter,'skills'>,id:SkillId,v:number=battleRul
 }
 
 /** One side as it went into the fight. */
-export type Fighter={kind:PetKind;stage:FightStage;level:number;hp:number;max:number;/** 技能等级（v7 起，悟道丹）：没有的按 Lv.1。 */skills?:Partial<Record<SkillId,number>>;/** 带进这一战的秘术（v7 起）。 */arts?:ArtId[];/** 实际开战防御，保存在战报中用于确定性回放。 */defense?:number;/** 报仇 (lib/domain/pet-capture.ts): its hits do this much more. */boost?:number;/** 性格（v18 起生效，lib/domain/pet-natures.ts）；旧战报没有。 */nature?:NatureId;
+export type Fighter={kind:PetKind;stage:FightStage;level:number;hp:number;max:number;/** 技能等级（v7 起，悟道丹）：没有的按 Lv.1。 */skills?:Partial<Record<SkillId,number>>;/** 带进这一战的秘术（v7 起）。 */arts?:ArtId[];/** 自己选的携带技能（v19 起，普通攻击以外最多三个）；没选按顺序取前几个。 */moves?:SkillId[];/** 实际开战防御，保存在战报中用于确定性回放。 */defense?:number;/** 报仇 (lib/domain/pet-capture.ts): its hits do this much more. */boost?:number;/** 性格（v18 起生效，lib/domain/pet-natures.ts）；旧战报没有。 */nature?:NatureId;
  /** 首领战的首领（lib/domain/pet-raid.ts，2026-12-11 起）：气血是普通身形的几倍。按气血上限算的灼烧、中毒、回血、涅槃和透明回血
   * 都按普通身形（max ÷ bulk）算，不然一次灼烧就是几千。普通斗法和旧战报没有这一项，照旧。 */bulk?:number};
 /** The 气血 that percentage effects count from: the max, or for a raid boss its ordinary body. */
@@ -416,7 +444,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   let el=elementFactor(me.f.kind,foe.f.kind,v);if(opts.noWeak&&el<1)el=1;
   const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?2:1),def=opts.ignoreDef?0:foe.def*(foe.armor?1.4:1);me.charged=false;
   // defence takes a share off rather than a fixed amount, so a small edge in numbers stays a small edge
-  let dmg=atk*mult*(0.7+rand()*0.6)*el*10/(10+def*defenseScale(foe.f.level,v)*0.5);
+  let dmg=atk*mult*(0.7+rand()*0.6)*el*levelGap(me.f.level,foe.f.level,v)*10/(10+def*defenseScale(foe.f.level,v)*0.5);
   const crit=rand()<(opts.crit??0.18)+me.critUp;if(crit)dmg*=1.5;
   if(foe.guard)dmg*=0.5;
   const damage=Math.max(1,Math.round(dmg));foe.hp=Math.max(0,foe.hp-damage);

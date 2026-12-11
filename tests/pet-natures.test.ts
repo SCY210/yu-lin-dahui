@@ -40,7 +40,7 @@ test('性格: eight of them; the odds add up, 洗心丹 never gives the same one
 
 test('性格 in a fight (v18): attack, defence, speed and 会心 change; v17 and older battles replay as they were',()=>{
  const max=petMaxHp('tiger','adult',20),f=(nature?:Fighter['nature']):Fighter=>({kind:'tiger',stage:'adult',level:20,hp:max,max,defense:30,nature});
- assert.equal(battleRulesVersion,18);assert.equal(natureSince,18);
+ assert.equal(battleRulesVersion,20);assert.equal(natureSince,18);
  const plain=side(f(),18),brave=side(f('brave'),18),genius=side(f('genius'),18),fierce=side(f('fierce'),18);
  assert.ok(Math.abs(brave.atk/plain.atk-1.05)<1e-9&&Math.abs(brave.def/plain.def-0.94)<1e-9,'on top of the stored 开战防御');
  assert.ok(genius.atk>plain.atk&&genius.def>plain.def&&genius.spd>plain.spd);
@@ -54,7 +54,7 @@ test('性格 in a fight (v18): attack, defence, speed and 会心 change; v17 and
  assert.ok(petStats('tiger','adult',20,undefined,'brave').atk>petStats('tiger','adult',20).atk);
  // 约战 the same
  const d=startDuel([{playerId:'A',pets:[{...f('genius'),petId:'a',name:'a'}]},{playerId:'B',pets:[{...f(),petId:'b',name:'b'}]}],3);
- assert.equal(d.bv,18);d.turn=0;applyDuelMove(d,0,{type:'skill',skill:movesOf(d.sides[0].pets[0].f)[0].id});assert.ok(d.steps.length>0);
+ assert.equal(d.bv,battleRulesVersion);d.turn=0;applyDuelMove(d,0,{type:'skill',skill:movesOf(d.sides[0].pets[0].f)[0].id});assert.ok(d.steps.length>0);
 });
 
 test('洗心丹: pay once for a new 性格 at once; the same request once; not an egg or a pet away; the owner sets the price',async()=>{

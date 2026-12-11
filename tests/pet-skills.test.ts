@@ -6,8 +6,8 @@ import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import type {PetKind,PetRecord} from '../lib/domain/pets';
 import {petBattle} from '../lib/domain/pet-battle';
 import {duelRoster} from '../lib/domain/pet-duel';
-import {equippedArts,wisdomHoldLimit,wisdomPill} from '../lib/domain/pet-skills';
-import {artsFor,artEffect,fight,movesOf,petMaxHp,skillDamageFactor,wisdomCost} from '../lib/domain/pet-battle-rules';
+import {carriedMoves,equippedArts,fightLearning,loadoutChoices,wisdomHoldLimit,wisdomPill} from '../lib/domain/pet-skills';
+import {loadoutSince,pickLoadout,artsFor,artEffect,fight,movesOf,petMaxHp,skillDamageFactor,wisdomCost} from '../lib/domain/pet-battle-rules';
 import {startDuel,applyDuelMove,readySkills} from '../lib/domain/pet-duel-rules';
 
 const t0=Date.parse('2026-10-05T08:00:00Z'),day=86400000;
@@ -26,6 +26,32 @@ function give(s:State,id:string,kind:PetKind,stage:'baby'|'adult'|'ascend'){
 }
 const run=async(s:State,id:string,action:string,payload:Record<string,unknown>)=>apply(s,acct(s,id),action,payload,t0);
 const uuid=()=>crypto.randomUUID();
+
+test('携带四技能 (v20): at most four moves, 普通攻击 always; 换技能 picks the other three; older battles keep all',async()=>{
+ const s=fixture(),fox=give(s,'B','fire','ascend');fox.arts=['sanmei','pojun'];fox.skills={sanmei:1,pojun:1};
+ const ids=(v:number)=>movesOf({kind:'fire',stage:'ascend',...fightLearning(fox,'ascend')},v).map(m=>m.id);
+ assert.deepEqual(ids(loadoutSince-1),['basic','spark','foxfire','ember','sanmei','pojun'],'before v20: all six');
+ assert.deepEqual(ids(loadoutSince),['basic','spark','foxfire','ember'],'not chosen: the first four');
+ assert.deepEqual(loadoutChoices(fox,'ascend').map(c=>c.id),['spark','foxfire','ember','sanmei','pojun']);
+ await run(s,'B','petLoadout',{petId:fox.id,moves:['pojun','foxfire','sanmei']});
+ assert.deepEqual(carriedMoves(fox,'ascend'),['basic','foxfire','sanmei','pojun'],'普通攻击 first, then in order');
+ await assert.rejects(run(s,'B','petLoadout',{petId:fox.id,moves:['spark','foxfire','ember','sanmei']}),/Too big|至多|<=3|3/);
+ await assert.rejects(run(s,'B','petLoadout',{petId:fox.id,moves:['xuanbing']}),/还没学会/);
+ await assert.rejects(run(s,'B','petLoadout',{petId:fox.id,moves:['spark','spark']}),/只能带一次/);
+ await assert.rejects(run(s,'A','petLoadout',{petId:fox.id,moves:['spark']}),/./,'only its own keeper');
+ // a fight never stands with nothing ready: 普通攻击 is always there
+ for(let seed=1;seed<40;seed++){const m=petMaxHp('fire','ascend',20);fight({kind:'fire',stage:'ascend',level:20,hp:m,max:m,...fightLearning(fox,'ascend')},{kind:'qilin',stage:'ascend',level:20,hp:m,max:m},seed)}
+ // a chosen one it no longer has is skipped and the next fills in
+ assert.deepEqual(pickLoadout([{id:'a'},{id:'b'},{id:'c'},{id:'d'},{id:'e'}],['e','x']).map(m=>m.id),['a','b','c','e']);
+ // grown: one 秘术, chosen here as well
+ const kit=give(s,'B','fire','adult');kit.arts=['sanmei','pojun'];kit.artOn='sanmei';
+ await assert.rejects(run(s,'B','petLoadout',{petId:kit.id,moves:['spark','sanmei','pojun']}),/成年最多带 1 个秘术/);
+ await run(s,'B','petLoadout',{petId:kit.id,moves:['spark','pojun']});assert.equal(kit.artOn,'pojun');
+ assert.deepEqual(carriedMoves(kit,'adult'),['basic','spark','foxfire','pojun'],'two chosen, the third filled in');
+ await run(s,'B','petArtEquip',{petId:kit.id,art:'sanmei'});assert.deepEqual(kit.loadout,['spark','sanmei'],'换秘术 swaps it in the chosen ones too');
+ const egg=give(s,'B','qing','baby');delete egg.hatchedAt;
+ await assert.rejects(run(s,'B','petLoadout',{petId:egg.id,moves:['gust']}),/灵蛋/);
+});
 
 test('悟道丹: bought like the other pills (price checked, kept up to the limit, one charge per request), only bought',async()=>{
  const s=fixture(),before=treasureBalance(s,'B'),requestId=uuid();
@@ -68,7 +94,7 @@ test('修炼: its own moves to Lv.5 (1+2+3+4 悟道丹), 秘术 of its element o
  // what goes into a fight: levels and the 秘术 carried, for the auto battle and the duel alike
  give(s,'A','water','adult');
  const log=petBattle(s,acct(s,'B'),{targetId:'A',petId:fox.id,requestId:uuid()},t0,()=>0.4);
- assert.equal(log.v,18);assert.equal(log.attacker.skills!.foxfire,5);assert.deepEqual(log.attacker.arts,['pojun']);
+ assert.equal(log.v,20);assert.equal(log.attacker.skills!.foxfire,5);assert.deepEqual(log.attacker.arts,['pojun']);
  assert.deepEqual(fight(log.attacker,log.defender,log.seed,log.v).winner,log.winner,'the replay fights the same');
  const roster=duelRoster(s,player(s,'B'),t0+day).find(f=>f.petId===fox.id)!;assert.deepEqual(roster.arts,['pojun']);assert.equal(roster.skills!.pojun,5);
 });

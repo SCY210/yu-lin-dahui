@@ -10,7 +10,7 @@ import {seedAccountNoticeFixture} from './helpers/account-notice.mjs';
 
 mkdirSync('.test-output',{recursive:true});
 const fixture=globalThis.__petsApi={env:{},identity:new AsyncLocalStorage()};
-await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';export {petStats,petDefense,fight} from './lib/domain/pet-battle-rules';export {winnerHp} from './lib/domain/pet-battle';export {affinityFor} from './lib/domain/pet-catalog';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {treasureBalance,treasureGrant} from './lib/domain/treasure-shop';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';`,resolveDir:process.cwd(),loader:'ts'},outfile:'.test-output/pets-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-pets',setup(b){
+await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';export {petStats,petDefense,fight,rewardShare} from './lib/domain/pet-battle-rules';export {winnerHp} from './lib/domain/pet-battle';export {affinityFor} from './lib/domain/pet-catalog';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {treasureBalance,treasureGrant} from './lib/domain/treasure-shop';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';`,resolveDir:process.cwd(),loader:'ts'},outfile:'.test-output/pets-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-pets',setup(b){
  b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'pets'}));
  b.onResolve({filter:/(?:^|\/)auth$/},()=>({path:'auth',namespace:'pets'}));
  b.onLoad({filter:/.*/,namespace:'pets'},a=>({loader:'js',contents:a.path==='env'?'export const env=globalThis.__petsApi.env;':'export const getAppUser=async()=>globalThis.__petsApi.identity.getStore()??null;export const passwordEnabled=async()=>true;'}));
@@ -114,9 +114,11 @@ try{
  r=await post('member1','petBattle',{...battlePayload,defense:10000});assert.equal(r.status,400);
  r=await post('member1','petBattle',battlePayload);assert.equal(r.status,200,await r.clone().text());
  const afterBattle=await api.load(),savedBattle=afterBattle.players.find(x=>x.id==='p1').pets.battles[0];
- assert.equal(savedBattle.v,18);assert.equal(savedBattle.attacker.defense,api.petDefense('fire','adult',99));assert.equal(savedBattle.defender.defense,api.petDefense('fire','adult',60),'the 宗主 defending: no doubling (2026-12-11)');
+ assert.equal(savedBattle.v,20);assert.equal(savedBattle.attacker.defense,api.petDefense('fire','adult',99));assert.equal(savedBattle.defender.defense,api.petDefense('fire','adult',60),'the 宗主 defending: no doubling (2026-12-11)');
  const replay=api.fight(savedBattle.attacker,savedBattle.defender,savedBattle.seed,savedBattle.v);assert.equal(replay.winner,savedBattle.winner);
-const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.attacker.hp,savedBattle.defender.hp][i],h,[savedBattle.attacker.max,savedBattle.defender.max][i]):h);
+// v19: a win over a lower level brings less back (Lv.99 over Lv.60: nothing)
+const sides=[savedBattle.attacker,savedBattle.defender],share=api.rewardShare(sides[replay.winner],sides[1-replay.winner],savedBattle.v);
+const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.attacker.hp,savedBattle.defender.hp][i],h,[savedBattle.attacker.max,savedBattle.defender.max][i],share):h);
  assert.deepEqual(kept,[afterBattle.players.find(x=>x.id==='p1').pets.items.find(x=>x.id===regular.id).fight.hp,afterBattle.players.find(x=>x.id==='p0').pets.items.find(x=>x.id===own.id).fight.hp]);
  // 旧满级修复走维护事务；并发读取只建立一次起点，之后的照顾、喂养和重发只增加新进度。
  stored=await api.load();

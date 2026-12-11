@@ -48,11 +48,12 @@ try{
  await act(()=>button('挑战').props.onClick());
  assert.equal(forms.at(-1).action,'petBattle');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{targetId:'B',petId:'p1'});
  assert.ok(forms.at(-1).description.includes('被打空就重伤'));
+ assert.ok(forms.at(-1).description.includes('赢了得到战意，还能回复上限 50% 的气血。输了扣 5 羽币。'),'the same stage and level: all of it, and what losing costs');
  // 阿C's carried pet is 重伤: another of theirs stands in, and says so
  assert.ok(page().includes('青羽灵雀 · 幼崽 Lv.1 · 替补守家'));assert.ok(!page().includes('碧玉麒麟 · 成年 Lv.3 · 替补守家'));
  await act(()=>buttons().filter(b=>text(b)==='挑战')[1].props.onClick());
  assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{targetId:'C',petId:'p1'});assert.ok(forms.at(-1).description.includes('由它替补守家'));
- assert.ok(forms.at(-1).description.includes('你高对方一阶，赢了击倒羽币和亲密减半'),'以大欺小 is said before the fight');
+ assert.ok(forms.at(-1).description.includes('你比对方高 1 阶、高 2 级，赢了击倒羽币、亲密和回血只有平常的 40%（回复上限 20% 的气血）。输了扣 5 羽币。'),'以大欺小 by stage and level is said before the fight');
  // Out of sorties: every challenge is off, with the reason.
  await mount(React.createElement(PetBattleSection,{data:data(battle({sorties:{left:0,cap:5,next:Date.now()+7*60000},block:'出征次数用完了，约 7 分钟后回来 1 次'})),open,run,busy:false}));
  assert.ok(page().includes('出征次数用完了，约 7 分钟后回来 1 次，现在不能出征'));assert.ok(page().includes('还能出征 0/5 次 · 约 7 分钟后回来 1 次'));
@@ -67,6 +68,10 @@ try{
  await act(()=>renderer.update(React.createElement(PetBattleSection,{data:data(battle({battles:[lost],unseen:1})),open,run,busy:false})));
  assert.deepEqual(runs,[],'showing 斗法 does not mark the news seen');assert.ok(page().includes('1 条新战报'));
  assert.ok(page().includes('阿B派碧玉麒麟来挑战你的焰团'));
+ assert.equal(page().includes('扣 5 羽币'),false,'no fine recorded: none shown');
+ await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[{...lost,id:'fined',winner:0,fine:5}],unseen:0})),open,run,busy:false}));
+ assert.ok(page().includes('扣 5 羽币'),'斗法输了扣羽币 shows on the loss');
+ await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[lost],unseen:1})),open,run,busy:false}));
  await act(()=>button('回放').props.onClick());
  assert.equal(renderer.root.findAllByType('iframe')[0].props.src,'/lingchong/arena.html?a=qilin&as=adult&b=fire&bs=adult');
  assert.ok(page().includes('准备开打'));
