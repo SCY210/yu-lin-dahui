@@ -12,6 +12,7 @@ import type {RatedGame,RealmLedger} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
 import {isClubOwner} from './ownership';
 import {petDefenseOf} from './pet-defense';
+import {fightLearning,petSkillView,wisdomPriceOf} from './pet-skills';
 import {inDuel} from './pet-duel-store';
 import {petDuelView} from './pet-duel';
 
@@ -28,7 +29,7 @@ export const petPotionInput=z.object({petId:id,kind:potionKind,expectedPrice:pri
 export const petPotionBuyInput=z.object({kind:potionKind,expectedPrice:price,requestId}).strict();
 const ownerPrice=z.number().int().min(1).max(100000);
 /** 灵果 is optional so an older page that only sends the two potions still works. */
-export const petPotionPriceInput=z.object({heal:ownerPrice,revive:ownerPrice,fruit:ownerPrice.optional(),egg:ownerPrice.optional(),pokeEgg:ownerPrice.optional(),quicken:ownerPrice.optional()}).strict();
+export const petPotionPriceInput=z.object({heal:ownerPrice,revive:ownerPrice,fruit:ownerPrice.optional(),egg:ownerPrice.optional(),pokeEgg:ownerPrice.optional(),quicken:ownerPrice.optional(),wisdom:ownerPrice.optional()}).strict();
 const limit=(most:number)=>z.number().int().min(1).max(most);
 export const petBattleLimitsInput=z.object({perDay:limit(battleLimitRange.perDay),perWeek:limit(battleLimitRange.perWeek),challengedPerDay:limit(battleLimitRange.challengedPerDay)}).strict().refine(v=>v.perWeek>=v.perDay,'每周次数不能少于每天次数');
 /** The 斗法 limits the owner set, or the defaults. */
@@ -85,7 +86,7 @@ const sameWeek=(times:readonly number[]|undefined,now:number)=>(times??[]).filte
 const recent=(times:readonly number[]|undefined,now:number,keep:number)=>(times??[]).filter(t=>now-t<keep);
 function fighter(s:State,p:Player,pet:PetRecord,hp:{hp:number;max:number},home=false):PetBattleSide{
  const stage=fightStage(pet)!,level=petLevelOf(pet);
- return {playerId:p.id,petId:pet.id,kind:pet.kind,stage,level,hp:hp.hp,max:hp.max,defense:petDefenseOf(s,p.id,pet.kind,stage,level,home),name:pet.name??petInfo(pet.kind)?.name??''};
+ return {playerId:p.id,petId:pet.id,kind:pet.kind,stage,level,hp:hp.hp,max:hp.max,defense:petDefenseOf(s,p.id,pet.kind,stage,level,home),name:pet.name??petInfo(pet.kind)?.name??'',...fightLearning(pet,stage)};
 }
 export function rival(s:State,targetId:string){
  const q=s.players.find(x=>x.id===targetId);
@@ -215,8 +216,9 @@ export function petPotion(s:State,a:Account,input:unknown,now:number){
 export function petPotionPrice(s:State,a:Account,input:unknown,now:number){
  if(!isClubOwner(s,a))fail('403: 只有宗主可以改丹药价格');
  const c=petPotionPriceInput.parse(input),before=potionsOf(s),fruitBefore=fruitPriceOf(s),fruit=c.fruit??fruitBefore,eggBefore=eggPriceOf(s),egg=c.egg??eggBefore,quickenBefore=quickenPriceOf(s),quicken=c.quicken??quickenBefore,pokeBefore=pokeEggPriceOf(s),pokeEgg=c.pokeEgg??pokeBefore;
- s.settings.petPotionPrices={heal:c.heal,revive:c.revive,fruit,spiritEgg:egg,pokeEgg,quicken};
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petPotionPrice',reason:`灵宠道具价格：回春丹 ${c.heal}、还魂丹 ${c.revive}、灵果 ${fruit}、灵蛋 ${egg}、宝可梦灵蛋 ${pokeEgg}、催灵火 ${quicken} 羽币`,changes:{heal:[before.heal.price,c.heal],revive:[before.revive.price,c.revive],fruit:[fruitBefore,fruit],egg:[eggBefore,egg],pokeEgg:[pokeBefore,pokeEgg],quicken:[quickenBefore,quicken]}});
+ const wisdomBefore=wisdomPriceOf(s),wisdom=c.wisdom??wisdomBefore;
+ s.settings.petPotionPrices={heal:c.heal,revive:c.revive,fruit,spiritEgg:egg,pokeEgg,quicken,wisdom};
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petPotionPrice',reason:`灵宠道具价格：回春丹 ${c.heal}、还魂丹 ${c.revive}、灵果 ${fruit}、灵蛋 ${egg}、宝可梦灵蛋 ${pokeEgg}、催灵火 ${quicken}、悟道丹 ${wisdom} 羽币`,changes:{wisdom:[wisdomBefore,wisdom],heal:[before.heal.price,c.heal],revive:[before.revive.price,c.revive],fruit:[fruitBefore,fruit],egg:[eggBefore,egg],pokeEgg:[pokeBefore,pokeEgg],quicken:[quickenBefore,quicken]}});
 }
 /** 宗主改出征上限: each member's sorties a day and a week, and how often one pet may be challenged a day. From now on. */
 export function petBattleLimits(s:State,a:Account,input:unknown,now:number){
@@ -351,5 +353,5 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
   return {...b,attacker:side===0?b.attacker:{...b.attacker,name:''},defender:side===1?b.defender:{...b.defender,name:''},attackerName:names.get(b.attacker.playerId)??'',defenderName:names.get(b.defender.playerId)??'',side,ropeOffer:rope??null}});
  return {pets,opponents,battles,unseen:battles.filter(b=>b.side===1&&Math.max(b.at,b.rope?.at??0)>(h?.battleSeenAt??0)).length,seenAt:h?.battleSeenAt??0,capture:captureView(s,a,now),
   sortiesToday:sameDay(h?.sorties,now),sortiesWeek:sameWeek(h?.sorties,now),limits:L,block:sortieBlock(L,h,now)??null,
-  busy:!!p&&playingNow(s,p.id,now),potions:potionsOf(s),owner:isClubOwner(s,a),overview:isClubOwner(s,a)?clubOverview(s):null,reviveTargets:isClubOwner(s,a)?reviveTargets(s,ledger,now):[],potionsHeld:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0},potionHoldLimit,duel:petDuelView(s,p,now,mine)};
+  busy:!!p&&playingNow(s,p.id,now),potions:potionsOf(s),owner:isClubOwner(s,a),overview:isClubOwner(s,a)?clubOverview(s):null,reviveTargets:isClubOwner(s,a)?reviveTargets(s,ledger,now):[],potionsHeld:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0},potionHoldLimit,duel:petDuelView(s,p,now,mine),learning:petSkillView(s,a)};
 }

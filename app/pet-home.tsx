@@ -6,7 +6,8 @@ import {affinityFor,fedAffinity,petCatalog,petFeedAffinity,petLevel,petDrawPool,
 import {petBondBonus,petCompanionCoins,petTalents,talentStrength} from '../lib/domain/pet-buffs';
 import {PetMark,eggColor} from './pet-mark';
 import {deskPetEvent,deskPetOf,deskPetPick,deskPetShown,setDeskPetPick,setDeskPetShown} from './desk-pet';
-import {PetBattleSection,PetOwnerTools,PetSkills,PetVitals,battleNews} from './pet-battle';
+import {PetBattleSection,PetOwnerTools,PetVitals,battleNews} from './pet-battle';
+import {PetSkillPanel,WisdomCard} from './pet-skills';
 import {battleRecovery,edgeOf} from '../lib/domain/pet-battle-rules';
 import './pet-home.css';
 
@@ -128,7 +129,7 @@ function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props
    </div>
   </div>
   <div className="pet-info" role="group" aria-label="技能、增益和说明">{infoNames.map(([k,name])=><button type="button" key={k} aria-expanded={info===k} onClick={()=>setInfo(x=>x===k?null:k)}>{name}</button>)}</div>
-  {info==='skills'&&<PetSkills pet={pet}/>}
+  {info==='skills'&&<PetSkillPanel pet={pet} learning={pets.battle?.learning} open={open} busy={busy}/>}
   {info==='buffs'&&<PetBuffs kind={pet.kind} stage={stage}/>}
   {info==='notes'&&<div className="pet-notes">
    {pets.battle&&<p className="pet-note">气血不用管也会慢慢恢复；带着它打球每局回 {Math.round(battleRecovery.game*100)}%，喂灵果回 {Math.round(battleRecovery.fruit*100)}%，回春丹回 {Math.round(battleRecovery.heal*100)}%，还魂丹回满并解除重伤。</p>}
@@ -193,6 +194,7 @@ export function PetHome({data,open,run,busy=false}:Props){
      <PetEggCard data={data} open={open} busy={busy}/>
      <FruitCard data={data} open={open} busy={busy}/>
      <PotionCards data={data} open={open} busy={busy}/>
+     <WisdomCard data={data} open={open} busy={busy}/>
      <PillCard data={data} open={open} busy={busy}/></section>}
     {shown==='book'&&<PetBook data={data}/>}
    </div>

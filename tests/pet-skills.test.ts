@@ -1,0 +1,93 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {emptyState,type State} from '../lib/domain/types';
+import {apply} from '../lib/domain/commands';
+import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
+import type {PetKind,PetRecord} from '../lib/domain/pets';
+import {petBattle} from '../lib/domain/pet-battle';
+import {duelRoster} from '../lib/domain/pet-duel';
+import {equippedArts,wisdomHoldLimit,wisdomPill} from '../lib/domain/pet-skills';
+import {artsFor,artEffect,fight,movesOf,petMaxHp,skillDamageFactor,wisdomCost} from '../lib/domain/pet-battle-rules';
+import {startDuel,applyDuelMove,readySkills} from '../lib/domain/pet-duel-rules';
+
+const t0=Date.parse('2026-10-05T08:00:00Z'),day=86400000;
+function fixture(){
+ const s=emptyState();
+ for(const id of ['A','B']){s.players.push({id,name:'阿'+id,ownerId:id,initialRating:1000,rating:1000,ratedGames:0,enabled:true,ratingReason:''});s.accounts.push({id,email:'',role:id==='A'?'admin':'member',playerId:id})}
+ s.settings.ownerAccountId='A';
+ treasureGrant(s,s.accounts[0],{playerId:'B',amount:5000,reason:'fictional',requestId:crypto.randomUUID()},t0);
+ return s;
+}
+const acct=(s:State,id:string)=>s.accounts.find(a=>a.id===id)!;
+const player=(s:State,id:string)=>s.players.find(p=>p.id===id)!;
+function give(s:State,id:string,kind:PetKind,stage:'baby'|'adult'|'ascend'){
+ const pet:PetRecord={id:id+'-'+kind+'-'+stage,kind,at:t0-30*day,source:'draw',affinity:0,hatchedAt:t0-20*day,...(stage!=='baby'?{grownAt:t0-10*day}:{}),...(stage==='ascend'?{ascendedAt:t0-5*day}:{})};
+ const p=player(s,id);p.pets=p.pets??{items:[]};p.pets.items.push(pet);return pet;
+}
+const run=async(s:State,id:string,action:string,payload:Record<string,unknown>)=>apply(s,acct(s,id),action,payload,t0);
+const uuid=()=>crypto.randomUUID();
+
+test('悟道丹: bought like the other pills (price checked, kept up to the limit, one charge per request), only bought',async()=>{
+ const s=fixture(),before=treasureBalance(s,'B'),requestId=uuid();
+ await assert.rejects(run(s,'B','petWisdomBuy',{quantity:3,expectedPrice:wisdomPill.price+1,requestId:uuid()}),/价格已更新/);
+ await run(s,'B','petWisdomBuy',{quantity:3,expectedPrice:wisdomPill.price,requestId});
+ await run(s,'B','petWisdomBuy',{quantity:3,expectedPrice:wisdomPill.price,requestId});
+ assert.equal(player(s,'B').pets!.potions!.wisdom,3,'a resent request buys nothing more');
+ assert.equal(treasureBalance(s,'B'),before-3*wisdomPill.price);
+ await await run(s,'B','petWisdomBuy',{quantity:20,expectedPrice:wisdomPill.price,requestId:uuid()});await await run(s,'B','petWisdomBuy',{quantity:20,expectedPrice:wisdomPill.price,requestId:uuid()});
+ await assert.rejects(run(s,'B','petWisdomBuy',{quantity:20,expectedPrice:wisdomPill.price,requestId:uuid()}),new RegExp(`最多存 ${wisdomHoldLimit} 颗`));
+ // the owner sets the price like the other pills'
+ await run(s,'A','petPotionPrice',{heal:20,revive:40,wisdom:25});
+ await assert.rejects(run(s,'B','petWisdomBuy',{quantity:1,expectedPrice:wisdomPill.price,requestId:uuid()}),/价格已更新|最多存/);
+ await assert.rejects(run(s,'B','petPotionPrice',{heal:20,revive:40,wisdom:1}),/只有宗主/);
+});
+
+test('修炼: its own moves to Lv.5 (1+2+3+4 悟道丹), 秘术 of its element or 破军 once grown (3, then 2+3+4+5), one carried when grown, both once ascended',async()=>{
+ const s=fixture(),baby=give(s,'B','fire','baby'),fox=give(s,'B','fire','adult');
+ player(s,'B').pets!.potions={wisdom:60};
+ const held=()=>player(s,'B').pets!.potions!.wisdom;
+ await assert.rejects(run(s,'B','petSkillUp',{petId:baby.id,skill:'foxfire',requestId:uuid()}),/还没有这个技能/,'a baby has two moves');
+ await assert.rejects(run(s,'B','petArtLearn',{petId:baby.id,art:'sanmei',requestId:uuid()}),/成年以后/);
+ for(let lv=1;lv<5;lv++){const r=uuid();await run(s,'B','petSkillUp',{petId:fox.id,skill:'foxfire',requestId:r});await run(s,'B','petSkillUp',{petId:fox.id,skill:'foxfire',requestId:r})}
+ assert.equal(fox.skills!.foxfire,5);assert.equal(held(),60-10,'1+2+3+4, each request once');
+ await assert.rejects(run(s,'B','petSkillUp',{petId:fox.id,skill:'foxfire',requestId:uuid()}),/满级/);
+ await assert.rejects(run(s,'B','petSkillUp',{petId:fox.id,skill:'rebirth',requestId:uuid()}),/没有这个技能|涅槃/);
+ assert.deepEqual(artsFor('fire'),['sanmei','pojun']);
+ await assert.rejects(run(s,'B','petArtLearn',{petId:fox.id,art:'xuanbing',requestId:uuid()}),/自己五行/);
+ await run(s,'B','petArtLearn',{petId:fox.id,art:'sanmei',requestId:uuid()});assert.equal(held(),47);assert.equal(fox.artOn,'sanmei');assert.equal(fox.skills!.sanmei,1);
+ await assert.rejects(run(s,'B','petArtLearn',{petId:fox.id,art:'sanmei',requestId:uuid()}),/已经学会/);
+ await run(s,'B','petArtLearn',{petId:fox.id,art:'pojun',requestId:uuid()});
+ for(let lv=1;lv<5;lv++)await run(s,'B','petSkillUp',{petId:fox.id,skill:'pojun',requestId:uuid()});
+ assert.equal(held(),47-3-14);assert.equal(fox.skills!.pojun,5);
+ player(s,'B').pets!.potions!.wisdom=1;
+ await assert.rejects(run(s,'B','petSkillUp',{petId:fox.id,skill:'sanmei',requestId:uuid()}),/不够：要 2 颗，储物戒里有 1 颗/);
+ assert.deepEqual(equippedArts(fox,'adult'),['sanmei'],'grown: the one chosen');
+ await run(s,'B','petArtEquip',{petId:fox.id,art:'pojun'});assert.deepEqual(equippedArts(fox,'adult'),['pojun']);
+ assert.deepEqual(equippedArts(fox,'ascend'),['sanmei','pojun'],'ascended: both');
+ await assert.rejects(run(s,'B','petArtEquip',{petId:fox.id,art:'shenlei'}),/还没学会/);
+ // what goes into a fight: levels and the 秘术 carried, for the auto battle and the duel alike
+ give(s,'A','water','adult');
+ const log=petBattle(s,acct(s,'B'),{targetId:'A',petId:fox.id,requestId:uuid()},t0,()=>0.4);
+ assert.equal(log.v,7);assert.equal(log.attacker.skills!.foxfire,5);assert.deepEqual(log.attacker.arts,['pojun']);
+ assert.deepEqual(fight(log.attacker,log.defender,log.seed,log.v).winner,log.winner,'the replay fights the same');
+ const roster=duelRoster(s,player(s,'B'),t0+day).find(f=>f.petId===fox.id)!;assert.deepEqual(roster.arts,['pojun']);assert.equal(roster.skills!.pojun,5);
+});
+
+test('技能等级在战斗里：伤害、冷却和秘术；v6 及以前的战报完全不受影响',()=>{
+ const max=petMaxHp('fire','adult',30),base={kind:'fire' as const,stage:'adult' as const,level:30,hp:max,max};
+ const top={...base,skills:{basic:5,spark:5,foxfire:5,pojun:5,sanmei:5},arts:['sanmei' as const]};
+ assert.deepEqual(movesOf(top,6).map(m=>m.id),['basic','spark','foxfire'],'v6: no 秘术, no levels');
+ const v7=movesOf(top,7);assert.deepEqual(v7.map(m=>m.id),['basic','spark','foxfire','sanmei']);
+ assert.equal(v7.find(m=>m.id==='foxfire')!.cd,2,'Lv.5 cools down one move faster');assert.equal(v7.find(m=>m.id==='sanmei')!.effect,artEffect('sanmei',5));
+ assert.deepEqual(movesOf({...top,arts:['sanmei','pojun']},7).filter(m=>m.id==='pojun'||m.id==='sanmei').map(m=>m.id),['sanmei'],'grown: one 秘术 at most');
+ assert.deepEqual(movesOf({...top,arts:['xuanbing']},7).map(m=>m.id),['basic','spark','foxfire'],'a 秘术 of another element does nothing');
+ for(let seed=1;seed<=50;seed++)assert.deepEqual(fight(top,base,seed,6),fight(base,base,seed,6),'old rules ignore what was learnt');
+ let used=0,wins=0;for(let seed=1;seed<=300;seed++){const r=fight(top,base,seed,7);if(r.steps.some(x=>x.move==='sanmei'))used++;if(r.winner===0)wins++}
+ assert.ok(used>200,'the 秘术 gets used');assert.ok(wins>200,`fully trained wins most (${wins}/300)`);
+ assert.equal(skillDamageFactor(5),1.12);assert.equal(wisdomCost.up(1)+wisdomCost.up(2)+wisdomCost.up(3)+wisdomCost.up(4),10);
+ // the duel offers the 秘术 too
+ const st=startDuel([{playerId:'A',pets:[{...top,petId:'a',name:''}]},{playerId:'B',pets:[{...base,petId:'b',name:''}]}],7);
+ const who=st.turn;if(who===1)applyDuelMove(st,1,{type:'skill',skill:'basic'});
+ assert.ok(readySkills(st,0).some(m=>m.id==='sanmei'));applyDuelMove(st,0,{type:'skill',skill:'sanmei'});
+ assert.equal(st.steps.at(-1)!.move,'sanmei');assert.equal(st.sides[0].pets[0].cd.sanmei,3,'cools down');
+});

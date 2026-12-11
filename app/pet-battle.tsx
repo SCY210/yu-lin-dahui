@@ -3,7 +3,7 @@ import {lazy,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
-import {battleRecovery,battleRulesVersion,replayableFrom,battleSpirit,winShare,elementFactor,elementOf,fight,skillsAt,sortieShare,woundHealAt,woundLine,woundShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
+import {battleRecovery,battleRulesVersion,replayableFrom,battleSpirit,winShare,elementFactor,elementOf,fight,sortieShare,woundHealAt,woundLine,woundShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
 import {PetMark} from './pet-mark';
 import {ropeLine,ropeOutcome,ropePct} from '../lib/client/rope-result';
 import {holdReplayOpen} from '../lib/client/pet-news';
@@ -42,14 +42,7 @@ export function Fold({label,note,className='',defaultOpen=false,children}:{label
   {open&&<div className="pet-fold-body">{children}</div>}</div>;
 }
 
-/** The moves of a hatched pet; those not yet open are greyed with the stage that opens them. */
-export function PetSkills({pet}:{pet:Pet}){
- if(pet.stage==='egg')return null;
- const skills=skillsAt(pet.kind as never,pet.stage as FightStage),all=skillsAt(pet.kind as never,'ascend');
- return <ul className="pb-skills" aria-label="技能">{all.map((s,i)=><li key={s.id} className={i<skills.length?'':'locked'}><b>{s.name}</b>{s.effect}{i>=skills.length?`（${i===2?'成年':'化形'}解锁）`:''}</li>)}</ul>;
-}
-
-/** Under a hatched pet: its 气血, marks, record and the two pills. The moves are in PetSkills. */
+/** Under a hatched pet: its 气血, marks, record and the two pills. The moves are in app/pet-skills.tsx PetSkillPanel. */
 export function PetVitals({pet,battle,balance,open,busy}:{pet:Pet;battle:BattleView|undefined;balance:number;open:CardContext['open'];busy:boolean}){
  // data saved on the device before 斗法 existed has no battle part yet
  const v=battle?.pets[pet.id];if(!battle||!v||pet.stage==='egg')return null;
@@ -233,14 +226,15 @@ function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;ope
  const resetOptions:[string,string][]=[['','全体球友'],...(battle.reviveTargets??[]).map(t=>[t.playerId,t.name] as [string,string])];
  const reset=()=>open('重置出征和防守次数','petBattleReset',{playerId:''},[{key:'playerId',label:'重置谁',type:'select',options:resetOptions}],
   x=>x.playerId?{playerId:String(x.playerId)}:{},'今天和本周已经出征的次数、每只灵宠今天已经被挑战的次数都清零，马上可以再出征、再被挑战。营救每天一次不受影响。会记入宗门事务记录。');
- const fruit=data.treasureShop.pets.fruit,eggPrice=data.treasureShop.pets.eggPrice,pokePrice=data.treasureShop.pets.pokeEgg?.price,quickenPrice=data.treasureShop.pets.quicken?.price;
- const prices=()=>open('灵宠道具价格','petPotionPrice',{heal:battle.potions.heal.price,revive:battle.potions.revive.price,...(fruit?{fruit:fruit.price}:{}),...(eggPrice!==undefined?{egg:eggPrice}:{}),...(pokePrice!==undefined?{pokeEgg:pokePrice}:{}),...(quickenPrice!==undefined?{quicken:quickenPrice}:{})},[
+ const fruit=data.treasureShop.pets.fruit,eggPrice=data.treasureShop.pets.eggPrice,pokePrice=data.treasureShop.pets.pokeEgg?.price,quickenPrice=data.treasureShop.pets.quicken?.price,wisdomPrice=battle.learning?.wisdom.price;
+ const prices=()=>open('灵宠道具价格','petPotionPrice',{heal:battle.potions.heal.price,revive:battle.potions.revive.price,...(fruit?{fruit:fruit.price}:{}),...(eggPrice!==undefined?{egg:eggPrice}:{}),...(pokePrice!==undefined?{pokeEgg:pokePrice}:{}),...(quickenPrice!==undefined?{quicken:quickenPrice}:{}),...(wisdomPrice!==undefined?{wisdom:wisdomPrice}:{})},[
    {key:'heal',label:`${battle.potions.heal.name}价格（羽币）`,type:'number',min:1,max:100000,step:1},{key:'revive',label:`${battle.potions.revive.name}价格（羽币）`,type:'number',min:1,max:100000,step:1},
    ...(fruit?[{key:'fruit',label:`${fruit.name}价格（羽币一个）`,type:'number' as const,min:1,max:100000,step:1}]:[]),
    ...(eggPrice!==undefined?[{key:'egg',label:'灵蛋价格（羽币一颗）',type:'number' as const,min:1,max:100000,step:1}]:[]),
    ...(pokePrice!==undefined?[{key:'pokeEgg',label:'宝可梦灵蛋价格（羽币一颗）',type:'number' as const,min:1,max:100000,step:1}]:[]),
-   ...(quickenPrice!==undefined?[{key:'quicken',label:'催灵火价格（羽币一把）',type:'number' as const,min:1,max:100000,step:1}]:[])],
-  x=>({heal:Number(x.heal),revive:Number(x.revive),...(x.fruit!==undefined?{fruit:Number(x.fruit)}:{}),...(x.egg!==undefined?{egg:Number(x.egg)}:{}),...(x.pokeEgg!==undefined?{pokeEgg:Number(x.pokeEgg)}:{}),...(x.quicken!==undefined?{quicken:Number(x.quicken)}:{})}),'改价从下一次购买起生效，已经存着的丹药、灵果、灵蛋和赏赐的催灵火不受影响；球友正开着旧价格的确认框时会提示刷新。会记入宗门事务记录。');
+   ...(quickenPrice!==undefined?[{key:'quicken',label:'催灵火价格（羽币一把）',type:'number' as const,min:1,max:100000,step:1}]:[]),
+   ...(wisdomPrice!==undefined?[{key:'wisdom',label:'悟道丹价格（羽币一颗）',type:'number' as const,min:1,max:100000,step:1}]:[])],
+  x=>({heal:Number(x.heal),revive:Number(x.revive),...(x.fruit!==undefined?{fruit:Number(x.fruit)}:{}),...(x.egg!==undefined?{egg:Number(x.egg)}:{}),...(x.pokeEgg!==undefined?{pokeEgg:Number(x.pokeEgg)}:{}),...(x.quicken!==undefined?{quicken:Number(x.quicken)}:{}),...(x.wisdom!==undefined?{wisdom:Number(x.wisdom)}:{})}),'改价从下一次购买起生效，已经存着的丹药、灵果、灵蛋和赏赐的催灵火不受影响；球友正开着旧价格的确认框时会提示刷新。会记入宗门事务记录。');
  const L=battle.limits;
  const limits=()=>open('出征上限','petBattleLimits',{perDay:L.perDay,perWeek:L.perWeek,challengedPerDay:L.challengedPerDay},[
    {key:'perDay',label:'每人每天出征次数',type:'number',min:1,max:20,step:1},{key:'perWeek',label:'每人每周出征次数',type:'number',min:1,max:100,step:1},{key:'challengedPerDay',label:'每只灵宠每天最多被挑战次数',type:'number',min:1,max:20,step:1}],

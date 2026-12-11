@@ -6,7 +6,7 @@ import React,{act} from 'react';
 import {create} from 'react-test-renderer';
 
 await build({entryPoints:['app/pet-battle.tsx'],outfile:'.test-output/pet-battle-ui.mjs',bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('.')},external:['react','react/*','react-dom','react-dom/*'],loader:{'.css':'empty','.webp':'empty','.png':'empty'},logLevel:'error'});
-const {PetBattleSection,PetVitals,PetSkills,PetOwnerTools}=await import(pathToFileURL(resolve('.test-output/pet-battle-ui.mjs')).href);
+const {PetBattleSection,PetVitals,PetOwnerTools}=await import(pathToFileURL(resolve('.test-output/pet-battle-ui.mjs')).href);
 const {fight,petMaxHp}=await import(pathToFileURL(resolve('.test-output/pet-battle-ui.mjs')).href).then(()=>build({entryPoints:['lib/domain/pet-battle-rules.ts'],outfile:'.test-output/pet-battle-rules.mjs',bundle:true,platform:'node',format:'esm',logLevel:'error'})).then(()=>import(pathToFileURL(resolve('.test-output/pet-battle-rules.mjs')).href));
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 globalThis.addEventListener=()=>{};globalThis.removeEventListener=()=>{};globalThis.location={origin:'https://club.example'};
@@ -112,9 +112,7 @@ try{
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle({pets:{p1:{hp:10,max,full:5*3600000,wounded:true,spirit:false,wins:0,losses:1}}}),balance:500,open,busy:false}));
  assert.ok(page().includes(`气血 10/${max}`));assert.ok(page().includes('重伤'));
  assert.ok(page().includes(`气血回到 ${Math.ceil(max*0.25)}（25%）就好，不用回满`),'重伤 ends at a quarter, not at full');assert.ok(page().includes('在那之前开始的活动里它不算携带'));
- assert.ok(!page().includes('燃心伤害'),'the moves are in PetSkills');
- if(renderer)await act(()=>renderer.unmount());await act(()=>{renderer=create(React.createElement(PetSkills,{pet:pet()}))});
- assert.ok(page().includes('燃心伤害 ×1，下一击 ×2（化形解锁）'));assert.ok(!page().includes('狐火伤害 ×1.6（'),'the third move is open for an adult');
+ assert.ok(!page().includes('燃心伤害'),'the moves are in app/pet-skills.tsx (tests/pet-skills-ui.mjs)');
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle({pets:{p1:{hp:10,max,full:5*3600000,wounded:true,spirit:false,wins:0,losses:1}}}),balance:500,open,busy:false}));
  await act(()=>button('还魂丹').props.onClick());
  assert.equal(forms.at(-1).action,'petPotion');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'p1',kind:'revive',expectedPrice:300});

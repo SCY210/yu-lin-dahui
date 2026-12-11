@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import {build} from 'esbuild';import {mkdirSync} from 'node:fs';import {resolve} from 'node:path';import {pathToFileURL} from 'node:url';import React,{act} from 'react';import renderer from 'react-test-renderer';
+
+// 技能与秘术 (app/pet-skills.tsx): levels and the next level's cost in 悟道丹, locked moves, 秘术 to learn (grown only),
+// which one is carried, and buying 悟道丹 in the 商店; each button opens the confirmation for the right action.
+mkdirSync('.test-output',{recursive:true});
+await build({stdin:{contents:"export {PetSkillPanel,WisdomCard} from './app/pet-skills.tsx';",resolveDir:resolve('.'),loader:'ts'},outfile:'.test-output/pet-skills-ui.mjs',bundle:true,platform:'node',format:'esm',jsx:'automatic',external:['react','react-dom','react-test-renderer'],loader:{'.css':'empty'},logLevel:'warning'});
+const {PetSkillPanel,WisdomCard}=await import(pathToFileURL(resolve('.test-output/pet-skills-ui.mjs')).href);
+const prior=globalThis.IS_REACT_ACT_ENVIRONMENT;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n)?n.map(text).join(''):n?.children?.map(text).join('')??'';
+let ui;const opened=[];const open=(title,action,payload,fields,map,note)=>opened.push({title,action,payload,fields,mapped:map(payload),note});
+const buttons=()=>ui.root.findAllByType('button'),button=s=>buttons().find(b=>text(b).includes(s)),page=()=>text(ui.toJSON());
+const learning=(held,pets)=>({wisdom:{name:'悟道丹',price:30,held,limit:60},owner:false,pets});
+try{
+ const fox={id:'f1',kind:'fire',stage:'adult'};
+ await act(()=>{ui=renderer.create(React.createElement(PetSkillPanel,{pet:fox,learning:learning(5,{f1:{skills:{foxfire:5,spark:2,sanmei:2},arts:['sanmei'],artOn:'sanmei',equipped:['sanmei']}}),open,busy:false}))});
+ assert.ok(page().includes('储物戒里有 5 颗悟道丹'));
+ assert.ok(page().includes('狐火 Lv.5')&&page().includes('冷却 −1')&&page().includes('已满级'),page());
+ assert.ok(page().includes('火星 Lv.2'));assert.ok(page().includes('燃心伤害 ×1，下一击 ×2（化形解锁）'),'a locked move shows what it does and when it opens');assert.ok(page().includes('燃心')&&page().includes('化形解锁'),'locked moves greyed with the stage that opens them');
+ await act(()=>button('修炼到 Lv.3 · 2 颗').props.onClick());
+ assert.deepEqual(opened.at(-1).mapped,{petId:'f1',skill:'spark'});assert.equal(opened.at(-1).action,'petSkillUp');assert.match(opened.at(-1).note,/用 2 颗悟道丹，把火星从 Lv.2 修炼到 Lv.3/);
+ assert.ok(page().includes('三昧真火 Lv.2')&&page().includes('带着'));
+ await act(()=>button('学习 · 3 颗').props.onClick());assert.deepEqual(opened.at(-1).mapped,{petId:'f1',art:'pojun'});assert.equal(opened.at(-1).action,'petArtLearn');
+ assert.ok(!page().includes('玄冰封'),'only its element and 破军');
+ assert.equal(button('修炼到 Lv.3 · 3 颗').props.disabled,false,'三昧真火 Lv.2→3 takes 3');
+ // learnt both: a grown pet switches which one it carries; too few pills: the buttons say so
+ await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:fox,learning:learning(1,{f1:{skills:{sanmei:2,pojun:1},arts:['sanmei','pojun'],artOn:'sanmei',equipped:['sanmei']}}),open,busy:false})));
+ await act(()=>button('换成这个').props.onClick());assert.deepEqual(opened.at(-1).mapped,{petId:'f1',art:'pojun'});assert.equal(opened.at(-1).action,'petArtEquip');
+ assert.ok(button('要 3 颗（有 1）').props.disabled);
+ // a baby: two moves, no 秘术 yet
+ await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'b',kind:'water',stage:'baby'},learning:learning(9,{b:{skills:{},arts:[],artOn:null,equipped:[]}}),open,busy:false})));
+ assert.ok(page().includes('成年以后才能学'));assert.ok(!button('学习'));
+ await act(()=>ui.unmount());
+ // the 商店 card: buy several at once at the price shown
+ const data={treasureShop:{balance:100,pets:{battle:{learning:learning(58,{})}}}};
+ await act(()=>{ui=renderer.create(React.createElement(WisdomCard,{data,open,busy:false}))});
+ assert.ok(page().includes('持有 58 颗'));await act(()=>button('买下').props.onClick());
+ assert.equal(opened.at(-1).action,'petWisdomBuy');assert.equal(opened.at(-1).fields[0].max,2,'room for two more');assert.deepEqual(opened.at(-1).mapped,{quantity:2,expectedPrice:30});
+ await act(()=>ui.update(React.createElement(WisdomCard,{data:{treasureShop:{balance:100,pets:{battle:{learning:learning(60,{})}}}},open,busy:false})));assert.ok(button('最多存 60 颗').props.disabled);
+ await act(()=>ui.unmount());
+ console.log('PASS pet skills ui: levels and costs, locked moves, 秘术 to learn and carry, too few pills, babies, buying 悟道丹');
+}finally{globalThis.IS_REACT_ACT_ENVIRONMENT=prior}

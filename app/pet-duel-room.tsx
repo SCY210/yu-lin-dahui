@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
-import {elementOf,skillsAt,type FightStage} from '../lib/domain/pet-battle-rules';
+import {elementOf,movesOf,skillLevelOf,type FightStage} from '../lib/domain/pet-battle-rules';
 import {duelElement,type DuelFighter,type DuelMove,type DuelState} from '../lib/domain/pet-duel-rules';
 import {duelEndText,duelStepText} from '../lib/client/pet-duel';
 import {holdReplayOpen} from '../lib/client/pet-news';
@@ -95,7 +95,8 @@ function Fight({view,left,send,onClose}:{view:RoomView;left:number|null;send:(m:
  const waiting=st.end?undefined:st.replace??st.turn,myTurn=waiting===you,choosing=st.replace===you;
  const pets=useMemo(()=>[st.sides[0].pets.map(p=>({name:p.name,kind:p.f.kind})),st.sides[1].pets.map(p=>({name:p.name,kind:p.f.kind}))] as [{name:string;kind:string}[],{name:string;kind:string}[]],[st]);
  const lines=st.steps.slice(-8).reverse().map(x=>({n:x.n,text:duelStepText(x,you,view.names,pets)}));
- const edge=duelElement(me.f.kind,foe.f.kind),skills=skillsAt(me.f.kind,me.f.stage as FightStage).filter(s=>s.id!=='rebirth');
+ // its own moves at their levels, then the 秘术 it carries (docs/PET_SKILLS.md)
+ const edge=duelElement(me.f.kind,foe.f.kind),skills=movesOf(me.f,st.bv).filter(s=>s.id!=='rebirth');
  const move=(m:DuelMove)=>send({t:'move',move:m});
  const away=view.absent[them]!==null;
  return <div className="pd-fight">
@@ -112,7 +113,7 @@ function Fight({view,left,send,onClose}:{view:RoomView;left:number|null;send:(m:
    {myTurn&&!choosing&&<div className="pd-moves">
     <small>{edge>1?'你克制对方，伤害 ×1.3':edge<1?'你被对方克制，伤害 ×0.77':'五行无克'}</small>
     {skills.map(s=>{const cd=me.cd[s.id]??0;return <button key={s.id} type="button" className={cd?'ghost':'secondary'} disabled={!!cd} onClick={()=>move({type:'skill',skill:s.id})} title={s.effect}>
-     <b>{s.name}{cd?` · 冷却 ${cd}`:''}</b><small>{s.effect}</small></button>})}
+     <b>{s.name}{st.bv>=7&&skillLevelOf(me.f,s.id,st.bv)>1?` Lv.${skillLevelOf(me.f,s.id,st.bv)}`:''}{cd?` · 冷却 ${cd}`:''}</b><small>{s.effect}</small></button>})}
    </div>}
    {myTurn&&mine.pets.length>1&&<div className="pd-switch">{mine.pets.map((p,k)=>k!==mine.active&&p.hp>0&&<button key={k} type="button" className="ghost" onClick={()=>move({type:'switch',to:k})}>
     {choosing?'派':'换上'}{p.name||label(p.f.kind)}（{p.hp}/{p.f.max}）</button>)}</div>}

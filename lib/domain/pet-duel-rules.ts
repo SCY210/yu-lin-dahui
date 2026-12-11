@@ -1,5 +1,5 @@
 import type {PetKind} from './pet-catalog';
-import {battleRulesVersion,beats,damaging,elementOf,heals,hitsOf,side,skillsAt,type Fighter,type FightStage,type Side,type Skill,type SkillId} from './pet-battle-rules';
+import {artPower,battleRulesVersion,beats,damaging,elementOf,heals,hitsOf,isArt,movesOf,side,skillDamageFactor,skillHealFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId} from './pet-battle-rules';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
  * Everything here is pure: the room (lib/pet-duel-room.ts) keeps a DuelState, applies each move with applyDuelMove and
@@ -45,11 +45,11 @@ export function startDuel(teams:[{playerId:string;pets:DuelFighter[]},{playerId:
  return {v:duelRulesVersion,bv,rng:seed>>>0,turn,sides,steps:[]};
 }
 /** The skills it may use now: those of its stage, not cooling down. 涅槃 works by itself. */
-export function readySkills(st:DuelState,i:0|1):Skill[]{const me=activeOf(st,i);return skillsAt(me.f.kind,me.f.stage).filter(s=>s.id!=='rebirth'&&!(me.cd[s.id]??0))}
+export function readySkills(st:DuelState,i:0|1):Skill[]{const me=activeOf(st,i);return movesOf(me.f,st.bv).filter(s=>s.id!=='rebirth'&&!(me.cd[s.id]??0))}
 /** What a player who lets the time run out does: the plain attack, or the first pet still standing. */
 export function timeoutMove(st:DuelState,i:0|1):DuelMove{
  if(st.replace===i)return {type:'switch',to:st.sides[i].pets.findIndex(p=>p.hp>0)};
- return {type:'skill',skill:readySkills(st,i)[0]?.id??skillsAt(activeOf(st,i).f.kind,activeOf(st,i).f.stage)[0].id};
+ return {type:'skill',skill:readySkills(st,i)[0]?.id??movesOf(activeOf(st,i).f,st.bv)[0].id};
 }
 /** Whose choice it is now, if the duel is not over. */
 export const duelWaitingFor=(st:DuelState):0|1|undefined=>st.end?undefined:st.replace??st.turn;
@@ -87,7 +87,7 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
   me.active=move.to;me.pets[move.to].fresh=true;
   st.steps.push({n:st.steps.length,by:i,pet:move.to,kind:'switch',to:move.to,name:me.pets[move.to].name,...snapshot(st)});
  }else{
-  const skill=skillsAt(p.f.kind,p.f.stage).find(s=>s.id===move.skill);
+  const skill=movesOf(p.f,st.bv).find(s=>s.id===move.skill);
   if(!skill||skill.id==='rebirth'||(p.cd[skill.id]??0))throw new Error('这个技能现在用不了');
   act(st,i,skill);
   if(!st.end){
@@ -137,8 +137,10 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(me.stunned){me.stunned=false;step.kind='skip';step.stunned=true;step.note='被麻痹，动弹不得';st.steps.push(step);return}
  if(me.foiled){me.foiled=false;step.kind='skip';step.foiled=true;step.note='被声东击西骗过，扑了个空';me.missed=true;st.steps.push(step);return}
  if(move.cd)me.cd[move.id]=move.cd;
- const hits:DuelHit[]=[],mult=damaging[move.id];
- if(hitsOf[move.id]){for(let k=0;k<hitsOf[move.id]!;k++)if(!k||foe.hp>0)hits.push(hit(st,me,foe,mult!))}
+ const v=st.bv,lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv):undefined;
+ const base=damaging[move.id],hits:DuelHit[]=[],mult=base===undefined?undefined:v>=7?base*skillDamageFactor(lv):base;
+ if(art){if(art.mult!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(hit(st,me,foe,art.mult,{ignoreDef:move.id==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
+ else if(hitsOf[move.id]){for(let k=0;k<hitsOf[move.id]!;k++)if(!k||foe.hp>0)hits.push(hit(st,me,foe,mult!))}
  else if(move.id==='rend')hits.push(hit(st,me,foe,mult!,{crit:0.36}));
  else if(move.id==='ambush')hits.push(hit(st,me,foe,wasFresh||foeMissed?mult!:1));
  else if(move.id==='surge')hits.push(hit(st,me,foe,mult!,{noWeak:true}));
@@ -147,6 +149,9 @@ function act(st:DuelState,i:0|1,move:Skill){
  const landed=hits.length>0&&hits.every(h=>!h.miss);
  if(move.id==='spark'&&landed){foe.burn=3;foe.burnBy='spark';step.note='灼烧'}
  if(move.id==='coil'&&landed){foe.burn=3;foe.burnBy='coil';step.note='中毒'}
+ if(move.id==='sanmei'&&landed){foe.burn=3;foe.burnBy='spark';step.note='三昧真火灼烧'}
+ if(move.id==='xuanbing'&&landed&&draw(st)<art!.odds!&&foe.hp>0){foe.stunned=true;step.note='冰封'}
+ if(move.id==='budong'){me.guard=Math.max(me.guard,2);step.note='不动明王护体'}
  if(move.id==='howl'&&landed&&draw(st)<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
  if(move.id==='flash'&&landed&&draw(st)<0.2&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
  if(move.id==='shell'){me.guard=Math.max(me.guard,2);step.note='玄甲护体'}
@@ -154,14 +159,14 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(move.id==='soar'){me.dodge=true;me.dodgeOdds=1;step.note='扶摇而上'}
  if(move.id==='cry'||move.id==='lull'){foe.weak=3;step.note='对方攻击下降'}
  if(move.id==='mend'){me.guard=Math.max(me.guard,1);step.note='月华护体'}
- if(move.id==='bubble'){for(const s of skillsAt(foe.f.kind,foe.f.stage))if(s.cd>0&&s.id!=='rebirth')foe.cd[s.id]=(foe.cd[s.id]??0)+1;step.note='对方技能冷却 +1'}
+ if(move.id==='bubble'){for(const s of movesOf(foe.f,v))if(s.cd>0&&s.id!=='rebirth')foe.cd[s.id]=(foe.cd[s.id]??0)+1;step.note='对方技能冷却 +1'}
  if(move.id==='kindle'){me.charged=true;step.note='下一击 ×2'}
  if(move.id==='veil'){me.guard=Math.max(me.guard,1);step.note='水幕护体'}
  if(move.id==='jade'){me.armor=3;step.note='防御上升'}
  if(move.id==='bliss'){me.guard=Math.max(me.guard,2);step.note='祥瑞护体'}
  if(move.id==='lurk'){me.dodge=true;me.dodgeOdds=lurkOdds;step.note='潜伏起来'}
  if(move.id==='feint'&&landed&&draw(st)<feintOdds){foe.foiled=true;step.note='声东击西'}
- const share=heals[move.id];
+ const share=art?.heal??(heals[move.id]===undefined?undefined:v>=7?heals[move.id]!*skillHealFactor(lv):heals[move.id]);
  if(share!==undefined){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(me.f.max*share));step.heal=me.hp-before}
  if(move.id==='swallow'){const dealt=hits.reduce((n,h)=>n+h.damage,0),before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(dealt/2));if(me.hp>before)step.heal=me.hp-before}
  if(hits.length){step.hits=hits;me.missed=!landed}
