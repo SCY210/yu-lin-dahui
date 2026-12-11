@@ -5,6 +5,7 @@ import {coinRewardStart} from './coin-reward-clock';
 import {grantPetLaunchGifts} from './domain/pet-launch-gifts';
 import {migratePetLevelCurve} from './domain/pet-level-curve';
 import {migratePetLevelBaseline} from './domain/pet-level-baseline';
+import {fixPetLevelInflation} from './domain/pet-level-inflation';
 import {autoCarry} from './domain/pets';
 import {advancePetRaid} from './domain/pet-raid';
 import {startDuePointsSessions} from './domain/points-auto-start';
@@ -31,7 +32,7 @@ async function maintain(state:State,restore:()=>State,now:number,retry:boolean):
  const ownershipChanged=ensureClubOwner(state),attendanceChanged=enableDefaultAttendance(state,now),rankingChanged=enableSignedRanking(state,now),allRankedChanged=enableAllRanked(state,now),rankedEventsChanged=enableRoleRankedEvents(state,now),realmMigration=enableEloRealms(state,now);
  // While nothing has changed yet, this state is exactly the stored revision, so the clock-driven 修为 refresh and the
  // coin ledger can be shared between requests of the same revision (lib/club-view-shared.ts).
- const launchGiftsChanged=grantPetLaunchGifts(state,now),levelCurveChanged=migratePetLevelCurve(state,now),levelBaselineChanged=migratePetLevelBaseline(state,now),carryChanged=[autoCarry(state,now),advancePetRaid(state,now)].some(Boolean);
+ const launchGiftsChanged=grantPetLaunchGifts(state,now),levelCurveChanged=migratePetLevelCurve(state,now),levelBaselineChanged=[migratePetLevelBaseline(state,now),fixPetLevelInflation(state,now)].some(Boolean),carryChanged=[autoCarry(state,now),advancePetRaid(state,now)].some(Boolean);
  const quiet=!launchGiftsChanged&&!levelCurveChanged&&!levelBaselineChanged&&!carryChanged&&!ownershipChanged&&!attendanceChanged&&!rankingChanged&&!allRankedChanged&&!rankedEventsChanged&&!realmMigration;
  const strengthMerge=quiet&&state.settings.initialized&&state.settings.strengthVersion===strengthAlgorithm?refreshStrength(state,now):mergeStrengthRating(state,now);
  const pointsStarted=await startDuePointsSessions(state,now,apply);

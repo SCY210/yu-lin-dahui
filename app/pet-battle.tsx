@@ -3,7 +3,7 @@ import {lazy,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
-import {winnerHpAt,winnerMaxSince,winnerMaxShare,winnerHealSince,clearImmune,battleRecovery,battleRulesVersion,replayableFrom,battleSpirit,fineOf,levelBully,rewardShare,stageRank,elementFactor,elementOf,fight,recoverLine,recoverShare,sortieShare,woundHealAt,woundLine,woundShare,hourShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
+import {winnerHpAt,winnerMaxSince,winnerMaxShare,winnerHealSince,clearImmune,battleRecovery,battleRulesVersion,replayableFrom,battleSpirit,fineOf,levelBully,levelShare,rewardShare,stageRank,elementFactor,elementOf,fight,recoverLine,recoverShare,sortieShare,woundHealAt,woundLine,woundShare,hourShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
 import {PetMark} from './pet-mark';
 import {ropeLine,ropeOutcome,ropePct} from '../lib/client/rope-result';
 import {holdReplayOpen} from '../lib/client/pet-news';
@@ -91,7 +91,8 @@ type Rank={stage:FightStage;level:number};
 /** What a win brings (以大欺小 by stage and, from v19, by level: rewardShare) and what losing costs (fineOf). */
 export function stakes(mine:Rank,theirs:Rank){
  const s=rewardShare(mine,theirs,battleRulesVersion),fine=fineOf(theirs,mine,battleRulesVersion);
- const ds=stageRank[mine.stage]-stageRank[theirs.stage],dl=mine.level-theirs.level,gap=[ds>0?`高 ${ds} 阶`:'',dl>0?`高 ${dl} 级`:''].filter(Boolean).join('、');
+ // a level gap is named only once it takes something off (v21: 10 levels or more)
+ const ds=stageRank[mine.stage]-stageRank[theirs.stage],dl=mine.level-theirs.level,gap=[ds>0?`高 ${ds} 阶`:'',levelShare(mine.level,theirs.level,battleRulesVersion)<1?`高 ${dl} 级`:''].filter(Boolean).join('、');
  const win=s>=1?`赢了得到战意，还能回复上限 ${Math.round(winnerMaxShare*100)}% 的气血。`:s<=0?`你比对方${gap}，赢了没有战意、击倒羽币和亲密，也不回血。`:`你比对方${gap}，赢了击倒羽币、亲密和回血只有平常的 ${Math.round(s*100)}%（回复上限 ${Math.round(winnerMaxShare*s*100)}% 的气血）。`;
  return win+(fine?`输了扣 ${fine} 羽币。`:'');
 }

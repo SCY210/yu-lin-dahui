@@ -5,10 +5,10 @@ import {isNature,petNatures,type NatureId} from './pet-natures';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=20;
+export const battleRulesVersion=21;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
- * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）。 */
+ * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）；v21 等级压制从相差 10 级才开始（levelGrace）。 */
 export const replayableFrom=2;
 export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip','petLoadout','petRaidHit'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
@@ -77,11 +77,18 @@ export const winShare=(winner:FightStage,loser:FightStage)=>bullyShare[Math.max(
 /** 打等级比自己低的（v19 起，2026-12-11 宗主）：赢家每比输家高 1 级，击倒羽币、亲密和赢了回血少一成，高 10 级以上就都没有，
  * 也不得战意。和以大欺小（品阶）相乘。 */
 export const levelBully={since:19,per:0.1};
-export const levelShare=(winner:number,loser:number,v:number)=>v<levelBully.since?1:Math.max(0,1-levelBully.per*Math.max(0,winner-loser));
+/** v21 (2026-12-11 宗主: 只有相差 10 级或高一个品阶才开始减少)：高不到 10 级照拿满（击倒 10 羽币、回复上限 50% 气血），
+ * 从高 10 级起每级少一成：高 10 级九成，高 19 级以上就都没有。品阶的以大欺小照旧相乘。 */
+export const levelGrace={since:21,free:9};
+export const levelShare=(winner:number,loser:number,v:number)=>{
+ if(v<levelBully.since)return 1;
+ const gap=Math.max(0,winner-loser)-(v>=levelGrace.since?levelGrace.free:0);
+ return Math.max(0,1-levelBully.per*Math.max(0,gap));
+};
 /** What a win over `loser` still brings `winner`, under rules `v`: 1 is all of it. */
 export const rewardShare=(winner:{stage:FightStage;level:number},loser:{stage:FightStage;level:number},v:number)=>winShare(winner.stage,loser.stage)*levelShare(winner.level,loser.level,v);
-/** 斗法输了扣羽币（v19 起，2026-12-11 宗主）：输的一方，出征的和守家的都算，扣 coins × rewardShare（赢家是对方：被比自己高很多的打输了
- * 扣得少，以下犯上输了扣满），营救不扣；囊中不够就扣到 0 为止。 */
+/** 斗法输了扣羽币（v19 起，2026-12-11 宗主）：只有出征的一方输了才扣（守家输了不扣），扣 coins × rewardShare（赢家是对方：
+ * 被比自己高很多的打输了扣得少，以下犯上输了扣满），营救不扣；囊中不够就扣到 0 为止。 */
 export const loseFine={since:19,coins:5};
 export const fineOf=(winner:{stage:FightStage;level:number},loser:{stage:FightStage;level:number},v:number)=>v<loseFine.since?0:Math.round(loseFine.coins*rewardShare(winner,loser,v));
 /** 战意: what winning brings to the next activity. Coins and season points are worked out from the records. */

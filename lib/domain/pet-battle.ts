@@ -204,11 +204,11 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
   theirs.challenged=[...recent(theirs.challenged,now,8*day),now];
   h.sorties=[...keepSorties(L,h.sorties,now),now];
  }
- // 斗法输了扣羽币 (v19): not in a rescue; only what the loser has
- const loser=sides[1-r.winner as 0|1].p,fine=rescue?0:Math.min(treasureBalance(s,loser.id),fineOf(won,lost,battleRulesVersion));
+ // 斗法输了扣羽币 (v19): only the side that set out, when it loses (2026-12-11 宗主); not in a rescue; only what it has
+ const fine=rescue||r.winner===0?0:Math.min(treasureBalance(s,p.id),fineOf(won,lost,battleRulesVersion));
  const coins=r.knockout?Math.round(battleSpirit.knockout*share):0,log:PetBattleLog={id:c.requestId,at:now,v:battleRulesVersion,seed,attacker,defender,winner:r.winner,knockout:r.knockout,coins,...(fine?{fine}:{}),...(rescue?{rescue:rescue.pet.id}:{})};
  if(coins)appendTreasureLedger(s,{playerId:sides[r.winner].p.id,delta:coins,kind:'prize',reason:'斗法击倒对方',actor:a.id,at:now,requestId:`pet-battle:${c.requestId}`});
- if(fine)appendTreasureLedger(s,{playerId:loser.id,delta:-fine,kind:'redeem',reason:'斗法输了',actor:a.id,at:now,requestId:`pet-battle-fine:${c.requestId}`});
+ if(fine)appendTreasureLedger(s,{playerId:p.id,delta:-fine,kind:'redeem',reason:'斗法输了',actor:a.id,at:now,requestId:`pet-battle-fine:${c.requestId}`});
  for(const x of sides)x.h.battles=[log,...(x.h.battles??[])].slice(0,battleLogLimit);
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBattle',reason:'灵宠斗法',changes:{attacker:p.id,defender:q.id,winner:sides[r.winner].p.id,knockout:r.knockout,battleId:log.id,...(rescue?{rescue:rescue.pet.id,rescued:r.winner===0}:{}),...(revenge?{revenge:true}:{})}});
  return log;
