@@ -3,7 +3,7 @@ import {lazy,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
-import {winnerHpAt,winnerMaxSince,winnerMaxShare,winnerHealSince,clearImmune,battleRecovery,battleRulesVersion,replayableFrom,battleSpirit,winShare,elementFactor,elementOf,fight,recoverLine,recoverShare,sortieShare,woundHealAt,woundLine,woundShare,hourShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
+import {winnerHpAt,winnerMaxSince,winnerMaxShare,winnerHealSince,clearImmune,battleRecovery,battleRulesVersion,replayableFrom,battleSpirit,fineOf,levelBully,rewardShare,stageRank,elementFactor,elementOf,fight,recoverLine,recoverShare,sortieShare,woundHealAt,woundLine,woundShare,hourShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
 import {PetMark} from './pet-mark';
 import {ropeLine,ropeOutcome,ropePct} from '../lib/client/rope-result';
 import {holdReplayOpen} from '../lib/client/pet-news';
@@ -87,11 +87,17 @@ export function offReason(o:Opponent){
 export function fightersOf(data:ClubData,battle:BattleView){
  return data.treasureShop.pets.items.filter(p=>p.stage!=='egg'&&battle.pets[p.id]&&!battle.capture?.away[p.id]);
 }
-/** 以大欺小 (winShare): what a win over a lower stage still brings. */
-function bully(mine:FightStage,theirs:FightStage){const s=winShare(mine,theirs);return s===1?'':s===0.5?'你高对方一阶，赢了击倒羽币和亲密减半。':'你高对方两阶，赢了击倒羽币和亲密只得三分之一。'}
+type Rank={stage:FightStage;level:number};
+/** What a win brings (以大欺小 by stage and, from v19, by level: rewardShare) and what losing costs (fineOf). */
+export function stakes(mine:Rank,theirs:Rank){
+ const s=rewardShare(mine,theirs,battleRulesVersion),fine=fineOf(theirs,mine,battleRulesVersion);
+ const ds=stageRank[mine.stage]-stageRank[theirs.stage],dl=mine.level-theirs.level,gap=[ds>0?`高 ${ds} 阶`:'',dl>0?`高 ${dl} 级`:''].filter(Boolean).join('、');
+ const win=s>=1?`赢了得到战意，还能回复上限 ${Math.round(winnerMaxShare*100)}% 的气血。`:s<=0?`你比对方${gap}，赢了没有战意、击倒羽币和亲密，也不回血。`:`你比对方${gap}，赢了击倒羽币、亲密和回血只有平常的 ${Math.round(s*100)}%（回复上限 ${Math.round(winnerMaxShare*s*100)}% 的气血）。`;
+ return win+(fine?`输了扣 ${fine} 羽币。`:'');
+}
 export function askChallenge(open:CardContext['open'],battle:BattleView,mine:Pet,v:Fighter,o:Opponent){
  open('派灵宠出征','petBattle',{targetId:o.playerId,petId:mine.id},[],x=>({targetId:x.targetId,petId:x.petId}),
-  `派「${mine.name||label(mine.kind)}」（${petStageNames[mine.stage]} Lv.${mine.level}，气血 ${v.hp}/${v.max}）去挑战 ${o.name} 的${label(o.kind)}${o.standIn?'（带着的那只重伤了，由它替补守家）':''}（${petStageNames[o.stage]} Lv.${o.level}，气血 ${o.hp}/${o.max}）。${elementOf(mine.kind as never)}对${elementOf(o.kind as never)}，${relation(mine.kind,o.kind)}。打完不会回满血，被打空就重伤、缺席下一场活动；赢了得到战意，还能回复上限 50% 的气血。${bully(mine.stage as FightStage,o.stage)}出征次数还剩 ${sortiesOf(battle).left}/${battle.limits.sortieCap}，用掉的每 ${battle.limits.sortieEvery} 分钟回来 1 次。`);
+  `派「${mine.name||label(mine.kind)}」（${petStageNames[mine.stage]} Lv.${mine.level}，气血 ${v.hp}/${v.max}）去挑战 ${o.name} 的${label(o.kind)}${o.standIn?'（带着的那只重伤了，由它替补守家）':''}（${petStageNames[o.stage]} Lv.${o.level}，气血 ${o.hp}/${o.max}）。${elementOf(mine.kind as never)}对${elementOf(o.kind as never)}，${relation(mine.kind,o.kind)}。打完不会回满血，被打空就重伤、缺席下一场活动；${stakes({stage:mine.stage as FightStage,level:mine.level},{stage:o.stage,level:o.level})}出征次数还剩 ${sortiesOf(battle).left}/${battle.limits.sortieCap}，用掉的每 ${battle.limits.sortieEvery} 分钟回来 1 次。`);
 }
 export function askRescue(open:CardContext['open'],mine:Pet,v:Fighter,petId:string,a:Away){
  if(!a.guard)return;
@@ -274,7 +280,7 @@ function BattleLine({b}:{b:Log}){
  const me=b.side,won=b.winner===me,when=new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(b.at);
  const mine=me===0?b.attacker:b.defender,theirs=me===0?b.defender:b.attacker,who=me===0?b.defenderName:b.attackerName;
  return <div><b className={won?'win':'lose'}>{won?'胜':'负'}</b>{me===0?`你的${mine.name||label(mine.kind)}${b.rescue?'去营救，':''}挑战${who}的${label(theirs.kind)}`:`${who}派${label(theirs.kind)}${b.rescue?'来营救，':'来'}挑战你的${mine.name||label(mine.kind)}`}
-  {b.knockout?(won?' · 击倒对方':' · 被击倒'):''}{b.knockout&&won&&b.coins?` · +${b.coins} 羽币`:''}
+  {b.knockout?(won?' · 击倒对方':' · 被击倒'):''}{b.knockout&&won&&b.coins?` · +${b.coins} 羽币`:''}{!won&&b.fine?` · 扣 ${b.fine} 羽币`:''}
   {b.rescue?(me===0?(won?' · 救回来了':' · 没能救回'):(won?' · 守住了':' · 被对方救走了')):''}
   {b.rope?' · '+ropeLine(b.rope,me):''}<small>{when}</small></div>;
 }
@@ -305,9 +311,11 @@ function BattleReplay({log,onClose,onRope}:{log:Log;onClose:()=>void;onRope?:()=
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose()};addEventListener('keydown',key);return()=>removeEventListener('keydown',key)},[onClose]);
  const shown=at<0?null:steps[Math.min(at,steps.length-1)];
  // at the end, the winner's 气血 as it was kept: 赢了回血 (winnerHp) puts some of what it lost back
- const healed=done&&result&&log.at>=winnerHealSince?winnerHpAt(log.at,log.winner,[log.attacker.hp,log.defender.hp][log.winner]!,result.hp[log.winner]!,[log.attacker.max,log.defender.max][log.winner]!):undefined;
+ // from v19 a win over a lower stage or level brings less back (rewardShare)
+ const pair=[log.attacker,log.defender],share=log.v>=levelBully.since?rewardShare(pair[log.winner]!,pair[1-log.winner]!,log.v):1;
+ const healed=done&&result&&log.at>=winnerHealSince?winnerHpAt(log.at,log.winner,[log.attacker.hp,log.defender.hp][log.winner]!,result.hp[log.winner]!,[log.attacker.max,log.defender.max][log.winner]!,share):undefined;
  const hp=done&&result?result.hp.map((x,i)=>i===log.winner&&healed!==undefined?healed:x):shown?shown.hp:[log.attacker.hp,log.defender.hp];
- const back=healed!==undefined&&result&&healed>result.hp[log.winner]!?(log.at>=winnerMaxSince?`${names[log.winner]}赢了，回复上限 ${Math.round(winnerMaxShare*100)}% 的气血，现在 ${healed}。`:log.winner===1?`${names[1]}守住了家，气血回到开打前的 ${healed}。`:`${names[0]}赢了，补回这场掉的一半气血，现在 ${healed}。`):'';
+ const back=healed!==undefined&&result&&healed>result.hp[log.winner]!?(log.at>=winnerMaxSince?`${names[log.winner]}赢了，回复上限 ${Math.round(winnerMaxShare*share*100)}% 的气血，现在 ${healed}。`:log.winner===1?`${names[1]}守住了家，气血回到开打前的 ${healed}。`:`${names[0]}赢了，补回这场掉的一半气血，现在 ${healed}。`):'';
  const won=log.winner===log.side;
  const src=`/lingchong/arena.html?a=${log.attacker.kind}&as=${log.attacker.stage}&b=${log.defender.kind}&bs=${log.defender.stage}`;
  return <div className="pb-replay" role="dialog" aria-modal="true" aria-label="斗法回放">
