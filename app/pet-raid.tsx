@@ -156,6 +156,8 @@ function RaidStage({go,raid:r,live,now,onClose}:{go:Live|Log;raid:Raid;live?:boo
   while(sent.current<shown){const s=line.steps[sent.current++];
    const hp=live&&proj?{team:s.hp.team,boss:raidProject(boss.hp,boss.max,r.live as RaidGo[],line.events[sent.current-1].t).hp}:s.hp;
    post({type:'raid:step',step:{...s,hp}});post({type:'raid:rage',rage:Math.round(rageOf(s.round)*100)})}
+  // the boss's 气血 is everyone's: it moves between one's own moves too, and falls here whoever brought it down
+  if(live&&proj)post({type:'raid:boss',hp:proj.hp,...(proj.fell&&proj.fell.goId!==go.id?{note:'被同门打倒了'}:{})});
   if(over)post({type:'raid:end',won:live?proj?.fell?.goId===go.id:!!(go as Log).won});
  },[ready,line,shown,over,live,proj?.hp]); // eslint-disable-line react-hooks/exhaustive-deps
  const step=shown>0&&line?line.steps[shown-1]:null,dealt=live?projectedDealt(r,go,now):go.dealt;

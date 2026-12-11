@@ -162,7 +162,8 @@ async function start() {
         if (s.heal) float(overBoss(), '+' + s.heal, 'heal');
       }
     }
-    setTimeout(() => { setBoss(t.boss); P.forEach((p, i) => { if (t.team[i] !== undefined) { setPet(p, t.team[i]); p.down = t.team[i] <= 0; } }); boss.down = t.boss <= 0; }, s.kind === 'aoe' ? 600 : 300);
+    // once down (raid:boss, someone else's blow) it stays down
+    setTimeout(() => { if (!boss.down) { setBoss(t.boss); boss.down = t.boss <= 0; } P.forEach((p, i) => { if (t.team[i] !== undefined) { setPet(p, t.team[i]); p.down = t.team[i] <= 0; } }); }, s.kind === 'aoe' ? 600 : 300);
     kick();
   }
   addEventListener('message', e => {
@@ -177,6 +178,9 @@ async function start() {
       P.forEach((p, i) => { const x = (d.team || [])[i] || {}; p.max = x.max || 1; p.el.querySelector('span').textContent = x.name || ''; setPet(p, x.hp ?? p.max); p.down = (x.hp ?? 1) <= 0; });
       kick();
     } else if (d.type === 'raid:step' && d.step) step(d.step);
+    /* 实时: the boss's 气血 is everyone's (app/pet-raid.tsx), so it moves between one's own steps too; at 0 it falls here,
+       whoever brought it down */
+    else if (d.type === 'raid:boss') { setBoss(d.hp); if (d.hp <= 0 && !boss.down) { play(boss, 'hurt', 1); boss.down = true; if (d.note) float(overBoss(), d.note, 'crit'); } kick(); }
     else if (d.type === 'raid:rage') { const r = $('rage'); r.hidden = !d.rage; r.textContent = '狂暴 +' + d.rage + '%'; }
     else if (d.type === 'raid:end') { if (d.won) { play(boss, 'hurt', 1); boss.down = true; } P.forEach(p => { if (!p.down) play(p, 'cheer', 1.2); }); kick(); }
   });
