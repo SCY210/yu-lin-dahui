@@ -37,6 +37,8 @@ export class PetDuelLobby extends DurableObject<Cloudflare.Env>{
    return Response.json({token});
   }
   if(url.pathname==='/count')return Response.json({waiting:this.waiting()});
+  // 出征 asks whether its target is looking for a duel (lib/pet-duel-seeking.ts): nobody may attack them meanwhile
+  if(url.pathname==='/seeking'&&req.method==='POST'){const {playerId}=await req.json() as {playerId?:string};return Response.json({seeking:!!playerId&&this.seekers().some(x=>x.s.playerId===playerId)})}
   if(req.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('expected websocket',{status:426});
   const key='ticket:'+(url.searchParams.get('t')??''),ticket=await this.ctx.storage.get<Omit<Seeker,'since'>&{at:number}>(key);
   if(!ticket||now-ticket.at>ticketMs)return new Response('no ticket',{status:403});

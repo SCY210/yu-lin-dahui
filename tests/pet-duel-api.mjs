@@ -160,5 +160,11 @@ try{
  const winner=end.winner===0?'p1':'p2',paid=stored.treasureLedger.find(x=>x.requestId==='pet-duel:'+ko);
  assert.equal(paid.playerId,winner);assert.equal(paid.delta,koA.last.coins);assert.equal(stored.accounts.find(x=>x.id===paid.actor)?.playerId,winner,'booked under the account of the winner');
  assert.equal(stored.players.find(p=>p.id==='p1').pets.duels[0].id,ko);
- console.log('PASS pet duel: invite, tickets, both in the room, picks and the slow picker, turns, a timeout, leaving, the result saved once; matching in the lobby, one search each, the timeout, a duel nobody came to closes, a knockout pays and is written');
+ // 匹配期间不能被揍: while member1 looks for a duel nobody may set out against them; once they stop, they may
+ clock+=day;
+ const looking=await seek('member1',1);
+ r=await post('member2','petBattle',{targetId:'p1',petId:'b1'});assert.equal(r.status,409);assert.match((await r.json()).error,/正在匹配约战/);
+ await lobby.webSocketMessage(looking,'cancel');
+ r=await post('member2','petBattle',{targetId:'p1',petId:'b1'});assert.equal(r.status,200,await r.clone().text());
+ console.log('PASS pet duel: invite, tickets, both in the room, picks and the slow picker, turns, a timeout, leaving, the result saved once; matching in the lobby, one search each, the timeout, a duel nobody came to closes, a knockout pays and is written, nobody attacks one who is looking');
 }finally{Date.now=originalNow;db.close?.()}

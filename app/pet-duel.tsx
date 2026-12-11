@@ -37,7 +37,7 @@ function Duel({battle,duel:d,run,busy}:{battle:BattleView;duel:BattleView['duel'
    </div>}
   {!current&&others.length>0&&<small className="pet-note pd-lobby">现在有人在找对手：{others.map(([n,k])=>`${n} 只对 ${n} 只 ${k} 人`).join('、')}，选一样的只数就能马上配上。</small>}
   {!current&&(block||d.roster<1)&&<small className="pet-note">{block||'还没有能出战的灵宠'}</small>}
-  <small className="pet-note">只和选了一样只数的人配对，最多等 3 分钟。算一次出征。每招 20 秒，超时自动普通攻击；离开房间超过 20 秒算认输。约战里五行克制 ×1.3，可以换宠。</small>
+  <small className="pet-note">只和选了一样只数的人配对，最多等 3 分钟，匹配期间别人不能出征打你。算一次出征。每招 20 秒，超时自动普通攻击；离开房间超过 20 秒算认输。约战里五行克制 ×1.3，可以换宠。</small>
   {d.logs.length>0&&<ul className="pb-logs">{d.logs.map(l=>{const you=l.side,won=l.winner===you,them=(1-you) as 0|1;
    return <li key={l.id}><span><b className={won?'win':'lose'}>{won?'胜':'负'}</b> 约战{l.names[them]} · {l.size} 只 · {reasonText[l.reason]}{won&&l.coins?` · +${l.coins} 羽币`:''}</span>
     <div className="pet-actions"><button type="button" className="ghost" aria-expanded={shown===l.id} onClick={()=>setShown(x=>x===l.id?null:l.id)}>{shown===l.id?'收起':'看过程'}</button></div>

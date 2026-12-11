@@ -23,6 +23,7 @@ import { clubReminderStatements } from '../../../lib/reminder-store';
 import { canRebaseLineupWrite } from '../../../lib/lineup-write';
 import {reconcileAutomaticCoins} from '../../../lib/domain/automatic-coins';
 import {petSelfActions} from '../../../lib/domain/pets';
+import {seekingDuel} from '../../../lib/pet-duel-seeking';
 export const dynamic = 'force-dynamic';
 const response = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 function error(e: unknown) { return writeErrorResponse(e); }
@@ -173,6 +174,9 @@ export async function POST(req: Request) {
                 // Domain replay keys come from the authenticated write envelope, never a client-selected payload key.
                 const payload = ['treasureGrant','treasureGiftPack','treasureRedeem','frameDraw','frameSell','frameUpgrade','talismanBuy','petClaim','petPillBuy','petEggBuy','petBattle','petDuelInvite','petPotion','petPotionBuy','petWisdomBuy','petSkillUp','petArtLearn','petRope','petWard','petRansom','petQuicken','petFruitBuy','petBreak','petFeed','petEggSell'].includes(body.action) && body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload)
                     ? { ...body.payload, requestId: body.requestId } : body.payload;
+                // 匹配期间不能被揍: the one looking for a duel in the lobby cannot be attacked meanwhile
+                if (body.action === 'petBattle' && await seekingDuel(String((payload as {targetId?:unknown}).targetId ?? '')))
+                    fail('409: 对方正在匹配约战，稍后再来');
                 const preview = await apply(s, a, body.action, payload, Date.now());
                 if (body.action === 'historyPreview' && preview)
                     return response({ preview: { input: body.payload, leaderboard: leaderboard(preview, z.object({ season: z.string() }).parse(body.payload).season), ratingHistory: replayRating(preview) } });
