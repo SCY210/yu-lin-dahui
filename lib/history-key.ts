@@ -3,17 +3,27 @@
  * (it starts, it is settled), and before this every such save made each Worker isolate replay the whole club history again
  * (about 0.8 s of CPU per full read in production). Only these changes are neutral, judged row by row from the stored text:
  * - the club settings, where nothing but the 首领战 itself (`petRaid`) changed;
- * - a member, where nothing but a pet's `raidUntil` (busy in a go) and `fight` (its 气血 after one) changed: a pet's wounds,
- *   spirits, carrying or anything else feed the season points (lib/domain/pet-buffs.ts), so they are not neutral;
+ * - a member, where nothing changed but pet fields the history never reads (2026-12-12: feeding, care, visits, the 防守阵容,
+ *   skills, battle and duel logs, 气血, potions and the like). The history reads of pets only what lib/domain/pet-buffs.ts
+ *   and pet-capture-rules.ts read for the season-point effects (`historyPets`): which pets there are, in order, their kind
+ *   and stage times, captures, wounds and spirits, and what is carried. Every field outside `pets` stays strict;
  * - a new 羽币 record that is no gift (gifts feed the bonds);
- * - a new 首领战 audit record (`petRaid…`).
+ * - a new 灵宠 audit record (`pet…`, 首领战 included): the history reads only the points audits (grantPoints,
+ *   notificationPoints, pointsLate, pointsPresence).
  * Anything else, a deletion, a row that does not parse, or a table not listed, is a history change. */
 const without=(row:Record<string,unknown>,...keys:string[])=>{const copy={...row};for(const key of keys)delete copy[key];return copy};
-const stripPets=(row:Record<string,unknown>)=>{
- const pets=row.pets as {items?:Record<string,unknown>[]}|undefined;
- if(!pets||!Array.isArray(pets.items))return row;
- return {...row,pets:{...pets,items:pets.items.map(pet=>without(pet,'raidUntil','fight'))}};
-};
+const pick=(value:unknown,keys:string[])=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(keys.map(k=>[k,(value as Record<string,unknown>)[k]])):value;
+const each=(value:unknown,keys:string[])=>Array.isArray(value)?value.map(x=>pick(x,keys)):value;
+/** What the history results read of a member's pets (lib/domain/pet-buffs.ts petCarriers/carriedAt/talentAt/battleMarks,
+ * lib/domain/pet-capture-rules.ts activeCapture/captureEnd). A field added there must be added here too. */
+function historyPets(pets:unknown){
+ if(!pets||typeof pets!=='object'||!Array.isArray((pets as {items?:unknown}).items))return pets;
+ const {items,carry}=pets as {items:unknown[];carry?:unknown};
+ return {items:items.map(x=>x&&typeof x==='object'&&!Array.isArray(x)?{...pick(x,['id','kind','hatchedAt','grownAt','ascendedAt','spirits']) as object,
+  captures:each((x as {captures?:unknown}).captures,['by','at','until','lv','how']),wounds:each((x as {wounds?:unknown}).wounds,['at','cured','heals'])}:x),
+  carry:each(carry,['petId','at','from','cap'])};
+}
+const stripPets=(row:Record<string,unknown>)=>'pets' in row?{...row,pets:historyPets(row.pets)}:row;
 function parse(payload:string):Record<string,unknown>|null{
  try{const value=JSON.parse(payload);return value&&typeof value==='object'&&!Array.isArray(value)?value:null}catch{return null}
 }
@@ -28,7 +38,7 @@ export function historyNeutral(table:string,before:string|undefined,after:string
  }
  if(before!==undefined)return false;
  if(table==='treasureLedger')return !('giftTo' in next)&&!('giftFrom' in next)&&!('giftValue' in next)&&!('giftAffinity' in next);
- if(table==='audits')return typeof next.action==='string'&&next.action.startsWith('petRaid');
+ if(table==='audits')return typeof next.action==='string'&&next.action.startsWith('pet');
  return false;
 }
 

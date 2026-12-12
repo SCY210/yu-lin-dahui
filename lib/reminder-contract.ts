@@ -74,7 +74,11 @@ export function remindersForChange(next:State,previous:State,actor:string,key:st
   const who=next.accounts.find(a=>a.id===by);return next.players.find(p=>p.id===who?.playerId)?.name??'道友';
  };
  // A draft activity is not shown to members yet, so signups made in it (预先接龙 included) notify nobody.
- for(const r of next.registrations){const e=next.events.find(e=>e.id===r.eventId);if(!e||e.deletedAt!==undefined||e.status==='cancelled'||e.status==='draft')continue;const account=next.accounts.find(a=>a.playerId===r.playerId);if(!account)continue;const old=previous.registrations.find(x=>x.id===r.id);
+ // indexed once (2026-12-12): a find per signup over every activity, account and old signup cost 13–25 ms a write; the
+ // first match wins, as find did
+ const firstBy=<T,>(rows:readonly T[],key:(row:T)=>string)=>{const m=new Map<string,T>();for(const row of rows){const k=key(row);if(!m.has(k))m.set(k,row)}return m};
+ const eventById=firstBy(next.events,e=>e.id),accountByPlayer=firstBy(next.accounts,a=>a.playerId),oldRegistration=firstBy(previous.registrations,x=>x.id);
+ for(const r of next.registrations){const e=eventById.get(r.eventId);if(!e||e.deletedAt!==undefined||e.status==='cancelled'||e.status==='draft')continue;const account=accountByPlayer.get(r.playerId);if(!account)continue;const old=oldRegistration.get(r.id);
   for(const slot of slots(r)){const prior=old?slots(old).find(x=>x.bookingId===slot.bookingId):undefined;if(prior?.status===slot.status&&prior.arrival===slot.arrival&&prior.departure===slot.departure)continue;if(!prior&&slot.status==='cancelled')continue;const court=next.bookings.find(b=>b.id===slot.bookingId)?.name??e.venue;const promoted=prior?.status==='waitlist'&&slot.status==='confirmed';
    // 候补跨场地递补 (lib/domain/booking-signups.ts): a signup moved off a full court shows up as new on the court with room.
    const movedFrom=(slot as {movedFrom?:string}).movedFrom,moved=movedFrom&&(!prior||prior.status==='cancelled')&&slot.status==='confirmed'?movedFrom:undefined,fromCourt=moved?next.bookings.find(b=>b.id===moved)?.name??previous.bookings.find(b=>b.id===moved)?.name??'原场地':'';

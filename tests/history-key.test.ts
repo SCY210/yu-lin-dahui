@@ -17,11 +17,23 @@ test('历史版本：只有首领战本身、灵宠出手标记和气血、非�
  assert.equal(historyNeutral('players',j(player),j({...player,pets:{...player.pets,carry:[{petId:'x',at:2}]}})),false,'carrying');
  assert.equal(historyNeutral('players',j(player),j({...player,rating:1001})),false);
  assert.equal(historyNeutral('players',j(player),j({...player,pets:{...player.pets,items:[pet,{id:'egg',kind:'qilin',at:3}]}})),false,'a new pet (a prize egg)');
+ // 2026-12-12: pet fields the history never reads are neutral; what pet-buffs reads is not
+ const withPet=(extra:object,holding:object={})=>j({...player,pets:{...player.pets,...holding,items:[{...pet,...extra}]}});
+ for(const [extra,holding] of [[{care:{fed:3}},{}],[{skills:['a'],loadout:['a'],arts:['b'],nature:'brave',name:'小火'},{}],[{wins:3,losses:1,challenged:[1]},{}],
+  [{},{guards:['x'],visits:[{by:'q',at:4}],battles:[{id:'b'}],duels:[{id:'d'}],buffs:[{kind:'atk'}],potions:2}],[{captures:[{by:'q',at:1,until:9,lv:1,tries:2}]},{}]] as [object,object][])
+  assert.equal(historyNeutral('players',withPet('captures' in extra?{captures:[{by:'q',at:1,until:9,lv:1}]}:{}),withPet(extra,holding)),true,JSON.stringify([extra,holding]));
+ for(const [extra,holding] of [[{kind:'water'}],[{hatchedAt:5}],[{grownAt:5}],[{ascendedAt:5}],[{spirits:[5]}],[{wounds:[{at:1,heals:2,cured:3}]}],
+  [{captures:[{by:'q',at:1,until:9,lv:1}]}],[{},{carry:[{petId:'x',at:1,from:'q',cap:1}]}]] as [object,object?][])
+  assert.equal(historyNeutral('players',withPet({}),withPet(extra,holding)),false,JSON.stringify([extra,holding]));
+ assert.equal(historyNeutral('players',withPet({},{tally:1}),j({...player,name:'乙',pets:{...player.pets,tally:2}})),false,'fields outside pets stay strict');
+ assert.equal(historyNeutral('players',j(player),j({...player,pets:{items:[{...pet,captures:[{by:'q',at:1,until:9,lv:1}]}],carry:player.pets.carry}})),false);
  assert.equal(historyNeutral('treasureLedger',undefined,j({id:'l',playerId:'p',delta:-5,kind:'redeem',reason:'首领战出手'})),true);
  assert.equal(historyNeutral('treasureLedger',undefined,j({id:'l',playerId:'p',delta:-5,giftTo:'q'})),false,'gifts feed the bonds');
  assert.equal(historyNeutral('treasureLedger',j({id:'l'}),j({id:'l',delta:1})),false,'a changed record');
  assert.equal(historyNeutral('audits',undefined,j({id:'a',action:'petRaidHit'})),true);
  assert.equal(historyNeutral('audits',undefined,j({id:'a',action:'notificationPoints'})),false);
+ for(const action of ['petBattle','petFeed','petGuards','petDuel'])assert.equal(historyNeutral('audits',undefined,j({id:'a',action})),true,action);
+ for(const action of ['grantPoints','pointsLate','pointsPresence','talismanUse'])assert.equal(historyNeutral('audits',undefined,j({id:'a',action})),false,action);
  assert.equal(historyNeutral('matches',undefined,j({id:'m'})),false,'every other table');
  assert.equal(historyNeutral('players',j(player),null),false,'a deletion');
  assert.equal(historyNeutral('players',j(player),'{not json'),false);

@@ -55,5 +55,24 @@ try{
  for(const a of viewers)await read(a);const w=await history();
  {const before=await api.load(),next=structuredClone(before);next.players[2].pets.items[0].wounds=[{at:now,heals:now+3600000}];now+=1000;await api.save(next,'wound',before)}
  for(const a of viewers)await read(a);assert.notEqual(await history(),w,'a wound starts a new history version');await same('after a wound');
- console.log('PASS history version: 首领战 saves reuse the history-only results with byte-identical club reads; score changes, direct SQL writes and wounds start a new version');
+ // 2026-12-12: pet changes the history never reads (feeding, skills, the 防守阵容, battle logs, visits, and their 灵宠 audits)
+ // keep the version, with every answer still exact; random values in every such field, for several members
+ let seed2=11;const rnd2=()=>{seed2=(seed2*16807)%2147483647;return seed2/2147483647};
+ for(let k=0;k<3;k++){
+  for(const a of viewers)await read(a);const h=await history();
+  const before=await api.load(),next=structuredClone(before);
+  for(const p of next.players.filter(()=>rnd2()<0.5)){
+   if(!p.pets?.items?.length)continue;
+   p.pets.guards=p.pets.items.slice(0,2).map(x=>x.id);p.pets.battleSeenAt=now-k;
+   for(const x of p.pets.items){x.care={fed:Math.floor(rnd2()*9),at:now};x.skills=['s'+k];x.loadout=['s'+k];x.wins=Math.floor(rnd2()*9);x.fight={hp:Math.floor(rnd2()*9),max:9,at:now};x.name='宠'+k;x.affinity=Math.floor(rnd2()*99)}
+   next.audits.push({id:'pet-'+k+'-'+p.id,at:now,actor:p.id,action:['petBattle','petFeed','petGuards'][k],changes:{}});
+  }
+  now+=1000;await api.save(next,'pets-'+k,before);
+  for(const a of viewers)await read(a);assert.equal(await history(),h,'pet change '+k+' keeps the history version');await same('after pet change '+k);
+ }
+ // a pet growing up is a history change
+ for(const a of viewers)await read(a);const g=await history();
+ {const before=await api.load(),next=structuredClone(before);next.players[2].pets.items[0].grownAt=now-1;now+=1000;await api.save(next,'grow',before)}
+ for(const a of viewers)await read(a);assert.notEqual(await history(),g,'growing up starts a new history version');await same('after growing up');
+ console.log('PASS history version: 首领战 saves and pet changes the history never reads reuse the history-only results with byte-identical club reads; score changes, direct SQL writes, wounds and growing up start a new version');
 }finally{Date.now=realNow;delete globalThis.__historyRead}

@@ -7,11 +7,13 @@ mkdirSync('.test-output',{recursive:true});
 const modules={workers:'export const env={};',auth:'export const getAppUser=async()=>globalThis.__gardenTest.user;',store:`
  export const raw=()=>{throw new Error('unexpected SQL')};
  export const clubReadVersion=async()=>{const t=globalThis.__gardenTest;return {settings:t.s.settings,account:t.account}};
- export const loadWithRestore=async options=>{const t=globalThis.__gardenTest;t.loads++;if(!options.incremental)throw new Error('incremental required');return {state:structuredClone(t.s)}};`};
+ export const loadWithRestore=async()=>{throw new Error('the shared state is read')};`,
+ // the shared maintained state, incremental (lib/club-maintenance.ts)
+ maintenance:'export const loadClubState=async options=>{const t=globalThis.__gardenTest;t.loads++;if(!options.incremental||!options.shared)throw new Error("incremental shared read required");return structuredClone(t.s)};'};
 await build({stdin:{contents:"export {GET} from './app/api/pet-garden/route'; export {emptyState} from './lib/domain/types'; export {clearSharedClubValues} from './lib/club-view-shared';",resolveDir:process.cwd(),sourcefile:'pet-garden-api-entry.ts'},bundle:true,platform:'node',format:'esm',outfile:'.test-output/pet-garden-api.mjs',alias:{'@':resolve('.')},logLevel:'error',plugins:[{name:'garden-test',setup(builder){
  // no ClubReader binding here: the route reads by itself (lib/club-reader.ts)
  builder.onResolve({filter:/^cloudflare:workers$/},()=>({path:'workers',namespace:'garden-test'}));
- builder.onResolve({filter:/(?:^|\/)(auth|store)$/},args=>({path:args.path.split('/').at(-1),namespace:'garden-test'}));
+ builder.onResolve({filter:/(?:^|\/)(auth|store|club-maintenance)$/},args=>({path:args.path.endsWith('club-maintenance')?'maintenance':args.path.split('/').at(-1),namespace:'garden-test'}));
  builder.onLoad({filter:/.*/,namespace:'garden-test'},args=>({contents:modules[args.path],loader:'js'}));
 }}]});
 const {GET,emptyState,clearSharedClubValues}=await import(pathToFileURL(resolve('.test-output/pet-garden-api.mjs')).href);
