@@ -8,7 +8,7 @@ import {sqliteD1} from './helpers/sqlite-d1.mjs';
 
 mkdirSync('.test-output',{recursive:true});
 const fixture=globalThis.__friendToMemberTest={env:{},user:null};
-writeFileSync('.test-output/friend-to-member-entry.ts',`export {POST} from '../app/api/auth/route';export {load,save} from '../lib/store';export {emptyState} from '../lib/domain/types';`);
+writeFileSync('.test-output/friend-to-member-entry.ts',`export {POST} from '../app/api/auth/route';export {load,save} from '../lib/store';export {emptyState} from '../lib/domain/types';export {replayRating} from '../lib/domain/ranking';`);
 await build({entryPoints:['.test-output/friend-to-member-entry.ts'],bundle:true,platform:'node',format:'esm',outfile:'.test-output/friend-to-member-api.mjs',plugins:[{name:'isolated-account-auth',setup(b){
  b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'friend-member'}));
  b.onResolve({filter:/^next\/headers$/},()=>({path:'headers',namespace:'friend-member'}));
@@ -47,7 +47,8 @@ try{
  assert.equal(after.players.some(p=>p.id==='friend-0'),false,'the older record is merged into the member');
  const member=after.players.find(p=>p.id==='friend-1');assert.equal(member.name,'Aqing');assert.equal(member.ownerId,accountId);assert.equal(member.guestEventId,undefined);assert.equal(member.initialRating,1150);
  assert.deepEqual(after.registrations.map(r=>r.playerId),['friend-1','friend-1']);assert.deepEqual(after.matches[0].a,['friend-1','p1']);
- assert.ok(after.ratingChanges.some(c=>c.playerId==='friend-1'),'the past game is rated for the member');
+ // 积分变化 is rebuilt by maintenance, not stored (lib/store.ts, 2026-12-12): replay it from what was saved
+ assert.ok(api.replayRating(structuredClone(after)).some(c=>c.playerId==='friend-1'),'the past game is rated for the member');
  const audit=after.audits.find(a=>a.action==='createLoginAccount');assert.equal(audit.reason,'临时来宾转为正式道友');assert.deepEqual(audit.changes.mergedPlayerIds,['friend-0']);
  assert.ok(database.db.prepare('SELECT id FROM password_credentials WHERE username=?').bind('aqing').first(),'the login exists');
  const again=await create(requestId);assert.equal(again.status,200);assert.equal((await again.json()).duplicate,true,'a retry creates nothing more');

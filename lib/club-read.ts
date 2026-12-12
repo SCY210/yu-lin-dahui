@@ -1,3 +1,4 @@
+import { archivedAudits } from './audit-archive';
 import {env} from 'cloudflare:workers';
 import type {AppUser} from './auth';
 import {canManageAccount,canManageMembers} from './domain/member-managers';
@@ -69,7 +70,8 @@ export async function clubFullRead(req:Request,user:AppUser,{url,period,year,con
  if (url.searchParams.get('export') === '1') {
      if (a.role !== 'admin')
          return response({ error: '403: 仅副宗主可以导出' }, 403);
-     return new Response(JSON.stringify(privateEventState(s, a), null, 2), { headers: { 'Content-Type': 'application/json', 'Content-Disposition': 'attachment; filename="club-export.json"', 'Cache-Control': 'no-store' } });
+     // archived audit records (lib/audit-archive.ts) are part of the full export, oldest first
+     return new Response(JSON.stringify(privateEventState({ ...s, audits: [...await archivedAudits(), ...s.audits] }, a), null, 2), { headers: { 'Content-Type': 'application/json', 'Content-Disposition': 'attachment; filename="club-export.json"', 'Cache-Control': 'no-store' } });
  }
  // Administrators see every login name; a tester those of the accounts they may manage, and their own.
  const credentials = canManageMembers(a) ?

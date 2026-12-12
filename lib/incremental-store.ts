@@ -24,6 +24,8 @@ export function createIncrementalStore(db:D1Database,names:readonly string[]){
  // One warning per isolate when the cache cannot be kept, so the fallback shows up in Worker logs instead of only in the bill.
  let warned=false;
  const allowed=new Set(['settings',...names]);
+ // tables no longer loaded (lib/store.ts): their last changes may still be in club_changes after the deploy
+ const retired=new Set(['ratingChanges']);
  function head(row:Record<string,unknown>):Head{
   const result={revision:Number(row.revision),cursor:Number(row.cursor),first:Number(row.first)};
   if(Object.values(result).some(n=>!Number.isSafeInteger(n)||n<0))throw new Error('Invalid incremental snapshot version');
@@ -52,6 +54,7 @@ export function createIncrementalStore(db:D1Database,names:readonly string[]){
      (latest.cursor>before.head.cursor&&changes.at(-1)?.seq!==latest.cursor))return full();
   const tables=new Map(before.tables),copied=new Set<string>();let bytes=before.bytes,neutral=true;
   for(const change of changes){
+   if(retired.has(change.table_name)&&!allowed.has(change.table_name))continue;
    if(!allowed.has(change.table_name)||(change.table_name==='settings'&&change.row_id!=='club'))throw new Error('Invalid incremental snapshot table');
    if(!copied.has(change.table_name)){tables.set(change.table_name,new Map(tables.get(change.table_name)));copied.add(change.table_name)}
    const table=tables.get(change.table_name)!,old=table.get(change.row_id);

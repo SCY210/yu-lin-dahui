@@ -14,7 +14,8 @@ export async function POST(req:Request){try{
  const body=await readJsonBody(req,1024) as {duelId?:unknown};
  if(typeof body?.duelId!=='string'||body.duelId.length>80)throw new RequestError('约战无效');
  const rooms=(env as Cloudflare.Env).PET_DUEL;if(!rooms)throw new RequestError('约战暂时不可用',503);
- const s=await loadClubState(),account=s.accounts.find(a=>a.id===user.userId),playerId=account?.playerId,now=Date.now();
+ // the shared maintained state, read only (2026-12-12): no full read and decode of the club for each duel step
+ const s=await loadClubState({incremental:true,shared:true}),account=s.accounts.find(a=>a.id===user.userId),playerId=account?.playerId,now=Date.now();
  const d=duelsOf(s).find(x=>x.id===body.duelId);
  if(!d||!playerId||(d.from!==playerId&&d.to!==playerId))throw new RequestError('没有这场约战',404);
  if(!liveDuel(d,now)||(d.status==='invited'&&d.to===playerId))throw new RequestError('这场约战已经结束或还没接受',409);

@@ -5,7 +5,9 @@ import { parseStoredObject, PersistenceError } from './persistence-payload';
 import type { ClubReadVersion } from './club-read-cache';
 import {profileRestrictionsFromConfig} from './profile-policy-config';
 import {createIncrementalStore} from './incremental-store';
-const names = ['accounts', 'players', 'events', 'bookings', 'registrations', 'attendance', 'rounds', 'matches', 'costs', 'settlements', 'payments', 'seasons', 'audits', 'ratingChanges', 'challenges', 'tagVotes', 'awardVotes', 'photos', 'treasureProducts', 'treasureOrders', 'treasureLedger', 'treasureRewardClaims', 'accountNoticeReceipts'] as const;
+// 积分变化 (ratingChanges) is not here since 2026-12-12: every maintenance pass rebuilds it (lib/domain/ranking.ts
+// replayRating), so it is neither loaded nor saved; its D1 rows stay untouched (drizzle/0019_audit_archive.sql).
+const names = ['accounts', 'players', 'events', 'bookings', 'registrations', 'attendance', 'rounds', 'matches', 'costs', 'settlements', 'payments', 'seasons', 'audits', 'challenges', 'tagVotes', 'awardVotes', 'photos', 'treasureProducts', 'treasureOrders', 'treasureLedger', 'treasureRewardClaims', 'accountNoticeReceipts'] as const;
 const incrementalStores=new WeakMap<D1Database,ReturnType<typeof createIncrementalStore>>();
 export function raw() { if (!env.DB)
     throw new Error('数据库暂不可用，请稍后重试'); return env.DB; }
@@ -61,15 +63,7 @@ export async function readClubSnapshot(): Promise<{ revision: number; restore: (
         const restore=()=>{
             const state=emptyState();state.revision=snapshot.revision;
             const settings=snapshot.rows('settings')[0];if(settings)state.settings=storedSettings(settings.payload);
-            for(const name of names){
-                // Maintenance replaces derived rating history before reading it. Decode only if a caller
-                // actually needs the stored rows (including the independent rollback snapshot).
-                if(name==='ratingChanges')Object.defineProperty(state,name,{enumerable:true,configurable:true,
-                    get(){const value=snapshot.rows(name).map(row=>storedRecord(name,row));Object.defineProperty(state,name,{value,writable:true,enumerable:true,configurable:true});return value},
-                    set(value:State['ratingChanges']){Object.defineProperty(state,name,{value,writable:true,enumerable:true,configurable:true})},
-                });
-                else assignRecords(state,name,snapshot.rows(name));
-            }
+            for(const name of names)assignRecords(state,name,snapshot.rows(name));
             const policy=profileRestrictionsFromConfig(env.PROFILE_GENDER_ONLY_PLAYER_IDS);if(policy)state.profileRestrictions=policy;
             rememberHistoryKey(state,snapshot.history);
             return state;

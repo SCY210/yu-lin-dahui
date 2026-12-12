@@ -26,6 +26,7 @@ import {enableDefaultAttendance} from './domain/attendance';
 import {ensureClubOwner,clubOwnerId} from './domain/ownership';
 import {runRequestedEventDateRepair,requestedEventDateRepair} from './requested-event-date-repair';
 import {runRequestedThursdaySplit,requestedThursdaySplit} from './requested-thursday-split';
+import {archiveAudits,archiveStatement} from './audit-archive';
 
 /** One maintenance pass over a freshly decoded state: saves what changed. `quiet` is true when nothing had to be saved,
  * so the state is exactly the stored revision plus the clock-driven 修为 refresh. Returns null when a concurrent writer
@@ -37,7 +38,9 @@ async function maintain(state:State,restore:()=>State,now:number,retry:boolean):
  // coin ledger can be shared between requests of the same revision (lib/club-view-shared.ts).
  const launchGiftsChanged=grantPetLaunchGifts(state,now),deputyGiftChanged=grantPetDeputyGift(state,now),levelCurveChanged=migratePetLevelCurve(state,now),levelBaselineChanged=[migratePetLevelBaseline(state,now),fixPetLevelInflation(state,now)].some(Boolean),carryChanged=[autoCarry(state,now),advancePetRaid(state,now)].some(Boolean);
  const puniTrainingChanged=refundPuniSealTraining(state,now);
- const quiet=!puniTrainingChanged&&!deputyGiftChanged&&!launchGiftsChanged&&!levelCurveChanged&&!levelBaselineChanged&&!carryChanged&&!ownershipChanged&&!attendanceChanged&&!rankingChanged&&!allRankedChanged&&!rankedEventsChanged&&!realmMigration;
+ // old 灵宠, 机缘阁 and 灵环 audit records move out of the state, a few hundred at a time (lib/audit-archive.ts)
+ const archived=archiveAudits(state,now);
+ const quiet=!archived&&!puniTrainingChanged&&!deputyGiftChanged&&!launchGiftsChanged&&!levelCurveChanged&&!levelBaselineChanged&&!carryChanged&&!ownershipChanged&&!attendanceChanged&&!rankingChanged&&!allRankedChanged&&!rankedEventsChanged&&!realmMigration;
  // A changed state is no longer what was stored: its history-only results key by revision again (lib/history-key.ts).
  if(!quiet)forgetHistoryKey(state);
  const strengthMerge=quiet&&state.settings.initialized&&state.settings.strengthVersion===strengthAlgorithm?refreshStrength(state,now):mergeStrengthRating(state,now);
@@ -45,7 +48,7 @@ async function maintain(state:State,restore:()=>State,now:number,retry:boolean):
  const unplayedDeleted=deleteUnplayedPlanned(state,now);
  const coinPolicyStarted=activateAutomaticCoins(state,coinRewardStart(env.CF_VERSION_METADATA?.timestamp,now));
  const coinRewardsChanged=reconcileAutomaticCoins(state,now,quiet&&!strengthMerge&&!pointsStarted&&!unplayedDeleted.length&&!coinPolicyStarted?sharedRealmLedger(state,now):undefined);
- if(!puniTrainingChanged&&!deputyGiftChanged&&!launchGiftsChanged&&!levelCurveChanged&&!levelBaselineChanged&&!carryChanged&&!unplayedDeleted.length&&!coinPolicyStarted&&!coinRewardsChanged&&!pointsStarted&&!ownershipChanged&&!attendanceChanged&&!realmMigration&&!rankingChanged&&!allRankedChanged&&!rankedEventsChanged&&!strengthMerge)return {state,quiet:true};
+ if(!archived&&!puniTrainingChanged&&!deputyGiftChanged&&!launchGiftsChanged&&!levelCurveChanged&&!levelBaselineChanged&&!carryChanged&&!unplayedDeleted.length&&!coinPolicyStarted&&!coinRewardsChanged&&!pointsStarted&&!ownershipChanged&&!attendanceChanged&&!realmMigration&&!rankingChanged&&!allRankedChanged&&!rankedEventsChanged&&!strengthMerge)return {state,quiet:true};
  if(unplayedDeleted.length)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:planned-cleanup',action:'deleteUnplayedPlanned',reason:'活动结束，删除未开打也未录分的预排对局',changes:{matchIds:unplayedDeleted}});
  if(ownershipChanged)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:club-owner',action:'protectClubOwner',reason:'为已验证的网站所有者启用宗主最高权限保护',changes:{accountId:clubOwnerId(state)}});
  if(attendanceChanged)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:default-attendance',action:'enableDefaultAttendance',reason:'正式报名默认参加，移除签到操作'});
@@ -53,7 +56,7 @@ async function maintain(state:State,restore:()=>State,now:number,retry:boolean):
  if(strengthMerge)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:strength-merge',action:'mergeStrengthRating',reason:'分组实力统一为修为：自动分组、搭档模式和让分建议改用与显示相同的修为分数（双打和单打都计入）',changes:strengthMerge});
  if(rankingChanged)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:signed-ranking',action:'enableSignedRanking',reason:'启用胜局加分、负局扣分与负积分；只更新默认规则和本月赛季，境界与实力分不变',changes:{period:month(now),rulesBefore:previous().settings.rules,rulesAfter:state.settings.rules,seasonsBefore:previous().seasons,seasonsAfter:state.seasons}});
  forgetHistoryKey(state);
- try{await save(state,'club-maintenance:'+crypto.randomUUID(),previous());return {state,quiet:false}}catch(error){
+ try{await save(state,'club-maintenance:'+crypto.randomUUID(),previous(),[],archived?[archiveStatement(archived)]:[]);return {state,quiet:false}}catch(error){
   if(retry&&String(error).includes('UNIQUE constraint failed: commits'))return null;
   throw error;
  }

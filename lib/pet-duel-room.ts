@@ -1,5 +1,5 @@
 import {DurableObject} from 'cloudflare:workers';
-import {loadClubState} from './club-maintenance';
+import {loadClubState,loadClubStateForWrite} from './club-maintenance';
 import {save} from './store';
 import {closePetDuel,duelRoster,settlePetDuel} from './domain/pet-duel';
 import {liveDuel,duelsOf} from './domain/pet-duel-store';
@@ -107,10 +107,11 @@ export class PetDuelRoom extends DurableObject<Cloudflare.Env>{
 
  /** Both are in: read who may fight from the club, as it is now. */
  private async begin(room:Room){
-  const meta=(await this.meta())!,s=await loadClubState(),now=Date.now(),d=duelsOf(s).find(x=>x.id===meta.duelId);
+  // the shared maintained state, read only (2026-12-12): no full read and decode of the club for each duel step
+  const meta=(await this.meta())!,s=await loadClubState({incremental:true,shared:true}),now=Date.now(),d=duelsOf(s).find(x=>x.id===meta.duelId);
   if(!d||d.status!=='accepted'||!liveDuel(d,now))return;
   const roster=(id:string)=>{const p=s.players.find(x=>x.id===id);return p?duelRoster(s,p,now):[]};
-  room.rosters=[roster(meta.players[0]),roster(meta.players[1])];
+  room.rosters=structuredClone([roster(meta.players[0]),roster(meta.players[1])]);
   if(room.rosters.some(r=>r.length<meta.size)){room.phase='over';room.note='有一方能出战的灵宠不够了，约战取消';return}
   room.phase='picking';room.deadline=now+duelTurnMs;
  }
@@ -129,7 +130,8 @@ export class PetDuelRoom extends DurableObject<Cloudflare.Env>{
  private async settle(room:Room,meta:DuelRoomMeta){
   const note=room.note;
   try{
-   const s=await loadClubState(),previous=structuredClone(s),now=Date.now();
+   // a copy of the shared state to change, the shared one as it was (lib/club-maintenance.ts loadClubStateForWrite)
+   const {state:s,previous}=await loadClubStateForWrite(),now=Date.now();
    if(room.duel){
     const log=settlePetDuel(s,meta.duelId,room.duel,now);
     if(log)await save(s,'pet-duel:'+meta.duelId,previous);

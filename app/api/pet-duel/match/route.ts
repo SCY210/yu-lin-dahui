@@ -19,7 +19,8 @@ export async function POST(req:Request){try{
  const user=await getAppUser();if(!user)throw new RequestError('请先登录',401);
  const body=await readJsonBody(req,512) as {size?:unknown};
  const size=body?.size;if(size!==1&&size!==2&&size!==3)throw new RequestError('约战只能比 1～3 只');
- const room=lobby(),s=await loadClubState(),playerId=s.accounts.find(a=>a.id===user.userId)?.playerId,p=s.players.find(x=>x.id===playerId);
+ // the shared maintained state, read only (2026-12-12): no full read and decode of the club for each duel step
+ const room=lobby(),s=await loadClubState({incremental:true,shared:true}),playerId=s.accounts.find(a=>a.id===user.userId)?.playerId,p=s.players.find(x=>x.id===playerId);
  const why=duelMatchBlock(s,p,size,Date.now());if(why||!p)throw new RequestError(why??'只有已启用的正式球友能约战',409);
  const r=await room.fetch('https://pet-duel/ticket',{method:'POST',body:JSON.stringify({playerId:p.id,name:p.name,size})});
  if(!r.ok)throw new RequestError('进不了匹配大厅，请稍后重试',409);

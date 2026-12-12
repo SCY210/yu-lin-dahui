@@ -10,7 +10,7 @@ import {sqliteD1} from './helpers/sqlite-d1.mjs';
 
 mkdirSync('.test-output',{recursive:true});
 const fixture=globalThis.__petDuel={env:{},identity:new AsyncLocalStorage()};
-await build({stdin:{contents:`export {POST} from './app/api/club/route';export {POST as ticket} from './app/api/pet-duel/route';export {GET as lobbyCount,POST as matchTicket} from './app/api/pet-duel/match/route';export {PetDuelRoom} from './lib/pet-duel-room';export {PetDuelLobby} from './lib/pet-duel-lobby';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';`,resolveDir:process.cwd(),loader:'ts'},
+await build({stdin:{contents:`export {POST} from './app/api/club/route';export {freezeSharedArrays} from './lib/club-view-shared';export {POST as ticket} from './app/api/pet-duel/route';export {GET as lobbyCount,POST as matchTicket} from './app/api/pet-duel/match/route';export {PetDuelRoom} from './lib/pet-duel-room';export {PetDuelLobby} from './lib/pet-duel-lobby';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';`,resolveDir:process.cwd(),loader:'ts'},
  outfile:'.test-output/pet-duel-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-duel',setup(b){
  b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'duel'}));
  b.onResolve({filter:/(?:^|\/)auth$/},()=>({path:'auth',namespace:'duel'}));
@@ -21,6 +21,8 @@ await build({stdin:{contents:`export {POST} from './app/api/club/route';export {
 globalThis.WebSocketRequestResponsePair=class{constructor(a,b){this.a=a;this.b=b}};
 const db=sqliteD1();fixture.env.DB=db.db;
 const api=await import(pathToFileURL(resolve('.test-output/pet-duel-api.mjs')).href);
+// shared states are read by the duel routes and rooms (2026-12-12): any change in place must fail loudly
+api.freezeSharedArrays(true);
 let clock=api.coinEpoch;const originalNow=Date.now;Date.now=()=>clock;
 
 // One room object per duel, as Durable Objects are; its storage, sockets and alarm are plain objects here.

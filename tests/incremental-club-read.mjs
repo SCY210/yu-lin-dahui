@@ -13,7 +13,9 @@ const api=await import(pathToFileURL(resolve('.test-output/incremental-club-read
 const row=(name,id)=>JSON.stringify({id,name});
 const addEvent=sql.prepare('INSERT INTO events(id,payload) VALUES(?,?)');
 try{
- const persistedNames=Object.keys(api.emptyState()).filter(k=>Array.isArray(api.emptyState()[k]));
+ // 积分变化 (ratingChanges) is rebuilt by maintenance and no longer persisted (lib/store.ts, 2026-12-12): no triggers
+ const persistedNames=Object.keys(api.emptyState()).filter(k=>Array.isArray(api.emptyState()[k])&&k!=='ratingChanges');
+ assert.equal(sql.prepare("SELECT name FROM sqlite_schema WHERE type='trigger' AND tbl_name='ratingChanges'").all().length,0);
  for(const table of ['settings',...persistedNames]){
   const triggers=sql.prepare("SELECT name FROM sqlite_schema WHERE type='trigger' AND tbl_name=? AND name LIKE 'club_sync_%'").all(table);
   assert.equal(triggers.length,3,'every persisted collection needs an insert/update/delete trigger: '+table);
@@ -49,15 +51,12 @@ try{
  queries=[];await equal();assert.ok(queries.some(q=>q==='SELECT id,payload FROM events'),'expired cursor falls back to a full transaction');
  const simultaneous=await Promise.all(Array.from({length:20},()=>api.loadWithRestore({incremental:true})));
  for(const result of simultaneous)assert.deepEqual(result.state,await api.load());
- // Rating history may be overwritten by maintenance without parsing it; exports/rollback still decode it,
- // detect invalid persisted rows and never share mutable arrays across callers or snapshots.
+ // 积分变化 rows left in D1 are never read, even invalid ones; a change of them logged before the triggers were dropped
+ // (an older Worker during the deploy) is skipped, not an invalid snapshot table
  sql.prepare('INSERT INTO ratingChanges(id,payload) VALUES(?,?)').run('derived','invalid-json');
- const deferred=await api.loadWithRestore({incremental:true});
- deferred.state.ratingChanges=[];assert.deepEqual(deferred.state.ratingChanges,[]);
- assert.throws(()=>deferred.restore().ratingChanges,/Invalid persisted payload/);
- sql.prepare('UPDATE ratingChanges SET payload=? WHERE id=?').run(JSON.stringify({id:'derived',delta:3}),'derived');
- const decoded=await equal();decoded.state.ratingChanges[0].delta=99;
- assert.equal(decoded.restore().ratingChanges[0].delta,3);await equal();
+ const stale=await equal();assert.deepEqual(stale.state.ratingChanges,[]);assert.deepEqual(stale.restore().ratingChanges,[]);
+ sql.prepare('INSERT INTO club_changes(table_name,row_id,payload) VALUES(?,?,?)').run('ratingChanges','derived',JSON.stringify({id:'derived',delta:3}));
+ assert.deepEqual((await equal()).state.ratingChanges,[]);
  sql.prepare('DELETE FROM ratingChanges WHERE id=?').run('derived');await equal();
  sqlitedb.injectFailure(q=>q.includes('FROM club_changes'));await assert.rejects(api.loadWithRestore({incremental:true}));sqlitedb.injectFailure(null);await equal();
  // Both cursor seeks and retention use the integer primary key, never a full change-feed scan.
