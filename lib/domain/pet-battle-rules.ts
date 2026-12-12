@@ -5,10 +5,10 @@ import {isNature,petNatures,type NatureId} from './pet-natures';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=27;
+export const battleRulesVersion=28;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
- * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）；v21 等级压制从相差 10 级才开始（levelGrace）；v22 技能每级差距加大（skillGrowth）。 v24 秘术高一档（artTierSince）：每个秘术 Lv.1 就和灵宠自己最强的招差不多，修满明显更强。v25 普攻也能换掉（freeLoadoutSince）：四个携带技能随便选，四个都在冷却时本能地普通攻击一下。v26 固定出手顺序（turnOrderSince）：只有第一回合抽先后手，之后每回合同样的顺序，不再连着动两次；先出手的招和护体、偷袭照约战的意思算。*/
+ * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）；v21 等级压制从相差 10 级才开始（levelGrace）；v22 技能每级差距加大（skillGrowth）。 v24 秘术高一档（artTierSince）：每个秘术 Lv.1 就和灵宠自己最强的招差不多，修满明显更强。v25 普攻也能换掉（freeLoadoutSince）：四个携带技能随便选，四个都在冷却时本能地普通攻击一下。v26 固定出手顺序（turnOrderSince）：只有第一回合抽先后手，之后每回合同样的顺序，不再连着动两次；先出手的招和护体、偷袭照约战的意思算。；v28 昆仑四灵重调攻击（powerFrom）：三大护法回到珍稀一档，昆仑白泽比可买到的灵宠略强，首领战的首领仍按 v27（bossPowerV） */
 export const replayableFrom=2;
 export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBuff','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip','petLoadout','petRaidHit'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
@@ -206,10 +206,12 @@ export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,num
  psyduck:[{since:16,p:[0.84,0.905,0.735]},{since:19,p:[0.825,0.911,0.759]}],
  arceus:[{since:16,p:[0.955,1.021,1.124]},{since:19,p:[0.93,1.01,1.128]}],
  pikachu:[{since:16,p:[1.254,1.259,1.084]},{since:19,p:[1.225,1.251,1.117]}],
- wolf:[{since:16,p:[0.79,0.848,0.974]}],
- panda:[{since:16,p:[0.985,0.848,0.956]}],
- leopard:[{since:16,p:[0.943,1.029,1.174]}],
- baize:[{since:16,p:[0.861,1.129,1]}]};
+ wolf:[{since:16,p:[0.79,0.848,0.974]},{since:28,p:[0.806,0.888,0.986]}],
+ panda:[{since:16,p:[0.985,0.848,0.956]},{since:28,p:[1.015,0.911,1.038]}],
+ leopard:[{since:16,p:[0.943,1.029,1.174]},{since:28,p:[0.945,1.041,1.199]}],
+ baize:[{since:16,p:[0.861,1.129,1]},{since:28,p:[0.88,1.175,1.063]}]};
+/** 首领战的首领和护法（petId 'boss'）按这一版的攻击系数出手：v28 调昆仑四灵当灵宠的强弱，不改首领战的难度（2026-12-12）。 */
+export const bossPowerV=27;
 /** 赢了回血 (2026-12-11, 宗主; changed to winnerHp below the same day): the side that won gets 气血 back once the fight is over. Defending (守家, side 1) and
  * winning, it is back where it was before the fight; setting out (出征, side 0) and winning, half of what it lost this
  * fight comes back. The replay still shows the fight as it was; the losing side keeps what it has left. In 约战
@@ -552,7 +554,7 @@ export function side(f:Fighter,v:number):Side{
  const def=v>=6&&typeof f.defense==='number'&&Number.isFinite(f.defense)&&f.defense>0?f.defense:base.def*l.def*lv;
  // 性格 (v18): on top of everything else, the stored 开战防御 included, so a replay works it out the same way
  const n=v>=natureSince&&isNature(f.nature)?petNatures[f.nature]:{atk:0,def:0,spd:0,crit:0};
- const result:Side={f,atk:base.atk*l.atk*powerOf(f.kind,f.stage,v)*edgeOf(f.kind,v)*lv*(1+(n.atk??0)),def:def*(1+(n.def??0)),spd:base.spd*l.spd*(1+(n.spd??0)),hp:Math.max(0,Math.min(f.max,Math.round(f.hp))),cd:{},burn:0,guard:0,weak:0,armor:0,slow:0,
+ const result:Side={f,atk:base.atk*l.atk*powerOf(f.kind,f.stage,(f as {petId?:string}).petId==='boss'?Math.min(v,bossPowerV):v)*edgeOf(f.kind,v)*lv*(1+(n.atk??0)),def:def*(1+(n.def??0)),spd:base.spd*l.spd*(1+(n.spd??0)),hp:Math.max(0,Math.min(f.max,Math.round(f.hp))),cd:{},burn:0,guard:0,weak:0,armor:0,slow:0,
   dodge:false,dodgeOdds:1,foiled:false,charged:false,stunned:false,reborn:false,lastHit:false,acted:false,critUp:n.crit??0};
  if(f.kind==='puni'&&v>=puniPassiveSince)result.puni={shield:false,entered:false,memory:memoryOf(result)};
  return result;

@@ -5,7 +5,7 @@ import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {affinityFor,petAffinityOf,petLevelOf,petStage,type PetKind,type PetRecord} from '../lib/domain/pets';
 import {battleMarks,markOf} from '../lib/domain/pet-buffs';
-import {battleRulesVersion,skillEffectId,movesOf,skillDamageFactor,skillHealFactor,moveHealShare,skillLevelNote,levelShare,defenseScale,fineOf,levelGap,rewardShare,power,winnerHalfHp,winnerHpAt,winnerHealSince,winnerMaxSince,roundsAt,elementOf,elementsOf,elementSteps,elementFactor,artsFor,heals,supportEffects,carrySkillLevels,rebirthShare,petDefense,battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince,powerOf,type FightStage} from '../lib/domain/pet-battle-rules';
+import {battleRulesVersion,side,skillEffectId,movesOf,skillDamageFactor,skillHealFactor,moveHealShare,skillLevelNote,levelShare,defenseScale,fineOf,levelGap,rewardShare,power,winnerHalfHp,winnerHpAt,winnerHealSince,winnerMaxSince,roundsAt,elementOf,elementsOf,elementSteps,elementFactor,artsFor,heals,supportEffects,carrySkillLevels,rebirthShare,petDefense,battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince,powerOf,type FightStage} from '../lib/domain/pet-battle-rules';
 import {winnerHp,isWounded,recovering,limitsOf,hpRate,sortieState,petBattle,petBattleReset,petBattleLimits,petBattleRewards,rewardsOf,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll,petRevivePlayer} from '../lib/domain/pet-battle';
 import {giftPackNotices} from '../lib/domain/gift-packs';
 import {applyDuelMove,startDuel} from '../lib/domain/pet-duel-rules';
@@ -655,17 +655,29 @@ test('昆仑四灵各有四招，白泽比赠予稀有度强一档并在化形�
  assert.ok(notes.has('瑞兽重生'),'白泽化形第一次倒下时会复活');
 });
 
-// 2026-12-11 宗主：三大护法和珍稀灵宠差不多，白泽比珍稀的强一点（第 18 版规则，Lv.5、20、30）。
-test('昆仑四灵对六只珍稀灵宠：三大护法约五成，白泽约五成七',()=>{
- const rare=['dragon','phoenix','qilin','tiger','turtle','kun'] as const;
- const rate=(a:'wolf'|'panda'|'leopard'|'baize',stage:'baby'|'adult'|'ascend')=>{let w=0,c=0;
-  for(const level of [5,20,30])for(const b of rare)for(let i=0;i<120;i++){const ma=petMaxHp(a,stage,level),mb=petMaxHp(b,stage,level),flip=i%2===1,seed=(i*7919+level*104729+13)>>>0;
+// 2026-12-11 宗主：三大护法和珍稀灵宠差不多，白泽比珍稀的强一点。v28（2026-12-12 宗主）：三大护法和珍稀、赠予灵宠同一档，
+// 白泽比能买到的灵宠（灵蛋、宝可梦灵蛋、昆仑灵蛋）都略强，只比阿尔宙斯弱：对同档平均约 59%（它们各约五成，鲲鹏、皮皮最高约 55%）。
+test('昆仑四灵对珍稀和赠予灵宠（v28）：三大护法约五成，白泽约六成，仍低于阿尔宙斯',()=>{
+ const tier=['dragon','phoenix','qilin','tiger','turtle','kun','axolotl','moon','fairy','psyduck','pikachu','wolf','panda','leopard'] as const;
+ type K=typeof tier[number]|'baize'|'arceus';
+ const rate=(a:K,stage:'baby'|'adult'|'ascend')=>{let w=0,c=0;
+  for(const level of [5,20,30])for(const b of tier){if(b===a)continue;for(let i=0;i<40;i++){const ma=petMaxHp(a,stage,level),mb=petMaxHp(b,stage,level),flip=i%2===1,seed=(i*7919+level*104729+13)>>>0;
    const r=flip?fight({kind:b,stage,level,hp:mb,max:mb},{kind:a,stage,level,hp:ma,max:ma},seed):fight({kind:a,stage,level,hp:ma,max:ma},{kind:b,stage,level,hp:mb,max:mb},seed);
-   if((r.winner===0)!==flip)w++;c++}
+   if((r.winner===0)!==flip)w++;c++}}
   return w/c};
  for(const stage of ['baby','adult','ascend'] as const){
-  for(const k of ['wolf','panda','leopard'] as const){const r=rate(k,stage);assert.ok(r>0.44&&r<0.56,`${k} ${stage}: ${r}`)}
-  const r=rate('baize',stage);assert.ok(r>0.52&&r<0.63,`baize ${stage}: ${r}`);
+  for(const k of ['wolf','panda','leopard'] as const){const r=rate(k,stage);assert.ok(r>0.44&&r<0.57,`${k} ${stage}: ${r}`)}
+  const r=rate('baize',stage);assert.ok(r>0.55&&r<0.66,`baize ${stage}: ${r}`);
+  assert.ok(rate('arceus',stage)>r-0.02,`arceus ${stage}`);
+ }
+});
+
+// 首领战里的首领和护法照 v27 的攻击出手：调昆仑四灵当灵宠的强弱，不改首领战的难度
+test('v28 只改灵宠：首领战的首领（petId boss）攻击照 v27',()=>{
+ for(const kind of ['wolf','panda','leopard','baize'] as const){
+  const f={kind,stage:'ascend' as const,level:100,hp:1000,max:1000};
+  assert.equal(side({...f,petId:'boss'} as typeof f,28).atk,side(f,27).atk,kind);
+  assert.notEqual(side(f,28).atk,side(f,27).atk,kind+' as a pet');
  }
 });
 
