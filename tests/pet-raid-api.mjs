@@ -7,8 +7,11 @@ mkdirSync('.test-output',{recursive:true});
 const modules={auth:'export const getAppUser=async()=>globalThis.__raidTest.user;',store:`
  export const raw=()=>{throw new Error('unexpected SQL')};
  export const clubReadVersion=async()=>{const t=globalThis.__raidTest;return {settings:t.s.settings,account:t.account}};`,
+ // no ClubReader binding here: the route reads by itself (lib/club-reader.ts)
+ workers:'export const env={};',
  'club-maintenance':`export const loadClubState=async options=>{const t=globalThis.__raidTest;t.loads++;if(!options.incremental||!options.shared)throw new Error('incremental shared read required');return structuredClone(t.s)};`};
-await build({stdin:{contents:"export {GET} from './app/api/pet-raid/route'; export {emptyState} from './lib/domain/types'; export {petRaidStart} from './lib/domain/pet-raid';",resolveDir:process.cwd(),sourcefile:'pet-raid-api-entry.ts',loader:'ts'},bundle:true,platform:'node',format:'esm',outfile:'.test-output/pet-raid-api.mjs',logLevel:'silent',external:['cloudflare:workers'],plugins:[{name:'raid-test',setup(builder){
+await build({stdin:{contents:"export {GET} from './app/api/pet-raid/route'; export {emptyState} from './lib/domain/types'; export {petRaidStart} from './lib/domain/pet-raid';",resolveDir:process.cwd(),sourcefile:'pet-raid-api-entry.ts',loader:'ts'},bundle:true,platform:'node',format:'esm',outfile:'.test-output/pet-raid-api.mjs',logLevel:'silent',plugins:[{name:'raid-test',setup(builder){
+ builder.onResolve({filter:/^cloudflare:workers$/},()=>({path:'workers',namespace:'raid-test'}));
  builder.onResolve({filter:/(?:^|\/)(auth|store|club-maintenance)$/},args=>({path:args.path.split('/').at(-1),namespace:'raid-test'}));
  builder.onLoad({filter:/.*/,namespace:'raid-test'},args=>({contents:modules[args.path],loader:'js'}));
 }}]});

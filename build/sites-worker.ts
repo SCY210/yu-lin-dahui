@@ -15,6 +15,7 @@ import {loadClubState} from '../lib/club-maintenance';
 import {petDuelSocket} from '../lib/pet-duel-socket';
 export {PetDuelRoom} from '../lib/pet-duel-room';
 export {PetDuelLobby} from '../lib/pet-duel-lobby';
+export {ClubReader} from '../lib/club-reader-object';
 
 export default {
   async scheduled(controller:ScheduledController,env:Cloudflare.Env,ctx:ExecutionContext){

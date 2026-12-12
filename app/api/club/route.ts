@@ -1,24 +1,17 @@
-import { canManageAccount, canManageMembers } from '../../../lib/domain/member-managers';
-import {acknowledgeAccountNotice,accountNoticeView,noticeContent} from '../../../lib/domain/notice-gate';
+import {acknowledgeAccountNotice,noticeContent} from '../../../lib/domain/notice-gate';
 import {friendSignupCreatesGuest} from '../../../lib/domain/friend-signup';
-import { privateEventState } from '../../../lib/domain/event-privacy';
 import { assertWriteRequest, releaseRejectedWriteBody, writeErrorResponse } from '../../../lib/write-security';
 import { cleanExpiredRateLimits, consumeRateLimit, reserveDailyCreation, trustedClientIP } from '../../../lib/rate-limit';
-import { isClubOwner } from '../../../lib/domain/ownership';
-import { canChangeOwnUsername } from '../../../lib/username-policy';
 import { readJsonBody } from '../../../lib/request-body';
-import type { ClubData } from '../../../lib/contracts/club';
 import { loadClubState } from '../../../lib/club-maintenance';
-import { projectClubState } from '../../../lib/club-view';
 import { getAppUser } from '../../../lib/auth';
-import { save, committed, raw, clubReadVersion } from '../../../lib/store';
-import { createClubReadCache, clubViewValidUntil } from '../../../lib/club-read-cache';
-import { clubPartsHeader, clubReadBody } from '../../../lib/club-parts';
+import { save, committed, raw } from '../../../lib/store';
+import { clubReadContext, clubNotModified, clubFullRead, isClubExport } from '../../../lib/club-read';
+import { readViaClubReader } from '../../../lib/club-reader';
 import { apply, digest } from '../../../lib/domain/commands';
-import { month, fail } from '../../../lib/domain/types';
+import { fail } from '../../../lib/domain/types';
 import { leaderboard, replayRating } from '../../../lib/domain/ranking';
 import { z } from 'zod';
-import { env } from 'cloudflare:workers';
 import { clubReminderStatements } from '../../../lib/reminder-store';
 import { canRebaseLineupWrite } from '../../../lib/lineup-write';
 import {reconcileAutomaticCoins} from '../../../lib/domain/automatic-coins';
@@ -30,75 +23,22 @@ import {seekingDuel} from '../../../lib/pet-duel-seeking';
 export const dynamic = 'force-dynamic';
 const response = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 function error(e: unknown) { return writeErrorResponse(e); }
-// Keyed to the deployed build: a release never answers 304 for a view an older build rendered.
-const readCache = createClubReadCache(() => env.CF_VERSION_METADATA?.id ?? '');
 export async function GET(req: Request) {
     try {
         const user = await getAppUser();
         if (!user)
             return response({ error: '请先登录羽林大会' }, 401);
-        const url = new URL(req.url), period = url.searchParams.get('month') ?? month(Date.now());
-        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period))
-            fail('月份无效');
-        const year = Number(url.searchParams.get('year') ?? period.slice(0, 4));
-        if (!Number.isInteger(year) || year < 2000 || year > 2100)
-            fail('年份无效');
-        const content=await noticeContent(),noticeScope={version:content.version,contentHash:content.contentHash};
-        const activityId=url.searchParams.get('activity')??undefined;
-        if(activityId!==undefined&&(!activityId.trim()||activityId.length>200))fail('活动无效');
-        const identity = { userId: user.userId, method: user.method, username: user.username, activityId };
-        // Authentication precedes every conditional read. Exports always get fresh full data.
-        if (url.searchParams.get('export') !== '1' && !url.searchParams.has('noticeExport') && req.headers.has('If-None-Match')) {
-            const version = await clubReadVersion(user.userId);
-            const matched=readCache.match(req.headers.get('If-None-Match'), {...version,noticeScope}, identity, period, year, Date.now());
-            if (matched) {
-                return new Response(null, { status: 304, headers: { 'Cache-Control': 'no-store', 'ETag': matched } });
-            }
+        const context = await clubReadContext(req, user);
+        const unchanged = await clubNotModified(req, user, context);
+        if (unchanged)
+            return unchanged;
+        // The full read goes to the club's one warm ClubReader (lib/club-reader.ts); exports, and any read it cannot take, stay here.
+        if (!isClubExport(context.url)) {
+            const read = await readViaClubReader('club', req, user);
+            if (read)
+                return read;
         }
-        // Ordinary reads may share one maintained, read-only state per revision with this isolate's other requests.
-        const s = await loadClubState({incremental:url.searchParams.get('export')!=='1'&&!url.searchParams.has('noticeExport'),shared:true});
-        if (!s.settings.initialized)
-            return response({ setup: true, user: { name: user.displayName, email: user.email } });
-        const a = s.accounts.find(a => a.id === user.userId);
-        if (!a) {
-            if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname))
-                return response({ error: '请联系宗主、副宗主或长老创建登录账号' }, 403);
-            return response({ join: true, user: { name: user.displayName } });
-        }
-        const accountNotice=accountNoticeView(s,a,content);
-        if(url.searchParams.has('noticeExport')){
-            const all=url.searchParams.get('noticeExport')==='all';
-            if(all&&!isClubOwner(s,a))return response({error:'403: 仅宗主可以导出全部确认记录'},403);
-            return new Response(JSON.stringify({exportedAt:Date.now(),currentVersion:content.version,contentHash:content.contentHash,receipts:all?s.accountNoticeReceipts:accountNotice.receipts},null,2),{headers:{'Content-Type':'application/json','Content-Disposition':'attachment; filename="activity-notice-receipts.json"','Cache-Control':'no-store'}});
-        }
-        if (url.searchParams.get('export') === '1') {
-            if (a.role !== 'admin')
-                return response({ error: '403: 仅副宗主可以导出' }, 403);
-            return new Response(JSON.stringify(privateEventState(s, a), null, 2), { headers: { 'Content-Type': 'application/json', 'Content-Disposition': 'attachment; filename="club-export.json"', 'Cache-Control': 'no-store' } });
-        }
-        // Administrators see every login name; a tester those of the accounts they may manage, and their own.
-        const credentials = canManageMembers(a) ?
-            (await raw().prepare('SELECT id AS accountId,username,username_changed_at AS usernameChangedAt FROM password_credentials').all<{
-                accountId: string;
-                username: string;
-                usernameChangedAt: number | null;
-            }>()).results :
-            [await raw().prepare('SELECT id AS accountId,username,username_changed_at AS usernameChangedAt FROM password_credentials WHERE id=?').bind(a.id).first<{
-                    accountId: string;
-                    username: string;
-                    usernameChangedAt: number | null;
-                }>()].filter((c): c is {
-                accountId: string;
-                username: string;
-                usernameChangedAt: number | null;
-            } => c !== null);
-        const ownCredential = credentials.find(c => c.accountId === a.id) ?? null, ownUsername = ownCredential?.username ?? null, owner = isClubOwner(s, a), now = Date.now();
-        // A deleted, merged or newly private activity returns a fresh full view so navigation can recover safely.
-        const scopedActivity=activityId&&s.events.some(e=>e.id===activityId&&e.deletedAt===undefined&&(a.role==='admin'||e.status!=='draft'||e.creatorId===a.id))?activityId:undefined;
-        const token = readCache.remember({ noticeScope, revision: s.revision, settings: s.settings, account: a, profileRestrictions:s.profileRestrictions }, identity, period, year, clubViewValidUntil(s, a, now), now);
-        const data: ClubData = { ...projectClubState(s, a, period, year, now, { revision: s.revision, consumeState:true, activityId:scopedActivity }), accountNotice, loginAccounts: a.role === 'admin' ? credentials : canManageMembers(a) ? credentials.filter(c => c.accountId === a.id || s.accounts.some(x => x.id === c.accountId && canManageAccount(s, a, x))) : [], auth: { method: user.method, username: ownUsername, passwordEnabled: !!ownCredential, isOwner: owner, canChangeUsername: canChangeOwnUsername(owner, ownCredential), usernameChangedAt: ownCredential?.usernameChangedAt ?? null } };
-        // Serialized part by part: shared parts reuse their JSON. With X-Club-Parts only the parts the client lacks are sent (lib/club-parts.ts).
-        return new Response(clubReadBody(data, req.headers.get(clubPartsHeader)), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...(token ? { 'ETag': token } : {}) } });
+        return await clubFullRead(req, user, context);
     }
     catch (e) {
         return error(e);

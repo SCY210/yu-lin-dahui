@@ -16,9 +16,9 @@
     }
   ],
   "durable_objects": {
-    "bindings": [{"name": "PET_DUEL", "class_name": "PetDuelRoom"}, {"name": "PET_DUEL_LOBBY", "class_name": "PetDuelLobby"}]
+    "bindings": [{"name": "PET_DUEL", "class_name": "PetDuelRoom"}, {"name": "PET_DUEL_LOBBY", "class_name": "PetDuelLobby"}, {"name": "CLUB_READER", "class_name": "ClubReader"}]
   },
-  "migrations": [{"tag": "pet-duel-v1", "new_sqlite_classes": ["PetDuelRoom"]}, {"tag": "pet-duel-v2", "new_sqlite_classes": ["PetDuelLobby"]}],
+  "migrations": [{"tag": "pet-duel-v1", "new_sqlite_classes": ["PetDuelRoom"]}, {"tag": "pet-duel-v2", "new_sqlite_classes": ["PetDuelLobby"]}, {"tag": "club-reader-v1", "new_sqlite_classes": ["ClubReader"]}],
   "r2_buckets": [
     {
       "binding": "BUCKET",

@@ -11,6 +11,8 @@ declare namespace Cloudflare {
     PET_DUEL?: DurableObjectNamespace<import('./lib/pet-duel-room').PetDuelRoom>;
     /** 约战匹配大厅 (lib/pet-duel-lobby.ts). */
     PET_DUEL_LOBBY?: DurableObjectNamespace<import('./lib/pet-duel-lobby').PetDuelLobby>;
+    /** 宗门读取：全宗门共用一个常驻的读取对象 (lib/club-reader.ts)。 */
+    CLUB_READER?: DurableObjectNamespace<import('./lib/club-reader-object').ClubReader>;
     BUCKET?: R2Bucket;
     IMAGES?: ImagesBinding;
     PUSH_VAPID_PUBLIC_KEY?: string;

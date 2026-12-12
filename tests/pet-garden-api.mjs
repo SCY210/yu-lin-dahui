@@ -4,11 +4,13 @@ import {mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 mkdirSync('.test-output',{recursive:true});
-const modules={auth:'export const getAppUser=async()=>globalThis.__gardenTest.user;',store:`
+const modules={workers:'export const env={};',auth:'export const getAppUser=async()=>globalThis.__gardenTest.user;',store:`
  export const raw=()=>{throw new Error('unexpected SQL')};
  export const clubReadVersion=async()=>{const t=globalThis.__gardenTest;return {settings:t.s.settings,account:t.account}};
  export const loadWithRestore=async options=>{const t=globalThis.__gardenTest;t.loads++;if(!options.incremental)throw new Error('incremental required');return {state:structuredClone(t.s)}};`};
-await build({stdin:{contents:"export {GET} from './app/api/pet-garden/route'; export {emptyState} from './lib/domain/types'; export {clearSharedClubValues} from './lib/club-view-shared';",resolveDir:process.cwd(),sourcefile:'pet-garden-api-entry.ts'},bundle:true,platform:'node',format:'esm',outfile:'.test-output/pet-garden-api.mjs',alias:{'@':resolve('.')},external:['cloudflare:workers'],logLevel:'error',plugins:[{name:'garden-test',setup(builder){
+await build({stdin:{contents:"export {GET} from './app/api/pet-garden/route'; export {emptyState} from './lib/domain/types'; export {clearSharedClubValues} from './lib/club-view-shared';",resolveDir:process.cwd(),sourcefile:'pet-garden-api-entry.ts'},bundle:true,platform:'node',format:'esm',outfile:'.test-output/pet-garden-api.mjs',alias:{'@':resolve('.')},logLevel:'error',plugins:[{name:'garden-test',setup(builder){
+ // no ClubReader binding here: the route reads by itself (lib/club-reader.ts)
+ builder.onResolve({filter:/^cloudflare:workers$/},()=>({path:'workers',namespace:'garden-test'}));
  builder.onResolve({filter:/(?:^|\/)(auth|store)$/},args=>({path:args.path.split('/').at(-1),namespace:'garden-test'}));
  builder.onLoad({filter:/.*/,namespace:'garden-test'},args=>({contents:modules[args.path],loader:'js'}));
 }}]});
