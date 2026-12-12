@@ -3,7 +3,7 @@ import type { AppUser } from './auth';
 import { acknowledgeAccountNotice, noticeContent } from './domain/notice-gate';
 import { friendSignupCreatesGuest } from './domain/friend-signup';
 import { reserveDailyCreation } from './rate-limit';
-import { sharedRealmLedger } from './club-view-shared';
+import { scoreCoinLedger, sharedRealmLedger } from './club-view-shared';
 import { loadClubStateForWrite } from './club-maintenance';
 import { save, committed, raw } from './store';
 import { apply, digest } from './domain/commands';
@@ -94,7 +94,8 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
         try {
             // 光顾和顺带结算的首领战不改比赛、修为或账号。羽币仍按本次操作后的灵宠和当前时间核对。
             const tick = Date.now();
-            const ledger = body.action === 'petVisit' && Object.isFrozen(previous) ? sharedRealmLedger(previous, tick) : undefined;
+            const ledger = body.action === 'score' && s.settings.automaticCoins ? scoreCoinLedger(s, tick)
+                : body.action === 'petVisit' && Object.isFrozen(previous) ? sharedRealmLedger(previous, tick) : undefined;
             reconcileAutomaticCoins(s, tick, ledger);
             await save(s, key, previous, clubReminderStatements(s, previous, a!.id, key, body.action));
             return response({ ok: true, revision: s.revision });

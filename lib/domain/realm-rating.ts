@@ -101,17 +101,31 @@ function changesWithAverages(a:Rated[],b:Rated[],winner:'a'|'b',doubles:DoublesE
  };
  return {avg,changes:{a:team(a,'a'),b:team(b,'b')}};
 }
+// 只保留上一段已结算历史。保存的是最后一局之后、末尾调分和按当前时间重置之前的状态。
+// 只有服务器的共享读取会更新它。回放明细复用只读行，分数表每次独立复制。
+type Checkpoint={key:string;rows:Map<string,Row>;games:RatedGame[];nextAdjustment:number};
+export type RealmReplayCache={prefix?:Checkpoint};
+type Split={cache?:RealmReplayCache;done?:Map<string,Row>};
+function copyRows(rows:Map<string,Row>){
+ return new Map([...rows].map(([id,row])=>[id,{...row}]));
+}
 /** Deterministic replay of the given matches: match end time, match id, then game order.
  * A player whose previous rated game ended `inactivityMonths` before a match starts (or before `now`) restarts
  * at the start score with placement and the novice K again; otherwise the score never resets.
  * adjustments: the owner's 修为 grants, applied at their time (realm settles at once; they never count as games). */
 export function replayRealmScores(s:Pick<State,'players'|'matches'>&Partial<Pick<State,'events'|'accounts'>>,include:(m:Match)=>boolean,settled:(m:Match)=>boolean=()=>true,doubles:DoublesExpectation=realmPolicy.doubles,now?:number,adjustments:RatingAdjustment[]=[],onChange?:(change:RealmChange)=>void){
+ return replay(s,include,settled,doubles,now,adjustments,onChange);
+}
+
+function replay(s:Pick<State,'players'|'matches'>&Partial<Pick<State,'events'|'accounts'>>,include:(m:Match)=>boolean,settled:(m:Match)=>boolean,doubles:DoublesExpectation,now:number|undefined,adjustments:RatingAdjustment[],onChange?:(change:RealmChange)=>void,split?:Split){
  const fresh=(score:number=realmPolicy.start):Row=>({score,games:0,wins:0,losses:0,held:rawRealmIndex(score),last:null});
  const reset=(playerId:string,row:Row)=>{const before=row.score,at=inactivityDeadline(row.last!);Object.assign(row,fresh());onChange?.({kind:'reset',playerId,at,before,after:row.score,delta:row.score-before})};
  // Friends brought by members keep their fixed level: members are rated against it, the friend never changes.
  const guests=guestRatings(s);
  // A member starts at the level picked for them (startScore), else 1000; a restart after a long break is at 1000.
- const rows=new Map<string,Row>(s.players.map(p=>[p.id,guests.has(p.id)?{...fresh(),score:guests.get(p.id)!(now),held:rawRealmIndex(guests.get(p.id)!(now))}:fresh(p.startScore??realmPolicy.start)])),seen=new Set<string>(),games:RatedGame[]=[];
+ let rows=new Map<string,Row>(s.players.map(p=>[p.id,guests.has(p.id)?{...fresh(),score:guests.get(p.id)!(now),held:rawRealmIndex(guests.get(p.id)!(now))}:fresh(p.startScore??realmPolicy.start)]));
+ const seen=new Set<string>();
+ let games:RatedGame[]=[];
  const practice=new Set(s.events?.filter(e=>!eventRankingEnabled(e)).map(e=>e.id)??[]);
  const ordered=[...s.matches].sort((a,b)=>(a.end??Infinity)-(b.end??Infinity)||a.id.localeCompare(b.id)).filter(m=>{if(practice.has(m.eventId)||seen.has(m.id)||!include(m))return false;if(![...m.a,...m.b].every(id=>rows.has(id)))return false;seen.add(m.id);return true});
  // Realms settle once per activity: the last included match of an activity is its checkpoint.
@@ -119,7 +133,7 @@ export function replayRealmScores(s:Pick<State,'players'|'matches'>&Partial<Pick
  const participants=new Map<string,Set<string>>();
  let nextAdjustment=0;
  const adjust=(until:number)=>{for(;nextAdjustment<adjustments.length&&adjustments[nextAdjustment].at<until;nextAdjustment++){const g=adjustments[nextAdjustment],row=rows.get(g.playerId);if(!row)continue;if(row.last!==null&&inactiveAt(row.last,g.at))reset(g.playerId,row);const before=row.score;row.score+=g.delta;row.held=row.games<realmPolicy.placementGames?rawRealmIndex(row.score):settleRealmIndex(row.held,row.score);onChange?.({kind:'adjustment',playerId:g.playerId,at:g.at,before,after:row.score,delta:g.delta,adjustmentIndex:nextAdjustment})}};
- ordered.forEach((m,i)=>{
+ const play=(m:Match,i:number)=>{
   adjust(m.end!);
   // A no-show only rates the absent players: one loss each against the other team, from the scores before it.
   const absent=noShowPlayers(m),counted=(absent.length?absent:[...m.a,...m.b]).filter(id=>!guests.has(id));
@@ -148,10 +162,52 @@ export function replayRealmScores(s:Pick<State,'players'|'matches'>&Partial<Pick
   }
   for(const id of counted)rows.get(id)!.last=m.end!;
   if(last.get(m.eventId)===i)for(const id of participants.get(m.eventId)!){const row=rows.get(id)!;row.held=row.games<realmPolicy.placementGames?rawRealmIndex(row.score):settleRealmIndex(row.held,row.score)}
- });
- adjust(now===undefined?Infinity:now+1);
- for(const [id,level] of guests)rows.get(id)!.score=level(now);
- if(now!==undefined)for(const [id,row] of rows)if(row.last!==null&&inactiveAt(row.last,now))reset(id,row);
+ };
+ const finish=()=>{
+  adjust(now===undefined?Infinity:now+1);
+  for(const [id,level] of guests)rows.get(id)!.score=level(now);
+  if(now!==undefined)for(const [id,row] of rows)if(row.last!==null&&inactiveAt(row.last,now))reset(id,row);
+ };
+
+ // 仅账本需要同时计算实时分和已结算分。若两类活动按时间交错，仍走两次独立回放。
+ const pending=split?ordered.findIndex(m=>!settled(m)):-1;
+ const cut=pending<0?ordered.length:pending;
+ if(!split||ordered.some((m,i)=>i>=cut&&settled(m))){
+  ordered.forEach(play);
+  finish();
+  return {rows,games};
+ }
+
+ // 先按本次时间、计分开关和参赛资格筛选排序，再逐字比较整段对局与全部起始条件。
+ // 键过大时不保留。来宾当前分和各时点水平、调分顺序都参与比较。
+ const cache=split.cache;
+ const key=cache&&cut>0&&cut<=8192?JSON.stringify([
+  s.players.map(p=>[p.id,rows.get(p.id)!.score,guests.has(p.id),p.guestLevels]),
+  adjustments,ordered.slice(0,cut),
+ ]):null;
+ if(key&&cache?.prefix?.key===key){
+  rows=copyRows(cache.prefix.rows);
+  games=cache.prefix.games.slice();
+  nextAdjustment=cache.prefix.nextAdjustment;
+ }else{
+  for(let i=0;i<cut;i++)play(ordered[i],i);
+  if(cache){
+   cache.prefix=undefined;
+   if(key&&key.length<=2*1024*1024&&games.length<=32768){
+    for(const game of games)Object.freeze(game);
+    cache.prefix={key,rows:copyRows(rows),games:games.slice(),nextAdjustment};
+   }
+  }
+ }
+ if(cut<ordered.length){
+  // 已结算分在此处分支，不能把末尾调分、长期未参赛重置提前应用到还在打的对局。
+  const resume=copyRows(rows),position=nextAdjustment;
+  finish();split.done=rows;
+  rows=resume;nextAdjustment=position;
+  for(let i=cut;i<ordered.length;i++)play(ordered[i],i);
+ }
+ finish();
+ split.done??=rows;
  return {rows,games};
 }
 export type RealmSnapshot=ReturnType<typeof realmProgress>&{ratedGames:number;wins:number;losses:number;placement:boolean;pendingGames:number;pendingChange:number};
@@ -161,15 +217,15 @@ export function realmLedger(s:LedgerState,now=Date.now()){
  return replayWithLedger(s,now).ledger;
 }
 /** 排场实力与实时积分取自同一次回放。已结算境界仍单独排除未结束活动。 */
-export function replayWithLedger(s:LedgerState,now:number){
+export function replayWithLedger(s:LedgerState,now:number,cache?:RealmReplayCache){
  const adjustments=ratingAdjustments(s);
  const settled=settledMatchFilter(s,now),rated=(m:Match)=>isRatedMatch(m,now);
- // 没有尚未结算的计分局时，两次回放的对局和结算标记完全相同。
- const live=replayRealmScores(s,rated,settled,realmPolicy.doubles,now,adjustments);
- const done=s.matches.some(m=>!settled(m)&&rated(m))?replayRealmScores(s,m=>rated(m)&&settled(m),()=>true,realmPolicy.doubles,now,adjustments):live;
+ const split:Split={cache};
+ const live=replay(s,rated,settled,realmPolicy.doubles,now,adjustments,undefined,split);
+ const done=split.done??replayRealmScores(s,m=>rated(m)&&settled(m),()=>true,realmPolicy.doubles,now,adjustments).rows;
  const byPlayer=new Map<string,RatedGame[]>();
  for(const g of live.games){const list=byPlayer.get(g.playerId);if(list)list.push(g);else byPlayer.set(g.playerId,[g])}
- const snapshot=new Map(s.players.map(p=>{const row=done.rows.get(p.id)!,liveRow=live.rows.get(p.id)!,pendingGames=(byPlayer.get(p.id)??[]).filter(g=>!g.settled).length;
+ const snapshot=new Map(s.players.map(p=>{const row=done.get(p.id)!,liveRow=live.rows.get(p.id)!,pendingGames=(byPlayer.get(p.id)??[]).filter(g=>!g.settled).length;
   return [p.id,{...realmProgress(row.score,row.held),ratedGames:row.games,wins:row.wins,losses:row.losses,placement:row.games<realmPolicy.placementGames,pendingGames,pendingChange:pendingGames?liveRow.score-row.score:0} satisfies RealmSnapshot]}));
  /** games: every completed rated game, including running activities, for the live leaderboards. */
  return {live,ledger:{snapshot,games:live.games,byPlayer}};

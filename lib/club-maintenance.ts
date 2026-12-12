@@ -28,10 +28,14 @@ import {runRequestedEventDateRepair,requestedEventDateRepair} from './requested-
 import {runRequestedThursdaySplit,requestedThursdaySplit} from './requested-thursday-split';
 import {archiveAudits,archiveStatement} from './audit-archive';
 
+// 只记住“无需入账”的结论。账本对象的有效期由 sharedHistoryValidUntil 控制，
+// 在活动结束、比赛结束等时刻自动失效。版本和游标还必须同时相同，包括绕过 save 的改动。
+const checkedRewards=new WeakMap<object,{revision:number;cursor:number}>();
+
 /** One maintenance pass over a freshly decoded state: saves what changed. `quiet` is true when nothing had to be saved,
  * so the state is exactly the stored revision plus the clock-driven 修为 refresh. Returns null when a concurrent writer
  * won and another attempt may follow. */
-async function maintain(state:State,restore:()=>State,now:number,retry:boolean):Promise<{state:State;quiet:boolean}|null>{
+async function maintain(state:State,restore:()=>State,now:number,retry:boolean,cursor?:number):Promise<{state:State;quiet:boolean}|null>{
  let snapshot:State|null=null;const previous=()=>snapshot??=restore();
  const ownershipChanged=ensureClubOwner(state),attendanceChanged=enableDefaultAttendance(state,now),rankingChanged=enableSignedRanking(state,now),allRankedChanged=enableAllRanked(state,now),rankedEventsChanged=enableRoleRankedEvents(state,now),realmMigration=enableEloRealms(state,now);
  // While nothing has changed yet, this state is exactly the stored revision, so the clock-driven 修为 refresh and the
@@ -47,7 +51,11 @@ async function maintain(state:State,restore:()=>State,now:number,retry:boolean):
  const pointsStarted=await startDuePointsSessions(state,now,apply);
  const unplayedDeleted=deleteUnplayedPlanned(state,now);
  const coinPolicyStarted=activateAutomaticCoins(state,coinRewardStart(env.CF_VERSION_METADATA?.timestamp,now));
- const coinRewardsChanged=reconcileAutomaticCoins(state,now,quiet&&!strengthMerge&&!pointsStarted&&!unplayedDeleted.length&&!coinPolicyStarted?sharedRealmLedger(state,now):undefined);
+ const ledger=quiet&&!strengthMerge&&!pointsStarted&&!unplayedDeleted.length&&!coinPolicyStarted?sharedRealmLedger(state,now):undefined;
+ const checked=ledger&&checkedRewards.get(ledger);
+ const unchanged=cursor!==undefined&&checked?.cursor===cursor&&checked.revision===state.revision;
+ const coinRewardsChanged=!unchanged&&reconcileAutomaticCoins(state,now,ledger);
+ if(!unchanged&&!coinRewardsChanged&&ledger&&cursor!==undefined)checkedRewards.set(ledger,{revision:state.revision,cursor});
  if(!archived&&!puniTrainingChanged&&!deputyGiftChanged&&!launchGiftsChanged&&!levelCurveChanged&&!levelBaselineChanged&&!carryChanged&&!unplayedDeleted.length&&!coinPolicyStarted&&!coinRewardsChanged&&!pointsStarted&&!ownershipChanged&&!attendanceChanged&&!realmMigration&&!rankingChanged&&!allRankedChanged&&!rankedEventsChanged&&!strengthMerge)return {state,quiet:true};
  if(unplayedDeleted.length)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:planned-cleanup',action:'deleteUnplayedPlanned',reason:'活动结束，删除未开打也未录分的预排对局',changes:{matchIds:unplayedDeleted}});
  if(ownershipChanged)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:club-owner',action:'protectClubOwner',reason:'为已验证的网站所有者启用宗主最高权限保护',changes:{accountId:clubOwnerId(state)}});
@@ -80,7 +88,7 @@ async function sharedClubState():Promise<State|null>{
  const running=pendingStates.get(key);
  if(running){const state=await running.catch(()=>null);return state&&sharedEntry(revision,cursor,Date.now())===state?state:null}
  const job=(async()=>{
-  const result=await maintain(forMaintenance(),restore,now,true);
+  const result=await maintain(forMaintenance(),restore,now,true,cursor);
   // 非共享结果必须完全可写，不能把冻结的历史行交给调用方修改。
   if(!result?.quiet)return result?structuredClone(result.state):null;
   const state=result.state,until=sharedStateUntil(state,now);
@@ -119,19 +127,29 @@ export async function loadClubStateForWrite(action?:string,payload?:unknown):Pro
  const state=await loadClubState({incremental:true,shared:true});
  // 光顾只改球友。进行中的首领战可能同时结算，需允许改设置、球友，追加审计和流水，
  // 并照常校正自动奖励。每张表有独立的列表，历史行沿用只读引用，save 可跳过相同行。
- // 仅确认是已完成的对局才缩小写入副本。首次录分会自动推进场地，仍须整份可写。
+ // 常规首次录分可能自动推进、重排或补排本活动。赛事首次录分仍走完整副本。
  // 每次重试都重新查当前状态；校验、授权、对阵和旧比分检查留给 apply 原样执行。
  const matchId=action==='score'&&payload&&typeof payload==='object'&&'matchId' in payload?payload.matchId:undefined;
  const index=typeof matchId==='string'?state.matches.findIndex(m=>m.id===matchId):-1;
- const correction=state.matches[index]?.status==='complete'?state.matches[index]:undefined;
- if((action==='petVisit'||correction)&&Object.isFrozen(state)){
-  const mutable=structuredClone({settings:state.settings,players:state.players,treasureRewardClaims:state.treasureRewardClaims});
+ const target=state.matches[index];
+ const correction=target?.status==='complete'?target:undefined;
+ const activity=target&&!correction?state.events.find(e=>e.id===target.eventId):undefined;
+ const first=activity&&!activity.tournament&&(target.status==='playing'||target.status==='published')?activity:undefined;
+ if((action==='petVisit'||correction||first)&&Object.isFrozen(state)){
+  const mutable=structuredClone({settings:state.settings,players:state.players});
   const copy={...state};
   for(const key of Object.keys(state) as (keyof State)[]){
    const value=state[key];
-   if(Array.isArray(value)&&key!=='players'&&key!=='treasureRewardClaims')Object.assign(copy,{[key]:value.slice()});
+   if(Array.isArray(value)&&key!=='players')Object.assign(copy,{[key]:value.slice()});
   }
-  if(correction){
+  // 录分走逐行校正，未变的奖励明细可与原快照共享。光顾仍保留完整可写明细。
+  if(action==='petVisit')copy.treasureRewardClaims=structuredClone(state.treasureRewardClaims);
+  if(first){
+   // 其他活动仍留在列表里参与占场和人员冲突检查。时段切换可改变本活动任何未开局的对阵。
+   copy.events[copy.events.indexOf(first)]=structuredClone(first);
+   for(const [i,r] of copy.rounds.entries())if(r.eventId===first.id)copy.rounds[i]=structuredClone(r);
+   for(const [i,m] of copy.matches.entries())if(m.eventId===first.id)copy.matches[i]=structuredClone(m);
+  }else if(correction){
    const round=copy.rounds.findIndex(r=>r.id===correction.roundId);
    if(round>=0)copy.rounds[round]=structuredClone(copy.rounds[round]);
    copy.matches[index]=structuredClone(correction);

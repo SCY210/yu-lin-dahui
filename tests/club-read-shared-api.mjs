@@ -96,7 +96,7 @@ try{
  const full=await api.loadClubStateForWrite('score');
  full.state.matches[0].a.push('replacement');
  assert.equal(JSON.stringify(previous),before);
- // 仅修正已有结果时共享无关行。其余录分（包括第一次录分）可以安全推进下一轮。
+ // 修正只改一局和对应轮次，首次录分可以安全推进本活动，跨活动占场仍可见。
  const completed=previous.matches.find(m=>m.status==='complete');
  const {state:edit}=await api.loadClubStateForWrite('score',{matchId:completed.id});
  const target=edit.matches.find(m=>m.id===completed.id);
@@ -108,7 +108,14 @@ try{
  const pending=previous.matches.find(m=>m.status==='published');
  assert.ok(pending);
  const {state:firstScore}=await api.loadClubStateForWrite('score',{matchId:pending.id});
- assert.ok(firstScore.matches.every(m=>!Object.isFrozen(m)));
+ assert.ok(firstScore.matches.filter(m=>m.eventId===pending.eventId).every(m=>!Object.isFrozen(m)));
+ assert.ok(firstScore.rounds.filter(r=>r.eventId===pending.eventId).every(r=>!Object.isFrozen(r)));
+ assert.equal(firstScore.matches[0],previous.matches[0]);
+ assert.equal(firstScore.matches.length,previous.matches.length);
+ const active=firstScore.events.find(e=>e.id===pending.eventId);
+ active.pointsSession={attendance:[],waiting:[]};
+ firstScore.matches.find(m=>m.id===pending.id).status='complete';
+ firstScore.rounds.find(r=>r.id===pending.roundId).status='complete';
  assert.equal(JSON.stringify(previous),before);
  await check('after direct SQL and isolated changes');
 
@@ -117,5 +124,15 @@ try{
  const saved=await read();assert.ok(!Object.isFrozen(saved),'a saving pass is not shared');
  assert.ok(!Object.isFrozen(saved.matches[0])&&!Object.isFrozen(saved.matches[0].a),'维护写入后返回的行必须完全可写');
  const settled=await read();assert.ok(Object.isFrozen(settled));assert.equal(settled.revision,saved.revision);
+ // 同版本跨多个实时窗口不发奖，活动结束立即入账，重复读取不会重发。
+ now=live.end-31000;
+ const waiting=await read();
+ assert.ok(!waiting.treasureRewardClaims.some(row=>row.eventId===live.id));
+ now+=16000;assert.equal((await read()).revision,waiting.revision);
+ now=live.end;const finished=await read();
+ assert.ok(finished.treasureRewardClaims.some(row=>row.eventId===live.id&&row.amount>0));
+ now+=1000;const repeat=await read();
+ assert.equal(repeat.revision,finished.revision);
+ assert.deepEqual(repeat.treasureLedger,finished.treasureLedger);
  console.log('PASS shared club read state: one maintenance per revision, bounded, identical responses');
 }finally{Date.now=realNow;database.close();delete globalThis.__sharedRead}

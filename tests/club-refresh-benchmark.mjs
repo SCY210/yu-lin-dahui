@@ -1,5 +1,5 @@
-// node tests/club-refresh-benchmark.mjs [轮数] [活动数] [--strict] [--adult] [--score]
-// 用独立 SQLite 和相同虚构数据，光顾对比 514881b，--score 修正比分对比 3aad8da。轮换先后顺序，固定时间和新增行 ID。
+// node tests/club-refresh-benchmark.mjs [轮数] [活动数] [--strict] [--adult] [--score | --first]
+// 用独立 SQLite 和相同虚构数据，光顾对比 514881b，--score 修正比分对比 3aad8da，--first 首次录分对比 3336a70。轮换先后顺序，固定时间和新增行 ID。
 // 耗时扣除 SQLite 操作，保留垃圾回收。正文、校验码、写入响应和存储状态必须一致。
 import {build} from 'esbuild';
 import assert from 'node:assert/strict';
@@ -8,12 +8,13 @@ import {relative} from 'node:path';
 import {createHash} from 'node:crypto';
 import {sqliteD1} from './helpers/sqlite-d1.mjs';
 import {execFileSync} from 'node:child_process';
-const score=process.argv.includes('--score'),base=score?'3aad8da':'514881b';
+const first=process.argv.includes('--first'),score=first||process.argv.includes('--score');
+const base=first?'3336a70':score?'3aad8da':'514881b';
 const files=new Set(['domain/season-points','domain/ranking','club-view-shared','club-maintenance','club-view','club-write','domain/automatic-coins','domain/pet-buffs','domain/realm-rating','history-key','incremental-store','store'].map(name=>'lib/'+name+'.ts'));
 mkdirSync('.test-output',{recursive:true});
-const count=Number(process.argv[2]||12), size=Number(process.argv[3]||150), strict=process.argv.includes('--strict');
+const count=Number(process.argv[2]||(first?8:12)), size=Number(process.argv[3]||150), strict=process.argv.includes('--strict');
 const hash=x=>createHash('sha256').update(x).digest('hex');
-const contents=`export {save,load} from './lib/store'; export {clubWrite} from './lib/club-write';
+const contents=`export {save,load} from './lib/store';export {reconcileAutomaticCoins} from './lib/domain/automatic-coins';export {realmLedger} from './lib/domain/realm-rating'; export {clubWrite} from './lib/club-write';
 export {largeClub} from './tests/helpers/large-club-fixture';export {emptyState,month} from './lib/domain/types';
 export {clubFullRead,clubReadContext} from './lib/club-read';
 export {freezeSharedArrays,clearSharedClubValues} from './lib/club-view-shared';export {clearSharedClubStates} from './lib/club-maintenance';`;
@@ -39,6 +40,22 @@ if(process.argv.includes('--adult'))for(const p of s.players)if(p.pets)for(const
 if(score){
  // 让同一份历史含有单双打，覆盖多个季度和不同月份。
  for(const [i,m] of s.matches.entries())if(i%7===1&&m.eventId!==live.id){m.a=m.a.slice(0,1);m.b=m.b.slice(0,1)}
+}
+if(first){
+ // 本场十局未录分，两片场各五局，阵容分开以确保可以逐场推进。预热占用前两局。
+ assert.ok(count<=8,'首次录分最多测 8 次');
+ now=at+5*60000; // 前一轮在第 72 分钟结束，不能让尚未到时的比分占住场地。
+ live.schedulingMode='planned';live.status='live';live.pointsSession={startedAt:live.start,playStartedAt:live.start,attendance:[],waiting:[]};
+ const players=s.registrations.filter(r=>r.eventId===live.id).map(r=>r.playerId);
+ const rounds=s.rounds.filter(r=>r.eventId===live.id);
+ rounds.forEach((r,i)=>{
+  r.pointsSlot=i+1;if(i<5)return;
+  r.status=i===5?'playing':'published';
+  s.matches.filter(m=>m.roundId===r.id).forEach((m,k)=>{
+   m.a=players.slice(k*4,k*4+2);m.b=players.slice(k*4+2,k*4+4);
+   m.status=r.status;m.start=i===5?now-60000:null;
+  });
+ });
 }
 const url='https://club.invalid/api/club';
 const user=userId=>({userId,username:userId,displayName:userId,method:'password',email:''});
@@ -73,17 +90,35 @@ for(let i=-2;i<count;i++){
  let body={action:'petVisit',requestId:'bench-visit-'+(i+2),payload:{playerId:id}};
  if(score){
   const stored=await sides[0].api.load();
-  const matches=stored.matches.filter(m=>m.status==='complete'&&(i%2===0?m.eventId===live.id:m.eventId===s.events[0].id));
+  const matches=first?stored.matches.filter(m=>m.eventId===live.id&&m.status==='playing').slice(0,1):stored.matches.filter(m=>m.status==='complete'&&(i%2===0?m.eventId===live.id:m.eventId===s.events[0].id));
+  assert.ok(matches.length,'每次首次录分都必须有已开打的局');
   const m=matches[(i+2)%matches.length],a=m.scoreA===21?17:21,b=a===21?17:21;
   body={action:'score',requestId:'bench-score-'+(i+2),revision:stored.revision,
-   payload:{matchId:m.id,expectedA:m.a,expectedB:m.b,expectedGames:m.games,a,b,games:[{a,b}],reason:'虚构比分修正'}};
+   payload:{matchId:m.id,expectedA:m.a,expectedB:m.b,expectedGames:m.games,a,b,games:[{a,b}],reason:first?'虚构首次录分':'虚构比分修正'}};
  }
  await paired('write',i,async side=>{const t=side.clock(),r=await side.api.clubWrite(user(score?'p0':'p4'),body,url),ms=side.clock()-t;assert.equal(r.status,200);return [ms,await r.text()]});
+ if(first){
+  const stored=await sides[0].api.load(),eventMatches=stored.matches.filter(m=>m.eventId===live.id);
+  assert.equal(eventMatches.filter(m=>m.status==='complete').length,13+i);
+  assert.equal(eventMatches.filter(m=>m.status==='playing').length,Math.min(2,7-i));
+  await sameDB();
+ }
  await paired('afterWrite',i,side=>read(side,'p4'));
  for(const v of ['p6','p7','p8','p9'])await paired('warm',i,side=>read(side,v));
  if(i%3===0){await paired('owner',i,side=>read(side,'p0'));await paired('draft',i,side=>read(side,'p5',true));await sameDB()}
 }
 await sameDB();
+if(first){
+ // 保持存储不变，跨过每个 15 秒实时窗口，各方仍需重建实时视图。
+ for(let i=0;i<count;i++){now+=15000;await paired('expired',i,side=>read(side,'p4'))}
+ // 单测已结算后不重复发放的核对过程。计算账本本身不计入。
+ const settled=await sides[0].api.load();
+ for(const side of sides){side.state=structuredClone(settled);side.ledger=side.api.realmLedger(side.state,now)}
+ for(let i=-1;i<count;i++)await paired('coins',i,side=>{
+  const t=side.clock(),changed=side.api.reconcileAutomaticCoins(side.state,now,side.ledger),ms=side.clock()-t;
+  assert.equal(changed,false);return [ms,hash(JSON.stringify([side.state.treasureRewardClaims,side.state.treasureLedger]))];
+ });
+}
 if(score){
  // 换掉绑定对象以丢弃增量快照，另清空所有共享状态和历史结果，模拟数据冷读。模块本身已加载。
  for(let i=0;i<count;i++){
@@ -110,4 +145,4 @@ for(const label of new Set(rows.map(r=>r.label))){
  }info.delta=Math.round((info.lab/info.main-1)*100)+'%';
 }
 console.table(summary);console.log({checks,strict,size,count});
-writeFileSync(score?'.test-output/score-'+size+(strict?'-strict':'')+'.json':'.test-output/refresh-results.json',JSON.stringify({base,checks,strict,size,count,adult:process.argv.includes('--adult'),summary,rows},null,2));
+writeFileSync(score?(first?'.test-output/first-':'.test-output/score-')+size+(strict?'-strict':'')+'.json':'.test-output/refresh-results.json',JSON.stringify({base,checks,strict,size,count,adult:process.argv.includes('--adult'),summary,rows},null,2));

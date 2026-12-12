@@ -3,7 +3,7 @@ import type {State} from './domain/types';
 import {nextAliasEnd} from './domain/alias';
 import {month} from './domain/types';
 import {awardVotingClosesAt} from './domain/activity-voting';
-import {inactivityDeadline,replayWithLedger} from './domain/realm-rating';
+import {inactivityDeadline,replayWithLedger,type RealmReplayCache} from './domain/realm-rating';
 import {applyRatingReplay} from './domain/ranking';
 import {nextQuarterStart} from './ranking-quarter';
 import {madridEpoch} from './time-planning';
@@ -73,8 +73,13 @@ export function sharedClubValue<T>(key:string,now:number,validUntil:()=>number,c
 /** The 修为 ledger of an unchanged stored revision (the maintenance coin reconciliation). */
 /** Keyed by the history version when the state has one (lib/history-key.ts): a 首领战 save leaves it alone. */
 const historyOrRevision=(s:State)=>historyKeyOf(s)??String(s.revision);
+const replayCache:RealmReplayCache={};
+// 录分在提交之前只能借用已结算段，不可把未提交的数据发布到共享缓存。
+export function scoreCoinLedger(s:State,now:number){
+ return replayWithLedger(s,now,{prefix:replayCache.prefix}).ledger;
+}
 function sharedReplay(s:State,now:number){
- return sharedClubValue('coin-ledger|'+historyOrRevision(s),now,()=>sharedHistoryValidUntil(s,now),()=>replayWithLedger(s,now));
+ return sharedClubValue('coin-ledger|'+historyOrRevision(s),now,()=>sharedHistoryValidUntil(s,now),()=>replayWithLedger(s,now,replayCache));
 }
 export function sharedRealmLedger(s:State,now:number){return sharedReplay(s,now).ledger}
 
@@ -140,6 +145,6 @@ export function sharedStateValue<T>(state:object,key:string,now:number,compute:(
 }
 
 /** Test hook: forget every shared result. */
-export function clearSharedClubValues(){entries.clear()}
+export function clearSharedClubValues(){entries.clear();replayCache.prefix=undefined}
 /** Test hook: how many shared results were computed (not reused) so far. */
 export function sharedClubValueMisses(){return misses}

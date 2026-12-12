@@ -200,3 +200,19 @@ test('宗主钱包按账号原序汇总，与逐个核对半枚羽币和待扣�
  assert.deepEqual(treasureShopView(s,s.accounts[0]).wallets,want);
  assert.deepEqual(treasureShopView(s,{...s.accounts[1],role:'admin'}).wallets,[]);
 });
+
+test('已冻结的旧奖励只替换实际要改的行，修正后不多扣并保留旧快照',()=>{
+ const {s,e,done}=setup(),m=coinMatch(s,e,'score-frozen');
+ reconcileAutomaticCoins(s,done);
+ const old=s.treasureRewardClaims.slice(),before=structuredClone(old);
+ for(const claim of old)Object.freeze(claim);
+ m.games=[{a:13,b:21}];m.scoreA=13;m.scoreB=21;
+ assert.equal(reconcileAutomaticCoins(s,done+1),true);
+ assert.deepEqual(old,before);
+ const changed=old.findIndex(r=>r.source==='match_win'&&r.playerId==='p0'),same=old.findIndex(r=>r.source==='participation');
+ assert.ok(changed>=0&&same>=0);
+ assert.notEqual(s.treasureRewardClaims[changed],old[changed]);assert.equal(s.treasureRewardClaims[changed].amount,0);
+ assert.equal(s.treasureRewardClaims[same],old[same]);
+ assert.equal(reconcileAutomaticCoins(s,done+2),false);
+ assert.equal(balance(s),5);assert.equal(balance(s,'p2'),8);
+});

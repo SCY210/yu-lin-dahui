@@ -22,14 +22,29 @@ const lurkPoints=(base:number,share:number|undefined,factor:number)=>share===und
 /** 月华: a won game earns `share` of a win's base points more, with no upset or streak bonus. */
 const moonPoints=(share:number|undefined,factor:number)=>share===undefined?0:seasonPointsPolicy.win*share*factor;
 const effectKey=(g:RatedGame)=>g.matchId+':'+g.gameIndex+':'+g.playerId;
-export function scoreSeasonGames(games:RatedGame[],scope:(game:RatedGame)=>string,rewardFactor:(game:RatedGame)=>1|0.5=()=>1,effects?:SeasonGameEffects){
+// 榜单与自动羽币使用同样的排序和连胜状态，羽币不生成每一局的榜单分项，也不带灵符效果。
+function streakCounter(){
  const streaks=new Map<string,Map<string,number>>();
- return [...games].sort(replayOrder).map(game=>{
+ return (game:RatedGame,key:string,kept=false)=>{
   let runs=streaks.get(game.playerId);
   if(!runs)streaks.set(game.playerId,runs=new Map());
-  const key=scope(game),id=effects?effectKey(game):'',kept=!game.won&&!!effects?.kept.has(id);
   const wins=game.won?(runs.get(key)??0)+1:kept?runs.get(key)??0:0;
   runs.set(key,wins);
+  return wins;
+ };
+}
+export function visitSeasonWins(games:RatedGame[],scope:(game:RatedGame)=>string,visit:(game:RatedGame,wins:number)=>void){
+ const consecutive=streakCounter();
+ for(const game of [...games].sort(replayOrder)){
+  const wins=consecutive(game,scope(game));
+  if(game.won)visit(game,wins);
+ }
+}
+export function scoreSeasonGames(games:RatedGame[],scope:(game:RatedGame)=>string,rewardFactor:(game:RatedGame)=>1|0.5=()=>1,effects?:SeasonGameEffects){
+ const consecutive=streakCounter();
+ return [...games].sort(replayOrder).map(game=>{
+  const id=effects?effectKey(game):'',kept=!game.won&&!!effects?.kept.has(id);
+  const wins=consecutive(game,scope(game),kept);
   const factor=rewardFactor(game),base=gamePoints(game,game.won?wins:0)*factor;
   const doublePoints=game.won&&effects?.doubled.has(id)?base:0,shieldPoints=!game.won&&effects?.shielded.has(id)?-base:0,petLurkPoints=game.won?0:lurkPoints(base,effects?.lurked?.get(id),factor),petSpiritPoints=game.won&&effects?.spirited?.has(id)?battleSpirit.seasonPoints*factor:0,petMoonPoints=game.won?moonPoints(effects?.moonlit?.get(id),factor):0;
   return {game,consecutiveWins:wins,rewardFactor:factor,upsetPoints:upsetBonus(game)*factor,streakPoints:game.won?winningStreakBonus(wins)*factor:0,doublePoints,shieldPoints,petLurkPoints,petSpiritPoints,petMoonPoints,keptStreak:kept,points:base+doublePoints+shieldPoints+petLurkPoints+petSpiritPoints+petMoonPoints};

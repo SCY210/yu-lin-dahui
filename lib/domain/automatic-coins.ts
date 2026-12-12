@@ -4,7 +4,7 @@ import {guestIds} from './guests';
 import {clubOwnerId} from './ownership';
 import {gameFacts} from './game-facts';
 import {realmLedger,type RealmLedger} from './realm-rating';
-import {scoreSeasonGames,seasonGameScope} from './season-points';
+import {gamePoints,visitSeasonWins,seasonGameScope} from './season-points';
 import {seasonGamePointsFactor} from './game-points';
 import {appendTreasureLedger,automaticRewardPool,sumCoinAmounts} from './treasure-ledger';
 import {eventRankingEnabled} from './event-ranking';
@@ -42,16 +42,25 @@ function endedRewardEvent(e:Event,activatedAt:number,excluded:Set<string>,now:nu
 }
 /** Lookups for participation, built once per reconciliation instead of scanning every signup, match and derived
  * attendance per activity and player. Same answers: the first signup row wins, as with Array.find. */
-type ParticipationIndex={registrations:Map<string,State['registrations'][number]>;played:Set<string>;attendance:Map<string,ReturnType<typeof attendanceForEvent>>};
+type ParticipationIndex={signups:Map<string,string[]>;registrations:Map<string,State['registrations'][number]>;played:Set<string>;attendance:Map<string,ReturnType<typeof attendanceForEvent>>};
 const pair=(eventId:string,playerId:string)=>eventId+'\u0000'+playerId;
-function participationIndex(s:State,now:number):ParticipationIndex{
+function participationIndex(s:State,now:number,members:Set<string>):ParticipationIndex{
+ const signups=new Map<string,string[]>(),order=new Map([...members].map((id,i)=>[id,i]));
  const registrations=new Map<string,State['registrations'][number]>();
- for(const r of s.registrations){const key=pair(r.eventId,r.playerId);if(!registrations.has(key))registrations.set(key,r)}
+ for(const r of s.registrations){
+  const key=pair(r.eventId,r.playerId);
+  if(registrations.has(key))continue;
+  registrations.set(key,r);
+  if(!members.has(r.playerId))continue;
+  const list=signups.get(r.eventId)??[];list.push(r.playerId);signups.set(r.eventId,list);
+ }
+ // 保留原来按账号的发奖顺序，同一人重复报名只看第一条。
+ for(const list of signups.values())list.sort((a,b)=>order.get(a)!-order.get(b)!);
  const played=new Set<string>();
  for(const m of s.matches)if(m.end!==null&&m.end<=now&&gameFacts(m).length>0)for(const id of [...m.a,...m.b])played.add(pair(m.eventId,id));
- return {registrations,played,attendance:new Map()};
+ return {signups,registrations,played,attendance:new Map()};
 }
-function participation(s:State,e:Event,playerId:string,now:number,index=participationIndex(s,now)){
+function participation(s:State,e:Event,playerId:string,now:number,index:ParticipationIndex){
  const registration=index.registrations.get(pair(e.id,playerId));
  if(!registration)return false;
  // A real played result can establish arrival even after a missing-player report,
@@ -67,16 +76,18 @@ function participation(s:State,e:Event,playerId:string,now:number,index=particip
  * Owner grants, losses and attendance/notification/MVP points are never sources. */
 function rewardEntitlements(s:State,now:number,ledger?:RealmLedger){
  const policy=s.settings.automaticCoins;if(!policy)return [];
- const excluded=new Set(policy.excludedEventIds),priorAmounts=new Map((s.treasureRewardClaims??[]).map(row=>[row.id,row.amount])),prior=new Set(priorAmounts.keys()),events=new Map(s.events.filter(e=>endedRewardEvent(e,policy.activatedAt,excluded,now)).map(e=>[e.id,e]));
+ const excluded=new Set(policy.excludedEventIds),prior=new Map<string,number>();
+ for(const row of s.treasureRewardClaims??[])prior.set(row.id,row.amount);
+ const events=new Map(s.events.filter(e=>endedRewardEvent(e,policy.activatedAt,excluded,now)).map(e=>[e.id,e]));
  // Account disabling does not cancel genuine attendance or an earned entitlement.
  const guests=guestIds(s),ids=new Set(s.players.map(p=>p.id));
  const members=new Set(s.accounts.map(a=>a.playerId).filter(id=>ids.has(id)&&!guests.has(id)));
- const claims:TreasureRewardClaim[]=[],index=participationIndex(s,now);
- for(const e of events.values())for(const playerId of members)if(participation(s,e,playerId,now,index)){
+ const claims:TreasureRewardClaim[]=[],index=participationIndex(s,now,members);
+ for(const e of events.values())for(const playerId of index.signups.get(e.id)??[])if(participation(s,e,playerId,now,index)){
   const id=JSON.stringify(['participation',e.id,playerId]);
   if(e.deletedAt===undefined||prior.has(id))claims.push({id,eventId:e.id,playerId,source:'participation',amount:participationCoins,updated:now});
  }
- claims.push(...attendanceStreakClaims(s,now,events,members,index,priorAmounts));
+ claims.push(...attendanceStreakClaims(s,now,events,index,prior));
  const rated=ledger??realmLedger(s,now);
  // A completed bounty pays the coins frozen when it was accepted (lib/domain/bounties.ts).
  for(const e of events.values())for(const b of e.bounties??[])if(b.coins>0&&members.has(b.playerId)&&bountyOutcome(s,e,b,now,id=>rated.byPlayer.get(id)??[])==='completed'){
@@ -88,13 +99,12 @@ function rewardEntitlements(s:State,now:number,ledger?:RealmLedger){
  // earlier games establish (or break) a streak but receive no retroactive coins.
  // The canonical scope keeps quarters and singles/doubles streaks independent.
  const matches=new Map(s.matches.map(match=>[match.id,match]));
- const scored=scoreSeasonGames(rated.games,g=>seasonGameScope(g,matches.get(g.matchId)!),g=>seasonGamePointsFactor(events.get(g.eventId)));
- for(const {game:g,points} of scored){
-  if(!g.won||!events.has(g.eventId)||!members.has(g.playerId))continue;
-  const amount=Math.max(0,points);if(!amount)continue;
+ visitSeasonWins(rated.games,g=>seasonGameScope(g,matches.get(g.matchId)!),(g,wins)=>{
+  const e=events.get(g.eventId);if(!e||!members.has(g.playerId))return;
+  const amount=gamePoints(g,wins)*seasonGamePointsFactor(e);if(!(amount>0))return;
   const id=JSON.stringify(['match_win',g.matchId,g.gameIndex,g.playerId]);
-  if(events.get(g.eventId)!.deletedAt===undefined||prior.has(id))claims.push({id,eventId:g.eventId,playerId:g.playerId,source:'match_win',matchId:g.matchId,gameIndex:g.gameIndex,amount,updated:now});
- }
+  if(e.deletedAt===undefined||prior.has(id))claims.push({id,eventId:g.eventId,playerId:g.playerId,source:'match_win',matchId:g.matchId,gameIndex:g.gameIndex,amount,updated:now});
+ });
  return claims;
 }
 
@@ -102,9 +112,19 @@ const gameOrder=(a:RatedGame,b:RatedGame)=>a.end-b.end||a.matchId.localeCompare(
 /** 灵宠加成 (lib/domain/pet-buffs.ts, docs/PETS.md): 陪伴羽币 for taking part with a hatched pet carried when the
  * activity started, and the coin talents of a grown one. Activities are worked out in the order they started, so the
  * weekly limits go to the earliest ones; a limit counts only what was actually paid. */
-function petCoinClaims(s:State,now:number,events:Map<string,Event>,members:Set<string>,index:ParticipationIndex,rated:RealmLedger,prior:Set<string>){
+function petCoinClaims(s:State,now:number,events:Map<string,Event>,members:Set<string>,index:ParticipationIndex,rated:RealmLedger,prior:ReadonlyMap<string,number>){
  const pets=petCarriers(s.players),claims:TreasureRewardClaim[]=[];if(!pets.size)return claims;
  const weekly=new Map<string,number>(),ordered=[...events.values()].sort((a,b)=>a.start-b.start||a.id.localeCompare(b.id)),marks=battleMarks(s.players,s.matches);
+ // 仅在该球友有天赋时，为他按活动建一次索引，避免每场都扫描整份战绩。
+ const gamesByPlayer=new Map<string,Map<string,RatedGame[]>>();
+ function gamesAt(playerId:string,eventId:string){
+  let byEvent=gamesByPlayer.get(playerId);
+  if(!byEvent){
+   byEvent=Map.groupBy(rated.byPlayer.get(playerId)??[],g=>g.eventId);
+   gamesByPlayer.set(playerId,byEvent);
+  }
+  return (byEvent.get(eventId)??[]).sort(gameOrder);
+ }
  // 同场共用马德里周次。只为有每周上限的天赋计算，活动按开场时间排序。
  let weekStart:number|undefined,week=0;
  for(const e of ordered)for(const [playerId,h] of pets){
@@ -114,7 +134,7 @@ function petCoinClaims(s:State,now:number,events:Map<string,Event>,members:Set<s
   const add=(source:string,raw:number)=>{const amount=mark.spirit?Math.ceil(raw*(source==='pet_companion'?battleSpirit.companion:battleSpirit.talent)):raw;const id=JSON.stringify([source,e.id,playerId]);if(amount>0&&(e.deletedAt===undefined||prior.has(id))){claims.push({id,eventId:e.id,playerId,source:'pet',amount,updated:now});return true}return false};
   if(participation(s,e,playerId,now,index))add('pet_companion',petCompanionCoins[carried.stage]);
   const talent=talentAt(h,e.start);if(!talent)continue;
-  const games=eventRankingEnabled(e)?(rated.byPlayer.get(playerId)??[]).filter(g=>g.eventId===e.id).sort(gameOrder):[];
+  const games=eventRankingEnabled(e)?gamesAt(playerId,e.id):[];
   const limit=petWeeklyLimit[talent.kind];
   if(limit!==undefined&&weekStart!==e.start){weekStart=e.start;week=madridWeek(e.start)}
   const limitKey=week+'|'+playerId,room=limit===undefined?Infinity:limit-(weekly.get(limitKey)??0);
@@ -142,18 +162,22 @@ function heldPointsMatches(s:State,now:number){
  * Missing one, or being reported late in one, starts the count again; singles and doubles count together. The whole
  * history establishes or breaks a run, but only activities inside the reward rollout earn. An awarded run keeps the
  * amount it was awarded with, so changing the setting only affects new runs. */
-function attendanceStreakClaims(s:State,now:number,rewardable:Map<string,Event>,members:Set<string>,index:ParticipationIndex,priorAmounts:Map<string,number>){
+function attendanceStreakClaims(s:State,now:number,rewardable:Map<string,Event>,index:ParticipationIndex,priorAmounts:Map<string,number>){
  const claims:TreasureRewardClaim[]=[],coins=attendanceStreakCoins(s);
- const runs=new Map([...members].map(id=>[id,0]));
+ let runs=new Map<string,number>();
  for(const e of heldPointsMatches(s,now)){
   const late=new Set((e.pointsSession?.attendance??[]).filter(row=>row.late).map(row=>row.playerId));
-  for(const playerId of members){
-   const run=participation(s,e,playerId,now,index)&&!late.has(playerId)?runs.get(playerId)!+1:0;
-   runs.set(playerId,run);
-   if(!run||run%attendanceStreakLength||!rewardable.has(e.id))continue;
+  // 下一场只继承这场准时参加的人。未报名、缺席和迟到都会断掉连续到场。
+  const next=new Map<string,number>();
+  for(const playerId of index.signups.get(e.id)??[]){
+   if(late.has(playerId)||!participation(s,e,playerId,now,index))continue;
+   const run=(runs.get(playerId)??0)+1;
+   next.set(playerId,run);
+   if(run%attendanceStreakLength||!rewardable.has(e.id))continue;
    const id=JSON.stringify(['attendance_streak',e.id,playerId]),amount=priorAmounts.get(id)||coins;
    if(amount>0)claims.push({id,eventId:e.id,playerId,source:'attendance_streak',amount,updated:now});
   }
+  runs=next;
  }
  return claims;
 }
@@ -170,15 +194,28 @@ export function reconcileAutomaticCoins(s:State,now:number,ledger?:RealmLedger){
  // or order refund just because maintenance runs again.
  const previousDesired=new Map<string,number>();
  for(const row of s.treasureRewardClaims??[])previousDesired.set(row.playerId,total([previousDesired.get(row.playerId)??0,row.amount]));
- const desired=new Map(rewardEntitlements(s,now,ledger).map(row=>[row.id,row]));
+ const desired=new Map<string,TreasureRewardClaim>();
+ for(const row of rewardEntitlements(s,now,ledger))desired.set(row.id,row);
  s.treasureRewardClaims??=[];
  let changed=false;
- for(const row of s.treasureRewardClaims){const next=desired.get(row.id);if(row.amount!==(next?.amount??0)||next&&row.eventId!==next.eventId){row.amount=next?.amount??0;if(next)row.eventId=next.eventId;row.updated=now;changed=true}desired.delete(row.id)}
+ for(const [i,row] of s.treasureRewardClaims.entries()){
+  const next=desired.get(row.id);
+  if(row.amount!==(next?.amount??0)||next&&row.eventId!==next.eventId){
+   // 录分副本可以持有上版冻结的行，真正需要补扣才复制该行。
+   const claim=Object.isFrozen(row)?{...row}:row;
+   claim.amount=next?.amount??0;
+   if(next)claim.eventId=next.eventId;
+   claim.updated=now;s.treasureRewardClaims[i]=claim;changed=true;
+  }
+  desired.delete(row.id);
+ }
  if(desired.size){s.treasureRewardClaims.push(...desired.values());changed=true}
  // 每个钱包按原顺序累加，保留半枚羽币和溢出检查。
  const credits=new Map<string,number>(),needs=new Map<string,number>();
- for(const r of s.treasureRewardClaims)needs.set(r.playerId,total([needs.get(r.playerId)??0,r.amount]));
  for(const r of s.treasureLedger)if(automaticKinds.has(r.kind))credits.set(r.playerId,total([credits.get(r.playerId)??0,r.delta]));
+ // 所有明细都没变时差额必为零。已发流水仍逐笔校验，不能因快路径放过无效金额。
+ if(!changed)return false;
+ for(const r of s.treasureRewardClaims)needs.set(r.playerId,total([needs.get(r.playerId)??0,r.amount]));
  const players=new Set([...needs.keys(),...credits.keys()]);
  for(const playerId of players){
   const before=previousDesired.get(playerId)??0,change=(needs.get(playerId)??0)-before,pendingBefore=Math.max(0,(credits.get(playerId)??0)-before);
