@@ -10,7 +10,7 @@ import {sqliteD1} from './helpers/sqlite-d1.mjs';
 mkdirSync('.test-output',{recursive:true});
 const database=sqliteD1(),fixture=globalThis.__sharedRead={env:{DB:database.db},user:null};
 const outfile=resolve('.test-output/club-read-shared-api.mjs');
-await build({stdin:{contents:`export {GET} from './app/api/club/route';export {save,load} from './lib/store';export {loadClubState,sharedClubStateRevisions,clearSharedClubStates} from './lib/club-maintenance';export {projectClubState} from './lib/club-view';export {clearSharedClubValues,freezeSharedArrays} from './lib/club-view-shared';export {largeClub} from './tests/helpers/large-club-fixture';export {emptyState,month} from './lib/domain/types';`,resolveDir:process.cwd(),loader:'ts'},
+await build({stdin:{contents:`export {GET} from './app/api/club/route';export {save,load} from './lib/store';export {loadClubStateForWrite,loadClubState,sharedClubStateRevisions,clearSharedClubStates} from './lib/club-maintenance';export {projectClubState} from './lib/club-view';export {clearSharedClubValues,freezeSharedArrays} from './lib/club-view-shared';export {largeClub} from './tests/helpers/large-club-fixture';export {emptyState,month} from './lib/domain/types';`,resolveDir:process.cwd(),loader:'ts'},
  bundle:true,platform:'node',format:'esm',outfile,plugins:[{name:'shared-read-fixture',setup(b){
   b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'fixture'}));
   b.onResolve({filter:/\/auth$/},()=>({path:'auth',namespace:'fixture'}));
@@ -67,11 +67,41 @@ try{
  // Past the clock window the same revision is maintained again (a live activity: 15 seconds at most).
  const held=await read();now+=16000;const again=await read();
  assert.notEqual(again,held);assert.equal(again.revision,held.revision);
+ assert.notEqual(again.matches,held.matches);
+ assert.equal(again.matches[0],held.matches[0],'同表的只读对局不需要重复解码');
+ assert.notEqual(again.players[0],held.players[0],'维护需要修改的球友行仍独立解码');
+ assert.throws(()=>again.matches[0].a.push('changed'),TypeError);
  await check('after the clock window');
+
+ // 直接 SQL 推进游标，未改 commits。相同 revision 也必须重新维护，且只换掉改过的表。
+ const audit={id:'direct-audit',at:now,actor:'p0',action:'fixture',reason:'直接写入'};
+ database.sql.prepare('INSERT INTO audits(id,payload) VALUES(?,?)').run(audit.id,JSON.stringify(audit));
+ const direct=await read();
+ assert.equal(direct.revision,again.revision);
+ assert.ok(direct.audits.some(a=>a.id===audit.id)&&!again.audits.some(a=>a.id===audit.id));
+ assert.equal(direct.matches[0],again.matches[0]);
+ assert.notEqual(direct.audits[0],again.audits[0]);
+ database.sql.prepare('DELETE FROM audits WHERE id=?').run(audit.id);
+ assert.ok(!(await read()).audits.some(a=>a.id===audit.id));
+
+ // 访问过程中首领战可以同时结算。可写部分互不污染，其他写入仍有完整副本。
+ const {state:visit,previous}=await api.loadClubStateForWrite('petVisit');
+ const before=JSON.stringify(previous);
+ assert.ok(Object.isFrozen(previous));
+ assert.equal(visit.matches[0],previous.matches[0]);
+ visit.audits.push(audit);visit.treasureLedger.push({...visit.treasureLedger[0]});
+ visit.players[0].pets.items[0].wounds=[{at:now}];visit.settings.petRaid={live:[]};
+ visit.treasureRewardClaims[0].amount++;
+ assert.equal(JSON.stringify(previous),before);
+ const full=await api.loadClubStateForWrite('score');
+ full.state.matches[0].a.push('replacement');
+ assert.equal(JSON.stringify(previous),before);
+ await check('after direct SQL and isolated changes');
 
  // A pass that has to save is not shared: the reader gets the saved state, the next read shares the new revision.
  await write(next=>{delete next.settings.automaticCoins});
  const saved=await read();assert.ok(!Object.isFrozen(saved),'a saving pass is not shared');
+ assert.ok(!Object.isFrozen(saved.matches[0])&&!Object.isFrozen(saved.matches[0].a),'维护写入后返回的行必须完全可写');
  const settled=await read();assert.ok(Object.isFrozen(settled));assert.equal(settled.revision,saved.revision);
  console.log('PASS shared club read state: one maintenance per revision, bounded, identical responses');
 }finally{Date.now=realNow;database.close();delete globalThis.__sharedRead}

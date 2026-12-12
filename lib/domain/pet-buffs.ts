@@ -72,8 +72,9 @@ export function petCarriers(players:readonly {id:string;pets?:PetHolding}[]){
  return new Map(players.filter(p=>p.pets?.carry?.length).map(p=>[p.id,caught.has(p.id)?{...p.pets!,items:[...p.pets!.items,...caught.get(p.id)!]}:p.pets!]));
 }
 /** Monday-to-Sunday weeks in Madrid time, for the weekly limits. */
+const weekFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid'});
 export function madridWeek(t:number){
- const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid'}).format(t);
+ const day=weekFormat.format(t);
  return Math.floor((Math.floor(Date.parse(day+'T00:00:00Z')/86400000)+3)/7);
 }
 

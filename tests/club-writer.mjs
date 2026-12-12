@@ -77,6 +77,21 @@ try{
  // writes sent together run one after another in the Object: both save, neither is refused as stale
  now+=60000;// (one account: the test's sign-in is global)
  const both=await Promise.all([post(member,'petGuards',{petIds:[`${pid(member).id}-2`]}),post(member,'petGuards',{petIds:[`${pid(member).id}-0`]})]);assert.deepEqual(both.map(x=>x.status),[200,200]);assert.equal(Math.abs(both[1].body.revision-both[0].body.revision),1);
+ // 第一次光顾空园，失败回滚和重复请求都不能改坏共享状态或重复记账。
+ const prior=await api.load(),empty=structuredClone(prior),target=empty.players[7].id;
+ delete empty.players[7].pets;await api.save(empty,'empty-garden',prior);
+ await read(member);const requestId=crypto.randomUUID(),visit=()=>post(member,'petVisit',{playerId:target},requestId);
+ const starting=await api.load();
+ there.injectFailure(q=>q.startsWith('INSERT INTO players'));
+ try{assert.notEqual((await visit()).status,200)}finally{there.injectFailure(null)}
+ assert.deepEqual(await api.load(),starting);
+ assert.equal((await visit()).status,200);
+ assert.equal((await visit()).body.duplicate,true);
+ const after=await api.load();
+ assert.deepEqual(after.players.find(p=>p.id===target).pets,{items:[],visits:[{by:member.playerId,at:now}]});
+ assert.equal(after.revision,starting.revision+1);
+ assert.deepEqual(after.treasureRewardClaims,starting.treasureRewardClaims);
+ assert.deepEqual(after.matches,starting.matches);
  // the Object takes writes only by POST, and only what the Worker names
  const reader=new api.ClubReader({},fixture.env),user=encodeURIComponent(JSON.stringify(asUser(member)));
  assert.equal((await reader.fetch(new Request(origin+'/api/club',{headers:{'X-Club-Reader-Kind':'write','X-Club-Reader-User':user}}))).status,400);

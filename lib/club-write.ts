@@ -3,6 +3,7 @@ import type { AppUser } from './auth';
 import { acknowledgeAccountNotice, noticeContent } from './domain/notice-gate';
 import { friendSignupCreatesGuest } from './domain/friend-signup';
 import { reserveDailyCreation } from './rate-limit';
+import { sharedRealmLedger } from './club-view-shared';
 import { loadClubStateForWrite } from './club-maintenance';
 import { save, committed, raw } from './store';
 import { apply, digest } from './domain/commands';
@@ -31,7 +32,7 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
     const creationAction=body.action==='friendSignup'&&friendSignupCreatesGuest(body.payload)?'friend':body.action;
     for (let attempt = 0; attempt < 5; attempt++) {
         // 常驻对象里用已经解码、维护好的这一版（只读），复制一份来改，省掉整个宗门的读取和解码
-        const { state: s, previous } = await loadClubStateForWrite();
+        const { state: s, previous } = await loadClubStateForWrite(body.action);
         let a = s.accounts.find(a => a.id === user.userId);
         if (await committed(key))
             return response({ ok: true, duplicate: true });
@@ -91,7 +92,10 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
             }
         }
         try {
-            reconcileAutomaticCoins(s,Date.now());
+            // 光顾和顺带结算的首领战不改比赛、修为或账号。羽币仍按本次操作后的灵宠和当前时间核对。
+            const tick = Date.now();
+            const ledger = body.action === 'petVisit' && Object.isFrozen(previous) ? sharedRealmLedger(previous, tick) : undefined;
+            reconcileAutomaticCoins(s, tick, ledger);
             await save(s, key, previous, clubReminderStatements(s, previous, a!.id, key, body.action));
             return response({ ok: true, revision: s.revision });
         }

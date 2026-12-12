@@ -72,7 +72,10 @@ export function createIncrementalStore(db:D1Database,names:readonly string[]){
     return snapshot});queue=job.then(()=>undefined,()=>undefined);
    const snapshot=await job;
    // The restore closure captures an immutable snapshot, never the moving cache head.
-   return {revision:snapshot.head.revision,history:snapshot.history,rows:(name:string):StoredRow[]=>Array.from(snapshot.tables.get(name)??[],([id,payload])=>({id,payload}))};
+   // next() 仅复制发生变化的表。表标识仅用作只读行的弱缓存键，整读和断档会换掉全部标识。
+   return {revision:snapshot.head.revision,cursor:snapshot.head.cursor,history:snapshot.history,
+    tableIdentity:(name:string):object|undefined=>snapshot.tables.get(name),
+    rows:(name:string):StoredRow[]=>Array.from(snapshot.tables.get(name)??[],([id,payload])=>({id,payload}))};
   },
  };
 }

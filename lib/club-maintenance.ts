@@ -65,30 +65,33 @@ async function maintain(state:State,restore:()=>State,now:number,retry:boolean):
 /** The read-only club state of the latest revision, shared by every GET of this isolate. It is deep-frozen and served
  * only inside the clock window in which a fresh maintenance pass would still change nothing (sharedStateUntil). Only
  * one is held: requests always read the newest revision, and a state already handed out stays with its requests. */
-const sharedStates=new Map<number,{from:number;until:number;state:State}>(),sharedLimit=1;
-const pendingStates=new Map<number,Promise<State|null>>();
-function sharedEntry(revision:number,now:number){const hit=sharedStates.get(revision);return hit&&hit.from<=now&&now<hit.until?hit.state:null}
+const sharedStates=new Map<number,{cursor:number;from:number;until:number;state:State}>(),sharedLimit=1;
+const pendingStates=new Map<string,Promise<State|null>>();
+function sharedEntry(revision:number,cursor:number,now:number){const hit=sharedStates.get(revision);return hit&&hit.cursor===cursor&&hit.from<=now&&now<hit.until?hit.state:null}
 /** The maintained state of the latest revision, decoded and maintained once per isolate and revision instead of once
  * per request. Returns null when this request must take the ordinary path (a write happened or another one won). */
 async function sharedClubState():Promise<State|null>{
- const {revision,restore}=await readClubSnapshot();
- const now=Date.now(),hit=sharedEntry(revision,now);
+ const {revision,cursor,restore,forMaintenance}=await readClubSnapshot();
+ // 通知积分等直接写入只推进游标，相同 revision 也可能是另一份快照。
+ const key=revision+'.'+cursor;
+ const now=Date.now(),hit=sharedEntry(revision,cursor,now);
  if(hit)return hit;
  // Requests arriving together after a write wait for one pass instead of each decoding and maintaining the club.
- const running=pendingStates.get(revision);
- if(running){const state=await running.catch(()=>null);return state&&sharedEntry(revision,Date.now())===state?state:null}
+ const running=pendingStates.get(key);
+ if(running){const state=await running.catch(()=>null);return state&&sharedEntry(revision,cursor,Date.now())===state?state:null}
  const job=(async()=>{
-  const result=await maintain(restore(),restore,now,true);
-  if(!result?.quiet)return result?.state??null;
+  const result=await maintain(forMaintenance(),restore,now,true);
+  // 非共享结果必须完全可写，不能把冻结的历史行交给调用方修改。
+  if(!result?.quiet)return result?structuredClone(result.state):null;
   const state=result.state,until=sharedStateUntil(state,now);
-  if(until<=now)return state;
+  if(until<=now)return structuredClone(state);
   shareState(state,now,until);
-  sharedStates.delete(revision);sharedStates.set(revision,{from:now,until,state});
+  sharedStates.delete(revision);sharedStates.set(revision,{cursor,from:now,until,state});
   while(sharedStates.size>sharedLimit)sharedStates.delete(sharedStates.keys().next().value!);
   return state;
  })();
- pendingStates.set(revision,job);
- try{return await job}finally{pendingStates.delete(revision)}
+ pendingStates.set(key,job);
+ try{return await job}finally{pendingStates.delete(key)}
 }
 
 /** Upgrade current activities once; completed historical attendance stays intact. `shared` (incremental GET reads
@@ -112,8 +115,19 @@ export async function loadClubState(options:{incremental?:boolean;shared?:boolea
  * save() compares it with. When this isolate holds the shared state of the latest revision (the warm ClubReader nearly
  * always does), that read-only state is the snapshot and the write changes a copy, so the club is not read and decoded
  * again; otherwise the state is read as before and the snapshot is a copy. */
-export async function loadClubStateForWrite():Promise<{state:State;previous:State}>{
+export async function loadClubStateForWrite(action?:string):Promise<{state:State;previous:State}>{
  const state=await loadClubState({incremental:true,shared:true});
+ // 光顾只改球友。进行中的首领战可能同时结算，需允许改设置、球友，追加审计和流水，
+ // 并照常校正自动奖励。每张表有独立的列表，历史行沿用只读引用，save 可跳过相同行。
+ if(action==='petVisit'&&Object.isFrozen(state)){
+  const mutable=structuredClone({settings:state.settings,players:state.players,treasureRewardClaims:state.treasureRewardClaims});
+  const copy={...state};
+  for(const key of Object.keys(state) as (keyof State)[]){
+   const value=state[key];
+   if(Array.isArray(value)&&key!=='players'&&key!=='treasureRewardClaims')Object.assign(copy,{[key]:value.slice()});
+  }
+  return {state:{...copy,...mutable},previous:state};
+ }
  return Object.isFrozen(state)?{state:structuredClone(state),previous:state}:{state,previous:structuredClone(state)};
 }
 

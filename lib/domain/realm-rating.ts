@@ -138,7 +138,10 @@ export type RealmSnapshot=ReturnType<typeof realmProgress>&{ratedGames:number;wi
 export function realmLedger(s:Pick<State,'players'|'matches'|'events'>&Partial<Pick<State,'audits'>>,now=Date.now()){
  const adjustments=ratingAdjustments(s);
  const settled=settledMatchFilter(s,now),rated=(m:Match)=>isRatedMatch(m,now);
- const done=replayRealmScores(s,m=>rated(m)&&settled(m),()=>true,realmPolicy.doubles,now,adjustments),live=replayRealmScores(s,rated,settled,realmPolicy.doubles,now,adjustments),byPlayer=new Map<string,RatedGame[]>();
+ // 没有尚未结算的计分局时，两次回放的对局和结算标记完全相同。
+ const live=replayRealmScores(s,rated,settled,realmPolicy.doubles,now,adjustments);
+ const done=s.matches.some(m=>!settled(m)&&rated(m))?replayRealmScores(s,m=>rated(m)&&settled(m),()=>true,realmPolicy.doubles,now,adjustments):live;
+ const byPlayer=new Map<string,RatedGame[]>();
  for(const g of live.games){const list=byPlayer.get(g.playerId);if(list)list.push(g);else byPlayer.set(g.playerId,[g])}
  const snapshot=new Map(s.players.map(p=>{const row=done.rows.get(p.id)!,liveRow=live.rows.get(p.id)!,pendingGames=(byPlayer.get(p.id)??[]).filter(g=>!g.settled).length;
   return [p.id,{...realmProgress(row.score,row.held),ratedGames:row.games,wins:row.wins,losses:row.losses,placement:row.games<realmPolicy.placementGames,pendingGames,pendingChange:pendingGames?liveRow.score-row.score:0} satisfies RealmSnapshot]}));

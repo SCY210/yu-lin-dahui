@@ -112,18 +112,22 @@ function projectView(s:State,a:Account,period:string,year:number,now:number,shar
  // save leaves them alone. Any other state keys by its revision, as before.
  // They stay until their next clock moment (sharedHistoryValidUntil), also while an activity runs: only a write changes them.
  const historyVersion=shared&&Object.isFrozen(base)?historyKeyOf(base)??shared.revision:shared?.revision;
- const computeShared=()=>{const ledger=shared?sharedRealmLedger(history,now):realmLedger(history,now);return {ledger,monthly:activityId?[]:leaderboard(history,period,now,ledger),quarterly:activityId?[]:quarterlyLeaderboard(history,quarter,now,ledger),annual:activityId?[]:annualLeaderboard(history,year,now,ledger),singlesQuarterly:activityId?[]:singlesQuarterlyLeaderboard(history,quarter,now,ledger),singlesAnnual:activityId?[]:singlesAnnualLeaderboard(history,year,now,ledger),socialParts:activityId?{stats:[],funny:[],annual:[]}:socialHistoryParts(history,period,year,ledger.snapshot)}};
+ // 账本不读取化名或派生到场记录。使用原共享状态的历史版本，避免浅拷贝丢掉版本后再次回放。
+ const computeShared=()=>{
+  const ledger=shared?sharedRealmLedger(Object.isFrozen(base)?base:history,now):realmLedger(history,now);
+  return {ledger,monthly:activityId?[]:leaderboard(history,period,now,ledger),quarterly:activityId?[]:quarterlyLeaderboard(history,quarter,now,ledger),annual:activityId?[]:annualLeaderboard(history,year,now,ledger),singlesQuarterly:activityId?[]:singlesQuarterlyLeaderboard(history,quarter,now,ledger),singlesAnnual:activityId?[]:singlesAnnualLeaderboard(history,year,now,ledger),socialParts:activityId?{stats:[],funny:[],annual:[]}:socialHistoryParts(history,period,year,ledger.snapshot)}};
  const {ledger,monthly,quarterly,annual,singlesQuarterly,singlesAnnual,socialParts}=shared?sharedClubValue((activityId?'activity|':'')+historyVersion+'|'+period+'|'+year,now,()=>sharedHistoryValidUntil(history,now),computeShared):computeShared();
- const historicalMatches=new Map(history.matches.map(m=>[m.id,m]));
- const visibleHistory=new Set(history.events.filter(e=>admin||e.status!=='draft'||e.creatorId===a.id).map(e=>e.id));
- const knownEvents=new Set(history.events.map(e=>e.id));
- const streakGames=ledger.games.filter(g=>!knownEvents.has(g.eventId)||visibleHistory.has(g.eventId));
  // Achievements and avatar streaks depend only on which drafts this viewer may see: members without drafts of their
  // own all share one result per revision.
  const visibility=admin?'admin':'drafts:'+history.events.filter(e=>e.status==='draft'&&e.creatorId===a.id).map(e=>e.id).sort().join(',');
  // 灵符 (lib/domain/talismans.ts): what each used talisman did, from the same ledger as the boards.
  const charms=(shared?sharedClubValue('charms|'+historyVersion,now,()=>sharedHistoryValidUntil(history,now),()=>ledgerTalismanEffects(history,ledger,now)):undefined)??ledgerTalismanEffects(history,ledger,now),ownerView=isClubOwner(s,a);
- const computeVisible=()=>({achievements:achievementSnapshot({...history,events:s.events,matches:s.matches},now),avatarStreaks:activeAvatarStreaks(streakGames,historicalMatches,rankingQuarter(month(now)),charms.kept)});
+ const computeVisible=()=>{
+  const historicalMatches=new Map(history.matches.map(m=>[m.id,m]));
+  const knownEvents=new Set(history.events.map(e=>e.id));
+  const streakGames=ledger.games.filter(g=>!knownEvents.has(g.eventId)||historicalIds.has(g.eventId));
+  return {achievements:achievementSnapshot({...history,events:s.events,matches:s.matches},now),avatarStreaks:activeAvatarStreaks(streakGames,historicalMatches,rankingQuarter(month(now)),charms.kept)};
+ };
  const {achievements,avatarStreaks}=shared?sharedClubValue(historyVersion+'|'+visibility,now,()=>sharedHistoryValidUntil(history,now),computeVisible):computeVisible();
  // Bond facts depend on stored history, not the viewer. Selection and admin access stay in bondView per request.
  const bonds=shared?sharedClubValue('bonds|'+historyVersion,now,()=>sharedHistoryValidUntil(history,now),()=>bondHistory(history)):bondHistory(history);

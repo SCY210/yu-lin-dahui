@@ -54,21 +54,49 @@ export async function loadWithRestore(options:{incremental?:boolean}={}): Promis
     const restore = () => stateFromRows(result);
     return { state: restore(), restore };
 }
+// 只在共享维护中复用不会原地改写的行。外层数组仍然独立，允许追加、归档和过滤。
+const reusable = new Set<TableName>(['bookings','registrations','attendance','rounds','matches','costs','settlements',
+    'payments','audits','challenges','tagVotes','awardVotes','photos','treasureProducts','treasureOrders',
+    'treasureLedger','accountNoticeReceipts']);
+const decoded = new WeakMap<object, State[TableName]>();
+// 这里全部是从 JSON 解码的普通对象，嵌套数组也必须只读。
+function freezeRecord<T>(value: T): T {
+    if (value && typeof value === 'object') {
+        for (const child of Object.values(value)) freezeRecord(child);
+        Object.freeze(value);
+    }
+    return value;
+}
+function reusableRows<K extends TableName>(state: State, name: K, identity: object, rows: () => PayloadRow[]) {
+    let records = decoded.get(identity);
+    if (!records) {
+        records = rows().map(row => freezeRecord(storedRecord(name, row))) as State[K];
+        decoded.set(identity, records);
+    }
+    state[name] = records.slice() as State[K];
+}
 /** The incremental snapshot's revision, known before any row is decoded, plus `restore`, which decodes an independent
  * state from it. Readers that already hold a maintained state of this revision skip decoding (lib/club-maintenance.ts). */
-export async function readClubSnapshot(): Promise<{ revision: number; restore: () => State }> {
+export async function readClubSnapshot() {
         const db=raw();let reader=incrementalStores.get(db);
         if(!reader){reader=createIncrementalStore(db,names);incrementalStores.set(db,reader)}
         const snapshot=await reader.read();
-        const restore=()=>{
+        const decode=(shared:boolean)=>{
             const state=emptyState();state.revision=snapshot.revision;
             const settings=snapshot.rows('settings')[0];if(settings)state.settings=storedSettings(settings.payload);
-            for(const name of names)assignRecords(state,name,snapshot.rows(name));
+            for (const name of names) {
+                const identity = shared && reusable.has(name) && snapshot.tableIdentity(name);
+                // 两次旧计分规则升级会原地修改对局标志。活动先于对局解码。
+                const migrating = name === 'matches' && (state.settings.scoringPolicy !== 'all-ranked-v1'
+                    || (state.settings.rankedEventsVersion !== 'admins-v1' && state.events.some(e => e.ranked === undefined)));
+                if (identity && !migrating) reusableRows(state, name, identity, () => snapshot.rows(name));
+                else assignRecords(state, name, snapshot.rows(name));
+            }
             const policy=profileRestrictionsFromConfig(env.PROFILE_GENDER_ONLY_PLAYER_IDS);if(policy)state.profileRestrictions=policy;
             rememberHistoryKey(state,snapshot.history);
             return state;
         };
-        return {revision:snapshot.revision,restore};
+        return {revision:snapshot.revision,cursor:snapshot.cursor,restore:()=>decode(false),forMaintenance:()=>decode(true)};
 }
 function stateFromRows(result: D1Result<Record<string, unknown>>[]): State {
     const state = emptyState();
@@ -95,9 +123,12 @@ export async function save(s: State, key: string, previous: State, extra: D1Prep
     if (JSON.stringify(s.settings) !== JSON.stringify(previous.settings))
         qs.push(db.prepare('INSERT INTO settings(id,payload) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload').bind('club', JSON.stringify(s.settings)));
     for (const n of names) {
-        const prior = new Map(previous[n].map(row => [row.id, JSON.stringify(row)]));
+        const prior = new Map(previous[n].map(row => [row.id, row] as const));
         for (const row of s[n]) {
-            if (prior.get(row.id) === JSON.stringify(row))
+            const old = prior.get(row.id);
+            if (old === row) continue;
+            const payload = JSON.stringify(row);
+            if (old && JSON.stringify(old) === payload)
                 continue;
             const r = row as unknown as Record<string, unknown>;
             const columns = ['id'], values: unknown[] = [r.id];
@@ -140,7 +171,7 @@ export async function save(s: State, key: string, previous: State, extra: D1Prep
                 }
             }
             columns.push('payload');
-            values.push(JSON.stringify(r));
+            values.push(payload);
             if(n==='accountNoticeReceipts'){qs.push(db.prepare(`INSERT INTO ${n}(${columns.join(',')}) VALUES(${columns.map(()=>'?').join(',')})`).bind(...values));continue}
             qs.push(db.prepare(`INSERT INTO ${n}(${columns.join(',')}) VALUES(${columns.map(() => '?').join(',')}) ON CONFLICT(id) DO UPDATE SET ${columns.slice(1).map(c => c + '=excluded.' + c).join(',')}`).bind(...values));
         }

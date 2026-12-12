@@ -30,6 +30,14 @@ function season(s:State,playerId='p0'){
  return {effects,rows:scoreSeasonGames(ledger.byPlayer.get(playerId)??[],g=>seasonGameScope(g,matches.get(g.matchId)!),()=>1,effects)};
 }
 
+test('马德里切换夏令时和冬令时的周末，仍在当地周一零点换周',()=>{
+ for(const boundary of ['2026-03-29T22:00:00Z','2026-10-25T23:00:00Z']){
+  const monday=Date.parse(boundary);
+  assert.equal(madridWeek(monday),madridWeek(monday-1)+1);
+  assert.equal(madridWeek(monday-1),madridWeek(monday-48*3600000));
+ }
+});
+
 test('only a hatched pet carried when the activity starts counts, with the stage it had then',()=>{
  const s=coinFixture();give(s,'p0','fire','adult');
  const h=s.players[0].pets!,pet=h.items[0];

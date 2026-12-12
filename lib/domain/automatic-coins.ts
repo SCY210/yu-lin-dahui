@@ -1,6 +1,6 @@
 import {attendanceForEvent} from './attendance';
 import {awaitingArrival} from './points-attendance';
-import {isGuest} from './guests';
+import {guestIds} from './guests';
 import {clubOwnerId} from './ownership';
 import {gameFacts} from './game-facts';
 import {realmLedger,type RealmLedger} from './realm-rating';
@@ -69,7 +69,8 @@ function rewardEntitlements(s:State,now:number,ledger?:RealmLedger){
  const policy=s.settings.automaticCoins;if(!policy)return [];
  const excluded=new Set(policy.excludedEventIds),priorAmounts=new Map((s.treasureRewardClaims??[]).map(row=>[row.id,row.amount])),prior=new Set(priorAmounts.keys()),events=new Map(s.events.filter(e=>endedRewardEvent(e,policy.activatedAt,excluded,now)).map(e=>[e.id,e]));
  // Account disabling does not cancel genuine attendance or an earned entitlement.
- const members=new Set(s.accounts.map(a=>a.playerId).filter(id=>s.players.some(p=>p.id===id)&&!isGuest(s,id)));
+ const guests=guestIds(s),ids=new Set(s.players.map(p=>p.id));
+ const members=new Set(s.accounts.map(a=>a.playerId).filter(id=>ids.has(id)&&!guests.has(id)));
  const claims:TreasureRewardClaim[]=[],index=participationIndex(s,now);
  for(const e of events.values())for(const playerId of members)if(participation(s,e,playerId,now,index)){
   const id=JSON.stringify(['participation',e.id,playerId]);
@@ -104,6 +105,8 @@ const gameOrder=(a:RatedGame,b:RatedGame)=>a.end-b.end||a.matchId.localeCompare(
 function petCoinClaims(s:State,now:number,events:Map<string,Event>,members:Set<string>,index:ParticipationIndex,rated:RealmLedger,prior:Set<string>){
  const pets=petCarriers(s.players),claims:TreasureRewardClaim[]=[];if(!pets.size)return claims;
  const weekly=new Map<string,number>(),ordered=[...events.values()].sort((a,b)=>a.start-b.start||a.id.localeCompare(b.id)),marks=battleMarks(s.players,s.matches);
+ // 同场共用马德里周次。只为有每周上限的天赋计算，活动按开场时间排序。
+ let weekStart:number|undefined,week=0;
  for(const e of ordered)for(const [playerId,h] of pets){
   const carried=members.has(playerId)?carriedAt(h,e.start):undefined;if(!carried)continue;
   // 斗法: a pet knocked out sits this activity out; one that won brings 战意 (lib/domain/pet-battle-rules.ts)
@@ -112,7 +115,9 @@ function petCoinClaims(s:State,now:number,events:Map<string,Event>,members:Set<s
   if(participation(s,e,playerId,now,index))add('pet_companion',petCompanionCoins[carried.stage]);
   const talent=talentAt(h,e.start);if(!talent)continue;
   const games=eventRankingEnabled(e)?(rated.byPlayer.get(playerId)??[]).filter(g=>g.eventId===e.id).sort(gameOrder):[];
-  const limitKey=madridWeek(e.start)+'|'+playerId,limit=petWeeklyLimit[talent.kind],room=limit===undefined?Infinity:limit-(weekly.get(limitKey)??0);
+  const limit=petWeeklyLimit[talent.kind];
+  if(limit!==undefined&&weekStart!==e.start){weekStart=e.start;week=madridWeek(e.start)}
+  const limitKey=week+'|'+playerId,room=limit===undefined?Infinity:limit-(weekly.get(limitKey)??0);
   let times=0,amount=0;
   if(talent.kind==='qing'||talent.kind==='wolf'){let run=0;for(const g of games){run=g.won?run+1:0;if(run>=3&&times<petTailwindPerEvent)times++}amount=times*talent.value}
   else if(talent.kind==='puni'||talent.kind==='fire'||talent.kind==='fairy'||talent.kind==='pikachu'||talent.kind==='leopard'){if(room>0&&games.some(g=>g.won)){times=1;amount=talent.value}}
@@ -170,9 +175,13 @@ export function reconcileAutomaticCoins(s:State,now:number,ledger?:RealmLedger){
  let changed=false;
  for(const row of s.treasureRewardClaims){const next=desired.get(row.id);if(row.amount!==(next?.amount??0)||next&&row.eventId!==next.eventId){row.amount=next?.amount??0;if(next)row.eventId=next.eventId;row.updated=now;changed=true}desired.delete(row.id)}
  if(desired.size){s.treasureRewardClaims.push(...desired.values());changed=true}
- const players=new Set([...s.treasureRewardClaims.map(r=>r.playerId),...s.treasureLedger.filter(r=>automaticKinds.has(r.kind)).map(r=>r.playerId)]);
+ // 每个钱包按原顺序累加，保留半枚羽币和溢出检查。
+ const credits=new Map<string,number>(),needs=new Map<string,number>();
+ for(const r of s.treasureRewardClaims)needs.set(r.playerId,total([needs.get(r.playerId)??0,r.amount]));
+ for(const r of s.treasureLedger)if(automaticKinds.has(r.kind))credits.set(r.playerId,total([credits.get(r.playerId)??0,r.delta]));
+ const players=new Set([...needs.keys(),...credits.keys()]);
  for(const playerId of players){
-  const before=previousDesired.get(playerId)??0,change=desiredTotal(s,playerId)-before,pendingBefore=Math.max(0,creditedTotal(s,playerId)-before);
+  const before=previousDesired.get(playerId)??0,change=(needs.get(playerId)??0)-before,pendingBefore=Math.max(0,(credits.get(playerId)??0)-before);
   const delta=change<0?-Math.min(automaticRewardPool(s,playerId),-change):Math.max(0,change-pendingBefore);
   if(!delta)continue;
   const kind=delta>0?'automatic_reward' as const:'automatic_correction' as const;

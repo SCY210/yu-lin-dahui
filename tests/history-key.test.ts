@@ -4,6 +4,15 @@ import {historyNeutral,historyKeyOf,rememberHistoryKey,forgetHistoryKey} from '.
 
 // 历史版本 (lib/history-key.ts): only what a 首领战 save touches is neutral; anything else, or anything unclear, is a history change.
 const j=(x:unknown)=>JSON.stringify(x);
+test('空灵宠园只有初次访问记录时保留历史版本，领宠、携带和球友字段变化仍失效',()=>{
+ const player={id:'p',name:'甲'},visits=[{by:'q',at:10}],empty={items:[],visits};
+ const same=(pets:unknown)=>historyNeutral('players',j(player),j({...player,pets}));
+ assert.equal(same(empty),true);
+ assert.equal(same({...empty,items:[{id:'p1',kind:'fire'}]}),false);
+ assert.equal(same({...empty,carry:[{petId:'p1',at:9}]}),false);
+ assert.equal(same({items:[],visits:null}),false);
+ assert.equal(historyNeutral('players',j(player),j({...player,name:'乙',pets:empty})),false);
+});
 test('历史版本：只有首领战本身、灵宠出手标记和气血、非礼物的羽币、首领战审计不算改了历史',()=>{
  const settings={name:'俱乐部',initialized:true,rules:{a:1},petRaid:{id:'r',stage:0}};
  assert.equal(historyNeutral('settings',j(settings),j({...settings,petRaid:{id:'r',stage:1}})),true);

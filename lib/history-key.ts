@@ -34,6 +34,12 @@ export function historyNeutral(table:string,before:string|undefined,after:string
   if(before===undefined)return false;
   const prior=parse(before);if(!prior)return false;
   if(table==='settings')return JSON.stringify(without(prior,'petRaid'))===JSON.stringify(without(next,'petRaid'));
+  // 首次光顾未养灵宠的球友只会新增空园与访问记录。不放宽其它字段或已有灵宠的比较。
+  const garden=next.pets as {items?:unknown;visits?:unknown}|undefined;
+  if(!('pets' in prior)&&garden&&Array.isArray(garden.items)&&!garden.items.length&&Array.isArray(garden.visits)
+     &&Object.keys(garden).every(key=>key==='items'||key==='visits')){
+   return JSON.stringify(prior)===JSON.stringify(without(next,'pets'));
+  }
   return JSON.stringify(stripPets(prior))===JSON.stringify(stripPets(next));
  }
  if(before!==undefined)return false;
