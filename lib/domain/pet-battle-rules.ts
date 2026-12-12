@@ -5,11 +5,16 @@ import {isNature,petNatures,type NatureId} from './pet-natures';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=28;
+export const battleRulesVersion=29;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
- * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）；v21 等级压制从相差 10 级才开始（levelGrace）；v22 技能每级差距加大（skillGrowth）。 v24 秘术高一档（artTierSince）：每个秘术 Lv.1 就和灵宠自己最强的招差不多，修满明显更强。v25 普攻也能换掉（freeLoadoutSince）：四个携带技能随便选，四个都在冷却时本能地普通攻击一下。v26 固定出手顺序（turnOrderSince）：只有第一回合抽先后手，之后每回合同样的顺序，不再连着动两次；先出手的招和护体、偷袭照约战的意思算。；v28 昆仑四灵重调攻击（powerFrom）：三大护法回到珍稀一档，昆仑白泽比可买到的灵宠略强，首领战的首领仍按 v27（bossPowerV） */
+ * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）；v21 等级压制从相差 10 级才开始（levelGrace）；v22 技能每级差距加大（skillGrowth）。 v24 秘术高一档（artTierSince）：每个秘术 Lv.1 就和灵宠自己最强的招差不多，修满明显更强。v25 普攻也能换掉（freeLoadoutSince）：四个携带技能随便选，四个都在冷却时本能地普通攻击一下。v26 固定出手顺序（turnOrderSince）：只有第一回合抽先后手，之后每回合同样的顺序，不再连着动两次；先出手的招和护体、偷袭照约战的意思算。；v28 昆仑四灵重调攻击（powerFrom）：三大护法回到珍稀一档，昆仑白泽比可买到的灵宠略强，首领战的首领仍按 v27（bossPowerV）；v29 白泽三项机制（baizeSince）并重调攻击 */
 export const replayableFrom=2;
+/** 白泽的机制（v29 起，2026-12-12 宗主：白泽太弱了，加点机制）。洞悉万物：它的攻击不被五行克制减伤，对方的闪避（潜伏、扶摇、
+ * 魂印以外的）对它无效；昆仑神火：暴击率翻倍（18% → 36%）；瑞兽不灭：复活以后本场攻击 ×1.2（神威）。斗法、约战、团体战和首领战里的灵宠
+ * 白泽都算；首领战的首领（petId 'boss'）不算，首领战难度不变。 */
+export const baizeSince=29,baizeMight={crit:0.36,rebirthAtk:1.2} as const;
+export const isBaize=(f:{kind:PetKind},v:number)=>f.kind==='baize'&&v>=baizeSince&&(f as {petId?:string}).petId!=='boss';
 /** 防守阵容最多几只（lib/domain/pet-battle.ts petGuards，2026-12-12 宗主）。 */
 export const guardLineupMax=3;
 export const petBattleActionNames=['petBattle','petGuards','petPotion','petPotionBuy','petBuff','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip','petLoadout','petRaidHit'] as const;
@@ -211,7 +216,7 @@ export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,num
  wolf:[{since:16,p:[0.79,0.848,0.974]},{since:28,p:[0.806,0.888,0.986]}],
  panda:[{since:16,p:[0.985,0.848,0.956]},{since:28,p:[1.015,0.911,1.038]}],
  leopard:[{since:16,p:[0.943,1.029,1.174]},{since:28,p:[0.945,1.041,1.199]}],
- baize:[{since:16,p:[0.861,1.129,1]},{since:28,p:[0.88,1.175,1.063]}]};
+ baize:[{since:16,p:[0.861,1.129,1]},{since:28,p:[0.88,1.175,1.063]},{since:29,p:[0.851,1.142,0.957]}]};
 /** 首领战的首领和护法（petId 'boss'）按这一版的攻击系数出手：v28 调昆仑四灵当灵宠的强弱，不改首领战的难度（2026-12-12）。 */
 export const bossPowerV=27;
 /** 赢了回血 (2026-12-11, 宗主; changed to winnerHp below the same day): the side that won gets 气血 back once the fight is over. Defending (守家, side 1) and
@@ -311,7 +316,7 @@ export const petSkills:Record<PetKind,[Skill,Skill,Skill,Skill]>={
  wolf:[sk('flap','撕咬','普通攻击',0),sk('soar','踏雪无痕','伤害 ×0.6，躲开对方下一次攻击'),sk('swallow','饮血','伤害 ×1.3，回复造成伤害一半的气血'),sk('nine','啸月','伤害 ×1.7，第一回合抢先出手',4)],
  panda:[sk('slam','熊掌','普通攻击',0),sk('shell','团团抱竹','到下两招前受伤减半，第一回合抢先'),sk('coil','飞竹镖','伤害 ×1.1，中毒 3 回合'),sk('mountain','泰山压顶','伤害 ×1.5，防御 +40% 三回合',4)],
  leopard:[sk('swipe','扑击','普通攻击',0),sk('rend','冰棱爪','伤害 ×1.2，会心几率翻倍'),sk('crouch','伏雪','两回合受伤减半，下一击 ×2'),sk('storm','雪崩连爪','连击 3 次，每次 ×0.6',4)],
- baize:[sk('basic','灵角','普通攻击',0),sk('plume','昆仑神火','伤害 ×1.4'),sk('cry','知万物','伤害 ×0.6，对方攻击 −20% 三回合'),sk('rebirth','瑞兽不灭','本场第一次倒下时以 40% 气血复活（自动）',99)],
+ baize:[sk('basic','灵角','普通攻击',0),sk('plume','昆仑神火','伤害 ×1.4，暴击率翻倍'),sk('cry','知万物','伤害 ×0.6，对方攻击 −20% 三回合；被动「洞悉万物」：攻击不被五行克制减伤、无视闪避'),sk('rebirth','瑞兽不灭','本场第一次倒下时以 40% 气血复活，之后攻击 +20%（自动）',99)],
 };
 /** 换过技能的种类以前的技能：规则版本小于 until 的战报（回放、还没打完的约战）照旧用这些。 */
 export const skillsBefore:Partial<Record<PetKind,{until:number;list:[Skill,Skill,Skill,Skill]}>>={
@@ -604,6 +609,8 @@ export function supportMove(id:SkillId,me:Pick<Side,'guard'|'armor'|'charged'>,s
  if(e.guard)me.guard=Math.max(me.guard,e.guard);if(e.armor)me.armor=Math.max(me.armor,e.armor);if(e.charge)me.charged=true;step.note=e.note;
 }
 
+/** 瑞兽不灭复活以后（v29 白泽）：神威，本场攻击 ×1.2。 */
+export function baizeRise(me:Pick<Side,'f'|'atk'>,step:{note?:string},v:number){if(isBaize(me.f,v)){me.atk*=baizeMight.rebirthAtk;step.note=`${step.note??''}，神威大振（攻击 +${Math.round((baizeMight.rebirthAtk-1)*100)}%）`}}
 /** 轮回只有携带时生效；原有灵凰、白泽的自动重生规则保持原样。 */
 export function canRebirth(f:Fighter,v:number){return f.stage==='ascend'&&!!rebirthNote[f.kind]&&(f.kind!=='puni'||v>=23&&v<puniPassiveSince&&movesOf(f,v).some(s=>s.id==='seal_cycle'))}
 export function puniSealEffect(id:SkillId,me:Side,step:{note?:string}){
@@ -627,9 +634,11 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(foe.clear)return {damage:0,immune:true};
   if(puniPreventHit(foe,me,v))return {damage:0,immune:true,seal:'seal_void' as const};
   // odds below 1 (潜伏 from v5) draw a number; a sure dodge does not, so older battles replay as they were
-  if(foe.dodge){foe.dodge=false;if(foe.dodgeOdds>=1||rand()<foe.dodgeOdds)return {damage:0,miss:true}}
+  // 洞悉万物（v29 白泽）：闪避对它无效，也不被五行克制减伤
+  const sees=isBaize(me.f,v);
+  if(foe.dodge){foe.dodge=false;if(!sees&&(foe.dodgeOdds>=1||rand()<foe.dodgeOdds))return {damage:0,miss:true}}
   if(rand()<0.07)return {damage:0,miss:true};
-  let el=elementFactor(me.f.kind,foe.f.kind,v);if(opts.noWeak&&el<1)el=1;
+  let el=elementFactor(me.f.kind,foe.f.kind,v);if((opts.noWeak||sees)&&el<1)el=1;
   const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?2:1),def=opts.ignoreDef?0:foe.def*(foe.armor?1.4:1);me.charged=false;
   // defence takes a share off rather than a fixed amount, so a small edge in numbers stays a small edge
   let dmg=atk*mult*(0.7+rand()*0.6)*el*levelGap(me.f.level,foe.f.level,v)*10/(10+def*defenseScale(foe.f.level,v)*0.5);
@@ -642,7 +651,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
  const fall=(i:0|1,step:BattleStep)=>{
   const me=s[i];if(me.hp>0){if(turnsClear(me,v))step.clear=i;return}
   if(puniRewind(me,s[1-i as 0|1],v)){step.rise=true;step.note='轮回魂印：回溯至上次回合结束的状态';return}
-  if(canRebirth(me.f,v)&&!me.reborn){me.reborn=true;me.hp=Math.round(bodyOf(me.f)*rebirthShare(v));step.rise=true;step.note=rebirthNote[me.f.kind];return}
+  if(canRebirth(me.f,v)&&!me.reborn){me.reborn=true;me.hp=Math.round(bodyOf(me.f)*rebirthShare(v));step.rise=true;step.note=rebirthNote[me.f.kind];baizeRise(me,step,v);return}
   step.down=true;
  };
  const passive=(i:0|1,e:PuniEvent)=>{
@@ -668,7 +677,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const base=damaging[effect],mult=base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base;
   if(art){if(art.mult!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(hit(me,foe,art.mult,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
   else if(hitsOf[effect]){for(let k=0;k<hitsOf[effect]!;k++)if(!k||foe.hp>0)hits.push(hit(me,foe,mult!))}
-  else if(effect==='rend')hits.push(hit(me,foe,mult!,{crit:0.36}));
+  else if(effect==='rend'||effect==='plume'&&isBaize(me.f,v))hits.push(hit(me,foe,mult!,{crit:effect==='rend'?0.36:baizeMight.crit}));
   else if(effect==='ambush')hits.push(hit(me,foe,(turns?foeFresh||foeMissed:!foe.acted)?mult!:1));
   else if(effect==='surge')hits.push(hit(me,foe,mult!,{noWeak:true}));
   else if(effect==='thunder'||effect==='laser')hits.push(hit(me,foe,mult!,{ignoreDef:true}));

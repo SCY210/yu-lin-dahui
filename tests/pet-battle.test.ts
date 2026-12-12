@@ -650,14 +650,15 @@ test('昆仑四灵各有四招，白泽比赠予稀有度强一档并在化形�
  for(const kind of ['wolf','panda','leopard','baize'] as const){assert.equal(petSkills[kind].length,4);assert.ok(powerOf(kind,'ascend')>0)}
  assert.equal(edgeOf('baize'),1.22);assert.equal(edgeOf('wolf'),edgeOf('tiger'));
  const notes=new Set<string>();
- for(let seed=1;seed<200&&!notes.has('瑞兽重生');seed++){const m=petMaxHp('baize','ascend',20),d=petMaxHp('dragon','ascend',20);
+ for(let seed=1;seed<200&&![...notes].some(n=>n.startsWith('瑞兽重生'));seed++){const m=petMaxHp('baize','ascend',20),d=petMaxHp('dragon','ascend',20);
   for(const st of fight({kind:'baize',stage:'ascend',level:20,hp:Math.round(m*0.2),max:m},{kind:'dragon',stage:'ascend',level:20,hp:d,max:d},seed).steps)if(st.note)notes.add(st.note)}
- assert.ok(notes.has('瑞兽重生'),'白泽化形第一次倒下时会复活');
+ assert.ok([...notes].some(n=>n.startsWith('瑞兽重生')),'白泽化形第一次倒下时会复活');
 });
 
 // 2026-12-11 宗主：三大护法和珍稀灵宠差不多，白泽比珍稀的强一点。v28（2026-12-12 宗主）：三大护法和珍稀、赠予灵宠同一档，
 // 白泽比能买到的灵宠（灵蛋、宝可梦灵蛋、昆仑灵蛋）都略强，只比阿尔宙斯弱：对同档平均约 59%（它们各约五成，鲲鹏、皮皮最高约 55%）。
-test('昆仑四灵对珍稀和赠予灵宠（v28）：三大护法约五成，白泽约六成，仍低于阿尔宙斯',()=>{
+// v29（2026-12-12 宗主：白泽太弱了，加点机制）：白泽有了洞悉万物等三项机制，和阿尔宙斯同一档，对同档约 63%。
+test('昆仑四灵对珍稀和赠予灵宠（v29）：三大护法约五成，白泽和阿尔宙斯同一档',()=>{
  const tier=['dragon','phoenix','qilin','tiger','turtle','kun','axolotl','moon','fairy','psyduck','pikachu','wolf','panda','leopard'] as const;
  type K=typeof tier[number]|'baize'|'arceus';
  const rate=(a:K,stage:'baby'|'adult'|'ascend')=>{let w=0,c=0;
@@ -667,8 +668,8 @@ test('昆仑四灵对珍稀和赠予灵宠（v28）：三大护法约五成，�
   return w/c};
  for(const stage of ['baby','adult','ascend'] as const){
   for(const k of ['wolf','panda','leopard'] as const){const r=rate(k,stage);assert.ok(r>0.44&&r<0.57,`${k} ${stage}: ${r}`)}
-  const r=rate('baize',stage);assert.ok(r>0.55&&r<0.66,`baize ${stage}: ${r}`);
-  assert.ok(rate('arceus',stage)>r-0.02,`arceus ${stage}`);
+  const r=rate('baize',stage),a=rate('arceus',stage);assert.ok(r>0.57&&r<0.69,`baize ${stage}: ${r}`);
+  assert.ok(Math.abs(a-r)<0.06,`arceus ${stage}: ${a} vs ${r}`);
  }
 });
 
