@@ -70,33 +70,33 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
     <button class="item snd" id="soundBtn" type="button" aria-pressed="true">音效 开</button>
   </div>
 <script src="three.min.js"></script>
-<script src="kit.js?v=20261212shanhai2"></script>
-<script src="glb-pets.js?v=20261212shanhai2"></script>
-<script src="pets/qing.js?v=20261212shanhai2"></script>
-<script src="pets/fire.js?v=20261212shanhai2"></script>
-<script src="pets/water.js?v=20261212shanhai2"></script>
-<script src="pets/axolotl.js?v=20261212shanhai2"></script>
-<script src="pets/dragon.js?v=20261212shanhai2"></script>
-<script src="pets/phoenix.js?v=20261212shanhai2"></script>
-<script src="pets/qilin.js?v=20261212shanhai2"></script>
-<script src="pets/tiger.js?v=20261212shanhai2"></script>
-<script src="pets/turtle.js?v=20261212shanhai2"></script>
-<script src="pets/kun.js?v=20261212shanhai2"></script>
-<script src="pets/duck.js?v=20261212shanhai2"></script>
-<script src="pets/moon.js?v=20261212shanhai2"></script>
-<script src="pets/fairy.js?v=20261212shanhai2"></script>
-<script src="pets/psyduck.js?v=20261212shanhai2"></script>
-<script src="pets/arceus.js?v=20261212shanhai2"></script>
-<script src="pets/pikachu.js?v=20261212shanhai2"></script>
-<script src="pets/wolf.js?v=20261212shanhai2"></script>
-<script src="pets/panda.js?v=20261212shanhai2"></script>
-<script src="pets/leopard.js?v=20261212shanhai2"></script>
-<script src="pets/baize.js?v=20261212shanhai2"></script>
-<script src="pets/fuzhu.js?v=20261212shanhai2"></script>
-<script src="pets/bifang.js?v=20261212shanhai2"></script>
-<script src="pets/dijiang.js?v=20261212shanhai2"></script>
-<script src="pets/puni.js?v=20261212shanhai2"></script>
-<script src="pets/feiyue.js?v=20261212shanhai2"></script>
+<script src="kit.js?v=20261213fox"></script>
+<script src="glb-pets.js?v=20261213fox"></script>
+<script src="pets/qing.js?v=20261213fox"></script>
+<script src="pets/fire.js?v=20261213fox"></script>
+<script src="pets/water.js?v=20261213fox"></script>
+<script src="pets/axolotl.js?v=20261213fox"></script>
+<script src="pets/dragon.js?v=20261213fox"></script>
+<script src="pets/phoenix.js?v=20261213fox"></script>
+<script src="pets/qilin.js?v=20261213fox"></script>
+<script src="pets/tiger.js?v=20261213fox"></script>
+<script src="pets/turtle.js?v=20261213fox"></script>
+<script src="pets/kun.js?v=20261213fox"></script>
+<script src="pets/duck.js?v=20261213fox"></script>
+<script src="pets/moon.js?v=20261213fox"></script>
+<script src="pets/fairy.js?v=20261213fox"></script>
+<script src="pets/psyduck.js?v=20261213fox"></script>
+<script src="pets/arceus.js?v=20261213fox"></script>
+<script src="pets/pikachu.js?v=20261213fox"></script>
+<script src="pets/wolf.js?v=20261213fox"></script>
+<script src="pets/panda.js?v=20261213fox"></script>
+<script src="pets/leopard.js?v=20261213fox"></script>
+<script src="pets/baize.js?v=20261213fox"></script>
+<script src="pets/fuzhu.js?v=20261213fox"></script>
+<script src="pets/bifang.js?v=20261213fox"></script>
+<script src="pets/dijiang.js?v=20261213fox"></script>
+<script src="pets/puni.js?v=20261213fox"></script>
+<script src="pets/feiyue.js?v=20261213fox"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -552,7 +552,7 @@ function walkTo(x, z, dt, speed) {
   const dx = x - A.pos.x, dz = z - A.pos.z, d = Math.hypot(dx, dz);
   if (d < 0.02) return 0;
   const step = Math.min(d, speed * dt); A.pos.x += dx / d * step; A.pos.z += dz / d * step;
-  A.walkYaw = Math.atan2(dx, dz); A.walking = true;
+  A.walkYaw = Math.atan2(dx, dz) - (B.walkYaw || 0); A.walkSpeed = speed; A.walking = true;
   return d - step;
 }
 function updateShot(now, dt) {
@@ -599,7 +599,7 @@ function update(now, dt) {
   const b = B; A.walking = false;
   if (shot) updateShot(now, dt);
   const sleep = sleeping(now);
-  let hop = 0, sq = Math.sin(now * (sleep ? 1.4 : 2.6)) * (sleep ? 0.035 : 0.02), roll = 0, flap = 0, headX = 0, headY = 0, headZ = 0,
+  let hop = 0, sq = B.localBreathing ? 0 : Math.sin(now * (sleep ? 1.4 : 2.6)) * (sleep ? 0.035 : 0.02), roll = 0, flap = 0, headX = 0, headY = 0, headZ = 0,
       eye = 1, jaw = 0, tailWag = Math.sin(now * 2.4) * 0.12, wingBase = 0.06, yawFx = 0;
 
   if (B.hover) { wingBase = 0.42; flap += Math.sin(now * 3.2) * 0.2; tailWag *= 0.6; }
@@ -651,7 +651,7 @@ function update(now, dt) {
       case 'wake': headX += 0.12 * (1 - p); eye = Math.min(eye, 0.4); headZ += Math.sin(p * Math.PI) * 0.15; break;
     }
   }
-  if (A.walking) { hop += Math.abs(Math.sin(now * 15)) * 0.09; flap += 0.25 + Math.abs(Math.sin(now * 15)) * 0.2; }
+  if (A.walking && !B.walkYaw) { hop += Math.abs(Math.sin(now * 15)) * 0.09; flap += 0.25 + Math.abs(Math.sin(now * 15)) * 0.2; }
 
   /* look toward finger / fruit / shuttle */
   const looking = now - A.lookAt < 2.5 && !sleep;
@@ -684,7 +684,7 @@ function update(now, dt) {
   b.racket.visible = moodOn && st.mood === 'event';
   b.stars.visible = A.act === 'dizzy';
   if (b.stars.visible) b.stars.children.forEach((s, i) => { const a = now * 4 + i * 2.09; s.position.set(Math.cos(a) * 0.3, Math.sin(a * 2) * 0.03, Math.sin(a) * 0.3); s.rotation.y = now * 5; });
-  if (b.update) b.update(now, dt, { hop, sleep, pet: A.pet, act: A.act, mood: st.mood, look: A.lookCur, looking });
+  if (b.update) b.update(now, dt, { hop, walkSpeed: A.walking ? A.walkSpeed / (B.modelHeight || 1) : 0, sleep, pet: A.pet, act: A.act, mood: st.mood, look: A.lookCur, looking });
   shadow.position.set(A.pos.x, 0.004, A.pos.z); shadow.scale.setScalar(Math.max(0.5, 1 - hop * 0.7 - lift * 0.8) * (B.footprint || 1));
 
   /* eggshell pieces after hatching */

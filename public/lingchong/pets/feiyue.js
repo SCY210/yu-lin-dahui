@@ -92,8 +92,9 @@
     float gleam = pow(max(0.,dot(r,normalize(vec3(-.4,.6,.7)))),22.);
     outgoingLight += diffuseColor.rgb * vec3(1.,.76,.49)*(.21+.55*band+1.6*gleam);
   `;
-  function paint(T, src, baby) {
+  function paint(T, src, baby, skinning) {
     const m = src.clone(), name = m.name;
+    m.skinning = skinning;
     const finish = baby ? (['Ink','Iris','Garnet','Nose'].includes(name) ? ink : velvet)
       : name === 'Silk' ? silk : ['Gold','Ruby','Amber'].includes(name) ? gilding : '';
     if (m.transparent) m.depthWrite = false;
@@ -122,6 +123,196 @@
     return 'belly';
   }
 
+  // 单材质节点本身就是网格，多材质节点的网格在下一层。保留原节点名和局部坐标，
+  // 这样 GLB 的旋转、形态键仍作用在蒙皮之前，金环和绒毛也能共用一条骨链。
+  function bindSkin(T, node, bones, weight) {
+    let meshes;
+    if (node.isMesh) {
+      const mesh = node;
+      node = new T.Group();
+      node.name = mesh.name;
+      node.position.copy(mesh.position);
+      mesh.parent.add(node);
+      for (const child of mesh.children.slice()) node.add(child);
+      meshes = [mesh];
+    } else {
+      meshes = node.children.filter(m => m.isMesh && m.name.startsWith(node.name + '_'));
+    }
+    node.add(bones[0]);
+    node.updateMatrixWorld(true);
+    const skeleton = new T.Skeleton(bones);
+    for (const mesh of meshes) {
+      const geo = mesh.geometry;
+      // 同形态只计算一次权重。每帧只更新关节，不重写顶点。
+      if (!geo.attributes.skinWeight) {
+        const p = geo.attributes.position, v = new T.Vector3();
+        const indices = new Uint8Array(4*p.count), weights = new Float32Array(4*p.count);
+        for (let i=0; i<p.count; i++) {
+          const x = T.MathUtils.clamp(weight(v.fromBufferAttribute(p,i),i,geo), 0, bones.length-1);
+          const a = Math.min(Math.floor(x), bones.length-2), t = x-a;
+          indices[4*i] = a;
+          indices[4*i+1] = a+1;
+          weights[4*i+1] = t*t*(3-2*t);
+          weights[4*i] = 1-weights[4*i+1];
+        }
+        geo.setAttribute('skinIndex', new T.BufferAttribute(indices,4));
+        geo.setAttribute('skinWeight', new T.BufferAttribute(weights,4));
+      }
+      const skin = new T.SkinnedMesh(geo, mesh.material);
+      skin.name = mesh.name === node.name ? node.name + '_skin' : mesh.name;
+      mesh.parent.remove(mesh);
+      node.add(skin);
+      skin.bind(skeleton, node.matrixWorld);
+    }
+    return node;
+  }
+
+  // 各尾静态模型的半径和三个弯曲中心，坐标相对于该尾根部。
+  const paths = {
+    baby: [[.43, [-.08,.04,.01],[-.16,.06,.12],[-.22,.05,.24]]],
+    adult: [
+      [.59,[-.09,-.06,-.05],[-.21,-.15,-.08],[-.34,-.25,-.07]],
+      [.63,[-.10,.04,.04],[-.24,.13,.09],[-.40,.20,.11]],
+      [.81,[-.03,.15,-.06],[-.07,.36,-.08],[-.16,.55,-.06]]
+    ],
+    ascend: [
+      [.81,[-.13,-.05,.07],[-.32,-.13,.18],[-.51,-.17,.29]],
+      [.62,[-.07,.06,-.04],[-.25,.13,-.03],[-.39,.21,.03]],
+      [1.08,[.08,.16,-.12],[-.06,.44,-.16],[-.44,.61,-.01]],
+      [1.59,[.17,.23,-.17],[.17,.70,-.22],[-.02,1.14,-.18]],
+      [2.05,[.23,.20,-.30],[.42,.84,-.35],[.47,1.42,-.16]],
+      [2.51,[.31,.17,-.38],[.81,.70,-.63],[1.19,1.34,-.55]],
+      [2.35,[.35,.13,-.29],[.96,.48,-.41],[1.38,1.06,-.20]],
+      [2.15,[.35,.12,-.23],[.98,.28,-.27],[1.45,.67,-.09]],
+      [2.12,[.40,-.03,-.10],[1,.01,.03],[1.39,.37,.68]]
+    ]
+  };
+  function bindTail(T, root, path, i) {
+    const [length,...centers] = path, bones = [new T.Bone()];
+    const prev = new T.Vector3();
+    for (const center of centers) {
+      const joint = new T.Bone();
+      joint.position.fromArray(center).sub(prev);
+      prev.fromArray(center);
+      bones[bones.length-1].add(joint);
+      bones.push(joint);
+    }
+    const node = bindSkin(T, root.getObjectByName('Tail'+(i+1)), bones, p => p.length()*4/length-.55);
+    return {node, joints:bones.slice(1)};
+  }
+
+  // 对应三份原始 GLB 的连续网格区间（测试锁定摘要）。顺序为近、远前腿和近、远后腿。
+  // 坐卧模型只有露在外面的两只完整前爪，从本形态复制腿部的三角面和贴图坐标补齐后腿。
+  const gait = {
+    baby: {rise:.064, stride:.068, lift:.048, yaw:.48, ranges:[[4352,8976],[8976,13600]]},
+    adult: {rise:0, stride:.18, lift:.124, yaw:1.26,
+      ranges:[[11082,14284],[8190,11082],[5202,8190],[2352,5202]]},
+    ascend: {rise:.45, stride:.32, lift:.21, yaw:1.13, ranges:[[13126,17596],[17596,21932]]}
+  };
+  const legsByGeometry = new WeakMap();
+  function standingPose(T, geo, stage) {
+    if (legsByGeometry.has(geo)) return legsByGeometry.get(geo);
+    const cfg = gait[stage], ranges = cfg.ranges.slice();
+    const n = geo.attributes.position.count;
+    if (ranges.length === 2) {
+      const start = ranges[0][0], end = ranges[1][1], offset = n-start;
+      for (const [name,attr] of Object.entries(geo.attributes)) {
+        const k = attr.itemSize, buffer = new attr.array.constructor((n+end-start)*k);
+        buffer.set(attr.array);
+        buffer.set(attr.array.subarray(start*k,end*k),n*k);
+        geo.setAttribute(name,new T.BufferAttribute(buffer,k,attr.normalized));
+      }
+      const faces = Array.from(geo.index.array);
+      for (let i=0; i<geo.index.count; i+=3) {
+        const a = geo.index.getX(i);
+        if (a>=start && a<end) faces.push(a+offset,geo.index.getX(i+1)+offset,geo.index.getX(i+2)+offset);
+      }
+      geo.setIndex(faces);
+      ranges.push(...cfg.ranges.map(([a,b])=>[a+offset,b+offset]));
+    }
+    const p = geo.attributes.position, stand = p.clone(), normal = geo.attributes.normal.clone(), v = new T.Vector3();
+    const legWeights = new Float32Array(p.count);
+    ranges.forEach(([start,end],leg) => {
+      const rear = leg>=2, near = leg%2===0;
+      const raised = stage==='adult' && leg===0;
+      if (stage === 'ascend' || raised) {
+        // 将交叉的长袖形前腿按原模型的截面展开。旋转每个截面，保留腿的粗细和爪尖。
+        const count = raised ? 43 : near ? 65 : 59, width = raised ? 34 : near ? 42 : 44;
+        const centers = Array.from({length:count},(_,r)=>{
+          const c = new T.Vector3();
+          for(let j=0;j<width;j++) c.add(v.fromBufferAttribute(p,start+r*width+j));
+          return c.divideScalar(width);
+        });
+        const x = raised ? .10 : rear ? (near ? -.66 : -.52) : (near ? .16 : .44);
+        const z = raised ? .16 : rear ? (near ? .16 : -.19) : (near ? .46 : .17);
+        const down = new T.Vector3(0,-1,0), rot = new T.Quaternion(), target = new T.Vector3();
+        const toe = centers[count-1], base = raised ? .54 : rear ? .46 : .67;
+        for(let r=0;r<count;r++){
+          const f = r/(count-1), bend = Math.sin(f*Math.PI*2)*(raised ? -.022 : rear ? .092 : -.052);
+          target.set(x+bend+.045*f,base+((raised ? .057 : .145)-cfg.rise-base)*f,z+.028*f);
+          v.subVectors(centers[Math.min(r+1,count-1)],centers[Math.max(0,r-1)]).normalize();
+          rot.setFromUnitVectors(v,down);
+          for(let j=0;j<width;j++){
+            const i = start+r*width+j;
+            v.fromBufferAttribute(p,i).sub(centers[r]).applyQuaternion(rot).add(target);
+            stand.setXYZ(i,v.x,v.y,v.z);
+            v.fromBufferAttribute(normal,i).applyQuaternion(rot);
+            normal.setXYZ(i,v.x,v.y,v.z);
+            legWeights[i] = 2+leg*3+Math.min(2,f*2.35);
+          }
+        }
+        for(let i=start+count*width;i<end;i++){
+          rot.setFromAxisAngle(new T.Vector3(0,0,1),raised ? .74 : near ? .62 : .1);
+          v.fromBufferAttribute(p,i).sub(toe).applyQuaternion(rot).add(target);
+          stand.setXYZ(i,v.x,v.y,v.z);
+          v.fromBufferAttribute(normal,i).applyQuaternion(rot);
+          normal.setXYZ(i,v.x,v.y,v.z);
+          legWeights[i] = 4+leg*3;
+        }
+      } else {
+        for(let i=start;i<end;i++){
+          v.fromBufferAttribute(p,i);
+          const f = stage==='baby' ? (.23-v.y)/.18 : (.49-v.y)/.39;
+          const w = T.MathUtils.clamp(f,0,1);
+          legWeights[i] = 2+leg*3+Math.min(2,w*2.25);
+          if(stage==='baby'){
+            if(rear) { v.x-=.085; v.y-=.045; v.z-=.18; }
+            v.y -= w*(cfg.rise-(rear ? .045 : 0));
+          } else if(rear) v.x += (near ? .115 : -.045)*w;
+          stand.setXYZ(i,v.x,v.y,v.z);
+        }
+      }
+      // 踏地的最低点统一对齐，休息时补足的后腿收在体内。
+      let ground = Infinity;
+      for(let i=start;i<end;i++) ground=Math.min(ground,stand.getY(i));
+      for(let i=start;i<end;i++){
+        stand.setY(i,stand.getY(i)-(.001+cfg.rise+ground)*(legWeights[i]-2-leg*3)/2);
+        if(i>=n) {
+          if(stage==='baby') p.setXYZ(i,0,.12,0);
+          else p.setXYZ(i,-.53,.32,0);
+        }
+      }
+    });
+    if(stage==='ascend'){
+      // 起身时把原本趴在地上的后腿长毛收回髋部。
+      for(let i=3640;i<13126;i++){
+        v.fromBufferAttribute(p,i);
+        stand.setXYZ(i,-.57+(v.x+.57)*.7,.32+(v.y-.32)*.76,v.z*.55);
+      }
+      for(let i=21932;i<22796;i++){
+        v.fromBufferAttribute(p,i);
+        stand.setXYZ(i,.16+(v.x-.12)*.65,v.y+.035,.45+(v.z-.5)*.8);
+        legWeights[i] = 2+T.MathUtils.clamp((.59-v.y)*2,0,1);
+      }
+    }
+    stand.name = 'Stand';
+    geo.morphAttributes.position = [stand];
+    geo.morphAttributes.normal = [normal];
+    geo.morphTargetsRelative = false;
+    legsByGeometry.set(geo,legWeights);
+    return legWeights;
+  }
+
   function build(K, stage) {
     const asset = assets.get(stage);
     if (!asset) throw new Error('请先加载绯月九尾模型');
@@ -135,12 +326,40 @@
     const g = new T.Group(), body = group(g), scene = asset.scene.clone(true);
     g.userData.modelId = 'feiyue-' + stage;
     body.add(scene);
+    const skull = scene.getObjectByName('Head'), neck = skull.position.y;
+    const hips = new T.Bone(), chest = new T.Bone(), torso = [hips,chest];
+    hips.add(chest);
+    const original = scene.getObjectByName('Root');
+    const mainGeo = original.isMesh ? original.geometry : original.children.find(m=>m.material?.name===(baby?'Ruff':'Silk')).geometry;
+    const legWeights = standingPose(T, mainGeo, stage);
+    const legs = Array.from({length:4},(_,i)=>{
+      const bones = ['Shoulder','Knee','Paw'].map(name=>{
+        const bone = new T.Bone();
+        bone.name = name+i;
+        hips.add(bone);
+        torso.push(bone);
+        return bone;
+      });
+      return bones;
+    });
+    const paw = legs[0][2];
+    const root = bindSkin(T, original, torso, (p,i,geo) =>
+      geo===mainGeo && legWeights[i] ? legWeights[i] : T.MathUtils.clamp((p.y/neck-.26)/.53,0,1));
+    chest.add(skull);
+    const chains = paths[stage].map((path,i) => bindTail(T,root,path,i));
     const materials = new Map(), shapes = [], pupils = [], blinks = [], sways = [];
+    let stand;
     scene.traverse(m => {
       if (!m.isMesh) return;
       const src = m.material, geo = m.geometry;
-      if (!materials.has(src)) materials.set(src, paint(T, src, baby));
-      m.material = materials.get(src);
+      const key = src.uuid + (m.isSkinnedMesh ? '-skin' : '') + (geo===mainGeo ? '-legs' : '');
+      if (!materials.has(key)) materials.set(key, paint(T, src, baby, !!m.isSkinnedMesh));
+      m.material = materials.get(key);
+      if (geo===mainGeo) {
+        m.material.morphTargets = true;
+        m.material.morphNormals = true;
+        stand = m.morphTargetInfluences;
+      }
       if (m.material.transparent) { m.renderOrder = 2; m.raycast = K.noRay; }
       m.userData.part = partOf(m);
       // 形态键的极值不等于站姿尺寸，按原始顶点确定取景框。
@@ -157,9 +376,8 @@
     const height = cfg.height, scale = height / (bounds.max.y - bounds.min.y);
     scene.scale.setScalar(scale);
     scene.position.set(-center.x, -bounds.min.y, -center.z).multiplyScalar(scale);
-    const skull = scene.getObjectByName('Head');
     const ears = ['EarL','EarR'].map(name => scene.getObjectByName(name));
-    const tails = scene.getObjectByName('Root').children.filter(n => /^Tail\d+$/.test(n.name));
+    const tails = chains.map(c => c.node);
     const smile = scene.getObjectByName('Smile');
     const turn = [skull, ...ears, ...tails].map(node => ({node, base: node.quaternion.clone()}));
     // 外部控制与原始动作分离。喂食和接球的挂点跟随真实头部，头顶特效与球拍使用舞台单位。
@@ -174,8 +392,9 @@
     muzzle.scale.setScalar(1 / scale);
     const mouth = group(muzzle);
     const top = group(body, head.position.x, height + .15, head.position.z);
-    const hand = group(body);
-    hand.position.fromArray(cfg.paw).multiplyScalar(scale).add(scene.position);
+    const hand = group(paw);
+    hand.position.fromArray(cfg.paw);
+    hand.scale.setScalar(1/scale);
 
     const mixer = new T.AnimationMixer(scene);
     const actions = Object.fromEntries(asset.animations.map(clip => [clip.name, mixer.clipAction(clip)]));
@@ -188,6 +407,100 @@
       active = next;
     }
     const clamp = T.MathUtils.clamp;
+    const step = gait[stage], forward = new T.Vector3(Math.sin(step.yaw),0,Math.cos(step.yaw));
+    const bases = tails.map(t=>t.position.clone());
+    const reaching = new T.Vector3().fromArray(cfg.paw);
+    const standingPaw = stage==='ascend' ? new T.Vector3(.205,.125-step.rise,.49)
+      : stage==='adult' ? new T.Vector3(.142,.068,.215) : reaching.clone().setY(.004);
+    let time = 0, alert = 1, excitement = 0, stride = 0, walking = 0, spring = 0, feeding = 0;
+    let pace = 1.3, span = step.stride;
+    function moveLegs(dt,state,asleep) {
+      // 速度以每秒几个身高计。支撑半周期前后各半步，按实际位移反算步频。
+      const speed = asleep ? 0 : (state.walkSpeed || 0);
+      const attack = state.act==='lunge' || state.act==='cast';
+      const air = clamp((state.hop || 0)*3 + (state.held ? .7 : 0),0,1);
+      const change = 1-Math.exp(-dt*13);
+      walking += ((speed>0 ? 1 : 0)-walking)*change;
+      spring += (air-spring)*change;
+      feeding += ((state.act==='eat' ? 1 : 0)-feeding)*change;
+      const up = Math.max(walking,spring*.85);
+      stand[0] = up;
+      if (speed>0) {
+        const distance = speed*height/scale;
+        pace = clamp(distance/(4*step.stride),1.16,2.95);
+        span = Math.min(step.stride*1.35,distance/(4*pace));
+      }
+      stride = (stride+dt*pace*walking)%1;
+      const phase = stride*2*Math.PI;
+      const sway = Math.sin(phase)*walking;
+      const rise = step.rise*up + step.lift*.18*walking*(-Math.cos(2*phase));
+      hips.position.set(.13*step.lift*sway*forward.z,rise,-.13*step.lift*sway*forward.x);
+      chest.position.y += step.lift*(.13*walking*Math.sin(2*phase)-.64*feeding);
+      chest.rotation.y = .073*sway;
+      skull.rotateX(.20*feeding + .048*walking*Math.sin(2*phase-.6));
+      skull.rotateY(-.07*sway+(step.yaw-cfg.forwardYaw)*.56*walking);
+      hand.position.lerpVectors(reaching,standingPaw,up);
+      legs.forEach(([shoulder,knee,foot],i)=>{
+        const rear = i>=2;
+        // 对角足相继腾空。支撑期匀速后移，摆动期沿弧线抬起再放下。
+        const f = (stride+(i===1 || i===2 ? .5 : 0)+(rear ? .06 : 0))%1;
+        const swing = Math.max(0,Math.sin(f*2*Math.PI));
+        const reach = f<.5 ? -Math.cos(f*2*Math.PI) : 3-4*f;
+        const tuck = spring*(rear ? -.74 : attack ? 1.15 : -.38);
+        const distance = span*reach*walking+step.stride*tuck;
+        const lift = step.lift*(swing*swing*walking+spring*(rear ? .82 : .64));
+        shoulder.position.copy(forward).multiplyScalar(distance*.12);
+        shoulder.position.y = rear ? 0 : chest.position.y*.5;
+        knee.position.copy(forward).multiplyScalar(distance*.52+(rear ? 1 : -1)*lift*.56);
+        knee.position.y = lift*.58;
+        foot.position.copy(forward).multiplyScalar(distance);
+        foot.position.y = lift + step.rise*up-rise;
+        if(i===0) {
+          const wave = step.lift*(.15*Math.sin(time*2.35-.9)+.49*excitement+.32*feeding)*(1-up)*alert;
+          foot.position.y += stage==='adult' ? wave : Math.max(0,wave);
+          knee.position.y += .5*wave;
+        }
+      });
+      tails.forEach((t,i)=>{
+        t.position.copy(bases[i]);
+        t.position.y += rise*(stage==='ascend' ? .61 : 1);
+        // 站起后将扇面转到身后，侧向走时避免整片尾巴挡住头和脚。
+        const trail = baby ? -1.38 : stage==='ascend' ? .92+.32*Math.max(0,i-6) : 0;
+        t.rotateY(walking*(trail+.09*Math.sin(phase-.22*i)));
+      });
+    }
+    function animateRig(dt, asleep, state) {
+      const follow = 1-Math.exp(-dt*6);
+      alert += ((asleep ? 0 : 1)-alert)*follow;
+      excitement += ((asleep ? 0 : active === actions.Bloom ? 1 : state.pet ? .65 : 0)-excitement)*follow;
+      time += dt*(.42+.58*alert+.32*excitement);
+      const breath = Math.sin(time*2.35);
+      chest.position.y = neck*(.022*breath-.05*(1-alert)-.07*(state.hop || 0));
+      chest.rotation.z = .022*alert*Math.sin(time*1.72);
+      moveLegs(dt,state,asleep);
+      skull.rotateY(.115*alert*Math.sin(time*1.36));
+      skull.rotateX(.042*alert*Math.sin(time*2.35-.7));
+      ears.forEach((ear,i) => {
+        const beat = (time + (i ? 1.53 : 0)) % 4.7;
+        const flick = beat < .38 ? Math.sin(beat*16.5)*Math.sin(beat*8.25) : 0;
+        ear.rotateZ((i ? -1 : 1)*alert*(.20*flick+.052*Math.sin(time*3.1+i)));
+      });
+      chains.forEach(({joints},i) => {
+        const phase = time*(2.15+.09*Math.sin(i*2)) - i*.79;
+        const low = i === 0 || i === 8;
+        const strength = (.12+.88*alert+.65*excitement)*(baby ? 1.15 : 1);
+        joints.forEach((joint,j) => {
+          const wave = phase - j*.88;
+          const bend = strength*(.062+.035*j);
+          // 贴地的尾巴向两侧扫，较高的尾巴在扇面内外错峰弯曲。
+          joint.rotation.set(
+            baby ? -bend*.34*(1+Math.cos(wave)) : bend*(low ? .18 : .86)*Math.cos(wave*.93),
+            bend*(low ? 1.45 : .67)*Math.sin(wave+.64),
+            baby ? 0 : bend*(low ? (i === 0 ? -.38 : .38)*(1+Math.sin(wave)) : Math.sin(wave))
+          );
+        });
+      });
+    }
     function update(now, dt, state = {}) {
       const act = state.act, asleep = !!state.sleep;
       if (asleep || (active !== idle && active.time + dt >= active.getClip().duration - .16)) play(idle);
@@ -201,10 +514,12 @@
       for (const {node, base} of turn) node.quaternion.copy(base);
       for (const {u, base} of shapes) for (let i=0; i<u.length; i++) u[i] = base[i];
       mixer.update(dt * (asleep ? .24 : 1));
+      if (baby) root.scale.setScalar(1); // 幼崽原有的全身呼吸改由胸部骨骼承担。
       for (const {node, base} of turn) base.copy(node.quaternion);
       for (const {u, base} of shapes) for (let i=0; i<u.length; i++) base[i] = u[i];
 
       skull.quaternion.multiply(head.quaternion);
+      animateRig(dt, asleep, state);
       ears.forEach((ear, i) => ear.rotateZ(wings[i].rotation.z * .16 + (asleep ? (i ? -.16 : .16) : 0)));
       if (baby) {
         for (const u of sways) u[0] = clamp(u[0] + tail.rotation.y * .48, -1, 1);
@@ -214,6 +529,8 @@
           t.rotateY(tail.rotation.y * .31);
           t.rotateX(tail.rotation.x * .27);
         }
+        // 展尾原动作会把最长的右尾压进地面，保留其水平扫动。
+        if (tails[8]) tails[8].rotation.z = Math.max(-.043, tails[8].rotation.z);
       }
       const close = asleep ? 1 : clamp((1 - eyes[0].scale.y) / .92, 0, 1);
       for (const u of blinks) u[0] = Math.max(close, u[0]);
@@ -238,9 +555,10 @@
       mixer.stopAllAction();
       mixer.uncacheRoot(scene);
       const last = --asset.users === 0;
-      const textures = new Set(), geometries = new Set(), owned = new Set(materials.values());
+      const skeletons = new Set(), textures = new Set(), geometries = new Set(), owned = new Set(materials.values());
       g.traverse(n => {
         if (!n.isMesh) return;
+        if (n.skeleton) skeletons.add(n.skeleton);
         const shared = restBoxes.has(n.geometry);
         if (!shared || last) geometries.add(n.geometry);
         for (const m of [].concat(n.material)) {
@@ -249,12 +567,14 @@
           if ((!shared || last) && m.map) textures.add(m.map);
         }
       });
+      skeletons.forEach(s => s.dispose());
       textures.forEach(t => t.dispose());
       owned.forEach(m => m.dispose());
       geometries.forEach(geo => geo.dispose());
     };
     update(0, 0);
-    return {g, body, head, tail, jaw, eyes, wings, blush: [], mouth, top, hand, update,
+    return {g, body, head, tail, jaw, eyes, wings, blush: [], mouth, top, hand, update, localBreathing: true, walkYaw:step.yaw, modelHeight:height,
+      walkCenter: stage==='ascend' ? .39 : 0, deskMargin: baby ? 1.12 : stage==='ascend' ? 1.08 : 1,
       frameY: height*.56, forwardYaw: cfg.forwardYaw, centerY: height*.48, headDown: .16, lookK: baby ? .42 : .53, footprint: height*.62, bouncy: baby ? .94 : stage === 'ascend' ? .46 : .74};
   }
   pets.feiyue = {

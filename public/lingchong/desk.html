@@ -9,8 +9,8 @@
 <body>
 <canvas id="c"></canvas>
 <script src="three.min.js"></script>
-<script src="kit.js?v=20261212shanhai2"></script>
-<script src="glb-pets.js?v=20261212shanhai2"></script>
+<script src="kit.js?v=20261213fox"></script>
+<script src="glb-pets.js?v=20261213fox"></script>
 <script>
 /* 桌宠 (docs/PETS.md): the chosen pet (or egg) in a small transparent window that app/desk-pet.tsx moves around every page.
    The app decides where it goes and what it does and says so by postMessage; this page only draws it. It is kept light
@@ -21,7 +21,7 @@ const q = new URLSearchParams(location.search), kind = q.get('kind') || '', stag
 const hatch = Math.max(0, Math.min(1, Number(q.get('hatch')) || 0));
 const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e) {} };
 if (!/^[a-z]+$/.test(kind) || !['egg', 'baby', 'adult', 'ascend'].includes(stage)) { toParent({ type: 'desk:error' }); return; }
-const s = document.createElement('script'); s.src = 'pets/' + kind + '.js?v=20261212shanhai2';
+const s = document.createElement('script'); s.src = 'pets/' + kind + '.js?v=20261213fox';
 s.onload = start; s.onerror = () => toParent({ type: 'desk:error' }); document.head.appendChild(s);
 
 /* 灵蛋: the same egg as the 灵宠园 stage (stage.html buildEgg), coloured by the pet, without the nest; it glows more the
@@ -66,7 +66,7 @@ async function start() {
   B.g.updateMatrixWorld(true);
   const box = K.bounds(B.g), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
-  const frameRadius = aspect => Math.max(size.x*.9/Math.min(1,aspect),size.y,size.z*.9)*.62+.15;
+  const frameRadius = aspect => Math.max(size.x*.9/Math.min(1,aspect),size.y,size.z*.9)*.62*(B.deskMargin || 1)+.15;
   const distanceFor = aspect => frameRadius(aspect)/Math.tan(15*Math.PI/180);
   const dist=distanceFor(1);
   /* the pet stands on the window's bottom edge, so the floor sits a bit above the lower edge for hops and squash */
@@ -94,7 +94,7 @@ async function start() {
 
   const angLerp = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * k; };
   function update(now, dt) {
-    let hop = 0, sq = Math.sin(now * (S.sleep ? 1.4 : 2.6)) * (S.sleep ? 0.035 : 0.02), roll = 0, flap = 0, headX = 0, headY = 0, headZ = 0,
+    let hop = 0, sq = B.localBreathing ? 0 : Math.sin(now * (S.sleep ? 1.4 : 2.6)) * (S.sleep ? 0.035 : 0.02), roll = 0, flap = 0, headX = 0, headY = 0, headZ = 0,
         eye = 1, jaw = 0, tailWag = Math.sin(now * 2.4) * 0.12, wingBase = 0.06, yawFx = 0;
     if (B.hover) { wingBase = 0.42; flap += Math.sin(now * 3.2) * 0.2; tailWag *= 0.6; }
     if (S.sleep) { eye = 0; headX += 0.28; headZ += 0.32; tailWag = 0; }
@@ -103,7 +103,7 @@ async function start() {
       const bt = (now - S.blinkT) / 0.16; if (bt >= 0 && bt < 1) eye = Math.min(eye, Math.abs(bt * 2 - 1));
     }
     const moving = S.walk !== 0 || S.depth !== 0;
-    if (moving) { hop += Math.abs(Math.sin(now * 13)) * 0.08; flap += 0.2 + Math.abs(Math.sin(now * 13)) * 0.2; tailWag += Math.sin(now * 13) * 0.15; }
+    if (moving && !B.walkYaw) { hop += Math.abs(Math.sin(now * 13)) * 0.08; flap += 0.2 + Math.abs(Math.sin(now * 13)) * 0.2; tailWag += Math.sin(now * 13) * 0.15; }
     if (S.held) { roll = Math.sin(now * 4) * 0.22; flap += 0.6 + Math.abs(Math.sin(now * 14)) * 0.6; eye = Math.min(eye, 0.35); jaw = 0.35; tailWag = Math.sin(now * 9) * 0.4; }
     if (B.egg) { roll += Math.sin(now * (moving ? 13 : 2)) * (moving ? 0.12 : 0.03) + (S.pet ? Math.sin(now * 6) * 0.05 : 0); }
     if (S.pet) { eye = 0.12; headZ += Math.sin(now * 3) * 0.16 + 0.14; flap += 0.12 + Math.sin(now * 16) * 0.08; }
@@ -121,10 +121,11 @@ async function start() {
     }
     /* face the way it walks: sideways across the screen, toward the viewer walking down it, its back walking up it;
        standing, a three-quarter turn toward the viewer */
-    const target = B.egg ? 0 : moving ? Math.atan2(S.walk, S.depth + 0.3) : -0.35;
+    const target = B.egg ? 0 : moving ? Math.atan2(S.walk, S.depth + 0.3) - (B.walkYaw || 0) : -0.35;
     S.yaw = angLerp(S.yaw, target, Math.min(1, dt * (moving ? 9 : 4)));
     const lift = B.lift ? B.lift + Math.sin(now * 1.6) * 0.07 : 0;
     root.position.set(0, lift, 0); root.rotation.y = S.yaw + yawFx;
+    if (B.walkCenter) B.g.position.z += ((moving ? B.walkCenter : 0)-B.g.position.z)*(1-Math.exp(-dt*9));
     const c = B.centerY || 0.62;
     B.body.scale.set(1 - sq * 0.5, 1 + sq, 1 - sq * 0.5);
     B.body.rotation.z = roll; B.body.position.set(c * Math.sin(roll), hop + c - c * Math.cos(roll), 0);
@@ -139,7 +140,7 @@ async function start() {
     B.wings.forEach(w => { w.rotation.z = w.userData.s * (wingBase + flap * 0.9); });
     if (B.tail) { B.tail.rotation.y = tailWag; B.tail.rotation.x = -hop * 0.4; }
     if (B.crest) B.crest.rotation.x = Math.sin(now * 3) * 0.05 - hop * 0.3;
-    if (B.update) B.update(now, dt, { hop, sleep: S.sleep, pet: S.pet, act: S.act, mood: null });
+    if (B.update) B.update(now, dt, { hop, walkSpeed: moving ? .72 : 0, held: S.held, sleep: S.sleep, pet: S.pet, act: S.act, mood: null });
   }
 
   function resize() {

@@ -42,15 +42,15 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;color:var(
   <p class="hint" id="hint">点一只看它的情况 · 左右拖动转一圈</p>
 </section>
 <script src="three.min.js"></script>
-<script src="kit.js?v=20261212shanhai2"></script>
-<script src="glb-pets.js?v=20261212shanhai2"></script>
+<script src="kit.js?v=20261213fox"></script>
+<script src="glb-pets.js?v=20261213fox"></script>
 <script>
 (function () {
 'use strict';
 /* Kept light for phones like the desk pet and the arena: no outlines are added beyond the models' own, the pixel ratio
    drops as more pets come on (1.5, 1.25, then 1), 30 frames a second while any pet walks and 15 standing, and nothing
    at all while the page or the frame is hidden. Pet files load once per kind; the 宝可梦 models once per form. */
-const VER = '?v=20261212shanhai2';
+const VER = '?v=20261213fox';
 const $ = id => document.getElementById(id);
 const canvas = $('c'), tagsEl = $('tags'), loading = $('loading');
 const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e) {} };
@@ -223,7 +223,7 @@ const angLerp = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= Math.PI *
 const tmp = new THREE.Vector3(), camPos = new THREE.Vector3();
 function animate(x, now, dt) {
   const B = x.B, hurt = !!x.data.wounded && !B.egg;
-  let hop = 0, sq = Math.sin(now * 2.6 + x.phase) * 0.02, roll = 0, flap = 0, headX = 0, headZ = 0, eye = 1, tailWag = Math.sin(now * 2.4 + x.phase) * 0.12, wingBase = 0.06, yawFx = 0;
+  let hop = 0, sq = B.localBreathing ? 0 : Math.sin(now * 2.6 + x.phase) * 0.02, roll = 0, flap = 0, headX = 0, headZ = 0, eye = 1, tailWag = Math.sin(now * 2.4 + x.phase) * 0.12, wingBase = 0.06, yawFx = 0;
   if (B.hover) { wingBase = 0.42; flap += Math.sin(now * 3.2 + x.phase) * 0.2; tailWag *= 0.6; }
   if (now > x.blinkAt) { x.blinkT = now; x.blinkAt = now + 2.5 + Math.random() * 3; }
   const bt = (now - x.blinkT) / 0.16; if (bt >= 0 && bt < 1) eye = Math.min(eye, Math.abs(bt * 2 - 1));
@@ -247,7 +247,7 @@ function animate(x, now, dt) {
     tmp.copy(x.root.position).sub(y.root.position); tmp.y = 0; const d = tmp.length(), min = (x.height + y.height) * 0.34;
     if (d > 0.0001 && d < min) x.root.position.addScaledVector(tmp.normalize(), (min - d) * 0.5);
   }
-  if (moving) { hop += Math.abs(Math.sin(now * 11 + x.phase)) * 0.07; flap += 0.2 + Math.abs(Math.sin(now * 11)) * 0.2; tailWag += Math.sin(now * 11) * 0.15; }
+  if (moving && !B.walkYaw) { hop += Math.abs(Math.sin(now * 11 + x.phase)) * 0.07; flap += 0.2 + Math.abs(Math.sin(now * 11)) * 0.2; tailWag += Math.sin(now * 11) * 0.15; }
   if (B.egg) roll += Math.sin(now * 2 + x.phase) * 0.03;
   if (x.act) {
     const p = (now - x.t0) / x.dur;
@@ -257,7 +257,7 @@ function animate(x, now, dt) {
   }
   /* standing it turns three-quarters toward the viewer; walking, the way it goes */
   const eye3 = world.worldToLocal(camPos.copy(camera.position)), toCam = Math.atan2(eye3.x - x.root.position.x, eye3.z - x.root.position.z);
-  const want = B.egg ? 0 : moving ? x.face : toCam + (x.phase % 1 - 0.5) * 0.9;
+  const want = B.egg ? 0 : moving ? x.face - (B.walkYaw || 0) : toCam + (x.phase % 1 - 0.5) * 0.9;
   x.yaw = angLerp(x.yaw, want, Math.min(1, dt * (moving ? 7 : 2.5)));
   x.turn.rotation.y = x.yaw + yawFx;
   const lift = B.lift ? B.lift + Math.sin(now * 1.6 + x.phase) * 0.07 : 0;
@@ -273,7 +273,7 @@ function animate(x, now, dt) {
   B.wings.forEach(w => { w.rotation.z = w.userData.s * (wingBase + flap * 0.9); });
   if (B.tail) { B.tail.rotation.y = tailWag; B.tail.rotation.x = -hop * 0.4; }
   if (B.crest) B.crest.rotation.x = Math.sin(now * 3) * 0.05 - hop * 0.3;
-  if (B.update) B.update(now, dt, { hop, sleep: false, pet: false, act: x.act, mood: null });
+  if (B.update) B.update(now, dt, { hop, walkSpeed: moving ? .45 : 0, sleep: false, pet: false, act: x.act, mood: null });
   return moving || !!x.act;
 }
 

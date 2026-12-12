@@ -114,6 +114,75 @@ for(const [stage,tails] of [['baby',1],['adult',3],['ascend',9]]){
  assert.deepEqual([...new Set(one.map(m=>m.userData.part))].sort(),['belly','head','tail','wing']);
  const skull=a.g.getObjectByName('Head'),other=b.g.getObjectByName('Head');
  const atRest=other.quaternion.clone();
+ assert.ok(a.localBreathing);
+ assert.ok(skull.parent.isBone,'胸部带动头部');
+ const tips=[];
+ for(let i=1;i<=tails;i++){
+  const parts=meshes({g:a.g.getObjectByName('Tail'+i)});
+  const fur=parts[0],bones=fur.skeleton.bones;
+  assert.equal(bones.length,4);
+  assert.ok(parts.every(m=>m.isSkinnedMesh&&m.material.skinning&&m.skeleton===fur.skeleton),'尾毛和饰品共用骨骼');
+  assert.notEqual(fur.skeleton,two.find(m=>m.name===fur.name).skeleton);
+  const p=fur.geometry.attributes.position,v=new T.Vector3();
+  let tip=0,base=0,max=-Infinity,min=Infinity;
+  for(let j=0;j<p.count;j++){
+   const d=v.fromBufferAttribute(p,j).lengthSq();
+   if(d>max){max=d;tip=j}
+   if(d<min){min=d;base=j}
+  }
+  tips.push({fur,tip,base});
+ }
+ function sample(){
+  a.g.updateMatrixWorld(true);
+  return tips.map(({fur,tip,base})=>{
+   const {position}=fur.geometry.attributes;
+   const delta=i=>fur.boneTransform(i,new T.Vector3()).sub(new T.Vector3().fromBufferAttribute(position,i));
+   assert.ok(delta(base).length()<.0001,'尾根固定');
+   return delta(tip);
+  });
+ }
+ const start=sample(),chestY=skull.parent.position.y;
+ for(let i=0;i<20;i++)a.update(i/30,1/30,{});
+ const bent=sample();
+ assert.ok(bent.every((v,i)=>v.distanceTo(start[i])>.005),'无外部旋转时每根尾巴内部仍会弯曲');
+ assert.ok(Math.abs(skull.parent.position.y-chestY)>.001);
+ assert.equal(other.parent.position.y,chestY,'同场另一只保持自己的呼吸相位');
+ if(stage==='adult')assert.ok(a.hand.parent.isBone&&Math.abs(a.hand.parent.position.y)>.005,'前爪带动球拍挂点');
+ if(tails===9)assert.ok(tips[3].fur.skeleton.bones[2].quaternion.angleTo(tips[4].fur.skeleton.bones[2].quaternion)>.01,'相邻尾巴错峰');
+ const torso=one.find(m=>m.morphTargetDictionary?.Stand===0);
+ const {skinIndex,skinWeight}=torso.geometry.attributes,standing=torso.geometry.morphAttributes.position[0];
+ const paws=Array.from({length:4},(_,j)=>{
+  const bone=torso.skeleton.bones.findIndex(n=>n.name==='Paw'+j);
+  let lowest=-1;
+  for(let i=0;i<standing.count;i++){
+   if(skinIndex.getX(i)+Math.round(skinWeight.getY(i))!==bone)continue;
+   if(lowest<0||standing.getY(i)<standing.getY(lowest))lowest=i;
+  }
+  assert.ok(lowest>=0,'四肢都绑定到真实顶点');
+  return lowest;
+ });
+ const steps=[];
+ for(let i=0;i<60;i++){
+  a.update(i/30,1/30,{walkSpeed:.68});
+  if(i<20)continue;
+  a.g.updateMatrixWorld(true);
+  steps.push(paws.map(k=>{
+   // r128 的 boneTransform 使用静止坐标。加上站姿偏移，四个脚掌骨只做平移。
+   const offset=new T.Vector3().fromBufferAttribute(standing,k)
+    .sub(new T.Vector3().fromBufferAttribute(torso.geometry.attributes.position,k));
+   return torso.boneTransform(k,new T.Vector3()).addScaledVector(offset,torso.morphTargetInfluences[0]).applyMatrix4(torso.matrixWorld);
+  }));
+ }
+ for(const j of [0,1,2,3]){
+  assert.ok(steps.some(s=>s[j].y>.05&&s[j^1].y<.025),'同侧肢对中的两爪交替落地');
+  assert.ok(steps.some(s=>s[j].distanceTo(steps[0][j])>.08),'脚掌相对模型发生位移');
+ }
+ assert.ok(steps.every(s=>s.every(p=>Number.isFinite(p.y)&&p.y>-.01)),'脚掌不穿地');
+ assert.equal(two.find(m=>m.morphTargetDictionary?.Stand===0).morphTargetInfluences[0],0);
+ for(let i=0;i<30;i++)a.update(i/30,1/30,{});
+ assert.ok(torso.morphTargetInfluences[0]<.001,'停步收腿回到原姿势');
+ for(let i=0;i<10;i++)a.update(i/30,1/30,{hop:.35,act:'hop'});
+ assert.ok(torso.morphTargetInfluences[0]>.7,'腾空收腿');
  const iris=one.find(m=>m.material.name==='Iris');
  if(stage==='baby'){
   assert.ok(iris);
@@ -130,8 +199,10 @@ for(const [stage,tails] of [['baby',1],['adult',3],['ascend',9]]){
  assert.ok(two.find(m=>m.name===eye.name).morphTargetInfluences[0]<1);
  for(let i=0;i<140;i++)a.update(i/30,1/30,{act:i<5?'eat':null});
  const q=skull.quaternion.clone();
+ const paused=sample();
  for(let i=0;i<60;i++)a.update(6,0,{});
  assert.ok(q.angleTo(skull.quaternion)<.001,'静止时不累积额外转角');
+ assert.ok(sample().every((v,i)=>v.distanceTo(paused[i])<.0001),'暂停时尾尖不漂移');
  const box=K.bounds(a.g).expandByScalar(.24);
  for(const key of ['mouth','top','hand'])assert.ok(box.containsPoint(a[key].getWorldPosition(new T.Vector3())),key+' 在实际模型附近');
  assert.ok(eye.morphTargetInfluences[0]<1,'醒来后恢复表情');
