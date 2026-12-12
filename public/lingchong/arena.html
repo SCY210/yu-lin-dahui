@@ -557,8 +557,10 @@ async function start() {
     raf = 0; if (document.hidden) return;
     const now = clock();
     if (now - drawn >= 1 / 30 - 0.004) { const busy = update(now, Math.min(0.05, now - last)); last = now; drawn = now; renderer.render(scene, camera); idle = busy ? 0 : idle + 1; }
-    /* standing still they only breathe and blink: 20 frames a second is enough */
-    raf = idle > 30 ? (setTimeout(() => { raf = 0; kick(); }, 50), -1) : requestAnimationFrame(frame);
+    /* standing still they only breathe and blink while the rune turns and the motes drift: about 12 frames a second is
+       enough (2026-12-13: the new stage costs about a fifth more a frame, so it is drawn less often when nothing happens
+       and costs less than the old one did standing still) */
+    raf = idle > 30 ? (setTimeout(() => { raf = 0; kick(); }, 80), -1) : requestAnimationFrame(frame);
   }
   function kick() { if (!raf && !document.hidden) { last = clock(); raf = requestAnimationFrame(frame); } }
   document.addEventListener('visibilitychange', kick);
