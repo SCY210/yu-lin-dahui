@@ -26,6 +26,17 @@ export async function clubReadVersion(accountId: string): Promise<ClubReadVersio
     } | undefined;
     return { profileRestrictions:profileRestrictionsFromConfig(env.PROFILE_GENDER_ONLY_PLAYER_IDS), revision: revisionFrom(result[0].results[0]), settings: settings ? storedSettings(settings.payload) : state.settings, account: account ? storedRecord('accounts', { id: accountId, payload: account.payload }) as Account : null };
 }
+/** 通知只需要当前账号和启用状态。与 clubReadVersion 相同的设置和账号校验，
+ * 在同一条查询里按账号记录中的球友 ID 查找，不把整个灵宠和战报传给 Worker。 */
+export async function notificationMember(accountId: string) {
+    const row = await raw().prepare(`SELECT s.payload AS settings, a.payload AS account,
+        json_extract(p.payload,'$.enabled') AS enabled
+        FROM accounts a JOIN settings s ON s.id='club'
+        LEFT JOIN players p ON p.id=json_extract(a.payload,'$.playerId')
+        WHERE a.id=?`).bind(accountId).first<{settings:string;account:string;enabled:number|null}>();
+    if (!row || !storedSettings(row.settings).initialized) return null;
+    return {account:storedRecord('accounts', {id:accountId,payload:row.account}), enabled:row.enabled === 1};
+}
 type TableName = typeof names[number];
 type PayloadRow = {
     id: string;

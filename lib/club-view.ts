@@ -2,7 +2,7 @@ import {historyKeyOf} from './history-key';
 import {googleMapsUrl} from './venues';
 import {canUseSimulation} from './domain/simulation-access';
 import {profileEditMode} from './domain/profile-permissions';
-import {canRecoverEvent,privateEventState} from './domain/event-privacy';
+import {canRecoverEvent,visibleAudits} from './domain/event-privacy';
 import {eventStatusAt} from './domain/event-lifecycle';
 import {pointGrants} from './domain/point-grants';
 import {clubContentMasker} from './domain/blocked-words';
@@ -213,6 +213,6 @@ function projectView(s:State,a:Account,period:string,year:number,now:number,shar
   rotationPlans:sharedStateValue(base,'rotation|'+scope,now,computePlans)??computePlans(),settlements:workspacePart('settlements',()=>s.settlements.map(x=>({...x,bills:x.bills,detail:x.detail}))),
   // Only what paid status needs: who, for which activity, how much.
   payments:workspacePart('payments',()=>s.payments.map(({eventId,playerId,cents,to})=>({eventId,playerId,cents,...(to?{to}:{})}))),
-  audits:admin&&!activityId?privateEventState(history,a).audits.slice(-50):[],accounts:canManageMembers(a)?s.accounts.map(account=>({...account,...(admin?{}:{email:''}),isOwner:account.id===ownerId,canEditProfileName:profileEditMode(s,account.playerId,a)==='full',canModify:admin?account.id!==ownerId||isClubOwner(s,a):canManageAccount(s,a,account)})):[],drafts,ratingHistory,
+  audits:admin&&!activityId?visibleAudits(history,a).slice(-50):[],accounts:canManageMembers(a)?s.accounts.map(account=>({...account,...(admin?{}:{email:''}),isOwner:account.id===ownerId,canEditProfileName:profileEditMode(s,account.playerId,a)==='full',canModify:admin?account.id!==ownerId||isClubOwner(s,a):canManageAccount(s,a,account)})):[],drafts,ratingHistory,
  },s.settings.blockedWords??[]);
 }

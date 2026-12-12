@@ -1,6 +1,6 @@
 import {z} from 'zod';
 import {isClubOwner} from './ownership';
-import {isGuest} from './guests';
+import {guestIds,isGuest} from './guests';
 import {parseDomainCommand} from './command-contract';
 import {attendanceStreakCoins,attendanceStreakLength,pendingAutomaticCorrection} from './automatic-coins';
 import {treasureBalance,appendTreasureLedger} from './treasure-ledger';
@@ -124,6 +124,17 @@ export function storageRing(s:Pick<State,'treasureOrders'>,playerId:string){
   .map(o=>({id:o.id,productName:o.productName,kind:o.kind,quantity:o.quantity,status:o.status as 'pending'|'fulfilled',at:o.created,...(o.giftTo?{fromPlayerId:o.playerId}:{}),...(o.giftTo&&o.message?{message:o.message}:{}),...(o.packTitle?{packTitle:o.packTitle,...(o.message?{message:o.message}:{})}:{}),
    ...(isTimedKind(o.kind)?{hornHours:o.hornHours,...(o.hornText!==undefined?{hornText:o.hornText}:{}),...(o.hornEnd!==undefined?{hornEnd:o.hornEnd}:{}),...(o.hornRemovedAt!==undefined?{hornRemovedAt:o.hornRemovedAt}:{})}:{})}));
 }
+// 按钱包分组后仍走同一套余额、半枚羽币和待校正金额检查。保留账号和流水原序。
+function ownerWallets(s:State){
+ const guests=guestIds(s),enabled=new Set(s.players.filter(p=>p.enabled&&!guests.has(p.id)).map(p=>p.id));
+ const claims=Map.groupBy(s.treasureRewardClaims??[],row=>row.playerId);
+ const entries=Map.groupBy(s.treasureLedger,row=>row.playerId);
+ return s.accounts.filter(a=>enabled.has(a.playerId)).map(({playerId})=>{
+  const mine={...s,treasureRewardClaims:claims.get(playerId)??[],treasureLedger:entries.get(playerId)??[]};
+  return {playerId,balance:treasureBalance(mine,playerId),pendingCorrection:pendingAutomaticCorrection(mine,playerId)};
+ });
+}
+
 /** Only the owner sees all fulfilment records. No account identifiers leave the shop projection. */
 export function treasureShopView(s:State,a:Account){
  const isOwner=isClubOwner(s,a),members=new Set(s.accounts.map(account=>account.playerId));
@@ -135,5 +146,5 @@ export function treasureShopView(s:State,a:Account){
  const me=s.players.find(p=>p.id===a.playerId);
  const policy=s.settings.automaticCoins,rewardPolicy=policy?{version:policy.version,activatedAt:policy.activatedAt}:null;
  const streakReward={coins:attendanceStreakCoins(s),length:attendanceStreakLength,canEdit:isClubOwner(s,a)||a.role==='admin'};
- return {frameBox:{price:frameBoxPrice},frameBoxes:openFrameBoxes().map(b=>({id:b.id,name:b.name,price:b.price,size:framesInBox(b.id).length})),frameLuck:me?.frameLuck??{},frameDraws:(me?.frameDraws??[]).slice(-10).reverse(),giftRecipients,ring,products:s.treasureProducts.filter(p=>isOwner||p.active),balance:treasureBalance(s,a.playerId),pendingCorrection:pendingAutomaticCorrection(s,a.playerId),rewardPolicy,streakReward,ledger,orders,/** 宗主抽奖轮盘: the latest draws, newest first, for the owner's wheel */lotteries:isOwner?[...(s.settings.giftLotteries??[])].reverse():[],wallets:isOwner?s.accounts.filter(a=>s.players.some(p=>p.id===a.playerId&&p.enabled&&!isGuest(s,p.id))).map(a=>({playerId:a.playerId,balance:treasureBalance(s,a.playerId),pendingCorrection:pendingAutomaticCorrection(s,a.playerId)})):[]};
+ return {frameBox:{price:frameBoxPrice},frameBoxes:openFrameBoxes().map(b=>({id:b.id,name:b.name,price:b.price,size:framesInBox(b.id).length})),frameLuck:me?.frameLuck??{},frameDraws:(me?.frameDraws??[]).slice(-10).reverse(),giftRecipients,ring,products:s.treasureProducts.filter(p=>isOwner||p.active),balance:treasureBalance(s,a.playerId),pendingCorrection:pendingAutomaticCorrection(s,a.playerId),rewardPolicy,streakReward,ledger,orders,/** 宗主抽奖轮盘: the latest draws, newest first, for the owner's wheel */lotteries:isOwner?[...(s.settings.giftLotteries??[])].reverse():[],wallets:isOwner?ownerWallets(s):[]};
 }

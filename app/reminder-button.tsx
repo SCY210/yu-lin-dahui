@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useState} from 'react';
 import {Bell,BellRing} from 'lucide-react';
-import {notificationConfig} from '../lib/client/push-notifications';
+import {notificationUnread} from '../lib/client/push-notifications';
 import './reminder-button.css';
 
 /** Header entry to the reminder centre. With unread notices it switches to a ringing, highlighted icon and a count.
@@ -13,9 +13,9 @@ export default function ReminderButton({accountId,refreshKey,onOpen}:{accountId?
  useEffect(()=>{
   if(!accountId)return;
   let current=true,sequence=0;
-  const read=()=>{const request=++sequence;notificationConfig(accountId).then(c=>{if(current&&request===sequence)setCount({accountId,unread:c.unread})}).catch(()=>{})};
-  read();
+  const read=()=>{const request=++sequence;notificationUnread(accountId).then(unread=>{if(current&&request===sequence)setCount({accountId,unread})}).catch(()=>{})};
   const visible=()=>{if(document.visibilityState==='visible')read()};
+  visible();
   const timer=setInterval(visible,60000);document.addEventListener('visibilitychange',visible);
   return ()=>{current=false;clearInterval(timer);document.removeEventListener('visibilitychange',visible)};
  },[accountId,refreshKey]);

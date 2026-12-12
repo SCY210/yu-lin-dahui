@@ -8,6 +8,15 @@ export function canRecoverEvent(s:State,a:Pick<Account,'id'>,e:Pick<Event,'creat
 /** Keep deleted workspaces out of administrative exports and audit views too.
  * Persisted records and the historical scoring ledger are never changed. */
 export function privateEventState(s:State,a:Account):State{
+ return filterEventState(s,a,false);
+}
+
+/** 读取日志只取过滤后的审计列表，不需要深拷贝整个宗门。导出仍保留原来的独立副本。 */
+export function visibleAudits(s:State,a:Account):readonly State['audits'][number][]{
+ return filterEventState(s,a,true).audits;
+}
+
+function filterEventState(s:State,a:Account,auditOnly:boolean):State{
  if(!isClubOwner(s,a)){
   const policy=s.settings.automaticCoins;
   if(policy)s={...s,settings:{...s.settings,automaticCoins:{...policy,excludedEventIds:[]}}};
@@ -23,15 +32,17 @@ export function privateEventState(s:State,a:Account):State{
  }
  const hidden=s.events.filter(e=>e.deletedAt!==undefined&&!canRecoverEvent(s,a,e));
  if(!hidden.length)return s;
- const copy=structuredClone(s),eventIds=new Set(hidden.map(e=>e.id)),references=new Set(eventIds);
+ const copy=auditOnly?{...s}:structuredClone(s),eventIds=new Set(hidden.map(e=>e.id)),references=new Set(eventIds);
  for(const key of ['bookings','registrations','attendance','rounds','matches','costs','settlements','payments','awardVotes','treasureRewardClaims'] as const){
   for(const row of copy[key])if(eventIds.has(row.eventId))references.add(row.id);
-  (copy[key] as unknown[])=copy[key].filter(row=>!eventIds.has(row.eventId));
+  if(!auditOnly)(copy[key] as unknown[])=copy[key].filter(row=>!eventIds.has(row.eventId));
  }
- copy.events=copy.events.filter(e=>!eventIds.has(e.id));
- copy.photos=copy.photos.filter(p=>!p.eventId||!eventIds.has(p.eventId));
- copy.challenges=copy.challenges.filter(c=>!references.has(c.sourceMatchId)&&(!c.matchId||!references.has(c.matchId)));
- copy.ratingChanges=copy.ratingChanges.filter(r=>!references.has(r.matchId));
+ if(!auditOnly){
+  copy.events=copy.events.filter(e=>!eventIds.has(e.id));
+  copy.photos=copy.photos.filter(p=>!p.eventId||!eventIds.has(p.eventId));
+  copy.challenges=copy.challenges.filter(c=>!references.has(c.sourceMatchId)&&(!c.matchId||!references.has(c.matchId)));
+  copy.ratingChanges=copy.ratingChanges.filter(r=>!references.has(r.matchId));
+ }
  const titles=hidden.map(e=>e.title).filter(Boolean);
  function containsPrivate(value:unknown):boolean{
   if(typeof value==='string')return references.has(value)||titles.some(title=>value.includes(title));

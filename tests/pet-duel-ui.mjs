@@ -19,7 +19,8 @@ globalThis.fetch=async(url,init)=>{
  if(url==='/api/pet-duel/match')return init?.method==='POST'?(tickets.push([url,JSON.parse(init.body)]),json({url:'/api/pet-duel/match-ws?t=m'})):json({waiting:{1:0,2:1,3:0}});
  tickets.push([url,JSON.parse(init.body)]);return json({url:'/api/pet-duel/ws?duel=d1&t=tok'});
 };
-globalThis.document={visibilityState:'visible'};
+const visibility=new Set();
+globalThis.document={visibilityState:'visible',addEventListener:(name,fn)=>{if(name==='visibilitychange')visibility.add(fn)},removeEventListener:(name,fn)=>{if(name==='visibilitychange')visibility.delete(fn)}};
 globalThis.WebSocket=class{constructor(url){this.url=url;this.sent=[];sockets.push(this);queueMicrotask(()=>this.onopen?.())}send(m){this.sent.push(m)}close(){this.closed=true}};
 globalThis.confirm=()=>true;
 const ws=()=>sockets.at(-1),moves=()=>ws().sent.filter(m=>m!=='ping').map(m=>JSON.parse(m));
@@ -101,5 +102,24 @@ try{
  await say({t:'timeout'});assert.ok(page().includes('3 分钟内没有匹配到对手'));await act(async()=>button('知道了').props.onClick());
  assert.ok(!page().includes('约战匹配'));
  await act(()=>ui.unmount());
+ // 人数栏在屏幕内、标签页在前台且没有进行中的约战时才查询。恢复立即取一次，离开取消。
+ const realFetch=globalThis.fetch,observers=[],requests=[];
+ globalThis.IntersectionObserver=class{constructor(cb){this.update=on=>cb([{isIntersecting:on}]);observers.push(this)}observe(){}disconnect(){this.closed=true}};
+ globalThis.fetch=async(url,init)=>{assert.equal(url,'/api/pet-duel/match');requests.push(init.signal);return new Promise(resolve=>init.signal.addEventListener('abort',()=>resolve(json({waiting:{1:99}}))))};
+ const draw=(active,current=null)=>React.createElement(DuelBlock,{battle:{...battle,duel:{...battle.duel,current}},active,run:async()=>{},busy:false});
+ await act(async()=>{ui=renderer.create(draw(true),{createNodeMock:()=>({})})});
+ const observe=async on=>act(async()=>observers.at(-1).update(on));
+ await observe(false);assert.equal(requests.length,0);
+ await observe(true);await observe(true);assert.equal(requests.length,1);
+ await observe(false);assert.ok(requests[0].aborted);assert.ok(!page().includes('99 人'));
+ document.visibilityState='hidden';await observe(true);assert.equal(requests.length,1);
+ document.visibilityState='visible';await act(async()=>visibility.forEach(fn=>fn()));assert.equal(requests.length,2);
+ await act(async()=>ui.update(draw(false)));assert.ok(observers.at(-1).closed&&requests[1].aborted);
+ await observe(true);assert.equal(requests.length,2,'hidden tab ignores stale callbacks');
+ await act(async()=>ui.update(draw(true,{status:'pending',size:1,mine:true,toName:'对方'})));
+ assert.equal(visibility.size,0);assert.equal(requests.length,2);
+ await act(async()=>ui.update(draw(true)));await observe(true);assert.equal(requests.length,3);
+ await act(async()=>ui.unmount());assert.ok(requests[2].aborted);assert.equal(visibility.size,0);
+ globalThis.fetch=realFetch;delete globalThis.IntersectionObserver;
  console.log('PASS pet duel ui: ticket and socket, picking in order, my turn and theirs, moves acted out on the stage, the log, the result once, matching');
 }finally{globalThis.IS_REACT_ACT_ENVIRONMENT=prior}

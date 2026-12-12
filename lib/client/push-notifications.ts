@@ -16,6 +16,13 @@ export async function notificationRequest(accountId:string,action:string,detail:
  const response=await fetch('/api/notifications',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,accountId,...detail}),signal:AbortSignal.timeout(10000)});
  const data:unknown=await response.json();if(!record(data))throw new Error('通知设置暂时无法同步');if(!response.ok)throw new Error(typeof data.error==='string'?data.error:'通知设置暂时无法同步');return data as NotificationReply;
 }
+/** 页头只读计数，兼容仍然返回完整通知配置的旧服务端。 */
+export async function notificationUnread(accountId:string):Promise<number>{
+ const response=await fetch('/api/notifications?unread=1',{cache:'no-store',signal:AbortSignal.timeout(10000)});
+ const data:unknown=await response.json();
+ if(!response.ok||!record(data)||data.accountId!==accountId||typeof data.unread!=='number'||!Number.isSafeInteger(data.unread)||data.unread<0)throw new Error('提醒计数暂时无法同步');
+ return data.unread;
+}
 export async function notificationConfig(accountId:string):Promise<NotificationConfig>{
  const response=await fetch('/api/notifications',{cache:'no-store',signal:AbortSignal.timeout(10000)}),data:unknown=await response.json();
  if(!record(data)||!response.ok)throw new Error(record(data)&&typeof data.error==='string'?data.error:'通知服务暂不可用');if(data.accountId!==accountId)throw new Error('登录账号已更新，请刷新后操作');

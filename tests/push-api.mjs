@@ -38,6 +38,8 @@ async function decrypt(request){
 }
 try{
  const fictionalAcceptance=await api.load(),beforeAcceptance=structuredClone(fictionalAcceptance);await seedAccountNoticeFixture(fictionalAcceptance);await api.save(fictionalAcceptance,'fictional-notice-fixture',beforeAcceptance);
+ const badge=()=>api.GET(new Request('https://club.example/api/notifications?unread=1'));
+ user(null);assert.equal((await badge()).status,401);user('outside');assert.equal((await badge()).status,403);
  user(null);assert.equal((await api.GET()).status,401);user('outside');assert.equal((await api.GET()).status,403);user('a');
  const publicResponse=await api.GET(),publicData=await publicResponse.json();assert.equal(publicData.configured,true);assert.equal(publicData.publicKey,fixture.env.PUSH_VAPID_PUBLIC_KEY);assert.ok(!JSON.stringify(publicData).includes(fixture.env.PUSH_VAPID_PRIVATE_KEY));assert.equal(publicResponse.headers.get('Cache-Control'),'no-store');
  assert.equal((await post('a','subscribe',{subscription:subscription('a')},'https://evil.example')).status,403);assert.equal((await post('b','subscribe',{subscription:subscription('a')})).status,409);
@@ -56,6 +58,7 @@ try{
  await api.save(next,'first-open',previous,api.signupPushStatements(next,previous,'a','first-open','event',now));assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM push_jobs').get().n,1);assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM push_deliveries').get().n,2);
  user('d');assert.equal((await post('d','subscribe',{subscription:subscription('d')})).status,200);assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM push_deliveries').get().n,2);
  const disabled={...JSON.parse(sql.prepare('SELECT payload FROM players WHERE id=?').get('pc').payload),enabled:false};sql.prepare('UPDATE players SET payload=? WHERE id=?').run(JSON.stringify(disabled),'pc');
+ user('c');assert.equal((await badge()).status,403,'disabled member');user('d');
  captures=[];await Promise.all([api.flushPushOutbox(fixture.env),api.flushPushOutbox(fixture.env)]);assert.equal(captures.length,1);assert.equal(captures[0].url,subscription('b').endpoint);assert.equal((await decrypt(captures[0].request)).eventId,'push-event');assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM push_deliveries WHERE state='sent'").get().n,1);assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM push_deliveries WHERE state='cancelled'").get().n,1);
  await api.flushPushOutbox(fixture.env);assert.equal(captures.length,1);
  const before=await api.load(),reopened=structuredClone(before);before.events[0].status='draft';reopened.events[0].status='open';await api.save(reopened,'reopen',before,api.signupPushStatements(reopened,before,'a','reopen','eventStatus'));assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM push_deliveries').get().n,2);
@@ -97,6 +100,17 @@ try{
  const deletedEvent={...event,id:'private-deleted',title:'Hidden deleted activity',deletedAt:0};insert('events',deletedEvent.id,deletedEvent);
  const hiddenNotice={id:'private-notice',kind:'changes',eventId:deletedEvent.id,title:'Private title',body:deletedEvent.title,tab:'overview',accountIds:['d'],createdAt:Date.now()+1000,expires:Date.now()+86400000};
  for(let i=0;i<45;i++)sql.prepare('INSERT INTO reminder_inbox(id,account_id,event_id,kind,payload,created_at) VALUES(?,?,?,?,?,?)').run('private-notice:'+i,'d',deletedEvent.id,hiddenNotice.kind,JSON.stringify(hiddenNotice),hiddenNotice.createdAt+i);
+ // 铃铛只取未读数，不读消息正文、设置或积分。已删除、已过期和停用的开场通知不计入。
+ const legacyRow=sql.prepare('INSERT INTO reminder_inbox(id,account_id,event_id,kind,payload,created_at) VALUES(?,?,?,?,?,?)');
+ legacyRow.run('obsolete','d',event.id,'upcoming','{}',Date.now());
+ legacyRow.run('too-old','d',event.id,'changes','{}',Date.now()-31*86400000);
+ const queries=[],prepare=db.prepare;db.prepare=q=>{queries.push(q);return prepare(q)};
+ const counter=await badge();db.prepare=prepare;
+ assert.equal(counter.status,200);assert.equal(counter.headers.get('Cache-Control'),'no-store');
+ assert.deepEqual(await counter.json(),{accountId:'d',unread:visibleBefore.unread});
+ assert.equal(queries.length,3,'会员、限流、未读计数各一条查询');
+ assert.equal(queries.filter(q=>q.includes('reminder_inbox')).length,1);
+ assert.ok(queries.some(q=>q.includes('SELECT COUNT(*) AS count FROM reminder_inbox')));
  const hiddenCenter=await (await api.GET()).json();assert.deepEqual(hiddenCenter.items,visibleBefore.items,'Hidden rows must be filtered before the 40-item limit');assert.equal(hiddenCenter.unread,visibleBefore.unread,'Hidden rows must not count as unread');assert.ok(!JSON.stringify(hiddenCenter).includes(deletedEvent.title));
  const deviceId=await api.pushSubscriptionId(subscription('center-device').endpoint);
  sql.prepare('INSERT INTO push_jobs(id,event_id,request_key,created_at,message) VALUES(?,?,?,?,?)').run('private-job',deletedEvent.id,'private-job',Date.now(),JSON.stringify(hiddenNotice));
@@ -104,6 +118,9 @@ try{
  assert.equal((await post('d','preferences',{preferences:{...allOff,changes:true}})).status,200);captures=[];await api.flushPushOutbox(fixture.env);for(const capture of captures)assert.notEqual((await decrypt(capture.request)).eventId,deletedEvent.id);assert.equal(sql.prepare('SELECT state FROM push_deliveries WHERE id=?').get('private-delivery').state,'cancelled');
  const restoredEvent={...deletedEvent};delete restoredEvent.deletedAt;sql.prepare('UPDATE events SET payload=? WHERE id=?').run(JSON.stringify(restoredEvent),deletedEvent.id);
  const restoredCenter=await (await api.GET()).json();assert.equal(restoredCenter.items.length,40);assert.ok(restoredCenter.items.every(n=>n.eventId===deletedEvent.id));assert.equal(restoredCenter.unread,visibleBefore.unread+45);
+ const small=await (await badge()).text();
+ assert.deepEqual(JSON.parse(small),{accountId:'d',unread:restoredCenter.unread});
+ console.log('PASS reminder badge',JSON.stringify({badgeBytes:Buffer.byteLength(small),centerBytes:Buffer.byteLength(JSON.stringify(restoredCenter)),badgeQueries:queries.length}));
  console.log('PASS deleted activity reminder privacy: existing unregistered recipient inbox, zero timestamp, filtering before limit and unread count, pending change-push cancellation and restoration');
  const beforeMigration=await api.load(),oldRatings=beforeMigration.players.map(p=>p.rating);const migrated=await api.loadClubState();assert.equal(migrated.settings.rules.win,3,'old point values stay stored');assert.equal(migrated.settings.rules.loss,-3);assert.equal(migrated.settings.realmVersion,'elo-v1');assert.equal(migrated.settings.progressionVersion,undefined);assert.deepEqual(migrated.players.map(p=>p.rating),oldRatings);assert.equal(migrated.audits.filter(a=>a.action==='enableEloRealms').length,1);const realmAudit=migrated.audits.find(a=>a.action==='enableEloRealms');assert.equal(realmAudit.changes.version,'elo-v1');assert.equal(realmAudit.changes.players.length,migrated.players.length);assert.ok(realmAudit.changes.players.every(p=>Number.isInteger(p.score)));
  const firstRevision=migrated.revision;const again=await api.loadClubState();assert.equal(again.revision,firstRevision);assert.equal(again.audits.filter(a=>a.action==='enableEloRealms').length,1);console.log('PASS elo realm rollout: real SQLite persistence, preserved hidden Elo and stored rules, audit snapshot of recomputed 修为, idempotent maintenance');

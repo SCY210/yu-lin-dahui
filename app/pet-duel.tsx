@@ -1,5 +1,5 @@
 'use client';
-import {useCallback,useEffect,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import {holdReplayOpen} from '../lib/client/pet-news';
 import type {ClubData} from '../lib/contracts/club';
 import {petInfo} from '../lib/domain/pet-catalog';
@@ -13,13 +13,13 @@ type Run=(action:string,payload:Record<string,unknown>)=>Promise<unknown>;
 const label=(kind:string)=>petInfo(kind)?.label??'灵宠';
 const reasonText=duelEndText;
 
-export function DuelBlock({battle,run,busy}:{battle:BattleView;run:Run;busy:boolean}){
+export function DuelBlock({battle,run,busy,active=true}:{battle:BattleView;run:Run;busy:boolean;active?:boolean}){
  // older club data (before 约战) has no `duel`: nothing to show
- return battle.duel?<Duel battle={battle} duel={battle.duel} run={run} busy={busy}/>:null;
+ return battle.duel?<Duel active={active} battle={battle} duel={battle.duel} run={run} busy={busy}/>:null;
 }
-function Duel({battle,duel:d,run,busy}:{battle:BattleView;duel:BattleView['duel'];run:Run;busy:boolean}){
+function Duel({battle,duel:d,run,busy,active}:{active:boolean;battle:BattleView;duel:BattleView['duel'];run:Run;busy:boolean}){
  const [size,setSize]=useState(1),[matching,setMatching]=useState<number|null>(null),[shown,setShown]=useState<string|null>(null),[rules,setRules]=useState(false);
- const current=d.current,lobby=useLobby(matching===null);
+ const current=d.current,{lobby,sizesRef}=useLobby(active&&!current&&matching===null);
  const block=battle.block??'';
  const sizes=d.sizes.filter(n=>n<=Math.max(1,d.roster));
  const matched=useCallback((duelId:string)=>{setMatching(null);openDuelRoom(duelId)},[]);
@@ -38,7 +38,7 @@ function Duel({battle,duel:d,run,busy}:{battle:BattleView;duel:BattleView['duel'
     <button type="button" className="primary" disabled={busy} onClick={()=>void run('petDuelAnswer',{duelId:current.id,accept:true}).then(()=>openDuelRoom(current.id)).catch(()=>undefined)}>接受</button>
     <button type="button" className="ghost" disabled={busy} onClick={()=>void run('petDuelAnswer',{duelId:current.id,accept:false}).catch(()=>undefined)}>拒绝</button></div>
   :<>
-    <div className="pd-sizes" role="group" aria-label="比几只">{sizes.map(n=><button key={n} type="button" aria-pressed={size===n} onClick={()=>setSize(n)}><b>{n} 对 {n}</b><small>{lobby?.[n]?`${lobby[n]} 人在等`:'各派 '+n+' 只'}</small></button>)}</div>
+    <div ref={sizesRef} className="pd-sizes" role="group" aria-label="比几只">{sizes.map(n=><button key={n} type="button" aria-pressed={size===n} onClick={()=>setSize(n)}><b>{n} 对 {n}</b><small>{lobby?.[n]?`${lobby[n]} 人在等`:'各派 '+n+' 只'}</small></button>)}</div>
     <button type="button" className="primary pd-go" disabled={busy||!!block||d.roster<size} onClick={()=>setMatching(size)}>开始匹配</button>
    </>}
   {!current&&others.length>0&&<small className="pd-lobby">现在有人在找对手：{others.map(([n,k])=>`${n} 只对 ${n} 只 ${k} 人`).join('、')}，选一样的只数就能马上配上。</small>}
@@ -60,15 +60,40 @@ function Duel({battle,duel:d,run,busy}:{battle:BattleView;duel:BattleView['duel'
 
 /** How many are looking for an opponent right now, for each size; asked again every 15 seconds while this shows. */
 function useLobby(on:boolean){
- const [waiting,setWaiting]=useState<Record<string,number>|null>(null);
+ const sizesRef=useRef<HTMLDivElement>(null);
+ const [lobby,setLobby]=useState<Record<string,number>|null>(null);
  useEffect(()=>{
-  if(!on)return;let stop=false;
-  const load=()=>{if(document.visibilityState!=='visible')return;
-   fetch('/api/pet-duel/match',{credentials:'same-origin'}).then(r=>r.ok?r.json() as Promise<{waiting?:Record<string,number>}>:null).then(b=>{if(!stop&&b?.waiting)setWaiting(b.waiting)}).catch(()=>undefined)};
-  load();const id=setInterval(load,15000);
-  return ()=>{stop=true;clearInterval(id)};
+  if(!on)return;
+  const element=sizesRef.current;
+  let visible=!element||typeof IntersectionObserver==='undefined',stopped=false;
+  let timer:ReturnType<typeof setInterval>|undefined,request:AbortController|undefined;
+  const load=async()=>{
+   if(stopped||request||!visible||document.visibilityState!=='visible')return;
+   const controller=new AbortController();request=controller;
+   const timeout=setTimeout(()=>controller.abort(),10000);
+   try{
+    const r=await fetch('/api/pet-duel/match',{credentials:'same-origin',signal:controller.signal});
+    const body=r.ok?await r.json() as {waiting?:Record<string,number>}:null;
+    if(!controller.signal.aborted&&body?.waiting)setLobby(body.waiting);
+   }catch{/* 下次轮询再试 */}
+   finally{clearTimeout(timeout);if(request===controller)request=undefined}
+  };
+  const pause=()=>{
+   clearInterval(timer);timer=undefined;
+   request?.abort();request=undefined;
+  };
+  const sync=()=>{
+   if(stopped||!visible||document.visibilityState!=='visible'){pause();return}
+   if(timer===undefined){void load();timer=setInterval(load,15000)}
+  };
+  const observer=visible?null:new IntersectionObserver(entries=>{
+   visible=entries.at(-1)?.isIntersecting??false;sync();
+  });
+  if(element)observer?.observe(element);
+  document.addEventListener('visibilitychange',sync);sync();
+  return ()=>{stopped=true;pause();observer?.disconnect();document.removeEventListener('visibilitychange',sync)};
  },[on]);
- return waiting;
+ return {lobby,sizesRef};
 }
 
 /** 匹配中: wait in the lobby until someone looking for the same size turns up, then go to the duel's room. */

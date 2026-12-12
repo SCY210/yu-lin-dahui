@@ -4,7 +4,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apply} from '../lib/domain/commands';
 import {projectClubState} from '../lib/club-view';
-import {privateEventState} from '../lib/domain/event-privacy';
+import {privateEventState,visibleAudits} from '../lib/domain/event-privacy';
 import {emptyState,type Account,type Event} from '../lib/domain/types';
 import {replayRating} from '../lib/domain/ranking';
 import {enableDefaultAttendance,applyDefaultAttendance} from '../lib/domain/attendance';
@@ -98,6 +98,9 @@ test('其他副宗主也看不到删除列表、关联导出与审计，不能�
  assert.deepEqual(view.deletedEvents,[]);assert.deepEqual(view.audits.map(a=>a.id),['keep']);
  assert.deepEqual(exported.events.map(e=>e.id),['other']);assert.ok(!exported.matches.some(m=>m.eventId==='own'));
  assert.ok(!exported.photos.some(p=>p.eventId==='own'));assert.deepEqual(exported.challenges,[]);
+ assert.deepEqual(visibleAudits(s,otherAdmin),exported.audits);
+ assert.deepEqual(visibleAudits(s,owner),privateEventState(s,owner).audits);
+ assert.notEqual(exported.audits[0],s.audits.find(a=>a.id==='keep'),'导出副本仍然隔离');
  assert.deepEqual(exported.audits.map(a=>a.id),['keep']);assert.deepEqual(s,before);
  await assert.rejects(()=>apply(s,otherAdmin,'restoreEvent',{eventId:'own',reason:'越权恢复'},at+1),/403/);
  assert.deepEqual(s,before);assert.equal(privateEventState(s,admin),s);assert.equal(privateEventState(s,owner),s);

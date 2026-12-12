@@ -14,19 +14,20 @@ const original={fetch:globalThis.fetch,document:globalThis.document,setInterval:
 const requests=[],listeners=new Map(),timers=new Map();let nextTimer=0,ui;
 globalThis.document={visibilityState:'visible',addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:(name,fn)=>{if(listeners.get(name)===fn)listeners.delete(name)}};
 globalThis.setInterval=fn=>{const id=++nextTimer;timers.set(id,fn);return id};globalThis.clearInterval=id=>timers.delete(id);
-globalThis.fetch=()=>new Promise((resolve,reject)=>requests.push({resolve,reject}));globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+globalThis.fetch=url=>new Promise((resolve,reject)=>requests.push({url,resolve,reject}));globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const mount=async(Component,props)=>{if(ui)await act(()=>ui.unmount());await act(async()=>{ui=renderer.create(React.createElement(Component,props))})};
-const reply=async(index,accountId,unread)=>{await act(async()=>{requests[index].resolve({ok:true,json:async()=>({accountId,unread,configured:false,publicKey:null,items:[]})})})};
+const reply=async(index,accountId,unread)=>{await act(async()=>{requests[index].resolve({ok:true,json:async()=>({accountId,unread})})})};
 const text=node=>typeof node==='string'?node:(Array.isArray(node)?node:node?.children??[]).map(text).join('');
 try{
  await mount(ReminderButton,{refreshKey:'home',onOpen(){}});assert.equal(ui.toJSON(),null);assert.equal(requests.length,0,'onboarding has no account or reminder request');
- let opened=0;await mount(ReminderButton,{accountId:'alice',refreshKey:'home',onOpen:()=>opened++});assert.equal(requests.length,1);
+ let opened=0;await mount(ReminderButton,{accountId:'alice',refreshKey:'home',onOpen:()=>opened++});assert.equal(requests.length,1);assert.equal(requests[0].url,'/api/notifications?unread=1');
  await act(()=>listeners.get('visibilitychange')());assert.equal(requests.length,2);await reply(1,'alice',1);await reply(0,'alice',9);assert.match(ui.root.findByType('button').props['aria-label'],/1 条未读/,'late responses cannot overwrite newer counts');
  await act(()=>ui.root.findByType('button').props.onClick());assert.equal(opened,1);
  await act(()=>listeners.get('visibilitychange')());await act(async()=>ui.update(React.createElement(ReminderButton,{accountId:'bob',refreshKey:'home',onOpen(){}})));assert.equal(ui.root.findByType('button').props['aria-label'],'提醒','switching accounts immediately hides the previous count');
  await reply(2,'alice',50);assert.equal(ui.root.findByType('button').props['aria-label'],'提醒');await reply(3,'bob',105);assert.ok(text(ui.toJSON()).includes('99+'));
  await act(()=>listeners.get('visibilitychange')());await act(async()=>requests[4].reject(new Error('Fixture offline')));assert.match(ui.root.findByType('button').props['aria-label'],/105 条未读/);
- document.visibilityState='hidden';await act(()=>[...timers.values()][0]());assert.equal(requests.length,5);document.visibilityState='visible';await act(()=>[...timers.values()][0]());await reply(5,'bob',0);assert.equal(ui.root.findByType('button').props['aria-label'],'提醒');
+ document.visibilityState='hidden';await act(()=>[...timers.values()][0]());assert.equal(requests.length,5);document.visibilityState='visible';await act(()=>[...timers.values()][0]());await reply(5,'alice',4);assert.match(ui.root.findByType('button').props['aria-label'],/105 条未读/);
+ await act(()=>listeners.get('visibilitychange')());await reply(6,'bob',0);assert.equal(ui.root.findByType('button').props['aria-label'],'提醒');
  await act(()=>ui.unmount());ui=null;assert.equal(timers.size,0);assert.equal(listeners.size,0);
  assert.match(readFileSync('app/reminder-button.css','utf8'),/@media\(prefers-reduced-motion:reduce\).*animation:none/);
  const bill=(playerId,total)=>({playerId,total,court:total,ball:0,other:0,minutes:60}),split=(id,version,bills)=>({id,eventId:'e',version,bills,created:version,confirmed:true,total:600,subsidy:0,unallocated:0,detail:[],reason:'Fixture'});

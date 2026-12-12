@@ -94,13 +94,17 @@ export function clubViewValidUntil(s:State,a:Account,now:number){
   // The same end boundary also switches live actions to their final signup
   // phase for manual overtime; expired activities are never auto-restarted.
   boundary(bountyOfferAt(e));boundary(e.start);boundary(e.end);
+  // 自动到场时段已裁到活动结束，过期后不再有未来边界。手动记录仍逐条检查。
+  if(usesAutomaticAttendance(e)&&e.end<=now)continue;
   for(const attendance of attendanceForEvent(s,e)){
    boundary(attendance.start);
    if(attendance.end!==null){boundary(attendance.end);boundary(attendance.end-roundDuration+1)}
   }
-  for(const booking of s.bookings.filter(b=>b.eventId===e.id)){
-   boundary(booking.start);boundary(booking.end-roundDuration+1);
-  }
+ }
+ // 预约可跨过活动结束时间，仍对每条可见预约检查一次。
+ const workspaceIds=new Set(events.map(e=>e.id));
+ for(const booking of s.bookings)if(workspaceIds.has(booking.eventId)){
+  boundary(booking.start);boundary(booking.end-roundDuration+1);
  }
  // A historical score can be entered with a future end time. Achievements only
  // unlock when that completed fact has actually happened.
@@ -114,7 +118,10 @@ export function clubViewValidUntil(s:State,a:Account,now:number){
  const upcomingRounds=new Set(s.matches.filter(m=>m.status==='published'&&visibleIds.has(m.eventId)).map(m=>m.roundId));
  for(const r of s.rounds)if(upcomingRounds.has(r.id))boundary(r.start);
  // Derived realm/placement and grouping strength can restart without a write.
- for(const m of s.matches)if(isRatedMatch(m,now))boundary(inactivityDeadline(m.end!));
+ for(const m of s.matches)if(m.end!==null&&Number.isFinite(m.end)){
+  const deadline=inactivityDeadline(m.end);
+  if(deadline>now&&deadline<expires&&isRatedMatch(m,now))boundary(deadline);
+ }
  // MVP voting closes on the clock: the result, its points and the winner's notice appear without a write.
  const voted=new Set(s.awardVotes.map(v=>v.eventId));
  for(const e of s.events)if(voted.has(e.id))boundary(awardVotingClosesAt(e));

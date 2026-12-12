@@ -268,7 +268,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
   </div>}
   {showing==='raid'&&<RaidBlock data={data} battle={battle} open={open} run={run} busy={busy}/>}
   {/* kept mounted while another part is shown, so a search for an opponent goes on */}
-  {duelShown&&<div hidden={showing!=='duel'}><DuelBlock battle={battle} run={run} busy={busy}/></div>}
+  {duelShown&&<div hidden={showing!=='duel'}><DuelBlock battle={battle} run={run} busy={busy} active={showing==='duel'}/></div>}
   {showing==='auto'&&<>
   {/* 好看一点 (宗主 2026-12-11): the pet that sets out on a card of its own, the opponents as cards, the record as cards */}
   {mine&&v&&<div className={'pb-me'+(v.wounded?' hurt':'')}>

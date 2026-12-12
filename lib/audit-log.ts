@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {privateEventState} from './domain/event-privacy';
+import {visibleAudits} from './domain/event-privacy';
 import {maskClubContent} from './domain/blocked-words';
 import type {Account,State} from './domain/types';
 import {RequestError} from './request-body';
@@ -19,7 +19,7 @@ export function auditLogPage(s:State,a:Account,now:number,input?:string|null){
   if(cursor.end<now-auditWeek)throw new RequestError('日志时间范围已过期，请刷新');
  }
  const from=now-auditWeek,to=cursor?.end??now;
- const visible=privateEventState(s,a).audits.filter(row=>row.at>=from&&row.at<=to&&(!cursor||row.at<cursor.at||row.at===cursor.at&&row.id<cursor.id));
+ const visible=visibleAudits(s,a).filter(row=>row.at>=from&&row.at<=to&&(!cursor||row.at<cursor.at||row.at===cursor.at&&row.id<cursor.id));
  visible.sort((a,b)=>b.at-a.at||(a.id===b.id?0:a.id>b.id?-1:1));
  const audits=visible.slice(0,auditPageSize),last=audits.at(-1);
  return maskClubContent({accountId:a.id,from,to,audits,nextCursor:visible.length>auditPageSize&&last?JSON.stringify({at:last.at,id:last.id,end:to}):null},s.settings.blockedWords??[]);

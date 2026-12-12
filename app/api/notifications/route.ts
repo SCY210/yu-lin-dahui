@@ -1,7 +1,7 @@
 import {env} from 'cloudflare:workers';
 import {z} from 'zod';
 import {getAppUser} from '../../../lib/auth';
-import {raw,clubReadVersion} from '../../../lib/store';
+import {raw,notificationMember} from '../../../lib/store';
 import {readJsonBody,RequestError} from '../../../lib/request-body';
 import {assertWriteRequest,releaseRejectedWriteBody,writeErrorResponse} from '../../../lib/write-security';
 import {consumeRateLimit,trustedClientIP} from '../../../lib/rate-limit';
@@ -9,8 +9,7 @@ import {pushEndpoint,pushSubscriptionInput,testPushMessage} from '../../../lib/p
 import {pushConfiguration,sendWebPush,verifySubscriptionKeys} from '../../../lib/push-crypto';
 import {pushSubscriptionId,removePushSubscription} from '../../../lib/push-subscriptions';
 import {reminderPreferences} from '../../../lib/reminder-contract';
-import {reminderCenter} from '../../../lib/reminder-store';
-import type {Player} from '../../../lib/domain/types';
+import {reminderCenter,reminderUnread} from '../../../lib/reminder-store';
 import {notificationPointsPolicy} from '../../../lib/domain/notification-points';
 import {changeNotificationEnrollment,notificationIncentiveFor} from '../../../lib/notification-enrollment';
 import {newNotificationDeviceToken,notificationDeviceCookie,notificationDeviceFor,notificationDeviceStatement} from '../../../lib/notification-device';
@@ -28,12 +27,19 @@ const input=z.discriminatedUnion('action',[
 ]);
 async function member(){
  const user=await getAppUser();if(!user)throw new RequestError('请先登录',401);
- const version=await clubReadVersion(user.userId);if(!version.settings.initialized||!version.account)throw new RequestError('仅群组道友可以使用活动提醒',403);
- const row=await raw().prepare('SELECT payload FROM players WHERE id=?').bind(version.account.playerId).first<{payload:string}>();
- if(!row||!(JSON.parse(row.payload) as Player).enabled)throw new RequestError('账号当前不可开启通知',403);
- return version.account;
+ const result=await notificationMember(user.userId);
+ if(!result)throw new RequestError('仅群组道友可以使用活动提醒',403);
+ if(!result.enabled)throw new RequestError('账号当前不可开启通知',403);
+ return result.account;
 }
-export async function GET(req?:Request){try{const account=await member(),config=pushConfiguration(env);await consumeRateLimit('reminder-read:'+account.id,60,60000);return reply({accountId:account.id,configured:!!config,publicKey:config?.publicKey??null,incentive:{...await notificationIncentiveFor(account),eligibleOnDevice:!!req&&notificationDeviceIsPhone(req.headers)},...await reminderCenter(account.id)})}catch(e){return writeErrorResponse(e)}}
+export async function GET(req?:Request){try{
+ const account=await member();
+ await consumeRateLimit('reminder-read:'+account.id,60,60000);
+ if(req&&new URL(req.url).searchParams.get('unread')==='1'){
+  return reply({accountId:account.id,unread:await reminderUnread(account.id)});
+ }
+ const config=pushConfiguration(env);
+ return reply({accountId:account.id,configured:!!config,publicKey:config?.publicKey??null,incentive:{...await notificationIncentiveFor(account),eligibleOnDevice:!!req&&notificationDeviceIsPhone(req.headers)},...await reminderCenter(account.id)})}catch(e){return writeErrorResponse(e)}}
 export async function POST(req:Request){try{
  assertWriteRequest(req);const account=await member();await consumeRateLimit('push-ip:'+trustedClientIP(req),90,5*60000);await consumeRateLimit('push-account:'+account.id,45,5*60000);
  const p=input.parse(await readJsonBody(req,8192));if(p.accountId!==account.id)throw new RequestError('登录账号已更新，请刷新后操作',409);

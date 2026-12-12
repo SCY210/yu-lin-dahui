@@ -109,3 +109,11 @@ test('a sortie coming back and 重伤 ending by time are registered clock bounda
  p.pets={items:[{id:'x',kind:'fire',at:0,source:'draw',affinity:0,hatchedAt:0,wounds:[{at:now-minute,heals:now+minute}]}]};
  assert.equal(clubViewValidUntil(s,a,now),now+minute,'重伤 is over then');
 });
+
+test('结束的自动到场不再推算，跨过结束时间的预约仍使校验码过期',()=>{
+ const s=createSimulation(base).state,e=s.events[0],a=s.accounts[0],now=e.end+2*minute;
+ e.attendanceMode='automatic';
+ s.bookings[0].end=now+21*minute;
+ Object.defineProperty(s,'registrations',{get(){throw new Error('重新读取过期接龙')}});
+ assert.equal(clubViewValidUntil(s,a,now),now+minute+1);
+});
