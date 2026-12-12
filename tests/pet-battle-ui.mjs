@@ -291,7 +291,9 @@ try{
   const f=forms.at(-1);assert.equal(f.action,'petBattle');
   {let card;await act(()=>{card=create(f.fields[0].optionView('p2'))});assert.equal(card.root.findAll(n=>n.type==='img').length,1,'the picture of the pet');assert.ok(JSON.stringify(card.toJSON()).includes('小澜'))}
   assert.deepEqual(f.values.team,['p1','p2'],'the one picked leads, as many as they have');
-  assert.deepEqual(f.convert({...f.values,team:['p3','p1']}),{targetId:'B',petId:'p1',team:['p1','p3']},'in the list order');
+  // 自己排出场顺序 (宗主 2026-12-12): the order they are ticked in, whoever leads
+  assert.equal(f.fields[0].ordered,true);
+  assert.deepEqual(f.convert({...f.values,team:['p3','p1']}),{targetId:'B',petId:'p3',team:['p3','p1']},'in the order ticked');
   assert.throws(()=>f.convert({...f.values,team:['p1']}),/至少派 2 只/);assert.throws(()=>f.convert({...f.values,team:['p1','p2','p3']}),/最多派 2 只/);
   assert.match(f.description,/只占 1 次出征/);
   const a=[side('me','fire','adult','焰团'),side('me','water','adult','小澜')],d=[side('B','qilin','adult',''),side('B','qing','adult','')];

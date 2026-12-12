@@ -79,3 +79,12 @@ test('团体斗法输了：出征的一方扣 罚款 × 只数；营救只能单
  assert.throws(()=>petBattle(s,acct(s,'B'),{targetId:'C',petId:b[0].id,team:b.map(x=>x.id),rescue:c[0].id,requestId:uuid()},t0+day),/营救只能单挑/);
  assert.equal(c.length,2);
 });
+
+test('团体斗法：出场顺序自己排，不带着的那只也能打头阵，按派的先后上场',()=>{
+ const s=fixture();
+ const b=[give(s,'B','tiger'),give(s,'B','qilin'),give(s,'B','dragon')];
+ give(s,'C','fire','baby');give(s,'C','water','baby');give(s,'C','qing','baby');
+ const log=petBattle(s,acct(s,'B'),{targetId:'C',petId:b[2].id,team:[b[2].id,b[0].id,b[1].id],requestId:uuid()},t0,()=>0.5);
+ assert.equal(log.attacker.petId,b[2].id);
+ assert.deepEqual(log.team!.attackers.map(x=>x.kind),['dragon','tiger','qilin']);
+});

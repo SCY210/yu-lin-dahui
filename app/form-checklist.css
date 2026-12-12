@@ -10,3 +10,5 @@
 .app-dialog .form-picks>label,.form-picks>label{margin:2px 0;padding:6px 10px;border:1.5px solid var(--border,#e4deef);border-radius:12px;background:var(--card,#fff)}
 .form-picks{gap:4px}
 .form-picks>label:has(input:checked){border-color:#2c7a6b;background:color-mix(in srgb,#2c7a6b 9%,var(--card,#fff))}
+/* ordered: the place each ticked choice takes (团体斗法的出场顺序) */
+.form-checklist>label>.form-order{flex-shrink:0;margin-left:auto;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#2c7a6b;color:#fff;font-size:14px;font-weight:700}
