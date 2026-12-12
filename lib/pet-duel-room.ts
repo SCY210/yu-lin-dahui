@@ -141,9 +141,14 @@ export class PetDuelRoom extends DurableObject<Cloudflare.Env>{
  private async store(room:Room){
   await this.ctx.storage.put('room',room);
   const meta=await this.meta(),times:number[]=[];
-  if(room.deadline)times.push(room.deadline);
-  for(const t of room.absent)if(t!==null)times.push(t+duelTurnMs);
-  if(room.phase==='waiting'&&meta)times.push(meta.created+openMs);
+  // Turn clocks and walk-outs only matter before the end. A player who left during the fight stays marked absent; that
+  // past moment kept setting an alarm that fired at once, round and round, after the duel was over (2026-12-12: about
+  // 750,000 Durable Object requests and SQL writes in a day and a half).
+  if(room.phase!=='over'){
+   if(room.deadline)times.push(room.deadline);
+   for(const t of room.absent)if(t!==null)times.push(t+duelTurnMs);
+   if(room.phase==='waiting'&&meta)times.push(meta.created+openMs);
+  }
   // 5 seconds, then longer and longer (at most 10 minutes) while the club keeps refusing
   if(room.phase==='over'&&!room.settled)times.push(Date.now()+Math.min(600000,5000*2**Math.min(7,room.tries??0)));
   if(times.length)await this.ctx.storage.setAlarm(Math.min(...times));else await this.ctx.storage.deleteAlarm();

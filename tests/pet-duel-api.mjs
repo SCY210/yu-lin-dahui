@@ -104,6 +104,8 @@ try{
  assert.equal(a.pets.duels[0].id,duel.id);assert.equal(b.pets.duels[0].id,duel.id);assert.equal(a.pets.sorties.length,1,'a sortie for the challenger');
  assert.ok(a.pets.items.every(p=>p.fought===clock-0||p.fought<=clock),'both rest after it');
  await room.alarm();assert.equal((await api.load()).revision,stored.revision,'settled once');
+ // over and settled: no more alarms, even with a player still marked as having walked out (it looped before, 2026-12-12)
+ {const over=await room.ctx.storage.get('room');over.absent=[clock-60000,null];await room.ctx.storage.put('room',over);await room.alarm();assert.equal(room.alarmAt(),null,'a settled duel sets no more alarms')}
  r=await ticket('member1',duel.id);assert.equal(r.status,409,'a finished duel has no room to go back to');
 
  // 匹配: the next day. Both look for 1 against 1 in the lobby and meet; a third one with too few pets cannot even look.

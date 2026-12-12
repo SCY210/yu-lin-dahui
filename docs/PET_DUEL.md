@@ -92,3 +92,5 @@
 - 匹配大厅：Cloudflare Durable Object `PetDuelLobby`（`lib/pet-duel-lobby.ts`），全宗一个。`POST /api/pet-duel/match` 核对能否约战后发门票，浏览器连 `/api/pet-duel/match-ws` 排队；同样只数的两人一到就写入一场已接受的约战（`petDuelMatch`，迁移 `pet-duel-v2`），再各自进对战房间。等待时不读俱乐部数据，配对时才读写一次。`GET /api/pet-duel/match` 返回各只数在等的人数。
 - 界面：`app/pet-duel.tsx`（斗法里的约战区、匹配等待和记录）、`app/pet-duel-room.tsx`（对战房间）。
 - 测试：`tests/pet-duel-rules.test.ts`、`tests/pet-duel.test.ts`、`tests/pet-duel-api.mjs`（真实接口加模拟房间环境）、`tests/pet-duel-ui.mjs`。
+
+- **闹钟循环修复**（2026-12-12）：对战中有人离开后，离开时间在对战结束后还留在房间里，`store` 每次都按这个已经过去的时间重设闹钟，闹钟马上又触发，一天半里约战房间收到约 75 万次请求、写了约 75 万行。现在对战结束后不再按回合和离开时间设闹钟，只有结果还没存进宗门时才会定时重试。
