@@ -1,5 +1,5 @@
 import type {PetKind} from './pet-catalog';
-import {bookBurst,resolveBook,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type PuniSealId,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,rebirthShare,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,moveHealShare,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
+import {shellTurns,bookBurst,resolveBook,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type PuniSealId,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,rebirthShare,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,moveHealShare,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
  * Everything here is pure: the room (lib/pet-duel-room.ts) keeps a DuelState, applies each move with applyDuelMove and
@@ -193,7 +193,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(effect==='howl'&&landed&&draw(st)<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
  if(effect==='flash'&&landed&&draw(st)<0.2&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
  if(effect==='zap'&&landed&&draw(st)<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
- if(effect==='shell'){me.guard=Math.max(me.guard,2);step.note='玄甲护体'}
+ if(effect==='shell'){me.guard=Math.max(me.guard,shellTurns(me.f.kind,v));step.note='玄甲护体'}
  if(effect==='mountain'){me.armor=3;step.note='防御上升'}
  if(effect==='soar'){me.dodge=true;me.dodgeOdds=1;step.note='扶摇而上'}
  if((effect==='cry'||effect==='lull')&&(me.insight===undefined||hits[0]?.damage>0)){foe.weak=3;step.note='对方攻击下降'}
