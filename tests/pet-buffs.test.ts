@@ -69,6 +69,16 @@ test('companion coins for taking part, and 燃心 pays the first win of at most 
  assert.ok(s.treasureLedger.some(r=>r.playerId==='p0'&&r.reason.includes('灵宠加成')));
 });
 
+test('山海三灵按各自胜负条件结算，合拍每场至多三次',()=>{
+ const s=coinFixture();give(s,'p0','dijiang','ascend');give(s,'p1','bifang','adult');give(s,'p2','fuzhu','ascend');
+ activateAutomaticCoins(s,at-hour);
+ activity(s,'music',at+2*hour,[true,true,true,true,true,true]);
+ reconcileAutomaticCoins(s,at+12*hour);
+ for(const [id,amount] of [['p0',6],['p1',1],['p2',2]] as const){
+  assert.deepEqual(petCoins(s,id).filter(r=>r[0]==='pet_talent').map(r=>r[2]),[amount]);
+ }
+});
+
 test('顺风 pays each win after two in a row, three times an activity; 雷霆 and 涅槃 follow their own rules',()=>{
  const s=coinFixture();give(s,'p0','qing','ascend');give(s,'p1','dragon','adult');give(s,'p2','phoenix','adult');activateAutomaticCoins(s,at-hour);
  // p0/p1 win six in a row, then lose twice and win: p2/p3 lose six, win twice, lose once.

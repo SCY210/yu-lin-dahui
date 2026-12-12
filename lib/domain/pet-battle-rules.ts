@@ -197,17 +197,28 @@ export const lean:Record<PetKind,{atk:number;def:number;spd:number;hp:number}>={
  wolf:{atk:1,def:1,spd:1.05,hp:1},
  panda:{atk:0.9,def:1.2,spd:0.85,hp:1.1},
  leopard:{atk:1.08,def:0.95,spd:1.08,hp:0.97},
+ fuzhu:{atk:1.057,def:1.03,spd:0.97,hp:1.03},
+ bifang:{atk:0.948,def:0.95,spd:1.05,hp:0.97},
+ dijiang:{atk:1,def:1,spd:1.05,hp:1},
  baize:{atk:1.052,def:0.97,spd:1.03,hp:0.97},
 };
 /** Each pet's attack at each stage (baby, adult, ascend), found by scripts/pet-battle-tune.ts. */
-export const power:Record<PetKind,[number,number,number]>={puni:[1,1,1],feiyue:[0.819,1.108,1.221],qing:[0.959,1.097,1.041],fire:[0.904,0.986,0.904],water:[0.993,1.029,0.891],dragon:[1.001,1.043,0.941],phoenix:[0.814,0.999,0.914],qilin:[0.94,0.95,0.933],tiger:[0.814,0.863,0.895],turtle:[0.919,0.766,0.771],kun:[0.71,0.721,0.758],axolotl:[1.011,0.94,0.85],duck:[0.97,1.015,1.005],moon:[0.847,0.822,0.81],fairy:[1,1,1],psyduck:[1,1,1],arceus:[0.94,0.95,0.933],pikachu:[1.001,1.043,0.941],wolf:[0.71,0.721,0.758],panda:[0.919,0.766,0.771],leopard:[0.814,0.863,0.895],baize:[0.814,0.999,0.914]};
+export const power:Record<PetKind,[number,number,number]>={
+ fuzhu:[0.993,1.029,0.891],bifang:[0.904,0.986,0.904],dijiang:[0.71,0.721,0.758],
+ feiyue:[0.819,1.108,1.221],
+ puni:[1,1,1],qing:[0.959,1.097,1.041],fire:[0.904,0.986,0.904],water:[0.993,1.029,0.891],dragon:[1.001,1.043,0.941],phoenix:[0.814,0.999,0.914],qilin:[0.94,0.95,0.933],tiger:[0.814,0.863,0.895],turtle:[0.919,0.766,0.771],kun:[0.71,0.721,0.758],axolotl:[1.011,0.94,0.85],duck:[0.97,1.015,1.005],moon:[0.847,0.822,0.81],fairy:[1,1,1],psyduck:[1,1,1],arceus:[0.94,0.95,0.933],pikachu:[1.001,1.043,0.941],wolf:[0.71,0.721,0.758],panda:[0.919,0.766,0.771],leopard:[0.814,0.863,0.895],baize:[0.814,0.999,0.914]};
 /** 攻击系数从某一版规则起改了的种类：樱冠六角 v8 换了新技能，按新技能重调（2026-12-11 宗主）；v12 透明免伤回血以后攻击调低，
  * 让同品阶胜率约七成（宗主要求）；密探灵鸭 v13 加强到对同品阶珍稀灵宠平均约 55%（亲密 Lv.5–30，2026-12-11 宗主：比珍稀灵宠强一点）。
  * v16（2026-12-11 宗主：调平衡，不算六角）：全部重调，同品阶、同稀有度对打各约五成（樱冠六角约七成、密探灵鸭约 55%、
  * 阿尔宙斯对珍稀约 65%，保持原来的定位）；见 docs/PET_BATTLE.md。旧战报仍用 power。
  * v19（2026-12-11 宗主：整体调平衡，樱冠六角太超模）：再全部重调（scripts/pet-battle-tune.ts 的做法，Lv.20），同稀有度对打各约五成，
  * 樱冠六角也回到约五成；密探灵鸭对珍稀约 55%、阿尔宙斯约 65% 照旧。 */
-export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,number]}[]>>={qing:[{since:16,p:[1.053,1.226,1.271]},{since:19,p:[1.155,1.318,1.338]}],
+export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,number]}[]>>={
+ // 山海三灵按同档对手、同阶段 Lv.20 交替先后手模拟，分别调到约五成胜率。
+ fuzhu:[{since:32,p:[1.161,1.266,1.187]}],
+ bifang:[{since:32,p:[0.917,1.067,1.21]}],
+ dijiang:[{since:32,p:[0.823,0.91,1]}],
+ qing:[{since:16,p:[1.053,1.226,1.271]},{since:19,p:[1.155,1.318,1.338]}],
  fire:[{since:16,p:[0.974,1.083,1.165]},{since:19,p:[1.134,1.174,1.262]}],
  water:[{since:16,p:[1.116,1.205,1.18]},{since:19,p:[1.226,1.234,1.275]}],
  dragon:[{since:16,p:[1.254,1.259,1.084]},{since:19,p:[1.225,1.251,1.117]}],
@@ -256,7 +267,7 @@ export function winnerHpAt(at:number,side:0|1,before:number,after:number,max:num
  * count gain. Their attack in fight() is put back so that each wins about as often as under v25 (化形 Lv.20, every kind
  * against every other at each stage, within about a point). Only the auto battle: 约战 and 首领战 always took turns. */
 /** [幼崽, 成年, 化形] */
-export const turnOrderTune:Partial<Record<PetKind,[number,number,number]>>={qing:[1.001,1.019,1.03],fire:[1.009,1.015,1.01],water:[0.979,0.995,1.001],dragon:[0.97,0.989,0.992],phoenix:[1.007,1.013,1.035],qilin:[0.99,1,0.941],tiger:[0.996,0.976,0.991],turtle:[0.979,1,0.99],kun:[0.995,1,1.042],axolotl:[0.998,1.011,1.027],duck:[0.98,1.04,1.013],moon:[0.999,0.86,0.912],fairy:[1.003,0.988,1.025],psyduck:[0.982,1.013,0.982],arceus:[0.99,1,0.942],pikachu:[0.97,0.989,0.992],wolf:[0.999,1,1.039],panda:[0.978,1,1],leopard:[1.008,0.971,0.984],baize:[1.007,1.013,1.035]};
+export const turnOrderTune:Partial<Record<PetKind,[number,number,number]>>={fuzhu:[0.979,0.995,1.001],bifang:[1.009,1.015,1.01],dijiang:[0.999,1,1.039],qing:[1.001,1.019,1.03],fire:[1.009,1.015,1.01],water:[0.979,0.995,1.001],dragon:[0.97,0.989,0.992],phoenix:[1.007,1.013,1.035],qilin:[0.99,1,0.941],tiger:[0.996,0.976,0.991],turtle:[0.979,1,0.99],kun:[0.995,1,1.042],axolotl:[0.998,1.011,1.027],duck:[0.98,1.04,1.013],moon:[0.999,0.86,0.912],fairy:[1.003,0.988,1.025],psyduck:[0.982,1.013,0.982],arceus:[0.99,1,0.942],pikachu:[0.97,0.989,0.992],wolf:[0.999,1,1.039],panda:[0.978,1,1],leopard:[1.008,0.971,0.984],baize:[1.007,1.013,1.035]};
 export const powerOf=(kind:PetKind,stage:FightStage,v:number=battleRulesVersion)=>{const o=powerFrom[kind]?.filter(x=>v>=x.since).at(-1);return (o?o.p:power[kind])[stageRank[stage]]};
 /** 稀有度加成 (docs/PET_BATTLE.md): 珍稀 and 宗主赠予 pets hit harder and have more 气血 than the three common ones,
  * by the same factor on both, so they win clearly against a common pet of the same stage. Each tier is balanced within
@@ -306,6 +317,9 @@ export type Skill={id:SkillId;name:string;effect:string;cd:number};
 const sk=(id:SkillId,name:string,effect:string,cd=3):Skill=>({id,name,effect,cd});
 /** The four moves of each pet: the first two as a baby, the third once grown, the last once ascended. */
 export const petSkills:Record<PetKind,[Skill,Skill,Skill,Skill]>={
+ fuzhu:[sk('basic','踏浪','普通攻击',0),sk('veil','水镜','到下一招前受伤减半，第一回合抢先'),sk('surge','四海潮生','伤害 ×1.5，被克制也不减'),sk('nourish','莲露回春','回复 30% 气血',4)],
+ bifang:[sk('basic','白喙','普通攻击',0),sk('spark','赤纹','伤害 ×0.9，灼烧 3 回合'),sk('foxfire','焚羽','伤害 ×1.6'),sk('ember','金乌引焰','回复 10% 气血，下一击 ×2',4)],
+ dijiang:[sk('flap','踏拍','普通攻击',0),sk('soar','回风舞','伤害 ×0.6，躲开对方下一次攻击'),sk('swallow','和鸣','伤害 ×1.3，回复造成伤害一半的气血'),sk('nine','天山鼓震','伤害 ×1.7，第一回合抢先出手',4)],
  feiyue:[sk('basic','拂尾','普通攻击',0),sk('soar','踏花无痕','伤害 ×0.6，躲开对方下一次攻击'),sk('lull','回眸一笑','伤害 ×0.8，对方攻击 −20% 三回合'),sk('tide','九尾焚月','伤害 ×1.8',4)],
  puni:[sk('basic','圣灵之击','普通攻击',0),sk('seal_void','虚无封印','第一回合抢先，必定闪避下一次攻击'),sk('seal_life','生命封印','回复 30% 气血',4),sk('thunder','圣灵魔闪光','伤害 ×1.7，无视防御',4)],
  qing:[sk('basic','啄击','普通攻击',0),sk('gust','疾风','伤害 ×1.2，第一回合抢先出手'),sk('breeze','清风护羽','回复 15% 气血，到下一招前受伤减半，第一回合抢先'),sk('tailwind','顺风','上一招打中了就立刻再动一次',4)],
@@ -406,7 +420,7 @@ export const artTierSince=24;
  * 同稀有度互打）：耐打或会复活的灵宠能多放几次秘术，靠特色技能的灵宠带秘术要让出技能，不调的话强弱会大洗牌。宗主选了折中：
  * 往不带秘术时的强弱调，但系数只在 0.8～1.25 之间，秘术对每种灵宠都还是高一档。赤霞灵凰另外削到 0.6（宗主：会复活，带满秘术
  * 仍太强）：同稀有度平均胜率约 73%→57%，和白虎、鲲鹏相当。没列的是 1。 */
-export const artKindFactor:Partial<Record<PetKind,number>>={qing:0.98,fire:1.25,water:0.82,dragon:1.2,phoenix:0.6,qilin:0.8,turtle:0.81,kun:1.16,axolotl:1.25,duck:1.25,moon:1.11,fairy:1.25,psyduck:1.25,pikachu:1.2,wolf:1.13,panda:0.8,leopard:1.25,baize:0.8};
+export const artKindFactor:Partial<Record<PetKind,number>>={fuzhu:0.82,bifang:1.25,dijiang:1.16,qing:0.98,fire:1.25,water:0.82,dragon:1.2,phoenix:0.6,qilin:0.8,turtle:0.81,kun:1.16,axolotl:1.25,duck:1.25,moon:1.11,fairy:1.25,psyduck:1.25,pikachu:1.2,wolf:1.13,panda:0.8,leopard:1.25,baize:0.8};
 /** 玄武不动明王（v30，2026-12-12 宗主：玄武有点强）：成年只有一个秘术位，玄甲和不动明王轮着放，几乎每招都受伤减半，再加不动明王
  * 回的四成气血，成年玄武（和照它做的竹灵熊猫）带上它，模拟里对同档最优携带约 73%，只输阿尔宙斯。从 v30 起这两种成年时的不动明王
  * 回血另按这里的系数（化形以后不带玄甲，原来就不强，不改）。 */
@@ -452,7 +466,7 @@ export const skillGrowth={since:22,old:{dmg:0.03,heal:0.06},step:0.05,guardHeal:
 /** Per-kind factor on skillGrowth.step (v22), tuned by simulation (化形 Lv.20, every kind against every other): all moves
  * at Lv.5 against the field at Lv.1 wins about 22 points more often than at Lv.1, alike for every kind, and with every
  * kind at Lv.5 each wins about as often as with every kind at Lv.1, so training does not reshuffle who is strong. Kinds that heal or guard a lot get less. */
-export const skillGrowthKind:Partial<Record<PetKind,number>>={qing:0.8,fire:1.1,water:0.55,dragon:0.8,phoenix:0.8,qilin:0.5,tiger:0.7,turtle:0.7,kun:0.9,axolotl:0.85,duck:0.95,moon:0.75,fairy:0.75,psyduck:0.55,arceus:0.65,pikachu:0.8,wolf:0.85,panda:0.65,leopard:0.7,baize:0.75};
+export const skillGrowthKind:Partial<Record<PetKind,number>>={fuzhu:0.55,bifang:1.1,dijiang:0.9,qing:0.8,fire:1.1,water:0.55,dragon:0.8,phoenix:0.8,qilin:0.5,tiger:0.7,turtle:0.7,kun:0.9,axolotl:0.85,duck:0.95,moon:0.75,fairy:0.75,psyduck:0.55,arceus:0.65,pikachu:0.8,wolf:0.85,panda:0.65,leopard:0.7,baize:0.75};
 export const skillGrowthOf=(kind:PetKind|undefined,v:number=battleRulesVersion)=>v>=skillGrowth.since?{dmg:skillGrowth.step*(kind?skillGrowthKind[kind]??1:1),heal:skillGrowth.step*(kind?skillGrowthKind[kind]??1:1)}:skillGrowth.old;
 export const skillDamageFactor=(level:number,v:number=battleRulesVersion,kind?:PetKind)=>1+skillGrowthOf(kind,v).dmg*(lvClamp(level)-1);
 export const skillHealFactor=(level:number,v:number=battleRulesVersion,kind?:PetKind)=>1+skillGrowthOf(kind,v).heal*(lvClamp(level)-1);

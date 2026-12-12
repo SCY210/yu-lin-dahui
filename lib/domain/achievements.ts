@@ -1,5 +1,6 @@
 import {achievementCatalog,achievementTargets,achievementParticipationDays,type AchievementMetric,type AchievementSummary} from '../achievement-catalog';
 import {validTeams} from './match-format';
+import {sameFrozenRows} from './shared-rows';
 import {winner} from './social';
 import type {State,Match} from './types';
 
@@ -15,19 +16,41 @@ function validResult(m:Match,now:number){
   m.scoreA>=0&&m.scoreB>=0&&m.scoreA!==m.scoreB&&Array.isArray(m.a)&&Array.isArray(m.b)&&validTeams(m);
 }
 
+type SavedAchievement={matches:Match[];draws:string;summary:AchievementSummary};
+export type AchievementCache={roster?:string;players?:Map<string,SavedAchievement>};
+function drawTimes(p:State['players'][number],now:number){
+ return [...new Set([...(p.frameEmpty?.at??[]),...(p.frameDraws??[]).filter(d=>d.tier==='none').map(d=>d.at)])].filter(t=>Number.isFinite(t)&&t<=now).sort((x,y)=>x-y);
+}
 /** Derive lifetime achievements from authorized, completed facts in one pass.
  * No new tables or client-supplied award writes. Corrected/voided facts recalculate. */
-export function achievementSnapshot(s:State,now=Date.now()):Record<string,AchievementSummary>{
+export function achievementSnapshot(s:State,now=Date.now(),cache?:AchievementCache):Record<string,AchievementSummary>{
  const eventIds=new Set(s.events.map(e=>e.id)),players=new Set(s.players.map(p=>p.id));
+ const matches=s.matches.filter(m=>eventIds.has(m.eventId)&&validResult(m,now)).sort((a,b)=>a.end!-b.end!||a.id.localeCompare(b.id));
+ // 只比较本次有权查看且已到结束时间的比赛。搭档及对手是否计入还取决于完整球友名单。
+ const result=new Map<string,AchievementSummary>();
+ const next=new Map<string,SavedAchievement>(),byPlayer=new Map<string,Match[]>();
+ const roster=cache?JSON.stringify([...players]):undefined;
+ if(cache){
+  for(const match of matches)for(const id of [...match.a,...match.b]){
+   const list=byPlayer.get(id);if(list)list.push(match);else byPlayer.set(id,[match]);
+  }
+  for(const p of s.players){
+   const rows=byPlayer.get(p.id)??[],old=cache.players?.get(p.id);
+   const draws=JSON.stringify([p.frameEmpty?.count??0,drawTimes(p,now)]);
+   if(old&&cache.roster===roster&&old.draws===draws&&sameFrozenRows(old.matches,rows)){
+    result.set(p.id,old.summary);next.set(p.id,old);
+   }
+  }
+ }
  const totals=new Map<string,{metrics:Record<AchievementMetric,number>;streak:number;losses:number;courtMinutes:number;dayWins:Map<string,number>;partners:Set<string>;opponents:Set<string>;days:Set<string>;dayAt:number[];partnerWins:Map<string,number>;bestPartnerId?:string;summary:AchievementSummary}>();
- for(const p of s.players)totals.set(p.id,{
+ for(const p of s.players)if(!result.has(p.id))totals.set(p.id,{
   metrics:{matches:0,wins:0,bestStreak:0,partners:0,threeGameWins:0,opponentsBeaten:0,matchDays:0,partnerWins:0,routWins:0,deuceWins:0,comebacks:0,bestDayWins:0,courtHours:0,emptyDraws:0},streak:0,losses:0,courtMinutes:0,dayWins:new Map(),partners:new Set(),opponents:new Set(),days:new Set(),dayAt:[],partnerWins:new Map(),
   summary:{unlockedCount:0,totalLevels:0,matchDays:0,progress:Object.fromEntries(achievementCatalog.map(a=>[a.id,{current:0,unlockedAt:null,level:0,levelUnlockedAt:[null,null,null,null,null]}])) as AchievementSummary['progress']},
  });
  const seen=new Set<string>();
- const matches=s.matches.filter(m=>eventIds.has(m.eventId)&&validResult(m,now)).sort((a,b)=>a.end!-b.end!||a.id.localeCompare(b.id));
  for(const m of matches){
   if(seen.has(m.id))continue;seen.add(m.id);
+  if(cache&&!m.a.some(id=>totals.has(id))&&!m.b.some(id=>totals.has(id)))continue;
   const winning=winner(m);
   const day=dateFormatter.format(m.end!),games=m.games?.length?m.games:[{a:m.scoreA!,b:m.scoreB!}],minutes=Math.min(maxCourtMinutes,(m.end!-m.start!)/60000);
   for(const side of ['a','b'] as const)for(const id of m[side]){
@@ -66,8 +89,9 @@ export function achievementSnapshot(s:State,now=Date.now()):Record<string,Achiev
  // reached its play-day count. Draws made before frameEmpty was kept still count from the latest frameDraws.
  for(const p of s.players){
   const row=totals.get(p.id);if(!row)continue;
-  const at=[...new Set([...(p.frameEmpty?.at??[]),...(p.frameDraws??[]).filter(d=>d.tier==='none').map(d=>d.at)])].filter(t=>Number.isFinite(t)&&t<=now).sort((x,y)=>x-y);
+  const at=drawTimes(p,now);
   const count=Math.max(at.length,p.frameEmpty?.count??0);
+  if(cache)next.set(p.id,{matches:byPlayer.get(p.id)??[],draws:JSON.stringify([p.frameEmpty?.count??0,at]),summary:row.summary});
   for(const a of achievementCatalog)if(a.metric==='emptyDraws'){
    const progress=row.summary.progress[a.id];progress.current=row.metrics.emptyDraws=count;
    for(const [index,target]of achievementTargets[a.id].entries()){
@@ -79,5 +103,6 @@ export function achievementSnapshot(s:State,now=Date.now()):Record<string,Achiev
    }
   }
  }
- return Object.fromEntries([...totals].map(([id,row])=>[id,row.summary]));
+ if(cache){cache.roster=roster;cache.players=next}
+ return Object.fromEntries(s.players.map(p=>[p.id,result.get(p.id)??totals.get(p.id)!.summary]));
 }

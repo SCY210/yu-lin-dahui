@@ -30,3 +30,8 @@ export function findById<T extends {id:string}>(rows:readonly T[],id:string|unde
  if(!index){index=new Map();for(const row of rows)if(typeof row.id==='string'&&!index.has(row.id))index.set(row.id,row);firsts.set(rows,index)}
  return index.get(id);
 }
+
+/** 同一组比赛还须保持相同次序。只读行只在增量快照确实没有替换它时才保持引用。 */
+export function sameFrozenRows<T extends object>(before:readonly T[],after:readonly T[]){
+ return before.length===after.length&&after.every((row,i)=>row===before[i]&&Object.isFrozen(row));
+}

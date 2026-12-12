@@ -44,6 +44,24 @@ try{
  // Successful saves and competing writers preserve the optimistic revision gate.
  const before=await api.load(),next=structuredClone(before);next.settings.name='Saved incrementally';await api.save(next,'next',before);await equal();
  await assert.rejects(api.save(structuredClone(before),'stale',before));await equal();
+ // 即使提交版本和变更数量匹配，内容、顺序或起始游标不同也不能复用羽币核对结论。
+ const journal=api.createIncrementalStore(db,persistedNames);
+ for(const fault of ['none','payload','order','cursor','table','id']){
+  const base=await journal.read(),rows=[0,2].map(n=>({table:'events',id:'event-'+n,payload:row(fault,'event-'+n)}));
+  const planned=structuredClone(rows);
+  if(fault==='payload')planned[0].payload='wrong';
+  if(fault==='order')planned.reverse();
+  if(fault==='table')planned[1].table='players';
+  if(fault==='id')planned[0].id='other';
+  await db.batch([db.prepare('INSERT INTO commits(revision,key,at) VALUES(?,?,?)').bind(base.revision+1,'test-'+fault,10),
+   ...rows.map(r=>db.prepare('UPDATE events SET payload=? WHERE id=?').bind(r.payload,r.id))]);
+  journal.rememberWrite({revision:base.revision,cursor:base.cursor+(fault==='cursor'?1:0),from:10,until:20,rows:planned});
+  const after=await journal.read();
+  assert.deepEqual(after.checked,fault==='none'?{from:10,until:20}:undefined,fault);
+  assert.equal(after.rows('events').find(r=>r.id==='event-3'),base.rows('events').find(r=>r.id==='event-3'));
+  assert.notEqual(after.rows('events')[0],base.rows('events')[0]);
+  assert.throws(()=>{after.rows('events')[0].payload='bad'},TypeError);
+ }
  // Missing history cannot be mistaken for an unchanged snapshot.
  for(let i=0;i<4200;i++)update.run(row('Version '+i,'event-0'),'event-0');
  const beforeTrim=await api.load();await api.save(structuredClone(beforeTrim),'trim',beforeTrim);

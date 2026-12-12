@@ -22,6 +22,9 @@ export const petCatalog=[
  {id:'leopard',label:'踏雪灵豹',name:'小雪',element:'水',pool:'gift'},
  {id:'baize',label:'昆仑白泽',name:'白泽',element:'火',pool:'gift'},
  {id:'puni',label:'谱尼',name:'谱尼',element:'圣灵',pool:'gift'},
+ {id:'fuzhu',label:'霜冕夫诸',name:'寒川',element:'水',pool:'gift'},
+ {id:'bifang',label:'焚霄毕方',name:'燎原',element:'火',pool:'gift'},
+ {id:'dijiang',label:'蚀日帝江',name:'太初',element:'风',pool:'gift'},
  {id:'feiyue',label:'绯月九尾',name:'绒绒',element:'风火',pool:'gift'},
 ] as const;
 export type PetKind=typeof petCatalog[number]['id'];

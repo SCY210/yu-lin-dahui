@@ -43,6 +43,13 @@ test('历史版本：只有首领战本身、灵宠出手标记和气血、非�
  assert.equal(historyNeutral('audits',undefined,j({id:'a',action:'notificationPoints'})),false);
  for(const action of ['petBattle','petFeed','petGuards','petDuel'])assert.equal(historyNeutral('audits',undefined,j({id:'a',action})),true,action);
  for(const action of ['grantPoints','pointsLate','pointsPresence','talismanUse'])assert.equal(historyNeutral('audits',undefined,j({id:'a',action})),false,action);
+ for(const action of ['register','cancel','courtRegister','courtCancel']){
+  assert.equal(historyNeutral('audits',undefined,j({id:'s',action})),true);
+  assert.equal(historyNeutral('audits',j({id:'s',action:'grantPoints'}),j({id:'s',action})),false);
+ }
+ assert.equal(historyNeutral('registrations',undefined,j({id:'r',eventId:'e'})),true);
+ assert.equal(historyNeutral('registrations',j({id:'r'}),null),false);
+ assert.equal(historyNeutral('registrations',undefined,'bad'),false);
  assert.equal(historyNeutral('matches',undefined,j({id:'m'})),false,'every other table');
  assert.equal(historyNeutral('players',j(player),null),false,'a deletion');
  assert.equal(historyNeutral('players',j(player),'{not json'),false);

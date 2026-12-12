@@ -56,7 +56,7 @@ export function talismanEffects(s:Pick<State,'players'|'events'|'matches'|'audit
  const events=new Map(s.events.map(e=>[e.id,e])),matches=new Map(s.matches.map(m=>[m.id,m])),window=doubleTalismanHours*3600000;
  // The same games and order as the season points (lib/domain/ranking.ts): practice activities never count.
  const counted=games.filter(g=>(uses.has(g.playerId)||pets.has(g.playerId))&&matches.has(g.matchId)&&(()=>{const e=events.get(g.eventId);return !e||eventRankingEnabled(e)})()).sort(replayOrder);
- const streaks=new Map<string,number>(),lost=new Set<string>(),revivedIn=new Set<string>(),moonIn=new Set<string>();
+ const streaks=new Map<string,Map<string,number>>(),lost=new Set<string>(),revivedIn=new Set<string>(),moonIn=new Set<string>();
  for(const g of counted){
   const list=uses.get(g.playerId),key=gameKey(g),activity=g.eventId+'|'+g.playerId;
   const at=events.get(g.eventId)?.start??g.start,carried=pets.has(g.playerId)?carriedAt(pets.get(g.playerId),at):undefined;
@@ -70,11 +70,13 @@ export function talismanEffects(s:Pick<State,'players'|'events'|'matches'|'audit
   }else if(talent?.kind==='duck'&&!lost.has(activity))effects.lurked.set(key,talent.value);
   else if(claim(list,'shield',g.start,effects.consumed))effects.shielded.add(key);
   if(!g.won)lost.add(activity);
-  const scope=JSON.stringify([g.playerId,seasonGameScope(g,matches.get(g.matchId)!)]),wins=streaks.get(scope)??0;
-  if(g.won)streaks.set(scope,wins+1);
+  let runs=streaks.get(g.playerId);
+  if(!runs)streaks.set(g.playerId,runs=new Map());
+  const scope=seasonGameScope(g,matches.get(g.matchId)!),wins=runs.get(scope)??0;
+  if(g.won)runs.set(scope,wins+1);
   else if(talent?.kind==='axolotl'&&wins>=talent.value&&!revivedIn.has(activity)){effects.kept.add(key);effects.revived.add(key);revivedIn.add(activity)}
   else if(wins>=seasonPointsPolicy.streak.start&&claim(list,'streak',g.start,effects.consumed))effects.kept.add(key);
-  else streaks.set(scope,0);
+  else runs.set(scope,0);
  }
  // 替死符: the next bounty accepted after it that fails, in the order the bounties were accepted.
  const byPlayer=new Map<string,RatedGame[]>();for(const g of games){const list=byPlayer.get(g.playerId);if(list)list.push(g);else byPlayer.set(g.playerId,[g])}

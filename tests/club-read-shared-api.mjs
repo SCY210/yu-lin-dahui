@@ -10,7 +10,7 @@ import {sqliteD1} from './helpers/sqlite-d1.mjs';
 mkdirSync('.test-output',{recursive:true});
 const database=sqliteD1(),fixture=globalThis.__sharedRead={env:{DB:database.db},user:null};
 const outfile=resolve('.test-output/club-read-shared-api.mjs');
-await build({stdin:{contents:`export {GET} from './app/api/club/route';export {save,load} from './lib/store';export {loadClubStateForWrite,loadClubState,sharedClubStateRevisions,clearSharedClubStates} from './lib/club-maintenance';export {projectClubState} from './lib/club-view';export {clearSharedClubValues,freezeSharedArrays} from './lib/club-view-shared';export {largeClub} from './tests/helpers/large-club-fixture';export {emptyState,month} from './lib/domain/types';`,resolveDir:process.cwd(),loader:'ts'},
+await build({stdin:{contents:`export {GET} from './app/api/club/route';export {save,load,readClubSnapshot} from './lib/store';export {clubWrite} from './lib/club-write';export {historyKeyOf} from './lib/history-key';export {activityNoticeVersion} from './lib/activity-notice';export {loadClubStateForWrite,loadClubState,sharedClubStateRevisions,clearSharedClubStates} from './lib/club-maintenance';export {projectClubState} from './lib/club-view';export {clearSharedClubValues,freezeSharedArrays} from './lib/club-view-shared';export {largeClub} from './tests/helpers/large-club-fixture';export {emptyState,month} from './lib/domain/types';`,resolveDir:process.cwd(),loader:'ts'},
  bundle:true,platform:'node',format:'esm',outfile,plugins:[{name:'shared-read-fixture',setup(b){
   b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'fixture'}));
   b.onResolve({filter:/\/auth$/},()=>({path:'auth',namespace:'fixture'}));
@@ -59,6 +59,10 @@ try{
  // A write changes the revision: the next read shares a new state and the previous one is not served again.
  await write(next=>{const m=next.matches.find(m=>m.eventId===live.id&&m.status==='complete');m.scoreB=m.scoreB===15?16:15;m.games=[{a:m.scoreA,b:m.scoreB}]});
  const second=await read();assert.notEqual(second,first);assert.equal(second.revision,first.revision+1);
+ assert.equal(second.matches[0],first.matches[0]);
+ const index=first.matches.findIndex(m=>m.eventId===live.id&&m.status==='complete');
+ assert.notEqual(second.matches[index],first.matches[index]);
+ assert.notEqual(second.matches[index].scoreB,first.matches[index].scoreB);
  await check('after a write');
  // Only the latest revision is held.
  for(let i=0;i<3;i++){await write(next=>{next.audits.push({id:'fixture-audit-'+i,at:now,actor:'p0',action:'fixture',reason:'虚构'})});await read()}
@@ -80,7 +84,8 @@ try{
  assert.equal(direct.revision,again.revision);
  assert.ok(direct.audits.some(a=>a.id===audit.id)&&!again.audits.some(a=>a.id===audit.id));
  assert.equal(direct.matches[0],again.matches[0]);
- assert.notEqual(direct.audits[0],again.audits[0]);
+ assert.notEqual(direct.audits,again.audits);
+ assert.equal(direct.audits[0],again.audits[0],'同表中未改动的审计行仍可复用');
  database.sql.prepare('DELETE FROM audits WHERE id=?').run(audit.id);
  assert.ok(!(await read()).audits.some(a=>a.id===audit.id));
 
@@ -118,6 +123,48 @@ try{
  firstScore.rounds.find(r=>r.id===pending.roundId).status='complete';
  assert.equal(JSON.stringify(previous),before);
  await check('after direct SQL and isolated changes');
+
+ // 普通报名和单场接龙只影响实时部分。验证报名取消、候补、跨窗口和隐私。
+ const member=asUser(s.accounts.find(a=>a.id==='p4')),event=s.events.find(e=>e.id==='e-next');
+ const send=async(action,payload)=>{
+  const response=await api.clubWrite(member,{action,payload,requestId:crypto.randomUUID()},'https://club.invalid/api/club');
+  assert.equal(response.status,200);
+ };
+ const join={playerId:'p4',arrival:event.start+60000,departure:event.end,note:'测试接龙',noticeAccepted:true,noticeVersion:api.activityNoticeVersion};
+ const baseline=await read(),version=api.historyKeyOf(baseline);
+ await send('register',{...join,eventId:event.id});
+ const receipt=(await api.readClubSnapshot()).checked;
+ assert.ok(receipt&&receipt.from===now&&receipt.until>now,'已提交且逐行一致的变更才携带核对结果');
+ assert.equal((await api.readClubSnapshot()).checked,undefined,'回执只随本次增量出现');
+ const signed=await read();
+ assert.equal(api.historyKeyOf(signed),version);
+ const findSignup=state=>state.registrations.find(r=>r.eventId===event.id&&r.playerId==='p4');
+ assert.equal(findSignup(signed).arrival,join.arrival);
+ assert.notEqual(findSignup(baseline).arrival,join.arrival);
+ await check('报名后的授权视图、费用和实时状态');
+ await send('cancel',{eventId:event.id,playerId:'p4',reason:'变更报名'});
+ const cancelled=await read();assert.equal(findSignup(cancelled).status,'cancelled');
+ await check('取消与候补');
+ await send('courtRegister',{...join,bookingId:'b-next'});
+ assert.equal(findSignup(await read()).bookingSignups[0].status,'confirmed');
+ await send('courtCancel',{bookingId:'b-next',playerId:'p4',reason:'取消场地'});
+ database.sql.prepare('INSERT INTO audits(id,payload) VALUES(?,?)').run(audit.id,JSON.stringify(audit));
+ assert.equal((await api.readClubSnapshot()).checked,undefined,'并发直接写入会使回执无效');
+ assert.equal(findSignup(await read()).status,'cancelled');
+ await check('单场接龙与并发写入');
+ // 依次更改费用、打球成绩、归属、盲盒和草稿范围，不得误用已结束的预览或其他人的成就。
+ await write(next=>{next.bookings[0].cents+=1000;next.costs[0].used++;next.registrations[0].courtExempt={mode:'subsidy',reason:'测试'}});
+ await check('已结束活动费用改变');
+ await write(next=>{
+  next.players[4].frameEmpty={at:[now-1],count:1};
+  next.events.find(e=>e.status==='draft').creatorId='p4';
+  next.matches[0].games=[{a:21,b:11},{a:17,b:21},{a:21,b:15}];
+  next.matches[0].scoreA=2;next.matches[0].scoreB=1;
+  next.players.find(p=>p.guestEventId).ownerId='p4';
+ });
+ await check('历史变动和草稿移交后');
+ await write(next=>{next.matches[0].status='cancelled';next.players[1].enabled=false});
+ await check('作废与停用后');
 
  // A pass that has to save is not shared: the reader gets the saved state, the next read shares the new revision.
  await write(next=>{delete next.settings.automaticCoins});

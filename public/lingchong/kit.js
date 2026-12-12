@@ -60,7 +60,109 @@
       })(root);
       return box.isEmpty() ? box.setFromObject(root) : box;
     }
-    return { THREE, fx, bounds, INK, grad, outlineMat, noRay, toon, part, basic, shade, vgrad, mix, plume, V };
+    /* 山海经造型工具。按曲线扫出可变截面，宽轴尽量朝向镜头平面，适合羽片、飘带和鹿角。 */
+    function sculpt(stage) {
+      const baby = stage === 'baby', spirit = stage === 'ascend';
+      function put(parent, object, x = 0, y = 0, z = 0) {
+        object.position.set(x, y, z);
+        if (parent) parent.add(object);
+        return object;
+      }
+      const group = (parent, ...pos) => put(parent, new THREE.Group(), ...pos);
+      const g = group(), body = group(g), head = group(body), jaw = group(head), tail = group(body);
+      const R = { g, body, head, jaw, tail, mouth: group(head), top: group(head), hand: group(body),
+        eyes: [], blush: [], wings: [], crest: group(head), centerY: 0.8, lift: spirit ? 0.15 : 0,
+        hover: spirit, pitchK: baby ? 1.2 : 1, footprint: baby ? 0.75 : 1, bouncy: baby ? 1.3 : 1 };
+      function wing(parent, s, ...pos) {
+        const w = group(parent, ...pos);
+        w.userData.s = s;
+        R.wings.push(w);
+        return w;
+      }
+      // 两种截面共用同一张三角网。棱脊两侧明度不同，远看也能分辨羽轴与刃面。
+      function facets(parent, tag, sections, palette, lit, polished) {
+        const xyz = [], rgb = [], ix = [], n = sections[0].length;
+        const colors = palette.map(c => new THREE.Color(c));
+        sections.forEach((section,i) => {
+          const t = i/(sections.length-1)*(colors.length-1), k = Math.floor(t);
+          const color = colors[k].clone().lerp(colors[k+1] || colors[k],t-k);
+          section.forEach((p,j) => {
+            const gain = polished ? [0.64,1.12,0.42,0.8,0.94,0.56][j%6] : 1;
+            xyz.push(p.x,p.y,p.z);
+            rgb.push(color.r*gain,color.g*gain,color.b*gain);
+            const a = i*n+j, b = i*n+(j+1)%n;
+            if (i) ix.push(a-n,a,b,b,b-n,a-n);
+          });
+        });
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+        geo.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
+        geo.setIndex(ix);
+        geo.computeVertexNormals();
+        const props = {vertexColors:true,side:THREE.DoubleSide};
+        const mat = lit ? basic(0xffffff,props) : new THREE.MeshPhongMaterial({
+          ...props,flatShading:true,shininess:polished ? 18 : 8,specular:polished ? 0x8798aa : 0x394252
+        });
+        const m = put(parent,new THREE.Mesh(geo,mat));
+        m.userData.part = tag;
+        return m;
+      }
+      // 按高度刻出颅骨、胸腹与关节，每层为高度、半宽、前后半径、前移量。
+      function hull(parent, tag, colors, levels, sides = 12) {
+        return facets(parent,tag,levels.map(([y,w,d,z=0]) =>
+          Array.from({length:sides},(_,i) => {
+            const a = -i*Math.PI*2/sides;
+            return V(Math.sin(a)*w,y,z+Math.cos(a)*d);
+          })),colors,false,false);
+      }
+      // 沿脊线平行传递局部截面，避免羽片转折时翻面。
+      function blade(parent, tag, colors, points, depth = 0.48, lit = false) {
+        let normal = V(0,0,1);
+        const line = points.map(([x,y,z]) => V(x,y,z));
+        const sections = line.map((p,i) => {
+          const d = line[Math.min(i+1,line.length-1)].clone().sub(line[Math.max(i-1,0)]).normalize();
+          if (Math.abs(d.dot(normal))>0.985) normal = Math.abs(d.y)<0.9 ? V(0,1,0) : V(1,0,0);
+          const u = V().crossVectors(d,normal).normalize();
+          normal = V().crossVectors(u,d).normalize();
+          const r = points[i][3];
+          return [[1,0],[0.65,0.68],[0,1],[-1,0],[-0.38,-0.87],[0.38,-0.87]].map(([x,y]) =>
+            p.clone().addScaledVector(u,x*r).addScaledVector(normal,y*depth*r));
+        });
+        return facets(parent,tag,sections,colors,lit,!lit);
+      }
+      // 不用贴图的柔光。顶点透明度从内向外衰减，始终朝向相机。
+      function glow(parent,color,r,x,y,z) {
+        const geo = new THREE.CircleGeometry(r,20), pos = geo.attributes.position;
+        const c = new Float32Array(pos.count*4).fill(1);
+        for (let i=1;i<pos.count;i++) c[i*4+3]=0;
+        geo.setAttribute('color',new THREE.BufferAttribute(c,4));
+        const m = put(parent,new THREE.Mesh(geo,basic(color,{vertexColors:true,blending:THREE.NormalBlending,
+          transparent:true,depthWrite:false,opacity:0.38})),x,y,z);
+        const q = new THREE.Quaternion();
+        m.onBeforeRender = (renderer,scene,camera) => {
+          m.quaternion.copy(parent.getWorldQuaternion(q)).invert().multiply(camera.quaternion);
+          m.updateMatrixWorld(true);
+        };
+        return fx(m);
+      }
+      function eye(s,x,y,z,scale,color,angle) {
+        const socket = group(head,s*x,y,z);
+        socket.rotation.y = s*angle;
+        socket.rotation.z = s*0.36;
+        socket.scale.setScalar(scale);
+        const lid = group(socket);
+        R.eyes.push(lid);
+        blade(lid,'head',[0x030615], [[-s*0.134,0,0,0],[-s*0.052,-0.01,0.01,0.064],[s*0.064,0.002,0,0.058],[s*0.209,0.051,-0.016,0]],0.55,true);
+        blade(lid,'head',[0xffffff,color,color], [[-s*0.108,0,0.032,0],[-s*0.028,-0.013,0.05,0.036],[s*0.065,-0.01,0.043,0.028],[s*0.144,0.025,0.014,0]],0.4,true);
+        blade(lid,'head',[0x060b1e],[[0,-0.048,0.059,0],[0,0,0.07,0.009],[0,0.044,0.06,0]],0.6,true);
+        glow(lid,color,0.125,0,0,0.077);
+      }
+      function ring(parent, color, radius, width, ...pos) {
+        return put(parent,new THREE.Mesh(new THREE.TorusGeometry(radius,width,6,56),basic(color)),...pos);
+      }
+      return { R, baby, spirit, group, wing, hull, blade, glow, eye, ring };
+    }
+    return { sculpt, THREE, fx, bounds, INK, grad, outlineMat, noRay, toon, part, basic, shade, vgrad, mix, plume, V };
   }
   if (typeof window !== 'undefined') window.LingPetKit = makeKit;
   if (typeof module !== 'undefined') module.exports = makeKit;

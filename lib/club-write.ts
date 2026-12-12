@@ -3,7 +3,8 @@ import type { AppUser } from './auth';
 import { acknowledgeAccountNotice, noticeContent } from './domain/notice-gate';
 import { friendSignupCreatesGuest } from './domain/friend-signup';
 import { reserveDailyCreation } from './rate-limit';
-import { scoreCoinLedger, sharedRealmLedger } from './club-view-shared';
+import { replayWithLedger } from './domain/realm-rating';
+import { scoreReplayCache, sharedRealmLedger, sharedHistoryValidUntil } from './club-view-shared';
 import { loadClubStateForWrite } from './club-maintenance';
 import { save, committed, raw } from './store';
 import { apply, digest } from './domain/commands';
@@ -33,6 +34,8 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
     for (let attempt = 0; attempt < 5; attempt++) {
         // 常驻对象里用已经解码、维护好的这一版（只读），复制一份来改，省掉整个宗门的读取和解码
         const { state: s, previous } = await loadClubStateForWrite(body.action,body.payload);
+        // 每次尝试持有独立的回放缓存。录分后和推进场地后，分别按实际对局及时间校验可复用段。
+        const replay = body.action === 'score' ? scoreReplayCache() : undefined;
         let a = s.accounts.find(a => a.id === user.userId);
         if (await committed(key))
             return response({ ok: true, duplicate: true });
@@ -86,7 +89,7 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
             // 匹配期间不能被揍: the one looking for a duel in the lobby cannot be attacked meanwhile
             if (body.action === 'petBattle' && await seekingDuel(String((payload as {targetId?:unknown}).targetId ?? '')))
                 fail('409: 对方正在匹配约战，稍后再来');
-            const preview = await apply(s, a, body.action, payload, Date.now());
+            const preview = await apply(s, a, body.action, payload, Date.now(), replay);
             if (body.action === 'historyPreview' && preview)
                 return response({ preview: { input: body.payload, leaderboard: leaderboard(preview, z.object({ season: z.string() }).parse(body.payload).season), ratingHistory: replayRating(preview) } });
             }
@@ -94,10 +97,13 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
         try {
             // 光顾和顺带结算的首领战不改比赛、修为或账号。羽币仍按本次操作后的灵宠和当前时间核对。
             const tick = Date.now();
-            const ledger = body.action === 'score' && s.settings.automaticCoins ? scoreCoinLedger(s, tick)
-                : body.action === 'petVisit' && Object.isFrozen(previous) ? sharedRealmLedger(previous, tick) : undefined;
-            reconcileAutomaticCoins(s, tick, ledger);
-            await save(s, key, previous, clubReminderStatements(s, previous, a!.id, key, body.action));
+            const independent = ['petVisit','register','cancel','courtRegister','courtCancel'].includes(body.action);
+            const ledger = replay && s.settings.automaticCoins ? replayWithLedger(s, tick, replay).ledger
+                : independent && Object.isFrozen(previous) ? sharedRealmLedger(previous, tick) : undefined;
+            const adjusted = reconcileAutomaticCoins(s, tick, ledger);
+            const checked = !adjusted && ledger && Object.isFrozen(previous)
+                ? {from:tick,until:sharedHistoryValidUntil(s,tick)} : undefined;
+            await save(s, key, previous, clubReminderStatements(s, previous, a!.id, key, body.action), [], checked);
             return response({ ok: true, revision: s.revision });
         }
         catch (e) {

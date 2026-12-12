@@ -4,10 +4,11 @@ import { emptyState, type State, type Account } from './domain/types';
 import { parseStoredObject, PersistenceError } from './persistence-payload';
 import type { ClubReadVersion } from './club-read-cache';
 import {profileRestrictionsFromConfig} from './profile-policy-config';
-import {createIncrementalStore} from './incremental-store';
+import {createIncrementalStore,type CheckedWrite} from './incremental-store';
 // 积分变化 (ratingChanges) is not here since 2026-12-12: every maintenance pass rebuilds it (lib/domain/ranking.ts
 // replayRating), so it is neither loaded nor saved; its D1 rows stay untouched (drizzle/0019_audit_archive.sql).
 const names = ['accounts', 'players', 'events', 'bookings', 'registrations', 'attendance', 'rounds', 'matches', 'costs', 'settlements', 'payments', 'seasons', 'audits', 'challenges', 'tagVotes', 'awardVotes', 'photos', 'treasureProducts', 'treasureOrders', 'treasureLedger', 'treasureRewardClaims', 'accountNoticeReceipts'] as const;
+const sourceHeads=new WeakMap<State,{db:D1Database;cursor:number;revision:number}>();
 const incrementalStores=new WeakMap<D1Database,ReturnType<typeof createIncrementalStore>>();
 export function raw() { if (!env.DB)
     throw new Error('数据库暂不可用，请稍后重试'); return env.DB; }
@@ -68,8 +69,10 @@ export async function loadWithRestore(options:{incremental?:boolean}={}): Promis
 // 只在共享维护中复用不会原地改写的行。外层数组仍然独立，允许追加、归档和过滤。
 const reusable = new Set<TableName>(['bookings','registrations','attendance','rounds','matches','costs','settlements',
     'payments','audits','challenges','tagVotes','awardVotes','photos','treasureProducts','treasureOrders',
-    'treasureLedger','accountNoticeReceipts']);
+    'treasureLedger','treasureRewardClaims','accountNoticeReceipts']);
 const decoded = new WeakMap<object, State[TableName]>();
+// 原始行属于唯一一张表。整表版本变化时也不必重新解析、冻结未改动的历史。
+const decodedRows = new WeakMap<PayloadRow, State[TableName][number]>();
 // 这里全部是从 JSON 解码的普通对象，嵌套数组也必须只读。
 function freezeRecord<T>(value: T): T {
     if (value && typeof value === 'object') {
@@ -81,7 +84,13 @@ function freezeRecord<T>(value: T): T {
 function reusableRows<K extends TableName>(state: State, name: K, identity: object, rows: () => PayloadRow[]) {
     let records = decoded.get(identity);
     if (!records) {
-        records = rows().map(row => freezeRecord(storedRecord(name, row))) as State[K];
+        records = rows().map(row => {
+            const hit = decodedRows.get(row);
+            if (hit) return hit;
+            const value = freezeRecord(storedRecord(name, row));
+            decodedRows.set(row, value);
+            return value;
+        }) as State[K];
         decoded.set(identity, records);
     }
     state[name] = records.slice() as State[K];
@@ -104,10 +113,11 @@ export async function readClubSnapshot() {
                 else assignRecords(state, name, snapshot.rows(name));
             }
             const policy=profileRestrictionsFromConfig(env.PROFILE_GENDER_ONLY_PLAYER_IDS);if(policy)state.profileRestrictions=policy;
+            if(shared)sourceHeads.set(state,{db,cursor:snapshot.cursor,revision:snapshot.revision});
             rememberHistoryKey(state,snapshot.history);
             return state;
         };
-        return {revision:snapshot.revision,cursor:snapshot.cursor,restore:()=>decode(false),forMaintenance:()=>decode(true)};
+        return {revision:snapshot.revision,cursor:snapshot.cursor,checked:snapshot.checked,restore:()=>decode(false),forMaintenance:()=>decode(true)};
 }
 function stateFromRows(result: D1Result<Record<string, unknown>>[]): State {
     const state = emptyState();
@@ -121,26 +131,46 @@ function stateFromRows(result: D1Result<Record<string, unknown>>[]): State {
     return state;
 }
 export async function committed(key: string) { return !!(await raw().prepare('SELECT revision FROM commits WHERE key = ?').bind(key).first()); }
-export async function save(s: State, key: string, previous: State, extra: D1PreparedStatement[] = [], beforeChanges: D1PreparedStatement[] = []) {
+export async function save(s: State, key: string, previous: State, extra: D1PreparedStatement[] = [], beforeChanges: D1PreparedStatement[] = [], checked?: {from:number;until:number}) {
     const db = raw();
     const qs = [db.prepare('INSERT INTO commits(revision,key,at) VALUES(?,?,?)').bind(s.revision + 1, key, Date.now()), ...beforeChanges];
     // A unique revision is the optimistic transaction gate. A losing writer's entire D1 batch rolls back.
+    // 行数、顺序及主键都没变时可以直接按位置对照，修改行内容仍须逐条比较。
+    const head=checked&&sourceHeads.get(previous);
+    let receipt:CheckedWrite|undefined=checked&&head&&head.db===db&&head.revision===s.revision&&!beforeChanges.length
+        ?{...checked,revision:head.revision,cursor:head.cursor,rows:[]}:undefined;
+    let length=0;
+    const aligned = new Set<TableName>();
     for (const n of [...names].reverse()) {
+        if (previous[n].length === s[n].length && previous[n].every((row,i) => row.id === s[n][i].id)) {
+            aligned.add(n);
+            continue;
+        }
         const current = new Set(s[n].map(r => r.id));
         for (const row of previous[n])
-            if (!current.has(row.id))
+            if (!current.has(row.id)) {
+                receipt=undefined;
                 qs.push(db.prepare(`DELETE FROM ${n} WHERE id = ?`).bind(row.id));
+            }
     }
-    if (JSON.stringify(s.settings) !== JSON.stringify(previous.settings))
+    if (JSON.stringify(s.settings) !== JSON.stringify(previous.settings)) {
+        receipt=undefined;
         qs.push(db.prepare('INSERT INTO settings(id,payload) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload').bind('club', JSON.stringify(s.settings)));
+    }
     for (const n of names) {
-        const prior = new Map(previous[n].map(row => [row.id, row] as const));
-        for (const row of s[n]) {
-            const old = prior.get(row.id);
+        const prior = aligned.has(n) ? null : new Map(previous[n].map(row => [row.id, row] as const));
+        for (let i=0; i<s[n].length; i++) {
+            const row = s[n][i];
+            const old = prior ? prior.get(row.id) : previous[n][i];
             if (old === row) continue;
             const payload = JSON.stringify(row);
             if (old && JSON.stringify(old) === payload)
                 continue;
+            if(receipt){
+                length+=row.id.length+payload.length;
+                if(length>128*1024||receipt.rows.length>=128)receipt=undefined;
+                else receipt.rows.push({table:n,id:row.id,payload});
+            }
             const r = row as unknown as Record<string, unknown>;
             const columns = ['id'], values: unknown[] = [r.id];
             if (n === 'accounts') {
@@ -189,5 +219,6 @@ export async function save(s: State, key: string, previous: State, extra: D1Prep
     }
     // Keep a bounded change window. A reader older than this window safely reloads its snapshot.
     await db.batch([...qs, ...extra, db.prepare('DELETE FROM club_changes WHERE seq<=(SELECT COALESCE(MAX(seq),0)-4096 FROM club_changes)')]);
+    if(receipt?.rows.length)incrementalStores.get(db)?.rememberWrite(receipt);
     s.revision++;
 }

@@ -1,5 +1,6 @@
 import {month,type State,type Match} from './types';
 import {realmSnapshot,playerRealm,teamRealmLabel,realmPolicy} from './realm-rating';
+import {sameFrozenRows} from './shared-rows';
 import {gameFacts,gameRecord} from './game-facts';
 export const awardNames={mvp:'MVP · 最佳球员'};
 export function winner(m:Match){if(m.games?.length>1)return m.games.filter(g=>g.a>g.b).length>m.games.filter(g=>g.b>g.a).length?'a':'b';return m.scoreA!>m.scoreB!?'a':'b'}
@@ -55,10 +56,23 @@ export function personality(s:State,year:number,now=Date.now()){
 /** Every finished match list is filtered and sorted once and shared by the helpers below (they used to redo it per
  * player and per activity). Outputs are unchanged. */
 /** The parts computed from the full history only, the same for every viewer (the club view shares them per revision). */
-export function socialHistoryParts(history:State,period:string,year:number,realms:ReturnType<typeof realmSnapshot>){
+type PlayerHistory={matches:Match[];stats:ReturnType<typeof playerStats>;annual:ReturnType<typeof annual>};
+export type SocialHistoryCache={players?:Map<string,PlayerHistory>};
+export function socialHistoryParts(history:State,period:string,year:number,realms:ReturnType<typeof realmSnapshot>,cache?:SocialHistoryCache){
  const all=finished(history),byPlayer=new Map<string,Match[]>();
  for(const match of all)for(const id of new Set([...match.a,...match.b])){const rows=byPlayer.get(id);if(rows)rows.push(match);else byPlayer.set(id,[match])}
- return {stats:history.players.map(p=>playerStats(history,p.id,realms.get(p.id),byPlayer.get(p.id)??[])),funny:funnyStats(history,period,all),annual:history.players.map(p=>({playerId:p.id,...annual(history,p.id,year,byPlayer.get(p.id)??[])}))};
+ // 每人只保留上一份战绩。别人的改分也会连带改变修为，所以境界始终取新账本。
+ const next=new Map<string,PlayerHistory>();
+ for(const {id} of history.players){
+  const matches=byPlayer.get(id)??[],old=cache?.players?.get(id),growth=realms.get(id)!;
+  const hit=old&&sameFrozenRows(old.matches,matches);
+  const stats=hit?{...old.stats,tier:growth.realm,realmScore:growth,provisional:growth.placement}:playerStats(history,id,growth,matches);
+  const season=hit&&old.annual.year===year?old.annual:annual(history,id,year,matches);
+  next.set(id,{matches,stats,annual:season});
+ }
+ if(cache)cache.players=next;
+ return {stats:history.players.map(p=>next.get(p.id)!.stats),funny:funnyStats(history,period,all),
+  annual:history.players.map(p=>({playerId:p.id,...next.get(p.id)!.annual}))};
 }
 export function socialSnapshot(s:State,period:string,year:number,now=Date.now(),history=s,realms=realmSnapshot(history,now),parts=socialHistoryParts(history,period,year,realms)){
  const growth=realms,level=(team:string[])=>teamRealmLabel(team.map(id=>growth.get(id)??{score:realmPolicy.start,placement:true}));

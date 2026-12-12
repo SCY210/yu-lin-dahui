@@ -18,9 +18,9 @@ function page({fail=false,decoded=false}={}){
 const meshes=m=>{let n=0,v=0;m.g.traverse(x=>{if(x.isMesh){n++;v+=x.geometry.attributes.position.count}});return [n,v]};
 const zipped=page(),plain=page({fail:true}),through=page({decoded:true});
 for(const p of [zipped,plain,through])await Promise.all([p.pets.pikachu.prepare(p.K,'adult'),p.pets.puni.prepare(p.K,'baby'),p.pets.feiyue.prepare(p.K,'adult')]);
-assert.deepEqual(zipped.fetched.sort(),['/lingchong/models/25.glb.gz?v=20261212fox1','/lingchong/models/feiyue-adult.glb.gz?v=20261212fox1','/lingchong/models/puni.glb.gz?v=20261212fox1']);
+assert.deepEqual(zipped.fetched.sort(),['/lingchong/models/25.glb.gz?v=20261212shanhai2','/lingchong/models/feiyue-adult.glb.gz?v=20261212shanhai2','/lingchong/models/puni.glb.gz?v=20261212shanhai2']);
 assert.deepEqual(zipped.loaded,[],'能解 gzip 就不再取原文件');
-assert.deepEqual(plain.loaded.sort(),['/lingchong/models/25.glb?v=20261212fox1','/lingchong/models/feiyue-adult.glb?v=20261212fox1','/lingchong/models/puni.glb?v=20261212fox1'],'取不到 .gz 退回原 .glb');
+assert.deepEqual(plain.loaded.sort(),['/lingchong/models/25.glb?v=20261212shanhai2','/lingchong/models/feiyue-adult.glb?v=20261212shanhai2','/lingchong/models/puni.glb?v=20261212shanhai2'],'取不到 .gz 退回原 .glb');
 assert.deepEqual(through.loaded,[],'中间层已经解开也能直接用');
 for(const [kind,stage] of [['pikachu','adult'],['puni','baby'],['feiyue','adult']]){
   const [a,b,c]=[zipped,plain,through].map(p=>meshes(p.pets[kind].build(p.K,stage)));

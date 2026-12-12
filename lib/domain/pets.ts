@@ -87,9 +87,9 @@ const madridDay=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid',year:'
 export const petDay=(t:number)=>madridDay.format(t);
 
 /** The counted games a player finished: the same rated games as the realm ledger, practice activities excluded. */
-export function countedGames(s:Pick<State,'events'>,games:readonly RatedGame[]|undefined){
+export function countedGames(s:Pick<State,'events'>,games:readonly RatedGame[]|undefined,index?:ReadonlyMap<string,State['events'][number]>){
  if(!games?.length)return [];
- const events=new Map(s.events.map(e=>[e.id,e]));
+ const events=index??new Map(s.events.map(e=>[e.id,e]));
  return games.filter(g=>{const e=events.get(g.eventId);return !e||eventRankingEnabled(e)});
 }
 /** Games toward hatching: finished after the egg went into the nest, plus half a game for each day it was warmed. */

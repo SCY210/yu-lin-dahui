@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {isGuest} from './guests';
+import {guestIds,isGuest} from './guests';
 import {parseDomainCommand} from './command-contract';
 import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {boostTargets,bestHomePet,countedGames,carriedOwnPet,isHiddenPet,companionGames,eggPriceOf,pokeEggPriceOf,kunlunEggPriceOf,fruitPriceOf,peachPriceOf,naturePriceOf,quickenPriceOf,gamesOf,holding,member,petDay,petOf,petStage} from './pets';
@@ -504,14 +504,14 @@ export function applyPetBattle(s:State,a:Account,action:string,input:unknown,now
 /** For the owner only: every 斗法 and 光顾 in the club, newest first. Each battle is kept by both sides; counted once. */
 export const overviewLimit=60;
 /** 宗主看每位球友：今天和本周出征、灵宠被挑战几次（宗主重置后从 0 算），累计（不受重置影响）和灵宠的胜负；被挑战多的排前面。 */
-function memberCounts(s:State,now:number){
- return s.players.filter(p=>p.enabled&&!isGuest(s,p.id)&&s.accounts.some(x=>x.playerId===p.id)).map(p=>{const h=p.pets,items=h?.items??[];
+function memberCounts(s:State,now:number,members:Set<string>){
+ return s.players.filter(p=>p.enabled&&members.has(p.id)).map(p=>{const h=p.pets,items=h?.items??[];
   const challenged=items.flatMap(x=>x.challenged??[]);
   return {playerId:p.id,name:p.name,sortiesToday:sameDay(h?.sorties,now),sortiesWeek:sameWeek(h?.sorties,now),challengedToday:sameDay(challenged,now),challengedWeek:sameWeek(challenged,now),
    wins:items.reduce((n,x)=>n+(x.wins??0),0),losses:items.reduce((n,x)=>n+(x.losses??0),0),tally:h?.tally??null};
  }).sort((x,y)=>y.challengedWeek-x.challengedWeek||y.sortiesWeek-x.sortiesWeek||(y.tally?.challenged??0)-(x.tally?.challenged??0)||x.name.localeCompare(y.name,'zh-CN'));
 }
-function clubOverview(s:State,now:number){
+function clubOverview(s:State,now:number,members:Set<string>){
  const names=new Map(s.players.map(x=>[x.id,x.name])),seen=new Set<string>(),battles:PetBattleLog[]=[],visits:{by:string;to:string;at:number}[]=[];
  for(const p of s.players){
   for(const b of p.pets?.battles??[])if(!seen.has(b.id)){seen.add(b.id);battles.push(b)}
@@ -522,7 +522,7 @@ function clubOverview(s:State,now:number){
   // 宗主看回放（2026-12-12 宗主：去看看具体发生了什么）：每场带上完整战报（种子、双方当时的灵宠），照攻方的视角回放
   battles:battles.sort((x,y)=>y.at-x.at).slice(0,overviewLimit).map(b=>({replay:{...b,attackerName:names.get(b.attacker.playerId)??'',defenderName:names.get(b.defender.playerId)??'',side:0 as 0|1,ropeOffer:null},id:b.id,at:b.at,...(b.team?{team:b.team.attackers.length}:{}),attacker:side(b.attacker),defender:side(b.defender),winner:b.winner,knockout:b.knockout,rescue:!!b.rescue,rope:b.rope?.result??null})),
   visits:visits.sort((x,y)=>y.at-x.at).slice(0,overviewLimit).map(v=>({at:v.at,by:names.get(v.by)??'',to:names.get(v.to)??''})),
-  members:memberCounts(s,now),limits:limitsOf(s),
+  members:memberCounts(s,now,members),limits:limitsOf(s),
  };
 }
 export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
@@ -530,8 +530,11 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
  const names=new Map(s.players.map(x=>[x.id,x.name]));
  const pets=Object.fromEntries((h?.items??[]).filter(x=>fightStage(x)).map(pet=>{const hp=petHp(pet,h,mine,now,hourShare(L));
   return [pet.id,{...hp,...(restingUntil(pet,L)>now?{resting:restingUntil(pet,L)}:{}),full:msToReach(hp.hp,hp.max,hp.max,hourShare(L),now,h?.buffs?.regen),wounded:isWounded(pet,hp),recovering:recovering(pet,hp),spirit:!!p&&hasSpirit(s,p.id,pet),wins:pet.wins??0,losses:pet.losses??0}]}));
- const opponents=!p?[]:s.players.filter(q=>q.id!==p.id&&q.enabled&&!isGuest(s,q.id)&&s.accounts.some(x=>x.playerId===q.id)).flatMap(q=>{
-  const games=countedGames(s,ledger.byPlayer.get(q.id)),guard=guardOf(s,q,games,now),pet=guard?.pet,stage=pet&&fightStage(pet);if(!guard||!pet||!stage)return [];
+ // 对手与宗门总览使用相同的正式成员判断。每次读取只建一次名单和计分活动索引。
+ const guests=guestIds(s),members=new Set(s.accounts.map(x=>x.playerId).filter(id=>!guests.has(id)));
+ const events=new Map(s.events.map(e=>[e.id,e]));
+ const opponents=!p?[]:s.players.filter(q=>q.id!==p.id&&q.enabled&&members.has(q.id)).flatMap(q=>{
+  const games=countedGames(s,ledger.byPlayer.get(q.id),events),guard=guardOf(s,q,games,now),pet=guard?.pet,stage=pet&&fightStage(pet);if(!guard||!pet||!stage)return [];
   const hp=petHp(pet,q.pets,games,now,hourShare(L));
   return [{playerId:q.id,name:q.name,kind:pet.kind,stage,level:petLevelOf(pet),hp:hp.hp,max:hp.max,wounded:isWounded(pet,hp),...(recovering(pet,hp)?{recovering:true}:{}),...(guard.standIn?{standIn:true}:{}),
    tired:sameDay(pet.challenged,now)>=L.challengedPerDay,busy:false,/** 团体斗法：对方现在能派出几只（最多 3） */team:Math.min(3,teamGuards(s,q,games,now,L).length),...(restingUntil(pet,L)>now?{fighting:true}:{})}];
@@ -543,5 +546,5 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
  return {pets,opponents,battles,/** 防守阵容（2026-12-12）：设了的、现在还在的，按先后 */guards:(h?.guards??[]).filter(id=>pets[id]),unseen:battles.filter(b=>b.side===1&&Math.max(b.at,b.rope?.at??0)>(h?.battleSeenAt??0)).length,seenAt:h?.battleSeenAt??0,capture:captureView(s,a,now),
   sortiesToday:sameDay(h?.sorties,now),sortiesWeek:sameWeek(h?.sorties,now),sorties:sortieState(L,h?.sorties,now),limits:L,rewards:rewardsOf(s),block:sortieBlock(L,h,now)??null,
   // 活动进行中也能斗法（2026-12-11 宗主），busy 只为旧页面保留
-  raid:petRaidView(s,a,now),busy:false,potions:potionsOf(s),buffs:buffsOf(s),buffsOn:{raid:buffUntil(h?.buffs?.raid,now)||null,regen:buffUntil(h?.buffs?.regen,now)||null},owner:isClubOwner(s,a),overview:isClubOwner(s,a)?clubOverview(s,now):null,reviveTargets:isClubOwner(s,a)?reviveTargets(s,ledger,now):[],boostTargets:isClubOwner(s,a)?boostTargets(s):[],potionsHeld:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0},potionHoldLimit,duel:petDuelView(s,p,now,mine),learning:petSkillView(s,a)};
+  raid:petRaidView(s,a,now),busy:false,potions:potionsOf(s),buffs:buffsOf(s),buffsOn:{raid:buffUntil(h?.buffs?.raid,now)||null,regen:buffUntil(h?.buffs?.regen,now)||null},owner:isClubOwner(s,a),overview:isClubOwner(s,a)?clubOverview(s,now,members):null,reviveTargets:isClubOwner(s,a)?reviveTargets(s,ledger,now):[],boostTargets:isClubOwner(s,a)?boostTargets(s):[],potionsHeld:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0},potionHoldLimit,duel:petDuelView(s,p,now,mine),learning:petSkillView(s,a)};
 }
