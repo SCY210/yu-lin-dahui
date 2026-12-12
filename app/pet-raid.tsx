@@ -323,7 +323,8 @@ function raidCaption(s:RaidStep,log:Live|Log){
  if(s.kind==='skip')return `第 ${s.round} 回合：${s.by===0?pet(s.pet):boss}${s.note??'动弹不得'}。`;
  if(s.kind==='passive')return `第 ${s.round} 回合：${s.by===0?pet(s.pet):boss}自动触发「${s.name}」${dealt?`：${dealt}`:''}${s.heal?`，回复 ${s.heal}`:''}${s.note?`（${s.note}）`:''}。`;
  if(s.kind==='aoe')return `第 ${s.round} 回合：${boss}放出「${s.name}」，打到全队${rage}${s.down?.length?`，${s.down.map(pet).join('、')}倒下了`:''}。`;
- if(s.by===1)return `第 ${s.round} 回合：${boss}对${pet(s.targets?.[0]??0)}使出「${s.name}」${dealt?`：${dealt}`:''}${rage}${s.down?.length?`，${pet(s.down[0])}倒下了`:''}。`;
+ if(s.by===1)return `第 ${s.round} 回合：${boss}对${pet(s.targets?.[0]??0)}使出「${s.name}」${s.note?.includes('白泽图')?'（'+s.note+'）':''}${dealt?`：${dealt}`:''}${rage}${s.down?.length?`，${pet(s.down[0])}倒下了`:''}。`;
+ const book=s.note?.includes('白泽图')?'（'+s.note+'）':'';
  const at=s.target!==undefined?`对${foe(s.target)}`:'';
- return `第 ${s.round} 回合：${pet(s.pet)}${at}使出「${s.name}」${dealt?`：${dealt}`:''}${s.heal?`，回复 ${s.heal}`:''}${s.bossDown?`，${foe(0)}倒下了！`:s.foeDown?`，${foe(s.foeDown)}倒下了`:''}。`;
+ return `第 ${s.round} 回合：${pet(s.pet)}${at}使出「${s.name}」${book}${dealt?`：${dealt}`:''}${s.heal?`，回复 ${s.heal}`:''}${s.bossDown?`，${foe(0)}倒下了！`:s.foeDown?`，${foe(s.foeDown)}倒下了`:''}。`;
 }

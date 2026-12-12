@@ -52,7 +52,7 @@ export function DuelStage({st,you,names,onPlaying}:{st:DuelState;you:0|1;names:[
    if(s.stunned)out.push({side:me,text:'麻痹',cls:'note'});
    if(s.foiled)out.push({side:me,text:'被骗了',cls:'note'});
    if(s.note&&!s.rise)out.push({side:me,text:s.note,cls:'note'});
-   if(s.rise)out.push({side:foe,text:s.note?.includes('轮回')?'轮回回溯':'涅槃重生',cls:'heal'});
+   if(s.rise)out.push({side:foe,text:s.note?.startsWith('瑞兽重生')?'瑞兽重生':s.note?.includes('轮回')?'轮回回溯':'涅槃重生',cls:'heal'});
    if(s.down)out.push({side:foe,text:'倒下',cls:'down'});
    if(s.clear!==undefined)out.push({side:s.clear===you?0:1,text:'变透明',cls:'note'});
    setTimeout(()=>float(out),320);

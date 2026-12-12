@@ -23,6 +23,9 @@ export function PetSkillPanel({pet,learning,open,busy}:{pet:Pet;learning:Learnin
  const button=(cost:number,label:string,onClick:()=>void,off=false)=><button type="button" className="secondary" disabled={busy||off||!learning||held<cost} onClick={onClick}>{held<cost?`${label} · 要 ${cost} 颗（有 ${held}）`:`${label} · ${cost} 颗`}</button>;
  return <section className="pk-skills" aria-label="技能与秘术">
   <Loadout pet={pet} stage={stage} mine={mine} open={open} busy={busy}/>
+  {pet.kind==='baize'&&<div aria-label="白泽图与洞悉万物"><h4>白泽图 · 被动</h4>
+   <p className="pet-note">每招造成直接伤害积 1 层，最多 2 层。连击只算一次，失手或被免疫时不积层、不消耗。满图后，用神火打出破妄，成年后也能用知万物回春。灵角和秘术可以留层。</p>
+   <p className="pet-note"><b>洞悉万物</b>　攻击无视闪避和五行克制减伤，仍有 7% 几率失手。</p></div>}
   {pet.kind==='puni'&&<div aria-label="七道被动魂印"><h4>七道魂印 · 被动</h4><p className="pet-note">随成长自动解锁、自动触发，不占四个主动技能位，不消耗悟道丹。以下为本站回合机制的适配效果。</p>
    <ul className="pb-skills">{puniPassives.map(s=>{const active=hasPuniSeal({kind:'puni',stage},s.id);return <li key={s.id} className={active?'':'locked'}><b>{s.name}魂印</b>{s.effect}{!active?`（${s.stage==='adult'?'成年':'化形'}解锁）`:' · 已觉醒'}</li>})}</ul></div>}
   <p className="pet-note">储物戒里有 {held} 颗{pill}（商店里买）。技能最高 Lv.{skillMaxLevel}：每级伤害和回复 +{pct1(skillGrowthOf(pet.kind as never).dmg)}%，只防守的招式每级另回复 {pct1(skillGrowth.guardHeal*skillGrowthOf(pet.kind as never).dmg/skillGrowth.step)}% 气血（每种灵宠按平衡调过）。</p>

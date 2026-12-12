@@ -1,5 +1,5 @@
 import type {PetKind} from './pet-catalog';
-import {usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type PuniSealId,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,rebirthShare,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,moveHealShare,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
+import {bookBurst,resolveBook,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type PuniSealId,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,rebirthShare,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,moveHealShare,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
  * Everything here is pure: the room (lib/pet-duel-room.ts) keeps a DuelState, applies each move with applyDuelMove and
@@ -179,7 +179,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  const base=moveBase(effect,me.f,v),hits:DuelHit[]=[],mult=base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base;
  if(art){if(art.mult!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(duelHit(st,me,foe,art.mult,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
  else if(hitsOf[effect]){for(let k=0;k<hitsOf[effect]!;k++)if(!k||foe.hp>0)hits.push(duelHit(st,me,foe,mult!))}
- else if(effect==='rend'||effect==='plume'&&isBaize(me.f,v))hits.push(duelHit(st,me,foe,mult!,{crit:effect==='rend'?0.36:baizeMightOf(me.f,v).crit}));
+ else if(effect==='rend'||effect==='plume'&&isBaize(me.f,v))hits.push(duelHit(st,me,foe,mult!*bookBurst(me,effect),{crit:effect==='rend'?0.36:baizeMightOf(me.f,v).crit}));
  else if(effect==='ambush')hits.push(duelHit(st,me,foe,wasFresh||foeMissed?mult!:1));
  else if(effect==='surge')hits.push(duelHit(st,me,foe,mult!,{noWeak:true}));
  else if(effect==='thunder'||effect==='laser')hits.push(duelHit(st,me,foe,mult!,{ignoreDef:true}));
@@ -196,7 +196,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(effect==='shell'){me.guard=Math.max(me.guard,2);step.note='玄甲护体'}
  if(effect==='mountain'){me.armor=3;step.note='防御上升'}
  if(effect==='soar'){me.dodge=true;me.dodgeOdds=1;step.note='扶摇而上'}
- if(effect==='cry'||effect==='lull'){foe.weak=3;step.note='对方攻击下降'}
+ if((effect==='cry'||effect==='lull')&&(me.insight===undefined||hits[0]?.damage>0)){foe.weak=3;step.note='对方攻击下降'}
  if(effect==='mend'){me.guard=Math.max(me.guard,1);step.note='月华护体'}
  if(effect==='bubble'){if(hasPuniSeal(foe.f,'seal_purity',v))step.note='圣洁魂印：免疫冷却延长';else{for(const s of movesOf(foe.f,v))if(s.cd>0&&s.id!=='rebirth')foe.cd[s.id]=(foe.cd[s.id]??0)+1;step.note='对方技能冷却 +1'}}
  if(effect==='kindle'){me.charged=true;step.note='下一击 ×2'}
@@ -210,6 +210,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(share!==undefined){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(bodyOf(me.f)*share));step.heal=me.hp-before}
  if(move.id==='swallow'||move.id==='heart'){const dealt=hits.reduce((n,h)=>n+h.damage,0),before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(dealt/2));if(me.hp>before)step.heal=me.hp-before}
  if(hits.length){step.hits=hits;me.missed=!landed}
+ resolveBook(me,effect,step);
  const purified=puniPurify(foe,v);
  Object.assign(step,snapshot(st));
  const down=fall(st,j,step);Object.assign(step,snapshot(st));st.steps.push(step);

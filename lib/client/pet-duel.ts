@@ -35,8 +35,8 @@ export function duelStepText(step:DuelStep,you:0|1,names:[string,string],pets:[{
  if(step.kind==='switch')return `${step.by===you?'你':names[step.by]}换上了${me}`;
  if(step.kind==='replace')return `${step.by===you?'你':names[step.by]}派${me}上场`;
  if(step.kind==='forfeit')return `${step.by===you?'你':names[step.by]}离场认输`;
- if(step.kind==='burn')return `${me}受${step.name}，−${step.burn}${step.down?'，倒下了':''}`;
+ if(step.kind==='burn')return `${me}受${step.name}，−${step.burn}${step.rise&&step.note?.startsWith('瑞兽重生')?'，'+step.note:''}${step.down?'，倒下了':''}`;
  if(step.kind==='skip')return `${me}${step.note??'这一招落空'}`;
  const hits=(step.hits??[]).map(h=>h.miss?'没打中':`${h.damage}${[h.strong?'克制':'',h.weak?'被克':'',h.crit?'会心':''].filter(Boolean).join('、').replace(/^(.+)$/,'（$1）')}`).join('、');
- return `${me}用${step.name}${hits?`：${hits}`:''}${step.heal?`，回复 ${step.heal}`:''}${step.note&&!step.rise?`，${step.note}`:''}${step.rise?'，对方涅槃重生':''}${step.down?'，对方倒下了':''}`;
+ return `${me}用${step.name}${hits?`：${hits}`:''}${step.heal?`，回复 ${step.heal}`:''}${step.note&&!step.rise?`，${step.note}`:''}${step.rise?'，对方'+(step.note?.startsWith('瑞兽重生')?step.note:'涅槃重生'):''}${step.down?'，对方倒下了':''}`;
 }

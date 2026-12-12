@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fight,petMaxHp,baizeMight,baizeSince,movesOf,type Fighter,type FightStage} from '../lib/domain/pet-battle-rules';
+import {resolveBook,fight,petMaxHp,baizeMight,baizeSince,movesOf,type Fighter,type FightStage} from '../lib/domain/pet-battle-rules';
+import {startDuel,applyDuelMove} from '../lib/domain/pet-duel-rules';
+import {raidFight,bossFighter} from '../lib/domain/pet-raid-rules';
 import type {PetKind} from '../lib/domain/pet-catalog';
 
 // 白泽的机制（v29，2026-12-12 宗主：白泽太弱了，加点机制）：洞悉万物、昆仑神火暴击翻倍、瑞兽不灭后神威
@@ -73,4 +75,68 @@ test('v32 白泽：越级去掉，第 31 版战报照旧；昆仑神火、知万
  // 同级打踏雪灵豹比 v31 赢得多
  const rate=(v:number)=>{let w=0;for(let i=0;i<600;i++){const flip=i%2===1,a=f('baize'),t=f('leopard');const r=flip?fight(t,a,i*7919+1,v):fight(a,t,i*7919+1,v);if(r.winner===(flip?1:0))w++}return w/600};
  const before=rate(31),after=rate(32);assert.ok(after>before+0.08,`${before} → ${after}`);
+});
+
+const pet=(kind:PetKind)=>({...f(kind),petId:kind,name:kind});
+const room=(seed=1,v=33)=>startDuel([{playerId:'a',pets:[pet('baize')]},{playerId:'b',pets:[pet('turtle')]}],seed,v);
+function play(st:ReturnType<typeof room>,skill:'basic'|'cry'|'plume'|'pojun'){
+ st.turn=0;
+ return applyDuelMove(st,0,{type:'skill',skill})[0];
+}
+
+test('白泽图按招积层，满图可留层、破妄或回春，约战存档保留选择',()=>{
+ const st=room(),me=st.sides[0].pets[0];
+ assert.equal(me.insight,0);
+ assert.match(play(st,'basic').note!,/白泽图 1\/2/);
+ assert.equal(play(st,'basic').note,'白泽图 2/2');
+ play(st,'basic');assert.equal(me.insight,2);
+ const copy=():typeof st=>JSON.parse(JSON.stringify(st));
+ const fire=copy(),base=copy();base.sides[0].pets[0].insight=0;
+ const burst=play(fire,'plume'),normal=play(base,'plume');
+ assert.equal(burst.name,'破妄·昆仑神火');
+ assert.ok(Math.abs(burst.hits![0].damage-normal.hits![0].damage*1.25)<=1);
+ assert.equal(fire.sides[0].pets[0].insight,0);
+ me.hp-=50;
+ const heal=play(st,'cry');
+ assert.equal(heal.name,'回春·知万物');assert.equal(heal.heal,Math.round(me.f.max*0.1));
+ assert.equal(me.insight,0);assert.equal(st.sides[1].pets[0].weak,3);
+});
+
+test('白泽图不因免疫、失手和控制消耗，多段秘术只积一层',()=>{
+ const st=room(),me=st.sides[0].pets[0],foe=st.sides[1].pets[0];
+ me.insight=2;me.hp-=40;foe.clear=1;
+ const blocked=play(st,'cry');
+ assert.ok(blocked.hits![0].immune);assert.equal(me.insight,2);assert.equal(blocked.heal,undefined);assert.equal(foe.weak,0);
+ me.stunned=true;play(st,'plume');assert.equal(me.insight,2);
+ let missed=false;
+ for(let seed=1;seed<100&&!missed;seed++){
+  const duel=room(seed),p=duel.sides[0].pets[0];p.insight=2;
+  if(play(duel,'plume').hits![0].miss){missed=true;assert.equal(p.insight,2)}
+ }
+ assert.ok(missed);
+ const multi=room(),p=multi.sides[0].pets[0];p.f.arts=['pojun'];p.f.moves=['basic','plume','cry','pojun'];
+ const hits=play(multi,'pojun').hits!;
+ assert.ok(hits[0].damage>0);assert.equal(p.insight,1);
+ p.insight=0;resolveBook(p,'pojun',{hits:[{damage:2},{damage:4}]});assert.equal(p.insight,1);
+});
+
+test('重生只补满白泽图并重置神火，首领群攻和普通攻击都能触发',()=>{
+ const st=room(),me=st.sides[0].pets[0],atk=me.atk;
+ me.hp=1;me.cd.plume=2;st.turn=1;
+ const hit=applyDuelMove(st,1,{type:'skill',skill:'slam'})[0];
+ assert.ok(hit.rise);assert.equal(me.hp,Math.round(me.f.max*0.4));assert.equal(me.atk,atk);
+ assert.equal(me.insight,2);assert.equal(me.cd.plume,0);
+ const boss={...bossFighter({kind:'baize',name:'白泽',level:20,hp:5000,max:5000,boost:1,guard:3}),aoe:1};
+ const raid=raidFight([{...pet('baize'),hp:1}],boss,1,33);
+ assert.equal(raid.steps[1].kind,'aoe');assert.equal(raid.steps[2].name,'回春·知万物');
+ assert.deepEqual(raidFight([pet('tiger')],boss,1,33),raidFight([pet('tiger')],boss,1,32));
+});
+
+test('第 32 版旧战报和约战保留原有技能，白泽图只在新版玩家白泽上启用',()=>{
+ const before=fight(f('baize'),f('leopard'),3,32);
+ assert.deepEqual(before.steps.map(x=>x.hp),[[228,195],[205,195],[205,144],[140,144],[140,115],[140,115],[140,105],[84,105],[84,90],[41,90],[41,42],[91,42],[91,9],[91,9],[91,0]]);
+ assert.equal(room(1,32).sides[0].pets[0].insight,undefined);
+ assert.ok(fight(f('baize'),f('leopard'),3,33).steps.some(s=>s.name.startsWith('破妄·')));
+ assert.deepEqual(movesOf(f('baize'),33).map(x=>x.id),movesOf(f('baize'),32).map(x=>x.id));
+ assert.match(movesOf(f('baize'),33)[1].effect,/×1\.45，暴击率 30%/);
 });
