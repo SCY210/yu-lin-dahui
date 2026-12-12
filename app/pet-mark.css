@@ -6,3 +6,10 @@
 .pet-mark-entry{width:34px;height:34px}
 .pet-mark-seal,.pet-mark-gold{border-radius:50%;padding:1px;box-shadow:0 0 0 2px #9aa7a2}
 .pet-mark-gold{box-shadow:0 0 0 2px #e0a92e,0 0 8px rgba(231,184,74,.7);background:radial-gradient(circle,rgba(255,236,170,.6),transparent 70%)}
+/* PetOption: a 灵宠 as a choice in a form (picture, name, a line under it) */
+.pet-option{display:flex;align-items:center;gap:10px;min-width:0}
+.pet-option .pet-mark-ring{width:44px;height:44px;flex:none}
+.pet-option-egg{flex:none;width:30px;height:38px;margin:3px 7px;border-radius:50% 50% 46% 46%/60% 60% 40% 40%;box-shadow:inset -4px -6px 0 rgb(0 0 0/.12)}
+.pet-option>span{display:grid;min-width:0}
+.pet-option b{font-size:15px}
+.pet-option small{color:var(--muted-foreground,#6b6478);font-size:12px;line-height:1.35}

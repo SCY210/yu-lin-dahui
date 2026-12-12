@@ -288,7 +288,9 @@ try{
   assert.ok(button('团体战 · 2 对 2')&&button('光顾'),'the list has the same buttons');
   await act(()=>button('卡片').props.onClick());assert.equal(ul('pb-foes'),1);
   await act(()=>button('团体战 · 2 对 2').props.onClick());
-  const f=forms.at(-1);assert.equal(f.action,'petBattle');assert.deepEqual(f.values.team,['p1','p2'],'the one picked leads, as many as they have');
+  const f=forms.at(-1);assert.equal(f.action,'petBattle');
+  {let card;await act(()=>{card=create(f.fields[0].optionView('p2'))});assert.equal(card.root.findAll(n=>n.type==='img').length,1,'the picture of the pet');assert.ok(JSON.stringify(card.toJSON()).includes('小澜'))}
+  assert.deepEqual(f.values.team,['p1','p2'],'the one picked leads, as many as they have');
   assert.deepEqual(f.convert({...f.values,team:['p3','p1']}),{targetId:'B',petId:'p1',team:['p1','p3']},'in the list order');
   assert.throws(()=>f.convert({...f.values,team:['p1']}),/至少派 2 只/);assert.throws(()=>f.convert({...f.values,team:['p1','p2','p3']}),/最多派 2 只/);
   assert.match(f.description,/只占 1 次出征/);

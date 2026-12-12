@@ -7,7 +7,7 @@ import {affinityFor,fedAffinity,petCareRules,petMaxLevel,petCatalog,petFeedAffin
 import {petBondBonus,petCompanionCoins,petTalents,talentStrength} from '../lib/domain/pet-buffs';
 import {FamilyStage,StageModeSwitch,atHome,useStageMode} from './pet-family';
 import {natureEffect,natureIds,natureOdds,natureTierNames,petNatures} from '../lib/domain/pet-natures';
-import {PetMark,eggColor} from './pet-mark';
+import {PetMark,PetOption,eggColor} from './pet-mark';
 import {deskPetEvent,deskPetOf,deskPetPick,deskPetShown,setDeskPetPick,setDeskPetShown} from './desk-pet';
 import {PetBattleSection,PetOwnerTools,PetVitals,battleNews} from './pet-battle';
 import {PetSkillPanel,WisdomCard} from './pet-skills';
@@ -277,7 +277,8 @@ function FeedButton({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open
  const result=to>lv?`从 Lv.${lv} 升到 Lv.${to}`:`仍为 Lv.${lv}，距离下一级还需 ${count(Math.max(0,affinityFor(lv+1,pet.kind)-after))} 亲密`;
  const eggs=foods.filter(x=>x.stage==='egg').length,same=foods.length-eggs;
  const ask=()=>open('喂灵宠','petFeed',{petId:pet.id,foodId:foods[0].id},[{key:'foodId',label:'喂掉哪一只',type:'select',
-  options:foods.map(x=>[x.id,`${x.stage==='egg'?label(x.kind)+'灵蛋':title(x)} · ${petStageNames[x.stage]}${x.stage==='egg'?(x.kind===pet.kind?'（同种）':''):` Lv.${x.level}`}`])}],v=>({petId:v.petId,foodId:v.foodId}),
+  options:foods.map(x=>[x.id,`${x.stage==='egg'?label(x.kind)+'灵蛋':title(x)} · ${petStageNames[x.stage]}${x.stage==='egg'?(x.kind===pet.kind?'（同种）':''):` Lv.${x.level}`}`]),
+  optionView:id=>{const x=foods.find(y=>y.id===id)!;return <PetOption kind={x.kind} stage={x.stage} name={x.stage==='egg'?label(x.kind)+'灵蛋':title(x)} note={x.stage==='egg'?`灵蛋${x.kind===pet.kind?'（同种）':''}${x.hatch>0?` · 已孵 ${Math.round(x.hatch*10)/10} 局`:''}`:`${petStageNames[x.stage]} Lv.${x.level}`}/>}}],v=>({petId:v.petId,foodId:v.foodId}),
   `把一只重复的${label(pet.kind)}或一颗灵蛋（任何一种都行）喂给「${title(pet)}」，固定加 ${petFeedAffinity} 亲密，${result}。等级越高，升级所需亲密越多，可能需要喂多只才能升级。喂掉的那只就没了，它的亲密、局数和战绩都不会留下，储物戒空出一格。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。`);
  return <button type="button" className="secondary" disabled={busy} onClick={ask}>{`${same?'喂同种或灵蛋':'喂灵蛋'} · +${petFeedAffinity} 亲密（可喂 ${foods.length} 只）`}</button>;
 }

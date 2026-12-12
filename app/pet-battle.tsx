@@ -4,7 +4,7 @@ import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
 import {winnerHpAt,winnerMaxSince,winnerMaxShare,winnerHealSince,clearImmune,battleRecovery,battleRulesVersion,replayableFrom,battleSpirit,fineOf,levelBully,levelShare,rewardShare,stageRank,elementFactor,elementOf,fight,recoverLine,recoverShare,sortieShare,msToReach,woundLine,woundShare,hourShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
-import {PetMark} from './pet-mark';
+import {PetMark,PetOption} from './pet-mark';
 import {ropeLine,ropeOutcome,ropePct} from '../lib/client/rope-result';
 import {holdReplayOpen} from '../lib/client/pet-news';
 import {ropeOf} from '../lib/domain/pet-capture-rules';
@@ -113,7 +113,8 @@ export function askChallenge(open:CardContext['open'],battle:BattleView,mine:Pet
 export function askTeam(open:CardContext['open'],battle:BattleView,mine:Pet,fit:Pet[],o:Opponent){
  const most=Math.min(3,o.team??0,fit.length),order=[mine,...fit.filter(p=>p.id!==mine.id)],R=battle.rewards??{knockout:battleSpirit.knockout,affinity:battleSpirit.affinity,fine:5};
  open('团体斗法','petBattle',{targetId:o.playerId,team:order.slice(0,most).map(p=>p.id)},
-  [{key:'team',label:`派哪几只（2–${most} 只，按下面的顺序上场）`,type:'checklist',options:order.map(p=>[p.id,`${p.name||label(p.kind)} · ${petStageNames[p.stage]} Lv.${p.level} · 气血 ${battle.pets[p.id].hp}/${battle.pets[p.id].max}`] as [string,string])}],
+  [{key:'team',label:`派哪几只（2–${most} 只，按下面的顺序上场）`,type:'checklist',options:order.map(p=>[p.id,`${p.name||label(p.kind)} · ${petStageNames[p.stage]} Lv.${p.level} · 气血 ${battle.pets[p.id].hp}/${battle.pets[p.id].max}`] as [string,string]),
+   optionView:id=>{const p=order.find(x=>x.id===id)!;return <PetOption kind={p.kind} stage={p.stage} name={p.name||label(p.kind)} note={`${petStageNames[p.stage]} Lv.${p.level} · 气血 ${battle.pets[p.id].hp}/${battle.pets[p.id].max}`}/>}}],
   x=>{const ids=order.map(p=>p.id).filter(id=>((x.team as string[]|undefined)??[]).includes(id));
    if(ids.length<2)throw new Error('团体战至少派 2 只');if(ids.length>most)throw new Error(`最多派 ${most} 只（对方能应战的有 ${o.team??0} 只）`);
    return {targetId:x.targetId,petId:ids[0],team:ids}},
@@ -224,7 +225,8 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
   // 团体斗法: pick which of theirs that was knocked out (those a rope cannot catch say why)
   const targets=o.targets?.filter(t=>!t.block)??[];
   open('甩缚灵索','petRope',{battleId:b.id,kind:affordable.id,...(targets[0]?{petId:targets[0].petId}:{})},[
-   ...(o.targets?[{key:'petId',label:'捆哪一只',type:'select' as const,options:targets.map(t=>[t.petId,`${label(t.kind)} · ${petStageNames[t.stage as FightStage]} Lv.${t.level}`] as [string,string])}]:[]),
+   ...(o.targets?[{key:'petId',label:'捆哪一只',type:'select' as const,options:targets.map(t=>[t.petId,`${label(t.kind)} · ${petStageNames[t.stage as FightStage]} Lv.${t.level}`] as [string,string]),
+    optionView:(id:string)=>{const t=targets.find(x=>x.petId===id)!;return <PetOption kind={t.kind} stage={t.stage} name={label(t.kind)} note={`${petStageNames[t.stage as FightStage]} Lv.${t.level}`}/>}}]:[]),
    {key:'kind',label:'选一根绳',type:'select',options:ropes.map(x=>[x.id,`${x.name} · 成功率 ${ropePct(x.chance)}% · ${x.price} 羽币${'keep' in x&&x.keep?' · 成功就永久归你':''}${x.price>balance?'（羽币不足）':''}`])}],
    x=>{const k=ropes.find(y=>y.id===x.kind)??affordable;return {battleId:x.battleId,kind:k.id,expectedPrice:k.price,...(x.petId?{petId:x.petId}:{})}},
    `甩一根绳捆 ${b.defenderName} 的${o.targets?'一只被击倒的灵宠':label(b.defender.kind)}。捆住了就押在你座下 ${capture.rules.days} 天；没捆住绳子就断了，它 24 小时内会警觉。不管成不成都会用掉，本周不能再甩。囊中现有 ${count(balance)} 羽币。`)};

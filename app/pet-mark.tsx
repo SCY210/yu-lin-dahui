@@ -10,6 +10,10 @@ export function PetMark({kind,stage,size='name',level}:{kind:string;stage:string
  return <img className={'pet-mark pet-mark-'+size+(seal?stage==='ascend'?' pet-mark-gold':' pet-mark-seal':'')} src={`/lingchong/icons/${kind}-${stage}.webp${kind==='puni'?'?v=20261212puni7':''}`}
   alt={size==='ring'||size==='entry'?'':label} title={label} loading="lazy" decoding="async" width={96} height={96}/>;
 }
+/** A 灵宠 among a form's choices (Field.optionView): its picture (an egg in its shell colour), its name and a line under it. */
+export function PetOption({kind,stage,name,note}:{kind:string;stage:string;name:string;note:string}){
+ return <span className="pet-option">{stage==='egg'?<span className="pet-option-egg" style={{background:eggColor[kind]}} aria-hidden="true"/>:<PetMark kind={kind} stage={stage} size="ring"/>}<span><b>{name}</b><small>{note}</small></span></span>;
+}
 /** The shell colour of each kind's egg, matching the 3D egg on the stage. */
 export const eggColor:Record<string,string>={puni:'#ffe6a1',qing:'#6fbcae',fire:'#f4995d',water:'#7cc0ea',dragon:'#f5be45',phoenix:'#e45a66',qilin:'#5cc497',tiger:'#e3e9f8',turtle:'#3d6b78',kun:'#8cc4f4',axolotl:'#f9b4cc',duck:'#fff6e4',moon:'#fde3ee',fairy:'#ffc7d8',psyduck:'#ffdd71',arceus:'#ece8db',pikachu:'#ffda46',wolf:'#dfe8f4',panda:'#f2f2ee',leopard:'#e6edf2',baize:'#f6f1e2'};
 /** The carried pet of a player view, if any. */

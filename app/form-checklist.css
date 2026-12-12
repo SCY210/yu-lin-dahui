@@ -6,3 +6,7 @@
 .form-checklist-tools>button{min-height:32px;padding:0 10px}
 .app-dialog .form-checklist>label,.form-checklist>label{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:40px;padding:4px 2px;font-size:14px;line-height:1.45;cursor:pointer}
 .app-dialog .form-checklist>label>input,.form-checklist>label>input{flex-shrink:0;width:18px;height:18px;min-height:0;margin:0;padding:0}
+/* optionView: each choice a card (a 灵宠's picture, name and a line under it); the picked ones tinted. */
+.app-dialog .form-picks>label,.form-picks>label{margin:2px 0;padding:6px 10px;border:1.5px solid var(--border,#e4deef);border-radius:12px;background:var(--card,#fff)}
+.form-picks{gap:4px}
+.form-picks>label:has(input:checked){border-color:#2c7a6b;background:color-mix(in srgb,#2c7a6b 9%,var(--card,#fff))}

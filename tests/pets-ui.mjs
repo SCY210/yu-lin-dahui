@@ -149,6 +149,8 @@ try{
  assert.ok(page().includes('亲密 Lv.2 · 60/125 点'));
  await act(()=>buttons().find(b=>text(b).includes('喂灵蛋 · +300 亲密（可喂 1 只）')).props.onClick());
  assert.equal(forms.at(-1).action,'petFeed');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1',foodId:'e2'});
+ // 选灵宠好看一点 (宗主 2026-12-12): each choice a card with the pet's picture (an egg in its shell colour) and name
+ {let card;await act(()=>{card=create(forms.at(-1).fields[0].optionView('e2'))});assert.ok(card.root.findByProps({className:'pet-option-egg'}));assert.ok(text(card.toJSON()).includes('焰尾灵狸灵蛋'),text(card.toJSON()))}
  assert.ok(forms.at(-1).description.includes('从 Lv.2 升到 Lv.5'),'60 + 300 = 360: Lv.5 starts at 350');
  // 卖蛋: an egg not from the owner
  await mount(data({items:[pet({stage:'egg',source:'shop',inNest:true,sellPrice:50}),pet({id:'g1',stage:'egg',source:'gift',inNest:false})]},0));
