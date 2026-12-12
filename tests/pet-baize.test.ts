@@ -42,3 +42,18 @@ test('v30：成年玄武和竹灵熊猫的不动明王回血少一些，化形�
  assert.equal(artPower('budong',5,30,'qilin','adult').heal,artPower('budong',5,29,'qilin','adult').heal);
  assert.equal(artPower('budong',5,30,'turtle','adult').heal,0.3);assert.match(artEffect('budong',5,30,'turtle','adult'),/回复 30% 气血/);
 });
+
+// 越级（v31，2026-12-12 宗主：让白泽越级打 2～3 级都没事，偶尔 5～6 级也能赢）
+test('v31 白泽越级：对手高 3 级以内按同级算，再高的只差超出的部分；首领和别的灵宠不算',async()=>{
+ const {baizeLevel,liftFactor,baizeLift}=await import('../lib/domain/pet-battle-rules');
+ assert.deepEqual([baizeLift.since,baizeLift.levels],[31,3]);
+ const b={kind:'baize' as const,level:3};
+ assert.deepEqual([2,3,5,6,8].map(l=>baizeLevel(b,{level:l},31)),[3,3,5,6,6]);
+ assert.equal(baizeLevel(b,{level:8},30),3,'older battles replay as they were');
+ assert.equal(baizeLevel({kind:'tiger',level:3},{level:8},31),3);assert.equal(baizeLevel({...b,petId:'boss'} as typeof b,{level:8},31),3);
+ assert.equal(liftFactor(b,{level:2},31),1);assert.ok(liftFactor(b,{level:8},31)>1);
+ // 低 5 级打雷纹白虎：改前约两成，越级以后四成多
+ const rate=(v:number)=>{let w=0;for(let i=0;i<600;i++){const flip=i%2===1,a=f('baize','ascend',{level:3,hp:petMaxHp('baize','ascend',3),max:petMaxHp('baize','ascend',3)}),t=f('tiger','ascend',{level:8,hp:petMaxHp('tiger','ascend',8),max:petMaxHp('tiger','ascend',8)});
+  const r=flip?fight(t,a,i*7919+1,v):fight(a,t,i*7919+1,v);if(r.winner===(flip?1:0))w++}return w/600};
+ const before=rate(30),after=rate(31);assert.ok(before<0.3&&after>0.38,`${before} → ${after}`);
+});

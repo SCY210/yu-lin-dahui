@@ -5,7 +5,7 @@ import {isNature,petNatures,type NatureId} from './pet-natures';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=30;
+export const battleRulesVersion=31;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
  * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）；v21 等级压制从相差 10 级才开始（levelGrace）；v22 技能每级差距加大（skillGrowth）。 v24 秘术高一档（artTierSince）：每个秘术 Lv.1 就和灵宠自己最强的招差不多，修满明显更强。v25 普攻也能换掉（freeLoadoutSince）：四个携带技能随便选，四个都在冷却时本能地普通攻击一下。v26 固定出手顺序（turnOrderSince）：只有第一回合抽先后手，之后每回合同样的顺序，不再连着动两次；先出手的招和护体、偷袭照约战的意思算。；v28 昆仑四灵重调攻击（powerFrom）：三大护法回到珍稀一档，昆仑白泽比可买到的灵宠略强，首领战的首领仍按 v27（bossPowerV）；v29 白泽三项机制（baizeSince）并重调攻击 */
@@ -316,7 +316,7 @@ export const petSkills:Record<PetKind,[Skill,Skill,Skill,Skill]>={
  wolf:[sk('flap','撕咬','普通攻击',0),sk('soar','踏雪无痕','伤害 ×0.6，躲开对方下一次攻击'),sk('swallow','饮血','伤害 ×1.3，回复造成伤害一半的气血'),sk('nine','啸月','伤害 ×1.7，第一回合抢先出手',4)],
  panda:[sk('slam','熊掌','普通攻击',0),sk('shell','团团抱竹','到下两招前受伤减半，第一回合抢先'),sk('coil','飞竹镖','伤害 ×1.1，中毒 3 回合'),sk('mountain','泰山压顶','伤害 ×1.5，防御 +40% 三回合',4)],
  leopard:[sk('swipe','扑击','普通攻击',0),sk('rend','冰棱爪','伤害 ×1.2，会心几率翻倍'),sk('crouch','伏雪','两回合受伤减半，下一击 ×2'),sk('storm','雪崩连爪','连击 3 次，每次 ×0.6',4)],
- baize:[sk('basic','灵角','普通攻击',0),sk('plume','昆仑神火','伤害 ×1.4，暴击率翻倍'),sk('cry','知万物','伤害 ×0.6，对方攻击 −20% 三回合；被动「洞悉万物」：攻击不被五行克制减伤、无视闪避'),sk('rebirth','瑞兽不灭','本场第一次倒下时以 40% 气血复活，之后攻击 +20%（自动）',99)],
+ baize:[sk('basic','灵角','普通攻击',0),sk('plume','昆仑神火','伤害 ×1.4，暴击率翻倍'),sk('cry','知万物','伤害 ×0.6，对方攻击 −20% 三回合；被动「洞悉万物」：攻击不被五行克制减伤、无视闪避；被动「越级」：对手等级比它高时，3 级以内按同级算'),sk('rebirth','瑞兽不灭','本场第一次倒下时以 40% 气血复活，之后攻击 +20%（自动）',99)],
 };
 /** 换过技能的种类以前的技能：规则版本小于 until 的战报（回放、还没打完的约战）照旧用这些。 */
 export const skillsBefore:Partial<Record<PetKind,{until:number;list:[Skill,Skill,Skill,Skill]}>>={
@@ -613,6 +613,11 @@ export function supportMove(id:SkillId,me:Pick<Side,'guard'|'armor'|'charged'>,s
  if(e.guard)me.guard=Math.max(me.guard,e.guard);if(e.armor)me.armor=Math.max(me.armor,e.armor);if(e.charge)me.charged=true;step.note=e.note;
 }
 
+/** 越级（v31，2026-12-12 宗主：让白泽越级打 2～3 级都没事，偶尔 5～6 级也能赢）：对手比白泽等级高时，白泽的攻击、防御和
+ * 等级差都按高出的 levels 级以内算（对手高 3 级以内就按同级，高 6 级按只差 3 级）；气血不变。首领战的首领不算（isBaize）。 */
+export const baizeLift:{since:number;levels:number}={since:31,levels:3};
+export const baizeLevel=(f:Pick<Fighter,'kind'|'level'>,foe:Pick<Fighter,'level'>,v:number)=>v>=baizeLift.since&&isBaize(f,v)?f.level+Math.min(baizeLift.levels,Math.max(0,foe.level-f.level)):f.level;
+export const liftFactor=(f:Pick<Fighter,'kind'|'level'>,foe:Pick<Fighter,'level'>,v:number)=>{const l=baizeLevel(f,foe,v);return l===f.level?1:levelFactor(l,v)/levelFactor(f.level,v)};
 /** 瑞兽不灭复活以后（v29 白泽）：神威，本场攻击 ×1.2。 */
 export function baizeRise(me:Pick<Side,'f'|'atk'>,step:{note?:string},v:number){if(isBaize(me.f,v)){me.atk*=baizeMight.rebirthAtk;step.note=`${step.note??''}，神威大振（攻击 +${Math.round((baizeMight.rebirthAtk-1)*100)}%）`}}
 /** 轮回只有携带时生效；原有灵凰、白泽的自动重生规则保持原样。 */
@@ -643,9 +648,9 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(foe.dodge){foe.dodge=false;if(!sees&&(foe.dodgeOdds>=1||rand()<foe.dodgeOdds))return {damage:0,miss:true}}
   if(rand()<0.07)return {damage:0,miss:true};
   let el=elementFactor(me.f.kind,foe.f.kind,v);if((opts.noWeak||sees)&&el<1)el=1;
-  const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?2:1),def=opts.ignoreDef?0:foe.def*(foe.armor?1.4:1);me.charged=false;
+  const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?2:1)*liftFactor(me.f,foe.f,v),def=opts.ignoreDef?0:foe.def*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,v);me.charged=false;
   // defence takes a share off rather than a fixed amount, so a small edge in numbers stays a small edge
-  let dmg=atk*mult*(0.7+rand()*0.6)*el*levelGap(me.f.level,foe.f.level,v)*10/(10+def*defenseScale(foe.f.level,v)*0.5);
+  let dmg=atk*mult*(0.7+rand()*0.6)*el*levelGap(baizeLevel(me.f,foe.f,v),baizeLevel(foe.f,me.f,v),v)*10/(10+def*defenseScale(foe.f.level,v)*0.5);
   const crit=rand()<(opts.crit??0.18)+me.critUp;if(crit)dmg*=1.5;
   if(foe.guard)dmg*=0.5;
   const damage=Math.max(1,Math.round(dmg));foe.hp=Math.max(0,foe.hp-damage);
