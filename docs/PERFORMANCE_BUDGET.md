@@ -195,6 +195,12 @@
 
 其他测试文件并行运行，CPU 争用可能让任何一次运行变慢。所以计时断言取多次交替运行中最快的一次（争用只会增加时间），用宽松的余量比较增长比例，绝对预算也留足余量；在共享的 CI 机器上，取几次的中位数并不够。本地可以在改动前后用 `node --cpu-prof` 针对同一夹具做性能剖析。
 
+## 照片在手机上缓存一天（2026-12-12）
+
+线上抽样三分钟（`wrangler tail`，2026-12-12 晚，367 个请求）：Worker 自己的 CPU 合计约 1.8 秒，约每月 2600 万 ms。其中打开网站和宗门轮询（转交 200、304）约四成，照片 `GET /api/photos/:id` 72 次约四分之一，保存约一成。`ClubReader` 里的读取和保存约 20 秒，按 Durable Object 计费，不占 Workers CPU 含量。控制台同一账单周期的 Durable Objects 运行时长只有约 708 GB·s（含 40 万）。
+
+照片原来是 `private, no-cache, must-revalidate`：每次显示都要回服务器确认一次。现在改成 `private, max-age=86400, must-revalidate`（`lib/photo-cache.ts` 的 `photoMaxAge`）：看过的照片一天内直接用手机里的，过期以后照旧带 ETag 确认、没变答 304。宗主同意的代价：照片删掉或者权限收回以后，已经看过它的手机最多还能再看到一天（见 [SECURITY.md](SECURITY.md)）。共享缓存、失败和拒绝的回应、Service Worker 都不变。
+
 ## 套餐限制
 
 俱乐部在 2026 年 11 月改用 Workers Paid，所以只有单个请求超过 30 秒 CPU 才会被中止（默认的 `limits.cpu_ms`，`wrangler.cloudflare.json` 没有修改）。每月包含的 3000 万 CPU 毫秒，按每次 10 ms 计约可读取三百万次。给每次读取增加工作的改动发布后，要在 Cloudflare 控制台查看月度 CPU 用量。

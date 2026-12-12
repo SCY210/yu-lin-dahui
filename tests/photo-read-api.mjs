@@ -35,7 +35,7 @@ async function read(id='avatar',validator,method='GET',variant){
  applyConfigHeadersToResponse(response.headers,{configHeaders,pathname:new URL(request.url).pathname});
  return api.secureResponse(response,request);
 }
-function cached(response){assert.equal(response.headers.get('Cache-Control'),'private, no-cache, must-revalidate');assert.equal(response.headers.get('Vary'),'Cookie');assert.equal(response.headers.get('X-Content-Type-Options'),'nosniff');assert.match(response.headers.get('ETag'),/^"photo-v1-[0-9a-f]{64}"$/)}
+function cached(response){assert.equal(response.headers.get('Cache-Control'),'private, max-age=86400, must-revalidate');assert.equal(response.headers.get('Vary'),'Cookie');assert.equal(response.headers.get('X-Content-Type-Options'),'nosniff');assert.match(response.headers.get('ETag'),/^"photo-v1-[0-9a-f]{64}"$/)}
 function denied(response,status){assert.equal(response.status,status);assert.equal(response.headers.get('Cache-Control'),'private, no-store');assert.equal(response.headers.get('ETag'),null)}
 
 try{

@@ -1,8 +1,10 @@
 import type {Photo} from './domain/types';
 
-// A browser may retain bytes, but must ask the server before every reuse.
-// Never apply this policy to shared caches, errors or other private API data.
-export const photoCacheControl='private, no-cache, must-revalidate';
+// A browser may reuse the bytes for one day without asking (2026-12-12, owner: cut Worker requests and CPU),
+// then must revalidate with the ETag. A photo deleted or a permission removed within that day can still
+// show on a device that already loaded it. Never apply this policy to shared caches, errors or other private API data.
+export const photoMaxAge=86400;
+export const photoCacheControl=`private, max-age=${photoMaxAge}, must-revalidate`;
 const tagPattern=/^"photo-v1-[0-9a-f]{64}"$/;
 export function isPhotoEtag(value:string|null):value is string{return value!==null&&tagPattern.test(value)}
 
