@@ -13,6 +13,7 @@ import {PetBattleSection,PetOwnerTools,PetVitals,battleNews} from './pet-battle'
 import {PetSkillPanel,WisdomCard} from './pet-skills';
 import {TourButton} from './new-feature-tour';
 import {battleRecovery,edgeOf} from '../lib/domain/pet-battle-rules';
+import {useMinuteClock} from './use-minute-clock';
 import './pet-home.css';
 
 /** 灵宠 (docs/PETS.md): the member's eggs and pets. The 3D stage is public/lingchong/stage.html in an iframe; it sends
@@ -213,6 +214,7 @@ export function PetHome({data,open,run,busy=false}:Props){
      <FruitCard data={data} open={open} busy={busy}/>
      <PeachCard data={data} open={open} busy={busy}/>
      <PotionCards data={data} open={open} busy={busy}/>
+     <BuffCards data={data} open={open} busy={busy}/>
      <WisdomCard data={data} open={open} busy={busy}/>
      <PillCard data={data} open={open} busy={busy}/></section>}
     {shown==='book'&&<PetBook data={data}/>}
@@ -320,6 +322,20 @@ export function PotionCards({data,open,busy}:{data:ClubData;open:CardContext['op
    `买 1 颗${p.name}存着，${count(p.price)} 羽币，${what[kind]}。要用时在灵宠的气血条下面点「服${p.name}」。囊中现有 ${count(balance)} 羽币。`);
   return <div key={kind} className="pet-card"><span className={'pet-dot potion-'+kind} aria-hidden="true"/><div><b>{p.name}</b><small>{what[kind]} · {count(p.price)} 羽币 · 持有 {held[kind]} 颗</small></div>
    <button type="button" className="secondary" disabled={busy||full||poor} onClick={buy}>{full?`最多存 ${limit} 颗`:poor?'羽币不够':'买下'}</button></div>})}</>;
+}
+
+/** 伏魔丹、回元丹 (lib/domain/pet-battle.ts petBuff): bought and taken at once, for all one's pets, an hour each. */
+export function BuffCards({data,open,busy}:{data:ClubData;open:CardContext['open'];busy:boolean}){
+ const battle=data.treasureShop.pets.battle,balance=data.treasureShop.balance,now=useMinuteClock();if(!battle?.buffs)return null;
+ const on=battle.buffsOn??{raid:null,regen:null};
+ const what={raid:'首领战伤害 ×2，1 小时',regen:'所有灵宠气血恢复 ×2，1 小时'};
+ const more={raid:'这 1 小时里开打的每一场首领战，你的灵宠伤害翻倍（和宗主的攻击加成相乘）。',regen:'这 1 小时里你所有灵宠随时间回气血的速度翻倍；打球、灵果和丹药回的照旧。'};
+ return <>{(['raid','regen'] as const).map(kind=>{const p=battle.buffs[kind],until=on[kind],active=!!until&&until>now,poor=balance<p.price;
+  const left=active?Math.ceil((until-now)/60000):0,leftText=left>=60?`${Math.floor(left/60)} 小时 ${left%60} 分`:`${left} 分钟`;
+  const buy=()=>open(`服用${p.name}`,'petBuff',{kind,expectedPrice:p.price},[],v=>({kind:v.kind,expectedPrice:v.expectedPrice}),
+   `花 ${count(p.price)} 羽币买 1 颗${p.name}马上服下。${more[kind]}${active?`现在还在生效（还剩 ${leftText}），再服就往后接 1 小时。`:''}囊中现有 ${count(balance)} 羽币。`);
+  return <div key={kind} className="pet-card"><span className={'pet-dot potion-'+kind} aria-hidden="true"/><div><b>{p.name}</b><small>{what[kind]} · {count(p.price)} 羽币{active?` · 生效中，还剩 ${leftText}`:''}</small></div>
+   <button type="button" className="secondary" disabled={busy||poor} onClick={buy}>{poor?'羽币不够':active?'再服一颗':'服用'}</button></div>})}</>;
 }
 
 /** 灵果 bought with coins (lib/domain/pets.ts petFruitBuy): fed on the stage once the day's free ones are gone. */

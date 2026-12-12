@@ -113,7 +113,7 @@ export function RaidBlock({data,battle,open,busy}:{data:ClubData;battle:BattleVi
     {b.role==='首领'&&!down&&<small>{escortLine(r,i===r.stage?proj.escorts:undefined)}</small>}</div></li>})}</ol>
   {r.live.length>0&&<p className="pet-note raid-now">正在打：{r.live.map(x=>x.name).join('、')}</p>}
   {owner&&r.live.some(x=>x.id!==r.mine)&&<div className="pet-actions raid-watch">{r.live.filter(x=>x.id!==r.mine).map(x=><button type="button" key={x.id} className="ghost" onClick={()=>setSpect({go:x,raid:r})}>观战：{x.name}</button>)}</div>}
-  {on&&!fighting&&<Attack data={data} battle={battle} raid={r} open={open} busy={busy}/>}
+  {on&&!fighting&&<Attack data={data} battle={battle} raid={r} open={open} busy={busy} now={now}/>}
   {r.prizes&&<Prizes raid={r} me={r.myPrize}/>}
   <Board raid={r} players={data.players}/>
   {/* a go that started just as the boss fell took nothing: leave it out */}
@@ -127,7 +127,7 @@ export function RaidBlock({data,battle,open,busy}:{data:ClubData;battle:BattleVi
 }
 
 /** Pick the pets that go: every pet fit to fight is ticked to begin with. */
-function Attack({data,battle,raid:r,open,busy}:{data:ClubData;battle:BattleView;raid:Raid;open:CardContext['open'];busy:boolean}){
+function Attack({data,battle,raid:r,open,busy,now}:{data:ClubData;battle:BattleView;raid:Raid;open:CardContext['open'];busy:boolean;now:number}){
  // 谱尼不能参加首领战（lib/domain/pet-raid.ts）
  const pets=data.treasureShop.pets.items.filter(p=>p.stage!=='egg'&&p.kind!=='puni'&&battle.pets[p.id]&&!battle.capture?.away[p.id]);
  const why=(id:string)=>{const v=battle.pets[id];return v.wounded?'重伤未愈':v.hp<v.max*sortieShare?`气血不到 ${Math.round(sortieShare*100)}%`:''};
@@ -135,12 +135,16 @@ function Attack({data,battle,raid:r,open,busy}:{data:ClubData;battle:BattleView;
  // 每次最多 raidTeamLimit 只（宗主 2026-12-11）：一开始勾上前几只，勾满以后别的勾不上
  const full=fit.slice(0,raidTeamLimit),[picked,setPicked]=useState<string[]>(full);
  const chosen=picked.filter(id=>fit.includes(id)),balance=data.treasureShop.balance,boss=r.bosses[r.stage];
+ // 伏魔丹（lib/domain/pet-battle.ts petBuff）：服下后 1 小时内开打的首领战伤害 ×2
+ const fury=(battle.buffsOn?.raid??0)>now;
  const toggle=(id:string)=>setPicked(x=>x.includes(id)?x.filter(y=>y!==id):x.filter(y=>fit.includes(y)).length>=raidTeamLimit?x:[...x,id]);
  if(r.excludedMe)return <p className="pet-note">宗主取消了你这次首领战的资格，不能再出手。</p>;
  if(!pets.length)return <p className="pet-note">还没有破壳的灵宠，孵出来就能参加首领战。</p>;
  const go=()=>open('首领战出手','petRaidHit',{petIds:chosen,expectedPrice:r.price},[],x=>({petIds:x.petIds,expectedPrice:x.expectedPrice}),
-  `派 ${chosen.length} 只灵宠一起打${boss.name}${r.price?`，花 ${r.price} 羽币`:''}。它们用自己现在的气血上阵，打到全队倒下或${boss.name}倒下为止；打完剩多少气血就是多少，倒下的会重伤，要慢慢恢复或服丹药。${boss.aoe?`${boss.name}每 ${boss.aoe} 招放一次群攻，打到全队。`:''}从第 ${raidEnrage.from} 回合起它越打越狠。囊中现有 ${count(balance)} 羽币。`);
+  `派 ${chosen.length} 只灵宠一起打${boss.name}${r.price?`，花 ${r.price} 羽币`:''}。它们用自己现在的气血上阵，打到全队倒下或${boss.name}倒下为止；打完剩多少气血就是多少，倒下的会重伤，要慢慢恢复或服丹药。${boss.aoe?`${boss.name}每 ${boss.aoe} 招放一次群攻，打到全队。`:''}从第 ${raidEnrage.from} 回合起它越打越狠。${fury?`伏魔丹生效中，这一场伤害 ×2。`:''}囊中现有 ${count(balance)} 羽币。`);
  return <div className="raid-attack">
+  {fury?<p className="pet-note">伏魔丹生效中（还剩 {left(battle.buffsOn!.raid!-now)}）：现在开打的这一场伤害 ×2。</p>
+   :battle.buffs?<p className="pet-note">商店里的{battle.buffs.raid.name}（{battle.buffs.raid.price} 羽币）服下后 1 小时内首领战伤害 ×2。</p>:null}
   {pets.length>raidTeamLimit&&<p className="pet-note">每次最多派 {raidTeamLimit} 只灵宠，已选 {chosen.length} 只。</p>}
   <ul className="raid-team">{pets.map(p=>{const v=battle.pets[p.id],no=why(p.id);return <li key={p.id} className={no?'off':''}>
    <label><input type="checkbox" checked={!no&&picked.includes(p.id)} disabled={!!no||!picked.includes(p.id)&&chosen.length>=raidTeamLimit} onChange={()=>toggle(p.id)}/><PetMark kind={p.kind} stage={p.stage} size="ring"/>

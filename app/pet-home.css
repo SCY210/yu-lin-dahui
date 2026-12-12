@@ -103,7 +103,9 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
 .pet-shop .pet-card>button,.pet-ring .pet-desk>button{grid-column:auto;justify-self:end;min-height:38px;padding:6px 12px;font-size:14px;white-space:nowrap}
 .pet-shop .pet-card small,.pet-ring .pet-card small{font-size:12px}
 .pet-shop .pet-dot,.pet-ring .pet-dot{width:24px;height:30px}
-.pet-shop .pet-dot:is(.pill,.fruit,.peach,.potion-heal,.potion-revive,.potion-wisdom){height:24px}
+.pet-dot.potion-raid{height:28px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe1d6,#e0553a 55%,#7a1f12)}
+.pet-dot.potion-regen{height:28px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#e4fbff,#4fb8d8 55%,#1d5f7a)}
+.pet-shop .pet-dot:is(.pill,.fruit,.peach,.potion-heal,.potion-revive,.potion-wisdom,.potion-raid,.potion-regen){height:24px}
 .pet-fold{display:grid;gap:6px;min-width:0}
 .pet-fold-body{display:grid;gap:6px;min-width:0}
 /* Wide screens: the stage stays on the left while the tabs scroll on the right. */

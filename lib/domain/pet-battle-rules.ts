@@ -10,7 +10,7 @@ export const battleRulesVersion=27;
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
  * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）；v21 等级压制从相差 10 级才开始（levelGrace）；v22 技能每级差距加大（skillGrowth）。 v24 秘术高一档（artTierSince）：每个秘术 Lv.1 就和灵宠自己最强的招差不多，修满明显更强。v25 普攻也能换掉（freeLoadoutSince）：四个携带技能随便选，四个都在冷却时本能地普通攻击一下。v26 固定出手顺序（turnOrderSince）：只有第一回合抽先后手，之后每回合同样的顺序，不再连着动两次；先出手的招和护体、偷袭照约战的意思算。*/
 export const replayableFrom=2;
-export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip','petLoadout','petRaidHit'] as const;
+export const petBattleActionNames=['petBattle','petPotion','petPotionBuy','petBuff','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip','petLoadout','petRaidHit'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
 export const petCaptureAdminActions=['petCaptureSwitch','petCaptureFree'] as const;
 /** The owner's 斗法 tools: heal every member's pets at once, the potion prices, and the sortie limits. */
@@ -69,6 +69,32 @@ export const hourShare=(L:Pick<BattleLimits,'fullMinutes'>)=>60/L.fullMinutes;
 export const battlePotions={heal:{name:'回春丹',price:20},revive:{name:'还魂丹',price:40}} as const;
 /** The most of each potion a member may keep. */
 export const potionHoldLimit=20;
+/** 伏魔丹、回元丹（2026-12-12 宗主）：买下当场服用，对自己所有灵宠生效 1 小时：伏魔丹首领战伤害 ×2（生效时开打的那一场），
+ * 回元丹气血随时间恢复 ×2（打球、灵果、丹药回的不变）。还在生效时再服，往后再接 1 小时，最多攒到 24 小时。宗主可以改价格。 */
+export const battleBuffs={raid:{name:'伏魔丹',price:30,mult:2},regen:{name:'回元丹',price:20,mult:2}} as const;
+export type BattleBuff=keyof typeof battleBuffs;
+export const buffMs=3600000,buffAheadCap=24*3600000;
+/** When a buff was on: one window per pill, end to end. */
+export type BuffWindow={from:number;until:number};
+/** How long of [a,b] falls inside the windows. */
+export const inWindows=(w:readonly BuffWindow[]|undefined,a:number,b:number)=>(w??[]).reduce((n,x)=>n+Math.max(0,Math.min(b,x.until)-Math.max(a,x.from)),0);
+/** The end of the buff on at `now` (the windows run end to end), or 0 when it is off. */
+export function buffUntil(w:readonly BuffWindow[]|undefined,now:number){
+ let end=0;for(const x of [...(w??[])].sort((p,q)=>p.from-q.from))if(x.until>now&&x.from<=Math.max(now,end))end=Math.max(end,x.until);
+ return end;
+}
+/** Milliseconds until 气血 reaches `to` from `hp` at `now` by time alone, faster (×mult) inside the windows. */
+export function msToReach(hp:number,to:number,max:number,rate:number,now:number,w?:readonly BuffWindow[],mult:number=battleBuffs.regen.mult){
+ if(hp>=to)return 0;
+ let need=(to-hp)/(max*rate)*3600000,t=now;
+ for(const x of [...(w??[])].filter(x=>x.until>now).sort((p,q)=>p.from-q.from)){
+  const from=Math.max(t,x.from);
+  if(from>t){if(need<=from-t)return Math.ceil(t+need-now);need-=from-t;t=from}
+  const fast=(x.until-t)*mult;if(fast<=0)continue;
+  if(need<=fast)return Math.ceil(t+need/mult-now);need-=fast;t=x.until;
+ }
+ return Math.ceil(t+need-now);
+}
 export type BattlePotion=keyof typeof battlePotions;
 /** 以大欺小（2026-12-10 起按宗主要求）：高品阶打赢低品阶，击倒羽币和亲密只给这么多：高一阶一半，高两阶三分之一。 */
 export const bullyShare=[1,1/2,1/3] as const;
@@ -707,9 +733,10 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
 }
 
 /** 气血 now, from what was recorded at `at`: it comes back with time (`rate` of its most an hour, hourShare) and with each game it was carried for. */
-export function hpNow(stored:{hp:number;at:number}|undefined,max:number,now:number,games:number,rate:number){
+export function hpNow(stored:{hp:number;at:number}|undefined,max:number,now:number,games:number,rate:number,regen?:readonly BuffWindow[]){
  if(!stored)return max;
- const hours=Math.max(0,now-stored.at)/3600000;
+ // 回元丹: the time inside its windows counts ×2
+ const hours=(Math.max(0,now-stored.at)+inWindows(regen,stored.at,now)*(battleBuffs.regen.mult-1))/3600000;
  return Math.min(max,Math.floor(stored.hp+max*(rate*hours+battleRecovery.game*games)));
 }
 /** Milliseconds until it is full again without playing. */

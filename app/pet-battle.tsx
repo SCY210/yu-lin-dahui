@@ -3,7 +3,7 @@ import {lazy,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
-import {winnerHpAt,winnerMaxSince,winnerMaxShare,winnerHealSince,clearImmune,battleRecovery,battleRulesVersion,replayableFrom,battleSpirit,fineOf,levelBully,levelShare,rewardShare,stageRank,elementFactor,elementOf,fight,recoverLine,recoverShare,sortieShare,woundHealAt,woundLine,woundShare,hourShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
+import {winnerHpAt,winnerMaxSince,winnerMaxShare,winnerHealSince,clearImmune,battleRecovery,battleRulesVersion,replayableFrom,battleSpirit,fineOf,levelBully,levelShare,rewardShare,stageRank,elementFactor,elementOf,fight,recoverLine,recoverShare,sortieShare,msToReach,woundLine,woundShare,hourShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
 import {PetMark} from './pet-mark';
 import {ropeLine,ropeOutcome,ropePct} from '../lib/client/rope-result';
 import {holdReplayOpen} from '../lib/client/pet-news';
@@ -17,6 +17,7 @@ import {RaidBlock} from './pet-raid';
 import './pet-duel.css';
 const PetGardenDialog=lazy(()=>import('./pet-garden'));
 const ClubOverview=lazy(()=>import('./pet-overview'));
+import {useMinuteClock} from './use-minute-clock';
 import './pet-battle.css';
 
 /** 灵宠斗法 (docs/PET_BATTLE.md) on the 灵宠园 page: each pet's 气血 and moves, sending one out, the battles and their
@@ -50,6 +51,7 @@ export function Fold({label,note,className='',defaultOpen=false,children}:{label
 
 /** Under a hatched pet: its 气血, marks, record and the two pills. The moves are in app/pet-skills.tsx PetSkillPanel. */
 export function PetVitals({pet,battle,balance,open,busy}:{pet:Pet;battle:BattleView|undefined;balance:number;open:CardContext['open'];busy:boolean}){
+ const now=useMinuteClock();
  // data saved on the device before 斗法 existed has no battle part yet
  const v=battle?.pets[pet.id];if(!battle||!v||pet.stage==='egg')return null;
  const away=battle.capture?.away[pet.id];if(away)return <AwayBox pet={pet} away={away} capture={battle.capture} balance={balance} open={open} busy={busy}/>;
@@ -60,12 +62,15 @@ export function PetVitals({pet,battle,balance,open,busy}:{pet:Pet;battle:BattleV
   open(`服用${p.name}`,'petPotion',own?{petId:pet.id,kind,useHeld:true}:{petId:pet.id,kind,expectedPrice:p.price},[],x=>own?{petId:x.petId,kind:x.kind,useHeld:true}:{petId:x.petId,kind:x.kind,expectedPrice:x.expectedPrice},
    (own?`用一颗存着的${p.name}（还有 ${held[kind]} 颗），`:`花 ${p.price} 羽币，`)+effect+(own?'。':`。囊中现有 ${count(balance)} 羽币。`))};
  const label2=(kind:'heal'|'revive')=>held[kind]>0?`服${battle.potions[kind].name}（存 ${held[kind]} 颗）`:`${battle.potions[kind].name} · ${battle.potions[kind].price} 羽币`;
+ // 回元丹（petBuff）还剩多久：回血 ×2
+ const regenLeft=Math.max(0,(battle.buffsOn?.regen??0)-now);
  return <section className="pb-vitals" aria-label="气血与技能">
   <div className="pb-vitals-head"><b>气血 {v.hp}/{v.max}</b>
    {v.wounded&&<em className="hurt">重伤 · 没精神</em>}{v.spirit&&<em className="spirit">战意</em>}
    <span>{v.wins} 胜 {v.losses} 负</span></div>
   <HpBar hp={v.hp} max={v.max}/>
-  <p className="pet-note">{v.wounded?`重伤中：气血回到 ${woundLine(v.max)}（${Math.round(woundShare*100)}%）就好，不用回满；不用管约 ${waitText(woundHealAt(v.hp,v.max,0,hourShare(battle.limits)))}，喂灵果、服回春丹更快。在那之前开始的活动里它不算携带（没有陪伴羽币、天赋和道缘加成）。`:full?'气血是满的。':`不用管也会慢慢恢复，再过约 ${waitText(v.full)} 回满。`}
+  <p className="pet-note">{v.wounded?`重伤中：气血回到 ${woundLine(v.max)}（${Math.round(woundShare*100)}%）就好，不用回满；不用管约 ${waitText(msToReach(v.hp,woundLine(v.max),v.max,hourShare(battle.limits),0,regenLeft>0?[{from:0,until:regenLeft}]:undefined))}，喂灵果、服回春丹更快。在那之前开始的活动里它不算携带（没有陪伴羽币、天赋和道缘加成）。`:full?'气血是满的。':`不用管也会慢慢恢复，再过约 ${waitText(v.full)} 回满。`}
+   {regenLeft>0&&!full?` 回元丹生效中（还剩约 ${waitText(regenLeft)}），回气血 ×2。`:''}
    {v.recovering?` 气血回到 ${recoverLine(v.max)}（${Math.round(recoverShare*100)}%）之前，别人不能挑战它。`:''}
    {v.spirit?` 带着战意：下一场活动陪伴羽币 ×${battleSpirit.companion}、天赋羽币 ×${battleSpirit.talent}，每赢一局多 ${battleSpirit.seasonPoints} 季度积分。`:''}</p>
   {/* 整齐一点 (宗主 2026-12-11): full and unhurt, neither pill can be taken, so no buttons */}
@@ -304,7 +309,7 @@ function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;ope
    return {playerId,petId,...(x.stage?{stage:String(x.stage)}:{}),...(level!==undefined?{level}:{})}},
   '只升不降：不看局数和亲密，不用化形丹，也不扣任何人的羽币。升品阶后气血回满、解除重伤。亲密直接设到那一级的起点。会记入宗门事务记录。');
  const fruit=data.treasureShop.pets.fruit,eggPrice=data.treasureShop.pets.eggPrice,pokePrice=data.treasureShop.pets.pokeEgg?.price,kunlunPrice=data.treasureShop.pets.kunlunEgg?.price,quickenPrice=data.treasureShop.pets.quicken?.price,wisdomPrice=battle.learning?.wisdom.price,peachPrice=data.treasureShop.pets.peach?.price,naturePrice=data.treasureShop.pets.natureItem?.price;
- const prices=()=>open('灵宠道具价格','petPotionPrice',{heal:battle.potions.heal.price,revive:battle.potions.revive.price,...(fruit?{fruit:fruit.price}:{}),...(eggPrice!==undefined?{egg:eggPrice}:{}),...(pokePrice!==undefined?{pokeEgg:pokePrice}:{}),...(kunlunPrice!==undefined?{kunlunEgg:kunlunPrice}:{}),...(quickenPrice!==undefined?{quicken:quickenPrice}:{}),...(wisdomPrice!==undefined?{wisdom:wisdomPrice}:{}),...(peachPrice!==undefined?{peach:peachPrice}:{}),...(naturePrice!==undefined?{nature:naturePrice}:{})},[
+ const prices=()=>open('灵宠道具价格','petPotionPrice',{heal:battle.potions.heal.price,revive:battle.potions.revive.price,...(fruit?{fruit:fruit.price}:{}),...(eggPrice!==undefined?{egg:eggPrice}:{}),...(pokePrice!==undefined?{pokeEgg:pokePrice}:{}),...(kunlunPrice!==undefined?{kunlunEgg:kunlunPrice}:{}),...(quickenPrice!==undefined?{quicken:quickenPrice}:{}),...(wisdomPrice!==undefined?{wisdom:wisdomPrice}:{}),...(peachPrice!==undefined?{peach:peachPrice}:{}),...(naturePrice!==undefined?{nature:naturePrice}:{}),...(battle.buffs?{raidBuff:battle.buffs.raid.price,regenBuff:battle.buffs.regen.price}:{})},[
    {key:'heal',label:`${battle.potions.heal.name}价格（羽币）`,type:'number',min:1,max:100000,step:1},{key:'revive',label:`${battle.potions.revive.name}价格（羽币）`,type:'number',min:1,max:100000,step:1},
    ...(fruit?[{key:'fruit',label:`${fruit.name}价格（羽币一个）`,type:'number' as const,min:1,max:100000,step:1}]:[]),
    ...(eggPrice!==undefined?[{key:'egg',label:'灵蛋价格（羽币一颗）',type:'number' as const,min:1,max:100000,step:1}]:[]),
@@ -313,8 +318,9 @@ function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;ope
    ...(quickenPrice!==undefined?[{key:'quicken',label:'催灵火价格（羽币一把）',type:'number' as const,min:1,max:100000,step:1}]:[]),
    ...(wisdomPrice!==undefined?[{key:'wisdom',label:'悟道丹价格（羽币一颗）',type:'number' as const,min:1,max:100000,step:1}]:[]),
    ...(peachPrice!==undefined?[{key:'peach',label:'蟠桃价格（羽币一个）',type:'number' as const,min:1,max:100000,step:1}]:[]),
-   ...(naturePrice!==undefined?[{key:'nature',label:'洗心丹价格（羽币一颗，换一次性格）',type:'number' as const,min:1,max:100000,step:1}]:[])],
-  x=>({heal:Number(x.heal),revive:Number(x.revive),...(x.fruit!==undefined?{fruit:Number(x.fruit)}:{}),...(x.egg!==undefined?{egg:Number(x.egg)}:{}),...(x.pokeEgg!==undefined?{pokeEgg:Number(x.pokeEgg)}:{}),...(x.kunlunEgg!==undefined?{kunlunEgg:Number(x.kunlunEgg)}:{}),...(x.quicken!==undefined?{quicken:Number(x.quicken)}:{}),...(x.wisdom!==undefined?{wisdom:Number(x.wisdom)}:{}),...(x.peach!==undefined?{peach:Number(x.peach)}:{}),...(x.nature!==undefined?{nature:Number(x.nature)}:{})}),'改价从下一次购买起生效，已经存着的丹药、灵果、蟠桃、灵蛋和赏赐的催灵火不受影响；球友正开着旧价格的确认框时会提示刷新。会记入宗门事务记录。');
+   ...(naturePrice!==undefined?[{key:'nature',label:'洗心丹价格（羽币一颗，换一次性格）',type:'number' as const,min:1,max:100000,step:1}]:[]),
+   ...(battle.buffs?[{key:'raidBuff',label:`${battle.buffs.raid.name}价格（羽币一颗，首领战伤害 ×2 一小时）`,type:'number' as const,min:1,max:100000,step:1},{key:'regenBuff',label:`${battle.buffs.regen.name}价格（羽币一颗，回气血 ×2 一小时）`,type:'number' as const,min:1,max:100000,step:1}]:[])],
+  x=>({heal:Number(x.heal),revive:Number(x.revive),...(x.fruit!==undefined?{fruit:Number(x.fruit)}:{}),...(x.egg!==undefined?{egg:Number(x.egg)}:{}),...(x.pokeEgg!==undefined?{pokeEgg:Number(x.pokeEgg)}:{}),...(x.kunlunEgg!==undefined?{kunlunEgg:Number(x.kunlunEgg)}:{}),...(x.quicken!==undefined?{quicken:Number(x.quicken)}:{}),...(x.wisdom!==undefined?{wisdom:Number(x.wisdom)}:{}),...(x.peach!==undefined?{peach:Number(x.peach)}:{}),...(x.nature!==undefined?{nature:Number(x.nature)}:{}),...(x.raidBuff!==undefined?{raidBuff:Number(x.raidBuff)}:{}),...(x.regenBuff!==undefined?{regenBuff:Number(x.regenBuff)}:{})}),'改价从下一次购买起生效，已经存着的丹药、灵果、蟠桃、灵蛋和赏赐的催灵火不受影响；球友正开着旧价格的确认框时会提示刷新。会记入宗门事务记录。');
  const L=battle.limits;
  const limits=()=>open('出征次数、冷却和回血','petBattleLimits',{sortieCap:L.sortieCap,sortieEvery:L.sortieEvery,fullMinutes:L.fullMinutes,challengedPerDay:L.challengedPerDay,restMinutes:L.restMinutes??1},[
    {key:'sortieCap',label:'出征次数最多攒几次',type:'number',min:1,max:20,step:1},{key:'sortieEvery',label:'用掉的出征次数每几分钟回来 1 次',type:'number',min:1,max:720,step:1},

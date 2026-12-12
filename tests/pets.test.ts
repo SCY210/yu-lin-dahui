@@ -273,7 +273,7 @@ test('the owner sets the 灵蛋 and 催灵火 prices; they apply from the next p
  assert.equal(treasureBalance(s,'B'),300);assert.equal(s.treasureLedger.at(-1)!.delta,-200);assert.equal((s.audits.at(-1)!.changes as {price?:number}).price,200);assert.ok(egg.id);
  await apply(s,owner,'petPotionPrice',{heal:20,revive:40,fruit:6},t0);
  assert.equal(view(s,'B',t0).eggPrice,200,'an older page that leaves 灵蛋 out keeps its price');
- assert.match(s.audits.at(-1)!.reason!,/灵蛋 200、宝可梦灵蛋 100、昆仑灵蛋 100、催灵火 200、悟道丹 30、蟠桃 100、洗心丹 100 羽币/);
+ assert.match(s.audits.at(-1)!.reason!,/灵蛋 200、宝可梦灵蛋 100、昆仑灵蛋 100、催灵火 200、悟道丹 30、蟠桃 100、洗心丹 100、伏魔丹 30、回元丹 20 羽币/);
  // 催灵火 on the egg that went into the nest
  assert.equal(view(s,'B',t0).quicken.price,200);
  await apply(s,owner,'petPotionPrice',{heal:20,revive:40,quicken:50},t0);

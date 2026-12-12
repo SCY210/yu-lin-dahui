@@ -395,3 +395,14 @@ test('白泽这一关出手：护法气血全宗共享（各 1 万），打掉�
  const steps=timelineOf(after).steps;assert.ok(steps.every(x=>x.target!==2&&x.foe!==2),'the fallen one sits it out');
  const v=petRaidView(s,acct(s,1),after.end+1).raid!;assert.equal(v.escorts[1].hp,0);assert.equal(v.last!.escorts!.length,3);
 });
+
+test('伏魔丹：服下后 1 小时内开打的首领战，灵宠伤害 ×2，和宗主的攻击加成相乘；过了时间照旧',()=>{
+ const s=fixture(3);petRaidStart(s,acct(s,0),{endAt:end},now,cast);const r=s.settings.petRaid!;
+ s.players[1].pets!.buffs={raid:[{from:now-1,until:now+3600000}]};
+ const g=hit(s,1);assert.ok(g.team.every(x=>x.boost===2));
+ r.atk=3;const g2=hit(s,2);assert.ok(g2.team.every(x=>x.boost===3),'no pill, the owner\'s ×3 only');
+ advanceRaid(s,r,g.end+1,'x');heal(s,1);
+ const g3=hit(s,1,g.end+2);assert.ok(g3.team.every(x=>x.boost===6),'×3 and ×2');
+ advanceRaid(s,r,g3.end+1,'x');heal(s,1);
+ const g4=hit(s,1,now+3600000);assert.ok(g4.team.every(x=>x.boost===3),'the hour is over');
+});

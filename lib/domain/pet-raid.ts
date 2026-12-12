@@ -4,8 +4,8 @@ import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {gamesOf,holding,member,newPet,petOf} from './pets';
 import {activeCapture} from './pet-capture-rules';
 import {inDuel} from './pet-duel-store';
-import {battleSide,fightStage,hpRate,isWounded,petHp,setFight} from './pet-battle';
-import {battleRulesVersion,sortieShare,woundHealAt} from './pet-battle-rules';
+import {battleSide,fightStage,hpRate,isWounded,petHp,raidBuffOn,setFight} from './pet-battle';
+import {battleBuffs,battleRulesVersion,sortieShare,woundHealAt} from './pet-battle-rules';
 import {bossFighter,raidPrizes,raidTeamLimit,raidRewardOf,rewardCoins,rewardEgg,type RaidReward,raidQueue,raidRulesVersion,timelineOf,escortsAfter,type RaidEvent,type RaidBoss,type RaidFighter} from './pet-raid-rules';
 import {petInfo,type PetKind} from './pet-catalog';
 import {isClubOwner} from './ownership';
@@ -238,14 +238,15 @@ export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=
  const guards=r.bosses.filter(b=>b.role==='护法');
  if(boss.role==='首领')r.escorts??=guards.map(()=>({hp:raidDefaults.escortHp,max:raidDefaults.escortHp}));
  const escorts=boss.role==='首领'&&r.escorts?guards.map((b,k)=>bossFighter({...b,max:r.escorts![k].max,hp:r.escorts![k].hp})):[];
- const atk=r.atk??1,fighters=team.map(x=>({...battleSide(p,x.pet,x.hp),...(atk!==1?{boost:atk}:{})})),seed=Math.floor(random()*4294967296)>>>0;
+ // 伏魔丹（2026-12-12 宗主）：服下后 1 小时内开打的每一场，灵宠伤害再 ×2，和宗主的攻击加成相乘
+ const fury=raidBuffOn(h,now)?battleBuffs.raid.mult:1,atk=(r.atk??1)*fury,fighters=team.map(x=>({...battleSide(p,x.pet,x.hp),...(atk!==1?{boost:atk}:{})})),seed=Math.floor(random()*4294967296)>>>0;
  const go:RaidLog={id:c.requestId,playerId:p.id,at:now,v:raidRulesVersion,bv:battleRulesVersion,seed,stage:r.stage,boss:foe,team:fighters,petIds:c.petIds,end:now,done:0,dealt:0,...(escorts.length?{escorts}:{})};
  go.end=timelineOf(go).end;
  if(r.price)appendTreasureLedger(s,{playerId:p.id,delta:-r.price,kind:'redeem',reason:'首领战出手',actor:a.id,at:now,requestId:c.requestId});
  for(const x of team)x.pet.raidUntil=go.end;
  r.live.push(go);
  const mine=r.damage[p.id]??{d:0,at:now,hits:0};r.damage[p.id]={...mine,hits:mine.hits+1};
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petRaidHit',reason:`首领战出手：${boss.name}`,changes:{raidId:r.id,stage:r.stage,pets:team.length,goId:go.id}});
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petRaidHit',reason:`首领战出手：${boss.name}`,changes:{raidId:r.id,stage:r.stage,pets:team.length,goId:go.id,...(fury!==1?{fury}:{})}});
  return go;
 }
 
