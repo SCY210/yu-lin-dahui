@@ -17,7 +17,7 @@ import {fightLearning,petSkillView,wisdomPriceOf} from './pet-skills';
 import {inDuel} from './pet-duel-store';
 import {petDuelView} from './pet-duel';
 import {petRaidView} from './pet-raid';
-import {teamFight,teamPlayed,teamRules} from './pet-team-battle';
+import {teamFight,teamPlayed,teamRules,teamWinnerHp} from './pet-team-battle';
 
 /** 灵宠斗法 (docs/PET_BATTLE.md): send a pet to fight the pet another member carries. The server fights with a random
  * seed (lib/domain/pet-battle-rules.ts), keeps what is left of both pets' 气血, and records the battle for both sides
@@ -242,6 +242,7 @@ export function teamGuards(s:State,q:Player,games:readonly RatedGame[],now:numbe
  * and each of theirs counts as challenged; the fallen are 重伤 and the winner's still standing get 赢了回血. Rewards by
  * the number of pets (rewardsOf): 击倒羽币 for each of theirs knocked out, 亲密 and 战意 for each of the winner's that
  * came on, 全胜 (none of the winner's fell) a bonus, and losing as the side that set out costs the fine × the team size.
+ * 赢了回满 (2026-12-12): the winner's that came on, the fallen too, end at full 气血 (teamWinnerHp).
  * 以大欺小 compares the strongest of each side. */
 function teamBattle(s:State,a:Account,c:ReturnType<typeof petBattleInput.parse>,p:Player,h:PetHolding,now:number,random:()=>number):PetBattleLog{
  const ids=c.team!;
@@ -276,9 +277,9 @@ function teamBattle(s:State,a:Account,c:ReturnType<typeof petBattleInput.parse>,
  const share=rewardShare(top(teams[winner]),top(teams[lost]),battleRulesVersion),R=rewardsOf(s),qh=holding(q);
  [mine,theirs].forEach((list,i)=>list.forEach((x,k)=>{
   if(!played[i][k])return;
-  const end=ends[i][k],hp=i===winner&&end>0?winnerHp(i as 0|1,x.hp.hp,end,x.hp.max,share):end;
+  const end=ends[i][k],hp=i===winner?teamWinnerHp(i as 0|1,x.hp.hp,end,x.hp.max,share):end;
   setFight(x.pet,x.hp,hp,now,rate);x.pet.fought=now;
-  if(end<=0)x.pet.wounds=[...(x.pet.wounds??[]).slice(-4),{at:now,heals:woundHealAt(Math.max(0,hp),x.hp.max,now,rate)}];
+  if(hp<=0)x.pet.wounds=[...(x.pet.wounds??[]).slice(-4),{at:now,heals:woundHealAt(Math.max(0,hp),x.hp.max,now,rate)}];
   if(i===winner){if(share>0)x.pet.spirits=[...(x.pet.spirits??[]).slice(-4),now];x.pet.affinity+=Math.round(R.affinity*share);x.pet.wins=(x.pet.wins??0)+1}
   else x.pet.losses=(x.pet.losses??0)+1;
   if(i===1)x.pet.challenged=[...recent(x.pet.challenged,now,8*day),now];
@@ -289,7 +290,7 @@ function teamBattle(s:State,a:Account,c:ReturnType<typeof petBattleInput.parse>,
  const sweep=clean?Math.round(R.knockout*teamRules.sweepShare*ids.length*share):0,coins=Math.round(R.knockout*share*knocked)+sweep;
  const fine=winner===0?0:Math.min(treasureBalance(s,p.id),fineOf(top(defenders),top(attackers),battleRulesVersion,R.fine*ids.length));
  const log:PetBattleLog={id:c.requestId,at:now,v:battleRulesVersion,seed,attacker:attackers[0],defender:defenders[0],winner,knockout:st.end!.reason==='knockout',coins,...(fine?{fine}:{}),
-  team:{attackers,defenders,ends,played,...(sweep?{sweep}:{})}};
+  team:{attackers,defenders,ends,played,...(sweep?{sweep}:{}),...(share>=1?{healed:true as const}:{})}};
  const winnerId=winner===0?p.id:q.id;
  if(coins)appendTreasureLedger(s,{playerId:winnerId,delta:coins,kind:'prize',reason:sweep?'团体斗法全胜':'斗法击倒对方',actor:a.id,at:now,requestId:`pet-battle:${c.requestId}`});
  if(fine)appendTreasureLedger(s,{playerId:p.id,delta:-fine,kind:'redeem',reason:'斗法输了',actor:a.id,at:now,requestId:`pet-battle-fine:${c.requestId}`});

@@ -9,6 +9,14 @@ export type TeamSize=typeof teamSizes[number];
 export const isTeamSize=(n:number):n is TeamSize=>(teamSizes as readonly number[]).includes(n);
 /** 团体战全胜（自己一只都没倒）另加的羽币：每只上场的灵宠 击倒羽币 × sweepShare。 */
 export const teamRules={sweepShare:0.5} as const;
+/** 团体战赢了回满 (2026-12-12 宗主): each of the winner's pets that came on, the fallen too, comes back to full 气血. 以大欺小
+ * (`share` below 1) brings back only that share of what it lost, and nothing at all at 0; 守家 still ends no lower than it
+ * started. */
+export function teamWinnerHp(side:0|1,before:number,after:number,max:number,share:number){
+ const left=Math.max(0,after);if(share<=0)return after>0&&side===1?Math.max(before,after):after;
+ const back=Math.min(max,left+Math.round((max-left)*Math.min(1,share)));
+ return side===1?Math.max(before,back):back;
+}
 
 /** Fight it out, both teams in their order. Moves are picked the way the auto battle picks them (choose). */
 export function teamFight(attackers:readonly DuelFighter[],defenders:readonly DuelFighter[],seed:number,bv:number=battleRulesVersion):DuelState{

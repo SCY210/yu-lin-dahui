@@ -119,7 +119,7 @@ export function askTeam(open:CardContext['open'],battle:BattleView,mine:Pet,fit:
   x=>{const ids=[...new Set((x.team as string[]|undefined)??[])].filter(id=>order.some(p=>p.id===id));
    if(ids.length<2)throw new Error('团体战至少派 2 只');if(ids.length>most)throw new Error(`最多派 ${most} 只（对方能应战的有 ${o.team??0} 只）`);
    return {targetId:x.targetId,petId:ids[0],team:ids}},
-  `圆圈里的数字是上场顺序：先取消再按想要的先后勾选，就能自己排。派几只就和 ${o.name} 同样只数的灵宠打（对方带着守家的那只打头阵，其余按亲密）。全自动，用约战的规则：每边一次一只在场，倒下了换下一只，直到一边全倒。只占 1 次出征次数，上场的每只打完都要喘口气，倒下的会重伤。`+
+  `圆圈里的数字是上场顺序：先取消再按想要的先后勾选，就能自己排。派几只就和 ${o.name} 同样只数的灵宠打（对方带着守家的那只打头阵，其余按亲密）。全自动，用约战的规则：每边一次一只在场，倒下了换下一只，直到一边全倒。只占 1 次出征次数，上场的每只打完都要喘口气；输的一方倒下的会重伤，赢的一方上场的（倒下的也算）都回满气血。`+
   `赢了每击倒对方 1 只得 ${R.knockout} 羽币，上场的每只亲密 +${R.affinity}、得战意；一只都没倒就赢，另加 ${Math.round(R.knockout*teamRules.sweepShare)} × 只数 羽币。出征输了扣 ${R.fine} × 只数 羽币。以大欺小按双方最强的那只比，照样打折。`);
 }
 export function askRescue(open:CardContext['open'],mine:Pet,v:Fighter,petId:string,a:Away){
@@ -477,7 +477,7 @@ function TeamReplay({log,onClose,onRope}:{log:Log;onClose:()=>void;onRope?:()=>v
    {!done&&final&&<DuelStage st={st} you={me} names={names} onPlaying={setPlaying}/>}
    {newer&&<p className="pb-caption">这场斗法用的是刚更新的规则，这个页面还是更新前的版本。刷新一下就能看回放。</p>}
    {done&&<><p className="pb-caption" aria-live="polite">{won?'赢了！':'输了。'}{log.knockout?(won?'对方全倒了。':'你这边全倒了。'):'打满步数，按剩余气血的比例定胜负。'}
-     {won&&team.sweep?`一只都没倒，全胜多得 ${team.sweep} 羽币。`:''}{won&&log.coins?`一共得 ${log.coins} 羽币。`:''}{!won&&log.fine?`扣了 ${log.fine} 羽币。`:''}</p>
+     {won&&team.healed?'上场的灵宠都回满了气血。':''}{won&&team.sweep?`一只都没倒，全胜多得 ${team.sweep} 羽币。`:''}{won&&log.coins?`一共得 ${log.coins} 羽币。`:''}{!won&&log.fine?`扣了 ${log.fine} 羽币。`:''}</p>
     <ul className="pb-logs">{([0,1] as const).map(i=>[team.attackers,team.defenders][i].map((f,k)=><li key={i+':'+f.petId}><div><b className={i===me?'win':''}>{who(i)}{i===me&&f.name?f.name:label(f.kind)}</b>
      <small>{petStageNames[f.stage]} Lv.{f.level} · {!team.played[i][k]?'没上场':ends[i][k]<=0?'倒下了':`剩 ${ends[i][k]}/${f.max} 气血`}</small></div></li>))}</ul></>}
    <div className="pet-actions">{!done&&<button type="button" className="ghost" onClick={()=>setDone(true)}>跳过</button>}

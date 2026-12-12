@@ -52,6 +52,9 @@ test('团体斗法：2–3 只对同样只数，一次出征；奖励和惩罚�
  // 以大欺小: two stages above, so a third of everything
  assert.equal(log.coins,Math.round(R.knockout/3*knocked)+(log.team.sweep??0));assert.equal(treasureBalance(s,'B'),before+log.coins);
  b.forEach((x,k)=>{if(log.team!.played[0][k])assert.equal(x.affinity-aff[k],Math.round(R.affinity/3))});
+ // 赢了回血 at a third too: a third of what each lost comes back
+ b.forEach((x,k)=>{if(!log.team!.played[0][k])return;const max=log.team!.attackers[k].max,left=Math.max(0,log.team!.ends[0][k]);assert.equal(x.fight!.hp,left+Math.round((max-left)/3))});
+ assert.equal(log.team.healed,undefined,'not 回满 at a discount');
  assert.equal(player(s,'B').pets!.sorties!.length,1,'one sortie for the whole team');
  c.forEach((x,k)=>{if(log.team!.played[1][k])assert.equal(x.challenged?.length,1)});
  assert.ok(player(s,'C').pets!.battles![0].id===log.id,'both sides keep it');
@@ -87,4 +90,19 @@ test('团体斗法：出场顺序自己排，不带着的那只也能打头阵�
  const log=petBattle(s,acct(s,'B'),{targetId:'C',petId:b[2].id,team:[b[2].id,b[0].id,b[1].id],requestId:uuid()},t0,()=>0.5);
  assert.equal(log.attacker.petId,b[2].id);
  assert.deepEqual(log.team!.attackers.map(x=>x.kind),['dragon','tiger','qilin']);
+});
+
+test('团体斗法赢了：赢的一方上场的都回满气血，倒下的也回满、不算重伤；输的一方倒下的重伤',()=>{
+ // even sides: look for a fight in which one of the winner's fell
+ let seen=false;
+ for(let r=0;r<40&&!seen;r++){
+  const s=fixture();
+  const b=[give(s,'B','tiger','adult'),give(s,'B','qilin','adult'),give(s,'B','dragon','adult')],c=[give(s,'C','tiger','adult'),give(s,'C','qilin','adult'),give(s,'C','dragon','adult')];
+  const log=petBattle(s,acct(s,'B'),{targetId:'C',petId:b[0].id,team:b.map(x=>x.id),requestId:uuid()},t0,()=>r/40);
+  const w=log.winner,team=log.team!,mine=[b,c][w],theirs=[c,b][w];
+  assert.equal(team.healed,true);
+  mine.forEach((x,k)=>{if(!team.played[w][k])return;assert.equal(x.fight!.hp,[team.attackers,team.defenders][w][k].max,'back to full');assert.ok(!x.wounds?.length,'no 重伤 for the winner');if(team.ends[w][k]<=0)seen=true});
+  theirs.forEach((x,k)=>{if(team.played[1-w][k]&&team.ends[1-w][k]<=0){assert.equal(x.fight!.hp,team.ends[1-w][k]);assert.equal(x.wounds?.length,1)}});
+ }
+ assert.ok(seen,'in some fight one of the winning side fell');
 });
