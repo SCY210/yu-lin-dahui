@@ -5,11 +5,11 @@ import {isNature,petNatures,type NatureId} from './pet-natures';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=34;
+export const battleRulesVersion=35;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
  * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）；v21 等级压制从相差 10 级才开始（levelGrace）；v22 技能每级差距加大（skillGrowth）。 v24 秘术高一档（artTierSince）：每个秘术 Lv.1 就和灵宠自己最强的招差不多，修满明显更强。v25 普攻也能换掉（freeLoadoutSince）：四个携带技能随便选，四个都在冷却时本能地普通攻击一下。v26 固定出手顺序（turnOrderSince）：只有第一回合抽先后手，之后每回合同样的顺序，不再连着动两次；先出手的招和护体、偷袭照约战的意思算。；v28 昆仑四灵重调攻击（powerFrom）：三大护法回到珍稀一档，昆仑白泽比可买到的灵宠略强，首领战的首领仍按 v27（bossPowerV）；v29 白泽三项机制（baizeSince）并重调攻击；v31 白泽越级（baizeLift）；v32 去掉白泽越级，加强白泽技能倍数和数值（baizePower）；v33 白泽图（baizeBook）
- * v34 玄武的玄甲只挡一招，化形玄武的不动明王少回血。 */
+ * v34 玄武的玄甲只挡一招，化形玄武的不动明王少回血；v35 化形樱冠六角樱华蚀愈（wiltRule）。 */
 export const replayableFrom=2;
 /** 白泽的机制（v29 起，2026-12-12 宗主：白泽太弱了，加点机制）。洞悉万物：它的攻击不被五行克制减伤，对方的闪避（潜伏、扶摇、
  * 魂印以外的）对它无效；昆仑神火：暴击率翻倍（18% → 36%）；瑞兽不灭：复活以后本场攻击 ×1.2（神威）。斗法、约战、团体战和首领战里的灵宠
@@ -315,6 +315,14 @@ export const clearSkin={kind:'axolotl' as PetKind,below:0.5,guard:3,since:9};
 /** v12 起（2026-12-11 宗主）：透明的两回合完全不受伤（灼烧、中毒也不掉），这两回合每回合回复 10% 气血。
  * rounds 3: the rest of the round it turned clear in and two more; in 约战 the other side's next two moves. */
 export const clearImmune={since:12,rounds:3,heal:0.1};
+/** 樱华蚀愈（v35 起，2026-12-13 宗主：六角打不过麒麟太离谱）：化形的樱冠六角伤害低、靠透明和吸血撑，碰上带不动明王的坦克几乎
+ * 赢不了（化形 Lv.20、技能修满、带两个秘术，模拟里对碧玉麒麟约 1%、竹灵熊猫 1%、玄武 2%）。现在它每次打中对方，对方接下来两回合
+ * （约战里是对方接下来两次出手）秘术回的气血（不动明王）只剩三成；普通回血招、吸血、复活和魂印照旧，所以不带秘术的对局不变。
+ * 模拟（同档、各带破军和自己五行的秘术）：对麒麟约 35%、熊猫 38%、玄武 57%，对同档平均 44% → 52%。只有化形才有。 */
+export const wiltRule={kind:'axolotl' as PetKind,stage:'ascend' as FightStage,since:35,rounds:2,share:0.3};
+export const wilts=(f:Pick<Fighter,'kind'|'stage'>,v:number)=>v>=wiltRule.since&&f.kind===wiltRule.kind&&f.stage===wiltRule.stage;
+/** A 秘术 heal under 樱华蚀愈 is cut; `wilt` is only ever set from v35, so older battles heal as they did. */
+export const wiltHeal=(me:{wilt?:number},n:number)=>me.wilt?n*wiltRule.share:n;
 /** v17 起（2026-12-11 宗主：残血开局也得触发）：开打时气血就不到一半，一上场就变透明——斗法里是第 1、2 回合免伤、各回 10%，
  * 约战里是轮到任一方出招、它在场上时（开局、换上场都算）。之前要等它再挨一下才会触发。 */
 export const clearOpenSince=17;
@@ -359,7 +367,7 @@ export const petSkills:Record<PetKind,[Skill,Skill,Skill,Skill]>={
  tiger:[sk('swipe','虎扑','普通攻击',0),sk('rend','裂空爪','伤害 ×1.2，会心几率翻倍'),sk('crouch','虎踞','两回合受伤减半，下一击 ×2'),sk('storm','雷霆虎魄','连击 3 次，每次 ×0.6',4)],
  turtle:[sk('slam','甲撞','普通攻击',0),sk('shell','玄甲','到下一招前受伤减半，第一回合抢先'),sk('coil','玄蛇缠','伤害 ×1.1，中毒 3 回合'),sk('mountain','镇岳','伤害 ×1.5，防御 +40% 三回合',4)],
  kun:[sk('flap','振翅','普通攻击',0),sk('soar','扶摇','伤害 ×0.6，躲开对方下一次攻击'),sk('swallow','鲸吞','伤害 ×1.3，回复造成伤害一半的气血'),sk('nine','九万里','伤害 ×1.7，第一回合抢先出手',4)],
- axolotl:[sk('bubbleshot','泡泡弹','普通攻击，吐出一串泡泡',0),sk('heart','爱心光波','伤害 ×1.2，回复造成伤害一半的气血'),sk('zap','霹雷','伤害 ×1.5，30% 麻痹对方一回合'),sk('laser','樱花激光','伤害 ×1.9，无视防御',4)],
+ axolotl:[sk('bubbleshot','泡泡弹','普通攻击，吐出一串泡泡',0),sk('heart','爱心光波','伤害 ×1.2，回复造成伤害一半的气血'),sk('zap','霹雷','伤害 ×1.5，30% 麻痹对方一回合'),sk('laser','樱花激光','伤害 ×1.9，无视防御；化形被动「樱华蚀愈」：打中对方后，对方两回合内不动明王只回三成气血',4)],
  fairy:[sk('pat','拍打','普通攻击',0),sk('cry','撒娇','伤害 ×0.6，对方攻击 −20% 三回合'),sk('regen','月光','回复 25% 气血'),sk('tide','月亮之力','伤害 ×1.8',4)],
  psyduck:[sk('basic','抓挠','普通攻击',0),sk('veil','抱头','到下一招前受伤减半，第一回合抢先'),sk('surge','念力','伤害 ×1.5，被克制也不减'),sk('nourish','祈雨','回复 30% 气血',4)],
  arceus:[sk('butt','撞击','普通攻击',0),sk('jade','宇宙力量','防御 +40% 三回合'),sk('quake','制裁光砾','伤害 ×1.5'),sk('bliss','自我再生','两回合受伤减半，回复 15% 气血',4)],
@@ -582,7 +590,7 @@ export function seededRandom(seed:number){
 
 /** One pet in a fight; 约战 (lib/domain/pet-duel-rules.ts) uses the same. */
 export type Side={f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
- dodge:boolean;dodgeOdds:number;foiled:boolean;charged:boolean;stunned:boolean;/** 玄冰封只管战报文字。 */iced?:boolean;reborn:boolean;lastHit:boolean;acted:boolean;/** v26 上次攻击落空。 */missed?:boolean;/** 性格加的会心几率（v18） */critUp:number;/** 变透明用过了 */cleared?:boolean;/** 还透明几回合（v12，clearImmune） */clear?:number;
+ dodge:boolean;dodgeOdds:number;foiled:boolean;charged:boolean;stunned:boolean;/** 玄冰封只管战报文字。 */iced?:boolean;reborn:boolean;lastHit:boolean;acted:boolean;/** v26 上次攻击落空。 */missed?:boolean;/** 性格加的会心几率（v18） */critUp:number;/** 变透明用过了 */cleared?:boolean;/** 还透明几回合（v12，clearImmune） */clear?:number;/** 樱华蚀愈还剩几回合（v35，wiltRule） */wilt?:number;
  insight?:number;
  puni?:{shield:boolean;entered:boolean;memory:PuniMemory};puniBlocked?:boolean};
 type PuniMemory=Pick<Side,'hp'|'cd'|'burn'|'guard'|'weak'|'armor'|'slow'|'charged'|'stunned'|'iced'|'missed'|'foiled'|'dodge'|'dodgeOdds'>;
@@ -731,6 +739,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const crit=rand()<(opts.crit??0.18)+me.critUp;if(crit)dmg*=1.5;
   if(foe.guard)dmg*=0.5;
   const damage=Math.max(1,Math.round(dmg));foe.hp=Math.max(0,foe.hp-damage);
+  if(wilts(me.f,v)&&foe.hp>0)foe.wilt=wiltRule.rounds+1;
   puniDamaged(foe,me,v);
   return {damage,...(crit?{crit}:{}),...(el>1?{strong:true}:{}),...(el<1?{weak:true}:{})};
  };
@@ -791,7 +800,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   supportMove(effect,me,step);puniSealEffect(move.id,me,step);
   if(effect==='feint'&&hits[0]&&!hits[0].miss&&(v<dodgeOdds.since||rand()<dodgeOdds.feint)){foe.foiled=true;step.note='声东击西'}
   const share=art?.heal??moveHealShare(move.id,lv,v,me.f.kind);
-  if(share!==undefined){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(bodyOf(me.f)*share));step.heal=me.hp-before}
+  if(share!==undefined){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(art?wiltHeal(me,bodyOf(me.f)*share):bodyOf(me.f)*share));step.heal=me.hp-before}
   if(move.id==='swallow'||move.id==='heart'){const dealt=hits.reduce((n,h)=>n+h.damage,0),before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(dealt/2));if(me.hp>before)step.heal=me.hp-before}
   if(hits.length)step.hits=hits;
   resolveBook(me,effect,step);
@@ -821,7 +830,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
    if(me.burn&&me.clear)me.burn--;
    else if(me.burn&&me.hp>0&&!over()){const burn=Math.max(1,Math.round(bodyOf(me.f)*0.05));me.hp=Math.max(0,me.hp-burn);me.burn--;const poison=me.burnBy==='coil',step:BattleStep={round,by:(1-i) as 0|1,move:poison?'coil':'spark',name:poison?'中毒':'灼烧',burn,hp:hp()};fall(i,step);step.hp=hp();steps.push(step)}
    for(const k of Object.keys(me.cd) as SkillId[])if(me.cd[k])me.cd[k]!--;
-   if(!turns){if(me.guard)me.guard--;if(me.armor)me.armor--}if(me.weak)me.weak--;if(me.slow)me.slow--;if(me.clear)me.clear--;
+   if(!turns){if(me.guard)me.guard--;if(me.armor)me.armor--}if(me.weak)me.weak--;if(me.slow)me.slow--;if(me.clear)me.clear--;if(me.wilt)me.wilt--;
   }
   if(!over())for(const i of [0,1] as const){if(over())break;puniTurnEnd(s[i],s[1-i as 0|1],v,rand,e=>passive(i,e))}
  }
