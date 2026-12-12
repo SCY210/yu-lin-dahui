@@ -71,7 +71,8 @@ try{
  const hitStep=st.steps.at(-1),cls=n=>ui.root.findAll(x=>typeof x.props.className==='string'&&x.props.className.split(' ').includes(n));
  assert.equal(text(cls('pd-banner')[0]),hitStep.name,'the name of the move');
  const wait=ms=>act(async()=>{await new Promise(r=>setTimeout(r,ms))});
- await wait(400);
+ // the number pops up when the move lands (0.44 s)
+ await wait(520);
  const dmg=hitStep.hits[0];assert.ok(cls('pd-fx').some(x=>text(x).includes(dmg.miss?'闪避':`-${dmg.damage}`)),'the damage floats up');
  assert.ok(ui.root.findAllByType('iframe')[0].props.src.startsWith('/lingchong/arena.html?a=fire&as=adult&b=qing'),'mine on the left');
  await wait(1300);assert.equal(cls('pd-banner').length,0,'done acting');

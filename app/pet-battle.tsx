@@ -11,6 +11,7 @@ import {ropeOf} from '../lib/domain/pet-capture-rules';
 import Deferred from './deferred';
 import {DuelBlock} from './pet-duel';
 import {DuelStage} from './pet-duel-stage';
+import {arenaSrc,hitFacts} from './pet-arena';
 import {startDuel,type DuelFighter} from '../lib/domain/pet-duel-rules';
 import {teamFight,teamRules} from '../lib/domain/pet-team-battle';
 import {RaidBlock} from './pet-raid';
@@ -37,9 +38,10 @@ const sortiesOf=(battle:BattleView)=>battle.sorties??{left:0,cap:battle.limits.s
 function waitText(ms:number){const h=Math.floor(ms/3600000),m=Math.ceil(ms%3600000/60000);return h?`${h} 小时${m?` ${m} 分`:''}`:`${m} 分钟`}
 const relation=(a:string,b:string)=>{const f=elementFactor(a as never,b as never);return f>1?'克制对方':f<1?'被对方克制':'五行无克'};
 
-export function HpBar({hp,max,small}:{hp:number;max:number;small?:boolean}){
+/** `chip` (斗法舞台): a light bar stays behind for a moment where the 气血 was, so a hit shows how much it took. */
+export function HpBar({hp,max,small,chip}:{hp:number;max:number;small?:boolean;chip?:boolean}){
  const p=pct(hp,max);
- return <div className={'pb-hp'+(small?' small':'')} role="meter" aria-label="气血" aria-valuemin={0} aria-valuemax={max} aria-valuenow={hp}><i className={p<=25?'low':p<=50?'mid':''} style={{width:p+'%'}}/></div>;
+ return <div className={'pb-hp'+(small?' small':'')+(chip?' chip':'')} role="meter" aria-label="气血" aria-valuemin={0} aria-valuemax={max} aria-valuenow={hp}>{chip&&<b className="pb-hp-chip" style={{width:p+'%'}}/>}<i className={p<=25?'low':p<=50?'mid':''} style={{width:p+'%'}}/></div>;
 }
 
 /** A section that stays folded until its header is tapped: rules and other long notes on the 灵宠园 page. */
@@ -419,7 +421,7 @@ function BattleReplay({log,onClose,onRope}:{log:Log;onClose:()=>void;onRope?:()=
   if(at<0||!result)return;
   if(at>=steps.length){post({type:'arena:end',winner:result.winner});return}
   const s=steps[at];
-  post({type:'arena:step',by:s.by,move:s.move,passive:s.passive,hit:!!s.hits?.length&&!s.burn,miss:!!s.hits?.length&&s.hits.every(h=>h.miss||h.immune),heal:!!s.heal||!!s.clearHeal,burn:!!s.burn,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:1-s.by,clear:s.clear});
+  post({type:'arena:step',by:s.by,move:s.move,...hitFacts(s.hits),poison:!!s.burn&&s.name==='中毒',passive:s.passive,hit:!!s.hits?.length&&!s.burn,miss:!!s.hits?.length&&s.hits.every(h=>h.miss||h.immune),heal:!!s.heal||!!s.clearHeal,burn:!!s.burn,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:1-s.by,clear:s.clear});
   const t=setTimeout(()=>setAt(at+1),(s.down||s.rise?1700:1250)/(fast?2:1));return()=>clearTimeout(t);
  },[at,result,steps,post,fast]);
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose()};addEventListener('keydown',key);return()=>removeEventListener('keydown',key)},[onClose]);
@@ -431,10 +433,10 @@ function BattleReplay({log,onClose,onRope}:{log:Log;onClose:()=>void;onRope?:()=
  const hp=done&&result?result.hp.map((x,i)=>i===log.winner&&healed!==undefined?healed:x):shown?shown.hp:[log.attacker.hp,log.defender.hp];
  const back=healed!==undefined&&result&&healed>result.hp[log.winner]!?(log.at>=winnerMaxSince?`${names[log.winner]}赢了，回复上限 ${Math.round(winnerMaxShare*share*100)}% 的气血，现在 ${healed}。`:log.winner===1?`${names[1]}守住了家，气血回到开打前的 ${healed}。`:`${names[0]}赢了，补回这场掉的一半气血，现在 ${healed}。`):'';
  const won=log.winner===log.side;
- const src=`/lingchong/arena.html?a=${log.attacker.kind}&as=${log.attacker.stage}&b=${log.defender.kind}&bs=${log.defender.stage}`;
+ const src=arenaSrc(log.attacker,log.defender);
  return <div className="pb-replay" role="dialog" aria-modal="true" aria-label="斗法回放">
   <div className="pb-replay-box">
-   <div className="pb-replay-bars">{[log.attacker,log.defender].map((f,i)=><div key={i} className={i===1?'right':''}><b>{names[i]}</b><small>{petStageNames[f.stage]} Lv.{f.level} · {hp[i]}/{f.max}</small><HpBar hp={hp[i]} max={f.max}/></div>)}</div>
+   <div className="pb-replay-bars">{[log.attacker,log.defender].map((f,i)=><div key={i} className={i===1?'right':''}><b>{names[i]}</b><small>{petStageNames[f.stage]} Lv.{f.level} · {hp[i]}/{f.max}</small><HpBar hp={hp[i]} max={f.max} chip/></div>)}</div>
    <div className="pb-arena">{!flat&&<iframe key={take} ref={frame} src={src} title="斗法回放"/>}
     {shown&&!done&&<StepFloats key={at} step={shown}/>}{flat&&<p className="pet-note">这台设备不支持 3D 显示，下面照样逐回合显示战况。</p>}</div>
    <p className="pb-caption" aria-live="polite">{!result?(newer?'这场斗法用的是刚更新的规则，这个页面还是更新前的版本。刷新一下就能看回放。':'这场斗法是很早以前的规则打的，只能看结果。'):done?(won?`赢了！${log.knockout?'把对方打到重伤。':'打满回合，剩余气血比对方多。'}${back}`:`输了。${log.knockout?'被打到重伤，下一场活动它要歇着。':'打满回合，剩余气血比对方少。'}`):shown?caption(shown,names,log.v):'准备开打…'}</p>
@@ -456,8 +458,10 @@ function StepFloats({step:s}:{step:BattleStep}){
  for(const h of s.hits??[])marks.push(h.miss?{side:foe,text:'躲开',tone:'miss'}:h.immune?{side:foe,text:'透明',tone:'miss'}:{side:foe,text:`-${h.damage}`,tone:h.crit?'crit':'hit'});
  if(s.heal)marks.push({side:s.by,text:`+${s.heal}`,tone:'heal'});
  if(s.clearHeal)marks.push({side:s.by,text:`+${s.clearHeal}`,tone:'heal'});
- if(!marks.length)return null;
- return <div className="pb-floats" aria-hidden="true">{marks.map((m,i)=><b key={i} className={`${m.side?'right':'left'} ${m.tone}`} style={{animationDelay:`${i*0.18}s`}}>{m.text}</b>)}</div>;
+ // the move's name on the stage, on the side of the one using it
+ const move=!s.burn&&s.name?s.name:'';
+ if(!marks.length&&!move)return null;
+ return <div className="pb-floats" aria-hidden="true">{move&&<span className={'pb-move'+(s.by?' right':'')}>{move}</span>}{marks.map((m,i)=><b key={i} className={`${m.side?'right':'left'} ${m.tone}`} style={{animationDelay:`${0.44+i*0.16}s`}}>{m.text}</b>)}</div>;
 }
 function caption(s:BattleStep,names:string[],v:number){
  const who=names[s.by],foe=names[1-s.by];

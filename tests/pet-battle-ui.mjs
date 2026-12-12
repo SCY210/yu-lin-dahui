@@ -89,7 +89,7 @@ try{
  assert.ok(page().includes('扣 5 羽币'),'斗法输了扣羽币 shows on the loss');
  await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[lost],unseen:1})),open,run,busy:false}));
  await act(()=>button('回放').props.onClick());
- assert.equal(renderer.root.findAllByType('iframe')[0].props.src,'/lingchong/arena.html?a=qilin&as=adult&b=fire&bs=adult');
+ assert.equal(renderer.root.findAllByType('iframe')[0].props.src,'/lingchong/arena.html?a=qilin&as=adult&b=fire&bs=adult&ea=e&eb=f');
  assert.ok(page().includes('准备开打'));
  // 回放搞好一点 (宗主 2026-12-11): 2 倍速 while it plays; at the end every step is listed, and 再看一遍 starts it over
  await act(()=>button('1 倍速').props.onClick());assert.ok(button('2 倍速'));
