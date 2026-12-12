@@ -1,5 +1,5 @@
-// node tests/club-refresh-benchmark.mjs [轮数] [活动数] [--strict] [--adult]
-// 用独立 SQLite 和相同虚构数据，对比 514881b 与当前实现。轮换先后顺序，固定时间和新增行 ID。
+// node tests/club-refresh-benchmark.mjs [轮数] [活动数] [--strict] [--adult] [--score]
+// 用独立 SQLite 和相同虚构数据，光顾对比 514881b，--score 修正比分对比 3aad8da。轮换先后顺序，固定时间和新增行 ID。
 // 耗时扣除 SQLite 操作，保留垃圾回收。正文、校验码、写入响应和存储状态必须一致。
 import {build} from 'esbuild';
 import assert from 'node:assert/strict';
@@ -8,7 +8,8 @@ import {relative} from 'node:path';
 import {createHash} from 'node:crypto';
 import {sqliteD1} from './helpers/sqlite-d1.mjs';
 import {execFileSync} from 'node:child_process';
-const base='514881b',files=new Set(['club-maintenance','club-view','club-write','domain/automatic-coins','domain/pet-buffs','domain/realm-rating','history-key','incremental-store','store'].map(name=>'lib/'+name+'.ts'));
+const score=process.argv.includes('--score'),base=score?'3aad8da':'514881b';
+const files=new Set(['domain/season-points','domain/ranking','club-view-shared','club-maintenance','club-view','club-write','domain/automatic-coins','domain/pet-buffs','domain/realm-rating','history-key','incremental-store','store'].map(name=>'lib/'+name+'.ts'));
 mkdirSync('.test-output',{recursive:true});
 const count=Number(process.argv[2]||12), size=Number(process.argv[3]||150), strict=process.argv.includes('--strict');
 const hash=x=>createHash('sha256').update(x).digest('hex');
@@ -35,6 +36,10 @@ let now;Date.now=()=>now;
 let current={seq:500000};crypto.randomUUID=()=> '10000000-0000-4000-8000-'+String(++current.seq).padStart(12,'0');
 const {s,live,at}=sides[0].api.largeClub(size,80);now=at;
 if(process.argv.includes('--adult'))for(const p of s.players)if(p.pets)for(const pet of p.pets.items)pet.grownAt=at-42*86400000;
+if(score){
+ // 让同一份历史含有单双打，覆盖多个季度和不同月份。
+ for(const [i,m] of s.matches.entries())if(i%7===1&&m.eventId!==live.id){m.a=m.a.slice(0,1);m.b=m.b.slice(0,1)}
+}
 const url='https://club.invalid/api/club';
 const user=userId=>({userId,username:userId,displayName:userId,method:'password',email:''});
 const rows=[];
@@ -64,14 +69,30 @@ async function sameDB(){
 await sameDB();
 for(let i=-2;i<count;i++){
  now+=1000;
- const id='p'+(10+i),body={action:'petVisit',requestId:'bench-visit-'+(i+2),payload:{playerId:id}};
- await paired('write',i,async side=>{const t=side.clock(),r=await side.api.clubWrite(user('p4'),body,url),ms=side.clock()-t;assert.equal(r.status,200);return [ms,await r.text()]});
+ const id='p'+(10+i);
+ let body={action:'petVisit',requestId:'bench-visit-'+(i+2),payload:{playerId:id}};
+ if(score){
+  const stored=await sides[0].api.load();
+  const matches=stored.matches.filter(m=>m.status==='complete'&&(i%2===0?m.eventId===live.id:m.eventId===s.events[0].id));
+  const m=matches[(i+2)%matches.length],a=m.scoreA===21?17:21,b=a===21?17:21;
+  body={action:'score',requestId:'bench-score-'+(i+2),revision:stored.revision,
+   payload:{matchId:m.id,expectedA:m.a,expectedB:m.b,expectedGames:m.games,a,b,games:[{a,b}],reason:'虚构比分修正'}};
+ }
+ await paired('write',i,async side=>{const t=side.clock(),r=await side.api.clubWrite(user(score?'p0':'p4'),body,url),ms=side.clock()-t;assert.equal(r.status,200);return [ms,await r.text()]});
  await paired('afterWrite',i,side=>read(side,'p4'));
  for(const v of ['p6','p7','p8','p9'])await paired('warm',i,side=>read(side,v));
  if(i%3===0){await paired('owner',i,side=>read(side,'p0'));await paired('draft',i,side=>read(side,'p5',true));await sameDB()}
 }
 await sameDB();
-for(let i=0;i<count;i++){now+=15000;await paired('expired',i,side=>read(side,'p4'))}
+if(score){
+ // 换掉绑定对象以丢弃增量快照，另清空所有共享状态和历史结果，模拟数据冷读。模块本身已加载。
+ for(let i=0;i<count;i++){
+  for(const {api,name,d} of sides){
+   globalThis[name].DB={...d.db};api.clearSharedClubValues();api.clearSharedClubStates();
+  }
+  await paired('cold',i,side=>read(side,'p4'));
+ }
+}else for(let i=0;i<count;i++){now+=15000;await paired('expired',i,side=>read(side,'p4'))}
 for(const phase of ['live','ended']){
  if(phase==='ended')now=live.end+86400000;
  for(let i=-1;i<Math.max(4,count/2);i++){
@@ -89,4 +110,4 @@ for(const label of new Set(rows.map(r=>r.label))){
  }info.delta=Math.round((info.lab/info.main-1)*100)+'%';
 }
 console.table(summary);console.log({checks,strict,size,count});
-writeFileSync('.test-output/refresh-results.json',JSON.stringify({base,checks,strict,size,count,adult:process.argv.includes('--adult'),summary,rows},null,2));
+writeFileSync(score?'.test-output/score-'+size+(strict?'-strict':'')+'.json':'.test-output/refresh-results.json',JSON.stringify({base,checks,strict,size,count,adult:process.argv.includes('--adult'),summary,rows},null,2));

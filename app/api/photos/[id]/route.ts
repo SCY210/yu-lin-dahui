@@ -8,7 +8,7 @@ import {deleteStoredPhoto} from '../../../../lib/delete-photo';
 import {matchesPhotoEtag,photoCacheControl,photoEtag} from '../../../../lib/photo-cache';
 import {z} from 'zod';
 import {readAuthorizedPhoto} from '../../../../lib/photo-read';
-import {parsePhotoVariant,photoVariantVersion,deletePhotoObjects,readPhotoRepresentation} from '../../../../lib/photo-variants';
+import {requestedPhotoVariant,photoVariantVersion,deletePhotoObjects,readPhotoRepresentation} from '../../../../lib/photo-variants';
 export const dynamic='force-dynamic';
 function photoResponse(body:BodyInit|null,status=200,type='text/plain; charset=utf-8',etag?:string){
  return new Response(body,{status,headers:{'Content-Type':type,'X-Content-Type-Options':'nosniff','Cache-Control':etag?photoCacheControl:'private, no-store','Vary':'Cookie',...(etag?{'ETag':etag}:{})}});
@@ -20,19 +20,21 @@ export async function GET(req:Request,context:{params:Promise<{id:string}>}){
   if(access.status!==200)return photoResponse(access.status===401?'请登录':access.status===403?'请加入群组':'照片不存在',access.status);
   const {account:a,photo:p}=access;
   // A validator is useful only after fresh authentication and authorization.
-  const variant=parsePhotoVariant(new URL(req.url).searchParams.get('size'));
+  const variant=requestedPhotoVariant(p,new URL(req.url).searchParams.get('size'));
   const etag=await photoEtag(p,a.id,variant?photoVariantVersion(variant):undefined);
-  if(req.method==='GET'&&matchesPhotoEtag(req.headers.get('If-None-Match'),etag))return photoResponse(null,304,variant?'image/webp':p.type,etag);
+  const validator=req.method==='GET'?req.headers.get('If-None-Match'):null;
+  if(matchesPhotoEtag(validator,etag))return photoResponse(null,304,variant?'image/webp':p.type,etag);
   if(!env.BUCKET)return photoResponse('照片暂不可用',404);
-  const originalEtag=variant?await photoEtag(p,a.id):etag;
-  const object=await readPhotoRepresentation({photo:p,variant,bucket:env.BUCKET,images:env.IMAGES,originalUnchanged:req.method==='GET'&&matchesPhotoEtag(req.headers.get('If-None-Match'),originalEtag),
+  // 没带校验码的缩略图命中时无需再计算原图摘要。编码失败时才补算原图校验码。
+  const originalEtag=variant&&validator?await photoEtag(p,a.id):null;
+  const object=await readPhotoRepresentation({photo:p,variant,bucket:env.BUCKET,images:env.IMAGES,originalUnchanged:!!originalEtag&&matchesPhotoEtag(validator,originalEtag),
    isCurrent:async()=>!!await raw().prepare("SELECT id FROM photos WHERE id=? AND json_extract(payload,'$.key')=?").bind(p.id,p.key).first(),
   });
   if(!object)return photoResponse('照片暂不可用',404);
   // An unavailable encoder returns the original, with its own validator. A
   // later successful conversion must not be mistaken for the cached original.
-  const actualEtag=object.variant===variant?etag:originalEtag;
-  if(req.method==='GET'&&matchesPhotoEtag(req.headers.get('If-None-Match'),actualEtag)){
+  const actualEtag=object.variant===variant?etag:originalEtag??await photoEtag(p,a.id);
+  if(actualEtag!==etag&&matchesPhotoEtag(validator,actualEtag)){
    if(object.body instanceof ReadableStream)await object.body.cancel();
    return photoResponse(null,304,object.type,actualEtag);
   }

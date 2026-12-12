@@ -88,6 +88,11 @@ try{
  sqlite.sql.prepare('DELETE FROM photos WHERE id=?').run('avatar');denied(await read('avatar',smallTag,'GET','avatar'),404);writePhoto(avatar);
  fixture.env.IMAGES=undefined;
  assert.equal((await read('avatar',undefined,'GET','avatar')).headers.get('ETag'),smallTag,'persisted derivative survives missing binding');
+ // 未生成缩略图时使用原图校验码；已有原图校验码不能阻止后来生成的缩略图返回。
+ objects.delete([...objects.keys()].find(key=>key.endsWith('/avatar.webp')));
+ const unavailable=await read('avatar',undefined,'GET','avatar');
+ assert.equal(unavailable.headers.get('ETag'),token);
+ assert.equal((await read('avatar',token,'GET','avatar')).status,304);
  const fallback=await read('event-photo',undefined,'GET','preview');assert.equal(fallback.status,200);assert.equal(fallback.headers.get('Content-Type'),'image/jpeg');
  before=fixture.objectReads;assert.equal((await read('event-photo',fallback.headers.get('ETag'),'GET','preview')).status,304,'unchanged fallback need not transfer original again');assert.equal(fixture.objectReads,before,'small fallback revalidation skips all R2 reads');
  assert.equal((await read('avatar',token,'GET','arbitrary')).status,304,'unknown transforms use the original');

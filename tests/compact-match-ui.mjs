@@ -22,6 +22,9 @@ assert.equal((html({interactive:true,m:{...m,locked:true}}).match(/group-player-
 const completed={...m,status:'complete',start:now-60000,end:now,scoreA:21,scoreB:18,games:[{a:21,b:18}]};
 const result=html({m:completed});assert.ok(result.includes('is-complete'));assert.ok(result.includes('已完成'));assert.ok(result.includes('A 队<span class="match-sr-only"> · 胜</span>')&&result.includes('match-win-seal'),'the winner gets a seal; the label says so to screen readers');assert.ok(result.includes('is-loser')&&result.includes('score-win')&&result.includes('score-lose'));assert.ok(result.includes('比分 21 比 18'));assert.ok(result.includes('修正比分'));
 assert.ok(!html({m:completed,ctx:{...ctx,readOnly:true}}).includes('修正比分'),'read-only result cards cannot correct scores');
+const photoCard=html({m:completed,ctx:{...ctx,data:{...ctx.data,photos:[{id:'sample-photo',matchId:m.id,caption:'测试照片'}]}}});
+assert.match(photoCard,/src="\/api\/photos\/sample-photo\?size=preview"/);
+assert.match(photoCard,/href="\/api\/photos\/sample-photo"/);
 const plannedCtx={...ctx,data:{...ctx.data,events:[{...e,schedulingMode:'planned'}],rounds:[{id:'r',eventId:'e',pointsSlot:1,status:'playing',start:now,duration:15}]}};
 const unscoredPlaying=html({interactive:true,m:{...m,status:'playing',start:now,locked:true},ctx:plannedCtx});assert.equal((unscoredPlaying.match(/group-player-swap/g)??[]).length,4);assert.ok(unscoredPlaying.includes('待录分'));assert.ok(!/已锁定|锁定分组|解锁|进行中/.test(unscoredPlaying));assert.ok(html({m:completed,ctx:plannedCtx}).includes('已结束'));
 

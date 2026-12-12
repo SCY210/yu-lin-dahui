@@ -32,7 +32,7 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
     const creationAction=body.action==='friendSignup'&&friendSignupCreatesGuest(body.payload)?'friend':body.action;
     for (let attempt = 0; attempt < 5; attempt++) {
         // 常驻对象里用已经解码、维护好的这一版（只读），复制一份来改，省掉整个宗门的读取和解码
-        const { state: s, previous } = await loadClubStateForWrite(body.action);
+        const { state: s, previous } = await loadClubStateForWrite(body.action,body.payload);
         let a = s.accounts.find(a => a.id === user.userId);
         if (await committed(key))
             return response({ ok: true, duplicate: true });

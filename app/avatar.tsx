@@ -1,5 +1,5 @@
 'use client';
-import {useRef,useState,type CSSProperties} from 'react';
+import {useEffect,useRef,useState,type CSSProperties} from 'react';
 import {seasonPointsPolicy,type WinningStreaks} from '../lib/domain/season-points';
 import {useVisibleAvatarMotion} from '../lib/client/visible-avatar-motion';
 import {photoUrl} from '../lib/photo-url';
@@ -7,12 +7,33 @@ import {FramedAvatar} from './avatar-frame';
 import {frameName,wornFrame} from '../lib/domain/avatar-frame-catalog';
 import './avatar-fire.css';
 type AvatarPlayer={name?:string;avatarId?:string;avatarFrame?:string;avatarFrames?:{id:string}[];winningStreak?:WinningStreaks;losingStreak?:WinningStreaks};
+// 列表共用一个观察器。接近屏幕才提供受保护的照片地址，离开后仍保留已加载的头像。
+// 不支持观察器的浏览器沿用原生延迟加载。档案、领奖台等明确优先的头像始终直接加载。
+const waiting=new WeakMap<Element,()=>void>();
+let portraits:IntersectionObserver|undefined;
+function observePortrait(image:HTMLImageElement|null,ready:()=>void){
+ if(!image||typeof IntersectionObserver==='undefined'){ready();return}
+ portraits??=new IntersectionObserver(entries=>{
+  for(const entry of entries)if(entry.isIntersecting){
+   const show=waiting.get(entry.target);if(!show)continue;
+   waiting.delete(entry.target);portraits?.unobserve(entry.target);show();
+  }
+ },{rootMargin:'240px 0px'});
+ waiting.set(image,ready);portraits.observe(image);
+ return ()=>{if(waiting.get(image)===ready){waiting.delete(image);portraits?.unobserve(image)}};
+}
 export function AvatarImage({p,size='',eager=false}:{p?:AvatarPlayer;size?:string;eager?:boolean}){
  const [failedId,setFailedId]=useState<string|null>(null);
  const name=p?.name??'球友',avatarId=p?.avatarId;
- const custom=!!avatarId&&avatarId!==failedId;
+ const image=useRef<HTMLImageElement>(null);
+ const [readyId,setReadyId]=useState<string>();
+ useEffect(()=>{
+  if(!avatarId||eager||readyId===avatarId||failedId===avatarId)return;
+  return observePortrait(image.current,()=>setReadyId(avatarId));
+ },[avatarId,eager,readyId,failedId]);
+ const custom=!!avatarId&&avatarId!==failedId&&(eager||readyId===avatarId);
  // eslint-disable-next-line @next/next/no-img-element -- Protected photos require the browser's session cookies on the same-origin URL.
- return <img className={'avatar '+size} src={custom?photoUrl(avatarId!,'avatar'):'/default-avatar.svg'} alt={name+'的头像'} loading={eager?'eager':'lazy'} fetchPriority={eager?'high':'auto'} decoding="async" onError={custom?()=>setFailedId(avatarId!):undefined}/>;
+ return <img ref={image} className={'avatar '+size} src={custom?photoUrl(avatarId!,'avatar'):'/default-avatar.svg'} alt={name+'的头像'} loading={eager?'eager':'lazy'} fetchPriority={eager?'high':'auto'} decoding="async" onError={custom?()=>setFailedId(avatarId!):undefined}/>;
 }
 
 /** A winning streak shows a different cultivation sign as it grows, each with its own word on the seal:

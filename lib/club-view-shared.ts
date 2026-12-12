@@ -3,8 +3,8 @@ import type {State} from './domain/types';
 import {nextAliasEnd} from './domain/alias';
 import {month} from './domain/types';
 import {awardVotingClosesAt} from './domain/activity-voting';
-import {inactivityDeadline,realmLedger} from './domain/realm-rating';
-import {replayRating} from './domain/ranking';
+import {inactivityDeadline,replayWithLedger} from './domain/realm-rating';
+import {applyRatingReplay} from './domain/ranking';
 import {nextQuarterStart} from './ranking-quarter';
 import {madridEpoch} from './time-planning';
 import {clubViewValidUntil} from './club-read-cache';
@@ -73,16 +73,19 @@ export function sharedClubValue<T>(key:string,now:number,validUntil:()=>number,c
 /** The 修为 ledger of an unchanged stored revision (the maintenance coin reconciliation). */
 /** Keyed by the history version when the state has one (lib/history-key.ts): a 首领战 save leaves it alone. */
 const historyOrRevision=(s:State)=>historyKeyOf(s)??String(s.revision);
-export function sharedRealmLedger(s:State,now:number){return sharedClubValue('coin-ledger|'+historyOrRevision(s),now,()=>sharedHistoryValidUntil(s,now),()=>realmLedger(s,now))}
+function sharedReplay(s:State,now:number){
+ return sharedClubValue('coin-ledger|'+historyOrRevision(s),now,()=>sharedHistoryValidUntil(s,now),()=>replayWithLedger(s,now));
+}
+export function sharedRealmLedger(s:State,now:number){return sharedReplay(s,now).ledger}
 
 /** Same effect as mergeStrengthRating once the migration marker is set (it returns null): the clock-driven 修为
  * refresh of every player and the rating change list, computed once per revision and validity window. */
 function strengthResult(state:State,now:number){
  return sharedClubValue('strength|'+historyOrRevision(state),now,()=>sharedHistoryValidUntil(state,now),()=>{
-  // replayRating only mutates players and replaces ratingChanges. Do not clone/parse the entire
+  // applyRatingReplay only mutates players and replaces ratingChanges. Do not clone/parse the entire
   // club (especially audits and old derived history) to get an independent replay.
   const work={players:state.players.map(p=>({...p})),matches:state.matches,events:state.events,accounts:state.accounts,audits:state.audits,ratingChanges:[] as State['ratingChanges']};
-  replayRating(work,now);
+  applyRatingReplay(work,now,sharedReplay(state,now).live);
   return {players:new Map(work.players.map(p=>[p.id,{rating:p.rating,ratedGames:p.ratedGames}])),changes:work.ratingChanges};
  });
 }

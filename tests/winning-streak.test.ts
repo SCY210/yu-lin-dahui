@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState,type Match} from '../lib/domain/types';
 import {realmLedger,type RatedGame} from '../lib/domain/realm-rating';
-import {annualLeaderboard,doublesAnnualLeaderboard,doublesQuarterlyLeaderboard,leaderboard,singlesAnnualLeaderboard} from '../lib/domain/ranking';
+import {clubLeaderboards,doublesLeaderboard,singlesQuarterlyLeaderboard,annualLeaderboard,doublesAnnualLeaderboard,doublesQuarterlyLeaderboard,leaderboard,singlesAnnualLeaderboard} from '../lib/domain/ranking';
 import {gamePoints,scoreSeasonGames,winningStreakBonus} from '../lib/domain/season-points';
 import {projectClubState} from '../lib/club-view';
 import {clubViewValidUntil} from '../lib/club-read-cache';
@@ -53,6 +53,21 @@ test('Madrid quarter boundaries reset streaks; month views keep prior wins in th
  assert.equal(leaderboard(s,'2026-02',now).find(r=>r.playerId==='A')!.streakPoints,1);
  const q1=doublesQuarterlyLeaderboard(s,'2026-Q1',now).find(r=>r.playerId==='A')!,q2=doublesQuarterlyLeaderboard(s,'2026-Q2',now).find(r=>r.playerId==='A')!,year=doublesAnnualLeaderboard(s,2026,now).find(r=>r.playerId==='A')!;
  assert.equal(q1.streakPoints,3);assert.equal(q2.streakPoints,1);assert.equal(year.streakPoints,4);assert.equal(year.points,q1.points+q2.points);
+});
+
+test('五榜合算保留同季度跨月连胜，单双打分开，年度可以与所选月份不同',()=>{
+ const s=fixture();
+ s.matches.push(match('old','2025-11-02T12:00:00Z'),match('jan','2026-01-30T12:00:00Z'),
+  match('single','2026-01-31T12:00:00Z',false,true),match('feb','2026-02-01T12:00:00Z'),
+  match('later','2027-01-01T12:00:00Z',true,true),match('last','2027-02-01T12:00:00Z',true,true));
+ const ledger=realmLedger(s,now),all=clubLeaderboards(s,'2026-02',2027,now,ledger);
+ assert.deepEqual(all.monthly,doublesLeaderboard(s,'2026-02',now,ledger));
+ assert.equal(all.monthly.find(r=>r.playerId==='A')!.streakPoints,1);
+ assert.deepEqual(all.quarterly,doublesQuarterlyLeaderboard(s,'2026-Q1',now,ledger));
+ assert.deepEqual(all.annual,doublesAnnualLeaderboard(s,2027,now,ledger));
+ assert.deepEqual(all.singlesQuarterly,singlesQuarterlyLeaderboard(s,'2026-Q1',now,ledger));
+ assert.deepEqual(all.singlesAnnual,singlesAnnualLeaderboard(s,2027,now,ledger));
+ assert.equal(all.singlesAnnual.find(r=>r.playerId==='A')!.streakPoints,1);
 });
 
 test('friendly, handicap, cancelled, unfinished and future results do not affect streaks; no-show losses do',()=>{

@@ -9,7 +9,7 @@ import {create} from 'react-test-renderer';
 mkdirSync('.test-output',{recursive:true});
 await build({stdin:{contents:"export {Avatar} from './app/avatar';export {default as ProfileImagePreload} from './app/profile-image-preload';export {default as PlayerSocialCard} from './app/player-social-card';",resolveDir:process.cwd(),loader:'ts'},outfile:'.test-output/image-loading-ui.mjs',bundle:true,platform:'node',format:'esm',jsx:'automatic',external:['react','react/*','lucide-react'],loader:{'.css':'empty'}});
 const {Avatar,PlayerSocialCard,ProfileImagePreload}=await import(pathToFileURL(resolve('.test-output/image-loading-ui.mjs')).href);
-const saved=Object.fromEntries(['window','fetch','Image','setTimeout','clearTimeout','IS_REACT_ACT_ENVIRONMENT'].map(key=>[key,globalThis[key]]));
+const saved=Object.fromEntries(['window','fetch','IntersectionObserver','Image','setTimeout','clearTimeout','IS_REACT_ACT_ENVIRONMENT'].map(key=>[key,globalThis[key]]));
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 globalThis.window={matchMedia:()=>({matches:false})};
 globalThis.fetch=()=>{throw new Error('Image intent must not issue a duplicate fetch')};
@@ -38,6 +38,24 @@ try{
  await act(()=>ui.update(React.createElement(Avatar,{p:{...player,avatarId:'replacement-avatar'},eager:true})));
  assert.equal(image().props.src,'/api/photos/replacement-avatar?size=avatar','replacement avatars recover after an old image failed');
 
+ // 一次观察多个头像。屏外不挂照片地址，进入预取范围后保留到卸载，替换照片重新观察。
+ const observed=new Set();let notify,observers=0;
+ globalThis.IntersectionObserver=class{
+  constructor(fn,options){observers++;notify=fn;assert.equal(options.rootMargin,'240px 0px')}
+  observe(el){observed.add(el)}unobserve(el){observed.delete(el)}
+ };
+ await act(()=>ui.unmount());
+ const roster=(suffix='')=>React.createElement('div',null,...Array.from({length:20},(_,i)=>React.createElement(Avatar,{key:i,p:{avatarId:'face-'+i+suffix},eager:i===0})));
+ await act(async()=>{ui=create(roster(),{createNodeMock:()=>({})})});
+ const sources=()=>ui.root.findAllByType('img').map(row=>row.props.src).filter(url=>url.includes('/api/photos/'));
+ assert.equal(observers,1);assert.equal(observed.size,19);assert.deepEqual(sources(),['/api/photos/face-0?size=avatar']);
+ const first=[...observed].slice(0,3);
+ await act(()=>notify(first.map(target=>({target,isIntersecting:false}))));assert.equal(sources().length,1);
+ await act(()=>notify(first.map(target=>({target,isIntersecting:true}))));assert.equal(sources().length,4);assert.equal(observed.size,16);
+ await act(()=>notify(first.map(target=>({target,isIntersecting:false}))));assert.equal(sources().length,4);
+ await act(()=>ui.update(roster('-new')));assert.equal(sources().length,1);assert.equal(observed.size,19);
+ await act(()=>ui.unmount());ui=null;assert.equal(observed.size,0);
+ delete globalThis.IntersectionObserver;
  await mount(ProfileImagePreload,{player});
  const preload=ui.root.findByType('link');
  assert.equal(preload.props.href,'/api/photos/fictional-avatar?size=avatar');

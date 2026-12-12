@@ -115,16 +115,26 @@ export async function loadClubState(options:{incremental?:boolean;shared?:boolea
  * save() compares it with. When this isolate holds the shared state of the latest revision (the warm ClubReader nearly
  * always does), that read-only state is the snapshot and the write changes a copy, so the club is not read and decoded
  * again; otherwise the state is read as before and the snapshot is a copy. */
-export async function loadClubStateForWrite(action?:string):Promise<{state:State;previous:State}>{
+export async function loadClubStateForWrite(action?:string,payload?:unknown):Promise<{state:State;previous:State}>{
  const state=await loadClubState({incremental:true,shared:true});
  // 光顾只改球友。进行中的首领战可能同时结算，需允许改设置、球友，追加审计和流水，
  // 并照常校正自动奖励。每张表有独立的列表，历史行沿用只读引用，save 可跳过相同行。
- if(action==='petVisit'&&Object.isFrozen(state)){
+ // 仅确认是已完成的对局才缩小写入副本。首次录分会自动推进场地，仍须整份可写。
+ // 每次重试都重新查当前状态；校验、授权、对阵和旧比分检查留给 apply 原样执行。
+ const matchId=action==='score'&&payload&&typeof payload==='object'&&'matchId' in payload?payload.matchId:undefined;
+ const index=typeof matchId==='string'?state.matches.findIndex(m=>m.id===matchId):-1;
+ const correction=state.matches[index]?.status==='complete'?state.matches[index]:undefined;
+ if((action==='petVisit'||correction)&&Object.isFrozen(state)){
   const mutable=structuredClone({settings:state.settings,players:state.players,treasureRewardClaims:state.treasureRewardClaims});
   const copy={...state};
   for(const key of Object.keys(state) as (keyof State)[]){
    const value=state[key];
    if(Array.isArray(value)&&key!=='players'&&key!=='treasureRewardClaims')Object.assign(copy,{[key]:value.slice()});
+  }
+  if(correction){
+   const round=copy.rounds.findIndex(r=>r.id===correction.roundId);
+   if(round>=0)copy.rounds[round]=structuredClone(copy.rounds[round]);
+   copy.matches[index]=structuredClone(correction);
   }
   return {state:{...copy,...mutable},previous:state};
  }

@@ -11,7 +11,7 @@ const old=Object.fromEntries(['document','IntersectionObserver','IS_REACT_ACT_EN
 const listeners=new Set(),observed=new Set();let notify,renderer;
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 globalThis.document={hidden:false,addEventListener:(event,fn)=>{assert.equal(event,'visibilitychange');listeners.add(fn)},removeEventListener:(_event,fn)=>listeners.delete(fn)};
-globalThis.IntersectionObserver=class{constructor(callback){notify=callback}observe(element){observed.add(element)}unobserve(element){observed.delete(element)}};
+globalThis.IntersectionObserver=class{constructor(callback,options){if(options?.rootMargin)this.portrait=callback;else notify=callback}observe(element){if(this.portrait)this.portrait([{target:element,isIntersecting:true}]);else observed.add(element)}unobserve(element){observed.delete(element)}};
 const props={p:{name:'Fictional player',avatarId:'fixture-avatar',winningStreak:{singles:0,doubles:2}},size:'ranking-avatar'};
 try{
  await act(async()=>{renderer=create(React.createElement(Avatar,props),{createNodeMock:()=>({})})});

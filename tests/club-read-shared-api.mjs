@@ -96,6 +96,20 @@ try{
  const full=await api.loadClubStateForWrite('score');
  full.state.matches[0].a.push('replacement');
  assert.equal(JSON.stringify(previous),before);
+ // 仅修正已有结果时共享无关行。其余录分（包括第一次录分）可以安全推进下一轮。
+ const completed=previous.matches.find(m=>m.status==='complete');
+ const {state:edit}=await api.loadClubStateForWrite('score',{matchId:completed.id});
+ const target=edit.matches.find(m=>m.id===completed.id);
+ target.games[0].a=99;
+ edit.rounds.find(r=>r.id===completed.roundId).status='playing';
+ const other=previous.matches.find(m=>m.id!==completed.id);
+ assert.equal(edit.matches.find(m=>m.id===other.id),other);
+ assert.equal(JSON.stringify(previous),before);
+ const pending=previous.matches.find(m=>m.status==='published');
+ assert.ok(pending);
+ const {state:firstScore}=await api.loadClubStateForWrite('score',{matchId:pending.id});
+ assert.ok(firstScore.matches.every(m=>!Object.isFrozen(m)));
+ assert.equal(JSON.stringify(previous),before);
  await check('after direct SQL and isolated changes');
 
  // A pass that has to save is not shared: the reader gets the saved state, the next read shares the new revision.

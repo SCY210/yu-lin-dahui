@@ -23,11 +23,13 @@ const lurkPoints=(base:number,share:number|undefined,factor:number)=>share===und
 const moonPoints=(share:number|undefined,factor:number)=>share===undefined?0:seasonPointsPolicy.win*share*factor;
 const effectKey=(g:RatedGame)=>g.matchId+':'+g.gameIndex+':'+g.playerId;
 export function scoreSeasonGames(games:RatedGame[],scope:(game:RatedGame)=>string,rewardFactor:(game:RatedGame)=>1|0.5=()=>1,effects?:SeasonGameEffects){
- const streaks=new Map<string,number>();
+ const streaks=new Map<string,Map<string,number>>();
  return [...games].sort(replayOrder).map(game=>{
-  const key=JSON.stringify([game.playerId,scope(game)]),id=effects?effectKey(game):'',kept=!game.won&&!!effects?.kept.has(id);
-  const wins=game.won?(streaks.get(key)??0)+1:kept?streaks.get(key)??0:0;
-  streaks.set(key,wins);
+  let runs=streaks.get(game.playerId);
+  if(!runs)streaks.set(game.playerId,runs=new Map());
+  const key=scope(game),id=effects?effectKey(game):'',kept=!game.won&&!!effects?.kept.has(id);
+  const wins=game.won?(runs.get(key)??0)+1:kept?runs.get(key)??0:0;
+  runs.set(key,wins);
   const factor=rewardFactor(game),base=gamePoints(game,game.won?wins:0)*factor;
   const doublePoints=game.won&&effects?.doubled.has(id)?base:0,shieldPoints=!game.won&&effects?.shielded.has(id)?-base:0,petLurkPoints=game.won?0:lurkPoints(base,effects?.lurked?.get(id),factor),petSpiritPoints=game.won&&effects?.spirited?.has(id)?battleSpirit.seasonPoints*factor:0,petMoonPoints=game.won?moonPoints(effects?.moonlit?.get(id),factor):0;
   return {game,consecutiveWins:wins,rewardFactor:factor,upsetPoints:upsetBonus(game)*factor,streakPoints:game.won?winningStreakBonus(wins)*factor:0,doublePoints,shieldPoints,petLurkPoints,petSpiritPoints,petMoonPoints,keptStreak:kept,points:base+doublePoints+shieldPoints+petLurkPoints+petSpiritPoints+petMoonPoints};

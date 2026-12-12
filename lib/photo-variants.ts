@@ -19,7 +19,10 @@ let activeGenerations=0;
 
 /** Only these two variants can spend transformation/storage resources. */
 export function parsePhotoVariant(value:string|null):PhotoVariant|null{return value==='avatar'||value==='preview'?value:null}
-/** Include this token in the authorized browser validator, never the fallback's validator. */
+/** 小图直接走原图的校验码和存储路径。 */
+export function requestedPhotoVariant(photo:Pick<Photo,'size'>,value:string|null){
+ return photo.size<=originalOnlyMaxBytes?null:parsePhotoVariant(value);
+}
 export function photoVariantVersion(variant:PhotoVariant){return variantVersion+'-'+variant}
 
 async function originalKeyHash(key:string){

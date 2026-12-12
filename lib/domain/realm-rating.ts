@@ -87,9 +87,19 @@ type Rated={score:number;games:number};
  * their team's average (or, in individual mode, their own score) with the opponents' average; each
  * player uses their own K. Singles is the standard one-to-one case of the same formula. */
 export function gameChanges(a:Rated[],b:Rated[],winner:'a'|'b',doubles:DoublesExpectation=realmPolicy.doubles){
+ return changesWithAverages(a,b,winner,doubles).changes;
+}
+function changesWithAverages(a:Rated[],b:Rated[],winner:'a'|'b',doubles:DoublesExpectation){
  const average=(team:Rated[])=>team.reduce((n,p)=>n+p.score,0)/team.length,avg={a:average(a),b:average(b)};
- const team=(players:Rated[],side:'a'|'b')=>players.map(p=>{const opponent=avg[side==='a'?'b':'a'],k=kFactor(p.games),expected=expectedScore(doubles==='team'?avg[side]:p.score,opponent);return {delta:roundDelta(k*((winner===side?1:0)-expected)),k,expected,opponent}});
- return {a:team(a,'a'),b:team(b,'b')};
+ const team=(players:Rated[],side:'a'|'b')=>{
+  const opponent=avg[side==='a'?'b':'a'];
+  const shared=doubles==='team'?expectedScore(avg[side],opponent):undefined;
+  return players.map(p=>{
+   const k=kFactor(p.games),expected=shared??expectedScore(p.score,opponent);
+   return {delta:roundDelta(k*((winner===side?1:0)-expected)),k,expected,opponent};
+  });
+ };
+ return {avg,changes:{a:team(a,'a'),b:team(b,'b')}};
 }
 /** Deterministic replay of the given matches: match end time, match id, then game order.
  * A player whose previous rated game ended `inactivityMonths` before a match starts (or before `now`) restarts
@@ -120,10 +130,21 @@ export function replayRealmScores(s:Pick<State,'players'|'matches'>&Partial<Pick
   const beforeMatch=absent.length?new Map([...m.a,...m.b].map(id=>[id,{...rows.get(id)!}])):rows;
   const facts=absent.length?(['a','b'] as const).filter(team=>m[team].some(id=>absent.includes(id))).map(team=>({index:0,a:0,b:0,winner:team==='a'?'b' as const:'a' as const})):gameFacts(m);
   for(const g of facts){
-   const side=(ids:string[])=>ids.map(id=>beforeMatch.get(id)!),changes=gameChanges(side(m.a),side(m.b),g.winner,doubles),average=(ids:string[])=>ids.reduce((n,id)=>n+beforeMatch.get(id)!.score,0)/ids.length,teamAverage={a:average(m.a),b:average(m.b)};
-   const updates=(['a','b'] as const).flatMap(team=>m[team].map((id,i)=>({id,i})).filter(({id})=>!guests.has(id)&&(!absent.length||(absent.includes(id)&&g.winner!==team))).map(({id,i})=>{const row=rows.get(id)!,c=changes[team][i];
-    return {row,game:{matchId:m.id,eventId:m.eventId,gameIndex:g.index,playerId:id,side:team,won:g.winner===team,before:row.score,after:row.score+c.delta,delta:c.delta,k:c.k,expected:c.expected,opponent:c.opponent,team:teamAverage[team],start:m.start??m.end!,end:m.end!,margin:team==='a'?g.a-g.b:g.b-g.a,settled:settled(m),reset:restarted.delete(id)}}}));
-   for(const {row,game} of updates){row.score=game.after;row.games++;if(game.won)row.wins++;else row.losses++;games.push(game);onChange?.({kind:'game',playerId:game.playerId,at:game.end,before:game.before,after:game.after,delta:game.delta,game})}
+   const side=(ids:string[])=>ids.map(id=>beforeMatch.get(id)!);
+   const {changes,avg}=changesWithAverages(side(m.a),side(m.b),g.winner,doubles);
+   // 先按原顺序记录本局所有人的赛前分，再一起更新。复用回放列表，省掉每局的临时数组。
+   const first=games.length;
+   for(const team of ['a','b'] as const)for(let i=0;i<m[team].length;i++){
+    const id=m[team][i];
+    if(guests.has(id)||absent.length&&(!absent.includes(id)||g.winner===team))continue;
+    const row=rows.get(id)!,c=changes[team][i];
+    games.push({matchId:m.id,eventId:m.eventId,gameIndex:g.index,playerId:id,side:team,won:g.winner===team,before:row.score,after:row.score+c.delta,delta:c.delta,k:c.k,expected:c.expected,opponent:c.opponent,team:avg[team],start:m.start??m.end!,end:m.end!,margin:team==='a'?g.a-g.b:g.b-g.a,settled:settled(m),reset:restarted.delete(id)});
+   }
+   for(let j=first;j<games.length;j++){
+    const game=games[j],row=rows.get(game.playerId)!;
+    row.score=game.after;row.games++;if(game.won)row.wins++;else row.losses++;
+    onChange?.({kind:'game',playerId:game.playerId,at:game.end,before:game.before,after:game.after,delta:game.delta,game});
+   }
   }
   for(const id of counted)rows.get(id)!.last=m.end!;
   if(last.get(m.eventId)===i)for(const id of participants.get(m.eventId)!){const row=rows.get(id)!;row.held=row.games<realmPolicy.placementGames?rawRealmIndex(row.score):settleRealmIndex(row.held,row.score)}
@@ -135,7 +156,12 @@ export function replayRealmScores(s:Pick<State,'players'|'matches'>&Partial<Pick
 }
 export type RealmSnapshot=ReturnType<typeof realmProgress>&{ratedGames:number;wins:number;losses:number;placement:boolean;pendingGames:number;pendingChange:number};
 /** Visible realm and 修为 include only activities that have concluded; running ones show as pending. */
-export function realmLedger(s:Pick<State,'players'|'matches'|'events'>&Partial<Pick<State,'audits'>>,now=Date.now()){
+type LedgerState=Pick<State,'players'|'matches'|'events'>&Partial<Pick<State,'audits'>>;
+export function realmLedger(s:LedgerState,now=Date.now()){
+ return replayWithLedger(s,now).ledger;
+}
+/** 排场实力与实时积分取自同一次回放。已结算境界仍单独排除未结束活动。 */
+export function replayWithLedger(s:LedgerState,now:number){
  const adjustments=ratingAdjustments(s);
  const settled=settledMatchFilter(s,now),rated=(m:Match)=>isRatedMatch(m,now);
  // 没有尚未结算的计分局时，两次回放的对局和结算标记完全相同。
@@ -146,7 +172,7 @@ export function realmLedger(s:Pick<State,'players'|'matches'|'events'>&Partial<P
  const snapshot=new Map(s.players.map(p=>{const row=done.rows.get(p.id)!,liveRow=live.rows.get(p.id)!,pendingGames=(byPlayer.get(p.id)??[]).filter(g=>!g.settled).length;
   return [p.id,{...realmProgress(row.score,row.held),ratedGames:row.games,wins:row.wins,losses:row.losses,placement:row.games<realmPolicy.placementGames,pendingGames,pendingChange:pendingGames?liveRow.score-row.score:0} satisfies RealmSnapshot]}));
  /** games: every completed rated game, including running activities, for the live leaderboards. */
- return {snapshot,games:live.games,byPlayer};
+ return {live,ledger:{snapshot,games:live.games,byPlayer}};
 }
 export type RealmLedger=ReturnType<typeof realmLedger>;
 /** What members see during placement: no realm, stage or realm progress, only the settled count and 修为. */

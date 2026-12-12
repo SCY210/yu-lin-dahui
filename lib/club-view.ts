@@ -12,7 +12,7 @@ import {clubOwnerId,clubOwnerPlayerId,isClubOwner} from './domain/ownership';
 import {canManageAccount,canManageMembers} from './domain/member-managers';
 import {month,type State,type Account} from './domain/types';
 import {activeAvatarStreaks} from './domain/season-points';
-import {doublesLeaderboard as leaderboard,doublesQuarterlyLeaderboard as quarterlyLeaderboard,doublesAnnualLeaderboard as annualLeaderboard,singlesQuarterlyLeaderboard,singlesAnnualLeaderboard} from './domain/ranking';
+import {clubLeaderboards} from './domain/ranking';
 import {realmLedger,visibleRealm,type RealmSnapshot} from './domain/realm-rating';
 import {cancellationView} from './domain/cancellations';
 import {visibleActivityAcknowledgements} from './domain/activity-acknowledgement';
@@ -115,7 +115,9 @@ function projectView(s:State,a:Account,period:string,year:number,now:number,shar
  // 账本不读取化名或派生到场记录。使用原共享状态的历史版本，避免浅拷贝丢掉版本后再次回放。
  const computeShared=()=>{
   const ledger=shared?sharedRealmLedger(Object.isFrozen(base)?base:history,now):realmLedger(history,now);
-  return {ledger,monthly:activityId?[]:leaderboard(history,period,now,ledger),quarterly:activityId?[]:quarterlyLeaderboard(history,quarter,now,ledger),annual:activityId?[]:annualLeaderboard(history,year,now,ledger),singlesQuarterly:activityId?[]:singlesQuarterlyLeaderboard(history,quarter,now,ledger),singlesAnnual:activityId?[]:singlesAnnualLeaderboard(history,year,now,ledger),socialParts:activityId?{stats:[],funny:[],annual:[]}:socialHistoryParts(history,period,year,ledger.snapshot)}};
+  const standings=activityId?{monthly:[],quarterly:[],annual:[],singlesQuarterly:[],singlesAnnual:[]}:clubLeaderboards(history,period,year,now,ledger);
+  return {ledger,...standings,socialParts:activityId?{stats:[],funny:[],annual:[]}:socialHistoryParts(history,period,year,ledger.snapshot)};
+ };
  const {ledger,monthly,quarterly,annual,singlesQuarterly,singlesAnnual,socialParts}=shared?sharedClubValue((activityId?'activity|':'')+historyVersion+'|'+period+'|'+year,now,()=>sharedHistoryValidUntil(history,now),computeShared):computeShared();
  // Achievements and avatar streaks depend only on which drafts this viewer may see: members without drafts of their
  // own all share one result per revision.
