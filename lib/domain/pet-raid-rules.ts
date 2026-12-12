@@ -45,12 +45,16 @@ export function bossFighter(b:Pick<RaidBoss,'kind'|'name'|'level'|'max'|'hp'|'bo
 export const raidSurvive=0.5;
 /** 首领战奖励：前 10 名的羽币，第 11 名起每人 rest；第 2–6 名另有一颗护法灵蛋，第 1 名是白泽灵蛋 */
 export const raidPrizes={coins:[200,150,120,100,80,70,60,50,40,30],rest:20,guardianEggRanks:[2,6]} as const;
-/** 一场首领战的奖励（2026-12-11 宗主可以改）：coins 从第 1 名起的羽币，之后每人 rest；第 eggs[0]–eggs[1] 名各一颗护法灵蛋
- * （[0,0] 是不发）。第 1 名的白泽灵蛋不变。没改过就是 raidPrizes。 */
-export type RaidReward={coins:number[];rest:number;eggs:[number,number]};
-export const raidRewardOf=(r:{reward?:RaidReward}):RaidReward=>r.reward??{coins:[...raidPrizes.coins],rest:raidPrizes.rest,eggs:[...raidPrizes.guardianEggRanks]};
+/** 一场首领战的奖励（2026-12-11 宗主可以改）：coins 从第 1 名起的羽币，之后每人 rest；第 eggs[0]–eggs[1] 名各一颗护法灵蛋，
+ * 第 lead[0]–lead[1] 名各一颗白泽灵蛋（2026-12-12 宗主也能改；[0,0] 是不发，两段名次不重叠）。没改过就是 raidPrizes，
+ * 白泽灵蛋给第 1 名；改奖励以前存下的没有 lead，也是第 1 名。 */
+export type RaidReward={coins:number[];rest:number;eggs:[number,number];lead?:[number,number]};
+export const raidLeadRanks=[1,1] as const;
+export const leadRanks=(w:RaidReward):[number,number]=>w.lead?[w.lead[0],w.lead[1]]:[...raidLeadRanks];
+export const raidRewardOf=(r:{reward?:RaidReward}):RaidReward=>r.reward?{...r.reward,lead:leadRanks(r.reward)}:{coins:[...raidPrizes.coins],rest:raidPrizes.rest,eggs:[...raidPrizes.guardianEggRanks],lead:[...raidLeadRanks]};
 export const rewardCoins=(w:RaidReward,rank:number)=>w.coins[rank-1]??w.rest;
-export const rewardEgg=(w:RaidReward,rank:number)=>rank===1?'lead':w.eggs[0]>0&&rank>=w.eggs[0]&&rank<=w.eggs[1]?'guardian':null;
+const inRanks=([lo,hi]:readonly [number,number],rank:number)=>lo>0&&rank>=lo&&rank<=hi;
+export const rewardEgg=(w:RaidReward,rank:number)=>inRanks(leadRanks(w),rank)?'lead':inRanks(w.eggs,rank)?'guardian':null;
 /** how much one boss move may still take from this pet: all but 1 while it has half its 气血 or more */
 const capOf=(p:{hp:number;f:{max:number}})=>p.hp>=p.f.max*raidSurvive?p.hp-1:undefined;
 export function raidFight(team:RaidFighter[],boss:RaidFighter&{aoe?:number;aoeName?:string},seed:number,bv:number=battleRulesVersion,escorts:readonly RaidFighter[]=[]):RaidResult{

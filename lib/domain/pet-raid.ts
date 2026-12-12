@@ -6,7 +6,7 @@ import {activeCapture} from './pet-capture-rules';
 import {inDuel} from './pet-duel-store';
 import {battleSide,fightStage,hpRate,isWounded,petHp,raidBuffOn,setFight} from './pet-battle';
 import {battleBuffs,battleRulesVersion,sortieShare,woundHealAt} from './pet-battle-rules';
-import {bossFighter,raidPrizes,raidTeamLimit,raidRewardOf,rewardCoins,rewardEgg,type RaidReward,raidQueue,raidRulesVersion,timelineOf,escortsAfter,type RaidEvent,type RaidBoss,type RaidFighter} from './pet-raid-rules';
+import {bossFighter,raidPrizes,raidTeamLimit,raidRewardOf,rewardCoins,rewardEgg,leadRanks,type RaidReward,raidQueue,raidRulesVersion,timelineOf,escortsAfter,type RaidEvent,type RaidBoss,type RaidFighter} from './pet-raid-rules';
 import {petInfo,type PetKind} from './pet-catalog';
 import {isClubOwner} from './ownership';
 import {fail,type Account,type State} from './types';
@@ -28,7 +28,7 @@ export const raidCast:RaidCast=[{kind:'wolf',role:'护法'},{kind:'panda',role:'
 /** 白泽身边的三护法（2026-12-11 宗主）：各 1 万气血，全宗共享、倒下就没了（2026-12-12），和白泽一起上；灵宠随机打白泽或还没倒的护法。 */
 export const raidDefaults={price:5,guardianHp:50000,bossHp:100000,escortHp:10000,
  guardian:{level:100,boost:0.7,guard:1},boss:{level:100,boost:0.9,guard:3,aoe:3,aoeName:'万象天辉'}} as const;
-/** 名次奖励（表在 pet-raid-rules.ts，页面也要用）：第 1 名白泽蛋，第 2–6 名随机一颗护法蛋；羽币按名次，第 11 名起参与奖。 */
+/** 名次奖励（表在 pet-raid-rules.ts，页面也要用）：默认第 1 名白泽蛋，第 2–6 名随机一颗护法蛋；羽币按名次，第 11 名起参与奖。宗主可以改（petRaidEdit）。 */
 export {raidPrizes,raidTeamLimit};
 export const raidFeedLimit=30;
 
@@ -53,9 +53,12 @@ export const petRaidStartInput=z.object({endAt:z.number().int(),price:z.number()
 /** 防御倍数（2026-12-11 宗主可以实时调）：0.5–10 倍，按一位小数算。 */
 const guard=z.number().min(0.5).max(10).transform(x=>Math.round(x*10)/10);
 const coin=z.number().int().min(0).max(10000);
-/** 奖励（2026-12-11 宗主可以改）：从第 1 名起最多 50 个名次的羽币，之后每人一样多；护法灵蛋第几名到第几名，都是 0 就不发。 */
-const rewardInput=z.object({coins:z.array(coin).min(1).max(50),rest:coin,eggs:z.tuple([z.number().int().min(0).max(200),z.number().int().min(0).max(200)])}).strict()
- .refine(w=>w.eggs[0]===0&&w.eggs[1]===0||w.eggs[0]>=2&&w.eggs[0]<=w.eggs[1],{message:'护法灵蛋的名次要从第 2 名起、前小后大，不发就都填 0'});
+/** 奖励（2026-12-11 宗主可以改）：从第 1 名起最多 50 个名次的羽币，之后每人一样多；护法灵蛋、白泽灵蛋（2026-12-12）各是第几名到第几名，
+ * 都是 0 就不发，两段不能重叠（petRaidEdit 查，旧页面不带白泽灵蛋的名次）。 */
+const ranks=z.tuple([z.number().int().min(0).max(200),z.number().int().min(0).max(200)]),ranksOk=([a,b]:[number,number])=>a===0&&b===0||a>=1&&a<=b;
+const rewardInput=z.object({coins:z.array(coin).min(1).max(50),rest:coin,eggs:ranks,lead:ranks.optional()}).strict()
+ .refine(w=>ranksOk(w.eggs),{message:'护法灵蛋的名次要前小后大，不发就都填 0'})
+ .refine(w=>!w.lead||ranksOk(w.lead),{message:'白泽灵蛋的名次要前小后大，不发就都填 0'});
 export const petRaidEditInput=z.object({endAt:z.number().int().optional(),price:z.number().int().min(0).max(1000).optional(),hp:hp.optional(),guardianGuard:guard.optional(),bossGuard:guard.optional(),atk:guard.optional(),reward:rewardInput.optional(),
  /** 取消（on）或恢复某位参战球友的排名资格 */exclude:z.object({playerId:id,on:z.boolean()}).strict().optional(),
  /** 撤回某位球友打在现在这位首领身上的伤害：首领加回这么多气血，他的伤害扣掉这么多 */revoke:z.object({playerId:id,amount:hp}).strict().optional()}).strict();
@@ -180,7 +183,12 @@ export function petRaidEdit(s:State,a:Account,input:unknown,now:number){
  // 防御：只管还没被打倒的；已经开打的那一场照它开打时的防御打完，下一场起按新的
  for(const b of r.bosses)if(b.downAt===undefined){const g=b.role==='首领'?c.bossGuard:c.guardianGuard;if(g!==undefined)b.guard=g}
  if(c.atk!==undefined){if(c.atk===1)delete r.atk;else r.atk=c.atk}
- if(c.reward)r.reward={coins:c.reward.coins,rest:c.reward.rest,eggs:[c.reward.eggs[0],c.reward.eggs[1]]};
+ if(c.reward){
+  // 旧页面没带白泽灵蛋的名次：照现在的
+  const lead=c.reward.lead??leadRanks(raidRewardOf(r)),eggs=c.reward.eggs;
+  if(lead[0]&&eggs[0]&&lead[0]<=eggs[1]&&eggs[0]<=lead[1])fail('白泽灵蛋和护法灵蛋的名次不能重叠');
+  r.reward={coins:c.reward.coins,rest:c.reward.rest,eggs:[eggs[0],eggs[1]],lead:[lead[0],lead[1]]};
+ }
  if(c.exclude){
   const {playerId,on}=c.exclude;if(!r.damage[playerId])fail('这位球友没有参加这次首领战');
   const rest=(r.excluded??[]).filter(x=>x!==playerId);if(on)rest.push(playerId);

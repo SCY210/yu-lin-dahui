@@ -4,7 +4,7 @@ import {emptyState,type State} from '../lib/domain/types';
 import {affinityFor} from '../lib/domain/pet-catalog';
 import {appendTreasureLedger,treasureBalance} from '../lib/domain/treasure-ledger';
 import {advancePetRaid,advanceRaid,raidDue,petRaidEdit,petRaidHit,petRaidStart,petRaidStop,petRaidView,raidCoinsFor,raidOver,raidPrizes,type RaidCast} from '../lib/domain/pet-raid';
-import {bossFighter,raidFight,raidProject,raidSurvive,timelineOf,raidTiming,type RaidGo} from '../lib/domain/pet-raid-rules';
+import {bossFighter,raidFight,raidProject,raidRewardOf,raidSurvive,rewardEgg,timelineOf,raidTiming,type RaidGo} from '../lib/domain/pet-raid-rules';
 import {petDefense,petMaxHp,restingUntil} from '../lib/domain/pet-battle-rules';
 import {petBattleView} from '../lib/domain/pet-battle';
 import {realmLedger} from '../lib/domain/realm-rating';
@@ -252,18 +252,18 @@ test('宗主调球友攻击加成：下一场出手的灵宠都带上加成，�
  assert.ok(hit(s,2,now+5).team.every(x=>x.boost===undefined));
 });
 
-// 2026-12-11 宗主：首领战奖励也可以改；打倒白泽那一刻按改过的发，第 1 名的白泽灵蛋不变
+// 2026-12-11 宗主：首领战奖励也可以改；打倒白泽那一刻按改过的发（白泽灵蛋的名次见下一项）
 test('宗主改首领战奖励：只有宗主能改，名次和灵蛋范围要合理，打倒白泽时按改过的发',()=>{
  const s=fixture();petRaidStart(s,acct(s,0),{endAt:end},now,cast);const r=s.settings.petRaid!;
- assert.deepEqual(petRaidView(s,acct(s,1),now).raid!.reward,{coins:[...raidPrizes.coins],rest:raidPrizes.rest,eggs:[...raidPrizes.guardianEggRanks]});
+ assert.deepEqual(petRaidView(s,acct(s,1),now).raid!.reward,{coins:[...raidPrizes.coins],rest:raidPrizes.rest,eggs:[...raidPrizes.guardianEggRanks],lead:[1,1]});
  const reward={coins:[500,300],rest:0,eggs:[2,2] as [number,number]};
  assert.throws(()=>petRaidEdit(s,acct(s,1),{reward},now+1));
- assert.throws(()=>petRaidEdit(s,acct(s,0),{reward:{...reward,eggs:[1,3]}},now+1),/第 2 名起/);
+ assert.throws(()=>petRaidEdit(s,acct(s,0),{reward:{...reward,eggs:[1,3]}},now+1),/不能重叠/);
  assert.throws(()=>petRaidEdit(s,acct(s,0),{reward:{...reward,eggs:[4,3]}},now+1));
  assert.throws(()=>petRaidEdit(s,acct(s,0),{reward:{...reward,coins:[]}},now+1));
  assert.throws(()=>petRaidEdit(s,acct(s,0),{reward:{...reward,coins:[Number.NaN]}},now+1));
- petRaidEdit(s,acct(s,0),{reward},now+1);assert.deepEqual(r.reward,reward);
- assert.deepEqual(petRaidView(s,acct(s,1),now+2).raid!.reward,reward);
+ petRaidEdit(s,acct(s,0),{reward},now+1);assert.deepEqual(r.reward,{...reward,lead:[1,1]},'a page without the 白泽 ranks keeps them');
+ assert.deepEqual(petRaidView(s,acct(s,1),now+2).raid!.reward,{...reward,lead:[1,1]});
  assert.equal(raidCoinsFor(1,r.reward),500);assert.equal(raidCoinsFor(3,r.reward),0);
  // three members hit 白泽 in turn; the third brings it down
  r.stage=3;r.bosses.slice(0,3).forEach(b=>{b.hp=0;b.downAt=now});
@@ -274,6 +274,25 @@ test('宗主改首领战奖励：只有宗主能改，名次和灵蛋范围要�
   assert.equal(x.coins,[500,300,0][x.rank-1]);
   if(x.rank===1)assert.equal(x.egg!.kind,'dragon');else if(x.rank===2)assert.ok(['tiger','turtle','qilin'].includes(x.egg!.kind));else assert.equal(x.egg,undefined);
  }
+});
+
+// 2026-12-12 宗主：白泽灵蛋给第几名到第几名也能改，和护法灵蛋一样；不发就都填 0
+test('宗主改白泽灵蛋的名次：可以给多个名次或不发，和护法灵蛋不能重叠，旧的奖励照第 1 名',()=>{
+ const s=fixture();petRaidStart(s,acct(s,0),{endAt:end},now,cast);const r=s.settings.petRaid!;
+ const reward={coins:[100],rest:10,eggs:[3,3] as [number,number],lead:[1,2] as [number,number]};
+ assert.throws(()=>petRaidEdit(s,acct(s,0),{reward:{...reward,lead:[2,3]}},now+1),/不能重叠/);
+ assert.throws(()=>petRaidEdit(s,acct(s,0),{reward:{...reward,lead:[2,1]}},now+1),/前小后大/);
+ assert.throws(()=>petRaidEdit(s,acct(s,0),{reward:{...reward,lead:[0,2]}},now+1),/前小后大/);
+ petRaidEdit(s,acct(s,0),{reward},now+1);assert.deepEqual(r.reward,reward);
+ assert.deepEqual([1,2,3,4].map(k=>rewardEgg(r.reward!,k)),['lead','lead','guardian',null]);
+ assert.deepEqual([1,2].map(k=>rewardEgg({...reward,lead:[0,0]},k)),[null,null],'none');
+ assert.deepEqual([1,2].map(k=>rewardEgg({coins:[1],rest:0,eggs:[2,2]},k)),['lead','guardian'],'saved before: the 1st');
+ assert.deepEqual(raidRewardOf({reward:{coins:[1],rest:0,eggs:[2,2]}}).lead,[1,1]);
+ // the 1st and 2nd both get a 白泽 egg, the 3rd a 护法 one
+ r.stage=3;r.bosses.slice(0,3).forEach(b=>{b.hp=0;b.downAt=now});
+ let t=now+3;for(const i of [1,2]){r.bosses[3].hp=100000;const go=hit(s,i,t);t=go.end;advancePetRaid(s,t);heal(s,i)}
+ r.bosses[3].hp=1;const last=hit(s,3,t),first=timelineOf(last).events.find(e=>e.delta>0)!;advancePetRaid(s,first.t);
+ assert.deepEqual(r.prizes!.map(x=>[x.rank,x.egg?.kind==='dragon'?'lead':x.egg?'guardian':null,x.coins]),[[1,'lead',100],[2,'lead',10],[3,'guardian',10]]);
 });
 
 test('白泽（首领）不受五行克制：只有首领那一场带标记，两边都按 ×1；护法照旧克制；旧出手照原样回放',()=>{
