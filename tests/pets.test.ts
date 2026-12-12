@@ -23,6 +23,17 @@ function fixture(){
  return s;
 }
 const acct=(s:State,id:string)=>s.accounts.find(a=>a.id===id)!;
+test('山海三灵沿用宗主赠予，每人每种一只，不进入普通灵蛋和免费池',()=>{
+ const s=fixture(),owner=acct(s,'A'),deputy=acct(s,'C');deputy.role='admin';
+ for(const kind of ['fuzhu','bifang','dijiang'] as const){
+  assert.ok(!petDrawPool.includes(kind)&&!petEggOdds.some(o=>o.kind===kind));
+  assert.throws(()=>petGift(s,deputy,{playerId:'B',kind},t0),/只有宗主/);
+  const egg=petGift(s,owner,{playerId:'B',kind},t0);
+  assert.equal(egg.kind,kind);assert.equal(egg.source,'gift');
+  assert.throws(()=>petGift(s,owner,{playerId:'B',kind},t0+1),/已经有/);
+ }
+});
+
 /** n finished games for A and B against C and D, one an hour from `from`. */
 function play(s:State,from:number,n:number){
  for(let i=0;i<n;i++){
@@ -122,7 +133,7 @@ test('pet actions go through the command entry for members, and other members on
  const own=projectClubState(structuredClone(s),b,'2026-10',2026,t0);
  assert.equal(own.treasureShop.pets.items[0].affinity,2);
  const seenByOwner=projectClubState(structuredClone(s),acct(s,'A'),'2026-10',2026,t0).players.find(x=>x.id==='B') as Record<string,unknown>;
- assert.deepEqual(seenByOwner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','duck','moon','fairy','psyduck','arceus','pikachu'],'the owner may give any pet but the four boss-raid ones');
+ assert.deepEqual(seenByOwner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','duck','moon','fairy','psyduck','arceus','pikachu','fuzhu','bifang','dijiang'],'the owner may give nonexclusive pets outside boss raids');
  assert.equal(petDay(Date.parse('2026-10-01T22:30:00Z')),'2026-10-02','days follow Madrid time');
 });
 
@@ -139,7 +150,7 @@ test('a gift egg replaces the free egg, and the owner can take back a gift egg b
  // Taking back the egg in the nest moves the next unhatched egg in.
  await apply(s,owner,'petGiftRevoke',{playerId:'C',kind:'axolotl'},t0+2);
  assert.deepEqual(h.items.map(x=>x.kind),['duck']);assert.equal(h.nest,duck.id);assert.equal(duck.nestAt,t0+2);
- assert.deepEqual(seen().giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','moon','fairy','psyduck','arceus','pikachu'],'a gift-only pet once each; the others again and again');
+ assert.deepEqual(seen().giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','moon','fairy','psyduck','arceus','pikachu','fuzhu','bifang','dijiang'],'a gift-only pet once each; the others again and again');
  assert.ok(s.audits.some(x=>x.action==='petGiftRevoke'));
  // any pet may be given, a common or rare one more than once; a gift-only one once
  await apply(s,owner,'petGift',{playerId:'B',kind:'dragon'},t0+2);await apply(s,owner,'petGift',{playerId:'B',kind:'dragon'},t0+2);
