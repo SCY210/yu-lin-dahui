@@ -282,6 +282,11 @@ try{
   assert.ok(button('单挑')&&!button('团体战 · '),'单挑 to begin with');
   await act(()=>renderer.root.find(n=>n.type==='button'&&n.props.className==='team').props.onClick());
   assert.ok(page().includes('只算 1 次出征'));assert.equal(button('单挑 '),undefined);
+  // 卡片 / 列表 (宗主 2026-12-12): the old one-row list shows the same buttons; back to cards again
+  const ul=c=>renderer.root.findAll(n=>n.type==='ul'&&n.props.className?.startsWith(c)).length;
+  assert.equal(ul('pb-foes'),1);await act(()=>button('列表').props.onClick());assert.equal(ul('pb-foes'),0);assert.equal(ul('pb-opponents'),1);
+  assert.ok(button('团体战 · 2 对 2')&&button('光顾'),'the list has the same buttons');
+  await act(()=>button('卡片').props.onClick());assert.equal(ul('pb-foes'),1);
   await act(()=>button('团体战 · 2 对 2').props.onClick());
   const f=forms.at(-1);assert.equal(f.action,'petBattle');assert.deepEqual(f.values.team,['p1','p2'],'the one picked leads, as many as they have');
   assert.deepEqual(f.convert({...f.values,team:['p3','p1']}),{targetId:'B',petId:'p1',team:['p1','p3']},'in the list order');

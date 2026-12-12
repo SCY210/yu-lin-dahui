@@ -175,7 +175,7 @@ export function PetBattleSection({data,open,run,busy,viewId,active=true}:{data:C
 export function battleNews(battle:BattleView|undefined){
  return !!battle&&(battle.unseen>0||Object.keys(battle.capture?.away??{}).length>0);
 }
-const shownLogs=3,shownOpponents=6;
+const shownLogs=3,shownOpponents=6,foeViewKey='pet-battle-foe-view';
 function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;battle:BattleView;open:CardContext['open'];run:Run;busy:boolean;viewId?:string;active:boolean}){
  const capture=battle.capture,fighters=fightersOf(data,battle),[visit,setVisit]=useState<string|null>(null);
  const [pick,setPick]=useState(''),[replayId,setReplayId]=useState<string|null>(null),[closed,setClosed]=useState<string[]>([]),[allLogs,setAllLogs]=useState(false);
@@ -184,6 +184,9 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
  const [part,setPart]=useState<'raid'|'auto'|'duel'|null>(null),[allOpponents,setAllOpponents]=useState(false);
  // 团体战更显眼 (宗主 2026-12-12): 单挑 or 团体战 chosen above the opponents, and every card's big button says which
  const [mode,setMode]=useState<'one'|'team'>('one');
+ // 卡片 / 列表 (宗主 2026-12-12): the old one-row-each list kept beside the cards; the choice is remembered on this device
+ const [view,setViewState]=useState<'card'|'list'>(()=>{try{return localStorage.getItem(foeViewKey)==='list'?'list':'card'}catch{return 'card'}});
+ const setView=(x:'card'|'list')=>{setViewState(x);try{localStorage.setItem(foeViewKey,x)}catch{/* private mode */}};
  const raidShown=!!battle.raid&&(!!battle.raid.raid||!!battle.raid.canStart),duelShown=!!battle.duel,duelNews=!!battle.duel?.current;
  const showing=part==='raid'&&!raidShown||part==='duel'&&!duelShown?'auto':part??(duelNews?'duel':raidShown&&battle.raid?.raid?.on?'raid':'auto');
  const mine=fighters.find(p=>p.id===pick)??fighters.find(p=>p.id===viewId)??fighters.find(p=>p.carried)??fighters[0];
@@ -233,6 +236,10 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
  const opponents=[...battle.opponents].sort((x,y)=>Number(!!offReason(x))-Number(!!offReason(y))),listed=allOpponents?opponents:opponents.slice(0,shownOpponents);
  const ReplayOf=replay?.team?TeamReplay:BattleReplay;
  const canTeam=fit.length>1&&battle.opponents.some(o=>(o.team??0)>1),team=canTeam&&mode==='team';
+ // the one button that sets out against `o`: 团体战 · N 对 N in team mode, else 单挑 (挑战 when no team is possible)
+ const goButton=(o:Opponent,cls:string)=>{const off=offReason(o);
+  if(team){const n=Math.min(3,o.team??0,fit.length);return <button type="button" className={cls+' pb-team-go'} disabled={busy||!!why||n<2} onClick={()=>teamUp(o)}>{n<2?'对方只有 1 只能应战':`团体战 · ${n} 对 ${n}`}</button>}
+  return <button type="button" className={'secondary '+cls} disabled={busy||!!why||!!off} onClick={()=>challenge(o)}>{off||(canTeam?'单挑':'挑战')}</button>};
  const replayBox=replay&&<ReplayOf key={replay.id} log={replay} onClose={closeReplay} onRope={replay.ropeOffer&&!replay.ropeOffer.block&&balance>=cheapest?()=>{closeReplay();rope(replay)}:undefined}/>;
  if(!active)return replayBox||ropeBox?<>{replayBox}{ropeBox}</>:null;
  return <section className="pb-section" aria-label="斗法">
@@ -256,21 +263,24 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
   {fighters.length>1&&<div className="pb-pick" role="group" aria-label="出征的灵宠"><small>换出征的灵宠</small><div>{fighters.map(p=>{const f=battle.pets[p.id];
    return <button key={p.id} type="button" aria-pressed={p.id===mine?.id} onClick={()=>setPick(p.id)}><PetMark kind={p.kind} stage={p.stage} size="ring"/><span>{p.name||label(p.kind)}<HpBar hp={f.hp} max={f.max} small/></span></button>})}</div></div>}
   {why&&<p className="pet-note pb-why">{why}，现在不能出征。</p>}
-  {battle.opponents.length?<><h3 className="pb-sub">挑战谁 <small>{opponents.length} 位球友带着灵宠</small></h3>
+  {battle.opponents.length?<><div className="pb-sub-row"><h3 className="pb-sub">挑战谁 <small>{opponents.length} 位球友带着灵宠</small></h3>
+   <div className="pb-view" role="group" aria-label="对手显示方式"><button type="button" aria-pressed={view==='card'} onClick={()=>setView('card')}>卡片</button><button type="button" aria-pressed={view==='list'} onClick={()=>setView('list')}>列表</button></div></div>
    {canTeam&&<div className="pb-modes" role="group" aria-label="挑战方式">
     <button type="button" aria-pressed={!team} onClick={()=>setMode('one')}><span className="pb-mode-pets" aria-hidden="true">{mine&&<PetMark kind={mine.kind} stage={mine.stage} size="ring"/>}</span><b>单挑</b><small>1 只对 1 只</small></button>
     <button type="button" className="team" aria-pressed={team} onClick={()=>setMode('team')}><span className="pb-mode-pets" aria-hidden="true">{[mine,...fit.filter(p=>p.id!==mine?.id)].slice(0,3).map(p=>p&&<PetMark key={p.id} kind={p.kind} stage={p.stage} size="ring"/>)}</span><b>团体战</b><small>2–3 只一起上</small></button>
    </div>}
    {team&&<p className="pb-team-note">团体战：派 2–3 只轮流上场，对方也派同样只数；只算 1 次出征，赢了每击倒 1 只都有羽币。</p>}
-   <ul className={'pb-foes'+(team?' team':'')}>{listed.map(o=>{
+   {view==='list'?<ul className="pb-opponents">{listed.map(o=>
+    <li key={o.playerId}><PetMark kind={o.kind} stage={o.stage} size="ring"/><div><b>{o.name}</b><small>{label(o.kind)} · {petStageNames[o.stage]} Lv.{o.level}{o.standIn?' · 替补守家':''}{mine?` · ${relation(mine.kind,o.kind)}`:''}</small><HpBar hp={o.hp} max={o.max} small/></div>
+     <div className="pet-actions"><button type="button" className="ghost" onClick={()=>setVisit(o.playerId)}>光顾</button>{goButton(o,'')}</div></li>)}</ul>
+   :<ul className={'pb-foes'+(team?' team':'')}>{listed.map(o=>{
    const off=offReason(o),f=mine?elementFactor(mine.kind as never,o.kind as never):1;
    return <li key={o.playerId} className={off?'off':''}>
     <button type="button" className="pb-foe-visit" onClick={()=>setVisit(o.playerId)}>光顾</button>
     <PetMark kind={o.kind} stage={o.stage} size="entry"/><b>{o.name}</b><small>{label(o.kind)} · {petStageNames[o.stage]} Lv.{o.level}</small>
     <div className="pb-tags">{mine&&<em className={f>1?'up':f<1?'down':''}>{relation(mine.kind,o.kind)}</em>}{o.standIn&&<em>替补守家</em>}</div>
     <HpBar hp={o.hp} max={o.max} small/>
-    {team?(()=>{const n=Math.min(3,o.team??0,fit.length);return <button type="button" className="pb-foe-go pb-team-go" disabled={busy||!!why||n<2} onClick={()=>teamUp(o)}>{n<2?'对方只有 1 只能应战':`团体战 · ${n} 对 ${n}`}</button>})()
-     :<button type="button" className="secondary pb-foe-go" disabled={busy||!!why||!!off} onClick={()=>challenge(o)}>{off||(canTeam?'单挑':'挑战')}</button>}</li>})}</ul>
+    {goButton(o,'pb-foe-go')}</li>})}</ul>}
    {opponents.length>shownOpponents&&<button type="button" className="ghost pb-more" aria-expanded={allOpponents} onClick={()=>setAllOpponents(x=>!x)}>{allOpponents?'收起':`看全部 ${opponents.length} 位球友`}</button>}</>
    :<p className="pet-note">还没有别的球友携带破壳的灵宠。</p>}
   {capture&&<CaptureBlock capture={capture} mine={mine} v={v} blocked={unfit} open={open} busy={busy} balance={balance}/>}

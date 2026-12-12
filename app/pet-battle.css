@@ -180,3 +180,10 @@
 .pb-foes.team li{border-color:color-mix(in srgb,#f0782a 35%,var(--border));background:linear-gradient(180deg,color-mix(in srgb,#f0782a 8%,var(--card)),var(--card) 55%)}
 .pb-team-go{border:0;border-radius:10px;background:linear-gradient(90deg,#ffa53d,#f0782a);color:#fff;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 3px 10px rgb(240 120 42/.3)}
 .pb-team-go:disabled{background:var(--border);color:var(--muted-foreground);box-shadow:none;font-weight:500;cursor:default}
+/* 卡片 / 列表 (宗主 2026-12-12)：对手两种显示方式切换，列表就是原来一行一个的样子 */
+.pb-sub-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px}
+.pb-sub-row .pb-sub{margin:0!important}
+.pb-view{display:inline-flex;flex:none;padding:2px;border-radius:9px;background:color-mix(in srgb,var(--border) 55%,transparent)}
+.pb-view button{min-height:28px;padding:2px 10px;border:0;border-radius:7px;background:transparent;color:var(--muted-foreground);font:inherit;font-size:13px;cursor:pointer}
+.pb-view button[aria-pressed=true]{background:var(--card);color:#2c7a6b;font-weight:600;box-shadow:0 1px 3px rgb(0 0 0/.14)}
+.pb-opponents .pb-team-go{min-height:36px;padding:4px 10px}
