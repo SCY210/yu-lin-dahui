@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {emptyState,type Match,type State} from '../lib/domain/types';
 import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
-import {petEggSell,petFeed,petStage,holding,type PetRecord,petHide,petClaimInput,petEggBuyInput,petAscend,petBreak,petCare,petCarry,petClaim,petFruitBuy,petDay,petDrawPool,petEggBuy,petEggOdds,petGift,petGiftRevoke,petGrow,petHatch,petNest,petPillBuy,petQuicken,petRename,petView,petWarm,companionGames,countedGames,hatchProgress} from '../lib/domain/pets';
+import {petEggSell,petFeed,petStage,holding,type PetRecord,petHide,petClaimInput,petEggBuyInput,petAscend,petBreak,petCare,petCarry,petClaim,petFruitBuy,petDay,petDrawPool,petEggBuy,petEggOdds,petGift,petGiftRevoke,petGrow,petHatch,petNest,petNestOut,petPillBuy,petQuicken,petRename,petView,petWarm,companionGames,countedGames,hatchProgress} from '../lib/domain/pets';
 import {realmLedger} from '../lib/domain/realm-rating';
 import {levelFactor,petStats} from '../lib/domain/pet-battle-rules';
 import {giftPackNotices,treasureGiftPack} from '../lib/domain/gift-packs';
@@ -361,6 +361,25 @@ test('the egg in the nest can be swapped for another; the one taken out keeps it
  assert.equal(hatchProgress(a,later),3,'back in: two kept and one more');assert.equal(hatchProgress(b,later),3,'and the other keeps its three');
  assert.equal(s.audits.filter(x=>x.reason==='孵化巢换蛋').length,2);
  assert.throws(()=>petHatch(s,m,{petId:b.id},t0+12*hour),/还没放进孵化巢|孵化巢/);
+});
+
+test('移出孵化巢 (2026-12-12): the only egg comes back out to the ring, keeps its games, and can then be fed',()=>{
+ const s=fixture(),m=acct(s,'B'),p=s.players[1];
+ const egg=petClaim(s,m,{requestId:crypto.randomUUID()},t0,()=>0);
+ const main:PetRecord={id:crypto.randomUUID(),kind:'fire',at:t0,source:'shop',affinity:0,hatchedAt:t0};holding(p).items.push(main);
+ assert.equal(p.pets!.nest,egg.id,'the only egg sits in the nest');
+ play(s,t0+hour,2);
+ assert.throws(()=>petFeed(s,m,{petId:main.id,foodId:egg.id,requestId:crypto.randomUUID()},t0+4*hour),/孵化巢/);
+ petNestOut(s,m,{petId:egg.id},t0+4*hour);
+ assert.equal(p.pets!.nest,undefined,'the nest is empty');
+ petNestOut(s,m,{petId:egg.id},t0+4*hour);assert.equal(s.audits.filter(x=>x.action==='petNestOut').length,1,'once out, again is nothing');
+ play(s,t0+5*hour,3);
+ assert.equal(hatchProgress(egg,gamesOf(s,'B',t0+9*hour)),2,'out of the nest: the two kept, no more');
+ assert.equal(view(s,'B',t0+9*hour).items.find(x=>x.id===egg.id)?.inNest,false);
+ assert.ok(view(s,'B',t0+9*hour).items.find(x=>x.id===main.id)!.foods.includes(egg.id),'now it may be fed');
+ petFeed(s,m,{petId:main.id,foodId:egg.id,requestId:crypto.randomUUID()},t0+9*hour);
+ assert.ok(!p.pets!.items.some(x=>x.id===egg.id));
+ assert.throws(()=>petNestOut(s,m,{petId:main.id},t0+9*hour),/已经破壳/);
 });
 
 test('宗门赏赐 can give every 灵宠 item and 灵符: straight into each member, once per request, with a notice; a kept 破境丹 is taken free',()=>{

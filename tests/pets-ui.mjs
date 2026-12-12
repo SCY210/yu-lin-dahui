@@ -101,6 +101,10 @@ try{
  assert.ok(!button('200 羽币'),'no buying while some are held');
  await mount(data({items:[pet({inNest:false})],quicken:{name:'催灵火',price:200,held:2}}));
  assert.ok(page().includes('你有 2 把宗门赏赐的催灵火'));
+ // 移出孵化巢 (宗主 2026-12-12): even the only egg can come back out of the nest
+ await mount(data({items:[pet()],nest:'e1'}));
+ await act(()=>button('移出孵化巢').props.onClick());
+ assert.equal(forms.at(-1).action,'petNestOut');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1'});assert.ok(forms.at(-1).description.includes('可以喂给'));
  await mount(data({items:[pet({inNest:false})]}));
  await act(()=>button('放入孵化巢').props.onClick());
  assert.equal(forms.at(-1).action,'petNest');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1'});
@@ -111,6 +115,7 @@ try{
  assert.equal(shownTab(),'灵宠','picking a pet in the ring shows it');
  // 换蛋: the egg in the nest goes back to the ring with its progress
  assert.equal(button('换进孵化巢').props.disabled,false);
+ assert.ok(!button('移出孵化巢'),'not for an egg already out');
  await act(()=>button('换进孵化巢').props.onClick());
  assert.equal(forms.at(-1).title,'换蛋');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1'});assert.ok(forms.at(-1).description.includes('保留已孵的 2.5 局进度'),forms.at(-1).description);
  assert.ok(page().includes('在储物戒里等着，已孵 2.5 局'));

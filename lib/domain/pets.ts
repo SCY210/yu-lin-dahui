@@ -18,6 +18,7 @@ const requestId=z.string().uuid();
 const careCount=z.number().int().min(0).max(100);
 export const petClaimInput=z.object({requestId}).strict();
 export const petNestInput=z.object({petId:id}).strict();
+export const petNestOutInput=z.object({petId:id}).strict();
 export const petWarmInput=z.object({petId:id}).strict();
 export const petHatchInput=z.object({petId:id}).strict();
 export const petGrowInput=z.object({petId:id}).strict();
@@ -73,7 +74,7 @@ export function quickensHeld(p:Pick<Player,'pets'>){
  const got=(p.pets?.quickenGifts??[]).reduce((n,g)=>n+g.quantity,0);
  return Math.max(0,got-(p.pets?.quickensUsed??0));
 }
-const schemas={petNature:petNatureInput,petPeachBuy:petPeachBuyInput,petPeachFeed:petPeachFeedInput,petOwnerBoost:petOwnerBoostInput,petEggSell:petEggSellInput,petFeed:petFeedInput,petHide:petHideInput,petBreak:petBreakInput,petClaim:petClaimInput,petNest:petNestInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput,petGiftRevoke:petGiftRevokeInput,petEggBuy:petEggBuyInput,petQuicken:petQuickenInput,petVisit:petVisitInput,petFruitBuy:petFruitBuyInput};
+const schemas={petNature:petNatureInput,petPeachBuy:petPeachBuyInput,petPeachFeed:petPeachFeedInput,petOwnerBoost:petOwnerBoostInput,petEggSell:petEggSellInput,petFeed:petFeedInput,petHide:petHideInput,petBreak:petBreakInput,petClaim:petClaimInput,petNest:petNestInput,petNestOut:petNestOutInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput,petGiftRevoke:petGiftRevokeInput,petEggBuy:petEggBuyInput,petQuicken:petQuickenInput,petVisit:petVisitInput,petFruitBuy:petFruitBuyInput};
 export const petActions=[...Object.keys(schemas),...petBattleActionNames,...petCaptureAdminActions,...petBattleAdminActions];
 /** A member's own pet actions touch only their own record, so they may rebase onto newer data (app/api/club/route.ts). */
 export const petSelfActions=petActions.filter(a=>a!=='petGift'&&a!=='petGiftRevoke'&&a!=='petOwnerBoost'&&!([...petCaptureAdminActions,...petBattleAdminActions] as readonly string[]).includes(a));
@@ -263,6 +264,17 @@ export function petNest(s:State,a:Account,input:unknown,now:number){
  if(current&&!current.hatchedAt&&current.nestAt!==undefined){current.nestSpans=[...(current.nestSpans??[]),[current.nestAt,now]];current.nestAt=undefined}
  h.nest=pet.id;pet.nestAt=now;
  if(current&&!current.hatchedAt)s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petNest',reason:'孵化巢换蛋',changes:{playerId:p.id,out:current.id,in:pet.id}});
+ return pet;
+}
+/** 移出孵化巢（2026-12-12 宗主）：只有一颗蛋时没法换蛋，也就没法把它拿出来喂掉；现在可以直接拿回储物戒，孵化巢空着。
+ * 拿出来的蛋保留已孵的局数，以后放回去接着算（和换蛋一样记在 nestSpans）。已经拿出来的再按一次不报错。 */
+export function petNestOut(s:State,a:Account,input:unknown,now:number){
+ const c=petNestOutInput.parse(input),p=member(s,a,'孵蛋'),h=holding(p),pet=petOf(p,c.petId);
+ if(pet.hatchedAt)fail('它已经破壳了');
+ if(h.nest!==pet.id)return pet;
+ if(pet.nestAt!==undefined){pet.nestSpans=[...(pet.nestSpans??[]),[pet.nestAt,now]];pet.nestAt=undefined}
+ h.nest=undefined;
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petNestOut',reason:'移出孵化巢',changes:{playerId:p.id,petId:pet.id,kind:pet.kind}});
  return pet;
 }
 /** 捂蛋：每天第一次长按孵化巢里的蛋，算半局。 */
@@ -470,6 +482,7 @@ export function applyPets(s:State,a:Account,action:string,input:unknown,now:numb
   case 'petGift':petGift(s,a,parsed.payload,now);break;
   case 'petGiftRevoke':petGiftRevoke(s,a,parsed.payload,now);break;
   case 'petNest':petNest(s,a,parsed.payload,now);break;
+  case 'petNestOut':petNestOut(s,a,parsed.payload,now);break;
   case 'petWarm':petWarm(s,a,parsed.payload,now);break;
   case 'petHatch':petHatch(s,a,parsed.payload,now);break;
   case 'petGrow':petGrow(s,a,parsed.payload,now);break;

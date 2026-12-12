@@ -94,6 +94,8 @@ function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props
  const inNest=nestBusy?pets.items.find(x=>x.id===pets.nest):undefined;
  const nest=()=>inNest?open('换蛋','petNest',{petId:pet.id},[],v=>({petId:v.petId}),`把${title(inNest)}从孵化巢拿回储物戒，换${title(pet)}进去。拿出来的蛋保留已孵的 ${Math.round(inNest.hatch*10)/10} 局进度，以后放回去接着算。之后你每打完一局计分小局算 1 局，满 ${petHatchGames} 局破壳。`)
   :open('放入孵化巢','petNest',{petId:pet.id},[],v=>({petId:v.petId}),`把${title(pet)}放进孵化巢。之后你每打完一局计分小局算 1 局，满 ${petHatchGames} 局破壳。`);
+ // 移出孵化巢 (宗主 2026-12-12): the only egg can be taken back out too, so it can be fed or sold like any other
+ const nestOut=()=>open('移出孵化巢','petNestOut',{petId:pet.id},[],v=>({petId:v.petId}),`把${title(pet)}从孵化巢拿回储物戒，孵化巢空着。它保留已孵的 ${Math.round(pet.hatch*10)/10} 局进度，以后放回去接着算；拿出来后可以喂给已破壳的灵宠。`);
  if(pet.stage==='egg'){
   const pct=Math.round(pet.hatch/petHatchGames*100),quicken=pets.quicken;
   const held=quicken?.held??0;
@@ -109,7 +111,7 @@ function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props
    {pet.inNest&&!pet.canHatch&&held>0&&<button type="button" className="primary" disabled={busy} onClick={useHeld}>{`烧${quicken!.name}（宗门赏赐，还有 ${held} 把），马上破壳`}</button>}
    {!pet.inNest&&held>0&&<p className="pet-note">你有 {held} 把宗门赏赐的{quicken!.name}，放进孵化巢后可以烧，蛋马上破壳。</p>}
    {pet.inNest&&!pet.canHatch&&held<1&&quicken&&<button type="button" className="secondary" disabled={busy||balance<quicken.price} onClick={hurry}>{balance<quicken.price?`${quicken.name} · 羽币不够`:`烧${quicken.name} · ${count(quicken.price)} 羽币，马上破壳`}</button>}
-   <div className="pet-actions"><HideButton pet={pet} pets={pets} open={open} busy={busy}/><EggSellButton pet={pet} open={open} busy={busy}/></div>
+   <div className="pet-actions">{pet.inNest&&<button type="button" className="ghost" disabled={busy} onClick={nestOut}>移出孵化巢</button>}<HideButton pet={pet} pets={pets} open={open} busy={busy}/><EggSellButton pet={pet} open={open} busy={busy}/></div>
   </div>;
  }
  const stage=pet.stage as Exclude<PetStage,'egg'>;
