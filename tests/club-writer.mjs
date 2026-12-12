@@ -1,0 +1,85 @@
+// 写入转交 (lib/club-reader.ts writeViaClubReader, 2026-12-12): POST /api/club hands the write to the club's one warm
+// ClubReader, which changes a copy of its decoded state instead of reading and decoding the whole club again. The saved
+// club and the answers must be exactly what the Worker writes by itself; a failing Object falls back, a write it already
+// saved answers as a duplicate, and the shared read-only state is never changed in place.
+// Fictional club, local SQLite, a fake Durable Object namespace; no remote bindings or production records.
+import assert from 'node:assert/strict';
+import {build} from 'esbuild';
+import {mkdirSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {sqliteD1} from './helpers/sqlite-d1.mjs';
+mkdirSync('.test-output',{recursive:true});
+const fixture=globalThis.__clubWriter={env:{CF_VERSION_METADATA:{id:'test-build',timestamp:''}},user:null};
+await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';export {ClubReader} from './lib/club-reader-object';export {save,load} from './lib/store';export {clearSharedClubStates} from './lib/club-maintenance';export {clearSharedClubValues,freezeSharedArrays} from './lib/club-view-shared';export {club} from './tests/helpers/performance-fixture';export {emptyState,month} from './lib/domain/types';export {affinityFor} from './lib/domain/pet-catalog';export {appendTreasureLedger} from './lib/domain/treasure-ledger';`,resolveDir:process.cwd(),loader:'ts'},
+ bundle:true,platform:'node',format:'esm',outfile:'.test-output/club-writer.mjs',alias:{'@':resolve('.')},external:['react','react-dom'],logLevel:'error',plugins:[{name:'f',setup(b){
+ b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'fixture'}));
+ b.onResolve({filter:/(?:^|\/)auth$/},()=>({path:'auth',namespace:'fixture'}));
+ b.onLoad({filter:/.*/,namespace:'fixture'},a=>({loader:'js',contents:a.path==='env'?'export const env=globalThis.__clubWriter.env;export class DurableObject{constructor(ctx,env){this.ctx=ctx;this.env=env}}':'export const getAppUser=async()=>globalThis.__clubWriter.user;export const getAppCredential=async()=>null;export const passwordEnabled=async()=>true;'}));
+}}]});
+const api=await import(pathToFileURL(resolve('.test-output/club-writer.mjs')).href);
+const realNow=Date.now;let now;Date.now=()=>now;
+const origin='https://club.invalid';
+const asUser=a=>({userId:a.id,method:'password',username:a.id,displayName:'道友'+a.id,email:'',fullName:null});
+const kinds=['fire','qing','water','dragon','turtle','qilin','phoenix','kun','tiger','duck'];
+// count the whole-table reads (the full load a write used to do every time)
+const databases=[];
+function database(){const d=sqliteD1(),{prepare}=d.db;d.fullReads=0;d.db.prepare=(sql,...a)=>{if(/^SELECT id,payload FROM /.test(sql))d.fullReads++;return prepare(sql,...a)};databases.push(d);return d}
+// a fake namespace: one ClubReader per database; `broken` fails the call, `lost` saves and then loses the answer
+let calls=0,broken=false,lost=false;
+function binding(env){const reader=new api.ClubReader({},env);return {idFromName:name=>{assert.equal(name,'club');return name},get:()=>({fetch:async request=>{calls++;if(broken)throw new Error('Durable Object reset');
+ for(const v of request.headers.values())assert.ok(/^[ -~]*$/.test(v),'ASCII header values only');
+ const r=await reader.fetch(request);if(lost)throw new Error('connection lost after the write');
+ const h=r.headers;Object.defineProperty(r,'headers',{value:new Proxy(h,{get(t,k){if(k==='set'||k==='append'||k==='delete')return()=>{throw new TypeError("Can't modify immutable headers.")};const v=Reflect.get(t,k,t);return typeof v==='function'?v.bind(t):v}})});return r}})}}
+const forget=()=>{api.clearSharedClubValues();api.clearSharedClubStates()};
+try{
+ const {s}=api.club(14,16);now=s.events.at(-1).end+86400000;
+ let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+ s.players.forEach(p=>{p.pets={items:Array.from({length:3},(_,k)=>({id:`${p.id}-${k}`,kind:kinds[Math.floor(rnd()*10)],source:'draw',at:now-40*86400000,hatchedAt:now-40*86400000,grownAt:now-30*86400000,affinity:api.affinityFor(12,'fire'),curve:3})),carry:[{petId:`${p.id}-0`,at:now-30*86400000}]};
+  api.appendTreasureLedger(s,{playerId:p.id,delta:500,kind:'grant',reason:'b',actor:'p0',at:now-1000,requestId:crypto.randomUUID()})});
+ const member=s.accounts[3],other=s.accounts[4];
+ const here=database(),there=database();
+ for(const d of [here,there]){fixture.env.DB=d.db;await api.save(structuredClone(s),'seed',api.emptyState());for(const key of ['owner-request:correct-thursday-oct8-date:v1','owner-request:thursday-six-equal-337:v1']){const prior=await api.load();await api.save(structuredClone(prior),key,prior)}}
+ const post=async(account,action,payload,requestId=crypto.randomUUID())=>{fixture.user=asUser(account);const r=await api.POST(new Request(origin+'/api/club',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({action,payload,requestId,actor:account.id})}));return {status:r.status,body:await r.json()}};
+ const read=async account=>{fixture.user=asUser(account);const r=await api.GET(new Request(origin+'/api/club?month='+api.month(now)));assert.equal(r.status,200);return r.text()};
+ const pid=a=>s.players.find(p=>p.id===a.playerId);
+ const writes=[[member,'petGuards',{petIds:[`${pid(member).id}-1`,`${pid(member).id}-0`]}],[other,'petVisit',{playerId:pid(member).id}],[member,'petGuards',{petIds:[]}],[member,'petGuards',{petIds:['nope']}]];
+ const run=async()=>{const out=[];for(const [a,action,payload] of writes){now+=60000;await read(a);out.push(await post(a,action,payload))}return out};
+ // in the Worker alone
+ forget();delete fixture.env.CLUB_READER;fixture.env.DB=here.db;const alone=await run();
+ assert.deepEqual(alone.map(x=>x.status),[200,200,200,400]);
+ // through the Object, its shared arrays frozen so any in-place change of the read-only state fails loudly
+ api.freezeSharedArrays(true);
+ forget();now-=60000*writes.length;fixture.env.DB=there.db;fixture.env.CLUB_READER=binding(fixture.env);calls=0;there.fullReads=0;
+ const handed=await run();
+ assert.deepEqual(handed,alone,'the same answers through the ClubReader');
+ assert.equal(calls,writes.length*2,'every read and write went to the ClubReader');
+ fixture.env.DB=here.db;const a=await api.load();fixture.env.DB=there.db;const b=await api.load();
+ // new audit and ledger rows get fresh random ids; everything else must match
+ const plain=x=>JSON.parse(JSON.stringify(x).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g,'id'));
+ assert.deepEqual(plain(b),plain(a),'the same club saved');
+ // warm: a write right after a read decodes nothing again
+ now+=60000;await read(member);there.fullReads=0;
+ assert.equal((await post(member,'petGuards',{petIds:[`${pid(member).id}-2`]})).status,200);
+ assert.equal(there.fullReads,0,'no whole-table read for a write on the warm state');
+ api.freezeSharedArrays(false);
+ // the Object failing: the Worker writes by itself
+ broken=true;calls=0;now+=60000;assert.equal((await post(member,'petGuards',{petIds:[]})).status,200);assert.equal(calls,1);broken=false;
+ // the Object saved but its answer was lost: sent again by the Worker, the same request answers as a duplicate
+ lost=true;const id=crypto.randomUUID();now+=60000;const resent=await post(member,'petGuards',{petIds:[`${pid(member).id}-0`]},id);lost=false;
+ assert.deepEqual(resent,{status:200,body:{ok:true,duplicate:true}});
+ assert.deepEqual((await api.load()).players.find(p=>p.id===pid(member).id).pets.guards,[`${pid(member).id}-0`],'saved once');
+ // an older Object (during a deploy) answers 400 to a write without saving it: the Worker writes itself
+ const handing=fixture.env.CLUB_READER;fixture.env.CLUB_READER={idFromName:n=>n,get:()=>({fetch:async()=>new Response('bad request',{status:400})})};
+ now+=60000;assert.equal((await post(member,'petGuards',{petIds:[`${pid(member).id}-1`]})).status,200);
+ assert.deepEqual((await api.load()).players.find(p=>p.id===pid(member).id).pets.guards,[`${pid(member).id}-1`]);
+ fixture.env.CLUB_READER=handing;
+ // writes sent together run one after another in the Object: both save, neither is refused as stale
+ now+=60000;// (one account: the test's sign-in is global)
+ const both=await Promise.all([post(member,'petGuards',{petIds:[`${pid(member).id}-2`]}),post(member,'petGuards',{petIds:[`${pid(member).id}-0`]})]);assert.deepEqual(both.map(x=>x.status),[200,200]);assert.equal(Math.abs(both[1].body.revision-both[0].body.revision),1);
+ // the Object takes writes only by POST, and only what the Worker names
+ const reader=new api.ClubReader({},fixture.env),user=encodeURIComponent(JSON.stringify(asUser(member)));
+ assert.equal((await reader.fetch(new Request(origin+'/api/club',{headers:{'X-Club-Reader-Kind':'write','X-Club-Reader-User':user}}))).status,400);
+ assert.equal((await reader.fetch(new Request(origin+'/api/club',{method:'POST',body:'{}',headers:{'X-Club-Reader-Kind':'write'}}))).status,400);
+ console.log('PASS club writer: writes through the one ClubReader save and answer exactly as the Worker does, decode nothing on the warm state and never change it in place; a failing Object falls back, a lost answer resends as a duplicate');
+}finally{Date.now=realNow;for(const d of databases)d.close();delete globalThis.__clubWriter}

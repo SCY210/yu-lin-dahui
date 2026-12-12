@@ -234,6 +234,11 @@ Workers CPU 是唯一接近含量的一项；超出部分按 Cloudflare 公开�
 
 现在登录检查和 304 仍在 Worker 里做；需要完整读取时，Worker 把读取交给全宗门共用的一个 Durable Object `ClubReader`（`lib/club-reader.ts`、`lib/club-reader-object.ts`，绑定 `CLUB_READER`）。会交给它的有三种：完整宗门读取、首领战视图和光顾灵宠园。大家轮询时它一直常驻，各项缓存保持热的，每次保存只需要重算一次。它自己不存任何东西，读的是同一个 D1，回应和 Worker 自己算的逐字节相同（`tests/club-reader.mjs`）。导出（`?export=1`、`?noticeExport`）仍在 Worker 里读。没有这个绑定（Sites、本地测试）或者调用失败时，Worker 照旧自己读。写入（`POST /api/club`）不变。
 
+**写入转交（2026-12-12 晚）**：保存（POST /api/club）以前每次都把整个宗门从 D1 全部读出来、解码、维护一遍，再整份复制一份做对比，线上中位数约 873 ms CPU，占 Worker CPU 的八成。现在 Worker 只做来源、限流、登录和请求体检查，然后把写入交给同一个 `ClubReader`（`lib/club-write.ts`、`writeViaClubReader`）：对象里一直有最新一版解码好、维护好的只读宗门，写入复制一份来改，原来那份直接作为对比用的“改动前”（`loadClubStateForWrite`），不再读取和解码整个宗门。对象里的写入一个接一个执行，同时保存的两个人不会互相顶掉版本。保护：
+- 对象答复都带 `X-Club-Writer: 1`；发布过程中旧版对象不认识写入（答 400、什么也没保存），没有这个标记时 Worker 自己写。
+- 对象调用失败时 Worker 自己写；如果对象其实已经保存、只是答复丢了，重发的同一请求会按“已保存”答复（`commits.key` 唯一），重试撞上版本冲突时也先查这一点，不会误报“其他副宗主刚刚保存了变更”。
+- `tests/club-writer.mjs`：同样的写入经对象和只在 Worker 里写，答复和存下的宗门完全一致；对象里的共享数组冻结后写入照常（证明没有原地修改共享状态）；热状态写入不再整表读取；旧版对象、对象失败、答复丢失、同时写入都覆盖。
+
 本地测量（虚构俱乐部，100 周、40 人、6000 条审计、每人 5 只灵宠、首领战进行中；本地 Node 计时，不是 Cloudflare 的 CPU 计量）：
 
 - 冷 isolate 的一次完整读取：约 360–400 ms。

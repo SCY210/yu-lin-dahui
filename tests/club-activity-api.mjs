@@ -10,7 +10,7 @@ const modules={
  store:`export const raw=()=>({prepare:()=>({bind(){return this},async all(){return {results:[]}},async first(){return null}})});
   export const clubReadVersion=async()=>{const t=globalThis.__activityApi;t.metadata++;const s=t.state;return {revision:s.revision,settings:s.settings,account:s.accounts.find(a=>a.id===t.user.userId)??null}};
   export const load=async()=>structuredClone(globalThis.__activityApi.state);export const save=async()=>{};export const committed=async()=>false;`,
- maintenance:'export const loadClubState=async()=>{const t=globalThis.__activityApi;t.loads++;return structuredClone(t.state)};',
+ maintenance:'export const loadClubState=async()=>{const t=globalThis.__activityApi;t.loads++;return structuredClone(t.state)};export const loadClubStateForWrite=async()=>{const t=globalThis.__activityApi;t.loads++;return {state:structuredClone(t.state),previous:structuredClone(t.state)}};',
 };
 await build({stdin:{contents:`export {GET} from './app/api/club/route';export {createSimulation} from './tests/helpers/scheduling-fixture';export {apply} from './lib/domain/commands';`,resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'esm',outfile:'.test-output/club-activity-api.mjs',plugins:[{name:'isolated-activity',setup(b){
  b.onResolve({filter:/(?:^|\/)(auth|store|club-maintenance)$/},a=>({path:a.path.endsWith('club-maintenance')?'maintenance':a.path.split('/').at(-1),namespace:'fixture'}));

@@ -105,6 +105,15 @@ export async function loadClubState(options:{incremental?:boolean;shared?:boolea
  fail('409: 活动数据正在更新，请稍后重试');
 }
 
+/** A write's starting point (lib/club-write.ts): the latest maintained state to change, and the untouched snapshot
+ * save() compares it with. When this isolate holds the shared state of the latest revision (the warm ClubReader nearly
+ * always does), that read-only state is the snapshot and the write changes a copy, so the club is not read and decoded
+ * again; otherwise the state is read as before and the snapshot is a copy. */
+export async function loadClubStateForWrite():Promise<{state:State;previous:State}>{
+ const state=await loadClubState({incremental:true,shared:true});
+ return Object.isFrozen(state)?{state:structuredClone(state),previous:state}:{state,previous:structuredClone(state)};
+}
+
 /** Test hooks: the revisions held, and forgetting every shared maintained state. */
 export function sharedClubStateRevisions(){return [...sharedStates.keys()]}
 export function clearSharedClubStates(){sharedStates.clear();pendingStates.clear()}

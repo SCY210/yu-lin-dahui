@@ -13,7 +13,7 @@ const modules={
  store:`export const raw=()=>({prepare:()=>({bind(){return this},async all(){return {results:[]}},async first(){return null}})});
   export const clubReadVersion=async()=>{const t=globalThis.__clubReadTest;t.metadata++;const s=t.state;return {revision:s.revision,settings:s.settings,account:s.accounts.find(a=>a.id===t.user.userId)??null}};
   export const load=async()=>structuredClone(globalThis.__clubReadTest.state);export const save=async()=>{};export const committed=async()=>false;`,
- maintenance:'export const loadClubState=async()=>{const t=globalThis.__clubReadTest;t.loads++;return structuredClone(t.state)};',
+ maintenance:'export const loadClubState=async()=>{const t=globalThis.__clubReadTest;t.loads++;return structuredClone(t.state)};export const loadClubStateForWrite=async()=>{const t=globalThis.__clubReadTest;t.loads++;return {state:structuredClone(t.state),previous:structuredClone(t.state)}};',
 };
 await build({entryPoints:['./app/api/club/route.ts'],bundle:true,platform:'node',format:'esm',outfile:output,plugins:[{
  name:'isolated-club-read',setup(builder){
