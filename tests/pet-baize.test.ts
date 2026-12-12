@@ -30,3 +30,15 @@ test('首领战的白泽首领不算：照旧被克制、照旧会被闪开',()=
  assert.ok(hitsBy(boss,f('psyduck'),29).some(h=>h.weak));
  for(let i=0;i<200;i++)for(const s of fight(f('leopard'),boss,i*31+7,29).steps)if(s.rise)assert.doesNotMatch(s.note??'',/神威/);
 });
+
+// 玄武有点强（v30，2026-12-12 宗主）：成年玄武、竹灵熊猫带不动明王，玄甲和它轮着放太耐打；成年时它们的不动明王回血少一些
+test('v30：成年玄武和竹灵熊猫的不动明王回血少一些，化形和别的灵宠不变',async()=>{
+ const {artPower,artEffect,budongTune}=await import('../lib/domain/pet-battle-rules');
+ assert.equal(budongTune.since,30);
+ for(const kind of ['turtle','panda'] as const){
+  assert.ok(artPower('budong',5,30,kind,'adult').heal!<artPower('budong',5,29,kind,'adult').heal!,kind);
+  assert.equal(artPower('budong',5,30,kind,'ascend').heal,artPower('budong',5,29,kind,'ascend').heal,kind+' ascended');
+ }
+ assert.equal(artPower('budong',5,30,'qilin','adult').heal,artPower('budong',5,29,'qilin','adult').heal);
+ assert.equal(artPower('budong',5,30,'turtle','adult').heal,0.3);assert.match(artEffect('budong',5,30,'turtle','adult'),/回复 30% 气血/);
+});
