@@ -26,7 +26,7 @@
 - 修改姓名的表单总是预填真名，不会把化名写进数据库。
 - 化名到期是时钟驱动的变化，两处登记了到期边界：
   - 条件读取：`clubViewValidUntil`（`lib/club-read-cache.ts`）；
-  - 按版本共享的排行缓存：`sharedViewValidUntil`（`lib/club-view-shared.ts`）。
+  - 按版本共享的排行缓存：`sharedHistoryValidUntil`（`lib/club-view-shared.ts`，`sharedViewValidUntil` 也取它）。
   化名因此准时恢复。使用和收回都是写操作，会让缓存立即失效。
 
 ## 收回

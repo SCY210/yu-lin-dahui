@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {month,type State} from '../lib/domain/types';
 import {projectClubState} from '../lib/club-view';
-import {clearSharedClubValues,refreshStrength,shareState,sharedClubValue,sharedRealmLedger,sharedStateUntil,sharedViewValidUntil} from '../lib/club-view-shared';
+import {clearSharedClubValues,refreshStrength,shareState,sharedClubValue,sharedHistoryValidUntil,sharedRealmLedger,sharedStateUntil,sharedViewValidUntil} from '../lib/club-view-shared';
 import {mergeStrengthRating} from '../lib/domain/ranking';
 import {realmLedger} from '../lib/domain/realm-rating';
 import {activateAutomaticCoins,reconcileAutomaticCoins} from '../lib/domain/automatic-coins';
@@ -64,7 +64,16 @@ test('shared results are reused only inside their validity window and the cache 
  assert.equal(sharedViewValidUntil(s,now),now+5000,'a match ending soon bounds the window');
  assert.ok(sharedViewValidUntil(club(4).s,now)<=now+300000,'never longer than five minutes');
  const quiet=club(4).s,running=quiet.events[0],at=running.start+60000;
- assert.ok(sharedViewValidUntil(quiet,at)<=at+15000,'while an activity runs, never longer than 15 seconds');
+ // While an activity runs, the shared maintained state and the view parts built from it stay at 15 seconds at most
+ // (sharedViewValidUntil, sharedStateUntil). The history-only results no longer do (2026-12-12): they read the clock only at
+ // registered moments, so they stay until the next one, five minutes at most (tests/live-history-read.mjs walks a running
+ // activity in 5-second steps and compares every cached read with a fresh one). Before, this 15-second cap applied to them
+ // too, and each isolate replayed the whole history every 15 seconds of an activity although no match had ended.
+ assert.ok(sharedViewValidUntil(quiet,at)<=at+15000,'while an activity runs, the shared state window is never longer than 15 seconds');
+ assert.equal(sharedHistoryValidUntil(quiet,at),at+300000,'history-only results are not capped at 15 seconds while an activity runs');
+ const ending=structuredClone(quiet);ending.matches.find(m=>m.eventId===running.id)!.end=at+40000;
+ assert.equal(sharedHistoryValidUntil(ending,at),at+40000,'they end at the next registered moment, here a match end');
+ assert.equal(sharedViewValidUntil(ending,at),at+15000);
  // The month boundary is Madrid midnight exactly, in winter (UTC+1) and summer (UTC+2).
  const empty={events:[],matches:[],attendance:[]};
  const winter=Date.parse('2026-11-30T22:58:00Z'),summer=Date.parse('2026-07-31T21:58:00Z');

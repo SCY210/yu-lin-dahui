@@ -12,12 +12,13 @@ import {isSharedRows,markSharedRows} from './domain/shared-rows';
 import type {Account} from './domain/types';
 
 /** Most of a club view (修为 ledger, ranking boards, history statistics) is computed from the full history and
- * is the same for every viewer. Within one Worker isolate it is computed once per stored revision and reused by
- * every member's request until the next moment those results could change on the clock, or `maxAge` at most.
+ * is the same for every viewer. Within one Worker isolate it is computed once per stored revision (or history version,
+ * lib/history-key.ts) and reused by every member's request until the next moment those results could change on the
+ * clock (sharedHistoryValidUntil), or `maxAge` at most (the same five minutes as the conditional-read validators).
  * Only the read route opts in, keyed by the revision it loaded from storage; viewer-specific parts (draft
  * visibility, permissions, fees) are always computed per request. A cold isolate simply computes again.
- * Outside a running activity the clock moments below are the only ones these results depend on, so they are kept up to
- * `maxAge` (the same five minutes as the conditional-read validators); while an activity runs, at most `liveMaxAge`. */
+ * The shared maintained state, and every view part built from it, is kept at most `liveMaxAge` while an activity runs
+ * (sharedViewValidUntil, sharedStateUntil), like the live conditional reads (lib/club-read-cache.ts). */
 const maxAge=5*60000,liveMaxAge=15000,limit=16;
 /** Madrid midnight at the start of the month after `now` (summer and winter offsets included). */
 function nextMonthStart(now:number){
@@ -26,9 +27,22 @@ function nextMonthStart(now:number){
 }
 const entries=new Map<string,{from:number;expires:number;value:unknown}>();
 
-/** The earliest future time at which a history-only result could change without a write. */
-export function sharedViewValidUntil(s:Pick<State,'events'|'matches'|'attendance'>&Partial<Pick<State,'treasureOrders'>>,now:number){
- let expires=now+(s.events.some(e=>e.deletedAt===undefined&&e.start<=now&&now<e.end)?liveMaxAge:maxAge);
+type ClockState=Pick<State,'events'|'matches'|'attendance'>&Partial<Pick<State,'treasureOrders'>>;
+/** The earliest future time at which a history-only result could change without a write: `maxAge` at most, also while an
+ * activity runs (2026-12-12: it was `liveMaxAge` then, so every 15 seconds each isolate replayed the whole history
+ * although no match had ended). The history-only results (realmLedger, replayRating, the boards, socialHistoryParts,
+ * ledgerTalismanEffects, achievementSnapshot, activeAvatarStreaks, bondHistory) read the clock only through:
+ * - an activity's start and end (eventStatusAt, settledMatchFilter, bounty and duel outcomes) and its MVP vote close;
+ * - a match's start and end (isRatedMatch, scoreRecordedBy, achievements) and its inactivity deadline (restarts);
+ * - the next Madrid quarter (avatar streaks) and month start, and the end of a 化名符 name in force;
+ * - stored times never later than the write that stored them (owner grants, guest levels, early scores, talisman uses,
+ *   blind-box draws, a name's start), which are past for every read of that history version.
+ * They do not read attendance, signups, rounds, points sessions or unfinished matches. A live score, an auto-started round
+ * or any other change to what they read is a write and starts a new history version (lib/history-key.ts).
+ * A new clock dependence of these results must add its moment here; tests/live-history-read.mjs walks a running activity
+ * in 5-second steps and compares every cached read with a fresh one. */
+export function sharedHistoryValidUntil(s:ClockState,now:number){
+ let expires=now+maxAge;
  const boundary=(at:number|null|undefined)=>{if(typeof at==='number'&&Number.isFinite(at)&&at>now&&at<expires)expires=at};
  boundary(nextQuarterStart(month(now)));
  boundary(nextMonthStart(now));
@@ -39,11 +53,18 @@ export function sharedViewValidUntil(s:Pick<State,'events'|'matches'|'attendance
  if(s.treasureOrders)boundary(nextAliasEnd({treasureOrders:s.treasureOrders},now));
  return expires;
 }
+/** sharedHistoryValidUntil, and at most `liveMaxAge` while an activity runs: the window of the shared maintained state
+ * (sharedStateUntil) and of results that carry the clock itself (the realm history's `at`). */
+export function sharedViewValidUntil(s:ClockState,now:number){
+ const expires=sharedHistoryValidUntil(s,now);
+ return s.events.some(e=>e.deletedAt===undefined&&e.start<=now&&now<e.end)?Math.min(expires,now+liveMaxAge):expires;
+}
 
+let misses=0;
 export function sharedClubValue<T>(key:string,now:number,validUntil:()=>number,compute:()=>T):T{
  const hit=entries.get(key);
  if(hit&&hit.from<=now&&now<hit.expires)return hit.value as T;
- const value=compute();
+ const value=compute();misses++;
  entries.delete(key);entries.set(key,{from:now,expires:validUntil(),value});
  while(entries.size>limit)entries.delete(entries.keys().next().value!);
  return value;
@@ -52,12 +73,12 @@ export function sharedClubValue<T>(key:string,now:number,validUntil:()=>number,c
 /** The 修为 ledger of an unchanged stored revision (the maintenance coin reconciliation). */
 /** Keyed by the history version when the state has one (lib/history-key.ts): a 首领战 save leaves it alone. */
 const historyOrRevision=(s:State)=>historyKeyOf(s)??String(s.revision);
-export function sharedRealmLedger(s:State,now:number){return sharedClubValue('coin-ledger|'+historyOrRevision(s),now,()=>sharedViewValidUntil(s,now),()=>realmLedger(s,now))}
+export function sharedRealmLedger(s:State,now:number){return sharedClubValue('coin-ledger|'+historyOrRevision(s),now,()=>sharedHistoryValidUntil(s,now),()=>realmLedger(s,now))}
 
 /** Same effect as mergeStrengthRating once the migration marker is set (it returns null): the clock-driven 修为
  * refresh of every player and the rating change list, computed once per revision and validity window. */
 function strengthResult(state:State,now:number){
- return sharedClubValue('strength|'+historyOrRevision(state),now,()=>sharedViewValidUntil(state,now),()=>{
+ return sharedClubValue('strength|'+historyOrRevision(state),now,()=>sharedHistoryValidUntil(state,now),()=>{
   // replayRating only mutates players and replaces ratingChanges. Do not clone/parse the entire
   // club (especially audits and old derived history) to get an independent replay.
   const work={players:state.players.map(p=>({...p})),matches:state.matches,events:state.events,accounts:state.accounts,audits:state.audits,ratingChanges:[] as State['ratingChanges']};
@@ -117,3 +138,5 @@ export function sharedStateValue<T>(state:object,key:string,now:number,compute:(
 
 /** Test hook: forget every shared result. */
 export function clearSharedClubValues(){entries.clear()}
+/** Test hook: how many shared results were computed (not reused) so far. */
+export function sharedClubValueMisses(){return misses}
