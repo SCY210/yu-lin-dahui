@@ -36,6 +36,13 @@ try{
  assert.equal(opened.at(-1).action,'petLoadout');assert.deepEqual(opened.at(-1).mapped,{petId:'f1',moves:['basic','foxfire','ember','sanmei']});
  assert.deepEqual(opened.at(-1).fields[0].options.map(o=>o[1]),['抓挠','火星','狐火','浴火','三昧真火（秘术）','破军（秘术）']);
  assert.match(opened.at(-1).note,/最多带 4 个技能/);assert.match(opened.at(-1).note,/普通攻击也可以换掉/);
+ // 白虎的技能面板和学习确认都要显示第 35 版实际倍率。
+ await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'t',kind:'tiger',stage:'adult'},learning:learning(9,{t:{skills:{},arts:[],artOn:null,equipped:[]}}),open,busy:false})));
+ assert.ok(page().includes('两回合受伤减半，下一击 ×1.6'));
+ assert.ok(page().includes('伤害 ×1.7，无视防御')&&page().includes('伤害 ×2.38，无视防御'));
+ await act(()=>button('学习 · 3 颗').props.onClick());
+ assert.equal(opened.at(-1).mapped.art,'shenlei');
+ assert.match(opened.at(-1).note,/×1\.7，无视防御.*×2\.38，无视防御/);
  // a baby: two moves, no 秘术 yet
  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'b',kind:'water',stage:'baby'},learning:learning(9,{b:{skills:{},arts:[],artOn:null,equipped:[]}}),open,busy:false})));
  assert.ok(page().includes('成年以后才能学'));assert.ok(!button('学习'));

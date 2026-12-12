@@ -87,7 +87,7 @@ test('技能更丰富 (v10): every kind has a move that heals, guards or dodges;
  for(const id of ['breeze','ember','scale','crouch'])assert.ok(by(id).length>0,id+' gets used');
  assert.ok(by('breeze').some(x=>x.heal)&&by('breeze').every(x=>!x.hits),'清风护羽 heals, hits nothing');
  assert.ok(by('scale').some(x=>x.heal)&&by('scale').every(x=>x.note==='防御上升'));
- assert.ok(by('ember').some(x=>x.heal)&&by('crouch').every(x=>!x.heal&&x.note?.includes('下一击 ×2')));
+ assert.ok(by('ember').some(x=>x.heal)&&by('crouch').every(x=>!x.heal&&x.note?.includes('下一击 ×1.6')));
  // a v7 battle replays as it was: none of the new moves
  const old=fight(side('tiger'),side('dragon'),5,7);assert.ok(old.steps.every(x=>!['breeze','ember','scale','crouch'].includes(x.move)));
  assert.deepEqual(old,fight(side('tiger'),side('dragon'),5,7));
