@@ -22,9 +22,9 @@ export const petCatalog=[
  {id:'leopard',label:'踏雪灵豹',name:'小雪',element:'水',pool:'gift'},
  {id:'baize',label:'昆仑白泽',name:'白泽',element:'火',pool:'gift'},
  {id:'puni',label:'谱尼',name:'谱尼',element:'圣灵',pool:'gift'},
- {id:'fuzhu',label:'听澜夫诸',name:'露露',element:'水',pool:'gift'},
- {id:'bifang',label:'流焰毕方',name:'阿焰',element:'火',pool:'gift'},
- {id:'dijiang',label:'云乐帝江',name:'咚咚',element:'风',pool:'gift'},
+ {id:'fuzhu',label:'霜冕夫诸',name:'寒川',element:'水',pool:'gift'},
+ {id:'bifang',label:'焚霄毕方',name:'燎原',element:'火',pool:'gift'},
+ {id:'dijiang',label:'蚀日帝江',name:'太初',element:'风',pool:'gift'},
 ] as const;
 export type PetKind=typeof petCatalog[number]['id'];
 export const petKinds=petCatalog.map(p=>p.id) as [PetKind,...PetKind[]];

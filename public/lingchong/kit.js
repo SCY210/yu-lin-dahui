@@ -79,82 +79,88 @@
         R.wings.push(w);
         return w;
       }
-      function orb(parent, tag, color, x, y, z, a, b = a, c = a, mode = 'ink') {
-        const n = Math.max(a, b, c) > 0.28 ? 24 : a > 0.06 ? 18 : 10;
-        const geo = new THREE.SphereGeometry(1, n, n * 2 / 3 | 0);
-        const gradient = Array.isArray(color);
-        if (gradient) vgrad(geo, color[0], color[1], -0.85, 0.85);
-        const m = mode === 'light' ? new THREE.Mesh(geo, basic(color)) :
-          part(geo, gradient ? 0xffffff : color, { outline: mode === 'ink', ow: 1.035, mat: { vertexColors: gradient } });
-        m.userData.part = tag;
-        m.scale.set(a, b, c);
-        return put(parent, m, x, y, z);
-      }
-      // 每个控制点为 [x,y,z,半宽]，深度与宽度成比例。用平行投影传递截面法向，避免飘带拧转。
-      function sweep(parent, tag, colors, points, depth = 1, ink = true) {
-        const path = new THREE.CatmullRomCurve3(points.map(([x,y,z]) => V(x,y,z)), false, 'catmullrom');
-        const steps = (points.length - 1) * 4, sides = depth < 0.6 ? 6 : 8;
-        const xyz = [], rgb = [], index = [], palette = colors.map(c => new THREE.Color(c));
-        let axis = V(0,0,1);
-        for (let i = 0; i <= steps; i++) {
-          const t = i / steps, p = path.getPoint(t), d = path.getTangent(t);
-          if (Math.abs(axis.dot(d)) > 0.999) axis = V(0,1,0);
-          const u = V().crossVectors(d, axis).normalize();
-          axis = V().crossVectors(u, d).normalize();
-          const j = Math.min(points.length - 2, Math.floor(i / 4));
-          const r = THREE.MathUtils.lerp(points[j][3], points[j+1][3], i/4-j);
-          const h = t * (palette.length-1), k = Math.floor(h);
-          const col = palette[k].clone().lerp(palette[k+1] || palette[k], h-k);
-          for (let a = 0; a < sides; a++) {
-            const angle = 2 * Math.PI * a / sides;
-            const v = p.clone().addScaledVector(u, r * Math.cos(angle)).addScaledVector(axis, depth * r * Math.sin(angle));
-            xyz.push(v.x,v.y,v.z);
-            rgb.push(col.r,col.g,col.b);
-            const l = i*sides+a, m = i*sides+(a+1)%sides;
-            if (i) index.push(l-sides,l,m,m,m-sides,l-sides);
-          }
-        }
+      // 两种截面共用同一张三角网。棱脊两侧明度不同，远看也能分辨羽轴与刃面。
+      function facets(parent, tag, sections, palette, lit, polished) {
+        const xyz = [], rgb = [], ix = [], n = sections[0].length;
+        const colors = palette.map(c => new THREE.Color(c));
+        sections.forEach((section,i) => {
+          const t = i/(sections.length-1)*(colors.length-1), k = Math.floor(t);
+          const color = colors[k].clone().lerp(colors[k+1] || colors[k],t-k);
+          section.forEach((p,j) => {
+            const gain = polished ? [0.64,1.12,0.42,0.8,0.94,0.56][j%6] : 1;
+            xyz.push(p.x,p.y,p.z);
+            rgb.push(color.r*gain,color.g*gain,color.b*gain);
+            const a = i*n+j, b = i*n+(j+1)%n;
+            if (i) ix.push(a-n,a,b,b,b-n,a-n);
+          });
+        });
         const geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.Float32BufferAttribute(xyz,3));
-        geo.setAttribute('color', new THREE.Float32BufferAttribute(rgb,3));
-        geo.setIndex(index);
+        geo.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+        geo.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
+        geo.setIndex(ix);
         geo.computeVertexNormals();
-        const mesh = part(geo, 0xffffff, {part:tag, outline:false, mat:{vertexColors:true}});
-        if (ink) {
-          const shell = geo.clone(), v = shell.attributes.position, n = geo.attributes.normal;
-          for (let i=0; i<v.count; i++) {
-            const w = Math.min(0.012, points[Math.round(Math.floor(i/sides)/4)][3]*0.26);
-            v.setXYZ(i,v.getX(i)+w*n.getX(i),v.getY(i)+w*n.getY(i),v.getZ(i)+w*n.getZ(i));
-          }
-          const line = new THREE.Mesh(shell,outlineMat);
-          line.raycast = noRay;
-          mesh.add(line);
-        }
-        return put(parent,mesh);
+        const props = {vertexColors:true,side:THREE.DoubleSide};
+        const mat = lit ? basic(0xffffff,props) : new THREE.MeshPhongMaterial({
+          ...props,flatShading:true,shininess:polished ? 18 : 8,specular:polished ? 0x8798aa : 0x394252
+        });
+        const m = put(parent,new THREE.Mesh(geo,mat));
+        m.userData.part = tag;
+        return m;
       }
-      function eye(s, x, y, z, size, iris, angle) {
-        const pivot = group(head, s*x,y,z);
-        pivot.rotation.y = s*angle;
-        pivot.rotation.z = s*0.1;
-        pivot.scale.setScalar(size);
-        const e = group(pivot);
-        R.eyes.push(e);
-        const dot = (c,...p) => orb(e,'head',c,...p,'light');
-        dot(0x211831,0,0,0,0.109,0.139,0.048);
-        dot(iris,0,-0.014,0.014,0.094,0.113,0.046);
-        dot(0x17142c,-s*0.006,0.022,0.038,0.079,0.094,0.038);
-        dot(0xffffff,-0.034,0.066,0.073,0.033,0.035,0.012);
-        dot(0xfffada,0.039,-0.05,0.068,0.015,0.015,0.007);
-        dot(0xfffada,-0.023,-0.087,0.055,0.021,0.009,0.004);
-        const cheek = orb(pivot,'head',0xff897f,s*0.046,-0.151,-0.014,0.071,0.028,0.018,'light');
-        cheek.material.transparent = true;
-        cheek.material.opacity = 0.5;
-        R.blush.push(cheek);
+      // 按高度刻出颅骨、胸腹与关节，每层为高度、半宽、前后半径、前移量。
+      function hull(parent, tag, colors, levels, sides = 12) {
+        return facets(parent,tag,levels.map(([y,w,d,z=0]) =>
+          Array.from({length:sides},(_,i) => {
+            const a = -i*Math.PI*2/sides;
+            return V(Math.sin(a)*w,y,z+Math.cos(a)*d);
+          })),colors,false,false);
+      }
+      // 沿脊线平行传递局部截面，避免羽片转折时翻面。
+      function blade(parent, tag, colors, points, depth = 0.48, lit = false) {
+        let normal = V(0,0,1);
+        const line = points.map(([x,y,z]) => V(x,y,z));
+        const sections = line.map((p,i) => {
+          const d = line[Math.min(i+1,line.length-1)].clone().sub(line[Math.max(i-1,0)]).normalize();
+          if (Math.abs(d.dot(normal))>0.985) normal = Math.abs(d.y)<0.9 ? V(0,1,0) : V(1,0,0);
+          const u = V().crossVectors(d,normal).normalize();
+          normal = V().crossVectors(u,d).normalize();
+          const r = points[i][3];
+          return [[1,0],[0.65,0.68],[0,1],[-1,0],[-0.38,-0.87],[0.38,-0.87]].map(([x,y]) =>
+            p.clone().addScaledVector(u,x*r).addScaledVector(normal,y*depth*r));
+        });
+        return facets(parent,tag,sections,colors,lit,!lit);
+      }
+      // 不用贴图的柔光。顶点透明度从内向外衰减，始终朝向相机。
+      function glow(parent,color,r,x,y,z) {
+        const geo = new THREE.CircleGeometry(r,20), pos = geo.attributes.position;
+        const c = new Float32Array(pos.count*4).fill(1);
+        for (let i=1;i<pos.count;i++) c[i*4+3]=0;
+        geo.setAttribute('color',new THREE.BufferAttribute(c,4));
+        const m = put(parent,new THREE.Mesh(geo,basic(color,{vertexColors:true,blending:THREE.NormalBlending,
+          transparent:true,depthWrite:false,opacity:0.38})),x,y,z);
+        const q = new THREE.Quaternion();
+        m.onBeforeRender = (renderer,scene,camera) => {
+          m.quaternion.copy(parent.getWorldQuaternion(q)).invert().multiply(camera.quaternion);
+          m.updateMatrixWorld(true);
+        };
+        return fx(m);
+      }
+      function eye(s,x,y,z,scale,color,angle) {
+        const socket = group(head,s*x,y,z);
+        socket.rotation.y = s*angle;
+        socket.rotation.z = s*0.36;
+        socket.scale.setScalar(scale);
+        const lid = group(socket);
+        R.eyes.push(lid);
+        blade(lid,'head',[0x030615], [[-s*0.134,0,0,0],[-s*0.052,-0.01,0.01,0.064],[s*0.064,0.002,0,0.058],[s*0.209,0.051,-0.016,0]],0.55,true);
+        blade(lid,'head',[0xffffff,color,color], [[-s*0.108,0,0.032,0],[-s*0.028,-0.013,0.05,0.036],[s*0.065,-0.01,0.043,0.028],[s*0.144,0.025,0.014,0]],0.4,true);
+        blade(lid,'head',[0x060b1e],[[0,-0.048,0.059,0],[0,0,0.07,0.009],[0,0.044,0.06,0]],0.6,true);
+        glow(lid,color,0.125,0,0,0.077);
       }
       function ring(parent, color, radius, width, ...pos) {
         return put(parent,new THREE.Mesh(new THREE.TorusGeometry(radius,width,6,56),basic(color)),...pos);
       }
-      return { R, baby, spirit, group, wing, orb, sweep, eye, ring };
+      return { R, baby, spirit, group, wing, hull, blade, glow, eye, ring };
     }
     return { sculpt, THREE, fx, bounds, INK, grad, outlineMat, noRay, toon, part, basic, shade, vgrad, mix, plume, V };
   }
