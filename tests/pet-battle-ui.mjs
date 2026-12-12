@@ -278,7 +278,11 @@ try{
   const fit={hp:max,max,full:0,wounded:false,spirit:false,wins:0,losses:0};
   const view=battle({pets:{p1:fit,p2:fit,p3:fit},opponents:[{playerId:'B',name:'阿B',kind:'qilin',stage:'adult',level:3,hp:80,max:100,wounded:false,tired:false,busy:false,team:2}]});
   await mount(React.createElement(PetBattleSection,{data:data(view,three),open,run,busy:false}));
-  await act(()=>button('团体战 · 最多 2 只').props.onClick());
+  // 团体战更显眼 (宗主 2026-12-12): 单挑 first; the 团体战 switch turns every card's button into 团体战 · N 对 N
+  assert.ok(button('单挑')&&!button('团体战 · '),'单挑 to begin with');
+  await act(()=>renderer.root.find(n=>n.type==='button'&&n.props.className==='team').props.onClick());
+  assert.ok(page().includes('只算 1 次出征'));assert.equal(button('单挑 '),undefined);
+  await act(()=>button('团体战 · 2 对 2').props.onClick());
   const f=forms.at(-1);assert.equal(f.action,'petBattle');assert.deepEqual(f.values.team,['p1','p2'],'the one picked leads, as many as they have');
   assert.deepEqual(f.convert({...f.values,team:['p3','p1']}),{targetId:'B',petId:'p1',team:['p1','p3']},'in the list order');
   assert.throws(()=>f.convert({...f.values,team:['p1']}),/至少派 2 只/);assert.throws(()=>f.convert({...f.values,team:['p1','p2','p3']}),/最多派 2 只/);

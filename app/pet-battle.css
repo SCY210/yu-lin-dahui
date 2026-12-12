@@ -164,3 +164,19 @@
 /* 羁押 as a card of its own */
 .pb-section>.pb-capture{padding:10px 12px;border:1px solid color-mix(in srgb,#8a5a2b 30%,var(--border));border-radius:14px;background:color-mix(in srgb,#c9962e 7%,var(--card))}
 .pb-capture h3{display:flex;align-items:baseline;gap:6px}
+/* 团体战更显眼 (宗主 2026-12-12)：单挑 / 团体战 两个大按钮，团体战用橙色 */
+.pb-modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pb-modes button{display:grid;justify-items:center;gap:2px;padding:10px 8px;border:2px solid var(--border);border-radius:14px;background:var(--card);color:var(--foreground);font:inherit;cursor:pointer}
+.pb-modes button b{font-size:17px}
+.pb-modes button small{font-size:12px;color:var(--muted-foreground)}
+.pb-modes button[aria-pressed=true]{border-color:#2c7a6b;background:color-mix(in srgb,#2c7a6b 9%,var(--card));box-shadow:0 3px 10px rgb(44 122 107/.18)}
+.pb-modes button.team[aria-pressed=true]{border-color:#e07b24;background:linear-gradient(135deg,#ffb347,#f0782a);color:#fff;box-shadow:0 4px 14px rgb(240 120 42/.35)}
+.pb-modes button.team[aria-pressed=true] small{color:rgb(255 255 255/.9)}
+.pb-modes button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.pb-mode-pets{display:flex;justify-content:center;min-height:32px}
+.pb-mode-pets .pet-mark-ring{width:32px;height:32px}
+.pb-mode-pets .pet-mark-ring+.pet-mark-ring{margin-left:-12px}
+.pb-team-note{margin:0;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,#f0782a 10%,var(--card));color:#a24f12;font-size:13px;line-height:1.5}
+.pb-foes.team li{border-color:color-mix(in srgb,#f0782a 35%,var(--border));background:linear-gradient(180deg,color-mix(in srgb,#f0782a 8%,var(--card)),var(--card) 55%)}
+.pb-team-go{border:0;border-radius:10px;background:linear-gradient(90deg,#ffa53d,#f0782a);color:#fff;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 3px 10px rgb(240 120 42/.3)}
+.pb-team-go:disabled{background:var(--border);color:var(--muted-foreground);box-shadow:none;font-weight:500;cursor:default}
