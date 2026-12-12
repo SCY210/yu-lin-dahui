@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import {createSimulation} from './helpers/scheduling-fixture';
 import {apply} from '../lib/domain/commands';
 import {projectClubState} from '../lib/club-view';
-import {clubViewValidUntil,liveMaxAge} from '../lib/club-read-cache';
+import {createClubReadCache,clubViewValidUntil,liveMaxAge} from '../lib/club-read-cache';
 import {startDuePointsSessions} from '../lib/domain/points-auto-start';
 import {activateAutomaticCoins,reconcileAutomaticCoins} from '../lib/domain/automatic-coins';
 import {mergeStrengthRating} from '../lib/domain/ranking';
 import {enableDefaultAttendance} from '../lib/domain/attendance';
+import {redPacketHiddenAt,redPacketRules} from '../lib/domain/red-packet-clock';
+import {redPacketView} from '../lib/domain/red-packets';
 import {month,type State} from '../lib/domain/types';
 
 // During a running activity, phones poll every 3 seconds. An unchanged poll is answered with 304 without loading or
@@ -116,4 +118,24 @@ test('结束的自动到场不再推算，跨过结束时间的预约仍使校�
  s.bookings[0].end=now+21*minute;
  Object.defineProperty(s,'registrations',{get(){throw new Error('重新读取过期接龙')}});
  assert.equal(clubViewValidUntil(s,a,now),now+minute+1);
+});
+
+test('没有写入时红包的可抢截止和记录消失都使旧校验码失效',()=>{
+ const s=createSimulation(base).state,a=s.accounts[1],now=base-6*60*minute;
+ const packet={id:'p',from:s.accounts[0].playerId,title:'测试',total:3,count:2,shares:[1,2],grabs:[],
+  at:now-24*60*minute+2000,until:now+2000};
+ s.settings.redPackets=[packet];
+ const cache=createClubReadCache('fixture'),version={account:a,settings:s.settings,revision:s.revision};
+ const identity={userId:a.id,method:'password',username:a.id};
+ for(const end of [packet.until,redPacketHiddenAt(packet)]){
+  const before=end-2000;
+  const expires=clubViewValidUntil(s,a,before);
+  assert.equal(expires,end);
+  const token=cache.remember(version,identity,month(before),2026,expires,before);
+  assert.ok(cache.matches(token,version,identity,month(before),2026,end-1));
+  assert.equal(cache.matches(token,version,identity,month(before),2026,end),false);
+ }
+ assert.equal(redPacketView(s,a,packet.until-1)[0].canGrab,true);
+ assert.equal(redPacketView(s,a,packet.until)[0].canGrab,false);
+ assert.equal(redPacketView(s,a,packet.at+redPacketRules.showDays*86400000).length,0);
 });

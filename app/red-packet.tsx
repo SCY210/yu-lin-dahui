@@ -1,10 +1,33 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
+import {redPacketHiddenAt} from '../lib/domain/red-packet-clock';
 import type {ClubData} from '../lib/contracts/club';
 import './red-packet.css';
 
 type Packet=ClubData['redPackets'][number];
 const count=(n:number)=>new Intl.NumberFormat('zh-CN').format(n);
+
+// 只在下一个过期或移出记录的时刻唤醒。回到前台也刷新本地显示，不新增网络轮询。
+export function useCurrentPackets(packets:readonly Packet[]|undefined){
+ const [now,setNow]=useState(()=>Date.now());
+ useEffect(()=>{
+  if(!packets?.length)return;
+  let next=Infinity;
+  for(const p of packets){
+   const hide=redPacketHiddenAt(p);
+   if(hide>now)next=Math.min(next,hide);
+   if(p.open&&p.until>now)next=Math.min(next,p.until);
+  }
+  if(!Number.isFinite(next))return;
+  const sync=()=>setNow(Date.now());
+  const wake=()=>{if(!document.hidden)sync()};
+  const timer=setTimeout(sync,Math.max(0,next-Date.now()));
+  document.addEventListener('visibilitychange',wake);
+  window.addEventListener('pageshow',sync);
+  return ()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',wake);window.removeEventListener('pageshow',sync)};
+ },[packets,now]);
+ return (packets??[]).filter(p=>now<redPacketHiddenAt(p)).map(p=>now>=p.until?{...p,open:false,canGrab:false}:p);
+}
 
 /** Who opened a packet and how much, with 手气最佳 once it is all taken. */
 export function RedPacketGrabs({packet,name}:{packet:Packet;name:(id:string)=>string}){
@@ -14,16 +37,17 @@ export function RedPacketGrabs({packet,name}:{packet:Packet;name:(id:string)=>st
 
 /** 宗主红包 (lib/domain/red-packets.ts): a packet the member has not opened pops up over the page; "开" opens it on the
  * server and then shows the share drawn and who else got what. "稍后再抢" leaves a small packet at the corner. */
-export default function RedPacketPopup({packets,name,busy,blocked,grab}:{packets:Packet[];name:(id:string)=>string;busy:boolean;blocked:boolean;grab:(id:string)=>Promise<unknown>}){
+export default function RedPacketPopup({packets:source,name,busy,blocked,grab}:{packets:Packet[];name:(id:string)=>string;busy:boolean;blocked:boolean;grab:(id:string)=>Promise<unknown>}){
  const [later,setLater]=useState<string[]>([]),[opening,setOpening]=useState<string|null>(null),[shown,setShown]=useState<string|null>(null);
  const inFlight=useRef(false);
+ const packets=useCurrentPackets(source);
  const waiting=packets.filter(p=>p.canGrab);
  // the packet being opened stays on screen while the page refreshes underneath
  const next=(opening?packets.find(p=>p.id===opening):undefined)??waiting.find(p=>!later.includes(p.id));
  const result=shown?packets.find(p=>p.id===shown):undefined;
  useEffect(()=>{if(!result)return;const close=(e:KeyboardEvent)=>{if(e.key==='Escape')setShown(null)};addEventListener('keydown',close);return ()=>removeEventListener('keydown',close)},[result]);
  const open=(p:Packet)=>{
-  if(busy||inFlight.current)return;inFlight.current=true;setOpening(p.id);
+  if(busy||inFlight.current||Date.now()>=p.until)return;inFlight.current=true;setOpening(p.id);
   void grab(p.id).then(()=>setShown(p.id)).catch(()=>setLater(l=>[...l,p.id])).finally(()=>{inFlight.current=false;setOpening(null)});
  };
  if(result)return <div className="rp-layer" role="dialog" aria-modal="true" aria-label="红包结果" onClick={e=>{if(e.target===e.currentTarget)setShown(null)}}>

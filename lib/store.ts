@@ -140,6 +140,12 @@ export async function save(s: State, key: string, previous: State, extra: D1Prep
     let receipt:CheckedWrite|undefined=checked&&head&&head.db===db&&head.revision===s.revision&&!beforeChanges.length
         ?{...checked,revision:head.revision,cursor:head.cursor,rows:[]}:undefined;
     let length=0;
+    function remember(table:string,id:string,payload:string) {
+        if (!receipt) return;
+        length+=id.length+payload.length;
+        if (length>128*1024 || receipt.rows.length>=128) receipt=undefined;
+        else receipt.rows.push({table,id,payload});
+    }
     const aligned = new Set<TableName>();
     for (const n of [...names].reverse()) {
         if (previous[n].length === s[n].length && previous[n].every((row,i) => row.id === s[n][i].id)) {
@@ -153,9 +159,13 @@ export async function save(s: State, key: string, previous: State, extra: D1Prep
                 qs.push(db.prepare(`DELETE FROM ${n} WHERE id = ?`).bind(row.id));
             }
     }
-    if (JSON.stringify(s.settings) !== JSON.stringify(previous.settings)) {
-        receipt=undefined;
-        qs.push(db.prepare('INSERT INTO settings(id,payload) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload').bind('club', JSON.stringify(s.settings)));
+    const settings = JSON.stringify(s.settings);
+    if (settings !== JSON.stringify(previous.settings)) {
+        // 红包只改 settings.redPackets。其余设置须与原快照完全相同，读取时再比对 D1 的完整原文。
+        if (receipt && Array.isArray(s.settings.redPackets) && settings === JSON.stringify({...previous.settings,redPackets:s.settings.redPackets}))
+            remember('settings','club',settings);
+        else receipt=undefined;
+        qs.push(db.prepare('INSERT INTO settings(id,payload) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload').bind('club', settings));
     }
     for (const n of names) {
         const prior = aligned.has(n) ? null : new Map(previous[n].map(row => [row.id, row] as const));
@@ -166,11 +176,7 @@ export async function save(s: State, key: string, previous: State, extra: D1Prep
             const payload = JSON.stringify(row);
             if (old && JSON.stringify(old) === payload)
                 continue;
-            if(receipt){
-                length+=row.id.length+payload.length;
-                if(length>128*1024||receipt.rows.length>=128)receipt=undefined;
-                else receipt.rows.push({table:n,id:row.id,payload});
-            }
+            if(receipt) remember(n,row.id,payload);
             const r = row as unknown as Record<string, unknown>;
             const columns = ['id'], values: unknown[] = [r.id];
             if (n === 'accounts') {

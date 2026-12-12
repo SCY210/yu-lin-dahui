@@ -1,3 +1,4 @@
+import {changesOnlyMemberData} from './club-write-scope';
 import {apply} from './domain/commands';
 import {env} from 'cloudflare:workers';
 import {activateAutomaticCoins,reconcileAutomaticCoins} from './domain/automatic-coins';
@@ -144,7 +145,7 @@ export async function loadClubStateForWrite(action?:string,payload?:unknown):Pro
    :'bookingId' in payload?state.bookings.find(b=>b.id===payload.bookingId)?.eventId:undefined
   :undefined;
  const signupEvent=typeof eventId==='string'?state.events.find(e=>e.id===eventId):undefined;
- if((action==='petVisit'||correction||first||signupEvent)&&Object.isFrozen(state)){
+ if((changesOnlyMemberData(action)||correction||first||signupEvent)&&Object.isFrozen(state)){
   const mutable=structuredClone({settings:state.settings,players:state.players});
   const copy={...state};
   for(const key of Object.keys(state) as (keyof State)[]){

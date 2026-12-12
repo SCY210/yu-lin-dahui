@@ -11,7 +11,7 @@ import {pathToFileURL} from 'node:url';
 import {sqliteD1} from './helpers/sqlite-d1.mjs';
 mkdirSync('.test-output',{recursive:true});
 const fixture=globalThis.__clubWriter={env:{CF_VERSION_METADATA:{id:'test-build',timestamp:''}},user:null};
-await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';export {ClubReader} from './lib/club-reader-object';export {save,load} from './lib/store';export {clearSharedClubStates} from './lib/club-maintenance';export {clearSharedClubValues,freezeSharedArrays} from './lib/club-view-shared';export {club} from './tests/helpers/performance-fixture';export {emptyState,month} from './lib/domain/types';export {affinityFor} from './lib/domain/pet-catalog';export {appendTreasureLedger} from './lib/domain/treasure-ledger';`,resolveDir:process.cwd(),loader:'ts'},
+await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';export {ClubReader} from './lib/club-reader-object';export {save,load,readClubSnapshot} from './lib/store';export {clearSharedClubStates,loadClubStateForWrite} from './lib/club-maintenance';export {clearSharedClubValues,freezeSharedArrays} from './lib/club-view-shared';export {club} from './tests/helpers/performance-fixture';export {emptyState,month} from './lib/domain/types';export {affinityFor} from './lib/domain/pet-catalog';export {appendTreasureLedger} from './lib/domain/treasure-ledger';`,resolveDir:process.cwd(),loader:'ts'},
  bundle:true,platform:'node',format:'esm',outfile:'.test-output/club-writer.mjs',alias:{'@':resolve('.')},external:['react','react-dom'],logLevel:'error',plugins:[{name:'f',setup(b){
  b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'fixture'}));
  b.onResolve({filter:/(?:^|\/)auth$/},()=>({path:'auth',namespace:'fixture'}));
@@ -40,7 +40,7 @@ try{
  const member=s.accounts[3],other=s.accounts[4];
  const here=database(),there=database();
  for(const d of [here,there]){fixture.env.DB=d.db;await api.save(structuredClone(s),'seed',api.emptyState());for(const key of ['owner-request:correct-thursday-oct8-date:v1','owner-request:thursday-six-equal-337:v1']){const prior=await api.load();await api.save(structuredClone(prior),key,prior)}}
- const post=async(account,action,payload,requestId=crypto.randomUUID())=>{fixture.user=asUser(account);const r=await api.POST(new Request(origin+'/api/club',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({action,payload,requestId,actor:account.id})}));return {status:r.status,body:await r.json()}};
+ const post=async(account,action,payload,requestId=crypto.randomUUID(),revision)=>{fixture.user=asUser(account);const r=await api.POST(new Request(origin+'/api/club',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({action,payload,revision,requestId,actor:account.id})}));return {status:r.status,body:await r.json()}};
  const read=async account=>{fixture.user=asUser(account);const r=await api.GET(new Request(origin+'/api/club?month='+api.month(now)));assert.equal(r.status,200);return r.text()};
  const pid=a=>s.players.find(p=>p.id===a.playerId);
  const writes=[[member,'petGuards',{petIds:[`${pid(member).id}-1`,`${pid(member).id}-0`]}],[other,'petVisit',{playerId:pid(member).id}],[member,'petGuards',{petIds:[]}],[member,'petGuards',{petIds:['nope']}]];
@@ -92,6 +92,56 @@ try{
  assert.equal(after.revision,starting.revision+1);
  assert.deepEqual(after.treasureRewardClaims,starting.treasureRewardClaims);
  assert.deepEqual(after.matches,starting.matches);
+ // 小操作只改独立副本，历史行保持只读。红包事务失败时份额和钱包一起回滚。
+ api.freezeSharedArrays(true);
+ await read(member);
+ for(const action of ['petCare','petRename','petGuards','petBattleSeen','treasureRedPacket','treasureRedPacketGrab']){
+  const {state,previous}=await api.loadClubStateForWrite(action);
+  assert.equal(state.matches[0],previous.matches[0],action);
+  assert.notEqual(state.settings,previous.settings);
+  assert.notEqual(state.players[0],previous.players[0]);
+  assert.notEqual(state.treasureLedger,previous.treasureLedger);
+  assert.notEqual(state.audits,previous.audits);
+ }
+ const petId=pid(member).id+'-0';
+ for(const [action,payload] of [['petCare',{petId,tap:1}],['petRename',{petId,name:'白云'}],['petBattleSeen',{}]]){
+  assert.equal((await post(member,action,payload)).status,200);
+ }
+ const sendPacket=async()=>{
+  const packetId=crypto.randomUUID(),version=(await api.load()).revision;
+  const sent=await post(s.accounts[0],'treasureRedPacket',{total:9,count:1},packetId,version);
+  assert.equal(sent.status,200,JSON.stringify(sent.body));
+  return packetId;
+ };
+ const packetId=await sendPacket(),grabId=crypto.randomUUID(),grab=()=>post(member,'treasureRedPacketGrab',{packetId},grabId);
+ assert.ok((await api.readClubSnapshot()).checked,'单独发红包可复用羽币核对');
+ const visible=JSON.parse(await read(member)).redPackets[0];assert.equal(visible.canGrab,true);assert.ok(!('shares' in visible));
+ const preGrab=await api.load();
+ there.injectFailure(q=>q.startsWith('INSERT INTO treasureLedger'));
+ try{assert.notEqual((await grab()).status,200)}finally{there.injectFailure(null)}
+ assert.deepEqual(await api.load(),preGrab);
+ assert.equal((await grab()).status,200);
+ assert.ok((await api.readClubSnapshot()).checked,'失败回滚后首次成功领取可复用核对');
+ assert.equal((await api.readClubSnapshot()).checked,undefined);
+ assert.equal((await grab()).body.duplicate,true);
+ assert.equal((await post(member,'treasureRedPacketGrab',{packetId})).status,200);
+ const postGrab=await api.load();
+ assert.equal(postGrab.treasureLedger.length,preGrab.treasureLedger.length+1);
+ assert.equal(postGrab.settings.redPackets.at(-1).grabs.length,1);
+ assert.equal(JSON.parse(await read(member)).redPackets[0].mine,9);
+ assert.deepEqual(postGrab.matches,preGrab.matches);
+ assert.deepEqual(postGrab.treasureRewardClaims,preGrab.treasureRewardClaims);
+ // 两个账号同时领取最后一份，直接走对象队列，避免测试登录桩的全局身份互相覆盖。
+ const last=await sendPacket(),race=new api.ClubReader({},fixture.env),preRace=await api.load();
+ const compete=account=>race.fetch(new Request(origin+'/api/club',{method:'POST',
+  headers:{'X-Club-Reader-Kind':'write','X-Club-Reader-User':encodeURIComponent(JSON.stringify(asUser(account)))},
+  body:JSON.stringify({action:'treasureRedPacketGrab',payload:{packetId:last},requestId:crypto.randomUUID()})}));
+ const responses=await Promise.all([compete(member),compete(other)]);
+ assert.deepEqual(responses.map(r=>r.status).sort(),[200,400]);
+ const final=await api.load(),won=final.settings.redPackets.at(-1).grabs;
+ assert.equal(won.length,1);assert.equal(final.treasureLedger.length,preRace.treasureLedger.length+1);
+ assert.equal(final.treasureLedger.at(-1).playerId,won[0].playerId);
+ assert.equal(final.treasureLedger.at(-1).delta,9);
  // the Object takes writes only by POST, and only what the Worker names
  const reader=new api.ClubReader({},fixture.env),user=encodeURIComponent(JSON.stringify(asUser(member)));
  assert.equal((await reader.fetch(new Request(origin+'/api/club',{headers:{'X-Club-Reader-Kind':'write','X-Club-Reader-User':user}}))).status,400);

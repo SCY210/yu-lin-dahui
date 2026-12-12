@@ -1,6 +1,8 @@
 import {z} from 'zod';
 import {clubOwnerPlayerId,isClubOwner} from './ownership';
-import {isGuest} from './guests';
+import {guestIds} from './guests';
+import {redPacketRules,redPacketHiddenAt} from './red-packet-clock';
+export {redPacketRules} from './red-packet-clock';
 import {appendTreasureLedger} from './treasure-ledger';
 import {giftMessageInput} from './bonds';
 import {fail,type Account,type State} from './types';
@@ -12,7 +14,6 @@ import {fail,type Account,type State} from './types';
  * simply never paid. Only the 宗主, not 副宗主, may send one. */
 export type RedPacketGrab={playerId:string;coins:number;at:number};
 export type RedPacket={id:string;at:number;from:string;title:string;total:number;count:number;until:number;shares:number[];grabs:RedPacketGrab[];message?:string};
-export const redPacketRules={keep:20,hours:24,maxTotal:100000,maxCount:200,showDays:3} as const;
 export const redPacketSendInput=z.object({
  title:z.string().trim().max(20,'红包名称最多20字').optional(),
  total:z.number().int().min(1,'红包至少 1 羽币').max(redPacketRules.maxTotal,`一个红包最多 ${redPacketRules.maxTotal} 羽币`),
@@ -25,8 +26,8 @@ const secureRandom=()=>crypto.getRandomValues(new Uint32Array(1))[0]/2**32;
 
 /** Members who may open a packet: enabled, not a guest, with an account, and not the one who sent it. */
 export function redPacketTakers(s:State,from:string){
- const accounts=new Set(s.accounts.map(a=>a.playerId));
- return s.players.filter(p=>p.enabled&&p.id!==from&&accounts.has(p.id)&&!isGuest(s,p.id));
+ const accounts=new Set(s.accounts.map(a=>a.playerId)),guests=guestIds(s);
+ return s.players.filter(p=>p.enabled&&p.id!==from&&accounts.has(p.id)&&!guests.has(p.id));
 }
 
 /** 拼手气 (二倍均值): each share is a whole number from 1 up to twice the fair share of what is left, the last takes the
@@ -76,8 +77,11 @@ export function redPacketGrab(s:State,a:Account,input:unknown,now:number){
 /** What a member sees: the packets of the last few days, newest first, without the shares nobody has opened. Who
  * opened what is public, like a group red packet. */
 export function redPacketView(s:State,a:Account,now:number){
- const owner=clubOwnerPlayerId(s),me=a.playerId,can=redPacketTakers(s,owner??'').some(p=>p.id===me);
- return [...(s.settings.redPackets??[])].filter(p=>p.at>now-redPacketRules.showDays*86400000).reverse().slice(0,10).map(p=>{
+ const packets=s.settings.redPackets?.filter(p=>now<redPacketHiddenAt(p)).reverse().slice(0,10);
+ if(!packets?.length)return [];
+ const owner=clubOwnerPlayerId(s),me=a.playerId;
+ const can=packets.some(p=>now<p.until&&p.grabs.length<p.shares.length)&&redPacketTakers(s,owner??'').some(p=>p.id===me);
+ return packets.map(p=>{
   const mine=p.grabs.find(g=>g.playerId===me),left=p.shares.length-p.grabs.length,open=left>0&&now<p.until;
   return {id:p.id,at:p.at,title:p.title,total:p.total,count:p.count,until:p.until,left,open,grabs:p.grabs,...(p.message?{message:p.message}:{}),
    ...(mine?{mine:mine.coins}:{}),canGrab:open&&!mine&&can&&p.from!==me};

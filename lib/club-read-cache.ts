@@ -2,6 +2,7 @@ import type {Account,Event,Settings,State} from './domain/types';
 import {awardVotingClosesAt} from './domain/activity-voting';
 import {bountyHonorUntil,bountyOfferAt} from './domain/bounties';
 import {nextHornEnd} from './domain/horn';
+import {redPacketHiddenAt} from './domain/red-packet-clock';
 import {nextAliasEnd} from './domain/alias';
 import {limitsOf,sortieState} from './domain/pet-battle';
 import {buffUntil} from './domain/pet-battle-rules';
@@ -131,6 +132,11 @@ export function clubViewValidUntil(s:State,a:Account,now:number){
  boundary(nextHornEnd(s,now));
  // A 化名符 name changes back when its bought duration ends.
  boundary(nextAliasEnd(s,now));
+ // 领完的红包只剩移出记录的边界。无写入时也必须让客户端及时收到过期状态。
+ for(const packet of s.settings?.redPackets??[]){
+  if(packet.grabs.length<packet.shares.length)boundary(packet.until);
+  boundary(redPacketHiddenAt(packet));
+ }
  // 出征次数每隔几分钟回来 1 次，重伤只靠时间到点就好（灵宠斗法，2026-12-11）：自己的斗法面板到点就变。
  const pets=a.playerId?s.players.find(p=>p.id===a.playerId)?.pets:undefined;
  if(pets){

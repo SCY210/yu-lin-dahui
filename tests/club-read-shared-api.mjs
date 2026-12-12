@@ -181,5 +181,20 @@ try{
  now+=1000;const repeat=await read();
  assert.equal(repeat.revision,finished.revision);
  assert.deepEqual(repeat.treasureLedger,finished.treasureLedger);
+ // 只有红包单独变化，且整份变更与 D1 逐行一致，才能复用这次核对。
+ for(const fault of ['none','other','concurrent','oversize']){
+  const before=await read(),after=structuredClone(before);
+  assert.ok(Object.isFrozen(before));
+  const packet={id:crypto.randomUUID(),title:'测试',at:now,until:now+86400000,total:1,count:1,shares:[1],grabs:[],from:'p0'};
+  after.settings.redPackets=[packet];
+  if(fault==='other')after.settings.name+='新';
+  if(fault==='oversize')packet.title='测'.repeat(128*1024);
+  const proof={from:now,until:now+1000};
+  await api.save(after,crypto.randomUUID(),before,[],[],proof);
+  if(fault==='concurrent')database.sql.prepare("UPDATE settings SET payload=? WHERE id='club'").run(JSON.stringify({...after.settings,name:'并发修改'}));
+  const current=await api.readClubSnapshot();
+  assert.deepEqual(current.checked,fault==='none'?proof:undefined,fault);
+  assert.deepEqual(current.restore().settings,(await api.load()).settings);
+ }
  console.log('PASS shared club read state: one maintenance per revision, bounded, identical responses');
 }finally{Date.now=realNow;database.close();delete globalThis.__sharedRead}

@@ -20,7 +20,7 @@ import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@
 import './treasure-shop.css';
 import AliasNote from './alias-note';
 import LotteryWheel from './gift-lottery-wheel';
-import {RedPacketGrabs} from './red-packet';
+import {RedPacketGrabs,useCurrentPackets} from './red-packet';
 
 type Product=ClubData['treasureShop']['products'][number];
 type Order=ClubData['treasureShop']['orders'][number];
@@ -176,7 +176,7 @@ export default function TreasureShop({data,open,busy=false,name}:Props){
   return {title,playerIds,coins:Number(v.coins),...(message?{message}:{})};
  },draw?'从勾选的球友里随机抽 1 位，奖品只发给抽中的那位：确认后服务器当场抽签，轮盘转到抽中的人，奖品立即送达，对方打开网站会收到赏赐提醒。奖品和发赏赐一样可以是羽币、宝阁宝物（从库存扣，已下架的也行）、灵宠道具或灵符。':'给选中的每位球友发同一份赏赐，确认后立即送达，对方打开网站时会收到赏赐提醒。羽币直接存入囊中；宝物免费发放，从库存扣除（每人件数 × 人数），实物和虚拟礼品进入待处理兑换由宗主发放，道缘礼物直接进储物戒。已下架的宝物也可以放进赏赐；传音玉简和化名符不能放进赏赐。灵宠道具（催灵火、灵果、化形丹、破境丹、回春丹、还魂丹、护主符）和灵符直接进对方的储物戒，不用库存。赏赐不加道缘。')};
  // 宗主红包 (宗主 2026-12-12, lib/domain/red-packets.ts): some 羽币 cut into shares at random; every other member opens it once
- const takers=walletPlayers.filter(p=>p.id!==ownId).length,packets=data.redPackets??[];
+ const takers=walletPlayers.filter(p=>p.id!==ownId).length,packets=useCurrentPackets(owner?data.redPackets:undefined);
  const redPacket=()=>open('发红包','treasureRedPacket',{title:'',total:100,count:Math.min(10,Math.max(1,takers)),message:''},[
   {key:'title',label:'红包名称（可选，最多20字，默认「宗主红包」）',required:false},
   {key:'total',label:'红包总额 · 羽币（整数）',type:'number',min:1,max:100000,step:1},

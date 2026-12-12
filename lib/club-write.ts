@@ -5,6 +5,7 @@ import { friendSignupCreatesGuest } from './domain/friend-signup';
 import { reserveDailyCreation } from './rate-limit';
 import { replayWithLedger } from './domain/realm-rating';
 import { scoreReplayCache, sharedRealmLedger, sharedHistoryValidUntil } from './club-view-shared';
+import { usesUnchangedRatings } from './club-write-scope';
 import { loadClubStateForWrite } from './club-maintenance';
 import { save, committed, raw } from './store';
 import { apply, digest } from './domain/commands';
@@ -95,9 +96,9 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
             }
         }
         try {
-            // 光顾和顺带结算的首领战不改比赛、修为或账号。羽币仍按本次操作后的灵宠和当前时间核对。
+            // 这些操作的比赛、修为和账号不变。羽币仍按本次操作后的灵宠、账本和当前时间逐项核对。
             const tick = Date.now();
-            const independent = ['petVisit','register','cancel','courtRegister','courtCancel'].includes(body.action);
+            const independent = usesUnchangedRatings(body.action);
             const ledger = replay && s.settings.automaticCoins ? replayWithLedger(s, tick, replay).ledger
                 : independent && Object.isFrozen(previous) ? sharedRealmLedger(previous, tick) : undefined;
             const adjusted = reconcileAutomaticCoins(s, tick, ledger);
