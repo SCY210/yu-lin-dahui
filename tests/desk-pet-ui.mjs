@@ -103,6 +103,25 @@ try{
   assert.ok(posted.some(m=>m.type==='desk:state'&&m.depth>0),'it walks back down');
   assert.ok(posted.some(m=>m.type==='desk:state'&&m.sleep===true),'then it dozes');
   assert.equal(at().y,ground,'asleep on the bottom bar');
+  // 用固定时钟验证满一分钟，不依赖浏览器帧耗时和随机待机动作。
+  const start=Math.ceil(performance.now());
+  clockShift=0;performance.now=()=>start+clockShift;
+  const asleep=()=>posted.findLast(m=>m.type==='desk:state').sleep;
+  const atTime=async ms=>{clockShift=ms;await step()};
+  await mount([pet()],'ranking');
+  assert.ok(asleep(),'切换普通页面不唤醒');
+  await act(()=>{press('down',50,700);press('up',50,700)});
+  assert.equal(asleep(),false,'点击唤醒');
+  await atTime(59000);assert.equal(asleep(),false);
+  await mount([pet()],'home');
+  await atTime(60001);assert.ok(asleep(),'切页不续时，满一分钟睡觉');
+  await act(()=>{press('down',50,700);press('move',80,350)});
+  await atTime(125000);assert.equal(asleep(),false,'拖动中不睡');
+  await act(()=>press('up',80,350));
+  await run(58);
+  assert.equal(asleep(),false,'松手后重新计时');
+  await atTime(185001);assert.ok(asleep());
+  assert.equal(at().y,ground);
  }finally{Math.random=realRandom}
  // On 灵宠园 the big stage already shows it.
  await mount([pet()],'pets');assert.equal(renderer.toJSON(),null);

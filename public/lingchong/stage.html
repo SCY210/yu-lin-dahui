@@ -127,7 +127,7 @@ const BASE_LINES = {
   lose: ['下局一定赢', '我陪你练', '输球也没关系'],
   loseTap: ['被你摸摸好多了', '嗯…打起精神'],
   event: ['今晚有活动！', '球拍我拿好了', '快去接龙！'],
-  night: ['Zzz…'], wake: ['唔…再睡五分钟', '天还没亮呢…'],
+  wake: ['睡饱啦，陪我打一球吧！', '唔……你来啦！'],
   noFruit: ['那是…灵果？'], drop: ['不给我吃吗？'], tired: ['今天玩累啦，明天再来'],
   weary: ['没力气…', '让我歇一会儿', '好疼…抱抱', '打不动了…']
 };
@@ -198,11 +198,6 @@ function chirp(n, k) {
 
 /* ---------- controls ---------- */
 let B = null, modelLoading = false, celebrateGrow = () => {};
-/* owner state is computed, never picked: in the real app it comes from the club's records
-   (won just now, losing streak, event today). The prototype can only know the time of day. */
-function computeMood() { const h = new Date().getHours(); return h < 6 ? 'night' : 'normal'; }
-st.mood = computeMood();
-setInterval(() => { st.mood = computeMood(); }, 60000);
 if (!window.THREE) { loading.textContent = '3D 库没有加载出来，请检查网络后刷新。'; }
 else if (!Object.keys(PETS).length) { loading.textContent = '灵宠文件没有加载出来，请刷新。'; }
 else main();
@@ -341,6 +336,7 @@ async function buildPet() {
     if (epoch !== buildEpoch) return false;
     const next = !pet ? buildEgg(null) : stg === 'egg' ? buildEgg(pet) : pet.build(K, stg);
     next.empty = !pet; attachPet(next);
+    A.lastInteraction = clock();
     modelLoading = false; loading.style.display = 'none'; ui();
     return true;
   } catch (e) {
@@ -355,10 +351,13 @@ async function buildPet() {
 
 /* ---------- animation state ---------- */
 const A = { act: null, t0: 0, dur: 0, pet: false, petT: 0, yaw: 0, userYaw: 0, lastTouch: -9, pos: new THREE.Vector3(),
-  look: new THREE.Vector2(), lookCur: new THREE.Vector2(), lookAt: -9, blinkAt: 1, blinkT: -9, wakeUntil: 0, idleAt: 6, idleKind: null, idleT0: 0, fxAt: 0 };
+  look: new THREE.Vector2(), lookCur: new THREE.Vector2(), lookAt: -9, blinkAt: 1, blinkT: -9, lastInteraction: 0, idleAt: 6, idleKind: null, idleT0: 0, fxAt: 0 };
 const clock = () => performance.now() / 1000;
 function play(name, dur) { A.act = name; A.t0 = clock(); A.dur = dur; }
-const sleeping = now => !!cur && st.mood === 'night' && !B.egg && now > A.wakeUntil && !shot && !fruit;
+// 只从模型就绪或玩家上次互动起算。状态刷新、眨眼和待机动作不续时。
+const SLEEP_AFTER = 60;
+const sleeping = now => !!cur && !B.egg && !A.hatching && !A.pet && !drag?.part && !drag?.moved
+  && !shot && !fruit && now - A.lastInteraction >= SLEEP_AFTER;
 const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 const beakWorld = out => B.mouth.getWorldPosition(out || tmp);
 function toScreen(v) { const p = v.clone().project(camera); return { x: (p.x + 1) / 2 * stageEl.clientWidth, y: (1 - p.y) / 2 * stageEl.clientHeight, ndc: p }; }
@@ -386,12 +385,10 @@ function hitPart(e) {
   return null;
 }
 function setLook(x, y) { toNdc(x, y); A.look.copy(ndc); A.lookAt = clock(); }
-function wake() { A.wakeUntil = clock() + 4.5; play('wake', 1.2); say(pick(LINES.wake)); chirp(1, 0.7); }
+function wake() { play('wake', 1.2); say(pick(LINES.wake)); chirp(1, 0.7); }
 function tap(p) {
-  const now = clock();
   if (shot || A.hatching || B.empty) return;
   if (B.egg) { if (p) { play('wobble', 0.9); say(pick(EGG_LINES.tap)); chirp(1, 0.9); } return; }
-  if (sleeping(now)) { if (p) wake(); return; }
   if (!p) return;
   if (p === 'head') { play('hop', 0.6); say(pick(weary() ? LINES.weary : st.mood === 'lose' ? LINES.loseTap : LINES.head)); chirp(2); addAff(1, 'tap'); }
   else if (p === 'belly') { play('roll', 0.95); say(pick(LINES.belly)); chirp(3, 1.1); addAff(1, 'tap'); }
@@ -402,10 +399,16 @@ let drag = null;
 canvas.addEventListener('pointerdown', e => {
   if (modelLoading) return;
   audioInit();
-  const p = hitPart(e);
-  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, t: performance.now(), part: p, moved: false, timer: 0 };
+  const p = hitPart(e), waking = p && sleeping(clock());
+  if (p) A.lastInteraction = clock();
+  if (waking) wake();
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, t: performance.now(), part: p, waking, moved: false, timer: 0 };
   setLook(e.clientX, e.clientY); A.lastTouch = clock();
-  if (p && !shot && !A.hatching && !B.empty) drag.timer = setTimeout(() => { if (drag && !drag.moved) { if (sleeping(clock())) { wake(); drag.part = null; } else { A.pet = true; A.petT = clock(); A.warmN = 0; say(pick(B.egg ? EGG_LINES.warm : LINES.pet)); chirp(1, 0.9); } } }, 380);
+  if (p && !shot && !A.hatching && !B.empty) drag.timer = setTimeout(() => {
+    if (!drag || drag.moved) return;
+    A.pet = true; A.petT = clock(); A.warmN = 0;
+    say(pick(B.egg ? EGG_LINES.warm : LINES.pet)); chirp(1, 0.9);
+  }, 380);
   try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
 });
 canvas.addEventListener('pointermove', e => {
@@ -419,7 +422,8 @@ function endDrag(e, cancelled) {
   if (!drag || e.pointerId !== drag.id) return;
   clearTimeout(drag.timer);
   if (A.pet) A.pet = false;
-  else if (!cancelled && !drag.moved && performance.now() - drag.t < 380) tap(drag.part);
+  else if (!cancelled && !drag.waking && !drag.moved && performance.now() - drag.t < 380) tap(drag.part);
+  if (drag.part || drag.moved) A.lastInteraction = clock();
   A.lastTouch = clock(); drag = null;
 }
 canvas.addEventListener('pointerup', e => endDrag(e, false));
@@ -450,7 +454,7 @@ const fruitBtn = $('fruitBtn');
    not eat". */
 const canFeed = () => used('fruit') < capOf('fruit') && !fruit && !shot && !modelLoading && !B.egg;
 function feedNow() {
-  if (st.mood === 'night') { A.wakeUntil = clock() + 6; }
+  A.lastInteraction = clock();
   fruit = { mesh: makePeach(), state: 'eat', t0: clock(), vel: new THREE.Vector3() };
   fruit.mesh.position.copy(beakWorld()).add(new THREE.Vector3(0, 0.3, 0.4)); scene.add(fruit.mesh);
   eat();
@@ -475,7 +479,6 @@ fruitBtn.addEventListener('pointermove', e => {
   if (!press || e.pointerId !== press.id) return;
   if (!fruit && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 12 && canFeed()) {
     // a drag: the fruit follows the finger
-    if (st.mood === 'night') { A.wakeUntil = clock() + 6; }
     fruit = { mesh: makePeach(), id: e.pointerId, state: 'held', t0: 0, vel: new THREE.Vector3() };
     scene.add(fruit.mesh); say(pick(LINES.noFruit));
   }
@@ -486,6 +489,7 @@ function releaseFruit(e, cancelled) {
   press = null;
   if (!fruit) { if (!cancelled && canFeed()) feedNow(); return; }
   if (fruit.state !== 'held' || e.pointerId !== fruit.id) return;
+  A.lastInteraction = clock();
   // near the mouth in the scene, or on screen anywhere within a fifth of the stage of its head
   const m = toScreen(beakWorld(new THREE.Vector3())), f = toScreen(fruit.mesh.position);
   const near = fruit.mesh.position.distanceTo(beakWorld()) < 0.75 || Math.hypot(m.x - f.x, m.y - f.y) < Math.max(70, stageEl.clientWidth * 0.2);
@@ -524,7 +528,7 @@ function throwShuttle(dx, dy, ms) {
   if (shot || fruit) return;
   if ((visitor ? visitThrows : day.throws) >= THROW_MAX) { say(pick(LINES.tired)); return; }
   const now = clock();
-  if (st.mood === 'night') A.wakeUntil = now + 8;
+  A.lastInteraction = now;
   const power = Math.max(0.4, Math.min(2.6, dy / ms));
   const ang = Math.max(-0.65, Math.min(0.65, Math.atan2(dx, Math.max(dy, 1))));
   const fwd = 3.0 + power * 1.25;

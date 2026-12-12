@@ -24,7 +24,7 @@ type DeskItem={id:string;kind:string;stage:string;carried?:boolean;inNest?:boole
 /** the picked pet if it is still in the ring, else the carried one, else the egg in the nest, else the first. */
 export function deskPetOf<T extends DeskItem>(items:T[],pick:string){return items.find(p=>p.id===pick)??items.find(p=>p.carried)??items.find(p=>p.inNest)??items[0]}
 
-const SIZE=100,SPEED=42,GRAVITY=2400,SLEEP_AFTER=70,TOP=56,DROP=28,SHAKE=900;
+const SIZE=100,SPEED=42,GRAVITY=2400,SLEEP_AFTER=60,TOP=56,DROP=28,SHAKE=900;
 type Mode='idle'|'walk'|'held'|'fall'|'sleep';
 type Press={id:number;x:number;y:number;t:number;moved:boolean;travel:number;lx:number;ly:number;hold?:ReturnType<typeof setTimeout>;stroke?:ReturnType<typeof setInterval>};
 
@@ -38,6 +38,7 @@ export default function DeskPet({data,page,onOpen,run}:{data:ClubData;page:strin
  const frame=useRef<HTMLIFrameElement>(null),box=useRef<HTMLDivElement>(null),tip=useRef<HTMLDivElement>(null);
  const M=useRef({x:-1,y:0,vy:0,wx:0,wy:0,gx:0,gy:0,home:false,land:0,shaken:false,mode:'idle' as Mode,until:0,touched:0,ground:0,held:{dx:0,dy:0},pet:false});
  const placeRef=useRef<()=>void>(()=>undefined);
+ const P=useRef<Press|null>(null);
  const care=useRef<{tap:number;stroke:number;timer?:ReturnType<typeof setTimeout>;petId?:string;run:PetRun}>({tap:0,stroke:0,run});
  const send=useCallback((m:Record<string,unknown>)=>{frame.current?.contentWindow?.postMessage(m,location.origin)},[]);
  const sync=useCallback(()=>{const m=M.current;const w=m.mode==='walk';send({type:'desk:state',walk:w?Math.round(m.wx*100)/100:0,depth:w?Math.round(m.wy*100)/100:0,held:m.mode==='held'||m.mode==='fall',sleep:m.mode==='sleep',pet:m.pet,hidden:document.hidden})},[send]);
@@ -61,8 +62,9 @@ export default function DeskPet({data,page,onOpen,run}:{data:ClubData;page:strin
  },[active,sync,src]);
  useEffect(()=>{if(!bubble)return;const t=setTimeout(()=>setBubble(null),3600);return()=>clearTimeout(t)},[bubble]);
 
- /* each page change: a little hop where it stands */
- useEffect(()=>{if(active){const m=M.current;if(m.mode==='sleep'){m.mode='idle';sync()}m.touched=performance.now()/1000;send({type:'desk:act',act:'hop'})}},[page,active,send,sync]);
+ // 放出或换宠时开始计时。切换普通页面仍可打招呼，但不唤醒或延长清醒时间。
+ useEffect(()=>{if(active){const m=M.current;m.touched=performance.now()/1000;if(m.mode==='sleep'){m.mode='idle';m.until=m.touched+2;sync()}}},[active,pet?.id,sync]);
+ useEffect(()=>{if(active&&M.current.mode!=='sleep')send({type:'desk:act',act:'hop'})},[page,active,send]);
 
  /* movement: wander anywhere on the screen between the top bar and the bottom bar, land a little lower after a drop,
   * and when left alone walk back to the bottom bar before dozing, so a sleeping pet never sits on a button for long */
@@ -74,8 +76,8 @@ export default function DeskPet({data,page,onOpen,run}:{data:ClubData;page:strin
   let groundAt=-1;
   const groundY=()=>{const nav=document.querySelector('.bottom-nav');const top=nav?nav.getBoundingClientRect().top:innerHeight;return Math.min(innerHeight,top)-SIZE+6};
   const groundNow=(now:number)=>{if(now-groundAt>0.5){groundAt=now;m.ground=groundY()}return m.ground};
-  const m=M.current;m.ground=groundY();if(m.x<0){m.x=Math.max(8,innerWidth-SIZE-24);m.y=m.ground}m.touched=last;m.until=last+2;
-  const walkTo=(x:number,y:number,home=false)=>{const dx=x-m.x,dy=y-m.y,d=Math.hypot(dx,dy);if(d<20)return false;m.gx=x;m.gy=y;m.wx=dx/d;m.wy=dy/d;m.home=home;m.mode='walk';return true};
+  const m=M.current;m.ground=groundY();if(m.x<0){m.x=Math.max(8,innerWidth-SIZE-24);m.y=m.ground}m.until=last+2;
+  const walkTo=(x:number,y:number,home=false)=>{const dx=x-m.x,dy=y-m.y,d=Math.hypot(dx,dy);if(d<(home?0.5:20))return false;m.gx=x;m.gy=y;m.wx=dx/d;m.wy=dy/d;m.home=home;m.mode='walk';return true};
   let placedX=NaN,placedY=NaN;
   const place=()=>{const px=Math.round(m.x),py=Math.round(m.y);if(px===placedX&&py===placedY&&!tip.current)return;placedX=px;placedY=py;
    if(box.current)box.current.style.transform=`translate3d(${px}px,${py}px,0)`;
@@ -86,15 +88,24 @@ export default function DeskPet({data,page,onOpen,run}:{data:ClubData;page:strin
    const now=performance.now()/1000,dt=Math.min(0.05,now-last);last=now;
    groundNow(now);const maxX=innerWidth-SIZE-4,top=Math.min(TOP,m.ground);let changed=false;
    if(m.mode==='fall'){m.vy+=GRAVITY*dt;m.y+=m.vy*dt;if(m.y>=m.land){m.y=m.land;if(m.shaken){send({type:'desk:act',act:'dizzy'});send({type:'desk:say',about:'drop'})}else send({type:'desk:act',act:'hop'});m.vy=0;m.shaken=false;m.mode='idle';m.until=now+2.5;changed=true}}
-   else if(m.mode!=='held'){
+   else if(m.mode!=='held'&&!P.current){
     if(m.y>m.ground)m.y+=(m.ground-m.y)*Math.min(1,dt*10); /* the bar moved up (keyboard, smaller window) */
-    if(m.mode==='walk'){
+    const remaining=SLEEP_AFTER-(now-m.touched);
+    // 把返程算进这一分钟，不让随机散步或待机计时推迟入睡。
+    if(remaining<=0){
+     m.y=m.ground;
+     if(m.mode!=='sleep'){m.mode='sleep';changed=true}
+    }
+    else if(remaining<=(m.ground-m.y)/SPEED+1 && !(m.mode==='walk'&&m.home)){
+     if(walkTo(m.x,m.ground,true))changed=true;
+     else if(m.mode==='walk'){m.mode='idle';changed=true}
+    }
+    else if(m.mode==='walk'){
      m.x+=m.wx*SPEED*dt;m.y+=m.wy*SPEED*dt;
-     if((m.gx-m.x)*m.wx+(m.gy-m.y)*m.wy<=0||m.x<=4||m.x>=maxX){if(m.home)m.gy=m.ground;m.mode='idle';m.until=now+(m.home?0:3+Math.random()*5);changed=true}
+     if((m.gx-m.x)*m.wx+(m.gy-m.y)*m.wy<=0||(!m.home&&(m.x<=4||m.x>=maxX))){if(m.home)m.y=m.ground;m.mode='idle';m.until=now+(m.home?0:3+Math.random()*5);changed=true}
     }
     else if(m.mode==='idle'&&now>m.until){
-     if(now-m.touched>SLEEP_AFTER){if(m.y<m.ground-6&&walkTo(m.x,m.ground,true))changed=true;else{m.mode='sleep';changed=true}}
-     else if(!reduce&&Math.random()<0.7){
+     if(!reduce&&Math.random()<0.7){
       /* mostly somewhere on the screen, sometimes along the bottom bar */
       const x=8+Math.random()*(maxX-8),y=Math.random()<0.35?m.ground:top+Math.random()*(m.ground-top);
       if(walkTo(x,y))changed=true;else m.until=now+2;
@@ -113,7 +124,6 @@ export default function DeskPet({data,page,onOpen,run}:{data:ClubData;page:strin
  },[active,send,sync]);
 
  /* pointer: tap, hold to stroke, drag to carry */
- const P=useRef<Press|null>(null);
  const wake=()=>{const m=M.current;m.touched=performance.now()/1000;if(m.mode==='sleep'){m.mode='idle';m.until=m.touched+3;send({type:'desk:act',act:'wake'});send({type:'desk:say',about:'wake'});sync();return true}return false};
  const down=(e:React.PointerEvent)=>{
   if(P.current)return;try{e.currentTarget.setPointerCapture(e.pointerId)}catch{/* a pointer the browser no longer tracks */}

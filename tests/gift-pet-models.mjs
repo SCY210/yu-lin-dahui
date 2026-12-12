@@ -243,7 +243,7 @@ const controller=stage.slice(stage.indexOf('let buildEpoch = 0;'),stage.indexOf(
 let attempts=[];
 function makePet(){const g=new T.Group(),head=new T.Group(),top=new T.Group();g.add(head);head.add(top);return {g,head,top,hand:head,empty:true}}
 const loading={style:{},textContent:'',appendChild(node){this.retry=node}};
-const sandbox={THREE:T,B:null,cur:null,modelLoading:false,growPending:false,A:{},drag:null,shot:null,fruit:null,BASE_LINES:{},LINES:{},K,loading,
+const sandbox={THREE:T,B:null,cur:null,modelLoading:false,growPending:false,A:{},clock:()=>123,drag:null,shot:null,fruit:null,BASE_LINES:{},LINES:{},K,loading,
  stageEl:{dataset:{}},applyTheme:()=>{},root:new T.Group(),scene:new T.Scene(),basic:()=>new T.MeshBasicMaterial(),makeRacket:()=>new T.Group(),buildEgg:()=>makePet(),disposeTree:()=>{},resize:()=>{},ui:()=>{},clearTimeout,
  document:{createElement:()=>({})}};
 sandbox.PETS={fairy:{prepare:()=>new Promise((resolve,reject)=>attempts.push({resolve,reject})),build:()=>{const p=makePet();p.g.name='fairy';return p}},psyduck:{build:()=>{const p=makePet();p.g.name='psyduck';return p}}};
@@ -255,5 +255,19 @@ attempts.shift().resolve();assert.equal(await slow,false);assert.equal(sandbox.B
 sandbox.cur={id:'a',kind:'fairy',stage:'baby'};const failed=sandbox.buildPet();attempts.shift().reject(new Error('断网'));
 assert.equal(await failed,false);assert.equal(sandbox.modelLoading,true);assert.equal(loading.style.display,'grid');assert.equal(typeof loading.retry.onclick,'function');
 const retried=loading.retry.onclick();attempts.shift().resolve();assert.equal(await retried,true);assert.equal(sandbox.B.g.name,'fairy');assert.equal(sandbox.modelLoading,false);
+assert.equal(sandbox.A.lastInteraction,123,'模型就绪后才开始计算空闲时间');
+const sleepCode=stage.slice(stage.indexOf('const SLEEP_AFTER'),stage.indexOf('const tmp =',stage.indexOf('const SLEEP_AFTER')));
+vm.runInContext(sleepCode+'\nthis.sleeping=sleeping;',sandbox);
+for(const mood of ['normal','night']){
+ sandbox.st.mood=mood;
+ assert.equal(sandbox.sleeping(182.99),false,'昼夜均可正常互动');
+ assert.equal(sandbox.sleeping(183),true,'连续空闲一分钟入睡');
+}
+for(const field of ['fruit','shot','drag']){
+ sandbox[field]={moved:true};
+ assert.equal(sandbox.sleeping(190),false,'进行中不入睡 '+field);
+ sandbox[field]=null;
+}
+sandbox.B.egg=true;assert.equal(sandbox.sleeping(190),false,'灵蛋照常孵化');
 assert.match(stage,/if \(h\.part\) return h\.part/,'射线采用蒙皮命中部位');
 console.log('PASS 现成 GLB：十二形态、真实蒙皮变形、图集表情、独立双实例、去重与重试、过期请求隔离、十二张图标');
