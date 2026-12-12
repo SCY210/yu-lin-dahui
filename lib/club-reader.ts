@@ -17,9 +17,12 @@ export const clubReadKinds:readonly ClubReadKind[]=['club','raid','garden'];
 export async function readViaClubReader(kind:ClubReadKind,req:Request,user:AppUser):Promise<Response|null>{
  const ns=(env as Cloudflare.Env).CLUB_READER;if(!ns)return null;
  try{
-  const headers=new Headers({[userHeader]:JSON.stringify(user),[kindHeader]:kind});
+  // Header values must be ASCII; names are not.
+  const headers=new Headers({[userHeader]:encodeURIComponent(JSON.stringify(user)),[kindHeader]:kind});
   const parts=req.headers.get(clubPartsHeader);if(parts!==null)headers.set(clubPartsHeader,parts);
-  return await ns.get(ns.idFromName('club')).fetch(new Request(req.url,{headers}));
+  const read=await ns.get(ns.idFromName('club')).fetch(new Request(req.url,{headers}));
+  // A Durable Object's response has immutable headers; the Worker adds its security headers to the copy.
+  return new Response(read.body,read);
  }catch{
   console.warn('Club reader unavailable; read in the Worker');
   return null;

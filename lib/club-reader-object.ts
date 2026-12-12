@@ -20,6 +20,6 @@ export class ClubReader extends DurableObject<Cloudflare.Env>{
   // Only the Worker reaches this Object (through its binding), after checking the sign-in; it names the member.
   const kind=req.headers.get(kindHeader) as ClubReadKind|null,text=req.headers.get(userHeader);
   if(!kind||!clubReadKinds.includes(kind)||!text)return new Response('bad request',{status:400});
-  return readHere(kind,req,JSON.parse(text) as AppUser);
+  return readHere(kind,req,JSON.parse(decodeURIComponent(text)) as AppUser);
  }
 }

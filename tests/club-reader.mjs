@@ -17,11 +17,13 @@ await build({stdin:{contents:`export {GET} from './app/api/club/route';export {G
 }}]});
 const api=await import(pathToFileURL(resolve('.test-output/club-reader.mjs')).href);
 const realNow=Date.now;let now;Date.now=()=>now;
-const asUser=a=>({userId:a.id,method:'password',username:a.id,displayName:a.id,email:'',fullName:null});
+const asUser=a=>({userId:a.id,method:'password',username:a.id,displayName:'道友'+a.id,email:'',fullName:null});
 const kinds=['fire','qing','water','dragon','turtle','qilin','phoenix','kun','tiger','duck'];
 // a fake namespace: one ClubReader, every stub reaching it; `broken` makes the call fail as an unreachable Object would
 let calls=0,broken=false;const reader=new api.ClubReader({},fixture.env);
-const binding={idFromName:name=>{assert.equal(name,'club');return name},get:()=>({fetch:async request=>{calls++;if(broken)throw new Error('Durable Object reset');assert.ok(request instanceof Request);return reader.fetch(request)}})};
+const binding={idFromName:name=>{assert.equal(name,'club');return name},get:()=>({fetch:async request=>{calls++;if(broken)throw new Error('Durable Object reset');assert.ok(request instanceof Request);const r=await reader.fetch(request);for(const v of request.headers.values())assert.ok(/^[ -~]*$/.test(v),'ASCII header values only');return immutable(r)}})};
+// as a Durable Object's response: its headers cannot be changed (the Worker then adds security headers to a copy)
+function immutable(r){const h=r.headers;Object.defineProperty(r,'headers',{value:new Proxy(h,{get(t,k){if(k==='set'||k==='append'||k==='delete')return()=>{throw new TypeError("Can't modify immutable headers.")};const v=Reflect.get(t,k,t);return typeof v==='function'?v.bind(t):v}})});return r}
 const forget=()=>{api.clearSharedClubValues();api.clearSharedClubStates()};
 try{
  const {s}=api.club(14,16);now=s.events.at(-1).end+86400000;
@@ -32,7 +34,7 @@ try{
  await api.save(s,'seed',api.emptyState());
  for(const key of ['owner-request:correct-thursday-oct8-date:v1','owner-request:thursday-six-equal-337:v1']){const prior=await api.load();await api.save(structuredClone(prior),key,prior)}
  const owner=s.accounts[0],member=s.accounts[3],q='?month='+api.month(now);
- const ask=async(user,handler,path,headers={})=>{fixture.user=user;const r=await handler(new Request('https://club.invalid'+path,{headers}));return {status:r.status,etag:r.headers.get('ETag'),body:await r.text()}};
+ const ask=async(user,handler,path,headers={})=>{fixture.user=user;const r=await handler(new Request('https://club.invalid'+path,{headers}));r.headers.set('X-Frame-Options','DENY');return {status:r.status,etag:r.headers.get('ETag'),body:await r.text()}};
  const reads=[[asUser(owner),api.GET,'/api/club'+q],[asUser(member),api.GET,'/api/club'+q],[asUser(member),api.GET,'/api/club'+q,{[api.clubPartsHeader]:'stats,battle'}],
   [asUser(member),api.raidGET,'/api/pet-raid'],[asUser(member),api.gardenGET,'/api/pet-garden?playerId='+s.players[1].id],[asUser(member),api.gardenGET,'/api/pet-garden'],
   [{...asUser(member),userId:'nobody'},api.GET,'/api/club'+q]];
@@ -57,6 +59,6 @@ try{
  calls=0;assert.equal((await ask(null,api.GET,'/api/club'+q)).status,401);assert.equal((await ask(null,api.raidGET,'/api/pet-raid')).status,401);assert.equal(calls,0);
  // the Object answers only what the Worker names
  assert.equal((await reader.fetch(new Request('https://club.invalid/api/club'))).status,400);
- assert.equal((await reader.fetch(new Request('https://club.invalid/api/club',{headers:{'X-Club-Reader-Kind':'write','X-Club-Reader-User':JSON.stringify(asUser(owner))}}))).status,400);
+ assert.equal((await reader.fetch(new Request('https://club.invalid/api/club',{headers:{'X-Club-Reader-Kind':'write','X-Club-Reader-User':encodeURIComponent(JSON.stringify(asUser(owner)))}}))).status,400);
  console.log('PASS club reader: club, 首领战 and 灵宠园 reads through the one ClubReader are byte-identical to the Worker\'s; 304s and exports stay in the Worker; a failing Object falls back');
 }finally{Date.now=realNow;delete globalThis.__clubReader}
