@@ -1,5 +1,5 @@
 import type {PetKind} from './pet-catalog';
-import {usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type PuniSealId,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMight,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,rebirthShare,supportMove,artPower,battleRulesVersion,turnsClear,damaging,hitsOf,isArt,movesOf,side,skillDamageFactor,moveHealShare,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
+import {usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type PuniSealId,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,rebirthShare,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,moveHealShare,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
  * Everything here is pure: the room (lib/pet-duel-room.ts) keeps a DuelState, applies each move with applyDuelMove and
@@ -176,10 +176,10 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(move.cd)me.cd[move.id]=move.cd;
  const v=st.bv,lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv,v,me.f.kind,me.f.stage):undefined;
  const effect=skillEffectId(move.id);
- const base=damaging[effect],hits:DuelHit[]=[],mult=base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base;
+ const base=moveBase(effect,me.f,v),hits:DuelHit[]=[],mult=base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base;
  if(art){if(art.mult!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(duelHit(st,me,foe,art.mult,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
  else if(hitsOf[effect]){for(let k=0;k<hitsOf[effect]!;k++)if(!k||foe.hp>0)hits.push(duelHit(st,me,foe,mult!))}
- else if(effect==='rend'||effect==='plume'&&isBaize(me.f,v))hits.push(duelHit(st,me,foe,mult!,{crit:effect==='rend'?0.36:baizeMight.crit}));
+ else if(effect==='rend'||effect==='plume'&&isBaize(me.f,v))hits.push(duelHit(st,me,foe,mult!,{crit:effect==='rend'?0.36:baizeMightOf(me.f,v).crit}));
  else if(effect==='ambush')hits.push(duelHit(st,me,foe,wasFresh||foeMissed?mult!:1));
  else if(effect==='surge')hits.push(duelHit(st,me,foe,mult!,{noWeak:true}));
  else if(effect==='thunder'||effect==='laser')hits.push(duelHit(st,me,foe,mult!,{ignoreDef:true}));

@@ -57,3 +57,20 @@ test('v31 白泽越级：对手高 3 级以内按同级算，再高的只差超�
   const r=flip?fight(t,a,i*7919+1,v):fight(a,t,i*7919+1,v);if(r.winner===(flip?1:0))w++}return w/600};
  const before=rate(30),after=rate(31);assert.ok(before<0.3&&after>0.38,`${before} → ${after}`);
 });
+
+// v32（2026-12-12 宗主：去掉白泽越级，把它技能倍数和数值提升）
+test('v32 白泽：越级去掉，第 31 版战报照旧；昆仑神火、知万物和神威都更高，首领和灵凰不变',async()=>{
+ const {baizeLevel,liftFactor,baizePower,moveBase,baizeMightOf}=await import('../lib/domain/pet-battle-rules');
+ const b={kind:'baize' as const,level:3};
+ assert.equal(baizeLevel(b,{level:8},32),3);assert.equal(liftFactor(b,{level:8},32),1);assert.equal(baizeLevel(b,{level:8},31),6,'v31 replays keep it');
+ assert.equal(baizePower.since,32);
+ assert.deepEqual([moveBase('plume',b,31),moveBase('plume',b,32),moveBase('cry',b,32),moveBase('basic',b,32)],[1.4,1.6,0.8,1]);
+ assert.equal(moveBase('plume',{kind:'phoenix'},32),1.4);assert.equal(moveBase('plume',{...b,petId:'boss'} as typeof b,32),1.4);
+ assert.deepEqual(baizeMightOf(b,32),{crit:0.4,rebirthAtk:1.25});assert.deepEqual(baizeMightOf(b,31),{crit:0.36,rebirthAtk:1.2});
+ let rose=0;for(let i=0;i<300;i++)for(const s of fight(f('leopard'),f('baize'),i*31+7,32).steps)if(s.rise){rose++;assert.match(s.note!,/^瑞兽重生，神威大振（攻击 \+25%）$/)}
+ assert.ok(rose>0);
+ const text=movesOf(f('baize'),32).map(m=>m.effect).join('；');assert.match(text,/×1\.6，暴击率 40%/);assert.doesNotMatch(text,/越级/);
+ // 同级打踏雪灵豹比 v31 赢得多
+ const rate=(v:number)=>{let w=0;for(let i=0;i<600;i++){const flip=i%2===1,a=f('baize'),t=f('leopard');const r=flip?fight(t,a,i*7919+1,v):fight(a,t,i*7919+1,v);if(r.winner===(flip?1:0))w++}return w/600};
+ const before=rate(31),after=rate(32);assert.ok(after>before+0.08,`${before} → ${after}`);
+});
