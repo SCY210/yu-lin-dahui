@@ -20,7 +20,7 @@ test('宗主抽奖：从选的球友里抽 1 位，只有抽中的拿到奖品�
  const draw=treasureLottery(s,owner,input,10,()=>0.5);
  assert.deepEqual(draw.candidates,['a','b','c']);assert.equal(draw.winnerId,'b');assert.equal(draw.prize,'30 羽币');
  assert.deepEqual(['a','b','c'].map(id=>treasureBalance(s,id)),[0,30,0]);
- const notice=giftPackNotices(s,acct(s,'m2'),11)[0];assert.equal(notice.pack,'Fictional draw');assert.match(notice.message??'',/从 3 位球友里抽中了你/);
+ const notice=giftPackNotices(s,acct(s,'m2'),11)[0];assert.equal(notice.pack,'Fictional draw');assert.match(notice.message??'',/从 3 位道友里抽中了你/);
  assert.deepEqual(giftPackNotices(s,acct(s,'m1'),11),[]);
  const once=structuredClone(s);assert.equal(treasureLottery(s,owner,input,12,()=>0).winnerId,'b');assert.deepEqual(s,once,'a retried request draws nothing new');
  assert.equal(s.audits.filter(x=>x.action==='treasureLottery').length,1);

@@ -69,8 +69,8 @@ try{
   const boxes=renderer.root.findAll(n=>n.type==='input'&&n.props.type==='checkbox');
   await act(()=>boxes[0].props.onChange({target:{checked:true}}));await act(()=>boxes[1].props.onChange({target:{checked:true}}));
   await submit();assert.equal(calls.at(-1).action,'treasureLottery');
-  assert.ok(text(renderer.toJSON()).includes('宗主抽奖 · 年终抽奖'),'the wheel opens on the draw just made');assert.ok(text(renderer.toJSON()).includes('转动中'));
-  assert.equal(renderer.root.findAll(n=>n.type==='path'&&n.props.d?.startsWith('M150 150')).length,2,'a slice for each member in the draw');}
+  const shown=text(renderer.toJSON());assert.ok(shown.includes('天机轮盘')&&shown.includes('年终抽奖'),'the wheel opens on the draw just made');assert.ok(shown.includes('天机流转'));
+  assert.equal(renderer.root.findAll(n=>n.type==='path'&&n.props.d?.startsWith('M170 170')).length,2,'a slice for each member in the draw');}
  await mount({busy:true});assert.ok(buttons().filter(b=>b.props['aria-haspopup']==='dialog').every(b=>b.props.disabled));await expand('宗主管理');assert.ok(button('添加宝物').props.disabled);assert.ok(button('调整羽币').props.disabled);assert.ok(buttons().filter(b=>text(b).includes('确认完成')).every(b=>b.props.disabled));
  await mount({mode:'member',fail:true});await viewProduct('虚构礼品 · 羽毛球挂件');await click('兑换 · 20 羽币');await submit();assert.ok(renderer.root.findAll(n=>n.props.role==='alert').some(n=>text(n).includes('保存失败')));assert.equal(renderer.root.findAllByType('form').length,1,'Failure keeps confirmation available for recovery');
  await mount({mode:'member'});await expand('羽币奖励规则');let rules=text(renderer.toJSON());

@@ -1,16 +1,62 @@
-/* 宗主抽奖轮盘 (app/gift-lottery-wheel.tsx) */
-.lottery-dialog{max-width:min(420px,calc(100vw - 24px))}
-.lottery-stage{display:grid;place-items:center;padding:6px 0}
-.lottery-wheel{width:min(300px,76vw);height:auto;filter:drop-shadow(0 6px 14px rgb(0 0 0/.18))}
-.lottery-label{font-size:12px;font-weight:650;fill:#3a2f2a}
-.lottery-hub{fill:#fff;stroke:#e0c27a;stroke-width:3}
-.lottery-pointer{fill:#c0392b;stroke:#fff;stroke-width:2}
-.lottery-result{margin:4px 0 0;text-align:center;font-size:16px;color:var(--muted-foreground,#6b6478)}
-.lottery-result.on{color:inherit;font-size:18px;animation:lottery-pop .5s ease-out}
-.lottery-result b{color:#c0392b}
-.lottery-note{text-align:center;font-size:13px;margin:4px 0 0}
+/* 宗主抽奖轮盘 (app/gift-lottery-wheel.tsx): over the whole page like 机缘匣开奖 (app/frame-draw-show.css), a golden
+   wheel with running lights; only transform and opacity animate. */
+.lw{position:fixed;inset:0;z-index:2147482000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(6px,1.6vh,14px);
+ padding:max(16px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom));overflow:hidden;color:#fff7e2;text-align:center;
+ font-family:Arial,'PingFang SC','Microsoft YaHei',sans-serif;line-height:1.5;
+ background:radial-gradient(120% 80% at 50% 42%,#5b1f2e 0%,#2a0f24 46%,#0c0610 100%);animation:lw-in .35s ease-out}
+.lw *{box-sizing:border-box}
+.lw-rays{position:absolute;left:50%;top:46%;width:180vmax;height:180vmax;margin:-90vmax 0 0 -90vmax;pointer-events:none;opacity:.22;
+ background:repeating-conic-gradient(from 0deg,rgb(255 215 120/.55) 0deg 5deg,transparent 5deg 15deg);
+ -webkit-mask:radial-gradient(circle,#000 0,transparent 55%);mask:radial-gradient(circle,#000 0,transparent 55%);animation:lw-turn 40s linear infinite}
+.lw-head{position:relative;display:grid;gap:2px}
+.lw-head small{font-size:13px;letter-spacing:.3em;color:#f3cf79}
+.lw-head h2{margin:0;font-size:clamp(22px,6vw,30px);font-weight:800;letter-spacing:.04em;
+ background:linear-gradient(180deg,#fff6d6,#f4c14f 60%,#c98a20);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 6px rgb(0 0 0/.45))}
+.lw-prize{margin:4px auto 0;display:inline-flex;align-items:center;gap:6px;padding:4px 14px;border-radius:999px;font-size:14px;
+ background:rgb(255 211 107/.14);border:1px solid rgb(255 211 107/.45);color:#ffe9b3}
+.lw-prize i{font-style:normal;opacity:.6}
+.lw-stage{position:relative;width:min(340px,82vw,46vh);aspect-ratio:1}
+.lw-wheel{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 14px 30px rgb(0 0 0/.55)) drop-shadow(0 0 22px rgb(255 190 80/.25))}
+.lw-spin{transform-origin:170px 170px;will-change:transform}
+.lw-label{font-size:14px;font-weight:700;letter-spacing:.02em}
+.lw-sep{stroke:#f7d27a;stroke-width:1.2;opacity:.8}
+.lw-hub{filter:drop-shadow(0 2px 4px rgb(0 0 0/.5))}
+.lw-hub-text{font-size:24px;font-weight:900;fill:#8a2a1c}
+.lw-pointer{transform-origin:170px 16px;filter:drop-shadow(0 3px 3px rgb(0 0 0/.5))}
+.lw:not([data-done]) .lw-pointer{animation:lw-tick .12s ease-in-out infinite alternate}
+/* running lights: faster while it spins, all lit and breathing once it stops */
+.lw-bulb{fill:#fff3c4;animation:lw-blink 1s steps(1) infinite}
+.lw-bulb.odd{animation-delay:.5s}
+.lw:not([data-done]) .lw-bulb{animation-duration:.36s}
+.lw:not([data-done]) .lw-bulb.odd{animation-delay:.18s}
+.lw[data-done] .lw-bulb{animation:lw-breathe 1.4s ease-in-out infinite}
+/* the one drawn glows; the rest dim */
+.lw-slice{transition:opacity .5s}
+.lw[data-done] .lw-slice:not(.win){opacity:.5}
+.lw[data-done] .lw-slice.win path{filter:brightness(1.25) drop-shadow(0 0 8px #ffe08a)}
+.lw-confetti{position:absolute;left:50%;top:12%;width:0;height:0;pointer-events:none}
+.lw-confetti i{position:absolute;width:8px;height:12px;border-radius:2px;opacity:0;animation:lw-burst 1.6s cubic-bezier(.15,.7,.3,1) forwards}
+.lw-result{position:relative;min-height:92px;display:grid;align-content:start;justify-items:center;gap:2px}
+.lw-wait{font-size:16px;letter-spacing:.2em;color:#f3cf79;animation:lw-breathe 1.2s ease-in-out infinite}
+.lw[data-done] .lw-result>*{animation:lw-pop .5s cubic-bezier(.2,1.4,.4,1) both}
+.lw-result small{font-size:13px;letter-spacing:.3em;color:#f3cf79}
+.lw-result b{font-size:clamp(28px,8vw,38px);font-weight:900;line-height:1.15;
+ background:linear-gradient(180deg,#fffbe8,#ffd56a 55%,#e09a24);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 12px rgb(255 200 90/.55))}
+.lw-result span{font-size:16px;color:#ffe9b3}
+.lw-result em{margin-top:2px;font-size:12px;font-style:normal;color:#d9c39a;opacity:.85}
+.lw-go{position:relative;min-width:150px;min-height:44px;padding:0 26px;border:0;border-radius:999px;font-size:16px;font-weight:800;letter-spacing:.1em;color:#4a2603;cursor:pointer;
+ background:linear-gradient(180deg,#fff1b8,#f4c14f 55%,#d8951f);box-shadow:0 6px 18px rgb(0 0 0/.4),inset 0 1px 0 rgb(255 255 255/.7)}
+.lw:not([data-done]) .lw-go{min-width:110px;min-height:36px;font-size:14px;color:#f3cf79;background:transparent;box-shadow:inset 0 0 0 1px rgb(243 207 121/.6)}
+.lw-go:focus-visible{outline:3px solid #fff3c4;outline-offset:3px}
+@keyframes lw-in{from{opacity:0}to{opacity:1}}
+@keyframes lw-turn{to{transform:rotate(360deg)}}
+@keyframes lw-tick{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+@keyframes lw-blink{0%{opacity:1}50%{opacity:.25}}
+@keyframes lw-breathe{0%,100%{opacity:1}50%{opacity:.55}}
+@keyframes lw-pop{from{opacity:0;transform:translateY(10px) scale(.85)}to{opacity:1;transform:none}}
+@keyframes lw-burst{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--x),calc(var(--y) + 260px)) rotate(var(--r))}}
+@media (prefers-reduced-motion:reduce){.lw,.lw-rays,.lw-bulb,.lw-wait,.lw[data-done] .lw-result>*,.lw-pointer{animation:none!important}}
+/* the owner's list of past draws in 宝阁管理 */
 .lottery-history{display:grid;gap:6px}
 .lottery-history>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .lottery-history small{display:block;color:var(--muted-foreground,#6b6478)}
-@keyframes lottery-pop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
-@media (prefers-reduced-motion:reduce){.lottery-result.on{animation:none}}

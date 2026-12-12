@@ -30,7 +30,7 @@ export function treasureLottery(s:State,a:Account,input:unknown,now:number,rando
  const candidates=[...new Set(c.playerIds)];
  for(const playerId of candidates)packRecipient(s,playerId);
  const winnerId=candidates[Math.min(candidates.length-1,Math.floor(random()*candidates.length))];
- treasureGiftPack(s,a,{...c,playerIds:[winnerId],message:c.message??`宗主抽奖，从 ${candidates.length} 位球友里抽中了你`},now);
+ treasureGiftPack(s,a,{...c,playerIds:[winnerId],message:c.message??`宗主转动天机轮盘，从 ${candidates.length} 位道友里抽中了你`},now);
  const draw:GiftLottery={id,at:now,from:a.playerId,title:c.title,prize:lotteryPrize(s,c),candidates,winnerId};
  s.settings.giftLotteries=[...(s.settings.giftLotteries??[]),draw].slice(-lotteryKeep);
  const name=s.players.find(p=>p.id===winnerId)?.name??winnerId;
