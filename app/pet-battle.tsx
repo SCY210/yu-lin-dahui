@@ -369,13 +369,14 @@ function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;ope
    {key:'knockout',label:'击倒对方得几羽币',type:'number',min:0,max:1000,step:1},{key:'affinity',label:'赢了灵宠亲密加几',type:'number',min:0,max:100,step:1},
    {key:'fine',label:'出征输了扣几羽币（守家输了不扣，0 是不扣）',type:'number',min:0,max:1000,step:1}],
   x=>({knockout:Number(x.knockout),affinity:Number(x.affinity),fine:Number(x.fine)}),'从下一场斗法起生效，对所有球友都一样；以前的战报不变。以大欺小照旧打折（高品阶或高 10 级以上打赢，奖励和扣的羽币按比例减少）。约战和首领战不受影响。会记入宗门事务记录。');
- const [overview,setOverview]=useState(false);
+ const [overview,setOverview]=useState(false),[peek,setPeek]=useState<Log|null>(null);
  return <>
   <Fold label="宗主工具" note="回满、提升、价格、出征次数、冷却和回血、斗法奖励、全宗记录" className="pb-owner-fold">
    <div className="pet-actions pb-owner"><button type="button" className="secondary" disabled={busy} onClick={reviveAll}>宗主：赏赐全员回满</button>{targets.length>0&&<button type="button" className="secondary" disabled={busy} onClick={reviveOne}>宗主：恢复球友灵宠</button>}{boost.length>0&&<button type="button" className="secondary" disabled={busy} onClick={raise}>宗主：提升球友灵宠</button>}<button type="button" className="ghost" disabled={busy} onClick={prices}>宗主：灵宠道具价格</button><button type="button" className="ghost" disabled={busy} onClick={limits}>宗主：出征次数、冷却和回血</button><button type="button" className="ghost" disabled={busy} onClick={rewards}>宗主：斗法奖励</button><button type="button" className="ghost" disabled={busy} onClick={reset}>宗主：重置出征和防守次数</button>
     {battle.overview&&<button type="button" className="ghost" onClick={()=>setOverview(true)}>宗主：全宗斗法与光顾</button>}</div>
   </Fold>
-  {overview&&battle.overview&&<Deferred><ClubOverview view={battle.overview} onClose={()=>setOverview(false)}/></Deferred>}
+  {overview&&battle.overview&&<Deferred><ClubOverview view={battle.overview} onClose={()=>setOverview(false)} onReplay={log=>{setOverview(false);setPeek(log)}}/></Deferred>}
+  {peek&&(peek.team?<TeamReplay log={peek} onClose={()=>{setPeek(null);setOverview(true)}}/>:<BattleReplay log={peek} onClose={()=>{setPeek(null);setOverview(true)}}/>)}
  </>;
 }
 

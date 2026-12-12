@@ -67,5 +67,7 @@ test('a visit is recorded once a day per visitor, and only the owner sees every 
  assert.equal(view('B').overview,null,'members do not see it');
  const o=view('A').overview!;
  assert.equal(o.battles.length,1,'a battle kept by both sides is listed once');assert.deepEqual([o.battles[0].attacker.name,o.battles[0].defender.name],['球友C','球友B']);
+ // 宗主看回放（2026-12-12）：带完整战报，照攻方的视角
+ const r=o.battles[0].replay;assert.equal(r.seed,1);assert.deepEqual([r.attacker.petId,r.defender.petId,r.attackerName,r.defenderName,r.side],['C-dragon','B-fire','球友C','球友B',0]);
  assert.deepEqual(o.visits.map(v=>[v.by,v.to]),[['球友C','球友B'],['球友C','球友B']]);
 });

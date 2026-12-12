@@ -519,7 +519,8 @@ function clubOverview(s:State,now:number){
  }
  const side=(x:PetBattleSide)=>({name:names.get(x.playerId)??'',kind:x.kind,petName:x.name,stage:x.stage});
  return {
-  battles:battles.sort((x,y)=>y.at-x.at).slice(0,overviewLimit).map(b=>({id:b.id,at:b.at,...(b.team?{team:b.team.attackers.length}:{}),attacker:side(b.attacker),defender:side(b.defender),winner:b.winner,knockout:b.knockout,rescue:!!b.rescue,rope:b.rope?.result??null})),
+  // 宗主看回放（2026-12-12 宗主：去看看具体发生了什么）：每场带上完整战报（种子、双方当时的灵宠），照攻方的视角回放
+  battles:battles.sort((x,y)=>y.at-x.at).slice(0,overviewLimit).map(b=>({replay:{...b,attackerName:names.get(b.attacker.playerId)??'',defenderName:names.get(b.defender.playerId)??'',side:0 as 0|1,ropeOffer:null},id:b.id,at:b.at,...(b.team?{team:b.team.attackers.length}:{}),attacker:side(b.attacker),defender:side(b.defender),winner:b.winner,knockout:b.knockout,rescue:!!b.rescue,rope:b.rope?.result??null})),
   visits:visits.sort((x,y)=>y.at-x.at).slice(0,overviewLimit).map(v=>({at:v.at,by:names.get(v.by)??'',to:names.get(v.to)??''})),
   members:memberCounts(s,now),limits:limitsOf(s),
  };
