@@ -300,7 +300,8 @@ export default function ClubApp(){
  const openRaid=useCallback(()=>{askPetTab('battle');navigation?.navigate({page:'pets'});showRaid()},[navigation]);
  // the room this tab had open comes back after a reload (a new version of the site while matching), while that duel is on
  const liveDuel=data?.treasureShop?.pets?.battle?.duel?.current;
- const liveDuelId=liveDuel?.status==='accepted'?liveDuel.id:undefined;
+ // 自己出招的斗法打到一半（2026-12-13）也在约战房间里打：重新打开页面时照样回到房间
+ const manualId=data?.treasureShop?.pets?.battle?.manual?.id,liveDuelId=liveDuel?.status==='accepted'?liveDuel.id:manualId?'battle:'+manualId:undefined;
  const duelPlayer=data?.me?.playerId;
  useEffect(()=>{if(duelPlayer)resumeDuelRoom(liveDuelId)},[duelPlayer,liveDuelId]);
  const open=(title:string,a:string,v:Record<string,unknown>,fields:Field[],convert?:Form['convert'],description?:string)=>setForm(prepareTreasureForm({title,action:a,values:v,fields,convert,description}));

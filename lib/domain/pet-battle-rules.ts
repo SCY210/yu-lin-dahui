@@ -171,7 +171,7 @@ export const battleLogLimit=10;
  * may change it (restMinutes in the 斗法 limits, lib/domain/pet-battle.ts limitsOf). */
 export const battleRestMs=battleLimits.restMinutes*60000;
 /** 首领战进行中（lib/domain/pet-raid.ts raidUntil）也算在斗：那一场结束结算以前，它不能出征，也不能被挑战。 */
-export const restingUntil=(pet:{fought?:number;raidUntil?:number},L:Pick<BattleLimits,'restMinutes'>=battleLimits)=>Math.max((pet.fought??0)+L.restMinutes*60000,pet.raidUntil??0);
+export const restingUntil=(pet:{fought?:number;raidUntil?:number;battleUntil?:number},L:Pick<BattleLimits,'restMinutes'>=battleLimits)=>Math.max((pet.fought??0)+L.restMinutes*60000,pet.raidUntil??0,pet.battleUntil??0);
 
 export type Element='风'|'火'|'水'|'雷'|'土'|'圣灵';
 /** 水克火、火克风、风克土、土克雷、雷克水. */

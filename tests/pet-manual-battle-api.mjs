@@ -1,0 +1,107 @@
+// 自己出招 end to end (2026-12-13 宗主: 自动斗法上面允许攻击方选技能操作，就跟实时一样): the real club and ticket handlers,
+// the real 约战 room class with a fake Durable Object context and fake sockets, and transactional SQLite with fictional
+// accounts only; no live requests.
+import assert from 'node:assert/strict';
+import {AsyncLocalStorage} from 'node:async_hooks';
+import {build} from 'esbuild';
+import {mkdirSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {sqliteD1} from './helpers/sqlite-d1.mjs';
+
+mkdirSync('.test-output',{recursive:true});
+const fixture=globalThis.__petManual={env:{},identity:new AsyncLocalStorage()};
+await build({stdin:{contents:`export {POST} from './app/api/club/route';export {freezeSharedArrays} from './lib/club-view-shared';export {POST as ticket} from './app/api/pet-duel/route';export {PetDuelRoom} from './lib/pet-duel-room';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';export {manualFight} from './lib/domain/pet-manual-battle';export {readySkills} from './lib/domain/pet-duel-rules';`,resolveDir:process.cwd(),loader:'ts'},
+ outfile:'.test-output/pet-manual-battle-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-manual',setup(b){
+ b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'manual'}));
+ b.onResolve({filter:/(?:^|\/)auth$/},()=>({path:'auth',namespace:'manual'}));
+ b.onLoad({filter:/.*/,namespace:'manual'},a=>({loader:'js',contents:a.path==='env'
+  ?'export const env=globalThis.__petManual.env;export class DurableObject{constructor(ctx,env){this.ctx=ctx;this.env=env}}'
+  :'export const getAppUser=async()=>globalThis.__petManual.identity.getStore()??null;export const passwordEnabled=async()=>true;export const getAppCredential=async()=>null;export const sessionCookie="yulin_session";export const hashToken=async t=>t;'}));
+}}]});
+globalThis.WebSocketRequestResponsePair=class{constructor(a,b){this.a=a;this.b=b}};
+const db=sqliteD1();fixture.env.DB=db.db;
+const api=await import(pathToFileURL(resolve('.test-output/pet-manual-battle-api.mjs')).href);
+api.freezeSharedArrays(true);
+let clock=api.coinEpoch;const originalNow=Date.now;Date.now=()=>clock;
+
+const rooms=new Map();
+function fakeObject(Kind){
+ const storage=new Map(),sockets=[];let alarm=null;
+ const ctx={storage:{get:async k=>structuredClone(storage.get(k)),put:async(k,v)=>{storage.set(k,structuredClone(v))},delete:async k=>storage.delete(k),setAlarm:async t=>{alarm=t},deleteAlarm:async()=>{alarm=null}},
+  acceptWebSocket:ws=>{sockets.push(ws)},getWebSockets:()=>sockets.filter(ws=>!ws.closed),setWebSocketAutoResponse:()=>{},blockConcurrencyWhile:async f=>f()};
+ const o=new Kind(ctx,fixture.env);o.alarmAt=()=>alarm;return o;
+}
+function roomFor(name){if(!rooms.has(name))rooms.set(name,fakeObject(api.PetDuelRoom));return rooms.get(name)}
+fixture.env.PET_DUEL={idFromName:name=>name,get:name=>({fetch:(url,init)=>roomFor(name).fetch(new Request(url,init))})};
+const socket=()=>({sent:[],closed:false,readyState:1,send(m){if(this.closed)throw new Error('closed');this.sent.push(JSON.parse(m))},serializeAttachment(v){this.att=v},deserializeAttachment(){return this.att},close(){this.closed=true;this.readyState=3},
+ get last(){return this.sent.filter(m=>m.t==='room').at(-1)}});
+const identity=id=>({userId:id,method:'password',displayName:'Fictional '+id});
+const origin='https://club.example';
+const post=async(id,action,payload,requestId=crypto.randomUUID())=>{
+ const revision=(await api.load()).revision;
+ return fixture.identity.run(identity(id),()=>api.POST(new Request(origin+'/api/club',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({action,payload,requestId,revision,actor:id})})));
+};
+const ticket=(id,battleId)=>fixture.identity.run(identity(id),()=>api.ticket(new Request(origin+'/api/pet-duel',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({battleId})})));
+async function enter(id,battleId){
+ const r=await ticket(id,battleId);assert.equal(r.status,200,await r.clone().text());
+ const {url}=await r.json(),u=new URL(url,origin),name=u.searchParams.get('duel'),room=roomFor(name),meta=await room.ctx.storage.get('meta');
+ assert.equal(name,'battle:'+battleId);
+ const player=await room.ctx.storage.get('ticket:'+u.searchParams.get('t'));assert.ok(player,'the ticket opens the room');
+ const ws=socket();await room.join(ws,meta,player);return {ws,room,name};
+}
+const day=86400000;
+const pet=(id,kind,extra={})=>({id,kind,at:api.coinEpoch-30*day,source:'draw',affinity:0,hatchedAt:api.coinEpoch-20*day,grownAt:api.coinEpoch-10*day,...extra});
+const mine=s=>s.players.find(p=>p.id==='p1');
+
+try{
+ const s=api.coinFixture();
+ s.players[1].pets={items:[pet('a1','tiger',{affinity:90}),pet('a2','fire',{affinity:10})]};
+ s.players[2].pets={items:[pet('b1','qing',{affinity:50}),pet('b2','water',{affinity:40})]};
+ await api.save(s,'fictional-seed',api.emptyState());
+
+ // set out, picking the moves: nothing is fought yet, both sides are in the fight
+ let r=await post('member1','petBattle',{targetId:'p2',petId:'a1',manual:true});assert.equal(r.status,200,await r.clone().text());
+ let stored=await api.load();const m=mine(stored).pets.manual;
+ assert.ok(m,'the fight waits for its room');assert.equal(m.targetId,'p2');assert.deepEqual(m.attackers.map(x=>x.petId),['a1']);assert.equal(m.defenders.length,1);
+ const theirs=m.defenders[0].petId;
+ assert.ok(mine(stored).pets.items.find(x=>x.id==='a1').battleUntil>clock);assert.ok(stored.players.find(p=>p.id==='p2').pets.items.find(x=>x.id===theirs).battleUntil>clock);
+ assert.equal(mine(stored).pets.battles,undefined,'no record and no sortie yet');
+ r=await post('member1','petBattle',{targetId:'p2',petId:'a2'});assert.equal(r.status,400);assert.match((await r.json()).error,/没打完/);
+
+ // only the one who set out gets in; the room has both sides and the seed, the page never sees the random numbers
+ r=await ticket('member2',m.id);assert.equal(r.status,404);
+ const {ws:one,room}=await enter('member1',m.id);
+ let v=one.last;assert.equal(v.phase,'fighting');assert.equal(v.you,0);assert.equal(v.duel.rng,0);assert.equal(v.names.length,2);
+ assert.equal(room.alarmAt(),clock+20000,'20 seconds for each move');
+
+ // a move not allowed is turned down; a ready one is played, and the other side answers at once
+ await room.webSocketMessage(one,JSON.stringify({t:'move',move:{type:'skill',skill:'tide'}}));assert.equal(one.sent.at(-1).t,'error');
+ const first=api.readySkills(one.last.duel,0)[0].id,before=one.last.duel.steps.length;
+ if(one.last.duel.turn===0){await room.webSocketMessage(one,JSON.stringify({t:'move',move:{type:'skill',skill:first}}));assert.ok(one.last.duel.steps.length>=before+1);assert.ok(one.last.duel.end||one.last.duel.turn===0,'its answer comes right away')}
+ // out of time once: a move is picked for them
+ if(!one.last.duel.end){const n=one.last.duel.steps.length;clock+=20000;await room.alarm();assert.ok(one.last.duel.steps.length>n)}
+ // then they walk out: 20 seconds later the rest is played for them and the result is written once
+ if(!one.last.duel.end){one.closed=true;await room.webSocketClose(one);clock+=20000;await room.alarm()}
+ const done=(await room.ctx.storage.get('room'));assert.equal(done.phase,'over');assert.equal(done.settled,true);
+ stored=await api.load();
+ const h=mine(stored).pets,log=h.battles[0];
+ assert.equal(h.manual,undefined,'settled');assert.equal(log.id,m.id);assert.ok(log.team.moves.length>=1,'the moves are kept for the replay');
+ assert.equal(h.items.find(x=>x.id==='a1').battleUntil,undefined,'free again');assert.equal(stored.players.find(p=>p.id==='p2').pets.items.find(x=>x.id===theirs).battleUntil,undefined);
+ assert.equal(h.sorties.length,1,'one sortie');
+ // the replay is the same fight
+ const again=api.manualFight(log.team.attackers,log.team.defenders,log.seed,log.v,log.team.moves,true);
+ assert.deepEqual([again.sides[0].pets.map(x=>x.hp),again.sides[1].pets.map(x=>x.hp)],log.team.ends);assert.equal(again.end.winner,log.winner);
+ // settled once: the room asked again changes nothing
+ const revision=stored.revision;await room.alarm();assert.equal((await api.load()).revision,revision);
+
+ // a fight left open too long (its room never opened) is played out before the next sortie
+ clock+=day;
+ r=await post('member1','petBattle',{targetId:'p2',petId:'a2',manual:true});assert.equal(r.status,200,await r.clone().text());
+ const left=mine(await api.load()).pets.manual;assert.ok(left);
+ clock+=15*60000;
+ r=await post('member1','petBattle',{targetId:'p2',petId:'a1'});
+ stored=await api.load();
+ assert.equal(mine(stored).pets.manual,undefined);assert.ok(mine(stored).pets.battles.some(b=>b.id===left.id&&b.team.moves[0].type==='auto'),'played out for them');
+ console.log('PASS 自己出招: set out with manual, both sides held in the fight, no second sortie, only the attacker gets a ticket, no seed on the page, a move turned down, the other side answers at once, a timeout, walking out plays the rest, the result saved once, the replay is the same fight, a fight left open is played out.');
+}finally{Date.now=originalNow;db.close?.()}

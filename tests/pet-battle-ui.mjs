@@ -296,6 +296,20 @@ try{
   assert.deepEqual(f.convert({...f.values,team:['p3','p1']}),{targetId:'B',petId:'p3',team:['p3','p1']},'in the order ticked');
   assert.throws(()=>f.convert({...f.values,team:['p1']}),/至少派 2 只/);assert.throws(()=>f.convert({...f.values,team:['p1','p2','p3']}),/最多派 2 只/);
   assert.match(f.description,/只占 1 次出征/);
+  // 自己出招 (宗主 2026-12-13): the 出招 switch sends manual with the same pets, and back to 全自动
+  await act(()=>button('自己出招').props.onClick());
+  await act(()=>button('团体战 · 2 对 2').props.onClick());
+  {const g=forms.at(-1);assert.equal(g.title,'自己出招 · 团体斗法');assert.deepEqual(g.convert({...g.values,team:['p3','p1']}),{targetId:'B',petId:'p3',team:['p3','p1'],manual:true});assert.match(g.description,/每一招自己选/)}
+  await act(()=>renderer.root.find(n=>n.type==='button'&&n.props.className!=='team'&&text(n).includes('单挑')).props.onClick());
+  await act(()=>renderer.root.find(n=>n.type==='button'&&n.props.className?.startsWith('secondary')&&text(n)==='单挑').props.onClick());
+  {const g=forms.at(-1);assert.equal(g.title,'自己出招 · 单挑');assert.deepEqual(g.convert(g.values),{targetId:'B',petId:'p1',manual:true})}
+  await act(()=>button('全自动').props.onClick());
+  await act(()=>renderer.root.find(n=>n.type==='button'&&n.props.className==='team').props.onClick());
+  // a 自己出招 fight under way: 继续 opens its room, and nobody sets out meanwhile
+  await mount(React.createElement(PetBattleSection,{data:data({...view,manual:{id:'m1',at:0,until:1,targetName:'阿B',size:1}},three),open,run,busy:false}));
+  assert.ok(page().includes('和阿B自己出招的斗法还没打完'));assert.ok(button('继续'));
+  await mount(React.createElement(PetBattleSection,{data:data(view,three),open,run,busy:false}));
+  await act(()=>renderer.root.find(n=>n.type==='button'&&n.props.className==='team').props.onClick());
   // 防守阵容 (宗主 2026-12-12): none set, the carried one defends; 设置 ticks up to three, in the order ticked
   assert.ok(page().includes('没设，带着的那只守家'));
   await act(()=>buttons().find(x=>text(x)==='设置').props.onClick());
