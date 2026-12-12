@@ -35,7 +35,7 @@ const checkedRewards=new WeakMap<object,{revision:number;cursor:number}>();
 /** One maintenance pass over a freshly decoded state: saves what changed. `quiet` is true when nothing had to be saved,
  * so the state is exactly the stored revision plus the clock-driven 修为 refresh. Returns null when a concurrent writer
  * won and another attempt may follow. */
-async function maintain(state:State,restore:()=>State,now:number,retry:boolean,cursor?:number):Promise<{state:State;quiet:boolean}|null>{
+async function maintain(state:State,restore:()=>State,now:number,retry:boolean,cursor?:number,verified?:{from:number;until:number}):Promise<{state:State;quiet:boolean}|null>{
  let snapshot:State|null=null;const previous=()=>snapshot??=restore();
  const ownershipChanged=ensureClubOwner(state),attendanceChanged=enableDefaultAttendance(state,now),rankingChanged=enableSignedRanking(state,now),allRankedChanged=enableAllRanked(state,now),rankedEventsChanged=enableRoleRankedEvents(state,now),realmMigration=enableEloRealms(state,now);
  // While nothing has changed yet, this state is exactly the stored revision, so the clock-driven 修为 refresh and the
@@ -54,7 +54,9 @@ async function maintain(state:State,restore:()=>State,now:number,retry:boolean,c
  const ledger=quiet&&!strengthMerge&&!pointsStarted&&!unplayedDeleted.length&&!coinPolicyStarted?sharedRealmLedger(state,now):undefined;
  const checked=ledger&&checkedRewards.get(ledger);
  const unchanged=cursor!==undefined&&checked?.cursor===cursor&&checked.revision===state.revision;
- const coinRewardsChanged=!unchanged&&reconcileAutomaticCoins(state,now,ledger);
+ // 只有本次维护也没有改动、且仍在原时钟窗口内才采信提交时的核对。
+ const justChecked=ledger&&verified&&verified.from<=now&&now<verified.until;
+ const coinRewardsChanged=!unchanged&&!justChecked&&reconcileAutomaticCoins(state,now,ledger);
  if(!unchanged&&!coinRewardsChanged&&ledger&&cursor!==undefined)checkedRewards.set(ledger,{revision:state.revision,cursor});
  if(!archived&&!puniTrainingChanged&&!deputyGiftChanged&&!launchGiftsChanged&&!levelCurveChanged&&!levelBaselineChanged&&!carryChanged&&!unplayedDeleted.length&&!coinPolicyStarted&&!coinRewardsChanged&&!pointsStarted&&!ownershipChanged&&!attendanceChanged&&!realmMigration&&!rankingChanged&&!allRankedChanged&&!rankedEventsChanged&&!strengthMerge)return {state,quiet:true};
  if(unplayedDeleted.length)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:planned-cleanup',action:'deleteUnplayedPlanned',reason:'活动结束，删除未开打也未录分的预排对局',changes:{matchIds:unplayedDeleted}});
@@ -79,7 +81,7 @@ function sharedEntry(revision:number,cursor:number,now:number){const hit=sharedS
 /** The maintained state of the latest revision, decoded and maintained once per isolate and revision instead of once
  * per request. Returns null when this request must take the ordinary path (a write happened or another one won). */
 async function sharedClubState():Promise<State|null>{
- const {revision,cursor,restore,forMaintenance}=await readClubSnapshot();
+ const {revision,cursor,checked,restore,forMaintenance}=await readClubSnapshot();
  // 通知积分等直接写入只推进游标，相同 revision 也可能是另一份快照。
  const key=revision+'.'+cursor;
  const now=Date.now(),hit=sharedEntry(revision,cursor,now);
@@ -88,7 +90,7 @@ async function sharedClubState():Promise<State|null>{
  const running=pendingStates.get(key);
  if(running){const state=await running.catch(()=>null);return state&&sharedEntry(revision,cursor,Date.now())===state?state:null}
  const job=(async()=>{
-  const result=await maintain(forMaintenance(),restore,now,true,cursor);
+  const result=await maintain(forMaintenance(),restore,now,true,cursor,checked);
   // 非共享结果必须完全可写，不能把冻结的历史行交给调用方修改。
   if(!result?.quiet)return result?structuredClone(result.state):null;
   const state=result.state,until=sharedStateUntil(state,now);
@@ -135,7 +137,14 @@ export async function loadClubStateForWrite(action?:string,payload?:unknown):Pro
  const correction=target?.status==='complete'?target:undefined;
  const activity=target&&!correction?state.events.find(e=>e.id===target.eventId):undefined;
  const first=activity&&!activity.tournament&&(target.status==='playing'||target.status==='published')?activity:undefined;
- if((action==='petVisit'||correction||first)&&Object.isFrozen(state)){
+ // 同一活动的报名和候补需要一起修改，其他活动仍可用于检查时段冲突。
+ const signup=action==='register'||action==='cancel'||action==='courtRegister'||action==='courtCancel';
+ const eventId=signup&&payload&&typeof payload==='object'
+  ?action==='register'||action==='cancel'?('eventId' in payload?payload.eventId:undefined)
+   :'bookingId' in payload?state.bookings.find(b=>b.id===payload.bookingId)?.eventId:undefined
+  :undefined;
+ const signupEvent=typeof eventId==='string'?state.events.find(e=>e.id===eventId):undefined;
+ if((action==='petVisit'||correction||first||signupEvent)&&Object.isFrozen(state)){
   const mutable=structuredClone({settings:state.settings,players:state.players});
   const copy={...state};
   for(const key of Object.keys(state) as (keyof State)[]){
@@ -144,7 +153,10 @@ export async function loadClubStateForWrite(action?:string,payload?:unknown):Pro
   }
   // 录分走逐行校正，未变的奖励明细可与原快照共享。光顾仍保留完整可写明细。
   if(action==='petVisit')copy.treasureRewardClaims=structuredClone(state.treasureRewardClaims);
-  if(first){
+  if(signupEvent){
+   for(const [i,r] of copy.registrations.entries())if(r.eventId===signupEvent.id)copy.registrations[i]=structuredClone(r);
+   for(const [i,r] of copy.attendance.entries())if(r.eventId===signupEvent.id)copy.attendance[i]=structuredClone(r);
+  }else if(first){
    // 其他活动仍留在列表里参与占场和人员冲突检查。时段切换可改变本活动任何未开局的对阵。
    copy.events[copy.events.indexOf(first)]=structuredClone(first);
    for(const [i,r] of copy.rounds.entries())if(r.eventId===first.id)copy.rounds[i]=structuredClone(r);

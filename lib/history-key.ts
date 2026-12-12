@@ -7,6 +7,8 @@
  *   skills, battle and duel logs, 气血, potions and the like). The history reads of pets only what lib/domain/pet-buffs.ts
  *   and pet-capture-rules.ts read for the season-point effects (`historyPets`): which pets there are, in order, their kind
  *   and stage times, captures, wounds and spirits, and what is carried. Every field outside `pets` stays strict;
+ * - signup rows and new signup/cancellation audit entries. The actual attendance, availability, fees, reward claims,
+ *   acknowledgement visibility, MVP ballot eligibility and current offers use the full revision, not this key;
  * - a new 羽币 record that is no gift (gifts feed the bonds);
  * - a new 灵宠 audit record (`pet…`, 首领战 included): the history reads only the points audits (grantPoints,
  *   notificationPoints, pointsLate, pointsPresence).
@@ -42,9 +44,11 @@ export function historyNeutral(table:string,before:string|undefined,after:string
   }
   return JSON.stringify(stripPets(prior))===JSON.stringify(stripPets(next));
  }
+ // 各种榜单和成就只读比赛、投票结果和积分类审计。报名相关视图仍按本次存储版本重建。
+ if(table==='registrations')return true;
  if(before!==undefined)return false;
  if(table==='treasureLedger')return !('giftTo' in next)&&!('giftFrom' in next)&&!('giftValue' in next)&&!('giftAffinity' in next);
- if(table==='audits')return typeof next.action==='string'&&next.action.startsWith('pet');
+ if(table==='audits')return typeof next.action==='string'&&(next.action.startsWith('pet')||['register','cancel','courtRegister','courtCancel'].includes(next.action));
  return false;
 }
 

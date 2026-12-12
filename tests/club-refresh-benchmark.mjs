@@ -1,4 +1,4 @@
-// node tests/club-refresh-benchmark.mjs [轮数] [活动数] [--strict] [--adult] [--score | --first]
+// node tests/club-refresh-benchmark.mjs [轮数] [活动数] [--strict] [--adult] [--score | --first | --after] [--owner] [--delta]
 // 用独立 SQLite 和相同虚构数据，光顾对比 514881b，--score 修正比分对比 3aad8da，--first 首次录分对比 3336a70。轮换先后顺序，固定时间和新增行 ID。
 // 耗时扣除 SQLite 操作，保留垃圾回收。正文、校验码、写入响应和存储状态必须一致。
 import {build} from 'esbuild';
@@ -8,15 +8,17 @@ import {relative} from 'node:path';
 import {createHash} from 'node:crypto';
 import {sqliteD1} from './helpers/sqlite-d1.mjs';
 import {execFileSync} from 'node:child_process';
-const first=process.argv.includes('--first'),score=first||process.argv.includes('--score');
-const base=first?'3336a70':score?'3aad8da':'514881b';
-const files=new Set(['domain/season-points','domain/ranking','club-view-shared','club-maintenance','club-view','club-write','domain/automatic-coins','domain/pet-buffs','domain/realm-rating','history-key','incremental-store','store'].map(name=>'lib/'+name+'.ts'));
+// --after 依次测首次录分、改分、光顾和报名后第一个真实读请求，对照 f735f23，包含山海经灵宠。
+const after=process.argv.includes('--after'),owner=process.argv.includes('--owner'),delta=process.argv.includes('--delta');
+const first=after||process.argv.includes('--first'),score=first||process.argv.includes('--score');
+const base=after?'f735f23':first?'3336a70':score?'3aad8da':'514881b';
+const files=new Set(['domain/commands','domain/pets','domain/pet-battle','domain/social','domain/play','domain/achievements','domain/shared-rows','club-parts','domain/talismans','domain/season-points','domain/ranking','club-view-shared','club-maintenance','club-view','club-write','domain/automatic-coins','domain/pet-buffs','domain/realm-rating','history-key','incremental-store','store'].map(name=>'lib/'+name+'.ts'));
 mkdirSync('.test-output',{recursive:true});
 const count=Number(process.argv[2]||(first?8:12)), size=Number(process.argv[3]||150), strict=process.argv.includes('--strict');
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const contents=`export {save,load} from './lib/store';export {reconcileAutomaticCoins} from './lib/domain/automatic-coins';export {realmLedger} from './lib/domain/realm-rating'; export {clubWrite} from './lib/club-write';
 export {largeClub} from './tests/helpers/large-club-fixture';export {emptyState,month} from './lib/domain/types';
-export {clubFullRead,clubReadContext} from './lib/club-read';
+export {clubFullRead,clubReadContext} from './lib/club-read';export {clubPartsRequest} from './lib/client/club-parts';export {activityNoticeVersion} from './lib/activity-notice';
 export {freezeSharedArrays,clearSharedClubValues} from './lib/club-view-shared';export {clearSharedClubStates} from './lib/club-maintenance';`;
 const sides=[];
 for(const name of ['main','lab']){
@@ -30,13 +32,17 @@ for(const name of ['main','lab']){
  if(name==='main')b.onLoad({filter:/\.ts$/},a=>{const file=relative(process.cwd(),a.path).replaceAll('\\','/'); if(files.has(file))return {loader:'ts',contents:execFileSync('git',['show',base+':'+file],{encoding:'utf8',windowsHide:true})}});
  }}]});
  const api=await import('../.test-output/refresh-'+name+'.mjs');api.freezeSharedArrays(strict);
- sides.push({name,api,d,clock:()=>performance.now()-sqlite,seq:0});
+ sides.push({name,api,d,held:new Map(),clock:()=>performance.now()-sqlite,seq:0});
 }
 assert.ok(Number.isInteger(count)&&count>0&&count<=70);
 let now;Date.now=()=>now;
 let current={seq:500000};crypto.randomUUID=()=> '10000000-0000-4000-8000-'+String(++current.seq).padStart(12,'0');
 const {s,live,at}=sides[0].api.largeClub(size,80);now=at;
 if(process.argv.includes('--adult'))for(const p of s.players)if(p.pets)for(const pet of p.pets.items)pet.grownAt=at-42*86400000;
+if(after){
+ const kinds=['fuzhu','bifang','dijiang'];
+ for(const [i,p] of s.players.entries())if(i<12&&p.pets?.items.length)p.pets.items[0].kind=kinds[i%3];
+}
 if(score){
  // 让同一份历史含有单双打，覆盖多个季度和不同月份。
  for(const [i,m] of s.matches.entries())if(i%7===1&&m.eventId!==live.id){m.a=m.a.slice(0,1);m.b=m.b.slice(0,1)}
@@ -61,9 +67,12 @@ const url='https://club.invalid/api/club';
 const user=userId=>({userId,username:userId,displayName:userId,method:'password',email:''});
 const rows=[];
 async function read(side,viewer,scope=false){
- const u=user(viewer),req=new Request(url+(scope?'?activity='+live.id:'')),ctx=await side.api.clubReadContext(req,u);
+ const key=viewer+(scope?'|activity':''),headers=delta?{'X-Club-Parts':side.api.clubPartsRequest(side.held.get(key)??null)}:{};
+ const u=user(viewer),req=new Request(url+(scope?'?activity='+live.id:''),{headers}),ctx=await side.api.clubReadContext(req,u);
  const before=side.clock(),res=await side.api.clubFullRead(req,u,ctx),elapsed=side.clock()-before;
- assert.equal(res.status,200);return [elapsed,hash((await res.text())+'|'+res.headers.get('etag'))];
+ assert.equal(res.status,200);const text=await res.text();
+ if(delta)side.held.set(key,{shapes:JSON.parse(text).$parts});
+ return [elapsed,hash(text+'|'+res.headers.get('etag'))];
 }
 for(const side of sides){
  current=side;
@@ -103,11 +112,39 @@ for(let i=-2;i<count;i++){
   assert.equal(eventMatches.filter(m=>m.status==='playing').length,Math.min(2,7-i));
   await sameDB();
  }
+ if(after){
+  const firstViewer=owner?'p0':'p4';
+  const refresh=async label=>{
+   await paired(label,i,side=>read(side,firstViewer));
+   await paired('otherMember',i,side=>read(side,'p6'));
+   await paired('secondRole',i,side=>read(side,owner?'p4':'p0'));
+   await paired('draftScope',i,side=>read(side,'p5',true));
+  };
+  await refresh('firstScore');
+  const stored=await sides[0].api.load(),next=stored.events.find(e=>e.id==='e-next');
+  const match=stored.matches.find(m=>m.id===body.payload.matchId);
+  const target='p'+(32+i);
+  for(const [label,actor,action,payload] of [
+   ['correction','p0','score',{...body.payload,expectedGames:match.games,a:16,b:21,games:[{a:16,b:21}],reason:'虚构赛果修正'}],
+   ['garden','p4','petVisit',{playerId:target}],
+   ['signup','p0','register',{eventId:next.id,playerId:target,arrival:next.start,departure:next.end,note:'',noticeAccepted:true,noticeVersion:sides[0].api.activityNoticeVersion}],
+  ]){
+   now+=100;
+   await paired(label+'Write',i,async side=>{
+    const t=side.clock(),res=await side.api.clubWrite(user(actor),{action,payload,requestId:label+'-'+(i+2)},url);
+    assert.equal(res.status,200);return [side.clock()-t,await res.text()];
+   });
+   await refresh(label);
+  }
+  await sameDB();
+  continue;
+ }
  await paired('afterWrite',i,side=>read(side,'p4'));
  for(const v of ['p6','p7','p8','p9'])await paired('warm',i,side=>read(side,v));
  if(i%3===0){await paired('owner',i,side=>read(side,'p0'));await paired('draft',i,side=>read(side,'p5',true));await sameDB()}
 }
 await sameDB();
+if(!after){
 if(first){
  // 保持存储不变，跨过每个 15 秒实时窗口，各方仍需重建实时视图。
  for(let i=0;i<count;i++){now+=15000;await paired('expired',i,side=>read(side,'p4'))}
@@ -135,6 +172,7 @@ for(const phase of ['live','ended']){
  await paired('rebuild-'+phase,i,side=>read(side,'p4'));
  }
 }
+}
 await sameDB();
 for(const side of sides)side.d.close();
 const summary={};
@@ -145,4 +183,5 @@ for(const label of new Set(rows.map(r=>r.label))){
  }info.delta=Math.round((info.lab/info.main-1)*100)+'%';
 }
 console.table(summary);console.log({checks,strict,size,count});
-writeFileSync(score?(first?'.test-output/first-':'.test-output/score-')+size+(strict?'-strict':'')+'.json':'.test-output/refresh-results.json',JSON.stringify({base,checks,strict,size,count,adult:process.argv.includes('--adult'),summary,rows},null,2));
+const path=after?'.test-output/after-'+size+(owner?'-owner':'-member')+(delta?'-delta':'')+(strict?'-strict':'')+'.json':undefined;
+writeFileSync(path??(score?(first?'.test-output/first-':'.test-output/score-')+size+(strict?'-strict':'')+'.json':'.test-output/refresh-results.json'),JSON.stringify({base,after,owner,delta,checks,strict,size,count,adult:process.argv.includes('--adult'),summary,rows},null,2));

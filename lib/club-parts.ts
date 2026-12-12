@@ -61,7 +61,9 @@ function pieceOf(value:unknown,path:string,depth:number):Piece|undefined{
 function cut(value:unknown,path:string,depth:number,shared:boolean):Piece|undefined{
  if(value===null||typeof value!=='object'||depth>maxDepth||typeof (value as {toJSON?:unknown}).toJSON==='function'){const json=JSON.stringify(value);return json===undefined?undefined:leaf(path,json)}
  if(Array.isArray(value)){
-  const items=value.map(item=>itemJson(item,!shared)),size=items.reduce((sum,item)=>sum+item.length+1,1);
+  // 已结算的费用预览会跨版本复用，只序列化变动的活动。
+  const cacheRows=!shared||path==='drafts';
+  const items=value.map(item=>itemJson(item,cacheRows)),size=items.reduce((sum,item)=>sum+item.length+1,1);
   if(size<minSplit||items.length<2)return leaf(path,'['+items.join(',')+']');
   return {kind:'a',path,size,segments:segments(items,items.map((json,i)=>rowKey(value[i],json)),size)};
  }

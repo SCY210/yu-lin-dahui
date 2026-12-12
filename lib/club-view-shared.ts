@@ -1,3 +1,5 @@
+import type {SocialHistoryCache} from './domain/social';
+import type {AchievementCache} from './domain/achievements';
 import {historyKeyOf} from './history-key';
 import type {State} from './domain/types';
 import {nextAliasEnd} from './domain/alias';
@@ -25,6 +27,10 @@ function nextMonthStart(now:number){
  const [year,mon]=month(now).split('-').map(Number);
  return madridEpoch((mon===12?year+1:year)+'-'+String(mon===12?1:mon+1).padStart(2,'0')+'-01T00:00');
 }
+// 全宗战绩一份。成就按可见范围分开，有个人草稿的查看者不跨版本保存。
+export const playerHistory:{social:SocialHistoryCache;admin:AchievementCache;member:AchievementCache;lists:Map<string,{rows:object[];value:unknown}>}={
+ social:{},admin:{},member:{},lists:new Map(),
+};
 const entries=new Map<string,{from:number;expires:number;value:unknown}>();
 
 type ClockState=Pick<State,'events'|'matches'|'attendance'>&Partial<Pick<State,'treasureOrders'>>;
@@ -75,8 +81,8 @@ export function sharedClubValue<T>(key:string,now:number,validUntil:()=>number,c
 const historyOrRevision=(s:State)=>historyKeyOf(s)??String(s.revision);
 const replayCache:RealmReplayCache={};
 // 录分在提交之前只能借用已结算段，不可把未提交的数据发布到共享缓存。
-export function scoreCoinLedger(s:State,now:number){
- return replayWithLedger(s,now,{prefix:replayCache.prefix}).ledger;
+export function scoreReplayCache():RealmReplayCache{
+ return {prefix:replayCache.prefix};
 }
 function sharedReplay(s:State,now:number){
  return sharedClubValue('coin-ledger|'+historyOrRevision(s),now,()=>sharedHistoryValidUntil(s,now),()=>replayWithLedger(s,now,replayCache));
@@ -145,6 +151,6 @@ export function sharedStateValue<T>(state:object,key:string,now:number,compute:(
 }
 
 /** Test hook: forget every shared result. */
-export function clearSharedClubValues(){entries.clear();replayCache.prefix=undefined}
+export function clearSharedClubValues(){entries.clear();replayCache.prefix=undefined;playerHistory.social={};playerHistory.admin={};playerHistory.member={};playerHistory.lists.clear()}
 /** Test hook: how many shared results were computed (not reused) so far. */
 export function sharedClubValueMisses(){return misses}

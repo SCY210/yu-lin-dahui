@@ -56,7 +56,8 @@ import { usesAutomaticAttendance, archiveDefaultAttendance } from './attendance'
 import { cancellationDeadline, cancellationNeedsApproval } from './cancellation';
 import { calculateSettlement, calculateSettlementPreview } from './money';
 import { sameSettlement } from './settlement-state';
-import { validScore, replayRating } from './ranking';
+import { replayWithLedger, type RealmReplayCache } from './realm-rating';
+import { validScore, replayRating, applyRatingReplay } from './ranking';
 import { eventGamePoints, eventScoreRules } from './game-points';
 import { applySocial, memberSocialActions } from './social-commands';
 import { applyShuttles } from './shuttles';
@@ -114,7 +115,7 @@ const schemas = {
     settings: z.object({ name: text, invite: z.string().max(100).refine(v => v === '' || v.length >= 8, '邀请码至少8位，或留空保留'), rules: rulesSchema }), rating: z.object({ playerId: pid, value: z.number().min(0).max(4000).optional(), enabled: z.boolean(), reason }), role: z.object({ accountId: pid, role: z.enum(['admin', 'member']), reason }), simulationAccess: z.object({ accountId: pid, enabled: z.boolean(), reason }).strict(),
     historyPreview: z.object({ season: z.string().regex(/^\d{4}-\d{2}$/), rules: rulesSchema }), historyRules: z.object({ season: z.string().regex(/^\d{4}-\d{2}$/), rules: rulesSchema, reason }),
 };
-export async function apply(s: State, a: Account, action: string, input: unknown, now: number) {
+export async function apply(s: State, a: Account, action: string, input: unknown, now: number, scoreCache?: RealmReplayCache) {
     if(action==='bookingClaim'){applyBookingClaim(s,a,action,input,now);return null;}
     authorized(a, action);
     input = restoreMaskedEdits(s, a, action, input);
@@ -682,7 +683,8 @@ export async function apply(s: State, a: Account, action: string, input: unknown
             m.enteredBy = a.id;
             markRanked(m,matchEvent);
             reconcileScoredRound(s,r,now);
-            replayRating(s, now);
+            if (scoreCache?.prefix) applyRatingReplay(s, now, replayWithLedger(s, now, scoreCache).live);
+            else replayRating(s, now);
             if (firstCompletion && !unstarted && m.earlyScoreAt===undefined)
                 finishLiveMatch(s, matchEvent, m, now);
             if(firstCompletion&&m.earlyScoreAt===undefined)advanceScheduledCourts(s,matchEvent,now,true);
@@ -984,4 +986,3 @@ function checkBooking(e: {
 }) { if (b.start < e.start || b.end > e.end || b.end <= b.start)
     fail('场地预约必须在活动时间内且结束晚于开始'); }
 export function promote(s: State, e: Event, now = Date.now()) { promoteLegacy(s, e, now); }
-
