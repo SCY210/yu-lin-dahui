@@ -15,7 +15,7 @@ export function PetOption({kind,stage,name,note}:{kind:string;stage:string;name:
  return <span className="pet-option">{stage==='egg'?<span className="pet-option-egg" style={{background:eggColor[kind]}} aria-hidden="true"/>:<PetMark kind={kind} stage={stage} size="ring"/>}<span><b>{name}</b><small>{note}</small></span></span>;
 }
 /** The shell colour of each kind's egg, matching the 3D egg on the stage. */
-export const eggColor:Record<string,string>={puni:'#ffe6a1',qing:'#6fbcae',fire:'#f4995d',water:'#7cc0ea',dragon:'#f5be45',phoenix:'#e45a66',qilin:'#5cc497',tiger:'#e3e9f8',turtle:'#3d6b78',kun:'#8cc4f4',axolotl:'#f9b4cc',duck:'#fff6e4',moon:'#fde3ee',fairy:'#ffc7d8',psyduck:'#ffdd71',arceus:'#ece8db',pikachu:'#ffda46',wolf:'#dfe8f4',panda:'#f2f2ee',leopard:'#e6edf2',baize:'#f6f1e2',fuzhu:'#e7fff9',bifang:'#287a98',dijiang:'#ff6945'};
+export const eggColor:Record<string,string>={feiyue:'#ffcad4',puni:'#ffe6a1',qing:'#6fbcae',fire:'#f4995d',water:'#7cc0ea',dragon:'#f5be45',phoenix:'#e45a66',qilin:'#5cc497',tiger:'#e3e9f8',turtle:'#3d6b78',kun:'#8cc4f4',axolotl:'#f9b4cc',duck:'#fff6e4',moon:'#fde3ee',fairy:'#ffc7d8',psyduck:'#ffdd71',arceus:'#ece8db',pikachu:'#ffda46',wolf:'#dfe8f4',panda:'#f2f2ee',leopard:'#e6edf2',baize:'#f6f1e2',fuzhu:'#e7fff9',bifang:'#287a98',dijiang:'#ff6945'};
 /** The carried pet of a player view, if any. */
 export function CarriedPetMark({p,size='name'}:{p?:{carriedPet?:{kind:string;stage:string;level?:number}};size?:'name'|'rank'}){
  const c=p?.carriedPet;return c?<PetMark kind={c.kind} stage={c.stage} level={c.level} size={size}/>:null;

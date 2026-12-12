@@ -2,7 +2,7 @@ import {apply} from './domain/commands';
 import {env} from 'cloudflare:workers';
 import {activateAutomaticCoins,reconcileAutomaticCoins} from './domain/automatic-coins';
 import {coinRewardStart} from './coin-reward-clock';
-import {grantPetDeputyGift} from './domain/pet-deputy-gift';
+import {grantPetDeputyGift,grantFeiyueDeputyGift} from './domain/pet-deputy-gift';
 import {refundPuniSealTraining} from './domain/pet-puni-migration';
 import {grantPetLaunchGifts} from './domain/pet-launch-gifts';
 import {migratePetLevelCurve} from './domain/pet-level-curve';
@@ -40,7 +40,7 @@ async function maintain(state:State,restore:()=>State,now:number,retry:boolean,c
  const ownershipChanged=ensureClubOwner(state),attendanceChanged=enableDefaultAttendance(state,now),rankingChanged=enableSignedRanking(state,now),allRankedChanged=enableAllRanked(state,now),rankedEventsChanged=enableRoleRankedEvents(state,now),realmMigration=enableEloRealms(state,now);
  // While nothing has changed yet, this state is exactly the stored revision, so the clock-driven 修为 refresh and the
  // coin ledger can be shared between requests of the same revision (lib/club-view-shared.ts).
- const launchGiftsChanged=grantPetLaunchGifts(state,now),deputyGiftChanged=grantPetDeputyGift(state,now),levelCurveChanged=migratePetLevelCurve(state,now),levelBaselineChanged=[migratePetLevelBaseline(state,now),fixPetLevelInflation(state,now)].some(Boolean),carryChanged=[autoCarry(state,now),advancePetRaid(state,now)].some(Boolean);
+ const launchGiftsChanged=grantPetLaunchGifts(state,now),deputyGiftChanged=[grantPetDeputyGift(state,now),grantFeiyueDeputyGift(state,now)].some(Boolean),levelCurveChanged=migratePetLevelCurve(state,now),levelBaselineChanged=[migratePetLevelBaseline(state,now),fixPetLevelInflation(state,now)].some(Boolean),carryChanged=[autoCarry(state,now),advancePetRaid(state,now)].some(Boolean);
  const puniTrainingChanged=refundPuniSealTraining(state,now);
  // old 灵宠, 机缘阁 and 灵环 audit records move out of the state, a few hundred at a time (lib/audit-archive.ts)
  const archived=archiveAudits(state,now);

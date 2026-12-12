@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState} from '../lib/domain/types';
 import {clubOwnerId} from '../lib/domain/ownership';
-import {grantPetDeputyGift} from '../lib/domain/pet-deputy-gift';
+import {grantPetDeputyGift,grantFeiyueDeputyGift} from '../lib/domain/pet-deputy-gift';
 import {giftablePets,petGift,petView,newPet} from '../lib/domain/pets';
 import {petKinds,petDrawPool,petEggOdds,petPokeEggOdds,petKunlunEggOdds,petHoldLimit,petLevelOf,affinityFor} from '../lib/domain/pet-catalog';
 import {petStats,petMaxHp,fight,battleRulesVersion} from '../lib/domain/pet-battle-rules';
@@ -10,6 +10,26 @@ import {ropeBlock} from '../lib/domain/pet-capture';
 import {coinFixture,coinEpoch} from './helpers/automatic-coins-fixture';
 
 function fixture(){const s=coinFixture(),id=clubOwnerId(emptyState());s.settings.ownerAccountId=id;s.accounts[0].id=id;s.accounts[1].role='admin';return s}
+test('副宗主领取绯月九尾一次，保留谱尼回执和原巢，收回或换人后不补发',()=>{
+ const s=fixture();grantPetDeputyGift(s,coinEpoch);
+ const old=structuredClone(s.settings.petDeputyGift),h=s.players[1].pets!,nest=h.nest;
+ assert.equal(grantFeiyueDeputyGift(s,coinEpoch+1),true);
+ assert.equal(h.nest,nest);assert.deepEqual(s.settings.petDeputyGift,old);
+ const pet=h.items.pop()!;assert.equal(pet.kind,'feiyue');assert.equal(pet.hatchedAt,undefined);
+ assert.equal(s.settings.feiyueDeputyGift!.petId,pet.id);
+ s.accounts[1].role='member';s.accounts[2].role='admin';
+ const before=structuredClone(s);assert.equal(grantFeiyueDeputyGift(s,coinEpoch+2),false);assert.deepEqual(s,before);
+});
+test('九尾狐只认唯一副宗主，已有同种只记回执，满仓有空位再发',()=>{
+ const s=fixture();s.accounts[2].role='admin';assert.equal(grantFeiyueDeputyGift(s,coinEpoch),false);
+ s.accounts[2].role='member';
+ const h=s.players[1].pets={items:Array.from({length:petHoldLimit},()=>newPet('qing','draw',coinEpoch))};
+ assert.equal(grantFeiyueDeputyGift(s,coinEpoch),false);h.items.pop();
+ assert.equal(grantFeiyueDeputyGift(s,coinEpoch+1),true);assert.equal(h.items.length,petHoldLimit);
+ const prior=fixture(),egg=petGift(prior,prior.accounts[0],{playerId:prior.players[1].id,kind:'feiyue'},coinEpoch);
+ assert.equal(grantFeiyueDeputyGift(prior,coinEpoch+1),true);
+ assert.equal(prior.settings.feiyueDeputyGift!.petId,egg.id);assert.equal(prior.players[1].pets!.items.length,1);
+});
 test('谱尼只发给唯一副宗主一次，保留原巢位、旧赠蛋回执、羽币和其他球友',()=>{
  const s=fixture();petGift(s,s.accounts[0],{playerId:s.players[1].id,kind:'fairy'},coinEpoch-1);
  const oldPet=structuredClone(s.players[1].pets!.items[0]),nest=s.players[1].pets!.nest,others=structuredClone([s.players[0],...s.players.slice(2)]),money=structuredClone(s.treasureLedger);

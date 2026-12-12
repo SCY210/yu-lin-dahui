@@ -51,7 +51,7 @@ async function start() {
     B.g.updateMatrixWorld(true);
     const box = K.bounds(B.g), h = box.getSize(new THREE.Vector3()).y || 1, k = 1.5 / Math.max(1.1, h);
     root.scale.setScalar(k);
-    const x = i === 0 ? -1.45 : 1.45, face = i === 0 ? Math.PI / 2 - 0.45 : -Math.PI / 2 + 0.45;
+    const x = i === 0 ? -1.45 : 1.45, face = (i === 0 ? Math.PI / 2 - 0.45 : -Math.PI / 2 + 0.45) - (B.forwardYaw || 0);
     root.position.set(x, 0, 0); turn.rotation.y = face;
     return { B, root, turn, x, face, dir: i === 0 ? 1 : -1, act: null, t0: 0, dur: 0, down: false, glow: 0, blinkAt: 1 + i, blinkT: -9 };
   }); } catch (e) { renderer.dispose(); toParent({ type: 'arena:error' }); return; }

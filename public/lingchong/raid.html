@@ -98,7 +98,7 @@ async function start() {
   function place() {
     const tall = camera.aspect < 0.8, per = tall ? 3 : 6, gap = tall ? 1.05 : 1.25;
     P.forEach((p, i) => { const row = Math.floor(i / per), inRow = Math.min(per, n - row * per), k = i % per, x = (k - (inRow - 1) / 2) * gap, z = 3.1 - row * 1.15;
-      p.home.set(x, 0, z); p.turn.rotation.y = Math.PI + Math.atan2(x, z + 4.2) * 0.9; });
+      p.home.set(x, 0, z); p.turn.rotation.y = Math.PI + Math.atan2(x, z + 4.2) * 0.9 - (p.B.forwardYaw || 0); });
     /* the escorts at the boss's feet, either side of it and the middle one just before it, clear of my pets */
     const wide = tall ? 2.4 : 3.4;
     E.forEach((e, i) => { const k = i - (E.length - 1) / 2; e.home.set(k * wide, 0, k ? -2.2 : -2.5); e.root.position.copy(e.home); });

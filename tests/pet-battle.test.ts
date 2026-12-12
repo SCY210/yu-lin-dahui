@@ -655,20 +655,32 @@ test('昆仑四灵各有四招，白泽比赠予稀有度强一档并在化形�
  assert.ok([...notes].some(n=>n.startsWith('瑞兽重生')),'白泽化形第一次倒下时会复活');
 });
 
+test('绯月九尾随阶段解锁四招，风火双系，战报可以复现',()=>{
+ const names=['拂尾','踏花无痕','回眸一笑','九尾焚月'];
+ assert.deepEqual(elementsOf('feiyue'),['风','火']);
+ for(const [stage,count] of [['baby',2],['adult',3],['ascend',4]] as const){
+  assert.deepEqual(skillsAt('feiyue',stage).map(s=>s.name),names.slice(0,count));
+  const fighter=(kind:'feiyue'|'dragon')=>{const max=petMaxHp(kind,stage,20);return {kind,stage,level:20,hp:max,max}};
+  const a=fighter('feiyue'),b=fighter('dragon'),report=fight(a,b,1009);
+  assert.deepEqual(report,fight(a,b,1009,battleRulesVersion));
+  assert.ok(report.steps.some(s=>s.by===0&&names.includes(s.name)));
+ }
+});
+
 // 2026-12-11 宗主：三大护法和珍稀灵宠差不多，白泽比珍稀的强一点。v28（2026-12-12 宗主）：三大护法和珍稀、赠予灵宠同一档，
 // 白泽比能买到的灵宠（灵蛋、宝可梦灵蛋、昆仑灵蛋）都略强，只比阿尔宙斯弱：对同档平均约 59%（它们各约五成，鲲鹏、皮皮最高约 55%）。
 // v29（2026-12-12 宗主：白泽太弱了，加点机制）：白泽有了洞悉万物等三项机制，和阿尔宙斯同一档，对同档约 63%。
 // v32（2026-12-12 宗主：去掉越级，技能倍数和数值提升）：白泽比阿尔宙斯强，对同档成年约 76%、化形约 81%。
-test('昆仑四灵对珍稀和赠予灵宠（v32）：三大护法约五成，白泽比阿尔宙斯强',()=>{
+test('同档斗法（v32）：三大护法和绯月九尾约五成，白泽比阿尔宙斯强',()=>{
  const tier=['dragon','phoenix','qilin','tiger','turtle','kun','axolotl','moon','fairy','psyduck','pikachu','wolf','panda','leopard'] as const;
- type K=typeof tier[number]|'baize'|'arceus';
+ type K=typeof tier[number]|'baize'|'arceus'|'feiyue';
  const rate=(a:K,stage:'baby'|'adult'|'ascend')=>{let w=0,c=0;
   for(const level of [5,20,30])for(const b of tier){if(b===a)continue;for(let i=0;i<40;i++){const ma=petMaxHp(a,stage,level),mb=petMaxHp(b,stage,level),flip=i%2===1,seed=(i*7919+level*104729+13)>>>0;
    const r=flip?fight({kind:b,stage,level,hp:mb,max:mb},{kind:a,stage,level,hp:ma,max:ma},seed):fight({kind:a,stage,level,hp:ma,max:ma},{kind:b,stage,level,hp:mb,max:mb},seed);
    if((r.winner===0)!==flip)w++;c++}}
   return w/c};
  for(const stage of ['baby','adult','ascend'] as const){
-  for(const k of ['wolf','panda','leopard'] as const){const r=rate(k,stage);assert.ok(r>0.44&&r<0.57,`${k} ${stage}: ${r}`)}
+  for(const k of ['wolf','panda','leopard','feiyue'] as const){const r=rate(k,stage);assert.ok(r>0.44&&r<0.57,`${k} ${stage}: ${r}`)}
   const r=rate('baize',stage),a=rate('arceus',stage);assert.ok(r>0.62&&r<0.85,`baize ${stage}: ${r}`);
   assert.ok(r>a+0.03,`arceus ${stage}: ${a} vs ${r}`);
  }

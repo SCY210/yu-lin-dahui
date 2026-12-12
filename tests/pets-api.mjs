@@ -61,7 +61,7 @@ try{
  assert.equal(Object.hasOwn(seen,'pets'),false);assert.equal(Object.hasOwn(seen,'carriedPet'),false,'nothing carried yet');assert.equal(Object.hasOwn(seen,'giftablePets'),false);
  assert.equal(other.treasureShop.pets.canClaim,true);
  const owner=(await (await get('owner')).json()).players.find(x=>x.id==='p1');
- assert.deepEqual(owner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','moon','fairy','psyduck','arceus','pikachu','fuzhu','bifang','dijiang']);
+ assert.deepEqual(owner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','moon','fairy','psyduck','arceus','pikachu','fuzhu','bifang','dijiang','feiyue']);
  assert.deepEqual(owner.revocablePets.map(x=>x.source).sort(),['draw','gift'],'every unhatched egg can be taken back');
  // 宗门赏赐 of 催灵火 goes through the real database (no shop order, which must name a real product).
  const pack=crypto.randomUUID();
@@ -88,7 +88,7 @@ try{
  r=await post('owner','petGift',{playerId:'p0',kind:'psyduck'});assert.equal(r.status,200,await r.clone().text());
  stored=await api.load();assert.equal(stored.players.find(x=>x.id==='p1').pets.items.filter(x=>x.kind==='fairy').length,1);assert.equal(stored.players.find(x=>x.id==='p0').pets.items.filter(x=>x.kind==='psyduck').length,1);
  assert.equal(stored.players.find(x=>x.id==='p1').pets.items.find(x=>x.kind==='fairy').hatchedAt,undefined);assert.equal(api.treasureBalance(stored,'p1'),1050);
- for(const kind of ['arceus','pikachu']){
+ for(const kind of ['arceus','pikachu','feiyue']){
   r=await post('member1','petGift',{playerId:'p1',kind});assert.equal(r.status,403);
   const key=crypto.randomUUID();r=await post('owner','petGift',{playerId:'p1',kind},key);assert.equal(r.status,200,await r.clone().text());
   r=await post('owner','petGift',{playerId:'p1',kind},key);assert.equal(r.status,200,'重发同一请求不重复赠蛋');

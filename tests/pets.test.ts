@@ -9,7 +9,7 @@ import {levelFactor,petStats} from '../lib/domain/pet-battle-rules';
 import {giftPackNotices,treasureGiftPack} from '../lib/domain/gift-packs';
 import {petGardenView} from '../lib/domain/pet-garden';
 import {migratePetLevelCurve,petRarityCurveSince} from '../lib/domain/pet-level-curve';
-import {affinityFor,fedAffinity,levelProgress,petBreakItem,petCatalog,petLevel,petMaxLevel,petRaidKinds,isRaidPet,plainAffinityFor} from '../lib/domain/pet-catalog';
+import {affinityFor,fedAffinity,levelProgress,petBreakItem,petCatalog,petLevel,petMaxLevel,petRaidKinds,petPokeEggOdds,petKunlunEggOdds,isRaidPet,plainAffinityFor} from '../lib/domain/pet-catalog';
 import {petBattle,petBattleView,petHp,hpRate} from '../lib/domain/pet-battle';
 import {ropeBlock} from '../lib/domain/pet-capture';
 import {projectClubState} from '../lib/club-view';
@@ -133,7 +133,7 @@ test('pet actions go through the command entry for members, and other members on
  const own=projectClubState(structuredClone(s),b,'2026-10',2026,t0);
  assert.equal(own.treasureShop.pets.items[0].affinity,2);
  const seenByOwner=projectClubState(structuredClone(s),acct(s,'A'),'2026-10',2026,t0).players.find(x=>x.id==='B') as Record<string,unknown>;
- assert.deepEqual(seenByOwner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','duck','moon','fairy','psyduck','arceus','pikachu','fuzhu','bifang','dijiang'],'the owner may give nonexclusive pets outside boss raids');
+ assert.deepEqual(seenByOwner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','duck','moon','fairy','psyduck','arceus','pikachu','fuzhu','bifang','dijiang','feiyue'],'the owner may give nonexclusive pets outside boss raids');
  assert.equal(petDay(Date.parse('2026-10-01T22:30:00Z')),'2026-10-02','days follow Madrid time');
 });
 
@@ -150,7 +150,7 @@ test('a gift egg replaces the free egg, and the owner can take back a gift egg b
  // Taking back the egg in the nest moves the next unhatched egg in.
  await apply(s,owner,'petGiftRevoke',{playerId:'C',kind:'axolotl'},t0+2);
  assert.deepEqual(h.items.map(x=>x.kind),['duck']);assert.equal(h.nest,duck.id);assert.equal(duck.nestAt,t0+2);
- assert.deepEqual(seen().giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','moon','fairy','psyduck','arceus','pikachu','fuzhu','bifang','dijiang'],'a gift-only pet once each; the others again and again');
+ assert.deepEqual(seen().giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','moon','fairy','psyduck','arceus','pikachu','fuzhu','bifang','dijiang','feiyue'],'a gift-only pet once each; the others again and again');
  assert.ok(s.audits.some(x=>x.action==='petGiftRevoke'));
  // any pet may be given, a common or rare one more than once; a gift-only one once
  await apply(s,owner,'petGift',{playerId:'B',kind:'dragon'},t0+2);await apply(s,owner,'petGift',{playerId:'B',kind:'dragon'},t0+2);
@@ -592,6 +592,22 @@ test('亲密到 Lv.100 封顶，Lv.99 亲密足够后可喂到满级，满级不
  assert.deepEqual(p.pets,before,'满级拒绝不改亲密或消耗材料');
  petFeed(s,b,{petId:young.id,foodId:dup.id,requestId:crypto.randomUUID()},t0);
  assert.equal(petLevel(young.affinity,'duck'),100);assert.ok(!p.pets!.items.some(x=>x.id===dup.id));
+});
+
+test('绯月九尾只接受宗主赠蛋，六局破壳后不能重复赠予，不占抽取概率',()=>{
+ const s=fixture(),owner=acct(s,'A'),member=acct(s,'B'),input={playerId:'B',kind:'feiyue'};
+ assert.ok(!petDrawPool.includes('feiyue'));
+ for(const pool of [petEggOdds,petPokeEggOdds,petKunlunEggOdds])assert.ok(!pool.some(x=>x.kind==='feiyue'));
+ assert.ok(!petRaidKinds.includes('feiyue'));
+ assert.throws(()=>petGift(s,member,input,t0),/只有宗主/);
+ const fox=petGift(s,owner,input,t0);
+ assert.equal(fox.source,'gift');
+ assert.equal(s.players[1].pets?.nest,fox.id);
+ assert.equal(view(s,'B',t0).items[0].name,'绒绒');
+ assert.throws(()=>petGift(s,owner,input,t0+1),/已经有绯月九尾/);
+ play(s,t0+hour,6);petHatch(s,member,{petId:fox.id},t0+day);
+ assert.equal(view(s,'B',t0+day).items[0].stage,'baby');
+ assert.throws(()=>petGift(s,owner,input,t0+day),/已经有绯月九尾/);
 });
 
 test('所有种类百级曲线逐级更难，20级后继续升级并保留已有亲密和稀有度难度',()=>{
