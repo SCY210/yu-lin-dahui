@@ -33,10 +33,20 @@
 - 最近 10 次抽奖存在 `settings.giftLotteries`（名称、奖品、参加名单、抽中的人），只有宗主能在「抽奖记录」里看到并回放；审计记一条 `treasureLottery`，赏赐本身照旧记一条 `treasureGiftPack`。
 - 只有宗主能抽，副宗主和球友都不行（`403`）。同一次请求重试不会重抽。
 
+## 宗主红包（2026-12-12）
+
+- 宗主在宝阁「宗主管理」点「发红包」：填红包总额（1–100000 羽币）、分几份（不能多于能抢的球友人数，最多 200 份），名称和祝福语可选，名称默认「宗主红包」。
+- 拼手气：发出时服务器就把总额随机分好（`crypto.getRandomValues`，二倍均值法），每份至少 1 羽币，加起来正好等于总额，页面看不到还没被抢的份额。
+- 除宗主以外的正式球友（临时来宾和停用的人不行）打开网站会弹出红包，点「開」抢下一份，抢到的羽币直接存入囊中，羽币明细里记为「宗主调整 · 抢到宗主红包「名称」」。每人每个红包只能抢 1 次，重复点只会看到抢过的那份。「稍后再抢」会在右下角留一个小红包，点它再弹出来。
+- 抢完后能看到谁抢了多少，抢完时标出「手气最佳」。24 小时没抢完的份额作废，不会发出；页面只显示最近 3 天的红包，`settings.redPackets` 保留最近 20 个。
+- 和宗门赏赐一样，红包的羽币由宗门出，不从宗主自己的囊中扣。宗主在「红包记录」里看每个红包的领取情况。审计记一条 `treasureRedPacket`，每次抢红包只记羽币明细。
+- 只有宗主能发，副宗主和球友都不行（`403`）。发红包和抢红包不改历史版本（`lib/history-key.ts`：`settings.redPackets`、`treasureRedPacket` 审计和非赠礼羽币行都是中性的），所以不会让排行、修为重算。抢红包不检查页面的数据版本，大家同时抢也不会被当成过期请求拒绝。
+
 ## 代码
 
 - 领域逻辑：`lib/domain/gift-packs.ts`（`treasureGiftPack`、`giftPackNotices`），命令 `treasureGiftPack` 经 `lib/domain/treasure-shop.ts` 分派。
 - 羽币行和兑换记录用 `packId`、`packTitle`、`packFrom` 标记所属赏赐，不带 `giftTo`/`giftFrom`，所以道缘计算看不到它们。
 - 界面：`app/treasure-shop.tsx`（表单）、`app/gift-popup.tsx`（提醒）、`app/storage-ring.tsx`。
 - 抽奖：`lib/domain/gift-lottery.ts`（`treasureLottery`），轮盘 `app/gift-lottery-wheel.tsx`，停在哪一格算在 `lib/client/lottery-wheel.ts`。
-- 测试：`tests/gift-packs.test.ts`、`tests/gift-lottery.test.ts`。
+- 红包：`lib/domain/red-packets.ts`（`redPacketSend`、`redPacketGrab`、`redPacketView`），命令 `treasureRedPacket`、`treasureRedPacketGrab`；弹窗 `app/red-packet.tsx`。
+- 测试：`tests/gift-packs.test.ts`、`tests/gift-lottery.test.ts`、`tests/red-packets.test.ts`。

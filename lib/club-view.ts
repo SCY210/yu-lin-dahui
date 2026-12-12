@@ -35,6 +35,7 @@ import {deepFreeze,isSharedValue,playerHistory,sharedClubValue,sharedStateValue,
 import {rotationPlan} from './domain/play';
 import {bountyHonors,bountyOutcome,bountySettings,bountyOffer,bountyUpsetGap} from './domain/bounties';
 import {hornBroadcasts} from './domain/horn';
+import {redPacketView} from './domain/red-packets';
 import {applyAliases} from './domain/alias';
 import {upsetOfferEligible} from './domain/bounty-opportunities';
 import {canHidePets,carriedPetBadge,giftablePets,petView,revocablePets} from './domain/pets';
@@ -238,6 +239,8 @@ function projectView(s:State,a:Account,period:string,year:number,now:number,shar
   bountyHonors:bountyHonors(history,now,id=>ledger.byPlayer.get(id)??[]),
   // Bought 传音玉简 texts scroll at the top for everyone until they expire (app/horn-banner.tsx).
   hornBroadcasts:hornBroadcasts(history,now),
+  // 宗主红包: the packets of the last few days; any member who has not opened one yet sees it pop up (app/red-packet.tsx).
+  redPackets:redPacketView(s,a,now),
   players:s.players.filter(p=>!p.guestEventId||ids.has(p.guestEventId)).map(withoutDrawRecords).map(({talismans:_talismans,pets:_pets,...p})=>({...p,
    // 灵宠 records are private; everyone sees only the pet a member carries, and the owner which gift pets they lack.
    ...(_pets?(badge=>badge?{carriedPet:badge}:{})(carriedPetBadge({pets:_pets},now,p.id!==a.playerId&&canHidePets(s,p.id))):{}),...(ownerView&&members.has(p.id)?{giftablePets:giftablePets({pets:_pets}),revocablePets:revocablePets({pets:_pets})}:{}),...aliased.get(p.id),...(p.avatarFrames?{avatarFrames:p.avatarFrames.map(f=>({id:f.id,at:f.at}))}:{}),

@@ -1,0 +1,49 @@
+/* 宗主红包 (app/red-packet.tsx): a red packet over a dimmed page; only transform and opacity animate. */
+.rp-layer{position:fixed;inset:0;z-index:2147481000;display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));
+ background:rgb(20 6 8/.62);animation:rp-fade .25s ease-out;font-family:Arial,'PingFang SC','Microsoft YaHei',sans-serif}
+.rp-card{position:relative;width:min(320px,86vw);min-height:min(440px,72vh);display:flex;flex-direction:column;align-items:center;gap:14px;padding:44px 22px 22px;border-radius:18px;
+ overflow:hidden;color:#ffe9b8;text-align:center;background:linear-gradient(180deg,#e2403a 0%,#c8282c 55%,#b01e24 100%);
+ box-shadow:0 18px 44px rgb(0 0 0/.45),inset 0 0 0 1px rgb(255 214 140/.25);animation:rp-pop .38s cubic-bezier(.2,1.4,.4,1)}
+.rp-flap{position:absolute;left:-10%;right:-10%;top:-38%;height:70%;border-radius:0 0 50% 50%;background:linear-gradient(180deg,#ef5a4c,#d8383a);
+ box-shadow:0 4px 10px rgb(0 0 0/.25);pointer-events:none}
+.rp-top{position:relative;display:grid;gap:6px;justify-items:center}
+.rp-top small{font-size:14px;letter-spacing:.12em;color:#ffd78a}
+.rp-top h2{margin:0;font-size:24px;font-weight:800;color:#fff3d2;text-shadow:0 2px 4px rgb(0 0 0/.25)}
+.rp-top q{font-size:14px;color:#ffe2a8;max-width:24em}
+.rp-meta{font-size:12px;color:#ffcf86;opacity:.85}
+.rp-open{position:relative;margin-top:auto;width:96px;height:96px;border-radius:50%;border:0;cursor:pointer;font-size:38px;font-weight:900;color:#6b3a06;
+ background:radial-gradient(circle at 35% 30%,#fff1b8,#f5c64a 55%,#d99a1c);box-shadow:0 6px 14px rgb(0 0 0/.35),inset 0 -4px 0 rgb(150 90 10/.35);transition:transform .15s}
+.rp-open:hover:not(:disabled){transform:scale(1.06)}
+.rp-open:disabled{cursor:default}
+.rp-opening .rp-open{animation:rp-coin .6s linear infinite}
+.rp-later{border:0;background:none;color:#ffd9a0;font-size:13px;text-decoration:underline;cursor:pointer;padding:4px 8px}
+.rp-card-open{padding-top:26px;gap:10px;background:linear-gradient(180deg,#d8383a 0 120px,#fff8ec 120px);color:#5b2a12}
+.rp-card-open .rp-top h2{font-size:20px}
+.rp-amount{margin:18px 0 0;display:grid;justify-items:center;gap:2px;font-size:15px;color:#a8471a}
+.rp-amount strong{font-size:46px;line-height:1.1;color:#c8282c;font-weight:900}
+.rp-amount small{font-size:12px;color:#9a6a4a}
+.rp-missed{font-size:18px;font-weight:700;color:#9a6a4a}
+.rp-summary{margin:0;font-size:12px;color:#9a6a4a}
+.rp-grabs{list-style:none;margin:0;padding:0;width:100%;max-height:30vh;overflow:auto;display:grid;gap:2px;text-align:left}
+.rp-grabs li{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid rgb(200 140 100/.2);font-size:14px}
+.rp-grabs li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-grabs li strong{color:#c8282c}
+.rp-grabs li em{font-style:normal;font-size:11px;padding:1px 6px;border-radius:999px;background:#f5c64a;color:#6b3a06}
+.rp-close{margin-top:auto;width:100%;border:0;border-radius:10px;padding:10px;font-size:15px;font-weight:700;color:#fff3d2;background:#c8282c;cursor:pointer}
+.rp-corner{position:fixed;right:14px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:2147480000;width:46px;height:58px;border:0;border-radius:8px;cursor:pointer;
+ background:linear-gradient(180deg,#e2403a,#b01e24);box-shadow:0 6px 14px rgb(0 0 0/.3);color:#ffd78a;font-size:12px;font-weight:800;animation:rp-wiggle 2.4s ease-in-out infinite}
+.rp-corner span{display:block;margin-top:18px}
+.rp-corner::before{content:'';position:absolute;left:50%;top:10px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#f5c64a}
+.rp-corner b{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#fff;color:#c8282c;font-size:11px;line-height:18px}
+@keyframes rp-fade{from{opacity:0}}
+@keyframes rp-pop{from{opacity:0;transform:scale(.7) translateY(20px)}}
+@keyframes rp-coin{0%{transform:rotateY(0)}100%{transform:rotateY(360deg)}}
+@keyframes rp-wiggle{0%,80%,100%{transform:rotate(0)}85%{transform:rotate(-8deg)}90%{transform:rotate(8deg)}95%{transform:rotate(-4deg)}}
+@media (prefers-reduced-motion:reduce){.rp-layer,.rp-card,.rp-opening .rp-open,.rp-corner{animation:none}}
+/* 宗主管理 · 红包记录 (app/treasure-shop.tsx) */
+.rp-history{display:grid;gap:10px}
+.rp-history>div{display:grid;gap:4px;padding:8px 0;border-bottom:1px solid var(--border,rgb(0 0 0/.08))}
+.rp-history>div>span{display:grid;gap:2px}
+.rp-history small{color:var(--muted-foreground,#888);font-size:12px}
+.rp-history .rp-grabs{max-height:none}
+.rp-history .rp-grabs li{color:inherit;border-color:var(--border,rgb(0 0 0/.08))}

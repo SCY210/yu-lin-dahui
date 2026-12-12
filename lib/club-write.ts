@@ -81,10 +81,10 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
         await reserveDailyCreation(user.userId, body.requestId, creationAction, account.role === 'admin');
     }
 
-            if (!rebaseLineup && ![...readReceipts, 'register', 'cancel', 'courtRegister', 'courtCancel', 'friend', 'friendSignup', 'profile', 'shuttleVote', 'pointsModeVote', 'feePaid', 'treasureRedeem', 'frameDraw', 'frameSell', 'frameUpgrade', 'frameEquip', 'talismanBuy', 'talismanUse', ...petSelfActions].includes(body.action) && body.revision !== s.revision)
+            if (!rebaseLineup && ![...readReceipts, 'register', 'cancel', 'courtRegister', 'courtCancel', 'friend', 'friendSignup', 'profile', 'shuttleVote', 'pointsModeVote', 'feePaid', 'treasureRedeem', 'treasureRedPacketGrab', 'frameDraw', 'frameSell', 'frameUpgrade', 'frameEquip', 'talismanBuy', 'talismanUse', ...petSelfActions].includes(body.action) && body.revision !== s.revision)
                 fail('409: 数据已更新，请刷新后重试');
             // Domain replay keys come from the authenticated write envelope, never a client-selected payload key.
-            const payload = ['treasureGrant','treasureGiftPack','treasureLottery','treasureRedeem','frameDraw','frameSell','frameUpgrade','talismanBuy','petClaim','petPillBuy','petEggBuy','petBattle','petRaidHit','petDuelInvite','petPotion','petPotionBuy','petBuff','petWisdomBuy','petSkillUp','petArtLearn','petRope','petWard','petRansom','petQuicken','petFruitBuy','petPeachBuy','petPeachFeed','petNature','petBreak','petFeed','petEggSell'].includes(body.action) && body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload)
+            const payload = ['treasureGrant','treasureGiftPack','treasureLottery','treasureRedPacket','treasureRedPacketGrab','treasureRedeem','frameDraw','frameSell','frameUpgrade','talismanBuy','petClaim','petPillBuy','petEggBuy','petBattle','petRaidHit','petDuelInvite','petPotion','petPotionBuy','petBuff','petWisdomBuy','petSkillUp','petArtLearn','petRope','petWard','petRansom','petQuicken','petFruitBuy','petPeachBuy','petPeachFeed','petNature','petBreak','petFeed','petEggSell'].includes(body.action) && body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload)
                 ? { ...body.payload, requestId: body.requestId } : body.payload;
             // 匹配期间不能被揍: the one looking for a duel in the lobby cannot be attacked meanwhile
             if (body.action === 'petBattle' && await seekingDuel(String((payload as {targetId?:unknown}).targetId ?? '')))
@@ -111,7 +111,7 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
                 // the same request already saved (sent again while the first attempt was still running): answer as a duplicate, not as a conflict
                 if (await committed(key))
                     return response({ ok: true, duplicate: true });
-                if (!rebaseLineup && !['acknowledgeActivityNotice', ...readReceipts, 'register', 'cancel', 'courtRegister', 'courtCancel', 'join', 'initialize', 'friend', 'friendSignup', 'profile', 'shuttleVote', 'pointsModeVote', 'feePaid', 'treasureRedeem', 'frameDraw', 'frameSell', 'frameUpgrade', 'frameEquip', 'talismanBuy', 'talismanUse', ...petSelfActions].includes(body.action))
+                if (!rebaseLineup && !['acknowledgeActivityNotice', ...readReceipts, 'register', 'cancel', 'courtRegister', 'courtCancel', 'join', 'initialize', 'friend', 'friendSignup', 'profile', 'shuttleVote', 'pointsModeVote', 'feePaid', 'treasureRedeem', 'treasureRedPacketGrab', 'frameDraw', 'frameSell', 'frameUpgrade', 'frameEquip', 'talismanBuy', 'talismanUse', ...petSelfActions].includes(body.action))
                     fail('409: 其他副宗主刚刚保存了变更，请刷新重试');
                 continue;
             }
