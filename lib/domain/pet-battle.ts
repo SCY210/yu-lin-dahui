@@ -146,9 +146,11 @@ export function rival(s:State,targetId:string){
  * the next one stands in (2026-12-10, 宗主要求): of their other hatched pets at home, not hidden and not 重伤, the one with
  * the most 亲密 (the order of their 灵宠园). With none fit, the carried one is still the target, and so not to be fought. */
 export function guardOf(s:State,q:Player,games:readonly RatedGame[],now:number){
- // 防守阵容（2026-12-12）：设了就按阵容的先后，第一只能守的守家；阵容里都守不了，再照原来的（homeGuard）
- const rate=hpRate(s),first=lineupOf(s,q,now).find(x=>challengeable(x,petHp(x,q.pets,games,now,rate)));
- return first?{pet:first,standIn:false}:homeGuard(s,q,games,now);
+ // 防守阵容（2026-12-12）：设了就按阵容的先后，第一只能守的守家；阵容里都守不了，再照原来的（homeGuard）。
+ // 2026-12-13 宗主（满血了没上场）：前面那只正在喘口气、今天被挑战满了或气血见底时，轮到后面能打的；阵容里都不能打，才仍由第一只没重伤的守（挑战时照旧提示原因）
+ const L=limitsOf(s),rate=hourShare(L),lineup=lineupOf(s,q,now).map(x=>({x,hp:petHp(x,q.pets,games,now,rate)})).filter(y=>challengeable(y.x,y.hp));
+ const first=lineup.find(y=>y.hp.hp>=1&&restingUntil(y.x,L)<=now&&sameDay(y.x.challenged,now)<L.challengedPerDay)??lineup[0];
+ return first?{pet:first.x,standIn:false}:homeGuard(s,q,games,now);
 }
 /** 守家，不看防守阵容：带着的那只，重伤了由替补。 */
 function homeGuard(s:State,q:Player,games:readonly RatedGame[],now:number){

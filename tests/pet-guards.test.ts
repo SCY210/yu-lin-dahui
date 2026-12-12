@@ -59,6 +59,22 @@ test('防守阵容：单挑由阵容里第一只能打的守家，重伤的跳�
  assert.equal(guard().pet.id,fresh.id);
 });
 
+// 2026-12-13 宗主：防守有个 bug，满血了没上场。阵容第一只今天被挑战满了或正在喘口气时，单挑原来直接被拒，后面满血的上不了场
+test('防守阵容：第一只被挑战满了、正在喘口气或气血见底，单挑轮到后面能打的；都不能打仍是第一只',()=>{
+ const s=fixture(),now=t0+3*3600000;
+ const mine=give(s,'A','qilin','adult',{affinity:200});
+ give(s,'B','fire','baby');const water=give(s,'B','water','baby'),qing=give(s,'B','qing','baby');
+ const q=player(s,'B'),guard=()=>guardOf(s,q,[],now)!.pet.id;q.pets!.guards=[qing.id,water.id];
+ qing.challenged=Array.from({length:20},(_,i)=>now-i*60000);
+ assert.equal(guard(),water.id,'qing is done for today: water, full, defends');
+ const log=petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},now,()=>0.5);
+ assert.equal(log.defender.petId,water.id,'and the challenge goes ahead against it');
+ // water now rests a minute after that fight; qing is still done for today: none can, so the first not hurt is shown as before
+ assert.equal(guard(),qing.id);
+ qing.challenged=[];qing.fought=now;assert.equal(guardOf(s,q,[],now+30000)!.pet.id,qing.id,'both resting: the first');
+ water.fought=now-3600000;water.fight=undefined;assert.equal(guardOf(s,q,[],now+30000)!.pet.id,water.id,'qing resting: water');
+});
+
 test('防守阵容：团体战按阵容的先后上场，不够的照原来补上',()=>{
  const s=fixture(),now=t0;
  const fire=give(s,'C','fire','baby'),water=give(s,'C','water','baby',{affinity:50}),qing=give(s,'C','qing','baby',{affinity:10});
