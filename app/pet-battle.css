@@ -133,6 +133,14 @@
 .pb-pick>div{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin}
 .pb-pick button{flex:none;display:flex;align-items:center;gap:6px;min-width:112px;padding:5px 10px 5px 6px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--foreground);font:inherit;font-size:13px;text-align:left;cursor:pointer}
 .pb-pick button span{display:grid;min-width:0;flex:1}
+/* 防守阵容 (宗主 2026-12-12) */
+.pb-guards{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pb-guards>small{color:var(--muted-foreground);font-size:12px}
+.pb-guards>div{display:flex;gap:6px;flex:1;min-width:0;flex-wrap:wrap}
+.pb-guards>div>span{display:inline-flex;align-items:center;gap:4px;padding:2px 8px 2px 2px;border:1px solid var(--border);border-radius:999px;background:var(--card);font-size:12px}
+.pb-guards>div>span>i{font-style:normal;font-weight:700;font-size:11px;min-width:16px;height:16px;border-radius:50%;display:grid;place-items:center;background:#2c7a6b;color:#fff}
+.pb-guards .pet-mark-ring{width:24px;height:24px}
+.pb-guards .pb-guards-none{border-style:dashed;padding:4px 10px;color:var(--muted-foreground)}
 .pb-pick button[aria-pressed=true]{border-color:#2c7a6b;box-shadow:0 0 0 2px color-mix(in srgb,#2c7a6b 25%,transparent);font-weight:600}
 .pb-pick .pet-mark-ring{width:30px;height:30px}
 .pb-sub{display:flex;align-items:baseline;gap:6px;margin:4px 0 0!important}

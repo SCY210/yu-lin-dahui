@@ -3,7 +3,7 @@ import {lazy,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
-import {winnerHpAt,winnerMaxSince,winnerMaxShare,winnerHealSince,clearImmune,battleRecovery,battleRulesVersion,replayableFrom,battleSpirit,fineOf,levelBully,levelShare,rewardShare,stageRank,elementFactor,elementOf,fight,recoverLine,recoverShare,sortieShare,msToReach,woundLine,woundShare,hourShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
+import {guardLineupMax,winnerHpAt,winnerMaxSince,winnerMaxShare,winnerHealSince,clearImmune,battleRecovery,battleRulesVersion,replayableFrom,battleSpirit,fineOf,levelBully,levelShare,rewardShare,stageRank,elementFactor,elementOf,fight,recoverLine,recoverShare,sortieShare,msToReach,woundLine,woundShare,hourShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
 import {PetMark,PetOption} from './pet-mark';
 import {ropeLine,ropeOutcome,ropePct} from '../lib/client/rope-result';
 import {holdReplayOpen} from '../lib/client/pet-news';
@@ -119,8 +119,23 @@ export function askTeam(open:CardContext['open'],battle:BattleView,mine:Pet,fit:
   x=>{const ids=[...new Set((x.team as string[]|undefined)??[])].filter(id=>order.some(p=>p.id===id));
    if(ids.length<2)throw new Error('团体战至少派 2 只');if(ids.length>most)throw new Error(`最多派 ${most} 只（对方能应战的有 ${o.team??0} 只）`);
    return {targetId:x.targetId,petId:ids[0],team:ids}},
-  `圆圈里的数字是上场顺序：先取消再按想要的先后勾选，就能自己排。派几只就和 ${o.name} 同样只数的灵宠打（对方带着守家的那只打头阵，其余按亲密）。全自动，用约战的规则：每边一次一只在场，倒下了换下一只，直到一边全倒。只占 1 次出征次数，上场的每只打完都要喘口气；输的一方倒下的会重伤，赢的一方上场的（倒下的也算）都回满气血。`+
+  `圆圈里的数字是上场顺序：先取消再按想要的先后勾选，就能自己排。派几只就和 ${o.name} 同样只数的灵宠打（对方设了防守阵容就按阵容的先后，没设就由带着守家的那只打头阵，其余按亲密）。全自动，用约战的规则：每边一次一只在场，倒下了换下一只，直到一边全倒。只占 1 次出征次数，上场的每只打完都要喘口气；输的一方倒下的会重伤，赢的一方上场的（倒下的也算）都回满气血。`+
   `赢了每击倒对方 1 只得 ${R.knockout} 羽币，上场的每只亲密 +${R.affinity}、得战意；一只都没倒就赢，另加 ${Math.round(R.knockout*teamRules.sweepShare)} × 只数 羽币。出征输了扣 ${R.fine} × 只数 羽币。以大欺小按双方最强的那只比，照样打折。`);
+}
+/** 防守阵容 (宗主 2026-12-12): up to three of one's own, in the order they defend (lib/domain/pet-battle.ts guardOf,
+ * teamGuards); none set, the one carried defends and in 团体战 the rest come by 亲密. The order is the order ticked. */
+function GuardLineup({battle,fighters,open,busy}:{battle:BattleView;fighters:Pet[];open:CardContext['open'];busy:boolean}){
+ const set=(battle.guards??[]).flatMap(id=>fighters.filter(p=>p.id===id));
+ const ask=()=>open('防守阵容','petGuards',{petIds:set.map(p=>p.id)},
+  [{key:'petIds',label:`谁守家、谁先上（最多 ${guardLineupMax} 只，按勾选的先后）`,type:'checklist',ordered:true,options:fighters.map(p=>[p.id,`${p.name||label(p.kind)} · ${petStageNames[p.stage]} Lv.${p.level}`] as [string,string]),
+   optionView:id=>{const p=fighters.find(x=>x.id===id)!;return <PetOption kind={p.kind} stage={p.stage} name={p.name||label(p.kind)} note={`${petStageNames[p.stage]} Lv.${p.level}`}/>}}],
+  x=>{const ids=[...new Set((x.petIds as string[]|undefined)??[])].filter(id=>fighters.some(p=>p.id===id));
+   if(ids.length>guardLineupMax)throw new Error(`防守阵容最多 ${guardLineupMax} 只`);return {petIds:ids}},
+  `别人来挑战你时，按这里的先后守家：单挑由第一只能打的守（重伤或休养的跳过，换下一只）；团体战按这个顺序上场，不够的再按亲密补上。圆圈里的数字是先后，先取消再按想要的先后勾选就能调整。一只都不勾就是取消，照原来由带着的那只守家。`);
+ return <div className="pb-guards"><small>防守阵容</small>
+  <div>{set.length?set.map((p,i)=><span key={p.id}><i>{i+1}</i><PetMark kind={p.kind} stage={p.stage} size="ring"/>{p.name||label(p.kind)}</span>)
+   :<span className="pb-guards-none">没设，带着的那只守家</span>}</div>
+  <button type="button" className="ghost" disabled={busy} onClick={ask}>{set.length?'调整':'设置'}</button></div>;
 }
 export function askRescue(open:CardContext['open'],mine:Pet,v:Fighter,petId:string,a:Away){
  if(!a.guard)return;
@@ -265,6 +280,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
   </div>}
   {fighters.length>1&&<div className="pb-pick" role="group" aria-label="出征的灵宠"><small>换出征的灵宠</small><div>{fighters.map(p=>{const f=battle.pets[p.id];
    return <button key={p.id} type="button" aria-pressed={p.id===mine?.id} onClick={()=>setPick(p.id)}><PetMark kind={p.kind} stage={p.stage} size="ring"/><span>{p.name||label(p.kind)}<HpBar hp={f.hp} max={f.max} small/></span></button>})}</div></div>}
+  <GuardLineup battle={battle} fighters={fighters} open={open} busy={busy}/>
   {why&&<p className="pet-note pb-why">{why}，现在不能出征。</p>}
   {battle.opponents.length?<><div className="pb-sub-row"><h3 className="pb-sub">挑战谁 <small>{opponents.length} 位球友带着灵宠</small></h3>
    <div className="pb-view" role="group" aria-label="对手显示方式"><button type="button" aria-pressed={view==='card'} onClick={()=>setView('card')}>卡片</button><button type="button" aria-pressed={view==='list'} onClick={()=>setView('list')}>列表</button></div></div>

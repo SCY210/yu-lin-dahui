@@ -296,6 +296,16 @@ try{
   assert.deepEqual(f.convert({...f.values,team:['p3','p1']}),{targetId:'B',petId:'p3',team:['p3','p1']},'in the order ticked');
   assert.throws(()=>f.convert({...f.values,team:['p1']}),/至少派 2 只/);assert.throws(()=>f.convert({...f.values,team:['p1','p2','p3']}),/最多派 2 只/);
   assert.match(f.description,/只占 1 次出征/);
+  // 防守阵容 (宗主 2026-12-12): none set, the carried one defends; 设置 ticks up to three, in the order ticked
+  assert.ok(page().includes('没设，带着的那只守家'));
+  await act(()=>buttons().find(x=>text(x)==='设置').props.onClick());
+  {const g=forms.at(-1);assert.equal(g.action,'petGuards');assert.equal(g.fields[0].ordered,true);assert.deepEqual(g.values.petIds,[]);
+   assert.deepEqual(g.convert({...g.values,petIds:['p3','p1']}),{petIds:['p3','p1']},'in the order ticked');assert.deepEqual(g.convert({...g.values,petIds:[]}),{petIds:[]},'none: cleared');
+   assert.match(g.description,/重伤或休养的跳过/)}
+  await mount(React.createElement(PetBattleSection,{data:data({...view,guards:['p3','p1']},three),open,run,busy:false}));
+  assert.ok(!page().includes('没设，带着的那只守家'));assert.ok(buttons().find(x=>text(x)==='调整'));
+  await act(()=>buttons().find(x=>text(x)==='调整').props.onClick());assert.deepEqual(forms.at(-1).values.petIds,['p3','p1'],'the lineup as set');
+  await mount(React.createElement(PetBattleSection,{data:data(view,three),open,run,busy:false}));
   const a=[side('me','fire','adult','焰团'),side('me','water','adult','小澜')],d=[side('B','qilin','adult',''),side('B','qing','adult','')];
   const teamLog={...log(),id:'t1',v:battleRulesVersion,attacker:a[0],defender:d[0],winner:0,knockout:true,coins:25,team:{attackers:a,defenders:d,ends:[[30,0],[0,0]],played:[[true,true],[true,true]]},
    ropeOffer:{kinds:[],block:null,until:Date.now()+600000,targets:[{petId:d[0].petId,kind:'qilin',stage:'adult',level:3,block:null},{petId:d[1].petId,kind:'qing',stage:'adult',level:3,block:'它正警觉'}]}};

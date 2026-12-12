@@ -1,0 +1,73 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {emptyState,type Match,type State} from '../lib/domain/types';
+import {apply} from '../lib/domain/commands';
+import {type PetKind,type PetRecord} from '../lib/domain/pets';
+import {guardOf,petBattle,petBattleView,teamGuards} from '../lib/domain/pet-battle';
+import {realmLedger} from '../lib/domain/realm-rating';
+
+// 防守阵容（2026-12-12 宗主）：自己排守家的先后，最多 3 只；不设就和以前一样
+const t0=Date.parse('2026-10-05T08:00:00Z'),day=86400000;
+function fixture(){
+ const s=emptyState();
+ for(const id of ['A','B','C']){s.players.push({id,name:id,ownerId:id,initialRating:1000,rating:1000,ratedGames:0,enabled:true,ratingReason:''});s.accounts.push({id,email:'',role:id==='A'?'admin':'member',playerId:id})}
+ s.settings.ownerAccountId='A';
+ const at=t0-60*day;s.matches.push({id:'m0',eventId:'e0',roundId:'r0',courtId:'court',a:['B'],b:['C'],status:'complete',start:at,end:at+20*60000,scoreA:21,scoreB:10,games:[{a:21,b:10}],monthly:true,elo:true,locked:false,enteredBy:'A'} as Match);
+ return s;
+}
+const acct=(s:State,id:string)=>s.accounts.find(a=>a.id===id)!;
+const player=(s:State,id:string)=>s.players.find(p=>p.id===id)!;
+function give(s:State,id:string,kind:PetKind,stage:'egg'|'baby'|'adult'|'ascend'='ascend',extra:Partial<PetRecord>={}){
+ const pet:PetRecord={id:id+'-'+kind,kind,at:t0-30*day,source:'draw',affinity:0,...(stage!=='egg'?{hatchedAt:t0-20*day}:{}),...(stage==='adult'||stage==='ascend'?{grownAt:t0-10*day}:{}),...(stage==='ascend'?{ascendedAt:t0-5*day}:{}),...extra};
+ const p=player(s,id);p.pets=p.pets??{items:[]};p.pets.items.push(pet);if(!p.pets.carry&&stage!=='egg')p.pets.carry=[{petId:pet.id,at:t0-20*day}];
+ return pet;
+}
+const uuid=()=>crypto.randomUUID();
+const hurt=(p:PetRecord,now:number)=>{p.fight={hp:0,at:now};p.wounds=[{at:now,heals:now+day}]};
+
+test('防守阵容：只能放自己已破壳的灵宠，最多 3 只、不重复；一只都不选就是取消',async()=>{
+ const s=fixture();
+ const [fire,water,qing,tiger]=[give(s,'B','fire'),give(s,'B','water'),give(s,'B','qing'),give(s,'B','tiger')],egg=give(s,'B','dragon','egg'),theirs=give(s,'C','qilin');
+ await assert.rejects(apply(s,acct(s,'B'),'petGuards',{petIds:[egg.id]},t0),/灵蛋/);
+ await assert.rejects(apply(s,acct(s,'B'),'petGuards',{petIds:[theirs.id]},t0));
+ await assert.rejects(apply(s,acct(s,'B'),'petGuards',{petIds:[water.id,water.id]},t0),/只能放一次/);
+ await assert.rejects(apply(s,acct(s,'B'),'petGuards',{petIds:[fire.id,water.id,qing.id,tiger.id]},t0));
+ await apply(s,acct(s,'B'),'petGuards',{petIds:[water.id,qing.id]},t0);
+ assert.deepEqual(player(s,'B').pets!.guards,[water.id,qing.id]);
+ assert.deepEqual(petBattleView(s,acct(s,'B'),realmLedger(s,t0),t0).guards,[water.id,qing.id]);
+ await apply(s,acct(s,'B'),'petGuards',{petIds:[]},t0);
+ assert.equal(player(s,'B').pets!.guards,undefined);
+});
+
+test('防守阵容：单挑由阵容里第一只能打的守家，重伤的跳过；都守不了照原来由带着的那只或替补守',()=>{
+ const s=fixture(),now=t0;
+ const mine=give(s,'A','qilin','adult',{affinity:200});
+ const fire=give(s,'B','fire','baby',{affinity:50}),water=give(s,'B','water','baby',{affinity:300}),qing=give(s,'B','qing','baby',{affinity:100});
+ const q=player(s,'B'),guard=()=>guardOf(s,q,[],now)!;
+ assert.equal(guard().pet.id,fire.id,'none set: the carried one');
+ q.pets!.guards=[qing.id,water.id];
+ assert.deepEqual([guard().pet.id,guard().standIn],[qing.id,false],'the first of the lineup, not a stand-in');
+ const seen=()=>petBattleView(s,acct(s,'A'),realmLedger(s,now),now).opponents.find(o=>o.playerId==='B')!;
+ assert.equal(seen().kind,'qing');
+ const log=petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},now,()=>0.5);
+ assert.equal(log.defender.petId,qing.id,'and it is the one fought');
+ hurt(qing,now);assert.equal(guard().pet.id,water.id,'重伤: the next in the lineup');
+ hurt(water,now);assert.deepEqual([guard().pet.id,guard().standIn],[fire.id,false],'all of it hurt: the carried one as before');
+ hurt(fire,now);assert.equal(guard().pet.id,fire.id,'none fit at all: still the carried one, 重伤');
+ // a pet fed away or no longer there is left out
+ q.pets!.guards=['gone',fire.id];const fresh=give(s,'B','tiger','baby');q.pets!.guards=['gone',fresh.id];
+ assert.equal(guard().pet.id,fresh.id);
+});
+
+test('防守阵容：团体战按阵容的先后上场，不够的照原来补上',()=>{
+ const s=fixture(),now=t0;
+ const fire=give(s,'C','fire','baby'),water=give(s,'C','water','baby',{affinity:50}),qing=give(s,'C','qing','baby',{affinity:10});
+ const q=player(s,'C'),order=()=>teamGuards(s,q,[],now).map(x=>x.pet.id);
+ assert.deepEqual(order(),[fire.id,water.id,qing.id],'none set: the carried one, then by 亲密');
+ q.pets!.guards=[qing.id,water.id];
+ assert.deepEqual(order(),[qing.id,water.id,fire.id]);
+ q.pets!.guards=[qing.id];
+ assert.deepEqual(order(),[qing.id,fire.id,water.id],'the rest as before: the carried one, then by 亲密');
+ hurt(qing,now);
+ assert.deepEqual(order(),[fire.id,water.id],'one hurt is left out');
+});
