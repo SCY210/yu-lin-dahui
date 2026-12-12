@@ -50,7 +50,7 @@ export default function Preview({mode='owner',busy=false,fail=false,rewardPrevie
  const action=async(command:string,payload:Record<string,unknown>)=>{
   onAction?.(command,payload);
   if(fail){setError('虚构测试：保存失败，请稍后重试。');throw Error('Fixture failure')}
-  const next=structuredClone(state),input=['treasureGrant','treasureRedeem'].includes(command)?{...payload,requestId:crypto.randomUUID()}:payload;
+  const next=structuredClone(state),input=['treasureGrant','treasureRedeem','treasureLottery'].includes(command)?{...payload,requestId:crypto.randomUUID()}:payload;
   try{applyTreasure(next,actorFor(next,mode),command,input,now+180000);setState(next);setForm(null);setSaved('虚构操作已保存。')}catch(e){setError(e instanceof Error?e.message:'Fixture failure');throw e}
  };
  return <main className="shell app-compact"><p className="hint">羽林宝阁 · 本地虚构验收（不访问线上数据）</p>{error&&<p role="alert" className="error">{error}</p>}{saved&&<p role="status">{saved}</p>}<TreasureShop data={data} open={open} busy={busy}/><Forms form={form} setForm={setForm} danger={null} setDanger={()=>{}} busy={busy} action={action}/></main>;

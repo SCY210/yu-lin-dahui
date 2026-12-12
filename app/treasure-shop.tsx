@@ -1,6 +1,6 @@
 'use client';
 import AppSelect from './app-select';
-import {useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {ArrowUpRight,Check,Coins,Gift,PackageOpen,Megaphone,Minus,Package,Plus,ShoppingBag,Sparkles,VenetianMask} from 'lucide-react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
@@ -19,6 +19,7 @@ import {showError} from './error-dialog';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import './treasure-shop.css';
 import AliasNote from './alias-note';
+import LotteryWheel from './gift-lottery-wheel';
 
 type Product=ClubData['treasureShop']['products'][number];
 type Order=ClubData['treasureShop']['orders'][number];
@@ -145,29 +146,34 @@ export default function TreasureShop({data,open,busy=false,name}:Props){
  // 灵宠道具 and 灵符 a pack can carry (lib/domain/gift-packs.ts): straight into each member's records
  const packItemChoices:[string,string][]=[['pet:quicken','催灵火（灵蛋马上破壳）'],['pet:fruit','灵果'],['pet:pill','化形丹'],['pet:break','破境丹（灵宠直接升下一阶）'],['pet:heal','回春丹'],['pet:revive','还魂丹'],['pet:ward','护主符'],
   ...talismanCatalog.map(t=>['talisman:'+t.id,'灵符 · '+t.name] as [string,string])];
- const giftPack=()=>open('发放宗门赏赐','treasureGiftPack',{title:'',form:'coins',coins:10,productId:packProducts[0]?.id??'',quantity:1,quickens:1,message:'',playerIds:[]},[
-  {key:'title',label:'赏赐名称（最多30字）'},
+ // 宗主抽奖轮盘 (宗主 2026-12-12): the same gift choices, drawn for one of the members picked; the wheel spins once it lands
+ const lotteries=shop.lotteries??[],armed=useRef<string|null|undefined>(undefined),[wheel,setWheel]=useState<{draw:typeof lotteries[number];replay:boolean}|null>(null);
+ const latestDraw=lotteries[0];
+ useEffect(()=>{if(armed.current===undefined||!latestDraw||latestDraw.id===armed.current)return;armed.current=undefined;setWheel({draw:latestDraw,replay:false})},[latestDraw]);
+ const giftPack=(draw=false)=>{if(draw)armed.current=lotteries[0]?.id??null;open(draw?'宗主抽奖轮盘':'发放宗门赏赐',draw?'treasureLottery':'treasureGiftPack',{title:'',form:'coins',coins:10,productId:packProducts[0]?.id??'',quantity:1,quickens:1,message:'',playerIds:[]},[
+  {key:'title',label:draw?'抽奖名称（最多30字）':'赏赐名称（最多30字）'},
   choice('form','赏赐内容',[['coins','羽币'],...(packProducts.length?[['product','宝阁宝物']]:[]),...packItemChoices]),
-  {key:'coins',label:'每人羽币（整数）',type:'number',min:1,max:100000,step:1,when:{key:'form',value:'coins'}},
+  {key:'coins',label:draw?'奖品羽币（整数）':'每人羽币（整数）',type:'number',min:1,max:100000,step:1,when:{key:'form',value:'coins'}},
   {...choice('productId','宝物',packProducts.map(p=>[p.id,p.name+'（'+(p.active?'':'已下架 · ')+'库存 '+count(p.stock)+'）'])),when:{key:'form',value:'product'}},
-  {key:'quantity',label:'每人件数',type:'number',min:1,max:99,step:1,when:{key:'form',value:'product'}},
-  {key:'quickens',label:'每人几件（灵宠道具、灵符）',type:'number',min:1,max:99,step:1,whenNot:{key:'form',value:['coins','product']}},
+  {key:'quantity',label:draw?'件数':'每人件数',type:'number',min:1,max:99,step:1,when:{key:'form',value:'product'}},
+  {key:'quickens',label:draw?'几件（灵宠道具、灵符）':'每人几件（灵宠道具、灵符）',type:'number',min:1,max:99,step:1,whenNot:{key:'form',value:['coins','product']}},
   {key:'message',label:'留言（可选，最多60字）',type:'textarea',required:false},
-  {key:'playerIds',label:'发给哪些球友',type:'checklist',options:walletPlayers.map(p=>[p.id,p.name]),selectAll:true},
+  {key:'playerIds',label:draw?'从哪些球友里抽（至少 2 位）':'发给哪些球友',type:'checklist',options:walletPlayers.map(p=>[p.id,p.name]),selectAll:true},
  ],v=>{
   const playerIds:string[]=Array.isArray(v.playerIds)?v.playerIds:[],message=String(v.message??'').trim(),title=String(v.title??'').trim();
   const stop=(text:string)=>{showError(text);throw new Error(text)};
   if(!playerIds.length)stop('请至少选择一位球友');
+  if(draw&&playerIds.length<2)stop('抽奖至少要选 2 位球友');
   if(v.form==='product'){
    const p=packProducts.find(p=>p.id===v.productId);if(!p)stop('请选择宝物');
-   const need=Number(v.quantity)*playerIds.length;if(p&&need>p.stock)stop('库存不足：赏赐共需 '+count(need)+' 件，「'+p.name+'」只剩 '+count(p.stock)+' 件');
+   const need=Number(v.quantity)*(draw?1:playerIds.length);if(p&&need>p.stock)stop('库存不足：'+(draw?'奖品':'赏赐共')+'需 '+count(need)+' 件，「'+p.name+'」只剩 '+count(p.stock)+' 件');
    return {title,playerIds,productId:v.productId,quantity:Number(v.quantity),...(message?{message}:{})};
   }
   const form=String(v.form);
   if(form.startsWith('pet:'))return {title,playerIds,petItem:form.slice(4),quantity:Number(v.quickens),...(message?{message}:{})};
   if(form.startsWith('talisman:'))return {title,playerIds,talisman:form.slice(9),quantity:Number(v.quickens),...(message?{message}:{})};
   return {title,playerIds,coins:Number(v.coins),...(message?{message}:{})};
- },'给选中的每位球友发同一份赏赐，确认后立即送达，对方打开网站时会收到赏赐提醒。羽币直接存入囊中；宝物免费发放，从库存扣除（每人件数 × 人数），实物和虚拟礼品进入待处理兑换由宗主发放，道缘礼物直接进储物戒。已下架的宝物也可以放进赏赐；传音玉简和化名符不能放进赏赐。灵宠道具（催灵火、灵果、化形丹、破境丹、回春丹、还魂丹、护主符）和灵符直接进对方的储物戒，不用库存。赏赐不加道缘。');
+ },draw?'从勾选的球友里随机抽 1 位，奖品只发给抽中的那位：确认后服务器当场抽签，轮盘转到抽中的人，奖品立即送达，对方打开网站会收到赏赐提醒。奖品和发赏赐一样可以是羽币、宝阁宝物（从库存扣，已下架的也行）、灵宠道具或灵符。':'给选中的每位球友发同一份赏赐，确认后立即送达，对方打开网站时会收到赏赐提醒。羽币直接存入囊中；宝物免费发放，从库存扣除（每人件数 × 人数），实物和虚拟礼品进入待处理兑换由宗主发放，道缘礼物直接进储物戒。已下架的宝物也可以放进赏赐；传音玉简和化名符不能放进赏赐。灵宠道具（催灵火、灵果、化形丹、破境丹、回春丹、还魂丹、护主符）和灵符直接进对方的储物戒，不用库存。赏赐不加道缘。')};
  const editStreak=()=>open('调整连续到场奖励','treasureStreakReward',{coins:shop.streakReward.coins},[{key:'coins',label:`每连续 ${shop.streakReward.length} 场积分赛奖励的羽币（0 为关闭）`,type:'number',min:0,max:1000,step:1}],v=>({coins:Number(v.coins)}),`修改后只影响之后满 ${shop.streakReward.length} 场的奖励，已经发出的连续到场奖励不变。`);
  return <div className="treasure-shop">
   <header className="ts-header"><h1>羽林宝阁</h1><div className="ts-wallet" aria-label={'我的囊中羽币 '+count(shop.balance)} title="羽币来自活动奖励或宗主发放，用于兑换礼品；不影响排行积分与修为。"><Coins size={18} aria-hidden="true"/><strong>{count(shop.balance)}</strong><span>羽币</span></div></header>
@@ -182,12 +188,14 @@ export default function TreasureShop({data,open,busy=false,name}:Props){
   {aliases.length>0&&<section className="ts-horns ts-aliases" aria-label="正在化名"><h2><VenetianMask size={18}/>正在化名 · {aliases.length}</h2>{aliases.map(p=><div className="ts-horn-row" key={p.id}><div><strong>{p.name}<AliasNote p={p}/></strong><small>至 {fmt(p.aliasEnd!)}</small></div>{canRemoveHorn&&<button type="button" className="ghost" disabled={busy} onClick={()=>revokeAlias(p)}>收回</button>}</div>)}</section>}
   <div className="ts-tools"><Disclosure label={'我的兑换 · '+ownOrders.length+' 笔'} className="ts-disclosure"><div className="ts-history">{ownOrders.length?ownOrders.map(order=><OrderRow key={order.id} order={order} busy={busy} name={playerName} onAir={onAir.has(order.id)}/>):<p className="muted">还没有兑换记录，遇到喜欢的礼品再出手。</p>}</div></Disclosure>
   <Disclosure label="羽币明细" className="ts-disclosure"><div className="ts-ledger">{ownLedger.length?ownLedger.map(row=><LedgerRow key={row.id} row={row}/>):<p className="muted">暂无羽币收支记录。</p>}</div></Disclosure>
-  {owner&&<Disclosure label={'宗主管理'+(pending.length?' · '+pending.length+' 笔待处理':'')} className="ts-disclosure ts-management"><div className="ts-owner-heading"><h2>宝阁管理</h2><div className="actions"><button type="button" className="primary" disabled={busy} onClick={()=>editProduct()}><Plus size={17}/>添加宝物</button><button type="button" className="secondary" disabled={busy||!walletPlayers.length} onClick={grant}><Coins size={17}/>调整羽币</button><button type="button" className="secondary" disabled={busy||!walletPlayers.length} onClick={giftPack}><PackageOpen size={17}/>发赏赐</button></div></div>
+  {owner&&<Disclosure label={'宗主管理'+(pending.length?' · '+pending.length+' 笔待处理':'')} className="ts-disclosure ts-management"><div className="ts-owner-heading"><h2>宝阁管理</h2><div className="actions"><button type="button" className="primary" disabled={busy} onClick={()=>editProduct()}><Plus size={17}/>添加宝物</button><button type="button" className="secondary" disabled={busy||!walletPlayers.length} onClick={grant}><Coins size={17}/>调整羽币</button><button type="button" className="secondary" disabled={busy||!walletPlayers.length} onClick={()=>giftPack()}><PackageOpen size={17}/>发赏赐</button><button type="button" className="secondary" disabled={busy||walletPlayers.length<2} onClick={()=>giftPack(true)}><Sparkles size={17}/>抽奖轮盘</button></div></div>
    <h3>宝物与库存</h3><div className="ts-management-products">{products.length?products.map(p=><div className="ts-management-product" key={p.id}><div><strong>{p.name}</strong><small>{p.active?'已上架':'已下架'} · {kindNames[p.kind]} · {isTimedKind(p.kind)&&p.hornSpecs?p.hornSpecs.map(s=>hornDuration(s.hours)+' '+count(s.price)).join(' / ')+' 羽币':count(p.price)+' 羽币'} · 库存 {count(p.stock)}</small></div><button type="button" className="secondary" disabled={busy} onClick={()=>editProduct(p)}>编辑</button></div>):<p className="muted">还没有宝物。</p>}</div>
    <h3>待处理兑换 · {pending.length}</h3>{pending.length?pending.map(order=><OrderRow key={order.id} order={order} owner busy={busy} name={playerName} onHandle={handleOrder}/>):<p className="muted">当前没有待处理的兑换。</p>}
    <Disclosure label="已处理兑换"><div className="ts-history">{orders.filter(o=>o.status!=='pending').sort((a,b)=>b.updated-a.updated).map(order=><OrderRow key={order.id} order={order} owner busy={busy} name={playerName} onAir={onAir.has(order.id)}/>)}{!orders.some(o=>o.status!=='pending')&&<p className="muted">暂无已处理记录。</p>}</div></Disclosure>
+   {lotteries.length>0&&<Disclosure label={'抽奖记录 · '+lotteries.length}><div className="lottery-history">{lotteries.map(d=><div key={d.id}><span>{d.title} · {d.prize}<small>{new Date(d.at).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} · {d.candidates.length} 人里抽中 {playerName(d.winnerId)}</small></span><button type="button" className="ghost" onClick={()=>setWheel({draw:d,replay:true})}>回放</button></div>)}</div></Disclosure>}
    <Disclosure label="球友囊中羽币"><div className="ts-owner-wallets">{(shop.wallets??[]).map(wallet=><div key={wallet.playerId}><span>{playerName(wallet.playerId)}</span><div><strong>{count(wallet.balance)} 羽币</strong>{wallet.pendingCorrection>0&&<small>待校正 {count(wallet.pendingCorrection)} 羽币</small>}</div></div>)}</div></Disclosure>
   </Disclosure>}</div>
+  {wheel&&<LotteryWheel key={wheel.draw.id} draw={wheel.draw} replay={wheel.replay} name={playerName} onClose={()=>setWheel(null)}/>}
   {selectedProduct&&isTimedKind(selectedProduct.kind)&&<HornDetails key={selectedProduct.id} product={selectedProduct} balance={shop.balance} busy={busy} onClose={()=>setSelectedId(null)} recipients={shop.giftRecipients} onRedeem={(product,hours,price,text,giftTo,message)=>{setSelectedId(null);redeemHorn(product,hours,price,text,giftTo,message)}}/>}
   {selectedProduct&&!isTimedKind(selectedProduct.kind)&&<ProductDetails key={selectedProduct.id} product={selectedProduct} balance={shop.balance} busy={busy} recipients={shop.giftRecipients} onClose={()=>setSelectedId(null)} onRedeem={(product,quantity,giftTo,message)=>{setSelectedId(null);redeem(product,quantity,giftTo,message)}}/>}
  </div>;

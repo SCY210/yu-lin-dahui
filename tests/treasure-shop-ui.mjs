@@ -58,6 +58,19 @@ try{
   assert.deepEqual(form.convert({title:'孵蛋',form:'pet:quicken',quickens:'1',message:'',playerIds:[id]}),{title:'孵蛋',playerIds:[id],petItem:'quicken',quantity:1});
   const soldOut=products.options.find(([,label])=>label.includes('已兑完'))[0];
   assert.throws(()=>form.convert({title:'缺货',form:'product',productId:soldOut,quantity:1,playerIds:[id]}),/库存不足/);}
+ // 宗主抽奖轮盘 (宗主 2026-12-12): the same gift choices, a range of members, the wheel spinning to the one drawn
+ await mount();await expand('宗主管理');await click('抽奖轮盘');form=forms.at(-1);assert.equal(form.action,'treasureLottery');
+ {const people=form.fields.find(f=>f.key==='playerIds'),[x,y]=people.options.map(o=>o[0]);
+  assert.match(people.label,/从哪些球友里抽/);assert.ok(people.selectAll);
+  assert.deepEqual(form.convert({title:'年终抽奖',form:'coins',coins:'50',message:'',playerIds:[x,y]}),{title:'年终抽奖',playerIds:[x,y],coins:50});
+  assert.throws(()=>form.convert({title:'年终抽奖',form:'coins',coins:50,playerIds:[x]}),/至少要选 2 位/);
+  const title=renderer.root.findAll(n=>n.type==='label'&&text(n).startsWith('抽奖名称'))[0].findByType('input');
+  await act(()=>title.props.onChange({target:{value:'年终抽奖'},currentTarget:{value:'年终抽奖'}}));
+  const boxes=renderer.root.findAll(n=>n.type==='input'&&n.props.type==='checkbox');
+  await act(()=>boxes[0].props.onChange({target:{checked:true}}));await act(()=>boxes[1].props.onChange({target:{checked:true}}));
+  await submit();assert.equal(calls.at(-1).action,'treasureLottery');
+  assert.ok(text(renderer.toJSON()).includes('宗主抽奖 · 年终抽奖'),'the wheel opens on the draw just made');assert.ok(text(renderer.toJSON()).includes('转动中'));
+  assert.equal(renderer.root.findAll(n=>n.type==='path'&&n.props.d?.startsWith('M150 150')).length,2,'a slice for each member in the draw');}
  await mount({busy:true});assert.ok(buttons().filter(b=>b.props['aria-haspopup']==='dialog').every(b=>b.props.disabled));await expand('宗主管理');assert.ok(button('添加宝物').props.disabled);assert.ok(button('调整羽币').props.disabled);assert.ok(buttons().filter(b=>text(b).includes('确认完成')).every(b=>b.props.disabled));
  await mount({mode:'member',fail:true});await viewProduct('虚构礼品 · 羽毛球挂件');await click('兑换 · 20 羽币');await submit();assert.ok(renderer.root.findAll(n=>n.props.role==='alert').some(n=>text(n).includes('保存失败')));assert.equal(renderer.root.findAllByType('form').length,1,'Failure keeps confirmation available for recovery');
  await mount({mode:'member'});await expand('羽币奖励规则');let rules=text(renderer.toJSON());

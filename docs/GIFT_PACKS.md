@@ -25,9 +25,18 @@
 - 赏赐不是道友之间的赠礼，不增加道缘，也不出现在赠礼记录里。
 - 同一请求重试不会重复发放（请求编号由服务端写入，客户端在不确定是否成功时沿用同一编号）。审计记录写赏赐名称、人数和内容，不写名单。
 
+## 宗主抽奖轮盘（2026-12-12）
+
+- 宗主在宝阁「宗主管理」点「抽奖轮盘」，表单和发赏赐一样：起个名字，选一份奖品（羽币、宝阁宝物、灵宠道具或灵符，件数照填），再勾选这次从哪些球友里抽（至少 2 位，可以全选）。
+- 确认后由服务器当场随机抽 1 位（`crypto.getRandomValues`，页面不能指定结果），奖品按一份宗门赏赐只发给抽中的那位：宝物只扣 1 份库存，对方打开网站会收到赏赐提醒，留言没填时写「宗主抽奖，从 N 位球友里抽中了你」。
+- 抽完宗主的页面弹出轮盘：参加的每位球友一格（16 位以内显示名字），转几圈后停在抽中的那格，再显示「恭喜某某抽中某某」。系统设置「减少动态效果」时直接停在结果上。
+- 最近 10 次抽奖存在 `settings.giftLotteries`（名称、奖品、参加名单、抽中的人），只有宗主能在「抽奖记录」里看到并回放；审计记一条 `treasureLottery`，赏赐本身照旧记一条 `treasureGiftPack`。
+- 只有宗主能抽，副宗主和球友都不行（`403`）。同一次请求重试不会重抽。
+
 ## 代码
 
 - 领域逻辑：`lib/domain/gift-packs.ts`（`treasureGiftPack`、`giftPackNotices`），命令 `treasureGiftPack` 经 `lib/domain/treasure-shop.ts` 分派。
 - 羽币行和兑换记录用 `packId`、`packTitle`、`packFrom` 标记所属赏赐，不带 `giftTo`/`giftFrom`，所以道缘计算看不到它们。
 - 界面：`app/treasure-shop.tsx`（表单）、`app/gift-popup.tsx`（提醒）、`app/storage-ring.tsx`。
-- 测试：`tests/gift-packs.test.ts`。
+- 抽奖：`lib/domain/gift-lottery.ts`（`treasureLottery`），轮盘 `app/gift-lottery-wheel.tsx`，停在哪一格算在 `lib/client/lottery-wheel.ts`。
+- 测试：`tests/gift-packs.test.ts`、`tests/gift-lottery.test.ts`。

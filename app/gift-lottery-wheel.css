@@ -1,0 +1,16 @@
+/* 宗主抽奖轮盘 (app/gift-lottery-wheel.tsx) */
+.lottery-dialog{max-width:min(420px,calc(100vw - 24px))}
+.lottery-stage{display:grid;place-items:center;padding:6px 0}
+.lottery-wheel{width:min(300px,76vw);height:auto;filter:drop-shadow(0 6px 14px rgb(0 0 0/.18))}
+.lottery-label{font-size:12px;font-weight:650;fill:#3a2f2a}
+.lottery-hub{fill:#fff;stroke:#e0c27a;stroke-width:3}
+.lottery-pointer{fill:#c0392b;stroke:#fff;stroke-width:2}
+.lottery-result{margin:4px 0 0;text-align:center;font-size:16px;color:var(--muted-foreground,#6b6478)}
+.lottery-result.on{color:inherit;font-size:18px;animation:lottery-pop .5s ease-out}
+.lottery-result b{color:#c0392b}
+.lottery-note{text-align:center;font-size:13px;margin:4px 0 0}
+.lottery-history{display:grid;gap:6px}
+.lottery-history>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.lottery-history small{display:block;color:var(--muted-foreground,#6b6478)}
+@keyframes lottery-pop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.lottery-result.on{animation:none}}

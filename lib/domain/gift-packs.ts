@@ -35,7 +35,8 @@ export const treasureGiftPackInput=z.object({
  if(c.quantity!==undefined&&c.productId===undefined&&c.petItem===undefined&&c.talisman===undefined)ctx.addIssue({code:z.ZodIssueCode.custom,path:['quantity'],message:'只有宝物赏赐可以设置件数'});
 });
 
-function recipient(s:State,playerId:string){
+/** A member a pack (or a 宗主抽奖, lib/domain/gift-lottery.ts) may go to. */
+export function packRecipient(s:State,playerId:string){
  const p=s.players.find(p=>p.id===playerId),account=s.accounts.find(a=>a.playerId===playerId);
  if(!p?.enabled||isGuest(s,playerId)||!account)fail('赏赐名单里有已停用或不是正式球友的人，请刷新后重新选择');
  return {player:p,account};
@@ -49,7 +50,7 @@ export function treasureGiftPack(s:State,a:Account,input:unknown,now:number){
  const prior=s.treasureLedger.filter(r=>r.packId===packId).length+s.treasureOrders.filter(o=>o.packId===packId).length
   +s.players.filter(p=>p.pets?.quickenGifts?.some(g=>g.packId===packId)||p.packItems?.some(g=>g.packId===packId)).length;
  if(prior)return {packId,count:prior};
- const people=ids.map(id=>recipient(s,id)),note=c.message?{message:c.message}:{},pack={packId,packTitle:c.title,packFrom:a.playerId};
+ const people=ids.map(id=>packRecipient(s,id)),note=c.message?{message:c.message}:{},pack={packId,packTitle:c.title,packFrom:a.playerId};
  if(c.coins!==undefined){
   for(const {player} of people)appendTreasureLedger(s,{playerId:player.id,delta:c.coins,kind:'grant',reason:`宗门赏赐「${c.title}」`,actor:a.id,at:now,requestId:`pack:${packId}:${player.id}`,...pack,...note});
   s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'treasureGiftPack',reason:`宗门赏赐「${c.title}」：每人 ${c.coins} 羽币，共 ${people.length} 人`,changes:{packId,count:people.length,coins:c.coins}});
