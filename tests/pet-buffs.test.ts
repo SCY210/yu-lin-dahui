@@ -48,6 +48,15 @@ test('only a hatched pet carried when the activity starts counts, with the stage
  assert.equal(madridWeek(Date.parse('2035-01-07T23:30:00Z')),madridWeek(Date.parse('2035-01-01T00:30:00Z'))+1,'weeks run Monday to Sunday in Madrid');
 });
 
+test('绯焰只算每场首胜，每周至多三场，幼崽不发放',()=>{
+ for(const [stage,value] of [['baby',0],['adult',1],['ascend',2]] as const){
+  const s=coinFixture();give(s,'p0','feiyue',stage);activateAutomaticCoins(s,at-hour);
+  for(let i=0;i<5;i++)activity(s,'e'+i,at+(i+1)*2*hour,i?[false,true,true]:[false,false]);
+  reconcileAutomaticCoins(s,at+12*hour);
+  assert.deepEqual(petCoins(s).filter(r=>r[0]==='pet_talent').map(r=>[r[1],r[2]]),value?[['e1',value],['e2',value],['e3',value]]:[]);
+ }
+});
+
 test('companion coins for taking part, and 燃心 pays the first win of at most three activities a week',()=>{
  const s=coinFixture();give(s,'p0','fire','adult');give(s,'p2','water','baby');activateAutomaticCoins(s,at-hour);
  for(let i=0;i<4;i++)activity(s,'e'+i,at+(i+1)*2*hour,[false,true,true]);

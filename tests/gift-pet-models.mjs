@@ -18,14 +18,14 @@ const T=context.THREE??window.THREE,K=window.LingPetKit(T),RealLoader=T.GLTFLoad
 let failId=54;
 T.GLTFLoader=class extends RealLoader {
   load(url,onLoad,onProgress,onError){
-    const id=Number(url.match(/\/(\d+)\.glb/)[1]);loads.set(id,(loads.get(id)||0)+1);
+    const key=url.match(/\/(\d+|feiyue-(?:baby|adult|ascend))\.glb/)[1],id=Number(key)||key;loads.set(id,(loads.get(id)||0)+1);
     if(id===failId){failId=null;queueMicrotask(()=>onError(new Error('测试临时网络故障')));return}
     const bytes=readFileSync(`public/lingchong/models/${id}.glb`);
     this.parse(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'',onLoad,onError);
   }
 };
 // 预置本地加载器，prepare 不应触发远程脚本或模型请求。
-for(const file of ['glb-pets.js','pets/fairy.js','pets/psyduck.js','pets/arceus.js','pets/pikachu.js'])vm.runInContext(readFileSync('public/lingchong/'+file,'utf8'),context,{filename:file});
+for(const file of ['glb-pets.js','pets/fairy.js','pets/psyduck.js','pets/arceus.js','pets/pikachu.js','pets/feiyue.js'])vm.runInContext(readFileSync('public/lingchong/'+file,'utf8'),context,{filename:file});
 function meshSignature(model){
   model.g.updateMatrixWorld(true);
   const hash=createHash('sha256');let count=0;
@@ -85,6 +85,87 @@ for(const id of [173,35,36,54,55,493,172,25,26]){
  assert.ok(!metadata.extensionsRequired?.includes('KHR_draco_mesh_compression'),'线上无需额外 Draco 解码器');
  assert.ok(metadata.images?.every(i=>i.bufferView!==undefined),'贴图随本地 GLB 提供');
 }
+
+// 绯月九尾的眼睑、耳朵和尾巴由模型自带的形态键与节点动画驱动。
+const fox=window.LingPets.feiyue;
+assert.equal(fox.label,'绯月九尾');
+assert.throws(()=>fox.build(K,'baby'),/先加载/);
+await assert.rejects(fox.prepare(K,'egg'),/形态未知/);
+failId='feiyue-baby';
+await assert.rejects(fox.prepare(K,'baby'),/临时网络故障/);
+const foxHashes={
+ baby:'d1e135d76b845dc70221a725768e978d126ec4c9722f1c2282a237eac4d6a51b',
+ adult:'0d2239b60918bdc4bc42460bc815308e2ba7112ea8c1fcd85bd03392cc0a7827',
+ ascend:'9d6b745cb2dc241a2228bc310d26ea846d987a5467e00517f16af9b5afa301d8'
+};
+for(const [stage,tails] of [['baby',1],['adult',3],['ascend',9]]){
+ const id='feiyue-'+stage,bytes=readFileSync('public/lingchong/models/'+id+'.glb');
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),foxHashes[stage]);
+ const gltf=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)));
+ assert.equal(gltf.nodes.filter(n=>/^Tail\d+$/.test(n.name)).length,tails);
+ assert.deepEqual(gltf.animations.map(a=>a.name),['Idle','Gaze','Bloom']);
+ assert.ok(gltf.images.every(i=>i.bufferView!==undefined)&&gltf.buffers.every(b=>!b.uri),'贴图和模型不依赖外部资源');
+ const icon=readFileSync('public/lingchong/icons/'+id+'.webp');
+ assert.equal(icon.toString('ascii',8,12),'WEBP');
+ await Promise.all([fox.prepare(K,stage),fox.prepare(K,stage)]);
+ assert.equal(loads.get(id),stage==='baby'?2:1,'失败可重试，同阶段的并发加载只读一次');
+ const a=fox.build(K,stage),b=fox.build(K,stage),one=meshes(a),two=meshes(b);
+ assert.equal(a.g.userData.modelId,id);
+ assert.deepEqual([...new Set(one.map(m=>m.userData.part))].sort(),['belly','head','tail','wing']);
+ const skull=a.g.getObjectByName('Head'),other=b.g.getObjectByName('Head');
+ const atRest=other.quaternion.clone();
+ const iris=one.find(m=>m.material.name==='Iris');
+ if(stage==='baby'){
+  assert.ok(iris);
+  a.update(.1,.1,{looking:true,look:{x:.8,y:.5}});
+  assert.ok(iris.morphTargetInfluences[1]>.4,'视线响应手指');
+ }
+ a.head.rotation.y=.18;
+ for(let i=0;i<30;i++)a.update(i/30,1/30,{act:'spin'});
+ assert.ok(skull.quaternion.angleTo(atRest)>.01);
+ assert.ok(other.quaternion.equals(atRest),'另一只不随之转头');
+ const eye=one.find(m=>m.morphTargetDictionary?.Close!==undefined);
+ a.update(1,.02,{sleep:true});
+ assert.equal(eye.morphTargetInfluences[0],1,'睡眠时闭眼');
+ assert.ok(two.find(m=>m.name===eye.name).morphTargetInfluences[0]<1);
+ for(let i=0;i<140;i++)a.update(i/30,1/30,{act:i<5?'eat':null});
+ const q=skull.quaternion.clone();
+ for(let i=0;i<60;i++)a.update(6,0,{});
+ assert.ok(q.angleTo(skull.quaternion)<.001,'静止时不累积额外转角');
+ const box=K.bounds(a.g).expandByScalar(.24);
+ for(const key of ['mouth','top','hand'])assert.ok(box.containsPoint(a[key].getWorldPosition(new T.Vector3())),key+' 在实际模型附近');
+ assert.ok(eye.morphTargetInfluences[0]<1,'醒来后恢复表情');
+ assert.notEqual(one[0].material,two[0].material);
+ assert.equal(one[0].geometry,two[0].geometry);
+ let released=0;
+ one[0].geometry.addEventListener('dispose',()=>released++);
+ a.g.userData.dispose();a.g.userData.dispose();
+ assert.equal(released,0,'另一只仍然在用共享几何');
+ b.update(.5,.05,{act:'hop'});b.g.userData.dispose();
+ assert.equal(released,1,'最后一只退场才释放共享几何');
+}
+console.log('PASS 绯月九尾三阶模型、互动动画、共享资源与独立表情');
+
+// 用桌宠页面的真实启动流程验证就绪通知。只替代绘制设备和浏览器事件循环，取景仍按模型的实际边界计算。
+const desk=readFileSync('public/lingchong/desk.html','utf8').split('<script>').at(-1).split('</script>')[0];
+for(const stage of ['egg','baby','ascend']){
+ const replies=[];
+ let script;
+ const mock={
+  THREE:{...T,WebGLRenderer:class{setPixelRatio(){}setClearColor(){}setSize(){}dispose(){}}},
+  window,URLSearchParams,performance,location:{search:'?kind=feiyue&stage='+stage,origin:'https://club.example'},
+  LingPetKit:()=>K,addEventListener(){},requestAnimationFrame:()=>1,ResizeObserver:class{observe(){}},
+  parent:{postMessage:m=>replies.push(m)},
+  document:{getElementById:()=>({clientWidth:138,clientHeight:163}),createElement:()=>({}),head:{appendChild:s=>{script=s}},addEventListener(){}}
+ };
+ vm.runInNewContext(desk,mock);
+ assert.match(script.src,/^pets\/feiyue\.js\?v=/);
+ await script.onload();
+ assert.equal(replies.length,1);
+ assert.equal(replies[0].type,'desk:ready');
+ assert.ok(replies[0].height>0&&replies[0].height<=1);
+}
+
 // 在原舞台加载控制器上复现先慢后快、成长中切换、失败和重试，不复制其实现。
 const stage=readFileSync('public/lingchong/stage.html','utf8');
 const controller=stage.slice(stage.indexOf('let buildEpoch = 0;'),stage.indexOf('/* ---------- animation state'));

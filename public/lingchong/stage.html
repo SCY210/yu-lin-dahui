@@ -41,6 +41,8 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
 @media(max-width:420px){.item{min-height:56px;padding:6px 8px;gap:6px}.item svg{width:32px;height:32px}.item small{display:none}}
 @media (prefers-reduced-motion:reduce){.p{animation-duration:.8s}.bar i{transition:none}}
 .stage[data-pet='puni']{background:radial-gradient(ellipse at 50% 75%,#3b2b13 0%,#17150e 45%,#0d100e 100%)}.stage[data-pet='puni'] .sun{background:#e8c67b;opacity:.13;filter:blur(16px)}.stage[data-pet='puni'] .hills{opacity:.15}.stage[data-pet='puni'] .hint{color:#e5d7b6}
+.stage[data-pet='feiyue']{background:radial-gradient(ellipse at 50% 58%,#682139,#321025 62%,#180d20)}
+.stage[data-pet='feiyue'] .sun{background:#ffcfbc;opacity:.16;filter:blur(8px)}.stage[data-pet='feiyue'] .hills{opacity:.08}.stage[data-pet='feiyue'] .hint{color:#ffe1db}
 </style>
 </head>
 <body>
@@ -68,29 +70,30 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
     <button class="item snd" id="soundBtn" type="button" aria-pressed="true">音效 开</button>
   </div>
 <script src="three.min.js"></script>
-<script src="kit.js?v=20261212puni7"></script>
-<script src="glb-pets.js?v=20261212puni7"></script>
-<script src="pets/qing.js?v=20261212puni7"></script>
-<script src="pets/fire.js?v=20261212puni7"></script>
-<script src="pets/water.js?v=20261212puni7"></script>
-<script src="pets/axolotl.js?v=20261212puni7"></script>
-<script src="pets/dragon.js?v=20261212puni7"></script>
-<script src="pets/phoenix.js?v=20261212puni7"></script>
-<script src="pets/qilin.js?v=20261212puni7"></script>
-<script src="pets/tiger.js?v=20261212puni7"></script>
-<script src="pets/turtle.js?v=20261212puni7"></script>
-<script src="pets/kun.js?v=20261212puni7"></script>
-<script src="pets/duck.js?v=20261212puni7"></script>
-<script src="pets/moon.js?v=20261212puni7"></script>
-<script src="pets/fairy.js?v=20261212puni7"></script>
-<script src="pets/psyduck.js?v=20261212puni7"></script>
-<script src="pets/arceus.js?v=20261212puni7"></script>
-<script src="pets/pikachu.js?v=20261212puni7"></script>
-<script src="pets/wolf.js?v=20261212puni7"></script>
-<script src="pets/panda.js?v=20261212puni7"></script>
-<script src="pets/leopard.js?v=20261212puni7"></script>
-<script src="pets/baize.js?v=20261212puni7"></script>
-<script src="pets/puni.js?v=20261212puni7"></script>
+<script src="kit.js?v=20261212fox1"></script>
+<script src="glb-pets.js?v=20261212fox1"></script>
+<script src="pets/qing.js?v=20261212fox1"></script>
+<script src="pets/fire.js?v=20261212fox1"></script>
+<script src="pets/water.js?v=20261212fox1"></script>
+<script src="pets/axolotl.js?v=20261212fox1"></script>
+<script src="pets/dragon.js?v=20261212fox1"></script>
+<script src="pets/phoenix.js?v=20261212fox1"></script>
+<script src="pets/qilin.js?v=20261212fox1"></script>
+<script src="pets/tiger.js?v=20261212fox1"></script>
+<script src="pets/turtle.js?v=20261212fox1"></script>
+<script src="pets/kun.js?v=20261212fox1"></script>
+<script src="pets/duck.js?v=20261212fox1"></script>
+<script src="pets/moon.js?v=20261212fox1"></script>
+<script src="pets/fairy.js?v=20261212fox1"></script>
+<script src="pets/psyduck.js?v=20261212fox1"></script>
+<script src="pets/arceus.js?v=20261212fox1"></script>
+<script src="pets/pikachu.js?v=20261212fox1"></script>
+<script src="pets/wolf.js?v=20261212fox1"></script>
+<script src="pets/panda.js?v=20261212fox1"></script>
+<script src="pets/leopard.js?v=20261212fox1"></script>
+<script src="pets/baize.js?v=20261212fox1"></script>
+<script src="pets/puni.js?v=20261212fox1"></script>
+<script src="pets/feiyue.js?v=20261212fox1"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -234,9 +237,9 @@ shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.004; scene.add(shadow);
 function applyTheme() {
   const t = document.documentElement.getAttribute('data-theme');
   const dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-  const holy=stageEl.dataset.pet==='puni';
-  ground.material.color.set(holy?0x19160f:dark ? 0x34403f : 0xd3d9d0);
-  deco.forEach(r=>{r.visible=!holy});grass.forEach(r=>{r.visible=!holy});
+  const holy=stageEl.dataset.pet==='puni', fox=stageEl.dataset.pet==='feiyue';
+  ground.material.color.set(holy?0x19160f:fox?0x371027:dark ? 0x34403f : 0xd3d9d0);
+  deco.forEach(r=>{r.visible=!holy&&!fox});grass.forEach(r=>{r.visible=!holy&&!fox});
   deco.forEach(r => r.material.color.set(dark ? 0x56625f : 0xa9b3ab));
   shadow.material.opacity = dark ? 0.35 : 0.16;
 }
@@ -678,7 +681,7 @@ function update(now, dt) {
   b.racket.visible = moodOn && st.mood === 'event';
   b.stars.visible = A.act === 'dizzy';
   if (b.stars.visible) b.stars.children.forEach((s, i) => { const a = now * 4 + i * 2.09; s.position.set(Math.cos(a) * 0.3, Math.sin(a * 2) * 0.03, Math.sin(a) * 0.3); s.rotation.y = now * 5; });
-  if (b.update) b.update(now, dt, { hop, sleep, pet: A.pet, act: A.act, mood: st.mood });
+  if (b.update) b.update(now, dt, { hop, sleep, pet: A.pet, act: A.act, mood: st.mood, look: A.lookCur, looking });
   shadow.position.set(A.pos.x, 0.004, A.pos.z); shadow.scale.setScalar(Math.max(0.5, 1 - hop * 0.7 - lift * 0.8) * (B.footprint || 1));
 
   /* eggshell pieces after hatching */
@@ -708,6 +711,7 @@ function resize() {
   const w = stageEl.clientWidth, h = stageEl.clientHeight; if (!w || !h) return;
   renderer.setSize(w, h, false); camera.aspect = w / h;
   // Close enough that the pet fills the view; on narrow screens the platform's rim may run past the edges.
+  const frameY = B && B.frameY || 0.78;
   let dist = Math.max(4.9, 5.1 / camera.aspect);
   if (B && B.g.userData.modelId) {
     // 长尾模型转到侧面仍须完整入镜；普通灵宠保持原来的取景。
@@ -718,9 +722,9 @@ function resize() {
   if (B) {
     // 化形飘起来（lift，上下浮动）或头冠很高的灵宠：最高时头顶也要在画面里，不够就把镜头往后拉（2026-12-10）。
     const top = K.bounds(B.g).max.y - root.position.y + (B.lift ? B.lift + 0.1 : 0) + 0.15, half = 17.5 * Math.PI / 180;
-    for (let i = 0; i < 60 && Math.atan2(top - 1.9, dist) + Math.atan2(1.9 - 0.78, dist) > half; i++) dist += 0.1;
+    for (let i = 0; i < 60 && Math.atan2(top - 1.9, dist) + Math.atan2(1.9 - frameY, dist) > half; i++) dist += 0.1;
   }
-  camera.position.set(0, 1.9, dist); camera.lookAt(0, 0.78, 0); camera.updateProjectionMatrix();
+  camera.position.set(0, 1.9, dist); camera.lookAt(0, frameY, 0); camera.updateProjectionMatrix();
 }
 new ResizeObserver(resize).observe(stageEl); resize();
 let running = true, visible = true, raf = 0, last = clock();

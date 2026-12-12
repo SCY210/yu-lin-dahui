@@ -175,6 +175,7 @@ const stageStats:Record<FightStage,{atk:number;def:number;spd:number}>={baby:{at
 /** v23 新增谱尼；其他种类沿用原系数，历史战报按其保存的版本回放。 */
 export const lean:Record<PetKind,{atk:number;def:number;spd:number;hp:number}>={
  puni:{atk:6,def:6,spd:3,hp:6},
+ feiyue:{atk:0.98,def:0.96,spd:1.1,hp:0.97},
  qing:{atk:1.016,def:0.92,spd:1.15,hp:0.97},
  fire:{atk:0.948,def:0.95,spd:1.05,hp:0.97},
  water:{atk:1.057,def:1.03,spd:0.97,hp:1.03},
@@ -199,7 +200,7 @@ export const lean:Record<PetKind,{atk:number;def:number;spd:number;hp:number}>={
  baize:{atk:1.052,def:0.97,spd:1.03,hp:0.97},
 };
 /** Each pet's attack at each stage (baby, adult, ascend), found by scripts/pet-battle-tune.ts. */
-export const power:Record<PetKind,[number,number,number]>={puni:[1,1,1],qing:[0.959,1.097,1.041],fire:[0.904,0.986,0.904],water:[0.993,1.029,0.891],dragon:[1.001,1.043,0.941],phoenix:[0.814,0.999,0.914],qilin:[0.94,0.95,0.933],tiger:[0.814,0.863,0.895],turtle:[0.919,0.766,0.771],kun:[0.71,0.721,0.758],axolotl:[1.011,0.94,0.85],duck:[0.97,1.015,1.005],moon:[0.847,0.822,0.81],fairy:[1,1,1],psyduck:[1,1,1],arceus:[0.94,0.95,0.933],pikachu:[1.001,1.043,0.941],wolf:[0.71,0.721,0.758],panda:[0.919,0.766,0.771],leopard:[0.814,0.863,0.895],baize:[0.814,0.999,0.914]};
+export const power:Record<PetKind,[number,number,number]>={puni:[1,1,1],feiyue:[0.819,1.108,1.221],qing:[0.959,1.097,1.041],fire:[0.904,0.986,0.904],water:[0.993,1.029,0.891],dragon:[1.001,1.043,0.941],phoenix:[0.814,0.999,0.914],qilin:[0.94,0.95,0.933],tiger:[0.814,0.863,0.895],turtle:[0.919,0.766,0.771],kun:[0.71,0.721,0.758],axolotl:[1.011,0.94,0.85],duck:[0.97,1.015,1.005],moon:[0.847,0.822,0.81],fairy:[1,1,1],psyduck:[1,1,1],arceus:[0.94,0.95,0.933],pikachu:[1.001,1.043,0.941],wolf:[0.71,0.721,0.758],panda:[0.919,0.766,0.771],leopard:[0.814,0.863,0.895],baize:[0.814,0.999,0.914]};
 /** 攻击系数从某一版规则起改了的种类：樱冠六角 v8 换了新技能，按新技能重调（2026-12-11 宗主）；v12 透明免伤回血以后攻击调低，
  * 让同品阶胜率约七成（宗主要求）；密探灵鸭 v13 加强到对同品阶珍稀灵宠平均约 55%（亲密 Lv.5–30，2026-12-11 宗主：比珍稀灵宠强一点）。
  * v16（2026-12-11 宗主：调平衡，不算六角）：全部重调，同品阶、同稀有度对打各约五成（樱冠六角约七成、密探灵鸭约 55%、
@@ -305,6 +306,7 @@ export type Skill={id:SkillId;name:string;effect:string;cd:number};
 const sk=(id:SkillId,name:string,effect:string,cd=3):Skill=>({id,name,effect,cd});
 /** The four moves of each pet: the first two as a baby, the third once grown, the last once ascended. */
 export const petSkills:Record<PetKind,[Skill,Skill,Skill,Skill]>={
+ feiyue:[sk('basic','拂尾','普通攻击',0),sk('soar','踏花无痕','伤害 ×0.6，躲开对方下一次攻击'),sk('lull','回眸一笑','伤害 ×0.8，对方攻击 −20% 三回合'),sk('tide','九尾焚月','伤害 ×1.8',4)],
  puni:[sk('basic','圣灵之击','普通攻击',0),sk('seal_void','虚无封印','第一回合抢先，必定闪避下一次攻击'),sk('seal_life','生命封印','回复 30% 气血',4),sk('thunder','圣灵魔闪光','伤害 ×1.7，无视防御',4)],
  qing:[sk('basic','啄击','普通攻击',0),sk('gust','疾风','伤害 ×1.2，第一回合抢先出手'),sk('breeze','清风护羽','回复 15% 气血，到下一招前受伤减半，第一回合抢先'),sk('tailwind','顺风','上一招打中了就立刻再动一次',4)],
  fire:[sk('basic','抓挠','普通攻击',0),sk('spark','火星','伤害 ×0.9，灼烧 3 回合'),sk('foxfire','狐火','伤害 ×1.6'),sk('ember','浴火','回复 10% 气血，下一击 ×2',4)],
