@@ -26,14 +26,30 @@
     return task;
   }
   function loaders(K) { return Promise.all(['GLTFLoader','SkeletonUtils'].map(name=>K.THREE[name]?undefined:vendor(name))); }
+  /* Cloudflare 不压缩 .glb（model/gltf-binary），模型原样传输。旁边放一份逐字节相同内容的 .glb.gz
+   * （scripts/gzip-pet-models.mjs），浏览器能解 gzip 就取它，约省一半流量；解不了、取不到或解出来不对，再取原 .glb。 */
+  async function load(K, file) {
+    const loader = new K.THREE.GLTFLoader(), path = base + file.replace(/[^/]*$/, '');
+    if (typeof DecompressionStream === 'function' && typeof fetch === 'function' && typeof Response === 'function') {
+      try {
+        const res = await fetch(base + file + '.gz' + version);
+        if (!res.ok) throw new Error('取不到压缩模型');
+        let data = await res.arrayBuffer();
+        // 有的中间层会自己按 Content-Encoding 解开，拿到的已经是 glTF
+        if (new TextDecoder().decode(new Uint8Array(data, 0, 4)) !== 'glTF')
+          data = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+        return await new Promise((resolve, reject) => loader.parse(data, path, resolve, reject));
+      } catch (error) { /* 退回原文件 */ }
+    }
+    return new Promise((resolve, reject) => loader.load(base + file + version, resolve, undefined, reject));
+  }
   async function prepare(K, kind, stage) {
     const id = modelId(kind, stage);
     if (assets.has(id)) return;
     if (!pending.has(id)) {
       const task = (async () => {
         await loaders(K);
-        const loader = new K.THREE.GLTFLoader();
-        const gltf = await new Promise((resolve, reject) => loader.load(base + 'models/' + id + '.glb' + version, resolve, undefined, reject));
+        const gltf = await load(K, 'models/' + id + '.glb');
         assets.set(id, gltf.scene);
       })().finally(() => pending.delete(id));
       pending.set(id, task);
@@ -286,5 +302,5 @@
     return {g,body,head,tail,crest,jaw,eyes,wings,blush:[],mouth,top,hand,update,
       centerY:h*.48,headDown:.16,footprint:h*.63,bouncy:baby?1.12:.94};
   }
-  window.LingPetGLB = {prepare,build,loaders};
+  window.LingPetGLB = {prepare,build,loaders,load};
 })();

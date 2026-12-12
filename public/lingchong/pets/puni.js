@@ -50,7 +50,8 @@
  }
  async function prepare(K){
   if(asset)return;
-  if(!pending)pending=(async()=>{await window.LingPetGLB.loaders(K);asset=(await new Promise((ok,no)=>new K.THREE.GLTFLoader().load(base+'models/puni.glb?v=20261212puni7',ok,undefined,no))).scene;})().finally(()=>{pending=null});
+  // 8.9 MB 的原模型先取 gzip 版（glb-pets.js 的 load，约 4.9 MB）；手机上还缓存着旧的 glb-pets.js 时照旧取原文件
+  if(!pending)pending=(async()=>{const G=window.LingPetGLB;await G.loaders(K);asset=(await (G.load?G.load(K,'models/puni.glb'):new Promise((ok,no)=>new K.THREE.GLTFLoader().load(base+'models/puni.glb?v=20261212puni7',ok,undefined,no)))).scene;})().finally(()=>{pending=null});
   await pending;
  }
  function build(K,stage){

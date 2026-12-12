@@ -42,15 +42,15 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;color:var(
   <p class="hint" id="hint">点一只看它的情况 · 左右拖动转一圈</p>
 </section>
 <script src="three.min.js"></script>
-<script src="kit.js?v=20261211axo2"></script>
-<script src="glb-pets.js?v=20261211axo2"></script>
+<script src="kit.js?v=20261212puni7"></script>
+<script src="glb-pets.js?v=20261212puni7"></script>
 <script>
 (function () {
 'use strict';
 /* Kept light for phones like the desk pet and the arena: no outlines are added beyond the models' own, the pixel ratio
    drops as more pets come on (1.5, 1.25, then 1), 30 frames a second while any pet walks and 15 standing, and nothing
    at all while the page or the frame is hidden. Pet files load once per kind; the 宝可梦 models once per form. */
-const VER = '?v=20261211axo2';
+const VER = '?v=20261212puni7';
 const $ = id => document.getElementById(id);
 const canvas = $('c'), tagsEl = $('tags'), loading = $('loading');
 const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e) {} };
