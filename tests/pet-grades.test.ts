@@ -11,7 +11,11 @@ function pet(kind:PetKind,stage:FightStage,level:number){
 }
 test('七品齐全，逐档要求等级和成长阶段同时达标',()=>{
  assert.deepEqual(new Set(Object.values(petGrade)),new Set(petGrades));
- assert.equal(petGrade.feiyue,'传说');
+ assert.deepEqual(petKinds.filter(k=>petGrade[k]==='传说').sort(),['arceus','puni']);
+ for(const kind of ['feiyue','baize','fuzhu','bifang','dijiang'] as const){
+  assert.equal(petGrade[kind],'金');
+  assert.equal(gradeAdvantage(pet(kind,'baby',1),pet('feiyue','ascend',100)),undefined);
+ }
  for(const a of petKinds)for(const b of petKinds){
   const gap=petGrades.indexOf(petGrade[b])-petGrades.indexOf(petGrade[a]);
   if(gap<0)continue;
@@ -23,7 +27,7 @@ test('七品齐全，逐档要求等级和成长阶段同时达标',()=>{
    assert.equal(gradeAdvantage(low,high,40),undefined);
   }
  }
- assert.equal(gradeAdvantage(pet('baize','ascend',30),pet('feiyue','adult',20)),undefined);
+ assert.equal(gradeAdvantage(pet('dragon','ascend',30),pet('feiyue','adult',20)),undefined);
 });
 test('跨品限制在实战生效，达到门槛后可取胜；旧版、同品战斗不变',()=>{
  const high={...pet('duck','baby',20),hp:1},low=pet('fire','adult',29);

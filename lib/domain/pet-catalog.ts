@@ -37,8 +37,8 @@ export const petGrade:Record<PetKind,PetGrade>={
  fairy:'蓝',psyduck:'蓝',pikachu:'蓝',
  wolf:'紫',panda:'紫',leopard:'紫',
  dragon:'红',phoenix:'红',qilin:'红',tiger:'红',turtle:'红',kun:'红',
- fuzhu:'金',bifang:'金',dijiang:'金',baize:'金',
- feiyue:'传说',arceus:'传说',puni:'传说',
+ feiyue:'金',baize:'金',fuzhu:'金',bifang:'金',dijiang:'金',
+ arceus:'传说',puni:'传说',
 };
 export const petKinds=petCatalog.map(p=>p.id) as [PetKind,...PetKind[]];
 /** The free egg every member draws once comes from these; rare pets are not given out yet, gift pets only by the owner. */
