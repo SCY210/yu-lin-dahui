@@ -180,16 +180,15 @@ test('练习次数逐一恢复时，自己的条件读取要及时失效',()=>{
  }
 });
 
-test('守阵归队：每个查看者都在冷却或出战锁结束时刷新，下一次归队不沿用已过期的边界',()=>{
+test('守阵归队：别人在出战锁结束时刷新，本人还在自己喘口气结束时刷新（2026-12-13 守家不用喘口气）',()=>{
  const s=createSimulation(base).state,a=s.accounts[1],b=s.accounts[2],p=s.players.find(x=>x.id===b.playerId)!,now=base-6*60*minute;
  const pet={kind:'fire',source:'draw',affinity:0,at:now-minute,hatchedAt:now-minute} as const;
  s.settings.petBattleLimits={restMinutes:3};
  p.pets={items:[{...pet,id:'lead',fought:now-2*minute},{...pet,id:'second',battleUntil:now+2*minute},{...pet,id:'last',raidUntil:now+3*minute}]};
  Object.freeze(s);
- for(const viewer of [a,b]){
-  assert.equal(clubViewValidUntil(s,viewer,now),now+minute);
-  assert.equal(clubViewValidUntil(s,viewer,now+minute-1),now+minute);
- }
+ assert.equal(clubViewValidUntil(s,b,now),now+minute,'its own 出征 panel: lead\'s rest ends');
+ assert.equal(clubViewValidUntil(s,b,now+minute-1),now+minute);
+ assert.equal(clubViewValidUntil(s,a,now),now+2*minute,'others: lead defends while resting, so only the fight lock matters');
  assert.equal(clubViewValidUntil(s,a,now+minute),now+2*minute);
  assert.equal(clubViewValidUntil(s,a,now+2*minute),now+3*minute);
  assert.equal(clubViewValidUntil(s,a,now+3*minute),now+8*minute);

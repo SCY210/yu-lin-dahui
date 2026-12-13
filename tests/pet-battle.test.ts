@@ -279,7 +279,7 @@ test('sorties run out and come back, a pet is challenged twice a day at most, an
  assert.deepEqual(sortieState(limitsOf(s),player(s,'A').pets!.sorties,t0+9*60000),{left:0,cap:5,next:t0+19*60000},'and is used again');
  const s2=fixture();give(s2,'A','fire');give(s2,'C','fire');give(s2,'D','fire');const b2=give(s2,'B','fire');
  for(const id of ['A','C']){petBattle(s2,acct(s2,id),{targetId:'B',petId:id+'-fire',requestId:uuid()},t0);b2.fight=undefined;b2.fought=undefined;b2.wounds=[]}
- assert.throws(()=>petBattle(s2,acct(s2,'D'),{targetId:'B',petId:'D-fire',requestId:uuid()},t0),/被挑战够多/);
+ assert.ok(petBattle(s2,acct(s2,'D'),{targetId:'B',petId:'D-fire',requestId:uuid()},t0).id,'a third challenge the same day goes ahead (2026-12-13: no daily limit)');
  const s3=fixture();const a3=give(s3,'A','fire');give(s3,'B','water');
  s3.events.push({id:'live',start:t0-hour,end:t0+hour,status:'open'} as State['events'][number]);
  s3.registrations.push({id:'r',eventId:'live',playerId:'B',status:'confirmed'} as State['registrations'][number]);
@@ -419,7 +419,7 @@ test('the owner sets the sortie count, how soon one comes back, the time to full
  assert.equal(hpRate(s),0.5,'full in two hours now');
  assert.ok(s.audits.some(x=>x.action==='petBattleLimits'&&x.reason.includes('最多攒 2 次出征')));
  petBattle(s,b,{targetId:'C',petId:mine.id,requestId:uuid()},t0,()=>0.5);rest();
- assert.throws(()=>petBattle(s,acct(s,'D'),{targetId:'C',petId:'D-water',requestId:uuid()},t0+1),/被挑战够多了/,'one challenge a day for C now');
+ assert.equal(petBattleView(s,acct(s,'D'),realmLedger(s,t0+1),t0+1).opponents.find(o=>o.playerId==='C')?.team,1,'the old 每天被挑战次数 setting no longer stops C defending (2026-12-13)');
  petBattle(s,b,{targetId:'D',petId:mine.id,requestId:uuid()},t0+2,()=>0.5);rest();
  assert.throws(()=>petBattle(s,b,{targetId:'D',petId:mine.id,requestId:uuid()},t0+3),/出征次数用完了，约 30 分钟后回来 1 次/);
 });
@@ -575,7 +575,7 @@ test('宗主重置出征和防守次数: one member or everyone, at once; others
  assert.throws(()=>petBattleReset(s,acct(s,'B'),{},now),/只有宗主/);
  petBattleReset(s,owner,{playerId:'B'},now);
  assert.equal(player(s,'B').pets!.sorties,undefined);assert.equal(player(s,'D').pets!.sorties!.length,1,'only that member');
- assert.throws(()=>petBattle(s,acct(s,'B'),{targetId:'C',petId:mine.id,requestId:uuid()},now),/被挑战够多/,'C still had its defences used up');
+ assert.equal(petBattleView(s,acct(s,'B'),realmLedger(s,now),now).opponents.find(o=>o.playerId==='C')?.tired,false,'C 被挑战多少次都能守（2026-12-13）');
  petBattleReset(s,owner,{},now);
  assert.equal(theirs.challenged,undefined);assert.equal(dd.challenged,undefined);assert.equal(player(s,'D').pets!.sorties,undefined);
  petBattle(s,acct(s,'B'),{targetId:'C',petId:mine.id,requestId:uuid()},now,()=>0.5);
@@ -611,17 +611,17 @@ test('以大欺小: beating a lower stage brings half the coins and 亲密, two 
  assert.equal(checked,1,'a knockout win was found');
 });
 
-test('喘口气: a pet that just fought, either side, can neither set out nor be challenged for a minute; the owner can change it',async()=>{
- const s=fixture(),a=give(s,'A','fire'),b=give(s,'B','water');give(s,'C','qing');
+test('喘口气: a pet that just fought cannot set out for a minute, but defends at once (2026-12-13); the owner can change it',async()=>{
+ const s=fixture(),a=give(s,'A','fire'),b=give(s,'B','water'),c=give(s,'C','qing');
  petBattle(s,acct(s,'A'),{targetId:'B',petId:a.id,requestId:uuid()},t0,()=>0.5);
  for(const x of [a,b]){x.fight=undefined;x.wounds=[]}
- assert.throws(()=>petBattle(s,acct(s,'C'),{targetId:'B',petId:'C-qing',requestId:uuid()},t0+30000),/对方的灵宠正在斗法，过 1 分钟再来/,'B\'s pet was just in a fight');
- assert.throws(()=>petBattle(s,acct(s,'C'),{targetId:'A',petId:'C-qing',requestId:uuid()},t0+30000),/正在斗法/,'so was the one A sent');
- assert.equal(petBattleView(s,acct(s,'C'),realmLedger(s,t0+30000),t0+30000).opponents.find(o=>o.playerId==='B')?.fighting,true);
- assert.equal(petBattleView(s,acct(s,'B'),realmLedger(s,t0+30000),t0+30000).pets[b.id].resting,t0+battleRestMs);
+ const seen=petBattleView(s,acct(s,'C'),realmLedger(s,t0+30000),t0+30000).opponents;
+ assert.equal(seen.find(o=>o.playerId==='A')?.fighting,undefined,'the one A sent defends at once');assert.equal(seen.find(o=>o.playerId==='B')?.fighting,undefined);
+ assert.equal(petBattleView(s,acct(s,'B'),realmLedger(s,t0+30000),t0+30000).pets[b.id].resting,t0+battleRestMs,'its own 出征 still waits');
  assert.throws(()=>petBattle(s,acct(s,'B'),{targetId:'C',petId:b.id,requestId:uuid()},t0+30000),/它刚打完一场，喘口气再出征/);
+ assert.ok(petBattle(s,acct(s,'C'),{targetId:'B',petId:'C-qing',requestId:uuid()},t0+30000,()=>0.5).id,'B\'s pet, just in a fight, is challenged again');
+ for(const x of [a,b,c]){x.fight=undefined;x.wounds=[]}
  assert.equal(battleRestMs,60000,'a minute by default');
- petBattle(s,acct(s,'C'),{targetId:'B',petId:'C-qing',requestId:uuid()},t0+battleRestMs,()=>0.5);
  // the owner sets 5 minutes: from now on, for every pet
  await apply(s,acct(s,'A'),'petBattleLimits',{sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:5,restMinutes:5},t0+battleRestMs);
  const later=t0+battleRestMs+3*60000;for(const x of [a,b])x.fight=undefined;

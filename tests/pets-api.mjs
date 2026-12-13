@@ -235,17 +235,11 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
  const held=api.mergeClubParts(await before.json(),null),waiting=held.data;
  const refresh=()=>get('member4',{'If-None-Match':tag,'X-Club-Parts':api.clubPartsRequest(held)});
  assert.ok(tag);
- assert.equal(opponent(waiting).kind,backup.kind);
- assert.deepEqual(opponent(waiting).lineup.map(x=>x.kind),[backup.kind]);
- Date.now=()=>depart+59999;
- assert.equal((await refresh()).status,304,'冷却期间仍可复用');
- Date.now=()=>depart+60000;
- const returned=await refresh();
- assert.equal(returned.status,200,'冷却到点，不能再复用替补阵容');
- const fresh=api.mergeClubParts(await returned.json(),held).data;
- assert.equal(fresh.revision,waiting.revision);
- assert.equal(opponent(fresh).kind,lead.kind);
- assert.deepEqual(opponent(fresh).lineup.map(x=>x.kind),[lead.kind,backup.kind]);
+ // 守家不用喘口气（2026-12-13 宗主）：刚出征回来的马上守家，对手一刷新就看到它排第一
+ assert.equal(opponent(waiting).kind,lead.kind);
+ assert.deepEqual(opponent(waiting).lineup.map(x=>x.kind),[lead.kind,backup.kind]);
+ Date.now=()=>depart+30000;
+ assert.equal((await refresh()).status,304,'守家阵容没变，可以复用');
  r=await post('member4','petBattle',{targetId:'p2',petId:challenger.id});
  assert.equal(r.status,200,await r.clone().text());
  const defended=(await api.load()).players.find(x=>x.id==='p2').pets;

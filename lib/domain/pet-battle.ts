@@ -10,7 +10,7 @@ import {activeCapture,captureRules} from './pet-capture-rules';
 import {captureView,petCaptureFree,petCaptureSchemas,petCaptureSwitch,petRansom,petRelease,petRope,petWard,rescueOf,revengeOn,ropeOffer} from './pet-capture';
 import {madridWeek} from './pet-buffs';
 import {petInfo,petAffinityOf,petLevelOf,type PetBattleLog,type PetBattleSide,type PetHolding,type PetRecord} from './pet-catalog';
-import {guardLineupMax,battleRewardRange,loseFine,type BattleRewards,winnerHp,battleLimitRange,battleLogLimit,battlePotions,battleBuffs,buffMs,buffAheadCap,buffUntil,msToReach,restingUntil,battleRecovery,potionHoldLimit,battleRulesVersion,battleSpirit,fineOf,rewardShare,fight,hourShare,recoverLine,recoverShare,sortieShare,stageRank,woundHealAt,woundLine,woundShare,type BattleLimits} from './pet-battle-rules';
+import {defendBusyUntil,guardLineupMax,battleRewardRange,loseFine,type BattleRewards,winnerHp,battleLimitRange,battleLogLimit,battlePotions,battleBuffs,buffMs,buffAheadCap,buffUntil,msToReach,restingUntil,battleRecovery,potionHoldLimit,battleRulesVersion,battleSpirit,fineOf,rewardShare,fight,hourShare,recoverLine,recoverShare,sortieShare,stageRank,woundHealAt,woundLine,woundShare,type BattleLimits} from './pet-battle-rules';
 import {realmLedger,type RatedGame,type RealmLedger} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
 import {isClubOwner} from './ownership';
@@ -133,9 +133,10 @@ export function rival(s:State,targetId:string){
  * the most 亲密 (the order of their 灵宠园). With none fit, the carried one is still the target, and so not to be fought. */
 export function guardOf(s:State,q:Player,games:readonly RatedGame[],now:number){
  // 防守阵容（2026-12-12）：设了就按阵容的先后，第一只能守的守家；阵容里都守不了，再照原来的（homeGuard）。
- // 2026-12-13 宗主（满血了没上场）：前面那只正在喘口气、今天被挑战满了或气血见底时，轮到后面能打的；阵容里都不能打，才仍由第一只没重伤的守（挑战时照旧提示原因）
+ // 2026-12-13 宗主（满血了没上场）：前面那只正在斗法或气血见底时，轮到后面能打的；阵容里都不能打，才仍由第一只没重伤的守（挑战时照旧提示原因）。
+ // 同日起不限每天被挑战次数，守家也不用喘口气（defendBusyUntil）
  const L=limitsOf(s),rate=hourShare(L),lineup=lineupOf(s,q,now).map(x=>({x,hp:petHp(x,q.pets,games,now,rate)})).filter(y=>challengeable(y.x,y.hp));
- const first=lineup.find(y=>y.hp.hp>=1&&restingUntil(y.x,L)<=now&&sameDay(y.x.challenged,now)<L.challengedPerDay)??lineup[0];
+ const first=lineup.find(y=>y.hp.hp>=1&&defendBusyUntil(y.x)<=now)??lineup[0];
  return first?{pet:first.x,standIn:false}:homeGuard(s,q,games,now);
 }
 /** 守家，不看防守阵容：带着的那只，重伤了由替补。 */
@@ -185,9 +186,8 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
  if(inDuel(s,q.id,now))fail('对方正在约战，稍后再来');
  const L=limitsOf(s);
  if(restingUntil(mine,L)>now)fail(`它刚打完一场，喘口气再出征（约 ${Math.ceil((restingUntil(mine,L)-now)/60000)} 分钟）`);
- if(restingUntil(theirs,L)>now)fail(`对方的灵宠正在斗法，过 ${Math.ceil((restingUntil(theirs,L)-now)/60000)} 分钟再来`);
+ if(defendBusyUntil(theirs)>now)fail(`对方的灵宠正在斗法，过 ${Math.ceil((defendBusyUntil(theirs)-now)/60000)} 分钟再来`);
  if(!rescue){const block=sortieBlock(L,h,now);if(block)fail(block)}
- if(!rescue&&sameDay(theirs.challenged,now)>=L.challengedPerDay)fail('对方的灵宠今天已经被挑战够多了，明天再来');
  const rate=hourShare(L),myHp=petHp(mine,h,countedGames(s,ledger.byPlayer.get(p.id)),now,rate),theirHp=petHp(theirs,q.pets,defenderGames,now,rate);
  if(isWounded(mine,myHp))fail(`它重伤未愈，气血回到 ${Math.round(woundShare*100)}% 就好：慢慢会恢复，也可以喂灵果或服丹药`);
  if(!rescue&&isWounded(theirs,theirHp))fail('对方的灵宠重伤未愈，不能挑战');
@@ -242,11 +242,11 @@ export function petGuards(s:State,a:Account,input:unknown){
  for(const petId of c.petIds){const pet=petOf(p,petId);if(!fightStage(pet))fail('灵蛋不能守家，孵出来才行')}
  const h=holding(p);if(c.petIds.length)h.guards=[...c.petIds];else delete h.guards;
 }
-/** 团体斗法里对方能派出的灵宠：设了防守阵容的按阵容的先后打头（2026-12-12），然后是带着守家的那只，其余按亲密从高到低；没被羁押、没重伤或休养、没在喘口气、
- * 今天被挑战的次数也没满，气血不是空的。 */
+/** 团体斗法里对方能派出的灵宠：设了防守阵容的按阵容的先后打头（2026-12-12），然后是带着守家的那只，其余按亲密从高到低；没被羁押、没重伤或休养、没在首领战或自己出招的斗法里，
+ * 气血不是空的。2026-12-13 起不限每天被挑战次数，守家不用喘口气。 */
 export function teamGuards(s:State,q:Player,games:readonly RatedGame[],now:number,L:BattleLimits=limitsOf(s)){
  const rate=hourShare(L),guard=homeGuard(s,q,games,now)?.pet;
- const ok=(x:PetRecord)=>{if(!fightStage(x)||activeCapture(x,now)||isHiddenPet(s,q.id,x)||restingUntil(x,L)>now||sameDay(x.challenged,now)>=L.challengedPerDay)return;
+ const ok=(x:PetRecord)=>{if(!fightStage(x)||activeCapture(x,now)||isHiddenPet(s,q.id,x)||defendBusyUntil(x)>now)return;
   const hp=petHp(x,q.pets,games,now,rate);return challengeable(x,hp)&&hp.hp>=1?{pet:x,hp}:undefined};
  const lineup=lineupOf(s,q,now),first=[...lineup,...(guard&&!lineup.includes(guard)?[guard]:[])];
  const all=bagPets(q.pets).filter(x=>!first.includes(x)).sort((x,y)=>petAffinityOf(y)-petAffinityOf(x));
@@ -591,7 +591,7 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
   // 团战阵容 (2026-12-13 宗主): who would defend a 团体斗法 now, in order (派 n 只就对上前 n 只); no names, as in the record
   const lineup=ready.map(y=>({kind:y.pet.kind,stage:fightStage(y.pet)!,level:petLevelOf(y.pet),hp:y.hp.hp,max:y.hp.max}));
   return [{playerId:q.id,name:q.name,kind:pet.kind,stage,level:petLevelOf(pet),hp:hp.hp,max:hp.max,wounded:isWounded(pet,hp),...(recovering(pet,hp)?{recovering:true}:{}),...(guard.standIn?{standIn:true}:{}),
-   tired:sameDay(pet.challenged,now)>=L.challengedPerDay,busy:false,/** 团体斗法：对方现在能派出几只（最多 3） */team:ready.length,lineup,...(restingUntil(pet,L)>now?{fighting:true}:{})}];
+   tired:false,busy:false,/** 团体斗法：对方现在能派出几只（最多 3） */team:ready.length,lineup,...(defendBusyUntil(pet)>now?{fighting:true}:{})}];
  }).sort((x,y)=>stageRank[y.stage]-stageRank[x.stage]||y.level-x.level||x.name.localeCompare(y.name,'zh-CN'));
  // a pet's name is seen only by its owner, so the other side's is left out
  const battles=(h?.battles??[]).map(b=>{const side=(b.attacker.playerId===p?.id?0:1) as 0|1;
