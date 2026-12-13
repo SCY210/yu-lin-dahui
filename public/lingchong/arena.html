@@ -11,9 +11,10 @@ canvas{display:block;width:100%;height:100%}</style>
 <body>
 <canvas id="c"></canvas>
 <script src="three.min.js"></script>
-<script src="kit.js?v=20261213sculpt1"></script>
-<script src="shanhai.js?v=20261213sculpt1"></script>
-<script src="glb-pets.js?v=20261213sculpt1"></script>
+<script src="kit.js?v=20261213detail2"></script>
+<script src="shanhai.js?v=20261213detail2"></script>
+<script src="spirit-fx.js?v=20261213detail2"></script>
+<script src="glb-pets.js?v=20261213detail2"></script>
 <script>
 /* 斗法回放 (docs/PET_BATTLE.md): two pets on a stone ring, facing each other. app/pet-battle.tsx fights the battle again
    from its seed and sends each step here by postMessage ('arena:step'); this page only acts it out. Health bars and
@@ -25,7 +26,7 @@ const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e
 if (!kinds.every(k => /^[a-z]+$/.test(k)) || !stages.every(s => ['baby', 'adult', 'ascend'].includes(s))) { toParent({ type: 'arena:error' }); return; }
 let left = 0;
 [...new Set(kinds)].forEach(k => {
-  left++; const s = document.createElement('script'); s.src = 'pets/' + k + '.js?v=20261213sculpt1';
+  left++; const s = document.createElement('script'); s.src = 'pets/' + k + '.js?v=20261213detail2';
   s.onload = () => { if (--left === 0) start(); }; s.onerror = () => toParent({ type: 'arena:error' }); document.head.appendChild(s);
 });
 
@@ -194,7 +195,7 @@ async function start() {
   })();
   const ballGeo = new THREE.SphereGeometry(1, 20, 14), tubeGeo = new THREE.CylinderGeometry(1, 1, 1, 18, 1, true), ringGeo = new THREE.RingGeometry(0.8, 1, 40);
   const spawn = (dur, list, step) => { FX.push({ t0: clock(), dur, list, step }); };
-  const endFx = f => f.list.forEach(o => { scene.remove(o); if (o.material) o.material.dispose(); if (o.userData.ownGeo) o.geometry.dispose(); });
+  const endFx = f => f.list.forEach(o => { scene.remove(o); if (o.userData.recycle) return o.userData.recycle(); if (o.material) o.material.dispose(); if (o.userData.ownGeo) o.geometry.dispose(); });
   const mouthOf = p => { const v = new THREE.Vector3(); (p.B.mouth || p.B.head || p.B.body).getWorldPosition(v); v.x += p.dir * 0.12; return v; };
   const chestOf = p => new THREE.Vector3(p.root.position.x, 0.72, p.root.position.z);
   const ease = k => k < 0 ? 0 : k > 1 ? 1 : k * k * (3 - 2 * k);
@@ -389,8 +390,8 @@ async function start() {
   const focus = (x, zoom, ms) => { cam.tx = x; cam.tz = zoom; if (ms) setTimeout(() => { cam.tx = 0; cam.tz = 0; kick(); }, ms); kick(); };
   let runeGlow = 0;
   /* a hit: a white flash, sharp rays, a shock wave of its attacker's colour and sparks; big ones hold the scene a moment */
-  function burst(foe, el, big) {
-    const [c, h] = EL[el], at = chestOf(foe).setZ(0.35), list = [], k = big ? 1.55 : 1;
+  function burst(foe, el, big, colors) {
+    const [c,h]=colors || EL[el], at=chestOf(foe).setZ(0.35), list=[], k=(big?1.55:1)*(colors ? .72 : 1);
     const halo = glow(c, 0.5, 0.85, list, true), shock = sprite(shockTex, c, 0.3, 0.95, list, true), rays = sprite(raysTex, h, 0.4, 1, list), core = glow(0xffffff, 0.3, 1, list);
     [halo, shock, rays, core].forEach(o => o.position.copy(at)); core.position.z += 0.04; rays.material.rotation = Math.random() * 6.283;
     spawn(0.45, list, t => { const u = t / 0.45, o = 1 - u;
@@ -399,7 +400,7 @@ async function start() {
       shock.scale.setScalar(k * (0.3 + ease(u) * 1.9)); shock.material.opacity = 0.95 * o;
       rays.scale.setScalar(k * (u < 0.2 ? 0.4 + u * 5.5 : 1.5 + (u - 0.2) * 0.6)); rays.material.opacity = u < 0.2 ? 1 : Math.max(0, 1 - (u - 0.2) / 0.5); });
     sparks(at, c, big ? 14 : 8, 0.1, big ? 3.6 : 2.6); sparks(at, h, big ? 8 : 4, 0.08, big ? 3 : 2.2);
-    foe.flash = 1; runeGlow = Math.max(runeGlow, big ? 1 : 0.5);
+    foe.flash = colors ? .42 : 1; runeGlow = Math.max(runeGlow, big ? 1 : 0.5);
   }
   /* 近身: a tapering crescent of light sweeps through where it lands, throwing off sparkles */
   function slash(foe, el, flip) {
@@ -533,17 +534,51 @@ async function start() {
   const MOTES = points(12, THREE.AdditiveBlending, 4), motes = [];
   for (let i = 0; i < 12; i++) { MOTES.tint.array.set([1, 0.945, 0.77, 0], i * 4); MOTES.size.array[i] = 0.05 + Math.random() * 0.07; motes.push({ x: (Math.random() - 0.5) * 8, y: Math.random() * 3.6, z: -3 + Math.random() * 3.2, v: 0.12 + Math.random() * 0.18, ph: Math.random() * 9 }); }
 
+  function spiritArt(i, move, d, n) {
+    const art = window.LingSkillArt;
+    if (!art?.native(kinds[i], move)) return null;
+    const me = P[i], foe = P[1-i];
+    const src = d.hit ? mouthOf(me) : chestOf(me);
+    const effect = art.create(THREE,kinds[i],move,src,chestOf(foe),{
+      miss:d.miss,n,heal:d.restored,poison:d.venom,tricked:d.tricked,book:d.book
+    });
+    if (!effect) return null;
+    scene.add(effect.mesh);
+    spawn(effect.duration,[effect.mesh],effect.step);
+    return effect;
+  }
+  let generation = 0;
   addEventListener('message', e => {
     if (e.origin !== location.origin || e.source !== parent || !e.data || typeof e.data.type !== 'string') return;
     const d = e.data;
     if (d.type === 'arena:step' && (d.by === 0 || d.by === 1)) {
       const me = P[d.by], foe = P[1 - d.by], el = elOf[d.by], big = BIG.has(d.move) || !!d.crit, n = Math.max(1, Math.min(3, d.n || 1)); me.skill = d.move;
       /* the move lands `at` seconds from now (each further hit a little later) */
-      const land = at => { for (let i = 0; i < n; i++) setTimeout(() => { play(foe, d.miss ? 'dodge' : 'hurt', 0.6); if (!d.miss) { burst(foe, el, big); if (big || i === n - 1 && d.crit) { shake(d.crit ? 0.34 : 0.22); hitStop(d.crit ? 0.09 : 0.06); } } kick(); }, (at + i * 0.16) * 1000); };
+      const current = generation;
+      const art = !d.passive && !d.stunned && !d.foiled && !d.burn && spiritArt(d.by,d.move,d,n);
+      const land = at => { for (let i = 0; i < n; i++) setTimeout(() => {
+        if (generation !== current) return;
+        play(foe, d.miss ? 'dodge' : 'hurt', 0.6);
+        if (!d.miss) {
+          burst(foe, el, big,art?.colors);
+          if (big || i === n - 1 && d.crit) { shake(d.crit ? 0.34 : 0.22); hitStop(d.crit ? 0.09 : 0.06); }
+        }
+        kick();
+      }, (at + i * 0.16) * 1000); };
       if (d.passive) { play(me, d.heal ? 'heal' : 'buff', 0.8); if (d.heal) healFx(me); else powerFx(me, el); if (d.hit && !d.miss) land(0.25); }
       else if (d.stunned) { play(me, 'dizzy', 0.9); if (d.charmed) charmFx(me); else stunFx(me); }
       else if (d.foiled) play(me, 'whiff', 0.8);
       else if (d.burn) { play(foe, 'hurt', 0.6); burnFx(foe, !!d.poison); foe.flash = 0.6; }
+      else if (art) {
+        play(me,art.guard ? (d.heal ? 'heal':'buff') : art.near ? 'lunge':'cast',art.near ? .75 : .9);
+        if (d.hit) {
+          if (!art.near) focus(me.x*.22,.05,900);
+          land(art.land);
+        }
+        if (d.heal) {
+          setTimeout(()=>{if(generation===current){me.glow=1;healFx(me);kick();}},art.land*1000);
+        }
+      }
       else if (d.hit && typeof d.move === 'string' && moveFx[d.move]) { play(me, 'cast', 0.9); focus(me.x * 0.22, 0.05, 900); land(moveFx[d.move](me, foe, d)); }
       else if (d.hit && MELEE.has(d.move)) { play(me, 'lunge', 0.75); for (let i = 0; i < n; i++) setTimeout(() => { slash(foe, el, i % 2 === 1); kick(); }, (0.26 + i * 0.16) * 1000); land(0.28); }
       else if (d.hit) {
@@ -556,10 +591,21 @@ async function start() {
       else { play(me, 'buff', 0.8); if (GUARD.has(d.move)) guardFx(me, el); else powerFx(me, el); }
       if (d.charmSide === 0 || d.charmSide === 1) setTimeout(() => { charmFx(P[d.charmSide]); kick(); }, 600);
       if (d.clear === 0 || d.clear === 1) setTimeout(() => { clearFx(P[d.clear]); kick(); }, 650);
-      if (d.down) setTimeout(() => { const p = P[d.downSide]; p.down = true; dust(p, 10); shake(0.3); kick(); }, 700);
-      if (d.rise) setTimeout(() => { const p = P[d.downSide]; p.down = false; p.glow = 1; p.skill = 'seal_cycle'; play(p, 'heal', 1); pillar(p, 0xffb36b, 1, false); healFx(p); }, 950);
+      if (d.down) setTimeout(() => { if(generation!==current)return; const p = P[d.downSide]; p.down = true; dust(p, 10); shake(0.3); kick(); }, 700);
+      if (d.rise) setTimeout(() => {
+        if (generation!==current) return;
+        const p=P[d.downSide]; p.down=false; p.glow=1; play(p,'heal',1);
+        const rise=spiritArt(d.downSide,'rebirth',{},1);
+        p.skill=rise?'rebirth':'seal_cycle';
+        if (!rise) pillar(p,0xffb36b,1,false);
+        healFx(p); kick();
+      },950);
       kick();
-    } else if (d.type === 'arena:reset') { P.forEach(p => { p.down = false; p.act = null; p.glow = 0; p.clearAt = undefined; setClear(p, 1); }); cam.tx = cam.tz = 0; kick(); }
+    } else if (d.type === 'arena:reset') {
+      generation++;
+      FX.splice(0).forEach(endFx);
+      P.forEach(p => { p.down = false; p.act = null; p.glow = 0; p.clearAt = undefined; setClear(p, 1); }); cam.tx = cam.tz = 0; kick();
+    }
     else if (d.type === 'arena:end' && (d.winner === 0 || d.winner === 1)) {
       const w = P[d.winner]; play(w, 'cheer', 1.6); pillar(w, 0xffd76a, 1.6, true); healFx(w); focus(w.x * 0.75, 0.2); kick();
     }
@@ -567,7 +613,7 @@ async function start() {
 
   function update(now, dt) {
     let busy = false;
-    P.forEach(p => {
+    P.forEach((p,i) => {
       const B = p.B; let hop = 0, lunge = 0, roll = 0, eye = 1, flap = 0, headZ = 0, side = 0, sq = B.localBreathing ? 0 : Math.sin(now * 2.6 + p.dir) * 0.02;
       if (now > p.blinkAt) { p.blinkT = now; p.blinkAt = now + 2.5 + Math.random() * 3; }
       const bt = (now - p.blinkT) / 0.16; if (bt >= 0 && bt < 1) eye = Math.abs(bt * 2 - 1);
@@ -610,6 +656,19 @@ async function start() {
       B.body.scale.set(1 - sq * 0.5, 1 + sq, 1 - sq * 0.5);
       B.body.rotation.z = roll; B.body.position.set(c * Math.sin(roll), hop + c - c * Math.cos(roll), 0);
       B.head.rotation.set(0, 0, headZ);
+      if (['lunge','cast','buff'].includes(p.act)&&window.LingSkillArt?.native(kinds[i],p.skill)){
+        const phase=Math.min(1,Math.max(0,(now-p.t0)/p.dur));
+        const swing=Math.sin(phase*Math.PI);
+        if(kinds[i]==='tiger')B.head.rotation.x=(p.skill==='crouch' ? .29 : -.16)*swing;
+        if(kinds[i]==='dragon')B.head.rotation.x=-.24*Math.sin(phase*Math.PI*2);
+        if(kinds[i]==='duck')B.head.rotation.z+=.24*swing*p.dir;
+        if(kinds[i]==='turtle')B.head.rotation.x=(p.skill==='shell' ? .32 : -.14)*swing;
+        if(kinds[i]==='baize')B.head.rotation.x=.22*Math.sin(phase*Math.PI*2);
+        if(kinds[i]==='phoenix'||kinds[i]==='kun'){
+          B.head.rotation.x=-.15*swing;
+          flap=.33*Math.sin(phase*Math.PI*2);
+        }
+      }
       B.eyes.forEach(e => { e.scale.y = Math.max(0.08, p.down ? 0.08 : eye); });
       B.jaw.rotation.x = p.act === 'lunge' || p.act === 'cheer' || p.act === 'cast' ? 0.35 : 0;
       B.wings.forEach(w => { w.rotation.z = w.userData.s * ((B.hover ? 0.42 : 0.06) + flap * 0.9); });

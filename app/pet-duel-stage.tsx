@@ -5,7 +5,7 @@ import type {FightStage} from '../lib/domain/pet-battle-rules';
 import type {DuelState,DuelStep} from '../lib/domain/pet-duel-rules';
 import {PetMark} from './pet-mark';
 import {HpBar} from './pet-battle';
-import {arenaSrc,charmFacts,hitFacts} from './pet-arena';
+import {arenaSrc,charmFacts,hitFacts,spiritFacts} from './pet-arena';
 
 /** 约战的舞台 (app/pet-duel-room.tsx): the two pets on the stone ring of the 斗法回放 (public/lingchong/arena.html), this
  * member's on the left. Each move the room sends is acted out in turn — the attacker lunges, the other recoils or dodges,
@@ -47,7 +47,7 @@ export function DuelStage({st,you,names,onPlaying}:{st:DuelState;you:0|1;names:[
   if(s.kind==='skill'||s.kind==='passive'){
    setBanner({side:me,text:s.name??'',n:s.n});
    const hits=s.hits??[],miss=!!hits.length&&hits.every(h=>h.miss||h.immune);
-   post({type:'arena:step',by:me,move:s.move,...hitFacts(hits),...charmFacts(s,me),passive:s.kind==='passive',hit:!!hits.length,miss,heal:!!s.heal||!!s.clearHeal,burn:false,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:foe,...(s.clear===undefined?{}:{clear:s.clear===you?0:1})});
+   post({type:'arena:step',by:me,move:s.move,...spiritFacts(s),...hitFacts(hits),...charmFacts(s,me),passive:s.kind==='passive',hit:!!hits.length,miss,heal:!!s.heal||!!s.clearHeal,burn:false,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:foe,...(s.clear===undefined?{}:{clear:s.clear===you?0:1})});
    setAct({n:s.n,moves:me===0?[s.stunned?'dizzy':hits.length?'lunge':s.heal?'heal':'buff',hits.length?(miss?'dodge':'hurt'):'']:[hits.length?(miss?'dodge':'hurt'):'',s.stunned?'dizzy':hits.length?'lunge':s.heal?'heal':'buff']});
    const out:Omit<Fx,'id'>[]=hits.map(h=>h.miss?{side:foe,text:'闪避',cls:'miss'}:h.immune?{side:foe,text:h.seal==='seal_void'?'虚无免伤':'透明免伤',cls:'miss'}:{side:foe,text:`${h.crit?'会心 ':''}${h.strong?'克制 ':''}-${h.damage}`,cls:h.crit?'crit':'hit'});
    if(s.heal)out.push({side:me,text:`+${s.heal}`,cls:'heal'});

@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const read=f=>readFileSync('public/lingchong/'+f,'utf8');
+const window={},ctx=vm.createContext({window});
+for(const f of ['three.min.js','spirit-fx.js'])vm.runInContext(read(f),ctx,{filename:f});
+const T=ctx.THREE??window.THREE,art=window.LingSkillArt;
+const names={
+  tiger:'swipe rend crouch storm',dragon:'claw scale roar thunder',duck:'peck lurk ambush feint',
+  turtle:'slam shell coil mountain',phoenix:'basic plume cry rebirth',baize:'basic plume cry rebirth',kun:'flap soar swallow nine'
+};
+const at=new T.Vector3(-1.45,.82,.16),other=new T.Vector3(1.45,.67,0);
+const build=(kind,move,o={})=>art.create(T,kind,move,o.reverse?other:at,o.reverse?at:other,o);
+for(const page of ['arena.html','raid.html']){
+  const html=read(page);
+  assert.ok(html.includes('spirit-fx.js?v='+html.match(/kit\.js\?v=(\w+)/)[1]));
+  new vm.Script(html.split('<script>').at(-1).split('</script>')[0]);
+}
+for(const [kind,moves] of Object.entries(names))for(const move of moves.split(' ')){
+  assert.ok(art.native(kind,move));
+  for(const opts of [{n:3,tricked:true,heal:true,book:'break'},{miss:true,reverse:true},{scale:1.6}]){
+    const fx=build(kind,move,opts);
+    if(!fx){assert.ok(opts.miss);continue;}
+    const {mesh,duration}=fx;
+    assert.ok(mesh.userData.recycle&&duration>0&&duration<1.6);
+    assert.ok(mesh.geometry.index.count<5000);
+    for(const attr of Object.values(mesh.geometry.attributes))assert.ok(attr.array.every(Number.isFinite));
+    for(const t of [0,duration*.5,duration]){fx.step(t);assert.equal(mesh.material.uniforms.elapsed.value,t);}
+    mesh.userData.recycle();
+  }
+}
+// 这些灵宠与七灵共用招式编号，必须继续走自己的特效。
+for(const [kind,move] of [['wolf','nine'],['leopard','storm'],['feiyue','cry'],['panda','coil'],['duck','laser'],['dragon','shenlei']])
+  assert.equal(build(kind,move),null);
+const count=(...args)=>build(...args).mesh.geometry.index.count;
+for(const [kind,move,flag] of [['baize','plume',{book:'break'}],['duck','feint',{tricked:true}],['kun','swallow',{heal:true}],['tiger','storm',{n:3}]]){
+  assert.ok(count(kind,move,flag)>count(kind,move));
+  assert.equal(count(kind,move,{miss:true,...flag}),count(kind,move,{miss:true}));
+}
+// 同时施放不能串用时间值，退场后反方向出招复用旧几何。
+const first=build('kun','nine'),second=build('kun','nine');
+assert.notEqual(first.mesh,second.mesh);
+first.step(.3);second.step(.1);
+assert.equal(first.mesh.material.uniforms.elapsed.value,.3);
+first.mesh.userData.recycle();
+const again=build('kun','nine',{reverse:true,scale:1.6});
+assert.equal(again.mesh.geometry,first.mesh.geometry);
+assert.equal(again.mesh.material.uniforms.elapsed.value,0);
+assert.equal(again.mesh.material.uniforms.direction.value,-1);
+assert.equal(again.mesh.material.uniforms.size.value,1.6);
+assert.equal(again.mesh.material.uniforms.startAt.value.x,other.x);
+again.mesh.userData.recycle();second.mesh.userData.recycle();
+art.clear();
+console.log('七灵 28 个本命招式的轨迹、状态分支、左右站位及同名技能隔离通过');

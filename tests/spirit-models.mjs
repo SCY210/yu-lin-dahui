@@ -22,7 +22,8 @@ for(const kind of ['tiger','dragon','duck','turtle','phoenix','baize','kun']){
     assert.ok(b.jaw.parent&&b.hand.parent&&b.top.parent);
     assert.equal(b.wings.length,2);
     assert.equal(b.eyes.length,2);
-    const parts=new Set();
+    const parts=new Set(),modes=new Set();
+    let shaderChecked=false;
     let meshes=0,triangles=0;
     b.g.traverse(o=>{
       if(!o.isMesh)return;
@@ -30,9 +31,25 @@ for(const kind of ['tiger','dragon','duck','turtle','phoenix','baize','kun']){
       const geo=o.geometry;
       triangles+=(geo.index?.count??geo.attributes.position.count)/3;
       parts.add(o.userData.part);
+      const grain=geo.attributes.grain;
+      if(grain){
+        assert.equal(grain.count,geo.attributes.position.count);
+        for(let i=0;i<grain.count;i++)modes.add(grain.getZ(i));
+        if(!shaderChecked){
+          const shader={...K.THREE.ShaderLib.phong};
+          o.material.onBeforeCompile(shader);
+          assert.match(shader.vertexShader,/vLocal=position/);
+          assert.match(shader.fragmentShader,/c=enamelEye/);
+          shaderChecked=true;
+        }
+      }
       for(const attr of Object.values(geo.attributes))assert.ok(attr.array.every(Number.isFinite),kind+' '+stage);
     });
     for(const part of ['head','belly','wing','tail'])assert.ok(parts.has(part),kind+' '+part);
+    assert.ok(shaderChecked&&modes.has(5),kind+' '+stage+' 弧面眼睛');
+    if(kind==='dragon')assert.ok(modes.has(6));
+    if(kind==='tiger')assert.ok(modes.has(10)&&modes.has(11));
+    if(kind==='duck')assert.ok(modes.has(9));
     assert.ok(meshes<70&&triangles<38000,kind+' '+stage+' 模型预算');
     shapes.add(triangles);
     const poses=new Set();

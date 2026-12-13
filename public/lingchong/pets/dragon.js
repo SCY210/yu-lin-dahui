@@ -23,22 +23,22 @@
       ascend: '紫角雷龙腾空，龙珠在爪间流转，电弧映亮金鳞。'
     },
     build(K, stage) {
-      const {R,baby,spirit,group,blade,hull,orb,gaze,eye,wing,tuft,filigree,jewel,glow,finish}=K.sculpt(stage);
+      const {R,baby,spirit,group,blade,scalePlate,hull,orb,gaze,eye,wing,tuft,wisp,filigree,jewel,glow,finish}=K.sculpt(stage,true);
       const {head,body,jaw,tail}=R;
-      const gold=[0x903713,0xff9632,0xffd966,0xfff0a3], ivory=[0xd87531,0xffdd8f,0xfff9d6];
-      const red=[0x661532,0xc0251c,0xfe6622,0xffd449], horns=spirit?[0x552481,0xaf70ff,0xffebad]:ivory;
+      const gold=[0x8c3918,0xc97927,0xedc466,0xffe6a3], ivory=[0xd87531,0xffdd8f,0xfff9d6];
+      const red=[0x3e1026,0x6a1723,0xae3020,0xfc8e4a], horns=spirit?[0x552481,0xaf70ff,0xffebad]:ivory;
       R.g.userData.modelId='dragon';
       R.hover=true;
       R.lift=baby?.085:.19;
       R.g.scale.setScalar(baby?1.12:spirit?.87:.924);
       const height=baby?.782:spirit?1.521:1.324, x=baby?-.18:-.31;
       head.position.set(x,height,.454);
-      head.scale.setScalar(baby?1.136:1);
+      head.scale.setScalar(baby?1.052:.861);
       R.hand.position.set(x-.26,height-.48,.45);
       R.mouth.position.set(0,-.224,.608);
       R.top.position.set(0,baby?.502:.857,0);
       hull(head,'head',gold,[[-.279,0,0,.244],[-.219,.229,.378,.186],[-.144,.251,.421,.177],
-        [-.063,.311,.338,.064],[.063,.32,.322,0],[.237,.219,.209,-.033],[.291,0,0,-.088]],18);
+        [-.063,.311,.338,.064],[.063,.32,.322,0],[.237,.219,.209,-.033],[.291,0,0,-.088]],18,2);
       jaw.position.set(0,-.225,.222);
       blade(jaw,'head',ivory,[[0,0,-.072,.152],[0,-.041,.196,.181],[0,-.018,.341,.13],[0,-.004,.377,0]],.313);
       orb(head,'head',ivory,0,-.118,.497,.176,.094,.132);
@@ -52,21 +52,29 @@
         cut([0x652020,0xa44b24],[[.046,-.093,.611,0],[.095,-.074,.588,.019],[.143,-.06,.544,0]]);
         cut([0x651e28],[[0,-.212,.589,.006],[.163,-.193,.492,.014],[.222,-.167,.322,.014],[.238,-.137,.267,0]]);
         if(!baby)cut(ivory,[[.149,-.166,.504,.032],[.158,-.223,.512,.028],[.147,-.296,.52,0]]);
-        const horn=group(head,s*.172,.172,-.081);
-        horn.scale.setScalar(baby?.481:1);
-        blade(horn,'head',horns,[[0,0,0,.079],[s*.036,.179,-.08,.054],[s*.183,.366,-.224,.037],[s*.214,.656,-.36,0]],.92);
-        for(const [a,y,z,d] of [[.06,.226,-.11,-.071],[.171,.358,-.226,.202]])
+        const horn=group(head,s*.17,.171,.029);
+        horn.scale.setScalar(baby?.635:1.174);
+        blade(horn,'head',horns,[[0,0,0,.079],[s*.074,.179,-.129,.052],[s*.171,.332,-.334,.039],[s*.169,.452,-.436,.026],[s*.113,.571,-.492,0]],.92);
+        for(const [a,y,z,d] of [[.073,.182,-.159,-.071],[.17,.308,-.314,.202]])
           blade(horn,'head',horns,[[s*a,y,z,.041],[s*(a+d*.71),y+.108,z-.019,.026],[s*(a+d),y+.229,z+.018,0]],.93);
-        for(let i=0;i<8;i++){
-          const a=1.48-i*.318, u=Math.cos(a), v=Math.sin(a), r=(baby?.31:.517)+.038*Math.sin(i*4);
-          cut(red,[[.122*u,.121*v,.088,.068],[.259*u,.256*v,-.008,.109],
-            [r*.841*u,r*.836*v+.027,-.179,.093],[r*u,r*v+.078,-.462,0]]);
-          tuft(head,'head',gold,[s*.167*u,.163*v,.102],[s*.294*u,.306*v,.064],[s*r*u,r*v,-.187],.046);
+        filigree(horn,'head',[[0,0,.069,0],[s*.056,.158,-.054,.013],[s*.166,.315,-.276,.009],[s*.207,.498,-.458,0]]);
+        for(let i=0;i<10;i++){
+          const a=1.521-i*.22,u=Math.cos(a),v=Math.sin(a);
+          const length=(baby?.491:.916)+.192*Math.sin(i*5);
+          const w=.074*Math.cos(i*17);
+          const path=[[s*.119*u,.083*v,-.014],[s*.451*u,.389*v+w+.042,-.13],
+            [s*(.281*u+w),.41*v-w+.064,-.531],[s*(.463*u+.047*Math.sin(i*3)),.247*v+.098*Math.cos(i*4),-length]];
+          wisp(head,'head',red,path,.103,.773);
+          wisp(head,'head',i%3?red:gold,path.map(([x,y,z],j)=>
+            [x+s*.021*j,y-.031*j+w,z+.053*j]),.042);
+          wisp(head,'head',red,[[s*.108*u,.089*v,.099],[s*.391*u,.31*v,.137],
+            [s*.286*u,.356*v+w,-.209],[s*(.477*u+w),.269*v+w,-.414]],.071);
         }
         const w=group(head,s*.152,-.146,.529);
         whiskers.push(w);
         w.scale.setScalar(baby?.548:1);
-        filigree(w,'head',[[0,0,0,.017],[s*.319,-.084,.055,.014],[s*.626,.094,-.095,.012],[s*.837,.186,-.332,.009],[s*.91,.091,-.523,0]]);
+        filigree(w,'head',[[0,0,0,.017],[s*.217,-.079,.081,.013],[s*.424,-.032,.053,.011],[s*.637,.104,-.095,.009],
+          [s*.813,.146,-.259,.008],[s*.939,.078,-.462,.005],[s*.924,-.032,-.598,0]]);
       }
       for(let i=-1;i<=1;i++)blade(jaw,'head',red,[[i*.041,-.087,.14,.037],[i*.075,-.177,.137,.049],
         [i*.081,-.323+Math.abs(i)*.08,.256,0]],.64,false,0);
@@ -74,20 +82,24 @@
       // 脊线的法向随弯道转动，鳞片和背鳍沿同一条曲线排布。
       const path=[[x,height,.455,.163],[x-.132,height*.707,.249,.161],[-.49,.394,.021,.183],
         [-.21,.239,-.031,.177],[.222,.316,.012,.163],[.505,baby?.363:.624,-.229,.16],
-        [.463,baby?.34:.953,-.582,.132],[.324,1.173,-.881,.125],[.463,1.299,-1.046,.106],[.822,1.212,-1.107,.078],[1.096,spirit?1.604:1.381,-1.043,.044]];
+        [.463,baby?.34:.953,-.582,.132],[.687,1.129,-.863,.122],[.994,1.073,-.912,.098],[1.134,.768,-.794,.073],[1.068,.469,-.563,.046]];
       if(baby)path.splice(6,5,[.576,.582,-.463,.093],[.511,.776,-.56,.036]);
       blade(body,'belly',[0xeca748,0xe18428,0xffb835],path,1,false,0);
       const spline=new K.THREE.CatmullRomCurve3(path.map(([a,b,c])=>K.V(a,b,c)),false,'catmullrom');
-      const steps=(path.length-1)*5,frames=spline.computeFrenetFrames(steps,false);
+      const steps=baby?27:38,frames=spline.computeFrenetFrames(steps,false);
+      const step=spline.getLength()/steps;
+      const scales=[[0x833010,0xd66c1c,0xf7a02b,0xffd77d],[0xad4310,0xe68c2c,0xffb835,0xffefad]];
+      const pearl=[0x9f4f28,0xffba57,0xffebaa,0xfff0bc];
       for(let i=2;i<steps;i++){
-        const p=spline.getPoint(i/steps), a=Math.floor(i/5);
-        const r=path[a][3]+(path[a+1][3]-path[a][3])*(i%5)/5;
+        const p=spline.getPointAt(i/steps);
+        const row=spline.getUtoTmapping(i/steps)*(path.length-1), a=Math.floor(row);
+        const r=path[a][3]+(path[a+1][3]-path[a][3])*(row-a);
         const dir=frames.tangents[i],up=frames.normals[i],side=frames.binormals[i];
         for(let j=0;j<10;j++){
           const q=(j+(i%2)*.5)*Math.PI/5;
           const radial=up.clone().multiplyScalar(Math.cos(q)).addScaledVector(side,Math.sin(q));
-          const pt=(d,f)=>p.clone().addScaledVector(radial,r*f).addScaledVector(dir,r*d).toArray();
-          tuft(body,'belly',j%3?[0xb4511b,0xe68c2c,0xffcf61]:[0xbc6224,0xf5ab39,0xffe6a1],pt(-.58,.878),pt(0,1.012),pt(.521,.976),r*.323,2);
+          const belly=radial.z*.79-radial.y*.61>.64;
+          scalePlate(body,belly?pearl:scales[(i+j)%2],p,dir,radial,r,step);
         }
         if(i%3===0){
           const n=K.V(0,1,-.28).addScaledVector(dir,-dir.dot(K.V(0,1,-.28))).normalize();
@@ -96,41 +108,61 @@
         }
       }
       tail.position.set(...path.at(-1).slice(0,3));
-      for(let i=-2;i<=2;i++)blade(tail,'tail',red,[[0,0,0,.045],[i*.04-.035,.105,.021+i*.038,.088],
-        [i*.085-.075,.221,.042+i*.082,.075],[i*.099,.436-.069*Math.abs(i),.01+i*.113,0]],1.07,false,0);
+      for(let i=-4;i<=4;i++){
+        const d=i*.039;
+        const path=baby?[[0,-.071,.015],[d+.026,.089,.039],[d*2-.094,.218,.042],[d+.03,.336+.089*Math.cos(i),.071]]:
+          [[.029,.073,-.044],[d-.128,-.253,.079],[d*1.21-.294,-.186,.218],[d-.547,-.321+.091*Math.sin(i*4),.258+d]];
+        wisp(tail,'tail',i%4?red:gold,path,.063);
+      }
       for(const s of [-1,1])for(const front of [true,false]){
         if(baby&&!front)continue;
-        const arm=front?wing(body,s,x+s*.096,height*.612,.158):group(body,.46+s*.095,baby?.341:.577,-.268);
+        const arm=front?wing(body,s,x-(baby?.079:.118)+s*.088,height*.612,.182):group(body,.46+s*.095,baby?.341:.577,-.268);
         claws.push(arm);
         arm.scale.setScalar(baby?.62:1);
-        blade(arm,'wing',gold,[[0,0,0,.109],[s*.224,-.062,-.084,.08],[s*.283,-.219,.166,.064],[s*.257,-.251,.26,.081]],.94);
-        for(let i=-1;i<=1;i++)blade(arm,'wing',ivory,[[s*.258,-.22,.216,.042],[s*.267+i*.062,-.236,.312,.034],[s*.244+i*.092,-.302,.344,0]]);
+        blade(arm,'wing',gold,[[0,0,0,.109],[s*.162,-.034,-.062,.096],[s*.219,-.089,-.038,.082],[s*.287,-.193,.149,.062],[s*.257,-.251,.26,.075]],.94);
+        orb(arm,'wing',gold,s*.213,-.087,-.037,.089,.092,.097,2,10);
+        orb(arm,'wing',gold,s*.263,-.231,.246,.089,.065,.082,2,10);
+        for(let i=-1;i<=1;i++){
+          blade(arm,'wing',gold,[[s*.258,-.22,.216,.042],[s*.267+i*.056,-.236,.312,.034],[s*.252+i*.076,-.26,.332,.019]]);
+          blade(arm,'wing',ivory,[[s*.252+i*.076,-.246,.329,.024],[s*.248+i*.083,-.279,.353,.016],[s*.24+i*.091,-.32,.339,0]]);
+        }
         tuft(arm,'wing',red,[s*.154,0,-.052],[s*.286,.012,-.157],[s*.386,.127,-.318],.071);
       }
       if(spirit){
-        orb(body,'belly',[0x6c2de6,0xda9aff,0xfffaeb],x,height*.61-.313,.573,.136,.136,.136,3);
+        orb(body,'belly',[0x5627ca,0xc491ff,0xfff5ec],x,height*.61-.313,.573,.136,.136,.136,8,24);
         glow(body,0xe29fff,.338,x,height*.61-.313,.676);
         for(const s of [-1,1])blade(body,'belly',[0x9762ff,0xfffcee],[[x+s*.083,.66,.58,0],[x+s*.214,.76,.53,.013],[x+s*.17,.68,.53,.009],[x+s*.346,.76,.444,0]],.95,true);
       }
-      // 龙脊与鳞片使用同一批顶点，按离头部的距离给每一段分配不同相位。
+      // 脊线、腹甲与鳞片在同一个网格。相位系数只生成一次，逐帧位移留给显卡。
       finish();
       const skin=body.children.find(o=>o.isMesh&&o.userData.part==='belly');
-      const pos=skin.geometry.attributes.position,rest=pos.array.slice();
-      const waveX=new Float32Array(pos.count),waveY=new Float32Array(pos.count);
+      const pos=skin.geometry.attributes.position;
+      const wave=new Float32Array(2*pos.count);
       for(let i=0;i<pos.count;i++){
         const depth=Math.max(0,Math.min(1,(.27-pos.getZ(i))*.78));
-        waveX[i]=.082*depth*Math.cos(depth*4);
-        waveY[i]=.082*depth*Math.sin(depth*4);
+        wave[2*i]=.082*depth*Math.cos(depth*4);
+        wave[2*i+1]=-.082*depth*Math.sin(depth*4);
       }
+      skin.geometry.setAttribute('spineWave',new K.THREE.BufferAttribute(wave,2));
+      skin.geometry.computeBoundingSphere();
+      skin.geometry.boundingSphere.radius+=.082;
+      const base=skin.material,phaseVector=new K.THREE.Vector2();
+      skin.material=base.clone();
+      skin.material.customProgramCacheKey=()=>base.customProgramCacheKey()+'-spine';
+      skin.material.onBeforeCompile=shader=>{
+        base.onBeforeCompile(shader);
+        shader.uniforms.spinePhase={value:phaseVector};
+        shader.vertexShader='attribute vec2 spineWave; uniform vec2 spinePhase;\n'+shader.vertexShader.replace(
+          '#include <begin_vertex>','#include <begin_vertex>\n transformed.y+=dot(spineWave,spinePhase);');
+      };
       R.update=(t,dt,state={})=>{
         const k=state.sleep?.2:1;
         whiskers.forEach((v,i)=>{v.rotation.x=k*.25*Math.sin(t*2.85+i);});
         claws.forEach((v,i)=>{v.rotation.x=k*.128*Math.sin(t*2.31+i);});
-        const phase=t*2.36,sin=k*Math.sin(phase),cos=k*Math.cos(phase);
-        for(let i=0;i<pos.count;i++)pos.setY(i,rest[i*3+1]+waveX[i]*sin-waveY[i]*cos);
+        const phase=t*2.36;
+        phaseVector.set(k*Math.sin(phase),k*Math.cos(phase));
         const end=path.at(-1),depth=Math.min(1,(.27-end[2])*.78);
         tail.position.y=end[1]+.082*depth*k*Math.sin(phase-4*depth);
-        pos.needsUpdate=true;
         tail.rotation.z=k*.271*Math.sin(t*2.36);
       };
       return R;
