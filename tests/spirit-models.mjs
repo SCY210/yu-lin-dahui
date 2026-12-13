@@ -62,6 +62,13 @@ for(const kind of ['tiger','dragon','duck','turtle','phoenix','baize','kun']){
       poses.add(pose.join(','));
     }
     assert.ok(poses.size>1,kind+' '+stage+' 关节动画');
+    if(kind==='duck'){
+      const folded=b.wings[0].children[0].rotation.y;
+      for(let j=0;j<20;j++)b.update(2+j/30,1/30,{act:'cast'});
+      assert.ok(Math.abs(b.wings[0].children[0].rotation.y-folded)>.6,'出招时展开双翼');
+      for(let j=0;j<30;j++)b.update(4+j/30,1/30,{});
+      assert.ok(Math.abs(b.wings[0].children[0].rotation.y-folded)<.08,'收翅还原');
+    }
     const icon=readFileSync('public/lingchong/icons/'+kind+'-'+stage+'.webp');
     assert.equal(icon.toString('ascii',8,12),'WEBP');
     assert.ok(icon.length>1000);

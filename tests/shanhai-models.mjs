@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const read = file => readFileSync('public/lingchong/'+file,'utf8');
-for (const kind of ['fuzhu','bifang','dijiang']) {
+for (const kind of ['fuzhu','bifang','dijiang','qilin']) {
   // 桌宠和斗法按种类单独加载，不能依赖另一只灵兽注册的函数。
   const window = {}, ctx = vm.createContext({window});
   vm.runInContext(read('three.min.js'),ctx);
@@ -24,9 +24,9 @@ for (const kind of ['fuzhu','bifang','dijiang']) {
     assert.equal(b.eyes.length,kind==='dijiang'?0:2);
     let limbs = 0, triangles = 0, meshes = 0;
     const parts = new Set(),surfaces = new Set(),materials = new Set(),layers = [];
-    const moving = {fuzhu:'尾束',bifang:'初级飞羽',dijiang:'翎'}[kind];
+    const moving = {qilin:'尾束',fuzhu:'尾束',bifang:'初级飞羽',dijiang:'翎'}[kind];
     b.g.traverse(o=>{
-      if(o.name===({fuzhu:'玉角',bifang:'独足',dijiang:'踏歌'})[kind])limbs++;
+      if(o.name===({qilin:'玉角',fuzhu:'玉角',bifang:'独足',dijiang:'踏歌'})[kind])limbs++;
       if(o.name===moving)layers.push(o);
       if (!o.isMesh) return;
       const {grain,position,normal}=o.geometry.attributes;
@@ -40,7 +40,7 @@ for (const kind of ['fuzhu','bifang','dijiang']) {
       triangles += (o.geometry.index?.count ?? o.geometry.attributes.position.count)/3;
       parts.add(o.userData.part);
     });
-    assert.equal(limbs,{fuzhu:4,bifang:1,dijiang:6}[kind]);
+    assert.equal(limbs,{qilin:2,fuzhu:4,bifang:1,dijiang:6}[kind]);
     for (const part of ['head','belly','wing','tail']) assert.ok(parts.has(part),kind+' '+part);
     if(compact)assert.ok(triangles<35000,kind+' '+stage+' 多人场景保留原模型预算');
     else assert.ok(triangles>200000&&triangles<350000,kind+' '+stage+' 雕塑原型精度');
@@ -63,8 +63,9 @@ for (const kind of ['fuzhu','bifang','dijiang']) {
     for(let i=0;i<160;i++)b.update(i/25,.04,{walkSpeed:.72});
     const walking=K.bounds(b.g).getCenter(new K.THREE.Vector3()).y;
     assert.ok(Math.abs(walking-rest)<.4,kind+' 持续移动不会飘出桌宠窗口');
-    if(kind==='fuzhu'){
-      const legs=b.g.getObjectByName('雪身').children.filter(o=>o.isMesh&&o.geometry.attributes.gait);
+    if(kind==='fuzhu'||kind==='qilin'){
+      if(kind==='qilin')assert.ok(surfaces.has(stage==='baby'?9:10),'麒麟玉鳞材质');
+      const legs=b.g.getObjectByName(kind==='qilin'?'麟身':'雪身').children.filter(o=>o.isMesh&&o.geometry.attributes.gait);
       assert.equal(legs.length,1);
       const offsets=legs[0].material.uniforms.steps.value;
       assert.equal(offsets.length,4);
@@ -114,4 +115,4 @@ for (const kind of ['fuzhu','bifang','dijiang']) {
   assert.equal(events[0].type,'desk:ready');
   assert.ok(events[0].height>0 && events[0].height<=1);
 }
-console.log('山海三灵的九种形态、互动节点、动画、模型预算和图标通过');
+console.log('山海三灵与碧玉麒麟的十二种形态、互动节点、动画、模型预算和图标通过');

@@ -19,24 +19,25 @@
     stageNotes: {
       baby: '毛茸茸的鹅黄小鸭：圆脑袋高高抬着，一双眼角压低的锐利小眼睛，头顶三根往后梳的尖翘呆毛，短扁嘴，迷你墨镜推在额头上，一副随时出任务的机灵样。',
       adult: '金羽别在礼帽上，墨镜映着微光，藏青短披肩用金扣和领带收在胸前。',
-      ascend: '帽带和镜片泛起紫光，双翼层层展开，羽色由深蓝渐变为淡紫。'
+      ascend: '镜片和帽带泛起紫光，收起的白羽略带鸢尾色，展翅时露出内侧的蓝紫飞羽。'
     },
     build(K, stage) {
-      const {R,baby,spirit,group,hull,blade,orb,gaze,wing,flight,tuft,filigree,jewel,wisp,feather,finish}=K.sculpt(stage,true);
+      const {R,baby,spirit,group,hull,blade,orb,gaze,wing,tuft,filigree,jewel,wisp,feather,finish}=K.sculpt(stage,true);
       const {head,body,jaw,tail,crest}=R;
       const down=baby?[0xe18229,0xffcf46,0xffea80,0xfff5ba]:[0x8484b4,0xe5eaff,0xfffdf4,0xffefd7];
       const navy=[0x050920,0x14182f,0x233666,0x141934], plum=[0x392268,0x8e6dff,0xd3caff];
       const bill=[0xb83c1e,0xff8d1d,0xffca53], metal=[0x934519,0xffc763,0xfff4af];
       R.g.userData.modelId='duck';
       R.g.scale.setScalar(baby?1.194:1.021);
-      const h=baby?.453:.654;
-      head.position.set(0,h+(baby?.446:.669),.198);
-      head.scale.setScalar(baby?1.015:.817);
+      const h=baby?.466:.696;
+      R.hover=false;
+      head.position.set(0,h+(baby?.431:.686),.198);
+      head.scale.setScalar(baby?1.015:.789);
       R.mouth.position.set(0,-.139,.656);
       R.hand.position.set(-.429,h,.209);
       R.top.position.set(0,baby?.591:.743,0);
-      hull(body,'belly',down,[[baby?.114:.184,0,0],[baby?.176:.242,.286,.368,-.064],[h-.034,.421,.632,-.117],
-        [h+.198,.401,.494,-.039],[h+.38,.246,.301,.104],[h+.481,0,0,.117]],19);
+      hull(body,'belly',down,[[baby?.114:.184,0,0],[baby?.176:.242,.286,.368,-.064],[h-.067,.406,.621,-.116],
+        [h+.184,.371,.48,-.039],[h+.38,.246,.301,.104],[h+.481,0,0,.117]],19);
       hull(head,'head',down,[[-.321,0,0],[-.264,.268,.261,.008],[-.122,.421,.394,.021],[.068,.417,.409],
         [.267,.337,.322,-.021],[.398,.157,.169,-.043],[.424,0,0,-.038]],23);
       jaw.position.set(0,-.144,.324);
@@ -44,24 +45,24 @@
       orb(head,'head',[0x68241a],0,-.143,.493,.224,.016,.167);
       blade(head,'head',bill,[[0,-.076,.308,.166],[0,-.075,.421,.188],[0,-.099,.58,.234],[0,-.126,.668,0]],.266);
       const feet=[],fan=[];
+      let spread=0;
       if(!baby){
         // 短披肩由两襟向背后铺开。肩部抬起，衣摆沿羽根起伏。
         const cloak=group(body,0,h+.164,0);
-        hull(cloak,'belly',navy,[[0,.546,.56,-.094],[.024,.55,.561,-.094],
-          [.148,.454,.489,-.027],[.248,.32,.354,.08],[.291,.209,.266,.137]],28,2);
-        for(let i=0;i<22;i++){
-          const a=i/22*Math.PI*2;
-          const x=Math.sin(a),z=Math.cos(a);
-          blade(cloak,'belly',navy,[[x*.146,.261,z*.232+.151,.039],
-            [x*.406,.141,z*.463,.094],[x*.539,.013,z*.549-.091,.091],
-            [x*.574,-.052-.048*z*z,z*.596-.099,0]],.586,false,0);
-          filigree(cloak,'belly',[[x*.43,.161,z*.432,.003],
-            [x*.536,.035,z*.574-.086,.007],[x*.573,-.061,z*.605-.096,0]]);
+        hull(cloak,'belly',navy,[[-.024,.541,.561,-.094],[-.008,.55,.567,-.092],
+          [.087,.495,.518,-.046],[.148,.429,.484,-.026],[.25,.331,.361,.081],
+          [.277,.279,.283,.105],[.349,.317,.307,.106],[.372,.323,.311,.101]],38,2);
+        // 用一道闭合金线沿衣摆滚边，衣料在肩部收紧。
+        const hem=[];
+        for(let i=0;i<=44;i++){
+          const a=i/44*Math.PI*2;
+          hem.push([.544*Math.sin(a),-.021,.564*Math.cos(a)-.094]);
         }
+        filigree(cloak,'belly',hem.map(p=>[...p,.006]));
         for(const s of [-1,1]){
-          filigree(cloak,'belly',[[0,.123,.516,.012],[s*.172,.096,.491,.011],[s*.289,.139,.386,.011],[s*.353,.168,.307,0]]);
-          for(let i=0;i<3;i++)wisp(cloak,'belly',metal,[[s*.069,.124,.498],
-            [s*.126,.146,.512],[s*.201,.186-i*.059,.476],[s*.258,.16-i*.072,.446]],.014);
+          filigree(cloak,'belly',[[0,.123,.516,.009],[s*.146,.096,.491,.009],[s*.249,.112,.378,.009],[s*.311,.131,.275,0]]);
+          for(let i=0;i<2;i++)wisp(cloak,'belly',metal,[[s*.069,.124,.498],
+            [s*.126,.146,.512],[s*.154,.173-i*.049,.475],[s*.204,.153-i*.052,.438]],.014);
         }
       }
       for(const s of [-1,1]){
@@ -86,21 +87,40 @@
           toe.rotation.y=i*.393;
           orb(toe,'belly',bill,0,0,.051,.054,.038,.137);
         }
-        const arm=wing(body,s,s*.357,h+.118,.03);
-        if(spirit)fan.push(flight(arm,s,.986,[0x151b4d,0x473199,0xbebaff,0xfffbff],plum,[0xffdd98],8));
-        else{
-          for(let i=0;i<6;i++)blade(arm,'wing',baby?down:[0xffffff,0xdfdffe,0x414370,0x0d152f],
-            [[0,0,.121,.078],[s*.076,.042-i*.052,-.084,.119],[s*.096,.092-i*.078,-.375,.078],
-              [s*.037,.151-i*.113,-.516,0]],.742,false,1);
+        // 翼臂从肩下向尾部折回。长飞羽贴在内层，短覆羽由前向后压在上面。
+        const arm=wing(body,s,s*.329,h+.051,.142);
+        const fold=group(arm), tips=group(fold,.248,-.042,0);
+        fan.push({arm,fold,tips,s});
+        fold.scale.set(s*(baby?.776:1),baby?.771:1,baby?.68:1);
+        const lining=baby?[0xde8e24,0xffcb43,0xffea85,0xffdf70]:[0x978883,0xe1d7ca,0xfff6e8,0xfffefa];
+        const white=baby?[0xc87724,0xffcf51,0xffe98a]:[0xa49b97,0xe1d9cb,0xfff7e9,0xffffff];
+        orb(fold,'wing',white,.271,-.101,.011,.272,.159,.119,7,18);
+        for(let row=0;row<3;row++){
+          const count=(spirit?8:7)-row;
+          for(let j=0;j<count;j++){
+            const t=j/(count-1),reach=[1,.755,.533][row];
+            const x=(.793-.331*t**1.67)*reach;
+            const y=.023-.362*t+.023*row;
+            const z=.076+row*.046-.122*(t-.336)**2-.021*x;
+            const pal=row===0&&spirit?[0x423669,0xb9aee2,0xf4e8ff,0xfffffd]:row===0?lining:white;
+            const offset=row===0?.248:0,depth=.429;
+            const path=[[.017,.041-t*.119,0,.009],[x*.36,y*.488-.016,z*.773,.064],
+              [x*.748,y*.948-.018,z+.027,.073],[x*.932,y-.008,z+.016,.041],
+              [x,y+.016,z-.006,0]];
+            blade(row===0?tips:fold,'wing',pal,path.map(([u,v,f,r])=>[u-offset,v+(row===0?.042:0),f,r]),depth,false,1);
+          }
+        }
+        // 背面有浅色里羽，转身和展翅时仍然能看到完整翅形。
+        for(let j=0;j<5;j++){
+          const u=j/4;
+          wisp(fold,'wing',lining,[[.031,0,-.013],[.262,-.201*u,-.141],
+            [.409,-.346*u,-.096],[.609-.148*u,.104-.423*u,-.027]],.078);
         }
         if(!baby){
-          for(let i=0;i<3;i++){
-            const start=.019+i*.039;
-            filigree(body,'belly',[[s*.239,h+.246,.512,0],[s*(.263+start),h+.301,.46,.009],
-              [s*(.312+start),h+.309,.433,.007],[s*(.323+start),h+.342,.382,0]]);
-          }
-          blade(body,'belly',navy,[[s*.438,h+.541,-.067,0],[s*.326,h+.369,.151,.139],[s*.257,h+.254,.359,.116],[s*.096,h+.036,.533,0]],.547);
-          filigree(body,'belly',[[s*.422,h+.524,-.044,0],[s*.356,h+.352,.211,.014],[s*.278,h+.236,.421,.011],[s*.111,h+.046,.54,0]]);
+          blade(body,'belly',navy,[[s*.357,h+.504,-.085,0],[s*.293,h+.378,.168,.104],
+            [s*.214,h+.296,.385,.082],[s*.115,h+.169,.489,0]],.537);
+          filigree(body,'belly',[[s*.357,h+.504,-.085,0],[s*.283,h+.381,.241,.009],
+            [s*.212,h+.296,.436,.009],[s*.104,h+.155,.493,0]]);
         }
         for(let i=0;i<4;i++)tuft(head,'head',down,[s*.234,-.048,.19],[s*.361,-.106-i*.022,.188],[s*.467,-.067-i*.052,.044],.047);
       }
@@ -132,7 +152,17 @@
         const k=Math.min(1,state.walkSpeed||0);
         feet.forEach((v,i)=>{v.rotation.x=(i?1:-1)*k*.692*Math.sin(t*9);});
         tail.rotation.z=.127*Math.sin(t*3);
-        fan.forEach((v,i)=>{v.rotation.y=(i?1:-1)*.142*Math.sin(t*3.2);});
+        const opening=state.act==='cast'||state.act==='flap'||state.act==='cheer'||state.held;
+        const flutter=Math.max(0,Math.abs(fan[0].arm.rotation.z)-.068);
+        const target=Math.min(1,(opening?.834:0)+flutter*.796+(state.hop||0)*.621);
+        spread+=(target-spread)*Math.min(1,dt*11);
+        for(const {arm,fold,tips,s} of fan){
+          fold.rotation.order='YXZ';
+          fold.rotation.y=s*(1.491-spread*1.269+.021*Math.sin(t*2.08));
+          fold.rotation.z=s*(-.074+.401*spread);
+          arm.rotation.z=arm.userData.s*Math.min(.48,Math.abs(arm.rotation.z));
+          tips.rotation.z=(.029+.225*spread)*Math.sin(t*3.159-.514);
+        }
       };
       return finish();
     }

@@ -6,7 +6,7 @@ const window={},ctx=vm.createContext({window});
 for(const f of ['three.min.js','spirit-fx.js'])vm.runInContext(read(f),ctx,{filename:f});
 const T=ctx.THREE??window.THREE,art=window.LingSkillArt;
 const names={
-  tiger:'swipe rend crouch storm',dragon:'claw scale roar thunder',duck:'peck lurk ambush feint',
+  qilin:'butt jade quake bliss',tiger:'swipe rend crouch storm',dragon:'claw scale roar thunder',duck:'peck lurk ambush feint',
   turtle:'slam shell coil mountain',phoenix:'basic plume cry rebirth',baize:'basic plume cry rebirth',kun:'flap soar swallow nine'
 };
 const at=new T.Vector3(-1.45,.82,.16),other=new T.Vector3(1.45,.67,0);
@@ -51,4 +51,6 @@ assert.equal(again.mesh.material.uniforms.size.value,1.6);
 assert.equal(again.mesh.material.uniforms.startAt.value.x,other.x);
 again.mesh.userData.recycle();second.mesh.userData.recycle();
 art.clear();
-console.log('七灵 28 个本命招式的轨迹、状态分支、左右站位及同名技能隔离通过');
+assert.ok(count('qilin','bliss',{heal:true})>count('qilin','bliss'));
+assert.equal(build('arceus','jade'),null);
+console.log('八灵 32 个本命招式的轨迹、状态分支、左右站位及同名技能隔离通过');

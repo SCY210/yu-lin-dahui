@@ -1,4 +1,4 @@
-/* 七灵本命招式共用一条绘制管线。只消费战报，绝不在动画中掷命中或触发概率。 */
+/* 灵宠本命招式共用一条绘制管线。只消费战报，绝不在动画中掷命中或触发概率。 */
 (function () {
   const styles={
     tiger:  [0x2347d3,0x82faff,'swipe rend crouch storm'],
@@ -7,7 +7,8 @@
     turtle: [0x075258,0x61ffcf,'slam shell coil mountain'],
     phoenix:[0xbe1433,0xffab29,'basic plume cry rebirth'],
     baize:  [0x3534ba,0x95edff,'basic plume cry rebirth'],
-    kun:    [0x084ebc,0x65eaff,'flap soar swallow nine']
+    kun:    [0x084ebc,0x65eaff,'flap soar swallow nine'],
+    qilin: [0x106347,0x7dffcd,'butt jade quake bliss']
   };
   const skills=new Map(Object.entries(styles).map(([k,s])=>[k,new Set(s[2].split(' '))]));
   const native=(kind,move)=>skills.get(kind)?.has(move)===true;
@@ -96,8 +97,8 @@
   }
   function build(THREE,kind,move,opts){
     const [dark,light]=styles[kind], gold=0xffc653;
-    const near=['swipe','rend','storm','claw','slam','peck','ambush','basic','flap'].includes(move);
-    const guard=['crouch','shell','scale','lurk','rebirth'].includes(move);
+    const near=['swipe','rend','storm','claw','slam','peck','ambush','basic','flap','butt'].includes(move);
+    const guard=['crouch','shell','scale','lurk','rebirth','jade','bliss'].includes(move);
     const land=guard?0:near?.28:move==='thunder'?.48:.51;
     const xyz=[],tangents=[],anchors=[],brush=[],rgb=[],index=[];
     let duration=0;
@@ -195,6 +196,24 @@
         ring(from,.79,light,0,.24,-.486);
         wings(from,1.076,.054,kind==='phoenix');
         corona(from,.189);
+      }else if(move==='jade'){
+        // 玉甲依次亮起七片玉鳞，外沿合成金盾。
+        for(let i=0;i<7;i++){
+          const a=tau*i/7;
+          stroke(i%2?dark:light,.083,.034*i,.175,.42,26,u=>{
+            const t=a+(u-.5)*1.143,r=.537+.155*sin(u*pi);
+            return shift(from,r*cos(t),r*sin(t),.399+.082*sin(u*pi));
+          });
+        }
+        ring(from,.77,gold,.17,.97,0,.043);
+        glyph(from,.352,.29,4,light);
+      }else if(move==='bliss'){
+        ring(from,.832,gold,.013,.21,-.51);
+        for(let i=0;i<6;i++)stroke(i%2?light:gold,.064,.03*i,.414,.467,34,u=>{
+          const a=i*tau/6+u*3.94,r=.691-.244*u;
+          return shift(from,r*cos(a),-.514+1.452*u,r*sin(a)+.082);
+        });
+        if(opts.heal)stars(shift(from,0,.559,0),.357,light,17,.631);
       }else if(move==='shell'){
         glyph(from,.69,.01,6,gold);
         glyph(from,.61,.038,6,dark);
@@ -207,6 +226,19 @@
         for(const s of [-1,1])bolt(from,s*.545,.116);
       }else{
         for(let i=0;i<4;i++)ring(from,.419+i*.132,i%2?light:dark,.064*i,.291,-.426+i*.118);
+      }
+    }else if(kind==='qilin'){
+      if(move==='butt'){
+        for(const s of [-1,1])flight(s*.188,s<0?gold:light,.067);
+        if(hit)arc(to,pi,.409,gold,land-.09,.147);
+      }else{
+        // 地鸣沿地面传到目标脚下，未命中不升起玉晶。
+        for(let i=0;i<4;i++)ring(mix(from,to,i/4),.462+.076*i,i%2?gold:dark,.102*i,.193,-.593,.062);
+        if(hit)for(let i=-2;i<=2;i++){
+          const h=1.35-.283*Math.abs(i);
+          for(const s of [-1,1])stroke(s<0?light:gold,.083,land-.117+.047*Math.abs(i),.188,.31,12,u=>
+            shift(to,.22*i+.126*i*u+s*.097*sin(pi*u),-.592+h*u,.223));
+        }
       }
     }else if(kind==='tiger'||move==='claw'){
       if(hit)for(let j=0;j<count;j++){

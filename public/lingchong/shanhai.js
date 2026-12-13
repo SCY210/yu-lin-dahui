@@ -84,7 +84,26 @@ function atelier(T, stage, compact, prepared){
       else {
         col=vC*(.41+.65*k)+vec3(.26,.26,.35)*(.28*rim+.25*shine);
       }
-      if(mode>6.5){
+      if(mode>8.5){
+        // 碧玉麒麟的鳞纹直接沿连续体表绘制，动作时与四肢共用同一组蒙皮权重。
+        float z=vLocal.z,y=vLocal.y,x=abs(vLocal.x);
+        float flank=smoothstep(-.15,-.061,y+.033*cos(z*8.));
+        float cover=max(flank,.94*smoothstep(.215,.323,x)*smoothstep(-.39,-.18,y));
+        cover*=1.-smoothstep(.523,.82,z)*smoothstep(.06,.61,y);
+        float bend=y-.044*cos(z*6.);
+        vec2 uv=vec2(z+.43*y,bend-.105*z)*vec2(9.2,15.);
+        float row=floor(uv.y);
+        float u0=fract(uv.x+.5*mod(row,2.))-.5;
+        float u1=fract(uv.x+.5*mod(row+1.,2.))-.5;
+        float dist=fract(uv.y)-3.48*u0*u0;
+        if(dist<0.)dist=fract(uv.y)+1.-3.48*u1*u1;
+        float seam=1.-smoothstep(.008,.066,abs(dist));
+        vec3 jade=mix(vec3(.014,.059,.073),vec3(.057,.264,.217),k);
+        jade+=vec3(.039,.096,.071)*(1.-smoothstep(.1,1.,dist));
+        jade+=edge*(.09*rim+(.16+.27*seam)*shine);
+        jade=mix(jade,vec3(.894,.594,.227)*(.51+.56*k),seam*.86);
+        col=mix(vC*light,jade,cover*(mode>9.5?.943:.516));
+      }else if(mode>6.5){
         vec2 p=vLocal.xy/(mode>7.5?.379:.336);
         float angle=atan(p.y,p.x+.00001),radius=length(p);
         vec2 s=vec2(radius*.58,angle*.31831+radius*.59);
@@ -220,7 +239,7 @@ function atelier(T, stage, compact, prepared){
 
 // 将躯干和四肢放在同一距离场中雕刻，关节处作平滑融合。
 // 相邻网格单元共用边上的过零点，提取的表面从肩连到蹄，转到侧面也没有切口。
-function coat(A,parent,strokes,h){
+function coat(A,parent,strokes,h,qilin=false){
  const {V,profile,raw}=A;
  if(A.prepared)return;
  const [unit,nx,ny,nz]=A.compact?[.042,26,69,83]:[.014,75,203,244];
@@ -288,13 +307,14 @@ function coat(A,parent,strokes,h){
   for(let i=0;i<xyz.length;i++)if(weight[i/3|0])xyz[i]=.46*xyz[i]+.54*sum[i]/weight[i/3|0];
  }
  const data=raw(parent),base=data.p.length/3;
- const pal=[0x11223b,0x1b546c,0x74b3c6,0xc0e1e9,0xf3ebdb,0xfffcf4];
+ const pal=qilin?[0xfff7df,0xe7ebd8,0xafccb0,0x609678,0xa0c7a2,0xd1e4c2]:
+   [0x11223b,0x1b546c,0x74b3c6,0xc0e1e9,0xf3ebdb,0xfffcf4];
  const colors=pal.map(A.C);
  for(let i=0;i<xyz.length;i+=3){
    const [x,y,z]=xyz.slice(i,i+3);
    const t=Math.max(0,Math.min(1,(y/h+.918-Math.max(0,Math.abs(z)-.802)*.31)*1.149));
    const u=t*5,j=u|0;const c=colors[j].clone().lerp(colors[j+1]||colors[j],u-j);
-   data.p.push(x,y,z);data.c.push(c.r,c.g,c.b);data.g.push(y+.11*Math.sin(z*3.),z,0,1);
+   data.p.push(x,y,z);data.c.push(c.r,c.g,c.b);data.g.push(y+.11*Math.sin(z*3.),z,qilin?(A.baby?9:10):0,1);
  }
  // 每个顶点只跟随最近的蹄。肩胛和髋部权重降到零，四肢与躯干始终连续。
  const gait=data.gait=new Float32Array(data.p.length/3*4);
@@ -354,7 +374,7 @@ const compactPage=script?.dataset?.compact==='true';
 const factories=new Map(), ready=new Map(), pending=new Map();
 let worker;
 function sendMesh(kind,stage,compact){
- if(!['fuzhu','bifang','dijiang'].includes(kind)||!['baby','adult','ascend'].includes(stage))throw Error('未知灵兽');
+ if(!['fuzhu','bifang','dijiang','qilin'].includes(kind)||!['baby','adult','ascend'].includes(stage))throw Error('未知灵兽');
  if(!scope.THREE)importScripts('three.min.js');
  if(!factories.has(kind))importScripts('pets/'+kind+'.js'+scope.location.search);
  const b=factories.get(kind)(scope.THREE,stage,compact),data=[],buffers=[];
@@ -422,7 +442,7 @@ function region(o){
  return 'belly';
 }
 function rig(K,stage,kind,model,release){
- const deer=kind==='fuzhu',bird=kind==='bifang',baby=stage==='baby',high=stage==='ascend';
+ const deer=kind==='fuzhu'||kind==='qilin',bird=kind==='bifang',baby=stage==='baby',high=stage==='ascend';
  const T=K.THREE,g=new T.Group(),body=anchor(g);
  const pose=model.g,torso=pose.getObjectByName('躯干');
  body.add(pose);
