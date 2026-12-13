@@ -108,7 +108,7 @@ try{
  const started=log({id:'b9'});
  await act(()=>renderer.update(React.createElement(PetBattleSection,{data:data(battle({battles:[started]})),open,run,busy:false})));
  assert.equal(renderer.root.findAllByType('iframe').length,1,'the new battle opens');
- assert.equal(button('跳过'),undefined,'刚出征的斗法不提供跳过');
+ assert.ok(button('跳过'),'刚出征的斗法也能跳过（2026-12-13 宗主要求加回）');
  assert.equal(button('投降'),undefined,'全自动战报已经结算');
  await act(()=>button('1 倍速').props.onClick());
  await act(()=>button('2 倍速').props.onClick());

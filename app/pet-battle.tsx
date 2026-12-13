@@ -246,7 +246,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
  const goButton=(o:Opponent,cls:string)=>{const off=offReason(o);
   if(team){const n=Math.min(3,o.team??0,fit.length);return <button type="button" className={cls+' pb-team-go'} disabled={busy||!!why||n<2} onClick={()=>teamUp(o)}>{n<2?'对方只有 1 只能应战':`团体战 · ${n} 对 ${n}`}</button>}
   return <button type="button" className={'secondary '+cls} disabled={busy||!!why||!!off} onClick={()=>challenge(o)}>{off||(canTeam?'单挑':'挑战')}</button>};
- const replayBox=replay&&<ReplayOf key={replay.id} log={replay} history={!!replayId} onClose={closeReplay}/>;
+ const replayBox=replay&&<ReplayOf key={replay.id} log={replay} onClose={closeReplay}/>;
  if(!active)return replayBox||null;
  return <section className="pb-section" aria-label="斗法">
   <div className="pet-mode pb-parts" role="group" aria-label="斗法内容">
@@ -397,7 +397,7 @@ function BattleLine({b}:{b:Log}){
 }
 
 /** The replay: the arena in an iframe, the two health bars and what each step did, one step at a time. */
-function BattleReplay({log,onClose,history=true}:{log:Log;onClose:()=>void;history?:boolean}){
+function BattleReplay({log,onClose}:{log:Log;onClose:()=>void}){
  useEffect(()=>holdReplayOpen(),[]);
  const result=useMemo(()=>log.v>=replayableFrom&&log.v<=battleRulesVersion?fight(log.attacker,log.defender,log.seed,log.v,{explainMisses:true}):null,[log]);
  // fought under rules newer than this page knows: the site was updated after the page loaded, so a refresh shows it
@@ -449,7 +449,7 @@ function BattleReplay({log,onClose,history=true}:{log:Log;onClose:()=>void;histo
    <p className="pb-caption" aria-live="polite">{!result?(newer?'这场斗法用的是刚更新的规则，这个页面还是更新前的版本。刷新一下就能看回放。':'这场斗法是很早以前的规则打的，只能看结果。'):done?(won?`赢了！${log.knockout?'把对方打到重伤。':'打满回合，剩余气血比对方多。'}${back}`:`输了。${log.knockout?'被打到重伤，下一场活动它要歇着。':'打满回合，剩余气血比对方少。'}`):shown?caption(shown,names,log.v,pair):'准备开打…'}</p>
    {result&&steps.length>0&&<div className="pb-replay-progress"><small>{done?`打完 · 共 ${result.rounds} 回合`:shown?`第 ${shown.round} 回合`:'准备'}</small><span><i style={{width:`${Math.round(Math.max(0,Math.min(at,steps.length))/steps.length*100)}%`}}/></span></div>}
    {result&&at>0&&<ol className="pb-replay-log" aria-label="每一步">{steps.slice(0,Math.min(at,steps.length)).map((s,i)=><li key={i} className={s.by===log.side?'mine':''}>{caption(s,names,log.v,pair)}</li>).reverse()}</ol>}
-   <div className="pet-actions">{history&&!done&&<button type="button" className="ghost" onClick={()=>setAt(steps.length)}>跳过</button>}
+   <div className="pet-actions">{!done&&<button type="button" className="ghost" onClick={()=>setAt(steps.length)}>跳过</button>}
     {!done&&result&&<BattleSpeed speed={speed} change={setSpeed}/>}
     {done&&result&&steps.length>0&&<button type="button" className="ghost" onClick={again}>再看一遍</button>}
     {newer&&<button type="button" className="primary" onClick={()=>location.reload()}>刷新</button>}
@@ -485,7 +485,7 @@ function caption(s:BattleStep,names:string[],v:number,pair:Log['attacker'][]){
 
 /** 团体斗法的回放 (2026-12-11 宗主): fought again here with the 约战 engine and acted out on the 约战 stage, the fallen
  * replaced in turn; then what became of every pet on both sides. */
-function TeamReplay({log,onClose,history=true}:{log:Log;onClose:()=>void;history?:boolean}){
+function TeamReplay({log,onClose}:{log:Log;onClose:()=>void}){
  useEffect(()=>holdReplayOpen(),[]);
  const team=log.team!,newer=log.v>battleRulesVersion,me=log.side;
  const sides=useMemo(()=>[team.attackers,team.defenders] as unknown as [DuelFighter[],DuelFighter[]],[team]);
@@ -507,7 +507,7 @@ function TeamReplay({log,onClose,history=true}:{log:Log;onClose:()=>void;history
      {won&&team.healed?'上场的灵宠都回满了气血。':''}{won&&team.sweep?`一只都没倒，全胜多得 ${team.sweep} 羽币。`:''}{won&&log.coins?`一共得 ${log.coins} 羽币。`:''}{!won&&log.fine?`扣了 ${log.fine} 羽币。`:''}</p>
     <ul className="pb-logs">{([0,1] as const).map(i=>[team.attackers,team.defenders][i].map((f,k)=><li key={i+':'+f.petId}><div><b className={i===me?'win':''}>{who(i)}{i===me&&f.name?f.name:label(f.kind)}</b>
      <small>{petStageNames[f.stage]} Lv.{f.level} · {!team.played[i][k]?'没上场':ends[i][k]<=0?'倒下了':`剩 ${ends[i][k]}/${f.max} 气血`}</small></div></li>))}</ul></>}
-   <div className="pet-actions">{history&&!done&&<button type="button" className="ghost" onClick={()=>setDone(true)}>跳过</button>}
+   <div className="pet-actions">{!done&&<button type="button" className="ghost" onClick={()=>setDone(true)}>跳过</button>}
     {!done&&final&&<BattleSpeed speed={speed} change={setSpeed}/>}
     {done&&final&&<button type="button" className="ghost" onClick={()=>{setDone(false);setSt(startDuel([{playerId:'attacker',pets:sides[0]},{playerId:'defender',pets:sides[1]}],log.seed,log.v));setTimeout(()=>setSt(final),600)}}>再看一遍</button>}
     {newer&&<button type="button" className="primary" onClick={()=>location.reload()}>刷新</button>}
