@@ -3,7 +3,7 @@ import {lazy,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
-import {guardLineupMax,winnerHpAt,winnerMaxSince,winnerMaxShare,winnerHealSince,clearImmune,battleRecovery,battleRulesVersion,replayableFrom,battleSpirit,fineOf,levelBully,levelShare,rewardShare,stageRank,elementFactor,elementOf,fight,recoverLine,recoverShare,sortieShare,msToReach,woundLine,woundShare,hourShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
+import {critRule,baizeBook,guardLineupMax,winnerHpAt,winnerMaxSince,winnerMaxShare,winnerHealSince,clearImmune,battleRecovery,battleRulesVersion,replayableFrom,battleSpirit,fineOf,levelBully,levelShare,rewardShare,stageRank,elementFactor,elementOf,fight,recoverLine,recoverShare,sortieShare,msToReach,woundLine,woundShare,hourShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
 import {PetMark,PetOption} from './pet-mark';
 import {ropeLine,ropeOutcome,ropePct} from '../lib/client/rope-result';
 import {holdReplayOpen} from '../lib/client/pet-news';
@@ -15,6 +15,7 @@ import {arenaSrc,charmFacts,hitFacts} from './pet-arena';
 import {startDuel,type DuelFighter} from '../lib/domain/pet-duel-rules';
 import {teamFight,teamRules} from '../lib/domain/pet-team-battle';
 import {manualFight} from '../lib/domain/pet-manual-battle';
+import {petNatures} from '../lib/domain/pet-natures';
 import {openDuelRoom} from '../lib/client/pet-duel';
 import {RaidBlock} from './pet-raid';
 import './pet-duel.css';
@@ -200,6 +201,12 @@ export function PetBattleSection({data,open,run,busy,viewId,active=true}:{data:C
 export function battleNews(battle:BattleView|undefined){
  return !!battle&&(battle.unseen>0||Object.keys(battle.capture?.away??{}).length>0);
 }
+/** 会心怎么算 (宗主 2026-12-13): the numbers come from the rules themselves (lib/domain/pet-battle-rules.ts critRule). */
+const pctOf=(x:number)=>Math.round(x*100);
+export const critText=`会心：每次打中都要判一次会心，几率 ${pctOf(critRule.base)}%，会心的这一下伤害 ×${critRule.mult}，战报和动画里标「会心」。`
+ +`有的技能自带会心几率，用它代替 ${pctOf(critRule.base)}%：裂空爪、冰棱爪 ${pctOf(critRule.rend)}%，白泽的昆仑神火 ${pctOf(baizeBook.crit)}%，破军按秘术等级（技能说明里写着）。`
+ +`性格带的会心几率再加在上面（${Object.values(petNatures).filter(n=>n.crit).map(n=>`${n.name} ${n.crit!>0?'+':'−'}${pctOf(Math.abs(n.crit!))}%`).join('、')}）。`
+ +`先算攻击、防御、五行克制和伤害浮动，再乘会心；对方护体时还会减半。被闪避或失手（每招 7%）就没有会心。全自动、自己出招、约战、团体战和首领战都一样。`;
 const shownLogs=3,shownOpponents=6,foeViewKey='pet-battle-foe-view',handKey='pet-battle-hand';
 function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;battle:BattleView;open:CardContext['open'];run:Run;busy:boolean;viewId?:string;active:boolean}){
  const capture=battle.capture,fighters=fightersOf(data,battle),[visit,setVisit]=useState<string|null>(null);
@@ -332,6 +339,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
    {battle.battles.length>shownLogs&&<button type="button" className="ghost pb-more" aria-expanded={allLogs} onClick={()=>setAllLogs(x=>!x)}>{allLogs?`只看最近 ${shownLogs} 场`:`看全部 ${battle.battles.length} 场`}</button>}</>}
   <Fold label="斗法规则" note={capture&&!capture.off?'出征次数、击倒和缚灵索':'出征次数和击倒'}>
    <p className="pet-note">规则：出征次数最多攒 {battle.limits.sortieCap} 次，用掉的每 {battle.limits.sortieEvery} 分钟回来 1 次；气血不用管 {waitText(battle.limits.fullMinutes*60000)}从空到满；不限品阶；每只灵宠每天最多被挑战 {battle.limits.challengedPerDay} 次；打完一场{(battle.limits.restMinutes??1)>0?`喘口气 ${battle.limits.restMinutes??1} 分钟才能再斗`:'不用等就能再斗'}；活动进行中也能斗法。击倒对方多得 {battle.rewards?.knockout??battleSpirit.knockout} 羽币，赢了亲密 +{battle.rewards?.affinity??battleSpirit.affinity}，出征输了扣 {battle.rewards?.fine??5} 羽币；高品阶打赢低品阶，羽币和亲密减半，高两阶只得三分之一。</p>
+   <p className="pet-note">{critText}</p>
    {rules&&!capture.off&&<p className="pet-note">斗法赢了、把对方灵宠打到重伤，10 分钟内可以甩一根缚灵索，几款任选（{rules.ropes.map(x=>`${x.name} ${x.price} 羽币、成功率 ${ropePct(x.chance)}%${'keep' in x&&x.keep?'、成功就永久归你':''}`).join('；')}），每周共 {rules.rope.perWeek} 根，捆住就押在你座下 {rules.days} 天。宗主赠予的灵宠和入门不满 {rules.newcomerDays} 天的球友不会被抓。</p>}
   </Fold>
   </>}
