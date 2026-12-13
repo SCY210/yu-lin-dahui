@@ -20,14 +20,26 @@ test('七品齐全，逐档要求等级和成长阶段同时达标',()=>{
   const gap=petGrades.indexOf(petGrade[b])-petGrades.indexOf(petGrade[a]);
   if(gap<0)continue;
   const high=pet(b,'baby',20);
-  for(const [stage,lead] of [['baby',0],['adult',1],['ascend',2]] as const)for(const extra of [0,9,10,19,20,80]){
-   const low=pet(a,stage,20+extra),blocked=lead<gap||extra<gap*10;
+  for(const [stage,lead] of [['baby',0],['adult',1],['ascend',2]] as const)for(const extra of [0,9,10,19,20,29,30,39,40,80]){
+   const required=[[0,0,0],[20,10,10],[40,30,20]][gap]?.[lead]??Infinity;
+   const low=pet(a,stage,20+extra),blocked=extra<required;
    assert.equal(gradeAdvantage(low,high),blocked?1:undefined);
    assert.equal(gradeAdvantage(high,low),blocked?0:undefined);
    assert.equal(gradeAdvantage(low,high,40),undefined);
   }
  }
+ assert.equal(gradeAdvantage(pet('dragon','ascend',50),pet('puni','adult',20)),undefined);
+ assert.equal(gradeAdvantage(pet('dragon','ascend',49),pet('puni','adult',20)),1);
  assert.equal(gradeAdvantage(pet('dragon','ascend',30),pet('feiyue','adult',20)),undefined);
+});
+test('金品对传说，同阶段高 20 级可挑战，阶段落后仍受限',()=>{
+ for(const stage of ['baby','adult','ascend'] as const){
+  const high=pet('puni',stage,20);
+  assert.equal(gradeAdvantage(pet('feiyue',stage,39),high),1);
+  assert.equal(gradeAdvantage(pet('feiyue',stage,40),high),undefined);
+  assert.equal(gradeAdvantage(high,pet('feiyue',stage,40)),undefined);
+ }
+ assert.equal(gradeAdvantage(pet('feiyue','adult',100),pet('puni','ascend',1)),1);
 });
 test('跨品限制在实战生效，达到门槛后可取胜；旧版、同品战斗不变',()=>{
  const high={...pet('duck','baby',20),hp:1},low=pet('fire','adult',29);

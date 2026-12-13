@@ -68,7 +68,7 @@ export type FightStage=Exclude<PetStage,'egg'>;
 export const stageRank:Record<FightStage,number>={baby:0,adult:1,ascend:2};
 /** v41 按场上双方判断。仅保护尚未被越级的高品级一方，达到门槛后仍按原有技能和属性交手。 */
 export const gradeSince=41;
-export const gradeRuleText='低一品须高至少 10 级并领先至少一个成长阶段，低两品须高至少 20 级且化形对幼崽。低三品及以上无法越级。未达门槛时，高品级保留至少 1 点气血，回合耗尽时获胜。换宠后重新判断，首领战除外。';
+export const gradeRuleText='低一品时，成长阶段领先须高至少 10 级，同阶段须高至少 20 级，阶段落后无法越级。低两品时，化形对幼崽须高至少 20 级，领先一个阶段须高至少 30 级，同阶段须高至少 40 级。低三品及以上无法越级。未达门槛时，高品级保留至少 1 点气血，回合耗尽时获胜。换宠后重新判断，首领战除外。';
 type GradeFighter={kind:string;level:number;stage:string};
 export function gradeAdvantage(a:GradeFighter,b:GradeFighter,v=battleRulesVersion):0|1|undefined{
  if(v<gradeSince||a.kind===b.kind)return;
@@ -76,7 +76,9 @@ export function gradeAdvantage(a:GradeFighter,b:GradeFighter,v=battleRulesVersio
  if(!left||!right||left===right)return;
  const diff=petGrades.indexOf(left)-petGrades.indexOf(right),gap=Math.abs(diff);
  const high=diff>0?a:b,low=diff>0?b:a;
- if(low.level-high.level>=10*gap&&stageRank[low.stage as FightStage]-stageRank[high.stage as FightStage]>=gap)return;
+ const lead=stageRank[low.stage as FightStage]-stageRank[high.stage as FightStage];
+ // 每差一品需高 10 级，每少一个成长阶段优势再补 10 级。
+ if(gap<=2&&lead>=0&&low.level-high.level>=10*(gap+Math.max(0,gap-lead)))return;
  return diff>0?0:1;
 }
 export function gradeSave(p:{hp:number},step:{note?:string}){
