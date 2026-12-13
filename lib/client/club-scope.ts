@@ -12,3 +12,14 @@ export function clubRefreshVersion(value:unknown){
  const data=value as {revision?:number;activityScope?:string;me?:{id?:string}};
  return Number.isSafeInteger(data.revision)&&data.me?.id?JSON.stringify([data.me.id,data.activityScope??'',data.revision]):null;
 }
+
+/** 仅在首页没有临近或进行中的活动时允许放慢轮询。每次收到响应（包括 304）重新看时间。 */
+export function homeRefreshVersion(value:unknown,now=Date.now()){
+ const version=clubRefreshVersion(value);
+ if(!version)return null;
+ const {events} = value as {events?:{status:string;start:number;end:number;signupDeadline:number;cancelDeadline:number}[]};
+ const soon=(time:number)=>time>=now&&time<=now+120000;
+ if(!events||events.some(e=>e.status==='live'||((e.status==='open'||e.status==='locked')&&
+  ((e.start<=now+120000&&now<=e.end)||soon(e.signupDeadline)||soon(e.cancelDeadline)))))return null;
+ return version;
+}

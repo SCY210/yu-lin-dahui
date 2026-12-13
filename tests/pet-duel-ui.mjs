@@ -128,6 +128,26 @@ try{
  assert.equal(visibility.size,0);assert.equal(requests.length,2);
  await act(async()=>ui.update(draw(true)));await observe(true);assert.equal(requests.length,3);
  await act(async()=>ui.unmount());assert.ok(requests[2].aborted);assert.equal(visibility.size,0);
- globalThis.fetch=realFetch;delete globalThis.IntersectionObserver;
+ // 虚构时钟下只统计人数查询，不触发真实匹配或向服务器发送请求。
+ const schedule=globalThis.setTimeout,cancel=globalThis.clearTimeout,scheduled=new Map();
+ let seq=0,waiting=0,loads=0;
+ globalThis.setTimeout=(fn,ms)=>{scheduled.set(++seq,{fn,ms});return seq};
+ globalThis.clearTimeout=id=>scheduled.delete(id);
+ globalThis.fetch=async url=>{assert.equal(url,'/api/pet-duel/match');loads++;return json({waiting:{1:0,2:waiting,3:0}})};
+ try{
+  await act(async()=>{ui=renderer.create(draw(true),{createNodeMock:()=>({})})});
+  await observe(true);
+  const next=()=>{assert.equal(scheduled.size,1);return [...scheduled.values()][0]};
+  const fire=async()=>{const {fn}=next();scheduled.clear();await act(async()=>{await fn()})};
+  let elapsed=0;
+  while(elapsed+next().ms<3600000){elapsed+=next().ms;await fire()}
+  assert.equal(loads,62,'一小时无人匹配，原为 240 次');assert.equal(next().ms,60000);
+  waiting=1;await fire();assert.equal(next().ms,15000);
+  waiting=0;await fire();assert.equal(next().ms,15000);
+  await fire();assert.equal(next().ms,30000);
+  await observe(false);assert.equal(scheduled.size,0);
+  const before=loads;await observe(true);assert.equal(loads,before+1);assert.equal(next().ms,15000);
+  await act(async()=>ui.unmount());assert.equal(scheduled.size,0);
+ }finally{globalThis.setTimeout=schedule;globalThis.clearTimeout=cancel;globalThis.fetch=realFetch;delete globalThis.IntersectionObserver}
  console.log('PASS pet duel ui: ticket and socket, picking in order, my turn and theirs, moves acted out on the stage, the log, the result once, matching');
 }finally{globalThis.IS_REACT_ACT_ENVIRONMENT=prior}

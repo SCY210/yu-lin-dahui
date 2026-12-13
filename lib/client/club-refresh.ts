@@ -1,5 +1,20 @@
-type RefreshPort={refresh:()=>Promise<unknown>;available:()=>boolean;schedule:(callback:()=>void,delay:number)=>unknown;cancel:(timer:unknown)=>void};
+type RefreshPort={refresh:(urgent:boolean)=>Promise<unknown>;available:()=>boolean;schedule:(callback:()=>void,delay:number)=>unknown;cancel:(timer:unknown)=>void};
 export type RefreshPolicy={base:number;maximum:number;version:(result:unknown)=>string|null};
+
+/** 只让定时刷新搭上同一页面正在进行的读取。手动、写入后、推送等主动读取总是重新发起。
+ * 仅保存最后一个未完成的请求，范围变化或退出时立即丢弃。 */
+export function createPendingRead<T>(){
+ let pending:{key:string;result:Promise<T>}|undefined;
+ return {
+  reset(){pending=undefined},
+  run(key:string,automatic:boolean,load:()=>Promise<T>){
+   if(automatic&&pending?.key===key)return pending.result;
+   const result=load().finally(()=>{if(pending?.result===result)pending=undefined});
+   pending={key,result};
+   return result;
+  },
+ };
+}
 
 /** A live match stays at 3 seconds. Quiet browsing backs off only after successful unchanged reads. */
 export function createRefreshDelay(policy:RefreshPolicy){
@@ -33,21 +48,21 @@ export function createClubRefresh(port:RefreshPort,interval:number|RefreshPolicy
  let stopped=false,running=false,pending=false,timer:unknown=null;
  const adaptive=typeof interval==='number'?null:createRefreshDelay(interval);
  const clear=()=>{if(timer!==null)port.cancel(timer);timer=null};
- const run=async()=>{
+ const run=async(urgent=false)=>{
   if(stopped)return;
   if(running){pending=true;return}
   clear();running=true;
   let result:unknown,failed=false;
-  try{result=await port.refresh()}catch{failed=true;/* The caller displays the connection status. */}
+  try{result=await port.refresh(urgent)}catch{failed=true;/* The caller displays the connection status. */}
   finally{
    running=false;
    if(stopped||!port.available()){pending=false;return}
-   if(pending){pending=false;void run()}else timer=port.schedule(()=>{timer=null;if(port.available())void run()},jitterDelay(adaptive?adaptive.next(result,failed):interval as number,random));
+   if(pending){pending=false;void run(true)}else timer=port.schedule(()=>{timer=null;if(port.available())void run()},jitterDelay(adaptive?adaptive.next(result,failed):interval as number,random));
   }
  };
  void run(); // Load once even when opened in the background.
  return {
-  wake(){clear();adaptive?.reset();if(port.available())void run();else pending=false},
+  wake(){clear();adaptive?.reset();if(port.available())void run(true);else pending=false},
   /** A wake from the background (focus, online, pageshow, visibility): refresh after a random short delay so
    * every client does not hit the server in the same instant. A request already running covers it. */
   wakeSoon(){

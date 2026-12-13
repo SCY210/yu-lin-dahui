@@ -58,7 +58,7 @@ function Duel({battle,duel:d,run,busy,active}:{active:boolean;battle:BattleView;
  </section>;
 }
 
-/** How many are looking for an opponent right now, for each size; asked again every 15 seconds while this shows. */
+/** 只在人数栏可见时请求。有人等候时约 15 秒刷新，持续无人时逐步放慢。 */
 function useLobby(on:boolean){
  const sizesRef=useRef<HTMLDivElement>(null);
  const [lobby,setLobby]=useState<Record<string,number>|null>(null);
@@ -66,25 +66,36 @@ function useLobby(on:boolean){
   if(!on)return;
   const element=sizesRef.current;
   let visible=!element||typeof IntersectionObserver==='undefined',stopped=false;
-  let timer:ReturnType<typeof setInterval>|undefined,request:AbortController|undefined;
+  let timer:ReturnType<typeof setTimeout>|undefined,request:AbortController|undefined,empty=0;
   const load=async()=>{
    if(stopped||request||!visible||document.visibilityState!=='visible')return;
+   timer=undefined;
    const controller=new AbortController();request=controller;
    const timeout=setTimeout(()=>controller.abort(),10000);
    try{
     const r=await fetch('/api/pet-duel/match',{credentials:'same-origin',signal:controller.signal});
     const body=r.ok?await r.json() as {waiting?:Record<string,number>}:null;
-    if(!controller.signal.aborted&&body?.waiting)setLobby(body.waiting);
+    if(!controller.signal.aborted&&request===controller&&body?.waiting){
+     setLobby(body.waiting);
+     empty=[1,2,3].every(size=>body.waiting?.[size]===0)?Math.min(3,empty+1):0;
+    }
    }catch{/* 下次轮询再试 */}
-   finally{clearTimeout(timeout);if(request===controller)request=undefined}
+   finally{
+    clearTimeout(timeout);
+    if(request===controller){
+     request=undefined;
+     if(!stopped&&visible&&document.visibilityState==='visible')
+      timer=setTimeout(load,empty>=3?60000:empty===2?30000:15000);
+    }
+   }
   };
   const pause=()=>{
-   clearInterval(timer);timer=undefined;
+   clearTimeout(timer);timer=undefined;empty=0;
    request?.abort();request=undefined;
   };
   const sync=()=>{
    if(stopped||!visible||document.visibilityState!=='visible'){pause();return}
-   if(timer===undefined){void load();timer=setInterval(load,15000)}
+   if(timer===undefined&&!request)void load();
   };
   const observer=visible?null:new IntersectionObserver(entries=>{
    visible=entries.at(-1)?.isIntersecting??false;sync();

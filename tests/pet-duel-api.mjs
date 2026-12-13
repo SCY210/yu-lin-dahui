@@ -82,6 +82,10 @@ try{
  let v=one.last;assert.equal(v.phase,'fighting','the slow one gets the pets with the most 亲密');
  assert.deepEqual(v.duel.sides.map(x=>x.pets.map(p=>p.petId)),[['a2','a1'],['b1','b2']]);assert.equal(v.duel.rng,0,'no peeking at the random numbers');
 
+ // 选宠期遗留的提前唤醒不能延长下一招的时限。
+ const beforeAlarm=room.alarmAt(),sentBefore=one.sent.length;
+ clock+=500;await room.alarm();
+ assert.equal(room.alarmAt(),beforeAlarm);assert.equal(one.sent.length,sentBefore);
  // a few moves in turn; one player lets the time run out once
  const ws=[one,two];let timedOut=false;
  for(let k=0;k<6&&!one.last.duel.end;k++){
@@ -139,8 +143,16 @@ try{
  const lone=await pair(),room1=roomFor(lone);
  assert.ok(await room1.ctx.storage.get('meta'),'the lobby opens the room at once');assert.equal(room1.alarmAt(),clock+300000,'its clock runs');
  const onlyA=await enter('member1',lone);assert.equal(onlyA.last.phase,'waiting');
- clock+=300000;await room1.alarm();
- assert.equal(onlyA.last.phase,'over');assert.equal(onlyA.last.settled,true,'the page refreshes the club data');assert.match(onlyA.last.note,/没有开始/);
+ // 等人时离开，旧离场闹钟不应每次都重排在过去，重连也不能延长五分钟期限。
+ const expires=clock+300000;
+ onlyA.closed=true;await room1.webSocketClose(onlyA);
+ assert.equal(room1.alarmAt(),expires,'单人离开不再启动离场倒计时');
+ clock+=20000;await room1.alarm();
+ assert.equal(room1.alarmAt(),expires,'等人时只保留开房截止时间');
+ const returned=await enter('member1',lone);
+ assert.equal(room1.alarmAt(),expires);
+ clock=expires;await room1.alarm();
+ assert.equal(returned.last.phase,'over');assert.equal(returned.last.settled,true,'the page refreshes the club data');assert.match(returned.last.note,/没有开始/);
  stored=await api.load();assert.equal(stored.settings.petDuels.find(x=>x.id===lone).status,'cancelled');
  assert.ok(stored.audits.some(x=>x.action==='petDuelClose'&&x.changes.duelId===lone));
  assert.equal(stored.players.find(p=>p.id==='p1').pets.sorties?.filter(t=>t>clock-day).length??0,0,'no sortie used');

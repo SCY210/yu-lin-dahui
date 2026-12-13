@@ -94,6 +94,13 @@ export class PetDuelRoom extends DurableObject<Cloudflare.Env>{
  async alarm(){
   await this.ctx.blockConcurrencyWhile(async()=>{
    const room=await this.room(),meta=await this.meta(),now=Date.now();if(!meta)return;
+   // 旧闹钟可能在重连或换阶段后送达。未到期时只校正下一次唤醒，不延长回合或重复写入。
+   const next=this.nextAlarm(room,meta);
+   if(room.phase!=='over'&&(next===undefined||next>now)){
+    if(next===undefined)await this.ctx.storage.deleteAlarm();else await this.ctx.storage.setAlarm(next);
+    return;
+   }
+   if(room.phase==='over'&&room.settled){await this.ctx.storage.deleteAlarm();return}
    if(room.phase==='waiting'&&now>=meta.created+openMs){room.phase='over';room.note='约战没有开始，已关闭'}
    if(room.phase==='picking'&&room.deadline&&now>=room.deadline){
     for(const i of [0,1] as const)room.picks[i]??=room.rosters![i].slice(0,meta.size).map(p=>p.petId);
@@ -185,20 +192,23 @@ export class PetDuelRoom extends DurableObject<Cloudflare.Env>{
    room.settled=true;
   }catch{room.tries=(room.tries??0)+1;if(room.duel)room.note='结果正在保存，请稍候'}
  }
+ // 只有正在交手时才会处理离场超时。等人和选宠期间使用各自的截止时间，
+ // 否则过去的离场时间会被重复设成闹钟，房间却始终无法推进。
+ private nextAlarm(room:Room,meta:DuelRoomMeta){
+  if(room.phase==='waiting')return meta.created+openMs;
+  if(room.phase==='picking')return room.deadline;
+  if(room.phase==='over')return room.settled?undefined:Date.now()+Math.min(600000,5000*2**Math.min(7,room.tries??0));
+  const times=room.deadline?[room.deadline]:[];
+  if(meta.battle){
+   if(room.absent[0]!==null)times.push(room.absent[0]+manualTurnMs);
+  }else for(const t of room.absent)if(t!==null)times.push(t+duelTurnMs);
+  return times.length?Math.min(...times):undefined;
+ }
  private async store(room:Room){
   await this.ctx.storage.put('room',room);
-  const meta=await this.meta(),times:number[]=[];
-  // Turn clocks and walk-outs only matter before the end. A player who left during the fight stays marked absent; that
-  // past moment kept setting an alarm that fired at once, round and round, after the duel was over (2026-12-12: about
-  // 750,000 Durable Object requests and SQL writes in a day and a half).
-  if(room.phase!=='over'){
-   if(room.deadline)times.push(room.deadline);
-   for(const t of room.absent)if(t!==null)times.push(t+duelTurnMs);
-   if(room.phase==='waiting'&&meta)times.push(meta.created+openMs);
-  }
-  // 5 seconds, then longer and longer (at most 10 minutes) while the club keeps refusing
-  if(room.phase==='over'&&!room.settled)times.push(Date.now()+Math.min(600000,5000*2**Math.min(7,room.tries??0)));
-  if(times.length)await this.ctx.storage.setAlarm(Math.min(...times));else await this.ctx.storage.deleteAlarm();
+  const meta=await this.meta(),next=meta&&this.nextAlarm(room,meta);
+  if(next===undefined)await this.ctx.storage.deleteAlarm();
+  else await this.ctx.storage.setAlarm(next);
  }
  /** Each player sees the room from their side: their own pets to pick from, never the random numbers to come. */
  private send(room:Room,meta:DuelRoomMeta){

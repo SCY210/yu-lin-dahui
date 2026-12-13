@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createClubRefresh,jitterDelay,syncFailureVisible} from '../lib/client/club-refresh';
-import {clubRefreshVersion} from '../lib/client/club-scope';
+import {createClubRefresh,createPendingRead,createRefreshDelay,jitterDelay,syncFailureVisible} from '../lib/client/club-refresh';
+import {clubRefreshVersion,homeRefreshVersion} from '../lib/client/club-scope';
 
 const tick=async()=>{await Promise.resolve();await Promise.resolve();await Promise.resolve()};
 
@@ -14,6 +14,59 @@ test('adaptive browsing backs off after unchanged replies, then wakes immediatel
  const before=calls;visible=true;revision++;poll.wake();assert.equal(calls,before+1);await tick();assert.equal(delay,15000);
  poll.stop();assert.equal(scheduled,null);
 });
+test('空闲首页一小时只需 63 次读取，临近活动、截止或版本变化时恢复短间隔',()=>{
+ let now=1000000;
+ const data={revision:1,me:{id:'p1'},events:[] as {status:string;start:number;end:number;signupDeadline:number;cancelDeadline:number}[]};
+ const policy=createRefreshDelay({base:15000,maximum:60000,version:x=>homeRefreshVersion(x,now)});
+ let calls=0;
+ for(let t=0;t<3600000;t+=policy.next(data))calls++;
+ assert.equal(calls,63);
+ assert.equal(policy.next({...data,revision:2}),15000);
+ assert.equal(policy.next({...data,me:{id:'p2'}}),15000);
+ const event={status:'open',start:now+300000,end:now+3600000,signupDeadline:now+150000,cancelDeadline:now+270000};
+ data.events=[event];
+ assert.ok(homeRefreshVersion(data,now));
+ now+=30000;
+ for(let i=0;i<6;i++)assert.equal(policy.next(data),15000);
+ assert.equal(homeRefreshVersion(data,event.cancelDeadline),null);
+ assert.equal(homeRefreshVersion(data,event.start-120000),null);
+ assert.equal(homeRefreshVersion(data,event.end),null);
+ assert.ok(homeRefreshVersion(data,event.end+1));
+ event.status='live';assert.equal(homeRefreshVersion(data,event.end+1),null);
+ event.status='cancelled';assert.ok(homeRefreshVersion(data,event.start));
+ const live=createRefreshDelay({base:3000,maximum:3000,version:clubRefreshVersion});
+ for(let i=0;i<10;i++)assert.equal(live.next(data),3000);
+});
+
+test('只合并相同范围正在进行的轮询，主动刷新、写入后、切换账号和视图必须重新读取',async()=>{
+ const reads=createPendingRead<number>(),finish:((n:number)=>void)[]=[];
+ const load=()=>new Promise<number>(resolve=>finish.push(resolve));
+ const first=reads.run('a',true,load);
+ for(let i=0;i<20;i++)assert.equal(reads.run('a',true,load),first);
+ const newer=reads.run('a',false,load);
+ assert.notEqual(newer,first);assert.equal(finish.length,2);
+ finish[0](1);await first;
+ assert.equal(reads.run('a',true,load),newer,'旧响应不能清掉较新的读取');
+ const other=reads.run('b',true,load);assert.notEqual(other,newer);
+ reads.reset();
+ const back=reads.run('b',true,load);assert.notEqual(back,other);
+ finish.slice(1).forEach((fn,i)=>fn(i+2));
+ assert.deepEqual(await Promise.all([newer,other,back]),[2,3,4]);
+ await assert.rejects(reads.run('b',true,async()=>{throw Error('offline')}));
+ assert.equal(await reads.run('b',true,async()=>5),5);
+});
+
+test('轮询期间收到强制刷新，完成后只补一次且不复用原请求',async()=>{
+ const flags:boolean[]=[];
+ let release=()=>{};
+ const poll=createClubRefresh({refresh:urgent=>{flags.push(urgent);return new Promise<void>(resolve=>{release=resolve})},
+  available:()=>true,schedule:()=>0,cancel:()=>{}});
+ poll.wake();poll.wake();release();await tick();
+ assert.deepEqual(flags,[false,true]);
+ release();await tick();poll.wake();assert.deepEqual(flags,[false,true,true]);
+ poll.stop();release();
+});
+
 function fixture(available=true){
  let calls=0;const state={available};const waits:{resolve:()=>void;reject:()=>void}[]=[],timers=new Map<number,()=>void>();let sequence=0;
  const poll=createClubRefresh({refresh:()=>{calls++;return new Promise<void>((resolve,reject)=>waits.push({resolve,reject:()=>reject(new Error('offline'))}))},available:()=>state.available,schedule:callback=>{const id=++sequence;timers.set(id,callback);return id},cancel:id=>timers.delete(id as number)});

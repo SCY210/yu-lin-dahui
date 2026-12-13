@@ -56,8 +56,8 @@ import {ChristmasHero} from './christmas';
 import {SpringHero} from './spring-festival';
 import {FestivalHeroes} from './festivals';
 import {isClubResponse} from '../lib/client/club-response';
-import {createClubRefresh,syncFailureVisible} from '../lib/client/club-refresh';
-import {requestedActivity,scopePending,validResponseScope,clubRefreshVersion} from '../lib/client/club-scope';
+import {createClubRefresh,createPendingRead,syncFailureVisible} from '../lib/client/club-refresh';
+import {requestedActivity,scopePending,validResponseScope,clubRefreshVersion,homeRefreshVersion} from '../lib/client/club-scope';
 import {fastLineupRefresh,liveLineupFormChanged,readBelowRevision} from '../lib/client/lineup-sync';
 import {fetchReadWithRetry,fetchWithWakeRetry} from '../lib/client/wake-recovery';
 import {clubPartsHeader,clubPartsRequest,mergeClubParts,type HeldClubParts} from '../lib/client/club-parts';
@@ -164,11 +164,10 @@ export default function ClubApp(){
  // parts changed since. It is never shown by itself, only used to complete what the server answers.
  const [diskRead]=useState(()=>typeof window==='undefined'?null:readClubCache()),diskReadUsed=useRef(false),[cacheWriter]=useState(()=>createClubCacheWriter());
  const readKey=JSON.stringify([activityScope,period,year]),currentReadKey=useRef(readKey);currentReadKey.current=readKey;
- useLayoutEffect(()=>{refreshSequence.current++;readValidator.current=null},[activityScope,period,year]);
  const minimumReadRevision=useRef(0),lineupFormSnapshot=useRef<Form|null>(null);
  useLayoutEffect(()=>{lineupFormSnapshot.current=form},[form]);
  const failedRefreshes=useRef(0),lastSynced=useRef(Date.now());
- const refresh=useCallback(async(options?:{full?:boolean;manual?:boolean})=>{
+ const loadView=useCallback(async(options?:{full?:boolean;manual?:boolean})=>{
   if(sessionInvalidated.current||readKey!==currentReadKey.current)return;
   const request=++refreshSequence.current,snapshot=dataSnapshot.current,requestScope=options?.full?'':activityScope;
   const validator=readValidator.current?.period===period&&readValidator.current.year===year&&readValidator.current.scope===requestScope&&snapshot?.me?readValidator.current:null;
@@ -225,12 +224,32 @@ export default function ClubApp(){
   }}
   finally{if(request===refreshSequence.current)setLoading(false)}
  },[period,year,activityScope,readKey,diskRead,cacheWriter]);
+ const [reads]=useState(()=>createPendingRead<Awaited<ReturnType<typeof loadView>>>());
+ useLayoutEffect(()=>{
+  refreshSequence.current++;readValidator.current=null;reads.reset();
+ },[activityScope,period,year,reads]);
+ const refresh=useCallback((options?:{full?:boolean;manual?:boolean;automatic?:boolean})=>{
+  if(sessionInvalidated.current||readKey!==currentReadKey.current)return Promise.resolve(undefined);
+  const key=JSON.stringify([readKey,!!options?.full,dataSnapshot.current?.me?.id,minimumReadRevision.current]);
+  return reads.run(key,!!options?.automatic&&!options.manual&&!options.full,()=>loadView(options));
+ },[loadView,readKey,reads]);
  // 首领的气血由手机按时间自己算（raidProject），不用勤问：自己那一场在打 10 秒一刷，只有别人在打 15 秒一刷，好让新出手的人很快算进来
  const raid=page==='pets'?data?.treasureShop?.pets?.battle?.raid?.raid:undefined;
  // a live raid is followed on its own (app/pet-raid.tsx useFreshRaid); the whole view then every 30–60 seconds
  const raidPoll=raid?.live?.length?30000:0;
  const liveRefreshing=(page==='events'&&tab==='rounds'&&(!data||scopePending(data,activityScope)))||fastLineupRefresh(page,eventId,tab,data);
- useEffect(()=>{if(page==='simulation')return;const poll=createClubRefresh({refresh,available:()=>!document.hidden&&navigator.onLine,schedule:(callback,delay)=>setTimeout(callback,delay),cancel:timer=>clearTimeout(timer as ReturnType<typeof setTimeout>)},{base:liveRefreshing?3000:raidPoll||15000,maximum:liveRefreshing?3000:raidPoll?60000:(page==='home'||activityScope?15000:60000),version:clubRefreshVersion});const wake=()=>poll.wake(),wakeSoon=()=>poll.wakeSoon(),immediate=['offline','yulin:push-changed','yulin:club-stale'],spread=['online','focus','pageshow'];document.addEventListener('visibilitychange',wakeSoon);for(const name of immediate)window.addEventListener(name,wake);for(const name of spread)window.addEventListener(name,wakeSoon);return()=>{poll.stop();document.removeEventListener('visibilitychange',wakeSoon);for(const name of immediate)window.removeEventListener(name,wake);for(const name of spread)window.removeEventListener(name,wakeSoon)}},[refresh,liveRefreshing,raidPoll,page,activityScope]);
+ useEffect(()=>{if(page==='simulation')return;
+  const poll=createClubRefresh({
+   refresh:urgent=>refresh({automatic:!urgent}),
+   available:()=>!document.hidden&&navigator.onLine,
+   schedule:(callback,delay)=>setTimeout(callback,delay),
+   cancel:timer=>clearTimeout(timer as ReturnType<typeof setTimeout>),
+  },{
+   base:liveRefreshing?3000:raidPoll||15000,
+   maximum:liveRefreshing?3000:activityScope?15000:60000,
+   version:page==='home'?homeRefreshVersion:clubRefreshVersion,
+  });
+  const wake=()=>poll.wake(),wakeSoon=()=>poll.wakeSoon(),immediate=['offline','yulin:push-changed','yulin:club-stale'],spread=['online','focus','pageshow'];document.addEventListener('visibilitychange',wakeSoon);for(const name of immediate)window.addEventListener(name,wake);for(const name of spread)window.addEventListener(name,wakeSoon);return()=>{poll.stop();document.removeEventListener('visibilitychange',wakeSoon);for(const name of immediate)window.removeEventListener(name,wake);for(const name of spread)window.removeEventListener(name,wakeSoon)}},[refresh,liveRefreshing,raidPoll,page,activityScope]);
  // The screens a member opens next (活动详情、排名、道友、表单、记分) are separate downloads. Fetch them once the phone is idle,
  // so the first tap shows the screen at once instead of 「正在加载…」. Skipped on data saver or 2G; a failed fetch is ignored and
  // the screen still loads on demand.
@@ -245,14 +264,14 @@ export default function ClubApp(){
  },[signedIn]);
  useEffect(()=>{
   const invalidate=(sessionChanged=true)=>{
-   if(sessionInvalidated.current)return;sessionInvalidated.current=true;if(sessionChanged){cacheWriter.stop();void clearClubCache()}readValidator.current=null;heldParts.current=null;refreshSequence.current++;dataSnapshot.current=null;
+   if(sessionInvalidated.current)return;sessionInvalidated.current=true;reads.reset();if(sessionChanged){cacheWriter.stop();void clearClubCache()}readValidator.current=null;heldParts.current=null;refreshSequence.current++;dataSnapshot.current=null;
    flushSync(()=>{setData(null);setForm(null);setDanger(null);setPreview(null);setBinding(false);setChangingPassword(false);setChangingUsername(false);setBusy(false);setError('');setLoading(true)});
    location.replace('/');
   };
   const sync=listenForSessionChanges(()=>invalidate()),restore=(event:PageTransitionEvent)=>{if(event.persisted)invalidate(false)};
   window.addEventListener('pageshow',restore);
   return()=>{sync.stop();window.removeEventListener('pageshow',restore)};
- },[cacheWriter]);
+ },[cacheWriter,reads]);
  async function action(action:string,payload:Record<string,unknown>,close=true,quiet=false){
   if(sessionInvalidated.current)throw new Error('登录状态已更新，请重新登录');
   if(actionInFlight.current)throw new Error('正在保存，请稍候');
