@@ -51,6 +51,7 @@ try{
   const b=battle();b.opponents=[{...b.opponents[0],kind:'baize',speed:10.3}];
   await mount(React.createElement(PetBattleSection,{data:data(b,[pet({kind:'tiger',nature:'calm'})]),open,run,busy:false}));
   assert.ok(page().includes('速度 10.300')&&page().includes('速度高的一方先出手'));
+  assert.doesNotMatch(page(),/首领战另算|10\.800/);
   await act(()=>buttons().find(x=>text(x)==='挑战').props.onClick());
   assert.match(forms.at(-1).description,/我方 10\.300，对方 10\.300，同速/);
   forms.length=0;

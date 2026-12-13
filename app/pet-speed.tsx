@@ -18,7 +18,6 @@ export function SpeedHelp({pet,version=battleRulesVersion}:{pet?:SpeedPet;versio
      <p><b>自己出招、团体战、约战和练习：</b>首发速度高的先出手，同速守方先（约战为被挑战方），之后轮流行动。</p>
      <p>以上模式中，成年或化形的谱尼有永恒魂印，当前气血比对手高时可优先行动。</p></>}
    <p>{base&&nature?'基础速度 '+base+'，性格「'+nature.name+'」'+(delta?(delta>0?'提高':'降低')+Math.round(Math.abs(delta)*100)+'%':'不改变速度')+'。':'图鉴显示基础速度，出战速度计入性格。'}等级不加速。通常显示三位小数，有第四位时也会显示。</p>
-   <p><b>首领战另算：</b>每回合按速度从高到低行动。同速时我方先，同一方按阵容顺序。雷纹白虎在首领战仍使用原基础速度 10.800。</p>
   </div>
  </details>;
 }

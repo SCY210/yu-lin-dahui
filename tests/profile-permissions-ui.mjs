@@ -67,5 +67,19 @@ try{
  await act(()=>ui.unmount());
  await act(async()=>{ui=renderer.create(React.createElement(PlayerProfile,{p:ownerPlayer,ctx:{...ownerContext,data:{...ownerContext.data,bonds:{rows:[]}}}}));});
  assert.deepEqual(ui.root.findAll(node=>node.type==='details'&&String(node.props.className).includes('app-disclosure')).map(node=>text(node.findAllByType('summary')[0])).slice(0,4),['个人资料与打法','战拍与装备','道缘','比赛统计'],'道缘 comes right after the two fixed sections');
+ await act(()=>ui.unmount());calls.length=0;
+ const own={...player,id:'owner-player',protectedOwner:true,enabled:true,giftablePets:undefined};
+ await act(async()=>{ui=renderer.create(React.createElement(PlayerProfile,{p:own,ctx:ownerContext}));});
+ const selfGift=buttons().find(button=>text(button)==='给自己赠蛋');assert.ok(selfGift,'宗主自己的档案不等赠予清单也有入口');
+ await act(()=>selfGift.props.onClick());
+ {const f=calls.pop();assert.equal(f[1],'petGift');assert.equal(f[2].kind,'');
+  const kinds=f[3][0].options.map(x=>x[0]);assert.ok(kinds.includes('feiyue')&&kinds.includes('dijiang'));
+  assert.ok(['baize','wolf','puni','qinglong'].every(x=>!kinds.includes(x)));
+  assert.throws(()=>f[4]({kind:'baize'}),/请选择/);
+  assert.deepEqual(f[4]({kind:'feiyue',playerId:'another-player'}),{kind:'feiyue',playerId:'owner-player'});
+ }
+ await act(()=>ui.unmount());
+ await act(async()=>{ui=renderer.create(React.createElement(PlayerProfile,{p:{...player,giftablePets:['feiyue']},ctx}));});
+ assert.ok(buttons().every(button=>!/给自己赠蛋|赠予灵蛋/.test(text(button))),'普通成员没有赠蛋入口');
  console.log('PASS profile controls: gender-only dialog contains one field, avatar/rename/upload/delete controls absent, existing racket photo remains visible; verified owner gets full profile, rename, avatar, frame swap and racket controls; 道缘 follows 个人资料与打法 and 战拍与装备.');
 }finally{if(ui)await act(()=>ui.unmount());delete globalThis.IS_REACT_ACT_ENVIRONMENT}

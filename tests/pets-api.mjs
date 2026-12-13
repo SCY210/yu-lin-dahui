@@ -373,5 +373,13 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
  assert.equal(audits(await api.load()).length,2);
  console.log('PASS 宗主同种灵蛋重复赠送、并发重发、按颗收回、容量及对手隐私');
  }
+ const selfView=(await (await get('owner')).json()).players.find(p=>p.id==='p0');
+ assert.ok(selfView.protectedOwner&&selfView.giftablePets.includes('feiyue'));
+ const selfBefore=(await api.load()).players.find(p=>p.id==='p0').pets?.items?.length??0;
+ for(let i=0;i<2;i++){
+  const result=await post('owner','petGift',{playerId:'p0',kind:'feiyue'});
+  assert.equal(result.status,200,await result.clone().text());
+ }
+ assert.equal((await api.load()).players.find(p=>p.id==='p0').pets.items.length,selfBefore+2);
  console.log('PASS pets API: envelope replay key, stale-revision claim, warm, pill and egg purchase, one egg each, owner-only gifts and take-back with refund, no double charge, private records');
 }finally{db.close();Date.now=originalNow;delete globalThis.__petsApi}

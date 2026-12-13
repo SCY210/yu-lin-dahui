@@ -59,6 +59,8 @@ export const petPokeEggPrice=100;
  * 首领战结束以后宝阁才卖昆仑灵蛋。不进免费领取、灵蛋和宝可梦灵蛋，宗主也不能单独赠送。 */
 export const petRaidKinds:PetKind[]=['wolf','panda','leopard','baize'];
 export const isRaidPet=(kind:string)=>(petRaidKinds as string[]).includes(kind);
+/** 宗主可以手动选择的灵蛋；与是否已有同种无关。 */
+export const manualGiftKind=(kind:PetKind)=>!isRaidPet(kind)&&!isExclusivePet(kind);
 /** 昆仑灵蛋（2026-12-11 宗主定）：首领战结束以后（不论打没打赢）宝阁才上架，默认 100 羽币一颗，霜月白狼、竹灵熊猫、踏雪灵豹各 33%，昆仑白泽 1%。 */
 export const petKunlunRare={kind:'baize' as PetKind,chance:0.01};
 export const petKunlunEggOdds:{kind:PetKind;chance:number}[]=petRaidKinds.map(kind=>({kind,chance:kind===petKunlunRare.kind?petKunlunRare.chance:(1-petKunlunRare.chance)/(petRaidKinds.length-1)}));
