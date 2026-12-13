@@ -97,6 +97,25 @@ try{
  assert.deepEqual(forms.at(-1).convert({petId:'e1',quantity:5}),{petId:'e1',fruit:5});
  await act(()=>button('喂蟠桃 · 选几个（最多 2 个）').props.onClick());
  assert.equal(forms.at(-1).action,'petPeachFeed');assert.deepEqual(forms.at(-1).convert({petId:'e1',quantity:2}),{petId:'e1',quantity:2});
+ // 同一个背包切换灵宠：今日已用完不删除图标，另一只照常可喂；买入后原位恢复。
+ const picked=pet({id:'empty',kind:'zhulong',name:'小烛',stage:'adult',inNest:false,care:{...care,fruit:3}});
+ const fresh=pet({id:'ready',kind:'fire',name:'小狸',stage:'baby',inNest:false});
+ const stock={name:'灵果',price:10,held:0,holdLimit:50,free:3};
+ const fruitTiles=()=>buttons().filter(b=>b.props.className==='pet-tile'&&text(b).startsWith('灵果'));
+ const oneFruit=()=>{const found=fruitTiles();assert.equal(found.length,1,'灵果应保留一个图标');return found[0]};
+ await mount(data({items:[picked,fresh],fruit:stock}));
+ assert.equal(oneFruit().props.disabled,true);assert.match(text(oneFruit()),/免费已用完/);
+ assert.match(oneFruit().props['aria-label'],/暂无库存/);
+ await act(()=>button('小狸').props.onClick());assert.equal(oneFruit().props.disabled,false);
+ await act(()=>oneFruit().props.onClick());assert.deepEqual(forms.at(-1).values,{petId:'ready',quantity:3});
+ await act(()=>button('小烛').props.onClick());assert.equal(oneFruit().props.disabled,true);
+ const updatePets=pets=>act(()=>renderer.update(React.createElement(PetHome,{data:data(pets),open,run})));
+ await updatePets({items:[picked,fresh],fruit:{...stock,held:2}});
+ assert.match(text(oneFruit()),/可喂 2/);assert.equal(oneFruit().props.disabled,false);
+ await act(()=>oneFruit().props.onClick());assert.deepEqual(forms.at(-1).values,{petId:'empty',quantity:1});assert.equal(forms.at(-1).fields[0].max,2);
+ await updatePets({items:[{...picked,care}],fruit:stock});assert.match(text(oneFruit()),/可喂 3/);
+ await updatePets({items:[{...picked,away:{byId:'other'}}],fruit:stock});assert.equal(fruitTiles().length,0);
+ await updatePets({eggs:[pet()],storage:[pet()],nest:'e1',fruit:stock});await showTab('仓库');assert.equal(fruitTiles().length,0);
  // 性格: shown with what it does; 洗心丹 draws another one for 羽币 after a confirmation that lists the odds
  await mount(data({items:[pet({stage:'adult',inNest:false,nature:'brave'})],natureItem:{name:'洗心丹',price:100}}));
  assert.ok(page().includes('性格 · 勇猛'));assert.ok(page().includes('攻击 +5%，防御 −6%'));
@@ -359,6 +378,11 @@ try{
  await mount(data({...careStock,items:[cappedPet]}));
  assert.ok(page().includes('普通培养上限 Lv.25，更高等级只能由宗主直接提升'));
  assert.ok(!button('喂灵果 · 选几个')&&!button('喂蟠桃 · 选几个'));
+ assert.equal(oneFruit().props.disabled,true);assert.match(oneFruit().props['aria-label'],/培养已达上限，气血已满/);
+ await updatePets({...careStock,items:[{...cappedPet,fruitForHealing:2}]});
+ assert.equal(oneFruit().props.disabled,false);assert.match(text(oneFruit()),/可喂 2/);
+ await updatePets({...careStock,items:[{...cappedPet,level:100,fruitForHealing:0}]});
+ assert.equal(oneFruit().props.disabled,true);assert.match(text(oneFruit()),/满血/);
  await mount(data({...careStock,items:[{...cappedPet,fruitForHealing:2}]}));
  await act(()=>button('喂灵果 · 选几个（可喂 2 个）').props.onClick());
  assert.equal(forms.at(-1).fields[0].max,2);
@@ -402,9 +426,16 @@ try{
  events.pointerup(touch);
  events.pointerdown(touch);hold();events.pointerup(touch);
  assert.equal($('tools').hidden,false);
- ctx.visitor=true;ctx.ui();assert.equal($('fruitBtn').hidden,true);
+ // 未就绪、灵蛋、访客、被羁押、图鉴预览一律不允许喂。原因随新状态切换。
+ vm.runInContext(html.slice(html.indexOf('const canFeed ='),html.indexOf('function fruitStart()'))+'\nthis.feedable=canFeed;',ctx);
+ assert.equal(ctx.feedable(),true);
+ ctx.capOf=()=>0;ctx.ui();assert.ok($('fruitBtn').disabled&&!$('fruitBtn').hidden&&!ctx.feedable());
+ ctx.capOf=()=>2;ctx.ui();assert.ok(!$('fruitBtn').disabled&&ctx.feedable());
+ ctx.modelLoading=true;ctx.ui();assert.ok($('fruitBtn').disabled&&!ctx.feedable());ctx.modelLoading=false;
+ ctx.cur.away=true;ctx.ui();assert.ok($('fruitBtn').hidden&&!ctx.feedable());ctx.cur.away=false;
+ ctx.visitor=true;ctx.ui();assert.ok($('fruitBtn').hidden&&!ctx.feedable());
  ctx.showTools(false);ctx.visitor=false;ctx.st.stage='egg';ctx.cur={stage:'egg',inNest:true};ctx.ui();
- assert.match($('hint').textContent,/捂蛋/);
+ assert.match($('hint').textContent,/捂蛋/);assert.ok($('fruitBtn').hidden&&!ctx.feedable());
  assert.ok(!$('hint').hidden&&$('tools').hidden);
  ctx.bookPreview=true;ctx.visitor=true;ctx.st.stage='adult';ctx.cur={stage:'adult'};ctx.B.crawl={enabled:false};
  ctx.audioInit=ctx.tap=ctx.hitPart=()=>assert.fail('图鉴不触发声音、互动或照顾');ctx.ui();
@@ -413,6 +444,26 @@ try{
  assert.ok($('tools').hidden&&$('stylePicker').hidden&&$('crawlBtn').hidden&&!ctx.A.pet);
  ctx.A.userYaw=0;ctx.kick=()=>{};events.keydown({key:'ArrowRight',preventDefault(){}});
  assert.ok(ctx.A.userYaw>0,'键盘也能旋转预览');
+ ctx.visitor=false;ctx.ui();assert.ok($('fruitBtn').hidden&&!ctx.feedable());
+ // 实际三维相机配合前后左右嘴部位置。低帧率的第一帧也要看得见，不能直接没入模型。
+ const meal=vm.createContext({window:{}});
+ vm.runInContext(readFileSync('public/lingchong/three.min.js','utf8'),meal);
+ const {Vector3,PerspectiveCamera}=meal.THREE;
+ meal.root={position:new Vector3(0,0,.2)};meal.B={frame:{radius:1.55}};
+ meal.camera=new PerspectiveCamera(35,1,.1,100);meal.camera.position.set(0,1.9,5);meal.camera.lookAt(0,.82,0);meal.camera.updateMatrixWorld();
+ vm.runInContext(html.slice(html.indexOf('const ease ='),html.indexOf('function angLerp('))+
+   html.slice(html.indexOf('function fruitStart()'),html.indexOf('function feedNow()')),meal);
+ for(const [x,y,z] of [[0,1,1],[0,1,-1],[1.2,1.4,0],[-1.2,2.1,0]]){
+  const mouth=new Vector3(x,y,z);meal.beakWorld=(out=new Vector3())=>out.copy(mouth);
+  const start=meal.fruitStart(),screen=start.clone().project(meal.camera);
+  assert.ok(Math.abs(screen.x)<=.71&&Math.abs(screen.y)<=.66);
+  assert.ok(start.z-.15>meal.root.position.z+meal.B.frame.radius,'灵果出现在转身边界之外');
+  const f={start,mesh:{position:start.clone()}};
+  meal.moveMeal(f,.16,.05);assert.ok(f.mesh.position.equals(start));
+  meal.moveMeal(f,.72,.05);assert.ok(f.mesh.position.distanceTo(mouth)<1e-6);
+  const dragged={mesh:{position:new Vector3(0,1,0)}};meal.moveMeal(dragged,.01,.025);
+  assert.ok(dragged.mesh.position.distanceTo(new Vector3(0,1,0).lerp(mouth,.3))<1e-6,'拖喂沿用松手位置');
+ }
 }
 
 /* 模型缓存：三个页面引用模型和 kit.js 时带同一个版本号，改模型时一起改，手机就不会用一小时内的旧模型 */

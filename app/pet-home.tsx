@@ -148,7 +148,7 @@ function PetStage({pet,warmedToday,wounded=false,fruits=0,queue}:{pet:Pet|null;w
  useEffect(()=>{state.current={pet,warmedToday,wounded,fruits}});
  const send=useCallback(()=>{
   const p=state.current.pet,w=frame.current?.contentWindow;if(!w)return;
-  w.postMessage({type:'lc:state',warmedToday:state.current.warmedToday,pet:p&&{id:p.id,kind:p.kind,stage:p.stage,name:p.name,hatch:p.hatch,inNest:p.inNest,canHatch:p.canHatch,wounded:state.current.wounded,fruits:state.current.fruits,trainingCapped:p.level>=petTrainingMaxLevel,trainingRoom:affinityRemaining(p.affinity,p.kind),fruitForHealing:p.fruitForHealing,care:{...p.care}}},location.origin);
+  w.postMessage({type:'lc:state',warmedToday:state.current.warmedToday,pet:p&&{id:p.id,kind:p.kind,stage:p.stage,name:p.name,hatch:p.hatch,inNest:p.inNest,canHatch:p.canHatch,wounded:state.current.wounded,away:!!p.away,fruits:state.current.fruits,trainingCapped:p.level>=petTrainingMaxLevel,trainingRoom:affinityRemaining(p.affinity,p.kind),fruitForHealing:p.fruitForHealing,care:{...p.care}}},location.origin);
  },[]);
  const saveCare=useEffectEvent((d:Record<string,unknown>)=>{
   if(typeof d.petId!=='string'||state.current.pet?.away)return;
@@ -179,7 +179,7 @@ function PetStage({pet,warmedToday,wounded=false,fruits=0,queue}:{pet:Pet|null;w
   };
   addEventListener('message',listen);return()=>removeEventListener('message',listen);
  },[queue,send]);
- const key=pet?[pet.id,pet.stage,pet.hatch,pet.inNest,pet.canHatch,pet.name,pet.level,pet.affinity,pet.fruitForHealing,fruits,warmedToday,wounded,JSON.stringify(pet.care)].join('|'):'none';
+ const key=pet?[pet.id,pet.stage,pet.hatch,pet.inNest,pet.canHatch,pet.name,pet.level,pet.affinity,!!pet.away,pet.fruitForHealing,fruits,warmedToday,wounded,JSON.stringify(pet.care)].join('|'):'none';
  useEffect(()=>{if(ready)send()},[ready,key,send]);
  // 破壳 is confirmed when the stage has played it (lc:hatched); a device without 3D cannot play it, so it confirms here
  const hatchAsked=useRef<string|null>(null);
@@ -507,17 +507,22 @@ function FeedTiles({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open'
  const f=pets.fruit,peach=pets.peach;if(pet.away||pet.stage==='egg')return null;
  const room=affinityRemaining(pet.affinity,pet.kind);
  const freeLeft=f?Math.max(0,f.free-((pet.care as Record<string,number>|undefined)?.fruit??0)):0;
- const fruitMost=f?Math.min(100,freeLeft+f.held,Math.max(Math.ceil(room/petCareRules.fruit.gain),pet.fruitForHealing??0)):0;
+ const useful=Math.max(Math.ceil(room/petCareRules.fruit.gain),pet.fruitForHealing??0);
+ const fruitMost=f?Math.min(100,freeLeft+f.held,useful):0;
+ const unavailable=useful<1?{sub:'满血·达限',why:'培养已达上限，气血已满'}:{sub:'免费已用完',why:'今日免费已用完，暂无库存'};
  const peachMost=peach?Math.min(peach.held,Math.ceil(room/peach.gain)):0;
- const feedFruit=()=>open(`喂${f!.name}`,'petCare',{petId:pet.id,quantity:Math.max(1,Math.min(fruitMost,freeLeft))},[{key:'quantity',label:`喂几个（最多 ${fruitMost} 个）`,type:'number',min:1,max:fruitMost,step:1}],
-  v=>({petId:v.petId,fruit:Number(v.quantity)}),
-  `给「${title(pet)}」喂${f!.name}：先喂今天免费的（还剩 ${freeLeft} 个），再喂存着的（${f!.held} 个）。未到培养上限时每个最多加 ${petCareRules.fruit.gain} 亲密，且回 ${Math.round(battleRecovery.fruit*100)}% 气血。`+(pets.support?.active&&pet.level<10?'扶持期间，免费灵果的亲密在 10 级前翻倍。':''));
+ const feedFruit=()=>{
+  if(!f||busy||fruitMost<1)return;
+  open(`喂${f.name}`,'petCare',{petId:pet.id,quantity:Math.max(1,Math.min(fruitMost,freeLeft))},[{key:'quantity',label:`喂几个（最多 ${fruitMost} 个）`,type:'number',min:1,max:fruitMost,step:1}],
+   v=>({petId:v.petId,fruit:Number(v.quantity)}),
+   `给「${title(pet)}」喂${f.name}：先喂今天免费的（还剩 ${freeLeft} 个），再喂存着的（${f.held} 个）。未到培养上限时每个最多加 ${petCareRules.fruit.gain} 亲密，且回 ${Math.round(battleRecovery.fruit*100)}% 气血。`+(pets.support?.active&&pet.level<10?'扶持期间，免费灵果的亲密在 10 级前翻倍。':''));
+ };
  const feedPeach=()=>open(`喂${peach!.name}`,'petPeachFeed',{petId:pet.id,quantity:1},[{key:'quantity',label:`喂几个（最多 ${peachMost} 个）`,type:'number',min:1,max:peachMost,step:1}],
   v=>({petId:v.petId,quantity:Number(v.quantity)}),
   `给「${title(pet)}」喂${peach!.name}，每个最多加 ${peach!.gain} 亲密。当前 Lv.${pet.level}，最多培养至 Lv.${petTrainingMaxLevel}。`);
- if(fruitMost<1&&peachMost<1)return null;
  return <>
-  {fruitMost>0&&<ItemTile kind="fruit" name={f!.name} sub={`可喂 ${fruitMost}`} label={`喂${f!.name} · 选几个（可喂 ${fruitMost} 个）`} disabled={busy} onClick={feedFruit}/>}
+  {f&&<ItemTile kind="fruit" name={f.name} sub={fruitMost>0?`可喂 ${fruitMost}`:unavailable.sub}
+   label={fruitMost>0?`喂${f.name} · 选几个（可喂 ${fruitMost} 个）`:`${f.name} · ${unavailable.why}`} disabled={busy||fruitMost<1} onClick={feedFruit}/>}
   {peachMost>0&&<ItemTile kind="peach" name={peach!.name} sub={`存 ${peachMost}`} label={`喂${peach!.name} · 选几个（最多 ${peachMost} 个）`} disabled={busy} onClick={feedPeach}/>}
  </>;
 }

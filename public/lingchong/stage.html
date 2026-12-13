@@ -197,6 +197,7 @@ function addAff(n, kind) {
   return true;
 }
 const tools = $('tools');
+const mayFeed = () => !bookPreview && !visitor && cur && cur.stage !== 'egg' && !cur.away;
 function showTools(open) {
   if (bookPreview) return;
   tools.hidden = !open;
@@ -212,8 +213,8 @@ function ui() {
   const fruitLeft = Math.max(0, capOf('fruit') - used('fruit'));
   $('fruitN').textContent = fruitLeft;
   $('throwN').textContent = (visitor ? visitThrows : day.throws) + '/' + THROW_MAX;
-  $('fruitBtn').disabled = modelLoading || fruitLeft <= 0;
-  $('fruitBtn').hidden = visitor || st.stage === 'egg';
+  $('fruitBtn').hidden = !mayFeed();
+  $('fruitBtn').disabled = $('fruitBtn').hidden || modelLoading || fruitLeft <= 0;
   $('shuttleBtn').hidden = st.stage === 'egg';
   const hint = $('hint');
   hint.textContent = weary() ? (visitor ? '它重伤了，没精神…' : '重伤了，没精神…气血回到 25% 就好')
@@ -577,12 +578,25 @@ const fruitBtn = $('fruitBtn');
 /* 喂灵果 (2026-12-11): a tap feeds it at once; dragging it to the pet still works, and letting go anywhere near its head
    counts too. Before, only a drop right at the mouth counted, and some models' mouths were hard to hit, so they "would
    not eat". */
-const canFeed = () => used('fruit') < capOf('fruit') && !fruit && !shot && !modelLoading && !B.egg;
+const canFeed = () => mayFeed() && used('fruit') < capOf('fruit') && !fruit && !shot && !modelLoading && !B.egg;
+// 点喂时从镜头前方飞到嘴边。复用现有转身半径，避免灵宠背对镜头时整颗果子藏在模型里。
+function fruitStart() {
+  const pos = beakWorld(new THREE.Vector3()).project(camera);
+  pos.x = THREE.MathUtils.clamp(pos.x + .14, -.7, .7);
+  pos.y = THREE.MathUtils.clamp(pos.y + .2, -.65, .65);
+  pos.unproject(camera);
+  const front = root.position.z + B.frame.radius + .22;
+  return pos.lerp(camera.position, THREE.MathUtils.clamp((front - pos.z) / (camera.position.z - pos.z), 0, .8));
+}
+function moveMeal(f, p, dt) {
+  if (f.start) f.mesh.position.lerpVectors(f.start, beakWorld(), ease(THREE.MathUtils.clamp((p - .2) / .45, 0, 1)));
+  else f.mesh.position.lerp(beakWorld(), Math.min(1, dt * 12));
+}
 function feedNow() {
   setCrawl(false);
   A.lastInteraction = clock();
-  fruit = { mesh: makePeach(), state: 'eat', t0: clock(), vel: new THREE.Vector3() };
-  fruit.mesh.position.copy(beakWorld()).add(new THREE.Vector3(0, 0.3, 0.4)); scene.add(fruit.mesh);
+  fruit = { mesh: makePeach(), state: 'eat', t0: clock(), start: fruitStart(), vel: new THREE.Vector3() };
+  fruit.mesh.position.copy(fruit.start); scene.add(fruit.mesh);
   eat();
 }
 function eat() {
@@ -849,7 +863,7 @@ function update(now, dt) {
   /* fruit motion */
   if (fruit) {
     const f = fruit, p = now - f.t0;
-    if (f.state === 'eat') { f.mesh.position.lerp(beakWorld(), Math.min(1, dt * 12)); f.mesh.scale.setScalar(Math.max(0.001, 1 - p / 1.0)); if (p > 1.05) { scene.remove(f.mesh); disposeTree(f.mesh); fruit = null; } }
+    if (f.state === 'eat') { moveMeal(f, p, dt); f.mesh.scale.setScalar(Math.max(0.001, 1 - p / 1.0)); if (p > 1.05) { scene.remove(f.mesh); disposeTree(f.mesh); fruit = null; } }
     else if (f.state === 'drop') { if (f.mesh.position.y > 0.14) { f.vel.y += -9 * dt; f.mesh.position.addScaledVector(f.vel, dt); } if (p > 0.6) f.mesh.scale.setScalar(Math.max(0.001, 1 - (p - 0.6) / 0.4)); if (p > 1) { scene.remove(f.mesh); disposeTree(f.mesh); fruit = null; } }
   }
   /* bubble */
