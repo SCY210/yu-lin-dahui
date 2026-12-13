@@ -13,15 +13,3 @@
 .pet-option>span{display:grid;min-width:0}
 .pet-option b{font-size:15px}
 .pet-option small{color:var(--muted-foreground,#6b6478);font-size:12px;line-height:1.35}
-
-.pet-grade{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;white-space:nowrap;line-height:1.55;font-size:11px;font-weight:700;letter-spacing:.04em;border-radius:5px;padding:0 6px;box-shadow:inset 0 0 0 1px #0001;background:#f4f6f7;color:#44505c}
-.pet-grade[data-grade="绿"]{background:#d7f6df;color:#165933}
-.pet-grade[data-grade="蓝"]{background:#daedff;color:#154e8a}
-.pet-grade[data-grade="紫"]{background:#efe2ff;color:#692d97}
-.pet-grade[data-grade="红"]{background:#ffe0e0;color:#9e1d2d}
-.pet-grade[data-grade="金"]{background:linear-gradient(120deg,#ffdf81,#fff0b7);color:#714309}
-.pet-grade[data-grade="传说"]{background:linear-gradient(115deg,#451d49,#872643);color:#ffe2a0;box-shadow:inset 0 0 0 1px #daa654}
-
-.pet-grade-guide{font-size:13px;line-height:1.6;padding:10px 12px;border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 15%,transparent);border-radius:12px;margin:10px 0}
-.pet-grade-guide summary{font-weight:600;cursor:pointer}
-.pet-grade-guide>div{display:grid;grid-template-columns:42px 1fr;gap:8px;align-items:baseline;margin:6px 0}

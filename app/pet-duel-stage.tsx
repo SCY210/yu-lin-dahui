@@ -3,7 +3,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
 import type {FightStage} from '../lib/domain/pet-battle-rules';
 import type {DuelState,DuelStep} from '../lib/domain/pet-duel-rules';
-import {PetGradeBadge,PetMark} from './pet-mark';
+import {PetMark} from './pet-mark';
 import {HpBar} from './pet-battle';
 import {arenaSrc,charmFacts,hitFacts,spiritFacts} from './pet-arena';
 
@@ -109,7 +109,7 @@ export function DuelStage({st,you,names,onPlaying,speed=1}:{st:DuelState;you:0|1
  useEffect(()=>{if(winner!==null&&!shown&&ready===src)post({type:'arena:end',winner})},[winner,shown,ready,src,post]);
  const bar=(i:0|1,k:number,p:Pet,mine:boolean)=><div className={mine?'':'right'}>
   <b>{mine?'你的':names[i]+'的'}{p.name||label(p.f.kind)}</b>
-  <small><PetGradeBadge kind={p.f.kind}/> {petStageNames[p.f.stage as FightStage]} Lv.{p.f.level} · {hpOf(i,k)}/{p.f.max}</small><HpBar hp={hpOf(i,k)} max={p.f.max} chip/></div>;
+  <small>{petStageNames[p.f.stage as FightStage]} Lv.{p.f.level} · {hpOf(i,k)}/{p.f.max}</small><HpBar hp={hpOf(i,k)} max={p.f.max} chip/></div>;
  return <div className="pd-stage">
   <div className="pb-replay-bars">{bar(you,actives[you],left,true)}{bar(them,actives[them],right,false)}</div>
   <div className={'pd-ring'+(flat&&shakeFlat(shown)?' shake':'')}>

@@ -3,16 +3,16 @@ import {onPetTab,takePetTab} from '../lib/client/pet-tab';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
-import {petGrade,petGrades,affinityFor,fedAffinity,feedGainOf,petCareRules,petMaxLevel,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petRaidKinds,isRaidPet,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
+import {affinityFor,fedAffinity,feedGainOf,petCareRules,petMaxLevel,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petRaidKinds,isRaidPet,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
 import {petBondBonus,petCompanionCoins,petTalents,talentStrength} from '../lib/domain/pet-buffs';
 import {FamilyStage,StageModeSwitch,atHome,useStageMode} from './pet-family';
 import {natureEffect,natureIds,natureOdds,natureTierNames,petNatures} from '../lib/domain/pet-natures';
-import {PetGradeBadge,PetMark,PetOption,eggColor} from './pet-mark';
+import {PetMark,PetOption,eggColor} from './pet-mark';
 import {deskPetEvent,deskPetOf,deskPetPick,deskPetShown,setDeskPetPick,setDeskPetShown} from './desk-pet';
 import {PetBattleSection,PetOwnerTools,PetVitals,battleNews} from './pet-battle';
 import {PetSkillPanel,WisdomCard} from './pet-skills';
 import {TourButton} from './new-feature-tour';
-import {battleRecovery,edgeOf,gradeRuleText} from '../lib/domain/pet-battle-rules';
+import {battleRecovery,edgeOf} from '../lib/domain/pet-battle-rules';
 import {useMinuteClock} from './use-minute-clock';
 import './pet-home.css';
 
@@ -195,7 +195,7 @@ export function PetHome({data,open,run,busy=false}:Props){
  return <div className="pet-home">
   <div className="pet-top">
    <div className="pet-head">
-    <h2>{pet?title(pet):'孵化巢空着'} {pet&&<PetGradeBadge kind={pet.kind}/>}{pet&&<span className="pet-seal">{petStageNames[pet.stage]}</span>}</h2>
+    <h2>{pet?title(pet):'孵化巢空着'}{pet&&<span className="pet-seal">{petStageNames[pet.stage]}</span>}</h2>
     {pet&&pet.stage!=='egg'&&<div className="pet-level"><p><b>亲密 Lv.{pet.level}</b><small>{pet.nextAffinity?` · ${count(pet.affinity)}/${count(pet.nextAffinity)} 点`:'（满级）'}</small></p><div className="pet-bar"><i style={{width:lv+'%'}}/></div>{pet.levelRestored&&pet.level===20&&<small>旧版满级已保留，新增亲密可继续升级。</small>}</div>}
    </div>
    <StageModeSwitch mode={mode} set={setMode} count={home.length}/>
@@ -211,7 +211,7 @@ export function PetHome({data,open,run,busy=false}:Props){
     {/* kept mounted on the other tabs too: a battle this member just started replays by itself when its record arrives */}
     <PetBattleSection data={data} open={open} run={run} busy={busy} viewId={pet?.id} active={shown==='battle'}/>
     {shown==='ring'&&<section className="pet-ring" aria-label="储物戒 · 灵宠"><p className="pet-note">储物戒里 {pets.items.length}/{pets.holdLimit} 只 · 点一只放到上面的舞台</p>{ringOrder(pets.items).map(p=><button type="button" key={p.id} className={'pet-card'+(p.id===pet?.id?' on':'')} aria-pressed={p.id===pet?.id} onClick={()=>view(p.id)}>
-     {p.stage==='egg'?<span className="pet-dot" style={{background:eggColor[p.kind]}} aria-hidden="true"/>:<PetMark kind={p.kind} stage={p.stage} size="ring"/>}<div><b>{title(p)} <PetGradeBadge kind={p.kind}/>{p.inNest&&<em>孵化巢中</em>}{p.carried&&<em>携带中</em>}{p.hidden&&pets.canHide&&<em>已隐藏</em>}{p.away&&<em className="away">被羁押</em>}{!p.away&&battle?.pets[p.id]?.wounded&&<em className="away">重伤 · 没精神</em>}</b><small>{p.stage==='egg'?(p.inNest?`孵化 ${half(p.hatch)}/${petHatchGames} 局`:'还没开始孵'):`${petStageNames[p.stage]} · ${label(p.kind)} · 陪伴 ${p.games} 局`}</small>{p.stats&&<small className="pet-ring-stats" aria-label="属性">亲密 Lv.{p.level} · 攻击 {p.stats.atk} · 防御 {p.stats.def} · 气血 {p.stats.hp}</small>}</div></button>)}
+     {p.stage==='egg'?<span className="pet-dot" style={{background:eggColor[p.kind]}} aria-hidden="true"/>:<PetMark kind={p.kind} stage={p.stage} size="ring"/>}<div><b>{title(p)}{p.inNest&&<em>孵化巢中</em>}{p.carried&&<em>携带中</em>}{p.hidden&&pets.canHide&&<em>已隐藏</em>}{p.away&&<em className="away">被羁押</em>}{!p.away&&battle?.pets[p.id]?.wounded&&<em className="away">重伤 · 没精神</em>}</b><small>{p.stage==='egg'?(p.inNest?`孵化 ${half(p.hatch)}/${petHatchGames} 局`:'还没开始孵'):`${petStageNames[p.stage]} · ${label(p.kind)} · 陪伴 ${p.games} 局`}</small>{p.stats&&<small className="pet-ring-stats" aria-label="属性">亲密 Lv.{p.level} · 攻击 {p.stats.atk} · 防御 {p.stats.def} · 气血 {p.stats.hp}</small>}</div></button>)}
      <DeskPetSwitch items={pets.items}/></section>}
     {shown==='shop'&&<section className="pet-shop" aria-label="商店"><p className="pet-note pet-purse">囊中 <b>{count(data.treasureShop.balance)}</b> 羽币 · 买下前都会先确认</p>
      <h3 className="pet-shop-h">灵蛋</h3>
@@ -260,13 +260,9 @@ export function PetBook({data}:{data:ClubData}){
  const listed=petCatalog.filter(c=>odds.has(c.id)),owned=new Set(pets.items.map(x=>x.kind).filter(k=>odds.has(k)));
  const tier={draw:'常见',rare:'珍稀',gift:'稀有'} as Record<string,string>;
  return <section className="pet-ring pet-book" aria-label="灵宠图鉴"><p className="pet-note">灵蛋里抽得到的共 {listed.filter(c=>!isRaidPet(c.id)).length} 种 · 首领战奖励 {petRaidKinds.length} 种 · 你已有 {owned.size} 种</p>
-  <details className="pet-grade-guide"><summary>斗法品级 · 白 绿 蓝 紫 红 金 传说</summary>
-   <p>{gradeRuleText}</p>
-   {petGrades.map(grade=>{const group=petCatalog.filter(p=>petGrade[p.id]===grade);return <div key={grade}><PetGradeBadge kind={group[0].id}/><span>{group.map(p=>p.label).join('、')}</span></div>})}
-  </details>
   {listed.map(c=>{const mine=pets.items.filter(x=>x.kind===c.id).length,edge=Math.round((edgeOf(c.id)-1)*100);
    return <div className={'pet-card pet-book-row'+(mine?'':' missing')} key={c.id}><span className="pet-book-forms" aria-hidden="true">{(['baby','adult','ascend'] as const).map(st=><PetMark key={st} kind={c.id} stage={st} size="ring"/>)}</span>
-    <div><b>{c.label}{mine>0&&<em>已有 {mine} 只</em>} <PetGradeBadge kind={c.id}/></b><small>{tier[c.pool]??''} · {c.element}{edge>0?` · 斗法 +${edge}%`:''}</small><small>{how(c.id,c.pool)}</small></div></div>;})}
+    <div><b>{c.label}{mine>0&&<em>已有 {mine} 只</em>}</b><small>{tier[c.pool]??''} · {c.element}{edge>0?` · 斗法 +${edge}%`:''}</small><small>{how(c.id,c.pool)}</small></div></div>;})}
  </section>;
 }
 
