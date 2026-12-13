@@ -103,6 +103,7 @@ try{
   assert.ok(posted.some(m=>m.type==='desk:state'&&m.depth>0),'it walks back down');
   assert.ok(posted.some(m=>m.type==='desk:state'&&m.sleep===true),'then it dozes');
   assert.equal(at().y,ground,'asleep on the bottom bar');
+  assert.equal(frames.length,0,'桌宠睡着后容器停止逐帧定位');
   // 用固定时钟验证满一分钟，不依赖浏览器帧耗时和随机待机动作。
   const start=Math.ceil(performance.now());
   clockShift=0;performance.now=()=>start+clockShift;

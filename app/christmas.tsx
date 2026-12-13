@@ -29,12 +29,17 @@ function SnowFall({heavy}:{heavy:boolean}){
  useEffect(()=>{
   const canvas=ref.current,ctx=canvas?.getContext('2d');
   if(!canvas||!ctx||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
-  let width=0,height=0,frame=0,last=0;const flakes:Flake[]=[];
+  const mobile=window.matchMedia?.('(pointer: coarse)').matches||navigator.maxTouchPoints>0;
+  let width=0,height=0,frame=0,last=0,due=0;
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  const flakes:Flake[]=[];
   const make=(top:boolean):Flake=>{const crystal=Math.random()<.16,r=crystal?3.4+Math.random()*3:1+Math.random()*2.4;return {x:Math.random()*width,y:top?-10-Math.random()*40:Math.random()*height,r,vy:(crystal?16:20)+r*7+Math.random()*12,sway:6+Math.random()*16,phase:Math.random()*Math.PI*2,spin:(Math.random()-.5)*.9,angle:Math.random()*Math.PI,crystal,alpha:.6+Math.random()*.4}};
   const resize=()=>{
-   const dpr=Math.min(2,window.devicePixelRatio||1);width=window.innerWidth;height=window.innerHeight;
+   const dpr=Math.min(mobile?1:2,window.devicePixelRatio||1);width=window.innerWidth;height=window.innerHeight;
    canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
-   const count=Math.round(Math.min(heavy?150:95,Math.max(28,width*height/(heavy?5200:8200))));
+   const count=mobile
+    ?Math.round(Math.min(heavy?40:26,Math.max(14,width*height/(heavy?11000:18000))))
+    :Math.round(Math.min(heavy?150:95,Math.max(28,width*height/(heavy?5200:8200))));
    while(flakes.length<count)flakes.push(make(false));flakes.length=count;
   };
   const crystal=(f:Flake)=>{
@@ -43,7 +48,9 @@ function SnowFall({heavy}:{heavy:boolean}){
    ctx.lineCap='round';ctx.strokeStyle='rgba(96,110,128,.35)';ctx.lineWidth=2.4;ctx.stroke();ctx.strokeStyle='rgba(255,255,255,'+f.alpha+')';ctx.lineWidth=1.1;ctx.stroke();ctx.restore();
   };
   const draw=(time:number)=>{
-   const dt=Math.min(.05,last?(time-last)/1000:0);last=time;ctx.clearRect(0,0,width,height);
+   frame=0;if(document.hidden)return;
+   if(mobile&&time+1<due){frame=requestAnimationFrame(draw);return}
+   const dt=Math.min(.1,last?(time-last)/1000:0);last=time;ctx.clearRect(0,0,width,height);
    for(const f of flakes){
     f.y+=f.vy*dt;f.phase+=dt*.9;f.angle+=f.spin*dt;const x=f.x+Math.sin(f.phase)*f.sway;
     if(f.y>height+12)Object.assign(f,make(true));
@@ -51,12 +58,15 @@ function SnowFall({heavy}:{heavy:boolean}){
     ctx.beginPath();ctx.arc(x,f.y,f.r+.7,0,Math.PI*2);ctx.fillStyle='rgba(96,110,128,.22)';ctx.fill();
     ctx.beginPath();ctx.arc(x,f.y,f.r,0,Math.PI*2);ctx.fillStyle='rgba(255,255,255,'+f.alpha+')';ctx.fill();
    }
-   frame=requestAnimationFrame(draw);
+   if(mobile){
+    due=due&&time-due<50?due+50:time+50;
+    timer=setTimeout(()=>{if(!document.hidden)frame=requestAnimationFrame(draw)},Math.max(0,due-time-16));
+   }else frame=requestAnimationFrame(draw);
   };
-  const visible=()=>{cancelAnimationFrame(frame);last=0;if(!document.hidden)frame=requestAnimationFrame(draw)};
+  const visible=()=>{clearTimeout(timer);cancelAnimationFrame(frame);last=due=0;if(!document.hidden)frame=requestAnimationFrame(draw)};
   resize();visible();
   window.addEventListener('resize',resize);document.addEventListener('visibilitychange',visible);
-  return ()=>{cancelAnimationFrame(frame);window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',visible)};
+  return ()=>{clearTimeout(timer);cancelAnimationFrame(frame);window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',visible)};
  },[heavy]);
  return <canvas ref={ref} className="xmas-snow" aria-hidden="true"/>;
 }

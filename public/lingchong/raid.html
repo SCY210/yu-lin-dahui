@@ -44,6 +44,7 @@ canvas{display:block;width:100%;height:100%}
 </div></div>
 <div class="team" id="team"></div>
 <script src="three.min.js"></script>
+<script src="motion.js?v=20261213energy1"></script>
 <script src="kit.js?v=20261213plush1"></script>
 <script src="styles.js?v=20261213plush1"></script>
 <script src="shanhai.js?v=20261213plush1" data-compact="true"></script>
@@ -76,7 +77,7 @@ async function start() {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: team.length <= 6, alpha: true, powerPreference: 'low-power' }); }
   catch (e) { toParent({ type: 'raid:nowebgl' }); return; }
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, team.length > 8 ? 1 : 1.5)); renderer.setClearColor(0, 0);
+  renderer.setPixelRatio(window.LingMotion.ratio(team.length > 8 ? 1 : 1.5, team.length > 4 ? 1 : 1.25)); renderer.setClearColor(0, 0);
   const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xb7cbe0, 14, 30);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x6f7f96, 0.65));
   const sun = new THREE.DirectionalLight(0xffffff, 0.65); sun.position.set(3, 8, 6); scene.add(sun);
@@ -376,23 +377,18 @@ async function start() {
     if (B.update) B.update(now, dt, { hop, sleep: p.down, pet: false, act: p.act, skill:p.skill, mood: null });
     return busy;
   }
-  let raf = 0, last = clock(), drawn = 0, idle = 0;
-  const fps = n > 8 ? 1 / 24 : 1 / 30, forward = new THREE.Vector3(0, 0, 1);
-  function frame() {
-    raf = 0; if (document.hidden) return;
-    const now = clock();
-    if (now - drawn >= fps - 0.004) {
-      const dt = Math.min(0.05, now - last); last = now; drawn = now; rune.rotation.z += dt * 0.3;
-      let busy = pose(boss, now, dt, forward, true);
-      E.forEach(e => { busy = pose(e, now, dt, forward) || busy; });
-      P.forEach(p => { busy = pose(p, now, dt, boss.home.clone().sub(p.home).setY(0).normalize()) || busy; });
-      for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i], t = now - f.t0; if (t >= f.dur) { f.end && f.end(); FX.splice(i, 1); } else f.step(t); }
-      renderer.render(scene, camera); idle = busy || FX.length ? 0 : idle + 1;
-    }
-    raf = idle > 30 ? (setTimeout(() => { raf = 0; kick(); }, 60), -1) : requestAnimationFrame(frame);
-  }
-  function kick() { if (!raf && !document.hidden) { last = clock(); raf = requestAnimationFrame(frame); } }
-  document.addEventListener('visibilitychange', kick);
+  let idle = 0;
+  const forward = new THREE.Vector3(0, 0, 1);
+  const kick = window.LingMotion.loop(canvas, (now, elapsed) => {
+    const dt = Math.min(0.05, elapsed); rune.rotation.z += dt * 0.3;
+    let busy = pose(boss, now, dt, forward, true);
+    E.forEach(e => { busy = pose(e, now, dt, forward) || busy; });
+    P.forEach(p => { busy = pose(p, now, dt, boss.home.clone().sub(p.home).setY(0).normalize()) || busy; });
+    for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i], t = now - f.t0; if (t >= f.dur) { f.end && f.end(); FX.splice(i, 1); } else f.step(t); }
+    renderer.render(scene, camera); idle = busy || FX.length ? 0 : idle + 1;
+    if (idle > 30) return window.LingMotion.mobile ? 10 : 15;
+    return n > 8 ? 24 : 30;
+  });
   kick();
   toParent({ type: 'raid:ready' });
 }

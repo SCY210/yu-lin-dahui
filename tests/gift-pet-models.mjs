@@ -310,6 +310,7 @@ for(const stage of ['egg','baby','ascend']){
   parent:{postMessage:m=>replies.push(m)},
   document:{getElementById:()=>({clientWidth:138,clientHeight:163}),createElement:()=>({}),head:{appendChild:s=>{script=s}},addEventListener(){}}
  };
+ vm.runInNewContext(readFileSync('public/lingchong/motion.js','utf8'),mock);
  vm.runInNewContext(desk,mock);
  assert.match(script.src,/^pets\/feiyue\.js\?v=/);
  await script.onload();
@@ -324,7 +325,7 @@ const controller=stage.slice(stage.indexOf('let buildEpoch = 0;'),stage.indexOf(
 let attempts=[];
 function makePet(){const g=new T.Group(),head=new T.Group(),top=new T.Group();g.add(head);head.add(top);return {g,head,top,hand:head,empty:true}}
 const loading={style:{},textContent:'',appendChild(node){this.retry=node}};
-const sandbox={THREE:T,B:null,cur:null,modelLoading:false,growPending:false,A:{},clock:()=>123,drag:null,shot:null,fruit:null,BASE_LINES:{},LINES:{},K,loading,
+const sandbox={THREE:T,B:null,cur:null,modelLoading:false,growPending:false,A:{},clock:()=>123,drag:null,shot:null,fruit:null,BASE_LINES:{},LINES:{},K,loading,kick:()=>{},
  stageEl:{dataset:{}},applyTheme:()=>{},root:new T.Group(),scene:new T.Scene(),basic:()=>new T.MeshBasicMaterial(),makeRacket:()=>new T.Group(),buildEgg:()=>makePet(),disposeTree:()=>{},resize:()=>{},ui:()=>{},clearTimeout,
  document:{createElement:()=>({})}};
 sandbox.PETS={fairy:{prepare:()=>new Promise((resolve,reject)=>attempts.push({resolve,reject})),build:()=>{const p=makePet();p.g.name='fairy';return p}},psyduck:{build:()=>{const p=makePet();p.g.name='psyduck';return p}}};

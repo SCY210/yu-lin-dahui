@@ -110,6 +110,7 @@ for (const kind of ['fuzhu','bifang','dijiang','qilin']) {
     addEventListener(){},requestAnimationFrame:()=>1,ResizeObserver:class {observe() {}},
     document:{head:{appendChild:s=>{loader=s}},createElement:()=>({}),getElementById:()=>canvas,addEventListener(){}}
   });
+  vm.runInContext(read('motion.js'),ctx);
   vm.runInContext(read('desk.html').split('<script>')[1].split('</script>')[0],ctx);
   await loader.onload();
   assert.equal(events[0].type,'desk:ready');

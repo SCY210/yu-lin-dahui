@@ -11,6 +11,7 @@ canvas{display:block;width:100%;height:100%}</style>
 <body>
 <canvas id="c"></canvas>
 <script src="three.min.js"></script>
+<script src="motion.js?v=20261213energy1"></script>
 <script src="kit.js?v=20261213plush1"></script>
 <script src="styles.js?v=20261213plush1"></script>
 <script src="shanhai.js?v=20261213plush1"></script>
@@ -41,7 +42,7 @@ async function start() {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' }); }
   catch (e) { toParent({ type: 'arena:nowebgl' }); return; }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); renderer.setClearColor(0x000000, 0);
+  renderer.setPixelRatio(window.LingMotion.ratio(1.5, 1.25)); renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xffffff, 0x6f7f86, 0.6));
   const sun = new THREE.DirectionalLight(0xffffff, 0.6); sun.position.set(2, 6, 5); scene.add(sun);
@@ -771,21 +772,15 @@ async function start() {
   }
   new ResizeObserver(resize).observe(canvas); resize();
 
-  let raf = 0, last = real(), drawn = 0, idle = 0;
-  function frame() {
-    raf = 0; if (document.hidden) return;
-    const now = real();
-    if (now - drawn >= 1 / 30 - 0.004) {
-      const held = now < stopUntil, step = held ? 0 : Math.min(.18,(now-last)*speed); gameTime+=step; last=now; drawn=now; advanceCues();
-      const busy = update(gameTime, Math.min(0.05*speed, step)); renderer.render(scene, camera); idle = busy || held ? 0 : idle + 1;
-    }
-    /* standing still they only breathe and blink while the rune turns and the motes drift: about 12 frames a second is
-       enough (2026-12-13: the new stage costs about a fifth more a frame, so it is drawn less often when nothing happens
-       and costs less than the old one did standing still) */
-    raf = idle > 30 ? (setTimeout(() => { raf = 0; kick(); }, 80), -1) : requestAnimationFrame(frame);
-  }
-  function kick() { if (!raf && !document.hidden) { if (real() - last > 0.25) last = real(); raf = requestAnimationFrame(frame); } }
-  document.addEventListener('visibilitychange', kick);
+  let idle = 0;
+  const kick = window.LingMotion.loop(canvas, (now, elapsed) => {
+    const held = now < stopUntil, step = held ? 0 : Math.min(.18, elapsed * speed);
+    gameTime += step; advanceCues();
+    const busy = update(gameTime, Math.min(0.05 * speed, step));
+    renderer.render(scene, camera);
+    idle = busy || held || cues.length ? 0 : idle + 1;
+    return idle > 30 ? (window.LingMotion.mobile ? 10 : 12) : 30;
+  });
   P.forEach((p, i) => introFx(p, 0.1 + i * 0.15));
   kick();
   toParent({ type: 'arena:ready' });

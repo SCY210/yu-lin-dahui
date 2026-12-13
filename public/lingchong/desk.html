@@ -9,6 +9,7 @@
 <body>
 <canvas id="c"></canvas>
 <script src="three.min.js"></script>
+<script src="motion.js?v=20261213energy1"></script>
 <script src="kit.js?v=20261213plush1"></script>
 <script src="styles.js?v=20261213plush1"></script>
 <script src="shanhai.js?v=20261213plush1" data-compact="true"></script>
@@ -16,7 +17,7 @@
 <script>
 /* 桌宠 (docs/PETS.md): the chosen pet (or egg) in a small transparent window that app/desk-pet.tsx moves around every page.
    The app decides where it goes and what it does and says so by postMessage; this page only draws it. It is kept light
-   for phones: one pet, no platform or shadow, at most 1.5x pixel ratio and 30 frames a second, and nothing while hidden. */
+   for phones: one pet, no platform or shadow, at most 1.25x pixel ratio and 24 frames a second on touch devices, and no loop while asleep. */
 (function () {
 'use strict';
 const q = new URLSearchParams(location.search), kind = q.get('kind') || '', stage = q.get('stage') || 'baby';
@@ -59,7 +60,7 @@ async function start() {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' }); }
   catch (e) { toParent({ type: 'desk:nowebgl' }); return; }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); renderer.setClearColor(0x000000, 0);
+  renderer.setPixelRatio(window.LingMotion.ratio(1.5, 1.25)); renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xffffff, 0x6f7f86, 0.55));
   const sun = new THREE.DirectionalLight(0xffffff, 0.62); sun.position.set(3, 6, 5); scene.add(sun);
@@ -160,18 +161,16 @@ async function start() {
     renderer.setSize(w, h, false); camera.aspect = w / h;
     const fit=distanceFor(camera.aspect);camera.position.set(0,mid.y+fit*.18,fit);camera.lookAt(0,mid.y+.05,0);camera.updateProjectionMatrix();
   }
-  new ResizeObserver(resize).observe(canvas); resize();
-
-  /* 30 frames a second while it moves or is played with; standing still it only breathes and blinks, so 20; asleep 12 */
-  let raf = 0, last = clock(), drawn = 0;
-  function frame() {
-    raf = 0; if (document.hidden || S.hidden) return;
-    const now = clock(), busy = S.walk || S.depth || S.act || S.held || S.pet, gap = busy ? 1 / 30 : S.sleep ? 1 / 12 : 1 / 20;
-    if (now - drawn >= gap - 0.004) { update(now, Math.min(0.05, now - last)); last = now; drawn = now; renderer.render(scene, camera); }
-    raf = requestAnimationFrame(frame);
-  }
-  function kick() { if (!raf && !document.hidden && !S.hidden) { last = clock(); raf = requestAnimationFrame(frame); } }
-  document.addEventListener('visibilitychange', kick);
+  const motion = window.LingMotion;
+  const kick = motion.loop(canvas, (now, elapsed) => {
+    update(now, Math.min(0.05, elapsed));
+    renderer.render(scene, camera);
+    if (S.sleep && !S.held && !S.pet) return 0;
+    const busy = S.walk || S.depth || S.act || S.held || S.pet;
+    if (motion.mobile || motion.reduced) return busy ? 24 : 10;
+    return busy ? 30 : 20;
+  }, () => !S.hidden);
+  new ResizeObserver(() => { resize(); kick(); }).observe(canvas); resize();
   kick();
   toParent({ type: 'desk:ready', label: pet.label, height: size.y / (frameRadius(camera.aspect) * 2) });
 }

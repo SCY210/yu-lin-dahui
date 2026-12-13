@@ -42,6 +42,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;color:var(
   <p class="hint" id="hint">点一只看它的情况 · 左右拖动转一圈</p>
 </section>
 <script src="three.min.js"></script>
+<script src="motion.js?v=20261213energy1"></script>
 <script src="kit.js?v=20261213plush1"></script>
 <script src="styles.js?v=20261213plush1"></script>
 <script src="shanhai.js?v=20261213plush1" data-compact="true"></script>
@@ -50,7 +51,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;color:var(
 (function () {
 'use strict';
 /* Kept light for phones like the desk pet and the arena: no outlines are added beyond the models' own, the pixel ratio
-   drops as more pets come on (1.5, 1.25, then 1), 30 frames a second while any pet walks and 15 standing, and nothing
+   drops as more pets come on, at most 30 frames a second while walking and 10 standing on touch screens, and nothing
    at all while the page or the frame is hidden. Pet files load once per kind; the 宝可梦 models once per form. */
 const VER = '?v=20261213plush1';
 const $ = id => document.getElementById(id);
@@ -211,8 +212,8 @@ function frame() {
   }
 }
 function tune() {
-  const n = P.size || wanted.length, dpr = window.devicePixelRatio || 1;
-  renderer.setPixelRatio(Math.min(dpr, n > 10 ? 1 : n > 4 ? 1.25 : 1.5));
+  const n = P.size || wanted.length;
+  renderer.setPixelRatio(window.LingMotion.ratio(n > 10 ? 1 : n > 4 ? 1.25 : 1.5, n > 4 ? 1 : 1.25));
   resize();
 }
 function resize() {
@@ -314,30 +315,24 @@ canvas.addEventListener('pointercancel', () => { drag = null; });
 function setFocus(id) { focus = id; for (const x of P.values()) if (x.tag) label(x); }
 
 /* ---------- drawing ---------- */
-let raf = 0, last = clock(), drawn = 0;
-function draw() {
-  raf = 0; if (document.hidden || hidden) return;
-  const now = clock(), dt = Math.min(0.05, now - last);
-  let busy = false;
-  if (now - drawn >= (P.size > 10 ? 1 / 24 : 1 / 30) - 0.004) {
-    for (const x of P.values()) if (x.root && animate(x, now, dt)) busy = true;
-    const f = focus && P.get(focus);
-    ring.visible = !!(f && f.root);
-    if (ring.visible) { ring.position.set(f.root.position.x, 0.006, f.root.position.z); ring.scale.setScalar(Math.max(0.9, f.height * 0.75)); }
-    renderer.render(scene, camera);
-    for (const x of P.values()) {
-      if (!x.root) continue;
-      const s = screenOf(x.root.localToWorld(tmp.set(0, x.top / x.scale, 0)));
-      x.tag.style.transform = `translate(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px) translate(-50%,-100%)`;
-    }
-    last = now; drawn = now; idle = busy || drag ? 0 : idle + 1;
-  }
-  /* standing still only breathes and blinks: 15 frames a second is plenty */
-  raf = idle > 30 ? (setTimeout(() => { raf = 0; kick(); }, 1000 / 15), -1) : requestAnimationFrame(draw);
-}
 let idle = 0;
-function kick() { if (!raf && !document.hidden && !hidden) { last = clock(); raf = requestAnimationFrame(draw); } }
-document.addEventListener('visibilitychange', kick);
+const kick = window.LingMotion.loop(canvas, (now, elapsed) => {
+  const dt = Math.min(0.05, elapsed);
+  let busy = false;
+  for (const x of P.values()) if (x.root && animate(x, now, dt)) busy = true;
+  const f = focus && P.get(focus);
+  ring.visible = !!(f && f.root);
+  if (ring.visible) { ring.position.set(f.root.position.x, 0.006, f.root.position.z); ring.scale.setScalar(Math.max(0.9, f.height * 0.75)); }
+  renderer.render(scene, camera);
+  for (const x of P.values()) {
+    if (!x.root) continue;
+    const s = screenOf(x.root.localToWorld(tmp.set(0, x.top / x.scale, 0)));
+    x.tag.style.transform = `translate(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px) translate(-50%,-100%)`;
+  }
+  idle = busy || drag ? 0 : idle + 1;
+  if (idle > 30) return window.LingMotion.mobile ? 10 : 15;
+  return P.size > 10 ? 24 : 30;
+}, () => !hidden);
 
 /* ---------- from the app ---------- */
 addEventListener('message', e => {

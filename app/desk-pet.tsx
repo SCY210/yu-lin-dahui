@@ -37,7 +37,7 @@ export default function DeskPet({data,page,onOpen,run}:{data:ClubData;page:strin
  const active=!!pet&&shown&&!failed&&page!=='pets';
  const frame=useRef<HTMLIFrameElement>(null),box=useRef<HTMLDivElement>(null),tip=useRef<HTMLDivElement>(null);
  const M=useRef({x:-1,y:0,vy:0,wx:0,wy:0,gx:0,gy:0,home:false,land:0,shaken:false,mode:'idle' as Mode,until:0,touched:0,ground:0,held:{dx:0,dy:0},pet:false});
- const placeRef=useRef<()=>void>(()=>undefined);
+ const placeRef=useRef<()=>void>(()=>undefined),resumeRef=useRef<()=>void>(()=>undefined);
  const P=useRef<Press|null>(null);
  const care=useRef<{tap:number;stroke:number;timer?:ReturnType<typeof setTimeout>;petId?:string;run:PetRun}>({tap:0,stroke:0,run});
  const send=useCallback((m:Record<string,unknown>)=>{frame.current?.contentWindow?.postMessage(m,location.origin)},[]);
@@ -63,7 +63,7 @@ export default function DeskPet({data,page,onOpen,run}:{data:ClubData;page:strin
  useEffect(()=>{if(!bubble)return;const t=setTimeout(()=>setBubble(null),3600);return()=>clearTimeout(t)},[bubble]);
 
  // 放出或换宠时开始计时。切换普通页面仍可打招呼，但不唤醒或延长清醒时间。
- useEffect(()=>{if(active){const m=M.current;m.touched=performance.now()/1000;if(m.mode==='sleep'){m.mode='idle';m.until=m.touched+2;sync()}}},[active,pet?.id,sync]);
+ useEffect(()=>{if(active){const m=M.current;m.touched=performance.now()/1000;if(m.mode==='sleep'){m.mode='idle';m.until=m.touched+2;sync();resumeRef.current()}}},[active,pet?.id,sync]);
  useEffect(()=>{if(active&&M.current.mode!=='sleep')send({type:'desk:act',act:'hop'})},[page,active,send]);
 
  /* movement: wander anywhere on the screen between the top bar and the bottom bar, land a little lower after a drop,
@@ -71,7 +71,9 @@ export default function DeskPet({data,page,onOpen,run}:{data:ClubData;page:strin
  useEffect(()=>{
   if(!active)return;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let raf=0,last=performance.now()/1000;
+  const touch=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0;
+  let raf=0,last=performance.now()/1000,stopped=false;
+  let timer:ReturnType<typeof setTimeout>|undefined;
   /* where the bottom bar is: measured twice a second rather than every frame, so the page is not asked for layout 60 times a second */
   let groundAt=-1;
   const groundY=()=>{const nav=document.querySelector('.bottom-nav');const top=nav?nav.getBoundingClientRect().top:innerHeight;return Math.min(innerHeight,top)-SIZE+6};
@@ -83,9 +85,15 @@ export default function DeskPet({data,page,onOpen,run}:{data:ClubData;page:strin
    if(box.current)box.current.style.transform=`translate3d(${px}px,${py}px,0)`;
    /* the bubble sits above the pet, or below it when the pet is near the top */
    if(tip.current){const w=tip.current.offsetWidth,h=tip.current.offsetHeight,above=py-h-2;tip.current.style.transform=`translate3d(${Math.round(Math.max(6,Math.min(innerWidth-w-6,m.x+SIZE/2-w/2)))}px,${above<6?py+SIZE+2:above}px,0)`}};
+  const resume=()=>{
+   clearTimeout(timer);timer=undefined;
+   if(!stopped&&!document.hidden&&!raf)raf=requestAnimationFrame(tick);
+  };
   const tick=()=>{
-   raf=requestAnimationFrame(tick);
-   const now=performance.now()/1000,dt=Math.min(0.05,now-last);last=now;
+   raf=0;if(stopped||document.hidden)return;
+   const now=performance.now()/1000;
+   if(touch&&now-last<0.031&&now>=last&&m.mode==='walk'){resume();return}
+   const dt=Math.max(0,Math.min(0.05,now-last));last=now;
    groundNow(now);const maxX=innerWidth-SIZE-4,top=Math.min(TOP,m.ground);let changed=false;
    if(m.mode==='fall'){m.vy+=GRAVITY*dt;m.y+=m.vy*dt;if(m.y>=m.land){m.y=m.land;if(m.shaken){send({type:'desk:act',act:'dizzy'});send({type:'desk:say',about:'drop'})}else send({type:'desk:act',act:'hop'});m.vy=0;m.shaken=false;m.mode='idle';m.until=now+2.5;changed=true}}
    else if(m.mode!=='held'&&!P.current){
@@ -116,15 +124,24 @@ export default function DeskPet({data,page,onOpen,run}:{data:ClubData;page:strin
    m.x=Math.max(4,Math.min(maxX,m.x));if(m.mode!=='held'&&m.mode!=='fall')m.y=Math.max(top,Math.min(m.ground,m.y));
    if(changed)sync();
    place();
+   // 睡着后不再逐帧测量底栏或移动容器。拖动直接由指针事件定位。
+   if(m.mode==='sleep'||m.mode==='held')return;
+   if(touch&&m.mode==='idle'&&!P.current)timer=setTimeout(resume,180);
+   else resume();
   };
-  place();placeRef.current=place;
-  const vis=()=>{sync();if(document.hidden){cancelAnimationFrame(raf);raf=0}else if(!raf){last=performance.now()/1000;raf=requestAnimationFrame(tick)}};
-  document.addEventListener('visibilitychange',vis);raf=requestAnimationFrame(tick);
-  return()=>{cancelAnimationFrame(raf);document.removeEventListener('visibilitychange',vis)};
+  place();placeRef.current=place;resumeRef.current=resume;
+  const resize=()=>{groundAt=-1;resume()};
+  const vis=()=>{
+   sync();clearTimeout(timer);cancelAnimationFrame(raf);raf=0;
+   if(!document.hidden){last=performance.now()/1000;resize()}
+  };
+  document.addEventListener('visibilitychange',vis);addEventListener('resize',resize);resume();
+  return()=>{stopped=true;clearTimeout(timer);cancelAnimationFrame(raf);resumeRef.current=()=>undefined;
+   document.removeEventListener('visibilitychange',vis);removeEventListener('resize',resize)};
  },[active,send,sync]);
 
  /* pointer: tap, hold to stroke, drag to carry */
- const wake=()=>{const m=M.current;m.touched=performance.now()/1000;if(m.mode==='sleep'){m.mode='idle';m.until=m.touched+3;send({type:'desk:act',act:'wake'});send({type:'desk:say',about:'wake'});sync();return true}return false};
+ const wake=()=>{const m=M.current;m.touched=performance.now()/1000;if(m.mode==='sleep'){m.mode='idle';m.until=m.touched+3;resumeRef.current();send({type:'desk:act',act:'wake'});send({type:'desk:say',about:'wake'});sync();return true}return false};
  const down=(e:React.PointerEvent)=>{
   if(P.current)return;try{e.currentTarget.setPointerCapture(e.pointerId)}catch{/* a pointer the browser no longer tracks */}
   const p={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),moved:false,travel:0,lx:e.clientX,ly:e.clientY} as Press;P.current=p;
@@ -141,7 +158,7 @@ export default function DeskPet({data,page,onOpen,run}:{data:ClubData;page:strin
   const m=M.current;m.touched=performance.now()/1000;
   if(m.pet){m.pet=false;sync();send({type:'desk:say',about:'pet'});return}
   /* let go: it drops a little and lands; swung around a lot, it lands dizzy */
-  if(m.mode==='held'){m.land=Math.max(Math.min(TOP,m.ground),Math.min(m.ground,m.y+DROP));m.shaken=p.travel>SHAKE;m.mode=m.y<m.land-2?'fall':'idle';m.vy=0;m.until=m.touched+2;sync();return}
+  if(m.mode==='held'){m.land=Math.max(Math.min(TOP,m.ground),Math.min(m.ground,m.y+DROP));m.shaken=p.travel>SHAKE;m.mode=m.y<m.land-2?'fall':'idle';m.vy=0;m.until=m.touched+2;sync();resumeRef.current();return}
   if(e.type==='pointercancel')return;
   if(wake())return;
   m.mode='idle';m.until=m.touched+3;sync();

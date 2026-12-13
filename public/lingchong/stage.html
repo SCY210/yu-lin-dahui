@@ -82,6 +82,7 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
     </div>
   </section>
 <script src="three.min.js"></script>
+<script src="motion.js?v=20261213energy1"></script>
 <script src="kit.js?v=20261213plush1"></script>
 <script src="styles.js?v=20261213plush1"></script>
 <script src="shanhai.js?v=20261213plush1"></script>
@@ -236,9 +237,9 @@ else if (!Object.keys(PETS).length) { loading.textContent = '灵宠文件没有�
 else main();
 function main() {
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); }
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' }); }
 catch (e) { loading.textContent = '这台设备不支持 3D 显示，灵宠的成长和照顾不受影响。'; toParent({ type: 'lc:nowebgl' }); return; }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setPixelRatio(window.LingMotion.ratio(2, 1.25));
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 60);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x6f7f86, 0.5));
@@ -402,7 +403,7 @@ async function buildPet() {
     const next = !pet ? buildEgg(null) : stg === 'egg' ? buildEgg(pet) : pet.build(K, stg, cur.kind==='axolotl' ? {high:true} : undefined);
     next.empty = !pet; attachPet(next);
     A.lastInteraction = clock();
-    modelLoading = false; loading.style.display = 'none'; ui();
+    modelLoading = false; loading.style.display = 'none'; ui(); kick();
     return true;
   } catch (e) {
     if (epoch !== buildEpoch) return false;
@@ -855,19 +856,25 @@ function resize() {
   }
   camera.position.set(0, 1.9, dist); camera.lookAt(0, frameY, 0); camera.updateProjectionMatrix();
 }
-new ResizeObserver(resize).observe(stageEl); resize();
-let running = true, visible = true, raf = 0, last = clock();
-function frame() {
-  raf = 0; if (!running || !visible) return;
-  const now = clock(), dt = Math.min(0.05, now - last); last = now;
-  update(now, dt); renderer.render(scene, camera);
-  raf = requestAnimationFrame(frame);
+const motion = window.LingMotion;
+const kick = motion.loop(stageEl, (now, elapsed) => {
+  if (modelLoading || !B) return 0;
+  const busy = shot || fruit || drag || A.act || A.pet || A.hatching || B.crawl?.enabled || growPending;
+  update(now, Math.min(0.05, elapsed));
+  renderer.render(scene, camera);
+  if (!motion.mobile && !motion.reduced) return 60;
+  if (busy) return 30;
+  if (sleeping(now) || !cur) return 0;
+  return motion.reduced ? 6 : 10;
+});
+new ResizeObserver(() => { resize(); kick(); }).observe(stageEl); resize();
+for (const name of ['pointerdown','pointerup','pointercancel','keydown','click']) {
+  document.addEventListener(name, kick, true);
 }
-function kick() { if (!raf && running && visible) { last = clock(); raf = requestAnimationFrame(frame); } }
-document.addEventListener('visibilitychange', () => { running = !document.hidden; kick(); });
-new IntersectionObserver(es => { visible = es[0].isIntersecting; kick(); }).observe(stageEl);
+window.addEventListener('message', e => {
+  if (e.origin === location.origin && e.source === parent && e.data?.type === 'lc:state') kick();
+});
 kick();
-
 
 /* ---------- hatching and growth, confirmed by the server ---------- */
 const debris = [];
