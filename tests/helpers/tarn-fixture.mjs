@@ -15,6 +15,7 @@ export async function makeFixture(tag='play'){
   export {POST} from './app/api/pet-tarn/route';
   export {playTarn} from './lib/tarn-play';
   export * as T from './lib/domain/tarn';
+  export {changeTarnRewards} from './lib/domain/tarn-admin';
   export {tarnPet} from './lib/tarn-roster';
   export {load,save,readClubSnapshot} from './lib/store';
   export {loadClubState} from './lib/club-maintenance';

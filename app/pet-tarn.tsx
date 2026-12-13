@@ -6,9 +6,10 @@ import {TarnFight} from './tarn-fight';
 import {Roster,Rewards,Stamps,Store} from './tarn-panels';
 import {localGet,localSet,useTarn} from './use-tarn';
 import * as T from '../lib/domain/tarn';
+import {rewardPreview,type TarnRewards} from '../lib/domain/tarn-rewards';
 import './pet-tarn.css';
 
-type Props={actor:string;balance:number;selected?:string;exit:()=>void;legacy?:()=>void};
+type Props={actor:string;balance:number;selected?:string;exit:()=>void;legacy?:()=>void;rewards?:TarnRewards};
 type Scene='home'|'prepare'|'team'|'prizes'|'stamps'|'shop'|'confirm'|'guide'|'log';
 const titles:Record<Scene,string>={home:'落羽潭',prepare:'整装入潭',team:'出战阵容',prizes:'奖励一览',stamps:'羽印与光环',shop:'月羽小筑',confirm:'确认入潭',guide:'引路灵灯',log:'最近战果'};
 function remaining(left:number){
@@ -35,8 +36,8 @@ function Guide({done,lead}:{done:()=>void;lead?:T.Companion}){
   {step<3&&<button className="ty-link" onClick={done}>跳过教程</button>}
  </div>;
 }
-export default function TarnPage({actor,balance,exit,legacy,selected}:Props){
- const g=useTarn(actor),p=g.progress;
+export default function TarnPage({actor,balance,exit,legacy,selected,rewards}:Props){
+ const g=useTarn(actor,rewards),p=g.progress;
  const key='tarn-guide:1:'+actor;
  const [scene,setScene]=useState<Scene>(()=>localGet(key)?'home':'guide');
  const [leadId,leadSet]=useState<string>(),[allyId,allySet]=useState<string>(),[zoneId,setZone]=useState<number>();
@@ -47,6 +48,7 @@ export default function TarnPage({actor,balance,exit,legacy,selected}:Props){
  const r=g.run,result=g.result;
  const current=now+g.offset,cal=T.calendar(current),left=Math.max(0,p.readyAt-current);
  const visibleProfile=T.refresh({...p},current);
+ const prize=rewardPreview(g.rewards,zone,visibleProfile.bonus>0);
  const z=T.zones[zone],open=T.unlocked(p,zone);
  const young=zone===2&&!p.equipped.some(i=>T.rank(p.counts[i])>=2);
  const canPay=!!lead&&open&&!left&&balance>=T.cost&&!g.busy;
@@ -121,6 +123,7 @@ export default function TarnPage({actor,balance,exit,legacy,selected}:Props){
         {p.log.map(item=><div className="ty-row" key={item.at}><span>{T.zones[item.zone].name} · {item.win?'通关':item.quit?'放弃':'落败'}<small>{new Date(item.at).toLocaleString('zh-CN',{timeZone:'Europe/Madrid'})}</small></span><b>+{item.gain} 月羽</b></div>)}</div><button onClick={home}>回到潭边</button></>:
        scene==='confirm'?<div className="ty-buy"><small>正式入潭 · {z.name}</small><h2>花费 10 羽币</h2>
         <p>{lead?.name}{ally?' 与 '+ally.name:' · 单宠'}　余额 {balance} 羽币</p>
+        <p>通关可得 {prize.moons} 月羽、至少 {prize.marks} 枚羽印{prize.bonus?'（含加赠）':''}。</p>
         <p>一局三波，成功、失败或放弃后冷却 15 分钟。失败或放弃不退费，没有掉落。</p>
         {young&&<p className="ty-danger">当前羽印还不足以在九回合内击破月渊首领，建议先免费试炼。</p>}
         {!g.persistent&&<p>本机无法保存草稿，离开后只能恢复到最近一波。</p>}
@@ -129,7 +132,7 @@ export default function TarnPage({actor,balance,exit,legacy,selected}:Props){
        <><div className="ty-switch">{T.zones.map((x,i)=><button key={x.name} aria-pressed={zone===i} onClick={()=>setZone(i)}>{x.name}{T.unlocked(p,i)?'':' · 锁'}</button>)}</div>
         <div className="ty-scroll">
          <div className="ty-sheet"><small>第 {zone+1} 境　·　{p.wins[zone]} 胜</small>
-          <h2>{z.name}</h2><p>{z.hint}</p><p><b>通关 {z.yield+(visibleProfile.bonus?6:0)} 月羽</b> · 至少 {zone+1} 枚羽印</p>
+          <h2>{z.name}</h2><p>{z.hint}</p><p><b>通关 {prize.moons} 月羽</b> · 至少 {prize.marks} 枚羽印</p>
           {zone===2&&<small>首领气血 800 · 每次落羽破月 +{p.equipped.reduce((v,i)=>v+T.moonResonance[T.rank(p.counts[i])],0)}</small>}
          </div>
          <button className="ty-row" onClick={go('team')}>{lead&&<PetMark kind={lead.kind} stage={lead.stage} size="entry"/>}

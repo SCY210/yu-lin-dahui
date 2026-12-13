@@ -48,7 +48,26 @@ type BattleView=NonNullable<PetsView['battle']>;
 type Stored=PetsView['storage'][number];
 type StorageProps={pets:PetsView;open:Props['open'];busy:boolean};
 const storageName=(x:Stored)=>x.stage==='egg'?label(x.kind)+'灵蛋':x.name||label(x.kind);
-const storageNote=(x:Stored)=>x.stage==='egg'?(x.hatch?'已孵 '+half(x.hatch)+' 局':'灵蛋'):petStageNames[x.stage]+' · Lv.'+x.level;
+const storageNote=(x:Stored)=>(x.bound?'绑定 · ':'')+(x.stage==='egg'?(x.hatch?'已孵 '+half(x.hatch)+' 局':'灵蛋'):petStageNames[x.stage]+' · Lv.'+x.level);
+function PetSupport({pets,open,busy}:StorageProps){
+ const plan=pets.support;
+ if(!plan)return null;
+ const claim=()=>open('领取绑定基础灵蛋','petSupportEggs',{},[],()=>({}),
+  `免费补领 ${plan.need} 颗绑定灵蛋，使用宝阁 50 羽币基础灵蛋的概率。每人只能领取一次，破壳后仍绑定，不能出售、喂掉或当破境材料。`);
+ return <details className="pet-support">
+  <summary><b>灵宠扶持</b><span>{!plan.active?'已毕业':plan.paid?'本周奖励已到账':`本周照顾 ${plan.days}/3 天`}</span>
+   <strong>{plan.need?`可领 ${plan.need} 颗蛋`:'查看'}</strong></summary>
+  <div className="pet-support-body">
+   {plan.active&&<><div className="pet-support-head"><b>10 级化形灵宠　{plan.trained}/3</b><small>{plan.today?'今日已照顾':'今日尚未照顾'}</small></div>
+    <p>10 级以下免费照顾得双倍亲密，加成到 10 级为止。拥有 3 只 10 级化形灵宠后毕业，仓库也计入。</p></>}
+   <p>{plan.paid?'本周已获得':'每周照顾满 3 天，自动获得'} 1 颗破境丹和 3 颗悟道丹。每周一马德里时间零点重置。</p>
+   {plan.pending>0&&<p>悟道丹已满，余下 {plan.pending} 颗用后自动补入。</p>}
+   {plan.need>0&&<><p>背包和仓库合计补至 3 只，未破壳的蛋也算。仅限宝阁 50 羽币的基础灵蛋，每人一次。</p>
+    <button type="button" className="secondary" disabled={busy} onClick={claim}>免费领取 {plan.need} 颗绑定基础灵蛋</button></>}
+   {plan.granted>0&&<small>已领 {plan.granted} 颗绑定基础灵蛋 · 前往仓库孵化</small>}
+  </div>
+ </details>;
+}
 /** 灵蛋只放仓库（2026-12-13）：新蛋要仓库有空位（待安置的也算），服务器 roomFor 同样检查。 */
 function storageFull(pets:PetsView){return (pets.storage?.length??0)+(pets.waiting?.length??0)>=petStorageLimit}
 /** 背包里的灵宠和仓库里的灵蛋：选中、喂养、破境都在这里面找。 */
@@ -99,6 +118,7 @@ function RingStrip({pets,pet,battle,view,open,busy}:{pet:Pet|null;battle:BattleV
    if(battle?.guards?.includes(p.id))tags.push(['守家',''])
    if(p.carried)tags.push(['携带中',''])
    if(p.inNest)tags.push(['孵化巢中','nest'])
+   if(p.source==='support')tags.push(['绑定',''])
    if(p.away)tags.push(['被羁押','away']);else if(battle?.pets[p.id]?.wounded)tags.push(['重伤','away'])
    if(p.hidden&&pets.canHide)tags.push(['已隐藏','hid'])
    return <button type="button" key={p.id} className="pet-chip" aria-pressed={p.id===pet?.id} onClick={()=>view(p.id)}>
@@ -169,7 +189,7 @@ function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props
  const nest=()=>inNest?open('换蛋','petNest',{petId:pet.id},[],v=>({petId:v.petId}),`把${title(inNest)}从孵化巢放回仓库，换${title(pet)}进去。拿出来的蛋保留已孵的 ${Math.round(inNest.hatch*10)/10} 局进度，以后放回去接着算。之后你每打完一局计分小局算 1 局，满 ${petHatchGames} 局破壳。`)
   :open('放入孵化巢','petNest',{petId:pet.id},[],v=>({petId:v.petId}),`把${title(pet)}放进孵化巢。之后你每打完一局计分小局算 1 局，满 ${petHatchGames} 局破壳。`);
  // 移出孵化巢 (宗主 2026-12-12): the only egg can be taken back out too, so it can be fed or sold like any other
- const nestOut=()=>open('移出孵化巢','petNestOut',{petId:pet.id},[],v=>({petId:v.petId}),`把${title(pet)}从孵化巢放回仓库，孵化巢空着。它保留已孵的 ${Math.round(pet.hatch*10)/10} 局进度，以后放回去接着算；拿出来后可以喂给已破壳的灵宠。`);
+ const nestOut=()=>open('移出孵化巢','petNestOut',{petId:pet.id},[],v=>({petId:v.petId}),`把${title(pet)}从孵化巢放回仓库。已孵的 ${Math.round(pet.hatch*10)/10} 局进度保留，以后放回去接着算。`+(pet.source==='support'?'绑定灵蛋不能出售或当材料。':'拿出来后可以喂给同属性的灵宠。'));
  if(pet.stage==='egg'){
   const pct=Math.round(pet.hatch/petHatchGames*100),quicken=pets.quicken;
   const held=quicken?.held??0;
@@ -279,8 +299,10 @@ export function PetHome({data,open,run,busy=false}:Props){
    {pets.canClaim&&<div className="pet-card pet-claim"><span className="pet-dot gold" aria-hidden="true"/><div><b>领取灵蛋 <em>免费</em></b><small>每人一颗，从{drawNames}里随机。{storageFull(pets)?'仓库满了，请先腾出一格。':'灵蛋放进仓库，孵化巢空着就直接开始孵。'}</small></div><button type="button" className="primary" disabled={busy||storageFull(pets)} onClick={claim}>{storageFull(pets)?'仓库已满':'领取'}</button></div>}
    <div className="pet-tabs" role="tablist" aria-label="灵宠园">{tabs.map(([k,name,extra])=><button type="button" role="tab" key={k} aria-selected={shown===k} onClick={()=>setTab(k)}>{name}{extra}</button>)}</div>
    <div className="pet-pane" role="tabpanel" aria-label={tabs.find(([k])=>k===shown)?.[1]}>
+    {shown==='pet'&&<PetSupport pets={pets} open={open} busy={busy}/>}
     {shown==='pet'&&<RingStrip pets={pets} pet={pet} battle={battle} view={view} open={open} busy={busy}/>}
     {shown==='storage'&&<PetWarehouse pets={pets} open={open} busy={busy} pick={setViewId} picked={pet?.stage==='egg'?pet.id:undefined}/>}
+    {(shown==='pet'||shown==='storage'&&pet?.stage==='egg')&&pet?.source==='support'&&<p className="pet-note pet-bound">绑定{pet.stage==='egg'?'灵蛋':'灵宠'} · 可孵化、培养和出战，不能出售、喂掉或当破境材料。</p>}
     {/* 在仓库孵化（2026-12-13）：选中的灵蛋在仓库里放进孵化巢、烧灵火、卖掉 */}
     {shown==='storage'&&pet?.stage==='egg'&&<PetPanel pet={pet} pets={pets} open={open} busy={busy} balance={data.treasureShop.balance}/>}
     {shown==='pet'&&(pet?<PetPanel pet={pet} pets={pets} open={open} busy={busy} balance={data.treasureShop.balance}/>:<p className="pet-note">背包空着。{pets.canClaim?'先领取上面的免费灵蛋，':''}也可以在「商店」买一颗灵蛋。</p>)}
@@ -343,7 +365,7 @@ export function PetBook({data}:{data:ClubData}){
 
 /** 卖蛋 (lib/domain/pets.ts petEggSell): an egg not from the owner goes back to the club for half of what was paid for it. */
 function EggSellButton({pet,open,busy}:{pet:Pet;open:Props['open'];busy:boolean}){
- const price=pet.sellPrice;if(price===undefined||pet.source==='gift')return null;
+ const price=pet.sellPrice;if(price===undefined||pet.source==='gift'||pet.source==='support')return null;
  const ask=()=>open('卖灵蛋','petEggSell',{petId:pet.id},[],v=>({petId:v.petId}),
   `把这颗${title(pet)}卖回宗门，得 ${count(price)} 羽币（买价的一半），仓库有灵宠或灵蛋时会自动补位。${pet.inNest||pet.hatch>0?'它的孵化进度会一起没了。':''}卖了就拿不回来。`);
  return <button type="button" className="ghost" disabled={busy} onClick={ask}>{`卖掉 · 得 ${count(price)} 羽币`}</button>;
@@ -390,7 +412,7 @@ function BreakButton({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Pr
   :open(`服下${item.name}`,'petBreak',{petId:pet.id,expectedPrice:item.price},[],v=>({petId:v.petId,expectedPrice:v.expectedPrice}),
   `花 ${count(item.price)} 羽币让「${title(pet)}」服下${item.name}，马上${to}，不用打满局数、不看亲密${pet.stage==='adult'?'，也不用化形丹':''}。${gain}${to==='化形'?'化形是最终形态，不能变回。':'成年后不能变回幼崽。'}囊中现有 ${count(balance)} 羽币。`);
  // 同种灵蛋当破境丹用 (宗主 2026-12-13): the server checks the same; gift eggs and the one in the nest stay
- const eggs=allOf(pets).filter(x=>x.stage==='egg'&&x.kind===pet.kind&&x.source!=='gift'&&!x.inNest);
+ const eggs=allOf(pets).filter(x=>x.stage==='egg'&&x.kind===pet.kind&&x.source!=='gift'&&x.source!=='support'&&!x.inNest);
  const eggName=(x:Pet)=>`${label(x.kind)}灵蛋${x.hatch>0?`（已孵 ${Math.round(x.hatch*10)/10} 局）`:''}`;
  const useEgg=()=>open(`用同种灵蛋破境`,'petBreak',{petId:pet.id,eggId:eggs[0].id},eggs.length>1?[{key:'eggId',label:'用哪一颗',type:'select',options:eggs.map(x=>[x.id,eggName(x)]),
   optionView:id=>{const x=eggs.find(y=>y.id===id)!;return <PetOption kind={x.kind} stage={x.stage} name={eggName(x)} note="同种灵蛋"/>}}]:[],v=>({petId:v.petId,eggId:v.eggId}),
@@ -464,7 +486,7 @@ function FeedTiles({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open'
  const full=pet.level>=petMaxLevel,peachMost=peach&&!full?peach.held:0;
  const feedFruit=()=>open(`喂${f!.name}`,'petCare',{petId:pet.id,quantity:freeLeft>0?freeLeft:1},[{key:'quantity',label:`喂几个（最多 ${fruitMost} 个）`,type:'number',min:1,max:fruitMost,step:1}],
   v=>({petId:v.petId,fruit:Number(v.quantity)}),
-  `给「${title(pet)}」喂${f!.name}：先喂今天免费的（还剩 ${freeLeft} 个），再喂存着的（${f!.held} 个）。每个加 ${petCareRules.fruit.gain} 亲密、回 ${Math.round(battleRecovery.fruit*100)}% 气血。`);
+  `给「${title(pet)}」喂${f!.name}：先喂今天免费的（还剩 ${freeLeft} 个），再喂存着的（${f!.held} 个）。每个加 ${petCareRules.fruit.gain} 亲密、回 ${Math.round(battleRecovery.fruit*100)}% 气血。`+(pets.support?.active&&pet.level<10?'扶持期间，免费灵果的亲密在 10 级前翻倍。':''));
  const feedPeach=()=>open(`喂${peach!.name}`,'petPeachFeed',{petId:pet.id,quantity:1},[{key:'quantity',label:`喂几个（存着 ${peachMost} 个）`,type:'number',min:1,max:peachMost,step:1}],
   v=>({petId:v.petId,quantity:Number(v.quantity)}),
   `给「${title(pet)}」喂${peach!.name}，每个加 ${peach!.gain} 亲密。现在 Lv.${pet.level}。`);

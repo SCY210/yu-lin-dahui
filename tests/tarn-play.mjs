@@ -35,8 +35,12 @@ try{
  await send({...broken,moves:[],coins:90},400);
  const saved=await api.load(),updated=structuredClone(saved);
  updated.players[1].pets.items[0].loadout=['basic'];
+ const changed={...opened.state.run.rewards,base:[16,24,50],daily:10,marks:[3,4,6],chance:[100,100,100],lunaChance:100};
+ api.changeTarnRewards(updated,updated.accounts.find(a=>a.id==='p0'),changed,Date.now());
  await api.save(updated,'change-kit',saved);
  assert.deepEqual((await resume()).state.run.team.lead,original);
+ assert.equal((await resume()).rewards.base[0],16);
+ assert.equal((await resume()).state.run.rewards.base[0],4,'已入潭仍按原值');
  const checkpoint=async(value)=>{
   const r=structuredClone(value.run);
   const c={type:'wave',id:value.id,wave:value.next,moves:[]};
@@ -72,5 +76,19 @@ try{
  assert.equal((await resume()).state.profile.used.fruit,1);
  const noPets=await api.playTarn('p3',{actor:'p3',command:{type:'resume'}});
  assert.deepEqual(noPets.pets,[]);
+ const oldNow=Date.now;
+ try{
+  Date.now=()=>v.readyAt+100;
+  await send({...entry(),rewardRevision:0},409);
+  assert.equal(await wallet(),before-10);
+  const second=await send({...entry(),rewardRevision:1});
+  assert.equal(second.state.run.rewards.revision,1);
+  let state=second.state;
+  for(let i=0;i<3;i++)state=await checkpoint(state);
+  assert.equal(state.result.win,true);
+  assert.equal(state.result.base,16);assert.equal(state.result.bonus,10);
+  assert.equal(state.result.drops.length,4);assert.ok(state.profile.owned.includes('luna'));
+  assert.equal(await wallet(),before-20);
+ }finally{Date.now=oldNow}
  console.log('PASS 落羽潭实战：身份与归属、仓库与蛋、招式快照、三波一次扣费、冷却、羽印、兑换重试和回滚');
 }finally{db.close();delete globalThis.tarnEnv;delete globalThis.tarnUser}

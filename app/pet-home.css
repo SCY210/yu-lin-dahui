@@ -1,5 +1,17 @@
 /* 灵宠 (app/pet-home.tsx): the stage on top, then one tab at a time (灵宠 / 斗法 / 储物戒 / 商店). */
 .pet-home{display:grid;gap:10px}
+.pet-support{border:1px solid color-mix(in srgb,#449987 38%,var(--border));border-radius:14px;background:color-mix(in srgb,#58b9a2 8%,var(--card));min-width:0}
+.pet-support>summary,.pet-support-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.pet-support>summary{list-style:none;padding:10px 12px;min-height:44px;font-size:13px;cursor:pointer}
+.pet-support>summary::-webkit-details-marker{display:none}
+.pet-support>summary b{font-size:15px}
+.pet-support>summary strong{color:#267363;font-size:12px}
+.pet-support>summary strong:after{content:'  ›';font-size:16px}
+.pet-support[open]>summary strong:after{content:'  ⌄'}
+.pet-support-body{padding:10px 12px 12px;display:grid;gap:8px;font-size:14px;border-top:1px solid var(--border)}
+.pet-support-body p,.pet-bound{font-size:13px;line-height:1.55;margin:0;color:var(--muted-foreground)}
+.pet-support-body button{min-height:44px}
+.pet-support-body small{font-size:12px}
 .pet-top,.pet-body{display:grid;gap:10px;min-width:0}
 .pet-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 16px}
 .pet-head h2{margin:0;font-size:22px;line-height:1.2}

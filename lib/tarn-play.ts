@@ -9,6 +9,7 @@ import {potionHoldLimit} from './domain/pet-battle-rules';
 import {wisdomHoldLimit} from './domain/pet-skills';
 import {tarnPet} from './tarn-roster';
 import * as T from './domain/tarn';
+import {initialTarnRewards,type TarnRewards} from './domain/tarn-rewards';
 
 const version='tarn-1';
 function game(state:TarnState){
@@ -20,7 +21,7 @@ function game(state:TarnState){
 const play:TarnRules={
  fee:T.cost,pets:{},byId:true,fresh:T.fresh,
  refresh:s=>T.refresh(game(s)),
- begin:(s,tide,at,random)=>T.begin(game(s),tide,at,random),
+ begin:(s,tide,at,random,rewards)=>T.begin(game(s),tide,at,random,rewards),
  choose:(r,pick)=>T.choose(r as T.Run,pick),
  advance:(r,id,random)=>T.advance(r as T.Run,id,random),
  finish:(s,random,at)=>T.finish(game(s),random,at)
@@ -47,11 +48,13 @@ const mismatch=()=>new RequestError('副本进度已变化，请重新同步',40
 async function roster(userId:string){
  const row=await raw().prepare(`SELECT json_object('items',p.payload->'$.pets.items','carry',p.payload->'$.pets.carry',
   'nest',p.payload->'$.pets.nest','guards',p.payload->'$.pets.guards') AS holding,
-  json_extract(c.payload,'$.petStudio') AS studio ${membership}`).bind(userId).first<{holding:string;studio:string|null}>();
+  json_extract(c.payload,'$.petStudio') AS studio,json_extract(c.payload,'$.tarnRewards') AS rewards
+  ${membership}`).bind(userId).first<{holding:string;studio:string|null;rewards:string|null}>();
  if(!row)throw new RequestError('仅已启用的正式球友可以进入副本',403);
  const pets=bagPets(JSON.parse(row.holding) as PetHolding),studio=JSON.parse(row.studio??'null')??undefined;
  const now=Date.now();
- return pets.map(p=>tarnPet(p,studio,now)).filter((p):p is T.RosterPet=>!!p);
+ const rewards:TarnRewards=row.rewards?JSON.parse(row.rewards):initialTarnRewards;
+ return {pets:pets.map(p=>tarnPet(p,studio,now)).filter((p):p is T.RosterPet=>!!p),rewards};
 }
 async function manage(userId:string,cmd:z.infer<typeof change>){
  const {player,payload,record}=await current(userId);
@@ -103,6 +106,6 @@ export async function playTarn(userId:string,rawBody:unknown){
  if(menu)await manage(userId,change.parse(body.command));
  const message={actor:userId,command:menu?{type:'resume'}:body.command};
  const state=await tarnCommand({userId},message,tarnVersions);
- const pets=type==='resume'?await roster(userId):undefined;
- return {state,pets,at:Date.now()};
+ const options=type==='resume'?await roster(userId):undefined;
+ return {state,...options,at:Date.now()};
 }

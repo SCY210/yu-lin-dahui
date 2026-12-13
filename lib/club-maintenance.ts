@@ -10,6 +10,7 @@ import {migratePetLevelCurve} from './domain/pet-level-curve';
 import {migratePetLevelBaseline} from './domain/pet-level-baseline';
 import {fixPetLevelInflation} from './domain/pet-level-inflation';
 import {settlePetSlots} from './domain/pet-storage';
+import {settlePetSupport} from './domain/pet-support';
 import {autoCarry,storageClock} from './domain/pets';
 import {advancePetRaid} from './domain/pet-raid';
 import {startDuePointsSessions} from './domain/points-auto-start';
@@ -46,9 +47,10 @@ async function maintain(state:State,restore:()=>State,now:number,retry:boolean,c
  for(const p of state.players)if(p.pets&&settlePetSlots(p.pets,storageClock(state,p,now)))slotsChanged=true;
  const launchGiftsChanged=grantPetLaunchGifts(state,now),deputyGiftChanged=[grantPetDeputyGift(state,now),grantFeiyueDeputyGift(state,now)].some(Boolean),levelCurveChanged=migratePetLevelCurve(state,now),levelBaselineChanged=[migratePetLevelBaseline(state,now),fixPetLevelInflation(state,now)].some(Boolean),carryChanged=[slotsChanged,autoCarry(state,now),advancePetRaid(state,now)].some(Boolean);
  const puniTrainingChanged=refundPuniSealTraining(state,now);
+ const supportChanged=settlePetSupport(state,now);
  // old 灵宠, 机缘阁 and 灵环 audit records move out of the state, a few hundred at a time (lib/audit-archive.ts)
  const archived=archiveAudits(state,now);
- const quiet=!archived&&!puniTrainingChanged&&!deputyGiftChanged&&!launchGiftsChanged&&!levelCurveChanged&&!levelBaselineChanged&&!carryChanged&&!ownershipChanged&&!attendanceChanged&&!rankingChanged&&!allRankedChanged&&!rankedEventsChanged&&!realmMigration;
+ const quiet=!supportChanged&&!archived&&!puniTrainingChanged&&!deputyGiftChanged&&!launchGiftsChanged&&!levelCurveChanged&&!levelBaselineChanged&&!carryChanged&&!ownershipChanged&&!attendanceChanged&&!rankingChanged&&!allRankedChanged&&!rankedEventsChanged&&!realmMigration;
  // A changed state is no longer what was stored: its history-only results key by revision again (lib/history-key.ts).
  if(!quiet)forgetHistoryKey(state);
  const strengthMerge=quiet&&state.settings.initialized&&state.settings.strengthVersion===strengthAlgorithm?refreshStrength(state,now):mergeStrengthRating(state,now);
@@ -62,7 +64,7 @@ async function maintain(state:State,restore:()=>State,now:number,retry:boolean,c
  const justChecked=ledger&&verified&&verified.from<=now&&now<verified.until;
  const coinRewardsChanged=!unchanged&&!justChecked&&reconcileAutomaticCoins(state,now,ledger);
  if(!unchanged&&!coinRewardsChanged&&ledger&&cursor!==undefined)checkedRewards.set(ledger,{revision:state.revision,cursor});
- if(!archived&&!puniTrainingChanged&&!deputyGiftChanged&&!launchGiftsChanged&&!levelCurveChanged&&!levelBaselineChanged&&!carryChanged&&!unplayedDeleted.length&&!coinPolicyStarted&&!coinRewardsChanged&&!pointsStarted&&!ownershipChanged&&!attendanceChanged&&!realmMigration&&!rankingChanged&&!allRankedChanged&&!rankedEventsChanged&&!strengthMerge)return {state,quiet:true};
+ if(quiet&&!unplayedDeleted.length&&!coinPolicyStarted&&!coinRewardsChanged&&!pointsStarted&&!strengthMerge)return {state,quiet:true};
  if(unplayedDeleted.length)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:planned-cleanup',action:'deleteUnplayedPlanned',reason:'活动结束，删除未开打也未录分的预排对局',changes:{matchIds:unplayedDeleted}});
  if(ownershipChanged)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:club-owner',action:'protectClubOwner',reason:'为已验证的网站所有者启用宗主最高权限保护',changes:{accountId:clubOwnerId(state)}});
  if(attendanceChanged)state.audits.push({id:crypto.randomUUID(),at:now,actor:'system:default-attendance',action:'enableDefaultAttendance',reason:'正式报名默认参加，移除签到操作'});

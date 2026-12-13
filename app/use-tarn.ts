@@ -2,10 +2,11 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {createTarnProgress} from '../lib/client/tarn-progress';
 import type {TarnCommand,TarnView} from '../lib/tarn-session';
 import * as T from '../lib/domain/tarn';
+import {initialTarnRewards,type TarnRewards} from '../lib/domain/tarn-rewards';
 
 export type Shot={a:NonNullable<ReturnType<typeof T.action>>;en:ReturnType<typeof T.intent>;before:{armor:boolean};after:{hp:number;enemy:number};lost:number;heal:number};
 type Message={actor:string;command:TarnCommand|T.MenuCommand};
-type Reply={state:TarnView|null;pets?:T.RosterPet[];at:number};
+type Reply={state:TarnView|null;pets?:T.RosterPet[];rewards?:TarnRewards;at:number};
 type Port=ReturnType<typeof createTarnProgress>;
 export function memory(){
  return {getItem:(k:string)=>localStorage.getItem(k),setItem:(k:string,v:string)=>localStorage.setItem(k,v),removeItem:(k:string)=>localStorage.removeItem(k)};
@@ -28,7 +29,9 @@ function restore(value:TarnView|null,port:Port){
  for(const m of draft?.moves??[])if(!T.advance(r,m,()=>0))throw Error('本机草稿与已确认进度不同，请重新同步');
  return r;
 }
-export function useTarn(actor:string){
+export function useTarn(actor:string,liveRewards?:TarnRewards){
+ const [seen,setSeen]=useState(initialTarnRewards);
+ const rewards=liveRewards&&liveRewards.revision>=seen.revision?liveRewards:seen;
  const [pets,setPets]=useState<T.RosterPet[]>([]),[progress,setProgress]=useState<T.Profile>(()=>T.profile(T.fresh()));
  const [run,setRun]=useState<T.Run|null>(null),[shot,setShot]=useState<Shot|null>(null);
  const [result,setResult]=useState<T.Result|null>(null),[trial,setTrial]=useState(false);
@@ -42,6 +45,7 @@ export function useTarn(actor:string){
   if(mounted.current){
    setOffset(reply.at-Date.now());
    if(reply.pets)setPets(reply.pets);
+   if(reply.rewards)setSeen(reply.rewards);
   }
   return reply.state;
  },[]);
@@ -80,7 +84,7 @@ export function useTarn(actor:string){
  function enter(zone:number,lead:T.RosterPet,ally:T.RosterPet|undefined,free:boolean,tide:number){
   setShot(null);setResult(null);setAuto(false);
   if(free){setTrial(true);setRun(T.start(progress,{lead,ally},zone,tide));return}
-  void task(async()=>accept(await port.enter({zone,lead:lead.id,ally:ally?.id??''})));
+  void task(async()=>accept(await port.enter({zone,lead:lead.id,ally:ally?.id??'',rewardRevision:rewards.revision})));
  }
  function play(id:string){
   if(!run||lock.current||error)return;
@@ -127,6 +131,6 @@ export function useTarn(actor:string){
   });
  }
  function clear(){setResult(null);setShot(null);setTrial(false)}
- return {loaded,pets,progress,run,result,trial,shot,busy,visible,auto,setAuto,persistent,error,
+ return {loaded,pets,progress,run,result,trial,shot,busy,visible,auto,setAuto,persistent,error,rewards,
   sync,enter,play,pick,quit,retry,manage,clear,offset};
 }

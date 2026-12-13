@@ -1,0 +1,64 @@
+import {useEffect,useRef,useState} from 'react';
+import {initialTarnRewards,prizeLimits,rewardPreview,type TarnRewards} from '../lib/domain/tarn-rewards';
+import type {CardContext} from './match-card';
+import './tarn-editor.css';
+
+type Props={saved?:TarnRewards;open:CardContext['open'];busy:boolean;close:()=>void};
+type Row='base'|'marks'|'chance';
+type Field=Exclude<keyof TarnRewards,Row|'revision'>;
+const zones=['浅潭','深潭','月渊'];
+const labels:Record<Field,string>={daily:'每次加赠月羽',risk:'每次引潮多给月羽',doubleMarks:'双引潮多给羽印',overflow:'满阶重复折为月羽',lunaChance:'天轮掉率（%）',lunaPity:'天轮保底胜场'};
+const fields=Object.keys(labels) as Field[];
+const limit=(id:Field)=>id==='doubleMarks'?prizeLimits.marks:id==='lunaChance'?prizeLimits.percent:id==='lunaPity'?prizeLimits.pity:prizeLimits.moon;
+const valid=(v:number,max:number,min=0)=>Number.isInteger(v)&&v>=min&&v<=max;
+
+export default function TarnEditor({saved=initialTarnRewards,open,busy,close}:Props){
+ const [edit,setEdit]=useState(saved),[tab,setTab]=useState(0);
+ const panel=useRef<HTMLElement>(null);
+ useEffect(()=>{panel.current?.scrollIntoView({block:'start',behavior:'auto'})},[]);
+ function number(label:string,value:number,set:(n:number)=>void,max:number,min=0){
+  return <input aria-label={label} type="number" step={1} min={min} max={max} inputMode="numeric"
+   value={Number.isFinite(value)?value:''} aria-invalid={!valid(value,max,min)} disabled={busy}
+   onChange={e=>set(e.currentTarget.valueAsNumber)}/>;
+ }
+ function cell(id:Row,i:number,label:string,max:number){
+  return number(zones[i]+label,edit[id][i],n=>{
+   const values=edit[id].slice();values[i]=n;setEdit({...edit,[id]:values});
+  },max);
+ }
+ const okay=edit.base.every(v=>valid(v,prizeLimits.moon))&&edit.marks.every(v=>valid(v,prizeLimits.marks))&&
+  edit.chance.every(v=>valid(v,100))&&fields.every(id=>valid(edit[id],limit(id),id==='lunaPity'?1:0));
+ const same=fields.every(id=>edit[id]===saved[id])&&zones.every((_,i)=>edit.base[i]===saved.base[i]&&edit.marks[i]===saved.marks[i]&&edit.chance[i]===saved.chance[i]);
+ function ask(){
+  if(!okay||same||busy)return;
+  const lines=zones.map((name,i)=>name+' '+edit.base[i]+' 月羽、'+edit.marks[i]+' 枚羽印，另有 '+edit.chance[i]+'% 机会多得一枚');
+  open('确认调整落羽潭奖励','petTarnRewards',{},[],()=>edit,
+   lines.join('。')+'。'+fields.map(id=>labels[id]+' '+edit[id]).join('，')+'。下一次正式入潭起对所有玩家生效，已入潭的对局仍按原设置结算。');
+ }
+ return <section ref={panel} className="tarn-editor" aria-label="调整落羽潭奖励">
+  <div className="te-head"><b>落羽潭奖励</b><button type="button" className="ghost" onClick={close}>收起</button></div>
+  <div className="te-tabs" role="group" aria-label="奖励设置">
+   {['三境掉落','加赠与引潮','永久光环'].map((name,i)=><button type="button" key={name} onClick={()=>setTab(i)} aria-pressed={tab===i}>{name}</button>)}
+  </div>
+  {tab===0?<><div className="te-table">
+    <strong>难度</strong><span>基础月羽</span><span>保底羽印</span><span>加一枚 %</span>
+    {zones.map((z,i)=><div className="te-line" key={z}><b>{z}</b>
+     {cell('base',i,'基础月羽',prizeLimits.moon)}{cell('marks',i,'保底羽印',prizeLimits.marks)}{cell('chance',i,'额外一枚概率',prizeLimits.percent)}
+    </div>)}
+   </div><small>羽印保底 0–10 枚，额外掉落概率 0–100%。</small></>:
+   <><div className="te-settings">{fields.slice(tab===1?0:4,tab===1?4:6).map(id=><label key={id}><span>{labels[id]}</span>
+    {number(labels[id],edit[id],n=>setEdit({...edit,[id]:n}),limit(id),id==='lunaPity'?1:0)}</label>)}</div>
+    <small>{tab===1?'每天补 3 次加赠，最多攒 9 次。加赠设为零时不消耗次数。':'月羽天轮 · 掉率 0–100%，保底 1–500 胜。保留累计进度和已有光环。'}</small></>}
+  {okay?<div className="te-preview" aria-live="polite">
+   <b>通关预览 · 月羽</b>
+   <div><span>难度</span><span>基础</span><span>含加赠</span><span>再双引潮</span></div>
+   {zones.map((z,i)=><div key={z}><span>{z}</span><span>{edit.base[i]}</span><span>{rewardPreview(edit,i,true).moons}</span><strong>{rewardPreview(edit,i,true,2).moons}</strong></div>)}
+   <small>未计满阶羽印折算。每局仍为 10 羽币，冷却 15 分钟。</small>
+  </div>:<p role="alert">请填完整的整数。月羽限 0–9999，羽印限 0–10，概率限 0–100，保底限 1–500。</p>}
+  <div className="te-actions">
+   <button type="button" disabled={busy} className="ghost" onClick={()=>setEdit({...initialTarnRewards,revision:saved.revision})}>填入初始值</button>
+   <button type="button" disabled={busy||!okay||same} className="primary" onClick={ask}>确认修改</button>
+  </div>
+  <small>确认后从新入潭的对局生效，已付费的对局不变。</small>
+ </section>;
+}

@@ -198,6 +198,15 @@ try{
  assert.ok(button('宗主工具')&&!button('宗主：赏赐全员回满'),'folded at first');
  await act(()=>button('宗主工具').props.onClick());
  assert.ok(button('技能调校')&&button('秘术制作器'));
+ await act(async()=>buttons().find(b=>text(b)==='落羽潭奖励').props.onClick());
+ const entry=k=>renderer.root.findByProps({'aria-label':k});
+ assert.equal(entry('浅潭基础月羽').props.value,4);assert.equal(entry('深潭基础月羽').props.value,12);assert.equal(entry('月渊基础月羽').props.value,30);
+ assert.ok(button('确认修改').props.disabled);
+ await act(()=>entry('浅潭基础月羽').props.onChange({currentTarget:{valueAsNumber:15}}));
+ assert.ok(page().includes('21'));
+ await act(()=>button('确认修改').props.onClick());
+ const update=forms.at(-1);assert.equal(update.action,'petTarnRewards');assert.deepEqual(update.convert(update.values).base,[15,12,30]);
+ await act(()=>buttons().find(b=>text(b)==='落羽潭奖励').props.onClick());
  assert.ok(button('宗主：赏赐全员回满')&&button('宗主：灵宠道具价格')&&button('宗主：出征次数、冷却和回血'));
  await act(()=>button('宗主：赏赐全员回满').props.onClick());
  assert.equal(forms.at(-1).action,'petReviveAll');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{});

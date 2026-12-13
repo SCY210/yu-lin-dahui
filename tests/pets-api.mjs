@@ -219,5 +219,38 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
  assert.equal((await quota('member6')).left,1);
  assert.equal((await begin()).status,200);
  assert.equal((await quota('member6')).next,at+1200000);
+ // 扶持补领走实名请求和事务。两个设备同时点击也只补足一次。
+ {
+ const storedSupport=await api.load(),supportSeed=structuredClone(storedSupport);
+ supportSeed.accounts.find(x=>x.id==='member4').role='admin';
+ const apprentice=supportSeed.players.find(x=>x.id==='p7');
+ apprentice.pets={items:[{id:'one-only',kind:'fire',source:'draw',at:at-200,hatchedAt:at-100,affinity:5}],claimedAt:at-200};
+ await api.save(supportSeed,'support-seed',storedSupport);
+ const supportPetView=async id=>(await (await get(id)).json()).treasureShop.pets;
+ assert.equal((await supportPetView('member7')).support.need,2);
+ const priorBalance=api.treasureBalance(await api.load(),'p7');
+ assert.notEqual((await post('member7','petSupportEggs',{egg:'poke',count:5})).status,200);
+ const key1=crypto.randomUUID(),key2=crypto.randomUUID(),beforeAid=(await api.load()).revision;
+ const claims=await Promise.all([key1,key2].map(key=>post('member7','petSupportEggs',{requestId:crypto.randomUUID()},key,beforeAid)));
+ assert.equal(claims.filter(x=>x.status===200).length,1);
+ const firstKey=claims[0].status===200?key1:key2;
+ assert.equal((await post('member7','petSupportEggs',{},firstKey)).status,200);
+ const afterAid=await api.load(),held=afterAid.players.find(x=>x.id==='p7').pets;
+ assert.equal(held.items.length,3);assert.equal(held.support.eggs.requestId,firstKey);
+ assert.equal(held.items.filter(x=>x.source==='support').length,2);
+ assert.equal(api.treasureBalance(afterAid,'p7'),priorBalance);
+ assert.equal((await supportPetView('member7')).support.need,0);
+ assert.notEqual((await post('member7','petEggSell',{petId:held.items[1].id})).status,200);
+ const prize={revision:0,base:[11,21,31],marks:[2,3,4],chance:[10,30,70],daily:9,risk:3,doubleMarks:2,overflow:3,lunaChance:4,lunaPity:25};
+ for(const who of ['member7','member4'])assert.equal((await post(who,'petTarnRewards',prize)).status,403);
+ assert.equal((await api.load()).settings.tarnRewards,undefined);
+ assert.notEqual((await post('owner','petTarnRewards',{...prize,fee:0})).status,200);
+ const patch=await post('owner','petTarnRewards',prize);
+ assert.equal(patch.status,200,await patch.clone().text());
+ assert.deepEqual((await supportPetView('member7')).tarnRewards,{...prize,revision:1});
+ assert.equal((await post('owner','petTarnRewards',prize)).status,409);
+ assert.equal((await api.load()).audits.filter(x=>x.action==='petTarnRewards').length,1);
+ console.log('PASS 扶持蛋并发补领与宗主落羽潭奖励读写、版本和副宗主权限');
+ }
  console.log('PASS pets API: envelope replay key, stale-revision claim, warm, pill and egg purchase, one egg each, owner-only gifts and take-back with refund, no double charge, private records');
 }finally{db.close();Date.now=originalNow;delete globalThis.__petsApi}

@@ -78,7 +78,7 @@ export function createTarnProgress({accountId,storage,send}:Port){
    }
    return result;
   },
-  enter(selection:Pick<Enter,'zone'|'lead'|'ally'>){
+  enter(selection:Pick<Enter,'zone'|'lead'|'ally'|'rewardRevision'>){
    if(confirmed?.run)throw new Error('请先完成当前副本');
    return queue({type:'enter',id:crypto.randomUUID(),zone:selection.zone,lead:selection.lead,ally:selection.ally});
   },

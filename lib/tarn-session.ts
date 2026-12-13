@@ -3,6 +3,7 @@ import type {AppUser} from './auth';
 import type {Player} from './domain/types';
 import type {Studio} from './domain/pet-design';
 import type {Profile} from './domain/tarn';
+import type {TarnRewards} from './domain/tarn-rewards';
 import {loadClubState} from './club-maintenance';
 import {appendTreasureLedger,treasureBalance} from './domain/treasure-ledger';
 import {RequestError} from './request-body';
@@ -13,7 +14,7 @@ import {parseStoredObject,PersistenceError} from './persistence-payload';
 const id=z.string().uuid();
 const code=z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/);
 const petId=z.union([id,code]);
-const enter=z.object({type:z.literal('enter'),id,zone:z.number().int().min(0).max(2),lead:petId,ally:z.union([petId,z.literal('')])}).strict();
+const enter=z.object({type:z.literal('enter'),id,zone:z.number().int().min(0).max(2),lead:petId,ally:z.union([petId,z.literal('')]),rewardRevision:z.number().int().nonnegative().optional()}).strict();
 const wave=z.object({type:z.literal('wave'),id,wave:z.number().int().min(0).max(2),choice:code.optional(),
  moves:z.array(code).max(80),quit:z.boolean().optional()}).strict();
 const command=z.discriminatedUnion('type',[enter,wave,z.object({type:z.literal('resume')}).strict()]);
@@ -31,7 +32,7 @@ export type TarnState={
 export type TarnRules={
  fee:number;pets:Record<string,unknown>;byId?:boolean;
  fresh:()=>TarnState;refresh:(state:TarnState)=>TarnState;
- begin:(state:TarnState,tide:undefined,at:number,random:()=>number)=>boolean;
+ begin:(state:TarnState,tide:undefined,at:number,random:()=>number,rewards?:TarnRewards)=>boolean;
  choose:(run:TarnRun,choice:string)=>boolean;
  advance:(run:TarnRun,move:string,random:()=>number)=>unknown;
  finish:(state:TarnState,random:()=>number,at:number)=>unknown;
@@ -107,7 +108,8 @@ async function start(userId:string,input:Enter,versions:TarnVersions){
   if(state.balance<rules.fee)return invalid('囊中羽币不足');
   if(versions.lockLoadout?.(state,member,versions.current,previous.settings.petStudio,now)!==true)throw new RequestError('灵宠阵容或配招已变化，请重新确认',409);
   const before=state.balance;
-  if(!rules.begin(state,undefined,now,random)||!state.run)return invalid('尚不能进入此关');
+  if((input.rewardRevision??0)!==(previous.settings.tarnRewards?.revision??0))return invalid('落羽潭奖励已调整，请重新同步后确认入潭');
+  if(!rules.begin(state,undefined,now,random,previous.settings.tarnRewards)||!state.run)return invalid('尚不能进入此关');
   if(state.balance!==before-rules.fee||state.run.wave!==0||state.run.phase!=='fight')throw new PersistenceError('tarn entry');
   state.balance=0;
   const next:RecordV1={v:1,rules:versions.current,entry:input,state,steps:[]};

@@ -23,6 +23,7 @@ import {useRaidHidden} from '../lib/client/raid-hidden';
 import {onRaidAsked} from '../lib/client/pet-tab';
 import {useDialogHistory} from '../lib/client/club-navigation-react';
 const TarnPage=lazy(()=>import('./pet-tarn'));
+const TarnEditor=lazy(()=>import('./tarn-editor'));
 import './pet-duel.css';
 const PetGardenDialog=lazy(()=>import('./pet-garden'));
 const Practice=lazy(()=>import('./pet-practice'));
@@ -234,7 +235,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active,onTarn}:BattlePr
  const practiceTab=<button type="button" aria-pressed={showing==='practice'} onClick={()=>setPart('practice')}>练习模式</button>;
  const enterTarn=<button className="pb-tarn" type="button" aria-haspopup="dialog" onClick={()=>setTarn(true)}>落羽潭<span aria-hidden="true"> ›</span></button>;
  if(tarn&&active)return <dialog ref={screen} className="pb-tarn-screen" aria-label="落羽潭" onCancel={e=>{e.preventDefault();setTarn(false)}}>
-  <Deferred><TarnPage key={data.me?.id} actor={data.me?.id} balance={data.treasureShop.balance}
+  <Deferred><TarnPage key={data.me?.id} actor={data.me?.id} balance={data.treasureShop.balance} rewards={data.treasureShop.pets.tarnRewards}
    selected={fighters.find(p=>p.carried)?.id??mine?.id} exit={()=>setTarn(false)} legacy={raidShown?legacy:undefined}/></Deferred>
  </dialog>;
  if(active&&showing==='raid')return <section className="pb-section" aria-label="旧活动">
@@ -387,14 +388,17 @@ function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;ope
    {key:'fine',label:'出征输了扣几羽币（守家输了不扣，0 是不扣）',type:'number',min:0,max:1000,step:1}],
   x=>({knockout:Number(x.knockout),affinity:Number(x.affinity),fine:Number(x.fine)}),'从下一场斗法起生效，对所有球友都一样；以前的战报不变。以大欺小照旧打折（高品阶或高 10 级以上打赢，奖励和扣的羽币按比例减少）。约战和首领战不受影响。会记入宗门事务记录。');
  const [studio,setStudio]=useState<'native'|'new'|null>(null);
+ const [editTarn,setEditTarn]=useState(false);
  const [overview,setOverview]=useState(false),[peek,setPeek]=useState<Log|null>(null);
  return <>
-  <Fold label="宗主工具" note="回满、提升、价格、出征次数、冷却和回血、斗法奖励、技能调校、秘术制作器、全宗记录" className="pb-owner-fold">
+  <Fold label="宗主工具" note="回满、提升、价格、出征次数、冷却和回血、斗法奖励、落羽潭奖励、技能调校、秘术制作器、全宗记录" className="pb-owner-fold">
    <div className="pet-actions pb-owner">
-    <button type="button" className="secondary" aria-expanded={studio==='native'} onClick={()=>setStudio(studio==='native'?null:'native')}>技能调校</button>
-    <button type="button" className="secondary" aria-expanded={studio==='new'} onClick={()=>setStudio(studio==='new'?null:'new')}>秘术制作器</button>
+    <button type="button" className="secondary" aria-expanded={editTarn} disabled={busy} onClick={()=>{setStudio(null);setEditTarn(!editTarn)}}>落羽潭奖励</button>
+    <button type="button" className="secondary" aria-expanded={studio==='native'} onClick={()=>{setEditTarn(false);setStudio(studio==='native'?null:'native')}}>技能调校</button>
+    <button type="button" className="secondary" aria-expanded={studio==='new'} onClick={()=>{setEditTarn(false);setStudio(studio==='new'?null:'new')}}>秘术制作器</button>
    </div>
    {studio&&<Deferred><SkillStudio key={studio} tab={studio} studio={battle.learning?.studio} open={open} busy={busy} close={()=>setStudio(null)}/></Deferred>}
+   {editTarn&&<Deferred><TarnEditor key={data.treasureShop.pets.tarnRewards?.revision??0} saved={data.treasureShop.pets.tarnRewards} open={open} busy={busy} close={()=>setEditTarn(false)}/></Deferred>}
    <div className="pet-actions pb-owner"><button type="button" className="secondary" disabled={busy} onClick={reviveAll}>宗主：赏赐全员回满</button>{targets.length>0&&<button type="button" className="secondary" disabled={busy} onClick={reviveOne}>宗主：恢复球友灵宠</button>}{boost.length>0&&<button type="button" className="secondary" disabled={busy} onClick={raise}>宗主：提升球友灵宠</button>}<button type="button" className="ghost" disabled={busy} onClick={prices}>宗主：灵宠道具价格</button><button type="button" className="ghost" disabled={busy} onClick={limits}>宗主：出征次数、冷却和回血</button><button type="button" className="ghost" disabled={busy} onClick={rewards}>宗主：斗法奖励</button><button type="button" className="ghost" disabled={busy} onClick={reset}>宗主：重置出征和防守次数</button>
     {battle.overview&&<button type="button" className="ghost" onClick={()=>setOverview(true)}>宗主：全宗斗法与光顾</button>}</div>
   </Fold>

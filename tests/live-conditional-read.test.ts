@@ -158,6 +158,17 @@ test('出征恢复到点必须更新视图，20 分钟恢复和 5 分钟出征�
   assert.equal(hpNow({hp:0,at:now},100,now+minutes*minute,0,hourShare(limits)),expected);
 });
 
+test('扶持按马德里当地日期计算，跨周与冬夏令时变更均要刷新',()=>{
+ for(const iso of ['2026-03-29T22:00:00Z','2026-10-25T23:00:00Z','2026-12-13T23:00:00Z']){
+  const at=Date.parse(iso),s=createSimulation(base).state,a=s.accounts[1];
+  const p=s.players.find(x=>x.id===a.playerId)!;
+  s.settings.petSupportStartedAt=at-7*86400000;
+  p.pets={items:[],support:{care:{week:1,days:['2026-01-01']}}};
+  assert.equal(clubViewValidUntil(s,a,at-3000),at);
+  assert.ok(clubViewValidUntil(s,a,at)>at);
+ }
+});
+
 test('练习次数逐一恢复时，自己的条件读取要及时失效',()=>{
  const s=createSimulation(base).state,a=s.accounts[1],now=base-6*60*minute;
  const p=s.players.find(x=>x.id===a.playerId)!;

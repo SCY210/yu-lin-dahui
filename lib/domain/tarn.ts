@@ -1,10 +1,11 @@
 /** 落羽潭。把开局的战斗数字和携带技能冻结下来，客户端和服务端按同样的操作序列推演。
  * 只有过波时的奇遇、结算时的掉落由服务端抽取。预览招式、等待和回放都不抽签。 */
+import {initialTarnRewards,rewardPreview,type TarnRewards} from './tarn-rewards';
 export const cost=10,rest=15*60000;
 export const zones=[
- {name:'浅潭',hp:1.20,damage:1.35,yield:4,chance:0,hint:'单宠可入，先学会回羽'},
- {name:'深潭',hp:1.45,damage:1.57,yield:12,chance:.35,hint:'带上两枚羽印，留意甲壳'},
- {name:'月渊',hp:1.64,damage:1.82,yield:30,chance:.70,hint:'首领限 9 回合，先养成两枚高阶羽印'}
+ {name:'浅潭',hp:1.20,damage:1.35,hint:'单宠可入，先学会回羽'},
+ {name:'深潭',hp:1.45,damage:1.57,hint:'带上两枚羽印，留意甲壳'},
+ {name:'月渊',hp:1.64,damage:1.82,hint:'首领限 9 回合，先养成两枚高阶羽印'}
 ];
 export const monsters=[
  {id:'lamp',name:'引灯灵',hp:96,light:'灯火',heavy:'坠星灯',hits:[9,24],pattern:'01010',tip:'红光预告重击。回羽可以免伤反击。'},
@@ -16,7 +17,7 @@ export const tides=[['月明','伤害招式多造成 4 点伤害'],['潮生','�
 export const moonTurns=9,moonResonance=[0,6,48,72],moonHp=[800,860];
 export const undertow=[6,9,12];
 export const gifts:Record<string,string[]>={
- tide:['引潮','后续敌人伤害 +25%，通关多得 2 月羽。两次引潮出现隐藏首领。'],
+ tide:['引潮','后续敌人伤害 +25%，两次引潮出现隐藏首领。'],
  spring:['灵泉','立即回复 40 点气血'],dew:['甘露','气血上限 +20，立即回复 25 点气血'],wall:['玉壁','之后每次受伤减少 5 点'],
  blade:['追风','伤害招式多造成 7 点伤害'],blaze:['烈焰','落羽额外造成 18 点伤害'],
  echo:['回响','回羽反击伤害 +10，并回复 5 点气血'],full:['满月','立即补满羽势，之后落羽伤害 +8']
@@ -44,6 +45,8 @@ export type Journey={
  owned:string[];aura:string;used:Record<string,number>;coins:number;readyAt:number
 };
 export type Run={
+ /** 开局时服务端锁定，旧存档沿用初版数值。 */
+ rewards?:TarnRewards;
  team:Team;zone:number;tide:number;wave:number;mob:number;spent:number;turn:number;styles:number[];resonance:number;
  phase:'fight'|'choice'|'lost'|'won'|'quit';picks:string[];boosts:string[];risks:number;
  max:number;hp:number;atk:number;enemy:number;enemyMax:number;armor:boolean;energy:number;marks:number[];
@@ -106,9 +109,10 @@ export function start(s:Journey,team:Team,zone:number,tide:number,rng:()=>number
   parried:false,guard:0,burn:0,weak:0,mark:0,charge:false,burst:false,latest:''};
  openWave(r);return r;
 }
-export function begin(s:State,tide:number|undefined,at:number,rng:()=>number=Math.random){
+export function begin(s:State,tide:number|undefined,at:number,rng:()=>number=Math.random,rewards:TarnRewards=initialTarnRewards){
  if(s.run||!s.team||s.balance<cost||s.readyAt>at||!unlocked(s,s.zone))return false;
  s.run=start(s,s.team,s.zone,tide??calendar(at).tide,rng);
+ s.run.rewards=structuredClone(rewards);
  delete s.team;s.balance-=cost;
  return true;
 }
@@ -242,26 +246,27 @@ export function recommend(r:Run){
 export function finish(s:State,rng:()=>number,at:number){
  const r=s.run;
  if(!r||!['won','lost','quit'].includes(r.phase))return null;
- const win=r.phase==='won',z=zones[r.zone],drops:number[]=[];
+ const win=r.phase==='won',rewards=r.rewards??initialTarnRewards,drops:number[]=[];
+ const preview=rewardPreview(rewards,r.zone,s.bonus>0,r.risks);
  const result:Result={win,quit:r.phase==='quit',zone:r.zone,wave:r.wave,risks:r.risks,turns:r.spent,at,
-  first:win&&!s.wins[r.zone],base:win?z.yield:0,bonus:win&&s.bonus?6:0,risk:win?r.risks*2:0,
+  first:win&&!s.wins[r.zone],base:win?preview.base:0,bonus:win?preview.bonus:0,risk:win?preview.risk:0,
   drops,extra:0,gain:0,luna:false};
  s.readyAt=at+rest;
  if(win){
   s.wins[r.zone]++;
   if(result.bonus)s.bonus--;
-  const n=1+r.zone+Number(r.risks===2)+Number(rng()<z.chance);
+  const n=preview.marks+Number(rng()<preview.chance/100);
   for(let j=0;j<n;j++){
    const missing=s.counts.map((v,i)=>!v?i:-1).filter(i=>i>=0);
    const id=missing.length&&s.miss>=3?missing[Math.floor(rng()*missing.length)]:Math.floor(rng()*6);
    const prev=s.counts[id];
-   if(prev>=15)result.extra+=2;else s.counts[id]++;
+   if(prev>=15)result.extra+=rewards.overflow;else s.counts[id]++;
    s.miss=prev&&missing.length?min(3,s.miss+1):0;
    if(!prev&&s.equipped.length<2)s.equipped.push(id);
    drops.push(id);
   }
   result.gain=result.base+result.bonus+result.risk+result.extra;s.coins+=result.gain;
-  if(!s.owned.includes('luna')&&(total(s)>=40||rng()<.02)){result.luna=true;s.owned.push('luna');s.aura='luna'}
+  if(!s.owned.includes('luna')&&(total(s)>=rewards.lunaPity||rng()<rewards.lunaChance/100)){result.luna=true;s.owned.push('luna');s.aura='luna'}
  }
  s.last=result;s.log.unshift(result);s.log=s.log.slice(0,12);s.run=null;
  return result;

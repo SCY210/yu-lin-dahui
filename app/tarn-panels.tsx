@@ -28,22 +28,22 @@ export function Roster({g,lead,ally,change,back}:Panel&{lead?:T.RosterPet;ally?:
  </>;
 }
 export function Rewards({g,back}:Panel){
- const [tab,setTab]=useState(0),p=g.progress;
+ const [tab,setTab]=useState(0),p=g.progress,prize=g.rewards;
  return <>
   <div className="ty-switch">{['通关掉落','保底与养成','入潭规矩'].map((x,i)=><button key={x} aria-pressed={tab===i} onClick={()=>setTab(i)}>{x}</button>)}</div>
   <div className="ty-scroll">
    {tab===0?<><div className="ty-sheet">
     <div className="ty-grid"><span>难度</span><span>基础月羽</span><span>有加赠时</span><span>必得羽印</span></div>
-    {T.zones.map((z,i)=><div key={z.name} className="ty-grid"><strong>{z.name}</strong><b>{z.yield}</b><b>{z.yield+6}</b><span>{i+1} 枚</span></div>)}
-    <small>深潭另有 35% 概率多得 1 枚羽印，月渊为 70%。</small>
+    {T.zones.map((z,i)=><div key={z.name} className="ty-grid"><strong>{z.name}</strong><b>{prize.base[i]}</b><b>{prize.base[i]+prize.daily}</b><span>{prize.marks[i]} 枚</span></div>)}
+    <small>额外掉落 1 枚羽印的概率为{T.zones.map((z,i)=>z.name+' '+prize.chance[i]+'%').join('、')}。</small>
    </div><div className="ty-sheet"><h3>每日加赠 · 剩余 {p.bonus} 次</h3>
-    <p>每天增加 3 次，最多存 9 次。通关自动用 1 次，多得 6 月羽。次数用完仍有基础掉落。</p>
-    <p>每次选「引潮」让后续敌人伤害提高 25%，通关加 2 月羽。两次引潮出现蚀月螭，胜后共加 4 月羽、1 枚羽印。</p>
-   </div></>:tab===1?<><div className="ty-sheet"><h3>月羽天轮 · {p.owned.includes('luna')?'已获得':T.total(p)+' / 40'}</h3>
-    <p>每次通关有 2% 机会获得永久光环，累计第 40 胜必得。难度共用，失败不会清零。</p><progress value={Math.min(40,T.total(p))} max={40}/></div>
+    <p>每天不限局数。加赠每天增加 3 次，最多存 9 次。{prize.daily?`通关自动用 1 次，多得 ${prize.daily} 月羽。次数用完仍有基础掉落。`:'当前加赠为零，不消耗次数。'}</p>
+    <p>每次选「引潮」让后续敌人伤害提高 25%，通关加 {prize.risk} 月羽。两次引潮出现蚀月螭，胜后共加 {prize.risk*2} 月羽、{prize.doubleMarks} 枚羽印。</p>
+   </div></>:tab===1?<><div className="ty-sheet"><h3>月羽天轮 · {p.owned.includes('luna')?'已获得':T.total(p)>=prize.lunaPity?'下次通关必得':T.total(p)+' / '+prize.lunaPity}</h3>
+    <p>每次通关有 {prize.lunaChance}% 机会获得永久光环，累计第 {prize.lunaPity} 胜必得。难度共用，失败不会清零。</p><progress value={Math.min(prize.lunaPity,T.total(p))} max={prize.lunaPity}/></div>
     <div className="ty-sheet"><h3>六种羽印 · 最多佩戴两枚</h3>
     <p>每次等概率抽 1 枚。同款累计 1、5、15 枚升到一、二、三阶。未集齐前连出 3 枚重复，下一枚必出缺少的种类。</p>
-    <p>满阶再出同款，每枚换成 2 月羽。羽印只在潭内生效，月羽不能换回羽币。</p></div>
+    <p>满阶再出同款，每枚换成 {prize.overflow} 月羽。羽印只在潭内生效，月羽不能换回羽币。</p></div>
     <div className="ty-sheet"><h3>月渊 · 九回合破月</h3><p>首领气血 800，隐藏首领 860。每次落羽都会引动两枚羽印，每枚按阶额外造成 6 / 48 / 72 点伤害。第 9 回合结束仍未击败首领即落败。</p></div>
     </>:<><div className="ty-sheet"><h3>三波共用一次入场</h3>
     <p>确认入潭扣 10 羽币。成功、失败或主动放弃后，全部难度共用 15 分钟冷却。失败或放弃不退费、没有掉落，不消耗加赠。</p>

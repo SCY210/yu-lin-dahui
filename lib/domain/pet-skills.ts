@@ -1,4 +1,5 @@
 import {saveSkillDesign} from './pet-studio';
+import {fillSupportWisdom,wisdomLimit} from './pet-support';
 import type {Studio} from './pet-design';
 import {bagPets} from './pet-storage';
 import {z} from 'zod';
@@ -17,7 +18,7 @@ import {fail,type Account,type State} from './types';
  * ascended one both. The fight itself is in lib/domain/pet-battle-rules.ts (movesOf, from rules v7). */
 export const wisdomPill={name:'悟道丹',price:30} as const;
 /** The most a member may keep. */
-export const wisdomHoldLimit=60;
+export const wisdomHoldLimit=wisdomLimit;
 export const wisdomPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.wisdom??wisdomPill.price;
 
 const id=z.string().min(1).max(80),requestId=z.string().uuid();
@@ -68,6 +69,7 @@ function usable(pet:PetRecord,now:number){
 function spend(h:ReturnType<typeof holding>,cost:number){
  const held=h.potions?.wisdom??0;if(held<cost)fail(`悟道丹不够：要 ${cost} 颗，储物戒里有 ${held} 颗`);
  h.potions={...h.potions,wisdom:held-cost};
+ fillSupportWisdom(h);
 }
 
 /** Buy 悟道丹 to keep: one charge per request, up to wisdomHoldLimit held. */

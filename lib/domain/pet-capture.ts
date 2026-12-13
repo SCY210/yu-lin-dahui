@@ -38,6 +38,7 @@ export function ropeBlock(s:Pick<State,'settings'|'matches'|'players'|'accounts'
  if(ropeRemoved(now))return removed;
  if(captureOff(s))return '宗主已关闭羁押';
  if(pet.storage)return '灵宠在仓库待机';
+ if(pet.source==='support')return '扶持计划的绑定灵宠不能羁押';
  if(pet.source==='gift')return '宗主赠予的灵宠不能羁押';
  if(isHiddenPet(s,owner.id,pet))return '这只灵宠不能羁押';
  if(newcomer(s,owner.id,now))return `对方入门不到 ${captureRules.newcomerDays} 天，受新人保护`;

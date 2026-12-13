@@ -2,6 +2,7 @@ import {useEffect,useEffectEvent,useRef,useState} from 'react';
 import {TarnArena} from './tarn-arena';
 import {localGet,localSet,type useTarn} from './use-tarn';
 import * as T from '../lib/domain/tarn';
+import {initialTarnRewards} from '../lib/domain/tarn-rewards';
 
 type Game=ReturnType<typeof useTarn>;
 function bar(n:number,max:number,name:string){
@@ -29,6 +30,7 @@ export function TarnFight({g,r,exit}:{g:Game;r:T.Run;exit:()=>void}){
  const marks=T.available(r),rows=lead.moves.slice();
  if(marks[0]&&!rows.some(m=>m.id===marks[0].id))rows.push(marks[0]);
  const counter=T.action(r,'parry'),aid=T.action(r,'aid'),moon=r.zone===2&&r.wave===2;
+ const prizes=r.rewards??initialTarnRewards;
  const close=()=>{g.setAuto(false);setLeave(true)};
  const autoButton=<button aria-pressed={auto} onClick={()=>g.setAuto(!auto)}>{auto?'接管':'托管本局'}</button>;
  return <div className="ty-content ty-battle">
@@ -59,7 +61,8 @@ export function TarnFight({g,r,exit}:{g:Game;r:T.Run;exit:()=>void}){
     <div className="ty-scroll"><h2>{r.wave===0?'越过灯火':'踏碎青岩'}</h2>
     <p>余血 {r.hp}/{r.max} · 选一项带入下一波</p>
     {!g.busy?r.picks.map(id=><button key={id} onClick={()=>{g.setAuto(false);g.pick(id)}} className={'ty-row '+(id==='tide'?'ty-risk':'')}>
-     <span><b>{T.gifts[id][0]}{T.recommend(r)===id?' · 推荐':''}</b><small>{T.gifts[id][1]}{id==='tide'?' 回羽再回 '+T.undertow[r.zone]+' 气血。':''}</small></span><i>›</i>
+     <span><b>{T.gifts[id][0]}{T.recommend(r)===id?' · 推荐':''}</b><small>{T.gifts[id][1]}{id==='tide'?' 回羽再回 '+T.undertow[r.zone]+' 气血。':''}
+      {id==='tide'&&!g.trial&&`通关多得 ${prizes.risk} 月羽${r.risks?'、'+prizes.doubleMarks+' 枚羽印':''}。`}</small></span><i>›</i>
     </button>):<p>正在确认本波战果…</p>}</div>{autoButton}
    </div>:r.phase==='fight'?<div className="ty-controls">
     <p className="ty-last" aria-live="polite">{r.latest||foe.tip}</p>

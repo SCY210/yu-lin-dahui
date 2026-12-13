@@ -29,6 +29,16 @@ const showTab=async t=>{await act(()=>tab(t).props.onClick());assert.ok(shownTab
 // 技能 / 增益 / 说明 under the pet: folded until tapped
 const info=t=>renderer.root.findAll(n=>n.type==='button'&&n.props['aria-expanded']!==undefined&&text(n)===t)[0];
 try{
+ await mount(data({items:[pet({id:'lead',stage:'baby',inNest:false})],support:{active:true,trained:0,need:2,days:2,today:true,granted:0,paid:false,pending:0}}));
+ assert.ok(page().includes('灵宠扶持')&&page().includes('本周照顾 2/3 天'));
+ await act(()=>button('免费领取 2 颗绑定基础灵蛋').props.onClick());
+ assert.equal(forms.at(-1).action,'petSupportEggs');assert.deepEqual(forms.at(-1).convert({}),{});
+ assert.ok(forms.at(-1).description.includes('50 羽币'));
+ const bound=pet({source:'support',sellPrice:25,bound:true});
+ await mount(data({eggs:[bound],storage:[bound],nest:bound.id}));
+ await showTab('仓库');
+ assert.ok(!button('卖蛋')&&page().includes('绑定灵蛋'));
+ forms.length=0;
  // No pet yet: the free egg names the draw pool, and claiming sends no payload of its own.
  await mount(data({canClaim:true}));
  assert.ok(page().includes('孵化巢空着'));assert.ok(page().includes('从青羽灵雀、焰尾灵狸、沧澜灵鲤里随机'));
