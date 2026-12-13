@@ -301,7 +301,7 @@ function HideButton({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open
  if(!pets.canHide)return null;
  const hide=!pet.hidden;
  const ask=()=>open(hide?'隐藏灵宠':'取消隐藏','petHide',{petId:pet.id,hidden:hide},[],v=>({petId:v.petId,hidden:v.hidden}),hide
-  ?`隐藏「${title(pet)}」。别人光顾你的灵宠园时看不到它，球友档案和排行榜不显示它，它也不能被挑战或甩缚灵索。你自己照常能看到和使用它，随时可以取消。只有宗主和副宗主可以隐藏灵宠。`
+  ?`隐藏「${title(pet)}」。别人光顾你的灵宠园时看不到它，球友档案和排行榜不显示它，它也不能被挑战。你自己照常能看到和使用它，随时可以取消。只有宗主和副宗主可以隐藏灵宠。`
   :`取消隐藏「${title(pet)}」，别人又能看到它，携带时也能被挑战。`);
  return <button type="button" className="ghost" disabled={busy} aria-pressed={!!pet.hidden} onClick={ask}>{pet.hidden?'取消隐藏':'对别人隐藏'}</button>;
 }

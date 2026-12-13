@@ -145,7 +145,7 @@ export default function TreasureShop({data,open,busy=false,name}:Props){
  const grant=()=>open('调整球友羽币','treasureGrant',{playerId:'',operation:'add',amount:10,adjustmentReason:''},[choice('playerId','球友',walletPlayers.map(p=>[p.id,p.name])),choice('operation','操作',[['add','发放羽币'],['subtract','扣除羽币']]),{key:'amount',label:'羽币数量（整数）',type:'number',min:1,max:1000000,step:1},{key:'adjustmentReason',label:'调整原因',type:'textarea',required:true}],v=>({playerId:v.playerId,amount:(v.operation==='subtract'?-1:1)*Number(v.amount),reason:String(v.adjustmentReason??'').trim()}),'只允许宗主操作，原因会出现在球友自己的羽币明细中。羽币独立于排行积分和修为，囊中羽币不能扣成负数。');
  const packProducts=products.filter(p=>!isTimedKind(p.kind));
  // 灵宠道具 and 灵符 a pack can carry (lib/domain/gift-packs.ts): straight into each member's records
- const packItemChoices:[string,string][]=[['pet:quicken','催灵火（灵蛋马上破壳）'],['pet:fruit','灵果'],['pet:pill','化形丹'],['pet:break','破境丹（灵宠直接升下一阶）'],['pet:heal','回春丹'],['pet:revive','还魂丹'],['pet:ward','护主符'],
+ const packItemChoices:[string,string][]=[['pet:quicken','催灵火（灵蛋马上破壳）'],['pet:fruit','灵果'],['pet:pill','化形丹'],['pet:break','破境丹（灵宠直接升下一阶）'],['pet:heal','回春丹'],['pet:revive','还魂丹'],
   ...talismanCatalog.map(t=>['talisman:'+t.id,'灵符 · '+t.name] as [string,string])];
  // 宗主抽奖轮盘 (宗主 2026-12-12): the same gift choices, drawn for one of the members picked; the wheel spins once it lands
  const lotteries=shop.lotteries??[],armed=useRef<string|null|undefined>(undefined),[wheel,setWheel]=useState<{draw:typeof lotteries[number];replay:boolean}|null>(null);

@@ -1,4 +1,5 @@
 'use client';
+import {hideRaid} from '../lib/client/raid-hidden';
 import {useCallback,useEffect,useMemo,useRef,useState,useSyncExternalStore,type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import type {ClubData} from '../lib/contracts/club';
@@ -106,6 +107,8 @@ export function RaidBlock({data,battle,open,busy}:{data:ClubData;battle:BattleVi
  return <section className={'raid'+(r.on?'':' raid-over')} aria-label="首领战">
   {r.on&&!r.wonAt&&<RaidFold label="活动说明" note="来历、怎么出战、怎么共斗、怎么领奖"><RaidStory raid={r}/></RaidFold>}
   <div className="raid-head"><b>首领战 · 昆仑</b><span>{r.wonAt?'白泽已被打倒':r.stoppedAt?'宗主已结束':r.on&&now<r.endAt?`还剩 ${left(r.endAt-now)}`:'时间到了，没有打倒白泽'}</span></div>
+  {/* 打完了可以隐藏（2026-12-13 群主）：只记在这台设备上，下一场开打照常显示；宗主要从这里开下一场，不给隐藏 */}
+  {!on&&!view.canStart&&<button type="button" className="ghost raid-hide" onClick={()=>hideRaid(r.id)}>隐藏这场首领战<small>下一场开打会再出现</small></button>}
   <ol className="raid-stages">{r.bosses.map((b,i)=>{const hp=i===r.stage?proj.hp:b.hp,down=b.down||i===r.stage&&!!proj.fell;
    return <li key={i} className={down?'down':i===r.stage&&r.on?'now':''}>
    <PetMark kind={b.kind} stage="ascend" size="ring"/><div><b>{b.name}</b><small>{b.role} Lv.{b.level}{b.guard!==1?` · 防御 ×${b.guard}`:''}{b.aoe?' · 群攻':''}{b.role==='首领'?' · 带三护法':''}{(raidBossKit[b.kind as keyof typeof raidBossKit]?.arts??[]).map(x=>` · ${petArts[x as ArtId].name}`).join('')}</small>

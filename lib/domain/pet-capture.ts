@@ -4,7 +4,8 @@ import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {pickedOwnPet,heldBy,isHiddenPet,holding,member,petDay,petOf,petStage} from './pets';
 import {madridWeek} from './pet-buffs';
 import {petHoldLimit,petAffinityOf,petLevelOf,type PetHolding,type PetRecord} from './pet-catalog';
-import {activeCapture,captureEnd,captureMs,captureRules,ropeKindIds,ropeOf} from './pet-capture-rules';
+import {activeCapture,captureEnd,captureMs,captureRules,ropeKindIds,ropeOf,ropeRemoved} from './pet-capture-rules';
+const removed='缚灵索玩法已经取消';
 import {fail,type Account,type Player,type State} from './types';
 
 /** 灵宠羁押 (docs/PET_BATTLE.md): after knocking a pet out in a battle they started, the winner may throw a 缚灵索 and,
@@ -33,6 +34,7 @@ function newcomer(s:Pick<State,'matches'>,playerId:string,now:number){
 }
 /** Why `captor` may not throw a 缚灵索 at this pet of `owner` now, if they may not. */
 export function ropeBlock(s:Pick<State,'settings'|'matches'|'players'|'accounts'>,captor:Pick<Player,'id'|'pets'>,owner:Pick<Player,'id'>,pet:PetRecord,now:number){
+ if(ropeRemoved(now))return removed;
  if(captureOff(s))return '宗主已关闭羁押';
  if(pet.source==='gift')return '宗主赠予的灵宠不能羁押';
  if(isHiddenPet(s,owner.id,pet))return '这只灵宠不能羁押';
@@ -59,6 +61,7 @@ const paid=(s:State,a:Account,requestId:string)=>s.treasureLedger.find(r=>r.acto
 export function petRope(s:State,a:Account,input:unknown,now:number,random:()=>number=Math.random){
  const c=petRopeInput.parse(input),p=member(s,a,'甩缚灵索'),h=holding(p);
  const prior=paid(s,a,c.requestId);if(prior){if(!captureRules.ropes.some(r=>r.name===prior.reason))fail('此请求编号已经用于其他操作');return h.battles?.find(b=>b.id===c.battleId)?.rope}
+ if(ropeRemoved(now))fail(removed);
  const log=h.battles?.find(b=>b.id===c.battleId);
  if(!log||log.attacker.playerId!==p.id)fail('只能在自己发起的斗法之后甩缚灵索');
  if(log.rescue)fail('营救之战不能甩缚灵索');
@@ -97,6 +100,7 @@ export function petRope(s:State,a:Account,input:unknown,now:number,random:()=>nu
 export function petWard(s:State,a:Account,input:unknown,now:number){
  const c=petWardInput.parse(input),p=member(s,a,'购买护主符'),h=holding(p);
  const prior=paid(s,a,c.requestId);if(prior){if(prior.reason!==captureRules.ward.name)fail('此请求编号已经用于其他操作');return}
+ if(ropeRemoved(now))fail(removed);
  if((h.wards??0)>=captureRules.ward.max)fail(`护主符最多带 ${captureRules.ward.max} 张`);
  if(c.expectedPrice!==captureRules.ward.price)fail('409: 护主符价格已更新，请刷新后重新确认');
  pay(s,a,p,captureRules.ward.price,captureRules.ward.name,c.requestId,now);
@@ -126,6 +130,7 @@ export function petRelease(s:State,a:Account,input:unknown,now:number){
 }
 export function petCaptureSwitch(s:State,a:Account,input:unknown,now:number){
  if(!isClubOwner(s,a))fail('403: 只有宗主可以开关羁押');
+ if(ropeRemoved(now))fail(removed);
  const c=petCaptureSwitchInput.parse(input);
  s.settings.petCapture={...s.settings.petCapture,off:!c.enabled};
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petCaptureSwitch',reason:c.enabled?'开启灵宠羁押':'关闭灵宠羁押',changes:{enabled:c.enabled}});
@@ -147,6 +152,7 @@ export function rescueOf(s:Pick<State,'players'|'accounts'|'settings'>,owner:Pic
 }
 /** 报仇: an owner whose pet this member caught in the last 7 days, and who has not hit back yet. */
 export function revengeOn(attacker:Pick<Player,'pets'>,defenderId:string,now:number){
+ if(ropeRemoved(now))return;
  return (attacker.pets?.items??[]).flatMap(x=>x.captures??[]).find(cap=>cap.by===defenderId&&!cap.avenged&&now-cap.at<captureRules.revenge.days*day);
 }
 /** What everyone's 羁押 looks like to this member: the pets they hold, their own pets away, 护主符 and ropes. */
@@ -158,7 +164,7 @@ export function captureView(s:State,a:Account,now:number){
   return [[pet.id,{kind:pet.kind,stage:petStage(pet),name:pet.name??'',byId:r.cap.by,byName:names.get(r.cap.by)??'',left:captureEnd(pet,r.cap).at-now,guard:r.guard?{kind:r.guard.kind,stage:petStage(r.guard),level:petLevelOf(r.guard)}:null,triedToday:r.triedToday}]]}));
  const all=isClubOwner(s,a)?s.players.flatMap(o=>(o.pets?.items??[]).flatMap(pet=>{const cap=activeCapture(pet,now);
   return cap?[{petId:pet.id,kind:pet.kind,ownerName:o.name,byName:names.get(cap.by)??'',left:captureEnd(pet,cap).at-now}]:[]})):null;
- return {off:captureOff(s),rules:captureRules,wards:h?.wards??0,ropesWeek:sameWeek(h?.ropes,now),held,away,all};
+ return {off:captureOff(s)||ropeRemoved(now),rules:captureRules,wards:h?.wards??0,ropesWeek:sameWeek(h?.ropes,now),held,away,all};
 }
 /** For the battle list: whether a 缚灵索 may still be thrown after this battle, and at what chance. */
 /** The pet of theirs a 缚灵索 after a 团体斗法 goes for: one that was knocked out. */
@@ -173,7 +179,7 @@ type RopeLog={id:string;at:number;attacker:{playerId:string};defender:{playerId:
  team?:{defenders:{petId:string;kind:string;stage:string;level:number}[];ends:[number[],number[]]}};
 /** 团体斗法 (2026-12-11) offers each of theirs that was knocked out (`targets`); `block` is set only when none can be caught. */
 export function ropeOffer(s:State,p:Player|undefined,log:RopeLog,now:number){
- if(!p||log.attacker.playerId!==p.id||log.winner!==0||!log.knockout||log.rescue||log.rope||now-log.at>captureRules.rope.window)return;
+ if(ropeRemoved(now)||!p||log.attacker.playerId!==p.id||log.winner!==0||!log.knockout||log.rescue||log.rope||now-log.at>captureRules.rope.window)return;
  const q=s.players.find(x=>x.id===log.defender.playerId);if(!q)return;
  if(log.team){
   const targets=log.team.defenders.flatMap((d,k)=>{const pet=log.team!.ends[1][k]<=0?q.pets?.items.find(x=>x.id===d.petId):undefined;

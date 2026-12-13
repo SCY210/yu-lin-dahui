@@ -48,7 +48,7 @@ test('谱尼不进任何蛋池或普通赠予列表，不能伪造发放给别�
  assert.ok(!petDrawPool.includes('puni'));for(const pool of [petEggOdds,petPokeEggOdds,petKunlunEggOdds])assert.ok(!pool.some(x=>x.kind==='puni'));
  const s=fixture();for(const a of s.accounts)for(const p of s.players)assert.throws(()=>petGift(s,a,{playerId:p.id,kind:'puni'},coinEpoch));
  assert.ok(!giftablePets(undefined).includes('puni'));assert.ok(!petView(s,s.accounts[1],undefined,coinEpoch).giftKinds.includes('puni'));
- grantPetDeputyGift(s,coinEpoch);const pet=s.players[1].pets!.items[0];assert.match(ropeBlock(s,s.players[2],s.players[1],pet,coinEpoch)!,/赠予/);
+ grantPetDeputyGift(s,coinEpoch);const pet=s.players[1].pets!.items[0];assert.match(ropeBlock(s,s.players[2],s.players[1],pet,coinEpoch)!,/缚灵索玩法已经取消/,'nobody can take it: the 缚灵索 is gone (2026-12-13)');
 });
 test('谱尼同阶段同级攻防血远高于其他种类，百级仍按递增曲线；旧战报不受影响',()=>{
  assert.equal(battleRulesVersion,43);

@@ -52,7 +52,8 @@ try{
   assert.throws(()=>form.convert({title:'空赏赐',form:'coins',coins:8,playerIds:[]}),/至少选择一位/);
   // every 灵宠 item and 灵符 can go in a pack
   const kinds=form.fields.find(f=>f.key==='form').options.map(o=>o[0]);
-  for(const k of ['pet:quicken','pet:fruit','pet:pill','pet:break','pet:heal','pet:revive','pet:ward','talisman:double','talisman:shield','talisman:streak','talisman:proxy'])assert.ok(kinds.includes(k),k);
+  for(const k of ['pet:quicken','pet:fruit','pet:pill','pet:break','pet:heal','pet:revive','talisman:double','talisman:shield','talisman:streak','talisman:proxy'])assert.ok(kinds.includes(k),k);
+  assert.ok(!kinds.includes('pet:ward'),'缚灵索玩法取消（2026-12-13）: no 护主符 to give');
   assert.deepEqual(form.convert({title:'灵宠赏赐',form:'pet:break',quickens:'2',message:'',playerIds:[id]}),{title:'灵宠赏赐',playerIds:[id],petItem:'break',quantity:2});
   assert.deepEqual(form.convert({title:'灵符赏赐',form:'talisman:double',quickens:'3',message:'',playerIds:[id]}),{title:'灵符赏赐',playerIds:[id],talisman:'double',quantity:3});
   assert.deepEqual(form.convert({title:'孵蛋',form:'pet:quicken',quickens:'1',message:'',playerIds:[id]}),{title:'孵蛋',playerIds:[id],petItem:'quicken',quantity:1});

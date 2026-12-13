@@ -11,3 +11,8 @@
  .raid-banner-track{width:auto;animation:none;white-space:normal}
  .raid-banner-track>span[aria-hidden]{display:none}
 }
+/* 打完以后的捷报：右边一个「×」，点了这场首领战在这台设备上就隐藏 */
+.raid-banner-row{display:flex;align-items:stretch;gap:6px;margin:0 0 8px}
+.raid-banner-row .raid-banner{flex:1;min-width:0;margin:0}
+.raid-banner-hide{display:grid;place-items:center;flex:none;width:36px;padding:0;border:1px solid color-mix(in srgb,#2f6fb3 30%,transparent);border-radius:10px;background:var(--card);color:var(--muted-foreground);cursor:pointer}
+.raid-banner-hide:hover,.raid-banner-hide:focus-visible{color:var(--foreground);outline:2px solid #2f6fb3;outline-offset:1px}

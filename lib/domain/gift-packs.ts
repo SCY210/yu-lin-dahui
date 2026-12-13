@@ -7,7 +7,7 @@ import {giftNoticeDays,type GiftNotice} from './bond-tiers';
 import {fail,type Account,type State,type TreasureOrder} from './types';
 import {petBreakItem,petFruitItem,petQuickenItem} from './pet-catalog';
 import {battlePotions} from './pet-battle-rules';
-import {captureRules} from './pet-capture-rules';
+import {captureRules,ropeRemoved} from './pet-capture-rules';
 import {talismanKinds,talismanName} from './talisman-catalog';
 import {holding} from './pets';
 
@@ -64,6 +64,8 @@ export function treasureGiftPack(s:State,a:Account,input:unknown,now:number){
   s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'treasureGiftPack',reason:`宗门赏赐「${c.title}」：每人「${petQuickenItem.name}」× ${quantity}，共 ${people.length} 人`,changes:{packId,count:people.length,petItem:'quicken',quantity}});
   return {packId,count:people.length};
  }
+ // 护主符 went with the 缚灵索 (2026-12-13): no longer given
+ if(c.petItem==='ward'&&ropeRemoved(now))fail('缚灵索玩法已经取消，不能再发护主符');
  if(c.petItem||c.talisman){
   // 灵果、丹药、护主符、破境丹 and 灵符 go straight into each member's records; the pack is kept for the notice
   const quantity=c.quantity??1,item=c.talisman?talismanName(c.talisman):packPetItems[c.petItem as PackPetItem];

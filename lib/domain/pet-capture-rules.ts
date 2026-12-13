@@ -25,6 +25,10 @@ export const captureRules={
  newcomerDays:30,
 } as const;
 export const captureMs=captureRules.days*day;
+/** 缚灵索玩法取消（2026-12-13 群主「把缚灵索玩法去掉」）：从这一刻起不能再甩缚灵索、买护主符、营救或报仇，开关也不再
+ * 有用；当时还押着的灵宠在这一刻都回到主人身边。以前的羁押和斗法记录照旧保留，只用来看。 */
+export const ropeRemovedAt=Date.parse('2026-12-13T02:30:00Z');
+export const ropeRemoved=(t:number)=>t>=ropeRemovedAt;
 
 export type RopeKind=typeof captureRules.ropes[number]['id'];
 export const ropeKindIds=captureRules.ropes.map(r=>r.id) as [RopeKind,...RopeKind[]];
@@ -40,8 +44,10 @@ function roll(text:string){
 /** When this capture ends and why: its `until` (3 days, or when it was let go), or sooner if it slipped away on a day
  * mark (one try a day, at 24 and 48 hours). */
 export function captureEnd(pet:Pick<PetRecord,'id'>,cap:PetCapture):{at:number;how:NonNullable<PetCapture['how']>|'expire'|'escape'}{
- for(let k=1;cap.at+k*day<cap.until;k++)if(roll(`${pet.id}:${cap.at}:${k}`)<cap.lv*captureRules.escapePerLevel)return {at:cap.at+k*day,how:'escape'};
- return {at:cap.until,how:cap.how??'expire'};
+ let end:{at:number;how:NonNullable<PetCapture['how']>|'expire'|'escape'}={at:cap.until,how:cap.how??'expire'};
+ for(let k=1;cap.at+k*day<cap.until;k++)if(roll(`${pet.id}:${cap.at}:${k}`)<cap.lv*captureRules.escapePerLevel){end={at:cap.at+k*day,how:'escape'};break}
+ // 玩法取消的那一刻还押着的，那一刻就回去
+ return end.at>ropeRemovedAt?{at:Math.max(cap.at,ropeRemovedAt),how:'expire'}:end;
 }
 /** The capture holding it at time t, if any. */
 export function activeCapture(pet:Pick<PetRecord,'id'|'captures'>,t:number){

@@ -6,7 +6,7 @@ import type {PetGardenView} from '../lib/domain/pet-garden';
 import {petHatchGames,petInfo,petStageNames} from '../lib/domain/pet-catalog';
 import {elementOf} from '../lib/domain/pet-battle-rules';
 import type {CardContext} from './match-card';
-import {HpBar,askChallenge,askRescue,fightersOf,offReason,unfitFor} from './pet-battle';
+import {HpBar,askChallenge,fightersOf,offReason,unfitFor} from './pet-battle';
 import {PetMark,eggColor} from './pet-mark';
 import {natureEffect,natureTierNames,petNatures} from '../lib/domain/pet-natures';
 import {FamilyStage,StageModeSwitch,atHome,useStageMode} from './pet-family';
@@ -63,7 +63,6 @@ export default function PetGardenDialog({playerId,ctx,onClose}:{playerId:string;
     <span><b>{title(x)}</b><small>{x.stage==='egg'?(x.inNest?`孵化 ${half(x.hatch)}/${petHatchGames} 局`:'还没开始孵'):`${petStageNames[x.stage]} Lv.${x.level}${x.carried?' · 携带中':''}${x.away?' · 被羁押':''}`}</small></span></button>)}</div>
    {pet&&(pet.stage==='egg'?<EggCard pet={pet}/>:<PetCard pet={pet} garden={garden} ctx={ctx} onClose={onClose}/>)}
   </>:<p className="pet-note">{garden.name} 的灵宠园还空着，连一颗灵蛋都没有。</p>)}
-  {garden&&garden.held.map(h=><p key={h.petId} className="pet-note pg-held"><PetMark kind={h.kind} stage={h.stage} size="ring"/>座下羁押：{h.ownerName} 的「{h.name||label(h.kind)}」，约 {waitText(h.left)}后回去。</p>)}
  </DialogContent></Dialog>;
 }
 
@@ -76,7 +75,6 @@ function PetCard({pet,garden,ctx,onClose}:{pet:Pet;garden:PetGardenView;ctx:Ctx;
  // only the pet carried now answers a challenge
  const target=pet.carried&&o?o:undefined;
  const why=!battle||garden.self?'':!mine?'你还没有能出征的灵宠':unfitFor(battle,v)||(battle.block??'')||(target?offReason(target):'');
- const rescues=battle?.capture?Object.entries(battle.capture.away).filter(([,a])=>a.byId===garden.playerId):[];
  const go=(f:()=>void)=>{onClose();f()};
  const status=pet.away?`被 ${pet.away.byName} 羁押着，约 ${waitText(pet.away.left)}后回来。`:pet.wounded?'重伤中，气血回到 25% 就好。':pet.carried?'正跟着主人，别人挑战时由它迎战。':'在储物戒里歇着。';
  return <section className="pb-vitals pg-card" aria-label={(pet.name||label(pet.kind))+'的情况'}>
@@ -89,7 +87,6 @@ function PetCard({pet,garden,ctx,onClose}:{pet:Pet;garden:PetGardenView;ctx:Ctx;
    {fighters.length>1&&<label className="pet-desk-pick">出征的灵宠<select value={mine?.id??''} onChange={e=>setSendId(e.target.value)}>{fighters.map(p=><option key={p.id} value={p.id}>{p.name||label(p.kind)} · {petStageNames[p.stage]} · 气血 {battle.pets[p.id].hp}/{battle.pets[p.id].max}</option>)}</select></label>}
    <div className="pet-actions">
     {target&&<button type="button" className="primary" disabled={busy||!!why} onClick={()=>mine&&v&&go(()=>askChallenge(ctx.open,battle,mine,v,target))}>{why||`派「${mine?.name||label(mine?.kind??'')}」挑战它`}</button>}
-    {rescues.map(([id,a])=><button key={id} type="button" className="secondary" disabled={busy||!mine||!v||a.triedToday||!a.guard||!!unfitFor(battle,v)} onClick={()=>mine&&v&&go(()=>askRescue(ctx.open,mine,v,id,a))}>{a.triedToday?'今天已营救过':`营救「${a.name||label(a.kind)}」`}</button>)}
    </div>
    {!target&&!pet.carried&&<p className="pet-note">只有 TA 正携带的那只会迎战{garden.pets.some(x=>x.carried)?'':'，TA 现在没有携带灵宠'}。</p>}
   </>}

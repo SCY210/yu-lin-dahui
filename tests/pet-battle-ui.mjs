@@ -213,70 +213,19 @@ try{
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle({potionsHeld:{heal:2,revive:0},pets:{p1:{hp:30,max,full:5*3600000,wounded:false,spirit:false,wins:0,losses:1}}}),balance:0,open,busy:false}));
  await act(()=>button('服回春丹（存 2 颗）').props.onClick());
  assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'p1',kind:'heal',useHeld:true});assert.ok(forms.at(-1).description.includes('还有 2 颗'));
- // 羁押: the rope after a knock-out, in the record and at the end of the replay.
- const rules={rope:{name:'缚灵索',perWeek:1,window:600000},ropes:[{id:'vine',name:'藤缚索',chance:0.01,price:10},{id:'rope',name:'缚灵索',chance:0.1,price:30},{id:'immortal',name:'捆仙索',chance:0.3,price:100},{id:'soul',name:'夺灵索',chance:0.001,price:250,keep:true}],ward:{name:'护主符',price:120,max:1},ransom:{name:'赎灵',price:150},days:3,alert:86400000,escapePerLevel:0.04,revenge:{boost:1.2,days:7},newcomerDays:30};
- const capture=f=>({off:false,rules,wards:0,ropesWeek:0,held:[],away:{},all:null,...f});
- const ko=log({id:'b7',winner:0,knockout:true,ropeOffer:{kinds:rules.ropes,block:null,until:0}});
- await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[ko],capture:capture()})),open,run,busy:false}));
+ // 缚灵索玩法取消（2026-12-13 群主）: no rope after a knock-out, in the record or at the end of the replay, and no 羁押 block;
+ // a rope thrown before still reads in its record, without announcing itself again
+ const ko=log({id:'b7',winner:0,knockout:true,ropeOffer:null});
+ const noRope=()=>!buttons().some(b=>text(b).includes('甩缚灵索'));
+ await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[ko]})),open,run,busy:false}));
+ assert.ok(noRope(),'no rope in the record');assert.ok(!page().includes('护主符')&&!page().includes('羁押'),'no 羁押 block');
+ await act(()=>button('斗法规则').props.onClick());assert.ok(!page().includes('缚灵索'),'nor in the rules');
  await act(()=>button('回放').props.onClick());
  await act(()=>button('跳过').props.onClick());
- // the one in the replay comes after the one in the record
- await act(()=>buttons().filter(b=>text(b).includes('甩缚灵索')).at(-1).props.onClick());
- // four ropes to choose from; the surest the purse allows (500 羽币) comes first, and the price follows the choice
- assert.equal(forms.at(-1).action,'petRope');assert.deepEqual(forms.at(-1).values,{battleId:'b7',kind:'immortal'});
- assert.deepEqual(forms.at(-1).fields[0].options,[['vine','藤缚索 · 成功率 1% · 10 羽币'],['rope','缚灵索 · 成功率 10% · 30 羽币'],['immortal','捆仙索 · 成功率 30% · 100 羽币'],['soul','夺灵索 · 成功率 0.1% · 250 羽币 · 成功就永久归你']]);
- assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{battleId:'b7',kind:'immortal',expectedPrice:100});
- assert.deepEqual(forms.at(-1).convert({battleId:'b7',kind:'vine'}),{battleId:'b7',kind:'vine',expectedPrice:10});
- assert.equal(renderer.root.findAllByType('iframe').length,0,'the replay closes for the rope');
- await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[{...ko,ropeOffer:{kinds:rules.ropes,block:'它本周已经被羁押过一次',until:0}}],capture:capture()})),open,run,busy:false}));
- assert.equal(button('它本周已经被羁押过一次').props.disabled,true);
- await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[{...ko,ropeOffer:null,rope:{result:'caught',chance:0.3,at:0,kind:'immortal'}}],capture:capture()})),open,run,busy:false}));
- assert.ok(page().includes('捆仙索捆住了它'));
- assert.ok(!renderer.root.findAll(n=>n.props?.['aria-label']==='缚灵索结算').length,'a rope already thrown before the page opened is not announced again');
- // 缚灵索结算: the rope just thrown shows how it went once its record arrives, once
- const thrown=rope=>React.createElement(PetBattleSection,{data:data(battle({battles:[{...ko,ropeOffer:null,rope:{chance:0.001,at:1,kind:'soul',...rope}}],capture:capture()})),open,run,busy:false});
- for(const [result,title,line] of [['taken','夺灵成功！','永久归你'],['caught','捆住了！','押在你座下 3 天'],['broke','没捆住','挣断了'],['ward','被护主符挡下','带着护主符']]){
-  await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[ko],capture:capture()})),open,run,busy:false}));
-  await act(()=>renderer.update(thrown({result})));
-  const box=()=>renderer.root.findAll(n=>n.props?.['aria-label']==='缚灵索结算');
-  assert.equal(box().length,1,result);assert.ok(text(box()[0]).includes(title),result);assert.ok(text(box()[0]).includes(line),text(box()[0]));
-  assert.ok(text(box()[0]).includes('夺灵索 · 成功率 0.1% · 花了 250 羽币'));
-  await act(()=>button('知道了').props.onClick());assert.equal(box().length,0,'closed');
-  await act(()=>renderer.update(thrown({result})));assert.equal(box().length,0,'and not again');
- }
- // even with another tab open
- await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[ko],capture:capture()})),open,run,busy:false,active:false}));
- await act(()=>renderer.update(React.createElement(PetBattleSection,{data:data(battle({battles:[{...ko,ropeOffer:null,rope:{result:'taken',chance:0.001,at:1,kind:'soul'}}],capture:capture()})),open,run,busy:false,active:false})));
- assert.ok(page().includes('夺灵成功！'));
- await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[{...ko,side:1,ropeOffer:null,rope:{result:'taken',chance:0.001,at:0,kind:'soul'}}],capture:capture()})),open,run,busy:false}));
- assert.ok(page().includes('被夺灵索夺走，归对方所有'));
- // with 30 羽币 only the two cheaper ropes are affordable: the 缚灵索 comes first, the 捆仙索 says so
- await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[ko],capture:capture()}),[pet()],30),open,run,busy:false}));
- await act(()=>button('甩缚灵索').props.onClick());
- assert.deepEqual(forms.at(-1).values,{battleId:'b7',kind:'rope'});assert.ok(forms.at(-1).fields[0].options[2][1].includes('羽币不足'));
- await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[ko],capture:capture()}),[pet()],9),open,run,busy:false}));
- assert.equal(button('甩缚灵索').props.disabled,true,'not even the cheapest rope');
- // A pet held: carry it or let it go; the 护主符; the owner of the club's switch and list.
- const held={petId:'B-water',kind:'water',stage:'baby',level:2,ownerName:'阿B',left:30*3600000,carried:false};
- await mount(React.createElement(PetBattleSection,{data:data(battle({capture:capture({held:[held],all:[{petId:'B-water',kind:'water',ownerName:'阿B',byName:'我',left:3600000}]})})),open,run,busy:false}));
- assert.ok(page().includes('座下羁押：阿B 的沧澜灵鲤'));assert.ok(page().includes('约 30 小时后回去'));
- await act(()=>button('携带它').props.onClick());assert.deepEqual([forms.at(-1).action,forms.at(-1).convert(forms.at(-1).values)],['petCarry',{petId:'B-water'}]);
- await act(()=>button('放它回去').props.onClick());assert.equal(forms.at(-1).action,'petRelease');
- await act(()=>button('买护主符').props.onClick());assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{expectedPrice:120});
- await act(()=>button('宗主：关闭羁押').props.onClick());assert.deepEqual([forms.at(-1).action,forms.at(-1).convert(forms.at(-1).values)],['petCaptureSwitch',{enabled:false}]);
- await act(()=>button('放回').props.onClick());assert.equal(forms.at(-1).action,'petCaptureFree');
- // A pet of one's own away: it does not set out, the panel shows where it is, and another pet goes to rescue it.
- const awayEntry={kind:'water',stage:'baby',name:'小澜',byId:'C',byName:'阿C',left:2*3600000,guard:{kind:'qing',stage:'adult',level:4},triedToday:false};
- const two=[pet(),pet({id:'p2',kind:'water',name:'小澜',stage:'baby',carried:false,away:true})];
- const both=battle({pets:{p1:{hp:max,max,full:0,wounded:false,spirit:false,wins:2,losses:1},p2:{hp:10,max:60,full:0,wounded:true,spirit:false,wins:0,losses:1}},capture:capture({away:{p2:awayEntry}})});
- await mount(React.createElement(PetBattleSection,{data:data(both,two),open,run,busy:false}));
- assert.ok(!page().includes('出征的灵宠'),'the away pet is not offered to set out');
- assert.ok(page().includes('营救「小澜」：在 阿C 座下'));
- await act(()=>button('去营救').props.onClick());
- assert.deepEqual([forms.at(-1).action,forms.at(-1).convert(forms.at(-1).values)],['petBattle',{targetId:'C',petId:'p1',rescue:'p2'}]);
- await mount(React.createElement(PetVitals,{pet:two[1],battle:both,balance:500,open,busy:false}));
- assert.ok(page().includes('在 阿C 座下'));assert.ok(page().includes('约 2 小时后回来'));assert.ok(!page().includes('回春丹'));
- await act(()=>button('赎灵').props.onClick());assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'p2',expectedPrice:150});
+ assert.ok(noRope(),'nor at the end of the replay');
+ await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[{...ko,rope:{result:'caught',chance:0.3,at:0,kind:'immortal'}}]})),open,run,busy:false}));
+ assert.ok(page().includes('捆仙索捆住了它'),'an old rope still reads in its record');
+ assert.ok(!renderer.root.findAll(n=>n.props?.['aria-label']==='缚灵索结算').length,'and is not announced');
  // 团体斗法 (宗主 2026-12-11): 2–3 of one's own against as many of theirs; the record says how many fell; the replay plays it
  {const three=[pet(),pet({id:'p2',kind:'water',name:'小澜',carried:false}),pet({id:'p3',kind:'qing',name:'青青',carried:false})];
   const fit={hp:max,max,full:0,wounded:false,spirit:false,wins:0,losses:0};
@@ -329,9 +278,7 @@ try{
    ropeOffer:{kinds:[],block:null,until:Date.now()+600000,targets:[{petId:d[0].petId,kind:'qilin',stage:'adult',level:3,block:null},{petId:d[1].petId,kind:'qing',stage:'adult',level:3,block:'它正警觉'}]}};
   await mount(React.createElement(PetBattleSection,{data:data(battle({pets:{p1:fit},battles:[teamLog],capture:{rules:{ropes:[{id:'rope',name:'缚灵索',chance:0.1,price:30}],rope:{perWeek:1},days:3,newcomerDays:30,ransom:{price:150},ward:{price:50,max:1}},away:{},held:[],wards:0}}),[pet()]),open,run,busy:false}));
   assert.ok(page().includes('你派 2 只灵宠团体挑战阿B')&&page().includes('击倒 2 只 · 倒下 1 只')&&page().includes('+25 羽币'),page());
-  await act(()=>button('甩缚灵索').props.onClick());
-  const r=forms.at(-1);assert.equal(r.action,'petRope');assert.deepEqual(r.fields[0].options.map(o=>o[0]),[d[0].petId],'only one a rope can catch');
-  assert.deepEqual(r.convert(r.values),{battleId:'t1',kind:'rope',expectedPrice:30,petId:d[0].petId});
+  assert.ok(!buttons().some(x=>text(x).includes('甩缚灵索')),'no rope after a 团体斗法 either, even from a record that still offers one');
   await act(()=>button('回放').props.onClick());assert.ok(button('跳过'),'the stage plays it');
   await act(()=>button('跳过').props.onClick());assert.ok(page().includes('赢了！')&&page().includes('倒下了')&&page().includes('剩 30/'),page());}
  console.log('PASS pet battle UI: opponents and limits, challenge confirmation, unseen battles, replay from the seed, old rules, 气血 and pills, 羁押');

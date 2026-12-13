@@ -71,4 +71,16 @@ await act(async()=>r.unmount());
  assert.equal(boxes().filter(b=>b.props.checked).length,6,'still six at most');
  await act(async()=>button(r,'全不选').props.onClick());await act(async()=>button(r,'选满 6 只').props.onClick());assert.ok(button(r,'出手 · 6 只'));
  await act(async()=>r.unmount());}
+// 打完以后可以隐藏（2026-12-13 群主）: not while it is on; once over a member may hide it on this device, the owner (who starts the next) may not
+{const store=new Map();globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v))};
+ r=await mount(2,false);assert.equal(button(r,'隐藏这场首领战'),undefined,'not while it is on');await act(async()=>r.unmount());
+ // an hour after its end time
+ const late=end+3600000,view=i=>({raid:d.petRaidView(s,s.accounts[i],late),owner:i===0,pets:{}});
+ const show=async i=>{const battle=view(i),data={players:[],treasureShop:{balance:0,pets:{items:[],battle}}};let x;await act(async()=>{x=create(React.createElement(RaidBlock,{data,battle,open:()=>{},run:async()=>{},busy:false}))});return x};
+ r=await show(2);assert.ok(button(r,'隐藏这场首领战'),'a member may hide it once over');
+ await act(async()=>button(r,'隐藏这场首领战').props.onClick());
+ assert.equal(store.get('yulin-raid-hidden:'+s.settings.petRaid.id),'1','kept on this device for this 首领战');
+ await act(async()=>r.unmount());
+ r=await show(0);assert.equal(button(r,'隐藏这场首领战'),undefined,'the owner starts the next one from here');await act(async()=>r.unmount());
+ delete globalThis.localStorage;}
 console.log('PASS pet raid UI: story and owner tools folded; the owner watches a go on now and leaves at will; members cannot; six pets a go at most');

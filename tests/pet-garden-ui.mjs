@@ -40,7 +40,7 @@ try{
  assert.equal(requests.at(-1),'/api/pet-garden?playerId=B');
  assert.deepEqual(visits,['B'],'the visit is recorded');
  assert.ok(page().includes('阿B 的灵宠园'));assert.ok(page().includes('麒麒'));assert.ok(page().includes('沧澜灵鲤'),'an unnamed pet goes by its kind');
- assert.ok(page().includes('4 胜 2 负'));assert.ok(page().includes('焰尾灵狸灵蛋'));assert.ok(page().includes('孵化 2.5/6 局'));assert.ok(page().includes('座下羁押：阿D 的「鸭鸭」'));
+ assert.ok(page().includes('4 胜 2 负'));assert.ok(page().includes('焰尾灵狸灵蛋'));assert.ok(page().includes('孵化 2.5/6 局'));assert.ok(!page().includes('座下羁押'),'缚灵索玩法取消（2026-12-13）: no pet held is listed');
  // 全家福 first: every pet at home on one platform (the one away in 羁押 is not there); 「单只互动」 is the single stage
  assert.equal(ui.root.findAllByType('iframe')[0].props.src,'/lingchong/garden.html');
  assert.ok(button('全家福 · 2'),'two at home, the one held away left out');
@@ -58,11 +58,10 @@ try{
  // Out of sorties: the reason is on the button.
  await mount(battle({block:'今天已经出征过了，明天再来'}));
  assert.equal(button('今天已经出征过了').props.disabled,true);
- // B holds one of mine: a rescue from here.
+ // 缚灵索玩法取消（2026-12-13）: no rescue from here, even from an old view that still says B holds one of mine
  const away={kind:'water',stage:'baby',name:'小澜',byId:'B',byName:'阿B',left:3600000,guard:{kind:'qilin',stage:'adult',level:3},triedToday:false};
  await mount(battle({capture:{off:false,rules,wards:0,ropesWeek:0,held:[],away:{p9:away},all:null}}));
- await act(()=>button('营救「小澜」').props.onClick());
- assert.deepEqual([forms.at(-1).action,forms.at(-1).convert(forms.at(-1).values)],['petBattle',{targetId:'B',petId:'p1',rescue:'p9'}]);
+ assert.ok(!buttons().some(b=>text(b).includes('营救')));
  // An empty garden, and a failed read.
  await mount(battle(),{...garden,pets:[],eggs:0,held:[]});
  assert.ok(page().includes('阿B 的灵宠园还空着'));
