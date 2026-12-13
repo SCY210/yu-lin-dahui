@@ -5,12 +5,12 @@ import {isNature,petNatures,type NatureId} from './pet-natures';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=37;
+export const battleRulesVersion=38;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
  * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）；v21 等级压制从相差 10 级才开始（levelGrace）；v22 技能每级差距加大（skillGrowth）。 v24 秘术高一档（artTierSince）：每个秘术 Lv.1 就和灵宠自己最强的招差不多，修满明显更强。v25 普攻也能换掉（freeLoadoutSince）：四个携带技能随便选，四个都在冷却时本能地普通攻击一下。v26 固定出手顺序（turnOrderSince）：只有第一回合抽先后手，之后每回合同样的顺序，不再连着动两次；先出手的招和护体、偷袭照约战的意思算。；v28 昆仑四灵重调攻击（powerFrom）：三大护法回到珍稀一档，昆仑白泽比可买到的灵宠略强，首领战的首领仍按 v27（bossPowerV）；v29 白泽三项机制（baizeSince）并重调攻击；v31 白泽越级（baizeLift）；v32 去掉白泽越级，加强白泽技能倍数和数值（baizePower）；v33 白泽图（baizeBook）
  * v34 玄武的玄甲只挡一招，化形玄武的不动明王少回血；v35 化形樱冠六角樱华蚀愈（wiltRule）。
- * v36 只降低雷纹白虎的虎踞蓄力和九霄神雷伤害。v37 撤掉樱华蚀愈（wiltRule.until）。 */
+ * v36 只降低雷纹白虎的虎踞蓄力和九霄神雷伤害。v37 撤掉樱华蚀愈（wiltRule.until）。v38 不动明王降低回复，低气血时才护体两回合。 */
 export const replayableFrom=2;
 /** 白泽的机制（v29 起，2026-12-12 宗主：白泽太弱了，加点机制）。洞悉万物：它的攻击不被五行克制减伤，对方的闪避（潜伏、扶摇、
  * 魂印以外的）对它无效；昆仑神火：暴击率翻倍（18% → 36%）；瑞兽不灭：复活以后本场攻击 ×1.2（神威）。斗法、约战、团体战和首领战里的灵宠
@@ -477,6 +477,13 @@ export const artKindFactor:Partial<Record<PetKind,number>>={fuzhu:0.82,bifang:1.
  * 回的四成气血，成年玄武（和照它做的竹灵熊猫）带上它，模拟里对同档最优携带约 73%，只输阿尔宙斯。从 v30 起这两种成年时的不动明王
  * 回血另按这里的系数（化形以后不带玄甲，原来就不强，不改）。 */
 export const budongTune:{since:number;stage:FightStage;kind:Partial<Record<PetKind,number>>}={since:30,stage:'adult',kind:{turtle:0.6,panda:0.6}};
+/** 第 38 版按出招前气血判定，回血、溢出和已有的护体都不改变判定。 */
+const budongRule={since:38,threshold:35} as const;
+export function applyBudong(me:Pick<Side,'hp'|'f'|'guard'>,step:{note?:string},v:number){
+ const turns=v<budongRule.since||me.hp*100<=me.f.max*budongRule.threshold?2:1;
+ me.guard=Math.max(me.guard,turns);
+ step.note=v<budongRule.since?'不动明王护体':turns===2?'不动明王护体两回合':'不动明王护体一回合';
+}
 /** What a 秘术 does at a level under rules `v`; from v24 its damage and healing ×the kind's artKindFactor. */
 export function artPower(id:ArtId,level:number,v:number=battleRulesVersion,kind?:PetKind,stage?:FightStage):{mult?:number;hits?:number;odds?:number;heal?:number;crit?:number}{
  const k=lvClamp(level)-1,f=kind?(id==='budong'&&v>=budongTune.since&&stage===budongTune.stage?budongTune.kind[kind]:undefined)??artKindFactor[kind]??1:1,r=(x:number)=>Math.round(x*f*100)/100;
@@ -486,6 +493,11 @@ export function artPower(id:ArtId,level:number,v:number=battleRulesVersion,kind?
   case 'wanjian':return {mult:r(0.6+0.05*k),hits:4};
   case 'shenlei':return {mult:r((2+0.2*k)*(tunedTiger(kind,v)?tigerTune.shenlei:1))};
   case 'budong':
+   if(v>=budongRule.since){
+    // 成年玄武、熊猫沿用第 30 版的低回复，其余统一为 20% 到 36%。
+    const lower=stage==='adult'&&(kind==='turtle'||kind==='panda');
+    return {heal:(lower?18+3*k:20+4*k)/100};
+   }
    // 化形玄武改用固定的百分比曲线，不再乘种类系数。成年仍走 v30。
    if(kind==='turtle'&&stage==='ascend'&&v>=turtleTuneSince)return {heal:(20+5*k)/100};
    return {heal:r(0.3+0.05*k)};
@@ -509,7 +521,9 @@ export function artEffect(id:ArtId,level:number,v:number=battleRulesVersion,kind
   case 'xuanbing':return `伤害 ${times(p.mult!)}，${pct(p.odds!)}% 冰封对方一回合`;
   case 'wanjian':return `连击 4 次，每次 ${times(p.mult!)}`;
   case 'shenlei':return `伤害 ${times(p.mult!)}，无视防御`;
-  case 'budong':return `两回合受伤减半，回复 ${pct(p.heal!)}% 气血`;
+  case 'budong':return v<budongRule.since
+   ?`两回合受伤减半，回复 ${pct(p.heal!)}% 气血`
+   :`回复 ${pct(p.heal!)}% 气血，受伤减半 1 回合。出招前气血不超过 ${budongRule.threshold}% 时改为 2 回合`;
   case 'pojun':return `伤害 ${times(p.mult!)}，会心几率 ${pct(p.crit!)}%`;
  }
 }
@@ -792,7 +806,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(effect==='coil'&&hits[0]&&!hits[0].miss){foe.burn=3;foe.burnBy='coil';step.note='中毒'}
   if(effect==='sanmei'&&hits[0]&&!hits[0].miss){foe.burn=3;foe.burnBy='spark';step.note='三昧真火灼烧'}
   if(effect==='xuanbing'&&hits[0]&&!hits[0].miss&&rand()<art!.odds!&&foe.hp>0){foe.stunned=true;foe.iced=true;step.note='冰封'}
-  if(effect==='budong'){me.guard=Math.max(me.guard,2);step.note='不动明王护体'}
+  if(effect==='budong')applyBudong(me,step,v);
   if(effect==='howl'&&hits[0]&&!hits[0].miss&&rand()<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
   if(effect==='shell'){me.guard=Math.max(me.guard,shellTurns(me.f.kind,v));step.note='玄甲护体'}
   if(effect==='mountain'){me.armor=3;step.note='防御上升'}

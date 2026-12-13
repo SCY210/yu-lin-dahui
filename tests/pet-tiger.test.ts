@@ -7,7 +7,7 @@ const pet=(kind:DuelFighter['kind']):DuelFighter=>({kind,stage:'ascend',level:20
 const tiger:DuelFighter={...pet('tiger'),arts:['shenlei'],skills:{shenlei:5},moves:['crouch','storm','shenlei','swipe']};
 
 test('第 36 版只调白虎的虎踞和九霄神雷，原有等级、冷却、其他种类及旧版技能不变',()=>{
- assert.equal(battleRulesVersion,37);
+ assert.equal(battleRulesVersion,38);
  assert.equal(skillsAt('tiger','adult',9)[2].id,'howl');
  assert.match(skillsAt('tiger','adult',35)[2].effect,/下一击 ×2$/);
  assert.match(skillsAt('tiger','adult')[2].effect,/下一击 ×1\.6$/);
