@@ -10,6 +10,7 @@ import {natureEffect,natureIds,natureOdds,natureTierNames,petNatures} from '../l
 import {PetMark,PetOption,eggColor} from './pet-mark';
 import {deskPetEvent,deskPetOf,deskPetPick,deskPetShown,setDeskPetPick,setDeskPetShown} from './desk-pet';
 import {PetBattleSection,PetOwnerTools,PetVitals,battleNews} from './pet-battle';
+import {ItemIcon,ItemTile} from './pet-items';
 import {PetSkillPanel,WisdomCard} from './pet-skills';
 import {TourButton} from './new-feature-tour';
 import {battleRecovery,edgeOf} from '../lib/domain/pet-battle-rules';
@@ -118,20 +119,22 @@ function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props
   </div>;
  }
  const stage=pet.stage as Exclude<PetStage,'egg'>;
+ // 灵果、蟠桃、喂灵蛋 as icons, in the row with 回春丹 and 还魂丹 (app/pet-battle.tsx PetVitals)
+ const feed=<><FeedTiles pet={pet} pets={pets} open={open} busy={busy}/><FeedButton pet={pet} pets={pets} open={open} busy={busy}/></>;
  return <div className="pet-panel">
-  <PetVitals pet={pet} battle={pets.battle} balance={balance} open={open} busy={busy}/>
+  <PetVitals pet={pet} battle={pets.battle} balance={balance} open={open} busy={busy} feed={feed}/>
+  {!pets.battle?.pets[pet.id]&&<div className="pet-tray" role="group" aria-label="喂养">{feed}</div>}
   <PetStats pet={pet}/>
   <PetNature pet={pet} pets={pets} open={open} busy={busy} balance={balance}/>
-  <FeedButtons pet={pet} pets={pets} open={open} busy={busy}/>
   {stage==='baby'&&<div className="pet-next"><p><b>下一步：长成成年</b><small>两项都满足就自动长大</small></p><ul className="pet-checks">
    <Check ok={pet.games>=petGrowth.adult.games}>携带它打满 {petGrowth.adult.games} 局（{Math.min(pet.games,petGrowth.adult.games)}/{petGrowth.adult.games}）</Check>
    <Check ok={pet.level>=petGrowth.adult.level}>亲密到 Lv.{petGrowth.adult.level}（现在 Lv.{pet.level}）</Check></ul>
-   <BreakButton pet={pet} pets={pets} open={open} busy={busy} balance={balance}/></div>}
+   <div className="pet-tray"><BreakButton pet={pet} pets={pets} open={open} busy={busy} balance={balance}/></div></div>}
   {stage==='adult'&&<div className="pet-next"><p><b>下一步：化形</b></p><ul className="pet-checks">
    <Check ok={pet.games>=petGrowth.ascend.games}>携带它打满 {petGrowth.ascend.games} 局（{Math.min(pet.games,petGrowth.ascend.games)}/{petGrowth.ascend.games}）</Check>
    <Check ok={pet.level>=petGrowth.ascend.level}>亲密到 Lv.{petGrowth.ascend.level}（现在 Lv.{pet.level}）</Check>
    <Check ok={pets.pills>0}>储物戒里有化形丹（{pets.pills} 颗）</Check></ul>
-   <div className="pet-actions"><button type="button" className="primary" disabled={busy||!pet.canAscend||!pets.pills} onClick={ascend}>服下化形丹</button>
+   <div className="pet-tray"><ItemTile kind="ascend" name="化形丹" sub={!pets.pills?'没有':pet.canAscend?'服下':`存 ${pets.pills}`} label="服下化形丹" ready={pet.canAscend&&pets.pills>0} disabled={busy||!pet.canAscend||!pets.pills} onClick={ascend}/>
     <BreakButton pet={pet} pets={pets} open={open} busy={busy} balance={balance}/></div></div>}
   {stage==='ascend'&&<p><b>已经化形</b>，这是它的最终形态。</p>}
   <div className="pet-carry">
@@ -140,7 +143,6 @@ function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props
     {!pet.carried&&<button type="button" className="secondary" disabled={busy||pet.away} onClick={carry}>{pet.away?'被羁押中':'携带它'}</button>}
     <button type="button" className="ghost" disabled={busy} onClick={rename}>改名字</button>
     <HideButton pet={pet} pets={pets} open={open} busy={busy}/>
-    <FeedButton pet={pet} pets={pets} open={open} busy={busy}/>
    </div>
   </div>
   <div className="pet-info" role="group" aria-label="技能、增益和说明">{infoNames.map(([k,name])=><button type="button" key={k} aria-expanded={info===k} onClick={()=>setInfo(x=>x===k?null:k)}>{name}</button>)}</div>
@@ -249,7 +251,7 @@ function PetNature({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Prop
   `花 ${count(item.price)} 羽币让「${title(pet)}」服下${item.name}，马上随机换一个性格，不会和现在的「${n.name}」一样。换了就是新的，不能换回，想要别的就再服一颗。几率：${odds}。`);
  const short=balance<item.price;
  return <div className={'pet-nature '+n.tier}><p><b>性格 · {n.name}</b><em>{natureTierNames[n.tier]}</em><small>斗法和约战里{natureEffect(id)}</small></p>
-  <button type="button" className="secondary" disabled={busy||!!pet.away||short} onClick={draw}>{pet.away?'被羁押，回来再换':short?`羽币不够（${item.name} ${count(item.price)}）`:`${item.name} · 换性格 · ${count(item.price)} 羽币`}</button></div>;
+  <ItemTile kind="nature" name={item.name} sub={pet.away?'被羁押':short?'羽币不够':`${count(item.price)} 羽币`} label={pet.away?'被羁押，回来再换':short?`羽币不够（${item.name} ${count(item.price)}）`:`${item.name} · 换性格 · ${count(item.price)} 羽币`} disabled={busy||!!pet.away||short} onClick={draw}/></div>;
 }
 
 /** 灵宠图鉴（2026-12-10 起按宗主要求）：列灵蛋和宝可梦灵蛋里抽得到的灵宠，以及首领战奖励的昆仑四灵（2026-12-11），每种的三个形态、五行、怎么得到、斗法加成，以及自己有几只。 */
@@ -276,6 +278,7 @@ function EggSellButton({pet,open,busy}:{pet:Pet;open:Props['open'];busy:boolean}
 
 /** 喂灵宠 (lib/domain/pets.ts petFeed): a duplicate of the same kind, or any egg (2026-12-11), is fed to this one for 亲密. */
 function FeedButton({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open'];busy:boolean}){
+ if(pet.away)return null;
  // 同种灵蛋亲密翻倍（2026-12-13）：排在最前面，默认就选它
  const gainOf=(x:Pet)=>feedGainOf({kind:x.kind,hatched:x.stage!=='egg'},pet);
  const foods=(pet.foods??[]).map(id=>pets.items.find(x=>x.id===id)).filter((x):x is Pet=>!!x).sort((x,y)=>gainOf(y)-gainOf(x));
@@ -289,7 +292,7 @@ function FeedButton({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open
   options:foods.map(x=>[x.id,`${x.stage==='egg'?label(x.kind)+'灵蛋':title(x)} · ${petStageNames[x.stage]}${x.stage==='egg'?(x.kind===pet.kind?`（同种，+${double}）`:''):` Lv.${x.level}`}`]),
   optionView:id=>{const x=foods.find(y=>y.id===id)!;return <PetOption kind={x.kind} stage={x.stage} name={x.stage==='egg'?label(x.kind)+'灵蛋':title(x)} note={x.stage==='egg'?`灵蛋${x.kind===pet.kind?`（同种，亲密 +${double}）`:''}${x.hatch>0?` · 已孵 ${Math.round(x.hatch*10)/10} 局`:''}`:`${petStageNames[x.stage]} Lv.${x.level}`}/>}}],v=>({petId:v.petId,foodId:v.foodId}),
   `把一只重复的${label(pet.kind)}或一颗灵蛋（任何一种都行）喂给「${title(pet)}」，加 ${petFeedAffinity} 亲密；喂同一种的${label(pet.kind)}灵蛋翻倍，加 ${double}。喂默认选的这只${result}。等级越高，升级所需亲密越多，可能需要喂多只才能升级。喂掉的那只就没了，它的亲密、局数和战绩都不会留下，储物戒空出一格。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。`);
- return <button type="button" className="secondary" disabled={busy} onClick={ask}>{`${same?'喂同种或灵蛋':'喂灵蛋'} · +${top>low?`${low}～${top}`:top} 亲密（可喂 ${foods.length} 只）`}</button>;
+ return <ItemTile kind="egg" color={eggColor[foods[0].kind]} name={same?'喂同种':'喂灵蛋'} sub={`可喂 ${foods.length}`} label={`${same?'喂同种或灵蛋':'喂灵蛋'} · +${top>low?`${low}～${top}`:top} 亲密（可喂 ${foods.length} 只）`} disabled={busy} onClick={ask}/>;
 }
 
 /** 隐藏 (lib/domain/pets.ts petHide): the owner of the club and 副宗主 keep a pet out of everyone else's sight. */
@@ -319,9 +322,9 @@ function BreakButton({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Pr
  const useEgg=()=>open(`用同种灵蛋破境`,'petBreak',{petId:pet.id,eggId:eggs[0].id},eggs.length>1?[{key:'eggId',label:'用哪一颗',type:'select',options:eggs.map(x=>[x.id,eggName(x)]),
   optionView:id=>{const x=eggs.find(y=>y.id===id)!;return <PetOption kind={x.kind} stage={x.stage} name={eggName(x)} note="同种灵蛋"/>}}]:[],v=>({petId:v.petId,eggId:v.eggId}),
   `用一颗${label(pet.kind)}灵蛋代替${item.name}，让「${title(pet)}」马上${to}，不用打满局数、不看亲密${pet.stage==='adult'?'，也不用化形丹':''}。${gain}${to==='化形'?'化形是最终形态，不能变回。':'成年后不能变回幼崽。'}用掉的灵蛋就没了${eggs.length>1?'':`（${eggName(eggs[0])}）`}，储物戒空出一格。`);
- const eggButton=eggs.length>0&&<button type="button" className="secondary" disabled={busy||pet.away} onClick={useEgg}>{`同种灵蛋破境 · 直接${to} · 有 ${eggs.length} 颗`}</button>;
- if(held>0)return <>{eggButton}<button type="button" className="secondary" disabled={busy||pet.away} onClick={take}>{item.name} · 直接{to} · 储物戒里有 {held} 颗</button></>;
- return <>{eggButton}<button type="button" className="secondary" disabled={busy||pet.away||balance<item.price} title={balance<item.price?'囊中羽币不足':undefined} onClick={take}>{item.name} · 直接{to} · {count(item.price)} 羽币</button></>;
+ const eggButton=eggs.length>0&&<ItemTile kind="egg" color={eggColor[pet.kind]} name="同种灵蛋" sub={`有 ${eggs.length} 颗`} label={`同种灵蛋破境 · 直接${to} · 有 ${eggs.length} 颗`} disabled={busy||pet.away} onClick={useEgg}/>;
+ if(held>0)return <>{eggButton}<ItemTile kind="break" name={item.name} sub={`存 ${held}`} label={`${item.name} · 直接${to} · 储物戒里有 ${held} 颗`} disabled={busy||pet.away} onClick={take}/></>;
+ return <>{eggButton}<ItemTile kind="break" name={item.name} sub={balance<item.price?'羽币不够':`${count(item.price)} 羽币`} label={`${item.name} · 直接${to} · ${count(item.price)} 羽币`} disabled={busy||pet.away||balance<item.price} onClick={take}/></>;
 }
 
 /** 化形丹 (lib/domain/pets.ts petPillBuy): taken by an adult pet that has played enough and is close enough. */
@@ -329,7 +332,7 @@ export function PillCard({data,open,busy}:{data:ClubData;open:CardContext['open'
  const pets=data.treasureShop.pets,balance=data.treasureShop.balance;
  const buy=()=>open('购买化形丹','petPillBuy',{expectedPrice:pets.pillPrice},[],v=>({expectedPrice:v.expectedPrice}),
   `买 1 颗化形丹，${count(pets.pillPrice)} 羽币。成年灵宠打满 ${petGrowth.ascend.games} 局、亲密到 Lv.${petGrowth.ascend.level} 后服下就能化形。囊中现有 ${count(balance)} 羽币。`);
- return <div className="pet-card"><span className="pet-dot pill" aria-hidden="true"/><div><b>化形丹</b><small>成年灵宠化形用 · {count(pets.pillPrice)} 羽币 · 持有 {pets.pills} 颗</small></div><button type="button" className="secondary" disabled={busy||balance<pets.pillPrice} onClick={buy}>{balance<pets.pillPrice?'羽币不够':'买下'}</button></div>;
+ return <div className="pet-card"><ItemIcon kind="ascend" size={36}/><div><b>化形丹</b><small>成年灵宠化形用 · {count(pets.pillPrice)} 羽币 · 持有 {pets.pills} 颗</small></div><button type="button" className="secondary" disabled={busy||balance<pets.pillPrice} onClick={buy}>{balance<pets.pillPrice?'羽币不够':'买下'}</button></div>;
 }
 
 /** 回春丹 and 还魂丹 to keep for later (lib/domain/pet-battle.ts petPotionBuy): taken from the 气血 panel of a pet. */
@@ -340,7 +343,7 @@ export function PotionCards({data,open,busy}:{data:ClubData;open:CardContext['op
  return <>{(['heal','revive'] as const).map(kind=>{const p=battle.potions[kind],full=held[kind]>=limit,poor=balance<p.price;
   const buy=()=>open(`购买${p.name}`,'petPotionBuy',{kind,expectedPrice:p.price},[],v=>({kind:v.kind,expectedPrice:v.expectedPrice}),
    `买 1 颗${p.name}存着，${count(p.price)} 羽币，${what[kind]}。要用时在灵宠的气血条下面点「服${p.name}」。囊中现有 ${count(balance)} 羽币。`);
-  return <div key={kind} className="pet-card"><span className={'pet-dot potion-'+kind} aria-hidden="true"/><div><b>{p.name}</b><small>{what[kind]} · {count(p.price)} 羽币 · 持有 {held[kind]} 颗</small></div>
+  return <div key={kind} className="pet-card"><ItemIcon kind={kind} size={36}/><div><b>{p.name}</b><small>{what[kind]} · {count(p.price)} 羽币 · 持有 {held[kind]} 颗</small></div>
    <button type="button" className="secondary" disabled={busy||full||poor} onClick={buy}>{full?`最多存 ${limit} 颗`:poor?'羽币不够':'买下'}</button></div>})}</>;
 }
 
@@ -354,7 +357,7 @@ export function BuffCards({data,open,busy}:{data:ClubData;open:CardContext['open
   const left=active?Math.ceil((until-now)/60000):0,leftText=left>=60?`${Math.floor(left/60)} 小时 ${left%60} 分`:`${left} 分钟`;
   const buy=()=>open(`服用${p.name}`,'petBuff',{kind,expectedPrice:p.price},[],v=>({kind:v.kind,expectedPrice:v.expectedPrice}),
    `花 ${count(p.price)} 羽币买 1 颗${p.name}马上服下。${more[kind]}${active?`现在还在生效（还剩 ${leftText}），再服就往后接 1 小时。`:''}囊中现有 ${count(balance)} 羽币。`);
-  return <div key={kind} className="pet-card"><span className={'pet-dot potion-'+kind} aria-hidden="true"/><div><b>{p.name}</b><small>{what[kind]} · {count(p.price)} 羽币{active?` · 生效中，还剩 ${leftText}`:''}</small></div>
+  return <div key={kind} className="pet-card"><ItemIcon kind={kind} size={36}/><div><b>{p.name}</b><small>{what[kind]} · {count(p.price)} 羽币{active?` · 生效中，还剩 ${leftText}`:''}</small></div>
    <button type="button" className="secondary" disabled={busy||poor} onClick={buy}>{poor?'羽币不够':active?'再服一颗':'服用'}</button></div>})}</>;
 }
 
@@ -365,7 +368,7 @@ export function FruitCard({data,open,busy}:{data:ClubData;open:CardContext['open
  const buy=()=>open(`购买${f.name}`,'petFruitBuy',{quantity:Math.min(5,most),expectedPrice:f.price},[{key:'quantity',label:`买几个（最多 ${most} 个）`,type:'number',min:1,max:most,step:1}],
   v=>({quantity:Number(v.quantity),expectedPrice:v.expectedPrice}),
   `${f.name} ${count(f.price)} 羽币一个，买来存着。每天先喂 ${f.free} 个免费的，喂完以后在灵宠园里接着点灵果喂它，用的就是买来的：每个一样加亲密度、回 ${Math.round(battleRecovery.fruit*100)}% 气血。最多存 ${f.holdLimit} 个。囊中现有 ${count(balance)} 羽币。`);
- return <div className="pet-card"><span className="pet-dot fruit" aria-hidden="true"/><div><b>{f.name}</b><small>每天免费 {f.free} 个，喂完接着喂买来的 · {count(f.price)} 羽币一个 · 存着 {f.held} 个</small></div>
+ return <div className="pet-card"><ItemIcon kind="fruit" size={36}/><div><b>{f.name}</b><small>每天免费 {f.free} 个，喂完接着喂买来的 · {count(f.price)} 羽币一个 · 存着 {f.held} 个</small></div>
   <button type="button" className="secondary" disabled={busy||room<1||poor} onClick={buy}>{room<1?`最多存 ${f.holdLimit} 个`:poor?'羽币不够':'买灵果'}</button></div>;
 }
 
@@ -376,13 +379,13 @@ export function PeachCard({data,open,busy}:{data:ClubData;open:CardContext['open
  const buy=()=>open(`购买${f.name}`,'petPeachBuy',{quantity:Math.min(1,most),expectedPrice:f.price},[{key:'quantity',label:`买几个（最多 ${most} 个）`,type:'number',min:1,max:most,step:1}],
   v=>({quantity:Number(v.quantity),expectedPrice:v.expectedPrice}),
   `${f.name} ${count(f.price)} 羽币一个，买来存着。每个加 ${f.gain} 亲密（灵果加 ${petCareRules.fruit.gain}），不占每天照顾的次数，不回气血。在灵宠面板点「喂${f.name}」，选几个一次喂。最多存 ${f.holdLimit} 个。囊中现有 ${count(balance)} 羽币。`);
- return <div className="pet-card"><span className="pet-dot peach" aria-hidden="true"/><div><b>{f.name}</b><small>高品阶灵果 · 每个亲密 +{f.gain} · {count(f.price)} 羽币一个 · 存着 {f.held} 个</small></div>
+ return <div className="pet-card"><ItemIcon kind="peach" size={36}/><div><b>{f.name}</b><small>高品阶灵果 · 每个亲密 +{f.gain} · {count(f.price)} 羽币一个 · 存着 {f.held} 个</small></div>
   <button type="button" className="secondary" disabled={busy||room<1||poor} onClick={buy}>{room<1?`最多存 ${f.holdLimit} 个`:poor?'羽币不够':`买${f.name}`}</button></div>;
 }
 
 /** 一次喂几个（2026-12-11，宗主要求）：灵果 through petCare (today's free ones first, then the bought ones) and 蟠桃
  * through petPeachFeed; the form asks how many, so nobody has to tap them in one by one. */
-function FeedButtons({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open'];busy:boolean}){
+function FeedTiles({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open'];busy:boolean}){
  const f=pets.fruit,peach=pets.peach;if(pet.away||pet.stage==='egg')return null;
  const freeLeft=f?Math.max(0,f.free-((pet.care as Record<string,number>|undefined)?.fruit??0)):0,fruitMost=f?Math.min(100,freeLeft+f.held):0;
  const full=pet.level>=petMaxLevel,peachMost=peach&&!full?peach.held:0;
@@ -393,10 +396,10 @@ function FeedButtons({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['ope
   v=>({petId:v.petId,quantity:Number(v.quantity)}),
   `给「${title(pet)}」喂${peach!.name}，每个加 ${peach!.gain} 亲密。现在 Lv.${pet.level}。`);
  if(fruitMost<1&&peachMost<1)return null;
- return <div className="pet-actions pet-feed">
-  {fruitMost>0&&<button type="button" className="secondary" disabled={busy} onClick={feedFruit}>喂{f!.name} · 选几个（可喂 {fruitMost} 个）</button>}
-  {peachMost>0&&<button type="button" className="secondary" disabled={busy} onClick={feedPeach}>喂{peach!.name} · 选几个（存着 {peachMost} 个）</button>}
- </div>;
+ return <>
+  {fruitMost>0&&<ItemTile kind="fruit" name={f!.name} sub={`可喂 ${fruitMost}`} label={`喂${f!.name} · 选几个（可喂 ${fruitMost} 个）`} disabled={busy} onClick={feedFruit}/>}
+  {peachMost>0&&<ItemTile kind="peach" name={peach!.name} sub={`存 ${peachMost}`} label={`喂${peach!.name} · 选几个（存着 ${peachMost} 个）`} disabled={busy} onClick={feedPeach}/>}
+ </>;
 }
 
 /** 桌宠 on or off, and with several pets which one, kept on this device (app/desk-pet.tsx). */

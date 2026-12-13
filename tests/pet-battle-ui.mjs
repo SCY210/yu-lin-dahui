@@ -30,7 +30,8 @@ const run=async(action,payload)=>{runs.push([action,payload])};
 // 斗法 is a tab of the 灵宠园 page (app/pet-home.tsx): `active` false keeps it mounted but shows nothing.
 async function mount(el){if(renderer)await act(()=>renderer.unmount());await act(()=>{renderer=create(el)})}
 const buttons=()=>renderer.root.findAllByType('button');
-const button=t=>buttons().find(b=>text(b).includes(t));
+// 丹药和喂养是图标 (app/pet-items.tsx): their aria-label says what the button used to
+const button=t=>buttons().find(b=>text(b).includes(t)||String(b.props['aria-label']??'').includes(t));
 const page=()=>text(renderer.toJSON());
 try{
  // 整齐一点 (宗主 2026-12-11): six opponents at a time, the ones that can be challenged first; the rest on request

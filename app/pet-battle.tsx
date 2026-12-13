@@ -17,6 +17,7 @@ import {manualFight} from '../lib/domain/pet-manual-battle';
 import {petNatures} from '../lib/domain/pet-natures';
 import {openDuelRoom} from '../lib/client/pet-duel';
 import {RaidBlock} from './pet-raid';
+import {ItemTile} from './pet-items';
 import {useRaidHidden} from '../lib/client/raid-hidden';
 import './pet-duel.css';
 const PetGardenDialog=lazy(()=>import('./pet-garden'));
@@ -54,7 +55,7 @@ export function Fold({label,note,className='',defaultOpen=false,children}:{label
 }
 
 /** Under a hatched pet: its 气血, marks, record and the two pills. The moves are in app/pet-skills.tsx PetSkillPanel. */
-export function PetVitals({pet,battle,balance,open,busy}:{pet:Pet;battle:BattleView|undefined;balance:number;open:CardContext['open'];busy:boolean}){
+export function PetVitals({pet,battle,balance,open,busy,feed}:{pet:Pet;battle:BattleView|undefined;balance:number;open:CardContext['open'];busy:boolean;feed?:ReactNode}){
  const now=useMinuteClock();
  // data saved on the device before 斗法 existed has no battle part yet
  const v=battle?.pets[pet.id];if(!battle||!v||pet.stage==='egg')return null;
@@ -65,6 +66,9 @@ export function PetVitals({pet,battle,balance,open,busy}:{pet:Pet;battle:BattleV
   open(`服用${p.name}`,'petPotion',own?{petId:pet.id,kind,useHeld:true}:{petId:pet.id,kind,expectedPrice:p.price},[],x=>own?{petId:x.petId,kind:x.kind,useHeld:true}:{petId:x.petId,kind:x.kind,expectedPrice:x.expectedPrice},
    (own?`用一颗存着的${p.name}（还有 ${held[kind]} 颗），`:`花 ${p.price} 羽币，`)+effect+(own?'。':`。囊中现有 ${count(balance)} 羽币。`))};
  const label2=(kind:'heal'|'revive')=>held[kind]>0?`服${battle.potions[kind].name}（存 ${held[kind]} 颗）`:`${battle.potions[kind].name} · ${battle.potions[kind].price} 羽币`;
+ // under the icon: what is held, else the price, else why it cannot be taken
+ const sub=(kind:'heal'|'revive',why:string)=>why||(held[kind]>0?`存 ${held[kind]}`:balance<battle.potions[kind].price?'羽币不够':`${battle.potions[kind].price} 羽币`);
+ const pills=!full||v.wounded;
  // 回元丹（petBuff）还剩多久：回血 ×2
  const regenLeft=Math.max(0,(battle.buffsOn?.regen??0)-now);
  return <section className="pb-vitals" aria-label="气血与技能">
@@ -76,10 +80,11 @@ export function PetVitals({pet,battle,balance,open,busy}:{pet:Pet;battle:BattleV
    {regenLeft>0&&!full?` 回元丹生效中（还剩约 ${waitText(regenLeft)}），回气血 ×2。`:''}
    {v.recovering?` 气血回到 ${recoverLine(v.max)}（${Math.round(recoverShare*100)}%）之前，别人不能挑战它。`:''}
    {v.spirit?` 带着战意：下一场活动陪伴羽币 ×${battleSpirit.companion}、天赋羽币 ×${battleSpirit.talent}，每赢一局多 ${battleSpirit.seasonPoints} 季度积分。`:''}</p>
-  {/* 整齐一点 (宗主 2026-12-11): full and unhurt, neither pill can be taken, so no buttons */}
-  {(!full||v.wounded)&&<div className="pet-actions">
-   <button type="button" className="secondary" disabled={busy||full||(held.heal<1&&balance<heal.price)} onClick={()=>take('heal')}>{full?`${heal.name} · 气血已满`:label2('heal')}</button>
-   <button type="button" className="secondary" disabled={busy||(!v.wounded&&full)||(held.revive<1&&balance<revive.price)} onClick={()=>take('revive')}>{!v.wounded&&full?`${revive.name} · 没有受伤`:label2('revive')}</button>
+  {/* 整齐一点 (宗主 2026-12-11): full and unhurt, neither pill can be taken, so no pills. 2026-12-13: the pills are icons,
+      in one row with 灵果、蟠桃 and feeding (feed, from the pet panel) */}
+  {(pills||feed)&&<div className="pet-tray" role="group" aria-label="喂养和服药">{feed}
+   {pills&&<ItemTile kind="heal" name={heal.name} sub={sub('heal',full?'气血已满':'')} label={full?`${heal.name} · 气血已满`:label2('heal')} disabled={busy||full||(held.heal<1&&balance<heal.price)} onClick={()=>take('heal')}/>}
+   {pills&&<ItemTile kind="revive" name={revive.name} sub={sub('revive',!v.wounded&&full?'没有受伤':'')} label={!v.wounded&&full?`${revive.name} · 没有受伤`:label2('revive')} disabled={busy||(!v.wounded&&full)||(held.revive<1&&balance<revive.price)} onClick={()=>take('revive')}/>}
   </div>}
  </section>;
 }

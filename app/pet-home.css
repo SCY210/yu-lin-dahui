@@ -40,7 +40,6 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
 .pet-claim{border-color:#c9962e}
 .pet-dot{width:28px;height:35px;border-radius:50%/58% 58% 42% 42%;border:2px solid #1c2422;background:#e8ece5}
 .pet-dot.gold{background:linear-gradient(135deg,#fff3c4,#e7b84a)}
-.pet-dot.pill{height:28px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6c9,#e7b84a 55%,#b07a1e)}
 @media(max-width:420px){.pet-card{grid-template-columns:auto minmax(0,1fr)}.pet-card>button{grid-column:1/-1;justify-self:start}}
 @media (prefers-reduced-motion:reduce){.pet-bar i{transition:none}}
 .pet-buffs{border:1px solid var(--border);border-radius:14px;padding:10px 12px;background:var(--card)}
@@ -50,11 +49,6 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
 .pet-buffs b{display:inline-block;margin-right:6px;padding:0 7px;border-radius:9px;background:color-mix(in srgb,#2c7a6b 14%,transparent);color:#2c7a6b;font-size:12px;font-weight:600}
 .pet-buffs li.locked{color:var(--muted-foreground)}
 .pet-buffs li.locked b{background:var(--border);color:var(--muted-foreground)}
-.pet-dot.potion-heal{height:28px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#e9ffe4,#6cc77a 55%,#2f8a4a)}
-.pet-dot.fruit{height:28px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff0e6,#ff9fb0 55%,#d9546e)}
-.pet-dot.peach{height:28px;border-radius:50% 50% 46% 46%/58% 58% 42% 42%;background:radial-gradient(circle at 38% 30%,#fffaf0,#ffc7a6 40%,#ff7f8f 72%,#c94d6b)}
-.pet-dot.potion-revive{height:28px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe6e0,#e4605a 55%,#a3242a)}
-.pet-dot.potion-wisdom{height:28px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6d8,#e2b84a 55%,#8a5a12)}
 /* 技能与秘术 (app/pet-skills.tsx) */
 .pk-skills{display:grid;gap:8px}.pk-skills h4{margin:6px 0 0;font-size:14px}.pk-skills h4 small{font-weight:400;color:var(--muted-foreground)}
 .pk-skills .pb-skills li{display:grid;gap:4px}.pk-skills .pet-actions{margin:0}.pk-max{color:#b3372a}
@@ -106,9 +100,6 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
 .pet-shop .pet-card>button,.pet-ring .pet-desk>button{grid-column:auto;justify-self:end;min-height:38px;padding:6px 12px;font-size:14px;white-space:nowrap}
 .pet-shop .pet-card small,.pet-ring .pet-card small{font-size:12px}
 .pet-shop .pet-dot,.pet-ring .pet-dot{width:24px;height:30px}
-.pet-dot.potion-raid{height:28px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe1d6,#e0553a 55%,#7a1f12)}
-.pet-dot.potion-regen{height:28px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#e4fbff,#4fb8d8 55%,#1d5f7a)}
-.pet-shop .pet-dot:is(.pill,.fruit,.peach,.potion-heal,.potion-revive,.potion-wisdom,.potion-raid,.potion-regen){height:24px}
 .pet-fold{display:grid;gap:6px;min-width:0}
 .pet-fold-body{display:grid;gap:6px;min-width:0}
 /* Wide screens: the stage stays on the left while the tabs scroll on the right. */
@@ -138,7 +129,6 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
 .pet-dot{flex:none;border:1.5px solid rgb(28 36 34/.45);box-shadow:inset -3px -4px 0 rgb(0 0 0/.08),inset 3px 3px 0 rgb(255 255 255/.45)}
 .pet-dot.egg-poke{background:linear-gradient(135deg,#ffe0ea,#f58fb0 60%,#7fb6e8)}
 .pet-dot.egg-kunlun{background:linear-gradient(135deg,#e6fff4,#5fc3a0 55%,#2c7a6b)}
-.pet-dot.potion-wisdom{background:radial-gradient(circle at 35% 35%,#f3e8ff,#a77be0 55%,#5b3a94)}
 /* the shop: the purse first, then 灵蛋 / 喂养 / 丹药 */
 .pet-purse b{font-size:16px;color:var(--foreground);font-variant-numeric:tabular-nums}
 .pet-shop-h{margin:6px 0 0;font-size:13px;font-weight:700;letter-spacing:.06em;color:var(--muted-foreground)}
@@ -146,3 +136,30 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
 .pet-book-row.missing .pet-mark{filter:grayscale(1);opacity:.4}
 .pet-book-row.missing b{color:var(--muted-foreground)}
 .pet-home .nf-again-row{margin-top:4px}
+/* 2026-12-13 丹药换成图标，按钮排整齐 (app/pet-items.tsx) */
+.pet-item-icon{flex:none;display:block;overflow:visible}
+/* 灵果、蟠桃、喂灵蛋、回春丹、还魂丹 in one row of equal tiles; growth pills the same in 「下一步」 */
+.pet-tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:6px}
+.pet-tray:empty{display:none}
+.pet-tile{position:relative;display:grid;justify-items:center;align-content:start;gap:1px;min-width:0;min-height:74px;margin:0;padding:6px 2px 5px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--foreground);font:inherit;line-height:1.25;text-align:center;box-shadow:none;cursor:pointer;transition:transform .12s,border-color .12s,box-shadow .12s}
+.pet-tile b{max-width:100%;overflow:hidden;font-size:13px;font-weight:600;white-space:nowrap;text-overflow:ellipsis}
+.pet-tile small{font-size:11px;color:var(--muted-foreground);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pet-tile:hover:not(:disabled){border-color:#2c7a6b}
+.pet-tile:active:not(:disabled){transform:scale(.95)}
+.pet-tile:focus-visible{outline:2px solid var(--ring,#2c7a6b);outline-offset:1px}
+.pet-tile:disabled{cursor:default;opacity:1;background:color-mix(in srgb,var(--border) 22%,var(--card))}
+.pet-tile:disabled .pet-item-icon{filter:grayscale(.85);opacity:.45}
+.pet-tile:disabled b{color:var(--muted-foreground)}
+.pet-tile.ready{border-color:#2c7a6b;box-shadow:0 0 0 2px color-mix(in srgb,#2c7a6b 22%,transparent)}
+.pet-tile.ready small{color:#2c7a6b;font-weight:600}
+.pet-next .pet-tray{margin-top:6px}
+.pet-nature .pet-tile{flex:0 0 74px}
+/* buttons in a row share it equally: 携带 / 改名字 / 隐藏, the egg's actions, 技能 / 增益 / 说明 */
+.pet-panel>button{justify-self:stretch;min-height:42px}
+.pet-panel>.pet-actions,.pet-carry .pet-actions{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.pet-panel>.pet-actions button,.pet-carry .pet-actions button{min-height:40px;padding:6px 8px;font-size:14px}
+.pet-carry{display:grid;gap:6px}
+.pet-info{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pet-info button{justify-content:center;min-height:38px;border-radius:10px}
+/* the shop: every row's button the same width */
+.pet-shop .pet-card>button{min-width:76px}

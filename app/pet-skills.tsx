@@ -1,6 +1,7 @@
 'use client';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
+import {ItemIcon} from './pet-items';
 import {hasPuniSeal,puniPassives,skillEffectId,artEffect,artSlots,artsFor,elementOf,isArt,loadoutSize,petArts,skillGrowth,skillGrowthOf,skillLevelNote,skillMaxLevel,skillsAt,wisdomCost,type ArtId,type FightStage,type SkillId} from '../lib/domain/pet-battle-rules';
 
 /** 技能与秘术 (docs/PET_SKILLS.md) in a pet's panel: each move's level and what the next one costs in 悟道丹, the 秘术 it may
@@ -69,6 +70,6 @@ export function WisdomCard({data,open,busy}:{data:ClubData;open:CardContext['ope
  const buy=()=>open(`购买${w.name}`,'petWisdomBuy',{quantity:Math.min(3,most),expectedPrice:w.price},[{key:'quantity',label:`买几颗（最多 ${most} 颗）`,type:'number',min:1,max:most,step:1}],
   x=>({quantity:Number(x.quantity),expectedPrice:x.expectedPrice}),
   `${w.name} ${count(w.price)} 羽币一颗，买来存在储物戒里。在灵宠的「技能」里用：修炼技能（Lv.n 升一级用 n 颗）、学秘术（3 颗）和修炼秘术。最多存 ${w.limit} 颗。囊中现有 ${count(balance)} 羽币。`);
- return <div className="pet-card"><span className="pet-dot potion-wisdom" aria-hidden="true"/><div><b>{w.name}</b><small>修炼技能、学秘术 · {count(w.price)} 羽币一颗 · 持有 {w.held} 颗</small></div>
+ return <div className="pet-card"><ItemIcon kind="wisdom" size={36}/><div><b>{w.name}</b><small>修炼技能、学秘术 · {count(w.price)} 羽币一颗 · 持有 {w.held} 颗</small></div>
   <button type="button" className="secondary" disabled={busy||room<1||poor} onClick={buy}>{room<1?`最多存 ${w.limit} 颗`:poor?'羽币不够':'买下'}</button></div>;
 }
