@@ -193,6 +193,33 @@ for(const [stage,tails] of [['baby',1],['adult',3],['ascend',9]]){
   assert.ok(steps.some(s=>s[j].distanceTo(steps[0][j])>.08),'脚掌相对模型发生位移');
  }
  assert.ok(steps.every(s=>s.every(p=>Number.isFinite(p.y)&&p.y>-.01)),'脚掌不穿地');
+ // 用同一个周期的四次落爪检查步序。支撑爪只沿行进方向后移，不随腰身横向滑动。
+ const feet=paws.map((_,j)=>a.g.getObjectByName('Paw'+j));
+ const previous=feet.map(()=>new T.Vector3()),grounded=feet.map(()=>false);
+ const landings=[],outer=a.g.getObjectByName('Tail'+tails),lastTail=outer.quaternion.clone();
+ let glance=0;
+ for(let i=0;i<150;i++){
+  a.update(2+i/60,1/60,{walkSpeed:.68});
+  const axis=eyeLine();
+  assert.ok(Math.abs(axis.y)<.001,'侧看时双眼仍保持水平');
+  glance=Math.max(glance,axis.angleTo(sideways));
+  assert.ok(outer.quaternion.angleTo(lastTail)<.1,'长尾摆动连续，不能突然翻到腿前');
+  lastTail.copy(outer.quaternion);
+  const positions=feet.map(foot=>foot.getWorldPosition(new T.Vector3()));
+  const low=Math.min(...positions.map(p=>p.y));
+  positions.forEach((p,j)=>{
+   const down=p.y<low+.0001;
+   if(i&&down&&!grounded[j])landings.push(j);
+   if(down&&grounded[j])assert.ok(Math.abs(p.dot(sideways)-previous[j].dot(sideways))<.0001,'落地爪不横滑');
+   previous[j].copy(p);grounded[j]=down;
+  });
+ }
+ assert.equal(new Set(landings.slice(0,4)).size,4,'慢走时四爪分别落地');
+ assert.ok(glance>.1&&glance<.23&&eyeLine().angleTo(sideways)<.01,'短暂侧看后回正');
+ for(let i=0;i<120;i++){
+  a.update(4.5+i/30,1/30,{walkSpeed:1.35});
+  if(i>=15)assert.ok(eyeLine().angleTo(sideways)<.01,'快速追球时始终朝前看');
+ }
  assert.equal(two.find(m=>m.morphTargetDictionary?.Stand===0).morphTargetInfluences[0],0);
  for(let i=0;i<30;i++)a.update(i/30,1/30,{});
  assert.ok(torso.morphTargetInfluences[0]<.001,'停步收腿回到原姿势');

@@ -9,8 +9,8 @@
 <body>
 <canvas id="c"></canvas>
 <script src="three.min.js"></script>
-<script src="kit.js?v=20261213fox3"></script>
-<script src="glb-pets.js?v=20261213fox3"></script>
+<script src="kit.js?v=20261213fox4"></script>
+<script src="glb-pets.js?v=20261213fox4"></script>
 <script>
 /* 桌宠 (docs/PETS.md): the chosen pet (or egg) in a small transparent window that app/desk-pet.tsx moves around every page.
    The app decides where it goes and what it does and says so by postMessage; this page only draws it. It is kept light
@@ -21,7 +21,7 @@ const q = new URLSearchParams(location.search), kind = q.get('kind') || '', stag
 const hatch = Math.max(0, Math.min(1, Number(q.get('hatch')) || 0));
 const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e) {} };
 if (!/^[a-z]+$/.test(kind) || !['egg', 'baby', 'adult', 'ascend'].includes(stage)) { toParent({ type: 'desk:error' }); return; }
-const s = document.createElement('script'); s.src = 'pets/' + kind + '.js?v=20261213fox3';
+const s = document.createElement('script'); s.src = 'pets/' + kind + '.js?v=20261213fox4';
 s.onload = start; s.onerror = () => toParent({ type: 'desk:error' }); document.head.appendChild(s);
 
 /* 灵蛋: the same egg as the 灵宠园 stage (stage.html buildEgg), coloured by the pet, without the nest; it glows more the
@@ -126,6 +126,12 @@ async function start() {
     const lift = B.lift ? B.lift + Math.sin(now * 1.6) * 0.07 : 0;
     root.position.set(0, lift, 0); root.rotation.y = S.yaw + yawFx;
     if (B.walkCenter) B.g.position.z += ((moving ? B.walkCenter : 0)-B.g.position.z)*(1-Math.exp(-dt*9));
+    // 绯铃伸颈迈步时向后留出鼻尖的空间，停步后回到原取景位置。
+    if (kind==='feiyue' && stage==='adult') {
+      const shift = (moving ? -.20 : 0), follow = 1-Math.exp(-dt*9);
+      B.g.position.x += (shift*Math.sin(B.walkYaw)-B.g.position.x)*follow;
+      B.g.position.z += (shift*Math.cos(B.walkYaw)-B.g.position.z)*follow;
+    }
     const c = B.centerY || 0.62;
     B.body.scale.set(1 - sq * 0.5, 1 + sq, 1 - sq * 0.5);
     B.body.rotation.z = roll; B.body.position.set(c * Math.sin(roll), hop + c - c * Math.cos(roll), 0);

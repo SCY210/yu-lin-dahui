@@ -438,51 +438,72 @@
     const standingPaw = stage==='ascend' ? new T.Vector3(.205,.125-step.rise,.49)
       : stage==='adult' ? new T.Vector3(.142,.068,.215) : reaching.clone().setY(.004);
     let time = 0, alert = 1, excitement = 0, stride = 0, walking = 0, spring = 0, feeding = 0;
-    let pace = 1.3, span = step.stride, headBlend = 0;
+    let headBlend = 0, speed = 0, walkTime = 0;
+    const tau = 2*Math.PI;
     function moveLegs(dt,state,asleep) {
-      // 速度以每秒几个身高计。支撑半周期前后各半步，按实际位移反算步频。
-      const speed = asleep ? 0 : (state.walkSpeed || 0);
+      const target = asleep ? 0 : (state.walkSpeed || 0);
       const attack = state.act==='lunge' || state.act==='cast';
       const air = clamp((state.hop || 0)*3 + (state.held ? .7 : 0),0,1);
       const change = 1-Math.exp(-dt*13);
-      walking += ((speed>0 ? 1 : 0)-walking)*change;
+      // 起步先移重心，停步先收爪、再落座。连续转向时不重置步相。
+      if (target>0) {
+        speed += (target-speed)*(walking<.001 ? 1 : change);
+        walkTime += dt;
+      } else if (walking<.001) walkTime = 0;
+      walking += ((target>0 ? 1 : 0)-walking)*(1-Math.exp(-dt*(target>0 ? 9 : 8)));
       headBlend = T.MathUtils.smoothstep(walking,0,.98);
       spring += (air-spring)*change;
       feeding += ((state.act==='eat' ? 1 : 0)-feeding)*change;
-      const up = Math.max(walking,spring*.85);
+      const up = Math.max(T.MathUtils.smoothstep(walking,0,1),spring*.85);
       stand[0] = up;
-      if (speed>0) {
-        const distance = speed*height/scale;
-        pace = clamp(distance/(4*step.stride),1.16,2.95);
-        span = Math.min(step.stride*1.35,distance/(4*pace));
-      }
+      const trot = T.MathUtils.smoothstep(speed,.78,1.3);
+      const swingTime = .395+.105*trot;
+      const distancePerSecond = speed*height/scale;
+      // 慢走的支撑时间更长。步频略有变化时一并调整步幅，支撑脚仍与地面同速。
+      const rhythm = 1+(.05*Math.sin(walkTime*2.7)+.025*Math.sin(walkTime*4.9))*(1-trot);
+      const pace = clamp(distancePerSecond/(4*step.stride),1.02,2.95)*rhythm;
+      const span = Math.min(step.stride*1.42,distancePerSecond*(1-swingTime)/(2*pace));
       stride = (stride+dt*pace*walking)%1;
-      const phase = stride*2*Math.PI;
-      const sway = Math.sin(phase)*walking;
-      const rise = step.rise*up + step.lift*.18*walking*(-Math.cos(2*phase));
-      hips.position.set(.13*step.lift*sway*forward.z,rise,-.13*step.lift*sway*forward.x);
-      chest.position.y += step.lift*(.13*walking*Math.sin(2*phase)-.64*feeding);
-      chest.rotation.y = .073*sway;
+      const phase = stride*tau, motion = T.MathUtils.smoothstep(walking,.08,.91);
+      const sway = motion*Math.sin(phase+.85);
+      const shift = step.lift*(.21-.09*trot)*sway;
+      const rise = step.rise*up - step.lift*(.10+.08*trot)*motion*Math.cos(2*phase+.54);
+      hips.position.copy(lateral).multiplyScalar(shift);
+      hips.position.y = rise;
+      chest.position.y += step.lift*(.09*motion*Math.sin(2*phase-.7)-.64*feeding);
+      chest.rotation.y = -.083*motion*Math.sin(phase-.48);
+      chest.rotation.z += .036*sway*forward.z;
+      chest.rotation.x = -.036*sway*forward.x;
       skull.rotateX(.20*feeding);
       // 以肩为支点伸颈，头部俯角独立控制，避免脖子竖直而只低下鼻尖。
       cervical.quaternion.setFromAxisAngle(lateral,step.lean*headBlend);
       cervical.position.copy(neckBase).applyQuaternion(cervical.quaternion).negate().add(neckBase);
-      heading.x = step.pitch + .032*Math.sin(2*phase-.6);
+      // 偶尔侧眼听声，耳朵先动，目光随后回正。追球时始终看前方。
+      const beat = walkTime%9.4;
+      const listen = beat%4.7;
+      const glance = motion*(1-trot)*(beat<4.7 ? 1 : -1)
+        * T.MathUtils.smoothstep(listen,2.12,2.63)*(1-T.MathUtils.smoothstep(listen,2.86,3.54));
+      heading.y = step.yaw+.19*glance;
+      heading.x = step.pitch + .024*Math.sin(2*phase-.97) + .007*Math.sin(phase+.35);
       hand.position.lerpVectors(reaching,standingPaw,up);
       legs.forEach(([shoulder,knee,foot],i)=>{
         const rear = i>=2;
-        // 对角足相继腾空。支撑期匀速后移，摆动期沿弧线抬起再放下。
-        const f = (stride+(i===1 || i===2 ? .5 : 0)+(rear ? .06 : 0))%1;
-        const swing = Math.max(0,Math.sin(f*2*Math.PI));
-        const reach = f<.5 ? -Math.cos(f*2*Math.PI) : 3-4*f;
+        // 慢走时同侧后爪先起，前爪跟上；追球时渐变为对角小跑。
+        const f = (stride+(i%2)*.5+(rear ? .235+.245*trot : 0))%1;
+        const u = Math.min(1,f/swingTime);
+        const swing = Math.sin(Math.PI*u)**2;
+        // 抬爪和落地两端与支撑期速度连续，落爪前逐渐放缓。
+        const reach = f<swingTime ? 2*u-1-Math.sin(tau*u)/(Math.PI*(1-swingTime))
+          : 1-2*(f-swingTime)/(1-swingTime);
         const tuck = spring*(rear ? -.74 : attack ? 1.15 : -.38);
-        const distance = span*reach*walking+step.stride*tuck;
-        const lift = step.lift*(swing*swing*walking+spring*(rear ? .82 : .64));
-        shoulder.position.copy(forward).multiplyScalar(distance*.12);
-        shoulder.position.y = rear ? 0 : chest.position.y*.5;
-        knee.position.copy(forward).multiplyScalar(distance*.52+(rear ? 1 : -1)*lift*.56);
-        knee.position.y = lift*.58;
+        const distance = span*reach*motion+step.stride*tuck;
+        const lift = step.lift*(swing*motion*((rear ? .69 : .82)+.18*trot+.13*Math.cos(Math.PI*u))+spring*(rear ? .82 : .64));
+        shoulder.position.copy(forward).multiplyScalar(distance*.17);
+        shoulder.position.y = lift*.16+(rear ? 0 : chest.position.y*.5);
+        knee.position.copy(forward).multiplyScalar(distance*.48+(rear ? 1 : -1)*lift*(.54+.23*Math.cos(Math.PI*u)));
+        knee.position.y = lift*(rear ? .58 : .7);
         foot.position.copy(forward).multiplyScalar(distance);
+        foot.position.addScaledVector(lateral,-shift+(i%2 ? 1 : -1)*lift*.14);
         foot.position.y = lift + step.rise*up-rise;
         if(i===0) {
           const wave = step.lift*(.15*Math.sin(time*2.35-.9)+.49*excitement+.32*feeding)*(1-up)*alert;
@@ -494,8 +515,8 @@
         t.position.copy(bases[i]);
         t.position.y += rise*(stage==='ascend' ? .61 : 1);
         // 站起后将扇面转到身后，侧向走时避免整片尾巴挡住头和脚。
-        const trail = baby ? -1.38 : stage==='ascend' ? .92+.32*Math.max(0,i-6) : 0;
-        t.rotateY(walking*(trail+.09*Math.sin(phase-.22*i)));
+        const trail = baby ? -1.38 : stage==='ascend' ? .98+.44*Math.max(0,i-6) : 0;
+        t.rotateY(up*trail + motion*(.075*Math.sin(phase-1.1-.18*i)+.055*Math.sin(time*1.7-.41*i)));
       });
     }
     function animateRig(dt, asleep, state) {
@@ -518,7 +539,10 @@
       ears.forEach((ear,i) => {
         const beat = (time + (i ? 1.53 : 0)) % 4.7;
         const flick = beat < .38 ? Math.sin(beat*16.5)*Math.sin(beat*8.25) : 0;
-        ear.rotateZ((i ? -1 : 1)*alert*(.20*flick+.052*Math.sin(time*3.1+i)));
+        const cue = walkTime%4.7;
+        const turn = (walkTime%9.4<4.7 ? i===1 : i===0) && cue>1.91 && cue<2.49
+          ? Math.sin((cue-1.91)*Math.PI/.58)**2*headBlend : 0;
+        ear.rotateZ((i ? -1 : 1)*alert*(.20*flick+.052*Math.sin(time*3.1+i)+.17*turn));
       });
       chains.forEach(({joints},i) => {
         const phase = time*(2.15+.09*Math.sin(i*2)) - i*.79;
@@ -553,6 +577,8 @@
       for (const {node, base} of turn) base.copy(node.quaternion);
       for (const {u, base} of shapes) for (let i=0; i<u.length; i++) base[i] = u[i];
 
+      // 在展尾片段的局部角度上限位。行走转向超过 90° 后再改欧拉角会让长尾翻到身前。
+      if (tails[8]) tails[8].rotation.z = Math.max(-.043, tails[8].rotation.z);
       skull.quaternion.multiply(head.quaternion);
       animateRig(dt, asleep, state);
       ears.forEach((ear, i) => ear.rotateZ(wings[i].rotation.z * .16 + (asleep ? (i ? -.16 : .16) : 0)));
@@ -564,8 +590,6 @@
           t.rotateY(tail.rotation.y * .31);
           t.rotateX(tail.rotation.x * .27);
         }
-        // 展尾原动作会把最长的右尾压进地面，保留其水平扫动。
-        if (tails[8]) tails[8].rotation.z = Math.max(-.043, tails[8].rotation.z);
       }
       const close = asleep ? 1 : clamp((1 - eyes[0].scale.y) / .92, 0, 1);
       for (const u of blinks) u[0] = Math.max(close, u[0]);
