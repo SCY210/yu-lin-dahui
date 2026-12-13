@@ -33,9 +33,15 @@ export const petSkillActions=Object.keys(schemas) as (keyof typeof schemas)[];
 
 const stageOf=(pet:PetRecord):FightStage|undefined=>{const st=petStage(pet);return st==='egg'?undefined:st};
 export const skillLevel=(pet:Pick<PetRecord,'skills'|'kind'>,skill:SkillId)=>Math.min(skillMaxLevel,Math.max(1,carrySkillLevels(pet.kind,pet.skills)?.[skill]??1));
+// 只能用服务端保存的已学列表承接改系前的秘术，不能从请求中带入。
+function knownArts(pet:Pick<PetRecord,'kind'|'arts'>,studio?:Studio){
+ if(!pet.arts?.length)return [];
+ const allowed=artsFor(pet.kind,studio,{learned:pet.arts});
+ return pet.arts.filter(a=>isArt(a)&&allowed.includes(a));
+}
 /** The 秘术 it takes into a fight: none as a baby; grown, the one chosen (or the first learnt); ascended, all it knows. */
 export function equippedArts(pet:Pick<PetRecord,'kind'|'arts'|'artOn'>,stage:FightStage,studio?:Studio):ArtId[]{
- const known=(pet.arts??[]).filter(a=>isArt(a)&&artsFor(pet.kind,studio).includes(a));
+ const known=knownArts(pet,studio);
  if(stage==='ascend')return known.slice(0,artSlots.ascend);
  if(stage==='adult'){const on=pet.artOn&&known.includes(pet.artOn)?pet.artOn:known[0];return on?[on]:[]}
  return [];
@@ -44,12 +50,12 @@ export function equippedArts(pet:Pick<PetRecord,'kind'|'arts'|'artOn'>,stage:Fig
 export function loadoutChoices(pet:Pick<PetRecord,'kind'|'arts'>,stage:FightStage,studio?:Studio):{id:SkillId;name:string}[]{
  // v25 起普通攻击也能换掉，所以也在可选的里面
  const own=skillsAt(pet.kind,stage).map(s=>({id:s.id,name:s.name}));
- const arts=artSlots[stage]?(pet.arts??[]).filter((a):a is ArtId=>isArt(a)&&artsFor(pet.kind,studio).includes(a)).map(a=>({id:a as SkillId,name:artInfo(a,studio)!.name})):[];
+ const arts=artSlots[stage]?knownArts(pet,studio).map(a=>({id:a as SkillId,name:artInfo(a,studio)!.name})):[];
  return [...own,...arts];
 }
 /** The 秘术 it takes along: those in its chosen moves if it chose any, else as before (equippedArts). */
 function carriedArts(pet:PetRecord,stage:FightStage,studio?:Studio):ArtId[]{
- const known=(pet.arts??[]).filter(a=>isArt(a)&&artsFor(pet.kind,studio).includes(a));
+ const known=knownArts(pet,studio);
  const chosen=known.filter((x):x is ArtId=>isArt(x)&&(pet.loadout??[]).includes(x)).slice(0,artSlots[stage]);
  return chosen.length?chosen:equippedArts(pet,stage,studio);
 }
@@ -89,7 +95,7 @@ export function petSkillUp(s:State,a:Account,input:unknown,now:number){
  const c=petSkillUpInput.parse(input),p=member(s,a,'修炼技能'),h=holding(p),pet=petOf(p,c.petId);
  if(done(s,a,'petSkillUp',c.requestId))return;
  const stage=usable(pet,now),skill=c.skill as SkillId,art=isArt(skill);
- if(art?!(pet.arts??[]).includes(skill)||!artsFor(pet.kind,s.settings.petStudio).includes(skill):!skillsAt(pet.kind,stage).some(x=>x.id===skill))fail(art?'它还没学会这个秘术':'它现在还没有这个技能');
+ if(art?!knownArts(pet,s.settings.petStudio).includes(skill):!skillsAt(pet.kind,stage).some(x=>x.id===skill))fail(art?'它还没学会这个秘术':'它现在还没有这个技能');
  if(skillEffectId(skill)==='rebirth')fail('这一招是天生的，不用修炼');
  const level=skillLevel(pet,skill);if(level>=skillMaxLevel)fail('已经修炼到满级了');
  const cost=art?wisdomCost.artUp(level):wisdomCost.up(level);spend(h,cost);
@@ -110,7 +116,7 @@ export function petArtLearn(s:State,a:Account,input:unknown,now:number){
 /** Which 秘术 a grown pet carries into its fights (an ascended one carries both). */
 export function petArtEquip(s:State,a:Account,input:unknown){
  const c=petArtEquipInput.parse(input),p=member(s,a,'换秘术'),pet=petOf(p,c.petId);
- if(!isArt(c.art)||!artsFor(pet.kind,s.settings.petStudio).includes(c.art)||!(pet.arts??[]).includes(c.art))fail('它还没学会这个秘术');
+ if(!isArt(c.art)||!knownArts(pet,s.settings.petStudio).includes(c.art))fail('它还没学会这个秘术');
  pet.artOn=c.art;
  if(pet.loadout?.some(isArt))pet.loadout=[...new Set(pet.loadout.map(x=>isArt(x)?c.art:x))] as SkillId[];
 }

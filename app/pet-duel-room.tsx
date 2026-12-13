@@ -96,7 +96,7 @@ function Side({pets,active,mine,owner,bv}:{bv:number;pets:Pet[];active:number;mi
  const p=pets[active],m=marks(p,bv);
  return <div className={'pd-side'+(mine?' mine':'')}>
   <div className="pd-bench">{pets.map((x,k)=><span key={k} className={(k===active?'on ':'')+(x.hp<=0?'down':'')} title={`${x.name||label(x.f.kind)} ${x.hp}/${x.f.max}`}><PetMark kind={x.f.kind} stage={x.f.stage} size="name"/></span>)}</div>
-  <small>{mine?'你':owner} · {label(p.f.kind)} · {p.plate?p.plate+"系":battleElementLabel(p.f.kind,bv)}{m.length?' · '+m.join(' '):''}</small></div>;
+  <small>{mine?'你':owner} · {label(p.f.kind)} · {p.plate?p.plate+"系":battleElementLabel(p.f.kind,bv,p.f.practiceMyth)}{m.length?' · '+m.join(' '):''}</small></div>;
 }
 
 type PracticeControls={auto:boolean;ready:()=>void;started:boolean;toggle:()=>void;advance:()=>void;finish:()=>void;again:ReactNode};

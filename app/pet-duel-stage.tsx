@@ -38,7 +38,7 @@ export function DuelStage({st,you,names,onPlaying,onReady,speed=1,corner}:{st:Du
  const hpOf=(i:0|1,k:number)=>shown?shown.hp[i][k]:st.sides[i].pets[k].hp;
  const pet=(i:0|1)=>st.sides[i].pets[actives[i]];
  const left=pet(you),right=pet(them);
- const src=arenaSrc(left.f,right.f);
+ const src=arenaSrc(left.f,right.f,st.bv);
  const post=useCallback((m:Record<string,unknown>)=>{try{frame.current?.contentWindow?.postMessage(m,location.origin)}catch{/* gone */}},[]);
  useEffect(()=>{if(ready===src)post({type:'arena:speed',speed})},[ready,src,post,speed]);
  useEffect(()=>{

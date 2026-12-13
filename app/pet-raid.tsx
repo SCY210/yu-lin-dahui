@@ -5,6 +5,7 @@ import {useCallback,useEffect,useMemo,useRef,useState,useSyncExternalStore,type 
 import {createPortal} from 'react-dom';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
+import {battleElementAt} from '../lib/domain/pet-trial';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
 import {petArts,petDefense,sortieShare,type ArtId} from '../lib/domain/pet-battle-rules';
 import {hitNotice} from '../lib/client/pet-hit';
@@ -319,7 +320,7 @@ function projectedDealt(r:Raid,go:Live|Log,t:number){
 /** How a move looks in the boss view: its 五行 (a 秘术 by its own) and whether it comes big. */
 function moveLook(s:RaidStep,go:Live|Log){
  const kind=s.by===0?go.team[s.pet]?.kind:s.foe?go.escorts?.[s.foe-1]?.kind:go.boss.kind,art=s.move&&Object.hasOwn(petArts,s.move)?petArts[s.move as ArtId]:s.by===0&&s.move?go.team[s.pet]?.sheet?.[s.move as ArtId]:undefined;
- return {el:(art&&'element' in art?art.element:undefined)??s.plate??(kind?petInfo(kind)?.element:undefined)??'通用',big:!!art};
+ return {el:(art&&'element' in art?art.element:undefined)??s.plate??(kind?battleElementAt(kind,go.bv):undefined)??'通用',big:!!art};
 }
 function raidCaption(s:RaidStep,log:Live|Log){
  const pet=(k:number)=>log.team[k]?.name||label(log.team[k]?.kind??''),foe=(k=0)=>k?log.escorts?.[k-1]?.name??'护法':log.boss.name,boss=foe(s.foe),rage=rageOf(s.round)?`（狂暴 +${Math.round(rageOf(s.round)*100)}%）`:'';

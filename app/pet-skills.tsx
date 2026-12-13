@@ -23,7 +23,7 @@ export function PetSkillPanel({pet,learning,open,busy}:{pet:Pet;learning:Learnin
  if(pet.stage==='egg')return null;
  const stage=pet.stage as FightStage,mine=learning?.pets[pet.id],held=learning?.wisdom.held??0,pill=learning?.wisdom.name??'悟道丹';
  const studio=learning?.studio,atlas=studio?.atlas??atlasDefaults,skin=studio?.skin??skinDefaults;
- const now=skillsAt(pet.kind as never,stage),all=skillsAt(pet.kind as never,'ascend'),slots=artSlots[stage],arts=artsFor(pet.kind as never,studio);
+ const now=skillsAt(pet.kind as never,stage),all=skillsAt(pet.kind as never,'ascend'),slots=artSlots[stage],arts=artsFor(pet.kind as never,studio,{learned:mine?.arts});
  const known=mine?.arts??[],equipped=mine?.carried??mine?.equipped??[];
  const up=(id:SkillId,name:string,cost:number,lv:number,what:string)=>open(`修炼${name}`,'petSkillUp',{petId:pet.id,skill:id},[],x=>({petId:x.petId,skill:x.skill}),
   `用 ${cost} 颗${pill}，把${name}从 Lv.${lv} 修炼到 Lv.${lv+1}：${what}。储物戒里有 ${held} 颗。`);
@@ -51,7 +51,7 @@ export function PetSkillPanel({pet,learning,open,busy}:{pet:Pet;learning:Learnin
    const learnt=known.includes(id),lv=lvOf(mine?.skills,id),on=equipped.includes(id);
    const learn=()=>open(`学秘术：${art.name}`,'petArtLearn',{petId:pet.id,art:id},[],x=>({petId:x.petId,art:x.art}),`用 ${wisdomCost.learn} 颗${pill}学会${art.name}（Lv.1：${effectAt(1)}；修炼到 Lv.5：${effectAt(5)}）。储物戒里有 ${held} 颗。`);
    const upArt=()=>up(id,art.name,wisdomCost.artUp(lv),lv,effectAt(lv+1));
-   return <li key={id} className={learnt?'':'locked'}><b>{art.name}{crafted(id)?' · 自制':''}{learnt?` Lv.${lv}`:''}</b>{elTag(art.element)}{effectAt(learnt?lv:1)}{!learnt?`（满级：${effectAt(skillMaxLevel)}）`:''}{learnt&&slots?on?' · 带着':' · 没带':''}
+   return <li key={id} className={learnt?'':'locked'}><b>{art.name}{crafted(id)?' · 自制':''}{learnt?` Lv.${lv}`:''}</b>{elTag(art.element)}{pet.kind==='zhulong'&&art.element==='火'&&<small>改系前已学 · 可继续使用</small>}{effectAt(learnt?lv:1)}{!learnt?`（满级：${effectAt(skillMaxLevel)}）`:''}{learnt&&slots?on?' · 带着':' · 没带':''}
     <div className="pet-actions">
      {!learnt&&slots>0&&button(wisdomCost.learn,'学习',learn)}
      {learnt&&lv<skillMaxLevel&&button(wisdomCost.artUp(lv),`修炼到 Lv.${lv+1}`,upArt)}

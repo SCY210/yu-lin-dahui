@@ -1,7 +1,7 @@
 import {shanhaiWard,shanhaiWardSince,wardSkill} from './pet-shanhai-ward';
 import {applies,applyStatus,crafted,damageAt,describeDesign,editKey,healAt,studioSince,type CraftedId,type Design,type Recipe,type SkillSheet,type Studio} from './pet-design';
 import {petGrades,petMaxLevel,type ShanhaiKind,type PetStage} from './pet-catalog';
-import {battleGrade as petGrade,battleInfo as petInfo,isTrialKind,type BattleKind as PetKind} from './pet-trial';
+import {battleGrade as petGrade,battleInfo as petInfo,battleElementAt,shanhaiWaterSince,isTrialKind,type BattleKind as PetKind} from './pet-trial';
 import {castMyth,isMyth,isMythMove,mythChoice,mythDefense,mythPower,mythSkills,observeMyth,trialPower,type MythMove,type MythState} from './pet-myths';
 import {pvpInitiativeSince,speedUnits} from './pet-initiative';
 import {isNature,petNatures,type NatureId} from './pet-natures';
@@ -13,7 +13,8 @@ import {isNature,petNatures,type NatureId} from './pet-natures';
 export const moveElementSince=52;
 /** 新入册的山海八兽，在正式斗法中沿用本命机制。 */
 export const shanhaiCollectionSince=54;
-export const battleRulesVersion=shanhaiCollectionSince;
+export {shanhaiWaterSince};
+export const battleRulesVersion=shanhaiWaterSince;
 /** 商店正式版按幼崽、成年、化形校准到老珍稀一档，演武试用新招保留演武数值。 */
 const shanhaiCollectionPower:Record<ShanhaiKind,readonly [number,number,number]>={
  qinglong:[.85,.78,.72],zhuque:[.82,.76,.73],zhulong:[.83,.775,.74],qiongqi:[.87,.82,.82],
@@ -328,19 +329,22 @@ export type Element='风'|'火'|'水'|'雷'|'土'|'圣灵';
 export const elementEdge={strong:1.1,weak:0.91} as const;
 export const beats:Partial<Record<Element,Element>>={水:'火',火:'风',风:'土',土:'雷',雷:'水'};
 /** A kind's element as shown: one character, or two for a 双系 kind (樱冠六角 is 水雷). */
-export const elementOf=(kind:PetKind)=>(petInfo(kind)?.element??'土') as Element;
+export const elementOf=(kind:PetKind,v:number=battleRulesVersion,practiceMyth=false)=>(battleElementAt(kind,v,practiceMyth)??'土') as Element;
 /** 双系 (v11, 2026-12-11 宗主: 六角是水雷系): the elements a kind fights with under rules `v`; before v11 only the first. */
 export const dualSince=11;
-export const elementsOf=(kind:PetKind,v:number=battleRulesVersion):Element[]=>{const all:Element[]=elementOf(kind)==='圣灵'?['圣灵']:[...elementOf(kind)] as Element[];return v>=dualSince?all:all.slice(0,1)};
+export const elementsOf=(kind:PetKind,v:number=battleRulesVersion,practiceMyth=false):Element[]=>{
+ const element=elementOf(kind,v,practiceMyth),all=element==='圣灵'?['圣灵' as const]:[...element] as Element[];
+ return v>=dualSince?all:all.slice(0,1);
+};
 /** 同系不克 (v14, 2026-12-11 宗主: 雷系克制水雷系是 bug): an element never counters a defender that has that element too, so
  * 雷 no longer beats the 水雷 樱冠六角 through its 水 side. Being countered still counts as before. */
 export const sameElementSince=14;
 /** 克制 in steps: +1 for each of the defender's elements the attacker's element beats, −1 for each that beats it. A 双系
  * attacker strikes with whichever of its elements does best. One element against one gives −1, 0 or +1 as before. */
-export function battleElementLabel(kind:PetKind,v:number=battleRulesVersion){
- return kind==='arceus'&&v>=arceusAllElementsSince?'全系':elementOf(kind)+'系';
+export function battleElementLabel(kind:PetKind,v:number=battleRulesVersion,practiceMyth=false){
+ return kind==='arceus'&&v>=arceusAllElementsSince?'全系':elementOf(kind,v,practiceMyth)+'系';
 }
-const battleElementsOf=(kind:PetKind,v:number):readonly Element[]=>kind==='arceus'&&v>=arceusAllElementsSince?arceusPlates:elementsOf(kind,v);
+const battleElementsOf=(kind:PetKind,v:number,practiceMyth=false):readonly Element[]=>kind==='arceus'&&v>=arceusAllElementsSince?arceusPlates:elementsOf(kind,v,practiceMyth);
 function elementMatchup(xs:readonly Element[],ys:readonly Element[],v:number){
  return Math.max(...xs.map(x=>{const n=ys.reduce((n,y)=>n+(beats[x]===y?1:beats[y]===x?-1:0),0);return v>=sameElementSince&&ys.includes(x)?Math.min(n,0):n}));
 }
@@ -351,9 +355,8 @@ type ArceusPlate=Exclude<Element,'圣灵'>;
 const arceusPlates:readonly ArceusPlate[]=['土','风','火','水','雷'];
 export const plateName:Record<ArceusPlate,string>={土:'大地石板',风:'蓝天石板',火:'火球石板',水:'水滴石板',雷:'雷电石板'};
 type Combatant=Pick<Side,'f'|'plate'>;
-const combatElements=(p:Combatant,v:number)=>v>=arceusPlateSince&&p.f.kind==='arceus'&&p.plate?[p.plate]:battleElementsOf(p.f.kind,v);
+const combatElements=(p:Combatant,v:number)=>v>=arceusPlateSince&&p.f.kind==='arceus'&&p.plate?[p.plate]:battleElementsOf(p.f.kind,v,p.f.practiceMyth);
 export function battleElementSteps(a:Combatant,b:Combatant,v:number){
- if(v<arceusPlateSince||!a.plate&&!b.plate)return elementSteps(a.f.kind,b.f.kind,v);
  return elementMatchup(combatElements(a,v),combatElements(b,v),v);
 }
 /** 招式分属性（v52，2026-12-13 宗主：技能也要分类，不能单单看灵宠的）：五行克制按出手那一招的属性算，不再按灵宠。普通攻击
@@ -365,7 +368,7 @@ export function moveElement(f:Pick<Fighter,'kind'|'stage'|'sheet'|'practiceMyth'
  if(isArt(id)){const e=crafted(id)?(f.sheet?.[id] as Recipe|undefined)?.element:petArts[id]?.element;return !e||e==='通用'?undefined:e}
  const first=skillsAt(f.kind,f.stage,moveVersion(f,v),f.practiceMyth)[0];
  if(id==='basic'||first?.id===id&&!first.cd)return undefined;
- return moveElementPicks[f.kind]?.[id]??elementsOf(f.kind,v)[0];
+ return moveElementPicks[f.kind]?.[id]??elementsOf(f.kind,v,f.practiceMyth)[0];
 }
 /** 这一招此刻打出的属性：阿尔宙斯的本命招式（不含秘术）未举石板时是全系，举起后跟石板；无属性为空。 */
 export function strikeElements(me:Combatant,id:SkillId,v:number):readonly Element[]{
@@ -762,11 +765,15 @@ export const petArts:Record<ArtId,{name:string;element:Element|'通用';cd:numbe
 export const artIds=Object.keys(petArts) as ArtId[];
 export const isArt=(id:string):id is ArtId=>Object.hasOwn(petArts,id)||crafted(id);
 /** 秘术 a kind may learn: its element's, and 破军. */
-export const artsFor=(kind:PetKind,studio?:Studio)=>{
- const base=artIds.filter(id=>petArts[id].element==='通用'||(elementsOf(kind) as string[]).includes(petArts[id].element));
+export const artsFor=(kind:PetKind,studio?:Studio,{v=battleRulesVersion,practiceMyth,learned}:{v?:number;practiceMyth?:boolean;learned?:readonly ArtId[]}={})=>{
+ const elements=elementsOf(kind,v,practiceMyth);
+ // 学习时不传 learned。仅正式烛龙可继续使用本身已学的火系秘术，仍受启用状态与携带上限限制。
+ const accepts=(id:ArtId,el:Element|'通用')=>el==='通用'||elements.includes(el)||
+  (kind==='zhulong'&&!practiceMyth&&v>=shanhaiWaterSince&&el==='火'&&learned?.includes(id));
+ const base=artIds.filter(id=>accepts(id,petArts[id].element));
  if(!studio)return base;
  return [...base,...(Object.keys(studio.arts) as CraftedId[]).filter(id=>{
-  const a=studio.arts[id];return a.active&&(a.element==='通用'||(elementsOf(kind) as string[]).includes(a.element));
+  const a=studio.arts[id];return a.active&&accepts(id,a.element);
  })];
 };
 export function artInfo(id:ArtId,studio?:Studio){
@@ -897,7 +904,8 @@ const moveVersion=(f:{kind:PetKind},v:number)=>f.kind==='baize'&&v>=baizeAtlas.s
 export function movesOf(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'|'sheet'|'practiceMyth'>,v:number=battleRulesVersion):Skill[]{
  const own=skillsAt(f.kind,f.stage,moveVersion(f,v),f.practiceMyth);
  if(v<7)return own;
- const arts=(f.arts??[]).filter(id=>crafted(id)?!!ruleFor(f,id,v):artsFor(f.kind).includes(id)).slice(0,artSlots[f.stage]);
+ const allowed=f.arts?.length?artsFor(f.kind,undefined,{v,practiceMyth:f.practiceMyth,learned:f.arts}):[];
+ const arts=(f.arts??[]).filter(id=>crafted(id)?!!ruleFor(f,id,v):allowed.includes(id)).slice(0,artSlots[f.stage]);
  const all:Skill[]=[...own.map(s=>{const cut=skillCdCut(s.id,s.cd,skillLevelOf(f,s.id,v),v);return cut?{...s,cd:s.cd-cut}:s}),
   ...arts.map(id=>({id,name:crafted(id)?(f.sheet![id] as Recipe).name:petArts[id].name,effect:artEffect(id,skillLevelOf(f,id,v),v,f.kind,f.stage),cd:petArts[id]?.cd??4}))];
  if(f.sheet&&v>=studioSince)for(let i=0;i<all.length;i++){

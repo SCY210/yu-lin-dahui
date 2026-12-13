@@ -66,6 +66,10 @@ try{
  await change('形态','adult');assert.doesNotMatch(page(),/同带背水、万山不退/);
  await change('形态','ascend');
  assert.deepEqual(calls,[]);assert.ok(page().includes('练习次数 3/3'));
+ await change('对手第1位选择灵宠','zhulong');
+ assert.ok(page().includes('水系 · 气血')&&button('玄冰封')&&!button('三昧真火'));
+ await change('对手第1位选择灵宠','trial/zhulong');
+ assert.ok(page().includes('火系 · 气血')&&!button('玄冰封')&&button('三昧真火'));
  await change('对手第1位选择灵宠','rival/opp');assert.equal(input('等级').props.value,6);
  assert.equal(input('对手第1位选择灵宠').props.value,'turtle');
  await click('我方第1位 雷纹白虎');assert.equal(input('裂空爪等级').props.value,4);
@@ -121,6 +125,20 @@ try{
  assert.ok(watch);await act(async()=>watch.props.onClick());
  assert.match(text(ui.root.findByProps({className:'pd-log'})),/明察/);
  await click('直接看结果');assert.ok(page().includes('仅供练习'));await click('调整阵容');
- assert.deepEqual(calls,Array(7).fill(['petPracticeStart',{}]),'只在开局时校验次数，不提交阵容和战果');
+ await act(async()=>ui.unmount());fullAt=0;
+ const zl={...pet,kind:'zhulong',nature:'nimble',name:'昼夜'};
+ const saved={arts:['sanmei'],skills:{sanmei:4},carried:['zlHour','zlDay','zlEclipse','sanmei']};
+ await mount({treasureShop:{pets:{items:[zl],battle:{...battle,learning:{pets:{mine:saved}}}}}});
+ await click('练习模式');await click('我方第1位 衔晷烛龙');
+ assert.equal(button('三昧真火').props['aria-pressed'],true);assert.equal(input('三昧真火等级').props.value,4);
+ assert.ok(button('玄冰封'));await click('对手第1位 镇岳玄武');await change('对手第1位选择灵宠','trial/zhulong');
+ await click('开始练习 · 1v1');
+ assert.match(ui.root.findByType('iframe').props.src,/ea=w&eb=f&trial=shanhai/);
+ assert.match(text(ui.root.findByProps({className:'pd-sides'})),/衔晷烛龙 · 水系.*衔晷烛龙 · 火系/);
+ const zlMoves=ui.root.findByProps({className:'pd-moves'}).findAllByType('button').map(text);
+ assert.ok(zlMoves.some(t=>t.includes('启明')&&t.includes('水系 · 克制')));
+ assert.ok(zlMoves.some(t=>t.includes('三昧真火 Lv.4火系')&&!t.includes('克制')));
+ await click('返回配招');
+ assert.deepEqual(calls,Array(8).fill(['petPracticeStart',{}]),'只在开局时校验次数，不提交阵容和战果');
  console.log('PASS 练习模式：双边选宠、级别、换招、三种规模、自选与自动、重练和无副作用');
 }finally{await act(async()=>ui?.unmount());Date.now=realNow;delete globalThis.document}

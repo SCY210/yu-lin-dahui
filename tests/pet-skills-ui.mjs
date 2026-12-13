@@ -36,6 +36,14 @@ try{
  assert.equal(opened.at(-1).action,'petLoadout');assert.deepEqual(opened.at(-1).mapped,{petId:'f1',moves:['basic','foxfire','ember','sanmei']});
  assert.deepEqual(opened.at(-1).fields[0].options.map(o=>o[1]),['抓挠','火星','狐火','浴火','三昧真火（秘术）','破军（秘术）']);
  assert.match(opened.at(-1).note,/最多带 4 个技能/);assert.match(opened.at(-1).note,/普通攻击也可以换掉/);
+ const zl={id:'zl',kind:'zhulong',stage:'ascend'};
+ const renderZl=arts=>act(()=>ui.update(React.createElement(PetSkillPanel,{pet:zl,learning:learning(9,{zl:{skills:{sanmei:3},arts}}),open,busy:false})));
+ await renderZl([]);
+ assert.ok(!page().includes('三昧真火'));
+ assert.match(page(),/移晷 Lv.1无属性.*启明 Lv.1水系.*闭晦 Lv.1水系.*日月同辉 Lv.1水系/);
+ assert.match(page(),/水系和通用的可以学.*玄冰封水系/);
+ await act(()=>button('学习 · 3 颗').props.onClick());assert.deepEqual(opened.at(-1).mapped,{petId:'zl',art:'xuanbing'});
+ await renderZl(['sanmei']);assert.match(page(),/三昧真火 Lv.3火系改系前已学.*玄冰封水系/);
  // 白虎的技能面板和学习确认都要显示第 35 版实际倍率。
  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'t',kind:'tiger',stage:'adult'},learning:learning(9,{t:{skills:{},arts:[],artOn:null,equipped:[]}}),open,busy:false})));
  assert.ok(page().includes('两回合受伤减半，下一击 ×1.6'));

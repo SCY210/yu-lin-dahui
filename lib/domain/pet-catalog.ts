@@ -3,7 +3,7 @@
 export const shanhaiBeasts=[
  {id:'qinglong',label:'沧渊青龙',name:'澄霄',element:'水',pool:'shanhai'},
  {id:'zhuque',label:'南明朱雀',name:'昭羽',element:'火',pool:'shanhai'},
- {id:'zhulong',label:'衔晷烛龙',name:'昼夜',element:'火',pool:'shanhai'},
+ {id:'zhulong',label:'衔晷烛龙',name:'昼夜',element:'水',pool:'shanhai'},
  {id:'qiongqi',label:'逆风穷奇',name:'逆翎',element:'风',pool:'shanhai'},
  {id:'taowu',label:'撼岳梼杌',name:'烈牙',element:'土',pool:'shanhai'},
  {id:'taotie',label:'吞岳饕餮',name:'阿餮',element:'土',pool:'shanhai'},

@@ -60,7 +60,7 @@ function copyPet(p:Owned,learning?:Learning){
  const original=practicePet(p.kind,p.stage as FightStage,p.level,isNature(p.nature)?p.nature:'calm',false);
  const learned=learning?.pets[p.id];
  if(!learned?.carried)return original;
- const copy={...original,skills:{...learned.skills},moves:[...learned.carried]};
+ const copy={...original,...(p.kind==='zhulong'?{learned:learned.arts}:{}),skills:{...learned.skills},moves:[...learned.carried]};
  return selectionIssue(copy,learning?.studio)?original:copy;
 }
 
@@ -212,7 +212,7 @@ export default function PetPractice(props:Props){
   <div className="practice-editor" data-side={side}>
    <div className="practice-heading"><b>{slotName(slot)} · {petGrade[pet.kind]}{petGrade[pet.kind]==='传说'?'':'品'}</b>
     {index>0&&<button type="button" className="ghost" onClick={promote}>调到首位</button>}
-    <span>{battleElementLabel(pet.kind)} · 气血 {petMaxHp(pet.kind,pet.stage,pet.level)}</span></div>
+    <span>{battleElementLabel(pet.kind,battleRulesVersion,pet.practiceMyth)} · 气血 {petMaxHp(pet.kind,pet.stage,pet.level)}</span></div>
    <label>选择灵宠<select aria-label={slotName(slot)+'选择灵宠'} value={pet.practiceMyth?'trial/'+pet.kind:pet.kind} onChange={e=>pickKind(e.target.value)}>
     {pets.length>0&&<optgroup label="复制我的灵宠和配招">{pets.map(p=><option key={p.id} value={'own/'+p.id}>{p.name||petInfo(p.kind)?.label} · {petInfo(p.kind)?.label} Lv.{p.level}</option>)}</optgroup>}
     {side===1&&opponents.length>0&&<optgroup label="模拟守家灵宠（只复制种类、形态、等级）">
@@ -222,13 +222,14 @@ export default function PetPractice(props:Props){
      {practiceBeasts.map(p=><option key={p.id} value={'trial/'+p.id}>{p.label} · {p.element}系</option>)}
      {trialOriginals.map(kind=><option key={kind} value={'trial/'+kind}>{petInfo(kind)!.label} · 新招</option>)}
     </optgroup>
-    <optgroup label="图鉴试用">{petCatalog.map(p=><option key={p.id} value={p.id}>{p.label} · {isTrialKind(p.id)?'正式数值':battleElementLabel(p.id)}</option>)}</optgroup>
+    <optgroup label="图鉴试用">{petCatalog.map(p=><option key={p.id} value={p.id}>{p.label} · {battleElementLabel(p.id)}{isTrialKind(p.id)?' · 正式数值':''}</option>)}</optgroup>
    </select></label>
+   {pet.kind==='zhulong'&&<p className="pet-note">山海灵蛋孵出的烛龙是水系，在「图鉴试用」可练正式版。「山海试用」保留原火系。</p>}
    {pet.kind==='arceus'&&<PlateGuide stage={pet.stage} moves={pet.moves} studio={studio}/>}
    {(pet.practiceMyth||isTrialKind(pet.kind))&&isMyth(pet.kind)&&<p className="pet-note"><b>{mythTraits[pet.kind].name}</b>　{mythTraits[pet.kind].effect} {mythTraits[pet.kind].counter}
     {!isTrialKind(pet.kind)&&' 想用原招，可从「图鉴试用」选同名灵宠。'}</p>}
    <div className="practice-stats">
-    <label>形态<select value={pet.stage} onChange={e=>update({...practicePet(pet.kind,e.target.value as FightStage,pet.level,pet.nature,!!pet.practiceMyth),skills:pet.skills})}>
+    <label>形态<select value={pet.stage} onChange={e=>update({...practicePet(pet.kind,e.target.value as FightStage,pet.level,pet.nature,!!pet.practiceMyth),skills:pet.skills,learned:pet.learned})}>
      {stages.map(k=><option key={k} value={k}>{petStageNames[k]}</option>)}</select></label>
     <label>等级<input type="number" min={1} max={petMaxLevel} inputMode="numeric" value={pet.level||''}
      onChange={e=>update({...pet,level:Math.max(0,Math.min(petMaxLevel,Math.trunc(Number(e.target.value))))})}

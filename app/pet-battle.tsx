@@ -541,7 +541,7 @@ function BattleReplay({log,onClose}:{log:Log;onClose:()=>void}){
  const hp=done&&result?result.hp.map((x,i)=>i===log.winner&&healed!==undefined?healed:x):shown?shown.hp:[log.attacker.hp,log.defender.hp];
  const back=healed!==undefined&&result&&healed>result.hp[log.winner]!?(log.at>=winnerMaxSince?`${names[log.winner]}赢了，回复上限 ${Math.round(winnerMaxShare*share*100)}% 的气血，现在 ${healed}。`:log.winner===1?`${names[1]}守住了家，气血回到开打前的 ${healed}。`:`${names[0]}赢了，补回这场掉的一半气血，现在 ${healed}。`):'';
  const won=log.winner===log.side;
- const src=arenaSrc(log.attacker,log.defender);
+ const src=arenaSrc(log.attacker,log.defender,log.v);
  return <div className="pb-replay" role="dialog" aria-modal="true" aria-label="斗法回放">
   <div className="pb-replay-box">
    <div className="pb-replay-bars">{[log.attacker,log.defender].map((f,i)=><div key={i} className={i===1?'right':''}><b>{names[i]}</b><small>{petStageNames[f.stage]} Lv.{f.level} · {hp[i]}/{f.max}</small><HpBar hp={hp[i]} max={f.max} chip/></div>)}</div>

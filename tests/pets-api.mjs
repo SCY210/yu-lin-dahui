@@ -10,7 +10,7 @@ import {seedAccountNoticeFixture} from './helpers/account-notice.mjs';
 
 mkdirSync('.test-output',{recursive:true});
 const fixture=globalThis.__petsApi={env:{},identity:new AsyncLocalStorage()};
-await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';export {clubPartsRequest,mergeClubParts} from './lib/client/club-parts';export {battleRulesVersion,petStats,petDefense,fight,rewardShare} from './lib/domain/pet-battle-rules';export {winnerHp} from './lib/domain/pet-battle';export {affinityFor} from './lib/domain/pet-catalog';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {treasureBalance,treasureGrant} from './lib/domain/treasure-shop';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';`,resolveDir:process.cwd(),loader:'ts'},outfile:'.test-output/pets-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-pets',setup(b){
+await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';export {clubPartsRequest,mergeClubParts} from './lib/client/club-parts';export {battleRulesVersion,shanhaiWaterSince,petStats,petDefense,fight,rewardShare} from './lib/domain/pet-battle-rules';export {winnerHp} from './lib/domain/pet-battle';export {affinityFor} from './lib/domain/pet-catalog';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {treasureBalance,treasureGrant} from './lib/domain/treasure-shop';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';`,resolveDir:process.cwd(),loader:'ts'},outfile:'.test-output/pets-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-pets',setup(b){
  b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'pets'}));
  b.onResolve({filter:/(?:^|\/)auth$/},()=>({path:'auth',namespace:'pets'}));
  b.onLoad({filter:/.*/,namespace:'pets'},a=>({loader:'js',contents:a.path==='env'?'export const env=globalThis.__petsApi.env;':'export const getAppUser=async()=>globalThis.__petsApi.identity.getStore()??null;export const passwordEnabled=async()=>true;'}));
@@ -427,6 +427,42 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
   const trace=api.fight(log.attacker,log.defender,log.seed,log.v);
   assert.ok(trace.steps.some(x=>x.by===0&&x.hits?.some(h=>h.damage>0)));
   console.log('PASS 山海灵蛋：十三种、200 羽币常驻、不影响旧池、重试只扣一次、孵化和正式出战');
+  // 同一虚构玩家拥有两只烛龙，旧秘术资格不串到另一只。
+  state=await api.load();const legacyBefore=structuredClone(state);
+  const oldPet={id:'old-zl',kind:'zhulong',source:'shop',at,hatchedAt:at,grownAt:at,ascendedAt:at,affinity:api.affinityFor(20,'zhulong'),
+   arts:['sanmei'],artOn:'sanmei',skills:{sanmei:3},loadout:['zlHour','zlDay','zlEclipse','sanmei']};
+  const fresh={id:'new-zl',kind:'zhulong',source:'shop',at,hatchedAt:at,grownAt:at,affinity:api.affinityFor(10,'zhulong')};
+  state.players[7].pets={items:[oldPet,fresh,{id:'water-egg',at,kind:'fuzhu',source:'shop',affinity:0},{id:'fire-egg',at,kind:'zhuque',source:'shop',affinity:0}],potions:{wisdom:20}};
+  state.players[6].pets={items:[{...oldPet,id:'fire-zq',kind:'zhuque',arts:[],artOn:undefined,skills:{},loadout:undefined}],carry:[{petId:'fire-zq',at}]};
+  await api.save(state,'fictional-zhulong-arts',legacyBefore);
+  const arts=async(action,petId,fields,status=200)=>{
+   const response=await post('member7',action,{petId,...fields});
+   assert.equal(response.status,status,await response.clone().text());
+  };
+  const views=async()=>(await scope()).battle.learning.pets;
+  const beforeSkills=await views();
+  assert.equal(beforeSkills['old-zl'].skills.sanmei,3);assert.ok(beforeSkills['old-zl'].carried.includes('sanmei'));
+  for(const [action,fields] of [['petArtLearn',{art:'sanmei'}],['petArtEquip',{art:'sanmei'}],['petSkillUp',{skill:'sanmei'}],['petLoadout',{moves:['sanmei']}],['petFeed',{foodId:'fire-egg'}]]){
+   await arts(action,'new-zl',fields,400);
+  }
+  assert.equal((await scope()).battle.learning.wisdom.held,20);
+  await arts('petArtLearn','new-zl',{art:'xuanbing'});
+  await arts('petFeed','new-zl',{foodId:'water-egg'});
+  await arts('petArtLearn','old-zl',{art:'xuanbing'});
+  await arts('petArtEquip','old-zl',{art:'sanmei'});
+  await arts('petSkillUp','old-zl',{skill:'sanmei'});
+  await arts('petLoadout','old-zl',{moves:['zlNight','zlEclipse','sanmei','xuanbing']});
+  const afterSkills=await views();
+  assert.equal(afterSkills['old-zl'].skills.sanmei,4);
+  assert.deepEqual(afterSkills['old-zl'].carried,['zlNight','zlEclipse','sanmei','xuanbing']);
+  assert.deepEqual(afterSkills['new-zl'].arts,['xuanbing']);
+  assert.equal((await scope()).battle.learning.wisdom.held,10);
+  await arts('petBattle','old-zl',{targetId:'p6'});
+  const live=(await api.load()).players[7].pets.battles[0];
+  assert.ok(live.v>=api.shanhaiWaterSince);assert.equal(live.attacker.kind,'zhulong');assert.equal(live.defender.kind,'zhuque');
+  assert.deepEqual(live.attacker.arts,['sanmei','xuanbing']);assert.equal(live.attacker.skills.sanmei,4);
+  assert.equal(api.fight(live.attacker,live.defender,live.seed,live.v).winner,live.winner);
+  console.log('PASS 正式烛龙同属性喂蛋、秘术学习、旧三昧按只保留、携带和自动斗法回放');
  }
  console.log('PASS pets API: envelope replay key, stale-revision claim, warm, pill and egg purchase, one egg each, owner-only gifts and take-back with refund, no double charge, private records');
 }finally{db.close();Date.now=originalNow;delete globalThis.__petsApi}

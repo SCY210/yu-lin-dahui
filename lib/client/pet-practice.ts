@@ -1,14 +1,14 @@
 import {petMaxLevel} from '../domain/pet-catalog';
 import {battleInfo as petInfo,isTrialKind,type BattleKind as PetKind} from '../domain/pet-trial';
 import {isMyth} from '../domain/pet-myths';
-import {artSlots,artsFor,skillsAt,skillMaxLevel,loadoutSize,isArt,movesOf,petMaxHp,petDefense,snapshotSkills,type FightStage,type SkillId} from '../domain/pet-battle-rules';
+import {artSlots,artsFor,skillsAt,skillMaxLevel,loadoutSize,isArt,movesOf,petMaxHp,petDefense,snapshotSkills,type ArtId,type FightStage,type SkillId} from '../domain/pet-battle-rules';
 import type {Studio} from '../domain/pet-design';
 import type {NatureId} from '../domain/pet-natures';
 import type {DuelFighter} from '../domain/pet-duel-rules';
 
 /** 练习只用本机副本。没有球友标识、钱包、战绩或结算入口。 */
 export type PracticePet={
- kind:PetKind;stage:FightStage;level:number;nature:NatureId;practiceMyth?:true;
+ kind:PetKind;stage:FightStage;level:number;nature:NatureId;practiceMyth?:true;learned?:ArtId[];
  skills:Partial<Record<SkillId,number>>;moves:SkillId[];
 };
 export type PracticeTeams=[PracticePet[],PracticePet[]];
@@ -24,7 +24,7 @@ export const practiceSkills=(p:PracticePet)=>skillsAt(p.kind,p.stage,undefined,p
 /** 与正式斗法一样处理本命技能、五行秘术和当前可用的自制秘术。 */
 export function practiceOptions(p:PracticePet,studio?:Studio){
  const own=practiceSkills(p).map(s=>s.id);
- const arts=artSlots[p.stage]?artsFor(p.kind,studio):[];
+ const arts=artSlots[p.stage]?artsFor(p.kind,studio,p):[];
  return [...own,...arts].map(id=>{
   const selected=isArt(id)?[id]:[];
   const sheet=snapshotSkills(p.kind,p.stage,selected,studio);
@@ -35,7 +35,7 @@ export function practiceOptions(p:PracticePet,studio?:Studio){
 
 export function selectionIssue(p:PracticePet,studio?:Studio){
  if(!Number.isInteger(p.level)||p.level<1||p.level>petMaxLevel)return '等级须在 1 到 '+petMaxLevel+' 之间';
- const own=practiceSkills(p),arts=artsFor(p.kind,studio);
+ const own=practiceSkills(p),arts=artsFor(p.kind,studio,p);
  const chosen=new Set(p.moves);
  if(chosen.size!==p.moves.length||chosen.size>loadoutSize)return '技能不能重复，最多带 '+loadoutSize+' 招';
  if(p.moves.some(id=>!own.some(m=>m.id===id)&&!(isArt(id)&&arts.includes(id))))return '招式已变更，请重置配招';
