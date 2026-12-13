@@ -157,3 +157,14 @@ test('出征恢复到点必须更新视图，20 分钟恢复和 5 分钟出征�
  for(const [minutes,expected] of [[5,25],[10,50],[20,100],[25,100]])
   assert.equal(hpNow({hp:0,at:now},100,now+minutes*minute,0,hourShare(limits)),expected);
 });
+
+test('练习次数逐一恢复时，自己的条件读取要及时失效',()=>{
+ const s=createSimulation(base).state,a=s.accounts[1],now=base-6*60*minute;
+ const p=s.players.find(x=>x.id===a.playerId)!;
+ p.pets={items:[],practiceFullAt:now+30*minute};
+ for(const n of [10,20,30]){
+  const at=now+n*minute;
+  assert.equal(clubViewValidUntil(s,a,at-1000),at);
+  assert.notEqual(clubViewValidUntil(s,s.accounts[2],at-1000),at);
+ }
+});

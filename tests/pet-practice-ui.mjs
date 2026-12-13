@@ -11,7 +11,16 @@ await build({entryPoints:['app/pet-battle.tsx'],outfile:'.test-output/pet-practi
 const {PetBattleSection}=await import(pathToFileURL(resolve('.test-output/pet-practice-ui.mjs')).href);
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 globalThis.addEventListener=()=>{};globalThis.removeEventListener=()=>{};globalThis.location={origin:'https://club.example'};
-const calls=[];
+const calls=[],ticks=new Set(),realNow=Date.now;
+let now=Date.now(),fullAt=0,deny=true;
+Date.now=()=>now;
+globalThis.document={addEventListener:(name,fn)=>{if(name==='visibilitychange')ticks.add(fn)},removeEventListener:(_,fn)=>ticks.delete(fn)};
+const run=async(action,input)=>{
+ calls.push([action,input]);
+ if(deny){deny=false;throw Error('暂时无法开局')}
+ fullAt=Math.max(now,fullAt)+600000;
+ return {ok:true,practiceFullAt:fullAt,serverNow:now};
+};
 globalThis.fetch=async()=>{calls.push('fetch');throw Error('练习不能请求服务器')};
 globalThis.WebSocket=class{constructor(){calls.push('socket')}};
 const pet={id:'mine',kind:'tiger',stage:'ascend',name:'白虎',level:10,carried:true,nature:'brave'};
@@ -20,7 +29,7 @@ const battle={pets:{mine:{hp:0,max:100,wounded:true}},battles:[],opponents:[{pla
 const data={treasureShop:{pets:{items:[pet],battle}}},before=structuredClone(data);
 const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n)?n.map(text).join(''):n?.children?.map(text).join('')??'';
 let ui;
-const mount=async d=>{await act(async()=>{ui=create(React.createElement(PetBattleSection,{data:d,open:()=>calls.push('open'),run:()=>calls.push('run'),busy:false}))})};
+const mount=async d=>{await act(async()=>{ui=create(React.createElement(PetBattleSection,{data:d,open:()=>calls.push('open'),run,busy:false}))})};
 const page=()=>text(ui.toJSON());
 const button=t=>ui.root.findAllByType('button').find(b=>text(b)===t||b.props['aria-label']===t);
 const click=async t=>{const b=button(t);assert.ok(b,'缺少 '+t);assert.ok(!b.props.disabled,t+' 不可用');await act(async()=>b.props.onClick())};
@@ -41,22 +50,37 @@ try{
  assert.equal(input('万剑归宗等级').props.value,5);
  await click('万剑归宗');assert.ok(button('开始练习 · 3v3').props.disabled);
  await click('万剑归宗');await click('2v2');await click('3v3');
- await click('全自动');await click('开始练习 · 3v3');
+ await click('全自动');assert.deepEqual(calls,[]);assert.ok(page().includes('练习次数 3/3'));
+ await click('开始练习 · 3v3');assert.ok(page().includes('暂时无法开局'));assert.ok(page().includes('练习次数 3/3'));
+ const start=button('开始练习 · 3v3');
+ await act(async()=>Promise.all([start.props.onClick(),start.props.onClick()]));
+ assert.equal(calls.length,2);
  assert.ok(page().includes('练习模式 · 3v3'));
  assert.equal(ui.root.findAllByType('iframe').length,1);
  await click('直接看结果');assert.ok(page().includes('仅供练习'));
  assert.ok(!page().includes('正在记录结果'));assert.ok(!page().includes('羽币奖励'));
+ assert.ok(page().includes('练习次数 2/3'));assert.ok(page().includes('10:00 后恢复'));
+ now+=180000;
  await click('再练一局');await click('返回配招');assert.equal(input('等级').props.value,17);
+ assert.ok(page().includes('练习次数 1/3'));assert.ok(page().includes('7:00 后恢复'));
  await click('2v2');await click('自己出招');await click('对手第1位 蚀日帝江');
  await change('对手第1位选择灵宠','turtle');await change('形态','baby');
  assert.equal(button('万剑归宗'),undefined);await click('开始练习 · 2v2');
  assert.ok(!page().includes('到时间没选'));assert.ok(!page().includes('20 秒'));
  const moves=ui.root.findByProps({className:'pd-moves'}).findAllByType('button');
  await act(async()=>moves[0].props.onClick());assert.ok(ui.root.findByProps({className:'pd-log'}).findAllByType('li').length);
- await click('直接看结果');await click('调整阵容');assert.deepEqual(data,before);
+ await click('直接看结果');assert.ok(button('练习次数已用完').props.disabled);
+ await click('调整阵容');assert.deepEqual(data,before);
+ await click('1v1');assert.ok(button('练习次数已用完').props.disabled);
+ assert.ok(page().includes('练习次数 0/3'));assert.equal(calls.length,4);
+ now+=420000;
+ await act(async()=>{for(const tick of ticks)tick()});
+ assert.ok(page().includes('练习次数 1/3'));await click('开始练习 · 1v1');await click('返回配招');
+ assert.ok(button('练习次数已用完').props.disabled);
  await act(async()=>ui.unmount());
+ assert.equal(ticks.size,0);fullAt=0;
  await mount({treasureShop:{pets:{items:[],battle:{...battle,pets:{}}}}});
  await click('练习模式');await click('开始练习 · 1v1');await click('直接看结果');await click('调整阵容');
- assert.deepEqual(calls,[],'练习不得调用正式战斗、联网或结算');
+ assert.deepEqual(calls,Array(6).fill(['petPracticeStart',{}]),'只在开局时校验次数，不提交阵容和战果');
  console.log('PASS 练习模式：双边选宠、级别、换招、三种规模、自选与自动、重练和无副作用');
-}finally{await act(async()=>ui?.unmount())}
+}finally{await act(async()=>ui?.unmount());Date.now=realNow;delete globalThis.document}

@@ -128,6 +128,10 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
                 continue;
             }
             await save(s, key, previous, clubReminderStatements(s, previous, a!.id, key, body.action), [], checked);
+            if(body.action==='petPracticeStart'){
+                const fullAt=s.players.find(p=>p.id===a!.playerId)?.pets?.practiceFullAt;
+                return response({ok:true,revision:s.revision,practiceFullAt:fullAt,serverNow:Date.now()});
+            }
             return response({ ok: true, revision: s.revision });
         }
         catch (e) {

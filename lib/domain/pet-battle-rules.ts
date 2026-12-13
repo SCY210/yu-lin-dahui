@@ -155,7 +155,7 @@ export const moveBase=(effect:SkillId,f:{kind:PetKind},v:number)=>{
 };
 /** 防守阵容最多几只（lib/domain/pet-battle.ts petGuards，2026-12-12 宗主）。 */
 export const guardLineupMax=3;
-export const petBattleActionNames=['petBattle','petGuards','petPotion','petPotionBuy','petBuff','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip','petLoadout','petRaidHit'] as const;
+export const petBattleActionNames=['petPracticeStart','petBattle','petGuards','petPotion','petPotionBuy','petBuff','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip','petLoadout','petRaidHit'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
 export const petCaptureAdminActions=['petCaptureSwitch','petCaptureFree'] as const;
 /** The owner's 斗法 tools: heal every member's pets at once, the potion prices, and the sortie limits. */

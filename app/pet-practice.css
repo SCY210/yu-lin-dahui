@@ -53,3 +53,9 @@
 .practice-list{font-size:13px;border-block:1px solid var(--border);padding:10px 0}
 .practice-list summary{cursor:pointer;font-weight:600}
 .practice-list>div{display:grid;gap:3px;margin-top:8px;line-height:1.55}
+.practice-gate{display:grid;gap:8px;width:100%}
+.practice-quota{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:14px}
+.practice-quota span{font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted-foreground)}
+.practice-room .pd-result .pet-actions{width:100%;justify-content:center}
+.practice-room .practice-quota b{font-size:14px}
+.practice-gate .practice-start:disabled{opacity:.6;cursor:not-allowed}

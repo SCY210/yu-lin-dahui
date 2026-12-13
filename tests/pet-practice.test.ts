@@ -1,6 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {practiceFighter,practiceLineups,practiceOptions,practicePet,selectionIssue,type PracticeTeams} from '../lib/client/pet-practice';
+import {applyPetBattle} from '../lib/domain/pet-battle';
+import {practiceState,practiceCountdown} from '../lib/domain/pet-practice-clock';
+import {coinFixture,coinEpoch} from './helpers/automatic-coins-fixture';
 import {petKinds} from '../lib/domain/pet-catalog';
 import {battleRulesVersion,artSlots,isArt,movesOf,petMaxHp,skillsAt} from '../lib/domain/pet-battle-rules';
 import {manualFight} from '../lib/domain/pet-manual-battle';
@@ -68,4 +71,24 @@ test('练习：三种规模均可自己选招、换宠或自动结束，双方�
   assert.ok(done.end);assert.deepEqual(done,manualFight(ours,theirs,seed,battleRulesVersion,[],true));
   assert.deepEqual(teams,copy);
  }
+});
+
+test('练习从首次消耗开始顺序恢复，攒满封顶，不影响正式出征',()=>{
+ const s=coinFixture(),a=s.accounts[1],p=s.players[1],minute=60000;
+ p.pets={items:[],sorties:[coinEpoch]};
+ const use=(minutes:number)=>applyPetBattle(s,a,'petPracticeStart',{},coinEpoch+minutes*minute);
+ const quota=(minutes:number)=>practiceState(p.pets?.practiceFullAt,coinEpoch+minutes*minute);
+ assert.equal(quota(0).left,3);
+ use(0);use(3);use(6);
+ assert.deepEqual(quota(6),{left:0,cap:3,next:coinEpoch+10*minute,fullAt:coinEpoch+30*minute});
+ assert.equal(practiceCountdown(quota(6).next!,coinEpoch+6*minute),'4:00');
+ assert.throws(()=>use(9),/练习次数已用完/);
+ assert.equal(quota(10).left,1);
+ use(12);
+ assert.equal(quota(12).next,coinEpoch+20*minute);
+ assert.deepEqual([20,30,40,90].map(t=>quota(t).left),[1,2,3,3]);
+ assert.equal(quota(40).next,null);
+ use(90);
+ assert.equal(quota(90).next,coinEpoch+100*minute);
+ assert.deepEqual(p.pets,{items:[],sorties:[coinEpoch],practiceFullAt:coinEpoch+100*minute});
 });

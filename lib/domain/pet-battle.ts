@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {practiceState,practiceStep,practiceCountdown} from './pet-practice-clock';
 import {guestIds,isGuest} from './guests';
 import {parseDomainCommand} from './command-contract';
 import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
@@ -72,7 +73,7 @@ export function potionsOf(s:Pick<State,'settings'>){
 export const petBattleSeenInput=z.object({}).strict();
 /** 防守阵容（2026-12-12 宗主）：最多 3 只自己已破壳的灵宠，按守家的先后；空的就是不设，照原来的（带着的那只守家，团体战其余按亲密）。 */
 export const petGuardsInput=z.object({petIds:z.array(id).max(guardLineupMax)}).strict();
-const schemas={petGuards:petGuardsInput,petBattleReset:petBattleResetInput,petBattle:petBattleInput,petPotion:petPotionInput,petPotionBuy:petPotionBuyInput,petPotionPrice:petPotionPriceInput,petBuff:petBuffInput,petBattleLimits:petBattleLimitsInput,petBattleRewards:petBattleRewardsInput,petReviveAll:petReviveAllInput,petRevivePlayer:petRevivePlayerInput,petBattleSeen:petBattleSeenInput,...petCaptureSchemas};
+const schemas={petPracticeStart:z.object({}).strict(),petGuards:petGuardsInput,petBattleReset:petBattleResetInput,petBattle:petBattleInput,petPotion:petPotionInput,petPotionBuy:petPotionBuyInput,petPotionPrice:petPotionPriceInput,petBuff:petBuffInput,petBattleLimits:petBattleLimitsInput,petBattleRewards:petBattleRewardsInput,petReviveAll:petReviveAllInput,petRevivePlayer:petRevivePlayerInput,petBattleSeen:petBattleSeenInput,...petCaptureSchemas};
 
 const day=86400000;
 export const fightStage=(pet:PetRecord):FightStage|undefined=>{const st=petStage(pet);return st==='egg'?undefined:st};
@@ -548,6 +549,13 @@ export function applyPetBattle(s:State,a:Account,action:string,input:unknown,now
   case 'petRevivePlayer':petRevivePlayer(s,a,parsed.payload,now);break;
   case 'petBattleReset':petBattleReset(s,a,parsed.payload,now);break;
   case 'petGuards':petGuards(s,a,parsed.payload);break;
+  case 'petPracticeStart':{
+   const h=holding(member(s,a,'练习斗法'));
+   const state=practiceState(h.practiceFullAt,now);
+   if(!state.left)fail('409: 练习次数已用完，'+practiceCountdown(state.next!,now)+' 后恢复 1 次');
+   h.practiceFullAt=Math.max(now,state.fullAt)+practiceStep;
+   break;
+  }
   case 'petBattleSeen':{const p=member(s,a,'查看战报');holding(p).battleSeenAt=now;break}
   case 'petRope':petRope(s,a,parsed.payload,now);break;
   case 'petWard':petWard(s,a,parsed.payload,now);break;
@@ -607,6 +615,7 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
  // 自己出招打到一半：页面据此打开（或回到）约战房间；种子和双方的详细数值只在房间里
  const manual=h?.manual?{id:h.manual.id,at:h.manual.at,until:h.manual.at+manualOpenMs,targetName:names.get(h.manual.targetId)??'',size:h.manual.attackers.length}:null;
  return {pets,opponents,battles,manual,/** 防守阵容（2026-12-12）：设了的、现在还在的，按先后 */guards:(h?.guards??[]).filter(id=>pets[id]),unseen:battles.filter(b=>b.side===1&&Math.max(b.at,b.rope?.at??0)>(h?.battleSeenAt??0)).length,seenAt:h?.battleSeenAt??0,capture:captureView(s,a,now),
+  practice:practiceState(h?.practiceFullAt,now),
   sortiesToday:sameDay(h?.sorties,now),sortiesWeek:sameWeek(h?.sorties,now),sorties:sortieState(L,h?.sorties,now),limits:L,rewards:rewardsOf(s),block:sortieBlock(L,h,now)??null,
   // 活动进行中也能斗法（2026-12-11 宗主），busy 只为旧页面保留
   raid:petRaidView(s,a,now),busy:false,potions:potionsOf(s),buffs:buffsOf(s),buffsOn:{raid:buffUntil(h?.buffs?.raid,now)||null,regen:buffUntil(h?.buffs?.regen,now)||null},owner:isClubOwner(s,a),overview:isClubOwner(s,a)?clubOverview(s,now,members):null,reviveTargets:isClubOwner(s,a)?reviveTargets(s,ledger,now):[],boostTargets:isClubOwner(s,a)?boostTargets(s):[],potionsHeld:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0},potionHoldLimit,duel:petDuelView(s,p,now,mine),learning:petSkillView(s,a)};

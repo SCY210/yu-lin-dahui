@@ -160,5 +160,30 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
  const savedStudio=(await api.load()).settings.petStudio;
  assert.equal(Object.values(savedStudio.arts)[0].name,'落霞印');
  assert.equal(savedStudio.revision,2);
+ // 跨设备共用，重发同一个请求不会重复扣次。
+ const quota=async id=>(await (await get(id)).json()).treasureShop.pets.battle.practice;
+ const begin=(key,rev)=>post('member6','petPracticeStart',{},key,rev);
+ const at=Date.now(),firstKey=crypto.randomUUID();
+ assert.equal((await quota('member6')).left,3);
+ assert.notEqual((await post('member6','petPracticeStart',{playerId:'p7',practiceFullAt:0})).status,200);
+ const firstPractice=await begin(firstKey);
+ assert.equal(firstPractice.status,200,await firstPractice.clone().text());
+ assert.equal((await firstPractice.json()).practiceFullAt,at+600000);
+ assert.ok((await (await begin(firstKey)).json()).duplicate);
+ assert.equal((await quota('member6')).left,2);
+ Date.now=()=>at+180000;
+ assert.equal((await begin()).status,200);
+ const rev=(await api.load()).revision;
+ const race=await Promise.all([begin(crypto.randomUUID(),rev),begin(crypto.randomUUID(),rev)]);
+ assert.deepEqual(race.map(r=>r.status).sort(),[200,409]);
+ assert.equal((await quota('member6')).left,0);
+ assert.equal((await quota('member7')).left,3);
+ Date.now=()=>at+599999;
+ const denied=await begin();assert.equal(denied.status,409);
+ assert.match((await denied.json()).error,/练习次数已用完/);
+ Date.now=()=>at+600000;
+ assert.equal((await quota('member6')).left,1);
+ assert.equal((await begin()).status,200);
+ assert.equal((await quota('member6')).next,at+1200000);
  console.log('PASS pets API: envelope replay key, stale-revision claim, warm, pill and egg purchase, one egg each, owner-only gifts and take-back with refund, no double charge, private records');
 }finally{db.close();Date.now=originalNow;delete globalThis.__petsApi}

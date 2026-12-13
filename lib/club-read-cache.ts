@@ -4,6 +4,7 @@ import {bountyHonorUntil,bountyOfferAt} from './domain/bounties';
 import {nextHornEnd} from './domain/horn';
 import {redPacketHiddenAt} from './domain/red-packet-clock';
 import {nextAliasEnd} from './domain/alias';
+import {practiceState} from './domain/pet-practice-clock';
 import {limitsOf,sortieState} from './domain/pet-battle';
 import {buffUntil} from './domain/pet-battle-rules';
 import {attendanceForEvent,usesAutomaticAttendance} from './domain/attendance';
@@ -151,6 +152,7 @@ export function clubViewValidUntil(s:State,a:Account,now:number){
  const pets=a.playerId?s.players.find(p=>p.id===a.playerId)?.pets:undefined;
  if(pets){
   boundary(sortieState(limitsOf(s),pets.sorties,now).next??0);
+  if(pets.practiceFullAt)boundary(practiceState(pets.practiceFullAt,now).next??0);
   for(const pet of pets.items)for(const w of pet.wounds??[])if(w.cured===undefined&&w.heals!==undefined)boundary(w.heals);
   // 伏魔丹、回元丹到点失效
   boundary(buffUntil(pets.buffs?.raid,now));boundary(buffUntil(pets.buffs?.regen,now));

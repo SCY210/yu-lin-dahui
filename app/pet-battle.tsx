@@ -215,7 +215,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
  const recordVisit=useCallback((id:string)=>{void run('petVisit',{playerId:id}).catch(()=>undefined)},[run]);
  const news=battle.unseen>0&&<em className="hurt">{battle.unseen} 条新战报</em>;
  const garden=visit&&<Deferred><PetGardenDialog key={visit} playerId={visit} ctx={{data,open,busy,visit:recordVisit}} onClose={()=>setVisit(null)}/></Deferred>;
- const practice=showing==='practice'&&<Deferred><Practice pets={fighters} selected={mine?.id} learning={battle.learning} opponents={battle.opponents}/></Deferred>;
+ const practice=showing==='practice'&&<Deferred><Practice pets={fighters} selected={mine?.id} learning={battle.learning} opponents={battle.opponents} fullAt={battle.practice?.fullAt??0} run={run} busy={busy}/></Deferred>;
  const practiceTab=<button type="button" aria-pressed={showing==='practice'} onClick={()=>setPart('practice')}>练习模式</button>;
  // no pet to send yet: the others' gardens can still be visited
  if(!fighters.length)return active?<section className="pb-section" aria-label="斗法">

@@ -1,11 +1,12 @@
 'use client';
-import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import {petCatalog,petGrade,petInfo,isPetKind,petMaxLevel,petStageNames} from '../lib/domain/pet-catalog';
 import {artSlots,battleRulesVersion,isArt,loadoutSize,petMaxHp,skillEffectId,skillLevelNote,skillMaxLevel,skillsAt,type SkillId,type FightStage} from '../lib/domain/pet-battle-rules';
 import {isNature,natureIds,petNatures} from '../lib/domain/pet-natures';
 import {manualFight,type ManualMove} from '../lib/domain/pet-manual-battle';
 import {startDuel,type DuelFighter} from '../lib/domain/pet-duel-rules';
+import {practiceState,practiceCountdown,practiceMinutes,practiceCap} from '../lib/domain/pet-practice-clock';
 import {holdReplayOpen} from '../lib/client/pet-news';
 import {practiceLineups,practiceOptions,practicePet,selectionIssue,type PracticePet,type PracticeSize,type PracticeTeams} from '../lib/client/pet-practice';
 import {Fight} from './pet-duel-room';
@@ -15,7 +16,8 @@ import './pet-practice.css';
 type Pets=ClubData['treasureShop']['pets'];
 type Owned=Pets['items'][number];
 type Learning=NonNullable<Pets['battle']>['learning'];
-type Props={pets:Owned[];selected?:string;learning?:Learning;opponents:NonNullable<Pets['battle']>['opponents']};
+type Props={pets:Owned[];selected?:string;learning?:Learning;opponents:NonNullable<Pets['battle']>['opponents'];
+ fullAt:number;busy:boolean;run:(action:string,payload:Record<string,unknown>)=>Promise<unknown>};
 type Slot={side:0|1;index:number};
 type Match={teams:[DuelFighter[],DuelFighter[]];seed:number;auto:boolean};
 const names:[string,string]=['我方','对手'];
@@ -43,8 +45,32 @@ function initialTeams({pets,selected,learning}:Props):PracticeTeams{
  return [mine,rivals];
 }
 
+/** 只刷新次数和倒计时，不让整套阵容或战斗回放每秒重算。 */
+function PracticeGate({fullAt,skew,disabled,pending,label,begin,error}:{
+ fullAt:number;skew:number;disabled:boolean;pending:boolean;label:string;begin:()=>void;error:string;
+}){
+ const [clock,setClock]=useState(()=>Date.now());
+ const now=clock+skew,quota=practiceState(fullAt,now);
+ useEffect(()=>{
+  if(!quota.next)return;
+  const tick=()=>setClock(Date.now());
+  const timer=setInterval(tick,1000);
+  document.addEventListener('visibilitychange',tick);
+  return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',tick)};
+ },[quota.next]);
+ return <div className="practice-gate">
+  <div className="practice-quota"><b>练习次数 {quota.left}/{quota.cap}</b>
+   <span>{quota.next?practiceCountdown(quota.next,now)+' 后恢复 1 次':'次数已满'}</span>
+  </div>
+  {error&&<p className="practice-alert" role="alert">{error}</p>}
+  <button type="button" className="primary practice-start" disabled={disabled||pending||!quota.left} onClick={begin}>
+   {pending?'正在开局…':quota.left?label:'练习次数已用完'}
+  </button>
+ </div>;
+}
+
 /** 与正式约战共用出招面板。本机只保留本局种子和出招序列，不创建房间或调用结算。 */
-function PracticeMatch({match,close,again}:{match:Match;close:()=>void;again:()=>void}){
+function PracticeMatch({match,close,again}:{match:Match;close:()=>void;again:ReactNode}){
  const {teams:[mine,theirs],seed}=match;
  const [auto,setAuto]=useState(match.auto),[finish,setFinish]=useState(false);
  const [moves,setMoves]=useState<ManualMove[]>([]),[started,setStarted]=useState(false);
@@ -78,6 +104,10 @@ export default function PetPractice(props:Props){
  const [size,setSize]=useState<PracticeSize>(1),[slot,setSlot]=useState<Slot>({side:1,index:0});
  const [auto,setAuto]=useState(false),[match,setMatch]=useState<Match|null>(null);
  const [swap,setSwap]=useState<SkillId|null>(null);
+ const [pending,setPending]=useState(false),[error,setError]=useState('');
+ const [receipt,setReceipt]=useState({fullAt:0,skew:0});
+ const lock=useRef(false);
+ const fullAt=Math.max(props.fullAt,receipt.fullAt);
  const {side,index}=slot,pet=teams[side][index];
  const options=practiceOptions(pet,studio),arts=artSlots[pet.stage];
  const invalid=names.flatMap((_,s)=>teams[s].slice(0,size).flatMap((p,i)=>{
@@ -110,12 +140,26 @@ export default function PetPractice(props:Props){
   }
   update({...pet,moves:[...pet.moves,id]});
  };
- const start=()=>{
-  if(invalid){select(invalid);return}
-  setMatch({teams:practiceLineups(teams,size,studio),auto,seed:seed()});
+ const start=async()=>{
+  if(lock.current||props.busy||!practiceState(fullAt,Date.now()+receipt.skew).left)return;
+  if(!match&&invalid){select(invalid);return}
+  lock.current=true;setPending(true);setError('');
+  try{
+   const lineup=match?.teams??practiceLineups(teams,size,studio);
+   const result=await props.run('petPracticeStart',{}) as {ok?:boolean;practiceFullAt?:number;serverNow?:number}|undefined;
+   if(!result?.ok)throw new Error('未确认练习次数，请刷新后重试');
+   if(typeof result.practiceFullAt==='number'&&typeof result.serverNow==='number'){
+    setReceipt({fullAt:result.practiceFullAt,skew:result.serverNow-Date.now()});
+   }
+   setMatch({teams:lineup,auto:match?.auto??auto,seed:seed()});
+  }catch(e){setError(e instanceof Error?e.message:'练习开局失败，请稍后重试')}
+  finally{lock.current=false;setPending(false)}
  };
+ const gate=<PracticeGate key={fullAt} fullAt={fullAt} skew={receipt.skew} pending={pending} error={error}
+  disabled={props.busy||(!match&&(!!invalid||!!swap))} begin={start} label={match?'再练一局':'开始练习 · '+size+'v'+size}/>;
  return <section className="practice" aria-label="练习配置">
   <div className="practice-heading"><b>演武场</b><span>满血开局 · 不耗出征次数</span></div>
+  <p className="pet-note">每 {practiceMinutes} 分钟恢复 1 次，最多攒 {practiceCap} 次。开局或再练各用 1 次，三种规模共用。</p>
   <div className="practice-size" role="group" aria-label="练习人数">{sizes.map(n=>
    <button type="button" key={n} aria-pressed={size===n} onClick={()=>{setSize(n);select({side,index:Math.min(index,n-1)})}}>{n}v{n}</button>)}</div>
   <div className="practice-lineups">
@@ -184,7 +228,6 @@ export default function PetPractice(props:Props){
    <button type="button" aria-pressed={auto} onClick={()=>setAuto(true)}>全自动</button></div>
   <p className="pet-note">对手自动出招，使用约战规则。练习不计战绩，不扣气血、羽币或道具，配招只在这里生效。</p>
   {invalid&&<button className="practice-alert" type="button" onClick={()=>select(invalid)}>{slotName(invalid)} · {invalid.error}</button>}
-  <button type="button" className="primary practice-start" disabled={!!invalid||!!swap} onClick={start}>开始练习 · {size}v{size}</button>
-  {match&&<PracticeMatch key={match.seed} match={match} close={()=>setMatch(null)} again={()=>setMatch({...match,seed:seed()})}/>}
+  {match?<PracticeMatch key={match.seed} match={match} close={()=>{if(!lock.current){setError('');setMatch(null)}}} again={gate}/>:gate}
  </section>;
 }

@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
 import {baizeBook,atlasWard,breaksAtlas,bookFull,isBaize,elementOf,movesOf,skillLevelOf} from '../lib/domain/pet-battle-rules';
 import {duelElement,readySkills,type DuelFighter,type DuelMove,type DuelState} from '../lib/domain/pet-duel-rules';
@@ -92,7 +92,7 @@ function Side({pets,active,mine,owner,bv}:{bv:number;pets:Pet[];active:number;mi
   <small>{mine?'你':owner} · {label(p.f.kind)} · {elementOf(p.f.kind)}系{m.length?' · '+m.join(' '):''}</small></div>;
 }
 
-type PracticeControls={auto:boolean;ready:()=>void;started:boolean;toggle:()=>void;advance:()=>void;finish:()=>void;again:()=>void};
+type PracticeControls={auto:boolean;ready:()=>void;started:boolean;toggle:()=>void;advance:()=>void;finish:()=>void;again:ReactNode};
 type FightProps={
  view:Pick<RoomView,'duel'|'you'|'names'|'absent'|'settled'|'coins'>;
  left:number|null;send:(m:{t:'move';move:DuelMove}|{t:'forfeit'})=>void;onClose:()=>void;
@@ -131,7 +131,7 @@ export function Fight({view,left,send,onClose,battle=false,practice}:FightProps)
   {st.end&&playing?<p className="pd-turn">胜负揭晓中……</p>:st.end?<div className={'pd-result '+(st.end.winner===you?'win':'lose')}><b>{st.end.winner===you?'你赢了！':'你输了。'}</b>
     <span>{duelEndText[st.end.reason]}{view.settled&&view.coins&&st.end.winner===you?`，得 ${view.coins} 羽币`:''}{view.settled&&st.end.winner===you?battle?'。上场的灵宠回了气血（以大欺小按比例）':'。没倒下的灵宠回复上限 50% 的气血':''}</span>
     {practice?<><small>仅供练习，不计战绩和奖励</small><div className="pet-actions">
-     <button type="button" className="primary" onClick={practice.again}>再练一局</button>
+     {practice.again}
      <button type="button" className="ghost" onClick={onClose}>调整阵容</button>
     </div></>:<>{!view.settled&&<small>正在记录结果……</small>}<button type="button" className="primary" onClick={onClose}>关闭</button></>}</div>
   :<>
