@@ -18,7 +18,7 @@ try{
  assert.equal((await route({...message(entry()),actor:'p2'})).status,409);
  assert.equal((await route({...message(entry()),price:1})).status,409);
  const {pets,state}=await resume();
- assert.equal(state,null);assert.equal(pets.length,5);
+ assert.equal(state,null);assert.equal(pets.length,6);
  assert.ok(!pets.some(p=>[stored,egg].includes(p.id)));
  assert.ok(T.noBasic(pets[0]));assert.deepEqual(pets[0].moves.map(m=>m.lv),[4,3,4,4]);
  for(const id of [stored,egg,f.s.players[2].pets.items[0].id])await send({...entry(),lead:id},409);

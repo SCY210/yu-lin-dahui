@@ -33,7 +33,7 @@ export async function makeFixture(tag='play'){
  const pet=(kind,extra={})=>({id:crypto.randomUUID(),kind,at:now-30000,source:'gift',affinity:1200,hatchedAt:now-25000,grownAt:now-20000,ascendedAt:now-15000,...extra});
  const fox=pet('feiyue',{id:lead,name:'绯月九尾',nature:'genius',arts:['pojun'],skills:{soar:4,lull:3,tide:4,pojun:4},loadout:['soar','lull','tide','pojun']});
  const ally=pet('water'),stored=pet('fire',{storage:'stored'}),egg={id:crypto.randomUUID(),kind:'qing',source:'draw',at:now-1000,affinity:0};
- s.players[1].pets={items:[fox,ally,pet('turtle'),pet('qing',{grownAt:undefined,ascendedAt:undefined}),pet('qilin'),egg,stored],carry:[{petId:lead,at:now-8000}]};
+ s.players[1].pets={items:[fox,ally,pet('turtle'),pet('qing',{grownAt:undefined,ascendedAt:undefined}),pet('qilin'),pet('tiger'),egg,stored] /* 背包满 6 只：灵蛋只放仓库（2026-12-13），不然仓库那只会自动补进背包 */,carry:[{petId:lead,at:now-8000}]};
  s.players[2].pets={items:[pet('fire')]};s.players[4].enabled=false;
  await api.save(s,'seed',api.emptyState());
  for(const key of ['owner-request:correct-thursday-oct8-date:v1','owner-request:thursday-six-equal-337:v1']){const prior=await api.load();await api.save(structuredClone(prior),key,prior)}
