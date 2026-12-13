@@ -111,7 +111,7 @@ try{
  await mount(data({items:[pet({id:'e2',inNest:true}),pet({inNest:false})],nest:'e2'}));
  assert.ok(!button('还没开始孵'),'the 储物戒 list is in its own tab');
  await showTab('储物戒');assert.ok(page().includes('储物戒里 2/20 只'));
- await act(()=>button('焰尾灵狸灵蛋还没开始孵').props.onClick());
+ await act(()=>button('焰尾灵狸灵蛋 白还没开始孵').props.onClick());
  assert.equal(shownTab(),'灵宠','picking a pet in the ring shows it');
  // 换蛋: the egg in the nest goes back to the ring with its progress
  assert.equal(button('换进孵化巢').props.disabled,false);
@@ -170,7 +170,10 @@ try{
  await showTab('图鉴');
  assert.ok(page().includes('灵蛋里抽得到的共 5 种')&&page().includes('你已有 1 种'),'the gift-only axolotl is not counted');assert.ok(page().includes('焰尾灵狸已有 2 只'));assert.ok(page().includes('阿尔宙斯'));
  assert.ok(page().includes('首领战奖励 4 种')&&page().includes('昆仑白泽')&&page().includes('霜月白狼'),'the four boss-raid pets are listed as raid rewards');
- assert.ok(!page().includes('樱冠六角')&&!page().includes('密探灵鸭')&&!page().includes('皮皮'),'kinds no egg gives are not listed');
+ const cards=renderer.root.findAll(x=>x.props.className==='pet-card pet-book-row').map(text).join('');
+ assert.ok(cards.includes('焰尾灵狸')&&page().includes('绯月九尾')&&page().includes('传说'));
+ assert.ok(!cards.includes('樱冠六角')&&!cards.includes('密探灵鸭')&&!cards.includes('皮皮'),'赠予限定灵宠不列入蛋池');
+ assert.ok(page().includes('绯月九尾')&&page().includes('传说')&&page().includes('高至少 20 级'),'品级说明覆盖所有灵宠');
  assert.ok(page().includes('免费领取 · 灵蛋 80%'),'the odds from the shop');assert.ok(page().includes('宝可梦灵蛋 1%'));assert.ok(page().includes('斗法 +18%'));
  await mount(data({items:[pet({stage:'baby',stats})]},0));
  // 隐藏: only for the owner of the club and 副宗主

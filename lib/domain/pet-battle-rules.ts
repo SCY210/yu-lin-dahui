@@ -1,11 +1,11 @@
-import {petInfo,petMaxLevel,type PetKind,type PetStage} from './pet-catalog';
+import {petGrade,petGrades,petInfo,petMaxLevel,type PetKind,type PetStage} from './pet-catalog';
 import {isNature,petNatures,type NatureId} from './pet-natures';
 
 /** 灵宠斗法 (docs/PET_BATTLE.md): the numbers and the fight itself. Shared by the server, which fights with a random seed
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=40;
+export const battleRulesVersion=41;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
  * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）；v21 等级压制从相差 10 级才开始（levelGrace）；v22 技能每级差距加大（skillGrowth）。 v24 秘术高一档（artTierSince）：每个秘术 Lv.1 就和灵宠自己最强的招差不多，修满明显更强。v25 普攻也能换掉（freeLoadoutSince）：四个携带技能随便选，四个都在冷却时本能地普通攻击一下。v26 固定出手顺序（turnOrderSince）：只有第一回合抽先后手，之后每回合同样的顺序，不再连着动两次；先出手的招和护体、偷袭照约战的意思算。；v28 昆仑四灵重调攻击（powerFrom）：三大护法回到珍稀一档，昆仑白泽比可买到的灵宠略强，首领战的首领仍按 v27（bossPowerV）；v29 白泽三项机制（baizeSince）并重调攻击；v31 白泽越级（baizeLift）；v32 去掉白泽越级，加强白泽技能倍数和数值（baizePower）；v33 白泽图（baizeBook）
@@ -66,6 +66,24 @@ export const petCaptureAdminActions=['petCaptureSwitch','petCaptureFree'] as con
 export const petBattleAdminActions=['petReviveAll','petRevivePlayer','petPotionPrice','petBattleLimits','petBattleRewards','petBattleReset','petRaidStart','petRaidEdit','petRaidStop'] as const;
 export type FightStage=Exclude<PetStage,'egg'>;
 export const stageRank:Record<FightStage,number>={baby:0,adult:1,ascend:2};
+/** v41 按场上双方判断。仅保护尚未被越级的高品级一方，达到门槛后仍按原有技能和属性交手。 */
+export const gradeSince=41;
+export const gradeRuleText='低一品须高至少 10 级并领先至少一个成长阶段，低两品须高至少 20 级且化形对幼崽。低三品及以上无法越级。未达门槛时，高品级保留至少 1 点气血，回合耗尽时获胜。换宠后重新判断，首领战除外。';
+type GradeFighter={kind:string;level:number;stage:string};
+export function gradeAdvantage(a:GradeFighter,b:GradeFighter,v=battleRulesVersion):0|1|undefined{
+ if(v<gradeSince||a.kind===b.kind)return;
+ const left=petGrade[a.kind as PetKind],right=petGrade[b.kind as PetKind];
+ if(!left||!right||left===right)return;
+ const diff=petGrades.indexOf(left)-petGrades.indexOf(right),gap=Math.abs(diff);
+ const high=diff>0?a:b,low=diff>0?b:a;
+ if(low.level-high.level>=10*gap&&stageRank[low.stage as FightStage]-stageRank[high.stage as FightStage]>=gap)return;
+ return diff>0?0:1;
+}
+export function gradeSave(p:{hp:number},step:{note?:string}){
+ p.hp=1;
+ step.note=[step.note,'品级压制，保留 1 点气血'].filter(Boolean).join('，');
+}
+
 
 /** 每级攻击、防御和气血上限 +2%，当前到 Lv.100（+198%）；v2–v5 保留 Lv.20（+38%）上限。 */
 export const levelBoost={perLevel:0.02,maxLevel:petMaxLevel} as const;
@@ -747,6 +765,7 @@ export function puniSealEffect(id:SkillId,me:Side,step:{note?:string}){
 /** Fight it out: at most roundsAt(v) rounds; a pet with no 气血 left loses. If both stand at the end, the one
  * with the larger share of its 气血 wins, and nobody is knocked out. A tie goes to the side that was challenged. */
 export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersion):BattleResult{
+ const protectedSide=gradeAdvantage(a,b,v);
  const rand=seededRandom(seed),s:[Side,Side]=[side(a,v),side(b,v)],steps:BattleStep[]=[];
  if(v>=turnOrderSince)for(const x of s)x.atk*=turnOrderTune[x.f.kind]?.[stageRank[x.f.stage]]??1;
  // 残血开局 (v17): already below half, it turns clear before the first round; clear for rounds 1 and 2
@@ -779,6 +798,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const me=s[i];if(me.hp>0){if(turnsClear(me,v))step.clear=i;return}
   if(puniRewind(me,s[1-i as 0|1],v)){step.rise=true;step.note='轮回魂印：回溯至上次回合结束的状态';return}
   if(canRebirth(me.f,v)&&!me.reborn){me.reborn=true;me.hp=Math.round(bodyOf(me.f)*rebirthShare(v));step.rise=true;step.note=rebirthNote[me.f.kind];baizeRise(me,step,v);return}
+  if(protectedSide===i){gradeSave(me,step);return}
   step.down=true;
  };
  const passive=(i:0|1,e:PuniEvent)=>{
@@ -869,7 +889,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
  // the replay shows it on the first steps of the fight
  opening.forEach((i,k)=>{const at=steps.slice(k).find(x=>x.clear===undefined);if(at)at.clear=i});
  const knockout=over();
- const winner:0|1=s[1].hp<=0?0:s[0].hp<=0?1:s[0].hp/s[0].f.max>s[1].hp/s[1].f.max?0:1;
+ const winner:0|1=s[1].hp<=0?0:s[0].hp<=0?1:protectedSide??(s[0].hp/s[0].f.max>s[1].hp/s[1].f.max?0:1);
  return {winner,rounds:round,hp:hp(),knockout,steps};
 }
 

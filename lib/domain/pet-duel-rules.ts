@@ -1,5 +1,5 @@
 import type {PetKind} from './pet-catalog';
-import {applyBudong,wilts,wiltHeal,wiltRule,chargeMultiplier,shellTurns,bookBurst,resolveBook,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type PuniSealId,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,rebirthShare,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,moveHealShare,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
+import {gradeAdvantage,gradeSave,applyBudong,wilts,wiltHeal,wiltRule,chargeMultiplier,shellTurns,bookBurst,resolveBook,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type PuniSealId,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,rebirthShare,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,moveHealShare,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
  * Everything here is pure: the room (lib/pet-duel-room.ts) keeps a DuelState, applies each move with applyDuelMove and
@@ -27,7 +27,7 @@ export type DuelStep={n:number;by:0|1;pet:number;kind:'skill'|'passive'|'switch'
  to?:number;hits?:DuelHit[];heal?:number;/** 透明中回的气血（规则 v12） */clearHeal?:number;burn?:number;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;foiled?:boolean;/** 这一方变透明了（规则 v9） */clear?:0|1;
  hp:[number[],number[]];active:[number,number]};
 export type DuelEnd={winner:0|1;reason:'knockout'|'limit'|'forfeit'|'left'};
-export type DuelState={v:number;bv:number;rng:number;turn:0|1;/** a side whose pet fell picks the next one before anyone moves */replace?:0|1;
+export type DuelState={raid?:boolean;v:number;bv:number;rng:number;turn:0|1;/** a side whose pet fell picks the next one before anyone moves */replace?:0|1;
  sides:[DuelSide,DuelSide];steps:DuelStep[];end?:DuelEnd};
 export type DuelMove={type:'skill';skill:SkillId}|{type:'switch';to:number};
 
@@ -59,11 +59,12 @@ export function timeoutMove(st:DuelState,i:0|1):DuelMove{
 export const duelWaitingFor=(st:DuelState):0|1|undefined=>st.end?undefined:st.replace??st.turn;
 
 function finish(st:DuelState,end:DuelEnd){st.end=end}
+function protectedSide(st:DuelState){return st.raid?undefined:gradeAdvantage(activeOf(st,0).f,activeOf(st,1).f,st.bv)}
 function checkLimit(st:DuelState){
  const limit=duelMovesAt(st.bv);
  if(st.end||st.sides[0].moves<limit||st.sides[1].moves<limit)return;
  const share=(s:DuelSide)=>s.pets.reduce((n,p)=>n+p.hp,0)/s.pets.reduce((n,p)=>n+p.f.max,0);
- finish(st,{winner:share(st.sides[0])>share(st.sides[1])?0:1,reason:'limit'});
+ finish(st,{winner:protectedSide(st)??(share(st.sides[0])>share(st.sides[1])?0:1),reason:'limit'});
 }
 /** After `i`'s pet falls: the duel is over, or that side picks its next pet. */
 function fallen(st:DuelState,i:0|1){
@@ -143,6 +144,7 @@ function fall(st:DuelState,i:0|1,step:DuelStep){
  const p=activeOf(st,i);if(p.hp>0){if(turnsClear(p,st.bv))step.clear=i;return false}
  if(puniRewind(p,activeOf(st,1-i as 0|1),st.bv)){step.rise=true;step.note='轮回魂印：回溯至上次回合结束的状态';return false}
  if(canRebirth(p.f,st.bv)&&!p.reborn){p.reborn=true;p.hp=Math.round(bodyOf(p.f)*rebirthShare(st.bv));step.rise=true;step.note=rebirthNote[p.f.kind];baizeRise(p,step,st.bv);return false}
+ if(protectedSide(st)===i){gradeSave(p,step);return false}
  step.down=true;return true;
 }
 /** One hit (exported for the 首领战 group attack, lib/domain/pet-raid-rules.ts). */
