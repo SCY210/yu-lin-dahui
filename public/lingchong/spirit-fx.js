@@ -81,7 +81,10 @@
   }
   function create(THREE,kind,move,start,end,opts={}){
     if(!native(kind,move))return null;
-    const key=[kind,move,!!opts.miss,move==='storm'?opts.n:0,opts.gap,
+    // 爪痕与每一击的时刻对应，不能把落空前后的两击挤到一起。
+    const claw=kind==='tiger'||move==='claw';
+    const pattern=claw?opts.outcomes?.slice(0,3).map(o=>o==='hit'?1:0).join(''):undefined;
+    const key=[kind,move,!!opts.miss,claw?opts.n:0,pattern,opts.gap,
       !!opts.heal,!!opts.poison,!!opts.tricked,!!opts.book].join('/');
     const found=idle.findIndex(o=>o.key===key);
     const art=found<0?build(THREE,kind,move,opts):idle.splice(found,1)[0];
@@ -242,6 +245,7 @@
       }
     }else if(kind==='tiger'||move==='claw'){
       if(hit)for(let j=0;j<count;j++){
+        if(opts.outcomes?.length&&opts.outcomes[j]!=='hit')continue;
         const t=land-.091+j*(opts.gap||.16);
         const slant=j%2?1:-1;
         for(let i=-1;i<=1;i++)stroke(i===0?light:dark,move==='rend'?.151:.105,t+.018*(i+1),.124,.225,18,u=>

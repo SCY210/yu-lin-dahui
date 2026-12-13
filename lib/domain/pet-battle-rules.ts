@@ -792,8 +792,14 @@ export type Fighter={sheet?:SkillSheet;kind:PetKind;stage:FightStage;level:numbe
   * 都按普通身形（max ÷ bulk）算，不然一次灼烧就是几千。普通斗法和旧战报没有这一项，照旧。 */bulk?:number};
 /** The 气血 that percentage effects count from: the max, or for a raid boss its ordinary body. */
 export const bodyOf=(f:Pick<Fighter,'max'|'bulk'>)=>typeof f.bulk==='number'&&Number.isFinite(f.bulk)&&f.bulk>1?f.max/f.bulk:f.max;
+/** miss 仍表示这一击落空。额外的原因只用于展示，兼容未记录原因的旧房间。 */
+export type BattleHit={
+ damage:number;crit?:boolean;miss?:boolean;missReason?:'accuracy'|'dodge';
+ strong?:boolean;weak?:boolean;seal?:PuniSealId;immune?:boolean;
+ /** 被踏花无痕躲开，攻击的一方中了幻影（v41） */charm?:boolean;
+};
 /** What happened, step by step, for the replay. `hp` is both sides after the step. */
-export type BattleStep={round:number;by:0|1;move:SkillId;name:string;passive?:boolean;hits?:{damage:number;crit?:boolean;miss?:boolean;strong?:boolean;weak?:boolean;seal?:PuniSealId;/** 打在透明的身上（v12） */immune?:boolean;/** 被踏花无痕躲开，攻击的一方中了幻影被魅惑（v41） */charm?:boolean}[];
+export type BattleStep={round:number;by:0|1;move:SkillId;name:string;passive?:boolean;hits?:BattleHit[];
  heal?:number;/** `by` 透明中回的气血（v12） */clearHeal?:number;burn?:number;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;/** 被魅惑、神魂颠倒没出成招（v41，也记 stunned） */charmed?:boolean;foiled?:boolean;/** 这一方变透明了（v9） */clear?:0|1;hp:[number,number]};
 export type BattleResult={winner:0|1;rounds:number;hp:[number,number];knockout:boolean;steps:BattleStep[]};
 
@@ -1003,7 +1009,7 @@ export function puniSealEffect(id:SkillId,me:Side,step:{note?:string}){
 }
 /** Fight it out: at most roundsAt(v) rounds; a pet with no 气血 left loses. If both stand at the end, the one
  * with the larger share of its 气血 wins, and nobody is knocked out. A tie goes to the side that was challenged. */
-export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersion):BattleResult{
+export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersion,options?:{explainMisses?:boolean}):BattleResult{
  const protectedSide=gradeAdvantage(a,b,v);
  const rand=seededRandom(seed),s:[Side,Side]=[side(a,v),side(b,v)],steps:BattleStep[]=[];
  if(v>=turnOrderSince)for(const x of s)x.atk*=turnOrderTune[x.f.kind]?.[stageRank[x.f.stage]]??1;
@@ -1014,7 +1020,14 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
  let round=0;
  // v26: the order the first round drew holds for the whole fight; who has moved at all (偷袭)
  const turns=v>=turnOrderSince,moved=[false,false];let order:(0|1)[]|undefined;
- const hit=(me:Side,foe:Side,mult:number,opts:{atlas?:boolean;ignoreDef?:boolean;noWeak?:boolean;crit?:number}={})=>{
+ // 自动斗法的结算结果和旧版摘要须逐字一致。回放按原种子重算时才附带落空原因。
+ const missed=(reason:NonNullable<BattleHit['missReason']>,charm=false):BattleHit=>{
+  const h:BattleHit={damage:0,miss:true};
+  if(options?.explainMisses)h.missReason=reason;
+  if(charm)h.charm=true;
+  return h;
+ };
+ const hit=(me:Side,foe:Side,mult:number,opts:{atlas?:boolean;ignoreDef?:boolean;noWeak?:boolean;crit?:number}={}):BattleHit=>{
   if(foe.clear)return {damage:0,immune:true};
   if(puniPreventHit(foe,me,v))return {damage:0,immune:true,seal:'seal_void' as const};
   // odds below 1 (潜伏 from v5) draw a number; a sure dodge does not, so older battles replay as they were
@@ -1022,9 +1035,9 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const sees=isBaize(me.f,v);
   if(foe.dodge){foe.dodge=false;if(!sees&&(foe.dodgeOdds>=1||rand()<foe.dodgeOdds)){
    // 踏花无痕（v41 九尾）：躲开的那一下，攻击的一方中了幻影被魅惑
-   if(isFeiyue(foe.f,v)&&charmable(me)&&!hasPuniSeal(me.f,'seal_purity',v)){me.charm=foxCharm.turns;return {damage:0,miss:true,charm:true}}
-   return {damage:0,miss:true}}}
-  if(rand()<0.07)return {damage:0,miss:true};
+   if(isFeiyue(foe.f,v)&&charmable(me)&&!hasPuniSeal(me.f,'seal_purity',v)){me.charm=foxCharm.turns;return missed('dodge',true)}
+   return missed('dodge')}}
+  if(rand()<0.07)return missed('accuracy');
   let el=elementFactor(me.f.kind,foe.f.kind,v);if((opts.noWeak||sees)&&el<1)el=1;
   const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?chargeMultiplier(me.f.kind,v):1)*liftFactor(me.f,foe.f,v),def=opts.ignoreDef?0:foe.def*(opts.atlas?1-atlasPierce(me):1)*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,v);me.charged=false;
   // defence takes a share off rather than a fixed amount, so a small edge in numbers stays a small edge

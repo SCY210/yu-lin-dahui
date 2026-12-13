@@ -1,4 +1,6 @@
 import {petInfo} from '../lib/domain/pet-catalog';
+import type {BattleHit} from '../lib/domain/pet-battle-rules';
+import {hitOutcome} from '../lib/client/pet-hit';
 
 /** 五行 → the letter the arena page (public/lingchong/arena.html) reads for a pet's move effects. */
 const elementCode:Record<string,string>={'火':'f','水':'w','雷':'t','风':'a','土':'e','圣':'h'};
@@ -23,7 +25,8 @@ export function charmFacts(s:{note?:string;charmed?:boolean},by:0|1){
  if(/(^|，)魅惑/.test(note))return {charmSide:(1-by) as 0|1};
  return {};
 }
-export function hitFacts(hits:readonly {crit?:boolean;miss?:boolean;immune?:boolean}[]|undefined){
- const all=hits??[],landed=all.filter(h=>!h.miss&&!h.immune).length;
- return {crit:all.some(h=>h.crit),n:landed||all.length};
+export function hitFacts(hits:readonly BattleHit[]|undefined){
+ const all=hits??[],outcomes=all.map(hitOutcome),landed=outcomes.filter(o=>o==='hit').length;
+ // n 与 miss 供旧舞台和招式特效使用，逐击动作按实际顺序播放。
+ return {crit:all.some(h=>h.crit),n:landed||all.length,miss:all.length>0&&landed===0,outcomes};
 }

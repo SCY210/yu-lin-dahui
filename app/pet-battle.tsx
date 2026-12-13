@@ -11,6 +11,7 @@ import Deferred from './deferred';
 import {DuelBlock} from './pet-duel';
 import {BattleSpeed,DuelStage} from './pet-duel-stage';
 import {arenaSrc,charmFacts,hitFacts,spiritFacts} from './pet-arena';
+import {hitMark,hitNotice} from '../lib/client/pet-hit';
 import {startDuel,type DuelFighter} from '../lib/domain/pet-duel-rules';
 import {teamFight,teamRules} from '../lib/domain/pet-team-battle';
 import {manualFight} from '../lib/domain/pet-manual-battle';
@@ -176,7 +177,7 @@ const pctOf=(x:number)=>Math.round(x*100);
 export const critText=`会心：每次打中都要判一次会心，几率 ${pctOf(critRule.base)}%，会心的这一下伤害 ×${critRule.mult}，战报和动画里标「会心」。`
  +`有的技能自带会心几率，用它代替 ${pctOf(critRule.base)}%：裂空爪、冰棱爪 ${pctOf(critRule.rend)}%，破军按秘术等级（技能说明里写着）。`
  +`性格带的会心几率再加在上面（${Object.values(petNatures).filter(n=>n.crit).map(n=>`${n.name} ${n.crit!>0?'+':'−'}${pctOf(Math.abs(n.crit!))}%`).join('、')}）。`
- +`先算攻击、防御、五行克制和伤害浮动，再乘会心；对方护体时还会减半。被闪避或失手（每招 7%）就没有会心。全自动、自己出招、约战、团体战和首领战都一样。`;
+ +`先算攻击、防御、五行克制和伤害浮动，再乘会心；对方护体时还会减半。对方用技能躲开时显示「闪避」。未被免疫或闪避的每一击仍有 7% 几率「失手」。只有命中才可能会心。全自动、自己出招、约战、团体战和首领战都一样。`;
 const shownLogs=3,shownOpponents=6,foeViewKey='pet-battle-foe-view',handKey='pet-battle-hand';
 function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;battle:BattleView;open:CardContext['open'];run:Run;busy:boolean;viewId?:string;active:boolean}){
  const fighters=fightersOf(data,battle),[visit,setVisit]=useState<string|null>(null);
@@ -398,7 +399,7 @@ function BattleLine({b}:{b:Log}){
 /** The replay: the arena in an iframe, the two health bars and what each step did, one step at a time. */
 function BattleReplay({log,onClose,history=true}:{log:Log;onClose:()=>void;history?:boolean}){
  useEffect(()=>holdReplayOpen(),[]);
- const result=useMemo(()=>log.v>=replayableFrom&&log.v<=battleRulesVersion?fight(log.attacker,log.defender,log.seed,log.v):null,[log]);
+ const result=useMemo(()=>log.v>=replayableFrom&&log.v<=battleRulesVersion?fight(log.attacker,log.defender,log.seed,log.v,{explainMisses:true}):null,[log]);
  // fought under rules newer than this page knows: the site was updated after the page loaded, so a refresh shows it
  const newer=log.v>battleRulesVersion;
  const frame=useRef<HTMLIFrameElement>(null),[ready,setReady]=useState(false),[flat,setFlat]=useState(false),[at,setAt]=useState(-1);
@@ -419,7 +420,7 @@ function BattleReplay({log,onClose,history=true}:{log:Log;onClose:()=>void;histo
   if(at<0||!result)return;
   if(at>=steps.length){post({type:'arena:end',winner:result.winner});return}
   const s=steps[at];
-  post({type:'arena:step',by:s.by,move:s.move,...spiritFacts(s),...hitFacts(s.hits),...charmFacts(s,s.by),poison:!!s.burn&&s.name==='中毒',passive:s.passive,hit:!!s.hits?.length&&!s.burn,miss:!!s.hits?.length&&s.hits.every(h=>h.miss||h.immune),heal:!!s.heal||!!s.clearHeal,burn:!!s.burn,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:1-s.by,clear:s.clear});
+  post({type:'arena:step',by:s.by,move:s.move,...spiritFacts(s),...hitFacts(s.hits),...charmFacts(s,s.by),poison:!!s.burn&&s.name==='中毒',passive:s.passive,hit:!!s.hits?.length&&!s.burn,heal:!!s.heal||!!s.clearHeal,burn:!!s.burn,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:1-s.by,clear:s.clear});
  },[at,result,steps,post]);
  // 改变倍速只重排剩余时长，不重新发送当前招式。
  const timing=useRef({index:-1,remaining:0});
@@ -460,13 +461,13 @@ function BattleReplay({log,onClose,history=true}:{log:Log;onClose:()=>void;histo
 function StepFloats({step:s,speed}:{step:BattleStep;speed:number}){
  const marks:{side:0|1;text:string;tone:string}[]=[],foe=(1-s.by) as 0|1;
  if(s.burn)marks.push({side:foe,text:`-${s.burn}`,tone:'burn'});
- for(const h of s.hits??[])marks.push(h.miss?{side:foe,text:'躲开',tone:'miss'}:h.immune?{side:foe,text:'透明',tone:'miss'}:{side:foe,text:`-${h.damage}`,tone:h.crit?'crit':'hit'});
+ for(const h of s.hits??[])marks.push(hitMark(h,s.by));
  if(s.heal)marks.push({side:s.by,text:`+${s.heal}`,tone:'heal'});
  if(s.clearHeal)marks.push({side:s.by,text:`+${s.clearHeal}`,tone:'heal'});
  // the move's name on the stage, on the side of the one using it
  const move=!s.burn&&s.name?s.name:'';
  if(!marks.length&&!move)return null;
- return <div className="pb-floats" aria-hidden="true">{move&&<span className={'pb-move'+(s.by?' right':'')}>{move}</span>}{marks.map((m,i)=><b key={i} className={`${m.side?'right':'left'} ${m.tone}`} style={{animationDelay:`${(0.44+i*0.16)/speed}s`}}>{m.text}</b>)}</div>;
+ return <div className="pb-floats" aria-hidden="true">{move&&<span className={'pb-move'+(s.by?' right':'')}>{move}</span>}{marks.map((m,i)=><b key={i} className={`${m.side?'right':'left'} ${m.tone}`} style={{animationDelay:`${(0.44+i*0.16)/speed}s`,animationDuration:`${1.15/speed}s`}}>{m.text}</b>)}</div>;
 }
 function caption(s:BattleStep,names:string[],v:number,pair:Log['attacker'][]){
  const who=names[s.by],foe=names[1-s.by];
@@ -475,7 +476,7 @@ function caption(s:BattleStep,names:string[],v:number,pair:Log['attacker'][]){
  if(s.burn)return `${foe}${s.name==='中毒'?'中了毒':'被灼烧'}，掉了 ${s.burn} 点气血${s.rise&&s.note?.startsWith('瑞兽重生')?'，'+s.note:''}${s.down?'，倒下了':''}。${clear}`;
  if(s.stunned||s.foiled)return `第 ${s.round} 回合：${healed}${who}${s.note}。`;
  let text=`第 ${s.round} 回合：${healed}${who}${s.passive?'自动触发':'使出'}「${s.name}」`;
- if(s.hits?.length)text+='，'+s.hits.map(h=>h.miss?'被躲开了':h.immune?h.seal==='seal_void'?'被虚无魂印抵消':'打在透明的身体上，没有受伤':`造成 ${h.damage} 点伤害${h.crit?'（会心！）':''}${h.strong?'（克制）':''}`).join('，再');
+ if(s.hits?.length)text+='，'+s.hits.map((h,i,hits)=>(hits.length>1?`第 ${i+1} 击`:'')+(hitNotice(h,foe)??`造成 ${h.damage} 点伤害${h.crit?'（会心！）':''}${h.strong?'（克制）':''}`)).join('，');
  if(s.heal)text+=`，回复 ${s.heal} 点气血`;
  if(s.note&&!s.rise)text+=`（${s.note}）`;
  if(s.rise)text+=s.note?.startsWith('瑞兽重生')?'。'+foe+s.note+'！':s.note?.includes('轮回')?`。${foe}触发轮回魂印，回溯至此前状态！`:`。${foe}倒下了，又浴火重生！`;else if(s.down)text+=`。${foe}倒下了！`;

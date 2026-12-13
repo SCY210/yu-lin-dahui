@@ -6,6 +6,7 @@ import type {DuelState,DuelStep} from '../lib/domain/pet-duel-rules';
 import {PetMark} from './pet-mark';
 import {HpBar} from './pet-battle';
 import {arenaSrc,charmFacts,hitFacts,spiritFacts} from './pet-arena';
+import {hitMark} from '../lib/client/pet-hit';
 
 /** 约战的舞台 (app/pet-duel-room.tsx): the two pets on the stone ring of the 斗法回放 (public/lingchong/arena.html), this
  * member's on the left. Each move the room sends is acted out in turn — the attacker lunges, the other recoils or dodges,
@@ -52,10 +53,16 @@ export function DuelStage({st,you,names,onPlaying,onReady,speed=1}:{st:DuelState
   const me:0|1=s.by===you?0:1,foe=(1-me) as 0|1;
   if(s.kind==='skill'||s.kind==='passive'){
    setBanner({side:me,text:s.name??'',n:s.n});
-   const hits=s.hits??[],miss=!!hits.length&&hits.every(h=>h.miss||h.immune);
-   post({type:'arena:step',by:me,move:s.move,...spiritFacts(s),...hitFacts(hits),...charmFacts(s,me),passive:s.kind==='passive',hit:!!hits.length,miss,heal:!!s.heal||!!s.clearHeal,burn:false,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:foe,...(s.clear===undefined?{}:{clear:s.clear===you?0:1})});
-   setAct({n:s.n,moves:me===0?[s.stunned?'dizzy':hits.length?'lunge':s.heal?'heal':'buff',hits.length?(miss?'dodge':'hurt'):'']:[hits.length?(miss?'dodge':'hurt'):'',s.stunned?'dizzy':hits.length?'lunge':s.heal?'heal':'buff']});
-   const out:Omit<Fx,'id'>[]=hits.map(h=>h.miss?{side:foe,text:'闪避',cls:'miss'}:h.immune?{side:foe,text:h.seal==='seal_void'?'虚无免伤':'透明免伤',cls:'miss'}:{side:foe,text:`${h.crit?'会心 ':''}${h.strong?'克制 ':''}-${h.damage}`,cls:h.crit?'crit':'hit'});
+   const hits=s.hits??[],facts=hitFacts(hits);
+   post({type:'arena:step',by:me,move:s.move,...spiritFacts(s),...facts,...charmFacts(s,me),passive:s.kind==='passive',hit:!!hits.length,heal:!!s.heal||!!s.clearHeal,burn:false,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:foe,...(s.clear===undefined?{}:{clear:s.clear===you?0:1})});
+   const attack=s.stunned?'dizzy':hits.length?'lunge':s.heal?'heal':'buff';
+   const reaction=facts.outcomes.includes('hit')?'hurt':facts.outcomes.includes('dodge')?'dodge':'';
+   setAct({n:s.n,moves:me===0?[attack,reaction]:[reaction,attack]});
+   const out:Omit<Fx,'id'>[]=hits.map(h=>{
+    const mark=hitMark(h,me);
+    const prefix=mark.tone==='miss'?'':(h.crit?'会心 ':'')+(h.strong?'克制 ':'');
+    return {side:mark.side,text:prefix+mark.text,cls:mark.tone};
+   });
    if(s.heal)out.push({side:me,text:`+${s.heal}`,cls:'heal'});
    if(s.clearHeal)out.push({side:me,text:`透明回血 +${s.clearHeal}`,cls:'heal'});
    if(s.stunned)out.push({side:me,text:s.charmed?'魅惑':'麻痹',cls:'note'});
@@ -118,7 +125,7 @@ export function DuelStage({st,you,names,onPlaying,onReady,speed=1}:{st:DuelState
    {flat&&<div className="pd-flat">{[left,right].map((p,i)=><span key={i+':'+p.petId+':'+(act?.n??'')} className={'pd-flat-pet'+(i===1?' right':'')+(act?' '+(act.moves[i]||''):'')+(hpOf(i===0?you:them,actives[i===0?you:them])<=0?' down':'')} data-n={act?.n}>
     <PetMark kind={p.f.kind} stage={p.f.stage} size="entry"/></span>)}</div>}
    {banner&&<span key={banner.n} className={'pd-banner'+(banner.side===1?' right':'')}>{banner.text}</span>}
-   {fx.map(x=><span key={x.id} className={`pd-fx ${x.cls}${x.side===1?' right':''}`}>{x.text}</span>)}
+   <div className="pd-floats">{fx.map(x=><span key={x.id} className={`pd-fx ${x.cls}${x.side===1?' right':''}`} style={{animationDuration:`${1.4/speed}s`}}>{x.text}</span>)}</div>
   </div>
  </div>;
 }

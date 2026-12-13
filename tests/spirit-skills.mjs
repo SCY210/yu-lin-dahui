@@ -16,6 +16,23 @@ for(const page of ['arena.html','raid.html']){
   assert.ok(html.includes('spirit-fx.js?v='+html.match(/kit\.js\?v=(\w+)/)[1]));
   new vm.Script(html.split('<script>').at(-1).split('</script>')[0]);
 }
+// 首领战同时有首领、护法和多只灵宠。群攻须按目标标注，不能让没被打中的灵宠做受击动作。
+{
+  const boss={},escort={},pet={},events=[];
+  const model={boss,E:[escort],overFoe:p=>p===boss?'首领':'护法',overPet:()=>'灵宠',kick:()=>{},
+    play:(_,action)=>events.push(action),float:(where,text)=>events.push(where+' '+text),
+    chestOfPet:p=>p,flash:()=>events.push('受击光效')};
+  const fn=read('raid.html').match(/  function showHit\([\s\S]*?\n  \}/)[0];
+  const showHit=vm.runInNewContext('('+fn+')',model);
+  const miss={damage:0,miss:true,missReason:'accuracy'},dodge={...miss,missReason:'dodge'};
+  showHit(pet,boss,miss);
+  showHit(pet,escort,dodge);
+  showHit(boss,pet,miss,true);
+  showHit(boss,pet,dodge,true);
+  showHit(boss,pet,{damage:0,immune:true},true);
+  showHit(boss,pet,{damage:12},true);
+  assert.deepEqual(events,['灵宠 失手','dodge','护法 闪避','灵宠 首领失手','dodge','灵宠 闪避','灵宠 透明免伤','hurt','受击光效','灵宠 -12']);
+}
 for(const [kind,moves] of Object.entries(names))for(const move of moves.split(' ')){
   assert.ok(art.native(kind,move));
   for(const opts of [{n:3,tricked:true,heal:true,book:'break'},{miss:true,reverse:true},{scale:1.6}]){
@@ -37,6 +54,17 @@ for(const [kind,move,flag] of [['baize','edict',{book:'break'}],['baize','siphon
   assert.ok(count(kind,move,flag)>count(kind,move));
   assert.equal(count(kind,move,{miss:true,...flag}),count(kind,move,{miss:true}));
 }
+// 白虎三段爪击只在命中时留下爪痕。复用几何时也要核对命中位置。
+const storm=outcomes=>build('tiger','storm',{n:3,outcomes});
+const partial=storm(['dodge','hit','hit']),geo=partial.mesh.geometry;
+assert.equal(geo.index.count,count('tiger','storm',{n:2}));
+partial.mesh.userData.recycle();
+const shifted=storm(['hit','accuracy','hit']);
+assert.notEqual(shifted.mesh.geometry,geo);
+shifted.mesh.userData.recycle();
+const againPartial=storm(['accuracy','hit','hit']);
+assert.equal(againPartial.mesh.geometry,geo);
+againPartial.mesh.userData.recycle();
 // 同时施放不能串用时间值，退场后反方向出招复用旧几何。
 const first=build('kun','nine'),second=build('kun','nine');
 assert.notEqual(first.mesh,second.mesh);

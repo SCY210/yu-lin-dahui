@@ -142,6 +142,20 @@ try{
  // 会心的机制 (宗主 2026-12-13): written out from the rules' own numbers; 暴击 is called 会心 everywhere
  assert.ok(page().includes('会心：每次打中都要判一次会心，几率 18%，会心的这一下伤害 ×1.5'));assert.ok(page().includes('裂空爪、冰棱爪 36%，破军按秘术等级'));
  assert.ok(page().includes('灵动 +5%、刚烈 +6%'));assert.ok(page().includes('对方护体时还会减半'));assert.ok(!page().includes('暴击'));
+ // 同一场的两次连击，第一次首击被闪避，第二次中间一击失手。白泽回放不会误报闪避。
+ for(const [kind,seed] of [['tiger',8],['baize',2]]){
+  const attacker=side('me',kind,'ascend','出招方'),defender=side('B','kun','ascend',''),v=46;
+  const {winner,knockout}=fight(attacker,defender,seed,v);
+  await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[log({v,seed,attacker,defender,winner,knockout})]})),open,run,busy:false}));
+  await act(()=>button('回放').props.onClick());await act(()=>button('跳过').props.onClick());
+  const mine=renderer.root.findAllByType('li').map(text).filter(s=>s.includes('你的出招方使出')).join('\n');
+  if(kind==='tiger'){
+   assert.match(mine,/第 1 击[^，]+闪避，第 2 击造成/);
+   assert.match(mine,/第 2 击失手，第 3 击造成/);
+  }else{
+   assert.match(mine,/失手/);assert.doesNotMatch(mine,/闪避|躲开/);
+  }
+ }
  // A battle from older rules shows only the result.
  await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[log({v:1})]})),open,run,busy:false}));
  await act(()=>button('回放').props.onClick());

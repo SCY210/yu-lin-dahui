@@ -6,7 +6,7 @@ export const statuses={
  none:'无附加状态',burn:'灼烧',poison:'中毒',stun:'麻痹',ice:'冰封',weak:'攻击降低 20%',guard:'受伤减半',armor:'防御提高 40%',dodge:'闪避下一击',charge:'下一击蓄力',cleanse:'净化异常',charm:'魅惑'
 } as const;
 export const triggers={
- cast:'出招时',hit:'命中时',crit:'会心时',low:'自身气血不高于',execute:'对方气血不高于',guarded:'对方护体或加防时',full:'白泽图满时',immune:'整招被免疫时',miss:'整招失手时'
+ cast:'出招时',hit:'命中时',crit:'会心时',low:'自身气血不高于',execute:'对方气血不高于',guarded:'对方护体或加防时',full:'白泽图满时',immune:'整招被免疫时',miss:'整招落空时（失手或被闪避）'
 } as const;
 export const artElements=['通用','风','火','水','雷','土','圣灵'] as const;
 export type CraftedId=`art_${string}`;

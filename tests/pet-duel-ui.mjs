@@ -84,9 +84,19 @@ try{
  const wait=ms=>act(async()=>{await new Promise(r=>setTimeout(r,ms))});
  // the number pops up when the move lands (0.44 s)
  await wait(520);
- const dmg=hitStep.hits[0];assert.ok(cls('pd-fx').some(x=>text(x).includes(dmg.miss?'闪避':`-${dmg.damage}`)),'the damage floats up');
+ const dmg=hitStep.hits[0];assert.ok(cls('pd-fx').some(x=>text(x).includes(dmg.miss?'失手':`-${dmg.damage}`)),'the damage floats up');
  assert.ok(ui.root.findAllByType('iframe')[0].props.src.startsWith('/lingchong/arena.html?a=fire&as=adult&b=qing'),'mine on the left');
  await wait(1300);assert.equal(cls('pd-banner').length,0,'done acting');
+ // 对面从右侧出招，三击分别被我方闪避、自己失手、命中我方。
+ st.steps.push({...hitStep,n:hitStep.n+1,by:1,move:'storm',name:'连击',hits:[
+  {damage:0,miss:true,missReason:'dodge'},{damage:0,miss:true,missReason:'accuracy'},{damage:12}
+ ]});
+ await say(view({phase:'fighting',present:[true,true],deadline:now+20000,duel:st}));
+ await wait(520);
+ assert.ok(page().includes('我方闪避、失手、12'),page());
+ const floats=cls('pd-fx').map(x=>[text(x),x.props.className.split(' ').includes('right')]);
+ assert.deepEqual(floats,[['闪避',false],['失手',true],['-12',false]]);
+ await wait(900);
  await act(()=>button('投降').props.onClick());
  assert.deepEqual(moves().at(-1),{t:'forfeit'});
 

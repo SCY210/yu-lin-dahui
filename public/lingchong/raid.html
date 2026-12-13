@@ -48,7 +48,7 @@ canvas{display:block;width:100%;height:100%}
 <script src="kit.js?v=20261213plush1"></script>
 <script src="styles.js?v=20261213plush1"></script>
 <script src="shanhai.js?v=20261213plush1" data-compact="true"></script>
-<script src="spirit-fx.js?v=20261213plush1-baize45"></script>
+<script src="spirit-fx.js?v=20261213plush1-hit46"></script>
 <script src="glb-pets.js?v=20261213plush1"></script>
 <script>
 /* 首领战回放 (docs/PET_RAID.md): the boss across the snowy platform, much bigger than a pet, facing us; my pets in front
@@ -267,14 +267,31 @@ async function start() {
     ring.rotation.x = -Math.PI / 2; ring.position.set(at.x, 0.05, at.z); const col = G.glow(0xffe7a0, 1.4 * size, 0.6); col.position.set(at.x, 0.8 * size, at.z);
     fx(0.9, t => { ring.scale.setScalar((0.3 + t * 1.2) * size); ring.material.opacity = 0.9 * (1 - t / 0.9); col.material.opacity = 0.6 * Math.sin(t / 0.9 * Math.PI); col.scale.set(1.2 * size, (1 + t * 2) * size, 1); }, () => G.end());
   }
-  const hitText = h => h.miss ? ['闪开', 'miss'] : h.immune ? [h.seal==='seal_void'?'虚无免伤':'透明', 'miss'] : ['-' + h.damage, h.crit ? 'crit' : ''];
+  // 单体失手标在出招者身上。群攻分目标判定，各自标明首领失手或目标闪避。
+  function showHit(actor,target,h,aoe=false) {
+    const over=p=>p===boss||E.includes(p)?overFoe(p):overPet(p);
+    if(h.immune)float(over(target),h.seal==='seal_void'?'虚无免伤':'透明免伤','miss');
+    else if(h.miss){
+      if(h.missReason==='dodge'||h.charm){
+        play(target,'dodge',.45);
+        float(over(target),'闪避','miss');
+      }else if(h.missReason==='accuracy'){
+        float(over(aoe?target:actor),aoe?'首领失手':'失手','miss');
+      }else float(over(target),'未命中','miss');
+    }else{
+      play(target,'hurt',.45);
+      if(aoe)flash(chestOfPet(target),0xbfeaff,1.3);
+      float(over(target),'-'+h.damage,h.crit?'crit':aoe?'aoe':'');
+    }
+    kick();
+  }
 
   // 首领、护法和出战灵宠共用本命招式画法，位置按当前交手双方取。
   function spiritArt(s,actor,from,to,scale){
     if (!window.LingSkillArt?.native(actor.kind,s.move) || s.kind==='passive') return null;
     const hits=s.hits||[];
     const effect=window.LingSkillArt.create(THREE,actor.kind,s.move,from,to,{
-      n:hits.filter(h=>!h.miss&&!h.immune).length,gap:.12,scale,
+      n:hits.length,outcomes:hits.map(h=>h.miss||h.immune?'blocked':'hit'),gap:.12,scale,
       miss:hits.length>0&&hits.every(h=>h.miss||h.immune),heal:!!s.heal,
       poison:s.note?.includes('中毒'),tricked:s.note?.includes('声东击西'),
       book:s.name?.startsWith('破妄·')?'break':s.name?.startsWith('回春·')?'spring':undefined
@@ -297,7 +314,7 @@ async function start() {
         play(p, s.kind==='passive' ? 'buff' : hits.length ? 'cast' : 'cheer', 0.7);
         const u=foeOf(s.target),art=spiritArt(s,p,chestOfPet(p),chestOfFoe(u),hits.length&&u===boss?1.65:1);
         if (hits.length) { const land = art?.land ?? fxOf(s.el)(chestOfPet(p), chestOfFoe(u), !!s.big, u === boss ? 2.2 : 1.3);
-          setTimeout(() => { play(u, 'hurt', 0.4); hits.forEach((h, i) => setTimeout(() => { const [x, c] = hitText(h); float(overFoe(u), x, c); }, i * 120)); kick(); }, land * 1000); }
+          hits.forEach((h,i)=>setTimeout(()=>showHit(p,u,h),land*1000+i*120)); }
         else if (!s.heal&&!art) buffFx(p.root.position, 1);
         if (s.heal) { healFx(chestOfPet(p), 1); float(overPet(p), '+' + s.heal, 'heal'); }
       }
@@ -307,16 +324,15 @@ async function start() {
       else if (s.kind === 'skip') float(overFoe(u), s.note || '动弹不得', 'miss');
       else if (s.kind === 'aoe') {
         play(boss, 'cast', 1); wave(); if (s.name) float(new THREE.Vector3(0, 5.6, -3.6), s.name, 'skill big');
-        (s.targets || []).forEach(k => { const p = P[k]; if (p) setTimeout(() => { flash(chestOfPet(p), 0xbfeaff, 1.3); kick(); }, 250 + p.home.distanceTo(boss.home) * 45); });
         (s.targets || []).forEach((k, i) => { const p = P[k], h = (s.hits || [])[i]; if (!p || !h) return;
-          setTimeout(() => { play(p, 'hurt', 0.45); const [x, c] = hitText(h); float(overPet(p), x, c || 'aoe'); }, 250 + p.home.distanceTo(boss.home) * 45); });
+          setTimeout(()=>showHit(boss,p,h,true),250+p.home.distanceTo(boss.home)*45); });
       } else {
         const k = (s.targets || [])[0], p = P[k], hits = s.hits || [];
         if (s.name) float(big ? new THREE.Vector3(0, 5.6, -3.6) : overFoe(u).setY(2.8), s.name, big ? 'skill big' : 'skill' + (s.big ? ' big' : ''));
         play(u, 'cast', 0.7);
         const art=spiritArt(s,u,chestOfFoe(u),p?chestOfPet(p):chestOfFoe(u),big?1.48:1);
         if (p && hits.length) { const land = art?.land ?? fxOf(s.el)(chestOfFoe(u), chestOfPet(p), big || !!s.big, 1);
-          setTimeout(() => { play(p, 'hurt', 0.45); hits.forEach((h, i) => setTimeout(() => { const [x, c] = hitText(h); float(overPet(p), x, c); }, i * 120)); kick(); }, land * 1000); }
+          hits.forEach((h,i)=>setTimeout(()=>showHit(u,p,h),land*1000+i*120)); }
         else if (!s.heal&&!art) buffFx(u.home, big ? 2.6 : 1.3);
         if (s.heal) { healFx(chestOfFoe(u), big ? 2.4 : 1.2); float(overFoe(u), '+' + s.heal, 'heal'); }
       }
@@ -363,6 +379,7 @@ async function start() {
     if (p.act) { busy = true; const t = (now - p.t0) / p.dur; if (t >= 1) p.act = null; else switch (p.act) {
       case 'lunge': lunge = Math.sin(Math.min(1, t * 1.6) * Math.PI) * (big ? 0.8 : 1.3); hop = Math.sin(t * Math.PI) * 0.25; flap = Math.abs(Math.sin(t * Math.PI * 6)); break;
       case 'hurt': lunge = -Math.sin(t * Math.PI) * 0.3; roll = Math.sin(t * Math.PI * 6) * 0.15 * (1 - t); break;
+      case 'dodge': hop = Math.sin(t * Math.PI) * .32; lunge = -hop; break;
       case 'cast': hop = Math.sin(t * Math.PI) * 0.35; flap = Math.abs(Math.sin(t * Math.PI * 4)); break;
       case 'cheer': hop = Math.abs(Math.sin(t * Math.PI * 3)) * 0.4; flap = Math.abs(Math.sin(t * Math.PI * 10)); break; } }
     const B = p.B, c = B.centerY || 0.62;

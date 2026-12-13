@@ -15,7 +15,7 @@ canvas{display:block;width:100%;height:100%}</style>
 <script src="kit.js?v=20261213plush1"></script>
 <script src="styles.js?v=20261213plush1"></script>
 <script src="shanhai.js?v=20261213plush1"></script>
-<script src="spirit-fx.js?v=20261213plush1-baize45"></script>
+<script src="spirit-fx.js?v=20261213plush1-hit46"></script>
 <script src="glb-pets.js?v=20261213plush1"></script>
 <script>
 /* 斗法回放 (docs/PET_BATTLE.md): two pets on a stone ring, facing each other. app/pet-battle.tsx fights the battle again
@@ -587,13 +587,13 @@ async function start() {
   const MOTES = points(12, THREE.AdditiveBlending, 4), motes = [];
   for (let i = 0; i < 12; i++) { MOTES.tint.array.set([1, 0.945, 0.77, 0], i * 4); MOTES.size.array[i] = 0.05 + Math.random() * 0.07; motes.push({ x: (Math.random() - 0.5) * 8, y: Math.random() * 3.6, z: -3 + Math.random() * 3.2, v: 0.12 + Math.random() * 0.18, ph: Math.random() * 9 }); }
 
-  function spiritArt(i, move, d, n) {
+  function spiritArt(i, move, d, n, outcomes) {
     const art = window.LingSkillArt;
     if (!art?.native(kinds[i], move)) return null;
     const me = P[i], foe = P[1-i];
     const src = d.hit ? mouthOf(me) : chestOf(me);
     const effect = art.create(THREE,kinds[i],move,src,chestOf(foe),{
-      miss:d.miss,n,heal:d.restored,poison:d.venom,tricked:d.tricked,book:d.book
+      miss:d.miss,n,outcomes,heal:d.restored,poison:d.venom,tricked:d.tricked,book:d.book
     });
     if (!effect) return null;
     scene.add(effect.mesh);
@@ -609,20 +609,26 @@ async function start() {
       return;
     }
     if (d.type === 'arena:step' && (d.by === 0 || d.by === 1)) {
-      const me = P[d.by], foe = P[1 - d.by], el = elOf[d.by], big = BIG.has(d.move) || !!d.crit, n = Math.max(1, Math.min(3, d.n || 1)); me.skill = d.move;
+      const me = P[d.by], foe = P[1 - d.by], el = elOf[d.by], big = BIG.has(d.move) || !!d.crit;
+      me.skill = d.move;
+      // 自制技能最多五段加一次追加。旧页面只有整招落空标志，不能据此判定防守方闪避。
+      const outcomes = Array.isArray(d.outcomes) && d.outcomes.length ? d.outcomes.slice(0,6)
+        : Array(Math.max(1,Math.min(3,Math.floor(d.n)||1))).fill(d.miss?'unknown':'hit');
+      const n=outcomes.length;
       /* the move lands `at` seconds from now (each further hit a little later) */
       const current = generation;
-      const art = !d.passive && !d.stunned && !d.foiled && !d.burn && spiritArt(d.by,d.move,d,n);
+      const art = !d.passive && !d.stunned && !d.foiled && !d.burn && spiritArt(d.by,d.move,d,n,outcomes);
       const land = at => { for (let i = 0; i < n; i++) later(() => {
         if (generation !== current) return;
-        play(foe, d.miss ? 'dodge' : 'hurt', 0.6);
-        if (!d.miss) {
+        if (outcomes[i]==='dodge') play(foe,'dodge',.6);
+        else if (outcomes[i]==='hit') {
+          play(foe,'hurt',.6);
           burst(foe, el, big,art?.colors);
           if (big || i === n - 1 && d.crit) { shake(d.crit ? 0.34 : 0.22); hitStop(d.crit ? 0.09 : 0.06); }
         }
         kick();
       }, (at + i * 0.16) * 1000); };
-      if (d.passive) { play(me, d.heal ? 'heal' : 'buff', 0.8); if (d.heal) healFx(me); else powerFx(me, el); if (d.hit && !d.miss) land(0.25); }
+      if (d.passive) { play(me, d.heal ? 'heal' : 'buff', 0.8); if (d.heal) healFx(me); else powerFx(me, el); if (d.hit) land(0.25); }
       else if (d.stunned) { play(me, 'dizzy', 0.9); if (d.charmed) charmFx(me); else stunFx(me); }
       else if (d.foiled) play(me, 'whiff', 0.8);
       else if (d.burn) { play(foe, 'hurt', 0.6); burnFx(foe, !!d.poison); foe.flash = 0.6; }
@@ -637,7 +643,7 @@ async function start() {
         }
       }
       else if (d.hit && typeof d.move === 'string' && moveFx[d.move]) { play(me, 'cast', 0.9); focus(me.x * 0.22, 0.05, 900); land(moveFx[d.move](me, foe, d)); }
-      else if (d.hit && MELEE.has(d.move)) { play(me, 'lunge', 0.75); for (let i = 0; i < n; i++) later(() => { slash(foe, el, i % 2 === 1); kick(); }, (0.26 + i * 0.16) * 1000); land(0.28); }
+      else if (d.hit && MELEE.has(d.move)) { play(me, 'lunge', 0.75); for (let i = 0; i < n; i++) if(outcomes[i]==='hit') later(() => { slash(foe, el, i % 2 === 1); kick(); }, (0.26 + i * 0.16) * 1000); land(0.28); }
       else if (d.hit) {
         play(me, 'cast', 0.9); focus(me.x * 0.22, 0.05, 900); charge(me, el);
         const kind = ROCK.has(d.move) ? 'e' : SKYBOLT.has(d.move) ? 't' : el;
@@ -646,6 +652,7 @@ async function start() {
       }
       else if (d.heal) { play(me, 'heal', 0.9); me.glow = 1; healFx(me); if (GUARD.has(d.move)) guardFx(me, el); }
       else { play(me, 'buff', 0.8); if (GUARD.has(d.move)) guardFx(me, el); else powerFx(me, el); }
+      if (d.hit && outcomes.every(o=>o==='accuracy')) play(me,'whiff',.72);
       if (d.charmSide === 0 || d.charmSide === 1) later(() => { charmFx(P[d.charmSide]); kick(); }, 600);
       if (d.clear === 0 || d.clear === 1) later(() => { clearFx(P[d.clear]); kick(); }, 650);
       if (d.down) later(() => { if(generation!==current)return; const p = P[d.downSide]; p.down = true; dust(p, 10); shake(0.3); kick(); }, 700);

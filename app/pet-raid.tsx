@@ -6,6 +6,7 @@ import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
 import {petArts,petDefense,sortieShare,type ArtId} from '../lib/domain/pet-battle-rules';
+import {hitNotice} from '../lib/client/pet-hit';
 import {leadRanks,raidBossKit,raidEnrage,rageOf,raidProject,raidTeamLimit,raidRulesVersion,raidStepMs,timelineOf,type RaidGo,type RaidStep} from '../lib/domain/pet-raid-rules';
 import {madridDateTime} from '../lib/time-planning';
 import {epoch} from './form-fields';
@@ -321,11 +322,18 @@ function moveLook(s:RaidStep,go:Live|Log){
 }
 function raidCaption(s:RaidStep,log:Live|Log){
  const pet=(k:number)=>log.team[k]?.name||label(log.team[k]?.kind??''),foe=(k=0)=>k?log.escorts?.[k-1]?.name??'护法':log.boss.name,boss=foe(s.foe),rage=rageOf(s.round)?`（狂暴 +${Math.round(rageOf(s.round)*100)}%）`:'';
- const dealt=(s.hits??[]).map(h=>h.miss?'被躲开':h.immune?'没有伤到':`${h.damage}${h.crit?'（会心）':''}`).join('、');
+ const dealt=(s.hits??[]).map(h=>hitNotice(h)??`${h.damage}${h.crit?'（会心）':''}`).join('、');
  if(s.kind==='burn')return `第 ${s.round} 回合：${s.by===0?pet(s.pet):boss}${s.name==='中毒'?'中毒':'被灼烧'}，掉了 ${s.burn} 点气血。`;
  if(s.kind==='skip')return `第 ${s.round} 回合：${s.by===0?pet(s.pet):boss}${s.note??'动弹不得'}。`;
  if(s.kind==='passive')return `第 ${s.round} 回合：${s.by===0?pet(s.pet):boss}自动触发「${s.name}」${dealt?`：${dealt}`:''}${s.heal?`，回复 ${s.heal}`:''}${s.note?`（${s.note}）`:''}。`;
- if(s.kind==='aoe')return `第 ${s.round} 回合：${boss}放出「${s.name}」，打到全队${rage}${s.down?.length?`，${s.down.map(pet).join('、')}倒下了`:''}。`;
+ if(s.kind==='aoe'){
+  const avoided=(s.hits??[]).flatMap((h,i)=>{
+   const note=hitNotice(h,''),target=s.targets?.[i];
+   if(!note||target===undefined)return [];
+   return [h.missReason==='accuracy'?`对${pet(target)}失手`:pet(target)+note];
+  });
+  return `第 ${s.round} 回合：${boss}放出「${s.name}」，攻击全队${rage}${avoided.length?'，'+avoided.join('、'):''}${s.down?.length?`，${s.down.map(pet).join('、')}倒下了`:''}。`;
+ }
  if(s.by===1)return `第 ${s.round} 回合：${boss}对${pet(s.targets?.[0]??0)}使出「${s.name}」${s.note?.includes('白泽图')?'（'+s.note+'）':''}${dealt?`：${dealt}`:''}${rage}${s.down?.length?`，${pet(s.down[0])}倒下了`:''}。`;
  const book=s.note?.includes('白泽图')?'（'+s.note+'）':'';
  const at=s.target!==undefined?`对${foe(s.target)}`:'';
