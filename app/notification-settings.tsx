@@ -3,6 +3,7 @@ import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {useDialogHistory} from '../lib/client/club-navigation-react';
 import {attackReport,reportExpired,PetAttackCard,reminderTime,type AttackReport} from './pet-attack-notice';
 import './notification-settings.css';
+import './notification-pet-attack.css';
 import {reminderFocus,reminderLabels,reminderKinds,type ReminderKind,type InboxItem,type PetAttackNotice} from '../lib/reminder-contract';
 import type {RouteFocus} from '../lib/client/club-navigation';
 import {Bell,BellOff,CheckCheck} from 'lucide-react';

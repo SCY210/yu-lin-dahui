@@ -1,5 +1,6 @@
 import {DurableObject} from 'cloudflare:workers';
 import {loadClubState,loadClubStateForWrite} from './club-maintenance';
+import {petBattleBanned} from './domain/pet-battle-ban';
 import {save} from './store';
 import {closePetDuel,duelRoster,settlePetDuel} from './domain/pet-duel';
 import {liveDuel,duelsOf} from './domain/pet-duel-store';
@@ -77,7 +78,7 @@ export class PetDuelRoom extends DurableObject<Cloudflare.Env>{
     else if(msg.t==='pick'&&room.phase==='picking'){
      const mine=room.rosters![side],ids=Array.isArray(msg.pets)?msg.pets.filter(x=>typeof x==='string'):[];
      if(ids.length!==meta.size||new Set(ids).size!==ids.length||!ids.every(x=>mine.some(p=>p.petId===x)))throw new Error(`要选 ${meta.size} 只不同的灵宠`);
-     room.picks[side]=ids;if(room.picks[0]&&room.picks[1])this.fight(room,meta);
+     room.picks[side]=ids;if(room.picks[0]&&room.picks[1])await this.fight(room,meta);
     }else if(msg.t==='move'&&room.phase==='fighting'){applyDuelMove(room.duel!,side,msg.move);this.after(room)}
     else if(msg.t==='forfeit'&&room.phase==='fighting'){forfeitDuel(room.duel!,side,'forfeit');this.after(room)}
    }catch(error){ws.send(JSON.stringify({t:'error',message:error instanceof Error?error.message:'操作无效'}));return}
@@ -108,7 +109,7 @@ export class PetDuelRoom extends DurableObject<Cloudflare.Env>{
    if(room.phase==='waiting'&&now>=meta.created+openMs){room.phase='over';room.note='约战没有开始，已关闭'}
    if(room.phase==='picking'&&room.deadline&&now>=room.deadline){
     for(const i of [0,1] as const)room.picks[i]??=room.rosters![i].slice(0,meta.size).map(p=>p.petId);
-    this.fight(room,meta);
+    await this.fight(room,meta);
    }
    if(room.phase==='fighting'&&meta.battle){
     // left the room: the rest is played for them at once; out of time: this one move is picked for them
@@ -160,6 +161,7 @@ export class PetDuelRoom extends DurableObject<Cloudflare.Env>{
   // the shared maintained state, read only (2026-12-12): no full read and decode of the club for each duel step
   const meta=(await this.meta())!,s=await loadClubState({incremental:true,shared:true}),now=Date.now(),d=duelsOf(s).find(x=>x.id===meta.duelId);
   if(!d||d.status!=='accepted'||!liveDuel(d,now))return;
+  if(this.banBlocks(room,meta,s))return;
   // 双方进房后仍然按当前状态确认阵容，但整场只回放一次比赛历史。
   const ledger=Object.isFrozen(s)?sharedRealmLedger(s,now):realmLedger(s,now);
   const roster=(id:string)=>{const p=s.players.find(x=>x.id===id);return p?duelRoster(s,p,now,countedGames(s,ledger.byPlayer.get(id))):[]};
@@ -167,7 +169,13 @@ export class PetDuelRoom extends DurableObject<Cloudflare.Env>{
   if(room.rosters.some(r=>r.length<meta.size)){room.phase='over';room.note='有一方能出战的灵宠不够了，约战取消';return}
   room.phase='picking';room.deadline=now+duelTurnMs;
  }
- private fight(room:Room,meta:DuelRoomMeta){
+ private banBlocks(room:Room,meta:DuelRoomMeta,s:Awaited<ReturnType<typeof loadClubState>>){
+  if(!meta.players.some(id=>petBattleBanned(s,id)))return false;
+  room.phase='over';room.deadline=undefined;room.note='有一方暂时不能参加斗法，约战已关闭';return true;
+ }
+ private async fight(room:Room,meta:DuelRoomMeta){
+  // Selection may have begun before the owner changed eligibility.
+  if(this.banBlocks(room,meta,await loadClubState({incremental:true,shared:true})))return;
   const team=(i:0|1)=>room.picks[i]!.map(id=>room.rosters![i].find(p=>p.petId===id)!);
   const seed=crypto.getRandomValues(new Uint32Array(1))[0];
   room.duel=startDuel([{playerId:meta.players[0],pets:team(0)},{playerId:meta.players[1],pets:team(1)}],seed,battleRulesVersion);

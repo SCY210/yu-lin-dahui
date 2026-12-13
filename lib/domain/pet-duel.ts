@@ -1,5 +1,6 @@
 import {bagPets} from './pet-storage';
 import {z} from 'zod';
+import {assertPetBattleEligible,petBattleBanReason,petBattleBanned} from './pet-battle-ban';
 import {parseDomainCommand} from './command-contract';
 import {appendTreasureLedger} from './treasure-ledger';
 import {countedGames,gamesOf,holding,isHiddenPet,member} from './pets';
@@ -43,6 +44,7 @@ function duelGames(s:State,playerId:string,history?:RealmLedger){
 /** Why this member cannot look for a duel of this size now, if they cannot: the same as asking someone. */
 export function duelMatchBlock(s:State,p:Player|undefined,size:number,now:number,games?:readonly RatedGame[]):string|undefined{
  if(!p?.enabled||isGuest(s,p.id)||!s.accounts.some(x=>x.playerId===p.id))return '只有已启用的正式球友能约战';
+ const ban=petBattleBanReason(s,p.id);if(ban)return ban;
  if(!(duelSizes as readonly number[]).includes(size))return '约战只能比 1～3 只';
  const block=sortieBlock(limitsOf(s),p.pets,now);if(block)return block;
  if(duelOf(s,p.id,now))return '你已经有一场约战了，先打完它';
@@ -63,6 +65,7 @@ const keep=(s:State,d:PetDuel)=>{s.settings.petDuels=[...duelsOf(s).filter(x=>x.
 export function petDuelInvite(s:State,a:Account,input:unknown,now:number,history?:RealmLedger){
  const c=petDuelInviteInput.parse(input),p=member(s,a,'约战');
  const prior=duelsOf(s).find(d=>d.id===c.requestId);if(prior){if(prior.from!==p.id)fail('此请求编号已经用于其他操作');return prior}
+ assertPetBattleEligible(s,p.id,c.targetId);
  if(c.targetId===p.id)fail('不能和自己约战');
  const q=rival(s,c.targetId);
  const block=sortieBlock(limitsOf(s),p.pets,now);if(block)fail(block);
@@ -78,6 +81,7 @@ export function petDuelAnswer(s:State,a:Account,input:unknown,now:number,history
  const c=petDuelAnswerInput.parse(input),p=member(s,a,'回应约战'),d=duelsOf(s).find(x=>x.id===c.duelId);
  if(!d||d.to!==p.id)fail('没有这场约战');
  if(d.status==='accepted'&&c.accept)return d;
+ if(c.accept)assertPetBattleEligible(s,p.id,d.from);
  if(d.status!=='invited'||!liveDuel(d,now))fail('这场约战已经过期或取消了');
  if(c.accept){
   const q=rival(s,d.from);
@@ -167,7 +171,7 @@ export function petDuelView(s:State,p:Player|undefined,now:number,games?:readonl
  const names=new Map(s.players.map(x=>[x.id,x.name]));
  const current=duelOf(s,p.id,now),view=(d:PetDuel)=>({id:d.id,from:d.from,to:d.to,fromName:names.get(d.from)??'',toName:names.get(d.to)??'',size:d.size,status:d.status,
   mine:d.from===p.id,expires:d.status==='invited'?d.at+duelInviteMs:undefined});
- return {sizes:[...duelSizes],roster:duelRoster(s,p,now,games).length,current:current&&view(current),
+ return {sizes:[...duelSizes],roster:petBattleBanned(s,p.id)?0:duelRoster(s,p,now,games).length,current:current&&view(current),
   incoming:duelsOf(s).filter(d=>d.to===p.id&&d.status==='invited'&&liveDuel(d,now)).map(view),
   logs:(p.pets?.duels??[]).map(l=>({...l,side:(l.players[0]===p.id?0:1) as 0|1}))};
 }

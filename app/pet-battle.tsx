@@ -107,7 +107,7 @@ export function unfitFor(battle:BattleView,v:Fighter|undefined){
 }
 /** Why this opponent cannot be challenged by that pet, if it cannot. */
 export function offReason(o:Opponent){
- return o.wounded?'重伤中':o.recovering?'重伤后休养中':o.guardRecovering?`守家休养中（未到 ${Math.round(guardRecoveryShare*100)}%）`:o.fighting?'正在斗法':o.tired?'今天被挑战够了':'';
+ return o.unavailable?'对方暂时不能应战':o.wounded?'重伤中':o.recovering?'重伤后休养中':o.guardRecovering?`守家休养中（未到 ${Math.round(guardRecoveryShare*100)}%）`:o.fighting?'正在斗法':o.tired?'今天被挑战够了':'';
 }
 /** The pet to send by default: the one carried, if it may fight. */
 export function fightersOf(data:ClubData,battle:BattleView){
@@ -250,7 +250,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active,onTarn}:BattlePr
   <div className="pet-mode pb-parts" role="group" aria-label="斗法内容">
    {enterTarn}<button type="button" aria-pressed={showing!=='practice'} onClick={()=>setPart('auto')}>自动斗法</button>{practiceTab}
   </div>
-  {practice||<><div className="pb-head"><b>还没有能出征的灵宠</b>{news}</div><p className="pet-note">灵蛋破壳以后就能派它去和球友的灵宠斗法。先去球友的灵宠园逛逛吧。</p>
+  {practice||<>{battle.banReason&&<p className="pet-note pb-why" role="status">{battle.banReason}，仍可使用练习模式。</p>}<div className="pb-head"><b>还没有能出征的灵宠</b>{news}</div><p className="pet-note">灵蛋破壳以后就能派它去和球友的灵宠斗法。先去球友的灵宠园逛逛吧。</p>
   {battle.opponents.length>0&&<ul className="pb-opponents">{battle.opponents.map(o=><li key={o.playerId}><PetMark kind={o.kind} stage={o.stage} size="ring"/><div><b>{o.name}</b><small>{label(o.kind)} · {petStageNames[o.stage]} Lv.{o.level}{o.speed?' · 速度 '+speedText(o.speed):''}{o.standIn?' · 替补守家':''}</small></div>
    <div className="pet-actions"><button type="button" className="ghost" onClick={()=>setVisit(o.playerId)}>光顾</button></div></li>)}</ul>}
   {garden}</>}
@@ -258,7 +258,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active,onTarn}:BattlePr
  const v=mine?battle.pets[mine.id]:undefined;
  const sorties=sortiesOf(battle);
  const unfit=mine?unfitFor(battle,v):'';
- const pending=battle.manual??null,why=unfit||(!mine||!v?'':pending?'还有一场自己出招的斗法没打完':battle.block??'');
+ const pending=battle.manual??null,why=battle.banReason||unfit||(!mine||!v?'':pending?'还有一场自己出招的斗法没打完':battle.block??'');
  // 团体斗法: the pets fit to set out now, the one picked first
  const fit=fighters.filter(p=>!unfitFor(battle,battle.pets[p.id]));
  const manual=hand==='manual';
@@ -296,11 +296,11 @@ function BattleSection({data,battle,open,run,busy,viewId,active,onTarn}:BattlePr
     <b>还能出征 {sorties.left}/{sorties.cap} 次</b>{sorties.next&&<small>约 {waitText(Math.max(0,sorties.next-clock))}后回来 1 次</small>}<small className="pb-me-record">{v.wins} 胜 {v.losses} 负</small></div>
   </div>}
   {/* why it cannot set out, right under its own card */}
-  {why&&!pending&&<p className="pet-note pb-why">{why}，现在不能出征。</p>}
+  {why&&(!pending||battle.banReason)&&<p className="pet-note pb-why" role="status">{battle.banReason?why+'，仍可使用练习模式。':why+'，现在不能出征。'}</p>}
   {fighters.length>1&&<div className="pb-pick" role="group" aria-label="出征的灵宠"><small>换出征的灵宠</small><div>{fighters.map(p=>{const f=battle.pets[p.id];
    return <button key={p.id} type="button" aria-pressed={p.id===mine?.id} onClick={()=>setPick(p.id)}><PetMark kind={p.kind} stage={p.stage} size="ring"/><span>{p.name||label(p.kind)}<small className="pet-speed">{petSpeedLabel(p)}</small><HpBar hp={f.hp} max={f.max} small/></span></button>})}</div></div>}
   <SpeedHelp/>
-  <GuardLineup battle={battle} fighters={fighters} open={open} busy={busy}/>
+  {!battle.banReason&&<GuardLineup battle={battle} fighters={fighters} open={open} busy={busy}/>}
   {pending&&<div className="pb-manual"><span>和{pending.targetName}自己出招的斗法还没打完{pending.size>1?`（${pending.size} 对 ${pending.size}）`:''}</span><button type="button" className="primary" onClick={()=>openDuelRoom('battle:'+pending.id)}>继续</button></div>}
   {battle.opponents.length?<><div className="pb-sub-row"><h3 className="pb-sub">挑战谁 <small>{opponents.length} 位球友带着灵宠</small></h3>
    <div className="pb-view" role="group" aria-label="对手显示方式"><button type="button" aria-pressed={view==='card'} onClick={()=>setView('card')}>卡片</button><button type="button" aria-pressed={view==='list'} onClick={()=>setView('list')}>列表</button></div></div>
@@ -413,6 +413,14 @@ function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;ope
    ...(naturePrice!==undefined?[{key:'nature',label:'洗心丹价格（羽币一颗，换一次性格）',type:'number' as const,min:1,max:100000,step:1}]:[]),
    ...(battle.buffs?[{key:'raidBuff',label:`${battle.buffs.raid.name}价格（羽币一颗，首领战伤害 ×2 一小时）`,type:'number' as const,min:1,max:100000,step:1},{key:'regenBuff',label:`${battle.buffs.regen.name}价格（羽币一颗，回气血 ×2 一小时）`,type:'number' as const,min:1,max:100000,step:1}]:[])],
   x=>({heal:Number(x.heal),revive:Number(x.revive),...(x.fruit!==undefined?{fruit:Number(x.fruit)}:{}),...(x.egg!==undefined?{egg:Number(x.egg)}:{}),...(x.pokeEgg!==undefined?{pokeEgg:Number(x.pokeEgg)}:{}),...(x.kunlunEgg!==undefined?{kunlunEgg:Number(x.kunlunEgg)}:{}),...(x.quicken!==undefined?{quicken:Number(x.quicken)}:{}),...(x.wisdom!==undefined?{wisdom:Number(x.wisdom)}:{}),...(x.peach!==undefined?{peach:Number(x.peach)}:{}),...(x.nature!==undefined?{nature:Number(x.nature)}:{}),...(x.raidBuff!==undefined?{raidBuff:Number(x.raidBuff)}:{}),...(x.regenBuff!==undefined?{regenBuff:Number(x.regenBuff)}:{})}),'改价从下一次购买起生效，已经存着的丹药、灵果、蟠桃、灵蛋和赏赐的催灵火不受影响；球友正开着旧价格的确认框时会提示刷新。会记入宗门事务记录。');
+ const banTargets=battle.banTargets??[],bannedCount=banTargets.filter(t=>t.banned).length;
+ const manageBan=(banned:boolean)=>{
+  const choices=banTargets.filter(t=>t.banned!==banned);
+  open(banned?'暂停斗法资格':'恢复斗法资格','petBattleBan',{playerId:'',banned},[
+   {key:'playerId',label:'球友',type:'select',options:[['','请选择球友'],...choices.map(t=>[t.playerId,t.name] as [string,string])]},
+  ],x=>{const playerId=String(x.playerId??'');if(!choices.some(t=>t.playerId===playerId))throw new Error('请选择球友');return {playerId,banned}},
+  banned?'这位球友不能再发起或接受正式斗法，也不会被挑战。已经开打的场次照常结算；练习、首领战、养成和打球不受影响。此操作可随时撤销，并记入宗门事务记录。':'恢复后可以出征、守家和约战。不会补发先前取消的约战邀请。此操作会记入宗门事务记录。');
+ };
  const L=battle.limits;
  const limits=()=>open('出征次数、冷却和回血','petBattleLimits',{sortieCap:L.sortieCap,sortieEvery:L.sortieEvery,fullMinutes:L.fullMinutes,challengedPerDay:L.challengedPerDay,restMinutes:L.restMinutes??1},[
    {key:'sortieCap',label:'出征次数最多攒几次',type:'number',min:1,max:20,step:1},{key:'sortieEvery',label:'用掉的出征次数每几分钟回来 1 次',type:'number',min:1,max:720,step:1},
@@ -433,6 +441,10 @@ function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;ope
      {battle.overview&&<OwnerAction kind="link" icon="scroll" onClick={()=>setOverview(true)}>全宗斗法与光顾</OwnerAction>}
     </div>
     <OwnerAction icon="rules" disabled={busy} onClick={limits}>出征次数、冷却和回血</OwnerAction>
+    <div className="pb-owner-pair">
+     <OwnerAction icon="rules" disabled={busy||banTargets.length===bannedCount} onClick={()=>manageBan(true)}>暂停斗法资格</OwnerAction>
+     <OwnerAction icon="rules" disabled={busy||!bannedCount} onClick={()=>manageBan(false)}>{'恢复斗法资格（'+bannedCount+'）'}</OwnerAction>
+    </div>
     <div className="pb-owner-pair">
      <OwnerAction icon="trophy" disabled={busy} onClick={rewards}>斗法奖励</OwnerAction>
      <OwnerAction icon="pond" expanded={editTarn} disabled={busy} onClick={()=>{setStudio(null);setEditTarn(!editTarn)}}>落羽潭奖励</OwnerAction>

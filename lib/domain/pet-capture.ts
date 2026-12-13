@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {assertPetBattleEligible,petBattleBanned} from './pet-battle-ban';
 import {isClubOwner} from './ownership';
 import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {bagPets,receivePet,removePet} from './pet-storage';
@@ -67,6 +68,7 @@ export function petRope(s:State,a:Account,input:unknown,now:number,random:()=>nu
  if(ropeRemoved(now))fail(removed);
  const log=h.battles?.find(b=>b.id===c.battleId);
  if(!log||log.attacker.playerId!==p.id)fail('只能在自己发起的斗法之后甩缚灵索');
+ assertPetBattleEligible(s,p.id,log.defender.playerId);
  if(log.rescue)fail('营救之战不能甩缚灵索');
  if(log.winner!==0||!log.knockout)fail('要赢下斗法、并把对方打到重伤才能甩缚灵索');
  if(log.rope)fail('这一场已经甩过缚灵索了');
@@ -164,7 +166,7 @@ export function captureView(s:State,a:Account,now:number){
  const held=p?heldBy(s,p.id,now).map(({owner,pet,cap})=>({petId:pet.id,kind:pet.kind,stage:petStage(pet),level:petLevelOf(pet),ownerName:owner.name,left:captureEnd(pet,cap).at-now,
   carried:(()=>{const last=[...(h?.carry??[])].sort((x,y)=>x.at-y.at).at(-1);return last?.petId===pet.id&&last.cap===cap.at})()})):[];
  const away=Object.fromEntries((h?.items??[]).flatMap(pet=>{const r=p&&rescueOf(s,p,pet.id,now);if(!r)return [];
-  return [[pet.id,{kind:pet.kind,stage:petStage(pet),name:pet.name??'',byId:r.cap.by,byName:names.get(r.cap.by)??'',left:captureEnd(pet,r.cap).at-now,guard:r.guard?{kind:r.guard.kind,stage:petStage(r.guard),level:petLevelOf(r.guard)}:null,triedToday:r.triedToday}]]}));
+  return [[pet.id,{kind:pet.kind,stage:petStage(pet),name:pet.name??'',byId:r.cap.by,byName:names.get(r.cap.by)??'',left:captureEnd(pet,r.cap).at-now,guard:r.guard&&!petBattleBanned(s,p!.id)&&!petBattleBanned(s,r.cap.by)?{kind:r.guard.kind,stage:petStage(r.guard),level:petLevelOf(r.guard)}:null,triedToday:r.triedToday}]]}));
  const all=isClubOwner(s,a)?s.players.flatMap(o=>(o.pets?.items??[]).flatMap(pet=>{const cap=activeCapture(pet,now);
   return cap?[{petId:pet.id,kind:pet.kind,ownerName:o.name,byName:names.get(cap.by)??'',left:captureEnd(pet,cap).at-now}]:[]})):null;
  return {off:captureOff(s)||ropeRemoved(now),rules:captureRules,wards:h?.wards??0,ropesWeek:sameWeek(h?.ropes,now),held,away,all};
@@ -182,7 +184,7 @@ type RopeLog={id:string;at:number;attacker:{playerId:string};defender:{playerId:
  team?:{defenders:{petId:string;kind:string;stage:string;level:number}[];ends:[number[],number[]]}};
 /** 团体斗法 (2026-12-11) offers each of theirs that was knocked out (`targets`); `block` is set only when none can be caught. */
 export function ropeOffer(s:State,p:Player|undefined,log:RopeLog,now:number){
- if(ropeRemoved(now)||!p||log.attacker.playerId!==p.id||log.winner!==0||!log.knockout||log.rescue||log.rope||now-log.at>captureRules.rope.window)return;
+ if(ropeRemoved(now)||!p||petBattleBanned(s,p.id)||petBattleBanned(s,log.defender.playerId)||log.attacker.playerId!==p.id||log.winner!==0||!log.knockout||log.rescue||log.rope||now-log.at>captureRules.rope.window)return;
  const q=s.players.find(x=>x.id===log.defender.playerId);if(!q)return;
  if(log.team){
   const targets=log.team.defenders.flatMap((d,k)=>{const pet=log.team!.ends[1][k]<=0?q.pets?.items.find(x=>x.id===d.petId):undefined;

@@ -10,7 +10,7 @@ import {sqliteD1} from './helpers/sqlite-d1.mjs';
 
 mkdirSync('.test-output',{recursive:true});
 const fixture=globalThis.__petDuel={env:{},identity:new AsyncLocalStorage()};
-await build({stdin:{contents:`export {POST} from './app/api/club/route';export {freezeSharedArrays} from './lib/club-view-shared';export {POST as ticket} from './app/api/pet-duel/route';export {GET as lobbyCount,POST as matchTicket} from './app/api/pet-duel/match/route';export {ClubReader} from './lib/club-reader-object';export {PetDuelRoom} from './lib/pet-duel-room';export {PetDuelLobby} from './lib/pet-duel-lobby';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';`,resolveDir:process.cwd(),loader:'ts'},
+await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';export {freezeSharedArrays} from './lib/club-view-shared';export {POST as ticket} from './app/api/pet-duel/route';export {GET as lobbyCount,POST as matchTicket} from './app/api/pet-duel/match/route';export {ClubReader} from './lib/club-reader-object';export {PetDuelRoom} from './lib/pet-duel-room';export {PetDuelLobby} from './lib/pet-duel-lobby';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';`,resolveDir:process.cwd(),loader:'ts'},
  outfile:'.test-output/pet-duel-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-duel',setup(b){
  b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'duel'}));
  b.onResolve({filter:/(?:^|\/)auth$/},()=>({path:'auth',namespace:'duel'}));
@@ -205,5 +205,66 @@ try{
  await lobby.webSocketMessage(looking,'cancel');
  assert.equal(db.sql.prepare('SELECT COUNT(*) AS n FROM pet_attack_inbox').get().n,0,'约战和未结算的挑战没有守家提醒');
  r=await post('member2','petBattle',{targetId:'p1',petId:'b1'});assert.equal(r.status,200,await r.clone().text());
+ // Owner-only eligibility, including invitations, old match tickets and already-open picking rooms.
+ const requireStatus=async(promise,status,re)=>{const response=await promise;assert.equal(response.status,status,await response.clone().text());if(re)assert.match((await response.clone().json()).error,re);return response};
+ const setBan=(banned,playerId='p2',who='owner')=>post(who,'petBattleBan',{playerId,banned});
+ const view=async id=>{const r=await requireStatus(fixture.identity.run(identity(id),()=>api.GET(new Request(origin+'/api/club'))),200);return r.json()};
+ const battleView=d=>d.treasureShop.pets.battle;
+ clock+=day;
+ const banTarget='p2';
+ await requireStatus(setBan(true,banTarget,'member1'),403);
+ await requireStatus(setBan(true,'p0'),400,/宗主/);
+ await requireStatus(setBan(true,'not-a-member'),400,/正式球友/);
+ // A non-owner admin is also refused at the domain, not merely by hiding a button.
+ {const state=await api.load(),before=structuredClone(state);state.accounts.find(x=>x.id==='member3').role='admin';await api.save(state,'fictional-deputy',before)}
+ await requireStatus(setBan(true,banTarget,'member3'),403,/只有宗主/);
+ const waitingId=crypto.randomUUID();
+ await requireStatus(post('member2','petDuelInvite',{targetId:'p1',size:1},waitingId),200);
+ await requireStatus(setBan(true),200);
+ await requireStatus(setBan(true),200);
+ stored=await api.load();assert.deepEqual(stored.settings.petBattleBans,[banTarget]);
+ assert.equal(stored.audits.filter(x=>x.action==='petBattleBan').length,1);
+ assert.equal(stored.settings.petDuels.find(x=>x.id===waitingId).status,'cancelled');
+ await requireStatus(post('member1','petDuelAnswer',{duelId:waitingId,accept:true}),403,/暂时不能参加斗法/);
+ const mine=battleView(await view('member2')),other=await view('member1'),owner=battleView(await view('owner'));
+ assert.match(mine.banReason,/宗主暂停/);assert.equal(mine.duel.roster,0);assert.equal(mine.duel.current,undefined);
+ assert.ok(owner.banTargets.some(x=>x.playerId===banTarget&&x.banned));assert.equal(battleView(other).banReason,null);
+ assert.deepEqual(battleView(other).banTargets,[]);assert.ok(!('petBattleBans' in other.settings));
+ for(const payload of [{},{manual:true},{team:['b1','b2']},{manual:true,team:['b1','b2']}]){
+  await requireStatus(post('member2','petBattle',{targetId:'p1',petId:'b1',...payload}),403,/斗法资格.*暂停/);
+ }
+ await requireStatus(post('member1','petBattle',{targetId:'p2',petId:'a1'}),403,/对方暂时/);
+ await requireStatus(post('member1','petDuelInvite',{targetId:'p2',size:1}),403,/对方暂时/);
+ await requireStatus(post('member2','petDuelInvite',{targetId:'p1',size:1}),403,/斗法资格/);
+ await requireStatus(matchTicket('member2',1),409,/斗法资格/);
+ await requireStatus(post('member2','petPracticeStart',{}),200);
+ await requireStatus(post('member2','petVisit',{playerId:'p1'}),200);
+ await requireStatus(setBan(false),200);
+ assert.equal(battleView(await view('member2')).banReason,null);
+ // A match ticket issued before a ban cannot result in a new room after the ban.
+ const oldSearch=await seek('member2',1);
+ await requireStatus(setBan(true),200);
+ const newSearch=await seek('member1',1);
+ assert.equal(oldSearch.sent.at(-1).t,'error');assert.match(oldSearch.sent.at(-1).message,/斗法资格/);
+ assert.equal(newSearch.sent.at(-1).t,'waiting');
+ await lobby.webSocketMessage(newSearch,'cancel');
+ await requireStatus(setBan(false),200);
+ const pickedRoom=await pair(),pickerA=await enter('member1',pickedRoom),pickerB=await enter('member2',pickedRoom);
+ await say(pickedRoom,pickerA,{t:'pick',pets:['a1']});assert.equal(pickerA.last.phase,'picking');
+ await requireStatus(setBan(true),200);
+ await say(pickedRoom,pickerB,{t:'pick',pets:['b1']});
+ assert.equal(pickerA.last.phase,'over');assert.equal(pickerA.last.duel,undefined);assert.match(pickerA.last.note,/暂时不能参加斗法/);
+ assert.equal((await api.load()).settings.petDuels.find(x=>x.id===pickedRoom).status,'cancelled');
+ await requireStatus(setBan(false),200);
+ const existing=await pair(),liveA=await enter('member1',existing),liveB=await enter('member2',existing);
+ const [first,second]=liveA.last.you===0?[liveA,liveB]:[liveB,liveA];
+ assert.equal(first.last.phase,'picking');
+ await say(existing,liveA,{t:'pick',pets:['a1']});await say(existing,liveB,{t:'pick',pets:['b1']});
+ assert.equal(first.last.phase,'fighting');
+ await requireStatus(setBan(true),200);
+ await say(existing,second,{t:'forfeit'});
+ assert.equal(first.last.phase,'over');assert.equal((await api.load()).settings.petDuels.find(x=>x.id===existing).status,'done');
+ await requireStatus(setBan(false),200);
+ console.log('PASS owner duel ban: scoped eligibility, permission, expiry-free reversal, no disclosure, practice and garden, old queue, picking cancellation and existing combat settlement');
  console.log('PASS pet duel: invite, tickets, both in the room, picks and the slow picker, turns, a timeout, leaving, the result saved once; matching in the lobby, one search each, the timeout, a duel nobody came to closes, a knockout pays and is written, nobody attacks one who is looking');
 }finally{Date.now=originalNow;db.close?.()}

@@ -212,6 +212,22 @@ try{
  await act(()=>button('还魂丹').props.onClick());
  assert.equal(forms.at(-1).action,'petPotion');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'p1',kind:'revive',expectedPrice:300});
  assert.ok(forms.at(-1).description.includes('解除重伤'));
+ // Paused members can still practice and visit, and an unavailable rival is not challengeable.
+ {
+  const b=battle({block:'你的灵宠斗法资格已被宗主暂停',banReason:'你的灵宠斗法资格已被宗主暂停'});
+  b.opponents[0].unavailable=true;
+  await mount(React.createElement(PetBattleSection,{data:data(b),open,run,busy:false}));
+  assert.match(page(),/斗法资格已被宗主暂停，仍可使用练习模式/);
+  assert.equal(button('练习模式').props.disabled,undefined);assert.equal(button('光顾').props.disabled,undefined);
+  assert.equal(button('挑战').props.disabled,true);assert.equal(button('对方暂时不能应战').props.disabled,true);
+  await mount(React.createElement(PetOwnerTools,{data:data(battle({owner:true,banTargets:[{playerId:'B',name:'阿B',banned:false},{playerId:'C',name:'阿C',banned:true}]})),open,busy:false}));
+  await act(()=>button('宗主工具').props.onClick());
+  await act(()=>button('暂停斗法资格').props.onClick());
+  let f=forms.pop();assert.equal(f.action,'petBattleBan');assert.deepEqual(f.fields[0].options,[['','请选择球友'],['B','阿B']]);
+  assert.throws(()=>f.convert(f.values),/请选择球友/);assert.deepEqual(f.convert({playerId:'B'}),{playerId:'B',banned:true});
+  await act(()=>button('恢复斗法资格（1）').props.onClick());
+  f=forms.pop();assert.deepEqual(f.fields[0].options,[['','请选择球友'],['C','阿C']]);assert.deepEqual(f.convert({playerId:'C'}),{playerId:'C',banned:false});
+ }
  // the owner's tools, folded under 「宗主工具」: heal everyone, and the potion prices
  const tools=async(d,unfold=true)=>{await mount(React.createElement(PetOwnerTools,{data:d,open,busy:false}));if(unfold)await act(()=>button('宗主工具').props.onClick())};
  await mount(React.createElement(PetOwnerTools,{data:data(battle()),open,busy:false}));
@@ -223,7 +239,7 @@ try{
   reviveTargets:[{playerId:'q2',name:'乙',pets:1,hurt:0,wounded:0}],
   boostTargets:[{playerId:'q2',petId:'a',player:'乙',name:'绒绒',stage:'baby',level:1}]}));
  await tools(completeTools);
- const toolNames=['全宗斗法与光顾','出征次数、冷却和回血','斗法奖励','落羽潭奖励','灵宠道具价格','恢复球友灵宠','提升球友灵宠','技能调校','秘术制作器','赏赐全员回满','重置出征和防守次数'];
+ const toolNames=['全宗斗法与光顾','出征次数、冷却和回血','暂停斗法资格','恢复斗法资格（0）','斗法奖励','落羽潭奖励','灵宠道具价格','恢复球友灵宠','提升球友灵宠','技能调校','秘术制作器','赏赐全员回满','重置出征和防守次数'];
  assert.equal(text(button('宗主工具')),'宗主工具收起','标题不再挤入全部功能的说明');
  assert.ok(!page().includes('宗主：'),'面板内不重复显示宗主前缀');
  assert.deepEqual(buttons().slice(1).map(b=>(b.props['aria-label']??text(b)).replace(/^宗主：/,'')),toolNames);

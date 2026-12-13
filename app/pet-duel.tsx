@@ -19,8 +19,9 @@ export function DuelBlock({battle,run,busy,active=true}:{battle:BattleView;run:R
 }
 function Duel({battle,duel:d,run,busy,active}:{active:boolean;battle:BattleView;duel:BattleView['duel'];run:Run;busy:boolean}){
  const [size,setSize]=useState(1),[matching,setMatching]=useState<number|null>(null),[shown,setShown]=useState<string|null>(null),[rules,setRules]=useState(false);
- const current=d.current,{lobby,sizesRef}=useLobby(active&&!current&&matching===null);
+ const current=d.current,{lobby,sizesRef}=useLobby(active&&!battle.banReason&&!current&&matching===null);
  const block=battle.block??'';
+ if(battle.banReason&&matching!==null)setMatching(null);
  const sizes=d.sizes.filter(n=>n<=Math.max(1,d.roster));
  const matched=useCallback((duelId:string)=>{setMatching(null);openDuelRoom(duelId)},[]);
  // fetch the room's code now, while this page's version is still the one served: after a new version, a match found
@@ -54,7 +55,7 @@ function Duel({battle,duel:d,run,busy,active}:{active:boolean;battle:BattleView;
     <div className="pet-actions"><button type="button" className="ghost" aria-expanded={shown===l.id} onClick={()=>setShown(x=>x===l.id?null:l.id)}>{shown===l.id?'收起':'看过程'}</button></div>
     {shown===l.id&&<ol className="pd-log">{l.steps.map(x=><li key={x.n}>{duelStepText(x,you,l.names,[l.pets[0].map(p=>({name:p.name,kind:p.kind})),l.pets[1].map(p=>({name:p.name,kind:p.kind}))])}</li>)}</ol>}
     </li>})}</ul></>}
- {matching!==null&&<Matching size={matching} onMatched={matched} onClose={()=>setMatching(null)}/>}
+ {matching!==null&&!battle.banReason&&<Matching size={matching} onMatched={matched} onClose={()=>setMatching(null)}/>}
  </section>;
 }
 
