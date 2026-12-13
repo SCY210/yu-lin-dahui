@@ -17,18 +17,20 @@ const budongHeals=(v:number,stage:'adult'|'ascend')=>{
  return heals;
 };
 
-test('樱华蚀愈 (v35): only an ascended 樱冠六角 has it, and it cuts 秘术 healing to three tenths',()=>{
- assert.equal(wilts({kind:'axolotl',stage:'ascend'},35),true);
+test('樱华蚀愈 (v35–v36): only an ascended 樱冠六角 had it, it cut 秘术 healing to three tenths, and v37 took it away',()=>{
+ assert.equal(wilts({kind:'axolotl',stage:'ascend'},35),true);assert.equal(wilts({kind:'axolotl',stage:'ascend'},36),true);
+ assert.equal(wilts({kind:'axolotl',stage:'ascend'},37),false,'宗主 2026-12-13: no buff for 六角 alone');
  assert.equal(wilts({kind:'axolotl',stage:'adult'},35),false);
  assert.equal(wilts({kind:'axolotl',stage:'ascend'},34),false,'older battles replay as they were');
  assert.equal(wilts({kind:'qilin',stage:'ascend'},35),false);
  assert.equal(wiltHeal({wilt:1},100),100*wiltRule.share);assert.equal(wiltHeal({},100),100);
 });
 
-test('樱华蚀愈 (v35): a 麒麟 hit by an ascended 六角 heals far less with 不动明王; v34 and an adult 六角 do not',()=>{
+test('樱华蚀愈 (v35–v36): a 麒麟 hit by an ascended 六角 healed far less with 不动明王; v34, v37 and an adult 六角 do not',()=>{
  const full=Math.round(petMaxHp('qilin','ascend',20)*artPower('budong',5,35,'qilin','ascend').heal!);
- const now=budongHeals(35,'ascend'),before=budongHeals(34,'ascend'),adult=budongHeals(35,'adult');
- assert.ok(now.length>10&&before.length>10&&adult.length>10);
+ const now=budongHeals(35,'ascend'),before=budongHeals(34,'ascend'),adult=budongHeals(35,'adult'),after=budongHeals(37,'ascend');
+ assert.ok(now.length>10&&before.length>10&&adult.length>10&&after.length>10);
+ assert.ok(after.some(x=>x>Math.round(full*wiltRule.share)+1),'v37 heals in full again');
  const most=(xs:number[])=>Math.max(...xs);
  assert.ok(most(now)<=Math.round(full*wiltRule.share)+1,`every 不动明王 heal is cut: ${most(now)} vs ${full}`);
  assert.ok(before.some(x=>x>Math.round(full*wiltRule.share)+1),'v34 heals in full');
