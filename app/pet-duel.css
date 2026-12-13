@@ -17,7 +17,9 @@
 .pd-moves>small{grid-column:1/-1;text-align:center}
 .pd-moves button{text-align:left;padding:8px 10px}
 .pd-switch{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
-.pd-giveup{justify-self:center;font-size:12px}
+.pd-controls{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pd-controls button{min-height:36px;padding:5px 14px}
+.pd-controls .pd-giveup{margin-left:auto;color:var(--danger,#b44331)}
 .pd-log{list-style:none;margin:0;padding:8px 10px;display:grid;gap:4px;font-size:13px;border-radius:12px;background:var(--muted);max-height:160px;overflow:auto}
 .pd-log li:first-child{font-weight:600}
 .pd-result{display:grid;gap:6px;justify-items:center;text-align:center;padding:12px;border-radius:14px;background:var(--muted)}

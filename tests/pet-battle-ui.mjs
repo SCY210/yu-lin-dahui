@@ -107,6 +107,11 @@ try{
  const started=log({id:'b9'});
  await act(()=>renderer.update(React.createElement(PetBattleSection,{data:data(battle({battles:[started]})),open,run,busy:false})));
  assert.equal(renderer.root.findAllByType('iframe').length,1,'the new battle opens');
+ assert.equal(button('跳过'),undefined,'刚出征的斗法不提供跳过');
+ assert.equal(button('投降'),undefined,'全自动战报已经结算');
+ await act(()=>button('1 倍速').props.onClick());
+ await act(()=>button('2 倍速').props.onClick());
+ assert.ok(button('3 倍速'));
  await act(()=>button('离开').props.onClick());
  await act(()=>renderer.update(React.createElement(PetBattleSection,{data:data(battle({battles:[started]})),open,run,busy:false})));
  assert.equal(renderer.root.findAllByType('iframe').length,0,'and does not reopen');
@@ -280,6 +285,7 @@ try{
   assert.ok(page().includes('你派 2 只灵宠团体挑战阿B')&&page().includes('击倒 2 只 · 倒下 1 只')&&page().includes('+25 羽币'),page());
   assert.ok(!buttons().some(x=>text(x).includes('甩缚灵索')),'no rope after a 团体斗法 either, even from a record that still offers one');
   await act(()=>button('回放').props.onClick());assert.ok(button('跳过'),'the stage plays it');
+  await act(()=>button('1 倍速').props.onClick());assert.ok(button('2 倍速'),'团体战报也能调速');
   await act(()=>button('跳过').props.onClick());assert.ok(page().includes('赢了！')&&page().includes('倒下了')&&page().includes('剩 30/'),page());}
  console.log('PASS pet battle UI: opponents and limits, challenge confirmation, unseen battles, replay from the seed, old rules, 气血 and pills, 羁押');
 }finally{if(renderer)await act(()=>renderer.unmount())}

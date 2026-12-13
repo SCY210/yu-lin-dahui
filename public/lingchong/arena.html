@@ -74,7 +74,7 @@ async function start() {
     B.g.updateMatrixWorld(true);
     const box = K.bounds(B.g), h = box.getSize(new THREE.Vector3()).y || 1, k = 1.5 / Math.max(1.1, h);
     root.scale.setScalar(k);
-    const x = i === 0 ? -1.45 : 1.45, face = (i === 0 ? Math.PI / 2 - 0.45 : -Math.PI / 2 + 0.45) - (B.forwardYaw || 0);
+    const x = 0, face = (i === 0 ? .92 : -.92) - (B.forwardYaw || 0);
     root.position.set(x, 0, 0); turn.rotation.y = face;
     const size = box.getSize(new THREE.Vector3()), foot = Math.min(1.7, Math.max(0.9, Math.max(size.x, size.z) * k * 0.85));
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: 0.55 }));
@@ -82,14 +82,65 @@ async function start() {
     return { B, root, turn, x, face, k, foot, shadow, intro: null, flash: 0, dir: i === 0 ? 1 : -1, act: null, t0: 0, dur: 0, down: false, glow: 0, blinkAt: 1 + i, blinkT: -9 };
   }); } catch (e) { renderer.dispose(); toParent({ type: 'arena:error' }); return; }
 
-  const modelBounds = new THREE.Box3();
-  if (P.some(p => p.B.g.userData.modelId || p.B.crawl)) P.forEach(p => modelBounds.union(K.bounds(p.root)));
+  // 入场时按实际朝向采样。每段纵深各自留出左右边缘，不把前爪的深度加到另一侧的尾尖上。
+  function silhouette(p) {
+    const bins=new Map(),point=new THREE.Vector3();
+    p.B.wings.forEach(w=>{w.rotation.z=w.userData.s*(p.B.hover ? .42 : .06);});
+    p.B.update?.(.62,0,{});
+    p.root.updateMatrixWorld(true);
+    let front=0,back=0,top=0;
+    function visit(o){
+      if(!o.visible||o.userData.fx)return;
+      if(o.isMesh&&o.material.side!==THREE.BackSide){
+        const attr=o.geometry.attributes.position, stride=Math.max(1,Math.floor(attr.count/1300));
+        for(let i=0;i<attr.count;i+=stride){
+          const v=point.fromBufferAttribute(attr,i).applyMatrix4(o.matrixWorld);
+          const k=Math.ceil(v.z*8);
+          let b=bins.get(k);
+          if(!b){b={z:k/8,min:v.x,max:v.x,y:v.y};bins.set(k,b);}
+          b.min=Math.min(b.min,v.x);b.max=Math.max(b.max,v.x);b.y=Math.max(b.y,v.y);
+          front=Math.max(front,p.dir*v.x);
+          back=Math.max(back,-p.dir*v.x);
+          top=Math.max(top,v.y);
+        }
+      }
+      o.children.forEach(visit);
+    }
+    visit(p.B.g);
+    // 展翼后按实际高度归一，防止单只宽翼灵宠迫使整个舞台退远。
+    const scale=Math.min(1.12,1.62/Math.max(.1,top),2.35/Math.max(.1,front+back));
+    p.k*=scale;p.foot*=scale;
+    p.root.scale.setScalar(p.k);
+    p.x=-p.dir*Math.min(1.44,Math.max(.88,front*scale+.263));
+    p.root.position.x=p.x;
+    p.root.updateMatrixWorld(true);
+    return [...bins.values()].map(b=>({
+      z:b.z*scale,y:b.y*scale+(p.B.lift||0)*(p.B.crawl?p.k:.5),
+      left:p.x+b.min*scale,right:p.x+b.max*scale
+    }));
+  }
+  const framing=P.flatMap(silhouette);
+  const offset=framing.length?Math.max(-.32,Math.min(.32,-.5*(
+    Math.min(...framing.map(b=>b.left))+Math.max(...framing.map(b=>b.right))))):0;
+  for(const p of P){p.x+=offset;p.root.position.x=p.x;p.root.updateMatrixWorld(true);}
+  for(const b of framing)b.edge=Math.max(Math.abs(b.left+offset),Math.abs(b.right+offset));
+  const approach=Math.max(.56,Math.min(1.5,P[1].x-P[0].x-1.11));
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 60);
   camera.position.set(0, 2.3, 7.4); camera.lookAt(0, 0.7, 0);
   /* the scene runs on its own clock so a heavy hit can hold everything still for a few frames (hit-stop) */
   const real = () => performance.now() / 1000;
-  let gameTime = real(), stopUntil = 0;
-  const clock = () => gameTime, hitStop = s => { stopUntil = Math.max(stopUntil, real() + s); };
+  let gameTime = real(), stopUntil = 0, speed = 1;
+  // 将命中、连击和复活挂在演出时间轴上。调速只影响当前画面。
+  const cues=[];
+  function later(fn,ms){cues.push({at:gameTime+ms/1000,fn});}
+  function advanceCues(){
+    for(let i=0;i<cues.length;){
+      if(cues[i].at>gameTime){i++;continue;}
+      const cue=cues.splice(i,1)[0];
+      cue.fn();
+    }
+  }
+  const clock = () => gameTime, hitStop = s => { stopUntil = Math.max(stopUntil, real() + s/speed); };
   /* the camera leans toward whoever acts, shakes on big hits and closes in on the winner */
   const cam = { dist: 7.4, fx: 0, tx: 0, zoom: 0, tz: 0, shake: 0 };
   const play = (p, act, dur) => { p.act = act; p.t0 = clock(); p.dur = dur; };
@@ -252,7 +303,7 @@ async function start() {
       h.m.position.copy(v); h.m.scale.setScalar(h.s * (0.5 + 0.5 * Math.min(1, k * 4)) * beat); h.m.rotation.set(0, Math.sin(t * 6 + h.lag * 9) * 0.7, Math.sin(k * 5) * 0.2);
       h.halo.position.copy(v); h.halo.scale.setScalar(h.s * 3.2 * beat);
     }));
-    if (d.heal) setTimeout(() => { heartRise(me); kick(); }, 850);
+    if (d.heal) later(() => { heartRise(me); kick(); }, 850);
     return 0.62;
   }
   function heartBurst(at, n, size, speed) {
@@ -387,7 +438,7 @@ async function start() {
   const bladeGeo = new THREE.TorusGeometry(0.5, 0.075, 4, 24, Math.PI * 0.75), rockGeo = new THREE.DodecahedronGeometry(0.2, 0), planeGeo = new THREE.PlaneGeometry(1, 1);
   const additive = (color, opacity, extra) => new THREE.MeshBasicMaterial(Object.assign({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }, extra || {}));
   const shake = a => { cam.shake = Math.max(cam.shake, a); kick(); };
-  const focus = (x, zoom, ms) => { cam.tx = x; cam.tz = zoom; if (ms) setTimeout(() => { cam.tx = 0; cam.tz = 0; kick(); }, ms); kick(); };
+  const focus = (x, zoom, ms) => { cam.tx = x; cam.tz = zoom; if (ms) later(() => { cam.tx = 0; cam.tz = 0; kick(); }, ms); kick(); };
   let runeGlow = 0;
   /* a hit: a white flash, sharp rays, a shock wave of its attacker's colour and sparks; big ones hold the scene a moment */
   function burst(foe, el, big, colors) {
@@ -445,7 +496,7 @@ async function start() {
         else { LIT.emit(v.x, v.y, v.z, rnd(0.5), rnd(0.5), rnd(0.5), h, { tile: 1, size: 0.16 * k, end: 0.02, life: 0.35, spin: rnd(8) });
           INK.emit(v.x, v.y, v.z, rnd(0.2), rnd(0.2), rnd(0.2), c, { size: 0.24 * k, end: 0.03, life: 0.25, alpha: 0.6 }); }
       } });
-    if (el === 'w') setTimeout(() => { splash(to, c, h); ground(foe, h, 0.5); }, fly * 1000);
+    if (el === 'w') later(() => { splash(to, c, h); ground(foe, h, 0.5); }, fly * 1000);
   }
   /* 风: wind blades spinning across, leaving streaks of air */
   function blades(me, foe, el, big) {
@@ -529,7 +580,7 @@ async function start() {
   /* 灼烧 orange, 中毒 purple, rising off it */
   function burnFx(p, poison) { const at = chestOf(p); for (let i = 0; i < 14; i++) ember(at.clone().add(new THREE.Vector3(rnd(0.7), rnd(0.5), 0.55)), poison ? (i % 2 ? 0xb36bff : 0x7cd65a) : (i % 2 ? 0xff7a2a : 0xffd36b), i * 0.045); }
   /* coming on: drops in with a bounce and a puff of dust */
-  function introFx(p, delay) { p.intro = clock() + delay; setTimeout(() => { dust(p, 6); ground(p, 0xffe9b0, 0.6); kick(); }, (delay + 0.3) * 1000); }
+  function introFx(p, delay) { p.intro = clock() + delay; later(() => { dust(p, 6); ground(p, 0xffe9b0, 0.6); kick(); }, (delay + 0.3) * 1000); }
   /* drifting motes of light in the air: one draw call for all of them */
   const MOTES = points(12, THREE.AdditiveBlending, 4), motes = [];
   for (let i = 0; i < 12; i++) { MOTES.tint.array.set([1, 0.945, 0.77, 0], i * 4); MOTES.size.array[i] = 0.05 + Math.random() * 0.07; motes.push({ x: (Math.random() - 0.5) * 8, y: Math.random() * 3.6, z: -3 + Math.random() * 3.2, v: 0.12 + Math.random() * 0.18, ph: Math.random() * 9 }); }
@@ -551,12 +602,16 @@ async function start() {
   addEventListener('message', e => {
     if (e.origin !== location.origin || e.source !== parent || !e.data || typeof e.data.type !== 'string') return;
     const d = e.data;
+    if(d.type==='arena:speed'){
+      if(d.speed===1||d.speed===2||d.speed===3)speed=d.speed;
+      return;
+    }
     if (d.type === 'arena:step' && (d.by === 0 || d.by === 1)) {
       const me = P[d.by], foe = P[1 - d.by], el = elOf[d.by], big = BIG.has(d.move) || !!d.crit, n = Math.max(1, Math.min(3, d.n || 1)); me.skill = d.move;
       /* the move lands `at` seconds from now (each further hit a little later) */
       const current = generation;
       const art = !d.passive && !d.stunned && !d.foiled && !d.burn && spiritArt(d.by,d.move,d,n);
-      const land = at => { for (let i = 0; i < n; i++) setTimeout(() => {
+      const land = at => { for (let i = 0; i < n; i++) later(() => {
         if (generation !== current) return;
         play(foe, d.miss ? 'dodge' : 'hurt', 0.6);
         if (!d.miss) {
@@ -576,23 +631,23 @@ async function start() {
           land(art.land);
         }
         if (d.heal) {
-          setTimeout(()=>{if(generation===current){me.glow=1;healFx(me);kick();}},art.land*1000);
+          later(()=>{if(generation===current){me.glow=1;healFx(me);kick();}},art.land*1000);
         }
       }
       else if (d.hit && typeof d.move === 'string' && moveFx[d.move]) { play(me, 'cast', 0.9); focus(me.x * 0.22, 0.05, 900); land(moveFx[d.move](me, foe, d)); }
-      else if (d.hit && MELEE.has(d.move)) { play(me, 'lunge', 0.75); for (let i = 0; i < n; i++) setTimeout(() => { slash(foe, el, i % 2 === 1); kick(); }, (0.26 + i * 0.16) * 1000); land(0.28); }
+      else if (d.hit && MELEE.has(d.move)) { play(me, 'lunge', 0.75); for (let i = 0; i < n; i++) later(() => { slash(foe, el, i % 2 === 1); kick(); }, (0.26 + i * 0.16) * 1000); land(0.28); }
       else if (d.hit) {
         play(me, 'cast', 0.9); focus(me.x * 0.22, 0.05, 900); charge(me, el);
         const kind = ROCK.has(d.move) ? 'e' : SKYBOLT.has(d.move) ? 't' : el;
-        setTimeout(() => { if (kind === 't') zapFx(me, foe); else if (kind === 'e') rocks(foe, el, big); else if (kind === 'h') pillar(foe, EL.h[0], 0.7, big); else if (kind === 'a') blades(me, foe, el, big); else orb(me, foe, el, big); kick(); }, 180);
+        later(() => { if (kind === 't') zapFx(me, foe); else if (kind === 'e') rocks(foe, el, big); else if (kind === 'h') pillar(foe, EL.h[0], 0.7, big); else if (kind === 'a') blades(me, foe, el, big); else orb(me, foe, el, big); kick(); }, 180);
         land(0.18 + (kind === 't' ? 0.3 : flyOf[kind]));
       }
       else if (d.heal) { play(me, 'heal', 0.9); me.glow = 1; healFx(me); if (GUARD.has(d.move)) guardFx(me, el); }
       else { play(me, 'buff', 0.8); if (GUARD.has(d.move)) guardFx(me, el); else powerFx(me, el); }
-      if (d.charmSide === 0 || d.charmSide === 1) setTimeout(() => { charmFx(P[d.charmSide]); kick(); }, 600);
-      if (d.clear === 0 || d.clear === 1) setTimeout(() => { clearFx(P[d.clear]); kick(); }, 650);
-      if (d.down) setTimeout(() => { if(generation!==current)return; const p = P[d.downSide]; p.down = true; dust(p, 10); shake(0.3); kick(); }, 700);
-      if (d.rise) setTimeout(() => {
+      if (d.charmSide === 0 || d.charmSide === 1) later(() => { charmFx(P[d.charmSide]); kick(); }, 600);
+      if (d.clear === 0 || d.clear === 1) later(() => { clearFx(P[d.clear]); kick(); }, 650);
+      if (d.down) later(() => { if(generation!==current)return; const p = P[d.downSide]; p.down = true; dust(p, 10); shake(0.3); kick(); }, 700);
+      if (d.rise) later(() => {
         if (generation!==current) return;
         const p=P[d.downSide]; p.down=false; p.glow=1; play(p,'heal',1);
         const rise=spiritArt(d.downSide,'rebirth',{},1);
@@ -602,7 +657,7 @@ async function start() {
       },950);
       kick();
     } else if (d.type === 'arena:reset') {
-      generation++;
+      generation++; cues.length=0;
       FX.splice(0).forEach(endFx);
       P.forEach(p => { p.down = false; p.act = null; p.glow = 0; p.clearAt = undefined; setClear(p, 1); }); cam.tx = cam.tz = 0; kick();
     }
@@ -622,7 +677,7 @@ async function start() {
         const t = (now - p.t0) / p.dur;
         if (t >= 1) p.act = null;
         else switch (p.act) {
-          case 'lunge': lunge = Math.sin(Math.min(1, t * 1.6) * Math.PI) * 1.5; hop = Math.sin(t * Math.PI) * 0.25; flap = Math.abs(Math.sin(t * Math.PI * 6)); break;
+          case 'lunge': lunge = Math.sin(Math.min(1, t * 1.6) * Math.PI) * approach; hop = Math.sin(t * Math.PI) * 0.25; flap = Math.abs(Math.sin(t * Math.PI * 6)); break;
           case 'hurt': lunge = -Math.sin(t * Math.PI) * 0.35; roll = Math.sin(t * Math.PI * 6) * 0.15 * (1 - t); eye = Math.min(eye, 0.2); break;
           case 'dodge': side = Math.sin(t * Math.PI) * 0.8; hop = Math.sin(t * Math.PI) * 0.3; break;
           case 'heal': case 'buff': hop = Math.abs(Math.sin(t * Math.PI * 2)) * 0.3; flap = Math.abs(Math.sin(t * Math.PI * 8)); break;
@@ -686,7 +741,7 @@ async function start() {
     cam.fx += (cam.tx - cam.fx) * Math.min(1, dt * 5); cam.zoom += (cam.tz - cam.zoom) * Math.min(1, dt * 4);
     const sx = cam.shake ? (Math.random() - 0.5) * cam.shake : 0, sy = cam.shake ? (Math.random() - 0.5) * cam.shake * 0.6 : 0;
     cam.shake = cam.shake > 0.01 ? cam.shake * Math.pow(0.002, dt) : 0;
-    camera.position.set(cam.fx * 0.5 + sx, 2.3 - cam.zoom * 0.5 + sy, cam.dist * (1 - cam.zoom)); camera.lookAt(cam.fx * 0.8, 0.7 - cam.zoom * 0.1, 0);
+    camera.position.set(cam.fx * 0.5 + sx, .77+.198*cam.dist + sy, cam.dist * (1 - cam.zoom)); camera.lookAt(cam.fx * 0.8, .77, 0);
     if (Math.abs(cam.tx - cam.fx) > 0.005 || Math.abs(cam.tz - cam.zoom) > 0.002 || cam.shake) busy = true;
     rune.rotation.z += dt * 0.06; runeGlow = Math.max(0, runeGlow - dt * 1.5); rune.material.opacity = 0.5 + runeGlow * 0.4 + Math.sin(now * 1.6) * 0.06;
     motes.forEach((m, i) => { m.y += dt * m.v; if (m.y > 3.8) m.y = 0; m.x += Math.sin(now * 0.6 + m.ph) * dt * 0.08;
@@ -697,21 +752,21 @@ async function start() {
       const f = FX[i], t = now - f.t0;
       if (t >= f.dur) { endFx(f); FX.splice(i, 1); } else f.step(t);
     }
-    return busy || FX.length > 0 || sparked || lit;
+    return busy || cues.length > 0 || FX.length > 0 || sparked || lit;
   }
 
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
     renderer.setSize(w, h, false); camera.aspect = w / h;
-    /* narrow screens: step back so both pets fit */
-    let distance = Math.max(7.4, 8.9 / camera.aspect);
-    if (!modelBounds.isEmpty()) {
-      const edge = Math.max(Math.abs(modelBounds.min.x), Math.abs(modelBounds.max.x)) + 0.4;
-      distance = Math.max(distance, Math.max(0, modelBounds.max.z) + edge / (Math.tan(16 * Math.PI / 180) * camera.aspect));
+    const tan=Math.tan(camera.fov*Math.PI/360);
+    let distance=4.72;
+    for(const b of framing){
+      const depth=.963*b.z+.19*(b.y-.77);
+      distance=Math.max(distance,depth+(b.edge+.165)/(tan*camera.aspect),depth+(b.y-.77+.32)/tan);
     }
     ptScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / (2 * Math.tan(camera.fov * Math.PI / 360));
-    cam.dist = distance; camera.position.set(cam.fx * 0.5, 2.3 - cam.zoom * 0.5, distance * (1 - cam.zoom));
-    camera.lookAt(cam.fx * 0.8, 0.7, 0); camera.updateProjectionMatrix();
+    cam.dist = distance; camera.position.set(cam.fx * 0.5, .77+.198*distance, distance * (1 - cam.zoom));
+    camera.lookAt(cam.fx * 0.8, .77, 0); camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(canvas); resize();
 
@@ -720,8 +775,8 @@ async function start() {
     raf = 0; if (document.hidden) return;
     const now = real();
     if (now - drawn >= 1 / 30 - 0.004) {
-      const held = now < stopUntil, step = held ? 0 : Math.min(0.12, now - last); gameTime += step; last = now; drawn = now;
-      const busy = update(gameTime, Math.min(0.05, step)); renderer.render(scene, camera); idle = busy || held ? 0 : idle + 1;
+      const held = now < stopUntil, step = held ? 0 : Math.min(.18,(now-last)*speed); gameTime+=step; last=now; drawn=now; advanceCues();
+      const busy = update(gameTime, Math.min(0.05*speed, step)); renderer.render(scene, camera); idle = busy || held ? 0 : idle + 1;
     }
     /* standing still they only breathe and blink while the rune turns and the motes drift: about 12 frames a second is
        enough (2026-12-13: the new stage costs about a fifth more a frame, so it is drawn less often when nothing happens

@@ -20,7 +20,11 @@ const label=(kind:string)=>petInfo(kind)?.label??'灵宠';
 const shakeFlat=(s:DuelStep|null)=>!!s&&(!!s.down||!!s.hits?.some(h=>h.crit));
 export const stepMs=(s:DuelStep)=>s.kind==='skill'?(s.down||s.rise?1700:1250):s.kind==='burn'?900:s.kind==='forfeit'?400:1000;
 
-export function DuelStage({st,you,names,onPlaying}:{st:DuelState;you:0|1;names:[string,string];onPlaying?:(playing:boolean)=>void}){
+export function BattleSpeed({speed,change}:{speed:number;change:(n:number)=>void}){
+ return <button type="button" className="ghost" title="切换动画倍速，不改变出招倒计时" onClick={()=>change(speed===3?1:speed+1)}>{speed} 倍速</button>;
+}
+
+export function DuelStage({st,you,names,onPlaying,speed=1}:{st:DuelState;you:0|1;names:[string,string];onPlaying?:(playing:boolean)=>void;speed?:number}){
  const them=(1-you) as 0|1;
  const seen=useRef(st.steps.length),queue=useRef<DuelStep[]>([]),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),fxId=useRef(0);
  const [shown,setShown]=useState<DuelStep|null>(null),[fx,setFx]=useState<Fx[]>([]),[banner,setBanner]=useState<{side:0|1;text:string;n:number}|null>(null);
@@ -33,6 +37,7 @@ export function DuelStage({st,you,names,onPlaying}:{st:DuelState;you:0|1;names:[
  const left=pet(you),right=pet(them);
  const src=arenaSrc(left.f,right.f);
  const post=useCallback((m:Record<string,unknown>)=>{try{frame.current?.contentWindow?.postMessage(m,location.origin)}catch{/* gone */}},[]);
+ useEffect(()=>{if(ready===src)post({type:'arena:speed',speed})},[ready,src,post,speed]);
  useEffect(()=>{
   const listen=(e:MessageEvent)=>{if(e.origin!==location.origin||e.source!==frame.current?.contentWindow||!e.data)return;
    if(e.data.type==='arena:ready')setReady(frame.current?.getAttribute('src')??'');else if(e.data.type==='arena:nowebgl'||e.data.type==='arena:error')setFlat(true)};
@@ -40,8 +45,8 @@ export function DuelStage({st,you,names,onPlaying}:{st:DuelState;you:0|1;names:[
  },[]);
  const float=useCallback((items:Omit<Fx,'id'>[])=>{
   const made=items.map(x=>({...x,id:++fxId.current}));setFx(f=>[...f.slice(-8),...made]);
-  setTimeout(()=>setFx(f=>f.filter(x=>!made.includes(x))),1500);
- },[]);
+  setTimeout(()=>setFx(f=>f.filter(x=>!made.includes(x))),1500/speed);
+ },[speed]);
  const perform=useCallback((s:DuelStep)=>{
   const me:0|1=s.by===you?0:1,foe=(1-me) as 0|1;
   if(s.kind==='skill'||s.kind==='passive'){
@@ -59,7 +64,7 @@ export function DuelStage({st,you,names,onPlaying}:{st:DuelState;you:0|1;names:[
    if(s.down)out.push({side:foe,text:'倒下',cls:'down'});
    if(s.clear!==undefined)out.push({side:s.clear===you?0:1,text:'变透明',cls:'note'});
    // about when the move lands in the arena: a slash at 0.3 s, a bolt from afar at 0.6 s
-   setTimeout(()=>float(out),440);
+   setTimeout(()=>float(out),440/speed);
   }else if(s.kind==='burn'){
    // the pet burning is `by` itself: the arena shows the hurt on the other of the two it is told
    post({type:'arena:step',by:(1-me) as 0|1,burn:true,poison:s.name==='中毒',down:!!s.down,rise:!!s.rise,downSide:me,...(s.clear===undefined?{}:{clear:me})});
@@ -72,14 +77,25 @@ export function DuelStage({st,you,names,onPlaying}:{st:DuelState;you:0|1;names:[
   }else if(s.kind==='skip'){
    post({type:'arena:step',by:me,stunned:!!s.stunned,foiled:!!s.foiled,...charmFacts(s,me)});float([{side:me,text:s.note??'动弹不得',cls:'note'}]);
   }
- },[float,post,st.sides,you,names]);
+ },[float,post,st.sides,you,names,speed]);
  // the queue plays one step at a time; kept in a ref so each step can schedule the next
  const play=useRef<()=>void>(()=>{});
+ const timing=useRef({started:0,remaining:0,rate:1});
  useEffect(()=>{play.current=()=>{
   const s=queue.current.shift();
   if(!s){timer.current=undefined;setShown(null);setBanner(null);onPlaying?.(false);return}
-  setShown(s);perform(s);timer.current=setTimeout(()=>play.current(),stepMs(s));
- }},[perform,onPlaying]);
+  setShown(s);perform(s);
+  timing.current={started:performance.now(),remaining:stepMs(s),rate:speed};
+  timer.current=setTimeout(()=>play.current(),stepMs(s)/speed);
+ }},[perform,onPlaying,speed]);
+ useEffect(()=>{
+  const prev=timing.current;
+  if(!timer.current||prev.rate===speed)return;
+  clearTimeout(timer.current);
+  const started=performance.now(),remaining=Math.max(0,prev.remaining-(started-prev.started)*prev.rate);
+  timing.current={started,remaining,rate:speed};
+  timer.current=setTimeout(()=>play.current(),remaining/speed);
+ },[speed]);
  useEffect(()=>{
   if(st.steps.length<seen.current)seen.current=0;
   const fresh=st.steps.slice(seen.current);seen.current=st.steps.length;

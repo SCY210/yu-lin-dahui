@@ -6,7 +6,7 @@ import {duelElement,readySkills,type DuelFighter,type DuelMove,type DuelState} f
 import {duelEndText,duelStepText} from '../lib/client/pet-duel';
 import {holdReplayOpen} from '../lib/client/pet-news';
 import {PetGradeBadge,PetMark} from './pet-mark';
-import {DuelStage} from './pet-duel-stage';
+import {BattleSpeed,DuelStage} from './pet-duel-stage';
 import './pet-duel.css';
 
 /** 灵宠约战的对战房间 (docs/PET_DUEL.md, lib/pet-duel-room.ts): get a ticket, join the room by WebSocket, then pick the pets,
@@ -93,7 +93,7 @@ function Side({pets,active,mine,owner}:{pets:Pet[];active:number;mine:boolean;ow
 }
 
 function Fight({view,left,send,onClose,battle=false}:{view:RoomView;left:number|null;send:(m:unknown)=>void;onClose:()=>void;battle?:boolean}){
- const [playing,setPlaying]=useState(false);
+ const [playing,setPlaying]=useState(false),[speed,setSpeed]=useState(1);
  const st=view.duel!,you=view.you,them=(1-you) as 0|1,mine=st.sides[you],theirs=st.sides[them];
  const me=mine.pets[mine.active],foe=theirs.pets[theirs.active];
  const waiting=st.end?undefined:st.replace??st.turn,myTurn=waiting===you,choosing=st.replace===you;
@@ -105,7 +105,11 @@ function Fight({view,left,send,onClose,battle=false}:{view:RoomView;left:number|
  const move=(m:DuelMove)=>send({t:'move',move:m});
  const away=view.absent[them]!==null;
  return <div className="pd-fight">
-  <DuelStage st={st} you={you} names={view.names} onPlaying={setPlaying}/>
+  <DuelStage st={st} you={you} names={view.names} onPlaying={setPlaying} speed={speed}/>
+  {(!st.end||playing)&&<div className="pet-actions pd-controls">
+   <BattleSpeed speed={speed} change={setSpeed}/>
+   {!st.end&&<button type="button" className="ghost pd-giveup" onClick={()=>{if(confirm('确定投降？这场斗法将判你认输。'))send({t:'forfeit'})}}>投降</button>}
+  </div>}
   <div className="pd-sides"><Side pets={mine.pets} active={mine.active} mine owner=""/><Side pets={theirs.pets} active={theirs.active} mine={false} owner={view.names[them]}/></div>
   {st.end&&playing?<p className="pd-turn">胜负揭晓中……</p>:st.end?<div className={'pd-result '+(st.end.winner===you?'win':'lose')}><b>{st.end.winner===you?'你赢了！':'你输了。'}</b>
     <span>{duelEndText[st.end.reason]}{view.settled&&view.coins&&st.end.winner===you?`，得 ${view.coins} 羽币`:''}{view.settled&&st.end.winner===you?battle?'。上场的灵宠回了气血（以大欺小按比例）':'。没倒下的灵宠回复上限 50% 的气血':''}</span>
@@ -120,7 +124,6 @@ function Fight({view,left,send,onClose,battle=false}:{view:RoomView;left:number|
    </div>}
    {myTurn&&!playing&&mine.pets.length>1&&<div className="pd-switch">{mine.pets.map((p,k)=>k!==mine.active&&p.hp>0&&<button key={k} type="button" className="ghost" onClick={()=>move({type:'switch',to:k})}>
     {choosing?'派':'换上'}{p.name||label(p.f.kind)}（{p.hp}/{p.f.max}）</button>)}</div>}
-   {!choosing&&<button type="button" className="ghost pd-giveup" onClick={()=>{if(confirm('确定认输？'))send({t:'forfeit'})}}>认输</button>}
   </>}
   <ol className="pd-log">{lines.map(l=><li key={l.n}>{l.text}</li>)}</ol>
  </div>;

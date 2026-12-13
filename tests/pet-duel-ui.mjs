@@ -60,6 +60,13 @@ try{
  assert.ok(page().includes('轮到你出招'),page());assert.ok(page().includes('你的焰团')&&page().includes('阿虎的阿翠'));
  assert.ok(page().includes('你克制对方'),'火克木 shows');
  assert.ok(button('换上大白'),'switching is offered');
+ assert.equal(button('跳过'),undefined);
+ const sentBefore=moves().length;
+ for(const rate of [1,2,3])await act(()=>button(rate+' 倍速').props.onClick());
+ assert.ok(button('1 倍速'));assert.equal(moves().length,sentBefore,'倍速不发出招消息');
+ globalThis.confirm=()=>false;
+ await act(()=>button('投降').props.onClick());assert.equal(moves().length,sentBefore,'取消投降');
+ globalThis.confirm=()=>true;
  const skill=buttons().find(b=>b.props.className==='secondary');
  await act(()=>skill.props.onClick());assert.equal(moves().at(-1).t,'move');assert.equal(moves().at(-1).move.type,'skill');
  applyDuelMove(st,0,moves().at(-1).move);
@@ -76,12 +83,15 @@ try{
  const dmg=hitStep.hits[0];assert.ok(cls('pd-fx').some(x=>text(x).includes(dmg.miss?'闪避':`-${dmg.damage}`)),'the damage floats up');
  assert.ok(ui.root.findAllByType('iframe')[0].props.src.startsWith('/lingchong/arena.html?a=fire&as=adult&b=qing'),'mine on the left');
  await wait(1300);assert.equal(cls('pd-banner').length,0,'done acting');
+ await act(()=>button('投降').props.onClick());
+ assert.deepEqual(moves().at(-1),{t:'forfeit'});
 
  // they give up: I win, the result is saved, then closing
  forfeitDuel(st,1,'forfeit');
  await say(view({phase:'over',present:[true,true],duel:st,settled:true,coins:0}));
  assert.ok(page().includes('胜负揭晓中'),'the last move plays before the result');await wait(600);
  assert.ok(page().includes('你赢了！')&&page().includes('认输'),page());assert.equal(done,1,'the club data is refreshed once the result is in');
+ assert.equal(button('投降'),undefined,'已结束的对战不能再投降');
  await say(view({phase:'over',present:[true,true],duel:st,settled:true,coins:0}));assert.equal(done,1,'only once');
  await act(()=>button('关闭').props.onClick());assert.equal(closed.length,1);
  await act(()=>ui.unmount());
