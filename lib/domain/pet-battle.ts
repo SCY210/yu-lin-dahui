@@ -594,9 +594,11 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
  const events=new Map(s.events.map(e=>[e.id,e]));
  const opponents=!p?[]:s.players.filter(q=>q.id!==p.id&&q.enabled&&members.has(q.id)).flatMap(q=>{
   const games=countedGames(s,ledger.byPlayer.get(q.id),events),guard=guardOf(s,q,games,now),pet=guard?.pet,stage=pet&&fightStage(pet);if(!guard||!pet||!stage)return [];
-  const hp=petHp(pet,q.pets,games,now,hourShare(L));
+  const hp=petHp(pet,q.pets,games,now,hourShare(L)),ready=teamGuards(s,q,games,now,L).slice(0,3);
+  // 团战阵容 (2026-12-13 宗主): who would defend a 团体斗法 now, in order (派 n 只就对上前 n 只); no names, as in the record
+  const lineup=ready.map(y=>({kind:y.pet.kind,stage:fightStage(y.pet)!,level:petLevelOf(y.pet),hp:y.hp.hp,max:y.hp.max}));
   return [{playerId:q.id,name:q.name,kind:pet.kind,stage,level:petLevelOf(pet),hp:hp.hp,max:hp.max,wounded:isWounded(pet,hp),...(recovering(pet,hp)?{recovering:true}:{}),...(guard.standIn?{standIn:true}:{}),
-   tired:sameDay(pet.challenged,now)>=L.challengedPerDay,busy:false,/** 团体斗法：对方现在能派出几只（最多 3） */team:Math.min(3,teamGuards(s,q,games,now,L).length),...(restingUntil(pet,L)>now?{fighting:true}:{})}];
+   tired:sameDay(pet.challenged,now)>=L.challengedPerDay,busy:false,/** 团体斗法：对方现在能派出几只（最多 3） */team:ready.length,lineup,...(restingUntil(pet,L)>now?{fighting:true}:{})}];
  }).sort((x,y)=>stageRank[y.stage]-stageRank[x.stage]||y.level-x.level||x.name.localeCompare(y.name,'zh-CN'));
  // a pet's name is seen only by its owner, so the other side's is left out
  const battles=(h?.battles??[]).map(b=>{const side=(b.attacker.playerId===p?.id?0:1) as 0|1;

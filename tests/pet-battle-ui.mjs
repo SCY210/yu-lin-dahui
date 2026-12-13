@@ -236,12 +236,18 @@ try{
  // 团体斗法 (宗主 2026-12-11): 2–3 of one's own against as many of theirs; the record says how many fell; the replay plays it
  {const three=[pet(),pet({id:'p2',kind:'water',name:'小澜',carried:false}),pet({id:'p3',kind:'qing',name:'青青',carried:false})];
   const fit={hp:max,max,full:0,wounded:false,spirit:false,wins:0,losses:0};
-  const view=battle({pets:{p1:fit,p2:fit,p3:fit},opponents:[{playerId:'B',name:'阿B',kind:'qilin',stage:'adult',level:3,hp:80,max:100,wounded:false,tired:false,busy:false,team:2}]});
+  const view=battle({pets:{p1:fit,p2:fit,p3:fit},opponents:[{playerId:'B',name:'阿B',kind:'qilin',stage:'adult',level:3,hp:80,max:100,wounded:false,tired:false,busy:false,team:2,
+   lineup:[{kind:'qilin',stage:'adult',level:3,hp:80,max:100},{kind:'water',stage:'baby',level:7,hp:40,max:90}]}]});
   await mount(React.createElement(PetBattleSection,{data:data(view,three),open,run,busy:false}));
   // 团体战更显眼 (宗主 2026-12-12): 单挑 first; the 团体战 switch turns every card's button into 团体战 · N 对 N
   assert.ok(button('单挑')&&!button('团体战 · '),'单挑 to begin with');
+  const lineup=()=>renderer.root.findAll(n=>n.props?.className==='pb-lineup');
+  assert.equal(lineup().length,0,'团战阵容 only in 团体战 mode');
   await act(()=>renderer.root.find(n=>n.type==='button'&&n.props.className==='team').props.onClick());
   assert.ok(page().includes('只算 1 次出征'));assert.equal(button('单挑 '),undefined);
+  // 团战阵容 (宗主 2026-12-13): who would defend, in order, with level and 气血
+  assert.equal(lineup().length,1);assert.equal(lineup()[0].props['aria-label'],'阿B的团战阵容');
+  assert.ok(page().includes('团战阵容1Lv.32Lv.7'),'in their order, with their levels');
   // 卡片 / 列表 (宗主 2026-12-12): the old one-row list shows the same buttons; back to cards again
   const ul=c=>renderer.root.findAll(n=>n.type==='ul'&&n.props.className?.startsWith(c)).length;
   assert.equal(ul('pb-foes'),1);await act(()=>button('列表').props.onClick());assert.equal(ul('pb-foes'),0);assert.equal(ul('pb-opponents'),1);
@@ -255,7 +261,7 @@ try{
   assert.equal(f.fields[0].ordered,true);
   assert.deepEqual(f.convert({...f.values,team:['p3','p1']}),{targetId:'B',petId:'p3',team:['p3','p1']},'in the order ticked');
   assert.throws(()=>f.convert({...f.values,team:['p1']}),/至少派 2 只/);assert.throws(()=>f.convert({...f.values,team:['p1','p2','p3']}),/最多派 2 只/);
-  assert.match(f.description,/只占 1 次出征/);
+  assert.match(f.description,/只占 1 次出征/);assert.match(f.description,/阿B现在的团战阵容：1\. .+Lv\.3，气血 80\/100）、2\. .+Lv\.7，气血 40\/90）/);
   // 自己出招 (宗主 2026-12-13): the 出招 switch sends manual with the same pets, and back to 全自动
   await act(()=>button('自己出招').props.onClick());
   await act(()=>button('团体战 · 2 对 2').props.onClick());

@@ -86,4 +86,8 @@ test('防守阵容：团体战按阵容的先后上场，不够的照原来补�
  assert.deepEqual(order(),[qing.id,fire.id,water.id],'the rest as before: the carried one, then by 亲密');
  hurt(qing,now);
  assert.deepEqual(order(),[fire.id,water.id],'one hurt is left out');
+ // 团战阵容 (宗主 2026-12-13): the others see the same order, without the names
+ const seen=petBattleView(s,acct(s,'A'),realmLedger(s,now),now).opponents.find(o=>o.playerId==='C')!;
+ assert.deepEqual(seen.lineup.map(x=>x.kind),[fire.kind,water.kind]);assert.equal(seen.team,2);
+ assert.ok(seen.lineup.every(x=>x.stage==='baby'&&x.max>0&&!('name' in x)&&!('id' in x)));
 });

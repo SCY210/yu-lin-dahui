@@ -152,6 +152,17 @@
 .pb-guards>div>span>i{font-style:normal;font-weight:700;font-size:11px;min-width:16px;height:16px;border-radius:50%;display:grid;place-items:center;background:#2c7a6b;color:#fff}
 .pb-guards .pet-mark-ring{width:24px;height:24px}
 .pb-guards .pb-guards-none{border-style:dashed;padding:4px 10px;color:var(--muted-foreground)}
+.pb-lineup{width:100%;display:grid;gap:3px;margin-top:4px;padding-top:6px;border-top:1px dashed var(--border)}
+.pb-section .pb-lineup>small{font-size:11px;color:var(--muted-foreground);text-align:center}
+.pb-lineup>div{display:flex;justify-content:center;gap:4px}
+.pb-lineup>div>span{position:relative;display:grid;justify-items:center;gap:1px;min-width:0;flex:0 1 calc((100% - 8px)/3)}
+.pb-lineup>div>span>i{position:absolute;top:-3px;left:calc(50% - 20px);font-style:normal;font-weight:700;font-size:10px;width:14px;height:14px;border-radius:50%;display:grid;place-items:center;background:#f0782a;color:#fff;z-index:1}
+.pb-lineup .pet-mark-ring{width:28px;height:28px}
+.pb-section .pb-lineup>div>span>small{font-size:11px;color:var(--foreground)}
+.pb-lineup .pb-hp{width:100%}
+.pb-opponents .pb-lineup{max-width:200px}
+.pb-opponents .pb-lineup>small{text-align:left}
+.pb-opponents .pb-lineup>div{justify-content:flex-start}
 .pb-pick button[aria-pressed=true]{border-color:#2c7a6b;box-shadow:0 0 0 2px color-mix(in srgb,#2c7a6b 25%,transparent);font-weight:600}
 .pb-pick .pet-mark-ring{width:30px;height:30px}
 .pb-sub{display:flex;align-items:baseline;gap:6px;margin:4px 0 0!important}
