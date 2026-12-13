@@ -336,8 +336,11 @@ function teamFinish(s:State,actor:string,requestId:string,p:Player,h:PetHolding,
  addTally(h,now,{sorties:1});addTally(qh,now,{challenged:1,beaten:winner===0?1:0});
  h.sorties=[...keepSorties(L,h.sorties,now),now];
  const knocked=ends[lost].filter(x=>x<=0).length,clean=ends[winner].every((x,k)=>!played[winner][k]||x>0);
+ // 净击倒 (2026-12-13 宗主): the 击倒羽币 is for each of theirs knocked out less each of the winner's own that fell, never
+ // below 0 (3 对 3, three knocked out and two fallen: one 击倒羽币). The record says how many fell on each side.
+ const fallen=ends[winner].filter((x,k)=>played[winner][k]&&x<=0).length,net=Math.max(0,knocked-fallen);
  // 全胜 is for a team: one pet alone (自己出招 单挑) gets the 击倒羽币 as in an auto 单挑
- const sweep=clean&&size>1?Math.round(R.knockout*teamRules.sweepShare*size*share):0,coins=Math.round(R.knockout*share*knocked)+sweep;
+ const sweep=clean&&size>1?Math.round(R.knockout*teamRules.sweepShare*size*share):0,coins=Math.round(R.knockout*share*net)+sweep;
  const fine=winner===0?0:Math.min(treasureBalance(s,p.id),fineOf(top(defenders),top(attackers),battleRulesVersion,R.fine*size));
  const log:PetBattleLog={id:requestId,at:now,v,seed,attacker:attackers[0],defender:defenders[0],winner,knockout:st.end!.reason==='knockout',coins,...(fine?{fine}:{}),
   team:{attackers,defenders,ends,played,...(sweep?{sweep}:{}),...(share>=1?{healed:true as const}:{}),...(moves?{moves}:{})}};

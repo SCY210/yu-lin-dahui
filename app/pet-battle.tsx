@@ -135,7 +135,7 @@ export function askTeam(open:CardContext['open'],battle:BattleView,mine:Pet,fit:
    return {targetId:x.targetId,petId:ids[0],team:ids,...(manual?{manual:true}:{})}},
   `圆圈里的数字是上场顺序：先取消再按想要的先后勾选，就能自己排。派几只就和 ${o.name} 同样只数的灵宠打（对方设了防守阵容就按阵容的先后，没设就由带着守家的那只打头阵，其余按亲密）。`+
   ((o.lineup?.length??0)>1?`${o.name}现在的团战阵容：${lineupText(o)}；派 2 只就对上前 2 只。`:'')+(manual?manualNote(2):`全自动，用约战的规则：每边一次一只在场，倒下了换下一只，直到一边全倒。只占 1 次出征次数，上场的每只打完都要喘口气；输的一方倒下的会重伤，赢的一方上场的（倒下的也算）都回满气血。`)+
-  `赢了每击倒对方 1 只得 ${R.knockout} 羽币，上场的每只亲密 +${R.affinity}、得战意；一只都没倒就赢，另加 ${Math.round(R.knockout*teamRules.sweepShare)} × 只数 羽币。出征输了扣 ${R.fine} × 只数 羽币。以大欺小按双方最强的那只比，照样打折。`);
+  `赢了按净击倒算羽币：击倒对方的只数减去自己倒下的只数，每只 ${R.knockout} 羽币（最少 0），上场的每只亲密 +${R.affinity}、得战意；一只都没倒就赢，另加 ${Math.round(R.knockout*teamRules.sweepShare)} × 只数 羽币。出征输了扣 ${R.fine} × 只数 羽币。以大欺小按双方最强的那只比，照样打折。`);
 }
 /** 团战阵容 (宗主 2026-12-13): who would defend a 团体斗法 now, in their order (lib/domain/pet-battle.ts teamGuards). */
 function FoeLineup({o}:{o:Opponent}){
@@ -284,7 +284,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
     <button type="button" aria-pressed={!manual} onClick={()=>setHand('auto')}><b>全自动</b><small>灵宠自己打，马上出结果</small></button>
     <button type="button" aria-pressed={manual} onClick={()=>setHand('manual')}><b>自己出招</b><small>像约战一样每招自己选</small></button>
    </div>
-   {team&&<p className="pb-team-note">团体战：派 2–3 只轮流上场，对方也派同样只数；只算 1 次出征，赢了每击倒 1 只都有羽币。</p>}
+   {team&&<p className="pb-team-note">团体战：派 2–3 只轮流上场，对方也派同样只数；只算 1 次出征，赢了按击倒只数减自己倒下的只数给羽币。</p>}
    {view==='list'?<ul className="pb-opponents">{listed.map(o=>
     <li key={o.playerId}><PetMark kind={o.kind} stage={o.stage} size="ring"/><div><b>{o.name}</b><small>{label(o.kind)} · {petStageNames[o.stage]} Lv.{o.level}{o.standIn?' · 替补守家':''}{mine?` · ${relation(mine.kind,o.kind)}`:''}</small><HpBar hp={o.hp} max={o.max} small/>{showLineup&&<FoeLineup o={o}/>}</div>
      <div className="pet-actions"><button type="button" className="ghost" onClick={()=>setVisit(o.playerId)}>光顾</button>{goButton(o,'')}</div></li>)}</ul>

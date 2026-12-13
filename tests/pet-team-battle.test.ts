@@ -50,7 +50,8 @@ test('团体斗法：2–3 只对同样只数，一次出征；奖励和惩罚�
  assert.equal(log.winner,0,'three ascended against three babies');
  const R=rewardsOf(s),knocked=log.team.ends[1].filter(x=>x<=0).length;
  // 以大欺小: two stages above, so a third of everything
- assert.equal(log.coins,Math.round(R.knockout/3*knocked)+(log.team.sweep??0));assert.equal(treasureBalance(s,'B'),before+log.coins);
+ const fallen=log.team.ends[0].filter((x,k)=>log.team!.played[0][k]&&x<=0).length;
+ assert.equal(log.coins,Math.round(R.knockout/3*Math.max(0,knocked-fallen))+(log.team.sweep??0));assert.equal(treasureBalance(s,'B'),before+log.coins);
  b.forEach((x,k)=>{if(log.team!.played[0][k])assert.equal(x.affinity-aff[k],Math.round(R.affinity/3))});
  // 赢了回血 at a third too: a third of what each lost comes back
  b.forEach((x,k)=>{if(!log.team!.played[0][k])return;const max=log.team!.attackers[k].max,left=Math.max(0,log.team!.ends[0][k]);assert.equal(x.fight!.hp,left+Math.round((max-left)/3))});
@@ -94,8 +95,8 @@ test('团体斗法：出场顺序自己排，不带着的那只也能打头阵�
 
 test('团体斗法赢了：赢的一方上场的都回满气血，倒下的也回满、不算重伤；输的一方倒下的重伤',()=>{
  // even sides: look for a fight in which one of the winner's fell
- let seen=false;
- for(let r=0;r<40&&!seen;r++){
+ let seen=false,net=false;
+ for(let r=0;r<40&&!(seen&&net);r++){
   const s=fixture();
   const b=[give(s,'B','tiger','adult'),give(s,'B','qilin','adult'),give(s,'B','dragon','adult')],c=[give(s,'C','tiger','adult'),give(s,'C','qilin','adult'),give(s,'C','dragon','adult')];
   const log=petBattle(s,acct(s,'B'),{targetId:'C',petId:b[0].id,team:b.map(x=>x.id),requestId:uuid()},t0,()=>r/40);
@@ -103,6 +104,12 @@ test('团体斗法赢了：赢的一方上场的都回满气血，倒下的也�
   assert.equal(team.healed,true);
   mine.forEach((x,k)=>{if(!team.played[w][k])return;assert.equal(x.fight!.hp,[team.attackers,team.defenders][w][k].max,'back to full');assert.ok(!x.wounds?.length,'no 重伤 for the winner');if(team.ends[w][k]<=0)seen=true});
   theirs.forEach((x,k)=>{if(team.played[1-w][k]&&team.ends[1-w][k]<=0){assert.equal(x.fight!.hp,team.ends[1-w][k]);assert.equal(x.wounds?.length,1)}});
+  // 净击倒 (2026-12-13 宗主): 击倒羽币 for each knocked out less each of the winner's own that fell, never below 0
+  const knocked=team.ends[1-w].filter(x=>x<=0).length,fallen=team.ends[w].filter((x,k)=>team.played[w][k]&&x<=0).length;
+  assert.equal(log.coins,rewardsOf(s).knockout*Math.max(0,knocked-fallen)+(team.sweep??0));
+  if(fallen)assert.equal(team.sweep,undefined,'no 全胜 with one fallen');
+  if(fallen&&knocked>fallen)net=true;
  }
  assert.ok(seen,'in some fight one of the winning side fell');
+ assert.ok(net,'and still knocked out more than it lost');
 });
