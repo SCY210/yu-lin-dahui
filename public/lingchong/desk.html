@@ -10,7 +10,7 @@
 <canvas id="c"></canvas>
 <script src="three.min.js"></script>
 <script src="motion.js?v=20261213energy1"></script>
-<script src="kit.js?v=20261213plush1"></script>
+<script src="kit.js?v=20261213plush1&fit=1"></script>
 <script src="styles.js?v=20261213plush1"></script>
 <script src="shanhai.js?v=20261213plush1" data-compact="true"></script>
 <script src="glb-pets.js?v=20261213plush1"></script>
@@ -71,10 +71,13 @@ async function start() {
 
   /* frame the resting pet: the camera looks at its middle from a little above, far enough that it fits */
   B.g.updateMatrixWorld(true);
-  const box = K.bounds(B.g), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+  const shape = B.egg ? null : K.profile(B);
+  const box = shape?.box || K.bounds(B.g), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
   const frameRadius = aspect => Math.max(size.x*.9/Math.min(1,aspect),size.y,size.z*.9)*.62*(B.deskMargin || 1)+.15;
-  const distanceFor = aspect => frameRadius(aspect)/Math.tan(15*Math.PI/180);
+  const distanceFor = aspect => Math.max(frameRadius(aspect)/Math.tan(15*Math.PI/180),
+    shape ? (shape.radius+.04)/Math.sin(Math.atan(.88*aspect*Math.tan(15*Math.PI/180))) : 0);
+  mid.y += B.lift || 0;
   const dist=distanceFor(1);
   /* the pet stands on the window's bottom edge, so the floor sits a bit above the lower edge for hops and squash */
   camera.position.set(0, mid.y + dist * 0.18, dist); camera.lookAt(0, mid.y + 0.05, 0);
@@ -172,7 +175,7 @@ async function start() {
   }, () => !S.hidden);
   new ResizeObserver(() => { resize(); kick(); }).observe(canvas); resize();
   kick();
-  toParent({ type: 'desk:ready', label: pet.label, height: size.y / (frameRadius(camera.aspect) * 2) });
+  toParent({ type: 'desk:ready', label: pet.label, height: size.y / (distanceFor(camera.aspect) * Math.tan(15*Math.PI/180) * 2) });
 }
 })();
 </script>

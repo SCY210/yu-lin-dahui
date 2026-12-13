@@ -12,7 +12,7 @@ canvas{display:block;width:100%;height:100%}</style>
 <canvas id="c"></canvas>
 <script src="three.min.js"></script>
 <script src="motion.js?v=20261213energy1"></script>
-<script src="kit.js?v=20261213plush1"></script>
+<script src="kit.js?v=20261213plush1&fit=1"></script>
 <script src="styles.js?v=20261213plush1"></script>
 <script src="shanhai.js?v=20261213plush1"></script>
 <script src="spirit-fx.js?v=20261213plush1-hit46"></script>
@@ -91,9 +91,12 @@ async function start() {
     p.B.update?.(.62,0,{});
     p.root.updateMatrixWorld(true);
     let front=0,back=0,top=0;
-    function visit(o){
-      if(!o.visible||o.userData.fx)return;
-      if(o.isMesh&&o.material.side!==THREE.BackSide){
+    function visit(o,fx){
+      if(!o.visible)return;
+      fx=fx||o.userData.fx;
+      // 常驻背环也要入镜，地面水波和短暂的粒子不参与。
+      const halo=fx&&o.geometry?.type==='TorusGeometry'&&!o.userData.fx;
+      if(o.isMesh&&(!fx||halo)&&o.material.side!==THREE.BackSide){
         const attr=o.geometry.attributes.position, stride=Math.max(1,Math.floor(attr.count/1300));
         for(let i=0;i<attr.count;i+=stride){
           const v=point.fromBufferAttribute(attr,i).applyMatrix4(o.matrixWorld);
@@ -101,16 +104,17 @@ async function start() {
           let b=bins.get(k);
           if(!b){b={z:k/8,min:v.x,max:v.x,y:v.y};bins.set(k,b);}
           b.min=Math.min(b.min,v.x);b.max=Math.max(b.max,v.x);b.y=Math.max(b.y,v.y);
+          if(halo)continue;
           front=Math.max(front,p.dir*v.x);
           back=Math.max(back,-p.dir*v.x);
           top=Math.max(top,v.y);
         }
       }
-      o.children.forEach(visit);
+      o.children.forEach(child=>visit(child,fx));
     }
     visit(p.B.g);
     // 展翼后按实际高度归一，防止单只宽翼灵宠迫使整个舞台退远。
-    const scale=Math.min(1.12,1.62/Math.max(.1,top),2.35/Math.max(.1,front+back));
+    const scale=Math.min(1.12,1.52/Math.max(.1,top),2.08/Math.max(.1,front+back));
     p.k*=scale;p.foot*=scale;
     p.root.scale.setScalar(p.k);
     p.x=-p.dir*Math.min(1.44,Math.max(.88,front*scale+.263));
@@ -768,7 +772,7 @@ async function start() {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
     renderer.setSize(w, h, false); camera.aspect = w / h;
     const tan=Math.tan(camera.fov*Math.PI/360);
-    let distance=4.72;
+    let distance=5.1;
     for(const b of framing){
       const depth=.963*b.z+.19*(b.y-.77);
       distance=Math.max(distance,depth+(b.edge+.165)/(tan*camera.aspect),depth+(b.y-.77+.32)/tan);

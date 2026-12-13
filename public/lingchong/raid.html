@@ -45,7 +45,7 @@ canvas{display:block;width:100%;height:100%}
 <div class="team" id="team"></div>
 <script src="three.min.js"></script>
 <script src="motion.js?v=20261213energy1"></script>
-<script src="kit.js?v=20261213plush1"></script>
+<script src="kit.js?v=20261213plush1&fit=1"></script>
 <script src="styles.js?v=20261213plush1"></script>
 <script src="shanhai.js?v=20261213plush1" data-compact="true"></script>
 <script src="spirit-fx.js?v=20261213plush1-hit46"></script>
@@ -90,12 +90,13 @@ async function start() {
   hills.forEach(([x, h, c], i) => { const m = new THREE.Mesh(new THREE.ConeGeometry(3 + (i % 3) * 0.6, h, 6), K.toon(c)); m.position.set(x, h / 2 - 1.2, -17 - (i % 2) * 3); scene.add(m); });
 
   const mk = (t, height) => { const B = t.model.build(K, t.stage), root = new THREE.Group(), turn = new THREE.Group(); turn.add(B.g); root.add(turn); scene.add(root);
-    B.g.updateMatrixWorld(true); const h = K.bounds(B.g).getSize(new THREE.Vector3()).y || 1; root.scale.setScalar(height / Math.max(1.1, h));
+    B.g.updateMatrixWorld(true); const size = K.bounds(B.g).getSize(new THREE.Vector3());
+    root.scale.setScalar(K.groupScale(size, height, 1.1, 1.18));
     return { B, root, turn, kind:t.kind, act: null, t0: 0, dur: 0, down: false, lie: 0, home: new THREE.Vector3() }; };
   let boss, P, E;
   try {
-    boss = mk(all[0], 5.4); boss.home.set(0, 0, -4.2); boss.root.position.copy(boss.home);
-    P = team.map(t => mk(t, 1.25));
+    boss = mk(all[0], 4.25); boss.home.set(0, 0, -4.2); boss.root.position.copy(boss.home);
+    P = team.map(t => mk(t, 1.15));
     E = all.slice(1+team.length).map(t => mk(t, 1.9));
   } catch (e) { renderer.dispose(); toParent({ type: 'raid:error' }); return; }
   const n = P.length, camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);

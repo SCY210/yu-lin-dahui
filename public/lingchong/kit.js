@@ -60,6 +60,62 @@
       })(root);
       return box.isEmpty() ? box.setFromObject(root) : box;
     }
+    // 单宠取景只量初始姿势，放到移动、转身的外层节点之前调用。
+    // 采样到转轴的半径，长尾转向镜头时也有余量。蒙皮沿用模型提供的静止边界。
+    function profile(pet) {
+      const box = bounds(pet.g), p = V(), corners = new THREE.Box3();
+      let radius = 0, top = box.max.y;
+      function visit(o, effect) {
+        if (!o.visible) return;
+        effect = effect || o.userData.fx;
+        if (o.isMesh && (!effect || o.geometry.type === 'TorusGeometry')) {
+          const geo = o.geometry;
+          if (o.isSkinnedMesh || effect) {
+            if (!geo.boundingBox) geo.computeBoundingBox();
+            corners.copy(o.userData.poseBounds || geo.boundingBox).applyMatrix4(o.matrixWorld);
+            // 只为常驻光环的上缘留空，不让地面的水波和粒子决定主体大小。
+            top = Math.max(top, corners.max.y);
+            if (!effect) radius = Math.max(radius, Math.hypot(
+              Math.max(Math.abs(corners.min.x), Math.abs(corners.max.x)),
+              Math.max(Math.abs(corners.min.z), Math.abs(corners.max.z))));
+          } else {
+            const pos = geo.attributes.position, stride = Math.max(1, Math.ceil(pos.count / 1600));
+            for (let i = 0; i < pos.count; i += stride) {
+              p.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+              radius = Math.max(radius, Math.hypot(p.x, p.z));
+            }
+          }
+        }
+        for (const child of o.children) visit(child, effect);
+      }
+      visit(pet.g, false);
+      const lift = pet.lift ? pet.lift + .10 : 0;
+      // 原来已为长尾模型留出的空间也要保留。
+      const reach = pet.g.userData.modelId ? Math.hypot(
+        Math.max(Math.abs(box.min.x), Math.abs(box.max.x)),
+        Math.max(Math.abs(box.min.z), Math.abs(box.max.z))) + .15 : 0;
+      return {box, radius, reach, height: box.max.y - box.min.y, top: top + lift, crown: box.max.y + lift};
+    }
+
+    function stageView(shape, aspect, focus) {
+      const tan = Math.tan(17.5 * Math.PI / 180);
+      const base = focus || .78, y = Math.max(base, shape.top * .46);
+      const above = shape.crown + .15 - 1.9, below = 1.9 - base;
+      // 原镜头内头顶到视线的夹角不超过半个视场，直接解出最短距离。
+      const span = (above + below) / tan;
+      const clearance = (span + Math.sqrt(Math.max(0, span * span + 4 * above * below))) / 2;
+      // 只拉远过大的造型。身高、转身宽度、悬浮与头冠各自约束镜头。
+      const distance = Math.max(4.9, 5.1 / aspect,
+        clearance, shape.reach / Math.sin(Math.atan(tan * aspect)),
+        shape.height / (2 * tan * .575),
+        (shape.radius + .08) / Math.sin(Math.atan(tan * aspect * .745)),
+        (shape.top + .13 - y) / (tan * .82) + .36 * shape.radius);
+      return {y, distance};
+    }
+
+    // 同屏按身高排布时，再限制翼展和前后跨度，避免扁长造型按比例放大数倍。
+    const groupScale = (size, height, minHeight, span) =>
+      height / Math.max(minHeight, size.y, size.x / span, size.z / (span + .2));
     /* 山海经造型工具。按曲线扫出可变截面，宽轴尽量朝向镜头平面，适合羽片、飘带和鹿角。 */
     function sculpt(stage,detail=false,plush=false) {
       const baby = stage === 'baby', spirit = stage === 'ascend';
@@ -674,7 +730,7 @@
       }
       return { cornea, silk, shadeContacts, R, baby, spirit, wisp, feather, scalePlate, scute, face, orb, gaze, nimbus, flight, group, wing, hull, blade, lock, tuft, filigree, jewel, glow, eye, ring, finish };
     }
-    return { sculpt, THREE, fx, bounds, INK, grad, outlineMat, noRay, toon, part, basic, shade, vgrad, mix, plume, V };
+    return { sculpt, THREE, fx, bounds, profile, stageView, groupScale, INK, grad, outlineMat, noRay, toon, part, basic, shade, vgrad, mix, plume, V };
   }
   if (typeof window !== 'undefined') window.LingPetKit = makeKit;
   if (typeof module !== 'undefined') module.exports = makeKit;

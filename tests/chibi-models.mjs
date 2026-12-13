@@ -47,6 +47,34 @@ for(const kind of [...classic,...dual]){
   }
   for(const stage of ['baby','adult','ascend']){
     const b=model.build(K,stage);
+    // 单宠取景只量初始骨架。即使中途换屏，也不能把当前旋转或互动道具算进体型。
+    const shape=K.profile(b),wide=K.stageView(shape,342/264,b.frameY);
+    const groupSize=shape.box.getSize(K.V());
+    const k=K.groupScale(groupSize,1.2,.8,1.28);
+    assert.ok(groupSize.x*k<=1.2*1.28+1e-6&&groupSize.z*k<=1.2*1.48+1e-6);
+    for(const aspect of [342/264,286/360]){
+      const {y,distance}=K.stageView(shape,aspect,b.frameY);
+      assert.ok(Number.isFinite(distance)&&distance>=wide.distance);
+      const camera=new ctx.THREE.PerspectiveCamera(35,aspect,.1,60);
+      camera.position.set(0,1.9,distance);camera.lookAt(0,y,0);camera.updateMatrixWorld(true);
+      const view=new ctx.THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+      const turn=new ctx.THREE.Group(),point=K.V(),mat=new ctx.THREE.Matrix4();
+      turn.add(b.g);turn.position.y=b.lift||0;
+      for(let j=0;j<8;j++){
+        turn.rotation.y=j*Math.PI/4;turn.updateMatrixWorld(true);
+        const box=new ctx.THREE.Box3();
+        b.g.traverseVisible(o=>{
+          if(!o.isMesh)return;
+          for(let n=o;n;n=n.parent)if(n.userData.fx)return;
+          mat.multiplyMatrices(view,o.matrixWorld);
+          const attr=o.geometry.attributes.position;
+          for(let i=0;i<attr.count;i+=Math.ceil(attr.count/250))box.expandByPoint(point.fromBufferAttribute(attr,i).applyMatrix4(mat));
+        });
+        assert.ok(box.min.x>-.98&&box.max.x<.98&&box.min.y>-.98&&box.max.y<.98,kind+' '+stage+' 出框 '+JSON.stringify(box));
+        assert.ok(box.max.y-box.min.y<1.6,kind+' '+stage+' 过高');
+      }
+      turn.remove(b.g);
+    }
     assert.ok(b.g.userData.chibi&&b.mouth.parent&&b.top.parent&&b.jaw.parent&&b.hand.parent,kind);
     if(kind!=='dijiang')assert.equal(b.eyes.length,2,kind);
     for(const t of [0,.45,1.3]){

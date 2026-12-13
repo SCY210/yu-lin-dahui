@@ -43,7 +43,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;color:var(
 </section>
 <script src="three.min.js"></script>
 <script src="motion.js?v=20261213energy1"></script>
-<script src="kit.js?v=20261213plush1"></script>
+<script src="kit.js?v=20261213plush1&fit=1"></script>
 <script src="styles.js?v=20261213plush1"></script>
 <script src="shanhai.js?v=20261213plush1" data-compact="true"></script>
 <script src="glb-pets.js?v=20261213plush1"></script>
@@ -160,13 +160,14 @@ function attach(x, B) {
   const root = new THREE.Group(), turn = new THREE.Group(); turn.add(B.g); root.add(turn);
   B.g.updateMatrixWorld(true);
   const box = K.bounds(B.g), size = box.getSize(new THREE.Vector3());
-  const k = (B.egg ? layout.h * 0.72 : layout.h) / Math.max(0.8, size.y);
+  const unit = B.egg ? .72 / Math.max(.8, size.y) : K.groupScale(size, 1, .8, 1.28);
+  const k = layout.h * unit;
   root.scale.setScalar(k);
   const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.004 / k;
   sh.scale.setScalar(Math.max(size.x, size.z) * 0.75 + 0.2); root.add(sh);
   root.position.copy(x.home); world.add(root);
   const tag = document.createElement('span'); tag.className = 'tag'; tagsEl.appendChild(tag);
-  Object.assign(x, { B, root, turn, tag, height: size.y * k, scale: k, top: (box.max.y + 0.08) * k, yaw: rnd(-0.6, 0.6), target: null,
+  Object.assign(x, { B, root, turn, tag, unit, shadow: sh, height: size.y * k, scale: k, top: (box.max.y + (B.lift || 0) + 0.08) * k, yaw: rnd(-0.6, 0.6), target: null,
     restUntil: clock() + rnd(0.5, 4), act: null, t0: 0, dur: 0, blinkAt: rnd(1, 4), blinkT: -9, phase: rnd(0, 6) });
   label(x);
 }
@@ -179,6 +180,12 @@ function planLayout() {
   const n = Math.max(1, wanted.length), w = canvas.clientWidth || 360, hgt = canvas.clientHeight || 360, aspect = w / hgt;
   const h = n > 12 ? 0.95 : n > 6 ? 1.05 : n > 2 ? 1.2 : 1.35, area = n * h * h * 1.9 + 0.5;
   const ratio = Math.max(1.1, Math.min(2.2, aspect * 1.25)), rz = Math.sqrt(area / (Math.PI * ratio)), rx = rz * ratio;
+  // 增减同屏灵宠时，已在场的也使用新的尺寸，避免与新入场的比例不一致。
+  if (layout.h !== h) for (const x of P.values()) if (x.root) {
+    const next = h * x.unit, ratio = next / x.scale;
+    x.scale = next; x.height *= ratio; x.top *= ratio;
+    x.root.scale.setScalar(next); x.shadow.position.y = .004 / next;
+  }
   layout = { rx, rz, h, n };
   ground.scale.set(rx + h * 0.55, 1, rz + h * 0.55);
   frame();
@@ -238,6 +245,8 @@ function animate(x, now, dt) {
     if (!x.target && now > x.restUntil) {
       const a = rnd(0, Math.PI * 2), r = rnd(0.2, 0.75) * layout.h;
       x.target = x.home.clone().add(tmp.set(Math.cos(a) * r, 0, Math.sin(a) * r * 0.8));
+      const edge = Math.hypot(x.target.x/layout.rx, x.target.z/layout.rz);
+      if (edge > .9) x.target.multiplyScalar(.9/edge);
     }
     if (x.target) {
       tmp.copy(x.target).sub(x.root.position); tmp.y = 0; const d = tmp.length();

@@ -83,7 +83,7 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
   </section>
 <script src="three.min.js"></script>
 <script src="motion.js?v=20261213energy1"></script>
-<script src="kit.js?v=20261213plush1"></script>
+<script src="kit.js?v=20261213plush1&fit=1"></script>
 <script src="styles.js?v=20261213plush1"></script>
 <script src="shanhai.js?v=20261213plush1"></script>
 <script src="glb-pets.js?v=20261213plush1"></script>
@@ -377,6 +377,7 @@ function attachPet(next) {
   if (B) { root.remove(B.g); disposeTree(B.g); }
   B = next;
   root.scale.setScalar(1);
+  if (!B.egg && !B.empty) B.frame = K.profile(B);
   if (B.setProgress) B.setProgress(st.hatch / HATCH_FULL);
   B.racket = makeRacket(); B.racket.visible = false; (B.hand || B.head).add(B.racket);
   B.stars = new THREE.Group(); B.stars.position.copy(B.top.position).y -= 0.04; B.stars.visible = false; B.top.parent.add(B.stars);
@@ -840,20 +841,8 @@ function update(now, dt) {
 function resize() {
   const w = stageEl.clientWidth, h = stageEl.clientHeight; if (!w || !h) return;
   renderer.setSize(w, h, false); camera.aspect = w / h;
-  // Close enough that the pet fills the view; on narrow screens the platform's rim may run past the edges.
-  const frameY = B && B.frameY || 0.78;
-  let dist = Math.max(4.9, 5.1 / camera.aspect);
-  if (B && B.g.userData.modelId) {
-    // 长尾模型转到侧面仍须完整入镜；普通灵宠保持原来的取景。
-    const bounds = K.bounds(B.g), x = Math.max(Math.abs(bounds.min.x), Math.abs(bounds.max.x)), z = Math.max(Math.abs(bounds.min.z), Math.abs(bounds.max.z));
-    const halfAngle = Math.atan(Math.tan(17.5 * Math.PI / 180) * camera.aspect);
-    dist = Math.max(dist, (Math.hypot(x, z) + 0.15) / Math.sin(halfAngle));
-  }
-  if (B) {
-    // 化形飘起来（lift，上下浮动）或头冠很高的灵宠：最高时头顶也要在画面里，不够就把镜头往后拉（2026-12-10）。
-    const top = K.bounds(B.g).max.y - root.position.y + (B.lift ? B.lift + 0.1 : 0) + 0.15, half = 17.5 * Math.PI / 180;
-    for (let i = 0; i < 60 && Math.atan2(top - 1.9, dist) + Math.atan2(1.9 - frameY, dist) > half; i++) dist += 0.1;
-  }
+  const {y: frameY, distance: dist} = B?.frame ? K.stageView(B.frame, camera.aspect, B.frameY)
+    : {y: .78, distance: Math.max(4.9, 5.1 / camera.aspect)};
   camera.position.set(0, 1.9, dist); camera.lookAt(0, frameY, 0); camera.updateProjectionMatrix();
 }
 const motion = window.LingMotion;
