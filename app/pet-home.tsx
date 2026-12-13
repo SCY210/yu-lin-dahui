@@ -385,8 +385,8 @@ function FeedButton({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open
  const eggs=foods.filter(x=>x.stage==='egg').length,same=foods.length-eggs;
  const ask=()=>open('喂灵宠','petFeed',{petId:pet.id,foodId:foods[0].id},[{key:'foodId',label:'喂掉哪一只',type:'select',
   options:foods.map(x=>[x.id,`${x.stage==='egg'?label(x.kind)+'灵蛋':title(x)} · ${petStageNames[x.stage]}${x.stage==='egg'?(x.kind===pet.kind?`（同种，+${double}）`:''):` Lv.${x.level}`}`]),
-  optionView:id=>{const x=foods.find(y=>y.id===id)!;return <PetOption kind={x.kind} stage={x.stage} name={x.stage==='egg'?label(x.kind)+'灵蛋':title(x)} note={x.stage==='egg'?`灵蛋${x.kind===pet.kind?`（同种，亲密 +${double}）`:''}${x.hatch>0?` · 已孵 ${Math.round(x.hatch*10)/10} 局`:''}`:`${petStageNames[x.stage]} Lv.${x.level}`}/>}}],v=>({petId:v.petId,foodId:v.foodId}),
-  `把一只重复的${label(pet.kind)}或一颗同属性（${petInfo(pet.kind)?.element}）的灵蛋喂给「${title(pet)}」，加 ${petFeedAffinity} 亲密；喂同一种的${label(pet.kind)}灵蛋翻倍，加 ${double}。喂默认选的这只${result}。等级越高，升级所需亲密越多，可能需要喂多只才能升级。喂掉的那只就没了，它的亲密、局数和战绩都不会留下，仓库有灵宠或灵蛋时会自动补位。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。`);
+  optionView:id=>{const x=foods.find(y=>y.id===id)!;return <PetOption kind={x.kind} stage={x.stage} name={x.stage==='egg'?label(x.kind)+'灵蛋':title(x)} note={x.stage==='egg'?`灵蛋${x.kind===pet.kind?`（同种，亲密 +${double}）`:''}${x.inNest?' · 孵化中':''}${x.hatch>0?` · 已孵 ${Math.round(x.hatch*10)/10} 局`:''}`:`${petStageNames[x.stage]} Lv.${x.level}`}/>}}],v=>({petId:v.petId,foodId:v.foodId}),
+  `把一只重复的${label(pet.kind)}或一颗同属性（${petInfo(pet.kind)?.element}）的灵蛋喂给「${title(pet)}」，加 ${petFeedAffinity} 亲密；喂同一种的${label(pet.kind)}灵蛋翻倍，加 ${double}。喂默认选的这只${result}。等级越高，升级所需亲密越多，可能需要喂多只才能升级。喂掉的那只就没了，它的亲密、局数和战绩都不会留下，仓库有灵宠或灵蛋时会自动补位。孵化巢里的蛋也能喂，喂掉后它的孵化进度就没了，仓库里下一颗蛋接着进孵化巢。宗主赠予的、被羁押的和正带着的不能喂掉。`);
  return <ItemTile kind="egg" color={eggColor[foods[0].kind]} name={same?'喂同种':'喂灵蛋'} sub={`可喂 ${foods.length}`} label={`${same?'喂同种或灵蛋':'喂灵蛋'} · +${top>low?`${low}～${top}`:top} 亲密（可喂 ${foods.length} 只）`} disabled={busy} onClick={ask}/>;
 }
 

@@ -512,7 +512,7 @@ export function petBreak(s:State,a:Account,input:unknown,now:number){
  if(egg){
   if(egg.hatchedAt)fail('只有还没破壳的灵蛋能当破境丹用');
   if(egg.kind!==pet.kind)fail('只有同一种的灵蛋能当破境丹用');
-  const why=notFood(h,egg,now);if(why)fail(why.replace('喂掉','当破境丹用'));
+  const why=notFood(h,egg,now,true);if(why)fail(why.replace('喂掉','当破境丹用'));
  }
  else if(c.useHeld){if(!(h.breaks??0))fail(`储物戒里没有${petBreakItem.name}`)}
  else{
@@ -634,12 +634,13 @@ export function petEggSell(s:State,a:Account,input:unknown,now:number){
  appendTreasureLedger(s,{playerId:p.id,delta:price,kind:'refund',reason:'卖灵蛋',actor:a.id,at:now,requestId:c.requestId});
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petEggSell',reason:'卖灵蛋',changes:{playerId:p.id,petId:egg.id,kind:egg.kind,price,...(egg.price!==undefined?{paid:egg.price}:{}),requestId:c.requestId}});
 }
-function notFood(h:PetHolding,food:PetRecord,now:number){
+/** 孵化巢里的蛋也能喂（2026-12-13 宗主）；当破境丹用仍要先拿出来（forBreak）。 */
+function notFood(h:PetHolding,food:PetRecord,now:number,forBreak=false){
  if(food.source==='support')return '绑定灵蛋和绑定灵宠不能喂掉';
  if(food.source==='gift')return '宗主赠予的灵宠不能喂掉';
  if(activeCapture(food,now))return '被羁押的灵宠不能喂掉';
  if(carriedOwnPet(h,now)?.id===food.id)return '正带着的灵宠不能喂掉，先换一只携带';
- if(h.nest===food.id)return '孵化巢里的蛋不能喂掉，先把它拿出来';
+ if(forBreak&&h.nest===food.id)return '孵化巢里的蛋不能喂掉，先把它拿出来';
 }
 /** 喂灵蛋只限同属性（2026-12-13 起按宗主要求，之前 2026-12-11 起不限种类）：没破壳的灵蛋只能喂给同属性的已破壳灵宠（sameElement），
  * 同一种的翻倍（feedGainOf）；已破壳的仍只能喂给同一种。 */
@@ -658,7 +659,10 @@ export function petFeed(s:State,a:Account,input:unknown,now:number){
  const why=notFood(h,food,now);if(why)fail(why);
  const before=petLevelOf(pet);
  const affinity=petAffinityOf(pet),gain=feedGainOf({kind:food.kind,hatched:!!food.hatchedAt},pet);pet.affinity+=fedAffinity(affinity,pet.kind,gain)-affinity;
+ const fromNest=h.nest===food.id;
  removePet(h,food,storageClock(s,p,now));
+ // 喂掉孵化巢里的蛋：巢空出来，换上仓库里下一颗没孵的
+ if(fromNest){h.nest=undefined;const next=petSlots(h).stored.find(x=>!x.hatchedAt);if(next)nestIfEmpty(h,next,now)}
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petFeed',reason:food.hatchedAt?'把重复的灵宠喂给同种灵宠':food.kind===pet.kind?'把灵蛋喂给同种灵宠（亲密翻倍）':'把灵蛋喂给同属性的别种灵宠',changes:{playerId:p.id,petId:pet.id,foodId:food.id,kind:food.kind,gain,level:[before,petLevelOf(pet)],requestId:c.requestId}});
  return pet;
 }

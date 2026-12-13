@@ -412,7 +412,7 @@ test('移出孵化巢 (2026-12-12): the only egg comes back out to the ring, kee
  const main:PetRecord={id:crypto.randomUUID(),kind:'kun',at:t0,source:'shop',affinity:0,hatchedAt:t0};holding(p).items.push(main); // 风, like the 灵雀 egg
  assert.equal(p.pets!.nest,egg.id,'the only egg sits in the nest');
  play(s,t0+hour,2);
- assert.throws(()=>petFeed(s,m,{petId:main.id,foodId:egg.id,requestId:crypto.randomUUID()},t0+4*hour),/孵化巢/);
+ assert.ok(view(s,'B',t0+4*hour).items.find(x=>x.id===main.id)!.foods.includes(egg.id),'孵化巢里的蛋也能喂（2026-12-13）');
  petNestOut(s,m,{petId:egg.id},t0+4*hour);
  assert.equal(p.pets!.nest,undefined,'the nest is empty');
  petNestOut(s,m,{petId:egg.id},t0+4*hour);assert.equal(s.audits.filter(x=>x.action==='petNestOut').length,1,'once out, again is nothing');
@@ -549,11 +549,11 @@ test('喂同种灵宠: a duplicate fed to a hatched pet of the same kind gives e
  const main=mk({affinity:50}),dup=mk({affinity:400}),egg=mk({hatchedAt:undefined}),carried=mk(),nest=mk({hatchedAt:undefined}),other=mk({kind:'phoenix'}),otherEgg=mk({kind:'phoenix',hatchedAt:undefined}),windEgg=mk({kind:'qing',hatchedAt:undefined});
  const gift=petGift(s,owner,{playerId:'B',kind:'fire'},t0);
  p.pets!.carry=[{petId:carried.id,at:t0}];p.pets!.nest=nest.id;
- assert.deepEqual(view(s,'B',t0).items.find(x=>x.id===main.id)!.foods.sort(),[dup.id,egg.id,otherEgg.id].sort(),'背包里的重复灵宠，和仓库里同属性的灵蛋（2026-12-13 灵蛋只放仓库）');
- assert.deepEqual(view(s,'B',t0).items.find(x=>x.id===other.id)!.foods.sort(),[egg.id,otherEgg.id].sort(),'已破壳的只从背包选，灵蛋从仓库选');
+ assert.deepEqual(view(s,'B',t0).items.find(x=>x.id===main.id)!.foods.sort(),[dup.id,egg.id,nest.id,otherEgg.id].sort(),'背包里的重复灵宠，和仓库里同属性的灵蛋（2026-12-13 灵蛋只放仓库）');
+ assert.deepEqual(view(s,'B',t0).items.find(x=>x.id===other.id)!.foods.sort(),[egg.id,nest.id,otherEgg.id].sort(),'已破壳的只从背包选，灵蛋从仓库选（孵化巢里的也算）');
  assert.equal(view(s,'B',t0).items.find(x=>x.id===main.id)!.nextAffinity,100,'Lv.3 of a common pet: 100');
  assert.throws(()=>petFeed(s,b,{petId:main.id,foodId:gift.id,requestId:crypto.randomUUID()},t0),/宗主赠予/);
- for(const [food,why] of [[carried,/正带着/],[nest,/孵化巢/],[other,/只能喂给同一种/],[main,/自己/]] as const)
+ for(const [food,why] of [[carried,/正带着/],[other,/只能喂给同一种/],[main,/自己/]] as const)
   assert.throws(()=>petFeed(s,b,{petId:main.id,foodId:food.id,requestId:crypto.randomUUID()},t0),why);
  assert.throws(()=>petFeed(s,b,{petId:egg.id,foodId:dup.id,requestId:crypto.randomUUID()},t0),/已经破壳/);
  assert.throws(()=>petFeed(s,b,{petId:main.id,foodId:gift.id,requestId:crypto.randomUUID()},t0),/宗主赠予/);
@@ -572,6 +572,9 @@ test('喂同种灵宠: a duplicate fed to a hatched pet of the same kind gives e
  assert.ok(view(s,'B',t0).eggs.some(x=>x.id===windEgg.id),'the 灵雀 egg is in the warehouse');
  assert.throws(()=>petFeed(s,b,{petId:main.id,foodId:windEgg.id,requestId:crypto.randomUUID()},t0),/同属性/);
  assert.ok(!petView(s,b,undefined,t0).items.find(x=>x.id===main.id)!.foods!.includes(windEgg.id),'not offered either');
+ // 孵化巢里的蛋也能喂 (宗主 2026-12-13): the nest frees up and the next egg in the warehouse goes in
+ const nestBefore=main.affinity;await apply(s,b,'petFeed',{petId:main.id,foodId:nest.id,requestId:crypto.randomUUID()},t0);
+ assert.equal(main.affinity,nestBefore+600,'same kind: double');assert.ok(!p.pets!.items.some(x=>x.id===nest.id));assert.equal(p.pets!.nest,windEgg.id,'下一颗蛋进孵化巢');
  main.affinity=affinityFor(17,'fire');const last=mk();petFeed(s,b,{petId:main.id,foodId:last.id,requestId:crypto.randomUUID()},t0);
  assert.equal(petLevel(main.affinity,'fire'),17,'高等级喂一只不再保底升级');assert.equal(main.affinity,affinityFor(17,'fire')+300);
  assert.throws(()=>petFeed(s,acct(s,'C'),{petId:main.id,foodId:carried.id,requestId:crypto.randomUUID()},t0));
