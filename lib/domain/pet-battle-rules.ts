@@ -5,12 +5,12 @@ import {isNature,petNatures,type NatureId} from './pet-natures';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=39;
+export const battleRulesVersion=40;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
  * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）；v21 等级压制从相差 10 级才开始（levelGrace）；v22 技能每级差距加大（skillGrowth）。 v24 秘术高一档（artTierSince）：每个秘术 Lv.1 就和灵宠自己最强的招差不多，修满明显更强。v25 普攻也能换掉（freeLoadoutSince）：四个携带技能随便选，四个都在冷却时本能地普通攻击一下。v26 固定出手顺序（turnOrderSince）：只有第一回合抽先后手，之后每回合同样的顺序，不再连着动两次；先出手的招和护体、偷袭照约战的意思算。；v28 昆仑四灵重调攻击（powerFrom）：三大护法回到珍稀一档，昆仑白泽比可买到的灵宠略强，首领战的首领仍按 v27（bossPowerV）；v29 白泽三项机制（baizeSince）并重调攻击；v31 白泽越级（baizeLift）；v32 去掉白泽越级，加强白泽技能倍数和数值（baizePower）；v33 白泽图（baizeBook）
  * v34 玄武的玄甲只挡一招，化形玄武的不动明王少回血；v35 化形樱冠六角樱华蚀愈（wiltRule）。
- * v36 只降低雷纹白虎的虎踞蓄力和九霄神雷伤害。v37 撤掉樱华蚀愈（wiltRule.until）。v38 不动明王降低回复，低气血时才护体两回合。v39 白泽技能倍率调高（baizeBookUp）。 */
+ * v36 只降低雷纹白虎的虎踞蓄力和九霄神雷伤害。v37 撤掉樱华蚀愈（wiltRule.until）。v38 不动明王降低回复，低气血时才护体两回合。v39 白泽技能倍率调高（baizeBookUp）；v40 知万物 ×1.2（baizeCryUp）。 */
 export const replayableFrom=2;
 /** 白泽的机制（v29 起，2026-12-12 宗主：白泽太弱了，加点机制）。洞悉万物：它的攻击不被五行克制减伤，对方的闪避（潜伏、扶摇、
  * 魂印以外的）对它无效；昆仑神火：暴击率翻倍（18% → 36%）；瑞兽不灭：复活以后本场攻击 ×1.2（神威）。斗法、约战、团体战和首领战里的灵宠
@@ -28,7 +28,9 @@ export const baizeBook={since:33,max:2,plume:1.45,crit:0.3,cry:0.7,burst:1.25,he
  * 暴击率、回春、层数不变。模拟（Lv.20，对珍稀和赠予 18 种）：不带秘术三个形态（5/20/30 级）平均约 72% → 82%；化形带昆仑神火、瑞兽不灭、
  * 三昧真火、破军，对手各带模拟里最好的四招，约 61% → 67%。首领不变（isBaize）。 */
 export const baizeBookUp={since:39,plume:1.7,cry:0.85,burst:1.3} as const;
-const bookOf=(v:number)=>v>=baizeBookUp.since?baizeBookUp:baizeBook;
+/** 知万物再调高（v40，2026-12-13 宗主：知万物改成 1.2）：×0.85 → ×1.2，命中降攻和满图回春不变。 */
+export const baizeCryUp={since:40,cry:1.2} as const;
+const bookOf=(v:number)=>v>=baizeCryUp.since?{...baizeBookUp,cry:baizeCryUp.cry}:v>=baizeBookUp.since?baizeBookUp:baizeBook;
 const usesBook=(f:{kind:PetKind},v:number)=>v>=baizeBook.since&&isBaize(f,v);
 export const bookFull=(me:Pick<Side,'insight'>)=>me.insight===baizeBook.max;
 export const bookBurst=(me:Pick<Side,'insight'>,id:SkillId,v:number=battleRulesVersion)=>bookFull(me)&&id==='plume'?bookOf(v).burst:1;
@@ -394,7 +396,7 @@ export const petSkills:Record<PetKind,[Skill,Skill,Skill,Skill]>={
  baize:[
   sk('basic','灵角','普通攻击，满图时保留层数',0),
   sk('plume','昆仑神火','伤害 ×1.7，暴击率 30%。满图命中消耗 2 层发动破妄，本招伤害 +30%'),
-  sk('cry','知万物','伤害 ×0.85，命中使对方攻击 −20% 三回合。满图命中消耗 2 层发动回春，回复上限 10% 的气血'),
+  sk('cry','知万物','伤害 ×1.2，命中使对方攻击 −20% 三回合。满图命中消耗 2 层发动回春，回复上限 10% 的气血'),
   sk('rebirth','瑞兽不灭','首次倒下以 40% 气血重生，白泽图蓄满，昆仑神火冷却清零（自动）',99)],
 };
 /** 换过技能的种类以前的技能：规则版本小于 until 的战报（回放、还没打完的约战）照旧用这些。 */

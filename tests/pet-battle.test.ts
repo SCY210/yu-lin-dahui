@@ -681,8 +681,8 @@ test('同档斗法（v33，白泽 v39 调高）：三大护法和绯月九尾约
   return w/c};
  for(const stage of ['baby','adult','ascend'] as const){
   for(const k of ['wolf','panda','leopard','feiyue'] as const){const r=rate(k,stage);assert.ok(r>0.44&&r<0.57,`${k} ${stage}: ${r}`)}
-  // v39（2026-12-13 宗主：白泽技能倍率太低）：约 70% → 80%～83%
-  const r=rate('baize',stage),a=rate('arceus',stage);assert.ok(r>0.74&&r<0.88,`baize ${stage}: ${r}`);
+  // v39（2026-12-13 宗主：白泽技能倍率太低）：约 70% → 80%～83%；v40 知万物 ×1.2：成年约 87%、化形约 92%（幼体没有知万物，约 80%）
+  const r=rate('baize',stage),a=rate('arceus',stage);assert.ok(r>0.74&&r<0.96,`baize ${stage}: ${r}`);
   assert.ok(r>a+0.03,`arceus ${stage}: ${a} vs ${r}`);
  }
 });

@@ -150,3 +150,11 @@ test('v39 白泽倍率调高：昆仑神火 ×1.7、知万物 ×0.85、破妄 +3
  const boss=bossFighter({kind:'baize',name:'白泽',level:20,hp:5000,max:5000,boost:1,guard:3});
  assert.equal(moveBase('plume',boss,39),moveBase('plume',boss,38),'首领不变');
 });
+
+test('v40 知万物 ×1.2，神火和破妄照 v39，第 39 版战报照旧，首领不变',()=>{
+ assert.equal(moveBase('cry',f('baize'),39),0.85);assert.equal(moveBase('cry',f('baize'),40),1.2);
+ assert.equal(moveBase('plume',f('baize'),40),1.7);assert.equal(bookBurst({insight:2},'plume',40),1.3);
+ assert.match(movesOf(f('baize'),40)[2].effect,/×1\.2，命中/);
+ const boss=bossFighter({kind:'baize',name:'白泽',level:20,hp:5000,max:5000,boost:1,guard:3});
+ assert.equal(moveBase('cry',boss,40),moveBase('cry',boss,39),'首领不变');
+});
