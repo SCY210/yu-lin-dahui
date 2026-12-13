@@ -70,33 +70,34 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
     <button class="item snd" id="soundBtn" type="button" aria-pressed="true">音效 开</button>
   </div>
 <script src="three.min.js"></script>
-<script src="kit.js?v=20261213spirit1"></script>
-<script src="glb-pets.js?v=20261213spirit1"></script>
-<script src="pets/qing.js?v=20261213spirit1"></script>
-<script src="pets/fire.js?v=20261213spirit1"></script>
-<script src="pets/water.js?v=20261213spirit1"></script>
-<script src="pets/axolotl.js?v=20261213spirit1"></script>
-<script src="pets/dragon.js?v=20261213spirit1"></script>
-<script src="pets/phoenix.js?v=20261213spirit1"></script>
-<script src="pets/qilin.js?v=20261213spirit1"></script>
-<script src="pets/tiger.js?v=20261213spirit1"></script>
-<script src="pets/turtle.js?v=20261213spirit1"></script>
-<script src="pets/kun.js?v=20261213spirit1"></script>
-<script src="pets/duck.js?v=20261213spirit1"></script>
-<script src="pets/moon.js?v=20261213spirit1"></script>
-<script src="pets/fairy.js?v=20261213spirit1"></script>
-<script src="pets/psyduck.js?v=20261213spirit1"></script>
-<script src="pets/arceus.js?v=20261213spirit1"></script>
-<script src="pets/pikachu.js?v=20261213spirit1"></script>
-<script src="pets/wolf.js?v=20261213spirit1"></script>
-<script src="pets/panda.js?v=20261213spirit1"></script>
-<script src="pets/leopard.js?v=20261213spirit1"></script>
-<script src="pets/baize.js?v=20261213spirit1"></script>
-<script src="pets/fuzhu.js?v=20261213spirit1"></script>
-<script src="pets/bifang.js?v=20261213spirit1"></script>
-<script src="pets/dijiang.js?v=20261213spirit1"></script>
-<script src="pets/puni.js?v=20261213spirit1"></script>
-<script src="pets/feiyue.js?v=20261213spirit1"></script>
+<script src="kit.js?v=20261213sculpt1"></script>
+<script src="shanhai.js?v=20261213sculpt1"></script>
+<script src="glb-pets.js?v=20261213sculpt1"></script>
+<script src="pets/qing.js?v=20261213sculpt1"></script>
+<script src="pets/fire.js?v=20261213sculpt1"></script>
+<script src="pets/water.js?v=20261213sculpt1"></script>
+<script src="pets/axolotl.js?v=20261213sculpt1"></script>
+<script src="pets/dragon.js?v=20261213sculpt1"></script>
+<script src="pets/phoenix.js?v=20261213sculpt1"></script>
+<script src="pets/qilin.js?v=20261213sculpt1"></script>
+<script src="pets/tiger.js?v=20261213sculpt1"></script>
+<script src="pets/turtle.js?v=20261213sculpt1"></script>
+<script src="pets/kun.js?v=20261213sculpt1"></script>
+<script src="pets/duck.js?v=20261213sculpt1"></script>
+<script src="pets/moon.js?v=20261213sculpt1"></script>
+<script src="pets/fairy.js?v=20261213sculpt1"></script>
+<script src="pets/psyduck.js?v=20261213sculpt1"></script>
+<script src="pets/arceus.js?v=20261213sculpt1"></script>
+<script src="pets/pikachu.js?v=20261213sculpt1"></script>
+<script src="pets/wolf.js?v=20261213sculpt1"></script>
+<script src="pets/panda.js?v=20261213sculpt1"></script>
+<script src="pets/leopard.js?v=20261213sculpt1"></script>
+<script src="pets/baize.js?v=20261213sculpt1"></script>
+<script src="pets/fuzhu.js?v=20261213sculpt1"></script>
+<script src="pets/bifang.js?v=20261213sculpt1"></script>
+<script src="pets/dijiang.js?v=20261213sculpt1"></script>
+<script src="pets/puni.js?v=20261213sculpt1"></script>
+<script src="pets/feiyue.js?v=20261213sculpt1"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -546,11 +547,11 @@ shuttleBtn.addEventListener('pointerdown', e => { audioInit(); e.preventDefault(
 shuttleBtn.addEventListener('pointerup', e => {
   if (!sw || e.pointerId !== sw.id) return;
   let dx = e.clientX - sw.x, dy = sw.y - e.clientY, ms = Math.max(60, performance.now() - sw.t);
-  if (dy < 25) { dx = (Math.random() - 0.5) * 120; dy = 150; ms = 160; }
+  if (dy < 25) { dx = (Math.random() - 0.5) * 120; dy = 150; ms = B?.tapThrowMs || 160; }
   sw = null; throwShuttle(dx, dy, ms);
 });
 shuttleBtn.addEventListener('pointercancel', () => { sw = null; });
-shuttleBtn.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); audioInit(); throwShuttle((Math.random() - 0.5) * 120, 150, 160); } });
+shuttleBtn.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); audioInit(); throwShuttle((Math.random() - 0.5) * 120, 150, B?.tapThrowMs || 160); } });
 
 function walkTo(x, z, dt, speed) {
   const dx = x - A.pos.x, dz = z - A.pos.z, d = Math.hypot(dx, dz);
@@ -573,7 +574,12 @@ function updateShot(now, dt) {
     if (s.reach && !s.jumped && s.land.t - s.t < 0.3) { s.jumped = true; play('hop', 0.5); }
     const bw = beakWorld(), hd = Math.hypot(s.pos.x - A.pos.x, s.pos.z - A.pos.z), rr = Math.hypot(s.pos.x, s.pos.z);
     if (s.reach && s.vel.y < 0 && s.pos.y <= bw.y + 0.15 && hd < 0.6) {
-      s.state = 'carry'; const ws = B.mouth.parent.getWorldScale(tmp2).x; B.mouth.parent.add(s.mesh); s.mesh.position.copy(B.mouth.position); s.mesh.position.z += 0.04 / ws; s.mesh.rotation.set(-Math.PI / 2, 0, 0); s.mesh.scale.setScalar(1.3 / ws);
+      s.state = 'carry';
+      // 带局部头部动画的模型让球随口部锚点移动。
+      const grip = B.carryAnchor || B.mouth.parent, ws = grip.getWorldScale(tmp2).x;
+      grip.add(s.mesh);
+      if (B.carryAnchor) s.mesh.position.set(0, 0, 0); else s.mesh.position.copy(B.mouth.position);
+      s.mesh.position.z += 0.04 / ws; s.mesh.rotation.set(-Math.PI / 2, 0, 0); s.mesh.scale.setScalar(1.3 / ws);
       chirp(3, 1.2); burst('✦', 'spark', 4);
     } else if ((rr <= R_PLAT && s.pos.y <= 0.07) || s.pos.y < -1.2) {
       s.state = 'miss'; s.t1 = now;

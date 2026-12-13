@@ -12,209 +12,255 @@
       win: ['此路已开。'], night: ['你且歇息，长夜由我守。']
     },
     stageNotes: { baby:'寒潭醒角，初踏霜原。', adult:'背负冰脊，四角擎霜。', ascend:'白鬃化作极光，鹿角托起冰川。' },
-    build(K, stage) {
-      const { R, baby, spirit, group, wing, hull, blade, eye, glow, ring, lock, tuft, filigree, jewel, finish } = K.sculpt(stage);
-      const { body, head, crest, tail } = R;
-      const night = 0x091731, marine = 0x115596, ice = 0x4afafb, snow = 0xe9ffff;
-      const glacier = [night,marine,0x04c4e7,snow], pearl = [0x204376,0x9eeaf9,0xffffff], gold = [0x703919,0xffc674,0xfff6bb];
-      const y = baby ? 0.62 : spirit ? 0.94 : 0.89;
-      R.g.userData.modelId = 'fuzhu';
-      R.centerY = y;
-      R.hover = false;
-      R.g.scale.setScalar(baby ? 0.91 : spirit ? 0.795 : 0.87);
-      const chest = group(body,0,y,-0.05);
-      chest.rotation.y = -0.5;
-      chest.rotation.x = spirit ? -0.32 : baby ? 0.12 : -0.1;
-      hull(chest,'belly',pearl,[[-0.36,0,0,0.19],[-0.28,0.214,0.487,0.142],[-0.056,0.34,0.755],[0.141,0.338,0.745],[0.298,0.228,0.603],[0.36,0,0,0.212]]);
-      const rise = baby ? 0.382 : spirit ? 0.77 : 0.66;
-      head.position.set(-0.2,y+rise,0.519);
-      head.scale.setScalar(baby ? 1.09 : 0.95);
-      const neck = group(body,-0.196,y,0.27);
-      hull(neck,'belly',[marine,0xffffff,0x84b9dd],[[-0.24,0,0],[-0.032,0.305,0.341],[rise*0.46,0.23,0.29,0.071],[rise,0.155,0.19,0.158],[rise+0.086,0,0,0.147]]);
-      hull(head,'head',[0x567398,snow,0xe6ffff,0xa0e6f4],[[-0.345,0,0,0.39],[-0.299,0.115,0.177,0.318],[-0.152,0.225,0.327,0.127],[0,0.283,0.318,0.026],[0.199,0.239,0.244,-0.052],[0.302,0,0,-0.094]]);
-      hull(head,'head',[night,0x1d3853,night],[[-0.288,0,0,0.482],[-0.246,0.102,0.064,0.478],[-0.19,0.084,0.046,0.485],[-0.168,0,0,0.431]],8);
-      R.mouth.position.set(0,-0.285,0.535);
-      R.jaw.position.set(0,-0.265,0.304);
-      blade(R.jaw,'head',pearl,[[0,-0.012,0,0.083],[0,-0.054,0.123,0.088],[0,-0.031,0.192,0]],0.38);
-      R.hand.position.set(0.309,y-0.16,0.482);
-      const height = baby ? 0.53 : spirit ? 1.2 : 0.96;
-      R.top.position.y = height+0.2;
-      const veils=[], wisps=[], mantles=[], legs=[];
-      const deep=[0x132347,0x10618b,0x6cdcfa,0xd7fffd];
-      const frost=[0x516f98,0xbdd9ec,0xf8fdff,0xffffff];
-      for (const s of [-1,1]) {
-        eye(s,0.177,-0.039,0.307,baby ? 0.91 : 0.81,ice,0.58);
-        const cut = (colors,pts,depth,lit) => blade(head,'head',colors,pts.map(([x,...rest])=>[s*x,...rest]),depth,lit);
-        cut([0x18365b,0x277697,0xf1ffff],[[0.036,-0.032,0.356,0.012],[0.163,0.077,0.293,0.054],[0.306,0.128,0.124,0.06],[0.398,0.239,-0.071,0]]);
-        cut([night,marine,ice],[[0.11,-0.096,0.343,0],[0.212,-0.105,0.242,0.036],[0.261,-0.184,0.128,0.018],[0.302,-0.27,0.109,0]]);
-        const ear = wing(head,s,s*0.193,0.056,-0.098);
-        blade(ear,'wing',pearl,[[0,0,0,0.064],[s*0.178,0.076,-0.078,0.105],[s*0.41,0.094,-0.268,0]],0.69);
-        blade(ear,'wing',[night,ice],[[0,0,0.032,0],[s*0.179,0.071,0.019,0.071],[s*0.363,0.097,-0.205,0]],0.21);
-        for(let i=0;i<4;i++)tuft(ear,'wing',frost,[s*.04,.012,.033],[s*.149,.013+i*.016,.055],
-          [s*(.213+.02*i),.003+i*.018,-.029],.024);
-        // 前角锐直，后角横向生出冰枝；四角各由独立角座长出。
-        for (const outer of [true,false]) {
-          const horn = group(head,s*(outer ? 0.193 : 0.105),0.125,outer ? -0.14 : 0.073);
-          horn.name = 'antler';
-          horn.scale.set(s*height,height,height);
-          const axis = outer ? [[0,0,0,0.114],[0.176,0.297,-0.109,0.084],[0.537,0.453,-0.191,0.071],[0.734,0.65,-0.248,0.052],[0.809,0.997,-0.124,0]]
-            : [[0,0,0,0.078],[0.07,0.213,0.005,0.067],[0.282,0.503,-0.033,0.043],[0.294,0.813,0.077,0]];
-          blade(horn,'head',glacier,axis,0.97);
-          blade(horn,'head',gold,axis.slice(0,3).map(([x,y,z,r],i)=>[x,y,z+r*0.95,i===2?0:r*0.26]),0.41,true);
-          for(let j=0;j<(baby?1:3);j++){
-            const t=.28+j*.155;
-            const band=ring(horn,0xffcf76,(outer?.114:.078)-t*(outer?.029:.011),.009,
-              axis[1][0]*t,axis[1][1]*t,axis[1][2]*t);
-            band.quaternion.setFromUnitVectors(K.V(0,0,1),K.V(...axis[1]).normalize());
-          }
-          if (!baby && outer) {
-            for (const [x,h,z,dx,dy] of [[0.299,0.351,-0.14,0.045,0.359],[0.529,0.45,-0.19,0.055,0.49],[0.611,0.539,-0.21,0.418,0.158]]) {
-              blade(horn,'head',[marine,0x00c5dc,snow],[[x,h,z,0.06],[x+dx*0.74,h+dy*0.56,z+0.017,0.036],[x+dx,h+dy,z+0.133,0]],0.74);
-            }
-          }
-          if (spirit) {
-            const [x,h,z] = axis.at(-1);
-            glow(horn,ice,0.189,x,h,z);
-            blade(horn,'head',[ice,snow],[[x,h+0.016,z,0],[x,h+0.089,z,0.021],[x,h+0.19,z,0]],0.72,true);
-          }
-        }
-        // 额边碎发和向后收的耳下绒
-        for(let i=0;i<7;i++){
-          const h=.211-.042*i;
-          tuft(head,'head',frost,[s*.042,h,-.108],[s*.103,h-.018,-.302],
-            [s*(.158+i*.011),h-.132,-.411-.027*Math.cos(i)],.078);
-        }
-        // 颊绒盖在披肩上，内侧短绒朝下，外层长毛向后翻起。
-        for(let i=0;i<5;i++){
-          const h=.046-i*.041;
-          tuft(head,'head',frost,[s*.151,h,.115],[s*.263,h-.047,.115],
-            [s*(.405-i*.026),h+.024-i*.033,-.126],.051);
-        }
-        const mane=group(neck,0,rise-.102,.092);
-        mantles.push(mane);
-        for(let row=0;row<3;row++){
-          const span=baby?3:5;
-          for(let i=0;i<span;i++){
-            const t=i/(span-1),h=-rise*.78*t+.04*row;
-            const len=(.512+.105*Math.sin(t*3.3+row*.36)-row*.084)*(spirit?1.18:baby?.85:1);
-            const z=.031+row*.079-.113*t;
-            const colors=row===0?deep:row===1?pearl:frost;
-            const end=[s*len,h+.189-.207*t-.063*row+.036*Math.cos(i+row*2),z-.469+.056*row,0];
-            const path=[[s*.075,h+.057,z-.037,.003],[s*.245,h-.069,z+.034,.117],
-              [s*len*.83,h-.064-.044*t+.032*Math.sin(i+row),z-.164,.089],end];
-            if(row===1)lock(mane,'belly',colors,path,.78);
-            else blade(mane,'belly',colors,path,.82,false,0);
-            tuft(mane,'belly',colors,[s*.183,h+.004,z+.059],[s*(len*.69),h-.162,z-.035],
-              [s*(len+.023),h-.054-.105*t,z-.256],.049);
-          }
-        }
-        // 胸毛自锁骨向下交叠，颜色从霜白过渡到淡蓝。
-        for(let row=0;row<3;row++)for(let i=0;i<4;i++){
-          const x=.019+.052*i,h=rise*.55-.113*row+.018*(i%2),z=.363-.012*i*i-.021*row;
-          tuft(neck,'belly',row===2?pearl:frost,[s*x,h+.112,z-.119],
-            [s*x*1.41,h-.084,z+.064],[s*x*1.91,h-.34+.048*i+.022*Math.sin(4*i+row),z+.033],.066+.009*Math.cos(i));
-        }
-        // 枝角上的鎏金包边、悬链和蓝晶坠。
-        if(!baby){
-          const X=.193+.535*height,Y=.125+.45*height;
-          filigree(head,'head',[[s*(.105+.074*height),.125+.224*height,.101,.009],
-            [s*.421,.249*height,.131,.009],[s*X,Y,-.107,.01]]);
-          jewel(head,'head',s*.421,.249*height-.049,.128,.034,0x04c9f8);
-          if(spirit){
-            filigree(head,'head',[[s*X,Y,-.107,.007],[s*(X+.135),Y-.045,-.174,.008],[s*(X+.278),Y+.211,-.33,.006]]);
-            jewel(head,'head',s*(X+.135),Y-.117,-.174,.049,ice);
-          }
-        }
-        // 肋侧压出反向的冰蓝纹，随胸腔转动
-        for(let i=0;i<3;i++) {
-          const flank = group(chest,0,0,-0.116*i);
-          blade(flank,'belly',i===1 ? gold : glacier,[[s*0.323,-0.115,0.164,0],[s*0.356,0.016,0.053,0.035],[s*0.311,0.174,-0.058,0.023],[s*0.217,0.305,-0.146,0]],0.81);
-        }
-        for (const front of [true,false]) {
-          const leg = group(chest,s*0.193,0.018,front ? 0.42 : -0.438);
-          const length = y+(front ? 1:-1)*(-chest.rotation.x*0.4);
-          leg.scale.y = length+0.048;
-          leg.rotation.x = spirit ? (front ? (s>0 ? -0.61 : -1.02) : (s>0 ? 0.89 : 0.61)) : -chest.rotation.x+(front ? 0.24 : -0.226)*s;
-          legs.push({leg,rest:leg.rotation.x,phase:(front?1:-1)*s});
-          const bend = front ? 0.077 : -0.141;
-          hull(leg,'belly',[night,marine,0x9ec9e9,0xffffff],[
-            [-0.93,0.052,0.059,0.042],[-0.773,0.044,0.05,0.023],[-0.535,0.068,0.068,bend],[-0.36,0.083,0.105,bend*0.4],[-0.146,0.14,0.187,0.015],[0.156,0.113,0.166],[0.213,0,0]],8);
-          hull(leg,'belly',[night,0x12244c,ice],[[-1.02,0.089,0.099,0.082],[-0.926,0.069,0.076,0.049],[-0.877,0.048,0.048,0.03]],8);
-          blade(leg,'belly',gold,[[0,-0.82,0.082,0],[0,-0.711,0.096,0.054],[0,-0.508,bend+0.085,0]],0.39);
-        }
-        if (spirit) {
-          const veil = group(neck,s*0.178,0.361,-0.066);
-          veils.push(veil);
-          const arc = group(body,0,1.581,-0.532);
-          for(let i=0;i<2;i++) {
-            blade(arc,'tail',i ? gold : glacier,[[s*0.163,-0.775,0,0],[s*0.744,-0.489,0,0.058],[s*(1.008-i*0.106),0.032,0,0.094-i*0.062],[s*0.935,0.502,0,0.057-i*0.041],[s*(0.714-i*0.189),0.891,0,0]],0.52);
-          }
-          glow(arc,ice,0.227,s*0.931,0.502,0.071);
-          for (let i=0;i<3;i++) {
-            blade(veil,'tail',[0x153373,0x1081cf,0x20e8ff,snow],[[0,0,0,0.031],[s*0.31,0.05-i*0.095,-0.423,0.094],[s*0.722,0.408-i*0.185,-0.98,0.067],[s*(0.952+i*0.13),0.463-i*0.173,-1.237,0.021],[s*(1.051+i*0.136),0.729-i*0.244,-1.389,0]],0.47);
-          }
-        }
-      }
-      blade(crest,'head',[night,marine,ice],[[0,-0.176,0.436,0],[0,0.089,0.326,0.105],[0,0.27,0.161,0.063],[0,0.49,-0.078,0]],0.82);
-      jewel(crest,'head',0,.116,.411,.042,ice);
-      blade(crest,'head',gold,[[0,-0.101,0.431,0],[0,0.096,0.412,0.033],[0,0.292,0.197,0]],0.45,true);
-      // 颈后、脊背和尾根的长绒在背面也保持连续。
-      for(let i=0;i<8;i++){
-        const h=rise*(1-i*.11);
-        for(const s of [-1,1])tuft(neck,'belly',i%2?pearl:frost,
-          [s*.06,h,-.031],[s*.13,h-.044,-.177],[s*(.16+.066*Math.sin(i)),h-.184,-.398+i*.012],.126);
-      }
-      for(let i=0;i<5;i++){
-        const z=.226-.122*i;
-        tuft(chest,'belly',frost,[0,.236,z],[0,.362,z-.111],[0,.379-i*.026,z-.301],.074);
-      }
-      // 脊侧软毛将颈背衔接到肩胛
-      for(const s of [-1,1])for(let i=0;i<6;i++) {
-        const h=rise*(.98-.107*i);
-        tuft(neck,'belly',pearl,[s*.099,h,-.096],[s*.203,h-.079,-.181],[s*.319,h-.149,-.369],.093);
-      }
-      if(!baby){
-        for(const s of [-1,1])filigree(neck,'belly',[[s*.279,rise*.55,.249,.013],
-          [s*.217,rise*.48,.399,.014],[s*.105,rise*.397,.453,.012],[0,rise*.37,.488,.014]]);
-        jewel(neck,'belly',0,rise*.37-.061,.489,.067,0x24f6ff);
-      }
-      tail.position.set(.338,y+.16,-.606);
-      for(let i=0;i<7;i++){
-        const f=group(tail);
-        f.rotation.y=(i-3)*.153;
-        f.name='tail-lock';
-        wisps.push(f);
-        const j=(i%3)*.081;
-        lock(f,'tail',i%2?pearl:frost,[[0,0,0,.074],[.195,.044-j,-.229,.136],
-          [.379,.189-j,-.381,.113],[.505,.454-1.6*j,-.693,0]],.87);
-      }
-      if (spirit) {
-        const frost = group(R.g,0,0.021,0);
-        ring(frost,ice,0.774,0.009).rotation.x = Math.PI/2;
-        for (let i=0;i<21;i++) {
-          const shard = group(frost);
-          shard.rotation.y = i*2.39;
-          const r = 0.55+i%5*0.085;
-          blade(shard,'tail',glacier,[[0,0,r,0],[0,0.069,r,0.061],[0,0.14+i%4*0.091,r+0.19,0]],0.87);
-        }
-        K.fx(frost);
-      }
-      let stride=0, step=0;
-      R.update = (t,dt=0,state={}) => {
-        const breeze=state.sleep ? .018 : .054;
-        stride+=((state.walkSpeed||0)-stride)*Math.min(1,dt*9);
-        step+=dt*(5+stride*6);
-        for(const {leg,rest,phase} of legs){
-          const swing=phase*Math.sin(step);
-          leg.rotation.x=rest+stride*.46*swing;
-          leg.position.y=.018+stride*.089*Math.max(0,phase*Math.cos(step));
-        }
-        mantles.forEach((m,i)=>{m.rotation.x=breeze*Math.sin(2.1*t+i*.38);});
-        wisps.forEach((f,i)=>{f.rotation.x=breeze*2.7*Math.sin(t*2.36-i*.48);});
-        tail.rotation.z = 0.134*Math.sin(t*2);
-        veils.forEach((v,i)=>{v.rotation.x=0.124*Math.sin(t*2+i)});
-      };
-      return finish();
-    }
+    ...window.LingShanhai.model('fuzhu', deer)
   };
+  const {atelier,coat}=window.LingShanhai;
+
+function deer(T,stage,compact,prepared){
+ const A=atelier(T,stage,compact,prepared),{baby,high,group,g,body,anim,profile,tube,loft,oval,wire,loop,gem,dot,thread,hair,finish,ink,gold,white,rand}=A;
+ const fur=[0xbba7a0,0xeee1ce,0xfffcf4,0xfff9f0], winter=[0x7183a3,0xdae4eb,0xfffcf4,0xffffff],plume=[0x829fb0,0xfff4df,0xeaffff,0xa0ebed],
+ blue=[0x091b40,0x174478,0x23879e,0x9fe5da], river=[0xefffff,0x93d9df,0x1e8fa7,0x1b4778,0x89e2e1],
+ opal=[0x082c50,0x0485a6,0xb7fff2],pale=0xfffff5, azure=0x1d708c;
+ const h=baby?.62:high?1.225:1.126, len=baby?.77:1, rise=baby?.57:high?1.03:.963;
+ const trunk=group(body,0,h,0,'雪身'),head=group(body,0,h+rise,.791*len,'鹿首');
+ head.scale.setScalar(baby?1.131:1.068);
+ const nod=high?.031:baby?-.15:.048;
+ // 胸骨、腰、髋由一条连续截面塑形
+ const torso=group(trunk);torso.rotation.x=Math.PI/2;torso.scale.y=len;torso.scale.z=baby?.9:1;
+ const neck=group(trunk,0,0,.427*len,'颈');
+ const strokes=[
+  [[[0,.014,-.609*len,.317],[0,.011,-.384*len,.278],[0,-.021,-.068*len,.249],
+    [0,-.036,.153*len,.306],[0,-.041,.414*len,.32],[0,.034,.51*len,.284]],.081],
+  [[[0,.103,.444*len,.256],[0,rise*.397,.51*len,.229],[0,rise*.705,.562*len,.19],
+    [0,rise*.928,.684*len,.153],[0,rise,.782*len,.133]],.147]
+ ];
+ // 由短吻连续过渡到颧骨，面中不拼球
+ loft(head,[0xd6c2b9,0xfff0df,0xfff8ee,0xfffff9,0xe5f2ef],[
+ [-.245,0,0,.247],[-.225,.083,.115,.269],[-.177,.136,.214,.189],[-.101,.209,.322,.081],
+ [-.065,.248,.313,.026],[.012,.269,.291,-.005],[.11,.255,.259,-.029],[.205,.211,.211,-.052],
+ [.28,.121,.148,-.091],[.306,0,0,-.116]],0,54,60);
+ oval(head,[0x38222b,0x171323,0x404550],0,-.13,.391,.059,.034,.033,6);
+ dot(head,0xede8ec,-.018,-.111,.416,.009);
+ tube(head,[0x72494a,0x341e2b,0x6f383c],[[-.068,-.187,.377,0],[0,-.18,.404,.003],[.077,-.173,.373,0]],.81,6,9,20);
+ const lidGroups=[];
+ for(const s of [-1,1]){
+  const face=group(head);face.scale.x=s;
+  const eye=group(face,.169,.017,.206,'眼');eye.rotation.y=.677;eye.rotation.z=baby?.082:.294;
+  const lid=group(eye,0,0,0,'眼睑');lidGroups.push(lid);
+  if(baby)lid.scale.setScalar(1.13);
+  const goldIris=[0x9cf7f5,0x0cb1c7,0x154567,0x061325];
+  oval(lid,0x21172c,.008,0,-.006,.095,.064,.03,6,.05,0,32,20);
+  oval(lid,0xffeed9,0,-.004,.003,.088,.054,.029,5,0,0,32,18);
+  oval(lid,goldIris,-.012,-.003,.022,.053,.054,.02,4,0,0,30,22);
+  oval(lid,[0x101530,0x0b1021],-.016,.008,.036,.031,.041,.013,6);
+  dot(lid,white,-.034,.026,.046,.013);
+  dot(lid,0xb3ffff,.004,-.027,.042,.006);
+  tube(lid,ink,[[-.093,-.012,.013,0],[-.041,.035,.038,.009],[.025,.049,.034,.014],[.087,.038,.009,.014],[.158,.085,-.04,0]],.78,6);
+  for(let j=0;j<3;j++)tube(lid,ink,[[.064,.035,.02,.006],[.107,.046+j*.008,.003,.005],[.141-j*.009,.077+j*.018,-.003,0]],.49,6,6,12);
+  thread(eye,azure,[[-.087,.067,.002],[-.023,.095,.017],[.081,.113,-.013],[.122,.141,-.046]],.011);
+  tube(face,blue,[[.166,-.044,.253,0],[.211,-.049,.183,.009],[.271,-.007,.106,.007],[.283,.048,.052,0]],.49,2);
+  for(let j=0;j<3;j++)dot(face,0xebae40,.208+.017*j,-.076+.008*j,.163-.028*j,.008);
+  const ear=group(face,.171,.144,-.142,'鹿耳');
+  ear.rotation.z=baby?.21:-.04;
+  tube(ear,winter,[[0,0,0,.034],[.122,.029,-.035,.089],[.244,.101,-.065,.111],[.374,.198,-.104,.061],[.451,.282,-.106,0]],.585,1,24,34);
+  tube(ear,[0x603948,0xbe817c,0xf3b7a1,0x9c7777],[[.075,.012,.029,0],[.184,.068,.017,.07],[.274,.126,-.002,.073],[.397,.224,-.06,0]],.29,1,18,30);
+  for(let j=0;j<8;j++){
+    const u=rand();
+    hair(ear,winter,[[.037,.018,.021,.01],[.102,.038-u*.072,.044,.026],[.181,.061-u*.071,.036,.026],[.191+.083*rand(),.096-u*.105,.032,0]],.61,s,1)
+  }
+  anim.push(t=>{ear.rotation.x=.066*Math.sin(t*2.7+.3*s)+.18*Math.pow(Math.max(0,Math.sin(t*1.14+s)),24)});
+  // 两对鹿角。外角向两侧抽枝，内角高挑，枝头渐变为淡金。
+  for(const outer of [true,false]){
+   const horn=group(face,outer?.176:.074,outer?.181:.231,outer?-.161:-.046,'玉角');
+   horn.scale.setScalar((baby?.38:high?.969:.751)*(outer?1:.79));
+   const stem=outer?[[0,0,0,.067],[.084,.18,-.116,.056],[.296,.34,-.204,.047],[.481,.409,-.242,.039],[.656,.574,-.201,.027],[.698,.764,-.102,.017],[.646,.955,.008,0]]
+    :[[0,0,0,.053],[.035,.206,.006,.049],[.162,.418,.109,.04],[.221,.621,.119,.026],[.173,.824,.107,.015],[.062,1.031,.076,0]];
+   const jade=[0x132745,0x0b4360,0x1b939d,0x89efe5,0xeaffeb,0xe3aa54];
+   tube(horn,jade,stem,1,4,20,48);
+   for(const at of [.083,.125]){
+    const p=profile(stem,at),q=profile(stem,at+.01);
+    const band=group(horn,...p.slice(0,3));
+    band.quaternion.setFromUnitVectors(A.V(0,0,1),A.V(q[0]-p[0],q[1]-p[1],q[2]-p[2]).normalize());
+    loop(band,0,0,0,p[3],p[3],.009)
+   }
+   if(outer)for(const [at,dx,dy,dz] of (baby?[[.43,.017,.374,.101]]:[[.234,-.025,.279,-.016],[.379,.08,.409,.108],[.51,.017,.574,.113],[.558,.425,.142,-.006],[.669,.283,.257,.012]])){
+     const [x,y,z,r]=profile(stem,at);
+     const branch=[[x,y,z,r*.884],[x+dx*.353+.034,y+dy*.253,z+dz*.41,r*.69],[x+dx*.913+.011,y+dy*.631,z+dz*.767,r*.386],[x+dx,y+dy,z+dz,0]];
+     tube(horn,[0x137283,0x5cd2d6,0xebf8cc,0xffb84f],branch,1,4,14,25);
+     if(high&&dy>.37){
+       for(let j=0;j<3;j++){
+        const [u,v,w]=profile(branch,.48+.14*j);
+        tube(horn,plume,[[u,v,w,0],[u+.044,v+.032,w+.026,.019],[u+.078,v+.092,w+.047,0]],.37,1,10,14);
+       }
+     }
+   }
+   if(!baby&&outer){
+     const u=profile(stem,.305),v=profile(stem,.701);
+     for(const hang of [.132,.201]){
+       const p=[];for(let i=0;i<7;i++){const t=i/6;p.push([u[0]+t*(v[0]-u[0]),u[1]+t*(v[1]-u[1])-hang*4*t*(1-t),u[2]+t*(v[2]-u[2])+.047*Math.sin(t*Math.PI)])}
+       wire(horn,gold,p,.005);
+       for(let i=1;i<6;i++)oval(horn,gold,...p[i],.011,.012,.011,3,0,0,10,6);
+       if(hang>.15){
+         const drop=group(horn,...p[3],'珠坠');
+         loop(drop,0,-.026,0,.013,.024,.004);
+         gem(drop,0,-.102,0,.036,opal);
+         anim.push(t=>{drop.rotation.z=.162*Math.sin(2.5*t+s*.53)});
+       }
+     }
+   }
+  }
+  // 化形后水绫从肩后绕过身侧，尾梢以不同相位飘起。
+  if(high){
+   const sash=group(neck,0,.628,0,'流水绫');sash.scale.x=s;
+   const pts=[[.109,.109,-.055,0],[.408,.009,-.156,.098],[.647,.095,-.55,.155],
+    [.708,.458,-.988,.201],[.691,.657,-1.426,.179],[.638,.639,-1.911,.091],[.614,.791,-2.163,.041],[.615,1.103,-2.225,0]];
+   const flowing=[0xdbf8f6,0x235282,0x13859a,0x68dbd3,0xe3fbf9];
+   tube(sash,flowing,pts,.294,1,26,70,[1,0,0]);
+   for(let j=0;j<5;j++){
+     const v=j/4;
+     const ribbon=pts.map(([x,y,z,r],i)=>[x+.066*Math.sin(v*4+i),y-r*(.294+v)+.089*Math.sin(i-v)*v*Math.sin(i*Math.PI/7),z+Math.sin(i*Math.PI/7)*.09*v,r*.295]);
+     tube(sash,flowing,ribbon,.32,1,11,45,[1,0,0]);
+   }
+   const lace=pts.map(([x,y,z,r],i)=>[x+.027,y+.454*r,z+.007]);
+   wire(sash,gold,lace,.0051,3,7,64);
+   const second=group(sash);second.rotation.z=-.34;
+   const train=[[.193,.209,-.156,0],[.291,.181,-.355,.083],[.36,.213,-.7,.148],
+    [.495,.171,-1.098,.119],[.727,.031,-1.482,.107],[.779,.094,-1.793,.073],[.69,.359,-1.942,0]];
+   tube(second,[0x41778a,0xbbe3d3,0xf5ebca,0x7dc7cf,0x197694],train,.287,1,18,53,[1,0,0]);
+   anim.push(t=>{second.rotation.x=.108*Math.sin(t*2.013+s+.69)});
+   for(let j=0;j<3;j++){
+    const [x,y,z]=profile(pts,.449+j*.088);
+    const drop=group(sash,x,y-.057,z);
+    wire(drop,gold,[[.008,0,0],[.021,-.089,0],[0,-.17-j*.029,.024]],.004);
+    gem(drop,0,-.19-j*.029,.024,.021,opal);
+    anim.push(t=>drop.rotation.x=.242*Math.sin(t*2.7+j));
+   }
+   anim.push(t=>{sash.rotation.x=.093*Math.sin(1.7*t+s);sash.rotation.y=.061*Math.cos(t*2.11+s*.37)});
+  }
+
+  // 眉心金饰和脸颊柔软的白色毛簇
+  wire(face,gold,[[.001,.103,.257],[.071,.153,.211],[.139,.182,.137],[.181,.211,.029]],.006);
+  for(let j=0;j<9;j++){
+   const u=j/8;
+   hair(face,winter,[[.166,-.049-u*.066,.097,.012],[.238,-.078-u*.065,.075,.039],[.293,-.064-u*.094,-.033,.036],[.325+.046*rand(),.034-u*.189,-.155-.06*rand(),0]],.637,s,3);
+  }
+  // 柔毛自耳后沿颈侧下垂，内层托起肩线，外层只在末端分开。
+  for(let row=0;row<3;row++){
+   const mantle=group(neck,0,rise-.065,.134,'鬃层');mantle.scale.x=s;
+   const cols=baby?6:9;
+   for(let j=0;j<cols;j++){
+    const u=j/(cols-1),y=-u*rise*.65+.073*rand(),x=.147+.071*u;
+    const spread=x+.081+.074*rand()+.04*row;
+    const z=.119-row*.107-u*.143;
+    const d=(high?.683:.382)*(.72+.423*rand())+.139*u;
+    const a=rand(),curl=.118*Math.sin(j*1.487+row);
+    const color=row===2?river:row===1?plume:j%3===0?winter:fur;
+    hair(mantle,color,[[x*.64,y+.124,z,.012],[x*.98,y-.01,z-.029,.084],[spread*.84,y-.128,z-d*.32,.094],[spread-.026,y-.228-.031*a,z-d*.68,.056],[spread+.034,y-.203+curl,z-d,0]],.782,s,3);
+   }
+   anim.push(t=>{mantle.rotation.x=.055*Math.sin(1.78*t-row*.65);mantle.rotation.z=.03*Math.sin(t*1.56-row*.29)});
+  }
+  for(let row=0;row<3;row++)for(let j=0;j<8;j++){
+   const u=(j+.21*rand())/8,x=.012+.195*u,y=.65*rise-row*.134+.014*u+.058*rand(),z=.291-.207*u*u-.028*row;
+   const l=(.494+.103*rand())*(baby?.802:1);
+   hair(neck,row===2?winter:fur,[[s*x,y+.132,z-.077,.011],[s*x*1.061,y-.041,z+.076,.062],
+    [s*x*1.291,y-l*.413,z+.149,.063],[s*x*1.537,y-l*.726+.083*u,z+.199,.046],
+    [s*x*(1.71+rand()*.291),y-l+.186*u+.052*rand(),z+.229+.05*rand(),0]],.686,s,3);
+  }
+  // 颈链、腿部肌肉与分趾蹄
+  wire(neck,gold,[[s*.212,rise*.622,.172],[s*.232,rise*.519,.362],[s*.123,rise*.423,.501],[0,rise*.36,.544]],.013);
+  // 侧面随肌肉的轮廓过渡到四肢。
+  for(const front of [true,false]){
+   const x=s*(front?.165:.158),z=(front?.459:-.574)*len;
+   const leg=group(trunk,x,0,z,front?'前肢':'后肢');
+   const lifted=front&&s===1&&!baby;
+   leg.scale.y=h;
+   const p=front?lifted?[[0,.221,0,0],[0,.055,0,.123],[0,-.168,.041,.104],[0,-.303,.254,.086],[0,-.347,.42,.061],[0,-.417,.548,.069],[0,-.573,.434,.047],[0,-.774,.37,.056]]
+   :[[0,.228,0,0],[0,.059,0,.134],[0,-.174,.023,.114],[0,-.317,.059,.084],[0,-.508,.046,.054],[0,-.608,.033,.042],[0,-.803,.016,.034],[0,-.904,.065,.044]]
+   :[[0,.282,0,0],[0,.05,0,.164],[0,-.117,.012,.139],[0,-.291,.099,.128],[0,-.397,.054,.078],[0,-.581,-.12,.06],[0,-.728,-.116,.038],[0,-.902,-.027,.043]];
+   if(s<0)for(const n of p)n[2]+=n[1]*.212;
+   if(!front){
+    p[0][1]=.215;
+    p[1][3]=.146;
+    p[2][3]=.181;
+    p[3][3]=.115;
+    if(high)leg.position.z+=.052;
+   }
+   if(front&&high)leg.position.z-=.072;
+   leg.rotation.x=high?(front?(lifted?-.319:-1.028):(s>0?.31:.768)):lifted?-.29:0;
+   leg.updateMatrix();
+   const coords=p.map(([x,y,z,r])=>{
+     const v=A.V(x,y,z).applyMatrix4(leg.matrix);
+     return [v.x,v.y,v.z,Math.max(.026,r)];
+   });
+   for(let i=1;i<coords.length;i++)coords[i][3]*=i>=5?1.162:1.101;
+   strokes.push([coords,baby?.082:front?.091:.109]);
+   const end=p.at(-1),hoof=group(leg,0,end[1],end[2],'蹄');
+   for(const side of [-1,1]){
+    const split=group(hoof,side*.022,0,0);
+    split.rotation.y=side*.095;
+    loft(split,[0x14101a,0x21182d,0x143649,0x295469],[[-.092,0,0,.03],[-.089,.036,.089,.056],[-.065,.038,.086,.049],[-.012,.035,.065,.016],[.034,.024,.046,.006],[.056,0,0,0]],4,18,18);
+   }
+   loop(hoof,0,.007,0,.055,.064,.006,Math.PI/2);
+   const cuffs=[];
+   if(high){
+    loop(hoof,0,.05,-.012,.055,.063,.004,Math.PI/2);
+    for(let i=0;i<5;i++){
+      const p=coords[5],q=coords[6],u=.22+i*.056;
+      const t=group(trunk,(p[0]+q[0])*.5,(p[1]+q[1])*.5,(p[2]+q[2])*.5);
+      cuffs.push([t,t.position.clone()]);
+      hair(t,i%2?plume:river,[[0,.047,.006,.003],[s*i*.008,.009,-.092,.034],
+        [s*.026,.057,-u*.818,.026],[s*.03,.163-.033*i,-u,0]],.611,s,2);
+    }
+   }
+   if(lifted)hoof.rotation.x=.248;
+   // 对角步态：在躯干局部坐标算蹄位，再将同一位移传给连续体表和蹄饰。
+   const offset=A.steps[(s>0?2:0)+(front?0:1)];
+   const rest=hoof.position.clone(),inverse=leg.quaternion.clone().invert();
+   const last=coords.at(-1);
+   anim.push((t,dt,state)=>{
+     const walk=state.walk||0,angle=(state.step||0)+(s*(front?1:-1)<0?Math.PI:0);
+     const gaitHeight=Math.max(0,Math.sin(angle))*.167;
+     if(high){
+       // 化形腾空时保持前肢舒展，不把悬空的蹄强拉到地面。
+       offset.set(0,.097*walk*Math.sin(angle),.173*walk*Math.cos(angle));
+     }else{
+       offset.set(0,walk*(gaitHeight-h*.903-last[1]),
+         walk*((front?.481:-.586)*len-last[2]+(baby?.194:.31)*Math.cos(angle)));
+     }
+     for(const [cuff,pos] of cuffs)cuff.position.copy(pos).addScaledVector(offset,.87);
+     hoof.position.copy(offset).applyQuaternion(inverse).divide(leg.scale).add(rest);
+   });
+  }
+ }
+ coat(A,trunk,strokes,h);
+ // 眉心的泪滴、胸前的玉佩
+ gem(head,0,.115,.251,.035,opal);
+ tube(head,gold,[[0,.159,.217,.015],[0,.219,.153,.014],[0,.304,.043,0]],.49,3);
+ const pendant=group(neck,0,.36*rise,.552,'坠饰');
+ loop(pendant,0,-.064,0,.054,.08,.009);
+ gem(pendant,0,-.073,0,.041,opal);
+ wire(pendant,gold,[[0,-.141,0],[0,-.187,0]],.006);dot(pendant,white,0,-.187,0,.013);
+ for(let j=0;j<10;j++)hair(head,winter,[[0,.199,-.072,.026],[(rand()-.5)*.167,.292,-.116,.066],[(rand()-.5)*.209,.346,-.202,.037],[(rand()-.5)*.263,.396,-.31,0]],.64,1,2);
+ const plumeRoot=group(trunk,0,.087,-.747*len,'流苏尾');
+ for(let i=0;i<12;i++){
+  const t=i/11, tuft=group(plumeRoot,0,0,0,'尾束');
+  tuft.rotation.y=.37+(t-.5)*.757;
+  const l=(baby?.48:high?1.21:.626)*(.75+.43*rand());
+  hair(tuft,i%3?plume:river,[[0,0,0,.072],[0,.016-t*.11,-l*.295,.157],[0,.278-t*.24,-l*.567,.159],[.081,.532-t*.321,-l*.73,.087],[.2,.64-t*.39+.141*rand(),-l,0]],.818,1,7);
+  anim.push(time=>{tuft.rotation.x=.071*Math.sin(2.5*time-i*.25)})
+ }
+ const scale=1;
+ body.rotation.order='YXZ';body.rotation.y=high?-.971:-.902;
+ anim.push((t,dt,state)=>{
+  const blink=Math.max(.035,1-Math.pow(Math.max(0,Math.cos(t*1.94+1.93)),236));
+  for(const lid of lidGroups)lid.scale.y=(baby?1.13:1)*blink;
+  head.rotation.order='YXZ';
+  head.rotation.y=.61+.139*Math.sin(t*.947)+.21*(state.flare||0);head.rotation.z=nod+.032*Math.sin(1.83*t);head.rotation.x=(high?.195:.024)+.046*Math.sin(1.3*t);
+  plumeRoot.rotation.y=.134*Math.sin(t*2);
+  pendant.rotation.z=.092*Math.sin(2.9*t);
+  if(high){body.rotation.x=-.215+.028*Math.sin(1.8*t)-.096*(state.flare||0);body.position.y=.17+.06*Math.sin(1.7*t)}
+  body.scale.y=scale+.009*Math.sin(t*2.5);
+ });
+ return finish()
+}
 })();
