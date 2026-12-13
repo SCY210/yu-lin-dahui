@@ -192,13 +192,38 @@ try{
  const tools=async(d,unfold=true)=>{await mount(React.createElement(PetOwnerTools,{data:d,open,busy:false}));if(unfold)await act(()=>button('宗主工具').props.onClick())};
  await mount(React.createElement(PetOwnerTools,{data:data(battle()),open,busy:false}));
  assert.equal(renderer.toJSON(),null,'members do not see them');
+ // 宗主工具只根据服务端下发的 owner 开放，副宗主不是宗主。完整数据下每个入口只出现一次。
+ await tools({...data(battle({owner:false})),me:{role:'admin'}},false);
+ assert.equal(renderer.toJSON(),null,'副宗主不显示宗主工具');
+ const completeTools=data(battle({owner:true,overview:{battles:[],visits:[],members:[]},
+  reviveTargets:[{playerId:'q2',name:'乙',pets:1,hurt:0,wounded:0}],
+  boostTargets:[{playerId:'q2',petId:'a',player:'乙',name:'绒绒',stage:'baby',level:1}]}));
+ await tools(completeTools);
+ const toolNames=['全宗斗法与光顾','出征次数、冷却和回血','斗法奖励','落羽潭奖励','灵宠道具价格','恢复球友灵宠','提升球友灵宠','技能调校','秘术制作器','赏赐全员回满','重置出征和防守次数'];
+ assert.equal(text(button('宗主工具')),'宗主工具收起','标题不再挤入全部功能的说明');
+ assert.ok(!page().includes('宗主：'),'面板内不重复显示宗主前缀');
+ assert.deepEqual(buttons().slice(1).map(b=>(b.props['aria-label']??text(b)).replace(/^宗主：/,'')),toolNames);
+ assert.equal(button('宗主：赏赐全员回满').props['aria-haspopup'],'dialog');
+ assert.equal(button('宗主：重置出征和防守次数').props['aria-haspopup'],'dialog');
+ await act(()=>button('宗主：斗法奖励').props.onClick());
+ assert.equal(forms.at(-1).action,'petBattleRewards');
+ await act(()=>renderer.update(React.createElement(PetOwnerTools,{data:completeTools,open,busy:true})));
+ for(const name of toolNames)assert.equal(!!button(name).props.disabled,!['全宗斗法与光顾','技能调校','秘术制作器'].includes(name),'保存期间保留原按钮状态：'+name);
+ await act(()=>button('宗主工具').props.onClick());
+ assert.equal(buttons().length,1,'收起后不留下可操作按钮');
  await mount(React.createElement(PetBattleSection,{data:data(battle({owner:true})),open,run,busy:false}));
  assert.ok(!button('宗主：'),'not in the 斗法 tab');
  await tools(data(battle({owner:true})),false);
  assert.ok(button('宗主工具')&&!button('宗主：赏赐全员回满'),'folded at first');
  await act(()=>button('宗主工具').props.onClick());
  assert.ok(button('技能调校')&&button('秘术制作器'));
+ for(const name of ['技能调校','秘术制作器']){
+  await act(async()=>button(name).props.onClick());
+  assert.equal(button(name).props['aria-expanded'],true);
+  assert.equal(renderer.root.findByProps({className:'skill-studio'}).props['aria-label'],name);
+ }
  await act(async()=>buttons().find(b=>text(b)==='落羽潭奖励').props.onClick());
+ assert.equal(renderer.root.findAllByProps({className:'skill-studio'}).length,0,'打开落羽潭奖励会收起技能编辑器');
  const entry=k=>renderer.root.findByProps({'aria-label':k});
  assert.equal(entry('浅潭基础月羽').props.value,4);assert.equal(entry('深潭基础月羽').props.value,12);assert.equal(entry('月渊基础月羽').props.value,30);
  assert.ok(button('确认修改').props.disabled);

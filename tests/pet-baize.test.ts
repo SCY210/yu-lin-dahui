@@ -158,3 +158,33 @@ test('v40 知万物 ×1.2，神火和破妄照 v39，第 39 版战报照旧，�
  const boss=bossFighter({kind:'baize',name:'白泽',level:20,hp:5000,max:5000,boost:1,guard:3});
  assert.equal(moveBase('cry',boss,40),moveBase('cry',boss,39),'首领不变');
 });
+
+test('第 49 版只有玩家白泽恢复五行减伤，保留看穿闪避、克制加伤和旧回放',async()=>{
+ const {duelHit}=await import('../lib/domain/pet-duel-rules');
+ const a=f('baize','baby',{moves:['basic']}),water=f('psyduck','baby',{moves:['basic']});
+ const old=hitsBy(a,water,48,30),current=hitsBy(a,water,49,30);
+ assert.ok(old.some(h=>h.damage>0)&&old.every(h=>!h.weak));
+ assert.ok(current.filter(h=>h.damage>0).every(h=>h.weak));
+ assert.ok(current.some(h=>h.weak&&h.damage>0));
+ assert.deepEqual(fight(a,f('qing'),29,49),fight(a,f('qing'),29,48),'火克风的加伤不变');
+ const make=(v:number,kind:PetKind='baize',noElement=false)=>startDuel(
+  [{playerId:'a',pets:[{...f(kind,'baby'),name:'白泽',petId:noElement?'boss':'p1',...(noElement?{noElement:true}:{})}]},
+   {playerId:'b',pets:[{...water,name:'水系',petId:'p2'}]}],3,v);
+ const strike=(v:number,dodge:boolean,noElement=false)=>{const s=make(v,'baize',noElement);const from=s.sides[0].pets[0],to=s.sides[1].pets[0];to.dodge=dodge;return duelHit(s,from,to,1)};
+ const before=strike(48,false),after=strike(49,true);
+ assert.ok(before.damage>after.damage&&after.damage>0,'闪避仍被看穿，但受到水系克制减伤');
+ assert.equal(before.weak,undefined);assert.equal(after.weak,true);
+ assert.deepEqual(strike(49,false),after,'闪避标记不改变实际命中');
+ assert.deepEqual(strike(49,false,true),strike(48,false,true),'无五行的首领仍按原规则');
+ const incoming=(kind:PetKind,v:number)=>{
+  const s=startDuel([{playerId:'a',pets:[{...f(kind,'baby'),name:'攻方',petId:'a'}]},
+   {playerId:'b',pets:[{...a,name:'白泽',petId:'b'}]}],3,v);
+  return duelHit(s,s.sides[0].pets[0],s.sides[1].pets[0],1);
+ };
+ assert.equal(incoming('psyduck',49).strong,true,'水系攻击火系白泽应有克制加成');
+ assert.equal(incoming('qing',49).weak,true,'风系攻击火系白泽应受反向克制');
+ assert.deepEqual(incoming('psyduck',49),incoming('psyduck',48));
+ assert.deepEqual(incoming('qing',49),incoming('qing',48));
+ assert.ok(hitsBy(water,a,49,20).some(h=>h.damage>0)&&fight(water,a,27,49).steps.some(s=>s.by===0&&s.hits?.some(h=>h.strong)),'自动斗法也有水克火');
+
+});

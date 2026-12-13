@@ -12,6 +12,7 @@ import {practiceState,practiceCountdown,practiceMinutes,practiceCap} from '../li
 import {holdReplayOpen} from '../lib/client/pet-news';
 import {practiceLineups,practiceOptions,practicePet,practiceSkills,trialOriginals,selectionIssue,type PracticePet,type PracticeSize,type PracticeTeams} from '../lib/client/pet-practice';
 import {Fight} from './pet-duel-room';
+import {PlateGuide} from './pet-plates';
 import {PetMark} from './pet-mark';
 import './pet-practice.css';
 
@@ -220,6 +221,7 @@ export default function PetPractice(props:Props){
     </optgroup>
     <optgroup label="图鉴试用">{petCatalog.map(p=><option key={p.id} value={p.id}>{p.label} · {p.element}系</option>)}</optgroup>
    </select></label>
+   {pet.kind==='arceus'&&<PlateGuide stage={pet.stage} moves={pet.moves} studio={studio}/>}
    {pet.practiceMyth&&isMyth(pet.kind)&&<p className="pet-note"><b>{mythTraits[pet.kind].name}</b>　{mythTraits[pet.kind].effect} {mythTraits[pet.kind].counter}
     {!isTrialKind(pet.kind)&&' 想用原招，可从「图鉴试用」选同名灵宠。'}</p>}
    <div className="practice-stats">

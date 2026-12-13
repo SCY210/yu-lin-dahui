@@ -621,7 +621,8 @@ async function start() {
       return;
     }
     if (d.type === 'arena:step' && (d.by === 0 || d.by === 1)) {
-      const me = P[d.by], foe = P[1 - d.by], el = elOf[d.by], big = BIG.has(d.move) || !!d.crit;
+      const plate = Object.hasOwn(EL, d.plate) ? d.plate : null;
+      const me = P[d.by], foe = P[1 - d.by], el = plate || elOf[d.by], big = BIG.has(d.move) || !!d.crit;
       me.skill = d.move;
       // 自制技能最多五段加一次追加。旧页面只有整招落空标志，不能据此判定防守方闪避。
       const outcomes = Array.isArray(d.outcomes) && d.outcomes.length ? d.outcomes.slice(0,6)
@@ -658,7 +659,7 @@ async function start() {
       else if (d.hit && MELEE.has(d.move)) { play(me, 'lunge', 0.75); for (let i = 0; i < n; i++) if(outcomes[i]==='hit') later(() => { slash(foe, el, i % 2 === 1); kick(); }, (0.26 + i * 0.16) * 1000); land(0.28); }
       else if (d.hit) {
         play(me, 'cast', 0.9); focus(me.x * 0.22, 0.05, 900); charge(me, el);
-        const kind = ROCK.has(d.move) ? 'e' : SKYBOLT.has(d.move) ? 't' : el;
+        const kind = plate && d.move === 'quake' ? plate : ROCK.has(d.move) ? 'e' : SKYBOLT.has(d.move) ? 't' : el;
         later(() => { if (kind === 't') zapFx(me, foe); else if (kind === 'e') rocks(foe, el, big); else if (kind === 'h') pillar(foe, EL.h[0], 0.7, big); else if (kind === 'a') blades(me, foe, el, big); else orb(me, foe, el, big); kick(); }, 180);
         land(0.18 + (kind === 't' ? 0.3 : flyOf[kind]));
       }

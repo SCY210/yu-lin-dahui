@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useRef,useState,type ReactNode} from 'react';
 import {petStageNames} from '../lib/domain/pet-catalog';
 import {battleInfo as petInfo} from '../lib/domain/pet-trial';
-import type {FightStage} from '../lib/domain/pet-battle-rules';
+import {plateName,type FightStage} from '../lib/domain/pet-battle-rules';
 import type {DuelState,DuelStep} from '../lib/domain/pet-duel-rules';
 import {PetMark} from './pet-mark';
 import {HpBar} from './pet-battle';
@@ -69,7 +69,7 @@ export function DuelStage({st,you,names,onPlaying,onReady,speed=1,corner}:{st:Du
    if(s.clearHeal)out.push({side:me,text:`透明回血 +${s.clearHeal}`,cls:'heal'});
    if(s.stunned)out.push({side:me,text:s.charmed?'魅惑':'麻痹',cls:'note'});
    if(s.foiled)out.push({side:me,text:'被骗了',cls:'note'});
-   if(s.note&&!s.rise)out.push({side:me,text:s.note,cls:'note'});
+   if(s.note&&!s.rise)out.push({side:me,text:s.move==='jade'&&s.plate?plateName[s.plate]:s.note,cls:'note'});
    if(s.rise)out.push({side:foe,text:s.note?.startsWith('瑞兽重生')?'瑞兽重生':s.note?.includes('轮回')?'轮回回溯':'涅槃重生',cls:'heal'});
    if(s.down)out.push({side:foe,text:'倒下',cls:'down'});
    if(s.clear!==undefined)out.push({side:s.clear===you?0:1,text:'变透明',cls:'note'});

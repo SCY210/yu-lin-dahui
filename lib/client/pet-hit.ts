@@ -22,5 +22,5 @@ export function hitNotice(h:BattleHit,target='对方'){
 export function hitMark(h:BattleHit,by:0|1){
  const note=hitNotice(h,'');
  const side:0|1=hitOutcome(h)==='accuracy'?by:by===0?1:0;
- return {side,text:note??`-${h.damage}`,tone:note?'miss':h.crit?'crit':'hit'};
+ return {side,text:note??`${h.plateGuard?'护身 ':''}-${h.damage}`,tone:note?'miss':h.crit?'crit':'hit'};
 }

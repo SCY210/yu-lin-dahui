@@ -22,7 +22,7 @@ export type RaidBoss={kind:PetKind;name:string;level:number;max:number;hp:number
  /** 群攻: every this many of its moves hits every pet */aoe?:number;aoeName?:string};
 export type RaidFighter=DuelFighter;
 /** One move, as the page shows it. `by` 0 is the team (`pet` which one), 1 the boss; `targets` the pets the boss hit. */
-export type RaidStep={n:number;round:number;by:0|1;pet:number;kind:DuelStep['kind']|'aoe';move?:string;name?:string;targets?:number[];
+export type RaidStep={plate?:DuelStep['plate'];n:number;round:number;by:0|1;pet:number;kind:DuelStep['kind']|'aoe';move?:string;name?:string;targets?:number[];
  hits?:DuelStep['hits'];heal?:number;burn?:number;note?:string;down?:number[];bossDown?:boolean;rise?:boolean;stunned?:boolean;foiled?:boolean;
  /** 白泽带三护法：灵宠打的是首领那边第几只（0 是白泽），首领那边出手的是第几只，倒下的护法 */target?:number;foe?:number;foeDown?:number;
  hp:{team:number[];boss:number;/** 护法的气血 */escorts?:number[]}};
@@ -74,7 +74,7 @@ export function raidFight(team:RaidFighter[],boss:RaidFighter&{aoe?:number;aoeNa
   if(by===0&&x.kind==='burn'&&x.down)down.push(x.pet);
   // which of the boss's side fell: the one hit (a pet's move) or the one burning (its own turn)
   const fallen=(by===0&&x.down&&x.kind!=='burn')?x.active[1]:(by===1&&x.kind==='burn'&&x.down)?x.pet:undefined;
-  steps.push({n:steps.length,round,by,pet:by===0?x.pet:0,kind:x.kind,move:x.move,name:x.name,...(by===1&&x.kind!=='burn'?{targets:[x.active[0]]}:{}),
+  steps.push({n:steps.length,round,by,pet:by===0?x.pet:0,kind:x.kind,move:x.move,name:x.name,...(x.plate?{plate:x.plate}:{}),...(by===1&&x.kind!=='burn'?{targets:[x.active[0]]}:{}),
    ...(x.hits?{hits:x.hits}:{}),...(x.heal?{heal:x.heal}:{}),...(x.burn?{burn:x.burn}:{}),...(x.note?{note:x.note}:{}),...(down.length?{down}:{}),
    ...(fallen===0?{bossDown:true}:fallen!==undefined?{foeDown:fallen}:{}),...(x.rise?{rise:true}:{}),...(x.stunned?{stunned:true}:{}),...(x.foiled?{foiled:true}:{}),
    ...(withEscorts?(by===0?(x.kind==='burn'?{}:{target:x.active[1]}):{foe:x.kind==='burn'?x.pet:x.active[1]}):{}),

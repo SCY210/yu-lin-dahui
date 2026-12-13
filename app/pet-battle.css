@@ -117,9 +117,38 @@ html:has(dialog.pb-tarn-screen[open]){overflow:hidden}
 .pb-vitals{padding:9px 12px;gap:6px}
 .pb-vitals .pet-actions{gap:6px}
 .pb-vitals .pet-actions button{min-height:38px;padding:6px 12px;font-size:14px}
-.pb-owner-fold{padding:4px 12px;border:1px dashed color-mix(in srgb,#b3372a 40%,var(--border));border-radius:14px}
-.pb-owner-fold .pb-toggle b{font-size:15px}
-.pb-owner-fold .pet-fold-body{padding-bottom:8px}
+/* 灵宠园底部的宗主工具。只修饰本层，不影响打开后的编辑器或首领战的折叠栏。 */
+.pet-fold.pb-owner-fold{--po-ink:#5244ab;--po-wash:#f5f4ff;--po-edge:#d9d5f1;--po-title:#34305b;--po-radius:11px;
+ padding:0 12px;gap:0;border:1px solid var(--po-edge);border-radius:16px;background:var(--card);color:var(--foreground)}
+.wuxia-theme .pb-owner-fold{--po-ink:#296554;--po-wash:#f2f1e5;--po-edge:#d5c9b0;--po-title:#263c31;--po-radius:7px;border-radius:12px}
+.pb-owner-fold>.pb-toggle{min-height:54px;padding:4px 2px;color:var(--po-title)}
+.pb-owner-fold>.pb-toggle b{display:flex;align-items:center;gap:9px;font-size:16px;letter-spacing:.04em}
+.pb-owner-fold>.pb-toggle b svg{width:30px;height:30px;padding:5px;border-radius:9px;background:var(--po-ink);color:#fff}
+.wuxia-theme .pb-owner-fold>.pb-toggle b svg{border-radius:5px;background:#274a3d;color:#f8dfaa}
+.pb-owner-fold>.pb-toggle span{white-space:nowrap;color:var(--po-ink);margin-right:3px}
+.pb-owner-fold>.pet-fold-body{gap:0;padding:0 0 12px;border-top:1px solid var(--po-edge)}
+.pb-owner-group{display:grid;min-width:0;gap:7px}
+.pb-owner-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 8px;min-height:38px;margin-bottom:-6px}
+.pb-owner-heading b{color:var(--po-title);font-size:14px;letter-spacing:.04em}
+.pb-owner-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;min-width:0}
+.pb-owner-pair>:only-child{grid-column:1/-1}
+.pb-owner-action{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:44px;
+ padding:8px 6px;line-height:1.4;font-size:14px;font-weight:500;cursor:pointer;text-align:center;white-space:normal;
+ border:1px solid var(--po-edge);border-radius:var(--po-radius);background:var(--po-wash);color:var(--po-title)}
+.pb-owner-action svg{flex:none;color:var(--po-ink)}
+.pb-owner-action:disabled{opacity:.55;cursor:not-allowed}
+.pb-owner-action:focus-visible{outline:2px solid var(--po-ink);outline-offset:2px}
+.pb-owner-action:not(:disabled):active,.pb-owner-tile[aria-expanded=true]{border-color:var(--po-ink);background:color-mix(in srgb,var(--po-ink) 12%,var(--card))}
+.pb-owner-link{border:0;background:none;color:var(--po-ink);font-size:13px;gap:4px;padding-inline:2px}
+.pb-owner-link svg:last-child{margin-left:-3px}
+.pb-owner-confirm{display:grid;min-width:0;margin-top:13px;border-top:1px solid var(--po-edge);padding-top:12px;gap:6px}
+.pb-owner-confirm .pb-owner-action{justify-content:flex-start;padding-inline:12px;gap:8px;text-align:left}
+.pb-owner-confirm svg{color:currentColor}
+.pb-owner-confirm .pb-owner-action small{color:inherit;margin-left:auto;font-size:12px;white-space:nowrap}
+.pb-owner-gift{background:#fcf5e6;border-color:#ead6a9;color:#795013}
+.pb-owner-reset{background:#fff3ee;border-color:#ebd1c5;color:#983b2d}
+@media (hover:hover){.pb-owner-action:not(:disabled):hover{border-color:currentColor}.pb-owner-link:not(:disabled):hover{text-decoration:underline}}
+@media(max-width:350px){.pet-fold.pb-owner-fold{padding-inline:9px}.pb-owner-tile{padding-inline:4px;gap:4px}.pb-owner-confirm .pb-owner-action{padding-inline:8px;gap:5px}}
 /* the opponents in the 斗法 tab keep 光顾 and 挑战 on their own line, even on a phone */
 .pb-section .pb-opponents{gap:10px}
 .pb-section .pb-opponents li{grid-template-columns:auto minmax(0,1fr) auto;gap:8px}

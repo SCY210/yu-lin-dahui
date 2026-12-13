@@ -3,8 +3,9 @@ import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {mythHint,mythStatus} from '../lib/domain/pet-myths';
 import {petStageNames} from '../lib/domain/pet-catalog';
 import {battleInfo as petInfo} from '../lib/domain/pet-trial';
-import {baizeBook,atlasWard,breaksAtlas,bookFull,isBaize,elementOf,movesOf,skillLevelOf} from '../lib/domain/pet-battle-rules';
-import {duelElement,readySkills,type DuelFighter,type DuelMove,type DuelState} from '../lib/domain/pet-duel-rules';
+import {plateHint} from './pet-plates';
+import {plateName,baizeBook,atlasWard,breaksAtlas,bookFull,baizeIgnoresElementWeakness,elementOf,movesOf,skillLevelOf} from '../lib/domain/pet-battle-rules';
+import {duelBattleElement,readySkills,type DuelFighter,type DuelMove,type DuelState} from '../lib/domain/pet-duel-rules';
 import {duelEndText,duelStepText} from '../lib/client/pet-duel';
 import {holdReplayOpen} from '../lib/client/pet-news';
 import {PetMark} from './pet-mark';
@@ -85,13 +86,13 @@ function Picking({view,order,setOrder,left,send}:{view:RoomView;order:string[];s
  </div>;
 }
 
-const marks=(p:Pet,bv:number)=>[p.myth?mythStatus(p):'',p.insight!==undefined?'白泽图 '+p.insight+'/'+baizeBook.max+(atlasWard(p,bv)?' · 减伤 '+Math.round(atlasWard(p,bv)*100)+'%':''):'',p.guard?'护体':'',p.armor?'防御↑':'',p.weak?'攻击↓':'',p.burn?(p.burnBy==='coil'?'中毒':'灼烧'):'',p.stunned?'麻痹':'',p.charm?'魅惑':'',p.dodge?'闪避':'',p.charged?'蓄力':'',p.foiled?'被骗':''].filter(Boolean);
+const marks=(p:Pet,bv:number)=>[p.plate?plateName[p.plate]:'',p.plateReady?'破障就绪':'',p.myth?mythStatus(p):'',p.insight!==undefined?'白泽图 '+p.insight+'/'+baizeBook.max+(atlasWard(p,bv)?' · 减伤 '+Math.round(atlasWard(p,bv)*100)+'%':''):'',p.guard?'护体':'',p.armor?'防御↑':'',p.weak?'攻击↓':'',p.burn?(p.burnBy==='coil'?'中毒':'灼烧'):'',p.stunned?'麻痹':'',p.charm?'魅惑':'',p.dodge?'闪避':'',p.charged?'蓄力':'',p.foiled?'被骗':''].filter(Boolean);
 /** Under the stage: each side's team (the one on the ring larger, fallen ones greyed), its five element and what is on it now. */
 function Side({pets,active,mine,owner,bv}:{bv:number;pets:Pet[];active:number;mine:boolean;owner:string}){
  const p=pets[active],m=marks(p,bv);
  return <div className={'pd-side'+(mine?' mine':'')}>
   <div className="pd-bench">{pets.map((x,k)=><span key={k} className={(k===active?'on ':'')+(x.hp<=0?'down':'')} title={`${x.name||label(x.f.kind)} ${x.hp}/${x.f.max}`}><PetMark kind={x.f.kind} stage={x.f.stage} size="name"/></span>)}</div>
-  <small>{mine?'你':owner} · {label(p.f.kind)} · {elementOf(p.f.kind)}系{m.length?' · '+m.join(' '):''}</small></div>;
+  <small>{mine?'你':owner} · {label(p.f.kind)} · {p.plate??elementOf(p.f.kind)}系{m.length?' · '+m.join(' '):''}</small></div>;
 }
 
 type PracticeControls={auto:boolean;ready:()=>void;started:boolean;toggle:()=>void;advance:()=>void;finish:()=>void;again:ReactNode};
@@ -110,7 +111,7 @@ export function Fight({view,left,send,onClose,battle=false,practice}:FightProps)
  const lines=st.steps.slice(-8).reverse().map(x=>({n:x.n,text:duelStepText(x,you,view.names,pets)}));
  // its own moves at their levels, then the 秘术 it carries (docs/PET_SKILLS.md)
  // 携带的技能；四个都在冷却时（v25 起普攻可以不带），本能的普通攻击也列出来（readySkills）
- const carried=movesOf(me.f,st.bv).filter(s=>s.id!=='rebirth'),edge=duelElement(me.f.kind,foe.f.kind,st.bv),skills=[...carried,...readySkills(st,you).filter(s=>!carried.some(c=>c.id===s.id))];
+ const carried=movesOf(me.f,st.bv).filter(s=>s.id!=='rebirth'),edge=duelBattleElement(me,foe,st.bv),skills=[...carried,...readySkills(st,you).filter(s=>!carried.some(c=>c.id===s.id))];
  const move=(m:DuelMove)=>send({t:'move',move:m});
  const away=view.absent[them]!==null;
  const next=practice?.auto&&practice.started?practice.advance:undefined;
@@ -140,8 +141,8 @@ export function Fight({view,left,send,onClose,battle=false,practice}:FightProps)
    <p className={'pd-turn'+(myTurn?' mine':'')}>{practice?.auto?'双方自动出招中':practice&&playing?'招式施展中…':choosing?'你的灵宠倒下了，选下一只上场':myTurn?battle?'轮到你出招（到时间没选就自动帮你出）':'轮到你出招':`等${view.names[them]}出招`}{!practice&&<span className="pd-clock">{left??''} 秒</span>}
     {away&&<em>{view.names[them]}离开了房间，20 秒内不回来就算认输</em>}</p>
    {!practice?.auto&&myTurn&&!choosing&&!playing&&<div className="pd-moves">
-    <small>{edge>1?'你克制对方，伤害 ×'+Number(edge.toFixed(3)):edge<1?isBaize(me.f,st.bv)?'洞悉万物 · 无视克制减伤':'你被对方克制，伤害 ×'+Number(edge.toFixed(3)):'五行无克'}</small>
-    {skills.map(s=>{const cd=me.cd[s.id]??0,hint=cd?'':mythHint(me,foe,s);return <button key={s.id} type="button" className={cd?'ghost':'secondary'} disabled={!!cd} onClick={()=>move({type:'skill',skill:s.id})} title={s.effect}>
+    <small>{edge>1?'你克制对方，伤害 ×'+Number(edge.toFixed(3)):edge<1?baizeIgnoresElementWeakness(me.f,st.bv)?'洞悉万物 · 无视克制减伤':'你被对方克制，伤害 ×'+Number(edge.toFixed(3)):'五行无克'}</small>
+    {skills.map(s=>{const cd=me.cd[s.id]??0,hint=cd?'':[plateHint(me,foe,s.id,st.bv),mythHint(me,foe,s)].filter(Boolean).join(' · ');return <button key={s.id} type="button" className={cd?'ghost':'secondary'} disabled={!!cd} onClick={()=>move({type:'skill',skill:s.id})} title={s.effect}>
      <b>{bookFull(me)&&!cd?(breaksAtlas(me,s.id,st.bv)||s.id==='plume'?'破妄·':s.id==='cry'?'回春·':''):''}{s.name}{st.bv>=7&&skillLevelOf(me.f,s.id,st.bv)>1?` Lv.${skillLevelOf(me.f,s.id,st.bv)}`:''}{cd?` · 冷却 ${cd}`:''}</b>{hint&&<small className="pd-myth">{hint}</small>}<small>{s.effect}</small></button>})}
    </div>}
    {!practice?.auto&&myTurn&&!playing&&mine.pets.length>1&&<div className="pd-switch">{mine.pets.map((p,k)=>k!==mine.active&&p.hp>0&&<button key={k} type="button" className="ghost" onClick={()=>move({type:'switch',to:k})}>

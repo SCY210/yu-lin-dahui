@@ -61,6 +61,8 @@ try{
  s.players[1].pets={items:[pet('a1','tiger',{affinity:90}),pet('a2','fire',{affinity:10}),pet('a3','water',{affinity:5})]};
  s.players[3].pets={items:[pet('c1','qing',{affinity:20})]};
  s.players[2].pets={items:[pet('b1','qing',{affinity:50}),pet('b2','water',{affinity:40})]};
+ s.players[4].pets={items:[pet('a4','arceus',{source:'gift',ascendedAt:clock-day,skills:{jade:3,quake:4}})]};
+ s.players[5].pets={items:[pet('b5','baize',{source:'raid',ascendedAt:clock-day})]};
  await api.save(s,'fictional-seed',api.emptyState());
 
  // set out, picking the moves: nothing is fought yet, both sides are in the fight
@@ -136,5 +138,29 @@ try{
  const valid=await post('member1','petBattle',{targetId:'p2',petId:'a1'},nextId);
  assert.equal(valid.status,200,await valid.clone().text());
  assert.ok(mine(await api.load()).pets.battles.some(b=>b.id===nextId),'失败的出征没有消耗请求编号');
+ // 真实入场票和房间用原有招式编号；回放从开场阵容、种子和出招还原石板，不把状态写回灵宠。
+ const begin=await post('member4','petBattle',{targetId:'p5',petId:'a4',manual:true});
+ assert.equal(begin.status,200,await begin.clone().text());
+ const owner=state=>state.players.find(p=>p.id==='p4').pets;
+ const setup=owner(await api.load()).manual;
+ assert.equal(setup.v,49);
+ const {room:battle,ws:active}=await enter('member4',setup.id);
+ const command=async skill=>battle.webSocketMessage(active,JSON.stringify({t:'move',move:{type:'skill',skill}}));
+ await command('jade');
+ const lead=active.last.duel.sides[0].pets[0];
+ assert.equal(lead.plate,'水');assert.ok(lead.plateReady);
+ assert.equal(lead.f.skills.jade,3);assert.equal(lead.f.skills.quake,4);
+ await command('quake');
+ const attack=active.last.duel.steps.find(x=>x.by===0&&x.move==='quake');
+ assert.match(attack.name,/水·制裁光砾/);
+ assert.equal(!!active.last.duel.sides[0].pets[0].plateReady,!attack.hits[0].damage);
+ if(!active.last.duel.end){active.closed=true;await battle.webSocketClose(active);clock+=20000;await battle.alarm()}
+ const after=owner(await api.load()),record=after.battles[0];
+ assert.equal(record.v,49);assert.equal(record.id,setup.id);
+ assert.deepEqual(record.team.moves.slice(0,2).map(x=>x.skill),['jade','quake']);
+ assert.equal('plate' in after.items[0],false);assert.equal('plate' in record.team.attackers[0],false);
+ const replay=api.manualFight(record.team.attackers,record.team.defenders,record.seed,record.v,record.team.moves,true);
+ assert.deepEqual(replay.steps,(await battle.ctx.storage.get('room')).duel.steps);
+ assert.equal(replay.end.winner,record.winner);
  console.log('PASS 自己出招: set out with manual, both sides held in the fight, no second sortie, only the attacker gets a ticket, no seed on the page, a move turned down, the other side answers at once, a timeout, walking out plays the rest, the result saved once, the replay is the same fight, a fight left open is played out.');
 }finally{Date.now=originalNow;db.close?.()}

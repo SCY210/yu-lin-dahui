@@ -8,7 +8,9 @@ import {isNature,petNatures,type NatureId} from './pet-natures';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=47;
+export const battleRulesVersion=49;
+export const arceusPlateSince=48;
+export const baizeElementNormalSince=49;
 /** 免伤、技能闪避之后，每一击独立判定基础失手。回放使用开战时的版本。 */
 export const baseMissChance=(v:number=battleRulesVersion)=>v>=47?0.04:0.07;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
@@ -19,7 +21,7 @@ export const baseMissChance=(v:number=battleRulesVersion)=>v>=47?0.04:0.07;
 v44 撤回品级压制（gradeUntil，2026-12-13 群主「太强制性了影响平衡」），v42、v43 的战报照旧回放。
  * v45 玩家白泽重做，白泽图减伤、观微回气、破妄穿防，取消瑞兽重生。
  * v46 宗主调整的技能与自制秘术以开战快照结算。
- * v47 基础失手率从 7% 降至 4%。 */
+ * v47 基础失手率从 7% 降至 4%。v48 阿尔宙斯唤醒五方石板，旧战报保留旧属性和技能。v49 玩家白泽重新受五行克制减伤。 */
 export const replayableFrom=2;
 /** 白泽的机制（v29 起，2026-12-12 宗主：白泽太弱了，加点机制）。洞悉万物：它的攻击不被五行克制减伤，对方的闪避（潜伏、扶摇、
  * 魂印以外的）对它无效；昆仑神火：会心几率翻倍（18% → 36%）；瑞兽不灭：复活以后本场攻击 ×1.2（神威）。斗法、约战、团体战和首领战里的灵宠
@@ -29,6 +31,8 @@ export const replayableFrom=2;
 export const critRule={base:0.18,mult:1.5,rend:0.36} as const;
 export const baizeSince=29,baizeMight={crit:0.36,rebirthAtk:1.2} as const;
 export const isBaize=(f:{kind:PetKind},v:number)=>f.kind==='baize'&&v>=baizeSince&&(f as {petId?:string}).petId!=='boss';
+/** 第 29–48 版的洞悉可以抹去出招受到的五行减伤。第 49 版起仍看穿闪避，但不改克制。 */
+export const baizeIgnoresElementWeakness=(f:{kind:PetKind},v:number)=>v<baizeElementNormalSince&&isBaize(f,v);
 /** 白泽加强（v32，2026-12-12 宗主：去掉越级，把它技能倍数和数值提升）：昆仑神火 ×1.4 → ×1.6、会心几率 36% → 40%，知万物 ×0.6 → ×0.8，
  * 瑞兽不灭复活后神威攻击 +20% → +25%（复活仍是 40% 气血）。模拟（Lv.5/20/30，对珍稀和赠予灵宠平均）：同级成年约 76%、化形约 81%
  * （v31 约 57%，阿尔宙斯约 60%）；Lv.20 对手高 3 级约 52%。首领战的首领照旧（isBaize）。 */
@@ -319,9 +323,72 @@ export const elementsOf=(kind:PetKind,v:number=battleRulesVersion):Element[]=>{c
 export const sameElementSince=14;
 /** 克制 in steps: +1 for each of the defender's elements the attacker's element beats, −1 for each that beats it. A 双系
  * attacker strikes with whichever of its elements does best. One element against one gives −1, 0 or +1 as before. */
+function elementMatchup(xs:readonly Element[],ys:readonly Element[],v:number){
+ return Math.max(...xs.map(x=>{const n=ys.reduce((n,y)=>n+(beats[x]===y?1:beats[y]===x?-1:0),0);return v>=sameElementSince&&ys.includes(x)?Math.min(n,0):n}));
+}
 export function elementSteps(a:PetKind,b:PetKind,v:number=battleRulesVersion){
- const ys=elementsOf(b,v);
- return Math.max(...elementsOf(a,v).map(x=>{const n=ys.reduce((n,y)=>n+(beats[x]===y?1:beats[y]===x?-1:0),0);return v>=sameElementSince&&ys.includes(x)?Math.min(n,0):n}));
+ return elementMatchup(elementsOf(a,v),elementsOf(b,v),v);
+}
+type ArceusPlate=Exclude<Element,'圣灵'>;
+const arceusPlates:readonly ArceusPlate[]=['土','风','火','水','雷'];
+export const plateName:Record<ArceusPlate,string>={土:'大地石板',风:'蓝天石板',火:'火球石板',水:'水滴石板',雷:'雷电石板'};
+type Combatant=Pick<Side,'f'|'plate'>;
+const combatElements=(p:Combatant,v:number)=>v>=arceusPlateSince&&p.f.kind==='arceus'&&p.plate?[p.plate]:elementsOf(p.f.kind,v);
+export function battleElementSteps(a:Combatant,b:Combatant,v:number){
+ if(v<arceusPlateSince||!a.plate&&!b.plate)return elementSteps(a.f.kind,b.f.kind,v);
+ return elementMatchup(combatElements(a,v),combatElements(b,v),v);
+}
+const canAttune=(foe:Combatant)=>!('noElement' in foe.f&&foe.f.noElement)&&elementOf(foe.f.kind)!=='圣灵';
+/** 出招前预览和两种结算共用；双系取双方攻防克制净值最高的石板，平手按五行顺序。 */
+export function plateFor(foe:Combatant,v:number):ArceusPlate|undefined{
+ if(v<arceusPlateSince||!canAttune(foe))return;
+ const against=combatElements(foe,v);
+ if(against.length===1)return arceusPlates.find(e=>beats[e]===against[0]);
+ let best=-Infinity,plate:ArceusPlate='土';
+ for(const e of arceusPlates){
+  const score=elementMatchup([e],against,v)-elementMatchup(against,[e],v);
+  if(score>best){best=score;plate=e}
+ }
+ return plate;
+}
+/** 每只每场一次，换宠不重选，圣灵和无属性首领不消耗机会。 */
+export function awakenArceusPlate(me:Side,foe:Side,step:{note?:string},v:number){
+ if(v<arceusPlateSince||me.f.kind!=='arceus')return false;
+ const plate=me.plate?undefined:plateFor(foe,v);
+ if(plate){
+  me.plate=plate;
+  if(movesOf(me.f,v).some(s=>plateJudgment(me,s.id,v)))me.plateReady=true;
+  step.note='创世碑回应：'+plateName[plate]+'，转为'+plate+'系，防御上升'+(me.plateReady?'，破障就绪':'');
+ }else{
+  step.note=(me.plate?'守住'+plateName[me.plate]:'创世碑未响应')+'，防御上升';
+ }
+ return true;
+}
+const judgmentId=(me:Side)=>me.f.stage==='baby'?'butt':'quake';
+/** 仅原生招式可用破障；未命中、被免疫、秘术和宗主完全替换的招式均不会消耗。 */
+export const plateJudgment=(me:Side,id:SkillId,v:number)=>v>=arceusPlateSince&&me.f.kind==='arceus'&&!!me.plate&&id===judgmentId(me)&&!ruleFor(me.f,id,v)?.replace;
+export const plateBurst=[1.30,1.32,1.50] as const;
+export const plateWard={threshold:1.8,factor:[.87,.82,.75]} as const;
+/** 仅对当前石板克制的对手生效；逐击判定，不叠层。看原始相克关系，不因白泽无视五行减伤而失效。 */
+export function guardWithPlate(defender:Side,attacker:Side,mult:number,opts:StrikeOptions,v:number){
+ return v>=arceusPlateSince&&!!defender.plate&&defender.f.kind==='arceus'&&(!!opts.atlas||mult>=plateWard.threshold)
+  &&canAttune(attacker)&&battleElementSteps(defender,attacker,v)>0;
+}
+export function finishJudgment(me:Side,id:SkillId,step:{name?:string;hits?:BattleHit[];plate?:ArceusPlate},v:number){
+ if(v<arceusPlateSince||!me.plate||me.f.kind!=='arceus')return;
+ step.plate=me.plate;
+ if(!plateJudgment(me,id,v))return;
+ const broken=me.plateReady&&step.hits?.some(h=>h.damage>0);
+ if(broken)delete me.plateReady;
+ step.name=(broken?'破障·':'')+me.plate+'·'+step.name;
+}
+export type StrikeOptions={crit?:number;ignoreDef?:boolean;atlas?:boolean;noWeak?:boolean;breakWard?:boolean};
+/** 穿过本次护体、白泽图的减伤，不破坏层数或持续回合，不穿透基础防御和其他免伤。 */
+export function afterWards(dmg:number,foe:Side,v:number,breakWard?:boolean){
+ if(breakWard)return dmg;
+ if(foe.guard)dmg*=0.5;
+ if(foe.insight)dmg*=1-atlasWard(foe,v);
+ return dmg;
 }
 export const edgeFactor=(steps:number,edge:{strong:number;weak:number})=>steps>0?edge.strong**steps:steps<0?edge.weak**-steps:1;
 export function elementFactor(a:PetKind,b:PetKind,v:number=battleRulesVersion){return edgeFactor(elementSteps(a,b,v),elementEdge)}
@@ -407,7 +474,7 @@ export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,num
  moon:[{since:16,p:[0.959,1.005,1.132]},{since:19,p:[0.956,0.985,1.137]}],
  fairy:[{since:16,p:[0.659,0.493,0.545]},{since:19,p:[0.648,0.477,0.552]}],
  psyduck:[{since:16,p:[0.84,0.905,0.735]},{since:19,p:[0.825,0.911,0.759]}],
- arceus:[{since:16,p:[0.955,1.021,1.124]},{since:19,p:[0.93,1.01,1.128]}],
+ arceus:[{since:16,p:[0.955,1.021,1.124]},{since:19,p:[0.93,1.01,1.128]},{since:arceusPlateSince,p:[1.004,1.111,1.297]}],
  pikachu:[{since:16,p:[1.254,1.259,1.084]},{since:19,p:[1.225,1.251,1.117]}],
  wolf:[{since:16,p:[0.79,0.848,0.974]},{since:28,p:[0.806,0.888,0.986]}],
  panda:[{since:16,p:[0.985,0.848,0.956]},{since:28,p:[1.015,0.911,1.038]}],
@@ -510,6 +577,9 @@ const tigerTune={since:36,charge:1.6,shenlei:0.85} as const;
 const tunedTiger=(kind:PetKind|undefined,v:number)=>kind==='tiger'&&v>=tigerTune.since;
 export const chargeMultiplier=(kind:PetKind,v:number)=>tunedTiger(kind,v)?tigerTune.charge:2;
 /** The four moves of each pet: the first two as a baby, the third once grown, the last once ascended. */
+const formerArceus:[Skill,Skill,Skill,Skill]=[
+ sk('butt','撞击','普通攻击',0),sk('jade','宇宙力量','防御 +40% 三回合'),sk('quake','制裁光砾','伤害 ×1.5'),sk('bliss','自我再生','两回合受伤减半，回复 15% 气血',4),
+];
 export const petSkills:Record<OwnedKind,[Skill,Skill,Skill,Skill]>={
  fuzhu:[sk('basic','踏浪','普通攻击',0),sk('veil','水镜','到下一招前受伤减半，第一回合抢先'),sk('surge','四海潮生','伤害 ×1.5，被克制也不减'),sk('nourish','莲露回春','回复 30% 气血',4)],
  bifang:[sk('basic','白喙','普通攻击',0),sk('spark','赤纹','伤害 ×0.9，灼烧 3 回合'),sk('foxfire','焚羽','伤害 ×1.6'),sk('ember','金乌引焰','回复 10% 气血，下一击 ×2',4)],
@@ -532,7 +602,10 @@ export const petSkills:Record<OwnedKind,[Skill,Skill,Skill,Skill]>={
  axolotl:[sk('bubbleshot','泡泡弹','普通攻击，吐出一串泡泡',0),sk('heart','爱心光波','伤害 ×1.2，回复造成伤害一半的气血'),sk('zap','霹雷','伤害 ×1.5，30% 麻痹对方一回合'),sk('laser','樱花激光','伤害 ×1.9，无视防御',4)],
  fairy:[sk('pat','拍打','普通攻击',0),sk('cry','撒娇','伤害 ×0.6，对方攻击 −20% 三回合'),sk('regen','月光','回复 25% 气血'),sk('tide','月亮之力','伤害 ×1.8',4)],
  psyduck:[sk('basic','抓挠','普通攻击',0),sk('veil','抱头','到下一招前受伤减半，第一回合抢先'),sk('surge','念力','伤害 ×1.5，被克制也不减'),sk('nourish','祈雨','回复 30% 气血',4)],
- arceus:[sk('butt','撞击','普通攻击',0),sk('jade','宇宙力量','防御 +40% 三回合'),sk('quake','制裁光砾','伤害 ×1.5'),sk('bliss','自我再生','两回合受伤减半，回复 15% 气血',4)],
+ arceus:[formerArceus[0],
+  sk('jade','万象石板','防御 +40% 三回合。首次对五行灵宠施放时唤醒石板，本场转系并抵御被克对手的重击'),
+  sk('quake','制裁光砾','伤害 ×1.5。唤醒后首次命中触发破障，穿过护体和白泽图减伤'),
+  formerArceus[3]],
  pikachu:[sk('claw','撞击','普通攻击',0),sk('scale','电磁护盾','防御 +40% 三回合，回复 12% 气血'),sk('roar','十万伏特','伤害 ×1.7'),sk('thunder','打雷','伤害 ×1.7，无视防御',4)],
  duck:[sk('peck','啄啄','普通攻击',0),sk('lurk','潜伏','60% 机会躲开对方下一次攻击，第一回合抢先'),sk('ambush','偷袭','对方还没出过手或上一招落空时伤害 ×1.8'),sk('feint','声东击西','伤害 ×0.8，75% 机会让对方下一招落空',4)],
  moon:[sk('basic','软拍','普通攻击',0),sk('lull','清辉','伤害 ×0.8，对方攻击 −20% 三回合'),sk('mend','月华','回复 20% 气血，到下一招前受伤减半'),sk('fullmoon','满月','伤害 ×1.5，第一回合抢先出手',4)],
@@ -547,6 +620,7 @@ export const petSkills:Record<OwnedKind,[Skill,Skill,Skill,Skill]>={
 };
 /** 换过技能的种类以前的技能：规则版本小于 until 的战报（回放、还没打完的约战）照旧用这些。 */
 export const skillsBefore:Partial<Record<PetKind,{until:number;list:[Skill,Skill,Skill,Skill]}>>={
+ arceus:{until:arceusPlateSince,list:formerArceus},
  feiyue:{until:foxCharm.since,list:[sk('basic','拂尾','普通攻击',0),sk('soar','踏花无痕','伤害 ×0.6，躲开对方下一次攻击'),sk('lull','回眸一笑','伤害 ×0.8，对方攻击 −20% 三回合'),sk('tide','九尾焚月','伤害 ×1.8',4)]},
  baize:{until:baizeBook.since,list:[sk('basic','灵角','普通攻击',0),sk('plume','昆仑神火','伤害 ×1.6，会心几率 40%'),sk('cry','知万物','伤害 ×0.8，对方攻击 −20% 三回合；被动「洞悉万物」：攻击不被五行克制减伤、无视闪避'),sk('rebirth','瑞兽不灭','本场第一次倒下时以 40% 气血复活，之后攻击 +25%（自动）',99)]},
  tiger:{until:tigerTune.since,list:[petSkills.tiger[0],petSkills.tiger[1],sk('crouch','虎踞','两回合受伤减半，下一击 ×2'),petSkills.tiger[3]]},
@@ -820,11 +894,11 @@ export const bodyOf=(f:Pick<Fighter,'max'|'bulk'>)=>typeof f.bulk==='number'&&Nu
 /** miss 仍表示这一击落空。额外的原因只用于展示，兼容未记录原因的旧房间。 */
 export type BattleHit={
  damage:number;crit?:boolean;miss?:boolean;missReason?:'accuracy'|'dodge';
- strong?:boolean;weak?:boolean;seal?:PuniSealId;immune?:boolean;
+ strong?:boolean;weak?:boolean;seal?:PuniSealId;immune?:boolean;plateGuard?:true;
  /** 被踏花无痕躲开，攻击的一方中了幻影（v41） */charm?:boolean;
 };
 /** What happened, step by step, for the replay. `hp` is both sides after the step. */
-export type BattleStep={round:number;by:0|1;move:SkillId;name:string;passive?:boolean;hits?:BattleHit[];
+export type BattleStep={plate?:ArceusPlate;round:number;by:0|1;move:SkillId;name:string;passive?:boolean;hits?:BattleHit[];
  heal?:number;/** `by` 透明中回的气血（v12） */clearHeal?:number;burn?:number;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;/** 被魅惑、神魂颠倒没出成招（v41，也记 stunned） */charmed?:boolean;foiled?:boolean;/** 这一方变透明了（v9） */clear?:0|1;hp:[number,number]};
 export type BattleResult={winner:0|1;rounds:number;hp:[number,number];knockout:boolean;steps:BattleStep[]};
 
@@ -888,7 +962,7 @@ export function castDesigned(rule:Design,me:Side,foe:Side,id:SkillId,lv:number,v
 /** One pet in a fight; 约战 (lib/domain/pet-duel-rules.ts) uses the same. */
 export type Side={myth?:MythState;f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
  dodge:boolean;dodgeOdds:number;foiled:boolean;charged:boolean;stunned:boolean;/** 玄冰封只管战报文字。 */iced?:boolean;reborn:boolean;lastHit:boolean;acted:boolean;/** v26 上次攻击落空。 */missed?:boolean;/** 性格加的会心几率（v18） */critUp:number;/** 变透明用过了 */cleared?:boolean;/** 还透明几回合（v12，clearImmune） */clear?:number;/** 樱华蚀愈还剩几回合（v35，wiltRule） */wilt?:number;
- insight?:number;/** 被九尾魅惑：还剩几次出招（v41，foxCharm） */charm?:number;
+ insight?:number;/** v48 创世碑已定下的战斗属性，独立于图鉴和存档。 */plate?:ArceusPlate;plateReady?:true;/** 被九尾魅惑：还剩几次出招（v41，foxCharm） */charm?:number;
  puni?:{shield:boolean;entered:boolean;memory:PuniMemory};puniBlocked?:boolean};
 type PuniMemory=Pick<Side,'hp'|'cd'|'burn'|'guard'|'weak'|'armor'|'slow'|'charged'|'stunned'|'iced'|'missed'|'foiled'|'dodge'|'dodgeOdds'|'charm'>;
 export type PuniEvent={id:PuniSealId;note:string;heal?:number;damage?:number;rise?:boolean};
@@ -1001,6 +1075,11 @@ export function choose(me:Side,foe:Side,rand:()=>number,v:number):Skill{
  if(heal&&share<0.45)return heal;
  if(foe.charm&&isFeiyue(me.f,v)){const moon=ready.find(s=>s.id==='tide');if(moon)return moon}
  if(foeShare<0.25){const hit=[...ready].filter(s=>movePower(me.f,s.id,v)).sort((a,b)=>movePower(me.f,b.id,v)!-movePower(me.f,a.id,v)!)[0];if(hit)return hit}
+ if(v>=arceusPlateSince&&me.f.kind==='arceus'){
+  const wanted=!me.plate&&canAttune(foe)?'jade':me.plateReady&&!foe.clear?judgmentId(me):undefined;
+  const move=wanted&&ready.find(s=>s.id===wanted&&!ruleFor(me.f,s.id,v)?.replace);
+  if(move)return move;
+ }
  const weights=ready.map((s):number=>(ruleFor(me.f,s.id,v)?healing(s):heals[skillEffectId(s.id)]!==undefined)?(share<0.8?1.5:0):['veil','lurk','jade','shell','budong','crouch'].includes(skillEffectId(s.id))?(share<0.7?2:0.7):s.cd?2.2:1);
  const sum=weights.reduce((a,b)=>a+b,0);let r=rand()*sum;
  for(let i=0;i<ready.length;i++){r-=weights[i];if(r<0)return ready[i]}
@@ -1060,28 +1139,28 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(charm)h.charm=true;
   return h;
  };
- const hit=(me:Side,foe:Side,mult:number,opts:{atlas?:boolean;ignoreDef?:boolean;noWeak?:boolean;crit?:number}={}):BattleHit=>{
+ const hit=(me:Side,foe:Side,mult:number,opts:StrikeOptions={}):BattleHit=>{
   if(foe.clear)return {damage:0,immune:true};
   if(puniPreventHit(foe,me,v))return {damage:0,immune:true,seal:'seal_void' as const};
   // odds below 1 (潜伏 from v5) draw a number; a sure dodge does not, so older battles replay as they were
-  // 洞悉万物（v29 白泽）：闪避对它无效，也不被五行克制减伤
+  // 洞悉万物（v29 白泽）：闪避对它无效；五行减伤是否保留由规则版本决定
   const sees=isBaize(me.f,v);
   if(foe.dodge){foe.dodge=false;if(!sees&&(foe.dodgeOdds>=1||rand()<foe.dodgeOdds)){
    // 踏花无痕（v41 九尾）：躲开的那一下，攻击的一方中了幻影被魅惑
    if(isFeiyue(foe.f,v)&&charmable(me)&&!hasPuniSeal(me.f,'seal_purity',v)){me.charm=foxCharm.turns;return missed('dodge',true)}
    return missed('dodge')}}
   if(rand()<baseMissChance(v))return missed('accuracy');
-  let el=elementFactor(me.f.kind,foe.f.kind,v);if((opts.noWeak||sees)&&el<1)el=1;
+  let el=edgeFactor(battleElementSteps(me,foe,v),elementEdge);if((opts.noWeak||baizeIgnoresElementWeakness(me.f,v))&&el<1)el=1;
   const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?chargeMultiplier(me.f.kind,v):1)*liftFactor(me.f,foe.f,v),def=opts.ignoreDef?0:foe.def*(opts.atlas?1-atlasPierce(me):1)*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,v);me.charged=false;
   // defence takes a share off rather than a fixed amount, so a small edge in numbers stays a small edge
   let dmg=atk*mult*(0.7+rand()*0.6)*el*levelGap(baizeLevel(me.f,foe.f,v),baizeLevel(foe.f,me.f,v),v)*10/(10+def*defenseScale(foe.f.level,v)*0.5);
   const crit=rand()<(opts.crit??critRule.base)+me.critUp;if(crit)dmg*=critRule.mult;
-  if(foe.guard)dmg*=0.5;
-  if(foe.insight)dmg*=1-atlasWard(foe,v);
+  dmg=afterWards(dmg,foe,v,opts.breakWard);
+  const plateGuard=guardWithPlate(foe,me,mult,opts,v);if(plateGuard)dmg*=plateWard.factor[stageRank[foe.f.stage]];
   const damage=Math.max(1,Math.round(dmg));foe.hp=Math.max(0,foe.hp-damage);
   if(wilts(me.f,v)&&foe.hp>0)foe.wilt=wiltRule.rounds+1;
   puniDamaged(foe,me,v);
-  return {damage,...(crit?{crit}:{}),...(el>1?{strong:true}:{}),...(el<1?{weak:true}:{})};
+  return {damage,...(plateGuard?{plateGuard:true as const}:{}),...(crit?{crit}:{}),...(el>1?{strong:true}:{}),...(el<1?{weak:true}:{})};
  };
  const fall=(i:0|1,step:BattleStep)=>{
   const me=s[i];if(me.hp>0){if(turnsClear(me,v))step.clear=i;return}
@@ -1113,7 +1192,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv,v,me.f.kind,me.f.stage):undefined;
   const effect=skillEffectId(move.id);
   const hpBefore=foe.hp,rule=ruleFor(me.f,move.id,v);
-  const strike=(power:number,opts:{crit?:number;ignoreDef?:boolean;atlas?:boolean;noWeak?:boolean}={})=>
+  const strike=(power:number,opts:StrikeOptions={})=>
    hit(me,foe,power,rule?.crit===undefined?opts:{...opts,crit:rule.crit/100});
   if(rule?.replace){
    castDesigned(rule,me,foe,move.id,lv,v,hits,step,strike,rand);
@@ -1126,6 +1205,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
    else if(effect==='ambush')hits.push(strike((turns?foeFresh||foeMissed:!foe.acted)?mult!:1));
    else if(effect==='surge')hits.push(strike(mult!,{noWeak:true}));
    else if(effect==='thunder'||effect==='laser')hits.push(strike(mult!,{ignoreDef:true}));
+   else if(mult!==undefined&&me.plateReady&&plateJudgment(me,effect,v))hits.push(strike(mult*plateBurst[stageRank[me.f.stage]],{breakWard:true}));
    else if(mult!==undefined)hits.push(strike(mult*foxBurst(me,foe,effect,v)));
    foxAfter(me,foe,effect,hits.length>0&&hits.every(h=>!h.miss&&!h.immune),step,rand,v);
    if(effect==='spark'&&hits[0]&&!hits[0].miss){foe.burn=3;foe.burnBy='spark';step.note='灼烧'}
@@ -1145,7 +1225,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
    if(effect==='bubble'){foe.slow=3;step.note='对方变慢'}
    if(effect==='kindle'){me.charged=true;step.note='下一击 ×2'}
    if(effect==='veil'){me.guard=Math.max(me.guard,1);step.note='水幕护体'}
-   if(effect==='jade'){me.armor=3;step.note='防御上升'}
+   if(effect==='jade'){me.armor=3;if(!awakenArceusPlate(me,foe,step,v))step.note='防御上升'}
    if(effect==='bliss'){me.guard=Math.max(me.guard,2);step.note='祥瑞护体'}
    if(effect==='lurk'){me.dodge=true;me.dodgeOdds=v>=dodgeOdds.since?dodgeOdds.lurk:1;step.note='潜伏起来'}
    supportMove(effect,me,step,v);puniSealEffect(move.id,me,step);
@@ -1153,6 +1233,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
    originalRecovery(me,foe,move.id,lv,v,rule,art,hpBefore,hits,step);
   }
   if(hits.length)step.hits=hits;
+  finishJudgment(me,move.id,step,v);
   if(hits.some(h=>h.charm))step.note=[step.note,'扑中幻影，被魅惑'].filter(Boolean).join('，');
   finishAtlas(me,foe,effect,step,v,hpBefore);
   const immune=puniPurify(foe,v);

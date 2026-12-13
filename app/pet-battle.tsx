@@ -55,7 +55,7 @@ export function HpBar({hp,max,small,chip}:{hp:number;max:number;small?:boolean;c
 }
 
 /** A section that stays folded until its header is tapped: rules and other long notes on the 灵宠园 page. */
-export function Fold({label,note,className='',defaultOpen=false,children}:{label:string;note?:ReactNode;className?:string;defaultOpen?:boolean;children:ReactNode}){
+export function Fold({label,note,className='',defaultOpen=false,children}:{label:ReactNode;note?:ReactNode;className?:string;defaultOpen?:boolean;children:ReactNode}){
  const [open,setOpen]=useState(defaultOpen);
  return <div className={'pet-fold '+className}><button type="button" className="pb-toggle" aria-expanded={open} onClick={()=>setOpen(x=>!x)}><b>{label}</b>{note&&<small>{note}</small>}<span aria-hidden="true">{open?'收起':'展开'}</span></button>
   {open&&<div className="pet-fold-body">{children}</div>}</div>;
@@ -343,6 +343,37 @@ export function PetOwnerTools({data,open,busy}:{data:ClubData;open:CardContext['
  const battle=data.treasureShop.pets.battle as BattleView|undefined;
  return battle?.owner?<OwnerTools data={data} battle={battle} open={open} busy={busy}/>:null;
 }
+// 宗主印、卷宗、铜钱等用同一组静态线稿，不启动动画或加载图片。
+const ownerMarks={
+ crown:'M3 6l5 4 4-7 4 7 5-4-2 11H5ZM6 21h12',
+ scroll:'M5 4h13a2 2 0 0 1 0 4h-1M17 6v12a2 2 0 0 0 4 0v-2H8v2a2 2 0 0 1-4 0V6a2 2 0 0 1 4 0v2H4M10 11h4m-4 3h4M6 20h13',
+ rules:'M12 6a8 8 0 1 0 8 8 8 8 0 0 0-8-8Zm-2-4h4m-2 0v4m6 2 2-2m-8 4v4l3 2',
+ trophy:'M6 4h12v5a6 6 0 0 1-12 0ZM6 6H2q0 6 5 6m11-6h4q0 6-5 6m-5 3v5m-4 1h8',
+ pond:'M9 10Q7 6 12 2q5 4 3 8a4 4 0 0 1-6 0ZM2 15q2.5 2 5 0t5 0 5 0 5 0M2 19q2.5 2 5 0t5 0 5 0 5 0',
+ coin:'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18ZM9.5 9.5h5v5h-5Z',
+ heal:'M12 21C9 18 2 14 2 9a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 5-7 9-10 12ZM9 12h6m-3-3v6',
+ boost:'M5 18l7-7 7 7M5 11l7-7 7 7',
+ tune:'M3 6h9m5 0h4M3 12h3m5 0h10M3 18h10m5 0h3M12 4h5v4h-5ZM6 10h5v4H6Zm7 6h5v4h-5Z',
+ art:'M10 4Q11 12 18 13 11 14 10 22 9 14 2 13 9 12 10 4ZM18 2v7m-3.5-3.5h7',
+ gift:'M3 8h18v4H3Zm2 4v9h14v-9M12 8v13m0-13C3 9 4 0 9 3q2 1 3 5 1-4 3-5c5-3 6 6-3 5Z',
+ reset:'M4 10a8.5 8.5 0 1 1 1 7M4 4v6h6m2-2v5l3 2',
+ more:'M9 5l7 7-7 7',
+};
+function OwnerMark({icon,size=17}:{icon:keyof typeof ownerMarks;size?:number}){
+ return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ownerMarks[icon]}/></svg>;
+}
+
+// 面板已标明身份，按钮只显示操作名；保留原来的完整无障碍名称和编辑器展开状态。
+function OwnerAction({icon,kind='tile',onClick,disabled,expanded,children}:{
+ icon:keyof typeof ownerMarks;kind?:'tile'|'link'|'gift'|'reset';onClick:()=>void;disabled?:boolean;expanded?:boolean;children:string;
+}){
+ return <button type="button" className={'pb-owner-action pb-owner-'+kind} onClick={onClick} disabled={disabled}
+  aria-label={expanded===undefined?'宗主：'+children:undefined} aria-expanded={expanded} aria-haspopup={expanded===undefined?'dialog':undefined}>
+  <OwnerMark icon={icon}/><span>{children}</span>
+  {(kind==='gift'||kind==='reset')&&<small>需确认</small>}
+  {kind!=='tile'&&<OwnerMark icon="more" size={15}/>}
+ </button>;
+}
 function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;open:CardContext['open'];busy:boolean}){
  const reviveAll=()=>open('赏赐全员回满','petReviveAll',{},[],()=>({}),'所有球友背包中的破壳灵宠马上回满气血、解除重伤，不用他们的还魂丹，也不扣羽币。球友打开网站时会收到宗门赏赐提醒。会记入宗门事务记录。');
  // 宗主恢复一位球友的灵宠 (petRevivePlayer): pick the member; the hurt ones are listed first
@@ -391,16 +422,36 @@ function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;ope
  const [editTarn,setEditTarn]=useState(false);
  const [overview,setOverview]=useState(false),[peek,setPeek]=useState<Log|null>(null);
  return <>
-  <Fold label="宗主工具" note="回满、提升、价格、出征次数、冷却和回血、斗法奖励、落羽潭奖励、技能调校、秘术制作器、全宗记录" className="pb-owner-fold">
-   <div className="pet-actions pb-owner">
-    <button type="button" className="secondary" aria-expanded={editTarn} disabled={busy} onClick={()=>{setStudio(null);setEditTarn(!editTarn)}}>落羽潭奖励</button>
-    <button type="button" className="secondary" aria-expanded={studio==='native'} onClick={()=>{setEditTarn(false);setStudio(studio==='native'?null:'native')}}>技能调校</button>
-    <button type="button" className="secondary" aria-expanded={studio==='new'} onClick={()=>{setEditTarn(false);setStudio(studio==='new'?null:'new')}}>秘术制作器</button>
+  <Fold label={<><OwnerMark icon="crown" size={18}/>宗主工具</>} className="pb-owner-fold">
+   <div className="pb-owner-group" role="group" aria-label="斗法与奖励">
+    <div className="pb-owner-heading"><b>斗法与奖励</b>
+     {battle.overview&&<OwnerAction kind="link" icon="scroll" onClick={()=>setOverview(true)}>全宗斗法与光顾</OwnerAction>}
+    </div>
+    <OwnerAction icon="rules" disabled={busy} onClick={limits}>出征次数、冷却和回血</OwnerAction>
+    <div className="pb-owner-pair">
+     <OwnerAction icon="trophy" disabled={busy} onClick={rewards}>斗法奖励</OwnerAction>
+     <OwnerAction icon="pond" expanded={editTarn} disabled={busy} onClick={()=>{setStudio(null);setEditTarn(!editTarn)}}>落羽潭奖励</OwnerAction>
+    </div>
+    {editTarn&&<Deferred><TarnEditor key={data.treasureShop.pets.tarnRewards?.revision??0} saved={data.treasureShop.pets.tarnRewards} open={open} busy={busy} close={()=>setEditTarn(false)}/></Deferred>}
    </div>
-   {studio&&<Deferred><SkillStudio key={studio} tab={studio} studio={battle.learning?.studio} open={open} busy={busy} close={()=>setStudio(null)}/></Deferred>}
-   {editTarn&&<Deferred><TarnEditor key={data.treasureShop.pets.tarnRewards?.revision??0} saved={data.treasureShop.pets.tarnRewards} open={open} busy={busy} close={()=>setEditTarn(false)}/></Deferred>}
-   <div className="pet-actions pb-owner"><button type="button" className="secondary" disabled={busy} onClick={reviveAll}>宗主：赏赐全员回满</button>{targets.length>0&&<button type="button" className="secondary" disabled={busy} onClick={reviveOne}>宗主：恢复球友灵宠</button>}{boost.length>0&&<button type="button" className="secondary" disabled={busy} onClick={raise}>宗主：提升球友灵宠</button>}<button type="button" className="ghost" disabled={busy} onClick={prices}>宗主：灵宠道具价格</button><button type="button" className="ghost" disabled={busy} onClick={limits}>宗主：出征次数、冷却和回血</button><button type="button" className="ghost" disabled={busy} onClick={rewards}>宗主：斗法奖励</button><button type="button" className="ghost" disabled={busy} onClick={reset}>宗主：重置出征和防守次数</button>
-    {battle.overview&&<button type="button" className="ghost" onClick={()=>setOverview(true)}>宗主：全宗斗法与光顾</button>}</div>
+   <div className="pb-owner-group" role="group" aria-label="灵宠与技能">
+    <div className="pb-owner-heading"><b>灵宠与技能</b>
+     <OwnerAction kind="link" icon="coin" disabled={busy} onClick={prices}>灵宠道具价格</OwnerAction>
+    </div>
+    {(targets.length>0||boost.length>0)&&<div className="pb-owner-pair">
+     {targets.length>0&&<OwnerAction icon="heal" disabled={busy} onClick={reviveOne}>恢复球友灵宠</OwnerAction>}
+     {boost.length>0&&<OwnerAction icon="boost" disabled={busy} onClick={raise}>提升球友灵宠</OwnerAction>}
+    </div>}
+    <div className="pb-owner-pair">
+     <OwnerAction icon="tune" expanded={studio==='native'} onClick={()=>{setEditTarn(false);setStudio(studio==='native'?null:'native')}}>技能调校</OwnerAction>
+     <OwnerAction icon="art" expanded={studio==='new'} onClick={()=>{setEditTarn(false);setStudio(studio==='new'?null:'new')}}>秘术制作器</OwnerAction>
+    </div>
+    {studio&&<Deferred><SkillStudio key={studio} tab={studio} studio={battle.learning?.studio} open={open} busy={busy} close={()=>setStudio(null)}/></Deferred>}
+   </div>
+   <div className="pb-owner-confirm" role="group" aria-label="需确认的宗门操作">
+    <OwnerAction kind="gift" icon="gift" disabled={busy} onClick={reviveAll}>赏赐全员回满</OwnerAction>
+    <OwnerAction kind="reset" icon="reset" disabled={busy} onClick={reset}>重置出征和防守次数</OwnerAction>
+   </div>
   </Fold>
   {overview&&battle.overview&&<Deferred><ClubOverview view={battle.overview} onClose={()=>setOverview(false)} onReplay={log=>{setOverview(false);setPeek(log)}}/></Deferred>}
   {peek&&(peek.team?<TeamReplay log={peek} onClose={()=>{setPeek(null);setOverview(true)}}/>:<BattleReplay log={peek} onClose={()=>{setPeek(null);setOverview(true)}}/>)}
@@ -502,7 +553,7 @@ function caption(s:BattleStep,names:string[],v:number,pair:Log['attacker'][]){
  if(s.burn)return `${foe}${s.name==='中毒'?'中了毒':'被灼烧'}，掉了 ${s.burn} 点气血${s.rise&&s.note?.startsWith('瑞兽重生')?'，'+s.note:''}${s.down?'，倒下了':''}。${clear}`;
  if(s.stunned||s.foiled)return `第 ${s.round} 回合：${healed}${who}${s.note}。`;
  let text=`第 ${s.round} 回合：${healed}${who}${s.passive?'自动触发':'使出'}「${s.name}」`;
- if(s.hits?.length)text+='，'+s.hits.map((h,i,hits)=>(hits.length>1?`第 ${i+1} 击`:'')+(hitNotice(h,foe)??`造成 ${h.damage} 点伤害${h.crit?'（会心！）':''}${h.strong?'（克制）':''}`)).join('，');
+ if(s.hits?.length)text+='，'+s.hits.map((h,i,hits)=>(hits.length>1?`第 ${i+1} 击`:'')+(hitNotice(h,foe)??`造成 ${h.damage} 点伤害${h.crit?'（会心！）':''}${h.strong?'（克制）':''}${h.plateGuard?'（石板护身）':''}`)).join('，');
  if(s.heal)text+=`，回复 ${s.heal} 点气血`;
  if(s.note&&!s.rise)text+=`（${s.note}）`;
  if(s.rise)text+=s.note?.startsWith('瑞兽重生')?'。'+foe+s.note+'！':s.note?.includes('轮回')?`。${foe}触发轮回魂印，回溯至此前状态！`:`。${foe}倒下了，又浴火重生！`;else if(s.down)text+=`。${foe}倒下了！`;

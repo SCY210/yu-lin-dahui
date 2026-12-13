@@ -50,8 +50,10 @@ try{
  const book=startDuel([{playerId:'p1',pets:[f('baize','小白','ascend')]},{playerId:'p2',pets:[f('psyduck','小鸭')]}],3);
  book.turn=0;book.sides[0].pets[0].insight=2;
  await say(view({phase:'fighting',size:1,present:[true,true],deadline:now+20000,duel:book}));
- assert.ok(page().includes('白泽图 2/2')&&page().includes('无视克制减伤'),page());
+ assert.ok(page().includes('白泽图 2/2')&&page().includes('你被对方克制')&&!page().includes('无视克制减伤'),page());
  assert.ok(button('破妄·照骨')&&button('破妄·归元印')&&button('破妄·万象天诛')&&page().includes('减伤 30%'));
+ await say(view({phase:'fighting',size:1,present:[true,true],deadline:now+20000,duel:{...book,bv:48}}));
+ assert.ok(page().includes('无视克制减伤'),page());
  const oldBook={...book,bv:44};
  await say(view({phase:'fighting',size:1,present:[true,true],deadline:now+20000,duel:oldBook}));
  assert.ok(!page().includes('减伤 30%'));
@@ -108,6 +110,31 @@ try{
  assert.equal(button('投降'),undefined,'已结束的对战不能再投降');
  await say(view({phase:'over',present:[true,true],duel:st,settled:true,coins:0}));assert.equal(done,1,'only once');
  await act(()=>button('关闭').props.onClick());assert.equal(closed.length,1);
+ await act(()=>ui.unmount());
+
+ // 自己出招的同一对战面板：页面按原招式编号提交；重进房间从服务器快照读当前石板。
+ const plates=startDuel([{playerId:'p1',pets:[f('arceus','天衡','ascend')]},{playerId:'p2',pets:[f('baize','小白','ascend')]}],3);
+ plates.turn=0;
+ const revisit=async duel=>{
+  await act(async()=>{ui=renderer.create(React.createElement(Room,{duelId:'battle:plate',onClose:()=>{},onDone:()=>{}}))});
+  await say(view({phase:'fighting',size:1,present:[true,true],deadline:now+20000,duel}));
+ };
+ await revisit(plates);
+ assert.ok(page().includes('将唤醒水滴石板 · 转为水系')&&page().includes('阿尔宙斯 · 土系'));
+ await act(()=>button('万象石板').props.onClick());
+ assert.deepEqual(moves().at(-1),{t:'move',move:{type:'skill',skill:'jade'}});
+ applyDuelMove(plates,0,moves().at(-1).move);
+ applyDuelMove(plates,1,{type:'skill',skill:'edict'});
+ await act(()=>ui.unmount());await revisit(plates);
+ for(const note of ['阿尔宙斯 · 水系','水滴石板','破障就绪','石板护身','你克制对方，伤害 ×1.3','破障 · 命中 ×1.5'])assert.ok(page().includes(note),note+': '+page());
+ await act(()=>button('制裁光砾').props.onClick());
+ assert.deepEqual(moves().at(-1),{t:'move',move:{type:'skill',skill:'quake'}});
+ const marked=applyDuelMove(plates,0,moves().at(-1).move)[0];
+ assert.equal(marked.name,'破障·水·制裁光砾');
+ await act(()=>ui.unmount());
+ const older=startDuel([{playerId:'p1',pets:[f('arceus','天衡')]},{playerId:'p2',pets:[f('baize','小白')]}],3,47);older.turn=0;
+ await revisit(older);
+ assert.ok(button('宇宙力量')&&!button('万象石板')&&!page().includes('破障'));
  await act(()=>ui.unmount());
 
  // the 约战 block: pick a size (someone waits for 2 against 2), look for an opponent, wait, meet, into the room

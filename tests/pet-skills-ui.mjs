@@ -43,6 +43,16 @@ try{
  await act(()=>button('学习 · 3 颗').props.onClick());
  assert.equal(opened.at(-1).mapped.art,'shenlei');
  assert.match(opened.at(-1).note,/×1\.7，无视防御.*×2\.38，无视防御/);
+ // 万象石板的转系不改变可学秘术；阶段和配招影响本场的破障。
+ for(const [stage,burst,guard] of [['baby','1.3',13],['adult','1.32',18],['ascend','1.5',25]]){
+  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'a',kind:'arceus',stage},learning:learning(9,{a:{skills:{jade:3},arts:[]}}),open,busy:false})));
+  const guide=text(ui.root.findByProps({'aria-label':'五方创世碑'}));
+  assert.ok(guide.includes('首次命中伤害 ×'+burst)&&guide.includes('减伤 '+guard+'%'),guide);
+  assert.ok(page().includes('万象石板 Lv.3')&&!page().includes('宇宙力量'));
+  if(stage!=='baby')assert.ok(page().includes('土系和通用的可以学'));
+ }
+ await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'a',kind:'arceus',stage:'ascend'},learning:learning(9,{a:{skills:{},arts:['pojun'],carried:['butt','bliss','quake','pojun']}}),open,busy:false})));
+ assert.ok(page().includes('带上原招「万象石板」才能唤醒石板'));
  // 化形白泽的旧被动位换成可修炼的主动大招。
  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'b',kind:'baize',stage:'ascend'},learning:learning(9,{b:{skills:{reveal:5,siphon:4,edict:2},arts:[]}}),open,busy:false})));
  for(const name of ['照骨 Lv.5','归元印 Lv.4','万象天诛 Lv.2','伤害 +40%','观微','减少 15%','伤害提高 35%','60%'])assert.ok(page().includes(name),name);

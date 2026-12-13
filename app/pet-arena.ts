@@ -12,10 +12,10 @@ export function arenaSrc(a:ArenaPet,b:ArenaPet){
  return `/lingchong/arena.html?a=${a.kind}&as=${a.stage}&b=${b.kind}&bs=${b.stage}&ea=${codeOf(a.kind)}&eb=${codeOf(b.kind)}${a.practiceMyth||b.practiceMyth?'&trial=shanhai':''}`;
 }
 /** 仅传递战报中已经触发的特殊效果，避免把招式名称当成状态生效。 */
-export function spiritFacts(s:{name?:string;note?:string;heal?:number}){
+export function spiritFacts(s:{name?:string;note?:string;heal?:number;plate?:string}){
  const note=s.note??'';
  const book=s.name?.startsWith('破妄·')?'break':s.name?.startsWith('回春·')?'spring':undefined;
- return {tricked:note.includes('声东击西'),venom:note.includes('中毒'),restored:!!s.heal,book};
+ return {...(s.plate?{plate:elementCode[s.plate]}:{}),tricked:note.includes('声东击西'),venom:note.includes('中毒'),restored:!!s.heal,book};
 }
 /** 绯月九尾的魅惑（规则 v41）：哪一方被魅惑了，给 by 出招一方看的 0/1。被迷住没出成招的是 charmed（arena 画成心晕）；
  * 回眸一笑、拂尾魅惑的是对方，踏花无痕躲开时扑中幻影的是出招的一方自己。 */

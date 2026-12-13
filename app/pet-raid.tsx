@@ -318,11 +318,11 @@ function projectedDealt(r:Raid,go:Live|Log,t:number){
 /** How a move looks in the boss view: its 五行 (a 秘术 by its own) and whether it comes big. */
 function moveLook(s:RaidStep,go:Live|Log){
  const kind=s.by===0?go.team[s.pet]?.kind:s.foe?go.escorts?.[s.foe-1]?.kind:go.boss.kind,art=s.move&&Object.hasOwn(petArts,s.move)?petArts[s.move as ArtId]:s.by===0&&s.move?go.team[s.pet]?.sheet?.[s.move as ArtId]:undefined;
- return {el:(art&&'element' in art?art.element:undefined)??(kind?petInfo(kind)?.element:undefined)??'通用',big:!!art};
+ return {el:(art&&'element' in art?art.element:undefined)??s.plate??(kind?petInfo(kind)?.element:undefined)??'通用',big:!!art};
 }
 function raidCaption(s:RaidStep,log:Live|Log){
  const pet=(k:number)=>log.team[k]?.name||label(log.team[k]?.kind??''),foe=(k=0)=>k?log.escorts?.[k-1]?.name??'护法':log.boss.name,boss=foe(s.foe),rage=rageOf(s.round)?`（狂暴 +${Math.round(rageOf(s.round)*100)}%）`:'';
- const dealt=(s.hits??[]).map(h=>hitNotice(h)??`${h.damage}${h.crit?'（会心）':''}`).join('、');
+ const dealt=(s.hits??[]).map(h=>hitNotice(h)??`${h.damage}${h.crit?'（会心）':''}${h.plateGuard?'（石板护身）':''}`).join('、');
  if(s.kind==='burn')return `第 ${s.round} 回合：${s.by===0?pet(s.pet):boss}${s.name==='中毒'?'中毒':'被灼烧'}，掉了 ${s.burn} 点气血。`;
  if(s.kind==='skip')return `第 ${s.round} 回合：${s.by===0?pet(s.pet):boss}${s.note??'动弹不得'}。`;
  if(s.kind==='passive')return `第 ${s.round} 回合：${s.by===0?pet(s.pet):boss}自动触发「${s.name}」${dealt?`：${dealt}`:''}${s.heal?`，回复 ${s.heal}`:''}${s.note?`（${s.note}）`:''}。`;
@@ -335,7 +335,7 @@ function raidCaption(s:RaidStep,log:Live|Log){
   return `第 ${s.round} 回合：${boss}放出「${s.name}」，攻击全队${rage}${avoided.length?'，'+avoided.join('、'):''}${s.down?.length?`，${s.down.map(pet).join('、')}倒下了`:''}。`;
  }
  if(s.by===1)return `第 ${s.round} 回合：${boss}对${pet(s.targets?.[0]??0)}使出「${s.name}」${s.note?.includes('白泽图')?'（'+s.note+'）':''}${dealt?`：${dealt}`:''}${rage}${s.down?.length?`，${pet(s.down[0])}倒下了`:''}。`;
- const book=s.note?.includes('白泽图')?'（'+s.note+'）':'';
+ const book=s.note&&(s.note.includes('白泽图')||s.move==='jade'&&s.plate)?'（'+s.note+'）':'';
  const at=s.target!==undefined?`对${foe(s.target)}`:'';
  return `第 ${s.round} 回合：${pet(s.pet)}${at}使出「${s.name}」${book}${dealt?`：${dealt}`:''}${s.heal?`，回复 ${s.heal}`:''}${s.bossDown?`，${foe(0)}倒下了！`:s.foeDown?`，${foe(s.foeDown)}倒下了`:''}。`;
 }

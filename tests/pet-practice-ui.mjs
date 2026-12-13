@@ -97,7 +97,11 @@ try{
  await act(async()=>ui.unmount());
  assert.equal(ticks.size,0);fullAt=0;
  await mount({treasureShop:{pets:{items:[],battle:{...battle,pets:{}}}}});
- await click('练习模式');await click('开始练习 · 1v1');await click('直接看结果');await click('调整阵容');
+ await click('练习模式');await change('对手第1位选择灵宠','baize');
+ await click('我方第1位 蚀日帝江');await change('我方第1位选择灵宠','arceus');
+ assert.ok(page().includes('五方创世碑'));assert.ok(page().includes('破障'));assert.ok(page().includes('25%'));
+ await click('万象石板');assert.ok(page().includes('带上原招「万象石板」'));await click('万象石板');
+ await click('开始练习 · 1v1');await click('直接看结果');await click('调整阵容');
  assert.deepEqual(calls,Array(6).fill(['petPracticeStart',{}]),'只在开局时校验次数，不提交阵容和战果');
  console.log('PASS 练习模式：双边选宠、级别、换招、三种规模、自选与自动、重练和无副作用');
 }finally{await act(async()=>ui?.unmount());Date.now=realNow;delete globalThis.document}

@@ -485,13 +485,17 @@ test('the owner restores one member pets only, and only that member is told',()=
 
 
 test('阿尔宙斯与皮卡丘四招随阶段解锁，双方斗法可重放且不改变原宠物参数',()=>{
- assert.deepEqual(skillsAt('arceus','baby').map(m=>m.name),['撞击','宇宙力量']);
+ assert.deepEqual(skillsAt('arceus','baby',47).map(m=>m.name),['撞击','宇宙力量']);
+ assert.deepEqual(skillsAt('arceus','baby').map(m=>m.name),['撞击','万象石板']);
  assert.deepEqual(skillsAt('pikachu','ascend').map(m=>m.name),['撞击','电磁护盾','十万伏特','打雷']);
  assert.deepEqual(skillsAt('pikachu','ascend',7).map(m=>m.name),['撞击','电光一闪','十万伏特','打雷']);
  for(const stage of ['baby','adult','ascend'] as const){
   const side=(kind:PetKind)=>{const max=petMaxHp(kind,stage,5);return {kind,stage,level:5,max,hp:max}};
   const a=side('arceus'),b=side('pikachu'),result=fight(a,b,2035);
-  assert.deepEqual(result,fight(a,b,2035));assert.ok(result.rounds>0&&result.rounds<=12);assert.ok(result.hp.every(n=>Number.isFinite(n)&&n>=0));
+  // 旧阵容仍在十二回合内结束；唤醒占一招，新局按第 15 版以来的实际回合上限判断。
+  assert.ok(fight(a,b,2035,47).rounds<=12);
+  assert.deepEqual(result,fight(a,b,2035));assert.ok(result.rounds>0&&result.rounds<=roundsAt(battleRulesVersion));
+  assert.equal(result.knockout,true);assert.ok(result.hp.every(n=>Number.isFinite(n)&&n>=0));
  }
 });
 
