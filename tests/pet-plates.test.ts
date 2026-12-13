@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {arceusPlateSince,artsFor,battleElementSteps,choose,elementOf,fight,movesOf,petMaxHp,plateFor,plateName,powerOf,skillsAt,type FightStage,type SkillId} from '../lib/domain/pet-battle-rules';
+import {arceusAllElementsSince,arceusPlateSince,arceusRenewalAttack,artsFor,battleElementLabel,battleElementSteps,choose,elementOf,elementFactor,fight,moveHealShare,movesOf,petMaxHp,plateFor,plateName,powerOf,skillsAt,type FightStage,type SkillId} from '../lib/domain/pet-battle-rules';
 import {applyDuelMove,duelBattleElement,duelHit,startDuel,type DuelFighter,type DuelState} from '../lib/domain/pet-duel-rules';
 import {manualFight} from '../lib/domain/pet-manual-battle';
 import {teamFight} from '../lib/domain/pet-team-battle';
@@ -160,4 +160,83 @@ test('第 48 版同级默认招式各阶段均增强，对白泽有优势但仍�
   }
   assert.ok(wins>100&&wins<200,stage+' '+wins+'/200');
  }
+});
+
+test('全系只在第 50 版的新斗法生效，土系养成、石板反制和圣灵分类不变',()=>{
+ const v=arceusAllElementsSince;
+ assert.equal(v,50);
+ assert.equal(battleElementLabel('arceus',v-1),'土系');
+ assert.equal(battleElementLabel('arceus',v),'全系');assert.equal(elementOf('arceus'),'土');
+ assert.deepEqual(artsFor('arceus'),['budong','pojun']);
+ for(const [kind,plate] of [['tiger','土'],['baize','水'],['fire','水'],['qing','火'],['qilin','风'],['water','雷']] as const){
+  const st=room(a,f(kind),3,v),me=st.sides[0].pets[0],foe=st.sides[1].pets[0];
+  assert.equal(duelBattleElement(me,foe,v),1.3);
+  assert.equal(elementFactor('arceus',kind,v),1.1);
+  assert.equal(duelBattleElement(foe,me,v),1);
+  assert.equal(plateFor(foe,v),plate);
+  cast(st,'jade');assert.equal(me.plate,plate);
+  assert.equal(duelBattleElement(foe,me,v),.77);
+  assert.equal(duelHit(st,foe,me,3).plateGuard,true);
+ }
+ for(const immune of [f('puni'),f('arceus'),f('baize','ascend',{noElement:true,petId:'boss'})]){
+  const st=room(a,immune,3,v),me=st.sides[0].pets[0],foe=st.sides[1].pets[0];
+  assert.equal(plateFor(foe,v),undefined);assert.equal(duelBattleElement(me,foe,v),1);
+  cast(st,'jade');assert.equal(me.plate,undefined);assert.equal(me.armor,3);
+ }
+ const old=room(a,f('tiger'),3,v-1);assert.equal(duelBattleElement(old.sides[1].pets[0],old.sides[0].pets[0],v-1),.77);
+});
+
+test('两种战斗中自我再生从基础回复 30% 起，保留减伤；旧房和同名共享招式仍按原规则',()=>{
+ const v=arceusAllElementsSince;
+ assert.equal(moveHealShare('bliss',1,v,'arceus'),.30);
+ assert.ok(Math.abs(moveHealShare('bliss',5,v,'arceus')!-.339)<1e-12);
+ assert.equal(moveHealShare('bliss',1,v-1,'arceus'),.15);
+ assert.equal(moveHealShare('bliss',1,v,'qilin'),.15);
+ assert.match(skillsAt('arceus','ascend',v).at(-1)!.effect,/30%.*20%/);
+ assert.doesNotMatch(skillsAt('arceus','ascend',v-1).at(-1)!.effect,/30%|20%/);
+ for(const [version,skill,expect] of [[v-1,1,63],[v,1,126],[v,5,142]] as const){
+  const st=room({...a,hp:110,skills:{bliss:skill}},b,3,version),me=st.sides[0].pets[0];
+  const move=cast(st,'bliss');assert.equal(move.heal,expect);assert.equal(me.hp,110+expect);
+  assert.equal(me.guard,2);assert.equal(arceusRenewalAttack(me,version),version>=v?1.2:1);
+  assert.equal(me.arceusRegenTurns,version>=v?3:undefined);
+  const foe=f('fire','baby',{hp:1000,max:1000}),first=fight({...a,hp:130,skills:{bliss:skill}},foe,3,version).steps.find(s=>s.by===0&&s.move==='bliss');
+  assert.equal(first?.heal,expect);
+  if(version>=v)assert.match(first!.note!,/攻击 \+20%/);else assert.doesNotMatch(first!.note!,/攻击/);
+ }
+});
+
+test('三次实际主动出招共享加攻，不叠加，换人及未出成招不消耗，宗主换招保留控制',()=>{
+ const v=arceusAllElementsSince;
+ const A=f('arceus','ascend',{max:5000,hp:2500}),B=f('baize','ascend',{max:5000,hp:5000});
+ const st=startDuel([{playerId:'a',pets:[A,d]},{playerId:'b',pets:[B,f('puni')]}],3,v),me=st.sides[0].pets[0];
+ const newRegen=()=>{me.cd.bliss=0;cast(st,'bliss');assert.equal(me.arceusRegenTurns,3);};
+ newRegen();cast(st,'butt');assert.equal(me.arceusRegenTurns,2);newRegen();
+ const boosted=structuredClone(st),plain=structuredClone(st);delete plain.sides[0].pets[0].arceusRegenTurns;
+ const hit1=duelHit(boosted,boosted.sides[0].pets[0],boosted.sides[1].pets[0],1);
+ const hit2=duelHit(plain,plain.sides[0].pets[0],plain.sides[1].pets[0],1);
+ assert.ok(hit2.damage>0&&Math.abs(hit1.damage-hit2.damage*1.2)<=1);
+ me.stunned=true;cast(st,'butt');assert.equal(me.arceusRegenTurns,3);
+ st.turn=0;applyDuelMove(st,0,{type:'switch',to:1});st.turn=0;applyDuelMove(st,0,{type:'switch',to:0});
+ assert.equal(me.arceusRegenTurns,3);assert.equal(st.sides[0].pets[1].arceusRegenTurns,undefined);
+ for(const left of [2,1,undefined]){cast(st,'butt');assert.equal(me.arceusRegenTurns,left);}
+ assert.equal(arceusRenewalAttack(me,v),1);
+ newRegen();st.turn=1;applyDuelMove(st,1,{type:'switch',to:1});
+ assert.equal(me.arceusRegenTurns,undefined,'谱尼入场元素魂印清除回合增益');
+ const edited=room({...a,sheet:{bliss:{replace:true,heal:10}}},b,3,v);
+ assert.equal(cast(edited,'bliss').note,undefined);
+ assert.equal(edited.sides[0].pets[0].arceusRegenTurns,undefined);
+});
+
+test('第 49 版阿尔宙斯旧战报和已开战的手动出招重建与发布前逐字一致',()=>{
+ const oldMe={...a,hp:180};
+ const old=[fight(oldMe,b,2035,49),teamFight([oldMe,c],[b,d],13,49),
+  manualFight([oldMe],[b],3,49,[{type:'skill',skill:'bliss'},{type:'skill',skill:'jade'},{type:'skill',skill:'quake'}],true),
+  raidFight([oldMe,c],{...b,petId:'boss',bulk:2,noElement:true},7,49)];
+ // 第 49 版原始指纹取自 111cfd93 未修改的规则。
+ assert.deepEqual(old.map(x=>createHash('sha256').update(JSON.stringify(x)).digest('hex')),[
+  'f21f437368d5a5a310fc1af6b5b3ee3fc419f1b21ee97c2f506e747b8701c8dc',
+  'b60e38c99e88613e12f40b77e31422ba7cbec882d46c4499b863fd84a3cbde3f',
+  'f757c6a86847d853b8fb2f05f91ce0abdcbc3c085f36df5b0191d60e037c1ae4',
+  '62eb45e7cba4af9da32003356cd202a62cd96fc62cc4fcacb5fa84f9d8948be7',
+ ]);
 });

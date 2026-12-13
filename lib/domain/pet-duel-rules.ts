@@ -1,5 +1,5 @@
 import {isTrialKind,type BattleKind as PetKind} from './pet-trial';
-import {baizeIgnoresElementWeakness,awakenArceusPlate,battleElementSteps,finishJudgment,plateJudgment,plateBurst,plateWard,guardWithPlate,stageRank,type StrikeOptions,afterWards,baseMissChance,ruleFor,castDesigned,originalRecovery,rebirthFor,designedPower,gradeAdvantage,gradeSave,critRule,foxPhantomMove,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltRule,chargeMultiplier,shellTurns,bookBurst,atlasBonus,atlasPierce,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type BattleHit,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementEdge,elementSteps} from './pet-battle-rules';
+import {arceusRenewalAttack,finishArceusRenewal,baizeIgnoresElementWeakness,awakenArceusPlate,battleElementSteps,finishJudgment,plateJudgment,plateBurst,plateWard,guardWithPlate,stageRank,type StrikeOptions,afterWards,baseMissChance,ruleFor,castDesigned,originalRecovery,rebirthFor,designedPower,gradeAdvantage,gradeSave,critRule,foxPhantomMove,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltRule,chargeMultiplier,shellTurns,bookBurst,atlasBonus,atlasPierce,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type BattleHit,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementEdge,elementSteps} from './pet-battle-rules';
 import {castMyth,isMythMove,mythDefense,observeMyth} from './pet-myths';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
@@ -169,7 +169,7 @@ export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:S
   return {damage:0,miss:true,missReason:'dodge'}}}
  if(draw(st)<baseMissChance(st.bv))return {damage:0,miss:true,missReason:'accuracy'};
  let el=duelBattleElement(me,foe,st.bv);if((opts.noWeak||baizeIgnoresElementWeakness(me.f,st.bv))&&el<1)el=1;
- const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?chargeMultiplier(me.f.kind,st.bv):1)*liftFactor(me.f,foe.f,st.bv),def=opts.ignoreDef?0:foe.def*(opts.atlas?1-atlasPierce(me):1)*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,st.bv);me.charged=false;
+ const atk=me.atk*arceusRenewalAttack(me,st.bv)*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?chargeMultiplier(me.f.kind,st.bv):1)*liftFactor(me.f,foe.f,st.bv),def=opts.ignoreDef?0:foe.def*(opts.atlas?1-atlasPierce(me):1)*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,st.bv);me.charged=false;
  let dmg=atk*mult*(0.7+draw(st)*0.6)*el*10/(10+def*defenseScale(foe.f.level,st.bv)*0.5);
  const crit=draw(st)<(opts.crit??critRule.base)+(me.critUp??0);if(crit)dmg*=critRule.mult;
  dmg=afterWards(dmg,foe,st.bv,opts.breakWard);
@@ -241,6 +241,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  }
  if(hits.length){step.hits=hits;me.missed=!hits.every(h=>!h.miss)}
  finishJudgment(me,move.id,step,v);
+ finishArceusRenewal(me,move.id,step,v);
  if(hits.some(h=>h.charm))step.note=[step.note,'扑中幻影，被魅惑'].filter(Boolean).join('，');
  finishAtlas(me,foe,effect,step,v,hpBefore);
  if(foe.myth)observeMyth(foe,move,hpBefore,step);

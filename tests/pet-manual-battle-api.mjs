@@ -11,7 +11,7 @@ import {sqliteD1} from './helpers/sqlite-d1.mjs';
 
 mkdirSync('.test-output',{recursive:true});
 const fixture=globalThis.__petManual={env:{},identity:new AsyncLocalStorage()};
-await build({stdin:{contents:`export {POST} from './app/api/club/route';export {freezeSharedArrays} from './lib/club-view-shared';export {POST as ticket} from './app/api/pet-duel/route';export {ClubReader} from './lib/club-reader-object';export {PetDuelRoom} from './lib/pet-duel-room';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';export {manualFight} from './lib/domain/pet-manual-battle';export {readySkills} from './lib/domain/pet-duel-rules';`,resolveDir:process.cwd(),loader:'ts'},
+await build({stdin:{contents:`export {POST} from './app/api/club/route';export {freezeSharedArrays} from './lib/club-view-shared';export {POST as ticket} from './app/api/pet-duel/route';export {ClubReader} from './lib/club-reader-object';export {PetDuelRoom} from './lib/pet-duel-room';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';export {battleRulesVersion} from './lib/domain/pet-battle-rules';export {manualFight} from './lib/domain/pet-manual-battle';export {readySkills} from './lib/domain/pet-duel-rules';`,resolveDir:process.cwd(),loader:'ts'},
  outfile:'.test-output/pet-manual-battle-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-manual',setup(b){
  b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'manual'}));
  b.onResolve({filter:/(?:^|\/)auth$/},()=>({path:'auth',namespace:'manual'}));
@@ -143,7 +143,7 @@ try{
  assert.equal(begin.status,200,await begin.clone().text());
  const owner=state=>state.players.find(p=>p.id==='p4').pets;
  const setup=owner(await api.load()).manual;
- assert.equal(setup.v,49);
+ assert.equal(setup.v,api.battleRulesVersion);
  const {room:battle,ws:active}=await enter('member4',setup.id);
  const command=async skill=>battle.webSocketMessage(active,JSON.stringify({t:'move',move:{type:'skill',skill}}));
  await command('jade');
@@ -156,7 +156,7 @@ try{
  assert.equal(!!active.last.duel.sides[0].pets[0].plateReady,!attack.hits[0].damage);
  if(!active.last.duel.end){active.closed=true;await battle.webSocketClose(active);clock+=20000;await battle.alarm()}
  const after=owner(await api.load()),record=after.battles[0];
- assert.equal(record.v,49);assert.equal(record.id,setup.id);
+ assert.equal(record.v,api.battleRulesVersion);assert.equal(record.id,setup.id);
  assert.deepEqual(record.team.moves.slice(0,2).map(x=>x.skill),['jade','quake']);
  assert.equal('plate' in after.items[0],false);assert.equal('plate' in record.team.attackers[0],false);
  const replay=api.manualFight(record.team.attackers,record.team.defenders,record.seed,record.v,record.team.moves,true);

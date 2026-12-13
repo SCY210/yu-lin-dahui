@@ -7,7 +7,7 @@ import type {PetKind,PetRecord} from '../lib/domain/pets';
 import {petBattle} from '../lib/domain/pet-battle';
 import {duelRoster} from '../lib/domain/pet-duel';
 import {carriedMoves,equippedArts,fightLearning,loadoutChoices,wisdomHoldLimit,wisdomPill} from '../lib/domain/pet-skills';
-import {freeLoadoutSince,usableMoves,loadoutSince,pickLoadout,artsFor,artEffect,artPower,artTierSince,damaging,petSkills,skillsAt,fight,movesOf,petMaxHp,skillDamageFactor,wisdomCost} from '../lib/domain/pet-battle-rules';
+import {battleRulesVersion,freeLoadoutSince,usableMoves,loadoutSince,pickLoadout,artsFor,artEffect,artPower,artTierSince,damaging,petSkills,skillsAt,fight,movesOf,petMaxHp,skillDamageFactor,wisdomCost} from '../lib/domain/pet-battle-rules';
 import {startDuel,applyDuelMove,readySkills} from '../lib/domain/pet-duel-rules';
 
 const t0=Date.parse('2026-10-05T08:00:00Z'),day=86400000;
@@ -95,7 +95,7 @@ test('修炼: its own moves to Lv.5 (1+2+3+4 悟道丹), 秘术 of its element o
  // what goes into a fight: levels and the 秘术 carried, for the auto battle and the duel alike
  give(s,'A','water','adult');
  const log=petBattle(s,acct(s,'B'),{targetId:'A',petId:fox.id,requestId:uuid()},t0,()=>0.4);
- assert.equal(log.v,49);assert.equal(log.attacker.skills!.foxfire,5);assert.deepEqual(log.attacker.arts,['pojun']);
+ assert.equal(log.v,battleRulesVersion);assert.equal(log.attacker.skills!.foxfire,5);assert.deepEqual(log.attacker.arts,['pojun']);
  assert.deepEqual(fight(log.attacker,log.defender,log.seed,log.v).winner,log.winner,'the replay fights the same');
  const roster=duelRoster(s,player(s,'B'),t0+day).find(f=>f.petId===fox.id)!;assert.deepEqual(roster.arts,['pojun']);assert.equal(roster.skills!.pojun,5);
 });

@@ -13,7 +13,7 @@ import {PetBattleSection,PetOwnerTools,PetVitals,battleNews} from './pet-battle'
 import {ItemIcon,ItemTile} from './pet-items';
 import {PetSkillPanel,WisdomCard} from './pet-skills';
 import {TourButton} from './new-feature-tour';
-import {battleRecovery,edgeOf} from '../lib/domain/pet-battle-rules';
+import {battleElementLabel,battleRecovery,edgeOf} from '../lib/domain/pet-battle-rules';
 import {useMinuteClock} from './use-minute-clock';
 import './pet-home.css';
 
@@ -359,7 +359,7 @@ export function PetBook({data}:{data:ClubData}){
  return <section className="pet-ring pet-book" aria-label="灵宠图鉴"><p className="pet-note">灵蛋里抽得到的共 {listed.filter(c=>!isRaidPet(c.id)).length} 种 · 首领战奖励 {petRaidKinds.length} 种 · 你已有 {owned.size} 种</p>
   {listed.map(c=>{const mine=collection.filter(x=>x.kind===c.id).length,edge=Math.round((edgeOf(c.id)-1)*100);
    return <div className={'pet-card pet-book-row'+(mine?'':' missing')} key={c.id}><span className="pet-book-forms" aria-hidden="true">{(['baby','adult','ascend'] as const).map(st=><PetMark key={st} kind={c.id} stage={st} size="ring"/>)}</span>
-    <div><b>{c.label}{mine>0&&<em>已有 {mine} 只</em>}</b><small>{tier[c.pool]??''} · {c.element}{edge>0?` · 斗法 +${edge}%`:''}</small><small>{how(c.id,c.pool)}</small></div></div>;})}
+    <div><b>{c.label}{mine>0&&<em>已有 {mine} 只</em>}</b><small>{tier[c.pool]??''} · {battleElementLabel(c.id)}{edge>0?` · 斗法 +${edge}%`:''}</small><small>{how(c.id,c.pool)}</small></div></div>;})}
  </section>;
 }
 

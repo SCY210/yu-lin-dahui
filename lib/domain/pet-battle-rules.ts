@@ -8,7 +8,9 @@ import {isNature,petNatures,type NatureId} from './pet-natures';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=49;
+export const battleRulesVersion=50;
+export const arceusAllElementsSince=50;
+export const arceusRenewal={since:arceusAllElementsSince,heal:.30,attack:1.20,turns:3} as const;
 export const arceusPlateSince=48;
 export const baizeElementNormalSince=49;
 /** 免伤、技能闪避之后，每一击独立判定基础失手。回放使用开战时的版本。 */
@@ -21,7 +23,8 @@ export const baseMissChance=(v:number=battleRulesVersion)=>v>=47?0.04:0.07;
 v44 撤回品级压制（gradeUntil，2026-12-13 群主「太强制性了影响平衡」），v42、v43 的战报照旧回放。
  * v45 玩家白泽重做，白泽图减伤、观微回气、破妄穿防，取消瑞兽重生。
  * v46 宗主调整的技能与自制秘术以开战快照结算。
- * v47 基础失手率从 7% 降至 4%。v48 阿尔宙斯唤醒五方石板，旧战报保留旧属性和技能。v49 玩家白泽重新受五行克制减伤。 */
+ * v47 基础失手率从 7% 降至 4%。v48 阿尔宙斯唤醒五方石板，旧战报保留旧属性和技能。v49 玩家白泽重新受五行克制减伤。
+ * v50 阿尔宙斯开场采用全系，自我再生基础回气 30% 并暂时提高攻击。 */
 export const replayableFrom=2;
 /** 白泽的机制（v29 起，2026-12-12 宗主：白泽太弱了，加点机制）。洞悉万物：它的攻击不被五行克制减伤，对方的闪避（潜伏、扶摇、
  * 魂印以外的）对它无效；昆仑神火：会心几率翻倍（18% → 36%）；瑞兽不灭：复活以后本场攻击 ×1.2（神威）。斗法、约战、团体战和首领战里的灵宠
@@ -323,17 +326,21 @@ export const elementsOf=(kind:PetKind,v:number=battleRulesVersion):Element[]=>{c
 export const sameElementSince=14;
 /** 克制 in steps: +1 for each of the defender's elements the attacker's element beats, −1 for each that beats it. A 双系
  * attacker strikes with whichever of its elements does best. One element against one gives −1, 0 or +1 as before. */
+export function battleElementLabel(kind:PetKind,v:number=battleRulesVersion){
+ return kind==='arceus'&&v>=arceusAllElementsSince?'全系':elementOf(kind)+'系';
+}
+const battleElementsOf=(kind:PetKind,v:number):readonly Element[]=>kind==='arceus'&&v>=arceusAllElementsSince?arceusPlates:elementsOf(kind,v);
 function elementMatchup(xs:readonly Element[],ys:readonly Element[],v:number){
  return Math.max(...xs.map(x=>{const n=ys.reduce((n,y)=>n+(beats[x]===y?1:beats[y]===x?-1:0),0);return v>=sameElementSince&&ys.includes(x)?Math.min(n,0):n}));
 }
 export function elementSteps(a:PetKind,b:PetKind,v:number=battleRulesVersion){
- return elementMatchup(elementsOf(a,v),elementsOf(b,v),v);
+ return elementMatchup(battleElementsOf(a,v),battleElementsOf(b,v),v);
 }
 type ArceusPlate=Exclude<Element,'圣灵'>;
 const arceusPlates:readonly ArceusPlate[]=['土','风','火','水','雷'];
 export const plateName:Record<ArceusPlate,string>={土:'大地石板',风:'蓝天石板',火:'火球石板',水:'水滴石板',雷:'雷电石板'};
 type Combatant=Pick<Side,'f'|'plate'>;
-const combatElements=(p:Combatant,v:number)=>v>=arceusPlateSince&&p.f.kind==='arceus'&&p.plate?[p.plate]:elementsOf(p.f.kind,v);
+const combatElements=(p:Combatant,v:number)=>v>=arceusPlateSince&&p.f.kind==='arceus'&&p.plate?[p.plate]:battleElementsOf(p.f.kind,v);
 export function battleElementSteps(a:Combatant,b:Combatant,v:number){
  if(v<arceusPlateSince||!a.plate&&!b.plate)return elementSteps(a.f.kind,b.f.kind,v);
  return elementMatchup(combatElements(a,v),combatElements(b,v),v);
@@ -343,6 +350,7 @@ const canAttune=(foe:Combatant)=>!('noElement' in foe.f&&foe.f.noElement)&&eleme
 export function plateFor(foe:Combatant,v:number):ArceusPlate|undefined{
  if(v<arceusPlateSince||!canAttune(foe))return;
  const against=combatElements(foe,v);
+ if(against.length===arceusPlates.length)return; // 全系镜像没有可克制的单一石板
  if(against.length===1)return arceusPlates.find(e=>beats[e]===against[0]);
  let best=-Infinity,plate:ArceusPlate='土';
  for(const e of arceusPlates){
@@ -677,6 +685,7 @@ export const skillEffectId=(id:SkillId):SkillId=>sealEffects[id]??id;
 /** The moves of a kind at a stage under rules `v`. */
 export const skillsAt=(kind:PetKind,stage:FightStage,v:number=battleRulesVersion,trial=false)=>{
  if(isTrialKind(kind)||trial&&isMyth(kind))return mythSkills[kind].slice(0,skillCount[stage]);
+ if(kind==='arceus'&&stage==='ascend'&&v>=arceusRenewal.since)return [...petSkills.arceus.slice(0,3),sk('bliss','自我再生','两次对方出招受伤减半，基础回复 30% 气血，接下来 3 次实际出招攻击 +20%（不叠加）',4)];
  if(kind==='puni'&&v>=puniPassiveSince)return puniActive.slice(0,stage==='baby'?2:stage==='adult'?3:4);
  if(kind==='puni'&&v>=23)return puniSkills.slice(0,puniSkillCount[stage]);
  const before=skillsBefore[kind],mid=skillsBetween[kind],base=before&&v<before.until?before.list:mid&&v>=mid.from&&v<mid.until?mid.list:petSkills[kind];
@@ -827,7 +836,8 @@ export const guardOnly=(id:SkillId)=>{const effect=skillEffectId(id);return dama
  * v22 a guard-only move's small heal. Used by 斗法 and 约战 alike. */
 export function moveHealShare(id:SkillId,level:number,v:number,kind?:PetKind){
  id=skillEffectId(id);
- if(heals[id]!==undefined)return v>=7?heals[id]!*skillHealFactor(level,v,kind):heals[id];
+ const base=kind==='arceus'&&id==='bliss'&&v>=arceusRenewal.since?arceusRenewal.heal:heals[id];
+ if(base!==undefined)return v>=7?base*skillHealFactor(level,v,kind):base;
  if(v>=skillGrowth.since&&guardOnly(id)&&lvClamp(level)>1)return skillGrowth.guardHeal*(kind?skillGrowthKind[kind]??1:1)*(lvClamp(level)-1);
  return undefined;
 }
@@ -931,6 +941,17 @@ export function originalRecovery(me:Side,foe:Side,id:SkillId,lv:number,v:number,
  }
  if(me.hp>before)step.heal=me.hp-before;
 }
+export const arceusRenewalAttack=(me:Pick<Side,'f'|'arceusRegenTurns'>,v:number)=>v>=arceusRenewal.since&&me.f.kind==='arceus'&&me.arceusRegenTurns?arceusRenewal.attack:1;
+/** 只计该灵宠成功发动的主动出招；失手仍属出招，被控制跳过或换宠不属出招。 */
+export function finishArceusRenewal(me:Side,id:SkillId,step:{note?:string},v:number){
+ if(v<arceusRenewal.since||me.f.kind!=='arceus')return;
+ if(id==='bliss'&&!ruleFor(me.f,id,v)?.replace){
+  me.arceusRegenTurns=arceusRenewal.turns;
+  step.note=[step.note,'自我再生：接下来 3 次出招攻击 +20%'].filter(Boolean).join('，');
+ }else if(me.arceusRegenTurns){
+  if(me.arceusRegenTurns===1)delete me.arceusRegenTurns;else me.arceusRegenTurns--;
+ }
+}
 export const rebirthFor=(f:Fighter,v:number)=>healAt(ruleFor(f,'rebirth',v),1)??rebirthShare(v);
 export function adjustSkill(s:Skill,rule:Design|undefined,lv:number):Skill{
  if(!rule)return s;
@@ -962,7 +983,7 @@ export function castDesigned(rule:Design,me:Side,foe:Side,id:SkillId,lv:number,v
 /** One pet in a fight; 约战 (lib/domain/pet-duel-rules.ts) uses the same. */
 export type Side={myth?:MythState;f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
  dodge:boolean;dodgeOdds:number;foiled:boolean;charged:boolean;stunned:boolean;/** 玄冰封只管战报文字。 */iced?:boolean;reborn:boolean;lastHit:boolean;acted:boolean;/** v26 上次攻击落空。 */missed?:boolean;/** 性格加的会心几率（v18） */critUp:number;/** 变透明用过了 */cleared?:boolean;/** 还透明几回合（v12，clearImmune） */clear?:number;/** 樱华蚀愈还剩几回合（v35，wiltRule） */wilt?:number;
- insight?:number;/** v48 创世碑已定下的战斗属性，独立于图鉴和存档。 */plate?:ArceusPlate;plateReady?:true;/** 被九尾魅惑：还剩几次出招（v41，foxCharm） */charm?:number;
+ insight?:number;/** v48 创世碑已定下的战斗属性，独立于图鉴和存档。 */plate?:ArceusPlate;plateReady?:true;arceusRegenTurns?:number;/** 被九尾魅惑：还剩几次出招（v41，foxCharm） */charm?:number;
  puni?:{shield:boolean;entered:boolean;memory:PuniMemory};puniBlocked?:boolean};
 type PuniMemory=Pick<Side,'hp'|'cd'|'burn'|'guard'|'weak'|'armor'|'slow'|'charged'|'stunned'|'iced'|'missed'|'foiled'|'dodge'|'dodgeOdds'|'charm'>;
 export type PuniEvent={id:PuniSealId;note:string;heal?:number;damage?:number;rise?:boolean};
@@ -972,8 +993,8 @@ export const puniFirst=(me:Side,foe:Side,v:number)=>hasPuniSeal(me.f,'seal_etern
 export function puniEnter(me:Side,foe:Side,v:number):PuniEvent|undefined{
  if(v<puniPassiveSince||!me.puni||me.puni.entered)return;me.puni.entered=true;
  if(!hasPuniSeal(me.f,'seal_element',v)||foe.f.bulk)return;
- if(!foe.guard&&!foe.armor&&!foe.charged&&!foe.dodge&&!foe.clear)return;
- foe.guard=0;foe.armor=0;foe.charged=false;foe.dodge=false;foe.clear=0;foe.puniBlocked=true;
+ if(!foe.guard&&!foe.armor&&!foe.charged&&!foe.dodge&&!foe.clear&&!foe.arceusRegenTurns)return;
+ foe.guard=0;foe.armor=0;foe.charged=false;foe.dodge=false;foe.clear=0;delete foe.arceusRegenTurns;foe.puniBlocked=true;
  return {id:'seal_element',note:'元素魂印：清除对手回合增益，封住下一次技能'};
 }
 export function puniPreventHit(me:Side,foe:Side,v:number){
@@ -1076,7 +1097,7 @@ export function choose(me:Side,foe:Side,rand:()=>number,v:number):Skill{
  if(foe.charm&&isFeiyue(me.f,v)){const moon=ready.find(s=>s.id==='tide');if(moon)return moon}
  if(foeShare<0.25){const hit=[...ready].filter(s=>movePower(me.f,s.id,v)).sort((a,b)=>movePower(me.f,b.id,v)!-movePower(me.f,a.id,v)!)[0];if(hit)return hit}
  if(v>=arceusPlateSince&&me.f.kind==='arceus'){
-  const wanted=!me.plate&&canAttune(foe)?'jade':me.plateReady&&!foe.clear?judgmentId(me):undefined;
+  const wanted=!me.plate&&(v>=arceusAllElementsSince?plateFor(foe,v)!==undefined:canAttune(foe))?'jade':me.plateReady&&!foe.clear?judgmentId(me):undefined;
   const move=wanted&&ready.find(s=>s.id===wanted&&!ruleFor(me.f,s.id,v)?.replace);
   if(move)return move;
  }
@@ -1151,7 +1172,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
    return missed('dodge')}}
   if(rand()<baseMissChance(v))return missed('accuracy');
   let el=edgeFactor(battleElementSteps(me,foe,v),elementEdge);if((opts.noWeak||baizeIgnoresElementWeakness(me.f,v))&&el<1)el=1;
-  const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?chargeMultiplier(me.f.kind,v):1)*liftFactor(me.f,foe.f,v),def=opts.ignoreDef?0:foe.def*(opts.atlas?1-atlasPierce(me):1)*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,v);me.charged=false;
+  const atk=me.atk*arceusRenewalAttack(me,v)*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?chargeMultiplier(me.f.kind,v):1)*liftFactor(me.f,foe.f,v),def=opts.ignoreDef?0:foe.def*(opts.atlas?1-atlasPierce(me):1)*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,v);me.charged=false;
   // defence takes a share off rather than a fixed amount, so a small edge in numbers stays a small edge
   let dmg=atk*mult*(0.7+rand()*0.6)*el*levelGap(baizeLevel(me.f,foe.f,v),baizeLevel(foe.f,me.f,v),v)*10/(10+def*defenseScale(foe.f.level,v)*0.5);
   const crit=rand()<(opts.crit??critRule.base)+me.critUp;if(crit)dmg*=critRule.mult;
@@ -1234,6 +1255,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   }
   if(hits.length)step.hits=hits;
   finishJudgment(me,move.id,step,v);
+  finishArceusRenewal(me,move.id,step,v);
   if(hits.some(h=>h.charm))step.note=[step.note,'扑中幻影，被魅惑'].filter(Boolean).join('，');
   finishAtlas(me,foe,effect,step,v,hpBefore);
   const immune=puniPurify(foe,v);

@@ -4,7 +4,7 @@ import type {ClubData} from '../lib/contracts/club';
 import {petCatalog,isPetKind,petMaxLevel,petStageNames} from '../lib/domain/pet-catalog';
 import {battleGrade as petGrade,battleInfo as petInfo,isTrialKind,practiceBeasts} from '../lib/domain/pet-trial';
 import {isMyth,mythTraits} from '../lib/domain/pet-myths';
-import {artSlots,battleRulesVersion,isArt,loadoutSize,petMaxHp,skillEffectId,skillLevelNote,skillMaxLevel,type SkillId,type FightStage} from '../lib/domain/pet-battle-rules';
+import {artSlots,battleElementLabel,battleRulesVersion,isArt,loadoutSize,petMaxHp,skillEffectId,skillLevelNote,skillMaxLevel,type SkillId,type FightStage} from '../lib/domain/pet-battle-rules';
 import {isNature,natureIds,petNatures} from '../lib/domain/pet-natures';
 import {manualFight,type ManualMove} from '../lib/domain/pet-manual-battle';
 import {startDuel,type DuelFighter} from '../lib/domain/pet-duel-rules';
@@ -209,7 +209,7 @@ export default function PetPractice(props:Props){
   <div className="practice-editor" data-side={side}>
    <div className="practice-heading"><b>{slotName(slot)} · {petGrade[pet.kind]}{petGrade[pet.kind]==='传说'?'':'品'}</b>
     {index>0&&<button type="button" className="ghost" onClick={promote}>调到首位</button>}
-    <span>{petInfo(pet.kind)?.element}系 · 气血 {petMaxHp(pet.kind,pet.stage,pet.level)}</span></div>
+    <span>{battleElementLabel(pet.kind)} · 气血 {petMaxHp(pet.kind,pet.stage,pet.level)}</span></div>
    <label>选择灵宠<select aria-label={slotName(slot)+'选择灵宠'} value={pet.practiceMyth?'trial/'+pet.kind:pet.kind} onChange={e=>pickKind(e.target.value)}>
     {pets.length>0&&<optgroup label="复制我的灵宠和配招">{pets.map(p=><option key={p.id} value={'own/'+p.id}>{p.name||petInfo(p.kind)?.label} · {petInfo(p.kind)?.label} Lv.{p.level}</option>)}</optgroup>}
     {side===1&&opponents.length>0&&<optgroup label="模拟守家灵宠（只复制种类、形态、等级）">
@@ -219,7 +219,7 @@ export default function PetPractice(props:Props){
      {practiceBeasts.map(p=><option key={p.id} value={'trial/'+p.id}>{p.label} · {p.element}系</option>)}
      {trialOriginals.map(kind=><option key={kind} value={'trial/'+kind}>{petInfo(kind)!.label} · 新招</option>)}
     </optgroup>
-    <optgroup label="图鉴试用">{petCatalog.map(p=><option key={p.id} value={p.id}>{p.label} · {p.element}系</option>)}</optgroup>
+    <optgroup label="图鉴试用">{petCatalog.map(p=><option key={p.id} value={p.id}>{p.label} · {battleElementLabel(p.id)}</option>)}</optgroup>
    </select></label>
    {pet.kind==='arceus'&&<PlateGuide stage={pet.stage} moves={pet.moves} studio={studio}/>}
    {pet.practiceMyth&&isMyth(pet.kind)&&<p className="pet-note"><b>{mythTraits[pet.kind].name}</b>　{mythTraits[pet.kind].effect} {mythTraits[pet.kind].counter}

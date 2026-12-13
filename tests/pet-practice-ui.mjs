@@ -99,6 +99,7 @@ try{
  await mount({treasureShop:{pets:{items:[],battle:{...battle,pets:{}}}}});
  await click('练习模式');await change('对手第1位选择灵宠','baize');
  await click('我方第1位 蚀日帝江');await change('我方第1位选择灵宠','arceus');
+ assert.ok(page().includes('全系 · 气血'),'未唤醒石板时配置面板显示战斗全系');
  assert.ok(page().includes('五方创世碑'));assert.ok(page().includes('破障'));assert.ok(page().includes('25%'));
  await click('万象石板');assert.ok(page().includes('带上原招「万象石板」'));await click('万象石板');
  await click('开始练习 · 1v1');await click('直接看结果');await click('调整阵容');

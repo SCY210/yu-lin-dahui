@@ -4,7 +4,7 @@ import {mythHint,mythStatus} from '../lib/domain/pet-myths';
 import {petStageNames} from '../lib/domain/pet-catalog';
 import {battleInfo as petInfo} from '../lib/domain/pet-trial';
 import {plateHint} from './pet-plates';
-import {plateName,baizeBook,atlasWard,breaksAtlas,bookFull,baizeIgnoresElementWeakness,elementOf,movesOf,skillLevelOf} from '../lib/domain/pet-battle-rules';
+import {plateName,baizeBook,atlasWard,breaksAtlas,bookFull,baizeIgnoresElementWeakness,battleElementLabel,movesOf,skillLevelOf} from '../lib/domain/pet-battle-rules';
 import {duelBattleElement,readySkills,type DuelFighter,type DuelMove,type DuelState} from '../lib/domain/pet-duel-rules';
 import {duelEndText,duelStepText} from '../lib/client/pet-duel';
 import {holdReplayOpen} from '../lib/client/pet-news';
@@ -80,19 +80,19 @@ function Picking({view,order,setOrder,left,send}:{view:RoomView;order:string[];s
  return <div className="pd-pick">
   <p><b>选 {view.size} 只出战</b>，按点的顺序上场，第一只先上。<span className="pd-clock">{left??''} 秒</span></p>
   <ul className="pd-roster">{view.roster.map(p=>{const at=order.indexOf(p.petId);return <li key={p.petId}><button type="button" className={at>=0?'primary':'ghost'} onClick={()=>toggle(p.petId)} aria-pressed={at>=0}>
-   <PetMark kind={p.kind} stage={p.stage} size="ring"/><span><b>{at>=0?`${at+1}. `:''}{p.name||label(p.kind)}</b><small>{label(p.kind)} · {elementOf(p.kind)} · {petStageNames[p.stage]} Lv.{p.level} · 气血 {p.hp}/{p.max}</small></span></button></li>})}</ul>
+   <PetMark kind={p.kind} stage={p.stage} size="ring"/><span><b>{at>=0?`${at+1}. `:''}{p.name||label(p.kind)}</b><small>{label(p.kind)} · {battleElementLabel(p.kind)} · {petStageNames[p.stage]} Lv.{p.level} · 气血 {p.hp}/{p.max}</small></span></button></li>})}</ul>
   <button type="button" className="primary" disabled={order.length!==view.size} onClick={()=>send({t:'pick',pets:order})}>就这 {view.size} 只</button>
   <p className="pet-note">20 秒内没选好，就按亲密从高到低自动上场。</p>
  </div>;
 }
 
-const marks=(p:Pet,bv:number)=>[p.plate?plateName[p.plate]:'',p.plateReady?'破障就绪':'',p.myth?mythStatus(p):'',p.insight!==undefined?'白泽图 '+p.insight+'/'+baizeBook.max+(atlasWard(p,bv)?' · 减伤 '+Math.round(atlasWard(p,bv)*100)+'%':''):'',p.guard?'护体':'',p.armor?'防御↑':'',p.weak?'攻击↓':'',p.burn?(p.burnBy==='coil'?'中毒':'灼烧'):'',p.stunned?'麻痹':'',p.charm?'魅惑':'',p.dodge?'闪避':'',p.charged?'蓄力':'',p.foiled?'被骗':''].filter(Boolean);
+const marks=(p:Pet,bv:number)=>[p.plate?plateName[p.plate]:'',p.plateReady?'破障就绪':'',p.myth?mythStatus(p):'',p.insight!==undefined?'白泽图 '+p.insight+'/'+baizeBook.max+(atlasWard(p,bv)?' · 减伤 '+Math.round(atlasWard(p,bv)*100)+'%':''):'',p.guard?'护体':'',p.armor?'防御↑':'',p.weak?'攻击↓':'',p.arceusRegenTurns?'自我再生 · 攻击提高，余 '+p.arceusRegenTurns+' 次':'',p.burn?(p.burnBy==='coil'?'中毒':'灼烧'):'',p.stunned?'麻痹':'',p.charm?'魅惑':'',p.dodge?'闪避':'',p.charged?'蓄力':'',p.foiled?'被骗':''].filter(Boolean);
 /** Under the stage: each side's team (the one on the ring larger, fallen ones greyed), its five element and what is on it now. */
 function Side({pets,active,mine,owner,bv}:{bv:number;pets:Pet[];active:number;mine:boolean;owner:string}){
  const p=pets[active],m=marks(p,bv);
  return <div className={'pd-side'+(mine?' mine':'')}>
   <div className="pd-bench">{pets.map((x,k)=><span key={k} className={(k===active?'on ':'')+(x.hp<=0?'down':'')} title={`${x.name||label(x.f.kind)} ${x.hp}/${x.f.max}`}><PetMark kind={x.f.kind} stage={x.f.stage} size="name"/></span>)}</div>
-  <small>{mine?'你':owner} · {label(p.f.kind)} · {p.plate??elementOf(p.f.kind)}系{m.length?' · '+m.join(' '):''}</small></div>;
+  <small>{mine?'你':owner} · {label(p.f.kind)} · {p.plate?p.plate+"系":battleElementLabel(p.f.kind,bv)}{m.length?' · '+m.join(' '):''}</small></div>;
 }
 
 type PracticeControls={auto:boolean;ready:()=>void;started:boolean;toggle:()=>void;advance:()=>void;finish:()=>void;again:ReactNode};

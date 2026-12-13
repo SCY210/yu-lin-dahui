@@ -120,7 +120,8 @@ try{
   await say(view({phase:'fighting',size:1,present:[true,true],deadline:now+20000,duel}));
  };
  await revisit(plates);
- assert.ok(page().includes('将唤醒水滴石板 · 转为水系')&&page().includes('阿尔宙斯 · 土系'));
+ assert.ok(page().includes('将唤醒水滴石板 · 转为水系')&&page().includes('阿尔宙斯 · 全系'));
+ assert.ok(page().includes('基础回复 30% 气血')&&page().includes('攻击 +20%'));
  await act(()=>button('万象石板').props.onClick());
  assert.deepEqual(moves().at(-1),{t:'move',move:{type:'skill',skill:'jade'}});
  applyDuelMove(plates,0,moves().at(-1).move);
