@@ -326,8 +326,14 @@ export default function ClubApp(){
  useEffect(()=>{if(duelPlayer)resumeDuelRoom(liveDuelId)},[duelPlayer,liveDuelId]);
  const open=(title:string,a:string,v:Record<string,unknown>,fields:Field[],convert?:Form['convert'],description?:string)=>setForm(prepareTreasureForm({title,action:a,values:v,fields,convert,description}));
  live.current.open=open;
- const formatSelection=(format=rankingFormat)=>format==='singles'?{format:'singles' as const}:{};
- const openProfile=(id=data?.me?.playerId)=>{const target=data?.players.find((p:PlayerView)=>p.id===id);if(target?.guest||target?.guestEventId)return;return id?navigation?.openPlayer(id,{period,year,rankingPeriod:rankingPeriod==='annual'?'annual':'quarterly',...formatSelection()}):navigation?.navigate({page:'social'})};
+ // 未改动球员和榜单选择时，保留档案回调，避免后台排名的每一行都收到新属性。
+ const formatSelection=useCallback((format=rankingFormat)=>format==='singles'?{format:'singles' as const}:{},[rankingFormat]);
+ const profilePlayers:PlayerView[]|undefined=data?.players,ownPlayerId:string|undefined=data?.me?.playerId;
+ const openProfile=useCallback((id=ownPlayerId)=>{
+  const target=profilePlayers?.find(p=>p.id===id);
+  if(target?.guest||target?.guestEventId)return;
+  return id?navigation?.openPlayer(id,{period,year,rankingPeriod:rankingPeriod==='annual'?'annual':'quarterly',...formatSelection()}):navigation?.navigate({page:'social'});
+ },[ownPlayerId,profilePlayers,navigation,period,year,rankingPeriod,formatSelection]);
  const selectRankingQuarter=(value:string)=>{setPeriod(value);navigation?.updateRankingSelection({period:value,year,rankingPeriod:rankingPeriod==='annual'?'annual':'quarterly',...formatSelection()})};
  const selectRankingYear=(value:number)=>{setYear(value);navigation?.updateRankingSelection({period,year:value,rankingPeriod:rankingPeriod==='annual'?'annual':'quarterly',...formatSelection()})};
  const selectRankingPeriod=(value:string)=>{const cycle=value==='annual'?'annual':'quarterly';setRankingPeriod(cycle);navigation?.updateRankingSelection({period,year,rankingPeriod:cycle,...formatSelection()})};

@@ -179,3 +179,26 @@ test('练习次数逐一恢复时，自己的条件读取要及时失效',()=>{
   assert.notEqual(clubViewValidUntil(s,s.accounts[2],at-1000),at);
  }
 });
+
+test('守阵归队：每个查看者都在冷却或出战锁结束时刷新，下一次归队不沿用已过期的边界',()=>{
+ const s=createSimulation(base).state,a=s.accounts[1],b=s.accounts[2],p=s.players.find(x=>x.id===b.playerId)!,now=base-6*60*minute;
+ const pet={kind:'fire',source:'draw',affinity:0,at:now-minute,hatchedAt:now-minute} as const;
+ s.settings.petBattleLimits={restMinutes:3};
+ p.pets={items:[{...pet,id:'lead',fought:now-2*minute},{...pet,id:'second',battleUntil:now+2*minute},{...pet,id:'last',raidUntil:now+3*minute}]};
+ Object.freeze(s);
+ for(const viewer of [a,b]){
+  assert.equal(clubViewValidUntil(s,viewer,now),now+minute);
+  assert.equal(clubViewValidUntil(s,viewer,now+minute-1),now+minute);
+ }
+ assert.equal(clubViewValidUntil(s,a,now+minute),now+2*minute);
+ assert.equal(clubViewValidUntil(s,a,now+2*minute),now+3*minute);
+ assert.equal(clubViewValidUntil(s,a,now+3*minute),now+8*minute);
+});
+
+test('隐藏和仓库灵宠的冷却不会使别人的阵容提前刷新',()=>{
+ const s=createSimulation(base).state,owner=s.accounts[0],now=base-6*60*minute;
+ const items=Array.from({length:6},(_,i)=>({id:String(i),kind:'fire',source:'draw',affinity:0,at:now-minute,hatchedAt:now-minute} as const));
+ s.players[0].pets={items:[{...items[0],hidden:true,fought:now-30000},...items.slice(1),{...items[0],id:'stored',storage:'stored',fought:now-40000}]};
+ assert.equal(clubViewValidUntil(s,s.accounts[1],now),now+5*minute);
+ assert.equal(clubViewValidUntil(s,owner,now),now+30000);
+});

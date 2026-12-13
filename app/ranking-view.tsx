@@ -2,7 +2,7 @@
 import Disclosure from './disclosure';
 import type {ClubData} from '../lib/contracts/club';
 import {Avatar} from './avatar';
-import {useRef,useState} from 'react';
+import {memo,useMemo,useRef,useState,type RefObject} from 'react';
 import {ChevronDown,LocateFixed} from 'lucide-react';
 import RealmBadge,{PlacementBadge} from './realm-badge';
 import RealmHistoryButton from './realm-history-button';
@@ -17,16 +17,20 @@ import './ranking-view.css';
 import AliasNote from './alias-note';
 import {CarriedPetMark} from './pet-mark';
 
+type BoardRow=ClubData['quarterlyLeaderboard'][number];
+type Player=ClubData['players'][number];
+type Stat=ClubData['social']['stats'][number];
+
 const signed=(n:number)=>(n>0?'+':'')+n;
 
 export default function RankingView({data,period,setPeriod,onProfile,rankingPeriod='quarterly',setRankingPeriod,rankingFormat='all',setRankingFormat,year=Number(period.slice(0,4)),setYear}:any) {
- const [detailed,setDetailed]=useState(false),[opened,setOpened]=useState<string|null>(null);
+ const [detailed,setDetailed]=useState(false);
  const annual=rankingPeriod==='annual',singles=rankingFormat==='singles';
  const quarter=rankingQuarter(period);
  const pendingPeriod=annual?data.rankingYear!==year:data.rankingQuarter!==quarter;
  // Singles and doubles scores are displayed on separate boards.
- const rows=pendingPeriod?[]:((singles?(annual?data.singlesAnnualLeaderboard:data.singlesQuarterlyLeaderboard):(annual?data.annualLeaderboard:data.quarterlyLeaderboard))??[]);
- const myRow=rows.find((r:ClubData['quarterlyLeaderboard'][number])=>r.playerId===data.me.playerId);
+ const rows:BoardRow[]=pendingPeriod?[]:((singles?(annual?data.singlesAnnualLeaderboard:data.singlesQuarterlyLeaderboard):(annual?data.annualLeaderboard:data.quarterlyLeaderboard))??[]);
+ const myRow=rows.find(r=>r.playerId===data.me.playerId);
  const myRowRef=useRef<HTMLDivElement>(null);
  const locateMe=()=>{
   const target=myRowRef.current;
@@ -36,12 +40,7 @@ export default function RankingView({data,period,setPeriod,onProfile,rankingPeri
  };
  const scope=annual?year+'年':quarterLabel(quarter);
  const rule=data.seasons.find((s:any)=>s.id===period)?.rules??data.settings.rules;
- const player=(r:any)=>data.players.find((p:any)=>p.id===r.playerId)??{name:r.name};
- const realm=(r:any)=>r.realm??data.social?.stats?.find((s:any)=>s.playerId===r.playerId)?.tier??'炼气';
- const realmScore=(r:any)=>r.realmScore??data.social?.stats?.find((s:any)=>s.playerId===r.playerId)?.realmScore;
- // Placement rows show only the neutral 定级中 chip: no realm, stage or realm progress.
- const placing=(r:Parameters<typeof realmScore>[0])=>!!(r.provisional||realmScore(r)?.placement);
- const leaders=rows.filter((r:ClubData['quarterlyLeaderboard'][number])=>(r.games>0||r.points>0)&&r.rank<=3).slice(0,3);
+ const leaders=rows.filter(r=>(r.games>0||r.points>0)&&r.rank<=3).slice(0,3);
  const upsets=[...seasonPointsPolicy.upsets].sort((x,y)=>x.gap-y.gap);
  return <>
   <div className="heading rv-heading">
@@ -64,18 +63,54 @@ export default function RankingView({data,period,setPeriod,onProfile,rankingPeri
    {myRow&&<button type="button" className="rv-locate-me" onClick={locateMe} aria-controls="rv-my-ranking-row"><LocateFixed size={17} aria-hidden="true"/>定位到我</button>}
   </section>}
   <section className="card ranking-card"><div className="section-title"><h2>全部排名</h2><span className="badge">{rows.length} 位球友</span></div>
-   {rows.map((r:ClubData['quarterlyLeaderboard'][number])=><div className={'leaderboard-row '+(r.playerId===data.me.playerId?'is-me ':'')} key={r.playerId} ref={r.playerId===data.me.playerId?myRowRef:undefined} id={r.playerId===data.me.playerId?'rv-my-ranking-row':undefined} tabIndex={r.playerId===data.me.playerId?-1:undefined} role={r.playerId===data.me.playerId?'group':undefined} aria-label={r.playerId===data.me.playerId?`我的排名，第 ${r.rank} 名，共 ${rows.length} 位球友`:undefined}>
-    <b className={'rank rank-'+(r.rank-1)}>{r.rank}</b>
-    {<button type="button" className="pp-rank-avatar-link" aria-label={'查看'+r.name+'的球员档案'} onClick={()=>onProfile?.(r.playerId)}><Avatar p={player(r)} size="ranking-avatar"/></button>}
-    <div className="ranking-person"><strong><button type="button" className="rv-name-link" onClick={()=>onProfile?.(r.playerId)} aria-label={'查看'+r.name+'的球员档案'}>{r.name}</button><AliasNote p={player(r)}/><TalismanSeal list={player(r).activeTalismans}/><CarriedPetMark p={player(r)} size="rank"/>{r.playerId===data.me.playerId&&<span className="me-label">我</span>}</strong><div className="rv-realm-meta"><RealmHistoryButton playerId={r.playerId} accountId={data.me.id} name={r.name}>{placing(r)?<PlacementBadge className="rv-realm-badge" games={realmScore(r)?.ratedGames} total={realmScore(r)?.placementGames} />:<RealmBadge className="rv-realm-badge" realm={realm(r)} stage={realmScore(r)?.stage} />}</RealmHistoryButton></div>{detailed&&placing(r)&&realmScore(r)&&<div className="rv-progress"><span>修为 {realmScore(r).score??1000} · 定级完成后显示境界</span></div>}{detailed&&!placing(r)&&realmScore(r)&&<div className="rv-progress" aria-label={`${realm(r)}修为 ${realmScore(r).score}，境界进度 ${realmScore(r).progressPercent}%`}><span className="rv-progress-track" aria-hidden="true"><span style={{width:realmScore(r).progressPercent+'%'}}/></span><span>修为 {realmScore(r).score??1000} · {realmScore(r).progressPercent}%</span></div>}<small>{r.games?`${r.games}局计分 · ${r.wins}胜 ${r.losses}负 · ${Math.round(r.rate*100)}% 胜率`:annual?'本年暂无计分赛':'本季度暂无计分赛'}</small>{detailed&&r.total!==r.games&&<small>实际比赛 {r.total} 局</small>}{detailed&&!!r.games&&<small>局均净胜 {r.margin.toFixed(1)}</small>}</div>
-    {/* Only the total and the breakdown toggle: where the points come from opens under 明细 (docs/RANKING_POINTS_BREAKDOWN.md). */}<div className="ranking-result"><strong>{r.points}<span> 分</span></strong><button type="button" className="rv-breakdown-toggle" aria-expanded={opened===r.playerId} aria-controls={'rv-breakdown-'+r.playerId} aria-label={r.name+'的积分明细'} onClick={()=>setOpened(opened===r.playerId?null:r.playerId)}>明细<ChevronDown size={15} aria-hidden="true"/></button></div>
-    {opened===r.playerId&&<PointsBreakdown r={r} name={r.name} id={'rv-breakdown-'+r.playerId}/>}
-   </div>)}
+   <RankingRows rows={rows} players={data.players} stats={data.social?.stats} playerId={data.me.playerId}
+    accountId={data.me.id} myRowRef={myRowRef} annual={annual} detailed={detailed} onProfile={onProfile}/>
    {!rows.length&&<p className="empty" role={pendingPeriod?'status':undefined}>{pendingPeriod?'正在读取'+(annual?year+'年度':quarterLabel(quarter))+'榜单…':singles?scope+'还没有单打比赛成绩。完成一对一单打后即可在这里排名。':'群组还没有启用的球友。'}</p>}{rows.length>0&&!leaders.length&&<p className="hint">{annual?'本年':quarterLabel(quarter)}{singles?'尚无有效单打计分赛。':'尚无有效计分赛，所有球友已在榜单中。'}</p>}
   </section>
   <Disclosure label="积分规则"><section className="rv-calculation" aria-label={annual?'年度积分计算':'季度积分计算'}><strong>{annual?'年度积分 = 本年每个计分小局的赛季积分之和':'季度积分 = 本季度每个计分小局的赛季积分之和'}</strong><p>每局赢 {seasonPointsPolicy.win} 分、输扣 {-seasonPointsPolicy.loss} 分；赢下赛前平均修为比自己高 {upsets.map(u=>u.gap+' 分以上的对手另加 '+u.bonus+' 分').join('，高 ')}。积分只用于{annual?'本年':'本季度'}排名，不改变修为和境界；修为是长期实力，不随季度、年度重置。{singles?'单打榜只统计每方各 1 人的单打小局；宗主手动积分调整只计入双打榜。':'双打榜只统计 2 对 2 的双打小局；宗主手动积分调整计入指定月份，并汇总到季度、年度双打榜，不改变胜场；宗主单独填写的修为调整会改变修为和境界。'}</p><p>连胜加分：第 {seasonPointsPolicy.streak.start} 个连续胜局另加 {winningStreakBonus(2)} 分，第 3 个另加 {winningStreakBonus(3)} 分，第 4 个及之后每局另加 {seasonPointsPolicy.streak.cap} 分，每局连胜加分最多 {seasonPointsPolicy.streak.cap} 分，可与强弱加成叠加。按完赛时间、比赛编号、小局顺序计算，输掉一个计分小局就从头开始；单打与双打分别累计，每个马德里自然季度重新开始，年度榜汇总四个季度。友谊赛、让分局、取消和未完成记录不参与连胜；缺席判负会中断缺席者的连胜。修正或作废比分会重新计算连胜和积分。</p><p>15 分制积分赛：胜局基础积分、强弱加成及连胜加分均减半，保留 0.5；普通胜局为 1.5 分，负局扣分也减半为 0.5 分。半额规则只对马德里时间 2026 年 11 月 10 日 11:00 起结束的活动生效，更早结束的比赛保持原积分；修为和比赛局数不变。</p><p>每次活动迟到扣 1 积分，计入对应单打或双打榜，不扣修为。撤销误标返还这一分。迟到扣分按活动开始月份归属季度、年度。</p><p>进行中活动的小局即时计入榜单并标注“含进行中”，活动结束后与境界一起确认；让分局、友谊赛不计积分，只计入实际比赛数。</p><p>按实际开赛时间归属马德里自然{annual?'年':quarterLabel(quarter)}。同分依次比较{annual?'全年':'本季度'}计分小局胜率、局均净胜分，仍相同则并列。</p></section></Disclosure>
  </>;
 }
+
+type RowContext={
+ accountId:string;myRowRef:RefObject<HTMLDivElement|null>;annual:boolean;detailed:boolean;onProfile?:(id:string)=>void;
+};
+
+// 分片刷新会复用未变的对象。排名页看过后也会在后台保留；无关更新不必遍历整榜。
+const RankingRows=memo(function RankingRows({rows,players,stats,playerId,...context}:RowContext&{
+ rows:BoardRow[];players:Player[];stats?:Stat[];playerId:string;
+}){
+ const [opened,setOpened]=useState<string|null>(null);
+ const people=useMemo(()=>new Map(players.map(p=>[p.id,p])),[players]);
+ const social=useMemo(()=>new Map(stats?.map(s=>[s.playerId,s])),[stats]);
+ return rows.map(r=><RankingRow key={r.playerId} {...context} r={r} player={people.get(r.playerId)} stat={social.get(r.playerId)}
+  mine={r.playerId===playerId} count={rows.length} opened={opened===r.playerId} setOpened={setOpened}/>);
+});
+
+// 展开明细只需重绘新旧两行，不重建其他球员的头像和境界图案。
+const RankingRow=memo(function RankingRow({r,player,stat,accountId,mine,count,myRowRef,annual,detailed,opened,setOpened,onProfile}:RowContext&{
+ r:BoardRow;player?:Player;stat?:Stat;mine:boolean;count:number;opened:boolean;setOpened:(id:string|null)=>void;
+}){
+ const realm=r.realm??stat?.tier??'炼气',score=r.realmScore??stat?.realmScore;
+ const placing=r.provisional||score?.placement;
+ return <div className={'leaderboard-row '+(mine?'is-me ':'')} ref={mine?myRowRef:undefined} id={mine?'rv-my-ranking-row':undefined}
+  tabIndex={mine?-1:undefined} role={mine?'group':undefined} aria-label={mine?`我的排名，第 ${r.rank} 名，共 ${count} 位球友`:undefined}>
+  <b className={'rank rank-'+(r.rank-1)}>{r.rank}</b>
+  <button type="button" className="pp-rank-avatar-link" aria-label={'查看'+r.name+'的球员档案'} onClick={()=>onProfile?.(r.playerId)}><Avatar p={player??{name:r.name}} size="ranking-avatar"/></button>
+  <div className="ranking-person">
+   <strong><button type="button" className="rv-name-link" onClick={()=>onProfile?.(r.playerId)} aria-label={'查看'+r.name+'的球员档案'}>{r.name}</button><AliasNote p={player}/><TalismanSeal list={player?.activeTalismans}/><CarriedPetMark p={player} size="rank"/>{mine&&<span className="me-label">我</span>}</strong>
+   <div className="rv-realm-meta"><RealmHistoryButton playerId={r.playerId} accountId={accountId} name={r.name}>
+    {placing?<PlacementBadge className="rv-realm-badge" games={score?.ratedGames} total={score?.placementGames}/>:<RealmBadge className="rv-realm-badge" realm={realm} stage={score?.stage??undefined}/>}
+   </RealmHistoryButton></div>
+   {detailed&&placing&&score&&<div className="rv-progress"><span>修为 {score.score??1000} · 定级完成后显示境界</span></div>}
+   {detailed&&!placing&&score&&<div className="rv-progress" aria-label={`${realm}修为 ${score.score}，境界进度 ${score.progressPercent}%`}><span className="rv-progress-track" aria-hidden="true"><span style={{width:score.progressPercent+'%'}}/></span><span>修为 {score.score??1000} · {score.progressPercent}%</span></div>}
+   <small>{r.games?`${r.games}局计分 · ${r.wins}胜 ${r.losses}负 · ${Math.round(r.rate*100)}% 胜率`:annual?'本年暂无计分赛':'本季度暂无计分赛'}</small>
+   {detailed&&r.total!==r.games&&<small>实际比赛 {r.total} 局</small>}
+   {detailed&&!!r.games&&<small>局均净胜 {r.margin.toFixed(1)}</small>}
+  </div>
+  <div className="ranking-result"><strong>{r.points}<span> 分</span></strong><button type="button" className="rv-breakdown-toggle" aria-expanded={opened} aria-controls={'rv-breakdown-'+r.playerId} aria-label={r.name+'的积分明细'} onClick={()=>setOpened(opened?null:r.playerId)}>明细<ChevronDown size={15} aria-hidden="true"/></button></div>
+  {opened&&<PointsBreakdown r={r} name={r.name} id={'rv-breakdown-'+r.playerId}/>}
+ </div>;
+});
 
 /** The sources of one row's points, adding up to its total (lib/client/ranking-breakdown.ts). */
 function PointsBreakdown({r,name,id}:{r:BreakdownRow&{pendingGames?:number;pendingPoints?:number};name:string;id:string}){

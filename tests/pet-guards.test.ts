@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {emptyState,type Match,type State} from '../lib/domain/types';
 import {apply} from '../lib/domain/commands';
 import {type PetKind,type PetRecord} from '../lib/domain/pets';
-import {guardOf,petBattle,petBattleView,teamGuards} from '../lib/domain/pet-battle';
+import {guardOf,petBattle,petBattleView,petManualStart,petManualSettle,teamGuards} from '../lib/domain/pet-battle';
 import {realmLedger} from '../lib/domain/realm-rating';
 
 // 防守阵容（2026-12-12 宗主）：自己排守家的先后，最多 3 只；不设就和以前一样
@@ -90,4 +90,26 @@ test('防守阵容：团体战按阵容的先后上场，不够的照原来补�
  const seen=petBattleView(s,acct(s,'A'),realmLedger(s,now),now).opponents.find(o=>o.playerId==='C')!;
  assert.deepEqual(seen.lineup.map(x=>x.kind),[fire.kind,water.kind]);assert.equal(seen.team,2);
  assert.ok(seen.lineup.every(x=>x.stage==='baby'&&x.max>0&&!('name' in x)&&!('id' in x)));
+});
+
+test('自己出招期间临时换守，归队只按当前阵容，不覆盖中途换人或取消',async()=>{
+ const s=fixture(),defender=acct(s,'B'),q=player(s,'B');
+ const carried=give(s,'B','fire','baby'),lead=give(s,'B','tiger','ascend',{affinity:10000}),reserve=give(s,'B','water','baby');
+ give(s,'C','qing','baby');
+ const order=[lead.id,reserve.id],id=uuid();
+ await apply(s,defender,'petGuards',{petIds:order},t0);
+ petManualStart(s,defender,{targetId:'C',petId:lead.id,requestId:id,manual:true},t0,()=>0.5);
+ assert.equal(guardOf(s,q,[],t0)!.pet.id,reserve.id);
+ assert.deepEqual(petBattleView(s,defender,realmLedger(s,t0),t0).guards,order,'出征不抹掉设置');
+ const settled=t0+20000;
+ for(const [edit,expected] of [[undefined,lead.id],[[reserve.id],reserve.id],[[],carried.id]] as const){
+  const copy=structuredClone(s),p=player(copy,'B');
+  if(edit)await apply(copy,acct(copy,'B'),'petGuards',{petIds:edit},t0+10000);
+  const result=petManualSettle(copy,'B',id,[],settled)!;
+  assert.equal(result.winner,0);
+  assert.ok(!teamGuards(copy,p,[],settled+59999).some(x=>x.pet.id===lead.id));
+  assert.equal(guardOf(copy,p,[],settled+60000)!.pet.id,expected);
+  assert.equal(teamGuards(copy,p,[],settled+60000)[0].pet.id,expected);
+  assert.deepEqual(p.pets!.guards??[],edit??order);
+ }
 });

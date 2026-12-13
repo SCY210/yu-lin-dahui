@@ -9,6 +9,11 @@ import type {State,Match} from './types';
 const routMaxScore=10,deuceScore=20,comebackLosses=3,maxCourtMinutes=90;
 const dateFormatter=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'});
 
+// 场上成就的目标和出勤天数逐级递增；抽盒记录在赛后单独统计。
+const matchGoals=achievementCatalog.filter(a=>a.metric!=='emptyDraws').map(({id,metric})=>({
+ id,metric,targets:achievementTargets[id],days:achievementParticipationDays[id],
+}));
+
 function validResult(m:Match,now:number){
  return m.status==='complete'&&m.start!==null&&m.end!==null&&
   Number.isFinite(m.start)&&Number.isFinite(m.end)&&m.start>=0&&m.start<=m.end&&m.end<=now&&
@@ -75,12 +80,12 @@ export function achievementSnapshot(s:State,now=Date.now(),cache?:AchievementCac
     }
     if(m.games?.length===3)row.metrics.threeGameWins++;
    }else{row.streak=0;row.losses++}
-   for(const a of achievementCatalog){
-    if(a.metric==='emptyDraws')continue;const progress=row.summary.progress[a.id];progress.current=row.metrics[a.metric];
-    if(a.metric==='partnerWins'&&row.bestPartnerId)progress.partnerId=row.bestPartnerId;
-    for(const [index,target]of achievementTargets[a.id].entries())if(progress.levelUnlockedAt[index]===null&&progress.current>=target&&row.metrics.matchDays>=achievementParticipationDays[a.id][index]){
-     progress.levelUnlockedAt[index]=m.end;progress.level++;row.summary.totalLevels++;
-     if(index===0){progress.unlockedAt=m.end;row.summary.unlockedCount++}
+   for(const {id,metric,targets,days} of matchGoals){
+    const progress=row.summary.progress[id];
+    // 只检查尚未解锁的下一阶；一场跨多阶时，各阶仍记同一场的结束时间。
+    while(progress.level<targets.length&&row.metrics[metric]>=targets[progress.level]&&row.metrics.matchDays>=days[progress.level]){
+     if(!progress.level){progress.unlockedAt=m.end;row.summary.unlockedCount++}
+     progress.levelUnlockedAt[progress.level++]=m.end;row.summary.totalLevels++;
     }
    }
   }
@@ -89,6 +94,10 @@ export function achievementSnapshot(s:State,now=Date.now(),cache?:AchievementCac
  // reached its play-day count. Draws made before frameEmpty was kept still count from the latest frameDraws.
  for(const p of s.players){
   const row=totals.get(p.id);if(!row)continue;
+  for(const {id,metric} of matchGoals){
+   const progress=row.summary.progress[id];progress.current=row.metrics[metric];
+   if(metric==='partnerWins'&&row.bestPartnerId)progress.partnerId=row.bestPartnerId;
+  }
   const at=drawTimes(p,now);
   const count=Math.max(at.length,p.frameEmpty?.count??0);
   if(cache)next.set(p.id,{matches:byPlayer.get(p.id)??[],draws:JSON.stringify([p.frameEmpty?.count??0,at]),summary:row.summary});

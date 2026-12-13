@@ -1,4 +1,4 @@
-// node tests/club-refresh-benchmark.mjs [轮数] [活动数] [--strict] [--adult] [--score | --first | --after | --pets | --raid | --battle] [--recovery] [--owner] [--delta]
+// node tests/club-refresh-benchmark.mjs [轮数] [活动数] [--strict] [--adult] [--score | --first | --after | --pets | --raid | --battle] [--recovery] [--owner] [--delta] [--replay-cpu]
 // 用独立 SQLite 和相同虚构数据，光顾对比 514881b，--score 修正比分对比 3aad8da，--first 首次录分对比 3336a70。轮换先后顺序，固定时间和新增行 ID。
 // 耗时扣除 SQLite 操作，保留垃圾回收。正文、校验码、写入响应和存储状态必须一致。
 import {build} from 'esbuild';
@@ -17,15 +17,18 @@ assert.ok(!raid||(!score&&!pets),'首领战单独测试');
 assert.ok(!pets||!score,'灵宠与红包单独测试');
 const recovery=process.argv.includes('--recovery');
 assert.ok(!recovery||battle||raid,'恢复间隔测试配合斗法或首领战');
-const base=recovery?'41bd24b':battle?'2d8b515':raid?'1678fe6':pets?'ecb3984':after?'f735f23':first?'3336a70':score?'3aad8da':'514881b';
-const files=new Set((recovery?['club-write-scope','club-write','domain/commands','domain/pet-battle','domain/pet-duel','domain/pet-raid']:battle?['club-write-scope','club-write','domain/pet-battle','domain/pet-duel','store']:raid?['club-read','club-read-cache','club-write-scope','club-write','domain/pet-raid','store']:pets?['club-read','club-maintenance','club-read-cache','club-write','domain/red-packets','store']:['domain/commands','domain/pets','domain/pet-battle','domain/social','domain/play','domain/achievements','domain/shared-rows','club-parts','domain/talismans','domain/season-points','domain/ranking','club-view-shared','club-maintenance','club-view','club-write','domain/automatic-coins','domain/pet-buffs','domain/realm-rating','history-key','incremental-store','store']).map(name=>'lib/'+name+'.ts'));
+// --replay-cpu 仅替换 d9e75bf 的三个回放模块，不改变各场景、权限或时间窗口。
+const replayCpu=process.argv.includes('--replay-cpu');
+const base=replayCpu?'d9e75bf':recovery?'41bd24b':battle?'2d8b515':raid?'1678fe6':pets?'ecb3984':after?'f735f23':first?'3336a70':score?'3aad8da':'514881b';
+const files=new Set((replayCpu?['domain/achievements','domain/ranking','domain/season-points']:recovery?['club-write-scope','club-write','domain/commands','domain/pet-battle','domain/pet-duel','domain/pet-raid']:battle?['club-write-scope','club-write','domain/pet-battle','domain/pet-duel','store']:raid?['club-read','club-read-cache','club-write-scope','club-write','domain/pet-raid','store']:pets?['club-read','club-maintenance','club-read-cache','club-write','domain/red-packets','store']:['domain/commands','domain/pets','domain/pet-battle','domain/social','domain/play','domain/achievements','domain/shared-rows','club-parts','domain/talismans','domain/season-points','domain/ranking','club-view-shared','club-maintenance','club-view','club-write','domain/automatic-coins','domain/pet-buffs','domain/realm-rating','history-key','incremental-store','store']).map(name=>'lib/'+name+'.ts'));
 mkdirSync('.test-output',{recursive:true});
 const count=Number(process.argv[2]||(first||pets||raid||battle?8:12)), size=Number(process.argv[3]||150), strict=process.argv.includes('--strict');
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const contents=`export {save,load} from './lib/store';export {reconcileAutomaticCoins} from './lib/domain/automatic-coins';export {realmLedger} from './lib/domain/realm-rating'; export {clubWrite} from './lib/club-write';
 export {largeClub} from './tests/helpers/large-club-fixture';export {emptyState,month} from './lib/domain/types';
 export {petRaidStart,petRaidHit,petRaidView} from './lib/domain/pet-raid';export {clubFullRead,clubReadContext,clubNotModified} from './lib/club-read';export {clubPartsRequest} from './lib/client/club-parts';export {activityNoticeVersion} from './lib/activity-notice';
-export {freezeSharedArrays,clearSharedClubValues} from './lib/club-view-shared';export {clearSharedClubStates} from './lib/club-maintenance';`;
+export {freezeSharedArrays,clearSharedClubValues} from './lib/club-view-shared';export {clearSharedClubStates} from './lib/club-maintenance';
+${replayCpu?"export {clubLeaderboards} from './lib/domain/ranking'; export {achievementSnapshot} from './lib/domain/achievements';":""}`;
 const sides=[];
 for(const name of ['main','lab']){
  const d=sqliteD1();let sqlite=0;
@@ -225,6 +228,15 @@ if(first){
   const t=side.clock(),changed=side.api.reconcileAutomaticCoins(side.state,now,side.ledger),ms=side.clock()-t;
   assert.equal(changed,false);return [ms,hash(JSON.stringify([side.state.treasureRewardClaims,side.state.treasureLedger]))];
  });
+ if(replayCpu){
+  // 独立重放成就和五张榜，不复用上一次的成就或灵符。计算账本、比对结果不计时。
+  for(let i=-2;i<count;i++)for(const label of ['achievements','boards'])await paired(label,i,side=>{
+   const {api,state}=side,period=api.month(now),year=Number(period.slice(0,4)),ledger={...side.ledger};
+   const t=side.clock();
+   const result=label==='boards'?api.clubLeaderboards(state,period,year,now,ledger):api.achievementSnapshot(state,now);
+   return [side.clock()-t,hash(JSON.stringify(result))];
+  });
+ }
 }
 if(score){
  // 换掉绑定对象以丢弃增量快照，另清空所有共享状态和历史结果，模拟数据冷读。模块本身已加载。

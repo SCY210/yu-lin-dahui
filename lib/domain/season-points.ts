@@ -51,9 +51,15 @@ export function scoreSeasonGames(games:RatedGame[],scope:(game:RatedGame)=>strin
  });
 }
 
+// 连胜、灵符和自动羽币都按开局月份分季。回放通常按时间排序，只保留最近一个月的三种键。
+let latestScopes:{period:string;singles:string;doubles:string;other:string}|undefined;
 export function seasonGameScope(game:RatedGame,match:Pick<Match,'a'|'b'>){
- const format=match.a.length===1&&match.b.length===1?'singles':match.a.length===2&&match.b.length===2?'doubles':'other';
- return rankingQuarter(month(game.start))+':'+format;
+ const period=month(game.start);
+ if(latestScopes?.period!==period){
+  const quarter=rankingQuarter(period);
+  latestScopes={period,singles:quarter+':singles',doubles:quarter+':doubles',other:quarter+':other'};
+ }
+ return match.a.length===1&&match.b.length===1?latestScopes.singles:match.a.length===2&&match.b.length===2?latestScopes.doubles:latestScopes.other;
 }
 export type WinningStreaks={singles:number;doubles:number};
 export type AvatarStreak={winningStreak:WinningStreaks;losingStreak:WinningStreaks};

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {emptyState,type Match} from '../lib/domain/types';
 import {realmLedger,type RatedGame} from '../lib/domain/realm-rating';
 import {clubLeaderboards,doublesLeaderboard,singlesQuarterlyLeaderboard,annualLeaderboard,doublesAnnualLeaderboard,doublesQuarterlyLeaderboard,leaderboard,singlesAnnualLeaderboard} from '../lib/domain/ranking';
-import {gamePoints,scoreSeasonGames,winningStreakBonus} from '../lib/domain/season-points';
+import {gamePoints,scoreSeasonGames,seasonGameScope,winningStreakBonus} from '../lib/domain/season-points';
 import {projectClubState} from '../lib/club-view';
 import {clubViewValidUntil} from '../lib/club-read-cache';
 import {nextQuarterStart} from '../lib/ranking-quarter';
@@ -55,6 +55,23 @@ test('Madrid quarter boundaries reset streaks; month views keep prior wins in th
  assert.equal(q1.streakPoints,3);assert.equal(q2.streakPoints,1);assert.equal(year.streakPoints,4);assert.equal(year.points,q1.points+q2.points);
 });
 
+test('同月换赛制、跨马德里季界后回看旧月份，连胜键始终按开局时刻计算',()=>{
+ const s=fixture(),doubles=match('cross','2026-03-31T21:59:30Z');
+ s.matches.push(doubles);
+ const game=realmLedger(s,now).games[0];
+ const singles={a:['A'],b:['C']},other={a:['A'],b:['C','D']};
+ for(const [start,expected] of [
+  ['2026-03-31T21:59:59.999Z','2026-Q1'],['2026-03-31T22:00:00Z','2026-Q2'],
+  ['2026-12-31T23:00:00Z','2027-Q1'],['2026-12-31T22:59:59.999Z','2026-Q4'],
+  ['2026-03-31T21:59:30Z','2026-Q1'],
+ ]){
+  const at={...game,start:Date.parse(start)};
+  assert.equal(seasonGameScope(at,doubles),expected+':doubles');
+  assert.equal(seasonGameScope(at,singles),expected+':singles');
+  assert.equal(seasonGameScope(at,other),expected+':other');
+ }
+});
+
 test('五榜合算保留同季度跨月连胜，单双打分开，年度可以与所选月份不同',()=>{
  const s=fixture();
  s.matches.push(match('old','2025-11-02T12:00:00Z'),match('jan','2026-01-30T12:00:00Z'),
@@ -68,6 +85,21 @@ test('五榜合算保留同季度跨月连胜，单双打分开，年度可以�
  assert.deepEqual(all.singlesQuarterly,singlesQuarterlyLeaderboard(s,'2026-Q1',now,ledger));
  assert.deepEqual(all.singlesAnnual,singlesAnnualLeaderboard(s,2027,now,ledger));
  assert.equal(all.singlesAnnual.find(r=>r.playerId==='A')!.streakPoints,1);
+});
+
+test('榜单分别统计已完成场次、小局和计分小局，友谊赛只进参加场次与局数',()=>{
+ const s=fixture();
+ s.matches.push(match('three','2026-10-01T12:00:00Z',true,false,[{a:21,b:15},{a:18,b:21},{a:21,b:19}]),
+  {...match('friendly','2026-10-02T12:00:00Z',false),monthly:false},
+  {...match('void','2026-10-03T12:00:00Z'),status:'cancelled'},
+  match('single','2026-10-04T12:00:00Z',false,true));
+ const boards=clubLeaderboards(s,'2026-10',2026,now,realmLedger(s,now));
+ for(const list of [boards.monthly,boards.quarterly,boards.annual]){
+  const a=list.find(r=>r.playerId==='A')!;
+  assert.deepEqual([a.totalMatches,a.total,a.games,a.wins,a.losses,a.margin],[2,4,3,2,1,5/3]);
+ }
+ const single=boards.singlesAnnual.find(r=>r.playerId==='A')!;
+ assert.deepEqual([single.totalMatches,single.total,single.games,single.wins,single.losses],[1,1,1,0,1]);
 });
 
 test('friendly, handicap, cancelled, unfinished and future results do not affect streaks; no-show losses do',()=>{

@@ -124,19 +124,34 @@ function aggregateLeaderboard(s:State,periods:string[],now=Date.now(),format:Ran
  for(const g of inputs.duels)if(chosen.has(g.period)&&(format==='all'||g.format===format)){const side=g.delta>0?duelWon:duelLost;side.set(g.playerId,(side.get(g.playerId)??0)+g.delta)}
  const members=new Set(s.accounts.map(account=>account.playerId));
  // One pass over the matches, grouped by player in match order (a filter per player was players × matches).
- const played=new Map<string,{match:Match;games:number}[]>();
+ const played=new Map<string,{total:number;totalMatches:number}>();
  for(const m of s.matches){
   if(m.status!=='complete'||m.start===null||!chosen.has(month(m.start))||!accept(m))continue;
-  const games=gameFacts(m).length;if(!games)continue;
-  for(const id of new Set([...m.a,...m.b])){const list=played.get(id);if(list)list.push({match:m,games});else played.set(id,[{match:m,games}])}
+  const count=gameFacts(m).length;if(!count)continue;
+  for(const id of new Set([...m.a,...m.b])){
+   const record=played.get(id);
+   if(record){record.total+=count;record.totalMatches++}
+   else played.set(id,{total:count,totalMatches:1});
+  }
  }
  const rows=s.players.filter(p=>p.enabled&&members.has(p.id)).map(p=>{
-  const all=played.get(p.id)??[];
-  const scored=inputs.scores(p.id,accept).filter(row=>chosen.has(month(row.game.start))&&accept(matches.get(row.game.matchId)!));
-  const rated=scored.map(row=>row.game);
-  const games=rated.length,wins=rated.filter(g=>g.won).length,halfRewardWins=scored.filter(row=>row.game.won&&row.rewardFactor===0.5).length,halfRewardLosses=scored.filter(row=>!row.game.won&&row.rewardFactor===0.5).length,net=rated.reduce((n,g)=>n+g.margin,0),score=scored.reduce((n,row)=>n+row.points,0),upsets=scored.reduce((n,row)=>n+row.upsetPoints,0),streakPoints=scored.reduce((n,row)=>n+row.streakPoints,0),doublePoints=scored.reduce((n,row)=>n+row.doublePoints,0),shieldPoints=scored.reduce((n,row)=>n+row.shieldPoints,0),petLurkPoints=scored.reduce((n,row)=>n+row.petLurkPoints,0),petSpiritPoints=scored.reduce((n,row)=>n+row.petSpiritPoints,0),petMoonPoints=scored.reduce((n,row)=>n+row.petMoonPoints,0),petRevives=scored.filter(row=>charms.revived.has(row.game.matchId+':'+row.game.gameIndex+':'+row.game.playerId)).length,pending=scored.filter(row=>!row.game.settled);
+  const {total,totalMatches}=played.get(p.id)??{total:0,totalMatches:0};
+  // 各分项沿原来的逐局顺序累计，连胜仍由完整季度决定，筛选月份只影响本榜的汇总。
+  let games=0,wins=0,halfRewardWins=0,halfRewardLosses=0,net=0,score=0,upsets=0,streakPoints=0,
+   doublePoints=0,shieldPoints=0,petLurkPoints=0,petSpiritPoints=0,petMoonPoints=0,petRevives=0,pendingPoints=0,pendingGames=0;
+  for(const row of inputs.scores(p.id,accept)){
+   const g=row.game;
+   if(!chosen.has(month(g.start))||!accept(matches.get(g.matchId)!))continue;
+   games++;if(g.won)wins++;
+   if(row.rewardFactor===0.5){if(g.won)halfRewardWins++;else halfRewardLosses++}
+   net+=g.margin;score+=row.points;upsets+=row.upsetPoints;streakPoints+=row.streakPoints;
+   doublePoints+=row.doublePoints;shieldPoints+=row.shieldPoints;
+   petLurkPoints+=row.petLurkPoints;petSpiritPoints+=row.petSpiritPoints;petMoonPoints+=row.petMoonPoints;
+   if(charms.revived.size&&charms.revived.has(g.matchId+':'+g.gameIndex+':'+g.playerId))petRevives++;
+   if(!g.settled){pendingPoints+=row.points;pendingGames++}
+  }
   const realm=ledger.snapshot.get(p.id)!;
-  return {playerId:p.id,name:p.name,rating:p.rating,realm:realm.realm,realmScore:realm,provisional:realm.placement,total:all.reduce((n,row)=>n+row.games,0),totalMatches:all.length,games,wins,...(halfRewardWins?{halfRewardWins}:{}),...(halfRewardLosses?{halfRewardLosses}:{}),losses:games-wins,notificationPoints:notification.get(p.id)??0,points:score+(notification.get(p.id)??0)+(bonus.get(p.id)??0)+(attendance.get(p.id)??0)+(mvp.get(p.id)??0)+(bounty.get(p.id)??0)+(duelWon.get(p.id)??0)+(duelLost.get(p.id)??0),attendancePoints:attendance.get(p.id)??0,mvpPoints:mvp.get(p.id)??0,bountyPoints:bounty.get(p.id)??0,bountyWonPoints:bountyWon.get(p.id)??0,bountyLostPoints:bountyLost.get(p.id)??0,talismanDoublePoints:doublePoints,talismanShieldPoints:shieldPoints,petLurkPoints,...(petSpiritPoints?{petSpiritPoints}:{}),...(petMoonPoints?{petMoonPoints}:{}),...(petRevives?{petRevives}:{}),talismanProxyPoints:spared.get(p.id)??0,duelWonPoints:duelWon.get(p.id)??0,duelLostPoints:duelLost.get(p.id)??0,matchPoints:score,upsetPoints:upsets,streakPoints,manualPoints:bonus.get(p.id)??0,pendingPoints:pending.reduce((n,row)=>n+row.points,0),pendingGames:pending.length,rate:games?wins/games:0,margin:games?net/games:0,qualified:true,rank:0};
+  return {playerId:p.id,name:p.name,rating:p.rating,realm:realm.realm,realmScore:realm,provisional:realm.placement,total,totalMatches,games,wins,...(halfRewardWins?{halfRewardWins}:{}),...(halfRewardLosses?{halfRewardLosses}:{}),losses:games-wins,notificationPoints:notification.get(p.id)??0,points:score+(notification.get(p.id)??0)+(bonus.get(p.id)??0)+(attendance.get(p.id)??0)+(mvp.get(p.id)??0)+(bounty.get(p.id)??0)+(duelWon.get(p.id)??0)+(duelLost.get(p.id)??0),attendancePoints:attendance.get(p.id)??0,mvpPoints:mvp.get(p.id)??0,bountyPoints:bounty.get(p.id)??0,bountyWonPoints:bountyWon.get(p.id)??0,bountyLostPoints:bountyLost.get(p.id)??0,talismanDoublePoints:doublePoints,talismanShieldPoints:shieldPoints,petLurkPoints,...(petSpiritPoints?{petSpiritPoints}:{}),...(petMoonPoints?{petMoonPoints}:{}),...(petRevives?{petRevives}:{}),talismanProxyPoints:spared.get(p.id)??0,duelWonPoints:duelWon.get(p.id)??0,duelLostPoints:duelLost.get(p.id)??0,matchPoints:score,upsetPoints:upsets,streakPoints,manualPoints:bonus.get(p.id)??0,pendingPoints,pendingGames,rate:games?wins/games:0,margin:games?net/games:0,qualified:true,rank:0};
  }).filter(row=>!singles||row.totalMatches>0||row.games>0||row.attendancePoints!==0||row.mvpPoints!==0||row.bountyPoints!==0).sort((a,b)=>b.points-a.points||b.rate-a.rate||b.margin-a.margin||a.playerId.localeCompare(b.playerId));
  rows.forEach((row,i)=>{const prev=rows[i-1];row.rank=prev&&prev.points===row.points&&prev.rate===row.rate&&prev.margin===row.margin?prev.rank:i+1});return rows;
 }

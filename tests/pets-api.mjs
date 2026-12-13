@@ -10,7 +10,7 @@ import {seedAccountNoticeFixture} from './helpers/account-notice.mjs';
 
 mkdirSync('.test-output',{recursive:true});
 const fixture=globalThis.__petsApi={env:{},identity:new AsyncLocalStorage()};
-await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';export {petStats,petDefense,fight,rewardShare} from './lib/domain/pet-battle-rules';export {winnerHp} from './lib/domain/pet-battle';export {affinityFor} from './lib/domain/pet-catalog';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {treasureBalance,treasureGrant} from './lib/domain/treasure-shop';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';`,resolveDir:process.cwd(),loader:'ts'},outfile:'.test-output/pets-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-pets',setup(b){
+await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';export {clubPartsRequest,mergeClubParts} from './lib/client/club-parts';export {petStats,petDefense,fight,rewardShare} from './lib/domain/pet-battle-rules';export {winnerHp} from './lib/domain/pet-battle';export {affinityFor} from './lib/domain/pet-catalog';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {treasureBalance,treasureGrant} from './lib/domain/treasure-shop';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';`,resolveDir:process.cwd(),loader:'ts'},outfile:'.test-output/pets-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-pets',setup(b){
  b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'pets'}));
  b.onResolve({filter:/(?:^|\/)auth$/},()=>({path:'auth',namespace:'pets'}));
  b.onLoad({filter:/.*/,namespace:'pets'},a=>({loader:'js',contents:a.path==='env'?'export const env=globalThis.__petsApi.env;':'export const getAppUser=async()=>globalThis.__petsApi.identity.getStore()??null;export const passwordEnabled=async()=>true;'}));
@@ -20,7 +20,7 @@ const api=await import(pathToFileURL(resolve('.test-output/pets-api.mjs')).href)
 const originalNow=Date.now;Date.now=()=>api.coinEpoch;
 const identity=id=>({userId:id,method:'password',displayName:'Fictional '+id});
 const origin='https://club.example';
-const get=async id=>fixture.identity.run(identity(id),()=>api.GET(new Request(origin+'/api/club')));
+const get=async(id,headers={})=>fixture.identity.run(identity(id),()=>api.GET(new Request(origin+'/api/club',{headers})));
 const post=async(id,action,payload,requestId=crypto.randomUUID(),revision)=>{
  revision??=(await api.load()).revision;
  return fixture.identity.run(identity(id),()=>api.POST(new Request(origin+'/api/club',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({action,payload,requestId,revision,actor:id})})));
@@ -219,6 +219,38 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
  assert.equal((await quota('member6')).left,1);
  assert.equal((await begin()).status,200);
  assert.equal((await quota('member6')).next,at+1200000);
+ // 出征结束后没有新写入：对手用同一张校验码刷新，冷却到点就要看见原来排第一的灵宠归队。
+ stored=await api.load();
+ const lead=playerPet('p2',80),backup={...lead,id:'backup',kind:'water',affinity:0};
+ stored.players.find(x=>x.id==='p2').pets.items.push(backup);
+ playerPet('p3',1);
+ const challenger=playerPet('p4',30),depart=Date.now();
+ await api.save(stored,'fictional-guard-return',await api.load());
+ assert.equal((await post('member2','petGuards',{petIds:[lead.id,backup.id]})).status,200);
+ const random=Math.random;
+ try{Math.random=()=>0.5;r=await post('member2','petBattle',{targetId:'p3',petId:lead.id})}finally{Math.random=random}
+ assert.equal(r.status,200,await r.clone().text());
+ const opponent=b=>b.treasureShop.pets.battle.opponents.find(o=>o.playerId==='p2');
+ const before=await get('member4',{'X-Club-Parts':api.clubPartsRequest(null)}),tag=before.headers.get('ETag');
+ const held=api.mergeClubParts(await before.json(),null),waiting=held.data;
+ const refresh=()=>get('member4',{'If-None-Match':tag,'X-Club-Parts':api.clubPartsRequest(held)});
+ assert.ok(tag);
+ assert.equal(opponent(waiting).kind,backup.kind);
+ assert.deepEqual(opponent(waiting).lineup.map(x=>x.kind),[backup.kind]);
+ Date.now=()=>depart+59999;
+ assert.equal((await refresh()).status,304,'冷却期间仍可复用');
+ Date.now=()=>depart+60000;
+ const returned=await refresh();
+ assert.equal(returned.status,200,'冷却到点，不能再复用替补阵容');
+ const fresh=api.mergeClubParts(await returned.json(),held).data;
+ assert.equal(fresh.revision,waiting.revision);
+ assert.equal(opponent(fresh).kind,lead.kind);
+ assert.deepEqual(opponent(fresh).lineup.map(x=>x.kind),[lead.kind,backup.kind]);
+ r=await post('member4','petBattle',{targetId:'p2',petId:challenger.id});
+ assert.equal(r.status,200,await r.clone().text());
+ const defended=(await api.load()).players.find(x=>x.id==='p2').pets;
+ assert.equal(defended.battles[0].defender.petId,lead.id,'下一次挑战实际由归队的灵宠守家');
+ assert.deepEqual(defended.guards,[lead.id,backup.id]);
  // 扶持补领走实名请求和事务。两个设备同时点击也只补足一次。
  {
  const storedSupport=await api.load(),supportSeed=structuredClone(storedSupport);

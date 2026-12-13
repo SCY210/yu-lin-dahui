@@ -102,6 +102,20 @@ test('gold needs both sixty completed matches and ten real Madrid play dates',()
  assert.equal(result.totalLevels,Object.values(result.progress).reduce((sum,p)=>sum+p.level,0));assert.equal(achievementLevel('first-flight',2000,40),5);
 });
 
+test('搭档胜场先达标，下一天即使输球也应解锁；更正比分后重算达标时刻和最佳搭档',()=>{
+ const s=fixture(),day=86400000;
+ for(let i=0;i<3;i++)s.matches.push(game('early-'+i,now-2*day+i*900000));
+ const next=game('next',now-day,false);
+ s.matches.push(next);
+ for(let i=0;i<3;i++)s.matches.push(game('late-'+i,now-6000000+i*900000,true,'c'));
+ const before=summary(s).progress['ten-victories'];
+ assert.equal(before.unlockedAt,next.end);assert.equal(before.partnerId,'partner');
+ s.matches[0].status='cancelled';
+ const after=summary(s).progress['ten-victories'];
+ assert.equal(after.level,1);assert.equal(after.current,3);assert.equal(after.partnerId,'c');
+ assert.deepEqual(after.levelUnlockedAt,[s.matches.at(-1)!.end,null,null,null,null]);
+});
+
 test('a two-hour eight-game session lights only the two entry badges, even with perfect wins and rotating partners',()=>{
  const s=fixture();for(let i=0;i<8;i++){const mate='mate'+i;for(const id of [mate,'foe'+i,'foe'+(i+8)])s.players.push({id,name:id,ownerId:'',initialRating:1000,rating:1000,ratedGames:0,enabled:true,ratingReason:''});const m=game('short'+i,now-7200000+(i+1)*900000,true,mate);m.b=['foe'+i,'foe'+(i+8)];if(i<3){m.games=[{a:21,b:15},{a:15,b:21},{a:21,b:17}];m.scoreA=2;m.scoreB=1}s.matches.push(m)}
  const result=summary(s);assert.equal(result.matchDays,1);assert.equal(result.progress['first-flight'].current,8);assert.equal(result.progress['three-streak'].current,8);assert.equal(result.progress['ten-matches'].current,16);assert.equal(result.progress['five-partners'].current,8);assert.equal(result.progress['three-game-victory'].current,3);
