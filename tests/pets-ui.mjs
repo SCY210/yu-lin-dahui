@@ -119,7 +119,7 @@ try{
  assert.ok(!button('移出孵化巢'),'not for an egg already out');
  await act(()=>button('换进孵化巢').props.onClick());
  assert.equal(forms.at(-1).title,'换蛋');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1'});assert.ok(forms.at(-1).description.includes('保留已孵的 2.5 局进度'),forms.at(-1).description);
- assert.ok(page().includes('在背包里等着，已孵 2.5 局'));
+ assert.ok(page().includes('在仓库里等着，已孵 2.5 局'));
  // A baby ready to grow is confirmed by the server once, without a click.
  runs.length=0;
  await mount(data({items:[pet({stage:'baby',carried:true,games:30,level:3,affinity:130,nextAffinity:225,canGrow:true})]}));
@@ -235,11 +235,22 @@ try{
  assert.deepEqual(swap.convert({...swap.values,storeId:'slot2'}),{takeId:'box',storeId:'slot2'});
  for(const n of [1,5,6]){
   await mount(data({items:lineup.slice(0,n)}));assert.ok(!button('存入仓库'));assert.ok(!button('与仓库互换'));
-  await showTab('仓库');assert.ok(page().includes('从第 7 只起自动入库'));assert.ok(!button('取回背包'));
+  await showTab('仓库');assert.ok(page().includes('第 7 只起的灵宠放在这里'));assert.ok(!button('取回背包'));
  }
  await mount(data({items:lineup,storage:Array.from({length:20},(_,i)=>({...waiting,id:'box'+i}))}));
  await act(()=>button('与仓库互换').props.onClick());assert.equal(forms.at(-1).fields[0].options.length,20);
- await showTab('商店');assert.ok(button('背包和仓库已满').props.disabled);
+ await showTab('商店');assert.ok(button('仓库已满').props.disabled);
+ // 灵蛋只放仓库、在仓库孵化 (宗主 2026-12-13): an egg card opens its nest controls under the warehouse; it cannot be swapped into the bag
+ {const nestEgg=pet({id:'n1',inNest:true,hatch:3}),spare=pet({id:'s1',kind:'water',inNest:false,hatch:0,sellPrice:25,source:'shop'});
+  await mount(data({items:lineup.slice(0,3),eggs:[nestEgg,spare],storage:[nestEgg,spare],nest:'n1'}));
+  assert.ok(page().includes('灵宠背包 3/6'));assert.ok(!button('与仓库互换'),'no hatched pet in the warehouse to swap in');
+  await showTab('仓库');assert.ok(page().includes('孵化中 · 3/6 局'));assert.ok(!button('换入背包'),'eggs stay in the warehouse');
+  await act(()=>button('孵化与详情').props.onClick());
+  assert.ok(page().includes('还没放进孵化巢'));assert.ok(button('换进孵化巢'));assert.ok(button('卖掉 · 得 25 羽币'));
+  await act(()=>button('换进孵化巢').props.onClick());assert.equal(forms.at(-1).action,'petNest');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'s1'});
+  assert.ok(forms.at(-1).description.includes('从孵化巢放回仓库'));
+  await mount(data({items:lineup.slice(0,3),eggs:[],storage:Array.from({length:20},(_,i)=>({...spare,id:'full'+i})),canClaim:true}));
+  assert.ok(button('仓库已满').props.disabled,'no room for a free egg');}
  // The tabs: 背包 first; 斗法 only with battle data; the shop always.
  const fighter=pet({stage:'baby',carried:true,games:3,level:1,affinity:10});
  const battle=f=>({pets:{e1:{hp:40,max:60,full:3600000,wounded:false,spirit:false,wins:1,losses:0}},opponents:[{playerId:'B',name:'阿B',kind:'qilin',stage:'adult',level:3,hp:80,max:100,wounded:false,tired:false,busy:false}],

@@ -56,7 +56,7 @@ try{
  assert.equal(p.pets.pills,1);assert.equal(api.treasureBalance(stored,'p1'),550);assert.equal(p.pets.items.length,2);
  // The member's own view has everything; others see no records; the owner sees which gift pets are left.
  const mine=(await (await get('member1')).json()).treasureShop.pets;
- assert.equal(mine.items.length,2);assert.equal(mine.items[0].hatch,0.5);assert.equal(mine.warmedToday,true);assert.equal(mine.canClaim,false);assert.equal(mine.pills,1);
+ assert.equal(mine.items.length,0);assert.equal(mine.eggs.length,2,"灵蛋只放仓库（2026-12-13）");assert.equal(mine.eggs[0].hatch,0.5);assert.equal(mine.warmedToday,true);assert.equal(mine.canClaim,false);assert.equal(mine.pills,1);
  const other=await (await get('member2')).json(),seen=other.players.find(x=>x.id==='p1');
  assert.equal(Object.hasOwn(seen,'pets'),false);assert.equal(Object.hasOwn(seen,'carriedPet'),false,'nothing carried yet');assert.equal(Object.hasOwn(seen,'giftablePets'),false);
  assert.equal(other.treasureShop.pets.canClaim,true);
@@ -139,8 +139,7 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
  r=await post('member1','petCare',{petId:oldPet.id,tap:10});assert.equal(r.status,200,await r.clone().text());
  const current=(await (await get('member1')).json()).treasureShop.pets;
  assert.ok(current.storage.some(x=>x.id===food.id));
- const spare=current.items.find(x=>x.id!==oldPet.id&&!x.carried&&!x.inNest);
- assert.equal((await post('member1','petStorage',{storeId:spare.id,takeId:food.id})).status,200);
+ assert.ok(current.items.find(x=>x.id===oldPet.id).foods.includes(food.id),'仓库里的灵蛋直接能喂，不用换进背包（2026-12-13）');
  const feedKey=crypto.randomUUID();
  for(let i=0;i<2;i++){r=await post('member1','petFeed',{petId:oldPet.id,foodId:food.id},feedKey);assert.equal(r.status,200,await r.clone().text())}
  await get('member1');stored=await api.load();

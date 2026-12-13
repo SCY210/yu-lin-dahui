@@ -27,7 +27,7 @@ test('不猜宗主或副宗主身份，不向其他俱乐部、停用球友或�
  }
 });
 test('两笔都能完成才发放，满仓不会部分发放或令读取失败，腾出空位后再完成',()=>{
- const s=fixture();s.players[0].pets={items:Array.from({length:petHoldLimit},(_,i)=>({id:'old'+i,kind:'qing' as const,at:1,source:'draw' as const,affinity:0}))};
+ const s=fixture();s.players[0].pets={items:Array.from({length:petHoldLimit},(_,i)=>({id:'old'+i,kind:'qing' as const,at:1,hatchedAt:1,source:'draw' as const,affinity:0}))}; // 破壳的：灵蛋只放仓库（2026-12-13），25 颗蛋会先满仓
  const before=structuredClone(s);assert.equal(grantPetLaunchGifts(s,coinEpoch),false);assert.deepEqual(s,before);
  s.players[0].pets.items.pop();assert.equal(grantPetLaunchGifts(s,coinEpoch),true);assert.equal(s.players[0].pets.items.length,petHoldLimit);assert.equal(s.players[1].pets!.items[0].kind,'fairy');
 });

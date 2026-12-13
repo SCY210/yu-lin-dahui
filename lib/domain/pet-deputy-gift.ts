@@ -26,7 +26,7 @@ function grantOnce(s:State,now:number,kind:'puni'|'feiyue'){
  const pet=prior??newPet(kind,'gift',now,{giftedBy:owner.id});
  if(!prior){
   const h=p.pets??={items:[]};receivePet(h,pet,storageClock(s,p,now));
-  if(!pet.storage&&!h.nest){h.nest=pet.id;pet.nestAt=now}
+  if(pet.storage!=='waiting'&&!pet.hatchedAt&&!h.nest){h.nest=pet.id;pet.nestAt=now}
   s.audits.push({id:crypto.randomUUID(),at:now,actor:owner.id,action:'petGift',reason:kind==='puni'?'赠予专属灵蛋':'副宗主一次性赠予绯月九尾灵蛋',changes:{playerId:p.id,kind:pet.kind,petId:pet.id}});
  }
  const issued={at:now,playerId:p.id,petId:pet.id};

@@ -30,7 +30,7 @@ type Press={id:number;x:number;y:number;t:number;moved:boolean;travel:number;lx:
 
 export default function DeskPet({data,page,onOpen,run}:{data:ClubData;page:string;onOpen:()=>void;run:PetRun}){
  const [shown,setShown]=useState(true),[pick,setPick]=useState(''),[failedSrc,setFailedSrc]=useState(''),[bubble,setBubble]=useState<string|null>(null);
- const pet=deskPetOf(data.treasureShop.pets?.items??[],pick),egg=pet?.stage==='egg';
+ const pet=deskPetOf([...(data.treasureShop.pets?.items??[]),...(data.treasureShop.pets?.eggs??[])],pick),egg=pet?.stage==='egg';
  useEffect(()=>{const sync=()=>{setShown(deskPetShown());setPick(deskPetPick())};sync();addEventListener(deskPetEvent,sync);addEventListener('storage',sync);return()=>{removeEventListener(deskPetEvent,sync);removeEventListener('storage',sync)}},[]);
  const src=!pet?'':egg?`/lingchong/desk.html?kind=${pet.kind}&stage=egg&hatch=${Math.round(Math.min(1,(pet.hatch??0)/petHatchGames)*100)/100}`:`/lingchong/desk.html?kind=${pet.kind}&stage=${pet.stage}`;
  const failed=!!src&&failedSrc===src;

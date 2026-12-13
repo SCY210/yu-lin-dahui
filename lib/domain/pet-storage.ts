@@ -4,32 +4,42 @@ import type {RatedGame} from './realm-rating';
 import {petBagLimit,petStorageLimit,type PetHolding,type PetRecord} from './pet-catalog';
 
 /** 旧存档只存一个列表。先留下携带、孵化和守家位置，再按获得顺序取已破壳的灵宠。
- * 读取时不改存档，维护时固定位置，不足六只时按仓库列表顺序补入，之后才安置排队的奖励。 */
+ * 读取时不改存档，维护时固定位置，不足六只时按仓库列表顺序补入，之后才安置排队的奖励。
+ * 灵蛋只放仓库（2026-12-13 宗主）：没破壳的一律算仓库，在仓库里放进孵化巢孵；背包只放破壳的灵宠，补位也只补破壳的。 */
 export function petSlots(h?:PetHolding){
  const bag:PetRecord[]=[],stored:PetRecord[]=[],waiting:PetRecord[]=[];
  for(const x of h?.items??[]){
   if(x.storage==='waiting')waiting.push(x);
-  else if(x.storage==='stored')stored.push(x);
+  else if(x.storage==='stored'||!x.hatchedAt)stored.push(x);
   else bag.push(x);
  }
  if(bag.length>petBagLimit){
   const carry=[...(h?.carry??[])].sort((a,b)=>a.at-b.at).at(-1);
   const keep=new Set([carry?.petId,h?.nest,...(h?.guards??[])]);
-  const rank=(x:PetRecord)=>keep.has(x.id)?0:x.hatchedAt?1:2;
+  const rank=(x:PetRecord)=>keep.has(x.id)?0:1;
   const chosen=new Set([...bag].sort((a,b)=>rank(a)-rank(b)).slice(0,petBagLimit));
   for(const x of bag.splice(0))(chosen.has(x)?bag:stored).push(x);
+  // 仓库按获得顺序排，整理前后一样（灵蛋一开始就在仓库里）
+  const at=new Map((h?.items??[]).map((x,i)=>[x,i]));stored.sort((a,b)=>at.get(a)!-at.get(b)!);
  }
  // 老版本允许单独入库。旧存档和卖蛋、喂养等腾出的位置都按相同规则补齐。
  if(bag.length<petBagLimit&&stored.length){
-  const fill=new Set(stored.splice(0,petBagLimit-bag.length));
-  // 保留原获得顺序，避免第一次整理前后背包的显示顺序变化。
-  bag.length=0;
-  for(const x of h?.items??[])if(!x.storage||fill.has(x))bag.push(x);
+  const fill=new Set(stored.filter(x=>x.hatchedAt).slice(0,petBagLimit-bag.length));
+  if(fill.size){
+   for(let i=stored.length-1;i>=0;i--)if(fill.has(stored[i]))stored.splice(i,1);
+   // 保留原获得顺序，避免第一次整理前后背包的显示顺序变化。
+   const was=new Set(bag);bag.length=0;
+   for(const x of h?.items??[])if(was.has(x)||fill.has(x))bag.push(x);
+  }
  }
  if(stored.length>petStorageLimit)waiting.push(...stored.splice(petStorageLimit));
  // 背包与仓库都满时发放的奖励等到有空位再放入，不能阻塞整场首领战结算。
  while(waiting.length&&(bag.length<petBagLimit||stored.length<petStorageLimit)){
-  (bag.length<petBagLimit?bag:stored).push(waiting.shift()!);
+  const x=waiting[0];
+  if(x.hatchedAt&&bag.length<petBagLimit)bag.push(x);
+  else if(stored.length<petStorageLimit)stored.push(x);
+  else break;
+  waiting.shift();
  }
  return {bag,stored,waiting};
 }
@@ -70,7 +80,7 @@ export function placePet(h:PetHolding,pet:PetRecord,storage:PetRecord['storage']
 }
 
 export function settlePetSlots(h:PetHolding,clock:StorageClock){
- if(h.items.length<=petBagLimit&&!h.items.some(x=>x.storage||x.fight?.paused))return false;
+ if(h.items.length<=petBagLimit&&!h.items.some(x=>x.storage||x.fight?.paused||!x.hatchedAt))return false;
  const {bag,stored,waiting}=petSlots(h);
  let changed=false;
  for(const x of bag)if(placePet(h,x,undefined,clock))changed=true;
@@ -83,7 +93,7 @@ export function settlePetSlots(h:PetHolding,clock:StorageClock){
 export function receivePet(h:PetHolding,pet:PetRecord,clock:StorageClock){
  settlePetSlots(h,clock);
  const {bag,stored}=petSlots(h);
- placePet(h,pet,bag.length<petBagLimit?undefined:stored.length<petStorageLimit?'stored':'waiting',clock);
+ placePet(h,pet,pet.hatchedAt&&bag.length<petBagLimit?undefined:stored.length<petStorageLimit?'stored':'waiting',clock);
  h.items.push(pet);
 }
 
