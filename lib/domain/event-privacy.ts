@@ -21,6 +21,7 @@ export function visibleAudits(s:State,a:Account):readonly State['audits'][number
 
 function memberAudits(s:State,a:Account){
  return s.audits.filter(row=>{
+  if(row.action.startsWith('rewardSchedule'))return false;
   if(!row.action.startsWith('treasure'))return true;
   const changes=row.changes;return !!changes&&typeof changes==='object'&&'playerId' in changes&&changes.playerId===a.playerId;
  });
@@ -28,6 +29,9 @@ function memberAudits(s:State,a:Account){
 
 function filterEventState(s:State,a:Account,auditOnly:boolean):State{
  if(!isClubOwner(s,a)){
+  if(!auditOnly&&(s.settings.rewardSchedules||s.settings.rewardScheduleNext!==undefined)){
+   const settings={...s.settings};delete settings.rewardSchedules;delete settings.rewardScheduleNext;s={...s,settings};
+  }
   const policy=s.settings.automaticCoins;
   if(policy)s={...s,settings:{...s.settings,automaticCoins:{...policy,excludedEventIds:[]}}};
   const receipts=s.accountNoticeReceipts??[],ownReceipts=receipts.filter(r=>r.accountId===a.id);

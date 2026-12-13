@@ -12,6 +12,7 @@ import {runCoinRewardSweep} from '../lib/coin-reward-sweep';
 import {runFeeReminderSweep} from '../lib/fee-reminder-sweep';
 import {runBountyReminderSweep} from '../lib/bounty-reminder-sweep';
 import {loadClubState} from '../lib/club-maintenance';
+import {hasDueRewardSchedule,executeRewardSchedules,sweepViaClubReader} from '../lib/reward-schedule-sweep';
 import {petDuelSocket} from '../lib/pet-duel-socket';
 export {PetDuelRoom} from '../lib/pet-duel-room';
 export {PetDuelLobby} from '../lib/pet-duel-lobby';
@@ -22,8 +23,12 @@ export default {
     if(!env.DB||env.YULIN_HOSTING_PROVIDER!=='cloudflare'||env.YULIN_RELEASE_CHANNEL!=='private')return;
     // Each job runs even if another fails; reminders queued here are delivered without waiting for a visit. Coins and
     // fee reminders run on the hourly trigger; bounty notices on every ten-minute tick (wrangler.cloudflare.json).
-    const now=Date.now(),hourly=controller.cron==='0 * * * *';
-    const jobs=await Promise.allSettled([...(hourly?[runCoinRewardSweep({db:env.DB,now,settle:loadClubState}),runFeeReminderSweep({db:env.DB,now})]:[]),runBountyReminderSweep({db:env.DB,now})]);
+    const db=env.DB,now=Date.now(),hourly=controller.cron==='0 * * * *';
+    const rewards=async()=>{if(await hasDueRewardSchedule(db,now)){
+      if(env.CLUB_READER)await sweepViaClubReader(env.CLUB_READER);
+      else await executeRewardSchedules(now);
+    }};
+    const jobs=await Promise.allSettled([rewards(),...(hourly?[runCoinRewardSweep({db:env.DB,now,settle:loadClubState}),runFeeReminderSweep({db:env.DB,now})]:[]),runBountyReminderSweep({db:env.DB,now})]);
     for(const job of jobs)if(job.status==='rejected')console.warn('Scheduled job deferred');
     ctx.waitUntil(flushPushOutbox(env).catch(()=>{console.warn('Push delivery deferred')}));
   },

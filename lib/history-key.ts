@@ -2,7 +2,7 @@
  * read (the boards, 修为 and 境界, achievements, bonds, talisman and pet effects on season points). A 首领战 go saves twice
  * (it starts, it is settled), and before this every such save made each Worker isolate replay the whole club history again
  * (about 0.8 s of CPU per full read in production). Only these changes are neutral, judged row by row from the stored text:
- * - the club settings, where nothing but the 首领战 itself (`petRaid`) and the 宗主红包 (`redPackets`, 2026-12-12) changed;
+ * - the club settings, where nothing but the 首领战 itself (`petRaid`) and 发放元数据 (`redPackets`, `rewardSchedules`, `rewardScheduleNext`) changed;
  * - a member, where nothing changed but pet fields the history never reads (2026-12-12: feeding, care, visits, the 防守阵容,
  *   skills, battle and duel logs, 气血, potions and the like). The history reads of pets only what lib/domain/pet-buffs.ts
  *   and pet-capture-rules.ts read for the season-point effects (`historyPets`): which pets there are, in order, their kind
@@ -35,7 +35,7 @@ export function historyNeutral(table:string,before:string|undefined,after:string
  if(table==='settings'||table==='players'){
   if(before===undefined)return false;
   const prior=parse(before);if(!prior)return false;
-  if(table==='settings')return JSON.stringify(without(prior,'petRaid','redPackets'))===JSON.stringify(without(next,'petRaid','redPackets'));
+  if(table==='settings')return JSON.stringify(without(prior,'petRaid','redPackets','rewardSchedules','rewardScheduleNext'))===JSON.stringify(without(next,'petRaid','redPackets','rewardSchedules','rewardScheduleNext'));
   // 首次光顾未养灵宠的球友只会新增空园与访问记录。不放宽其它字段或已有灵宠的比较。
   const garden=next.pets as {items?:unknown;visits?:unknown}|undefined;
   if(!('pets' in prior)&&garden&&Array.isArray(garden.items)&&!garden.items.length&&Array.isArray(garden.visits)
@@ -48,7 +48,7 @@ export function historyNeutral(table:string,before:string|undefined,after:string
  if(table==='registrations')return true;
  if(before!==undefined)return false;
  if(table==='treasureLedger')return !('giftTo' in next)&&!('giftFrom' in next)&&!('giftValue' in next)&&!('giftAffinity' in next);
- if(table==='audits')return typeof next.action==='string'&&(next.action.startsWith('pet')||next.action==='treasureRedPacket'||['register','cancel','courtRegister','courtCancel'].includes(next.action));
+ if(table==='audits')return typeof next.action==='string'&&(next.action.startsWith('pet')||['treasureRedPacket','treasureGiftPack','rewardScheduleCreate','rewardScheduleControl','rewardScheduleSkip','rewardScheduleFailure','rewardScheduleSent'].includes(next.action)||['register','cancel','courtRegister','courtCancel'].includes(next.action));
  return false;
 }
 

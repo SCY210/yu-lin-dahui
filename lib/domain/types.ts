@@ -58,6 +58,7 @@ export type RatingChange={id:string;matchId:string;playerId:string;before:number
 export type Audit={id:string;at:number;actor:string;action:string;reason:string;changes?:unknown};
 export type AutomaticCoinPolicy={version:'win-points-v1';activatedAt:number;excludedEventIds:string[]};
 export type Settings={
+ rewardSchedules?:import("./reward-schedules").RewardSchedule[];rewardScheduleNext?:number;
  tarnRewards?:import('./tarn-rewards').TarnRewards;
  tarnExchange?:import('./tarn-exchange').TarnExchange;
  /** 第一次启用扶持时划定已有成熟阵容。此后只看十级毕业线。 */

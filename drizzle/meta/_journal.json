@@ -141,6 +141,13 @@
       "when": 1797000000000,
       "tag": "0019_audit_archive",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1797177600000,
+      "tag": "0020_reward_schedule_due",
+      "breakpoints": true
     }
   ]
 }

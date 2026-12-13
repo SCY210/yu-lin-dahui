@@ -1,0 +1,157 @@
+import {z} from 'zod';
+import {packPetItems,packRecipient,treasureGiftPack,treasureGiftPackInput} from './gift-packs';
+import {redPacketSend,redPacketSendInput,redPacketTakers} from './red-packets';
+import {clubOwnerId,isClubOwner} from './ownership';
+import {DomainError,fail,type Account,type State} from './types';
+import {ropeRemoved} from './pet-capture-rules';
+import {talismanName} from './talisman-catalog';
+
+const hour=3_600_000,minute=60_000,day=24*hour,maximumAge=180*day;
+const grace=30*minute;
+export const rewardScheduleLimits={minHours:1,maxHours:720,maxCount:24,maxDays:180,maxActive:8} as const;
+const scheduleInput=z.object({
+ firstAt:z.number().int().safe(),
+ repeat:z.object({hours:z.number().int().min(rewardScheduleLimits.minHours).max(rewardScheduleLimits.maxHours),count:z.number().int().min(2).max(rewardScheduleLimits.maxCount)}).strict().optional(),
+}).strict();
+export const rewardScheduleControlInput=z.object({id:z.string().uuid(),operation:z.enum(['pause','resume','cancel'])}).strict();
+type Kind='gift'|'packet';
+type Reward=({kind:'gift'}&Omit<z.output<typeof treasureGiftPackInput>,'requestId'>)|({kind:'packet'}&Omit<z.output<typeof redPacketSendInput>,'requestId'>);
+type Status='active'|'paused'|'cancelled'|'finished';
+type RecordStatus='sent'|'skipped'|'failed';
+export type RewardSchedule={
+ id:string;ownerId:string;createdAt:number;reward:Reward;firstAt:number;interval:number;count:number;cursor:number;
+ status:Status;history:{at:number;due:number;status:RecordStatus;slots?:number;reason?:string}[];
+};
+type Control=z.output<typeof rewardScheduleControlInput>;
+const dueAt=(plan:RewardSchedule)=>plan.firstAt+plan.interval*plan.cursor;
+const finalAt=(plan:RewardSchedule)=>plan.firstAt+plan.interval*(plan.count-1);
+const titleOf=(plan:RewardSchedule)=>plan.reward.title||(plan.reward.kind==='packet'?'宗主红包':'宗门赏赐');
+function record(s:State,actor:string,plan:RewardSchedule,action:string,summary:string,now:number,extra:Record<string,unknown>={}){
+ s.audits.push({id:crypto.randomUUID(),actor,at:now,action,reason:summary+'「'+titleOf(plan)+'」',changes:{scheduleId:plan.id,kind:plan.reward.kind,...extra}});
+}
+function refresh(s:State){
+ const plans=s.settings.rewardSchedules??[];
+ const open=plans.filter(p=>p.status==='active'||p.status==='paused');
+ const closed=plans.filter(p=>p.status==='cancelled'||p.status==='finished').slice(-24);
+ const active=open.filter(p=>p.status==='active');
+ s.settings.rewardSchedules=plans.filter(p=>open.includes(p)||closed.includes(p));
+ if(active.length)s.settings.rewardScheduleNext=Math.min(...active.map(dueAt));
+ else delete s.settings.rewardScheduleNext;
+}
+function authorized(s:State,a:Account){
+ if(!isClubOwner(s,a)||!s.players.some(p=>p.id===a.playerId&&p.enabled))fail('403: 只有已启用的宗主可以管理定时发放');
+}
+function validateReward(s:State,a:Account,reward:Reward,now:number){
+ if(reward.kind==='gift'){
+  reward.playerIds.forEach(id=>packRecipient(s,id));
+  if(reward.petItem==='ward'&&ropeRemoved(now))fail('缚灵索玩法已经取消，不能再发护主符');
+  if(reward.productId){
+   const product=s.treasureProducts.find(p=>p.id===reward.productId);
+   if(!product)fail('宝物不存在，请刷新后重新选择');
+   if(product.kind==='horn'||product.kind==='alias')fail('传音玉简和化名符不能放进赏赐');
+  }
+ }else{
+  const takers=redPacketTakers(s,a.playerId).length;
+  if(!takers||reward.count>takers)fail('可以抢红包的正式球友不足，请调整份数');
+ }
+}
+
+/** Existing immediate commands stay unchanged. Only a payload explicitly containing a valid plan takes this path. */
+export function maybeCreateRewardSchedule(s:State,a:Account,kind:Kind,input:unknown,now:number){
+ if(!input||typeof input!=='object'||!Object.hasOwn(input,'schedule'))return false;
+ authorized(s,a);
+ const {schedule:raw,...payload}=input as {schedule:unknown};
+ const schedule=scheduleInput.parse(raw);
+ const parsed=kind==='gift'?{kind,...treasureGiftPackInput.parse(payload)} as const:{kind,...redPacketSendInput.parse(payload)} as const;
+ const {requestId,...reward}=parsed;
+ if(reward.kind==='gift')reward.playerIds=[...new Set(reward.playerIds)];
+ const plans=s.settings.rewardSchedules??[];
+ if(plans.some(p=>p.id===requestId))return true;
+ const count=schedule.repeat?.count??1,interval=(schedule.repeat?.hours??0)*hour;
+ if(schedule.firstAt<=now||schedule.firstAt%minute!==0)fail('请选择马德里时间至少下一整分钟之后的发送时间');
+ if(schedule.firstAt+interval*(count-1)>now+maximumAge)fail('最后一次发放不能超过未来 180 天');
+ if(plans.filter(p=>p.status==='active'||p.status==='paused').length>=rewardScheduleLimits.maxActive)fail('最多保留 8 个待发或暂停的计划，请先取消旧计划');
+ validateReward(s,a,reward,now);
+ const plan:RewardSchedule={id:requestId,ownerId:a.id,createdAt:now,reward,firstAt:schedule.firstAt,interval,count,cursor:0,status:'active',history:[]};
+ s.settings.rewardSchedules=[...plans,plan];refresh(s);
+ record(s,a.id,plan,'rewardScheduleCreate','创建定时发放',now,{firstAt:plan.firstAt,interval,count});
+ return true;
+}
+function skip(s:State,plan:RewardSchedule,now:number,through:number,reason:string){
+ const due=dueAt(plan),slots=through-plan.cursor;
+ if(slots<=0)return;
+ plan.history.push({at:now,due,status:'skipped',slots,reason});
+ plan.cursor=through;
+ if(plan.cursor>=plan.count)plan.status='finished';
+ record(s,plan.ownerId,plan,'rewardScheduleSkip','跳过定时发放',now,{due,slots});
+}
+const throughNow=(plan:RewardSchedule,now:number)=>Math.min(plan.count,plan.interval?Math.floor((now-plan.firstAt)/plan.interval)+1:1);
+export function controlRewardSchedule(s:State,a:Account,input:Control,now:number){
+ authorized(s,a);
+ const original=s.settings.rewardSchedules?.find(p=>p.id===input.id);
+ if(!original)fail('找不到这个定时计划');
+ if(original.ownerId!==a.id&&input.operation!=='cancel')fail('原发布宗主已变更，只能取消这条计划');
+ if(original.status==='finished'||original.status==='cancelled')fail('此计划已经结束');
+ if(input.operation==='pause'&&original.status!=='active')fail('此计划已经暂停');
+ if(input.operation==='resume'&&original.status!=='paused')fail('此计划未暂停');
+ // Replace rather than mutating: the previous store snapshot may share the old plan and history.
+ const plan={...original,history:original.history.slice()};
+ s.settings.rewardSchedules=s.settings.rewardSchedules!.map(p=>p.id===plan.id?plan:p);
+ if(input.operation==='cancel')plan.status='cancelled';
+ else if(input.operation==='pause')plan.status='paused';
+ else{
+  // Restoring is not permission to send missed gifts now.
+  if(dueAt(plan)<=now)skip(s,plan,now,throughNow(plan,now),'暂停期间未发放，不补发');
+  if(plan.cursor<plan.count)plan.status='active';
+ }
+ refresh(s);
+ record(s,a.id,plan,'rewardScheduleControl',input.operation==='cancel'?'取消定时发放':input.operation==='pause'?'暂停定时发放':'恢复定时发放',now,{operation:input.operation,status:plan.status});
+}
+function writableCopy(s:State):State{
+ // Reward actions modify settings, recipients, stock and append records; leave expensive historical rows shared.
+ return {...s,settings:structuredClone(s.settings),players:structuredClone(s.players),treasureProducts:structuredClone(s.treasureProducts),treasureLedger:s.treasureLedger.slice(),treasureOrders:s.treasureOrders.slice(),audits:s.audits.slice()};
+}
+
+/** One plan per SQLite transaction: don't combine the write cost or failures of all active plans. */
+export function settleRewardSchedule(previous:State,now:number){
+ const pending=(previous.settings.rewardSchedules??[]).filter(p=>p.status==='active'&&dueAt(p)<=now)
+  .sort((a,b)=>dueAt(a)-dueAt(b)||a.id.localeCompare(b.id))[0];
+ if(!pending)return null;
+ const next=writableCopy(previous),plan=next.settings.rewardSchedules!.find(p=>p.id===pending.id)!;
+ const planned=dueAt(plan),key='reward-schedule:'+plan.id+':'+plan.cursor;
+ if(now-planned>=grace){
+  skip(next,plan,now,throughNow(plan,now),'超过 30 分钟未发放，不补发');
+  refresh(next);return {state:next,key};
+ }
+ try{
+  const owner=next.accounts.find(a=>a.id===plan.ownerId&&a.id===clubOwnerId(next));
+  if(!owner)fail('原发布宗主已变更，未发放');
+  authorized(next,owner);
+  const {kind,...reward}=plan.reward,requestId=crypto.randomUUID();
+  if(kind==='gift')treasureGiftPack(next,owner,{...reward,requestId},now);
+  else redPacketSend(next,owner,{...reward,requestId},now);
+  plan.history.push({at:now,due:planned,status:'sent'});
+  if(++plan.cursor>=plan.count)plan.status='finished';
+  record(next,owner.id,plan,'rewardScheduleSent','定时发放成功',now,{due:planned,rewardId:requestId});
+  refresh(next);return {state:next,key};
+ }catch(error){
+  if(!(error instanceof DomainError||error instanceof z.ZodError))throw error;
+  const clean=writableCopy(previous),failed=clean.settings.rewardSchedules!.find(p=>p.id===pending.id)!;
+  const reason=error instanceof DomainError?error.message.replace(/^403: /,'').slice(0,200):'保存的发放内容已不适用，请重新创建计划';
+  failed.status='paused';failed.history.push({at:now,due:planned,status:'failed',reason});
+  record(clean,failed.ownerId,failed,'rewardScheduleFailure','定时发放失败并暂停',now,{due:planned,reason});
+  refresh(clean);return {state:clean,key};
+ }
+}
+export function rewardScheduleView(s:State,a:Account){
+ if(!isClubOwner(s,a))return [];
+ return [...(s.settings.rewardSchedules??[])].reverse().map(plan=>{
+  const {kind,...r}=plan.reward;
+  const details=kind==='packet'&&'total'in r?`${r.total} 羽币 / ${r.count} 份`:
+   'playerIds'in r?`${r.playerIds.length} 位球友${r.coins!==undefined?` · 每人 ${r.coins} 羽币`:` · 每人 ${r.quantity??1} 件「${r.productId?s.treasureProducts.find(p=>p.id===r.productId)?.name??'已移除宝物':r.petItem?packPetItems[r.petItem]:r.talisman?talismanName(r.talisman):'赏赐'}」`}`:'';
+  const playerIds='playerIds'in r?r.playerIds:[];
+  return {id:plan.id,kind,title:titleOf(plan),details,status:plan.status,intervalHours:plan.interval/hour,count:plan.count,
+   sent:plan.history.filter(h=>h.status==='sent').length,nextAt:plan.status==='active'||plan.status==='paused'?dueAt(plan):null,lastAt:finalAt(plan),
+   history:plan.history.slice().reverse(),playerIds,canControl:plan.ownerId===a.id};
+ });
+}

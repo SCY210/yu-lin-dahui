@@ -11,14 +11,14 @@ await build({entryPoints:['tests/fixtures/treasure-shop-preview.tsx'],outfile:'.
  b.onLoad({filter:/.*/,namespace:'treasure-ui'},a=>({loader:'js',contents:a.path==='dialog'?shell+`export const Dialog=({open,children})=>open?children:null;export const DialogContent=box,DialogHeader=box,DialogTitle=heading,DialogDescription=box;`:a.path==='alert-dialog'?shell+`export const AlertDialog=({open,children})=>open?children:null;export const AlertDialogContent=box,AlertDialogHeader=box,AlertDialogTitle=heading,AlertDialogDescription=box,AlertDialogFooter=box,AlertDialogCancel=button,AlertDialogAction=button;`:`import {createElement as h} from 'react';export const Checkbox=({checked,onCheckedChange})=>h('input',{type:'checkbox',checked,onChange:e=>onCheckedChange(e.target.checked)});`}));
 }}]});
 const {default:Preview}=await import(pathToFileURL(resolve('.test-output/treasure-shop-ui-fixture.mjs')).href);
-const previous=globalThis.IS_REACT_ACT_ENVIRONMENT;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+const realNow=Date.now,previous=globalThis.IS_REACT_ACT_ENVIRONMENT;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 let renderer;const forms=[],calls=[];
 const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n)?n.map(text).join(''):n?.children?.map(text).join('')??'';
 const buttons=()=>renderer.root.findAllByType('button');
 const button=label=>buttons().find(b=>text(b)===label);
 async function click(label){await act(()=>{const b=button(label);assert.ok(b,label);assert.ok(!b.props.disabled,label+' must be enabled');b.props.onClick()})}
 async function mount(props={}){if(renderer)await act(()=>renderer.unmount());await act(()=>{renderer=create(React.createElement(Preview,{onOpen:f=>forms.push(f),onAction:(action,payload)=>calls.push({action,payload}),...props}))})}
-async function expand(label){const d=renderer.root.findAllByType('details').find(d=>text(d.findByType('summary')).startsWith(label));assert.ok(d,label);await act(()=>d.props.onToggle({currentTarget:{open:true}}))}
+async function expand(label){const d=renderer.root.findAllByType('details').find(d=>text(d.children.find(child=>child?.type==='summary')).startsWith(label));assert.ok(d,label);await act(()=>d.props.onToggle({currentTarget:{open:true}}))}
 async function viewProduct(name){await act(()=>{const b=buttons().find(b=>b.props['aria-label']==='查看'+name+'详情');assert.ok(b,'Product detail entry');assert.ok(!b.props.disabled);b.props.onClick()})}
 async function submit(){await act(async()=>renderer.root.findByType('form').props.onSubmit({preventDefault(){}}))}
 try{
@@ -59,6 +59,26 @@ try{
   assert.deepEqual(form.convert({title:'孵蛋',form:'pet:quicken',quickens:'1',message:'',playerIds:[id]}),{title:'孵蛋',playerIds:[id],petItem:'quicken',quantity:1});
   const soldOut=products.options.find(([,label])=>label.includes('已兑完'))[0];
   assert.throws(()=>form.convert({title:'缺货',form:'product',productId:soldOut,quantity:1,playerIds:[id]}),/库存不足/);}
+ // 手机宝阁能切换时间字段、提交计划，并再次打开计划控制；即时王道不需要任何日期字段。
+ Date.now=()=>Date.parse('2026-12-30T12:00:00Z');
+ await mount();await expand('宗主管理');await click('发红包');
+ const scheduleSelect=renderer.root.find(n=>n.type==='select'&&n.props['aria-label']==='发放方式');
+ assert.equal(renderer.root.findAll(n=>n.type==='input'&&n.props.type==='datetime-local').length,0);
+ await act(()=>scheduleSelect.props.onChange({target:{value:'repeat'}}));
+ const fields=renderer.root.findAll(n=>n.type==='input'&&n.props.type==='number');
+ const repeatCount=fields.find(n=>n.props.min===2&&n.props.max===24);assert.ok(repeatCount);
+ const firstField=renderer.root.find(n=>n.type==='input'&&n.props.type==='datetime-local');
+ await act(()=>firstField.props.onChange({target:{value:'2027-01-03T19:24'}}));
+ await act(()=>renderer.root.find(n=>n.type==='select'&&n.props['aria-label']==='重复间隔的单位').props.onChange({target:{value:'hours'}}));
+ await submit();
+ assert.equal(calls.at(-1).action,'treasureRedPacket');
+ assert.deepEqual(calls.at(-1).payload.schedule,{firstAt:Date.parse('2027-01-03T18:24:00Z'),repeat:{hours:1,count:4}});
+ await expand('定时发放');assert.ok(text(renderer.toJSON()).includes('下次计划')&&text(renderer.toJSON()).includes('最早检查')&&text(renderer.toJSON()).includes('已发 0 / 4 次'));
+ await click('暂停');assert.equal(forms.at(-1).action,'treasureScheduleControl');await submit();
+ assert.equal(calls.at(-1).payload.operation,'pause');assert.ok(text(renderer.toJSON()).includes('已暂停'));
+ await click('恢复');assert.match(forms.at(-1).description,/不补发/);await submit();assert.ok(text(renderer.toJSON()).includes('待发放'));
+ await click('取消');await submit();assert.ok(text(renderer.toJSON()).includes('已取消'));
+ Date.now=realNow;
  // 宗主抽奖轮盘 (宗主 2026-12-12): the same gift choices, a range of members, the wheel spinning to the one drawn
  await mount();await expand('宗主管理');await click('抽奖轮盘');form=forms.at(-1);assert.equal(form.action,'treasureLottery');
  {const people=form.fields.find(f=>f.key==='playerIds'),[x,y]=people.options.map(o=>o[0]);

@@ -7,6 +7,7 @@ import {answerDuelEntry,duelEntryKind} from './pet-duel-entry';
 import {raidRead} from './pet-raid-read';
 import {gardenRead} from './pet-garden-read';
 import {writeErrorResponse} from './write-security';
+import {executeRewardSchedules,rewardSweepKind} from './reward-schedule-sweep';
 
 /** One read as the ClubReader answers it. */
 export async function readHere(kind:ClubReadKind,req:Request,user:AppUser):Promise<Response>{
@@ -24,6 +25,11 @@ export class ClubReader extends DurableObject<Cloudflare.Env>{
  async fetch(req:Request):Promise<Response>{
   // Only the Worker reaches this Object (through its binding), after checking the sign-in; it names the member.
   const kind=req.headers.get(kindHeader),text=req.headers.get(userHeader);
+  // 这个内部请求只由定时 Worker 通过绑定构造，不接受外部账号或时间。
+  if(kind===rewardSweepKind&&req.method==='POST'){
+   const done=this.writes.then(async()=>{try{await executeRewardSchedules(Date.now());return new Response(null,{status:204})}catch{return new Response(null,{status:503})}});
+   this.writes=done.catch(()=>undefined);return done;
+  }
   if(!kind||!text)return new Response('bad request',{status:400});
   const user=JSON.parse(decodeURIComponent(text)) as AppUser;
   // 写入转交（2026-12-12）：the Worker already checked the body; errors answer as the route would
