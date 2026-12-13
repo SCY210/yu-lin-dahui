@@ -445,12 +445,11 @@ function BattleReplay({log,onClose}:{log:Log;onClose:()=>void}){
   <div className="pb-replay-box">
    <div className="pb-replay-bars">{[log.attacker,log.defender].map((f,i)=><div key={i} className={i===1?'right':''}><b>{names[i]}</b><small>{petStageNames[f.stage]} Lv.{f.level} · {hp[i]}/{f.max}</small><HpBar hp={hp[i]} max={f.max} chip/></div>)}</div>
    <div className="pb-arena">{!flat&&<iframe key={take} ref={frame} src={src} title="斗法回放"/>}
-    {shown&&!done&&<StepFloats key={at} step={shown} speed={speed}/>}{flat&&<p className="pet-note">这台设备不支持 3D 显示，下面照样逐回合显示战况。</p>}</div>
+    {shown&&!done&&<StepFloats key={at} step={shown} speed={speed}/>}{!done&&<button type="button" className="pb-skip" onClick={()=>setAt(steps.length)}>跳过</button>}{flat&&<p className="pet-note">这台设备不支持 3D 显示，下面照样逐回合显示战况。</p>}</div>
    <p className="pb-caption" aria-live="polite">{!result?(newer?'这场斗法用的是刚更新的规则，这个页面还是更新前的版本。刷新一下就能看回放。':'这场斗法是很早以前的规则打的，只能看结果。'):done?(won?`赢了！${log.knockout?'把对方打到重伤。':'打满回合，剩余气血比对方多。'}${back}`:`输了。${log.knockout?'被打到重伤，下一场活动它要歇着。':'打满回合，剩余气血比对方少。'}`):shown?caption(shown,names,log.v,pair):'准备开打…'}</p>
    {result&&steps.length>0&&<div className="pb-replay-progress"><small>{done?`打完 · 共 ${result.rounds} 回合`:shown?`第 ${shown.round} 回合`:'准备'}</small><span><i style={{width:`${Math.round(Math.max(0,Math.min(at,steps.length))/steps.length*100)}%`}}/></span></div>}
    {result&&at>0&&<ol className="pb-replay-log" aria-label="每一步">{steps.slice(0,Math.min(at,steps.length)).map((s,i)=><li key={i} className={s.by===log.side?'mine':''}>{caption(s,names,log.v,pair)}</li>).reverse()}</ol>}
-   <div className="pet-actions">{!done&&<button type="button" className="ghost" onClick={()=>setAt(steps.length)}>跳过</button>}
-    {!done&&result&&<BattleSpeed speed={speed} change={setSpeed}/>}
+   <div className="pet-actions">{!done&&result&&<BattleSpeed speed={speed} change={setSpeed}/>}
     {done&&result&&steps.length>0&&<button type="button" className="ghost" onClick={again}>再看一遍</button>}
     {newer&&<button type="button" className="primary" onClick={()=>location.reload()}>刷新</button>}
     <button type="button" className="primary" onClick={onClose}>{done?'关闭':'离开'}</button></div>
@@ -501,14 +500,13 @@ function TeamReplay({log,onClose}:{log:Log;onClose:()=>void}){
  const ends=team.ends;
  return <div className="pb-replay" role="dialog" aria-modal="true" aria-label="团体斗法回放">
   <div className="pb-replay-box">
-   {!done&&final&&<DuelStage st={st} you={me} names={names} onPlaying={setPlaying} speed={speed}/>}
+   {!done&&final&&<DuelStage st={st} you={me} names={names} onPlaying={setPlaying} speed={speed} corner={<button type="button" className="pb-skip" onClick={()=>setDone(true)}>跳过</button>}/>}
    {newer&&<p className="pb-caption">这场斗法用的是刚更新的规则，这个页面还是更新前的版本。刷新一下就能看回放。</p>}
    {done&&<><p className="pb-caption" aria-live="polite">{won?'赢了！':'输了。'}{log.knockout?(won?'对方全倒了。':'你这边全倒了。'):'打满步数，按剩余气血的比例定胜负。'}
      {won&&team.healed?'上场的灵宠都回满了气血。':''}{won&&team.sweep?`一只都没倒，全胜多得 ${team.sweep} 羽币。`:''}{won&&log.coins?`一共得 ${log.coins} 羽币。`:''}{!won&&log.fine?`扣了 ${log.fine} 羽币。`:''}</p>
     <ul className="pb-logs">{([0,1] as const).map(i=>[team.attackers,team.defenders][i].map((f,k)=><li key={i+':'+f.petId}><div><b className={i===me?'win':''}>{who(i)}{i===me&&f.name?f.name:label(f.kind)}</b>
      <small>{petStageNames[f.stage]} Lv.{f.level} · {!team.played[i][k]?'没上场':ends[i][k]<=0?'倒下了':`剩 ${ends[i][k]}/${f.max} 气血`}</small></div></li>))}</ul></>}
-   <div className="pet-actions">{!done&&<button type="button" className="ghost" onClick={()=>setDone(true)}>跳过</button>}
-    {!done&&final&&<BattleSpeed speed={speed} change={setSpeed}/>}
+   <div className="pet-actions">{!done&&final&&<BattleSpeed speed={speed} change={setSpeed}/>}
     {done&&final&&<button type="button" className="ghost" onClick={()=>{setDone(false);setSt(startDuel([{playerId:'attacker',pets:sides[0]},{playerId:'defender',pets:sides[1]}],log.seed,log.v));setTimeout(()=>setSt(final),600)}}>再看一遍</button>}
     {newer&&<button type="button" className="primary" onClick={()=>location.reload()}>刷新</button>}
     <button type="button" className="primary" onClick={onClose}>{done?'关闭':'离开'}</button></div>

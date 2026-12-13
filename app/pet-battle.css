@@ -41,6 +41,11 @@
 .pb-caption{margin:0;min-height:3em;font-size:15px;line-height:1.5}
 /* 回放搞好一点 (宗主 2026-12-11)：伤害飘字、回合进度、每一步的记录 */
 .pb-arena{position:relative}
+/* 跳过 sits on the stage's top-right corner, in the single and team replays alike (2026-12-13 宗主) */
+.pb-skip{position:absolute;top:8px;right:8px;z-index:3;border:0;border-radius:999px;padding:6px 14px;min-height:34px;background:rgb(255 255 255/.85);color:#3b3862;font-size:14px;font-weight:600;box-shadow:0 2px 8px rgb(0 0 0/.16);cursor:pointer}
+.pb-skip:hover{background:#fff}
+/* the right-hand move name stops short of it instead of running under it */
+.pb-arena .pb-floats .pb-move.right,.pd-ring.has-corner .pd-banner.right{right:76px;max-width:calc(62% - 66px)}
 .pb-floats{position:absolute;inset:0;pointer-events:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row dense;align-content:start;justify-items:center;row-gap:6px;padding-top:clamp(54px,17vw,86px)}
 .pb-floats b{white-space:nowrap;font-size:27px;font-weight:900;font-style:italic;line-height:1;color:#fff;opacity:0;animation:pb-float 1.15s cubic-bezier(.2,.8,.3,1) forwards;text-shadow:2px 0px 0 #b3271b,-2px 0px 0 #b3271b,0px 2px 0 #b3271b,0px -2px 0 #b3271b,1.5px 1.5px 0 #b3271b,-1.5px -1.5px 0 #b3271b,1.5px -1.5px 0 #b3271b,-1.5px 1.5px 0 #b3271b,0 4px 6px rgb(0 0 0/.25)}
 .pb-floats b.left{grid-column:1}.pb-floats b.right{grid-column:2}

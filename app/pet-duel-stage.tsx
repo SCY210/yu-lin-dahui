@@ -1,5 +1,5 @@
 'use client';
-import {useCallback,useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useRef,useState,type ReactNode} from 'react';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
 import type {FightStage} from '../lib/domain/pet-battle-rules';
 import type {DuelState,DuelStep} from '../lib/domain/pet-duel-rules';
@@ -25,7 +25,8 @@ export function BattleSpeed({speed,change}:{speed:number;change:(n:number)=>void
  return <button type="button" className="ghost" title="切换动画倍速，不改变出招倒计时" onClick={()=>change(speed===3?1:speed+1)}>{speed} 倍速</button>;
 }
 
-export function DuelStage({st,you,names,onPlaying,onReady,speed=1}:{st:DuelState;you:0|1;names:[string,string];onPlaying?:(playing:boolean)=>void;onReady?:()=>void;speed?:number}){
+/** `corner`: a control laid over the stage's top-right corner (the 斗法回放's 跳过). */
+export function DuelStage({st,you,names,onPlaying,onReady,speed=1,corner}:{st:DuelState;you:0|1;names:[string,string];onPlaying?:(playing:boolean)=>void;onReady?:()=>void;speed?:number;corner?:ReactNode}){
  const them=(1-you) as 0|1;
  const seen=useRef(st.steps.length),queue=useRef<DuelStep[]>([]),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),fxId=useRef(0);
  const [shown,setShown]=useState<DuelStep|null>(null),[fx,setFx]=useState<Fx[]>([]),[banner,setBanner]=useState<{side:0|1;text:string;n:number}|null>(null);
@@ -120,12 +121,13 @@ export function DuelStage({st,you,names,onPlaying,onReady,speed=1}:{st:DuelState
   <small>{petStageNames[p.f.stage as FightStage]} Lv.{p.f.level} · {hpOf(i,k)}/{p.f.max}</small><HpBar hp={hpOf(i,k)} max={p.f.max} chip/></div>;
  return <div className="pd-stage">
   <div className="pb-replay-bars">{bar(you,actives[you],left,true)}{bar(them,actives[them],right,false)}</div>
-  <div className={'pd-ring'+(flat&&shakeFlat(shown)?' shake':'')}>
+  <div className={'pd-ring'+(flat&&shakeFlat(shown)?' shake':'')+(corner?' has-corner':'')}>
    {!flat&&<iframe key={src} ref={frame} src={src} title="约战"/>}
    {flat&&<div className="pd-flat">{[left,right].map((p,i)=><span key={i+':'+p.petId+':'+(act?.n??'')} className={'pd-flat-pet'+(i===1?' right':'')+(act?' '+(act.moves[i]||''):'')+(hpOf(i===0?you:them,actives[i===0?you:them])<=0?' down':'')} data-n={act?.n}>
     <PetMark kind={p.f.kind} stage={p.f.stage} size="entry"/></span>)}</div>}
    {banner&&<span key={banner.n} className={'pd-banner'+(banner.side===1?' right':'')}>{banner.text}</span>}
    <div className="pd-floats">{fx.map(x=><span key={x.id} className={`pd-fx ${x.cls}${x.side===1?' right':''}`} style={{animationDuration:`${1.4/speed}s`}}>{x.text}</span>)}</div>
+   {corner}
   </div>
  </div>;
 }
