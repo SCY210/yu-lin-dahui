@@ -12,30 +12,37 @@ const sourceHeads=new WeakMap<State,{db:D1Database;cursor:number;revision:number
 const incrementalStores=new WeakMap<D1Database,ReturnType<typeof createIncrementalStore>>();
 export function raw() { if (!env.DB)
     throw new Error('数据库暂不可用，请稍后重试'); return env.DB; }
-/** Indexed metadata reads verify freshness and current permissions on every poll. */
+// 轮询只需设置里的初始化标记和宗主标识。D1 在同一条查询中验证原来的必需字段，
+// 无需传输首领战、红包和其他大字段。账号仍逐次完整读取，权限变动立即影响校验码。
+const settingsFields=`json_type(s.payload,'$.initialized') AS initialized,
+    json_type(s.payload,'$.name') AS nameType,json_type(s.payload,'$.inviteHash') AS inviteType,
+    json_type(s.payload,'$.rules') AS rulesType,json_extract(s.payload,'$.ownerAccountId') AS ownerAccountId`;
+type SettingsFields={initialized:string|null;nameType:string|null;inviteType:string|null;rulesType:string|null;ownerAccountId:string|null};
+function checkedSettings(row:SettingsFields){
+    if ((row.initialized!=='true'&&row.initialized!=='false')||row.nameType!=='text'||row.inviteType!=='text'
+        ||(row.rulesType!=='object'&&row.rulesType!=='array')||(row.ownerAccountId!==null&&typeof row.ownerAccountId!=='string'))
+        throw new PersistenceError('settings');
+    return {initialized:row.initialized==='true',ownerAccountId:row.ownerAccountId??undefined};
+}
 export async function clubReadVersion(accountId: string): Promise<ClubReadVersion> {
-    const db = raw();
-    const result = await db.batch([
-        db.prepare('SELECT COALESCE(MAX(revision),0) AS revision FROM commits'),
-        db.prepare('SELECT payload FROM settings WHERE id=?').bind('club'),
-        db.prepare('SELECT payload FROM accounts WHERE id=?').bind(accountId),
-    ]);
-    const state = emptyState(), settings = result[1].results[0] as {
-        payload: string;
-    } | undefined, account = result[2].results[0] as {
-        payload: string;
-    } | undefined;
-    return { profileRestrictions:profileRestrictionsFromConfig(env.PROFILE_GENDER_ONLY_PLAYER_IDS), revision: revisionFrom(result[0].results[0]), settings: settings ? storedSettings(settings.payload) : state.settings, account: account ? storedRecord('accounts', { id: accountId, payload: account.payload }) as Account : null };
+    const row=await raw().prepare(`SELECT v.revision, s.id AS settingsId, a.payload AS account, ${settingsFields}
+        FROM (SELECT COALESCE(MAX(revision),0) AS revision FROM commits) v
+        LEFT JOIN settings s ON s.id='club' LEFT JOIN accounts a ON a.id=?`).bind(accountId)
+        .first<SettingsFields & {revision:number;settingsId:string|null;account:string|null}>();
+    if (!row) throw new PersistenceError('revision');
+    return {profileRestrictions:profileRestrictionsFromConfig(env.PROFILE_GENDER_ONLY_PLAYER_IDS),revision:revisionFrom(row),
+        settings:row.settingsId===null?{initialized:false}:checkedSettings(row),
+        account:row.account===null?null:storedRecord('accounts',{id:accountId,payload:row.account}) as Account};
 }
 /** 通知只需要当前账号和启用状态。与 clubReadVersion 相同的设置和账号校验，
  * 在同一条查询里按账号记录中的球友 ID 查找，不把整个灵宠和战报传给 Worker。 */
 export async function notificationMember(accountId: string) {
-    const row = await raw().prepare(`SELECT s.payload AS settings, a.payload AS account,
+    const row = await raw().prepare(`SELECT ${settingsFields}, a.payload AS account,
         json_extract(p.payload,'$.enabled') AS enabled
         FROM accounts a JOIN settings s ON s.id='club'
         LEFT JOIN players p ON p.id=json_extract(a.payload,'$.playerId')
-        WHERE a.id=?`).bind(accountId).first<{settings:string;account:string;enabled:number|null}>();
-    if (!row || !storedSettings(row.settings).initialized) return null;
+        WHERE a.id=?`).bind(accountId).first<SettingsFields & {account:string;enabled:number|null}>();
+    if (!row || !checkedSettings(row).initialized) return null;
     return {account:storedRecord('accounts', {id:accountId,payload:row.account}), enabled:row.enabled === 1};
 }
 type TableName = typeof names[number];
@@ -161,9 +168,11 @@ export async function save(s: State, key: string, previous: State, extra: D1Prep
     }
     const settings = JSON.stringify(s.settings);
     if (settings !== JSON.stringify(previous.settings)) {
-        // 红包只改 settings.redPackets。其余设置须与原快照完全相同，读取时再比对 D1 的完整原文。
-        if (receipt && Array.isArray(s.settings.redPackets) && settings === JSON.stringify({...previous.settings,redPackets:s.settings.redPackets}))
-            remember('settings','club',settings);
+        // 仅允许首领战或红包其中一项变化。混改、超限仍回退，首次读取再逐行比对 D1。
+        if (receipt && settings.length <= 128*1024 && (
+            (s.settings.petRaid && settings === JSON.stringify({...previous.settings,petRaid:s.settings.petRaid})) ||
+            (Array.isArray(s.settings.redPackets) && settings === JSON.stringify({...previous.settings,redPackets:s.settings.redPackets}))
+        )) remember('settings','club',settings);
         else receipt=undefined;
         qs.push(db.prepare('INSERT INTO settings(id,payload) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload').bind('club', settings));
     }

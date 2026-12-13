@@ -35,9 +35,18 @@ try{
  const unchanged=await read(undefined,token);assert.equal(unchanged.status,304);assert.equal(await unchanged.text(),'');assert.equal(fixture.loads,1);assert.equal(fixture.metadata,1);assert.equal(unchanged.headers.get('Cache-Control'),'no-store');
  const weak=await read(undefined,'W/'+token);assert.equal(weak.status,304);assert.equal(weak.headers.get('ETag'),token);assert.equal(fixture.loads,1);
  const list=await read(undefined,'\"unrelated\", W/'+token);assert.equal(list.status,304);assert.equal(list.headers.get('ETag'),token);assert.equal(fixture.loads,1);
+ // 没有可用的校验码就直接走授权后的完整读取，不额外查询版本。
+ const expired=token.replace(/club-[0-9a-z]+-/,'club-1-'),beforeExpired=fixture.metadata;
+ for(const header of [expired,'invalid','x'.repeat(8193)]){
+  assert.equal((await read(undefined,header)).status,200);
+  assert.equal(fixture.metadata,beforeExpired);
+ }
+ assert.equal((await read(undefined,expired+', '+token)).status,304);
+ assert.equal(fixture.metadata,beforeExpired+1);
+ const beforeRelease=fixture.loads;
  // A new release never answers 304 for a view rendered by the previous build.
  globalThis.__clubReadEnv.CF_VERSION_METADATA={id:'next-build',timestamp:''};
- const released=await read(undefined,token);assert.equal(released.status,200);assert.equal(fixture.loads,2);await released.json();
+ const released=await read(undefined,token);assert.equal(released.status,200);assert.equal(fixture.loads,beforeRelease+1);await released.json();
  delete globalThis.__clubReadEnv.CF_VERSION_METADATA;
  const changedMonth=await read('/api/club?month=2026-09&year=2026',token);assert.equal(changedMonth.status,200);assert.equal((await changedMonth.json()).period,'2026-09');
  state.revision++;const changed=await read(undefined,token);assert.equal(changed.status,200);assert.equal((await changed.json()).revision,11);

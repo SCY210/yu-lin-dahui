@@ -95,7 +95,7 @@ try{
  // 小操作只改独立副本，历史行保持只读。红包事务失败时份额和钱包一起回滚。
  api.freezeSharedArrays(true);
  await read(member);
- for(const action of ['petCare','petRename','petGuards','petBattleSeen','treasureRedPacket','treasureRedPacketGrab']){
+ for(const action of ['petRaidHit','petCare','petRename','petGuards','petBattleSeen','treasureRedPacket','treasureRedPacketGrab']){
   const {state,previous}=await api.loadClubStateForWrite(action);
   assert.equal(state.matches[0],previous.matches[0],action);
   assert.notEqual(state.settings,previous.settings);
@@ -107,6 +107,24 @@ try{
  for(const [action,payload] of [['petCare',{petId,tap:1}],['petRename',{petId,name:'白云'}],['petBattleSeen',{}]]){
   assert.equal((await post(member,action,payload)).status,200);
  }
+ // 出手失败时既不扣羽币也不留战斗，成功后重发只扣一次。
+ const started=await post(s.accounts[0],'petRaidStart',{price:5,endAt:now+3600000},crypto.randomUUID(),(await api.load()).revision);
+ assert.equal(started.status,200,JSON.stringify(started.body));
+ await read(member);
+ const beforeHit=await api.load(),hitId=crypto.randomUUID(),hit=()=>post(member,'petRaidHit',{petIds:[petId],expectedPrice:5},hitId);
+ there.injectFailure(q=>q.startsWith('INSERT INTO treasureLedger'));
+ try{assert.notEqual((await hit()).status,200)}finally{there.injectFailure(null)}
+ assert.deepEqual(await api.load(),beforeHit);
+ const sentHit=await hit();assert.equal(sentHit.status,200,JSON.stringify(sentHit.body));
+ assert.ok((await api.readClubSnapshot()).checked,'单独出手后仅复用精确匹配的羽币核对');
+ assert.equal((await hit()).body.duplicate,true);
+ const afterHit=await api.load();
+ assert.equal(afterHit.treasureLedger.length,beforeHit.treasureLedger.length+1);
+ assert.equal(afterHit.treasureLedger.at(-1).delta,-5);
+ assert.equal(afterHit.settings.petRaid.live.length,1);
+ assert.equal(afterHit.settings.petRaid.live[0].id,hitId);
+ assert.deepEqual(afterHit.matches,beforeHit.matches);
+ assert.deepEqual(afterHit.treasureRewardClaims,beforeHit.treasureRewardClaims);
  const sendPacket=async()=>{
   const packetId=crypto.randomUUID(),version=(await api.load()).revision;
   const sent=await post(s.accounts[0],'treasureRedPacket',{total:9,count:1},packetId,version);
@@ -142,6 +160,12 @@ try{
  assert.equal(won.length,1);assert.equal(final.treasureLedger.length,preRace.treasureLedger.length+1);
  assert.equal(final.treasureLedger.at(-1).playerId,won[0].playerId);
  assert.equal(final.treasureLedger.at(-1).delta,9);
+ // 即使首领战与红包各自允许，也不能把同时修改两者的设置行当作单项回执。
+ const frozen=await api.loadClubStateForWrite('petRaidHit');
+ frozen.state.settings.petRaid.price++;
+ frozen.state.settings.redPackets.at(-1).title+='混改';
+ await api.save(frozen.state,crypto.randomUUID(),frozen.previous,[],[],{from:now,until:now+1000});
+ assert.equal((await api.readClubSnapshot()).checked,undefined);
  // the Object takes writes only by POST, and only what the Worker names
  const reader=new api.ClubReader({},fixture.env),user=encodeURIComponent(JSON.stringify(asUser(member)));
  assert.equal((await reader.fetch(new Request(origin+'/api/club',{headers:{'X-Club-Reader-Kind':'write','X-Club-Reader-User':user}}))).status,400);

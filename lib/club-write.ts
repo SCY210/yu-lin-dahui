@@ -68,8 +68,7 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
                 return response({ error: '403: 请先加入群组' }, 403);
             // The entry notice no longer blocks any action. An app installed before its removal may still
             // send its confirmation; it is stored as before so that click never fails.
-            const content=await noticeContent();
-            if(body.action==='acknowledgeActivityNotice')acknowledgeAccountNotice(s,a,body.payload,Date.now(),content);
+            if(body.action==='acknowledgeActivityNotice')acknowledgeAccountNotice(s,a,body.payload,Date.now(),await noticeContent());
             else {
     if (creationAction === 'friend' || creationAction === 'event') {
         const account = await raw().prepare('SELECT role FROM accounts WHERE id=?').bind(user.userId).first<{

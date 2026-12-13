@@ -516,6 +516,14 @@ async function start() {
     for (let i = 0; i < 4; i++) ss.push([sprite(starTex, 0xffc61a, 0.24, 1, list, true), glow(0xffffff, 0.16, 0.9, list)]);
     spawn(0.95, list, t => ss.forEach((pair, i) => { const a = t * 7 + i / 4 * Math.PI * 2, o = Math.min(1, (0.95 - t) * 4); pair.forEach(s => { s.position.set(at.x + Math.cos(a) * 0.38, at.y + 0.45, 0.3 + Math.sin(a) * 0.25); s.material.opacity = o; s.material.rotation = t * 5; }); }));
   }
+  /* 绯月九尾的魅惑 (rules v41): pink hearts go round its head and pink sparkles drift off it; dazed by it, it sways too */
+  function charmFx(p) {
+    const list = [], at = mouthOf(p).setX(p.root.position.x), hs = [];
+    for (let i = 0; i < 5; i++) { const m = add(new THREE.Mesh(heartGeo, new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff8fc0 : 0xff3d86, transparent: true })), list); m.scale.setScalar(0.13); hs.push(m); }
+    spawn(1.1, list, t => hs.forEach((m, i) => { const a = t * 5 + i / 5 * Math.PI * 2; m.position.set(at.x + Math.cos(a) * 0.42, at.y + 0.42 + Math.sin(t * 6 + i) * 0.05, 0.3 + Math.sin(a) * 0.28); m.rotation.y = t * 4; m.material.opacity = Math.min(1, (1.1 - t) * 4); }));
+    for (let i = 0; i < 12; i++) LIT.emit(at.x + rnd(0.7), at.y + rnd(0.5), 0.4, rnd(0.4), 0.5 + Math.random() * 0.5, 0, i % 2 ? 0xff8fc0 : 0xffffff, { tile: 1, size: 0.14, end: 0.02, life: 0.7, delay: Math.random() * 0.5, spin: rnd(6) });
+    INK.emit(at.x, at.y + 0.1, 0.35, 0, 0.4, 0, 0xff5fa0, { tile: 2, size: 0.4, end: 1, life: 0.8, alpha: 0.45 });
+  }
   /* 灼烧 orange, 中毒 purple, rising off it */
   function burnFx(p, poison) { const at = chestOf(p); for (let i = 0; i < 14; i++) ember(at.clone().add(new THREE.Vector3(rnd(0.7), rnd(0.5), 0.55)), poison ? (i % 2 ? 0xb36bff : 0x7cd65a) : (i % 2 ? 0xff7a2a : 0xffd36b), i * 0.045); }
   /* coming on: drops in with a bounce and a puff of dust */
@@ -532,7 +540,7 @@ async function start() {
       /* the move lands `at` seconds from now (each further hit a little later) */
       const land = at => { for (let i = 0; i < n; i++) setTimeout(() => { play(foe, d.miss ? 'dodge' : 'hurt', 0.6); if (!d.miss) { burst(foe, el, big); if (big || i === n - 1 && d.crit) { shake(d.crit ? 0.34 : 0.22); hitStop(d.crit ? 0.09 : 0.06); } } kick(); }, (at + i * 0.16) * 1000); };
       if (d.passive) { play(me, d.heal ? 'heal' : 'buff', 0.8); if (d.heal) healFx(me); else powerFx(me, el); if (d.hit && !d.miss) land(0.25); }
-      else if (d.stunned) { play(me, 'dizzy', 0.9); stunFx(me); }
+      else if (d.stunned) { play(me, 'dizzy', 0.9); if (d.charmed) charmFx(me); else stunFx(me); }
       else if (d.foiled) play(me, 'whiff', 0.8);
       else if (d.burn) { play(foe, 'hurt', 0.6); burnFx(foe, !!d.poison); foe.flash = 0.6; }
       else if (d.hit && typeof d.move === 'string' && moveFx[d.move]) { play(me, 'cast', 0.9); focus(me.x * 0.22, 0.05, 900); land(moveFx[d.move](me, foe, d)); }
@@ -545,6 +553,7 @@ async function start() {
       }
       else if (d.heal) { play(me, 'heal', 0.9); me.glow = 1; healFx(me); if (GUARD.has(d.move)) guardFx(me, el); }
       else { play(me, 'buff', 0.8); if (GUARD.has(d.move)) guardFx(me, el); else powerFx(me, el); }
+      if (d.charmSide === 0 || d.charmSide === 1) setTimeout(() => { charmFx(P[d.charmSide]); kick(); }, 600);
       if (d.clear === 0 || d.clear === 1) setTimeout(() => { clearFx(P[d.clear]); kick(); }, 650);
       if (d.down) setTimeout(() => { const p = P[d.downSide]; p.down = true; dust(p, 10); shake(0.3); kick(); }, 700);
       if (d.rise) setTimeout(() => { const p = P[d.downSide]; p.down = false; p.glow = 1; p.skill = 'seal_cycle'; play(p, 'heal', 1); pillar(p, 0xffb36b, 1, false); healFx(p); }, 950);

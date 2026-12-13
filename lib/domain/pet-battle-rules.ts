@@ -5,12 +5,12 @@ import {isNature,petNatures,type NatureId} from './pet-natures';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=41;
+export const battleRulesVersion=42;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
  * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）；v21 等级压制从相差 10 级才开始（levelGrace）；v22 技能每级差距加大（skillGrowth）。 v24 秘术高一档（artTierSince）：每个秘术 Lv.1 就和灵宠自己最强的招差不多，修满明显更强。v25 普攻也能换掉（freeLoadoutSince）：四个携带技能随便选，四个都在冷却时本能地普通攻击一下。v26 固定出手顺序（turnOrderSince）：只有第一回合抽先后手，之后每回合同样的顺序，不再连着动两次；先出手的招和护体、偷袭照约战的意思算。；v28 昆仑四灵重调攻击（powerFrom）：三大护法回到珍稀一档，昆仑白泽比可买到的灵宠略强，首领战的首领仍按 v27（bossPowerV）；v29 白泽三项机制（baizeSince）并重调攻击；v31 白泽越级（baizeLift）；v32 去掉白泽越级，加强白泽技能倍数和数值（baizePower）；v33 白泽图（baizeBook）
  * v34 玄武的玄甲只挡一招，化形玄武的不动明王少回血；v35 化形樱冠六角樱华蚀愈（wiltRule）。
- * v36 只降低雷纹白虎的虎踞蓄力和九霄神雷伤害。v37 撤掉樱华蚀愈（wiltRule.until）。v38 不动明王降低回复，低气血时才护体两回合。v39 白泽技能倍率调高（baizeBookUp）；v40 知万物 ×1.2（baizeCryUp）。 */
+ * v36 只降低雷纹白虎的虎踞蓄力和九霄神雷伤害。v37 撤掉樱华蚀愈（wiltRule.until）。v38 不动明王降低回复，低气血时才护体两回合。v39 白泽技能倍率调高（baizeBookUp）；v40 知万物 ×1.2（baizeCryUp）。v41 绯月九尾狐媚（foxCharm）。 */
 export const replayableFrom=2;
 /** 白泽的机制（v29 起，2026-12-12 宗主：白泽太弱了，加点机制）。洞悉万物：它的攻击不被五行克制减伤，对方的闪避（潜伏、扶摇、
  * 魂印以外的）对它无效；昆仑神火：暴击率翻倍（18% → 36%）；瑞兽不灭：复活以后本场攻击 ×1.2（神威）。斗法、约战、团体战和首领战里的灵宠
@@ -52,8 +52,41 @@ export function resolveBook(me:Side,id:SkillId,step:{name?:string;note?:string;h
  }
 }
 export const baizeMightOf=(f:{kind:PetKind},v:number)=>usesBook(f,v)?{crit:baizeBook.crit,rebirthAtk:1}:baizeUp(f,v)?{crit:baizePower.crit,rebirthAtk:baizePower.rebirthAtk}:baizeMight;
+/** 绯月九尾狐媚（v41，2026-12-13 宗主：九尾也要和白泽一个档次，技能要有魅惑这类狐狸独有的）。魅惑：对方接下来两次出招，每次有
+ * odds 的机会神魂颠倒、这一招作废（不进冷却），还被九尾吸走它 drain 的气血（吸不死，九尾回同样多）。拂尾打中有 basic 的机会魅惑；
+ * 踏花无痕躲开对方的攻击时，对方中了幻影被魅惑；回眸一笑打中必定魅惑；九尾焚月打被魅惑的对方伤害 ×charmed。倍数见 mult。
+ * 首领战的首领不吃魅惑，首领战里的九尾本身照样有这些招；谱尼的圣洁魂印免疫魅惑。攻击系数另调（powerFrom），模拟（不带秘术，
+ * Lv.5/20/30，对珍稀和赠予 14 种）：幼体约 53% → 80%、成年 54% → 87%、化形 53% → 92%，和白泽一样；但白泽的洞悉万物看穿幻影，
+ * 踏花无痕对它没用，九尾单挑白泽只有约 3%/10%/24%。 */
+export const foxCharm={since:41,turns:2,odds:0.3,drain:0.05,basic:0.25,charmed:1.5,mult:{soar:0.8,lull:1,tide:2} as Partial<Record<SkillId,number>>};
+export const isFeiyue=(f:{kind:PetKind},v:number)=>f.kind==='feiyue'&&v>=foxCharm.since&&(f as {petId?:string}).petId!=='boss';
+const charmable=(foe:Side)=>!foe.f.bulk&&(foe.f as {petId?:string}).petId!=='boss'&&foe.hp>0;
+/** 魅惑对方（圣洁魂印免疫）；step 记一笔。 */
+export function charmFoe(foe:Side,step:{note?:string},v:number){
+ if(!charmable(foe))return;
+ if(hasPuniSeal(foe.f,'seal_purity',v)){step.note=[step.note,'圣洁魂印：免疫魅惑'].filter(Boolean).join('，');return}
+ foe.charm=foxCharm.turns;step.note=[step.note,'魅惑'].filter(Boolean).join('，');
+}
+/** 被魅惑的一方出招前：没发作返回 undefined；发作了返回被吸走的气血（九尾在场时回给它）。 */
+export function charmTakes(me:Side,foe:Side,rand:()=>number):number|undefined{
+ if(!me.charm)return;
+ me.charm--;
+ if(rand()>=foxCharm.odds)return;
+ const n=Math.max(0,Math.min(me.hp-1,Math.round(bodyOf(me.f)*foxCharm.drain)));
+ me.hp-=n;if(foe.f.kind==='feiyue'&&foe.hp>0)foe.hp=Math.min(foe.f.max,foe.hp+n);
+ return n;
+}
+export const charmNote=(n:number)=>n?`被魅惑，神魂颠倒，被吸走 ${n} 气血`:'被魅惑，神魂颠倒';
+/** 九尾这一招打的倍数另乘：九尾焚月打被魅惑的。 */
+export const foxBurst=(me:Side,foe:Side,id:SkillId,v:number)=>isFeiyue(me.f,v)&&id==='tide'&&!!foe.charm?foxCharm.charmed:1;
+/** 九尾的招打中以后：拂尾有机会魅惑，回眸一笑必定魅惑。 */
+export function foxAfter(me:Side,foe:Side,id:SkillId,landed:boolean,step:{note?:string},rand:()=>number,v:number){
+ if(!isFeiyue(me.f,v)||!landed||foe.hp<=0)return;
+ if(id==='lull'||id==='basic'&&rand()<foxCharm.basic)charmFoe(foe,step,v);
+}
 /** 一招的基础倍数，不含技能等级和满图加成。 */
 export const moveBase=(effect:SkillId,f:{kind:PetKind},v:number)=>{
+ if(isFeiyue(f,v))return foxCharm.mult[effect]??damaging[effect];
  if(usesBook(f,v))return effect==='plume'?bookOf(v).plume:effect==='cry'?bookOf(v).cry:damaging[effect];
  return baizeUp(f,v)?baizePower.mult[effect]??damaging[effect]:damaging[effect];
 };
@@ -66,8 +99,8 @@ export const petCaptureAdminActions=['petCaptureSwitch','petCaptureFree'] as con
 export const petBattleAdminActions=['petReviveAll','petRevivePlayer','petPotionPrice','petBattleLimits','petBattleRewards','petBattleReset','petRaidStart','petRaidEdit','petRaidStop'] as const;
 export type FightStage=Exclude<PetStage,'egg'>;
 export const stageRank:Record<FightStage,number>={baby:0,adult:1,ascend:2};
-/** v41 按场上双方判断。仅保护尚未被越级的高品级一方，达到门槛后仍按原有技能和属性交手。 */
-export const gradeSince=41;
+/** v42 按场上双方判断。仅保护尚未被越级的高品级一方，达到门槛后仍按原有技能和属性交手。 */
+export const gradeSince=42;
 export const gradeRuleText='低一品时，成长阶段领先须高至少 10 级，同阶段须高至少 20 级，阶段落后无法越级。低两品时，化形对幼崽须高至少 20 级，领先一个阶段须高至少 30 级，同阶段须高至少 40 级。低三品及以上无法越级。未达门槛时，高品级保留至少 1 点气血，回合耗尽时获胜。换宠后重新判断，首领战除外。';
 type GradeFighter={kind:string;level:number;stage:string};
 export function gradeAdvantage(a:GradeFighter,b:GradeFighter,v=battleRulesVersion):0|1|undefined{
@@ -269,6 +302,8 @@ export const power:Record<PetKind,[number,number,number]>={
 export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,number]}[]>>={
  // 山海三灵按同档对手、同阶段 Lv.20 交替先后手模拟，分别调到约五成胜率。
  fuzhu:[{since:32,p:[1.161,1.266,1.187]}],
+ // v41 九尾狐媚以后按白泽的胜率调（foxCharm）
+ feiyue:[{since:41,p:[0.655,0.865,1.15]}],
  bifang:[{since:32,p:[0.917,1.067,1.21]}],
  dijiang:[{since:32,p:[0.823,0.91,1]}],
  qing:[{since:16,p:[1.053,1.226,1.271]},{since:19,p:[1.155,1.318,1.338]}],
@@ -392,7 +427,11 @@ export const petSkills:Record<PetKind,[Skill,Skill,Skill,Skill]>={
  fuzhu:[sk('basic','踏浪','普通攻击',0),sk('veil','水镜','到下一招前受伤减半，第一回合抢先'),sk('surge','四海潮生','伤害 ×1.5，被克制也不减'),sk('nourish','莲露回春','回复 30% 气血',4)],
  bifang:[sk('basic','白喙','普通攻击',0),sk('spark','赤纹','伤害 ×0.9，灼烧 3 回合'),sk('foxfire','焚羽','伤害 ×1.6'),sk('ember','金乌引焰','回复 10% 气血，下一击 ×2',4)],
  dijiang:[sk('flap','踏拍','普通攻击',0),sk('soar','回风舞','伤害 ×0.6，躲开对方下一次攻击'),sk('swallow','和鸣','伤害 ×1.3，回复造成伤害一半的气血'),sk('nine','天山鼓震','伤害 ×1.7，第一回合抢先出手',4)],
- feiyue:[sk('basic','拂尾','普通攻击',0),sk('soar','踏花无痕','伤害 ×0.6，躲开对方下一次攻击'),sk('lull','回眸一笑','伤害 ×0.8，对方攻击 −20% 三回合'),sk('tide','九尾焚月','伤害 ×1.8',4)],
+ feiyue:[
+  sk('basic','拂尾','普通攻击，打中 25% 魅惑对方',0),
+  sk('soar','踏花无痕','伤害 ×0.8，躲开对方下一次攻击；躲开时对方中了幻影，被魅惑'),
+  sk('lull','回眸一笑','伤害 ×1，必定魅惑对方，对方攻击 −20% 三回合。魅惑：接下来两次出招各 30% 神魂颠倒、什么也做不了，还被吸走 5% 气血'),
+  sk('tide','九尾焚月','伤害 ×2，打被魅惑的对方伤害 +50%',4)],
  puni:[sk('basic','圣灵之击','普通攻击',0),sk('seal_void','虚无封印','第一回合抢先，必定闪避下一次攻击'),sk('seal_life','生命封印','回复 30% 气血',4),sk('thunder','圣灵魔闪光','伤害 ×1.7，无视防御',4)],
  qing:[sk('basic','啄击','普通攻击',0),sk('gust','疾风','伤害 ×1.2，第一回合抢先出手'),sk('breeze','清风护羽','回复 15% 气血，到下一招前受伤减半，第一回合抢先'),sk('tailwind','顺风','上一招打中了就立刻再动一次',4)],
  fire:[sk('basic','抓挠','普通攻击',0),sk('spark','火星','伤害 ×0.9，灼烧 3 回合'),sk('foxfire','狐火','伤害 ×1.6'),sk('ember','浴火','回复 10% 气血，下一击 ×2',4)],
@@ -421,6 +460,7 @@ export const petSkills:Record<PetKind,[Skill,Skill,Skill,Skill]>={
 };
 /** 换过技能的种类以前的技能：规则版本小于 until 的战报（回放、还没打完的约战）照旧用这些。 */
 export const skillsBefore:Partial<Record<PetKind,{until:number;list:[Skill,Skill,Skill,Skill]}>>={
+ feiyue:{until:foxCharm.since,list:[sk('basic','拂尾','普通攻击',0),sk('soar','踏花无痕','伤害 ×0.6，躲开对方下一次攻击'),sk('lull','回眸一笑','伤害 ×0.8，对方攻击 −20% 三回合'),sk('tide','九尾焚月','伤害 ×1.8',4)]},
  baize:{until:baizeBook.since,list:[sk('basic','灵角','普通攻击',0),sk('plume','昆仑神火','伤害 ×1.6，暴击率 40%'),sk('cry','知万物','伤害 ×0.8，对方攻击 −20% 三回合；被动「洞悉万物」：攻击不被五行克制减伤、无视闪避'),sk('rebirth','瑞兽不灭','本场第一次倒下时以 40% 气血复活，之后攻击 +25%（自动）',99)]},
  tiger:{until:tigerTune.since,list:[petSkills.tiger[0],petSkills.tiger[1],sk('crouch','虎踞','两回合受伤减半，下一击 ×2'),petSkills.tiger[3]]},
  turtle:{until:turtleTuneSince,list:[petSkills.turtle[0],sk('shell','玄甲','到下两招前受伤减半，第一回合抢先'),petSkills.turtle[2],petSkills.turtle[3]]},
@@ -629,8 +669,8 @@ export type Fighter={kind:PetKind;stage:FightStage;level:number;hp:number;max:nu
 /** The 气血 that percentage effects count from: the max, or for a raid boss its ordinary body. */
 export const bodyOf=(f:Pick<Fighter,'max'|'bulk'>)=>typeof f.bulk==='number'&&Number.isFinite(f.bulk)&&f.bulk>1?f.max/f.bulk:f.max;
 /** What happened, step by step, for the replay. `hp` is both sides after the step. */
-export type BattleStep={round:number;by:0|1;move:SkillId;name:string;passive?:boolean;hits?:{damage:number;crit?:boolean;miss?:boolean;strong?:boolean;weak?:boolean;seal?:PuniSealId;/** 打在透明的身上（v12） */immune?:boolean}[];
- heal?:number;/** `by` 透明中回的气血（v12） */clearHeal?:number;burn?:number;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;foiled?:boolean;/** 这一方变透明了（v9） */clear?:0|1;hp:[number,number]};
+export type BattleStep={round:number;by:0|1;move:SkillId;name:string;passive?:boolean;hits?:{damage:number;crit?:boolean;miss?:boolean;strong?:boolean;weak?:boolean;seal?:PuniSealId;/** 打在透明的身上（v12） */immune?:boolean;/** 被踏花无痕躲开，攻击的一方中了幻影被魅惑（v41） */charm?:boolean}[];
+ heal?:number;/** `by` 透明中回的气血（v12） */clearHeal?:number;burn?:number;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;/** 被魅惑、神魂颠倒没出成招（v41，也记 stunned） */charmed?:boolean;foiled?:boolean;/** 这一方变透明了（v9） */clear?:0|1;hp:[number,number]};
 export type BattleResult={winner:0|1;rounds:number;hp:[number,number];knockout:boolean;steps:BattleStep[]};
 
 /** mulberry32: small, fast and the same everywhere. */
@@ -642,11 +682,11 @@ export function seededRandom(seed:number){
 /** One pet in a fight; 约战 (lib/domain/pet-duel-rules.ts) uses the same. */
 export type Side={f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
  dodge:boolean;dodgeOdds:number;foiled:boolean;charged:boolean;stunned:boolean;/** 玄冰封只管战报文字。 */iced?:boolean;reborn:boolean;lastHit:boolean;acted:boolean;/** v26 上次攻击落空。 */missed?:boolean;/** 性格加的会心几率（v18） */critUp:number;/** 变透明用过了 */cleared?:boolean;/** 还透明几回合（v12，clearImmune） */clear?:number;/** 樱华蚀愈还剩几回合（v35，wiltRule） */wilt?:number;
- insight?:number;
+ insight?:number;/** 被九尾魅惑：还剩几次出招（v41，foxCharm） */charm?:number;
  puni?:{shield:boolean;entered:boolean;memory:PuniMemory};puniBlocked?:boolean};
-type PuniMemory=Pick<Side,'hp'|'cd'|'burn'|'guard'|'weak'|'armor'|'slow'|'charged'|'stunned'|'iced'|'missed'|'foiled'|'dodge'|'dodgeOdds'>;
+type PuniMemory=Pick<Side,'hp'|'cd'|'burn'|'guard'|'weak'|'armor'|'slow'|'charged'|'stunned'|'iced'|'missed'|'foiled'|'dodge'|'dodgeOdds'|'charm'>;
 export type PuniEvent={id:PuniSealId;note:string;heal?:number;damage?:number;rise?:boolean};
-const memoryOf=(me:Side):PuniMemory=>({hp:me.hp,cd:{...me.cd},burn:me.burn,guard:me.guard,weak:me.weak,armor:me.armor,slow:me.slow,charged:me.charged,stunned:me.stunned,iced:me.iced,missed:me.missed,foiled:me.foiled,dodge:me.dodge,dodgeOdds:me.dodgeOdds});
+const memoryOf=(me:Side):PuniMemory=>({hp:me.hp,cd:{...me.cd},burn:me.burn,guard:me.guard,weak:me.weak,armor:me.armor,slow:me.slow,charged:me.charged,stunned:me.stunned,iced:me.iced,missed:me.missed,foiled:me.foiled,dodge:me.dodge,dodgeOdds:me.dodgeOdds,charm:me.charm});
 export function puniRemember(me:Side,v:number){if(v>=puniPassiveSince&&me.puni&&me.hp>0)me.puni.memory=memoryOf(me)}
 export const puniFirst=(me:Side,foe:Side,v:number)=>hasPuniSeal(me.f,'seal_eternal',v)&&!foe.f.bulk&&me.hp>foe.hp;
 export function puniEnter(me:Side,foe:Side,v:number):PuniEvent|undefined{
@@ -662,8 +702,8 @@ export function puniPreventHit(me:Side,foe:Side,v:number){
 }
 export function puniDamaged(me:Side,foe:Side,v:number){if(hasPuniSeal(me.f,'seal_void',v)&&me.puni&&!foe.f.bulk)me.puni.shield=true}
 export function puniPurify(me:Side,v:number):PuniEvent|undefined{
- if(!hasPuniSeal(me.f,'seal_purity',v)||!me.burn&&!me.weak&&!me.slow&&!me.stunned&&!me.foiled)return;
- me.burn=0;me.weak=0;me.slow=0;me.stunned=false;me.foiled=false;
+ if(!hasPuniSeal(me.f,'seal_purity',v)||!me.burn&&!me.weak&&!me.slow&&!me.stunned&&!me.foiled&&!me.charm)return;
+ me.burn=0;me.weak=0;me.slow=0;me.stunned=false;me.foiled=false;me.charm=0;
  return {id:'seal_purity',note:'圣洁魂印：免疫异常与能力下降'};
 }
 export function puniRewind(me:Side,foe:Side,v:number){
@@ -724,6 +764,7 @@ export function choose(me:Side,foe:Side,rand:()=>number,v:number):Skill{
   if(fire)return fire;
  }
  if(heal&&share<0.45)return heal;
+ if(foe.charm&&isFeiyue(me.f,v)){const moon=ready.find(s=>s.id==='tide');if(moon)return moon}
  if(foeShare<0.25){const hit=[...ready].filter(s=>movePower(me.f,s.id,v)).sort((a,b)=>movePower(me.f,b.id,v)!-movePower(me.f,a.id,v)!)[0];if(hit)return hit}
  const weights=ready.map((s):number=>heals[skillEffectId(s.id)]!==undefined?(share<0.8?1.5:0):['veil','lurk','jade','shell','budong','crouch'].includes(skillEffectId(s.id))?(share<0.7?2:0.7):s.cd?2.2:1);
  const sum=weights.reduce((a,b)=>a+b,0);let r=rand()*sum;
@@ -783,7 +824,10 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   // odds below 1 (潜伏 from v5) draw a number; a sure dodge does not, so older battles replay as they were
   // 洞悉万物（v29 白泽）：闪避对它无效，也不被五行克制减伤
   const sees=isBaize(me.f,v);
-  if(foe.dodge){foe.dodge=false;if(!sees&&(foe.dodgeOdds>=1||rand()<foe.dodgeOdds))return {damage:0,miss:true}}
+  if(foe.dodge){foe.dodge=false;if(!sees&&(foe.dodgeOdds>=1||rand()<foe.dodgeOdds)){
+   // 踏花无痕（v41 九尾）：躲开的那一下，攻击的一方中了幻影被魅惑
+   if(isFeiyue(foe.f,v)&&charmable(me)&&!hasPuniSeal(me.f,'seal_purity',v)){me.charm=foxCharm.turns;return {damage:0,miss:true,charm:true}}
+   return {damage:0,miss:true}}}
   if(rand()<0.07)return {damage:0,miss:true};
   let el=elementFactor(me.f.kind,foe.f.kind,v);if((opts.noWeak||sees)&&el<1)el=1;
   const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?chargeMultiplier(me.f.kind,v):1)*liftFactor(me.f,foe.f,v),def=opts.ignoreDef?0:foe.def*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,v);me.charged=false;
@@ -819,6 +863,8 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(me.stunned){me.stunned=false;step.stunned=true;step.note=me.iced?'被冰封，动弹不得':'被麻痹，动弹不得';me.iced=false;step.hp=hp();steps.push(step);return}
   if(me.foiled){me.foiled=false;step.foiled=true;step.note='被声东击西骗过，扑了个空';step.hp=hp();steps.push(step);me.lastHit=false;me.missed=true;return}
   if(me.puniBlocked){me.puniBlocked=false;step.foiled=true;step.note='元素魂印：本次技能失效';step.hp=hp();steps.push(step);return}
+  const drained=charmTakes(me,foe,rand);
+  if(drained!==undefined){step.stunned=true;step.charmed=true;step.note=charmNote(drained);step.hp=hp();steps.push(step);return}
   if(move.cd)me.cd[move.id]=move.cd;
   const hits:NonNullable<BattleStep['hits']>=[];
   const lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv,v,me.f.kind,me.f.stage):undefined;
@@ -830,7 +876,8 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   else if(effect==='ambush')hits.push(hit(me,foe,(turns?foeFresh||foeMissed:!foe.acted)?mult!:1));
   else if(effect==='surge')hits.push(hit(me,foe,mult!,{noWeak:true}));
   else if(effect==='thunder'||effect==='laser')hits.push(hit(me,foe,mult!,{ignoreDef:true}));
-  else if(mult!==undefined)hits.push(hit(me,foe,mult));
+  else if(mult!==undefined)hits.push(hit(me,foe,mult*foxBurst(me,foe,effect,v)));
+  foxAfter(me,foe,effect,hits.length>0&&hits.every(h=>!h.miss&&!h.immune),step,rand,v);
   if(effect==='spark'&&hits[0]&&!hits[0].miss){foe.burn=3;foe.burnBy='spark';step.note='灼烧'}
   if(effect==='coil'&&hits[0]&&!hits[0].miss){foe.burn=3;foe.burnBy='coil';step.note='中毒'}
   if(effect==='sanmei'&&hits[0]&&!hits[0].miss){foe.burn=3;foe.burnBy='spark';step.note='三昧真火灼烧'}
@@ -839,11 +886,11 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(effect==='howl'&&hits[0]&&!hits[0].miss&&rand()<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
   if(effect==='shell'){me.guard=Math.max(me.guard,shellTurns(me.f.kind,v));step.note='玄甲护体'}
   if(effect==='mountain'){me.armor=3;step.note='防御上升'}
-  if(effect==='soar'){me.dodge=true;me.dodgeOdds=1;step.note='扶摇而上'}
+  if(effect==='soar'){me.dodge=true;me.dodgeOdds=1;step.note=isFeiyue(me.f,v)?'化作幻影':'扶摇而上'}
   if(effect==='flash'&&hits[0]&&!hits[0].miss&&rand()<0.2&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
   if(effect==='zap'&&hits[0]&&!hits[0].miss&&rand()<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
   if(effect==='cry'&&(me.insight===undefined||hits[0]?.damage>0)){foe.weak=3;step.note='对方攻击下降'}
-  if(effect==='lull'){foe.weak=3;step.note='对方攻击下降'}
+  if(effect==='lull'){foe.weak=3;step.note=step.note?'对方攻击下降，'+step.note:'对方攻击下降'}
   if(effect==='mend'){me.guard=Math.max(me.guard,1);step.note='月华护体'}
   if(effect==='bubble'){foe.slow=3;step.note='对方变慢'}
   if(effect==='kindle'){me.charged=true;step.note='下一击 ×2'}
@@ -857,6 +904,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(share!==undefined){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(art?wiltHeal(me,bodyOf(me.f)*share):bodyOf(me.f)*share));step.heal=me.hp-before}
   if(move.id==='swallow'||move.id==='heart'){const dealt=hits.reduce((n,h)=>n+h.damage,0),before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(dealt/2));if(me.hp>before)step.heal=me.hp-before}
   if(hits.length)step.hits=hits;
+  if(hits.some(h=>h.charm))step.note=[step.note,'扑中幻影，被魅惑'].filter(Boolean).join('，');
   resolveBook(me,effect,step);
   const immune=puniPurify(foe,v);
   me.lastHit=hits.length>0&&hits.every(h=>!h.miss);if(hits.length)me.missed=!me.lastHit;

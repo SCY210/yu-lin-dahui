@@ -25,7 +25,7 @@ test('七品齐全，逐档要求等级和成长阶段同时达标',()=>{
    const low=pet(a,stage,20+extra),blocked=extra<required;
    assert.equal(gradeAdvantage(low,high),blocked?1:undefined);
    assert.equal(gradeAdvantage(high,low),blocked?0:undefined);
-   assert.equal(gradeAdvantage(low,high,40),undefined);
+   assert.equal(gradeAdvantage(low,high,41),undefined);
   }
  }
  assert.equal(gradeAdvantage(pet('dragon','ascend',50),pet('puni','adult',20)),undefined);
