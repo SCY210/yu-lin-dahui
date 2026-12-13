@@ -14,7 +14,7 @@
   async function prepare(K){
     if(pigment)return;
     if(!pending){
-      pending=new K.THREE.ImageLoader().loadAsync('models/axolotl-eye.webp?v=20261213sakura1')
+      pending=new K.THREE.ImageLoader().loadAsync('models/axolotl-eye.webp?v=20261213plush1')
         .then(image=>{pigment=image;}).finally(()=>{pending=null;});
     }
     await pending;

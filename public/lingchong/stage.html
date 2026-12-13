@@ -20,6 +20,10 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
 .hills .h1{fill:var(--hill1)}.hills .h2{fill:var(--hill2)}
 .sun{position:absolute;top:22px;right:26px;width:38px;height:38px;border-radius:50%;background:var(--seal);opacity:.7;pointer-events:none}
 #c{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab;display:block}
+.style-picker{position:absolute;top:10px;left:10px;display:flex;padding:3px;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:24px;box-shadow:0 2px 6px #152a2514}
+.style-picker button{font-family:inherit;font-size:14px;font-weight:600;min-width:52px;min-height:34px;border:0;border-radius:20px;cursor:pointer;background:transparent;color:var(--mute);touch-action:manipulation}
+.style-picker button[aria-pressed=true]{color:var(--card);background:var(--jade)}
+.style-picker button:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 .fx{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .p{position:absolute;transform:translate(-50%,-50%);animation:rise 1.3s ease-out forwards;font-weight:600}
 .p.heart{color:#e0566a;font-size:22px}.p.gain{color:#c2414f;font:700 16px system-ui,sans-serif;white-space:nowrap;animation-duration:1.8s}.p.spark{color:#e7b84a;font-size:20px}.p.z{color:var(--mute);font:400 22px "ZCOOL XiaoWei",serif;animation-duration:2.2s}
@@ -62,6 +66,10 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
     <div class="fx" id="fx"></div>
     <div class="bubble" id="bubble"></div>
     <p class="loading" id="loading">灵宠孵化中…</p>
+    <div id="stylePicker" class="style-picker" role="group" aria-label="灵宠造型" hidden>
+      <button type="button" id="real" aria-pressed="true">写实</button>
+      <button type="button" id="chibi" aria-pressed="false">Q 版</button>
+    </div>
     <p class="hint" id="hint">点头 · 戳肚子 · 长按抚摸 · 左右拖空白处转身</p>
     <button id="crawlBtn" type="button" aria-pressed="false" hidden>爬行</button>
   </section>
@@ -77,34 +85,35 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
     <button class="item snd" id="soundBtn" type="button" aria-pressed="true">音效 开</button>
   </div>
 <script src="three.min.js"></script>
-<script src="kit.js?v=20261213sakura1"></script>
-<script src="shanhai.js?v=20261213sakura1"></script>
-<script src="glb-pets.js?v=20261213sakura1"></script>
-<script src="pets/qing.js?v=20261213sakura1"></script>
-<script src="pets/fire.js?v=20261213sakura1"></script>
-<script src="pets/water.js?v=20261213sakura1"></script>
-<script src="pets/axolotl.js?v=20261213sakura1"></script>
-<script src="pets/dragon.js?v=20261213sakura1"></script>
-<script src="pets/phoenix.js?v=20261213sakura1"></script>
-<script src="pets/qilin.js?v=20261213sakura1"></script>
-<script src="pets/tiger.js?v=20261213sakura1"></script>
-<script src="pets/turtle.js?v=20261213sakura1"></script>
-<script src="pets/kun.js?v=20261213sakura1"></script>
-<script src="pets/duck.js?v=20261213sakura1"></script>
-<script src="pets/moon.js?v=20261213sakura1"></script>
-<script src="pets/fairy.js?v=20261213sakura1"></script>
-<script src="pets/psyduck.js?v=20261213sakura1"></script>
-<script src="pets/arceus.js?v=20261213sakura1"></script>
-<script src="pets/pikachu.js?v=20261213sakura1"></script>
-<script src="pets/wolf.js?v=20261213sakura1"></script>
-<script src="pets/panda.js?v=20261213sakura1"></script>
-<script src="pets/leopard.js?v=20261213sakura1"></script>
-<script src="pets/baize.js?v=20261213sakura1"></script>
-<script src="pets/fuzhu.js?v=20261213sakura1"></script>
-<script src="pets/bifang.js?v=20261213sakura1"></script>
-<script src="pets/dijiang.js?v=20261213sakura1"></script>
-<script src="pets/puni.js?v=20261213sakura1"></script>
-<script src="pets/feiyue.js?v=20261213sakura1"></script>
+<script src="kit.js?v=20261213plush1"></script>
+<script src="styles.js?v=20261213plush1"></script>
+<script src="shanhai.js?v=20261213plush1"></script>
+<script src="glb-pets.js?v=20261213plush1"></script>
+<script src="pets/qing.js?v=20261213plush1"></script>
+<script src="pets/fire.js?v=20261213plush1"></script>
+<script src="pets/water.js?v=20261213plush1"></script>
+<script src="pets/axolotl.js?v=20261213plush1"></script>
+<script src="pets/dragon.js?v=20261213plush1"></script>
+<script src="pets/phoenix.js?v=20261213plush1"></script>
+<script src="pets/qilin.js?v=20261213plush1"></script>
+<script src="pets/tiger.js?v=20261213plush1"></script>
+<script src="pets/turtle.js?v=20261213plush1"></script>
+<script src="pets/kun.js?v=20261213plush1"></script>
+<script src="pets/duck.js?v=20261213plush1"></script>
+<script src="pets/moon.js?v=20261213plush1"></script>
+<script src="pets/fairy.js?v=20261213plush1"></script>
+<script src="pets/psyduck.js?v=20261213plush1"></script>
+<script src="pets/arceus.js?v=20261213plush1"></script>
+<script src="pets/pikachu.js?v=20261213plush1"></script>
+<script src="pets/wolf.js?v=20261213plush1"></script>
+<script src="pets/panda.js?v=20261213plush1"></script>
+<script src="pets/leopard.js?v=20261213plush1"></script>
+<script src="pets/baize.js?v=20261213plush1"></script>
+<script src="pets/fuzhu.js?v=20261213plush1"></script>
+<script src="pets/bifang.js?v=20261213plush1"></script>
+<script src="pets/dijiang.js?v=20261213plush1"></script>
+<script src="pets/puni.js?v=20261213plush1"></script>
+<script src="pets/feiyue.js?v=20261213plush1"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -179,6 +188,9 @@ function addAff(n, kind) {
   return true;
 }
 function ui() {
+  $('stylePicker').hidden = !window.LingStyle || st.stage === 'egg' || !LingStyle.has(st.pet);
+  $('real').setAttribute('aria-pressed',String(!window.LingStyle?.chibi));
+  $('chibi').setAttribute('aria-pressed',String(!!window.LingStyle?.chibi));
   $('crawlBtn').hidden = modelLoading || !B?.crawl || weary();
   $('crawlBtn').setAttribute('aria-pressed', String(!!B?.crawl?.enabled));
   $('crawlBtn').textContent = B?.crawl?.enabled ? '停止爬行' : '爬行';
@@ -362,7 +374,7 @@ function attachPet(next) {
 }
 async function buildPet() {
   stageEl.dataset.pet=cur?.kind||'';applyTheme();
-  const epoch = ++buildEpoch, pet = cur ? PETS[cur.kind] : null, stg = st.stage;
+  const epoch = ++buildEpoch, pet = cur ? (typeof LingStyle === "undefined" ? PETS[cur.kind] : LingStyle.resolve(cur.kind,PETS[cur.kind])) : null, stg = st.stage;
   growPending = false; A.pet = false; A.act = null; A.idleKind = null;
   if (drag) { clearTimeout(drag.timer); drag = null; }
   for (const item of [shot, fruit]) if (item) { scene.remove(item.mesh); disposeTree(item.mesh); }
@@ -882,6 +894,20 @@ addEventListener('message', e => {
   if (cur && cur.stage === 'egg' && cur.canHatch && !A.hatching) setTimeout(() => { if (cur && cur.stage === 'egg' && cur.canHatch) startHatch(); }, 700);
   ui();
 });
+function chooseStyle(chibi) {
+  if (!cur || cur.stage==='egg' || !LingStyle.has(cur.kind) || LingStyle.chibi===chibi) return;
+  if (shot || fruit || A.hatching || growPending || drag) {
+    say('等这次互动结束再换造型吧');
+    return;
+  }
+  setCrawl(false);
+  LingStyle.select(chibi);
+  A.pos.set(0,0,0); A.userYaw=0;
+  buildPet();
+  ui();
+}
+$('real').onclick = () => chooseStyle(false);
+$('chibi').onclick = () => chooseStyle(true);
 const soundBtn = $('soundBtn');
 const soundUi = () => { soundBtn.textContent = soundOn ? '音效 开' : '音效 关'; soundBtn.setAttribute('aria-pressed', String(soundOn)); };
 soundBtn.addEventListener('click', () => { soundOn = !soundOn; store.set('sound', soundOn); soundUi(); if (soundOn) { audioInit(); chirp(1); } });

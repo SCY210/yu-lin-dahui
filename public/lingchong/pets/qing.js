@@ -114,9 +114,9 @@
     const skull = part(new THREE.SphereGeometry(0.46, 36, 26), soft(C.body), { part: 'head' }); skull.position.y = 0.2; head.add(skull);
     /* pale cheeks and throat that run into the belly: a colour break between head and body */
     bellyCap(K, skull, 0.46, V(0, -0.4, 0.92), 0.72, 1.5, 1.0, C.belly, mix(C.belly, soft(C.body), 0.5));
-    const eyes = eyesOn(K, head, [0.17, 0.2, 0.43], 1.55);
+    const eyes = eyesOn(K, head, [0.17, 0.233, 0.43], 1.55);
     const blush = blushOn(K, head, [0.3, 0.09, 0.34], 0.095);
-    const { jaw, mouth } = beakOn(K, head, [0, 0.1, 0.43], 1.35);
+    const { jaw, mouth } = beakOn(K, head, [0, 0.131, 0.455], 1.35);
     /* eggshell cap: one half-sphere whose rim is pushed into zig-zag teeth, plus three speckles */
     const shell = new THREE.Group(); shell.position.set(0.05, 0.47, -0.04); shell.rotation.set(-0.12, 0, -0.3); head.add(shell);
     const capGeo = new THREE.SphereGeometry(0.31, 16, 5, 0, Math.PI * 2, 0, Math.PI * 0.5), cp = capGeo.attributes.position;

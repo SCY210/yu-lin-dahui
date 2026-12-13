@@ -131,14 +131,33 @@
   /* open rosettes: a broken ring of blobs, one side left open */
   function bodyRosettes(K, fx, frame, E, spots, o) {
     const P = torsoAt(K, E, 1.0), Q = torsoAt(K, E, 1.3), r = o.r || 0.024;
+    // 躯干上的所有环斑跟同一块骨架运动，合成一个网格，保留独立的发光强度。
+    const { THREE } = K, xyz = [], indices = [], face = K.V(0,0,1);
+    const rotation = new THREE.Quaternion(), v = K.V(), disc = new THREE.SphereGeometry(1,8,4);
+    const src = disc.attributes.position;
     spots.forEach(([phi, z, k], j) => {
       const rr = r * 2.0 * k;
       for (let i = 0; i < 5; i++) {
         if (i === j % 5) continue;
         const a = i / 5 * Math.PI * 2 + j, dphi = Math.cos(a) * rr / E.a, dz = Math.sin(a) * rr;
-        dotOn(K, fx, frame, P(phi + dphi, z + dz), Q(phi + dphi, z + dz), r * k * (0.75 + 0.3 * ((i * 7 + j) % 3) / 2), o.glow);
+        const p = P(phi+dphi,z+dz), n = Q(phi+dphi,z+dz).sub(p).normalize();
+        const size = r*k*(.75+.3*((i*7+j)%3)/2), offset = xyz.length/3;
+        rotation.setFromUnitVectors(face,n);
+        for (let t=0;t<src.count;t++) {
+          v.set(src.getX(t),src.getY(t)*.85,src.getZ(t)*.18).multiplyScalar(size).applyQuaternion(rotation).add(p);
+          xyz.push(v.x,v.y,v.z);
+        }
+        for(const index of disc.index.array) indices.push(index+offset);
       }
     });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+    geo.setIndex(indices); geo.computeVertexNormals();
+    const mat = o.glow ? K.toon(C.rose,{emissive:new THREE.Color(C.glow),emissiveIntensity:o.glow}) : K.basic(C.rose);
+    if(o.glow)fx.mats.push({mat,base:o.glow});
+    const marks = new THREE.Mesh(geo,mat);
+    marks.userData.part='belly';
+    frame.add(marks);
   }
   /* rosettes scattered over back and flanks, mirrored */
   function leopardSpots(len) {

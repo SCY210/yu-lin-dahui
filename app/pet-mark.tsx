@@ -1,3 +1,5 @@
+'use client';
+import {useSyncExternalStore} from 'react';
 import {petInfo,petGrade} from '../lib/domain/pet-catalog';
 import './pet-mark.css';
 
@@ -7,14 +9,27 @@ export function PetGradeBadge({kind}:{kind:string}){
  return <span className="pet-grade" data-grade={grade} title={'品级 · '+grade}>{grade}</span>;
 }
 
+const dualStyleKinds = new Set(["axolotl","tiger","dragon","duck","turtle","phoenix","baize","kun","qilin","fuzhu","bifang","dijiang","feiyue"]);
+const classicKinds = new Set(["qing","fire","water","moon","wolf","panda","leopard"]);
+const styleKey='lingchong.model-style';
+const defaultStyle=()=>false;
+function chibiStyle(){try{return localStorage.getItem(styleKey)==='chibi'}catch{return false}}
+function subscribeStyle(notify:()=>void){
+ if(typeof window==='undefined'||!window.addEventListener)return ()=>{};
+ const changed=(e:StorageEvent)=>{if(e.key===styleKey||e.key===null)notify()};
+ window.addEventListener('storage',changed);
+ return ()=>window.removeEventListener('storage',changed);
+}
+
 /** A still picture of a 灵宠 (public/lingchong/icons, rendered from the 3D models). Beside a name it shows the pet a
  * member carries; at 亲密 Lv.8 it gets a seal ring, gold once the pet has ascended (docs/PETS.md). */
 export function PetMark({kind,stage,size='name',level}:{kind:string;stage:string;size?:'name'|'ring'|'entry'|'rank';level?:number}){
+ const chibi=useSyncExternalStore(subscribeStyle,chibiStyle,defaultStyle)&&dualStyleKinds.has(kind);
  const info=petInfo(kind);if(!info||stage==='egg')return null;
  const renewed=['tiger','dragon','duck','turtle','phoenix','baize','kun','qilin'].includes(kind);
  const seal=(level??0)>=8,label=info.label+(seal?' · 亲密印记':'');
  // eslint-disable-next-line @next/next/no-img-element -- A tiny fixed-size static icon; the Workers build has no image optimiser.
- return <img className={'pet-mark pet-mark-'+size+(seal?stage==='ascend'?' pet-mark-gold':' pet-mark-seal':'')} src={`/lingchong/icons/${kind}-${stage}.webp${kind==='axolotl'?'?v=20261213sakura1':renewed?'?v=20261213jade3':kind==='puni'?'?v=20261212puni7':['fuzhu','bifang','dijiang'].includes(kind)?'?v=20261213sculpt1':''}`}
+ return <img className={'pet-mark pet-mark-'+size+(seal?stage==='ascend'?' pet-mark-gold':' pet-mark-seal':'')} src={`/lingchong/icons/${chibi?'chibi-':''}${kind}-${stage}.webp${chibi||classicKinds.has(kind)?'?v=20261213plush1':kind==='axolotl'?'?v=20261213sakura1':renewed?'?v=20261213jade3':kind==='puni'?'?v=20261212puni7':['fuzhu','bifang','dijiang'].includes(kind)?'?v=20261213sculpt1':''}`}
   alt={size==='ring'||size==='entry'?'':label} title={label} loading="lazy" decoding="async" width={96} height={96}/>;
 }
 /** A 灵宠 among a form's choices (Field.optionView): its picture (an egg in its shell colour), its name and a line under it. */

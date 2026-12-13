@@ -44,10 +44,11 @@ canvas{display:block;width:100%;height:100%}
 </div></div>
 <div class="team" id="team"></div>
 <script src="three.min.js"></script>
-<script src="kit.js?v=20261213sakura1"></script>
-<script src="shanhai.js?v=20261213sakura1" data-compact="true"></script>
-<script src="spirit-fx.js?v=20261213sakura1"></script>
-<script src="glb-pets.js?v=20261213sakura1"></script>
+<script src="kit.js?v=20261213plush1"></script>
+<script src="styles.js?v=20261213plush1"></script>
+<script src="shanhai.js?v=20261213plush1" data-compact="true"></script>
+<script src="spirit-fx.js?v=20261213plush1"></script>
+<script src="glb-pets.js?v=20261213plush1"></script>
 <script>
 /* 首领战回放 (docs/PET_RAID.md): the boss across the snowy platform, much bigger than a pet, facing us; my pets in front
    with their backs to us. app/pet-raid.tsx fights the go again from its seed (lib/domain/pet-raid-rules.ts) and sends each
@@ -63,13 +64,14 @@ const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e
 if (!/^[a-z]+$/.test(bossKind) || !team.length || team.length > 20 || !team.every(t => /^[a-z]+$/.test(t.kind) && ['baby', 'adult', 'ascend'].includes(t.stage)) || esc.length > 3 || !esc.every(k => /^[a-z]+$/.test(k))) { toParent({ type: 'raid:error' }); return; }
 const kinds = [...new Set([bossKind, ...esc, ...team.map(t => t.kind)])];
 let left = kinds.length;
-kinds.forEach(k => { const s = document.createElement('script'); s.src = 'pets/' + k + '.js?v=20261213sakura1';
+kinds.forEach(k => { const s = document.createElement('script'); s.src = 'pets/' + k + '.js?v=20261213plush1';
   s.onload = () => { if (--left === 0) start(); }; s.onerror = () => toParent({ type: 'raid:error' }); document.head.appendChild(s); });
 
 async function start() {
   const all = [{ kind: bossKind, stage: 'ascend' }, ...team, ...esc.map(kind => ({ kind, stage: 'ascend' }))], K = LingPetKit(THREE);
   if (all.some(t => !window.LingPets || !LingPets[t.kind])) { toParent({ type: 'raid:error' }); return; }
-  try { await Promise.all(all.map(t => LingPets[t.kind].prepare ? LingPets[t.kind].prepare(K, t.stage) : null)); } catch (e) { toParent({ type: 'raid:error' }); return; }
+  for (const t of all) t.model = window.LingStyle ? LingStyle.resolve(t.kind,LingPets[t.kind]) : LingPets[t.kind];
+  try { await Promise.all(all.map(t => t.model.prepare?.(K,t.stage))); } catch (e) { toParent({ type: 'raid:error' }); return; }
   const canvas = document.getElementById('c');
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: team.length <= 6, alpha: true, powerPreference: 'low-power' }); }
@@ -86,14 +88,14 @@ async function start() {
   const hills = [[-16, 6.5, 0xc4d4e6], [-12, 8.5, 0xd6e2ee], [-8, 5.2, 0xc4d4e6], [-4, 7.4, 0xd6e2ee], [0, 9, 0xc4d4e6], [4, 6.2, 0xd6e2ee], [8, 8, 0xc4d4e6], [12, 5.6, 0xd6e2ee], [16, 7.2, 0xc4d4e6]];
   hills.forEach(([x, h, c], i) => { const m = new THREE.Mesh(new THREE.ConeGeometry(3 + (i % 3) * 0.6, h, 6), K.toon(c)); m.position.set(x, h / 2 - 1.2, -17 - (i % 2) * 3); scene.add(m); });
 
-  const mk = (t, height) => { const B = LingPets[t.kind].build(K, t.stage), root = new THREE.Group(), turn = new THREE.Group(); turn.add(B.g); root.add(turn); scene.add(root);
+  const mk = (t, height) => { const B = t.model.build(K, t.stage), root = new THREE.Group(), turn = new THREE.Group(); turn.add(B.g); root.add(turn); scene.add(root);
     B.g.updateMatrixWorld(true); const h = K.bounds(B.g).getSize(new THREE.Vector3()).y || 1; root.scale.setScalar(height / Math.max(1.1, h));
     return { B, root, turn, kind:t.kind, act: null, t0: 0, dur: 0, down: false, lie: 0, home: new THREE.Vector3() }; };
   let boss, P, E;
   try {
     boss = mk(all[0], 5.4); boss.home.set(0, 0, -4.2); boss.root.position.copy(boss.home);
     P = team.map(t => mk(t, 1.25));
-    E = esc.map(kind => mk({ kind, stage: 'ascend' }, 1.9));
+    E = all.slice(1+team.length).map(t => mk(t, 1.9));
   } catch (e) { renderer.dispose(); toParent({ type: 'raid:error' }); return; }
   const n = P.length, camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);
   /* my pets in rows, the nearest first, each turned toward the boss */

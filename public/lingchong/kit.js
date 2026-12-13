@@ -61,7 +61,7 @@
       return box.isEmpty() ? box.setFromObject(root) : box;
     }
     /* 山海经造型工具。按曲线扫出可变截面，宽轴尽量朝向镜头平面，适合羽片、飘带和鹿角。 */
-    function sculpt(stage,detail=false) {
+    function sculpt(stage,detail=false,plush=false) {
       const baby = stage === 'baby', spirit = stage === 'ascend';
       function put(parent, object, x = 0, y = 0, z = 0) {
         object.position.set(x, y, z);
@@ -127,7 +127,7 @@
       // 精细材质。毛束与羽枝沿自身的生长方向，表面纹理固定在模型坐标上。
       // 额外模式 5 为虹膜，6 为金鳞，7 为短绒，8 为海水釉，9 为偏光镜片，10～12 为虎身、虎腿和虎脸。
       if(detail){
-        silk.customProgramCacheKey=()=>'spirit-satin-2';
+        silk.customProgramCacheKey=()=>plush?'spirit-plush-1':'spirit-satin-2';
         silk.extensions={derivatives:true};
         silk.onBeforeCompile=shader=>{
           const varying='varying vec3 vGrain; varying vec3 vLocal;\n';
@@ -256,6 +256,7 @@
             float sky=smoothstep(-.25,.78,n.y+.26*n.x);
             c=dye*(.46+.76*sky)+vec3(.22,.31,.48)*sky*sky+glint*(.25*rim+.31*pow(spec,16.));
           }
+          ${plush ? 'if(abs(m-5.)>.5)c=c*.87+dye*vec3(.319,.297,.292)+.027*rim;' : ''}
           vec3 high=max(c-vec3(.82),vec3(0.));
           gl_FragColor=vec4(max(vec3(0.),c-high+.18*(1.-exp(-high/.18)))+totalEmissiveRadiance,diffuseColor.a);`);
         };
@@ -271,11 +272,11 @@
         return tags.get(tag);
       }
       // 在静止姿势下估计邻近表面的遮蔽。只在构建时采样，把接触阴影存进顶点色。
-      function shadeContacts(){
+      function shadeContacts(root=g, accepts=o=>o.material===silk){
         const side=44, plane=side*side, size=plane*side;
         const field=new Float32Array(size),scratch=new Float32Array(size);
         const point=V(),normal=V(),normalMatrix=new THREE.Matrix3(), meshes=[];
-        g.updateMatrixWorld(true);
+        root.updateMatrixWorld(true);
         const grid=(v,offset)=>Math.min(side-2,Math.max(1,v*11+offset));
         function sample(pos,weight){
           const x=grid(pos.x,22),y=grid(pos.y,6),z=grid(pos.z,22);
@@ -290,8 +291,8 @@
           }
           return total;
         }
-        g.traverse(o=>{
-          if(o.material!==silk)return;
+        root.traverse(o=>{
+          if(!accepts(o))return;
           for(let p=o;p;p=p.parent)if(p.userData.fx)return;
           meshes.push(o);
           const {position,grain}=o.geometry.attributes;
@@ -616,16 +617,20 @@
         },true,true);
       }
       // 一整片弧形角膜上按局部坐标画瞳孔与高光，眼皮缩放时不会穿出眼眶。
+
+      function cornea(lid,iris,narrow=false) {
+        surface(lid,'head',[iris],8,28,5,(i,u,w)=>{
+          const a=i/7, px=a*u,py=a*w*(narrow?1-.44*px*px:1);
+          return V(px,py,.062+.405*(1-a*a));
+        },true,false);
+      }
       function gaze(s,x,y,z,r,iris,yaw=.4,slant=.12,aspect=1.1) {
         const socket=group(head,s*x,y,z), lid=group(socket);
         socket.rotation.set(0,s*yaw,s*slant,'YXZ');
         socket.scale.set(r,r*aspect,r);
         R.eyes.push(lid);
         const narrow=aspect<.67;
-        surface(lid,'head',[iris],8,28,5,(i,u,w)=>{
-          const a=i/7, px=a*u,py=a*w*(narrow?1-.44*px*px:1);
-          return V(px,py,.062+.405*(1-a*a));
-        },true,false);
+        cornea(lid,iris,narrow);
         const top=narrow?1.54:1.28;
         blade(lid,'head',[0x060925,0x10102a],[
           [-s*1.04,-.07,0,.025],[-s*.67,.633,.096,.095],[0,1.005,.071,.116],
@@ -667,7 +672,7 @@
         }
         return fan;
       }
-      return { R, baby, spirit, wisp, feather, scalePlate, scute, face, orb, gaze, nimbus, flight, group, wing, hull, blade, lock, tuft, filigree, jewel, glow, eye, ring, finish };
+      return { cornea, silk, shadeContacts, R, baby, spirit, wisp, feather, scalePlate, scute, face, orb, gaze, nimbus, flight, group, wing, hull, blade, lock, tuft, filigree, jewel, glow, eye, ring, finish };
     }
     return { sculpt, THREE, fx, bounds, INK, grad, outlineMat, noRay, toon, part, basic, shade, vgrad, mix, plume, V };
   }

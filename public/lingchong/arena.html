@@ -11,10 +11,11 @@ canvas{display:block;width:100%;height:100%}</style>
 <body>
 <canvas id="c"></canvas>
 <script src="three.min.js"></script>
-<script src="kit.js?v=20261213sakura1"></script>
-<script src="shanhai.js?v=20261213sakura1"></script>
-<script src="spirit-fx.js?v=20261213sakura1"></script>
-<script src="glb-pets.js?v=20261213sakura1"></script>
+<script src="kit.js?v=20261213plush1"></script>
+<script src="styles.js?v=20261213plush1"></script>
+<script src="shanhai.js?v=20261213plush1"></script>
+<script src="spirit-fx.js?v=20261213plush1"></script>
+<script src="glb-pets.js?v=20261213plush1"></script>
 <script>
 /* 斗法回放 (docs/PET_BATTLE.md): two pets on a stone ring, facing each other. app/pet-battle.tsx fights the battle again
    from its seed and sends each step here by postMessage ('arena:step'); this page only acts it out. Health bars and
@@ -26,12 +27,12 @@ const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e
 if (!kinds.every(k => /^[a-z]+$/.test(k)) || !stages.every(s => ['baby', 'adult', 'ascend'].includes(s))) { toParent({ type: 'arena:error' }); return; }
 let left = 0;
 [...new Set(kinds)].forEach(k => {
-  left++; const s = document.createElement('script'); s.src = 'pets/' + k + '.js?v=20261213sakura1';
+  left++; const s = document.createElement('script'); s.src = 'pets/' + k + '.js?v=20261213plush1';
   s.onload = () => { if (--left === 0) start(); }; s.onerror = () => toParent({ type: 'arena:error' }); document.head.appendChild(s);
 });
 
 async function start() {
-  const defs = kinds.map(k => window.LingPets && window.LingPets[k]);
+  const defs = kinds.map(k => window.LingStyle ? LingStyle.resolve(k,window.LingPets?.[k]) : window.LingPets?.[k]);
   if (defs.some(d => !d)) { toParent({ type: 'arena:error' }); return; }
   const K = LingPetKit(THREE);
   try { await Promise.all(defs.map((d, i) => d.prepare ? d.prepare(K, stages[i]) : null)); }
@@ -403,7 +404,7 @@ async function start() {
   function clearFx(p) {
     if (!p.mats) {
       p.mats = [];
-      const own = m => { const c = m.clone(); c.userData = { o0: m.opacity === undefined ? 1 : m.opacity, t0: !!m.transparent }; p.mats.push(c); return c; };
+      const own = m => { const c = m.clone(); if(p.B.g.userData.chibi){ c.onBeforeCompile=m.onBeforeCompile; c.customProgramCacheKey=m.customProgramCacheKey; } c.userData = { o0: m.opacity === undefined ? 1 : m.opacity, t0: !!m.transparent }; p.mats.push(c); return c; };
       p.B.g.traverse(o => { if (o.material) o.material = Array.isArray(o.material) ? o.material.map(own) : own(o.material); });
     }
     p.clearAt = clock();
