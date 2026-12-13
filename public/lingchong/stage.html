@@ -15,7 +15,7 @@
 body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;overflow:hidden}
 .bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:6px}
 .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--jade),#e7b84a);border-radius:6px;transition:width .4s}
-.stage{position:relative;height:calc(100vh - 86px);min-height:260px;border-radius:18px;overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2));border:1px solid var(--line);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.stage{position:relative;height:100vh;border-radius:18px;overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2));border:1px solid var(--line);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .hills{position:absolute;inset:auto 0 0 0;width:100%;height:62%;pointer-events:none}
 .hills .h1{fill:var(--hill1)}.hills .h2{fill:var(--hill2)}
 .sun{position:absolute;top:22px;right:26px;width:38px;height:38px;border-radius:50%;background:var(--seal);opacity:.7;pointer-events:none}
@@ -33,16 +33,13 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
 .bubble::after{content:"";position:absolute;left:50%;bottom:-7px;width:10px;height:10px;background:var(--card);border-right:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink);transform:translateX(-50%) rotate(45deg)}
 .hint{position:absolute;left:12px;bottom:10px;right:12px;margin:0;font-size:13px;color:var(--mute);text-align:center;pointer-events:none}
 .loading{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:var(--mute);font-size:15px;pointer-events:none;padding:20px;text-align:center}
-.tray{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;margin:8px 0 0}
-.tray.visit{grid-template-columns:minmax(0,1fr) auto}
-.item{display:flex;align-items:center;gap:10px;min-height:64px;padding:8px 12px;border-radius:16px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;text-align:left;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.item svg{width:40px;height:40px;flex:none}
-.item span{display:block;font-weight:600;line-height:1.25}
-.item small{display:block;font-size:13px;color:var(--mute);font-weight:400}
+.tools{position:absolute;inset:auto 10px 10px auto;display:grid;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 24px #08151930}
+.item{display:flex;align-items:center;gap:7px;min-height:44px;padding:6px 10px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:inherit;font-size:14px;touch-action:none;cursor:grab}
+.item svg{width:24px;height:24px}
 .item:disabled{opacity:.5;cursor:not-allowed}
-.item.snd{min-width:64px;justify-content:center;text-align:center;font-size:14px;cursor:pointer;touch-action:manipulation}
-.item:focus-visible{outline:3px solid var(--jade);outline-offset:2px}
-@media(max-width:420px){.item{min-height:56px;padding:6px 8px;gap:6px}.item svg{width:32px;height:32px}.item small{display:none}.item span{font-size:14px;white-space:nowrap}.item.snd{min-width:0;padding:6px 8px;font-size:13px;white-space:nowrap}}
+.item.snd{justify-content:center;cursor:pointer;touch-action:manipulation}
+.item:hover,.item:focus-visible{background:var(--bg)}
+.item:focus-visible,#c:focus-visible{outline:2px solid var(--jade);outline-offset:-2px}
 @media (prefers-reduced-motion:reduce){.p{animation-duration:.8s}.bar i{transition:none}}
 .stage[data-pet='puni']{background:radial-gradient(ellipse at 50% 75%,#3b2b13 0%,#17150e 45%,#0d100e 100%)}.stage[data-pet='puni'] .sun{background:#e8c67b;opacity:.13;filter:blur(16px)}.stage[data-pet='puni'] .hills{opacity:.15}.stage[data-pet='puni'] .hint{color:#e5d7b6}
 .stage[data-pet='feiyue']{background:radial-gradient(ellipse at 50% 58%,#682139,#321025 62%,#180d20)}
@@ -62,7 +59,7 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
       <path class="h1" d="M0 120 L40 90 L80 108 L130 60 L175 100 L210 82 L260 112 L300 70 L350 104 L400 86 L400 200 L0 200Z"/>
       <path class="h2" d="M0 150 L50 126 L95 140 L150 112 L200 138 L250 120 L310 146 L360 124 L400 138 L400 200 L0 200Z"/>
     </svg>
-    <canvas id="c"></canvas>
+    <canvas id="c" tabindex="0" aria-label="灵宠互动。长按空白处或按回车打开互动工具" aria-controls="tools" aria-expanded="false"></canvas>
     <div class="fx" id="fx"></div>
     <div class="bubble" id="bubble"></div>
     <p class="loading" id="loading">灵宠孵化中…</p>
@@ -70,20 +67,20 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
       <button type="button" id="real" aria-pressed="true">写实</button>
       <button type="button" id="chibi" aria-pressed="false">Q 版</button>
     </div>
-    <p class="hint" id="hint">点头 · 戳肚子 · 长按抚摸 · 左右拖空白处转身</p>
+    <p class="hint" id="hint" hidden></p>
     <button id="crawlBtn" type="button" aria-pressed="false" hidden>爬行</button>
+    <div class="tools" id="tools" role="group" aria-label="互动工具" hidden>
+      <button class="item" id="fruitBtn" type="button" aria-label="灵果，点一下喂它">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 9c-2-4-7-5-9-3 3 0 6 2 9 3z" fill="#5f9a5a" stroke="#1c2422" stroke-width="1.5"/><circle cx="20" cy="23" r="12" fill="#f4a0a2" stroke="#1c2422" stroke-width="1.8"/><path d="M20 11c-2 5-2 18 0 24" fill="none" stroke="#d9707a" stroke-width="1.5"/><circle cx="15" cy="18" r="2.5" fill="#fff" opacity=".7"/></svg>
+        <span>灵果 <b id="fruitN">3</b></span>
+      </button>
+      <button class="item" id="shuttleBtn" type="button" aria-label="羽毛球，往上滑抛出">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M13 6 L27 6 L23 26 L17 26Z" fill="#fff" stroke="#1c2422" stroke-width="1.6"/><path d="M15 12h10M16 18h8" stroke="#2c7a6b" stroke-width="1.6"/><path d="M15 27a5 5 0 0 0 10 0z" fill="#efe6d2" stroke="#1c2422" stroke-width="1.6"/></svg>
+        <span>羽毛球 <b id="throwN">0/8</b></span>
+      </button>
+      <button class="item snd" id="soundBtn" type="button" aria-pressed="true">音效 开</button>
+    </div>
   </section>
-  <div class="tray">
-    <button class="item" id="fruitBtn" type="button" aria-label="灵果，点一下喂它">
-      <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 9c-2-4-7-5-9-3 3 0 6 2 9 3z" fill="#5f9a5a" stroke="#1c2422" stroke-width="1.5"/><circle cx="20" cy="23" r="12" fill="#f4a0a2" stroke="#1c2422" stroke-width="1.8"/><path d="M20 11c-2 5-2 18 0 24" fill="none" stroke="#d9707a" stroke-width="1.5"/><circle cx="15" cy="18" r="2.5" fill="#fff" opacity=".7"/></svg>
-      <div><span>灵果 <b id="fruitN">3</b></span><small>点一下喂它</small></div>
-    </button>
-    <button class="item" id="shuttleBtn" type="button" aria-label="羽毛球，往上滑抛出">
-      <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M13 6 L27 6 L23 26 L17 26Z" fill="#fff" stroke="#1c2422" stroke-width="1.6"/><path d="M15 12h10M16 18h8" stroke="#2c7a6b" stroke-width="1.6"/><path d="M15 27a5 5 0 0 0 10 0z" fill="#efe6d2" stroke="#1c2422" stroke-width="1.6"/></svg>
-      <div><span>羽毛球 <b id="throwN">0/8</b></span><small>往上滑抛出去</small></div>
-    </button>
-    <button class="item snd" id="soundBtn" type="button" aria-pressed="true">音效 开</button>
-  </div>
 <script src="three.min.js"></script>
 <script src="kit.js?v=20261213plush1"></script>
 <script src="styles.js?v=20261213plush1"></script>
@@ -187,6 +184,11 @@ function addAff(n, kind) {
   pending[kind]++; clearTimeout(flushTimer); flushTimer = setTimeout(flush, 4000);
   return true;
 }
+const tools = $('tools');
+function showTools(open) {
+  tools.hidden = !open;
+  canvas.setAttribute('aria-expanded', String(open));
+}
 function ui() {
   $('stylePicker').hidden = !window.LingStyle || st.stage === 'egg' || !LingStyle.has(st.pet);
   $('real').setAttribute('aria-pressed',String(!window.LingStyle?.chibi));
@@ -197,8 +199,16 @@ function ui() {
   const fruitLeft = Math.max(0, capOf('fruit') - used('fruit'));
   $('fruitN').textContent = fruitLeft;
   $('throwN').textContent = (visitor ? visitThrows : day.throws) + '/' + THROW_MAX;
-  $('fruitBtn').disabled = modelLoading || fruitLeft <= 0; $('shuttleBtn').disabled = modelLoading; $('fruitBtn').hidden = visitor; document.querySelector('.tray').classList.toggle('visit', visitor);
-  $('hint').textContent = weary() ? (visitor ? '它重伤了，没精神…' : '重伤了，没精神…气血回到 25% 就好') : visitor && cur ? (cur.stage === 'egg' ? '来串门：点一点灵蛋会晃' : '来串门：点头 · 戳肚子 · 长按抚摸 · 抛羽毛球，逗它不加亲密度') : !cur ? '孵化巢空着' : cur.stage === 'egg' ? (cur.inNest ? '点蛋会晃 · 每天第一次长按捂蛋算半局' : '先放进孵化巢才会孵') : '点头 · 戳肚子 · 长按抚摸 · 左右拖空白处转身';
+  $('fruitBtn').disabled = modelLoading || fruitLeft <= 0;
+  $('fruitBtn').hidden = visitor || st.stage === 'egg';
+  $('shuttleBtn').hidden = st.stage === 'egg';
+  const hint = $('hint');
+  hint.textContent = weary() ? (visitor ? '它重伤了，没精神…' : '重伤了，没精神…气血回到 25% 就好')
+    : !cur ? '孵化巢空着'
+    : cur.stage !== 'egg' ? ''
+    : visitor ? '来串门：点一点灵蛋会晃'
+    : cur.inNest ? '点蛋会晃 · 每天第一次长按捂蛋算半局' : '先放进孵化巢才会孵';
+  hint.hidden = !hint.textContent;
 }
 function saveDay() { store.set('day', day); ui(); }
 /* ---------- sound ---------- */
@@ -465,15 +475,35 @@ function tap(p) {
   else if (p === 'tail') { play('spin', 0.85); say(pick(LINES.tail)); chirp(2, 0.8); }
 }
 let drag = null;
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('keydown', e => {
+  if (modelLoading || A.hatching || (e.key !== 'Enter' && e.key !== ' ')) return;
+  e.preventDefault();
+  showTools(true);
+  tools.querySelector('button:not([hidden]):enabled')?.focus();
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || tools.hidden) return;
+  showTools(false);
+  canvas.focus({preventScroll:true});
+});
+document.addEventListener('pointerdown', e => {
+  if (!tools.hidden && !tools.contains(e.target)) showTools(false);
+}, true);
+window.addEventListener('blur', () => showTools(false));
 canvas.addEventListener('pointerdown', e => {
   if (modelLoading) return;
+  if (drag) clearTimeout(drag.timer);
   audioInit();
   const p = hitPart(e), waking = p && sleeping(clock());
   if (p) A.lastInteraction = clock();
   if (waking) wake();
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, t: performance.now(), part: p, waking, moved: false, timer: 0 };
   setLook(e.clientX, e.clientY); A.lastTouch = clock();
-  if (p && !shot && !A.hatching && !B.empty) drag.timer = setTimeout(() => {
+  if (!p && !A.hatching) drag.timer = setTimeout(() => {
+    if (drag && !drag.moved) showTools(true);
+  }, 480);
+  else if (p && !shot && !A.hatching && !B.empty) drag.timer = setTimeout(() => {
     if (!drag || drag.moved) return;
     setCrawl(false);
     A.pet = true; A.petT = clock(); A.warmN = 0;
@@ -531,6 +561,7 @@ function feedNow() {
   eat();
 }
 function eat() {
+  showTools(false);
   fruit.state = 'eat'; fruit.t0 = clock();
   // 灵果 is reported at once (taps and strokes are gathered for a few seconds), and the gain shows over its head
   if (addAff(5, 'fruit')) { particle('+5 亲密', 'gain', 10); flush(); }
@@ -595,6 +626,7 @@ function predict(pos, vel, catchY) {
   return { x: p.x, z: p.z, t: 4 };
 }
 function throwShuttle(dx, dy, ms) {
+  showTools(false);
   if (modelLoading) return;
   if (B.egg) { say(B.empty ? '先领一颗灵蛋吧' : '蛋可接不住球'); return; }
   if (shot || fruit) return;
@@ -849,6 +881,7 @@ function warmEgg() {
 }
 function startHatch() {
   if (A.hatching) return;
+  showTools(false);
   A.hatching = true; A.pet = false;
   play('shake', 1.7); say('要出来了！'); chirp(3, 0.8);
   const epoch = buildEpoch;
@@ -879,6 +912,7 @@ addEventListener('message', e => {
   warmedToday = !!d.warmedToday; if (d.mood) st.mood = d.mood; applyTheme2(d.theme);
   if (!!d.visitor !== visitor) { visitor = !!d.visitor; visitThrows = 0; pending = { tap: 0, stroke: 0, fruit: 0, catch: 0 }; }
   const before = cur;
+  if (before?.id !== next?.id || before?.stage !== next?.stage) showTools(false);
   if (before && next && before.id === next.id) {
     if (A.hatching) { return; }
     const grew = before.stage !== next.stage && before.stage !== 'egg' && next.stage !== 'egg';
@@ -902,6 +936,7 @@ function chooseStyle(chibi) {
   }
   setCrawl(false);
   LingStyle.select(chibi);
+  showTools(false);
   A.pos.set(0,0,0); A.userYaw=0;
   buildPet();
   ui();

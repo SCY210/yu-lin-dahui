@@ -8,8 +8,9 @@
 .pet-bar{height:8px;border-radius:5px;background:var(--border);overflow:hidden;margin-top:5px}
 .pet-bar i{display:block;height:100%;background:linear-gradient(90deg,#2c7a6b,#e7b84a);border-radius:5px;transition:width .4s}
 .pet-stage{position:relative}
-/* low enough that the pet, its 气血 and the daily buttons fit on one phone screen */
-.pet-stage iframe{display:block;width:100%;height:clamp(300px,min(88vw,44svh),560px);border:0;background:transparent}
+/* 单只互动只占画布的高度，全家福仍使用完整窗口。 */
+.pet-stage iframe{display:block;width:100%;height:clamp(260px,calc(min(88vw,44svh) - 86px),474px);border:0;background:transparent}
+.pet-family iframe{height:clamp(300px,min(88vw,44svh),560px)}
 .pet-flat{margin:6px 0 0;font-size:13px;color:var(--muted-foreground)}
 /* 全家福 / 单只互动 (app/pet-family.tsx) */
 .pet-mode{display:inline-flex;gap:2px;margin:0 0 6px;padding:3px;border-radius:12px;background:color-mix(in srgb,var(--border) 55%,transparent)}
@@ -106,7 +107,8 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
 @media(min-width:900px){
  .pet-home{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:16px 28px}
  .pet-top{position:sticky;top:12px}
- .pet-stage iframe{height:clamp(420px,62svh,620px)}
+ .pet-stage iframe{height:clamp(334px,calc(62svh - 86px),534px)}
+ .pet-family iframe{height:clamp(420px,62svh,620px)}
 }
 @media (prefers-reduced-motion:reduce){.pet-info button::after{transition:none}}
 /* 灵宠图鉴 */

@@ -132,7 +132,9 @@ try{
  // one of 技能 / 增益 / 说明 at a time
  await act(()=>info('说明').props.onClick());
  assert.ok(!page().includes('多得 1 羽币'));assert.ok(page().includes('长按抚摸、喂灵果、抛羽毛球都会加亲密度'));
+ assert.ok(page().includes('长按舞台空白处'));
  await act(()=>info('说明').props.onClick());assert.ok(!page().includes('抛羽毛球都会加亲密度'),'and tapping again folds it');
+ assert.ok(!page().includes('长按舞台空白处'),'操作说明只在展开时出现');
  // 攻击、防御、气血 and what the next stage adds; the 破境丹 takes it there at once for 750 羽币, conditions aside.
  const breakItem={name:'破境丹',price:750},stats={atk:130,def:80,hp:58},nextStats={atk:210,def:100,hp:97};
  await mount(data({items:[pet({stage:'baby',stats,nextStats})],breakItem},800));
@@ -273,6 +275,42 @@ try{
  assert.ok(!page().includes('身份加成')&&!page().includes('防御翻倍')&&!page().includes('潜规则'));
  console.log('PASS pets UI: tabs, news opens 斗法, folded moves, buffs, notes and owner tools, free egg, nest progress, busy nest, automatic growth, 化形 needs a pill, carry, rename, egg and pill confirmations');
 }finally{if(renderer)await act(()=>renderer.unmount())}
+
+// 单只舞台默认不留操作栏。用实际舞台的 UI 和手势代码检查宿主刷新与长按。
+{
+ const {readFileSync}=await import('node:fs'),vm=await import('node:vm');
+ const html=readFileSync('public/lingchong/stage.html','utf8');
+ assert.doesNotMatch(html,/class="tray"|点头 · 戳肚子 · 长按抚摸/);
+ assert.match(html,/id="tools"[^>]*hidden/);
+ assert.match(html,/id="hint" hidden/);
+ const events={},nodes={},timers=new Set();
+ const $=id=>nodes[id]??={setAttribute(k,v){this[k]=v}};
+ const canvas={addEventListener:(k,fn)=>{events[k]=fn},setAttribute(){},setPointerCapture(){}};
+ const ctx=vm.createContext({$,canvas,window:{addEventListener(){}},document:{addEventListener(){}},
+   st:{stage:'adult'},cur:{stage:'adult'},B:{},A:{},day:{throws:0},THROW_MAX:8,visitor:false,visitThrows:0,
+   capOf:()=>3,used:()=>0,modelLoading:false,weary:()=>false,shot:null,fruit:null,
+   audioInit(){},setLook(){},hitPart:e=>e.part,sleeping:()=>false,clock:()=>0,performance,
+   setTimeout:fn=>{timers.add(fn);return fn},clearTimeout:fn=>timers.delete(fn),tap(){},
+   setCrawl(){},say(){},pick(){},chirp(){},LINES:{pet:[]}});
+ $('tools').hidden=true;
+ vm.runInContext(html.slice(html.indexOf("const tools = $('tools')"),html.indexOf('function saveDay()'))+
+   html.slice(html.indexOf('let drag = null;'),html.indexOf('/* ---------- fruit ---------- */')),ctx);
+ ctx.ui();
+ assert.ok($('hint').hidden&&$('tools').hidden);
+ const touch={pointerId:1,clientX:20,clientY:100};
+ const hold=()=>{for(const fn of timers)fn();timers.clear()};
+ events.pointerdown(touch);events.pointermove({...touch,clientX:80});hold();events.pointerup(touch);
+ assert.ok($('tools').hidden,'横拖转身不打开工具');
+ events.pointerdown({...touch,part:'head'});hold();
+ assert.ok(ctx.A.pet&&$('tools').hidden,'抚摸灵宠不打开工具');
+ events.pointerup(touch);
+ events.pointerdown(touch);hold();events.pointerup(touch);
+ assert.equal($('tools').hidden,false);
+ ctx.visitor=true;ctx.ui();assert.equal($('fruitBtn').hidden,true);
+ ctx.showTools(false);ctx.visitor=false;ctx.st.stage='egg';ctx.cur={stage:'egg',inNest:true};ctx.ui();
+ assert.match($('hint').textContent,/捂蛋/);
+ assert.ok(!$('hint').hidden&&$('tools').hidden);
+}
 
 /* 模型缓存：三个页面引用模型和 kit.js 时带同一个版本号，改模型时一起改，手机就不会用一小时内的旧模型 */
 {
