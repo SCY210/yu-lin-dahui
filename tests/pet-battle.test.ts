@@ -67,7 +67,7 @@ test('雷纹白虎、镇岳玄武、北冥鲲鹏: 雷霆虎魄 hits three times,
 });
 
 test('技能更丰富 (v10): every kind has a move that heals, guards or dodges; the new ones work in 斗法 and 约战; old battles and trained levels keep',()=>{
- const support=new Set<string>([...Object.keys(heals),...Object.keys(supportEffects),'heart','veil','shell','jade','mountain','soar','lurk','rebirth','swallow']);
+ const support=new Set<string>([...Object.keys(heals),...Object.keys(supportEffects),'heart','veil','shell','jade','mountain','soar','lurk','rebirth','swallow','siphon']);
  for(const [kind,list] of Object.entries(petSkills))assert.ok(list.some(x=>support.has(skillEffectId(x.id))),kind+' has a move that is not only an attack');
  assert.deepEqual(skillsAt('qing','ascend').map(x=>x.name),['啄击','疾风','清风护羽','顺风']);
  assert.deepEqual(skillsAt('fire','ascend').map(x=>x.name),['抓挠','火星','狐火','浴火']);
@@ -646,12 +646,12 @@ test('密探灵鸭: v4 ×1.14; from v5 潜伏 and 声东击西 work only sometim
  assert.deepEqual(fight(duck,tiger,42,4),fight(duck,tiger,42,4),'the same seed, the same battle');
 });
 
-test('昆仑四灵各有四招，白泽比赠予稀有度强一档并在化形时会瑞兽重生',()=>{
+test('昆仑四灵各有四招，白泽在第 44 版化形时会瑞兽重生',()=>{
  for(const kind of ['wolf','panda','leopard','baize'] as const){assert.equal(petSkills[kind].length,4);assert.ok(powerOf(kind,'ascend')>0)}
  assert.equal(edgeOf('baize'),1.22);assert.equal(edgeOf('wolf'),edgeOf('tiger'));
  const notes=new Set<string>();
  for(let seed=1;seed<200&&![...notes].some(n=>n.startsWith('瑞兽重生'));seed++){const m=petMaxHp('baize','ascend',20),d=petMaxHp('dragon','ascend',20);
-  for(const st of fight({kind:'baize',stage:'ascend',level:20,hp:Math.round(m*0.2),max:m},{kind:'dragon',stage:'ascend',level:20,hp:d,max:d},seed).steps)if(st.note)notes.add(st.note)}
+  for(const st of fight({kind:'baize',stage:'ascend',level:20,hp:Math.round(m*0.2),max:m},{kind:'dragon',stage:'ascend',level:20,hp:d,max:d},seed,44).steps)if(st.note)notes.add(st.note)}
  assert.ok([...notes].some(n=>n.startsWith('瑞兽重生')),'白泽化形第一次倒下时会复活');
 });
 

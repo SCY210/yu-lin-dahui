@@ -188,7 +188,7 @@ test('时间到了白泽没倒：正在打的停在结束时间，不发奖，�
  const copy=structuredClone(q);advanceRaid(t,copy,now+50,'a0',Math.random,true);assert.deepEqual(copy.bosses,q.bosses);
 });
 
-// 白泽是首领时不会「瑞兽重生」：它的气血是全宗门的，倒下就是这一关打完；球友自己的白泽化形照样能重生一次。
+// 白泽是首领时不会「瑞兽重生」：它的气血是全宗门的，倒下就是这一关打完；第 44 版及以前球友自己的白泽化形能重生一次。
 test('首领白泽倒下就是倒下，不会瑞兽重生',()=>{
  const boss=bossFighter({kind:'baize',name:'白泽',level:100,max:300,hp:300,boost:0.9,guard:1});
  const team=[0,1,2].map(i=>{const max=petMaxHp('dragon','ascend',100);return {kind:'dragon' as const,stage:'ascend' as const,level:100,hp:max,max,petId:'t'+i,name:'龙'+i}});

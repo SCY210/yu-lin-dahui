@@ -7,7 +7,7 @@ import type {PetKind,PetRecord} from '../lib/domain/pets';
 import {petBattle} from '../lib/domain/pet-battle';
 import {duelRoster} from '../lib/domain/pet-duel';
 import {carriedMoves,equippedArts,fightLearning,loadoutChoices,wisdomHoldLimit,wisdomPill} from '../lib/domain/pet-skills';
-import {freeLoadoutSince,usableMoves,loadoutSince,pickLoadout,artsFor,artEffect,artPower,artTierSince,damaging,fight,movesOf,petMaxHp,skillDamageFactor,wisdomCost} from '../lib/domain/pet-battle-rules';
+import {freeLoadoutSince,usableMoves,loadoutSince,pickLoadout,artsFor,artEffect,artPower,artTierSince,damaging,petSkills,skillsAt,fight,movesOf,petMaxHp,skillDamageFactor,wisdomCost} from '../lib/domain/pet-battle-rules';
 import {startDuel,applyDuelMove,readySkills} from '../lib/domain/pet-duel-rules';
 
 const t0=Date.parse('2026-10-05T08:00:00Z'),day=86400000;
@@ -95,7 +95,7 @@ test('修炼: its own moves to Lv.5 (1+2+3+4 悟道丹), 秘术 of its element o
  // what goes into a fight: levels and the 秘术 carried, for the auto battle and the duel alike
  give(s,'A','water','adult');
  const log=petBattle(s,acct(s,'B'),{targetId:'A',petId:fox.id,requestId:uuid()},t0,()=>0.4);
- assert.equal(log.v,44);assert.equal(log.attacker.skills!.foxfire,5);assert.deepEqual(log.attacker.arts,['pojun']);
+ assert.equal(log.v,45);assert.equal(log.attacker.skills!.foxfire,5);assert.deepEqual(log.attacker.arts,['pojun']);
  assert.deepEqual(fight(log.attacker,log.defender,log.seed,log.v).winner,log.winner,'the replay fights the same');
  const roster=duelRoster(s,player(s,'B'),t0+day).find(f=>f.petId===fox.id)!;assert.deepEqual(roster.arts,['pojun']);assert.equal(roster.skills!.pojun,5);
 });
@@ -121,7 +121,9 @@ test('技能等级在战斗里：伤害、冷却和秘术；v6 及以前的战�
 
 test('秘术高一档（第 24 版）：Lv.1 就不比自己最强的招弱，修满更强；按种类系数 0.8～1.25，赤霞灵凰削到 0.6；旧战报照原数值',()=>{
  assert.equal(artTierSince,24);
- const best=Math.max(...Object.values(damaging).map(x=>x??0));
+ // 取当时可用的招式，不能把 v45 才出现的万象天诛计入 v24。
+ const best=Math.max(...(Object.keys(petSkills) as PetKind[]).flatMap(kind=>skillsAt(kind,'ascend',24).map(s=>damaging[s.id]??0)));
+ assert.equal(best,1.9);
  for(const kind of ['fire','duck','tiger','qilin'] as const){
   const f=(lv:number)=>artPower('pojun',lv,24,kind).mult!;
   assert.ok(f(1)>=best-0.1,`${kind} 破军 Lv.1 ×${f(1)} against the best own move ×${best}`);assert.ok(f(5)>f(1)+0.4);

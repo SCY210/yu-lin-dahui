@@ -14,7 +14,7 @@ canvas{display:block;width:100%;height:100%}</style>
 <script src="kit.js?v=20261213plush1"></script>
 <script src="styles.js?v=20261213plush1"></script>
 <script src="shanhai.js?v=20261213plush1"></script>
-<script src="spirit-fx.js?v=20261213plush1"></script>
+<script src="spirit-fx.js?v=20261213plush1-baize45"></script>
 <script src="glb-pets.js?v=20261213plush1"></script>
 <script>
 /* 斗法回放 (docs/PET_BATTLE.md): two pets on a stone ring, facing each other. app/pet-battle.tsx fights the battle again
@@ -432,7 +432,7 @@ async function start() {
   const EL = { f: [0xff7a2a, 0xffd36b], w: [0x3fb8ff, 0xc9f1ff], t: [0xffd43a, 0xfff6c2], a: [0x4fd9b0, 0xe2fff4], e: [0xd59a4e, 0xffe2a8], h: [0xffe48a, 0xffffff] };
   const elOf = [q.get('ea'), q.get('eb')].map(e => EL[e] ? e : 'h');
   const MELEE = new Set(['basic', 'butt', 'claw', 'flap', 'pat', 'peck', 'slam', 'swipe', 'ambush', 'rend', 'storm', 'spin']);
-  const BIG = new Set(['plume', 'foxfire', 'surge', 'tide', 'thunder', 'roar', 'nine', 'quake', 'mountain', 'laser', 'fullmoon', 'seal_element', 'ambush', 'zap', 'howl']);
+  const BIG = new Set(['edict', 'plume', 'foxfire', 'surge', 'tide', 'thunder', 'roar', 'nine', 'quake', 'mountain', 'laser', 'fullmoon', 'seal_element', 'ambush', 'zap', 'howl']);
   const GUARD = new Set(['jade', 'scale', 'shell', 'veil', 'lurk', 'seal_void', 'bliss', 'breeze', 'mend', 'seal_purity', 'crouch', 'seal_energy']);
   const ROCK = new Set(['quake', 'mountain']), SKYBOLT = new Set(['thunder', 'roar', 'flash', 'zap', 'howl']);
   const flyOf = { f: 0.42, w: 0.42, t: 0.3, e: 0.26, h: 0.22, a: 0.36 };

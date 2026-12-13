@@ -7,7 +7,7 @@ for(const f of ['three.min.js','spirit-fx.js'])vm.runInContext(read(f),ctx,{file
 const T=ctx.THREE??window.THREE,art=window.LingSkillArt;
 const names={
   qilin:'butt jade quake bliss',tiger:'swipe rend crouch storm',dragon:'claw scale roar thunder',duck:'peck lurk ambush feint',
-  turtle:'slam shell coil mountain',phoenix:'basic plume cry rebirth',baize:'basic plume cry rebirth',kun:'flap soar swallow nine'
+  turtle:'slam shell coil mountain',phoenix:'basic plume cry rebirth',baize:'basic plume cry rebirth reveal siphon edict',kun:'flap soar swallow nine'
 };
 const at=new T.Vector3(-1.45,.82,.16),other=new T.Vector3(1.45,.67,0);
 const build=(kind,move,o={})=>art.create(T,kind,move,o.reverse?other:at,o.reverse?at:other,o);
@@ -33,7 +33,7 @@ for(const [kind,moves] of Object.entries(names))for(const move of moves.split(' 
 for(const [kind,move] of [['wolf','nine'],['leopard','storm'],['feiyue','cry'],['panda','coil'],['duck','laser'],['dragon','shenlei']])
   assert.equal(build(kind,move),null);
 const count=(...args)=>build(...args).mesh.geometry.index.count;
-for(const [kind,move,flag] of [['baize','plume',{book:'break'}],['duck','feint',{tricked:true}],['kun','swallow',{heal:true}],['tiger','storm',{n:3}]]){
+for(const [kind,move,flag] of [['baize','edict',{book:'break'}],['baize','siphon',{heal:true}],['baize','plume',{book:'break'}],['duck','feint',{tricked:true}],['kun','swallow',{heal:true}],['tiger','storm',{n:3}]]){
   assert.ok(count(kind,move,flag)>count(kind,move));
   assert.equal(count(kind,move,{miss:true,...flag}),count(kind,move,{miss:true}));
 }
@@ -53,4 +53,4 @@ again.mesh.userData.recycle();second.mesh.userData.recycle();
 art.clear();
 assert.ok(count('qilin','bliss',{heal:true})>count('qilin','bliss'));
 assert.equal(build('arceus','jade'),null);
-console.log('八灵 32 个本命招式的轨迹、状态分支、左右站位及同名技能隔离通过');
+console.log('八灵 35 个本命招式的轨迹、状态分支、左右站位及同名技能隔离通过');

@@ -47,10 +47,14 @@ try{
  await say(view({phase:'picking',present:[true,true],deadline:now+20000,picked:[true,false]}));assert.ok(page().includes('已经选好了，等阿虎选'));
 
  // 满图白泽在约战中能看见双方层数和本次可选的两种强化。
- const book=startDuel([{playerId:'p1',pets:[f('baize','小白')]},{playerId:'p2',pets:[f('psyduck','小鸭')]}],3);
+ const book=startDuel([{playerId:'p1',pets:[f('baize','小白','ascend')]},{playerId:'p2',pets:[f('psyduck','小鸭')]}],3);
  book.turn=0;book.sides[0].pets[0].insight=2;
  await say(view({phase:'fighting',size:1,present:[true,true],deadline:now+20000,duel:book}));
  assert.ok(page().includes('白泽图 2/2')&&page().includes('无视克制减伤'),page());
+ assert.ok(button('破妄·照骨')&&button('破妄·归元印')&&button('破妄·万象天诛')&&page().includes('减伤 30%'));
+ const oldBook={...book,bv:44};
+ await say(view({phase:'fighting',size:1,present:[true,true],deadline:now+20000,duel:oldBook}));
+ assert.ok(!page().includes('减伤 30%'));
  assert.ok(button('破妄·昆仑神火')&&button('回春·知万物'));
 
  // the fight: my turn shows my skills and the switch; theirs shows neither

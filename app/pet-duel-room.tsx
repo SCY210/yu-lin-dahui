@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
-import {baizeBook,bookFull,isBaize,elementOf,movesOf,skillLevelOf} from '../lib/domain/pet-battle-rules';
+import {baizeBook,atlasWard,breaksAtlas,bookFull,isBaize,elementOf,movesOf,skillLevelOf} from '../lib/domain/pet-battle-rules';
 import {duelElement,readySkills,type DuelFighter,type DuelMove,type DuelState} from '../lib/domain/pet-duel-rules';
 import {duelEndText,duelStepText} from '../lib/client/pet-duel';
 import {holdReplayOpen} from '../lib/client/pet-news';
@@ -83,10 +83,10 @@ function Picking({view,order,setOrder,left,send}:{view:RoomView;order:string[];s
  </div>;
 }
 
-const marks=(p:Pet)=>[p.insight!==undefined?'白泽图 '+p.insight+'/'+baizeBook.max:'',p.guard?'护体':'',p.armor?'防御↑':'',p.weak?'攻击↓':'',p.burn?(p.burnBy==='coil'?'中毒':'灼烧'):'',p.stunned?'麻痹':'',p.charm?'魅惑':'',p.dodge?'闪避':'',p.charged?'蓄力':'',p.foiled?'被骗':''].filter(Boolean);
+const marks=(p:Pet,bv:number)=>[p.insight!==undefined?'白泽图 '+p.insight+'/'+baizeBook.max+(atlasWard(p,bv)?' · 减伤 '+Math.round(atlasWard(p,bv)*100)+'%':''):'',p.guard?'护体':'',p.armor?'防御↑':'',p.weak?'攻击↓':'',p.burn?(p.burnBy==='coil'?'中毒':'灼烧'):'',p.stunned?'麻痹':'',p.charm?'魅惑':'',p.dodge?'闪避':'',p.charged?'蓄力':'',p.foiled?'被骗':''].filter(Boolean);
 /** Under the stage: each side's team (the one on the ring larger, fallen ones greyed), its five element and what is on it now. */
-function Side({pets,active,mine,owner}:{pets:Pet[];active:number;mine:boolean;owner:string}){
- const p=pets[active],m=marks(p);
+function Side({pets,active,mine,owner,bv}:{bv:number;pets:Pet[];active:number;mine:boolean;owner:string}){
+ const p=pets[active],m=marks(p,bv);
  return <div className={'pd-side'+(mine?' mine':'')}>
   <div className="pd-bench">{pets.map((x,k)=><span key={k} className={(k===active?'on ':'')+(x.hp<=0?'down':'')} title={`${x.name||label(x.f.kind)} ${x.hp}/${x.f.max}`}><PetMark kind={x.f.kind} stage={x.f.stage} size="name"/></span>)}</div>
   <small>{mine?'你':owner} · {label(p.f.kind)} · {elementOf(p.f.kind)}系{m.length?' · '+m.join(' '):''}</small></div>;
@@ -110,7 +110,7 @@ function Fight({view,left,send,onClose,battle=false}:{view:RoomView;left:number|
    <BattleSpeed speed={speed} change={setSpeed}/>
    {!st.end&&<button type="button" className="ghost pd-giveup" onClick={()=>{if(confirm('确定投降？这场斗法将判你认输。'))send({t:'forfeit'})}}>投降</button>}
   </div>}
-  <div className="pd-sides"><Side pets={mine.pets} active={mine.active} mine owner=""/><Side pets={theirs.pets} active={theirs.active} mine={false} owner={view.names[them]}/></div>
+  <div className="pd-sides"><Side bv={st.bv} pets={mine.pets} active={mine.active} mine owner=""/><Side bv={st.bv} pets={theirs.pets} active={theirs.active} mine={false} owner={view.names[them]}/></div>
   {st.end&&playing?<p className="pd-turn">胜负揭晓中……</p>:st.end?<div className={'pd-result '+(st.end.winner===you?'win':'lose')}><b>{st.end.winner===you?'你赢了！':'你输了。'}</b>
     <span>{duelEndText[st.end.reason]}{view.settled&&view.coins&&st.end.winner===you?`，得 ${view.coins} 羽币`:''}{view.settled&&st.end.winner===you?battle?'。上场的灵宠回了气血（以大欺小按比例）':'。没倒下的灵宠回复上限 50% 的气血':''}</span>
     {!view.settled&&<small>正在记录结果……</small>}<button type="button" className="primary" onClick={onClose}>关闭</button></div>
@@ -120,7 +120,7 @@ function Fight({view,left,send,onClose,battle=false}:{view:RoomView;left:number|
    {myTurn&&!choosing&&!playing&&<div className="pd-moves">
     <small>{edge>1?'你克制对方，伤害 ×1.3':edge<1?isBaize(me.f,st.bv)?'洞悉万物 · 无视克制减伤':'你被对方克制，伤害 ×0.77':'五行无克'}</small>
     {skills.map(s=>{const cd=me.cd[s.id]??0;return <button key={s.id} type="button" className={cd?'ghost':'secondary'} disabled={!!cd} onClick={()=>move({type:'skill',skill:s.id})} title={s.effect}>
-     <b>{bookFull(me)&&!cd?(s.id==='plume'?'破妄·':s.id==='cry'?'回春·':''):''}{s.name}{st.bv>=7&&skillLevelOf(me.f,s.id,st.bv)>1?` Lv.${skillLevelOf(me.f,s.id,st.bv)}`:''}{cd?` · 冷却 ${cd}`:''}</b><small>{s.effect}</small></button>})}
+     <b>{bookFull(me)&&!cd?(breaksAtlas(me,s.id,st.bv)||s.id==='plume'?'破妄·':s.id==='cry'?'回春·':''):''}{s.name}{st.bv>=7&&skillLevelOf(me.f,s.id,st.bv)>1?` Lv.${skillLevelOf(me.f,s.id,st.bv)}`:''}{cd?` · 冷却 ${cd}`:''}</b><small>{s.effect}</small></button>})}
    </div>}
    {myTurn&&!playing&&mine.pets.length>1&&<div className="pd-switch">{mine.pets.map((p,k)=>k!==mine.active&&p.hp>0&&<button key={k} type="button" className="ghost" onClick={()=>move({type:'switch',to:k})}>
     {choosing?'派':'换上'}{p.name||label(p.f.kind)}（{p.hp}/{p.f.max}）</button>)}</div>}

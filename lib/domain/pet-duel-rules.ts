@@ -1,5 +1,5 @@
 import type {PetKind} from './pet-catalog';
-import {gradeAdvantage,gradeSave,critRule,foxPhantomMove,foxSteal,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltHeal,wiltRule,chargeMultiplier,shellTurns,bookBurst,resolveBook,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type PuniSealId,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,rebirthShare,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,moveHealShare,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
+import {gradeAdvantage,gradeSave,critRule,foxPhantomMove,foxSteal,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltHeal,wiltRule,chargeMultiplier,shellTurns,bookBurst,baizeAtlas,atlasWard,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type PuniSealId,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,rebirthShare,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,moveHealShare,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
  * Everything here is pure: the room (lib/pet-duel-room.ts) keeps a DuelState, applies each move with applyDuelMove and
@@ -148,7 +148,7 @@ function fall(st:DuelState,i:0|1,step:DuelStep){
  step.down=true;return true;
 }
 /** One hit (exported for the 首领战 group attack, lib/domain/pet-raid-rules.ts). */
-export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:{ignoreDef?:boolean;noWeak?:boolean;crit?:number}={}):DuelHit{
+export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:{atlas?:boolean;ignoreDef?:boolean;noWeak?:boolean;crit?:number}={}):DuelHit{
  if(foe.clear)return {damage:0,immune:true};
  if(puniPreventHit(foe,me,st.bv))return {damage:0,immune:true,seal:'seal_void'};
  // 洞悉万物（v29 白泽）：闪避对它无效，也不被五行克制减伤
@@ -159,10 +159,11 @@ export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:{
   return {damage:0,miss:true}}}
  if(draw(st)<0.07)return {damage:0,miss:true};
  let el=(me.f as DuelFighter).noElement||(foe.f as DuelFighter).noElement?1:duelElement(me.f.kind,foe.f.kind,st.bv);if((opts.noWeak||sees)&&el<1)el=1;
- const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?chargeMultiplier(me.f.kind,st.bv):1)*liftFactor(me.f,foe.f,st.bv),def=opts.ignoreDef?0:foe.def*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,st.bv);me.charged=false;
+ const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?chargeMultiplier(me.f.kind,st.bv):1)*liftFactor(me.f,foe.f,st.bv),def=opts.ignoreDef?0:foe.def*(opts.atlas?1-baizeAtlas.pierce:1)*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,st.bv);me.charged=false;
  let dmg=atk*mult*(0.7+draw(st)*0.6)*el*10/(10+def*defenseScale(foe.f.level,st.bv)*0.5);
  const crit=draw(st)<(opts.crit??critRule.base)+(me.critUp??0);if(crit)dmg*=critRule.mult;
  if(foe.guard)dmg*=0.5;
+ if(foe.insight)dmg*=1-atlasWard(foe,st.bv);
  let damage=Math.max(1,Math.round(dmg));
  // 首领战（pet-raid-rules.ts raidSurvive）：首领这一招对它最多还能打掉多少；普通斗法和约战没有这一项
  if(foe.capLeft!==undefined){damage=Math.min(damage,Math.max(0,foe.capLeft));foe.capLeft-=damage}
@@ -184,8 +185,10 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(move.cd)me.cd[move.id]=move.cd;
  const v=st.bv,lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv,v,me.f.kind,me.f.stage):undefined;
  const effect=skillEffectId(move.id);
+ const hpBefore=foe.hp;
  const base=moveBase(effect,me.f,v),hits:DuelHit[]=[],mult=base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base;
  if(art){if(art.mult!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(duelHit(st,me,foe,art.mult,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
+ else if(breaksAtlas(me,effect,v))hits.push(duelHit(st,me,foe,mult!*baizeAtlas.burst,{atlas:true}));
  else if(hitsOf[effect]){for(let k=0;k<hitsOf[effect]!;k++)if(!k||foe.hp>0)hits.push(duelHit(st,me,foe,mult!))}
  else if(effect==='rend'||effect==='plume'&&isBaize(me.f,v))hits.push(duelHit(st,me,foe,mult!*bookBurst(me,effect,st.bv),{crit:effect==='rend'?critRule.rend:baizeMightOf(me.f,v).crit}));
  else if(effect==='ambush')hits.push(duelHit(st,me,foe,wasFresh||foeMissed?mult!:1));
@@ -221,7 +224,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(move.id==='swallow'||move.id==='heart'){const dealt=hits.reduce((n,h)=>n+h.damage,0),before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(dealt/2));if(me.hp>before)step.heal=me.hp-before}
  if(hits.length){step.hits=hits;me.missed=!landed}
  if(hits.some(h=>h.charm))step.note=[step.note,'扑中幻影，被魅惑'].filter(Boolean).join('，');
- resolveBook(me,effect,step);
+ finishAtlas(me,foe,effect,step,v,hpBefore);
  const purified=puniPurify(foe,v);
  Object.assign(step,snapshot(st));
  const down=fall(st,j,step);Object.assign(step,snapshot(st));st.steps.push(step);

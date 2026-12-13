@@ -43,6 +43,12 @@ try{
  await act(()=>button('学习 · 3 颗').props.onClick());
  assert.equal(opened.at(-1).mapped.art,'shenlei');
  assert.match(opened.at(-1).note,/×1\.7，无视防御.*×2\.38，无视防御/);
+ // 化形白泽的旧被动位换成可修炼的主动大招。
+ await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'b',kind:'baize',stage:'ascend'},learning:learning(9,{b:{skills:{reveal:5,siphon:4,edict:2},arts:[]}}),open,busy:false})));
+ for(const name of ['照骨 Lv.5','归元印 Lv.4','万象天诛 Lv.2','伤害 +40%','观微','减少 15%','伤害提高 35%','60%'])assert.ok(page().includes(name),name);
+ assert.ok(!page().includes('瑞兽不灭')&&!page().includes('昆仑神火'));
+ await act(()=>button('修炼到 Lv.3 · 2 颗').props.onClick());
+ assert.equal(opened.at(-1).mapped.skill,'edict');
  // a baby: two moves, no 秘术 yet
  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'b',kind:'water',stage:'baby'},learning:learning(9,{b:{skills:{},arts:[],artOn:null,equipped:[]}}),open,busy:false})));
  assert.ok(page().includes('成年以后才能学'));assert.ok(!button('学习'));

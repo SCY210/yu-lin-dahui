@@ -5,13 +5,14 @@ import {isNature,petNatures,type NatureId} from './pet-natures';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=44;
+export const battleRulesVersion=45;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
  * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）；v21 等级压制从相差 10 级才开始（levelGrace）；v22 技能每级差距加大（skillGrowth）。 v24 秘术高一档（artTierSince）：每个秘术 Lv.1 就和灵宠自己最强的招差不多，修满明显更强。v25 普攻也能换掉（freeLoadoutSince）：四个携带技能随便选，四个都在冷却时本能地普通攻击一下。v26 固定出手顺序（turnOrderSince）：只有第一回合抽先后手，之后每回合同样的顺序，不再连着动两次；先出手的招和护体、偷袭照约战的意思算。；v28 昆仑四灵重调攻击（powerFrom）：三大护法回到珍稀一档，昆仑白泽比可买到的灵宠略强，首领战的首领仍按 v27（bossPowerV）；v29 白泽三项机制（baizeSince）并重调攻击；v31 白泽越级（baizeLift）；v32 去掉白泽越级，加强白泽技能倍数和数值（baizePower）；v33 白泽图（baizeBook）
  * v34 玄武的玄甲只挡一招，化形玄武的不动明王少回血；v35 化形樱冠六角樱华蚀愈（wiltRule）。
  * v36 只降低雷纹白虎的虎踞蓄力和九霄神雷伤害。v37 撤掉樱华蚀愈（wiltRule.until）。v38 不动明王降低回复，低气血时才护体两回合。v39 白泽技能倍率调高（baizeBookUp）；v40 知万物 ×1.2（baizeCryUp）。v41 绯月九尾狐媚（foxCharm）；v42 七档品级与跨品斗法（gradeSince）；v43 九尾的拂尾、踏花无痕重新设计（foxPhantom）。
-v44 撤回品级压制（gradeUntil，2026-12-13 群主「太强制性了影响平衡」），v42、v43 的战报照旧回放。 */
+v44 撤回品级压制（gradeUntil，2026-12-13 群主「太强制性了影响平衡」），v42、v43 的战报照旧回放。
+ * v45 玩家白泽重做，白泽图减伤、观微回气、破妄穿防，取消瑞兽重生。 */
 export const replayableFrom=2;
 /** 白泽的机制（v29 起，2026-12-12 宗主：白泽太弱了，加点机制）。洞悉万物：它的攻击不被五行克制减伤，对方的闪避（潜伏、扶摇、
  * 魂印以外的）对它无效；昆仑神火：会心几率翻倍（18% → 36%）；瑞兽不灭：复活以后本场攻击 ×1.2（神威）。斗法、约战、团体战和首领战里的灵宠
@@ -35,10 +36,13 @@ export const baizeBookUp={since:39,plume:1.7,cry:0.85,burst:1.3} as const;
 /** 知万物再调高（v40，2026-12-13 宗主：知万物改成 1.2）：×0.85 → ×1.2，命中降攻和满图回春不变。 */
 export const baizeCryUp={since:40,cry:1.2} as const;
 const bookOf=(v:number)=>v>=baizeCryUp.since?{...baizeBookUp,cry:baizeCryUp.cry}:v>=baizeBookUp.since?baizeBookUp:baizeBook;
+/** v45 玩家白泽以攻击积图，逐层减伤，满图后下一次本命攻击命中时耗尽层数破防。首领始终保留旧招。 */
+export const baizeAtlas={since:45,burst:1.35,pierce:.5,ward:.15,drain:.6,immuneHeal:.2,growth:.10} as const;
+export const atlasActive=(f:{kind:PetKind},v:number)=>v>=baizeAtlas.since&&isBaize(f,v);
 const usesBook=(f:{kind:PetKind},v:number)=>v>=baizeBook.since&&isBaize(f,v);
 export const bookFull=(me:Pick<Side,'insight'>)=>me.insight===baizeBook.max;
 export const bookBurst=(me:Pick<Side,'insight'>,id:SkillId,v:number=battleRulesVersion)=>bookFull(me)&&id==='plume'?bookOf(v).burst:1;
-/** 每招只结算一次。满图普攻或秘术可留层，失手、免疫和持续伤害都不触发。 */
+/** 第 33–44 版每招只结算一次。满图普攻或秘术可留层，失手、免疫和持续伤害都不触发。 */
 export function resolveBook(me:Side,id:SkillId,step:{name?:string;note?:string;heal?:number;hits?:{damage:number}[]}){
  if(me.insight===undefined||!step.hits?.some(h=>h.damage>0))return;
  if(bookFull(me)){
@@ -107,6 +111,37 @@ export function foxSteal(me:Side,foe:Side,id:SkillId,hits:readonly {damage:numbe
  if(!phantomFox(me.f,v)||id!=='basic'||!foe.charm)return;
  const dealt=hits.reduce((n,h)=>n+h.damage,0),before=me.hp;
  me.hp=Math.min(me.f.max,me.hp+Math.round(dealt*foxPhantom.steal));if(me.hp>before)step.heal=me.hp-before;
+}
+/** 白泽图只强化原生攻击。秘术能积图，不能消耗。 */
+export const atlasWard=(me:Pick<Side,'insight'>,v:number)=>v>=baizeAtlas.since?(me.insight??0)*baizeAtlas.ward:0;
+export const breaksAtlas=(me:Pick<Side,'insight'>,id:SkillId,v:number)=>v>=baizeAtlas.since&&bookFull(me)&&!isArt(id);
+export function finishAtlas(me:Side,foe:Side,id:SkillId,step:{name?:string;note?:string;heal?:number;hits?:{damage:number;immune?:boolean}[]},v:number,hpBefore:number){
+ if(!atlasActive(me.f,v))return resolveBook(me,id,step);
+ const lost=hpBefore-foe.hp;
+ if(!step.hits?.length)return;
+ if(lost<=0){
+  if(step.hits.every(h=>h.immune)){
+   me.insight=baizeBook.max;
+   me.cd[id]=0;
+   const before=me.hp;
+   me.hp=Math.min(me.f.max,me.hp+Math.round(bodyOf(me.f)*baizeAtlas.immuneHeal));
+   if(me.hp>before)step.heal=me.hp-before;
+   step.note='观微，白泽图蓄满，本招冷却清零';
+  }
+  return;
+ }
+ if(id==='siphon'){
+  const before=me.hp;
+  me.hp=Math.min(me.f.max,me.hp+Math.round(lost*baizeAtlas.drain));
+  if(me.hp>before)step.heal=me.hp-before;
+ }
+ if(breaksAtlas(me,id,v)){
+  me.insight=0;step.name='破妄·'+step.name;
+ }else{
+  const bonus=id==='reveal'&&(foe.guard||foe.armor)?1:0;
+  me.insight=Math.min(baizeBook.max,(me.insight??0)+1+bonus);
+ }
+ step.note=[step.note,'白泽图 '+me.insight+'/'+baizeBook.max+(bookFull(me)?'，图满护身':'')].filter(Boolean).join('，');
 }
 /** 一招的基础倍数，不含技能等级和满图加成。 */
 export const moveBase=(effect:SkillId,f:{kind:PetKind},v:number)=>{
@@ -304,7 +339,7 @@ export const lean:Record<PetKind,{atk:number;def:number;spd:number;hp:number}>={
  pikachu:{atk:0.838,def:1,spd:0.97,hp:1},
  moon:{atk:0.96,def:1.0,spd:1.05,hp:1.02},
  /* 昆仑灵蛋 (2026-12-11): each takes the build and moves of a rare pet it resembles, so the balance found for that pet holds —
-  * 白狼 like 鲲鹏 (swift, lifesteal), 熊猫 like 玄武 (tough), 雪豹 like 白虎 (cat, crits and combos), 白泽 like 赤霞灵凰 (revives once). */
+  * 白狼 like 鲲鹏 (swift, lifesteal), 熊猫 like 玄武 (tough), 雪豹 like 白虎 (cat, crits and combos), 白泽原来的复活只留给第 44 版及之前的战报。 */
  wolf:{atk:1,def:1,spd:1.05,hp:1},
  panda:{atk:0.9,def:1.2,spd:0.85,hp:1.1},
  leopard:{atk:1.08,def:0.95,spd:1.08,hp:0.97},
@@ -350,7 +385,7 @@ export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,num
  wolf:[{since:16,p:[0.79,0.848,0.974]},{since:28,p:[0.806,0.888,0.986]}],
  panda:[{since:16,p:[0.985,0.848,0.956]},{since:28,p:[1.015,0.911,1.038]}],
  leopard:[{since:16,p:[0.943,1.029,1.174]},{since:28,p:[0.945,1.041,1.199]}],
- baize:[{since:16,p:[0.861,1.129,1]},{since:28,p:[0.88,1.175,1.063]},{since:29,p:[0.851,1.142,0.957]},{since:baizeBook.since,p:[0.83,1.055,0.905]}]};
+ baize:[{since:16,p:[0.861,1.129,1]},{since:28,p:[0.88,1.175,1.063]},{since:29,p:[0.851,1.142,0.957]},{since:baizeBook.since,p:[0.83,1.055,0.905]},{since:baizeAtlas.since,p:[.73,.85,.98]}]};
 /** 首领战的首领和护法（petId 'boss'）按这一版的攻击系数出手：v28 调昆仑四灵当灵宠的强弱，不改首领战的难度（2026-12-12）。 */
 export const bossPowerV=27;
 /** 赢了回血 (2026-12-11, 宗主; changed to winnerHp below the same day): the side that won gets 气血 back once the fight is over. Defending (守家, side 1) and
@@ -437,7 +472,7 @@ export const petDefense=(kind:PetKind,stage:FightStage,level:number)=>stageStats
 export const petStats=(kind:PetKind,stage:FightStage,level:number,defense?:number,nature?:NatureId)=>{const s=side({kind,stage,level,hp:0,max:0,defense,nature},battleRulesVersion);return {atk:Math.round(s.atk*10),def:Math.round(s.def*10),hp:petMaxHp(kind,stage,level)}};
 
 export type PuniSealId='seal_void'|'seal_element'|'seal_energy'|'seal_life'|'seal_cycle'|'seal_eternal'|'seal_purity';
-export type SkillId=ArtId|PuniSealId|'basic'|'gust'|'spin'|'tailwind'|'spark'|'foxfire'|'kindle'|'veil'|'surge'|'nourish'|'claw'|'flash'|'roar'|'thunder'|'plume'|'cry'|'rebirth'|'butt'|'jade'|'quake'|'bliss'|'pat'|'bubble'|'regen'|'tide'|'peck'|'lurk'|'ambush'|'feint'|'swipe'|'rend'|'howl'|'storm'|'slam'|'shell'|'coil'|'mountain'|'flap'|'soar'|'swallow'|'nine'|'lull'|'mend'|'fullmoon'|'bubbleshot'|'heart'|'zap'|'laser'|'breeze'|'ember'|'scale'|'crouch';
+export type SkillId='reveal'|'siphon'|'edict'|ArtId|PuniSealId|'basic'|'gust'|'spin'|'tailwind'|'spark'|'foxfire'|'kindle'|'veil'|'surge'|'nourish'|'claw'|'flash'|'roar'|'thunder'|'plume'|'cry'|'rebirth'|'butt'|'jade'|'quake'|'bliss'|'pat'|'bubble'|'regen'|'tide'|'peck'|'lurk'|'ambush'|'feint'|'swipe'|'rend'|'howl'|'storm'|'slam'|'shell'|'coil'|'mountain'|'flap'|'soar'|'swallow'|'nine'|'lull'|'mend'|'fullmoon'|'bubbleshot'|'heart'|'zap'|'laser'|'breeze'|'ember'|'scale'|'crouch';
 export type Skill={id:SkillId;name:string;effect:string;cd:number};
 const sk=(id:SkillId,name:string,effect:string,cd=3):Skill=>({id,name,effect,cd});
 /** 玄武和熊猫共用 shell。只调整玄武，旧战报和进行中的约战仍按开战版本结算。 */
@@ -478,10 +513,10 @@ export const petSkills:Record<PetKind,[Skill,Skill,Skill,Skill]>={
  panda:[sk('slam','熊掌','普通攻击',0),sk('shell','团团抱竹','到下两招前受伤减半，第一回合抢先'),sk('coil','飞竹镖','伤害 ×1.1，中毒 3 回合'),sk('mountain','泰山压顶','伤害 ×1.5，防御 +40% 三回合',4)],
  leopard:[sk('swipe','扑击','普通攻击',0),sk('rend','冰棱爪','伤害 ×1.2，会心几率翻倍'),sk('crouch','伏雪','两回合受伤减半，下一击 ×2'),sk('storm','雪崩连爪','连击 3 次，每次 ×0.6',4)],
  baize:[
-  sk('basic','灵角','普通攻击，满图时保留层数',0),
-  sk('plume','昆仑神火','伤害 ×1.7，会心几率 30%。满图命中消耗 2 层发动破妄，本招伤害 +30%'),
-  sk('cry','知万物','伤害 ×1.2，命中使对方攻击 −20% 三回合。满图命中消耗 2 层发动回春，回复上限 10% 的气血'),
-  sk('rebirth','瑞兽不灭','首次倒下以 40% 气血重生，白泽图蓄满，昆仑神火冷却清零（自动）',99)],
+  sk('basic','灵犀','普通攻击，命中积图',0),
+  sk('reveal','照骨','伤害 ×1.55。命中护体或防御提升的对手时，额外积 1 层白泽图'),
+  sk('siphon','归元印','伤害 ×1.35，吸取对手实际损失气血的 60%'),
+  sk('edict','万象天诛','伤害 ×2.1。满图破妄时伤害 ×2.835，忽略一半防御',4)],
 };
 /** 换过技能的种类以前的技能：规则版本小于 until 的战报（回放、还没打完的约战）照旧用这些。 */
 export const skillsBefore:Partial<Record<PetKind,{until:number;list:[Skill,Skill,Skill,Skill]}>>={
@@ -491,8 +526,13 @@ export const skillsBefore:Partial<Record<PetKind,{until:number;list:[Skill,Skill
  turtle:{until:turtleTuneSince,list:[petSkills.turtle[0],sk('shell','玄甲','到下两招前受伤减半，第一回合抢先'),petSkills.turtle[2],petSkills.turtle[3]]},
  axolotl:{until:8,list:[sk('pat','拍打','普通攻击',0),sk('bubble','泡泡','伤害 ×0.8，对方变慢三回合'),sk('regen','再生','回复 25% 气血'),sk('tide','樱潮','伤害 ×1.8',4)]},
 };
-/** 中间某几版用过、后来又换掉的技能说明：第 41 版的九尾。 */
+/** 旧战报和未结束的约战保留当时的技能与名称。 */
 export const skillsBetween:Partial<Record<PetKind,{from:number;until:number;list:[Skill,Skill,Skill,Skill]}>>={
+ baize:{from:baizeBook.since,until:baizeAtlas.since,list:[
+  sk('basic','灵角','普通攻击，满图时保留层数',0),
+  sk('plume','昆仑神火','伤害 ×1.7，会心几率 30%。满图命中消耗 2 层发动破妄，本招伤害 +30%'),
+  sk('cry','知万物','伤害 ×1.2，命中使对方攻击 −20% 三回合。满图命中消耗 2 层发动回春，回复上限 10% 的气血'),
+  sk('rebirth','瑞兽不灭','首次倒下以 40% 气血重生，白泽图蓄满，昆仑神火冷却清零（自动）',99)]},
  feiyue:{from:foxCharm.since,until:foxPhantom.since,list:[
   sk('basic','拂尾','普通攻击，打中 25% 魅惑对方',0),
   sk('soar','踏花无痕','伤害 ×0.8，躲开对方下一次攻击；躲开时对方中了幻影，被魅惑'),
@@ -541,8 +581,19 @@ export const skillsAt=(kind:PetKind,stage:FightStage,v:number=battleRulesVersion
  const swap=skillSwaps[kind],list=swap&&v<swap.since?base.map((x,i)=>i===swap.slot?swap.old:x):base;
  return list.slice(0,skillCount[stage]);
 };
+// 旧技能按槽位承接。旧被动不能修炼，原先携带它的白泽改带主动大招。
+const baizeLegacy:Partial<Record<SkillId,SkillId>>={plume:'reveal',cry:'siphon',rebirth:'edict'};
+export const currentSkill=(kind:PetKind,id:SkillId):SkillId=>kind==='baize'?baizeLegacy[id]??id:id;
 /** A pet's trained levels with the one of a swapped-out move carried to the move that took its place. */
 export function carrySkillLevels<T extends Partial<Record<SkillId,number>>>(kind:PetKind,skills:T|undefined):T|undefined{
+ if(kind==='baize'&&skills){
+  const next={...skills};
+  for(const old of Object.keys(baizeLegacy) as SkillId[]){
+   const id=baizeLegacy[old]!,level=skills[old];
+   if(level!==undefined&&level>(skills[id]??0))next[id]=level;
+  }
+  return next;
+ }
  const swap=skillSwaps[kind];if(!swap||!skills)return skills;
  const from=skills[swap.old.id],to=petSkills[kind][swap.slot].id;
  return from===undefined||(skills[to]??0)>=from?skills:{...skills,[to]:from};
@@ -636,7 +687,7 @@ export const skillGrowth={since:22,old:{dmg:0.03,heal:0.06},step:0.05,guardHeal:
  * at Lv.5 against the field at Lv.1 wins about 22 points more often than at Lv.1, alike for every kind, and with every
  * kind at Lv.5 each wins about as often as with every kind at Lv.1, so training does not reshuffle who is strong. Kinds that heal or guard a lot get less. */
 export const skillGrowthKind:Partial<Record<PetKind,number>>={fuzhu:0.55,bifang:1.1,dijiang:0.9,qing:0.8,fire:1.1,water:0.55,dragon:0.8,phoenix:0.8,qilin:0.5,tiger:0.7,turtle:0.7,kun:0.9,axolotl:0.85,duck:0.95,moon:0.75,fairy:0.75,psyduck:0.55,arceus:0.65,pikachu:0.8,wolf:0.85,panda:0.65,leopard:0.7,baize:0.75};
-export const skillGrowthOf=(kind:PetKind|undefined,v:number=battleRulesVersion)=>v>=skillGrowth.since?{dmg:skillGrowth.step*(kind?skillGrowthKind[kind]??1:1),heal:skillGrowth.step*(kind?skillGrowthKind[kind]??1:1)}:skillGrowth.old;
+export const skillGrowthOf=(kind:PetKind|undefined,v:number=battleRulesVersion)=>kind==='baize'&&v>=baizeAtlas.since?{dmg:baizeAtlas.growth,heal:0}:v>=skillGrowth.since?{dmg:skillGrowth.step*(kind?skillGrowthKind[kind]??1:1),heal:skillGrowth.step*(kind?skillGrowthKind[kind]??1:1)}:skillGrowth.old;
 export const skillDamageFactor=(level:number,v:number=battleRulesVersion,kind?:PetKind)=>1+skillGrowthOf(kind,v).dmg*(lvClamp(level)-1);
 export const skillHealFactor=(level:number,v:number=battleRulesVersion,kind?:PetKind)=>1+skillGrowthOf(kind,v).heal*(lvClamp(level)-1);
 /** A move that neither hits nor heals (水幕、玉甲、玄甲、虎踞、潜伏…): from v22 each level above 1 also brings back a little
@@ -659,9 +710,12 @@ export const skillLevelNote=(level:number,id?:SkillId,cd=3,kind?:PetKind)=>{cons
 export const wisdomCost={up:(level:number)=>lvClamp(level),learn:3,artUp:(level:number)=>lvClamp(level)+1} as const;
 /** The level of a move in a fight under rules `v`: always 1 before v7. */
 export const skillLevelOf=(f:Pick<Fighter,'skills'>,id:SkillId,v:number=battleRulesVersion)=>v>=7?lvClamp(f.skills?.[id]):1;
+// 首领战没有独立的出招表，首领白泽仍按 v44 的招式出招。
+const moveVersion=(f:{kind:PetKind},v:number)=>f.kind==='baize'&&v>=baizeAtlas.since&&!isBaize(f,v)?baizeAtlas.since-1:v;
 /** The moves it has in a fight under rules `v`: those of its stage (a Lv.5 one cooling down faster), then its 秘术. */
 export function movesOf(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'>,v:number=battleRulesVersion):Skill[]{
- const own=skillsAt(f.kind,f.stage,v);if(v<7)return own;
+ const own=skillsAt(f.kind,f.stage,moveVersion(f,v));
+ if(v<7)return own;
  const arts=(f.arts??[]).filter(id=>isArt(id)&&artsFor(f.kind).includes(id)).slice(0,artSlots[f.stage]);
  const all=[...own.map(s=>{const cut=skillCdCut(s.id,s.cd,skillLevelOf(f,s.id,v),v);return cut?{...s,cd:s.cd-cut}:s}),
   ...arts.map(id=>({id,name:petArts[id].name,effect:artEffect(id,skillLevelOf(f,id,v),v,f.kind,f.stage),cd:petArts[id].cd}))];
@@ -762,13 +816,13 @@ export function side(f:Fighter,v:number):Side{
  const n=v>=natureSince&&isNature(f.nature)?petNatures[f.nature]:{atk:0,def:0,spd:0,crit:0};
  const result:Side={f,atk:base.atk*l.atk*powerOf(f.kind,f.stage,(f as {petId?:string}).petId==='boss'?Math.min(v,bossPowerV):v)*edgeOf(f.kind,v)*lv*(1+(n.atk??0)),def:def*(1+(n.def??0)),spd:base.spd*l.spd*(1+(n.spd??0)),hp:Math.max(0,Math.min(f.max,Math.round(f.hp))),cd:{},burn:0,guard:0,weak:0,armor:0,slow:0,
   dodge:false,dodgeOdds:1,foiled:false,charged:false,stunned:false,reborn:false,lastHit:false,acted:false,critUp:n.crit??0};
- if(usesBook(f,v))result.insight=0;
+ if(usesBook(f,v))result.insight=atlasActive(f,v)&&f.stage==='ascend'?1:0;
  if(f.kind==='puni'&&v>=puniPassiveSince)result.puni={shield:false,entered:false,memory:memoryOf(result)};
  return result;
 }
 /** 性格 counts from this version of the rules on. */
 export const natureSince=18;
-export const damaging:Partial<Record<SkillId,number>>={basic:1,claw:1,butt:1,pat:1,peck:1,gust:1.2,spin:0.7,tailwind:1,spark:0.9,foxfire:1.6,kindle:1,surge:1.5,flash:1.1,roar:1.7,thunder:1.7,plume:1.4,cry:0.6,quake:1.5,bubble:0.8,tide:1.8,ambush:1.8,feint:0.8,swipe:1,slam:1,flap:1,rend:1.2,howl:1.3,storm:0.6,coil:1.1,mountain:1.5,soar:0.6,swallow:1.3,nine:1.7,lull:0.8,fullmoon:1.5,bubbleshot:1,heart:1.2,zap:1.5,laser:1.9};
+export const damaging:Partial<Record<SkillId,number>>={reveal:1.55,siphon:1.35,edict:2.1,basic:1,claw:1,butt:1,pat:1,peck:1,gust:1.2,spin:0.7,tailwind:1,spark:0.9,foxfire:1.6,kindle:1,surge:1.5,flash:1.1,roar:1.7,thunder:1.7,plume:1.4,cry:0.6,quake:1.5,bubble:0.8,tide:1.8,ambush:1.8,feint:0.8,swipe:1,slam:1,flap:1,rend:1.2,howl:1.3,storm:0.6,coil:1.1,mountain:1.5,soar:0.6,swallow:1.3,nine:1.7,lull:0.8,fullmoon:1.5,bubbleshot:1,heart:1.2,zap:1.5,laser:1.9};
 /** Moves that hit more than once, and how often. */
 export const hitsOf:Partial<Record<SkillId,number>>={spin:2,storm:3};
 /** 涅槃: the share of 气血 it rises with; more from v10, where fights with the new heal-or-guard moves last longer. */
@@ -785,12 +839,29 @@ const first=new Set<SkillId>(['gust','veil','lurk','shell','nine','fullmoon','br
 export function usableMoves(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'>,cd:Partial<Record<string,number>>,v:number):Skill[]{
  const ready=movesOf(f,v).filter(s=>skillEffectId(s.id)!=='rebirth'&&!(cd[s.id]??0));
  if(ready.length||v<freeLoadoutSince)return ready;
- const basic=skillsAt(f.kind,f.stage,v)[0];return basic?[basic]:[];
+ const basic=skillsAt(f.kind,f.stage,moveVersion(f,v))[0];return basic?[basic]:[];
 }
 export function choose(me:Side,foe:Side,rand:()=>number,v:number):Skill{
  const ready=usableMoves(me.f,me.cd,v);
  const share=me.hp/me.f.max,foeShare=foe.hp/foe.f.max;
  const heal=ready.find(s=>heals[skillEffectId(s.id)]!==undefined||s.id==='budong');
+ if(atlasActive(me.f,v)){
+  const find=(id:SkillId)=>ready.find(s=>s.id===id);
+  // 免伤期间尽量保留主招。若没带普攻，仍遵守携带和冷却规则。
+  if(foe.clear)return find('basic')??ready[0];
+  const drain=find('siphon'),edict=find('edict'),reveal=find('reveal');
+  if(drain&&share<.48&&foeShare>.19)return drain;
+  if(bookFull(me)){
+   if(edict)return edict;
+   if(drain&&share<.8)return drain;
+   if(reveal)return reveal;
+  }
+  if(reveal&&(foe.guard||foe.armor))return reveal;
+  if(foeShare<.27&&edict)return edict;
+  const setup=ready.filter(x=>x.id!=='edict'&&(share<.9||x.id!=='siphon'));
+  if(setup.length)return setup.sort((a,b)=>(movePower(me.f,b.id,v)??0)-(movePower(me.f,a.id,v)??0))[0];
+  if(drain)return drain;
+ }
  if(bookFull(me)){
   const fire=ready.find(s=>s.id==='plume'),recover=ready.find(s=>s.id==='cry');
   if(share<0.45&&recover&&foeShare>=0.25)return recover;
@@ -832,7 +903,7 @@ export function baizeRise(me:Side,step:{note?:string},v:number){
  step.note=(step.note??'')+'，神威大振（攻击 +'+Math.round((up-1)*100)+'%）';
 }
 /** 轮回只有携带时生效；原有灵凰、白泽的自动重生规则保持原样。 */
-export function canRebirth(f:Fighter,v:number){return f.stage==='ascend'&&!!rebirthNote[f.kind]&&(f.kind!=='puni'||v>=23&&v<puniPassiveSince&&movesOf(f,v).some(s=>s.id==='seal_cycle'))}
+export function canRebirth(f:Fighter,v:number){return !atlasActive(f,v)&&f.stage==='ascend'&&!!rebirthNote[f.kind]&&(f.kind!=='puni'||v>=23&&v<puniPassiveSince&&movesOf(f,v).some(s=>s.id==='seal_cycle'))}
 export function puniSealEffect(id:SkillId,me:Side,step:{note?:string}){
  if(id==='seal_void'){me.dodgeOdds=1;step.note='虚无封印：闪避下一击'}
  if(id==='seal_purity'){me.burn=0;me.weak=0;me.slow=0;me.foiled=false;step.note='圣洁封印：净化护体'}
@@ -851,7 +922,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
  let round=0;
  // v26: the order the first round drew holds for the whole fight; who has moved at all (偷袭)
  const turns=v>=turnOrderSince,moved=[false,false];let order:(0|1)[]|undefined;
- const hit=(me:Side,foe:Side,mult:number,opts:{ignoreDef?:boolean;noWeak?:boolean;crit?:number}={})=>{
+ const hit=(me:Side,foe:Side,mult:number,opts:{atlas?:boolean;ignoreDef?:boolean;noWeak?:boolean;crit?:number}={})=>{
   if(foe.clear)return {damage:0,immune:true};
   if(puniPreventHit(foe,me,v))return {damage:0,immune:true,seal:'seal_void' as const};
   // odds below 1 (潜伏 from v5) draw a number; a sure dodge does not, so older battles replay as they were
@@ -863,11 +934,12 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
    return {damage:0,miss:true}}}
   if(rand()<0.07)return {damage:0,miss:true};
   let el=elementFactor(me.f.kind,foe.f.kind,v);if((opts.noWeak||sees)&&el<1)el=1;
-  const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?chargeMultiplier(me.f.kind,v):1)*liftFactor(me.f,foe.f,v),def=opts.ignoreDef?0:foe.def*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,v);me.charged=false;
+  const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?chargeMultiplier(me.f.kind,v):1)*liftFactor(me.f,foe.f,v),def=opts.ignoreDef?0:foe.def*(opts.atlas?1-baizeAtlas.pierce:1)*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,v);me.charged=false;
   // defence takes a share off rather than a fixed amount, so a small edge in numbers stays a small edge
   let dmg=atk*mult*(0.7+rand()*0.6)*el*levelGap(baizeLevel(me.f,foe.f,v),baizeLevel(foe.f,me.f,v),v)*10/(10+def*defenseScale(foe.f.level,v)*0.5);
   const crit=rand()<(opts.crit??critRule.base)+me.critUp;if(crit)dmg*=critRule.mult;
   if(foe.guard)dmg*=0.5;
+  if(foe.insight)dmg*=1-atlasWard(foe,v);
   const damage=Math.max(1,Math.round(dmg));foe.hp=Math.max(0,foe.hp-damage);
   if(wilts(me.f,v)&&foe.hp>0)foe.wilt=wiltRule.rounds+1;
   puniDamaged(foe,me,v);
@@ -902,8 +974,10 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const hits:NonNullable<BattleStep['hits']>=[];
   const lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv,v,me.f.kind,me.f.stage):undefined;
   const effect=skillEffectId(move.id);
+  const hpBefore=foe.hp;
   const base=moveBase(effect,me.f,v),mult=base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base;
   if(art){if(art.mult!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(hit(me,foe,art.mult,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
+  else if(breaksAtlas(me,effect,v))hits.push(hit(me,foe,mult!*baizeAtlas.burst,{atlas:true}));
   else if(hitsOf[effect]){for(let k=0;k<hitsOf[effect]!;k++)if(!k||foe.hp>0)hits.push(hit(me,foe,mult!))}
   else if(effect==='rend'||effect==='plume'&&isBaize(me.f,v))hits.push(hit(me,foe,mult!*bookBurst(me,effect,v),{crit:effect==='rend'?critRule.rend:baizeMightOf(me.f,v).crit}));
   else if(effect==='ambush')hits.push(hit(me,foe,(turns?foeFresh||foeMissed:!foe.acted)?mult!:1));
@@ -939,7 +1013,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(move.id==='swallow'||move.id==='heart'){const dealt=hits.reduce((n,h)=>n+h.damage,0),before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(dealt/2));if(me.hp>before)step.heal=me.hp-before}
   if(hits.length)step.hits=hits;
   if(hits.some(h=>h.charm))step.note=[step.note,'扑中幻影，被魅惑'].filter(Boolean).join('，');
-  resolveBook(me,effect,step);
+  finishAtlas(me,foe,effect,step,v,hpBefore);
   const immune=puniPurify(foe,v);
   me.lastHit=hits.length>0&&hits.every(h=>!h.miss);if(hits.length)me.missed=!me.lastHit;
   step.hp=hp();fall(1-i as 0|1,step);step.hp=hp();steps.push(step);

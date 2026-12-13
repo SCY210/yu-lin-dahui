@@ -5,7 +5,7 @@ import {treasureBalance} from './treasure-shop';
 import {holding,member,petOf,petStage} from './pets';
 import {activeCapture} from './pet-capture-rules';
 import {isClubOwner} from './ownership';
-import {skillEffectId,carrySkillLevels,artSlots,artsFor,isArt,loadoutSize,movesOf,petArts,skillMaxLevel,skillsAt,wisdomCost,type ArtId,type FightStage,type SkillId} from './pet-battle-rules';
+import {skillEffectId,currentSkill,carrySkillLevels,artSlots,artsFor,isArt,loadoutSize,movesOf,petArts,skillMaxLevel,skillsAt,wisdomCost,type ArtId,type FightStage,type SkillId} from './pet-battle-rules';
 import type {PetRecord} from './pet-catalog';
 import {fail,type Account,type State} from './types';
 
@@ -50,7 +50,7 @@ function carriedArts(pet:PetRecord,stage:FightStage):ArtId[]{
  return chosen.length?chosen:equippedArts(pet,stage);
 }
 /** What a pet takes into a fight from its learning: its levels, its 秘术 and the moves it chose (lib/domain/pet-battle.ts fighter, pet-duel.ts). */
-export const fightLearning=(pet:PetRecord,stage:FightStage)=>{const arts=carriedArts(pet,stage);return {...(pet.skills?{skills:{...carrySkillLevels(pet.kind,pet.skills)}}:{}),...(arts.length?{arts}:{}),...(pet.loadout?.length?{moves:[...pet.loadout]}:{})}};
+export const fightLearning=(pet:PetRecord,stage:FightStage)=>{const arts=carriedArts(pet,stage);return {...(pet.skills?{skills:{...carrySkillLevels(pet.kind,pet.skills)}}:{}),...(arts.length?{arts}:{}),...(pet.loadout?.length?{moves:pet.loadout.map(id=>currentSkill(pet.kind,id))}:{})}};
 /** The four moves it takes into a fight now, 普通攻击 first. */
 export const carriedMoves=(pet:PetRecord,stage:FightStage)=>movesOf({kind:pet.kind,stage,...fightLearning(pet,stage)}).map(s=>s.id);
 

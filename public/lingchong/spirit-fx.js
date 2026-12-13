@@ -6,7 +6,7 @@
     duck:   [0x482282,0x99ccff,'peck lurk ambush feint'],
     turtle: [0x075258,0x61ffcf,'slam shell coil mountain'],
     phoenix:[0xbe1433,0xffab29,'basic plume cry rebirth'],
-    baize:  [0x3534ba,0x95edff,'basic plume cry rebirth'],
+    baize:  [0x3534ba,0x95edff,'basic plume cry rebirth reveal siphon edict'],
     kun:    [0x084ebc,0x65eaff,'flap soar swallow nine'],
     qilin: [0x106347,0x7dffcd,'butt jade quake bliss']
   };
@@ -303,7 +303,21 @@
       }
       if(hit&&move!=='basic'){
         glyph(to,boosted?.817:.602,land-.13,8,dark);
-        if(move==='plume')for(let i=-2;i<=2;i++)stroke(i%2?light:dark,.109,land-.093+.028*Math.abs(i),.274,.337,18,u=>
+        if(move==='edict'){
+          // 天诛：从上往下落印，八道星芒向印心汇聚。
+          ring(to,.728,gold,land-.21,.27,.87);
+          for(let i=0;i<8;i++){
+            const angle=tau*i/8;
+            stroke(i%2?light:gold,.078,land-.22,.249,.29,14,u=>
+              shift(to,.735*(1-u)*cos(angle),1.31*(1-u),.24+.735*(1-u)*sin(angle)));
+          }
+          stars(to,land,gold,18,.83);
+        }else if(move==='reveal'){
+          for(const s of [-1,1])arc(to,s*pi/2,.511,light,land-.11,.068);
+        }else if(move==='siphon'){
+          ring(to,.476,0x52edc9,land,.673);
+          if(opts.heal)flight(-.48,light,.056,land,true);
+        }else if(move==='plume')for(let i=-2;i<=2;i++)stroke(i%2?light:dark,.109,land-.093+.028*Math.abs(i),.274,.337,18,u=>
           shift(to,.178*i+.071*sin(tau*u),-.516+u*(1.412-.216*Math.abs(i)),.327));
         else ring(to,.553,light,land,.919);
         if(boosted)corona(to,land);
