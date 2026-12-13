@@ -84,7 +84,10 @@ async function start() {
   if (P.some(p => p.B.g.userData.modelId)) P.forEach(p => modelBounds.union(K.bounds(p.root)));
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 60);
   camera.position.set(0, 2.3, 7.4); camera.lookAt(0, 0.7, 0);
-  const clock = () => performance.now() / 1000;
+  /* the scene runs on its own clock so a heavy hit can hold everything still for a few frames (hit-stop) */
+  const real = () => performance.now() / 1000;
+  let gameTime = real(), stopUntil = 0;
+  const clock = () => gameTime, hitStop = s => { stopUntil = Math.max(stopUntil, real() + s); };
   /* the camera leans toward whoever acts, shakes on big hits and closes in on the winner */
   const cam = { dist: 7.4, fx: 0, tx: 0, zoom: 0, tz: 0, shake: 0 };
   const play = (p, act, dur) => { p.act = act; p.t0 = clock(); p.dur = dur; };
@@ -99,7 +102,80 @@ async function start() {
     r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.3, 'rgba(255,255,255,0.6)'); r.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
   })();
+  /* 粒子 (2026-12-13, 宗主「技能特效好看一点、别太耗 CPU」): sparks, embers, dust, trails and rising light are points in
+     two fixed pools, one drawn additively for light and one normally so colour still shows against the bright sky. Each
+     pool is one draw call and its buffers are made once: a big hit creates and throws away nothing, a spent particle is
+     simply used again. They are tiles of one small texture: 0 a soft dot, 1 a four-pointed sparkle, 2 a soft puff. */
+  const atlas = (() => {
+    const c = document.createElement('canvas'); c.width = 192; c.height = 64; const g = c.getContext('2d');
+    const dot = (x, a, b) => { const r = g.createRadialGradient(x, 32, 0, x, 32, 30); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(a, 'rgba(255,255,255,' + b + ')'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(x - 32, 0, 64, 64); };
+    dot(32, 0.35, 0.55); dot(160, 0.5, 0.3);
+    g.save(); g.translate(96, 32); g.fillStyle = '#fff'; g.shadowColor = '#fff'; g.shadowBlur = 3;
+    const star = (l, a) => { g.globalAlpha = a; g.beginPath(); g.moveTo(0, -l); g.quadraticCurveTo(0, 0, l, 0); g.quadraticCurveTo(0, 0, 0, l); g.quadraticCurveTo(0, 0, -l, 0); g.quadraticCurveTo(0, 0, 0, -l); g.fill(); };
+    star(28, 1); g.rotate(Math.PI / 4); star(13, 0.7); g.restore();
+    const t = new THREE.CanvasTexture(c); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t;
+  })();
+  const ptScale = { value: 600 };
+  const ptMat = blending => new THREE.ShaderMaterial({ uniforms: { map: { value: atlas }, scale: ptScale }, transparent: true, depthWrite: false, blending,
+    vertexShader: 'attribute float size; attribute float rot; attribute float tile; attribute vec4 tint; uniform float scale; varying vec4 vT; varying float vR; varying float vTile;\n' +
+      'void main() { vT = tint; vR = rot; vTile = tile; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = size * scale / max(0.1, -mv.z); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'uniform sampler2D map; varying vec4 vT; varying float vR; varying float vTile;\n' +
+      'void main() { vec2 p = gl_PointCoord - 0.5; float c = cos(vR), s = sin(vR); p = vec2(c * p.x - s * p.y, s * p.x + c * p.y) + 0.5;\n' +
+      '  if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) discard; vec4 t = texture2D(map, vec2((vTile + p.x) / 3.0, p.y)); gl_FragColor = vec4(vT.rgb * t.rgb, vT.a * t.a); }' });
+  function points(n, blending, order) {
+    const geo = new THREE.BufferGeometry(), at = (k, w) => { const a = new THREE.BufferAttribute(new Float32Array(n * w), w); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k, a); return a; };
+    const o = { pos: at('position', 3), tint: at('tint', 4), size: at('size', 1), rot: at('rot', 1), tile: at('tile', 1) };
+    o.obj = new THREE.Points(geo, ptMat(blending)); o.obj.frustumCulled = false; o.obj.renderOrder = order; scene.add(o.obj);
+    o.flush = () => { o.pos.needsUpdate = o.tint.needsUpdate = o.size.needsUpdate = o.rot.needsUpdate = o.tile.needsUpdate = true; };
+    return o;
+  }
+  function pool(n, blending, order) {
+    const P = points(n, blending, order), vel = new Float32Array(n * 3), age = new Float32Array(n), life = new Float32Array(n), prm = new Float32Array(n * 6), rgb = new Float32Array(n * 3), col = new THREE.Color();
+    let next = 0, alive = 0, dirty = false;
+    /* o: size and end (world units), life (s), alpha, grav, drag, spin (rad/s), tile, delay (s) */
+    P.emit = (x, y, z, vx, vy, vz, color, o) => {
+      const i = next, j = i * 3, k = i * 6; next = (next + 1) % n; if (!life[i]) alive++;
+      P.pos.array[j] = x; P.pos.array[j + 1] = y; P.pos.array[j + 2] = z; vel[j] = vx; vel[j + 1] = vy; vel[j + 2] = vz;
+      col.setHex(color); rgb[j] = col.r; rgb[j + 1] = col.g; rgb[j + 2] = col.b;
+      age[i] = -(o.delay || 0); life[i] = o.life || 0.6;
+      prm[k] = o.size || 0.1; prm[k + 1] = o.end === undefined ? prm[k] * 0.3 : o.end; prm[k + 2] = o.alpha === undefined ? 1 : o.alpha; prm[k + 3] = o.grav || 0; prm[k + 4] = o.drag || 0; prm[k + 5] = o.spin || 0;
+      P.tile.array[i] = o.tile || 0; P.rot.array[i] = Math.random() * 6.283; P.size.array[i] = 0; dirty = true; kick();
+    };
+    P.step = dt => {
+      if (!alive) { if (dirty) { P.flush(); dirty = false; } return false; }
+      const pos = P.pos.array, tint = P.tint.array, size = P.size.array, rot = P.rot.array;
+      for (let i = 0; i < n; i++) {
+        if (!life[i]) continue;
+        const a = age[i] += dt, j = i * 3, k = i * 6;
+        if (a >= life[i]) { life[i] = 0; size[i] = 0; alive--; continue; }
+        if (a < 0) { size[i] = 0; continue; }
+        const u = a / life[i], drag = Math.max(0, 1 - prm[k + 4] * dt);
+        vel[j + 1] -= prm[k + 3] * dt; vel[j] *= drag; vel[j + 1] *= drag; vel[j + 2] *= drag;
+        pos[j] += vel[j] * dt; pos[j + 1] += vel[j + 1] * dt; pos[j + 2] += vel[j + 2] * dt;
+        size[i] = prm[k] + (prm[k + 1] - prm[k]) * u; rot[i] += prm[k + 5] * dt;
+        tint[i * 4] = rgb[j]; tint[i * 4 + 1] = rgb[j + 1]; tint[i * 4 + 2] = rgb[j + 2]; tint[i * 4 + 3] = prm[k + 2] * (u < 0.12 ? u / 0.12 : 1 - (u - 0.12) / 0.88);
+      }
+      P.flush(); dirty = false; return true;
+    };
+    return P;
+  }
+  const INK = pool(300, THREE.NormalBlending, 5), LIT = pool(400, THREE.AdditiveBlending, 6);
+  const rnd = a => (Math.random() - 0.5) * a;
+  /* n directions out of a point, mostly upward */
+  const spray = (n, speed, fn) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, u = Math.random() * 2 - 1, r = Math.sqrt(1 - u * u), v = speed * (0.55 + Math.random() * 0.7); fn(Math.cos(a) * r * v, (Math.abs(u) + 0.25) * v, Math.sin(a) * r * v, i); } };
+  const canvasTex = (w, draw) => { const c = document.createElement('canvas'); c.width = c.height = w; draw(c.getContext('2d'), w / 2); return new THREE.CanvasTexture(c); };
+  /* a soft ring for the shock wave of a hit, sharp rays for its flash and a tapering crescent for a cut */
+  const shockTex = canvasTex(128, (g, m) => { const r = g.createRadialGradient(m, m, 0, m, m, m); r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(0.6, 'rgba(255,255,255,0)'); r.addColorStop(0.8, 'rgba(255,255,255,1)'); r.addColorStop(0.9, 'rgba(255,255,255,0.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 2 * m, 2 * m); });
+  const raysTex = canvasTex(128, (g, m) => { const r = g.createRadialGradient(m, m, 0, m, m, m); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.45, 'rgba(255,255,255,0.8)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.translate(m, m);
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + (i % 2) * 0.12, l = i % 2 ? 40 : 62, w = i % 2 ? 0.07 : 0.1; g.beginPath(); g.moveTo(Math.cos(a - w) * 7, Math.sin(a - w) * 7); g.lineTo(Math.cos(a) * l, Math.sin(a) * l); g.lineTo(Math.cos(a + w) * 7, Math.sin(a + w) * 7); g.fill(); }
+    g.beginPath(); g.arc(0, 0, 11, 0, Math.PI * 2); g.fill(); });
+  const starTex = canvasTex(64, (g, m) => { g.translate(m, m); g.fillStyle = '#fff'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 12 : 29; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill(); });
+  const crescentTex = canvasTex(128, g => { g.fillStyle = '#fff'; g.shadowColor = '#fff'; g.shadowBlur = 9; g.beginPath(); g.arc(64, 64, 52, -Math.PI * 0.62, Math.PI * 0.62); g.arc(50, 64, 45, Math.PI * 0.53, -Math.PI * 0.53, true); g.closePath(); g.fill(); });
   const add = (o, list) => { scene.add(o); list.push(o); return o; };
+  const sprite = (map, color, size, opacity, list, solid) => {
+    const s = add(new THREE.Sprite(new THREE.SpriteMaterial({ map, color, transparent: true, depthWrite: false, blending: solid ? THREE.NormalBlending : THREE.AdditiveBlending, opacity })), list);
+    s.scale.setScalar(size); return s;
+  };
   const glow = (color, size, opacity, list, solid) => {
     const s = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, depthWrite: false, blending: solid ? THREE.NormalBlending : THREE.AdditiveBlending, opacity })), list);
     s.scale.setScalar(size); return s;
@@ -122,17 +198,12 @@ async function start() {
   const chestOf = p => new THREE.Vector3(p.root.position.x, 0.72, p.root.position.z);
   const ease = k => k < 0 ? 0 : k > 1 ? 1 : k * k * (3 - 2 * k);
   const arcAt = (a, b, k, lift, out) => out.lerpVectors(a, b, k).setY(a.y + (b.y - a.y) * k + Math.sin(k * Math.PI) * lift);
-  /* a little burst of sparks that fly out and fall */
+  /* a little burst of sparks that fly out and fall: coloured sparkles with white-hot cores */
   function sparks(at, color, n, size, speed) {
-    const list = [], parts = [];
-    for (let i = 0; i < n; i++) {
-      const s = glow(color, size, 1, list), a = Math.random() * Math.PI * 2, u = Math.random() * 2 - 1, r = Math.sqrt(1 - u * u);
-      parts.push({ s, v: new THREE.Vector3(Math.cos(a) * r, Math.abs(u) + 0.3, Math.sin(a) * r).multiplyScalar(speed * (0.6 + Math.random() * 0.6)) });
-      s.position.copy(at);
-    }
-    let last = 0;
-    spawn(0.7, list, t => { const dt = t - last; last = t;
-      parts.forEach(p => { p.v.y -= 6 * dt; p.s.position.addScaledVector(p.v, dt); p.s.material.opacity = 1 - t / 0.7; }); });
+    spray(n, speed, (vx, vy, vz, i) => {
+      INK.emit(at.x, at.y, at.z, vx, vy, vz, color, { tile: 1, size: size * 2.4, end: size * 0.4, life: 0.5 + Math.random() * 0.3, grav: 5.5, drag: 1.5, spin: rnd(10) });
+      if (i % 2 === 0) LIT.emit(at.x, at.y, at.z, vx, vy, vz, 0xffffff, { size: size * 1.7, end: 0.01, life: 0.4, grav: 5.5, drag: 1.5 });
+    });
   }
   /* 泡泡弹: a string of shiny bubbles drifts over in an arc and pops on the other one */
   function bubbleFx(me, foe) {
@@ -301,7 +372,9 @@ async function start() {
      gathers at the mouth and flies over in its element (a fireball, a water orb, wind blades, thunder from the sky, rocks
      out of the ground, a pillar of light); 回血 is green light rising; 护体 a shield; 蓄力 an aura. Hits flash white, big
      moves and 会心 shake the camera, a pet that falls raises dust, and the winner stands in a pillar of light. Moves with
-     their own effect above (泡泡弹, 爱心光波, 霹雷, 樱花激光) keep it. */
+     their own effect above (泡泡弹, 爱心光波, 霹雷, 樱花激光) keep it. 2026-12-13 (宗主「技能特效好看一点」): a cut is a
+     tapering crescent, a hit has rays and a soft shock wave, orbs shed flames, droplets or sparkles, 护体 is a bubble with a
+     bright rim, and heavy hits and 会心 hold the scene for two or three frames; sparks and the like come from the pools. */
   const EL = { f: [0xff7a2a, 0xffd36b], w: [0x3fb8ff, 0xc9f1ff], t: [0xffd43a, 0xfff6c2], a: [0x4fd9b0, 0xe2fff4], e: [0xd59a4e, 0xffe2a8], h: [0xffe48a, 0xffffff] };
   const elOf = [q.get('ea'), q.get('eb')].map(e => EL[e] ? e : 'h');
   const MELEE = new Set(['basic', 'butt', 'claw', 'flap', 'pat', 'peck', 'slam', 'swipe', 'ambush', 'rend', 'storm', 'spin']);
@@ -309,81 +382,92 @@ async function start() {
   const GUARD = new Set(['jade', 'scale', 'shell', 'veil', 'lurk', 'seal_void', 'bliss', 'breeze', 'mend', 'seal_purity', 'crouch', 'seal_energy']);
   const ROCK = new Set(['quake', 'mountain']), SKYBOLT = new Set(['thunder', 'roar', 'flash', 'zap', 'howl']);
   const flyOf = { f: 0.42, w: 0.42, t: 0.3, e: 0.26, h: 0.22, a: 0.36 };
-  /* a four-pointed star for the moment of impact */
-  const starGeo = (() => { const s = new THREE.Shape(), r = 0.16; s.moveTo(0, 1);
-    for (let i = 1; i <= 8; i++) { const a = Math.PI / 2 + i * Math.PI / 4, l = i % 2 ? r : 1; s.lineTo(Math.cos(a) * l, Math.sin(a) * l); } return new THREE.ShapeGeometry(s); })();
-  const arcGeo = new THREE.TorusGeometry(0.52, 0.04, 4, 28, Math.PI * 0.8), bladeGeo = new THREE.TorusGeometry(0.5, 0.075, 4, 24, Math.PI * 0.75), shieldGeo = new THREE.IcosahedronGeometry(1, 1), rockGeo = new THREE.DodecahedronGeometry(0.2, 0);
+  const bladeGeo = new THREE.TorusGeometry(0.5, 0.075, 4, 24, Math.PI * 0.75), rockGeo = new THREE.DodecahedronGeometry(0.2, 0), planeGeo = new THREE.PlaneGeometry(1, 1);
   const additive = (color, opacity, extra) => new THREE.MeshBasicMaterial(Object.assign({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }, extra || {}));
   const shake = a => { cam.shake = Math.max(cam.shake, a); kick(); };
   const focus = (x, zoom, ms) => { cam.tx = x; cam.tz = zoom; if (ms) setTimeout(() => { cam.tx = 0; cam.tz = 0; kick(); }, ms); kick(); };
   let runeGlow = 0;
-  /* a hit: white flash over the one struck, a burst of its attacker's colour and sparks */
+  /* a hit: a white flash, sharp rays, a shock wave of its attacker's colour and sparks; big ones hold the scene a moment */
   function burst(foe, el, big) {
     const [c, h] = EL[el], at = chestOf(foe).setZ(0.35), list = [], k = big ? 1.55 : 1;
-    const halo = glow(c, 0.5, 0.8, list, true), core = glow(0xffffff, 0.3, 1, list); core.position.copy(at); halo.position.copy(at);
-    const ring = add(new THREE.Mesh(ringGeo, additive(c, 0.95, { blending: THREE.NormalBlending })), list); ring.position.copy(at); ring.lookAt(camera.position);
-    const star = add(new THREE.Mesh(starGeo, additive(0xffffff, 1, { blending: THREE.NormalBlending })), list); star.position.copy(at).setZ(at.z + 0.05); star.lookAt(camera.position); star.rotation.z = Math.random() * 3;
-    spawn(0.42, list, t => { const u = t / 0.42;
-      core.scale.setScalar(k * (0.5 + u * 1.2)); core.material.opacity = 1 - u;
-      halo.scale.setScalar(k * (0.7 + u * 1.6)); halo.material.opacity = 0.8 * (1 - u) * (1 - u);
-      ring.scale.setScalar(k * (0.2 + u * 0.9)); ring.material.opacity = 0.95 * (1 - u);
-      star.scale.setScalar(k * (u < 0.25 ? 0.2 + u * 2.4 : 0.8 * (1 - (u - 0.25) / 0.75) + 0.001)); star.material.opacity = 1 - u * 0.5; });
-    sparks(at, c, big ? 10 : 6, 0.1, big ? 3.4 : 2.5); sparks(at, h, big ? 8 : 4, 0.09, big ? 3 : 2.2);
+    const halo = glow(c, 0.5, 0.85, list, true), shock = sprite(shockTex, c, 0.3, 0.95, list, true), rays = sprite(raysTex, h, 0.4, 1, list), core = glow(0xffffff, 0.3, 1, list);
+    [halo, shock, rays, core].forEach(o => o.position.copy(at)); core.position.z += 0.04; rays.material.rotation = Math.random() * 6.283;
+    spawn(0.45, list, t => { const u = t / 0.45, o = 1 - u;
+      core.scale.setScalar(k * (0.45 + u * 1.1)); core.material.opacity = o;
+      halo.scale.setScalar(k * (0.7 + u * 1.5)); halo.material.opacity = 0.85 * o * o;
+      shock.scale.setScalar(k * (0.3 + ease(u) * 1.9)); shock.material.opacity = 0.95 * o;
+      rays.scale.setScalar(k * (u < 0.2 ? 0.4 + u * 5.5 : 1.5 + (u - 0.2) * 0.6)); rays.material.opacity = u < 0.2 ? 1 : Math.max(0, 1 - (u - 0.2) / 0.5); });
+    sparks(at, c, big ? 14 : 8, 0.1, big ? 3.6 : 2.6); sparks(at, h, big ? 8 : 4, 0.08, big ? 3 : 2.2);
     foe.flash = 1; runeGlow = Math.max(runeGlow, big ? 1 : 0.5);
   }
-  /* 近身: two crossing slashes of light where it lands */
+  /* 近身: a tapering crescent of light sweeps through where it lands, throwing off sparkles */
   function slash(foe, el, flip) {
-    const [c] = EL[el], at = chestOf(foe).setZ(0.5), list = [];
-    const arcs = [[0xffffff, 1, 1], [c, 0.85, 1.3]].map(([color, o, s]) => { const m = add(new THREE.Mesh(arcGeo, additive(color, o, color === 0xffffff ? { blending: THREE.NormalBlending } : {})), list);
-      m.position.copy(at); m.userData = { o, s }; return m; });
-    spawn(0.26, list, t => { const u = t / 0.26; arcs.forEach(m => { m.rotation.z = flip ? 2.6 - u * 1.6 : -0.9 + u * 1.6; m.scale.setScalar(m.userData.s * (0.75 + u * 0.5)); m.material.opacity = m.userData.o * (1 - u * u); }); });
+    const [c, h] = EL[el], at = chestOf(foe).setZ(0.5), list = [], from = flip ? 2.5 : -0.6, way = flip ? -1 : 1;
+    const layers = [[c, 1.4, 0.95, true], [h, 1.15, 0.9, false], [0xffffff, 0.98, 1, false]].map(([color, s, o, solid]) => {
+      const m = add(new THREE.Mesh(planeGeo, new THREE.MeshBasicMaterial({ map: crescentTex, color, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide, blending: solid ? THREE.NormalBlending : THREE.AdditiveBlending })), list);
+      m.position.copy(at); m.userData = { s, o }; return m; });
+    spawn(0.3, list, t => { const u = t / 0.3, sw = ease(Math.min(1, u * 1.7)), fade = u < 0.5 ? 1 : 1 - (u - 0.5) / 0.5;
+      layers.forEach(m => { m.quaternion.copy(camera.quaternion); m.rotateZ(from + way * sw * 1.5); const z = m.userData.s * (0.75 + sw * 0.5); m.scale.set(z, z * 0.92, 1); m.material.opacity = m.userData.o * fade; }); });
+    for (let i = 0; i < 7; i++) { const a = from + way * (i * 0.26 + 0.3), x = Math.cos(a), y = Math.sin(a);
+      LIT.emit(at.x + x * 0.5, at.y + y * 0.5, at.z, x * 1.7, y * 1.7 + 0.4, rnd(0.4), i % 2 ? h : 0xffffff, { tile: 1, size: 0.16, end: 0.02, life: 0.42, drag: 2, delay: i * 0.025, spin: rnd(10) }); }
   }
   /* 远程: light gathers at its mouth first */
   function charge(me, el) {
-    const [c, h] = EL[el], at = mouthOf(me), list = [], core = glow(h, 0.1, 1, list), halo = glow(c, 0.2, 0.8, list), motes = [];
+    const [c, h] = EL[el], at = mouthOf(me), list = [], core = glow(h, 0.1, 1, list), halo = glow(c, 0.2, 0.8, list, true);
     core.position.copy(at); halo.position.copy(at);
-    for (let i = 0; i < 6; i++) { const s = glow(h, 0.07, 1, list); motes.push({ s, a: i / 6 * Math.PI * 2 }); }
-    spawn(0.2, list, t => { const u = t / 0.2; core.scale.setScalar(0.12 + u * 0.3); halo.scale.setScalar(0.25 + u * 0.7);
-      motes.forEach(m => { const r = 0.55 * (1 - u); m.s.position.set(at.x + Math.cos(m.a + u * 4) * r, at.y + Math.sin(m.a + u * 4) * r, at.z); }); });
+    for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283, x = Math.cos(a) * 0.6, y = Math.sin(a) * 0.6, z = rnd(0.3);
+      LIT.emit(at.x + x, at.y + y, at.z + z, -x / 0.2, -y / 0.2, -z / 0.2, i % 2 ? h : 0xffffff, { tile: 1, size: 0.1, end: 0.05, life: 0.2, spin: rnd(8) }); }
+    spawn(0.2, list, t => { const u = t / 0.2; core.scale.setScalar(0.12 + u * 0.3); halo.scale.setScalar(0.25 + u * 0.7); });
   }
-  function ember(at, color) {
-    const list = [], s = glow(color, 0.12 + Math.random() * 0.08, 0.9, list, true), v = new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.6 + Math.random() * 0.5, (Math.random() - 0.5) * 0.4); s.position.copy(at);
-    let last = 0; spawn(0.4, list, t => { const dt = t - last; last = t; s.position.addScaledVector(v, dt); s.material.opacity = 0.9 * (1 - t / 0.4); s.scale.setScalar(s.scale.x * 0.97); });
+  function ember(at, color, delay) {
+    INK.emit(at.x, at.y, at.z, rnd(0.4), 0.6 + Math.random() * 0.5, rnd(0.4), color, { tile: 2, size: 0.3 + Math.random() * 0.1, end: 0.04, life: 0.5, alpha: 1, delay: delay || 0 });
+    LIT.emit(at.x, at.y, at.z, rnd(0.5), 0.8 + Math.random() * 0.5, rnd(0.4), 0xffffff, { tile: 1, size: 0.1, end: 0.02, life: 0.45, delay: (delay || 0) + 0.05, spin: rnd(8) });
   }
-  /* a fireball, a water orb or a light orb with a trail */
+  /* water bursting on what it hits */
+  function splash(at, c, h) {
+    spray(16, 2.6, (vx, vy, vz, i) => { INK.emit(at.x, at.y, at.z, vx, vy * 1.2, vz, i % 3 ? c : h, { size: 0.13, end: 0.05, life: 0.6, grav: 7, drag: 0.6 });
+      if (i % 2) LIT.emit(at.x, at.y, at.z, vx, vy, vz, 0xffffff, { tile: 1, size: 0.12, end: 0.02, life: 0.45, grav: 6, spin: rnd(8) }); });
+  }
+  /* a fireball, a water orb or a light orb: a glowing head that sheds flames, droplets or sparkles behind it */
   function orb(me, foe, el, big) {
     const [c, h] = EL[el], from = mouthOf(me), to = chestOf(foe), list = [], k = big ? 1.45 : 1, fly = flyOf[el] || 0.42;
-    const halo = glow(c, 0.75 * k, 0.95, list), trail = [];
-    for (let i = 0; i < 8; i++) trail.push(glow(i % 2 ? h : c, 0.5 * k * (1 - i / 9), 0.75 * (1 - i / 8), list, true));
-    const ball = add(new THREE.Mesh(ballGeo, new THREE.MeshBasicMaterial({ color: c })), list), core = add(new THREE.Mesh(ballGeo, new THREE.MeshBasicMaterial({ color: 0xffffff })), list);
-    ball.scale.setScalar(0.14 * k); core.scale.setScalar(0.08 * k);
-    const path = [], v = new THREE.Vector3();
-    spawn(fly, list, t => { const u = t / fly; arcAt(from, to, ease(u), 0.3, v); path.unshift(v.clone()); if (path.length > 16) path.pop();
-      core.position.copy(v).setZ(v.z + 0.06); ball.position.copy(v); halo.position.copy(v); halo.scale.setScalar(0.75 * k * (1 + Math.sin(t * 45) * 0.12));
-      trail.forEach((s, i) => s.position.copy(path[Math.min(path.length - 1, i * 2)]));
-      if (el === 'f' && Math.random() < 0.6) ember(v, Math.random() < 0.5 ? c : h); });
-    if (el === 'w') setTimeout(() => { sparks(to, h, 14, 0.08, 2.8); ground(foe, h, 0.5); }, fly * 1000);
+    const halo = glow(c, 0.85 * k, 0.9, list, true), mid = glow(h, 0.55 * k, 0.95, list), core = glow(0xffffff, 0.26 * k, 1, list);
+    const v = new THREE.Vector3(); let last = 0;
+    spawn(fly, list, t => { const u = t / fly, dt = t - last, pulse = 1 + Math.sin(t * 45) * 0.1; last = t; arcAt(from, to, ease(u), 0.3, v);
+      halo.position.copy(v); mid.position.copy(v); core.position.copy(v).setZ(v.z + 0.05); halo.scale.setScalar(0.85 * k * pulse); mid.scale.setScalar(0.55 * k * pulse);
+      for (let i = 0, m = Math.max(1, Math.round(dt * 90)); i < m; i++) {
+        if (el === 'f') { INK.emit(v.x + rnd(0.1), v.y + rnd(0.1), v.z, rnd(0.3), 0.5 + Math.random() * 0.4, rnd(0.3), i % 2 ? c : h, { tile: 2, size: 0.5 * k, end: 0.05, life: 0.36, alpha: 0.95 });
+          if (i % 2) LIT.emit(v.x, v.y, v.z, rnd(0.8), 0.6 + Math.random() * 0.6, rnd(0.8), 0xfff0b0, { tile: 1, size: 0.11, end: 0.02, life: 0.35, spin: rnd(8) }); }
+        else if (el === 'w') { INK.emit(v.x + rnd(0.08), v.y + rnd(0.08), v.z, rnd(0.3), rnd(0.3), rnd(0.3), c, { size: 0.36 * k, end: 0.04, life: 0.32, alpha: 0.8 });
+          if (i % 2) LIT.emit(v.x, v.y, v.z, rnd(0.6), rnd(0.6), rnd(0.6), 0xffffff, { tile: 1, size: 0.1, end: 0.02, life: 0.35, grav: 1.5, spin: rnd(6) }); }
+        else { LIT.emit(v.x, v.y, v.z, rnd(0.5), rnd(0.5), rnd(0.5), h, { tile: 1, size: 0.16 * k, end: 0.02, life: 0.35, spin: rnd(8) });
+          INK.emit(v.x, v.y, v.z, rnd(0.2), rnd(0.2), rnd(0.2), c, { size: 0.24 * k, end: 0.03, life: 0.25, alpha: 0.6 }); }
+      } });
+    if (el === 'w') setTimeout(() => { splash(to, c, h); ground(foe, h, 0.5); }, fly * 1000);
   }
-  /* 风: wind blades spinning across */
+  /* 风: wind blades spinning across, leaving streaks of air */
   function blades(me, foe, el, big) {
     const [c, h] = EL[el], from = mouthOf(me), to = chestOf(foe), list = [], fly = flyOf.a, bs = [];
     for (let i = 0; i < (big ? 4 : 3); i++) { const m = add(new THREE.Mesh(bladeGeo, additive(i % 2 ? 0xffffff : c, 0.95, { blending: THREE.NormalBlending })), list); m.visible = false; bs.push({ m, lag: i * 0.06, y: (i - 1) * 0.16 }); }
     const v = new THREE.Vector3();
     spawn(fly + 0.2, list, t => bs.forEach(b => { const u = (t - b.lag) / fly; b.m.visible = u > 0 && u < 1; if (!b.m.visible) return;
-      v.lerpVectors(from, to, u); v.y += b.y + Math.sin(u * Math.PI) * 0.15; b.m.position.copy(v); b.m.rotation.z = t * 22 * me.dir; b.m.scale.setScalar(big ? 0.75 : 0.6); }));
+      v.lerpVectors(from, to, u); v.y += b.y + Math.sin(u * Math.PI) * 0.15; b.m.position.copy(v); b.m.rotation.z = t * 22 * me.dir; b.m.scale.setScalar(big ? 0.75 : 0.6);
+      LIT.emit(v.x, v.y, v.z, -me.dir * 0.6, rnd(0.3), rnd(0.3), h, { tile: 1, size: 0.12, end: 0.02, life: 0.3, spin: rnd(8) }); }));
   }
-  /* 土: rocks burst out of the ground round it */
+  /* 土: rocks burst out of the ground round it, throwing up grit */
   function rocks(foe, el, big) {
     const [c] = EL[el], at = chestOf(foe), list = [], rs = [];
     for (let i = 0; i < (big ? 7 : 5); i++) { const m = add(new THREE.Mesh(rockGeo, K.toon(i % 2 ? 0x9b8466 : 0x7d6a52)), list); const a = i / (big ? 7 : 5) * Math.PI * 2;
       m.position.set(at.x + Math.cos(a) * 0.55, -0.2, Math.sin(a) * 0.4); m.scale.setScalar(0.7 + Math.random() * 0.7); rs.push({ m, a, top: 0.5 + Math.random() * 0.5, spin: Math.random() * 6 }); }
     spawn(0.75, list, t => rs.forEach(r => { const u = t / 0.75; r.m.position.y = -0.2 + Math.sin(Math.min(1, u * 1.4) * Math.PI) * r.top; r.m.rotation.set(t * r.spin, t * r.spin * 0.6, 0); }));
+    for (let i = 0; i < 14; i++) INK.emit(at.x + rnd(1), 0.05, rnd(0.6), rnd(1.6), 2 + Math.random() * 1.6, rnd(0.8), i % 3 ? 0x8d7457 : c, { size: 0.09, end: 0.06, life: 0.75, grav: 7 });
     ground(foe, c, 0.9); dust(foe, 8);
   }
   /* 圣灵 and the winner: a pillar of light from the sky */
   function pillar(p, color, life, big) {
     const at = chestOf(p), list = [], col = add(new THREE.Mesh(tubeGeo, additive(color, 0)), list), core = add(new THREE.Mesh(tubeGeo, additive(0xffffff, 0)), list);
     col.position.set(at.x, 3, 0); core.position.copy(col.position);
+    for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, r = big ? 0.5 : 0.35; LIT.emit(at.x + Math.cos(a) * r, 0.1, Math.sin(a) * r * 0.7, 0, 2.2 + Math.random() * 1.4, 0, i % 3 ? color : 0xffffff, { tile: 1, size: 0.15, end: 0.03, life: 0.8, delay: Math.random() * life * 0.5, spin: rnd(6) }); }
     spawn(life, list, t => { const u = t / life, a = u < 0.15 ? u / 0.15 : 1 - (u - 0.15) / 0.85, w = big ? 0.7 : 0.5;
       col.scale.set(w * (1 - u * 0.4), 6.5, w * (1 - u * 0.4)); core.scale.set(w * 0.35, 6.5, w * 0.35); col.material.opacity = 0.45 * a; core.material.opacity = 0.6 * a; });
     ground(p, color, 0.8);
@@ -394,47 +478,51 @@ async function start() {
     spawn(0.6, list, t => { const u = t / 0.6; m.scale.setScalar(0.2 + u * size * 1.6); m.material.opacity = 0.8 * (1 - u); });
   }
   function dust(p, n) {
-    const list = [], ps = [];
-    for (let i = 0; i < n; i++) { const s = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xcdbb9c, transparent: true, depthWrite: false, opacity: 0.8 })), list), a = i / n * Math.PI * 2;
-      s.position.set(p.root.position.x, 0.12, p.root.position.z); ps.push({ s, v: new THREE.Vector3(Math.cos(a) * 1.3, 0.25, Math.sin(a) * 0.7) }); }
-    let last = 0; spawn(0.7, list, t => { const dt = t - last; last = t; ps.forEach(q => { q.s.position.addScaledVector(q.v, dt); q.s.scale.setScalar(0.3 + t * 0.9); q.s.material.opacity = 0.8 * (1 - t / 0.7); }); });
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; INK.emit(p.root.position.x, 0.12, p.root.position.z, Math.cos(a) * 1.3, 0.25, Math.sin(a) * 0.7, 0xcdbb9c, { tile: 2, size: 0.3, end: 1.1, life: 0.7, alpha: 0.75, drag: 1.2 }); }
   }
-  /* 回血: green light rising round it */
+  /* 回血: green sparkles and light rising round it */
   function healFx(p) {
-    const list = [], c = chestOf(p), ps = [];
-    for (let i = 0; i < 12; i++) { const s = glow(i % 3 ? 0x7dffb2 : 0xffffff, 0.1 + Math.random() * 0.07, 0, list); ps.push({ s, a: i / 12 * Math.PI * 2, lag: Math.random() * 0.35 }); }
-    spawn(1.2, list, t => ps.forEach(q => { const k = (t - q.lag) / 0.8; if (k < 0 || k > 1) { q.s.material.opacity = 0; return; }
-      q.s.position.set(c.x + Math.cos(q.a + k * 3) * 0.6, 0.1 + k * 1.7, Math.sin(q.a + k * 3) * 0.45); q.s.material.opacity = Math.sin(k * Math.PI); }));
+    const c = chestOf(p);
+    for (let i = 0; i < 20; i++) { const a = i / 20 * 6.283, d = Math.random() * 0.45, x = Math.cos(a), z = Math.sin(a);
+      LIT.emit(c.x + x * 0.6, 0.1, z * 0.45, -x * 0.15, 1.6 + Math.random() * 0.6, -z * 0.1, i % 3 ? 0x8dffbe : 0xffffff, { tile: 1, size: 0.17, end: 0.04, life: 0.85, delay: d, spin: rnd(6) });
+      if (i % 2) INK.emit(c.x + x * 0.55, 0.1, z * 0.4, 0, 1.3 + Math.random() * 0.5, 0, 0x3fdc8a, { size: 0.22, end: 0.05, life: 0.8, alpha: 0.7, delay: d }); }
     ground(p, 0x7dffb2, 0.7);
   }
-  /* 护体: a shield of light pops up round it */
+  /* 护体: a bubble of light pops up round it, bright at the rim, with a band of light running up it */
+  const shieldMat = (color, rim) => new THREE.ShaderMaterial({ uniforms: { color: { value: new THREE.Color(color) }, rim: { value: new THREE.Color(rim) }, opacity: { value: 0 }, time: { value: 0 } }, transparent: true, depthWrite: false,
+    vertexShader: 'varying vec3 vN; varying vec3 vV; varying float vY; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); vY = position.y; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'uniform vec3 color; uniform vec3 rim; uniform float opacity; uniform float time; varying vec3 vN; varying vec3 vV; varying float vY;\n' +
+      'void main() { float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0), band = smoothstep(0.82, 1.0, sin(vY * 9.0 - time * 7.0));\n' +
+      '  gl_FragColor = vec4(mix(color, rim, f) + band * 0.4, (0.08 + f * 0.85 + band * 0.2) * opacity); }' });
   function guardFx(p, el) {
-    const [c, h] = EL[el], list = [], at = chestOf(p).setY(0.72);
-    const shell = add(new THREE.Mesh(shieldGeo, additive(c, 0.16)), list), wire = add(new THREE.Mesh(shieldGeo, additive(h, 0.6, { wireframe: true })), list);
-    shell.position.copy(at); wire.position.copy(at);
+    const [c, h] = EL[el], list = [], at = chestOf(p).setY(0.72), m = add(new THREE.Mesh(ballGeo, shieldMat(c, h)), list); m.position.copy(at);
     spawn(1.2, list, t => { const pop = t < 0.22 ? ease(t / 0.22) * 1.12 : Math.max(1, 1.12 - (t - 0.22) * 0.6), fade = t > 0.85 ? 1 - (t - 0.85) / 0.35 : 1;
-      shell.scale.setScalar(pop * 0.98); wire.scale.setScalar(pop); wire.rotation.y = t * 0.9; shell.material.opacity = 0.16 * fade; wire.material.opacity = 0.6 * fade; });
+      m.scale.setScalar(pop * 0.95); m.material.uniforms.opacity.value = fade; m.material.uniforms.time.value = t; });
+    for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283, x = Math.cos(a), z = Math.sin(a);
+      LIT.emit(at.x + x * 0.9, at.y + rnd(0.8), z * 0.6, -x * 0.4, 0.3, -z * 0.3, h, { tile: 1, size: 0.15, end: 0.02, life: 0.6, delay: Math.random() * 0.3, spin: rnd(8) }); }
   }
-  /* 蓄力: its colour rises round it like flames */
+  /* 蓄力: flames of its colour rise round it */
   function powerFx(p, el) {
-    const [c, h] = EL[el], list = [], at = chestOf(p), ps = [];
-    for (let i = 0; i < 14; i++) { const s = glow(i % 2 ? c : h, 0.16, 0, list); ps.push({ s, x: (Math.random() - 0.5) * 0.9, z: (Math.random() - 0.5) * 0.5, lag: Math.random() * 0.5 }); }
-    spawn(1.1, list, t => ps.forEach(q => { const k = (t - q.lag) / 0.55; if (k < 0 || k > 1) { q.s.material.opacity = 0; return; }
-      q.s.position.set(at.x + q.x * (1 - k * 0.5), 0.05 + k * 1.5, q.z); q.s.scale.setScalar(0.22 * (1 - k * 0.6)); q.s.material.opacity = Math.sin(k * Math.PI) * 0.9; }));
+    const [c, h] = EL[el], at = chestOf(p), list = [], aura = glow(c, 1.6, 0, list, true), hot = glow(h, 1.1, 0, list); aura.position.copy(at).setZ(-0.2); hot.position.copy(at).setZ(-0.15);
+    spawn(1, list, t => { const a = Math.sin(Math.min(1, t) * Math.PI) * (0.85 + Math.sin(t * 30) * 0.15); aura.material.opacity = 0.55 * a; hot.material.opacity = 0.6 * a; aura.scale.setScalar(1.5 + t * 0.4); });
+    for (let i = 0; i < 30; i++) { const x = rnd(0.9), z = rnd(0.5), d = Math.random() * 0.55;
+      INK.emit(at.x + x, 0.08, z, -x * 0.4, 1.9 + Math.random() * 0.8, 0, i % 3 ? c : h, { tile: 2, size: 0.5, end: 0.06, life: 0.65, alpha: 0.95, delay: d, drag: 0.8 });
+      if (i % 2) LIT.emit(at.x + x * 0.8, 0.1, z, 0, 2.2 + Math.random(), 0, 0xffffff, { tile: 1, size: 0.12, end: 0.02, life: 0.55, delay: d, spin: rnd(8) }); }
     ground(p, c, 0.7);
   }
   /* 麻痹 / 动弹不得: little stars going round its head */
   function stunFx(p) {
     const list = [], at = mouthOf(p).setX(p.root.position.x), ss = [];
-    for (let i = 0; i < 4; i++) ss.push(glow(0xffe45c, 0.14, 1, list));
-    spawn(0.95, list, t => ss.forEach((s, i) => { const a = t * 7 + i / 4 * Math.PI * 2; s.position.set(at.x + Math.cos(a) * 0.35, at.y + 0.42, Math.sin(a) * 0.25); s.material.opacity = Math.min(1, (0.95 - t) * 4); }));
+    for (let i = 0; i < 4; i++) ss.push([sprite(starTex, 0xffc61a, 0.24, 1, list, true), glow(0xffffff, 0.16, 0.9, list)]);
+    spawn(0.95, list, t => ss.forEach((pair, i) => { const a = t * 7 + i / 4 * Math.PI * 2, o = Math.min(1, (0.95 - t) * 4); pair.forEach(s => { s.position.set(at.x + Math.cos(a) * 0.38, at.y + 0.45, 0.3 + Math.sin(a) * 0.25); s.material.opacity = o; s.material.rotation = t * 5; }); }));
   }
   /* 灼烧 orange, 中毒 purple, rising off it */
-  function burnFx(p, poison) { const at = chestOf(p); for (let i = 0; i < 8; i++) setTimeout(() => ember(at.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.4, 0.2)), poison ? (i % 2 ? 0xb36bff : 0x7cd65a) : (i % 2 ? 0xff7a2a : 0xffd36b)), i * 45); }
+  function burnFx(p, poison) { const at = chestOf(p); for (let i = 0; i < 14; i++) ember(at.clone().add(new THREE.Vector3(rnd(0.7), rnd(0.5), 0.55)), poison ? (i % 2 ? 0xb36bff : 0x7cd65a) : (i % 2 ? 0xff7a2a : 0xffd36b), i * 0.045); }
   /* coming on: drops in with a bounce and a puff of dust */
   function introFx(p, delay) { p.intro = clock() + delay; setTimeout(() => { dust(p, 6); ground(p, 0xffe9b0, 0.6); kick(); }, (delay + 0.3) * 1000); }
-  const motes = []; for (let i = 0; i < 12; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xfff1c4, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
-    s.scale.setScalar(0.05 + Math.random() * 0.07); s.position.set((Math.random() - 0.5) * 8, Math.random() * 3.6, -3 + Math.random() * 3.2); scene.add(s); motes.push({ s, v: 0.12 + Math.random() * 0.18, ph: Math.random() * 9 }); }
+  /* drifting motes of light in the air: one draw call for all of them */
+  const MOTES = points(12, THREE.AdditiveBlending, 4), motes = [];
+  for (let i = 0; i < 12; i++) { MOTES.tint.array.set([1, 0.945, 0.77, 0], i * 4); MOTES.size.array[i] = 0.05 + Math.random() * 0.07; motes.push({ x: (Math.random() - 0.5) * 8, y: Math.random() * 3.6, z: -3 + Math.random() * 3.2, v: 0.12 + Math.random() * 0.18, ph: Math.random() * 9 }); }
 
   addEventListener('message', e => {
     if (e.origin !== location.origin || e.source !== parent || !e.data || typeof e.data.type !== 'string') return;
@@ -442,7 +530,7 @@ async function start() {
     if (d.type === 'arena:step' && (d.by === 0 || d.by === 1)) {
       const me = P[d.by], foe = P[1 - d.by], el = elOf[d.by], big = BIG.has(d.move) || !!d.crit, n = Math.max(1, Math.min(3, d.n || 1)); me.skill = d.move;
       /* the move lands `at` seconds from now (each further hit a little later) */
-      const land = at => { for (let i = 0; i < n; i++) setTimeout(() => { play(foe, d.miss ? 'dodge' : 'hurt', 0.6); if (!d.miss) { burst(foe, el, big); if (big || i === n - 1 && d.crit) shake(d.crit ? 0.34 : 0.22); } kick(); }, (at + i * 0.16) * 1000); };
+      const land = at => { for (let i = 0; i < n; i++) setTimeout(() => { play(foe, d.miss ? 'dodge' : 'hurt', 0.6); if (!d.miss) { burst(foe, el, big); if (big || i === n - 1 && d.crit) { shake(d.crit ? 0.34 : 0.22); hitStop(d.crit ? 0.09 : 0.06); } } kick(); }, (at + i * 0.16) * 1000); };
       if (d.passive) { play(me, d.heal ? 'heal' : 'buff', 0.8); if (d.heal) healFx(me); else powerFx(me, el); if (d.hit && !d.miss) land(0.25); }
       else if (d.stunned) { play(me, 'dizzy', 0.9); stunFx(me); }
       else if (d.foiled) play(me, 'whiff', 0.8);
@@ -517,8 +605,10 @@ async function start() {
       B.wings.forEach(w => { w.rotation.z = w.userData.s * ((B.hover ? 0.42 : 0.06) + flap * 0.9); });
       if (B.tail) B.tail.rotation.y = Math.sin(now * 2.4 + p.dir) * 0.15;
       if (B.update) B.update(now, dt, { hop, sleep: p.down, pet: false, act: p.act, skill:p.skill, mood: null });
-      B.g.traverse(o => { if (o.material && o.material.emissive && o.userData.baseEm === undefined) o.userData.baseEm = o.material.emissiveIntensity || 0;
-        if (o.material && o.material.emissive) o.material.emissiveIntensity = o.userData.baseEm + p.glow * 0.5 + p.flash * 1.2; });
+      /* glowing (回血) or flashing (struck): only walk the model when the glow changes, not every frame standing still */
+      const em = p.glow * 0.5 + p.flash * 1.2;
+      if (em !== p.em) { p.em = em; B.g.traverse(o => { if (o.material && o.material.emissive && o.userData.baseEm === undefined) o.userData.baseEm = o.material.emissiveIntensity || 0;
+        if (o.material && o.material.emissive) o.material.emissiveIntensity = o.userData.baseEm + em; }); }
       /* struck: a white flash over it */
       if (!p.hitGlow) { p.hitGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); scene.add(p.hitGlow); }
       p.hitGlow.material.opacity = p.flash * 0.75; p.hitGlow.visible = p.flash > 0; p.hitGlow.position.set(p.root.position.x, 0.75, 0.3); p.hitGlow.scale.setScalar(1.7 + (1 - p.flash) * 0.5);
@@ -530,12 +620,15 @@ async function start() {
     camera.position.set(cam.fx * 0.5 + sx, 2.3 - cam.zoom * 0.5 + sy, cam.dist * (1 - cam.zoom)); camera.lookAt(cam.fx * 0.8, 0.7 - cam.zoom * 0.1, 0);
     if (Math.abs(cam.tx - cam.fx) > 0.005 || Math.abs(cam.tz - cam.zoom) > 0.002 || cam.shake) busy = true;
     rune.rotation.z += dt * 0.06; runeGlow = Math.max(0, runeGlow - dt * 1.5); rune.material.opacity = 0.5 + runeGlow * 0.4 + Math.sin(now * 1.6) * 0.06;
-    motes.forEach(m => { m.s.position.y += dt * m.v; if (m.s.position.y > 3.8) m.s.position.y = 0; m.s.position.x += Math.sin(now * 0.6 + m.ph) * dt * 0.08; m.s.material.opacity = 0.65 * Math.sin(Math.min(1, m.s.position.y / 3.8) * Math.PI); });
+    motes.forEach((m, i) => { m.y += dt * m.v; if (m.y > 3.8) m.y = 0; m.x += Math.sin(now * 0.6 + m.ph) * dt * 0.08;
+      MOTES.pos.array[i * 3] = m.x; MOTES.pos.array[i * 3 + 1] = m.y; MOTES.pos.array[i * 3 + 2] = m.z; MOTES.tint.array[i * 4 + 3] = 0.65 * Math.sin(Math.min(1, m.y / 3.8) * Math.PI); });
+    MOTES.flush();
+    const sparked = INK.step(dt), lit = LIT.step(dt);
     for (let i = FX.length - 1; i >= 0; i--) {
       const f = FX[i], t = now - f.t0;
       if (t >= f.dur) { endFx(f); FX.splice(i, 1); } else f.step(t);
     }
-    return busy || FX.length > 0;
+    return busy || FX.length > 0 || sparked || lit;
   }
 
   function resize() {
@@ -547,22 +640,26 @@ async function start() {
       const edge = Math.max(Math.abs(modelBounds.min.x), Math.abs(modelBounds.max.x)) + 0.4;
       distance = Math.max(distance, Math.max(0, modelBounds.max.z) + edge / (Math.tan(16 * Math.PI / 180) * camera.aspect));
     }
+    ptScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / (2 * Math.tan(camera.fov * Math.PI / 360));
     cam.dist = distance; camera.position.set(cam.fx * 0.5, 2.3 - cam.zoom * 0.5, distance * (1 - cam.zoom));
     camera.lookAt(cam.fx * 0.8, 0.7, 0); camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(canvas); resize();
 
-  let raf = 0, last = clock(), drawn = 0, idle = 0;
+  let raf = 0, last = real(), drawn = 0, idle = 0;
   function frame() {
     raf = 0; if (document.hidden) return;
-    const now = clock();
-    if (now - drawn >= 1 / 30 - 0.004) { const busy = update(now, Math.min(0.05, now - last)); last = now; drawn = now; renderer.render(scene, camera); idle = busy ? 0 : idle + 1; }
+    const now = real();
+    if (now - drawn >= 1 / 30 - 0.004) {
+      const held = now < stopUntil, step = held ? 0 : Math.min(0.12, now - last); gameTime += step; last = now; drawn = now;
+      const busy = update(gameTime, Math.min(0.05, step)); renderer.render(scene, camera); idle = busy || held ? 0 : idle + 1;
+    }
     /* standing still they only breathe and blink while the rune turns and the motes drift: about 12 frames a second is
        enough (2026-12-13: the new stage costs about a fifth more a frame, so it is drawn less often when nothing happens
        and costs less than the old one did standing still) */
     raf = idle > 30 ? (setTimeout(() => { raf = 0; kick(); }, 80), -1) : requestAnimationFrame(frame);
   }
-  function kick() { if (!raf && !document.hidden) { last = clock(); raf = requestAnimationFrame(frame); } }
+  function kick() { if (!raf && !document.hidden) { if (real() - last > 0.25) last = real(); raf = requestAnimationFrame(frame); } }
   document.addEventListener('visibilitychange', kick);
   P.forEach((p, i) => introFx(p, 0.1 + i * 0.15));
   kick();
