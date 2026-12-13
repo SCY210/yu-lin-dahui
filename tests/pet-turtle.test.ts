@@ -8,7 +8,7 @@ function pet(kind:DuelFighter['kind'],stage:FightStage='baby'):DuelFighter{
 }
 
 test('第 34 版玄甲首回合仍抢先，只挡一招，旧战报和熊猫仍挡两招',()=>{
- assert.equal(battleRulesVersion,41);
+ assert.equal(battleRulesVersion,42);
  const opening=(kind:'turtle'|'panda',v:number)=>fight(pet(kind),pet('tiger'),1,v).steps.slice(0,4);
  const old=opening('turtle',33),now=opening('turtle',34);
  assert.deepEqual(now.map(s=>s.move),['shell','swipe','slam','rend']);

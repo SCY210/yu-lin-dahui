@@ -38,7 +38,7 @@ try{
   await mount(React.createElement(PetBattleSection,{data:data(battle({opponents:many})),open,run,busy:false}));
   assert.equal(buttons().filter(b=>text(b)==='光顾').length,6);assert.ok(!page().includes('球友0'),'the knocked-out one goes to the end');
   await act(()=>button('看全部 9 位球友').props.onClick());assert.equal(buttons().filter(b=>text(b)==='光顾').length,9);
-  assert.ok(!page().includes('首领战'),'no raid, no switch');}
+  assert.ok(!button('首领战'),'no raid, no switch');}
  // 约战 apart from 自动斗法 (宗主 2026-12-11): an invite opens on 约战; 自动斗法 still has the opponents
  {globalThis.document={visibilityState:'hidden',addEventListener(){},removeEventListener(){}}; // the lobby count waits for a visible page
   const invite={sizes:[1,2,3],roster:3,logs:[],current:{id:'d1',status:'pending',mine:false,fromName:'阿B',toName:'我',size:1}};
@@ -145,10 +145,11 @@ try{
  await act(()=>button('回放').props.onClick());
  assert.ok(page().includes('刚更新的规则')&&!page().includes('很早以前'));assert.ok(button('刷新'));
  // 赢了回血: at the end of a recent battle the winner's bar shows the 气血 it kept, half of what it lost back
- {const attacker=side('me','fire','adult','焰团'),defender=side('B','qilin','adult','');let seed=1,r=fight(attacker,defender,seed);
-  while(!(r.winner===0&&r.hp[0]<attacker.hp-1))r=fight(attacker,defender,++seed);
+ {const attacker=side('me','fire','adult','焰团'),defender=side('B','qing','adult','');let seed=1,r=fight(attacker,defender,seed);
+  while(seed<1000&&!(r.winner===0&&r.hp[0]<attacker.hp-1))r=fight(attacker,defender,++seed);
+  assert.ok(r.winner===0&&r.hp[0]<attacker.hp-1);
   const kept=winnerHp(0,attacker.hp,r.hp[0],attacker.max);
-  await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[log({v:battleRulesVersion,seed,at:Date.parse('2026-12-11T20:00:00Z'),winner:0,knockout:r.knockout})]})),open,run,busy:false}));
+  await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[log({v:battleRulesVersion,seed,defender,at:Date.parse('2026-12-11T20:00:00Z'),winner:0,knockout:r.knockout})]})),open,run,busy:false}));
   await act(()=>button('回放').props.onClick());await act(()=>button('跳过').props.onClick());
   assert.ok(page().includes(`赢了，回复上限 50% 的气血，现在 ${kept}`),page());assert.ok(page().includes(`${kept}/${attacker.max}`));}
  // The pet panel: 气血, marks, moves locked by stage, and the two pills.

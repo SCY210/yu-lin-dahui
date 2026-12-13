@@ -28,6 +28,18 @@ export const petCatalog=[
  {id:'feiyue',label:'绯月九尾',name:'绒绒',element:'风火',pool:'gift'},
 ] as const;
 export type PetKind=typeof petCatalog[number]['id'];
+/** 战斗品级与获得途径分开，调整品级不改变蛋池和亲密曲线。 */
+export const petGrades=['白','绿','蓝','紫','红','金','传说'] as const;
+export type PetGrade=typeof petGrades[number];
+export const petGrade:Record<PetKind,PetGrade>={
+ qing:'白',fire:'白',water:'白',
+ duck:'绿',moon:'绿',axolotl:'绿',
+ fairy:'蓝',psyduck:'蓝',pikachu:'蓝',
+ wolf:'紫',panda:'紫',leopard:'紫',
+ dragon:'红',phoenix:'红',qilin:'红',tiger:'红',turtle:'红',kun:'红',
+ feiyue:'金',baize:'金',fuzhu:'金',bifang:'金',dijiang:'金',
+ arceus:'传说',puni:'传说',
+};
 export const petKinds=petCatalog.map(p=>p.id) as [PetKind,...PetKind[]];
 /** The free egg every member draws once comes from these; rare pets are not given out yet, gift pets only by the owner. */
 export const petDrawPool:PetKind[]=petCatalog.filter(p=>p.pool==='draw').map(p=>p.id);

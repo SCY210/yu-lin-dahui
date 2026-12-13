@@ -5,7 +5,7 @@ import {baizeBook,bookFull,isBaize,elementOf,movesOf,skillLevelOf} from '../lib/
 import {duelElement,readySkills,type DuelFighter,type DuelMove,type DuelState} from '../lib/domain/pet-duel-rules';
 import {duelEndText,duelStepText} from '../lib/client/pet-duel';
 import {holdReplayOpen} from '../lib/client/pet-news';
-import {PetMark} from './pet-mark';
+import {PetGradeBadge,PetMark} from './pet-mark';
 import {DuelStage} from './pet-duel-stage';
 import './pet-duel.css';
 
@@ -77,7 +77,7 @@ function Picking({view,order,setOrder,left,send}:{view:RoomView;order:string[];s
  return <div className="pd-pick">
   <p><b>选 {view.size} 只出战</b>，按点的顺序上场，第一只先上。<span className="pd-clock">{left??''} 秒</span></p>
   <ul className="pd-roster">{view.roster.map(p=>{const at=order.indexOf(p.petId);return <li key={p.petId}><button type="button" className={at>=0?'primary':'ghost'} onClick={()=>toggle(p.petId)} aria-pressed={at>=0}>
-   <PetMark kind={p.kind} stage={p.stage} size="ring"/><span><b>{at>=0?`${at+1}. `:''}{p.name||label(p.kind)}</b><small>{label(p.kind)} · {elementOf(p.kind)} · {petStageNames[p.stage]} Lv.{p.level} · 气血 {p.hp}/{p.max}</small></span></button></li>})}</ul>
+   <PetMark kind={p.kind} stage={p.stage} size="ring"/><span><b>{at>=0?`${at+1}. `:''}{p.name||label(p.kind)} <PetGradeBadge kind={p.kind}/></b><small>{label(p.kind)} · {elementOf(p.kind)} · {petStageNames[p.stage]} Lv.{p.level} · 气血 {p.hp}/{p.max}</small></span></button></li>})}</ul>
   <button type="button" className="primary" disabled={order.length!==view.size} onClick={()=>send({t:'pick',pets:order})}>就这 {view.size} 只</button>
   <p className="pet-note">20 秒内没选好，就按亲密从高到低自动上场。</p>
  </div>;

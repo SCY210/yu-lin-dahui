@@ -671,12 +671,12 @@ test('绯月九尾随阶段解锁四招，风火双系，战报可以复现',()=
 // 白泽比能买到的灵宠（灵蛋、宝可梦灵蛋、昆仑灵蛋）都略强，只比阿尔宙斯弱：对同档平均约 59%（它们各约五成，鲲鹏、皮皮最高约 55%）。
 // v29（2026-12-12 宗主：白泽太弱了，加点机制）：白泽有了洞悉万物等三项机制，和阿尔宙斯同一档，对同档约 63%。
 // v32（2026-12-12 宗主：去掉越级，技能倍数和数值提升）：白泽比阿尔宙斯强，对同档成年约 76%、化形约 81%。
-test('同档斗法（v33，白泽 v39 调高，九尾 v41 狐媚）：三大护法约五成，白泽和九尾比阿尔宙斯强',()=>{
+test('品级启用前的同档斗法（v33，白泽 v39 调高，九尾 v41 狐媚）：三大护法约五成，白泽和九尾比阿尔宙斯强',()=>{
  const tier=['dragon','phoenix','qilin','tiger','turtle','kun','axolotl','moon','fairy','psyduck','pikachu','wolf','panda','leopard'] as const;
  type K=typeof tier[number]|'baize'|'arceus'|'feiyue';
  const rate=(a:K,stage:'baby'|'adult'|'ascend')=>{let w=0,c=0;
   for(const level of [5,20,30])for(const b of tier){if(b===a)continue;for(let i=0;i<40;i++){const ma=petMaxHp(a,stage,level),mb=petMaxHp(b,stage,level),flip=i%2===1,seed=(i*7919+level*104729+13)>>>0;
-   const r=flip?fight({kind:b,stage,level,hp:mb,max:mb},{kind:a,stage,level,hp:ma,max:ma},seed):fight({kind:a,stage,level,hp:ma,max:ma},{kind:b,stage,level,hp:mb,max:mb},seed);
+   const r=flip?fight({kind:b,stage,level,hp:mb,max:mb},{kind:a,stage,level,hp:ma,max:ma},seed,41):fight({kind:a,stage,level,hp:ma,max:ma},{kind:b,stage,level,hp:mb,max:mb},seed,41);
    if((r.winner===0)!==flip)w++;c++}}
   return w/c};
  for(const stage of ['baby','adult','ascend'] as const){

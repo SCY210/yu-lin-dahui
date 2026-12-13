@@ -83,10 +83,10 @@ test('九尾焚月打被魅惑的对方 ×1.5',()=>{
 
 test('斗法：九尾会魅惑，战报可复现，对同档的胜率和白泽一档',()=>{
  let seen=0;
- for(let seed=1;seed<80;seed++){const r=fight(f('feiyue'),f('dragon'),seed);assert.deepEqual(r,fight(f('feiyue'),f('dragon'),seed,41));seen+=r.steps.filter(s=>s.charmed).length}
+ for(let seed=1;seed<80;seed++){const r=fight(f('feiyue'),f('baize'),seed);assert.deepEqual(r,fight(f('feiyue'),f('baize'),seed,41));seen+=r.steps.filter(s=>s.charmed).length}
  assert.ok(seen>10,`${seen} charmed blanks`);
  const tier=['dragon','phoenix','qilin','tiger','turtle','kun','axolotl','moon','fairy','psyduck','pikachu','wolf','panda','leopard'] as const;
- const rate=(a:PetKind)=>{let w=0,c=0;for(const b of tier)for(let i=0;i<40;i++){const flip=i%2===1,seed=i*7919+13;const r=flip?fight(f(b),f(a),seed):fight(f(a),f(b),seed);if((r.winner===0)!==flip)w++;c++}return w/c};
+ const rate=(a:PetKind)=>{let w=0,c=0;for(const b of tier)for(let i=0;i<40;i++){const flip=i%2===1,seed=i*7919+13;const r=flip?fight(f(b),f(a),seed,41):fight(f(a),f(b),seed,41);if((r.winner===0)!==flip)w++;c++}return w/c};
  const fox=rate('feiyue'),baize=rate('baize');
  assert.ok(fox>0.8&&fox<0.97,`feiyue ${fox}`);assert.ok(Math.abs(fox-baize)<0.08,`feiyue ${fox} vs baize ${baize}`);
 });
