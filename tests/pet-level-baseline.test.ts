@@ -47,7 +47,7 @@ test('早期曲线先换算，再恢复旧满级；新领蛋直接记录起点�
 });
 
 test('修复后照顾、固定300喂养只推进新进度，界面和自动携带按有效亲密，重发不重复喂',()=>{
- const s=fixture(),p=s.players[0],a=s.accounts[0],pet=oldPet(),food=oldPet({kind:'water',affinity:0,hatchedAt:undefined}),food2=oldPet({kind:'water',affinity:0,hatchedAt:undefined}); // 别种灵蛋：固定 300（同种灵蛋 2026-12-13 起翻倍）
+ const s=fixture(),p=s.players[0],a=s.accounts[0],pet=oldPet(),food=oldPet({kind:'phoenix',affinity:0,hatchedAt:undefined}),food2=oldPet({kind:'phoenix',affinity:0,hatchedAt:undefined}); // 同属性的别种灵蛋：固定 300（同种灵蛋 2026-12-13 起翻倍，别的属性不能喂）
  p.pets!.items.push(pet,food,food2);migratePetLevelBaseline(s,now);
  const baseline=structuredClone(pet.levelBaseline),start=affinityFor(20,pet.kind);
  petCare(s,a,{petId:pet.id,tap:10,fruit:3},now);assert.equal(petAffinityOf(pet),start+25);

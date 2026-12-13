@@ -8,7 +8,7 @@ import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {eventRankingEnabled} from './event-ranking';
 import {realmLedger,type RatedGame} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
-import {isExclusivePet,affinityFor,fedAffinity,feedGainOf,petAffinityOf,petLevelOf,petMaxLevel,petPokeKinds,isRaidPet,petKunlunEggOdds,petKunlunEggPrice,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,type PetEggKind,petFruitItem,petPeachItem,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
+import {isExclusivePet,sameElement,affinityFor,fedAffinity,feedGainOf,petAffinityOf,petLevelOf,petMaxLevel,petPokeKinds,isRaidPet,petKunlunEggOdds,petKunlunEggPrice,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,type PetEggKind,petFruitItem,petPeachItem,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
 export * from './pet-catalog';
 import {petBattleActionNames,petBattleAdminActions,petCaptureAdminActions,petDefense,petStats,type FightStage} from './pet-battle-rules';
 import {drawNature,natureOf,petNatureItem,petNatures} from './pet-natures';
@@ -597,8 +597,9 @@ function notFood(h:PetHolding,food:PetRecord,now:number){
  if(carriedOwnPet(h,now)?.id===food.id)return '正带着的灵宠不能喂掉，先换一只携带';
  if(h.nest===food.id)return '孵化巢里的蛋不能喂掉，先把它拿出来';
 }
-/** 喂灵蛋不限种类（2026-12-11 起按宗主要求）：没破壳的灵蛋可以喂给任何一种已破壳的灵宠；已破壳的仍只能喂给同一种。 */
-export const canFeedOn=(food:Pick<PetRecord,'kind'|'hatchedAt'>,pet:Pick<PetRecord,'kind'>)=>!food.hatchedAt||food.kind===pet.kind;
+/** 喂灵蛋只限同属性（2026-12-13 起按宗主要求，之前 2026-12-11 起不限种类）：没破壳的灵蛋只能喂给同属性的已破壳灵宠（sameElement），
+ * 同一种的翻倍（feedGainOf）；已破壳的仍只能喂给同一种。 */
+export const canFeedOn=(food:Pick<PetRecord,'kind'|'hatchedAt'>,pet:Pick<PetRecord,'kind'>)=>food.hatchedAt?food.kind===pet.kind:sameElement(food.kind,pet.kind);
 /** The duplicates, and any egg, that may be fed to this pet. */
 const foodsFor=(h:PetHolding|undefined,pet:PetRecord,now:number)=>!h||!pet.hatchedAt||activeCapture(pet,now)||petLevelOf(pet)>=petMaxLevel?[]:bagPets(h).filter(x=>x.id!==pet.id&&canFeedOn(x,pet)&&!notFood(h,x,now)).map(x=>x.id);
 export function petFeed(s:State,a:Account,input:unknown,now:number){
@@ -606,7 +607,7 @@ export function petFeed(s:State,a:Account,input:unknown,now:number){
  if(s.audits.some(x=>x.action==='petFeed'&&x.actor===a.id&&(x.changes as {requestId?:string}|undefined)?.requestId===c.requestId))return petOf(p,c.petId);
  const pet=petOf(p,c.petId),food=petOf(p,c.foodId);
  if(pet.id===food.id)fail('不能喂给它自己');
- if(!canFeedOn(food,pet))fail('已破壳的灵宠只能喂给同一种的灵宠，灵蛋才能喂给别种');
+ if(!canFeedOn(food,pet))fail(food.hatchedAt?'已破壳的灵宠只能喂给同一种的灵宠':`灵蛋只能喂给同属性的灵宠：${petInfo(food.kind)?.label??'这颗蛋'}是${petInfo(food.kind)?.element}属性，${petInfo(pet.kind)?.label??'它'}是${petInfo(pet.kind)?.element}属性`);
  if(!pet.hatchedAt)fail('要喂给已经破壳的灵宠');
  if(petLevelOf(pet)>=petMaxLevel)fail(`它已经满级（Lv.${petMaxLevel}），不用再喂了`);
  home(pet,now);
@@ -614,7 +615,7 @@ export function petFeed(s:State,a:Account,input:unknown,now:number){
  const before=petLevelOf(pet);
  const affinity=petAffinityOf(pet),gain=feedGainOf({kind:food.kind,hatched:!!food.hatchedAt},pet);pet.affinity+=fedAffinity(affinity,pet.kind,gain)-affinity;
  removePet(h,food,storageClock(s,p,now));
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petFeed',reason:food.hatchedAt?'把重复的灵宠喂给同种灵宠':food.kind===pet.kind?'把灵蛋喂给同种灵宠（亲密翻倍）':'把灵蛋喂给别种灵宠',changes:{playerId:p.id,petId:pet.id,foodId:food.id,kind:food.kind,gain,level:[before,petLevelOf(pet)],requestId:c.requestId}});
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petFeed',reason:food.hatchedAt?'把重复的灵宠喂给同种灵宠':food.kind===pet.kind?'把灵蛋喂给同种灵宠（亲密翻倍）':'把灵蛋喂给同属性的别种灵宠',changes:{playerId:p.id,petId:pet.id,foodId:food.id,kind:food.kind,gain,level:[before,petLevelOf(pet)],requestId:c.requestId}});
  return pet;
 }
 /** 隐藏: only the owner of the club and 副宗主 (admins) may hide their pets; a hidden pet of anyone else counts as shown. */

@@ -160,8 +160,8 @@ try{
  // 选灵宠好看一点 (宗主 2026-12-12): each choice a card with the pet's picture (an egg in its shell colour) and name
  {let card;await act(()=>{card=create(forms.at(-1).fields[0].optionView('e2'))});assert.ok(card.root.findByProps({className:'pet-option-egg'}));assert.ok(text(card.toJSON()).includes('焰尾灵狸灵蛋'),text(card.toJSON()))}
  assert.ok(forms.at(-1).description.includes('从 Lv.2 升到 Lv.7'),'an egg of the same kind: 60 + 600 = 660');
- // 同种灵蛋亲密翻倍 (宗主 2026-12-13): a 焰团 egg for a 焰团 gives 600 and is listed first; another kind's egg still 300
- await mount(data({items:[pet({stage:'baby',stats,foods:['e2','e3'],affinity:60,level:2,nextAffinity:125}),pet({id:'e2',kind:'water',stage:'egg'}),pet({id:'e3',stage:'egg'})]},0));
+ // 同种灵蛋亲密翻倍 (宗主 2026-12-13): a 焰团 egg for a 焰团 gives 600 and is listed first; another 火 kind's egg still 300
+ await mount(data({items:[pet({stage:'baby',stats,foods:['e2','e3'],affinity:60,level:2,nextAffinity:125}),pet({id:'e2',kind:'phoenix',stage:'egg'}),pet({id:'e3',stage:'egg'})]},0));
  await act(()=>button('喂灵蛋 · +300～600 亲密（可喂 2 只）').props.onClick());
  assert.equal(forms.at(-1).values.foodId,'e3','the same kind first');assert.match(forms.at(-1).description,/翻倍，加 600/);assert.match(forms.at(-1).fields[0].options[0][1],/同种，\+600/);
  // 卖蛋: an egg not from the owner

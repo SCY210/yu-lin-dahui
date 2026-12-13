@@ -9,7 +9,7 @@ import {levelFactor,petStats} from '../lib/domain/pet-battle-rules';
 import {giftPackNotices,treasureGiftPack} from '../lib/domain/gift-packs';
 import {petGardenView} from '../lib/domain/pet-garden';
 import {migratePetLevelCurve,petRarityCurveSince} from '../lib/domain/pet-level-curve';
-import {affinityFor,fedAffinity,levelProgress,petBreakItem,petCatalog,petLevel,petMaxLevel,petRaidKinds,petPokeEggOdds,petKunlunEggOdds,isRaidPet,plainAffinityFor} from '../lib/domain/pet-catalog';
+import {affinityFor,fedAffinity,levelProgress,petBreakItem,petCatalog,petLevel,petMaxLevel,petRaidKinds,petPokeEggOdds,petKunlunEggOdds,isRaidPet,plainAffinityFor,sameElement} from '../lib/domain/pet-catalog';
 import {petBattle,petBattleView,petHp,hpRate} from '../lib/domain/pet-battle';
 import {ropeBlock} from '../lib/domain/pet-capture';
 import {projectClubState} from '../lib/club-view';
@@ -393,7 +393,7 @@ test('the egg in the nest can be swapped for another; the one taken out keeps it
 test('移出孵化巢 (2026-12-12): the only egg comes back out to the ring, keeps its games, and can then be fed',()=>{
  const s=fixture(),m=acct(s,'B'),p=s.players[1];
  const egg=petClaim(s,m,{requestId:crypto.randomUUID()},t0,()=>0);
- const main:PetRecord={id:crypto.randomUUID(),kind:'fire',at:t0,source:'shop',affinity:0,hatchedAt:t0};holding(p).items.push(main);
+ const main:PetRecord={id:crypto.randomUUID(),kind:'kun',at:t0,source:'shop',affinity:0,hatchedAt:t0};holding(p).items.push(main); // 风, like the 灵雀 egg
  assert.equal(p.pets!.nest,egg.id,'the only egg sits in the nest');
  play(s,t0+hour,2);
  assert.throws(()=>petFeed(s,m,{petId:main.id,foodId:egg.id,requestId:crypto.randomUUID()},t0+4*hour),/孵化巢/);
@@ -530,7 +530,7 @@ test('亲密 levels get harder, and more so for rarer pets; pets from before kee
 test('喂同种灵宠: a duplicate fed to a hatched pet of the same kind gives exactly 300 亲密; gift, away, carried and nest pets cannot be fed',async()=>{
  const s=fixture(),owner=acct(s,'A'),b=acct(s,'B'),p=s.players[1];
  const mk=(extra:Partial<PetRecord>={})=>{const x={id:crypto.randomUUID(),kind:'fire' as const,at:t0,source:'shop' as const,affinity:0,hatchedAt:t0,...extra};holding(p).items.push(x);return x};
- const main=mk({affinity:50}),dup=mk({affinity:400}),egg=mk({hatchedAt:undefined}),carried=mk(),nest=mk({hatchedAt:undefined}),other=mk({kind:'qing'}),otherEgg=mk({kind:'qing',hatchedAt:undefined});
+ const main=mk({affinity:50}),dup=mk({affinity:400}),egg=mk({hatchedAt:undefined}),carried=mk(),nest=mk({hatchedAt:undefined}),other=mk({kind:'phoenix'}),otherEgg=mk({kind:'phoenix',hatchedAt:undefined}),windEgg=mk({kind:'qing',hatchedAt:undefined});
  const gift=petGift(s,owner,{playerId:'B',kind:'fire'},t0);
  p.pets!.carry=[{petId:carried.id,at:t0}];p.pets!.nest=nest.id;
  assert.deepEqual(view(s,'B',t0).items.find(x=>x.id===main.id)!.foods.sort(),[dup.id,egg.id].sort(),'背包里的重复灵宠和灵蛋');
@@ -550,10 +550,13 @@ test('喂同种灵宠: a duplicate fed to a hatched pet of the same kind gives e
  await apply(s,b,'petFeed',{petId:main.id,foodId:egg.id,requestId:crypto.randomUUID()},t0);
  assert.equal(main.affinity,950,'an egg of the same kind counts double (2026-12-13): 350 + 600');assert.equal(petLevel(main.affinity,'fire'),9);
  assert.ok(view(s,'B',t0).items.some(x=>x.id===otherEgg.id),'喂养后仓库中的灵蛋自动补入背包');
- // 灵蛋不限种类: a 灵雀 egg fed to the 灵狸
+ // 灵蛋只喂同属性 (2026-12-13): a 灵凰 egg (火) goes to the 灵狸 (火), a 灵雀 egg (风) does not
  await apply(s,b,'petFeed',{petId:main.id,foodId:otherEgg.id,requestId:crypto.randomUUID()},t0);
  assert.equal(main.affinity,1250);assert.ok(!p.pets!.items.some(x=>x.id===otherEgg.id));
- assert.ok(s.audits.some(x=>x.action==='petFeed'&&x.reason==='把灵蛋喂给别种灵宠'));
+ assert.ok(s.audits.some(x=>x.action==='petFeed'&&x.reason==='把灵蛋喂给同属性的别种灵宠'));
+ assert.ok(view(s,'B',t0).items.some(x=>x.id===windEgg.id),'the 灵雀 egg moved up into the bag too');
+ assert.throws(()=>petFeed(s,b,{petId:main.id,foodId:windEgg.id,requestId:crypto.randomUUID()},t0),/同属性/);
+ assert.ok(!petView(s,b,undefined,t0).items.find(x=>x.id===main.id)!.foods!.includes(windEgg.id),'not offered either');
  main.affinity=affinityFor(17,'fire');const last=mk();petFeed(s,b,{petId:main.id,foodId:last.id,requestId:crypto.randomUUID()},t0);
  assert.equal(petLevel(main.affinity,'fire'),17,'高等级喂一只不再保底升级');assert.equal(main.affinity,affinityFor(17,'fire')+300);
  assert.throws(()=>petFeed(s,acct(s,'C'),{petId:main.id,foodId:carried.id,requestId:crypto.randomUUID()},t0));
@@ -648,13 +651,16 @@ test('所有种类百级曲线逐级更难，20级后继续升级并保留已有
 });
 
 
-test('喂同一种的灵蛋亲密翻倍：同种灵蛋 600，别种灵蛋和重复的已破壳灵宠 300',()=>{
+test('喂同一种的灵蛋亲密翻倍：同种灵蛋 600，同属性的别种灵蛋和重复的已破壳灵宠 300，别的属性不能喂',()=>{
  const s=fixture(),p=s.players[1],b=acct(s,'B');
  const main={id:'m',kind:'fire' as const,at:t0,hatchedAt:t0,source:'shop' as const,affinity:0};holding(p).items.push(main);
- const egg=(id:string,kind:'fire'|'water')=>({id,kind,at:t0,source:'shop' as const,affinity:0});
- p.pets!.items.push(egg('same','fire'),egg('other','water'),{...main,id:'dup'});
+ const egg=(id:string,kind:'fire'|'phoenix'|'water'|'feiyue')=>({id,kind,at:t0,source:'shop' as const,affinity:0});
+ p.pets!.items.push(egg('same','fire'),egg('other','phoenix'),egg('water','water'),egg('dual','feiyue'),{...main,id:'dup'});
  const gain=(foodId:string)=>{const before=main.affinity;petFeed(s,b,{petId:'m',foodId,requestId:crypto.randomUUID()},t0);return main.affinity-before};
  assert.equal(gain('same'),600);assert.equal(gain('other'),300);assert.equal(gain('dup'),300);
+ assert.equal(gain('dual'),300,'风火 shares 火');
+ assert.throws(()=>gain('water'),/灵蛋只能喂给同属性的灵宠：沧澜灵鲤是水属性，焰尾灵狸是火属性/);
+ assert.deepEqual([sameElement('axolotl','water'),sameElement('axolotl','dragon'),sameElement('feiyue','kun'),sameElement('puni','arceus'),sameElement('fire','water')],[true,true,true,false,false]);
  assert.equal(s.audits.find(x=>x.action==='petFeed'&&(x.changes as {foodId:string}).foodId==='same')?.reason,'把灵蛋喂给同种灵宠（亲密翻倍）');
 });
 
