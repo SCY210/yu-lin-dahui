@@ -10,7 +10,7 @@ import type {ClubData} from './contracts/club';
 import {loadClubState} from './club-maintenance';
 import {projectClubState} from './club-view';
 import {raw,clubReadVersion} from './store';
-import {createClubReadCache,clubViewValidUntil} from './club-read-cache';
+import {createClubReadCache,clubViewValidUntil,hasLiveValidator} from './club-read-cache';
 import {clubPartsHeader,clubReadBody} from './club-parts';
 import {month,fail} from './domain/types';
 
@@ -38,9 +38,10 @@ export async function clubReadContext(req:Request,user:AppUser):Promise<ClubRead
 /** 304 when the client's validator still holds; null when a full read is needed. */
 export async function clubNotModified(req:Request,user:AppUser,{url,period,year,noticeScope,identity}:ClubReadContext):Promise<Response|null>{
  // Authentication precedes every conditional read. Exports always get fresh full data.
- if (url.searchParams.get('export') !== '1' && !url.searchParams.has('noticeExport') && req.headers.has('If-None-Match')) {
+ const header=req.headers.get('If-None-Match');
+ if (!isClubExport(url) && hasLiveValidator(header,Date.now())) {
      const version = await clubReadVersion(user.userId);
-     const matched=readCache.match(req.headers.get('If-None-Match'), {...version,noticeScope}, identity, period, year, Date.now());
+     const matched=readCache.match(header, {...version,noticeScope}, identity, period, year, Date.now());
      if (matched) {
          return new Response(null, { status: 304, headers: { 'Cache-Control': 'no-store', 'ETag': matched } });
      }

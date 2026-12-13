@@ -284,7 +284,10 @@ function settleRaid(s:State,r:PetRaid,now:number,actor:string,random:()=>number)
 export function petRaidView(s:State,a:Account,now:number){
  const stored=raidOf(s),ownerNow=isClubOwner(s,a),ready=raidCast.every(x=>!!petInfo(x.kind as PetKind));
  if(!stored)return {raid:null,canStart:ownerNow&&ready,defaults:raidDefaults};
- const r=structuredClone(stored);advanceRaid(s,r,now,a.id,Math.random,true);
+ // 演算只向 logs 写入新战报，视图只读取本人的上一场。不要为每位观看者复制其他人的历史回放。
+ const mineLast=stored.logs[a.playerId];
+ const r=structuredClone({...stored,logs:mineLast?{[a.playerId]:mineLast}:{}});
+ advanceRaid(s,r,now,a.id,Math.random,true);
  const names=new Map(s.players.map(x=>[x.id,x.name])),ranking=raidRanking(r),me=ranking.find(x=>x.playerId===a.playerId);
  // 宗主看全部参战的人（取消或恢复排名资格用）；被取消的本人只知道自己被取消了
  // onBoss：最近的出手记录（最多 30 条）里，他打在现在这位首领身上的伤害，撤回伤害时作参考

@@ -1,4 +1,4 @@
-// node tests/club-refresh-benchmark.mjs [轮数] [活动数] [--strict] [--adult] [--score | --first | --after | --pets] [--owner] [--delta]
+// node tests/club-refresh-benchmark.mjs [轮数] [活动数] [--strict] [--adult] [--score | --first | --after | --pets | --raid] [--owner] [--delta]
 // 用独立 SQLite 和相同虚构数据，光顾对比 514881b，--score 修正比分对比 3aad8da，--first 首次录分对比 3336a70。轮换先后顺序，固定时间和新增行 ID。
 // 耗时扣除 SQLite 操作，保留垃圾回收。正文、校验码、写入响应和存储状态必须一致。
 import {build} from 'esbuild';
@@ -11,16 +11,17 @@ import {execFileSync} from 'node:child_process';
 // --after 依次测首次录分、改分、光顾和报名后第一个真实读请求，对照 f735f23，包含山海经灵宠。
 const after=process.argv.includes('--after'),owner=process.argv.includes('--owner'),delta=process.argv.includes('--delta');
 const first=after||process.argv.includes('--first'),score=first||process.argv.includes('--score');
-const pets=process.argv.includes('--pets');
+const pets=process.argv.includes('--pets'),raid=process.argv.includes('--raid');
+assert.ok(!raid||(!score&&!pets),'首领战单独测试');
 assert.ok(!pets||!score,'灵宠与红包单独测试');
-const base=pets?'ecb3984':after?'f735f23':first?'3336a70':score?'3aad8da':'514881b';
-const files=new Set((pets?['club-maintenance','club-read-cache','club-write','domain/red-packets','store']:['domain/commands','domain/pets','domain/pet-battle','domain/social','domain/play','domain/achievements','domain/shared-rows','club-parts','domain/talismans','domain/season-points','domain/ranking','club-view-shared','club-maintenance','club-view','club-write','domain/automatic-coins','domain/pet-buffs','domain/realm-rating','history-key','incremental-store','store']).map(name=>'lib/'+name+'.ts'));
+const base=raid?'1678fe6':pets?'ecb3984':after?'f735f23':first?'3336a70':score?'3aad8da':'514881b';
+const files=new Set((raid?['club-read','club-read-cache','club-write-scope','club-write','domain/pet-raid','store']:pets?['club-read','club-maintenance','club-read-cache','club-write','domain/red-packets','store']:['domain/commands','domain/pets','domain/pet-battle','domain/social','domain/play','domain/achievements','domain/shared-rows','club-parts','domain/talismans','domain/season-points','domain/ranking','club-view-shared','club-maintenance','club-view','club-write','domain/automatic-coins','domain/pet-buffs','domain/realm-rating','history-key','incremental-store','store']).map(name=>'lib/'+name+'.ts'));
 mkdirSync('.test-output',{recursive:true});
-const count=Number(process.argv[2]||(first||pets?8:12)), size=Number(process.argv[3]||150), strict=process.argv.includes('--strict');
+const count=Number(process.argv[2]||(first||pets||raid?8:12)), size=Number(process.argv[3]||150), strict=process.argv.includes('--strict');
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const contents=`export {save,load} from './lib/store';export {reconcileAutomaticCoins} from './lib/domain/automatic-coins';export {realmLedger} from './lib/domain/realm-rating'; export {clubWrite} from './lib/club-write';
 export {largeClub} from './tests/helpers/large-club-fixture';export {emptyState,month} from './lib/domain/types';
-export {clubFullRead,clubReadContext} from './lib/club-read';export {clubPartsRequest} from './lib/client/club-parts';export {activityNoticeVersion} from './lib/activity-notice';
+export {petRaidStart,petRaidHit,petRaidView} from './lib/domain/pet-raid';export {clubFullRead,clubReadContext,clubNotModified} from './lib/club-read';export {clubPartsRequest} from './lib/client/club-parts';export {activityNoticeVersion} from './lib/activity-notice';
 export {freezeSharedArrays,clearSharedClubValues} from './lib/club-view-shared';export {clearSharedClubStates} from './lib/club-maintenance';`;
 const sides=[];
 for(const name of ['main','lab']){
@@ -40,8 +41,22 @@ assert.ok(Number.isInteger(count)&&count>0&&count<=70);
 let now;Date.now=()=>now;
 let current={seq:500000};crypto.randomUUID=()=> '10000000-0000-4000-8000-'+String(++current.seq).padStart(12,'0');
 const {s,live,at}=sides[0].api.largeClub(size,80);now=at;
-if(process.argv.includes('--adult'))for(const p of s.players)if(p.pets)for(const pet of p.pets.items)pet.grownAt=at-42*86400000;
+if(raid||process.argv.includes('--adult'))for(const p of s.players)if(p.pets)for(const pet of p.pets.items)pet.grownAt=at-42*86400000;
 const packetId='31111111-0000-4111-8111-000000000001';
+if(raid){
+ assert.ok(count<=17,'每次由新球友出手');
+ // 用六只灵宠的战报填充 80 个虚构回放。正式出手使用各自的真实测试阵容。
+ const api=sides[0].api;
+ api.petRaidStart(s,s.accounts[0],{endAt:at+3600000,price:5},at);
+ const tmp=structuredClone(s);
+ const log=api.petRaidHit(tmp,tmp.accounts.find(a=>a.id==='p4'),{petIds:['p4-pet0'],expectedPrice:5,requestId:crypto.randomUUID()},at,()=>0.4);
+ for(const a of s.accounts){
+  const playerId=a.playerId,petIds=Array.from({length:6},(_,k)=>playerId+'-pet'+k);
+  s.settings.petRaid.logs[playerId]={...log,id:crypto.randomUUID(),playerId,petIds,team:petIds.map(petId=>({...log.team[0],petId})),at:at-120000,end:at-60000};
+ }
+ console.log('虚构设置字节数',Buffer.byteLength(JSON.stringify(s.settings)));
+ Math.random=()=>0.37;
+}
 if(pets){
  assert.ok(count<=17,'每轮换一位有灵宠的球友，最多测 17 轮');
  s.settings.redPackets=[{id:packetId,from:'p0',at:at-10000,until:at+86400000-10000,title:'虚构红包',total:210,count:70,shares:Array(70).fill(3),grabs:[]}];
@@ -78,6 +93,7 @@ async function read(side,viewer,scope=false){
  const u=user(viewer),req=new Request(url+(scope?'?activity='+live.id:''),{headers}),ctx=await side.api.clubReadContext(req,u);
  const before=side.clock(),res=await side.api.clubFullRead(req,u,ctx),elapsed=side.clock()-before;
  assert.equal(res.status,200);const text=await res.text();
+ if(raid)side.etag=res.headers.get('etag');
  if(delta)side.held.set(key,{shapes:JSON.parse(text).$parts});
  return [elapsed,hash(text+'|'+res.headers.get('etag'))];
 }
@@ -102,6 +118,32 @@ async function sameDB(){
 await sameDB();
 for(let i=-2;i<count;i++){
  now+=1000;
+ if(raid){
+  const actor='p'+(4*(i+3)),viewer=owner?'p0':'p4';
+  const body={action:'petRaidHit',payload:{petIds:[actor+'-pet0'],expectedPrice:5},requestId:'21111111-0000-4111-8111-'+String(i+3).padStart(12,'0')};
+  await paired('hit',i,async side=>{
+   const t=side.clock(),r=await side.api.clubWrite(user(actor),body,url),ms=side.clock()-t;
+   const reply=await r.text();assert.equal(r.status,200,reply);return [ms,reply];
+  });
+  await paired('firstRead',i,side=>read(side,viewer));
+  await paired('raidView',i,async side=>{
+   const state=await side.api.load(),a=state.accounts.find(x=>x.id===viewer);
+   const t=side.clock();let result;
+   for(let j=0;j<20;j++)result=side.api.petRaidView(state,a,now);
+   return [(side.clock()-t)/20,hash(JSON.stringify(result))];
+  });
+  for(const expired of [false,true])await paired(expired?'expiredCheck':'unchangedCheck',i,async side=>{
+   const u=user(viewer),token=expired?side.etag.replace(/club-[0-9a-z]+-/,'club-1-'):side.etag;
+   const req=new Request(url,{headers:{'If-None-Match':token}}),ctx=await side.api.clubReadContext(req,u);
+   const t=side.clock();let answer;
+   for(let j=0;j<20;j++)answer=await side.api.clubNotModified(req,u,ctx);
+   assert.equal(answer?.status,expired?undefined:304);
+   return [(side.clock()-t)/20,answer?.headers.get('etag')??null];
+  });
+  await paired('otherRole',i,side=>read(side,owner?'p4':'p0'));
+  await sameDB();
+  continue;
+ }
  if(pets){
   const actor='p'+(4*(i+3)),petId=actor+'-pet0';
   const actions=[['petGuards',{petIds:[petId]}],['petRename',{petId,name:'白云'}],['petCare',{petId,tap:1}],['petBattleSeen',{}],['treasureRedPacketGrab',{packetId}]];
@@ -167,7 +209,7 @@ for(let i=-2;i<count;i++){
  if(i%3===0){await paired('owner',i,side=>read(side,'p0'));await paired('draft',i,side=>read(side,'p5',true));await sameDB()}
 }
 await sameDB();
-if(!after&&!pets){
+if(!after&&!pets&&!raid){
 if(first){
  // 保持存储不变，跨过每个 15 秒实时窗口，各方仍需重建实时视图。
  for(let i=0;i<count;i++){now+=15000;await paired('expired',i,side=>read(side,'p4'))}
@@ -206,5 +248,5 @@ for(const label of new Set(rows.map(r=>r.label))){
  }info.delta=Math.round((info.lab/info.main-1)*100)+'%';
 }
 console.table(summary);console.log({checks,strict,size,count});
-const path=after||pets?'.test-output/'+(pets?'pets-':'after-')+size+(owner?'-owner':'-member')+(delta?'-delta':'')+(strict?'-strict':'')+'.json':undefined;
-writeFileSync(path??(score?(first?'.test-output/first-':'.test-output/score-')+size+(strict?'-strict':'')+'.json':'.test-output/refresh-results.json'),JSON.stringify({base,after,pets,owner,delta,checks,strict,size,count,adult:process.argv.includes('--adult'),summary,rows},null,2));
+const path=after||pets||raid?'.test-output/'+(raid?'raid-':pets?'pets-':'after-')+size+(owner?'-owner':'-member')+(delta?'-delta':'')+(strict?'-strict':'')+'.json':undefined;
+writeFileSync(path??(score?(first?'.test-output/first-':'.test-output/score-')+size+(strict?'-strict':'')+'.json':'.test-output/refresh-results.json'),JSON.stringify({base,after,pets,raid,owner,delta,checks,strict,size,count,adult:raid||process.argv.includes('--adult'),summary,rows},null,2));

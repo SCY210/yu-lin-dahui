@@ -18,12 +18,27 @@ const minute=60000,roundDuration=20*minute;
 const maxAge=5*60000;
 /** While an activity runs, a view is reused for at most this long even if no clock boundary below applies. */
 export const liveMaxAge=15000;
-export type ClubReadVersion={revision:number;settings:Settings;account:Account|null;profileRestrictions?:State['profileRestrictions'];noticeScope?:{version:string;contentHash:string}};
+export type ClubReadVersion={revision:number;settings:Pick<Settings,'initialized'|'ownerAccountId'>;account:Account|null;profileRestrictions?:State['profileRestrictions'];noticeScope?:{version:string;contentHash:string}};
 export type ClubReadIdentity={userId:string;method:string;username:string|null;activityId?:string};
 const scope=(version:ClubReadVersion,identity:ClubReadIdentity,period:string,year:number)=>JSON.stringify([
  version.noticeScope??null,version.profileRestrictions??null,version.revision,version.settings.initialized,version.settings.ownerAccountId??null,version.account,
  identity.userId,identity.method,identity.username,period,year,identity.activityId??null,
 ]);
+
+// 过期和无效标记必定需要完整读取。预检不授予访问权，也不直接返回 304。
+function* validatorCandidates(header:string,now:number){
+  // GET validators use weak comparison. Proxies may weaken ETags after compression.
+  for(const candidate of header.split(',')){
+   const value=candidate.trim(),parts=/^(?:W\/)?"club-([0-9a-z]{1,12})-([0-9a-f]{40})"$/.exec(value);
+   if(!parts)continue;
+   const expires=parseInt(parts[1],36);
+   if(!Number.isSafeInteger(expires)||now>=expires||expires>now+maxAge)continue;
+   yield {value,expires,hash:parts[2]};
+  }
+}
+export function hasLiveValidator(header:string|null,now:number){
+ return !!header&&header.length<=8192&&!validatorCandidates(header,now).next().done;
+}
 
 /** Stateless validators: the ETag carries its expiry and a digest of everything the view depends on (deployed build,
  * notice text, revision, settings, the account's permissions, identity and query), so any Worker isolate can answer
@@ -35,13 +50,8 @@ export function createClubReadCache(build:string|(()=>string)=''){
  const match=(header:string|null,version:ClubReadVersion,identity:ClubReadIdentity,period:string,year:number,now:number):string|null=>{
   if(!header||header.length>8192||!version.settings.initialized||!version.account)return null;
   const expected=scope(version,identity,period,year);
-  // GET validators use weak comparison. Proxies may weaken ETags after compression.
-  for(const candidate of header.split(',')){
-   const value=candidate.trim(),parts=/^(?:W\/)?"club-([0-9a-z]{1,12})-([0-9a-f]{40})"$/.exec(value);
-   if(!parts)continue;
-   const expires=parseInt(parts[1],36);
-   if(!Number.isSafeInteger(expires)||now>=expires||expires>now+maxAge)continue;
-   if(digest(expected,expires)===parts[2])return value.startsWith('W/')?value.slice(2):value;
+  for(const {value,expires,hash} of validatorCandidates(header,now)){
+   if(digest(expected,expires)===hash)return value.startsWith('W/')?value.slice(2):value;
   }
   return null;
  };

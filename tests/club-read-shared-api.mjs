@@ -10,7 +10,7 @@ import {sqliteD1} from './helpers/sqlite-d1.mjs';
 mkdirSync('.test-output',{recursive:true});
 const database=sqliteD1(),fixture=globalThis.__sharedRead={env:{DB:database.db},user:null};
 const outfile=resolve('.test-output/club-read-shared-api.mjs');
-await build({stdin:{contents:`export {GET} from './app/api/club/route';export {save,load,readClubSnapshot} from './lib/store';export {clubWrite} from './lib/club-write';export {historyKeyOf} from './lib/history-key';export {activityNoticeVersion} from './lib/activity-notice';export {loadClubStateForWrite,loadClubState,sharedClubStateRevisions,clearSharedClubStates} from './lib/club-maintenance';export {projectClubState} from './lib/club-view';export {clearSharedClubValues,freezeSharedArrays} from './lib/club-view-shared';export {largeClub} from './tests/helpers/large-club-fixture';export {emptyState,month} from './lib/domain/types';`,resolveDir:process.cwd(),loader:'ts'},
+await build({stdin:{contents:`export {GET} from './app/api/club/route';export {save,load,readClubSnapshot,clubReadVersion,notificationMember} from './lib/store';export {clubWrite} from './lib/club-write';export {historyKeyOf} from './lib/history-key';export {activityNoticeVersion} from './lib/activity-notice';export {loadClubStateForWrite,loadClubState,sharedClubStateRevisions,clearSharedClubStates} from './lib/club-maintenance';export {projectClubState} from './lib/club-view';export {clearSharedClubValues,freezeSharedArrays} from './lib/club-view-shared';export {largeClub} from './tests/helpers/large-club-fixture';export {emptyState,month} from './lib/domain/types';`,resolveDir:process.cwd(),loader:'ts'},
  bundle:true,platform:'node',format:'esm',outfile,plugins:[{name:'shared-read-fixture',setup(b){
   b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'fixture'}));
   b.onResolve({filter:/\/auth$/},()=>({path:'auth',namespace:'fixture'}));
@@ -28,6 +28,25 @@ try{
  for(const key of ['owner-request:correct-thursday-oct8-date:v1','owner-request:thursday-six-equal-337:v1']){const prior=await api.load();await api.save(structuredClone(prior),key,prior)}
  await api.loadClubState();api.clearSharedClubStates();
 
+ // 高频轮询仅取校验码所需的设置，仍检查数据格式和最新账号，不返回首领战或敏感设置。
+ const viewer=s.accounts[1].id;
+ const meta=await api.clubReadVersion(viewer);
+ assert.deepEqual(meta.account,s.accounts[1]);
+ assert.deepEqual(meta.settings,{initialized:true,ownerAccountId:s.settings.ownerAccountId});
+ assert.equal((await api.clubReadVersion('not-a-member')).account,null);
+ assert.equal((await api.notificationMember(viewer)).account.id,viewer);
+ const settings=database.sql.prepare("SELECT payload FROM settings WHERE id='club'").get().payload;
+ const replace=database.sql.prepare("UPDATE settings SET payload=? WHERE id='club'");
+ try{
+  for(const field of ['initialized','rules','name','inviteHash']){
+   replace.run(JSON.stringify({...JSON.parse(settings),[field]:1}));
+   await assert.rejects(api.clubReadVersion(viewer),/Invalid persisted payload: settings/);
+   await assert.rejects(api.notificationMember(viewer),/Invalid persisted payload: settings/);
+  }
+  replace.run(JSON.stringify({...JSON.parse(settings),ownerAccountId:viewer,petRaid:{logs:{other:'x'.repeat(100000)}}}));
+  const updated=await api.clubReadVersion(viewer);
+  assert.deepEqual(updated.settings,{initialized:true,ownerAccountId:viewer});
+ }finally{replace.run(settings)}
  // Requests arriving together decode and maintain the revision once and all read the same frozen state.
  const together=await Promise.all(Array.from({length:6},read));
  assert.ok(together.every(x=>x===together[0]),'one maintained state per revision');

@@ -27,6 +27,23 @@ const acct=(s:State,i:number)=>s.accounts[i];
 const hit=(s:State,i:number,at=now,petIds=[`p${i}-0`,`p${i}-1`,`p${i}-2`])=>petRaidHit(s,acct(s,i),{petIds,expectedPrice:s.settings.petRaid!.price,requestId:crypto.randomUUID()},at,()=>0.37);
 const heal=(s:State,i:number)=>s.players[i].pets!.items.forEach(p=>{delete p.fight;delete p.wounds;delete p.raidUntil});
 
+test('首领战读取只复制本人的回放，演算不会污染共享战报或提前结算',()=>{
+ const s=fixture(),r=petRaidStart(s,acct(s,0),{endAt:end},now,cast);
+ const go=hit(s,1),before=structuredClone(r);
+ const simulated=petRaidView(s,acct(s,1),go.end+1).raid!;
+ assert.equal(simulated.last?.id,go.id);
+ assert.equal(petRaidView(s,acct(s,2),go.end+1).raid!.last,null);
+ assert.deepEqual(r,before);
+ advanceRaid(s,r,go.end+1,'a0');
+ const saved=structuredClone(r.logs.p1);
+ Object.defineProperty(r.logs,'p2',{enumerable:true,get(){throw Error('读取了其他人的历史回放')}});
+ const mine=petRaidView(s,acct(s,1),go.end+2).raid!.last!;
+ assert.deepEqual(mine,saved);
+ mine.team[0].name='改动副本';
+ assert.deepEqual(r.logs.p1,saved);
+ assert.equal(petRaidView(s,acct(s,0),go.end+2).raid!.last,null);
+});
+
 test('首领战：只有宗主能开，昆仑四灵上架了就能用真的阵容；四位首领都是 Lv.100，白泽防御 ×3；5 羽币一次',()=>{
  const s=fixture();
  assert.throws(()=>petRaidStart(s,acct(s,1),{endAt:end},now,cast),/只有宗主/);
