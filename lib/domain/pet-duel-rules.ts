@@ -1,7 +1,7 @@
 import {shanhaiWard} from './pet-shanhai-ward';
 import {isTrialKind,type BattleKind as PetKind} from './pet-trial';
 import {pvpInitiativeSince} from './pet-initiative';
-import {strikeSteps,pvpInitiative,pvpInitiativeRoll,arceusRenewalAttack,finishArceusRenewal,baizeIgnoresElementWeakness,awakenArceusPlate,battleElementSteps,finishJudgment,plateJudgment,plateBurst,plateWard,guardWithPlate,stageRank,type StrikeOptions,afterWards,baseMissChance,ruleFor,castDesigned,originalRecovery,rebirthFor,designedPower,gradeAdvantage,gradeSave,critRule,foxPhantomMove,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltRule,chargeMultiplier,shellTurns,bookBurst,atlasBonus,atlasPierce,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type BattleHit,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementEdge,elementSteps} from './pet-battle-rules';
+import {arceusOpeningSince,openingArceusPlate,strikeSteps,pvpInitiative,pvpInitiativeRoll,arceusRenewalAttack,finishArceusRenewal,baizeIgnoresElementWeakness,awakenArceusPlate,battleElementSteps,finishJudgment,plateJudgment,plateBurst,plateWard,guardWithPlate,stageRank,type StrikeOptions,afterWards,baseMissChance,ruleFor,castDesigned,originalRecovery,rebirthFor,designedPower,gradeAdvantage,gradeSave,critRule,foxPhantomMove,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltRule,chargeMultiplier,shellTurns,bookBurst,atlasBonus,atlasPierce,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type BattleHit,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementEdge,elementSteps} from './pet-battle-rules';
 import {castMyth,isMythMove,mythDefense,observeMyth} from './pet-myths';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
@@ -60,7 +60,9 @@ const snapshot=(st:DuelState):Pick<DuelStep,'hp'|'active'>=>({hp:[st.sides[0].pe
 export function startDuel(teams:[{playerId:string;pets:DuelFighter[]},{playerId:string;pets:DuelFighter[]}],seed:number,bv:number=battleRulesVersion,options?:{raid?:true}):DuelState{
  const sides=teams.map(t=>({playerId:t.playerId,pets:t.pets.map(f=>pet(f,bv,options)),active:0,moves:0})) as [DuelSide,DuelSide];
  const a=sides[0].pets[0],b=sides[1].pets[0],turn:0|1=bv>=pvpInitiativeSince&&!options?.raid?pvpInitiative(a,b,pvpInitiativeRoll(seed)):puniFirst(a,b,bv)?0:puniFirst(b,a,bv)?1:a.spd>b.spd?0:1;
- return {...(options?.raid?{raid:true as const}:{}),v:duelRulesVersion,bv,rng:seed>>>0,turn,sides,steps:[]};
+ const st:DuelState={...(options?.raid?{raid:true as const}:{}),v:duelRulesVersion,bv,rng:seed>>>0,turn,sides,steps:[]};
+ if(!st.raid)openingPlates(st);
+ return st;
 }
 /** The skills it may use now: those of its stage, not cooling down. 涅槃 works by itself. */
 export function readySkills(st:DuelState,i:0|1):Skill[]{const me=activeOf(st,i);return usableMoves(me.f,me.cd,st.bv)}
@@ -89,6 +91,13 @@ function passive(st:DuelState,i:0|1,e:PuniEvent){
  const step:DuelStep={n:st.steps.length,by:i,pet:st.sides[i].active,kind:'passive',move:e.id,name:`魂印·${puniPassives.find(x=>x.id===e.id)!.name}`,note:e.note,...(e.heal?{heal:e.heal}:{}),...(e.damage?{hits:[{damage:e.damage}]}:{}),...snapshot(st)};
  if(e.damage&&fall(st,1-i as 0|1,step))fallen(st,1-i as 0|1);Object.assign(step,snapshot(st));st.steps.push(step);
 }
+function openingPlates(st:DuelState){
+ if(st.bv<arceusOpeningSince||st.raid)return;
+ for(const i of [0,1] as const){
+  const event=openingArceusPlate(activeOf(st,i),activeOf(st,1-i as 0|1),st.bv);
+  if(event)st.steps.push({n:st.steps.length,by:i,pet:st.sides[i].active,kind:'passive',...event,...snapshot(st)});
+ }
+}
 function enter(st:DuelState,i:0|1){const event=puniEnter(activeOf(st,i),activeOf(st,1-i as 0|1),st.bv);if(event)passive(st,i,event)}
 
 /** Apply a player's choice. Throws on a choice that is not theirs to make or not allowed; the room then ignores it. */
@@ -101,7 +110,7 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
   me.active=move.to;me.pets[move.to].fresh=true;st.replace=undefined;
   if(me.pets[move.to].puni)me.pets[move.to].puni!.entered=false;
   st.steps.push({n:st.steps.length,by:i,pet:move.to,kind:'replace',to:move.to,name:me.pets[move.to].name,...snapshot(st)});
-  enter(st,i);
+  openingPlates(st);enter(st,i);
   return st.steps.slice(from);
  }
  me.moves++;
@@ -122,7 +131,7 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
   me.active=move.to;me.pets[move.to].fresh=true;
   if(me.pets[move.to].puni)me.pets[move.to].puni!.entered=false;
   st.steps.push({n:st.steps.length,by:i,pet:move.to,kind:'switch',to:move.to,name:me.pets[move.to].name,...snapshot(st)});
-  enter(st,i);
+  openingPlates(st);enter(st,i);
  }else{
   const skill=usableMoves(p.f,p.cd,st.bv).find(s=>s.id===move.skill);
   if(!skill)throw new Error('这个技能现在用不了');

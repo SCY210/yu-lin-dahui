@@ -60,7 +60,7 @@ try{
   if(stage!=='baby')assert.ok(page().includes('土系和通用的可以学'));
  }
  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'a',kind:'arceus',stage:'ascend'},learning:learning(9,{a:{skills:{},arts:['pojun'],carried:['butt','bliss','quake','pojun']}}),open,busy:false})));
- assert.ok(page().includes('带上原招「万象石板」才能唤醒石板'));
+ assert.ok(page().includes('也不要求携带万象石板'));
  // 化形白泽的旧被动位换成可修炼的主动大招。
  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'b',kind:'baize',stage:'ascend'},learning:learning(9,{b:{skills:{reveal:5,siphon:4,edict:2},arts:[]}}),open,busy:false})));
  for(const name of ['照骨 Lv.5','归元印 Lv.4','万象天诛 Lv.2','伤害 +40%','观微','减少 15%','伤害提高 35%','60%'])assert.ok(page().includes(name),name);

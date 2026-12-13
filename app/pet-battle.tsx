@@ -575,7 +575,7 @@ function caption(s:BattleStep,names:string[],v:number,pair:Log['attacker'][]){
  const healed=s.clearHeal?`${who}透明中回复 ${s.clearHeal} 点气血，`:'';
  if(s.burn)return `${foe}${s.name==='中毒'?'中了毒':'被灼烧'}，掉了 ${s.burn} 点气血${s.rise&&s.note?.startsWith('瑞兽重生')?'，'+s.note:''}${s.down?'，倒下了':''}。${clear}`;
  if(s.stunned||s.foiled)return `第 ${s.round} 回合：${healed}${who}${s.note}。`;
- let text=`第 ${s.round} 回合：${healed}${who}${s.passive?'自动触发':'使出'}「${s.name}」`;
+ let text=`${s.round===0?'开场先机':'第 '+s.round+' 回合'}：${healed}${who}${s.passive?'自动触发':'使出'}「${s.name}」`;
  if(s.hits?.length)text+='，'+s.hits.map((h,i,hits)=>(hits.length>1?`第 ${i+1} 击`:'')+(hitNotice(h,foe)??`造成 ${h.damage} 点伤害${h.crit?'（会心！）':''}${h.strong?'（克制）':''}${h.plateGuard?'（石板护身）':''}`)).join('，');
  if(s.heal)text+=`，回复 ${s.heal} 点气血`;
  if(s.note&&!s.rise)text+=`（${s.note}）`;

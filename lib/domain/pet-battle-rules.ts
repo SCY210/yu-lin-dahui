@@ -1,7 +1,7 @@
 import {shanhaiWard,shanhaiWardSince,wardSkill} from './pet-shanhai-ward';
 import {applies,applyStatus,crafted,damageAt,describeDesign,editKey,healAt,studioSince,type CraftedId,type Design,type Recipe,type SkillSheet,type Studio} from './pet-design';
 import {petGrades,petMaxLevel,type ShanhaiKind,type PetStage} from './pet-catalog';
-import {battleGrade as petGrade,battleInfo as petInfo,battleElementAt,shanhaiWaterSince,isTrialKind,type BattleKind as PetKind} from './pet-trial';
+import {battleGrade as petGrade,battleInfo as petInfo,battleElementAt,shanhaiWaterSince,shanhaiTrialWaterSince,isTrialKind,type BattleKind as PetKind} from './pet-trial';
 import {castMyth,isMyth,isMythMove,mythChoice,mythDefense,mythPower,mythSkills,observeMyth,trialPower,type MythMove,type MythState} from './pet-myths';
 import {pvpInitiativeSince,speedUnits} from './pet-initiative';
 import {isNature,petNatures,type NatureId} from './pet-natures';
@@ -13,8 +13,10 @@ import {isNature,petNatures,type NatureId} from './pet-natures';
 export const moveElementSince=52;
 /** 新入册的山海八兽，在正式斗法中沿用本命机制。 */
 export const shanhaiCollectionSince=54;
-export {shanhaiWaterSince};
-export const battleRulesVersion=shanhaiWaterSince;
+export {shanhaiWaterSince,shanhaiTrialWaterSince};
+export const arceusOpeningSince=56;
+export const battleRulesVersion=Math.max(shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince);
+export const arceusStonePower=.85;
 /** 商店正式版按幼崽、成年、化形校准到老珍稀一档，演武试用新招保留演武数值。 */
 const shanhaiCollectionPower:Record<ShanhaiKind,readonly [number,number,number]>={
  qinglong:[.85,.78,.72],zhuque:[.82,.76,.73],zhulong:[.83,.775,.74],qiongqi:[.87,.82,.82],
@@ -23,6 +25,7 @@ const shanhaiCollectionPower:Record<ShanhaiKind,readonly [number,number,number]>
 export const arceusAllElementsSince=50;
 export const arceusRenewal={since:arceusAllElementsSince,heal:.30,attack:1.20,turns:3} as const;
 export const arceusPlateSince=48;
+const isArceusStone=(kind:PetKind|undefined,id:SkillId,v:number)=>kind==='arceus'&&id==='jade'&&v>=arceusOpeningSince;
 export const baizeElementNormalSince=49;
 /** 免伤、技能闪避之后，每一击独立判定基础失手。回放使用开战时的版本。 */
 export const baseMissChance=(v:number=battleRulesVersion)=>v>=47?0.04:0.07;
@@ -172,6 +175,7 @@ export function finishAtlas(me:Side,foe:Side,id:SkillId,step:{name?:string;note?
 }
 /** 一招的基础倍数，不含技能等级和满图加成。 */
 export const moveBase=(effect:SkillId,f:{kind:PetKind},v:number)=>{
+ if(isArceusStone(f.kind,effect,v))return arceusStonePower;
  if(isFeiyue(f,v))return foxCharm.mult[effect]??damaging[effect];
  if(usesBook(f,v))return effect==='plume'?bookOf(v).plume:effect==='cry'?bookOf(v).cry:damaging[effect];
  return baizeUp(f,v)?baizePower.mult[effect]??damaging[effect]:damaging[effect];
@@ -396,8 +400,16 @@ export function plateFor(foe:Combatant,v:number):ArceusPlate|undefined{
  return plate;
 }
 /** 每只每场一次，换宠不重选，圣灵和无属性首领不消耗机会。 */
+export function openingArceusPlate(me:Side,foe:Side,v:number):Pick<BattleStep,'move'|'name'|'note'|'plate'>|undefined{
+ if(v<arceusOpeningSince||me.f.kind!=='arceus'||me.plate||me.hp<=0||foe.hp<=0)return;
+ const plate=plateFor(foe,v);if(!plate)return;
+ me.plate=plate;
+ if(movesOf(me.f,v).some(s=>plateJudgment(me,s.id,v)))me.plateReady=true;
+ return {move:'jade',name:'先机·五方创世碑',plate,note:plateName[plate]+'回应，转为'+plate+'系'+(me.plateReady?'，破障就绪':'')};
+}
 export function awakenArceusPlate(me:Side,foe:Side,step:{note?:string},v:number){
  if(v<arceusPlateSince||me.f.kind!=='arceus')return false;
+ if(v>=arceusOpeningSince){step.note=(me.plate?plateName[me.plate]:'创世碑')+'砸向对手，防御上升';return true}
  const plate=me.plate?undefined:plateFor(foe,v);
  if(plate){
   me.plate=plate;
@@ -725,7 +737,11 @@ export const skillsAt=(kind:PetKind,stage:FightStage,v:number=battleRulesVersion
   const list=mythSkills[kind].slice(0,skillCount[stage]);
   return kind==='taowu'&&stage==='ascend'&&v>=shanhaiWardSince?list.map(wardSkill):list;
  }
- if(kind==='arceus'&&stage==='ascend'&&v>=arceusRenewal.since)return [...petSkills.arceus.slice(0,3),sk('bliss','自我再生','两次对方出招受伤减半，基础回复 30% 气血，接下来 3 次实际出招攻击 +20%（不叠加）',4)];
+ if(kind==='arceus'&&v>=arceusRenewal.since){
+  const list=[...petSkills.arceus.slice(0,3),sk('bliss','自我再生','两次对方出招受伤减半，基础回复 30% 气血，接下来 3 次实际出招攻击 +20%（不叠加）',4)];
+  if(v>=arceusOpeningSince)list[1]={...list[1],effect:`召唤石碑攻击一次，伤害 ×${arceusStonePower}，防御 +40% 三回合。先机转系不占出招。`};
+  return list.slice(0,skillCount[stage]);
+ }
  if(kind==='puni'&&v>=puniPassiveSince)return puniActive.slice(0,stage==='baby'?2:stage==='adult'?3:4);
  if(kind==='puni'&&v>=23)return puniSkills.slice(0,puniSkillCount[stage]);
  const before=skillsBefore[kind],mid=skillsBetween[kind],base=before&&v<before.until?before.list:mid&&v>=mid.from&&v<mid.until?mid.list:petSkills[kind];
@@ -889,7 +905,7 @@ export function moveHealShare(id:SkillId,level:number,v:number,kind?:PetKind){
 }
 /** How many turns faster a move cools down at `level`: one at Lv.5, before v22 only. */
 export const skillCdCut=(id:SkillId,cd:number,level:number,v:number=battleRulesVersion)=>cd>=2&&lvClamp(level)>=skillMaxLevel&&v<skillGrowth.since?1:0;
-export const skillLevelNote=(level:number,id?:SkillId,cd=3,kind?:PetKind)=>{const lv=lvClamp(level),cut=id?skillCdCut(id,cd,lv):lv>=skillMaxLevel?1:0,hits=!id||damaging[skillEffectId(id)]!==undefined,mends=!id||heals[skillEffectId(id)]!==undefined,guard=id&&guardOnly(id)?moveHealShare(id,lv,battleRulesVersion,kind):undefined;
+export const skillLevelNote=(level:number,id?:SkillId,cd=3,kind?:PetKind)=>{const lv=lvClamp(level),cut=id?skillCdCut(id,cd,lv):lv>=skillMaxLevel?1:0,hits=!id||damaging[skillEffectId(id)]!==undefined||isArceusStone(kind,id,battleRulesVersion),mends=!id||heals[skillEffectId(id)]!==undefined,guard=id&&guardOnly(id)?moveHealShare(id,lv,battleRulesVersion,kind):undefined;
  // 山海试用的本命技统一按每级 5% 成长，不能套用原三灵旧招的回血型成长系数。
  if(id&&Object.hasOwn(mythPower,id))kind=undefined;
  const parts=[hits?`伤害 +${pct(skillDamageFactor(lv,battleRulesVersion,kind)-1)}%`:'',mends?`回复 +${pct(skillHealFactor(lv,battleRulesVersion,kind)-1)}%`:'',guard?`另回复 ${pct(guard)}% 气血`:'',cut?`冷却 −${cut}`:''].filter(Boolean);
@@ -1159,7 +1175,7 @@ export function choose(me:Side,foe:Side,rand:()=>number,v:number):Skill{
  if(foe.charm&&isFeiyue(me.f,v)){const moon=ready.find(s=>s.id==='tide');if(moon)return moon}
  if(foeShare<0.25){const hit=[...ready].filter(s=>movePower(me.f,s.id,v)).sort((a,b)=>movePower(me.f,b.id,v)!-movePower(me.f,a.id,v)!)[0];if(hit)return hit}
  if(v>=arceusPlateSince&&me.f.kind==='arceus'){
-  const wanted=!me.plate&&(v>=arceusAllElementsSince?plateFor(foe,v)!==undefined:canAttune(foe))?'jade':me.plateReady&&!foe.clear?judgmentId(me):undefined;
+  const wanted=v<arceusOpeningSince&&!me.plate&&(v>=arceusAllElementsSince?plateFor(foe,v)!==undefined:canAttune(foe))?'jade':me.plateReady&&!foe.clear?judgmentId(me):undefined;
   const move=wanted&&ready.find(s=>s.id===wanted&&!ruleFor(me.f,s.id,v)?.replace);
   if(move)return move;
  }
@@ -1212,6 +1228,10 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
  const opening=v>=clearOpenSince?([0,1] as const).filter(i=>turnsClear(s[i],v)):[];
  for(const i of opening)s[i].clear=clearImmune.rounds-1;
  const hp=():[number,number]=>[s[0].hp,s[1].hp];
+ if(v>=arceusOpeningSince)for(const i of [0,1] as const){
+  const event=openingArceusPlate(s[i],s[1-i as 0|1],v);
+  if(event)steps.push({round:0,by:i,passive:true,...event,hp:hp()});
+ }
  let round=0;
  // v26: the order the first round drew holds for the whole fight; who has moved at all (偷袭)
  const turns=v>=turnOrderSince,speedOpen=v>=pvpInitiativeSince,moved=[false,false];
@@ -1361,7 +1381,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(!over())for(const i of [0,1] as const){if(over())break;puniTurnEnd(s[i],s[1-i as 0|1],v,rand,e=>passive(i,e))}
  }
  // the replay shows it on the first steps of the fight
- opening.forEach((i,k)=>{const at=steps.slice(k).find(x=>x.clear===undefined);if(at)at.clear=i});
+ opening.forEach((i,k)=>{const at=steps.filter(x=>x.round!==0).slice(k).find(x=>x.clear===undefined);if(at)at.clear=i});
  const knockout=over();
  const winner:0|1=s[1].hp<=0?0:s[0].hp<=0?1:protectedSide??(s[0].hp/s[0].f.max>s[1].hp/s[1].f.max?0:1);
  return {winner,rounds:round,hp:hp(),knockout,steps};

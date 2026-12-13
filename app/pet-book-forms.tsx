@@ -2,8 +2,8 @@
 import {petSpeedLabel} from '../lib/domain/pet-speed';
 import {SpeedHelp} from './pet-speed';
 import {useCallback,useEffect,useId,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
-import {petCatalog,petHatchGames,petStageNames,shanhaiBeasts} from '../lib/domain/pet-catalog';
-import {battleInfo,battleElementAt,isTrialKind,type BattleKind} from '../lib/domain/pet-trial';
+import {petCatalog,petHatchGames,petStageNames} from '../lib/domain/pet-catalog';
+import {battleInfo,isTrialKind,practiceBeasts,type BattleKind} from '../lib/domain/pet-trial';
 import {PetMark} from './pet-mark';
 import './pet-book-forms.css';
 
@@ -19,7 +19,7 @@ export default function PetBookForms({shanhaiOn,listed,summary,describe,owned}:B
  const [page,setPage]=useState(0),[preview,setPreview]=useState<Preview|null>(null);
  const limited=petCatalog.filter(c=>c.pool==='gift'&&!listed.some(p=>p.id===c.id));
  const close=useCallback(()=>setPreview(null),[]);
- const entries=page===0?listed:page===1?limited:shanhaiBeasts;
+ const entries=page===0?listed:page===1?limited:practiceBeasts;
  const group=useId();
  return <>
   <div className="pet-book-pages" role="group" aria-label="图鉴分册">{pages.map((title,i)=>
@@ -28,8 +28,6 @@ export default function PetBookForms({shanhaiOn,listed,summary,describe,owned}:B
   <SpeedHelp/>
   <div className="pet-book-list">{entries.map(c=>{
    const missing=page===0&&!owned.has(c.id);
-   const trial=page===2?battleElementAt(c.id,undefined,true):undefined;
-   const note=trial?shanhaiOn?trial===c.element?'试用／可从山海灵蛋获得':'试用／山海灵蛋为'+c.element+'系':'仅供试用':'仅供预览';
    return <button type="button" className={'pet-card pet-book-row'+(missing?' missing':'')} key={c.id}
     aria-label={'预览'+c.label+'形态'} aria-describedby={group+c.id} aria-haspopup="dialog"
     onClick={e=>{
@@ -38,7 +36,7 @@ export default function PetBookForms({shanhaiOn,listed,summary,describe,owned}:B
     }}>
     <span className="pet-book-forms" aria-hidden="true">{forms.map(stage=>
      <span key={stage} data-form={stage} title={petStageNames[stage]}><PetMark kind={c.id} stage={stage} size="ring"/></span>)}</span>
-    <span id={group+c.id}>{page===0?describe(c):<><b>{c.label}</b><small>{trial??c.element} · {note}</small></>}<small className="pet-speed">{petSpeedLabel({kind:c.id,stage:'baby'})}</small></span>
+    <span id={group+c.id}>{page===0?describe(c):<><b>{c.label}</b><small>{c.element} · {page===2?shanhaiOn?'试用／可从山海灵蛋获得':'仅供试用':'仅供预览'}</small></>}<small className="pet-speed">{petSpeedLabel({kind:c.id,stage:'baby'})}</small></span>
     <span className="pet-book-open" aria-hidden="true">预览</span>
    </button>;
   })}</div>

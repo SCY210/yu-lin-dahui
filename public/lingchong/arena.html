@@ -538,6 +538,22 @@ async function start() {
     for (let i = 0; i < 14; i++) INK.emit(at.x + rnd(1), 0.05, rnd(0.6), rnd(1.6), 2 + Math.random() * 1.6, rnd(0.8), i % 3 ? 0x8d7457 : c, { size: 0.09, end: 0.06, life: 0.75, grav: 7 });
     ground(foe, c, 0.9); dust(foe, 8);
   }
+  const stonePlateGeo=new THREE.BoxGeometry(.78,1.08,.22);
+  function summonStone(me,foe,el,landed) {
+    const [color]=EL[el],from=chestOf(me),to=chestOf(foe),list=[];
+    const slab=add(new THREE.Mesh(stonePlateGeo,K.toon(color)),list);
+    const seal=add(new THREE.Mesh(ringGeo,additive(color,.95)),list);
+    seal.scale.setScalar(.32);
+    spawn(.62,list,t=>{
+      const travel=Math.min(1,t/.30),x=from.x+(to.x-from.x)*travel;
+      const y=from.y+(to.y-from.y+.34)*travel+Math.sin(travel*Math.PI)*.82;
+      const z=landed?0:travel*.75;
+      slab.position.set(x,y,z);slab.rotation.set(-.19*travel,0,-me.dir*travel*.42);
+      seal.position.copy(slab.position);seal.position.z+=.14;
+      const fade=t<.30?Math.min(1,.35+t*3):Math.max(.001,1-(t-.30)/.32);
+      slab.scale.setScalar(fade);seal.scale.setScalar(.32*fade);
+    });
+  }
   /* 圣灵 and the winner: a pillar of light from the sky */
   function pillar(p, color, life, big) {
     const at = chestOf(p), list = [], col = add(new THREE.Mesh(tubeGeo, additive(color, 0)), list), core = add(new THREE.Mesh(tubeGeo, additive(0xffffff, 0)), list);
@@ -638,7 +654,8 @@ async function start() {
       const n=outcomes.length;
       /* the move lands `at` seconds from now (each further hit a little later) */
       const current = generation;
-      const art = !d.passive && !d.stunned && !d.foiled && !d.burn && spiritArt(d.by,d.move,d,n,outcomes);
+      const stone=d.stone===true&&d.hit&&d.move==='jade'&&kinds[d.by]==='arceus';
+      const art = !stone && !d.passive && !d.stunned && !d.foiled && !d.burn && spiritArt(d.by,d.move,d,n,outcomes);
       const land = at => { for (let i = 0; i < n; i++) later(() => {
         if (generation !== current) return;
         if (outcomes[i]==='dodge') play(foe,'dodge',.6);
@@ -662,6 +679,11 @@ async function start() {
         if (d.heal) {
           later(()=>{if(generation===current){me.glow=1;healFx(me);kick();}},art.land*1000);
         }
+      }
+      else if (stone) {
+        play(me,'cast',.9); guardFx(me,el); focus(me.x*.22,.05,900);
+        later(()=>{if(generation===current){summonStone(me,foe,el,outcomes.includes('hit'));kick();}},190);
+        land(.48);
       }
       else if (d.hit && typeof d.move === 'string' && moveFx[d.move]) { play(me, 'cast', 0.9); focus(me.x * 0.22, 0.05, 900); land(moveFx[d.move](me, foe, d)); }
       else if (d.hit && MELEE.has(d.move)) { play(me, 'lunge', 0.75); for (let i = 0; i < n; i++) if(outcomes[i]==='hit') later(() => { slash(foe, el, i % 2 === 1); kick(); }, (0.26 + i * 0.16) * 1000); land(0.28); }

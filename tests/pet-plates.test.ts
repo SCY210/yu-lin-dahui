@@ -240,3 +240,43 @@ test('第 49 版阿尔宙斯旧战报和已开战的手动出招重建与发布�
   '62eb45e7cba4af9da32003356cd202a62cd96fc62cc4fcacb5fa84f9d8948be7',
  ]);
 });
+
+test('第 56 版阿尔宙斯先机不依赖配招或速度，先于双方出招且不改变先后',()=>{
+ const naked={...a,moves:['butt','quake','bliss','pojun'] as SkillId[],arts:['pojun' as const]};
+ const fast=f('tiger','ascend',{arts:['shenlei'],moves:['swipe','rend','storm','shenlei'],skills:{shenlei:5}});
+ const st=room(naked,fast,3,56),prev=room(naked,fast,3,55);
+ assert.equal(st.turn,1);assert.equal(prev.turn,st.turn);
+ assert.equal(st.rng,prev.rng);assert.deepEqual(st.sides.map(s=>s.moves),[0,0]);
+ const me=st.sides[0].pets[0];
+ assert.equal(me.plate,'土');assert.equal(me.plateReady,true);assert.equal(me.armor,0);
+ assert.equal(st.steps[0].kind,'passive');assert.equal(st.steps[0].name,'先机·五方创世碑');
+ assert.equal(st.steps[0].hits,undefined);
+ assert.ok(!movesOf(naked,56).some(m=>m.id==='jade'));
+ assert.equal(applyDuelMove(st,1,{type:'skill',skill:'shenlei'})[0].hits![0].plateGuard,true);
+ const auto=fight(naked,fast,3,56);
+ assert.equal(auto.steps[0].round,0);assert.equal(auto.steps[0].plate,'土');
+ assert.equal(auto.steps.find(x=>!x.passive)!.by,1);
+ const manual=manualFight([naked],[fast],3,56,[]);
+ assert.equal(manual.steps[0].plate,'土');assert.equal(manual.steps[1].by,1);
+ const team=teamFight([naked,c],[fast,d],3,56);
+ assert.deepEqual(team,manualFight([naked,c],[fast,d],3,56,[],true));
+ for(const foe of [f('puni'),a,{...b,noElement:true}])assert.equal(room(a,foe,3,56).sides[0].pets[0].plate,undefined);
+});
+
+test('第 56 版万象石板攻击一次并保留加防，破障只给原本的制裁光砾',()=>{
+ for(const stage of ['baby','adult','ascend'] as const){
+  const st=room(f('arceus',stage),b,3,56),me=st.sides[0].pets[0];
+  const stone=cast(st,'jade');
+  assert.match(stone.note!,/水滴石板砸向对手/);
+  assert.equal(stone.plate,'水');assert.equal(stone.hits!.length,1);assert.ok(stone.hits![0].damage>0);
+  assert.equal(me.armor,3);assert.equal(me.plateReady,true);
+  assert.equal(movesOf(me.f,56).find(s=>s.id==='jade')?.effect.includes('×0.85'),true);
+  assert.equal(cast(room(f('arceus',stage),b,3,55),'jade').hits,undefined);
+ }
+ const other=cast(room(f('qilin'),b,3,56),'jade');assert.equal(other.hits,undefined);
+ const mirror=room(a,a,3,56);assert.equal(mirror.steps.length,0);assert.ok(cast(mirror,'jade').hits?.length);
+ const raid=raidFight([c,a],{...b,petId:'boss',bulk:2},3,56);
+ assert.equal(raid.steps[0].round,0);assert.equal(raid.steps[0].pet,1);assert.equal(raid.steps[0].plate,'水');
+ const neutral=raidFight([a],{...b,noElement:true,petId:'boss',bulk:2},3,56);
+ assert.equal(neutral.steps.some(step=>step.round===0),false);
+});

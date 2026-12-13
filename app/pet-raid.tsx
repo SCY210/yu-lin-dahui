@@ -327,7 +327,7 @@ function raidCaption(s:RaidStep,log:Live|Log){
  const dealt=(s.hits??[]).map(h=>hitNotice(h)??`${h.damage}${h.crit?'（会心）':''}${h.plateGuard?'（石板护身）':''}`).join('、');
  if(s.kind==='burn')return `第 ${s.round} 回合：${s.by===0?pet(s.pet):boss}${s.name==='中毒'?'中毒':'被灼烧'}，掉了 ${s.burn} 点气血。`;
  if(s.kind==='skip')return `第 ${s.round} 回合：${s.by===0?pet(s.pet):boss}${s.note??'动弹不得'}。`;
- if(s.kind==='passive')return `第 ${s.round} 回合：${s.by===0?pet(s.pet):boss}自动触发「${s.name}」${dealt?`：${dealt}`:''}${s.heal?`，回复 ${s.heal}`:''}${s.note?`（${s.note}）`:''}。`;
+ if(s.kind==='passive')return `${s.round===0?'开场先机':'第 '+s.round+' 回合'}：${s.by===0?pet(s.pet):boss}自动触发「${s.name}」${dealt?`：${dealt}`:''}${s.heal?`，回复 ${s.heal}`:''}${s.note?`（${s.note}）`:''}。`;
  if(s.kind==='aoe'){
   const avoided=(s.hits??[]).flatMap((h,i)=>{
    const note=hitNotice(h,''),target=s.targets?.[i];

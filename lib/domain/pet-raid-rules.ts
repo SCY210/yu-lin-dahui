@@ -1,5 +1,5 @@
 import {applyDuelMove,duelHit,startDuel,type DuelFighter,type DuelState,type DuelStep} from './pet-duel-rules';
-import {baizeRise,canRebirth,battleRulesVersion,choose,petDefense,petMaxHp,rebirthFor,seededRandom,type Fighter,type FightStage} from './pet-battle-rules';
+import {arceusOpeningSince,openingArceusPlate,baizeRise,canRebirth,battleRulesVersion,choose,petDefense,petMaxHp,rebirthFor,seededRandom,type Fighter,type FightStage} from './pet-battle-rules';
 /** How much harder the boss hits in a round: 狂暴 from round raidEnrage.from on. */
 export const rageOf=(round:number)=>round>=raidEnrage.from?raidEnrage.per*(round-raidEnrage.from+1):0;
 import type {PetKind} from './pet-catalog';
@@ -82,6 +82,14 @@ export function raidFight(team:RaidFighter[],boss:RaidFighter&{aoe?:number;aoeNa
  // one move through the 约战 engine: no move limit, no waiting for a replacement
  const move=(i:0|1,skill:string)=>{st.end=undefined;st.replace=undefined;st.turn=i;st.sides[i].moves=0;
   for(const x of applyDuelMove(st,i,{type:'skill',skill:skill as never}))push(x)};
+ if(bv>=arceusOpeningSince)for(const pet of standing()){
+  const p=me.pets[pet];if(p.f.kind!=='arceus')continue;
+  for(const k of foesUp()){
+   const plate=openingArceusPlate(p,them.pets[k],bv);if(!plate)continue;
+   steps.push({n:steps.length,round:0,by:0,pet,kind:'passive',...plate,hp:hp()});
+   break;
+  }
+ }
  while(foe.hp>0&&standing().length&&round<raidRoundCap){
   round++;
   if(rageOf(round))them.pets.forEach((p,k)=>{p.f={...p.f,boost:baseBoost[k]*(1+rageOf(round))}});
@@ -127,7 +135,7 @@ export function raidFight(team:RaidFighter[],boss:RaidFighter&{aoe?:number;aoeNa
  * `at` + lead, so several members' goes against the same boss interleave. The boss's 气血 at any moment is everyone's
  * moves up to then, in time order (raidQueue); the move that brings it to 0 ends every go still going at that moment. */
 export const raidTiming={lead:1500,step:400,aoe:800} as const;
-export const raidStepMs=(s:Pick<RaidStep,'kind'>)=>s.kind==='aoe'?raidTiming.aoe:raidTiming.step;
+export const raidStepMs=(s:Pick<RaidStep,'kind'>&{round?:number})=>s.round===0?0:s.kind==='aoe'?raidTiming.aoe:raidTiming.step;
 /** One move of a go on the clock: when it lands and how much 气血 it takes off the boss (negative: the boss healed), and
  * off each of 白泽's escorts (`esc`, the same way). The escorts' 气血 is the whole club's too (宗主 2026-12-12): what a
  * go takes off them counts for the ranking; once one is down it stays down. */
