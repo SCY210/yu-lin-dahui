@@ -1,3 +1,4 @@
+import {createPendingRead} from './club-refresh';
 import {notificationPointsPolicy} from '../domain/notification-points';
 import {reminderPreferences,defaultReminderPreferences,type Reminder,type ReminderPreferences} from '../reminder-contract';
 import {browserPushError} from './push-errors';
@@ -12,8 +13,13 @@ export function pushSupport(){
  if(!window.isSecureContext||!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))return 'unsupported';
  return 'supported';
 }
+// 只在同一个页面内合并重叠的同步，操作完成后不保留任何结果。
+const pendingSync=createPendingRead<boolean>();
+const pendingSetup=createPendingRead<Pick<NotificationConfig,'configured'|'publicKey'>>();
 export async function notificationRequest(accountId:string,action:string,detail:object={}){
+ if(action==='subscribe'||action==='unsubscribe')pendingSync.reset();
  const response=await fetch('/api/notifications',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,accountId,...detail}),signal:AbortSignal.timeout(10000)});
+ if(action==='subscribe'||action==='unsubscribe')pendingSync.reset();
  const data:unknown=await response.json();if(!record(data))throw new Error('通知设置暂时无法同步');if(!response.ok)throw new Error(typeof data.error==='string'?data.error:'通知设置暂时无法同步');return data as NotificationReply;
 }
 /** 页头只读计数，兼容仍然返回完整通知配置的旧服务端。 */
@@ -23,10 +29,21 @@ export async function notificationUnread(accountId:string):Promise<number>{
  if(!response.ok||!record(data)||data.accountId!==accountId||typeof data.unread!=='number'||!Number.isSafeInteger(data.unread)||data.unread<0)throw new Error('提醒计数暂时无法同步');
  return data.unread;
 }
-export async function notificationConfig(accountId:string):Promise<NotificationConfig>{
- const response=await fetch('/api/notifications',{cache:'no-store',signal:AbortSignal.timeout(10000)}),data:unknown=await response.json();
+async function readConfig(accountId:string,setup:boolean){
+ const response=await fetch(setup?'/api/notifications?setup=1':'/api/notifications',{cache:'no-store',signal:AbortSignal.timeout(10000)}),data:unknown=await response.json();
  if(!record(data)||!response.ok)throw new Error(record(data)&&typeof data.error==='string'?data.error:'通知服务暂不可用');if(data.accountId!==accountId)throw new Error('登录账号已更新，请刷新后操作');
- if(typeof data.configured!=='boolean'||(data.publicKey!==null&&typeof data.publicKey!=='string'))throw new Error('通知设置暂时无法同步');const prefs=reminderPreferences.safeParse(data.preferences);return {accountId,incentive:record(data.incentive)?data.incentive as NotificationIncentive:undefined,configured:data.configured,publicKey:data.publicKey,items:Array.isArray(data.items)?data.items as Reminder[]:[],unread:typeof data.unread==='number'?data.unread:0,preferences:prefs.success?prefs.data:{...defaultReminderPreferences}};
+ if(typeof data.configured!=='boolean'||(data.publicKey!==null&&typeof data.publicKey!=='string'))throw new Error('通知设置暂时无法同步');
+ return {data,configured:data.configured,publicKey:data.publicKey};
+}
+export function notificationSetup(accountId:string){
+ return pendingSetup.run(accountId,true,async()=>{
+  const {configured,publicKey}=await readConfig(accountId,true);
+  return {configured,publicKey};
+ });
+}
+export async function notificationConfig(accountId:string):Promise<NotificationConfig>{
+ const {data,configured,publicKey}=await readConfig(accountId,false);
+ const prefs=reminderPreferences.safeParse(data.preferences);return {accountId,incentive:record(data.incentive)?data.incentive as NotificationIncentive:undefined,configured,publicKey,items:Array.isArray(data.items)?data.items as Reminder[]:[],unread:typeof data.unread==='number'?data.unread:0,preferences:prefs.success?prefs.data:{...defaultReminderPreferences}};
 }
 export async function localPushSubscription(){
  if(!('serviceWorker' in navigator))return null;
@@ -38,14 +55,18 @@ export async function syncPushAccount(accountId:string){
   const revoked=permission==='denied'||permission==='default';
   let subscription;
   try{subscription=await localPushSubscription()}catch(error){if(!revoked)throw error;subscription=null}
-  if(revoked){
-   const result=await notificationRequest(accountId,'permission',{permission,...(subscription?{endpoint:subscription.endpoint}:{})});
-   if(result.pointsDelta===-30)window.dispatchEvent(new CustomEvent(pushStateChanged,{detail:{accountId,pointsDelta:-30}}));
-   return false;
-  }
-  if(!subscription)return false;
-  const state=await notificationRequest(accountId,'status',{endpoint:subscription.endpoint,...(permission==='granted'?{permission}:{})});
-  if(state.resetDevice)await subscription.unsubscribe();return !!state.enabled&&!state.resetDevice;
+  const key=JSON.stringify([accountId,permission,subscription?.endpoint]);
+  return await pendingSync.run(key,true,async()=>{
+   if(revoked){
+    const result=await notificationRequest(accountId,'permission',{permission,...(subscription?{endpoint:subscription.endpoint}:{})});
+    if(result.pointsDelta===-30)window.dispatchEvent(new CustomEvent(pushStateChanged,{detail:{accountId,pointsDelta:-30}}));
+    return false;
+   }
+   if(!subscription)return false;
+   const state=await notificationRequest(accountId,'status',{endpoint:subscription.endpoint,...(permission==='granted'?{permission}:{})});
+   if(state.resetDevice)await subscription.unsubscribe();
+   return !!state.enabled&&!state.resetDevice;
+  });
  }catch{return null /* Unknown: retry on a later visit; never auto-enable or request permission. */}
 }
 export const pushStateChanged='yulin:push-changed';
@@ -77,5 +98,6 @@ export async function connectPushWorker(){
 /** Browser subscription is invalidated before signing out. The auth endpoint
  * also deletes this device's server registration while it still knows its owner. */
 export async function disconnectPushForLogout(){
+ pendingSync.reset();pendingSetup.reset();
  try{const subscription=await localPushSubscription();if(!subscription)return;const endpoint=subscription.endpoint;try{await subscription.unsubscribe()}catch{}return endpoint}catch{return}
 }

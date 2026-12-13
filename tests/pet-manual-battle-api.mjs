@@ -11,7 +11,7 @@ import {sqliteD1} from './helpers/sqlite-d1.mjs';
 
 mkdirSync('.test-output',{recursive:true});
 const fixture=globalThis.__petManual={env:{},identity:new AsyncLocalStorage()};
-await build({stdin:{contents:`export {POST} from './app/api/club/route';export {freezeSharedArrays} from './lib/club-view-shared';export {POST as ticket} from './app/api/pet-duel/route';export {PetDuelRoom} from './lib/pet-duel-room';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';export {manualFight} from './lib/domain/pet-manual-battle';export {readySkills} from './lib/domain/pet-duel-rules';`,resolveDir:process.cwd(),loader:'ts'},
+await build({stdin:{contents:`export {POST} from './app/api/club/route';export {freezeSharedArrays} from './lib/club-view-shared';export {POST as ticket} from './app/api/pet-duel/route';export {ClubReader} from './lib/club-reader-object';export {PetDuelRoom} from './lib/pet-duel-room';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';export {manualFight} from './lib/domain/pet-manual-battle';export {readySkills} from './lib/domain/pet-duel-rules';`,resolveDir:process.cwd(),loader:'ts'},
  outfile:'.test-output/pet-manual-battle-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-manual',setup(b){
  b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'manual'}));
  b.onResolve({filter:/(?:^|\/)auth$/},()=>({path:'auth',namespace:'manual'}));
@@ -45,7 +45,9 @@ const post=async(id,action,payload,requestId=crypto.randomUUID())=>{
 const ticket=(id,battleId)=>fixture.identity.run(identity(id),()=>api.ticket(new Request(origin+'/api/pet-duel',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({battleId})})));
 async function enter(id,battleId){
  const r=await ticket(id,battleId);assert.equal(r.status,200,await r.clone().text());
- const {url}=await r.json(),u=new URL(url,origin),name=u.searchParams.get('duel'),room=roomFor(name),meta=await room.ctx.storage.get('meta');
+ const data=await r.json();assert.deepEqual(Object.keys(data).sort(),['token','url'],'入场票不能携带种子、阵容或内部信息');
+ assert.equal(r.headers.get('Cache-Control'),'no-store');
+ const {url}=data,u=new URL(url,origin),name=u.searchParams.get('duel'),room=roomFor(name),meta=await room.ctx.storage.get('meta');
  assert.equal(name,'battle:'+battleId);
  const player=await room.ctx.storage.get('ticket:'+u.searchParams.get('t'));assert.ok(player,'the ticket opens the room');
  const ws=socket();await room.join(ws,meta,player);return {ws,room,name};
@@ -71,8 +73,15 @@ try{
  r=await post('member1','petBattle',{targetId:'p2',petId:'a2'});assert.equal(r.status,400);assert.match((await r.json()).error,/没打完/);
 
  // only the one who set out gets in; the room has both sides and the seed, the page never sees the random numbers
+ const reader=new api.ClubReader({},fixture.env);
+ let sent=0;
+ fixture.env.CLUB_READER={idFromName:name=>name,get:()=>({fetch:async req=>{
+  if(req.headers.get('X-Club-Reader-Kind')==='duel-entry')sent++;
+  return reader.fetch(req);
+ }})};
  r=await ticket('member2',m.id);assert.equal(r.status,404);
  const {ws:one,room}=await enter('member1',m.id);
+ assert.equal(sent,2,'双方都经过常驻对象检查，只有出征者进房');
  let v=one.last;assert.equal(v.phase,'fighting');assert.equal(v.you,0);assert.equal(v.duel.rng,0);assert.equal(v.names.length,2);
  assert.equal(room.alarmAt(),clock+20000,'20 seconds for each move');
 
@@ -105,5 +114,27 @@ try{
  r=await post('member1','petBattle',{targetId:'p3',petId:'a3'});assert.equal(r.status,200,await r.clone().text());
  stored=await api.load();
  assert.equal(mine(stored).pets.manual,undefined);assert.ok(mine(stored).pets.battles.some(b=>b.id===left.id&&b.team.moves[0].type==='auto'),'played out for them');
+
+ clock+=day;
+ r=await post('member1','petBattle',{targetId:'p2',petId:'a2',manual:true});
+ assert.equal(r.status,200,await r.clone().text());
+ const expired=mine(await api.load()).pets.manual;assert.ok(expired);
+ clock+=15*60000;
+ // 即使下一场选择了不存在的灵宠，上一场也要独立结算。模拟一次数据库失败后重试。
+ const nextId=crypto.randomUUID(),badMove=()=>post('member1','petBattle',{targetId:'p2',petId:'不存在'},nextId);
+ db.injectFailure(q=>q.startsWith('INSERT INTO players'));
+ try{assert.equal((await badMove()).status,503)}finally{db.injectFailure(null)}
+ assert.equal(mine(await api.load()).pets.manual.id,expired.id,'事务失败后战斗仍待结算');
+ r=await badMove();assert.equal(r.status,400);
+ const saved=await api.load();
+ assert.equal((await badMove()).status,400);
+ assert.deepEqual(await api.load(),saved,'失败的新出征重试不会再次结算');
+ assert.equal(mine(saved).pets.battles.filter(b=>b.id===expired.id).length,1);
+ stored=await api.load();
+ assert.equal(mine(stored).pets.manual,undefined);assert.ok(mine(stored).pets.battles.some(b=>b.id===expired.id&&b.team.moves[0].type==='auto'),'played out for them');
+ clock+=day;
+ const valid=await post('member1','petBattle',{targetId:'p2',petId:'a1'},nextId);
+ assert.equal(valid.status,200,await valid.clone().text());
+ assert.ok(mine(await api.load()).pets.battles.some(b=>b.id===nextId),'失败的出征没有消耗请求编号');
  console.log('PASS 自己出招: set out with manual, both sides held in the fight, no second sortie, only the attacker gets a ticket, no seed on the page, a move turned down, the other side answers at once, a timeout, walking out plays the rest, the result saved once, the replay is the same fight, a fight left open is played out.');
 }finally{Date.now=originalNow;db.close?.()}

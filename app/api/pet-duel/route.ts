@@ -1,7 +1,6 @@
 import {env} from 'cloudflare:workers';
 import {getAppUser} from '../../../lib/auth';
-import {loadClubState} from '../../../lib/club-maintenance';
-import {duelsOf,liveDuel} from '../../../lib/domain/pet-duel-store';
+import {duelEntry} from '../../../lib/pet-duel-entry';
 import {readJsonBody,RequestError} from '../../../lib/request-body';
 import {assertWriteRequest,writeErrorResponse} from '../../../lib/write-security';
 
@@ -13,27 +12,15 @@ export async function POST(req:Request){try{
  const user=await getAppUser();if(!user)throw new RequestError('请先登录',401);
  const body=await readJsonBody(req,1024) as {duelId?:unknown;battleId?:unknown};
  const rooms=(env as Cloudflare.Env).PET_DUEL;if(!rooms)throw new RequestError('约战暂时不可用',503);
- if(typeof body?.battleId==='string'){
-  // 自己出招的斗法（2026-12-13）：只有出征的本人能进，房间第一次打开时拿到双方和种子（lib/pet-duel-room.ts）
-  if(body.battleId.length>80)throw new RequestError('斗法无效');
-  const s=await loadClubState({incremental:true,shared:true}),playerId=s.accounts.find(a=>a.id===user.userId)?.playerId,me=s.players.find(p=>p.id===playerId),m=me?.pets?.manual;
-  if(!me||!m||m.id!==body.battleId)throw new RequestError('这场斗法已经打完了',404);
-  const names=[me.name,s.players.find(p=>p.id===m.targetId)?.name??''] as [string,string],id='battle:'+m.id;
-  const r=await rooms.get(rooms.idFromName(id)).fetch('https://pet-duel/battle',{method:'POST',body:JSON.stringify({battleId:m.id,playerId:me.id,names,attackers:m.attackers,defenders:m.defenders,seed:m.seed,v:m.v})});
-  if(!r.ok)throw new RequestError('进不了斗法房间，请稍后重试',409);
-  const {token}=await r.json() as {token:string};
-  return Response.json({token,url:`/api/pet-duel/ws?duel=${encodeURIComponent(id)}&t=${token}`},{headers:{'Cache-Control':'no-store'}});
- }
- if(typeof body?.duelId!=='string'||body.duelId.length>80)throw new RequestError('约战无效');
- // the shared maintained state, read only (2026-12-12): no full read and decode of the club for each duel step
- const s=await loadClubState({incremental:true,shared:true}),account=s.accounts.find(a=>a.id===user.userId),playerId=account?.playerId,now=Date.now();
- const d=duelsOf(s).find(x=>x.id===body.duelId);
- if(!d||!playerId||(d.from!==playerId&&d.to!==playerId))throw new RequestError('没有这场约战',404);
- if(!liveDuel(d,now)||(d.status==='invited'&&d.to===playerId))throw new RequestError('这场约战已经结束或还没接受',409);
- const names=[d.from,d.to].map(id=>s.players.find(p=>p.id===id)?.name??'') as [string,string];
- const room=rooms.get(rooms.idFromName(d.id));
- const r=await room.fetch('https://pet-duel/ticket',{method:'POST',body:JSON.stringify({duelId:d.id,playerId,players:[d.from,d.to],names,size:d.size})});
- if(!r.ok)throw new RequestError('进不了对战房间，请稍后重试',409);
+ const manual=typeof body?.battleId==='string';
+ const id=manual?body.battleId:body?.duelId;
+ if(typeof id!=='string'||id.length>80)throw new RequestError(manual?'斗法无效':'约战无效');
+ const entry=await duelEntry(user,manual?{battleId:id}:{duelId:id});
+ if(entry instanceof Response)return entry;
+ if(entry.kind!==(manual?'battle':'duel'))throw new RequestError('进不了对战房间，请稍后重试',409);
+ const room=rooms.get(rooms.idFromName(entry.id));
+ const r=await room.fetch(manual?'https://pet-duel/battle':'https://pet-duel/ticket',{method:'POST',body:JSON.stringify(entry.payload)});
+ if(!r.ok)throw new RequestError(manual?'进不了斗法房间，请稍后重试':'进不了对战房间，请稍后重试',409);
  const {token}=await r.json() as {token:string};
- return Response.json({token,url:`/api/pet-duel/ws?duel=${encodeURIComponent(d.id)}&t=${token}`},{headers:{'Cache-Control':'no-store'}});
+ return Response.json({token,url:`/api/pet-duel/ws?duel=${encodeURIComponent(entry.id)}&t=${token}`},{headers:{'Cache-Control':'no-store'}});
 }catch(error){return writeErrorResponse(error)}}

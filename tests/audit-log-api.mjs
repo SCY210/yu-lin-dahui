@@ -8,7 +8,7 @@ const modules={
  auth:'export const getAppUser=async()=>globalThis.__auditTest.user;',
  store:`export const raw=()=>{throw new Error('unexpected database access')};
  export const clubReadVersion=async()=>{const t=globalThis.__auditTest;t.metadata++;return {settings:t.state.settings,account:t.account}};
- export const loadWithRestore=async options=>{const t=globalThis.__auditTest;t.loads++;if(t.fail)throw new Error('private database details');if(!options.incremental)throw new Error('incremental required');return {state:structuredClone(t.state)}};`,
+ export const readClubSnapshot=async()=>{const t=globalThis.__auditTest;t.loads++;if(t.fail)throw new Error('private database details');return {cursor:t.cursor??0,forRead:()=>structuredClone(t.state)}};`,
 };
 await build({stdin:{contents:"export {GET} from './app/api/audits/route'; export {emptyState} from './lib/domain/types';",resolveDir:process.cwd(),sourcefile:'audit-api-entry.ts'},bundle:true,platform:'node',format:'esm',outfile:'.test-output/audit-api.mjs',plugins:[{name:'isolated-audit-api',setup(builder){
  builder.onResolve({filter:/(?:^|\/)(auth|store)$/},args=>({path:args.path.split('/').at(-1),namespace:'audit-test'}));

@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import {CalendarPlus,Coins,Gift,Swords,Bell} from 'lucide-react';
 import {toast} from 'sonner';
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@/components/ui/dialog';
-import {enablePush,notificationConfig,pushSupport,syncPushAccount} from '../lib/client/push-notifications';
+import {enablePush,notificationSetup,pushSupport,syncPushAccount} from '../lib/client/push-notifications';
 import {pushFailure} from '../lib/client/push-errors';
 import {IosDeniedSteps,IosInstallSteps,isIphone} from './ios-push-steps';
 import './notification-prompt.css';
@@ -32,7 +32,7 @@ export default function NotificationPrompt({accountId,blocked=false}:{accountId:
    if(enabled!==false)return;
    const support=pushSupport();if(support==='unsupported')return;
    const isDenied='Notification' in window&&Notification.permission==='denied';
-   try{const config=support==='supported'&&!isDenied?await notificationConfig(accountId):null;
+   try{const config=support==='supported'&&!isDenied?await notificationSetup(accountId):null;
     if(!active||config&&(!config.configured||!config.publicKey))return;
     setDenied(isDenied);setOffer({support,publicKey:config?.publicKey??null});
    }catch{/* Leave the app usable; retry discovery on the next visit. */}
@@ -65,7 +65,7 @@ export default function NotificationPrompt({accountId,blocked=false}:{accountId:
    const support=pushSupport(),isDenied='Notification' in window&&Notification.permission==='denied';
    setDenied(isDenied);
    if(support==='unsupported'){setOffer({support,publicKey:null});setError('当前浏览器不支持系统通知，请改用支持通知的浏览器或主屏幕应用。');return}
-   const config=support==='supported'&&!isDenied?await notificationConfig(accountId):null;
+   const config=support==='supported'&&!isDenied?await notificationSetup(accountId):null;
    setOffer({support,publicKey:config?.publicKey??null});
    if(config&&(!config.configured||!config.publicKey)){setError('通知服务暂不可用，请稍后重新检测。');return}
    if(support==='supported'&&!isDenied&&Notification.permission==='granted'&&config?.publicKey){const result=await enablePush(accountId,config.publicKey,true);confirmed(result?.pointsDelta)}

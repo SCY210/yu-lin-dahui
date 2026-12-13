@@ -3,6 +3,7 @@ import type {AppUser} from './auth';
 import {clubReadKinds,kindHeader,userHeader,writeKind,writerHeader,type ClubReadKind} from './club-reader';
 import {clubWrite,type ClubWriteBody} from './club-write';
 import {clubReadContext,clubFullRead} from './club-read';
+import {answerDuelEntry,duelEntryKind} from './pet-duel-entry';
 import {raidRead} from './pet-raid-read';
 import {gardenRead} from './pet-garden-read';
 import {writeErrorResponse} from './write-security';
@@ -26,6 +27,7 @@ export class ClubReader extends DurableObject<Cloudflare.Env>{
   if(!kind||!text)return new Response('bad request',{status:400});
   const user=JSON.parse(decodeURIComponent(text)) as AppUser;
   // 写入转交（2026-12-12）：the Worker already checked the body; errors answer as the route would
+  if(kind===duelEntryKind&&req.method==='POST')return answerDuelEntry(req,user);
   if(kind===writeKind&&req.method==='POST'){
    const body=await req.json() as ClubWriteBody;
    const done=this.writes.then(async()=>{try{return await clubWrite(user,body,req.url)}catch(error){return writeErrorResponse(error)}});

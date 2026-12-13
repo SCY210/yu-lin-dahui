@@ -73,7 +73,7 @@ export async function loadWithRestore(options:{incremental?:boolean}={}): Promis
     const restore = () => stateFromRows(result);
     return { state: restore(), restore };
 }
-// 只在共享维护中复用不会原地改写的行。外层数组仍然独立，允许追加、归档和过滤。
+// 在共享维护和只读查询中复用不会原地改写的行。外层数组仍然独立，允许追加、归档和过滤。
 const reusable = new Set<TableName>(['bookings','registrations','attendance','rounds','matches','costs','settlements',
     'payments','audits','challenges','tagVotes','awardVotes','photos','treasureProducts','treasureOrders',
     'treasureLedger','treasureRewardClaims','accountNoticeReceipts']);
@@ -88,7 +88,7 @@ function freezeRecord<T>(value: T): T {
     }
     return value;
 }
-function reusableRows<K extends TableName>(state: State, name: K, identity: object, rows: () => PayloadRow[]) {
+function reusableRows<K extends TableName>(name: K, identity: object, rows: () => PayloadRow[]) {
     let records = decoded.get(identity);
     if (!records) {
         records = rows().map(row => {
@@ -100,7 +100,7 @@ function reusableRows<K extends TableName>(state: State, name: K, identity: obje
         }) as State[K];
         decoded.set(identity, records);
     }
-    state[name] = records.slice() as State[K];
+    return records.slice() as State[K];
 }
 /** The incremental snapshot's revision, known before any row is decoded, plus `restore`, which decodes an independent
  * state from it. Readers that already hold a maintained state of this revision skip decoding (lib/club-maintenance.ts). */
@@ -108,23 +108,32 @@ export async function readClubSnapshot() {
         const db=raw();let reader=incrementalStores.get(db);
         if(!reader){reader=createIncrementalStore(db,names);incrementalStores.set(db,reader)}
         const snapshot=await reader.read();
-        const decode=(shared:boolean)=>{
+        const decode=(mode:'history'|'maintenance'|'restore')=>{
             const state=emptyState();state.revision=snapshot.revision;
             const settings=snapshot.rows('settings')[0];if(settings)state.settings=storedSettings(settings.payload);
-            for (const name of names) {
-                const identity = shared && reusable.has(name) && snapshot.tableIdentity(name);
+            function rows(name:TableName) {
+                const identity=mode!=='restore' && reusable.has(name) && snapshot.tableIdentity(name);
                 // 两次旧计分规则升级会原地修改对局标志。活动先于对局解码。
                 const migrating = name === 'matches' && (state.settings.scoringPolicy !== 'all-ranked-v1'
                     || (state.settings.rankedEventsVersion !== 'admins-v1' && state.events.some(e => e.ranked === undefined)));
-                if (identity && !migrating) reusableRows(state, name, identity, () => snapshot.rows(name));
-                else assignRecords(state, name, snapshot.rows(name));
+                if (identity && !migrating) return reusableRows(name,identity,()=>snapshot.rows(name));
+                return snapshot.rows(name).map(row=>storedRecord(name,row));
+            }
+            for (const name of names) {
+                // 明细和日志只解码实际访问的表。每个访问器只读取这次 D1 快照，首次访问后变回普通属性。
+                if(mode==='history') Object.defineProperty(state,name,{enumerable:true,configurable:true,get(){
+                    const value=rows(name);
+                    Object.defineProperty(state,name,{value,enumerable:true,configurable:true,writable:true});
+                    return value;
+                }});
+                else Object.assign(state,{[name]:rows(name)});
             }
             const policy=profileRestrictionsFromConfig(env.PROFILE_GENDER_ONLY_PLAYER_IDS);if(policy)state.profileRestrictions=policy;
-            if(shared)sourceHeads.set(state,{db,cursor:snapshot.cursor,revision:snapshot.revision});
+            if(mode==='maintenance')sourceHeads.set(state,{db,cursor:snapshot.cursor,revision:snapshot.revision});
             rememberHistoryKey(state,snapshot.history);
             return state;
         };
-        return {revision:snapshot.revision,cursor:snapshot.cursor,checked:snapshot.checked,restore:()=>decode(false),forMaintenance:()=>decode(true)};
+        return {revision:snapshot.revision,cursor:snapshot.cursor,checked:snapshot.checked,restore:()=>decode('restore'),forRead:()=>decode('history'),forMaintenance:()=>decode('maintenance')};
 }
 function stateFromRows(result: D1Result<Record<string, unknown>>[]): State {
     const state = emptyState();

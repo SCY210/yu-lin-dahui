@@ -95,7 +95,7 @@ try{
  // 小操作只改独立副本，历史行保持只读。红包事务失败时份额和钱包一起回滚。
  api.freezeSharedArrays(true);
  await read(member);
- for(const action of ['petRaidHit','petCare','petRename','petGuards','petBattleSeen','treasureRedPacket','treasureRedPacketGrab']){
+ for(const action of ['petBattle','petRaidHit','petCare','petRename','petGuards','petBattleSeen','treasureRedPacket','treasureRedPacketGrab']){
   const {state,previous}=await api.loadClubStateForWrite(action);
   assert.equal(state.matches[0],previous.matches[0],action);
   assert.notEqual(state.settings,previous.settings);
@@ -107,6 +107,18 @@ try{
  for(const [action,payload] of [['petCare',{petId,tap:1}],['petRename',{petId,name:'白云'}],['petBattleSeen',{}]]){
   assert.equal((await post(member,action,payload)).status,200);
  }
+ // 斗法提交失败不能改变共享状态。重试同一请求只能记一场。
+ const fightId=crypto.randomUUID(),fight=()=>post(member,'petBattle',{targetId:other.playerId,petId:pid(member).id+'-1'},fightId);
+ const beforeBattle=await api.load();
+ there.injectFailure(q=>q.startsWith('INSERT INTO players'));
+ try{assert.notEqual((await fight()).status,200)}finally{there.injectFailure(null)}
+ assert.deepEqual(await api.load(),beforeBattle);
+ const fought=await fight();assert.equal(fought.status,200,JSON.stringify(fought.body));
+ assert.equal((await fight()).body.duplicate,true);
+ const afterBattle=await api.load();
+ assert.equal(afterBattle.audits.filter(a=>a.action==='petBattle'&&a.changes?.battleId===fightId).length,1);
+ for(const id of [member.playerId,other.playerId])assert.equal(afterBattle.players.find(p=>p.id===id).pets.battles.filter(b=>b.id===fightId).length,1);
+ assert.deepEqual(afterBattle.matches,beforeBattle.matches);
  // 出手失败时既不扣羽币也不留战斗，成功后重发只扣一次。
  const started=await post(s.accounts[0],'petRaidStart',{price:5,endAt:now+3600000},crypto.randomUUID(),(await api.load()).revision);
  assert.equal(started.status,200,JSON.stringify(started.body));

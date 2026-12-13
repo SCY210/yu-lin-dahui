@@ -53,6 +53,17 @@ try{
  assert.ok(Object.isFrozen(together[0])&&Object.isFrozen(together[0].matches[0])&&Object.isFrozen(together[0].players[0]),'deep-frozen');
  assert.equal(await read(),together[0],'a later read of the same revision reuses it');
  assert.throws(()=>{together[0].players[0].name='changed'},TypeError,'callers cannot change it');
+ // 明细等只读查询复用冻结行，独立列表、账号和可写还原不受影响。
+ const aRead=(await api.readClubSnapshot()).forRead(),bRead=(await api.readClubSnapshot()).forRead();
+ assert.ok(Object.getOwnPropertyDescriptor(aRead,'matches').get,'读账号不触碰历史表');
+ assert.deepEqual(aRead.accounts,bRead.accounts);
+ assert.ok(Object.getOwnPropertyDescriptor(aRead,'matches').get);
+ assert.equal(aRead.matches[0],bRead.matches[0]);
+ assert.equal(Object.getOwnPropertyDescriptor(aRead,'matches').get,undefined);
+ assert.ok(Object.isFrozen(aRead.matches[0]));
+ assert.notEqual(aRead.matches,bRead.matches);
+ assert.notEqual(aRead.accounts[0],bRead.accounts[0]);
+ assert.deepEqual(aRead,await api.load());
  // Writes and exports keep their own mutable state, equal to the shared one.
  const own=await api.loadClubState({incremental:true});
  assert.ok(own!==together[0]&&!Object.isFrozen(own));assert.deepEqual(JSON.parse(JSON.stringify(own)),JSON.parse(JSON.stringify(together[0])));

@@ -10,7 +10,7 @@ import {sqliteD1} from './helpers/sqlite-d1.mjs';
 
 mkdirSync('.test-output',{recursive:true});
 const fixture=globalThis.__petDuel={env:{},identity:new AsyncLocalStorage()};
-await build({stdin:{contents:`export {POST} from './app/api/club/route';export {freezeSharedArrays} from './lib/club-view-shared';export {POST as ticket} from './app/api/pet-duel/route';export {GET as lobbyCount,POST as matchTicket} from './app/api/pet-duel/match/route';export {PetDuelRoom} from './lib/pet-duel-room';export {PetDuelLobby} from './lib/pet-duel-lobby';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';`,resolveDir:process.cwd(),loader:'ts'},
+await build({stdin:{contents:`export {POST} from './app/api/club/route';export {freezeSharedArrays} from './lib/club-view-shared';export {POST as ticket} from './app/api/pet-duel/route';export {GET as lobbyCount,POST as matchTicket} from './app/api/pet-duel/match/route';export {ClubReader} from './lib/club-reader-object';export {PetDuelRoom} from './lib/pet-duel-room';export {PetDuelLobby} from './lib/pet-duel-lobby';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';`,resolveDir:process.cwd(),loader:'ts'},
  outfile:'.test-output/pet-duel-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-duel',setup(b){
  b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'duel'}));
  b.onResolve({filter:/(?:^|\/)auth$/},()=>({path:'auth',namespace:'duel'}));
@@ -49,7 +49,9 @@ const post=async(id,action,payload,requestId=crypto.randomUUID())=>{
 const ticket=(id,duelId)=>fixture.identity.run(identity(id),()=>api.ticket(new Request(origin+'/api/pet-duel',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({duelId})})));
 async function enter(id,duelId){
  const r=await ticket(id,duelId);assert.equal(r.status,200,await r.clone().text());
- const {url}=await r.json(),token=new URL(url,origin).searchParams.get('t'),room=roomFor(duelId),meta=await room.ctx.storage.get('meta');
+ const data=await r.json();assert.deepEqual(Object.keys(data).sort(),['token','url'],'入场票不能携带种子、阵容或内部信息');
+ assert.equal(r.headers.get('Cache-Control'),'no-store');
+ const {url}=data,token=new URL(url,origin).searchParams.get('t'),room=roomFor(duelId),meta=await room.ctx.storage.get('meta');
  const player=await room.ctx.storage.get('ticket:'+token);assert.ok(player,'the ticket opens the room');
  const ws=socket();await room.join(ws,meta,player);return ws;
 }
@@ -65,9 +67,28 @@ try{
 
  let r=await post('member1','petDuelInvite',{targetId:'p2',size:2});assert.equal(r.status,200,await r.clone().text());
  let stored=await api.load();const duel=stored.settings.petDuels.at(-1);assert.equal(duel.status,'invited');
+ const reader=new api.ClubReader({},fixture.env),checks=[];
+ let mode='normal',tickets=0;
+ const actualRoom=fixture.env.PET_DUEL;
+ fixture.env.PET_DUEL={...actualRoom,get:id=>({fetch:(url,init)=>{
+  if(url.endsWith('/ticket'))tickets++;
+  return actualRoom.get(id).fetch(url,init);
+ }})};
+ fixture.env.CLUB_READER={idFromName:name=>name,get:()=>({fetch:async req=>{
+  if(req.headers.get('X-Club-Reader-Kind')!=='duel-entry')return reader.fetch(req);
+  checks.push(await req.clone().json());
+  if(mode==='old')return new Response('bad request',{status:400});
+  const result=await reader.fetch(req);
+  if(mode==='lost')throw Error('response lost');
+  return result;
+ }})};
  r=await ticket('member2',duel.id);assert.equal(r.status,409,'the other side gets in once they have accepted');
  r=await ticket('member3',duel.id);assert.equal(r.status,404,'nobody else gets in');
- const one=await enter('member1',duel.id);
+ assert.equal(tickets,0);assert.deepEqual(checks,[{duelId:duel.id},{duelId:duel.id}]);
+ mode='old';assert.equal((await ticket('member3',duel.id)).status,404);
+ mode='lost';const one=await enter('member1',duel.id);
+ assert.equal(tickets,1,'资格响应丢失后重新核对，房间只签一张票');
+ mode='normal';
  assert.equal(one.last.phase,'waiting');assert.deepEqual(one.last.present,[true,false]);
 
  r=await post('member2','petDuelAnswer',{duelId:duel.id,accept:true});assert.equal(r.status,200,await r.clone().text());
@@ -123,6 +144,7 @@ try{
  r=await matchTicket('member3',1);assert.equal(r.status,409);assert.match((await r.json()).error,/不够 1 只/);
  r=await matchTicket('member1',4);assert.equal(r.status,400);
  const seekA=await seek('member1',1);
+ assert.ok(checks.some(x=>x.size===1),'匹配入场也使用常驻对象检查');
  assert.equal(seekA.sent.at(-1).t,'waiting');assert.equal(seekA.sent.at(-1).waiting[1],1);assert.equal(lobby.alarmAt(),clock+180000,'three minutes at most');
  r=await fixture.identity.run(identity('member2'),()=>api.lobbyCount());assert.deepEqual((await r.json()).waiting,{1:1,2:0,3:0},'others can see someone is waiting');
  const seekB2=await seek('member2',2);assert.equal(seekB2.sent.at(-1).t,'waiting','another size does not meet');

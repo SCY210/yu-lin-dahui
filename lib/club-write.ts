@@ -8,14 +8,17 @@ import { scoreReplayCache, sharedRealmLedger, sharedHistoryValidUntil } from './
 import { usesUnchangedRatings } from './club-write-scope';
 import { loadClubStateForWrite } from './club-maintenance';
 import { save, committed, raw } from './store';
-import { apply, digest } from './domain/commands';
+import { apply, authorized, digest } from './domain/commands';
 import { fail } from './domain/types';
 import { leaderboard, replayRating } from './domain/ranking';
 import { clubReminderStatements } from './reminder-store';
 import { canRebaseLineupWrite } from './lineup-write';
 import { reconcileAutomaticCoins } from './domain/automatic-coins';
 import { seekingDuel } from './pet-duel-seeking';
-import { petSelfActions } from './domain/pets';
+import { member, petSelfActions } from './domain/pets';
+import { manualExpire, petBattleInput } from './domain/pet-battle';
+import { manualOpenMs } from './domain/pet-manual-battle';
+import { advancePetRaid } from './domain/pet-raid';
 
 /** 笑纳礼物 and the 额外加分 notice only add ids to the member's own read list, so a page loaded before someone else's
  * change may still save them; refusing them as stale made the same 赏赐 pop up again on the next visit. */
@@ -36,6 +39,7 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
         // 常驻对象里用已经解码、维护好的这一版（只读），复制一份来改，省掉整个宗门的读取和解码
         const { state: s, previous } = await loadClubStateForWrite(body.action,body.payload);
         // 每次尝试持有独立的回放缓存。录分后和推进场地后，分别按实际对局及时间校验可复用段。
+        let settlementKey: string | undefined;
         const replay = body.action === 'score' ? scoreReplayCache() : undefined;
         let a = s.accounts.find(a => a.id === user.userId);
         if (await committed(key))
@@ -89,9 +93,22 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
             // 匹配期间不能被揍: the one looking for a duel in the lobby cannot be attacked meanwhile
             if (body.action === 'petBattle' && await seekingDuel(String((payload as {targetId?:unknown}).targetId ?? '')))
                 fail('409: 对方正在匹配约战，稍后再来');
-            const preview = await apply(s, a, body.action, payload, Date.now(), replay);
-            if (body.action === 'historyPreview' && preview)
-                return response({ preview: { input: body.payload, leaderboard: leaderboard(preview, z.object({ season: z.string() }).parse(body.payload).season), ratingHistory: replayRating(preview) } });
+            const now = Date.now();
+            const playerId = a.playerId;
+            const pending = body.action === 'petBattle' ? s.players.find(p=>p.id===playerId)?.pets?.manual : undefined;
+            // 房间没有及时结算时，上一场的结果不能因为下一场不符合出战条件而回滚。
+            // 与房间使用同一结算键，提交后重新读取并校验本次出征，不消耗新请求的编号。
+            if (pending && now >= pending.at + manualOpenMs) {
+                authorized(a, body.action);
+                petBattleInput.parse(payload);
+                advancePetRaid(s, now);
+                manualExpire(s, member(s,a,'斗法'), now);
+                settlementKey = 'pet-manual:' + pending.id;
+            } else {
+                const preview = await apply(s, a, body.action, payload, now, replay);
+                if (body.action === 'historyPreview' && preview)
+                    return response({ preview: { input: body.payload, leaderboard: leaderboard(preview, z.object({ season: z.string() }).parse(body.payload).season), ratingHistory: replayRating(preview) } });
+            }
             }
         }
         try {
@@ -103,6 +120,10 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
             const adjusted = reconcileAutomaticCoins(s, tick, ledger);
             const checked = !adjusted && ledger && Object.isFrozen(previous)
                 ? {from:tick,until:sharedHistoryValidUntil(s,tick)} : undefined;
+            if (settlementKey) {
+                await save(s, settlementKey, previous, [], [], checked);
+                continue;
+            }
             await save(s, key, previous, clubReminderStatements(s, previous, a!.id, key, body.action), [], checked);
             return response({ ok: true, revision: s.revision });
         }

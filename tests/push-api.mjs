@@ -38,6 +38,11 @@ async function decrypt(request){
 }
 try{
  const fictionalAcceptance=await api.load(),beforeAcceptance=structuredClone(fictionalAcceptance);await seedAccountNoticeFixture(fictionalAcceptance);await api.save(fictionalAcceptance,'fictional-notice-fixture',beforeAcceptance);
+ const setup=()=>api.GET(new Request('https://club.example/api/notifications?setup=1'));
+ user(null);assert.equal((await setup()).status,401);user('outside');assert.equal((await setup()).status,403);
+ user('a');const setupResponse=await setup();
+ assert.equal(setupResponse.headers.get('Cache-Control'),'no-store');
+ assert.deepEqual(await setupResponse.json(),{accountId:'a',configured:true,publicKey:fixture.env.PUSH_VAPID_PUBLIC_KEY});
  const badge=()=>api.GET(new Request('https://club.example/api/notifications?unread=1'));
  user(null);assert.equal((await badge()).status,401);user('outside');assert.equal((await badge()).status,403);
  user(null);assert.equal((await api.GET()).status,401);user('outside');assert.equal((await api.GET()).status,403);user('a');

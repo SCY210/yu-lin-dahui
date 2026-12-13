@@ -8,7 +8,7 @@ import {captureView,petCaptureFree,petCaptureSchemas,petCaptureSwitch,petRansom,
 import {madridWeek} from './pet-buffs';
 import {petInfo,petAffinityOf,petLevelOf,type PetBattleLog,type PetBattleSide,type PetHolding,type PetRecord} from './pet-catalog';
 import {guardLineupMax,battleRewardRange,loseFine,type BattleRewards,winnerHp,battleLimitRange,battleLimits,battleLogLimit,battlePotions,battleBuffs,buffMs,buffAheadCap,buffUntil,msToReach,restingUntil,battleRecovery,potionHoldLimit,battleRulesVersion,battleSpirit,fineOf,rewardShare,fight,hpNow,hourShare,petMaxHp,recoverLine,recoverShare,sortieShare,stageRank,woundHealAt,woundLine,woundShare,type BattleLimits,type FightStage} from './pet-battle-rules';
-import type {RatedGame,RealmLedger} from './realm-rating';
+import {realmLedger,type RatedGame,type RealmLedger} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
 import {isClubOwner} from './ownership';
 import {petDefenseOf} from './pet-defense';
@@ -164,10 +164,10 @@ function homeGuard(s:State,q:Player,games:readonly RatedGame[],now:number){
  const next=(q.pets?.items??[]).filter(x=>x.id!==carried.id&&fightStage(x)&&!activeCapture(x,now)&&!isHiddenPet(s,q.id,x)&&fit(x)).sort((x,y)=>petAffinityOf(y)-petAffinityOf(x))[0];
  return next?{pet:next,standIn:true}:{pet:carried,standIn:false};
 }
-function opponent(s:State,targetId:string,now:number){
- const q=rival(s,targetId),guard=guardOf(s,q,gamesOf(s,q.id,now),now);
+function opponent(s:State,q:Player,games:readonly RatedGame[],now:number){
+ const guard=guardOf(s,q,games,now);
  if(!guard)fail('对方没有携带已破壳的灵宠');
- return {q,pet:guard.pet};
+ return guard.pet;
 }
 /** Why this member cannot set out right now, if they cannot. */
 export function sortieBlock(L:BattleLimits,h:PetHolding|undefined,now:number){
@@ -193,7 +193,10 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
   if(!rescue.guard||!fightStage(rescue.guard))fail('对方座下没有能应战的灵宠');
   if(rescue.triedToday)fail('今天已经营救过一次了，明天再来');
  }
- const {q,pet:theirs}=rescue?{q:rival(s,c.targetId),pet:rescue.guard!}:opponent(s,c.targetId,now);
+ // 同一场交手中，双方的战绩和守家资格取自同一次回放，不跨状态或时间复用。
+ const q=rival(s,c.targetId),ledger=realmLedger(s,now);
+ const defenderGames=countedGames(s,ledger.byPlayer.get(q.id));
+ const theirs=rescue?rescue.guard!:opponent(s,q,defenderGames,now);
  if(inDuel(s,p.id,now))fail('你正在约战，打完再出征');
  if(inDuel(s,q.id,now))fail('对方正在约战，稍后再来');
  const L=limitsOf(s);
@@ -201,7 +204,7 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
  if(restingUntil(theirs,L)>now)fail(`对方的灵宠正在斗法，过 ${Math.ceil((restingUntil(theirs,L)-now)/60000)} 分钟再来`);
  if(!rescue){const block=sortieBlock(L,h,now);if(block)fail(block)}
  if(!rescue&&sameDay(theirs.challenged,now)>=L.challengedPerDay)fail('对方的灵宠今天已经被挑战够多了，明天再来');
- const rate=hourShare(L),myHp=petHp(mine,h,gamesOf(s,p.id,now),now,rate),theirHp=petHp(theirs,q.pets,gamesOf(s,q.id,now),now,rate);
+ const rate=hourShare(L),myHp=petHp(mine,h,countedGames(s,ledger.byPlayer.get(p.id)),now,rate),theirHp=petHp(theirs,q.pets,defenderGames,now,rate);
  if(isWounded(mine,myHp))fail(`它重伤未愈，气血回到 ${Math.round(woundShare*100)}% 就好：慢慢会恢复，也可以喂灵果或服丹药`);
  if(!rescue&&isWounded(theirs,theirHp))fail('对方的灵宠重伤未愈，不能挑战');
  if(!rescue&&recovering(theirs,theirHp))fail(`对方的灵宠刚被打倒，气血回到 ${Math.round(recoverShare*100)}% 之前不能挑战`);
@@ -287,7 +290,7 @@ function teamSetup(s:State,c:ReturnType<typeof petBattleInput.parse>,p:Player,h:
  if(inDuel(s,p.id,now))fail('你正在约战，打完再出征');
  if(inDuel(s,q.id,now))fail('对方正在约战，稍后再来');
  const L=limitsOf(s),rate=hourShare(L),block=sortieBlock(L,h,now);if(block)fail(block);
- const games=gamesOf(s,p.id,now);
+ const ledger=realmLedger(s,now),games=countedGames(s,ledger.byPlayer.get(p.id));
  const mine=ids.map(id=>{
   const pet=petOf(p,id),stage=fightStage(pet),name=`「${pet.name||petInfo(pet.kind)?.name||'灵宠'}」`;
   if(!stage)fail('灵蛋不能出征，孵出来才行');
@@ -298,10 +301,10 @@ function teamSetup(s:State,c:ReturnType<typeof petBattleInput.parse>,p:Player,h:
   if(hp.hp<hp.max*sortieShare)fail(`${name}气血不到 ${Math.round(sortieShare*100)}%，先养一养再出征`);
   return {pet,hp};
  });
- const ready=teamGuards(s,q,gamesOf(s,q.id,now),now,L);
+ const defenderGames=countedGames(s,ledger.byPlayer.get(q.id)),ready=teamGuards(s,q,defenderGames,now,L);
  if(ready.length<ids.length)fail(ready.length?`对方现在只有 ${ready.length} 只灵宠能应战，派 ${ready.length} 只${ready.length>1?'或单挑':'单挑'}吧`:'对方现在没有能应战的灵宠');
  // 自己出招的单挑打的就是页面上显示的守家那只（guardOf），它得现在能应战
- if(ids.length===1){const g=guardOf(s,q,gamesOf(s,q.id,now),now)?.pet,x=ready.find(y=>y.pet.id===g?.id);if(!x)fail('对方守家的灵宠现在不能应战');return {q,mine,theirs:[x],revenge:revengeOn(p,q.id,now)}}
+ if(ids.length===1){const g=guardOf(s,q,defenderGames,now)?.pet,x=ready.find(y=>y.pet.id===g?.id);if(!x)fail('对方守家的灵宠现在不能应战');return {q,mine,theirs:[x],revenge:revengeOn(p,q.id,now)}}
  return {q,mine,theirs:ready.slice(0,ids.length),revenge:revengeOn(p,q.id,now)};
 }
 function teamSides(p:Player,t:ReturnType<typeof teamSetup>){

@@ -39,6 +39,9 @@ export async function GET(req?:Request){try{
   return reply({accountId:account.id,unread:await reminderUnread(account.id)});
  }
  const config=pushConfiguration(env);
+ // 仅发现推送配置时，不读取积分、偏好和通知列表。账号、启用状态与限流检查保持一致。
+ if(req&&new URL(req.url).searchParams.get('setup')==='1')
+  return reply({accountId:account.id,configured:!!config,publicKey:config?.publicKey??null});
  return reply({accountId:account.id,configured:!!config,publicKey:config?.publicKey??null,incentive:{...await notificationIncentiveFor(account),eligibleOnDevice:!!req&&notificationDeviceIsPhone(req.headers)},...await reminderCenter(account.id)})}catch(e){return writeErrorResponse(e)}}
 export async function POST(req:Request){try{
  assertWriteRequest(req);const account=await member();await consumeRateLimit('push-ip:'+trustedClientIP(req),90,5*60000);await consumeRateLimit('push-account:'+account.id,45,5*60000);
@@ -53,11 +56,15 @@ export async function POST(req:Request){try{
   return reply(await changeNotificationEnrollment(account.id,device.id,null,false,{receiptId:device.receiptId,source:'system-permission',phoneEligible}));
  }
  const endpoint=p.action==='subscribe'?p.subscription.endpoint:p.endpoint,id=await pushSubscriptionId(endpoint);
- const existing=await db.prepare('SELECT account_id AS accountId,payload FROM push_subscriptions WHERE id=?').bind(id).first<{accountId:string;payload:string}>();
+ // 查询订阅归属不需要把端点和密钥取回。只有发送测试通知才需要完整订阅。
+ const existing=await db.prepare(p.action==='test'
+  ?'SELECT account_id AS accountId,payload FROM push_subscriptions WHERE id=?'
+  :'SELECT account_id AS accountId FROM push_subscriptions WHERE id=?').bind(id).first<{accountId:string;payload?:string}>();
  if(p.action==='status'){
   const response=reply({enabled:existing?.accountId===account.id,resetDevice:!!existing&&existing.accountId!==account.id});
+  if(existing?.accountId!==account.id||p.permission!=='granted')return response;
   const known=await notificationDeviceFor(req,account.id);
-  if(existing?.accountId===account.id&&p.permission==='granted'&&(known?.id!==id||known.phoneEligible!==phoneEligible)){
+  if(known?.id!==id||known.phoneEligible!==phoneEligible){
    const token=newNotificationDeviceToken();await notificationDeviceStatement(account.id,id,await pushSubscriptionId(token),phoneEligible).run();response.headers.append('Set-Cookie',notificationDeviceCookie(token,req));
   }
   return response;
@@ -76,7 +83,7 @@ export async function POST(req:Request){try{
   }
   const token=newNotificationDeviceToken(),result=await changeNotificationEnrollment(account.id,id,p.subscription,!!p.pointsPolicy,{receiptId:await pushSubscriptionId(token),verified,phoneEligible}),response=reply(result);response.headers.append('Set-Cookie',notificationDeviceCookie(token,req));return response;
  }
- if(!existing||existing.accountId!==account.id)throw new RequestError('请先在这台设备开启活动提醒',409);
+ if(!existing?.payload||existing.accountId!==account.id)throw new RequestError('请先在这台设备开启活动提醒',409);
  await consumeRateLimit('push-test:'+account.id,3,60000,{message:'测试通知发送较频繁，请一分钟后重试'});
  const status=await sendWebPush(pushSubscriptionInput.parse(JSON.parse(existing.payload)),testPushMessage,config);
  if(status===404||status===410){await removePushSubscription(account.id,endpoint);throw new RequestError('通知连接已失效，请重新开启',409)}

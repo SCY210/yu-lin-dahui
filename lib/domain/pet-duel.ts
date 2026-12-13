@@ -36,12 +36,12 @@ export function duelRoster(s:State,p:Player,now:number,games?:readonly RatedGame
    return {petId:pet.id,kind:pet.kind,stage,level,hp:hp.hp,max:hp.max,defense:petDefenseOf(pet.kind,stage,level),nature:natureOf(pet),...fightLearning(pet,stage),name:pet.name??petInfo(pet.kind)?.name??'',affinity:petAffinityOf(pet)}});
 }
 /** Why this member cannot look for a duel of this size now, if they cannot: the same as asking someone. */
-export function duelMatchBlock(s:State,p:Player|undefined,size:number,now:number):string|undefined{
+export function duelMatchBlock(s:State,p:Player|undefined,size:number,now:number,games?:readonly RatedGame[]):string|undefined{
  if(!p?.enabled||isGuest(s,p.id)||!s.accounts.some(x=>x.playerId===p.id))return '只有已启用的正式球友能约战';
  if(!(duelSizes as readonly number[]).includes(size))return '约战只能比 1～3 只';
  const block=sortieBlock(limitsOf(s),p.pets,now);if(block)return block;
  if(duelOf(s,p.id,now))return '你已经有一场约战了，先打完它';
- if(duelRoster(s,p,now).length<size)return `你能出战的灵宠不够 ${size} 只：要已破壳、没重伤、气血不少于 25%`;
+ if(duelRoster(s,p,now,games).length<size)return `你能出战的灵宠不够 ${size} 只：要已破壳、没重伤、气血不少于 25%`;
 }
 /** 匹配 (lib/pet-duel-lobby.ts): two members looking for a duel of the same size meet; it starts as accepted, and both
  * use a sortie when it ends. `id` makes it safe to try again. */

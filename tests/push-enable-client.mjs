@@ -3,7 +3,7 @@ import {build} from 'esbuild';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 await build({entryPoints:['lib/client/push-notifications.ts'],bundle:true,platform:'node',format:'esm',outfile:'.test-output/push-enable-client.mjs'});
-const {enablePush,syncPushAccount,pushStateChanged}=await import(pathToFileURL(resolve('.test-output/push-enable-client.mjs')).href);
+const {enablePush,syncPushAccount,notificationSetup,pushStateChanged}=await import(pathToFileURL(resolve('.test-output/push-enable-client.mjs')).href);
 await build({entryPoints:['lib/client/push-errors.ts'],bundle:true,platform:'node',format:'esm',outfile:'.test-output/push-enable-errors.mjs'});
 const {pushFailure}=await import(pathToFileURL(resolve('.test-output/push-enable-errors.mjs')).href);
 const prior=Object.fromEntries(['Notification','navigator','window','fetch'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
@@ -26,6 +26,37 @@ try{
  permission='default';reportedDelta=0;calls.length=0;assert.equal(await syncPushAccount('fictional-account'),false);assert.deepEqual(calls,['permission']);
  permission='granted';calls.length=0;assert.equal(await syncPushAccount('fictional-account'),false);assert.deepEqual(calls,[],'subscription absence alone must not report permission loss');
  permission='denied';failSync=true;calls.length=0;assert.equal(await syncPushAccount('fictional-account'),null);assert.ok(!calls.includes(pushStateChanged),'network errors never announce a penalty');
+ // 同设备并发访问只查一次，重试不复用成功或失败的结果。
+ failSync=false;permission='granted';statusEnabled=true;current=subscription;calls.length=0;
+ const overlap=()=>Promise.all(Array.from({length:8},()=>syncPushAccount('fictional-account')));
+ assert.deepEqual(await overlap(),Array(8).fill(true));assert.deepEqual(calls,['status']);
+ await syncPushAccount('fictional-account');assert.deepEqual(calls,['status','status']);
+ permission='denied';reportedDelta=-30;calls.length=0;events.length=0;
+ assert.deepEqual(await overlap(),Array(8).fill(false));
+ assert.deepEqual(calls,['permission',pushStateChanged]);assert.equal(events.length,1);
+ let pending=[],count=0;
+ globalThis.fetch=(url,options)=>new Promise(resolve=>{
+  count++;const data=options.body?JSON.parse(options.body):null;
+  pending.push({url,data,reply:result=>resolve({ok:true,json:async()=>result})});
+ });
+ const setup=notificationSetup('a'),sameSetup=notificationSetup('a'),otherSetup=notificationSetup('b');
+ assert.equal(count,2);assert.equal(pending[0].url,'/api/notifications?setup=1');
+ pending[0].reply({accountId:'a',configured:true,publicKey:'key',items:['不应被返回']});
+ pending[1].reply({accountId:'a',configured:true,publicKey:'key'});
+ assert.deepEqual(await setup,{configured:true,publicKey:'key'});assert.deepEqual(await sameSetup,await setup);
+ await assert.rejects(otherSetup,/登录账号/);
+ const pause=()=>new Promise(resolve=>setTimeout(resolve,0));
+ pending=[];permission='granted';
+ const first=syncPushAccount('a');await pause();
+ const other=syncPushAccount('b');await pause();
+ current={...subscription,endpoint:subscription.endpoint+'-new'};
+ const moved=syncPushAccount('b');await pause();
+ permission='default';
+ const changed=syncPushAccount('b');await pause();
+ assert.equal(pending.length,4,'不同账号、订阅端点、系统权限必须重新核验');
+ assert.deepEqual(pending.map(x=>x.data.action),['status','status','status','permission']);
+ pending.forEach(x=>x.reply({enabled:true}));
+ assert.deepEqual(await Promise.all([first,other,moved,changed]),[true,true,true,false]);
  console.log('PASS permission reconciliation: denied/default reports, missing subscriptions, no automatic permission requests and network failure isolation');
  console.log('PASS shared push enable: synchronous user permission, registration and ownership checks, denial and provider failure.');
 }finally{for(const [key,descriptor] of Object.entries(prior)){if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key]}}

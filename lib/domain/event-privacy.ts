@@ -13,7 +13,17 @@ export function privateEventState(s:State,a:Account):State{
 
 /** 读取日志只取过滤后的审计列表，不需要深拷贝整个宗门。导出仍保留原来的独立副本。 */
 export function visibleAudits(s:State,a:Account):readonly State['audits'][number][]{
+ // 没有需要隐藏的活动时，只按原有条件过滤宝阁日志，无需解码无关表。
+ if(!s.events.some(e=>e.deletedAt!==undefined&&!canRecoverEvent(s,a,e)))
+  return isClubOwner(s,a)?s.audits:memberAudits(s,a);
  return filterEventState(s,a,true).audits;
+}
+
+function memberAudits(s:State,a:Account){
+ return s.audits.filter(row=>{
+  if(!row.action.startsWith('treasure'))return true;
+  const changes=row.changes;return !!changes&&typeof changes==='object'&&'playerId' in changes&&changes.playerId===a.playerId;
+ });
 }
 
 function filterEventState(s:State,a:Account,auditOnly:boolean):State{
@@ -23,10 +33,7 @@ function filterEventState(s:State,a:Account,auditOnly:boolean):State{
   const receipts=s.accountNoticeReceipts??[],ownReceipts=receipts.filter(r=>r.accountId===a.id);
   if(ownReceipts.length!==receipts.length)s={...s,accountNoticeReceipts:ownReceipts};
   const treasureRewardClaims=(s.treasureRewardClaims??[]).filter(r=>r.playerId===a.playerId);
-  const treasureLedger=s.treasureLedger.filter(r=>r.playerId===a.playerId),treasureOrders=s.treasureOrders.filter(o=>o.playerId===a.playerId),treasureProducts=s.treasureProducts.filter(p=>p.active),audits=s.audits.filter(row=>{
-   if(!row.action.startsWith('treasure'))return true;
-   const changes=row.changes;return !!changes&&typeof changes==='object'&&'playerId' in changes&&changes.playerId===a.playerId;
-  });
+  const treasureLedger=s.treasureLedger.filter(r=>r.playerId===a.playerId),treasureOrders=s.treasureOrders.filter(o=>o.playerId===a.playerId),treasureProducts=s.treasureProducts.filter(p=>p.active),audits=memberAudits(s,a);
   if(!s.treasureRewardClaims||treasureRewardClaims.length!==s.treasureRewardClaims.length||treasureLedger.length!==s.treasureLedger.length||treasureOrders.length!==s.treasureOrders.length||treasureProducts.length!==s.treasureProducts.length||audits.length!==s.audits.length)
    s={...s,treasureRewardClaims,treasureLedger,treasureOrders,treasureProducts,audits};
  }
