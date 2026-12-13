@@ -43,6 +43,12 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
 .stage[data-pet='puni']{background:radial-gradient(ellipse at 50% 75%,#3b2b13 0%,#17150e 45%,#0d100e 100%)}.stage[data-pet='puni'] .sun{background:#e8c67b;opacity:.13;filter:blur(16px)}.stage[data-pet='puni'] .hills{opacity:.15}.stage[data-pet='puni'] .hint{color:#e5d7b6}
 .stage[data-pet='feiyue']{background:radial-gradient(ellipse at 50% 58%,#682139,#321025 62%,#180d20)}
 .stage[data-pet='feiyue'] .sun{background:#ffcfbc;opacity:.16;filter:blur(8px)}.stage[data-pet='feiyue'] .hills{opacity:.08}.stage[data-pet='feiyue'] .hint{color:#ffe1db}
+.stage[data-pet='axolotl']{background:radial-gradient(ellipse at 48% 46%,#532636,#311924 59%,#170e17)}
+.stage[data-pet='axolotl'] .hills,.stage[data-pet='axolotl'] .sun{display:none}
+.stage[data-pet='axolotl'] .hint{color:#f3c9c6}
+#crawlBtn{position:absolute;top:10px;right:10px;min-height:40px;padding:5px 16px;font:inherit;font-size:14px;cursor:pointer;background:#371b2c;color:#ffddce;border:1px solid #d99a91;border-radius:22px;touch-action:manipulation}
+#crawlBtn[aria-pressed=true]{background:#f0d2b7;color:#522134}
+#crawlBtn:focus-visible{outline:2px solid #fff;outline-offset:2px}
 </style>
 </head>
 <body>
@@ -57,6 +63,7 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
     <div class="bubble" id="bubble"></div>
     <p class="loading" id="loading">灵宠孵化中…</p>
     <p class="hint" id="hint">点头 · 戳肚子 · 长按抚摸 · 左右拖空白处转身</p>
+    <button id="crawlBtn" type="button" aria-pressed="false" hidden>爬行</button>
   </section>
   <div class="tray">
     <button class="item" id="fruitBtn" type="button" aria-label="灵果，点一下喂它">
@@ -70,34 +77,34 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
     <button class="item snd" id="soundBtn" type="button" aria-pressed="true">音效 开</button>
   </div>
 <script src="three.min.js"></script>
-<script src="kit.js?v=20261213jade3"></script>
-<script src="shanhai.js?v=20261213jade3"></script>
-<script src="glb-pets.js?v=20261213jade3"></script>
-<script src="pets/qing.js?v=20261213jade3"></script>
-<script src="pets/fire.js?v=20261213jade3"></script>
-<script src="pets/water.js?v=20261213jade3"></script>
-<script src="pets/axolotl.js?v=20261213jade3"></script>
-<script src="pets/dragon.js?v=20261213jade3"></script>
-<script src="pets/phoenix.js?v=20261213jade3"></script>
-<script src="pets/qilin.js?v=20261213jade3"></script>
-<script src="pets/tiger.js?v=20261213jade3"></script>
-<script src="pets/turtle.js?v=20261213jade3"></script>
-<script src="pets/kun.js?v=20261213jade3"></script>
-<script src="pets/duck.js?v=20261213jade3"></script>
-<script src="pets/moon.js?v=20261213jade3"></script>
-<script src="pets/fairy.js?v=20261213jade3"></script>
-<script src="pets/psyduck.js?v=20261213jade3"></script>
-<script src="pets/arceus.js?v=20261213jade3"></script>
-<script src="pets/pikachu.js?v=20261213jade3"></script>
-<script src="pets/wolf.js?v=20261213jade3"></script>
-<script src="pets/panda.js?v=20261213jade3"></script>
-<script src="pets/leopard.js?v=20261213jade3"></script>
-<script src="pets/baize.js?v=20261213jade3"></script>
-<script src="pets/fuzhu.js?v=20261213jade3"></script>
-<script src="pets/bifang.js?v=20261213jade3"></script>
-<script src="pets/dijiang.js?v=20261213jade3"></script>
-<script src="pets/puni.js?v=20261213jade3"></script>
-<script src="pets/feiyue.js?v=20261213jade3"></script>
+<script src="kit.js?v=20261213sakura1"></script>
+<script src="shanhai.js?v=20261213sakura1"></script>
+<script src="glb-pets.js?v=20261213sakura1"></script>
+<script src="pets/qing.js?v=20261213sakura1"></script>
+<script src="pets/fire.js?v=20261213sakura1"></script>
+<script src="pets/water.js?v=20261213sakura1"></script>
+<script src="pets/axolotl.js?v=20261213sakura1"></script>
+<script src="pets/dragon.js?v=20261213sakura1"></script>
+<script src="pets/phoenix.js?v=20261213sakura1"></script>
+<script src="pets/qilin.js?v=20261213sakura1"></script>
+<script src="pets/tiger.js?v=20261213sakura1"></script>
+<script src="pets/turtle.js?v=20261213sakura1"></script>
+<script src="pets/kun.js?v=20261213sakura1"></script>
+<script src="pets/duck.js?v=20261213sakura1"></script>
+<script src="pets/moon.js?v=20261213sakura1"></script>
+<script src="pets/fairy.js?v=20261213sakura1"></script>
+<script src="pets/psyduck.js?v=20261213sakura1"></script>
+<script src="pets/arceus.js?v=20261213sakura1"></script>
+<script src="pets/pikachu.js?v=20261213sakura1"></script>
+<script src="pets/wolf.js?v=20261213sakura1"></script>
+<script src="pets/panda.js?v=20261213sakura1"></script>
+<script src="pets/leopard.js?v=20261213sakura1"></script>
+<script src="pets/baize.js?v=20261213sakura1"></script>
+<script src="pets/fuzhu.js?v=20261213sakura1"></script>
+<script src="pets/bifang.js?v=20261213sakura1"></script>
+<script src="pets/dijiang.js?v=20261213sakura1"></script>
+<script src="pets/puni.js?v=20261213sakura1"></script>
+<script src="pets/feiyue.js?v=20261213sakura1"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -172,6 +179,9 @@ function addAff(n, kind) {
   return true;
 }
 function ui() {
+  $('crawlBtn').hidden = modelLoading || !B?.crawl || weary();
+  $('crawlBtn').setAttribute('aria-pressed', String(!!B?.crawl?.enabled));
+  $('crawlBtn').textContent = B?.crawl?.enabled ? '停止爬行' : '爬行';
   const fruitLeft = Math.max(0, capOf('fruit') - used('fruit'));
   $('fruitN').textContent = fruitLeft;
   $('throwN').textContent = (visitor ? visitThrows : day.throws) + '/' + THROW_MAX;
@@ -230,13 +240,44 @@ const deco = [], grass = [];
     g.position.set(Math.sin(a) * 1.5 + (i - 1) * 0.06, 0.11 + i * 0.025, Math.cos(a) * 1.5); g.rotation.z = (i - 1) * 0.3; scene.add(g);grass.push(g);
   }
 });
+// 开启爬行后，台面落樱按实际步幅向后流动。舞台仍以灵宠为中心，接球落点不变。
+let trail;
+function showTrail(b,blend) {
+  if (!trail && blend>0) {
+    const mat = new THREE.ShaderMaterial({
+      transparent:true, depthWrite:false, uniforms:{distanceAlong:{value:0},fade:{value:0}},
+      vertexShader:`varying vec2 tile;
+        void main(){tile=vec2(position.x,-position.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader:`varying vec2 tile;uniform float distanceAlong,fade;
+        float seed(vec2 p){return fract(sin(dot(p,vec2(86.7,117.9)))*4153.789);}
+        void main(){
+          vec2 uv=(tile+vec2(0.,distanceAlong))/vec2(.55,.45);
+          vec2 cell=floor(uv);
+          float angle=seed(cell)*6.283;
+          vec2 p=fract(uv)-.24-.52*vec2(seed(cell+1.),seed(cell+3.));
+          vec2 petal=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*p;
+          float d=length(petal*vec2(.74,1.64));
+          float edge=1.-smoothstep(1.05,1.65,length(tile));
+          gl_FragColor=vec4(.98,.65,.63,fade*.54*edge*(1.-smoothstep(.049,.079,d)));
+        }`
+    });
+    trail = new THREE.Mesh(new THREE.CircleGeometry(R_PLAT,48),mat);
+    trail.position.y=.003; scene.add(trail);
+  }
+  if (!trail) return;
+  trail.visible=blend>0;
+  if (!trail.visible) return;
+  trail.rotation.set(-Math.PI/2,root.rotation.y+b.walkYaw,0,'YXZ');
+  trail.material.uniforms.fade.value=blend;
+  trail.material.uniforms.distanceAlong.value=b.crawl.distance*root.scale.x;
+}
 const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.62, 32), basic(INK, { transparent: true, opacity: 0.16, depthWrite: false }));
 shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.004; scene.add(shadow);
 
 function applyTheme() {
   const t = document.documentElement.getAttribute('data-theme');
   const dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-  const holy=stageEl.dataset.pet==='puni', fox=stageEl.dataset.pet==='feiyue';
+  const holy=stageEl.dataset.pet==='puni', fox=['feiyue','axolotl'].includes(stageEl.dataset.pet);
   ground.material.color.set(holy?0x19160f:fox?0x371027:dark ? 0x34403f : 0xd3d9d0);
   deco.forEach(r=>{r.visible=!holy&&!fox});grass.forEach(r=>{r.visible=!holy&&!fox});
   deco.forEach(r => r.material.color.set(dark ? 0x56625f : 0xa9b3ab));
@@ -312,6 +353,7 @@ let buildEpoch = 0;
 function attachPet(next) {
   if (B) { root.remove(B.g); disposeTree(B.g); }
   B = next;
+  root.scale.setScalar(1);
   if (B.setProgress) B.setProgress(st.hatch / HATCH_FULL);
   B.racket = makeRacket(); B.racket.visible = false; (B.hand || B.head).add(B.racket);
   B.stars = new THREE.Group(); B.stars.position.copy(B.top.position).y -= 0.04; B.stars.visible = false; B.top.parent.add(B.stars);
@@ -335,7 +377,7 @@ async function buildPet() {
   try {
     if (modelLoading) await pet.prepare(K, stg);
     if (epoch !== buildEpoch) return false;
-    const next = !pet ? buildEgg(null) : stg === 'egg' ? buildEgg(pet) : pet.build(K, stg);
+    const next = !pet ? buildEgg(null) : stg === 'egg' ? buildEgg(pet) : pet.build(K, stg, cur.kind==='axolotl' ? {high:true} : undefined);
     next.empty = !pet; attachPet(next);
     A.lastInteraction = clock();
     modelLoading = false; loading.style.display = 'none'; ui();
@@ -360,6 +402,19 @@ const SLEEP_AFTER = 60;
 const sleeping = now => !!cur && !B.egg && !A.hatching && !A.pet && !drag?.part && !drag?.moved
   && !shot && !fruit && now - A.lastInteraction >= SLEEP_AFTER;
 const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+// 爬行只是可随时结束的展示动作。切换模型时随模型释放，不写入亲密度或服务器。
+function setCrawl(enabled) {
+  if (!B?.crawl || !!B.crawl.enabled === enabled) return;
+  B.crawl.enabled = enabled;
+  A.userYaw = enabled ? -.96 - B.walkYaw : 0;
+  A.lastTouch = clock(); A.idleKind = null;
+  ui();
+}
+$('crawlBtn').addEventListener('click', () => {
+  if (modelLoading || !B?.crawl || weary() || shot || fruit || A.hatching) return;
+  A.lastInteraction = clock();
+  setCrawl(!B.crawl.enabled);
+});
 const beakWorld = out => B.mouth.getWorldPosition(out || tmp);
 function toScreen(v) { const p = v.clone().project(camera); return { x: (p.x + 1) / 2 * stageEl.clientWidth, y: (1 - p.y) / 2 * stageEl.clientHeight, ndc: p }; }
 const headTop = () => toScreen(B.top.getWorldPosition(tmp2));
@@ -391,6 +446,7 @@ function tap(p) {
   if (shot || A.hatching || B.empty) return;
   if (B.egg) { if (p) { play('wobble', 0.9); say(pick(EGG_LINES.tap)); chirp(1, 0.9); } return; }
   if (!p) return;
+  setCrawl(false);
   if (p === 'head') { play('hop', 0.6); say(pick(weary() ? LINES.weary : st.mood === 'lose' ? LINES.loseTap : LINES.head)); chirp(2); addAff(1, 'tap'); }
   else if (p === 'belly') { play('roll', 0.95); say(pick(LINES.belly)); chirp(3, 1.1); addAff(1, 'tap'); }
   else if (p === 'wing') { play('flap', 0.8); say(pick(LINES.wing)); chirp(1); }
@@ -407,6 +463,7 @@ canvas.addEventListener('pointerdown', e => {
   setLook(e.clientX, e.clientY); A.lastTouch = clock();
   if (p && !shot && !A.hatching && !B.empty) drag.timer = setTimeout(() => {
     if (!drag || drag.moved) return;
+    setCrawl(false);
     A.pet = true; A.petT = clock(); A.warmN = 0;
     say(pick(B.egg ? EGG_LINES.warm : LINES.pet)); chirp(1, 0.9);
   }, 380);
@@ -455,6 +512,7 @@ const fruitBtn = $('fruitBtn');
    not eat". */
 const canFeed = () => used('fruit') < capOf('fruit') && !fruit && !shot && !modelLoading && !B.egg;
 function feedNow() {
+  setCrawl(false);
   A.lastInteraction = clock();
   fruit = { mesh: makePeach(), state: 'eat', t0: clock(), vel: new THREE.Vector3() };
   fruit.mesh.position.copy(beakWorld()).add(new THREE.Vector3(0, 0.3, 0.4)); scene.add(fruit.mesh);
@@ -472,6 +530,7 @@ fruitBtn.addEventListener('pointerdown', e => {
   if (modelLoading) return;
   if (B.egg) { say(B.empty ? '先领一颗灵蛋吧' : '蛋还不会吃东西'); return; }
   if (!canFeed()) return;
+  setCrawl(false);
   audioInit(); e.preventDefault();
   try { fruitBtn.setPointerCapture(e.pointerId); } catch (err) {}
   press = { id: e.pointerId, x: e.clientX, y: e.clientY };
@@ -530,6 +589,7 @@ function throwShuttle(dx, dy, ms) {
   if ((visitor ? visitThrows : day.throws) >= THROW_MAX) { say(pick(LINES.tired)); return; }
   const now = clock();
   A.lastInteraction = now;
+  setCrawl(false);
   const power = Math.max(0.4, Math.min(2.6, dy / ms));
   const ang = Math.max(-0.65, Math.min(0.65, Math.atan2(dx, Math.max(dy, 1))));
   const fwd = 3.0 + power * 1.25;
@@ -609,6 +669,8 @@ function update(now, dt) {
   const b = B; A.walking = false;
   if (shot) updateShot(now, dt);
   const sleep = sleeping(now);
+  if (sleep || weary() || A.pet || fruit || shot) setCrawl(false);
+  const crawling = !!b.crawl?.enabled;
   let hop = 0, sq = B.localBreathing ? 0 : Math.sin(now * (sleep ? 1.4 : 2.6)) * (sleep ? 0.035 : 0.02), roll = 0, flap = 0, headX = 0, headY = 0, headZ = 0,
       eye = 1, jaw = 0, tailWag = Math.sin(now * 2.4) * 0.12, wingBase = 0.06, yawFx = 0;
 
@@ -620,12 +682,12 @@ function update(now, dt) {
     if (now > A.fxAt) { A.fxAt = now + (reduce ? 5 : 3.2); particle('…', 'z', 10); }
   }
   if (sleep) { eye = 0; headX += 0.28; headZ += 0.32; tailWag = 0; if (now > A.fxAt) { A.fxAt = now + 1.9; particle('Z', 'z', 10); } }
-  if (moodOn && st.mood === 'win' && !A.act && !shot && !A.pet) {
+  if (moodOn && st.mood === 'win' && !crawling && !A.act && !shot && !A.pet) {
     const c = (now % 1.9) / 1.9; if (c < 0.32) { const p = c / 0.32; hop += Math.sin(p * Math.PI) * 0.34; flap += Math.sin(p * Math.PI * 4) * 0.8; }
     if (now > A.fxAt) { A.fxAt = now + (reduce ? 2.5 : 0.9); particle('✦', 'spark', 120); }
   }
   /* idle quirks: look around, preen, little hop */
-  if (!A.act && !A.pet && !shot && !fruit && !sleep && !weary() && now > A.idleAt) { A.idleKind = B.egg ? 'egg' : pick(['look', 'preen', 'hop']); A.idleT0 = now; A.idleAt = now + (B.egg ? 3 + Math.random() * 3 : 6 + Math.random() * 5); if (A.idleKind === 'hop') play('hop', 0.5); if (A.idleKind === 'egg') play('wobble', 0.7); }
+  if (!crawling && !A.act && !A.pet && !shot && !fruit && !sleep && !weary() && now > A.idleAt) { A.idleKind = B.egg ? 'egg' : pick(['look', 'preen', 'hop']); A.idleT0 = now; A.idleAt = now + (B.egg ? 3 + Math.random() * 3 : 6 + Math.random() * 5); if (A.idleKind === 'hop') play('hop', 0.5); if (A.idleKind === 'egg') play('wobble', 0.7); }
   if (A.idleKind && now - A.idleT0 < 1.6) {
     const p = (now - A.idleT0) / 1.6;
     if (A.idleKind === 'look') headY += Math.sin(p * Math.PI * 2) * 0.6;
@@ -668,14 +730,14 @@ function update(now, dt) {
   const tx = looking ? A.look.x : 0, ty = looking ? A.look.y : 0;
   A.lookCur.x += (tx - A.lookCur.x) * Math.min(1, dt * 6); A.lookCur.y += (ty - A.lookCur.y) * Math.min(1, dt * 6);
   /* yaw */
-  if (!A.pet && !drag && now - A.lastTouch > 2.5) A.userYaw = angLerp(A.userYaw, 0, Math.min(1, dt * 1.5));
+  if (!crawling && !A.pet && !drag && now - A.lastTouch > 2.5) A.userYaw = angLerp(A.userYaw, 0, Math.min(1, dt * 1.5));
   const targetYaw = A.walking ? A.walkYaw : A.userYaw;
   A.yaw = angLerp(A.yaw, targetYaw, Math.min(1, dt * (A.walking ? 10 : 8)));
   const lk = B.lookK == null ? 1 : B.lookK;
   headY += Math.max(-0.8, Math.min(0.8, A.lookCur.x * 0.75)) * Math.max(0, Math.cos(A.yaw)) * lk;
   headX += -A.lookCur.y * 0.3 * lk;
 
-  const lift = B.lift ? B.lift + Math.sin(now * 1.6) * 0.07 : 0;
+  let lift = B.lift ? B.lift + Math.sin(now * 1.6) * 0.07 : 0;
   root.position.set(A.pos.x, lift, A.pos.z); root.rotation.y = A.yaw + yawFx;
   const c = B.centerY || 0.62;
   b.body.scale.set(1 - sq * 0.5, 1 + sq, 1 - sq * 0.5);
@@ -694,7 +756,17 @@ function update(now, dt) {
   b.racket.visible = moodOn && st.mood === 'event';
   b.stars.visible = A.act === 'dizzy';
   if (b.stars.visible) b.stars.children.forEach((s, i) => { const a = now * 4 + i * 2.09; s.position.set(Math.cos(a) * 0.3, Math.sin(a * 2) * 0.03, Math.sin(a) * 0.3); s.rotation.y = now * 5; });
-  if (b.update) b.update(now, dt, { hop, walkSpeed: A.walking ? A.walkSpeed / (B.modelHeight || 1) : 0, sleep, pet: A.pet, act: A.act, mood: st.mood, look: A.lookCur, looking });
+  if (b.update) b.update(now, dt, { hop, walkSpeed: A.walking ? A.walkSpeed / (B.modelHeight || 1) : 0, sleep, pet: A.pet, act: crawling ? 'crawl' : A.act, mood: st.mood, look: A.lookCur, looking });
+  if (b.crawl) {
+    // 收起悬浮高度，沿身体朝向把长尾留在台内。结束时平滑恢复原来的姿态。
+    const t = b.crawl.amount, blend = t*t*(3-2*t);
+    const shift = (b.hover ? .61 : .09)*blend;
+    lift *= 1-blend;
+    root.position.y = lift;
+    b.g.position.set(shift*Math.sin(b.walkYaw), 0, shift*Math.cos(b.walkYaw));
+    root.scale.setScalar(1 - (b.hover ? .23 : .09)*blend);
+    showTrail(b,blend);
+  } else if (trail) trail.visible=false;
   shadow.position.set(A.pos.x, 0.004, A.pos.z); shadow.scale.setScalar(Math.max(0.5, 1 - hop * 0.7 - lift * 0.8) * (B.footprint || 1));
 
   /* eggshell pieces after hatching */
