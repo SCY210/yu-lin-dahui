@@ -3,7 +3,7 @@ import {onPetTab,takePetTab} from '../lib/client/pet-tab';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
-import {affinityFor,fedAffinity,petCareRules,petMaxLevel,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petRaidKinds,isRaidPet,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
+import {affinityFor,fedAffinity,feedGainOf,petCareRules,petMaxLevel,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petRaidKinds,isRaidPet,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
 import {petBondBonus,petCompanionCoins,petTalents,talentStrength} from '../lib/domain/pet-buffs';
 import {FamilyStage,StageModeSwitch,atHome,useStageMode} from './pet-family';
 import {natureEffect,natureIds,natureOdds,natureTierNames,petNatures} from '../lib/domain/pet-natures';
@@ -270,17 +270,20 @@ function EggSellButton({pet,open,busy}:{pet:Pet;open:Props['open'];busy:boolean}
 
 /** 喂灵宠 (lib/domain/pets.ts petFeed): a duplicate of the same kind, or any egg (2026-12-11), is fed to this one for 亲密. */
 function FeedButton({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open'];busy:boolean}){
- const foods=(pet.foods??[]).map(id=>pets.items.find(x=>x.id===id)).filter((x):x is Pet=>!!x);
+ // 同种灵蛋亲密翻倍（2026-12-13）：排在最前面，默认就选它
+ const gainOf=(x:Pet)=>feedGainOf({kind:x.kind,hatched:x.stage!=='egg'},pet);
+ const foods=(pet.foods??[]).map(id=>pets.items.find(x=>x.id===id)).filter((x):x is Pet=>!!x).sort((x,y)=>gainOf(y)-gainOf(x));
  if(!foods.length)return null;
- // 与服务端一致：固定加亲密，高等级可能需要多只才能升一级。
- const lv=petLevel(pet.affinity,pet.kind),after=fedAffinity(pet.affinity,pet.kind),to=petLevel(after,pet.kind);
+ // 与服务端一致：固定加亲密，高等级可能需要多只才能升一级。按默认选的那只算。
+ const gain=gainOf(foods[0]),top=Math.max(...foods.map(gainOf)),low=Math.min(...foods.map(gainOf)),double=petFeedAffinity*2;
+ const lv=petLevel(pet.affinity,pet.kind),after=fedAffinity(pet.affinity,pet.kind,gain),to=petLevel(after,pet.kind);
  const result=to>lv?`从 Lv.${lv} 升到 Lv.${to}`:`仍为 Lv.${lv}，距离下一级还需 ${count(Math.max(0,affinityFor(lv+1,pet.kind)-after))} 亲密`;
  const eggs=foods.filter(x=>x.stage==='egg').length,same=foods.length-eggs;
  const ask=()=>open('喂灵宠','petFeed',{petId:pet.id,foodId:foods[0].id},[{key:'foodId',label:'喂掉哪一只',type:'select',
-  options:foods.map(x=>[x.id,`${x.stage==='egg'?label(x.kind)+'灵蛋':title(x)} · ${petStageNames[x.stage]}${x.stage==='egg'?(x.kind===pet.kind?'（同种）':''):` Lv.${x.level}`}`]),
-  optionView:id=>{const x=foods.find(y=>y.id===id)!;return <PetOption kind={x.kind} stage={x.stage} name={x.stage==='egg'?label(x.kind)+'灵蛋':title(x)} note={x.stage==='egg'?`灵蛋${x.kind===pet.kind?'（同种）':''}${x.hatch>0?` · 已孵 ${Math.round(x.hatch*10)/10} 局`:''}`:`${petStageNames[x.stage]} Lv.${x.level}`}/>}}],v=>({petId:v.petId,foodId:v.foodId}),
-  `把一只重复的${label(pet.kind)}或一颗灵蛋（任何一种都行）喂给「${title(pet)}」，固定加 ${petFeedAffinity} 亲密，${result}。等级越高，升级所需亲密越多，可能需要喂多只才能升级。喂掉的那只就没了，它的亲密、局数和战绩都不会留下，储物戒空出一格。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。`);
- return <button type="button" className="secondary" disabled={busy} onClick={ask}>{`${same?'喂同种或灵蛋':'喂灵蛋'} · +${petFeedAffinity} 亲密（可喂 ${foods.length} 只）`}</button>;
+  options:foods.map(x=>[x.id,`${x.stage==='egg'?label(x.kind)+'灵蛋':title(x)} · ${petStageNames[x.stage]}${x.stage==='egg'?(x.kind===pet.kind?`（同种，+${double}）`:''):` Lv.${x.level}`}`]),
+  optionView:id=>{const x=foods.find(y=>y.id===id)!;return <PetOption kind={x.kind} stage={x.stage} name={x.stage==='egg'?label(x.kind)+'灵蛋':title(x)} note={x.stage==='egg'?`灵蛋${x.kind===pet.kind?`（同种，亲密 +${double}）`:''}${x.hatch>0?` · 已孵 ${Math.round(x.hatch*10)/10} 局`:''}`:`${petStageNames[x.stage]} Lv.${x.level}`}/>}}],v=>({petId:v.petId,foodId:v.foodId}),
+  `把一只重复的${label(pet.kind)}或一颗灵蛋（任何一种都行）喂给「${title(pet)}」，加 ${petFeedAffinity} 亲密；喂同一种的${label(pet.kind)}灵蛋翻倍，加 ${double}。喂默认选的这只${result}。等级越高，升级所需亲密越多，可能需要喂多只才能升级。喂掉的那只就没了，它的亲密、局数和战绩都不会留下，储物戒空出一格。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。`);
+ return <button type="button" className="secondary" disabled={busy} onClick={ask}>{`${same?'喂同种或灵蛋':'喂灵蛋'} · +${top>low?`${low}～${top}`:top} 亲密（可喂 ${foods.length} 只）`}</button>;
 }
 
 /** 隐藏 (lib/domain/pets.ts petHide): the owner of the club and 副宗主 keep a pet out of everyone else's sight. */

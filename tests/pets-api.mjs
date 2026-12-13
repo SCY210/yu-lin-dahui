@@ -123,7 +123,7 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
  // 旧满级修复走维护事务；并发读取只建立一次起点，之后的照顾、喂养和重发只增加新进度。
  stored=await api.load();
  const oldPet={id:'legacy-capped',kind:'fire',at:Date.parse('2026-12-10T23:30:00Z'),source:'shop',hatchedAt:Date.parse('2026-12-10T23:30:00Z'),affinity:1000000,curve:3};
- const food={...oldPet,id:'legacy-food',affinity:0,hatchedAt:undefined};
+ const food={...oldPet,id:'legacy-food',kind:'water',affinity:0,hatchedAt:undefined}; // another kind's egg: 300 (one of the same kind counts double since 2026-12-13)
  stored.players.find(x=>x.id==='p1').pets.items.push(oldPet,food);
  await api.save(stored,'fictional-legacy-fixture',await api.load());
  const reads=await Promise.all([get('member1'),get('owner'),get('member2')]);

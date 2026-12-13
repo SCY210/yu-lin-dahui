@@ -147,11 +147,15 @@ try{
  assert.ok(!buttons().some(b=>text(b).includes('亲密（可喂')),'no duplicates, no button');
  await mount(data({items:[pet({stage:'baby',stats,foods:['e2'],affinity:60,level:2,nextAffinity:125}),pet({id:'e2',stage:'egg'})]},0));
  assert.ok(page().includes('亲密 Lv.2 · 60/125 点'));
- await act(()=>buttons().find(b=>text(b).includes('喂灵蛋 · +300 亲密（可喂 1 只）')).props.onClick());
+ await act(()=>buttons().find(b=>text(b).includes('喂灵蛋 · +600 亲密（可喂 1 只）')).props.onClick());
  assert.equal(forms.at(-1).action,'petFeed');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1',foodId:'e2'});
  // 选灵宠好看一点 (宗主 2026-12-12): each choice a card with the pet's picture (an egg in its shell colour) and name
  {let card;await act(()=>{card=create(forms.at(-1).fields[0].optionView('e2'))});assert.ok(card.root.findByProps({className:'pet-option-egg'}));assert.ok(text(card.toJSON()).includes('焰尾灵狸灵蛋'),text(card.toJSON()))}
- assert.ok(forms.at(-1).description.includes('从 Lv.2 升到 Lv.5'),'60 + 300 = 360: Lv.5 starts at 350');
+ assert.ok(forms.at(-1).description.includes('从 Lv.2 升到 Lv.7'),'an egg of the same kind: 60 + 600 = 660');
+ // 同种灵蛋亲密翻倍 (宗主 2026-12-13): a 焰团 egg for a 焰团 gives 600 and is listed first; another kind's egg still 300
+ await mount(data({items:[pet({stage:'baby',stats,foods:['e2','e3'],affinity:60,level:2,nextAffinity:125}),pet({id:'e2',kind:'water',stage:'egg'}),pet({id:'e3',stage:'egg'})]},0));
+ await act(()=>buttons().find(b=>text(b).includes('喂灵蛋 · +300～600 亲密（可喂 2 只）')).props.onClick());
+ assert.equal(forms.at(-1).values.foodId,'e3','the same kind first');assert.match(forms.at(-1).description,/翻倍，加 600/);assert.match(forms.at(-1).fields[0].options[0][1],/同种，\+600/);
  // 卖蛋: an egg not from the owner
  await mount(data({items:[pet({stage:'egg',source:'shop',inNest:true,sellPrice:50}),pet({id:'g1',stage:'egg',source:'gift',inNest:false})]},0));
  await act(()=>button('卖掉 · 得 50 羽币').props.onClick());assert.ok(forms.at(-1).description.includes('买价的一半'));
@@ -244,7 +248,7 @@ try{
  // 高等级不能保证一次升级，确认前明确显示剩余亲密。
  await mount(data({items:[pet({stage:'adult',affinity:80280,level:89,stats,foods:['e2']}),pet({id:'e2',stage:'egg'})]}));
  await act(()=>button('喂灵蛋').props.onClick());
- assert.ok(forms.at(-1).description.includes('固定加 300 亲密'));assert.ok(forms.at(-1).description.includes('仍为 Lv.89'));
+ assert.ok(forms.at(-1).description.includes('加 300 亲密；喂同一种的焰尾灵狸灵蛋翻倍'));assert.ok(forms.at(-1).description.includes('仍为 Lv.89'));
  assert.ok(forms.at(-1).description.includes('距离下一级还需'));assert.ok(!forms.at(-1).description.includes('至少升一级'));
  // 受影响旧宠解释修复后的20级起点，正常灵宠和已继续升级的灵宠不显示。
  await mount(data({items:[pet({stage:'adult',level:20,affinity:4180,nextAffinity:4600,levelRestored:true})]}));

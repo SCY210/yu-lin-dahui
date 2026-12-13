@@ -529,10 +529,10 @@ test('喂同种灵宠: a duplicate fed to a hatched pet of the same kind gives e
  assert.ok(!p.pets!.items.some(x=>x.id===dup.id),'the fed one is gone');
  assert.equal(s.audits.filter(x=>x.action==='petFeed').length,1,'once per request');
  await apply(s,b,'petFeed',{petId:main.id,foodId:egg.id,requestId:crypto.randomUUID()},t0);
- assert.equal(petLevel(main.affinity,'fire'),7,'an egg counts too: 650 is Lv.7 of a common pet');
+ assert.equal(main.affinity,950,'an egg of the same kind counts double (2026-12-13): 350 + 600');assert.equal(petLevel(main.affinity,'fire'),9);
  // 灵蛋不限种类: a 灵雀 egg fed to the 灵狸
  await apply(s,b,'petFeed',{petId:main.id,foodId:otherEgg.id,requestId:crypto.randomUUID()},t0);
- assert.equal(main.affinity,950);assert.ok(!p.pets!.items.some(x=>x.id===otherEgg.id));
+ assert.equal(main.affinity,1250);assert.ok(!p.pets!.items.some(x=>x.id===otherEgg.id));
  assert.ok(s.audits.some(x=>x.action==='petFeed'&&x.reason==='把灵蛋喂给别种灵宠'));
  main.affinity=affinityFor(17,'fire');const last=mk();petFeed(s,b,{petId:main.id,foodId:last.id,requestId:crypto.randomUUID()},t0);
  assert.equal(petLevel(main.affinity,'fire'),17,'高等级喂一只不再保底升级');assert.equal(main.affinity,affinityFor(17,'fire')+300);
@@ -627,6 +627,16 @@ test('所有种类百级曲线逐级更难，20级后继续升级并保留已有
  assert.ok(affinityFor(100,'qilin')>affinityFor(100,'fire'));
 });
 
+
+test('喂同一种的灵蛋亲密翻倍：同种灵蛋 600，别种灵蛋和重复的已破壳灵宠 300',()=>{
+ const s=fixture(),p=s.players[1],b=acct(s,'B');
+ const main={id:'m',kind:'fire' as const,at:t0,hatchedAt:t0,source:'shop' as const,affinity:0};holding(p).items.push(main);
+ const egg=(id:string,kind:'fire'|'water')=>({id,kind,at:t0,source:'shop' as const,affinity:0});
+ p.pets!.items.push(egg('same','fire'),egg('other','water'),{...main,id:'dup'});
+ const gain=(foodId:string)=>{const before=main.affinity;petFeed(s,b,{petId:'m',foodId,requestId:crypto.randomUUID()},t0);return main.affinity-before};
+ assert.equal(gain('same'),600);assert.equal(gain('other'),300);assert.equal(gain('dup'),300);
+ assert.equal(s.audits.find(x=>x.action==='petFeed'&&(x.changes as {foodId:string}).foodId==='same')?.reason,'把灵蛋喂给同种灵宠（亲密翻倍）');
+});
 
 test('喂同种灵宠固定加 300 亲密，高等级累计多次才能升级，重试不重复加亲密',()=>{
  for(const {id:kind} of petCatalog)for(const lv of [1,20,50,99]){
