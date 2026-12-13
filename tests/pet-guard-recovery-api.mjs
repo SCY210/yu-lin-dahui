@@ -52,6 +52,16 @@ function reaches(stored,max,share){
 try{
  await setup('repeated-full',s=>{equip(s,1,'arceus',100);[2,3,4,5,6].forEach(i=>equip(s,i,'fire',1))});
  const t0=clock;
+ // V56 fixed seeds: low-HP guard is a genuinely standing loser, not a pre-seeded wound.
+ const seedLowGuard=s=>{
+  equip(s,1,'fuzhu',20);
+  equip(s,2,'fuzhu',25,{fight:{hp:Math.ceil(api.petMaxHp('fuzhu','ascend',25)*.5),at:clock}});
+  equip(s,3,'fire',1);
+ };
+ const equipTeam=s=>{
+  for(const i of [1,2]){const main=equip(s,i,'arceus',25),reserve={...main,id:'reserve'+i};h(s,i).items.push(reserve);h(s,i).guards.push(reserve.id)}
+  equip(s,3,'fire',1);
+ };
  for(const [ms,i] of [[0,2],[40000,3],[80000,4]]){
   clock=t0+ms;await seeded(398,()=>checkOK(tryBattle(i,1)));
   const state=await api.load(),latest=h(state,1).battles[0],stored=pet(state,1);
@@ -65,17 +75,17 @@ try{
  // Markers are not accepted from clients.
  await checkFail(tryBattle(1,6,{role:'guard',lastActiveFight:null}),/./);
  clock=t0+2*hour;
- await setup('low-guard',s=>{equip(s,1,'arceus',25);equip(s,2,'arceus',25);equip(s,3,'fire',1)});
- // V51 resolves same-speed actions in this seed's order: the defender ends standing with 25/277 HP.
- const survivalSeed=2172,rev=(await api.load()).revision,key=crypto.randomUUID();
+ await setup('low-guard',seedLowGuard);
+ // V56 matching fuzhu finish at the limit: the defender ends standing with 21/235 HP.
+ const survivalSeed=383,rev=(await api.load()).revision,key=crypto.randomUUID();
  await seeded(survivalSeed,async()=>{
   const results=await Promise.all([tryBattle(2,1,{},key,rev),tryBattle(2,1,{},key,rev)]);
   for(const result of results)await checkOK(result);
   assert.equal((await Promise.all(results.map(r=>r.json()))).filter(x=>x.duplicate).length,1);
  });
- const deposited=await api.load(),damaged=pet(deposited,1),raw=damaged.fight,max=api.petMaxHp('arceus','ascend',25);
+ const deposited=await api.load(),damaged=pet(deposited,1),raw=damaged.fight,max=api.petMaxHp('fuzhu','ascend',20);
  assert.equal(h(deposited,1).battles.length,1);assert.equal(h(deposited,1).battles[0].winner,0);
- assert.equal(raw.hp,25);assert.equal(damaged.guardRecovery,true);assert.ok(!damaged.wounds?.length);
+ assert.equal(h(deposited,1).battles[0].knockout,false);assert.equal(raw.hp,21);assert.equal(damaged.guardRecovery,true);assert.ok(!damaged.wounds?.length);
  assert.equal(deposited.audits.find(a=>a.changes?.battleId===key)?.changes?.guardRestCount,1);
  const first=foe(1,await view(3));assert.equal(first.guardRecovering,true);assert.equal(first.team,0);assert.equal(first.recovering,undefined);
  await checkFail(tryBattle(3,1),/守家休养.*40%/);
@@ -93,7 +103,7 @@ try{
  assert.deepEqual(pet(await api.load(),1).fight,raw,'protection never writes or heals early');
 
  clock=t0+4*hour;
- await setup('active-at-quarter',s=>{equip(s,1,'arceus',25);equip(s,2,'arceus',25);equip(s,3,'fire',1);equip(s,4,'fire',1)});
+ await setup('active-at-quarter',seedLowGuard);
  await seeded(survivalSeed,()=>checkOK(tryBattle(2,1)));
  const injured=pet(await api.load(),1).fight;
  clock=reaches(injured,max,.25);
@@ -103,27 +113,25 @@ try{
 
 
  clock=t0+5*hour;
- await setup('team-recovery',s=>{
-  for(const i of [1,2]){const main=equip(s,i,'arceus',25),reserve={...main,id:'reserve'+i};h(s,i).items.push(reserve);h(s,i).guards.push(reserve.id)}
-  equip(s,3,'fire',1);
- });
- await seeded(1,()=>checkOK(tryBattle(2,1,{team:['pet2','reserve2']})));
+ await setup('team-recovery',equipTeam);
+ await seeded(139,()=>checkOK(tryBattle(2,1,{team:['pet2','reserve2']})));
  let guarded=h(await api.load(),1);
  assert.equal(guarded.items[0].fight.hp,0);assert.equal(guarded.items[0].guardRecovery,undefined);
  assert.ok(guarded.items[0].wounds.length);
- assert.equal(guarded.items[1].fight.hp,87);assert.equal(guarded.items[1].guardRecovery,true);assert.equal(guarded.items[1].lastActiveFight,null);
+ assert.equal(guarded.items[1].fight.hp,67);assert.equal(guarded.items[1].guardRecovery,true);assert.equal(guarded.items[1].lastActiveFight,null);
  assert.equal(foe(1,await view(3)).team,0,'both a KO guard and a standing under-40% guard are excluded from team');
 
  clock=t0+6*hour;
- await setup('manual-recovery',s=>{equip(s,1,'arceus',25);equip(s,2,'arceus',25);equip(s,3,'fire',1)});
- await seeded(45,()=>checkOK(tryBattle(2,1,{manual:true})));
+ await setup('manual-recovery',equipTeam);
+ await seeded(139,()=>checkOK(tryBattle(2,1,{manual:true,team:['pet2','reserve2']})));
  const manual=(await api.load()).players[2].pets.manual;
  clock=manual.at+api.manualOpenMs+1;
  // The actual timeout path must settle the old battle even when this new sortie will fail on that settlement's cooldown.
  await checkFail(tryBattle(2,3),/喘口气/);
  guarded=h(await api.load(),1);
- assert.equal(guarded.items[0].fight.hp,71);assert.equal(guarded.items[0].guardRecovery,true);assert.equal(guarded.items[0].lastActiveFight,null);
- assert.equal(guarded.items[0].battleUntil,undefined);assert.equal(guarded.battles[0].id,manual.id);
+ assert.equal(guarded.items[0].fight.hp,0);assert.equal(guarded.items[0].guardRecovery,undefined);
+ assert.equal(guarded.items[1].fight.hp,67);assert.equal(guarded.items[1].guardRecovery,true);assert.equal(guarded.items[1].lastActiveFight,null);
+ assert.ok(guarded.items.every(p=>p.battleUntil===undefined));assert.equal(guarded.battles[0].id,manual.id);
  clock=t0+7*hour;
  await setup('ko-and-busy',s=>{equip(s,1,'arceus',100);equip(s,2,'fire',1);equip(s,3,'arceus',100);equip(s,4,'fire',1)});
  await seeded(398,()=>checkOK(tryBattle(1,2)));
