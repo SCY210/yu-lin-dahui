@@ -179,6 +179,16 @@ try{
  await mount(data({items:[pet({stage:'egg',source:'shop',inNest:true,sellPrice:50}),pet({id:'g1',stage:'egg',source:'gift',inNest:false})]},0));
  await act(()=>button('卖掉 · 得 50 羽币').props.onClick());assert.ok(forms.at(-1).description.includes('买价的一半'));
  assert.equal(forms.at(-1).action,'petEggSell');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1'});assert.ok(forms.at(-1).description.includes('孵化进度会一起没了'));
+ // 常驻山海灵蛋：领取给服务端的种类是蛋池，不可选结果；图鉴显示实际概率。
+ await mount(data({shanhaiEgg:{price:200,odds:[{kind:'qinglong',chance:.09},{kind:'baize',chance:.02}]}}));
+ await showTab('商店');
+ {const card=renderer.root.findAll(x=>x.type==='div'&&String(x.props.className).includes('egg-buy')).find(x=>text(x).includes('山海灵蛋'));
+  assert.ok(card&&text(card).includes('200 羽币'));
+  await act(()=>card.findByType('button').props.onClick());const f=forms.at(-1);
+  assert.deepEqual(f.convert(f.values),{egg:'shanhai',expectedPrice:200});assert.match(f.description,/沧渊青龙 9%.*昆仑白泽 2%/);
+ }
+ await showTab('图鉴');assert.match(page(),/山海灵蛋 9%/);assert.match(page(),/山海灵蛋 2%/);
+ await act(()=>button('山海试用').props.onClick());assert.match(page(),/商店的山海灵蛋获得/);
  // 图鉴: only the kinds an egg can give, how to get each, and how many of it one has; gift-only kinds are left out
  await mount(data({items:[pet({source:'shop'}),pet({id:'e2',source:'shop'}),pet({id:'g1',kind:'axolotl',name:'小樱',source:'gift'})],eggOdds:[{kind:'qing',chance:0.8},{kind:'fire',chance:0.1},{kind:'dragon',chance:0.1}],pokeEgg:{price:100,odds:[{kind:'arceus',chance:0.01},{kind:'pikachu',chance:0.99}]}},0));
  await showTab('图鉴');
@@ -409,8 +419,8 @@ try{
 {
   const {readFileSync}=await import('node:fs');
   const versions=['stage','desk','arena'].map(f=>[...readFileSync(`public/lingchong/${f}.html`,'utf8').matchAll(/(?:kit|glb-pets|pets\/[a-z]+|')\.js\?v=(\w+)/g)].map(m=>m[1]));
-  // 灵宠园 25 个注册脚本、两项公共依赖，以及山海试用时动态加载的一个模型。
-  assert.equal(versions[0].length,28);assert.equal(versions[1].length,3);assert.equal(versions[2].length,3);
+  // 灵宠园 25 个注册脚本、两项公共依赖；山海仅在对应形态需要时按需加载。
+  assert.equal(versions[0].length,27);assert.equal(versions[1].length,3);assert.equal(versions[2].length,3);
   assert.equal(new Set(versions.flat()).size,1);
   const assetVersion=readFileSync('public/lingchong/glb-pets.js','utf8').match(/const version = '\?v=(\w+)'/);
   assert.equal(assetVersion?.[1],versions[0][0],'GLB 与加载组件同步更新缓存版本');

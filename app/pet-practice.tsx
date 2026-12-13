@@ -57,7 +57,7 @@ function TrialStage({pet}:{pet:PracticePet}){
 
 function copyPet(p:Owned,learning?:Learning){
  if(!isPetKind(p.kind)||p.stage==='egg')return;
- const original=practicePet(p.kind,p.stage as FightStage,p.level,isNature(p.nature)?p.nature:'calm');
+ const original=practicePet(p.kind,p.stage as FightStage,p.level,isNature(p.nature)?p.nature:'calm',false);
  const learned=learning?.pets[p.id];
  if(!learned?.carried)return original;
  const copy={...original,skills:{...learned.skills},moves:[...learned.carried]};
@@ -155,10 +155,10 @@ export default function PetPractice(props:Props){
    const kind=id.slice(6);
    if(isMyth(kind))update(practicePet(kind,pet.stage,pet.level,pet.nature,true));
   }
-  else if(isPetKind(id))update(practicePet(id,pet.stage,pet.level,pet.nature));
+  else if(isPetKind(id))update(practicePet(id,pet.stage,pet.level,pet.nature,false));
   else if(side===1){
    const rival=opponents.find(o=>'rival/'+o.playerId===id);
-   if(rival&&isPetKind(rival.kind))update(practicePet(rival.kind,rival.stage as FightStage,rival.level));
+   if(rival&&isPetKind(rival.kind))update(practicePet(rival.kind,rival.stage as FightStage,rival.level,'calm',false));
   }
  };
  const promote=()=>{
@@ -222,13 +222,13 @@ export default function PetPractice(props:Props){
      {practiceBeasts.map(p=><option key={p.id} value={'trial/'+p.id}>{p.label} · {p.element}系</option>)}
      {trialOriginals.map(kind=><option key={kind} value={'trial/'+kind}>{petInfo(kind)!.label} · 新招</option>)}
     </optgroup>
-    <optgroup label="图鉴试用">{petCatalog.map(p=><option key={p.id} value={p.id}>{p.label} · {battleElementLabel(p.id)}</option>)}</optgroup>
+    <optgroup label="图鉴试用">{petCatalog.map(p=><option key={p.id} value={p.id}>{p.label} · {isTrialKind(p.id)?'正式数值':battleElementLabel(p.id)}</option>)}</optgroup>
    </select></label>
    {pet.kind==='arceus'&&<PlateGuide stage={pet.stage} moves={pet.moves} studio={studio}/>}
-   {pet.practiceMyth&&isMyth(pet.kind)&&<p className="pet-note"><b>{mythTraits[pet.kind].name}</b>　{mythTraits[pet.kind].effect} {mythTraits[pet.kind].counter}
+   {(pet.practiceMyth||isTrialKind(pet.kind))&&isMyth(pet.kind)&&<p className="pet-note"><b>{mythTraits[pet.kind].name}</b>　{mythTraits[pet.kind].effect} {mythTraits[pet.kind].counter}
     {!isTrialKind(pet.kind)&&' 想用原招，可从「图鉴试用」选同名灵宠。'}</p>}
    <div className="practice-stats">
-    <label>形态<select value={pet.stage} onChange={e=>update({...practicePet(pet.kind,e.target.value as FightStage,pet.level,pet.nature,pet.practiceMyth),skills:pet.skills})}>
+    <label>形态<select value={pet.stage} onChange={e=>update({...practicePet(pet.kind,e.target.value as FightStage,pet.level,pet.nature,!!pet.practiceMyth),skills:pet.skills})}>
      {stages.map(k=><option key={k} value={k}>{petStageNames[k]}</option>)}</select></label>
     <label>等级<input type="number" min={1} max={petMaxLevel} inputMode="numeric" value={pet.level||''}
      onChange={e=>update({...pet,level:Math.max(0,Math.min(petMaxLevel,Math.trunc(Number(e.target.value))))})}
@@ -236,7 +236,7 @@ export default function PetPractice(props:Props){
     <label>性格<select value={pet.nature} onChange={e=>{if(isNature(e.target.value))update({...pet,nature:e.target.value})}}>
      {natureIds.map(id=><option key={id} value={id}>{petNatures[id].name}</option>)}</select></label>
    </div>
-   {pet.practiceMyth&&<div className="practice-viewer">
+   {(pet.practiceMyth||isTrialKind(pet.kind))&&<div className="practice-viewer">
     <div className="practice-heading"><button className="ghost" type="button" aria-expanded={modelOpen} onClick={()=>setModelOpen(v=>!v)}>{modelOpen?'收起造型':'看 3D 造型'}</button>
      <small>{modelOpen?'拖动旋转，切换形态看成长':'只看造型不消耗练习次数'}</small></div>
     {modelOpen&&!match&&<TrialStage key={pet.kind} pet={pet}/>}

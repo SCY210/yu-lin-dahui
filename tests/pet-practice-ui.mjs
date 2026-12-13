@@ -60,6 +60,11 @@ try{
   await change('对手第1位选择灵宠',kind);
   assert.equal(button(newMove),undefined);assert.ok(button(oldMove));
  }
+ assert.match(page(),/霜镜.*无视防御/);
+ await change('对手第1位选择灵宠','trial/fuzhu');assert.doesNotMatch(page(),/霜镜/);
+ await change('对手第1位选择灵宠','trial/taowu');assert.match(page(),/同带背水、万山不退.*护体时不触发/);
+ await change('形态','adult');assert.doesNotMatch(page(),/同带背水、万山不退/);
+ await change('形态','ascend');
  assert.deepEqual(calls,[]);assert.ok(page().includes('练习次数 3/3'));
  await change('对手第1位选择灵宠','rival/opp');assert.equal(input('等级').props.value,6);
  assert.equal(input('对手第1位选择灵宠').props.value,'turtle');

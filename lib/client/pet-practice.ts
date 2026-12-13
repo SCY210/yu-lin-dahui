@@ -15,8 +15,8 @@ export type PracticeTeams=[PracticePet[],PracticePet[]];
 export type PracticeSize=1|2|3;
 
 export const trialOriginals=['dijiang','bifang','fuzhu'] as const;
-export function practicePet(kind:PetKind,stage:FightStage,level:number,nature:NatureId='calm',trial=false):PracticePet{
- const useTrial=isTrialKind(kind)||trial&&isMyth(kind);
+export function practicePet(kind:PetKind,stage:FightStage,level:number,nature:NatureId='calm',trial=isTrialKind(kind)):PracticePet{
+ const useTrial=trial&&isMyth(kind);
  return {kind,stage,level,nature,...(useTrial?{practiceMyth:true}:{}),skills:{},moves:skillsAt(kind,stage,undefined,useTrial).map(s=>s.id)};
 }
 export const practiceSkills=(p:PracticePet)=>skillsAt(p.kind,p.stage,undefined,p.practiceMyth);

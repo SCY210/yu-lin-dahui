@@ -39,14 +39,14 @@ test('十一只山海灵宠各有四个独立招式，失手或被免疫时不�
  }
 });
 
-test('山海试用仅在本机演武场可用，不能作为服务端的发放或购买参数',()=>{
+test('山海八兽用于试用和正式培养，只加入新商店蛋池',()=>{
  assert.equal(practiceBeasts.length,8);
- assert.deepEqual(petEggKinds,['spirit','poke','kunlun']);
- assert.equal(petEggBuyInput.safeParse({egg:'shanhai',expectedPrice:300,requestId:crypto.randomUUID()}).success,false);
+ assert.deepEqual(petEggKinds,['spirit','poke','kunlun','shanhai']);
+ assert.equal(petEggBuyInput.safeParse({egg:'shanhai',expectedPrice:200,requestId:crypto.randomUUID()}).success,true);
  for(const {id} of practiceBeasts){
-  assert.ok(isTrialKind(id));assert.equal(isPetKind(id),false);
-  assert.ok(!new Set<string>([...petKinds,...petCatalog.map(p=>p.id),...petGiftKinds,...petDrawPool,...[...petEggOdds,...petPokeEggOdds,...petKunlunEggOdds].map(o=>o.kind)]).has(id));
-  assert.equal(petGiftInput.safeParse({playerId:'B',kind:id}).success,false);
+  assert.ok(isTrialKind(id));assert.equal(isPetKind(id),true);assert.ok(petKinds.includes(id));assert.equal(petCatalog.find(p=>p.id===id)?.pool,'shanhai');
+  assert.ok(!new Set<string>([...petGiftKinds,...petDrawPool,...[...petEggOdds,...petPokeEggOdds,...petKunlunEggOdds].map(o=>o.kind)]).has(id));
+  assert.equal(petGiftInput.safeParse({playerId:'B',kind:id}).success,true,'具体发放权限由领域函数判断');
   for(const stage of ['baby','adult','ascend'] as const){
    const trial=practicePet(id,stage,15);
    const preview=practiceFighter(trial,'practice-0-0');

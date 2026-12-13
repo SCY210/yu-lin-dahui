@@ -1,5 +1,17 @@
 /** 灵宠 (docs/PETS.md): companions that hatch from an egg and grow as their owner plays. Shared by the server and the
  * client, so it holds no state logic. The 3D models live in public/lingchong/pets/<id>.js and register the same ids. */
+export const shanhaiBeasts=[
+ {id:'qinglong',label:'沧渊青龙',name:'澄霄',element:'水',pool:'shanhai'},
+ {id:'zhuque',label:'南明朱雀',name:'昭羽',element:'火',pool:'shanhai'},
+ {id:'zhulong',label:'衔晷烛龙',name:'昼夜',element:'火',pool:'shanhai'},
+ {id:'qiongqi',label:'逆风穷奇',name:'逆翎',element:'风',pool:'shanhai'},
+ {id:'taowu',label:'撼岳梼杌',name:'烈牙',element:'土',pool:'shanhai'},
+ {id:'taotie',label:'吞岳饕餮',name:'阿餮',element:'土',pool:'shanhai'},
+ {id:'xiezhi',label:'执律獬豸',name:'明断',element:'雷',pool:'shanhai'},
+ {id:'pixiu',label:'纳瑞貔貅',name:'元宝',element:'雷',pool:'shanhai'},
+] as const;
+export type ShanhaiKind=typeof shanhaiBeasts[number]['id'];
+export const isShanhaiKind=(kind:string):kind is ShanhaiKind=>shanhaiBeasts.some(p=>p.id===kind);
 export const petCatalog=[
  {id:'qing',label:'青羽灵雀',name:'小青',element:'风',pool:'draw'},
  {id:'fire',label:'焰尾灵狸',name:'焰团',element:'火',pool:'draw'},
@@ -26,6 +38,7 @@ export const petCatalog=[
  {id:'bifang',label:'焚霄毕方',name:'燎原',element:'火',pool:'gift'},
  {id:'dijiang',label:'蚀日帝江',name:'太初',element:'风',pool:'gift'},
  {id:'feiyue',label:'绯月九尾',name:'绒绒',element:'风火',pool:'gift'},
+ ...shanhaiBeasts,
 ] as const;
 export type PetKind=typeof petCatalog[number]['id'];
 /** 战斗品级与获得途径分开，调整品级不改变蛋池和亲密曲线。 */
@@ -39,6 +52,7 @@ export const petGrade:Record<PetKind,PetGrade>={
  dragon:'红',phoenix:'红',qilin:'红',tiger:'红',turtle:'红',kun:'红',
  feiyue:'金',baize:'金',fuzhu:'金',bifang:'金',dijiang:'金',
  arceus:'传说',puni:'传说',
+ qinglong:'金',zhuque:'金',zhulong:'金',qiongqi:'金',taowu:'红',taotie:'金',xiezhi:'红',pixiu:'金',
 };
 export const petKinds=petCatalog.map(p=>p.id) as [PetKind,...PetKind[]];
 /** The free egg every member draws once comes from these; rare pets are not given out yet, gift pets only by the owner. */
@@ -60,12 +74,19 @@ export const petPokeEggPrice=100;
 export const petRaidKinds:PetKind[]=['wolf','panda','leopard','baize'];
 export const isRaidPet=(kind:string)=>(petRaidKinds as string[]).includes(kind);
 /** 宗主可以手动选择的灵蛋；与是否已有同种无关。 */
-export const manualGiftKind=(kind:PetKind)=>!isRaidPet(kind)&&!isExclusivePet(kind);
+export const manualGiftKind=(kind:PetKind)=>!isRaidPet(kind)&&!isExclusivePet(kind)&&!isShanhaiKind(kind);
 /** 昆仑灵蛋（2026-12-11 宗主定）：首领战结束以后（不论打没打赢）宝阁才上架，默认 100 羽币一颗，霜月白狼、竹灵熊猫、踏雪灵豹各 33%，昆仑白泽 1%。 */
 export const petKunlunRare={kind:'baize' as PetKind,chance:0.01};
 export const petKunlunEggOdds:{kind:PetKind;chance:number}[]=petRaidKinds.map(kind=>({kind,chance:kind===petKunlunRare.kind?petKunlunRare.chance:(1-petKunlunRare.chance)/(petRaidKinds.length-1)}));
 export const petKunlunEggPrice=100;
-export const petEggKinds=['spirit','poke','kunlun'] as const;
+/** 独立常驻商店池，不改变原有首领战、赠予和其他灵蛋的获取规则。 */
+export const petShanhaiEggPrice=200;
+export const petShanhaiEggOdds:{kind:PetKind;chance:number}[]=[
+ ...shanhaiBeasts.map(({id:kind})=>({kind,chance:.09})),
+ {kind:'dijiang',chance:.07},{kind:'bifang',chance:.07},{kind:'fuzhu',chance:.07},
+ {kind:'feiyue',chance:.05},{kind:'baize',chance:.02},
+];
+export const petEggKinds=['spirit','poke','kunlun','shanhai'] as const;
 export type PetEggKind=typeof petEggKinds[number];
 /** 灵宠和灵蛋各占一格。待领取的首领战奖励不占用格子。 */
 export const petBagLimit=6,petStorageLimit=20;
@@ -94,9 +115,9 @@ export const petPeachItem={name:'蟠桃',price:100,holdLimit:50,gain:60} as cons
 export const petLevelCurve={first:50,step:25} as const;
 export const petAffinityPerLevel=50;
 /** 稀有度越高升级越难（2026-12-10 起按宗主要求）：常见 ×0.8、珍稀和稀有 ×1.2、阿尔宙斯和昆仑白泽 ×1.5，乘在 petLevelCurve 上。 */
-export const petLevelScale={draw:0.8,rare:1.2,gift:1.2} as const;
+export const petLevelScale={draw:0.8,rare:1.2,gift:1.2,shanhai:1.2} as const;
 export const petKindLevelScale:Partial<Record<string,number>>={arceus:1.5,baize:1.5};
-export const levelScaleOf=(kind:string)=>petKindLevelScale[kind]??petLevelScale[(petInfo(kind)?.pool??'draw') as keyof typeof petLevelScale];
+export const levelScaleOf=(kind:string)=>petKindLevelScale[kind]??petLevelScale[petInfo(kind)?.pool??'draw'];
 /** 不分稀有度的曲线：从 0 亲密到 `level` 一共要多少（2026-12-10 晚上那一版，换算旧亲密时用）。 */
 export const plainAffinityFor=(level:number)=>{const n=Math.max(0,level-1);return n*petLevelCurve.first+petLevelCurve.step*n*(n-1)/2};
 /** 这一种灵宠从 0 亲密到 `level` 一共要多少亲密。 */

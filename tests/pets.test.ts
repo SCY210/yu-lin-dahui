@@ -499,12 +499,12 @@ test('宝可梦灵蛋: 100 coins for one of the four 宝可梦, 阿尔宙斯 at 
  assert.equal(view(s,'B',t0).pillPrice,50);assert.equal(view(s,'B',t0).breakItem.price,150);
 });
 
-test('昆仑四灵 only come from the boss raid: no egg sells them and the owner cannot gift them',async()=>{
+test('昆仑四灵不进基础蛋池，也不能手动赠予',async()=>{
  const s=fixture(),owner=acct(s,'A'),b=acct(s,'B');
  const v=view(s,'B',t0),sold=[...v.eggOdds,...v.pokeEgg.odds].map(o=>o.kind);
  for(const kind of petRaidKinds){
   assert.ok(!sold.includes(kind),kind+' is in no 宝阁灵蛋');assert.ok(!petDrawPool.includes(kind),kind+' is not drawn for free');
-  assert.throws(()=>petGift(s,owner,{playerId:'B',kind},t0),/只能在首领战里得到/);
+  assert.throws(()=>petGift(s,owner,{playerId:'B',kind},t0),/不能手动赠予/);
  }
  assert.ok(!('kunlunEgg' in v),'no 昆仑灵蛋 before any 首领战');
  assert.deepEqual(view(s,'A',t0).giftKinds.filter(k=>isRaidPet(k)),[]);

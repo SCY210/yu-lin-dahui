@@ -47,6 +47,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;color:var(
 <script src="styles.js?v=20261213plush1&kunlun=1" data-compact="true"></script>
 <script src="shanhai.js?v=20261213plush1" data-compact="true"></script>
 <script src="glb-pets.js?v=20261213plush1"></script>
+<script src="shanhai-model-loader.js?v=1"></script>
 <script>
 (function () {
 'use strict';
@@ -87,6 +88,10 @@ const kindTasks = new Map();
 function loadKind(kind) {
   if (!kindTasks.has(kind)) kindTasks.set(kind, new Promise(resolve => {
     if (window.LingPets && window.LingPets[kind]) { resolve(window.LingPets[kind]); return; }
+    if (window.LingShanhaiModel?.has(kind)) {
+      window.LingShanhaiModel.ensure(kind).then(()=>resolve(window.LingPets?.[kind]||null),()=>resolve(null));
+      return;
+    }
     const s = document.createElement('script'); s.src = 'pets/' + kind + '.js' + VER;
     s.onload = () => resolve((window.LingPets && window.LingPets[kind]) || null); s.onerror = () => resolve(null);
     document.head.appendChild(s);

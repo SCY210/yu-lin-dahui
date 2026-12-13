@@ -371,13 +371,14 @@ const PetBookForms=lazy(()=>import('./pet-book-forms'));
 export function PetBook({data}:{data:ClubData}){
  const pets=data.treasureShop.pets,pct=(c:number)=>`${Math.round(c*1000)/10}%`;
  const odds=new Map<string,string>([...pets.eggOdds.map(o=>[o.kind,`灵蛋 ${pct(o.chance)}`] as [string,string]),...(pets.pokeEgg?.odds??[]).map(o=>[o.kind,`宝可梦灵蛋 ${pct(o.chance)}`] as [string,string]),...petRaidKinds.map(kind=>{const o=pets.kunlunEgg?.odds.find(x=>x.kind===kind);return [kind,'首领战奖励'+(o?` · 昆仑灵蛋 ${pct(o.chance)}`:'')] as [string,string]})]);
+ for(const o of pets.shanhaiEgg?.odds??[]){const old=odds.get(o.kind);odds.set(o.kind,[old,`山海灵蛋 ${pct(o.chance)}`].filter(Boolean).join(' · '))}
  const how=(kind:string,pool:string)=>[pool==='draw'?'免费领取':'',odds.get(kind)??'',pool==='gift'&&!isRaidPet(kind)?'宗主赠予':''].filter(Boolean).join(' · ');
  const collection=[...pets.items,...(pets.storage??[]),...(pets.waiting??[])];
  const listed=petCatalog.filter(c=>odds.has(c.id)),owned=new Set(collection.map(x=>x.kind).filter(k=>odds.has(k)));
  const tier={draw:'常见',rare:'珍稀',gift:'稀有'} as Record<string,string>;
  return <section className="pet-ring pet-book" aria-label="灵宠图鉴">
   <Suspense fallback={<p className="pet-note">正在展开图鉴…</p>}>
-   <PetBookForms listed={listed} summary={<>灵蛋里抽得到的共 {listed.filter(c=>!isRaidPet(c.id)).length} 种 · 首领战奖励 {petRaidKinds.length} 种 · 你已有 {owned.size} 种</>} describe={c=>{
+   <PetBookForms shanhaiOn={!!pets.shanhaiEgg} listed={listed} summary={<>灵蛋里抽得到的共 {listed.filter(c=>!isRaidPet(c.id)||pets.shanhaiEgg?.odds.some(o=>o.kind===c.id)||pets.kunlunEgg?.odds.some(o=>o.kind===c.id)).length} 种 · 首领战奖励 {petRaidKinds.length} 种 · 你已有 {owned.size} 种</>} describe={c=>{
     const mine=collection.filter(x=>x.kind===c.id).length,edge=Math.round((edgeOf(c.id)-1)*100);
     return <><b>{c.label}{mine>0&&<em>已有 {mine} 只</em>}</b><small>{tier[c.pool]??''} · {battleElementLabel(c.id)}{edge>0?` · 斗法 +${edge}%`:''}</small><small>{how(c.id,c.pool)}</small></>;
    }} owned={owned}/>
@@ -540,12 +541,13 @@ export function PetEggCard({data,open,busy}:{data:ClubData;open:CardContext['ope
   {pets.pokeEgg&&<EggBuy data={data} open={open} busy={busy} name="宝可梦灵蛋" egg="poke" price={pets.pokeEgg.price} odds={pets.pokeEgg.odds}/>}
   {/* 昆仑灵蛋: only once a 首领战 is over (lib/domain/pets.ts kunlunEggOpen) */}
   {pets.kunlunEgg&&<EggBuy data={data} open={open} busy={busy} name="昆仑灵蛋" egg="kunlun" price={pets.kunlunEgg.price} odds={pets.kunlunEgg.odds}/>}
+  {pets.shanhaiEgg&&<EggBuy data={data} open={open} busy={busy} name="山海灵蛋" egg="shanhai" price={pets.shanhaiEgg.price} odds={pets.shanhaiEgg.odds}/>}
  </>;
 }
-function EggBuy({data,open,busy,name,egg,price,odds:list}:{data:ClubData;open:CardContext['open'];busy:boolean;name:string;egg:'spirit'|'poke'|'kunlun';price:number;odds:readonly {kind:string;chance:number}[]}){
+function EggBuy({data,open,busy,name,egg,price,odds:list}:{data:ClubData;open:CardContext['open'];busy:boolean;name:string;egg:'spirit'|'poke'|'kunlun'|'shanhai';price:number;odds:readonly {kind:string;chance:number}[]}){
  const pets=data.treasureShop.pets,full=storageFull(pets),poor=data.treasureShop.balance<price;
  const odds=list.map(o=>`${label(o.kind)} ${Math.round(o.chance*1000)/10}%`).join('、');
- const buy=()=>open(`购买${name}`,'petEggBuy',{egg,expectedPrice:price},[],v=>({...(v.egg==='poke'||v.egg==='kunlun'?{egg:v.egg}:{}),expectedPrice:v.expectedPrice}),
+ const buy=()=>open(`购买${name}`,'petEggBuy',{egg,expectedPrice:price},[],v=>({...(v.egg==='poke'||v.egg==='kunlun'||v.egg==='shanhai'?{egg:v.egg}:{}),expectedPrice:v.expectedPrice}),
   `买 1 颗${name}，${count(price)} 羽币，随机孵出一只灵宠，可能和已有的重复。概率：${odds}。灵蛋放进仓库，孵化巢空着就直接开始孵。囊中现有 ${count(data.treasureShop.balance)} 羽币。`);
  return <div className="pet-card pet-egg-buy"><span className={'pet-dot gold egg-'+egg} aria-hidden="true"/><div><b>{name}</b><small>随机一只 · {count(price)} 羽币 · 背包 {pets.items.length}/{petBagLimit} · 仓库 {pets.storage?.length??0}/{petStorageLimit}</small></div><button type="button" className="secondary" disabled={busy||full||poor} onClick={buy}>{full?'仓库已满':poor?'羽币不够':'买下'}</button></div>;
 }

@@ -11,11 +11,11 @@ type Entry=(typeof petCatalog)[number];
 const forms=['baby','adult','ascend'] as const;
 type Form=typeof forms[number];
 type Preview={kind:BattleKind;initial:Form};
-type BookProps={listed:Entry[];summary:ReactNode;describe:(pet:Entry)=>ReactNode;owned:ReadonlySet<string>};
+type BookProps={shanhaiOn?:boolean;listed:Entry[];summary:ReactNode;describe:(pet:Entry)=>ReactNode;owned:ReadonlySet<string>};
 const pages=['收藏图鉴','限定预览','山海试用'] as const;
 
 /** 收藏和获得途径仍取自原图鉴。另两册只看造型，不把试用兽或赠予限定宠算进蛋池。 */
-export default function PetBookForms({listed,summary,describe,owned}:BookProps){
+export default function PetBookForms({shanhaiOn,listed,summary,describe,owned}:BookProps){
  const [page,setPage]=useState(0),[preview,setPreview]=useState<Preview|null>(null);
  const limited=petCatalog.filter(c=>c.pool==='gift'&&!listed.some(p=>p.id===c.id));
  const close=useCallback(()=>setPreview(null),[]);
@@ -24,7 +24,7 @@ export default function PetBookForms({listed,summary,describe,owned}:BookProps){
  return <>
   <div className="pet-book-pages" role="group" aria-label="图鉴分册">{pages.map((title,i)=>
    <button key={title} type="button" aria-pressed={page===i} onClick={()=>setPage(i)}>{title}</button>)}</div>
-  <p className="pet-note" aria-live="polite">{page===0?summary:page===1?'限定灵宠仅展示造型，不计入收藏图鉴。':'山海八兽仅供演武场试用，不能获取，不计入收藏。'}</p>
+  <p className="pet-note" aria-live="polite">{page===0?summary:page===1?'限定灵宠仅展示造型，不计入收藏图鉴。':shanhaiOn?'山海八兽可在演武场试用，也可从商店的山海灵蛋获得。':'山海八兽仅供演武场试用，不能获取，不计入收藏。'}</p>
   <SpeedHelp/>
   <div className="pet-book-list">{entries.map(c=>{
    const missing=page===0&&!owned.has(c.id);
@@ -36,11 +36,11 @@ export default function PetBookForms({listed,summary,describe,owned}:BookProps){
     }}>
     <span className="pet-book-forms" aria-hidden="true">{forms.map(stage=>
      <span key={stage} data-form={stage} title={petStageNames[stage]}><PetMark kind={c.id} stage={stage} size="ring"/></span>)}</span>
-    <span id={group+c.id}>{page===0&&c.pool!=='practice'?describe(c):<><b>{c.label}</b><small>{c.element} · {page===2?'仅供试用':'仅供预览'}</small></>}<small className="pet-speed">{petSpeedLabel({kind:c.id,stage:'baby'})}</small></span>
+    <span id={group+c.id}>{page===0?describe(c):<><b>{c.label}</b><small>{c.element} · {page===2?shanhaiOn?'试用／可从山海灵蛋获得':'仅供试用':'仅供预览'}</small></>}<small className="pet-speed">{petSpeedLabel({kind:c.id,stage:'baby'})}</small></span>
     <span className="pet-book-open" aria-hidden="true">预览</span>
    </button>;
   })}</div>
-  {preview&&<FormDialog {...preview} close={close}/>}
+  {preview&&<FormDialog {...preview} shanhaiOn={shanhaiOn} close={close}/>}
  </>;
 }
 
@@ -51,7 +51,7 @@ function sharedModel(kind:BattleKind){
 }
 
 /** 只接受名录种类和阶段。没有玩家数据、照顾队列、练习次数或升阶入口。 */
-function FormDialog({kind,initial,close}:Preview&{close:()=>void}){
+function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;close:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null),frame=useRef<HTMLIFrameElement>(null);
  const [stage,setStage]=useState(initial),[ready,setReady]=useState(false),[failure,setFailure]=useState('');
  const [model,setModel]=useState<{id:string;note:string}|null>(null);
@@ -91,7 +91,7 @@ function FormDialog({kind,initial,close}:Preview&{close:()=>void}){
  return <dialog className="pet-form-dialog" aria-labelledby={title} ref={dialog} onCancel={e=>{e.preventDefault();close()}}
   onClick={e=>{if(e.target===e.currentTarget)close()}}>
   <div className="pet-form-inner">
-   <header><div><small>{isTrialKind(kind)?'山海试用 · 不可获取':'灵宠图鉴 · 形态预览'}</small><h3><span id={title}>{label}</span><small className="pet-speed">{petSpeedLabel({kind,stage})}</small></h3></div>
+   <header><div><small>{isTrialKind(kind)?shanhaiOn?'山海试用 · 山海灵蛋可获取':'山海试用 · 不可获取':'灵宠图鉴 · 形态预览'}</small><h3><span id={title}>{label}</span><small className="pet-speed">{petSpeedLabel({kind,stage})}</small></h3></div>
     <button className="pet-form-close" type="button" onClick={close} aria-label="关闭形态预览">关闭</button></header>
    <div className="pet-form-scene" aria-busy={!shown&&!failure}>
     {!failure&&<iframe ref={frame} src={source} title={label+' · '+petStageNames[stage]+'造型'} />}

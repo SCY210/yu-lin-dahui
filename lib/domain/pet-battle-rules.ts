@@ -1,7 +1,8 @@
+import {shanhaiWard,shanhaiWardSince,wardSkill} from './pet-shanhai-ward';
 import {applies,applyStatus,crafted,damageAt,describeDesign,editKey,healAt,studioSince,type CraftedId,type Design,type Recipe,type SkillSheet,type Studio} from './pet-design';
-import {petGrades,petMaxLevel,type PetKind as OwnedKind,type PetStage} from './pet-catalog';
+import {petGrades,petMaxLevel,type ShanhaiKind,type PetStage} from './pet-catalog';
 import {battleGrade as petGrade,battleInfo as petInfo,isTrialKind,type BattleKind as PetKind} from './pet-trial';
-import {isMyth,mythChoice,mythPower,mythSkills,trialPower,type MythMove,type MythState} from './pet-myths';
+import {castMyth,isMyth,isMythMove,mythChoice,mythDefense,mythPower,mythSkills,observeMyth,trialPower,type MythMove,type MythState} from './pet-myths';
 import {pvpInitiativeSince,speedUnits} from './pet-initiative';
 import {isNature,petNatures,type NatureId} from './pet-natures';
 
@@ -10,7 +11,14 @@ import {isNature,petNatures,type NatureId} from './pet-natures';
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
 export const moveElementSince=52;
-export const battleRulesVersion=moveElementSince;
+/** 新入册的山海八兽，在正式斗法中沿用本命机制。 */
+export const shanhaiCollectionSince=54;
+export const battleRulesVersion=shanhaiCollectionSince;
+/** 商店正式版按幼崽、成年、化形校准到老珍稀一档，演武试用新招保留演武数值。 */
+const shanhaiCollectionPower:Record<ShanhaiKind,readonly [number,number,number]>={
+ qinglong:[.85,.78,.72],zhuque:[.82,.76,.73],zhulong:[.83,.775,.74],qiongqi:[.87,.82,.82],
+ taowu:[1.055,1.04,1.02],taotie:[.785,.70,.67],xiezhi:[.92,.94,.92],pixiu:[.85,.75,.74],
+};
 export const arceusAllElementsSince=50;
 export const arceusRenewal={since:arceusAllElementsSince,heal:.30,attack:1.20,turns:3} as const;
 export const arceusPlateSince=48;
@@ -547,7 +555,7 @@ export const powerOf=(kind:PetKind,stage:FightStage,v:number=battleRulesVersion)
 /** 稀有度加成 (docs/PET_BATTLE.md): 珍稀 and 宗主赠予 pets hit harder and have more 气血 than the three common ones,
  * by the same factor on both, so they win clearly against a common pet of the same stage. Each tier is balanced within
  * itself by scripts/pet-battle-tune.ts. */
-export const rarityEdge:Record<'draw'|'rare'|'gift'|'practice',number>={draw:1,rare:1.18,gift:1.18,practice:1.2};
+export const rarityEdge:Record<'draw'|'rare'|'gift'|'shanhai',number>={draw:1,rare:1.18,gift:1.18,shanhai:1.2};
 export const rarityOf=(kind:PetKind)=>petInfo(kind)?.pool??'draw';
 /** Single kinds stronger than their tier, from a rules version on: 阿尔宙斯 (2026-12-10, 宗主要求加强) from v3;
  * 昆仑白泽 (2026-12-11, 宗主: a bit stronger than the rare pets) like 密探灵鸭, about 57% against them. */
@@ -613,7 +621,7 @@ export const chargeMultiplier=(kind:PetKind,v:number)=>tunedTiger(kind,v)?tigerT
 const formerArceus:[Skill,Skill,Skill,Skill]=[
  sk('butt','撞击','普通攻击',0),sk('jade','宇宙力量','防御 +40% 三回合'),sk('quake','制裁光砾','伤害 ×1.5'),sk('bliss','自我再生','两回合受伤减半，回复 15% 气血',4),
 ];
-export const petSkills:Record<OwnedKind,[Skill,Skill,Skill,Skill]>={
+export const petSkills:Record<Exclude<PetKind,ShanhaiKind>,[Skill,Skill,Skill,Skill]>={
  fuzhu:[sk('basic','踏浪','普通攻击',0),sk('veil','水镜','到下一招前受伤减半，第一回合抢先'),sk('surge','四海潮生','伤害 ×1.5，被克制也不减'),sk('nourish','莲露回春','回复 30% 气血',4)],
  bifang:[sk('basic','白喙','普通攻击',0),sk('spark','赤纹','伤害 ×0.9，灼烧 3 回合'),sk('foxfire','焚羽','伤害 ×1.6'),sk('ember','金乌引焰','回复 10% 气血，下一击 ×2',4)],
  dijiang:[sk('flap','踏拍','普通攻击',0),sk('soar','回风舞','伤害 ×0.6，躲开对方下一次攻击'),sk('swallow','和鸣','伤害 ×1.3，回复造成伤害一半的气血'),sk('nine','天山鼓震','伤害 ×1.7，第一回合抢先出手',4)],
@@ -710,14 +718,18 @@ const sealEffects:Partial<Record<SkillId,SkillId>>={seal_void:'lurk',seal_elemen
 export const skillEffectId=(id:SkillId):SkillId=>sealEffects[id]??id;
 /** The moves of a kind at a stage under rules `v`. */
 export const skillsAt=(kind:PetKind,stage:FightStage,v:number=battleRulesVersion,trial=false)=>{
- if(isTrialKind(kind)||trial&&isMyth(kind))return mythSkills[kind].slice(0,skillCount[stage]);
+ if(isTrialKind(kind)||trial&&isMyth(kind)){
+  const list=mythSkills[kind].slice(0,skillCount[stage]);
+  return kind==='taowu'&&stage==='ascend'&&v>=shanhaiWardSince?list.map(wardSkill):list;
+ }
  if(kind==='arceus'&&stage==='ascend'&&v>=arceusRenewal.since)return [...petSkills.arceus.slice(0,3),sk('bliss','自我再生','两次对方出招受伤减半，基础回复 30% 气血，接下来 3 次实际出招攻击 +20%（不叠加）',4)];
  if(kind==='puni'&&v>=puniPassiveSince)return puniActive.slice(0,stage==='baby'?2:stage==='adult'?3:4);
  if(kind==='puni'&&v>=23)return puniSkills.slice(0,puniSkillCount[stage]);
  const before=skillsBefore[kind],mid=skillsBetween[kind],base=before&&v<before.until?before.list:mid&&v>=mid.from&&v<mid.until?mid.list:petSkills[kind];
  const swap=skillSwaps[kind],list=swap&&v<swap.since?base.map((x,i)=>i===swap.slot?swap.old:x):base;
  const available=list.slice(0,skillCount[stage]);
- return v>=pvpInitiativeSince?available.map(s=>s.effect.includes('第一回合抢先')?{...s,effect:s.effect.replace(/(?:，第一回合抢先(?:出手)?|第一回合抢先，)/,'')}:s):available;
+ const current=v>=pvpInitiativeSince?available.map(s=>s.effect.includes('第一回合抢先')?{...s,effect:s.effect.replace(/(?:，第一回合抢先(?:出手)?|第一回合抢先，)/,'')}:s):available;
+ return kind==='fuzhu'&&stage==='ascend'&&v>=shanhaiWardSince?current.map(wardSkill):current;
 };
 // 旧技能按槽位承接。旧被动不能修炼，原先携带它的白泽改带主动大招。
 const baizeLegacy:Partial<Record<SkillId,SkillId>>={plume:'reveal',cry:'siphon',rebirth:'edict'};
@@ -1010,7 +1022,7 @@ export function castDesigned(rule:Design,me:Side,foe:Side,id:SkillId,lv:number,v
 }
 
 /** One pet in a fight; 约战 (lib/domain/pet-duel-rules.ts) uses the same. */
-export type Side={myth?:MythState;f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
+export type Side={/** v53：开战时已携带对应本命招才有，旧战报、首领战没有。 */wardUses?:number;myth?:MythState;f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
  dodge:boolean;dodgeOdds:number;foiled:boolean;charged:boolean;stunned:boolean;/** 玄冰封只管战报文字。 */iced?:boolean;reborn:boolean;lastHit:boolean;acted:boolean;/** v26 上次攻击落空。 */missed?:boolean;/** 性格加的会心几率（v18） */critUp:number;/** 变透明用过了 */cleared?:boolean;/** 还透明几回合（v12，clearImmune） */clear?:number;/** 樱华蚀愈还剩几回合（v35，wiltRule） */wilt?:number;
  insight?:number;/** v48 创世碑已定下的战斗属性，独立于图鉴和存档。 */plate?:ArceusPlate;plateReady?:true;arceusRegenTurns?:number;/** 被九尾魅惑：还剩几次出招（v41，foxCharm） */charm?:number;
  puni?:{shield:boolean;entered:boolean;memory:PuniMemory};puniBlocked?:boolean};
@@ -1064,11 +1076,17 @@ export function side(f:Fighter,v:number,options?:{raid?:true}):Side{
  const def=v>=6&&typeof f.defense==='number'&&Number.isFinite(f.defense)&&f.defense>0?f.defense:base.def*l.def*lv;
  // 性格 (v18): on top of everything else, the stored 开战防御 included, so a replay works it out the same way
  const n=v>=natureSince&&isNature(f.nature)?petNatures[f.nature]:{atk:0,def:0,spd:0,crit:0};
- const trial=f.practiceMyth&&isMyth(f.kind)?trialPower[f.kind][stageRank[f.stage]]:undefined;
- const factor=trial??powerOf(f.kind,f.stage,(f as {petId?:string}).petId==='boss'?Math.min(v,bossPowerV):v);
+ const trial=(f.practiceMyth||v>=shanhaiCollectionSince&&isTrialKind(f.kind))&&isMyth(f.kind)?trialPower[f.kind][stageRank[f.stage]]:undefined;
+ const stockPower=v>=shanhaiCollectionSince&&!f.practiceMyth&&isTrialKind(f.kind)?shanhaiCollectionPower[f.kind][stageRank[f.stage]]:1;
+ const factor=(trial??powerOf(f.kind,f.stage,(f as {petId?:string}).petId==='boss'?Math.min(v,bossPowerV):v))*stockPower;
  const result:Side={f,atk:base.atk*l.atk*factor*edgeOf(f.kind,v)*lv*(1+(n.atk??0)),def:def*(1+(n.def??0)),spd:base.spd*(f.kind==='tiger'&&v>=pvpInitiativeSince&&!options?.raid?1.03:l.spd)*(1+(n.spd??0)),hp:Math.max(0,Math.min(f.max,Math.round(f.hp))),cd:{},burn:0,guard:0,weak:0,armor:0,slow:0,
   dodge:false,dodgeOdds:1,foiled:false,charged:false,stunned:false,reborn:false,lastHit:false,acted:false,critUp:n.crit??0};
  if(trial!==undefined)result.myth={phase:0};
+ if(v>=shanhaiWardSince&&!options?.raid&&f.stage==='ascend'&&f.max>0&&
+   (f.kind==='taowu'&&trial!==undefined||f.kind==='fuzhu'&&trial===undefined)){
+  const moves=movesOf(f,v),has=(id:SkillId)=>moves.some(m=>m.id===id)&&!ruleFor(f,id,v)?.replace;
+  if(f.kind==='taowu'?has('twRush')&&has('twStand')&&has('twLast'):has('veil'))result.wardUses=0;
+ }
  if(usesBook(f,v))result.insight=atlasActive(f,v)&&f.stage==='ascend'?(f.sheet?.atlas?.opening??1):0;
  if(f.kind==='puni'&&v>=puniPassiveSince)result.puni={shield:false,entered:false,memory:memoryOf(result)};
  return result;
@@ -1214,6 +1232,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   // defence takes a share off rather than a fixed amount, so a small edge in numbers stays a small edge
   let dmg=atk*mult*(0.7+rand()*0.6)*el*levelGap(baizeLevel(me.f,foe.f,v),baizeLevel(foe.f,me.f,v),v)*10/(10+def*defenseScale(foe.f.level,v)*0.5);
   const crit=rand()<(opts.crit??critRule.base)+me.critUp;if(crit)dmg*=critRule.mult;
+  if(v>=shanhaiCollectionSince&&isTrialKind(foe.f.kind)&&foe.myth)dmg*=mythDefense(foe);
   dmg=afterWards(dmg,foe,v,opts.breakWard);
   const plateGuard=guardWithPlate(foe,me,mult,opts,v);if(plateGuard)dmg*=plateWard.factor[stageRank[foe.f.stage]];
   const damage=Math.max(1,Math.round(dmg));foe.hp=Math.max(0,foe.hp-damage);
@@ -1251,13 +1270,16 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv,v,me.f.kind,me.f.stage):undefined;
   const effect=skillEffectId(move.id);
   const hpBefore=foe.hp,rule=ruleFor(me.f,move.id,v);
-  const strike=(power:number,opts:StrikeOptions={})=>
+  const direct=(power:number,opts:StrikeOptions={})=>
    hit(me,foe,power,{...(rule?.crit===undefined?opts:{...opts,crit:rule.crit/100}),move:move.id});
+  const ward=foe.wardUses===undefined?undefined:shanhaiWard(me,foe,!!art,hits,direct);
+  const strike=ward?.strike??direct;
   if(rule?.replace){
    castDesigned(rule,me,foe,move.id,lv,v,hits,step,strike,rand);
   }else{
    const base=moveBase(effect,me.f,v),mult=designedPower(rule,lv,base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base);
    if(art){const strength=designedPower(rule,lv,art.mult);if(strength!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(strike(strength,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
+   else if(v>=shanhaiCollectionSince&&isTrialKind(me.f.kind)&&me.myth&&isMythMove(effect))castMyth(me,foe,effect,mult!,step,hits,strike,bodyOf(me.f));
    else if(breaksAtlas(me,effect,v))hits.push(strike(mult!*atlasBonus(me),{atlas:true}));
    else if(hitsOf[effect]){for(let k=0;k<hitsOf[effect]!;k++)if(!k||foe.hp>0)hits.push(strike(mult!))}
    else if(effect==='rend'||effect==='plume'&&isBaize(me.f,v))hits.push(strike(mult!*bookBurst(me,effect,v),{crit:effect==='rend'?critRule.rend:baizeMightOf(me.f,v).crit}));
@@ -1296,6 +1318,8 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   finishArceusRenewal(me,move.id,step,v);
   if(hits.some(h=>h.charm))step.note=[step.note,'扑中幻影，被魅惑'].filter(Boolean).join('，');
   finishAtlas(me,foe,effect,step,v,hpBefore);
+  if(v>=shanhaiCollectionSince&&isTrialKind(foe.f.kind)&&foe.myth)observeMyth(foe,move,hpBefore,step);
+  ward?.finish(step);
   const immune=puniPurify(foe,v);
   me.lastHit=hits.length>0&&hits.every(h=>!h.miss);if(hits.length)me.missed=!me.lastHit;
   step.hp=hp();fall(1-i as 0|1,step);step.hp=hp();steps.push(step);

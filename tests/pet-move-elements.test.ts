@@ -9,7 +9,7 @@ const side=(kind:PetKind,arts?:Fighter['arts']):Fighter=>{const max=petMaxHp(kin
 const f=(kind:PetKind)=>({kind,stage:'ascend' as const});
 
 test('招式分属性 (v52)：普通攻击和通用秘术无属性，本命招式跟本系，双系每招固定一系，秘术按自己的属性',()=>{
- assert.equal(battleRulesVersion,52);assert.equal(moveElementSince,52);
+ assert.ok(battleRulesVersion>=moveElementSince);assert.equal(moveElementSince,52);
  assert.equal(moveElement(f('fire'),'basic'),undefined,'普通攻击');
  assert.equal(moveElement(f('fire'),'spark'),'火');
  assert.equal(moveElement(f('tiger'),'swipe'),undefined,'第一招不用冷却的也是普通攻击');

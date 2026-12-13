@@ -87,6 +87,7 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
 <script src="styles.js?v=20261213plush1&kunlun=1"></script>
 <script src="shanhai.js?v=20261213plush1"></script>
 <script src="glb-pets.js?v=20261213plush1"></script>
+<script src="shanhai-model-loader.js?v=1"></script>
 <script src="pets/qing.js?v=20261213plush1"></script>
 <script src="pets/fire.js?v=20261213plush1"></script>
 <script src="pets/water.js?v=20261213plush1"></script>
@@ -923,8 +924,18 @@ celebrateGrow = async () => { if (!await buildPet()) return; play('hop', 0.8); b
 
 /* ---------- messages from the app ---------- */
 function applyTheme2(t) { if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme'); }
-addEventListener('message', e => {
+let stateGeneration = 0;
+addEventListener('message', async e => {
   if (e.origin !== location.origin || e.source !== parent || !e.data || e.data.type !== 'lc:state') return;
+  const generation=++stateGeneration, kind=e.data.pet?.kind;
+  if (window.LingShanhaiModel?.has(kind) && !PETS[kind]) {
+    try { await window.LingShanhaiModel.ensure(kind); }
+    catch (error) {
+      if (generation===stateGeneration) toParent({type:bookPreview?'lc:unavailable':'lc:nowebgl', id:e.data.pet?.id});
+      return;
+    }
+  }
+  if (generation!==stateGeneration) return;
   const d = e.data, next = d.pet && PETS[d.pet.kind] ? Object.assign({ care: {} }, d.pet) : null;
   if (bookPreview && (!d.visitor || !next || !['baby','adult','ascend'].includes(next.stage))) {
     toParent({ type:'lc:unavailable', id:d.pet?.id }); return;
@@ -971,17 +982,11 @@ soundBtn.addEventListener('click', () => { soundOn = !soundOn; store.set('sound'
 soundUi();
 buildPet();
 ui();
-// 只给演武场访客预览按需注册一只。灵宠园、桌宠与全家福不加载试用名录。
 const trialKind=new URLSearchParams(location.search).get('trial');
 const stageReady=()=>toParent({type:'lc:ready'});
-if (trialKind && ['qinglong','zhuque','zhulong','qiongqi','taowu','taotie','xiezhi','pixiu'].includes(trialKind)) {
-  const load=(src,done)=>{
-    const node=document.createElement('script');
-    node.src=src; node.onload=done; node.onerror=()=>toParent({type:'lc:unavailable'});
-    document.head.appendChild(node);
-  };
-  load('mythic.js?v=20261213myth2',()=>load('pets/'+trialKind+'.js?v=20261213plush1',stageReady));
-} else stageReady();
+if (window.LingShanhaiModel?.has(trialKind)) window.LingShanhaiModel.ensure(trialKind)
+  .then(stageReady,()=>toParent({type:'lc:unavailable'}));
+else stageReady();
 }
 }
 </script>

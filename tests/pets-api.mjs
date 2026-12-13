@@ -381,5 +381,52 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
   assert.equal(result.status,200,await result.clone().text());
  }
  assert.equal((await api.load()).players.find(p=>p.id==='p0').pets.items.length,selfBefore+2);
+ // Standalone shop egg is available without a raid. Exercise the real purchase, pricing, idempotency, hatch and fight endpoints.
+ {
+  const prior=await api.load(),fixtureState=structuredClone(prior);
+  delete fixtureState.settings.petRaid;delete fixtureState.players[7].pets;
+  api.treasureGrant(fixtureState,fixtureState.accounts[0],{playerId:'p7',amount:4000,reason:'虚构山海蛋专项测试',requestId:crypto.randomUUID()},Date.now());
+  await api.save(fixtureState,'fictional-shanhai-purchase',prior);
+  const scope=async()=>{const r=await get('member7');assert.equal(r.status,200);return (await r.json()).treasureShop.pets};
+  const stock=await scope();assert.equal(stock.kunlunEgg,undefined);assert.equal(stock.shanhaiEgg.price,200);
+  const odds=stock.shanhaiEgg.odds,expected={qinglong:9,zhuque:9,zhulong:9,qiongqi:9,taowu:9,taotie:9,xiezhi:9,pixiu:9,dijiang:7,bifang:7,fuzhu:7,feiyue:5,baize:2};
+  assert.deepEqual(Object.fromEntries(odds.map(({kind,chance})=>[kind,Math.round(chance*100)])),expected);
+  assert.deepEqual(stock.eggOdds.map(o=>o.kind),['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun']);
+  assert.equal((await post('member7','petEggBuy',{egg:'shanhai',expectedPrice:100})).status,409);
+  assert.notEqual((await post('owner','petGift',{playerId:'p7',kind:'qinglong'})).status,200);
+  const before=api.treasureBalance(await api.load(),'p7');
+  let edge=0;
+  const buyKeys=[],realRandom=Math.random;
+  try{
+   for(const {kind,chance} of odds){
+    Math.random=()=>edge+chance/2;
+    const key=crypto.randomUUID();buyKeys.push(key);
+    const res=await post('member7','petEggBuy',{egg:'shanhai',expectedPrice:200},key);assert.equal(res.status,200,await res.clone().text());
+    assert.equal((await api.load()).players[7].pets.items.at(-1).kind,kind);
+    edge+=chance;
+   }
+  }finally{Math.random=realRandom}
+  const replay=await post('member7','petEggBuy',{egg:'shanhai',expectedPrice:200},buyKeys[0]);assert.equal(replay.status,200);
+  let state=await api.load();assert.equal(api.treasureBalance(state,'p7'),before-2600);
+  assert.equal(state.players[7].pets.items.length,13);
+  assert.ok(state.players[7].pets.items.every(p=>p.source==='shop'&&p.price===200));
+  const leadEgg=state.players[7].pets.items[0];assert.equal(state.players[7].pets.nest,leadEgg.id);
+  const hatchBefore=structuredClone(state);leadEgg.quickenedAt=Date.now();
+  await api.save(state,'fictional-shanhai-finished-nest',hatchBefore);
+  let r=await post('member7','petHatch',{petId:leadEgg.id});assert.equal(r.status,200,await r.clone().text());
+  const hatch=await scope(),owned=hatch.items.find(p=>p.id===leadEgg.id);
+  assert.equal(owned.stage,'baby');assert.equal(owned.carried,true);assert.ok(owned.stats.hp>0);
+  assert.ok(Number.isFinite(owned.level)&&owned.level>=1);
+  // A second fixture member receives a hatched opponent; the new species must work in the formal endpoint, not just in practice.
+  state=await api.load();const battleBefore=structuredClone(state),at=Date.now()-1;
+  state.players[6].pets={items:[{id:'old-rare',kind:'dragon',at,hatchedAt:at,source:'draw',affinity:0}],carry:[{petId:'old-rare',at}]};
+  await api.save(state,'fictional-shanhai-opponent',battleBefore);
+  r=await post('member7','petBattle',{targetId:'p6',petId:leadEgg.id});assert.equal(r.status,200,await r.clone().text());
+  const log=(await api.load()).players[7].pets.battles[0];
+  assert.equal(log.attacker.kind,'qinglong');assert.ok(log.v>=54);
+  const trace=api.fight(log.attacker,log.defender,log.seed,log.v);
+  assert.ok(trace.steps.some(x=>x.by===0&&x.hits?.some(h=>h.damage>0)));
+  console.log('PASS 山海灵蛋：十三种、200 羽币常驻、不影响旧池、重试只扣一次、孵化和正式出战');
+ }
  console.log('PASS pets API: envelope replay key, stale-revision claim, warm, pill and egg purchase, one egg each, owner-only gifts and take-back with refund, no double charge, private records');
 }finally{db.close();Date.now=originalNow;delete globalThis.__petsApi}

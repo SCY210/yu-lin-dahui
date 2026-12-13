@@ -3,15 +3,24 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const read=f=>readFileSync('public/lingchong/'+f,'utf8');
 const ids=["qinglong","zhuque","zhulong","qiongqi","taowu","taotie","xiezhi","pixiu"];
-const arena=read('arena.html');
-assert.ok(arena.includes("q.get('trial') === 'shanhai'"));
-assert.match(arena,/script\.src = 'mythic\.js\?v=\w+'/);
-assert.ok(read('stage.html').includes("get('trial')"));
-assert.ok(!read('stage.html').includes('<script src="mythic.js'));
-for(const page of ['desk','garden','raid'])assert.equal(read(page+'.html').includes('mythic.js'),false);
-const modelVersion=arena.match(/mythic\.js\?v=(\w+)/)[1];
-assert.ok(read('stage.html').includes('mythic.js?v='+modelVersion));
+const loader=read('shanhai-model-loader.js');
+assert.match(loader,/mythic\.js\?v=\w+/);
+const modelVersion=loader.match(/mythic\.js\?v=(\w+)/)[1];
 assert.ok(readFileSync('app/pet-mark.tsx','utf8').includes('?v='+modelVersion));
+for(const page of ['stage','desk','garden','arena','raid']){
+ const html=read(page+'.html');assert.ok(html.includes('shanhai-model-loader.js'));
+ assert.ok(html.includes('LingShanhaiModel.ensure'));assert.doesNotMatch(html,/<script src="mythic.js/);
+}
+// Two beasts use one library script; trying an ordinary pet does not load it.
+const requested=[],fake={LingPets:{}};
+vm.runInNewContext(loader,{window:fake,document:{createElement:()=>({}),head:{appendChild(node){
+ requested.push(node.src);
+ if(node.src.startsWith('pets/'))fake.LingPets[node.src.split('/')[1].split('.')[0]]={};
+ queueMicrotask(()=>node.onload());
+}}}});
+await fake.LingShanhaiModel.ensure('tiger');assert.deepEqual(requested,[]);
+await Promise.all([fake.LingShanhaiModel.ensure('qinglong'),fake.LingShanhaiModel.ensure('zhuque'),fake.LingShanhaiModel.ensure('qinglong')]);
+assert.equal(requested.filter(x=>x.startsWith('mythic.js')).length,1);assert.equal(requested.length,3);
 const totals={normal:0,compact:0,draws:0,icons:0};
 // 除骨架四个交互区外，化形还有各自的活动关节。检查节点自身在动，不把父节点移动算进去。
 const joints={qinglong:'潮珠',zhulong:'烛心',zhuque:'朱雀腕',qiongqi:'骨翼',taowu:'铁尾',taotie:'涡心',xiezhi:'衡盘',pixiu:'金珠'};
@@ -40,7 +49,7 @@ for(const kind of ids){
  for(const script of ['kit.js','shanhai.js','mythic.js','pets/'+kind+'.js'])new Function('window',read(script))(window);
  const K=window.LingPetKit(ctx.THREE??window.THREE),pet=window.LingPets[kind];
  assert.ok(!read('stage.html').includes('pets/'+kind+'.js'));
- assert.ok(read('stage.html').includes("'"+kind+"'"),kind+' 访客预览');
+ assert.ok(fake.LingShanhaiModel.has(kind),kind+' 可按需预览或互动');
  assert.ok(pet.label&&pet.voice.pitch&&pet.egg.shell&&pet.hatchLine);
  const forms=new Set();
  for(const stage of ['baby','adult','ascend']){

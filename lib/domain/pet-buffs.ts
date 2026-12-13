@@ -9,7 +9,7 @@ export const petCompanionCoins:Record<Exclude<PetStage,'egg'>,number>={baby:1,ad
 export type PetTalent={name:string;effect:string;adult:number;ascend:number;limit:string};
 /** Unlocked when the pet is grown, stronger once it has ascended. `adult`/`ascend` are coins, except 祥瑞 (percent),
  * 再生 (the winning run it needs), 潜伏 and 月华 (the share of a win's base points). */
-export const petTalents:Record<PetKind,PetTalent>={
+export const petTalents:Partial<Record<PetKind,PetTalent>>={
  fuzhu:{name:'甘霖',effect:'每场第一次输球给安慰羽币',adult:1,ascend:2,limit:'每周 3 场'},
  bifang:{name:'初焰',effect:'每场赢下的第一局多给羽币',adult:1,ascend:2,limit:'每周 3 场'},
  dijiang:{name:'合拍',effect:'一场里连赢 2 局以后，每再赢一局多给羽币',adult:1,ascend:2,limit:'每场最多 3 次'},
@@ -38,7 +38,7 @@ export const petTalents:Record<PetKind,PetTalent>={
 };
 /** What a talent does at each stage, in words for the pet panel. */
 export function talentStrength(kind:PetKind,stage:'adult'|'ascend'){
- const t=petTalents[kind],v=t[stage];
+ const t=petTalents[kind];if(!t)return '';const v=t[stage];
  return kind==='qilin'?`+${v}%`:kind==='axolotl'?`连胜 ${v} 局起`:kind==='duck'||kind==='moon'?(v===1?'加一局':'加半局'):`+${v} 羽币`;
 }
 /** Weekly limits, per member: activities for 燃心, 润泽, 雷霆, 镇岳 and 扶摇, triggers for 涅槃, bounties for 祥瑞. */
@@ -66,7 +66,8 @@ export function carriedAt(h:PetHolding|undefined,t:number){
 /** The talent in force at time t, if the carried pet was grown by then. */
 export function talentAt(h:PetHolding|undefined,t:number){
  const c=carriedAt(h,t);if(!c||c.stage==='baby')return;
- return {kind:c.kind,stage:c.stage,value:petTalents[c.kind][c.stage]};
+ const talent=petTalents[c.kind];if(!talent)return;
+ return {kind:c.kind,stage:c.stage,value:talent[c.stage]};
 }
 /** Members who have ever carried a pet; nobody else can have a buff. Pets a member ever caught (羁押) are added to
  * their items here, so carriedAt finds them; the records themselves stay with the owner. */
