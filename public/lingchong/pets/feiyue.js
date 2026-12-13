@@ -408,12 +408,20 @@
     }
     const clamp = T.MathUtils.clamp;
     const step = gait[stage], forward = new T.Vector3(Math.sin(step.yaw),0,Math.cos(step.yaw));
+    // 静态造型的歪头已经烘进网格。用两眼的真实连线求出原来的偏航和侧倾，
+    // 走路时以行进方向为准，绕水平的双眼轴轻轻点头。
+    const across = skull.getObjectByName('EyeR').position.clone()
+      .sub(skull.getObjectByName('EyeL').position).normalize();
+    const roll = Math.asin(across.y);
+    const inverseFace = new T.Quaternion().setFromEuler(new T.Euler(0,Math.atan2(-across.z,across.x),roll,'YXZ')).invert();
+    const heading = new T.Euler(0,step.yaw,0,'YXZ');
+    const level = new T.Quaternion(), counter = new T.Quaternion();
     const bases = tails.map(t=>t.position.clone());
     const reaching = new T.Vector3().fromArray(cfg.paw);
     const standingPaw = stage==='ascend' ? new T.Vector3(.205,.125-step.rise,.49)
       : stage==='adult' ? new T.Vector3(.142,.068,.215) : reaching.clone().setY(.004);
     let time = 0, alert = 1, excitement = 0, stride = 0, walking = 0, spring = 0, feeding = 0;
-    let pace = 1.3, span = step.stride;
+    let pace = 1.3, span = step.stride, headBlend = 0;
     function moveLegs(dt,state,asleep) {
       // 速度以每秒几个身高计。支撑半周期前后各半步，按实际位移反算步频。
       const speed = asleep ? 0 : (state.walkSpeed || 0);
@@ -421,6 +429,7 @@
       const air = clamp((state.hop || 0)*3 + (state.held ? .7 : 0),0,1);
       const change = 1-Math.exp(-dt*13);
       walking += ((speed>0 ? 1 : 0)-walking)*change;
+      headBlend = T.MathUtils.smoothstep(walking,0,.98);
       spring += (air-spring)*change;
       feeding += ((state.act==='eat' ? 1 : 0)-feeding)*change;
       const up = Math.max(walking,spring*.85);
@@ -437,8 +446,8 @@
       hips.position.set(.13*step.lift*sway*forward.z,rise,-.13*step.lift*sway*forward.x);
       chest.position.y += step.lift*(.13*walking*Math.sin(2*phase)-.64*feeding);
       chest.rotation.y = .073*sway;
-      skull.rotateX(.20*feeding + .048*walking*Math.sin(2*phase-.6));
-      skull.rotateY(-.07*sway+(step.yaw-cfg.forwardYaw)*.56*walking);
+      skull.rotateX(.20*feeding);
+      heading.x = (stage==='adult' ? .22 : 0) + .032*Math.sin(2*phase-.6);
       hand.position.lerpVectors(reaching,standingPaw,up);
       legs.forEach(([shoulder,knee,foot],i)=>{
         const rear = i>=2;
@@ -480,6 +489,12 @@
       moveLegs(dt,state,asleep);
       skull.rotateY(.115*alert*Math.sin(time*1.36));
       skull.rotateX(.042*alert*Math.sin(time*2.35-.7));
+      if (headBlend > 0) {
+        // 抵消胸部摆动，停步时平滑交还给原有的回眸、进食和待机动作。
+        counter.copy(chest.quaternion).invert();
+        level.setFromEuler(heading).multiply(inverseFace).premultiply(counter);
+        skull.quaternion.slerp(level,headBlend);
+      }
       ears.forEach((ear,i) => {
         const beat = (time + (i ? 1.53 : 0)) % 4.7;
         const flick = beat < .38 ? Math.sin(beat*16.5)*Math.sin(beat*8.25) : 0;
@@ -534,10 +549,11 @@
       }
       const close = asleep ? 1 : clamp((1 - eyes[0].scale.y) / .92, 0, 1);
       for (const u of blinks) u[0] = Math.max(close, u[0]);
-      // 幼态头部自然歪斜，先将屏幕坐标转到眼睛局部坐标，再叠加视线。
+      // 只对仍然保留的幼态歪头角度补偿视线。
       focus += ((state.looking && !asleep ? 1 : 0) - focus) * Math.min(1, dt * 8);
       if (focus > .001 && state.look && baby) {
-        const {x,y} = state.look, dx = x*.905 + y*.426, dy = y*.905 - x*.426;
+        const angle = roll*(1-headBlend), c = Math.cos(angle), s = Math.sin(angle);
+        const {x,y} = state.look, dx = x*c + y*s, dy = y*c - x*s;
         for (const u of pupils) {
           const k = (1 - u[0]) * focus;
           u[1] = (1 - focus)*u[1] + k*clamp(dx * 1.14, -1, 1);

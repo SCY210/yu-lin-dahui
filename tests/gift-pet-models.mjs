@@ -161,11 +161,16 @@ for(const [stage,tails] of [['baby',1],['adult',3],['ascend',9]]){
   assert.ok(lowest>=0,'四肢都绑定到真实顶点');
   return lowest;
  });
- const steps=[];
+ const steps=[],nods=[];
+ const eyeLine=()=>skull.getObjectByName('EyeR').getWorldPosition(new T.Vector3())
+  .sub(skull.getObjectByName('EyeL').getWorldPosition(new T.Vector3())).normalize();
+ const sideways=new T.Vector3(Math.cos(a.walkYaw),0,-Math.sin(a.walkYaw));
  for(let i=0;i<60;i++){
   a.update(i/30,1/30,{walkSpeed:.68});
   if(i<20)continue;
   a.g.updateMatrixWorld(true);
+  assert.ok(eyeLine().angleTo(sideways)<.01,'行走时双眼水平，脸朝前，不随胸部左右歪斜');
+  nods.push(new T.Vector3(0,0,1).applyQuaternion(skull.getWorldQuaternion(new T.Quaternion())).y);
   steps.push(paws.map(k=>{
    // r128 的 boneTransform 使用静止坐标。加上站姿偏移，四个脚掌骨只做平移。
    const offset=new T.Vector3().fromBufferAttribute(standing,k)
@@ -173,6 +178,7 @@ for(const [stage,tails] of [['baby',1],['adult',3],['ascend',9]]){
    return torso.boneTransform(k,new T.Vector3()).addScaledVector(offset,torso.morphTargetInfluences[0]).applyMatrix4(torso.matrixWorld);
   }));
  }
+ assert.ok(Math.max(...nods)-Math.min(...nods)>.02,'保留随步伐轻轻点头的动作');
  for(const j of [0,1,2,3]){
   assert.ok(steps.some(s=>s[j].y>.05&&s[j^1].y<.025),'同侧肢对中的两爪交替落地');
   assert.ok(steps.some(s=>s[j].distanceTo(steps[0][j])>.08),'脚掌相对模型发生位移');
@@ -181,6 +187,7 @@ for(const [stage,tails] of [['baby',1],['adult',3],['ascend',9]]){
  assert.equal(two.find(m=>m.morphTargetDictionary?.Stand===0).morphTargetInfluences[0],0);
  for(let i=0;i<30;i++)a.update(i/30,1/30,{});
  assert.ok(torso.morphTargetInfluences[0]<.001,'停步收腿回到原姿势');
+ if(stage!=='adult')assert.ok(eyeLine().y>.2,'停步后恢复原有歪头神态');
  for(let i=0;i<10;i++)a.update(i/30,1/30,{hop:.35,act:'hop'});
  assert.ok(torso.morphTargetInfluences[0]>.7,'腾空收腿');
  const iris=one.find(m=>m.material.name==='Iris');
