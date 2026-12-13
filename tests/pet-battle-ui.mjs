@@ -139,6 +139,7 @@ try{
  assert.ok(!page().includes('规则：出征次数'),'the rules are folded');
  await act(()=>button('斗法规则').props.onClick());
  assert.ok(page().includes('规则：出征次数最多攒 5 次，用掉的每 10 分钟回来 1 次；气血不用管 1 小时从空到满；不限品阶；每只灵宠每天最多被挑战 2 次'));
+ assert.ok(page().includes('每一击仍有 4% 几率「失手」'));
  // 会心的机制 (宗主 2026-12-13): written out from the rules' own numbers; 暴击 is called 会心 everywhere
  assert.ok(page().includes('会心：每次打中都要判一次会心，几率 18%，会心的这一下伤害 ×1.5'));assert.ok(page().includes('裂空爪、冰棱爪 36%，破军按秘术等级'));
  assert.ok(page().includes('灵动 +5%、刚烈 +6%'));assert.ok(page().includes('对方护体时还会减半'));assert.ok(!page().includes('暴击'));

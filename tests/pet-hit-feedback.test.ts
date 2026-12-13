@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {hitFacts} from '../app/pet-arena';
 import {hitMark,hitNotice,hitOutcome} from '../lib/client/pet-hit';
-import {fight,petMaxHp,seededRandom,type BattleHit} from '../lib/domain/pet-battle-rules';
+import {baseMissChance,battleRulesVersion,fight,petMaxHp,seededRandom,type BattleHit} from '../lib/domain/pet-battle-rules';
 import type {PetKind} from '../lib/domain/pet-catalog';
 import {duelHit,startDuel} from '../lib/domain/pet-duel-rules';
 
@@ -19,7 +19,26 @@ function strike(kind:PetKind,seed:number,odds?:number,target:PetKind='kun',v=46,
  return {hit,rng:st.rng};
 }
 
-test('白泽无视必闪，仍按每击 7% 判定失手。白虎遇到必闪时先结算技能闪避',()=>{
+test('新战斗逐击按 4% 判失手，旧战报保留 7%，技能闪避和透明免伤优先',()=>{
+ assert.equal(baseMissChance(),.04);
+ assert.equal(baseMissChance(46),.07);
+ let changed=0;
+ for(let seed=1;seed<=500;seed++){
+  const roll=seededRandom(seed)();
+  for(const kind of ['baize','axolotl'] as const){
+   const current=strike(kind,seed,undefined,'kun',battleRulesVersion);
+   assert.equal(hitOutcome(current.hit),roll<.04?'accuracy':'hit');
+   assert.equal(hitOutcome(strike(kind,seed,undefined,'kun',46).hit),roll<.07?'accuracy':'hit');
+   if(kind==='baize')assert.deepEqual(strike(kind,seed,1,'kun',battleRulesVersion),current);
+  }
+  if(roll>=.04&&roll<.07)changed++;
+ }
+ assert.ok(changed>0);
+ assert.equal(hitOutcome(strike('tiger',7,1,'kun',battleRulesVersion).hit),'dodge');
+ assert.equal(hitOutcome(strike('tiger',7,1,'axolotl',battleRulesVersion,1).hit),'immune');
+});
+
+test('第 46 版白泽无视必闪，仍按每击 7% 判定失手。白虎遇到必闪时先结算技能闪避',()=>{
  for(let seed=1;seed<=100;seed++){
   const normal=strike('baize',seed);
   assert.deepEqual(strike('baize',seed,1),normal);
@@ -32,6 +51,12 @@ test('白泽无视必闪，仍按每击 7% 判定失手。白虎遇到必闪时�
  assert.equal(strike('tiger',7).hit.missReason,'accuracy');
 });
 
+test('自动斗法同一种子在第 46 版失手，第 47 版命中，旧战报不变',()=>{
+ const first=(v:number)=>fight(pet('axolotl'),pet('baize'),38,v,{explainMisses:true}).steps.flatMap(s=>s.hits??[])[0];
+ assert.equal(hitOutcome(first(46)),'accuracy');
+ assert.equal(hitOutcome(first(47)),'hit');
+});
+
 test('同一场自动斗法逐段区分闪避、命中和失手，保持连击次序',()=>{
  const attacks=fight(pet('tiger'),pet('kun'),8,46,{explainMisses:true}).steps.filter(s=>s.by===0&&s.move==='storm');
  const combos=attacks.map(s=>hitFacts(s.hits));
@@ -42,7 +67,7 @@ test('同一场自动斗法逐段区分闪避、命中和失手，保持连击�
 });
 
 test('自动斗法只为回放附上原因，结算和回放的每一击均保持一致',()=>{
- for(const v of [2,5,23,26,41,46]){
+ for(const v of [2,5,23,26,41,46,47]){
   const a=pet('tiger'),b=pet('kun'),settled=fight(a,b,8,v);
   const replay=fight(a,b,8,v,{explainMisses:true});
   const hits=replay.steps.flatMap(s=>s.hits??[]);

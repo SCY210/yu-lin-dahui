@@ -6,7 +6,9 @@ import {isNature,petNatures,type NatureId} from './pet-natures';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=46;
+export const battleRulesVersion=47;
+/** 免伤、技能闪避之后，每一击独立判定基础失手。回放使用开战时的版本。 */
+export const baseMissChance=(v:number=battleRulesVersion)=>v>=47?0.04:0.07;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
  * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）；v21 等级压制从相差 10 级才开始（levelGrace）；v22 技能每级差距加大（skillGrowth）。 v24 秘术高一档（artTierSince）：每个秘术 Lv.1 就和灵宠自己最强的招差不多，修满明显更强。v25 普攻也能换掉（freeLoadoutSince）：四个携带技能随便选，四个都在冷却时本能地普通攻击一下。v26 固定出手顺序（turnOrderSince）：只有第一回合抽先后手，之后每回合同样的顺序，不再连着动两次；先出手的招和护体、偷袭照约战的意思算。；v28 昆仑四灵重调攻击（powerFrom）：三大护法回到珍稀一档，昆仑白泽比可买到的灵宠略强，首领战的首领仍按 v27（bossPowerV）；v29 白泽三项机制（baizeSince）并重调攻击；v31 白泽越级（baizeLift）；v32 去掉白泽越级，加强白泽技能倍数和数值（baizePower）；v33 白泽图（baizeBook）
@@ -14,7 +16,8 @@ export const battleRulesVersion=46;
  * v36 只降低雷纹白虎的虎踞蓄力和九霄神雷伤害。v37 撤掉樱华蚀愈（wiltRule.until）。v38 不动明王降低回复，低气血时才护体两回合。v39 白泽技能倍率调高（baizeBookUp）；v40 知万物 ×1.2（baizeCryUp）。v41 绯月九尾狐媚（foxCharm）；v42 七档品级与跨品斗法（gradeSince）；v43 九尾的拂尾、踏花无痕重新设计（foxPhantom）。
 v44 撤回品级压制（gradeUntil，2026-12-13 群主「太强制性了影响平衡」），v42、v43 的战报照旧回放。
  * v45 玩家白泽重做，白泽图减伤、观微回气、破妄穿防，取消瑞兽重生。
- * v46 宗主调整的技能与自制秘术以开战快照结算。 */
+ * v46 宗主调整的技能与自制秘术以开战快照结算。
+ * v47 基础失手率从 7% 降至 4%。 */
 export const replayableFrom=2;
 /** 白泽的机制（v29 起，2026-12-12 宗主：白泽太弱了，加点机制）。洞悉万物：它的攻击不被五行克制减伤，对方的闪避（潜伏、扶摇、
  * 魂印以外的）对它无效；昆仑神火：会心几率翻倍（18% → 36%）；瑞兽不灭：复活以后本场攻击 ×1.2（神威）。斗法、约战、团体战和首领战里的灵宠
@@ -1037,7 +1040,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
    // 踏花无痕（v41 九尾）：躲开的那一下，攻击的一方中了幻影被魅惑
    if(isFeiyue(foe.f,v)&&charmable(me)&&!hasPuniSeal(me.f,'seal_purity',v)){me.charm=foxCharm.turns;return missed('dodge',true)}
    return missed('dodge')}}
-  if(rand()<0.07)return missed('accuracy');
+  if(rand()<baseMissChance(v))return missed('accuracy');
   let el=elementFactor(me.f.kind,foe.f.kind,v);if((opts.noWeak||sees)&&el<1)el=1;
   const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?chargeMultiplier(me.f.kind,v):1)*liftFactor(me.f,foe.f,v),def=opts.ignoreDef?0:foe.def*(opts.atlas?1-atlasPierce(me):1)*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,v);me.charged=false;
   // defence takes a share off rather than a fixed amount, so a small edge in numbers stays a small edge

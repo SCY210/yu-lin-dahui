@@ -3,7 +3,7 @@ import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {ItemIcon} from './pet-items';
 import {atlasDefaults,skinDefaults,editKey,crafted} from '../lib/domain/pet-design';
-import {adjustSkill,artInfo,hasPuniSeal,puniPassives,skillEffectId,artEffect,artSlots,artsFor,elementOf,isArt,loadoutSize,skillGrowth,skillGrowthOf,skillLevelNote,skillMaxLevel,skillsAt,wisdomCost,type FightStage,type SkillId} from '../lib/domain/pet-battle-rules';
+import {baseMissChance,adjustSkill,artInfo,hasPuniSeal,puniPassives,skillEffectId,artEffect,artSlots,artsFor,elementOf,isArt,loadoutSize,skillGrowth,skillGrowthOf,skillLevelNote,skillMaxLevel,skillsAt,wisdomCost,type FightStage,type SkillId} from '../lib/domain/pet-battle-rules';
 
 /** 技能与秘术 (docs/PET_SKILLS.md) in a pet's panel: each move's level and what the next one costs in 悟道丹, the 秘术 it may
  * learn, and which it carries. 悟道丹 are bought in the 商店 (WisdomCard); the server checks everything again
@@ -30,7 +30,7 @@ export function PetSkillPanel({pet,learning,open,busy}:{pet:Pet;learning:Learnin
    <p className="pet-note">化形时开场自带 {atlas.opening} 层。每招造成直接伤害积 1 层，最多 2 层。每层使受到的直接伤害减少 {atlas.ward}%。秘术能积图、留图。</p>
    <p className="pet-note"><b>破妄</b>　满图后，本命招式命中时消耗 2 层，伤害提高 {atlas.burst}%，忽略 {atlas.pierce}% 防御。可用万象天诛收尾，也可用归元印吸血。</p>
    {atlas.observe&&<p className="pet-note"><b>观微</b>　整招被免疫时，白泽图蓄满，回复气血上限的 {atlas.immuneHeal}%，本招冷却清零。普通失手不触发。</p>}
-   <p className="pet-note"><b>洞悉万物</b>　攻击无视对方的技能闪避和五行克制减伤，每一击仍有 7% 几率失手。</p></div>}
+   <p className="pet-note"><b>洞悉万物</b>　攻击无视对方的技能闪避和五行克制减伤，每一击仍有 {Math.round(baseMissChance()*100)}% 几率失手。</p></div>}
   {pet.kind==='axolotl'&&<p className="pet-note"><b>透明</b>　{skin.threshold?'成年起，气血首次低于 '+skin.threshold+'% 时透明两回合，每回合回复气血上限的 '+skin.heal+'%。':'已停用'}</p>}
   {pet.kind==='puni'&&<div aria-label="七道被动魂印"><h4>七道魂印 · 被动</h4><p className="pet-note">随成长自动解锁、自动触发，不占四个主动技能位，不消耗悟道丹。以下为本站回合机制的适配效果。</p>
    <ul className="pb-skills">{puniPassives.map(s=>{const active=hasPuniSeal({kind:'puni',stage},s.id);return <li key={s.id} className={active?'':'locked'}><b>{s.name}魂印</b>{s.effect}{!active?`（${s.stage==='adult'?'成年':'化形'}解锁）`:' · 已觉醒'}</li>})}</ul></div>}

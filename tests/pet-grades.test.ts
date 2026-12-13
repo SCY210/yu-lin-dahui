@@ -50,8 +50,11 @@ test('跨品限制在实战生效，达到门槛后可取胜；旧版、同品�
   const r=fight(low,high,seed,43);
   assert.equal(r.winner,1);assert.ok(r.hp[1]>=1);
   assert.equal(fight(high,low,seed,43).winner,0);
-  assert.deepEqual(fight(allowed,high,seed),fight(allowed,high,seed,40));
-  assert.deepEqual(fight(low,pet('qing','adult',29),seed),fight(low,pet('qing','adult',29),seed,40));
+  // 只对比同为 7% 失手的版本；第 47 版起命中不同会改变后续随机序列。
+  for(const v of [43,46]){
+   assert.deepEqual(fight(allowed,high,seed,v),fight(allowed,high,seed,40));
+   assert.deepEqual(fight(low,pet('qing','adult',29),seed,v),fight(low,pet('qing','adult',29),seed,40));
+  }
  }
  assert.ok(Array.from({length:20},(_,i)=>fight(allowed,high,i,43).winner).includes(0));
 });
@@ -75,7 +78,7 @@ test('约战按换宠后的组合重算，未越级不能靠耗尽招数取胜�
  assert.deepEqual(raidFight(team,boss,123),raidFight(team,boss,123,40));
 });
 test('v44 起撤回品级压制：跨品照常打，打倒就输，回合耗尽按剩余气血算',()=>{
- assert.equal(battleRulesVersion,46);assert.equal(gradeUntil,44);
+ assert.equal(battleRulesVersion,47);assert.equal(gradeUntil,44);
  for(const a of petKinds)for(const b of petKinds)assert.equal(gradeAdvantage(pet(a,'baby',1),pet(b,'ascend',100)),undefined);
  const high={...pet('duck','baby',20),hp:1},low=pet('fire','adult',29);
  for(let seed=1;seed<=20;seed++)assert.equal(fight(low,high,seed).winner,0,'the 1 hp 绿 pet falls to the 白 one');
