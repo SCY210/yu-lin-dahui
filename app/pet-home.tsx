@@ -296,7 +296,8 @@ function HideButton({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open
  return <button type="button" className="ghost" disabled={busy} aria-pressed={!!pet.hidden} onClick={ask}>{pet.hidden?'取消隐藏':'对别人隐藏'}</button>;
 }
 
-/** 破境丹 (lib/domain/pets.ts petBreak): bought and taken at once; the next stage whatever the games and 亲密. */
+/** 破境丹 (lib/domain/pets.ts petBreak): bought and taken at once; the next stage whatever the games and 亲密. An egg of
+ * the same kind may stand in for it (2026-12-13). */
 function BreakButton({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props['open'];busy:boolean;balance:number}){
  const item=pets.breakItem;if(!item||pet.stage==='egg'||pet.stage==='ascend')return null;
  const to=pet.stage==='baby'?'成年':'化形',n=pet.nextStats,s=pet.stats;
@@ -306,8 +307,15 @@ function BreakButton({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Pr
   `让「${title(pet)}」服下储物戒里的 1 颗${item.name}（宗门赏赐，还有 ${held} 颗），马上${to}，不用打满局数、不看亲密${pet.stage==='adult'?'，也不用化形丹':''}。${gain}${to==='化形'?'化形是最终形态，不能变回。':'成年后不能变回幼崽。'}`)
   :open(`服下${item.name}`,'petBreak',{petId:pet.id,expectedPrice:item.price},[],v=>({petId:v.petId,expectedPrice:v.expectedPrice}),
   `花 ${count(item.price)} 羽币让「${title(pet)}」服下${item.name}，马上${to}，不用打满局数、不看亲密${pet.stage==='adult'?'，也不用化形丹':''}。${gain}${to==='化形'?'化形是最终形态，不能变回。':'成年后不能变回幼崽。'}囊中现有 ${count(balance)} 羽币。`);
- if(held>0)return <button type="button" className="secondary" disabled={busy||pet.away} onClick={take}>{item.name} · 直接{to} · 储物戒里有 {held} 颗</button>;
- return <button type="button" className="secondary" disabled={busy||pet.away||balance<item.price} title={balance<item.price?'囊中羽币不足':undefined} onClick={take}>{item.name} · 直接{to} · {count(item.price)} 羽币</button>;
+ // 同种灵蛋当破境丹用 (宗主 2026-12-13): the server checks the same; gift eggs and the one in the nest stay
+ const eggs=pets.items.filter(x=>x.stage==='egg'&&x.kind===pet.kind&&x.source!=='gift'&&!x.inNest);
+ const eggName=(x:Pet)=>`${label(x.kind)}灵蛋${x.hatch>0?`（已孵 ${Math.round(x.hatch*10)/10} 局）`:''}`;
+ const useEgg=()=>open(`用同种灵蛋破境`,'petBreak',{petId:pet.id,eggId:eggs[0].id},eggs.length>1?[{key:'eggId',label:'用哪一颗',type:'select',options:eggs.map(x=>[x.id,eggName(x)]),
+  optionView:id=>{const x=eggs.find(y=>y.id===id)!;return <PetOption kind={x.kind} stage={x.stage} name={eggName(x)} note="同种灵蛋"/>}}]:[],v=>({petId:v.petId,eggId:v.eggId}),
+  `用一颗${label(pet.kind)}灵蛋代替${item.name}，让「${title(pet)}」马上${to}，不用打满局数、不看亲密${pet.stage==='adult'?'，也不用化形丹':''}。${gain}${to==='化形'?'化形是最终形态，不能变回。':'成年后不能变回幼崽。'}用掉的灵蛋就没了${eggs.length>1?'':`（${eggName(eggs[0])}）`}，储物戒空出一格。`);
+ const eggButton=eggs.length>0&&<button type="button" className="secondary" disabled={busy||pet.away} onClick={useEgg}>{`同种灵蛋破境 · 直接${to} · 有 ${eggs.length} 颗`}</button>;
+ if(held>0)return <>{eggButton}<button type="button" className="secondary" disabled={busy||pet.away} onClick={take}>{item.name} · 直接{to} · 储物戒里有 {held} 颗</button></>;
+ return <>{eggButton}<button type="button" className="secondary" disabled={busy||pet.away||balance<item.price} title={balance<item.price?'囊中羽币不足':undefined} onClick={take}>{item.name} · 直接{to} · {count(item.price)} 羽币</button></>;
 }
 
 /** 化形丹 (lib/domain/pets.ts petPillBuy): taken by an adult pet that has played enough and is close enough. */

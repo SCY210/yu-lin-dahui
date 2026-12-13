@@ -143,6 +143,11 @@ try{
  assert.ok(forms.at(-1).description.includes('攻击 130→210'));assert.ok(forms.at(-1).description.includes('不用打满局数'));
  await mount(data({items:[pet({stage:'adult',stats,nextStats})],breakItem},700));
  assert.equal(button('破境丹 · 直接化形').props.disabled,true,'700 羽币 is not enough');
+ // 同种灵蛋当破境丹用 (宗主 2026-12-13): a 焰团 egg for the 焰团; another kind's, a gift and the one in the nest do not count
+ await mount(data({items:[pet({stage:'adult',stats,nextStats}),pet({id:'g1',stage:'egg',inNest:false,hatch:1.5}),pet({id:'g2',stage:'egg',inNest:false}),pet({id:'w1',kind:'water',stage:'egg',inNest:false}),pet({id:'gf',stage:'egg',inNest:false,source:'gift'}),pet({id:'n1',stage:'egg',inNest:true})],breakItem},0));
+ await act(()=>button('同种灵蛋破境 · 直接化形 · 有 2 颗').props.onClick());
+ {const f=forms.at(-1);assert.equal(f.action,'petBreak');assert.deepEqual(f.convert(f.values),{petId:'e1',eggId:'g1'});assert.deepEqual(f.fields[0].options.map(o=>o[0]),['g1','g2']);
+  assert.match(f.description,/代替破境丹/);assert.match(f.description,/也不用化形丹/)}
  // 喂同种灵宠: the duplicates the server allows, one picked in the form
  assert.ok(!buttons().some(b=>text(b).includes('亲密（可喂')),'no duplicates, no button');
  await mount(data({items:[pet({stage:'baby',stats,foods:['e2'],affinity:60,level:2,nextAffinity:125}),pet({id:'e2',stage:'egg'})]},0));

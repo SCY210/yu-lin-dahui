@@ -31,7 +31,7 @@ export const petAscendInput=z.object({petId:id}).strict();
 export const petEggSellInput=z.object({petId:id,requestId}).strict();
 export const petFeedInput=z.object({petId:id,foodId:id,requestId}).strict();
 export const petHideInput=z.object({petId:id,hidden:z.boolean()}).strict();
-export const petBreakInput=z.object({petId:id,useHeld:z.literal(true).optional(),expectedPrice:z.number().int().min(1).max(1000000).optional(),requestId}).strict().refine(v=>v.useHeld||v.expectedPrice!==undefined,'请确认破境丹价格');
+export const petBreakInput=z.object({petId:id,useHeld:z.literal(true).optional(),eggId:id.optional(),expectedPrice:z.number().int().min(1).max(1000000).optional(),requestId}).strict().refine(v=>v.useHeld||v.eggId||v.expectedPrice!==undefined,'请确认破境丹价格');
 export const petGiftInput=z.object({playerId:id,kind:z.enum(petKinds)}).strict();
 /** 宗主提升灵宠：提升到哪一阶、亲密到哪一级，至少给一个。 */
 export const petOwnerBoostInput=z.object({playerId:id,petId:id,stage:z.enum(['adult','ascend']).optional(),level:z.number().int().min(1).max(petMaxLevel).optional()}).strict().refine(v=>v.stage!==undefined||v.level!==undefined,'要选提升到哪一阶或亲密到哪一级');
@@ -452,27 +452,35 @@ export function petAscend(s:State,a:Account,input:unknown,now:number){
  return pet;
 }
 /** 破境丹：让破壳的灵宠马上升到下一阶（幼崽→成年→化形），不看局数和亲密，也不用化形丹。宗门赏赐存着的先用（useHeld），
- * 否则花羽币买了当场服下。 */
+ * 否则花羽币买了当场服下。2026-12-13 起（宗主）同一种的灵蛋也能当破境丹用（eggId）：那颗蛋没了，和喂掉一样，
+ * 宗主赠予的和孵化巢里的不能用。 */
 export function petBreak(s:State,a:Account,input:unknown,now:number){
  const c=petBreakInput.parse(input),p=member(s,a,'使用破境丹'),h=holding(p),pet=petOf(p,c.petId);
  const prior=s.treasureLedger.find(r=>r.actor===a.id&&r.requestId===c.requestId);
  if(prior){if(prior.playerId!==p.id||prior.reason!==petBreakItem.name)fail('此请求编号已经用于其他操作');return pet}
- if(c.useHeld&&s.audits.some(x=>x.actor===a.id&&x.action==='petBreak'&&(x.changes as {requestId?:string}|undefined)?.requestId===c.requestId))return pet;
+ if((c.useHeld||c.eggId)&&s.audits.some(x=>x.actor===a.id&&x.action==='petBreak'&&(x.changes as {requestId?:string}|undefined)?.requestId===c.requestId))return pet;
  if(!pet.hatchedAt)fail('灵蛋要先孵出来才能破境');
  if(pet.ascendedAt)fail('它已经化形，是最终形态了');
  if(activeCapture(pet,now))fail('它被押走了，回来以后才能破境');
- if(c.useHeld){if(!(h.breaks??0))fail(`储物戒里没有${petBreakItem.name}`)}
+ const egg=c.eggId?petOf(p,c.eggId):undefined;
+ if(egg){
+  if(egg.hatchedAt)fail('只有还没破壳的灵蛋能当破境丹用');
+  if(egg.kind!==pet.kind)fail('只有同一种的灵蛋能当破境丹用');
+  const why=notFood(h,egg,now);if(why)fail(why.replace('喂掉','当破境丹用'));
+ }
+ else if(c.useHeld){if(!(h.breaks??0))fail(`储物戒里没有${petBreakItem.name}`)}
  else{
   if(c.expectedPrice!==petBreakItem.price)fail(`409: ${petBreakItem.name}价格已更新，请刷新后重新确认`);
   if(treasureBalance(s,p.id)<petBreakItem.price)fail('囊中羽币不足');
  }
  home(pet,now);
  const from=petStage(pet);
- if(c.useHeld)h.breaks=(h.breaks??0)-1;
+ if(egg)h.items=h.items.filter(x=>x.id!==egg.id);
+ else if(c.useHeld)h.breaks=(h.breaks??0)-1;
  else appendTreasureLedger(s,{playerId:p.id,delta:-petBreakItem.price,kind:'redeem',reason:petBreakItem.name,actor:a.id,at:now,requestId:c.requestId});
  if(pet.grownAt)pet.ascendedAt=now;else pet.grownAt=now;
  evolved(pet,now);
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBreak',reason:'服下破境丹',changes:{playerId:p.id,kind:pet.kind,petId:pet.id,from,to:petStage(pet),requestId:c.requestId,...(c.useHeld?{held:true}:{price:petBreakItem.price})}});
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBreak',reason:egg?'用同种灵蛋破境':'服下破境丹',changes:{playerId:p.id,kind:pet.kind,petId:pet.id,from,to:petStage(pet),requestId:c.requestId,...(egg?{eggId:egg.id}:c.useHeld?{held:true}:{price:petBreakItem.price})}});
  return pet;
 }
 export function applyPets(s:State,a:Account,action:string,input:unknown,now:number){

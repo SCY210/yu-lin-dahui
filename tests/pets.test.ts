@@ -294,6 +294,21 @@ test('the owner sets the 灵蛋 and 催灵火 prices; they apply from the next p
  assert.equal(treasureBalance(s,'B'),250);assert.ok(egg.quickenedAt);
 });
 
+test('同种灵蛋当破境丹用：不花羽币、蛋没了；别种、已破壳、宗主赠予和孵化巢里的不行，重发只用一颗',()=>{
+ const s=fixture(),m=acct(s,'B'),p=s.players[1];
+ const pet={id:'main',kind:'fire' as const,at:t0,hatchedAt:t0,source:'shop' as const,affinity:0};holding(p).items.push(pet);
+ const egg=(id:string,extra:Partial<PetRecord>={})=>{const x={id,kind:'fire' as const,at:t0,source:'shop' as const,affinity:0,...extra};p.pets!.items.push(x);return x};
+ egg('other',{kind:'water'});egg('hatched',{hatchedAt:t0});egg('gift',{source:'gift'});egg('nested');p.pets!.nest='nested';egg('same');egg('same2');
+ const use=(eggId:string,requestId=crypto.randomUUID())=>petBreak(s,m,{petId:'main',eggId,requestId},t0+hour);
+ assert.throws(()=>use('other'),/同一种/);assert.throws(()=>use('hatched'),/还没破壳/);
+ assert.throws(()=>use('gift'),/宗主赠予的灵宠不能当破境丹用/);assert.throws(()=>use('nested'),/孵化巢里的蛋不能当破境丹用/);
+ const requestId=crypto.randomUUID();use('same',requestId);use('same',requestId);
+ assert.equal(petStage(pet),'adult');assert.ok(!p.pets!.items.some(x=>x.id==='same'));assert.ok(p.pets!.items.some(x=>x.id==='same2'),'one egg for one request');
+ assert.equal(treasureBalance(s,'B'),0,'no 羽币');assert.equal(s.audits.filter(x=>x.action==='petBreak').length,1);
+ assert.equal(s.audits.find(x=>x.action==='petBreak')?.reason,'用同种灵蛋破境');
+ use('same2');assert.equal(petStage(pet),'ascend','no 化形丹 needed');
+});
+
 test('a 破境丹 for 150 羽币 takes a hatched pet straight to the next stage, games and 亲密 aside, and each stage raises 攻击、防御 and 气血',()=>{
  const s=fixture(),m=acct(s,'B'),p=s.players[1];
  treasureGrant(s,acct(s,'A'),{playerId:'B',amount:2000,reason:'测试',requestId:crypto.randomUUID()},t0-day);
