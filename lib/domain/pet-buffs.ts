@@ -9,7 +9,30 @@ export const petCompanionCoins:Record<Exclude<PetStage,'egg'>,number>={baby:1,ad
 export type PetTalent={name:string;effect:string;adult:number;ascend:number;limit:string};
 /** Unlocked when the pet is grown, stronger once it has ascended. `adult`/`ascend` are coins, except 祥瑞 (percent),
  * 再生 (the winning run it needs), 潜伏 and 月华 (the share of a win's base points). */
+const shanhaiTalent=(name:string,when:string):PetTalent=>({name,effect:when+'，多给羽币',adult:1,ascend:2,limit:'每场 1 次，每周 2 场'});
+/** 新八兽的陪伴天赋只发羽币，沿用同一周次和结算上限。 */
+export function shanhaiBonus(kind:PetKind,games:readonly {won:boolean;margin:number;opponent:number;team:number}[]){
+ switch(kind){
+  case 'qinglong':return games.some((g,i)=>g.won&&games[i-1]?.won);
+  case 'zhuque':return games.some((g,i)=>g.won&&games[i-2]?.won);
+  case 'zhulong':return games.some((g,i)=>g.won&&i%2===0)&&games.some((g,i)=>g.won&&i%2===1);
+  case 'qiongqi':return games.some(g=>g.won&&g.opponent>g.team);
+  case 'taowu':return games.some((g,i)=>g.won&&i>=3);
+  case 'taotie':return games.reduce((total,g)=>total+(g.won?g.margin:0),0)>=10;
+  case 'xiezhi':return games.some(g=>g.won&&g.margin<=2);
+  case 'pixiu':return new Set(games.filter(g=>g.won).map(g=>g.margin)).size>=2;
+  default:return false;
+ }
+}
 export const petTalents:Record<PetKind,PetTalent>={
+ qinglong:shanhaiTalent('乘潮','一场内连赢 2 局'),
+ zhuque:shanhaiTalent('归火','赢下一局后，隔一局再赢'),
+ zhulong:shanhaiTalent('明晦','同一场的奇数局和偶数局各赢过一次'),
+ qiongqi:shanhaiTalent('迎强','赢下一局赛前对手平均修为更高的比赛'),
+ taowu:shanhaiTalent('力战','一场打到第 4 局或以后，赢下一局'),
+ taotie:shanhaiTalent('满鼎','一场内胜局的净胜分合计达到 10 分'),
+ xiezhi:shanhaiTalent('执衡','赢下一局净胜分不超过 2 分的比赛'),
+ pixiu:shanhaiTalent('纳福','一场内赢下 2 局净胜分不同的比赛'),
  fuzhu:{name:'甘霖',effect:'每场第一次输球给安慰羽币',adult:1,ascend:2,limit:'每周 3 场'},
  bifang:{name:'初焰',effect:'每场赢下的第一局多给羽币',adult:1,ascend:2,limit:'每周 3 场'},
  dijiang:{name:'合拍',effect:'一场里连赢 2 局以后，每再赢一局多给羽币',adult:1,ascend:2,limit:'每场最多 3 次'},
@@ -42,7 +65,7 @@ export function talentStrength(kind:PetKind,stage:'adult'|'ascend'){
  return kind==='qilin'?`+${v}%`:kind==='axolotl'?`连胜 ${v} 局起`:kind==='duck'||kind==='moon'?(v===1?'加一局':'加半局'):`+${v} 羽币`;
 }
 /** Weekly limits, per member: activities for 燃心, 润泽, 雷霆, 镇岳 and 扶摇, triggers for 涅槃, bounties for 祥瑞. */
-export const petWeeklyLimit:Partial<Record<PetKind,number>>={feiyue:3,fuzhu:3,bifang:3,puni:3,fire:3,water:3,fairy:3,psyduck:3,pikachu:3,panda:3,leopard:3,baize:2,arceus:2,dragon:2,phoenix:2,qilin:2,turtle:2,kun:2};
+export const petWeeklyLimit:Partial<Record<PetKind,number>>={qinglong:2,zhuque:2,zhulong:2,qiongqi:2,taowu:2,taotie:2,xiezhi:2,pixiu:2,feiyue:3,fuzhu:3,bifang:3,puni:3,fire:3,water:3,fairy:3,psyduck:3,pikachu:3,panda:3,leopard:3,baize:2,arceus:2,dragon:2,phoenix:2,qilin:2,turtle:2,kun:2};
 export const petTailwindPerEvent=3;
 /** 虎威: a game won by at least this many points counts, at most perEvent times an activity. */
 export const petTigerMargin={points:5,perEvent:3};

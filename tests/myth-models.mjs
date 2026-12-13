@@ -3,19 +3,20 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const read=f=>readFileSync('public/lingchong/'+f,'utf8');
 const ids=["qinglong","zhuque","zhulong","qiongqi","taowu","taotie","xiezhi","pixiu"];
-const arena=read('arena.html');
-assert.ok(arena.includes("q.get('trial') === 'shanhai'"));
-assert.match(arena,/script\.src = 'mythic\.js\?v=\w+'/);
-assert.ok(read('stage.html').includes("get('trial')"));
-assert.ok(!read('stage.html').includes('<script src="mythic.js'));
-for(const page of ['desk','garden','raid'])assert.equal(read(page+'.html').includes('mythic.js'),false);
+const pages=['stage','desk','arena','garden','raid'];
+for(const name of pages){
+ const html=read(name+'.html');
+ const helpers=html.match(/<script src="mythic\.js\?v=(\w+)"(.*?)><\/script>/);
+ assert.ok(helpers&&html.indexOf('shanhai.js?')<html.indexOf('mythic.js?'),name);
+ assert.equal(helpers[1],html.match(/kit\.js\?v=(\w+)/)[1]);
+ assert.equal(helpers[2].includes('data-compact="true"'),['desk','garden','raid'].includes(name));
+}
 for(const kind of ids){
  const window={},ctx=vm.createContext({window});
  vm.runInContext(read('three.min.js'),ctx);
  for(const script of ['kit.js','shanhai.js','mythic.js','pets/'+kind+'.js'])new Function('window',read(script))(window);
  const K=window.LingPetKit(ctx.THREE??window.THREE),pet=window.LingPets[kind];
- assert.ok(!read('stage.html').includes('pets/'+kind+'.js'));
- assert.ok(read('stage.html').includes("'"+kind+"'"),kind+' 访客预览');
+ assert.ok(read('stage.html').includes('pets/'+kind+'.js'));
  assert.ok(pet.label&&pet.voice.pitch&&pet.egg.shell&&pet.hatchLine);
  const forms=new Set();
  for(const stage of ['baby','adult','ascend']){

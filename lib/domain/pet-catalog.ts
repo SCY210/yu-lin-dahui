@@ -25,6 +25,14 @@ export const petCatalog=[
  {id:'fuzhu',label:'霜冕夫诸',name:'寒川',element:'水',pool:'gift'},
  {id:'bifang',label:'焚霄毕方',name:'燎原',element:'火',pool:'gift'},
  {id:'dijiang',label:'蚀日帝江',name:'太初',element:'风',pool:'gift'},
+ {id:'qinglong',label:'沧渊青龙',name:'澄霄',element:'水',pool:'shanhai'},
+ {id:'zhuque',label:'南明朱雀',name:'昭羽',element:'火',pool:'shanhai'},
+ {id:'zhulong',label:'衔晷烛龙',name:'昼夜',element:'火',pool:'shanhai'},
+ {id:'qiongqi',label:'逆风穷奇',name:'逆翎',element:'风',pool:'shanhai'},
+ {id:'taowu',label:'撼岳梼杌',name:'烈牙',element:'土',pool:'shanhai'},
+ {id:'taotie',label:'吞岳饕餮',name:'阿餮',element:'土',pool:'shanhai'},
+ {id:'xiezhi',label:'执律獬豸',name:'明断',element:'雷',pool:'shanhai'},
+ {id:'pixiu',label:'纳瑞貔貅',name:'元宝',element:'雷',pool:'shanhai'},
  {id:'feiyue',label:'绯月九尾',name:'绒绒',element:'风火',pool:'gift'},
 ] as const;
 export type PetKind=typeof petCatalog[number]['id'];
@@ -37,16 +45,17 @@ export const petGrade:Record<PetKind,PetGrade>={
  fairy:'蓝',psyduck:'蓝',pikachu:'蓝',
  wolf:'紫',panda:'紫',leopard:'紫',
  dragon:'红',phoenix:'红',qilin:'红',tiger:'红',turtle:'红',kun:'红',
+ qinglong:'金',zhuque:'金',zhulong:'金',qiongqi:'金',taowu:'红',taotie:'金',xiezhi:'红',pixiu:'金',
  feiyue:'金',baize:'金',fuzhu:'金',bifang:'金',dijiang:'金',
  arceus:'传说',puni:'传说',
 };
 export const petKinds=petCatalog.map(p=>p.id) as [PetKind,...PetKind[]];
-/** The free egg every member draws once comes from these; rare pets are not given out yet, gift pets only by the owner. */
+/** 免费灵蛋只从常见灵宠中抽取。各商店蛋池和赠予资格分别维护。 */
 export const petDrawPool:PetKind[]=petCatalog.filter(p=>p.pool==='draw').map(p=>p.id);
 /** 定向发放，不进入任何概率池或普通赠予清单。 */
 export const isExclusivePet=(kind:string)=>kind==='puni';
 export const petGiftKinds:PetKind[]=petCatalog.filter(p=>p.pool==='gift').map(p=>p.id);
-/** 宝阁灵蛋：常见灵宠合计 80%、珍稀灵宠合计 20%，各自均分；可以抽到已有的种类。 */
+/** 宝阁灵蛋：常见灵宠合计 70%、珍稀灵宠合计 30%，各自均分；可以抽到已有的种类。 */
 export const petRareKinds:PetKind[]=petCatalog.filter(p=>p.pool==='rare').map(p=>p.id);
 export const petEggOdds:{kind:PetKind;chance:number}[]=[...petDrawPool.map(kind=>({kind,chance:0.7/petDrawPool.length})),...petRareKinds.map(kind=>({kind,chance:0.3/petRareKinds.length}))];
 export const petEggPrice=50;
@@ -63,7 +72,28 @@ export const isRaidPet=(kind:string)=>(petRaidKinds as string[]).includes(kind);
 export const petKunlunRare={kind:'baize' as PetKind,chance:0.01};
 export const petKunlunEggOdds:{kind:PetKind;chance:number}[]=petRaidKinds.map(kind=>({kind,chance:kind===petKunlunRare.kind?petKunlunRare.chance:(1-petKunlunRare.chance)/(petRaidKinds.length-1)}));
 export const petKunlunEggPrice=100;
-export const petEggKinds=['spirit','poke','kunlun'] as const;
+/** 山海经蛋按万分位整数权重抽取，单独购买，不改变其他蛋池。 */
+export const petShanhaiEggPrice=300;
+export const shanhaiTiers=[
+ {name:'普通灵宠',weight:500,kinds:['qing','fire','water']},
+ {name:'山海灵兽',weight:1000,kinds:['tiger','turtle','qilin','phoenix','kun','taowu','xiezhi']},
+ {name:'山海异兽',weight:200,kinds:['qinglong','zhuque','zhulong','qiongqi','taotie','pixiu']},
+ {name:'山海神兽',weight:60,kinds:['feiyue','baize','dijiang','bifang','fuzhu']}
+] as const satisfies readonly {name:string;weight:number;kinds:readonly PetKind[]}[];
+export const shanhaiEggOdds=shanhaiTiers.flatMap(t=>t.kinds.map(kind=>({kind,group:t.name,weight:t.weight,chance:t.weight/10000})));
+export const shanhaiPool=shanhaiEggOdds.filter(p=>!petDrawPool.includes(p.kind)).map(p=>p.kind);
+export function drawShanhaiEgg(random:()=>number=Math.random){
+ const n=random();
+ if(!Number.isFinite(n)||n<0||n>=1)throw Error('山海经蛋随机值须在 0 到 1 之间');
+ let ticket=Math.floor(n*10000);
+ for(const entry of shanhaiEggOdds){
+  if(ticket<entry.weight)return entry.kind;
+  ticket-=entry.weight;
+ }
+ throw Error('山海经蛋概率未覆盖全部签位');
+}
+export const isShanhaiOnly=(kind:string)=>petInfo(kind)?.pool==='shanhai';
+export const petEggKinds=['spirit','poke','kunlun','shanhai'] as const;
 export type PetEggKind=typeof petEggKinds[number];
 /** 灵宠和灵蛋各占一格。待领取的首领战奖励不占用格子。 */
 export const petBagLimit=6,petStorageLimit=20;
@@ -92,7 +122,7 @@ export const petPeachItem={name:'蟠桃',price:100,holdLimit:50,gain:60} as cons
 export const petLevelCurve={first:50,step:25} as const;
 export const petAffinityPerLevel=50;
 /** 稀有度越高升级越难（2026-12-10 起按宗主要求）：常见 ×0.8、珍稀和稀有 ×1.2、阿尔宙斯和昆仑白泽 ×1.5，乘在 petLevelCurve 上。 */
-export const petLevelScale={draw:0.8,rare:1.2,gift:1.2} as const;
+export const petLevelScale={draw:0.8,rare:1.2,gift:1.2,shanhai:1.2} as const;
 export const petKindLevelScale:Partial<Record<string,number>>={arceus:1.5,baize:1.5};
 export const levelScaleOf=(kind:string)=>petKindLevelScale[kind]??petLevelScale[(petInfo(kind)?.pool??'draw') as keyof typeof petLevelScale];
 /** 不分稀有度的曲线：从 0 亲密到 `level` 一共要多少（2026-12-10 晚上那一版，换算旧亲密时用）。 */

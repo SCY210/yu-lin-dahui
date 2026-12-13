@@ -1,4 +1,4 @@
-import {battleInfo as petInfo} from '../domain/pet-trial';
+import {petInfo} from '../domain/pet-catalog';
 import type {DuelStep} from '../domain/pet-duel-rules';
 import {hitNotice} from './pet-hit';
 

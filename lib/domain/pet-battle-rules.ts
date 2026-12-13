@@ -1,14 +1,13 @@
+import {castMyth,isMyth,isMythMove,mythChoice,mythDefense,mythPower,mythSince,mythSkills,observeMyth,type MythMove,type MythState} from './pet-myths';
 import {applies,applyStatus,crafted,damageAt,describeDesign,editKey,healAt,studioSince,type CraftedId,type Design,type Recipe,type SkillSheet,type Studio} from './pet-design';
-import {petGrades,petMaxLevel,type PetKind as OwnedKind,type PetStage} from './pet-catalog';
-import {battleGrade as petGrade,battleInfo as petInfo,isTrialKind,type BattleKind as PetKind} from './pet-trial';
-import {isMyth,mythChoice,mythPower,mythSkills,trialPower,type MythMove,type MythState} from './pet-myths';
+import {petGrade,petGrades,petInfo,petMaxLevel,type PetKind,type PetStage} from './pet-catalog';
 import {isNature,petNatures,type NatureId} from './pet-natures';
 
 /** 灵宠斗法 (docs/PET_BATTLE.md): the numbers and the fight itself. Shared by the server, which fights with a random seed
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=47;
+export const battleRulesVersion=48;
 /** 免伤、技能闪避之后，每一击独立判定基础失手。回放使用开战时的版本。 */
 export const baseMissChance=(v:number=battleRulesVersion)=>v>=47?0.04:0.07;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
@@ -19,7 +18,8 @@ export const baseMissChance=(v:number=battleRulesVersion)=>v>=47?0.04:0.07;
 v44 撤回品级压制（gradeUntil，2026-12-13 群主「太强制性了影响平衡」），v42、v43 的战报照旧回放。
  * v45 玩家白泽重做，白泽图减伤、观微回气、破妄穿防，取消瑞兽重生。
  * v46 宗主调整的技能与自制秘术以开战快照结算。
- * v47 基础失手率从 7% 降至 4%。 */
+ * v47 基础失手率从 7% 降至 4%。
+ * v48 新增山海八兽，帝江、毕方、夫诸按原槽位承接修炼与配招。 */
 export const replayableFrom=2;
 /** 白泽的机制（v29 起，2026-12-12 宗主：白泽太弱了，加点机制）。洞悉万物：它的攻击不被五行克制减伤，对方的闪避（潜伏、扶摇、
  * 魂印以外的）对它无效；昆仑神火：会心几率翻倍（18% → 36%）；瑞兽不灭：复活以后本场攻击 ×1.2（神威）。斗法、约战、团体战和首领战里的灵宠
@@ -385,12 +385,21 @@ export const power:Record<PetKind,[number,number,number]>={
  * v19（2026-12-11 宗主：整体调平衡，樱冠六角太超模）：再全部重调（scripts/pet-battle-tune.ts 的做法，Lv.20），同稀有度对打各约五成，
  * 樱冠六角也回到约五成；密探灵鸭对珍稀约 55%、阿尔宙斯约 65% 照旧。 */
 export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,number]}[]>>={
+ // 山海八兽按成长阶段单独校准，旧版系数不动。
+ qinglong:[{since:mythSince,p:[0.966,1.229,1.381]}],
+ zhuque:[{since:mythSince,p:[0.857,1.004,1.333]}],
+ zhulong:[{since:mythSince,p:[0.83,1.108,1.335]}],
+ qiongqi:[{since:mythSince,p:[0.832,0.997,1.21]}],
+ taowu:[{since:mythSince,p:[0.754,0.792,0.939]}],
+ taotie:[{since:mythSince,p:[0.907,1.102,1.237]}],
+ xiezhi:[{since:mythSince,p:[0.735,0.896,1.166]}],
+ pixiu:[{since:mythSince,p:[0.973,1.159,1.519]}],
  // 山海三灵按同档对手、同阶段 Lv.20 交替先后手模拟，分别调到约五成胜率。
- fuzhu:[{since:32,p:[1.161,1.266,1.187]}],
+ fuzhu:[{since:32,p:[1.161,1.266,1.187]},{since:mythSince,p:[1.041,1.245,1.81]}],
  // v41 九尾狐媚以后按白泽的胜率调（foxCharm）
  feiyue:[{since:41,p:[0.655,0.865,1.15]},{since:43,p:[0.82,1.02,1.25]}],
- bifang:[{since:32,p:[0.917,1.067,1.21]}],
- dijiang:[{since:32,p:[0.823,0.91,1]}],
+ bifang:[{since:32,p:[0.917,1.067,1.21]},{since:mythSince,p:[1.195,1.469,1.807]}],
+ dijiang:[{since:32,p:[0.823,0.91,1]},{since:mythSince,p:[1.035,1.301,1.745]}],
  qing:[{since:16,p:[1.053,1.226,1.271]},{since:19,p:[1.155,1.318,1.338]}],
  fire:[{since:16,p:[0.974,1.083,1.165]},{since:19,p:[1.134,1.174,1.262]}],
  water:[{since:16,p:[1.116,1.205,1.18]},{since:19,p:[1.226,1.234,1.275]}],
@@ -445,7 +454,7 @@ export const powerOf=(kind:PetKind,stage:FightStage,v:number=battleRulesVersion)
 /** 稀有度加成 (docs/PET_BATTLE.md): 珍稀 and 宗主赠予 pets hit harder and have more 气血 than the three common ones,
  * by the same factor on both, so they win clearly against a common pet of the same stage. Each tier is balanced within
  * itself by scripts/pet-battle-tune.ts. */
-export const rarityEdge:Record<'draw'|'rare'|'gift'|'practice',number>={draw:1,rare:1.18,gift:1.18,practice:1.2};
+export const rarityEdge:Record<'draw'|'rare'|'gift'|'shanhai',number>={draw:1,rare:1.18,gift:1.18,shanhai:1.2};
 export const rarityOf=(kind:PetKind)=>petInfo(kind)?.pool??'draw';
 /** Single kinds stronger than their tier, from a rules version on: 阿尔宙斯 (2026-12-10, 宗主要求加强) from v3;
  * 昆仑白泽 (2026-12-11, 宗主: a bit stronger than the rare pets) like 密探灵鸭, about 57% against them. */
@@ -508,10 +517,8 @@ const tigerTune={since:36,charge:1.6,shenlei:0.85} as const;
 const tunedTiger=(kind:PetKind|undefined,v:number)=>kind==='tiger'&&v>=tigerTune.since;
 export const chargeMultiplier=(kind:PetKind,v:number)=>tunedTiger(kind,v)?tigerTune.charge:2;
 /** The four moves of each pet: the first two as a baby, the third once grown, the last once ascended. */
-export const petSkills:Record<OwnedKind,[Skill,Skill,Skill,Skill]>={
- fuzhu:[sk('basic','踏浪','普通攻击',0),sk('veil','水镜','到下一招前受伤减半，第一回合抢先'),sk('surge','四海潮生','伤害 ×1.5，被克制也不减'),sk('nourish','莲露回春','回复 30% 气血',4)],
- bifang:[sk('basic','白喙','普通攻击',0),sk('spark','赤纹','伤害 ×0.9，灼烧 3 回合'),sk('foxfire','焚羽','伤害 ×1.6'),sk('ember','金乌引焰','回复 10% 气血，下一击 ×2',4)],
- dijiang:[sk('flap','踏拍','普通攻击',0),sk('soar','回风舞','伤害 ×0.6，躲开对方下一次攻击'),sk('swallow','和鸣','伤害 ×1.3，回复造成伤害一半的气血'),sk('nine','天山鼓震','伤害 ×1.7，第一回合抢先出手',4)],
+export const petSkills:Record<PetKind,[Skill,Skill,Skill,Skill]>={
+ ...mythSkills,
  feiyue:[
   sk('basic','拂尾','普通攻击，打被魅惑的对方时吸取造成伤害一半的气血',0),
   sk('soar','踏花无痕','伤害 ×0.8，留下幻影：到下一招前受伤减半，必定魅惑对方（接下来两次出招各 30% 神魂颠倒、什么也做不了，还被吸走 5% 气血）'),
@@ -545,6 +552,9 @@ export const petSkills:Record<OwnedKind,[Skill,Skill,Skill,Skill]>={
 };
 /** 换过技能的种类以前的技能：规则版本小于 until 的战报（回放、还没打完的约战）照旧用这些。 */
 export const skillsBefore:Partial<Record<PetKind,{until:number;list:[Skill,Skill,Skill,Skill]}>>={
+ fuzhu:{until:mythSince,list:[sk('basic','踏浪','普通攻击',0),sk('veil','水镜','到下一招前受伤减半，第一回合抢先'),sk('surge','四海潮生','伤害 ×1.5，被克制也不减'),sk('nourish','莲露回春','回复 30% 气血',4)]},
+ bifang:{until:mythSince,list:[sk('basic','白喙','普通攻击',0),sk('spark','赤纹','伤害 ×0.9，灼烧 3 回合'),sk('foxfire','焚羽','伤害 ×1.6'),sk('ember','金乌引焰','回复 10% 气血，下一击 ×2',4)]},
+ dijiang:{until:mythSince,list:[sk('flap','踏拍','普通攻击',0),sk('soar','回风舞','伤害 ×0.6，躲开对方下一次攻击'),sk('swallow','和鸣','伤害 ×1.3，回复造成伤害一半的气血'),sk('nine','天山鼓震','伤害 ×1.7，第一回合抢先出手',4)]},
  feiyue:{until:foxCharm.since,list:[sk('basic','拂尾','普通攻击',0),sk('soar','踏花无痕','伤害 ×0.6，躲开对方下一次攻击'),sk('lull','回眸一笑','伤害 ×0.8，对方攻击 −20% 三回合'),sk('tide','九尾焚月','伤害 ×1.8',4)]},
  baize:{until:baizeBook.since,list:[sk('basic','灵角','普通攻击',0),sk('plume','昆仑神火','伤害 ×1.6，会心几率 40%'),sk('cry','知万物','伤害 ×0.8，对方攻击 −20% 三回合；被动「洞悉万物」：攻击不被五行克制减伤、无视闪避'),sk('rebirth','瑞兽不灭','本场第一次倒下时以 40% 气血复活，之后攻击 +25%（自动）',99)]},
  tiger:{until:tigerTune.since,list:[petSkills.tiger[0],petSkills.tiger[1],sk('crouch','虎踞','两回合受伤减半，下一击 ×2'),petSkills.tiger[3]]},
@@ -599,8 +609,7 @@ export const hasPuniSeal=(f:Pick<Fighter,'kind'|'stage'>,id:PuniSealId,v:number=
 const sealEffects:Partial<Record<SkillId,SkillId>>={seal_void:'lurk',seal_element:'surge',seal_energy:'crouch',seal_life:'nourish',seal_cycle:'rebirth',seal_purity:'bliss'};
 export const skillEffectId=(id:SkillId):SkillId=>sealEffects[id]??id;
 /** The moves of a kind at a stage under rules `v`. */
-export const skillsAt=(kind:PetKind,stage:FightStage,v:number=battleRulesVersion,trial=false)=>{
- if(isTrialKind(kind)||trial&&isMyth(kind))return mythSkills[kind].slice(0,skillCount[stage]);
+export const skillsAt=(kind:PetKind,stage:FightStage,v:number=battleRulesVersion)=>{
  if(kind==='puni'&&v>=puniPassiveSince)return puniActive.slice(0,stage==='baby'?2:stage==='adult'?3:4);
  if(kind==='puni'&&v>=23)return puniSkills.slice(0,puniSkillCount[stage]);
  const before=skillsBefore[kind],mid=skillsBetween[kind],base=before&&v<before.until?before.list:mid&&v>=mid.from&&v<mid.until?mid.list:petSkills[kind];
@@ -608,19 +617,38 @@ export const skillsAt=(kind:PetKind,stage:FightStage,v:number=battleRulesVersion
  return list.slice(0,skillCount[stage]);
 };
 // 旧技能按槽位承接。旧被动不能修炼，原先携带它的白泽改带主动大招。
-const baizeLegacy:Partial<Record<SkillId,SkillId>>={plume:'reveal',cry:'siphon',rebirth:'edict'};
-export const currentSkill=(kind:PetKind,id:SkillId):SkillId=>kind==='baize'?baizeLegacy[id]??id:id;
+type LegacySkills=Partial<Record<SkillId,SkillId>>;
+const legacySkills:Partial<Record<PetKind,LegacySkills>>={baize:{plume:'reveal',cry:'siphon',rebirth:'edict'}};
+const threeSpirits=['dijiang','bifang','fuzhu'] as const;
+for(const kind of threeSpirits){
+ legacySkills[kind]=Object.fromEntries(skillsBefore[kind]!.list.map((move,i)=>[move.id,petSkills[kind][i].id]));
+}
+export const currentSkill=(kind:PetKind,id:SkillId):SkillId=>legacySkills[kind]?.[id]??id;
+/** 老三灵按原槽位继承宗主调校。只投影当前配置，不改开战快照，也不回写旧数据。 */
+export function currentStudio(studio:Studio|undefined){
+ if(!studio)return;
+ let next:Studio|undefined;
+ for(const kind of threeSpirits)for(const [from,to] of Object.entries(legacySkills[kind]!)){
+  if(!to)continue;
+  const old=editKey(kind,from),key=editKey(kind,to);
+  if(!studio.edits[old])continue;
+  next??={...studio,edits:{...studio.edits}};
+  next.edits[key]??=studio.edits[old];
+  delete next.edits[old];
+ }
+ return next??studio;
+}
 /** A pet's trained levels with the one of a swapped-out move carried to the move that took its place. */
 export function carrySkillLevels<T extends Partial<Record<SkillId,number>>>(kind:PetKind,skills:T|undefined):T|undefined{
- if(kind==='baize'&&skills){
+ const legacy=legacySkills[kind];
+ if(legacy&&skills){
   const next={...skills};
-  for(const old of Object.keys(baizeLegacy) as SkillId[]){
-   const id=baizeLegacy[old]!,level=skills[old];
+  for(const old of Object.keys(legacy) as SkillId[]){
+   const id=legacy[old]!,level=skills[old];
    if(level!==undefined&&level>(skills[id]??0))(next as Partial<Record<SkillId,number>>)[id]=level;
   }
   return next;
  }
- if(isTrialKind(kind))return skills;
  const swap=skillSwaps[kind];if(!swap||!skills)return skills;
  const from=skills[swap.old.id],to=petSkills[kind][swap.slot].id;
  return from===undefined||(skills[to]??0)>=from?skills:{...skills,[to]:from};
@@ -651,11 +679,12 @@ export function artInfo(id:ArtId,studio?:Studio){
 /** 只把这只灵宠的本命招式和实际携带的秘术写入战报，杜绝日后改动串到回放。 */
 export function snapshotSkills(kind:PetKind,stage:FightStage,arts:ArtId[],studio?:Studio){
  if(!studio)return;
+ const edits=legacySkills[kind]?currentStudio(studio)!.edits:studio.edits;
  const sheet:SkillSheet={};
  if(kind==='baize'&&studio.atlas)sheet.atlas={...studio.atlas};
  if(kind==='axolotl'&&studio.skin)sheet.skin={...studio.skin};
- if(!isTrialKind(kind))for(const {id} of skillsAt(kind,stage)){
-  const rule=studio.edits[editKey(kind,id)];
+ for(const {id} of skillsAt(kind,stage)){
+  const rule=edits[editKey(kind,id)];
   if(rule)sheet[id]={...rule};
  }
  for(const id of arts){
@@ -767,8 +796,8 @@ export const skillLevelOf=(f:Pick<Fighter,'skills'>,id:SkillId,v:number=battleRu
 // 首领战没有独立的出招表，首领白泽仍按 v44 的招式出招。
 const moveVersion=(f:{kind:PetKind},v:number)=>f.kind==='baize'&&v>=baizeAtlas.since&&!isBaize(f,v)?baizeAtlas.since-1:v;
 /** The moves it has in a fight under rules `v`: those of its stage (a Lv.5 one cooling down faster), then its 秘术. */
-export function movesOf(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'|'sheet'|'practiceMyth'>,v:number=battleRulesVersion):Skill[]{
- const own=skillsAt(f.kind,f.stage,moveVersion(f,v),f.practiceMyth);
+export function movesOf(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'|'sheet'>,v:number=battleRulesVersion):Skill[]{
+ const own=skillsAt(f.kind,f.stage,moveVersion(f,v));
  if(v<7)return own;
  const arts=(f.arts??[]).filter(id=>crafted(id)?!!ruleFor(f,id,v):artsFor(f.kind).includes(id)).slice(0,artSlots[f.stage]);
  const all:Skill[]=[...own.map(s=>{const cut=skillCdCut(s.id,s.cd,skillLevelOf(f,s.id,v),v);return cut?{...s,cd:s.cd-cut}:s}),
@@ -810,7 +839,7 @@ export function movePower(f:Pick<Fighter,'skills'|'sheet'>,id:SkillId,v:number=b
 }
 
 /** One side as it went into the fight. */
-export type Fighter={practiceMyth?:true;sheet?:SkillSheet;kind:PetKind;stage:FightStage;level:number;hp:number;max:number;/** 技能等级（v7 起，悟道丹）：没有的按 Lv.1。 */skills?:Partial<Record<SkillId,number>>;/** 带进这一战的秘术（v7 起）。 */arts?:ArtId[];/** 自己选的携带技能（v19 起，普通攻击以外最多三个）；没选按顺序取前几个。 */moves?:SkillId[];/** 实际开战防御，保存在战报中用于确定性回放。 */defense?:number;/** 报仇 (lib/domain/pet-capture.ts): its hits do this much more. */boost?:number;/** 性格（v18 起生效，lib/domain/pet-natures.ts）；旧战报没有。 */nature?:NatureId;
+export type Fighter={sheet?:SkillSheet;kind:PetKind;stage:FightStage;level:number;hp:number;max:number;/** 技能等级（v7 起，悟道丹）：没有的按 Lv.1。 */skills?:Partial<Record<SkillId,number>>;/** 带进这一战的秘术（v7 起）。 */arts?:ArtId[];/** 自己选的携带技能（v19 起，普通攻击以外最多三个）；没选按顺序取前几个。 */moves?:SkillId[];/** 实际开战防御，保存在战报中用于确定性回放。 */defense?:number;/** 报仇 (lib/domain/pet-capture.ts): its hits do this much more. */boost?:number;/** 性格（v18 起生效，lib/domain/pet-natures.ts）；旧战报没有。 */nature?:NatureId;
  /** 首领战的首领（lib/domain/pet-raid.ts，2026-12-11 起）：气血是普通身形的几倍。按气血上限算的灼烧、中毒、回血、涅槃和透明回血
   * 都按普通身形（max ÷ bulk）算，不然一次灼烧就是几千。普通斗法和旧战报没有这一项，照旧。 */bulk?:number};
 /** The 气血 that percentage effects count from: the max, or for a raid boss its ordinary body. */
@@ -931,11 +960,9 @@ export function side(f:Fighter,v:number):Side{
  const def=v>=6&&typeof f.defense==='number'&&Number.isFinite(f.defense)&&f.defense>0?f.defense:base.def*l.def*lv;
  // 性格 (v18): on top of everything else, the stored 开战防御 included, so a replay works it out the same way
  const n=v>=natureSince&&isNature(f.nature)?petNatures[f.nature]:{atk:0,def:0,spd:0,crit:0};
- const trial=f.practiceMyth&&isMyth(f.kind)?trialPower[f.kind][stageRank[f.stage]]:undefined;
- const factor=trial??powerOf(f.kind,f.stage,(f as {petId?:string}).petId==='boss'?Math.min(v,bossPowerV):v);
- const result:Side={f,atk:base.atk*l.atk*factor*edgeOf(f.kind,v)*lv*(1+(n.atk??0)),def:def*(1+(n.def??0)),spd:base.spd*l.spd*(1+(n.spd??0)),hp:Math.max(0,Math.min(f.max,Math.round(f.hp))),cd:{},burn:0,guard:0,weak:0,armor:0,slow:0,
+ const result:Side={f,atk:base.atk*l.atk*powerOf(f.kind,f.stage,(f as {petId?:string}).petId==='boss'?Math.min(v,bossPowerV):v)*edgeOf(f.kind,v)*lv*(1+(n.atk??0)),def:def*(1+(n.def??0)),spd:base.spd*l.spd*(1+(n.spd??0)),hp:Math.max(0,Math.min(f.max,Math.round(f.hp))),cd:{},burn:0,guard:0,weak:0,armor:0,slow:0,
   dodge:false,dodgeOdds:1,foiled:false,charged:false,stunned:false,reborn:false,lastHit:false,acted:false,critUp:n.crit??0};
- if(trial!==undefined)result.myth={phase:0};
+ if(v>=mythSince&&isMyth(f.kind))result.myth={phase:0};
  if(usesBook(f,v))result.insight=atlasActive(f,v)&&f.stage==='ascend'?(f.sheet?.atlas?.opening??1):0;
  if(f.kind==='puni'&&v>=puniPassiveSince)result.puni={shield:false,entered:false,memory:memoryOf(result)};
  return result;
@@ -956,10 +983,10 @@ const first=new Set<SkillId>(['gust','veil','lurk','shell','nine','fullmoon','br
  * when it is hurt, otherwise any ready move, the special ones a little more often. */
 /** The moves it can use now: those it carries that are not cooling down. From v25, when none is ready (it left its 普通攻击
  * at home and all four are cooling down), its 普通攻击 anyway. */
-export function usableMoves(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'|'sheet'|'practiceMyth'>,cd:Partial<Record<string,number>>,v:number):Skill[]{
+export function usableMoves(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'|'sheet'>,cd:Partial<Record<string,number>>,v:number):Skill[]{
  const ready=movesOf(f,v).filter(s=>skillEffectId(s.id)!=='rebirth'&&!(cd[s.id]??0));
  if(ready.length||v<freeLoadoutSince)return ready;
- const basic=skillsAt(f.kind,f.stage,moveVersion(f,v),f.practiceMyth)[0];return basic?[adjustSkill(basic,ruleFor(f,basic.id,v),skillLevelOf(f,basic.id,v))]:[];
+ const basic=skillsAt(f.kind,f.stage,moveVersion(f,v))[0];return basic?[adjustSkill(basic,ruleFor(f,basic.id,v),skillLevelOf(f,basic.id,v))]:[];
 }
 export function choose(me:Side,foe:Side,rand:()=>number,v:number):Skill{
  const ready=usableMoves(me.f,me.cd,v);
@@ -1076,6 +1103,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const crit=rand()<(opts.crit??critRule.base)+me.critUp;if(crit)dmg*=critRule.mult;
   if(foe.guard)dmg*=0.5;
   if(foe.insight)dmg*=1-atlasWard(foe,v);
+  if(foe.myth)dmg*=mythDefense(foe);
   const damage=Math.max(1,Math.round(dmg));foe.hp=Math.max(0,foe.hp-damage);
   if(wilts(me.f,v)&&foe.hp>0)foe.wilt=wiltRule.rounds+1;
   puniDamaged(foe,me,v);
@@ -1118,6 +1146,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   }else{
    const base=moveBase(effect,me.f,v),mult=designedPower(rule,lv,base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base);
    if(art){const strength=designedPower(rule,lv,art.mult);if(strength!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(strike(strength,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
+   else if(me.myth&&isMythMove(effect))castMyth(me,foe,effect,mult!,step,hits,strike,bodyOf(me.f));
    else if(breaksAtlas(me,effect,v))hits.push(strike(mult!*atlasBonus(me),{atlas:true}));
    else if(hitsOf[effect]){for(let k=0;k<hitsOf[effect]!;k++)if(!k||foe.hp>0)hits.push(strike(mult!))}
    else if(effect==='rend'||effect==='plume'&&isBaize(me.f,v))hits.push(strike(mult!*bookBurst(me,effect,v),{crit:effect==='rend'?critRule.rend:baizeMightOf(me.f,v).crit}));
@@ -1153,6 +1182,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(hits.length)step.hits=hits;
   if(hits.some(h=>h.charm))step.note=[step.note,'扑中幻影，被魅惑'].filter(Boolean).join('，');
   finishAtlas(me,foe,effect,step,v,hpBefore);
+  if(foe.myth)observeMyth(foe,move,hpBefore,step);
   const immune=puniPurify(foe,v);
   me.lastHit=hits.length>0&&hits.every(h=>!h.miss);if(hits.length)me.missed=!me.lastHit;
   step.hp=hp();fall(1-i as 0|1,step);step.hp=hp();steps.push(step);

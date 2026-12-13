@@ -1,6 +1,7 @@
 'use client';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
+import {isMyth,mythTraits} from '../lib/domain/pet-myths';
 import {ItemIcon} from './pet-items';
 import {atlasDefaults,skinDefaults,editKey,crafted} from '../lib/domain/pet-design';
 import {baseMissChance,adjustSkill,artInfo,hasPuniSeal,puniPassives,skillEffectId,artEffect,artSlots,artsFor,elementOf,isArt,loadoutSize,skillGrowth,skillGrowthOf,skillLevelNote,skillMaxLevel,skillsAt,wisdomCost,type FightStage,type SkillId} from '../lib/domain/pet-battle-rules';
@@ -26,6 +27,9 @@ export function PetSkillPanel({pet,learning,open,busy}:{pet:Pet;learning:Learnin
  const button=(cost:number,label:string,onClick:()=>void,off=false)=><button type="button" className="secondary" disabled={busy||off||!learning||held<cost} onClick={onClick}>{held<cost?`${label} · 要 ${cost} 颗（有 ${held}）`:`${label} · ${cost} 颗`}</button>;
  return <section className="pk-skills" aria-label="技能与秘术">
   <Loadout pet={pet} stage={stage} mine={mine} open={open} busy={busy}/>
+  {isMyth(pet.kind)&&<div aria-label="山海本命机制"><h4>{mythTraits[pet.kind].name}</h4>
+   <p className="pet-note">{mythTraits[pet.kind].effect}</p>
+   <p className="pet-note"><b>应对</b>　{mythTraits[pet.kind].counter}</p></div>}
   {pet.kind==='baize'&&<div aria-label="白泽图与洞悉万物"><h4>白泽图 · 被动</h4>
    <p className="pet-note">化形时开场自带 {atlas.opening} 层。每招造成直接伤害积 1 层，最多 2 层。每层使受到的直接伤害减少 {atlas.ward}%。秘术能积图、留图。</p>
    <p className="pet-note"><b>破妄</b>　满图后，本命招式命中时消耗 2 层，伤害提高 {atlas.burst}%，忽略 {atlas.pierce}% 防御。可用万象天诛收尾，也可用归元印吸血。</p>
@@ -34,7 +38,7 @@ export function PetSkillPanel({pet,learning,open,busy}:{pet:Pet;learning:Learnin
   {pet.kind==='axolotl'&&<p className="pet-note"><b>透明</b>　{skin.threshold?'成年起，气血首次低于 '+skin.threshold+'% 时透明两回合，每回合回复气血上限的 '+skin.heal+'%。':'已停用'}</p>}
   {pet.kind==='puni'&&<div aria-label="七道被动魂印"><h4>七道魂印 · 被动</h4><p className="pet-note">随成长自动解锁、自动触发，不占四个主动技能位，不消耗悟道丹。以下为本站回合机制的适配效果。</p>
    <ul className="pb-skills">{puniPassives.map(s=>{const active=hasPuniSeal({kind:'puni',stage},s.id);return <li key={s.id} className={active?'':'locked'}><b>{s.name}魂印</b>{s.effect}{!active?`（${s.stage==='adult'?'成年':'化形'}解锁）`:' · 已觉醒'}</li>})}</ul></div>}
-  <p className="pet-note">储物戒里有 {held} 颗{pill}（商店里买）。技能最高 Lv.{skillMaxLevel}。{studio&&'调校过的数值以招式说明为准。'}{pet.kind==='baize'?'本命招式每升一级，伤害增加 10%，吸血比例保持不变。':<>每级伤害和回复 +{pct1(skillGrowthOf(pet.kind as never).dmg)}%，只防守的招式每级另回复 {pct1(skillGrowth.guardHeal*skillGrowthOf(pet.kind as never).dmg/skillGrowth.step)}% 气血（每种灵宠按平衡调过）。</>}</p>
+  <p className="pet-note">储物戒里有 {held} 颗{pill}（商店里买）。技能最高 Lv.{skillMaxLevel}。{studio&&'调校过的数值以招式说明为准。'}{pet.kind==='baize'?'本命招式每升一级，伤害增加 10%，吸血比例保持不变。':isMyth(pet.kind)?<>本命招式每级伤害 +{pct1(skillGrowthOf(pet.kind).dmg)}%，触发回复按招式说明计算。</>:<>每级伤害和回复 +{pct1(skillGrowthOf(pet.kind as never).dmg)}%，只防守的招式每级另回复 {pct1(skillGrowth.guardHeal*skillGrowthOf(pet.kind as never).dmg/skillGrowth.step)}% 气血（每种灵宠按平衡调过）。</>}</p>
   <ul className="pb-skills">{all.map(s=>{const open_=now.some(x=>x.id===s.id),lv=lvOf(mine?.skills,s.id),max=lv>=skillMaxLevel,passive=skillEffectId(s.id)==='rebirth',rule=studio?.edits[pet.kind+'/'+s.id],note=rule?'':skillLevelNote(lv,s.id,s.cd,pet.kind as never),cost=wisdomCost.up(lv);
    return <li key={s.id} className={open_?'':'locked'}><b>{s.name}{open_&&!passive?` Lv.${lv}`:''}</b>{adjustSkill(s,rule,lv).effect}{note?`（${note}）`:''}{!open_?`（${skillsAt(pet.kind as never,'adult').some(x=>x.id===s.id)?'成年':'化形'}解锁）`:''}
     {open_&&!passive&&!max&&<div className="pet-actions">{button(cost,`修炼到 Lv.${lv+1}`,()=>up(s.id,s.name,cost,lv,rule?adjustSkill(s,rule,lv+1).effect:skillLevelNote(lv+1,s.id,s.cd,pet.kind as never)))}</div>}

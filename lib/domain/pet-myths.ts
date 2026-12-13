@@ -1,6 +1,7 @@
 import type {BattleStep,Side,Skill,SkillId} from './pet-battle-rules';
 
 /** 山海本命招式。结算只读双方本场状态，不取账号、玩法库存或系统时钟。 */
+export const mythSince=48;
 export const mythTraits={
  dijiang:{name:'六足鼓阵',effect:'六拍一轮。本命招命中才走拍，正好落在第三拍回复气血上限的 9%，落在第六拍本击增伤 38%。越过拍点没有奖励。',counter:'看鼓点留防守。失手、闪避和免疫都会打乱节奏。'},
  bifang:{name:'火兆',effect:'布下火线后，看对手下一招。有冷却的招式引燃火兆，让毕方择机增伤或回血。零冷却招式可灭火。',counter:'看见火线，改用零冷却招式。若要放大招，准备接下反扑。'},
@@ -74,20 +75,6 @@ const actions={
   ['pxHeal','散财',1.32,3,'每珠回复气血上限的 5%，花掉现有金珠'],
   ['pxVault','金阙大开',1.82,4,'每珠提高 20% 伤害，花掉现有金珠']]
 } as const;
-/** 只供显式选择试用的练习副本使用。正式战斗仍读取原始 powerOf 和 petSkills。 */
-export const trialPower:Record<MythKind,[number,number,number]>={
- dijiang:[1.035,1.301,1.745],
- bifang:[1.195,1.469,1.807],
- fuzhu:[1.041,1.245,1.81],
- qinglong:[0.966,1.229,1.381],
- zhuque:[0.857,1.004,1.333],
- zhulong:[0.83,1.108,1.335],
- qiongqi:[0.832,0.997,1.21],
- taowu:[0.754,0.792,0.939],
- taotie:[0.907,1.102,1.237],
- xiezhi:[0.735,0.896,1.166],
- pixiu:[0.973,1.159,1.519],
-};
 export type MythMove=typeof actions[MythKind][number][0];
 export const mythSkills={} as Record<MythKind,[Skill,Skill,Skill,Skill]>;
 export const mythPower={} as Record<MythMove,number>;

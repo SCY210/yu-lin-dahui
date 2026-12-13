@@ -3,7 +3,7 @@ import {onPetTab,takePetTab} from '../lib/client/pet-tab';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
-import {petBagLimit,petStorageLimit,affinityFor,fedAffinity,feedGainOf,petCareRules,petMaxLevel,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petRaidKinds,isRaidPet,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
+import {petBagLimit,petStorageLimit,affinityFor,fedAffinity,feedGainOf,petCareRules,petMaxLevel,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petRaidKinds,isRaidPet,petStageNames,levelProgress,petNameMax,type PetEggKind,type PetStage} from '../lib/domain/pet-catalog';
 import {petBondBonus,petCompanionCoins,petTalents,talentStrength} from '../lib/domain/pet-buffs';
 import {FamilyStage,StageModeSwitch,atHome,useStageMode} from './pet-family';
 import {natureEffect,natureIds,natureOdds,natureTierNames,petNatures} from '../lib/domain/pet-natures';
@@ -323,11 +323,15 @@ function PetNature({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Prop
 export function PetBook({data}:{data:ClubData}){
  const pets=data.treasureShop.pets,pct=(c:number)=>`${Math.round(c*1000)/10}%`;
  const odds=new Map<string,string>([...pets.eggOdds.map(o=>[o.kind,`灵蛋 ${pct(o.chance)}`] as [string,string]),...(pets.pokeEgg?.odds??[]).map(o=>[o.kind,`宝可梦灵蛋 ${pct(o.chance)}`] as [string,string]),...petRaidKinds.map(kind=>{const o=pets.kunlunEgg?.odds.find(x=>x.kind===kind);return [kind,'首领战奖励'+(o?` · 昆仑灵蛋 ${pct(o.chance)}`:'')] as [string,string]})]);
+ for(const o of pets.shanhaiEgg?.odds??[]){
+  odds.set(o.kind,[odds.get(o.kind),'山海经蛋 '+pct(o.chance)].filter(Boolean).join(' · '));
+ }
  const how=(kind:string,pool:string)=>[pool==='draw'?'免费领取':'',odds.get(kind)??'',pool==='gift'&&!isRaidPet(kind)?'宗主赠予':''].filter(Boolean).join(' · ');
  const collection=[...pets.items,...(pets.storage??[]),...(pets.waiting??[])];
+ const available=new Set([pets.eggOdds,pets.pokeEgg?.odds,pets.shanhaiEgg?.odds,pets.kunlunEgg?.odds].flatMap(list=>list?.map(o=>o.kind)??[]));
  const listed=petCatalog.filter(c=>odds.has(c.id)),owned=new Set(collection.map(x=>x.kind).filter(k=>odds.has(k)));
- const tier={draw:'常见',rare:'珍稀',gift:'稀有'} as Record<string,string>;
- return <section className="pet-ring pet-book" aria-label="灵宠图鉴"><p className="pet-note">灵蛋里抽得到的共 {listed.filter(c=>!isRaidPet(c.id)).length} 种 · 首领战奖励 {petRaidKinds.length} 种 · 你已有 {owned.size} 种</p>
+ const tier={draw:'常见',rare:'珍稀',gift:'稀有',shanhai:'山海'} as Record<string,string>;
+ return <section className="pet-ring pet-book" aria-label="灵宠图鉴"><p className="pet-note">灵蛋里抽得到的共 {available.size} 种 · 首领战奖励 {petRaidKinds.length} 种 · 你已有 {owned.size} 种</p>
   {listed.map(c=>{const mine=collection.filter(x=>x.kind===c.id).length,edge=Math.round((edgeOf(c.id)-1)*100);
    return <div className={'pet-card pet-book-row'+(mine?'':' missing')} key={c.id}><span className="pet-book-forms" aria-hidden="true">{(['baby','adult','ascend'] as const).map(st=><PetMark key={st} kind={c.id} stage={st} size="ring"/>)}</span>
     <div><b>{c.label}{mine>0&&<em>已有 {mine} 只</em>}</b><small>{tier[c.pool]??''} · {c.element}{edge>0?` · 斗法 +${edge}%`:''}</small><small>{how(c.id,c.pool)}</small></div></div>;})}
@@ -483,16 +487,23 @@ export function PetEggCard({data,open,busy}:{data:ClubData;open:CardContext['ope
  const pets=data.treasureShop.pets;
  return <>
   <EggBuy data={data} open={open} busy={busy} name="灵蛋" egg="spirit" price={pets.eggPrice} odds={pets.eggOdds}/>
-  {/* 宝可梦灵蛋 (中等奖池): one of the four 宝可梦, each 25% */}
   {pets.pokeEgg&&<EggBuy data={data} open={open} busy={busy} name="宝可梦灵蛋" egg="poke" price={pets.pokeEgg.price} odds={pets.pokeEgg.odds}/>}
+  {pets.shanhaiEgg&&<EggBuy data={data} open={open} busy={busy} name="山海经蛋" egg="shanhai" price={pets.shanhaiEgg.price} odds={pets.shanhaiEgg.odds}/>}
   {/* 昆仑灵蛋: only once a 首领战 is over (lib/domain/pets.ts kunlunEggOpen) */}
   {pets.kunlunEgg&&<EggBuy data={data} open={open} busy={busy} name="昆仑灵蛋" egg="kunlun" price={pets.kunlunEgg.price} odds={pets.kunlunEgg.odds}/>}
  </>;
 }
-function EggBuy({data,open,busy,name,egg,price,odds:list}:{data:ClubData;open:CardContext['open'];busy:boolean;name:string;egg:'spirit'|'poke'|'kunlun';price:number;odds:readonly {kind:string;chance:number}[]}){
+function EggBuy({data,open,busy,name,egg,price,odds:list}:{data:ClubData;open:CardContext['open'];busy:boolean;name:string;egg:PetEggKind;price:number;odds:readonly {kind:string;chance:number}[]}){
  const pets=data.treasureShop.pets,full=bagFull(pets)&&storageFull(pets),poor=data.treasureShop.balance<price;
- const odds=list.map(o=>`${label(o.kind)} ${Math.round(o.chance*1000)/10}%`).join('、');
- const buy=()=>open(`购买${name}`,'petEggBuy',{egg,expectedPrice:price},[],v=>({...(v.egg==='poke'||v.egg==='kunlun'?{egg:v.egg}:{}),expectedPrice:v.expectedPrice}),
+ const grouped=new Map<string,string[]>();
+ for(const o of list){
+  const percent=(Math.round(o.chance*1000)/10)+'%';
+  if(!grouped.has(percent))grouped.set(percent,[]);
+  grouped.get(percent)!.push(label(o.kind));
+ }
+ const odds=egg==='shanhai'?[...grouped].map(([pct,names])=>'每种 '+pct+'　'+names.join('、')).join('\n'):list.map(o=>`${label(o.kind)} ${Math.round(o.chance*1000)/10}%`).join('、');
+ const buy=()=>open(`购买${name}`,'petEggBuy',{egg,expectedPrice:price},[],v=>({...(egg==='spirit'?{}:{egg}),expectedPrice:v.expectedPrice}),
+  egg==='shanhai'?`买 1 颗山海经蛋，花费 ${count(price)} 羽币。\n可能重复。${bagFull(pets)?'背包已满，灵蛋会存入仓库。':pets.nest?'孵化巢已有蛋，新蛋会留在背包。':'孵化巢空着时自动放入。'}\n\n${odds}\n\n囊中 ${count(data.treasureShop.balance)} 羽币，买下后剩 ${count(data.treasureShop.balance-price)} 羽币。`:
   `买 1 颗${name}，${count(price)} 羽币，随机孵出一只灵宠，可能和已有的重复。概率：${odds}。${bagFull(pets)?'背包已满，灵蛋会存入仓库。':'孵化巢空着就直接放进去。'}囊中现有 ${count(data.treasureShop.balance)} 羽币。`);
- return <div className="pet-card pet-egg-buy"><span className={'pet-dot gold egg-'+egg} aria-hidden="true"/><div><b>{name}</b><small>随机一只 · {count(price)} 羽币 · 背包 {pets.items.length}/{petBagLimit} · 仓库 {pets.storage?.length??0}/{petStorageLimit}</small></div><button type="button" className="secondary" disabled={busy||full||poor} onClick={buy}>{full?'背包和仓库已满':poor?'羽币不够':'买下'}</button></div>;
+ return <div className="pet-card pet-egg-buy"><span className={'pet-dot gold egg-'+egg} aria-hidden="true"/><div><b>{name}</b><small>随机一只 · {count(price)} 羽币<span className="pet-egg-space">背包 {pets.items.length}/{petBagLimit} · 仓库 {pets.storage?.length??0}/{petStorageLimit}</span></small></div><button type="button" className="secondary" disabled={busy||full||poor} onClick={buy}>{full?'背包和仓库已满':poor?'羽币不够':'买下'}</button></div>;
 }

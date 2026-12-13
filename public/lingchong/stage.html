@@ -86,6 +86,7 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
 <script src="kit.js?v=20261213plush1&fit=1"></script>
 <script src="styles.js?v=20261213plush1"></script>
 <script src="shanhai.js?v=20261213plush1"></script>
+<script src="mythic.js?v=20261213plush1"></script>
 <script src="glb-pets.js?v=20261213plush1"></script>
 <script src="pets/qing.js?v=20261213plush1"></script>
 <script src="pets/fire.js?v=20261213plush1"></script>
@@ -110,6 +111,14 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
 <script src="pets/fuzhu.js?v=20261213plush1"></script>
 <script src="pets/bifang.js?v=20261213plush1"></script>
 <script src="pets/dijiang.js?v=20261213plush1"></script>
+<script src="pets/qinglong.js?v=20261213plush1"></script>
+<script src="pets/zhuque.js?v=20261213plush1"></script>
+<script src="pets/zhulong.js?v=20261213plush1"></script>
+<script src="pets/qiongqi.js?v=20261213plush1"></script>
+<script src="pets/taowu.js?v=20261213plush1"></script>
+<script src="pets/taotie.js?v=20261213plush1"></script>
+<script src="pets/xiezhi.js?v=20261213plush1"></script>
+<script src="pets/pixiu.js?v=20261213plush1"></script>
 <script src="pets/puni.js?v=20261213plush1"></script>
 <script src="pets/feiyue.js?v=20261213plush1"></script>
 <script>
@@ -945,17 +954,7 @@ soundBtn.addEventListener('click', () => { soundOn = !soundOn; store.set('sound'
 soundUi();
 buildPet();
 ui();
-// 只给演武场访客预览按需注册一只。灵宠园、桌宠与全家福不加载试用名录。
-const trialKind=new URLSearchParams(location.search).get('trial');
-const stageReady=()=>toParent({type:'lc:ready'});
-if (trialKind && ['qinglong','zhuque','zhulong','qiongqi','taowu','taotie','xiezhi','pixiu'].includes(trialKind)) {
-  const load=(src,done)=>{
-    const node=document.createElement('script');
-    node.src=src; node.onload=done; node.onerror=()=>toParent({type:'lc:unavailable'});
-    document.head.appendChild(node);
-  };
-  load('mythic.js?v=20261213practice1',()=>load('pets/'+trialKind+'.js?v=20261213plush1',stageReady));
-} else stageReady();
+toParent({ type: 'lc:ready' });
 }
 }
 </script>

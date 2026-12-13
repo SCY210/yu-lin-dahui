@@ -1,18 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {battleRulesVersion,choose,fight,movesOf,petMaxHp,side,skillsAt,type BattleHit,type BattleStep,type Side,type SkillId} from '../lib/domain/pet-battle-rules';
+import {battleRulesVersion,carrySkillLevels,choose,currentStudio,fight,movesOf,petMaxHp,side,skillsAt,snapshotSkills,type BattleHit,type BattleStep,type Side,type SkillId} from '../lib/domain/pet-battle-rules';
 import {applyDuelMove,duelElement,startDuel} from '../lib/domain/pet-duel-rules';
-import {practicePet,practiceFighter,practiceSkills,selectionIssue} from '../lib/client/pet-practice';
-import {arenaSrc} from '../app/pet-arena';
-import {practiceBeasts,isTrialKind,type BattleKind as PetKind} from '../lib/domain/pet-trial';
+import {fightLearning} from '../lib/domain/pet-skills';
+import {teamFight} from '../lib/domain/pet-team-battle';
 import {manualFight} from '../lib/domain/pet-manual-battle';
-import {castMyth,isMythMove,mythChoice,mythDefense,mythFactor,mythHint,mythPower,mythSkills,mythStatus,observeMyth,type MythKind,type MythMove} from '../lib/domain/pet-myths';
-import {isPetKind,petKinds,petCatalog,petEggOdds,petDrawPool,petGiftKinds,petEggKinds,petPokeEggOdds,petKunlunEggOdds} from '../lib/domain/pet-catalog';
-import {petGiftInput,petEggBuyInput} from '../lib/domain/pets';
+import {bossFighter,raidFight} from '../lib/domain/pet-raid-rules';
+import {castMyth,isMythMove,mythChoice,mythDefense,mythFactor,mythHint,mythPower,mythSince,mythSkills,mythStatus,observeMyth,type MythKind,type MythMove} from '../lib/domain/pet-myths';
+import type {PetKind,PetRecord} from '../lib/domain/pet-catalog';
 
 const kinds=Object.keys(mythSkills) as MythKind[];
 const fighter=(kind:PetKind,max=petMaxHp(kind,'ascend',20))=>({kind,stage:'ascend' as const,hp:max,max,level:20,name:kind,petId:kind});
-const unit=(kind:PetKind)=>side({...fighter(kind,1000),practiceMyth:true},battleRulesVersion);
+const unit=(kind:PetKind)=>side(fighter(kind,1000),mythSince);
 function cast(me:Side,id:MythMove,foe=unit('tiger'),damage=10){
  const step:Pick<BattleStep,'note'|'heal'>={},hits:BattleHit[]=[],factors:number[]=[];
  castMyth(me,foe,id,1,step,hits,n=>{factors.push(n);foe.hp=Math.max(0,foe.hp-damage);return {damage,...(!damage?{immune:true}:{})}});
@@ -22,7 +21,7 @@ const observe=(me:Side,id:SkillId,cd:number,before=me.hp)=>observeMyth(me,{id,cd
 const hint=(me:Side,foe:Side,id:SkillId)=>mythHint(me,foe,movesOf(me.f).find(s=>s.id===id)!);
 
 test('十一只山海灵宠各有四个独立招式，失手或被免疫时不消耗本命状态',()=>{
- assert.equal(kinds.length,11);
+ assert.ok(battleRulesVersion>=mythSince);assert.equal(kinds.length,11);
  assert.equal(new Set(Object.values(mythSkills).flat().map(x=>x.id)).size,44);
  for(const kind of kinds){
   const me=unit(kind),foe=unit('baize');
@@ -39,41 +38,39 @@ test('十一只山海灵宠各有四个独立招式，失手或被免疫时不�
  }
 });
 
-test('山海试用仅在本机演武场可用，不能作为服务端的发放或购买参数',()=>{
- assert.equal(practiceBeasts.length,8);
- assert.deepEqual(petEggKinds,['spirit','poke','kunlun']);
- assert.equal(petEggBuyInput.safeParse({egg:'shanhai',expectedPrice:300,requestId:crypto.randomUUID()}).success,false);
- for(const {id} of practiceBeasts){
-  assert.ok(isTrialKind(id));assert.equal(isPetKind(id),false);
-  assert.ok(!new Set<string>([...petKinds,...petCatalog.map(p=>p.id),...petGiftKinds,...petDrawPool,...[...petEggOdds,...petPokeEggOdds,...petKunlunEggOdds].map(o=>o.kind)]).has(id));
-  assert.equal(petGiftInput.safeParse({playerId:'B',kind:id}).success,false);
-  for(const stage of ['baby','adult','ascend'] as const){
-   const trial=practicePet(id,stage,15);
-   const preview=practiceFighter(trial,'practice-0-0');
-   assert.equal(preview.practiceMyth,true);assert.equal(selectionIssue(trial),'');
-   assert.equal(preview.moves?.length,stage==='baby'?2:stage==='adult'?3:4);
-   assert.match(arenaSrc(preview,fighter('tiger')),/trial=shanhai/);
-  }
- }
-});
-
-test('原有帝江、毕方、夫诸只在主动选择新招时进入试用，原版选宠和战报不变',()=>{
- const old={dijiang:['flap','soar','swallow','nine'],bifang:['basic','spark','foxfire','ember'],fuzhu:['basic','veil','surge','nourish']} as const;
+const old={
+ dijiang:['flap','soar','swallow','nine'],
+ bifang:['basic','spark','foxfire','ember'],
+ fuzhu:['basic','veil','surge','nourish']
+} as const;
+test('旧三灵的技能等级和自选配招按槽位承接，旧战报保留旧技能，其他同名招式不受影响',()=>{
  for(const kind of Object.keys(old) as (keyof typeof old)[]){
-  const plain=practicePet(kind,'ascend',16),trial=practicePet(kind,'ascend',16,'calm',true);
-  assert.deepEqual(plain.moves,old[kind]);assert.deepEqual(skillsAt(kind,'ascend').map(s=>s.id),old[kind]);
-  assert.ok(practiceSkills(trial).every(x=>isMythMove(x.id)));assert.ok(!plain.practiceMyth);
-  const a=practiceFighter(plain,'practice-0-0'),b=practiceFighter(trial,'practice-1-0');
-  assert.equal(side(a,battleRulesVersion).myth,undefined);assert.equal(side(b,battleRulesVersion).myth?.phase,0);
-  assert.ok(!arenaSrc(a,fighter('wolf')).includes('trial='));
-  for(const v of [32,43,45,46,battleRulesVersion]){
-   const r=fight(a,fighter('wolf'),73,v);
-   assert.ok(r.steps.every(s=>!isMythMove(s.move)));
-   assert.deepEqual(movesOf(a,v).map(x=>x.id),old[kind]);
-  }
-  assert.equal(selectionIssue({...plain,moves:trial.moves}),'招式已变更，请重置配招');
+  const ids=old[kind],next=mythSkills[kind].map(s=>s.id);
+  const skills=Object.fromEntries(ids.map((id,i)=>[id,i+2]));
+  const moves=[ids[3],ids[0],ids[2],'pojun'] as SkillId[];
+  const p:PetRecord={id:kind,source:'gift',kind,at:1,affinity:0,skills,loadout:moves,arts:['pojun']};
+  const learned=fightLearning(p,'ascend');
+  assert.deepEqual(learned.moves,[next[3],next[0],next[2],'pojun']);
+  assert.deepEqual(next.map(id=>learned.skills![id]),[2,3,4,5]);
+  assert.equal(carrySkillLevels(kind,{...skills,[next[0]]:4})![next[0]],4);
+  assert.equal((p.skills as Record<string,number>)[next[0]],undefined);
+  const prev={...fighter(kind),skills,moves,arts:p.arts};
+  assert.deepEqual(skillsAt(kind,'ascend',47).map(x=>x.id),ids);
+  assert.equal(side(prev,47).myth,undefined);
+  assert.deepEqual(new Set(movesOf(prev,47).map(x=>x.id)),new Set(moves));
+  const trace=fight(prev,fighter('wolf'),73,47);
+  assert.ok(trace.steps.some(x=>x.by===0));
+  assert.ok(trace.steps.every(x=>x.by!==0||!isMythMove(x.move)));
+  assert.deepEqual(trace,fight(prev,fighter('wolf'),73,47));
+  const studio={revision:3,edits:{[kind+'/'+ids[1]]:{replace:false,power:1.55}},arts:{}};
+  const sw=currentStudio(studio)!;
+  assert.ok(studio.edits[kind+'/'+ids[1]]);
+  assert.ok(!sw.edits[kind+'/'+ids[1]]);
+  assert.equal(snapshotSkills(kind,'ascend',[],studio)?.[next[1]]?.power,1.55);
  }
- assert.equal(duelElement('bifang','qing'),duelElement('bifang','qing',46));
+ assert.deepEqual(carrySkillLevels('kun',{swallow:4}),{swallow:4});
+ assert.deepEqual(carrySkillLevels('fire',{spark:3}),{spark:3});
+ assert.equal(duelElement('bifang','qing',48),duelElement('bifang','qing',47));
 });
 
 test('帝江只在落点给奖励，越拍不补发；秘术不走拍，无法偷用未带的技能',()=>{
@@ -88,7 +85,7 @@ test('帝江只在落点给奖励，越拍不补发；秘术不走拍，无法�
  assert.equal(cast(me,'djTrio').factors[0],1);assert.equal(me.myth!.phase,1);assert.equal(me.hp,650);
  me.f.arts=['pojun','wanjian'];me.f.moves=['djPair','djTap','pojun','wanjian'];me.myth!.phase=2;
  assert.ok(!movesOf(me.f).some(x=>x.id==='djDrum'));
- assert.equal(choose(me,foe,()=>.6,battleRulesVersion).id,'djTap');
+ assert.equal(choose(me,foe,()=>.6,48).id,'djTap');
  me.f.sheet={djTap:{replace:true,power:1.02}};
  assert.equal(mythChoice(me,foe,movesOf(me.f)),undefined);assert.equal(hint(me,foe,'djTap'),'');
 });
@@ -149,8 +146,8 @@ test('穷奇、梼杌、饕餮、獬豸、貔貅的资源都有限制，不能�
 });
 
 test('真实约战里秘术不走拍，技能免疫不走拍，切换和跳过不会自行激活火兆',()=>{
- const me={...fighter('dijiang',3000),practiceMyth:true as const},enemy={...fighter('bifang',3000),practiceMyth:true as const};
- const st=startDuel([{playerId:'A',pets:[{...me,arts:['pojun'],moves:['pojun','djDrum','djTrio','djTap']},fighter('wolf')]},{playerId:'B',pets:[enemy]}],10,battleRulesVersion);
+ const me=fighter('dijiang',3000),enemy=fighter('bifang',3000);
+ const st=startDuel([{playerId:'A',pets:[{...me,arts:['pojun'],moves:['pojun','djDrum','djTrio','djTap']},fighter('wolf')]},{playerId:'B',pets:[enemy]}],10,48);
  const a=st.sides[0].pets[0],b=st.sides[1].pets[0];
  st.turn=0;
  applyDuelMove(st,0,{type:'skill',skill:'pojun'});assert.equal(a.myth!.phase,0);
@@ -161,17 +158,23 @@ test('真实约战里秘术不走拍，技能免疫不走拍，切换和跳过�
  st.turn=0;applyDuelMove(st,0,{type:'switch',to:1});assert.equal(b.myth!.phase,1);
 });
 
-test('十一只山海试用的练习对战能手动操作、自动托管和换宠',()=>{
- const v=battleRulesVersion;
+test('两套引擎、自动托管、三对三、首领战可确定性回放，状态不能串到下一场',()=>{
+ const opponents=[fighter('baize'),fighter('feiyue'),fighter('turtle')];
  for(const [i,kind] of kinds.entries()){
-  const hero=practiceFighter(practicePet(kind,'ascend',20,'calm',true),'practice-0-0'),foe=fighter('tiger');
-  const st=manualFight([hero],[foe],356,v,[],true);
-  assert.deepEqual(st,manualFight([hero],[foe],356,v,[{type:'auto'}],true));
-  assert.ok(st.end&&st.steps.some(x=>x.by===0&&x.kind==='skill'&&x.move&&isMythMove(x.move)));
-  const a=[hero,fighter('wolf'),fighter('kun')],b=[foe,fighter('feiyue'),practiceFighter(practicePet(kinds[(i+1)%kinds.length],'ascend',20,'calm',true),'practice-1-2')];
-  const team=manualFight(a,b,49,v,[{type:'switch',to:1}],true);
-  assert.ok(team.end);
+  const hero=fighter(kind),foe=opponents[i%3];
+  const result=fight(hero,foe,113,48);assert.deepEqual(result,fight(hero,foe,113,48));
+  assert.ok(result.steps.some(x=>x.by===0&&isMythMove(x.move)));
+  const manual=manualFight([hero],[foe],356,48,[],true);
+  assert.deepEqual(manual,manualFight([hero],[foe],356,48,[{type:'auto'}],true));
+  assert.ok(manual.end&&manual.steps.some(x=>x.by===0&&x.kind==='skill'&&x.move&&isMythMove(x.move)));
+  const trio=[hero,fighter(kinds[(i+1)%kinds.length]),fighter(kinds[(i+2)%kinds.length])];
+  const team=teamFight(trio,opponents,118,48);
+  assert.deepEqual(team,teamFight(trio,opponents,118,48));
   for(const p of team.sides.flatMap(s=>s.pets))assert.ok(Number.isInteger(p.hp)&&p.hp>=0&&p.hp<=p.f.max);
+  const boss=bossFighter({kind:'baize',name:'白泽',level:20,max:15000,hp:15000,boost:1,guard:1});
+  const raid=raidFight(trio,boss,645,48);
+  assert.deepEqual(raid,raidFight(trio,boss,645,48));
+  assert.ok(raid.damage>0&&raid.boss>=0);
   assert.equal(unit(kind).myth!.phase,0);
  }
 });

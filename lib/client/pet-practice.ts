@@ -1,6 +1,4 @@
-import {petMaxLevel} from '../domain/pet-catalog';
-import {battleInfo as petInfo,isTrialKind,type BattleKind as PetKind} from '../domain/pet-trial';
-import {isMyth} from '../domain/pet-myths';
+import {petInfo,petMaxLevel,type PetKind} from '../domain/pet-catalog';
 import {artSlots,artsFor,skillsAt,skillMaxLevel,loadoutSize,isArt,movesOf,petMaxHp,petDefense,snapshotSkills,type FightStage,type SkillId} from '../domain/pet-battle-rules';
 import type {Studio} from '../domain/pet-design';
 import type {NatureId} from '../domain/pet-natures';
@@ -8,22 +6,19 @@ import type {DuelFighter} from '../domain/pet-duel-rules';
 
 /** 练习只用本机副本。没有球友标识、钱包、战绩或结算入口。 */
 export type PracticePet={
- kind:PetKind;stage:FightStage;level:number;nature:NatureId;practiceMyth?:true;
+ kind:PetKind;stage:FightStage;level:number;nature:NatureId;
  skills:Partial<Record<SkillId,number>>;moves:SkillId[];
 };
 export type PracticeTeams=[PracticePet[],PracticePet[]];
 export type PracticeSize=1|2|3;
 
-export const trialOriginals=['dijiang','bifang','fuzhu'] as const;
-export function practicePet(kind:PetKind,stage:FightStage,level:number,nature:NatureId='calm',trial=false):PracticePet{
- const useTrial=isTrialKind(kind)||trial&&isMyth(kind);
- return {kind,stage,level,nature,...(useTrial?{practiceMyth:true}:{}),skills:{},moves:skillsAt(kind,stage,undefined,useTrial).map(s=>s.id)};
+export function practicePet(kind:PetKind,stage:FightStage,level:number,nature:NatureId='calm'):PracticePet{
+ return {kind,stage,level,nature,skills:{},moves:skillsAt(kind,stage).map(s=>s.id)};
 }
-export const practiceSkills=(p:PracticePet)=>skillsAt(p.kind,p.stage,undefined,p.practiceMyth);
 
 /** 与正式斗法一样处理本命技能、五行秘术和当前可用的自制秘术。 */
 export function practiceOptions(p:PracticePet,studio?:Studio){
- const own=practiceSkills(p).map(s=>s.id);
+ const own=skillsAt(p.kind,p.stage).map(s=>s.id);
  const arts=artSlots[p.stage]?artsFor(p.kind,studio):[];
  return [...own,...arts].map(id=>{
   const selected=isArt(id)?[id]:[];
@@ -35,7 +30,7 @@ export function practiceOptions(p:PracticePet,studio?:Studio){
 
 export function selectionIssue(p:PracticePet,studio?:Studio){
  if(!Number.isInteger(p.level)||p.level<1||p.level>petMaxLevel)return '等级须在 1 到 '+petMaxLevel+' 之间';
- const own=practiceSkills(p),arts=artsFor(p.kind,studio);
+ const own=skillsAt(p.kind,p.stage),arts=artsFor(p.kind,studio);
  const chosen=new Set(p.moves);
  if(chosen.size!==p.moves.length||chosen.size>loadoutSize)return '技能不能重复，最多带 '+loadoutSize+' 招';
  if(p.moves.some(id=>!own.some(m=>m.id===id)&&!(isArt(id)&&arts.includes(id))))return '招式已变更，请重置配招';
@@ -55,7 +50,7 @@ export function practiceFighter(p:PracticePet,id:string,studio?:Studio):DuelFigh
  for(const [key,value] of Object.entries(p.skills)){
   if(value!==undefined&&Number.isInteger(value)&&value>=1&&value<=skillMaxLevel)skills[key as SkillId]=value;
  }
- return {kind,stage,level,nature,...(p.practiceMyth?{practiceMyth:true as const}:{}),petId:id,name:petInfo(kind)!.label,moves:[...p.moves],skills,
+ return {kind,stage,level,nature,petId:id,name:petInfo(kind)!.label,moves:[...p.moves],skills,
   arts,sheet,defense:petDefense(kind,stage,level),hp:max,max};
 }
 

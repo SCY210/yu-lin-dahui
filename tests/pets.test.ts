@@ -9,7 +9,7 @@ import {levelFactor,petStats} from '../lib/domain/pet-battle-rules';
 import {giftPackNotices,treasureGiftPack} from '../lib/domain/gift-packs';
 import {petGardenView} from '../lib/domain/pet-garden';
 import {migratePetLevelCurve,petRarityCurveSince} from '../lib/domain/pet-level-curve';
-import {affinityFor,fedAffinity,levelProgress,petBreakItem,petCatalog,petLevel,petMaxLevel,petRaidKinds,petPokeEggOdds,petKunlunEggOdds,isRaidPet,plainAffinityFor,sameElement} from '../lib/domain/pet-catalog';
+import {drawShanhaiEgg,shanhaiEggOdds,shanhaiPool,affinityFor,fedAffinity,levelProgress,petBreakItem,petCatalog,petLevel,petMaxLevel,petRaidKinds,petPokeEggOdds,petKunlunEggOdds,isRaidPet,plainAffinityFor,sameElement} from '../lib/domain/pet-catalog';
 import {petBattle,petBattleView,petHp,hpRate} from '../lib/domain/pet-battle';
 import {ropeBlock} from '../lib/domain/pet-capture';
 import {projectClubState} from '../lib/club-view';
@@ -284,7 +284,7 @@ test('the owner sets the 灵蛋 and 催灵火 prices; they apply from the next p
  assert.equal(treasureBalance(s,'B'),300);assert.equal(s.treasureLedger.at(-1)!.delta,-200);assert.equal((s.audits.at(-1)!.changes as {price?:number}).price,200);assert.ok(egg.id);
  await apply(s,owner,'petPotionPrice',{heal:20,revive:40,fruit:6},t0);
  assert.equal(view(s,'B',t0).eggPrice,200,'an older page that leaves 灵蛋 out keeps its price');
- assert.match(s.audits.at(-1)!.reason!,/灵蛋 200、宝可梦灵蛋 100、昆仑灵蛋 100、催灵火 200、悟道丹 30、蟠桃 100、洗心丹 100、伏魔丹 30、回元丹 20 羽币/);
+ assert.match(s.audits.at(-1)!.reason!,/灵蛋 200、宝可梦灵蛋 100、昆仑灵蛋 100、催灵火 200、悟道丹 30、蟠桃 100、洗心丹 100、伏魔丹 30、回元丹 20、山海经蛋 300 羽币/);
  // 催灵火 on the egg that went into the nest
  assert.equal(view(s,'B',t0).quicken.price,200);
  await apply(s,owner,'petPotionPrice',{heal:20,revive:40,quicken:50},t0);
@@ -508,6 +508,75 @@ test('昆仑灵蛋 opens in the shop once a 首领战 is over, won or not: 霜�
  assert.equal(treasureBalance(s,'B'),300);assert.equal(s.treasureLedger.at(-1)!.reason,'昆仑灵蛋');
  await apply(s,owner,'petPotionPrice',{heal:20,revive:40,kunlunEgg:80},t0);
  assert.equal(view(s,'B',t0).kunlunEgg?.price,80);assert.equal(view(s,'B',t0).pokeEgg.price,100,'the 宝可梦灵蛋 keeps its own price');
+});
+
+test('山海经蛋共 18 兽、3 只普通灵宠，每一签对应的品种和公示概率一致',()=>{
+ const kinds=['tiger','turtle','qilin','phoenix','kun','taowu','xiezhi','qinglong','zhuque','zhulong','qiongqi','taotie','pixiu','feiyue','baize','dijiang','bifang','fuzhu'];
+ assert.deepEqual(shanhaiPool,kinds);
+ const all=[...petDrawPool,...kinds];
+ assert.equal(new Set(all).size,21);
+ const drawn=new Map<string,number>();
+ for(let i=0;i<10000;i++){
+  const kind=drawShanhaiEgg(()=>(i+.5)/10000);
+  drawn.set(kind,1+(drawn.get(kind)??0));
+ }
+ assert.deepEqual([...drawn.keys()],all);
+ assert.deepEqual([...drawn.values()],[...Array(3).fill(500),...Array(7).fill(1000),...Array(6).fill(200),...Array(5).fill(60)]);
+ assert.deepEqual(shanhaiEggOdds.map(o=>[o.kind,o.chance]),[...drawn].map(([kind,tickets])=>[kind,tickets/10000]));
+ for(const [x,k] of [[0,'qing'],[.15,'tiger'],[.85,'qinglong'],[.97,'feiyue'],[.976,'baize'],[.982,'dijiang'],[.988,'bifang'],[.994,'fuzhu'],[1-Number.EPSILON,'fuzhu']] as const)assert.equal(drawShanhaiEgg(()=>x),k);
+ for(const x of [NaN,-.01,1,Infinity])assert.throws(()=>drawShanhaiEgg(()=>x),/随机值/);
+ assert.equal(petEggOdds.length,9);assert.equal(petPokeEggOdds.length,4);assert.equal(petKunlunEggOdds.length,4);
+ for(const kind of petCatalog.filter(p=>p.pool==='shanhai').map(p=>p.id)){
+  const s=fixture();
+  assert.throws(()=>petGift(s,acct(s,'A'),{kind,playerId:'B'},t0),/商店购买/);
+  assert.ok(![...petDrawPool,...[...petEggOdds,...petPokeEggOdds,...petKunlunEggOdds].map(o=>o.kind)].includes(kind));
+ }
+});
+
+test('山海经蛋沿用余额、背包和仓库、孵化与原价回售，重复请求不重新抽取',async()=>{
+ const s=fixture(),owner=acct(s,'A'),b=acct(s,'B'),get=()=>view(s,'B',t0+100);
+ const order=()=>({egg:'shanhai',expectedPrice:300,requestId:crypto.randomUUID()});
+ assert.equal(get().shanhaiEgg.price,300);assert.equal(get().kunlunEgg,undefined);
+ assert.deepEqual(get().shanhaiEgg.odds,shanhaiEggOdds.map(({kind,chance})=>({kind,chance})));
+ const never=()=>{throw Error('不应抽取')};
+ assert.throws(()=>petEggBuy(s,b,order(),t0,never),/羽币不足/);
+ treasureGrant(s,owner,{playerId:'B',amount:1200,reason:'测试',requestId:crypto.randomUUID()},t0);
+ const c=order(),first=petEggBuy(s,b,c,t0+1,()=>.85);
+ assert.equal(petEggBuy(s,b,c,t0+2,never).id,first.id);
+ assert.deepEqual([first.kind,first.source,first.price,get().nest,treasureBalance(s,'B')],['qinglong','shop',300,first.id,900]);
+ assert.equal(s.treasureLedger.at(-1)?.reason,'山海经蛋');
+ assert.equal(s.audits.filter(x=>x.action==='petEggBuy').length,1);
+ const second=petEggBuy(s,b,order(),t0+3,()=>.976);
+ assert.equal(second.kind,'baize');assert.equal(get().nest,first.id);
+ assert.equal(get().items.find(x=>x.id===second.id)?.sellPrice,150);
+ const deputy=acct(s,'C');deputy.role='admin';
+ const change={heal:20,revive:40,shanhaiEgg:433};
+ await assert.rejects(apply(s,deputy,'petPotionPrice',change,t0+4),/只有宗主/);
+ await apply(s,owner,'petPotionPrice',change,t0+5);
+ await apply(s,owner,'petPotionPrice',{heal:20,revive:40,egg:65},t0+6);
+ assert.equal(get().shanhaiEgg.price,433);assert.equal(get().eggPrice,65);assert.equal(get().pokeEgg.price,100);
+ assert.throws(()=>petEggBuy(s,b,order(),t0+7,never),/山海经蛋价格已更新/);
+ const sale={petId:second.id,requestId:crypto.randomUUID()};
+ petEggSell(s,b,sale,t0+8);petEggSell(s,b,sale,t0+8);
+ assert.equal(treasureBalance(s,'B'),750);
+ const third=petEggBuy(s,b,{...order(),expectedPrice:433},t0+9,()=>0);
+ assert.equal(third.kind,'qing');assert.equal(get().items.find(x=>x.id===third.id)?.sellPrice,216);
+ petQuicken(s,b,{petId:first.id,requestId:crypto.randomUUID(),expectedPrice:get().quicken.price},t0+10);
+ petHatch(s,b,{petId:first.id},t0+11);
+ assert.equal(get().items.find(x=>x.id===first.id)?.stage,'baby');
+ const h=holding(s.players.find(p=>p.id==='B')!);
+ while(h.items.length<6)h.items.push({...third,id:crypto.randomUUID()});
+ treasureGrant(s,owner,{playerId:'B',amount:900,reason:'测试',requestId:crypto.randomUUID()},t0+11);
+ const stored=petEggBuy(s,b,{...order(),expectedPrice:433},t0+12,()=>.982);
+ assert.equal(stored.kind,'dijiang');assert.equal(stored.storage,'stored');
+ assert.equal(get().items.length,6);assert.equal(get().storage[0].id,stored.id);
+ assert.notEqual(get().nest,stored.id);
+ await apply(s,b,'petStorage',{storeId:third.id,takeId:stored.id},t0+13);
+ assert.ok(get().items.some(x=>x.id===stored.id&&x.sellPrice===216));
+ while(h.items.length<26)h.items.push({...third,id:crypto.randomUUID()});
+ const balance=treasureBalance(s,'B');
+ assert.throws(()=>petEggBuy(s,b,{...order(),expectedPrice:433},t0+14,never),/最多放 26/);
+ assert.equal(treasureBalance(s,'B'),balance);
 });
 
 test('亲密 levels get harder, and more so for rarer pets; pets from before keep their level and progress once',()=>{

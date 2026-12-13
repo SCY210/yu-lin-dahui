@@ -1,6 +1,6 @@
-import {isTrialKind,type BattleKind as PetKind} from './pet-trial';
+import {isShanhaiOnly,type PetKind} from './pet-catalog';
 import {baseMissChance,ruleFor,castDesigned,originalRecovery,rebirthFor,designedPower,gradeAdvantage,gradeSave,critRule,foxPhantomMove,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltRule,chargeMultiplier,shellTurns,bookBurst,atlasBonus,atlasPierce,atlasWard,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type BattleHit,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementEdge,elementSteps} from './pet-battle-rules';
-import {castMyth,isMythMove,mythDefense,observeMyth} from './pet-myths';
+import {castMyth,isMythMove,mythDefense,mythSince,observeMyth} from './pet-myths';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
  * Everything here is pure: the room (lib/pet-duel-room.ts) keeps a DuelState, applies each move with applyDuelMove and
@@ -38,7 +38,7 @@ function draw(st:DuelState){
 }
 export function duelElement(a:PetKind,b:PetKind,v:number=battleRulesVersion){
  // 新增八兽沿用单挑的温和克制，避免固定先后手放大五行优势。原灵宠彼此交手仍用原倍率。
- const gentle=isTrialKind(a)||isTrialKind(b);
+ const gentle=v>=mythSince&&(isShanhaiOnly(a)||isShanhaiOnly(b));
  return edgeFactor(elementSteps(a,b,v),gentle?elementEdge:duelElementEdge);
 }
 const pet=(f:DuelFighter,bv:number):PetState=>({...side(f,bv),petId:f.petId,name:f.name,fresh:true,missed:false});

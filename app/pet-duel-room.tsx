@@ -1,8 +1,7 @@
 'use client';
 import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {mythHint,mythStatus} from '../lib/domain/pet-myths';
-import {petStageNames} from '../lib/domain/pet-catalog';
-import {battleInfo as petInfo} from '../lib/domain/pet-trial';
+import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
 import {baizeBook,atlasWard,breaksAtlas,bookFull,isBaize,elementOf,movesOf,skillLevelOf} from '../lib/domain/pet-battle-rules';
 import {duelElement,readySkills,type DuelFighter,type DuelMove,type DuelState} from '../lib/domain/pet-duel-rules';
 import {duelEndText,duelStepText} from '../lib/client/pet-duel';

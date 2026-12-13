@@ -130,6 +130,9 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
 /* round items get a soft highlight instead of a heavy black ring; each egg its own colour */
 .pet-dot{flex:none;border:1.5px solid rgb(28 36 34/.45);box-shadow:inset -3px -4px 0 rgb(0 0 0/.08),inset 3px 3px 0 rgb(255 255 255/.45)}
 .pet-dot.egg-poke{background:linear-gradient(135deg,#ffe0ea,#f58fb0 60%,#7fb6e8)}
+.pet-egg-space{display:inline-block;white-space:nowrap;margin-left:.5em}
+@media(max-width:480px){.pet-egg-space{display:block;margin-left:0}}
+.pet-dot.egg-shanhai{background:linear-gradient(135deg,#dcf6fc,#74b4d7 55%,#556da9)}
 .pet-dot.egg-kunlun{background:linear-gradient(135deg,#e6fff4,#5fc3a0 55%,#2c7a6b)}
 /* the shop: the purse first, then 灵蛋 / 喂养 / 丹药 */
 .pet-purse b{font-size:16px;color:var(--foreground);font-variant-numeric:tabular-nums}
@@ -211,3 +214,4 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
 @media(max-width:480px){.pet-home .pet-tabs button{padding-inline:5px;font-size:14px;min-height:42px}
  .pet-home .pet-tabs{gap:2px}
  .pet-store-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.app-dialog .pet-egg-confirm{white-space:pre-line;text-align:left;line-height:1.75;color:var(--foreground);text-wrap:pretty;word-break:keep-all;overflow-wrap:anywhere}

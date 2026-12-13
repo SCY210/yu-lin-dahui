@@ -220,6 +220,24 @@ try{
  await act(()=>poke[1].props.onClick());
  assert.equal(forms.at(-1).title,'购买宝可梦灵蛋');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{egg:'poke',expectedPrice:100});assert.ok(forms.at(-1).description.includes('皮卡丘 75%'));
  await act(()=>poke[0].props.onClick());assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{expectedPrice:300});
+ // 一种灵宠可从多个蛋池获得，图鉴按种类去重，并保留每条获得途径。
+ const shanhaiEgg={price:300,odds:[{kind:'qing',chance:.05},{kind:'qinglong',chance:.02},{kind:'bifang',chance:.006},{kind:'feiyue',chance:.006},{kind:'baize',chance:.006}]};
+ await mount(data({shanhaiEgg},600));
+ await showTab('商店');
+ const shanhaiBuy=()=>renderer.root.findAll(x=>x.type==='div'&&x.props.className==='pet-card pet-egg-buy').find(row=>text(row).includes('山海经蛋')).findByType('button');
+ await act(()=>shanhaiBuy().props.onClick());
+ const purchase=forms.at(-1);
+ assert.equal(purchase.title,'购买山海经蛋');assert.equal(purchase.action,'petEggBuy');
+ assert.deepEqual(purchase.convert(purchase.values),{egg:'shanhai',expectedPrice:300});
+ for(const line of ['每种 0.6%','焚霄毕方','绯月九尾','昆仑白泽','沧渊青龙','每种 2%','买下后剩 300 羽币'])assert.ok(purchase.description.includes(line),line);
+ await showTab('图鉴');
+ assert.ok(page().includes('灵蛋里抽得到的共 6 种'));
+ const bookRows=renderer.root.findAll(x=>x.props.className?.startsWith?.('pet-card pet-book-row')).map(text);
+ for(const [name,source] of [['青羽灵雀','免费领取 · 灵蛋 80% · 山海经蛋 5%'],['昆仑白泽','首领战奖励 · 山海经蛋 0.6%'],['绯月九尾','山海经蛋 0.6% · 宗主赠予'],['沧渊青龙','山海经蛋 2%']]){
+  const list=bookRows.filter(row=>row.includes(name));assert.equal(list.length,1);assert.ok(list[0].includes(source));
+ }
+ await mount(data({shanhaiEgg},299));await showTab('商店');
+ assert.equal(text(shanhaiBuy()),'羽币不够');assert.ok(shanhaiBuy().props.disabled);
  // 背包与仓库只能双向互换，必须提交两只灵宠的编号。
  const lineup=Array.from({length:6},(_,i)=>pet({id:'slot'+i,stage:'adult',inNest:false,carried:i===0}));
  const waiting=pet({id:'box',name:'九霄',kind:'dragon',inNest:false,stage:'ascend',level:10,health:{hp:32,max:180}});
@@ -240,6 +258,11 @@ try{
  await mount(data({items:lineup,storage:Array.from({length:20},(_,i)=>({...waiting,id:'box'+i}))}));
  await act(()=>button('与仓库互换').props.onClick());assert.equal(forms.at(-1).fields[0].options.length,20);
  await showTab('商店');assert.ok(button('背包和仓库已满').props.disabled);
+ await mount(data({shanhaiEgg,items:lineup,storage:[waiting]},300));await showTab('商店');
+ assert.equal(text(shanhaiBuy()),'买下');await act(()=>shanhaiBuy().props.onClick());
+ assert.ok(forms.at(-1).description.includes('背包已满，灵蛋会存入仓库'));
+ await mount(data({shanhaiEgg,items:lineup,storage:Array.from({length:20},(_,i)=>({...waiting,id:'filled'+i}))},300));await showTab('商店');
+ assert.equal(text(shanhaiBuy()),'背包和仓库已满');assert.ok(shanhaiBuy().props.disabled);
  // The tabs: 背包 first; 斗法 only with battle data; the shop always.
  const fighter=pet({stage:'baby',carried:true,games:3,level:1,affinity:10});
  const battle=f=>({pets:{e1:{hp:40,max:60,full:3600000,wounded:false,spirit:false,wins:1,losses:0}},opponents:[{playerId:'B',name:'阿B',kind:'qilin',stage:'adult',level:3,hp:80,max:100,wounded:false,tired:false,busy:false}],
@@ -336,8 +359,7 @@ try{
 {
   const {readFileSync}=await import('node:fs');
   const versions=['stage','desk','arena'].map(f=>[...readFileSync(`public/lingchong/${f}.html`,'utf8').matchAll(/(?:kit|glb-pets|pets\/[a-z]+|')\.js\?v=(\w+)/g)].map(m=>m[1]));
-  // 灵宠园 25 个注册脚本、两项公共依赖，以及山海试用时动态加载的一个模型。
-  assert.equal(versions[0].length,28);assert.equal(versions[1].length,3);assert.equal(versions[2].length,3);
+  assert.equal(versions[0].length,35);assert.equal(versions[1].length,3);assert.equal(versions[2].length,3);
   assert.equal(new Set(versions.flat()).size,1);
   const assetVersion=readFileSync('public/lingchong/glb-pets.js','utf8').match(/const version = '\?v=(\w+)'/);
   assert.equal(assetVersion?.[1],versions[0][0],'GLB 与加载组件同步更新缓存版本');

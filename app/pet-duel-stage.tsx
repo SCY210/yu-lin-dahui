@@ -1,7 +1,6 @@
 'use client';
 import {useCallback,useEffect,useRef,useState,type ReactNode} from 'react';
-import {petStageNames} from '../lib/domain/pet-catalog';
-import {battleInfo as petInfo} from '../lib/domain/pet-trial';
+import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
 import type {FightStage} from '../lib/domain/pet-battle-rules';
 import type {DuelState,DuelStep} from '../lib/domain/pet-duel-rules';
 import {PetMark} from './pet-mark';

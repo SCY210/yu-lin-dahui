@@ -5,7 +5,7 @@ import {realmLedger} from '../lib/domain/realm-rating';
 import {scoreSeasonGames,seasonGameScope} from '../lib/domain/season-points';
 import {talismanEffects} from '../lib/domain/talismans';
 import {bondPairs} from '../lib/domain/bonds';
-import {carriedAt,madridWeek,talentAt} from '../lib/domain/pet-buffs';
+import {carriedAt,madridWeek,shanhaiBonus,talentAt} from '../lib/domain/pet-buffs';
 import {pointsBreakdown} from '../lib/client/ranking-breakdown';
 import type {PetKind} from '../lib/domain/pet-catalog';
 import type {Event,State} from '../lib/domain/types';
@@ -67,6 +67,22 @@ test('companion coins for taking part, and 燃心 pays the first win of at most 
  assert.deepEqual(petCoins(s,'p2').map(r=>r[0]),['pet_companion','pet_companion','pet_companion','pet_companion'],'a baby has only the companion coin');
  assert.equal(petCoins(s,'p1').length,0,'no pet, no buff');
  assert.ok(s.treasureLedger.some(r=>r.playerId==='p0'&&r.reason.includes('灵宠加成')));
+});
+
+test('山海八兽各自判定球局，每场至多一次，每周至多两场，重复结算不重发',()=>{
+ const win={won:true,margin:6,team:1000,opponent:1050},loss={...win,won:false,margin:-6},close={...win,margin:2};
+ const games={qinglong:[win,win],zhuque:[win,loss,win],zhulong:[win,win],qiongqi:[win],taowu:[loss,loss,loss,win],taotie:[win,win],xiezhi:[close],pixiu:[win,close]};
+ for(const [kind,list] of Object.entries(games)){
+  assert.ok(shanhaiBonus(kind as PetKind,list),kind);
+  assert.equal(shanhaiBonus(kind as PetKind,[loss,{...win,opponent:995}]),false,kind);
+ }
+ assert.equal(shanhaiBonus('pixiu',[win,win]),false);assert.equal(shanhaiBonus('zhulong',[win,loss,win]),false);
+ for(const stage of ['baby','adult','ascend'] as const){
+  const s=coinFixture();give(s,'p0','qinglong',stage);activateAutomaticCoins(s,at-hour);
+  for(let i=0;i<4;i++)activity(s,'t'+i,at+(i+1)*2*hour,[true,true,true,true]);
+  reconcileAutomaticCoins(s,at+12*hour);reconcileAutomaticCoins(s,at+13*hour);
+  assert.deepEqual(petCoins(s).filter(r=>r[0]==='pet_talent').map(r=>r[2]),stage==='baby'?[]:stage==='adult'?[1,1]:[2,2]);
+ }
 });
 
 test('山海三灵按各自胜负条件结算，合拍每场至多三次',()=>{

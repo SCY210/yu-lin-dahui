@@ -2,7 +2,7 @@ import {z} from 'zod';
 import {isClubOwner} from './ownership';
 import {fail,type State,type Account} from './types';
 import {petKinds,petInfo} from './pet-catalog';
-import {artIds,petArts,skillsAt,skillEffectId,type ArtId,type SkillId} from './pet-battle-rules';
+import {currentStudio,artIds,petArts,skillsAt,skillEffectId,type ArtId,type SkillId} from './pet-battle-rules';
 import {artElements,editKey,hostile,statuses,timed,triggers,type CraftedId,type Design,type Studio} from './pet-design';
 
 const percent=z.number().min(0).max(100),power=z.number().min(0).max(8);
@@ -50,7 +50,7 @@ function validate(rule:Design,passive:boolean,basic:boolean){
 export function saveSkillDesign(s:State,a:Account,input:unknown,now:number){
  if(!isClubOwner(s,a))fail('403: 只有宗主可以调校技能与制作秘术');
  const c=inputSchema.parse(input);
- const old=s.settings.petStudio;
+ const old=currentStudio(s.settings.petStudio);
  if(c.revision!==(old?.revision??0))fail('409: 技能已经更新，请刷新后再调整');
  const studio:Studio={...old,revision:c.revision+1,edits:{...old?.edits},arts:{...old?.arts}};
  let label:string,target:string,before:unknown,after:unknown;

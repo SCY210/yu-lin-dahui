@@ -8,7 +8,7 @@ import {treasureBalance} from './treasure-shop';
 import {holding,member,petOf,petStage} from './pets';
 import {activeCapture} from './pet-capture-rules';
 import {isClubOwner} from './ownership';
-import {skillEffectId,currentSkill,carrySkillLevels,artSlots,artsFor,isArt,loadoutSize,movesOf,artInfo,snapshotSkills,skillMaxLevel,skillsAt,wisdomCost,type ArtId,type FightStage,type SkillId} from './pet-battle-rules';
+import {currentStudio,skillEffectId,currentSkill,carrySkillLevels,artSlots,artsFor,isArt,loadoutSize,movesOf,artInfo,snapshotSkills,skillMaxLevel,skillsAt,wisdomCost,type ArtId,type FightStage,type SkillId} from './pet-battle-rules';
 import type {PetRecord} from './pet-catalog';
 import {fail,type Account,type State} from './types';
 
@@ -139,7 +139,7 @@ export function applyPetSkills(s:State,a:Account,action:string,input:unknown,now
 /** For the 灵宠园 page: the price, how many this member holds, and each of their hatched pets' learning. */
 export function petSkillView(s:State,a:Account){
  const p=s.players.find(x=>x.id===a.playerId);
- const studio=s.settings.petStudio;
+ const studio=currentStudio(s.settings.petStudio);
  return {studio:studio&&isClubOwner(s,a)?studio:studio?{...studio,arts:Object.fromEntries(Object.entries(studio.arts).filter(([,art])=>art.active)) as Studio['arts']}:undefined,wisdom:{name:wisdomPill.name,price:wisdomPriceOf(s),held:p?.pets?.potions?.wisdom??0,limit:wisdomHoldLimit},owner:isClubOwner(s,a),
   pets:Object.fromEntries(bagPets(p?.pets).filter(pet=>stageOf(pet)).map(pet=>[pet.id,{skills:{...carrySkillLevels(pet.kind,pet.skills)},arts:pet.arts??[],artOn:pet.artOn??null,
    equipped:carriedArts(pet,stageOf(pet)!,studio),carried:carriedMoves(pet,stageOf(pet)!,studio),choices:loadoutChoices(pet,stageOf(pet)!,studio)}]))};
