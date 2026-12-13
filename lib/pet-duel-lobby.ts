@@ -1,5 +1,8 @@
 import {DurableObject} from 'cloudflare:workers';
 import {loadClubStateForWrite} from './club-maintenance';
+import {sharedRealmLedger} from './club-view-shared';
+import {countedGames} from './domain/pets';
+import {realmLedger} from './domain/realm-rating';
 import {save} from './store';
 import {duelMatchBlock,petDuelMatch} from './domain/pet-duel';
 import {duelSizes,type DuelSize} from './domain/pet-duel-rules';
@@ -80,13 +83,14 @@ export class PetDuelLobby extends DurableObject<Cloudflare.Env>{
  * used up elsewhere, a pet hurt meanwhile) is told why and leaves; the other keeps waiting. */
  private async meet(a:{ws:WebSocket;s:Seeker},b:{ws:WebSocket;s:Seeker},size:DuelSize):Promise<'met'|'dropped'|'busy'>{
   // a copy of the shared state to change, the shared one as it was (lib/club-maintenance.ts loadClubStateForWrite)
-  const now=Date.now();let s,previous;
-  try{({state:s,previous}=await loadClubStateForWrite())}catch{return 'busy'}
+  let s,previous;
+  try{({state:s,previous}=await loadClubStateForWrite('petDuelMatch'))}catch{return 'busy'}
+  const now=Date.now(),history=Object.isFrozen(previous)?sharedRealmLedger(previous,now):realmLedger(s,now);
   let dropped=false;
-  for(const x of [a,b]){const why=duelMatchBlock(s,s.players.find(p=>p.id===x.s.playerId),size,now);if(why){this.bye(x.ws,{t:'error',message:why});dropped=true}}
+  for(const x of [a,b]){const why=duelMatchBlock(s,s.players.find(p=>p.id===x.s.playerId),size,now,countedGames(s,history.byPlayer.get(x.s.playerId)));if(why){this.bye(x.ws,{t:'error',message:why});dropped=true}}
   if(dropped)return 'dropped';
   const id=crypto.randomUUID();
-  try{petDuelMatch(s,a.s.playerId,b.s.playerId,size,id,now);await save(s,'pet-duel-match:'+id,previous)}catch{return 'busy'}
+  try{petDuelMatch(s,a.s.playerId,b.s.playerId,size,id,now,history);await save(s,'pet-duel-match:'+id,previous)}catch{return 'busy'}
   // open the room now: its clock runs even if neither comes in, and then it closes the duel (lib/pet-duel-room.ts)
   const rooms=this.env.PET_DUEL,names=[a,b].map(x=>s.players.find(p=>p.id===x.s.playerId)?.name??'');
   if(rooms)try{await rooms.get(rooms.idFromName(id)).fetch('https://pet-duel/open',{method:'POST',body:JSON.stringify({duelId:id,players:[a.s.playerId,b.s.playerId],names,size})})}catch{/* entering opens it too */}

@@ -9,6 +9,8 @@ import {activateAutomaticCoins,reconcileAutomaticCoins} from '../lib/domain/auto
 import {mergeStrengthRating} from '../lib/domain/ranking';
 import {enableDefaultAttendance} from '../lib/domain/attendance';
 import {redPacketHiddenAt,redPacketRules} from '../lib/domain/red-packet-clock';
+import {sortieState} from '../lib/domain/pet-battle';
+import {hourShare,hpNow} from '../lib/domain/pet-battle-rules';
 import {redPacketView} from '../lib/domain/red-packets';
 import {month,type State} from '../lib/domain/types';
 
@@ -138,4 +140,20 @@ test('没有写入时红包的可抢截止和记录消失都使旧校验码失�
  assert.equal(redPacketView(s,a,packet.until-1)[0].canGrab,true);
  assert.equal(redPacketView(s,a,packet.until)[0].canGrab,false);
  assert.equal(redPacketView(s,a,packet.at+redPacketRules.showDays*86400000).length,0);
+});
+
+test('出征恢复到点必须更新视图，20 分钟恢复和 5 分钟出征按独立时钟计算',()=>{
+ const s=createSimulation(base).state,a=s.accounts[1],now=base-6*60*minute;
+ const limits={sortieCap:5,sortieEvery:5,fullMinutes:20,challengedPerDay:20,restMinutes:1};
+ s.settings.petBattleLimits=limits;
+ const p=s.players.find(x=>x.id===a.playerId)!;
+ const sorties=Array(5).fill(now);
+ p.pets={items:[],sorties};
+ const at=now+5*minute;
+ assert.equal(sortieState(limits,sorties,at-1).left,0);
+ assert.equal(clubViewValidUntil(s,a,at-1000),at);
+ assert.equal(sortieState(limits,sorties,at).left,1);
+ assert.equal(sortieState(limits,sorties,at).next,at+5*minute);
+ for(const [minutes,expected] of [[5,25],[10,50],[20,100],[25,100]])
+  assert.equal(hpNow({hp:0,at:now},100,now+minutes*minute,0,hourShare(limits)),expected);
 });

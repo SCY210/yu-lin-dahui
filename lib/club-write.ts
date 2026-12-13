@@ -105,7 +105,10 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
                 manualExpire(s, member(s,a,'斗法'), now);
                 settlementKey = 'pet-manual:' + pending.id;
             } else {
-                const preview = await apply(s, a, body.action, payload, now, replay);
+                // 同一次请求在同一个时间点只读未改动的战绩。重试必须重新获取快照。
+                const needsGames = body.action==='petBattle'||body.action==='petRaidHit'||body.action==='petDuelInvite'||body.action==='petDuelAnswer';
+                const petLedger = needsGames && Object.isFrozen(previous) ? sharedRealmLedger(previous,now) : undefined;
+                const preview = await apply(s, a, body.action, payload, now, replay, petLedger);
                 if (body.action === 'historyPreview' && preview)
                     return response({ preview: { input: body.payload, leaderboard: leaderboard(preview, z.object({ season: z.string() }).parse(body.payload).season), ratingHistory: replayRating(preview) } });
             }

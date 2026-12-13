@@ -178,12 +178,12 @@ export function sortieBlock(L:BattleLimits,h:PetHolding|undefined,now:number){
 /** 派灵宠出征: fight the pet the other member carries now, whatever the stages of the two (2026-12-10: 以大欺小 allowed).
  * 营救 (`rescue`): fight the captor's pet that caught one's own instead; any stage, outside the sortie limits, once a
  * day, and winning brings it home and leaves the captor's pet 重伤 (its 气血 below 25%). */
-export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>number=Math.random){
+export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>number=Math.random,history?:RealmLedger){
  const c=petBattleInput.parse(input),p=member(s,a,'斗法'),h=holding(p);
  const prior=h.battles?.find(b=>b.id===c.requestId);if(prior)return prior;
  if(c.manual)fail('自己出招请用 petManualStart');
  manualExpire(s,p,now);if(h.manual)fail('还有一场自己出招的斗法没打完，打完再出征');
- if(c.team)return teamBattle(s,a,c,p,h,now,random);
+ if(c.team)return teamBattle(s,a,c,p,h,now,random,history);
  const mine=petOf(p,c.petId),stage=fightStage(mine);if(!stage)fail('灵蛋不能出征，孵出来才行');
  if(activeCapture(mine,now))fail('它被羁押在别人座下，不能出征');
  if(c.targetId===p.id)fail('不能挑战自己');
@@ -194,7 +194,7 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
   if(rescue.triedToday)fail('今天已经营救过一次了，明天再来');
  }
  // 同一场交手中，双方的战绩和守家资格取自同一次回放，不跨状态或时间复用。
- const q=rival(s,c.targetId),ledger=realmLedger(s,now);
+ const q=rival(s,c.targetId),ledger=history??realmLedger(s,now);
  const defenderGames=countedGames(s,ledger.byPlayer.get(q.id));
  const theirs=rescue?rescue.guard!:opponent(s,q,defenderGames,now);
  if(inDuel(s,p.id,now))fail('你正在约战，打完再出征');
@@ -274,13 +274,13 @@ export function teamGuards(s:State,q:Player,games:readonly RatedGame[],now:numbe
  * came on, 全胜 (none of the winner's fell) a bonus, and losing as the side that set out costs the fine × the team size.
  * 赢了回满 (2026-12-12): the winner's that came on, the fallen too, end at full 气血 (teamWinnerHp).
  * 以大欺小 compares the strongest of each side. */
-function teamBattle(s:State,a:Account,c:ReturnType<typeof petBattleInput.parse>,p:Player,h:PetHolding,now:number,random:()=>number):PetBattleLog{
- const t=teamSetup(s,c,p,h,now,c.team!);
+function teamBattle(s:State,a:Account,c:ReturnType<typeof petBattleInput.parse>,p:Player,h:PetHolding,now:number,random:()=>number,history?:RealmLedger):PetBattleLog{
+ const t=teamSetup(s,c,p,h,now,c.team!,history);
  const seed=Math.floor(random()*4294967296)>>>0,{attackers,defenders}=teamSides(s,p,t);
  return teamFinish(s,a.id,c.requestId,p,h,t.q,t.mine,t.theirs,attackers,defenders,seed,battleRulesVersion,teamFight(attackers,defenders,seed),!!t.revenge,now);
 }
 /** Who fights in a 团体斗法 or a 自己出招 one (1–3 a side), and every check before it starts. */
-function teamSetup(s:State,c:ReturnType<typeof petBattleInput.parse>,p:Player,h:PetHolding,now:number,ids:readonly string[]){
+function teamSetup(s:State,c:ReturnType<typeof petBattleInput.parse>,p:Player,h:PetHolding,now:number,ids:readonly string[],history?:RealmLedger){
  if(c.rescue!==undefined)fail(ids.length>1?'营救只能单挑':'营救只能全自动');
  if(ids[0]!==c.petId)fail('打头阵的要是选的出征灵宠');
  if(new Set(ids).size!==ids.length)fail('同一只灵宠只能派一次');
@@ -290,7 +290,7 @@ function teamSetup(s:State,c:ReturnType<typeof petBattleInput.parse>,p:Player,h:
  if(inDuel(s,p.id,now))fail('你正在约战，打完再出征');
  if(inDuel(s,q.id,now))fail('对方正在约战，稍后再来');
  const L=limitsOf(s),rate=hourShare(L),block=sortieBlock(L,h,now);if(block)fail(block);
- const ledger=realmLedger(s,now),games=countedGames(s,ledger.byPlayer.get(p.id));
+ const ledger=history??realmLedger(s,now),games=countedGames(s,ledger.byPlayer.get(p.id));
  const mine=ids.map(id=>{
   const pet=petOf(p,id),stage=fightStage(pet),name=`「${pet.name||petInfo(pet.kind)?.name||'灵宠'}」`;
   if(!stage)fail('灵蛋不能出征，孵出来才行');
@@ -350,11 +350,11 @@ function teamFinish(s:State,actor:string,requestId:string,p:Player,h:PetHolding,
 /** 自己出招 (2026-12-13 宗主): set out as in 单挑 or 团体斗法, but the attacker picks each move in the 约战 room; the
  * defenders are chosen and checked now and both sides stay in the fight (battleUntil) until it is settled
  * (petManualSettle). Nothing else changes until then; the sortie counts when it is settled. */
-export function petManualStart(s:State,a:Account,input:unknown,now:number,random:()=>number=Math.random){
+export function petManualStart(s:State,a:Account,input:unknown,now:number,random:()=>number=Math.random,history?:RealmLedger){
  const c=petBattleInput.parse(input),p=member(s,a,'斗法'),h=holding(p);
  if(h.manual?.id===c.requestId||h.battles?.some(b=>b.id===c.requestId))return;
  manualExpire(s,p,now);
- const t=teamSetup(s,c,p,h,now,c.team??[c.petId]),seed=Math.floor(random()*4294967296)>>>0,{attackers,defenders}=teamSides(s,p,t);
+ const t=teamSetup(s,c,p,h,now,c.team??[c.petId],history),seed=Math.floor(random()*4294967296)>>>0,{attackers,defenders}=teamSides(s,p,t);
  for(const x of [...t.mine,...t.theirs])x.pet.battleUntil=now+manualOpenMs;
  h.manual={id:c.requestId,at:now,targetId:t.q.id,attackers,defenders,seed,v:battleRulesVersion,...(t.revenge?{revenge:true as const}:{})};
 }
@@ -534,10 +534,10 @@ export function fruitHeal(s:State,a:Account,petId:unknown,now:number,care:()=>vo
  const fed=(pet?.care?.day===petDay(now)?pet.care.fruit??0:0)-before;
  if(pet&&start&&fed>0&&start.hp<start.max)setFight(pet,start,Math.min(start.max,start.hp+Math.round(start.max*battleRecovery.fruit*fed)),now,rate);
 }
-export function applyPetBattle(s:State,a:Account,action:string,input:unknown,now:number){
+export function applyPetBattle(s:State,a:Account,action:string,input:unknown,now:number,history?:RealmLedger){
  const parsed=parseDomainCommand(schemas,action,input);if(!parsed)return false;
  switch(parsed.action){
-  case 'petBattle':if((parsed.payload as {manual?:boolean}|undefined)?.manual)petManualStart(s,a,parsed.payload,now);else petBattle(s,a,parsed.payload,now);break;
+  case 'petBattle':if((parsed.payload as {manual?:boolean}|undefined)?.manual)petManualStart(s,a,parsed.payload,now,Math.random,history);else petBattle(s,a,parsed.payload,now,Math.random,history);break;
   case 'petPotion':petPotion(s,a,parsed.payload,now);break;
   case 'petPotionBuy':petPotionBuy(s,a,parsed.payload,now);break;
   case 'petPotionPrice':petPotionPrice(s,a,parsed.payload,now);break;

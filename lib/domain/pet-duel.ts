@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {parseDomainCommand} from './command-contract';
 import {appendTreasureLedger} from './treasure-ledger';
-import {gamesOf,holding,isHiddenPet,member} from './pets';
+import {countedGames,gamesOf,holding,isHiddenPet,member} from './pets';
 import {activeCapture} from './pet-capture-rules';
 import {petInfo,petAffinityOf,petLevelOf,type PetRecord} from './pet-catalog';
 import {winnerHp,battleSpirit,restingUntil,sortieShare,stageRank,winShare,woundHealAt,type FightStage} from './pet-battle-rules';
@@ -11,7 +11,7 @@ import {duelInviteMs,duelLogLimit,duelOf,duelsKept,duelsOf,liveDuel,type PetDuel
 import {fail,type Account,type Player,type State} from './types';
 import {petDefenseOf} from './pet-defense';
 import {natureOf} from './pet-natures';
-import type {RatedGame} from './realm-rating';
+import type {RatedGame,RealmLedger} from './realm-rating';
 import {isGuest} from './guests';
 import {fightLearning} from './pet-skills';
 
@@ -35,6 +35,10 @@ export function duelRoster(s:State,p:Player,now:number,games?:readonly RatedGame
    // 防御按原值（lib/domain/pet-defense.ts），开打时定下
    return {petId:pet.id,kind:pet.kind,stage,level,hp:hp.hp,max:hp.max,defense:petDefenseOf(pet.kind,stage,level),nature:natureOf(pet),...fightLearning(pet,stage,s.settings.petStudio),name:pet.name??petInfo(pet.kind)?.name??'',affinity:petAffinityOf(pet)}});
 }
+// 只复用历史中的计分局，当前气血、冷却及守家资格仍在每次操作时判断。
+function duelGames(s:State,playerId:string,history?:RealmLedger){
+ return history?countedGames(s,history.byPlayer.get(playerId)):undefined;
+}
 /** Why this member cannot look for a duel of this size now, if they cannot: the same as asking someone. */
 export function duelMatchBlock(s:State,p:Player|undefined,size:number,now:number,games?:readonly RatedGame[]):string|undefined{
  if(!p?.enabled||isGuest(s,p.id)||!s.accounts.some(x=>x.playerId===p.id))return '只有已启用的正式球友能约战';
@@ -45,17 +49,17 @@ export function duelMatchBlock(s:State,p:Player|undefined,size:number,now:number
 }
 /** 匹配 (lib/pet-duel-lobby.ts): two members looking for a duel of the same size meet; it starts as accepted, and both
  * use a sortie when it ends. `id` makes it safe to try again. */
-export function petDuelMatch(s:State,from:string,to:string,size:DuelSize,id:string,now:number){
+export function petDuelMatch(s:State,from:string,to:string,size:DuelSize,id:string,now:number,history?:RealmLedger){
  const prior=duelsOf(s).find(d=>d.id===id);if(prior)return prior;
  if(from===to)fail('不能和自己约战');
- for(const playerId of [from,to]){const why=duelMatchBlock(s,s.players.find(x=>x.id===playerId),size,now);if(why)fail(why)}
+ for(const playerId of [from,to]){const why=duelMatchBlock(s,s.players.find(x=>x.id===playerId),size,now,duelGames(s,playerId,history));if(why)fail(why)}
  const d:PetDuel={id,from,to,size,at:now,status:'accepted',acceptedAt:now,match:true};keep(s,d);
  s.audits.push({id:crypto.randomUUID(),at:now,actor:'system:pet-duel',action:'petDuelMatch',reason:'灵宠约战匹配',changes:{duelId:id,from,to,size}});
  return d;
 }
 const keep=(s:State,d:PetDuel)=>{s.settings.petDuels=[...duelsOf(s).filter(x=>x.id!==d.id),d].slice(-duelsKept)};
 
-export function petDuelInvite(s:State,a:Account,input:unknown,now:number){
+export function petDuelInvite(s:State,a:Account,input:unknown,now:number,history?:RealmLedger){
  const c=petDuelInviteInput.parse(input),p=member(s,a,'约战');
  const prior=duelsOf(s).find(d=>d.id===c.requestId);if(prior){if(prior.from!==p.id)fail('此请求编号已经用于其他操作');return prior}
  if(c.targetId===p.id)fail('不能和自己约战');
@@ -63,13 +67,13 @@ export function petDuelInvite(s:State,a:Account,input:unknown,now:number){
  const block=sortieBlock(limitsOf(s),p.pets,now);if(block)fail(block);
  if(duelOf(s,p.id,now))fail('你已经有一场约战了，先打完或取消');
  if(duelOf(s,q.id,now))fail('对方正在约战，稍后再来');
- if(duelRoster(s,p,now).length<c.size)fail(`你能出战的灵宠不够 ${c.size} 只：要已破壳、没重伤、气血不少于 25%`);
- if(duelRoster(s,q,now).length<c.size)fail(`对方能出战的灵宠不够 ${c.size} 只`);
+ if(duelRoster(s,p,now,duelGames(s,p.id,history)).length<c.size)fail(`你能出战的灵宠不够 ${c.size} 只：要已破壳、没重伤、气血不少于 25%`);
+ if(duelRoster(s,q,now,duelGames(s,q.id,history)).length<c.size)fail(`对方能出战的灵宠不够 ${c.size} 只`);
  const d:PetDuel={id:c.requestId,from:p.id,to:q.id,size:c.size,at:now,status:'invited'};keep(s,d);
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petDuelInvite',reason:'灵宠约战',changes:{duelId:d.id,from:p.id,to:q.id,size:c.size}});
  return d;
 }
-export function petDuelAnswer(s:State,a:Account,input:unknown,now:number){
+export function petDuelAnswer(s:State,a:Account,input:unknown,now:number,history?:RealmLedger){
  const c=petDuelAnswerInput.parse(input),p=member(s,a,'回应约战'),d=duelsOf(s).find(x=>x.id===c.duelId);
  if(!d||d.to!==p.id)fail('没有这场约战');
  if(d.status==='accepted'&&c.accept)return d;
@@ -77,8 +81,8 @@ export function petDuelAnswer(s:State,a:Account,input:unknown,now:number){
  if(c.accept){
   const q=rival(s,d.from);
   const block=sortieBlock(limitsOf(s),q.pets,now);if(block)fail('对方的出征次数用完了');
-  if(duelRoster(s,p,now).length<d.size)fail(`你能出战的灵宠不够 ${d.size} 只`);
-  if(duelRoster(s,q,now).length<d.size)fail(`对方能出战的灵宠不够 ${d.size} 只了`);
+  if(duelRoster(s,p,now,duelGames(s,p.id,history)).length<d.size)fail(`你能出战的灵宠不够 ${d.size} 只`);
+  if(duelRoster(s,q,now,duelGames(s,q.id,history)).length<d.size)fail(`对方能出战的灵宠不够 ${d.size} 只了`);
  }
  const next:PetDuel={...d,status:c.accept?'accepted':'declined',...(c.accept?{acceptedAt:now}:{})};keep(s,next);
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petDuelAnswer',reason:c.accept?'接受约战':'拒绝约战',changes:{duelId:d.id,accept:c.accept}});
@@ -91,11 +95,11 @@ export function petDuelCancel(s:State,a:Account,input:unknown){
  if(d.status!=='invited')fail('对方已经回应了，不能取消');
  const next:PetDuel={...d,status:'cancelled'};keep(s,next);return next;
 }
-export function applyPetDuel(s:State,a:Account,action:string,input:unknown,now:number){
+export function applyPetDuel(s:State,a:Account,action:string,input:unknown,now:number,history?:RealmLedger){
  const parsed=parseDomainCommand(schemas,action,input);if(!parsed)return false;
  switch(parsed.action){
-  case 'petDuelInvite':petDuelInvite(s,a,parsed.payload,now);break;
-  case 'petDuelAnswer':petDuelAnswer(s,a,parsed.payload,now);break;
+  case 'petDuelInvite':petDuelInvite(s,a,parsed.payload,now,history);break;
+  case 'petDuelAnswer':petDuelAnswer(s,a,parsed.payload,now,history);break;
   case 'petDuelCancel':petDuelCancel(s,a,parsed.payload);break;
  }
  return true;

@@ -1,7 +1,8 @@
 import {z} from 'zod';
 import {parseDomainCommand} from './command-contract';
 import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
-import {gamesOf,holding,member,newPet,petOf} from './pets';
+import type {RealmLedger} from './realm-rating';
+import {countedGames,gamesOf,holding,member,newPet,petOf} from './pets';
 import {activeCapture} from './pet-capture-rules';
 import {inDuel} from './pet-duel-store';
 import {battleSide,fightStage,hpRate,isWounded,petHp,raidBuffOn,setFight} from './pet-battle';
@@ -214,7 +215,7 @@ export function petRaidStop(s:State,a:Account,input:unknown,now:number){
 }
 
 /** 出手: the chosen pets, all on the field together, against the boss on now, on the clock from now. */
-export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=>number=Math.random){
+export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=>number=Math.random,history?:RealmLedger){
  const c=petRaidHitInput.parse(input),p=member(s,a,'参加首领战'),r=raidOf(s);
  if(!r)fail('现在没有首领战');
  if(new Set(c.petIds).size>raidTeamLimit)fail(`每次最多派 ${raidTeamLimit} 只灵宠`);
@@ -227,7 +228,7 @@ export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=
  if(r.live.some(x=>x.playerId===p.id))fail('你的灵宠还在打，这一场打完再出手');
  if(new Set(c.petIds).size!==c.petIds.length)fail('同一只灵宠只能上一次');
  if(inDuel(s,p.id,now))fail('你正在约战，打完再来');
- const h=holding(p),rate=hpRate(s),games=gamesOf(s,p.id,now);
+ const h=holding(p),rate=hpRate(s),games=history?countedGames(s,history.byPlayer.get(p.id)):gamesOf(s,p.id,now);
  const team=c.petIds.map(petId=>{
   const pet=petOf(p,petId),stage=fightStage(pet),name=pet.name??petInfo(pet.kind)?.name??'灵宠';
   if(!stage)fail('灵蛋不能上阵，孵出来才行');
@@ -304,13 +305,13 @@ export function petRaidView(s:State,a:Account,now:number){
   excludedMe:!!r.excluded?.includes(a.playerId),entrants}};
 }
 
-export function applyPetRaid(s:State,a:Account,action:string,input:unknown,now:number){
+export function applyPetRaid(s:State,a:Account,action:string,input:unknown,now:number,history?:RealmLedger){
  const parsed=parseDomainCommand(schemas,action,input);if(!parsed)return false;
  switch(parsed.action){
   case 'petRaidStart':petRaidStart(s,a,parsed.payload,now);break;
   case 'petRaidEdit':petRaidEdit(s,a,parsed.payload,now);break;
   case 'petRaidStop':petRaidStop(s,a,parsed.payload,now);break;
-  case 'petRaidHit':petRaidHit(s,a,parsed.payload,now);break;
+  case 'petRaidHit':petRaidHit(s,a,parsed.payload,now,Math.random,history);break;
  }
  return true;
 }

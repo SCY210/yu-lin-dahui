@@ -56,7 +56,7 @@ import { usesAutomaticAttendance, archiveDefaultAttendance } from './attendance'
 import { cancellationDeadline, cancellationNeedsApproval } from './cancellation';
 import { calculateSettlement, calculateSettlementPreview } from './money';
 import { sameSettlement } from './settlement-state';
-import { replayWithLedger, type RealmReplayCache } from './realm-rating';
+import { replayWithLedger, type RealmReplayCache, type RealmLedger } from './realm-rating';
 import { validScore, replayRating, applyRatingReplay } from './ranking';
 import { eventGamePoints, eventScoreRules } from './game-points';
 import { applySocial, memberSocialActions } from './social-commands';
@@ -115,7 +115,7 @@ const schemas = {
     settings: z.object({ name: text, invite: z.string().max(100).refine(v => v === '' || v.length >= 8, '邀请码至少8位，或留空保留'), rules: rulesSchema }), rating: z.object({ playerId: pid, value: z.number().min(0).max(4000).optional(), enabled: z.boolean(), reason }), role: z.object({ accountId: pid, role: z.enum(['admin', 'member']), reason }), simulationAccess: z.object({ accountId: pid, enabled: z.boolean(), reason }).strict(),
     historyPreview: z.object({ season: z.string().regex(/^\d{4}-\d{2}$/), rules: rulesSchema }), historyRules: z.object({ season: z.string().regex(/^\d{4}-\d{2}$/), rules: rulesSchema, reason }),
 };
-export async function apply(s: State, a: Account, action: string, input: unknown, now: number, scoreCache?: RealmReplayCache) {
+export async function apply(s: State, a: Account, action: string, input: unknown, now: number, scoreCache?: RealmReplayCache, petLedger?: RealmLedger) {
     if(action==='bookingClaim'){applyBookingClaim(s,a,action,input,now);return null;}
     authorized(a, action);
     input = restoreMaskedEdits(s, a, action, input);
@@ -127,9 +127,9 @@ export async function apply(s: State, a: Account, action: string, input: unknown
     if(action.startsWith('pet'))advancePetRaid(s,now);
     if(action==='petCare'){fruitHeal(s,a,(input as {petId?:unknown}|null)?.petId,now,()=>applyPets(s,a,action,input,now));return null}
     if(applyPets(s,a,action,input,now)) return null;
-    if(applyPetBattle(s,a,action,input,now)) return null;
-    if(applyPetDuel(s,a,action,input,now)) return null;
-    if(applyPetRaid(s,a,action,input,now)) return null;
+    if(applyPetBattle(s,a,action,input,now,petLedger)) return null;
+    if(applyPetDuel(s,a,action,input,now,petLedger)) return null;
+    if(applyPetRaid(s,a,action,input,now,petLedger)) return null;
     if(applyPetSkills(s,a,action,input,now)) return null;
     if(applyBond(s,a,action,input)) return null;
     if(applyPairingOdds(s,a,action,input,now)) return null;

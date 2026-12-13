@@ -1,4 +1,4 @@
-// node tests/club-refresh-benchmark.mjs [轮数] [活动数] [--strict] [--adult] [--score | --first | --after | --pets | --raid | --battle] [--owner] [--delta]
+// node tests/club-refresh-benchmark.mjs [轮数] [活动数] [--strict] [--adult] [--score | --first | --after | --pets | --raid | --battle] [--recovery] [--owner] [--delta]
 // 用独立 SQLite 和相同虚构数据，光顾对比 514881b，--score 修正比分对比 3aad8da，--first 首次录分对比 3336a70。轮换先后顺序，固定时间和新增行 ID。
 // 耗时扣除 SQLite 操作，保留垃圾回收。正文、校验码、写入响应和存储状态必须一致。
 import {build} from 'esbuild';
@@ -15,8 +15,10 @@ const battle=process.argv.includes('--battle'),pets=process.argv.includes('--pet
 assert.ok(!battle||(!pets&&!raid&&!score),'斗法单独测试');
 assert.ok(!raid||(!score&&!pets),'首领战单独测试');
 assert.ok(!pets||!score,'灵宠与红包单独测试');
-const base=battle?'2d8b515':raid?'1678fe6':pets?'ecb3984':after?'f735f23':first?'3336a70':score?'3aad8da':'514881b';
-const files=new Set((battle?['club-write-scope','club-write','domain/pet-battle','domain/pet-duel','store']:raid?['club-read','club-read-cache','club-write-scope','club-write','domain/pet-raid','store']:pets?['club-read','club-maintenance','club-read-cache','club-write','domain/red-packets','store']:['domain/commands','domain/pets','domain/pet-battle','domain/social','domain/play','domain/achievements','domain/shared-rows','club-parts','domain/talismans','domain/season-points','domain/ranking','club-view-shared','club-maintenance','club-view','club-write','domain/automatic-coins','domain/pet-buffs','domain/realm-rating','history-key','incremental-store','store']).map(name=>'lib/'+name+'.ts'));
+const recovery=process.argv.includes('--recovery');
+assert.ok(!recovery||battle||raid,'恢复间隔测试配合斗法或首领战');
+const base=recovery?'41bd24b':battle?'2d8b515':raid?'1678fe6':pets?'ecb3984':after?'f735f23':first?'3336a70':score?'3aad8da':'514881b';
+const files=new Set((recovery?['club-write-scope','club-write','domain/commands','domain/pet-battle','domain/pet-duel','domain/pet-raid']:battle?['club-write-scope','club-write','domain/pet-battle','domain/pet-duel','store']:raid?['club-read','club-read-cache','club-write-scope','club-write','domain/pet-raid','store']:pets?['club-read','club-maintenance','club-read-cache','club-write','domain/red-packets','store']:['domain/commands','domain/pets','domain/pet-battle','domain/social','domain/play','domain/achievements','domain/shared-rows','club-parts','domain/talismans','domain/season-points','domain/ranking','club-view-shared','club-maintenance','club-view','club-write','domain/automatic-coins','domain/pet-buffs','domain/realm-rating','history-key','incremental-store','store']).map(name=>'lib/'+name+'.ts'));
 mkdirSync('.test-output',{recursive:true});
 const count=Number(process.argv[2]||(first||pets||raid||battle?8:12)), size=Number(process.argv[3]||150), strict=process.argv.includes('--strict');
 const hash=x=>createHash('sha256').update(x).digest('hex');
@@ -42,6 +44,7 @@ assert.ok(Number.isInteger(count)&&count>0&&count<=70);
 let now;Date.now=()=>now;
 let current={seq:500000};crypto.randomUUID=()=> '10000000-0000-4000-8000-'+String(++current.seq).padStart(12,'0');
 const {s,live,at}=sides[0].api.largeClub(size,80);now=at;
+if(recovery)s.settings.petBattleLimits={sortieCap:5,sortieEvery:5,fullMinutes:20,challengedPerDay:20,restMinutes:1};
 if(battle||raid||process.argv.includes('--adult'))for(const p of s.players)if(p.pets)for(const pet of p.pets.items)pet.grownAt=at-42*86400000;
 if(battle){assert.ok(count<=17,'每次由新球友出战');Math.random=()=>0.419}
 const packetId='31111111-0000-4111-8111-000000000001';
@@ -247,8 +250,8 @@ for(const label of new Set(rows.map(r=>r.label))){
  const info=summary[label]={};for(const side of sides){
  const times=rows.filter(r=>r.label===label&&r.side===side.name).map(r=>r.ms).sort((a,b)=>a-b),n=times.length;
  info.n=n;info[side.name]=+((times[(n-1)>>1]+times[n>>1])/2).toFixed(2);info[side.name+'Total']=+times.reduce((a,b)=>a+b).toFixed(1);
- }info.delta=Math.round((info.lab/info.main-1)*100)+'%';
+ }info.delta=info.main>0?Math.round((info.lab/info.main-1)*100)+'%':'低于计时精度';
 }
 console.table(summary);console.log({checks,strict,size,count});
-const path=after||pets||raid||battle?'.test-output/'+(battle?'battle-':raid?'raid-':pets?'pets-':'after-')+size+(owner?'-owner':'-member')+(delta?'-delta':'')+(strict?'-strict':'')+'.json':undefined;
-writeFileSync(path??(score?(first?'.test-output/first-':'.test-output/score-')+size+(strict?'-strict':'')+'.json':'.test-output/refresh-results.json'),JSON.stringify({base,after,pets,raid,battle,owner,delta,checks,strict,size,count,adult:battle||raid||process.argv.includes('--adult'),summary,rows},null,2));
+const path=after||pets||raid||battle?'.test-output/'+(recovery?'recovery-':'')+(battle?'battle-':raid?'raid-':pets?'pets-':'after-')+size+(owner?'-owner':'-member')+(delta?'-delta':'')+(strict?'-strict':'')+'.json':undefined;
+writeFileSync(path??(score?(first?'.test-output/first-':'.test-output/score-')+size+(strict?'-strict':'')+'.json':'.test-output/refresh-results.json'),JSON.stringify({base,after,pets,raid,battle,recovery,owner,delta,checks,strict,size,count,adult:battle||raid||process.argv.includes('--adult'),summary,rows},null,2));

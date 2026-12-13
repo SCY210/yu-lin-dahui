@@ -95,7 +95,7 @@ try{
  // 小操作只改独立副本，历史行保持只读。红包事务失败时份额和钱包一起回滚。
  api.freezeSharedArrays(true);
  await read(member);
- for(const action of ['petBattle','petRaidHit','petCare','petRename','petGuards','petBattleSeen','treasureRedPacket','treasureRedPacketGrab']){
+ for(const action of ['petBattle','petDuelInvite','petDuelAnswer','petDuelCancel','petDuelMatch','petDuelSettle','petRaidHit','petCare','petRename','petGuards','petBattleSeen','treasureRedPacket','treasureRedPacketGrab']){
   const {state,previous}=await api.loadClubStateForWrite(action);
   assert.equal(state.matches[0],previous.matches[0],action);
   assert.notEqual(state.settings,previous.settings);
