@@ -79,56 +79,162 @@
         R.wings.push(w);
         return w;
       }
-      // 两种截面共用同一张三角网。棱脊两侧明度不同，远看也能分辨羽轴与刃面。
-      function facets(parent, tag, sections, palette, lit, polished) {
-        const xyz = [], rgb = [], ix = [], n = sections[0].length;
-        const colors = palette.map(c => new THREE.Color(c));
-        sections.forEach((section,i) => {
-          const t = i/(sections.length-1)*(colors.length-1), k = Math.floor(t);
-          const color = colors[k].clone().lerp(colors[k+1] || colors[k],t-k);
-          section.forEach((p,j) => {
-            const gain = polished ? [0.64,1.12,0.42,0.8,0.94,0.56][j%6] : 1;
+      // 一个活动关节内按触摸部位合并网格。绒、羽、釉、金和发光纹共用顶点格式，
+      // 避免每一束短绒都单独向显卡发一次绘制请求。
+      // grain.z 依次对应绒毛、羽片、釉面、金属和发光纹（0～4）。
+      const batches = new Map();
+      const silk = new THREE.MeshPhongMaterial({vertexColors:true,side:THREE.DoubleSide,
+        specular:0x10151b,emissive:0xffe6bd,emissiveIntensity:0});
+      silk.customProgramCacheKey = () => 'shanhai-fiber-1';
+      silk.onBeforeCompile = shader => {
+        shader.vertexShader = 'attribute vec3 grain; varying vec3 vGrain;\n' +
+          shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vGrain=grain;');
+        // 横轴沿毛束或羽片的宽度，纵轴顺生长方向。纹理随几何体转动，不依赖屏幕坐标。
+        shader.fragmentShader = 'varying vec3 vGrain;\n' + shader.fragmentShader.replace(
+          'gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `
+          vec3 n = normal;
+          vec3 viewDir = normalize(vViewPosition);
+          float u=vGrain.x, t=vGrain.y, mode=vGrain.z;
+          float edge=pow(1.-clamp(dot(n,viewDir),0.,1.),2.6);
+          float key=clamp(dot(n,normalize(vec3(-.52,.72,.54)))*.57+.49,0.,1.);
+          float fill=max(0.,dot(n,normalize(vec3(.94,.45,-.35))));
+          vec3 dye=diffuseColor.rgb;
+          vec3 gleam=mix(vec3(.58,.85,1.),vec3(1.,.75,.48),smoothstep(.0,.4,dye.r-dye.b));
+          float satin=pow(max(0.,dot(n,normalize(viewDir+vec3(-.62,.73,.38)))),18.);
+          float strand=0.;
+          if(mode<1.5){
+            float along=u*54.+3.5*sin(5.*t+u*2.)+sin(11.*t+u*17.);
+            float across=83.*(t-.26*abs(u))+.65*sin(u*7.);
+            float a=mode<.5?along:across;
+            strand=(sin(a)+.52*sin(2.17*a+1.)+.32*sin(4.37*a))*.029;
+            if(mode>.5){
+              float quill=1.-smoothstep(.0,.055,abs(u));
+              strand+=quill*.27-.19*smoothstep(.65,1.,abs(u));
+            }
+          }
+          vec3 base=dye*(vec3(.37,.375,.455)+vec3(.68,.643,.57)*key+.17*fill+strand);
+          float shiny=mode>1.5?1.:.34;
+          base+=gleam*(edge*(.09+.38*max(0.,n.y)+.15*fill)+satin*.34*shiny);
+          if(mode>2.5){
+            float reflection=sin(n.y*13.+n.x*4.+n.z*3.)*.28+.73;
+            base=dye*(reflection+.43*key)+vec3(1.,.85,.54)*(.48*satin+.24*edge);
+          }
+          if(mode>3.5)base=dye*(.9+.16*key)+gleam*edge*.06;
+          vec3 high=max(base-vec3(.82),vec3(0.));
+          base=base-high+.18*(1.-exp(-high/.18));
+          gl_FragColor=vec4(base+totalEmissiveRadiance,diffuseColor.a);`);
+      };
+      function batch(parent,tag) {
+        if (!batches.has(parent)) batches.set(parent,new Map());
+        const tags=batches.get(parent);
+        if (!tags.has(tag)) {
+          const geo=new THREE.BufferGeometry(), m=put(parent,new THREE.Mesh(geo,silk));
+          m.userData.part=tag;
+          tags.set(tag,{geo,xyz:[],rgb:[],grain:[],ix:[]});
+        }
+        return tags.get(tag);
+      }
+      function finish() {
+        for(const tags of batches.values()) for(const {geo,xyz,rgb,grain,ix} of tags.values()) {
+          for(const [name,data] of [['position',xyz],['color',rgb],['grain',grain]])
+            geo.setAttribute(name,new THREE.Float32BufferAttribute(data,3));
+          geo.setIndex(ix);
+          geo.computeVertexNormals();
+        }
+        batches.clear();
+        return R;
+      }
+      // 以三次曲线同时插值中线和半径。端点保留细尖，转弯处用平行传递的截面。
+      function curve(points,steps) {
+        const last=points.length-1, out=[];
+        for(let i=0;i<last*steps;i++) {
+          const k=Math.floor(i/steps), t=i/steps-k;
+          out.push(points[k].map((b,j)=>{
+            const a=points[Math.max(0,k-1)][j], c=points[k+1][j], d=points[Math.min(last,k+2)][j];
+            return b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)));
+          }));
+        }
+        out.push(points[last]);
+        return out;
+      }
+      function surface(parent,tag,palette,rows,n,mode,point) {
+        const {xyz,rgb,grain,ix}=batch(parent,tag);
+        const cols=palette.map(c=>new THREE.Color(c)), tint=new THREE.Color();
+        for(let i=0;i<rows;i++){
+          const t=i/(rows-1), q=t*(cols.length-1), k=Math.floor(q);
+          tint.copy(cols[k]).lerp(cols[k+1]||cols[k],q-k);
+          const base=xyz.length/3;
+          for(let j=0;j<n;j++){
+            const angle=2*Math.PI*j/n, u=Math.cos(angle), w=Math.sin(angle);
+            const p=point(i,u,w);
             xyz.push(p.x,p.y,p.z);
-            rgb.push(color.r*gain,color.g*gain,color.b*gain);
-            const a = i*n+j, b = i*n+(j+1)%n;
-            if (i) ix.push(a-n,a,b,b,b-n,a-n);
-          });
-        });
-        const geo = new THREE.BufferGeometry();
-        geo.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
-        geo.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
-        geo.setIndex(ix);
-        geo.computeVertexNormals();
-        const props = {vertexColors:true,side:THREE.DoubleSide};
-        const mat = lit ? basic(0xffffff,props) : new THREE.MeshPhongMaterial({
-          ...props,flatShading:true,shininess:polished ? 18 : 8,specular:polished ? 0x8798aa : 0x394252
-        });
-        const m = put(parent,new THREE.Mesh(geo,mat));
-        m.userData.part = tag;
-        return m;
+            const shade=mode<2 ? .59+.41*Math.min(1,t*2.35) : 1;
+            rgb.push(tint.r*shade,tint.g*shade,tint.b*shade);
+            grain.push(u,t,mode);
+            if(i){
+              const a=base+j,b=base+(j+1)%n;
+              ix.push(a-n,a,b,b,b-n,a-n);
+            }
+          }
+        }
       }
-      // 按高度刻出颅骨、胸腹与关节，每层为高度、半宽、前后半径、前移量。
-      function hull(parent, tag, colors, levels, sides = 12) {
-        return facets(parent,tag,levels.map(([y,w,d,z=0]) =>
-          Array.from({length:sides},(_,i) => {
-            const a = -i*Math.PI*2/sides;
-            return V(Math.sin(a)*w,y,z+Math.cos(a)*d);
-          })),colors,false,false);
-      }
-      // 沿脊线平行传递局部截面，避免羽片转折时翻面。
-      function blade(parent, tag, colors, points, depth = 0.48, lit = false) {
-        let normal = V(0,0,1);
-        const line = points.map(([x,y,z]) => V(x,y,z));
-        const sections = line.map((p,i) => {
-          const d = line[Math.min(i+1,line.length-1)].clone().sub(line[Math.max(i-1,0)]).normalize();
-          if (Math.abs(d.dot(normal))>0.985) normal = Math.abs(d.y)<0.9 ? V(0,1,0) : V(1,0,0);
-          const u = V().crossVectors(d,normal).normalize();
-          normal = V().crossVectors(u,d).normalize();
-          const r = points[i][3];
-          return [[1,0],[0.65,0.68],[0,1],[-1,0],[-0.38,-0.87],[0.38,-0.87]].map(([x,y]) =>
-            p.clone().addScaledVector(u,x*r).addScaledVector(normal,y*depth*r));
+      function hull(parent,tag,colors,levels,sides=12) {
+        const path=curve(levels.map(([y,w,d,z=0])=>[y,w,d,z]),3);
+        surface(parent,tag,colors,path.length,sides+6,0,(i,u,w)=>{
+          const [y,a,b,z]=path[i];
+          return V(-w*Math.max(a,.0005),y,z+u*Math.max(b,.0005));
         });
-        return facets(parent,tag,sections,colors,lit,!lit);
+      }
+      function blade(parent,tag,colors,points,depth=.48,lit=false,style) {
+        const mode=style??(lit?4:2);
+        const path=curve(points,lit?1:mode<2?3:2);
+        const line=path.map(([x,y,z])=>V(x,y,z));
+        let axis=V(0,0,1);
+        const frames=line.map((p,i)=>{
+          const d=line[Math.min(i+1,line.length-1)].clone().sub(line[Math.max(i-1,0)]).normalize();
+          if(Math.abs(d.dot(axis))>.985)axis=Math.abs(d.y)<.9?V(0,1,0):V(1,0,0);
+          const u=V().crossVectors(d,axis).normalize();
+          axis=V().crossVectors(u,d).normalize();
+          return [u,axis];
+        });
+        const n=lit?4:mode===3?6:mode<2?10:8;
+        surface(parent,tag,colors,path.length,n,mode,(i,u,w)=>{
+          const [a,b]=frames[i],r=Math.max(.00025,path[i][3]);
+          return line[i].clone().addScaledVector(a,r*u).addScaledVector(b,r*w*depth);
+        });
+      }
+      // 多层发束，细枝在末端分开，根部收在相邻层下面。
+      function lock(parent,tag,palette,path,depth=.62,style=0) {
+        blade(parent,tag,palette,path,depth,false,style);
+        const [,mid,outer,end]=path;
+        for(const s of [-1,1]){
+          const shift=(p,k)=>[p[0],p[1]+s*p[3]*k,p[2]+depth*p[3]*.56,p[3]*.32];
+          blade(parent,tag,palette,[shift(mid,.5),shift(outer,.84),
+            [end[0]+s*.012,end[1]+s*outer[3]*1.17,end[2]+.046,0]],.48);
+        }
+      }
+      // 短绒和细覆羽使用五道截面，亮面沿尖端渐收。
+      function tuft(parent,tag,colors,start,bow,end,width,mode=0) {
+        const a=V(...start), b=V(...bow), c=V(...end);
+        const mid=a.clone().lerp(c,.5), bend=b.clone().sub(mid);
+        const normal=V(0,0,1);
+        const frames=[0,.24,.51,.78,1].map((t,i)=>{
+          const center=a.clone().lerp(c,t).addScaledVector(bend,4*t*(1-t));
+          const dir=c.clone().sub(a).addScaledVector(bend,4-8*t).normalize();
+          const side=V().crossVectors(dir,Math.abs(dir.z)>.98?V(0,1,0):normal).normalize();
+          const r=width*[.2,.88,1,.6,.004][i];
+          return [center,side.clone().multiplyScalar(r),V().crossVectors(side,dir).multiplyScalar(r*.52)];
+        });
+        surface(parent,tag,colors,5,5,mode,(i,u,w)=>{
+          const [p,x,y]=frames[i];
+          return p.clone().addScaledVector(x,u).addScaledVector(y,w);
+        });
+      }
+      const gold=[0x9b491d,0xffdb79,0xfff0a3,0xba631e];
+      const filigree=(parent,tag,path)=>blade(parent,tag,gold,path,.89,false,3);
+      function jewel(parent,tag,x,y,z,r,color) {
+        blade(parent,tag,[0x411830,color,0xfff8d2],[[x,y-r*1.6,z,0],[x,y,z,r],[x,y+r*1.6,z,0]],.88,false,3);
+        blade(parent,tag,[0xfffee4],[[x-r*.44,y,z+r*.82,0],[x-r*.32,y+r*.24,z+r*.83,r*.19],[x,y+r*.67,z+r*.54,0]],.45,true);
       }
       // 不用贴图的柔光。顶点透明度从内向外衰减，始终朝向相机。
       function glow(parent,color,r,x,y,z) {
@@ -154,13 +260,14 @@
         R.eyes.push(lid);
         blade(lid,'head',[0x030615], [[-s*0.134,0,0,0],[-s*0.052,-0.01,0.01,0.064],[s*0.064,0.002,0,0.058],[s*0.209,0.051,-0.016,0]],0.55,true);
         blade(lid,'head',[0xffffff,color,color], [[-s*0.108,0,0.032,0],[-s*0.028,-0.013,0.05,0.036],[s*0.065,-0.01,0.043,0.028],[s*0.144,0.025,0.014,0]],0.4,true);
-        blade(lid,'head',[0x060b1e],[[0,-0.048,0.059,0],[0,0,0.07,0.009],[0,0.044,0.06,0]],0.6,true);
-        glow(lid,color,0.125,0,0,0.077);
+        blade(lid,'head',[0x060b1e],[[0,-0.047,0.059,0],[0,-.009,0.069,0.014],[0,0.031,0.06,0]],0.6,true);
+        blade(lid,'head',[0xffffff], [[-s*.044,.003,.075,0],[-s*.03,.011,.078,.01],[-s*.02,.023,.074,0]],.5,true);
+        glow(lid,color,0.052,0,0,0.057);
       }
       function ring(parent, color, radius, width, ...pos) {
-        return put(parent,new THREE.Mesh(new THREE.TorusGeometry(radius,width,6,56),basic(color)),...pos);
+        return put(parent,new THREE.Mesh(new THREE.TorusGeometry(radius,width,5,radius<.18?22:48),basic(color)),...pos);
       }
-      return { R, baby, spirit, group, wing, hull, blade, glow, eye, ring };
+      return { R, baby, spirit, group, wing, hull, blade, lock, tuft, filigree, jewel, glow, eye, ring, finish };
     }
     return { sculpt, THREE, fx, bounds, INK, grad, outlineMat, noRay, toon, part, basic, shade, vgrad, mix, plume, V };
   }

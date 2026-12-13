@@ -17,10 +17,19 @@ for (const kind of ['fuzhu','bifang','dijiang']) {
     assert.equal(b.wings.length,kind==='dijiang'?4:2);
     assert.equal(b.eyes.length,kind==='dijiang'?0:2);
     let limbs = 0, triangles = 0, meshes = 0;
-    const parts = new Set();
+    const parts = new Set(),surfaces = new Set(),materials = new Set(),layers = [];
+    const moving = {fuzhu:'tail-lock',bifang:'primary',dijiang:'pinion'}[kind];
     b.g.traverse(o=>{
       if (o.name===(kind==='fuzhu'?'antler':'foot')) limbs++;
+      if(o.name===moving)layers.push(o);
       if (!o.isMesh) return;
+      const {grain,position,normal}=o.geometry.attributes;
+      if(grain){
+        materials.add(o.material);
+        assert.equal(grain.count,position.count);
+        for(let i=0;i<grain.count;i++)surfaces.add(grain.getZ(i));
+        for(const attr of [position,normal,grain])assert.ok(attr.array.every(Number.isFinite));
+      }
       meshes++;
       triangles += (o.geometry.index?.count ?? o.geometry.attributes.position.count)/3;
       parts.add(o.userData.part);
@@ -29,6 +38,13 @@ for (const kind of ['fuzhu','bifang','dijiang']) {
     for (const part of ['head','belly','wing','tail']) assert.ok(parts.has(part),kind+' '+part);
     assert.ok(triangles<35000 && meshes<400,kind+' '+stage+' 模型预算');
     shapes.add(triangles);
+    assert.ok(meshes<160,'分层后仍应按关节合批');
+    assert.equal(materials.size,1,'同一只灵兽的细节共用材质');
+    assert.deepEqual([...surfaces].sort(),[0,1,2,3,4].filter(mode=>kind!=='fuzhu'||mode!==1));
+    assert.ok(layers.length>=3,kind+' 有独立活动的毛束或羽片');
+    const before=layers.map(x=>x.quaternion.clone());
+    b.update(1.7,1/30,{walkSpeed:.7});
+    assert.ok(new Set(layers.map((x,i)=>x.quaternion.angleTo(before[i]).toFixed(4))).size>=3,'各层错时摆动');
     for (const t of [0,1.3,5]) {
       b.wings.forEach(w=>{w.rotation.z=w.userData.s*(b.hover?0.42:0.06)});
       b.update?.(t,1/30,{sleep:t>4});
