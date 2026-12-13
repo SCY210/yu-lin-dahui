@@ -9,5 +9,15 @@ export function onPetTab(listen:(tab:PetTabAsk)=>void){
  const f=(e:Event)=>{asked=null;listen((e as CustomEvent<PetTabAsk>).detail)};
  addEventListener(event,f);return()=>removeEventListener(event,f);
 }
-/** Scroll the 首领战 (app/pet-raid.tsx) into view once it is on the page. */
-export function showRaid(){let n=0;const go=()=>{const el=document.querySelector('[aria-label="首领战"]');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});else if(++n<20)setTimeout(go,100)};setTimeout(go,60)}
+// 保留旧活动横幅的目的地，跨页打开时等斗法挂载。普通打开斗法不再自动展开旧首领战。
+let raidUntil=0;
+const raidEvent='yulin:raid-open';
+export function showRaid(){
+ raidUntil=Date.now()+10000;
+ dispatchEvent(new Event(raidEvent));
+}
+export function onRaidAsked(open:()=>void){
+ const visit=()=>{if(raidUntil>Date.now()){raidUntil=0;open()}};
+ addEventListener(raidEvent,visit);visit();
+ return ()=>removeEventListener(raidEvent,visit);
+}

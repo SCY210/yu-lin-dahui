@@ -105,6 +105,11 @@
 .pb-more{justify-self:start;min-height:36px;padding:4px 8px;font-size:14px}
 /* 首领战 / 日常斗法 (宗主 2026-12-11)：一次只看一块 */
 .pb-parts{display:flex;justify-self:stretch;margin:0}
+.pet-mode.pb-parts button.pb-tarn{color:#f8e9b5;background:linear-gradient(130deg,#0d4c50,#123645);min-height:42px}
+.pb-tarn span{font-size:19px;margin-left:4px;line-height:1}
+dialog.pb-tarn-screen{position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:0;overflow:hidden;background:#061b24;color:#edf8f7}
+dialog.pb-tarn-screen::backdrop{background:#061b24}
+html:has(dialog.pb-tarn-screen[open]){overflow:hidden}
 .pet-mode.pb-parts button{flex:1 1 auto;min-width:0;padding:5px 4px;display:inline-flex;align-items:center;justify-content:center;gap:3px}
 @media(max-width:400px){.pet-mode.pb-parts button{font-size:13px;padding-inline:2px}}
 .pb-live{width:7px;height:7px;border-radius:50%;background:#e0453a;box-shadow:0 0 0 3px rgb(224 69 58/.18)}

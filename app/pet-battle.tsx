@@ -20,6 +20,9 @@ import {openDuelRoom} from '../lib/client/pet-duel';
 import {RaidBlock} from './pet-raid';
 import {ItemTile} from './pet-items';
 import {useRaidHidden} from '../lib/client/raid-hidden';
+import {onRaidAsked} from '../lib/client/pet-tab';
+import {useDialogHistory} from '../lib/client/club-navigation-react';
+const TarnPage=lazy(()=>import('./pet-tarn'));
 import './pet-duel.css';
 const PetGardenDialog=lazy(()=>import('./pet-garden'));
 const Practice=lazy(()=>import('./pet-practice'));
@@ -164,9 +167,10 @@ function GuardLineup({battle,fighters,open,busy}:{battle:BattleView;fighters:Pet
 
 /** The 斗法 tab: who to send, whom to fight, and the latest battles. It stays mounted while another tab is open
  * (`active` false shows nothing), so a battle this member just started still replays by itself. */
-export function PetBattleSection({data,open,run,busy,viewId,active=true}:{data:ClubData;open:CardContext['open'];run:Run;busy:boolean;viewId?:string;active?:boolean}){
+type BattleProps={data:ClubData;open:CardContext['open'];run:Run;busy:boolean;viewId?:string;active?:boolean;onTarn?:(shown:boolean)=>void};
+export function PetBattleSection({data,open,run,busy,viewId,active=true,onTarn}:BattleProps){
  const battle=data.treasureShop.pets.battle as BattleView|undefined;
- return battle?<BattleSection data={data} battle={battle} open={open} run={run} busy={busy} viewId={viewId} active={active}/>:null;
+ return battle?<BattleSection data={data} battle={battle} open={open} run={run} busy={busy} viewId={viewId} active={active} onTarn={onTarn}/>:null;
 }
 /** Whether the 斗法 tab has news to show by itself: battles fought against this member, or a pet of theirs away. */
 export function battleNews(battle:BattleView|undefined){
@@ -179,10 +183,19 @@ export const critText=`会心：每次打中都要判一次会心，几率 ${pct
  +`性格带的会心几率再加在上面（${Object.values(petNatures).filter(n=>n.crit).map(n=>`${n.name} ${n.crit!>0?'+':'−'}${pctOf(Math.abs(n.crit!))}%`).join('、')}）。`
  +`先算攻击、防御、五行克制和伤害浮动，再乘会心；对方护体时还会减半。对方用技能躲开时显示「闪避」。未被免疫或闪避的每一击仍有 ${Math.round(baseMissChance()*100)}% 几率「失手」。只有命中才可能会心。全自动、自己出招、约战、团体战和首领战都一样。`;
 const shownLogs=3,shownOpponents=6,foeViewKey='pet-battle-foe-view',handKey='pet-battle-hand';
-function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;battle:BattleView;open:CardContext['open'];run:Run;busy:boolean;viewId?:string;active:boolean}){
+function BattleSection({data,battle,open,run,busy,viewId,active,onTarn}:BattleProps&{battle:BattleView;active:boolean}){
  const fighters=fightersOf(data,battle),[visit,setVisit]=useState<string|null>(null);
  const [pick,setPick]=useState(''),[replayId,setReplayId]=useState<string|null>(null),[closed,setClosed]=useState<string[]>([]),[allLogs,setAllLogs]=useState(false);
- // 整齐一点 (宗主 2026-12-11): 首领战 and 日常斗法 one at a time, 首领战 first while it is on; the opponents six at a time
+ // 落羽潭是单独的全屏页面。加载时卸下旧的三维舞台，返回时保留斗法页的选择。
+ const [tarn,setTarn]=useState(false),screen=useRef<HTMLDialogElement>(null);
+ useDialogHistory(tarn,setTarn);
+ useEffect(()=>{
+  if(!tarn)return;
+  const el=screen.current;
+  if(!active){const reset=setTimeout(()=>setTarn(false),0);return ()=>clearTimeout(reset)}
+  onTarn?.(true);el?.showModal();
+  return ()=>{el?.close();onTarn?.(false)};
+ },[active,tarn,onTarn]);
  // 约战 and 自动斗法 apart too (宗主 2026-12-11): an invite or a 约战 under way opens on 约战 and marks its tab
  const [part,setPart]=useState<'raid'|'auto'|'duel'|'practice'|null>(null),[allOpponents,setAllOpponents]=useState(false);
  // 团体战更显眼 (宗主 2026-12-12): 单挑 or 团体战 chosen above the opponents, and every card's big button says which
@@ -196,7 +209,9 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
  // 打完的首领战，球友在这台设备上隐藏了就不再显示（宗主要开下一场，照常显示）
  const lastRaid=battle.raid?.raid,raidHide=useRaidHidden(lastRaid?.id),raidOver=!!lastRaid&&!(lastRaid.on&&lastRaid.asOf<lastRaid.endAt);
  const raidShown=!!battle.raid&&(!!battle.raid.canStart||!!lastRaid&&!(raidOver&&raidHide)),duelShown=!!battle.duel,duelNews=!!battle.duel?.current;
- const showing=part==='raid'&&!raidShown||part==='duel'&&!duelShown?'auto':part??(duelNews?'duel':raidShown&&battle.raid?.raid?.on?'raid':'auto');
+ const showing=part==='raid'&&!raidShown||part==='duel'&&!duelShown?'auto':part??(duelNews?'duel':'auto');
+ const legacy=useCallback(()=>{setTarn(false);setPart('raid')},[]);
+ useEffect(()=>{if(active&&raidShown&&typeof window!=='undefined')return onRaidAsked(legacy)},[active,raidShown,legacy]);
  const mine=fighters.find(p=>p.id===pick)??fighters.find(p=>p.id===viewId)??fighters.find(p=>p.carried)??fighters[0];
  // a battle this member just started plays by itself once its record arrives, even if someone challenges them meanwhile
  // and that battle lands on top of the list (it used to take the newest record and so cut the replay short, 2026-12-11)
@@ -210,17 +225,26 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
  const closeReplay=()=>{setReplayId(null);if(replay)setClosed(x=>[...x,replay.id])};
  // 出征次数到点回来：倒计时每 30 秒走一次（服务器在那个时刻也会给出新的次数）
  const [clock,setClock]=useState(()=>Date.now()),sortieNext=battle.sorties?.next??null;
- useEffect(()=>{if(!sortieNext)return;const t=setInterval(()=>setClock(Date.now()),30000);return()=>clearInterval(t)},[sortieNext]);
+ useEffect(()=>{if(!sortieNext||tarn||!active)return;const t=setInterval(()=>setClock(Date.now()),30000);return()=>clearInterval(t)},[sortieNext,tarn,active]);
  // battles fought against this member while away are marked seen by the 战报弹窗 (app/pet-news-popup.tsx), on any page
  const recordVisit=useCallback((id:string)=>{void run('petVisit',{playerId:id}).catch(()=>undefined)},[run]);
  const news=battle.unseen>0&&<em className="hurt">{battle.unseen} 条新战报</em>;
  const garden=visit&&<Deferred><PetGardenDialog key={visit} playerId={visit} ctx={{data,open,busy,visit:recordVisit}} onClose={()=>setVisit(null)}/></Deferred>;
  const practice=showing==='practice'&&<Deferred><Practice pets={fighters} selected={mine?.id} learning={battle.learning} opponents={battle.opponents} fullAt={battle.practice?.fullAt??0} run={run} busy={busy}/></Deferred>;
  const practiceTab=<button type="button" aria-pressed={showing==='practice'} onClick={()=>setPart('practice')}>练习模式</button>;
+ const enterTarn=<button className="pb-tarn" type="button" aria-haspopup="dialog" onClick={()=>setTarn(true)}>落羽潭<span aria-hidden="true"> ›</span></button>;
+ if(tarn&&active)return <dialog ref={screen} className="pb-tarn-screen" aria-label="落羽潭" onCancel={e=>{e.preventDefault();setTarn(false)}}>
+  <Deferred><TarnPage key={data.me?.id} actor={data.me?.id} balance={data.treasureShop.balance}
+   selected={fighters.find(p=>p.carried)?.id??mine?.id} exit={()=>setTarn(false)} legacy={raidShown?legacy:undefined}/></Deferred>
+ </dialog>;
+ if(active&&showing==='raid')return <section className="pb-section" aria-label="旧活动">
+  <button type="button" className="ghost" onClick={()=>setPart('auto')}>‹ 返回斗法</button>
+  <RaidBlock data={data} battle={battle} open={open} run={run} busy={busy}/>
+ </section>;
  // no pet to send yet: the others' gardens can still be visited
  if(!fighters.length)return active?<section className="pb-section" aria-label="斗法">
   <div className="pet-mode pb-parts" role="group" aria-label="斗法内容">
-   <button type="button" aria-pressed={showing!=='practice'} onClick={()=>setPart('auto')}>自动斗法</button>{practiceTab}
+   {enterTarn}<button type="button" aria-pressed={showing!=='practice'} onClick={()=>setPart('auto')}>自动斗法</button>{practiceTab}
   </div>
   {practice||<><div className="pb-head"><b>还没有能出征的灵宠</b>{news}</div><p className="pet-note">灵蛋破壳以后就能派它去和球友的灵宠斗法。先去球友的灵宠园逛逛吧。</p>
   {battle.opponents.length>0&&<ul className="pb-opponents">{battle.opponents.map(o=><li key={o.playerId}><PetMark kind={o.kind} stage={o.stage} size="ring"/><div><b>{o.name}</b><small>{label(o.kind)} · {petStageNames[o.stage]} Lv.{o.level}{o.standIn?' · 替补守家':''}</small></div>
@@ -250,13 +274,12 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
  if(!active)return replayBox||null;
  return <section className="pb-section" aria-label="斗法">
   <div className="pet-mode pb-parts" role="group" aria-label="斗法内容">
-   {raidShown&&<button type="button" aria-pressed={showing==='raid'} onClick={()=>setPart('raid')}>首领战{battle.raid?.raid?.on?<em className="pb-live" aria-label="进行中"/>:null}</button>}
+   {enterTarn}
    <button type="button" aria-pressed={showing==='auto'} onClick={()=>setPart('auto')}>自动斗法{battle.unseen>0&&<em className="pet-tab-news" aria-label={`${battle.unseen} 条新战报`}>{battle.unseen}</em>}</button>
    {duelShown&&<button type="button" aria-pressed={showing==='duel'} onClick={()=>setPart('duel')}>约战{duelNews&&<em className="pb-live" aria-label="有约战"/>}</button>}
    {practiceTab}
   </div>
   {practice}
-  {showing==='raid'&&<RaidBlock data={data} battle={battle} open={open} run={run} busy={busy}/>}
   {/* kept mounted while another part is shown, so a search for an opponent goes on */}
   {duelShown&&<div hidden={showing!=='duel'}><DuelBlock battle={battle} run={run} busy={busy} active={showing==='duel'}/></div>}
   {showing==='auto'&&<>

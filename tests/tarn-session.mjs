@@ -1,4 +1,4 @@
-// 副本尚未开放。只在内存数据库中使用虚构账号、规则和余额，测试完整的客户端与服务端协议。
+// 只在内存数据库中使用虚构账号、规则和余额，测试完整的客户端与服务端协议。
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {mkdirSync} from 'node:fs';

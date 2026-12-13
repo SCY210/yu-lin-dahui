@@ -258,8 +258,9 @@ export function PetHome({data,open,run,busy=false}:Props){
   ...(battle?[['battle','斗法',battle.unseen>0?<em className="pet-tab-news" aria-label={`${battle.unseen} 条新战报`}>{battle.unseen}</em>:away?<em className="pet-tab-news" aria-label="有灵宠被羁押">!</em>:null] as [Tab,string,React.ReactNode]]:[]),
   ['shop','商店',null],['book','图鉴',null]];
  const shown=tabs.some(([k])=>k===tab)?tab:'pet';
+ const [inTarn,setInTarn]=useState(false);
  return <div className="pet-home">
-  <div className="pet-top">
+  {!inTarn&&<div className="pet-top">
    <div className="pet-head">
     <h2>{pet?title(pet):'孵化巢空着'}{pet&&<span className="pet-seal">{petStageNames[pet.stage]}</span>}</h2>
     {pet&&pet.stage!=='egg'&&<div className="pet-level"><p><b>亲密 Lv.{pet.level}</b><small>{pet.nextAffinity?` · ${count(pet.affinity)}/${count(pet.nextAffinity)} 点`:'（满级）'}</small></p><div className="pet-bar"><i style={{width:lv+'%'}}/></div>{pet.levelRestored&&pet.level===20&&<small>旧版满级已保留，新增亲密可继续升级。</small>}</div>}
@@ -268,7 +269,7 @@ export function PetHome({data,open,run,busy=false}:Props){
    {/* 全家福 cannot play 破壳 (only the single stage confirms it): an egg ready to hatch gets the single stage */}
    {mode==='all'&&!(pet?.stage==='egg'&&pet.canHatch)?<FamilyStage pets={home} focus={pet?.id} onPick={view} title={'全家福：'+home.length+' 只灵宠'}/>
     :<PetStage pet={pet} warmedToday={pets.warmedToday} wounded={!!(pet&&battle?.pets[pet.id]?.wounded)} fruits={pets.fruit?.held??0} queue={queue}/>}
-  </div>
+  </div>}
   <div className="pet-body">
    {pets.canClaim&&<div className="pet-card pet-claim"><span className="pet-dot gold" aria-hidden="true"/><div><b>领取灵蛋 <em>免费</em></b><small>每人一颗，从{drawNames}里随机。{bagFull(pets)&&storageFull(pets)?'请先腾出一格。':bagFull(pets)?'背包已满，新蛋将存入仓库。':'孵化巢空着就放进去。'}</small></div><button type="button" className="primary" disabled={busy||(bagFull(pets)&&storageFull(pets))} onClick={claim}>{bagFull(pets)&&storageFull(pets)?'已满':'领取'}</button></div>}
    <div className="pet-tabs" role="tablist" aria-label="灵宠园">{tabs.map(([k,name,extra])=><button type="button" role="tab" key={k} aria-selected={shown===k} onClick={()=>setTab(k)}>{name}{extra}</button>)}</div>
@@ -278,7 +279,7 @@ export function PetHome({data,open,run,busy=false}:Props){
     {shown==='pet'&&(pet?<PetPanel pet={pet} pets={pets} open={open} busy={busy} balance={data.treasureShop.balance}/>:<p className="pet-note">背包空着。{pets.canClaim?'先领取上面的免费灵蛋，':''}也可以在「商店」买一颗灵蛋。</p>)}
     {shown==='pet'&&pets.items.length>0&&<section className="pet-ring" aria-label="桌宠"><DeskPetSwitch items={pets.items}/></section>}
     {/* kept mounted on the other tabs too: a battle this member just started replays by itself when its record arrives */}
-    <PetBattleSection data={data} open={open} run={run} busy={busy} viewId={pet?.id} active={shown==='battle'}/>
+    <PetBattleSection data={data} open={open} run={run} busy={busy} viewId={pet?.id} active={shown==='battle'} onTarn={setInTarn}/>
     {shown==='shop'&&<section className="pet-shop" aria-label="商店"><p className="pet-note pet-purse">囊中 <b>{count(data.treasureShop.balance)}</b> 羽币 · 买下前都会先确认</p>
      <h3 className="pet-shop-h">灵蛋</h3>
      <PetEggCard data={data} open={open} busy={busy}/>

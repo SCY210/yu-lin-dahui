@@ -39,7 +39,9 @@ try{
   await mount(React.createElement(PetBattleSection,{data:data(battle({opponents:many})),open,run,busy:false}));
   assert.equal(buttons().filter(b=>text(b)==='光顾').length,6);assert.ok(!page().includes('球友0'),'the knocked-out one goes to the end');
   await act(()=>button('看全部 9 位球友').props.onClick());assert.equal(buttons().filter(b=>text(b)==='光顾').length,9);
-  assert.ok(!button('首领战'),'no raid, no switch');}
+  assert.ok(!button('首领战'),'no raid, no switch');
+  assert.equal(button('落羽潭').props['aria-haspopup'],'dialog');
+  assert.ok(!page().includes('整装入潭'),'斗法页不展开副本详情');}
  // 约战 apart from 自动斗法 (宗主 2026-12-11): an invite opens on 约战; 自动斗法 still has the opponents
  {globalThis.document={visibilityState:'hidden',addEventListener(){},removeEventListener(){}}; // the lobby count waits for a visible page
   const invite={sizes:[1,2,3],roster:3,logs:[],current:{id:'d1',status:'pending',mine:false,fromName:'阿B',toName:'我',size:1}};

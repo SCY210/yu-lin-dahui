@@ -1,6 +1,8 @@
 import {z} from 'zod';
 import type {AppUser} from './auth';
 import type {Player} from './domain/types';
+import type {Studio} from './domain/pet-design';
+import type {Profile} from './domain/tarn';
 import {loadClubState} from './club-maintenance';
 import {appendTreasureLedger,treasureBalance} from './domain/treasure-ledger';
 import {RequestError} from './request-body';
@@ -10,7 +12,8 @@ import {parseStoredObject,PersistenceError} from './persistence-payload';
 // 落羽潭的服务端存档。仅由已验证账号的服务端代码调用，不接受浏览器上传的存档、余额、掉落或时间。
 const id=z.string().uuid();
 const code=z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/);
-const enter=z.object({type:z.literal('enter'),id,zone:z.number().int().min(0).max(2),lead:code,ally:z.union([code,z.literal('')])}).strict();
+const petId=z.union([id,code]);
+const enter=z.object({type:z.literal('enter'),id,zone:z.number().int().min(0).max(2),lead:petId,ally:z.union([petId,z.literal('')])}).strict();
 const wave=z.object({type:z.literal('wave'),id,wave:z.number().int().min(0).max(2),choice:code.optional(),
  moves:z.array(code).max(80),quit:z.boolean().optional()}).strict();
 const command=z.discriminatedUnion('type',[enter,wave,z.object({type:z.literal('resume')}).strict()]);
@@ -26,9 +29,9 @@ export type TarnState={
  last:unknown;log:unknown[];
 };
 export type TarnRules={
- fee:number;pets:Record<string,unknown>;
+ fee:number;pets:Record<string,unknown>;byId?:boolean;
  fresh:()=>TarnState;refresh:(state:TarnState)=>TarnState;
- begin:(state:TarnState,tide:undefined,at:number)=>boolean;
+ begin:(state:TarnState,tide:undefined,at:number,random:()=>number)=>boolean;
  choose:(run:TarnRun,choice:string)=>boolean;
  advance:(run:TarnRun,move:string,random:()=>number)=>unknown;
  finish:(state:TarnState,random:()=>number,at:number)=>unknown;
@@ -37,14 +40,15 @@ export type TarnVersions={
  current:string;
  rules:ReadonlyMap<string,TarnRules>;
  // 必须由服务端从本人的实际阵容核对归属和配招。没有接入校验时禁止扣费。
- lockLoadout:(state:TarnState,player:Readonly<Player>,version:string)=>boolean;
+ lockLoadout:(state:TarnState,player:Readonly<Player>,version:string,studio:Studio|undefined,at:number)=>boolean;
+ publicProfile?:(state:TarnState)=>Profile;
 };
 type RecordV1={v:1;rules:string;entry:Enter;steps:string[];state:TarnState};
 export type TarnView=ReturnType<typeof view>;
 const random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296;
 const invalid=(message:string):never=>{throw new RequestError(message,409)};
 const keyFor=(player:string)=>'tarn:v1:'+player;
-function encode(record:RecordV1){
+export function encode(record:RecordV1){
  const payload=JSON.stringify(record);
  if(payload.length>65536)throw new PersistenceError('tarn');
  return payload;
@@ -56,16 +60,17 @@ function decode(payload:string){
  return rec;
 }
 // 只返回该账号的本局和个人奖励。羽币以群组账本为准，不将试玩余额带到正式环境。
-function view(record:RecordV1){
+function view(record:RecordV1,versions:TarnVersions){
  const {state,entry,rules,steps}=record;
  return {id:entry.id,rules,next:steps.length,run:state.run,readyAt:state.readyAt,coins:state.coins,
+  profile:versions.publicProfile?.(state),
   result:state.run?null:state.last};
 }
-const membership=`FROM accounts a JOIN players p ON p.id=json_extract(a.payload,'$.playerId')
+export const membership=`FROM accounts a JOIN players p ON p.id=json_extract(a.payload,'$.playerId')
  JOIN settings c ON c.id='club' WHERE a.id=? AND json_extract(a.payload,'$.id')=a.id
  AND json_extract(p.payload,'$.id')=p.id AND json_type(p.payload,'$.enabled')='true'
  AND json_type(c.payload,'$.initialized')='true'`;
-async function current(userId:string){
+export async function current(userId:string){
  const row=await raw().prepare(`SELECT p.id AS player,
   (SELECT payload FROM settings WHERE id='tarn:v1:'||p.id) AS payload ${membership}`)
   .bind(userId).first<{player:string;payload:string|null}>();
@@ -83,12 +88,12 @@ async function start(userId:string,input:Enter,versions:TarnVersions){
   const {player,payload,record}=await current(userId);
   if(record?.entry.id===input.id){
    if(JSON.stringify(record.entry)!==JSON.stringify(input))return invalid('入场编号已用于其他阵容');
-   return view(record);
+   return view(record,versions);
   }
   if(record?.state.run)return invalid('仍有未完成的副本');
   const key='tarn:enter:'+player+':'+input.id;
   if(await committed(key))return invalid('这场副本已结束');
-  if(input.lead===input.ally||!Object.hasOwn(rules.pets,input.lead)||(input.ally!==''&&!Object.hasOwn(rules.pets,input.ally)))
+  if(input.lead===input.ally||(!rules.byId&&(!Object.hasOwn(rules.pets,input.lead)||(input.ally!==''&&!Object.hasOwn(rules.pets,input.ally)))))
    throw new RequestError('出战阵容无效');
   const previous=await loadClubState({incremental:true,shared:true});
   const member=previous.players.find(p=>p.id===player);
@@ -100,9 +105,9 @@ async function start(userId:string,input:Enter,versions:TarnVersions){
   rules.refresh(state);
   Object.assign(state,{lead:input.lead,ally:input.ally,zone:input.zone,balance:treasureBalance(previous,player)});
   if(state.balance<rules.fee)return invalid('囊中羽币不足');
-  if(versions.lockLoadout?.(state,member,versions.current)!==true)throw new RequestError('灵宠阵容或配招已变化，请重新确认',409);
+  if(versions.lockLoadout?.(state,member,versions.current,previous.settings.petStudio,now)!==true)throw new RequestError('灵宠阵容或配招已变化，请重新确认',409);
   const before=state.balance;
-  if(!rules.begin(state,undefined,now)||!state.run)return invalid('尚不能进入此关');
+  if(!rules.begin(state,undefined,now,random)||!state.run)return invalid('尚不能进入此关');
   if(state.balance!==before-rules.fee||state.run.wave!==0||state.run.phase!=='fight')throw new PersistenceError('tarn entry');
   state.balance=0;
   const next:RecordV1={v:1,rules:versions.current,entry:input,state,steps:[]};
@@ -113,7 +118,7 @@ async function start(userId:string,input:Enter,versions:TarnVersions){
    (SELECT payload FROM settings WHERE id=?) IS ? AND EXISTS(SELECT 1 ${membership} AND p.id=?)
    THEN ? ELSE NULL END) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload`)
    .bind(keyFor(player),keyFor(player),payload,userId,player,encode(next));
-  try{await save(copy,key,previous,[guard]);return view(next)}
+  try{await save(copy,key,previous,[guard]);return view(next,versions)}
   catch(e){
    if(!/UNIQUE constraint failed: commits\.|NOT NULL constraint failed: settings.payload/.test(String(e)))throw e;
   }
@@ -151,7 +156,7 @@ async function submit(userId:string,input:Wave,versions:TarnVersions){
   const receipt=record.steps[input.wave];
   if(receipt!==undefined){
    if(receipt!==JSON.stringify(input))return invalid('该波已按另一组招式结算');
-   return view(record);
+   return view(record,versions);
   }
   const rules=versions.rules.get(record.rules);
   if(!rules)return invalid('本局规则暂不可用');
@@ -160,7 +165,7 @@ async function submit(userId:string,input:Wave,versions:TarnVersions){
   const saved=await raw().prepare(`UPDATE settings SET payload=? WHERE id=? AND payload=?
    AND EXISTS(SELECT 1 ${membership} AND p.id=?) RETURNING id`)
    .bind(encode(record),keyFor(player),payload,userId,player).first();
-  if(saved)return view(record);
+  if(saved)return view(record,versions);
  }
  return invalid('副本进度已变化，请重新读取');
 }
@@ -170,7 +175,7 @@ export async function tarnCommand(user:Pick<AppUser,'userId'>,body:unknown,versi
  if(actor!==user.userId)throw new RequestError('登录账号已切换，请重新打开副本',409);
  if(input.type==='resume'){
   const {record}=await current(user.userId);
-  return record?view(record):null;
+  return record?view(record,versions):null;
  }
  if(input.type==='wave')return submit(user.userId,input,versions);
  const db=raw(),next=(queues.get(db)??Promise.resolve()).then(()=>start(user.userId,input,versions));
