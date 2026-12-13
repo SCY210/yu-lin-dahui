@@ -671,7 +671,7 @@ test('绯月九尾随阶段解锁四招，风火双系，战报可以复现',()=
 // 白泽比能买到的灵宠（灵蛋、宝可梦灵蛋、昆仑灵蛋）都略强，只比阿尔宙斯弱：对同档平均约 59%（它们各约五成，鲲鹏、皮皮最高约 55%）。
 // v29（2026-12-12 宗主：白泽太弱了，加点机制）：白泽有了洞悉万物等三项机制，和阿尔宙斯同一档，对同档约 63%。
 // v32（2026-12-12 宗主：去掉越级，技能倍数和数值提升）：白泽比阿尔宙斯强，对同档成年约 76%、化形约 81%。
-test('同档斗法（v33）：三大护法和绯月九尾约五成，白泽比阿尔宙斯强',()=>{
+test('同档斗法（v33，白泽 v39 调高）：三大护法和绯月九尾约五成，白泽比阿尔宙斯强',()=>{
  const tier=['dragon','phoenix','qilin','tiger','turtle','kun','axolotl','moon','fairy','psyduck','pikachu','wolf','panda','leopard'] as const;
  type K=typeof tier[number]|'baize'|'arceus'|'feiyue';
  const rate=(a:K,stage:'baby'|'adult'|'ascend')=>{let w=0,c=0;
@@ -681,7 +681,8 @@ test('同档斗法（v33）：三大护法和绯月九尾约五成，白泽比�
   return w/c};
  for(const stage of ['baby','adult','ascend'] as const){
   for(const k of ['wolf','panda','leopard','feiyue'] as const){const r=rate(k,stage);assert.ok(r>0.44&&r<0.57,`${k} ${stage}: ${r}`)}
-  const r=rate('baize',stage),a=rate('arceus',stage);assert.ok(r>0.62&&r<0.73,`baize ${stage}: ${r}`);
+  // v39（2026-12-13 宗主：白泽技能倍率太低）：约 70% → 80%～83%
+  const r=rate('baize',stage),a=rate('arceus',stage);assert.ok(r>0.74&&r<0.88,`baize ${stage}: ${r}`);
   assert.ok(r>a+0.03,`arceus ${stage}: ${a} vs ${r}`);
  }
 });

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {resolveBook,fight,petMaxHp,baizeMight,baizeSince,movesOf,type Fighter,type FightStage} from '../lib/domain/pet-battle-rules';
+import {resolveBook,moveBase,bookBurst,fight,petMaxHp,baizeMight,baizeSince,movesOf,type Fighter,type FightStage} from '../lib/domain/pet-battle-rules';
 import {startDuel,applyDuelMove} from '../lib/domain/pet-duel-rules';
 import {raidFight,bossFighter} from '../lib/domain/pet-raid-rules';
 import type {PetKind} from '../lib/domain/pet-catalog';
@@ -138,5 +138,15 @@ test('第 32 版旧战报和约战保留原有技能，白泽图只在新版玩�
  assert.equal(room(1,32).sides[0].pets[0].insight,undefined);
  assert.ok(fight(f('baize'),f('leopard'),3,33).steps.some(s=>s.name.startsWith('破妄·')));
  assert.deepEqual(movesOf(f('baize'),33).map(x=>x.id),movesOf(f('baize'),32).map(x=>x.id));
- assert.match(movesOf(f('baize'),33)[1].effect,/×1\.45，暴击率 30%/);
+ assert.match(movesOf(f('baize'),39)[1].effect,/×1\.7，暴击率 30%/);
+});
+
+test('v39 白泽倍率调高：昆仑神火 ×1.7、知万物 ×0.85、破妄 +30%，第 38 版战报照旧，首领不变',()=>{
+ assert.equal(moveBase('plume',f('baize'),38),1.45);assert.equal(moveBase('plume',f('baize'),39),1.7);
+ assert.equal(moveBase('cry',f('baize'),38),0.7);assert.equal(moveBase('cry',f('baize'),39),0.85);
+ assert.equal(bookBurst({insight:2},'plume',38),1.25);assert.equal(bookBurst({insight:2},'plume',39),1.3);assert.equal(bookBurst({insight:1},'plume',39),1);
+ const avg=(v:number)=>{const xs=hitsBy(f('baize'),f('leopard'),v).filter(h=>h.move==='plume'&&h.damage>0);return xs.reduce((s,h)=>s+h.damage,0)/xs.length};
+ assert.ok(avg(39)>avg(38)*1.1,`神火平均伤害 v38 ${avg(38)} → v39 ${avg(39)}`);
+ const boss=bossFighter({kind:'baize',name:'白泽',level:20,hp:5000,max:5000,boost:1,guard:3});
+ assert.equal(moveBase('plume',boss,39),moveBase('plume',boss,38),'首领不变');
 });
