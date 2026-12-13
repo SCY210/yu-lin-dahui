@@ -8,7 +8,7 @@ import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {eventRankingEnabled} from './event-ranking';
 import {realmLedger,type RatedGame} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
-import {isExclusivePet,sameElement,affinityFor,fedAffinity,feedGainOf,petAffinityOf,petLevelOf,petMaxLevel,petPokeKinds,isRaidPet,petKunlunEggOdds,petKunlunEggPrice,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,type PetEggKind,petFruitItem,petPeachItem,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
+import {isExclusivePet,sameElement,petBagLimit,affinityFor,fedAffinity,feedGainOf,petAffinityOf,petLevelOf,petMaxLevel,petPokeKinds,isRaidPet,petKunlunEggOdds,petKunlunEggPrice,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,type PetEggKind,petFruitItem,petPeachItem,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
 export * from './pet-catalog';
 import {petBattleActionNames,petBattleAdminActions,petCaptureAdminActions,petDefense,petStats,type FightStage} from './pet-battle-rules';
 import {drawNature,natureOf,petNatureItem,petNatures} from './pet-natures';
@@ -77,7 +77,8 @@ export function quickensHeld(p:Pick<Player,'pets'>){
  const got=(p.pets?.quickenGifts??[]).reduce((n,g)=>n+g.quantity,0);
  return Math.max(0,got-(p.pets?.quickensUsed??0));
 }
-const petStorageInput=z.object({storeId:id,takeId:id}).strict();
+// takeId 可缺：旧页面的「存入仓库」只发 storeId，给一句看得懂的话，不报 takeId Required（2026-12-13 宗主）。
+const petStorageInput=z.object({storeId:id,takeId:id.optional()}).strict();
 const schemas={petStorage:petStorageInput,petNature:petNatureInput,petPeachBuy:petPeachBuyInput,petPeachFeed:petPeachFeedInput,petOwnerBoost:petOwnerBoostInput,petEggSell:petEggSellInput,petFeed:petFeedInput,petHide:petHideInput,petBreak:petBreakInput,petClaim:petClaimInput,petNest:petNestInput,petNestOut:petNestOutInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput,petGiftRevoke:petGiftRevokeInput,petEggBuy:petEggBuyInput,petQuicken:petQuickenInput,petVisit:petVisitInput,petFruitBuy:petFruitBuyInput};
 export const petActions=[...Object.keys(schemas),...petBattleActionNames,...petCaptureAdminActions,...petBattleAdminActions];
 /** A member's own pet actions touch only their own record, so they may rebase onto newer data (app/api/club/route.ts). */
@@ -496,6 +497,7 @@ export function petBreak(s:State,a:Account,input:unknown,now:number){
 /** 背包优先放满，仓库只接受一进一出的互换。先核对两只的位置，避免旧页面移错灵宠。 */
 export function petStorage(s:State,a:Account,input:unknown,now:number){
  const c=petStorageInput.parse(input),p=member(s,a,'整理灵宠'),h=holding(p);
+ if(!c.takeId)fail(`背包要满 ${petBagLimit} 只才能存入仓库：第 ${petBagLimit+1} 只起自动入库，之后在背包点「与仓库互换」一进一出。请刷新页面再试`);
  const {bag,stored}=petSlots(h);
  const out=bag.find(x=>x.id===c.storeId),back=stored.find(x=>x.id===c.takeId);
  if(!out||!back)fail('409: 灵宠位置已变，请刷新后再试');

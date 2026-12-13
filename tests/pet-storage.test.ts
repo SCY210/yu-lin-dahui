@@ -58,7 +58,7 @@ test('背包优先放满六只，旧存档的空位自动补齐，仓库与待�
   assert.equal(v.storage.length,Math.max(0,Math.min(n-6,20)));
   assert.equal(v.waiting.length,Math.max(0,n-26));
   assert.equal(new Set([...v.items,...v.storage,...v.waiting].map(x=>x.id)).size,n);
-  assert.throws(()=>move('x0'));
+  assert.throws(()=>move('x0'),/背包要满 6 只才能存入仓库/,'旧页面只发 storeId：说清楚要满 6 只，不报 takeId Required');
   assert.throws(()=>move(undefined,'x6'));
   assert.deepEqual(h,before);
   settlePetSlots(h,clock);assert.deepEqual(view(),v);assert.equal(settlePetSlots(h,clock),false);
