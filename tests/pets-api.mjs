@@ -276,7 +276,20 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
  assert.deepEqual((await supportPetView('member7')).tarnRewards,{...prize,revision:1});
  assert.equal((await post('owner','petTarnRewards',prize)).status,409);
  assert.equal((await api.load()).audits.filter(x=>x.action==='petTarnRewards').length,1);
- console.log('PASS 扶持蛋并发补领与宗主落羽潭奖励读写、版本和副宗主权限');
+ const catalog={revision:0,items:[{id:'peach',price:73,limit:2},{id:'sun',price:240,limit:0}]};
+ for(const who of ['member7','member4'])assert.equal((await post(who,'petTarnExchange',catalog)).status,403);
+ assert.equal((await api.load()).settings.tarnExchange,undefined);
+ assert.equal((await post('owner','petTarnExchange',{...catalog,items:[catalog.items[0],catalog.items[0]]})).status,400);
+ const editKey=crypto.randomUUID();
+ const update=await post('owner','petTarnExchange',catalog,editKey);
+ assert.equal(update.status,200,await update.clone().text());
+ assert.equal((await post('owner','petTarnExchange',catalog,editKey)).status,200,'重发同一次改动不重复提交');
+ assert.equal((await post('owner','petTarnExchange',catalog)).status,409);
+ const audience=await supportPetView('member7');
+ assert.deepEqual(audience.tarnExchange,{...catalog,revision:1});
+ assert.deepEqual(audience.tarnRewards,{...prize,revision:1},'兑换修改与三境掉落相互独立');
+ assert.equal((await api.load()).audits.filter(x=>x.action==='petTarnExchange').length,1);
+ console.log('PASS 扶持蛋并发补领与宗主落羽潭奖励及月羽兑换读写、版本和副宗主权限');
  }
  console.log('PASS pets API: envelope replay key, stale-revision claim, warm, pill and egg purchase, one egg each, owner-only gifts and take-back with refund, no double charge, private records');
 }finally{db.close();Date.now=originalNow;delete globalThis.__petsApi}

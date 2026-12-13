@@ -59,6 +59,7 @@ export type Audit={id:string;at:number;actor:string;action:string;reason:string;
 export type AutomaticCoinPolicy={version:'win-points-v1';activatedAt:number;excludedEventIds:string[]};
 export type Settings={
  tarnRewards?:import('./tarn-rewards').TarnRewards;
+ tarnExchange?:import('./tarn-exchange').TarnExchange;
  /** 第一次启用扶持时划定已有成熟阵容。此后只看十级毕业线。 */
  petSupportStartedAt?:number;
  /** 副宗主绯月九尾一次性发放回执。 */feiyueDeputyGift?:{version:'feiyue-v1';at:number;playerId:string;petId:string};

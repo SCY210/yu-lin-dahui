@@ -6,10 +6,11 @@ import {TarnFight} from './tarn-fight';
 import {Roster,Rewards,Stamps,Store} from './tarn-panels';
 import {localGet,localSet,useTarn} from './use-tarn';
 import * as T from '../lib/domain/tarn';
+import type {TarnExchange} from '../lib/domain/tarn-exchange';
 import {rewardPreview,type TarnRewards} from '../lib/domain/tarn-rewards';
 import './pet-tarn.css';
 
-type Props={actor:string;balance:number;selected?:string;exit:()=>void;legacy?:()=>void;rewards?:TarnRewards};
+type Props={actor:string;balance:number;selected?:string;exit:()=>void;legacy?:()=>void;rewards?:TarnRewards;exchange?:TarnExchange};
 type Scene='home'|'prepare'|'team'|'prizes'|'stamps'|'shop'|'confirm'|'guide'|'log';
 const titles:Record<Scene,string>={home:'落羽潭',prepare:'整装入潭',team:'出战阵容',prizes:'奖励一览',stamps:'羽印与光环',shop:'月羽小筑',confirm:'确认入潭',guide:'引路灵灯',log:'最近战果'};
 function remaining(left:number){
@@ -36,8 +37,8 @@ function Guide({done,lead}:{done:()=>void;lead?:T.Companion}){
   {step<3&&<button className="ty-link" onClick={done}>跳过教程</button>}
  </div>;
 }
-export default function TarnPage({actor,balance,exit,legacy,selected,rewards}:Props){
- const g=useTarn(actor,rewards),p=g.progress;
+export default function TarnPage({actor,balance,exit,legacy,selected,rewards,exchange}:Props){
+ const g=useTarn(actor,rewards,exchange),p=g.progress;
  const key='tarn-guide:1:'+actor;
  const [scene,setScene]=useState<Scene>(()=>localGet(key)?'home':'guide');
  const [leadId,leadSet]=useState<string>(),[allyId,allySet]=useState<string>(),[zoneId,setZone]=useState<number>();

@@ -5,7 +5,7 @@
 .te-tabs{border-radius:12px;padding:3px;background:var(--muted)}
 .te-tabs button{min-width:0;flex:1;padding:5px 2px;background:none;border:0;border-radius:10px;font:inherit;color:var(--muted-foreground);font-size:13px}
 .te-tabs button[aria-pressed=true]{color:#e9fff7;background:#1f6055}
-.tarn-editor button,.tarn-editor input{min-height:42px}
+.tarn-editor button,.tarn-editor input{min-height:44px}
 .te-table{display:grid;grid-template-columns:42px 1.1fr 1fr 1fr;gap:8px 5px;align-items:center;font-size:12px;text-align:center}
 .te-line{display:contents}
 .te-table b{font-size:14px}
@@ -21,3 +21,8 @@
 .te-actions{flex-wrap:wrap}
 .te-actions button{flex:1;padding:6px;min-width:88px}
 @media(max-width:365px){.tarn-editor{padding:8px}.te-tabs button,.te-table span,.te-preview div{font-size:12px}.te-table{grid-template-columns:32px repeat(3,minmax(0,1fr));gap:5px 3px}}
+.te-exchange{display:grid;grid-template-columns:1.55fr 1fr 1fr;gap:6px;align-items:center;text-align:center;font-size:12px}
+.te-exchange button{display:flex;align-items:center;justify-content:center;gap:4px;padding:4px 2px;min-width:0;border:1px solid var(--border);border-radius:11px;background:var(--muted);color:inherit;font:inherit;font-size:13px;font-weight:600;scroll-margin-block:68px 90px}
+.te-exchange button[aria-pressed=true]{color:#e9fff7;background:#1f6055;border-color:#1f6055}
+.te-exchange .te-off{grid-column:span 2}
+@media(max-width:480px){.te-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}

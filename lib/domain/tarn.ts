@@ -1,5 +1,6 @@
 /** 落羽潭。把开局的战斗数字和携带技能冻结下来，客户端和服务端按同样的操作序列推演。
  * 只有过波时的奇遇、结算时的掉落由服务端抽取。预览招式、等待和回放都不抽签。 */
+import {initialTarnExchange,offers,permanent} from './tarn-exchange';
 import {initialTarnRewards,rewardPreview,type TarnRewards} from './tarn-rewards';
 export const cost=10,rest=15*60000;
 export const zones=[
@@ -27,11 +28,7 @@ export const seals=[
  {name:'听泉',what:'回羽回血',v:[4,7,10]}, {name:'流火',what:'回羽反击',v:[4,7,10]},
  {name:'磐石',what:'气血上限',v:[12,22,32]}, {name:'追星',what:'初始羽势',v:[1,2,3]}
 ];
-export const shop=[
- {id:'fruit',name:'灵果',price:8,limit:1},{id:'heal',name:'回春丹',price:16,limit:1},
- {id:'learn',name:'悟道丹',price:24,limit:2},{id:'firefly',name:'碧潭流萤',price:180,limit:0},
- {id:'sun',name:'赤霞照水',price:360,limit:0}
-];
+export const shop=offers();
 export type Move={
  id:string;name:string;lv:number;cd:number;power:number;heal:number;effect:string;status?:string
 };
@@ -274,7 +271,7 @@ export function finish(s:State,rng:()=>number,at:number){
 export type RosterPet=Companion&{id:string};
 export type Profile=Journey&{log:Result[];lead:string;ally:string;zone:number};
 export type Selection={equipped:number[];aura:string};
-export type MenuCommand=({type:'wear'}&Selection)|{type:'buy';id:string;item:string;price:number;week:number};
+export type MenuCommand=({type:'wear'}&Selection)|{type:'buy';id:string;item:string;price:number;week:number;exchangeRevision?:number};
 export function profile(s:State):Profile{
  const {bonus,day,week,wins,counts,equipped,miss,owned,aura,used,coins,readyAt,log,lead,ally,zone}=s;
  return {bonus,day,week,wins,counts,equipped,miss,owned,aura,used,coins,readyAt,log,lead,ally,zone};
@@ -285,10 +282,10 @@ export function wear(s:State,input:Selection){
   equipped.some(i=>!Number.isInteger(i)||!seals[i]||!(s.counts[i]>0))||aura&&!s.owned.includes(aura))return false;
  s.equipped=equipped.slice();s.aura=aura;return true;
 }
-export function buy(s:State,input:Extract<MenuCommand,{type:'buy'}>){
- const item=shop.find(x=>x.id===input.item);
- if(!item||s.run||s.coins<item.price||item.price!==input.price||input.week!==s.week)return false;
- if(item.limit){
+export function buy(s:State,input:Extract<MenuCommand,{type:'buy'}>,exchange=initialTarnExchange){
+ const item=exchange.items.find(x=>x.id===input.item);
+ if(!item||s.run||(input.exchangeRevision??0)!==exchange.revision||s.coins<item.price||item.price!==input.price||input.week!==s.week)return false;
+ if(!permanent(item.id)){
   if((s.used[item.id]??0)>=item.limit)return false;
   s.used[item.id]=(s.used[item.id]??0)+1;
  }else{

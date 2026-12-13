@@ -1,14 +1,15 @@
 import {z} from 'zod';
 import {current,encode,membership,tarnCommand,type TarnVersions,type TarnRules,type TarnState} from './tarn-session';
 import {loadClubState} from './club-maintenance';
-import {committed,raw,save} from './store';
+import {raw,save} from './store';
 import {RequestError} from './request-body';
-import {petFruitItem,type PetHolding} from './domain/pet-catalog';
+import {petFruitItem,petPeachItem,type PetHolding} from './domain/pet-catalog';
 import {bagPets} from './domain/pet-storage';
 import {potionHoldLimit} from './domain/pet-battle-rules';
 import {wisdomHoldLimit} from './domain/pet-skills';
 import {tarnPet} from './tarn-roster';
 import * as T from './domain/tarn';
+import {exchangeGoods,exchangeIds,exchangeLimits,initialTarnExchange,permanent,type ExchangeId,type TarnExchange} from './domain/tarn-exchange';
 import {initialTarnRewards,type TarnRewards} from './domain/tarn-rewards';
 
 const version='tarn-1';
@@ -42,19 +43,53 @@ export const tarnVersions:TarnVersions={
 };
 const change=z.discriminatedUnion('type',[
  z.object({type:z.literal('wear'),equipped:z.array(z.number().int().min(0).max(5)).max(2),aura:z.enum(['','luna','firefly','sun'])}).strict(),
- z.object({type:z.literal('buy'),item:z.enum(['fruit','heal','learn','firefly','sun']),price:z.number().int().positive(),week:z.number().int(),id:z.string().uuid()}).strict()
+ z.object({type:z.literal('buy'),item:z.enum(exchangeIds),price:z.number().int().min(1).max(exchangeLimits.price),
+  week:z.number().int(),exchangeRevision:z.number().int().nonnegative().safe().optional(),id:z.string().uuid()}).strict()
 ]);
 const mismatch=()=>new RequestError('副本进度已变化，请重新同步',409);
 async function roster(userId:string){
  const row=await raw().prepare(`SELECT json_object('items',p.payload->'$.pets.items','carry',p.payload->'$.pets.carry',
   'nest',p.payload->'$.pets.nest','guards',p.payload->'$.pets.guards') AS holding,
-  json_extract(c.payload,'$.petStudio') AS studio,json_extract(c.payload,'$.tarnRewards') AS rewards
-  ${membership}`).bind(userId).first<{holding:string;studio:string|null;rewards:string|null}>();
+  json_extract(c.payload,'$.petStudio') AS studio,json_extract(c.payload,'$.tarnRewards') AS rewards,
+  json_extract(c.payload,'$.tarnExchange') AS catalog
+  ${membership}`).bind(userId).first<{holding:string;studio:string|null;rewards:string|null;catalog:string|null}>();
  if(!row)throw new RequestError('仅已启用的正式球友可以进入副本',403);
  const pets=bagPets(JSON.parse(row.holding) as PetHolding),studio=JSON.parse(row.studio??'null')??undefined;
  const now=Date.now();
  const rewards:TarnRewards=row.rewards?JSON.parse(row.rewards):initialTarnRewards;
- return {pets:pets.map(p=>tarnPet(p,studio,now)).filter((p):p is T.RosterPet=>!!p),rewards};
+ const exchange:TarnExchange=row.catalog?JSON.parse(row.catalog):initialTarnExchange;
+ return {pets:pets.map(p=>tarnPet(p,studio,now)).filter((p):p is T.RosterPet=>!!p),rewards,exchange};
+}
+type Order=Extract<z.infer<typeof change>,{type:'buy'}>;
+/** 用提交键同时定位新兑换的审计回执，重发只核对原订单，不再按新货架扣款。旧回执沿用原有幂等键。 */
+async function bought(request:string,cmd:Order){
+ const row=await raw().prepare('SELECT a.payload AS receipt FROM commits c LEFT JOIN audits a ON a.id=c.key WHERE c.key=?')
+  .bind(request).first<{receipt:string|null}>();
+ if(!row)return false;
+ if(row.receipt){
+  const {changes}=JSON.parse(row.receipt);
+  if(changes.item!==cmd.item||changes.cost!==cmd.price||changes.week!==cmd.week||changes.exchangeRevision!==(cmd.exchangeRevision??0))
+   throw new RequestError('兑换编号已用于其他订单，请核对已兑记录',409);
+ }
+ return true;
+}
+/** 不改共享快照；丹药兑入储物戒，不代为服用或解除每周使用限制。 */
+function deliver(held:PetHolding|undefined,id:ExchangeId):PetHolding{
+ const h={...held,items:held?.items??[]},name=exchangeGoods[id].name;
+ const add=(count=0,limit=Number.MAX_SAFE_INTEGER)=>{
+  if(count>=limit)throw new RequestError(name+'已满，请先使用',409);
+  return count+1;
+ };
+ switch(id){
+  case 'fruit':return {...h,fruits:add(h.fruits,petFruitItem.holdLimit)};
+  case 'peach':return {...h,peaches:add(h.peaches,petPeachItem.holdLimit)};
+  case 'break':return {...h,breaks:add(h.breaks)};
+  case 'heal':case 'revive':case 'learn':{
+   const kind=id==='learn'?'wisdom':id;
+   return {...h,potions:{...h.potions,[kind]:add(h.potions?.[kind],kind==='wisdom'?wisdomHoldLimit:potionHoldLimit)}};
+  }
+  default:throw mismatch();
+ }
 }
 async function manage(userId:string,cmd:z.infer<typeof change>){
  const {player,payload,record}=await current(userId);
@@ -69,32 +104,27 @@ async function manage(userId:string,cmd:z.infer<typeof change>){
   return;
  }
  const request='tarn:buy:'+player+':'+cmd.id;
- if(await committed(request))return;
- if(!T.buy(s,cmd))throw new RequestError('月羽不足、已达限额或兑换条件已变，请同步后重试',409);
+ if(await bought(request,cmd))return;
  const previous=await loadClubState({incremental:true,shared:true});
  const member=previous.players.find(p=>p.id===player);
  if(!member?.enabled||!previous.accounts.some(a=>a.id===userId&&a.playerId===player))throw mismatch();
- const h={...member.pets,items:member.pets?.items??[],potions:{...member.pets?.potions}};
- if(cmd.item==='fruit'){
-  if((h.fruits??0)>=petFruitItem.holdLimit)throw new RequestError('灵果已满，请先使用',409);
-  h.fruits=(h.fruits??0)+1;
- }else if(cmd.item==='heal'||cmd.item==='learn'){
-  const item=cmd.item==='heal'?'heal':'wisdom';
-  if((h.potions[item]??0)>=(item==='heal'?potionHoldLimit:wisdomHoldLimit))throw new RequestError('储物戒中该丹药已满，请先使用',409);
-  h.potions[item]=(h.potions[item]??0)+1;
- }
- const item=T.shop.find(x=>x.id===cmd.item)!;
- const next={...previous,players:item.limit?previous.players.map(p=>p===member?{...p,pets:h}:p):previous.players,
-  audits:[...previous.audits,{id:crypto.randomUUID(),actor:userId,at:Date.now(),action:'tarnExchange',reason:'月羽小筑兑换'+item.name,
-   changes:{playerId:player,item:item.id,cost:item.price,requestId:cmd.id}}]};
+ const exchange=previous.settings.tarnExchange??initialTarnExchange;
+ if(exchange.revision!==(cmd.exchangeRevision??0))throw new RequestError('月羽小筑已更新，请按新货架重新选择',409);
+ if(!T.buy(s,cmd,exchange))throw new RequestError('月羽不足、已达限额或兑换条件已变，请核对后重试',409);
+ const name=exchangeGoods[cmd.item].name;
+ const next={...previous,players:permanent(cmd.item)?previous.players:
+  previous.players.map(p=>p===member?{...p,pets:deliver(p.pets,cmd.item)}:p),
+  audits:[...previous.audits,{id:request,actor:userId,at:Date.now(),action:'tarnExchange',reason:'月羽小筑兑换'+name,
+   changes:{playerId:player,item:cmd.item,cost:cmd.price,requestId:cmd.id,week:cmd.week,exchangeRevision:exchange.revision}}]};
  // 个人余额、周限额、背包和回执必须同时成功。发生并发时，整个批次一起回滚。
  const guard=raw().prepare(`INSERT INTO settings(id,payload) VALUES(?,CASE WHEN
-  (SELECT payload FROM settings WHERE id=?) IS ? AND EXISTS(SELECT 1 ${membership} AND p.id=?)
+  (SELECT payload FROM settings WHERE id=?) IS ? AND EXISTS(SELECT 1 ${membership} AND p.id=?
+   AND COALESCE(json_extract(c.payload,'$.tarnExchange.revision'),0)=?)
   THEN ? ELSE NULL END) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload`)
-  .bind(key,key,payload,userId,player,encode(record));
+  .bind(key,key,payload,userId,player,exchange.revision,encode(record));
  try{await save(next,request,previous,[guard])}catch(e){
   if(!/UNIQUE constraint failed: commits\.|NOT NULL constraint failed: settings.payload/.test(String(e)))throw e;
-  if(!await committed(request))throw mismatch();
+  if(!await bought(request,cmd))throw mismatch();
  }
 }
 export async function playTarn(userId:string,rawBody:unknown){

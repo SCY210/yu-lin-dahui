@@ -231,6 +231,23 @@ try{
  assert.ok(page().includes('21'));
  await act(()=>button('确认修改').props.onClick());
  const update=forms.at(-1);assert.equal(update.action,'petTarnRewards');assert.deepEqual(update.convert(update.values).base,[15,12,30]);
+ await act(()=>button('月羽兑换').props.onClick());
+ assert.equal(entry('灵果月羽价格').props.value,8);assert.equal(entry('悟道丹每周限兑').props.value,2);
+ assert.equal(entry('蟠桃上架').props['aria-pressed'],false);assert.ok(button('确认修改兑换').props.disabled);
+ assert.ok(!button('月羽天轮上架'));assert.equal(renderer.root.findAllByProps({'aria-label':'赤霞照水每周限兑'}).length,0);
+ await act(()=>entry('灵果上架').props.onClick());await act(()=>entry('蟠桃上架').props.onClick());
+ const setNumber=async(k,valueAsNumber)=>act(()=>entry(k).props.onChange({currentTarget:{valueAsNumber}}));
+ await setNumber('蟠桃月羽价格',0);assert.ok(button('确认修改兑换').props.disabled);
+ await setNumber('蟠桃月羽价格',73);await setNumber('蟠桃每周限兑',3);
+ await act(()=>button('三境掉落').props.onClick());assert.equal(entry('浅潭基础月羽').props.value,15);
+ await act(()=>button('月羽兑换').props.onClick());assert.equal(entry('蟠桃月羽价格').props.value,73);
+ await act(()=>button('确认修改兑换').props.onClick());
+ const shopEdit=forms.at(-1),catalog=shopEdit.convert(shopEdit.values);
+ assert.equal(shopEdit.action,'petTarnExchange');assert.ok(shopEdit.description.includes('下架 灵果'));
+ assert.ok(shopEdit.description.includes('上架 蟠桃（73 月羽，每周 3 次）'));
+ assert.equal(catalog.revision,0);assert.deepEqual(catalog.items.find(x=>x.id==='peach'),{id:'peach',price:73,limit:3});
+ assert.ok(!catalog.items.some(x=>x.id==='fruit'));assert.deepEqual(Object.keys(catalog).sort(),['items','revision']);
+ await act(()=>button('填入初始值').props.onClick());assert.ok(button('确认修改兑换').props.disabled);
  await act(()=>buttons().find(b=>text(b)==='落羽潭奖励').props.onClick());
  assert.ok(button('宗主：赏赐全员回满')&&button('宗主：灵宠道具价格')&&button('宗主：出征次数、冷却和回血'));
  await act(()=>button('宗主：赏赐全员回满').props.onClick());
@@ -346,5 +363,44 @@ try{
   await act(()=>button('回放').props.onClick());assert.ok(button('跳过'),'the stage plays it');
   await act(()=>button('1 倍速').props.onClick());assert.ok(button('2 倍速'),'团体战报也能调速');
   await act(()=>button('跳过').props.onClick());assert.ok(page().includes('赢了！')&&page().includes('倒下了')&&page().includes('剩 30/'),page());}
+ // 从斗法入口走到月羽小筑：已打开的确认不能跟着换价，服务器拒绝后只同步，不重买。
+ {
+  const priorFetch=globalThis.fetch,requests=[],at=Date.parse('2026-12-13T10:00:00Z'),day=Math.floor(at/86400000);
+  const profile={coins:12,wins:[1,0,0],owned:['firefly'],counts:[1,0,0,0,0,0],equipped:[],aura:'',used:{},bonus:2,day,week:Math.floor((day+3)/7),readyAt:0,log:[],zone:0};
+  const menu=(revision,price)=>({revision,items:[{id:'peach',price,limit:1}]});
+  let current=menu(1,2),lost=true;
+  const storeView=exchange=>{
+   const d=data(battle());d.me={id:'shopper'};d.treasureShop.pets.tarnExchange=exchange;
+   return React.createElement(PetBattleSection,{data:d,open,run,busy:false});
+  };
+  globalThis.document={hidden:false,addEventListener(){},removeEventListener(){}};
+  globalThis.fetch=async(url,options)=>{
+   assert.equal(url,'/api/pet-tarn');
+   const {actor,command}=JSON.parse(options.body);assert.equal(actor,'shopper');requests.push(command);
+   if(command.type==='buy'){
+    if(command.exchangeRevision===2){current=menu(3,5);return Response.json({error:'月羽小筑已更新，请按新货架重新选择'},{status:409})}
+    if(lost){lost=false;throw Error('回复丢失')}
+    profile.coins=7;profile.used.peach=1;
+   }
+   return Response.json({state:{run:null,profile},at,pets:[],exchange:current});
+  };
+  const click=async title=>{const b=button(title);assert.ok(b,'缺少 '+title);assert.ok(!b.props.disabled);await act(async()=>b.props.onClick())};
+  try{
+   await mount(storeView());await click('落羽潭');await click('跳过教程');await click('月羽小筑');
+   assert.ok(page().includes('蟠桃')&&!page().includes('回春丹'));await click('2 月羽');
+   current=menu(2,4);await act(()=>renderer.update(storeView(current)));
+   assert.ok(page().includes('未扣月羽'));assert.ok(!button('确认兑换'));await click('查看新货架');
+   await click('4 月羽');await click('确认兑换');
+   assert.deepEqual(requests.map(x=>x.type),['resume','buy','resume']);assert.ok(page().includes('已更新'));
+   await click('5 月羽');await click('确认兑换');assert.ok(page().includes('回复丢失'));
+   await click('重试上次操作');
+   assert.deepEqual(requests.at(-2),requests.at(-1),'断线重试只重发相同的兑换编号和条件');
+   assert.deepEqual({...requests.at(-1),id:'old'},{type:'buy',id:'old',item:'peach',week:profile.week,exchangeRevision:3,price:5});
+   assert.ok(page().includes('本周已满')&&page().includes('7 月羽'));await click('永久光环');
+   assert.ok(page().includes('本栏暂未上架奖励'));await click('回到潭边');await click('羽印');await click('出场光环');
+   assert.ok(!button('碧潭流萤').props.disabled);assert.ok(page().includes('暂未上架'));await click('碧潭流萤');
+   assert.equal(button('碧潭流萤').props['aria-pressed'],true);
+  }finally{await act(()=>renderer.unmount());renderer=null;globalThis.fetch=priorFetch;delete globalThis.document}
+ }
  console.log('PASS pet battle UI: opponents and limits, challenge confirmation, unseen battles, replay from the seed, old rules, 气血 and pills, 羁押');
 }finally{if(renderer)await act(()=>renderer.unmount())}

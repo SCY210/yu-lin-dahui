@@ -1,9 +1,10 @@
 import {useEffect,useRef,useState} from 'react';
+import {exchangeGoods,exchangeIds,exchangeLimits,initialTarnExchange,permanent,suggestedOffer,type ExchangeId,type ExchangeItem,type TarnExchange} from '../lib/domain/tarn-exchange';
 import {initialTarnRewards,prizeLimits,rewardPreview,type TarnRewards} from '../lib/domain/tarn-rewards';
 import type {CardContext} from './match-card';
 import './tarn-editor.css';
 
-type Props={saved?:TarnRewards;open:CardContext['open'];busy:boolean;close:()=>void};
+type Props={saved?:TarnRewards;exchange?:TarnExchange;open:CardContext['open'];busy:boolean;close:()=>void};
 type Row='base'|'marks'|'chance';
 type Field=Exclude<keyof TarnRewards,Row|'revision'>;
 const zones=['浅潭','深潭','月渊'];
@@ -12,7 +13,7 @@ const fields=Object.keys(labels) as Field[];
 const limit=(id:Field)=>id==='doubleMarks'?prizeLimits.marks:id==='lunaChance'?prizeLimits.percent:id==='lunaPity'?prizeLimits.pity:prizeLimits.moon;
 const valid=(v:number,max:number,min=0)=>Number.isInteger(v)&&v>=min&&v<=max;
 
-export default function TarnEditor({saved=initialTarnRewards,open,busy,close}:Props){
+export default function TarnEditor({saved=initialTarnRewards,exchange=initialTarnExchange,open,busy,close}:Props){
  const [edit,setEdit]=useState(saved),[tab,setTab]=useState(0);
  const panel=useRef<HTMLElement>(null);
  useEffect(()=>{panel.current?.scrollIntoView({block:'start',behavior:'auto'})},[]);
@@ -38,8 +39,10 @@ export default function TarnEditor({saved=initialTarnRewards,open,busy,close}:Pr
  return <section ref={panel} className="tarn-editor" aria-label="调整落羽潭奖励">
   <div className="te-head"><b>落羽潭奖励</b><button type="button" className="ghost" onClick={close}>收起</button></div>
   <div className="te-tabs" role="group" aria-label="奖励设置">
-   {['三境掉落','加赠与引潮','永久光环'].map((name,i)=><button type="button" key={name} onClick={()=>setTab(i)} aria-pressed={tab===i}>{name}</button>)}
+   {['三境掉落','加赠与引潮','永久光环','月羽兑换'].map((name,i)=><button type="button" key={name} onClick={()=>setTab(i)} aria-pressed={tab===i}>{name}</button>)}
   </div>
+  <ExchangeEditor key={exchange.revision} saved={exchange} open={open} busy={busy} active={tab===3}/>
+  {tab!==3&&<>
   {tab===0?<><div className="te-table">
     <strong>难度</strong><span>基础月羽</span><span>保底羽印</span><span>加一枚 %</span>
     {zones.map((z,i)=><div className="te-line" key={z}><b>{z}</b>
@@ -60,5 +63,59 @@ export default function TarnEditor({saved=initialTarnRewards,open,busy,close}:Pr
    <button type="button" disabled={busy||!okay||same} className="primary" onClick={ask}>确认修改</button>
   </div>
   <small>确认后从新入潭的对局生效，已付费的对局不变。</small>
+  </>}
  </section>;
+}
+
+/** 编号固定，勾选决定上架。保留切换页签、暂时下架时尚未提交的价格草稿。 */
+function stock(saved:TarnExchange){
+ return exchangeIds.map(id=>{
+  const item=saved.items.find(x=>x.id===id);
+  return {...(item??suggestedOffer(id)),listed:!!item};
+ });
+}
+const terms=({price,limit}:ExchangeItem)=>price+' 月羽'+(limit?'，每周 '+limit+' 次':'，永久一次');
+function ExchangeEditor({saved,open,busy,active}:Pick<Props,'open'|'busy'>&{saved:TarnExchange;active:boolean}){
+ const [rows,setRows]=useState(()=>stock(saved));
+ if(!active)return null;
+ const items=rows.filter(x=>x.listed).map(({id,price,limit})=>({id,price,limit}));
+ const changes=rows.flatMap(row=>{
+  const before=saved.items.find(x=>x.id===row.id),name=exchangeGoods[row.id].name;
+  if(!row.listed)return before?['下架 '+name]:[];
+  if(!before)return ['上架 '+name+'（'+terms(row)+'）'];
+  return before.price===row.price&&before.limit===row.limit?[]:[name+'：'+terms(before)+' → '+terms(row)];
+ });
+ function update(id:ExchangeId,patch:{listed?:boolean;price?:number;limit?:number}){
+  setRows(list=>list.map(x=>x.id===id?{...x,...patch}:x));
+ }
+ function input(row:ExchangeItem,key:'price'|'limit'){
+  const value=row[key],max=key==='price'?exchangeLimits.price:exchangeLimits.weekly;
+  return <input type="number" step={1} min={1} max={max} inputMode="numeric" disabled={busy}
+   aria-label={exchangeGoods[row.id].name+(key==='price'?'月羽价格':'每周限兑')}
+   value={Number.isFinite(value)?value:''} aria-invalid={!valid(value,max,1)}
+   onChange={e=>update(row.id,{[key]:e.currentTarget.valueAsNumber})}/>;
+ }
+ const okay=items.length>0&&items.every(x=>valid(x.price,exchangeLimits.price,1)&&(permanent(x.id)||valid(x.limit,exchangeLimits.weekly,1)));
+ function ask(){
+  if(!okay||!changes.length||busy)return;
+  open('确认调整月羽小筑','petTarnExchange',{},[],()=>({revision:saved.revision,items}),
+   changes.join('。')+'。确认后立即生效。已兑换的物品、光环和本周已兑次数保留，不改变入潭掉落。');
+ }
+ return <>
+  <small>点奖励名上架或下架。每次兑换 1 件，月羽价格 1–9999，每周限兑 1–99 次。</small>
+  <div className="te-exchange">
+   <strong>奖励 · {items.length} 款在售</strong><span>月羽价格</span><span>每周限兑</span>
+   {rows.map(x=><div key={x.id} className="te-line">
+    <button type="button" aria-label={exchangeGoods[x.id].name+'上架'} aria-pressed={x.listed} disabled={busy}
+     onClick={()=>update(x.id,{listed:!x.listed})}><span aria-hidden="true">{x.listed?'✓':'＋'}</span>{exchangeGoods[x.id].name}</button>
+    {x.listed?<>{input(x,'price')}{permanent(x.id)?<small>永久一次</small>:input(x,'limit')}</>:<small className="te-off">未上架</small>}
+   </div>)}
+  </div>
+  {!okay&&<p role="alert">{items.length?'请填写范围内的整数。':'请至少上架一款奖励。'}</p>}
+  <small>确认后立即生效，不重置本周已兑次数。下架不收回已有物品或光环，月羽天轮仍只通过通关获得。</small>
+  <div className="te-actions">
+   <button type="button" disabled={busy} className="ghost" onClick={()=>setRows(stock(initialTarnExchange))}>填入初始值</button>
+   <button type="button" disabled={busy||!okay||!changes.length} className="primary" onClick={ask}>确认修改兑换</button>
+  </div>
+ </>;
 }

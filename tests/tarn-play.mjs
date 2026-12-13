@@ -83,12 +83,81 @@ try{
   assert.equal(await wallet(),before-10);
   const second=await send({...entry(),rewardRevision:1});
   assert.equal(second.state.run.rewards.revision,1);
+  // 另设兑换货架，不重算已付费的本局掉落，也不增加原有的入潭奖励版本。
+  const catalog=[
+   {id:'fruit',price:8,limit:2},{id:'peach',price:2,limit:2},{id:'revive',price:3,limit:1},
+   {id:'break',price:4,limit:1},{id:'firefly',price:1,limit:0},{id:'heal',price:1,limit:1},{id:'learn',price:1,limit:1}
+  ];
+  const publish=async items=>{
+   const before=await api.load(),next=structuredClone(before),revision=before.settings.tarnExchange?.revision??0;
+   api.changeTarnExchange(next,next.accounts.find(a=>a.id==='p0'),{revision,items},Date.now());
+   await api.save(next,'shop-'+revision,before);
+   assert.deepEqual(next.settings.tarnRewards,before.settings.tarnRewards);
+  };
+  await publish(catalog);
+  const updated=await resume();
+  assert.deepEqual(updated.state.run,second.state.run);
+  assert.deepEqual(updated.exchange,{revision:1,items:catalog});
+  const buy=(item,price,exchangeRevision=1)=>({type:'buy',id:crypto.randomUUID(),week:updated.state.profile.week,item,price,exchangeRevision});
+  await send(buy('peach',2),409);
   let state=second.state;
   for(let i=0;i<3;i++)state=await checkpoint(state);
   assert.equal(state.result.win,true);
   assert.equal(state.result.base,16);assert.equal(state.result.bonus,10);
   assert.equal(state.result.drops.length,4);assert.ok(state.profile.owned.includes('luna'));
   assert.equal(await wallet(),before-20);
+  const start=state.coins;
+  const stock=async()=>((await api.load()).players.find(p=>p.id==='p1').pets);
+  const rawSave=()=>db.sql.prepare("SELECT payload FROM settings WHERE id='tarn:v1:p1'").get().payload;
+  const beforeBuy=rawSave(),club=await api.load();
+  await send(buy('fruit',8,0),409);await send({...order,id:crypto.randomUUID(),week:state.profile.week},409);
+  await send(buy('peach',1),409);await send(buy('sun',360),409);
+  await send(buy('luna',1),400);await send(buy('coins',1),400);
+  await send({...buy('break',4),count:2},400);
+  assert.equal(rawSave(),beforeBuy);assert.deepEqual(await api.load(),club);
+
+  const first=buy('peach',2);
+  // 在同一批次写入背包和审计后模拟货架版本冲突，整个批次必须回滚，原订单可重试。
+  db.injectFailure(q=>{
+   if(q.startsWith('INSERT INTO settings(id,payload) VALUES(?,CASE'))
+    db.sql.prepare("UPDATE settings SET payload=json_set(payload,'$.tarnExchange.revision',9) WHERE id='club'").run();
+   return false;
+  });
+  try{await send(first,409)}finally{db.injectFailure(null)}
+  assert.equal(rawSave(),beforeBuy);assert.deepEqual(await api.load(),club);
+  const replies=await Promise.all([send(first),send(first),send(first)]);
+  assert.ok(replies.every(x=>x.state.coins===start-2));
+  assert.equal((await stock()).peaches,1);
+  await send({...first,item:'break',price:4},409);
+  await send(buy('peach',2));await send(buy('peach',2),409);
+  await send(buy('break',4));await send(buy('revive',3));await send(buy('firefly',1));await send(buy('firefly',1),409);
+  const got=await stock();
+  assert.equal(got.peaches,2);assert.equal(got.breaks,1);assert.equal(got.potions.revive,1);assert.equal(got.revives,undefined);
+  assert.equal((await resume()).state.coins,start-12);
+  const sold=(await api.load()).audits.filter(x=>x.action==='tarnExchange'&&x.changes.exchangeRevision===1);
+  assert.equal(sold.length,5);assert.equal(sold.filter(x=>x.changes.requestId===first.id).length,1);
+
+  await publish(catalog.filter(x=>x.id!=='peach'&&x.id!=='firefly'));
+  await send({type:'wear',aura:'',equipped:[]});await send({type:'wear',aura:'firefly',equipped:[]});
+  assert.equal((await resume()).state.profile.aura,'firefly');
+  await send(first);assert.equal((await stock()).peaches,2,'货架变化后重放已提交订单仍不扣款');
+  await publish(catalog.map(x=>x.id==='peach'?{...x,limit:1}:x));
+  await send(buy('peach',2,3),409);
+  await send(buy('firefly',1,3),409);
+  assert.equal((await resume()).state.profile.used.peach,2);
+  const previous=await api.load(),full=structuredClone(previous);
+  Object.assign(full.players.find(p=>p.id==='p1').pets,{fruits:50,peaches:50,potions:{heal:20,revive:20,wisdom:60}});
+  await api.save(full,'fill-pockets',previous);
+  // 下一周已经重置周限，仍受储物戒上限保护。
+  Date.now=()=>v.readyAt+100+7*86400000;
+  const newWeek=(await resume()).state.profile.week;
+  const frozen=await api.load(),personal=rawSave();
+  for(const item of catalog.filter(x=>['fruit','heal','revive','learn','peach'].includes(x.id))){
+   const refused=await send({...buy(item.id,item.price,3),week:newWeek},409);
+   assert.match(refused.error,/已满/);
+  }
+  assert.equal(rawSave(),personal);assert.deepEqual(await api.load(),frozen);
+  assert.equal(await wallet(),before-20,'只消耗月羽，不改羽币余额');
  }finally{Date.now=oldNow}
  console.log('PASS 落羽潭实战：身份与归属、仓库与蛋、招式快照、三波一次扣费、冷却、羽印、兑换重试和回滚');
 }finally{db.close();delete globalThis.tarnEnv;delete globalThis.tarnUser}

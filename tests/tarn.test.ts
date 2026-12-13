@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../lib/domain/tarn';
+import {club} from './helpers/performance-fixture';
+import {changeTarnExchange} from '../lib/domain/tarn-admin';
+import {initialTarnExchange,offers} from '../lib/domain/tarn-exchange';
+import {petSelfActions} from '../lib/domain/pets';
 import {tarnPet} from '../lib/tarn-roster';
 import {petKinds,type PetRecord} from '../lib/domain/pet-catalog';
 import {seededRandom} from '../lib/domain/pet-battle-rules';
@@ -87,4 +91,40 @@ test('落羽潭 · 不按设备时区重置，马德里周一零点才补次数'
  s.bonus=0;s.used={fruit:1};
  T.refresh(s,Date.parse('2026-12-13T23:00:00Z'));assert.equal(s.bonus,3);assert.deepEqual(s.used,{});
  T.refresh(s,Date.parse('2026-12-13T23:59:59Z'));assert.equal(s.bonus,3);
+});
+
+test('月羽小筑 · 原货架兼容，只准宗主上架白名单奖励，数量价格严格校验，不改入潭快照',()=>{
+ const {s}=club(0,4);s.accounts[2].role='admin';
+ assert.equal(petSelfActions.includes('petTarnExchange'),false);
+ assert.deepEqual(offers().map(x=>[x.name,x.price,x.limit]),[
+  ['灵果',8,1],['回春丹',16,1],['悟道丹',24,2],['碧潭流萤',180,0],['赤霞照水',360,0]
+ ]);
+ const first={id:'peach',price:1,limit:99},aura={id:'sun',price:9999,limit:0};
+ const good={revision:0,items:[first,aura]},change=(edit:unknown)=>changeTarnExchange(s,s.accounts[0],edit,at);
+ for(const a of s.accounts.slice(1,3))assert.throws(()=>changeTarnExchange(s,a,good,at),/只有宗主/);
+ for(const bad of [{revision:0,items:[]},{...good,items:[first,first]},{...good,revision:1},{...good,fee:1},
+  {...good,items:[{...aura,limit:1}]},...[
+   {id:'luna'},{id:'coins'},{id:'pet'},{id:'__proto__'},{price:0},{price:10000},{price:1.5},
+   {limit:0},{limit:100},{limit:-1},{limit:1.5},{name:'羽币'},{quantity:100},{reward:'luna'}
+  ].map(patch=>({revision:0,items:[{...first,...patch}]}))])assert.throws(()=>change(bad));
+ assert.equal(s.audits.length,0);assert.equal(s.settings.tarnExchange,undefined);
+ change(good);assert.deepEqual(s.settings.tarnExchange,{...good,revision:1});
+ assert.equal(s.settings.tarnRewards,undefined);assert.throws(()=>change(good),/已更新/);
+ assert.deepEqual(s.audits.at(-1)?.changes,{before:initialTarnExchange,after:{...good,revision:1}});
+});
+
+test('月羽小筑 · 调低周限、下架再上架不清次数，永久光环下架后仍能佩戴，周一只重置次数',()=>{
+ const s=T.refresh(T.fresh(),at);s.coins=500;
+ const order={type:'buy' as const,id:'x',week:s.week,item:'learn',price:24};
+ assert.ok(T.buy(s,order));assert.ok(T.buy(s,order));
+ const aura={...order,item:'firefly',price:180};assert.ok(T.buy(s,aura));
+ const snapshot=structuredClone(s),off={revision:1,items:initialTarnExchange.items.filter(x=>x.id==='fruit')};
+ assert.equal(T.buy(s,{...order,exchangeRevision:1},off),false);
+ const on={revision:2,items:initialTarnExchange.items.map(x=>x.id==='learn'?{...x,limit:1}:x)};
+ for(const attempt of [order,{...order,exchangeRevision:1},{...order,exchangeRevision:2},{...aura,exchangeRevision:2}])assert.equal(T.buy(s,attempt,on),false);
+ assert.deepEqual(s,snapshot);assert.ok(T.wear(s,{equipped:[],aura:''}));assert.ok(T.wear(s,{equipped:[],aura:'firefly'}));
+ T.refresh(s,at+86400000);
+ assert.deepEqual(s.used,{});assert.equal(s.aura,'firefly');assert.ok(s.owned.includes('firefly'));
+ assert.equal(T.buy(s,{...order,exchangeRevision:2},on),false);
+ assert.ok(T.buy(s,{...order,week:s.week,exchangeRevision:2},on));
 });

@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import {PetMark} from './pet-mark';
 import * as T from '../lib/domain/tarn';
+import {offers} from '../lib/domain/tarn-exchange';
 import type {useTarn} from './use-tarn';
 type Game=ReturnType<typeof useTarn>;
 type Panel={g:Game;back:()=>void};
@@ -64,7 +65,7 @@ export function Stamps({g,back}:Panel){
  return <>
   <div className="ty-switch"><button aria-pressed={!tab} onClick={()=>setTab(false)}>羽印 · {eq.length}/2</button><button aria-pressed={tab} onClick={()=>setTab(true)}>出场光环</button></div>
   <div className="ty-scroll">{tab?<>{items.map(x=><button key={x.id} className="ty-row" disabled={!p.owned.includes(x.id)} aria-pressed={aura===x.id} onClick={()=>setAura(aura===x.id?'':x.id)}>
-   <i>◎</i><b>{x.name}</b><span>{aura===x.id?'已佩戴':p.owned.includes(x.id)?'佩戴':x.id==='luna'?'通关掉落':'小筑兑换'}</span></button>)}</>:
+   <i>◎</i><b>{x.name}</b><span>{aura===x.id?'已佩戴':p.owned.includes(x.id)?'佩戴':x.id==='luna'?'通关掉落':g.exchange.items.some(item=>item.id===x.id)?'小筑兑换':'暂未上架'}</span></button>)}</>:
    <div className="ty-seals">{T.seals.map((v,i)=>{
     const lv=T.rank(p.counts[i]),on=eq.includes(i);
     return <button key={v.name} disabled={!lv||!on&&eq.length>=2} aria-pressed={on} onClick={()=>toggle(i)}>
@@ -78,20 +79,31 @@ export function Stamps({g,back}:Panel){
  </>;
 }
 export function Store({g,back}:Panel){
- const p=g.progress,[item,setItem]=useState<typeof T.shop[number]>(),[notice,setNotice]=useState('');
- const [tab,setTab]=useState(false);
- if(item)return <div className="ty-buy"><h2>{item.name}</h2><p>消耗 {item.price} 月羽，剩余 {p.coins-item.price} 月羽。</p>
-  <p>{item.limit?'兑换后放入储物戒，本周还可换 '+(item.limit-(p.used[item.id]??0)-1)+' 次。':'永久拥有，仅在潭中展示。'}</p>
-  <button disabled={g.busy} className="ty-main" onClick={()=>void g.manage({type:'buy',id:crypto.randomUUID(),week:p.week,item:item.id,price:item.price}).then(ok=>{if(ok){setNotice(item.name+' 已兑换');setItem(undefined)}})}>确认兑换</button>
-  <button disabled={g.busy} onClick={()=>setItem(undefined)}>暂不兑换</button></div>;
+ const p=g.progress,exchange=g.exchange;
+ const [choice,setChoice]=useState<{item:typeof T.shop[number];revision:number;week:number}>();
+ const [notice,setNotice]=useState(''),[tab,setTab]=useState(false);
+ if(choice){
+  const {item,revision,week}=choice;
+  if(!g.busy&&(revision!==exchange.revision||week!==p.week))return <div className="ty-buy">
+   <p role="alert">货架或兑换周次已更新，未扣月羽，请重新选择。</p>
+   <button className="ty-main" disabled={g.busy} onClick={()=>setChoice(undefined)}>查看新货架</button>
+  </div>;
+  const confirm=()=>void g.manage({type:'buy',id:crypto.randomUUID(),week,item:item.id,price:item.price,exchangeRevision:revision})
+   .then(ok=>{setNotice(ok?item.name+' 已兑换':'');setChoice(undefined)});
+  return <div className="ty-buy"><h2>{item.name}</h2><p>消耗 {item.price} 月羽，剩余 {p.coins-item.price} 月羽。</p>
+   <p>{item.limit?'兑换后放入储物戒，本周还可换 '+(item.limit-(p.used[item.id]??0)-1)+' 次。':'永久拥有，仅在潭中展示。'}</p>
+   <button disabled={g.busy} className="ty-main" onClick={confirm}>确认兑换</button>
+   <button disabled={g.busy} onClick={()=>setChoice(undefined)}>暂不兑换</button></div>;
+ }
+ const list=offers(exchange).filter(x=>tab?!x.limit:x.limit);
  return <>
   <div className="ty-switch"><button aria-pressed={!tab} onClick={()=>setTab(false)}>每周补给</button><button aria-pressed={tab} onClick={()=>setTab(true)}>永久光环</button></div>
-  <div className="ty-scroll">{T.shop.filter(x=>tab?!x.limit:x.limit).map(x=>{
+  {g.exchangeError?<p role="alert" className="ty-warn">{g.exchangeError}</p>:notice&&<p role="status">{notice}</p>}
+  <div className="ty-scroll">{!list.length&&<p className="ty-note">本栏暂未上架奖励。</p>}{list.map(x=>{
    const full=x.limit?(p.used[x.id]??0)>=x.limit:p.owned.includes(x.id);
    return <div key={x.id} className="ty-row"><i>{x.limit?'✧':'◎'}</i><span><b>{x.name}</b><small>{x.limit?'本周已换 '+(p.used[x.id]??0)+' / '+x.limit:'潭内出场光环'}</small></span>
-    <button disabled={full||p.coins<x.price||g.busy} onClick={()=>setItem(x)}>{full?x.limit?'本周已满':'已拥有':x.price+' 月羽'}</button></div>;
-  })}<p className="ty-note">{tab?'月羽天轮仅由首领掉落。':'每周一马德里时间零点重置限额。月羽余额保留。'}</p>
-   <p role="status">{notice}</p></div>
+    <button disabled={full||p.coins<x.price||g.busy} onClick={()=>setChoice({item:x,revision:exchange.revision,week:p.week})}>{full?x.limit?'本周已满':'已拥有':x.price+' 月羽'}</button></div>;
+  })}<p className="ty-note">{tab?'月羽天轮仅由首领掉落。':'每周一马德里时间零点重置限额。月羽余额保留。'}</p></div>
   <button className="ty-main" onClick={back}>回到潭边</button>
  </>;
 }

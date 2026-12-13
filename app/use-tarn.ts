@@ -2,22 +2,25 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {createTarnProgress} from '../lib/client/tarn-progress';
 import type {TarnCommand,TarnView} from '../lib/tarn-session';
 import * as T from '../lib/domain/tarn';
+import {initialTarnExchange,type TarnExchange} from '../lib/domain/tarn-exchange';
 import {initialTarnRewards,type TarnRewards} from '../lib/domain/tarn-rewards';
 
 export type Shot={a:NonNullable<ReturnType<typeof T.action>>;en:ReturnType<typeof T.intent>;before:{armor:boolean};after:{hp:number;enemy:number};lost:number;heal:number};
 type Message={actor:string;command:TarnCommand|T.MenuCommand};
-type Reply={state:TarnView|null;pets?:T.RosterPet[];rewards?:TarnRewards;at:number};
+type Reply={state:TarnView|null;pets?:T.RosterPet[];rewards?:TarnRewards;exchange?:TarnExchange;at:number};
 type Port=ReturnType<typeof createTarnProgress>;
 export function memory(){
  return {getItem:(k:string)=>localStorage.getItem(k),setItem:(k:string,v:string)=>localStorage.setItem(k,v),removeItem:(k:string)=>localStorage.removeItem(k)};
 }
 export function localGet(key:string){try{return localStorage.getItem(key)}catch{return null}}
 export function localSet(key:string,v:string){try{localStorage.setItem(key,v)}catch{/* 关闭浏览器存储时仍可使用 */}}
+class ExchangeConflict extends Error{}
 async function post(message:Message):Promise<Reply>{
  const res=await fetch('/api/pet-tarn',{method:'POST',credentials:'same-origin',cache:'no-store',
   headers:{'Content-Type':'application/json'},body:JSON.stringify(message.command.type==='enter'?{...message,price:T.cost}:message),
   signal:AbortSignal.timeout(16000)});
  const body=await res.json() as Reply&{error?:string};
+ if(res.status===409&&message.command.type==='buy')throw new ExchangeConflict(body.error||'兑换条件已变，请重新选择');
  if(!res.ok)throw new Error(body.error||'暂时无法连接，请同步进度');
  return body;
 }
@@ -29,7 +32,9 @@ function restore(value:TarnView|null,port:Port){
  for(const m of draft?.moves??[])if(!T.advance(r,m,()=>0))throw Error('本机草稿与已确认进度不同，请重新同步');
  return r;
 }
-export function useTarn(actor:string,liveRewards?:TarnRewards){
+export function useTarn(actor:string,liveRewards?:TarnRewards,liveExchange?:TarnExchange){
+ const [catalog,setCatalog]=useState(initialTarnExchange),[exchangeError,setExchangeError]=useState('');
+ const exchange=liveExchange&&liveExchange.revision>=catalog.revision?liveExchange:catalog;
  const [seen,setSeen]=useState(initialTarnRewards);
  const rewards=liveRewards&&liveRewards.revision>=seen.revision?liveRewards:seen;
  const [pets,setPets]=useState<T.RosterPet[]>([]),[progress,setProgress]=useState<T.Profile>(()=>T.profile(T.fresh()));
@@ -46,6 +51,7 @@ export function useTarn(actor:string,liveRewards?:TarnRewards){
    setOffset(reply.at-Date.now());
    if(reply.pets)setPets(reply.pets);
    if(reply.rewards)setSeen(reply.rewards);
+   if(reply.exchange)setCatalog(reply.exchange);
   }
   return reply.state;
  },[]);
@@ -124,13 +130,22 @@ export function useTarn(actor:string,liveRewards?:TarnRewards){
   return task(async()=>accept(await port.retry(),true));
  }
  async function manage(command:T.MenuCommand){
-  return task(async()=>{
-   purchase.current=command;
-   const result=await send({actor,command});
-   purchase.current=null;accept(result);
+  let refused=false;
+  const done=await task(async()=>{
+   purchase.current=command;setExchangeError('');
+   try{
+    const result=await send({actor,command});
+    purchase.current=null;accept(result);
+   }catch(e){
+    // 只有明确拒绝才丢弃订单、同步新货架。网络中断仍保留原编号，重试不重复扣款。
+    if(!(e instanceof ExchangeConflict))throw e;
+    refused=true;purchase.current=null;setExchangeError(e.message);
+    accept(await port.resume());
+   }
   });
+  return done&&!refused;
  }
  function clear(){setResult(null);setShot(null);setTrial(false)}
- return {loaded,pets,progress,run,result,trial,shot,busy,visible,auto,setAuto,persistent,error,rewards,
+ return {loaded,pets,progress,run,result,trial,shot,busy,visible,auto,setAuto,persistent,error,rewards,exchange,exchangeError,
   sync,enter,play,pick,quit,retry,manage,clear,offset};
 }

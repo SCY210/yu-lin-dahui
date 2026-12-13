@@ -235,7 +235,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active,onTarn}:BattlePr
  const practiceTab=<button type="button" aria-pressed={showing==='practice'} onClick={()=>setPart('practice')}>练习模式</button>;
  const enterTarn=<button className="pb-tarn" type="button" aria-haspopup="dialog" onClick={()=>setTarn(true)}>落羽潭<span aria-hidden="true"> ›</span></button>;
  if(tarn&&active)return <dialog ref={screen} className="pb-tarn-screen" aria-label="落羽潭" onCancel={e=>{e.preventDefault();setTarn(false)}}>
-  <Deferred><TarnPage key={data.me?.id} actor={data.me?.id} balance={data.treasureShop.balance} rewards={data.treasureShop.pets.tarnRewards}
+  <Deferred><TarnPage key={data.me?.id} actor={data.me?.id} balance={data.treasureShop.balance} rewards={data.treasureShop.pets.tarnRewards} exchange={data.treasureShop.pets.tarnExchange}
    selected={fighters.find(p=>p.carried)?.id??mine?.id} exit={()=>setTarn(false)} legacy={raidShown?legacy:undefined}/></Deferred>
  </dialog>;
  if(active&&showing==='raid')return <section className="pb-section" aria-label="旧活动">
@@ -432,7 +432,7 @@ function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;ope
      <OwnerAction icon="trophy" disabled={busy} onClick={rewards}>斗法奖励</OwnerAction>
      <OwnerAction icon="pond" expanded={editTarn} disabled={busy} onClick={()=>{setStudio(null);setEditTarn(!editTarn)}}>落羽潭奖励</OwnerAction>
     </div>
-    {editTarn&&<Deferred><TarnEditor key={data.treasureShop.pets.tarnRewards?.revision??0} saved={data.treasureShop.pets.tarnRewards} open={open} busy={busy} close={()=>setEditTarn(false)}/></Deferred>}
+    {editTarn&&<Deferred><TarnEditor key={data.treasureShop.pets.tarnRewards?.revision??0} saved={data.treasureShop.pets.tarnRewards} exchange={data.treasureShop.pets.tarnExchange} open={open} busy={busy} close={()=>setEditTarn(false)}/></Deferred>}
    </div>
    <div className="pb-owner-group" role="group" aria-label="灵宠与技能">
     <div className="pb-owner-heading"><b>灵宠与技能</b>

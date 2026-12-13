@@ -14,7 +14,7 @@ import {petBattleActionNames,petBattleAdminActions,petCaptureAdminActions,petDef
 import {drawNature,natureOf,petNatureItem,petNatures} from './pet-natures';
 import {bagPets,petSlots,receivePet,removePet,settlePetSlots,placePet,type StorageClock} from './pet-storage';
 import {graduate,recordSupportDay,supportActive,supportBonus,supportEggCount,supportView} from './pet-support';
-import {changeTarnRewards,tarnRewardsInput} from './tarn-admin';
+import {changeTarnExchange,changeTarnRewards,tarnExchangeInput,tarnRewardsInput} from './tarn-admin';
 import {inDuel} from './pet-duel-store';
 import {activeCapture} from './pet-capture-rules';
 
@@ -81,10 +81,10 @@ export function quickensHeld(p:Pick<Player,'pets'>){
 }
 // takeId 可缺：旧页面的「存入仓库」只发 storeId，给一句看得懂的话，不报 takeId Required（2026-12-13 宗主）。
 const petStorageInput=z.object({storeId:id,takeId:id.optional()}).strict();
-const schemas={petTarnRewards:tarnRewardsInput,petSupportEggs:petClaimInput,petStorage:petStorageInput,petNature:petNatureInput,petPeachBuy:petPeachBuyInput,petPeachFeed:petPeachFeedInput,petOwnerBoost:petOwnerBoostInput,petEggSell:petEggSellInput,petFeed:petFeedInput,petHide:petHideInput,petBreak:petBreakInput,petClaim:petClaimInput,petNest:petNestInput,petNestOut:petNestOutInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput,petGiftRevoke:petGiftRevokeInput,petEggBuy:petEggBuyInput,petQuicken:petQuickenInput,petVisit:petVisitInput,petFruitBuy:petFruitBuyInput};
+const schemas={petTarnExchange:tarnExchangeInput,petTarnRewards:tarnRewardsInput,petSupportEggs:petClaimInput,petStorage:petStorageInput,petNature:petNatureInput,petPeachBuy:petPeachBuyInput,petPeachFeed:petPeachFeedInput,petOwnerBoost:petOwnerBoostInput,petEggSell:petEggSellInput,petFeed:petFeedInput,petHide:petHideInput,petBreak:petBreakInput,petClaim:petClaimInput,petNest:petNestInput,petNestOut:petNestOutInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput,petGiftRevoke:petGiftRevokeInput,petEggBuy:petEggBuyInput,petQuicken:petQuickenInput,petVisit:petVisitInput,petFruitBuy:petFruitBuyInput};
 export const petActions=[...Object.keys(schemas),...petBattleActionNames,...petCaptureAdminActions,...petBattleAdminActions];
 /** A member's own pet actions touch only their own record, so they may rebase onto newer data (app/api/club/route.ts). */
-export const petSelfActions=petActions.filter(a=>a!=='petTarnRewards'&&a!=='petGift'&&a!=='petGiftRevoke'&&a!=='petOwnerBoost'&&!([...petCaptureAdminActions,...petBattleAdminActions] as readonly string[]).includes(a));
+export const petSelfActions=petActions.filter(a=>a!=='petTarnExchange'&&a!=='petTarnRewards'&&a!=='petGift'&&a!=='petGiftRevoke'&&a!=='petOwnerBoost'&&!([...petCaptureAdminActions,...petBattleAdminActions] as readonly string[]).includes(a));
 /** 收到宗主赠予的灵蛋就不再免费领取。 */
 const hasGift=(h:PetHolding|undefined)=>!!h?.items.some(x=>x.source==='gift');
 /** 新来的都是灵蛋，灵蛋只放仓库（2026-12-13）：仓库满了就先不发。 */
@@ -563,6 +563,7 @@ export function applyPets(s:State,a:Account,action:string,input:unknown,now:numb
   case 'petStorage':petStorage(s,a,parsed.payload,now);break;
   case 'petClaim':petClaim(s,a,parsed.payload,now);break;
   case 'petSupportEggs':petSupportEggs(s,a,parsed.payload,now);break;
+  case 'petTarnExchange':changeTarnExchange(s,a,parsed.payload,now);break;
   case 'petTarnRewards':changeTarnRewards(s,a,parsed.payload,now);break;
   case 'petGift':petGift(s,a,parsed.payload,now);break;
   case 'petGiftRevoke':petGiftRevoke(s,a,parsed.payload,now);break;
@@ -613,7 +614,7 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
  };
  // 灵蛋只放仓库（2026-12-13）：背包只有破壳的；仓库里的灵蛋另给全量，孵化、卖蛋、看进度都用它
  const items=bag.map(full),eggs=stored.filter(x=>!x.hatchedAt).map(full);
- return {tarnRewards:s.settings.tarnRewards,support:p?.enabled?supportView(s,h,now,day):undefined,items,eggs,storage:stored.map(summary),waiting:waiting.map(summary),nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,breakItem:petBreakItem,breaks:h?.breaks??0,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},natureItem:{name:petNatureItem.name,price:naturePriceOf(s)},peach:{name:petPeachItem.name,price:peachPriceOf(s),held:h?.peaches??0,holdLimit:petPeachItem.holdLimit,gain:petPeachItem.gain},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,pokeEgg:{price:pokeEggPriceOf(s),odds:petPokeEggOdds},...(kunlunEggOpen(s,now)?{kunlunEgg:{price:kunlunEggPriceOf(s),odds:petKunlunEggOdds}}:{}),holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
+ return {tarnExchange:s.settings.tarnExchange,tarnRewards:s.settings.tarnRewards,support:p?.enabled?supportView(s,h,now,day):undefined,items,eggs,storage:stored.map(summary),waiting:waiting.map(summary),nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,breakItem:petBreakItem,breaks:h?.breaks??0,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},natureItem:{name:petNatureItem.name,price:naturePriceOf(s)},peach:{name:petPeachItem.name,price:peachPriceOf(s),held:h?.peaches??0,holdLimit:petPeachItem.holdLimit,gain:petPeachItem.gain},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,pokeEgg:{price:pokeEggPriceOf(s),odds:petPokeEggOdds},...(kunlunEggOpen(s,now)?{kunlunEgg:{price:kunlunEggPriceOf(s),odds:petKunlunEggOdds}}:{}),holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
   warmedToday:(h?.items??[]).some(x=>x.warmDays?.includes(day)),
   giftKinds:isClubOwner(s,a)?petKinds.filter(k=>!isRaidPet(k)&&!isExclusivePet(k)):[],canHide:!!p&&canHidePets(s,p.id)};
 }

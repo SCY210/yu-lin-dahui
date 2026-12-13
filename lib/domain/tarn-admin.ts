@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {exchangeIds,exchangeLimits,initialTarnExchange,permanent} from './tarn-exchange';
 import {isClubOwner} from './ownership';
 import {initialTarnRewards,prizeLimits} from './tarn-rewards';
 import {fail,type Account,type State} from './types';
@@ -19,4 +20,21 @@ export function changeTarnRewards(s:State,a:Account,input:unknown,now:number){
  const after={...edit,revision:before.revision+1};
  s.settings.tarnRewards=after;
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petTarnRewards',reason:'调整落羽潭奖励，下一次正式入潭起生效',changes:{before,after}});
+}
+
+const offer=z.object({
+ id:z.enum(exchangeIds),price:z.number().int().min(1).max(exchangeLimits.price),limit:whole(exchangeLimits.weekly)
+}).strict().refine(item=>permanent(item.id)===(item.limit===0),'补给按周限购，永久光环仅可兑换一次');
+export const tarnExchangeInput=z.object({
+ revision:z.number().int().min(0).max(Number.MAX_SAFE_INTEGER-1),
+ items:z.array(offer).min(1).max(exchangeIds.length).refine(items=>new Set(items.map(x=>x.id)).size===items.length,'同一奖励不能重复上架')
+}).strict();
+
+export function changeTarnExchange(s:State,a:Account,input:unknown,now:number){
+ if(!isClubOwner(s,a))fail('403: 只有宗主可以调整月羽兑换');
+ const before=s.settings.tarnExchange??initialTarnExchange,edit=tarnExchangeInput.parse(input);
+ if(edit.revision!==before.revision)fail('409: 月羽小筑已更新，请重新打开面板核对');
+ const after={...edit,revision:before.revision+1};
+ s.settings.tarnExchange=after;
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petTarnExchange',reason:'调整月羽小筑兑换奖励，保留当周已兑次数和已有光环',changes:{before,after}});
 }
