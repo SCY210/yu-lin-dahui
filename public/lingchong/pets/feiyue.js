@@ -320,6 +320,107 @@
     return legWeights;
   }
 
+  // 站姿中每只爪子的腕部坐标（以地面为零）和从原姿势转到掌垫朝下、趾尖朝前的四元数。
+  // 只驱动已有的 Paw 关节，不改原网格、形态键和蒙皮权重。
+  const pawPoses = {
+    baby: [
+      [[.032,.024,.159],[0,0,0,1]],
+      [[.119,.024,.151],[0,0,0,1]]
+    ],
+    adult: [
+      [[.145,.0463,.188],[.41466,-.37045,.33199,.76198]],
+      [[.19953,.02059,.00263],[.01025,.10473,-.02321,.99418]],
+      [[-.38493,.02845,.08478],[.01869,.46158,-.01849,.88671]],
+      [[-.31654,.01877,-.17043],[.01144,-.01504,-.03753,.99912]]
+    ],
+    ascend: [
+      [[.205,.12729,.488],[-.23936,-.00218,.10942,.96474]],
+      [[.485,.06493,.198],[.02504,.78698,-.04551,.61479]]
+    ]
+  };
+  const pawCache = new WeakMap();
+  function pawContacts(T, stage, geo, torso, legs, forward) {
+    if (pawCache.has(geo)) return pawCache.get(geo);
+    const {skinIndex,skinWeight} = geo.attributes, standing = geo.morphAttributes.position[0];
+    const v = new T.Vector3(), poses = pawPoses[stage], baby = stage==='baby';
+    const lateral = new T.Vector3(forward.z,0,-forward.x);
+    const normals = Array.from({length:33},(_,k)=>{
+      const angle = (k-8)/40;
+      return new T.Vector3(Math.sin(angle)*forward.x,-Math.cos(angle),Math.sin(angle)*forward.z);
+    });
+    const contacts = legs.map((leg,i)=>{
+      const [xyz,q] = poses[i%poses.length], wrist = new T.Vector3().fromArray(xyz);
+      if (i>=2 && baby) { wrist.x-=.085; wrist.z-=.18; }
+      if (i>=2 && stage==='ascend') { wrist.x-=i===2 ? .82 : .96; wrist.z-=i===2 ? .30 : .36; }
+      wrist.y -= gait[stage].rise;
+      const flat = new T.Quaternion().fromArray(q).normalize(), bone = torso.indexOf(leg[2]);
+      if(!baby) flat.premultiply(new T.Quaternion().setFromAxisAngle(lateral,-.022));
+      const ranges = gait[stage].ranges, [first,last] = ranges[i%poses.length];
+      const start = i<poses.length ? first : standing.count-(ranges[1][1]-first);
+      const end = start+last-first, pad = end-(baby ? 1802 : 1740);
+      // 幼崽坐姿的绒掌原本收在腿后。起身时让这部分跟着同侧脚腕，避免露出两排脚趾。
+      const tuck = i%2 ? new T.Vector3(-.021,.001,.072) : new T.Vector3(.068,.001,.052);
+      // 预先量出脚掌从抬趾到蹬地各角度所需的腕高。每帧只插值，不扫描网格。
+      const heights = new Float32Array(33);
+      for (let j=start;j<end;j++) {
+        if (skinIndex.getX(j)+Math.round(skinWeight.getY(j))!==bone) continue;
+        v.fromBufferAttribute(standing,j).sub(wrist);
+        if(baby && j>=pad) v.add(tuck);
+        v.applyQuaternion(flat);
+        for(let k=0;k<heights.length;k++) heights[k]=Math.max(heights[k],v.dot(normals[k]));
+      }
+      const rest = wrist.clone(), ankle = new T.Quaternion();
+      if(stage==='ascend' || (stage==='adult' && i===0)){
+        const width=stage==='adult'?34:i%2?44:42;
+        const axis = new T.Vector3();
+        rest.set(0,0,0);
+        for(let j=pad-width;j<pad;j++){
+          rest.add(v.fromBufferAttribute(geo.attributes.position,j));
+          axis.add(v.fromBufferAttribute(standing,j-6*width));
+        }
+        rest.divideScalar(width);
+        // 站起前交叉的腿仍有侧向弯曲，承重时把腕部轴线转到掌心正上方。
+        axis.divideScalar(width).sub(wrist).normalize();
+        ankle.setFromUnitVectors(axis,new T.Vector3(0,1,0));
+      }
+      const joint = new T.Vector3();
+      if (!baby) {
+        for(let j=pad;j<pad+528;j++) joint.add(v.fromBufferAttribute(standing,j));
+        joint.divideScalar(528).sub(wrist);
+      }
+      return {wrist,rest,flat,heights,bone,tuck,joint,ankle,from:baby?pad:start,to:baby?end:pad};
+    });
+    // 把左右腕点排在同一横线上，让同侧前后爪沿同一条轨迹迈步。
+    contacts.forEach((c,i)=>{
+      const depth = contacts[i^1].wrist.dot(forward)-c.wrist.dot(forward);
+      const side = contacts[i^2].wrist.dot(lateral)-c.wrist.dot(lateral);
+      c.offset = forward.clone().multiplyScalar(depth*.5).addScaledVector(lateral,side*.5);
+    });
+    pawCache.set(geo,contacts);
+    return contacts;
+  }
+
+  // 原来的脚掌关节也带着一截小腿。让小腿跟着腕点平移，抵消脚掌转动造成的扭折。
+  // 仅在绘制时修正已有的关节矩阵，不改模型、绑定和材质外观。
+  function stabilizeAnkles(T, material, contacts) {
+    const corrections = contacts.map(()=>new T.Matrix4());
+    const key = material.customProgramCacheKey()+'-ankles-'+contacts[0].from;
+    material.customProgramCacheKey = () => key;
+    const paintShader = material.onBeforeCompile;
+    material.onBeforeCompile = shader => {
+      paintShader(shader);
+      shader.uniforms.ankleCorrection = {value:corrections};
+      const shins = contacts.map(({from,to,bone},i)=>`
+        if (gl_VertexID >= ${from} && gl_VertexID < ${to}) {
+          if (skinIndex.x == ${bone}.0) boneMatX *= ankleCorrection[${i}];
+          if (skinIndex.y == ${bone}.0) boneMatY *= ankleCorrection[${i}];
+        }`).join('');
+      shader.vertexShader = 'uniform mat4 ankleCorrection[4];\n'+shader.vertexShader.replace(
+        '#include <skinbase_vertex>', '#include <skinbase_vertex>\n#if __VERSION__ >= 300\n'+shins+'\n#endif\n');
+    };
+    return corrections;
+  }
+
   function build(K, stage) {
     const asset = assets.get(stage);
     if (!asset) throw new Error('请先加载绯月九尾模型');
@@ -366,7 +467,7 @@
     cervical.add(skull);
     const chains = paths[stage].map((path,i) => bindTail(T,root,path,i));
     const materials = new Map(), shapes = [], pupils = [], blinks = [], sways = [];
-    let stand;
+    let stand, legMaterial;
     scene.traverse(m => {
       if (!m.isMesh) return;
       const src = m.material, geo = m.geometry;
@@ -374,6 +475,7 @@
       if (!materials.has(key)) materials.set(key, paint(T, src, baby, !!m.isSkinnedMesh));
       m.material = materials.get(key);
       if (geo===mainGeo) {
+        legMaterial = m.material;
         m.material.morphTargets = true;
         m.material.morphNormals = true;
         stand = m.morphTargetInfluences;
@@ -440,6 +542,34 @@
     let time = 0, alert = 1, excitement = 0, stride = 0, walking = 0, spring = 0, feeding = 0;
     let headBlend = 0, speed = 0, walkTime = 0;
     const tau = 2*Math.PI;
+    const contacts = pawContacts(T,stage,mainGeo,torso,legs,forward);
+    const corrections = stabilizeAnkles(T,legMaterial,contacts);
+    const pivot = new T.Vector3(), rotated = new T.Vector3(), flex = new T.Quaternion(), align = new T.Quaternion();
+    function rollPaw(foot,i,f,swingTime,motion) {
+      const {wrist,rest,flat,heights,offset} = contacts[i];
+      pivot.lerpVectors(rest,wrist,stand[0]);
+      // 支撑中段放平掌垫，末段绕趾尖蹬地。离地收爪，前伸时抬趾，再柔和落掌。
+      const smooth = T.MathUtils.smoothstep;
+      const angle = motion*(f<swingTime
+        ? .35+.18*smooth(f/swingTime,0,.24)-.65*smooth(f/swingTime,.24,.87)
+        : -.12+.12*smooth(f,swingTime,swingTime+.085)+.35*smooth(f,.82,1));
+      const t=8+angle*40, k=Math.floor(t);
+      const h=heights[k]+(heights[k+1]-heights[k])*(t-k);
+      foot.quaternion.identity().slerp(flat,motion).premultiply(flex.setFromAxisAngle(lateral,angle));
+      // 原关节与身体共用原点，旋转时把支点移到腕部，并补偿掌底滚动的前后位移。
+      rotated.copy(pivot).applyQuaternion(foot.quaternion);
+      foot.position.add(pivot).sub(rotated).addScaledVector(forward,angle*(heights[8]+h)*.5);
+      foot.position.addScaledVector(offset,motion);
+      foot.position.y += (bounds.min.y-step.rise-wrist.y+h)*motion + step.lift*.20*motion*(1-motion);
+      if(baby){
+        corrections[i].identity().setPosition(rotated.copy(contacts[i].tuck).multiplyScalar(stand[0]));
+      } else {
+        align.identity().slerp(contacts[i].ankle,motion);
+        flex.copy(foot.quaternion).invert().multiply(align);
+        rotated.copy(pivot).applyQuaternion(flex).negate().add(pivot).addScaledVector(contacts[i].joint,motion);
+        corrections[i].makeRotationFromQuaternion(flex).setPosition(rotated);
+      }
+    }
     function moveLegs(dt,state,asleep) {
       const target = asleep ? 0 : (state.walkSpeed || 0);
       const attack = state.act==='lunge' || state.act==='cast';
@@ -501,10 +631,12 @@
         shoulder.position.copy(forward).multiplyScalar(distance*.17);
         shoulder.position.y = lift*.16+(rear ? 0 : chest.position.y*.5);
         knee.position.copy(forward).multiplyScalar(distance*.48+(rear ? 1 : -1)*lift*(.54+.23*Math.cos(Math.PI*u)));
+        knee.position.addScaledVector(contacts[i].offset,.56*motion);
         knee.position.y = lift*(rear ? .58 : .7);
         foot.position.copy(forward).multiplyScalar(distance);
-        foot.position.addScaledVector(lateral,-shift+(i%2 ? 1 : -1)*lift*.14);
+        foot.position.addScaledVector(lateral,-shift+(i%2 ? 1 : -1)*lift*.14*swing);
         foot.position.y = lift + step.rise*up-rise;
+        rollPaw(foot,i,f,swingTime,motion);
         if(i===0) {
           const wave = step.lift*(.15*Math.sin(time*2.35-.9)+.49*excitement+.32*feeding)*(1-up)*alert;
           foot.position.y += stage==='adult' ? wave : Math.max(0,wave);

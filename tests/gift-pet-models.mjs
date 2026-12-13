@@ -151,17 +151,37 @@ for(const [stage,tails] of [['baby',1],['adult',3],['ascend',9]]){
  if(stage==='adult')assert.ok(a.hand.parent.isBone&&Math.abs(a.hand.parent.position.y)>.005,'前爪带动球拍挂点');
  if(tails===9)assert.ok(tips[3].fur.skeleton.bones[2].quaternion.angleTo(tips[4].fur.skeleton.bones[2].quaternion)>.01,'相邻尾巴错峰');
  const torso=one.find(m=>m.morphTargetDictionary?.Stand===0);
- const {skinIndex,skinWeight}=torso.geometry.attributes,standing=torso.geometry.morphAttributes.position[0];
- const paws=Array.from({length:4},(_,j)=>{
-  const bone=torso.skeleton.bones.findIndex(n=>n.name==='Paw'+j);
-  let lowest=-1;
-  for(let i=0;i<standing.count;i++){
-   if(skinIndex.getX(i)+Math.round(skinWeight.getY(i))!==bone)continue;
-   if(lowest<0||standing.getY(i)<standing.getY(lowest))lowest=i;
+ const standing=torso.geometry.morphAttributes.position[0],rest=torso.geometry.attributes.position;
+ // 原模型各掌垫起始点。幼态趾掌一体，另两种形态各有 528 个掌垫顶点和三组趾尖。
+ const paws={baby:[4352,8976,19465,24089],adult:[12544,9342,6450,3462],ascend:[15856,20192,43118,47454]}[stage];
+ const feet=paws.map((_,j)=>a.g.getObjectByName('Paw'+j));
+ const shader={uniforms:{},vertexShader:'#include <skinbase_vertex>',fragmentShader:''};
+ torso.material.onBeforeCompile(shader);
+ const corrections=shader.uniforms.ankleCorrection.value;
+ assert.match(shader.vertexShader,/gl_VertexID/,'小腿和脚掌分别绕腕点运动');
+ const inputs=new T.BufferAttribute(new Float32Array(standing.count*3),3);
+ const skin={skeleton:torso.skeleton,bindMatrix:torso.bindMatrix,bindMatrixInverse:torso.bindMatrixInverse,
+  geometry:{attributes:{...torso.geometry.attributes,position:inputs}}};
+ const vertex=new T.Vector3(),tmp=new T.Vector3();
+ function pawVertex(i,correction){
+  // 按渲染顺序先混合站姿，再用当前脚掌骨旋转和平移，不能在蒙皮后直接加站姿偏移。
+  vertex.fromBufferAttribute(rest,i).lerp(tmp.fromBufferAttribute(standing,i),torso.morphTargetInfluences[0]);
+  if(correction)vertex.applyMatrix4(correction);
+  inputs.setXYZ(i,vertex.x,vertex.y,vertex.z);
+  return torso.boneTransform.call(skin,i,vertex).applyMatrix4(torso.matrixWorld);
+ }
+ function pawSample(start,j){
+  let pad=Infinity,toe=Infinity;
+  const end=start+(stage==='baby'?4624:1740);
+  for(let i=start;i<end;i++){
+   pawVertex(i,stage==='baby'&&i>=start+2822?corrections[j]:null);
+   if(stage==='baby'||i<start+528)pad=Math.min(pad,vertex.y);
+   else toe=Math.min(toe,vertex.y);
   }
-  assert.ok(lowest>=0,'四肢都绑定到真实顶点');
-  return lowest;
- });
+  const point=vertex.clone();
+  point.y=Math.min(pad,toe);
+  return {point,pad,toe};
+ }
  const steps=[],nods=[];
  const eyeLine=()=>skull.getObjectByName('EyeR').getWorldPosition(new T.Vector3())
   .sub(skull.getObjectByName('EyeL').getWorldPosition(new T.Vector3())).normalize();
@@ -180,12 +200,7 @@ for(const [stage,tails] of [['baby',1],['adult',3],['ascend',9]]){
   const down=Math.asin(-muzzle.clone().applyQuaternion(skull.getWorldQuaternion(new T.Quaternion())).y);
   assert.ok(down>minDown&&down<maxDown,'口鼻相对双眼保持轻微低垂，点头时不仰头或埋头');
   nods.push(new T.Vector3(0,0,1).applyQuaternion(skull.getWorldQuaternion(new T.Quaternion())).y);
-  steps.push(paws.map(k=>{
-   // r128 的 boneTransform 使用静止坐标。加上站姿偏移，四个脚掌骨只做平移。
-   const offset=new T.Vector3().fromBufferAttribute(standing,k)
-    .sub(new T.Vector3().fromBufferAttribute(torso.geometry.attributes.position,k));
-   return torso.boneTransform(k,new T.Vector3()).addScaledVector(offset,torso.morphTargetInfluences[0]).applyMatrix4(torso.matrixWorld);
-  }));
+  steps.push(paws.map((k,j)=>pawSample(k,j).point));
  }
  assert.ok(Math.max(...nods)-Math.min(...nods)>.02,'保留随步伐轻轻点头的动作');
  for(const j of [0,1,2,3]){
@@ -194,7 +209,8 @@ for(const [stage,tails] of [['baby',1],['adult',3],['ascend',9]]){
  }
  assert.ok(steps.every(s=>s.every(p=>Number.isFinite(p.y)&&p.y>-.01)),'脚掌不穿地');
  // 用同一个周期的四次落爪检查步序。支撑爪只沿行进方向后移，不随腰身横向滑动。
- const feet=paws.map((_,j)=>a.g.getObjectByName('Paw'+j));
+ const planted=[0,0,0,0],pushOff=[0,0,0,0],angles=feet.map(foot=>foot.quaternion.clone());
+ const flexed=[0,0,0,0];
  const previous=feet.map(()=>new T.Vector3()),grounded=feet.map(()=>false);
  const landings=[],outer=a.g.getObjectByName('Tail'+tails),lastTail=outer.quaternion.clone();
  let glance=0;
@@ -205,16 +221,36 @@ for(const [stage,tails] of [['baby',1],['adult',3],['ascend',9]]){
   glance=Math.max(glance,axis.angleTo(sideways));
   assert.ok(outer.quaternion.angleTo(lastTail)<.1,'长尾摆动连续，不能突然翻到腿前');
   lastTail.copy(outer.quaternion);
-  const positions=feet.map(foot=>foot.getWorldPosition(new T.Vector3()));
-  const low=Math.min(...positions.map(p=>p.y));
-  positions.forEach((p,j)=>{
-   const down=p.y<low+.0001;
+  a.g.updateMatrixWorld(true);
+  const samples=paws.map(pawSample);
+  if(stage!=='baby'&&i%5===0) paws.forEach((start,j)=>{
+   const wrist=new T.Vector3(),pad=new T.Vector3();
+   const ring=stage==='adult'?34:j%2?44:42;
+   for(let k=start-ring;k<start;k++)wrist.add(pawVertex(k,corrections[j]));
+   for(let k=start;k<start+528;k++)pad.add(pawVertex(k));
+   assert.ok(wrist.divideScalar(ring).distanceTo(pad.divideScalar(528))<.008,'小腿末端对齐掌心');
+   if(stage==='ascend'||j===0){
+    const above=new T.Vector3();
+    for(let k=start-7*ring;k<start-6*ring;k++)above.add(pawVertex(k,corrections[j]));
+    const axis=above.divideScalar(ring).sub(wrist);
+    assert.ok(axis.y>0&&Math.hypot(axis.x,axis.z)<.002,'腕部轴线对准掌心');
+   }
+  });
+  samples.forEach(({point:p,pad,toe},j)=>{
+   const down=p.y<.001;
+   assert.ok(p.y>-.001,'落脚不穿地');
+   if(pad<.001 && (stage==='baby'||toe<.004))planted[j]++;
+   if(toe<.001&&pad>.006)pushOff[j]++;
+   flexed[j]=Math.max(flexed[j],angles[j].angleTo(feet[j].quaternion));
    if(i&&down&&!grounded[j])landings.push(j);
    if(down&&grounded[j])assert.ok(Math.abs(p.dot(sideways)-previous[j].dot(sideways))<.0001,'落地爪不横滑');
    previous[j].copy(p);grounded[j]=down;
   });
  }
  assert.equal(new Set(landings.slice(0,4)).size,4,'慢走时四爪分别落地');
+ assert.ok(planted.every(n=>n>20),'四只掌垫均有持续承重期');
+ assert.ok(flexed.every(angle=>angle>.25),'四个脚腕都有屈伸');
+ if(stage!=='baby')assert.ok(pushOff.every(n=>n>0),'抬掌后趾尖最后离地');
  assert.ok(glance>.1&&glance<.23&&eyeLine().angleTo(sideways)<.01,'短暂侧看后回正');
  for(let i=0;i<120;i++){
   a.update(4.5+i/30,1/30,{walkSpeed:1.35});
@@ -223,6 +259,7 @@ for(const [stage,tails] of [['baby',1],['adult',3],['ascend',9]]){
  assert.equal(two.find(m=>m.morphTargetDictionary?.Stand===0).morphTargetInfluences[0],0);
  for(let i=0;i<30;i++)a.update(i/30,1/30,{});
  assert.ok(torso.morphTargetInfluences[0]<.001,'停步收腿回到原姿势');
+ assert.ok(feet.every(f=>f.quaternion.angleTo(new T.Quaternion())<.001),'停步后腕部回到原姿势');
  assert.ok(neck.position.length()<.001 && neck.quaternion.angleTo(new T.Quaternion())<.001,'停步恢复颈部姿势');
  if(stage!=='adult')assert.ok(eyeLine().y>.2,'停步后恢复原有歪头神态');
  for(let i=0;i<10;i++)a.update(i/30,1/30,{hop:.35,act:'hop'});
