@@ -6,7 +6,7 @@ import {mythHint,mythStatus} from '../lib/domain/pet-myths';
 import {petStageNames} from '../lib/domain/pet-catalog';
 import {battleInfo as petInfo} from '../lib/domain/pet-trial';
 import {plateHint} from './pet-plates';
-import {plateName,baizeBook,atlasWard,breaksAtlas,bookFull,baizeIgnoresElementWeakness,battleElementLabel,movesOf,skillLevelOf} from '../lib/domain/pet-battle-rules';
+import {moveElementSince,strikeElements,plateName,baizeBook,atlasWard,breaksAtlas,bookFull,baizeIgnoresElementWeakness,battleElementLabel,movesOf,skillLevelOf} from '../lib/domain/pet-battle-rules';
 import {duelBattleElement,readySkills,type DuelFighter,type DuelMove,type DuelState} from '../lib/domain/pet-duel-rules';
 import {duelEndText,duelStepText} from '../lib/client/pet-duel';
 import {holdReplayOpen} from '../lib/client/pet-news';
@@ -105,6 +105,11 @@ type FightProps={
  battle?:boolean;practice?:PracticeControls;
 };
 /** 练习只复用对战面板，房间连接、倒计时和结算仍由正式房间管理。 */
+/** 每一招的属性和对眼前这只的克制（v52 起按招式算，阿尔宙斯全系和石板也算）。 */
+function moveTag(me:Parameters<typeof duelBattleElement>[0],foe:Parameters<typeof duelBattleElement>[1],id:Parameters<typeof strikeElements>[1],v:number){
+ const xs=strikeElements(me,id,v),e=xs.length>1?'全':xs[0],k=duelBattleElement(me,foe,v,{id});
+ return (e?e+'系':'无属性')+(k>1?` · 克制 ×${Number(k.toFixed(3))}`:k<1?baizeIgnoresElementWeakness(me.f,v)?' · 洞悉万物不减':` · 被克 ×${Number(k.toFixed(3))}`:'');
+}
 export function Fight({view,left,send,onClose,battle=false,practice}:FightProps){
  const [playing,setPlaying]=useState(false),[speed,setSpeed]=useState(1);
  const st=view.duel!,you=view.you,them=(1-you) as 0|1,mine=st.sides[you],theirs=st.sides[them];
@@ -144,9 +149,9 @@ export function Fight({view,left,send,onClose,battle=false,practice}:FightProps)
    <p className={'pd-turn'+(myTurn?' mine':'')}>{practice?.auto?'双方自动出招中':practice&&playing?'招式施展中…':choosing?'你的灵宠倒下了，选下一只上场':myTurn?battle?'轮到你出招（到时间没选就自动帮你出）':'轮到你出招':`等${view.names[them]}出招`}{!practice&&<span className="pd-clock">{left??''} 秒</span>}
     {away&&<em>{view.names[them]}离开了房间，20 秒内不回来就算认输</em>}</p>
    {!practice?.auto&&myTurn&&!choosing&&!playing&&<div className="pd-moves">
-    <small>{edge>1?'你克制对方，伤害 ×'+Number(edge.toFixed(3)):edge<1?baizeIgnoresElementWeakness(me.f,st.bv)?'洞悉万物 · 无视克制减伤':'你被对方克制，伤害 ×'+Number(edge.toFixed(3)):'五行无克'}</small>
+    <small>{st.bv>=moveElementSince?'克制按每一招的属性算，普通攻击和通用秘术无属性':edge>1?'你克制对方，伤害 ×'+Number(edge.toFixed(3)):edge<1?baizeIgnoresElementWeakness(me.f,st.bv)?'洞悉万物 · 无视克制减伤':'你被对方克制，伤害 ×'+Number(edge.toFixed(3)):'五行无克'}</small>
     {skills.map(s=>{const cd=me.cd[s.id]??0,hint=cd?'':[plateHint(me,foe,s.id,st.bv),mythHint(me,foe,s)].filter(Boolean).join(' · ');return <button key={s.id} type="button" className={cd?'ghost':'secondary'} disabled={!!cd} onClick={()=>move({type:'skill',skill:s.id})} title={s.effect}>
-     <b>{bookFull(me)&&!cd?(breaksAtlas(me,s.id,st.bv)||s.id==='plume'?'破妄·':s.id==='cry'?'回春·':''):''}{s.name}{st.bv>=7&&skillLevelOf(me.f,s.id,st.bv)>1?` Lv.${skillLevelOf(me.f,s.id,st.bv)}`:''}{cd?` · 冷却 ${cd}`:''}</b>{hint&&<small className="pd-myth">{hint}</small>}<small>{s.effect}</small></button>})}
+     <b>{bookFull(me)&&!cd?(breaksAtlas(me,s.id,st.bv)||s.id==='plume'?'破妄·':s.id==='cry'?'回春·':''):''}{s.name}{st.bv>=7&&skillLevelOf(me.f,s.id,st.bv)>1?` Lv.${skillLevelOf(me.f,s.id,st.bv)}`:''}{cd?` · 冷却 ${cd}`:''}</b>{hint&&<small className="pd-myth">{hint}</small>}{st.bv>=moveElementSince&&<small className="pd-el">{moveTag(me,foe,s.id,st.bv)}</small>}<small>{s.effect}</small></button>})}
    </div>}
    {!practice?.auto&&myTurn&&!playing&&mine.pets.length>1&&<div className="pd-switch">{mine.pets.map((p,k)=>k!==mine.active&&p.hp>0&&<button key={k} type="button" className="ghost" onClick={()=>move({type:'switch',to:k})}>
     {choosing?'派':'换上'}{p.name||label(p.f.kind)}（{p.hp}/{p.f.max}）</button>)}</div>}

@@ -17,6 +17,7 @@
 .pb-skills{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:14px;line-height:1.5}
 .pb-skills b{display:inline-block;margin-right:6px;padding:0 7px;border-radius:9px;background:color-mix(in srgb,#b3372a 12%,transparent);color:#b3372a;font-size:12px;font-weight:600}
 .pb-skills li.locked{color:var(--muted-foreground)}
+.pb-el{margin-right:6px;color:var(--muted-foreground);font-size:12px}
 .pb-skills li.locked b{background:var(--border);color:var(--muted-foreground)}
 .pb-section h3{margin:0;font-size:16px}
 .pb-section h3 small{font-weight:400;font-size:12px;color:var(--muted-foreground);margin-left:6px}

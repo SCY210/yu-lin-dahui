@@ -302,8 +302,8 @@ try{
  assert.deepEqual(tabs().map(text),['背包','仓库','斗法','商店','图鉴']);assert.equal(shownTab(),'背包');
  assert.ok(page().includes('气血 40/60')&&button('回春丹 · 80 羽币'),'气血 and the pills are on the first tab');
  assert.ok(!page().includes('还能出征'),'斗法 waits for its tab');
- assert.ok(!page().includes('浴火回复'),'the moves are folded');
- await act(()=>info('技能').props.onClick());assert.ok(page().includes('浴火回复'));
+ assert.ok(!page().includes('浴火火系回复'),'the moves are folded');
+ await act(()=>info('技能').props.onClick());assert.ok(page().includes('浴火火系回复'),'each move shows its element (v48)');
  await showTab('斗法');
  assert.ok(page().includes('还能出征 1/5 次'));assert.ok(button('挑战'));assert.ok(!page().includes('气血 40/60'));
  assert.ok(!page().includes('规则：出征次数'),'the rules are folded');

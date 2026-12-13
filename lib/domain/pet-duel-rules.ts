@@ -1,6 +1,6 @@
 import {isTrialKind,type BattleKind as PetKind} from './pet-trial';
 import {pvpInitiativeSince} from './pet-initiative';
-import {pvpInitiative,pvpInitiativeRoll,arceusRenewalAttack,finishArceusRenewal,baizeIgnoresElementWeakness,awakenArceusPlate,battleElementSteps,finishJudgment,plateJudgment,plateBurst,plateWard,guardWithPlate,stageRank,type StrikeOptions,afterWards,baseMissChance,ruleFor,castDesigned,originalRecovery,rebirthFor,designedPower,gradeAdvantage,gradeSave,critRule,foxPhantomMove,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltRule,chargeMultiplier,shellTurns,bookBurst,atlasBonus,atlasPierce,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type BattleHit,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementEdge,elementSteps} from './pet-battle-rules';
+import {strikeSteps,pvpInitiative,pvpInitiativeRoll,arceusRenewalAttack,finishArceusRenewal,baizeIgnoresElementWeakness,awakenArceusPlate,battleElementSteps,finishJudgment,plateJudgment,plateBurst,plateWard,guardWithPlate,stageRank,type StrikeOptions,afterWards,baseMissChance,ruleFor,castDesigned,originalRecovery,rebirthFor,designedPower,gradeAdvantage,gradeSave,critRule,foxPhantomMove,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltRule,chargeMultiplier,shellTurns,bookBurst,atlasBonus,atlasPierce,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type BattleHit,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementEdge,elementSteps} from './pet-battle-rules';
 import {castMyth,isMythMove,mythDefense,observeMyth} from './pet-myths';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
@@ -43,10 +43,11 @@ export function duelElement(a:PetKind,b:PetKind,v:number=battleRulesVersion){
  return edgeFactor(elementSteps(a,b,v),gentle?elementEdge:duelElementEdge);
 }
 /** 房间展示和实际出招用同一份战斗中属性，含无五行首领。 */
-export function duelBattleElement(me:Side,foe:Side,v:number){
+/** 传了 move 就按那一招的属性算（v52 起，strikeSteps；id 为空是普通攻击）；不传按灵宠，只作房间提示。 */
+export function duelBattleElement(me:Side,foe:Side,v:number,move?:{id?:SkillId}){
  // 原三灵只有显式选择山海新招才与八兽同用练习倍率，普通对战和原招不改。
  const gentle=me.myth||foe.myth||isTrialKind(me.f.kind)||isTrialKind(foe.f.kind);
- return (me.f as DuelFighter).noElement||(foe.f as DuelFighter).noElement?1:edgeFactor(battleElementSteps(me,foe,v),gentle?elementEdge:duelElementEdge);
+ return (me.f as DuelFighter).noElement||(foe.f as DuelFighter).noElement?1:edgeFactor(move?strikeSteps(me,foe,move.id,v):battleElementSteps(me,foe,v),gentle?elementEdge:duelElementEdge);
 }
 const pet=(f:DuelFighter,bv:number,options?:{raid?:true}):PetState=>({...side(f,bv,options),petId:f.petId,name:f.name,fresh:true,missed:false});
 const activeOf=(st:DuelState,i:0|1)=>st.sides[i].pets[st.sides[i].active];
@@ -170,7 +171,7 @@ export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:S
   if(isFeiyue(foe.f,st.bv)&&!me.f.bulk&&(me.f as DuelFighter).petId!=='boss'&&!hasPuniSeal(me.f,'seal_purity',st.bv)){me.charm=foxCharm.turns;return {damage:0,miss:true,missReason:'dodge',charm:true}}
   return {damage:0,miss:true,missReason:'dodge'}}}
  if(draw(st)<baseMissChance(st.bv))return {damage:0,miss:true,missReason:'accuracy'};
- let el=duelBattleElement(me,foe,st.bv);if((opts.noWeak||baizeIgnoresElementWeakness(me.f,st.bv))&&el<1)el=1;
+ let el=duelBattleElement(me,foe,st.bv,{id:opts.move});if((opts.noWeak||baizeIgnoresElementWeakness(me.f,st.bv))&&el<1)el=1;
  const atk=me.atk*arceusRenewalAttack(me,st.bv)*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?chargeMultiplier(me.f.kind,st.bv):1)*liftFactor(me.f,foe.f,st.bv),def=opts.ignoreDef?0:foe.def*(opts.atlas?1-atlasPierce(me):1)*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,st.bv);me.charged=false;
  let dmg=atk*mult*(0.7+draw(st)*0.6)*el*10/(10+def*defenseScale(foe.f.level,st.bv)*0.5);
  const crit=draw(st)<(opts.crit??critRule.base)+(me.critUp??0);if(crit)dmg*=critRule.mult;
@@ -201,7 +202,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  const hpBefore=foe.hp,rule=ruleFor(me.f,move.id,v);
  const hits:DuelHit[]=[];
  const strike=(power:number,opts:StrikeOptions={})=>
-  duelHit(st,me,foe,power,rule?.crit===undefined?opts:{...opts,crit:rule.crit/100});
+  duelHit(st,me,foe,power,{...(rule?.crit===undefined?opts:{...opts,crit:rule.crit/100}),move:move.id});
  if(rule?.replace){
   castDesigned(rule,me,foe,move.id,lv,v,hits,step,strike,()=>draw(st));
  }else{

@@ -40,9 +40,17 @@ try{
   await api.save(next,'hit-'+now,before);who++};
  // warm caches across several 首领战 saves; every answer must still be exact
  for(let k=0;k<4;k++){await hit();for(const a of viewers)await read(a);await same('after raid save '+k)}
- // without forgetting, the version holds across raid saves
- await hit();for(const a of viewers)await read(a);const kept=await history();await hit();for(const a of viewers)await read(a);
- assert.equal(await history(),kept,'a 首领战 save keeps the history version');
+ // without forgetting, the version holds across raid saves; one that settles a pet falling (a wound feeds the season
+ // points) is a history change. Which goes see a fall depends on the battle rules (v48 moved them), so both are allowed here.
+ const wounds=async()=>JSON.stringify((await api.load()).players.map(p=>p.pets?.items.map(x=>x.wounds??[])));
+ let held=0;
+ for(let k=0;k<3;k++){
+  await hit();for(const a of viewers)await read(a);const kept=await history(),w=await wounds();await hit();for(const a of viewers)await read(a);
+  if(await wounds()===w){assert.equal(await history(),kept,'a 首领战 save keeps the history version');held++}
+  else assert.notEqual(await history(),kept,'a 首领战 save that settles a fall is a history change');
+ }
+ assert.ok(held,'at least one 首领战 save with no fall kept the version');
+ const kept=await history();
  // a score correction is a history change
  {const before=await api.load(),next=structuredClone(before),m=next.matches.find(m=>m.status==='complete');m.scoreB=m.scoreB===15?16:15;m.games=[{a:m.scoreA,b:m.scoreB}];now+=1000;await api.save(next,'score',before)}
  for(const a of viewers)await read(a);assert.notEqual(await history(),kept,'a score change starts a new history version');await same('after a score change');

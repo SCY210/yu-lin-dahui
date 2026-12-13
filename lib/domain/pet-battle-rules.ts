@@ -9,7 +9,8 @@ import {isNature,petNatures,type NatureId} from './pet-natures';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=pvpInitiativeSince;
+export const moveElementSince=52;
+export const battleRulesVersion=moveElementSince;
 export const arceusAllElementsSince=50;
 export const arceusRenewal={since:arceusAllElementsSince,heal:.30,attack:1.20,turns:3} as const;
 export const arceusPlateSince=48;
@@ -347,6 +348,28 @@ export function battleElementSteps(a:Combatant,b:Combatant,v:number){
  if(v<arceusPlateSince||!a.plate&&!b.plate)return elementSteps(a.f.kind,b.f.kind,v);
  return elementMatchup(combatElements(a,v),combatElements(b,v),v);
 }
+/** 招式分属性（v52，2026-12-13 宗主：技能也要分类，不能单单看灵宠的）：五行克制按出手那一招的属性算，不再按灵宠。普通攻击
+ * （本命第一招、不用冷却，含四招都在冷却时的本能一击和顺风追击）和通用秘术没有属性，不算克制；其余本命招式跟灵宠本系，双系的
+ * 每招固定一系（moveElementPicks，没列的用第一系），阿尔宙斯的本命招式未举石板时是全系、举起后跟石板；秘术按秘术自己的属性。挨打的一方仍按
+ * 灵宠（和石板）的属性算。v51 及以前仍按灵宠算，旧战报照原样回放。 */
+export const moveElementPicks:Partial<Record<PetKind,Partial<Record<SkillId,Element>>>>={axolotl:{zap:'雷',laser:'雷'},feiyue:{tide:'火'}};
+export function moveElement(f:Pick<Fighter,'kind'|'stage'|'sheet'|'practiceMyth'>,id:SkillId,v:number=battleRulesVersion):Element|undefined{
+ if(isArt(id)){const e=crafted(id)?(f.sheet?.[id] as Recipe|undefined)?.element:petArts[id]?.element;return !e||e==='通用'?undefined:e}
+ const first=skillsAt(f.kind,f.stage,moveVersion(f,v),f.practiceMyth)[0];
+ if(id==='basic'||first?.id===id&&!first.cd)return undefined;
+ return moveElementPicks[f.kind]?.[id]??elementsOf(f.kind,v)[0];
+}
+/** 这一招此刻打出的属性：阿尔宙斯的本命招式（不含秘术）未举石板时是全系，举起后跟石板；无属性为空。 */
+export function strikeElements(me:Combatant,id:SkillId,v:number):readonly Element[]{
+ const e=moveElement(me.f,id,v);
+ return !e?[]:me.f.kind==='arceus'&&!isArt(id)?combatElements(me,v):[e];
+}
+/** 一击的克制：v52 起按这一招（没给招式就是普通攻击，不算克制），之前按灵宠。 */
+export function strikeSteps(me:Combatant,foe:Combatant,id:SkillId|undefined,v:number){
+ if(v<moveElementSince)return battleElementSteps(me,foe,v);
+ const xs=id===undefined?[]:strikeElements(me,id,v);
+ return xs.length?elementMatchup(xs,combatElements(foe,v),v):0;
+}
 const canAttune=(foe:Combatant)=>!('noElement' in foe.f&&foe.f.noElement)&&elementOf(foe.f.kind)!=='圣灵';
 /** 出招前预览和两种结算共用；双系取双方攻防克制净值最高的石板，平手按五行顺序。 */
 export function plateFor(foe:Combatant,v:number):ArceusPlate|undefined{
@@ -392,7 +415,7 @@ export function finishJudgment(me:Side,id:SkillId,step:{name?:string;hits?:Battl
  if(broken)delete me.plateReady;
  step.name=(broken?'破障·':'')+me.plate+'·'+step.name;
 }
-export type StrikeOptions={crit?:number;ignoreDef?:boolean;atlas?:boolean;noWeak?:boolean;breakWard?:boolean};
+export type StrikeOptions={crit?:number;ignoreDef?:boolean;atlas?:boolean;noWeak?:boolean;breakWard?:boolean;/** 出手的招式，v52 起按它的属性算克制 */move?:SkillId};
 /** 穿过本次护体、白泽图的减伤，不破坏层数或持续回合，不穿透基础防御和其他免伤。 */
 export function afterWards(dmg:number,foe:Side,v:number,breakWard?:boolean){
  if(breakWard)return dmg;
@@ -1186,7 +1209,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
    if(isFeiyue(foe.f,v)&&charmable(me)&&!hasPuniSeal(me.f,'seal_purity',v)){me.charm=foxCharm.turns;return missed('dodge',true)}
    return missed('dodge')}}
   if(rand()<baseMissChance(v))return missed('accuracy');
-  let el=edgeFactor(battleElementSteps(me,foe,v),elementEdge);if((opts.noWeak||baizeIgnoresElementWeakness(me.f,v))&&el<1)el=1;
+  let el=edgeFactor(strikeSteps(me,foe,opts.move,v),elementEdge);if((opts.noWeak||baizeIgnoresElementWeakness(me.f,v))&&el<1)el=1;
   const atk=me.atk*arceusRenewalAttack(me,v)*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?chargeMultiplier(me.f.kind,v):1)*liftFactor(me.f,foe.f,v),def=opts.ignoreDef?0:foe.def*(opts.atlas?1-atlasPierce(me):1)*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,v);me.charged=false;
   // defence takes a share off rather than a fixed amount, so a small edge in numbers stays a small edge
   let dmg=atk*mult*(0.7+rand()*0.6)*el*levelGap(baizeLevel(me.f,foe.f,v),baizeLevel(foe.f,me.f,v),v)*10/(10+def*defenseScale(foe.f.level,v)*0.5);
@@ -1229,7 +1252,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const effect=skillEffectId(move.id);
   const hpBefore=foe.hp,rule=ruleFor(me.f,move.id,v);
   const strike=(power:number,opts:StrikeOptions={})=>
-   hit(me,foe,power,rule?.crit===undefined?opts:{...opts,crit:rule.crit/100});
+   hit(me,foe,power,{...(rule?.crit===undefined?opts:{...opts,crit:rule.crit/100}),move:move.id});
   if(rule?.replace){
    castDesigned(rule,me,foe,move.id,lv,v,hits,step,strike,rand);
   }else{

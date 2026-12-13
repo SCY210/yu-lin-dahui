@@ -50,7 +50,7 @@ try{
  const book=startDuel([{playerId:'p1',pets:[f('baize','小白','ascend')]},{playerId:'p2',pets:[f('psyduck','小鸭')]}],3);
  book.turn=0;book.sides[0].pets[0].insight=2;
  await say(view({phase:'fighting',size:1,present:[true,true],deadline:now+20000,duel:book}));
- assert.ok(page().includes('白泽图 2/2')&&page().includes('你被对方克制')&&!page().includes('无视克制减伤'),page());
+ assert.ok(page().includes('白泽图 2/2')&&page().includes('火系 · 被克 ×')&&!page().includes('洞悉万物不减'),page());
  assert.ok(button('破妄·照骨')&&button('破妄·归元印')&&button('破妄·万象天诛')&&page().includes('减伤 30%'));
  await say(view({phase:'fighting',size:1,present:[true,true],deadline:now+20000,duel:{...book,bv:48}}));
  assert.ok(page().includes('无视克制减伤'),page());
@@ -64,7 +64,7 @@ try{
  st.turn=0;
  await say(view({phase:'fighting',present:[true,true],deadline:now+20000,duel:st}));
  assert.ok(page().includes('轮到你出招'),page());assert.ok(page().includes('你的焰团')&&page().includes('阿虎的阿翠'));
- assert.ok(page().includes('你克制对方'),'火克木 shows');
+ assert.ok(page().includes('火系 · 克制 ×')&&page().includes('无属性'),'火招克制对方、普通攻击无属性 (v52)');
  assert.ok(button('换上大白'),'switching is offered');
  assert.equal(button('跳过'),undefined);
  const sentBefore=moves().length;
@@ -127,7 +127,7 @@ try{
  applyDuelMove(plates,0,moves().at(-1).move);
  applyDuelMove(plates,1,{type:'skill',skill:'edict'});
  await act(()=>ui.unmount());await revisit(plates);
- for(const note of ['阿尔宙斯 · 水系','水滴石板','破障就绪','石板护身','你克制对方，伤害 ×1.3','破障 · 命中 ×1.5'])assert.ok(page().includes(note),note+': '+page());
+ for(const note of ['阿尔宙斯 · 水系','水滴石板','破障就绪','石板护身','水系 · 克制 ×1.3','破障 · 命中 ×1.5'])assert.ok(page().includes(note),note+': '+page());
  await act(()=>button('制裁光砾').props.onClick());
  assert.deepEqual(moves().at(-1),{t:'move',move:{type:'skill',skill:'quake'}});
  const marked=applyDuelMove(plates,0,moves().at(-1).move)[0];

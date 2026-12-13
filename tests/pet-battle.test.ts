@@ -122,7 +122,8 @@ test('樱冠六角水雷双系 (v11): 克制 with either element, both elements 
  const side=(kind:PetKind)=>{const max=petMaxHp(kind,'ascend',20);return {kind,stage:'ascend' as const,level:20,hp:max,max}};
  const old=fight(side('axolotl'),side('dragon'),9,10);assert.deepEqual(old,fight(side('axolotl'),side('dragon'),9,10));
  assert.ok(old.steps.filter(x=>x.by===0&&x.hits).some(x=>x.hits!.some(h=>h.weak)),'v10: 水 is still 被克 by 雷');
- assert.ok(fight(side('axolotl'),side('dragon'),9).steps.every(x=>x.by!==0||!x.hits?.some(h=>h.weak)),'v11: it strikes with 雷 instead');
+ assert.ok(fight(side('axolotl'),side('dragon'),9,47).steps.every(x=>x.by!==0||!x.hits?.some(h=>h.weak)),'v11–v49: it strikes with 雷 instead');
+ // v52 起按招式的属性：雷招打雷龙不被克，水招被克（tests/pet-move-elements.test.ts）
 });
 
 test('樱冠六角残血开局 (v17): below half from the start, clear at once: no harm in rounds 1 and 2, 10% back in each',()=>{
