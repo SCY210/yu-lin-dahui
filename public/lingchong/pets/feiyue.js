@@ -125,7 +125,7 @@
 
   // 单材质节点本身就是网格，多材质节点的网格在下一层。保留原节点名和局部坐标，
   // 这样 GLB 的旋转、形态键仍作用在蒙皮之前，金环和绒毛也能共用一条骨链。
-  function bindSkin(T, node, bones, weight) {
+  function bindSkin(T, node, bones, weight, neckWeight) {
     let meshes;
     if (node.isMesh) {
       const mesh = node;
@@ -149,11 +149,18 @@
         const indices = new Uint8Array(4*p.count), weights = new Float32Array(4*p.count);
         for (let i=0; i<p.count; i++) {
           const x = T.MathUtils.clamp(weight(v.fromBufferAttribute(p,i),i,geo), 0, bones.length-1);
-          const a = Math.min(Math.floor(x), bones.length-2), t = x-a;
+          const torso = neckWeight && x<=1;
+          const a = torso ? 0 : Math.min(Math.floor(x), bones.length-2), t = x-a;
           indices[4*i] = a;
           indices[4*i+1] = a+1;
           weights[4*i+1] = t*t*(3-2*t);
           weights[4*i] = 1-weights[4*i+1];
+          // 身体的前两根骨骼为髋、胸。只从胸部原有的权重中分出颈部份额。
+          if (torso) {
+            indices[4*i+2] = 2;
+            weights[4*i+2] = weights[4*i+1]*neckWeight(v);
+            weights[4*i+1] -= weights[4*i+2];
+          }
         }
         geo.setAttribute('skinIndex', new T.BufferAttribute(indices,4));
         geo.setAttribute('skinWeight', new T.BufferAttribute(weights,4));
@@ -204,10 +211,10 @@
   // 对应三份原始 GLB 的连续网格区间（测试锁定摘要）。顺序为近、远前腿和近、远后腿。
   // 坐卧模型只有露在外面的两只完整前爪，从本形态复制腿部的三角面和贴图坐标补齐后腿。
   const gait = {
-    baby: {rise:.064, stride:.068, lift:.048, yaw:.48, ranges:[[4352,8976],[8976,13600]]},
-    adult: {rise:0, stride:.18, lift:.124, yaw:1.26,
+    baby: {rise:.064, stride:.068, lift:.048, yaw:.48, lean:.34, pitch:.19, ranges:[[4352,8976],[8976,13600]]},
+    adult: {rise:0, stride:.18, lift:.124, yaw:1.26, lean:.49, pitch:.39,
       ranges:[[11082,14284],[8190,11082],[5202,8190],[2352,5202]]},
-    ascend: {rise:.45, stride:.32, lift:.21, yaw:1.13, ranges:[[13126,17596],[17596,21932]]}
+    ascend: {rise:.45, stride:.32, lift:.21, yaw:1.13, lean:.52, pitch:.16, ranges:[[13126,17596],[17596,21932]]}
   };
   const legsByGeometry = new WeakMap();
   function standingPose(T, geo, stage) {
@@ -327,8 +334,14 @@
     g.userData.modelId = 'feiyue-' + stage;
     body.add(scene);
     const skull = scene.getObjectByName('Head'), neck = skull.position.y;
-    const hips = new T.Bone(), chest = new T.Bone(), torso = [hips,chest];
+    const hips = new T.Bone(), chest = new T.Bone(), cervical = new T.Bone(), torso = [hips,chest,cervical];
     hips.add(chest);
+    chest.add(cervical);
+    const step = gait[stage], forward = new T.Vector3(Math.sin(step.yaw),0,Math.cos(step.yaw));
+    const lateral = new T.Vector3(forward.z,0,-forward.x);
+    const neckBase = skull.position.clone().addScaledVector(forward,-.12*neck);
+    neckBase.y = .52*neck;
+    const baseDepth = neckBase.dot(forward);
     const original = scene.getObjectByName('Root');
     const mainGeo = original.isMesh ? original.geometry : original.children.find(m=>m.material?.name===(baby?'Ruff':'Silk')).geometry;
     const legWeights = standingPose(T, mainGeo, stage);
@@ -343,9 +356,14 @@
       return bones;
     });
     const paw = legs[0][2];
-    const root = bindSkin(T, original, torso, (p,i,geo) =>
-      geo===mainGeo && legWeights[i] ? legWeights[i] : T.MathUtils.clamp((p.y/neck-.26)/.53,0,1));
-    chest.add(skull);
+    const root = bindSkin(T, original, torso, (p,i,geo) => {
+      if (geo===mainGeo && legWeights[i]) return 1+legWeights[i];
+      // 三尾的项圈、金铃作为整体随颈部转动，避免拉扁。
+      if (stage==='adult' && geo!==mainGeo) return 2;
+      return T.MathUtils.clamp((p.y/neck-.26)/.53,0,1);
+    }, p => T.MathUtils.smoothstep(p.y/neck,.52,.9)
+      * T.MathUtils.smoothstep((p.dot(forward)-baseDepth)/neck,-.45,-.15));
+    cervical.add(skull);
     const chains = paths[stage].map((path,i) => bindTail(T,root,path,i));
     const materials = new Map(), shapes = [], pupils = [], blinks = [], sways = [];
     let stand;
@@ -407,7 +425,6 @@
       active = next;
     }
     const clamp = T.MathUtils.clamp;
-    const step = gait[stage], forward = new T.Vector3(Math.sin(step.yaw),0,Math.cos(step.yaw));
     // 静态造型的歪头已经烘进网格。用两眼的真实连线求出原来的偏航和侧倾，
     // 走路时以行进方向为准，绕水平的双眼轴轻轻点头。
     const across = skull.getObjectByName('EyeR').position.clone()
@@ -447,7 +464,10 @@
       chest.position.y += step.lift*(.13*walking*Math.sin(2*phase)-.64*feeding);
       chest.rotation.y = .073*sway;
       skull.rotateX(.20*feeding);
-      heading.x = (stage==='adult' ? .22 : 0) + .032*Math.sin(2*phase-.6);
+      // 以肩为支点伸颈，头部俯角独立控制，避免脖子竖直而只低下鼻尖。
+      cervical.quaternion.setFromAxisAngle(lateral,step.lean*headBlend);
+      cervical.position.copy(neckBase).applyQuaternion(cervical.quaternion).negate().add(neckBase);
+      heading.x = step.pitch + .032*Math.sin(2*phase-.6);
       hand.position.lerpVectors(reaching,standingPaw,up);
       legs.forEach(([shoulder,knee,foot],i)=>{
         const rear = i>=2;
@@ -491,7 +511,7 @@
       skull.rotateX(.042*alert*Math.sin(time*2.35-.7));
       if (headBlend > 0) {
         // 抵消胸部摆动，停步时平滑交还给原有的回眸、进食和待机动作。
-        counter.copy(chest.quaternion).invert();
+        counter.copy(chest.quaternion).multiply(cervical.quaternion).invert();
         level.setFromEuler(heading).multiply(inverseFace).premultiply(counter);
         skull.quaternion.slerp(level,headBlend);
       }

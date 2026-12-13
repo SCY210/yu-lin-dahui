@@ -115,7 +115,8 @@ for(const [stage,tails] of [['baby',1],['adult',3],['ascend',9]]){
  const skull=a.g.getObjectByName('Head'),other=b.g.getObjectByName('Head');
  const atRest=other.quaternion.clone();
  assert.ok(a.localBreathing);
- assert.ok(skull.parent.isBone,'胸部带动头部');
+ const neck=skull.parent,chest=neck.parent;
+ assert.ok(neck.isBone&&chest.isBone,'胸部通过颈部带动头部');
  const tips=[];
  for(let i=1;i<=tails;i++){
   const parts=meshes({g:a.g.getObjectByName('Tail'+i)});
@@ -141,12 +142,12 @@ for(const [stage,tails] of [['baby',1],['adult',3],['ascend',9]]){
    return delta(tip);
   });
  }
- const start=sample(),chestY=skull.parent.position.y;
+ const start=sample(),chestY=chest.position.y;
  for(let i=0;i<20;i++)a.update(i/30,1/30,{});
  const bent=sample();
  assert.ok(bent.every((v,i)=>v.distanceTo(start[i])>.005),'无外部旋转时每根尾巴内部仍会弯曲');
- assert.ok(Math.abs(skull.parent.position.y-chestY)>.001);
- assert.equal(other.parent.position.y,chestY,'同场另一只保持自己的呼吸相位');
+ assert.ok(Math.abs(chest.position.y-chestY)>.001);
+ assert.equal(other.parent.parent.position.y,chestY,'同场另一只保持自己的呼吸相位');
  if(stage==='adult')assert.ok(a.hand.parent.isBone&&Math.abs(a.hand.parent.position.y)>.005,'前爪带动球拍挂点');
  if(tails===9)assert.ok(tips[3].fur.skeleton.bones[2].quaternion.angleTo(tips[4].fur.skeleton.bones[2].quaternion)>.01,'相邻尾巴错峰');
  const torso=one.find(m=>m.morphTargetDictionary?.Stand===0);
@@ -165,11 +166,19 @@ for(const [stage,tails] of [['baby',1],['adult',3],['ascend',9]]){
  const eyeLine=()=>skull.getObjectByName('EyeR').getWorldPosition(new T.Vector3())
   .sub(skull.getObjectByName('EyeL').getWorldPosition(new T.Vector3())).normalize();
  const sideways=new T.Vector3(Math.cos(a.walkYaw),0,-Math.sin(a.walkYaw));
+ const forward=new T.Vector3(Math.sin(a.walkYaw),0,Math.cos(a.walkYaw));
+ const muzzle=a.mouth.parent.position.clone().sub(skull.getObjectByName('EyeL').position.clone()
+  .lerp(skull.getObjectByName('EyeR').position,.5)).normalize();
+ const [minDown,maxDown]={baby:[.84,.96],adult:[.39,.53],ascend:[.49,.6]}[stage];
  for(let i=0;i<60;i++){
   a.update(i/30,1/30,{walkSpeed:.68});
   if(i<20)continue;
   a.g.updateMatrixWorld(true);
   assert.ok(eyeLine().angleTo(sideways)<.01,'行走时双眼水平，脸朝前，不随胸部左右歪斜');
+  const shift=skull.position.clone().applyMatrix4(neck.matrix).sub(skull.position);
+  assert.ok(shift.dot(forward)>.12*skull.position.y && shift.y<-.05*skull.position.y,'走路时从肩部向前伸颈并降低头部');
+  const down=Math.asin(-muzzle.clone().applyQuaternion(skull.getWorldQuaternion(new T.Quaternion())).y);
+  assert.ok(down>minDown&&down<maxDown,'口鼻相对双眼保持轻微低垂，点头时不仰头或埋头');
   nods.push(new T.Vector3(0,0,1).applyQuaternion(skull.getWorldQuaternion(new T.Quaternion())).y);
   steps.push(paws.map(k=>{
    // r128 的 boneTransform 使用静止坐标。加上站姿偏移，四个脚掌骨只做平移。
@@ -187,6 +196,7 @@ for(const [stage,tails] of [['baby',1],['adult',3],['ascend',9]]){
  assert.equal(two.find(m=>m.morphTargetDictionary?.Stand===0).morphTargetInfluences[0],0);
  for(let i=0;i<30;i++)a.update(i/30,1/30,{});
  assert.ok(torso.morphTargetInfluences[0]<.001,'停步收腿回到原姿势');
+ assert.ok(neck.position.length()<.001 && neck.quaternion.angleTo(new T.Quaternion())<.001,'停步恢复颈部姿势');
  if(stage!=='adult')assert.ok(eyeLine().y>.2,'停步后恢复原有歪头神态');
  for(let i=0;i<10;i++)a.update(i/30,1/30,{hop:.35,act:'hop'});
  assert.ok(torso.morphTargetInfluences[0]>.7,'腾空收腿');
