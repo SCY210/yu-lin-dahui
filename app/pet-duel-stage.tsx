@@ -5,7 +5,7 @@ import type {FightStage} from '../lib/domain/pet-battle-rules';
 import type {DuelState,DuelStep} from '../lib/domain/pet-duel-rules';
 import {PetMark} from './pet-mark';
 import {HpBar} from './pet-battle';
-import {arenaSrc,hitFacts} from './pet-arena';
+import {arenaSrc,charmFacts,hitFacts} from './pet-arena';
 
 /** 约战的舞台 (app/pet-duel-room.tsx): the two pets on the stone ring of the 斗法回放 (public/lingchong/arena.html), this
  * member's on the left. Each move the room sends is acted out in turn — the attacker lunges, the other recoils or dodges,
@@ -47,12 +47,12 @@ export function DuelStage({st,you,names,onPlaying}:{st:DuelState;you:0|1;names:[
   if(s.kind==='skill'||s.kind==='passive'){
    setBanner({side:me,text:s.name??'',n:s.n});
    const hits=s.hits??[],miss=!!hits.length&&hits.every(h=>h.miss||h.immune);
-   post({type:'arena:step',by:me,move:s.move,...hitFacts(hits),passive:s.kind==='passive',hit:!!hits.length,miss,heal:!!s.heal||!!s.clearHeal,burn:false,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:foe,...(s.clear===undefined?{}:{clear:s.clear===you?0:1})});
+   post({type:'arena:step',by:me,move:s.move,...hitFacts(hits),...charmFacts(s,me),passive:s.kind==='passive',hit:!!hits.length,miss,heal:!!s.heal||!!s.clearHeal,burn:false,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:foe,...(s.clear===undefined?{}:{clear:s.clear===you?0:1})});
    setAct({n:s.n,moves:me===0?[s.stunned?'dizzy':hits.length?'lunge':s.heal?'heal':'buff',hits.length?(miss?'dodge':'hurt'):'']:[hits.length?(miss?'dodge':'hurt'):'',s.stunned?'dizzy':hits.length?'lunge':s.heal?'heal':'buff']});
    const out:Omit<Fx,'id'>[]=hits.map(h=>h.miss?{side:foe,text:'闪避',cls:'miss'}:h.immune?{side:foe,text:h.seal==='seal_void'?'虚无免伤':'透明免伤',cls:'miss'}:{side:foe,text:`${h.crit?'会心 ':''}${h.strong?'克制 ':''}-${h.damage}`,cls:h.crit?'crit':'hit'});
    if(s.heal)out.push({side:me,text:`+${s.heal}`,cls:'heal'});
    if(s.clearHeal)out.push({side:me,text:`透明回血 +${s.clearHeal}`,cls:'heal'});
-   if(s.stunned)out.push({side:me,text:'麻痹',cls:'note'});
+   if(s.stunned)out.push({side:me,text:s.charmed?'魅惑':'麻痹',cls:'note'});
    if(s.foiled)out.push({side:me,text:'被骗了',cls:'note'});
    if(s.note&&!s.rise)out.push({side:me,text:s.note,cls:'note'});
    if(s.rise)out.push({side:foe,text:s.note?.startsWith('瑞兽重生')?'瑞兽重生':s.note?.includes('轮回')?'轮回回溯':'涅槃重生',cls:'heal'});
@@ -70,7 +70,7 @@ export function DuelStage({st,you,names,onPlaying}:{st:DuelState;you:0|1;names:[
    setBanner({side:me,text:`${s.by===you?'换上':names[s.by]+'换上'}${p?.name||label(p?.f.kind??'')}`,n:s.n});
    if(s.clearHeal)float([{side:me,text:`透明回血 +${s.clearHeal}`,cls:'heal'}]);
   }else if(s.kind==='skip'){
-   post({type:'arena:step',by:me,stunned:!!s.stunned,foiled:!!s.foiled});float([{side:me,text:s.note??'动弹不得',cls:'note'}]);
+   post({type:'arena:step',by:me,stunned:!!s.stunned,foiled:!!s.foiled,...charmFacts(s,me)});float([{side:me,text:s.note??'动弹不得',cls:'note'}]);
   }
  },[float,post,st.sides,you,names]);
  // the queue plays one step at a time; kept in a ref so each step can schedule the next

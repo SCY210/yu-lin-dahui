@@ -83,7 +83,7 @@ function Picking({view,order,setOrder,left,send}:{view:RoomView;order:string[];s
  </div>;
 }
 
-const marks=(p:Pet)=>[p.insight!==undefined?'白泽图 '+p.insight+'/'+baizeBook.max:'',p.guard?'护体':'',p.armor?'防御↑':'',p.weak?'攻击↓':'',p.burn?(p.burnBy==='coil'?'中毒':'灼烧'):'',p.stunned?'麻痹':'',p.dodge?'闪避':'',p.charged?'蓄力':'',p.foiled?'被骗':''].filter(Boolean);
+const marks=(p:Pet)=>[p.insight!==undefined?'白泽图 '+p.insight+'/'+baizeBook.max:'',p.guard?'护体':'',p.armor?'防御↑':'',p.weak?'攻击↓':'',p.burn?(p.burnBy==='coil'?'中毒':'灼烧'):'',p.stunned?'麻痹':'',p.charm?'魅惑':'',p.dodge?'闪避':'',p.charged?'蓄力':'',p.foiled?'被骗':''].filter(Boolean);
 /** Under the stage: each side's team (the one on the ring larger, fallen ones greyed), its five element and what is on it now. */
 function Side({pets,active,mine,owner}:{pets:Pet[];active:number;mine:boolean;owner:string}){
  const p=pets[active],m=marks(p);

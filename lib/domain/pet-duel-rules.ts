@@ -1,5 +1,5 @@
 import type {PetKind} from './pet-catalog';
-import {applyBudong,wilts,wiltHeal,wiltRule,chargeMultiplier,shellTurns,bookBurst,resolveBook,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type PuniSealId,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,rebirthShare,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,moveHealShare,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
+import {charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltHeal,wiltRule,chargeMultiplier,shellTurns,bookBurst,resolveBook,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type PuniSealId,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,rebirthShare,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,moveHealShare,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
  * Everything here is pure: the room (lib/pet-duel-room.ts) keeps a DuelState, applies each move with applyDuelMove and
@@ -22,9 +22,9 @@ export type DuelFighter=Fighter&{petId:string;name:string;affinity?:number;
 export type PetState=Side&{petId:string;name:string;/** came in and has not moved yet */fresh:boolean;/** its last attack missed */missed:boolean;
  /** 首领战：首领这一招对它最多还能打掉多少气血（pet-raid-rules.ts raidSurvive），只在首领出招时有 */capLeft?:number};
 export type DuelSide={playerId:string;pets:PetState[];active:number;moves:number};
-export type DuelHit={damage:number;crit?:boolean;miss?:boolean;strong?:boolean;weak?:boolean;seal?:PuniSealId;/** 打在透明的身上（规则 v12） */immune?:boolean};
+export type DuelHit={damage:number;crit?:boolean;miss?:boolean;strong?:boolean;weak?:boolean;seal?:PuniSealId;/** 打在透明的身上（规则 v12） */immune?:boolean;/** 被踏花无痕躲开、中了幻影（规则 v41） */charm?:boolean};
 export type DuelStep={n:number;by:0|1;pet:number;kind:'skill'|'passive'|'switch'|'replace'|'skip'|'burn'|'forfeit';move?:SkillId;name?:string;
- to?:number;hits?:DuelHit[];heal?:number;/** 透明中回的气血（规则 v12） */clearHeal?:number;burn?:number;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;foiled?:boolean;/** 这一方变透明了（规则 v9） */clear?:0|1;
+ to?:number;hits?:DuelHit[];heal?:number;/** 透明中回的气血（规则 v12） */clearHeal?:number;burn?:number;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;/** 被魅惑没出成招（规则 v41） */charmed?:boolean;foiled?:boolean;/** 这一方变透明了（规则 v9） */clear?:0|1;
  hp:[number[],number[]];active:[number,number]};
 export type DuelEnd={winner:0|1;reason:'knockout'|'limit'|'forfeit'|'left'};
 export type DuelState={v:number;bv:number;rng:number;turn:0|1;/** a side whose pet fell picks the next one before anyone moves */replace?:0|1;
@@ -151,7 +151,10 @@ export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:{
  if(puniPreventHit(foe,me,st.bv))return {damage:0,immune:true,seal:'seal_void'};
  // 洞悉万物（v29 白泽）：闪避对它无效，也不被五行克制减伤
  const sees=isBaize(me.f,st.bv);
- if(foe.dodge){foe.dodge=false;if(!sees&&(foe.dodgeOdds>=1||draw(st)<foe.dodgeOdds))return {damage:0,miss:true}}
+ if(foe.dodge){foe.dodge=false;if(!sees&&(foe.dodgeOdds>=1||draw(st)<foe.dodgeOdds)){
+  // 踏花无痕（v41 九尾）：躲开的那一下，攻击的一方中了幻影被魅惑；首领和圣洁魂印不吃
+  if(isFeiyue(foe.f,st.bv)&&!me.f.bulk&&(me.f as DuelFighter).petId!=='boss'&&!hasPuniSeal(me.f,'seal_purity',st.bv)){me.charm=foxCharm.turns;return {damage:0,miss:true,charm:true}}
+  return {damage:0,miss:true}}}
  if(draw(st)<0.07)return {damage:0,miss:true};
  let el=(me.f as DuelFighter).noElement||(foe.f as DuelFighter).noElement?1:duelElement(me.f.kind,foe.f.kind,st.bv);if((opts.noWeak||sees)&&el<1)el=1;
  const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?chargeMultiplier(me.f.kind,st.bv):1)*liftFactor(me.f,foe.f,st.bv),def=opts.ignoreDef?0:foe.def*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,st.bv);me.charged=false;
@@ -174,6 +177,8 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(me.stunned){me.stunned=false;step.kind='skip';step.stunned=true;step.note=me.iced?'被冰封，动弹不得':'被麻痹，动弹不得';me.iced=false;st.steps.push(step);return}
  if(me.foiled){me.foiled=false;step.kind='skip';step.foiled=true;step.note='被声东击西骗过，扑了个空';me.missed=true;st.steps.push(step);return}
  if(me.puniBlocked){me.puniBlocked=false;step.kind='skip';step.foiled=true;step.note='元素魂印：本次技能失效';st.steps.push(step);return}
+ const drained=charmTakes(me,foe,()=>draw(st));
+ if(drained!==undefined){step.kind='skip';step.stunned=true;step.charmed=true;step.note=charmNote(drained);Object.assign(step,snapshot(st));st.steps.push(step);return}
  if(move.cd)me.cd[move.id]=move.cd;
  const v=st.bv,lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv,v,me.f.kind,me.f.stage):undefined;
  const effect=skillEffectId(move.id);
@@ -184,8 +189,9 @@ function act(st:DuelState,i:0|1,move:Skill){
  else if(effect==='ambush')hits.push(duelHit(st,me,foe,wasFresh||foeMissed?mult!:1));
  else if(effect==='surge')hits.push(duelHit(st,me,foe,mult!,{noWeak:true}));
  else if(effect==='thunder'||effect==='laser')hits.push(duelHit(st,me,foe,mult!,{ignoreDef:true}));
- else if(mult!==undefined)hits.push(duelHit(st,me,foe,mult));
+ else if(mult!==undefined)hits.push(duelHit(st,me,foe,mult*foxBurst(me,foe,effect,v)));
  const landed=hits.length>0&&hits.every(h=>!h.miss);
+ foxAfter(me,foe,effect,landed&&hits.every(h=>!h.immune),step,()=>draw(st),v);
  if(effect==='spark'&&landed){foe.burn=3;foe.burnBy='spark';step.note='灼烧'}
  if(effect==='coil'&&landed){foe.burn=3;foe.burnBy='coil';step.note='中毒'}
  if(effect==='sanmei'&&landed){foe.burn=3;foe.burnBy='spark';step.note='三昧真火灼烧'}
@@ -196,8 +202,8 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(effect==='zap'&&landed&&draw(st)<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
  if(effect==='shell'){me.guard=Math.max(me.guard,shellTurns(me.f.kind,v));step.note='玄甲护体'}
  if(effect==='mountain'){me.armor=3;step.note='防御上升'}
- if(effect==='soar'){me.dodge=true;me.dodgeOdds=1;step.note='扶摇而上'}
- if((effect==='cry'||effect==='lull')&&(me.insight===undefined||hits[0]?.damage>0)){foe.weak=3;step.note='对方攻击下降'}
+ if(effect==='soar'){me.dodge=true;me.dodgeOdds=1;step.note=isFeiyue(me.f,v)?'化作幻影':'扶摇而上'}
+ if((effect==='cry'||effect==='lull')&&(me.insight===undefined||hits[0]?.damage>0)){foe.weak=3;step.note=step.note?'对方攻击下降，'+step.note:'对方攻击下降'}
  if(effect==='mend'){me.guard=Math.max(me.guard,1);step.note='月华护体'}
  if(effect==='bubble'){if(hasPuniSeal(foe.f,'seal_purity',v))step.note='圣洁魂印：免疫冷却延长';else{for(const s of movesOf(foe.f,v))if(s.cd>0&&s.id!=='rebirth')foe.cd[s.id]=(foe.cd[s.id]??0)+1;step.note='对方技能冷却 +1'}}
  if(effect==='kindle'){me.charged=true;step.note='下一击 ×2'}
@@ -211,6 +217,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(share!==undefined){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(art?wiltHeal(me,bodyOf(me.f)*share):bodyOf(me.f)*share));step.heal=me.hp-before}
  if(move.id==='swallow'||move.id==='heart'){const dealt=hits.reduce((n,h)=>n+h.damage,0),before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(dealt/2));if(me.hp>before)step.heal=me.hp-before}
  if(hits.length){step.hits=hits;me.missed=!landed}
+ if(hits.some(h=>h.charm))step.note=[step.note,'扑中幻影，被魅惑'].filter(Boolean).join('，');
  resolveBook(me,effect,step);
  const purified=puniPurify(foe,v);
  Object.assign(step,snapshot(st));

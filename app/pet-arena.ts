@@ -9,6 +9,15 @@ export function arenaSrc(a:{kind:string;stage:string},b:{kind:string;stage:strin
  return `/lingchong/arena.html?a=${a.kind}&as=${a.stage}&b=${b.kind}&bs=${b.stage}&ea=${codeOf(a.kind)}&eb=${codeOf(b.kind)}`;
 }
 /** What the arena needs to know about a step's hits: 会心 (a bigger hit and the camera shakes) and how many landed. */
+/** 绯月九尾的魅惑（规则 v41）：哪一方被魅惑了，给 by 出招一方看的 0/1。被迷住没出成招的是 charmed（arena 画成心晕）；
+ * 回眸一笑、拂尾魅惑的是对方，踏花无痕躲开时扑中幻影的是出招的一方自己。 */
+export function charmFacts(s:{note?:string;charmed?:boolean},by:0|1){
+ const note=s.note??'';
+ if(s.charmed)return {charmed:true};
+ if(note.includes('扑中幻影'))return {charmSide:by};
+ if(/(^|，)魅惑/.test(note))return {charmSide:(1-by) as 0|1};
+ return {};
+}
 export function hitFacts(hits:readonly {crit?:boolean;miss?:boolean;immune?:boolean}[]|undefined){
  const all=hits??[],landed=all.filter(h=>!h.miss&&!h.immune).length;
  return {crit:all.some(h=>h.crit),n:landed||all.length};
