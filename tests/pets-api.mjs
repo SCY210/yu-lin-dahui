@@ -114,7 +114,7 @@ try{
  r=await post('member1','petBattle',{...battlePayload,defense:10000});assert.equal(r.status,400);
  r=await post('member1','petBattle',battlePayload);assert.equal(r.status,200,await r.clone().text());
  const afterBattle=await api.load(),savedBattle=afterBattle.players.find(x=>x.id==='p1').pets.battles[0];
- assert.equal(savedBattle.v,45);assert.equal(savedBattle.attacker.defense,api.petDefense('fire','adult',99));assert.equal(savedBattle.defender.defense,api.petDefense('fire','adult',60),'the 宗主 defending: no doubling (2026-12-11)');
+ assert.equal(savedBattle.v,46);assert.equal(savedBattle.attacker.defense,api.petDefense('fire','adult',99));assert.equal(savedBattle.defender.defense,api.petDefense('fire','adult',60),'the 宗主 defending: no doubling (2026-12-11)');
  const replay=api.fight(savedBattle.attacker,savedBattle.defender,savedBattle.seed,savedBattle.v);assert.equal(replay.winner,savedBattle.winner);
 // v19: a win over a lower level brings less back (Lv.99 over Lv.60: nothing)
 const sides=[savedBattle.attacker,savedBattle.defender],share=api.rewardShare(sides[replay.winner],sides[1-replay.winner],savedBattle.v);
@@ -146,5 +146,19 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
  assert.ok(!stored.players.find(x=>x.id==='p1').pets.items.some(x=>x.id===food.id));
  const progressView=(await (await get('member1')).json()).treasureShop.pets.items.find(x=>x.id===oldPet.id);
  assert.equal(progressView.level,20);assert.equal(progressView.affinity,api.affinityFor(20,'fire')+310);
+ // 真实写入接口在验证身份后才允许发布，读接口为后续技能与回放提供持久化规则。
+ const tune={type:'edit',kind:'baize',skill:'edict',revision:0,rule:{replace:false,power:2.4,power5:3.4}};
+ assert.equal((await post('member1','petSkillDesign',tune)).status,403);
+ assert.equal((await api.load()).settings.petStudio,undefined);
+ r=await post('owner','petSkillDesign',tune);assert.equal(r.status,200,await r.clone().text());
+ assert.equal((await api.load()).settings.petStudio.edits['baize/edict'].power5,3.4);
+ const tunedView=(await (await get('member1')).json()).treasureShop.pets.battle.learning;
+ assert.equal(tunedView.studio.edits['baize/edict'].power,2.4);
+ assert.equal((await post('owner','petSkillDesign',tune)).status,409);
+ const craft={type:'create',revision:1,active:true,name:'落霞印',element:'火',rule:{replace:true,power:1.55,cool:4,trigger:'hit',status:'burn',turns:2,chance:65}};
+ r=await post('owner','petSkillDesign',craft);assert.equal(r.status,200,await r.clone().text());
+ const savedStudio=(await api.load()).settings.petStudio;
+ assert.equal(Object.values(savedStudio.arts)[0].name,'落霞印');
+ assert.equal(savedStudio.revision,2);
  console.log('PASS pets API: envelope replay key, stale-revision claim, warm, pill and egg purchase, one egg each, owner-only gifts and take-back with refund, no double charge, private records');
 }finally{db.close();Date.now=originalNow;delete globalThis.__petsApi}

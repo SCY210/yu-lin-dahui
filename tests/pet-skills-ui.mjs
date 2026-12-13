@@ -4,8 +4,8 @@ import {build} from 'esbuild';import {mkdirSync} from 'node:fs';import {resolve}
 // 技能与秘术 (app/pet-skills.tsx): levels and the next level's cost in 悟道丹, locked moves, 秘术 to learn (grown only),
 // which one is carried, and buying 悟道丹 in the 商店; each button opens the confirmation for the right action.
 mkdirSync('.test-output',{recursive:true});
-await build({stdin:{contents:"export {PetSkillPanel,WisdomCard} from './app/pet-skills.tsx';",resolveDir:resolve('.'),loader:'ts'},outfile:'.test-output/pet-skills-ui.mjs',bundle:true,platform:'node',format:'esm',jsx:'automatic',external:['react','react-dom','react-test-renderer'],loader:{'.css':'empty'},logLevel:'warning'});
-const {PetSkillPanel,WisdomCard}=await import(pathToFileURL(resolve('.test-output/pet-skills-ui.mjs')).href);
+await build({stdin:{contents:"export {PetSkillPanel,WisdomCard} from './app/pet-skills.tsx'; export {default as Studio} from './app/pet-studio';",resolveDir:resolve('.'),loader:'ts'},outfile:'.test-output/pet-skills-ui.mjs',bundle:true,platform:'node',format:'esm',jsx:'automatic',external:['react','react-dom','react-test-renderer'],loader:{'.css':'empty'},logLevel:'warning'});
+const {PetSkillPanel,WisdomCard,Studio}=await import(pathToFileURL(resolve('.test-output/pet-skills-ui.mjs')).href);
 const prior=globalThis.IS_REACT_ACT_ENVIRONMENT;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n)?n.map(text).join(''):n?.children?.map(text).join('')??'';
 let ui;const opened=[];const open=(title,action,payload,fields,map,note)=>opened.push({title,action,payload,fields,mapped:map(payload),note});
@@ -49,6 +49,29 @@ try{
  assert.ok(!page().includes('瑞兽不灭')&&!page().includes('昆仑神火'));
  await act(()=>button('修炼到 Lv.3 · 2 颗').props.onClick());
  assert.equal(opened.at(-1).mapped.skill,'edict');
+ // 宗主调校和制作器经统一确认框提交，名称、概率和血线均是战斗可执行的数值。
+ const panel=async(tab,studio)=>act(()=>ui.update(React.createElement(Studio,{key:tab,tab,studio,open,busy:false,close:()=>{}})));
+ const label=prefix=>ui.root.findAllByType('label').find(n=>text(n).startsWith(prefix));
+ const input=async(prefix,value)=>act(()=>label(prefix).findByType('input').props.onChange({target:{value:String(value),valueAsNumber:value}}));
+ const select=async(prefix,value)=>act(()=>label(prefix).findByType('select').props.onChange({target:{value}}));
+ const submit=async()=>act(()=>ui.root.findByType('form').props.onSubmit({preventDefault(){}}));
+ await panel('native',{revision:2,edits:{},arts:{}});
+ await input('初始倍率',2.45);await input('满级倍率',3.3);await submit();
+ assert.equal(opened.at(-1).action,'petSkillDesign');
+ assert.deepEqual(opened.at(-1).mapped,{type:'edit',kind:'baize',skill:'edict',revision:2,rule:{replace:false,power:2.45,power5:3.3}});
+ await select('招式','passive');await input('观微回血',36);await submit();
+ assert.equal(opened.at(-1).mapped.values.immuneHeal,36);
+ await panel('new');
+ await input('秘术名称','落霞印');await select('可学五行','火');await select('触发条件','low');await input('气血门槛',45);await input('触发概率',85);await input('追加一击',.7);
+ await submit();
+ const made=opened.at(-1).mapped;
+ assert.equal(made.type,'create');assert.equal(made.rule.chance,85);assert.equal(made.rule.threshold,45);assert.equal(made.rule.bonus,.7);
+ const custom='art_'+'a'.repeat(32);
+ const studio={revision:1,arts:{[custom]:{...made.rule,active:true,name:made.name,element:made.element}},edits:{}};
+ await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:fox,learning:{...learning(10,{f1:{skills:{},arts:[]}}),studio},open,busy:false})));
+ assert.ok(page().includes('落霞印 · 自制')&&page().includes('追加一击 ×0.7')&&page().includes('85%'));
+ await act(()=>buttons().filter(b=>text(b).includes('学习 · 3 颗')).at(-1).props.onClick());
+ assert.equal(opened.at(-1).mapped.art,custom);
  // a baby: two moves, no 秘术 yet
  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'b',kind:'water',stage:'baby'},learning:learning(9,{b:{skills:{},arts:[],artOn:null,equipped:[]}}),open,busy:false})));
  assert.ok(page().includes('成年以后才能学'));assert.ok(!button('学习'));

@@ -75,7 +75,7 @@ test('约战按换宠后的组合重算，未越级不能靠耗尽招数取胜�
  assert.deepEqual(raidFight(team,boss,123),raidFight(team,boss,123,40));
 });
 test('v44 起撤回品级压制：跨品照常打，打倒就输，回合耗尽按剩余气血算',()=>{
- assert.equal(battleRulesVersion,45);assert.equal(gradeUntil,44);
+ assert.equal(battleRulesVersion,46);assert.equal(gradeUntil,44);
  for(const a of petKinds)for(const b of petKinds)assert.equal(gradeAdvantage(pet(a,'baby',1),pet(b,'ascend',100)),undefined);
  const high={...pet('duck','baby',20),hp:1},low=pet('fire','adult',29);
  for(let seed=1;seed<=20;seed++)assert.equal(fight(low,high,seed).winner,0,'the 1 hp 绿 pet falls to the 白 one');

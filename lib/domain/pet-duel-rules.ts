@@ -1,5 +1,5 @@
 import type {PetKind} from './pet-catalog';
-import {gradeAdvantage,gradeSave,critRule,foxPhantomMove,foxSteal,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltHeal,wiltRule,chargeMultiplier,shellTurns,bookBurst,baizeAtlas,atlasWard,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type PuniSealId,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,rebirthShare,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,moveHealShare,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
+import {ruleFor,castDesigned,originalRecovery,rebirthFor,designedPower,gradeAdvantage,gradeSave,critRule,foxPhantomMove,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltRule,chargeMultiplier,shellTurns,bookBurst,atlasBonus,atlasPierce,atlasWard,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type PuniSealId,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
  * Everything here is pure: the room (lib/pet-duel-room.ts) keeps a DuelState, applies each move with applyDuelMove and
@@ -143,7 +143,7 @@ export function forfeitDuel(st:DuelState,i:0|1,reason:'forfeit'|'left'){
 function fall(st:DuelState,i:0|1,step:DuelStep){
  const p=activeOf(st,i);if(p.hp>0){if(turnsClear(p,st.bv))step.clear=i;return false}
  if(puniRewind(p,activeOf(st,1-i as 0|1),st.bv)){step.rise=true;step.note='轮回魂印：回溯至上次回合结束的状态';return false}
- if(canRebirth(p.f,st.bv)&&!p.reborn){p.reborn=true;p.hp=Math.round(bodyOf(p.f)*rebirthShare(st.bv));step.rise=true;step.note=rebirthNote[p.f.kind];baizeRise(p,step,st.bv);return false}
+ if(canRebirth(p.f,st.bv)&&!p.reborn){p.reborn=true;p.hp=Math.round(bodyOf(p.f)*rebirthFor(p.f,st.bv));step.rise=true;step.note=rebirthNote[p.f.kind];baizeRise(p,step,st.bv);return false}
  if(protectedSide(st)===i){gradeSave(p,step);return false}
  step.down=true;return true;
 }
@@ -159,7 +159,7 @@ export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:{
   return {damage:0,miss:true}}}
  if(draw(st)<0.07)return {damage:0,miss:true};
  let el=(me.f as DuelFighter).noElement||(foe.f as DuelFighter).noElement?1:duelElement(me.f.kind,foe.f.kind,st.bv);if((opts.noWeak||sees)&&el<1)el=1;
- const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?chargeMultiplier(me.f.kind,st.bv):1)*liftFactor(me.f,foe.f,st.bv),def=opts.ignoreDef?0:foe.def*(opts.atlas?1-baizeAtlas.pierce:1)*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,st.bv);me.charged=false;
+ const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?chargeMultiplier(me.f.kind,st.bv):1)*liftFactor(me.f,foe.f,st.bv),def=opts.ignoreDef?0:foe.def*(opts.atlas?1-atlasPierce(me):1)*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,st.bv);me.charged=false;
  let dmg=atk*mult*(0.7+draw(st)*0.6)*el*10/(10+def*defenseScale(foe.f.level,st.bv)*0.5);
  const crit=draw(st)<(opts.crit??critRule.base)+(me.critUp??0);if(crit)dmg*=critRule.mult;
  if(foe.guard)dmg*=0.5;
@@ -185,44 +185,48 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(move.cd)me.cd[move.id]=move.cd;
  const v=st.bv,lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv,v,me.f.kind,me.f.stage):undefined;
  const effect=skillEffectId(move.id);
- const hpBefore=foe.hp;
- const base=moveBase(effect,me.f,v),hits:DuelHit[]=[],mult=base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base;
- if(art){if(art.mult!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(duelHit(st,me,foe,art.mult,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
- else if(breaksAtlas(me,effect,v))hits.push(duelHit(st,me,foe,mult!*baizeAtlas.burst,{atlas:true}));
- else if(hitsOf[effect]){for(let k=0;k<hitsOf[effect]!;k++)if(!k||foe.hp>0)hits.push(duelHit(st,me,foe,mult!))}
- else if(effect==='rend'||effect==='plume'&&isBaize(me.f,v))hits.push(duelHit(st,me,foe,mult!*bookBurst(me,effect,st.bv),{crit:effect==='rend'?critRule.rend:baizeMightOf(me.f,v).crit}));
- else if(effect==='ambush')hits.push(duelHit(st,me,foe,wasFresh||foeMissed?mult!:1));
- else if(effect==='surge')hits.push(duelHit(st,me,foe,mult!,{noWeak:true}));
- else if(effect==='thunder'||effect==='laser')hits.push(duelHit(st,me,foe,mult!,{ignoreDef:true}));
- else if(mult!==undefined)hits.push(duelHit(st,me,foe,mult*foxBurst(me,foe,effect,v)));
- const landed=hits.length>0&&hits.every(h=>!h.miss);
- foxAfter(me,foe,effect,landed&&hits.every(h=>!h.immune),step,()=>draw(st),v);
- if(effect==='spark'&&landed){foe.burn=3;foe.burnBy='spark';step.note='灼烧'}
- if(effect==='coil'&&landed){foe.burn=3;foe.burnBy='coil';step.note='中毒'}
- if(effect==='sanmei'&&landed){foe.burn=3;foe.burnBy='spark';step.note='三昧真火灼烧'}
- if(effect==='xuanbing'&&landed&&draw(st)<((me.f as DuelFighter).iceOdds??art!.odds!)&&foe.hp>0){foe.stunned=true;foe.iced=true;step.note='冰封'}
- if(effect==='budong')applyBudong(me,step,v);
- if(effect==='howl'&&landed&&draw(st)<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
- if(effect==='flash'&&landed&&draw(st)<0.2&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
- if(effect==='zap'&&landed&&draw(st)<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
- if(effect==='shell'){me.guard=Math.max(me.guard,shellTurns(me.f.kind,v));step.note='玄甲护体'}
- if(effect==='mountain'){me.armor=3;step.note='防御上升'}
- if(effect==='soar'&&!foxPhantomMove(me,foe,step,v)){me.dodge=true;me.dodgeOdds=1;step.note=isFeiyue(me.f,v)?'化作幻影':'扶摇而上'}
- if((effect==='cry'||effect==='lull')&&(me.insight===undefined||hits[0]?.damage>0)){foe.weak=3;step.note=step.note?'对方攻击下降，'+step.note:'对方攻击下降'}
- if(effect==='mend'){me.guard=Math.max(me.guard,1);step.note='月华护体'}
- if(effect==='bubble'){if(hasPuniSeal(foe.f,'seal_purity',v))step.note='圣洁魂印：免疫冷却延长';else{for(const s of movesOf(foe.f,v))if(s.cd>0&&s.id!=='rebirth')foe.cd[s.id]=(foe.cd[s.id]??0)+1;step.note='对方技能冷却 +1'}}
- if(effect==='kindle'){me.charged=true;step.note='下一击 ×2'}
- if(effect==='veil'){me.guard=Math.max(me.guard,1);step.note='水幕护体'}
- if(effect==='jade'){me.armor=3;step.note='防御上升'}
- if(effect==='bliss'){me.guard=Math.max(me.guard,2);step.note='祥瑞护体'}
- if(effect==='lurk'){me.dodge=true;me.dodgeOdds=lurkOdds;step.note='潜伏起来'}
- supportMove(effect,me,step,v);puniSealEffect(move.id,me,step);
- if(effect==='feint'&&landed&&draw(st)<feintOdds){foe.foiled=true;step.note='声东击西'}
- const share=art?.heal??moveHealShare(move.id,lv,v,me.f.kind);
- if(share!==undefined){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(art?wiltHeal(me,bodyOf(me.f)*share):bodyOf(me.f)*share));step.heal=me.hp-before}
- foxSteal(me,foe,move.id,hits,step,v);
- if(move.id==='swallow'||move.id==='heart'){const dealt=hits.reduce((n,h)=>n+h.damage,0),before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(dealt/2));if(me.hp>before)step.heal=me.hp-before}
- if(hits.length){step.hits=hits;me.missed=!landed}
+ const hpBefore=foe.hp,rule=ruleFor(me.f,move.id,v);
+ const hits:DuelHit[]=[];
+ const strike=(power:number,opts:{crit?:number;ignoreDef?:boolean;atlas?:boolean;noWeak?:boolean}={})=>
+  duelHit(st,me,foe,power,rule?.crit===undefined?opts:{...opts,crit:rule.crit/100});
+ if(rule?.replace){
+  castDesigned(rule,me,foe,move.id,lv,v,hits,step,strike,()=>draw(st));
+ }else{
+  const base=moveBase(effect,me.f,v),mult=designedPower(rule,lv,base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base);
+  if(art){const strength=designedPower(rule,lv,art.mult);if(strength!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(strike(strength,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
+  else if(breaksAtlas(me,effect,v))hits.push(strike(mult!*atlasBonus(me),{atlas:true}));
+  else if(hitsOf[effect]){for(let k=0;k<hitsOf[effect]!;k++)if(!k||foe.hp>0)hits.push(strike(mult!))}
+  else if(effect==='rend'||effect==='plume'&&isBaize(me.f,v))hits.push(strike(mult!*bookBurst(me,effect,st.bv),{crit:effect==='rend'?critRule.rend:baizeMightOf(me.f,v).crit}));
+  else if(effect==='ambush')hits.push(strike(wasFresh||foeMissed?mult!:1));
+  else if(effect==='surge')hits.push(strike(mult!,{noWeak:true}));
+  else if(effect==='thunder'||effect==='laser')hits.push(strike(mult!,{ignoreDef:true}));
+  else if(mult!==undefined)hits.push(strike(mult*foxBurst(me,foe,effect,v)));
+  const landed=hits.length>0&&hits.every(h=>!h.miss);
+  foxAfter(me,foe,effect,landed&&hits.every(h=>!h.immune),step,()=>draw(st),v);
+  if(effect==='spark'&&landed){foe.burn=3;foe.burnBy='spark';step.note='灼烧'}
+  if(effect==='coil'&&landed){foe.burn=3;foe.burnBy='coil';step.note='中毒'}
+  if(effect==='sanmei'&&landed){foe.burn=3;foe.burnBy='spark';step.note='三昧真火灼烧'}
+  if(effect==='xuanbing'&&landed&&draw(st)<((me.f as DuelFighter).iceOdds??art!.odds!)&&foe.hp>0){foe.stunned=true;foe.iced=true;step.note='冰封'}
+  if(effect==='budong')applyBudong(me,step,v);
+  if(effect==='howl'&&landed&&draw(st)<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
+  if(effect==='flash'&&landed&&draw(st)<0.2&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
+  if(effect==='zap'&&landed&&draw(st)<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
+  if(effect==='shell'){me.guard=Math.max(me.guard,shellTurns(me.f.kind,v));step.note='玄甲护体'}
+  if(effect==='mountain'){me.armor=3;step.note='防御上升'}
+  if(effect==='soar'&&!foxPhantomMove(me,foe,step,v)){me.dodge=true;me.dodgeOdds=1;step.note=isFeiyue(me.f,v)?'化作幻影':'扶摇而上'}
+  if((effect==='cry'||effect==='lull')&&(me.insight===undefined||hits[0]?.damage>0)){foe.weak=3;step.note=step.note?'对方攻击下降，'+step.note:'对方攻击下降'}
+  if(effect==='mend'){me.guard=Math.max(me.guard,1);step.note='月华护体'}
+  if(effect==='bubble'){if(hasPuniSeal(foe.f,'seal_purity',v))step.note='圣洁魂印：免疫冷却延长';else{for(const s of movesOf(foe.f,v))if(s.cd>0&&s.id!=='rebirth')foe.cd[s.id]=(foe.cd[s.id]??0)+1;step.note='对方技能冷却 +1'}}
+  if(effect==='kindle'){me.charged=true;step.note='下一击 ×2'}
+  if(effect==='veil'){me.guard=Math.max(me.guard,1);step.note='水幕护体'}
+  if(effect==='jade'){me.armor=3;step.note='防御上升'}
+  if(effect==='bliss'){me.guard=Math.max(me.guard,2);step.note='祥瑞护体'}
+  if(effect==='lurk'){me.dodge=true;me.dodgeOdds=lurkOdds;step.note='潜伏起来'}
+  supportMove(effect,me,step,v);puniSealEffect(move.id,me,step);
+  if(effect==='feint'&&landed&&draw(st)<feintOdds){foe.foiled=true;step.note='声东击西'}
+  originalRecovery(me,foe,move.id,lv,v,rule,art,hpBefore,hits,step);
+ }
+ if(hits.length){step.hits=hits;me.missed=!hits.every(h=>!h.miss)}
  if(hits.some(h=>h.charm))step.note=[step.note,'扑中幻影，被魅惑'].filter(Boolean).join('，');
  finishAtlas(me,foe,effect,step,v,hpBefore);
  const purified=puniPurify(foe,v);
@@ -231,7 +235,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(purified)passive(st,j,purified);
  if(hits.some(h=>h.seal==='seal_void'))passive(st,j,{id:'seal_void',note:'虚无魂印：免疫这次攻击伤害'});
  if(down){fallen(st,j);return}
- if(move.id==='tailwind'&&landed&&foe.hp>0){
+ if(!rule?.replace&&move.id==='tailwind'&&hits.length&&hits.every(h=>!h.miss)&&foe.hp>0){
   const again:DuelStep={n:st.steps.length,by:i,pet:mine.active,kind:'skill',move:'basic',name:'顺风追击',hits:[duelHit(st,me,foe,1)],...snapshot(st)};
   Object.assign(again,snapshot(st));const fell=fall(st,j,again);Object.assign(again,snapshot(st));st.steps.push(again);
   if(fell)fallen(st,j);

@@ -1,3 +1,4 @@
+import {applies,applyStatus,crafted,damageAt,describeDesign,editKey,healAt,studioSince,type CraftedId,type Design,type Recipe,type SkillSheet,type Studio} from './pet-design';
 import {petGrade,petGrades,petInfo,petMaxLevel,type PetKind,type PetStage} from './pet-catalog';
 import {isNature,petNatures,type NatureId} from './pet-natures';
 
@@ -5,14 +6,15 @@ import {isNature,petNatures,type NatureId} from './pet-natures';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=45;
+export const battleRulesVersion=46;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
  * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）；v21 等级压制从相差 10 级才开始（levelGrace）；v22 技能每级差距加大（skillGrowth）。 v24 秘术高一档（artTierSince）：每个秘术 Lv.1 就和灵宠自己最强的招差不多，修满明显更强。v25 普攻也能换掉（freeLoadoutSince）：四个携带技能随便选，四个都在冷却时本能地普通攻击一下。v26 固定出手顺序（turnOrderSince）：只有第一回合抽先后手，之后每回合同样的顺序，不再连着动两次；先出手的招和护体、偷袭照约战的意思算。；v28 昆仑四灵重调攻击（powerFrom）：三大护法回到珍稀一档，昆仑白泽比可买到的灵宠略强，首领战的首领仍按 v27（bossPowerV）；v29 白泽三项机制（baizeSince）并重调攻击；v31 白泽越级（baizeLift）；v32 去掉白泽越级，加强白泽技能倍数和数值（baizePower）；v33 白泽图（baizeBook）
  * v34 玄武的玄甲只挡一招，化形玄武的不动明王少回血；v35 化形樱冠六角樱华蚀愈（wiltRule）。
  * v36 只降低雷纹白虎的虎踞蓄力和九霄神雷伤害。v37 撤掉樱华蚀愈（wiltRule.until）。v38 不动明王降低回复，低气血时才护体两回合。v39 白泽技能倍率调高（baizeBookUp）；v40 知万物 ×1.2（baizeCryUp）。v41 绯月九尾狐媚（foxCharm）；v42 七档品级与跨品斗法（gradeSince）；v43 九尾的拂尾、踏花无痕重新设计（foxPhantom）。
 v44 撤回品级压制（gradeUntil，2026-12-13 群主「太强制性了影响平衡」），v42、v43 的战报照旧回放。
- * v45 玩家白泽重做，白泽图减伤、观微回气、破妄穿防，取消瑞兽重生。 */
+ * v45 玩家白泽重做，白泽图减伤、观微回气、破妄穿防，取消瑞兽重生。
+ * v46 宗主调整的技能与自制秘术以开战快照结算。 */
 export const replayableFrom=2;
 /** 白泽的机制（v29 起，2026-12-12 宗主：白泽太弱了，加点机制）。洞悉万物：它的攻击不被五行克制减伤，对方的闪避（潜伏、扶摇、
  * 魂印以外的）对它无效；昆仑神火：会心几率翻倍（18% → 36%）；瑞兽不灭：复活以后本场攻击 ×1.2（神威）。斗法、约战、团体战和首领战里的灵宠
@@ -113,27 +115,29 @@ export function foxSteal(me:Side,foe:Side,id:SkillId,hits:readonly {damage:numbe
  me.hp=Math.min(me.f.max,me.hp+Math.round(dealt*foxPhantom.steal));if(me.hp>before)step.heal=me.hp-before;
 }
 /** 白泽图只强化原生攻击。秘术能积图，不能消耗。 */
-export const atlasWard=(me:Pick<Side,'insight'>,v:number)=>v>=baizeAtlas.since?(me.insight??0)*baizeAtlas.ward:0;
+export const atlasWard=(me:Pick<Side,'insight'>&Partial<Pick<Side,'f'>>,v:number)=>v>=baizeAtlas.since?(me.insight??0)*(me.f?.sheet?.atlas?me.f.sheet.atlas.ward/100:baizeAtlas.ward):0;
+export const atlasBonus=(me:Side)=>me.f.sheet?.atlas?1+me.f.sheet.atlas.burst/100:baizeAtlas.burst;
+export const atlasPierce=(me:Side)=>me.f.sheet?.atlas?me.f.sheet.atlas.pierce/100:baizeAtlas.pierce;
 export const breaksAtlas=(me:Pick<Side,'insight'>,id:SkillId,v:number)=>v>=baizeAtlas.since&&bookFull(me)&&!isArt(id);
 export function finishAtlas(me:Side,foe:Side,id:SkillId,step:{name?:string;note?:string;heal?:number;hits?:{damage:number;immune?:boolean}[]},v:number,hpBefore:number){
  if(!atlasActive(me.f,v))return resolveBook(me,id,step);
  const lost=hpBefore-foe.hp;
  if(!step.hits?.length)return;
  if(lost<=0){
-  if(step.hits.every(h=>h.immune)){
+  if(step.hits.every(h=>h.immune)&&me.f.sheet?.atlas?.observe!==false){
    me.insight=baizeBook.max;
    me.cd[id]=0;
    const before=me.hp;
-   me.hp=Math.min(me.f.max,me.hp+Math.round(bodyOf(me.f)*baizeAtlas.immuneHeal));
+   me.hp=Math.min(me.f.max,me.hp+Math.round(bodyOf(me.f)*(me.f.sheet?.atlas?me.f.sheet.atlas.immuneHeal/100:baizeAtlas.immuneHeal)));
    if(me.hp>before)step.heal=me.hp-before;
    step.note='观微，白泽图蓄满，本招冷却清零';
   }
   return;
  }
- if(id==='siphon'){
+ if(id==='siphon'&&!me.f.sheet?.siphon?.replace&&me.f.sheet?.siphon?.drain===undefined){
   const before=me.hp;
   me.hp=Math.min(me.f.max,me.hp+Math.round(lost*baizeAtlas.drain));
-  if(me.hp>before)step.heal=me.hp-before;
+  if(me.hp>before)step.heal=(step.heal??0)+me.hp-before;
  }
  if(breaksAtlas(me,id,v)){
   me.insight=0;step.name='破妄·'+step.name;
@@ -155,7 +159,7 @@ export const petBattleActionNames=['petBattle','petGuards','petPotion','petPotio
 /** The owner of the club's 羁押 controls: not a member's own action. */
 export const petCaptureAdminActions=['petCaptureSwitch','petCaptureFree'] as const;
 /** The owner's 斗法 tools: heal every member's pets at once, the potion prices, and the sortie limits. */
-export const petBattleAdminActions=['petReviveAll','petRevivePlayer','petPotionPrice','petBattleLimits','petBattleRewards','petBattleReset','petRaidStart','petRaidEdit','petRaidStop'] as const;
+export const petBattleAdminActions=['petSkillDesign','petReviveAll','petRevivePlayer','petPotionPrice','petBattleLimits','petBattleRewards','petBattleReset','petRaidStart','petRaidEdit','petRaidStop'] as const;
 export type FightStage=Exclude<PetStage,'egg'>;
 export const stageRank:Record<FightStage,number>={baby:0,adult:1,ascend:2};
 /** v42 按场上双方判断。仅保护尚未被越级的高品级一方，达到门槛后仍按原有技能和属性交手。 */
@@ -455,13 +459,13 @@ export const wiltHeal=(me:{wilt?:number},n:number)=>me.wilt?n*wiltRule.share:n;
 export const clearOpenSince=17;
 /** Whether `me` turns clear now; marks it so it happens once. */
 export function turnsClear(me:Side,v:number){
- if(v<clearSkin.since||me.cleared||me.f.kind!==clearSkin.kind||me.f.stage==='baby'||me.hp<=0||me.hp>=me.f.max*clearSkin.below)return false;
+ if(v<clearSkin.since||me.cleared||me.f.kind!==clearSkin.kind||me.f.stage==='baby'||me.hp<=0||me.hp>=me.f.max*(me.f.sheet?.skin?me.f.sheet.skin.threshold/100:clearSkin.below))return false;
  me.cleared=true;
  if(v>=clearImmune.since)me.clear=clearImmune.rounds;else me.guard=Math.max(me.guard,clearSkin.guard);
  return true;
 }
 /** 透明回血 (v12): 10% of its 气血上限; what it actually got back. */
-export function clearHeal(me:Side){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(bodyOf(me.f)*clearImmune.heal));return me.hp-before}
+export function clearHeal(me:Side){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(bodyOf(me.f)*(me.f.sheet?.skin?me.f.sheet.skin.heal/100:clearImmune.heal)));return me.hp-before}
 /** 稀有度加成 of a kind under the rules of version `v` (the current ones by default). */
 export const edgeOf=(kind:PetKind,v:number=battleRulesVersion)=>{const k=kindEdge[kind]?.filter(x=>v>=x.since).at(-1);return k?k.edge:rarityEdge[rarityOf(kind)]};
 export const hpLean=(kind:PetKind)=>lean[kind]?.hp??1;
@@ -516,7 +520,7 @@ export const petSkills:Record<PetKind,[Skill,Skill,Skill,Skill]>={
   sk('basic','灵犀','普通攻击，命中积图',0),
   sk('reveal','照骨','伤害 ×1.55。命中护体或防御提升的对手时，额外积 1 层白泽图'),
   sk('siphon','归元印','伤害 ×1.35，吸取对手实际损失气血的 60%'),
-  sk('edict','万象天诛','伤害 ×2.1。满图破妄时伤害 ×2.835，忽略一半防御',4)],
+  sk('edict','万象天诛','伤害 ×2.1。满图时发动破妄',4)],
 };
 /** 换过技能的种类以前的技能：规则版本小于 until 的战报（回放、还没打完的约战）照旧用这些。 */
 export const skillsBefore:Partial<Record<PetKind,{until:number;list:[Skill,Skill,Skill,Skill]}>>={
@@ -590,7 +594,7 @@ export function carrySkillLevels<T extends Partial<Record<SkillId,number>>>(kind
   const next={...skills};
   for(const old of Object.keys(baizeLegacy) as SkillId[]){
    const id=baizeLegacy[old]!,level=skills[old];
-   if(level!==undefined&&level>(skills[id]??0))next[id]=level;
+   if(level!==undefined&&level>(skills[id]??0))(next as Partial<Record<SkillId,number>>)[id]=level;
   }
   return next;
  }
@@ -603,15 +607,40 @@ export function carrySkillLevels<T extends Partial<Record<SkillId,number>>>(kind
  * its own element or the common one. Its own moves get a little stronger each level and cool down one move faster at
  * Lv.5; a 秘术 starts weaker than the pet's best move and only at Lv.5 is it the strongest thing it has. From rules v7. */
 export const skillMaxLevel=5;
-export type ArtId='sanmei'|'xuanbing'|'wanjian'|'shenlei'|'budong'|'pojun';
+export type ArtId=CraftedId|'sanmei'|'xuanbing'|'wanjian'|'shenlei'|'budong'|'pojun';
 export const petArts:Record<ArtId,{name:string;element:Element|'通用';cd:number}>={
  sanmei:{name:'三昧真火',element:'火',cd:4},xuanbing:{name:'玄冰封',element:'水',cd:4},wanjian:{name:'万剑归宗',element:'风',cd:4},
  shenlei:{name:'九霄神雷',element:'雷',cd:4},budong:{name:'不动明王',element:'土',cd:4},pojun:{name:'破军',element:'通用',cd:4},
 };
 export const artIds=Object.keys(petArts) as ArtId[];
-export const isArt=(id:string):id is ArtId=>id in petArts;
+export const isArt=(id:string):id is ArtId=>Object.hasOwn(petArts,id)||crafted(id);
 /** 秘术 a kind may learn: its element's, and 破军. */
-export const artsFor=(kind:PetKind)=>artIds.filter(id=>petArts[id].element==='通用'||(elementsOf(kind) as string[]).includes(petArts[id].element));
+export const artsFor=(kind:PetKind,studio?:Studio)=>{
+ const base=artIds.filter(id=>petArts[id].element==='通用'||(elementsOf(kind) as string[]).includes(petArts[id].element));
+ if(!studio)return base;
+ return [...base,...(Object.keys(studio.arts) as CraftedId[]).filter(id=>{
+  const a=studio.arts[id];return a.active&&(a.element==='通用'||(elementsOf(kind) as string[]).includes(a.element));
+ })];
+};
+export function artInfo(id:ArtId,studio?:Studio){
+ return crafted(id)?studio?.arts[id]:petArts[id];
+}
+/** 只把这只灵宠的本命招式和实际携带的秘术写入战报，杜绝日后改动串到回放。 */
+export function snapshotSkills(kind:PetKind,stage:FightStage,arts:ArtId[],studio?:Studio){
+ if(!studio)return;
+ const sheet:SkillSheet={};
+ if(kind==='baize'&&studio.atlas)sheet.atlas={...studio.atlas};
+ if(kind==='axolotl'&&studio.skin)sheet.skin={...studio.skin};
+ for(const {id} of skillsAt(kind,stage)){
+  const rule=studio.edits[editKey(kind,id)];
+  if(rule)sheet[id]={...rule};
+ }
+ for(const id of arts){
+  const rule=crafted(id)?studio.arts[id]:studio.edits[editKey('art',id)];
+  if(rule)sheet[id]={...rule};
+ }
+ return Object.keys(sheet).length?sheet:undefined;
+}
 /** How many 秘术 it takes into a fight: none as a baby, one grown (the one chosen), both once ascended. */
 export const artSlots:Record<FightStage,number>={baby:0,adult:1,ascend:2};
 const lvClamp=(lv:number|undefined)=>Math.min(skillMaxLevel,Math.max(1,Math.floor(lv??1)));
@@ -661,12 +690,14 @@ export function artPower(id:ArtId,level:number,v:number=battleRulesVersion,kind?
   case 'shenlei':return {mult:0.9+0.15*k};
   case 'budong':return {heal:0.1+0.05*k};
   case 'pojun':return {mult:1+0.15*k,crit:0.18+0.05*k};
+  default:return {};
  }
 }
 const pct=(x:number)=>Math.round(x*100);
 const times=(x:number)=>`×${Math.round(x*100)/100}`;
 export function artEffect(id:ArtId,level:number,v:number=battleRulesVersion,kind?:PetKind,stage?:FightStage){
  const p=artPower(id,level,v,kind,stage);
+ if(crafted(id))return '自制秘术';
  switch(id){
   case 'sanmei':return `伤害 ${times(p.mult!)}，灼烧 3 回合`;
   case 'xuanbing':return `伤害 ${times(p.mult!)}，${pct(p.odds!)}% 冰封对方一回合`;
@@ -713,12 +744,16 @@ export const skillLevelOf=(f:Pick<Fighter,'skills'>,id:SkillId,v:number=battleRu
 // 首领战没有独立的出招表，首领白泽仍按 v44 的招式出招。
 const moveVersion=(f:{kind:PetKind},v:number)=>f.kind==='baize'&&v>=baizeAtlas.since&&!isBaize(f,v)?baizeAtlas.since-1:v;
 /** The moves it has in a fight under rules `v`: those of its stage (a Lv.5 one cooling down faster), then its 秘术. */
-export function movesOf(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'>,v:number=battleRulesVersion):Skill[]{
+export function movesOf(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'|'sheet'>,v:number=battleRulesVersion):Skill[]{
  const own=skillsAt(f.kind,f.stage,moveVersion(f,v));
  if(v<7)return own;
- const arts=(f.arts??[]).filter(id=>isArt(id)&&artsFor(f.kind).includes(id)).slice(0,artSlots[f.stage]);
- const all=[...own.map(s=>{const cut=skillCdCut(s.id,s.cd,skillLevelOf(f,s.id,v),v);return cut?{...s,cd:s.cd-cut}:s}),
-  ...arts.map(id=>({id,name:petArts[id].name,effect:artEffect(id,skillLevelOf(f,id,v),v,f.kind,f.stage),cd:petArts[id].cd}))];
+ const arts=(f.arts??[]).filter(id=>crafted(id)?!!ruleFor(f,id,v):artsFor(f.kind).includes(id)).slice(0,artSlots[f.stage]);
+ const all:Skill[]=[...own.map(s=>{const cut=skillCdCut(s.id,s.cd,skillLevelOf(f,s.id,v),v);return cut?{...s,cd:s.cd-cut}:s}),
+  ...arts.map(id=>({id,name:crafted(id)?(f.sheet![id] as Recipe).name:petArts[id].name,effect:artEffect(id,skillLevelOf(f,id,v),v,f.kind,f.stage),cd:petArts[id]?.cd??4}))];
+ if(f.sheet&&v>=studioSince)for(let i=0;i<all.length;i++){
+  const move=all[i];
+  all[i]=adjustSkill(move,ruleFor(f,move.id,v),skillLevelOf(f,move.id,v));
+ }
  return v<loadoutSince?all:pickLoadout(all,f.moves??(f.kind==='puni'&&v<puniPassiveSince?['seal_void','seal_life','thunder']:undefined),v);
 }
 /** 携带四技能 (v20, 2026-12-11 宗主): a pet takes at most loadoutSize moves into a fight. Its 普通攻击 (the first move, no
@@ -744,13 +779,15 @@ export function pickLoadout<T extends {id:string}>(all:readonly T[],chosen:reado
  return [basic,...rest.filter(s=>picked.includes(s))];
 }
 /** How hard a move hits in all, for picking the hardest one: the same as before for v6 and older. */
-export function movePower(f:Pick<Fighter,'skills'>,id:SkillId,v:number=battleRulesVersion){
+export function movePower(f:Pick<Fighter,'skills'|'sheet'>,id:SkillId,v:number=battleRulesVersion){
+ const rule=ruleFor(f,id,v),custom=damageAt(rule,skillLevelOf(f,id,v));
+ if(rule?.replace||custom!==undefined)return (custom??0)*(rule?.replace?rule.hits??1:hitsOf[id]??(id==='wanjian'?4:1))+(rule?.bonus??0)*(rule?.chance??100)/100;
  if(isArt(id)){const p=artPower(id,skillLevelOf(f,id,v),v,(f as Partial<Fighter>).kind,(f as Partial<Fighter>).stage);return (p.mult??0)*(p.hits??1)}
  const effect=skillEffectId(id),m=(f as Partial<Fighter>).kind?moveBase(effect,f as Fighter,v):damaging[effect];return m===undefined?undefined:m*(hitsOf[effect]??1)*(v>=7?skillDamageFactor(skillLevelOf(f,id,v),v,(f as Partial<Fighter>).kind):1);
 }
 
 /** One side as it went into the fight. */
-export type Fighter={kind:PetKind;stage:FightStage;level:number;hp:number;max:number;/** 技能等级（v7 起，悟道丹）：没有的按 Lv.1。 */skills?:Partial<Record<SkillId,number>>;/** 带进这一战的秘术（v7 起）。 */arts?:ArtId[];/** 自己选的携带技能（v19 起，普通攻击以外最多三个）；没选按顺序取前几个。 */moves?:SkillId[];/** 实际开战防御，保存在战报中用于确定性回放。 */defense?:number;/** 报仇 (lib/domain/pet-capture.ts): its hits do this much more. */boost?:number;/** 性格（v18 起生效，lib/domain/pet-natures.ts）；旧战报没有。 */nature?:NatureId;
+export type Fighter={sheet?:SkillSheet;kind:PetKind;stage:FightStage;level:number;hp:number;max:number;/** 技能等级（v7 起，悟道丹）：没有的按 Lv.1。 */skills?:Partial<Record<SkillId,number>>;/** 带进这一战的秘术（v7 起）。 */arts?:ArtId[];/** 自己选的携带技能（v19 起，普通攻击以外最多三个）；没选按顺序取前几个。 */moves?:SkillId[];/** 实际开战防御，保存在战报中用于确定性回放。 */defense?:number;/** 报仇 (lib/domain/pet-capture.ts): its hits do this much more. */boost?:number;/** 性格（v18 起生效，lib/domain/pet-natures.ts）；旧战报没有。 */nature?:NatureId;
  /** 首领战的首领（lib/domain/pet-raid.ts，2026-12-11 起）：气血是普通身形的几倍。按气血上限算的灼烧、中毒、回血、涅槃和透明回血
   * 都按普通身形（max ÷ bulk）算，不然一次灼烧就是几千。普通斗法和旧战报没有这一项，照旧。 */bulk?:number};
 /** The 气血 that percentage effects count from: the max, or for a raid boss its ordinary body. */
@@ -764,6 +801,57 @@ export type BattleResult={winner:0|1;rounds:number;hp:[number,number];knockout:b
 export function seededRandom(seed:number){
  let a=seed>>>0;
  return ()=>{a=(a+0x6d2b79f5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296};
+}
+
+export const ruleFor=(f:Pick<Fighter,'sheet'>,id:SkillId,v:number)=>v>=studioSince?f.sheet?.[id]:undefined;
+export const designedPower=(rule:Design|undefined,lv:number,base:number|undefined)=>damageAt(rule,lv)??base;
+/** 原招的直接回复和吸血分开结算，按实际回复的合计数显示。 */
+export function originalRecovery(me:Side,foe:Side,id:SkillId,lv:number,v:number,rule:Design|undefined,
+ art:ReturnType<typeof artPower>|undefined,hpBefore:number,hits:NonNullable<BattleStep['hits']>,step:{heal?:number}){
+ const share=healAt(rule,lv)??art?.heal??moveHealShare(id,lv,v,me.f.kind);
+ const before=me.hp;
+ if(share!==undefined){
+  const n=bodyOf(me.f)*share;
+  me.hp=Math.min(me.f.max,me.hp+Math.round(art?wiltHeal(me,n):n));
+  step.heal=me.hp-before;
+ }
+ if(rule?.drain!==undefined){
+  me.hp=Math.min(me.f.max,me.hp+Math.round((hpBefore-foe.hp)*rule.drain/100));
+ }else{
+  foxSteal(me,foe,id,hits,step,v);
+  if(id==='swallow'||id==='heart'){
+   const dealt=hits.reduce((n,h)=>n+h.damage,0);
+   me.hp=Math.min(me.f.max,me.hp+Math.round(dealt/2));
+  }
+ }
+ if(me.hp>before)step.heal=me.hp-before;
+}
+export const rebirthFor=(f:Fighter,v:number)=>healAt(ruleFor(f,'rebirth',v),1)??rebirthShare(v);
+export function adjustSkill(s:Skill,rule:Design|undefined,lv:number):Skill{
+ if(!rule)return s;
+ const info=describeDesign(rule,lv);
+ return {...s,cd:rule.cool??s.cd,effect:rule.replace?info:'宗主调整 · '+info+'。原招说明（数值以调整为准）'+s.effect};
+}
+
+/** 两种结算模式共用。攻击仍经过原有的闪避、免伤、会心、护体和首领保护。 */
+export function castDesigned(rule:Design,me:Side,foe:Side,id:SkillId,lv:number,v:number,
+ hits:NonNullable<BattleStep['hits']>,step:{heal?:number;note?:string},
+ strike:(power:number,opts:{ignoreDef?:boolean;atlas?:boolean})=>NonNullable<BattleStep['hits']>[number],rand:()=>number){
+ const enemyHp=foe.hp,power=damageAt(rule,lv)??0,atlas=breaksAtlas(me,id,v);
+ if(power>0)for(let k=0;k<(rule.hits??1)&&foe.hp>0;k++){
+  hits.push(strike(power*(atlas?atlasBonus(me):1),{ignoreDef:rule.pierce,atlas}));
+ }
+ if(!applies(rule,me,foe,enemyHp,hits,rand))return;
+ if(rule.bonus&&foe.hp>0){
+  hits.push(strike(rule.bonus,{ignoreDef:rule.pierce}));
+  step.note='追加一击';
+ }
+ const before=me.hp,dealt=enemyHp-foe.hp;
+ const restored=bodyOf(me.f)*(healAt(rule,lv)??0);
+ me.hp=Math.min(me.f.max,me.hp+Math.round((isArt(id)?wiltHeal(me,restored):restored)+dealt*(rule.drain??0)/100));
+ if(me.hp>before)step.heal=me.hp-before;
+ const status=applyStatus(rule,me,foe,dealt>0);
+ if(status)step.note=[step.note,status].filter(Boolean).join('，');
 }
 
 /** One pet in a fight; 约战 (lib/domain/pet-duel-rules.ts) uses the same. */
@@ -816,7 +904,7 @@ export function side(f:Fighter,v:number):Side{
  const n=v>=natureSince&&isNature(f.nature)?petNatures[f.nature]:{atk:0,def:0,spd:0,crit:0};
  const result:Side={f,atk:base.atk*l.atk*powerOf(f.kind,f.stage,(f as {petId?:string}).petId==='boss'?Math.min(v,bossPowerV):v)*edgeOf(f.kind,v)*lv*(1+(n.atk??0)),def:def*(1+(n.def??0)),spd:base.spd*l.spd*(1+(n.spd??0)),hp:Math.max(0,Math.min(f.max,Math.round(f.hp))),cd:{},burn:0,guard:0,weak:0,armor:0,slow:0,
   dodge:false,dodgeOdds:1,foiled:false,charged:false,stunned:false,reborn:false,lastHit:false,acted:false,critUp:n.crit??0};
- if(usesBook(f,v))result.insight=atlasActive(f,v)&&f.stage==='ascend'?1:0;
+ if(usesBook(f,v))result.insight=atlasActive(f,v)&&f.stage==='ascend'?(f.sheet?.atlas?.opening??1):0;
  if(f.kind==='puni'&&v>=puniPassiveSince)result.puni={shield:false,entered:false,memory:memoryOf(result)};
  return result;
 }
@@ -836,15 +924,19 @@ const first=new Set<SkillId>(['gust','veil','lurk','shell','nine','fullmoon','br
  * when it is hurt, otherwise any ready move, the special ones a little more often. */
 /** The moves it can use now: those it carries that are not cooling down. From v25, when none is ready (it left its 普通攻击
  * at home and all four are cooling down), its 普通攻击 anyway. */
-export function usableMoves(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'>,cd:Partial<Record<string,number>>,v:number):Skill[]{
+export function usableMoves(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'|'sheet'>,cd:Partial<Record<string,number>>,v:number):Skill[]{
  const ready=movesOf(f,v).filter(s=>skillEffectId(s.id)!=='rebirth'&&!(cd[s.id]??0));
  if(ready.length||v<freeLoadoutSince)return ready;
- const basic=skillsAt(f.kind,f.stage,moveVersion(f,v))[0];return basic?[basic]:[];
+ const basic=skillsAt(f.kind,f.stage,moveVersion(f,v))[0];return basic?[adjustSkill(basic,ruleFor(f,basic.id,v),skillLevelOf(f,basic.id,v))]:[];
 }
 export function choose(me:Side,foe:Side,rand:()=>number,v:number):Skill{
  const ready=usableMoves(me.f,me.cd,v);
  const share=me.hp/me.f.max,foeShare=foe.hp/foe.f.max;
- const heal=ready.find(s=>heals[skillEffectId(s.id)]!==undefined||s.id==='budong');
+ const healing=(s:Skill)=>{
+  const rule=ruleFor(me.f,s.id,v);
+  return rule?.heal!==undefined?!!healAt(rule,skillLevelOf(me.f,s.id,v)):!rule?.replace&&(heals[skillEffectId(s.id)]!==undefined||s.id==='budong');
+ };
+ const heal=ready.find(healing);
  if(atlasActive(me.f,v)){
   const find=(id:SkillId)=>ready.find(s=>s.id===id);
   // 免伤期间尽量保留主招。若没带普攻，仍遵守携带和冷却规则。
@@ -870,7 +962,7 @@ export function choose(me:Side,foe:Side,rand:()=>number,v:number):Skill{
  if(heal&&share<0.45)return heal;
  if(foe.charm&&isFeiyue(me.f,v)){const moon=ready.find(s=>s.id==='tide');if(moon)return moon}
  if(foeShare<0.25){const hit=[...ready].filter(s=>movePower(me.f,s.id,v)).sort((a,b)=>movePower(me.f,b.id,v)!-movePower(me.f,a.id,v)!)[0];if(hit)return hit}
- const weights=ready.map((s):number=>heals[skillEffectId(s.id)]!==undefined?(share<0.8?1.5:0):['veil','lurk','jade','shell','budong','crouch'].includes(skillEffectId(s.id))?(share<0.7?2:0.7):s.cd?2.2:1);
+ const weights=ready.map((s):number=>(ruleFor(me.f,s.id,v)?healing(s):heals[skillEffectId(s.id)]!==undefined)?(share<0.8?1.5:0):['veil','lurk','jade','shell','budong','crouch'].includes(skillEffectId(s.id))?(share<0.7?2:0.7):s.cd?2.2:1);
  const sum=weights.reduce((a,b)=>a+b,0);let r=rand()*sum;
  for(let i=0;i<ready.length;i++){r-=weights[i];if(r<0)return ready[i]}
  return ready[0];
@@ -934,7 +1026,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
    return {damage:0,miss:true}}}
   if(rand()<0.07)return {damage:0,miss:true};
   let el=elementFactor(me.f.kind,foe.f.kind,v);if((opts.noWeak||sees)&&el<1)el=1;
-  const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?chargeMultiplier(me.f.kind,v):1)*liftFactor(me.f,foe.f,v),def=opts.ignoreDef?0:foe.def*(opts.atlas?1-baizeAtlas.pierce:1)*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,v);me.charged=false;
+  const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?chargeMultiplier(me.f.kind,v):1)*liftFactor(me.f,foe.f,v),def=opts.ignoreDef?0:foe.def*(opts.atlas?1-atlasPierce(me):1)*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,v);me.charged=false;
   // defence takes a share off rather than a fixed amount, so a small edge in numbers stays a small edge
   let dmg=atk*mult*(0.7+rand()*0.6)*el*levelGap(baizeLevel(me.f,foe.f,v),baizeLevel(foe.f,me.f,v),v)*10/(10+def*defenseScale(foe.f.level,v)*0.5);
   const crit=rand()<(opts.crit??critRule.base)+me.critUp;if(crit)dmg*=critRule.mult;
@@ -948,7 +1040,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
  const fall=(i:0|1,step:BattleStep)=>{
   const me=s[i];if(me.hp>0){if(turnsClear(me,v))step.clear=i;return}
   if(puniRewind(me,s[1-i as 0|1],v)){step.rise=true;step.note='轮回魂印：回溯至上次回合结束的状态';return}
-  if(canRebirth(me.f,v)&&!me.reborn){me.reborn=true;me.hp=Math.round(bodyOf(me.f)*rebirthShare(v));step.rise=true;step.note=rebirthNote[me.f.kind];baizeRise(me,step,v);return}
+  if(canRebirth(me.f,v)&&!me.reborn){me.reborn=true;me.hp=Math.round(bodyOf(me.f)*rebirthFor(me.f,v));step.rise=true;step.note=rebirthNote[me.f.kind];baizeRise(me,step,v);return}
   if(protectedSide===i){gradeSave(me,step);return}
   step.down=true;
  };
@@ -974,43 +1066,46 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const hits:NonNullable<BattleStep['hits']>=[];
   const lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv,v,me.f.kind,me.f.stage):undefined;
   const effect=skillEffectId(move.id);
-  const hpBefore=foe.hp;
-  const base=moveBase(effect,me.f,v),mult=base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base;
-  if(art){if(art.mult!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(hit(me,foe,art.mult,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
-  else if(breaksAtlas(me,effect,v))hits.push(hit(me,foe,mult!*baizeAtlas.burst,{atlas:true}));
-  else if(hitsOf[effect]){for(let k=0;k<hitsOf[effect]!;k++)if(!k||foe.hp>0)hits.push(hit(me,foe,mult!))}
-  else if(effect==='rend'||effect==='plume'&&isBaize(me.f,v))hits.push(hit(me,foe,mult!*bookBurst(me,effect,v),{crit:effect==='rend'?critRule.rend:baizeMightOf(me.f,v).crit}));
-  else if(effect==='ambush')hits.push(hit(me,foe,(turns?foeFresh||foeMissed:!foe.acted)?mult!:1));
-  else if(effect==='surge')hits.push(hit(me,foe,mult!,{noWeak:true}));
-  else if(effect==='thunder'||effect==='laser')hits.push(hit(me,foe,mult!,{ignoreDef:true}));
-  else if(mult!==undefined)hits.push(hit(me,foe,mult*foxBurst(me,foe,effect,v)));
-  foxAfter(me,foe,effect,hits.length>0&&hits.every(h=>!h.miss&&!h.immune),step,rand,v);
-  if(effect==='spark'&&hits[0]&&!hits[0].miss){foe.burn=3;foe.burnBy='spark';step.note='灼烧'}
-  if(effect==='coil'&&hits[0]&&!hits[0].miss){foe.burn=3;foe.burnBy='coil';step.note='中毒'}
-  if(effect==='sanmei'&&hits[0]&&!hits[0].miss){foe.burn=3;foe.burnBy='spark';step.note='三昧真火灼烧'}
-  if(effect==='xuanbing'&&hits[0]&&!hits[0].miss&&rand()<art!.odds!&&foe.hp>0){foe.stunned=true;foe.iced=true;step.note='冰封'}
-  if(effect==='budong')applyBudong(me,step,v);
-  if(effect==='howl'&&hits[0]&&!hits[0].miss&&rand()<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
-  if(effect==='shell'){me.guard=Math.max(me.guard,shellTurns(me.f.kind,v));step.note='玄甲护体'}
-  if(effect==='mountain'){me.armor=3;step.note='防御上升'}
-  if(effect==='soar'&&!foxPhantomMove(me,foe,step,v)){me.dodge=true;me.dodgeOdds=1;step.note=isFeiyue(me.f,v)?'化作幻影':'扶摇而上'}
-  if(effect==='flash'&&hits[0]&&!hits[0].miss&&rand()<0.2&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
-  if(effect==='zap'&&hits[0]&&!hits[0].miss&&rand()<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
-  if(effect==='cry'&&(me.insight===undefined||hits[0]?.damage>0)){foe.weak=3;step.note='对方攻击下降'}
-  if(effect==='lull'){foe.weak=3;step.note=step.note?'对方攻击下降，'+step.note:'对方攻击下降'}
-  if(effect==='mend'){me.guard=Math.max(me.guard,1);step.note='月华护体'}
-  if(effect==='bubble'){foe.slow=3;step.note='对方变慢'}
-  if(effect==='kindle'){me.charged=true;step.note='下一击 ×2'}
-  if(effect==='veil'){me.guard=Math.max(me.guard,1);step.note='水幕护体'}
-  if(effect==='jade'){me.armor=3;step.note='防御上升'}
-  if(effect==='bliss'){me.guard=Math.max(me.guard,2);step.note='祥瑞护体'}
-  if(effect==='lurk'){me.dodge=true;me.dodgeOdds=v>=dodgeOdds.since?dodgeOdds.lurk:1;step.note='潜伏起来'}
-  supportMove(effect,me,step,v);puniSealEffect(move.id,me,step);
-  if(effect==='feint'&&hits[0]&&!hits[0].miss&&(v<dodgeOdds.since||rand()<dodgeOdds.feint)){foe.foiled=true;step.note='声东击西'}
-  const share=art?.heal??moveHealShare(move.id,lv,v,me.f.kind);
-  if(share!==undefined){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(art?wiltHeal(me,bodyOf(me.f)*share):bodyOf(me.f)*share));step.heal=me.hp-before}
-  foxSteal(me,foe,move.id,hits,step,v);
-  if(move.id==='swallow'||move.id==='heart'){const dealt=hits.reduce((n,h)=>n+h.damage,0),before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(dealt/2));if(me.hp>before)step.heal=me.hp-before}
+  const hpBefore=foe.hp,rule=ruleFor(me.f,move.id,v);
+  const strike=(power:number,opts:{crit?:number;ignoreDef?:boolean;atlas?:boolean;noWeak?:boolean}={})=>
+   hit(me,foe,power,rule?.crit===undefined?opts:{...opts,crit:rule.crit/100});
+  if(rule?.replace){
+   castDesigned(rule,me,foe,move.id,lv,v,hits,step,strike,rand);
+  }else{
+   const base=moveBase(effect,me.f,v),mult=designedPower(rule,lv,base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base);
+   if(art){const strength=designedPower(rule,lv,art.mult);if(strength!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(strike(strength,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
+   else if(breaksAtlas(me,effect,v))hits.push(strike(mult!*atlasBonus(me),{atlas:true}));
+   else if(hitsOf[effect]){for(let k=0;k<hitsOf[effect]!;k++)if(!k||foe.hp>0)hits.push(strike(mult!))}
+   else if(effect==='rend'||effect==='plume'&&isBaize(me.f,v))hits.push(strike(mult!*bookBurst(me,effect,v),{crit:effect==='rend'?critRule.rend:baizeMightOf(me.f,v).crit}));
+   else if(effect==='ambush')hits.push(strike((turns?foeFresh||foeMissed:!foe.acted)?mult!:1));
+   else if(effect==='surge')hits.push(strike(mult!,{noWeak:true}));
+   else if(effect==='thunder'||effect==='laser')hits.push(strike(mult!,{ignoreDef:true}));
+   else if(mult!==undefined)hits.push(strike(mult*foxBurst(me,foe,effect,v)));
+   foxAfter(me,foe,effect,hits.length>0&&hits.every(h=>!h.miss&&!h.immune),step,rand,v);
+   if(effect==='spark'&&hits[0]&&!hits[0].miss){foe.burn=3;foe.burnBy='spark';step.note='灼烧'}
+   if(effect==='coil'&&hits[0]&&!hits[0].miss){foe.burn=3;foe.burnBy='coil';step.note='中毒'}
+   if(effect==='sanmei'&&hits[0]&&!hits[0].miss){foe.burn=3;foe.burnBy='spark';step.note='三昧真火灼烧'}
+   if(effect==='xuanbing'&&hits[0]&&!hits[0].miss&&rand()<art!.odds!&&foe.hp>0){foe.stunned=true;foe.iced=true;step.note='冰封'}
+   if(effect==='budong')applyBudong(me,step,v);
+   if(effect==='howl'&&hits[0]&&!hits[0].miss&&rand()<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
+   if(effect==='shell'){me.guard=Math.max(me.guard,shellTurns(me.f.kind,v));step.note='玄甲护体'}
+   if(effect==='mountain'){me.armor=3;step.note='防御上升'}
+   if(effect==='soar'&&!foxPhantomMove(me,foe,step,v)){me.dodge=true;me.dodgeOdds=1;step.note=isFeiyue(me.f,v)?'化作幻影':'扶摇而上'}
+   if(effect==='flash'&&hits[0]&&!hits[0].miss&&rand()<0.2&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
+   if(effect==='zap'&&hits[0]&&!hits[0].miss&&rand()<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
+   if(effect==='cry'&&(me.insight===undefined||hits[0]?.damage>0)){foe.weak=3;step.note='对方攻击下降'}
+   if(effect==='lull'){foe.weak=3;step.note=step.note?'对方攻击下降，'+step.note:'对方攻击下降'}
+   if(effect==='mend'){me.guard=Math.max(me.guard,1);step.note='月华护体'}
+   if(effect==='bubble'){foe.slow=3;step.note='对方变慢'}
+   if(effect==='kindle'){me.charged=true;step.note='下一击 ×2'}
+   if(effect==='veil'){me.guard=Math.max(me.guard,1);step.note='水幕护体'}
+   if(effect==='jade'){me.armor=3;step.note='防御上升'}
+   if(effect==='bliss'){me.guard=Math.max(me.guard,2);step.note='祥瑞护体'}
+   if(effect==='lurk'){me.dodge=true;me.dodgeOdds=v>=dodgeOdds.since?dodgeOdds.lurk:1;step.note='潜伏起来'}
+   supportMove(effect,me,step,v);puniSealEffect(move.id,me,step);
+   if(effect==='feint'&&hits[0]&&!hits[0].miss&&(v<dodgeOdds.since||rand()<dodgeOdds.feint)){foe.foiled=true;step.note='声东击西'}
+   originalRecovery(me,foe,move.id,lv,v,rule,art,hpBefore,hits,step);
+  }
   if(hits.length)step.hits=hits;
   if(hits.some(h=>h.charm))step.note=[step.note,'扑中幻影，被魅惑'].filter(Boolean).join('，');
   finishAtlas(me,foe,effect,step,v,hpBefore);
@@ -1019,7 +1114,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   step.hp=hp();fall(1-i as 0|1,step);step.hp=hp();steps.push(step);
   if(immune)passive(1-i as 0|1,immune);
   if(hits.some(h=>h.seal==='seal_void'))passive(1-i as 0|1,{id:'seal_void',note:'虚无魂印：免疫这次攻击伤害'});
-  if(move.id==='tailwind'&&me.lastHit&&foe.hp>0){
+  if(!rule?.replace&&move.id==='tailwind'&&me.lastHit&&foe.hp>0){
    const again:BattleStep={round,by:i,move:'basic',name:'顺风追击',hits:[hit(me,foe,1)],hp:hp()};again.hp=hp();fall(1-i as 0|1,again);again.hp=hp();steps.push(again);
   }
  };
@@ -1029,7 +1124,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   for(const i of [0,1] as const){const event=puniEnter(s[i],s[1-i as 0|1],v);if(event)passive(i,event)}
   const moves:[Skill,Skill]=[choose(s[0],s[1],rand,v),choose(s[1],s[0],rand,v)];
   // A quick move goes first; otherwise the faster pet is more likely to, never sure to.
-  const quick=[first.has(skillEffectId(moves[0].id)),first.has(skillEffectId(moves[1].id))],speed=(i:0|1)=>s[i].spd*(s[i].slow?0.6:1);
+  const quick=moves.map((move,i)=>!ruleFor(s[i].f,move.id,v)?.replace&&first.has(skillEffectId(move.id))),speed=(i:0|1)=>s[i].spd*(s[i].slow?0.6:1);
   if(!turns||!order){const lead=quick[0]!==quick[1]?quick[0]:rand()<speed(0)/(speed(0)+speed(1));order=lead?[0,1]:[1,0]}
   const soulLead=puniFirst(s[0],s[1],v)?0:puniFirst(s[1],s[0],v)?1:undefined;
   const actingOrder:(0|1)[]=soulLead===undefined?order:soulLead===0?[0,1]:[1,0];

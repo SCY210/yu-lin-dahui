@@ -134,9 +134,9 @@ export function addTally(h:PetHolding,now:number,add:Partial<Record<'sorties'|'c
  h.tally={...t,sorties:t.sorties+(add.sorties??0),challenged:t.challenged+(add.challenged??0),beaten:t.beaten+(add.beaten??0)};
 }
 /** A pet as it goes into a fight (斗法, and 首领战 in lib/domain/pet-raid.ts). */
-export function battleSide(p:Player,pet:PetRecord,hp:{hp:number;max:number}):PetBattleSide{
+export function battleSide(p:Player,pet:PetRecord,hp:{hp:number;max:number},studio?:State['settings']['petStudio']):PetBattleSide{
  const stage=fightStage(pet)!,level=petLevelOf(pet);
- return {playerId:p.id,petId:pet.id,kind:pet.kind,stage,level,hp:hp.hp,max:hp.max,defense:petDefenseOf(pet.kind,stage,level),nature:natureOf(pet),name:pet.name??petInfo(pet.kind)?.name??'',...fightLearning(pet,stage)};
+ return {playerId:p.id,petId:pet.id,kind:pet.kind,stage,level,hp:hp.hp,max:hp.max,defense:petDefenseOf(pet.kind,stage,level),nature:natureOf(pet),name:pet.name??petInfo(pet.kind)?.name??'',...fightLearning(pet,stage,studio)};
 }
 export function rival(s:State,targetId:string){
  const q=s.players.find(x=>x.id===targetId);
@@ -213,7 +213,7 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
  // a rescue goes ahead even against a worn-out guard: it still stands up to fight
  if(rescue)theirHp.hp=Math.max(1,theirHp.hp);
  const revenge=revengeOn(p,q.id,now);
- const attacker={...battleSide(p,mine,myHp),...(revenge?{boost:captureRules.revenge.boost}:{})},defender=battleSide(q,theirs,theirHp),seed=Math.floor(random()*4294967296)>>>0;
+ const attacker={...battleSide(p,mine,myHp,s.settings.petStudio),...(revenge?{boost:captureRules.revenge.boost}:{})},defender=battleSide(q,theirs,theirHp,s.settings.petStudio),seed=Math.floor(random()*4294967296)>>>0;
  const r=fight(attacker,defender,seed);
  if(revenge)revenge.avenged=true;
  const sides=[{p,h,pet:mine},{p:q,h:holding(q),pet:theirs}] as const;
@@ -276,7 +276,7 @@ export function teamGuards(s:State,q:Player,games:readonly RatedGame[],now:numbe
  * 以大欺小 compares the strongest of each side. */
 function teamBattle(s:State,a:Account,c:ReturnType<typeof petBattleInput.parse>,p:Player,h:PetHolding,now:number,random:()=>number):PetBattleLog{
  const t=teamSetup(s,c,p,h,now,c.team!);
- const seed=Math.floor(random()*4294967296)>>>0,{attackers,defenders}=teamSides(p,t);
+ const seed=Math.floor(random()*4294967296)>>>0,{attackers,defenders}=teamSides(s,p,t);
  return teamFinish(s,a.id,c.requestId,p,h,t.q,t.mine,t.theirs,attackers,defenders,seed,battleRulesVersion,teamFight(attackers,defenders,seed),!!t.revenge,now);
 }
 /** Who fights in a 团体斗法 or a 自己出招 one (1–3 a side), and every check before it starts. */
@@ -307,8 +307,8 @@ function teamSetup(s:State,c:ReturnType<typeof petBattleInput.parse>,p:Player,h:
  if(ids.length===1){const g=guardOf(s,q,defenderGames,now)?.pet,x=ready.find(y=>y.pet.id===g?.id);if(!x)fail('对方守家的灵宠现在不能应战');return {q,mine,theirs:[x],revenge:revengeOn(p,q.id,now)}}
  return {q,mine,theirs:ready.slice(0,ids.length),revenge:revengeOn(p,q.id,now)};
 }
-function teamSides(p:Player,t:ReturnType<typeof teamSetup>){
- return {attackers:t.mine.map(x=>({...battleSide(p,x.pet,x.hp),...(t.revenge?{boost:captureRules.revenge.boost}:{})})),defenders:t.theirs.map(x=>battleSide(t.q,x.pet,x.hp))};
+function teamSides(s:State,p:Player,t:ReturnType<typeof teamSetup>){
+ return {attackers:t.mine.map(x=>({...battleSide(p,x.pet,x.hp,s.settings.petStudio),...(t.revenge?{boost:captureRules.revenge.boost}:{})})),defenders:t.theirs.map(x=>battleSide(t.q,x.pet,x.hp,s.settings.petStudio))};
 }
 type TeamPet={pet:PetRecord|undefined;hp:{hp:number;max:number}};
 /** What a 团体斗法 (or a 自己出招 one) that has been fought out to `st` brings both sides: 气血, 重伤, 亲密, 战意, the
@@ -354,7 +354,7 @@ export function petManualStart(s:State,a:Account,input:unknown,now:number,random
  const c=petBattleInput.parse(input),p=member(s,a,'斗法'),h=holding(p);
  if(h.manual?.id===c.requestId||h.battles?.some(b=>b.id===c.requestId))return;
  manualExpire(s,p,now);
- const t=teamSetup(s,c,p,h,now,c.team??[c.petId]),seed=Math.floor(random()*4294967296)>>>0,{attackers,defenders}=teamSides(p,t);
+ const t=teamSetup(s,c,p,h,now,c.team??[c.petId]),seed=Math.floor(random()*4294967296)>>>0,{attackers,defenders}=teamSides(s,p,t);
  for(const x of [...t.mine,...t.theirs])x.pet.battleUntil=now+manualOpenMs;
  h.manual={id:c.requestId,at:now,targetId:t.q.id,attackers,defenders,seed,v:battleRulesVersion,...(t.revenge?{revenge:true as const}:{})};
 }

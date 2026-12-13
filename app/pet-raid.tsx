@@ -316,8 +316,8 @@ function projectedDealt(r:Raid,go:Live|Log,t:number){
 }
 /** How a move looks in the boss view: its 五行 (a 秘术 by its own) and whether it comes big. */
 function moveLook(s:RaidStep,go:Live|Log){
- const kind=s.by===0?go.team[s.pet]?.kind:s.foe?go.escorts?.[s.foe-1]?.kind:go.boss.kind,art=s.move&&s.move in petArts?petArts[s.move as ArtId]:undefined;
- return {el:art?.element??(kind?petInfo(kind)?.element:undefined)??'通用',big:!!art};
+ const kind=s.by===0?go.team[s.pet]?.kind:s.foe?go.escorts?.[s.foe-1]?.kind:go.boss.kind,art=s.move&&Object.hasOwn(petArts,s.move)?petArts[s.move as ArtId]:s.by===0&&s.move?go.team[s.pet]?.sheet?.[s.move as ArtId]:undefined;
+ return {el:(art&&'element' in art?art.element:undefined)??(kind?petInfo(kind)?.element:undefined)??'通用',big:!!art};
 }
 function raidCaption(s:RaidStep,log:Live|Log){
  const pet=(k:number)=>log.team[k]?.name||label(log.team[k]?.kind??''),foe=(k=0)=>k?log.escorts?.[k-1]?.name??'护法':log.boss.name,boss=foe(s.foe),rage=rageOf(s.round)?`（狂暴 +${Math.round(rageOf(s.round)*100)}%）`:'';

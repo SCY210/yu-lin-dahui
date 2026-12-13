@@ -21,6 +21,7 @@ import {ItemTile} from './pet-items';
 import {useRaidHidden} from '../lib/client/raid-hidden';
 import './pet-duel.css';
 const PetGardenDialog=lazy(()=>import('./pet-garden'));
+const SkillStudio=lazy(()=>import('./pet-studio'));
 const ClubOverview=lazy(()=>import('./pet-overview'));
 import {useMinuteClock} from './use-minute-clock';
 import './pet-battle.css';
@@ -341,9 +342,15 @@ function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;ope
    {key:'knockout',label:'击倒对方得几羽币',type:'number',min:0,max:1000,step:1},{key:'affinity',label:'赢了灵宠亲密加几',type:'number',min:0,max:100,step:1},
    {key:'fine',label:'出征输了扣几羽币（守家输了不扣，0 是不扣）',type:'number',min:0,max:1000,step:1}],
   x=>({knockout:Number(x.knockout),affinity:Number(x.affinity),fine:Number(x.fine)}),'从下一场斗法起生效，对所有球友都一样；以前的战报不变。以大欺小照旧打折（高品阶或高 10 级以上打赢，奖励和扣的羽币按比例减少）。约战和首领战不受影响。会记入宗门事务记录。');
+ const [studio,setStudio]=useState<'native'|'new'|null>(null);
  const [overview,setOverview]=useState(false),[peek,setPeek]=useState<Log|null>(null);
  return <>
-  <Fold label="宗主工具" note="回满、提升、价格、出征次数、冷却和回血、斗法奖励、全宗记录" className="pb-owner-fold">
+  <Fold label="宗主工具" note="回满、提升、价格、出征次数、冷却和回血、斗法奖励、技能调校、秘术制作器、全宗记录" className="pb-owner-fold">
+   <div className="pet-actions pb-owner">
+    <button type="button" className="secondary" aria-expanded={studio==='native'} onClick={()=>setStudio(studio==='native'?null:'native')}>技能调校</button>
+    <button type="button" className="secondary" aria-expanded={studio==='new'} onClick={()=>setStudio(studio==='new'?null:'new')}>秘术制作器</button>
+   </div>
+   {studio&&<Deferred><SkillStudio key={studio} tab={studio} studio={battle.learning?.studio} open={open} busy={busy} close={()=>setStudio(null)}/></Deferred>}
    <div className="pet-actions pb-owner"><button type="button" className="secondary" disabled={busy} onClick={reviveAll}>宗主：赏赐全员回满</button>{targets.length>0&&<button type="button" className="secondary" disabled={busy} onClick={reviveOne}>宗主：恢复球友灵宠</button>}{boost.length>0&&<button type="button" className="secondary" disabled={busy} onClick={raise}>宗主：提升球友灵宠</button>}<button type="button" className="ghost" disabled={busy} onClick={prices}>宗主：灵宠道具价格</button><button type="button" className="ghost" disabled={busy} onClick={limits}>宗主：出征次数、冷却和回血</button><button type="button" className="ghost" disabled={busy} onClick={rewards}>宗主：斗法奖励</button><button type="button" className="ghost" disabled={busy} onClick={reset}>宗主：重置出征和防守次数</button>
     {battle.overview&&<button type="button" className="ghost" onClick={()=>setOverview(true)}>宗主：全宗斗法与光顾</button>}</div>
   </Fold>
@@ -418,9 +425,9 @@ function BattleReplay({log,onClose,history=true}:{log:Log;onClose:()=>void;histo
    <div className="pb-replay-bars">{[log.attacker,log.defender].map((f,i)=><div key={i} className={i===1?'right':''}><b>{names[i]}</b><small>{petStageNames[f.stage]} Lv.{f.level} · {hp[i]}/{f.max}</small><HpBar hp={hp[i]} max={f.max} chip/></div>)}</div>
    <div className="pb-arena">{!flat&&<iframe key={take} ref={frame} src={src} title="斗法回放"/>}
     {shown&&!done&&<StepFloats key={at} step={shown} speed={speed}/>}{flat&&<p className="pet-note">这台设备不支持 3D 显示，下面照样逐回合显示战况。</p>}</div>
-   <p className="pb-caption" aria-live="polite">{!result?(newer?'这场斗法用的是刚更新的规则，这个页面还是更新前的版本。刷新一下就能看回放。':'这场斗法是很早以前的规则打的，只能看结果。'):done?(won?`赢了！${log.knockout?'把对方打到重伤。':'打满回合，剩余气血比对方多。'}${back}`:`输了。${log.knockout?'被打到重伤，下一场活动它要歇着。':'打满回合，剩余气血比对方少。'}`):shown?caption(shown,names,log.v):'准备开打…'}</p>
+   <p className="pb-caption" aria-live="polite">{!result?(newer?'这场斗法用的是刚更新的规则，这个页面还是更新前的版本。刷新一下就能看回放。':'这场斗法是很早以前的规则打的，只能看结果。'):done?(won?`赢了！${log.knockout?'把对方打到重伤。':'打满回合，剩余气血比对方多。'}${back}`:`输了。${log.knockout?'被打到重伤，下一场活动它要歇着。':'打满回合，剩余气血比对方少。'}`):shown?caption(shown,names,log.v,pair):'准备开打…'}</p>
    {result&&steps.length>0&&<div className="pb-replay-progress"><small>{done?`打完 · 共 ${result.rounds} 回合`:shown?`第 ${shown.round} 回合`:'准备'}</small><span><i style={{width:`${Math.round(Math.max(0,Math.min(at,steps.length))/steps.length*100)}%`}}/></span></div>}
-   {result&&at>0&&<ol className="pb-replay-log" aria-label="每一步">{steps.slice(0,Math.min(at,steps.length)).map((s,i)=><li key={i} className={s.by===log.side?'mine':''}>{caption(s,names,log.v)}</li>).reverse()}</ol>}
+   {result&&at>0&&<ol className="pb-replay-log" aria-label="每一步">{steps.slice(0,Math.min(at,steps.length)).map((s,i)=><li key={i} className={s.by===log.side?'mine':''}>{caption(s,names,log.v,pair)}</li>).reverse()}</ol>}
    <div className="pet-actions">{history&&!done&&<button type="button" className="ghost" onClick={()=>setAt(steps.length)}>跳过</button>}
     {!done&&result&&<BattleSpeed speed={speed} change={setSpeed}/>}
     {done&&result&&steps.length>0&&<button type="button" className="ghost" onClick={again}>再看一遍</button>}
@@ -441,9 +448,9 @@ function StepFloats({step:s,speed}:{step:BattleStep;speed:number}){
  if(!marks.length&&!move)return null;
  return <div className="pb-floats" aria-hidden="true">{move&&<span className={'pb-move'+(s.by?' right':'')}>{move}</span>}{marks.map((m,i)=><b key={i} className={`${m.side?'right':'left'} ${m.tone}`} style={{animationDelay:`${(0.44+i*0.16)/speed}s`}}>{m.text}</b>)}</div>;
 }
-function caption(s:BattleStep,names:string[],v:number){
+function caption(s:BattleStep,names:string[],v:number,pair:Log['attacker'][]){
  const who=names[s.by],foe=names[1-s.by];
- const clear=s.clear===undefined?'':v>=clearImmune.since?`${names[s.clear]}身体变透明了，接下来两回合不受伤害，每回合回复 ${Math.round(clearImmune.heal*100)}% 气血。`:`${names[s.clear]}身体变透明了，接下来两回合受伤减半。`;
+ const clear=s.clear===undefined?'':v>=clearImmune.since?`${names[s.clear]}身体变透明了，接下来两回合不受伤害，每回合回复 ${pair[s.clear]?.sheet?.skin?.heal??Math.round(clearImmune.heal*100)}% 气血。`:`${names[s.clear]}身体变透明了，接下来两回合受伤减半。`;
  const healed=s.clearHeal?`${who}透明中回复 ${s.clearHeal} 点气血，`:'';
  if(s.burn)return `${foe}${s.name==='中毒'?'中了毒':'被灼烧'}，掉了 ${s.burn} 点气血${s.rise&&s.note?.startsWith('瑞兽重生')?'，'+s.note:''}${s.down?'，倒下了':''}。${clear}`;
  if(s.stunned||s.foiled)return `第 ${s.round} 回合：${healed}${who}${s.note}。`;

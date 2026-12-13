@@ -180,6 +180,7 @@ try{
  await tools(data(battle({owner:true})),false);
  assert.ok(button('宗主工具')&&!button('宗主：赏赐全员回满'),'folded at first');
  await act(()=>button('宗主工具').props.onClick());
+ assert.ok(button('技能调校')&&button('秘术制作器'));
  assert.ok(button('宗主：赏赐全员回满')&&button('宗主：灵宠道具价格')&&button('宗主：出征次数、冷却和回血'));
  await act(()=>button('宗主：赏赐全员回满').props.onClick());
  assert.equal(forms.at(-1).action,'petReviveAll');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{});

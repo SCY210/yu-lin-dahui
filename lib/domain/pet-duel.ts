@@ -33,7 +33,7 @@ export function duelRoster(s:State,p:Player,now:number,games?:readonly RatedGame
   .sort((x,y)=>petAffinityOf(y.pet)-petAffinityOf(x.pet))
   .map(({pet,hp})=>{const stage=fightStage(pet)!,level=petLevelOf(pet);
    // 防御按原值（lib/domain/pet-defense.ts），开打时定下
-   return {petId:pet.id,kind:pet.kind,stage,level,hp:hp.hp,max:hp.max,defense:petDefenseOf(pet.kind,stage,level),nature:natureOf(pet),...fightLearning(pet,stage),name:pet.name??petInfo(pet.kind)?.name??'',affinity:petAffinityOf(pet)}});
+   return {petId:pet.id,kind:pet.kind,stage,level,hp:hp.hp,max:hp.max,defense:petDefenseOf(pet.kind,stage,level),nature:natureOf(pet),...fightLearning(pet,stage,s.settings.petStudio),name:pet.name??petInfo(pet.kind)?.name??'',affinity:petAffinityOf(pet)}});
 }
 /** Why this member cannot look for a duel of this size now, if they cannot: the same as asking someone. */
 export function duelMatchBlock(s:State,p:Player|undefined,size:number,now:number,games?:readonly RatedGame[]):string|undefined{
