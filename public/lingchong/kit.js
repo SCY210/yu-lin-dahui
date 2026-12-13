@@ -267,7 +267,93 @@
       function ring(parent, color, radius, width, ...pos) {
         return put(parent,new THREE.Mesh(new THREE.TorusGeometry(radius,width,5,radius<.18?22:48),basic(color)),...pos);
       }
-      return { R, baby, spirit, group, wing, hull, blade, lock, tuft, filigree, jewel, glow, eye, ring, finish };
+      // 顺着口鼻收尖的额骨和颌骨，眼眶嵌入面部两侧。
+      function face(coat,mark,iris,feline) {
+        hull(head,'head',coat,[[-.33,0,0,.237],[-.275,.171,.222,.19],[-.19,.278,.325,.141],
+          [-.094,.364,.391,.052],[.023,.39,.383,0],[.176,.352,.322,-.047],[.303,.239,.237,-.079],[.368,0,0,-.099]],20);
+        const snout=feline?.151:.105;
+        hull(head,'head',coat,[[-.251,0,0,.418],[-.213,snout,.115,.433],
+          [-.146,snout*.94,.13,.422],[-.079,snout*.72,.126,.379],[.03,0,0,.324]]);
+        hull(head,'head',feline?[0x301932,0x874157,0xd18d8d]:[0x0d1434,0x42416a],
+          [[-.199,0,0,.541],[-.151,snout*.53,.046,.54],[-.116,snout*.54,.043,.522],[-.107,0,0,.482]],10);
+        jaw.position.set(0,-.231,.312);
+        orb(jaw,'head',coat,0,-.035,.107,snout,.061,.118,0);
+        R.mouth.position.set(0,-.246,.536);
+        for(const s of [-1,1]){
+          const cut=(colors,path,depth=.68,mode=0)=>blade(head,'head',colors,
+            path.map(([x,...rest])=>[s*x,...rest]),depth,false,mode);
+          if(baby||!feline)gaze(s,.201,-.024,.339,baby?.081:.073,iris,.6,.18,baby?1.04:.75);
+          else eye(s,.204,-.029,.348,.883,iris,.633);
+          cut(mark,[[.068,.015,.39,0],[.195,.078,.328,.032],[.315,.138,.184,.053],[.407,.204,.004,0]]);
+          if(feline)cut(coat,[[.091,.056,.365,0],[.214,.136,.293,.043],[.319,.182,.154,.043],[.425,.22,-.052,0]]);
+          cut(mark,[[.125,-.069,.392,0],[.209,-.104,.356,.019],[.282,-.129,.282,.025],[.347,-.199,.186,0]]);
+          cut([0x22213a],[[0,-.195,.552,.006],[.055,-.228,.537,.008],[snout,-.211,.436,0]],.8,2);
+          // 颧骨后方的毛沿耳根向外翻，近嘴的毛顺着下颌收回。
+          for(let i=0;i<8;i++){
+            const t=i/7, y=.111-.33*t, x=.492+.044*Math.sin(t*4.3)-.103*t;
+            cut(feline&&(i===1||i===4)?mark:coat,[[.23,y,.173,.033],[.334-t*.047,y-.022,.179,.077],
+              [x-.081,y-.052,.069,.056],[x,y+.016-t*.132,-.135,0]]);
+            for(let j=0;j<3;j++){
+              const a=t+j*.051;
+              tuft(head,'head',coat,[s*(.196+.04*a),y,.205],[s*(.341-.054*t),y-.051-j*.018,.246],
+                [s*(x-.055+j*.017),y-.052-a*.113+.039*Math.cos(i*3+j),.016-j*.035],.044);
+            }
+          }
+        }
+      }
+      // 彩釉、毛皮及瞳孔都合入所属关节，圆面从下往上着色。
+      function orb(parent,tag,colors,x,y,z,rx,ry,rz,mode=2,n=16) {
+        const rows=Math.floor(n*.64)+1;
+        surface(parent,tag,colors,rows,n,mode,(i,u,w)=>{
+          const a=Math.PI*(i/(rows-1)-.5), r=Math.max(.0001,Math.cos(a));
+          return V(x-w*rx*r,y+ry*Math.sin(a),z+u*rz*r);
+        });
+      }
+      function gaze(s,x,y,z,r,iris,yaw=.4,slant=.12,aspect=1.1) {
+        const socket=group(head,s*x,y,z), lid=group(socket);
+        socket.rotation.set(0,s*yaw,s*slant,'YXZ');
+        socket.scale.set(r,r*aspect,r);
+        R.eyes.push(lid);
+        orb(lid,'head',[0x19142f,0x080e21],0,0,0,1.05,1,.43,4);
+        orb(lid,'head',[iris,iris,0x112954,0x080e21],0,-.045,.16,.88,.84,.35,4);
+        orb(lid,'head',[0x060c23],-s*.09,.11,.34,.5,.65,.25,4,12);
+        orb(lid,'head',[0xfffef3],-.29,.39,.57,.23,.21,.066,4,10);
+        orb(lid,'head',[0xffffff],.31,-.34,.49,.1,.095,.044,4,8);
+        blade(lid,'head',[0x110e27],[[-s,-.28,0,0],[-s*.52,.73,.11,.13],
+          [s*.35,.91,.12,.19],[s*1.41,.84,-.16,0]],.78,false,2);
+      }
+      // 光环独立于头部，转动时不参与取景与点按。
+      function nimbus(y,z,r,color,count) {
+        const wheel=group(body,0,y,z);
+        ring(wheel,color,r,.009);
+        ring(wheel,color,r*.94,.0035);
+        for(let i=0;i<count;i++){
+          const ray=group(wheel);
+          ray.rotation.z=i*Math.PI*2/count;
+          jewel(ray,'tail',0,r,0,r*.045,color);
+          for(const s of [-1,1])filigree(ray,'tail',[[s*.035,r,0,0],[s*r*.12,r*.99,0,.014],[s*r*.23,r*.94,0,0]]);
+        }
+        return fx(wheel);
+      }
+      // 三排飞羽共用翼根，外缘的长羽向后扫，短覆羽遮住根部。
+      function flight(root,s,span,colors,cover,tip,count=9) {
+        const fan=group(root);
+        fan.scale.set(s*span,span,span);
+        for(let layer=0;layer<3;layer++){
+          const n=count-layer, reach=[1,.72,.48][layer];
+          for(let i=0;i<n;i++){
+            const t=i/(n-1), x=reach*(1-t*.54), y=reach*(.32-t*.86+.09*Math.sin(t*4));
+            const z=-t*.39-.16+layer*.072, w=(.094-layer*.009)*9/count;
+            const path=[[.025,0,layer*.044,.02],[x*.38,y*.3+.075,z*.33+.07,w],
+              [x*.77,y*.73+.05,z*.68+.055,w*.81],[x,y,z,0]];
+            blade(fan,'wing',layer?cover:colors,path,.36,false,1);
+            if(!layer)blade(fan,'wing',tip,[[x*.48,y*.42+.091,z*.41+.094,0],
+              [x*.77,y*.73+.053,z*.68+.08,.009],[x,y,z,0]],.55,true);
+          }
+        }
+        return fan;
+      }
+      return { R, baby, spirit, face, orb, gaze, nimbus, flight, group, wing, hull, blade, lock, tuft, filigree, jewel, glow, eye, ring, finish };
     }
     return { sculpt, THREE, fx, bounds, INK, grad, outlineMat, noRay, toon, part, basic, shade, vgrad, mix, plume, V };
   }
