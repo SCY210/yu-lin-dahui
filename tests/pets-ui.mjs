@@ -21,7 +21,7 @@ const buttons=()=>renderer.root.findAllByType('button');
 // 丹药和喂养是图标 (app/pet-items.tsx): their aria-label says what the button used to
 const button=t=>buttons().find(b=>text(b).includes(t)||String(b.props['aria-label']??'').includes(t));
 const page=()=>text(renderer.toJSON());
-// 灵宠 / 斗法 / 储物戒 / 商店 under the stage: one at a time
+// 灵宠 / 斗法 / 商店 / 图鉴 under the stage: one at a time
 const tabs=()=>renderer.root.findAll(n=>n.type==='button'&&n.props.role==='tab');
 const tab=t=>tabs().find(b=>text(b).startsWith(t));
 const shownTab=()=>text(tabs().find(b=>b.props['aria-selected']));
@@ -110,10 +110,10 @@ try{
  await act(()=>button('放入孵化巢').props.onClick());
  assert.equal(forms.at(-1).action,'petNest');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1'});
  await mount(data({items:[pet({id:'e2',inNest:true}),pet({inNest:false})],nest:'e2'}));
- assert.ok(!button('还没开始孵'),'the 储物戒 list is in its own tab');
- await showTab('储物戒');assert.ok(page().includes('储物戒里 2/20 只'));
- await act(()=>button('焰尾灵狸灵蛋还没开始孵').props.onClick());
- assert.equal(shownTab(),'灵宠','picking a pet in the ring shows it');
+ // 储物戒并进「灵宠」标签 (2026-12-13): the eggs and pets in a row above the pet panel
+ assert.ok(page().includes('储物戒2/20 只'));assert.ok(button('孵化巢中'));
+ await act(()=>button('焰尾灵狸灵蛋已孵 2.5 局').props.onClick());
+ assert.equal(shownTab(),'灵宠2','picking a pet in the ring shows it');
  // 换蛋: the egg in the nest goes back to the ring with its progress
  assert.equal(button('换进孵化巢').props.disabled,false);
  assert.ok(!button('移出孵化巢'),'not for an egg already out');
@@ -137,8 +137,6 @@ try{
  const breakItem={name:'破境丹',price:750},stats={atk:130,def:80,hp:58},nextStats={atk:210,def:100,hp:97};
  await mount(data({items:[pet({stage:'baby',stats,nextStats})],breakItem},800));
  assert.ok(page().includes('攻击 130'));assert.ok(page().includes('破境 +80'));assert.ok(page().includes('气血 58'));assert.ok(page().includes('亲密每升一级三项都 +2%'));
- // every hatched pet's 攻击、防御、气血 also shows in the 储物戒 list, not only for the one on the stage
- await showTab('储物戒');assert.ok(page().includes('攻击 130 · 防御 80 · 气血 58'));await showTab('灵宠');
  await act(()=>button('破境丹 · 直接成年').props.onClick());
  assert.equal(forms.at(-1).action,'petBreak');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1',expectedPrice:750});
  assert.ok(forms.at(-1).description.includes('攻击 130→210'));assert.ok(forms.at(-1).description.includes('不用打满局数'));
@@ -146,6 +144,8 @@ try{
  assert.equal(button('破境丹 · 直接化形').props.disabled,true,'700 羽币 is not enough');
  // 同种灵蛋当破境丹用 (宗主 2026-12-13): a 焰团 egg for the 焰团; another kind's, a gift and the one in the nest do not count
  await mount(data({items:[pet({stage:'adult',stats,nextStats}),pet({id:'g1',stage:'egg',inNest:false,hatch:1.5}),pet({id:'g2',stage:'egg',inNest:false}),pet({id:'w1',kind:'water',stage:'egg',inNest:false}),pet({id:'gf',stage:'egg',inNest:false,source:'gift'}),pet({id:'n1',stage:'egg',inNest:true})],breakItem},0));
+ // every hatched pet's 攻击、防御、气血 also shows in the 储物戒 row once laid out in full, not only for the one on the stage
+ assert.ok(!page().includes('攻击 130 · 防御 80 · 气血 58'));await act(()=>button('展开全部').props.onClick());assert.ok(page().includes('攻击 130 · 防御 80 · 气血 58'));
  await act(()=>button('同种灵蛋破境 · 直接化形 · 有 2 颗').props.onClick());
  {const f=forms.at(-1);assert.equal(f.action,'petBreak');assert.deepEqual(f.convert(f.values),{petId:'e1',eggId:'g1'});assert.deepEqual(f.fields[0].options.map(o=>o[0]),['g1','g2']);
   assert.match(f.description,/代替破境丹/);assert.match(f.description,/也不用化形丹/)}
@@ -182,7 +182,7 @@ try{
  await mount(data({items:[pet({stage:'baby',stats}),pet({id:'e2',stage:'adult',hidden:true})],canHide:true},0));
  await act(()=>button('对别人隐藏').props.onClick());
  assert.equal(forms.at(-1).action,'petHide');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1',hidden:true});assert.ok(forms.at(-1).description.includes('不能被挑战'));
- await showTab('储物戒');assert.ok(page().includes('已隐藏'));
+ assert.ok(page().includes('已隐藏'),'the 储物戒 row marks the hidden one');
  // one kept from 宗门赏赐 is taken free
  await mount(data({items:[pet({stage:'baby',stats,nextStats})],breakItem,breaks:2},0));
  await act(()=>button('储物戒里有 2 颗').props.onClick());
@@ -218,14 +218,14 @@ try{
  await act(()=>poke[1].props.onClick());
  assert.equal(forms.at(-1).title,'购买宝可梦灵蛋');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{egg:'poke',expectedPrice:100});assert.ok(forms.at(-1).description.includes('皮卡丘 75%'));
  await act(()=>poke[0].props.onClick());assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{expectedPrice:300});
- // The tabs: 灵宠 first; 斗法 only with battle data; 储物戒 with any pet; the shop always.
+ // The tabs: 灵宠 (with the 储物戒) first; 斗法 only with battle data; the shop always.
  const fighter=pet({stage:'baby',carried:true,games:3,level:1,affinity:10});
  const battle=f=>({pets:{e1:{hp:40,max:60,full:3600000,wounded:false,spirit:false,wins:1,losses:0}},opponents:[{playerId:'B',name:'阿B',kind:'qilin',stage:'adult',level:3,hp:80,max:100,wounded:false,tired:false,busy:false}],
   battles:[],unseen:0,sortiesToday:0,sortiesWeek:0,sorties:{left:1,cap:5,next:null},limits:{sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2,rounds:12},block:null,busy:false,
   potions:{heal:{name:'回春丹',price:80},revive:{name:'还魂丹',price:300}},potionsHeld:{heal:0,revive:0},potionHoldLimit:20,...f});
  runs.length=0;
  await mount(data({items:[fighter],battle:battle()}));
- assert.deepEqual(tabs().map(text),['灵宠','斗法','储物戒1','商店','图鉴']);assert.equal(shownTab(),'灵宠');
+ assert.deepEqual(tabs().map(text),['灵宠','斗法','商店','图鉴']);assert.equal(shownTab(),'灵宠');
  assert.ok(page().includes('气血 40/60')&&button('回春丹 · 80 羽币'),'气血 and the pills are on the first tab');
  assert.ok(!page().includes('还能出征'),'斗法 waits for its tab');
  assert.ok(!page().includes('浴火回复'),'the moves are folded');
@@ -236,7 +236,7 @@ try{
  await act(()=>button('斗法规则').props.onClick());assert.ok(page().includes('规则：出征次数最多攒 5 次，用掉的每 10 分钟回来 1 次'));
  assert.deepEqual(runs,[],'no news, nothing marked seen');
  await mount(data({items:[fighter]}));
- assert.deepEqual(tabs().map(text),['灵宠','储物戒1','商店','图鉴'],'no 斗法 tab before 斗法 data');
+ assert.deepEqual(tabs().map(text),['灵宠','商店','图鉴'],'no 斗法 tab before 斗法 data');
  // News opens 斗法 by itself: battles fought against this member while away (the popup marks them seen), or a pet of theirs away.
  await mount(data({items:[fighter],battle:battle({unseen:2})}));
  assert.equal(shownTab(),'斗法2');assert.ok(page().includes('2 条新战报'));
