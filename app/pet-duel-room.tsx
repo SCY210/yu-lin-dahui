@@ -1,4 +1,6 @@
 'use client';
+import {petSpeedLabel} from '../lib/domain/pet-speed';
+import {SpeedHelp} from './pet-speed';
 import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {mythHint,mythStatus} from '../lib/domain/pet-myths';
 import {petStageNames} from '../lib/domain/pet-catalog';
@@ -79,8 +81,9 @@ function Picking({view,order,setOrder,left,send}:{view:RoomView;order:string[];s
  const toggle=(id:string)=>setOrder(x=>x.includes(id)?x.filter(y=>y!==id):x.length<view.size?[...x,id]:x);
  return <div className="pd-pick">
   <p><b>选 {view.size} 只出战</b>，按点的顺序上场，第一只先上。<span className="pd-clock">{left??''} 秒</span></p>
+  <SpeedHelp/>
   <ul className="pd-roster">{view.roster.map(p=>{const at=order.indexOf(p.petId);return <li key={p.petId}><button type="button" className={at>=0?'primary':'ghost'} onClick={()=>toggle(p.petId)} aria-pressed={at>=0}>
-   <PetMark kind={p.kind} stage={p.stage} size="ring"/><span><b>{at>=0?`${at+1}. `:''}{p.name||label(p.kind)}</b><small>{label(p.kind)} · {battleElementLabel(p.kind)} · {petStageNames[p.stage]} Lv.{p.level} · 气血 {p.hp}/{p.max}</small></span></button></li>})}</ul>
+   <PetMark kind={p.kind} stage={p.stage} size="ring"/><span><b>{at>=0?`${at+1}. `:''}{p.name||label(p.kind)}</b><small>{label(p.kind)} · {battleElementLabel(p.kind)} · {petStageNames[p.stage]} Lv.{p.level} · 气血 {p.hp}/{p.max} · {petSpeedLabel(p)}</small></span></button></li>})}</ul>
   <button type="button" className="primary" disabled={order.length!==view.size} onClick={()=>send({t:'pick',pets:order})}>就这 {view.size} 只</button>
   <p className="pet-note">20 秒内没选好，就按亲密从高到低自动上场。</p>
  </div>;

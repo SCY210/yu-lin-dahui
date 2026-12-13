@@ -34,6 +34,27 @@ const buttons=()=>renderer.root.findAllByType('button');
 const button=t=>buttons().find(b=>text(b).includes(t)||String(b.props['aria-label']??'').includes(t));
 const page=()=>text(renderer.toJSON());
 try{
+ // 选宠、对手与最后确认用同一速度；不把旧数据缺失的对手速度猜成基础速度。
+ {
+  const b=battle();b.opponents=[{...b.opponents[0],speed:9.2}];
+  await mount(React.createElement(PetBattleSection,{data:data(b,[pet({nature:'nimble'})]),open,run,busy:false}));
+  assert.ok(page().includes('速度 11.760')&&page().includes('速度 9.200')&&page().includes('先手规则'));
+  await act(()=>buttons().find(x=>text(x)==='挑战').props.onClick());
+  assert.ok(forms.at(-1).description.includes('当前速度：我方 11.760，对方 9.200'));
+  await act(()=>buttons().find(x=>text(x).startsWith('自己出招')).props.onClick());
+  await act(()=>buttons().find(x=>text(x)==='挑战').props.onClick());
+  assert.ok(forms.at(-1).description.includes('当前速度：我方 11.760，对方 9.200'));
+  forms.length=0;
+ }
+ // 新白虎与无性格加成白泽同速，列表与实战确认共用 10.300。
+ {
+  const b=battle();b.opponents=[{...b.opponents[0],kind:'baize',speed:10.3}];
+  await mount(React.createElement(PetBattleSection,{data:data(b,[pet({kind:'tiger',nature:'calm'})]),open,run,busy:false}));
+  assert.ok(page().includes('速度 10.300')&&page().includes('速度高的一方先出手'));
+  await act(()=>buttons().find(x=>text(x)==='挑战').props.onClick());
+  assert.match(forms.at(-1).description,/我方 10\.300，对方 10\.300，同速/);
+  forms.length=0;
+ }
  // 整齐一点 (宗主 2026-12-11): six opponents at a time, the ones that can be challenged first; the rest on request
  {const many=[...Array(9)].map((_,k)=>({playerId:'M'+k,name:'球友'+k,kind:'qing',stage:'adult',level:3,hp:k===0?0:80,max:100,wounded:k===0,tired:false,busy:false}));
   await mount(React.createElement(PetBattleSection,{data:data(battle({opponents:many})),open,run,busy:false}));
@@ -140,7 +161,7 @@ try{
  assert.equal(buttons().filter(b=>text(b)==='回放').length,3);
  assert.ok(!page().includes('规则：出征次数'),'the rules are folded');
  await act(()=>button('斗法规则').props.onClick());
- assert.ok(page().includes('规则：出征次数最多攒 5 次，用掉的每 10 分钟回来 1 次；气血不用管 1 小时从空到满；不限品阶；不限每天被挑战次数；出征打完一场喘口气 1 分钟才能再出征，守家不用等'));
+ assert.ok(page().includes('规则：出征次数最多攒 5 次，用掉的每 10 分钟回来 1 次；气血不用管 1 小时从空到满；不限品阶；不限每天被挑战次数；出征打完一场喘口气 1 分钟才能再出征，被动守家不会重算冷却'));
  assert.ok(page().includes('每一击仍有 4% 几率「失手」'));
  // 会心的机制 (宗主 2026-12-13): written out from the rules' own numbers; 暴击 is called 会心 everywhere
  assert.ok(page().includes('会心：每次打中都要判一次会心，几率 18%，会心的这一下伤害 ×1.5'));assert.ok(page().includes('裂空爪、冰棱爪 36%，破军按秘术等级'));
@@ -182,6 +203,9 @@ try{
  assert.ok(!page().includes('别人不能挑战它'),'no 重伤后休养 flag: nothing said');
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle({pets:{p1:{hp:30,max,full:3600000,wounded:false,recovering:true,spirit:false,wins:0,losses:1}}}),balance:500,open,busy:false}));
  assert.ok(page().includes(`气血回到 ${Math.ceil(max*0.5)}（50%）之前，别人不能挑战它`),'重伤后休养');
+ await mount(React.createElement(PetVitals,{pet:pet(),battle:battle({pets:{p1:{hp:30,max,full:3600000,wounded:false,guardRecovering:true,spirit:false,wins:0,losses:1}}}),balance:500,open,busy:false}));
+ assert.ok(page().includes(`气血回到 ${Math.ceil(max*0.4)}（40%）就能再守家`));
+ assert.ok(page().includes('气血达到 25% 仍可主动出征'));assert.ok(!page().includes('重伤 ·'));
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle({pets:{p1:{hp:10,max,full:5*3600000,wounded:true,spirit:false,wins:0,losses:1}}}),balance:500,open,busy:false}));
  assert.ok(!page().includes('燃心伤害'),'the moves are in app/pet-skills.tsx (tests/pet-skills-ui.mjs)');
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle({pets:{p1:{hp:10,max,full:5*3600000,wounded:true,spirit:false,wins:0,losses:1}}}),balance:500,open,busy:false}));

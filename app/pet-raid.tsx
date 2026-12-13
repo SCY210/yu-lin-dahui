@@ -1,4 +1,5 @@
 'use client';
+import {petSpeedLabel} from '../lib/domain/pet-speed';
 import {hideRaid} from '../lib/client/raid-hidden';
 import {useCallback,useEffect,useMemo,useRef,useState,useSyncExternalStore,type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
@@ -152,7 +153,7 @@ function Attack({data,battle,raid:r,open,busy,now}:{data:ClubData;battle:BattleV
   {pets.length>raidTeamLimit&&<p className="pet-note">每次最多派 {raidTeamLimit} 只灵宠，已选 {chosen.length} 只。</p>}
   <ul className="raid-team">{pets.map(p=>{const v=battle.pets[p.id],no=why(p.id);return <li key={p.id} className={no?'off':''}>
    <label><input type="checkbox" checked={!no&&picked.includes(p.id)} disabled={!!no||!picked.includes(p.id)&&chosen.length>=raidTeamLimit} onChange={()=>toggle(p.id)}/><PetMark kind={p.kind} stage={p.stage} size="ring"/>
-    <span><b>{p.name||label(p.kind)}</b><small>{petStageNames[p.stage]} Lv.{p.level} · 气血 {v.hp}/{v.max}{no?` · ${no}`:''}</small></span></label></li>})}</ul>
+    <span><b>{p.name||label(p.kind)}</b><small>{petStageNames[p.stage]} Lv.{p.level} · 气血 {v.hp}/{v.max} · {petSpeedLabel(p,undefined,{raid:true})}{no?` · ${no}`:''}</small></span></label></li>})}</ul>
   <div className="pet-actions">
    {fit.length>1&&<button type="button" className="ghost" onClick={()=>setPicked(chosen.length===full.length?[]:full)}>{chosen.length===full.length?'全不选':fit.length>raidTeamLimit?`选满 ${raidTeamLimit} 只`:'全选'}</button>}
    <button type="button" className="primary" disabled={busy||!chosen.length||balance<r.price} onClick={go}>{!chosen.length?(fit.length?'先选灵宠':'灵宠都要先恢复'):balance<r.price?'羽币不够':`出手 · ${chosen.length} 只${r.price?` · ${r.price} 羽币`:''}`}</button>

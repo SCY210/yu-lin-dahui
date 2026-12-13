@@ -2,13 +2,14 @@ import {applies,applyStatus,crafted,damageAt,describeDesign,editKey,healAt,studi
 import {petGrades,petMaxLevel,type PetKind as OwnedKind,type PetStage} from './pet-catalog';
 import {battleGrade as petGrade,battleInfo as petInfo,isTrialKind,type BattleKind as PetKind} from './pet-trial';
 import {isMyth,mythChoice,mythPower,mythSkills,trialPower,type MythMove,type MythState} from './pet-myths';
+import {pvpInitiativeSince,speedUnits} from './pet-initiative';
 import {isNature,petNatures,type NatureId} from './pet-natures';
 
 /** 灵宠斗法 (docs/PET_BATTLE.md): the numbers and the fight itself. Shared by the server, which fights with a random seed
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=50;
+export const battleRulesVersion=pvpInitiativeSince;
 export const arceusAllElementsSince=50;
 export const arceusRenewal={since:arceusAllElementsSince,heal:.30,attack:1.20,turns:3} as const;
 export const arceusPlateSince=48;
@@ -24,7 +25,7 @@ v44 撤回品级压制（gradeUntil，2026-12-13 群主「太强制性了影响�
  * v45 玩家白泽重做，白泽图减伤、观微回气、破妄穿防，取消瑞兽重生。
  * v46 宗主调整的技能与自制秘术以开战快照结算。
  * v47 基础失手率从 7% 降至 4%。v48 阿尔宙斯唤醒五方石板，旧战报保留旧属性和技能。v49 玩家白泽重新受五行克制减伤。
- * v50 阿尔宙斯开场采用全系，自我再生基础回气 30% 并暂时提高攻击。 */
+ * v50 阿尔宙斯开场采用全系，自我再生基础回气 30% 并暂时提高攻击。v51 统一普通 PvP 先手，雷纹白虎的基础速度由 10.8 调到 10.3。 */
 export const replayableFrom=2;
 /** 白泽的机制（v29 起，2026-12-12 宗主：白泽太弱了，加点机制）。洞悉万物：它的攻击不被五行克制减伤，对方的闪避（潜伏、扶摇、
  * 魂印以外的）对它无效；昆仑神火：会心几率翻倍（18% → 36%）；瑞兽不灭：复活以后本场攻击 ×1.2（神威）。斗法、约战、团体战和首领战里的灵宠
@@ -232,6 +233,9 @@ export const woundHealMs=Math.ceil(woundShare/battleRecovery.hour*3600000);
  * 它自己出过 25% 就能出征，营救也照旧；它自己再打一场，休养就结束。 */
 export const recoverShare=0.5;
 export const recoverLine=(max:number)=>Math.ceil(max*recoverShare);
+export const guardRecoveryShare=0.4;
+export const guardRecoveryLine=(max:number)=>Math.ceil(max*guardRecoveryShare);
+export const guardRecovering=(pet:{guardRecovery?:true},hp:{hp:number;max:number})=>!!pet.guardRecovery&&hp.hp<guardRecoveryLine(hp.max);
 /** The defaults; the owner may change all but `rounds` within battleLimitRange (lib/domain/pet-battle.ts limitsOf). 2026-12-11 起
  * （宗主要求）出征次数像体力一样攒着：最多 sortieCap 次，用掉的每 sortieEvery 分钟回来 1 次（之前每天 1 次、每周 3 次）；
  * 气血只靠时间从空到满要 fullMinutes 分钟（之前每小时 4%，约 25 小时）。 */
@@ -302,12 +306,10 @@ export const fineOf=(winner:{stage:FightStage;level:number},loser:{stage:FightSt
 /** 战意: what winning brings to the next activity. Coins and season points are worked out from the records. */
 export const battleSpirit={companion:2,talent:1.5,seasonPoints:1,affinity:5,knockout:10} as const;
 export const battleLogLimit=10;
-/** 喘口气 (2026-12-11, 宗主): a pet that just fought, either side, can neither set out nor be challenged for a while, so
- * one pet is never in two fights at once as the members see it. 3 minutes at first; the same day 1 minute, and the owner
- * may change it (restMinutes in the 斗法 limits, lib/domain/pet-battle.ts limitsOf). */
+/** Ordinary cooldown after an active sortie or arranged duel, not after passive defense. The owner can change it. */
 export const battleRestMs=battleLimits.restMinutes*60000;
 /** 首领战进行中（lib/domain/pet-raid.ts raidUntil）也算在斗：那一场结束结算以前，它不能出征，也不能被挑战。 */
-export const restingUntil=(pet:{fought?:number;raidUntil?:number;battleUntil?:number},L:Pick<BattleLimits,'restMinutes'>=battleLimits)=>Math.max((pet.fought??0)+L.restMinutes*60000,pet.raidUntil??0,pet.battleUntil??0);
+export const restingUntil=(pet:{fought?:number;lastActiveFight?:number|null;raidUntil?:number;battleUntil?:number},L:Pick<BattleLimits,'restMinutes'>=battleLimits)=>Math.max(pet.lastActiveFight===null?0:(pet.lastActiveFight??pet.fought??0)+L.restMinutes*60000,pet.raidUntil??0,pet.battleUntil??0);
 /** 守家不用喘口气（2026-12-13 宗主）：出征或守家打完马上能再守，只有正在首领战或自己出招的斗法里才守不了。 */
 export const defendBusyUntil=(pet:{raidUntil?:number;battleUntil?:number})=>Math.max(pet.raidUntil??0,pet.battleUntil??0);
 
@@ -679,6 +681,7 @@ export const puniPassives:{id:PuniSealId;name:string;effect:string;stage:FightSt
  {id:'seal_purity',name:'圣洁',effect:'自动免疫灼烧、中毒、麻痹、扑空与能力下降',stage:'ascend'},
 ];
 const puniActive:Skill[]=[petSkills.puni[0],sk('roar','旋灭裂空阵','伤害 ×1.7'),sk('regen','圣光吟诵','回复 25% 气血',4),petSkills.puni[3]];
+export const puniPassivesAt=(v:number=battleRulesVersion)=>v>=pvpInitiativeSince?puniPassives.map(s=>s.id==='seal_eternal'?{...s,effect:'普通斗法和约战不再改变出手顺序；对首领不生效。'}:s):puniPassives;
 export const hasPuniSeal=(f:Pick<Fighter,'kind'|'stage'>,id:PuniSealId,v:number=battleRulesVersion)=>v>=puniPassiveSince&&f.kind==='puni'&&puniPassives.some(s=>s.id===id&&stageRank[f.stage]>=stageRank[s.stage]);
 const sealEffects:Partial<Record<SkillId,SkillId>>={seal_void:'lurk',seal_element:'surge',seal_energy:'crouch',seal_life:'nourish',seal_cycle:'rebirth',seal_purity:'bliss'};
 export const skillEffectId=(id:SkillId):SkillId=>sealEffects[id]??id;
@@ -690,7 +693,8 @@ export const skillsAt=(kind:PetKind,stage:FightStage,v:number=battleRulesVersion
  if(kind==='puni'&&v>=23)return puniSkills.slice(0,puniSkillCount[stage]);
  const before=skillsBefore[kind],mid=skillsBetween[kind],base=before&&v<before.until?before.list:mid&&v>=mid.from&&v<mid.until?mid.list:petSkills[kind];
  const swap=skillSwaps[kind],list=swap&&v<swap.since?base.map((x,i)=>i===swap.slot?swap.old:x):base;
- return list.slice(0,skillCount[stage]);
+ const available=list.slice(0,skillCount[stage]);
+ return v>=pvpInitiativeSince?available.map(s=>s.effect.includes('第一回合抢先')?{...s,effect:s.effect.replace(/(?:，第一回合抢先(?:出手)?|第一回合抢先，)/,'')}:s):available;
 };
 // 旧技能按槽位承接。旧被动不能修炼，原先携带它的白泽改带主动大招。
 const baizeLegacy:Partial<Record<SkillId,SkillId>>={plume:'reveal',cry:'siphon',rebirth:'edict'};
@@ -991,6 +995,13 @@ type PuniMemory=Pick<Side,'hp'|'cd'|'burn'|'guard'|'weak'|'armor'|'slow'|'charge
 export type PuniEvent={id:PuniSealId;note:string;heal?:number;damage?:number;rise?:boolean};
 const memoryOf=(me:Side):PuniMemory=>({hp:me.hp,cd:{...me.cd},burn:me.burn,guard:me.guard,weak:me.weak,armor:me.armor,slow:me.slow,charged:me.charged,stunned:me.stunned,iced:me.iced,missed:me.missed,foiled:me.foiled,dodge:me.dodge,dodgeOdds:me.dodgeOdds,charm:me.charm});
 export function puniRemember(me:Side,v:number){if(v>=puniPassiveSince&&me.puni&&me.hp>0)me.puni.memory=memoryOf(me)}
+// Compare at full configured precision (four decimals); only true ties use the saved seed.
+export function pvpInitiative(a:Pick<Side,'spd'>,b:Pick<Side,'spd'>,rand:()=>number):0|1{
+ const dif=speedUnits(a.spd)-speedUnits(b.spd);
+ return dif>0?0:dif<0?1:rand()<.5?0:1;
+}
+// Domain-separate the tie coin from accuracy, critical hits and automatic move choice.
+export const pvpInitiativeRoll=(seed:number)=>seededRandom(seed^0x3c91d5a7);
 export const puniFirst=(me:Side,foe:Side,v:number)=>hasPuniSeal(me.f,'seal_eternal',v)&&!foe.f.bulk&&me.hp>foe.hp;
 export function puniEnter(me:Side,foe:Side,v:number):PuniEvent|undefined{
  if(v<puniPassiveSince||!me.puni||me.puni.entered)return;me.puni.entered=true;
@@ -1025,14 +1036,14 @@ export function puniTurnEnd(me:Side,foe:Side,v:number,rand:()=>number,emit:(e:Pu
  }
  puniRemember(me,v);
 }
-export function side(f:Fighter,v:number):Side{
+export function side(f:Fighter,v:number,options?:{raid?:true}):Side{
  const base=stageStats[f.stage],l=lean[f.kind],lv=levelFactor(f.level,v);
  const def=v>=6&&typeof f.defense==='number'&&Number.isFinite(f.defense)&&f.defense>0?f.defense:base.def*l.def*lv;
  // 性格 (v18): on top of everything else, the stored 开战防御 included, so a replay works it out the same way
  const n=v>=natureSince&&isNature(f.nature)?petNatures[f.nature]:{atk:0,def:0,spd:0,crit:0};
  const trial=f.practiceMyth&&isMyth(f.kind)?trialPower[f.kind][stageRank[f.stage]]:undefined;
  const factor=trial??powerOf(f.kind,f.stage,(f as {petId?:string}).petId==='boss'?Math.min(v,bossPowerV):v);
- const result:Side={f,atk:base.atk*l.atk*factor*edgeOf(f.kind,v)*lv*(1+(n.atk??0)),def:def*(1+(n.def??0)),spd:base.spd*l.spd*(1+(n.spd??0)),hp:Math.max(0,Math.min(f.max,Math.round(f.hp))),cd:{},burn:0,guard:0,weak:0,armor:0,slow:0,
+ const result:Side={f,atk:base.atk*l.atk*factor*edgeOf(f.kind,v)*lv*(1+(n.atk??0)),def:def*(1+(n.def??0)),spd:base.spd*(f.kind==='tiger'&&v>=pvpInitiativeSince&&!options?.raid?1.03:l.spd)*(1+(n.spd??0)),hp:Math.max(0,Math.min(f.max,Math.round(f.hp))),cd:{},burn:0,guard:0,weak:0,armor:0,slow:0,
   dodge:false,dodgeOdds:1,foiled:false,charged:false,stunned:false,reborn:false,lastHit:false,acted:false,critUp:n.crit??0};
  if(trial!==undefined)result.myth={phase:0};
  if(usesBook(f,v))result.insight=atlasActive(f,v)&&f.stage==='ascend'?(f.sheet?.atlas?.opening??1):0;
@@ -1154,7 +1165,9 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
  const hp=():[number,number]=>[s[0].hp,s[1].hp];
  let round=0;
  // v26: the order the first round drew holds for the whole fight; who has moved at all (偷袭)
- const turns=v>=turnOrderSince,moved=[false,false];let order:(0|1)[]|undefined;
+ const turns=v>=turnOrderSince,speedOpen=v>=pvpInitiativeSince,moved=[false,false];
+ const lead=speedOpen?pvpInitiative(s[0],s[1],pvpInitiativeRoll(seed)):undefined;
+ let order:(0|1)[]|undefined=lead===undefined?undefined:[lead,(1-lead) as 0|1];
  // 自动斗法的结算结果和旧版摘要须逐字一致。回放按原种子重算时才附带落空原因。
  const missed=(reason:NonNullable<BattleHit['missReason']>,charm=false):BattleHit=>{
   const h:BattleHit={damage:0,miss:true};
@@ -1274,10 +1287,12 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   round++;s[0].acted=s[1].acted=false;
   for(const i of [0,1] as const){const event=puniEnter(s[i],s[1-i as 0|1],v);if(event)passive(i,event)}
   const moves:[Skill,Skill]=[choose(s[0],s[1],rand,v),choose(s[1],s[0],rand,v)];
-  // A quick move goes first; otherwise the faster pet is more likely to, never sure to.
-  const quick=moves.map((move,i)=>!ruleFor(s[i].f,move.id,v)?.replace&&first.has(skillEffectId(move.id))),speed=(i:0|1)=>s[i].spd*(s[i].slow?0.6:1);
-  if(!turns||!order){const lead=quick[0]!==quick[1]?quick[0]:rand()<speed(0)/(speed(0)+speed(1));order=lead?[0,1]:[1,0]}
-  const soulLead=puniFirst(s[0],s[1],v)?0:puniFirst(s[1],s[0],v)?1:undefined;
+  if(!turns||!order){
+   // Legacy: a quick move goes first; otherwise speed is only a probability.
+   const quick=moves.map((move,i)=>!ruleFor(s[i].f,move.id,v)?.replace&&first.has(skillEffectId(move.id))),speed=(i:0|1)=>s[i].spd*(s[i].slow?0.6:1);
+   const quickLead=quick[0]!==quick[1]?quick[0]:rand()<speed(0)/(speed(0)+speed(1));order=quickLead?[0,1]:[1,0];
+  }
+  const soulLead=speedOpen?undefined:puniFirst(s[0],s[1],v)?0:puniFirst(s[1],s[0],v)?1:undefined;
   const actingOrder:(0|1)[]=soulLead===undefined?order:soulLead===0?[0,1]:[1,0];
   if(soulLead!==undefined)passive(soulLead,{id:'seal_eternal',note:'永恒魂印：气血占优，优先行动'});
   for(const i of actingOrder){if(over())break;act(i,moves[i])}

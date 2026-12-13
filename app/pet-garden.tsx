@@ -1,4 +1,5 @@
 'use client';
+import {petSpeedLabel} from '../lib/domain/pet-speed';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import type {ClubData} from '../lib/contracts/club';
@@ -79,12 +80,12 @@ function PetCard({pet,garden,ctx,onClose}:{pet:Pet;garden:PetGardenView;ctx:Ctx;
  const status=pet.away?`被 ${pet.away.byName} 羁押着，约 ${waitText(pet.away.left)}后回来。`:pet.wounded?'重伤中，气血回到 25% 就好。':pet.carried?'正跟着主人，别人挑战时由它迎战。':'在储物戒里歇着。';
  return <section className="pb-vitals pg-card" aria-label={(pet.name||label(pet.kind))+'的情况'}>
   <div className="pb-vitals-head"><b>{pet.name||label(pet.kind)}</b><span>{label(pet.kind)} · {battleElementLabel(pet.kind as never)} · {petStageNames[pet.stage]} Lv.{pet.level}</span></div>
-  {pet.nature&&<p className="pet-note">性格「{petNatures[pet.nature].name}」（{natureTierNames[petNatures[pet.nature].tier]}）：斗法和约战里{natureEffect(pet.nature)}。</p>}
+  {pet.nature&&<p className="pet-note"><b>{petSpeedLabel(pet)}</b> · 性格「{petNatures[pet.nature].name}」（{natureTierNames[petNatures[pet.nature].tier]}）：斗法和约战里{natureEffect(pet.nature)}。</p>}
   <div className="pb-vitals-head"><b>气血 {pet.hp}/{pet.max}</b>{pet.wounded&&<em className="hurt">重伤 · 没精神</em>}{pet.away&&<em className="hurt">被羁押</em>}<span>{pet.wins} 胜 {pet.losses} 负</span></div>
   <HpBar hp={pet.hp} max={pet.max}/>
   <p className="pet-note">{status}</p>
   {!garden.self&&battle&&<>
-   {fighters.length>1&&<label className="pet-desk-pick">出征的灵宠<select value={mine?.id??''} onChange={e=>setSendId(e.target.value)}>{fighters.map(p=><option key={p.id} value={p.id}>{p.name||label(p.kind)} · {petStageNames[p.stage]} · 气血 {battle.pets[p.id].hp}/{battle.pets[p.id].max}</option>)}</select></label>}
+   {fighters.length>1&&<label className="pet-desk-pick">出征的灵宠<select value={mine?.id??''} onChange={e=>setSendId(e.target.value)}>{fighters.map(p=><option key={p.id} value={p.id}>{p.name||label(p.kind)} · {petStageNames[p.stage]} · 气血 {battle.pets[p.id].hp}/{battle.pets[p.id].max} · {petSpeedLabel(p)}</option>)}</select></label>}
    <div className="pet-actions">
     {target&&<button type="button" className="primary" disabled={busy||!!why} onClick={()=>mine&&v&&go(()=>askChallenge(ctx.open,battle,mine,v,target))}>{why||`派「${mine?.name||label(mine?.kind??'')}」挑战它`}</button>}
    </div>

@@ -50,6 +50,8 @@ try{
  assert.match(page(),/满潮时收潮增伤 24%/);
  await change('对手第1位选择灵宠','trial/pixiu');assert.match(page(),/已有三珠时改为掷出三珠/);
  await change('对手第1位选择灵宠','trial/xiezhi');assert.match(page(),/连续同冷却/);
+ await change('性格','nimble');assert.ok(page().includes('速度 12.0848')&&page().includes('先手规则'));
+ await change('性格','calm');assert.ok(page().includes('速度 10.790'));
  await change('对手第1位选择灵宠','trial/qinglong');
  await change('形态','ascend');await click('重置配招');assert.ok(button('四海倒悬'));
  for(const [kind,newMove,oldMove] of [['dijiang','天山六律','天山鼓震'],['bifang','画地为烽','赤纹'],['fuzhu','四渎决堤','莲露回春']]){

@@ -105,6 +105,7 @@ try{
  assert.ok(forms.at(-1).description.includes('不会和现在的「勇猛」一样')&&forms.at(-1).description.includes('天纵（传说）'));
  await mount(data({items:[pet({stage:'adult',inNest:false,nature:'genius'})],natureItem:{name:'洗心丹',price:100}},50));
  assert.equal(button('羽币不够').props.disabled,true);
+ assert.match(page(),/速度 11\.130/);assert.ok(page().includes('先手规则')&&page().includes('等级不加速'));
  // 催灵火 from a 宗门赏赐 are burnt free, before any are bought.
  await mount(data({items:[pet()],nest:'e1',quicken:{name:'催灵火',price:200,held:2}}));
  await act(()=>button('宗门赏赐，还有 2 把').props.onClick());
@@ -184,7 +185,7 @@ try{
  assert.ok(page().includes('灵蛋里抽得到的共 5 种')&&page().includes('你已有 1 种'),'the gift-only axolotl is not counted');assert.ok(page().includes('焰尾灵狸已有 2 只'));assert.ok(page().includes('阿尔宙斯'));
  assert.ok(page().includes('首领战奖励 4 种')&&page().includes('昆仑白泽')&&page().includes('霜月白狼'),'the four boss-raid pets are listed as raid rewards');
  const cards=renderer.root.findAll(x=>x.props.className?.startsWith?.('pet-card pet-book-row')).map(text).join('');
- assert.ok(cards.includes('焰尾灵狸'));
+ assert.ok(cards.includes('焰尾灵狸'));assert.ok(cards.includes('基础速度 10.500')&&cards.includes('基础速度 11.500'));
  assert.ok(!page().includes('斗法品级'),'品级 withdrawn (2026-12-13): no grade guide or badges');
  assert.ok(!cards.includes('樱冠六角')&&!cards.includes('密探灵鸭')&&!cards.includes('皮皮'),'赠予限定灵宠不列入蛋池');
  assert.ok(page().includes('免费领取 · 灵蛋 80%'),'the odds from the shop');assert.ok(page().includes('宝可梦灵蛋 1%'));assert.ok(page().includes('斗法 +18%'));

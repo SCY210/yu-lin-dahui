@@ -2,22 +2,32 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import type {PetKind} from '../lib/domain/pet-catalog';
 import {petMaxHp,side,type FightStage} from '../lib/domain/pet-battle-rules';
+import {pvpInitiativeSince} from '../lib/domain/pet-initiative';
 import {applyDuelMove,duelElement,duelMovesAt,duelOutcome,duelWaitingFor,forfeitDuel,readySkills,startDuel,timeoutMove,type DuelFighter,type DuelState} from '../lib/domain/pet-duel-rules';
 
 const f=(kind:PetKind,stage:FightStage='adult',extra:Partial<DuelFighter>={}):DuelFighter=>{const max=petMaxHp(kind,stage,5);return {kind,stage,level:5,hp:max,max,petId:kind+'-'+stage,name:kind,...extra}};
 const duel=(a:DuelFighter[],b:DuelFighter[],seed=7,bv?:number)=>startDuel([{playerId:'A',pets:a},{playerId:'B',pets:b}],seed,bv);
 const play=(st:DuelState,i:0|1,skill:string)=>applyDuelMove(st,i,{type:'skill',skill:skill as never});
 
-test('约战: the faster lead moves first (the challenged side on a tie), then the two sides take turns; out of turn is refused',()=>{
+test('约战: the faster lead moves first, then the two sides take turns; out of turn is refused',()=>{
  const st=duel([f('qing')],[f('turtle')]);
  assert.ok(side(f('qing'),5).spd>side(f('turtle'),5).spd);assert.equal(st.turn,0);
- assert.equal(duel([f('fire')],[f('fire')]).turn,1,'equally fast: the challenged side');
  assert.throws(()=>play(st,1,'slam'),/还没轮到你/);
  play(st,0,'basic');assert.equal(st.turn,1);assert.equal(duelWaitingFor(st),1);
  play(st,1,'slam');assert.equal(st.turn,0);
  assert.throws(()=>play(st,0,'tailwind'),/用不了/,'a 化形 skill of a 成年 pet');
 });
 
+test('约战同速：旧房保留被挑战方先手；V51 按保存种子决定，双方都可能先手',()=>{
+ const a=[f('fire')],b=[f('fire')];
+ for(const seed of [0,1])assert.equal(duel(a,b,seed,pvpInitiativeSince-1).turn,1);
+ for(const [seed,lead] of [[0,0],[1,1]] as const){
+  const first=duel(a,b,seed,pvpInitiativeSince);
+  assert.equal(first.turn,lead);
+  assert.deepEqual(duel(a,b,seed,pvpInitiativeSince),first);
+  play(first,lead,'basic');assert.equal(first.turn,1-lead);
+ }
+});
 test('克制 counts for more: ×1.3 and ×0.77',()=>{
  assert.deepEqual([duelElement('water','fire'),duelElement('fire','water'),duelElement('fire','fire')],[1.3,0.77,1]);
 });

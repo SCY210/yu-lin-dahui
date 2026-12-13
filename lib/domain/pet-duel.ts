@@ -6,7 +6,7 @@ import {countedGames,gamesOf,holding,isHiddenPet,member} from './pets';
 import {activeCapture} from './pet-capture-rules';
 import {gainPetAffinity,petInfo,petAffinityOf,petLevelOf,type PetRecord} from './pet-catalog';
 import {winnerHp,battleSpirit,restingUntil,sortieShare,stageRank,winShare,woundHealAt,type FightStage} from './pet-battle-rules';
-import {addTally,fightStage,hpRate,isWounded,keepSorties,limitsOf,petHp,rival,setFight,sortieBlock} from './pet-battle';
+import {addTally,fightStage,hpRate,isWounded,keepSorties,limitsOf,petHp,rival,recordPetFight,sortieBlock} from './pet-battle';
 import {duelSizes,duelWaitingFor,type DuelFighter,type DuelSize,type DuelState} from './pet-duel-rules';
 import {duelInviteMs,duelLogLimit,duelOf,duelsKept,duelsOf,liveDuel,type PetDuel,type PetDuelLog} from './pet-duel-store';
 import {fail,type Account,type Player,type State} from './types';
@@ -138,7 +138,7 @@ export function settlePetDuel(s:State,duelId:string,st:DuelState,now:number):Pet
    const pet:PetRecord|undefined=h.items.find(y=>y.id===x.petId);if(!pet)return;
    const before={hp:x.f.hp,max:x.f.max};
    // 赢了回血: the winner's pets still standing get back half of their 气血上限 (both sides set out in 约战)
-   if(!late){setFight(pet,before,i===won&&x.hp>0?winnerHp(0,before.hp,x.hp,before.max):x.hp,now,rate);pet.fought=now}
+   if(!late)recordPetFight(pet,before,i===won&&x.hp>0?winnerHp(0,before.hp,x.hp,before.max):x.hp,now,rate,'active');
    if(x.hp<=0){if(!late)pet.wounds=[...(pet.wounds??[]).slice(-4),{at:now,heals:woundHealAt(0,before.max,now,rate)}];if(i===lost)coins+=battleSpirit.knockout*winShare(stageAt(top(won)),x.f.stage)}
    if(!played(i as 0|1,k))return;
    if(i===won){if(!late)pet.spirits=[...(pet.spirits??[]).slice(-4),now];gainPetAffinity(pet,Math.round(battleSpirit.affinity*winShare(x.f.stage,stageAt(top(lost)))));pet.wins=(pet.wins??0)+1}

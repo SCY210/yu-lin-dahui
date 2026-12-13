@@ -88,9 +88,13 @@ test('防守阵容：团体战按阵容的先后上场，不够的照原来补�
  hurt(qing,now);
  assert.deepEqual(order(),[fire.id,water.id],'one hurt is left out');
  // 团战阵容 (宗主 2026-12-13): the others see the same order, without the names
+ fire.nature='nimble';water.nature='steady';
  const seen=petBattleView(s,acct(s,'A'),realmLedger(s,now),now).opponents.find(o=>o.playerId==='C')!;
  assert.deepEqual(seen.lineup.map(x=>x.kind),[fire.kind,water.kind]);assert.equal(seen.team,2);
  assert.ok(seen.lineup.every(x=>x.stage==='baby'&&x.max>0&&!('name' in x)&&!('id' in x)));
+ assert.deepEqual(seen.lineup.map(x=>x.speed),[11.76,9.118]);
+ assert.equal(seen.speed,11.76,'实际替补守方，不是重伤的原首发');
+ assert.ok([seen,...seen.lineup].every(x=>!('nature' in x)&&!('petId' in x)),'只公开已出场的速度');
 });
 
 test('自己出招期间临时换守，归队只按当前阵容，不覆盖中途换人或取消',async()=>{

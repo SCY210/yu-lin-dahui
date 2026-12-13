@@ -1,9 +1,11 @@
 'use client';
+import {petSpeedLabel,speedText} from '../lib/domain/pet-speed';
+import {SpeedHelp,leadNote} from './pet-speed';
 import {lazy,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
-import {baseMissChance,critRule,guardLineupMax,winnerHpAt,winnerMaxSince,winnerMaxShare,winnerHealSince,clearImmune,battleRecovery,battleRulesVersion,replayableFrom,battleSpirit,fineOf,levelBully,levelShare,rewardShare,stageRank,elementFactor,battleElementLabel,fight,recoverLine,recoverShare,sortieShare,msToReach,woundLine,woundShare,hourShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
+import {baseMissChance,critRule,guardLineupMax,winnerHpAt,winnerMaxSince,winnerMaxShare,winnerHealSince,clearImmune,battleRecovery,battleRulesVersion,replayableFrom,battleSpirit,fineOf,levelBully,levelShare,rewardShare,stageRank,elementFactor,battleElementLabel,fight,recoverLine,recoverShare,guardRecoveryLine,guardRecoveryShare,sortieShare,msToReach,woundLine,woundShare,hourShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
 import {PetMark,PetOption} from './pet-mark';
 import {ropeLine} from '../lib/client/rope-result';
 import {holdReplayOpen} from '../lib/client/pet-news';
@@ -86,6 +88,7 @@ export function PetVitals({pet,battle,balance,open,busy,feed}:{pet:Pet;battle:Ba
   <p className="pet-note">{v.wounded?`重伤中：气血回到 ${woundLine(v.max)}（${Math.round(woundShare*100)}%）就好，不用回满；不用管约 ${waitText(msToReach(v.hp,woundLine(v.max),v.max,hourShare(battle.limits),0,regenLeft>0?[{from:0,until:regenLeft}]:undefined))}，喂灵果、服回春丹更快。在那之前开始的活动里它不算携带（没有陪伴羽币、天赋和道缘加成）。`:full?'气血是满的。':`不用管也会慢慢恢复，再过约 ${waitText(v.full)} 回满。`}
    {regenLeft>0&&!full?` 回元丹生效中（还剩约 ${waitText(regenLeft)}），回气血 ×2。`:''}
    {v.recovering?` 气血回到 ${recoverLine(v.max)}（${Math.round(recoverShare*100)}%）之前，别人不能挑战它。`:''}
+   {!v.recovering&&v.guardRecovering?` 守家休养中：气血回到 ${guardRecoveryLine(v.max)}（${Math.round(guardRecoveryShare*100)}%）就能再守家；气血达到 ${Math.round(sortieShare*100)}% 仍可主动出征。`:''}
    {v.spirit?` 带着战意：下一场活动陪伴羽币 ×${battleSpirit.companion}、天赋羽币 ×${battleSpirit.talent}，每赢一局多 ${battleSpirit.seasonPoints} 季度积分。`:''}</p>
   {/* 整齐一点 (宗主 2026-12-11): full and unhurt, neither pill can be taken, so no pills. 2026-12-13: the pills are icons,
       in one row with 灵果、蟠桃 and feeding (feed, from the pet panel) */}
@@ -104,7 +107,7 @@ export function unfitFor(battle:BattleView,v:Fighter|undefined){
 }
 /** Why this opponent cannot be challenged by that pet, if it cannot. */
 export function offReason(o:Opponent){
- return o.wounded?'重伤中':o.recovering?'重伤后休养中':o.fighting?'正在斗法':o.tired?'今天被挑战够了':'';
+ return o.wounded?'重伤中':o.recovering?'重伤后休养中':o.guardRecovering?`守家休养中（未到 ${Math.round(guardRecoveryShare*100)}%）`:o.fighting?'正在斗法':o.tired?'今天被挑战够了':'';
 }
 /** The pet to send by default: the one carried, if it may fight. */
 export function fightersOf(data:ClubData,battle:BattleView){
@@ -123,38 +126,38 @@ export function stakes(mine:Rank,theirs:Rank,fineBase?:number){
 export const manualNote=(n:number)=>`自己出招：在约战房间里每一招自己选，每招 20 秒，没选就自动帮你出；离开房间 20 秒，剩下的自动打完。对方的灵宠自动出招。用约战的规则（克制 ×1.3），${n>1?'每边一次一只在场，倒下了换下一只。':'一只对一只。'}只占 1 次出征次数；赢的一方上场的回满气血，输的一方倒下的重伤。`;
 export function askChallenge(open:CardContext['open'],battle:BattleView,mine:Pet,v:Fighter,o:Opponent,manual=false){
  if(manual)return open('自己出招 · 单挑','petBattle',{targetId:o.playerId,petId:mine.id,manual:true},[],x=>({targetId:x.targetId,petId:x.petId,manual:true}),
-  `派「${mine.name||label(mine.kind)}」（${petStageNames[mine.stage]} Lv.${mine.level}，气血 ${v.hp}/${v.max}）去挑战 ${o.name} 的${label(o.kind)}（${petStageNames[o.stage]} Lv.${o.level}，气血 ${o.hp}/${o.max}）。${battleElementLabel(mine.kind as never)}对${battleElementLabel(o.kind as never)}，${relation(mine.kind,o.kind)}。${manualNote(1)}赢了击倒对方得 ${battle.rewards?.knockout??battleSpirit.knockout} 羽币；出征输了扣羽币，以大欺小照样打折。出征次数还剩 ${sortiesOf(battle).left}/${battle.limits.sortieCap}。`);
+  `派「${mine.name||label(mine.kind)}」（${petStageNames[mine.stage]} Lv.${mine.level}，气血 ${v.hp}/${v.max}）去挑战 ${o.name} 的${label(o.kind)}（${petStageNames[o.stage]} Lv.${o.level}，气血 ${o.hp}/${o.max}）。${battleElementLabel(mine.kind as never)}对${battleElementLabel(o.kind as never)}，${relation(mine.kind,o.kind)}。${leadNote(mine,o.speed)}${manualNote(1)}赢了击倒对方得 ${battle.rewards?.knockout??battleSpirit.knockout} 羽币；出征输了扣羽币，以大欺小照样打折。出征次数还剩 ${sortiesOf(battle).left}/${battle.limits.sortieCap}。`);
  open('派灵宠出征','petBattle',{targetId:o.playerId,petId:mine.id},[],x=>({targetId:x.targetId,petId:x.petId}),
-  `派「${mine.name||label(mine.kind)}」（${petStageNames[mine.stage]} Lv.${mine.level}，气血 ${v.hp}/${v.max}）去挑战 ${o.name} 的${label(o.kind)}${o.standIn?'（带着的那只重伤了，由它替补守家）':''}（${petStageNames[o.stage]} Lv.${o.level}，气血 ${o.hp}/${o.max}）。${battleElementLabel(mine.kind as never)}对${battleElementLabel(o.kind as never)}，${relation(mine.kind,o.kind)}。打完不会回满血，被打空就重伤、缺席下一场活动；${stakes({stage:mine.stage as FightStage,level:mine.level},{stage:o.stage,level:o.level},battle.rewards?.fine)}出征次数还剩 ${sortiesOf(battle).left}/${battle.limits.sortieCap}，用掉的每 ${battle.limits.sortieEvery} 分钟回来 1 次。`);
+  `派「${mine.name||label(mine.kind)}」（${petStageNames[mine.stage]} Lv.${mine.level}，气血 ${v.hp}/${v.max}）去挑战 ${o.name} 的${label(o.kind)}${o.standIn?'（带着的那只重伤了，由它替补守家）':''}（${petStageNames[o.stage]} Lv.${o.level}，气血 ${o.hp}/${o.max}）。${battleElementLabel(mine.kind as never)}对${battleElementLabel(o.kind as never)}，${relation(mine.kind,o.kind)}。${leadNote(mine,o.speed)}打完不会回满血，被打空就重伤、缺席下一场活动；${stakes({stage:mine.stage as FightStage,level:mine.level},{stage:o.stage,level:o.level},battle.rewards?.fine)}出征次数还剩 ${sortiesOf(battle).left}/${battle.limits.sortieCap}，用掉的每 ${battle.limits.sortieEvery} 分钟回来 1 次。`);
 }
 /** 团体斗法 (2026-12-11 宗主): 2–3 of one's own against as many of theirs. 自己排出场顺序 (宗主 2026-12-12): the order
  * they are ticked in is the order they come on (the pet picked to set out, then the rest, ticked to begin with). */
 export function askTeam(open:CardContext['open'],battle:BattleView,mine:Pet,fit:Pet[],o:Opponent,manual=false){
  const most=Math.min(3,o.team??0,fit.length),order=[mine,...fit.filter(p=>p.id!==mine.id)],R=battle.rewards??{knockout:battleSpirit.knockout,affinity:battleSpirit.affinity,fine:5};
  open(manual?'自己出招 · 团体斗法':'团体斗法','petBattle',{targetId:o.playerId,team:order.slice(0,most).map(p=>p.id),...(manual?{manual:true}:{})},
-  [{key:'team',label:`派哪几只、谁先上（2–${most} 只，按勾选的先后上场）`,type:'checklist',ordered:true,options:order.map(p=>[p.id,`${p.name||label(p.kind)} · ${petStageNames[p.stage]} Lv.${p.level} · 气血 ${battle.pets[p.id].hp}/${battle.pets[p.id].max}`] as [string,string]),
-   optionView:id=>{const p=order.find(x=>x.id===id)!;return <PetOption kind={p.kind} stage={p.stage} name={p.name||label(p.kind)} note={`${petStageNames[p.stage]} Lv.${p.level} · 气血 ${battle.pets[p.id].hp}/${battle.pets[p.id].max}`}/>}}],
+  [{key:'team',label:`派哪几只、谁先上（2–${most} 只，按勾选的先后上场）`,type:'checklist',ordered:true,options:order.map(p=>[p.id,`${p.name||label(p.kind)} · ${petStageNames[p.stage]} Lv.${p.level} · 气血 ${battle.pets[p.id].hp}/${battle.pets[p.id].max} · ${petSpeedLabel(p)}`] as [string,string]),
+   optionView:id=>{const p=order.find(x=>x.id===id)!;return <PetOption kind={p.kind} stage={p.stage} name={p.name||label(p.kind)} note={`${petStageNames[p.stage]} Lv.${p.level} · 气血 ${battle.pets[p.id].hp}/${battle.pets[p.id].max} · ${petSpeedLabel(p)}`}/>}}],
   x=>{const ids=[...new Set((x.team as string[]|undefined)??[])].filter(id=>order.some(p=>p.id===id));
    if(ids.length<2)throw new Error('团体战至少派 2 只');if(ids.length>most)throw new Error(`最多派 ${most} 只（对方能应战的有 ${o.team??0} 只）`);
    return {targetId:x.targetId,petId:ids[0],team:ids,...(manual?{manual:true}:{})}},
   `圆圈里的数字是上场顺序：先取消再按想要的先后勾选，就能自己排。派几只就和 ${o.name} 同样只数的灵宠打（对方设了防守阵容就按阵容的先后，没设就由带着守家的那只打头阵，其余按亲密）。`+
-  ((o.lineup?.length??0)>1?`${o.name}现在的团战阵容：${lineupText(o)}；派 2 只就对上前 2 只。`:'')+(manual?manualNote(2):`全自动，用约战的规则：每边一次一只在场，倒下了换下一只，直到一边全倒。只占 1 次出征次数，上场的每只打完都要喘口气；输的一方倒下的会重伤，赢的一方上场的（倒下的也算）都回满气血。`)+
+  ((o.lineup?.length??0)>1?`${o.name}现在的团战阵容：${lineupText(o)}；派 2 只就对上前 2 只。`:'')+(manual?manualNote(2):`全自动，用约战的规则：每边一次一只在场，倒下了换下一只，直到一边全倒。只占 1 次出征次数，出征方上场的灵宠打完按原规则喘口气；输的一方倒下的会重伤，赢的一方上场的（倒下的也算）都回满气血。`)+
   `赢了按净击倒算羽币：击倒对方的只数减去自己倒下的只数，每只 ${R.knockout} 羽币（最少 0），上场的每只亲密 +${R.affinity}、得战意；一只都没倒就赢，另加 ${Math.round(R.knockout*teamRules.sweepShare)} × 只数 羽币。出征输了扣 ${R.fine} × 只数 羽币。以大欺小按双方最强的那只比，照样打折。`);
 }
 /** 团战阵容 (宗主 2026-12-13): who would defend a 团体斗法 now, in their order (lib/domain/pet-battle.ts teamGuards). */
 function FoeLineup({o}:{o:Opponent}){
  const xs=o.lineup??[];if(xs.length<2)return null;
- return <div className="pb-lineup" role="group" aria-label={`${o.name}的团战阵容`}><small>团战阵容</small><div>{xs.map((x,i)=>
-  <span key={i} title={`${i+1}. ${label(x.kind)} · ${petStageNames[x.stage]} Lv.${x.level} · 气血 ${x.hp}/${x.max}`}><i>{i+1}</i><PetMark kind={x.kind} stage={x.stage} size="ring"/><small>Lv.{x.level}</small><HpBar hp={x.hp} max={x.max} small/></span>)}</div></div>;
+ return <div className="pb-lineup" role="group" aria-label={`${o.name}的团战阵容`}><small>团战阵容{xs[0].speed?' · 首发速度 '+speedText(xs[0].speed):''}</small><div>{xs.map((x,i)=>
+  <span key={i} title={`${i+1}. ${label(x.kind)} · ${petStageNames[x.stage]} Lv.${x.level} · 气血 ${x.hp}/${x.max}${x.speed?' · 速度 '+speedText(x.speed):''}`}><i>{i+1}</i><PetMark kind={x.kind} stage={x.stage} size="ring"/><small>Lv.{x.level}</small><HpBar hp={x.hp} max={x.max} small/></span>)}</div></div>;
 }
-const lineupText=(o:Opponent)=>(o.lineup??[]).map((x,i)=>`${i+1}. ${label(x.kind)}（${petStageNames[x.stage]} Lv.${x.level}，气血 ${x.hp}/${x.max}）`).join('、');
+const lineupText=(o:Opponent)=>(o.lineup??[]).map((x,i)=>`${i+1}. ${label(x.kind)}（${petStageNames[x.stage]} Lv.${x.level}，气血 ${x.hp}/${x.max}${x.speed?'，速度 '+speedText(x.speed):''}）`).join('、');
 /** 防守阵容 (宗主 2026-12-12): up to three of one's own, in the order they defend (lib/domain/pet-battle.ts guardOf,
  * teamGuards); none set, the one carried defends and in 团体战 the rest come by 亲密. The order is the order ticked. */
 function GuardLineup({battle,fighters,open,busy}:{battle:BattleView;fighters:Pet[];open:CardContext['open'];busy:boolean}){
  const set=(battle.guards??[]).flatMap(id=>fighters.filter(p=>p.id===id));
  const ask=()=>open('防守阵容','petGuards',{petIds:set.map(p=>p.id)},
-  [{key:'petIds',label:`谁守家、谁先上（最多 ${guardLineupMax} 只，按勾选的先后）`,type:'checklist',ordered:true,options:fighters.map(p=>[p.id,`${p.name||label(p.kind)} · ${petStageNames[p.stage]} Lv.${p.level}`] as [string,string]),
-   optionView:id=>{const p=fighters.find(x=>x.id===id)!;return <PetOption kind={p.kind} stage={p.stage} name={p.name||label(p.kind)} note={`${petStageNames[p.stage]} Lv.${p.level}`}/>}}],
+  [{key:'petIds',label:`谁守家、谁先上（最多 ${guardLineupMax} 只，按勾选的先后）`,type:'checklist',ordered:true,options:fighters.map(p=>[p.id,`${p.name||label(p.kind)} · ${petStageNames[p.stage]} Lv.${p.level} · ${petSpeedLabel(p)}`] as [string,string]),
+   optionView:id=>{const p=fighters.find(x=>x.id===id)!;return <PetOption kind={p.kind} stage={p.stage} name={p.name||label(p.kind)} note={`${petStageNames[p.stage]} Lv.${p.level} · ${petSpeedLabel(p)}`}/>}}],
   x=>{const ids=[...new Set((x.petIds as string[]|undefined)??[])].filter(id=>fighters.some(p=>p.id===id));
    if(ids.length>guardLineupMax)throw new Error(`防守阵容最多 ${guardLineupMax} 只`);return {petIds:ids}},
   `别人来挑战你时，按这里的先后守家：单挑由第一只能打的守（重伤或休养的跳过，换下一只）；团体战按这个顺序上场，不够的再按亲密补上。圆圈里的数字是先后，先取消再按想要的先后勾选就能调整。一只都不勾就是取消，照原来由带着的那只守家。`);
@@ -248,7 +251,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active,onTarn}:BattlePr
    {enterTarn}<button type="button" aria-pressed={showing!=='practice'} onClick={()=>setPart('auto')}>自动斗法</button>{practiceTab}
   </div>
   {practice||<><div className="pb-head"><b>还没有能出征的灵宠</b>{news}</div><p className="pet-note">灵蛋破壳以后就能派它去和球友的灵宠斗法。先去球友的灵宠园逛逛吧。</p>
-  {battle.opponents.length>0&&<ul className="pb-opponents">{battle.opponents.map(o=><li key={o.playerId}><PetMark kind={o.kind} stage={o.stage} size="ring"/><div><b>{o.name}</b><small>{label(o.kind)} · {petStageNames[o.stage]} Lv.{o.level}{o.standIn?' · 替补守家':''}</small></div>
+  {battle.opponents.length>0&&<ul className="pb-opponents">{battle.opponents.map(o=><li key={o.playerId}><PetMark kind={o.kind} stage={o.stage} size="ring"/><div><b>{o.name}</b><small>{label(o.kind)} · {petStageNames[o.stage]} Lv.{o.level}{o.speed?' · 速度 '+speedText(o.speed):''}{o.standIn?' · 替补守家':''}</small></div>
    <div className="pet-actions"><button type="button" className="ghost" onClick={()=>setVisit(o.playerId)}>光顾</button></div></li>)}</ul>}
   {garden}</>}
  </section>:null;
@@ -268,7 +271,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active,onTarn}:BattlePr
  const showLineup=team||!canTeam;
  // the one button that sets out against `o`: 团体战 · N 对 N in team mode, else 单挑 (挑战 when no team is possible)
  const goButton=(o:Opponent,cls:string)=>{const off=offReason(o);
-  if(team){const n=Math.min(3,o.team??0,fit.length);return <button type="button" className={cls+' pb-team-go'} disabled={busy||!!why||n<2} onClick={()=>teamUp(o)}>{n<2?'对方只有 1 只能应战':`团体战 · ${n} 对 ${n}`}</button>}
+  if(team){const n=Math.min(3,o.team??0,fit.length);return <button type="button" className={cls+' pb-team-go'} disabled={busy||!!why||n<2} onClick={()=>teamUp(o)}>{n<2?(n===0?'对方暂时不能应战':'对方只有 1 只能应战'):`团体战 · ${n} 对 ${n}`}</button>}
   return <button type="button" className={'secondary '+cls} disabled={busy||!!why||!!off} onClick={()=>challenge(o)}>{off||(canTeam?'单挑':'挑战')}</button>};
  const replayBox=replay&&<PetBattleReplay key={replay.id} log={replay} onClose={closeReplay}/>;
  if(!active)return replayBox||null;
@@ -287,6 +290,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active,onTarn}:BattlePr
   {mine&&v&&<div className={'pb-me'+(v.wounded?' hurt':'')}>
    <div className="pb-me-pet"><PetMark kind={mine.kind} stage={mine.stage} size="entry"/></div>
    <div className="pb-me-info"><b>{mine.name||label(mine.kind)}{news}</b><small>{label(mine.kind)} · {petStageNames[mine.stage]} Lv.{mine.level} · {battleElementLabel(mine.kind as never)}</small>
+    <small className="pet-speed">{petSpeedLabel(mine)}</small>
     <div className="pb-me-hp"><HpBar hp={v.hp} max={v.max}/><span>{v.hp}/{v.max}</span></div></div>
    <div className="pb-me-foot"><span className="pb-pips" aria-hidden="true">{Array.from({length:sorties.cap},(_,i)=><i key={i} className={i<sorties.left?'on':''}/>)}</span>
     <b>还能出征 {sorties.left}/{sorties.cap} 次</b>{sorties.next&&<small>约 {waitText(Math.max(0,sorties.next-clock))}后回来 1 次</small>}<small className="pb-me-record">{v.wins} 胜 {v.losses} 负</small></div>
@@ -294,7 +298,8 @@ function BattleSection({data,battle,open,run,busy,viewId,active,onTarn}:BattlePr
   {/* why it cannot set out, right under its own card */}
   {why&&!pending&&<p className="pet-note pb-why">{why}，现在不能出征。</p>}
   {fighters.length>1&&<div className="pb-pick" role="group" aria-label="出征的灵宠"><small>换出征的灵宠</small><div>{fighters.map(p=>{const f=battle.pets[p.id];
-   return <button key={p.id} type="button" aria-pressed={p.id===mine?.id} onClick={()=>setPick(p.id)}><PetMark kind={p.kind} stage={p.stage} size="ring"/><span>{p.name||label(p.kind)}<HpBar hp={f.hp} max={f.max} small/></span></button>})}</div></div>}
+   return <button key={p.id} type="button" aria-pressed={p.id===mine?.id} onClick={()=>setPick(p.id)}><PetMark kind={p.kind} stage={p.stage} size="ring"/><span>{p.name||label(p.kind)}<small className="pet-speed">{petSpeedLabel(p)}</small><HpBar hp={f.hp} max={f.max} small/></span></button>})}</div></div>}
+  <SpeedHelp/>
   <GuardLineup battle={battle} fighters={fighters} open={open} busy={busy}/>
   {pending&&<div className="pb-manual"><span>和{pending.targetName}自己出招的斗法还没打完{pending.size>1?`（${pending.size} 对 ${pending.size}）`:''}</span><button type="button" className="primary" onClick={()=>openDuelRoom('battle:'+pending.id)}>继续</button></div>}
   {battle.opponents.length?<><div className="pb-sub-row"><h3 className="pb-sub">挑战谁 <small>{opponents.length} 位球友带着灵宠</small></h3>
@@ -309,13 +314,14 @@ function BattleSection({data,battle,open,run,busy,viewId,active,onTarn}:BattlePr
    </div>
    {team&&<p className="pb-team-note">团体战：派 2–3 只轮流上场，对方也派同样只数；只算 1 次出征，赢了按击倒只数减自己倒下的只数给羽币。</p>}
    {view==='list'?<ul className="pb-opponents">{listed.map(o=>
-    <li key={o.playerId}><PetMark kind={o.kind} stage={o.stage} size="ring"/><div><b>{o.name}</b><small>{label(o.kind)} · {petStageNames[o.stage]} Lv.{o.level}{o.standIn?' · 替补守家':''}{mine?` · ${relation(mine.kind,o.kind)}`:''}</small><HpBar hp={o.hp} max={o.max} small/>{showLineup&&<FoeLineup o={o}/>}</div>
+    <li key={o.playerId}><PetMark kind={o.kind} stage={o.stage} size="ring"/><div><b>{o.name}</b><small>{label(o.kind)} · {petStageNames[o.stage]} Lv.{o.level}{o.speed?' · 速度 '+speedText(o.speed):''}{o.standIn?' · 替补守家':''}{mine?` · ${relation(mine.kind,o.kind)}`:''}</small><HpBar hp={o.hp} max={o.max} small/>{showLineup&&<FoeLineup o={o}/>}</div>
      <div className="pet-actions"><button type="button" className="ghost" onClick={()=>setVisit(o.playerId)}>光顾</button>{goButton(o,'')}</div></li>)}</ul>
    :<ul className={'pb-foes'+(team?' team':'')}>{listed.map(o=>{
    const off=offReason(o),f=mine?elementFactor(mine.kind as never,o.kind as never):1;
    return <li key={o.playerId} className={off?'off':''}>
     <button type="button" className="pb-foe-visit" onClick={()=>setVisit(o.playerId)}>光顾</button>
     <PetMark kind={o.kind} stage={o.stage} size="entry"/><b>{o.name}</b><small>{label(o.kind)} · {petStageNames[o.stage]} Lv.{o.level}</small>
+    {o.speed!==undefined&&<small className="pet-speed">速度 {speedText(o.speed)}</small>}
     <div className="pb-tags">{mine&&<em className={f>1?'up':f<1?'down':''}>{relation(mine.kind,o.kind)}</em>}{o.standIn&&<em>替补守家</em>}</div>
     <HpBar hp={o.hp} max={o.max} small/>
     {showLineup&&<FoeLineup o={o}/>}
@@ -327,7 +333,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active,onTarn}:BattlePr
    <button type="button" className="ghost pb-replay-go" onClick={()=>setReplayId(b.id)}>回放</button></div></li>})}</ul>
    {battle.battles.length>shownLogs&&<button type="button" className="ghost pb-more" aria-expanded={allLogs} onClick={()=>setAllLogs(x=>!x)}>{allLogs?`只看最近 ${shownLogs} 场`:`看全部 ${battle.battles.length} 场`}</button>}</>}
   <Fold label="斗法规则" note="出征次数、击倒和会心">
-   <p className="pet-note">规则：出征次数最多攒 {battle.limits.sortieCap} 次，用掉的每 {battle.limits.sortieEvery} 分钟回来 1 次；气血不用管 {waitText(battle.limits.fullMinutes*60000)}从空到满；不限品阶；不限每天被挑战次数；出征打完一场{(battle.limits.restMinutes??1)>0?`喘口气 ${battle.limits.restMinutes??1} 分钟才能再出征`:'不用等就能再出征'}，守家不用等；活动进行中也能斗法。击倒对方多得 {battle.rewards?.knockout??battleSpirit.knockout} 羽币，赢了亲密 +{battle.rewards?.affinity??battleSpirit.affinity}，出征输了扣 {battle.rewards?.fine??5} 羽币；高品阶打赢低品阶，羽币和亲密减半，高两阶只得三分之一。</p>
+   <p className="pet-note">规则：出征次数最多攒 {battle.limits.sortieCap} 次，用掉的每 {battle.limits.sortieEvery} 分钟回来 1 次；气血不用管 {waitText(battle.limits.fullMinutes*60000)}从空到满；不限品阶；不限每天被挑战次数；出征打完一场{(battle.limits.restMinutes??1)>0?`喘口气 ${battle.limits.restMinutes??1} 分钟才能再出征`:'不用等就能再出征'}，被动守家不会重算冷却；守家实际掉血且未倒地、低于 40% 的灵宠暂不应战，倒地仍要恢复到 50% 才能被挑战；主动出征仍只要求 25% 气血并符合原条件。活动进行中也能斗法。击倒对方多得 {battle.rewards?.knockout??battleSpirit.knockout} 羽币，赢了亲密 +{battle.rewards?.affinity??battleSpirit.affinity}，出征输了扣 {battle.rewards?.fine??5} 羽币；高品阶打赢低品阶，羽币和亲密减半，高两阶只得三分之一。</p>
    <p className="pet-note">{critText}</p>
   </Fold>
   </>}
@@ -410,7 +416,7 @@ function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;ope
  const L=battle.limits;
  const limits=()=>open('出征次数、冷却和回血','petBattleLimits',{sortieCap:L.sortieCap,sortieEvery:L.sortieEvery,fullMinutes:L.fullMinutes,challengedPerDay:L.challengedPerDay,restMinutes:L.restMinutes??1},[
    {key:'sortieCap',label:'出征次数最多攒几次',type:'number',min:1,max:20,step:1},{key:'sortieEvery',label:'用掉的出征次数每几分钟回来 1 次',type:'number',min:1,max:720,step:1},
-   {key:'fullMinutes',label:'气血只靠时间从空到满要几分钟',type:'number',min:10,max:4320,step:1},{key:'restMinutes',label:'出征打完一场喘口气（冷却）几分钟，0 是不用等；守家不用等',type:'number',min:0,max:120,step:1}],
+   {key:'fullMinutes',label:'气血只靠时间从空到满要几分钟',type:'number',min:10,max:4320,step:1},{key:'restMinutes',label:'出征打完一场喘口气（冷却）几分钟，0 是不用等；被动守家不重算',type:'number',min:0,max:120,step:1}],
   x=>({sortieCap:Number(x.sortieCap),sortieEvery:Number(x.sortieEvery),fullMinutes:Number(x.fullMinutes),challengedPerDay:Number(x.challengedPerDay??L.challengedPerDay),restMinutes:Number(x.restMinutes)}),'马上生效，对所有球友都一样。回血按气血上限的比例算，幼崽、成年、化形都一样快；带着打球、灵果和丹药另外回血。营救不占出征次数。会记入宗门事务记录。');
  const R=battle.rewards??{knockout:battleSpirit.knockout,affinity:battleSpirit.affinity,fine:5};
  const rewards=()=>open('斗法奖励','petBattleRewards',{knockout:R.knockout,affinity:R.affinity,fine:R.fine},[

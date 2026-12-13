@@ -155,7 +155,7 @@ function home(pet:PetRecord,now:number){if(activeCapture(pet,now))fail('它被�
 
 /** 进化（长成成年、化形、破境丹）以后气血回满、重伤解除：气血上限变大了，旧的气血不再算数（2026-12-10 修）。 */
 function evolved(pet:PetRecord,now:number){
- delete pet.fight;
+ delete pet.fight;delete pet.guardRecovery;
  if(pet.wounds?.some(w=>w.cured===undefined))pet.wounds=pet.wounds.map(w=>w.cured===undefined?{...w,cured:now}:w);
 }
 export function member(s:State,a:Account,doing:string){

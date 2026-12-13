@@ -7,9 +7,11 @@ import {nextAliasEnd} from './domain/alias';
 import {practiceState} from './domain/pet-practice-clock';
 import {madridDateTime,madridEpoch} from './time-planning';
 import {limitsOf,sortieState} from './domain/pet-battle';
-import {buffUntil,defendBusyUntil,restingUntil} from './domain/pet-battle-rules';
+import {buffUntil,defendBusyUntil,guardRecoveryLine,restingUntil,woundLine} from './domain/pet-battle-rules';
 import {bagPets} from './domain/pet-storage';
-import {isHiddenPet} from './domain/pets';
+import {countedGames,isHiddenPet} from './domain/pets';
+import {petHp,petHpReachAt} from './domain/pet-health';
+import {sharedRealmLedger} from './club-view-shared';
 import {attendanceForEvent,usesAutomaticAttendance} from './domain/attendance';
 import {registrationSpans} from './domain/booking-signups';
 import {pointsWindow,roundMinutes} from './domain/points-window';
@@ -95,15 +97,24 @@ function liveBoundaries(s:State,e:Event,boundary:(at:number)=>void,now:number){
 // 别人的出征灵宠归队时，单挑守家和团战阵容都会变，但没有写入。只对完整读取找下一次归队，
 // 同一份只读快照的所有查看者共用，不能按战绩版本复用（仅灵宠变化时战绩版本可能不变）。
 const guardReturns=new WeakMap<State,{from:number;at:number}>();
-function nextGuardReturn(s:State,now:number){
+function guardThreshold(s:State,p:State['players'][number],pet:NonNullable<State['players'][number]['pets']>['items'][number],now:number,rate:number,line:(max:number)=>number){
+ if(!pet.guardRecovery)return Infinity;
+ const timeOnly=petHp(pet,p.pets,[],now,rate);
+ if(timeOnly.hp>=line(timeOnly.max))return Infinity;
+ return petHpReachAt(pet,p.pets,countedGames(s,sharedRealmLedger(s,now).byPlayer.get(p.id)),now,rate,line);
+}
+function nextGuardReturn(s:State,now:number,rate:number){
  const hit=guardReturns.get(s);
  if(hit&&hit.from<=now&&now<hit.at)return hit.at;
  let at=Infinity;
  const members=new Set(s.accounts.map(a=>a.playerId));
  for(const p of s.players)if(p.enabled&&p.pets?.items.length&&members.has(p.id)){
   for(const pet of bagPets(p.pets)){
-   const until=defendBusyUntil(pet); // 守家不用喘口气（2026-12-13）：只有首领战或自己出招打完才换回来
-   if(until>now&&until<at&&!isHiddenPet(s,p.id,pet))at=until;
+   if(!pet.guardRecovery&&defendBusyUntil(pet)<=now)continue;
+   if(isHiddenPet(s,p.id,pet))continue;
+   const until=defendBusyUntil(pet);
+   if(until>now&&until<at)at=until;
+   at=Math.min(at,guardThreshold(s,p,pet,now,rate,guardRecoveryLine));
   }
  }
  if(Object.isFrozen(s))guardReturns.set(s,{from:now,at});
@@ -170,8 +181,8 @@ export function clubViewValidUntil(s:State,a:Account,now:number){
   boundary(redPacketHiddenAt(packet));
  }
  // 出征次数每隔几分钟回来 1 次，重伤只靠时间到点就好（灵宠斗法，2026-12-11）：自己的斗法面板到点就变。
- const L=limitsOf(s),pets=a.playerId?s.players.find(p=>p.id===a.playerId)?.pets:undefined;
- if(a.playerId)boundary(nextGuardReturn(s,now));
+ const L=limitsOf(s),p=a.playerId?s.players.find(p=>p.id===a.playerId):undefined,pets=p?.pets,rate=60/L.fullMinutes;
+ if(a.playerId)boundary(nextGuardReturn(s,now,rate));
  if(pets){
   // 扶持的今日照顾和周一重置都按马德里当地零点变化。只在五分钟窗口跨日时换算时区。
   if(pets.support?.care&&madridDateTime(now).slice(0,10)!==madridDateTime(expires).slice(0,10)){
@@ -181,7 +192,13 @@ export function clubViewValidUntil(s:State,a:Account,now:number){
   if(pets.practiceFullAt)boundary(practiceState(pets.practiceFullAt,now).next??0);
   const bag=new Set(bagPets(pets));
   for(const pet of pets.items){
-   if(bag.has(pet))boundary(restingUntil(pet,L)); // 喘口气只管本人背包里的出征面板（守家不用等），到点刷新
+   if(bag.has(pet)){
+    boundary(restingUntil(pet,L)); // 喘口气只管本人背包里的出征面板，到点刷新
+    if(pet.guardRecovery&&p){
+     boundary(guardThreshold(s,p,pet,now,rate,woundLine));
+     boundary(guardThreshold(s,p,pet,now,rate,guardRecoveryLine));
+    }
+   }
    for(const w of pet.wounds??[])if(w.cured===undefined&&w.heals!==undefined)boundary(w.heals);
   }
   // 伏魔丹、回元丹到点失效

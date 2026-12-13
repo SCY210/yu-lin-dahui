@@ -1,3 +1,4 @@
+import {petBattleSpeed} from './pet-speed';
 import {limitsOf,hpRate,fightStage,petHp,maxOf} from './pet-health';
 import {z} from 'zod';
 import {bagPets} from './pet-storage';
@@ -10,7 +11,7 @@ import {activeCapture,captureRules} from './pet-capture-rules';
 import {captureView,petCaptureFree,petCaptureSchemas,petCaptureSwitch,petRansom,petRelease,petRope,petWard,rescueOf,revengeOn,ropeOffer} from './pet-capture';
 import {madridWeek} from './pet-buffs';
 import {gainPetAffinity,petInfo,petAffinityOf,petLevelOf,type PetBattleLog,type PetBattleSide,type PetHolding,type PetRecord} from './pet-catalog';
-import {defendBusyUntil,guardLineupMax,battleRewardRange,loseFine,type BattleRewards,winnerHp,battleLimitRange,battleLogLimit,battlePotions,battleBuffs,buffMs,buffAheadCap,buffUntil,msToReach,restingUntil,battleRecovery,potionHoldLimit,battleRulesVersion,battleSpirit,fineOf,rewardShare,fight,hourShare,recoverLine,recoverShare,sortieShare,stageRank,woundHealAt,woundLine,woundShare,type BattleLimits} from './pet-battle-rules';
+import {defendBusyUntil,guardLineupMax,battleRewardRange,loseFine,type BattleRewards,winnerHp,battleLimitRange,battleLogLimit,battlePotions,battleBuffs,buffMs,buffAheadCap,buffUntil,msToReach,restingUntil,battleRecovery,potionHoldLimit,battleRulesVersion,battleSpirit,fineOf,rewardShare,fight,hourShare,recoverLine,recoverShare,guardRecovering,guardRecoveryLine,guardRecoveryShare,sortieShare,stageRank,woundHealAt,woundLine,woundShare,type BattleLimits} from './pet-battle-rules';
 import {realmLedger,type RatedGame,type RealmLedger} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
 import {isClubOwner} from './ownership';
@@ -81,8 +82,8 @@ export function recovering(pet:PetRecord,hp:{hp:number;max:number}){
  const last=Math.max(...(pet.wounds??[]).map(w=>w.at));
  return Number.isFinite(last)&&last>=(pet.fought??0)&&hp.hp<recoverLine(hp.max);
 }
-/** May others challenge it now: not 重伤 and not 重伤后休养. */
-const challengeable=(pet:PetRecord,hp:{hp:number;max:number})=>!isWounded(pet,hp)&&!recovering(pet,hp);
+/** May others challenge it now: with neither severe injury nor either kind of recovery. */
+const challengeable=(pet:PetRecord,hp:{hp:number;max:number})=>!isWounded(pet,hp)&&!recovering(pet,hp)&&!guardRecovering(pet,hp);
 export {winnerHp} from './pet-battle-rules';
 /** Records 气血 `hp` now, `before` being what it had just before. A 重伤 it had already climbed out of by time ends when it
  * did, one this lifts it out of ends now, and one it stays in gets the time when time alone will end it. */
@@ -92,7 +93,23 @@ export function setFight(pet:PetRecord,before:{hp:number;max:number},hp:number,n
   const healed=before.hp>=line?Math.min(now,pet.fight?woundHealAt(pet.fight.hp,max,pet.fight.at,rate):now):hp>=line?now:undefined;
   pet.wounds=pet.wounds.map(w=>w.cured!==undefined?w:healed!==undefined?{at:w.at,cured:Math.max(w.at,healed)}:{...w,heals:woundHealAt(hp,max,now,rate)});
  }
+ if(pet.guardRecovery&&(before.hp>=guardRecoveryLine(max)||hp>=guardRecoveryLine(max)||hp<=0))delete pet.guardRecovery;
  pet.fight={hp,at:now};
+}
+/** The role is assigned from the sides of the actual fight, never from a command payload. */
+export function recordPetFight(pet:PetRecord,before:{hp:number;max:number},hp:number,now:number,rate:number,role:'active'|'guard',knockedOut=false){
+ if(role==='active'){
+  pet.lastActiveFight=now;
+  delete pet.guardRecovery;
+ }else if(pet.lastActiveFight===undefined){
+  // Old saves only recorded fought. Keep a possible pre-existing active cooldown instead of replacing it.
+  pet.lastActiveFight=pet.fought??null;
+ }
+ setFight(pet,before,hp,now,rate);
+ pet.fought=now;
+ if(role!=='guard'||knockedOut||hp<=0){delete pet.guardRecovery;return false}
+ if(hp<before.hp&&hp<guardRecoveryLine(before.max)){pet.guardRecovery=true;return true}
+ return false;
 }
 /** 战意 waiting for the next activity: a win after which the owner has not started playing yet. */
 export function hasSpirit(s:Pick<State,'matches'>,playerId:string,pet:PetRecord){
@@ -192,6 +209,7 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
  if(isWounded(mine,myHp))fail(`它重伤未愈，气血回到 ${Math.round(woundShare*100)}% 就好：慢慢会恢复，也可以喂灵果或服丹药`);
  if(!rescue&&isWounded(theirs,theirHp))fail('对方的灵宠重伤未愈，不能挑战');
  if(!rescue&&recovering(theirs,theirHp))fail(`对方的灵宠刚被打倒，气血回到 ${Math.round(recoverShare*100)}% 之前不能挑战`);
+ if(!rescue&&guardRecovering(theirs,theirHp))fail(`对方的灵宠正在守家休养，气血回到 ${Math.round(guardRecoveryShare*100)}% 之前不能挑战`);
  if(myHp.hp<myHp.max*sortieShare)fail(`气血不到 ${Math.round(sortieShare*100)}%，先养一养再出征`);
  if(!rescue&&theirHp.hp<1)fail('对方的灵宠还没缓过来');
  // a rescue goes ahead even against a worn-out guard: it still stands up to fight
@@ -203,12 +221,12 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
  const sides=[{p,h,pet:mine},{p:q,h:holding(q),pet:theirs}] as const;
  // 以大欺小: a higher stage beating a lower one gets half the rewards, two stages higher a third; from v19 each level
  // above the loser takes a tenth more off (rewardShare), 赢了回血 included, and with nothing left there is no 战意 either
- const [won,lost]=r.winner===0?[attacker,defender]:[defender,attacker],share=rewardShare(won,lost,battleRulesVersion),R=rewardsOf(s);
+ const [won,lost]=r.winner===0?[attacker,defender]:[defender,attacker],share=rewardShare(won,lost,battleRulesVersion),R=rewardsOf(s),softRest={count:0};
  sides.forEach((x,i)=>{
   // a guard beaten in a rescue is left 重伤 too: its 气血 goes below the line
   const before=i===0?myHp:theirHp,beaten=rescue&&i===1&&r.winner===0,fought=beaten?Math.min(r.hp[i],woundLine(before.max)-1):r.hp[i];
   const hp=i===r.winner?winnerHp(i,before.hp,fought,before.max,share):fought;
-  setFight(x.pet,before,hp,now,rate);x.pet.fought=now;
+  if(recordPetFight(x.pet,before,hp,now,rate,i===0?'active':'guard',r.hp[i]<=0||beaten))softRest.count++;
   if(r.hp[i]<=0||beaten)x.pet.wounds=[...(x.pet.wounds??[]).slice(-4),{at:now,heals:woundHealAt(Math.max(0,hp),before.max,now,rate)}];
   if(i===r.winner){if(share>0)x.pet.spirits=[...(x.pet.spirits??[]).slice(-4),now];gainPetAffinity(x.pet,Math.round(R.affinity*share));x.pet.wins=(x.pet.wins??0)+1}
   else x.pet.losses=(x.pet.losses??0)+1;
@@ -227,7 +245,7 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
  if(coins)appendTreasureLedger(s,{playerId:sides[r.winner].p.id,delta:coins,kind:'prize',reason:'斗法击倒对方',actor:a.id,at:now,requestId:`pet-battle:${c.requestId}`});
  if(fine)appendTreasureLedger(s,{playerId:p.id,delta:-fine,kind:'redeem',reason:'斗法输了',actor:a.id,at:now,requestId:`pet-battle-fine:${c.requestId}`});
  for(const x of sides)x.h.battles=[log,...(x.h.battles??[])].slice(0,battleLogLimit);
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBattle',reason:'灵宠斗法',changes:{attacker:p.id,defender:q.id,winner:sides[r.winner].p.id,knockout:r.knockout,battleId:log.id,...(rescue?{rescue:rescue.pet.id,rescued:r.winner===0}:{}),...(revenge?{revenge:true}:{})}});
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBattle',reason:'灵宠斗法',changes:{attacker:p.id,defender:q.id,winner:sides[r.winner].p.id,knockout:r.knockout,battleId:log.id,...(softRest.count?{guardRestCount:softRest.count}:{}),...(rescue?{rescue:rescue.pet.id,rescued:r.winner===0}:{}),...(revenge?{revenge:true}:{})}});
  return log;
 }
 /** 防守阵容里现在还在、已破壳、没被押走、没藏起来的灵宠，按设的先后。 */
@@ -303,13 +321,13 @@ function teamFinish(s:State,actor:string,requestId:string,p:Player,h:PetHolding,
  const winner=st.end!.winner,lost=(1-winner) as 0|1,played:[boolean[],boolean[]]=[teamPlayed(st,0),teamPlayed(st,1)];
  const ends:[number[],number[]]=[st.sides[0].pets.map(x=>x.hp),st.sides[1].pets.map(x=>x.hp)],teams=[attackers,defenders];
  const top=(xs:PetBattleSide[])=>[...xs].sort((x,y)=>stageRank[y.stage]-stageRank[x.stage]||y.level-x.level)[0];
- const share=rewardShare(top(teams[winner]),top(teams[lost]),battleRulesVersion),R=rewardsOf(s),qh=holding(q);
+ const share=rewardShare(top(teams[winner]),top(teams[lost]),battleRulesVersion),R=rewardsOf(s),qh=holding(q),softRest={count:0};
  [mine,theirs].forEach((list,i)=>list.forEach((x,k)=>{
   if(!x.pet)return;
   delete x.pet.battleUntil;
   if(!played[i][k])return;
   const end=ends[i][k],hp=i===winner?teamWinnerHp(i as 0|1,x.hp.hp,end,x.hp.max,share):end;
-  setFight(x.pet,x.hp,hp,now,rate);x.pet.fought=now;
+  if(recordPetFight(x.pet,x.hp,hp,now,rate,i===0?'active':'guard',end<=0))softRest.count++;
   if(hp<=0)x.pet.wounds=[...(x.pet.wounds??[]).slice(-4),{at:now,heals:woundHealAt(Math.max(0,hp),x.hp.max,now,rate)}];
   if(i===winner){if(share>0)x.pet.spirits=[...(x.pet.spirits??[]).slice(-4),now];gainPetAffinity(x.pet,Math.round(R.affinity*share));x.pet.wins=(x.pet.wins??0)+1}
   else x.pet.losses=(x.pet.losses??0)+1;
@@ -331,7 +349,7 @@ function teamFinish(s:State,actor:string,requestId:string,p:Player,h:PetHolding,
  if(fine)appendTreasureLedger(s,{playerId:p.id,delta:-fine,kind:'redeem',reason:'斗法输了',actor,at:now,requestId:`pet-battle-fine:${requestId}`});
  for(const x of [h,qh])x.battles=[log,...(x.battles??[])].slice(0,battleLogLimit);
  const how=moves?`自己出招的灵宠斗法（${size} 对 ${size}）`:`灵宠团体斗法（${size} 对 ${size}）`;
- s.audits.push({id:crypto.randomUUID(),at:now,actor,action:'petBattle',reason:how,changes:{attacker:p.id,defender:q.id,winner:winnerId,knockout:log.knockout,battleId:log.id,team:size,knocked,...(moves?{manual:true}:{}),...(revenge?{revenge:true}:{})}});
+ s.audits.push({id:crypto.randomUUID(),at:now,actor,action:'petBattle',reason:how,changes:{attacker:p.id,defender:q.id,winner:winnerId,knockout:log.knockout,battleId:log.id,team:size,knocked,...(softRest.count?{guardRestCount:softRest.count}:{}),...(moves?{manual:true}:{}),...(revenge?{revenge:true}:{})}});
  return log;
 }
 /** 自己出招 (2026-12-13 宗主): set out as in 单挑 or 团体斗法, but the attacker picks each move in the 约战 room; the
@@ -417,7 +435,7 @@ export function petPotion(s:State,a:Account,input:unknown,now:number){
   appendTreasureLedger(s,{playerId:p.id,delta:-potion.price,kind:'redeem',reason:potion.name,actor:a.id,at:now,requestId:c.requestId});
  }
  if(c.kind==='heal')setFight(pet,hp,Math.min(hp.max,hp.hp+Math.round(hp.max*battleRecovery.heal)),now,rate);
- else{pet.fight={hp:hp.max,at:now};pet.wounds=(pet.wounds??[]).map(w=>w.cured===undefined?{...w,cured:now}:w)}
+ else{delete pet.guardRecovery;pet.fight={hp:hp.max,at:now};pet.wounds=(pet.wounds??[]).map(w=>w.cured===undefined?{...w,cured:now}:w)}
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petPotion',reason:potion.name,changes:{playerId:p.id,petId:pet.id,requestId:c.requestId,...(c.useHeld?{held:true}:{price:potion.price})}});
 }
 /** 宗主改灵宠道具价格（丹药、灵果、灵蛋、催灵火）: applies from the next purchase; a confirmation opened at the old price is refused (409).
@@ -468,7 +486,7 @@ function reviveHolding(h:PetHolding|undefined,now:number){
  for(const pet of bagPets(h)){
   const stage=fightStage(pet);if(!stage)continue;
   const hurt=(pet.wounds??[]).some(w=>w.cured===undefined);
-  pet.fight={hp:maxOf(pet,stage),at:now};
+  delete pet.guardRecovery;pet.fight={hp:maxOf(pet,stage),at:now};
   if(hurt){pet.wounds=pet.wounds!.map(w=>w.cured===undefined?{...w,cured:now}:w);cured++}
   pets++;
  }
@@ -581,7 +599,7 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
  const L=limitsOf(s),p=s.players.find(x=>x.id===a.playerId),h=p?.pets,mine=p?countedGames(s,ledger.byPlayer.get(p.id)):[];
  const names=new Map(s.players.map(x=>[x.id,x.name]));
  const pets=Object.fromEntries(bagPets(h).filter(x=>fightStage(x)).map(pet=>{const hp=petHp(pet,h,mine,now,hourShare(L));
-  return [pet.id,{...hp,...(restingUntil(pet,L)>now?{resting:restingUntil(pet,L)}:{}),full:msToReach(hp.hp,hp.max,hp.max,hourShare(L),now,h?.buffs?.regen),wounded:isWounded(pet,hp),recovering:recovering(pet,hp),spirit:!!p&&hasSpirit(s,p.id,pet),wins:pet.wins??0,losses:pet.losses??0}]}));
+  return [pet.id,{...hp,...(restingUntil(pet,L)>now?{resting:restingUntil(pet,L)}:{}),full:msToReach(hp.hp,hp.max,hp.max,hourShare(L),now,h?.buffs?.regen),wounded:isWounded(pet,hp),recovering:recovering(pet,hp),guardRecovering:guardRecovering(pet,hp),spirit:!!p&&hasSpirit(s,p.id,pet),wins:pet.wins??0,losses:pet.losses??0}]}));
  // 对手与宗门总览使用相同的正式成员判断。每次读取只建一次名单和计分活动索引。
  const guests=guestIds(s),members=new Set(s.accounts.map(x=>x.playerId).filter(id=>!guests.has(id)));
  const events=new Map(s.events.map(e=>[e.id,e]));
@@ -589,8 +607,14 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
   const games=countedGames(s,ledger.byPlayer.get(q.id),events),guard=guardOf(s,q,games,now),pet=guard?.pet,stage=pet&&fightStage(pet);if(!guard||!pet||!stage)return [];
   const hp=petHp(pet,q.pets,games,now,hourShare(L)),ready=teamGuards(s,q,games,now,L).slice(0,3);
   // 团战阵容 (2026-12-13 宗主): who would defend a 团体斗法 now, in order (派 n 只就对上前 n 只); no names, as in the record
-  const lineup=ready.map(y=>({kind:y.pet.kind,stage:fightStage(y.pet)!,level:petLevelOf(y.pet),hp:y.hp.hp,max:y.hp.max}));
-  return [{playerId:q.id,name:q.name,kind:pet.kind,stage,level:petLevelOf(pet),hp:hp.hp,max:hp.max,wounded:isWounded(pet,hp),...(recovering(pet,hp)?{recovering:true}:{}),...(guard.standIn?{standIn:true}:{}),
+  // 只为已经公开的守方和阵容附上速度，不传昵称、灵宠编号或性格。首发相同时复用结果。
+  const speed=petBattleSpeed({kind:pet.kind,stage,nature:natureOf(pet)});
+  const lineup=ready.map(y=>{
+   const st=fightStage(y.pet)!;
+   return {kind:y.pet.kind,stage:st,level:petLevelOf(y.pet),hp:y.hp.hp,max:y.hp.max,
+    speed:y.pet===pet?speed:petBattleSpeed({kind:y.pet.kind,stage:st,nature:natureOf(y.pet)})};
+  });
+  return [{playerId:q.id,name:q.name,kind:pet.kind,stage,speed,level:petLevelOf(pet),hp:hp.hp,max:hp.max,wounded:isWounded(pet,hp),...(recovering(pet,hp)?{recovering:true}:{}),...(guardRecovering(pet,hp)?{guardRecovering:true}:{}),...(guard.standIn?{standIn:true}:{}),
    tired:false,busy:false,/** 团体斗法：对方现在能派出几只（最多 3） */team:ready.length,lineup,...(defendBusyUntil(pet)>now?{fighting:true}:{})}];
  }).sort((x,y)=>stageRank[y.stage]-stageRank[x.stage]||y.level-x.level||x.name.localeCompare(y.name,'zh-CN'));
  // a pet's name is seen only by its owner, so the other side's is left out

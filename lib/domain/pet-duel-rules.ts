@@ -1,5 +1,6 @@
 import {isTrialKind,type BattleKind as PetKind} from './pet-trial';
-import {arceusRenewalAttack,finishArceusRenewal,baizeIgnoresElementWeakness,awakenArceusPlate,battleElementSteps,finishJudgment,plateJudgment,plateBurst,plateWard,guardWithPlate,stageRank,type StrikeOptions,afterWards,baseMissChance,ruleFor,castDesigned,originalRecovery,rebirthFor,designedPower,gradeAdvantage,gradeSave,critRule,foxPhantomMove,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltRule,chargeMultiplier,shellTurns,bookBurst,atlasBonus,atlasPierce,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type BattleHit,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementEdge,elementSteps} from './pet-battle-rules';
+import {pvpInitiativeSince} from './pet-initiative';
+import {pvpInitiative,pvpInitiativeRoll,arceusRenewalAttack,finishArceusRenewal,baizeIgnoresElementWeakness,awakenArceusPlate,battleElementSteps,finishJudgment,plateJudgment,plateBurst,plateWard,guardWithPlate,stageRank,type StrikeOptions,afterWards,baseMissChance,ruleFor,castDesigned,originalRecovery,rebirthFor,designedPower,gradeAdvantage,gradeSave,critRule,foxPhantomMove,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltRule,chargeMultiplier,shellTurns,bookBurst,atlasBonus,atlasPierce,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type BattleHit,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementEdge,elementSteps} from './pet-battle-rules';
 import {castMyth,isMythMove,mythDefense,observeMyth} from './pet-myths';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
@@ -47,17 +48,17 @@ export function duelBattleElement(me:Side,foe:Side,v:number){
  const gentle=me.myth||foe.myth||isTrialKind(me.f.kind)||isTrialKind(foe.f.kind);
  return (me.f as DuelFighter).noElement||(foe.f as DuelFighter).noElement?1:edgeFactor(battleElementSteps(me,foe,v),gentle?elementEdge:duelElementEdge);
 }
-const pet=(f:DuelFighter,bv:number):PetState=>({...side(f,bv),petId:f.petId,name:f.name,fresh:true,missed:false});
+const pet=(f:DuelFighter,bv:number,options?:{raid?:true}):PetState=>({...side(f,bv,options),petId:f.petId,name:f.name,fresh:true,missed:false});
 const activeOf=(st:DuelState,i:0|1)=>st.sides[i].pets[st.sides[i].active];
 const standing=(s:DuelSide)=>s.pets.filter(p=>p.hp>0).length;
 const snapshot=(st:DuelState):Pick<DuelStep,'hp'|'active'>=>({hp:[st.sides[0].pets.map(p=>p.hp),st.sides[1].pets.map(p=>p.hp)],active:[st.sides[0].active,st.sides[1].active]});
 
 /** Start: side 0 challenged side 1. Each team in the order chosen, its first pet going in first. The faster lead moves
- * first; equally fast, the challenged side does. */
-export function startDuel(teams:[{playerId:string;pets:DuelFighter[]},{playerId:string;pets:DuelFighter[]}],seed:number,bv:number=battleRulesVersion):DuelState{
- const sides=teams.map(t=>({playerId:t.playerId,pets:t.pets.map(f=>pet(f,bv)),active:0,moves:0})) as [DuelSide,DuelSide];
- const a=sides[0].pets[0],b=sides[1].pets[0],turn:0|1=puniFirst(a,b,bv)?0:puniFirst(b,a,bv)?1:a.spd>b.spd?0:1;
- return {v:duelRulesVersion,bv,rng:seed>>>0,turn,sides,steps:[]};
+ * first. From v52 PvP, exact ties use a separate draw from the saved seed, without consuming combat RNG. */
+export function startDuel(teams:[{playerId:string;pets:DuelFighter[]},{playerId:string;pets:DuelFighter[]}],seed:number,bv:number=battleRulesVersion,options?:{raid?:true}):DuelState{
+ const sides=teams.map(t=>({playerId:t.playerId,pets:t.pets.map(f=>pet(f,bv,options)),active:0,moves:0})) as [DuelSide,DuelSide];
+ const a=sides[0].pets[0],b=sides[1].pets[0],turn:0|1=bv>=pvpInitiativeSince&&!options?.raid?pvpInitiative(a,b,pvpInitiativeRoll(seed)):puniFirst(a,b,bv)?0:puniFirst(b,a,bv)?1:a.spd>b.spd?0:1;
+ return {...(options?.raid?{raid:true as const}:{}),v:duelRulesVersion,bv,rng:seed>>>0,turn,sides,steps:[]};
 }
 /** The skills it may use now: those of its stage, not cooling down. 涅槃 works by itself. */
 export function readySkills(st:DuelState,i:0|1):Skill[]{const me=activeOf(st,i);return usableMoves(me.f,me.cd,st.bv)}
@@ -107,7 +108,7 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
  let opened:0|1|undefined;
  if(st.bv>=clearOpenSince)for(const j of [i,1-i] as (0|1)[])if(turnsClear(activeOf(st,j),st.bv))opened=j;
  enter(st,i);enter(st,1-i as 0|1);
- if(me.moves===st.sides[1-i as 0|1].moves+1&&puniFirst(p,activeOf(st,1-i as 0|1),st.bv))passive(st,i,{id:'seal_eternal',note:'永恒魂印：气血占优，优先行动'});
+ if((st.raid||st.bv<pvpInitiativeSince)&&me.moves===st.sides[1-i as 0|1].moves+1&&puniFirst(p,activeOf(st,1-i as 0|1),st.bv))passive(st,i,{id:'seal_eternal',note:'永恒魂印：气血占优，优先行动'});
  const immune=puniPurify(p,st.bv);if(immune)passive(st,i,immune);
  // at the start of its own move, what protected it through the other side's moves wears off
  if(p.guard)p.guard--;if(p.armor)p.armor--;
@@ -140,7 +141,7 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
  }
  if(healed&&st.steps[from])st.steps[from].clearHeal=healed;
  if(opened!==undefined&&st.steps[from]&&st.steps[from].clear===undefined)st.steps[from].clear=opened;
- if(!st.end){st.turn=(1-i) as 0|1;if(st.sides[0].moves===st.sides[1].moves){if(puniFirst(activeOf(st,0),activeOf(st,1),st.bv))st.turn=0;else if(puniFirst(activeOf(st,1),activeOf(st,0),st.bv))st.turn=1}checkLimit(st)}
+ if(!st.end){st.turn=(1-i) as 0|1;if((st.raid||st.bv<pvpInitiativeSince)&&st.sides[0].moves===st.sides[1].moves){if(puniFirst(activeOf(st,0),activeOf(st,1),st.bv))st.turn=0;else if(puniFirst(activeOf(st,1),activeOf(st,0),st.bv))st.turn=1}checkLimit(st)}
  return st.steps.slice(from);
 }
 /** Leaving the room or giving up: the other side wins. */

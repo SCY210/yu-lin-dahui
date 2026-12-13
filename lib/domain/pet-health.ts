@@ -1,6 +1,6 @@
 import {activeCapture} from './pet-capture-rules';
 import {petLevelOf,type PetCarry,type PetHolding,type PetRecord,type PetStage} from './pet-catalog';
-import {battleLimits,hourShare,hpNow,petMaxHp,type BattleLimits,type FightStage} from './pet-battle-rules';
+import {battleLimits,battleRecovery,hourShare,hpNow,msToReach,petMaxHp,type BattleLimits,type FightStage} from './pet-battle-rules';
 import type {RatedGame} from './realm-rating';
 import type {State} from './types';
 
@@ -32,4 +32,15 @@ export function petHp(pet:PetRecord,h:PetHolding|undefined,games:readonly RatedG
  const max=maxOf(pet,stage);
  if(pet.fight?.paused)return {hp:Math.min(pet.fight.hp,max),max};
  return {hp:hpNow(pet.fight,max,now,pet.fight?gamesSince(pet,h,games,pet.fight.at):0,rate,h?.buffs?.regen),max};
+}
+
+/** Exact natural-recovery boundary for an integer health threshold, respecting earned game health and 回元丹. */
+export function petHpReachAt(pet:PetRecord,h:PetHolding|undefined,games:readonly RatedGame[],now:number,rate:number,line:(max:number)=>number){
+ const stage=fightStage(pet),stored=pet.fight;
+ if(!stage||!stored||stored.paused)return Infinity;
+ const max=maxOf(pet,stage),to=line(max),regen=h?.buffs?.regen,played=gamesSince(pet,h,games,stored.at);
+ if(hpNow(stored,max,now,played,rate,regen)>=to)return Infinity;
+ const base=stored.hp+max*battleRecovery.game*played;
+ const at=Math.max(now+1,stored.at+msToReach(base,to,max,rate,stored.at,regen));
+ return hpNow(stored,max,at,played,rate,regen)>=to?at:at+1;
 }

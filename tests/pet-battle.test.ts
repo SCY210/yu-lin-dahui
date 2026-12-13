@@ -5,8 +5,8 @@ import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {affinityFor,petAffinityOf,petLevelOf,petStage,type PetKind,type PetRecord} from '../lib/domain/pets';
 import {battleMarks,markOf} from '../lib/domain/pet-buffs';
-import {battleRulesVersion,side,skillEffectId,movesOf,skillDamageFactor,skillHealFactor,moveHealShare,skillLevelNote,levelShare,defenseScale,fineOf,levelGap,rewardShare,power,winnerHalfHp,winnerHpAt,winnerHealSince,winnerMaxSince,roundsAt,elementOf,elementsOf,elementSteps,elementFactor,artsFor,heals,supportEffects,carrySkillLevels,rebirthShare,petDefense,battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince,powerOf,type FightStage} from '../lib/domain/pet-battle-rules';
-import {winnerHp,isWounded,recovering,limitsOf,hpRate,sortieState,petBattle,petBattleReset,petBattleLimits,petBattleRewards,rewardsOf,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll,petRevivePlayer} from '../lib/domain/pet-battle';
+import {battleRulesVersion,side,skillEffectId,movesOf,skillDamageFactor,skillHealFactor,moveHealShare,skillLevelNote,levelShare,defenseScale,fineOf,levelGap,rewardShare,guardRecovering,guardRecoveryLine,power,winnerHalfHp,winnerHpAt,winnerHealSince,winnerMaxSince,roundsAt,elementOf,elementsOf,elementSteps,elementFactor,artsFor,heals,supportEffects,carrySkillLevels,rebirthShare,petDefense,battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince,powerOf,type FightStage} from '../lib/domain/pet-battle-rules';
+import {winnerHp,isWounded,recovering,recordPetFight,limitsOf,hpRate,sortieState,petBattle,petBattleReset,petBattleLimits,petBattleRewards,rewardsOf,petBattleView,petHp,petPotion,petPotionBuy,petPotionPrice,petReviveAll,petRevivePlayer} from '../lib/domain/pet-battle';
 import {giftPackNotices} from '../lib/domain/gift-packs';
 import {applyDuelMove,startDuel} from '../lib/domain/pet-duel-rules';
 import {realmLedger} from '../lib/domain/realm-rating';
@@ -405,7 +405,7 @@ test('the owner sets the potion prices and heals the pets of every member at onc
 test('the owner sets the sortie count, how soon one comes back, the time to full 气血 and how often one pet may be challenged',async()=>{
  const s=fixture(),owner=acct(s,'A'),b=acct(s,'B'),mine=give(s,'B','fire'),pc=give(s,'C','qing'),pd=give(s,'D','water');
  // after each fight every pet is back on its feet, so only the limits stop the next one
- const rest=()=>{for(const x of [mine,pc,pd]){x.fight=undefined;x.fought=undefined;x.wounds=[]}};
+ const rest=()=>{for(const x of [mine,pc,pd]){x.fight=undefined;x.fought=undefined;x.lastActiveFight=undefined;x.guardRecovery=undefined;x.wounds=[]}};
  assert.deepEqual(limitsOf(s),{sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2,restMinutes:1,rounds:12},'the defaults');
  s.settings.petBattleLimits={perDay:1,perWeek:3,challengedPerDay:2};
  assert.deepEqual(limitsOf(s),{sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2,restMinutes:1,rounds:12},'the old day and week limits are no longer read');
@@ -615,14 +615,14 @@ test('以大欺小: beating a lower stage brings half the coins and 亲密, two 
  assert.equal(checked,1,'a knockout win was found');
 });
 
-test('喘口气: a pet that just fought cannot set out for a minute, but defends at once (2026-12-13); the owner can change it',async()=>{
+test('喘口气: only active sorties refresh it; the pet can still defend at once and the owner can change the wait',async()=>{
  const s=fixture(),a=give(s,'A','fire'),b=give(s,'B','water'),c=give(s,'C','qing');
  petBattle(s,acct(s,'A'),{targetId:'B',petId:a.id,requestId:uuid()},t0,()=>0.5);
  for(const x of [a,b]){x.fight=undefined;x.wounds=[]}
  const seen=petBattleView(s,acct(s,'C'),realmLedger(s,t0+30000),t0+30000).opponents;
  assert.equal(seen.find(o=>o.playerId==='A')?.fighting,undefined,'the one A sent defends at once');assert.equal(seen.find(o=>o.playerId==='B')?.fighting,undefined);
- assert.equal(petBattleView(s,acct(s,'B'),realmLedger(s,t0+30000),t0+30000).pets[b.id].resting,t0+battleRestMs,'its own 出征 still waits');
- assert.throws(()=>petBattle(s,acct(s,'B'),{targetId:'C',petId:b.id,requestId:uuid()},t0+30000),/它刚打完一场，喘口气再出征/);
+ assert.equal(petBattleView(s,acct(s,'B'),realmLedger(s,t0+30000),t0+30000).pets[b.id].resting,undefined,'its passive defense did not create an active cooldown');
+ assert.equal(petBattleView(s,acct(s,'A'),realmLedger(s,t0+30000),t0+30000).pets[a.id].resting,t0+battleRestMs,'active combat still has cooldown');
  assert.ok(petBattle(s,acct(s,'C'),{targetId:'B',petId:'C-qing',requestId:uuid()},t0+30000,()=>0.5).id,'B\'s pet, just in a fight, is challenged again');
  for(const x of [a,b,c]){x.fight=undefined;x.wounds=[]}
  assert.equal(battleRestMs,60000,'a minute by default');
@@ -750,4 +750,26 @@ test('斗法结算只加到普通培养 Lv.25，不改战报中的开战等级�
  assert.equal(pets[1-log.winner].affinity,from);
  assert.deepEqual([log.attacker.level,log.defender.level],[24,24]);
  assert.equal(fight(log.attacker,log.defender,log.seed,log.v).winner,log.winner);
+});
+
+test('守家休养 requires a real, non-knockout loss of health below 40%; legacy cooldown and 50% are never confused',()=>{
+ const s=fixture(),p=player(s,'A'),x=give(s,'A','fire','adult'),old=t0-40000;
+ x.fought=old;
+ assert.equal(recordPetFight(x,{hp:10,max:100},10,t0,1,'guard'),false,'a low, undamaged winner gets no new guard protection');
+ assert.equal(x.lastActiveFight,old,'first guard preserves a legacy attack that could still be cooling down');
+ assert.equal(x.fought,t0);
+ assert.equal(recordPetFight(x,{hp:75,max:100},40,t0+40000,1,'guard'),false,'exactly 40% is eligible');
+ assert.equal(recordPetFight(x,{hp:75,max:100},10,t0+80000,1,'guard'),true);
+ assert.equal(x.lastActiveFight,old,'several passive fights do not move the ordinary clock');
+ assert.equal(guardRecovering(x,{hp:39,max:100}),true);
+ assert.equal(guardRecovering(x,{hp:guardRecoveryLine(100),max:100}),false);
+ assert.equal(recovering(x,{hp:39,max:100}),false);
+ assert.equal(recordPetFight(x,{hp:25,max:100},26,t0+90000,1,'active'),false);
+ assert.equal(x.guardRecovery,undefined);assert.equal(x.lastActiveFight,t0+90000);
+ assert.equal(recordPetFight(x,{hp:70,max:100},0,t0+90001,1,'guard',true),false);
+ x.wounds=[{at:t0+90001}];
+ assert.equal(x.guardRecovery,undefined);
+ assert.equal(recovering(x,{hp:40,max:100}),true);
+ assert.equal(recovering(x,{hp:50,max:100}),false);
+ assert.equal(p.pets!.items[0],x);
 });

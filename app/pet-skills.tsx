@@ -4,7 +4,7 @@ import type {CardContext} from './match-card';
 import {ItemIcon} from './pet-items';
 import {PlateGuide} from './pet-plates';
 import {atlasDefaults,skinDefaults,editKey,crafted} from '../lib/domain/pet-design';
-import {baseMissChance,adjustSkill,artInfo,hasPuniSeal,puniPassives,skillEffectId,artEffect,artSlots,artsFor,elementOf,isArt,loadoutSize,skillGrowth,skillGrowthOf,skillLevelNote,skillMaxLevel,skillsAt,wisdomCost,type FightStage,type SkillId} from '../lib/domain/pet-battle-rules';
+import {baseMissChance,adjustSkill,artInfo,hasPuniSeal,puniPassivesAt,skillEffectId,artEffect,artSlots,artsFor,elementOf,isArt,loadoutSize,skillGrowth,skillGrowthOf,skillLevelNote,skillMaxLevel,skillsAt,wisdomCost,type FightStage,type SkillId} from '../lib/domain/pet-battle-rules';
 
 /** 技能与秘术 (docs/PET_SKILLS.md) in a pet's panel: each move's level and what the next one costs in 悟道丹, the 秘术 it may
  * learn, and which it carries. 悟道丹 are bought in the 商店 (WisdomCard); the server checks everything again
@@ -35,7 +35,7 @@ export function PetSkillPanel({pet,learning,open,busy}:{pet:Pet;learning:Learnin
    <p className="pet-note"><b>洞悉万物</b>　攻击看穿对方的技能闪避，但仍按五行克制结算；每一击依然有 {Math.round(baseMissChance()*100)}% 几率失手。</p></div>}
   {pet.kind==='axolotl'&&<p className="pet-note"><b>透明</b>　{skin.threshold?'成年起，气血首次低于 '+skin.threshold+'% 时透明两回合，每回合回复气血上限的 '+skin.heal+'%。':'已停用'}</p>}
   {pet.kind==='puni'&&<div aria-label="七道被动魂印"><h4>七道魂印 · 被动</h4><p className="pet-note">随成长自动解锁、自动触发，不占四个主动技能位，不消耗悟道丹。以下为本站回合机制的适配效果。</p>
-   <ul className="pb-skills">{puniPassives.map(s=>{const active=hasPuniSeal({kind:'puni',stage},s.id);return <li key={s.id} className={active?'':'locked'}><b>{s.name}魂印</b>{s.effect}{!active?`（${s.stage==='adult'?'成年':'化形'}解锁）`:' · 已觉醒'}</li>})}</ul></div>}
+   <ul className="pb-skills">{puniPassivesAt().map(s=>{const active=hasPuniSeal({kind:'puni',stage},s.id);return <li key={s.id} className={active?'':'locked'}><b>{s.name}魂印</b>{s.effect}{!active?`（${s.stage==='adult'?'成年':'化形'}解锁）`:' · 已觉醒'}</li>})}</ul></div>}
   <p className="pet-note">储物戒里有 {held} 颗{pill}（商店里买）。技能最高 Lv.{skillMaxLevel}。{studio&&'调校过的数值以招式说明为准。'}{pet.kind==='baize'?'本命招式每升一级，伤害增加 10%，吸血比例保持不变。':<>每级伤害和回复 +{pct1(skillGrowthOf(pet.kind as never).dmg)}%，只防守的招式每级另回复 {pct1(skillGrowth.guardHeal*skillGrowthOf(pet.kind as never).dmg/skillGrowth.step)}% 气血（每种灵宠按平衡调过）。</>}</p>
   <ul className="pb-skills">{all.map(s=>{const open_=now.some(x=>x.id===s.id),lv=lvOf(mine?.skills,s.id),max=lv>=skillMaxLevel,passive=skillEffectId(s.id)==='rebirth',rule=studio?.edits[pet.kind+'/'+s.id],note=rule?'':skillLevelNote(lv,s.id,s.cd,pet.kind as never),cost=wisdomCost.up(lv);
    return <li key={s.id} className={open_?'':'locked'}><b>{s.name}{open_&&!passive?` Lv.${lv}`:''}</b>{adjustSkill(s,rule,lv).effect}{note?`（${note}）`:''}{!open_?`（${skillsAt(pet.kind as never,'adult').some(x=>x.id===s.id)?'成年':'化形'}解锁）`:''}

@@ -1,4 +1,6 @@
 'use client';
+import {petSpeedLabel} from '../lib/domain/pet-speed';
+import {SpeedHelp} from './pet-speed';
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import {petCatalog,isPetKind,petMaxLevel,petStageNames} from '../lib/domain/pet-catalog';
@@ -200,11 +202,12 @@ export default function PetPractice(props:Props){
      const at={side:s as 0|1,index:i},label=petInfo(p.kind)!.label,bad=!!selectionIssue(p,studio);
      return <button type="button" key={i} aria-pressed={s===side&&i===index} aria-label={slotName(at)+' '+label} onClick={()=>select(at)}>
       <PetMark kind={p.kind} stage={p.stage} size="ring"/><span><b>{label}{p.practiceMyth?' · 试用':''}</b>
-       <small>{bad?'待配招':petStageNames[p.stage]+' Lv.'+p.level}</small></span><i>{i+1}</i>
+       <small>{bad?'待配招':petStageNames[p.stage]+' Lv.'+p.level}</small><small className="pet-speed">{petSpeedLabel(p)}</small></span><i>{i+1}</i>
      </button>
     })}
    </div>)}
   </div>
+  <SpeedHelp/>
   <p className="pet-note">点上方灵宠换人或配招。{size>1?'按编号上场，场上各一只，战斗中能换宠。':'双方都能选未拥有的灵宠。在「山海试用」里可看八兽造型、试三灵新招。'}</p>
   <div className="practice-editor" data-side={side}>
    <div className="practice-heading"><b>{slotName(slot)} · {petGrade[pet.kind]}{petGrade[pet.kind]==='传说'?'':'品'}</b>

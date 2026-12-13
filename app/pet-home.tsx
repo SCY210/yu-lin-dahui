@@ -1,4 +1,6 @@
 'use client';
+import {petSpeedLabel} from '../lib/domain/pet-speed';
+import {SpeedHelp} from './pet-speed';
 import {onPetTab,takePetTab} from '../lib/client/pet-tab';
 import {lazy,Suspense,useCallback,useEffect,useEffectEvent,useLayoutEffect,useRef,useState} from 'react';
 import type {ClubData} from '../lib/contracts/club';
@@ -126,7 +128,7 @@ function RingStrip({pets,pet,battle,view,open,busy}:{pet:Pet|null;battle:BattleV
     <b>{title(p)}</b>
     <small>{p.stage==='egg'?(p.inNest?`孵化 ${half(p.hatch)}/${petHatchGames} 局`:p.hatch>0?`已孵 ${half(p.hatch)} 局`:'还没开始孵'):`${petStageNames[p.stage]} · Lv.${p.level}`}</small>
     {tags.length>0&&<span className="pet-chip-tags">{tags.map(([t,c])=><em key={t} className={c}>{t}</em>)}</span>}
-    {all&&p.stats&&<small className="pet-ring-stats" aria-label="属性">{label(p.kind)} · 陪伴 {p.games} 局 · 攻击 {p.stats.atk} · 防御 {p.stats.def} · 气血 {p.stats.hp}</small>}
+    {all&&p.stats&&<small className="pet-ring-stats" aria-label="属性">{label(p.kind)} · 陪伴 {p.games} 局 · 攻击 {p.stats.atk} · 防御 {p.stats.def} · 气血 {p.stats.hp} · {petSpeedLabel(p)}</small>}
    </button>})}</div>}
   {pet&&pet.stage!=='egg'&&bagFull(pets)&&!!pets.storage?.some(y=>y.stage!=='egg')&&<div className="pet-store-row"><span>{title(pet)} · {pet.inNest?'孵化中':pet.carried?'携带中':storageNote(pet)}</span>
    <button className="secondary" type="button" disabled={busy||pet.away||pets.storage.filter(y=>y.stage!=='egg').every(y=>y.away)}
@@ -230,6 +232,7 @@ function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props
   <PetVitals pet={pet} battle={pets.battle} balance={balance} open={open} busy={busy} feed={feed}/>
   {!pets.battle?.pets[pet.id]&&<div className="pet-tray" role="group" aria-label="喂养">{feed}</div>}
   <PetStats pet={pet}/>
+  <SpeedHelp pet={pet}/>
   <PetNature pet={pet} pets={pets} open={open} busy={busy} balance={balance}/>
   {stage==='baby'&&<div className="pet-next"><p><b>下一步：长成成年</b><small>两项都满足就自动长大</small></p><ul className="pet-checks">
    <Check ok={pet.games>=petGrowth.adult.games}>携带它打满 {petGrowth.adult.games} 局（{Math.min(pet.games,petGrowth.adult.games)}/{petGrowth.adult.games}）</Check>
