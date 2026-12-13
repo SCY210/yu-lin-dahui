@@ -1,14 +1,16 @@
 'use client';
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import type {ClubData} from '../lib/contracts/club';
-import {petCatalog,petGrade,petInfo,isPetKind,petMaxLevel,petStageNames} from '../lib/domain/pet-catalog';
-import {artSlots,battleRulesVersion,isArt,loadoutSize,petMaxHp,skillEffectId,skillLevelNote,skillMaxLevel,skillsAt,type SkillId,type FightStage} from '../lib/domain/pet-battle-rules';
+import {petCatalog,isPetKind,petMaxLevel,petStageNames} from '../lib/domain/pet-catalog';
+import {battleGrade as petGrade,battleInfo as petInfo,isTrialKind,practiceBeasts} from '../lib/domain/pet-trial';
+import {isMyth,mythTraits} from '../lib/domain/pet-myths';
+import {artSlots,battleRulesVersion,isArt,loadoutSize,petMaxHp,skillEffectId,skillLevelNote,skillMaxLevel,type SkillId,type FightStage} from '../lib/domain/pet-battle-rules';
 import {isNature,natureIds,petNatures} from '../lib/domain/pet-natures';
 import {manualFight,type ManualMove} from '../lib/domain/pet-manual-battle';
 import {startDuel,type DuelFighter} from '../lib/domain/pet-duel-rules';
 import {practiceState,practiceCountdown,practiceMinutes,practiceCap} from '../lib/domain/pet-practice-clock';
 import {holdReplayOpen} from '../lib/client/pet-news';
-import {practiceLineups,practiceOptions,practicePet,selectionIssue,type PracticePet,type PracticeSize,type PracticeTeams} from '../lib/client/pet-practice';
+import {practiceLineups,practiceOptions,practicePet,practiceSkills,trialOriginals,selectionIssue,type PracticePet,type PracticeSize,type PracticeTeams} from '../lib/client/pet-practice';
 import {Fight} from './pet-duel-room';
 import {PetMark} from './pet-mark';
 import './pet-practice.css';
@@ -26,6 +28,29 @@ const sizes:PracticeSize[]=[1,2,3];
 const levels=Array.from({length:skillMaxLevel},(_,i)=>i+1);
 const seed=()=>Math.floor(Math.random()*4294967296);
 const slotName=({side,index}:Slot)=>names[side]+'第'+(index+1)+'位';
+
+/** 复用灵宠园舞台的访客模型。只传本地配招里选定的造型，绝不发送拥有者信息或照顾指令。 */
+function TrialStage({pet}:{pet:PracticePet}){
+ const frame=useRef<HTMLIFrameElement>(null);
+ const [ready,setReady]=useState(false),[flat,setFlat]=useState(false);
+ const {kind,stage}=pet;
+ useEffect(()=>{
+  const listen=(e:MessageEvent)=>{
+   if(e.origin!==location.origin||e.source!==frame.current?.contentWindow)return;
+   if(e.data?.type==='lc:ready')setReady(true);
+   if(e.data?.type==='lc:nowebgl'||e.data?.type==='lc:unavailable')setFlat(true);
+  };
+  addEventListener('message',listen);
+  return ()=>removeEventListener('message',listen);
+ },[]);
+ useEffect(()=>{
+  if(ready)frame.current?.contentWindow?.postMessage({type:'lc:state',visitor:true,pet:{
+   id:'trial-'+kind+'-'+stage,kind,stage,name:petInfo(kind)!.label,hatch:6,inNest:false,canHatch:false,care:{}
+  }},location.origin);
+ },[ready,kind,stage]);
+ return flat?<div className="practice-model-flat"><PetMark kind={kind} stage={stage} size="entry"/><small>此设备暂时无法展示 3D 造型</small></div>:
+  <div className="pet-stage practice-model"><iframe ref={frame} title={petInfo(kind)!.label+' · 试用造型'} src={'/lingchong/stage.html?trial='+kind} loading="lazy"/></div>;
+}
 
 function copyPet(p:Owned,learning?:Learning){
  if(!isPetKind(p.kind)||p.stage==='egg')return;
@@ -100,6 +125,7 @@ function PracticeMatch({match,close,again}:{match:Match;close:()=>void;again:Rea
 
 export default function PetPractice(props:Props){
  const {pets,learning,opponents}=props,studio=learning?.studio;
+ const [modelOpen,setModelOpen]=useState(false);
  const [teams,setTeams]=useState<PracticeTeams>(()=>initialTeams(props));
  const [size,setSize]=useState<PracticeSize>(1),[slot,setSlot]=useState<Slot>({side:1,index:0});
  const [auto,setAuto]=useState(false),[match,setMatch]=useState<Match|null>(null);
@@ -122,6 +148,10 @@ export default function PetPractice(props:Props){
  const pickKind=(id:string)=>{
   const own=pets.find(p=>'own/'+p.id===id);
   if(own){const copy=copyPet(own,learning);if(copy)update(copy)}
+  else if(id.startsWith('trial/')){
+   const kind=id.slice(6);
+   if(isMyth(kind))update(practicePet(kind,pet.stage,pet.level,pet.nature,true));
+  }
   else if(isPetKind(id))update(practicePet(id,pet.stage,pet.level,pet.nature));
   else if(side===1){
    const rival=opponents.find(o=>'rival/'+o.playerId===id);
@@ -168,26 +198,32 @@ export default function PetPractice(props:Props){
     {teams[s].slice(0,size).map((p,i)=>{
      const at={side:s as 0|1,index:i},label=petInfo(p.kind)!.label,bad=!!selectionIssue(p,studio);
      return <button type="button" key={i} aria-pressed={s===side&&i===index} aria-label={slotName(at)+' '+label} onClick={()=>select(at)}>
-      <PetMark kind={p.kind} stage={p.stage} size="ring"/><span><b>{label}</b>
+      <PetMark kind={p.kind} stage={p.stage} size="ring"/><span><b>{label}{p.practiceMyth?' · 试用':''}</b>
        <small>{bad?'待配招':petStageNames[p.stage]+' Lv.'+p.level}</small></span><i>{i+1}</i>
      </button>
     })}
    </div>)}
   </div>
-  <p className="pet-note">点上方灵宠换人或配招。{size>1?'按编号上场，场上各一只，战斗中能换宠。':'双方都能从图鉴试用，包含未拥有的灵宠。'}</p>
+  <p className="pet-note">点上方灵宠换人或配招。{size>1?'按编号上场，场上各一只，战斗中能换宠。':'双方都能选未拥有的灵宠。在「山海试用」里可看八兽造型、试三灵新招。'}</p>
   <div className="practice-editor" data-side={side}>
    <div className="practice-heading"><b>{slotName(slot)} · {petGrade[pet.kind]}{petGrade[pet.kind]==='传说'?'':'品'}</b>
     {index>0&&<button type="button" className="ghost" onClick={promote}>调到首位</button>}
     <span>{petInfo(pet.kind)?.element}系 · 气血 {petMaxHp(pet.kind,pet.stage,pet.level)}</span></div>
-   <label>选择灵宠<select aria-label={slotName(slot)+'选择灵宠'} value={pet.kind} onChange={e=>pickKind(e.target.value)}>
+   <label>选择灵宠<select aria-label={slotName(slot)+'选择灵宠'} value={pet.practiceMyth?'trial/'+pet.kind:pet.kind} onChange={e=>pickKind(e.target.value)}>
     {pets.length>0&&<optgroup label="复制我的灵宠和配招">{pets.map(p=><option key={p.id} value={'own/'+p.id}>{p.name||petInfo(p.kind)?.label} · {petInfo(p.kind)?.label} Lv.{p.level}</option>)}</optgroup>}
     {side===1&&opponents.length>0&&<optgroup label="模拟守家灵宠（只复制种类、形态、等级）">
      {opponents.map(p=><option key={p.playerId} value={'rival/'+p.playerId}>{p.name} · {petInfo(p.kind)?.label} · {petStageNames[p.stage]} Lv.{p.level}</option>)}
     </optgroup>}
+    <optgroup label="山海试用">
+     {practiceBeasts.map(p=><option key={p.id} value={'trial/'+p.id}>{p.label} · {p.element}系</option>)}
+     {trialOriginals.map(kind=><option key={kind} value={'trial/'+kind}>{petInfo(kind)!.label} · 新招</option>)}
+    </optgroup>
     <optgroup label="图鉴试用">{petCatalog.map(p=><option key={p.id} value={p.id}>{p.label} · {p.element}系</option>)}</optgroup>
    </select></label>
+   {pet.practiceMyth&&isMyth(pet.kind)&&<p className="pet-note"><b>{mythTraits[pet.kind].name}</b>　{mythTraits[pet.kind].effect} {mythTraits[pet.kind].counter}
+    {!isTrialKind(pet.kind)&&' 想用原招，可从「图鉴试用」选同名灵宠。'}</p>}
    <div className="practice-stats">
-    <label>形态<select value={pet.stage} onChange={e=>update({...practicePet(pet.kind,e.target.value as FightStage,pet.level,pet.nature),skills:pet.skills})}>
+    <label>形态<select value={pet.stage} onChange={e=>update({...practicePet(pet.kind,e.target.value as FightStage,pet.level,pet.nature,pet.practiceMyth),skills:pet.skills})}>
      {stages.map(k=><option key={k} value={k}>{petStageNames[k]}</option>)}</select></label>
     <label>等级<input type="number" min={1} max={petMaxLevel} inputMode="numeric" value={pet.level||''}
      onChange={e=>update({...pet,level:Math.max(0,Math.min(petMaxLevel,Math.trunc(Number(e.target.value))))})}
@@ -195,8 +231,13 @@ export default function PetPractice(props:Props){
     <label>性格<select value={pet.nature} onChange={e=>{if(isNature(e.target.value))update({...pet,nature:e.target.value})}}>
      {natureIds.map(id=><option key={id} value={id}>{petNatures[id].name}</option>)}</select></label>
    </div>
+   {pet.practiceMyth&&<div className="practice-viewer">
+    <div className="practice-heading"><button className="ghost" type="button" aria-expanded={modelOpen} onClick={()=>setModelOpen(v=>!v)}>{modelOpen?'收起造型':'看 3D 造型'}</button>
+     <small>{modelOpen?'拖动旋转，切换形态看成长':'只看造型不消耗练习次数'}</small></div>
+    {modelOpen&&!match&&<TrialStage key={pet.kind} pet={pet}/>}
+   </div>}
    <div className="practice-heading"><b>携带技能 · {pet.moves.length}/{Math.min(options.length,loadoutSize)}</b>
-    <button className="ghost" type="button" onClick={()=>update({...pet,moves:skillsAt(pet.kind,pet.stage).map(s=>s.id)})}>重置配招</button></div>
+    <button className="ghost" type="button" onClick={()=>update({...pet,moves:practiceSkills(pet).map(s=>s.id)})}>重置配招</button></div>
    <p className="pet-note">{arts?'点招式即可替换或卸下，秘术最多 '+arts+' 招。':'幼崽只能用两招本命技能。'}</p>
    <div className="practice-skills">{options.map(m=>{
     const checked=pet.moves.includes(m.id),lv=pet.skills[m.id]??1,art=isArt(m.id),passive=skillEffectId(m.id)==='rebirth';

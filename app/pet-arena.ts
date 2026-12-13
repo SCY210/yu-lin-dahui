@@ -1,4 +1,4 @@
-import {petInfo} from '../lib/domain/pet-catalog';
+import {battleInfo as petInfo} from '../lib/domain/pet-trial';
 import type {BattleHit} from '../lib/domain/pet-battle-rules';
 import {hitOutcome} from '../lib/client/pet-hit';
 
@@ -7,8 +7,9 @@ const elementCode:Record<string,string>={'火':'f','水':'w','雷':'t','风':'a'
 const codeOf=(kind:string)=>elementCode[petInfo(kind)?.element?.[0]??'']??'h';
 
 /** The 3D arena for two pets, each with its stage and 五行 (2026-12-13: the move effects are drawn in its colour). */
-export function arenaSrc(a:{kind:string;stage:string},b:{kind:string;stage:string}){
- return `/lingchong/arena.html?a=${a.kind}&as=${a.stage}&b=${b.kind}&bs=${b.stage}&ea=${codeOf(a.kind)}&eb=${codeOf(b.kind)}`;
+type ArenaPet={kind:string;stage:string;practiceMyth?:true};
+export function arenaSrc(a:ArenaPet,b:ArenaPet){
+ return `/lingchong/arena.html?a=${a.kind}&as=${a.stage}&b=${b.kind}&bs=${b.stage}&ea=${codeOf(a.kind)}&eb=${codeOf(b.kind)}${a.practiceMyth||b.practiceMyth?'&trial=shanhai':''}`;
 }
 /** 仅传递战报中已经触发的特殊效果，避免把招式名称当成状态生效。 */
 export function spiritFacts(s:{name?:string;note?:string;heal?:number}){

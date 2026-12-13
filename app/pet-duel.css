@@ -16,6 +16,8 @@
 .pd-moves{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .pd-moves>small{grid-column:1/-1;text-align:center}
 .pd-moves button{text-align:left;padding:8px 10px}
+.pd-moves button:has(.pd-myth){display:block;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.pd-moves small.pd-myth{font-weight:700;opacity:1;color:#206452;line-height:1.55;word-break:keep-all;text-wrap:pretty}
 .pd-switch{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .pd-controls{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .pd-controls button{min-height:36px;padding:5px 14px}

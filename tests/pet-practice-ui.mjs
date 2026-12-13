@@ -38,6 +38,23 @@ const change=async(label,value)=>{const field=input(label);assert.ok(field,label
 try{
  await mount(data);await click('练习模式');
  assert.ok(page().includes('演武场'));assert.ok(!button('挑战'));
+ // 演武场有自己的试用菜单。预览只向本地舞台传造型，不扣次数。
+ const trial=ui.root.findByProps({label:'山海试用'});
+ assert.equal(trial.findAllByType('option').length,11);
+ assert.ok(!page().includes('山海经蛋'));
+ await change('对手第1位选择灵宠','trial/qinglong');
+ assert.ok(page().includes('三候潮'));assert.ok(page().includes('四海倒悬'));
+ await click('看 3D 造型');
+ assert.equal(ui.root.findByType('iframe').props.src,'/lingchong/stage.html?trial=qinglong');
+ await change('形态','baby');assert.equal(button('四海倒悬'),undefined);
+ await change('形态','ascend');await click('重置配招');assert.ok(button('四海倒悬'));
+ for(const [kind,newMove,oldMove] of [['dijiang','天山六律','天山鼓震'],['bifang','画地为烽','赤纹'],['fuzhu','四渎决堤','莲露回春']]){
+  await change('对手第1位选择灵宠','trial/'+kind);
+  assert.ok(button(newMove));assert.equal(button(oldMove),undefined);
+  await change('对手第1位选择灵宠',kind);
+  assert.equal(button(newMove),undefined);assert.ok(button(oldMove));
+ }
+ assert.deepEqual(calls,[]);assert.ok(page().includes('练习次数 3/3'));
  await change('对手第1位选择灵宠','rival/opp');assert.equal(input('等级').props.value,6);
  assert.equal(input('对手第1位选择灵宠').props.value,'turtle');
  await click('我方第1位 雷纹白虎');assert.equal(input('裂空爪等级').props.value,4);

@@ -1,5 +1,6 @@
-import type {PetKind} from './pet-catalog';
-import {baseMissChance,ruleFor,castDesigned,originalRecovery,rebirthFor,designedPower,gradeAdvantage,gradeSave,critRule,foxPhantomMove,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltRule,chargeMultiplier,shellTurns,bookBurst,atlasBonus,atlasPierce,atlasWard,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type BattleHit,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementSteps} from './pet-battle-rules';
+import {isTrialKind,type BattleKind as PetKind} from './pet-trial';
+import {baseMissChance,ruleFor,castDesigned,originalRecovery,rebirthFor,designedPower,gradeAdvantage,gradeSave,critRule,foxPhantomMove,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltRule,chargeMultiplier,shellTurns,bookBurst,atlasBonus,atlasPierce,atlasWard,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type BattleHit,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementEdge,elementSteps} from './pet-battle-rules';
+import {castMyth,isMythMove,mythDefense,observeMyth} from './pet-myths';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
  * Everything here is pure: the room (lib/pet-duel-room.ts) keeps a DuelState, applies each move with applyDuelMove and
@@ -35,7 +36,11 @@ export type DuelMove={type:'skill';skill:SkillId}|{type:'switch';to:number};
 function draw(st:DuelState){
  st.rng=(st.rng+0x6d2b79f5)>>>0;let t=st.rng;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;
 }
-export function duelElement(a:PetKind,b:PetKind,v:number=battleRulesVersion){return edgeFactor(elementSteps(a,b,v),duelElementEdge)}
+export function duelElement(a:PetKind,b:PetKind,v:number=battleRulesVersion){
+ // 新增八兽沿用单挑的温和克制，避免固定先后手放大五行优势。原灵宠彼此交手仍用原倍率。
+ const gentle=isTrialKind(a)||isTrialKind(b);
+ return edgeFactor(elementSteps(a,b,v),gentle?elementEdge:duelElementEdge);
+}
 const pet=(f:DuelFighter,bv:number):PetState=>({...side(f,bv),petId:f.petId,name:f.name,fresh:true,missed:false});
 const activeOf=(st:DuelState,i:0|1)=>st.sides[i].pets[st.sides[i].active];
 const standing=(s:DuelSide)=>s.pets.filter(p=>p.hp>0).length;
@@ -164,6 +169,7 @@ export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:{
  const crit=draw(st)<(opts.crit??critRule.base)+(me.critUp??0);if(crit)dmg*=critRule.mult;
  if(foe.guard)dmg*=0.5;
  if(foe.insight)dmg*=1-atlasWard(foe,st.bv);
+ if(foe.myth)dmg*=mythDefense(foe);
  let damage=Math.max(1,Math.round(dmg));
  // 首领战（pet-raid-rules.ts raidSurvive）：首领这一招对它最多还能打掉多少；普通斗法和约战没有这一项
  if(foe.capLeft!==undefined){damage=Math.min(damage,Math.max(0,foe.capLeft));foe.capLeft-=damage}
@@ -194,6 +200,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  }else{
   const base=moveBase(effect,me.f,v),mult=designedPower(rule,lv,base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base);
   if(art){const strength=designedPower(rule,lv,art.mult);if(strength!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(strike(strength,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
+  else if(me.myth&&isMythMove(effect))castMyth(me,foe,effect,mult!,step,hits,strike,bodyOf(me.f));
   else if(breaksAtlas(me,effect,v))hits.push(strike(mult!*atlasBonus(me),{atlas:true}));
   else if(hitsOf[effect]){for(let k=0;k<hitsOf[effect]!;k++)if(!k||foe.hp>0)hits.push(strike(mult!))}
   else if(effect==='rend'||effect==='plume'&&isBaize(me.f,v))hits.push(strike(mult!*bookBurst(me,effect,st.bv),{crit:effect==='rend'?critRule.rend:baizeMightOf(me.f,v).crit}));
@@ -229,6 +236,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(hits.length){step.hits=hits;me.missed=!hits.every(h=>!h.miss)}
  if(hits.some(h=>h.charm))step.note=[step.note,'扑中幻影，被魅惑'].filter(Boolean).join('，');
  finishAtlas(me,foe,effect,step,v,hpBefore);
+ if(foe.myth)observeMyth(foe,move,hpBefore,step);
  const purified=puniPurify(foe,v);
  Object.assign(step,snapshot(st));
  const down=fall(st,j,step);Object.assign(step,snapshot(st));st.steps.push(step);

@@ -1,6 +1,6 @@
 'use client';
 import {useSyncExternalStore} from 'react';
-import {petInfo} from '../lib/domain/pet-catalog';
+import {battleInfo as petInfo} from '../lib/domain/pet-trial';
 import './pet-mark.css';
 
 const dualStyleKinds = new Set(["axolotl","tiger","dragon","duck","turtle","phoenix","baize","kun","qilin","fuzhu","bifang","dijiang","feiyue"]);

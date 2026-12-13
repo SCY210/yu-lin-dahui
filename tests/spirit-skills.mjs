@@ -6,6 +6,17 @@ const window={},ctx=vm.createContext({window});
 for(const f of ['three.min.js','spirit-fx.js'])vm.runInContext(read(f),ctx,{filename:f});
 const T=ctx.THREE??window.THREE,art=window.LingSkillArt;
 const names={
+    dijiang:'djTap djPair djTrio djDrum',
+    bifang:'bfBeak bfWarn bfCinder bfSky',
+    fuzhu:'fzMark fzFord fzReturn fzFlood',
+    qinglong:'qlRipple qlRise qlReef qlSea',
+    zhuque:'zqSpark zqSend zqCall zqSky',
+    zhulong:'zlHour zlDay zlNight zlEclipse',
+    qiongqi:'qqBite qqSnarl qqWing qqHunt',
+    taowu:'twFang twRush twStand twLast',
+    taotie:'ttSnap ttBite ttMeal ttFeast',
+    xiezhi:'xzTap xzAsk xzMirror xzJudge',
+    pixiu:'pxCoin pxStore pxHeal pxVault',
   qilin:'butt jade quake bliss',tiger:'swipe rend crouch storm',dragon:'claw scale roar thunder',duck:'peck lurk ambush feint',
   turtle:'slam shell coil mountain',phoenix:'basic plume cry rebirth',baize:'basic plume cry rebirth reveal siphon edict',kun:'flap soar swallow nine'
 };
@@ -81,4 +92,5 @@ again.mesh.userData.recycle();second.mesh.userData.recycle();
 art.clear();
 assert.ok(count('qilin','bliss',{heal:true})>count('qilin','bliss'));
 assert.equal(build('arceus','jade'),null);
-console.log('八灵 35 个本命招式的轨迹、状态分支、左右站位及同名技能隔离通过');
+assert.ok(count('zhuque','zqSky',{n:2})>count('zhuque','zqSky',{n:1}));
+console.log(Object.keys(names).length+' 种灵宠、'+Object.values(names).join(' ').split(' ').length+' 个本命招式的轨迹、状态分支、左右站位及同名技能隔离通过');

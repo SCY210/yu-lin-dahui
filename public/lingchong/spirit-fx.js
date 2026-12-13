@@ -1,6 +1,17 @@
 /* 灵宠本命招式共用一条绘制管线。只消费战报，绝不在动画中掷命中或触发概率。 */
 (function () {
   const styles={
+    dijiang: [0x982e45,0xffb467,'djTap djPair djTrio djDrum'],
+    bifang:  [0x166982,0xff7436,'bfBeak bfWarn bfCinder bfSky'],
+    fuzhu:   [0x448892,0xb7ffed,'fzMark fzFord fzReturn fzFlood'],
+    qinglong:[0x066572,0x68efd7,'qlRipple qlRise qlReef qlSea'],
+    zhuque:  [0xb82220,0xffac37,'zqSpark zqSend zqCall zqSky'],
+    zhulong: [0x372343,0xf56a49,'zlHour zlDay zlNight zlEclipse'],
+    qiongqi: [0x382e6e,0xb5b0ff,'qqBite qqSnarl qqWing qqHunt'],
+    taowu:   [0x922f1e,0xffbb78,'twFang twRush twStand twLast'],
+    taotie:  [0x206259,0xa2e9ae,'ttSnap ttBite ttMeal ttFeast'],
+    xiezhi:  [0x5164a4,0xe9efff,'xzTap xzAsk xzMirror xzJudge'],
+    pixiu:   [0xba5a10,0xffd75a,'pxCoin pxStore pxHeal pxVault'],
     tiger:  [0x2347d3,0x82faff,'swipe rend crouch storm'],
     dragon: [0xd95210,0xffdb62,'claw scale roar thunder'],
     duck:   [0x482282,0x99ccff,'peck lurk ambush feint'],
@@ -84,7 +95,7 @@
     // 爪痕与每一击的时刻对应，不能把落空前后的两击挤到一起。
     const claw=kind==='tiger'||move==='claw';
     const pattern=claw?opts.outcomes?.slice(0,3).map(o=>o==='hit'?1:0).join(''):undefined;
-    const key=[kind,move,!!opts.miss,claw?opts.n:0,pattern,opts.gap,
+    const key=[kind,move,!!opts.miss,claw||kind==='zhuque'?opts.n:0,pattern,opts.gap,
       !!opts.heal,!!opts.poison,!!opts.tricked,!!opts.book].join('/');
     const found=idle.findIndex(o=>o.key===key);
     const art=found<0?build(THREE,kind,move,opts):idle.splice(found,1)[0];
@@ -194,6 +205,92 @@
       }
     }
     const hit=!opts.miss, count=Math.max(1,Math.min(3,opts.n||1));
+    // 山海本命招式。只按战报绘制已发生的回复与命中，落空时不在对方身上落印。
+    function mountainSea(){
+      const tier=styles[kind][2].split(' ').indexOf(move);
+      const n=tier+1,where=hit?to:mix(from,to,.73);
+      const line=(bend,color,width=.066,delay=0)=>{
+        stroke(color,width,delay,land,.29,28,u=>shift(mix(from,where,u),0,bend*sin(pi*u),.123+.158*sin(tau*u)));
+      };
+      switch(kind){
+        case 'dijiang':
+          // 六足成环，每招用不同数量的踏点标出步幅。
+          for(let i=0;i<6;i++){
+            const a=tau*i/6,o=shift(from,.588*cos(a),.588*sin(a),.26);
+            ring(o,i<n?.144:.078,i<n?gold:dark,.033*i,.97,0,.032);
+          }
+          for(let i=0;i<n;i++)ring(mix(from,where,(i+1)/n),.19+.078*i,i%2?light:gold,land*(i+1)/n-.056,.884);
+          break;
+        case 'bifang':
+          // 火线横在双方中间，焚霄沿一道独足的轨迹折下。
+          if(move==='bfWarn'){
+            stroke(light,.073,.02,.28,.533,28,u=>shift(mix(from,to,.56),0,-.55+1.23*u,.33));
+            for(let i=0;i<7;i++)stroke(i%2?gold:dark,.056,.025*i,.216,.354,15,u=>shift(mix(from,to,.56),.21*sin(u*3.1),-.55+.15*i+.28*u,.19));
+          }
+          stroke(light,.072+.019*tier,0,land,.294,34,u=>shift(mix(from,where,u),0,(.33+.27*tier)*sin(pi*u)*u*1.41,.148));
+          if(hit&&tier>1)for(const d of [-1,1])arc(to,d*pi/2,.32+.1*tier,d<0?gold:dark,land-.05);
+          break;
+        case 'fuzhu':
+          for(let i=0;i<n;i++){
+            ring(from,.341+i*.063,i%2?light:dark,i*.038,.165,-.47+i*.189);
+            line(-.226+i*.181,i%2?light:dark,.044,.031*i);
+          }
+          if(hit)ring(to,.56,light,land-.047,.172,-.36);
+          break;
+        case 'qinglong':
+          for(let i=0;i<=n;i++)stroke(i%2?dark:light,.06,.021*i,land,.3,42,u=>{
+            const a=tau*(u*1.2+i/(n+1)),r=(.128+.069*n)*sin(pi*u);
+            return shift(mix(from,where,u),0,r*cos(a),.103+r*sin(a));
+          });
+          if(hit&&tier>1)ring(to,.55,gold,land,.922);
+          break;
+        case 'zhuque':
+          for(let i=-tier;i<=tier;i++)line(.248+.195*i,i%2?dark:light,.08,Math.abs(i)*.027);
+          if(hit&&count>1){
+            flight(.722,gold,.045,land,true);
+            if(move==='zqSky')wings(from,.675,land+.144,true);
+          }
+          break;
+        case 'zhulong':
+          ring(from,.5,move==='zlNight'?dark:light,0,.968);
+          for(const d of [-1,1])line(d*(.199+.118*tier),d<0?dark:light,.083);
+          if(hit){
+            arc(to,pi/2,.31+.07*tier,light,land-.12);
+            arc(to,-pi/2,.31+.07*tier,dark,land-.12);
+            if(tier===3)ring(to,.349,gold,land,.96);
+          }
+          break;
+        case 'qiongqi':
+          for(let i=0;i<n;i++)stroke(i%2?dark:light,.078,.035*i,land,.276,22,u=>
+            shift(mix(from,where,u),0,(.196*i-.23)*sin(pi*u)+.214*sin(tau*u),.226));
+          if(hit)for(let i=0;i<n;i++)arc(to,pi*(1+i*.09),.33+i*.1,light,land-.08+.024*i);
+          break;
+        case 'taowu':
+          for(const d of [-1,1])stroke(d<0?dark:light,.098,0,land,.26,20,u=>
+            shift(mix(from,where,u),0,-.23+.46*u*u*u,.24+d*.21*sin(pi*u)));
+          if(hit)for(let i=0;i<n;i++)ring(to,.3+.11*i,light,land-.06+i*.052,.213,-.41);
+          break;
+        case 'taotie':
+          for(let i=0;i<n+1;i++)glyph(mix(where,from,i/(n+1)),.142+.101*i,.016+i*.071,6,i%2?light:dark);
+          if(hit)for(const d of [-1,1])arc(to,d*pi/2,.425,d>0?dark:light,land-.064);
+          break;
+        case 'xiezhi':
+          line(0,light,.098);
+          for(let i=0;i<n;i++)stroke(i%2?light:dark,.049,.043*i,.196,.306,10,u=>
+            shift(from,.31*(u-.5),.256+.14*i,.31));
+          if(hit)glyph(to,.3+.075*tier,land-.061,4,gold);
+          break;
+        case 'pixiu':
+          for(let i=0;i<n;i++){
+            const at=mix(from,where,(i+1)/n);
+            ring(at,.173,light,.091*i,.983);
+            glyph(at,.067,.024+.091*i,4,dark);
+          }
+          line(.042,gold,.053);
+          break;
+      }
+      if(opts.heal&&hit)ring(from,.62,0x79efd1,land,.317,-.211);
+    }
     if(guard){
       if(move==='rebirth'){
         ring(from,.79,light,0,.24,-.486);
@@ -342,7 +439,7 @@
           return shift(to,r*cos(a),-.582+1.634*u,.176+r*sin(a)*.582);
         });
       }
-    }
+    }else mountainSea();
     if(!index.length)return null;
     stars(from,0,light,guard?21:10,guard?.92:.514);
     if(hit&&!guard){

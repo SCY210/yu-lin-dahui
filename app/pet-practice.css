@@ -59,3 +59,8 @@
 .practice-room .pd-result .pet-actions{width:100%;justify-content:center}
 .practice-room .practice-quota b{font-size:14px}
 .practice-gate .practice-start:disabled{opacity:.6;cursor:not-allowed}
+.practice-viewer{min-width:0;display:grid;gap:6px}
+.practice-viewer .ghost{color:var(--tone);font-weight:650;border:1px solid var(--border);background:var(--card)}
+.practice-viewer .practice-model iframe{width:100%;height:clamp(245px,38vh,330px);border:0;border-radius:12px}
+.practice-model-flat{display:grid;justify-items:center;gap:4px;padding-block:10px}
+.practice-model-flat .pet-mark{width:112px;height:112px}
