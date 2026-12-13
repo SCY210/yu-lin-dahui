@@ -1,3 +1,4 @@
+import {receivePet} from './pet-storage';
 import {z} from 'zod';
 import {parseDomainCommand} from './command-contract';
 import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
@@ -272,7 +273,7 @@ function settleRaid(s:State,r:PetRaid,now:number,actor:string,random:()=>number)
   const p=s.players.find(x=>x.id===playerId);if(!p)return [];
   const egg0=rewardEgg(w,rank),kind=egg0==='lead'?lead:egg0==='guardian'&&guardians.length?guardians[Math.min(guardians.length-1,Math.floor(random()*guardians.length))]:undefined;
   let egg:RaidPrize['egg'];
-  if(kind){const pet=newPet(kind,'raid',now);holding(p).items.push(pet);egg={kind,petId:pet.id}}
+  if(kind){const pet=newPet(kind,'raid',now);receivePet(holding(p),pet);egg={kind,petId:pet.id}}
   const coins=raidCoinsFor(rank,w);
   if(coins)appendTreasureLedger(s,{playerId,delta:coins,kind:'prize',reason:`首领战第 ${rank} 名`,actor,at:now,requestId:`pet-raid:${r.id}:${playerId}`});
   return [{playerId,rank,damage,coins,...(egg?{egg}:{})}];

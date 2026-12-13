@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import {isClubOwner} from './ownership';
 import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
+import {bagPets,receivePet,removePet} from './pet-storage';
 import {pickedOwnPet,heldBy,isHiddenPet,holding,member,petDay,petOf,petStage} from './pets';
 import {madridWeek} from './pet-buffs';
 import {petHoldLimit,petAffinityOf,petLevelOf,type PetHolding,type PetRecord} from './pet-catalog';
@@ -36,6 +37,7 @@ function newcomer(s:Pick<State,'matches'>,playerId:string,now:number){
 export function ropeBlock(s:Pick<State,'settings'|'matches'|'players'|'accounts'>,captor:Pick<Player,'id'|'pets'>,owner:Pick<Player,'id'>,pet:PetRecord,now:number){
  if(ropeRemoved(now))return removed;
  if(captureOff(s))return '宗主已关闭羁押';
+ if(pet.storage)return '灵宠在仓库待机';
  if(pet.source==='gift')return '宗主赠予的灵宠不能羁押';
  if(isHiddenPet(s,owner.id,pet))return '这只灵宠不能羁押';
  if(newcomer(s,owner.id,now))return `对方入门不到 ${captureRules.newcomerDays} 天，受新人保护`;
@@ -48,7 +50,7 @@ export function ropeBlock(s:Pick<State,'settings'|'matches'|'players'|'accounts'
 /** Its owner was carrying it: carry another pet of theirs instead, if they have one at home. */
 function carryAnother(h:PetHolding,pet:PetRecord,now:number){
  if(pickedOwnPet(h,now)?.id!==undefined)return;
- const next=h.items.filter(x=>x!==pet&&x.hatchedAt&&!activeCapture(x,now)).sort((a,b)=>petAffinityOf(b)-petAffinityOf(a))[0];
+ const next=bagPets(h).filter(x=>x!==pet&&x.hatchedAt&&!activeCapture(x,now)).sort((a,b)=>petAffinityOf(b)-petAffinityOf(a))[0];
  if(next)h.carry=[...(h.carry??[]),{petId:next.id,at:now,free:true}];
 }
 function pay(s:State,a:Account,p:Player,amount:number,reason:string,requestId:string,now:number){
@@ -75,7 +77,7 @@ export function petRope(s:State,a:Account,input:unknown,now:number,random:()=>nu
  const block=ropeBlock(s,p,q,pet,now);if(block)fail(block);
  const kind=ropeOf(c.kind),keep='keep' in kind&&kind.keep;
  if(c.expectedPrice!==kind.price)fail(`409: ${kind.name}价格已更新，请刷新后重新确认`);
- if(keep&&h.items.length>=petHoldLimit)fail(`储物戒已经放满 ${petHoldLimit} 只，装不下夺来的灵宠`);
+ if(keep&&h.items.length>=petHoldLimit)fail(`灵宠背包和仓库已经放满 ${petHoldLimit} 只，装不下夺来的灵宠`);
  pay(s,a,p,kind.price,kind.name,c.requestId,now);
  h.ropes=[...(h.ropes??[]).filter(t=>now-t<8*day),now];
  const chance=kind.chance,qh=holding(q);
@@ -84,9 +86,9 @@ export function petRope(s:State,a:Account,input:unknown,now:number,random:()=>nu
  else result=random()<chance?(keep?'taken':'caught'):'broke';
  if(result==='taken'){
   // 夺灵索: out of the owner's ring and into the thrower's for good; its old name goes with the old owner
-  qh.items=qh.items.filter(x=>x!==pet);carryAnother(qh,pet,now);
+  removePet(qh,pet);carryAnother(qh,pet,now);
   pet.name=undefined;pet.alert=undefined;pet.taken=[...(pet.taken??[]).slice(-9),{from:q.id,by:p.id,at:now}];
-  h.items.push(pet);
+  receivePet(h,pet);
  }else if(result==='caught'){
   pet.captures=[...(pet.captures??[]).slice(-9),{by:p.id,at:now,until:now+captureMs,lv:petLevelOf(pet),petId:log.attacker.petId,battleId:log.id}];
   carryAnother(qh,pet,now);
@@ -147,7 +149,7 @@ export function petCaptureFree(s:State,a:Account,input:unknown,now:number){
 export function rescueOf(s:Pick<State,'players'|'accounts'|'settings'>,owner:Pick<Player,'id'|'pets'>,petId:string,now:number){
  const pet=owner.pets?.items.find(x=>x.id===petId),cap=pet&&activeCapture(pet,now);if(!pet||!cap)return;
  const captor=s.players.find(x=>x.id===cap.by),fit=(x:PetRecord)=>!!x.hatchedAt&&!activeCapture(x,now)&&!(captor&&isHiddenPet(s,captor.id,x));
- const guard=captor?.pets?.items.find(x=>x.id===cap.petId&&fit(x))??captor?.pets?.items.filter(fit).sort((a,b)=>petAffinityOf(b)-petAffinityOf(a))[0];
+ const guard=bagPets(captor?.pets).find(x=>x.id===cap.petId&&fit(x))??bagPets(captor?.pets).filter(fit).sort((a,b)=>petAffinityOf(b)-petAffinityOf(a))[0];
  return {pet,cap,captor,guard,triedToday:(cap.tries??[]).some(t=>petDay(t)===petDay(now))};
 }
 /** 报仇: an owner whose pet this member caught in the last 7 days, and who has not hit back yet. */

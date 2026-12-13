@@ -65,8 +65,9 @@ export const petKunlunEggOdds:{kind:PetKind;chance:number}[]=petRaidKinds.map(ki
 export const petKunlunEggPrice=100;
 export const petEggKinds=['spirit','poke','kunlun'] as const;
 export type PetEggKind=typeof petEggKinds[number];
-/** 储物戒最多放这么多只（蛋和灵宠都算）。 */
-export const petHoldLimit=20;
+/** 灵宠和灵蛋各占一格。待领取的首领战奖励不占用格子。 */
+export const petBagLimit=6,petStorageLimit=20;
+export const petHoldLimit=petBagLimit+petStorageLimit;
 export const petInfo=(kind:string)=>petCatalog.find(p=>p.id===kind);
 export const isPetKind=(kind:unknown):kind is PetKind=>typeof kind==='string'&&petKinds.includes(kind as PetKind);
 
@@ -123,7 +124,9 @@ export const petHatchAffinity=5;
 export const petNameMax=8;
 
 /** One egg or pet a member holds. Stage moments are stored once reached, so a later score correction never un-hatches. */
-export type PetRecord={id:string;kind:PetKind;at:number;source:'draw'|'gift'|'shop'|/** 首领战奖励（lib/domain/pet-raid.ts） */'raid';giftedBy?:string;/** 宝阁灵蛋：买的时候付的羽币，宗主收回时照数退还。 */price?:number;requestId?:string;name?:string;
+export type PetRecord={id:string;kind:PetKind;
+ /** 未标记的在背包。待领取只用于满员时的奖励和旧存档溢出。 */storage?:'stored'|'waiting';
+ at:number;source:'draw'|'gift'|'shop'|/** 首领战奖励（lib/domain/pet-raid.ts） */'raid';giftedBy?:string;/** 宝阁灵蛋：买的时候付的羽币，宗主收回时照数退还。 */price?:number;requestId?:string;name?:string;
  /** When it went into the hatching nest; games after this count toward hatching. Unset while it waits in the ring. */nestAt?:number;
  /** Earlier stays in the nest before it was swapped out for another egg: games in these count too. */nestSpans?:[number,number][];
  /** Madrid days the egg was warmed by hand. */warmDays?:string[];
@@ -152,7 +155,7 @@ export type PetRecord={id:string;kind:PetKind;at:number;source:'draw'|'gift'|'sh
 export type PetCapture={by:string;at:number;until:number;lv:number;petId:string;battleId:string;how?:'release'|'ransom'|'rescue'|'free';
  /** Rescue attempts, one a day; whether the owner has had their 报仇 boost against the captor yet. */tries?:number[];avenged?:boolean};
 /** Who was carried from when: games count for the pet carried when they began. */
-export type PetCarry={petId:string;at:number;
+export type PetCarry={/** 携带的最后一只入库后，用空串结束上一段陪伴。 */petId:string;at:number;
  /** Carrying a pet caught from another member (羁押): its owner and when it was caught. */from?:string;cap?:number;
  /** Not a change of mind (the carried pet was caught or came back), so it does not use up the day's one change. */free?:boolean};
 /** One 斗法 as fought: the seed and both pets as they went in, enough to fight it again for the replay. Kept by both sides. */

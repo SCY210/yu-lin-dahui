@@ -188,7 +188,7 @@ function Board({raid:r,players}:{raid:Raid;players:readonly BoardPlayer[]}){
 }
 function Prizes({raid:r,me}:{raid:Raid;me:Raid['myPrize']}){
  return <div className="raid-prizes"><b>白泽被打倒了！奖励已经发出：</b>
-  {me&&<p className="raid-mine">你第 {me.rank} 名：{me.egg?`${nameOf(me.egg.kind)}灵蛋（已放进储物戒）、`:''}{me.coins} 羽币。</p>}
+  {me&&<p className="raid-mine">你第 {me.rank} 名：{me.egg?`${nameOf(me.egg.kind)}灵蛋（到背包或仓库查看）、`:''}{me.coins} 羽币。</p>}
   <ul>{(r.prizes??[]).slice(0,10).map(x=><li key={x.playerId}>第 {x.rank} 名 {x.name}：{x.egg?`${nameOf(x.egg.kind)}灵蛋 + `:''}{x.coins} 羽币</li>)}</ul></div>;
 }
 /** 整齐一点 (宗主 2026-12-11): a part of the 首领战 folded until tapped, like 首领战规则. */

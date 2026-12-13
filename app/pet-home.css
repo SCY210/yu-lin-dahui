@@ -189,3 +189,24 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
 .pet-strip.all .pet-chip-art{grid-row:span 4}
 .pet-strip.all .pet-chip-tags{justify-content:flex-start}
 .pet-strip.all .pet-ring-stats{white-space:normal}
+
+/* 背包与仓库共用灵宠头像，待机列表在手机上并排显示两只。 */
+.pet-warehouse{display:grid;min-width:0;gap:12px}
+.pet-store-head,.pet-store-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.pet-store-row{padding:7px 10px;border-radius:12px;background:color-mix(in srgb,#2c7a6b 8%,var(--card));font-size:13px}
+.pet-store-row span,.pet-store-card .pet-option b{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pet-store-head span,.pet-store-head small{font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted-foreground)}
+.pet-store-head span{margin-left:4px}
+.pet-warehouse p{margin:0}
+.pet-store-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,144px),1fr));gap:8px;min-width:0}
+.pet-store-card{display:grid;grid-template-columns:minmax(0,1fr);align-content:space-between;gap:10px;padding:12px 9px 9px;border-radius:14px;border:1px solid var(--border);background:var(--card);min-width:0}
+.pet-store-card .pet-option{gap:6px}
+.pet-store-card .pet-option b{font-size:14px}
+.pet-store-card .pet-option>span{gap:3px}
+.pet-store-card .secondary,.pet-store-row .secondary{min-height:38px;flex:none;padding:6px 12px;border-radius:10px;font-size:13px}
+.pet-store-empty,.pet-store-wait{display:grid;justify-items:center;gap:6px;text-align:center;padding:24px 12px;border:1px dashed var(--border);border-radius:14px;font-size:13px;color:var(--muted-foreground)}
+.pet-store-empty b{font-size:15px;color:var(--foreground)}
+.pet-store-wait{padding:10px;overflow-wrap:anywhere}
+@media(max-width:480px){.pet-home .pet-tabs button{padding-inline:5px;font-size:14px;min-height:42px}
+ .pet-home .pet-tabs{gap:2px}
+ .pet-store-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

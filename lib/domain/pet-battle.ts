@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {bagPets} from './pet-storage';
 import {practiceState,practiceStep,practiceCountdown} from './pet-practice-clock';
 import {guestIds,isGuest} from './guests';
 import {parseDomainCommand} from './command-contract';
@@ -162,7 +163,7 @@ function homeGuard(s:State,q:Player,games:readonly RatedGame[],now:number){
  const carried=carriedOwnPet(q.pets,now)??bestHomePet(q.pets,now);
  if(!carried||!fightStage(carried)||isHiddenPet(s,q.id,carried))return undefined;
  if(fit(carried))return {pet:carried,standIn:false};
- const next=(q.pets?.items??[]).filter(x=>x.id!==carried.id&&fightStage(x)&&!activeCapture(x,now)&&!isHiddenPet(s,q.id,x)&&fit(x)).sort((x,y)=>petAffinityOf(y)-petAffinityOf(x))[0];
+ const next=bagPets(q.pets).filter(x=>x.id!==carried.id&&fightStage(x)&&!activeCapture(x,now)&&!isHiddenPet(s,q.id,x)&&fit(x)).sort((x,y)=>petAffinityOf(y)-petAffinityOf(x))[0];
  return next?{pet:next,standIn:true}:{pet:carried,standIn:false};
 }
 function opponent(s:State,q:Player,games:readonly RatedGame[],now:number){
@@ -249,7 +250,7 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
 }
 /** 防守阵容里现在还在、已破壳、没被押走、没藏起来的灵宠，按设的先后。 */
 export function lineupOf(s:Pick<State,'accounts'|'settings'>,q:Player,now:number){
- const items=q.pets?.items??[];
+ const items=bagPets(q.pets);
  return (q.pets?.guards??[]).flatMap(id=>{const x=items.find(y=>y.id===id);return x&&fightStage(x)&&!activeCapture(x,now)&&!isHiddenPet(s,q.id,x)?[x]:[]});
 }
 /** 设防守阵容：自己的、已破壳的灵宠，最多 3 只、不重复，先后就是守家的先后；一只都不选就是取消。被押走的也能放进去，回来了才守。 */
@@ -266,7 +267,7 @@ export function teamGuards(s:State,q:Player,games:readonly RatedGame[],now:numbe
  const ok=(x:PetRecord)=>{if(!fightStage(x)||activeCapture(x,now)||isHiddenPet(s,q.id,x)||restingUntil(x,L)>now||sameDay(x.challenged,now)>=L.challengedPerDay)return;
   const hp=petHp(x,q.pets,games,now,rate);return challengeable(x,hp)&&hp.hp>=1?{pet:x,hp}:undefined};
  const lineup=lineupOf(s,q,now),first=[...lineup,...(guard&&!lineup.includes(guard)?[guard]:[])];
- const all=(q.pets?.items??[]).filter(x=>!first.includes(x)).sort((x,y)=>petAffinityOf(y)-petAffinityOf(x));
+ const all=bagPets(q.pets).filter(x=>!first.includes(x)).sort((x,y)=>petAffinityOf(y)-petAffinityOf(x));
  return [...first,...all].flatMap(x=>{const y=ok(x);return y?[y]:[]});
 }
 /** 团体斗法 (2026-12-11 宗主): 2 or 3 of one's own against as many of theirs, in one sortie. Each pet that came on rests,
@@ -595,7 +596,7 @@ function clubOverview(s:State,now:number,members:Set<string>){
 export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
  const L=limitsOf(s),p=s.players.find(x=>x.id===a.playerId),h=p?.pets,mine=p?countedGames(s,ledger.byPlayer.get(p.id)):[];
  const names=new Map(s.players.map(x=>[x.id,x.name]));
- const pets=Object.fromEntries((h?.items??[]).filter(x=>fightStage(x)).map(pet=>{const hp=petHp(pet,h,mine,now,hourShare(L));
+ const pets=Object.fromEntries(bagPets(h).filter(x=>fightStage(x)).map(pet=>{const hp=petHp(pet,h,mine,now,hourShare(L));
   return [pet.id,{...hp,...(restingUntil(pet,L)>now?{resting:restingUntil(pet,L)}:{}),full:msToReach(hp.hp,hp.max,hp.max,hourShare(L),now,h?.buffs?.regen),wounded:isWounded(pet,hp),recovering:recovering(pet,hp),spirit:!!p&&hasSpirit(s,p.id,pet),wins:pet.wins??0,losses:pet.losses??0}]}));
  // 对手与宗门总览使用相同的正式成员判断。每次读取只建一次名单和计分活动索引。
  const guests=guestIds(s),members=new Set(s.accounts.map(x=>x.playerId).filter(id=>!guests.has(id)));

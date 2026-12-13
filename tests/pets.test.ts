@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {emptyState,type Match,type State} from '../lib/domain/types';
 import {apply} from '../lib/domain/commands';
 import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
-import {petEggSell,petFeed,petStage,holding,type PetRecord,petHide,petClaimInput,petEggBuyInput,petAscend,petBreak,petCare,petCarry,petClaim,petFruitBuy,petDay,petDrawPool,petEggBuy,petEggOdds,petGift,petGiftRevoke,petGrow,petHatch,petNest,petNestOut,petPillBuy,petQuicken,petRename,petView,petWarm,companionGames,countedGames,hatchProgress} from '../lib/domain/pets';
+import {petStorage,petEggSell,petFeed,petStage,holding,type PetRecord,petHide,petClaimInput,petEggBuyInput,petAscend,petBreak,petCare,petCarry,petClaim,petFruitBuy,petDay,petDrawPool,petEggBuy,petEggOdds,petGift,petGiftRevoke,petGrow,petHatch,petNest,petNestOut,petPillBuy,petQuicken,petRename,petView,petWarm,companionGames,countedGames,hatchProgress} from '../lib/domain/pets';
 import {realmLedger} from '../lib/domain/realm-rating';
 import {levelFactor,petStats} from '../lib/domain/pet-battle-rules';
 import {giftPackNotices,treasureGiftPack} from '../lib/domain/gift-packs';
@@ -181,9 +181,9 @@ test('宝阁灵蛋: 50 coins for a random egg by the posted odds, duplicates all
  assert.equal(petEggBuy(s,b,{expectedPrice:50,requestId:crypto.randomUUID()},t0,()=>0.01).kind,'qing','the same kind can come again');
  assert.equal(petEggBuy(s,b,{expectedPrice:50,requestId:crypto.randomUUID()},t0,()=>0.999).kind,'kun');
  assert.throws(()=>petEggBuy(s,b,{expectedPrice:250,requestId:crypto.randomUUID()},t0),/价格已更新/);
- assert.equal(view(s,'B',t0).eggPrice,50);assert.equal(view(s,'B',t0).holdLimit,20);
- const h=s.players[1].pets!;while(h.items.length<20)h.items.push({...h.items[0],id:'x'+h.items.length});
- assert.throws(()=>petEggBuy(s,b,{expectedPrice:50,requestId:crypto.randomUUID()},t0),/最多放 20/);
+ assert.equal(view(s,'B',t0).eggPrice,50);assert.equal(view(s,'B',t0).holdLimit,26);
+ const h=s.players[1].pets!;while(h.items.length<26)h.items.push({...h.items[0],id:'x'+h.items.length});
+ assert.throws(()=>petEggBuy(s,b,{expectedPrice:50,requestId:crypto.randomUUID()},t0),/最多放 26/);
  const c=acct(s,'C');assert.throws(()=>petEggBuy(s,c,{expectedPrice:50,requestId:crypto.randomUUID()},t0),/羽币不足/);
  assert.equal(s.players[2].pets?.items.length??0,0,'nothing is given without the coins');
 });
@@ -306,6 +306,8 @@ test('同种灵蛋当破境丹用：不花羽币、蛋没了；别种、已破�
  assert.equal(petStage(pet),'adult');assert.ok(!p.pets!.items.some(x=>x.id==='same'));assert.ok(p.pets!.items.some(x=>x.id==='same2'),'one egg for one request');
  assert.equal(treasureBalance(s,'B'),0,'no 羽币');assert.equal(s.audits.filter(x=>x.action==='petBreak').length,1);
  assert.equal(s.audits.find(x=>x.action==='petBreak')?.reason,'用同种灵蛋破境');
+ assert.throws(()=>use('same2'),/取回背包/);
+ petStorage(s,m,{takeId:'same2'},t0+hour);
  use('same2');assert.equal(petStage(pet),'ascend','no 化形丹 needed');
 });
 
@@ -532,12 +534,15 @@ test('喂同种灵宠: a duplicate fed to a hatched pet of the same kind gives e
  const main=mk({affinity:50}),dup=mk({affinity:400}),egg=mk({hatchedAt:undefined}),carried=mk(),nest=mk({hatchedAt:undefined}),other=mk({kind:'qing'}),otherEgg=mk({kind:'qing',hatchedAt:undefined});
  const gift=petGift(s,owner,{playerId:'B',kind:'fire'},t0);
  p.pets!.carry=[{petId:carried.id,at:t0}];p.pets!.nest=nest.id;
- assert.deepEqual(view(s,'B',t0).items.find(x=>x.id===main.id)!.foods.sort(),[dup.id,egg.id,otherEgg.id].sort(),'the duplicates that may go, and any egg (2026-12-11)');
- assert.deepEqual(view(s,'B',t0).items.find(x=>x.id===other.id)!.foods.sort(),[egg.id,otherEgg.id].sort(),'eggs of any kind, not a hatched pet of another kind');
+ assert.deepEqual(view(s,'B',t0).items.find(x=>x.id===main.id)!.foods.sort(),[dup.id,egg.id].sort(),'背包里的重复灵宠和灵蛋');
+ assert.deepEqual(view(s,'B',t0).items.find(x=>x.id===other.id)!.foods.sort(),[egg.id],'只从背包选材料');
  assert.equal(view(s,'B',t0).items.find(x=>x.id===main.id)!.nextAffinity,100,'Lv.3 of a common pet: 100');
- for(const [food,why] of [[gift,/宗主赠予/],[carried,/正带着/],[nest,/孵化巢/],[other,/只能喂给同一种/],[main,/自己/]] as const)
+ assert.throws(()=>petFeed(s,b,{petId:main.id,foodId:gift.id,requestId:crypto.randomUUID()},t0),/取回背包/);
+ for(const [food,why] of [[carried,/正带着/],[nest,/孵化巢/],[other,/只能喂给同一种/],[main,/自己/]] as const)
   assert.throws(()=>petFeed(s,b,{petId:main.id,foodId:food.id,requestId:crypto.randomUUID()},t0),why);
  assert.throws(()=>petFeed(s,b,{petId:egg.id,foodId:dup.id,requestId:crypto.randomUUID()},t0),/已经破壳/);
+ petStorage(s,b,{storeId:other.id,takeId:gift.id},t0);
+ assert.throws(()=>petFeed(s,b,{petId:main.id,foodId:gift.id,requestId:crypto.randomUUID()},t0),/宗主赠予/);
  const requestId=crypto.randomUUID();
  petFeed(s,b,{petId:main.id,foodId:dup.id,requestId},t0);petFeed(s,b,{petId:main.id,foodId:dup.id,requestId},t0);
  assert.equal(petLevel(main.affinity,'fire'),5);assert.equal(main.affinity,350,'early on: Lv.2 to Lv.5');
@@ -545,6 +550,7 @@ test('喂同种灵宠: a duplicate fed to a hatched pet of the same kind gives e
  assert.equal(s.audits.filter(x=>x.action==='petFeed').length,1,'once per request');
  await apply(s,b,'petFeed',{petId:main.id,foodId:egg.id,requestId:crypto.randomUUID()},t0);
  assert.equal(main.affinity,950,'an egg of the same kind counts double (2026-12-13): 350 + 600');assert.equal(petLevel(main.affinity,'fire'),9);
+ petStorage(s,b,{takeId:otherEgg.id},t0);
  // 灵蛋不限种类: a 灵雀 egg fed to the 灵狸
  await apply(s,b,'petFeed',{petId:main.id,foodId:otherEgg.id,requestId:crypto.randomUUID()},t0);
  assert.equal(main.affinity,1250);assert.ok(!p.pets!.items.some(x=>x.id===otherEgg.id));

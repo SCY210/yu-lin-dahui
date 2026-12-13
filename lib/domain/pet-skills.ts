@@ -1,5 +1,6 @@
 import {saveSkillDesign} from './pet-studio';
 import type {Studio} from './pet-design';
+import {bagPets} from './pet-storage';
 import {z} from 'zod';
 import {parseDomainCommand} from './command-contract';
 import {appendTreasureLedger} from './treasure-ledger';
@@ -140,6 +141,6 @@ export function petSkillView(s:State,a:Account){
  const p=s.players.find(x=>x.id===a.playerId);
  const studio=s.settings.petStudio;
  return {studio:studio&&isClubOwner(s,a)?studio:studio?{...studio,arts:Object.fromEntries(Object.entries(studio.arts).filter(([,art])=>art.active)) as Studio['arts']}:undefined,wisdom:{name:wisdomPill.name,price:wisdomPriceOf(s),held:p?.pets?.potions?.wisdom??0,limit:wisdomHoldLimit},owner:isClubOwner(s,a),
-  pets:Object.fromEntries((p?.pets?.items??[]).filter(pet=>stageOf(pet)).map(pet=>[pet.id,{skills:{...carrySkillLevels(pet.kind,pet.skills)},arts:pet.arts??[],artOn:pet.artOn??null,
+  pets:Object.fromEntries(bagPets(p?.pets).filter(pet=>stageOf(pet)).map(pet=>[pet.id,{skills:{...carrySkillLevels(pet.kind,pet.skills)},arts:pet.arts??[],artOn:pet.artOn??null,
    equipped:carriedArts(pet,stageOf(pet)!,studio),carried:carriedMoves(pet,stageOf(pet)!,studio),choices:loadoutChoices(pet,stageOf(pet)!,studio)}]))};
 }

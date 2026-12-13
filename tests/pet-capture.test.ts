@@ -63,8 +63,8 @@ test('a 夺灵索 for 250 羽币 takes the pet for good one time in a thousand: 
  const s2=fixture(),m2=give(s2,'A','dragon'),t2=give(s2,'B','water');
  assert.equal(rope(s2,'A',knockedOut(s2,'A',m2,'B',t2),t0+min,0.001,'soul').result,'broke');assert.ok(s2.players[1].pets!.items.includes(t2));
  const s3=fixture(),m3=give(s3,'A','dragon'),t3=give(s3,'B','water');
- for(let i=0;i<19;i++)give(s3,'A','qing');
- assert.throws(()=>rope(s3,'A',knockedOut(s3,'A',m3,'B',t3),t0+min,0,'soul'),/储物戒已经放满/);
+ for(let i=0;i<25;i++)give(s3,'A','qing');
+ assert.throws(()=>rope(s3,'A',knockedOut(s3,'A',m3,'B',t3),t0+min,0,'soul'),/灵宠背包和仓库已经放满/);
  assert.equal(treasureBalance(s3,'A'),2000,'nothing paid');
 });
 
