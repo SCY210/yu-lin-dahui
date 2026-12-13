@@ -98,7 +98,8 @@
 .pb-more{justify-self:start;min-height:36px;padding:4px 8px;font-size:14px}
 /* 首领战 / 日常斗法 (宗主 2026-12-11)：一次只看一块 */
 .pb-parts{display:flex;justify-self:stretch;margin:0}
-.pb-parts button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.pet-mode.pb-parts button{flex:1 1 auto;min-width:0;padding:5px 4px;display:inline-flex;align-items:center;justify-content:center;gap:3px}
+@media(max-width:400px){.pet-mode.pb-parts button{font-size:13px;padding-inline:2px}}
 .pb-live{width:7px;height:7px;border-radius:50%;background:#e0453a;box-shadow:0 0 0 3px rgb(224 69 58/.18)}
 .pb-section>.pet-fold{padding-top:6px;border-top:1px dashed var(--border)}
 .pb-vitals{padding:9px 12px;gap:6px}

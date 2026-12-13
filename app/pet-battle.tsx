@@ -21,6 +21,7 @@ import {ItemTile} from './pet-items';
 import {useRaidHidden} from '../lib/client/raid-hidden';
 import './pet-duel.css';
 const PetGardenDialog=lazy(()=>import('./pet-garden'));
+const Practice=lazy(()=>import('./pet-practice'));
 const SkillStudio=lazy(()=>import('./pet-studio'));
 const ClubOverview=lazy(()=>import('./pet-overview'));
 import {useMinuteClock} from './use-minute-clock';
@@ -174,7 +175,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
  const [pick,setPick]=useState(''),[replayId,setReplayId]=useState<string|null>(null),[closed,setClosed]=useState<string[]>([]),[allLogs,setAllLogs]=useState(false);
  // 整齐一点 (宗主 2026-12-11): 首领战 and 日常斗法 one at a time, 首领战 first while it is on; the opponents six at a time
  // 约战 and 自动斗法 apart too (宗主 2026-12-11): an invite or a 约战 under way opens on 约战 and marks its tab
- const [part,setPart]=useState<'raid'|'auto'|'duel'|null>(null),[allOpponents,setAllOpponents]=useState(false);
+ const [part,setPart]=useState<'raid'|'auto'|'duel'|'practice'|null>(null),[allOpponents,setAllOpponents]=useState(false);
  // 团体战更显眼 (宗主 2026-12-12): 单挑 or 团体战 chosen above the opponents, and every card's big button says which
  const [mode,setMode]=useState<'one'|'team'>('one');
  // 自己出招 (宗主 2026-12-13): 全自动 or picking every move in the 约战 room; remembered on this device
@@ -205,11 +206,17 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
  const recordVisit=useCallback((id:string)=>{void run('petVisit',{playerId:id}).catch(()=>undefined)},[run]);
  const news=battle.unseen>0&&<em className="hurt">{battle.unseen} 条新战报</em>;
  const garden=visit&&<Deferred><PetGardenDialog key={visit} playerId={visit} ctx={{data,open,busy,visit:recordVisit}} onClose={()=>setVisit(null)}/></Deferred>;
+ const practice=showing==='practice'&&<Deferred><Practice pets={fighters} selected={mine?.id} learning={battle.learning} opponents={battle.opponents}/></Deferred>;
+ const practiceTab=<button type="button" aria-pressed={showing==='practice'} onClick={()=>setPart('practice')}>练习模式</button>;
  // no pet to send yet: the others' gardens can still be visited
- if(!fighters.length)return active?<section className="pb-section" aria-label="斗法"><div className="pb-head"><b>还没有能出征的灵宠</b>{news}</div><p className="pet-note">灵蛋破壳以后就能派它去和球友的灵宠斗法。先去球友的灵宠园逛逛吧。</p>
+ if(!fighters.length)return active?<section className="pb-section" aria-label="斗法">
+  <div className="pet-mode pb-parts" role="group" aria-label="斗法内容">
+   <button type="button" aria-pressed={showing!=='practice'} onClick={()=>setPart('auto')}>自动斗法</button>{practiceTab}
+  </div>
+  {practice||<><div className="pb-head"><b>还没有能出征的灵宠</b>{news}</div><p className="pet-note">灵蛋破壳以后就能派它去和球友的灵宠斗法。先去球友的灵宠园逛逛吧。</p>
   {battle.opponents.length>0&&<ul className="pb-opponents">{battle.opponents.map(o=><li key={o.playerId}><PetMark kind={o.kind} stage={o.stage} size="ring"/><div><b>{o.name}</b><small>{label(o.kind)} · {petStageNames[o.stage]} Lv.{o.level}{o.standIn?' · 替补守家':''}</small></div>
    <div className="pet-actions"><button type="button" className="ghost" onClick={()=>setVisit(o.playerId)}>光顾</button></div></li>)}</ul>}
-  {garden}
+  {garden}</>}
  </section>:null;
  const v=mine?battle.pets[mine.id]:undefined;
  const sorties=sortiesOf(battle);
@@ -231,11 +238,13 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
  const replayBox=replay&&<ReplayOf key={replay.id} log={replay} history={!!replayId} onClose={closeReplay}/>;
  if(!active)return replayBox||null;
  return <section className="pb-section" aria-label="斗法">
-  {(raidShown||duelShown)&&<div className="pet-mode pb-parts" role="group" aria-label="斗法内容">
+  <div className="pet-mode pb-parts" role="group" aria-label="斗法内容">
    {raidShown&&<button type="button" aria-pressed={showing==='raid'} onClick={()=>setPart('raid')}>首领战{battle.raid?.raid?.on?<em className="pb-live" aria-label="进行中"/>:null}</button>}
    <button type="button" aria-pressed={showing==='auto'} onClick={()=>setPart('auto')}>自动斗法{battle.unseen>0&&<em className="pet-tab-news" aria-label={`${battle.unseen} 条新战报`}>{battle.unseen}</em>}</button>
    {duelShown&&<button type="button" aria-pressed={showing==='duel'} onClick={()=>setPart('duel')}>约战{duelNews&&<em className="pb-live" aria-label="有约战"/>}</button>}
-  </div>}
+   {practiceTab}
+  </div>
+  {practice}
   {showing==='raid'&&<RaidBlock data={data} battle={battle} open={open} run={run} busy={busy}/>}
   {/* kept mounted while another part is shown, so a search for an opponent goes on */}
   {duelShown&&<div hidden={showing!=='duel'}><DuelBlock battle={battle} run={run} busy={busy} active={showing==='duel'}/></div>}

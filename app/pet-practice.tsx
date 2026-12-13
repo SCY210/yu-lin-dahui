@@ -1,0 +1,190 @@
+'use client';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import type {ClubData} from '../lib/contracts/club';
+import {petCatalog,petGrade,petInfo,isPetKind,petMaxLevel,petStageNames} from '../lib/domain/pet-catalog';
+import {artSlots,battleRulesVersion,isArt,loadoutSize,petMaxHp,skillEffectId,skillLevelNote,skillMaxLevel,skillsAt,type SkillId,type FightStage} from '../lib/domain/pet-battle-rules';
+import {isNature,natureIds,petNatures} from '../lib/domain/pet-natures';
+import {manualFight,type ManualMove} from '../lib/domain/pet-manual-battle';
+import {startDuel,type DuelFighter} from '../lib/domain/pet-duel-rules';
+import {holdReplayOpen} from '../lib/client/pet-news';
+import {practiceLineups,practiceOptions,practicePet,selectionIssue,type PracticePet,type PracticeSize,type PracticeTeams} from '../lib/client/pet-practice';
+import {Fight} from './pet-duel-room';
+import {PetMark} from './pet-mark';
+import './pet-practice.css';
+
+type Pets=ClubData['treasureShop']['pets'];
+type Owned=Pets['items'][number];
+type Learning=NonNullable<Pets['battle']>['learning'];
+type Props={pets:Owned[];selected?:string;learning?:Learning;opponents:NonNullable<Pets['battle']>['opponents']};
+type Slot={side:0|1;index:number};
+type Match={teams:[DuelFighter[],DuelFighter[]];seed:number;auto:boolean};
+const names:[string,string]=['我方','对手'];
+const stages:FightStage[]=['baby','adult','ascend'];
+const sizes:PracticeSize[]=[1,2,3];
+const levels=Array.from({length:skillMaxLevel},(_,i)=>i+1);
+const seed=()=>Math.floor(Math.random()*4294967296);
+const slotName=({side,index}:Slot)=>names[side]+'第'+(index+1)+'位';
+
+function copyPet(p:Owned,learning?:Learning){
+ if(!isPetKind(p.kind)||p.stage==='egg')return;
+ const original=practicePet(p.kind,p.stage as FightStage,p.level,isNature(p.nature)?p.nature:'calm');
+ const learned=learning?.pets[p.id];
+ if(!learned?.carried)return original;
+ const copy={...original,skills:{...learned.skills},moves:[...learned.carried]};
+ return selectionIssue(copy,learning?.studio)?original:copy;
+}
+
+function initialTeams({pets,selected,learning}:Props):PracticeTeams{
+ const first=pets.find(p=>p.id===selected);
+ const owned=first?[first,...pets.filter(p=>p!==first)]:pets;
+ const mine=(['dijiang','bifang','fuzhu'] as const).map((kind,i)=>
+  (owned[i]&&copyPet(owned[i],learning))||practicePet(kind,'ascend',10));
+ const rivals=(['turtle','tiger','kun'] as const).map((kind,i)=>practicePet(kind,mine[i].stage,mine[i].level));
+ return [mine,rivals];
+}
+
+/** 与正式约战共用出招面板。本机只保留本局种子和出招序列，不创建房间或调用结算。 */
+function PracticeMatch({match,close,again}:{match:Match;close:()=>void;again:()=>void}){
+ const {teams:[mine,theirs],seed}=match;
+ const [auto,setAuto]=useState(match.auto),[finish,setFinish]=useState(false);
+ const [moves,setMoves]=useState<ManualMove[]>([]),[started,setStarted]=useState(false);
+ const exit=useRef<HTMLButtonElement>(null);
+ useEffect(()=>{
+  exit.current?.focus();
+  // 等舞台就绪再播放对方的先手。浏览器未发就绪消息时也能继续文字对战。
+  const timer=setTimeout(()=>setStarted(true),2500);
+  const release=holdReplayOpen();
+  return ()=>{clearTimeout(timer);release()};
+ },[]);
+ const ready=useCallback(()=>setStarted(true),[]);
+ const duel=useMemo(()=>started||moves.length||finish?manualFight(mine,theirs,seed,battleRulesVersion,moves,finish):
+  startDuel([{playerId:'attacker',pets:mine},{playerId:'defender',pets:theirs}],seed,battleRulesVersion),
+ [mine,theirs,seed,started,moves,finish]);
+ const advance=useCallback(()=>setMoves(old=>[...old,{type:'auto'}]),[]);
+ return <div className="pb-replay pd-room practice-room" role="dialog" aria-modal="true" aria-label="练习对战"
+  onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();close()}}}>
+  <div className="pb-replay-box pd-box">
+   <div className="pd-top"><b>练习模式 · {mine.length}v{mine.length}</b><button type="button" className="ghost" ref={exit} onClick={close}>返回配招</button></div>
+   <Fight key={finish?'result':'play'} view={{duel,you:0,names,absent:[null,null],settled:false,coins:0}} left={null} onClose={close}
+    send={event=>{if(event.t==='move'&&!duel.end)setMoves(old=>[...old,event.move])}}
+    practice={{auto,ready,started,toggle:()=>setAuto(!auto),advance,finish:()=>setFinish(true),again}}/>
+  </div>
+ </div>;
+}
+
+export default function PetPractice(props:Props){
+ const {pets,learning,opponents}=props,studio=learning?.studio;
+ const [teams,setTeams]=useState<PracticeTeams>(()=>initialTeams(props));
+ const [size,setSize]=useState<PracticeSize>(1),[slot,setSlot]=useState<Slot>({side:1,index:0});
+ const [auto,setAuto]=useState(false),[match,setMatch]=useState<Match|null>(null);
+ const [swap,setSwap]=useState<SkillId|null>(null);
+ const {side,index}=slot,pet=teams[side][index];
+ const options=practiceOptions(pet,studio),arts=artSlots[pet.stage];
+ const invalid=names.flatMap((_,s)=>teams[s].slice(0,size).flatMap((p,i)=>{
+  const error=selectionIssue(p,studio);
+  return error?[{side:s as 0|1,index:i,error}]:[];
+ }))[0];
+ const select=(at:Slot)=>{setSlot(at);setSwap(null)};
+ const update=(p:PracticePet)=>{
+  const list:PracticeTeams=[[...teams[0]],[...teams[1]]];
+  list[side][index]=p;setTeams(list);setSwap(null);
+ };
+ const pickKind=(id:string)=>{
+  const own=pets.find(p=>'own/'+p.id===id);
+  if(own){const copy=copyPet(own,learning);if(copy)update(copy)}
+  else if(isPetKind(id))update(practicePet(id,pet.stage,pet.level,pet.nature));
+  else if(side===1){
+   const rival=opponents.find(o=>'rival/'+o.playerId===id);
+   if(rival&&isPetKind(rival.kind))update(practicePet(rival.kind,rival.stage as FightStage,rival.level));
+  }
+ };
+ const promote=()=>{
+  const list:PracticeTeams=[[...teams[0]],[...teams[1]]];
+  list[side].splice(index,1);list[side].unshift(pet);
+  setTeams(list);select({side,index:0});
+ };
+ const toggle=(id:SkillId)=>{
+  if(pet.moves.includes(id)){update({...pet,moves:pet.moves.filter(x=>x!==id)});return}
+  if(pet.moves.length>=loadoutSize||(isArt(id)&&pet.moves.filter(isArt).length>=arts)){
+   setSwap(swap===id?null:id);return;
+  }
+  update({...pet,moves:[...pet.moves,id]});
+ };
+ const start=()=>{
+  if(invalid){select(invalid);return}
+  setMatch({teams:practiceLineups(teams,size,studio),auto,seed:seed()});
+ };
+ return <section className="practice" aria-label="练习配置">
+  <div className="practice-heading"><b>演武场</b><span>满血开局 · 不耗出征次数</span></div>
+  <div className="practice-size" role="group" aria-label="练习人数">{sizes.map(n=>
+   <button type="button" key={n} aria-pressed={size===n} onClick={()=>{setSize(n);select({side,index:Math.min(index,n-1)})}}>{n}v{n}</button>)}</div>
+  <div className="practice-lineups">
+   {names.map((title,s)=><div key={s} className={s?'practice-rival':'practice-mine'}>
+    <b>{title}</b>
+    {teams[s].slice(0,size).map((p,i)=>{
+     const at={side:s as 0|1,index:i},label=petInfo(p.kind)!.label,bad=!!selectionIssue(p,studio);
+     return <button type="button" key={i} aria-pressed={s===side&&i===index} aria-label={slotName(at)+' '+label} onClick={()=>select(at)}>
+      <PetMark kind={p.kind} stage={p.stage} size="ring"/><span><b>{label}</b>
+       <small>{bad?'待配招':petStageNames[p.stage]+' Lv.'+p.level}</small></span><i>{i+1}</i>
+     </button>
+    })}
+   </div>)}
+  </div>
+  <p className="pet-note">点上方灵宠换人或配招。{size>1?'按编号上场，场上各一只，战斗中能换宠。':'双方都能从图鉴试用，包含未拥有的灵宠。'}</p>
+  <div className="practice-editor" data-side={side}>
+   <div className="practice-heading"><b>{slotName(slot)} · {petGrade[pet.kind]}{petGrade[pet.kind]==='传说'?'':'品'}</b>
+    {index>0&&<button type="button" className="ghost" onClick={promote}>调到首位</button>}
+    <span>{petInfo(pet.kind)?.element}系 · 气血 {petMaxHp(pet.kind,pet.stage,pet.level)}</span></div>
+   <label>选择灵宠<select aria-label={slotName(slot)+'选择灵宠'} value={pet.kind} onChange={e=>pickKind(e.target.value)}>
+    {pets.length>0&&<optgroup label="复制我的灵宠和配招">{pets.map(p=><option key={p.id} value={'own/'+p.id}>{p.name||petInfo(p.kind)?.label} · {petInfo(p.kind)?.label} Lv.{p.level}</option>)}</optgroup>}
+    {side===1&&opponents.length>0&&<optgroup label="模拟守家灵宠（只复制种类、形态、等级）">
+     {opponents.map(p=><option key={p.playerId} value={'rival/'+p.playerId}>{p.name} · {petInfo(p.kind)?.label} · {petStageNames[p.stage]} Lv.{p.level}</option>)}
+    </optgroup>}
+    <optgroup label="图鉴试用">{petCatalog.map(p=><option key={p.id} value={p.id}>{p.label} · {p.element}系</option>)}</optgroup>
+   </select></label>
+   <div className="practice-stats">
+    <label>形态<select value={pet.stage} onChange={e=>update({...practicePet(pet.kind,e.target.value as FightStage,pet.level,pet.nature),skills:pet.skills})}>
+     {stages.map(k=><option key={k} value={k}>{petStageNames[k]}</option>)}</select></label>
+    <label>等级<input type="number" min={1} max={petMaxLevel} inputMode="numeric" value={pet.level||''}
+     onChange={e=>update({...pet,level:Math.max(0,Math.min(petMaxLevel,Math.trunc(Number(e.target.value))))})}
+     onBlur={()=>{if(!pet.level)update({...pet,level:1})}}/></label>
+    <label>性格<select value={pet.nature} onChange={e=>{if(isNature(e.target.value))update({...pet,nature:e.target.value})}}>
+     {natureIds.map(id=><option key={id} value={id}>{petNatures[id].name}</option>)}</select></label>
+   </div>
+   <div className="practice-heading"><b>携带技能 · {pet.moves.length}/{Math.min(options.length,loadoutSize)}</b>
+    <button className="ghost" type="button" onClick={()=>update({...pet,moves:skillsAt(pet.kind,pet.stage).map(s=>s.id)})}>重置配招</button></div>
+   <p className="pet-note">{arts?'点招式即可替换或卸下，秘术最多 '+arts+' 招。':'幼崽只能用两招本命技能。'}</p>
+   <div className="practice-skills">{options.map(m=>{
+    const checked=pet.moves.includes(m.id),lv=pet.skills[m.id]??1,art=isArt(m.id),passive=skillEffectId(m.id)==='rebirth';
+    const note=art||studio?.edits[pet.kind+'/'+m.id]?'':skillLevelNote(lv,m.id,m.cd,pet.kind);
+    return <div key={m.id} className="practice-skill">
+     <button type="button" aria-pressed={checked} aria-label={m.name} onClick={()=>toggle(m.id)}>
+      <i aria-hidden="true">{checked?'✓':''}</i><span><b>{m.name}{art&&<em>秘术</em>}</b><small>{m.effect}{note?'（'+note+'）':''}</small></span>
+     </button>
+     {swap===m.id&&!checked&&<div className="practice-replace" role="group" aria-label="替换技能">
+      <small>用「{m.name}」换下哪一招？</small>
+      {options.filter(x=>pet.moves.includes(x.id)&&(!art||pet.moves.filter(isArt).length<arts||isArt(x.id))).map(x=>
+       <button key={x.id} type="button" className="ghost" onClick={()=>update({...pet,moves:pet.moves.map(id=>id===x.id?m.id:id)})}>换下{x.name}</button>)}
+      <button type="button" className="ghost" onClick={()=>setSwap(null)}>取消</button>
+     </div>}
+     {!passive&&<select aria-label={m.name+'等级'} value={lv} onChange={e=>update({...pet,skills:{...pet.skills,[m.id]:Number(e.target.value)}})}>
+      {levels.map(n=><option key={n} value={n}>Lv.{n}</option>)}</select>}
+    </div>
+   })}</div>
+
+  </div>
+  <details className="practice-list"><summary>查看双方配招</summary>
+   {teams.map((line,s)=>line.slice(0,size).map((p,i)=><div key={s+'-'+i}>
+    <b>{names[s]} {i+1} · {petInfo(p.kind)?.label} Lv.{p.level}</b>
+    <small>{practiceOptions(p,studio).filter(m=>p.moves.includes(m.id)).map(m=>m.name+' Lv.'+(p.skills[m.id]??1)).join('、')||'待配招'}</small>
+   </div>))}
+  </details>
+  <div className="practice-mode" role="group" aria-label="练习出招方式">
+   <button type="button" aria-pressed={!auto} onClick={()=>setAuto(false)}>自己出招</button>
+   <button type="button" aria-pressed={auto} onClick={()=>setAuto(true)}>全自动</button></div>
+  <p className="pet-note">对手自动出招，使用约战规则。练习不计战绩，不扣气血、羽币或道具，配招只在这里生效。</p>
+  {invalid&&<button className="practice-alert" type="button" onClick={()=>select(invalid)}>{slotName(invalid)} · {invalid.error}</button>}
+  <button type="button" className="primary practice-start" disabled={!!invalid||!!swap} onClick={start}>开始练习 · {size}v{size}</button>
+  {match&&<PracticeMatch key={match.seed} match={match} close={()=>setMatch(null)} again={()=>setMatch({...match,seed:seed()})}/>}
+ </section>;
+}

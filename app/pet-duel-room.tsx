@@ -92,7 +92,14 @@ function Side({pets,active,mine,owner,bv}:{bv:number;pets:Pet[];active:number;mi
   <small>{mine?'你':owner} · {label(p.f.kind)} · {elementOf(p.f.kind)}系{m.length?' · '+m.join(' '):''}</small></div>;
 }
 
-function Fight({view,left,send,onClose,battle=false}:{view:RoomView;left:number|null;send:(m:unknown)=>void;onClose:()=>void;battle?:boolean}){
+type PracticeControls={auto:boolean;ready:()=>void;started:boolean;toggle:()=>void;advance:()=>void;finish:()=>void;again:()=>void};
+type FightProps={
+ view:Pick<RoomView,'duel'|'you'|'names'|'absent'|'settled'|'coins'>;
+ left:number|null;send:(m:{t:'move';move:DuelMove}|{t:'forfeit'})=>void;onClose:()=>void;
+ battle?:boolean;practice?:PracticeControls;
+};
+/** 练习只复用对战面板，房间连接、倒计时和结算仍由正式房间管理。 */
+export function Fight({view,left,send,onClose,battle=false,practice}:FightProps){
  const [playing,setPlaying]=useState(false),[speed,setSpeed]=useState(1);
  const st=view.duel!,you=view.you,them=(1-you) as 0|1,mine=st.sides[you],theirs=st.sides[them];
  const me=mine.pets[mine.active],foe=theirs.pets[theirs.active];
@@ -104,25 +111,38 @@ function Fight({view,left,send,onClose,battle=false}:{view:RoomView;left:number|
  const carried=movesOf(me.f,st.bv).filter(s=>s.id!=='rebirth'),edge=duelElement(me.f.kind,foe.f.kind,st.bv),skills=[...carried,...readySkills(st,you).filter(s=>!carried.some(c=>c.id===s.id))];
  const move=(m:DuelMove)=>send({t:'move',move:m});
  const away=view.absent[them]!==null;
+ const next=practice?.auto&&practice.started?practice.advance:undefined;
+ useEffect(()=>{
+  if(!next||playing||!myTurn)return;
+  const timer=setTimeout(next,250);
+  return ()=>clearTimeout(timer);
+ },[next,playing,myTurn,st]);
  return <div className="pd-fight">
-  <DuelStage st={st} you={you} names={view.names} onPlaying={setPlaying} speed={speed}/>
+  <DuelStage st={st} you={you} names={view.names} onPlaying={setPlaying} onReady={practice?.ready} speed={speed}/>
   {(!st.end||playing)&&<div className="pet-actions pd-controls">
    <BattleSpeed speed={speed} change={setSpeed}/>
-   {!st.end&&<button type="button" className="ghost pd-giveup" onClick={()=>{if(confirm('确定投降？这场斗法将判你认输。'))send({t:'forfeit'})}}>投降</button>}
+   {practice&&!st.end&&<>
+    <button type="button" className="ghost" onClick={practice.toggle}>{practice.auto?'改为手动':'自动出招'}</button>
+    <button type="button" className="ghost" onClick={practice.finish}>直接看结果</button>
+   </>}
+   {!practice&&!st.end&&<button type="button" className="ghost pd-giveup" onClick={()=>{if(confirm('确定投降？这场斗法将判你认输。'))send({t:'forfeit'})}}>投降</button>}
   </div>}
   <div className="pd-sides"><Side bv={st.bv} pets={mine.pets} active={mine.active} mine owner=""/><Side bv={st.bv} pets={theirs.pets} active={theirs.active} mine={false} owner={view.names[them]}/></div>
   {st.end&&playing?<p className="pd-turn">胜负揭晓中……</p>:st.end?<div className={'pd-result '+(st.end.winner===you?'win':'lose')}><b>{st.end.winner===you?'你赢了！':'你输了。'}</b>
     <span>{duelEndText[st.end.reason]}{view.settled&&view.coins&&st.end.winner===you?`，得 ${view.coins} 羽币`:''}{view.settled&&st.end.winner===you?battle?'。上场的灵宠回了气血（以大欺小按比例）':'。没倒下的灵宠回复上限 50% 的气血':''}</span>
-    {!view.settled&&<small>正在记录结果……</small>}<button type="button" className="primary" onClick={onClose}>关闭</button></div>
+    {practice?<><small>仅供练习，不计战绩和奖励</small><div className="pet-actions">
+     <button type="button" className="primary" onClick={practice.again}>再练一局</button>
+     <button type="button" className="ghost" onClick={onClose}>调整阵容</button>
+    </div></>:<>{!view.settled&&<small>正在记录结果……</small>}<button type="button" className="primary" onClick={onClose}>关闭</button></>}</div>
   :<>
-   <p className={'pd-turn'+(myTurn?' mine':'')}>{choosing?'你的灵宠倒下了，选下一只上场':myTurn?battle?'轮到你出招（到时间没选就自动帮你出）':'轮到你出招':`等${view.names[them]}出招`}<span className="pd-clock">{left??''} 秒</span>
+   <p className={'pd-turn'+(myTurn?' mine':'')}>{practice?.auto?'双方自动出招中':practice&&playing?'招式施展中…':choosing?'你的灵宠倒下了，选下一只上场':myTurn?battle?'轮到你出招（到时间没选就自动帮你出）':'轮到你出招':`等${view.names[them]}出招`}{!practice&&<span className="pd-clock">{left??''} 秒</span>}
     {away&&<em>{view.names[them]}离开了房间，20 秒内不回来就算认输</em>}</p>
-   {myTurn&&!choosing&&!playing&&<div className="pd-moves">
+   {!practice?.auto&&myTurn&&!choosing&&!playing&&<div className="pd-moves">
     <small>{edge>1?'你克制对方，伤害 ×1.3':edge<1?isBaize(me.f,st.bv)?'洞悉万物 · 无视克制减伤':'你被对方克制，伤害 ×0.77':'五行无克'}</small>
     {skills.map(s=>{const cd=me.cd[s.id]??0;return <button key={s.id} type="button" className={cd?'ghost':'secondary'} disabled={!!cd} onClick={()=>move({type:'skill',skill:s.id})} title={s.effect}>
      <b>{bookFull(me)&&!cd?(breaksAtlas(me,s.id,st.bv)||s.id==='plume'?'破妄·':s.id==='cry'?'回春·':''):''}{s.name}{st.bv>=7&&skillLevelOf(me.f,s.id,st.bv)>1?` Lv.${skillLevelOf(me.f,s.id,st.bv)}`:''}{cd?` · 冷却 ${cd}`:''}</b><small>{s.effect}</small></button>})}
    </div>}
-   {myTurn&&!playing&&mine.pets.length>1&&<div className="pd-switch">{mine.pets.map((p,k)=>k!==mine.active&&p.hp>0&&<button key={k} type="button" className="ghost" onClick={()=>move({type:'switch',to:k})}>
+   {!practice?.auto&&myTurn&&!playing&&mine.pets.length>1&&<div className="pd-switch">{mine.pets.map((p,k)=>k!==mine.active&&p.hp>0&&<button key={k} type="button" className="ghost" onClick={()=>move({type:'switch',to:k})}>
     {choosing?'派':'换上'}{p.name||label(p.f.kind)}（{p.hp}/{p.f.max}）</button>)}</div>}
   </>}
   <ol className="pd-log">{lines.map(l=><li key={l.n}>{l.text}</li>)}</ol>

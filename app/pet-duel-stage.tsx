@@ -24,7 +24,7 @@ export function BattleSpeed({speed,change}:{speed:number;change:(n:number)=>void
  return <button type="button" className="ghost" title="切换动画倍速，不改变出招倒计时" onClick={()=>change(speed===3?1:speed+1)}>{speed} 倍速</button>;
 }
 
-export function DuelStage({st,you,names,onPlaying,speed=1}:{st:DuelState;you:0|1;names:[string,string];onPlaying?:(playing:boolean)=>void;speed?:number}){
+export function DuelStage({st,you,names,onPlaying,onReady,speed=1}:{st:DuelState;you:0|1;names:[string,string];onPlaying?:(playing:boolean)=>void;onReady?:()=>void;speed?:number}){
  const them=(1-you) as 0|1;
  const seen=useRef(st.steps.length),queue=useRef<DuelStep[]>([]),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),fxId=useRef(0);
  const [shown,setShown]=useState<DuelStep|null>(null),[fx,setFx]=useState<Fx[]>([]),[banner,setBanner]=useState<{side:0|1;text:string;n:number}|null>(null);
@@ -40,9 +40,10 @@ export function DuelStage({st,you,names,onPlaying,speed=1}:{st:DuelState;you:0|1
  useEffect(()=>{if(ready===src)post({type:'arena:speed',speed})},[ready,src,post,speed]);
  useEffect(()=>{
   const listen=(e:MessageEvent)=>{if(e.origin!==location.origin||e.source!==frame.current?.contentWindow||!e.data)return;
-   if(e.data.type==='arena:ready')setReady(frame.current?.getAttribute('src')??'');else if(e.data.type==='arena:nowebgl'||e.data.type==='arena:error')setFlat(true)};
+   if(e.data.type==='arena:ready'){setReady(frame.current?.getAttribute('src')??'');onReady?.()}
+   else if(e.data.type==='arena:nowebgl'||e.data.type==='arena:error'){setFlat(true);onReady?.()}};
   addEventListener('message',listen);return()=>removeEventListener('message',listen);
- },[]);
+ },[onReady]);
  const float=useCallback((items:Omit<Fx,'id'>[])=>{
   const made=items.map(x=>({...x,id:++fxId.current}));setFx(f=>[...f.slice(-8),...made]);
   setTimeout(()=>setFx(f=>f.filter(x=>!made.includes(x))),1500/speed);
