@@ -170,7 +170,7 @@ try{
  await showTab('图鉴');
  assert.ok(page().includes('灵蛋里抽得到的共 5 种')&&page().includes('你已有 1 种'),'the gift-only axolotl is not counted');assert.ok(page().includes('焰尾灵狸已有 2 只'));assert.ok(page().includes('阿尔宙斯'));
  assert.ok(page().includes('首领战奖励 4 种')&&page().includes('昆仑白泽')&&page().includes('霜月白狼'),'the four boss-raid pets are listed as raid rewards');
- const cards=renderer.root.findAll(x=>x.props.className==='pet-card pet-book-row').map(text).join('');
+ const cards=renderer.root.findAll(x=>x.props.className?.startsWith?.('pet-card pet-book-row')).map(text).join('');
  assert.ok(cards.includes('焰尾灵狸')&&page().includes('绯月九尾')&&page().includes('传说'));
  assert.ok(!cards.includes('樱冠六角')&&!cards.includes('密探灵鸭')&&!cards.includes('皮皮'),'赠予限定灵宠不列入蛋池');
  assert.ok(page().includes('绯月九尾')&&page().includes('传说')&&page().includes('高至少 20 级'),'品级说明覆盖所有灵宠');

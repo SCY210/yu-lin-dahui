@@ -56,10 +56,9 @@ const mine=s=>s.players.find(p=>p.id==='p1');
 
 try{
  const s=api.coinFixture();
- s.players[1].pets={items:[pet('a1','tiger',{affinity:90}),pet('a2','fire',{affinity:10})]};
+ s.players[1].pets={items:[pet('a1','tiger',{affinity:90}),pet('a2','fire',{affinity:10}),pet('a3','water',{affinity:5})]};
+ s.players[3].pets={items:[pet('c1','qing',{affinity:20})]};
  s.players[2].pets={items:[pet('b1','qing',{affinity:50}),pet('b2','water',{affinity:40})]};
- // 用独立对手验证下一次出征，避免上一场自动结算后守方重伤使请求回滚。
- s.players[3].pets={items:[pet('c1','qing',{affinity:50})]};
  await api.save(s,'fictional-seed',api.emptyState());
 
  // set out, picking the moves: nothing is fought yet, both sides are in the fight
@@ -102,8 +101,8 @@ try{
  r=await post('member1','petBattle',{targetId:'p2',petId:'a2',manual:true});assert.equal(r.status,200,await r.clone().text());
  const left=mine(await api.load()).pets.manual;assert.ok(left);
  clock+=15*60000;
- r=await post('member1','petBattle',{targetId:'p3',petId:'a1'});
- assert.equal(r.status,200,await r.clone().text());
+ // fresh pets on both sides, so this sortie itself can go ahead whatever the first fights left behind
+ r=await post('member1','petBattle',{targetId:'p3',petId:'a3'});assert.equal(r.status,200,await r.clone().text());
  stored=await api.load();
  assert.equal(mine(stored).pets.manual,undefined);assert.ok(mine(stored).pets.battles.some(b=>b.id===left.id&&b.team.moves[0].type==='auto'),'played out for them');
  console.log('PASS 自己出招: set out with manual, both sides held in the fight, no second sortie, only the attacker gets a ticket, no seed on the page, a move turned down, the other side answers at once, a timeout, walking out plays the rest, the result saved once, the replay is the same fight, a fight left open is played out.');

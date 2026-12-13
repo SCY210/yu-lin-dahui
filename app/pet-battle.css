@@ -211,3 +211,21 @@
 .pb-view button{min-height:28px;padding:2px 10px;border:0;border-radius:7px;background:transparent;color:var(--muted-foreground);font:inherit;font-size:13px;cursor:pointer}
 .pb-view button[aria-pressed=true]{background:var(--card);color:#2c7a6b;font-weight:600;box-shadow:0 1px 3px rgb(0 0 0/.14)}
 .pb-opponents .pb-team-go{min-height:36px;padding:4px 10px}
+/* 2026-12-13 整体打磨 */
+.pb-why{margin:-2px 0 0;padding:6px 10px;border-radius:10px;background:color-mix(in srgb,#b3372a 8%,var(--card))}
+.pb-pick>div{scrollbar-width:none}
+.pb-pick>div::-webkit-scrollbar{display:none}
+.pb-foes .pet-mark-entry{width:56px;height:56px}
+.pb-foe-visit{border:1px solid var(--border);background:var(--card)}
+.pb-records .pet-actions .pb-replay-go{border:1px solid var(--border);background:var(--card);color:var(--foreground)}
+.pb-replay-go::before{content:'';width:0;height:0;border-left:7px solid currentColor;border-top:4.5px solid transparent;border-bottom:4.5px solid transparent}
+/* a rope that cannot be thrown reads as a note, not as a greyed button */
+.pb-records .pet-actions .primary:disabled{min-height:0;padding:2px 4px;border:0;background:none;box-shadow:none;color:var(--muted-foreground);font-size:12px;font-weight:500;white-space:normal;text-align:right;opacity:1}
+/* 单挑 / 团体战 and 全自动 / 自己出招: two short rows instead of two tall ones */
+.pb-modes{gap:8px}
+.pb-modes button{gap:0;padding:6px 8px;border-radius:12px}
+.pb-modes button b{font-size:15px;line-height:1.35}
+.pb-modes button small{font-size:11px;line-height:1.35}
+.pb-mode-pets{min-height:24px}
+.pb-mode-pets .pet-mark-ring{width:24px;height:24px}
+.pb-mode-pets .pet-mark-ring+.pet-mark-ring{margin-left:-8px}

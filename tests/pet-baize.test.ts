@@ -5,7 +5,7 @@ import {startDuel,applyDuelMove} from '../lib/domain/pet-duel-rules';
 import {raidFight,bossFighter} from '../lib/domain/pet-raid-rules';
 import type {PetKind} from '../lib/domain/pet-catalog';
 
-// 白泽的机制（v29，2026-12-12 宗主：白泽太弱了，加点机制）：洞悉万物、昆仑神火暴击翻倍、瑞兽不灭后神威
+// 白泽的机制（v29，2026-12-12 宗主：白泽太弱了，加点机制）：洞悉万物、昆仑神火会心翻倍、瑞兽不灭后神威
 const f=(kind:PetKind,stage:FightStage='ascend',extra:Partial<Fighter>={}):Fighter=>{const m=petMaxHp(kind,stage,20);return {kind,stage,level:20,hp:m,max:m,...extra}};
 const hitsBy=(a:Fighter,b:Fighter,v:number,n=200)=>{const out:{damage:number;crit?:boolean;miss?:boolean;weak?:boolean;move:string}[]=[];
  for(let i=0;i<n;i++)for(const s of fight(a,b,i*7919+3,v).steps)if(s.by===0&&!s.passive&&!s.burn)for(const h of s.hits??[])out.push({...h,move:s.move});return out};
@@ -19,7 +19,7 @@ test('白泽 v29：洞悉万物，打水系不再被克制减伤；对方闪避�
  assert.ok(miss(28)>miss(29)+0.02,`${miss(28)} > ${miss(29)}`);assert.ok(miss(29)<0.1);
 });
 
-test('白泽 v29：昆仑神火暴击率翻倍；瑞兽不灭复活后神威（攻击 +20%）',()=>{
+test('白泽 v29：昆仑神火会心几率翻倍；瑞兽不灭复活后神威（攻击 +20%）',()=>{
  const plume=(v:number)=>{const h=hitsBy(f('baize'),f('turtle'),v,600).filter(x=>x.move==='plume'&&!x.miss);return h.filter(x=>x.crit).length/h.length};
  assert.ok(plume(28)<0.25&&plume(29)>0.3,`${plume(28)} → ${plume(29)}`);assert.equal(baizeMight.crit,0.36);
  let rose=0;for(let i=0;i<300;i++)for(const s of fight(f('leopard'),f('baize'),i*31+7,29).steps)if(s.rise){rose++;assert.match(s.note!,/^瑞兽重生，神威大振（攻击 \+20%）$/)}
@@ -71,7 +71,7 @@ test('v32 白泽：越级去掉，第 31 版战报照旧；昆仑神火、知万
  assert.deepEqual(baizeMightOf(b,32),{crit:0.4,rebirthAtk:1.25});assert.deepEqual(baizeMightOf(b,31),{crit:0.36,rebirthAtk:1.2});
  let rose=0;for(let i=0;i<300;i++)for(const s of fight(f('leopard'),f('baize'),i*31+7,32).steps)if(s.rise){rose++;assert.match(s.note!,/^瑞兽重生，神威大振（攻击 \+25%）$/)}
  assert.ok(rose>0);
- const text=movesOf(f('baize'),32).map(m=>m.effect).join('；');assert.match(text,/×1\.6，暴击率 40%/);assert.doesNotMatch(text,/越级/);
+ const text=movesOf(f('baize'),32).map(m=>m.effect).join('；');assert.match(text,/×1\.6，会心几率 40%/);assert.doesNotMatch(text,/越级/);
  // 同级打踏雪灵豹比 v31 赢得多
  const rate=(v:number)=>{let w=0;for(let i=0;i<600;i++){const flip=i%2===1,a=f('baize'),t=f('leopard');const r=flip?fight(t,a,i*7919+1,v):fight(a,t,i*7919+1,v);if(r.winner===(flip?1:0))w++}return w/600};
  const before=rate(31),after=rate(32);assert.ok(after>before+0.08,`${before} → ${after}`);
@@ -138,7 +138,7 @@ test('第 32 版旧战报和约战保留原有技能，白泽图只在新版玩�
  assert.equal(room(1,32).sides[0].pets[0].insight,undefined);
  assert.ok(fight(f('baize'),f('leopard'),3,33).steps.some(s=>s.name.startsWith('破妄·')));
  assert.deepEqual(movesOf(f('baize'),33).map(x=>x.id),movesOf(f('baize'),32).map(x=>x.id));
- assert.match(movesOf(f('baize'),39)[1].effect,/×1\.7，暴击率 30%/);
+ assert.match(movesOf(f('baize'),39)[1].effect,/×1\.7，会心几率 30%/);
 });
 
 test('v39 白泽倍率调高：昆仑神火 ×1.7、知万物 ×0.85、破妄 +30%，第 38 版战报照旧，首领不变',()=>{

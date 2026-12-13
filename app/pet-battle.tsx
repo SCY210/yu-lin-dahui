@@ -3,7 +3,7 @@ import {lazy,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
-import {gradeAdvantage,gradeRuleText,guardLineupMax,winnerHpAt,winnerMaxSince,winnerMaxShare,winnerHealSince,clearImmune,battleRecovery,battleRulesVersion,replayableFrom,battleSpirit,fineOf,levelBully,levelShare,rewardShare,stageRank,elementFactor,elementOf,fight,recoverLine,recoverShare,sortieShare,msToReach,woundLine,woundShare,hourShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
+import {gradeAdvantage,gradeRuleText,critRule,baizeBook,guardLineupMax,winnerHpAt,winnerMaxSince,winnerMaxShare,winnerHealSince,clearImmune,battleRecovery,battleRulesVersion,replayableFrom,battleSpirit,fineOf,levelBully,levelShare,rewardShare,stageRank,elementFactor,elementOf,fight,recoverLine,recoverShare,sortieShare,msToReach,woundLine,woundShare,hourShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
 import {PetGradeBadge,PetMark,PetOption} from './pet-mark';
 import {ropeLine,ropeOutcome,ropePct} from '../lib/client/rope-result';
 import {holdReplayOpen} from '../lib/client/pet-news';
@@ -15,6 +15,7 @@ import {arenaSrc,charmFacts,hitFacts} from './pet-arena';
 import {startDuel,type DuelFighter} from '../lib/domain/pet-duel-rules';
 import {teamFight,teamRules} from '../lib/domain/pet-team-battle';
 import {manualFight} from '../lib/domain/pet-manual-battle';
+import {petNatures} from '../lib/domain/pet-natures';
 import {openDuelRoom} from '../lib/client/pet-duel';
 import {RaidBlock} from './pet-raid';
 import './pet-duel.css';
@@ -201,6 +202,12 @@ export function PetBattleSection({data,open,run,busy,viewId,active=true}:{data:C
 export function battleNews(battle:BattleView|undefined){
  return !!battle&&(battle.unseen>0||Object.keys(battle.capture?.away??{}).length>0);
 }
+/** 会心怎么算 (宗主 2026-12-13): the numbers come from the rules themselves (lib/domain/pet-battle-rules.ts critRule). */
+const pctOf=(x:number)=>Math.round(x*100);
+export const critText=`会心：每次打中都要判一次会心，几率 ${pctOf(critRule.base)}%，会心的这一下伤害 ×${critRule.mult}，战报和动画里标「会心」。`
+ +`有的技能自带会心几率，用它代替 ${pctOf(critRule.base)}%：裂空爪、冰棱爪 ${pctOf(critRule.rend)}%，白泽的昆仑神火 ${pctOf(baizeBook.crit)}%，破军按秘术等级（技能说明里写着）。`
+ +`性格带的会心几率再加在上面（${Object.values(petNatures).filter(n=>n.crit).map(n=>`${n.name} ${n.crit!>0?'+':'−'}${pctOf(Math.abs(n.crit!))}%`).join('、')}）。`
+ +`先算攻击、防御、五行克制和伤害浮动，再乘会心；对方护体时还会减半。被闪避或失手（每招 7%）就没有会心。全自动、自己出招、约战、团体战和首领战都一样。`;
 const shownLogs=3,shownOpponents=6,foeViewKey='pet-battle-foe-view',handKey='pet-battle-hand';
 function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;battle:BattleView;open:CardContext['open'];run:Run;busy:boolean;viewId?:string;active:boolean}){
  const capture=battle.capture,fighters=fightersOf(data,battle),[visit,setVisit]=useState<string|null>(null);
@@ -295,11 +302,12 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
    <div className="pb-me-foot"><span className="pb-pips" aria-hidden="true">{Array.from({length:sorties.cap},(_,i)=><i key={i} className={i<sorties.left?'on':''}/>)}</span>
     <b>还能出征 {sorties.left}/{sorties.cap} 次</b>{sorties.next&&<small>约 {waitText(Math.max(0,sorties.next-clock))}后回来 1 次</small>}<small className="pb-me-record">{v.wins} 胜 {v.losses} 负</small></div>
   </div>}
+  {/* why it cannot set out, right under its own card */}
+  {why&&!pending&&<p className="pet-note pb-why">{why}，现在不能出征。</p>}
   {fighters.length>1&&<div className="pb-pick" role="group" aria-label="出征的灵宠"><small>换出征的灵宠</small><div>{fighters.map(p=>{const f=battle.pets[p.id];
    return <button key={p.id} type="button" aria-pressed={p.id===mine?.id} onClick={()=>setPick(p.id)}><PetMark kind={p.kind} stage={p.stage} size="ring"/><span>{p.name||label(p.kind)}<HpBar hp={f.hp} max={f.max} small/></span></button>})}</div></div>}
   <GuardLineup battle={battle} fighters={fighters} open={open} busy={busy}/>
   {pending&&<div className="pb-manual"><span>和{pending.targetName}自己出招的斗法还没打完{pending.size>1?`（${pending.size} 对 ${pending.size}）`:''}</span><button type="button" className="primary" onClick={()=>openDuelRoom('battle:'+pending.id)}>继续</button></div>}
-  {why&&!pending&&<p className="pet-note pb-why">{why}，现在不能出征。</p>}
   {battle.opponents.length?<><div className="pb-sub-row"><h3 className="pb-sub">挑战谁 <small>{opponents.length} 位球友带着灵宠</small></h3>
    <div className="pb-view" role="group" aria-label="对手显示方式"><button type="button" aria-pressed={view==='card'} onClick={()=>setView('card')}>卡片</button><button type="button" aria-pressed={view==='list'} onClick={()=>setView('list')}>列表</button></div></div>
    {canTeam&&<div className="pb-modes" role="group" aria-label="挑战方式">
@@ -329,10 +337,11 @@ function BattleSection({data,battle,open,run,busy,viewId,active}:{data:ClubData;
   {battle.battles.length>0&&<><h3 className="pb-sub">斗法记录 <small>最近 {battle.battles.length} 场</small></h3><ul className="pb-logs pb-records">{logs.map(b=>{const mineSide=b.side===0?b.attacker:b.defender,theirs=b.side===0?b.defender:b.attacker;
    return <li key={b.id} className={(b.winner===b.side?'win':'lose')+(b.ropeOffer?' rope':'')}><div className="pb-rec-vs" aria-hidden="true"><PetMark kind={mineSide.kind} stage={mineSide.stage} size="ring"/><i>VS</i><PetMark kind={theirs.kind} stage={theirs.stage} size="ring"/></div><BattleLine b={b}/><div className="pet-actions">
    {b.ropeOffer&&<button type="button" className="primary" disabled={busy||!!b.ropeOffer.block||balance<cheapest} title={b.ropeOffer.block??undefined} onClick={()=>rope(b)}>{b.ropeOffer.block??'甩缚灵索'}</button>}
-   <button type="button" className="ghost" onClick={()=>setReplayId(b.id)}>回放</button></div></li>})}</ul>
+   <button type="button" className="ghost pb-replay-go" onClick={()=>setReplayId(b.id)}>回放</button></div></li>})}</ul>
    {battle.battles.length>shownLogs&&<button type="button" className="ghost pb-more" aria-expanded={allLogs} onClick={()=>setAllLogs(x=>!x)}>{allLogs?`只看最近 ${shownLogs} 场`:`看全部 ${battle.battles.length} 场`}</button>}</>}
   <Fold label="斗法规则" note={capture&&!capture.off?'出征次数、击倒和缚灵索':'出征次数和击倒'}>
    <p className="pet-note">规则：出征次数最多攒 {battle.limits.sortieCap} 次，用掉的每 {battle.limits.sortieEvery} 分钟回来 1 次；气血不用管 {waitText(battle.limits.fullMinutes*60000)}从空到满；不限品阶；每只灵宠每天最多被挑战 {battle.limits.challengedPerDay} 次；打完一场{(battle.limits.restMinutes??1)>0?`喘口气 ${battle.limits.restMinutes??1} 分钟才能再斗`:'不用等就能再斗'}；活动进行中也能斗法。击倒对方多得 {battle.rewards?.knockout??battleSpirit.knockout} 羽币，赢了亲密 +{battle.rewards?.affinity??battleSpirit.affinity}，出征输了扣 {battle.rewards?.fine??5} 羽币；高品阶打赢低品阶，羽币和亲密减半，高两阶只得三分之一。</p>
+   <p className="pet-note">{critText}</p>
    {rules&&!capture.off&&<p className="pet-note">斗法赢了、把对方灵宠打到重伤，10 分钟内可以甩一根缚灵索，几款任选（{rules.ropes.map(x=>`${x.name} ${x.price} 羽币、成功率 ${ropePct(x.chance)}%${'keep' in x&&x.keep?'、成功就永久归你':''}`).join('；')}），每周共 {rules.rope.perWeek} 根，捆住就押在你座下 {rules.days} 天。宗主赠予的灵宠和入门不满 {rules.newcomerDays} 天的球友不会被抓。</p>}
   </Fold>
   </>}

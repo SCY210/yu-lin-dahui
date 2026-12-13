@@ -13,11 +13,14 @@ export const battleRulesVersion=42;
  * v36 只降低雷纹白虎的虎踞蓄力和九霄神雷伤害。v37 撤掉樱华蚀愈（wiltRule.until）。v38 不动明王降低回复，低气血时才护体两回合。v39 白泽技能倍率调高（baizeBookUp）；v40 知万物 ×1.2（baizeCryUp）。v41 绯月九尾狐媚（foxCharm）。 */
 export const replayableFrom=2;
 /** 白泽的机制（v29 起，2026-12-12 宗主：白泽太弱了，加点机制）。洞悉万物：它的攻击不被五行克制减伤，对方的闪避（潜伏、扶摇、
- * 魂印以外的）对它无效；昆仑神火：暴击率翻倍（18% → 36%）；瑞兽不灭：复活以后本场攻击 ×1.2（神威）。斗法、约战、团体战和首领战里的灵宠
+ * 魂印以外的）对它无效；昆仑神火：会心几率翻倍（18% → 36%）；瑞兽不灭：复活以后本场攻击 ×1.2（神威）。斗法、约战、团体战和首领战里的灵宠
  * 白泽都算；首领战的首领（petId 'boss'）不算，首领战难度不变。 */
+/** 会心（2026-12-13 宗主：暴击统一叫会心，把机制写出来）：每次打中先按这几率判会心，会心这一下伤害 ×mult。技能自带几率的
+ * （裂空爪、冰棱爪、昆仑神火、破军）换掉 base，性格的会心几率再加在上面。斗法、约战、团体战和首领战都一样。 */
+export const critRule={base:0.18,mult:1.5,rend:0.36} as const;
 export const baizeSince=29,baizeMight={crit:0.36,rebirthAtk:1.2} as const;
 export const isBaize=(f:{kind:PetKind},v:number)=>f.kind==='baize'&&v>=baizeSince&&(f as {petId?:string}).petId!=='boss';
-/** 白泽加强（v32，2026-12-12 宗主：去掉越级，把它技能倍数和数值提升）：昆仑神火 ×1.4 → ×1.6、暴击率 36% → 40%，知万物 ×0.6 → ×0.8，
+/** 白泽加强（v32，2026-12-12 宗主：去掉越级，把它技能倍数和数值提升）：昆仑神火 ×1.4 → ×1.6、会心几率 36% → 40%，知万物 ×0.6 → ×0.8，
  * 瑞兽不灭复活后神威攻击 +20% → +25%（复活仍是 40% 气血）。模拟（Lv.5/20/30，对珍稀和赠予灵宠平均）：同级成年约 76%、化形约 81%
  * （v31 约 57%，阿尔宙斯约 60%）；Lv.20 对手高 3 级约 52%。首领战的首领照旧（isBaize）。 */
 export const baizePower={since:32,mult:{plume:1.6,cry:0.8} as Partial<Record<SkillId,number>>,crit:0.4,rebirthAtk:1.25};
@@ -25,7 +28,7 @@ const baizeUp=(f:{kind:PetKind},v:number)=>v>=baizePower.since&&isBaize(f,v);
 /** v33 白泽图。层数只放在战斗中的白泽身上，旧版与首领不初始化。 */
 export const baizeBook={since:33,max:2,plume:1.45,crit:0.3,cry:0.7,burst:1.25,heal:0.1} as const;
 /** 白泽倍率调高（v39，2026-12-13 宗主：白泽技能倍率太低）：昆仑神火 ×1.45 → ×1.7，知万物 ×0.7 → ×0.85，破妄 +25% → +30%；
- * 暴击率、回春、层数不变。模拟（Lv.20，对珍稀和赠予 18 种）：不带秘术三个形态（5/20/30 级）平均约 72% → 82%；化形带昆仑神火、瑞兽不灭、
+ * 会心几率、回春、层数不变。模拟（Lv.20，对珍稀和赠予 18 种）：不带秘术三个形态（5/20/30 级）平均约 72% → 82%；化形带昆仑神火、瑞兽不灭、
  * 三昧真火、破军，对手各带模拟里最好的四招，约 61% → 67%。首领不变（isBaize）。 */
 export const baizeBookUp={since:39,plume:1.7,cry:0.85,burst:1.3} as const;
 /** 知万物再调高（v40，2026-12-13 宗主：知万物改成 1.2）：×0.85 → ×1.2，命中降攻和满图回春不变。 */
@@ -454,14 +457,14 @@ export const petSkills:Record<PetKind,[Skill,Skill,Skill,Skill]>={
  leopard:[sk('swipe','扑击','普通攻击',0),sk('rend','冰棱爪','伤害 ×1.2，会心几率翻倍'),sk('crouch','伏雪','两回合受伤减半，下一击 ×2'),sk('storm','雪崩连爪','连击 3 次，每次 ×0.6',4)],
  baize:[
   sk('basic','灵角','普通攻击，满图时保留层数',0),
-  sk('plume','昆仑神火','伤害 ×1.7，暴击率 30%。满图命中消耗 2 层发动破妄，本招伤害 +30%'),
+  sk('plume','昆仑神火','伤害 ×1.7，会心几率 30%。满图命中消耗 2 层发动破妄，本招伤害 +30%'),
   sk('cry','知万物','伤害 ×1.2，命中使对方攻击 −20% 三回合。满图命中消耗 2 层发动回春，回复上限 10% 的气血'),
   sk('rebirth','瑞兽不灭','首次倒下以 40% 气血重生，白泽图蓄满，昆仑神火冷却清零（自动）',99)],
 };
 /** 换过技能的种类以前的技能：规则版本小于 until 的战报（回放、还没打完的约战）照旧用这些。 */
 export const skillsBefore:Partial<Record<PetKind,{until:number;list:[Skill,Skill,Skill,Skill]}>>={
  feiyue:{until:foxCharm.since,list:[sk('basic','拂尾','普通攻击',0),sk('soar','踏花无痕','伤害 ×0.6，躲开对方下一次攻击'),sk('lull','回眸一笑','伤害 ×0.8，对方攻击 −20% 三回合'),sk('tide','九尾焚月','伤害 ×1.8',4)]},
- baize:{until:baizeBook.since,list:[sk('basic','灵角','普通攻击',0),sk('plume','昆仑神火','伤害 ×1.6，暴击率 40%'),sk('cry','知万物','伤害 ×0.8，对方攻击 −20% 三回合；被动「洞悉万物」：攻击不被五行克制减伤、无视闪避'),sk('rebirth','瑞兽不灭','本场第一次倒下时以 40% 气血复活，之后攻击 +25%（自动）',99)]},
+ baize:{until:baizeBook.since,list:[sk('basic','灵角','普通攻击',0),sk('plume','昆仑神火','伤害 ×1.6，会心几率 40%'),sk('cry','知万物','伤害 ×0.8，对方攻击 −20% 三回合；被动「洞悉万物」：攻击不被五行克制减伤、无视闪避'),sk('rebirth','瑞兽不灭','本场第一次倒下时以 40% 气血复活，之后攻击 +25%（自动）',99)]},
  tiger:{until:tigerTune.since,list:[petSkills.tiger[0],petSkills.tiger[1],sk('crouch','虎踞','两回合受伤减半，下一击 ×2'),petSkills.tiger[3]]},
  turtle:{until:turtleTuneSince,list:[petSkills.turtle[0],sk('shell','玄甲','到下两招前受伤减半，第一回合抢先'),petSkills.turtle[2],petSkills.turtle[3]]},
  axolotl:{until:8,list:[sk('pat','拍打','普通攻击',0),sk('bubble','泡泡','伤害 ×0.8，对方变慢三回合'),sk('regen','再生','回复 25% 气血'),sk('tide','樱潮','伤害 ×1.8',4)]},
@@ -833,7 +836,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const atk=me.atk*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?chargeMultiplier(me.f.kind,v):1)*liftFactor(me.f,foe.f,v),def=opts.ignoreDef?0:foe.def*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,v);me.charged=false;
   // defence takes a share off rather than a fixed amount, so a small edge in numbers stays a small edge
   let dmg=atk*mult*(0.7+rand()*0.6)*el*levelGap(baizeLevel(me.f,foe.f,v),baizeLevel(foe.f,me.f,v),v)*10/(10+def*defenseScale(foe.f.level,v)*0.5);
-  const crit=rand()<(opts.crit??0.18)+me.critUp;if(crit)dmg*=1.5;
+  const crit=rand()<(opts.crit??critRule.base)+me.critUp;if(crit)dmg*=critRule.mult;
   if(foe.guard)dmg*=0.5;
   const damage=Math.max(1,Math.round(dmg));foe.hp=Math.max(0,foe.hp-damage);
   if(wilts(me.f,v)&&foe.hp>0)foe.wilt=wiltRule.rounds+1;
@@ -872,7 +875,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const base=moveBase(effect,me.f,v),mult=base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base;
   if(art){if(art.mult!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(hit(me,foe,art.mult,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
   else if(hitsOf[effect]){for(let k=0;k<hitsOf[effect]!;k++)if(!k||foe.hp>0)hits.push(hit(me,foe,mult!))}
-  else if(effect==='rend'||effect==='plume'&&isBaize(me.f,v))hits.push(hit(me,foe,mult!*bookBurst(me,effect,v),{crit:effect==='rend'?0.36:baizeMightOf(me.f,v).crit}));
+  else if(effect==='rend'||effect==='plume'&&isBaize(me.f,v))hits.push(hit(me,foe,mult!*bookBurst(me,effect,v),{crit:effect==='rend'?critRule.rend:baizeMightOf(me.f,v).crit}));
   else if(effect==='ambush')hits.push(hit(me,foe,(turns?foeFresh||foeMissed:!foe.acted)?mult!:1));
   else if(effect==='surge')hits.push(hit(me,foe,mult!,{noWeak:true}));
   else if(effect==='thunder'||effect==='laser')hits.push(hit(me,foe,mult!,{ignoreDef:true}));
