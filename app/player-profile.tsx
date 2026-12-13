@@ -49,9 +49,9 @@ export default function PlayerProfile({p, stats, ctx}:any) {
     choice('from','换下',[[addOnly,'不换下，只添加'],...ownedFrames.map(id=>[id,frameName(id)+(id===wornFrame(p)?'（佩戴中）':'')])]),
     choice('to','换成',avatarFrames.map(f=>[f.id,f.name+' · '+(frameBoxes.find(b=>b.id===f.box)?.name??'')+(ownedFrames.includes(f.id)?'（已有）':'')]))],
    (v:Record<string,unknown>)=>({playerId:p.id,from:!v.from||v.from===addOnly?'':v.from,to:v.to}),`把${p.name}的灵环换成另一款并为其戴上，不扣也不退羽币，会记入宗门事务记录。`)};
-  // 宗主赠予灵蛋: only the gift pets this member does not have yet (lib/domain/pets.ts petGift).
+  // 宗主可以再次赠送同种灵蛋，不显示球友的私有持有量。
   const giftable:string[]=p.giftablePets??[];
-  const giftPet=()=>ctx.open('赠予灵蛋','petGift',{playerId:p.id,kind:giftable[0]},[choice('kind','灵宠',giftable.map(k=>[k,petInfo(k)?.label??k]))],(v:Record<string,unknown>)=>({playerId:p.id,kind:v.kind}),`送${p.name}一颗灵蛋，收进对方的储物戒；孵化巢空着就直接放进去。收到后对方不能再免费领灵蛋；宗主赠予的灵宠不会被缚灵索羁押。不扣羽币，会记入宗门事务记录。`);
+  const giftPet=()=>ctx.open('赠予灵蛋','petGift',{playerId:p.id,kind:giftable[0]},[choice('kind','灵宠',giftable.map(k=>[k,petInfo(k)?.label??k]))],(v:Record<string,unknown>)=>({playerId:p.id,kind:v.kind}),`送${p.name}一颗灵蛋，收进对方的储物戒；孵化巢空着就直接放进去。对方已有同种灵宠或灵蛋也可以再送，每次确认送一颗。收到后对方不能再免费领灵蛋；宗主赠予的灵宠不会被缚灵索羁押。不扣羽币，会记入宗门事务记录。`);
   // 收回灵蛋: any egg that has not hatched (lib/domain/pets.ts petGiftRevoke).
   const revocable:{id:string;kind:string;source:string}[]=p.revocablePets??[];
   const eggFrom:Record<string,string>={draw:'免费领的',gift:'宗主赠予',shop:'宝阁买的'};

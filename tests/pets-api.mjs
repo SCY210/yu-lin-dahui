@@ -43,8 +43,9 @@ try{
  r=await post('member1','petCare',{petId:egg,tap:3});assert.notEqual(r.status,200,'an egg takes no care');
  // Gifts are owner-only and land in the ring while the nest is busy.
  r=await post('member1','petGift',{playerId:'p1',kind:'duck'});assert.equal(r.status,403);
- r=await post('owner','petGift',{playerId:'p1',kind:'duck'});assert.equal(r.status,200,await r.clone().text());
- r=await post('owner','petGift',{playerId:'p1',kind:'duck'});assert.notEqual(r.status,200,'a gift-only pet once each');
+ const duckKey=crypto.randomUUID();
+ r=await post('owner','petGift',{playerId:'p1',kind:'duck'},duckKey);assert.equal(r.status,200,await r.clone().text());
+ r=await post('owner','petGift',{playerId:'p1',kind:'duck'},duckKey);assert.equal(r.status,200,'同一请求重放');
  // 化形丹: charged once for a resent request, refused on a changed price.
  const pill=crypto.randomUUID();
  r=await post('member1','petPillBuy',{expectedPrice:50},pill,stale);assert.equal(r.status,200,await r.clone().text());
@@ -61,7 +62,7 @@ try{
  assert.equal(Object.hasOwn(seen,'pets'),false);assert.equal(Object.hasOwn(seen,'carriedPet'),false,'nothing carried yet');assert.equal(Object.hasOwn(seen,'giftablePets'),false);
  assert.equal(other.treasureShop.pets.canClaim,true);
  const owner=(await (await get('owner')).json()).players.find(x=>x.id==='p1');
- assert.deepEqual(owner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','moon','fairy','psyduck','arceus','pikachu','fuzhu','bifang','dijiang','feiyue']);
+ assert.deepEqual(owner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','duck','moon','fairy','psyduck','arceus','pikachu','fuzhu','bifang','dijiang','feiyue']);
  assert.deepEqual(owner.revocablePets.map(x=>x.source).sort(),['draw','gift'],'every unhatched egg can be taken back');
  // 宗门赏赐 of 催灵火 goes through the real database (no shop order, which must name a real product).
  const pack=crypto.randomUUID();
@@ -92,7 +93,6 @@ try{
   r=await post('member1','petGift',{playerId:'p1',kind});assert.equal(r.status,403);
   const key=crypto.randomUUID();r=await post('owner','petGift',{playerId:'p1',kind},key);assert.equal(r.status,200,await r.clone().text());
   r=await post('owner','petGift',{playerId:'p1',kind},key);assert.equal(r.status,200,'重发同一请求不重复赠蛋');
-  r=await post('owner','petGift',{playerId:'p1',kind});assert.notEqual(r.status,200,'每人每种一次');
   const saved=await api.load(),pets=saved.players.find(x=>x.id==='p1').pets;
   assert.equal(pets.items.filter(x=>x.kind===kind).length,1);assert.equal(pets.items.find(x=>x.kind===kind).source,'gift');
   assert.equal(api.treasureBalance(saved,'p1'),1050);
@@ -334,6 +334,44 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
  assert.deepEqual(audience.tarnRewards,{...prize,revision:1},'兑换修改与三境掉落相互独立');
  assert.equal((await api.load()).audits.filter(x=>x.action==='petTarnExchange').length,1);
  console.log('PASS 扶持蛋并发补领与宗主落羽潭奖励及月羽兑换读写、版本和副宗主权限');
+ }
+ // The owner profile can offer a gift-only species already held, while other viewers gain no stock information.
+ {
+ const recipient='p7',gift={playerId:recipient,kind:'feiyue'},byId=id=>async()=> (await (await get(id)).json()).players.find(p=>p.id===recipient);
+ const held=s=>s.players.find(p=>p.id===recipient).pets,records=s=>held(s).items.filter(p=>p.kind==='feiyue'),audits=s=>s.audits.filter(a=>a.action==='petGift'&&a.changes?.playerId===recipient&&a.changes?.kind==='feiyue');
+ const original=await api.load(),withExisting=structuredClone(original);
+ held(withExisting).items.push({id:'hidden-hatched-fox',kind:'feiyue',source:'gift',at:Date.now()-400,hatchedAt:Date.now()-200,affinity:0,hidden:true});
+ await api.save(withExisting,'fictional-repeat-gift-profile',original);
+ for(const id of ['member2','member4']){
+  const viewed=await byId(id)();assert.equal(viewed.giftablePets,undefined);assert.equal(viewed.revocablePets,undefined);assert.equal(viewed.pets,undefined);
+ }
+ const ownerProfile=byId('owner'),catalog=(await ownerProfile()).giftablePets;
+ assert.ok(catalog.includes('feiyue'));assert.ok(!catalog.includes('puni'));
+ for(const id of ['member7','member4']){const denied=await post(id,'petGift',gift);assert.equal(denied.status,403,await denied.clone().text());}
+ for(const kind of ['puni','baize','unknown-kind']){const denied=await post('owner','petGift',{playerId:recipient,kind});assert.equal(denied.status,400,await denied.clone().text());}
+ const a=crypto.randomUUID(),revision=(await api.load()).revision;
+ const concurrent=await Promise.all(Array.from({length:3},()=>post('owner','petGift',gift,a,revision)));
+ for(const res of concurrent)assert.equal(res.status,200,await res.clone().text());
+ assert.ok((await Promise.all(concurrent.map(res=>res.json()))).filter(x=>x.duplicate).length>=2);
+ let after=await api.load();assert.equal(records(after).length,2);assert.equal(audits(after).length,1);
+ const first=records(after).at(-1).id;
+ assert.ok((await ownerProfile()).giftablePets.includes('feiyue'),'a present unhatched gift also does not hide its species');
+ const b=crypto.randomUUID();
+ assert.equal((await post('owner','petGift',gift,b)).status,200,'fresh confirmation sends another identical egg');
+ after=await api.load();assert.equal(records(after).length,3);assert.equal(audits(after).length,2);
+ const second=records(after).at(-1).id,bank=api.treasureBalance(after,recipient);
+ assert.notEqual(first,second);
+ assert.equal((await post('owner','petGiftRevoke',{playerId:recipient,petId:first})).status,200);
+ assert.equal((await post('owner','petGift',gift,a)).status,200,'replaying the revoked gift must not recreate it');
+ after=await api.load();assert.deepEqual(records(after).map(x=>x.id),['hidden-hatched-fox',second]);assert.equal(audits(after).length,2);
+ assert.equal(api.treasureBalance(after,recipient),bank,'returning a gifted egg gives no refund');
+ const fullSeed=structuredClone(after),h=held(fullSeed),eggs=h.items.filter(x=>!x.hatchedAt).length;
+ h.items.push(...Array.from({length:20-eggs},(_,i)=>({id:'space-'+i,kind:'fire',source:'shop',at:Date.now()-40,affinity:0,storage:'stored'})));
+ await api.save(fullSeed,'fictional-repeat-gift-capacity',after);
+ await ownerProfile();
+ const blocked=await post('owner','petGift',gift);assert.notEqual(blocked.status,200);assert.match((await blocked.json()).error,/仓库满了/);
+ assert.equal(audits(await api.load()).length,2);
+ console.log('PASS 宗主同种灵蛋重复赠送、并发重发、按颗收回、容量及对手隐私');
  }
  console.log('PASS pets API: envelope replay key, stale-revision claim, warm, pill and egg purchase, one egg each, owner-only gifts and take-back with refund, no double charge, private records');
 }finally{db.close();Date.now=originalNow;delete globalThis.__petsApi}

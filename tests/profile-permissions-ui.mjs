@@ -29,9 +29,21 @@ try{
  assert.ok(!buttons().some(button=>/上传照片|删除战拍|更换头像/.test(text(button))));
  assert.ok(ui.root.findAllByType('img').some(image=>image.props.src==='/api/photos/racket?size=preview'));
  await act(()=>ui.unmount());calls.length=0;
- const ownerPlayer={...player,profileEditMode:'full',avatarFrames:[{id:'xmas-a'}],avatarFrame:'xmas-a'},ownerContext={...ctx,admin:true,data:{...ctx.data,me:{id:'verified-owner',playerId:'owner-player',role:'admin',isOwner:true},players:[ownerPlayer],photos:ctx.data.photos.map(photo=>({...photo,canDelete:true}))}};
+ const ownerPlayer={...player,profileEditMode:'full',giftablePets:['duck','feiyue'],revocablePets:[{id:'one',kind:'feiyue',source:'gift'},{id:'two',kind:'feiyue',source:'gift'}],avatarFrames:[{id:'xmas-a'}],avatarFrame:'xmas-a'},ownerContext={...ctx,admin:true,data:{...ctx.data,me:{id:'verified-owner',playerId:'owner-player',role:'admin',isOwner:true},players:[ownerPlayer],photos:ctx.data.photos.map(photo=>({...photo,canDelete:true}))}};
  await act(async()=>{ui=renderer.create(React.createElement(PlayerProfile,{p:ownerPlayer,ctx:ownerContext}));});
  assert.ok(buttons().some(button=>text(button)==='更换头像'));assert.ok(buttons().some(button=>text(button)==='修改姓名'));
+ // Private stock is not shown in the gift form. Both gift-only choices remain even with identical revocable eggs.
+ for(let i=0;i<2;i++){
+  await act(()=>buttons().find(button=>text(button)==='赠予灵蛋').props.onClick());
+  const form=calls.at(-1);assert.equal(form[1],'petGift');assert.equal(form[3][0].options[1][0],'feiyue');
+  assert.match(form[5],/已有同种灵宠或灵蛋也可以再送，每次确认送一颗/);
+  assert.deepEqual(form[4]({kind:'feiyue',extra:6}),{playerId:player.id,kind:'feiyue'});
+ }
+ calls.length=0;
+ await act(()=>buttons().find(button=>text(button)==='收回灵蛋').props.onClick());
+ assert.equal(calls[0][1],'petGiftRevoke');assert.deepEqual(calls[0][3][0].options.map(x=>x[0]),['one','two']);
+ assert.match(calls[0][3][0].options[1][1],/第 2 颗/);
+ calls.length=0;
  // 宗主调整灵环: the worn frame is offered first, the payload stays strict and the dialog says no coins move.
  await act(()=>buttons().find(button=>text(button)==='调整灵环').props.onClick());
  assert.equal(calls[0][1],'frameSwap');assert.equal(calls[0][2].from,'xmas-a');assert.notEqual(calls[0][2].to,'xmas-a');

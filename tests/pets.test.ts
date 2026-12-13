@@ -23,14 +23,14 @@ function fixture(){
  return s;
 }
 const acct=(s:State,id:string)=>s.accounts.find(a=>a.id===id)!;
-test('山海三灵沿用宗主赠予，每人每种一只，不进入普通灵蛋和免费池',()=>{
+test('山海三灵可由宗主重复赠予，不进入普通灵蛋和免费池',()=>{
  const s=fixture(),owner=acct(s,'A'),deputy=acct(s,'C');deputy.role='admin';
  for(const kind of ['fuzhu','bifang','dijiang'] as const){
   assert.ok(!petDrawPool.includes(kind)&&!petEggOdds.some(o=>o.kind===kind));
   assert.throws(()=>petGift(s,deputy,{playerId:'B',kind},t0),/只有宗主/);
   const egg=petGift(s,owner,{playerId:'B',kind},t0);
   assert.equal(egg.kind,kind);assert.equal(egg.source,'gift');
-  assert.throws(()=>petGift(s,owner,{playerId:'B',kind},t0+1),/已经有/);
+  const second=petGift(s,owner,{playerId:'B',kind},t0+1);assert.notEqual(second.id,egg.id);assert.equal(second.kind,kind);
  }
 });
 
@@ -107,7 +107,6 @@ test('carrying counts companion games, changes once a day, and growth and 化形
  const s=coinFixture(),owner=s.accounts[0],m=s.accounts[1],p=s.players.find(x=>x.id===m.playerId)!;
  treasureGrant(s,owner,{playerId:p.id,amount:1000,reason:'测试',requestId:crypto.randomUUID()},coinEpoch);
  const first=petClaim(s,m,{requestId:crypto.randomUUID()},coinEpoch,()=>0),second=petGift(s,owner,{playerId:p.id,kind:'duck'},coinEpoch);
- assert.throws(()=>petGift(s,owner,{playerId:p.id,kind:'duck'},coinEpoch),/已经有/);
  assert.throws(()=>petGift(s,owner,{playerId:p.id,kind:'cat'},coinEpoch),'only pets in the catalogue');
  assert.throws(()=>petGift(s,m,{playerId:p.id,kind:'axolotl'},coinEpoch),/只有宗主/);
  assert.equal(p.pets?.nest,first.id,'a gift waits in the ring while the nest is busy');
@@ -166,16 +165,19 @@ test('a gift egg replaces the free egg, and the owner can take back a gift egg b
  // Taking back the egg in the nest moves the next unhatched egg in.
  await apply(s,owner,'petGiftRevoke',{playerId:'C',kind:'axolotl'},t0+2);
  assert.deepEqual(h.items.map(x=>x.kind),['duck']);assert.equal(h.nest,duck.id);assert.equal(duck.nestAt,t0+2);
- assert.deepEqual(seen().giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','moon','fairy','psyduck','arceus','pikachu','fuzhu','bifang','dijiang','feiyue'],'a gift-only pet once each; the others again and again');
+ assert.deepEqual(seen().giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','duck','moon','fairy','psyduck','arceus','pikachu','fuzhu','bifang','dijiang','feiyue'],'gift-only types remain visible after receiving one');
  assert.ok(s.audits.some(x=>x.action==='petGiftRevoke'));
- // any pet may be given, a common or rare one more than once; a gift-only one once
+ // Any eligible pet, including gift-only kinds, may be given more than once.
  await apply(s,owner,'petGift',{playerId:'B',kind:'dragon'},t0+2);await apply(s,owner,'petGift',{playerId:'B',kind:'dragon'},t0+2);
  assert.equal(s.players.find(x=>x.id==='B')!.pets!.items.filter(x=>x.kind==='dragon'&&x.source==='gift').length,2);
- await assert.rejects(()=>apply(s,owner,'petGift',{playerId:'C',kind:'duck'},t0+2),/已经有密探灵鸭/);
+ await apply(s,owner,'petGift',{playerId:'C',kind:'duck'},t0+2);
+ const secondDuck=h.items.at(-1)!;assert.notEqual(secondDuck.id,duck.id);assert.equal(secondDuck.kind,'duck');
  await apply(s,owner,'petGift',{playerId:'B',kind:'moon'},t0+2);
- await assert.rejects(()=>apply(s,owner,'petGift',{playerId:'B',kind:'moon'},t0+2),/已经有广寒灵兔/);
+ await apply(s,owner,'petGift',{playerId:'B',kind:'moon'},t0+2);
  duck.hatchedAt=t0+3;h.nest=undefined;
- await assert.rejects(()=>apply(s,owner,'petGiftRevoke',{playerId:'C',kind:'duck'},t0),/已经破壳/);
+ await assert.rejects(()=>apply(s,owner,'petGiftRevoke',{playerId:'C',petId:duck.id},t0),/已经破壳/);
+ await apply(s,owner,'petGiftRevoke',{playerId:'C',petId:secondDuck.id},t0+3);
+ assert.ok(h.items.includes(duck));assert.ok(!h.items.includes(secondDuck));
  await assert.rejects(()=>apply(s,owner,'petGiftRevoke',{playerId:'C',kind:'qing'},t0),/没有这颗/);
  // With no gift left, a member who never claimed may take the free egg.
  delete h.items[0].hatchedAt;await apply(s,owner,'petGiftRevoke',{playerId:'C',kind:'duck'},t0);
@@ -367,7 +369,7 @@ test('所有灵宠的每一级都提升攻击、防御和气血，属性成长�
 });
 
 
-test('阿尔宙斯和皮卡丘只由宗主赠予，每人每种一次，不进入任何抽蛋池',async()=>{
+test('阿尔宙斯和皮卡丘可由宗主重复赠予，不进入基础抽蛋池',async()=>{
  for(const kind of ['arceus','pikachu'] as const){
   const s=fixture(),owner=acct(s,'A'),deputy=acct(s,'B'),member=acct(s,'C');deputy.role='admin';
   assert.ok(!petDrawPool.includes(kind)&&!petEggOdds.some(o=>o.kind===kind));
@@ -379,8 +381,8 @@ test('阿尔宙斯和皮卡丘只由宗主赠予，每人每种一次，不进�
   const before=treasureBalance(s,'C');await apply(s,owner,'petGift',{playerId:'C',kind},t0);
   const given=h.items.find(p=>p.kind===kind)!;assert.equal(given.source,'gift');assert.equal(given.hatchedAt,undefined);
   assert.equal(h.nest,nest);assert.ok(h.items.includes(old));assert.equal(treasureBalance(s,'C'),before);
-  await assert.rejects(()=>apply(s,owner,'petGift',{playerId:'C',kind},t0+1),/已经有/);
-  assert.equal(h.items.filter(p=>p.kind===kind).length,1);assert.ok(s.audits.some(a=>a.action==='petGift'));
+  await apply(s,owner,'petGift',{playerId:'C',kind},t0+1);
+  assert.equal(h.items.filter(p=>p.kind===kind).length,2);assert.ok(s.audits.some(a=>a.action==='petGift'));
  }
 });
 
@@ -635,7 +637,7 @@ test('普通喂养 Lv.25 封顶，原 Lv.100 保留且不再消耗重复灵宠',
  assert.equal(petLevel(young.affinity,'duck'),25);assert.ok(!p.pets!.items.some(x=>x.id===dup.id));
 });
 
-test('绯月九尾只接受宗主赠蛋，六局破壳后不能重复赠予，不占抽取概率',()=>{
+test('绯月九尾只接受宗主赠蛋，破壳前后都能再赠，不占抽取概率',()=>{
  const s=fixture(),owner=acct(s,'A'),member=acct(s,'B'),input={playerId:'B',kind:'feiyue'};
  assert.ok(!petDrawPool.includes('feiyue'));
  for(const pool of [petEggOdds,petPokeEggOdds,petKunlunEggOdds])assert.ok(!pool.some(x=>x.kind==='feiyue'));
@@ -645,10 +647,11 @@ test('绯月九尾只接受宗主赠蛋，六局破壳后不能重复赠予，�
  assert.equal(fox.source,'gift');
  assert.equal(s.players[1].pets?.nest,fox.id);
  assert.equal(view(s,'B',t0).eggs[0].name,'绒绒');
- assert.throws(()=>petGift(s,owner,input,t0+1),/已经有绯月九尾/);
+ assert.notEqual(petGift(s,owner,input,t0+1).id,fox.id);
  play(s,t0+hour,6);petHatch(s,member,{petId:fox.id},t0+day);
  assert.equal(view(s,'B',t0+day).items[0].stage,'baby');
- assert.throws(()=>petGift(s,owner,input,t0+day),/已经有绯月九尾/);
+ const third=petGift(s,owner,input,t0+day);assert.equal(third.kind,'feiyue');
+ assert.equal(s.players[1].pets!.items.filter(x=>x.kind==='feiyue').length,3);
 });
 
 test('所有种类百级曲线逐级更难，20级后继续升级并保留已有亲密和稀有度难度',()=>{

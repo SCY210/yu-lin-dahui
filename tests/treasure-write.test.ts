@@ -2,9 +2,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {prepareTreasureForm,formWriteRequestId} from '../lib/client/treasure-write';
 
-test('ambiguous response retries preserve one request key until a new shop confirmation',()=>{
+test('ambiguous response retries preserve one request key until a new shop or gift confirmation',()=>{
  let next=0;const makeId=()=>String(++next);
- for(const action of ['treasureRedeem','treasureProduct','treasureGrant','treasureOrder']){
+ for(const action of ['treasureRedeem','treasureProduct','treasureGrant','treasureOrder','petGift']){
   const form=prepareTreasureForm({title:'Confirm',action,values:{quantity:1},fields:[]},makeId),id=formWriteRequestId(form,action,makeId);
   assert.equal(formWriteRequestId(form,action,makeId),id);
   const updated={...form,values:{...form.values,quantity:2}};
