@@ -5,12 +5,12 @@ import {isNature,petNatures,type NatureId} from './pet-natures';
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
  * the replay. Nothing here reads or writes state. Changing anything that moves a fight needs a new battleRulesVersion,
  * so stored battles still replay as they were fought. */
-export const battleRulesVersion=42;
+export const battleRulesVersion=43;
 /** v2–v5 保留原有种类、闪避规则和 Lv.20 属性上限；v6 使用百级属性与开战防御快照；v7 加上技能等级和秘术（悟道丹，见 skillLevelOf）；
  * v8 樱冠六角换新技能（泡泡弹、爱心光波、霹雷、樱花激光）并重调攻击（skillsBefore、powerFrom）；v9 樱冠六角成年起会变透明（clearSkin）。
  * v10 让技能全是进攻的五种各换一招回血或防御（skillSwaps），涅槃复活 40%（rebirthShare）；v11 樱冠六角水雷双系（elementsOf）；v12 樱冠六角透明两回合免伤并回血（clearImmune）；v13 密探灵鸭加强（powerFrom）；v14 同系不克（sameElementSince）：雷系不再克制水雷双系的樱冠六角；v15 回合上限 12→50（roundsAt），约战每边 40→50 招；v16 调平衡：防御减伤按 Lv.20 换算（defenseScale），各灵宠攻击重调（powerFrom）；v17 樱冠六角残血开局也变透明（clearOpenSince）；v18 灵宠有了性格，加减攻击、防御、速度和会心几率（natureSince，lib/domain/pet-natures.ts）；v19 等级压制（levelGap）：等级差越大越难越级，并全部重调攻击（樱冠六角也回到同档约五成）；v20 最多携带四个技能（loadoutSince）；v21 等级压制从相差 10 级才开始（levelGrace）；v22 技能每级差距加大（skillGrowth）。 v24 秘术高一档（artTierSince）：每个秘术 Lv.1 就和灵宠自己最强的招差不多，修满明显更强。v25 普攻也能换掉（freeLoadoutSince）：四个携带技能随便选，四个都在冷却时本能地普通攻击一下。v26 固定出手顺序（turnOrderSince）：只有第一回合抽先后手，之后每回合同样的顺序，不再连着动两次；先出手的招和护体、偷袭照约战的意思算。；v28 昆仑四灵重调攻击（powerFrom）：三大护法回到珍稀一档，昆仑白泽比可买到的灵宠略强，首领战的首领仍按 v27（bossPowerV）；v29 白泽三项机制（baizeSince）并重调攻击；v31 白泽越级（baizeLift）；v32 去掉白泽越级，加强白泽技能倍数和数值（baizePower）；v33 白泽图（baizeBook）
  * v34 玄武的玄甲只挡一招，化形玄武的不动明王少回血；v35 化形樱冠六角樱华蚀愈（wiltRule）。
- * v36 只降低雷纹白虎的虎踞蓄力和九霄神雷伤害。v37 撤掉樱华蚀愈（wiltRule.until）。v38 不动明王降低回复，低气血时才护体两回合。v39 白泽技能倍率调高（baizeBookUp）；v40 知万物 ×1.2（baizeCryUp）。v41 绯月九尾狐媚（foxCharm）。 */
+ * v36 只降低雷纹白虎的虎踞蓄力和九霄神雷伤害。v37 撤掉樱华蚀愈（wiltRule.until）。v38 不动明王降低回复，低气血时才护体两回合。v39 白泽技能倍率调高（baizeBookUp）；v40 知万物 ×1.2（baizeCryUp）。v41 绯月九尾狐媚（foxCharm）；v42 七档品级与跨品斗法（gradeSince）；v43 九尾的拂尾、踏花无痕重新设计（foxPhantom）。 */
 export const replayableFrom=2;
 /** 白泽的机制（v29 起，2026-12-12 宗主：白泽太弱了，加点机制）。洞悉万物：它的攻击不被五行克制减伤，对方的闪避（潜伏、扶摇、
  * 魂印以外的）对它无效；昆仑神火：会心几率翻倍（18% → 36%）；瑞兽不灭：复活以后本场攻击 ×1.2（神威）。斗法、约战、团体战和首领战里的灵宠
@@ -85,7 +85,27 @@ export const foxBurst=(me:Side,foe:Side,id:SkillId,v:number)=>isFeiyue(me.f,v)&&
 /** 九尾的招打中以后：拂尾有机会魅惑，回眸一笑必定魅惑。 */
 export function foxAfter(me:Side,foe:Side,id:SkillId,landed:boolean,step:{note?:string},rand:()=>number,v:number){
  if(!isFeiyue(me.f,v)||!landed||foe.hp<=0)return;
- if(id==='lull'||id==='basic'&&rand()<foxCharm.basic)charmFoe(foe,step,v);
+ if(id==='lull'||id==='basic'&&v<foxPhantom.since&&rand()<foxCharm.basic)charmFoe(foe,step,v);
+}
+/** 九尾技能重新设计（v43，2026-12-13 宗主：九尾单挑白泽打不过，不单独削白泽，重新设计一套技能）。v41 的魅惑主要靠踏花无痕躲开
+ * 攻击时触发，白泽的洞悉万物看穿一切闪避，九尾单挑白泽只有约 3%/9%/24%。现在魅惑不靠闪避：踏花无痕不再闪避，改成留下幻影，
+ * 到下一招前受伤减半（guard），并且必定魅惑对方；拂尾不再 25% 魅惑，改成打被魅惑的对方时吸取造成伤害的 steal 作气血。回眸一笑、
+ * 九尾焚月和魅惑本身照第 41 版。攻击系数重调（powerFrom）。模拟（不带秘术，Lv.5/20/30，对珍稀和赠予 14 种）：幼体约 81%、
+ * 成年 88%、化形 92%（白泽 80%/87%/92%）；单挑白泽约 39%/49%/55%。白泽一点没改。这些是不算品级保护（v42）时的技能强弱：
+ * 同级同阶段对低品灵宠本来就有品级保护，真正比技能的是金品之间（白泽、山海三灵）和低品越级挑战。 */
+export const foxPhantom={since:43,steal:0.5,guard:1};
+const phantomFox=(f:{kind:PetKind},v:number)=>v>=foxPhantom.since&&isFeiyue(f,v);
+/** 踏花无痕（v43）：留下幻影、必定魅惑。按幻影算了返回 true，不再闪避。 */
+export function foxPhantomMove(me:Side,foe:Side,step:{note?:string},v:number){
+ if(!phantomFox(me.f,v))return false;
+ me.guard=Math.max(me.guard,foxPhantom.guard);step.note='留下幻影';charmFoe(foe,step,v);
+ return true;
+}
+/** 拂尾（v43）：打被魅惑的对方，吸取造成伤害的一半。 */
+export function foxSteal(me:Side,foe:Side,id:SkillId,hits:readonly {damage:number}[],step:{heal?:number},v:number){
+ if(!phantomFox(me.f,v)||id!=='basic'||!foe.charm)return;
+ const dealt=hits.reduce((n,h)=>n+h.damage,0),before=me.hp;
+ me.hp=Math.min(me.f.max,me.hp+Math.round(dealt*foxPhantom.steal));if(me.hp>before)step.heal=me.hp-before;
 }
 /** 一招的基础倍数，不含技能等级和满图加成。 */
 export const moveBase=(effect:SkillId,f:{kind:PetKind},v:number)=>{
@@ -306,7 +326,7 @@ export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,num
  // 山海三灵按同档对手、同阶段 Lv.20 交替先后手模拟，分别调到约五成胜率。
  fuzhu:[{since:32,p:[1.161,1.266,1.187]}],
  // v41 九尾狐媚以后按白泽的胜率调（foxCharm）
- feiyue:[{since:41,p:[0.655,0.865,1.15]}],
+ feiyue:[{since:41,p:[0.655,0.865,1.15]},{since:43,p:[0.82,1.02,1.25]}],
  bifang:[{since:32,p:[0.917,1.067,1.21]}],
  dijiang:[{since:32,p:[0.823,0.91,1]}],
  qing:[{since:16,p:[1.053,1.226,1.271]},{since:19,p:[1.155,1.318,1.338]}],
@@ -431,9 +451,9 @@ export const petSkills:Record<PetKind,[Skill,Skill,Skill,Skill]>={
  bifang:[sk('basic','白喙','普通攻击',0),sk('spark','赤纹','伤害 ×0.9，灼烧 3 回合'),sk('foxfire','焚羽','伤害 ×1.6'),sk('ember','金乌引焰','回复 10% 气血，下一击 ×2',4)],
  dijiang:[sk('flap','踏拍','普通攻击',0),sk('soar','回风舞','伤害 ×0.6，躲开对方下一次攻击'),sk('swallow','和鸣','伤害 ×1.3，回复造成伤害一半的气血'),sk('nine','天山鼓震','伤害 ×1.7，第一回合抢先出手',4)],
  feiyue:[
-  sk('basic','拂尾','普通攻击，打中 25% 魅惑对方',0),
-  sk('soar','踏花无痕','伤害 ×0.8，躲开对方下一次攻击；躲开时对方中了幻影，被魅惑'),
-  sk('lull','回眸一笑','伤害 ×1，必定魅惑对方，对方攻击 −20% 三回合。魅惑：接下来两次出招各 30% 神魂颠倒、什么也做不了，还被吸走 5% 气血'),
+  sk('basic','拂尾','普通攻击，打被魅惑的对方时吸取造成伤害一半的气血',0),
+  sk('soar','踏花无痕','伤害 ×0.8，留下幻影：到下一招前受伤减半，必定魅惑对方（接下来两次出招各 30% 神魂颠倒、什么也做不了，还被吸走 5% 气血）'),
+  sk('lull','回眸一笑','伤害 ×1，必定魅惑对方，对方攻击 −20% 三回合'),
   sk('tide','九尾焚月','伤害 ×2，打被魅惑的对方伤害 +50%',4)],
  puni:[sk('basic','圣灵之击','普通攻击',0),sk('seal_void','虚无封印','第一回合抢先，必定闪避下一次攻击'),sk('seal_life','生命封印','回复 30% 气血',4),sk('thunder','圣灵魔闪光','伤害 ×1.7，无视防御',4)],
  qing:[sk('basic','啄击','普通攻击',0),sk('gust','疾风','伤害 ×1.2，第一回合抢先出手'),sk('breeze','清风护羽','回复 15% 气血，到下一招前受伤减半，第一回合抢先'),sk('tailwind','顺风','上一招打中了就立刻再动一次',4)],
@@ -468,6 +488,14 @@ export const skillsBefore:Partial<Record<PetKind,{until:number;list:[Skill,Skill
  tiger:{until:tigerTune.since,list:[petSkills.tiger[0],petSkills.tiger[1],sk('crouch','虎踞','两回合受伤减半，下一击 ×2'),petSkills.tiger[3]]},
  turtle:{until:turtleTuneSince,list:[petSkills.turtle[0],sk('shell','玄甲','到下两招前受伤减半，第一回合抢先'),petSkills.turtle[2],petSkills.turtle[3]]},
  axolotl:{until:8,list:[sk('pat','拍打','普通攻击',0),sk('bubble','泡泡','伤害 ×0.8，对方变慢三回合'),sk('regen','再生','回复 25% 气血'),sk('tide','樱潮','伤害 ×1.8',4)]},
+};
+/** 中间某几版用过、后来又换掉的技能说明：第 41 版的九尾。 */
+export const skillsBetween:Partial<Record<PetKind,{from:number;until:number;list:[Skill,Skill,Skill,Skill]}>>={
+ feiyue:{from:foxCharm.since,until:foxPhantom.since,list:[
+  sk('basic','拂尾','普通攻击，打中 25% 魅惑对方',0),
+  sk('soar','踏花无痕','伤害 ×0.8，躲开对方下一次攻击；躲开时对方中了幻影，被魅惑'),
+  sk('lull','回眸一笑','伤害 ×1，必定魅惑对方，对方攻击 −20% 三回合。魅惑：接下来两次出招各 30% 神魂颠倒、什么也做不了，还被吸走 5% 气血'),
+  sk('tide','九尾焚月','伤害 ×2，打被魅惑的对方伤害 +50%',4)]},
 };
 export const skillCount:Record<FightStage,number>={baby:2,adult:3,ascend:4};
 /** 技能更丰富 (v10, 2026-12-11 宗主: 四个技能不要都是进攻的): the five kinds whose moves were all attacks each trade one for a
@@ -507,7 +535,7 @@ export const skillEffectId=(id:SkillId):SkillId=>sealEffects[id]??id;
 export const skillsAt=(kind:PetKind,stage:FightStage,v:number=battleRulesVersion)=>{
  if(kind==='puni'&&v>=puniPassiveSince)return puniActive.slice(0,stage==='baby'?2:stage==='adult'?3:4);
  if(kind==='puni'&&v>=23)return puniSkills.slice(0,puniSkillCount[stage]);
- const before=skillsBefore[kind],base=before&&v<before.until?before.list:petSkills[kind];
+ const before=skillsBefore[kind],mid=skillsBetween[kind],base=before&&v<before.until?before.list:mid&&v>=mid.from&&v<mid.until?mid.list:petSkills[kind];
  const swap=skillSwaps[kind],list=swap&&v<swap.since?base.map((x,i)=>i===swap.slot?swap.old:x):base;
  return list.slice(0,skillCount[stage]);
 };
@@ -889,7 +917,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(effect==='howl'&&hits[0]&&!hits[0].miss&&rand()<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
   if(effect==='shell'){me.guard=Math.max(me.guard,shellTurns(me.f.kind,v));step.note='玄甲护体'}
   if(effect==='mountain'){me.armor=3;step.note='防御上升'}
-  if(effect==='soar'){me.dodge=true;me.dodgeOdds=1;step.note=isFeiyue(me.f,v)?'化作幻影':'扶摇而上'}
+  if(effect==='soar'&&!foxPhantomMove(me,foe,step,v)){me.dodge=true;me.dodgeOdds=1;step.note=isFeiyue(me.f,v)?'化作幻影':'扶摇而上'}
   if(effect==='flash'&&hits[0]&&!hits[0].miss&&rand()<0.2&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
   if(effect==='zap'&&hits[0]&&!hits[0].miss&&rand()<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
   if(effect==='cry'&&(me.insight===undefined||hits[0]?.damage>0)){foe.weak=3;step.note='对方攻击下降'}
@@ -905,6 +933,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(effect==='feint'&&hits[0]&&!hits[0].miss&&(v<dodgeOdds.since||rand()<dodgeOdds.feint)){foe.foiled=true;step.note='声东击西'}
   const share=art?.heal??moveHealShare(move.id,lv,v,me.f.kind);
   if(share!==undefined){const before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(art?wiltHeal(me,bodyOf(me.f)*share):bodyOf(me.f)*share));step.heal=me.hp-before}
+  foxSteal(me,foe,move.id,hits,step,v);
   if(move.id==='swallow'||move.id==='heart'){const dealt=hits.reduce((n,h)=>n+h.damage,0),before=me.hp;me.hp=Math.min(me.f.max,me.hp+Math.round(dealt/2));if(me.hp>before)step.heal=me.hp-before}
   if(hits.length)step.hits=hits;
   if(hits.some(h=>h.charm))step.note=[step.note,'扑中幻影，被魅惑'].filter(Boolean).join('，');

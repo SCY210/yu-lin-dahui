@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fight,petMaxHp,moveBase,movesOf,skillsAt,powerOf,foxCharm,isFeiyue,type Fighter,type FightStage} from '../lib/domain/pet-battle-rules';
+import {fight,petMaxHp,moveBase,movesOf,skillsAt,powerOf,foxCharm,foxPhantom,isFeiyue,type Fighter,type FightStage} from '../lib/domain/pet-battle-rules';
 import {startDuel,applyDuelMove} from '../lib/domain/pet-duel-rules';
 import {raidFight,bossFighter} from '../lib/domain/pet-raid-rules';
 import type {PetKind} from '../lib/domain/pet-catalog';
@@ -81,12 +81,54 @@ test('九尾焚月打被魅惑的对方 ×1.5',()=>{
  for(let seed=1;seed<30;seed++){const a=pair(0),b=pair(2);if(a.miss||b.miss)continue;assert.ok(Math.abs(b.damage-a.damage*foxCharm.charmed)<=1,`${a.damage} ×1.5 ≈ ${b.damage}`);return}
 });
 
-test('斗法：九尾会魅惑，战报可复现，对同档的胜率和白泽一档',()=>{
+test('第 41 版斗法：九尾会魅惑，战报可复现，对同档的胜率和白泽一档',()=>{
  let seen=0;
- for(let seed=1;seed<80;seed++){const r=fight(f('feiyue'),f('baize'),seed);assert.deepEqual(r,fight(f('feiyue'),f('baize'),seed,41));seen+=r.steps.filter(s=>s.charmed).length}
+ for(let seed=1;seed<80;seed++){const r=fight(f('feiyue'),f('baize'),seed,41);assert.deepEqual(r,fight(f('feiyue'),f('baize'),seed,41));seen+=r.steps.filter(s=>s.charmed).length}
  assert.ok(seen>10,`${seen} charmed blanks`);
  const tier=['dragon','phoenix','qilin','tiger','turtle','kun','axolotl','moon','fairy','psyduck','pikachu','wolf','panda','leopard'] as const;
  const rate=(a:PetKind)=>{let w=0,c=0;for(const b of tier)for(let i=0;i<40;i++){const flip=i%2===1,seed=i*7919+13;const r=flip?fight(f(b),f(a),seed,41):fight(f(a),f(b),seed,41);if((r.winner===0)!==flip)w++;c++}return w/c};
  const fox=rate('feiyue'),baize=rate('baize');
  assert.ok(fox>0.8&&fox<0.97,`feiyue ${fox}`);assert.ok(Math.abs(fox-baize)<0.08,`feiyue ${fox} vs baize ${baize}`);
+});
+
+// 第 43 版（2026-12-13 宗主：九尾单挑白泽打不过，不单独削白泽，重新设计一套技能）
+test('第 43 版：踏花无痕不再闪避，留下幻影受伤减半并必定魅惑，白泽也吃；第 41 版照旧',()=>{
+ assert.equal(foxPhantom.since,43);
+ const text=movesOf(f('feiyue'),43).map(s=>s.effect).join('|');
+ assert.match(text,/吸取造成伤害一半/);assert.match(text,/留下幻影：到下一招前受伤减半，必定魅惑/);assert.doesNotMatch(text,/25% 魅惑|躲开/);
+ assert.match(movesOf(f('feiyue'),41).map(s=>s.effect).join('|'),/25% 魅惑/,'v41 keeps its own text');
+ assert.deepEqual(skillsAt('feiyue','ascend',40).map(s=>s.effect)[0],'普通攻击');
+ for(const foe of ['dragon','baize'] as const){
+  const d=room(foe,1,43),me=d.sides[0].pets[0],them=d.sides[1].pets[0];d.turn=0;
+  const step=applyDuelMove(d,0,{type:'skill',skill:'soar'})[0];
+  assert.equal(me.dodge,false);assert.equal(me.guard,1);assert.equal(them.charm,2,foe);assert.match(step.note!,/留下幻影，魅惑/);
+ }
+ // 第 41 版的踏花无痕还是闪避
+ const old=room('dragon',1,41),oldMe=old.sides[0].pets[0];old.turn=0;applyDuelMove(old,0,{type:'skill',skill:'soar'});
+ assert.equal(oldMe.dodge,true);assert.ok(!old.sides[1].pets[0].charm);
+ // 谱尼的圣洁魂印照样免疫
+ const p=room('puni',1,43);p.turn=0;const pure=applyDuelMove(p,0,{type:'skill',skill:'soar'})[0];
+ assert.ok(!p.sides[1].pets[0].charm);assert.match(pure.note!,/圣洁魂印：免疫魅惑/);
+});
+
+test('第 43 版：拂尾打被魅惑的对方吸取造成伤害的一半，不再自己魅惑',()=>{
+ let checked=0;
+ for(let seed=1;seed<60;seed++){
+  const d=room('turtle',seed,43),me=d.sides[0].pets[0],them=d.sides[1].pets[0];me.hp-=80;them.charm=2;d.turn=0;
+  const before=me.hp,step=applyDuelMove(d,0,{type:'skill',skill:'basic'})[0],dealt=step.hits![0].damage;
+  assert.equal(me.hp-before,Math.round(dealt*foxPhantom.steal));if(dealt)assert.equal(step.heal,Math.round(dealt*foxPhantom.steal));
+  checked++;
+ }
+ assert.ok(checked>50);
+ for(let seed=1;seed<200;seed++){
+  const d=room('turtle',seed,43),me=d.sides[0].pets[0],them=d.sides[1].pets[0];me.hp-=80;d.turn=0;
+  const before=me.hp,step=applyDuelMove(d,0,{type:'skill',skill:'basic'})[0];
+  assert.equal(me.hp,before,'no steal without charm');assert.ok(!them.charm,'basic no longer charms');assert.ok(!/魅惑/.test(step.note??''));
+ }
+});
+
+test('第 43 版：单挑白泽不再一边倒，对同档仍和白泽一档',()=>{
+ const rate=(a:Fighter,b:Fighter)=>{let w=0;for(let i=0;i<300;i++){const flip=i%2===1,seed=i*7919+13;const r=flip?fight(b,a,seed,43):fight(a,b,seed,43);if((r.winner===0)!==flip)w++}return w/300};
+ const v42=rate(f('feiyue'),f('baize'));
+ assert.ok(v42>0.35&&v42<0.7,`feiyue vs baize ${v42}`);
 });
