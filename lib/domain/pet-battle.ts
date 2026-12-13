@@ -9,7 +9,7 @@ import {boostTargets,bestHomePet,countedGames,carriedOwnPet,isHiddenPet,eggPrice
 import {activeCapture,captureRules} from './pet-capture-rules';
 import {captureView,petCaptureFree,petCaptureSchemas,petCaptureSwitch,petRansom,petRelease,petRope,petWard,rescueOf,revengeOn,ropeOffer} from './pet-capture';
 import {madridWeek} from './pet-buffs';
-import {petInfo,petAffinityOf,petLevelOf,type PetBattleLog,type PetBattleSide,type PetHolding,type PetRecord} from './pet-catalog';
+import {gainPetAffinity,petInfo,petAffinityOf,petLevelOf,type PetBattleLog,type PetBattleSide,type PetHolding,type PetRecord} from './pet-catalog';
 import {defendBusyUntil,guardLineupMax,battleRewardRange,loseFine,type BattleRewards,winnerHp,battleLimitRange,battleLogLimit,battlePotions,battleBuffs,buffMs,buffAheadCap,buffUntil,msToReach,restingUntil,battleRecovery,potionHoldLimit,battleRulesVersion,battleSpirit,fineOf,rewardShare,fight,hourShare,recoverLine,recoverShare,sortieShare,stageRank,woundHealAt,woundLine,woundShare,type BattleLimits} from './pet-battle-rules';
 import {realmLedger,type RatedGame,type RealmLedger} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
@@ -210,7 +210,7 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
   const hp=i===r.winner?winnerHp(i,before.hp,fought,before.max,share):fought;
   setFight(x.pet,before,hp,now,rate);x.pet.fought=now;
   if(r.hp[i]<=0||beaten)x.pet.wounds=[...(x.pet.wounds??[]).slice(-4),{at:now,heals:woundHealAt(Math.max(0,hp),before.max,now,rate)}];
-  if(i===r.winner){if(share>0)x.pet.spirits=[...(x.pet.spirits??[]).slice(-4),now];x.pet.affinity+=Math.round(R.affinity*share);x.pet.wins=(x.pet.wins??0)+1}
+  if(i===r.winner){if(share>0)x.pet.spirits=[...(x.pet.spirits??[]).slice(-4),now];gainPetAffinity(x.pet,Math.round(R.affinity*share));x.pet.wins=(x.pet.wins??0)+1}
   else x.pet.losses=(x.pet.losses??0)+1;
  });
  addTally(h,now,{sorties:rescue?0:1});addTally(holding(q),now,{challenged:1,beaten:r.winner===0?1:0});
@@ -311,7 +311,7 @@ function teamFinish(s:State,actor:string,requestId:string,p:Player,h:PetHolding,
   const end=ends[i][k],hp=i===winner?teamWinnerHp(i as 0|1,x.hp.hp,end,x.hp.max,share):end;
   setFight(x.pet,x.hp,hp,now,rate);x.pet.fought=now;
   if(hp<=0)x.pet.wounds=[...(x.pet.wounds??[]).slice(-4),{at:now,heals:woundHealAt(Math.max(0,hp),x.hp.max,now,rate)}];
-  if(i===winner){if(share>0)x.pet.spirits=[...(x.pet.spirits??[]).slice(-4),now];x.pet.affinity+=Math.round(R.affinity*share);x.pet.wins=(x.pet.wins??0)+1}
+  if(i===winner){if(share>0)x.pet.spirits=[...(x.pet.spirits??[]).slice(-4),now];gainPetAffinity(x.pet,Math.round(R.affinity*share));x.pet.wins=(x.pet.wins??0)+1}
   else x.pet.losses=(x.pet.losses??0)+1;
   if(i===1)x.pet.challenged=[...recent(x.pet.challenged,now,8*day),now];
  }));

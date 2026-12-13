@@ -99,8 +99,17 @@ export const levelScaleOf=(kind:string)=>petKindLevelScale[kind]??petLevelScale[
 export const plainAffinityFor=(level:number)=>{const n=Math.max(0,level-1);return n*petLevelCurve.first+petLevelCurve.step*n*(n-1)/2};
 /** 这一种灵宠从 0 亲密到 `level` 一共要多少亲密。 */
 export const affinityFor=(level:number,kind:string)=>Math.round(plainAffinityFor(level)*levelScaleOf(kind));
-/** 亲密等级最高 Lv.100；沿用逐级递增及稀有度难度，不重置已有亲密。满级后亲密照记，等级不再涨。 */
+/** 战报、已有灵宠和宗主直接设置仍使用百级曲线。 */
 export const petMaxLevel=100;
+export const petTrainingMaxLevel=25;
+export const petTrainingCapMessage=`普通培养上限 Lv.${petTrainingMaxLevel}，更高等级只能由宗主直接提升`;
+export const affinityRemaining=(affinity:number,kind:string)=>Math.max(0,affinityFor(petTrainingMaxLevel,kind)-affinity);
+/** Only normal gains are capped; this never rewrites existing levels or battle snapshots. */
+export function gainPetAffinity(pet:PetRecord,wanted:number){
+ const gain=Math.max(0,Math.min(wanted,affinityRemaining(petAffinityOf(pet),pet.kind)));
+ if(gain)pet.affinity+=gain;
+ return gain;
+}
 export function petLevel(affinity:number,kind:string){
  let lo=1,hi=petMaxLevel;
  while(lo<hi){const mid=Math.ceil((lo+hi)/2);if(affinityFor(mid,kind)<=affinity)lo=mid;else hi=mid-1}
@@ -119,7 +128,7 @@ export const petElementsOf=(kind:string)=>{const e=petInfo(kind)?.element??'';re
 /** 灵蛋只能喂给同属性的灵宠（2026-12-13 宗主）：两边有一个属性相同就算，双属性的两边都能喂。 */
 export const sameElement=(a:string,b:string)=>{const x=petElementsOf(b);return petElementsOf(a).some(e=>x.includes(e))};
 export const feedGainOf=(food:{kind:string;hatched:boolean},pet:{kind:string})=>!food.hatched&&food.kind===pet.kind?petFeedAffinity*2:petFeedAffinity;
-export const fedAffinity=(affinity:number,kind:string,gain=petFeedAffinity)=>petLevel(affinity,kind)>=petMaxLevel?affinity:affinity+gain;
+export const fedAffinity=(affinity:number,kind:string,gain=petFeedAffinity)=>affinity+Math.max(0,Math.min(gain,affinityRemaining(affinity,kind)));
 /** Daily affinity from care, per Madrid day: taps (head or belly), stroking, fruit and catching the shuttle. */
 export const petCareRules={tap:{gain:1,max:10},stroke:{gain:1,max:20},fruit:{gain:5,max:3},catch:{gain:3,max:8}} as const;
 export type PetCareKind=keyof typeof petCareRules;

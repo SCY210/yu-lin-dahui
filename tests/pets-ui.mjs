@@ -16,7 +16,7 @@ const data=(pets,balance=600)=>({treasureShop:{balance,pets:{items:[],nest:null,
 let renderer;const forms=[],runs=[];
 const open=(title,action,values,fields,convert,description)=>forms.push({title,action,values,fields,convert,description});
 const run=async(action,payload)=>{runs.push([action,payload])};
-async function mount(d){if(renderer)await act(()=>renderer.unmount());await act(()=>{renderer=create(React.createElement(PetHome,{data:d,open,run}))})}
+async function mount(d,options){if(renderer)await act(()=>renderer.unmount());await act(()=>{renderer=create(React.createElement(PetHome,{data:d,open,run}),options)})}
 const buttons=()=>renderer.root.findAllByType('button');
 // 丹药和喂养是图标 (app/pet-items.tsx): their aria-label says what the button used to
 const button=t=>buttons().find(b=>text(b).includes(t)||String(b.props['aria-label']??'').includes(t));
@@ -95,7 +95,7 @@ try{
  await act(()=>button('喂灵果 · 选几个（可喂 6 个）').props.onClick());
  assert.equal(forms.at(-1).action,'petCare');assert.equal(forms.at(-1).values.quantity,2,'the free ones left by default');assert.equal(forms.at(-1).fields[0].max,6);
  assert.deepEqual(forms.at(-1).convert({petId:'e1',quantity:5}),{petId:'e1',fruit:5});
- await act(()=>button('喂蟠桃 · 选几个（存着 2 个）').props.onClick());
+ await act(()=>button('喂蟠桃 · 选几个（最多 2 个）').props.onClick());
  assert.equal(forms.at(-1).action,'petPeachFeed');assert.deepEqual(forms.at(-1).convert({petId:'e1',quantity:2}),{petId:'e1',quantity:2});
  // 性格: shown with what it does; 洗心丹 draws another one for 羽币 after a confirmation that lists the odds
  await mount(data({items:[pet({stage:'adult',inNest:false,nature:'brave'})],natureItem:{name:'洗心丹',price:100}}));
@@ -188,6 +188,36 @@ try{
  assert.ok(!page().includes('斗法品级'),'品级 withdrawn (2026-12-13): no grade guide or badges');
  assert.ok(!cards.includes('樱冠六角')&&!cards.includes('密探灵鸭')&&!cards.includes('皮皮'),'赠予限定灵宠不列入蛋池');
  assert.ok(page().includes('免费领取 · 灵蛋 80%'),'the odds from the shop');assert.ok(page().includes('宝可梦灵蛋 1%'));assert.ok(page().includes('斗法 +18%'));
+ // 没持有、没长到的形态也可以看，各分册共用一个按需加载的只读舞台。
+ const calls=[forms.length,runs.length],stages=()=>renderer.root.findAllByType('iframe');
+ assert.equal(stages().length,0,'浏览图鉴时不再绘制原舞台');
+ const press=async t=>act(()=>button(t).props.onClick());
+ await press('预览青羽灵雀形态');
+ assert.equal(stages().length,1);const stage=stages()[0];assert.equal(stage.props.src,'/lingchong/stage.html?book=1');
+ const radios=()=>renderer.root.findAllByType('input').filter(i=>i.props.type==='radio');
+ assert.deepEqual(radios().map(i=>i.props.value),['baby','adult','ascend']);
+ for(const [index,name] of ['幼崽','成年','化形'].entries()){
+  if(index)await act(()=>radios()[index].props.onChange());
+  assert.equal(stages()[0],stage);assert.ok(radios()[index].props.checked&&stage.props.title.includes(name));
+ }
+ await press('关闭形态预览');assert.equal(stages().length,0);
+ await press('预览阿尔宙斯形态');assert.ok(page().includes('三个阶段保留同一原形'));await press('关闭形态预览');
+ await press('限定预览');assert.ok(page().includes('不计入收藏')&&button('预览蚀日帝江形态')&&button('预览绯月九尾形态'));
+ assert.ok(!page().includes('灵蛋')&&!button('预览阿尔宙斯形态'));
+ await press('预览绯月九尾形态');await press('关闭形态预览');
+ await press('山海试用');assert.equal(buttons().filter(b=>b.props['aria-haspopup']==='dialog').length,8);
+ assert.ok(page().includes('不能获取')&&!page().includes('灵蛋'));
+ await press('预览沧渊青龙形态');assert.equal(stages().length,1);assert.equal(stages()[0].props.src,'/lingchong/stage.html?book=1&trial=qinglong');
+ await press('关闭形态预览');await press('收藏图鉴');assert.equal(stages().length,0);assert.ok(page().includes('你已有 1 种'));
+ assert.deepEqual([forms.length,runs.length],calls,'预览不触发业务操作');
+ await showTab('背包');assert.equal(stages().length,1,'回到背包恢复原舞台');
+ // 如刚点了自己灵宠就打开图鉴，原舞台还有尚未批量提交的照顾，只交接一次。
+ const pending=[{petId:'e1',tap:1,stroke:0,fruit:0,catch:0}];
+ await mount(data({items:[pet({stage:'baby',stats})]}),{createNodeMock:n=>n.type==='iframe'&&n.props.src==='/lingchong/stage.html'
+  ?{contentDocument:{},contentWindow:{lcTakeCare:()=>pending.shift()}}:null});
+ await showTab('图鉴');assert.deepEqual(runs.slice(calls[1]),[['petCare',{petId:'e1',tap:1}]]);
+ await press('预览青羽灵雀形态');await press('关闭形态预览');await showTab('背包');await showTab('图鉴');
+ assert.equal(runs.length,calls[1]+1,'只提交已有的照顾，不把预览当成一次互动');
  await mount(data({items:[pet({stage:'baby',stats})]},0));
  // 隐藏: only for the owner of the club and 副宗主
  assert.ok(!button('对别人隐藏'),'members cannot hide');
@@ -299,9 +329,9 @@ try{
  await mount(data({items:[fighter],battle:battle()}));
  assert.ok(!button('宗主工具'),'members do not see them');
  // 高等级不能保证一次升级，确认前明确显示剩余亲密。
- await mount(data({items:[pet({stage:'adult',affinity:80280,level:89,stats,foods:['e2']}),pet({id:'e2',stage:'egg'})]}));
+ await mount(data({items:[pet({stage:'adult',affinity:5500,level:23,stats,foods:['e2']}),pet({id:'e2',stage:'egg',kind:'phoenix'})]}));
  await act(()=>button('喂灵蛋').props.onClick());
- assert.ok(forms.at(-1).description.includes('加 300 亲密；喂同一种的焰尾灵狸灵蛋翻倍'));assert.ok(forms.at(-1).description.includes('仍为 Lv.89'));
+ assert.ok(forms.at(-1).description.includes('加 300 亲密；喂同一种的焰尾灵狸灵蛋翻倍'));assert.ok(forms.at(-1).description.includes('仍为 Lv.23'));
  assert.ok(forms.at(-1).description.includes('距离下一级还需'));assert.ok(!forms.at(-1).description.includes('至少升一级'));
  // 受影响旧宠解释修复后的20级起点，正常灵宠和已继续升级的灵宠不显示。
  await mount(data({items:[pet({stage:'adult',level:20,affinity:4180,nextAffinity:4600,levelRestored:true})]}));
@@ -312,7 +342,15 @@ try{
  assert.ok(!page().includes('旧版满级已保留'));
  // 百级属性文案、满级进度与同种喂养。
  await mount(data({items:[pet({stage:'adult',level:100,affinity:120000,stats:{atk:300,def:400,hp:500},foods:[]})]}));
- assert.ok(page().includes('到 Lv.100'));assert.ok(page().includes('满级'));assert.ok(!button('亲密（可喂'));
+ assert.ok(page().includes('到 Lv.100'));assert.ok(page().includes('亲密 Lv.100'));assert.ok(page().includes('现有等级保留'));assert.ok(!button('亲密（可喂'));
+ const careStock={fruit:{name:'灵果',price:10,held:4,holdLimit:50,free:3},peach:{name:'蟠桃',price:100,held:2,holdLimit:50,gain:60}};
+ const cappedPet=pet({stage:'baby',level:25,affinity:9999,inNest:false});
+ await mount(data({...careStock,items:[cappedPet]}));
+ assert.ok(page().includes('普通培养上限 Lv.25，更高等级只能由宗主直接提升'));
+ assert.ok(!button('喂灵果 · 选几个')&&!button('喂蟠桃 · 选几个'));
+ await mount(data({...careStock,items:[{...cappedPet,fruitForHealing:2}]}));
+ await act(()=>button('喂灵果 · 选几个（可喂 2 个）').props.onClick());
+ assert.equal(forms.at(-1).fields[0].max,2);
  assert.ok(!page().includes('身份加成')&&!page().includes('防御翻倍')&&!page().includes('潜规则'));
  console.log('PASS pets UI: tabs, news opens 斗法, folded moves, buffs, notes and owner tools, free egg, nest progress, busy nest, automatic growth, 化形 needs a pill, carry, rename, egg and pill confirmations');
 }finally{if(renderer)await act(()=>renderer.unmount())}
@@ -324,10 +362,16 @@ try{
  assert.doesNotMatch(html,/class="tray"|点头 · 戳肚子 · 长按抚摸/);
  assert.match(html,/id="tools"[^>]*hidden/);
  assert.match(html,/id="hint" hidden/);
+ const reports=[],careVM=vm.createContext({window:{},bookPreview:false,cur:{id:'e1',care:{}},pending:{tap:1,stroke:2},flushTimer:0,clearTimeout,toParent:d=>reports.push(d)});
+ vm.runInContext(html.slice(html.indexOf('function takeCare()'),html.indexOf("addEventListener('pagehide', flush)")),careVM);
+ const handed=careVM.window.lcTakeCare();
+ assert.equal(handed.petId,'e1');assert.equal(handed.tap,1);assert.equal(handed.stroke,2);
+ careVM.flush();assert.equal(reports.length,0,'已交接的照顾不在 pagehide 重发');
+ careVM.pending.tap=1;careVM.flush();assert.equal(reports[0].tap,1);assert.equal(careVM.window.lcTakeCare(),undefined);
  const events={},nodes={},timers=new Set();
  const $=id=>nodes[id]??={setAttribute(k,v){this[k]=v}};
  const canvas={addEventListener:(k,fn)=>{events[k]=fn},setAttribute(){},setPointerCapture(){}};
- const ctx=vm.createContext({$,canvas,window:{addEventListener(){}},document:{addEventListener(){}},
+ const ctx=vm.createContext({$,canvas,bookPreview:false,window:{addEventListener(){}},document:{addEventListener(){}},
    st:{stage:'adult'},cur:{stage:'adult'},B:{},A:{},day:{throws:0},THROW_MAX:8,visitor:false,visitThrows:0,
    capOf:()=>3,used:()=>0,modelLoading:false,weary:()=>false,shot:null,fruit:null,
    audioInit(){},setLook(){},hitPart:e=>e.part,sleeping:()=>false,clock:()=>0,performance,
@@ -351,6 +395,13 @@ try{
  ctx.showTools(false);ctx.visitor=false;ctx.st.stage='egg';ctx.cur={stage:'egg',inNest:true};ctx.ui();
  assert.match($('hint').textContent,/捂蛋/);
  assert.ok(!$('hint').hidden&&$('tools').hidden);
+ ctx.bookPreview=true;ctx.visitor=true;ctx.st.stage='adult';ctx.cur={stage:'adult'};ctx.B.crawl={enabled:false};
+ ctx.audioInit=ctx.tap=ctx.hitPart=()=>assert.fail('图鉴不触发声音、互动或照顾');ctx.ui();
+ events.pointerdown({...touch,part:'head'});hold();events.pointerup(touch);
+ events.pointerdown(touch);events.pointerup(touch);
+ assert.ok($('tools').hidden&&$('stylePicker').hidden&&$('crawlBtn').hidden&&!ctx.A.pet);
+ ctx.A.userYaw=0;ctx.kick=()=>{};events.keydown({key:'ArrowRight',preventDefault(){}});
+ assert.ok(ctx.A.userYaw>0,'键盘也能旋转预览');
 }
 
 /* 模型缓存：三个页面引用模型和 kit.js 时带同一个版本号，改模型时一起改，手机就不会用一小时内的旧模型 */

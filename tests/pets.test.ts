@@ -620,19 +620,19 @@ test('evolving fills 气血 to the new maximum and ends 重伤: growing up, 化�
  }
 });
 
-test('亲密到 Lv.100 封顶，Lv.99 亲密足够后可喂到满级，满级不会再消耗重复灵宠',()=>{
+test('普通喂养 Lv.25 封顶，原 Lv.100 保留且不再消耗重复灵宠',()=>{
  const s=fixture(),b=acct(s,'B'),p=s.players.find(x=>x.id==='B')!;
  const mk=(affinity:number)=>{const x={id:crypto.randomUUID(),kind:'duck' as const,at:t0,source:'shop' as const,affinity,hatchedAt:t0};holding(p).items.push(x);return x};
- const full=mk(affinityFor(130,'duck')),dup=mk(0),young=mk(affinityFor(100,'duck')-100);
+ const full=mk(affinityFor(130,'duck')),dup=mk(0),young=mk(affinityFor(25,'duck')-100);
  assert.deepEqual([petLevel(full.affinity,'duck'),petLevel(affinityFor(100,'duck'),'duck'),petLevel(affinityFor(100,'duck')-1,'duck')],[100,100,99]);
  assert.equal(levelProgress(full.affinity,'duck'),1);assert.equal(fedAffinity(full.affinity,'duck'),full.affinity);
  const v=view(s,'B',t0).items.find(x=>x.id===full.id)!;
  assert.deepEqual([v.level,v.nextAffinity,v.foods],[100,undefined,[]]);
  const before=structuredClone(p.pets);
- assert.throws(()=>petFeed(s,b,{petId:full.id,foodId:dup.id,requestId:crypto.randomUUID()},t0),/满级/);
+ assert.throws(()=>petFeed(s,b,{petId:full.id,foodId:dup.id,requestId:crypto.randomUUID()},t0),/培养上限/);
  assert.deepEqual(p.pets,before,'满级拒绝不改亲密或消耗材料');
  petFeed(s,b,{petId:young.id,foodId:dup.id,requestId:crypto.randomUUID()},t0);
- assert.equal(petLevel(young.affinity,'duck'),100);assert.ok(!p.pets!.items.some(x=>x.id===dup.id));
+ assert.equal(petLevel(young.affinity,'duck'),25);assert.ok(!p.pets!.items.some(x=>x.id===dup.id));
 });
 
 test('绯月九尾只接受宗主赠蛋，六局破壳后不能重复赠予，不占抽取概率',()=>{
@@ -683,16 +683,15 @@ test('喂同一种的灵蛋亲密翻倍：同种灵蛋 600，同属性的别种�
 });
 
 test('喂同种灵宠固定加 300 亲密，高等级累计多次才能升级，重试不重复加亲密',()=>{
- for(const {id:kind} of petCatalog)for(const lv of [1,20,50,99]){
-  const from=affinityFor(lv,kind);assert.equal(fedAffinity(from,kind)-from,300);
-  if(lv>=50)assert.equal(petLevel(fedAffinity(from,kind),kind),lv);
+ for(const {id:kind} of petCatalog)for(const lv of [1,10,20,24,25,50,99]){
+  const from=affinityFor(lv,kind);assert.equal(fedAffinity(from,kind)-from,lv>=25?0:Math.min(300,affinityFor(25,kind)-from));
  }
- const s=fixture(),p=s.players[1],b=acct(s,'B'),from=affinityFor(99,'fire');
+ const s=fixture(),p=s.players[1],b=acct(s,'B'),from=affinityFor(23,'fire');
  const main={id:'high',kind:'fire' as const,at:t0,hatchedAt:t0,source:'shop' as const,affinity:from};holding(p).items.push(main);
- for(let i=0;i<7;i++){
+ for(let i=0;i<4;i++){
   const food={...main,id:'food'+i,affinity:0};p.pets!.items.push(food);const key=crypto.randomUUID();
   petFeed(s,b,{petId:main.id,foodId:food.id,requestId:key},t0);petFeed(s,b,{petId:main.id,foodId:food.id,requestId:key},t0);
-  assert.equal(main.affinity,from+(i+1)*300);
-  assert.equal(petLevel(main.affinity,'fire'),i<6?99:100);
+  assert.equal(main.affinity,Math.min(affinityFor(25,'fire'),from+(i+1)*300));
+  assert.equal(petLevel(main.affinity,'fire'),i===0?23:i===3?25:24);
  }
 });

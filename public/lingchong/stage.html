@@ -84,7 +84,7 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
 <script src="three.min.js"></script>
 <script src="motion.js?v=20261213energy1"></script>
 <script src="kit.js?v=20261213plush1&fit=1"></script>
-<script src="styles.js?v=20261213plush1"></script>
+<script src="styles.js?v=20261213plush1&kunlun=1"></script>
 <script src="shanhai.js?v=20261213plush1"></script>
 <script src="glb-pets.js?v=20261213plush1"></script>
 <script src="pets/qing.js?v=20261213plush1"></script>
@@ -116,6 +116,12 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
 {
 const $ = id => document.getElementById(id);
 const stageEl = $('stage'), canvas = $('c'), fxEl = $('fx'), bubble = $('bubble'), loading = $('loading');
+// 图鉴预览只有旋转和切换形态，不开启照顾、成长或造型偏好工具。
+const bookPreview = new URLSearchParams(location.search).get('book') === '1';
+if (bookPreview) {
+  canvas.setAttribute('aria-label', '灵宠造型。拖动或按左右方向键旋转，按 Escape 关闭');
+  canvas.removeAttribute('aria-controls'); canvas.removeAttribute('aria-expanded');
+}
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const store = {
   get(k, d) { try { const v = localStorage.getItem('lingchong:' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -171,30 +177,35 @@ const used = k => (cur && cur.care ? cur.care[k] || 0 : 0) + pending[k];
 const capOf = k => k === 'fruit' && cur && cur.fruitCap !== undefined ? cur.fruitCap : CARE_MAX[k];
 let day = store.get('day', null);
 if (!day || day.d !== todayKey) day = { d: todayKey, throws: 0 };
-function flush() {
+function takeCare() {
   clearTimeout(flushTimer); flushTimer = 0;
   if (!cur || !Object.values(pending).some(Boolean)) return;
-  toParent(Object.assign({ type: 'lc:care', petId: cur.id }, pending));
+  const report = Object.assign({ type: 'lc:care', petId: cur.id }, pending);
   Object.keys(pending).forEach(k => { cur.care[k] = (cur.care[k] || 0) + pending[k]; pending[k] = 0; });
+  return report;
 }
+function flush() { const report = takeCare(); if (report) toParent(report); }
+// 进入图鉴会移除原舞台。让同源宿主在卸载前取走尚未发出的照顾，避免 pagehide 消息晚于卸载。
+if (!bookPreview) window.lcTakeCare = takeCare;
 addEventListener('pagehide', flush);
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 function addAff(n, kind) {
   if (visitor) return false;
-  if (!cur || cur.stage === 'egg' || !kind || used(kind) >= capOf(kind)) return false;
+  if (!cur || cur.stage === 'egg' || !kind || (cur.trainingCapped && kind !== 'fruit') || used(kind) >= capOf(kind)) return false;
   pending[kind]++; clearTimeout(flushTimer); flushTimer = setTimeout(flush, 4000);
   return true;
 }
 const tools = $('tools');
 function showTools(open) {
+  if (bookPreview) return;
   tools.hidden = !open;
   canvas.setAttribute('aria-expanded', String(open));
 }
 function ui() {
-  $('stylePicker').hidden = !window.LingStyle || st.stage === 'egg' || !LingStyle.has(st.pet);
+  $('stylePicker').hidden = bookPreview || !window.LingStyle || st.stage === 'egg' || !LingStyle.has(st.pet);
   $('real').setAttribute('aria-pressed',String(!window.LingStyle?.chibi));
   $('chibi').setAttribute('aria-pressed',String(!!window.LingStyle?.chibi));
-  $('crawlBtn').hidden = modelLoading || !B?.crawl || weary();
+  $('crawlBtn').hidden = bookPreview || modelLoading || !B?.crawl || weary();
   $('crawlBtn').setAttribute('aria-pressed', String(!!B?.crawl?.enabled));
   $('crawlBtn').textContent = B?.crawl?.enabled ? '停止爬行' : '爬行';
   const fruitLeft = Math.max(0, capOf('fruit') - used('fruit'));
@@ -232,7 +243,9 @@ function chirp(n, k) {
 
 /* ---------- controls ---------- */
 let B = null, modelLoading = false, celebrateGrow = () => {};
-if (!window.THREE) { loading.textContent = '3D 库没有加载出来，请检查网络后刷新。'; }
+if (bookPreview && (!window.THREE || !window.LingMotion || typeof LingPetKit !== 'function' || !Object.keys(PETS).length)) {
+  toParent({ type:'lc:unavailable' });
+} else if (!window.THREE) { loading.textContent = '3D 库没有加载出来，请检查网络后刷新。'; }
 else if (!Object.keys(PETS).length) { loading.textContent = '灵宠文件没有加载出来，请刷新。'; }
 else main();
 function main() {
@@ -384,7 +397,7 @@ function attachPet(next) {
   for (let i = 0; i < 3; i++) B.stars.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.06), basic(0xf5c542)));
   root.add(B.g); resize();
 }
-async function buildPet() {
+async function buildPet(forBook = false) {
   stageEl.dataset.pet=cur?.kind||'';applyTheme();
   const epoch = ++buildEpoch, pet = cur ? (typeof LingStyle === "undefined" ? PETS[cur.kind] : LingStyle.resolve(cur.kind,PETS[cur.kind])) : null, stg = st.stage;
   growPending = false; A.pet = false; A.act = null; A.idleKind = null;
@@ -405,9 +418,11 @@ async function buildPet() {
     next.empty = !pet; attachPet(next);
     A.lastInteraction = clock();
     modelLoading = false; loading.style.display = 'none'; ui(); kick();
+    if (forBook && cur) toParent({ type:'lc:bookShown', id:cur.id, note:pet.stageNotes?.[stg] || '' });
     return true;
   } catch (e) {
     if (epoch !== buildEpoch) return false;
+    if (forBook) { toParent({ type:'lc:unavailable', id:cur?.id }); return false; }
     modelLoading = true; loading.style.display = 'grid'; loading.style.pointerEvents = 'auto';
     loading.textContent = '灵宠模型加载失败，请检查网络后重试。';
     const retry = document.createElement('button'); retry.type = 'button'; retry.textContent = '重新加载';
@@ -479,12 +494,19 @@ function tap(p) {
 let drag = null;
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('keydown', e => {
+  if (bookPreview) {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault(); A.userYaw += e.key === 'ArrowLeft' ? -0.3 : 0.3; A.lastTouch = clock(); kick();
+    }
+    return;
+  }
   if (modelLoading || A.hatching || (e.key !== 'Enter' && e.key !== ' ')) return;
   e.preventDefault();
   showTools(true);
   tools.querySelector('button:not([hidden]):enabled')?.focus();
 });
 document.addEventListener('keydown', e => {
+  if (bookPreview && e.key === 'Escape') { e.preventDefault(); toParent({ type:'lc:bookClose' }); return; }
   if (e.key !== 'Escape' || tools.hidden) return;
   showTools(false);
   canvas.focus({preventScroll:true});
@@ -496,13 +518,13 @@ window.addEventListener('blur', () => showTools(false));
 canvas.addEventListener('pointerdown', e => {
   if (modelLoading) return;
   if (drag) clearTimeout(drag.timer);
-  audioInit();
-  const p = hitPart(e), waking = p && sleeping(clock());
+  if (!bookPreview) audioInit();
+  const p = bookPreview ? null : hitPart(e), waking = p && sleeping(clock());
   if (p) A.lastInteraction = clock();
   if (waking) wake();
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, t: performance.now(), part: p, waking, moved: false, timer: 0 };
   setLook(e.clientX, e.clientY); A.lastTouch = clock();
-  if (!p && !A.hatching) drag.timer = setTimeout(() => {
+  if (!bookPreview && !p && !A.hatching) drag.timer = setTimeout(() => {
     if (drag && !drag.moved) showTools(true);
   }, 480);
   else if (p && !shot && !A.hatching && !B.empty) drag.timer = setTimeout(() => {
@@ -524,7 +546,7 @@ function endDrag(e, cancelled) {
   if (!drag || e.pointerId !== drag.id) return;
   clearTimeout(drag.timer);
   if (A.pet) A.pet = false;
-  else if (!cancelled && !drag.waking && !drag.moved && performance.now() - drag.t < 380) tap(drag.part);
+  else if (!bookPreview && !cancelled && !drag.waking && !drag.moved && performance.now() - drag.t < 380) tap(drag.part);
   if (drag.part || drag.moved) A.lastInteraction = clock();
   A.lastTouch = clock(); drag = null;
 }
@@ -566,7 +588,7 @@ function eat() {
   showTools(false);
   fruit.state = 'eat'; fruit.t0 = clock();
   // 灵果 is reported at once (taps and strokes are gathered for a few seconds), and the gain shows over its head
-  if (addAff(5, 'fruit')) { particle('+5 亲密', 'gain', 10); flush(); }
+  if (addAff(5, 'fruit')) { const gain=Math.min(5, cur.trainingRoom ?? 5); particle(gain ? '+'+gain+' 亲密' : '恢复气血', 'gain', 10); flush(); }
   ui();
   play('eat', 1.3); chirp(2, 1.15); burst('♥', 'heart', 3); setTimeout(() => say(pick(LINES.eat)), 1150);
 }
@@ -904,7 +926,11 @@ function applyTheme2(t) { if (t === 'dark' || t === 'light') document.documentEl
 addEventListener('message', e => {
   if (e.origin !== location.origin || e.source !== parent || !e.data || e.data.type !== 'lc:state') return;
   const d = e.data, next = d.pet && PETS[d.pet.kind] ? Object.assign({ care: {} }, d.pet) : null;
+  if (bookPreview && (!d.visitor || !next || !['baby','adult','ascend'].includes(next.stage))) {
+    toParent({ type:'lc:unavailable', id:d.pet?.id }); return;
+  }
   if (next) next.fruitCap = Math.max(CARE_MAX.fruit, next.care.fruit || 0) + Math.max(0, Math.floor(Number(next.fruits) || 0));
+  if (next?.trainingCapped) next.fruitCap = Math.min(next.fruitCap, (next.care.fruit || 0) + (next.fruitForHealing || 0));
   warmedToday = !!d.warmedToday; if (d.mood) st.mood = d.mood; applyTheme2(d.theme);
   if (!!d.visitor !== visitor) { visitor = !!d.visitor; visitThrows = 0; pending = { tap: 0, stroke: 0, fruit: 0, catch: 0 }; }
   const before = cur;
@@ -918,8 +944,8 @@ addEventListener('message', e => {
     else if (next.stage === 'egg' && B.setProgress) B.setProgress(next.hatch / HATCH_FULL);
     if (next.name !== before.name) {}
   } else {
-    flush(); cur = next; A.hatching = false; A.pos.set(0, 0, 0); A.userYaw = 0; buildPet();
-    if (cur) { if (cur.stage === 'egg') { play('wobble', 0.9); chirp(1, 0.9); } else { play('hop', 0.6); chirp(2); } }
+    flush(); cur = next; A.hatching = false; A.pos.set(0, 0, 0); A.userYaw = 0; buildPet(bookPreview);
+    if (!bookPreview && cur) { if (cur.stage === 'egg') { play('wobble', 0.9); chirp(1, 0.9); } else { play('hop', 0.6); chirp(2); } }
   }
   if (cur && cur.stage === 'egg' && cur.canHatch && !A.hatching) setTimeout(() => { if (cur && cur.stage === 'egg' && cur.canHatch) startHatch(); }, 700);
   ui();
@@ -954,7 +980,7 @@ if (trialKind && ['qinglong','zhuque','zhulong','qiongqi','taowu','taotie','xiez
     node.src=src; node.onload=done; node.onerror=()=>toParent({type:'lc:unavailable'});
     document.head.appendChild(node);
   };
-  load('mythic.js?v=20261213practice1',()=>load('pets/'+trialKind+'.js?v=20261213plush1',stageReady));
+  load('mythic.js?v=20261213myth2',()=>load('pets/'+trialKind+'.js?v=20261213plush1',stageReady));
 } else stageReady();
 }
 }

@@ -844,6 +844,8 @@ export function moveHealShare(id:SkillId,level:number,v:number,kind?:PetKind){
 /** How many turns faster a move cools down at `level`: one at Lv.5, before v22 only. */
 export const skillCdCut=(id:SkillId,cd:number,level:number,v:number=battleRulesVersion)=>cd>=2&&lvClamp(level)>=skillMaxLevel&&v<skillGrowth.since?1:0;
 export const skillLevelNote=(level:number,id?:SkillId,cd=3,kind?:PetKind)=>{const lv=lvClamp(level),cut=id?skillCdCut(id,cd,lv):lv>=skillMaxLevel?1:0,hits=!id||damaging[skillEffectId(id)]!==undefined,mends=!id||heals[skillEffectId(id)]!==undefined,guard=id&&guardOnly(id)?moveHealShare(id,lv,battleRulesVersion,kind):undefined;
+ // 山海试用的本命技统一按每级 5% 成长，不能套用原三灵旧招的回血型成长系数。
+ if(id&&Object.hasOwn(mythPower,id))kind=undefined;
  const parts=[hits?`伤害 +${pct(skillDamageFactor(lv,battleRulesVersion,kind)-1)}%`:'',mends?`回复 +${pct(skillHealFactor(lv,battleRulesVersion,kind)-1)}%`:'',guard?`另回复 ${pct(guard)}% 气血`:'',cut?`冷却 −${cut}`:''].filter(Boolean);
  return lv<=1||!parts.length?'':parts.join('、')};
 /** 悟道丹 for the next level: its own move from Lv.n takes n; learning a 秘术 takes 3, and from Lv.n it takes n+1. */
@@ -888,11 +890,11 @@ export function pickLoadout<T extends {id:string}>(all:readonly T[],chosen:reado
  return [basic,...rest.filter(s=>picked.includes(s))];
 }
 /** How hard a move hits in all, for picking the hardest one: the same as before for v6 and older. */
-export function movePower(f:Pick<Fighter,'skills'|'sheet'>,id:SkillId,v:number=battleRulesVersion){
+export function movePower(f:Pick<Fighter,'skills'|'sheet'|'practiceMyth'>,id:SkillId,v:number=battleRulesVersion){
  const rule=ruleFor(f,id,v),custom=damageAt(rule,skillLevelOf(f,id,v));
  if(rule?.replace||custom!==undefined)return (custom??0)*(rule?.replace?rule.hits??1:hitsOf[id]??(id==='wanjian'?4:1))+(rule?.bonus??0)*(rule?.chance??100)/100;
  if(isArt(id)){const p=artPower(id,skillLevelOf(f,id,v),v,(f as Partial<Fighter>).kind,(f as Partial<Fighter>).stage);return (p.mult??0)*(p.hits??1)}
- const effect=skillEffectId(id),m=(f as Partial<Fighter>).kind?moveBase(effect,f as Fighter,v):damaging[effect];return m===undefined?undefined:m*(hitsOf[effect]??1)*(v>=7?skillDamageFactor(skillLevelOf(f,id,v),v,(f as Partial<Fighter>).kind):1);
+ const effect=skillEffectId(id),m=(f as Partial<Fighter>).kind?moveBase(effect,f as Fighter,v):damaging[effect];return m===undefined?undefined:m*(hitsOf[effect]??1)*(v>=7?skillDamageFactor(skillLevelOf(f,id,v),v,f.practiceMyth?undefined:(f as Partial<Fighter>).kind):1);
 }
 
 /** One side as it went into the fight. */

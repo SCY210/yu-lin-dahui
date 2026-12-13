@@ -4,7 +4,7 @@ import {parseDomainCommand} from './command-contract';
 import {appendTreasureLedger} from './treasure-ledger';
 import {countedGames,gamesOf,holding,isHiddenPet,member} from './pets';
 import {activeCapture} from './pet-capture-rules';
-import {petInfo,petAffinityOf,petLevelOf,type PetRecord} from './pet-catalog';
+import {gainPetAffinity,petInfo,petAffinityOf,petLevelOf,type PetRecord} from './pet-catalog';
 import {winnerHp,battleSpirit,restingUntil,sortieShare,stageRank,winShare,woundHealAt,type FightStage} from './pet-battle-rules';
 import {addTally,fightStage,hpRate,isWounded,keepSorties,limitsOf,petHp,rival,setFight,sortieBlock} from './pet-battle';
 import {duelSizes,duelWaitingFor,type DuelFighter,type DuelSize,type DuelState} from './pet-duel-rules';
@@ -141,7 +141,7 @@ export function settlePetDuel(s:State,duelId:string,st:DuelState,now:number):Pet
    if(!late){setFight(pet,before,i===won&&x.hp>0?winnerHp(0,before.hp,x.hp,before.max):x.hp,now,rate);pet.fought=now}
    if(x.hp<=0){if(!late)pet.wounds=[...(pet.wounds??[]).slice(-4),{at:now,heals:woundHealAt(0,before.max,now,rate)}];if(i===lost)coins+=battleSpirit.knockout*winShare(stageAt(top(won)),x.f.stage)}
    if(!played(i as 0|1,k))return;
-   if(i===won){if(!late)pet.spirits=[...(pet.spirits??[]).slice(-4),now];pet.affinity+=Math.round(battleSpirit.affinity*winShare(x.f.stage,stageAt(top(lost))));pet.wins=(pet.wins??0)+1}
+   if(i===won){if(!late)pet.spirits=[...(pet.spirits??[]).slice(-4),now];gainPetAffinity(pet,Math.round(battleSpirit.affinity*winShare(x.f.stage,stageAt(top(lost)))));pet.wins=(pet.wins??0)+1}
    else pet.losses=(pet.losses??0)+1;
   });
  });

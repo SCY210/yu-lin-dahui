@@ -740,3 +740,14 @@ test('宗主改斗法奖励：击倒羽币、赢了亲密、出征输了扣的�
  // 以大欺小 still takes its share off
  assert.equal(fineOf({stage:'ascend',level:1},{stage:'baby',level:1},battleRulesVersion,20),Math.round(20*rewardShare({stage:'ascend',level:1},{stage:'baby',level:1},battleRulesVersion)));
 });
+
+test('斗法结算只加到普通培养 Lv.25，不改战报中的开战等级或回放种子',()=>{
+ const s=fixture(),cap=affinityFor(25,'fire'),from=cap-1;
+ const a=give(s,'B','fire','adult',{affinity:from}),b=give(s,'C','fire','adult',{affinity:from});
+ petBattle(s,acct(s,'B'),{targetId:'C',petId:a.id,requestId:uuid()},t0,()=>0.5);
+ const log=player(s,'B').pets!.battles![0],pets=[a,b];
+ assert.equal(pets[log.winner].affinity,cap);
+ assert.equal(pets[1-log.winner].affinity,from);
+ assert.deepEqual([log.attacker.level,log.defender.level],[24,24]);
+ assert.equal(fight(log.attacker,log.defender,log.seed,log.v).winner,log.winner);
+});

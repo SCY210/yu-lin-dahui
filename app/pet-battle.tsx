@@ -263,7 +263,6 @@ function BattleSection({data,battle,open,run,busy,viewId,active,onTarn}:BattlePr
  const challenge=(o:Opponent)=>{if(mine&&v)askChallenge(open,battle,mine,v,o,manual)};
  const logs=allLogs?battle.battles:battle.battles.slice(0,shownLogs);
  const opponents=[...battle.opponents].sort((x,y)=>Number(!!offReason(x))-Number(!!offReason(y))),listed=allOpponents?opponents:opponents.slice(0,shownOpponents);
- const ReplayOf=replay?.team?TeamReplay:BattleReplay;
  const canTeam=fit.length>1&&battle.opponents.some(o=>(o.team??0)>1),team=canTeam&&mode==='team';
  // 团战阵容: under each opponent in 团体战 mode; with no 团体战 to choose here (fewer than 2 fit), always
  const showLineup=team||!canTeam;
@@ -271,7 +270,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active,onTarn}:BattlePr
  const goButton=(o:Opponent,cls:string)=>{const off=offReason(o);
   if(team){const n=Math.min(3,o.team??0,fit.length);return <button type="button" className={cls+' pb-team-go'} disabled={busy||!!why||n<2} onClick={()=>teamUp(o)}>{n<2?'对方只有 1 只能应战':`团体战 · ${n} 对 ${n}`}</button>}
   return <button type="button" className={'secondary '+cls} disabled={busy||!!why||!!off} onClick={()=>challenge(o)}>{off||(canTeam?'单挑':'挑战')}</button>};
- const replayBox=replay&&<ReplayOf key={replay.id} log={replay} onClose={closeReplay}/>;
+ const replayBox=replay&&<PetBattleReplay key={replay.id} log={replay} onClose={closeReplay}/>;
  if(!active)return replayBox||null;
  return <section className="pb-section" aria-label="斗法">
   <div className="pet-mode pb-parts" role="group" aria-label="斗法内容">
@@ -472,6 +471,12 @@ function BattleLine({b}:{b:Log}){
   {b.knockout?(won?' · 击倒对方':' · 被击倒'):''}{b.knockout&&won&&b.coins?` · +${b.coins} 羽币`:''}{!won&&b.fine?` · 扣 ${b.fine} 羽币`:''}
   {b.rescue?(me===0?(won?' · 救回来了':' · 没能救回'):(won?' · 守住了':' · 被对方救走了')):''}
   {b.rope?' · '+ropeLine(b.rope,me):''}<small>{when}</small></div>;
+}
+
+/** 收件箱与灵宠园打开相同的战报，不复制战斗数据或逻辑。 */
+export function PetBattleReplay({log,onClose}:{log:Log;onClose:()=>void}){
+ const Replay=log.team?TeamReplay:BattleReplay;
+ return <Replay log={log} onClose={onClose}/>;
 }
 
 /** The replay: the arena in an iframe, the two health bars and what each step did, one step at a time. */

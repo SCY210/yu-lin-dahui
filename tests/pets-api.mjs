@@ -109,7 +109,7 @@ try{
  const memberView=(await (await get('member1')).json()).treasureShop.pets.items.find(x=>x.id===regular.id);
  assert.equal(ownerView.level,60);assert.equal(ownerView.stats.def,api.petStats('fire','adult',60,undefined,ownerView.nature).def,'the panel shows the plain defense, with its 性格');
  assert.equal(ownerView.stats.atk,api.petStats('fire','adult',60,undefined,ownerView.nature).atk);
- assert.equal(memberView.level,99);assert.equal(memberView.nextAffinity,api.affinityFor(100,'fire'));assert.equal(memberView.stats.def,api.petStats('fire','adult',99,undefined,memberView.nature).def);
+ assert.equal(memberView.level,99);assert.equal(memberView.nextAffinity,undefined);assert.equal(memberView.stats.def,api.petStats('fire','adult',99,undefined,memberView.nature).def);
  const battlePayload={targetId:'p0',petId:regular.id};
  r=await post('member1','petBattle',{...battlePayload,defense:10000});assert.equal(r.status,400);
  r=await post('member1','petBattle',battlePayload);assert.equal(r.status,200,await r.clone().text());
@@ -149,6 +149,50 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
  assert.ok(!stored.players.find(x=>x.id==='p1').pets.items.some(x=>x.id===food.id));
  const progressView=(await (await get('member1')).json()).treasureShop.pets.items.find(x=>x.id===oldPet.id);
  assert.equal(progressView.level,20);assert.equal(progressView.affinity,api.affinityFor(20,'fire')+310);
+ // The cap is enforced by writes for members and owner alike; an explicit owner boost still reaches 100.
+ const cap=api.affinityFor(25,'fire'),legacy100=api.affinityFor(100,'fire')+123;
+ const pocket=id=>stored.players.find(x=>x.id===id).pets;
+ const mature=(id,affinity)=>({id,kind:'fire',source:'draw',at:api.coinEpoch-86400000,hatchedAt:api.coinEpoch-86400000,affinity,curve:3,levelBaseline:{version:1,at:api.coinEpoch,affinity:0,offset:0}});
+ const by=(id,k)=>pocket(id).items.find(x=>x.id===k);
+ Object.assign(by('p1',regular.id),{affinity:legacy100});
+ Object.assign(by('p0',own.id),{affinity:cap-1,fight:undefined,care:undefined});
+ const candidate=mature('cap-candidate',cap-1),spare=mature('cap-spare',0);
+ Object.assign(by('p1',oldPet.id),candidate);
+ pocket('p1').items.push(spare);
+ pocket('p1').peaches=5;pocket('p1').fruits=7;
+ await api.save(stored,'fictional-cap-boundaries',await api.load());
+ const readCap=async id=>(await (await get(id)).json()).treasureShop.pets;
+ assert.equal((await readCap('member1')).items.find(x=>x.id===regular.id).level,100);
+ r=await post('member1','petOwnerBoost',{playerId:'p1',petId:candidate.id,level:100});assert.equal(r.status,403);
+ r=await post('member1','petPeachFeed',{petId:candidate.id,quantity:5});assert.notEqual(r.status,200);
+ stored=await api.load();assert.equal(by('p1',candidate.id).affinity,cap-1);assert.equal(pocket('p1').peaches,5);
+ r=await post('member1','petPeachFeed',{petId:candidate.id,quantity:1});assert.equal(r.status,200,await r.clone().text());
+ r=await post('member1','petFeed',{petId:candidate.id,foodId:spare.id});assert.notEqual(r.status,200);
+ r=await post('member1','petCare',{petId:candidate.id,fruit:100,tap:100});assert.equal(r.status,200,await r.clone().text());
+ r=await post('owner','petCare',{petId:own.id,tap:100});assert.equal(r.status,200,await r.clone().text());
+ stored=await api.load();
+ assert.equal(by('p0',own.id).affinity,cap);assert.equal(by('p1',candidate.id).affinity,cap);
+ assert.ok(by('p1',spare.id));assert.equal(pocket('p1').fruits,7);assert.equal(pocket('p1').peaches,4);
+ assert.equal(by('p1',regular.id).affinity,legacy100);
+ const capped=(await readCap('member1')).items.find(x=>x.id===candidate.id);
+ assert.deepEqual([capped.level,capped.nextAffinity,capped.foods],[25,undefined,[]]);
+ // Wounded/low-health pets may still consume just enough fruit to heal, even at Lv.25.
+ by('p1',candidate.id).fight={hp:1,at:api.coinEpoch};
+ by('p1',candidate.id).care={day:'2035-01-03',fruit:3};
+ await api.save(stored,'fictional-level-cap-healing',await api.load());
+ const needed=(await readCap('member1')).items.find(x=>x.id===candidate.id).fruitForHealing;assert.ok(needed>0&&needed<=7);
+ r=await post('member1','petCare',{petId:candidate.id,fruit:100});assert.equal(r.status,200,await r.clone().text());
+ stored=await api.load();assert.equal(by('p1',candidate.id).affinity,cap);assert.equal(pocket('p1').fruits,7-needed);
+ r=await post('owner','petOwnerBoost',{playerId:'p1',petId:candidate.id,level:100});assert.equal(r.status,200,await r.clone().text());
+ assert.equal((await readCap('member1')).items.find(x=>x.id===candidate.id).level,100);
+ stored=await api.load();assert.equal(by('p1',candidate.id).affinity,api.affinityFor(100,'fire'));
+ assert.deepEqual(pocket('p1').battles[0],savedBattle);
+ assert.equal(api.fight(savedBattle.attacker,savedBattle.defender,savedBattle.seed,savedBattle.v).winner,savedBattle.winner);
+ // Restore separate fixtures so later independent tests do not acquire a new carry target.
+ const restore=pocket('p1');
+ restore.items=restore.items.filter(x=>x.id!==spare.id);
+ Object.assign(by('p1',candidate.id),progressed,{fight:undefined,care:undefined});
+ await api.save(stored,'fictional-cap-boundaries-tested',await api.load());
  // 真实写入接口在验证身份后才允许发布，读接口为后续技能与回放提供持久化规则。
  const tune={type:'edit',kind:'baize',skill:'edict',revision:0,rule:{replace:false,power:2.4,power5:3.4}};
  assert.equal((await post('member1','petSkillDesign',tune)).status,403);

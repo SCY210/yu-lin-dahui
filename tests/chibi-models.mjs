@@ -4,6 +4,7 @@ import vm from 'node:vm';
 
 const read=file=>readFileSync('public/lingchong/'+file,'utf8');
 const dual=['axolotl','tiger','dragon','duck','turtle','phoenix','baize','kun','qilin','fuzhu','bifang','dijiang','feiyue'];
+const guardians=['wolf','panda','leopard'];
 const classic=['qing','fire','water','moon','wolf','panda','leopard'];
 const version=read('stage.html').match(/kit\.js\?v=(\w+)/)[1];
 for(const page of ['stage','desk','arena','garden','raid']){
@@ -32,11 +33,11 @@ const failed=tiger.prepare();
 scripts.pop().onerror();
 await assert.rejects(failed);
 for(const kind of [...classic,...dual]){
-  const hasReal=dual.includes(kind);
+  const hasReal=dual.includes(kind)||guardians.includes(kind);
   assert.equal(style.has(kind),hasReal);
-  if(!hasReal)run('pets/'+kind+'.js');
-  const model=style.resolve(kind,hasReal?original:window.LingPets[kind]);
-  if(hasReal){
+  if(!dual.includes(kind))run('pets/'+kind+'.js');
+  const model=style.resolve(kind,dual.includes(kind)?original:window.LingPets[kind]);
+  if(dual.includes(kind)){
     const first=model.prepare(),second=model.prepare();
     assert.equal(scripts.length,1);
     const script=scripts.pop();
@@ -101,4 +102,4 @@ run('styles.js');
 assert.ok(window.LingStyle.chibi);
 window.LingStyle.select(false);
 assert.equal(window.LingStyle.resolve('tiger',original),original);
-console.log('通过：20 只灵宠、60 种 Q 版造型与图标、13 种双造型切换、加载重试及排除名单');
+console.log('通过：20 只灵宠、60 种 Q 版造型与图标、16 种双造型切换、加载重试及排除名单');

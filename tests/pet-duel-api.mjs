@@ -203,6 +203,7 @@ try{
  const looking=await seek('member1',1);
  r=await post('member2','petBattle',{targetId:'p1',petId:'b1'});assert.equal(r.status,409);assert.match((await r.json()).error,/正在匹配约战/);
  await lobby.webSocketMessage(looking,'cancel');
+ assert.equal(db.sql.prepare('SELECT COUNT(*) AS n FROM pet_attack_inbox').get().n,0,'约战和未结算的挑战没有守家提醒');
  r=await post('member2','petBattle',{targetId:'p1',petId:'b1'});assert.equal(r.status,200,await r.clone().text());
  console.log('PASS pet duel: invite, tickets, both in the room, picks and the slow picker, turns, a timeout, leaving, the result saved once; matching in the lobby, one search each, the timeout, a duel nobody came to closes, a knockout pays and is written, nobody attacks one who is looking');
 }finally{Date.now=originalNow;db.close?.()}

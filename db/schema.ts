@@ -32,6 +32,11 @@ export const authRateLimits=sqliteTable('auth_rate_limits',{id:text('id').primar
 export const pushSubscriptions=sqliteTable('push_subscriptions',{id:text('id').primaryKey(),accountId:text('account_id').notNull().references(()=>accounts.id,{onDelete:'cascade'}),payload:payload(),createdAt:integer('created_at').notNull()},t=>[index('push_subscriptions_account').on(t.accountId)]);
 export const pushJobs=sqliteTable('push_jobs',{id:text('id').primaryKey(),eventId:text('event_id').notNull().references(()=>events.id,{onDelete:'cascade'}),requestKey:text('request_key').notNull(),createdAt:integer('created_at').notNull(),message:text('message')},t=>[index('push_jobs_created').on(t.createdAt)]);
 export const reminderInbox=sqliteTable('reminder_inbox',{id:text('id').primaryKey(),accountId:text('account_id').notNull().references(()=>accounts.id,{onDelete:'cascade'}),eventId:text('event_id').notNull().references(()=>events.id,{onDelete:'cascade'}),kind:text('kind').notNull(),payload:payload(),createdAt:integer('created_at').notNull(),readAt:integer('read_at')},t=>[index('reminder_inbox_account_created').on(t.accountId,t.createdAt)]);
+export const petAttackInbox=sqliteTable('pet_attack_inbox',{
+ id:text('id').primaryKey(),accountId:text('account_id').notNull().references(()=>accounts.id,{onDelete:'cascade'}),
+ playerId:text('player_id').notNull().references(()=>players.id,{onDelete:'cascade'}),
+ payload:payload(),createdAt:integer('created_at').notNull(),readAt:integer('read_at')
+},t=>[index('pet_attack_inbox_recipient').on(t.accountId,t.playerId,t.createdAt,t.id),index('pet_attack_inbox_created').on(t.createdAt)]);
 export const reminderSettings=sqliteTable('reminder_settings',{accountId:text('account_id').primaryKey().references(()=>accounts.id,{onDelete:'cascade'}),payload:payload()});
 export const pushDeliveries=sqliteTable('push_deliveries',{id:text('id').primaryKey(),jobId:text('job_id').notNull().references(()=>pushJobs.id,{onDelete:'cascade'}),subscriptionId:text('subscription_id').notNull().references(()=>pushSubscriptions.id,{onDelete:'cascade'}),state:text('state').notNull().default('pending'),attempts:integer('attempts').notNull().default(0),nextAt:integer('next_at').notNull(),leaseUntil:integer('lease_until').notNull().default(0)},t=>[index('push_deliveries_pending').on(t.state,t.nextAt)]);
 

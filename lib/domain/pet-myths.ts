@@ -5,14 +5,14 @@ export const mythTraits={
  dijiang:{name:'六足鼓阵',effect:'六拍一轮。本命招命中才走拍，正好落在第三拍回复气血上限的 9%，落在第六拍本击增伤 38%。越过拍点没有奖励。',counter:'看鼓点留防守。失手、闪避和免疫都会打乱节奏。'},
  bifang:{name:'火兆',effect:'布下火线后，看对手下一招。有冷却的招式引燃火兆，让毕方择机增伤或回血。零冷却招式可灭火。',counter:'看见火线，改用零冷却招式。若要放大招，准备接下反扑。'},
  fuzhu:{name:'刻水',effect:'用刻川记下当前气血。其后可用回澜收回一半净损失，或让决堤把落差变成伤害。两者只可选一次。',counter:'在刻川后用小招周旋，别让水位一次降得太多。'},
- qinglong:{name:'三候潮',effect:'潮位随命中在低潮、涨潮、满潮间循环。低潮用引澜能直达满潮，满潮用四海倒悬收益最高。',counter:'看见满潮就准备防守，拖过强势一招。'},
+ qinglong:{name:'三候潮',effect:'潮位随命中在低潮、涨潮、满潮间循环。引澜能从低潮直达满潮。满潮可用叩川收潮，化形后也可留给四海倒悬。',counter:'看见满潮就准备防守，拖过强势一招。'},
  zhuque:{name:'离巢羽',effect:'寄出一根火羽，在随后第二次本命命中时飞回。可以提前召回，也可以等它自然回巢。',counter:'数清回羽时机。回羽也会失手，免疫期间不结算。'},
  zhulong:{name:'开阖昼夜',effect:'昼相本命伤害提高 18%。夜相自身受到的直接伤害减少 18%。每次本命命中切换，启明与闭晦可指定下个时相。',counter:'夜相留招，趁它转入白昼再打。'},
  qiongqi:{name:'逐凶',effect:'记住对手上一招直接造成的实际伤害。伤害越高，紧接的本命反扑越强，最多提高 40%。',counter:'用小招或辅助招隔开重击。持续伤害不会激起反扑。'},
  taowu:{name:'逆骨',effect:'冲撞用自己的气血换取高伤害，每次最多付出上限的 6%，最低留 1 点。生命越低，背水和不退越强。',counter:'留好收尾招，别在低血量阶段和它拖。'},
  taotie:{name:'吞时',effect:'吞掉对手最长冷却的一部分换取额外伤害。代价是对手会提前拿回那一招。',counter:'刚放过的长冷却大招可能更快转好，抓住提前出招的窗口。'},
- xiezhi:{name:'辨曲直',effect:'对手重用最近两次里用过的招式，獬豸记下一条罪证。只存一条，命中本命招时自动判罚。',counter:'交替使用至少三种招式，避免被判重复。'},
- pixiu:{name:'聚散有时',effect:'本命招收集金珠，最多三颗。可提前花掉换回复，也可攒足后一次打出。金珠只在本场有效。',counter:'三珠时防大招。逼它提早散财，就少一次爆发。'}
+ xiezhi:{name:'辨曲直',effect:'对手重用最近两招之一，就记下一条罪证，下次本命命中判罚。明察期间还查前三招和连续同冷却的招式。',counter:'明察时错开冷却时长。出招前看「会被判罚」提示。'},
+ pixiu:{name:'聚散有时',effect:'最多攒三颗金珠。满珠再用衔金可掷珠增伤，成年后还可用散财回血，化形后用金阙大开爆发。',counter:'三珠时防大招。逼它提早散财，就少一次爆发。'}
 } as const;
 export type MythKind=keyof typeof mythTraits;
 export function isMyth(kind:string):kind is MythKind{return Object.hasOwn(mythTraits,kind)}
@@ -34,7 +34,7 @@ const actions={
   ['fzReturn','回澜',1.42,3,'消耗水位，回复净损失的 50%，最多为气血上限的 16%'],
   ['fzFlood','四渎决堤',1.87,4,'消耗水位，每损失上限的 1% 增伤 1.5%，最多提高 45%']],
  qinglong:[
-  ['qlRipple','叩川',1,0,'潮位前进一格'],
+  ['qlRipple','叩川',1,0,'潮位前进一格，满潮时收潮增伤 24%'],
   ['qlRise','引澜',1.31,3,'潮位前进两格'],
   ['qlReef','分水',1.48,3,'涨潮时增伤 35% 并回复上限的 6%，命中后退一格'],
   ['qlSea','四海倒悬',1.84,4,'满潮时伤害提高 42%，命中后退至低潮']],
@@ -65,28 +65,28 @@ const actions={
   ['ttFeast','万象入鼎',1.87,4,'最多吞两回合冷却，每回合使本招伤害提高 21%']],
  xiezhi:[
   ['xzTap','叩角',1,0,'有罪证时判罚，伤害提高 40%'],
-  ['xzAsk','明察',1.41,3,'判罚提高 40%，无罪证时，下一次查重范围扩为三招'],
+  ['xzAsk','明察',1.41,3,'判罚增伤 40%；无罪证时明察对手两招，查重扩为三招，连续同冷却也算重复'],
   ['xzMirror','照心',1.52,3,'判罚提高 40%，并回复气血上限的 8%'],
   ['xzJudge','一角定谳',1.9,4,'有罪证时判罚，伤害提高 55%']],
  pixiu:[
-  ['pxCoin','衔金',1,0,'收一珠'],
+  ['pxCoin','衔金',1,0,'收一珠；已有三珠时改为掷出三珠，增伤 36%'],
   ['pxStore','聚宝',1.45,3,'收两珠'],
   ['pxHeal','散财',1.32,3,'每珠回复气血上限的 5%，花掉现有金珠'],
   ['pxVault','金阙大开',1.82,4,'每珠提高 20% 伤害，花掉现有金珠']]
 } as const;
 /** 只供显式选择试用的练习副本使用。正式战斗仍读取原始 powerOf 和 petSkills。 */
 export const trialPower:Record<MythKind,[number,number,number]>={
- dijiang:[1.035,1.301,1.745],
- bifang:[1.195,1.469,1.807],
- fuzhu:[1.041,1.245,1.81],
- qinglong:[0.966,1.229,1.381],
- zhuque:[0.857,1.004,1.333],
- zhulong:[0.83,1.108,1.335],
- qiongqi:[0.832,0.997,1.21],
- taowu:[0.754,0.792,0.939],
- taotie:[0.907,1.102,1.237],
- xiezhi:[0.735,0.896,1.166],
- pixiu:[0.973,1.159,1.519],
+ dijiang:[0.85,0.99,1.255],
+ bifang:[1.052,1.267,1.46],
+ fuzhu:[0.862,0.99,1.26],
+ qinglong:[0.885,1.015,1.225],
+ zhuque:[0.827,0.921,1.17],
+ zhulong:[0.837,1.095,1.19],
+ qiongqi:[0.764,0.865,0.991],
+ taowu:[0.71,0.742,0.865],
+ taotie:[0.94,1.092,1.242],
+ xiezhi:[0.7,0.804,1.04],
+ pixiu:[0.896,1.123,1.41],
 };
 export type MythMove=typeof actions[MythKind][number][0];
 export const mythSkills={} as Record<MythKind,[Skill,Skill,Skill,Skill]>;
@@ -99,20 +99,21 @@ for(const kind of Object.keys(actions) as MythKind[]){
  mythSkills[kind]=[list[0],list[1],list[2],list[3]];
 }
 // phase 是每只灵宠的独立计数（拍点、潮位、水位或火兆）。只随本场、该只灵宠保存。
-export type MythState={phase:number;stake?:number;last?:SkillId;previous?:SkillId;third?:SkillId;extended?:boolean};
+export type MythState={phase:number;stake?:number;lastDamage?:number;last?:SkillId;previous?:SkillId;third?:SkillId;lastCd?:number;watch?:number};
+const tides=['低潮','涨潮','满潮'];
 export function mythStatus(me:Side){
  const v=me.myth?.phase??0;
  switch(me.f.kind){
   case 'dijiang':return '鼓点 '+v+'/6';
   case 'bifang':return v===1?'火线 · 零冷却可灭火':v===2?'火兆已燃':'火息';
   case 'fuzhu':return v?'水位 '+v+' · 落差 '+Math.max(0,v-me.hp):'未刻水位';
-  case 'qinglong':return ['低潮','涨潮','满潮'][v];
+  case 'qinglong':return tides[v];
   case 'zhuque':return v?'回羽还剩 '+v+' 招':'火羽在巢';
   case 'zhulong':return v?'夜 · 减伤':'昼 · 增伤';
   case 'qiongqi':return '逐凶 '+v+'%';
   case 'taowu':return '损血 '+Math.round(100*(1-me.hp/me.f.max))+'%'+(me.myth?.stake?' · 可收回 '+me.myth.stake:'');
   case 'taotie':return '吞时';
-  case 'xiezhi':return v?'可判罚':'察招';
+  case 'xiezhi':return v?'可判罚':me.myth?.watch?'明察 · 剩 '+me.myth.watch+' 招':'察招';
   case 'pixiu':return '金珠 '+v+'/3';
   default:return '';
  }
@@ -130,6 +131,10 @@ function longest(foe:Side){
 function biteSize(id:SkillId,turns:number){
  return Math.min(turns,id==='ttFeast'?2:id==='ttBite'||id==='ttMeal'?1:0);
 }
+const nextTide=(k:number,id:SkillId)=>id==='qlSea'?0:(k+(id==='qlRise'||id==='qlReef'?2:1))%3;
+const pearls=(k:number,id:SkillId)=>Math.min(3,k+(id==='pxStore'?2:1));
+const wingHeal=(body:number,damage:number)=>Math.round(Math.min(body*.08,damage*.3));
+const rushCost=(hp:number,body:number)=>Math.min(hp-1,Math.round(body*.06));
 const beat=(k:number,id:SkillId)=>k+(id==='djTap'?1:id==='djPair'?2:id==='djTrio'?3:4);
 export function mythFactor(me:Side,foe:Side,id:MythMove){
  const k=me.myth?.phase??0;
@@ -137,24 +142,30 @@ export function mythFactor(me:Side,foe:Side,id:MythMove){
   case 'dijiang':return beat(k,id)===6?1.38:1;
   case 'bifang':return k===2?(id==='bfSky'?1.48:id==='bfBeak'?1.42:1):1;
   case 'fuzhu':return k>me.hp?(id==='fzFlood'?1+Math.min(.45,1.5*(k-me.hp)/me.f.max):id==='fzFord'?1.2:1):1;
-  case 'qinglong':return id==='qlSea'&&k===2?1.42:id==='qlReef'&&k===1?1.35:1;
+  case 'qinglong':return id==='qlSea'&&k===2?1.42:id==='qlRipple'&&k===2?1.24:id==='qlReef'&&k===1?1.35:1;
   case 'zhulong':return k===0?1.18:1;
-  case 'qiongqi':return (1+k/100)*(id==='qqSnarl'&&!k?1.28:id==='qqHunt'&&k>=20?1.12:1);
+  case 'qiongqi':return (1+k/100)*(id==='qqSnarl'&&!me.myth?.lastDamage&&!k?1.28:id==='qqHunt'&&k>=20?1.12:1);
   case 'taowu':return 1+(1-me.hp/me.f.max)*(id==='twStand'?.5:id==='twLast'?.6:0);
   case 'taotie':return 1+biteSize(id,longest(foe).turns)*(id==='ttBite'?.34:id==='ttFeast'?.21:0);
   case 'xiezhi':return k?(id==='xzJudge'?1.55:1.4):1;
-  case 'pixiu':return id==='pxVault'?1+k*.2:1;
+  case 'pixiu':return id==='pxVault'?1+k*.2:id==='pxCoin'&&k===3?1.36:1;
   default:return 1;
  }
 }
 
 
+// 明察不看对手未选的动作。出招提示和实际判罚用同一条规则。
+function repeats(m:MythState,id:SkillId,cd:number){
+ return id===m.last||id===m.previous||!!m.watch&&(id===m.third||cd===m.lastCd);
+}
+
 /** 只读当前状态，展示命中时的变化。不会预先掷命中、会心或伤害。 */
 export function mythHint(me:Side,foe:Side,move:Skill){
  const {id,cd}=move;
- const fire=foe.f.kind==='bifang'&&foe.myth?.phase===1?(cd?'越线点火':'可灭火'):'';
+ const risk=foe.f.kind==='bifang'&&foe.myth?.phase===1?(cd?'越线点火':'可灭火'):
+  foe.f.kind==='xiezhi'&&foe.myth&&!foe.myth.phase&&repeats(foe.myth,id,cd)?'会被判罚':'';
  const m=me.myth;
- if(!m||!isMythMove(id)||me.f.sheet?.[id]?.replace)return fire;
+ if(!m||!isMythMove(id)||me.f.sheet?.[id]?.replace)return risk;
  const k=m.phase,delta=Math.round((mythFactor(me,foe,id)-1)*100);
  let hint=delta?'伤害 +'+delta+'%':'';
  if(me.f.kind==='dijiang'){
@@ -165,10 +176,27 @@ export function mythHint(me:Side,foe:Side,move:Skill){
   if(id==='fzMark')hint=k?'重记水位':'记录水位';
   if(id==='fzReturn'&&k>me.hp)hint='可回气 '+Math.round(Math.min((k-me.hp)*.5,me.f.max*.16));
   if((id==='fzFlood'||id==='fzReturn')&&!k)hint='未记录水位';
+ }else if(me.f.kind==='qinglong'){
+  if(id==='qlRipple'&&k===2)hint='收潮 +24%';
+  else if(id==='qlReef'&&k===1)hint='增伤 35% · 回气 6%';
+  else if(!delta)hint='转为'+tides[nextTide(k,id)];
  }else if(me.f.kind==='zhuque'&&k&&(id==='zqSky'||id==='zqCall'||k===1))hint='火羽回巢';
- else if(me.f.kind==='taotie'&&id==='ttMeal'&&longest(foe).turns)hint='吞时回气';
- else if(me.f.kind==='pixiu'&&id==='pxHeal'&&k)hint='回气 '+k*5+'%';
- return [hint,fire].filter(Boolean).join(' · ');
+ else if(me.f.kind==='qiongqi'&&id==='qqWing'&&m.lastDamage){
+  const gain=wingHeal(me.f.max,m.lastDamage);
+  if(gain)hint=[hint,'回气 '+gain].filter(Boolean).join(' · ');
+ }else if(me.f.kind==='taowu'){
+  if(id==='twRush')hint='付出 '+rushCost(me.hp,me.f.max)+' 气血';
+  if(id==='twStand'&&m.stake)hint+=' · 收回 '+m.stake;
+ }else if(me.f.kind==='taotie'&&id!=='ttSnap'){
+  const n=biteSize(id,longest(foe).turns);
+  hint=n?'吞 '+n+' 回合 · '+(id==='ttMeal'?'回气 10%':hint):'无冷却可吞';
+ }else if(me.f.kind==='xiezhi'&&!k&&id==='xzAsk')hint='明察两招';
+ else if(me.f.kind==='pixiu'){
+  if(id==='pxHeal')hint=k?'回气 '+k*5+'%':'无珠可用';
+  if(id==='pxVault'&&!k)hint='无珠可用';
+  if(id==='pxStore'||id==='pxCoin')hint=id==='pxCoin'&&k===3?'掷三珠 +36%':'金珠 '+pearls(k,id)+'/3';
+ }
+ return [hint,risk].filter(Boolean).join(' · ');
 }
 type Hit=NonNullable<BattleStep['hits']>[number];
 type Action=Pick<BattleStep,'note'|'heal'>;
@@ -209,8 +237,8 @@ export function castMyth(me:Side,foe:Side,id:MythMove,power:number,step:Action,h
    break;
   case 'qinglong':
    if(id==='qlReef'&&k===1)recover(body*.06);
-   m.phase=id==='qlSea'?0:(k+(id==='qlRise'||id==='qlReef'?2:1))%3;
-   note(step,(id==='qlSea'&&k===2?'满潮决堤 · ':id==='qlReef'&&k===1?'趁势分水 · ':'')+mythStatus(me));break;
+   m.phase=nextTide(k,id);
+   note(step,(id==='qlSea'&&k===2?'满潮决堤 · ':id==='qlRipple'&&k===2?'叩川收潮 · ':id==='qlReef'&&k===1?'趁势分水 · ':'')+mythStatus(me));break;
   case 'zhuque':{
    if(k&&(id==='zqSky'||id==='zqCall'||k===1)){
     if(foe.hp>0)hits.push(strike(id==='zqSky'?1.05:.68));
@@ -225,11 +253,11 @@ export function castMyth(me:Side,foe:Side,id:MythMove,power:number,step:Action,h
    m.phase=id==='zlDay'?0:id==='zlNight'?1:1-k;
    note(step,'转为'+mythStatus(me));break;
   case 'qiongqi':
-   if(k&&id==='qqWing')recover(body*Math.min(.08,k*.003));
-   note(step,k?'逐凶 +'+k+'%':id==='qqSnarl'?'听恶先发':'循迹');m.phase=0;break;
+   if(m.lastDamage&&id==='qqWing')recover(wingHeal(body,m.lastDamage));
+   note(step,k?'逐凶 +'+k+'%':id==='qqSnarl'&&!m.lastDamage?'听恶先发':'循迹');m.phase=0;m.lastDamage=0;break;
   case 'taowu':
    if(id==='twRush'){
-    const loss=Math.min(me.hp-1,Math.round(body*.06));
+    const loss=rushCost(me.hp,body);
     me.hp-=loss;m.stake=loss;note(step,'冲撞消耗 '+loss+' 气血');
    }else if(id==='twStand'||id==='twLast'){
     note(step,'逆骨 · '+mythStatus(me));
@@ -243,13 +271,14 @@ export function castMyth(me:Side,foe:Side,id:MythMove,power:number,step:Action,h
   }
   case 'xiezhi':
    if(k){m.phase=0;note(step,'判罚');if(id==='xzMirror')recover(body*.08)}
-   else if(id==='xzAsk'){m.extended=true;note(step,'明察 · 下次查三招')}
+   else if(id==='xzAsk'){m.watch=2;note(step,'明察两招 · 查重与同律')}
    break;
   case 'pixiu':
-   if(id==='pxHeal'||id==='pxVault'){
+   if(id==='pxCoin'&&k===3){m.phase=0;note(step,'掷出三珠 · 衔金增伤')}
+   else if(id==='pxHeal'||id==='pxVault'){
     if(id==='pxHeal')recover(body*.05*k);
     m.phase=0;note(step,'花费 '+k+' 颗金珠');
-   }else{m.phase=Math.min(3,k+(id==='pxStore'?2:1));note(step,mythStatus(me))}
+   }else{m.phase=pearls(k,id);note(step,mythStatus(me))}
    break;
  }
 }
@@ -262,16 +291,23 @@ export function observeMyth(foe:Side,move:Pick<Skill,'id'|'cd'>,previousHp:numbe
   m.phase=cd>0?2:0;
   note(step,cd>0?'越过火线 · 火兆已燃':'避开火线 · 火兆熄灭');
  }
- if(foe.f.kind==='qiongqi')m.phase=Math.max(0,Math.min(40,Math.floor(100*(previousHp-foe.hp)/foe.f.max)));
+ if(foe.f.kind==='qiongqi'){
+  m.lastDamage=Math.max(0,previousHp-foe.hp);
+  m.phase=Math.min(40,Math.floor(100*m.lastDamage/foe.f.max));
+ }
  if(foe.f.kind==='xiezhi'){
-  if(id===m.last||id===m.previous||(m.extended&&id===m.third)){m.phase=1;note(step,'獬豸识出重复招式')}
-  m.third=m.previous;m.previous=m.last;m.last=id;m.extended=false;
+  if(!m.phase&&repeats(m,id,cd)){
+   m.phase=1;m.watch=0;note(step,'獬豸识破 · 可判罚');
+  }else if(m.watch)m.watch--;
+  m.third=m.previous;m.previous=m.last;m.last=id;m.lastCd=cd;
  }
 }
 /** 只从已携带且不在冷却的招式里挑选。没有合适的连招时继续用公共出招策略。 */
 export function mythChoice(me:Side,foe:Side,ready:Skill[]){
  if(!me.myth)return;
  const pick=(id:MythMove)=>ready.find(s=>s.id===id&&!me.f.sheet?.[id]?.replace);
+ // 不让循环使用零冷却小招的策略挤掉携带的秘术。
+ const hasAlternative=()=>ready.some(s=>!isMythMove(s.id)||me.f.sheet?.[s.id]?.replace);
  const k=me.myth.phase;
  if(foe.clear)return ready.find(s=>s.cd===0);
  switch(me.f.kind){
@@ -291,19 +327,26 @@ export function mythChoice(me:Side,foe:Side,ready:Skill[]){
     return pick('fzFord')??pick('fzFlood')??pick('fzReturn');
    }
    return;
-  case 'qinglong':return k===2?pick('qlSea'):k===1?pick('qlReef'):pick('qlRise');
+  case 'qinglong':
+   if(k===2)return pick('qlSea')??pick('qlRipple');
+   if(k===1)return pick('qlReef')??(hasAlternative()?undefined:pick('qlRipple'));
+   if(!pick('qlSea')&&hasAlternative())return;
+   return pick('qlSea')||!pick('qlReef')?pick('qlRise'):pick('qlRipple');
   case 'zhuque':return k?(me.hp<me.f.max*.42?pick('zqCall'):undefined)??pick('zqSky')??pick('zqCall'):pick('zqSend');
   case 'zhulong':return k?pick('zlEclipse')??pick('zlDay'):pick('zlNight');
-  case 'qiongqi':return k>=20?pick('qqHunt')??pick('qqWing'):!k?pick('qqSnarl'):undefined;
+  case 'qiongqi':return k>=20?pick('qqHunt')??pick('qqWing'):!k&&!me.myth.lastDamage?pick('qqSnarl'):undefined;
   case 'taowu':return me.hp<me.f.max*.56?pick('twLast')??pick('twStand'):me.myth.stake?pick('twStand'):pick('twRush');
   case 'taotie':{
    const n=longest(foe).turns;
-   return n?(me.hp<me.f.max*.48?pick('ttMeal'):undefined)??(n>1?pick('ttFeast'):pick('ttBite')):undefined;
+   if(!n)return;
+   if(me.hp<me.f.max*.6&&foe.hp>foe.f.max*.28&&pick('ttMeal'))return pick('ttMeal');
+   return (n>=2?pick('ttFeast'):undefined)??pick('ttBite')??pick('ttMeal')??pick('ttFeast');
   }
   case 'xiezhi':return k?pick('xzJudge')??pick('xzMirror'):pick('xzAsk');
   case 'pixiu':
    if(k&&me.hp<me.f.max*.31&&foe.hp>foe.f.max*.28&&pick('pxHeal'))return pick('pxHeal');
    if(k>=2&&pick('pxVault'))return pick('pxVault');
-   if(k<2)return pick('pxStore')??pick('pxCoin');
+   if(k===3)return (me.hp<me.f.max*.87&&foe.hp>foe.f.max*.25?pick('pxHeal'):undefined)??pick('pxCoin');
+   return (k<2?pick('pxStore'):undefined)??(hasAlternative()?undefined:pick('pxCoin'));
  }
 }

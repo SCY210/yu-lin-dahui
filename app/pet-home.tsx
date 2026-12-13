@@ -1,9 +1,9 @@
 'use client';
 import {onPetTab,takePetTab} from '../lib/client/pet-tab';
-import {useCallback,useEffect,useRef,useState} from 'react';
+import {lazy,Suspense,useCallback,useEffect,useEffectEvent,useLayoutEffect,useRef,useState} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
-import {petBagLimit,petStorageLimit,affinityFor,fedAffinity,feedGainOf,petCareRules,petMaxLevel,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petRaidKinds,isRaidPet,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
+import {petBagLimit,petStorageLimit,affinityFor,affinityRemaining,fedAffinity,feedGainOf,petCareRules,petTrainingCapMessage,petTrainingMaxLevel,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petRaidKinds,isRaidPet,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
 import {petBondBonus,petCompanionCoins,petTalents,talentStrength} from '../lib/domain/pet-buffs';
 import {FamilyStage,StageModeSwitch,atHome,useStageMode} from './pet-family';
 import {natureEffect,natureIds,natureOdds,natureTierNames,petNatures} from '../lib/domain/pet-natures';
@@ -146,7 +146,22 @@ function PetStage({pet,warmedToday,wounded=false,fruits=0,queue}:{pet:Pet|null;w
  useEffect(()=>{state.current={pet,warmedToday,wounded,fruits}});
  const send=useCallback(()=>{
   const p=state.current.pet,w=frame.current?.contentWindow;if(!w)return;
-  w.postMessage({type:'lc:state',warmedToday:state.current.warmedToday,pet:p&&{id:p.id,kind:p.kind,stage:p.stage,name:p.name,hatch:p.hatch,inNest:p.inNest,canHatch:p.canHatch,wounded:state.current.wounded,fruits:state.current.fruits,care:{...p.care}}},location.origin);
+  w.postMessage({type:'lc:state',warmedToday:state.current.warmedToday,pet:p&&{id:p.id,kind:p.kind,stage:p.stage,name:p.name,hatch:p.hatch,inNest:p.inNest,canHatch:p.canHatch,wounded:state.current.wounded,fruits:state.current.fruits,trainingCapped:p.level>=petTrainingMaxLevel,trainingRoom:affinityRemaining(p.affinity,p.kind),fruitForHealing:p.fruitForHealing,care:{...p.care}}},location.origin);
+ },[]);
+ const saveCare=useEffectEvent((d:Record<string,unknown>)=>{
+  if(typeof d.petId!=='string'||state.current.pet?.away)return;
+  const counts=Object.fromEntries(['tap','stroke','fruit','catch'].map(k=>[k,Math.max(0,Math.min(100,Math.floor(Number(d[k])||0)))]).filter(([,n])=>n));
+  if(Object.keys(counts).length)void queue('petCare',{petId:d.petId,...counts});
+ });
+ // 切换到图鉴前收好这只灵宠尚未结算的抚摸。预览舞台没有这个接口，也不接入 queue。
+ useLayoutEffect(()=>{
+  const el=frame.current;
+  return ()=>{
+   if(!el?.contentDocument)return;
+   const w=el.contentWindow as (Window&{lcTakeCare?:()=>Record<string,unknown>|undefined})|null;
+   const pending=w?.lcTakeCare?.();
+   if(pending&&pending.petId===state.current.pet?.id)saveCare(pending);
+  };
  },[]);
  useEffect(()=>{
   const listen=(e:MessageEvent)=>{
@@ -156,13 +171,13 @@ function PetStage({pet,warmedToday,wounded=false,fruits=0,queue}:{pet:Pet|null;w
    else if(d.type==='lc:nowebgl')setFlat(true);
    else if(typeof d.petId!=='string')return;
    // a pet away in 羁押 takes no care until it is home
-   else if(d.type==='lc:care'){if(state.current.pet?.away)return;const counts=Object.fromEntries(['tap','stroke','fruit','catch'].map(k=>[k,Math.max(0,Math.min(100,Math.floor(Number(d[k])||0)))]).filter(([,n])=>n));if(Object.keys(counts).length)void queue('petCare',{petId:d.petId,...counts})}
+   else if(d.type==='lc:care')saveCare(d);
    else if(d.type==='lc:warm')void queue('petWarm',{petId:d.petId});
    else if(d.type==='lc:hatched')void queue('petHatch',{petId:d.petId});
   };
   addEventListener('message',listen);return()=>removeEventListener('message',listen);
  },[queue,send]);
- const key=pet?[pet.id,pet.stage,pet.hatch,pet.inNest,pet.canHatch,pet.name,warmedToday,wounded,JSON.stringify(pet.care)].join('|'):'none';
+ const key=pet?[pet.id,pet.stage,pet.hatch,pet.inNest,pet.canHatch,pet.name,pet.level,pet.affinity,pet.fruitForHealing,fruits,warmedToday,wounded,JSON.stringify(pet.care)].join('|'):'none';
  useEffect(()=>{if(ready)send()},[ready,key,send]);
  // 破壳 is confirmed when the stage has played it (lc:hatched); a device without 3D cannot play it, so it confirms here
  const hatchAsked=useRef<string|null>(null);
@@ -240,7 +255,7 @@ function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props
   {info==='buffs'&&<PetBuffs kind={pet.kind} stage={stage}/>}
   {info==='notes'&&<div className="pet-notes">
    {pets.battle&&<p className="pet-note">气血不用管也会慢慢恢复，从空到满约 {pets.battle.limits.fullMinutes} 分钟；带着它打球每局回 {Math.round(battleRecovery.game*100)}%，喂灵果回 {Math.round(battleRecovery.fruit*100)}%，回春丹回 {Math.round(battleRecovery.heal*100)}%，还魂丹回满并解除重伤。</p>}
-   {!pet.away&&<p className="pet-note">点它、戳肚子、长按抚摸、喂灵果、抛羽毛球都会加亲密度，每天有上限。单只互动时，长按舞台空白处可打开灵果、羽毛球和音效开关。</p>}
+   {!pet.away&&<p className="pet-note">点它、戳肚子、长按抚摸、喂灵果、抛羽毛球都会加亲密度，每天有上限。达到培养上限后，灵果仍可回血。单只互动时，长按舞台空白处可打开灵果、羽毛球和音效开关。</p>}
   </div>}
  </div>;
 }
@@ -275,7 +290,7 @@ export function PetHome({data,open,run,busy=false}:Props){
  },[pet?.id,pet?.canGrow,queue]);
  const claim=()=>void queue('petClaim',{}).then(()=>{setViewId(null);setTab('storage')});
  const view=(id:string)=>{setViewId(id);setTab('pet')};
- const lv=pet&&pet.stage!=='egg'?levelProgress(pet.affinity,pet.kind)*100:0;
+ const lv=pet&&pet.stage!=='egg'?(pet.level>=petTrainingMaxLevel?100:levelProgress(pet.affinity,pet.kind)*100):0;
  const battle=pets.battle,away=Object.keys(battle?.capture?.away??{}).length;
  // 全家福: every pet at home on one platform; tapping one shows it below, 「单只互动」 to feed and play with it
  const home=atHome(pets.items).map(p=>({...p,wounded:!!battle?.pets[p.id]?.wounded})),[mode,setMode]=useStageMode('home',home.length);
@@ -285,10 +300,10 @@ export function PetHome({data,open,run,busy=false}:Props){
  const shown=tabs.some(([k])=>k===tab)?tab:'pet';
  const [inTarn,setInTarn]=useState(false);
  return <div className="pet-home">
-  {!inTarn&&<div className="pet-top">
+  {!inTarn&&shown!=='book'&&<div className="pet-top">
    <div className="pet-head">
     <h2>{pet?title(pet):'孵化巢空着'}{pet&&<span className="pet-seal">{petStageNames[pet.stage]}</span>}</h2>
-    {pet&&pet.stage!=='egg'&&<div className="pet-level"><p><b>亲密 Lv.{pet.level}</b><small>{pet.nextAffinity?` · ${count(pet.affinity)}/${count(pet.nextAffinity)} 点`:'（满级）'}</small></p><div className="pet-bar"><i style={{width:lv+'%'}}/></div>{pet.levelRestored&&pet.level===20&&<small>旧版满级已保留，新增亲密可继续升级。</small>}</div>}
+    {pet&&pet.stage!=='egg'&&<div className="pet-level"><p><b>亲密 Lv.{pet.level}</b><small>{pet.level>=petTrainingMaxLevel?'（已达培养上限）':pet.nextAffinity?` · ${count(pet.affinity)}/${count(pet.nextAffinity)} 点`:''}</small></p><div className="pet-bar"><i style={{width:lv+'%'}}/></div><small>{petTrainingCapMessage}{pet.level>petTrainingMaxLevel?'；现有等级保留':''}。</small>{pet.levelRestored&&pet.level===20&&<small>旧版满级已保留，新增亲密可继续升级。</small>}</div>}
    </div>
    <StageModeSwitch mode={mode} set={setMode} count={home.length}/>
    {/* 全家福 cannot play 破壳 (only the single stage confirms it): an egg ready to hatch gets the single stage */}
@@ -348,6 +363,7 @@ function PetNature({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Prop
   <ItemTile kind="nature" name={item.name} sub={pet.away?'被羁押':short?'羽币不够':`${count(item.price)} 羽币`} label={pet.away?'被羁押，回来再换':short?`羽币不够（${item.name} ${count(item.price)}）`:`${item.name} · 换性格 · ${count(item.price)} 羽币`} disabled={busy||!!pet.away||short} onClick={draw}/></div>;
 }
 
+const PetBookForms=lazy(()=>import('./pet-book-forms'));
 /** 灵宠图鉴（2026-12-10 起按宗主要求）：列灵蛋和宝可梦灵蛋里抽得到的灵宠，以及首领战奖励的昆仑四灵（2026-12-11），每种的三个形态、五行、怎么得到、斗法加成，以及自己有几只。 */
 export function PetBook({data}:{data:ClubData}){
  const pets=data.treasureShop.pets,pct=(c:number)=>`${Math.round(c*1000)/10}%`;
@@ -356,10 +372,13 @@ export function PetBook({data}:{data:ClubData}){
  const collection=[...pets.items,...(pets.storage??[]),...(pets.waiting??[])];
  const listed=petCatalog.filter(c=>odds.has(c.id)),owned=new Set(collection.map(x=>x.kind).filter(k=>odds.has(k)));
  const tier={draw:'常见',rare:'珍稀',gift:'稀有'} as Record<string,string>;
- return <section className="pet-ring pet-book" aria-label="灵宠图鉴"><p className="pet-note">灵蛋里抽得到的共 {listed.filter(c=>!isRaidPet(c.id)).length} 种 · 首领战奖励 {petRaidKinds.length} 种 · 你已有 {owned.size} 种</p>
-  {listed.map(c=>{const mine=collection.filter(x=>x.kind===c.id).length,edge=Math.round((edgeOf(c.id)-1)*100);
-   return <div className={'pet-card pet-book-row'+(mine?'':' missing')} key={c.id}><span className="pet-book-forms" aria-hidden="true">{(['baby','adult','ascend'] as const).map(st=><PetMark key={st} kind={c.id} stage={st} size="ring"/>)}</span>
-    <div><b>{c.label}{mine>0&&<em>已有 {mine} 只</em>}</b><small>{tier[c.pool]??''} · {battleElementLabel(c.id)}{edge>0?` · 斗法 +${edge}%`:''}</small><small>{how(c.id,c.pool)}</small></div></div>;})}
+ return <section className="pet-ring pet-book" aria-label="灵宠图鉴">
+  <Suspense fallback={<p className="pet-note">正在展开图鉴…</p>}>
+   <PetBookForms listed={listed} summary={<>灵蛋里抽得到的共 {listed.filter(c=>!isRaidPet(c.id)).length} 种 · 首领战奖励 {petRaidKinds.length} 种 · 你已有 {owned.size} 种</>} describe={c=>{
+    const mine=collection.filter(x=>x.kind===c.id).length,edge=Math.round((edgeOf(c.id)-1)*100);
+    return <><b>{c.label}{mine>0&&<em>已有 {mine} 只</em>}</b><small>{tier[c.pool]??''} · {battleElementLabel(c.id)}{edge>0?` · 斗法 +${edge}%`:''}</small><small>{how(c.id,c.pool)}</small></>;
+   }} owned={owned}/>
+  </Suspense>
  </section>;
 }
 
@@ -373,7 +392,7 @@ function EggSellButton({pet,open,busy}:{pet:Pet;open:Props['open'];busy:boolean}
 
 /** 喂灵宠 (lib/domain/pets.ts petFeed): a duplicate of the same kind, or an egg of the same 属性 (2026-12-13), is fed to this one for 亲密. */
 function FeedButton({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open'];busy:boolean}){
- if(pet.away)return null;
+ if(pet.away||pet.level>=petTrainingMaxLevel)return null;
  // 同种灵蛋亲密翻倍（2026-12-13）：排在最前面，默认就选它
  const gainOf=(x:Pet)=>feedGainOf({kind:x.kind,hatched:x.stage!=='egg'},pet);
  const foods=(pet.foods??[]).map(id=>allOf(pets).find(x=>x.id===id)).filter((x):x is Pet=>!!x).sort((x,y)=>gainOf(y)-gainOf(x));
@@ -386,7 +405,7 @@ function FeedButton({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open
  const ask=()=>open('喂灵宠','petFeed',{petId:pet.id,foodId:foods[0].id},[{key:'foodId',label:'喂掉哪一只',type:'select',
   options:foods.map(x=>[x.id,`${x.stage==='egg'?label(x.kind)+'灵蛋':title(x)} · ${petStageNames[x.stage]}${x.stage==='egg'?(x.kind===pet.kind?`（同种，+${double}）`:''):` Lv.${x.level}`}`]),
   optionView:id=>{const x=foods.find(y=>y.id===id)!;return <PetOption kind={x.kind} stage={x.stage} name={x.stage==='egg'?label(x.kind)+'灵蛋':title(x)} note={x.stage==='egg'?`灵蛋${x.kind===pet.kind?`（同种，亲密 +${double}）`:''}${x.inNest?' · 孵化中':''}${x.hatch>0?` · 已孵 ${Math.round(x.hatch*10)/10} 局`:''}`:`${petStageNames[x.stage]} Lv.${x.level}`}/>}}],v=>({petId:v.petId,foodId:v.foodId}),
-  `把一只重复的${label(pet.kind)}或一颗同属性（${petInfo(pet.kind)?.element}）的灵蛋喂给「${title(pet)}」，加 ${petFeedAffinity} 亲密；喂同一种的${label(pet.kind)}灵蛋翻倍，加 ${double}。喂默认选的这只${result}。等级越高，升级所需亲密越多，可能需要喂多只才能升级。喂掉的那只就没了，它的亲密、局数和战绩都不会留下，仓库有灵宠或灵蛋时会自动补位。孵化巢里的蛋也能喂，喂掉后它的孵化进度就没了，仓库里下一颗蛋接着进孵化巢。宗主赠予的、被羁押的和正带着的不能喂掉。`);
+  `把一只重复的${label(pet.kind)}或一颗同属性（${petInfo(pet.kind)?.element}）的灵蛋喂给「${title(pet)}」，加 ${petFeedAffinity} 亲密；喂同一种的${label(pet.kind)}灵蛋翻倍，加 ${double}。喂默认选的这只${result}。亲密只会加到普通培养上限 Lv.${petTrainingMaxLevel}。等级越高，可能需要喂多只才能升级。喂掉的那只就没了，它的亲密、局数和战绩都不会留下，仓库有灵宠或灵蛋时会自动补位。孵化巢里的蛋也能喂，喂掉后它的孵化进度就没了，仓库里下一颗蛋接着进孵化巢。宗主赠予的、被羁押的和正带着的不能喂掉。`);
  return <ItemTile kind="egg" color={eggColor[foods[0].kind]} name={same?'喂同种':'喂灵蛋'} sub={`可喂 ${foods.length}`} label={`${same?'喂同种或灵蛋':'喂灵蛋'} · +${top>low?`${low}～${top}`:top} 亲密（可喂 ${foods.length} 只）`} disabled={busy} onClick={ask}/>;
 }
 
@@ -482,18 +501,20 @@ export function PeachCard({data,open,busy}:{data:ClubData;open:CardContext['open
  * through petPeachFeed; the form asks how many, so nobody has to tap them in one by one. */
 function FeedTiles({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open'];busy:boolean}){
  const f=pets.fruit,peach=pets.peach;if(pet.away||pet.stage==='egg')return null;
- const freeLeft=f?Math.max(0,f.free-((pet.care as Record<string,number>|undefined)?.fruit??0)):0,fruitMost=f?Math.min(100,freeLeft+f.held):0;
- const full=pet.level>=petMaxLevel,peachMost=peach&&!full?peach.held:0;
- const feedFruit=()=>open(`喂${f!.name}`,'petCare',{petId:pet.id,quantity:freeLeft>0?freeLeft:1},[{key:'quantity',label:`喂几个（最多 ${fruitMost} 个）`,type:'number',min:1,max:fruitMost,step:1}],
+ const room=affinityRemaining(pet.affinity,pet.kind);
+ const freeLeft=f?Math.max(0,f.free-((pet.care as Record<string,number>|undefined)?.fruit??0)):0;
+ const fruitMost=f?Math.min(100,freeLeft+f.held,Math.max(Math.ceil(room/petCareRules.fruit.gain),pet.fruitForHealing??0)):0;
+ const peachMost=peach?Math.min(peach.held,Math.ceil(room/peach.gain)):0;
+ const feedFruit=()=>open(`喂${f!.name}`,'petCare',{petId:pet.id,quantity:Math.max(1,Math.min(fruitMost,freeLeft))},[{key:'quantity',label:`喂几个（最多 ${fruitMost} 个）`,type:'number',min:1,max:fruitMost,step:1}],
   v=>({petId:v.petId,fruit:Number(v.quantity)}),
-  `给「${title(pet)}」喂${f!.name}：先喂今天免费的（还剩 ${freeLeft} 个），再喂存着的（${f!.held} 个）。每个加 ${petCareRules.fruit.gain} 亲密、回 ${Math.round(battleRecovery.fruit*100)}% 气血。`+(pets.support?.active&&pet.level<10?'扶持期间，免费灵果的亲密在 10 级前翻倍。':''));
- const feedPeach=()=>open(`喂${peach!.name}`,'petPeachFeed',{petId:pet.id,quantity:1},[{key:'quantity',label:`喂几个（存着 ${peachMost} 个）`,type:'number',min:1,max:peachMost,step:1}],
+  `给「${title(pet)}」喂${f!.name}：先喂今天免费的（还剩 ${freeLeft} 个），再喂存着的（${f!.held} 个）。未到培养上限时每个最多加 ${petCareRules.fruit.gain} 亲密，且回 ${Math.round(battleRecovery.fruit*100)}% 气血。`+(pets.support?.active&&pet.level<10?'扶持期间，免费灵果的亲密在 10 级前翻倍。':''));
+ const feedPeach=()=>open(`喂${peach!.name}`,'petPeachFeed',{petId:pet.id,quantity:1},[{key:'quantity',label:`喂几个（最多 ${peachMost} 个）`,type:'number',min:1,max:peachMost,step:1}],
   v=>({petId:v.petId,quantity:Number(v.quantity)}),
-  `给「${title(pet)}」喂${peach!.name}，每个加 ${peach!.gain} 亲密。现在 Lv.${pet.level}。`);
+  `给「${title(pet)}」喂${peach!.name}，每个最多加 ${peach!.gain} 亲密。当前 Lv.${pet.level}，最多培养至 Lv.${petTrainingMaxLevel}。`);
  if(fruitMost<1&&peachMost<1)return null;
  return <>
   {fruitMost>0&&<ItemTile kind="fruit" name={f!.name} sub={`可喂 ${fruitMost}`} label={`喂${f!.name} · 选几个（可喂 ${fruitMost} 个）`} disabled={busy} onClick={feedFruit}/>}
-  {peachMost>0&&<ItemTile kind="peach" name={peach!.name} sub={`存 ${peachMost}`} label={`喂${peach!.name} · 选几个（存着 ${peachMost} 个）`} disabled={busy} onClick={feedPeach}/>}
+  {peachMost>0&&<ItemTile kind="peach" name={peach!.name} sub={`存 ${peachMost}`} label={`喂${peach!.name} · 选几个（最多 ${peachMost} 个）`} disabled={busy} onClick={feedPeach}/>}
  </>;
 }
 

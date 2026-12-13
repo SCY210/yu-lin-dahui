@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {affinityFor} from '../lib/domain/pet-catalog';
 import assert from 'node:assert/strict';
 import {emptyState,type Match,type State} from '../lib/domain/types';
 import {apply} from '../lib/domain/commands';
@@ -58,4 +59,13 @@ test('自己出招：开打先记下双方，页面看不到种子；单挑打�
  assert.equal(log.team!.sweep,undefined,'全胜 is for a team');assert.equal(player(s,'A').pets!.manual,undefined);
  assert.equal(petManualSettle(s,'A',m.id,[],now+120000),log);
  assert.equal(s.treasureLedger.filter(r=>r.requestId===`pet-battle:${m.id}`).length,log.coins?1:0);
+});
+
+test('自己出招和团体共用的结算不让亲密超过培养 Lv.25',async()=>{
+ const s=fixture(),cap=affinityFor(25,'fire');
+ const pets=[give(s,'A','fire',{affinity:cap-1}),give(s,'B','fire',{affinity:cap-1})];
+ await apply(s,acct(s,'A'),'petBattle',{targetId:'B',petId:pets[0].id,manual:true,requestId:crypto.randomUUID()},t0);
+ const m=player(s,'A').pets!.manual!,log=petManualSettle(s,'A',m.id,[{type:'auto'}],t0+60000)!;
+ assert.equal(pets[log.winner].affinity,cap);assert.equal(pets[1-log.winner].affinity,cap-1);
+ assert.deepEqual([log.attacker.level,log.defender.level],[24,24]);
 });

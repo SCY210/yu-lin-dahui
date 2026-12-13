@@ -12,6 +12,7 @@ import { apply, authorized, digest } from './domain/commands';
 import { fail } from './domain/types';
 import { leaderboard, replayRating } from './domain/ranking';
 import { clubReminderStatements } from './reminder-store';
+import { petAttackStatements } from './pet-attack-store';
 import { canRebaseLineupWrite } from './lineup-write';
 import { reconcileAutomaticCoins } from './domain/automatic-coins';
 import { seekingDuel } from './pet-duel-seeking';
@@ -124,10 +125,12 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
             const checked = !adjusted && ledger && Object.isFrozen(previous)
                 ? {from:tick,until:sharedHistoryValidUntil(s,tick)} : undefined;
             if (settlementKey) {
-                await save(s, settlementKey, previous, [], [], checked);
+                await save(s, settlementKey, previous, petAttackStatements(s, previous, a!.playerId), [], checked);
                 continue;
             }
-            await save(s, key, previous, clubReminderStatements(s, previous, a!.id, key, body.action), [], checked);
+            const notices = clubReminderStatements(s, previous, a!.id, key, body.action);
+            if (body.action === 'petBattle') notices.push(...petAttackStatements(s, previous, a!.playerId));
+            await save(s, key, previous, notices, [], checked);
             if(body.action==='petPracticeStart'){
                 const fullAt=s.players.find(p=>p.id===a!.playerId)?.pets?.practiceFullAt;
                 return response({ok:true,revision:s.revision,practiceFullAt:fullAt,serverNow:Date.now()});

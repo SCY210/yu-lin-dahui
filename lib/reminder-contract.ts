@@ -11,6 +11,12 @@ export const reminderPreferences=z.object({signup:z.boolean(),registration:z.boo
 export type ReminderPreferences=z.infer<typeof reminderPreferences>;
 export const defaultReminderPreferences:ReminderPreferences={signup:true,registration:true,changes:true,matches:true,fees:true,awards:true,upcoming:true,bounty:true};
 export type Reminder={id:string;kind:ReminderKind;eventId:string;title:string;body:string;tab:'overview'|'rounds'|'fees'|'social';accountIds:string[];expires:number;playerId?:string;bookingId?:string;status?:string;roundId?:string;settlementId?:string;settlementVersion?:number;/** Proxied friends whose bills this notice covers. */proxyPlayerIds?:string[];/** An unpaid reminder: repeatable, never deduplicated against the confirmation notice. */due?:boolean;/** The owner and administrators are told that bills are still unpaid after the automatic reminders. */overdue?:boolean;createdAt:number;readAt?:number|null};
+export const inboxAge=30*86400000;
+export const petAttackPrefix='pet-attack:';
+/** 只进站内收件箱，不是活动或设备订阅偏好。守方保留自己的称呼，对面只留品种。 */
+export type PetAttackSummary={battleId:string;attackerId:string;attackers:string[];defenders:string[];won:boolean};
+export type PetAttackNotice=PetAttackSummary & Pick<Reminder,'id'|'createdAt'|'readAt'|'title'|'body'> & {kind:'petAttack'};
+export type InboxItem=Pick<Reminder,'id'|'createdAt'|'readAt'|'title'|'body'|'eventId'|'tab'|'kind'|'roundId'|'bookingId'>|PetAttackNotice;
 /** What a reminder's link brings into view on its tab (docs/JUMP_TO_MATCH.md): a game notice's round (the member's
  * match), the viewer's open transfer for a fee notice, the MVP vote for the awards notice, their court card (the slot
  * it names) for a registration notice. */

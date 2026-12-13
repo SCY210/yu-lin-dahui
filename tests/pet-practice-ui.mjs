@@ -47,6 +47,10 @@ try{
  await click('看 3D 造型');
  assert.equal(ui.root.findByType('iframe').props.src,'/lingchong/stage.html?trial=qinglong');
  await change('形态','baby');assert.equal(button('四海倒悬'),undefined);
+ assert.match(page(),/满潮时收潮增伤 24%/);
+ await change('对手第1位选择灵宠','trial/pixiu');assert.match(page(),/已有三珠时改为掷出三珠/);
+ await change('对手第1位选择灵宠','trial/xiezhi');assert.match(page(),/连续同冷却/);
+ await change('对手第1位选择灵宠','trial/qinglong');
  await change('形态','ascend');await click('重置配招');assert.ok(button('四海倒悬'));
  for(const [kind,newMove,oldMove] of [['dijiang','天山六律','天山鼓震'],['bifang','画地为烽','赤纹'],['fuzhu','四渎决堤','莲露回春']]){
   await change('对手第1位选择灵宠','trial/'+kind);
@@ -103,6 +107,13 @@ try{
  assert.ok(page().includes('五方创世碑'));assert.ok(page().includes('破障'));assert.ok(page().includes('25%'));
  await click('万象石板');assert.ok(page().includes('带上原招「万象石板」'));await click('万象石板');
  await click('开始练习 · 1v1');await click('直接看结果');await click('调整阵容');
- assert.deepEqual(calls,Array(6).fill(['petPracticeStart',{}]),'只在开局时校验次数，不提交阵容和战果');
+ await change('我方第1位选择灵宠','trial/xiezhi');
+ await click('对手第1位 昆仑白泽');await change('对手第1位选择灵宠','trial/taowu');
+ await click('开始练习 · 1v1');assert.match(page(),/明察两招/);
+ const watch=ui.root.findByProps({className:'pd-moves'}).findAllByType('button').find(b=>text(b).includes('明察'));
+ assert.ok(watch);await act(async()=>watch.props.onClick());
+ assert.match(text(ui.root.findByProps({className:'pd-log'})),/明察/);
+ await click('直接看结果');assert.ok(page().includes('仅供练习'));await click('调整阵容');
+ assert.deepEqual(calls,Array(7).fill(['petPracticeStart',{}]),'只在开局时校验次数，不提交阵容和战果');
  console.log('PASS 练习模式：双边选宠、级别、换招、三种规模、自选与自动、重练和无副作用');
 }finally{await act(async()=>ui?.unmount());Date.now=realNow;delete globalThis.document}

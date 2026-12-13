@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {battleRulesVersion,choose,fight,movesOf,petMaxHp,side,skillsAt,type BattleHit,type BattleStep,type Side,type SkillId} from '../lib/domain/pet-battle-rules';
-import {applyDuelMove,duelElement,startDuel} from '../lib/domain/pet-duel-rules';
-import {practicePet,practiceFighter,practiceSkills,selectionIssue} from '../lib/client/pet-practice';
+import {battleRulesVersion,choose,fight,movePower,movesOf,petMaxHp,side,skillLevelNote,skillsAt,type BattleHit,type BattleStep,type Side,type SkillId} from '../lib/domain/pet-battle-rules';
+import {applyDuelMove,duelBattleElement,duelElement,startDuel} from '../lib/domain/pet-duel-rules';
+import {practicePet,practiceFighter,practiceLineups,practiceSkills,selectionIssue} from '../lib/client/pet-practice';
 import {arenaSrc} from '../app/pet-arena';
 import {practiceBeasts,isTrialKind,type BattleKind as PetKind} from '../lib/domain/pet-trial';
 import {manualFight} from '../lib/domain/pet-manual-battle';
@@ -173,5 +173,83 @@ test('十一只山海试用的练习对战能手动操作、自动托管和换�
   assert.ok(team.end);
   for(const p of team.sides.flatMap(s=>s.pets))assert.ok(Number.isInteger(p.hp)&&p.hp>=0&&p.hp<=p.f.max);
   assert.equal(unit(kind).myth!.phase,0);
+ }
+});
+
+test('幼崽也能收潮、掷珠；满资源失手不消耗，成年分水不再优先跳过涨潮',()=>{
+ const q=unit('qinglong'),p=unit('pixiu'),foe=unit('taowu');
+ cast(q,'qlRise');assert.match(hint(q,foe,'qlRipple'),/收潮.*24%/);
+ cast(q,'qlRipple',foe,0);assert.equal(q.myth!.phase,2);
+ assert.equal(cast(q,'qlRipple').factors[0],1.24);assert.equal(q.myth!.phase,0);
+ const adult=skillsAt('qinglong','adult');
+ assert.equal(mythChoice(q,foe,adult)?.id,'qlRipple');
+ cast(q,'qlRipple');assert.equal(mythChoice(q,foe,adult)?.id,'qlReef');
+ cast(p,'pxStore');cast(p,'pxCoin');assert.equal(p.myth!.phase,3);
+ assert.match(hint(p,foe,'pxCoin'),/掷三珠.*36%/);
+ cast(p,'pxCoin',foe,0);assert.equal(p.myth!.phase,3);
+ assert.equal(cast(p,'pxCoin').factors[0],1.36);assert.equal(p.myth!.phase,0);
+ assert.equal(cast(p,'pxCoin').factors[0],1);assert.equal(p.myth!.phase,1);
+ // 大招不在配招里时，托管可回落到公共策略，不能被固定的攒珠循环占满所有回合。
+ p.myth!.phase=2;p.f.arts=['pojun'];p.f.moves=['pxCoin','pxStore','pxHeal','pojun'];
+ assert.equal(mythChoice(p,foe,movesOf(p.f)),undefined);
+});
+
+test('明察观察两次实际出招，判罚风险对手事先可见；触发、到期均结束观察',()=>{
+ const x=unit('xiezhi'),q=unit('qinglong');
+ cast(x,'xzAsk');assert.match(mythStatus(x),/剩 2 招/);
+ observe(x,'qlRise',3);assert.equal(x.myth!.phase,0);assert.match(mythStatus(x),/剩 1 招/);
+ assert.match(hint(q,x,'qlReef'),/会被判罚/);assert.doesNotMatch(hint(q,x,'qlSea'),/判罚/);
+ observe(x,'qlReef',3);assert.equal(x.myth!.phase,1);assert.equal(x.myth!.watch,0);
+ cast(x,'xzJudge',q,0);assert.equal(x.myth!.phase,1);
+ assert.equal(cast(x,'xzJudge').factors[0],1.55);assert.equal(x.myth!.phase,0);
+ cast(x,'xzAsk');observe(x,'qlSea',4);observe(x,'qlRipple',0);
+ assert.equal(x.myth!.watch,0);assert.equal(x.myth!.phase,0);
+ observe(x,'qlReef',3);assert.equal(x.myth!.phase,0,'三招前的记录已过期');
+ observe(x,'qlRise',3);assert.equal(x.myth!.phase,0,'非明察期间不查同冷却');
+ observe(x,'qlReef',3);assert.equal(x.myth!.phase,1,'平时仍查最近两招');
+});
+
+test('穷奇用实伤而非向下取整的百分比回血；饕餮优先兑现冷却，提示与结算一致',()=>{
+ const q=unit('qiongqi'),t=unit('taotie'),w=unit('taowu');
+ q.hp=500;observe(q,'twFang',0,501);
+ assert.equal(mythFactor(q,w,'qqSnarl'),1,'不足 1% 的伤害也不是空招');
+ observe(q,'twFang',0,519);assert.match(hint(q,w,'qqWing'),/回气 6/);
+ assert.equal(cast(q,'qqWing').heal,6);assert.equal(cast(q,'qqWing').heal,undefined);
+ assert.match(hint(t,w,'ttFeast'),/无冷却/);
+ w.cd={twRush:3};const ready=movesOf(t.f).filter(s=>s.id!=='ttFeast');
+ assert.equal(mythChoice(t,w,ready)?.id,'ttBite');
+ t.hp=500;assert.equal(mythChoice(t,w,ready)?.id,'ttMeal');
+ assert.match(hint(t,w,'ttMeal'),/吞 1 回合.*回气 10%/);
+ cast(t,'ttMeal',w,0);assert.equal(w.cd.twRush,3);
+ assert.equal(cast(t,'ttMeal',w).heal,100);assert.equal(w.cd.twRush,2);
+});
+
+test('三灵新招与八兽同用练习倍率，原招仍按正式克制和修炼成长',()=>{
+ const v=battleRulesVersion;
+ const original=practicePet('fuzhu','ascend',20),trial=practicePet('fuzhu','ascend',20,'calm',true);
+ original.skills.basic=5;trial.skills.fzMark=5;
+ const plain=practiceFighter(original,'base'),fresh=practiceFighter(trial,'trial');
+ const a=side(plain,v),b=side(fresh,v),f=side(fighter('bifang'),v);
+ assert.equal(duelBattleElement(a,f,v),duelElement('fuzhu','bifang',v));assert.equal(duelBattleElement(a,f,v),1.3);
+ assert.equal(duelBattleElement(b,f,v),1.1);assert.equal(duelBattleElement(f,b,v),.91);
+ assert.equal(movePower(plain,'basic',v),1.11);assert.equal(movePower(fresh,'fzMark',v),1.2);
+ assert.match(skillLevelNote(5,'fzMark',0,'fuzhu'),/20%/);assert.match(skillLevelNote(5,'basic',0,'fuzhu'),/11%/);
+});
+
+test('演武场真实入口：手动、分步托管和直接看结果使用同一份战斗规则',()=>{
+ const v=battleRulesVersion;
+ for(const [kind,moves,expected] of [
+  ['qinglong',['qlRise','qlRipple'],/叩川收潮/],
+  ['pixiu',['pxStore','pxCoin','pxCoin'],/掷出三珠/],
+  ['xiezhi',['xzAsk','xzTap','xzJudge'],/判罚/],
+ ] as const){
+  const stage=kind==='xiezhi'?'ascend':'baby';
+  const [a,b]=practiceLineups([[practicePet(kind,stage,20)],[practicePet('taowu',stage,20)]],1);
+  const input=moves.map(skill=>({type:'skill' as const,skill}));
+  const st=manualFight(a,b,356,v,input);
+  assert.match(st.steps.filter(s=>s.by===0).at(-1)?.note??'',expected);
+  assert.equal(st.sides[0].pets[0].myth!.phase,0);
+  assert.deepEqual(manualFight(a,b,356,v,[...input,{type:'auto'}],true),manualFight(a,b,356,v,input,true));
+  assert.deepEqual(manualFight(a,b,356,v,[{type:'auto'}],true),manualFight(a,b,356,v,[],true));
  }
 });

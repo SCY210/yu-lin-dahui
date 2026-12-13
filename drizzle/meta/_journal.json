@@ -148,6 +148,13 @@
       "when": 1797177600000,
       "tag": "0020_reward_schedule_due",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1797206400000,
+      "tag": "0021_pet_attack_inbox",
+      "breakpoints": true
     }
   ]
 }

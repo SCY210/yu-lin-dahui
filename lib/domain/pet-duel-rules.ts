@@ -43,7 +43,8 @@ export function duelElement(a:PetKind,b:PetKind,v:number=battleRulesVersion){
 }
 /** 房间展示和实际出招用同一份战斗中属性，含无五行首领。 */
 export function duelBattleElement(me:Side,foe:Side,v:number){
- const gentle=isTrialKind(me.f.kind)||isTrialKind(foe.f.kind);
+ // 原三灵只有显式选择山海新招才与八兽同用练习倍率，普通对战和原招不改。
+ const gentle=me.myth||foe.myth||isTrialKind(me.f.kind)||isTrialKind(foe.f.kind);
  return (me.f as DuelFighter).noElement||(foe.f as DuelFighter).noElement?1:edgeFactor(battleElementSteps(me,foe,v),gentle?elementEdge:duelElementEdge);
 }
 const pet=(f:DuelFighter,bv:number):PetState=>({...side(f,bv),petId:f.petId,name:f.name,fresh:true,missed:false});
@@ -203,7 +204,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(rule?.replace){
   castDesigned(rule,me,foe,move.id,lv,v,hits,step,strike,()=>draw(st));
  }else{
-  const base=moveBase(effect,me.f,v),mult=designedPower(rule,lv,base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base);
+  const base=moveBase(effect,me.f,v),mult=designedPower(rule,lv,base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.myth?undefined:me.f.kind):base);
   if(art){const strength=designedPower(rule,lv,art.mult);if(strength!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(strike(strength,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
   else if(me.myth&&isMythMove(effect))castMyth(me,foe,effect,mult!,step,hits,strike,bodyOf(me.f));
   else if(breaksAtlas(me,effect,v))hits.push(strike(mult!*atlasBonus(me),{atlas:true}));

@@ -1,9 +1,9 @@
 import {createPendingRead} from './club-refresh';
 import {notificationPointsPolicy} from '../domain/notification-points';
-import {reminderPreferences,defaultReminderPreferences,type Reminder,type ReminderPreferences} from '../reminder-contract';
+import {reminderPreferences,defaultReminderPreferences,type InboxItem,type ReminderPreferences} from '../reminder-contract';
 import {browserPushError} from './push-errors';
 export type NotificationIncentive={policy:string;enablePoints:number;disablePoints:number;reactivationPoints?:number;eligibleOnDevice?:boolean;status:'available'|'earned'|'disabled'};
-export type NotificationConfig={configured:boolean;publicKey:string|null;accountId:string;incentive?:NotificationIncentive;items:Reminder[];unread:number;preferences:ReminderPreferences};
+export type NotificationConfig={configured:boolean;publicKey:string|null;accountId:string;incentive?:NotificationIncentive;items:InboxItem[];unread:number;preferences:ReminderPreferences};
 type NotificationReply={error?:string;enabled?:boolean;resetDevice?:boolean;ok?:boolean;accepted?:boolean;pointsDelta?:number;incentive?:NotificationIncentive};
 function record(value:unknown):value is Record<string,unknown>{return !!value&&typeof value==='object'&&!Array.isArray(value)}
 export function pushSupport(){
@@ -43,7 +43,7 @@ export function notificationSetup(accountId:string){
 }
 export async function notificationConfig(accountId:string):Promise<NotificationConfig>{
  const {data,configured,publicKey}=await readConfig(accountId,false);
- const prefs=reminderPreferences.safeParse(data.preferences);return {accountId,incentive:record(data.incentive)?data.incentive as NotificationIncentive:undefined,configured,publicKey,items:Array.isArray(data.items)?data.items as Reminder[]:[],unread:typeof data.unread==='number'?data.unread:0,preferences:prefs.success?prefs.data:{...defaultReminderPreferences}};
+ const prefs=reminderPreferences.safeParse(data.preferences);return {accountId,incentive:record(data.incentive)?data.incentive as NotificationIncentive:undefined,configured,publicKey,items:Array.isArray(data.items)?data.items as InboxItem[]:[],unread:typeof data.unread==='number'?data.unread:0,preferences:prefs.success?prefs.data:{...defaultReminderPreferences}};
 }
 export async function localPushSubscription(){
  if(!('serviceWorker' in navigator))return null;

@@ -9,6 +9,7 @@ import {realmLedger} from './domain/realm-rating';
 import {countedGames} from './domain/pets';
 import {battleRulesVersion} from './domain/pet-battle-rules';
 import {petManualSettle} from './domain/pet-battle';
+import {petAttackStatements} from './pet-attack-store';
 import {manualFight,manualMoveOf,manualTurnMs,type ManualMove} from './domain/pet-manual-battle';
 
 /** 灵宠约战的对战房间 (docs/PET_DUEL.md): one Durable Object per duel. Both players connect by WebSocket with a ticket from
@@ -187,7 +188,7 @@ export class PetDuelRoom extends DurableObject<Cloudflare.Env>{
    if(setup){
     const already=!!s.players.find(p=>p.id===setup.playerId)?.pets?.battles?.some(b=>b.id===setup.battleId);
     const log=petManualSettle(s,setup.playerId,setup.battleId,room.moves??[],now);
-    if(log&&!already)await save(s,'pet-manual:'+setup.battleId,previous);
+    if(log&&!already)await save(s,'pet-manual:'+setup.battleId,previous,petAttackStatements(s,previous,setup.playerId));
     room.coins=log&&log.winner===0?log.coins:0;
    }else if(room.duel){
     const log=settlePetDuel(s,meta.duelId,room.duel,now);

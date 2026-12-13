@@ -1,7 +1,7 @@
 import {raw} from './store';
-import {defaultReminderPreferences,reminderPreferences,remindersForChange,unpaidFeeReminders,type Reminder,type ReminderPreferences} from './reminder-contract';
+import {defaultReminderPreferences,reminderPreferences,remindersForChange,unpaidFeeReminders,inboxAge,petAttackPrefix,type InboxItem,type PetAttackSummary,type Reminder,type ReminderPreferences} from './reminder-contract';
 import {signupPushStatements} from './push-outbox';
-import type {State} from './domain/types';
+import type {State,Account} from './domain/types';
 export async function preferencesFor(accountId:string):Promise<ReminderPreferences>{const r=await raw().prepare('SELECT payload FROM reminder_settings WHERE account_id=?').bind(accountId).first<{payload:string}>();if(!r)return {...defaultReminderPreferences};const parsed=reminderPreferences.safeParse(JSON.parse(r.payload));return parsed.success?parsed.data:{...defaultReminderPreferences}}
 export function inboxStatements(notice:Reminder){return notice.accountIds.map(accountId=>{
  const base=[notice.id+':'+accountId,accountId,notice.eventId,notice.kind,JSON.stringify(notice),notice.createdAt,accountId];
@@ -24,22 +24,51 @@ export function noticeStatements(notice:Reminder,key:string,now:number){
 }
 // 列表与铃铛共用可见性、30 天期限和未读查询。铃铛不写库，直接排除已停用的开场通知。
 const visible="EXISTS(SELECT 1 FROM events e WHERE e.id=reminder_inbox.event_id AND json_extract(e.payload,'$.deletedAt') IS NULL)";
-const inboxAge=30*86400000;
-function unreadQuery(accountId:string,now:number){
- return raw().prepare(`SELECT COUNT(*) AS count FROM reminder_inbox WHERE account_id=? AND read_at IS NULL
-  AND kind<>'upcoming' AND created_at>? AND ${visible}`).bind(accountId,now-inboxAge);
+type Recipient=Pick<Account,'id'|'playerId'>;
+const activityFilter=`account_id=? AND kind<>'upcoming' AND created_at>? AND ${visible}`;
+const petFilter='account_id=? AND player_id=? AND created_at>?';
+function unreadQuery(account:Recipient,now:number){
+ const since=now-inboxAge;
+ return raw().prepare(`SELECT SUM(count) AS count FROM (
+  SELECT COUNT(*) AS count FROM reminder_inbox WHERE ${activityFilter} AND read_at IS NULL
+  UNION ALL SELECT COUNT(*) AS count FROM pet_attack_inbox WHERE ${petFilter} AND read_at IS NULL
+ )`).bind(account.id,since,account.id,account.playerId,since);
 }
-export async function reminderUnread(accountId:string){
- const row=await unreadQuery(accountId,Date.now()).first<{count:number}>();
+export async function reminderUnread(account:Recipient){
+ const row=await unreadQuery(account,Date.now()).first<{count:number}>();
  return Number(row?.count??0);
 }
-export async function reminderCenter(accountId:string){
- const now=Date.now();
+export async function markRemindersRead(account:Recipient,id?:string){
+ const now=Date.now(),db=raw();
+ if(id){
+  if(id.startsWith(petAttackPrefix))await db.prepare('UPDATE pet_attack_inbox SET read_at=? WHERE account_id=? AND player_id=? AND id=? AND read_at IS NULL').bind(now,account.id,account.playerId,id).run();
+  else await db.prepare('UPDATE reminder_inbox SET read_at=? WHERE account_id=? AND id=? AND read_at IS NULL').bind(now,account.id,id).run();
+ }else await db.batch([
+  db.prepare('UPDATE reminder_inbox SET read_at=? WHERE account_id=? AND read_at IS NULL').bind(now,account.id),
+  db.prepare('UPDATE pet_attack_inbox SET read_at=? WHERE account_id=? AND player_id=? AND read_at IS NULL').bind(now,account.id,account.playerId)
+ ]);
+}
+type InboxRow={id:string;kind:string;payload:string;readAt:number|null;createdAt:number};
+function inboxItem(row:InboxRow):InboxItem{
+ const base={id:row.id,createdAt:Number(row.createdAt),readAt:row.readAt===null?null:Number(row.readAt)};
+ if(row.kind==='petAttack'){
+  const {battleId,attackerId,attackers,defenders,won}=JSON.parse(row.payload) as PetAttackSummary;
+  return {...base,kind:'petAttack',battleId,attackerId,attackers,defenders,won,
+   title:'灵宠遇袭 · '+(won?'守家成功':'守家失利'),body:defenders.join('、')+' 迎战 '+attackers.join('、')};
+ }
+ const n=JSON.parse(row.payload) as Reminder;
+ return {...base,kind:n.kind,eventId:n.eventId,title:n.title,body:n.body,tab:n.tab};
+}
+export async function reminderCenter(account:Recipient){
+ const now=Date.now(),since=now-inboxAge;
  // Upcoming-start notices were removed at the club's request; any stored ones are cleared.
- await raw().prepare("DELETE FROM reminder_inbox WHERE account_id=? AND kind='upcoming'").bind(accountId).run();
- // Filter before LIMIT and COUNT so deleted activities neither leak their
- // details nor displace visible notices or leave a phantom unread badge.
- const results=await raw().batch([raw().prepare(`SELECT id,payload,read_at AS readAt,created_at AS createdAt FROM reminder_inbox WHERE account_id=? AND created_at>? AND ${visible} ORDER BY created_at DESC,id DESC LIMIT 40`).bind(accountId,now-inboxAge),unreadQuery(accountId,now)]);
- const items=(results[0].results as unknown as {id:string;payload:string;readAt:number|null;createdAt:number}[]).map(row=>{const n=JSON.parse(String(row.payload)) as Reminder;return {id:String(row.id),kind:n.kind,eventId:n.eventId,title:n.title,body:n.body,tab:n.tab,createdAt:Number(row.createdAt),readAt:row.readAt===null?null:Number(row.readAt)}});
- return {items,unread:Number((results[1].results[0] as {count:number}|undefined)?.count??0),preferences:await preferencesFor(accountId)};
+ await raw().prepare("DELETE FROM reminder_inbox WHERE account_id=? AND kind='upcoming'").bind(account.id).run();
+ // 两类提醒统一排序后只截一次。未读总数不受列表上限影响。
+ const results=await raw().batch([raw().prepare(`SELECT id,kind,payload,read_at AS readAt,created_at AS createdAt
+  FROM reminder_inbox WHERE ${activityFilter}
+  UNION ALL SELECT id,'petAttack' AS kind,payload,read_at AS readAt,created_at AS createdAt
+  FROM pet_attack_inbox WHERE ${petFilter}
+  ORDER BY createdAt DESC,id DESC LIMIT 40`).bind(account.id,since,account.id,account.playerId,since),unreadQuery(account,now)]);
+ const items=(results[0].results as unknown as InboxRow[]).map(inboxItem);
+ return {items,unread:Number((results[1].results[0] as {count:number}|undefined)?.count??0),preferences:await preferencesFor(account.id)};
 }

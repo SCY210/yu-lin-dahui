@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {emptyState,type State} from '../lib/domain/types';
 import {apply} from '../lib/domain/commands';
 import {treasureBalance} from '../lib/domain/treasure-shop';
-import {type PetKind,type PetRecord} from '../lib/domain/pets';
+import {affinityFor,type PetKind,type PetRecord} from '../lib/domain/pets';
 import {petBattle,petBattleView,petHp,hpRate} from '../lib/domain/pet-battle';
 import {winnerHp} from '../lib/domain/pet-battle-rules';
 import {duelMatchBlock,duelRoster,petDuelAnswer,petDuelCancel,petDuelInvite,petDuelMatch,settlePetDuel} from '../lib/domain/pet-duel';
@@ -120,4 +120,17 @@ test('约战匹配: who may look for a duel, the match starts accepted, and both
  player(s,'A').pets!.sorties=Array(5).fill(t0+60000);
  assert.match(duelMatchBlock(s,player(s,'A'),1,t0+2*60000)!,/出征次数用完了/,'a duel uses a sortie like setting out');
  assert.equal(duelMatchBlock(s,player(s,'A'),1,t0+11*60000),undefined,'one comes back ten minutes on');
+});
+
+test('约战亲密奖励只到 Lv.25，保留原本超上限的等级和真实战报等级',()=>{
+ for(const level of [24,100]){
+  const s=fixture(),cap=affinityFor(25,'tiger'),from=level===24?cap-1:affinityFor(100,'tiger')+50;
+  const pet=give(s,'A','tiger','ascend',{affinity:from});give(s,'B','qing','baby');
+  const id=uuid();petDuelMatch(s,'A','B',1,id,t0);
+  const st=fightOut(s,id);assert.equal(st.end!.winner,0);
+  const log=settlePetDuel(s,id,st,t0+60000)!;
+  assert.equal(pet.affinity,level===24?cap:from);
+  assert.equal(pet.wins,1);
+  assert.equal(log.pets[0][0].level,level);
+ }
 });

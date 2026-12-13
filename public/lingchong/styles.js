@@ -2,7 +2,9 @@
 (function () {
   'use strict';
   const key = 'lingchong.model-style';
-  const version = new URL(document.currentScript.src).search;
+  const version = '?v=' + new URL(document.currentScript.src).searchParams.get('v');
+  const compact = document.currentScript.dataset?.compact === 'true';
+  const guardians = new Set(['wolf','leopard','panda']);
   const dual = new Set(['axolotl','tiger','dragon','duck','turtle','phoenix','baize','kun','qilin','fuzhu','bifang','dijiang','feiyue']);
   const classic = new Set(['qing','fire','water','moon','wolf','panda','leopard']);
   const models = Object.create(null), pending = new Map();
@@ -13,12 +15,15 @@
     try { localStorage.setItem(key, value ? 'chibi' : 'real'); } catch {}
   }
   function load(kind) {
-    if (models[kind]) return Promise.resolve();
+    // 老护法的原文件就是 Q 版。写实模型按需加载一次，三只共用同一个请求。
+    const guard = kind === 'kunlun';
+    const loaded = () => guard ? window.LingKunlun : models[kind];
+    if (loaded()) return Promise.resolve();
     if (!pending.has(kind)) {
       const job = new Promise((resolve,reject) => {
         const script = document.createElement('script');
-        script.src = 'chibi/' + kind + '.js' + version;
-        script.onload = () => models[kind] ? resolve() : reject(new Error(kind));
+        script.src = guard ? 'kunlun.js?v=20261213guard1' : 'chibi/' + kind + '.js' + version;
+        script.onload = () => loaded() ? resolve() : reject(new Error(kind));
         script.onerror = () => reject(new Error(kind));
         document.head.appendChild(script);
       });
@@ -29,6 +34,10 @@
   // 取一次快照，避免异步加载时换皮导致 prepare 和 build 拿到不同版本。
   function resolve(kind, original) {
     if (!original) return original;
+    if (guardians.has(kind) && !chibi) return {...original,
+      prepare: () => load('kunlun'),
+      build: (K,stage) => window.LingKunlun.build(K,kind,stage,compact)
+    };
     if (classic.has(kind)) return {...original, build(K,stage) {
       return polish(K,kind,stage,original.build(K,stage));
     }};
@@ -107,5 +116,5 @@
     art.shadeContacts(pet.g,m=>coat.has(m));
     return pet;
   }
-  window.LingStyle = {models,round,resolve,select,has:kind=>dual.has(kind),get chibi(){return chibi;}};
+  window.LingStyle = {models,round,resolve,select,has:kind=>dual.has(kind)||guardians.has(kind),get chibi(){return chibi;}};
 })();

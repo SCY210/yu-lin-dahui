@@ -9,7 +9,7 @@ import {pushEndpoint,pushSubscriptionInput,testPushMessage} from '../../../lib/p
 import {pushConfiguration,sendWebPush,verifySubscriptionKeys} from '../../../lib/push-crypto';
 import {pushSubscriptionId,removePushSubscription} from '../../../lib/push-subscriptions';
 import {reminderPreferences} from '../../../lib/reminder-contract';
-import {reminderCenter,reminderUnread} from '../../../lib/reminder-store';
+import {markRemindersRead,reminderCenter,reminderUnread} from '../../../lib/reminder-store';
 import {notificationPointsPolicy} from '../../../lib/domain/notification-points';
 import {changeNotificationEnrollment,notificationIncentiveFor} from '../../../lib/notification-enrollment';
 import {newNotificationDeviceToken,notificationDeviceCookie,notificationDeviceFor,notificationDeviceStatement} from '../../../lib/notification-device';
@@ -36,19 +36,19 @@ export async function GET(req?:Request){try{
  const account=await member();
  await consumeRateLimit('reminder-read:'+account.id,60,60000);
  if(req&&new URL(req.url).searchParams.get('unread')==='1'){
-  return reply({accountId:account.id,unread:await reminderUnread(account.id)});
+  return reply({accountId:account.id,unread:await reminderUnread(account)});
  }
  const config=pushConfiguration(env);
  // 仅发现推送配置时，不读取积分、偏好和通知列表。账号、启用状态与限流检查保持一致。
  if(req&&new URL(req.url).searchParams.get('setup')==='1')
   return reply({accountId:account.id,configured:!!config,publicKey:config?.publicKey??null});
- return reply({accountId:account.id,configured:!!config,publicKey:config?.publicKey??null,incentive:{...await notificationIncentiveFor(account),eligibleOnDevice:!!req&&notificationDeviceIsPhone(req.headers)},...await reminderCenter(account.id)})}catch(e){return writeErrorResponse(e)}}
+ return reply({accountId:account.id,configured:!!config,publicKey:config?.publicKey??null,incentive:{...await notificationIncentiveFor(account),eligibleOnDevice:!!req&&notificationDeviceIsPhone(req.headers)},...await reminderCenter(account)})}catch(e){return writeErrorResponse(e)}}
 export async function POST(req:Request){try{
  assertWriteRequest(req);const account=await member();await consumeRateLimit('push-ip:'+trustedClientIP(req),90,5*60000);await consumeRateLimit('push-account:'+account.id,45,5*60000);
  const p=input.parse(await readJsonBody(req,8192));if(p.accountId!==account.id)throw new RequestError('登录账号已更新，请刷新后操作',409);
  const db=raw(),phoneEligible=notificationDeviceIsPhone(req.headers);
  if(p.action==='preferences'){await db.prepare('INSERT INTO reminder_settings(account_id,payload) VALUES(?,?) ON CONFLICT(account_id) DO UPDATE SET payload=excluded.payload').bind(account.id,JSON.stringify(p.preferences)).run();return reply({ok:true,preferences:p.preferences})}
- if(p.action==='read'){if(p.id)await db.prepare('UPDATE reminder_inbox SET read_at=? WHERE id=? AND account_id=? AND read_at IS NULL').bind(Date.now(),p.id,account.id).run();else await db.prepare('UPDATE reminder_inbox SET read_at=? WHERE account_id=? AND read_at IS NULL').bind(Date.now(),account.id).run();return reply({ok:true})}
+ if(p.action==='read'){await markRemindersRead(account,p.id);return reply({ok:true})}
  if(p.action==='permission'){
   if(!phoneEligible||p.permission==='granted')return reply({ok:true,pointsDelta:0});
   const device=await notificationDeviceFor(req,account.id,p.endpoint);

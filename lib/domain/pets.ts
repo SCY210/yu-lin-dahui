@@ -8,9 +8,9 @@ import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {eventRankingEnabled} from './event-ranking';
 import {realmLedger,type RatedGame} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
-import {isExclusivePet,sameElement,petBagLimit,petStorageLimit,affinityFor,fedAffinity,feedGainOf,petAffinityOf,petLevelOf,petMaxLevel,petPokeKinds,isRaidPet,petKunlunEggOdds,petKunlunEggPrice,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,type PetEggKind,petFruitItem,petPeachItem,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
+import {isExclusivePet,sameElement,petBagLimit,petStorageLimit,affinityFor,affinityRemaining,gainPetAffinity,petTrainingCapMessage,petTrainingMaxLevel,feedGainOf,petAffinityOf,petLevelOf,petMaxLevel,petPokeKinds,isRaidPet,petKunlunEggOdds,petKunlunEggPrice,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,type PetEggKind,petFruitItem,petPeachItem,petGiftKinds,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
 export * from './pet-catalog';
-import {petBattleActionNames,petBattleAdminActions,petCaptureAdminActions,petDefense,petStats,type FightStage} from './pet-battle-rules';
+import {battleRecovery,petBattleActionNames,petBattleAdminActions,petCaptureAdminActions,petDefense,petStats,type FightStage} from './pet-battle-rules';
 import {drawNature,natureOf,petNatureItem,petNatures} from './pet-natures';
 import {bagPets,petSlots,receivePet,removePet,settlePetSlots,placePet,type StorageClock} from './pet-storage';
 import {graduate,recordSupportDay,supportActive,supportBonus,supportEggCount,supportView} from './pet-support';
@@ -362,7 +362,7 @@ export function petHatch(s:State,a:Account,input:unknown,now:number){
  if(pet.hatchedAt)return pet;
  if(h.nest!==pet.id)fail('它还没放进孵化巢');
  if(hatchProgress(pet,gamesOf(s,p.id,now))<petHatchGames)fail(`还没孵好，要打满 ${petHatchGames} 局`);
- pet.hatchedAt=now;pet.affinity+=petHatchAffinity;h.nest=undefined;
+ pet.hatchedAt=now;gainPetAffinity(pet,petHatchAffinity);h.nest=undefined;
  // 在仓库孵出来的：背包有空位就进背包，满了先留在仓库（2026-12-13）
  settlePetSlots(h,storageClock(s,p,now));
  if(!carriedPetId(h)&&bagPets(h).includes(pet))h.carry=[...(h.carry??[]),{petId:pet.id,at:now}];
@@ -400,26 +400,34 @@ export function petRename(s:State,a:Account,input:unknown){
  const c=petRenameInput.parse(input),p=member(s,a,'给灵宠起名'),pet=petOf(p,c.petId);
  pet.name=c.name;return pet;
 }
+/** 灵果还会回血。只服够升级或回血所需的数量，避免库存白扣。 */
+function fruitForHealing(s:State,p:Player,pet:PetRecord,now:number,counted?:readonly RatedGame[]){
+ if(!pet.hatchedAt||!pet.fight)return 0;
+ const {hp,max}=petHp(pet,p.pets,counted??gamesOf(s,p.id,now),now,hpRate(s));
+ return Math.max(0,Math.ceil((max-hp-.5)/(max*battleRecovery.fruit)));
+}
 /** 照顾灵宠：客户端攒几次再一起报，服务器按当天上限截断。灵果先用当天免费的，再用买来存着的。返回实际加的亲密度。 */
 export function petCare(s:State,a:Account,input:unknown,now:number){
  const c=petCareInput.parse(input),p=member(s,a,'照顾灵宠'),pet=petOf(p,c.petId),day=petDay(now);
  if(!pet.hatchedAt)fail('灵蛋还没破壳');home(pet,now);
- const care=pet.care?.day===day?{...pet.care}:{day};let gain=0,freeGain=0;
+ const care=pet.care?.day===day?{...pet.care}:{day},room=affinityRemaining(petAffinityOf(pet),pet.kind);let gain=0,freeGain=0;
+ const support=supportActive(s,p.pets);
+ const earned=()=>gain+(support?supportBonus(pet,freeGain):0);
  for(const kind of petCareKinds){
-  const want=c[kind]??0,rule=petCareRules[kind],used=care[kind]??0,free=Math.max(0,Math.min(want,rule.max-used));
+  const rule=petCareRules[kind],used=care[kind]??0;
+  const toTrain=Math.ceil(Math.max(0,room-earned())/rule.gain),requested=c[kind]??0;
+  const useful=Math.max(toTrain,kind==='fruit'&&requested>toTrain&&toTrain<Math.ceil(1/battleRecovery.fruit)?fruitForHealing(s,p,pet,now):0),want=Math.min(requested,useful);
+  const free=Math.max(0,Math.min(want,rule.max-used));
   // bought 灵果 go past the day's free ones; the day's count then runs above the limit
   const bought=kind==='fruit'?Math.min(want-free,p.pets?.fruits??0):0,take=free+bought;
   if(bought)p.pets!.fruits=(p.pets!.fruits??0)-bought;
   if(take){care[kind]=used+take;gain+=take*rule.gain;freeGain+=free*rule.gain}
  }
- const support=gain>0&&supportActive(s,p.pets);
- if(support){
-  gain+=supportBonus(pet,freeGain);
-  recordSupportDay(s,a,p,now,day);
- }
- pet.care=care;pet.affinity+=gain;
- if(support)graduate(p.pets!,now);
- return gain;
+ if(!gain)return 0;
+ const gained=gainPetAffinity(pet,earned());
+ pet.care=care;
+ if(support&&gained){recordSupportDay(s,a,p,now,day);graduate(p.pets!,now)}
+ return gained;
 }
 /** 买化形丹：扣羽币，收进储物戒。同一请求编号重发不重复扣费。 */
 export function petPillBuy(s:State,a:Account,input:unknown,now:number){
@@ -480,10 +488,13 @@ export function petPeachFeed(s:State,a:Account,input:unknown,now:number){
  const c=petPeachFeedInput.parse(input),p=member(s,a,'喂蟠桃'),h=holding(p),pet=petOf(p,c.petId);
  if(s.audits.some(x=>x.actor===a.id&&x.action==='petPeachFeed'&&(x.changes as {requestId?:string}|undefined)?.requestId===c.requestId))return pet;
  if(!pet.hatchedAt)fail('灵蛋还没破壳');home(pet,now);
- if(petLevelOf(pet)>=petMaxLevel)fail(`它已经 Lv.${petMaxLevel}，亲密满了`);
+ const left=affinityRemaining(petAffinityOf(pet),pet.kind);
+ if(!left)fail(petTrainingCapMessage);
+ const maxQuantity=Math.ceil(left/petPeachItem.gain);
+ if(c.quantity>maxQuantity)fail(`到达培养上限最多需要 ${maxQuantity} 个${petPeachItem.name}，请减少数量`);
  const held=h.peaches??0;if(held<c.quantity)fail(`储物戒里只有 ${held} 个${petPeachItem.name}`);
- const from=petLevelOf(pet),gain=c.quantity*petPeachItem.gain;
- h.peaches=held-c.quantity;pet.affinity+=gain;
+ const from=petLevelOf(pet),gain=gainPetAffinity(pet,c.quantity*petPeachItem.gain);
+ h.peaches=held-c.quantity;
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petPeachFeed',reason:`喂${petPeachItem.name} ${c.quantity} 个，亲密 +${gain}`,changes:{playerId:p.id,petId:pet.id,quantity:c.quantity,gain,fromLevel:from,toLevel:petLevelOf(pet),requestId:c.requestId}});
  return pet;
 }
@@ -607,7 +618,7 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
    // 攻击、防御、气血上限 now and at the next stage (what a 破境丹 or growing up brings)
    ...(stage==='egg'?{}:{nature,stats:stats(stage as FightStage),...(stage==='ascend'?{}:{nextStats:stats(stage==='baby'?'adult':'ascend')})}),
    // 喂同种灵宠: the duplicates that may be fed to it, and the 亲密 the next level needs
-   foods:foodsFor(h,pet,now),...(level<petMaxLevel?{nextAffinity:affinityFor(level+1,pet.kind)}:{}),
+   foods:foodsFor(h,pet,now),...(level<petTrainingMaxLevel?{nextAffinity:affinityFor(level+1,pet.kind)}:{}),fruitForHealing:p&&affinityRemaining(petAffinityOf(pet),pet.kind)<Math.ceil(1/battleRecovery.fruit)*petCareRules.fruit.gain?fruitForHealing(s,p,pet,now,counted):0,
    care:Object.fromEntries(Object.keys(petCareRules).map(k=>[k,pet.care?.day===day?pet.care[k as keyof typeof petCareRules]??0:0])),
    // 卖蛋: what this egg sells for, half of what was paid for it
    ...(stage==='egg'&&pet.source!=='support'&&pet.source!=='gift'&&pet.source!=='raid'?{sellPrice:eggSellPriceOf(s,pet)}:{})};
@@ -647,7 +658,7 @@ function notFood(h:PetHolding,food:PetRecord,now:number,forBreak=false){
  * 同一种的翻倍（feedGainOf）；已破壳的仍只能喂给同一种。 */
 export const canFeedOn=(food:Pick<PetRecord,'kind'|'hatchedAt'>,pet:Pick<PetRecord,'kind'>)=>food.hatchedAt?food.kind===pet.kind:sameElement(food.kind,pet.kind);
 /** The duplicates in the bag, and the eggs of the same 属性 in the warehouse, that may be fed to this pet. */
-const foodsFor=(h:PetHolding|undefined,pet:PetRecord,now:number)=>{if(!h||!pet.hatchedAt||activeCapture(pet,now)||petLevelOf(pet)>=petMaxLevel)return [];const {bag,stored}=petSlots(h);return [...bag,...stored.filter(x=>!x.hatchedAt)].filter(x=>x.id!==pet.id&&canFeedOn(x,pet)&&!notFood(h,x,now)).map(x=>x.id)};
+const foodsFor=(h:PetHolding|undefined,pet:PetRecord,now:number)=>{if(!h||!pet.hatchedAt||activeCapture(pet,now)||petLevelOf(pet)>=petTrainingMaxLevel)return [];const {bag,stored}=petSlots(h);return [...bag,...stored.filter(x=>!x.hatchedAt)].filter(x=>x.id!==pet.id&&canFeedOn(x,pet)&&!notFood(h,x,now)).map(x=>x.id)};
 export function petFeed(s:State,a:Account,input:unknown,now:number){
  const c=petFeedInput.parse(input),p=member(s,a,'喂灵宠'),h=holding(p);
  if(s.audits.some(x=>x.action==='petFeed'&&x.actor===a.id&&(x.changes as {requestId?:string}|undefined)?.requestId===c.requestId))return petOf(p,c.petId);
@@ -655,11 +666,11 @@ export function petFeed(s:State,a:Account,input:unknown,now:number){
  if(pet.id===food.id)fail('不能喂给它自己');
  if(!canFeedOn(food,pet))fail(food.hatchedAt?'已破壳的灵宠只能喂给同一种的灵宠':`灵蛋只能喂给同属性的灵宠：${petInfo(food.kind)?.label??'这颗蛋'}是${petInfo(food.kind)?.element}属性，${petInfo(pet.kind)?.label??'它'}是${petInfo(pet.kind)?.element}属性`);
  if(!pet.hatchedAt)fail('要喂给已经破壳的灵宠');
- if(petLevelOf(pet)>=petMaxLevel)fail(`它已经满级（Lv.${petMaxLevel}），不用再喂了`);
+ if(petLevelOf(pet)>=petTrainingMaxLevel)fail(petTrainingCapMessage);
  home(pet,now);
  const why=notFood(h,food,now);if(why)fail(why);
  const before=petLevelOf(pet);
- const affinity=petAffinityOf(pet),gain=feedGainOf({kind:food.kind,hatched:!!food.hatchedAt},pet);pet.affinity+=fedAffinity(affinity,pet.kind,gain)-affinity;
+ const gain=gainPetAffinity(pet,feedGainOf({kind:food.kind,hatched:!!food.hatchedAt},pet));
  const fromNest=h.nest===food.id;
  removePet(h,food,storageClock(s,p,now));
  // 喂掉孵化巢里的蛋：巢空出来，换上仓库里下一颗没孵的

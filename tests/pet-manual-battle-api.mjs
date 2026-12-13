@@ -55,6 +55,7 @@ async function enter(id,battleId){
 const day=86400000;
 const pet=(id,kind,extra={})=>({id,kind,at:api.coinEpoch-30*day,source:'draw',affinity:0,hatchedAt:api.coinEpoch-20*day,grownAt:api.coinEpoch-10*day,...extra});
 const mine=s=>s.players.find(p=>p.id==='p1');
+const recipients=id=>db.sql.prepare("SELECT account_id AS recipient FROM pet_attack_inbox WHERE json_extract(payload,'$.battleId')=?").all(id).map(row=>row.recipient);
 
 try{
  const s=api.coinFixture();
@@ -72,6 +73,7 @@ try{
  const theirs=m.defenders[0].petId;
  assert.ok(mine(stored).pets.items.find(x=>x.id==='a1').battleUntil>clock);assert.ok(stored.players.find(p=>p.id==='p2').pets.items.find(x=>x.id===theirs).battleUntil>clock);
  assert.equal(mine(stored).pets.battles,undefined,'no record and no sortie yet');
+ assert.deepEqual(recipients(m.id),[],'开房还不发守家战报');
  r=await post('member1','petBattle',{targetId:'p2',petId:'a2'});assert.equal(r.status,400);assert.match((await r.json()).error,/没打完/);
 
  // only the one who set out gets in; the room has both sides and the seed, the page never sees the random numbers
@@ -106,11 +108,13 @@ try{
  assert.deepEqual([again.sides[0].pets.map(x=>x.hp),again.sides[1].pets.map(x=>x.hp)],log.team.ends);assert.equal(again.end.winner,log.winner);
  // settled once: the room asked again changes nothing
  const revision=stored.revision;await room.alarm();assert.equal((await api.load()).revision,revision);
+ assert.deepEqual(recipients(m.id),['member2'],'手动房间完成和重复 alarm 只发给守方一次');
 
  // a fight left open too long (its room never opened) is played out before the next sortie
  clock+=day;
  r=await post('member1','petBattle',{targetId:'p2',petId:'a2',manual:true});assert.equal(r.status,200,await r.clone().text());
  const left=mine(await api.load()).pets.manual;assert.ok(left);
+ assert.deepEqual(recipients(left.id),[]);
  clock+=15*60000;
  // fresh pets on both sides, so this sortie itself can go ahead whatever the first fights left behind
  r=await post('member1','petBattle',{targetId:'p3',petId:'a3'});assert.equal(r.status,200,await r.clone().text());
@@ -127,11 +131,14 @@ try{
  db.injectFailure(q=>q.startsWith('INSERT INTO players'));
  try{assert.equal((await badMove()).status,503)}finally{db.injectFailure(null)}
  assert.equal(mine(await api.load()).pets.manual.id,expired.id,'事务失败后战斗仍待结算');
+ assert.deepEqual(recipients(expired.id),[],'失败的补结算也回滚通知');
  r=await badMove();assert.equal(r.status,400);
  const saved=await api.load();
  assert.equal((await badMove()).status,400);
  assert.deepEqual(await api.load(),saved,'失败的新出征重试不会再次结算');
  assert.equal(mine(saved).pets.battles.filter(b=>b.id===expired.id).length,1);
+ assert.deepEqual(recipients(left.id),['member2'],'超时后继续出征，没有漏掉上一场');
+ assert.deepEqual(recipients(expired.id),['member2'],'超时后失败的新出征不会重发上一场');
  stored=await api.load();
  assert.equal(mine(stored).pets.manual,undefined);assert.ok(mine(stored).pets.battles.some(b=>b.id===expired.id&&b.team.moves[0].type==='auto'),'played out for them');
  clock+=day;

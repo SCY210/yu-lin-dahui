@@ -1,0 +1,111 @@
+'use client';
+import {useCallback,useEffect,useId,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
+import {petCatalog,petHatchGames,petStageNames} from '../lib/domain/pet-catalog';
+import {battleInfo,isTrialKind,practiceBeasts,type BattleKind} from '../lib/domain/pet-trial';
+import {PetMark} from './pet-mark';
+import './pet-book-forms.css';
+
+type Entry=(typeof petCatalog)[number];
+const forms=['baby','adult','ascend'] as const;
+type Form=typeof forms[number];
+type Preview={kind:BattleKind;initial:Form};
+type BookProps={listed:Entry[];summary:ReactNode;describe:(pet:Entry)=>ReactNode;owned:ReadonlySet<string>};
+const pages=['收藏图鉴','限定预览','山海试用'] as const;
+
+/** 收藏和获得途径仍取自原图鉴。另两册只看造型，不把试用兽或赠予限定宠算进蛋池。 */
+export default function PetBookForms({listed,summary,describe,owned}:BookProps){
+ const [page,setPage]=useState(0),[preview,setPreview]=useState<Preview|null>(null);
+ const limited=petCatalog.filter(c=>c.pool==='gift'&&!listed.some(p=>p.id===c.id));
+ const close=useCallback(()=>setPreview(null),[]);
+ const entries=page===0?listed:page===1?limited:practiceBeasts;
+ const group=useId();
+ return <>
+  <div className="pet-book-pages" role="group" aria-label="图鉴分册">{pages.map((title,i)=>
+   <button key={title} type="button" aria-pressed={page===i} onClick={()=>setPage(i)}>{title}</button>)}</div>
+  <p className="pet-note" aria-live="polite">{page===0?summary:page===1?'限定灵宠仅展示造型，不计入收藏图鉴。':'山海八兽仅供演武场试用，不能获取，不计入收藏。'}</p>
+  <div className="pet-book-list">{entries.map(c=>{
+   const missing=page===0&&!owned.has(c.id);
+   return <button type="button" className={'pet-card pet-book-row'+(missing?' missing':'')} key={c.id}
+    aria-label={'预览'+c.label+'形态'} aria-describedby={group+c.id} aria-haspopup="dialog"
+    onClick={e=>{
+     const mark=(e?.target as HTMLElement|undefined)?.closest('[data-form]')?.getAttribute('data-form');
+     setPreview({kind:c.id,initial:forms.find(s=>s===mark)??'baby'});
+    }}>
+    <span className="pet-book-forms" aria-hidden="true">{forms.map(stage=>
+     <span key={stage} data-form={stage} title={petStageNames[stage]}><PetMark kind={c.id} stage={stage} size="ring"/></span>)}</span>
+    <span id={group+c.id}>{page===0&&c.pool!=='practice'?describe(c):<><b>{c.label}</b><small>{c.element} · {page===2?'仅供试用':'仅供预览'}</small></>}</span>
+    <span className="pet-book-open" aria-hidden="true">预览</span>
+   </button>;
+  })}</div>
+  {preview&&<FormDialog {...preview} close={close}/>}
+ </>;
+}
+
+function sharedModel(kind:BattleKind){
+ if(kind==='arceus')return '三个阶段保留同一原形，体型比例和站姿不同。';
+ if(kind==='psyduck')return '幼崽和成年共用造型，比例和动作不同；化形后变为哥达鸭。';
+ if(kind==='puni')return '三个阶段共用原形，体型、材质和光环随成长变化。';
+}
+
+/** 只接受名录种类和阶段。没有玩家数据、照顾队列、练习次数或升阶入口。 */
+function FormDialog({kind,initial,close}:Preview&{close:()=>void}){
+ const dialog=useRef<HTMLDialogElement>(null),frame=useRef<HTMLIFrameElement>(null);
+ const [stage,setStage]=useState(initial),[ready,setReady]=useState(false),[failure,setFailure]=useState('');
+ const [model,setModel]=useState<{id:string;note:string}|null>(null);
+ const label=battleInfo(kind)!.label,title=useId(),group=useId();
+ const id='book-'+kind+'-'+stage,shown=!failure&&model?.id===id;
+ const source='/lingchong/stage.html?book=1'+(isTrialKind(kind)?'&trial='+kind:'');
+ useLayoutEffect(()=>{
+  const box=dialog.current;if(!box)return;
+  const opener=document.activeElement;
+  box.showModal();
+  return ()=>{box.close();if(opener instanceof HTMLElement)opener.focus({preventScroll:true})};
+ },[]);
+ useLayoutEffect(()=>{
+  const receive=(e:MessageEvent)=>{
+   if(!frame.current||e.origin!==location.origin||e.source!==frame.current.contentWindow)return;
+   const msg=e.data;
+   if(msg?.type==='lc:ready')setReady(true);
+   if(msg?.type==='lc:bookShown'&&msg.id===id)setModel({id,note:typeof msg.note==='string'?msg.note:''});
+   if(msg?.type==='lc:nowebgl')setFailure('此设备不支持 3D，已显示形态图。');
+   if(msg?.type==='lc:unavailable'&&(!msg.id||msg.id===id))setFailure('模型暂未加载，已显示形态图。');
+   if(msg?.type==='lc:bookClose')close();
+  };
+  addEventListener('message',receive);
+  return ()=>removeEventListener('message',receive);
+ },[id,close]);
+ useEffect(()=>{
+  if(!ready||failure)return;
+  frame.current?.contentWindow?.postMessage({type:'lc:state',visitor:true,pet:{
+   id,kind,stage,name:label,hatch:petHatchGames,inNest:false,canHatch:false,care:{}
+  }},location.origin);
+ },[ready,failure,id,kind,stage,label]);
+ useEffect(()=>{
+  if(shown||failure)return;
+  const timer=setTimeout(()=>setFailure('模型加载超时，已显示形态图。'),15000);
+  return ()=>clearTimeout(timer);
+ },[id,shown,failure]);
+ return <dialog className="pet-form-dialog" aria-labelledby={title} ref={dialog} onCancel={e=>{e.preventDefault();close()}}
+  onClick={e=>{if(e.target===e.currentTarget)close()}}>
+  <div className="pet-form-inner">
+   <header><div><small>{isTrialKind(kind)?'山海试用 · 不可获取':'灵宠图鉴 · 形态预览'}</small><h3 id={title}>{label}</h3></div>
+    <button className="pet-form-close" type="button" onClick={close} aria-label="关闭形态预览">关闭</button></header>
+   <div className="pet-form-scene" aria-busy={!shown&&!failure}>
+    {!failure&&<iframe ref={frame} src={source} title={label+' · '+petStageNames[stage]+'造型'} />}
+    {!shown&&<div className="pet-form-poster"><PetMark kind={kind} stage={stage} size="entry"/>
+     <span role="status">{failure||'正在加载造型…'}</span>
+     {failure&&<button type="button" onClick={()=>{setReady(false);setFailure('')}}>重试 3D</button>}</div>}
+   </div>
+   <div className="pet-form-switch" role="radiogroup" aria-label="选择形态">
+    {forms.map(form=><label key={form}>
+     <input type="radio" name={group} value={form} checked={form===stage} onChange={()=>{setModel(null);setStage(form)}}/>
+     <span><PetMark kind={kind} stage={form} size="ring"/>{petStageNames[form]}</span>
+    </label>)}
+   </div>
+   <div className="pet-form-caption" aria-live="polite">
+    {shown&&model.note&&<p>{model.note}</p>}
+    <small>{sharedModel(kind)||'仅供预览，不影响实际成长。'}{shown?' 拖动可旋转。':''}</small>
+   </div>
+  </div>
+ </dialog>;
+}
