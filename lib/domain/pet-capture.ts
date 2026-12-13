@@ -2,7 +2,7 @@ import {z} from 'zod';
 import {isClubOwner} from './ownership';
 import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {bagPets,receivePet,removePet} from './pet-storage';
-import {pickedOwnPet,heldBy,isHiddenPet,holding,member,petDay,petOf,petStage} from './pets';
+import {storageClock,pickedOwnPet,heldBy,isHiddenPet,holding,member,petDay,petOf,petStage} from './pets';
 import {madridWeek} from './pet-buffs';
 import {petHoldLimit,petAffinityOf,petLevelOf,type PetHolding,type PetRecord} from './pet-catalog';
 import {activeCapture,captureEnd,captureMs,captureRules,ropeKindIds,ropeOf,ropeRemoved} from './pet-capture-rules';
@@ -86,9 +86,9 @@ export function petRope(s:State,a:Account,input:unknown,now:number,random:()=>nu
  else result=random()<chance?(keep?'taken':'caught'):'broke';
  if(result==='taken'){
   // 夺灵索: out of the owner's ring and into the thrower's for good; its old name goes with the old owner
-  removePet(qh,pet);carryAnother(qh,pet,now);
+  removePet(qh,pet,storageClock(s,q,now));carryAnother(qh,pet,now);
   pet.name=undefined;pet.alert=undefined;pet.taken=[...(pet.taken??[]).slice(-9),{from:q.id,by:p.id,at:now}];
-  receivePet(h,pet);
+  receivePet(h,pet,storageClock(s,p,now));
  }else if(result==='caught'){
   pet.captures=[...(pet.captures??[]).slice(-9),{by:p.id,at:now,until:now+captureMs,lv:petLevelOf(pet),petId:log.attacker.petId,battleId:log.id}];
   carryAnother(qh,pet,now);

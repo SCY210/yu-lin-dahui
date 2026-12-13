@@ -134,7 +134,7 @@ export type PetRecord={id:string;kind:PetKind;
  hatchedAt?:number;grownAt?:number;ascendedAt?:number;affinity:number;
  /** 百级起点：历史亲密不删；offset 不再参与升级，之后新增的亲密照常累计。只建立一次。 */levelBaseline?:{version:1;at:number;affinity:number;offset:number;/** 修正重复换算放大的亲密（lib/domain/pet-level-inflation.ts）的时间。 */fixedAt?:number};
  /** Today's care counts (Madrid day), clamped to petCareRules. */care?:{day:string}&Partial<Record<PetCareKind,number>>;
- /** 斗法 (lib/domain/pet-battle.ts): 气血 as recorded at `at`; it recovers from there with time and games. */fight?:{hp:number;at:number};
+ /** 斗法 (lib/domain/pet-battle.ts): 气血 as recorded at `at`; it recovers from there with time and games. */fight?:{hp:number;at:number;/** 待机时固定气血，出库再从该时刻算起。 */paused?:true};
  /** When it last fought, either side: it rests for battleRestMs. */fought?:number;
  /** 首领战：正在打的那一场到这个时候才结算（lib/domain/pet-raid.ts），之前不能出征、被挑战或约战。 */raidUntil?:number;
  /** 自己出招的斗法（2026-12-13，lib/domain/pet-manual-battle.ts）：两边上场的到打完或这个时候为止都在斗法里。 */battleUntil?:number;

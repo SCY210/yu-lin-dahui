@@ -306,8 +306,7 @@ test('同种灵蛋当破境丹用：不花羽币、蛋没了；别种、已破�
  assert.equal(petStage(pet),'adult');assert.ok(!p.pets!.items.some(x=>x.id==='same'));assert.ok(p.pets!.items.some(x=>x.id==='same2'),'one egg for one request');
  assert.equal(treasureBalance(s,'B'),0,'no 羽币');assert.equal(s.audits.filter(x=>x.action==='petBreak').length,1);
  assert.equal(s.audits.find(x=>x.action==='petBreak')?.reason,'用同种灵蛋破境');
- assert.throws(()=>use('same2'),/取回背包/);
- petStorage(s,m,{takeId:'same2'},t0+hour);
+ assert.ok(view(s,'B',t0+hour).items.some(x=>x.id==='same2'),'破境消耗背包灵蛋后自动补位');
  use('same2');assert.equal(petStage(pet),'ascend','no 化形丹 needed');
 });
 
@@ -550,7 +549,7 @@ test('喂同种灵宠: a duplicate fed to a hatched pet of the same kind gives e
  assert.equal(s.audits.filter(x=>x.action==='petFeed').length,1,'once per request');
  await apply(s,b,'petFeed',{petId:main.id,foodId:egg.id,requestId:crypto.randomUUID()},t0);
  assert.equal(main.affinity,950,'an egg of the same kind counts double (2026-12-13): 350 + 600');assert.equal(petLevel(main.affinity,'fire'),9);
- petStorage(s,b,{takeId:otherEgg.id},t0);
+ assert.ok(view(s,'B',t0).items.some(x=>x.id===otherEgg.id),'喂养后仓库中的灵蛋自动补入背包');
  // 灵蛋不限种类: a 灵雀 egg fed to the 灵狸
  await apply(s,b,'petFeed',{petId:main.id,foodId:otherEgg.id,requestId:crypto.randomUUID()},t0);
  assert.equal(main.affinity,1250);assert.ok(!p.pets!.items.some(x=>x.id===otherEgg.id));

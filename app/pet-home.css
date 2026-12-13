@@ -200,6 +200,7 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
 .pet-warehouse p{margin:0}
 .pet-store-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,144px),1fr));gap:8px;min-width:0}
 .pet-store-card{display:grid;grid-template-columns:minmax(0,1fr);align-content:space-between;gap:10px;padding:12px 9px 9px;border-radius:14px;border:1px solid var(--border);background:var(--card);min-width:0}
+.pet-store-hp{font-size:12px;color:var(--muted-foreground);font-variant-numeric:tabular-nums}
 .pet-store-card .pet-option{gap:6px}
 .pet-store-card .pet-option b{font-size:14px}
 .pet-store-card .pet-option>span{gap:3px}

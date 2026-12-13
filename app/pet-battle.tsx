@@ -320,12 +320,12 @@ export function PetOwnerTools({data,open,busy}:{data:ClubData;open:CardContext['
  return battle?.owner?<OwnerTools data={data} battle={battle} open={open} busy={busy}/>:null;
 }
 function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;open:CardContext['open'];busy:boolean}){
- const reviveAll=()=>open('赏赐全员回满','petReviveAll',{},[],()=>({}),'所有球友的每只破壳灵宠马上回满气血、解除重伤，不用他们的还魂丹，也不扣羽币。球友打开网站时会收到宗门赏赐提醒。会记入宗门事务记录。');
+ const reviveAll=()=>open('赏赐全员回满','petReviveAll',{},[],()=>({}),'所有球友背包中的破壳灵宠马上回满气血、解除重伤，不用他们的还魂丹，也不扣羽币。球友打开网站时会收到宗门赏赐提醒。会记入宗门事务记录。');
  // 宗主恢复一位球友的灵宠 (petRevivePlayer): pick the member; the hurt ones are listed first
  const targets=battle.reviveTargets??[];
  const reviveOne=()=>open('恢复球友灵宠','petRevivePlayer',{playerId:targets[0]?.playerId??''},[
    {key:'playerId',label:'球友',type:'select',options:targets.map(t=>[t.playerId,`${t.name}（${t.pets} 只${t.wounded?`，${t.wounded} 只重伤`:t.hurt?`，${t.hurt} 只没满血`:'，都满血'}）`])}],
-  x=>({playerId:String(x.playerId)}),'这位球友的每只破壳灵宠（包括正被羁押的）马上回满气血、解除重伤，不用这位球友的还魂丹，也不扣羽币。只有这位球友会收到宗门赏赐提醒。会记入宗门事务记录。');
+  x=>({playerId:String(x.playerId)}),'这位球友背包中的破壳灵宠马上回满气血、解除重伤，不用这位球友的还魂丹，也不扣羽币。只有这位球友会收到宗门赏赐提醒。会记入宗门事务记录。');
  // 宗主重置出征和防守次数 (petBattleReset): tick the members, all ticked at first (全选 / 清空); all of them means everyone
  const resetOptions:[string,string][]=(battle.reviveTargets??[]).map(t=>[t.playerId,t.name]);
  const reset=()=>open('重置出征和防守次数','petBattleReset',{playerIds:resetOptions.map(o=>o[0])},[{key:'playerIds',label:'重置哪些球友',type:'checklist',options:resetOptions,selectAll:true}],
@@ -339,7 +339,7 @@ function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;ope
   x=>{const [playerId,petId]=String(x.pet).split('|'),level=x.level===''||x.level===undefined||x.level===null?undefined:Number(x.level);
    if(!x.stage&&level===undefined)throw new Error('请选品阶或填亲密等级');
    return {playerId,petId,...(x.stage?{stage:String(x.stage)}:{}),...(level!==undefined?{level}:{})}},
-  '只升不降：不看局数和亲密，不用化形丹，也不扣任何人的羽币。升品阶后气血回满、解除重伤。亲密直接设到那一级的起点。会记入宗门事务记录。');
+  '只升不降：不看局数和亲密，不用化形丹，也不扣任何人的羽币。背包灵宠升品阶后气血回满、解除重伤，仓库灵宠保留原气血。亲密直接设到那一级的起点。会记入宗门事务记录。');
  const fruit=data.treasureShop.pets.fruit,eggPrice=data.treasureShop.pets.eggPrice,pokePrice=data.treasureShop.pets.pokeEgg?.price,kunlunPrice=data.treasureShop.pets.kunlunEgg?.price,quickenPrice=data.treasureShop.pets.quicken?.price,wisdomPrice=battle.learning?.wisdom.price,peachPrice=data.treasureShop.pets.peach?.price,naturePrice=data.treasureShop.pets.natureItem?.price;
  const prices=()=>open('灵宠道具价格','petPotionPrice',{heal:battle.potions.heal.price,revive:battle.potions.revive.price,...(fruit?{fruit:fruit.price}:{}),...(eggPrice!==undefined?{egg:eggPrice}:{}),...(pokePrice!==undefined?{pokeEgg:pokePrice}:{}),...(kunlunPrice!==undefined?{kunlunEgg:kunlunPrice}:{}),...(quickenPrice!==undefined?{quicken:quickenPrice}:{}),...(wisdomPrice!==undefined?{wisdom:wisdomPrice}:{}),...(peachPrice!==undefined?{peach:peachPrice}:{}),...(naturePrice!==undefined?{nature:naturePrice}:{}),...(battle.buffs?{raidBuff:battle.buffs.raid.price,regenBuff:battle.buffs.regen.price}:{})},[
    {key:'heal',label:`${battle.potions.heal.name}价格（羽币）`,type:'number',min:1,max:100000,step:1},{key:'revive',label:`${battle.potions.revive.name}价格（羽币）`,type:'number',min:1,max:100000,step:1},

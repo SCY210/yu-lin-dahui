@@ -44,7 +44,7 @@ function useQueue(run:PetRun){
 const ringRank=(p:Pet)=>p.stage==='egg'?(p.inNest?2:3):p.carried?0:1;
 const ringOrder=(items:Pet[])=>[...items].sort((a,b)=>ringRank(a)-ringRank(b));
 type BattleView=NonNullable<PetsView['battle']>;
-/** 存取沿用确认面板。目标已满时让道友选择互换对象，一次提交完成两边的移动。 */
+/** 背包优先放满，两个入口共用同一个互换确认面板。 */
 type Stored=PetsView['storage'][number];
 type StorageProps={pets:PetsView;open:Props['open'];busy:boolean};
 const storageName=(x:Stored)=>x.stage==='egg'?label(x.kind)+'灵蛋':x.name||label(x.kind);
@@ -52,35 +52,35 @@ const storageNote=(x:Stored)=>x.stage==='egg'?(x.hatch?'已孵 '+half(x.hatch)+'
 function storageFull(pets:PetsView){return (pets.storage?.length??0)>=petStorageLimit}
 function bagFull(pets:PetsView){return pets.items.length>=petBagLimit}
 function storageAction({pets,open}:StorageProps,x:Stored,store:boolean){
- const swap=store?storageFull(pets):bagFull(pets);
+ if(!bagFull(pets))return;
  const other:Stored[]=(store?pets.storage??[]:pets.items).filter(y=>!y.away);
  const key=store?'takeId':'storeId';
  const role=(y:Stored)=>[pets.nest===y.id?'孵化中':'',pets.items.some(z=>z.id===y.id&&z.carried)?'携带中':'',pets.battle?.guards?.includes(y.id)?'守家':''].filter(Boolean).join(' · ');
  const note=(y:Stored)=>[storageNote(y),role(y)].filter(Boolean).join(' · ');
  const choice=other.find(y=>!role(y))??other[0];
- if(swap&&!choice)return;
+ if(!choice)return;
  const name='「'+storageName(x)+'」';
- const desc=swap?(store?'仓库已满，选一只取回背包，与'+name+'互换。':'背包已满，选一只存入仓库，换回'+name+'。')
-  :store?'将'+name+'存入仓库待机，保留等级、技能和成长记录。':'将'+name+'取回背包。';
- open(swap?'互换灵宠':store?'存入仓库':'取回背包','petStorage',
-  {[store?'storeId':'takeId']:x.id,...(swap?{[key]:choice.id}:{})},
-  swap?[{key,label:store?'从仓库取回':'从背包存入',type:'select',options:other.map(y=>[y.id,storageName(y)+' · '+note(y)]),
-   optionView:id=>{const y=other.find(o=>o.id===id)!;return <PetOption kind={y.kind} stage={y.stage} name={storageName(y)} note={note(y)}/>}}]:[],
-  v=>({...(v.storeId?{storeId:v.storeId}:{}),...(v.takeId?{takeId:v.takeId}:{})}),
-  desc+(store||swap?'入库会退出守家、停止携带或暂停孵化，保留已孵进度。':''));
+ const desc=store?'从仓库选一只，与背包里的'+name+'互换。':'从背包选一只，换回仓库里的'+name+'。';
+ open('互换灵宠','petStorage',
+  {[store?'storeId':'takeId']:x.id,[key]:choice.id},
+  [{key,label:store?'从仓库取回':'从背包存入',type:'select',options:other.map(y=>[y.id,storageName(y)+' · '+note(y)]),
+   optionView:id=>{const y=other.find(o=>o.id===id)!;return <PetOption kind={y.kind} stage={y.stage} name={storageName(y)} note={note(y)}/>}}],
+  v=>({storeId:v.storeId,takeId:v.takeId}),
+  desc+'入库会退出守家、停止携带或暂停孵化，保留已孵进度。');
 }
 function PetWarehouse(props:StorageProps){
- const {pets,busy}=props,stored=pets.storage??[],waiting=pets.waiting??[],swap=bagFull(pets);
+ const {pets,busy}=props,stored=pets.storage??[],waiting=pets.waiting??[];
  return <section className="pet-warehouse" aria-label="灵宠仓库">
   <div className="pet-store-head"><b>灵宠仓库 <span>{stored.length}/{petStorageLimit}</span></b><small>背包 {pets.items.length}/{petBagLimit}</small></div>
-  <p className="pet-note">仓库里的灵宠待机，不出战、不守家。{swap?'背包已满，可直接互换。':'取回背包后可互动、配招或孵化。'}</p>
+  <p className="pet-note">背包优先放满 {petBagLimit} 只，灵蛋也占一格。仓库里的灵宠不出战、不守家，气血和重伤恢复暂停。{stored.length>0&&'背包有空位时，按下方顺序自动补齐。'}</p>
   {waiting.length>0&&<p className="pet-store-wait">待安置 {waiting.length} 只 · 腾出空位后自动放入<br/>{waiting.map(storageName).join('、')}</p>}
   {stored.length?<div className="pet-store-grid">{stored.map(x=>
    <div className="pet-store-card" key={x.id}>
     <PetOption kind={x.kind} stage={x.stage} name={storageName(x)} note={storageNote(x)}/>
-    <button className="secondary" type="button" disabled={busy||x.away||(swap&&pets.items.every(p=>p.away))}
-     onClick={()=>storageAction(props,x,false)}>{x.away?'暂时无法取回':swap?'换入背包':'取回背包'}</button>
-   </div>)}</div>:<div className="pet-store-empty"><b>仓库空着</b><span>在背包选中灵宠或灵蛋，点「存入仓库」。</span></div>}
+    {x.health&&<small className="pet-store-hp">气血 {x.health.hp}/{x.health.max}{x.health.hp<x.health.max?' · 暂停恢复':''}</small>}
+    <button className="secondary" type="button" disabled={busy||x.away||!bagFull(pets)||pets.items.every(p=>p.away)}
+     onClick={()=>storageAction(props,x,false)}>{x.away?'暂时无法互换':'换入背包'}</button>
+   </div>)}</div>:<div className="pet-store-empty"><b>仓库空着</b><span>从第 {petBagLimit+1} 只起自动入库，之后可与背包互换。</span></div>}
  </section>;
 }
 function RingStrip({pets,pet,battle,view,open,busy}:{pet:Pet|null;battle:BattleView|undefined;view:(id:string)=>void}&StorageProps){
@@ -103,9 +103,9 @@ function RingStrip({pets,pet,battle,view,open,busy}:{pet:Pet|null;battle:BattleV
     {tags.length>0&&<span className="pet-chip-tags">{tags.map(([t,c])=><em key={t} className={c}>{t}</em>)}</span>}
     {all&&p.stats&&<small className="pet-ring-stats" aria-label="属性">{label(p.kind)} · 陪伴 {p.games} 局 · 攻击 {p.stats.atk} · 防御 {p.stats.def} · 气血 {p.stats.hp}</small>}
    </button>})}</div>}
-  {pet&&<div className="pet-store-row"><span>{title(pet)} · {pet.inNest?'孵化中':pet.carried?'携带中':storageNote(pet)}</span>
-   <button className="secondary" type="button" disabled={busy||pet.away||(storageFull(pets)&&pets.storage.every(y=>y.away))}
-    onClick={()=>storageAction({pets,busy,open},pet,true)}>{storageFull(pets)?'与仓库互换':'存入仓库'}</button></div>}
+  {pet&&bagFull(pets)&&!!pets.storage?.length&&<div className="pet-store-row"><span>{title(pet)} · {pet.inNest?'孵化中':pet.carried?'携带中':storageNote(pet)}</span>
+   <button className="secondary" type="button" disabled={busy||pet.away||pets.storage.every(y=>y.away)}
+    onClick={()=>storageAction({pets,busy,open},pet,true)}>与仓库互换</button></div>}
  </section>;
 }
 function pickView(pets:PetsView,wanted:string|null){
@@ -275,7 +275,7 @@ export function PetHome({data,open,run,busy=false}:Props){
    <div className="pet-pane" role="tabpanel" aria-label={tabs.find(([k])=>k===shown)?.[1]}>
     {shown==='pet'&&<RingStrip pets={pets} pet={pet} battle={battle} view={view} open={open} busy={busy}/>}
     {shown==='storage'&&<PetWarehouse pets={pets} open={open} busy={busy}/>}
-    {shown==='pet'&&(pet?<PetPanel pet={pet} pets={pets} open={open} busy={busy} balance={data.treasureShop.balance}/>:<p className="pet-note">背包空着。{pets.storage?.length?<button type="button" className="secondary" onClick={()=>setTab('storage')}>从仓库取回</button>:pets.canClaim?'先领取上面的免费灵蛋，':''}也可以在「商店」买一颗灵蛋。</p>)}
+    {shown==='pet'&&(pet?<PetPanel pet={pet} pets={pets} open={open} busy={busy} balance={data.treasureShop.balance}/>:<p className="pet-note">背包空着。{pets.canClaim?'先领取上面的免费灵蛋，':''}也可以在「商店」买一颗灵蛋。</p>)}
     {shown==='pet'&&pets.items.length>0&&<section className="pet-ring" aria-label="桌宠"><DeskPetSwitch items={pets.items}/></section>}
     {/* kept mounted on the other tabs too: a battle this member just started replays by itself when its record arrives */}
     <PetBattleSection data={data} open={open} run={run} busy={busy} viewId={pet?.id} active={shown==='battle'}/>
@@ -337,7 +337,7 @@ export function PetBook({data}:{data:ClubData}){
 function EggSellButton({pet,open,busy}:{pet:Pet;open:Props['open'];busy:boolean}){
  const price=pet.sellPrice;if(price===undefined||pet.source==='gift')return null;
  const ask=()=>open('卖灵蛋','petEggSell',{petId:pet.id},[],v=>({petId:v.petId}),
-  `把这颗${title(pet)}卖回宗门，得 ${count(price)} 羽币（买价的一半），背包空出一格。${pet.inNest||pet.hatch>0?'它的孵化进度会一起没了。':''}卖了就拿不回来。`);
+  `把这颗${title(pet)}卖回宗门，得 ${count(price)} 羽币（买价的一半），仓库有灵宠或灵蛋时会自动补位。${pet.inNest||pet.hatch>0?'它的孵化进度会一起没了。':''}卖了就拿不回来。`);
  return <button type="button" className="ghost" disabled={busy} onClick={ask}>{`卖掉 · 得 ${count(price)} 羽币`}</button>;
 }
 
@@ -356,7 +356,7 @@ function FeedButton({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open
  const ask=()=>open('喂灵宠','petFeed',{petId:pet.id,foodId:foods[0].id},[{key:'foodId',label:'喂掉哪一只',type:'select',
   options:foods.map(x=>[x.id,`${x.stage==='egg'?label(x.kind)+'灵蛋':title(x)} · ${petStageNames[x.stage]}${x.stage==='egg'?(x.kind===pet.kind?`（同种，+${double}）`:''):` Lv.${x.level}`}`]),
   optionView:id=>{const x=foods.find(y=>y.id===id)!;return <PetOption kind={x.kind} stage={x.stage} name={x.stage==='egg'?label(x.kind)+'灵蛋':title(x)} note={x.stage==='egg'?`灵蛋${x.kind===pet.kind?`（同种，亲密 +${double}）`:''}${x.hatch>0?` · 已孵 ${Math.round(x.hatch*10)/10} 局`:''}`:`${petStageNames[x.stage]} Lv.${x.level}`}/>}}],v=>({petId:v.petId,foodId:v.foodId}),
-  `把一只重复的${label(pet.kind)}或一颗灵蛋（任何一种都行）喂给「${title(pet)}」，加 ${petFeedAffinity} 亲密；喂同一种的${label(pet.kind)}灵蛋翻倍，加 ${double}。喂默认选的这只${result}。等级越高，升级所需亲密越多，可能需要喂多只才能升级。喂掉的那只就没了，它的亲密、局数和战绩都不会留下，背包空出一格。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。`);
+  `把一只重复的${label(pet.kind)}或一颗灵蛋（任何一种都行）喂给「${title(pet)}」，加 ${petFeedAffinity} 亲密；喂同一种的${label(pet.kind)}灵蛋翻倍，加 ${double}。喂默认选的这只${result}。等级越高，升级所需亲密越多，可能需要喂多只才能升级。喂掉的那只就没了，它的亲密、局数和战绩都不会留下，仓库有灵宠或灵蛋时会自动补位。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。`);
  return <ItemTile kind="egg" color={eggColor[foods[0].kind]} name={same?'喂同种':'喂灵蛋'} sub={`可喂 ${foods.length}`} label={`${same?'喂同种或灵蛋':'喂灵蛋'} · +${top>low?`${low}～${top}`:top} 亲密（可喂 ${foods.length} 只）`} disabled={busy} onClick={ask}/>;
 }
 
@@ -386,7 +386,7 @@ function BreakButton({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Pr
  const eggName=(x:Pet)=>`${label(x.kind)}灵蛋${x.hatch>0?`（已孵 ${Math.round(x.hatch*10)/10} 局）`:''}`;
  const useEgg=()=>open(`用同种灵蛋破境`,'petBreak',{petId:pet.id,eggId:eggs[0].id},eggs.length>1?[{key:'eggId',label:'用哪一颗',type:'select',options:eggs.map(x=>[x.id,eggName(x)]),
   optionView:id=>{const x=eggs.find(y=>y.id===id)!;return <PetOption kind={x.kind} stage={x.stage} name={eggName(x)} note="同种灵蛋"/>}}]:[],v=>({petId:v.petId,eggId:v.eggId}),
-  `用一颗${label(pet.kind)}灵蛋代替${item.name}，让「${title(pet)}」马上${to}，不用打满局数、不看亲密${pet.stage==='adult'?'，也不用化形丹':''}。${gain}${to==='化形'?'化形是最终形态，不能变回。':'成年后不能变回幼崽。'}用掉的灵蛋就没了${eggs.length>1?'':`（${eggName(eggs[0])}）`}，背包空出一格。`);
+  `用一颗${label(pet.kind)}灵蛋代替${item.name}，让「${title(pet)}」马上${to}，不用打满局数、不看亲密${pet.stage==='adult'?'，也不用化形丹':''}。${gain}${to==='化形'?'化形是最终形态，不能变回。':'成年后不能变回幼崽。'}用掉的灵蛋就没了${eggs.length>1?'':`（${eggName(eggs[0])}）`}，仓库有灵宠或灵蛋时会自动补位。`);
  const eggButton=eggs.length>0&&<ItemTile kind="egg" color={eggColor[pet.kind]} name="同种灵蛋" sub={`有 ${eggs.length} 颗`} label={`同种灵蛋破境 · 直接${to} · 有 ${eggs.length} 颗`} disabled={busy||pet.away} onClick={useEgg}/>;
  if(held>0)return <>{eggButton}<ItemTile kind="break" name={item.name} sub={`存 ${held}`} label={`${item.name} · 直接${to} · 储物戒里有 ${held} 颗`} disabled={busy||pet.away} onClick={take}/></>;
  return <>{eggButton}<ItemTile kind="break" name={item.name} sub={balance<item.price?'羽币不够':`${count(item.price)} 羽币`} label={`${item.name} · 直接${to} · ${count(item.price)} 羽币`} disabled={busy||pet.away||balance<item.price} onClick={take}/></>;
@@ -416,8 +416,8 @@ export function PotionCards({data,open,busy}:{data:ClubData;open:CardContext['op
 export function BuffCards({data,open,busy}:{data:ClubData;open:CardContext['open'];busy:boolean}){
  const battle=data.treasureShop.pets.battle,balance=data.treasureShop.balance,now=useMinuteClock();if(!battle?.buffs)return null;
  const on=battle.buffsOn??{raid:null,regen:null};
- const what={raid:'首领战伤害 ×2，1 小时',regen:'所有灵宠气血恢复 ×2，1 小时'};
- const more={raid:'这 1 小时里开打的每一场首领战，你的灵宠伤害翻倍（和宗主的攻击加成相乘）。',regen:'这 1 小时里你所有灵宠随时间回气血的速度翻倍；打球、灵果和丹药回的照旧。'};
+ const what={raid:'首领战伤害 ×2，1 小时',regen:'背包灵宠气血恢复 ×2，1 小时'};
+ const more={raid:'这 1 小时里开打的每一场首领战，你的灵宠伤害翻倍（和宗主的攻击加成相乘）。',regen:'这 1 小时里背包里的灵宠随时间回气血的速度翻倍；打球、灵果和丹药回的照旧。'};
  return <>{(['raid','regen'] as const).map(kind=>{const p=battle.buffs[kind],until=on[kind],active=!!until&&until>now,poor=balance<p.price;
   const left=active?Math.ceil((until-now)/60000):0,leftText=left>=60?`${Math.floor(left/60)} 小时 ${left%60} 分`:`${left} 分钟`;
   const buy=()=>open(`服用${p.name}`,'petBuff',{kind,expectedPrice:p.price},[],v=>({kind:v.kind,expectedPrice:v.expectedPrice}),

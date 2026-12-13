@@ -1,6 +1,6 @@
 import {clubOwnerId} from './ownership';
 import {isGuest} from './guests';
-import {newPet} from './pets';
+import {newPet,storageClock} from './pets';
 import {receivePet} from './pet-storage';
 import {petHoldLimit} from './pet-catalog';
 import {emptyState,type State} from './types';
@@ -25,7 +25,7 @@ function grantOnce(s:State,now:number,kind:'puni'|'feiyue'){
  if(!prior&&(p.pets?.items.length??0)>=petHoldLimit)return false;
  const pet=prior??newPet(kind,'gift',now,{giftedBy:owner.id});
  if(!prior){
-  const h=p.pets??={items:[]};receivePet(h,pet);
+  const h=p.pets??={items:[]};receivePet(h,pet,storageClock(s,p,now));
   if(!pet.storage&&!h.nest){h.nest=pet.id;pet.nestAt=now}
   s.audits.push({id:crypto.randomUUID(),at:now,actor:owner.id,action:'petGift',reason:kind==='puni'?'赠予专属灵蛋':'副宗主一次性赠予绯月九尾灵蛋',changes:{playerId:p.id,kind:pet.kind,petId:pet.id}});
  }

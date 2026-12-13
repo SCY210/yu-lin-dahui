@@ -220,20 +220,23 @@ try{
  await act(()=>poke[1].props.onClick());
  assert.equal(forms.at(-1).title,'购买宝可梦灵蛋');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{egg:'poke',expectedPrice:100});assert.ok(forms.at(-1).description.includes('皮卡丘 75%'));
  await act(()=>poke[0].props.onClick());assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{expectedPrice:300});
- // 背包与仓库双向存取。满员时在确认面板选一只互换，提交两个确切的编号。
+ // 背包与仓库只能双向互换，必须提交两只灵宠的编号。
  const lineup=Array.from({length:6},(_,i)=>pet({id:'slot'+i,stage:'adult',inNest:false,carried:i===0}));
- const waiting=pet({id:'box',name:'九霄',kind:'dragon',inNest:false,stage:'ascend',level:10});
+ const waiting=pet({id:'box',name:'九霄',kind:'dragon',inNest:false,stage:'ascend',level:10,health:{hp:32,max:180}});
  await mount(data({items:lineup,storage:[waiting]}));
  assert.ok(page().includes('灵宠背包 6/6'));assert.ok(!page().includes('九霄'));
- await act(()=>button('存入仓库').props.onClick());
+ assert.ok(!button('存入仓库'));
+ await act(()=>button('与仓库互换').props.onClick());
  assert.equal(forms.at(-1).action,'petStorage');
- assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{storeId:'slot0'});
- await showTab('仓库');assert.ok(page().includes('九霄'));assert.ok(page().includes('1/20'));
+ assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{storeId:'slot0',takeId:'box'});
+ await showTab('仓库');assert.ok(page().includes('九霄'));assert.ok(page().includes('1/20'));assert.ok(page().includes('气血 32/180 · 暂停恢复'));
  await act(()=>button('换入背包').props.onClick());
  const swap=forms.at(-1);assert.equal(swap.fields[0].options.length,6);
  assert.deepEqual(swap.convert({...swap.values,storeId:'slot2'}),{takeId:'box',storeId:'slot2'});
- await mount(data({items:[],storage:[waiting]}));await act(()=>button('从仓库取回').props.onClick());
- await act(()=>button('取回背包').props.onClick());assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{takeId:'box'});
+ for(const n of [1,5,6]){
+  await mount(data({items:lineup.slice(0,n)}));assert.ok(!button('存入仓库'));assert.ok(!button('与仓库互换'));
+  await showTab('仓库');assert.ok(page().includes('从第 7 只起自动入库'));assert.ok(!button('取回背包'));
+ }
  await mount(data({items:lineup,storage:Array.from({length:20},(_,i)=>({...waiting,id:'box'+i}))}));
  await act(()=>button('与仓库互换').props.onClick());assert.equal(forms.at(-1).fields[0].options.length,20);
  await showTab('商店');assert.ok(button('背包和仓库已满').props.disabled);

@@ -398,7 +398,7 @@ test('the owner sets the potion prices and heals the pets of every member at onc
  assert.equal(pc.fight!.hp,petMaxHp('qilin','baby',1));
  assert.equal(s.players.find(p=>p.id==='B')!.pets!.revives!.length,1,'no weekly 还魂丹 is used');
  assert.equal(treasureBalance(s,'B'),750,'no coins move');
- assert.deepEqual(giftPackNotices(s,b,t0+2).map(n=>[n.pack,n.item]),[['灵宠全员回满','所有灵宠回满气血、解除重伤']]);
+ assert.deepEqual(giftPackNotices(s,b,t0+2).map(n=>[n.pack,n.item]),[['灵宠全员回满','背包灵宠回满气血、解除重伤']]);
  assert.deepEqual(giftPackNotices(s,acct(s,'D'),t0+2),[],'a member with no pet is not told');
 });
 

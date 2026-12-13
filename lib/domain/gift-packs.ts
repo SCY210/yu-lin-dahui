@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {bagPets} from './pet-storage';
 import {isClubOwner} from './ownership';
 import {isGuest} from './guests';
 import {appendTreasureLedger} from './treasure-ledger';
@@ -111,8 +112,8 @@ export function giftPackNotices(s:Pick<State,'treasureLedger'|'treasureOrders'>&
  const itemPacks=(s.players?.find(p=>p.id===a.playerId)?.packItems??[]).filter(g=>fresh(g.packId,g.at)).map(g=>({id:'pack:'+g.packId,fromPlayerId:g.from,pack:g.title,coins:0,item:`${g.item} × ${g.quantity}`,instant:true,value:0,affinity:0,...(g.message?{message:g.message}:{}),at:g.at}));
  const quickens=(s.players?.find(p=>p.id===a.playerId)?.pets?.quickenGifts??[]).filter(g=>fresh(g.packId,g.at)).map(g=>({id:'pack:'+g.packId,fromPlayerId:g.from,pack:g.title,coins:0,item:`${petQuickenItem.name} × ${g.quantity}`,instant:true,value:0,affinity:0,...(g.message?{message:g.message}:{}),at:g.at}));
  // 宗主赏赐全员回满 (lib/domain/pet-battle.ts petReviveAll): announced to every member with a pet
- const hasPet=s.players?.find(p=>p.id===a.playerId)?.pets?.items.some(x=>x.hatchedAt);
- const revives=hasPet?(s.settings?.petReviveAll??[]).filter(r=>fresh('revive:'+r.id,r.at)).map(r=>({id:'pack:revive:'+r.id,fromPlayerId:r.from,pack:'灵宠全员回满',coins:0,item:'所有灵宠回满气血、解除重伤',instant:true,value:0,affinity:0,at:r.at})):[];
+ const hasPet=bagPets(s.players?.find(p=>p.id===a.playerId)?.pets).some(x=>x.hatchedAt);
+ const revives=hasPet?(s.settings?.petReviveAll??[]).filter(r=>fresh('revive:'+r.id,r.at)).map(r=>({id:'pack:revive:'+r.id,fromPlayerId:r.from,pack:'灵宠全员回满',coins:0,item:'背包灵宠回满气血、解除重伤',instant:true,value:0,affinity:0,at:r.at})):[];
  // 宗主恢复一位球友的灵宠 (petRevivePlayer): only that member is told
  const own=(s.players?.find(p=>p.id===a.playerId)?.pets?.ownerRevives??[]).filter(r=>fresh('revive:'+r.id,r.at)).map(r=>({id:'pack:revive:'+r.id,fromPlayerId:r.from,pack:'灵宠回满',coins:0,item:`你的 ${r.pets} 只灵宠回满气血、解除重伤`,instant:true,value:0,affinity:0,at:r.at}));
  return [...coins,...items,...quickens,...itemPacks,...revives,...own].sort((x,y)=>x.at-y.at||x.id.localeCompare(y.id));

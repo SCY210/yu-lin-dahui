@@ -167,22 +167,33 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
  // 经真实写入与读取路径验证入库、跨账号、重试、满员互换和出战校验。
  const bagView=async()=>(await (await get('member5')).json()).treasureShop.pets;
  stored=await api.load();
- stored.players.find(x=>x.id==='p5').pets={items:Array.from({length:7},(_,i)=>({id:'bag'+i,kind:'tiger',source:'shop',at:api.coinEpoch-7000,hatchedAt:api.coinEpoch-5000,affinity:i*10})),carry:[{petId:'bag0',at:api.coinEpoch-2000}]};
+ stored.players.find(x=>x.id==='p5').pets={items:Array.from({length:7},(_,i)=>({id:'bag'+i,kind:'tiger',source:'shop',...(i>=5?{storage:'stored'}:{}),...(i===1?{fight:{hp:9,at:Date.now()}}:{}),at:api.coinEpoch-7000,hatchedAt:api.coinEpoch-5000,affinity:i*10})),carry:[{petId:'bag0',at:api.coinEpoch-2000}]};
  await api.save(stored,'fictional-bag',await api.load());
  const bag=await bagView();assert.equal(bag.items.length,6);assert.equal(bag.storage[0].id,'bag6');
+ const restored=(await api.load()).players.find(x=>x.id==='p5').pets.items;
+ assert.equal(restored.find(x=>x.id==='bag5').storage,undefined,'旧版背包空位已补齐并持久化');
+ assert.equal(restored.find(x=>x.id==='bag6').storage,'stored');
  assert.equal(bag.battle.pets.bag6,undefined);
- assert.notEqual((await post('member7','petStorage',{takeId:'bag6'})).status,200);
- assert.notEqual((await post('member5','petStorage',{storeId:'bag1',playerId:'p7'})).status,200);
+ assert.notEqual((await post('member7','petStorage',{storeId:'bag1',takeId:'bag6'})).status,200);
+ for(const payload of [{storeId:'bag1'},{takeId:'bag6'}])assert.notEqual((await post('member5','petStorage',payload)).status,200);
+ assert.equal((await bagView()).items.length,6);
+ assert.notEqual((await post('member5','petStorage',{storeId:'bag1',takeId:'bag6',playerId:'p7'})).status,200);
  assert.notEqual((await post('member5','petGuards',{petIds:['bag6']})).status,200);
  const swapId=crypto.randomUUID(),swap=()=>post('member5','petStorage',{storeId:'bag1',takeId:'bag6'},swapId);
  const swapped=await swap();assert.equal(swapped.status,200,await swapped.clone().text());
  assert.ok((await (await swap()).json()).duplicate);
  assert.equal((await bagView()).storage[0].id,'bag1');
+ const bagAt=Date.now();
+ Date.now=()=>bagAt+3600000;
+ assert.equal((await bagView()).storage[0].health.hp,9,'仓库里的气血经过一小时仍不变');
  assert.ok((await bagView()).battle.pets.bag6);
  const startRev=(await api.load()).revision;
  const actions=await Promise.all(['bag2','bag3'].map(storeId=>post('member5','petStorage',{storeId,takeId:'bag1'},crypto.randomUUID(),startRev)));
  assert.deepEqual(actions.map(x=>x.status).sort(),[200,409]);
- const updated=await bagView();assert.equal(updated.items.length,6);assert.equal(updated.storage.length,1);
+ const updated=await bagView();assert.equal(updated.battle.pets.bag1.hp,9,'换回背包不补算待机期间的回血');
+ Date.now=()=>bagAt+7200000;
+ const healed=(await bagView()).battle.pets.bag1;assert.equal(healed.hp,healed.max);
+ assert.equal(updated.items.length,6);assert.equal(updated.storage.length,1);
  assert.equal(new Set([...updated.items,...updated.storage].map(x=>x.id)).size,7);
  // 跨设备共用，重发同一个请求不会重复扣次。
  const quota=async id=>(await (await get(id)).json()).treasureShop.pets.battle.practice;

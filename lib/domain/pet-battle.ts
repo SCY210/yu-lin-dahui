@@ -1,15 +1,16 @@
+import {limitsOf,hpRate,fightStage,petHp,maxOf} from './pet-health';
 import {z} from 'zod';
 import {bagPets} from './pet-storage';
 import {practiceState,practiceStep,practiceCountdown} from './pet-practice-clock';
 import {guestIds,isGuest} from './guests';
 import {parseDomainCommand} from './command-contract';
 import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
-import {boostTargets,bestHomePet,countedGames,carriedOwnPet,isHiddenPet,companionGames,eggPriceOf,pokeEggPriceOf,kunlunEggPriceOf,fruitPriceOf,peachPriceOf,naturePriceOf,quickenPriceOf,gamesOf,holding,member,petDay,petOf,petStage} from './pets';
+import {boostTargets,bestHomePet,countedGames,carriedOwnPet,isHiddenPet,eggPriceOf,pokeEggPriceOf,kunlunEggPriceOf,fruitPriceOf,peachPriceOf,naturePriceOf,quickenPriceOf,gamesOf,holding,member,petDay,petOf} from './pets';
 import {activeCapture,captureRules} from './pet-capture-rules';
 import {captureView,petCaptureFree,petCaptureSchemas,petCaptureSwitch,petRansom,petRelease,petRope,petWard,rescueOf,revengeOn,ropeOffer} from './pet-capture';
 import {madridWeek} from './pet-buffs';
 import {petInfo,petAffinityOf,petLevelOf,type PetBattleLog,type PetBattleSide,type PetHolding,type PetRecord} from './pet-catalog';
-import {guardLineupMax,battleRewardRange,loseFine,type BattleRewards,winnerHp,battleLimitRange,battleLimits,battleLogLimit,battlePotions,battleBuffs,buffMs,buffAheadCap,buffUntil,msToReach,restingUntil,battleRecovery,potionHoldLimit,battleRulesVersion,battleSpirit,fineOf,rewardShare,fight,hpNow,hourShare,petMaxHp,recoverLine,recoverShare,sortieShare,stageRank,woundHealAt,woundLine,woundShare,type BattleLimits,type FightStage} from './pet-battle-rules';
+import {guardLineupMax,battleRewardRange,loseFine,type BattleRewards,winnerHp,battleLimitRange,battleLogLimit,battlePotions,battleBuffs,buffMs,buffAheadCap,buffUntil,msToReach,restingUntil,battleRecovery,potionHoldLimit,battleRulesVersion,battleSpirit,fineOf,rewardShare,fight,hourShare,recoverLine,recoverShare,sortieShare,stageRank,woundHealAt,woundLine,woundShare,type BattleLimits} from './pet-battle-rules';
 import {realmLedger,type RatedGame,type RealmLedger} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
 import {isClubOwner} from './ownership';
@@ -46,15 +47,7 @@ export function rewardsOf(s:Pick<State,'settings'>):BattleRewards{
  const set=s.settings.petBattleRewards;
  return {knockout:set?.knockout??battleSpirit.knockout,affinity:set?.affinity??battleSpirit.affinity,fine:set?.fine??loseFine.coins};
 }
-/** The 斗法 limits the owner set, or the defaults. */
-/** 2026-12-11 以前存下的每天、每周出征次数不再读取。 */
-export function limitsOf(s:Pick<State,'settings'>):BattleLimits{
- const set=s.settings.petBattleLimits,L:BattleLimits={...battleLimits};
- for(const k of ['sortieCap','sortieEvery','fullMinutes','challengedPerDay','restMinutes'] as const){const v=set?.[k];if(typeof v==='number')L[k]=v}
- return L;
-}
-/** 气血每小时回上限的几成（宗主设的回满时间）。 */
-export const hpRate=(s:Pick<State,'settings'>)=>hourShare(limitsOf(s));
+export {limitsOf,hpRate,fightStage,petHp} from './pet-health';
 export const petReviveAllInput=z.object({}).strict();
 /** Everyone (nothing given), one member (playerId) or the members ticked (playerIds, 2026-12-11). */
 export const petBattleResetInput=z.object({playerId:z.string().min(1).max(200).optional(),playerIds:z.array(z.string().min(1).max(200)).min(1).max(500).optional()}).strict();
@@ -77,17 +70,6 @@ export const petGuardsInput=z.object({petIds:z.array(id).max(guardLineupMax)}).s
 const schemas={petPracticeStart:z.object({}).strict(),petGuards:petGuardsInput,petBattleReset:petBattleResetInput,petBattle:petBattleInput,petPotion:petPotionInput,petPotionBuy:petPotionBuyInput,petPotionPrice:petPotionPriceInput,petBuff:petBuffInput,petBattleLimits:petBattleLimitsInput,petBattleRewards:petBattleRewardsInput,petReviveAll:petReviveAllInput,petRevivePlayer:petRevivePlayerInput,petBattleSeen:petBattleSeenInput,...petCaptureSchemas};
 
 const day=86400000;
-export const fightStage=(pet:PetRecord):FightStage|undefined=>{const st=petStage(pet);return st==='egg'?undefined:st};
-const maxOf=(pet:PetRecord,stage:FightStage)=>petMaxHp(pet.kind,stage,petLevelOf(pet));
-/** Games it was carried for since its 气血 was last recorded: each brings some back. */
-function gamesSince(pet:PetRecord,h:PetHolding|undefined,games:readonly RatedGame[],since:number){
- return companionGames(pet,h?.carry,games.filter(g=>g.end>since));
-}
-export function petHp(pet:PetRecord,h:PetHolding|undefined,games:readonly RatedGame[],now:number,rate:number){
- const stage=fightStage(pet);if(!stage)return {hp:0,max:0};
- const max=maxOf(pet,stage);
- return {hp:hpNow(pet.fight,max,now,pet.fight?gamesSince(pet,h,games,pet.fight.at):0,rate,h?.buffs?.regen),max};
-}
 /** 重伤: knocked out and its 气血 (petHp) still below woundShare. Climbing back there by time, games, 灵果 or a 回春丹 ends it;
  * so does a 还魂丹. */
 export function isWounded(pet:PetRecord,hp:{hp:number;max:number}){
@@ -397,7 +379,7 @@ export function petBuff(s:State,a:Account,input:unknown,now:number){
  // windows that ended more than a week ago no longer matter: every pet has been full since (fullMinutes is at most 3 days)
  h.buffs={...h.buffs,[c.kind]:[...list.filter(x=>x.until>now-7*86400000),{from,until:from+buffMs}].slice(-40)};
  if(c.kind==='regen'){const games=gamesOf(s,p.id,now),rate=hpRate(s);
-  for(const pet of h.items){if(!pet.wounds?.some(w=>w.cured===undefined))continue;const hp=petHp(pet,h,games,now,rate);if(!hp.max)continue;
+  for(const pet of bagPets(h)){if(!pet.wounds?.some(w=>w.cured===undefined))continue;const hp=petHp(pet,h,games,now,rate);if(!hp.max)continue;
    const heals=now+msToReach(hp.hp,woundLine(hp.max),hp.max,rate,now,h.buffs.regen);
    pet.wounds=pet.wounds.map(w=>w.cured===undefined&&(w.heals??Infinity)>heals?{...w,heals}:w)}}
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBuff',reason:`服用${buff.name}`,changes:{playerId:p.id,kind:c.kind,price:buff.price,from,until:from+buffMs}});
@@ -466,7 +448,7 @@ export function petBattleRewards(s:State,a:Account,input:unknown,now:number){
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBattleRewards',reason:`斗法奖励：击倒对方得 ${c.knockout} 羽币，赢了亲密 +${c.affinity}，出征输了扣 ${c.fine} 羽币`,
   changes:{knockout:[before.knockout,c.knockout],affinity:[before.affinity,c.affinity],fine:[before.fine,c.fine]}});
 }
-/** 宗主赏赐全员回满: every member's hatched pet, wherever it is, gets its full 气血 back and leaves 重伤, at once. It is
+/** 宗主赏赐全员回满: each hatched pet in a member’s bag, gets its full 气血 back and leaves 重伤, at once. It is
  * no 还魂丹: nobody's weekly 还魂丹 is used up, and no coins move. */
 export function petReviveAll(s:State,a:Account,input:unknown,now:number){
  if(!isClubOwner(s,a))fail('403: 只有宗主可以赏赐全员回满');
@@ -480,10 +462,10 @@ export function petReviveAll(s:State,a:Account,input:unknown,now:number){
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petReviveAll',reason:`宗主赏赐：全员灵宠回满气血（${pets} 只，解除重伤 ${cured} 只）`,changes:{pets,cured}});
  return {pets,cured};
 }
-/** Full 气血 and no 重伤 for every hatched pet of one holding. */
+/** Full 气血 and no 重伤 for every hatched pet in the bag. */
 function reviveHolding(h:PetHolding|undefined,now:number){
  let pets=0,cured=0;
- for(const pet of h?.items??[]){
+ for(const pet of bagPets(h)){
   const stage=fightStage(pet);if(!stage)continue;
   const hurt=(pet.wounds??[]).some(w=>w.cured===undefined);
   pet.fight={hp:maxOf(pet,stage),at:now};
@@ -492,14 +474,13 @@ function reviveHolding(h:PetHolding|undefined,now:number){
  }
  return {pets,cured};
 }
-/** 宗主恢复一位球友的灵宠: like 赏赐全员回满, for one member only (docs/PET_BATTLE.md). Their hatched pets, wherever they
- * are, get full 气血 back and leave 重伤; no 还魂丹 is used and no coins move. Only that member is told. */
+/** 宗主恢复一位球友的灵宠: like 赏赐全员回满, for one member only (docs/PET_BATTLE.md). Their hatched pets in the bag get full 气血 back and leave 重伤; no 还魂丹 is used and no coins move. Only that member is told. */
 export function petRevivePlayer(s:State,a:Account,input:unknown,now:number){
  if(!isClubOwner(s,a))fail('403: 只有宗主可以恢复球友的灵宠');
  const c=petRevivePlayerInput.parse(input),p=s.players.find(x=>x.id===c.playerId);
  if(!p||!p.enabled||isGuest(s,p.id))fail('找不到这位球友');
  const {pets,cured}=reviveHolding(p.pets,now);
- if(!pets)fail(`${p.name}还没有破壳的灵宠`);
+ if(!pets)fail(`${p.name}的背包里还没有破壳的灵宠`);
  const h=p.pets!;h.ownerRevives=[...(h.ownerRevives??[]),{id:crypto.randomUUID(),at:now,from:a.playerId,pets}].slice(-5);
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petRevivePlayer',reason:`宗主恢复${p.name}的灵宠：回满气血（${pets} 只，解除重伤 ${cured} 只）`,changes:{playerId:p.id,pets,cured}});
  return {pets,cured};
@@ -524,7 +505,7 @@ export function petBattleReset(s:State,a:Account,input:unknown,now:number){
 /** For the owner: members whose hatched pets can be restored, with how many are hurt. */
 function reviveTargets(s:State,ledger:RealmLedger,now:number){
  return s.players.filter(p=>p.enabled&&!isGuest(s,p.id)).flatMap(p=>{
-  const items=(p.pets?.items??[]).filter(x=>fightStage(x));if(!items.length)return [];
+  const items=bagPets(p.pets).filter(x=>fightStage(x));if(!items.length)return [];
   const games=countedGames(s,ledger.byPlayer.get(p.id));
   let hurt=0,wounded=0;const rate=hpRate(s);
   for(const pet of items){const hp=petHp(pet,p.pets,games,now,rate);if(hp.hp<hp.max)hurt++;if(isWounded(pet,hp))wounded++}

@@ -100,7 +100,7 @@ export function battleMarks(players:readonly {id:string;pets?:PetHolding}[],matc
    const put=(eventId:string,petId:string,kind:'wounded'|'spirit')=>{const key=p.id+'|'+eventId,row=marks.get(key)??{wounded:new Set<string>(),spirit:new Set<string>()};row[kind].add(petId);marks.set(key,row)};
    for(const pet of p.pets!.items){
     for(const w of pet.wounds??[]){const e=next(w.at);if(!e)continue;
-     const ends=w.cured??w.heals??(e[1]>=woundShareSince?w.at+woundHealMs:undefined);
+     const ends=w.cured??(pet.fight?.paused?undefined:w.heals??(e[1]>=woundShareSince?w.at+woundHealMs:undefined));
      if(!(ends!==undefined&&ends<=e[1]))put(e[0],pet.id,'wounded')}
     for(const t of pet.spirits??[]){const e=next(t);if(e)put(e[0],pet.id,'spirit')}
    }
