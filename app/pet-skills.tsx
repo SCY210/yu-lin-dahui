@@ -7,6 +7,7 @@ import {PlateGuide} from './pet-plates';
 import {strideNote,rewardNote} from '../lib/client/pet-battle-share';
 import {atlasDefaults,skinDefaults,editKey,crafted} from '../lib/domain/pet-design';
 import type {PetKind} from '../lib/domain/pet-catalog';
+import {isScroll,doubleProtection,scrollConflict} from '../lib/domain/pet-practice-books';
 import {snapshotSkills,baseMissChance,moveElement,adjustSkill,artInfo,hasPuniSeal,puniPassivesAt,skillEffectId,artEffect,artSlots,artsFor,elementOf,isArt,loadoutSize,skillGrowth,skillGrowthOf,skillLevelNote,skillMaxLevel,skillsAt,wisdomCost,type FightStage,type SkillId} from '../lib/domain/pet-battle-rules';
 
 /** 技能与秘术 (docs/PET_SKILLS.md) in a pet's panel: each move's level and what the next one costs in 悟道丹, the 秘术 it may
@@ -56,12 +57,22 @@ export function PetSkillPanel({pet,learning,open,busy}:{pet:Pet;learning:Learnin
     {open_&&!passive&&!max&&<div className="pet-actions">{button(cost,`修炼到 Lv.${lv+1}`,()=>up(s.id,s.name,cost,lv,rule?adjustSkill(s,rule,lv+1,fighter).effect:skillLevelNote(lv+1,s.id,s.cd,pet.kind as never)))}</div>}
     {open_&&!passive&&max&&<small className="pk-max">已满级</small>}</li>})}</ul>
   <h4>秘术 <small>{slots?`${elementOf(pet.kind as never)}系和通用的可以学，${stage==='adult'?'成年最多带 1 个':'化形最多带 2 个'}，算在四个携带技能里`:'成年以后才能学'}</small></h4>
-  <ul className="pb-skills">{arts.map(id=>{const art=artInfo(id,studio)!,rule=crafted(id)?studio?.arts[id]:studio?.edits[editKey('art',id)];
+  <details className="pet-note"><summary>九卷秘术 · 如何配招</summary>
+   <p>从学习到满级共 17 颗悟道丹。学会后在「换技能」里携带，下一场斗法或约战生效，也可先去演武免费试招。</p>
+   <p>{scrollConflict}。重击压回响，御势接重击，伏印的回响绕过御势。换宠、倒下或重生会解除伏印。</p>
+   <p>首领战和落羽潭自动用本命补位，不改变已选技能。</p>
+  </details>
+  <ul className="pb-skills">{arts.map(id=>{const art=artInfo(id,studio)!,rule=isScroll(id)?undefined:crafted(id)?studio?.arts[id]:studio?.edits[editKey('art',id)];
    const effectAt=(n:number)=>adjustSkill({id,name:art.name,cd:('cd' in art?art.cd:art.cool??4),effect:artEffect(id,n,undefined,kind,stage)??''},rule,n,fighter).effect;
    const learnt=known.includes(id),lv=lvOf(mine?.skills,id),on=equipped.includes(id);
    const learn=()=>open(`学秘术：${art.name}`,'petArtLearn',{petId:pet.id,art:id},[],x=>({petId:x.petId,art:x.art}),`用 ${wisdomCost.learn} 颗${pill}学会${art.name}（Lv.1：${effectAt(1)}；修炼到 Lv.5：${effectAt(5)}）。储物戒里有 ${held} 颗。`);
    const upArt=()=>up(id,art.name,wisdomCost.artUp(lv),lv,effectAt(lv+1));
-   return <li key={id} className={learnt?'':'locked'}><b>{art.name}{crafted(id)?' · 自制':''}{learnt?` Lv.${lv}`:''}</b>{elTag(art.element)}{pet.kind==='zhulong'&&art.element==='火'&&<small>改系前已学 · 可继续使用</small>}{effectAt(learnt?lv:1)}{!learnt?`（满级：${effectAt(skillMaxLevel)}）`:''}{learnt&&slots?on?' · 带着':' · 没带':''}
+   return <li key={id} className={learnt?'':'locked'} data-scroll={isScroll(id)?'nine':undefined}>
+    <div className="pk-art-title"><b>{art.name}{crafted(id)?' · 自制':''}{learnt?` Lv.${lv}`:''}</b>{elTag(art.element)}
+     {isScroll(id)&&<small>九卷 · 冷却 4</small>}{learnt&&slots?<small>{on?'带着':'没带'}</small>:null}</div>
+    {pet.kind==='zhulong'&&art.element==='火'&&<small>改系前已学 · 可继续使用</small>}
+    {effectAt(learnt?lv:1)}
+    {!learnt&&(isScroll(id)?<details><summary>满级效果</summary>{effectAt(skillMaxLevel)}</details>:`（满级：${effectAt(skillMaxLevel)}）`)}
     <div className="pet-actions">
      {!learnt&&slots>0&&button(wisdomCost.learn,'学习',learn)}
      {learnt&&lv<skillMaxLevel&&button(wisdomCost.artUp(lv),`修炼到 Lv.${lv+1}`,upArt)}
@@ -80,8 +91,9 @@ function Loadout({pet,stage,mine,open,busy}:{pet:Pet;stage:FightStage;mine:NonNu
   x=>{const moves=(x.moves as string[]|undefined)??[];
    if(!moves.length)throw new Error('至少选一个');if(moves.length>loadoutSize)throw new Error(`最多选 ${loadoutSize} 个`);
    if(moves.filter(m=>isArt(m)).length>slots)throw new Error(`${stage==='adult'?'成年':'现在'}最多带 ${slots} 个秘术`);
+   if(doubleProtection(moves))throw new Error(scrollConflict);
    return {petId:x.petId,moves}},
-  `每只灵宠斗法和约战最多带 ${loadoutSize} 个技能，自己选，普通攻击也可以换掉；四个都在冷却时，它会本能地普通攻击一下。选不满 ${loadoutSize} 个的按顺序补上。${slots?`秘术也算在里面，${stage==='adult'?'成年最多带 1 个':'化形最多带 2 个'}。`:''}换技能不花悟道丹，修炼的等级都保留，下一场起生效。`);
+  `每只灵宠斗法和约战最多带 ${loadoutSize} 个技能，自己选，普通攻击也可以换掉；四个都在冷却时，它会本能地普通攻击一下。选不满 ${loadoutSize} 个的按顺序补上。${slots?`秘术也算在里面，${stage==='adult'?'成年最多带 1 个':'化形最多带 2 个'}。${stage==='ascend'?scrollConflict+'。':''}`:''}换技能不花悟道丹，修炼的等级都保留，下一场起生效。`);
  return <div className="pk-loadout"><p className="pet-note"><b>携带技能 {carried.length}/{loadoutSize}</b>：{carried.map(id=>names.get(id)??id).join('、')}</p>
   {choices.length>loadoutSize&&<div className="pet-actions"><button type="button" className="secondary" disabled={busy} onClick={swap}>换技能</button></div>}</div>;
 }

@@ -21,7 +21,9 @@ try{
  assert.deepEqual(opened.at(-1).mapped,{petId:'f1',skill:'spark'});assert.equal(opened.at(-1).action,'petSkillUp');assert.match(opened.at(-1).note,/用 2 颗悟道丹，把火星从 Lv.2 修炼到 Lv.3/);
  assert.ok(page().includes('三昧真火 Lv.2')&&page().includes('带着'));
  await act(()=>button('学习 · 3 颗').props.onClick());assert.deepEqual(opened.at(-1).mapped,{petId:'f1',art:'pojun'});assert.equal(opened.at(-1).action,'petArtLearn');
- assert.ok(!page().includes('玄冰封'),'only its element and 破军');
+ assert.ok(!page().includes('玄冰封'),'只列本系和通用秘术');
+ assert.ok(page().includes('烬痕火系')&&page().includes('九卷 · 冷却 4')&&page().includes('共 17 颗悟道丹'));
+ assert.ok(page().includes('不动明王、揽岳、流沙阵、漱玉只能选一本'));
  assert.equal(button('修炼到 Lv.3 · 3 颗').props.disabled,false,'三昧真火 Lv.2→3 takes 3');
  // learnt both: a grown pet switches which one it carries; too few pills: the buttons say so
  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:fox,learning:learning(1,{f1:{skills:{sanmei:2,pojun:1},arts:['sanmei','pojun'],artOn:'sanmei',equipped:['sanmei']}}),open,busy:false})));
@@ -44,7 +46,7 @@ try{
  assert.match(page(),/移晷 Lv.1无属性.*启明 Lv.1水系.*闭晦 Lv.1水系.*日月同辉 Lv.1水系/);
  assert.match(page(),/水系和通用的可以学.*玄冰封水系/);
  await act(()=>button('学习 · 3 颗').props.onClick());assert.deepEqual(opened.at(-1).mapped,{petId:'zl',art:'xuanbing'});
- await renderZl(['sanmei']);assert.match(page(),/三昧真火 Lv.3火系改系前已学.*玄冰封水系/);
+ await renderZl(['sanmei']);assert.match(page(),/三昧真火 Lv.3火系没带改系前已学 · 可继续使用.*玄冰封水系/);
  // 白虎的技能面板和学习确认都要显示第 35 版实际倍率。
  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'t',kind:'tiger',stage:'adult'},learning:learning(9,{t:{skills:{},arts:[],artOn:null,equipped:[]}}),open,busy:false})));
  assert.ok(page().includes('两回合受伤减半，下一击 ×1.6'));

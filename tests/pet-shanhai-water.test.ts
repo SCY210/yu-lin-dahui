@@ -69,13 +69,14 @@ test('演武场：两种试用只提供水系和通用秘术，只有复制本�
  const own=practicePet('zhulong','ascend',20,'calm',false),trial=practicePet('zhulong','ascend',20,'calm',true);
  const art='art_abcdeabcdeabcdeabcdeabcdeabcdeab';
  const studio:Studio={revision:1,edits:{},arts:{[art]:{name:'焰汐',element:'火',active:true,replace:true,power:1.5,cool:4}}};
+ const waterArts=['xuanbing','pojun','scrollMountain','scrollHold','scrollJade','scrollWave','scrollBell'];
  const options=(p:typeof own)=>practiceOptions(p,studio).map(m=>m.id).slice(4);
- assert.deepEqual(options(own),['xuanbing','pojun']);
- assert.deepEqual(options(trial),['xuanbing','pojun']);
+ assert.deepEqual(options(own),waterArts);
+ assert.deepEqual(options(trial),waterArts);
  assert.deepEqual(artsFor('zhulong',studio,{v,practiceMyth:true}),['sanmei','pojun',art]);
  assert.deepEqual(artsFor('zhulong',studio,{v:trialV,practiceMyth:true,learned:['sanmei',art]}),['xuanbing','pojun']);
  assert.deepEqual(artsFor('zhulong',studio,{v:old}),['sanmei','pojun',art]);
- assert.deepEqual(artsFor('water',studio,{learned:['sanmei',art]}),['xuanbing','pojun']);
+ assert.deepEqual(artsFor('water',studio,{learned:['sanmei',art]}),waterArts);
  own.moves=['zlNight','zlEclipse','sanmei',art];
  assert.match(selectionIssue(own,studio),/变更/);
  own.learned=['sanmei',art];
@@ -95,7 +96,7 @@ test('山海试用烛龙：成年、化形可带玄冰封和启用的自制水�
   assert.deepEqual(practiceOptions(baby,studio).map(m=>m.id),['zlHour','zlDay']);
   for(const stage of ['adult','ascend'] as const){
    const pet=practicePet('zhulong',stage,20,'calm',myth);
-   assert.deepEqual(practiceOptions(pet,studio).slice(-3).map(m=>m.id),['xuanbing','pojun',water]);
+   assert.deepEqual(practiceOptions(pet,studio).slice(-8).map(m=>m.id),['xuanbing','pojun','scrollMountain','scrollHold','scrollJade','scrollWave','scrollBell',water]);
    pet.moves=['zlHour','zlDay','zlNight','sanmei'];
    assert.match(selectionIssue(pet,studio),/变更/);
    pet.moves=['zlHour','zlDay',stage==='adult'?'zlNight':water,'xuanbing'];

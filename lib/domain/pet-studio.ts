@@ -1,6 +1,6 @@
 import {z} from 'zod';
 import {isClubOwner} from './ownership';
-import {reservedScrollName} from './pet-practice-books';
+import {isScroll,reservedScrollName} from './pet-practice-books';
 import {fail,type State,type Account} from './types';
 import {petKinds,petInfo} from './pet-catalog';
 import {artIds,petArts,skillsAt,skillEffectId,type ArtId,type SkillId} from './pet-battle-rules';
@@ -62,7 +62,7 @@ export function saveSkillDesign(s:State,a:Account,input:unknown,now:number){
   else if(c.type==='atlas')studio.atlas=c.values;
   else studio.skin=c.values;
  }else if(c.type==='edit'){
-  const move=c.kind==='art'?artIds.includes(c.skill as ArtId)?petArts[c.skill as ArtId]:undefined:skillsAt(c.kind,'ascend').find(x=>x.id===c.skill);
+  const move=c.kind==='art'?!isScroll(c.skill)&&artIds.includes(c.skill as ArtId)?petArts[c.skill as ArtId]:undefined:skillsAt(c.kind,'ascend').find(x=>x.id===c.skill);
   if(!move)fail('没有这个技能');
   target=editKey(c.kind,c.skill);
   label=(c.kind==='art'?'通用设置':petInfo(c.kind)!.label)+' · '+move.name;

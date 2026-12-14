@@ -9,7 +9,7 @@ import type {CardContext} from './match-card';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
 import {baseMissChance,critRule,guardLineupMax,winnerHpAt,winnerMaxSince,winnerMaxShare,winnerHealSince,clearImmune,battleRecovery,battleRulesVersion,battleSpirit,fineOf,levelBully,levelStride,winCoinsShare,rewardShare,stageRank,elementFactor,battleElementLabel,fight,recoverLine,recoverShare,guardRecoveryLine,guardRecoveryShare,sortieShare,msToReach,woundLine,woundShare,hourShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
 import {PetMark,PetOption} from './pet-mark';
-import {ropeLine} from '../lib/client/rope-result';
+import BattleJournal from './pet-battle-journal';
 import {holdReplayOpen} from '../lib/client/pet-news';
 import {rewardPercent,rewardNote as rewardScope,strideNote,coinRate,teamReturn} from '../lib/client/pet-battle-share';
 import Deferred from './deferred';
@@ -198,7 +198,7 @@ export const critText=`会心：每次打中都要判一次会心，几率 ${pct
  +`有的技能自带会心几率，用它代替 ${pctOf(critRule.base)}%：裂空爪、冰棱爪 ${pctOf(critRule.rend)}%，破军按秘术等级（技能说明里写着）。`
  +`性格带的会心几率再加在上面（${Object.values(petNatures).filter(n=>n.crit).map(n=>`${n.name} ${n.crit!>0?'+':'−'}${pctOf(Math.abs(n.crit!))}%`).join('、')}）。`
  +`先算攻击、防御、五行克制和伤害浮动，再乘会心；对方护体时还会减半。对方用技能躲开时显示「闪避」。未被免疫或闪避的每一击仍有 ${Math.round(baseMissChance()*100)}% 几率「失手」。只有命中才可能会心。全自动、自己出招、约战、团体战和首领战都一样。`;
-const shownLogs=3,shownOpponents=6,foeViewKey='pet-battle-foe-view',handKey='pet-battle-hand';
+const shownOpponents=6,foeViewKey='pet-battle-foe-view',handKey='pet-battle-hand';
 function BattleSection({data,battle,open,run,busy,viewId,active,hub}:BattleProps&{battle:BattleView;active:boolean}){
  const fighters=fightersOf(data,battle),[visit,setVisit]=useState<string|null>(null);
  const [pick,setPick]=useState(''),[replayId,setReplayId]=useState<string|null>(null),[closed,setClosed]=useState<string[]>([]),[allLogs,setAllLogs]=useState(false);
@@ -265,7 +265,6 @@ function BattleSection({data,battle,open,run,busy,viewId,active,hub}:BattleProps
  const manual=hand==='manual';
  const teamUp=(o:Opponent)=>{if(mine&&v)askTeam(open,battle,mine,fit,o,manual)};
  const challenge=(o:Opponent)=>{if(mine&&v)askChallenge(open,battle,mine,v,o,manual)};
- const logs=allLogs?battle.battles:battle.battles.slice(0,shownLogs);
  const opponents=[...battle.opponents].sort((x,y)=>Number(!!offReason(x))-Number(!!offReason(y))),listed=allOpponents?opponents:opponents.slice(0,shownOpponents);
  const canTeam=fit.length>1&&battle.opponents.some(o=>(o.team??0)>1),team=canTeam&&mode==='team';
  // 团战阵容: under each opponent in 团体战 mode; with no 团体战 to choose here (fewer than 2 fit), always
@@ -329,10 +328,8 @@ function BattleSection({data,battle,open,run,busy,viewId,active,hub}:BattleProps
     {goButton(o,'pb-foe-go')}</li>})}</ul>}
    {opponents.length>shownOpponents&&<button type="button" className="ghost pb-more" aria-expanded={allOpponents} onClick={()=>setAllOpponents(x=>!x)}>{allOpponents?'收起':`看全部 ${opponents.length} 位球友`}</button>}</>
    :<p className="pet-note">还没有别的球友携带破壳的灵宠。</p>}
-  {battle.battles.length>0&&<><h3 className="pb-sub">斗法记录 <small>最近 {battle.battles.length} 场</small></h3><ul className="pb-logs pb-records">{logs.map(b=>{const mineSide=b.side===0?b.attacker:b.defender,theirs=b.side===0?b.defender:b.attacker;
-   return <li key={b.id} className={(b.winner===b.side?'win':'lose')+''}><div className="pb-rec-vs" aria-hidden="true"><PetMark kind={mineSide.kind} stage={mineSide.stage} size="ring"/><i>VS</i><PetMark kind={theirs.kind} stage={theirs.stage} size="ring"/></div><BattleLine b={b}/><div className="pet-actions">
-   <button type="button" className="ghost pb-replay-go" onClick={()=>setReplayId(b.id)}>回放</button></div></li>})}</ul>
-   {battle.battles.length>shownLogs&&<button type="button" className="ghost pb-more" aria-expanded={allLogs} onClick={()=>setAllLogs(x=>!x)}>{allLogs?`只看最近 ${shownLogs} 场`:`看全部 ${battle.battles.length} 场`}</button>}</>}
+  {battle.battles.length>0&&<BattleJournal battles={battle.battles} expanded={allLogs} toggle={()=>setAllLogs(x=>!x)}
+   selected={replayId===replay?.id?replayId:null} open={setReplayId} close={closeReplay}/>}
   <Fold label="斗法规则" note="出征次数、击倒和会心">
    <p className="pet-note">规则：出征次数最多攒 {battle.limits.sortieCap} 次，用掉的每 {battle.limits.sortieEvery} 分钟回来 1 次；气血不用管 {waitText(battle.limits.fullMinutes*60000)}从空到满；不限品阶；不限每天被挑战次数；出征打完一场{(battle.limits.restMinutes??1)>0?`喘口气 ${battle.limits.restMinutes??1} 分钟才能再出征`:'不用等就能再出征'}，被动守家不会重算冷却；守家实际掉血且未倒地、低于 40% 的灵宠暂不应战，倒地仍要恢复到 50% 才能被挑战；主动出征仍只要求 25% 气血并符合原条件。活动进行中也能斗法。按开场时刻判断，自动单挑、团体和自己出招只有在宗主设置的时段内才发胜利羽币，不设每日羽币上限。基础结算：时段内击倒对方得 {battle.rewards?.knockout??battleSpirit.knockout} 羽币，赢了亲密 +{battle.rewards?.affinity??battleSpirit.affinity}，出征输了扣 {battle.rewards?.fine??5} 羽币。</p>
    <p className="pet-note"><b>以大欺小</b>　{strideNote}{rewardScope}</p>
@@ -513,22 +510,6 @@ function OwnerTools({data,battle,open,busy,shopManagement}:OwnerToolProps&{battl
   {overview&&battle.overview&&<Deferred><ClubOverview view={battle.overview} onClose={()=>setOverview(false)} onReplay={log=>{setOverview(false);setPeek(log)}}/></Deferred>}
   {peek&&(peek.team?<TeamReplay log={peek} onClose={()=>{setPeek(null);setOverview(true)}}/>:<BattleReplay log={peek} onClose={()=>{setPeek(null);setOverview(true)}}/>)}
  </>;
-}
-
-function BattleLine({b}:{b:Log}){
- const me=b.side,won=b.winner===me,when=new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(b.at);
- if(b.team){
-  // 团体斗法: how many on each side, how many of theirs fell and how many of one's own
-  const n=b.team.attackers.length,theirs=b.team.ends[1-me].filter(x=>x<=0).length,ours=b.team.ends[me].filter(x=>x<=0).length;
-  return <div><b className={won?'win':'lose'}>{won?'胜':'负'}</b>{me===0?`你派 ${n} 只灵宠团体挑战${b.defenderName}`:`${b.attackerName}派 ${n} 只灵宠来团体挑战你`}
-   {` · 击倒 ${theirs} 只 · 倒下 ${ours} 只`}{won&&(b.team.sweep||b.team.cleanWin)?' · 全胜':''}{won&&b.coins?` · +${b.coins} 羽币`:''}{!won&&b.fine?` · 扣 ${b.fine} 羽币`:''}
-   {won&&b.outsideWinWindow?' · 开场不在奖励时段，未发胜利羽币':won&&b.coinsLimited?' · 已按每日胜利羽币上限结算':''}{b.rope?' · '+ropeLine(b.rope,me):''}<small>{when}</small></div>;
- }
- const mine=me===0?b.attacker:b.defender,theirs=me===0?b.defender:b.attacker,who=me===0?b.defenderName:b.attackerName;
- return <div><b className={won?'win':'lose'}>{won?'胜':'负'}</b>{me===0?`你的${mine.name||label(mine.kind)}${b.rescue?'去营救，':''}挑战${who}的${label(theirs.kind)}`:`${who}派${label(theirs.kind)}${b.rescue?'来营救，':'来'}挑战你的${mine.name||label(mine.kind)}`}
-  {b.knockout?(won?' · 击倒对方':' · 被击倒'):''}{b.knockout&&won&&b.coins?` · +${b.coins} 羽币`:''}{!won&&b.fine?` · 扣 ${b.fine} 羽币`:''}
-  {b.rescue?(me===0?(won?' · 救回来了':' · 没能救回'):(won?' · 守住了':' · 被对方救走了')):''}
-  {won&&b.outsideWinWindow?' · 开场不在奖励时段，未发胜利羽币':won&&b.coinsLimited?' · 已按每日胜利羽币上限结算':''}{b.rope?' · '+ropeLine(b.rope,me):''}<small>{when}</small></div>;
 }
 
 /** 收件箱与灵宠园打开相同的战报，不复制战斗数据或逻辑。 */

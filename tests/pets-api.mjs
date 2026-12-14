@@ -462,7 +462,7 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
   const views=async()=>(await scope()).battle.learning.pets;
   const beforeSkills=await views();
   for(const skill of scrollIds){
-   await arts('petArtLearn','new-zl',{art:skill},400);
+   if(['scrollAsh','scrollSand','scrollGoose','scrollRift'].includes(skill))await arts('petArtLearn','new-zl',{art:skill},400);
    await arts('petArtEquip','new-zl',{art:skill},400);
    await arts('petSkillUp','new-zl',{skill},400);
    await arts('petLoadout','new-zl',{moves:['zlHour','zlDay','zlEclipse',skill]},400);
@@ -490,6 +490,60 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
   assert.deepEqual(live.attacker.arts,['sanmei','xuanbing']);assert.equal(live.attacker.skills.sanmei,4);
   assert.equal(api.fight(live.attacker,live.defender,live.seed,live.v).winner,live.winner);
   console.log('PASS 正式烛龙同属性喂蛋、秘术学习、旧三昧按只保留、携带和自动斗法回放');
+ }
+ // 九卷只用原悟道丹和自己的灵宠；实走鉴权、同请求重试、持久化、换招、结算和回放。
+ {
+  const local=sqliteD1();fixture.env.DB=local.db;
+  try{
+   const fresh=api.coinFixture(),at=api.coinEpoch-86400000;
+   fresh.accounts[6].role='admin';
+   const Pet=(id,kind,stage='ascend')=>({id,kind,at,source:'shop',affinity:api.affinityFor(25,kind),hatchedAt:at,
+    ...(stage!=='baby'?{grownAt:at}:{}),...(stage==='ascend'?{ascendedAt:at}:{})});
+   fresh.players[1].pets={items:[Pet('earth','qilin'),Pet('young','tiger','baby'),Pet('adult','tiger','adult')],potions:{wisdom:28}};
+   fresh.players[2].pets={items:[Pet('target','water')],carry:[{petId:'target',at}]};
+   await seedAccountNoticeFixture(fresh);await api.save(fresh,'fictional-nine-arts',api.emptyState());
+   const call=async(action,fields,status=200,actor='member1',requestId=crypto.randomUUID())=>{
+    const r=await post(actor,action,{petId:'earth',...fields},requestId);
+    assert.equal(r.status,status,await r.clone().text());
+   };
+   const learning=async()=>{const r=await get('member1');assert.equal(r.status,200);return (await r.json()).treasureShop.pets.battle.learning};
+   const read=async()=>{const s=await api.load();return s.players.find(x=>x.id==='p1').pets};
+   for(const actor of ['member2','member6','owner'])await call('petArtLearn',{art:'scrollWave'},400,actor);
+   for(const fields of [{art:'scrollWave',petId:'young'},{art:'scrollAsh'},{art:'scrollJade'},{art:'scrollWave',level:5},{art:'scrollWave',cost:0},{art:'scrollFake'}])await call('petArtLearn',fields,400);
+   await call('petLoadout',{moves:['scrollWave']},400);
+   assert.equal((await read()).potions.wisdom,28);
+   const requestId=crypto.randomUUID();
+   await call('petArtLearn',{art:'scrollWave'},200,'member1',requestId);
+   await call('petArtLearn',{art:'scrollWave'},200,'member1',requestId);
+   await call('petArtLearn',{art:'scrollWave'},400);
+   assert.equal((await read()).potions.wisdom,25);
+   for(const cost of [2,3,4,5]){
+    const before=(await read()).potions.wisdom;
+    await call('petSkillUp',{skill:'scrollWave'});
+    assert.equal((await read()).potions.wisdom,before-cost);
+   }
+   await call('petSkillUp',{skill:'scrollWave'},400);
+   assert.equal((await read()).potions.wisdom,11);
+   await call('petArtLearn',{art:'scrollSand'});await call('petArtLearn',{art:'budong'});
+   await call('petLoadout',{moves:['budong','scrollSand']},400);
+   await call('petLoadout',{moves:['scrollSand','scrollWave','budong']},400);
+   await call('petLoadout',{moves:['scrollSand','scrollSand']},400);
+   await call('petLoadout',{moves:['jade','bliss','scrollWave','scrollSand']});
+   await call('petArtLearn',{petId:'adult',art:'scrollRift'});
+   await call('petArtEquip',{petId:'adult',art:'scrollRift'});
+   await call('petArtLearn',{petId:'adult',art:'scrollMountain'},400);
+   const view=await learning();
+   assert.equal(view.wisdom.held,2);assert.equal(view.pets.earth.skills.scrollWave,5);
+   assert.deepEqual(view.pets.earth.carried,['jade','bliss','scrollWave','scrollSand']);
+   assert.ok(view.pets.adult.carried.includes('scrollRift'));
+   await call('petBattle',{targetId:'p2'});
+   const live=(await read()).battles[0];
+   assert.ok(live.v>=62);assert.deepEqual(live.attacker.arts,['scrollWave','scrollSand']);
+   const replay=api.fight(live.attacker,live.defender,live.seed,live.v);
+   assert.equal(replay.winner,live.winner);
+   assert.deepEqual((await learning()).pets.earth,view.pets.earth);
+   console.log('PASS 九卷：本人权限、丹耗、幂等、五行、库存、御势互斥、重新读取、自动斗法与回放');
+  }finally{local.close();fixture.env.DB=db.db}
  }
  // 使用隔离的普通账号和副宗主，所有操作都经正式俱乐部路由和迁移后的 SQLite。
  for(const [type,name,label] of [['starDeer','星穗','星穗灵鹿'],['feifei','朏朏','忘忧朏朏'],['chaoling','潮铃','潮铃水豚'],['darkfox','玄曜','玄曜九尾']]){

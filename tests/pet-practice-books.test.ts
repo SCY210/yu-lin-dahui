@@ -1,13 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {practiceFighter,practicePet,practiceTrialOptions,selectionIssue} from '../lib/client/pet-practice';
-import {artIds,artKindFactor,artsFor,battleRulesVersion as v,fight,isArt,movesOf,moveElement,side,type SkillId} from '../lib/domain/pet-battle-rules';
+import {artIds,artKindFactor,artPower,artsFor,elementsOf,battleRulesVersion as v,fight,isArt,movesOf,moveElement,side,type SkillId} from '../lib/domain/pet-battle-rules';
 import {applyDuelMove,duelHit,readySkills,startDuel,type DuelFighter,type DuelState} from '../lib/domain/pet-duel-rules';
 import {bossFighter,raidFight} from '../lib/domain/pet-raid-rules';
 import {teamFight} from '../lib/domain/pet-team-battle';
 import {manualFight} from '../lib/domain/pet-manual-battle';
 import {petKinds} from '../lib/domain/pet-catalog';
-import {castScroll,doubleProtection,finishScrollAction,interceptScroll,isScroll,leaveScrollField,openScrolls,scrollPower,scrollSkill,scrollStatus,scrollTrial,type ScrollId,type ScrollSide} from '../lib/domain/pet-practice-books';
+import {castScroll,doubleProtection,finishScrollAction,interceptScroll,isScroll,leaveScrollField,nineArtsSince,openScrolls,scrollElement,withoutScrolls,scrollPower,scrollSkill,scrollStatus,scrollTrial,type ScrollId,type ScrollSide} from '../lib/domain/pet-practice-books';
 
 const all:ScrollId[]=['scrollMountain','scrollHold','scrollWave','scrollAsh','scrollRift','scrollSand','scrollJade','scrollGoose','scrollBell'];
 const pet=(kind:Parameters<typeof practicePet>[0],book?:ScrollId,level=5)=>{
@@ -21,25 +21,29 @@ const use=(st:DuelState,skill:SkillId)=>applyDuelMove(st,st.turn,{type:'skill',s
 const states=(st:DuelState)=>st.sides.map(s=>s.pets[s.active]);
 const simple=(max=250):ScrollSide=>{const p=side(pet('tiger'),v);p.hp=p.f.hp=p.f.max=max;return p};
 
-test('九卷：正式种类的秘术表与演武三卷分离，未开放的六卷也不能手填或伪造',()=>{
- assert.deepEqual(openScrolls,['scrollMountain','scrollHold','scrollWave']);
- assert.equal(artIds.length,6);
+test('九卷：正式学习、演武和战斗许可同源，改系前旧火系烛龙不因此增发烬痕',()=>{
+ assert.deepEqual([...openScrolls].sort(),[...all].sort());
+ assert.equal(artIds.length,15);assert.ok(v>=nineArtsSince);
  for(const id of all){
-  assert.equal(isArt(id),false);
-  for(const kind of petKinds)assert.ok(!artsFor(kind).some(x=>String(x)===id));
+  assert.ok(isArt(id));
+  for(const kind of petKinds){
+   const el=scrollElement(id);
+   assert.equal(artsFor(kind).includes(id),el==='通用'||elementsOf(kind).some(e=>e===el));
+   assert.ok(!artsFor(kind,undefined,{v:nineArtsSince-1}).includes(id));
+  }
  }
  for(const kind of petKinds)for(const stage of ['baby','adult','ascend'] as const){
   const p=practicePet(kind,stage,25);
-  assert.deepEqual(practiceTrialOptions(p).map(s=>s.id).filter(isScroll),stage==='baby'?[]:openScrolls);
+  assert.deepEqual(practiceTrialOptions(p).map(s=>s.id).filter(isScroll),stage==='baby'?[]:artsFor(kind,undefined,p).filter(isScroll));
  }
  const p=practicePet('qilin','ascend',25);
- for(const id of all.slice(3)){
+ for(const id of ['scrollAsh','scrollRift','scrollGoose','scrollJade'] as const){
   const changed={...p,moves:[...p.moves.slice(1),id]};
   assert.match(selectionIssue(changed),/变更/);
   assert.throws(()=>practiceFighter(changed,'x'));
-  assert.throws(()=>begin({...pet('qilin'),moves:changed.moves},pet('kun')),/尚未开放/);
  }
- assert.throws(()=>begin({...pet('qilin','scrollHold'),arts:['budong'],moves:['jade','quake','budong','scrollHold']},pet('tiger')),/只能选一本/);
+ assert.ok(!artsFor('zhulong',undefined,{learned:['scrollAsh','sanmei']}).includes('scrollAsh'));
+ assert.match(selectionIssue({...p,moves:['jade','quake','scrollSand','scrollHold']}),/只能选一本/);
  assert.equal(selectionIssue({...p,moves:['jade','quake','budong','pojun']}),'');
  for(const id of ['scrollHold','scrollSand','scrollJade'])assert.ok(doubleProtection(['budong',id]));
  assert.ok(doubleProtection(['scrollSand','scrollJade']));
@@ -49,33 +53,66 @@ test('九卷：正式种类的秘术表与演武三卷分离，未开放的六�
  assert.match(selectionIssue({...p,stage:'baby',moves:['butt','scrollMountain']}),/上限/);
 });
 
-test('正式和历史路径：名字、练习物种、伪造快照和演武对象都不能给正式对局加书',()=>{
- const a=pet('tiger','scrollWave'),b=pet('qilin');
+test('正式房间只看合法技能快照，跨 JSON 可重放；未携带、旧房、首领、伪造配置不放行',()=>{
+ const a=pet('tiger','scrollWave'),b=pet('qilin'),original=structuredClone(a);
  a.petId='practice-0-0';a.sheet={scrollWave:{replace:true,power:8}};
  const roster=teams([a],[b]);
  const local=begin(a,b);
  assert.ok(readySkills(local,0).some(m=>m.id==='scrollWave'));
- assert.ok(!movesOf(a).some(m=>isScroll(m.id)));
+ assert.ok(movesOf(a).some(m=>isScroll(m.id)));
  const copy=JSON.parse(JSON.stringify(local)) as DuelState;
- assert.ok(!readySkills(copy,0).some(m=>isScroll(m.id)));
- for(const st of [copy,startDuel(roster,3,v),startDuel(roster,3,v-1,{scrolls:scrollTrial}),startDuel(roster,3,v,{raid:true,scrolls:scrollTrial}),startDuel(roster,3,v,{scrolls:true as never})]){
+ assert.ok(readySkills(copy,0).some(m=>m.id==='scrollWave'));
+ assert.deepEqual(use(copy,'scrollWave'),use(begin(original,b),'scrollWave'));
+ assert.ok(!readySkills(copy,0).some(m=>m.id==='scrollWave'));
+ const saved=JSON.parse(JSON.stringify(copy)) as DuelState;
+ assert.deepEqual(use(copy,'jade'),use(saved,'jade'));
+ assert.ok(copy.steps.some(s=>s.move==='scrollWave'&&s.kind==='passive'));
+ const unlearned={...a,arts:[]};
+ for(const st of [startDuel(teams([unlearned],[b]),3,v),startDuel(roster,3,nineArtsSince-1,{scrolls:scrollTrial}),startDuel(roster,3,v,{raid:true,scrolls:scrollTrial}),startDuel(teams([unlearned],[b]),3,v,{scrolls:true as never})]){
   const before=JSON.stringify(st);
   assert.ok(!readySkills(st,0).some(m=>isScroll(m.id)));
   assert.throws(()=>applyDuelMove(st,st.turn,{type:'skill',skill:'scrollWave'}));
   assert.equal(JSON.stringify(st),before);
  }
- assert.throws(()=>manualFight([a],[b],3,v,[{type:'skill',skill:'scrollWave'}]));
+ assert.throws(()=>manualFight([unlearned],[b],3,v,[{type:'skill',skill:'scrollWave'}]));
  const marked=states(local)[0].f as DuelFighter;
  const boss=bossFighter({kind:'baize',name:'首领',level:25,max:5000,hp:5000,boost:1.5,guard:1});
  for(const x of [a,marked]){
-  assert.ok(!fight(x,b,3,v).steps.some(s=>isScroll(s.move)));
-  assert.ok(!teamFight([x,b],[b,pet('dragon')],3,v).steps.some(s=>s.move&&isScroll(s.move)));
+  assert.ok(!fight(x,b,3,nineArtsSince-1).steps.some(s=>isScroll(s.move)));
+  assert.ok(!teamFight([x,b],[b,pet('dragon')],3,nineArtsSince-1).steps.some(s=>s.move&&isScroll(s.move)));
   assert.ok(!raidFight([x],boss,3,v).steps.some(s=>s.move&&isScroll(s.move)));
+  assert.deepEqual(raidFight([x],boss,3,v),raidFight([withoutScrolls(x)],boss,3,nineArtsSince-1));
+ }
+ const mixed={...a,arts:['shenlei','scrollWave'],moves:['swipe','rend','shenlei','scrollWave']} as DuelFighter;
+ const before=structuredClone(mixed),replaced=withoutScrolls(mixed);
+ assert.deepEqual(movesOf(replaced).map(x=>x.id),['swipe','rend','crouch','shenlei']);
+ assert.ok(!JSON.stringify(replaced).includes('scrollWave'));assert.deepEqual(mixed,before);
+});
+
+test('所有九卷皆能用于自动、手动、双宠和三宠，回放一致，天然能力系数只算一次',()=>{
+ const kinds={scrollAsh:'fire',scrollGoose:'kun',scrollRift:'tiger',scrollSand:'qilin',scrollJade:'axolotl'} as const;
+ for(const id of all){
+  const kind=id in kinds?kinds[id as keyof typeof kinds]:'tiger';
+  const a=pet(kind,id),b=pet('turtle');
+  const power=scrollPower(id,5,artKindFactor[kind]??1);
+  assert.equal(artPower(id,5,v,kind,'ascend').mult,power.power);
+  assert.equal(artPower(id,5,v,kind,'ascend').hits,power.hits);
+  const steps=Array.from({length:16},(_,n)=>fight(a,b,n+1,v).steps).flat();
+  assert.ok(steps.some(s=>s.by===0&&s.move===id&&s.hits?.length),id);
+  if(['scrollWave','scrollGoose','scrollBell'].includes(id))assert.ok(steps.some(s=>s.move===id&&s.name.includes('回响')),id);
+  const direct=manualFight([a],[b],13,v,[{type:'skill',skill:id}],true);
+  assert.ok(direct.steps.some(s=>s.by===0&&s.move===id));
+  for(const n of [2,3]){
+   const left=[a,pet('dragon'),pet('tiger','scrollMountain')].slice(0,n);
+   const right=[b,pet('phoenix'),pet('fire','scrollAsh')].slice(0,n);
+   const match=teamFight(left,right,9,v);assert.ok(match.end);
+   assert.deepEqual(match,manualFight(left,right,9,v,[],true));
+  }
  }
 });
 
 test('演武自动、分步和手动共用规则；白虎蓄力只结算一次，定山击无基础会心',()=>{
- for(const id of openScrolls){
+ for(const id of openScrolls.filter(id=>artsFor('tiger').includes(id))){
   const a=pet('tiger',id),b=pet('qilin','scrollHold');
   const st=begin(a,b);
   assert.equal(st.turn,0);
@@ -161,7 +198,7 @@ test('护体与伏印：防护按单段或整招阈值扣一次，回响不叠�
  const [a,b]=states(both);leaveScrollField(a,b,true);assert.ok(!b.scrollMark);
 });
 
-test('六本未开放秘术：独立结算测试，验证种类系数、倍率、元素、触发与代价',()=>{
+test('原先未试用的六本秘术：独立结算测试，验证种类系数、倍率、元素、触发与代价',()=>{
  const me=simple(),foe=simple();
  const cast=(id:ScrollId,level=5)=>{
   const powers:number[]=[];

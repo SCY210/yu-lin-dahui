@@ -60,9 +60,9 @@ test('图鉴三阶只解锁 2/3/4 招；火系本命、无属性普攻、正式�
   assert.deepEqual(skillsAt(kind,stage).map(s=>s.name),names.slice(0,length));
   const options=practiceOptions(copy);
   assert.deepEqual(options.slice(0,length).map(s=>s.name),names.slice(0,length));
-  assert.equal(options.length,length+(stage==='baby'?0:2));
+  assert.equal(options.length,length+(stage==='baby'?0:artsFor(kind).length));
  }
- assert.deepEqual(artsFor(kind),['sanmei','pojun']);
+ assert.deepEqual(artsFor(kind),['sanmei','pojun','scrollMountain','scrollAsh','scrollHold','scrollWave','scrollBell']);
  const fox=pet(),me=side(fox,v),kun=side(pet('kun'),v),water=side(pet('water'),v);
  assert.match(arenaSrc(fox,pet('kun'),v),/a=darkfox&as=ascend.*ea=f&eb=a/);
  assert.equal(darkFoxGiftSince,60);assert.ok(v>=darkFoxGiftSince);
@@ -169,8 +169,8 @@ test('领悟两本秘术、演武试招、手动与托管、团体、首领可�
  const historical=manualFight([dual],[other],31,darkFoxSince,[{type:'skill',skill:'scrollWave'}],true,scrollTrial);
  assert.equal(historical.bv,darkFoxSince);assert.deepEqual(historical.steps,round().steps);
  assert.throws(()=>manualFight([dual],[other],31,darkFoxSince,[{type:'skill',skill:'scrollWave'}],true));
- assert.throws(()=>manualFight([dual],[other],31,v,[{type:'skill',skill:'scrollWave'}],true));
- assert.ok(!readySkills(match([dual],[other]),0).some(m=>m.id==='scrollWave'));
+ assert.ok(manualFight([dual],[other],31,v,[{type:'skill',skill:'scrollWave'}],true).end);
+ assert.ok(readySkills(match([dual],[other]),0).some(m=>m.id==='scrollWave'));
  for(const seed of [1,13,31,42]){
   const a=fight(fox,other,seed);assert.deepEqual(a,fight(fox,other,seed));assert.ok(a.rounds<=roundsAt(v));
   const play=()=>manualFight([fox],[other],seed,v,[{type:'skill',skill:'darkClaw'}],true);

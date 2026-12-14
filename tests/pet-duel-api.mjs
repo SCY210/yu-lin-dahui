@@ -61,7 +61,7 @@ const pet=(id,kind,extra={})=>({id,kind,at:api.coinEpoch-30*day,source:'draw',af
 
 try{
  const s=api.coinFixture();
- s.players[1].pets={items:[pet('a1','tiger',{affinity:90}),pet('a2','fire',{affinity:10})]};
+ s.players[1].pets={items:[pet('a1','tiger',{affinity:90}),pet('a2','fire',{affinity:10,arts:['scrollBell'],artOn:'scrollBell',skills:{scrollBell:3},loadout:['basic','spark','foxfire','scrollBell']})]};
  s.players[2].pets={items:[pet('b1','qing',{affinity:50}),pet('b2','water',{affinity:40})]};
  await api.save(s,'fictional-seed',api.emptyState());
 
@@ -119,10 +119,11 @@ try{
    assert.equal(ws[who].sent.at(-1).t,'error');
    assert.equal(ws[who].last.duel.steps.length,st.steps.length);
   }
-  const skill=st.sides[who].pets[st.sides[who].active].f.kind==='tiger'?'swipe':'basic';
+  const actor=st.sides[who].pets[st.sides[who].active];
+  const skill=actor.petId==='a2'&&k<=1?'scrollBell':actor.f.kind==='tiger'?'swipe':'basic';
   await say(duel.id,ws[who],{t:'move',move:{type:'skill',skill}});
  }
- assert.ok(timedOut);
+ assert.ok(timedOut);assert.ok(one.last.duel.steps.some(s=>s.move==='scrollBell'));
  if(!one.last.duel.end){
   // the challenged side walks out: 20 seconds later it has lost
   two.closed=true;await room.webSocketClose(two);assert.equal(one.last.absent[1],clock);

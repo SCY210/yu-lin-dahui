@@ -1,8 +1,8 @@
 import {isPetKind,petMaxLevel,type PetBattleLog,type PetBattleSide} from '../domain/pet-catalog';
 import {battleInfo as petInfo,isTrialKind,type BattleKind as PetKind} from '../domain/pet-trial';
 import {isMyth} from '../domain/pet-myths';
-import {canTryScroll,doubleProtection,openScrolls,scrollConflict,scrollSkill} from '../domain/pet-practice-books';
-import {artKindFactor,artSlots,artsFor,battleRulesVersion,replayableFrom,skillsAt,skillLevelOf,skillMaxLevel,loadoutSize,isArt,movesOf,petMaxHp,petDefense,snapshotSkills,type ArtId,type FightStage,type SkillId} from '../domain/pet-battle-rules';
+import {doubleProtection,scrollConflict} from '../domain/pet-practice-books';
+import {artSlots,artsFor,battleRulesVersion,replayableFrom,skillsAt,skillLevelOf,skillMaxLevel,loadoutSize,isArt,movesOf,petMaxHp,petDefense,snapshotSkills,type ArtId,type FightStage,type SkillId} from '../domain/pet-battle-rules';
 import {crafted,editKey,type SkillSheet,type Studio} from '../domain/pet-design';
 import {isNature,type NatureId} from '../domain/pet-natures';
 import type {DuelFighter} from '../domain/pet-duel-rules';
@@ -51,13 +51,9 @@ export function practiceOptions(p:PracticePet,studio?:Studio){
  });
 }
 
-/** 单列演武限定招；战报导入仍只认 practiceOptions 的正式快照。 */
-export const practiceArt=(id:SkillId)=>isArt(id)||canTryScroll(id);
-export function practiceTrialOptions(p:PracticePet,studio?:Studio){
- const regular=practiceOptions(p,studio);
- if(!artSlots[p.stage])return regular;
- return [...regular,...openScrolls.map(id=>scrollSkill(id,skillLevelOf(p,id),artKindFactor[p.kind]??1))];
-}
+/** 演武与正式学习共用同一五行、系数及技能等级；不读写玩家的悟道丹。 */
+export const practiceArt=isArt;
+export const practiceTrialOptions=practiceOptions;
 export function fitsPracticeArts(moves:readonly SkillId[],stage:FightStage){
  return moves.filter(practiceArt).length<=artSlots[stage]&&!doubleProtection(moves);
 }
@@ -67,7 +63,7 @@ export function selectionIssue(p:PracticePet,studio?:Studio){
  const own=practiceSkills(p),arts=artsFor(p.kind,practiceStudioFor(p,studio),p);
  const chosen=new Set(p.moves);
  if(chosen.size!==p.moves.length||chosen.size>loadoutSize)return '技能不能重复，最多带 '+loadoutSize+' 招';
- if(p.moves.some(id=>!own.some(m=>m.id===id)&&!canTryScroll(id)&&!(isArt(id)&&arts.includes(id))))return '招式已变更，请重置配招';
+ if(p.moves.some(id=>!own.some(m=>m.id===id)&&!(isArt(id)&&arts.includes(id))))return '招式已变更，请重置配招';
  if(p.moves.filter(practiceArt).length>artSlots[p.stage])return '秘术超出当前形态的携带上限';
  if(doubleProtection(p.moves))return scrollConflict;
  // 引擎会自动补齐未占满的格子。练习时先要求选齐，确保实战不会多出没选的招。

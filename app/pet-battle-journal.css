@@ -1,0 +1,79 @@
+/* 本人的斗法记录；约战记录、宗主总览及回放结算不共用这组样式。 */
+.pb-journal,.pb-section .pj-heading,.pb-section .pj-more{
+ --pj-paper:#fff;--pj-ink:#343253;--pj-dim:#625e72;--pj-line:#dedbe9;--pj-accent:#5244ab;
+ --pj-win:#1b6751;--pj-loss:#973f32;--pj-radius:14px;
+ font-variant-numeric:tabular-nums;letter-spacing:0
+}
+.wuxia-theme :is(.pb-journal,.pb-section .pj-heading,.pb-section .pj-more){
+ --pj-paper:#fffcf4;--pj-ink:#25382f;--pj-dim:#675f4d;--pj-line:#d9cfb8;--pj-accent:#265f51;--pj-radius:10px
+}
+.pb-section .pj-heading{color:var(--pj-ink);gap:8px;flex-wrap:wrap}
+.pb-section .pj-heading small,.pb-section .pj-heading>span{
+ color:var(--pj-dim);margin:0;font:400 12px/1.5 Arial,'PingFang SC','Microsoft YaHei',sans-serif
+}
+.pb-section .pj-heading>span{margin-left:auto;color:var(--pj-ink);font-weight:600}
+.pb-journal{container:journal / inline-size;margin:0;padding:0;list-style:none;display:grid;min-width:0;gap:9px}
+.pb-journal>li{
+ --pj-result:var(--pj-win);
+ min-width:0;border:1px solid var(--pj-line);border-radius:var(--pj-radius);background:var(--pj-paper);color:var(--pj-ink);
+ font-size:14px;line-height:1.4;overflow-wrap:anywhere;box-shadow:0 2px 6px #28221305
+}
+.pb-journal>li.lose{--pj-result:var(--pj-loss)}
+.pj-score,.pj-bottom{display:flex;align-items:center;padding:0 11px;gap:8px}
+.pj-score{
+ flex-wrap:wrap;gap:4px 8px;min-height:36px;padding-block:5px;color:var(--pj-result);font-size:13px;font-weight:650;
+ border-radius:var(--pj-radius) var(--pj-radius) 0 0;
+ background:linear-gradient(100deg,color-mix(in srgb,var(--pj-result) 9%,transparent),color-mix(in srgb,var(--pj-result) 3%,transparent))
+}
+.pj-score>strong{
+ display:grid;place-items:center;min-width:23px;min-height:23px;font:700 14px/1.25 serif;
+ color:#fff;background:var(--pj-result);border-radius:5px;outline:1px solid #ffffff73;outline-offset:-3px
+}
+.pj-score time{font-weight:400;font-size:12px;color:var(--pj-dim);white-space:nowrap}
+.pj-coins{margin-left:auto;color:var(--pj-dim);font-size:16px;font-weight:750;line-height:1.25;white-space:nowrap}
+.pj-coins>span{font-size:12px;font-weight:550}
+.pj-coins[data-delta=gain]{color:var(--pj-win)}
+.pj-coins[data-delta=cost]{color:var(--pj-loss)}
+.pj-pair{
+ display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;
+ gap:8px;padding:8px 10px 5px
+}
+.pj-side{display:flex;align-items:center;gap:6px;min-width:0}
+.pj-other{flex-direction:row-reverse;text-align:right}
+.pj-side .pet-mark-ring{width:42px;height:42px}
+.pj-side>div{min-width:0;display:grid;gap:1px}
+.pj-side strong{font-size:15px;line-height:1.4;font-weight:650}
+.pj-side span{font-size:12px;line-height:1.45;color:var(--pj-dim)}
+.pj-vs{font:italic 700 14px Georgia,serif;color:#8b7346;letter-spacing:-.03em}
+.pj-bottom{justify-content:space-between;margin:0 10px;padding:0;border-top:1px solid color-mix(in srgb,var(--pj-line) 72%,transparent)}
+.pj-facts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 0;font-size:13px;color:var(--pj-dim);padding-block:5px}
+.pj-facts span{display:inline-flex;align-items:center;line-height:1.45}
+.pj-facts span+span:not(.pj-sweep)::before{content:'';height:11px;width:1px;background:var(--pj-line);margin-inline:8px}
+.pj-sweep{margin-left:8px;padding:1px 5px;color:#865211;background:#faedce;border-radius:4px;font-size:12px;font-weight:650}
+.pb-journal .pb-replay-go,.pb-section .pj-more{
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;
+ font:inherit;font-size:14px;font-weight:600;line-height:1.4;cursor:pointer;background:none;
+ color:var(--pj-accent);border:0;border-radius:8px;padding:4px 8px
+}
+.pb-journal .pb-replay-go{min-width:66px;flex:none;padding-inline:4px;justify-content:flex-end}
+.pb-section .pj-more{justify-self:stretch}
+.pj-more::after{content:'';height:7px;width:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+.pj-more[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
+.pb-journal .pb-replay-go:is(:hover,:active),.pb-section .pj-more:is(:hover,:active){background:color-mix(in srgb,var(--pj-accent) 8%,transparent)}
+.pb-journal .pb-replay-go:focus-visible,.pb-section .pj-more:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+.pb-journal .pj-note{margin:0;padding:0 10px 8px;color:var(--pj-dim);font-size:13px;line-height:1.45}
+@container journal (max-width:304px){
+ .pj-score{padding-inline:8px;gap:4px 6px}
+ .pj-side{gap:4px}
+ .pj-side .pet-mark-ring{width:33px;height:33px}
+ .pj-side strong{font-size:14px}
+ .pj-pair{padding-inline:7px;gap:5px}
+ .pj-bottom{margin-inline:8px;gap:3px}
+ .pj-facts{font-size:12px}
+ .pj-facts span+span:not(.pj-sweep)::before{margin-inline:5px}
+ .pj-sweep{margin-left:5px}
+}
+/* 常规竖屏上已有 82px 顶栏滚动留白；只给会被下面两行页签盖住的入口再留位置。 */
+html:not([data-pet-landscape]) .pb-section :is(.pb-foes button,.pb-opponents button,.pb-more,.pj-heading,.pb-journal li,.pb-journal button,.pj-more){
+ scroll-margin-block:118px 12px
+}

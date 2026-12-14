@@ -1,5 +1,6 @@
 import type {PetRecord} from './domain/pet-catalog';
 import {petLevelOf,petInfo} from './domain/pet-catalog';
+import {withoutScrolls} from './domain/pet-practice-books';
 import {fightLearning} from './domain/pet-skills';
 import {activeCapture} from './domain/pet-capture-rules';
 import {petStage} from './domain/pets';
@@ -14,7 +15,7 @@ export function tarnPet(p:PetRecord,studio?:Studio,now=Date.now()):RosterPet|nul
  if(stage==='egg'||!petInfo(kind)||activeCapture(p,now))return null;
  const level=petLevelOf(p),nature=natureOf(p),traits=petNatures[nature];
  const stats=petStats(kind,stage,level,petDefense(kind,stage,level),nature);
- const f={kind,stage,level,...fightLearning(p,stage,studio)};
+ const f={kind,stage,level,...withoutScrolls(fightLearning(p,stage,studio))};
  function convert(m:Skill):Move{
   const id=m.id,lv=skillLevelOf(f,id),rule=ruleFor(f,id,v);
   const art=isArt(id)&&!id.startsWith('art_')?artPower(id,lv,v,kind,f.stage):undefined;

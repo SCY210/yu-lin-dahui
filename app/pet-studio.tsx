@@ -1,6 +1,7 @@
 'use client';
 import {useState} from 'react';
 import {petCatalog,type PetKind} from '../lib/domain/pet-catalog';
+import {isScroll} from '../lib/domain/pet-practice-books';
 import {battleRulesVersion,artEffect,artIds,artPower,moveBase,moveHealShare,petArts,skillDamageFactor,skillEffectId,skillsAt,type ArtId,type Skill} from '../lib/domain/pet-battle-rules';
 import {atlasDefaults,skinDefaults,artElements,describeDesign,editKey,hostile,statuses,timed,triggers,type CraftedId,type Design,type Recipe,type Studio} from '../lib/domain/pet-design';
 import type {CardContext} from './match-card';
@@ -12,7 +13,7 @@ const templates:Record<string,Design>={
  '回春':{replace:true,heal:15,heal5:30,cool:4,trigger:'low',threshold:50,chance:100,status:'guard',turns:1},
  '连击':{replace:true,power:.5,power5:.75,hits:3,drain:30,cool:4,trigger:'hit',chance:100,status:'none'}
 };
-const artList=artIds.map(id=>({id,...petArts[id],effect:artEffect(id,1)??''}));
+const artList=artIds.filter(id=>!isScroll(id)).map(id=>({id,...petArts[id],effect:artEffect(id,1)??''}));
 const rounded=(x:number|undefined)=>x===undefined?'':String(Math.round(x*10000)/10000);
 type NumericKey='bonus'|'power'|'power5'|'heal'|'heal5'|'drain'|'crit'|'cool'|'hits'|'turns'|'threshold'|'chance';
 

@@ -13,6 +13,14 @@ const at=Date.parse('2026-12-13T10:00:00Z');
 const fox:PetRecord={id:'fox',kind:'feiyue',source:'gift',affinity:1200,at:1,hatchedAt:2,grownAt:3,ascendedAt:4,
  nature:'genius',arts:['pojun'],skills:{soar:4,lull:3,tide:4,pojun:4},loadout:['soar','lull','tide','pojun']};
 const team={lead:tarnPet(fox)!};
+
+test('落羽潭只在副本快照里给九卷补位，原秘术与真实携带不变',()=>{
+ const p:PetRecord={...fox,arts:['pojun','scrollGoose'],skills:{...fox.skills,scrollGoose:5},loadout:['soar','tide','pojun','scrollGoose']};
+ const before=structuredClone(p);
+ const staged=tarnPet(p)!;
+ assert.deepEqual(staged.moves.map(m=>m.id),['basic','soar','tide','pojun']);
+ assert.equal(staged.moves.at(-1)?.lv,4);assert.deepEqual(p,before);
+});
 const play=(s:T.State,zone:number,seed:number,risk=false)=>{
  const rand=seededRandom(seed),r=T.start(s,team,zone,seed%3,rand);
  while(r.phase==='fight'||r.phase==='choice'){

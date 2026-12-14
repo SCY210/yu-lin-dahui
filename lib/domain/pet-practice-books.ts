@@ -1,9 +1,10 @@
 import type {BattleHit,Element,Fighter,Side,Skill,StrikeOptions} from './pet-battle-rules';
 
-/** 九卷只在本机演武使用。能力是本模块的符号而非布尔值，房间、战报、请求 JSON
- * 和自制秘术都不能传入。开放下一批须改白名单；不把这些编号登记到正式 ArtId。 */
+/** v62 起九卷是系统秘术，走已学、五行、携带与技能等级。只有重放旧版玄曜九尾演武
+ * 才能临时附加原来三卷；该符号不能从请求、战报或房间 JSON 还原。 */
+export const nineArtsSince=62;
 export const scrollTrial=Symbol('演武九卷 · 第一版');
-export const openScrolls=Object.freeze(['scrollMountain','scrollHold','scrollWave'] as const);
+const legacyScrolls=['scrollMountain','scrollHold','scrollWave'] as const;
 type Curve=readonly [number,number];
 type Scroll={name:string;element:Element|'通用';power:Curve;echo?:Curve;hits?:2};
 const library={
@@ -20,11 +21,30 @@ const library={
 export type ScrollId=keyof typeof library;
 export const isScroll=(id:string):id is ScrollId=>Object.hasOwn(library,id);
 export const reservedScrollName=(name:string)=>Object.values(library).some(s=>s.name===name);
-export const canTryScroll=(id:string):id is typeof openScrolls[number]=>openScrolls.some(x=>x===id);
+export const openScrolls=Object.freeze(Object.keys(library) as ScrollId[]);
+export const scrollArts=Object.fromEntries(openScrolls.map(id=>[id,{name:library[id].name,element:library[id].element,cd:4}])) as Record<ScrollId,{name:string;element:Element|'通用';cd:number}>;
+export const legacyTrialScroll=(id:string)=>legacyScrolls.some(x=>x===id);
 export const scrollElement=(id:ScrollId)=>library[id].element;
 export const defenseScroll=(id:string)=>id==='scrollHold'||id==='scrollSand'||id==='scrollJade';
 export const doubleProtection=(ids:readonly string[])=>ids.filter(id=>id==='budong'||defenseScroll(id)).length>1;
-export const scrollConflict='御势秘术和不动明王只能选一本';
+export const scrollConflict='不动明王、揽岳、流沙阵、漱玉只能选一本';
+/** 默认配招和兼容旧存档时按原顺序保留首本御势；手选冲突则在入口明确拒绝。 */
+export function compatibleArts<T extends string>(ids:T[]){
+ if(!ids.some(defenseScroll))return ids;
+ const kept:T[]=[];
+ for(const id of ids)if(!doubleProtection([...kept,id]))kept.push(id);
+ return kept;
+}
+/** 首领、落羽潭只用原技能。仅复制有九卷的快照；普通补位仍由 pickLoadout 统一处理。 */
+export function withoutScrolls<T extends Pick<Fighter,'arts'|'moves'|'skills'|'sheet'>>(f:T):T{
+ if(!f.arts?.some(isScroll)&&!f.moves?.some(isScroll)&&!Object.keys(f.skills??{}).some(isScroll)&&!Object.keys(f.sheet??{}).some(isScroll))return f;
+ const copy={...f};
+ if(f.arts)copy.arts=f.arts.filter(id=>!isScroll(id));
+ if(f.moves)copy.moves=f.moves.filter(id=>!isScroll(id));
+ if(f.skills)copy.skills=Object.fromEntries(Object.entries(f.skills).filter(([id])=>!isScroll(id)));
+ if(f.sheet){copy.sheet={...f.sheet};for(const id of openScrolls)delete copy.sheet[id]}
+ return copy;
+}
 const value=([a,b]:Curve,level:number)=>a+(b-a)*(level-1)/4;
 const scale=(x:number,factor:number)=>Math.round(x*factor*100)/100;
 export function scrollPower(id:ScrollId,level:number,factor:number,bonus=false){
@@ -46,7 +66,7 @@ export function scrollSkill(id:ScrollId,level:number,factor:number):Skill{
   default:effect+='；造成伤害后，对方下次行动结束回响 ×'+scale(value(book.echo!,level),factor)+
    (id==='scrollBell'?'（纯辅助时 ×'+scale(value(book.echo!,level)+.6,factor)+'）':'')+'。单段反打掉我方 30% 上限可压响';
  }
- return {id,name:book.name,effect,cd:4};
+ return {id,name:book.name,effect,cd:scrollArts[id].cd};
 }
 
 /** 只标记本局新建的副本；复制、存档、重新序列化都不会带出许可。 */
@@ -58,7 +78,7 @@ export function withScrolls<T extends Fighter>(f:T,moves:readonly Skill[]):T{
 type Guard={id:ScrollId;left:number;turns:number;sum:number;saved:number;used:boolean};
 type Mark={id:ScrollId;level:number;factor:number};
 export type ScrollSide=Side&{scrollGuard?:Guard;scrollMark?:Mark;scrollHealed?:boolean};
-type Action={kind:string;note?:string;heal?:number;hits?:BattleHit[];rise?:boolean;down?:boolean};
+type Action={kind?:string;note?:string;heal?:number;hits?:BattleHit[];rise?:boolean;down?:boolean;stunned?:boolean;foiled?:boolean;charmed?:boolean};
 type Strike=(mult:number,opts?:StrikeOptions)=>BattleHit;
 function note(step:{note?:string},part:string){step.note=[step.note,part].filter(Boolean).join('，')}
 export function scrollStatus(p:ScrollSide){
@@ -114,7 +134,7 @@ export function leaveScrollField(p:ScrollSide,other:ScrollSide,switched=false){
 }
 /** 对方刚才应对的是哪一招由行动序列决定，不读取尚未发生的选择。持续伤害在回响之后。 */
 export function finishScrollAction(actor:ScrollSide,target:ScrollSide,actions:readonly Action[]){
- const action=actions[0],skipped=!action||action.kind==='skip';
+ const action=actions[0],skipped=!action||action.kind==='skip'||action.stunned||action.foiled||action.charmed;
  tickGuard(target,action);
  actor.scrollHealed=!skipped&&(action.heal??0)>0;
  const mark=target.scrollMark;

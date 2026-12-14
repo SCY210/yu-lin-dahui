@@ -1,6 +1,6 @@
 import {castFeifei,feifeiEffect,feifeiPower,feifeiSince,feifeiSkills,finishWorry,isFeifeiMove,storeWorry,worryChoice,type FeifeiMove,type Worry} from './pet-feifei';
 import {battleRecovery,woundShare} from './pet-activity-shared';
-import {scrollTrial,isScroll,canTryScroll,scrollElement,scrollPower,scrollSkill,scrollsOf,withScrolls,doubleProtection,scrollConflict,type ScrollId} from './pet-practice-books';
+import {scrollTrial,isScroll,legacyTrialScroll,nineArtsSince,scrollArts,compatibleArts,withoutScrolls,castScroll,interceptScroll,finishScrollAction,leaveScrollField,type ScrollSide,scrollElement,scrollPower,scrollSkill,scrollsOf,withScrolls,doubleProtection,scrollConflict,type ScrollId} from './pet-practice-books';
 export {battleRecovery,battleSpirit,sortieShare,woundShare,woundShareSince,woundHealMs} from './pet-activity-shared';
 import {shanhaiWard,shanhaiWardSince,wardSkill} from './pet-shanhai-ward';
 import {applies,applyStatus,crafted,damageAt,describeDesign,editKey,healAt,studioSince,type CraftedId,type Design,type Recipe,type SkillSheet,type Studio} from './pet-design';
@@ -23,7 +23,7 @@ export const arceusOpeningSince=56;
 export const chaolingSince=58;
 /** v61 只更新出征胜利羽币：赢方每高满 3 级少 30 个百分点。开局版本随房间和战报保存。 */
 export const levelStride={since:61,every:3,tenths:3} as const;
-export const battleRulesVersion=Math.max(shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxGiftSince,levelStride.since);
+export const battleRulesVersion=Math.max(shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxGiftSince,levelStride.since,nineArtsSince);
 export const arceusStonePower=.85;
 /** 商店正式版按幼崽、成年、化形校准到老珍稀一档，演武试用新招保留演武数值。 */
 const shanhaiCollectionPower:Record<ShanhaiKind,readonly [number,number,number]>={
@@ -802,20 +802,21 @@ export function carrySkillLevels<T extends Partial<Record<SkillId,number>>>(kind
  * its own element or the common one. Its own moves get a little stronger each level and cool down one move faster at
  * Lv.5; a 秘术 starts weaker than the pet's best move and only at Lv.5 is it the strongest thing it has. From rules v7. */
 export const skillMaxLevel=5;
-export type ArtId=CraftedId|'sanmei'|'xuanbing'|'wanjian'|'shenlei'|'budong'|'pojun';
+export type ArtId=CraftedId|ScrollId|'sanmei'|'xuanbing'|'wanjian'|'shenlei'|'budong'|'pojun';
 export const petArts:Record<ArtId,{name:string;element:Element|'通用';cd:number}>={
  sanmei:{name:'三昧真火',element:'火',cd:4},xuanbing:{name:'玄冰封',element:'水',cd:4},wanjian:{name:'万剑归宗',element:'风',cd:4},
  shenlei:{name:'九霄神雷',element:'雷',cd:4},budong:{name:'不动明王',element:'土',cd:4},pojun:{name:'破军',element:'通用',cd:4},
+ ...scrollArts,
 };
 export const artIds=Object.keys(petArts) as ArtId[];
 export const isArt=(id:string):id is ArtId=>Object.hasOwn(petArts,id)||crafted(id);
-/** 秘术 a kind may learn: its element's, and 破军. */
+/** 学习权限以灵宠原五行为准，不随战斗中临时切换的属性改变。 */
 export const artsFor=(kind:PetKind,studio?:Studio,{v=battleRulesVersion,practiceMyth,learned}:{v?:number;practiceMyth?:boolean;learned?:readonly ArtId[]}={})=>{
  const elements=elementsOf(kind,v,practiceMyth);
  // 学习时不传 learned。仅正式烛龙可继续使用本身已学的火系秘术，仍受启用状态与携带上限限制。
  const accepts=(id:ArtId,el:Element|'通用')=>el==='通用'||elements.includes(el)||
-  (kind==='zhulong'&&!practiceMyth&&v>=shanhaiWaterSince&&el==='火'&&learned?.includes(id));
- const base=artIds.filter(id=>accepts(id,petArts[id].element));
+  (kind==='zhulong'&&!practiceMyth&&v>=shanhaiWaterSince&&el==='火'&&!isScroll(id)&&learned?.includes(id));
+ const base=artIds.filter(id=>(v>=nineArtsSince||!isScroll(id))&&accepts(id,petArts[id].element));
  if(!studio)return base;
  return [...base,...(Object.keys(studio.arts) as CraftedId[]).filter(id=>{
   const a=studio.arts[id];return crafted(id)&&a.active&&accepts(id,a.element);
@@ -835,6 +836,7 @@ export function snapshotSkills(kind:PetKind,stage:FightStage,arts:ArtId[],studio
   if(rule)sheet[id]={...rule};
  }
  for(const id of arts){
+  if(isScroll(id))continue;
   const rule=crafted(id)?studio.arts[id]:studio.edits[editKey('art',id)];
   if(rule)sheet[id]={...rule};
  }
@@ -866,6 +868,11 @@ export function applyBudong(me:Pick<Side,'hp'|'f'|'guard'>,step:{note?:string},v
 /** What a 秘术 does at a level under rules `v`; from v24 its damage and healing ×the kind's artKindFactor. */
 export function artPower(id:ArtId,level:number,v:number=battleRulesVersion,kind?:PetKind,stage?:FightStage):{mult?:number;hits?:number;odds?:number;heal?:number;crit?:number}{
  const k=lvClamp(level)-1,f=kind?(id==='budong'&&v>=budongTune.since&&stage===budongTune.stage?budongTune.kind[kind]:undefined)??artKindFactor[kind]??1:1,r=(x:number)=>Math.round(x*f*100)/100;
+ if(isScroll(id)){
+  if(v<nineArtsSince)return {};
+  const {power,hits}=scrollPower(id,k+1,f);
+  return {mult:power,hits,...(id==='scrollMountain'?{crit:0}:{})};
+ }
  if(v>=artTierSince)switch(id){
   case 'sanmei':return {mult:r(2.1+0.2*k)};
   case 'xuanbing':return {mult:r(1.6+0.1*k),odds:0.4+0.1*k};
@@ -895,6 +902,7 @@ export function artPower(id:ArtId,level:number,v:number=battleRulesVersion,kind?
 const pct=(x:number)=>Math.round(x*100);
 const times=(x:number)=>`×${Math.round(x*100)/100}`;
 export function artEffect(id:ArtId,level:number,v:number=battleRulesVersion,kind?:PetKind,stage?:FightStage){
+ if(isScroll(id))return v>=nineArtsSince?scrollSkill(id,lvClamp(level),kind?artKindFactor[kind]??1:1).effect:'';
  const p=artPower(id,level,v,kind,stage);
  if(crafted(id))return '自制秘术';
  switch(id){
@@ -947,14 +955,14 @@ export const skillLevelOf=(f:Pick<Fighter,'skills'>,id:SkillId,v:number=battleRu
 const moveVersion=(f:{kind:PetKind},v:number)=>f.kind==='baize'&&v>=baizeAtlas.since&&!isBaize(f,v)?baizeAtlas.since-1:v;
 /** 只为内存中已开局的 v59 玄曜演武保留九卷；标记不随 JSON 进入正式对局。 */
 const legacyFoxBooks=Symbol('v59 玄曜演武');
-const localBookVersion=(f:object,v:number)=>v===battleRulesVersion||v===darkFoxSince&&legacyFoxBooks in f;
-/** 只在演武开局时调用。独立白名单；不依赖名字、来路或存档字段。 */
+const localBookVersion=(f:object,v:number)=>v===darkFoxSince&&legacyFoxBooks in f;
+/** 只在旧版玄曜九尾演武开局时调用；新版演武直接使用正式秘术。 */
 export function bindPracticeScrolls<T extends Fighter>(f:T,v:number,legacyFox=false):T{
  const selected=f.moves?.filter(isScroll);
  if(!selected?.length)return f;
  const ids=f.moves!;
- if((v!==battleRulesVersion&&!(legacyFox&&v===darkFoxSince))||v<56||selected.some(id=>!canTryScroll(id)))throw new Error('这本秘术尚未开放演武');
- if(ids.length!==loadoutSize||new Set(ids).size!==ids.length||selected.length+(f.arts?.length??0)>artSlots[f.stage])throw new Error('演武配招不合法');
+ if(!legacyFox||v!==darkFoxSince||selected.some(id=>!legacyTrialScroll(id)))throw new Error('这本秘术尚未开放演武');
+ if(ids.length!==loadoutSize||new Set(ids).size!==ids.length||selected.length+(f.arts?.filter(id=>!isScroll(id)).length??0)>artSlots[f.stage])throw new Error('演武配招不合法');
  if(doubleProtection(ids))throw new Error(scrollConflict);
  const local=withScrolls(f,selected.map(id=>scrollSkill(id,skillLevelOf(f,id,v),artKindFactor[f.kind]??1)));
  if(legacyFox&&v===darkFoxSince)Object.defineProperty(local,legacyFoxBooks,{value:true});
@@ -967,7 +975,8 @@ export function movesOf(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'|'s
  const own=skillsAt(f.kind,f.stage,moveVersion(f,v),f.practiceMyth);
  if(v<7)return own;
  const allowed=f.arts?.length?artsFor(f.kind,undefined,{v,practiceMyth:f.practiceMyth,learned:f.arts}):[];
- const arts=(f.arts??[]).filter(id=>crafted(id)?!!ruleFor(f,id,v):allowed.includes(id)).slice(0,artSlots[f.stage]);
+ const valid=(f.arts??[]).filter(id=>crafted(id)?!!ruleFor(f,id,v):allowed.includes(id));
+ const arts=(v>=nineArtsSince?compatibleArts(valid):valid).slice(0,artSlots[f.stage]);
  const all:Skill[]=[...own.map(s=>{const cut=skillCdCut(s.id,s.cd,skillLevelOf(f,s.id,v),v);return cut?{...s,cd:s.cd-cut}:s}),
   ...arts.map(id=>({id,name:crafted(id)?(f.sheet![id] as Recipe).name:petArts[id].name,effect:artEffect(id,skillLevelOf(f,id,v),v,f.kind,f.stage),cd:petArts[id]?.cd??4}))];
  if(f.sheet&&v>=studioSince)for(let i=0;i<all.length;i++){
@@ -985,6 +994,8 @@ export const loadoutSince=20,loadoutSize=4;
 /** 普攻也能换掉（v25，2026-12-11 宗主）：四个携带技能从它所有的技能里随便选，普通攻击也可以不带。选的不到四个时照旧按顺序补满
  * （先补普通攻击），所以只选过三个的灵宠和以前一模一样。四个都在冷却时，它本能地普通攻击一下（usableMoves），不会卡住。 */
 export const freeLoadoutSince=25;
+/** 历史快照可能列着已学但没有上阵的书；只有实际占格的九卷才启用新时序。 */
+export const carriesScroll=(f:Fighter,v:number)=>f.arts?.some(isScroll)&&movesOf(f,v).some(m=>isScroll(m.id));
 /** 固定出手顺序（v26，2026-12-11 宗主）：只在第一回合定先后手（先出手的招抢先，否则按速度随机），之后每回合同样的顺序，
  * 一方不会因为跨回合抢到先手而连着动两次。像约战一样：受伤减半和防御上升按对方出招的次数算，到自己出招时才减一（先后手一样），
  * 偷袭在对方还没出过手或它上一招落空时 ×1.8。 */
@@ -1035,7 +1046,7 @@ export function seededRandom(seed:number){
  return ()=>{a=(a+0x6d2b79f5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296};
 }
 
-export const ruleFor=(f:Pick<Fighter,'sheet'>,id:SkillId,v:number)=>v>=studioSince?f.sheet?.[id]:undefined;
+export const ruleFor=(f:Pick<Fighter,'sheet'>,id:SkillId,v:number)=>v>=studioSince&&f.sheet&&!isScroll(id)?f.sheet[id]:undefined;
 export const designedPower=(rule:Design|undefined,lv:number,base:number|undefined)=>damageAt(rule,lv)??base;
 /** 原招的直接回复和吸血分开结算，按实际回复的合计数显示。 */
 export function originalRecovery(me:Side,foe:Side,id:SkillId,lv:number,v:number,rule:Design|undefined,
@@ -1222,6 +1233,7 @@ export function puniTurnEnd(me:Side,foe:Side,v:number,rand:()=>number,emit:(e:Pu
  puniRemember(me,v);
 }
 export function side(f:Fighter,v:number,options?:{raid?:true;scrolls?:typeof scrollTrial}):Side{
+ if(options?.raid)f=withoutScrolls(f);
  // 即使误将本机演武中的对象直接交给普通斗法或首领，也不沿用其非枚举标记。
  if(scrollsOf(f)&&(options?.scrolls!==scrollTrial||options?.raid||!localBookVersion(f,v)))f={...f};
  const base=stageStats[f.stage],l=lean[f.kind],lv=levelFactor(f.level,v);
@@ -1369,7 +1381,8 @@ export function mirrorReturn(owner:Side,attacker:Side,v:number){
  * with the larger share of its 气血 wins, and nobody is knocked out. A tie goes to the side that was challenged. */
 export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersion,options?:{explainMisses?:boolean}):BattleResult{
  const protectedSide=gradeAdvantage(a,b,v);
- const rand=seededRandom(seed),s:[Side,Side]=[side(a,v),side(b,v)],steps:BattleStep[]=[];
+ const rand=seededRandom(seed),s:[ScrollSide,ScrollSide]=[side(a,v),side(b,v)],steps:BattleStep[]=[];
+ const books=v>=nineArtsSince&&(carriesScroll(a,v)||carriesScroll(b,v));
  if(v>=turnOrderSince)for(const x of s)x.atk*=turnOrderTune[x.f.kind]?.[stageRank[x.f.stage]]??1;
  // 残血开局 (v17): already below half, it turns clear before the first round; clear for rounds 1 and 2
  const opening=v>=clearOpenSince?([0,1] as const).filter(i=>turnsClear(s[i],v)):[];
@@ -1391,7 +1404,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(charm)h.charm=true;
   return h;
  };
- const hit=(me:Side,foe:Side,mult:number,opts:StrikeOptions={}):BattleHit=>{
+ const hit=(me:Side,foe:ScrollSide,mult:number,opts:StrikeOptions={},echo=false):BattleHit=>{
   if(foe.clear)return {damage:0,immune:true};
   if(puniPreventHit(foe,me,v))return {damage:0,immune:true,seal:'seal_void' as const};
   // odds below 1 (潜伏 from v5) draw a number; a sure dodge does not, so older battles replay as they were
@@ -1411,7 +1424,12 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   dmg=afterWards(dmg,foe,v,opts.breakWard);
   const plateGuard=guardWithPlate(foe,me,mult,opts,v);if(plateGuard)dmg*=plateWard.factor[stageRank[foe.f.stage]];
   const raw=Math.max(1,Math.round(dmg));
-  const damage=foe.worry?.open?storeWorry(foe,raw,opts.breakWard):foe.mirror?.mark?interceptMirror(foe,raw,opts):raw;
+  let damage=raw;
+  if(!echo){
+   if(books&&foe.scrollGuard)damage=interceptScroll(foe,raw,opts);
+   else if(foe.mirror?.mark)damage=interceptMirror(foe,raw,opts);
+   if(foe.worry?.open)damage=storeWorry(foe,damage,opts.breakWard);
+  }
   foe.hp=Math.max(0,foe.hp-damage);
   if(wilts(me.f,v)&&foe.hp>0)foe.wilt=wiltRule.rounds+1;
   puniDamaged(foe,me,v);
@@ -1419,6 +1437,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
  };
  const fall=(i:0|1,step:BattleStep)=>{
   const me=s[i];if(me.hp>0){if(turnsClear(me,v))step.clear=i;return}
+  if(books)leaveScrollField(me,s[1-i as 0|1]);
   if(puniRewind(me,s[1-i as 0|1],v)){step.rise=true;step.note='轮回魂印：回溯至上次回合结束的状态';return}
   if(canRebirth(me.f,v)&&!me.reborn){me.reborn=true;me.hp=Math.round(bodyOf(me.f)*rebirthFor(me.f,v));step.rise=true;step.note=rebirthNote[me.f.kind];baizeRise(me,step,v);return}
   if(protectedSide===i){gradeSave(me,step);return}
@@ -1451,7 +1470,9 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
    hit(me,foe,power,{...(rule?.crit===undefined?opts:{...opts,crit:rule.crit/100}),move:move.id});
   const ward=foe.wardUses===undefined?undefined:shanhaiWard(me,foe,!!art,hits,direct);
   const strike=ward?.strike??direct;
-  if(rule?.replace){
+  if(books&&isScroll(move.id)){
+   castScroll(me,foe,move.id,lv,artKindFactor[me.f.kind]??1,hits,step,strike);
+  }else if(rule?.replace){
    castDesigned(rule,me,foe,move.id,lv,v,hits,step,strike,rand);
   }else{
    const base=moveBase(effect,me.f,v),mult=designedPower(rule,lv,base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base);
@@ -1525,6 +1546,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(soulLead!==undefined)passive(soulLead,{id:'seal_eternal',note:'永恒魂印：气血占优，优先行动'});
   for(const i of actingOrder){
    if(over())break;
+   const from=steps.length;
    act(i,moves[i]);
    const j=1-i as 0|1;
    if(s[j].mirror){
@@ -1532,6 +1554,15 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
     if(reflected){
      const echo:BattleStep={round,by:j,passive:true,...reflected,hp:hp()};
      fall(i,echo);echo.hp=hp();steps.push(echo);
+    }
+   }
+   if(books&&!over()){
+    const actions=steps.slice(from).filter(step=>step.by===i&&!step.passive);
+    const echo=finishScrollAction(s[i],s[j],actions);
+    if(echo){
+     const strike=hit(s[j],s[i],echo.mult,{move:echo.id},true);
+     const follow:BattleStep={round,by:j,move:echo.id,name:echo.name,note:echo.note,passive:true,hits:[strike],hp:hp()};
+     fall(i,follow);follow.hp=hp();steps.push(follow);
     }
    }
   }

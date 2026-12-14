@@ -9,13 +9,14 @@ import {treasureBalance} from './treasure-shop';
 import {holding,member,petOf,petStage} from './pets';
 import {activeCapture} from './pet-capture-rules';
 import {isClubOwner} from './ownership';
+import {compatibleArts,doubleProtection,scrollConflict} from './pet-practice-books';
 import {skillEffectId,currentSkill,carrySkillLevels,artSlots,artsFor,isArt,loadoutSize,movesOf,artInfo,snapshotSkills,skillMaxLevel,skillsAt,wisdomCost,type ArtId,type FightStage,type SkillId} from './pet-battle-rules';
 import type {PetRecord} from './pet-catalog';
 import {fail,type Account,type State} from './types';
 
 /** 悟道丹 (docs/PET_SKILLS.md): bought in the 宝阁 like the other pills and kept in the 储物戒; spent to raise a pet's
  * moves to Lv.5, to learn a 秘术 and to raise that. A grown pet carries one 秘术 into a fight (the one chosen), an
- * ascended one both. The fight itself is in lib/domain/pet-battle-rules.ts (movesOf, from rules v7). */
+ * ascended one up to two. The fight itself is in lib/domain/pet-battle-rules.ts (movesOf, from rules v7). */
 export const wisdomPill={name:'悟道丹',price:30} as const;
 /** The most a member may keep. */
 export const wisdomHoldLimit=wisdomLimit;
@@ -39,10 +40,10 @@ function knownArts(pet:Pick<PetRecord,'kind'|'arts'>,studio?:Studio){
  const allowed=artsFor(pet.kind,studio,{learned:pet.arts});
  return pet.arts.filter(a=>isArt(a)&&allowed.includes(a));
 }
-/** The 秘术 it takes into a fight: none as a baby; grown, the one chosen (or the first learnt); ascended, all it knows. */
+/** The 秘术 it takes into a fight: none as a baby; grown, the one chosen (or the first learnt); ascended, its first two compatible ones. */
 export function equippedArts(pet:Pick<PetRecord,'kind'|'arts'|'artOn'>,stage:FightStage,studio?:Studio):ArtId[]{
  const known=knownArts(pet,studio);
- if(stage==='ascend')return known.slice(0,artSlots.ascend);
+ if(stage==='ascend')return compatibleArts(known).slice(0,artSlots.ascend);
  if(stage==='adult'){const on=pet.artOn&&known.includes(pet.artOn)?pet.artOn:known[0];return on?[on]:[]}
  return [];
 }
@@ -56,7 +57,7 @@ export function loadoutChoices(pet:Pick<PetRecord,'kind'|'arts'>,stage:FightStag
 /** The 秘术 it takes along: those in its chosen moves if it chose any, else as before (equippedArts). */
 function carriedArts(pet:PetRecord,stage:FightStage,studio?:Studio):ArtId[]{
  const known=knownArts(pet,studio);
- const chosen=known.filter((x):x is ArtId=>isArt(x)&&(pet.loadout??[]).includes(x)).slice(0,artSlots[stage]);
+ const chosen=compatibleArts(known.filter(x=>(pet.loadout??[]).includes(x))).slice(0,artSlots[stage]);
  return chosen.length?chosen:equippedArts(pet,stage,studio);
 }
 /** What a pet takes into a fight from its learning: its levels, its 秘术 and the moves it chose (lib/domain/pet-battle.ts fighter, pet-duel.ts). */
@@ -102,7 +103,7 @@ export function petSkillUp(s:State,a:Account,input:unknown,now:number){
  pet.skills={...pet.skills,[skill]:level+1};
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petSkillUp',reason:`修炼技能到 Lv.${level+1}`,changes:{playerId:p.id,petId:pet.id,skill,level:level+1,cost,requestId:c.requestId}});
 }
-/** Learn a 秘术 of its element (or 破军), once grown: it starts at Lv.1. */
+/** Learn an elemental or universal 秘术 once grown: it starts at Lv.1. */
 export function petArtLearn(s:State,a:Account,input:unknown,now:number){
  const c=petArtLearnInput.parse(input),p=member(s,a,'学秘术'),h=holding(p),pet=petOf(p,c.petId);
  if(done(s,a,'petArtLearn',c.requestId))return;
@@ -113,7 +114,7 @@ export function petArtLearn(s:State,a:Account,input:unknown,now:number){
  pet.arts=[...(pet.arts??[]),c.art];pet.skills={...pet.skills,[c.art]:1};if(!pet.artOn)pet.artOn=c.art;
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petArtLearn',reason:`学会秘术${artInfo(c.art,s.settings.petStudio)!.name}`,changes:{playerId:p.id,petId:pet.id,art:c.art,cost:wisdomCost.learn,requestId:c.requestId}});
 }
-/** Which 秘术 a grown pet carries into its fights (an ascended one carries both). */
+/** Which 秘术 a grown pet carries into its fights (an ascended one can carry two). */
 export function petArtEquip(s:State,a:Account,input:unknown){
  const c=petArtEquipInput.parse(input),p=member(s,a,'换秘术'),pet=petOf(p,c.petId);
  if(!isArt(c.art)||!knownArts(pet,s.settings.petStudio).includes(c.art))fail('它还没学会这个秘术');
@@ -129,6 +130,7 @@ export function petLoadout(s:State,a:Account,input:unknown){
  if(moves.length!==c.moves.length)fail('同一个技能只能带一次');
  const bad=moves.find(x=>!choices.includes(x));if(bad)fail(isArt(bad)?'它还没学会这个秘术':'它现在还没有这个技能');
  const arts=moves.filter(isArt);if(arts.length>artSlots[stage])fail(`${stage==='adult'?'成年':'现在'}最多带 ${artSlots[stage]} 个秘术`);
+ if(doubleProtection(arts))fail(scrollConflict);
  pet.loadout=moves;if(stage==='adult'&&arts[0])pet.artOn=arts[0];
  return pet.loadout;
 }

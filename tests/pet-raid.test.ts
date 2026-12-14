@@ -5,7 +5,7 @@ import {affinityFor} from '../lib/domain/pet-catalog';
 import {appendTreasureLedger,treasureBalance} from '../lib/domain/treasure-ledger';
 import {advancePetRaid,advanceRaid,raidDue,petRaidEdit,petRaidHit,petRaidStart,petRaidStop,petRaidView,raidCoinsFor,raidOver,raidPrizes,type RaidCast} from '../lib/domain/pet-raid';
 import {bossFighter,raidFight,raidProject,raidRewardOf,raidSurvive,rewardEgg,timelineOf,raidTiming,type RaidGo} from '../lib/domain/pet-raid-rules';
-import {petDefense,petMaxHp,restingUntil} from '../lib/domain/pet-battle-rules';
+import {movesOf,petDefense,petMaxHp,restingUntil} from '../lib/domain/pet-battle-rules';
 import {petBattleView} from '../lib/domain/pet-battle';
 import {realmLedger} from '../lib/domain/realm-rating';
 import {apply} from '../lib/domain/commands';
@@ -26,6 +26,21 @@ function fixture(players=8){
 const acct=(s:State,i:number)=>s.accounts[i];
 const hit=(s:State,i:number,at=now,petIds=[`p${i}-0`,`p${i}-1`,`p${i}-2`])=>petRaidHit(s,acct(s,i),{petIds,expectedPrice:s.settings.petRaid!.price,requestId:crypto.randomUUID()},at,()=>0.37);
 const heal=(s:State,i:number)=>s.players[i].pets!.items.forEach(p=>{delete p.fight;delete p.wounds;delete p.raidUntil});
+
+test('首领战不带九卷；快照保留已选旧秘术和等级，用本命补位，不卸真实配招',()=>{
+ const s=fixture(),first=s.players[1].pets!.items[0],second=s.players[1].pets!.items[1];
+ first.ascendedAt=now-30000;first.arts=['pojun','scrollWave'];first.skills={pojun:4,scrollWave:5};
+ first.loadout=['foxfire','ember','pojun','scrollWave'];
+ second.arts=['scrollHold'];second.loadout=['scrollHold'];
+ const before=structuredClone(first.loadout);
+ petRaidStart(s,acct(s,0),{endAt:end},now,cast);
+ const go=hit(s,1);
+ assert.ok(!JSON.stringify(go.team).includes('scroll'));
+ assert.equal(go.team[0].skills?.pojun,4);assert.deepEqual(go.team[0].arts,['pojun']);
+ assert.deepEqual(movesOf(go.team[0]).map(m=>m.id),['basic','foxfire','ember','pojun']);
+ assert.equal(movesOf(go.team[1]).length,3);
+ assert.deepEqual(first.loadout,before);assert.equal(first.skills.scrollWave,5);assert.deepEqual(second.loadout,['scrollHold']);
+});
 
 test('首领战读取只复制本人的回放，演算不会污染共享战报或提前结算',()=>{
  const s=fixture(),r=petRaidStart(s,acct(s,0),{endAt:end},now,cast);

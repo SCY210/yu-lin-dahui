@@ -27,6 +27,24 @@ function give(s:State,id:string,kind:PetKind,stage:'baby'|'adult'|'ascend'){
 const run=async(s:State,id:string,action:string,payload:Record<string,unknown>)=>apply(s,acct(s,id),action,payload,t0);
 const uuid=()=>crypto.randomUUID();
 
+test('御势与明王可分别学，默认与手选都只带一本；未上阵的九卷不启用新时序',async()=>{
+ const s=fixture(),q=give(s,'B','qilin','ascend');
+ q.arts=['budong','scrollHold','scrollSand','pojun'];q.skills={budong:2,scrollHold:4,scrollSand:5,pojun:3};
+ assert.deepEqual(equippedArts(q,'ascend'),['budong','pojun']);
+ for(const moves of [['budong','scrollHold'],['budong','scrollSand'],['scrollHold','scrollSand']]){
+  await assert.rejects(run(s,'B','petLoadout',{petId:q.id,moves}),/只能选一本/);
+  assert.equal(q.loadout,undefined);
+ }
+ await run(s,'B','petLoadout',{petId:q.id,moves:['butt','bliss','scrollHold','pojun']});
+ assert.deepEqual(carriedMoves(q,'ascend'),['butt','bliss','scrollHold','pojun']);
+ q.arts=['scrollHold','scrollSand','pojun'];
+ await run(s,'B','petLoadout',{petId:q.id,moves:['butt','jade','quake','bliss']});
+ const f={kind:q.kind,petId:q.id,name:'麒麟',level:25,hp:255,max:255,stage:'ascend' as const,...fightLearning(q,'ascend')};
+ const duel=startDuel([{playerId:'A',pets:[f]},{playerId:'B',pets:[{...f,petId:'镜像'}]}],9);
+ assert.equal(duel.books,undefined);
+ assert.ok(!readySkills(duel,0).some(m=>m.id==='scrollHold'));
+});
+
 test('携带四技能 (v20): at most four moves, 普通攻击 always; 换技能 picks the other three; older battles keep all',async()=>{
  const s=fixture(),fox=give(s,'B','fire','ascend');fox.arts=['sanmei','pojun'];fox.skills={sanmei:1,pojun:1};
  const ids=(v:number)=>movesOf({kind:'fire',stage:'ascend',...fightLearning(fox,'ascend')},v).map(m=>m.id);
@@ -79,7 +97,7 @@ test('修炼: its own moves to Lv.5 (1+2+3+4 悟道丹), 秘术 of its element o
  assert.equal(fox.skills!.foxfire,5);assert.equal(held(),60-10,'1+2+3+4, each request once');
  await assert.rejects(run(s,'B','petSkillUp',{petId:fox.id,skill:'foxfire',requestId:uuid()}),/满级/);
  await assert.rejects(run(s,'B','petSkillUp',{petId:fox.id,skill:'rebirth',requestId:uuid()}),/没有这个技能|涅槃/);
- assert.deepEqual(artsFor('fire'),['sanmei','pojun']);
+ assert.deepEqual(artsFor('fire'),['sanmei','pojun','scrollMountain','scrollAsh','scrollHold','scrollWave','scrollBell']);
  await assert.rejects(run(s,'B','petArtLearn',{petId:fox.id,art:'xuanbing',requestId:uuid()}),/自己五行/);
  await run(s,'B','petArtLearn',{petId:fox.id,art:'sanmei',requestId:uuid()});assert.equal(held(),47);assert.equal(fox.artOn,'sanmei');assert.equal(fox.skills!.sanmei,1);
  await assert.rejects(run(s,'B','petArtLearn',{petId:fox.id,art:'sanmei',requestId:uuid()}),/已经学会/);

@@ -25,9 +25,9 @@ const pages=(w:TourWisdom):Page[]=>[
   `在灵宠园「商店」里买，${w.price} 羽币一颗，最多存 ${w.limit} 颗。斗法和约战都不掉。`,
   '选一只灵宠，点「技能」，每招旁边有「修炼到 Lv.x」：Lv.1→2 要 1 颗，2→3 要 2 颗，以此类推，修满一招共 10 颗。',
   '每升一级伤害和回复都提高，约 +2.5%～+5.5%（每种灵宠按平衡调过）；只防守的招式每级另回复一点气血。']},
- {seal:'秘',title:'秘术：成年以后学的大招',lead:'每只灵宠能学自己五行的秘术，再加一个通用的「破军」。',items:[
+ {seal:'秘',title:'秘术：成年以后学的大招',lead:'每只灵宠能学自己五行的秘术，也能学破军、定山击、揽岳、叠浪印和晚钟印。',items:[
   `成年后在「技能」里点「学习」，要 3 颗${w.name}；之后升级依次要 2、3、4、5 颗。`,
-  '成年带 1 个秘术上场（点「换成这个」切换），化形以后两个都带。学会的秘术和等级一直保留。',
+  '成年最多带 1 个秘术，化形最多带 2 个。在「换技能」里配招。不动明王、揽岳、流沙阵、漱玉只能选一本。',
   '技能等级和秘术在出征、守家和约战里都生效；以前的战报回放不变。'],arts:true},
 ];
 
@@ -40,7 +40,7 @@ function Tour({wisdom,onClose,onOpen,notice}:{wisdom:TourWisdom;notice?:boolean;
    <DialogDescription>{page.lead}</DialogDescription>
   </DialogHeader>
   <ol className="nf-items">{page.items.map(x=><li key={x}>{x}</li>)}</ol>
-  {page.arts&&<table className="nf-arts"><caption>六种秘术（Lv.1 → Lv.{skillMaxLevel}）</caption><tbody>{artIds.map(id=><tr key={id}>
+  {page.arts&&<table className="nf-arts"><caption>{artIds.length} 种系统秘术（Lv.1 → Lv.{skillMaxLevel}，实际倍率以灵宠面板为准）</caption><tbody>{artIds.map(id=><tr key={id}>
    <th scope="row">{petArts[id].name}<small>{petArts[id].element}</small></th><td>{artEffect(id,1)}<span aria-hidden="true"> → </span><span className="nf-sr">，满级 </span>{artEffect(id,skillMaxLevel)}</td></tr>)}</tbody></table>}
   <div className="nf-dots" aria-hidden="true">{list.map((_,i)=><i key={i} className={i===at?'on':''}/>)}</div>
   <div className="nf-actions">

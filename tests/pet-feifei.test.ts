@@ -36,7 +36,7 @@ test('忘忧朏朏仅宗主可赠予，不在免费、扶持、首领或四种�
 test('逐阶解锁两到四招，普通攻击无属性，水、风、通用秘术可学',()=>{
  assert.ok(battleRulesVersion>=v);
  assert.deepEqual(elementsOf(kind),['水','风']);
- assert.deepEqual(artsFor(kind),['xuanbing','wanjian','pojun']);
+ assert.deepEqual(artsFor(kind),['xuanbing','wanjian','pojun','scrollMountain','scrollHold','scrollJade','scrollWave','scrollGoose','scrollBell']);
  for(const [stage,n] of [['baby',2],['adult',3],['ascend',4]] as const){
   const f=fighter(kind,stage),skills=practiceSkills(practicePet(kind,stage,20));
   assert.deepEqual(skills.map(s=>s.name),['踏雪','藏忧','解忧','一梦无忧'].slice(0,n));

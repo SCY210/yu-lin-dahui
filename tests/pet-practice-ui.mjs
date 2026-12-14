@@ -178,8 +178,8 @@ try{
  assert.deepEqual(calls,Array(9).fill(['petPracticeStart',{}]),'只在开局时校验次数，不提交阵容和战果');
  await act(async()=>ui.unmount());fullAt=0;
  await mount(data);await click('练习模式');
- for(const name of ['定山击','揽岳','叠浪印'])assert.ok(button(name));
- for(const name of ['烬痕','裂霄','流沙阵','漱玉','归雁印','晚钟印'])assert.ok(!button(name));
+ for(const name of ['定山击','揽岳','叠浪印','流沙阵','晚钟印'])assert.ok(button(name));
+ for(const name of ['烬痕','裂霄','漱玉','归雁印'])assert.ok(!button(name));
  await change('形态','baby');assert.ok(!button('叠浪印')&&!page().includes('演武试招'));
  await change('形态','adult');await click('揽岳');assert.ok(button('揽岳').props['aria-pressed']);
  await click('定山击');assert.ok(button('换下揽岳'));assert.ok(!button('换下甲撞'));

@@ -9,7 +9,7 @@ import {feifeiTrait,feifeiTactic} from '../lib/domain/pet-feifei';
 import {isMyth,mythTraits} from '../lib/domain/pet-myths';
 import {artInfo,artSlots,battleElementLabel,battleRulesVersion,isArt,loadoutSize,petMaxHp,skillEffectId,skillLevelNote,skillMaxLevel,type SkillId,type FightStage} from '../lib/domain/pet-battle-rules';
 import {isNature,natureIds,petNatures} from '../lib/domain/pet-natures';
-import {canTryScroll,doubleProtection,scrollTrial} from '../lib/domain/pet-practice-books';
+import {isScroll,doubleProtection,scrollConflict,scrollTrial} from '../lib/domain/pet-practice-books';
 import {manualFight,type ManualMove} from '../lib/domain/pet-manual-battle';
 import {startDuel,type DuelFighter} from '../lib/domain/pet-duel-rules';
 import {practiceState,practiceCountdown,practiceMinutes,practiceCap} from '../lib/domain/pet-practice-clock';
@@ -258,19 +258,19 @@ export default function PetPractice(props:Props){
     <button className="ghost" type="button" onClick={()=>update({...pet,moves:practiceSkills(pet).map(s=>s.id)})}>重置配招</button></div>
    <p className="pet-note">{arts?'点招式即可替换或卸下，秘术最多 '+arts+' 招。':'幼崽只能用两招本命技能。'}</p>
    {arts>0&&<details className="practice-scroll-guide">
-    <summary>演武试招 · 定山击、揽岳、叠浪印</summary>
+    <summary>九卷秘术 · 重击、御势、伏印</summary>
     <p>定山击用重击压回响，揽岳能接重击，叠浪印的回响绕过揽岳。对手反击时单段打掉施印者气血上限的 30%，回响只剩三成。</p>
-    <p>只能在这里试，调等级不花悟道丹。揽岳和不动明王只能选一本。换宠、倒下或重生会解除伏印。</p>
+    <p>演武试招不消耗悟道丹。正式斗法请到灵宠的「技能」里学习并携带。{scrollConflict}。换宠、倒下或重生会解除伏印。</p>
    </details>}
    <div className="practice-skills">{options.map(m=>{
-    const checked=pet.moves.includes(m.id),lv=pet.skills[m.id]??1,art=practiceArt(m.id),trial=canTryScroll(m.id),passive=skillEffectId(m.id)==='rebirth';
+    const checked=pet.moves.includes(m.id),lv=pet.skills[m.id]??1,art=practiceArt(m.id),scroll=isScroll(m.id),passive=skillEffectId(m.id)==='rebirth';
     const note=art||visibleStudio?.edits[pet.kind+'/'+m.id]?'':skillLevelNote(lv,m.id,m.cd,pet.kind);
-    return <div key={m.id} className={'practice-skill'+(trial?' practice-scroll':'')}>
+    return <div key={m.id} className={'practice-skill'+(scroll?' practice-scroll':'')}>
      <button type="button" aria-pressed={checked} aria-label={m.name} onClick={()=>toggle(m.id)}>
-      <i aria-hidden="true">{checked?'✓':''}</i><span><b>{m.name}{art&&<em>{trial?'演武试用 · 冷却 4':'秘术'}</em>}</b><small>{m.effect}{note?'（'+note+'）':''}</small></span>
+      <i aria-hidden="true">{checked?'✓':''}</i><span><b>{m.name}{art&&<em>{scroll?'九卷 · 冷却 4':'秘术'}</em>}</b><small>{m.effect}{note?'（'+note+'）':''}</small></span>
      </button>
      {swap===m.id&&!checked&&<div className="practice-replace" role="group" aria-label="替换技能">
-      <small>{doubleProtection([...pet.moves,m.id])?'御势与不动明王只能选一本。':''}用「{m.name}」换下哪一招？</small>
+      <small>{doubleProtection([...pet.moves,m.id])?scrollConflict+'。':''}用「{m.name}」换下哪一招？</small>
       {options.filter(x=>pet.moves.includes(x.id)&&fitsPracticeArts(pet.moves.map(id=>id===x.id?m.id:id),pet.stage)).map(x=>
        <button key={x.id} type="button" className="ghost" onClick={()=>update({...pet,moves:pet.moves.map(id=>id===x.id?m.id:id)})}>换下{x.name}</button>)}
       <button type="button" className="ghost" onClick={()=>setSwap(null)}>取消</button>

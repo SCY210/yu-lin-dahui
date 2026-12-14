@@ -167,7 +167,7 @@ test('全系只在第 50 版的新斗法生效，土系养成、石板反制和�
  assert.equal(v,50);
  assert.equal(battleElementLabel('arceus',v-1),'土系');
  assert.equal(battleElementLabel('arceus',v),'全系');assert.equal(elementOf('arceus'),'土');
- assert.deepEqual(artsFor('arceus'),['budong','pojun']);
+ assert.deepEqual(artsFor('arceus'),['budong','pojun','scrollMountain','scrollHold','scrollSand','scrollWave','scrollBell']);
  for(const [kind,plate] of [['tiger','土'],['baize','水'],['fire','水'],['qing','火'],['qilin','风'],['water','雷']] as const){
   const st=room(a,f(kind),3,v),me=st.sides[0].pets[0],foe=st.sides[1].pets[0];
   assert.equal(duelBattleElement(me,foe,v),1.3);

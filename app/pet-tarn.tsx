@@ -158,6 +158,7 @@ export default function TarnPage({actor,balance,exit,legacy,selected,rewards,exc
          <button className="ty-row" onClick={go('team')}>{lead&&<PetMark kind={lead.kind} stage={lead.stage} size="entry"/>}
           <span><b>{lead?lead.name+' · Lv.'+lead.level:'还没有可出战的灵宠'}</b><small>{ally?'协战 · '+ally.name:lead?'单宠出战 · 可选一只协战':'灵蛋破壳后放入背包'}</small></span><i>换阵 ›</i></button>
          <p className="ty-note">{lead?.moves.map(m=>m.name).join(' · ')}</p>
+         <p className="ty-note">九卷新秘术仅在斗法、约战和演武生效。入潭自动用本命招式补位，不改变原配招。</p>
          {young&&<p className="ty-warn">{depth?'建议带两枚三阶羽印和一只协战宠。':'建议先强化两枚羽印。'}低阶羽印可先免费试打。</p>}
          {p.equipped.length>0&&<p className="ty-note">已佩戴 {p.equipped.map(i=>T.seals[i].name+T.rank(p.counts[i])+'阶').join(' · ')}</p>}
         </div>

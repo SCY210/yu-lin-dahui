@@ -215,10 +215,12 @@ try{
  assert.deepEqual(runs,[]);
  await act(()=>renderer.update(React.createElement(PetBattleSection,{data:data(battle({battles:[lost],unseen:1})),open,run,busy:false})));
  assert.deepEqual(runs,[],'showing 斗法 does not mark the news seen');assert.ok(page().includes('1 条新战报'));
- assert.ok(page().includes('阿B派碧玉麒麟来挑战你的焰团'));
- assert.equal(page().includes('扣 5 羽币'),false,'no fine recorded: none shown');
+ const journal=()=>renderer.root.findByProps({'aria-label':'个人斗法记录'});
+ const record=(i=0)=>text(journal().findAllByType('li')[i]);
+ assert.match(record(),/单挑.*焰团我方守家.*碧玉麒麟阿B/);
+ assert.doesNotMatch(record(),/-5 羽币/,'no fine recorded: none shown');
  await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[{...lost,id:'fined',winner:0,fine:5}],unseen:0})),open,run,busy:false}));
- assert.ok(page().includes('扣 5 羽币'),'斗法输了扣羽币 shows on the loss');
+ assert.match(record(),/负.*-5 羽币/,'斗法输了扣羽币 shows on the loss');
  await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[lost],unseen:1})),open,run,busy:false}));
  await act(()=>button('回放').props.onClick());
  assert.equal(renderer.root.findAllByType('iframe')[0].props.src,'/lingchong/arena.html?a=qilin&as=adult&b=fire&bs=adult&ea=e&eb=f');
@@ -593,11 +595,36 @@ try{
   const teamLog={...log(),id:'t1',v:battleRulesVersion,attacker:a[0],defender:d[0],winner:0,knockout:true,coins:25,team:{attackers:a,defenders:d,ends:[[30,0],[0,0]],played:[[true,true],[true,true]]},
    ropeOffer:{kinds:[],block:null,until:Date.now()+600000,targets:[{petId:d[0].petId,kind:'qilin',stage:'adult',level:3,block:null},{petId:d[1].petId,kind:'qing',stage:'adult',level:3,block:'它正警觉'}]}};
   await mount(React.createElement(PetBattleSection,{data:data(battle({pets:{p1:fit},battles:[teamLog],capture:{rules:{ropes:[{id:'rope',name:'缚灵索',chance:0.1,price:30}],rope:{perWeek:1},days:3,newcomerDays:30,ransom:{price:150},ward:{price:50,max:1}},away:{},held:[],wards:0}}),[pet()]),open,run,busy:false}));
-  assert.ok(page().includes('你派 2 只灵宠团体挑战阿B')&&page().includes('击倒 2 只 · 倒下 1 只')&&page().includes('+25 羽币'),page());
+  assert.match(record(),/胜团体 2v2.*\+25 羽币.*焰团我方出征.*碧玉麒麟阿B.*击倒 2 只倒下 1 只/);
   assert.ok(!buttons().some(x=>text(x).includes('甩缚灵索')),'no rope after a 团体斗法 either, even from a record that still offers one');
   await act(()=>button('回放').props.onClick());assert.ok(button('跳过'),'the stage plays it');
   await act(()=>button('1 倍速').props.onClick());assert.ok(button('2 倍速'),'团体战报也能调速');
   await act(()=>button('跳过').props.onClick());assert.ok(page().includes('赢了！')&&page().includes('倒下了')&&page().includes('剩 30/'),page());}
+ // 个人记录必须从自己一侧读：只算实际入账/扣款，不重算奖励，也不显示对方的自定义宠名。
+ {
+  const away=['qilin','qing','water'].map(k=>side('B',k,'adult','不应公开的名字'));
+  const home=[lost.defender,side('me','panda','adult','团团'),side('me','water','adult','小澜')];
+  const clean={...lost,id:'clean',attacker:away[0],winner:1,knockout:true,coins:90,
+   team:{attackers:away,defenders:home,ends:[[0,0,0],[1,40,70]],played:[[true,true,true],[true,false,false]],sweep:30}};
+  const manual={...log(),id:'manual',winner:0,coins:0,outsideWinWindow:true,
+   team:{attackers:[home[0]],defenders:[away[0]],ends:[[31],[0]],played:[[true],[true]],moves:[]}};
+  const rows=[clean,{...clean,id:'none',winner:0,coins:90},manual,
+   {...clean,id:'free',coins:0,outsideWinWindow:true,team:{...clean.team,sweep:undefined,cleanWin:true}},
+   {...lost,id:'rescue',rescue:'fixture',coins:0,winner:0}];
+  await mount(React.createElement(PetBattleSection,{data:data(battle({battles:rows})),open,run,busy:false}));
+  assert.match(record(),/胜团体 3v3.*\+90 羽币.*我方守家.*击倒 3 只倒下 0 只全胜/);
+  assert.doesNotMatch(record(),/不应公开的名字|\+120/);
+  assert.match(record(1),/负.*0 羽币/);assert.doesNotMatch(record(1),/\+90|全胜/);
+  assert.match(record(2),/单挑.*0 羽币.*自己出招.*开场不在奖励时段/);assert.doesNotMatch(record(2),/团体/);
+  const recent=journal().findAllByType('li').map(text);
+  await act(()=>button('看全部 5 场').props.onClick());
+  assert.deepEqual(journal().findAllByType('li').slice(0,3).map(text),recent);
+  assert.match(record(3),/0 羽币.*全胜.*未发胜利羽币/);
+  assert.match(record(4),/我方守家.*对手营救被对方救走了/);
+  const actions=journal().findAllByType('button');
+  assert.equal(actions.length,5);assert.match(actions[0].props['aria-label'],/回放.*我方守家.*阿B的碧玉麒麟/);
+  assert.equal(button('只看最近 3 场').props['aria-controls'],journal().props.id);
+ }
  // 从副本入口走到月羽小筑：已打开的确认不能跟着换价，服务器拒绝后只同步，不重买。
  {
   const priorFetch=globalThis.fetch,requests=[],at=Date.parse('2026-12-13T10:00:00Z'),day=Math.floor(at/86400000);

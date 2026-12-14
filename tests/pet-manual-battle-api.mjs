@@ -59,7 +59,7 @@ const recipients=id=>db.sql.prepare("SELECT account_id AS recipient FROM pet_att
 
 try{
  const s=api.coinFixture();
- s.players[1].pets={items:[pet('a1','tiger',{affinity:90}),pet('a2','fire',{affinity:10}),pet('a3','water',{affinity:5})]};
+ s.players[1].pets={items:[pet('a1','tiger',{affinity:90,arts:['scrollRift'],artOn:'scrollRift',skills:{scrollRift:3},loadout:['swipe','rend','crouch','scrollRift']}),pet('a2','fire',{affinity:10}),pet('a3','water',{affinity:5})]};
  s.players[3].pets={items:[pet('c1','qing',{affinity:20})]};
  s.players[2].pets={items:[pet('b1','qing',{affinity:50}),pet('b2','water',{affinity:40})]};
  s.players[4].pets={items:[pet('a4','arceus',{source:'gift',ascendedAt:clock-day,skills:{jade:3,quake:4}})]};
@@ -92,10 +92,10 @@ try{
  // a move not allowed is turned down; a ready one is played, and the other side answers at once
  for(const skill of ['scrollMountain','scrollHold','scrollWave','scrollBell']){
   await room.webSocketMessage(one,JSON.stringify({t:'move',move:{type:'skill',skill}}));
-  assert.equal(one.sent.at(-1).t,'error','正式出征不能使用演武试招');
+  assert.equal(one.sent.at(-1).t,'error','正式出征不能使用没带的九卷');
  }
  await room.webSocketMessage(one,JSON.stringify({t:'move',move:{type:'skill',skill:'tide'}}));assert.equal(one.sent.at(-1).t,'error');
- const first=api.readySkills(one.last.duel,0)[0].id,before=one.last.duel.steps.length;
+ const first=api.readySkills(one.last.duel,0).find(m=>m.id==='scrollRift').id,before=one.last.duel.steps.length;
  if(one.last.duel.turn===0){await room.webSocketMessage(one,JSON.stringify({t:'move',move:{type:'skill',skill:first}}));assert.ok(one.last.duel.steps.length>=before+1);assert.ok(one.last.duel.end||one.last.duel.turn===0,'its answer comes right away')}
  // out of time once: a move is picked for them
  if(!one.last.duel.end){const n=one.last.duel.steps.length;clock+=20000;await room.alarm();assert.ok(one.last.duel.steps.length>n)}
@@ -104,6 +104,8 @@ try{
  const done=(await room.ctx.storage.get('room'));assert.equal(done.phase,'over');assert.equal(done.settled,true);
  stored=await api.load();
  const h=mine(stored).pets,log=h.battles[0];
+ assert.ok(log.v>=62);assert.equal(log.team.attackers[0].skills.scrollRift,3);
+ assert.ok(log.team.moves.some(m=>m.skill==='scrollRift'));
  assert.equal(h.manual,undefined,'settled');assert.equal(log.id,m.id);assert.ok(log.team.moves.length>=1,'the moves are kept for the replay');
  assert.equal(h.items.find(x=>x.id==='a1').battleUntil,undefined,'free again');assert.equal(stored.players.find(p=>p.id==='p2').pets.items.find(x=>x.id===theirs).battleUntil,undefined);
  assert.equal(h.sorties.length,1,'one sortie');
