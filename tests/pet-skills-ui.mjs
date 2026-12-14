@@ -75,7 +75,8 @@ try{
  await renderZl(['sanmei']);assert.match(page(),/三昧真火 Lv.3火系冷却 4已学.*改系前已学 · 可继续使用.*玄冰封水系/);
  // 白虎的技能面板和学习确认都要显示第 35 版实际倍率。
  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'t',kind:'tiger',stage:'adult'},learning:learning(9,{t:{skills:{},arts:[],artOn:null,equipped:[]}}),open,busy:false})));
- assert.ok(page().includes('两回合受伤减半，下一击 ×1.6'));
+ assert.ok(page().includes('减伤 20% 一回合，与护体、御势取高。下次出招首个命中段 ×1.5'));
+ assert.ok(!page().includes('两回合受伤减半，下一击 ×1.6'));
  assert.ok(page().includes('伤害 ×1.7，无视防御')&&page().includes('伤害 ×2.38，无视防御'));
  await act(()=>spend('shenlei').props.onClick());
  assert.equal(opened.at(-1).mapped.art,'shenlei');

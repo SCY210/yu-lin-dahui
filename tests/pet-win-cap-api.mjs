@@ -194,22 +194,25 @@ try{
   assert.equal(h(result,1).items[1].fight,undefined,'未上场的替补不回血');
  }
  // 净击倒 3−1=2：先乘只数后取整，不能先把每只 31.5 取成 32。
- await setup('stride-net',s=>{
-  for(const i of [1,2]){
-   const level=i===1?18:15,lead=equip(s,i,'tiger',level);
-   for(const kind of ['qilin','dragon']){
-    const pet={...lead,id:kind+i,kind,affinity:api.affinityFor(level,kind)};
-    h(s,i).items.push(pet);h(s,i).guards.push(pet.id);
+ // 新虎踞让原种子 10 变成净击倒 1 只。保留这场核对 31.5→32，另用种子 2 核对 63。
+ for(const [seed,fallen,coins] of [[2,1,63],[10,2,32]]){
+  await setup('stride-net-'+seed,s=>{
+   for(const i of [1,2]){
+    const level=i===1?18:15,lead=equip(s,i,'tiger',level);
+    for(const kind of ['qilin','dragon']){
+     const pet={...lead,id:kind+i,kind,affinity:api.affinityFor(level,kind)};
+     h(s,i).items.push(pet);h(s,i).guards.push(pet.id);
+    }
    }
+   s.settings.petBattleRewards=scaled;
+  });
+  await seeded(seed,()=>checkOK(tryBattle(1,2,{team:['pet1','qilin1','dragon1']})));
+  {
+   const result=await api.load(),log=h(result,1).battles[0],t=log.team;
+   assert.deepEqual(t.ends.map(xs=>xs.filter(hp=>hp<=0).length),[fallen,3]);
+   assert.deepEqual([log.winner,log.coins,t.sweep,t.cleanWin],[0,coins,undefined,undefined]);
+   assert.equal(h(result,1).items[0].fight.hp,t.attackers[0].max);
   }
-  s.settings.petBattleRewards=scaled;
- });
- await seeded(10,()=>checkOK(tryBattle(1,2,{team:['pet1','qilin1','dragon1']})));
- {
-  const result=await api.load(),log=h(result,1).battles[0],t=log.team;
-  assert.deepEqual(t.ends.map(xs=>xs.filter(hp=>hp<=0).length),[1,3]);
-  assert.deepEqual([log.winner,log.coins,t.sweep,t.cleanWin],[0,63,undefined,undefined]);
-  assert.equal(h(result,1).items[0].fight.hp,t.attackers[0].max);
  }
  // 手动房间跨版本、跨时段：按开局的房间等级与开关，连攻方败扣也不借用新规则。
  for(const legacy of [false,true])for(const lose of [false,true])for(const gap of [3,12]){

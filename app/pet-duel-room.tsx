@@ -98,7 +98,7 @@ function Picking({view,order,setOrder,left,send}:{view:RoomView;order:string[];s
  </div>;
 }
 
-const marks=(p:Pet,bv:number)=>[p.plate?plateName[p.plate]:'',p.plateReady?'破障就绪':'',p.myth?mythStatus(p):'',wardStatus(p),scrollStatus(p),mirrorStatus(p),worryStatus(p),p.insight!==undefined?'白泽图 '+p.insight+'/'+baizeBook.max+(atlasWard(p,bv)?' · 减伤 '+Math.round(atlasWard(p,bv)*100)+'%':''):'',p.guard?'护体':'',p.armor?'防御↑':'',p.weak?'攻击↓':'',p.arceusRegenTurns?'自我再生 · 攻击提高，余 '+p.arceusRegenTurns+' 次':'',p.burn?(p.burnBy==='coil'?'中毒':'灼烧'):'',p.stunned?'麻痹':'',p.charm?'魅惑':'',p.dodge?'闪避':'',p.charged?'蓄力':'',p.foiled?'被骗':''].filter(Boolean);
+const marks=(p:Pet,bv:number)=>[p.plate?plateName[p.plate]:'',p.plateReady?'破障就绪':'',p.myth?mythStatus(p):'',wardStatus(p),scrollStatus(p),mirrorStatus(p),worryStatus(p),p.insight!==undefined?'白泽图 '+p.insight+'/'+baizeBook.max+(atlasWard(p,bv)?' · 减伤 '+Math.round(atlasWard(p,bv)*100)+'%':''):'',p.guard?'护体':p.tiger==='guard'?'虎踞减伤 20%':'',p.armor?'防御↑':'',p.weak?'攻击↓':'',p.arceusRegenTurns?'自我再生 · 攻击提高，余 '+p.arceusRegenTurns+' 次':'',p.burn?(p.burnBy==='coil'?'中毒':'灼烧'):'',p.stunned?'麻痹':'',p.charm?'魅惑':'',p.dodge?'闪避':'',p.tiger?'首个命中段 ×1.5':p.charged?'蓄力':'',p.foiled?'被骗':''].filter(Boolean);
 /** Under the stage: each side's team (the one on the ring larger, fallen ones greyed), its five element and what is on it now. */
 function Side({pets,active,mine,owner,bv}:{bv:number;pets:Pet[];active:number;mine:boolean;owner:string}){
  const p=pets[active],m=marks(p,bv);

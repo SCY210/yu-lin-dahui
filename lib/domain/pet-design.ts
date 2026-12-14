@@ -63,7 +63,7 @@ export function applies(rule:Design,me:Side,foe:Side,enemyHp:number,hits:readonl
   case 'crit':ok=hits.some(h=>h.crit&&h.damage>0);break;
   case 'low':ok=me.hp*100<=me.f.max*rule.threshold!;break;
   case 'execute':ok=enemyHp*100<=foe.f.max*rule.threshold!;break;
-  case 'guarded':ok=!!(foe.guard||foe.armor);break;
+  case 'guarded':ok=!!(foe.guard||foe.tiger==='guard'||foe.armor);break;
   case 'full':ok=me.insight===2;break;
   case 'immune':ok=hits.length>0&&hits.every(h=>h.immune);break;
   case 'miss':ok=hits.length>0&&hits.every(h=>h.miss);break;

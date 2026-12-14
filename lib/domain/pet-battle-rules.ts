@@ -23,7 +23,9 @@ export const arceusOpeningSince=56;
 export const chaolingSince=58;
 /** v61 只更新出征胜利羽币：赢方每高满 3 级少 30 个百分点。开局版本随房间和战报保存。 */
 export const levelStride={since:61,every:3,tenths:3} as const;
-export const battleRulesVersion=Math.max(shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxGiftSince,levelStride.since,nineArtsSince);
+/** v64 雷纹白虎的本命虎踞只保到自己的下回合，并把蓄力限定在下一次实际施招内。 */
+export const tigerCrouch={since:64,ward:.2,power:1.5} as const;
+export const battleRulesVersion=Math.max(tigerCrouch.since,shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxGiftSince,levelStride.since,nineArtsSince);
 export const arceusStonePower=.85;
 /** 商店正式版按幼崽、成年、化形校准到老珍稀一档，演武试用新招保留演武数值。 */
 const shanhaiCollectionPower:Record<ShanhaiKind,readonly [number,number,number]>={
@@ -176,7 +178,7 @@ export function finishAtlas(me:Side,foe:Side,id:SkillId,step:{name?:string;note?
  if(breaksAtlas(me,id,v)){
   me.insight=0;step.name='破妄·'+step.name;
  }else{
-  const bonus=id==='reveal'&&(foe.guard||foe.armor)?1:0;
+  const bonus=id==='reveal'&&(foe.guard||foe.tiger==='guard'||foe.armor)?1:0;
   me.insight=Math.min(baizeBook.max,(me.insight??0)+1+bonus);
  }
  step.note=[step.note,'白泽图 '+me.insight+'/'+baizeBook.max+(bookFull(me)?'，图满护身':'')].filter(Boolean).join('，');
@@ -448,7 +450,7 @@ export type StrikeOptions={crit?:number;ignoreDef?:boolean;atlas?:boolean;noWeak
 /** 穿过本次护体、白泽图的减伤，不破坏层数或持续回合，不穿透基础防御和其他免伤。 */
 export function afterWards(dmg:number,foe:Side,v:number,breakWard?:boolean){
  if(breakWard)return dmg;
- if(foe.guard)dmg*=0.5;
+ if(foe.guard)dmg*=0.5;else if(foe.tiger==='guard')dmg*=1-tigerCrouch.ward;
  if(foe.insight)dmg*=1-atlasWard(foe,v);
  return dmg;
 }
@@ -650,7 +652,25 @@ export const shellTurns=(kind:PetKind,v:number)=>kind==='turtle'&&v>=turtleTuneS
 /** 踏雪灵豹的伏雪和谱尼的能量封印也使用 crouch，仍按双倍结算。 */
 const tigerTune={since:36,charge:1.6,shenlei:0.85} as const;
 const tunedTiger=(kind:PetKind|undefined,v:number)=>kind==='tiger'&&v>=tigerTune.since;
-export const chargeMultiplier=(kind:PetKind,v:number)=>tunedTiger(kind,v)?tigerTune.charge:2;
+const modernCrouch=(kind:PetKind,v:number,raid=false)=>kind==='tiger'&&v>=tigerCrouch.since&&!raid;
+const ordinaryCharge=(kind:PetKind,v:number)=>tunedTiger(kind,v)?tigerTune.charge:2;
+export const chargeMultiplier=(kind:PetKind,v:number,raid=false)=>modernCrouch(kind,v,raid)?tigerCrouch.power:ordinaryCharge(kind,v);
+const crouchText='减伤 20% 一回合，与护体、御势取高。下次出招首个命中段 ×1.5；整招落空、纯辅助或换宠则失效';
+/** 仅在闪避、免疫、失手判定之后调用；拦截的是攻击倍率，不放大招式原值去触发石板。 */
+export function consumeHitCharge(me:Side,v:number,echo=false){
+ const ordinary=me.charged?ordinaryCharge(me.f.kind,v):1;
+ me.charged=false;
+ if(me.tiger!=='ready'||echo)return ordinary;
+ delete me.tiger;
+ return Math.max(ordinary,tigerCrouch.power);
+}
+/** 本次已实际施招，即使全空或纯辅助，也不能把旧蓄力留给再下一招。 */
+export function finishCrouch(me:Side,wasReady:boolean,step:{note?:string}){
+ if(!wasReady)return;
+ const spent=!me.tiger;
+ if(me.tiger==='ready')delete me.tiger;
+ step.note=[step.note,spent?'虎踞·首个命中段 ×1.5':'虎踞·本招未造成伤害，蓄力消散'].filter(Boolean).join('，');
+}
 const tideShakeHeal=.1;
 const tideShakeEffect=(heal:boolean)=>'半血及以下首次用这招打出伤害时，灼烧或中毒少一跳'+(heal?'，回复气血上限的 '+Math.round(tideShakeHeal*100)+'%':'');
 /** The four moves of each pet: the first two as a baby, the third once grown, the last once ascended. */
@@ -776,6 +796,7 @@ export const skillsAt=(kind:PetKind,stage:FightStage,v:number=battleRulesVersion
  const before=skillsBefore[kind],mid=skillsBetween[kind],base=before&&v<before.until?before.list:mid&&v>=mid.from&&v<mid.until?mid.list:petSkills[kind];
  const swap=skillSwaps[kind],list=swap&&v<swap.since?base.map((x,i)=>i===swap.slot?swap.old:x):base;
  const available=list.slice(0,skillCount[stage]);
+ if(modernCrouch(kind,v))return available.map(s=>s.id==='crouch'?{...s,effect:crouchText}:s);
  const current=v>=pvpInitiativeSince?available.map(s=>s.effect.includes('第一回合抢先')?{...s,effect:s.effect.replace(/(?:，第一回合抢先(?:出手)?|第一回合抢先，)/,'')}:s):available;
  return kind==='fuzhu'&&stage==='ascend'&&v>=shanhaiWardSince?current.map(wardSkill):current;
 };
@@ -1183,6 +1204,8 @@ export function castDesigned(rule:Design,me:Side,foe:Side,id:SkillId,lv:number,v
 
 /** One pet in a fight; 约战 (lib/domain/pet-duel-rules.ts) uses the same. */
 export type Side={mirror?:MirrorState;worry?:Worry;/** v53：开战时已携带对应本命招才有，旧战报、首领战没有。 */wardUses?:number;myth?:MythState;f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
+ /** 仅新版原生虎踞写入。护体结束后可等待实际出招；换宠或该招结束就清空。 */
+ tiger?:'guard'|'ready';
  shookWater?:true;
  dodge:boolean;dodgeOdds:number;foiled:boolean;charged:boolean;stunned:boolean;/** 玄冰封只管战报文字。 */iced?:boolean;reborn:boolean;lastHit:boolean;acted:boolean;/** v26 上次攻击落空。 */missed?:boolean;/** 性格加的会心几率（v18） */critUp:number;/** 变透明用过了 */cleared?:boolean;/** 还透明几回合（v12，clearImmune） */clear?:number;/** 樱华蚀愈还剩几回合（v35，wiltRule） */wilt?:number;
  insight?:number;/** v48 创世碑已定下的战斗属性，独立于图鉴和存档。 */plate?:ArceusPlate;plateReady?:true;arceusRegenTurns?:number;/** 被九尾魅惑：还剩几次出招（v41，foxCharm） */charm?:number;
@@ -1202,8 +1225,8 @@ export const puniFirst=(me:Side,foe:Side,v:number)=>hasPuniSeal(me.f,'seal_etern
 export function puniEnter(me:Side,foe:Side,v:number):PuniEvent|undefined{
  if(v<puniPassiveSince||!me.puni||me.puni.entered)return;me.puni.entered=true;
  if(!hasPuniSeal(me.f,'seal_element',v)||foe.f.bulk)return;
- if(!foe.guard&&!foe.armor&&!foe.charged&&!foe.dodge&&!foe.clear&&!foe.arceusRegenTurns)return;
- foe.guard=0;foe.armor=0;foe.charged=false;foe.dodge=false;foe.clear=0;delete foe.arceusRegenTurns;foe.puniBlocked=true;
+ if(!foe.guard&&!foe.tiger&&!foe.armor&&!foe.charged&&!foe.dodge&&!foe.clear&&!foe.arceusRegenTurns)return;
+ delete foe.tiger;foe.guard=0;foe.armor=0;foe.charged=false;foe.dodge=false;foe.clear=0;delete foe.arceusRegenTurns;foe.puniBlocked=true;
  return {id:'seal_element',note:'元素魂印：清除对手回合增益，封住下一次技能'};
 }
 export function puniPreventHit(me:Side,foe:Side,v:number){
@@ -1310,7 +1333,7 @@ export function choose(me:Side,foe:Side,rand:()=>number,v:number):Skill{
    if(drain&&share<.8)return drain;
    if(reveal)return reveal;
   }
-  if(reveal&&(foe.guard||foe.armor))return reveal;
+  if(reveal&&(foe.guard||foe.tiger==='guard'||foe.armor))return reveal;
   if(foeShare<.27&&edict)return edict;
   const setup=ready.filter(x=>x.id!=='edict'&&(share<.9||x.id!=='siphon'));
   if(setup.length)return setup.sort((a,b)=>(movePower(me.f,b.id,v)??0)-(movePower(me.f,a.id,v)??0))[0];
@@ -1340,10 +1363,13 @@ export function choose(me:Side,foe:Side,rand:()=>number,v:number):Skill{
 export const supportEffects:Partial<Record<SkillId,{guard?:number;armor?:number;charge?:boolean;note:string}>>={
  breeze:{guard:1,note:'清风护体'},ember:{charge:true,note:'浴火重燃，下一击 ×2'},scale:{armor:3,note:'防御上升'},crouch:{guard:2,charge:true,note:'虎踞蓄势'},
 };
-export function supportMove(id:SkillId,me:Pick<Side,'guard'|'armor'|'charged'|'f'>,step:{note?:string},v:number){
+export function supportMove(id:SkillId,me:Pick<Side,'guard'|'armor'|'charged'|'f'|'tiger'>,step:{note?:string},v:number,raid=false){
+ if(id==='crouch'&&modernCrouch(me.f.kind,v,raid)){
+  me.tiger='guard';step.note='虎踞·减伤 20% 一回合，下次出招首个命中段 ×1.5';return;
+ }
  const e=supportEffects[id];if(!e)return;
  if(e.guard)me.guard=Math.max(me.guard,e.guard);if(e.armor)me.armor=Math.max(me.armor,e.armor);if(e.charge)me.charged=true;
- step.note=id==='crouch'?`${e.note}，下一击 ×${chargeMultiplier(me.f.kind,v)}`:e.note;
+ step.note=id==='crouch'?`${e.note}，下一击 ×${chargeMultiplier(me.f.kind,v,raid)}`:e.note;
 }
 
 /** 越级（v31，2026-12-12 宗主：让白泽越级打 2～3 级都没事，偶尔 5～6 级也能赢）：对手比白泽等级高时，白泽的攻击、防御和
@@ -1416,17 +1442,18 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
    return missed('dodge')}}
   if(rand()<baseMissChance(v))return missed('accuracy');
   let el=edgeFactor(strikeSteps(me,foe,opts.move,v),elementEdge);if((opts.noWeak||baizeIgnoresElementWeakness(me.f,v))&&el<1)el=1;
-  const atk=me.atk*arceusRenewalAttack(me,v)*(me.f.boost??1)*(me.weak?0.8:1)*(me.charged?chargeMultiplier(me.f.kind,v):1)*liftFactor(me.f,foe.f,v),def=opts.ignoreDef?0:foe.def*(opts.atlas?1-atlasPierce(me):1)*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,v);me.charged=false;
+  const atk=me.atk*arceusRenewalAttack(me,v)*(me.f.boost??1)*(me.weak?0.8:1)*consumeHitCharge(me,v,echo)*liftFactor(me.f,foe.f,v),def=opts.ignoreDef?0:foe.def*(opts.atlas?1-atlasPierce(me):1)*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,v);
   // defence takes a share off rather than a fixed amount, so a small edge in numbers stays a small edge
   let dmg=atk*mult*(0.7+rand()*0.6)*el*levelGap(baizeLevel(me.f,foe.f,v),baizeLevel(foe.f,me.f,v),v)*10/(10+def*defenseScale(foe.f.level,v)*0.5);
   const crit=rand()<(opts.crit??critRule.base)+me.critUp;if(crit)dmg*=critRule.mult;
   if(v>=shanhaiCollectionSince&&isTrialKind(foe.f.kind)&&foe.myth)dmg*=mythDefense(foe);
+  const beforeWard=dmg;
   dmg=afterWards(dmg,foe,v,opts.breakWard);
   const plateGuard=guardWithPlate(foe,me,mult,opts,v);if(plateGuard)dmg*=plateWard.factor[stageRank[foe.f.stage]];
   const raw=Math.max(1,Math.round(dmg));
   let damage=raw;
   if(!echo){
-   if(books&&foe.scrollGuard)damage=interceptScroll(foe,raw,opts);
+   if(books&&foe.scrollGuard)damage=interceptScroll(foe,raw,opts,beforeWard);
    else if(foe.mirror?.mark)damage=interceptMirror(foe,raw,opts);
    if(foe.worry?.open)damage=storeWorry(foe,damage,opts.breakWard);
   }
@@ -1451,7 +1478,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const me=s[i],foe=s[1-i as 0|1];me.acted=true;
   const foeFresh=!moved[1-i],foeMissed=!!foe.missed;moved[i]=true;
   // v26: what protected it through the other side's moves wears off at the start of its own, as in 约战
-  if(turns){if(me.guard)me.guard--;if(me.armor)me.armor--}
+  if(turns){if(me.guard)me.guard--;if(me.tiger==='guard')me.tiger='ready';if(me.armor)me.armor--}
   const step:BattleStep={round,by:i,move:move.id,name:move.name,hp:hp()};
   const purified=puniPurify(me,v);if(purified)passive(i,purified);
   // 透明回血: once a round, from the round after it turned clear
@@ -1461,6 +1488,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(me.puniBlocked){me.puniBlocked=false;step.foiled=true;step.note='元素魂印：本次技能失效';step.hp=hp();steps.push(step);return}
   const drained=charmTakes(me,foe,rand);
   if(drained!==undefined){step.stunned=true;step.charmed=true;step.note=charmNote(drained);step.hp=hp();steps.push(step);return}
+  const crouched=me.tiger==='ready';
   if(move.cd)me.cd[move.id]=move.cd;
   const hits:NonNullable<BattleStep['hits']>=[];
   const lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv,v,me.f.kind,me.f.stage):undefined;
@@ -1514,6 +1542,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
    originalRecovery(me,foe,move.id,lv,v,rule,art,hpBefore,hits,step);
   }
   if(hits.length)step.hits=hits;
+  finishCrouch(me,crouched,step);
   finishJudgment(me,move.id,step,v);
   finishArceusRenewal(me,move.id,step,v);
   if(hits.some(h=>h.charm))step.note=[step.note,'扑中幻影，被魅惑'].filter(Boolean).join('，');

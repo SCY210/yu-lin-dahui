@@ -75,7 +75,7 @@ export const scrollsOf=(f:object)=>(f as Local)[scrollTrial];
 export function withScrolls<T extends Fighter>(f:T,moves:readonly Skill[]):T{
  return Object.defineProperty({...f},scrollTrial,{value:moves});
 }
-type Guard={id:ScrollId;left:number;turns:number;sum:number;saved:number;used:boolean};
+type Guard={id:ScrollId;left:number;turns:number;sum:number;saved:number;covered?:number;used:boolean};
 type Mark={id:ScrollId;level:number;factor:number};
 export type ScrollSide=Side&{scrollGuard?:Guard;scrollMark?:Mark;scrollHealed?:boolean};
 type Action={kind?:string;note?:string;heal?:number;hits?:BattleHit[];rise?:boolean;down?:boolean;stunned?:boolean;foiled?:boolean;charmed?:boolean};
@@ -86,9 +86,12 @@ export function scrollStatus(p:ScrollSide){
 }
 
 /** 先走普通命中、会心、克制、原防护和山海专属判定，再按实际整点伤害计算。 */
-export function interceptScroll(foe:ScrollSide,damage:number,opts:StrikeOptions){
+export function interceptScroll(foe:ScrollSide,damage:number,opts:StrikeOptions,beforeWard=damage){
  const g=foe.scrollGuard;
  if(!g||foe.guard||opts.breakWard||g.used||g.left<=0)return damage;
+ // 白虎的两种减伤都按原始伤害判定，各走正常消耗，只采用减伤更多的一项。
+ const guarded=damage;
+ if(foe.tiger==='guard')damage=Math.max(1,Math.round(beforeWard));
  const max=foe.f.max;
  let save=0;
  if(g.id==='scrollSand'){
@@ -100,17 +103,19 @@ export function interceptScroll(foe:ScrollSide,damage:number,opts:StrikeOptions)
  }
  save=Math.max(0,Math.min(save,g.left,damage-1));
  g.saved+=save;g.left-=save;
- return damage-save;
+ if(save&&guarded<=damage-save)g.covered=(g.covered??0)+save;
+ return Math.min(guarded,damage-save);
 }
 function tickGuard(p:ScrollSide,step?:Action){
  const g=p.scrollGuard;if(!g)return;
- if(g.saved&&step)note(step,library[g.id].name+'减伤 '+g.saved);
+ const effective=g.saved-(g.covered??0);
+ if(effective&&step)note(step,library[g.id].name+'减伤 '+effective);
  if(--g.turns<=0||g.used||g.left<=0||g.id==='scrollSand'&&g.sum*100>p.f.max*20)delete p.scrollGuard;
- else {g.sum=0;g.saved=0}
+ else {g.sum=0;g.saved=0;delete g.covered}
 }
 /** 只对一只宠物的这一次出手结算；重击、伏印都不取得第二次完整施招。 */
 export function castScroll(me:ScrollSide,foe:ScrollSide,id:ScrollId,level:number,factor:number,hits:BattleHit[],step:{note?:string},strike:Strike){
- const boosted=id==='scrollAsh'&&!!foe.scrollHealed||id==='scrollRift'&&!!(foe.guard||foe.armor);
+ const boosted=id==='scrollAsh'&&!!foe.scrollHealed||id==='scrollRift'&&!!(foe.guard||foe.tiger==='guard'||foe.armor);
  const {power,hits:count}=scrollPower(id,level,factor,boosted);
  for(let i=0;i<count&&foe.hp>0;i++)hits.push(strike(power,id==='scrollMountain'?{crit:0}:{}));
  if(boosted)note(step,id==='scrollAsh'?'捕捉回气':'迎击护法');

@@ -87,18 +87,18 @@ test('技能更丰富 (v10): every kind has a move that heals, guards or dodges;
  for(const id of ['breeze','ember','scale','crouch'])assert.ok(by(id).length>0,id+' gets used');
  assert.ok(by('breeze').some(x=>x.heal)&&by('breeze').every(x=>!x.hits),'清风护羽 heals, hits nothing');
  assert.ok(by('scale').some(x=>x.heal)&&by('scale').every(x=>x.note==='防御上升'));
- assert.ok(by('ember').some(x=>x.heal)&&by('crouch').every(x=>!x.heal&&x.note?.includes('下一击 ×1.6')));
+ assert.ok(by('ember').some(x=>x.heal)&&by('crouch').every(x=>!x.heal&&x.note?.includes('减伤 20% 一回合，下次出招首个命中段 ×1.5')));
  // a v7 battle replays as it was: none of the new moves
  const old=fight(side('tiger'),side('dragon'),5,7);assert.ok(old.steps.every(x=>!['breeze','ember','scale','crouch'].includes(x.move)));
  assert.deepEqual(old,fight(side('tiger'),side('dragon'),5,7));
  // 涅槃 rises with 40% from v10, 30% before
  assert.equal(rebirthShare(10),0.4);assert.equal(rebirthShare(9),0.3);
- // in 约战: 虎踞 guards two turns and charges the next hit
+ // 约战：白虎独有的一回合护体和下次出招首段蓄力，不能再挂旧减半和通用蓄力。
  const pet=(kind:PetKind,id:string)=>({...side(kind),petId:id,name:'',defense:petDefense(kind,'ascend',20)});
  const st=startDuel([{playerId:'A',pets:[pet('tiger','t')]},{playerId:'B',pets:[pet('qing','q')]}],3);
  if(st.turn===1)applyDuelMove(st,1,{type:'skill',skill:'basic'});
  applyDuelMove(st,0,{type:'skill',skill:'crouch'});
- const t=st.sides[0].pets[0];assert.equal(st.steps.at(-1)!.move,'crouch');assert.ok(t.guard>=1);assert.equal(t.charged,true);
+ const t=st.sides[0].pets[0];assert.equal(st.steps.at(-1)!.move,'crouch');assert.equal(t.tiger,'guard');assert.equal(t.guard,0);assert.equal(t.charged,false);
  applyDuelMove(st,1,{type:'skill',skill:'breeze'});assert.equal(st.steps.at(-1)!.note,'清风护体');
 });
 
@@ -240,9 +240,10 @@ test('赢了回血: 赢的一方回复上限 50% 的气血，不超过上限；�
  assert.equal(winnerHpAt(winnerHealSince-1,0,80,30,100),30,'before 赢了回血: nothing');assert.equal(winnerHpAt(winnerHealSince,0,80,30,100),55);assert.equal(winnerHpAt(winnerMaxSince,0,80,30,100),80);
  // in a real battle: whoever wins, the stored 气血 follows the rule; the loser keeps what the fight left
  const seen=new Set<number>();
- for(let k=0;k<24;k++){
-  const s=fixture(),mine=give(s,'A','dragon','adult'),theirs=give(s,'B',k%2?'water':'tiger','adult');
-  mine.fight={hp:Math.round(petMaxHp('dragon','adult',5)*0.8),at:t0-1};theirs.fight={hp:Math.round(petMaxHp(theirs.kind,'adult',5)*0.7),at:t0-1};
+ // 保留原来的 24 场，另交换同品阶的龙、虎，避免守方能否获胜取决于某一版虎踞强度。
+ for(let k=0;k<24;k++)for(const reverse of k%2?[false]:[false,true]){
+  const s=fixture(),mine=give(s,'A',reverse?'tiger':'dragon','adult'),theirs=give(s,'B',reverse?'dragon':k%2?'water':'tiger','adult');
+  mine.fight={hp:Math.round(petMaxHp(mine.kind,'adult',5)*0.8),at:t0-1};theirs.fight={hp:Math.round(petMaxHp(theirs.kind,'adult',5)*0.7),at:t0-1};
   const log=petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},t0,()=>k/24),r=fight(log.attacker,log.defender,log.seed);
   const won=log.winner===0?mine:theirs,lost=log.winner===0?theirs:mine,start=[log.attacker.hp,log.defender.hp][log.winner];
   const max=[log.attacker.max,log.defender.max][log.winner],left=r.hp[log.winner],back=Math.min(max,left+Math.round(max/2));

@@ -47,7 +47,8 @@ test('覆盖、清零和保留分别作用于上限回复、按伤害吸血、�
  assert.equal(effect('water','nourish',{heal:0}),'无主动效果');
  assert.equal(effect('fire','ember',{heal:0,power:1.4}),'伤害 ×1.4，下一击 ×2');
  assert.equal(effect('dragon','scale',{cool:1},2),'防御 +40% 三回合，回复气血上限的 12.48%，冷却 1');
- assert.equal(effect('tiger','crouch',{power:1.2},2),'伤害 ×1.2，两回合受伤减半，下一击 ×1.6，回复气血上限的 1.05%');
+ assert.equal(effect('tiger','crouch',{power:1.2},2,'ascend',62),'伤害 ×1.2，两回合受伤减半，下一击 ×1.6，回复气血上限的 1.05%');
+ assert.equal(effect('tiger','crouch',{power:1.2},2),'伤害 ×1.2，减伤 20% 一回合，与护体、御势取高。下次出招首个命中段 ×1.5；整招落空、纯辅助或换宠则失效，回复气血上限的 1.05%');
  assert.match(effect('fuzhu','veil',{heal:0}),/霜镜.*25%.*15%/);
  assert.doesNotMatch(effect('fuzhu','veil',{heal:0},1,'adult'),/霜镜|抢先/);
 });

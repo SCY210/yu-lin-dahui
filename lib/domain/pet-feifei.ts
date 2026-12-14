@@ -84,7 +84,7 @@ export function worryChoice(me:Side,foe:Side,ready:Skill[]){
  const dream=pick('ffDream'),veil=pick('ffVeil'),ease=pick('ffEase'),step=pick('ffStep');
  if(dream&&foe.hp/foe.f.max<.23)return dream;
  if(ease&&me.hp/me.f.max<.44&&(w.saved||me.burn))return ease;
- if(w.saved&&dream&&!foe.guard)return dream;
+ if(w.saved&&dream&&!foe.guard&&foe.tiger!=='guard')return dream;
  if(!w.open&&veil&&w.saved<cap(me)*.73)return veil;
  if(w.saved&&ease&&(me.hp/me.f.max<.63||me.burn))return ease;
  if(w.open&&!w.saved&&foe.hp/foe.f.max>.45&&step)return step;

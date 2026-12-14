@@ -97,6 +97,7 @@ try{
  await change('对手第1位选择灵宠','rival/opp');assert.equal(input('等级').props.value,6);
  assert.equal(input('对手第1位选择灵宠').props.value,'turtle');
  await click('我方第1位 雷纹白虎');assert.equal(input('裂空爪等级').props.value,4);
+ assert.match(page(),/减伤 20% 一回合.*首个命中段 ×1\.5/);
  await click('3v3');await click('对手第3位 北冥鲲鹏');
  await change('对手第3位选择灵宠','dijiang');await change('等级','17');await change('性格','swift');
  await click('万剑归宗');await click('换下踏拍');await change('万剑归宗等级','5');
