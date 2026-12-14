@@ -76,6 +76,66 @@ try{
   assert.equal(await js('document.activeElement?.textContent'),'灵宠新手教程');
   console.log('PASS actual PetHome browser at '+width+'px: lazy opening, chapters, table overflow, empty bag, return/focus');
  }
+ // 真实响应式入口：界面切换只改布局，不得重挂主舞台或挤掉教程/页面切换。
+ await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
+ const size=(width,height)=>send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});
+ const focused='document.documentElement.hasAttribute("data-pet-landscape")';
+ const dock='getComputedStyle(document.querySelector(".bottom-nav")).display!=="none"';
+ const picker='document.querySelector(".pet-section-picker")';
+ const pageIs=name=>wait('document.querySelector(".pet-pane")?.getAttribute("aria-label")==='+JSON.stringify(name));
+ const choose=value=>js('(()=>{const picker='+picker+';picker.value='+JSON.stringify(value)+';picker.dispatchEvent(new Event("change",{bubbles:true}))})()');
+ await click('背包');
+ await pageIs('背包');
+ await js('window.originalStage=document.querySelector(".pet-stage");void 0');
+ // 拒绝系统全屏或方向锁时，站内入口可以提示旋转，也可以立即取消。
+ await js(`Object.defineProperty(document,"fullscreenEnabled",{value:true,configurable:true});
+  document.documentElement.requestFullscreen=async()=>{throw Error("不支持全屏")};
+  screen.orientation.lock=async()=>{throw Error("不支持锁定方向")};void 0`);
+ await click('横屏模式');
+ await wait('!!document.querySelector(".pet-guide-entry [role=status]")');
+ assert.ok(await js(dock));
+ await click('取消横屏');
+ for(const [w,h] of [[640,360],[844,390]]){
+  await js('document.querySelector(".pet-pane").style.paddingBottom="900px";document.querySelector("[role=tab][aria-selected=true]").focus();scrollTo(0,153)');
+  await wait('scrollY===153');
+  await js('new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))');
+  await size(w,h);await wait(focused+'&&!!'+picker);
+  assert.ok(await js('document.activeElement==='+picker),'旋转时保留分区选择焦点');
+  assert.equal(await js(dock),false,'横屏不显示全站导航');
+  assert.equal(await js('getComputedStyle(document.querySelector(".shell")).paddingBottom'),'0px');
+  assert.equal(await js('document.querySelector(".pet-tabs")'),null);
+  assert.equal(await js('document.documentElement.scrollWidth'),w);
+  assert.ok(await js('window.originalStage && document.querySelector(".pet-stage")===window.originalStage'));
+  assert.ok(await js('document.querySelector(".pet-stage").getBoundingClientRect().right<=document.querySelector(".pet-body").getBoundingClientRect().left'));
+  assert.ok(await js('[...document.querySelectorAll(".pet-guide-entry>*")].every(e=>{const b=e.getBoundingClientRect();return b.width>40&&b.x>=0&&b.right<=innerWidth&&b.bottom<=innerHeight})'));
+  // 斗法层覆盖时隐藏而非卸载互动舞台，交由既有的可见性检测停绘。
+  await js('document.querySelector(".pet-pane").insertAdjacentHTML("beforeend","<div class=pb-replay></div>")');
+  assert.ok(await js('window.originalStage.isConnected && !window.originalStage.getClientRects().length'));
+  await js('document.querySelector(".pb-replay").remove()');
+  assert.ok(await js('window.originalStage.getClientRects().length>0'));
+  await choose('book');await pageIs('图鉴');
+  await click('教程');await wait('!!document.querySelector(".pet-guide-article h3")');
+  await click('返回灵宠园');await wait('!document.querySelector(".pet-guide-panel")');
+  await pageIs('图鉴');assert.equal(await js('document.activeElement?.textContent'),'教程');
+  await choose('pet');await pageIs('背包');
+  await js('window.originalStage=document.querySelector(".pet-stage");void 0');
+  if(w===640){
+   await click('退出横屏');await wait('!'+focused);
+   assert.ok(await js(dock));assert.equal(await js('document.activeElement?.textContent'),'横屏模式');
+   await click('横屏模式');await wait(focused);
+  }
+  await js(picker+'.focus()');
+  await size(390,844);await wait('!'+focused);
+  assert.ok(await js('document.activeElement===document.querySelector("[role=tab][aria-selected=true]")'));
+  assert.ok(await js(dock));
+  if(w===844)assert.equal(await js('scrollY'),153,'往返旋转不累积滚动偏差');
+  assert.ok(await js('document.querySelector("[role=tab][aria-selected=true]").textContent==="背包" && !'+picker));
+  assert.ok(await js('document.querySelector(".pet-stage")===window.originalStage'));
+  console.log('PASS '+w+'×'+h+'：横屏复用舞台、收起导航、切换分区、教程与方向切换');
+ }
+ await send('Emulation.setTouchEmulationEnabled',{enabled:false});
+ await send('Emulation.setDeviceMetricsOverride',{width:1060,height:530,deviceScaleFactor:1,mobile:false});
+ assert.ok(await js(dock+' && !'+focused),'桌面横向默认保留导航');
 }finally{
  ws?.close();if(browser&&browser.exitCode===null&&browser.signalCode===null){browser.kill('SIGTERM');await once(browser,'exit').catch(()=>{})}
  server.close();await rm(working,{recursive:true,force:true,maxRetries:5});

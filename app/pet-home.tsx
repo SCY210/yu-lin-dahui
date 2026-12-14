@@ -17,7 +17,9 @@ import {PetSkillPanel,WisdomCard} from './pet-skills';
 import {TourButton} from './new-feature-tour';
 import {battleElementLabel,battleRecovery,edgeOf} from '../lib/domain/pet-battle-rules';
 import {useMinuteClock} from './use-minute-clock';
+import {usePetLandscape} from './use-pet-landscape';
 import './pet-home.css';
+import './pet-landscape.css';
 
 /** 灵宠 (docs/PETS.md): the member's eggs and pets. The 3D stage is public/lingchong/stage.html in an iframe; it sends
  * care, warming and hatching back by postMessage and the server checks every one of them (lib/domain/pets.ts). */
@@ -301,6 +303,7 @@ export function PetHome({data,open,run,busy=false}:Props){
   ...(battle?[['battle','斗法',battle.unseen>0?<em className="pet-tab-news" aria-label={`${battle.unseen} 条新战报`}>{battle.unseen}</em>:away?<em className="pet-tab-news" aria-label="有灵宠被羁押">!</em>:null] as [Tab,string,React.ReactNode]]:[]),
   ['shop','商店',null],['book','图鉴',null]];
  const shown=tabs.some(([k])=>k===tab)?tab:'pet';
+ const {mode:screenMode,wide,canExpand,button:screenButton,body,toggle:toggleLandscape,expand}=usePetLandscape(shown);
  const [inTarn,setInTarn]=useState(false);
  const [guide,setGuide]=useState(false),[Guide,setGuideView]=useState<ComponentType|null>(null),[guideError,setGuideError]=useState(false);
  const guideEntry=useRef<HTMLButtonElement>(null),guideTitle=useRef<HTMLHeadingElement>(null),entryFocus=useRef(false);
@@ -321,7 +324,18 @@ export function PetHome({data,open,run,busy=false}:Props){
    {Guide?<Guide/>:guideError?<div role="alert"><p>教程暂时没载入，请稍后重试。</p><button type="button" className="secondary" onClick={loadGuide}>重新加载教程</button></div>:<p role="status">正在加载教程…</p>}
   </section>}
  <div className="pet-home" hidden={guide}>
-  {!inTarn&&<div className="pet-guide-entry"><button type="button" className="secondary" ref={guideEntry} onClick={openGuide}>灵宠新手教程</button></div>}
+  {!inTarn&&<div className="pet-guide-entry">
+   {wide&&<select className="pet-section-picker" aria-label="切换灵宠页面" value={shown} onChange={e=>setTab(e.target.value as Tab)}>
+    {tabs.map(([k,name])=><option key={k} value={k}>{name}{k==='storage'&&pets.storage?.length?' · '+pets.storage.length:
+     k==='battle'&&battle?.unseen?' · '+battle.unseen+' 条新战报':k==='battle'&&away?' · 有灵宠被羁押':''}</option>)}
+   </select>}
+   <button type="button" className="secondary" ref={guideEntry} onClick={openGuide} aria-label="灵宠新手教程">{wide?'教程':'灵宠新手教程'}</button>
+   {wide&&canExpand&&<button type="button" className="secondary" onClick={expand}>全屏</button>}
+   <button type="button" className="secondary pet-landscape-toggle" ref={screenButton} onClick={toggleLandscape}>
+    {wide?'退出横屏':screenMode==='rotate'?'取消横屏':'横屏模式'}
+   </button>
+   {screenMode==='rotate'&&<p role="status" className="pet-note">请把手机横过来。若画面没转，请开启系统自动旋转。</p>}
+  </div>}
 
   {!inTarn&&shown!=='book'&&<div className="pet-top">
    <div className="pet-head">
@@ -333,10 +347,10 @@ export function PetHome({data,open,run,busy=false}:Props){
    {mode==='all'&&!(pet?.stage==='egg'&&pet.canHatch)?<FamilyStage pets={home} focus={pet?.id} onPick={view} title={'全家福：'+home.length+' 只灵宠'}/>
     :<PetStage pet={pet} warmedToday={pets.warmedToday} wounded={!!(pet&&battle?.pets[pet.id]?.wounded)} fruits={pets.fruit?.held??0} queue={queue}/>}
   </div>}
-  <div className="pet-body">
+  <div className="pet-body" ref={body}>
    {pets.canClaim&&<div className="pet-card pet-claim"><span className="pet-dot gold" aria-hidden="true"/><div><b>领取灵蛋 <em>免费</em></b><small>每人一颗，从{drawNames}里随机。{storageFull(pets)?'仓库满了，请先腾出一格。':'灵蛋放进仓库，孵化巢空着就直接开始孵。'}</small></div><button type="button" className="primary" disabled={busy||storageFull(pets)} onClick={claim}>{storageFull(pets)?'仓库已满':'领取'}</button></div>}
-   <div className="pet-tabs" role="tablist" aria-label="灵宠园">{tabs.map(([k,name,extra])=><button type="button" role="tab" key={k} aria-selected={shown===k} onClick={()=>setTab(k)}>{name}{extra}</button>)}</div>
-   <div className="pet-pane" role="tabpanel" aria-label={tabs.find(([k])=>k===shown)?.[1]}>
+   {!wide&&<div className="pet-tabs" role="tablist" aria-label="灵宠园">{tabs.map(([k,name,extra])=><button type="button" role="tab" key={k} aria-selected={shown===k} onClick={()=>setTab(k)}>{name}{extra}</button>)}</div>}
+   <div className="pet-pane" role={wide?'region':'tabpanel'} aria-label={tabs.find(([k])=>k===shown)?.[1]}>
     {shown==='pet'&&<PetSupport pets={pets} open={open} busy={busy}/>}
     {shown==='pet'&&<RingStrip pets={pets} pet={pet} battle={battle} view={view} open={open} busy={busy}/>}
     {shown==='storage'&&<PetWarehouse pets={pets} open={open} busy={busy} pick={setViewId} picked={pet?.stage==='egg'?pet.id:undefined}/>}

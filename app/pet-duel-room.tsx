@@ -131,6 +131,7 @@ export function Fight({view,left,send,onClose,battle=false,practice}:FightProps)
  },[next,playing,myTurn,st]);
  return <div className="pd-fight">
   <DuelStage st={st} you={you} names={view.names} onPlaying={setPlaying} onReady={practice?.ready} speed={speed}/>
+  <div className="pd-command-panel">
   {(!st.end||playing)&&<div className="pet-actions pd-controls">
    <BattleSpeed speed={speed} change={setSpeed}/>
    {practice&&!st.end&&<>
@@ -158,5 +159,6 @@ export function Fight({view,left,send,onClose,battle=false,practice}:FightProps)
     {choosing?'派':'换上'}{p.name||label(p.f.kind)}（{p.hp}/{p.f.max}）</button>)}</div>}
   </>}
   <ol className="pd-log">{lines.map(l=><li key={l.n}>{l.text}</li>)}</ol>
+  </div>
  </div>;
 }
