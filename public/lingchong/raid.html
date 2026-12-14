@@ -46,7 +46,7 @@ canvas{display:block;width:100%;height:100%}
 <script src="three.min.js"></script>
 <script src="motion.js?v=20261213energy1"></script>
 <script src="kit.js?v=20261213plush1&fit=1"></script>
-<script src="styles.js?v=20261213plush1&kunlun=1" data-compact="true"></script>
+<script src="styles.js?v=20261213plush1&kunlun=2" data-compact="true"></script>
 <script src="shanhai.js?v=20261213plush1" data-compact="true"></script>
 <script src="spirit-fx.js?v=20261213plush1-hit46"></script>
 <script src="glb-pets.js?v=20261213plush1"></script>
@@ -66,7 +66,7 @@ const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e
 if (!/^[a-z]+$/.test(bossKind) || !team.length || team.length > 20 || !team.every(t => /^[a-z]+$/.test(t.kind) && ['baby', 'adult', 'ascend'].includes(t.stage)) || esc.length > 3 || !esc.every(k => /^[a-z]+$/.test(k))) { toParent({ type: 'raid:error' }); return; }
 const kinds = [...new Set([bossKind, ...esc, ...team.map(t => t.kind)])];
 Promise.all(kinds.map(k=>window.LingShanhaiModel?.has(k)?window.LingShanhaiModel.ensure(k):new Promise((resolve,reject)=>{
-  const node=document.createElement('script');node.src='pets/'+k+'.js?v=20261213plush1';
+  const node=document.createElement('script');node.src='pets/'+k+'.js?v=20261213plush1' + (k === 'moon' ? '&moon=2' : '');
   node.onload=resolve;node.onerror=reject;document.head.appendChild(node);
 }))).then(start,()=>toParent({type:'raid:error'}));
 

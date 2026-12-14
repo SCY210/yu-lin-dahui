@@ -6,7 +6,7 @@ import {plateName,type FightStage} from '../lib/domain/pet-battle-rules';
 import type {DuelState,DuelStep} from '../lib/domain/pet-duel-rules';
 import {PetMark} from './pet-mark';
 import {HpBar} from './pet-battle';
-import {arenaSrc,charmFacts,hitFacts,spiritFacts} from './pet-arena';
+import {arenaSrc,charmFacts,hitFacts,moonFacts,spiritFacts} from './pet-arena';
 import {hitMark} from '../lib/client/pet-hit';
 
 /** 约战的舞台 (app/pet-duel-room.tsx): the two pets on the stone ring of the 斗法回放 (public/lingchong/arena.html), this
@@ -61,7 +61,7 @@ export function DuelStage({st,you,names,onPlaying,onReady,speed=1,corner}:{st:Du
   if(s.kind==='skill'||s.kind==='passive'){
    setBanner({side:me,text:s.name??'',n:s.n});
    const hits=s.hits??[],facts=hitFacts(hits);
-   post({type:'arena:step',by:me,move:s.move,...spiritFacts(s,st.sides[s.by].pets[s.pet]?.f,st.bv),...facts,...charmFacts(s,me),passive:s.kind==='passive',hit:!!hits.length,heal:!!s.heal||!!s.clearHeal,burn:false,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:foe,...(s.clear===undefined?{}:{clear:s.clear===you?0:1})});
+   post({type:'arena:step',by:me,move:s.move,...spiritFacts(s,st.sides[s.by].pets[s.pet]?.f,st.bv),...moonFacts(st.sides[s.by].pets[s.pet]?.f,s,st.bv),...facts,...charmFacts(s,me),passive:s.kind==='passive',hit:!!hits.length,heal:!!s.heal||!!s.clearHeal,burn:false,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:foe,...(s.clear===undefined?{}:{clear:s.clear===you?0:1})});
    const attack=s.stunned?'dizzy':hits.length?'lunge':s.heal?'heal':'buff';
    const reaction=facts.outcomes.includes('hit')?'hurt':facts.outcomes.includes('dodge')?'dodge':'';
    setAct({n:s.n,moves:me===0?[attack,reaction]:[reaction,attack]});

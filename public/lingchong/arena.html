@@ -13,9 +13,9 @@ canvas{display:block;width:100%;height:100%}</style>
 <script src="three.min.js"></script>
 <script src="motion.js?v=20261213energy1"></script>
 <script src="kit.js?v=20261213plush1&fit=1"></script>
-<script src="styles.js?v=20261213plush1&kunlun=1"></script>
+<script src="styles.js?v=20261213plush1&kunlun=2"></script>
 <script src="shanhai.js?v=20261213plush1"></script>
-<script src="spirit-fx.js?v=20261213plush1-hit47"></script>
+<script src="spirit-fx.js?v=20261213plush1-moon1"></script>
 <script src="glb-pets.js?v=20261213plush1"></script>
 <script src="shanhai-model-loader.js?v=1"></script>
 <script>
@@ -31,7 +31,7 @@ async function loadModels() {
   try {
     await Promise.all([...new Set(kinds)].map(k=>window.LingShanhaiModel?.has(k)?window.LingShanhaiModel.ensure(k):
       new Promise((resolve,reject)=>{
-        const node=document.createElement('script');node.src='pets/'+k+'.js?v=20261213plush1';
+        const node=document.createElement('script');node.src='pets/'+k+'.js?v=20261213plush1' + (k === 'moon' ? '&moon=2' : '');
         node.onload=resolve;node.onerror=reject;document.head.appendChild(node);
       })));
     await start();
@@ -625,11 +625,12 @@ async function start() {
 
   function spiritArt(i, move, d, n, outcomes) {
     const art = window.LingSkillArt;
-    if (!art?.native(kinds[i], move)) return null;
+    if (!art?.native(kinds[i], move) || (kinds[i] === 'moon' && !d.moon)) return null;
     const me = P[i], foe = P[1-i];
     const src = d.hit ? mouthOf(me) : chestOf(me);
     const effect = art.create(THREE,kinds[i],move,src,chestOf(foe),{
-      miss:d.miss,n,outcomes,heal:d.restored,poison:d.venom,tricked:d.tricked,book:d.book
+      miss:d.miss,n,outcomes,heal:d.restored,poison:d.venom,tricked:d.tricked,book:d.book,
+      moon:d.moon,weak:d.moonWeak,reduced:d.moon && window.LingMotion.reduced
     });
     if (!effect) return null;
     scene.add(effect.mesh);
@@ -661,8 +662,8 @@ async function start() {
         if (outcomes[i]==='dodge') play(foe,'dodge',.6);
         else if (outcomes[i]==='hit') {
           play(foe,'hurt',.6);
-          burst(foe, el, big,art?.colors);
-          if (big || i === n - 1 && d.crit) { shake(d.crit ? 0.34 : 0.22); hitStop(d.crit ? 0.09 : 0.06); }
+          if (!art?.quiet) burst(foe, el, big,art?.colors);
+          if (!art?.quiet && (big || i === n - 1 && d.crit)) { shake(d.crit ? 0.34 : 0.22); hitStop(d.crit ? 0.09 : 0.06); }
         }
         kick();
       }, (at + i * 0.16) * 1000); };
@@ -673,10 +674,10 @@ async function start() {
       else if (art) {
         play(me,art.guard ? (d.heal ? 'heal':'buff') : art.near ? 'lunge':'cast',art.near ? .75 : .9);
         if (d.hit) {
-          if (!art.near) focus(me.x*.22,.05,900);
+          if (!art.near && !art.quiet) focus(me.x*.22,.05,900);
           land(art.land);
         }
-        if (d.heal) {
+        if (d.heal && !art.quiet) {
           later(()=>{if(generation===current){me.glow=1;healFx(me);kick();}},art.land*1000);
         }
       }
@@ -752,6 +753,8 @@ async function start() {
         const u = (now - p.intro) / 0.5; busy = true;
         if (u >= 1) p.intro = null; else if (u < 0) { grow = 0.001; } else { const c1 = 1.7, v = u - 1; grow = Math.max(0.001, 1 + (c1 + 1) * v * v * v + c1 * v * v); drop = (1 - ease(u)) * 1.1; }
       }
+      // 月兔入场回弹和第一招重叠时收住长耳、月晕，不改变招式时序。
+      if (B.arenaBounce !== undefined) { hop *= B.arenaBounce; drop *= B.arenaBounce; }
       p.root.scale.setScalar(p.k * grow);
       /* knocked out: falls over backwards, away from the other, eyes shut */
       const lie = p.down ? 1.3 * p.dir : 0;

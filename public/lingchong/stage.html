@@ -84,7 +84,7 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
 <script src="three.min.js"></script>
 <script src="motion.js?v=20261213energy1"></script>
 <script src="kit.js?v=20261213plush1&fit=1"></script>
-<script src="styles.js?v=20261213plush1&kunlun=1"></script>
+<script src="styles.js?v=20261213plush1&kunlun=2"></script>
 <script src="shanhai.js?v=20261213plush1"></script>
 <script src="glb-pets.js?v=20261213plush1"></script>
 <script src="shanhai-model-loader.js?v=1"></script>
@@ -99,7 +99,7 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
 <script src="pets/turtle.js?v=20261213plush1"></script>
 <script src="pets/kun.js?v=20261213plush1"></script>
 <script src="pets/duck.js?v=20261213plush1"></script>
-<script src="pets/moon.js?v=20261213plush1"></script>
+<script src="pets/moon.js?v=20261213plush1&moon=2"></script>
 <script src="pets/fairy.js?v=20261213plush1"></script>
 <script src="pets/psyduck.js?v=20261213plush1"></script>
 <script src="pets/arceus.js?v=20261213plush1"></script>
@@ -205,8 +205,9 @@ function showTools(open) {
 }
 function ui() {
   $('stylePicker').hidden = bookPreview || !window.LingStyle || st.stage === 'egg' || !LingStyle.has(st.pet);
-  $('real').setAttribute('aria-pressed',String(!window.LingStyle?.chibi));
-  $('chibi').setAttribute('aria-pressed',String(!!window.LingStyle?.chibi));
+  const chibi = !!window.LingStyle?.chibiFor(st.pet);
+  $('real').setAttribute('aria-pressed',String(!chibi));
+  $('chibi').setAttribute('aria-pressed',String(chibi));
   $('crawlBtn').hidden = bookPreview || modelLoading || !B?.crawl || weary();
   $('crawlBtn').setAttribute('aria-pressed', String(!!B?.crawl?.enabled));
   $('crawlBtn').textContent = B?.crawl?.enabled ? '停止爬行' : '爬行';
@@ -976,7 +977,7 @@ addEventListener('message', async e => {
   ui();
 });
 function chooseStyle(chibi) {
-  if (!cur || cur.stage==='egg' || !LingStyle.has(cur.kind) || LingStyle.chibi===chibi) return;
+  if (!cur || cur.stage==='egg' || !LingStyle.has(cur.kind) || LingStyle.chibiFor(cur.kind)===chibi) return;
   if (shot || fruit || A.hatching || growPending || drag) {
     say('等这次互动结束再换造型吧');
     return;

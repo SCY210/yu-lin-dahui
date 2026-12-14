@@ -33,7 +33,7 @@ const failed=tiger.prepare();
 scripts.pop().onerror();
 await assert.rejects(failed);
 for(const kind of [...classic,...dual]){
-  const hasReal=dual.includes(kind)||guardians.includes(kind);
+  const hasReal=kind==='moon'||dual.includes(kind)||guardians.includes(kind);
   assert.equal(style.has(kind),hasReal);
   if(!dual.includes(kind))run('pets/'+kind+'.js');
   const model=style.resolve(kind,dual.includes(kind)?original:window.LingPets[kind]);
@@ -93,7 +93,9 @@ for(const kind of [...classic,...dual]){
       if(grain){shaded++;assert.equal(grain.count,position.count)}
     });
     assert.ok(shaded>0&&meshes<190&&triangles<38000,kind+' '+stage+' '+meshes+' / '+triangles);
-    const icon=readFileSync('public/lingchong/icons/'+(hasReal?'chibi-':'')+kind+'-'+stage+'.webp');
+    const icon=kind==='moon'
+      ?Buffer.from(read('icons/chibi-moon-'+stage+'.svg').match(/webp;base64,([^"]+)/)[1],'base64')
+      :readFileSync('public/lingchong/icons/'+(hasReal?'chibi-':'')+kind+'-'+stage+'.webp');
     assert.equal(icon.toString('ascii',8,12),'WEBP');
     assert.ok(icon.length>1000);
   }
@@ -102,4 +104,4 @@ run('styles.js');
 assert.ok(window.LingStyle.chibi);
 window.LingStyle.select(false);
 assert.equal(window.LingStyle.resolve('tiger',original),original);
-console.log('通过：20 只灵宠、60 种 Q 版造型与图标、16 种双造型切换、加载重试及排除名单');
+console.log('通过：20 只灵宠、60 种 Q 版造型与图标、17 种双造型切换、加载重试及排除名单');

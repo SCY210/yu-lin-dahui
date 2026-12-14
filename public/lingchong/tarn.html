@@ -9,7 +9,7 @@
 <script src="three.min.js"></script>
 <script src="motion.js?v=20261213energy1"></script>
 <script src="kit.js?v=20261213plush1&fit=1"></script>
-<script src="styles.js?v=20261213plush1"></script>
+<script src="styles.js?v=20261213plush1&kunlun=2"></script>
 <script src="shanhai.js?v=20261213plush1"></script>
 <script src="spirit-fx.js?v=20261213plush1-hit46"></script>
 <script src="glb-pets.js?v=20261213plush1"></script>
@@ -25,7 +25,7 @@ async function prepare(kind,stage){
  if(!/^[a-z]{2,16}$/.test(kind)||!['baby','adult','ascend'].includes(stage)||foes.includes(kind))throw Error('宠物无效');
  if(!window.LingPets?.[kind]&&!LingStyle.models[kind])await new Promise((ok,no)=>{
   const script=document.createElement('script');
-  script.src='pets/'+kind+'.js?v=20261213plush1';script.onload=ok;script.onerror=no;document.head.appendChild(script);
+  script.src='pets/'+kind+'.js?v=20261213plush1' + (kind === 'moon' ? '&moon=2' : '');script.onload=ok;script.onerror=no;document.head.appendChild(script);
  });
  const def=LingStyle.resolve(kind,window.LingPets?.[kind]||{});
  if(!def.build)throw Error('模型未就绪');

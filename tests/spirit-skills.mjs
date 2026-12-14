@@ -94,3 +94,25 @@ assert.ok(count('qilin','bliss',{heal:true})>count('qilin','bliss'));
 assert.equal(build('arceus','jade'),null);
 assert.ok(count('zhuque','zqSky',{n:2})>count('zhuque','zqSky',{n:1}));
 console.log(Object.keys(names).length+' 种灵宠、'+Object.values(names).join(' ').split(' ').length+' 个本命招式的轨迹、状态分支、左右站位及同名技能隔离通过');
+
+// Moon art is opt-in from the duel/replay projection, not the standalone raid.
+for(const move of ['basic','lull','mend','fullmoon']){
+  assert.equal(build('moon',move),null);
+  const normal=build('moon',move,{moon:true,outcomes:['hit']});
+  const reduced=build('moon',move,{moon:true,reduced:true,outcomes:['hit']});
+  assert.equal(normal.quiet,true);
+  assert.equal(normal.guard,move==='mend');
+  assert.ok(normal.mesh.geometry.index.count<=60*6);
+  assert.ok(reduced.duration<=normal.duration);
+  assert.equal(reduced.land,normal.land);
+}
+const moonArt=(move,opts)=>build('moon',move,{moon:true,...opts});
+assert.ok(moonArt('lull',{weak:true,outcomes:['dodge']}).mesh.geometry.index.count>
+  moonArt('lull',{weak:false,outcomes:['dodge']}).mesh.geometry.index.count);
+const ward=moonArt('mend',{heal:true});
+assert.ok(ward.mesh.geometry.index.count>moonArt('mend',{heal:false}).mesh.geometry.index.count);
+const pos=ward.mesh.geometry.attributes.position.array;
+assert.ok(pos.every((coord,i)=>i%3!==1||coord<0),'Moonward never rises into the eyes');
+const full=opts=>moonArt('fullmoon',opts).mesh.geometry.attributes.anchor.array;
+assert.ok(full({outcomes:['hit']}).some((v,i)=>i%2===0&&v===1));
+assert.ok(full({outcomes:['accuracy']}).every((v,i)=>i%2!==0||v<1));

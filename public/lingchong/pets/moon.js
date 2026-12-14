@@ -1,422 +1,464 @@
-/* 广寒灵兔 — a gift-only moon-palace (广寒宫) spirit: a round, soft-pink mochi of a bunny with long drooping lop ears, big
-   violet starlit eyes, tiny gold star freckles, a cream muzzle, a gold crescent ornament and a fluffy cloud-puff tail.
-   Grown it wears a periwinkle 披帛 (celestial sash); ascended it floats on a little cloud, the sash streaming, a crescent
-   halo and twinkling stars behind it. See pets/CONTRACT.md for what build() must return and pets/ART.md for the look. */
+/* 广寒灵兔：粉团与垂耳兔各有骨架，保留相同的互动节点和物件。全部造型随这一份脚本到达。 */
 (function () {
+  'use strict';
   const LP = window.LingPets = window.LingPets || {};
-  /* 60% soft pink, 30% cream/white (belly, muzzle, ear lining, cloud tail), 10% moon gold, with a periwinkle night-sky accent
-     (sash, eyes) to set the pink off */
-  const C = {
-    fur: 0xffc3d6, furT: 0xf7a8c4, belly: 0xfff2f5, muz: 0xfffaf8, earIn: 0xffe3ec, nose: 0xff7fa3, mouth: 0x8e2f4f, tongue: 0xff9ab6,
-    cheek: 0xff7fa6, gold: 0xf7cd5c, goldE: 0xffc93a, star: 0xffd86b, gem: 0x8e9bff, sash: 0xaeb8ff, sashD: 0x7884e6, sashL: 0xd9deff,
-    iris: 0x5a4fd8, irisL: 0xb9c6ff, glow: 0xfff0c2, cloud: 0xffffff, cloudS: 0xe3e6ff, flower: 0xffb43a
-  };
-  const PI = Math.PI;
+  const {sin,cos,sqrt,PI,abs,min,max,pow}=Math;
+  const FUR=0, FACE=1, BELLY=2, EYE=3, INK=4, GOLD=5, SILK=6, PEARL=7, STAR=8, GEM=9, HALO=10;
+  const pink=0xffcad0, rose=0xf5a7b9, cream=0xffebe6, milk=0xfff3e9, berry=0xef8490;
+  const violet=0x9a85d5, golden=0xf2bc8e, cuff=0xeab991, sky=0xdbd6fb;
+  const library=new Map();
+  const sides=[-1,1],clamp=x=>max(0,min(1,x));
 
-  function paint(K, geo, stops, tOf) {
-    const { THREE } = K, pos = geo.attributes.position, col = new Float32Array(pos.count * 3), cs = stops.map(c => new THREE.Color(c)), t = new THREE.Color();
-    for (let i = 0; i < pos.count; i++) {
-      const k = Math.min(1, Math.max(0, tOf(pos.getX(i), pos.getY(i), pos.getZ(i)))) * (cs.length - 1), j = Math.min(cs.length - 2, Math.floor(k));
-      t.copy(cs[j]).lerp(cs[j + 1], k - j); col[i * 3] = t.r; col[i * 3 + 1] = t.g; col[i * 3 + 2] = t.b;
+  // 以物体坐标生成短绒，远处淡出，眼睛与饰件用同一材质，避免给每颗小星星单独绘制。
+  function material(T,natural,veil=false){
+    const uniforms={flash:{value:0},pet:{value:0},light:{value:0}};
+    return new T.ShaderMaterial({uniforms,side:T.DoubleSide,defines:{NATURAL:natural?1:0},
+      transparent:veil,depthWrite:!veil,
+      vertexShader:`
+        attribute vec3 pigment; attribute vec3 grain;
+        varying vec3 dye,local,norm,view,detail;
+        void main(){
+          dye=pigment;local=position;detail=grain;norm=normalMatrix*normal;
+          vec4 mv=modelViewMatrix*vec4(position,1.);
+          view=-mv.xyz;gl_Position=projectionMatrix*mv;
+        }`,
+      fragmentShader:`
+        uniform float flash,pet,light;
+        varying vec3 dye,local,norm,view,detail;
+        float seed(vec3 p){
+          p=fract(p*vec3(.1031,.103,.0973));
+          p+=dot(p,p.yzx+33.33);
+          return fract((p.x+p.y)*p.z);
+        }
+        float plush(vec3 p){
+          vec3 q=p*vec3(414.,179.,414.);
+          #if NATURAL
+            q.y*=.55;
+            q.xz+=.65*sin(q.y*.76+q.xz*.08)+q.y*vec2(.694,.53);
+          #else
+            q.xz+=.23*sin(q.y*.66+q.xz*.35);
+          #endif
+          #if defined(GL_OES_standard_derivatives) || __VERSION__ >= 300
+            float visible=1.-smoothstep(.85,3.8,max(fwidth(q.x),fwidth(q.y)));
+          #else
+            float visible=.52;
+          #endif
+          return (seed(floor(q))-.5)*visible;
+        }
+        void main(){
+          vec3 v=normalize(view),n=normalize(norm);
+          if(dot(v,n)<0.)n=-n;
+          vec3 key=normalize(vec3(-.46,.79,.53));
+          float d=dot(key,n),rim=1.-abs(dot(v,n));
+          float spec=max(dot(n,normalize(v+key)),0.);
+          float id=detail.x;
+          vec2 uv=detail.yz;
+          vec3 c=dye;
+          float alpha=1.;
+          if(id<2.5){
+            if(id>.5&&id<1.5&&local.z>0.){
+              vec2 a=vec2(abs(uv.x),uv.y);
+              float blush=1.-smoothstep(.11,.29,length((a-vec2(.57,-.22))*vec2(.88,1.52)));
+              c=mix(c,vec3(1.,.51,.59),blush*(.38+pet*.29));
+              #if NATURAL
+                float mask=1.-smoothstep(.025,.31,length(vec2(a.x*.63,a.y+.28)*vec2(.8,.75))-.047);
+                c=mix(c,vec3(1.,.953,.914),mask*.89);
+              #endif
+            }
+            if(id>1.5&&local.z>0.){
+              float cut=length(uv*vec2(1.48,.996));
+              c=mix(c,vec3(1.,.925,.878),1.-smoothstep(.795,1.08,cut));
+            }
+            float fiber=plush(local);
+            c*=.851+.137*d+.092*n.y+fiber*.043;
+            c+=vec3(.009,.001,.012)+vec3(.108,.083,.073)*rim*rim+.034*pow(spec,7.);
+          }else if(id<3.5){
+            float r=length(uv);
+            vec3 iris=mix(vec3(.20,.095,.17),vec3(.81,.59,.79),smoothstep(.06,.89,-uv.y));
+            iris=mix(iris,vec3(.15,.058,.129),smoothstep(.79,.98,r));
+            c=iris+vec3(.16,.095,.152)*smoothstep(.03,.93,uv.y);
+            float pupil=1.-smoothstep(.51,.68,length((uv-vec2(0.,.066))*vec2(1.,.93)));
+            c=mix(c,vec3(.186,.073,.154),pupil*.71);
+            vec2 glint=abs(uv-vec2(-.16,.27));
+            float sparkle=1.-smoothstep(.115,.19,glint.x+.74*glint.y);
+            c=mix(c,vec3(1.,.977,.974),sparkle);
+            c+=.16*pow(spec,14.);
+          }else if(id<4.5){
+            c*=.974+.055*d;
+          }else if(id<5.5){
+            c*=.887+.156*d;
+            c+=vec3(.27,.29,.26)*pow(spec,13.)+vec3(.084,.093,.076)*rim*rim;
+          }else if(id<6.5){
+            c*=.833+.137*d;
+            c+=vec3(.175,.166,.14)*pow(spec,4.)+vec3(.099,.098,.113)*rim;
+          }else if(id<7.5){
+            c*=.869+.115*d+.042*n.y;
+            c+=vec3(.098,.086,.065)*pow(spec,8.)+.048*rim;
+          }else if(id<8.5){
+            c*=.976+.035*d;
+          }else if(id<9.5){
+            c*=.937+.12*d;
+            c+=vec3(.17,.151,.22)*pow(spec,7.);
+          }else{
+            alpha=uv.x;
+          }
+          c=mix(c,vec3(1.,.774,.77),flash*.31)+vec3(.055,.042,.019)*light;
+          gl_FragColor=vec4(c,alpha);
+        }`});
+  }
+
+  function build(K,stage,options={}){
+    const T=K.THREE,V=K.V,small=!!options.compact,phone=!!window.LingMotion?.mobile;
+    const chibi=options.chibi!==false,natural=!chibi,baby=stage==='baby',high=stage==='ascend';
+    const res=(a,b,c)=>small?c:phone?b:a;
+    const key=stage+':'+chibi+':'+res(0,1,2);
+    let entry=library.get(key);
+    const cached=!!entry;
+    if(!entry)entry={refs:0,meshes:new Map()};
+    const parts=new Map(),drawing=new Map();
+    const g=new T.Group();
+    function joint(parent,name,x=0,y=0,z=0,part='belly'){
+      const m=new T.Group();m.position.set(x,y,z);m.name=name;m.userData.part=part;
+      parent.add(m);parts.set(name,m);return m;
     }
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); return geo;
-  }
-  /* a five-point star outline, unit outer radius, slightly rounded by a soft inner radius */
-  function starShape(K, inner) {
-    const s = new K.THREE.Shape();
-    for (let i = 0; i < 10; i++) { const a = PI / 2 + i * PI / 5, r = i % 2 ? inner : 1; i ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
-    return s;
-  }
-  /* a crescent: a unit disc with an offset disc bitten out, horns pointing up (+y) */
-  function crescentShape(K, d, r) {
-    const { THREE } = K, s = new THREE.Shape(), xi = (1 - r * r + d * d) / (2 * d), yi = Math.sqrt(Math.max(0, 1 - xi * xi));
-    const fo = Math.atan2(yi, xi), fi = Math.atan2(yi, xi - d), n = 22, pts = [];
-    for (let i = 0; i <= n; i++) { const a = fo + (2 * PI - 2 * fo) * i / n; pts.push([Math.cos(a), Math.sin(a)]); }
-    for (let i = 1; i < n; i++) { const a = 2 * PI - fi - (2 * PI - 2 * fi) * i / n; pts.push([d + r * Math.cos(a), r * Math.sin(a)]); }
-    /* turn it so the opening faces up */
-    pts.forEach(([x, y], i) => { const X = -y, Y = x; i ? s.lineTo(X, Y) : s.moveTo(X, Y); });
-    return s;
-  }
-  function makeFx(K) {
-    const { THREE } = K;
-    const fx = {
-      mats: [], bob: [], sway: [], paws: [], twinkle: [], motes: [], heat: 1,
-      ball: new THREE.SphereGeometry(1, 32, 24), lo: new THREE.SphereGeometry(1, 16, 12), bead: new THREE.SphereGeometry(1, 10, 8)
-    };
-    /* skull: a deeper pink crown fading to a pale chin */
-    fx.skull = paint(K, new THREE.SphereGeometry(1, 40, 30), [C.furT, C.fur, C.fur, K.mix(C.fur, C.belly, 0.55)], (x, y) => (0.95 - y) / 1.9);
-    /* torso: pink back, a cream belly patch painted on the front */
-    fx.torso = paint(K, new THREE.SphereGeometry(1, 36, 28), [C.fur, C.fur, K.mix(C.fur, C.belly, 0.5), C.belly], (x, y, z) => (z - 0.3) / 0.55 - Math.max(0, y - 0.15) * 1.5 - Math.abs(x) * 0.5);
-    fx.limb = paint(K, new THREE.SphereGeometry(1, 20, 14), [C.fur, C.fur, K.mix(C.fur, C.belly, 0.6)], (x, y) => (0.2 - y) / 1.2);
-    fx.star = new THREE.ShapeGeometry(starShape(K, 0.48));
-    fx.crescent = new THREE.ExtrudeGeometry(crescentShape(K, 0.42, 0.84), { depth: 0.18, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 2, curveSegments: 4 });
-    fx.crescent.center();
-    fx.starGem = new THREE.ExtrudeGeometry(starShape(K, 0.5), { depth: 0.3, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.08, bevelSegments: 2 });
-    fx.starGem.center();
-    return fx;
-  }
-
-  /* ---------- the head: a near-round mochi skull; everything that sits on it is placed by yaw/pitch on the ellipsoid ---------- */
-  function surf(K, E, yaw, pitch, d) {
-    const x = E.a * Math.cos(pitch) * Math.sin(yaw), y = E.b * Math.sin(pitch), z = E.c * Math.cos(pitch) * Math.cos(yaw);
-    const nx = x / (E.a * E.a), ny = y / (E.b * E.b), nz = z / (E.c * E.c);
-    return { p: K.V(x * d, E.y + y * d, z * d), yaw: Math.atan2(nx, nz), pitch: Math.atan2(ny, Math.hypot(nx, nz)) };
-  }
-  function faceOut(o, s) { o.rotation.order = 'YXZ'; o.rotation.set(-s.pitch, s.yaw, 0); }
-
-  /* big round starlit eyes: an ink disc, a violet iris (deep at the top, light below), a pupil, two highlights and two little
-     lashes at the outer corner. Each eye is centred on its own origin so the blink (scale.y) closes it about its middle. */
-  function eyeOn(K, fx, head, E, s, o) {
-    const { THREE, basic, INK } = K, z = o.eye, R = (E.a + E.c) / 2;
-    const at = surf(K, E, o.eyeYaw * s, o.eyePitch, 1), e = new THREE.Group(); e.position.copy(at.p); faceOut(e, at); head.add(e);
-    e.updateMatrix(); const M = e.matrix.clone(), Mi = M.clone().invert(), v = new THREE.Vector3();
-    /* each layer is a disc laid exactly on the ellipsoid (projected from its centre), lifted a hair above the one below */
-    const dec = (geo, mat, a, b, lift, x, y) => {
-      const gg = geo.clone(), p = gg.attributes.position;
-      for (let i = 0; i < p.count; i++) {
-        v.set((x || 0) + a * p.getX(i), (y || 0) + b * p.getY(i), 0).applyMatrix4(M); v.y -= E.y;
-        const q = Math.sqrt((v.x / E.a) ** 2 + (v.y / E.b) ** 2 + (v.z / E.c) ** 2); v.multiplyScalar((1 + lift) / q); v.y += E.y; v.applyMatrix4(Mi); p.setXYZ(i, v.x, v.y, v.z);
+    const body=joint(g,'身'),root=joint(body,'坐姿');
+    const arms=[],wings=[],ears=[],eyes=[],sashes=[],feet=[],motes=[];
+    // 每块会动的部位只绘一次。周向首尾共用顶点，避免额头和垂耳中线的接缝。
+    function surface(node,color,type,rows,cols,point){
+      if(cached)return;
+      let buf=drawing.get(node.name);
+      if(!buf){buf={pos:[],rgb:[],grain:[],index:[]};drawing.set(node.name,buf);}
+      const {pos,rgb,grain,index}=buf,base=pos.length/3;
+      for(let j=0;j<=rows;j++){
+        const t=j/rows;
+        for(let i=0;i<cols;i++){
+          const a=i/cols*PI*2,p=point(t,sin(a),cos(a),a);
+          const c=typeof color==='function'?color(t,p,i):color;
+          pos.push(p[0],p[1],p[2]);
+          rgb.push((c>>16)/255,((c>>8)&255)/255,(c&255)/255);
+          grain.push(type,p[3]||0,p[4]||0);
+          if(j<rows){
+            const l=base+j*cols+i,r=base+j*cols+(i+1)%cols;
+            index.push(l,r,l+cols,r,r+cols,l+cols);
+          }
+        }
       }
-      gg.computeVertexNormals(); const m = new THREE.Mesh(gg, typeof mat === 'number' ? basic(mat) : mat); e.add(m); return m;
-    };
-    if (!fx.irisGeo) {
-      fx.irisGeo = paint(K, new THREE.CircleGeometry(1, 28), [C.iris, C.iris, K.mix(C.iris, C.irisL, 0.55), C.irisL], (x, y) => (0.55 - y) / 1.4);
-      fx.irisMat = basic(0xffffff, { vertexColors: true }); fx.circle = new THREE.CircleGeometry(1, 28); fx.small = new THREE.CircleGeometry(1, 12);
     }
-    dec(fx.circle, INK, 0.082 * z, 0.096 * z, 0.004);
-    dec(fx.irisGeo, fx.irisMat, 0.068 * z, 0.08 * z, 0.008, 0, -0.004 * z);
-    dec(fx.circle, INK, 0.038 * z, 0.046 * z, 0.012, 0, 0.004 * z);
-    dec(fx.small, 0xffffff, 0.026 * z, 0.028 * z, 0.016, 0.026 * z * s, 0.03 * z);
-    dec(fx.small, 0xffffff, 0.013 * z, 0.013 * z, 0.016, -0.022 * z * s, -0.036 * z);
-    /* a tiny star glint in the iris, low on the inner side */
-    const tw = dec(fx.star, 0xffffff, 0.012 * z, 0.012 * z, 0.016, 0.014 * z * s, -0.05 * z); tw.rotation.z = 0.2;
-    /* two short lashes sweeping up and out from the outer top corner */
-    const P = (x, y) => K.V(x, y, 0.006 - (x * x + y * y) / (2 * R));
-    [[0.62, 0.82, 0.95, 1.02], [0.8, 0.58, 1.17, 0.7]].forEach(([x0, y0, x1, y1]) => {
-      const pts = [P(s * 0.082 * z * x0, 0.096 * z * y0), P(s * 0.082 * z * (x0 + x1) / 2 + s * 0.004 * z, 0.096 * z * (y0 + y1) / 2 + 0.004 * z), P(s * 0.082 * z * x1, 0.096 * z * y1)];
-      const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 6, 0.0055 * z, 4, false), basic(INK)); e.add(m);
-    });
-    return e;
-  }
-  function headOn(K, fx, parent, o) {
-    const { THREE, part, basic, INK } = K, mat = o.mat || {};
-    const outer = new THREE.Group(); outer.position.copy(o.pos); parent.add(outer);
-    /* a fixed tilt inside the group the page turns: a gentle head cock */
-    const head = new THREE.Group(); head.rotation.set(o.tiltX || 0, o.tiltY || 0, o.tiltZ || 0); outer.add(head);
-    const E = { a: o.r * 1.06, b: o.r * 0.96, c: o.r, y: o.cy };
-    const skull = part(fx.skull, 0xffffff, { part: 'head', mat: Object.assign({ vertexColors: true }, mat) }); skull.scale.set(E.a, E.b, E.c); skull.position.y = E.y; head.add(skull);
-    if (mat.emissive) fx.mats.push({ mat: skull.material, base: mat.emissiveIntensity });
-    const eyes = [eyeOn(K, fx, head, E, -1, o), eyeOn(K, fx, head, E, 1, o)];
-    /* blush, and gold star freckles scattered over it */
-    const blush = [];
-    for (const s of [-1, 1]) {
-      const at = surf(K, E, 0.62 * s, -0.27, 0.99), b = new THREE.Mesh(fx.lo, basic(C.cheek, { transparent: true, opacity: 0.5, depthWrite: false }));
-      b.scale.set(o.blushR, o.blushR * 0.58, o.blushR * 0.3); b.position.copy(at.p); faceOut(b, at); head.add(b); blush.push(b);
-      [[0.5, -0.17, 1], [0.66, -0.13, 0.75], [0.57, -0.34, 0.6]].slice(0, o.freckles || 3).forEach(([yy, pp, k]) => {
-        const sp = surf(K, E, yy * s, pp, 1.006), st = new THREE.Mesh(fx.star, basic(C.star)); st.scale.setScalar(0.022 * k * o.r / 0.42); st.position.copy(sp.p); faceOut(st, sp); st.rotation.z = 0.3 * s * k; head.add(st);
+    function ball(node,color,type,x,y,z,rx,ry,rz,n=12,warp){
+      const m=res(n,max(6,Math.round(n*.77)),max(5,Math.round(n*.54)));
+      surface(node,color,type,max(4,Math.round(m*.67)),m,(t,u,v)=>{
+        const k=sin(PI*t),a=u*k,b=-cos(t*PI),c=v*k;
+        const p=warp?warp(a,b,c):[a,b,c];
+        return [x+rx*p[0],y+ry*p[1],z+rz*p[2],p[3]??a,p[4]??b];
       });
     }
-    /* rabbit muzzle: two cream pads, a little pink nose above them, the mouth line between; the chin under the pads is the jaw */
-    const m = o.muz, M = surf(K, E, 0, o.muzPitch, 0.93);
-    for (const s of [-1, 1]) {
-      const pad = part(fx.lo, C.muz, { part: 'head', ow: 1.12, mat }); pad.scale.set(m * 0.62, m * 0.46, m * 0.5); pad.position.set(s * m * 0.48, M.p.y, M.p.z + m * 0.3); head.add(pad);
+    // 小弧线、闭合星石与金月都并入父节点，不额外创建材质或贴图。
+    function thread(node,color,type,n,r,path){
+      if(cached)return;
+      const pts=Array.from({length:n+1},(_,i)=>path(i/n)),width=typeof r==='function'?r:()=>r;
+      const frames=pts.map((p,i)=>{
+        const a=pts[max(0,i-1)],b=pts[min(n,i+1)];
+        const f=V(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize();
+        const l=V().crossVectors(f,abs(f.z)<.88?V(0,0,1):V(0,1,0)).normalize();
+        return [p,l,V().crossVectors(l,f)];
+      });
+      surface(node,color,type,n,res(7,6,5),(t,u,v)=>{
+        const [p,l,f]=frames[Math.round(t*n)],w=width(t);
+        return [p[0]+w*(u*l.x+v*f.x),p[1]+w*(u*l.y+v*f.y),p[2]+w*(u*l.z+v*f.z)];
+      });
     }
-    const nose = part(fx.bead, C.nose, { part: 'head', ow: 1.16 }); nose.scale.set(m * 0.34, m * 0.2, m * 0.2); nose.position.set(0, M.p.y + m * 0.42, M.p.z + m * 0.66); nose.rotation.x = 0.25; head.add(nose);
-    const glint = new THREE.Mesh(fx.bead, basic(0xffffff)); glint.scale.set(m * 0.08, m * 0.045, m * 0.04); glint.position.set(m * 0.08, M.p.y + m * 0.5, M.p.z + m * 0.82); head.add(glint);
-    const philtrum = new THREE.Mesh(new THREE.CylinderGeometry(m * 0.035, m * 0.035, m * 0.24, 5), basic(INK)); philtrum.position.set(0, M.p.y + m * 0.17, M.p.z + m * 0.8); philtrum.rotation.x = 0.35; head.add(philtrum);
-    const inside = new THREE.Mesh(fx.bead, basic(C.mouth)); inside.scale.set(m * 0.38, m * 0.3, m * 0.36); inside.position.set(0, M.p.y - m * 0.3, M.p.z + m * 0.22); head.add(inside);
-    const tongue = new THREE.Mesh(fx.bead, basic(C.tongue)); tongue.scale.set(m * 0.24, m * 0.12, m * 0.2); tongue.position.set(0, M.p.y - m * 0.44, M.p.z + m * 0.36); head.add(tongue);
-    const jaw = new THREE.Group(); jaw.position.set(0, M.p.y - m * 0.22, M.p.z + m * 0.05); head.add(jaw);
-    const chin = part(fx.lo, C.muz, { part: 'head', ow: 1.1, mat }); chin.scale.set(m * 0.44, m * 0.27, m * 0.42); chin.position.set(0, -m * 0.12, m * 0.36); jaw.add(chin);
-    const mouth = new THREE.Object3D(); mouth.position.set(0, M.p.y - m * 0.3, M.p.z + m * 0.75); head.add(mouth);
-    /* lop ears = "wings": long soft ears drooping down beside the head; the page swings them outward when it is happy */
-    const wings = [];
-    for (const s of [-1, 1]) {
-      const at = surf(K, E, o.earYaw * s, o.earPitch, 0.86), w = new THREE.Group(); w.position.copy(at.p); w.userData.s = s; head.add(w);
-      w.add(earOn(K, fx, s, o.ear, mat));
-      wings.push(w);
+    function star(node,color,type,x,y,z,r,turn=0,opacity=1){
+      surface(node,color,type,2,10,(t,u,v,a)=>{
+        const angle=a+turn,w=(cos(5*a)>.1?r:.47*r)*sin(t*PI);
+        return [x+w*sin(angle),y+w*cos(angle),z+r*.275*(t-.5),opacity,0];
+      });
     }
-    const crest = new THREE.Group(), cp = surf(K, E, o.crestYaw || 0, o.crestPitch || 0.72, 0.97); crest.position.copy(cp.p); head.add(crest);
-    const top = new THREE.Object3D(); top.position.set(0, o.topY, 0); head.add(top);
-    return { head: outer, inner: head, E, eyes, blush, jaw, mouth, wings, crest, top };
-  }
-  /* one lop ear: a spoon-shaped soft leaf, narrow at the root and widest two thirds down, bulging out from the head and
-     curling its tip a little forward; pink outside, pale pink lining inside */
-  function earGeo(K, o) {
-    const { THREE } = K, geo = new THREE.SphereGeometry(1, 28, 22), p = geo.attributes.position, col = new Float32Array(p.count * 3);
-    const out = new THREE.Color(C.fur), inn = new THREE.Color(C.earIn), tip = new THREE.Color(C.furT), t = new THREE.Color();
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), u = (1 - y) / 2, wid = 0.62 + 0.75 * u - 0.25 * u * u;
-      const X = x * o.w * wid, Y = -u * o.L, Z = z * o.t * (1 - 0.25 * u) + o.bulge * Math.sin(PI * Math.min(1, u * 1.1)) + o.curl * u * u * u;
-      p.setXYZ(i, X + o.fwd * u * u * o.L, Y, Z);
-      t.copy(out).lerp(inn, Math.min(1, Math.max(0, (-z + 0.25) / 0.6))).lerp(tip, Math.max(0, u - 0.82) * 2.4 * (z > -0.2 ? 1 : 0));
-      col[i * 3] = t.r; col[i * 3 + 1] = t.g; col[i * 3 + 2] = t.b;
+    function moon(node,type,x,y,z,r,turn,opacity=1){
+      const a=cos(turn),b=sin(turn);
+      surface(node,golden,type,res(24,18,14),res(10,8,7),(t,u,v)=>{
+        const q=(t-.5)*3.95,w=r*.22*pow(max(0,sin(t*PI)),.8);
+        const X=(r*.88+w*u)*sin(q),Y=-(r*.88+w*u)*cos(q);
+        return [x+a*X-b*Y,y+b*X+a*Y,z+w*v*.71,opacity,0];
+      });
     }
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals(); return geo;
-  }
-  function earOn(K, fx, s, o, mat) {
-    const { THREE, part } = K;
-    const g = new THREE.Group();
-    /* local +y runs from the tip up to the root, local +z faces away from the head */
-    const Y = K.V(-s * o.out, 1, -o.back).normalize(), Z = K.V(s, o.lift || 0.1, 0); Z.addScaledVector(Y, -Z.dot(Y)).normalize();
-    const X = new THREE.Vector3().crossVectors(Y, Z);
-    g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
-    if (!fx['ear' + o.L]) fx['ear' + o.L] = earGeo(K, Object.assign({ fwd: -0.1 }, o));
-    const ear = part(fx['ear' + o.L], 0xffffff, { part: 'wing', mat: Object.assign({ vertexColors: true }, mat || {}) }); ear.scale.x = s; g.add(ear);
-    if (mat && mat.emissive) fx.mats.push({ mat: ear.material, base: mat.emissiveIntensity });
-    if (o.cuff) {
-      /* a gold ear cuff near the root, with a little 桂花 (osmanthus) blossom on it */
-      const cuff = part(new THREE.TorusGeometry(1, 0.22, 8, 20), C.gold, { part: 'wing', ow: 1.1, mat: { emissive: new THREE.Color(C.goldE), emissiveIntensity: o.cuffGlow || 0.08 } });
-      cuff.scale.set(o.w * 0.78, o.w * 0.78, o.t * 1.6); cuff.rotation.x = PI / 2; cuff.position.set(0, -o.L * 0.2, o.bulge * 0.55); g.add(cuff);
-      if (o.flower) flowerOn(K, fx, g, K.V(0, -o.L * 0.2, o.bulge * 0.55 + o.t * 1.3), o.flower);
-    }
-    return g;
-  }
-  /* osmanthus: four tiny round petals and a darker heart */
-  function flowerOn(K, fx, parent, at, r) {
-    const { THREE, part, basic } = K, f = new THREE.Group(); f.position.copy(at); parent.add(f);
-    for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4, p = part(fx.bead, C.flower, { ow: 1.18, part: 'wing' }); p.scale.set(r * 0.55, r * 0.55, r * 0.3); p.position.set(Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.55, 0); f.add(p); }
-    const c = new THREE.Mesh(fx.bead, basic(0xe0761c)); c.scale.set(r * 0.3, r * 0.3, r * 0.2); c.position.z = r * 0.15; f.add(c);
-    return f;
-  }
 
-  /* ---------- the gold crescent ornament (with a periwinkle star gem in its hollow when grown) ---------- */
-  function crescentOn(K, fx, parent, o) {
-    const { THREE, part } = K, grp = new THREE.Group(); if (o.at) grp.position.copy(o.at); if (o.rot) grp.rotation.set(o.rot[0], o.rot[1], o.rot[2]); parent.add(grp);
-    const glow = o.glow || 0.12;
-    const cr = part(fx.crescent, C.gold, { part: 'head', ow: 1.06, mat: { emissive: new THREE.Color(C.goldE), emissiveIntensity: glow } });
-    cr.scale.set(o.r, o.r, o.r * (o.depth || 1)); cr.position.y = o.r * 0.9; grp.add(cr); fx.mats.push({ mat: cr.material, base: glow });
-    if (o.gem) {
-      const gm = part(fx.starGem, C.gem, { part: 'head', ow: 1.12, mat: { emissive: new THREE.Color(C.irisL), emissiveIntensity: o.gemGlow || 0.25 } });
-      gm.scale.setScalar(o.r * o.gem); gm.position.set(0, o.r * 1.15, o.r * 0.05); grp.add(gm); fx.mats.push({ mat: gm.material, base: o.gemGlow || 0.25 });
-      fx.twinkle.push({ o: gm, base: o.r * o.gem, ph: 0.3 });
+    // 增加面颊横向体量而非拉长鼻梁；两种造型的眼部、口鼻都按同一面部截面取深度。
+    const rx=natural?(baby?.472:.424):(baby?.514:.445);
+    const ry=natural?(baby?.395:.341):(baby?.434:.389);
+    const rz=natural?(baby?.402:.358):(baby?.443:.397);
+    const height=natural?(baby?.69:high?.788:.758):(baby?.755:high?.923:.866);
+    const head=joint(root,'头',0,height,natural?.158:.061,'head');
+    const cheek=b=>1-(natural?.169:.096)*b-.034*b*b;
+    function faceZ(x,y){
+      const b=y/ry,a=x/(rx*cheek(b));
+      return rz*sqrt(max(.001,1-a*a-b*b))*(1-(natural?.056:.023)*b);
     }
-    return grp;
-  }
+    const headColor=natural?0xffcbd1:pink;
+    ball(head,headColor,FACE,0,0,0,rx,ry,rz,res(40,38,32),(a,b,c)=>
+      [a*cheek(b),b,c*(1-(natural?.056:.023)*b),a,b]);
+    function eye(s){
+      const x=s*rx*(natural?.467:.396),y=ry*(natural?.018:-.039),z=faceZ(x,y);
+      const r=rx*(natural?(baby?.135:.122):(baby?.163:.15));
+      const lid=joint(head,'眼睑'+s,x,y,z,'head');eyes.push(lid);
+      lid.rotation.y=s*(natural?.401:.315);
+      ball(lid,0x522540,EYE,0,0,-.002,r,r*(natural?1.038:1.158),r*.48,22);
+      for(let j=0;j<2;j++){
+        const d=.58+j*.24;
+        thread(lid,0x572d49,INK,4,t=>r*(.103-.091*t),t=>[
+          s*r*(d+t*(.20+j*.068)),r*((j?.525:.858)+t*(.305-j*.107)+.06*t*t),.002-r*.15*t]);
+      }
+      for(let i=0;i<(baby?2:3);i++){
+        const a=s*rx*[.676,.594,.523][i],b=-ry*[.126,.238,.179][i];
+        star(head,0xffdbac,STAR,a,b,faceZ(a,b)+.006,rx*[.042,.022,.015][i],s*(i*.45-.08));
+      }
+    }
+    for(const s of sides)eye(s);
 
-  /* ---------- body parts ---------- */
-  function torsoOn(K, fx, body, o) {
-    const { part } = K, mat = Object.assign({ vertexColors: true }, o.mat || {});
-    const t = part(fx.torso, 0xffffff, { part: 'belly', mat }); t.scale.set(o.a, o.b, o.c); t.position.set(0, o.y, o.z || 0); body.add(t);
-    if (o.mat && o.mat.emissive) fx.mats.push({ mat: t.material, base: o.mat.emissiveIntensity });
-    return t;
-  }
-  /* a stubby foot: a round pink bun with a cream pad and three toe beans showing at the front */
-  function footOn(K, fx, body, at, r, mat, rotX) {
-    const { THREE, part, basic } = K, f = new THREE.Group(); f.position.copy(at); if (rotX) f.rotation.x = rotX; body.add(f);
-    const bun = part(fx.limb, 0xffffff, { part: 'belly', ow: 1.08, mat: Object.assign({ vertexColors: true }, mat || {}) }); bun.scale.set(r, r * 0.66, r * 1.3); f.add(bun);
-    const pad = new THREE.Mesh(fx.lo, K.toon(C.belly)); pad.scale.set(r * 0.62, r * 0.42, r * 0.3); pad.position.set(0, -r * 0.08, r * 1.12); f.add(pad);
-    for (let i = -1; i <= 1; i++) { const b = new THREE.Mesh(fx.bead, basic(C.nose)); b.scale.set(r * 0.13, r * 0.11, r * 0.06); b.position.set(i * r * 0.3, r * 0.28 - Math.abs(i) * r * 0.04, r * 1.16 - Math.abs(i) * r * 0.05); f.add(b); }
-    return f;
-  }
-  /* a short round arm from the shoulder S to the paw P (a pivot group at S, so a paw can lift now and then) */
-  function armOn(K, fx, body, S, P, r, mat, wave) {
-    const { THREE, part, V } = K, g = new THREE.Group(); g.position.copy(S); body.add(g);
-    const d = P.clone().sub(S), L = d.length();
-    const arm = part(fx.limb, 0xffffff, { part: 'belly', ow: 1.08, mat: Object.assign({ vertexColors: true }, mat || {}) });
-    arm.scale.set(r, L * 0.5 + r * 0.55, r); arm.position.copy(d).multiplyScalar(0.5); arm.quaternion.setFromUnitVectors(V(0, -1, 0), d.clone().normalize()); g.add(arm);
-    const paw = part(fx.lo, C.belly, { part: 'belly', ow: 1.1, mat }); paw.scale.set(r * 1.05, r * 0.95, r * 1.05); paw.position.copy(d); g.add(paw);
-    if (wave) fx.paws.push(Object.assign({ o: g }, wave));
-    const hand = new THREE.Object3D(); hand.position.copy(d); g.add(hand);
-    return { g, hand };
-  }
-  /* cloud-puff tail: a cluster of white puffs with a lavender shade underneath; it breathes softly */
-  function cloudTail(K, fx, body, at, k, mat) {
-    const { THREE, part } = K, tail = new THREE.Group(); tail.position.copy(at); body.add(tail);
-    if (!fx.puff) fx.puff = paint(K, new THREE.SphereGeometry(1, 24, 18), [C.cloudS, C.cloud, C.cloud], (x, y) => (y + 0.8) / 1.3);
-    const inner = new THREE.Group(); tail.add(inner);
-    [[0, 0, -0.02, 1], [-0.62, -0.18, -0.2, 0.7], [0.62, -0.16, -0.22, 0.72], [0.05, 0.5, -0.28, 0.62], [0, -0.42, -0.3, 0.55]].forEach(([x, y, z, r]) => {
-      const p = part(fx.puff, 0xffffff, { part: 'tail', ow: 1.06, mat: Object.assign({ vertexColors: true }, mat || {}) }); p.scale.setScalar(r * k); p.position.set(x * k, y * k, z * k); inner.add(p);
-    });
-    fx.bob.push({ o: inner, breathe: true, sp: 2.2, ph: 0.7, amp: 0.04 });
-    return tail;
-  }
-  /* a flat double-sided ribbon through a list of samples {p, sd (unit width direction), w, c (colour)}, with fine ink edges */
-  function ribbon(K, fx, sm, o) {
-    const { THREE, basic, INK } = K, pos = [], col = [], idx = [], ea = [], eb = [], n = sm.length - 1;
-    sm.forEach((q, i) => {
-      const a = q.p.clone().addScaledVector(q.sd, -q.w / 2), b = q.p.clone().addScaledVector(q.sd, q.w / 2); pos.push(a.x, a.y, a.z, b.x, b.y, b.z); ea.push(a); eb.push(b);
-      col.push(q.c.r, q.c.g, q.c.b, q.c.r, q.c.g, q.c.b);
-      if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
-    });
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-    const mat = K.toon(0xffffff, Object.assign({ vertexColors: true, side: THREE.DoubleSide }, o.mat || {}));
-    const m = new THREE.Mesh(geo, mat); m.userData.part = o.part || 'belly';
-    if (o.mat && o.mat.emissive) fx.mats.push({ mat, base: o.mat.emissiveIntensity });
-    const inkM = basic(INK);
-    for (const e of [ea, eb]) { const l = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(e), n, o.ink || 0.0065, 4, false), inkM); l.raycast = K.noRay; m.add(l); }
-    /* close the free ends with an ink line too */
-    for (const i of o.caps || [0, n]) { const l = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(ea[i], eb[i]), 1, o.ink || 0.0065, 4, false), inkM); l.raycast = K.noRay; m.add(l); }
-    return m;
-  }
-  /* piecewise-linear lookup in a table indexed by a fractional control-point number */
-  const lerpTab = (tab, k) => { const j = Math.max(0, Math.min(tab.length - 2, Math.floor(k))), f = Math.max(0, Math.min(1, k - j)); return [tab[j], tab[j + 1], f]; };
+    const lip=-(natural?.226:.174)*ry,span=rx*(natural?.148:.106);
+    const front=faceZ(0,lip),lipH=span*(natural?.718:.82);
+    const jaw=joint(head,'下颌',0,lip-lipH*.52,front-.029,'head');
+    ball(jaw,cream,PEARL,0,-lipH*.34,.019,span*.716,lipH*.569,span*.45,14);
+    for(const s of sides){
+      const offset=s*span*.743;
+      ball(head,milk,PEARL,offset,lip,front-.010,span,lipH,span*(natural?.62:.585),18,
+        (a,b,c)=>[a*(1-.09*b),b,c-.166*a*s]);
+      if(natural){
+        // 轻短的兔须贴近丰厚脸颊，不让细长胡须成为剪影。
+        for(let i=0;i<2;i++){
+          thread(head,0xffefe3,STAR,6,t=>.00121*(1-.83*t),t=>{
+            const x=span*(1.14+1.79*t);
+            return [s*x,lip+lipH*(.12-.32*i)+.013*t*(1-2*i),front+.021-.025*t*t];
+          });
+        }
+      }
+    }
+    const noseY=lip+lipH*.67,noseZ=front+span*(natural?.398:.385),nose=rx*(natural?.059:.062);
+    ball(head,berry,GEM,0,noseY,noseZ,nose,nose*.635,nose*.362,14,
+      (a,b,c)=>[a*(1+.52*b),b,c]);
+    if(natural){
+      const z=front+span*.421;
+      thread(head,0xbe7e7e,INK,5,.00245,t=>[0,noseY-lipH*.31-t*lipH*.465,z+.002*t]);
+      for(const s of sides)thread(head,0xbb7d79,INK,7,t=>.00261*(1-.61*t),t=>
+        [s*span*.824*t,lip-lipH*.111-.010*sin(t*PI)+.002*t,z+.005*sin(t*PI)+.006*t]);
+    }
+    const mouth=joint(head,'嘴',0,lip-.012,front+.04,'head');
+    const top=joint(head,'头顶',0,ry+.056,0,'head');
+    const cx=baby?.193*rx:0,cy=ry*(baby?.706:.665);
+    const crest=joint(head,'月冠',cx,cy,faceZ(cx,cy)+.006,'head');
+    const mount=joint(crest,'镶嵌',0,0,0,'head');
+    mount.rotation.x=-.666;
+    moon(mount,GOLD,0,.019,.011,rx*(baby?.198:.218),baby?.574:0);
+    if(!baby)star(mount,0xc3a3ea,GEM,0,.017,.024,rx*.079,.023);
 
-  /* the 披帛: one long soft shawl. It swags low across the back (never a straight band), rises over the shoulders, makes a
-     soft arc down outside each arm, and its two ends flutter out and back. o.path(s) lists the control points from the
-     middle of the back out to the tip on side s; o.width and o.face are tables over those points (the face is the
-     direction the ribbon's face looks, which makes it twist). Each end hangs in a pivot group (from o.pivot) so it sways. */
-  function sashOn(K, fx, body, o) {
-    const { THREE, V } = K, grp = new THREE.Group(); body.add(grp);
-    const L = o.path(-1), R = o.path(1), M = R.length, pts = L.slice(1).reverse().concat(R), N = pts.length, mid = M - 1;
-    const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
-    const cs = o.stops.map(x => new THREE.Color(x)), tmp = new THREE.Vector3();
-    /* control-point number i (0..N-1) along the whole shawl -> a ribbon sample */
-    const sample = (i, dir) => {
-      const t = i / (N - 1), p = curve.getPoint(t), tan = curve.getTangent(t).multiplyScalar(dir), k = Math.abs(i - mid), s = i < mid ? -1 : 1;
-      const [fa, fb, f] = lerpTab(o.face, k), nf = V(s * (fa[0] + (fb[0] - fa[0]) * f), fa[1] + (fb[1] - fa[1]) * f, fa[2] + (fb[2] - fa[2]) * f).normalize();
-      const sd = tmp.crossVectors(tan, nf).clone(); if (sd.lengthSq() < 1e-6) sd.set(0, 1, 0); sd.normalize();
-      const [wa, wb, g] = lerpTab(o.width, k), u = k / (M - 1) * (cs.length - 1), j = Math.min(cs.length - 2, Math.floor(u));
-      return { p, sd, w: wa + (wb - wa) * g, c: cs[j].clone().lerp(cs[j + 1], u - j) };
+    // 耳根从颅顶外侧弯下。写实版在眉线上形成宽拱，再垂到肩前，耳片本身有厚度和浅耳窝。
+    for(const s of sides){
+      const wide=natural?(baby?.134:.141):(baby?.103:.115);
+      const len=natural?(baby?.576:high?.712:.675):(baby?.468:high?.642:.602);
+      const w=joint(head,'耳根'+s,s*rx*(natural?.405:.762),ry*(natural?.598:.332),natural?.046:.137,'wing');
+      w.userData.s=s;w.rotation.z=s*(high?.42:.06);wings.push(w);
+      const e=joint(w,'垂耳'+s,0,0,0,'wing');ears.push(e);
+      const bend=natural?(baby?.338:.335):(baby?.167:.203);
+      const arc=t=>{
+        if(natural){
+          // 在耳根预留一小段向上的弓形，再沿头侧向下，不让整条耳朵横着伸离头部。
+          const q=t<=.375?t/.375:(t-.375)/.625;
+          const x=t<=.375?bend*(.445*q+.555*q*q*(3-2*q)):bend+.044*q*pow(1-q,2)-.024*q*q;
+          const y=t<=.375?.112*sin(PI*q)-.061*q*q:-.061-(len-.061)*q;
+          return [s*x,y,.171*sin(PI*t*.556)+.069*t*t];
+        }
+        const turn=1-pow(1-t,2.1);
+        return [s*(bend*turn+.024*sin(t*PI*1.6)+.016*t),-len*t+.018*sin(PI*t)*pow(1-t,1.6),
+          .054*sin(PI*t*.57)-.053*t*t];
+      };
+      function shape(t,u,v){
+        const p=arc(t),r=pow(max(0,sin(t*PI)),.445)*(.699+.447*t);
+        const c=wide*r;
+        if(natural){
+          const a=arc(max(0,t-.021)),b=arc(min(1,t+.021));
+          const angle=Math.atan2(s*(b[0]-a[0]),a[1]-b[1]);
+          const breadth=c*(u+.222*v)*(.835+.122*t);
+          const well=.041*max(0,v*v*v)*r;
+          return [p[0]+s*cos(angle)*breadth,p[1]+sin(angle)*breadth,
+            p[2]+(.596*v-.428*u)*c-well,u,v];
+        }
+        return [p[0]+s*(u-.228*v)*c*.865,p[1]+u*c*(1-t)*.31,
+          p[2]+(v*.57+.177*u)*c,u,v];
+      }
+      surface(e,(t,p)=>p[4]>.745&&t>.347&&t<.904?(natural?0xf7a6b0:0xfcc1ca):(natural?0xffcece:0xffc4cc),
+        FUR,res(28,22,14),res(24,18,12),(t,u,v)=>shape(.5-.5*cos(PI*t),u,v));
+      if(!baby){
+        const band=natural?.51:.297;
+        surface(e,cuff,GOLD,4,res(22,16,10),(t,u,v)=>{
+          const a=band+(t-.5)*.043,p=shape(a,u,v),q=arc(a),k=1.04+.019*sin(PI*t);
+          return [q[0]+(p[0]-q[0])*k,p[1],q[2]+(p[2]-q[2])*k];
+        });
+        if(high){
+          const p=shape(band,-.23,.99);
+          for(let j=0;j<4;j++)ball(e,0xf6c385,GOLD,p[0]+.021*cos(j*PI/2),p[1]+.021*sin(j*PI/2),p[2]+.006,.016,.017,.009,8);
+          ball(e,0xffdfa3,GOLD,p[0],p[1],p[2]+.012,.011,.011,.009,8);
+        }
+      }
+    }
+
+    // 粉团捧爪端坐；垂耳兔胸腹前倾，前掌承重，折起的后腿构成更宽的坐姿。
+    const w=natural?(baby?.315:.354):baby?.31:.348;
+    const h=natural?(baby?.253:high?.342:.323):(baby?.274:high?.362:.342);
+    const trunk=joint(root,'糯米肚',0,h-.008,natural?-.051:-.024);
+    ball(trunk,headColor,BELLY,0,0,0,w,h,w*(natural?1.138:.951),32,
+      (a,b,c)=>[a*(1-.191*b),b,c*(1-.073*b)+(natural?.365:.079)*b]);
+    for(const s of sides){
+      const k=baby?.85:1;
+      const foot=joint(root,'后脚'+s,s*k*(natural?.251:.146),.078*k,natural?.071:.201);
+      feet.push(foot);
+      foot.rotation.y=s*(natural?.165:.177);
+      if(natural){
+        ball(foot,0xfbc4cb,FUR,0,.152*k,-.236*k,.171*k,.218*k,.262*k,24,
+          (a,b,c)=>[a,b,c+.161*b]);
+      }
+      ball(foot,natural?cream:0xffc7d0,FUR,0,0,.014*k,.123*k,.082*k,(natural?.213:.15)*k,18,
+        (a,b,c)=>[a*(1+.08*c),b,c]);
+      const toeZ=natural?.145:.084;
+      ball(foot,milk,PEARL,0,-.045*k,toeZ*k,.075*k,.018*k,.046*k,9);
+      for(let j=-1;j<2;j++)ball(foot,rose,PEARL,j*.034*k,-.033*k,(toeZ+.036-abs(j)*.007)*k,
+        .014*k,.012*k,.011*k,7);
+      const arm=joint(root,'前爪'+s,s*k*(natural?.137:.202),h*1.476,natural?.22:.187);
+      arms.push(arm);
+      const x0=natural?-.046:-.138,z0=natural?.102:.158,y0=high?-.264:-.243;
+      const y=natural?.062-h*1.476:(baby?-.221:y0)*k;
+      const end=[s*k*x0,y,z0*k];
+      surface(arm,natural?0xffe6df:0xffd5d9,FUR,res(18,14,10),res(16,12,8),(t,u,v)=>{
+        t=.5-.5*cos(t*PI);
+        const radius=k*(natural?.086:.089)*pow(max(0,sin(t*PI)),natural?.226:.475)*(1.16-.221*t);
+        return [s*x0*k*t+u*radius+s*.015*sin(t*PI),y*t+.033*k*cos(PI*t)+v*radius*.202-u*radius*(natural?.097:.38),z0*k*t+v*radius];
+      });
+      if(natural)ball(arm,0xffeee6,FUR,end[0],end[1],end[2]+.017,.082*k,.061*k,.112*k,15);
+      if(s===1){
+        const hand=joint(arm,'持拍',...end);
+        hand.rotation.set(.2,0,-.55);if(baby)hand.scale.setScalar(.78);
+      }
+    }
+    const tail=joint(root,'云尾',0,.211,natural?-.423:-.347,'tail');
+    const size=baby?.091:.121;
+    for(const [x,y,z,k] of [[0,0,0,1.14],[-.65,-.22,-.48,.69],[.63,-.26,-.53,.71],[0,.49,-.705,.669],[.09,-.36,-.81,.55]])
+      ball(tail,milk,FUR,size*x,size*y,size*z,size*k,size*k,size*k,13);
+    if(!baby){
+      // 披帛只有原来的两道宽褶。背后贴肩、两侧下垂，化形时末端才向后舒展。
+      const sy=height-.244;
+      surface(root,sky,SILK,res(24,18,12),res(10,8,6),(t,u,v)=>{
+        const a=(t-.5)*PI;
+        return [(.315+.029*v)*sin(a),sy+.059*u-.014*cos(a),-.026-(.319+.028*v)*cos(a)];
+      });
+      for(const s of sides){
+        const side=joint(root,'披帛'+s,s*(natural?.303:.329),sy,natural?.095:.129);
+        sashes.push(side);
+        surface(side,sky,SILK,res(23,18,13),res(22,16,10),(t,u,v)=>{
+          const drift=t*t*t,fold=sin(u*4.6+t*1.38);
+          const x=.045*t+(high?.137:.107)*drift+(natural?.054:.037)*sin(t*PI);
+          const y=-(sy+.048)*sin(t*1.426)+(.124+.037*fold)*drift;
+          const z=-(natural?.087:.081)*t-(high?.396:.22)*drift;
+          return [s*(x+.132*u*(.85+.261*t)+.018*fold+.014*v),
+            y+.064*u*(1-t)+.014*fold+.019*v*drift,z+.143*u+.057*fold+.021*v-.109*pow(1-t,3)];
+        });
+      }
+    }
+    if(high){
+      const seat=joint(root,'云座',0,-.017,0);
+      surface(seat,milk,PEARL,res(14,11,8),res(56,44,32),(t,u,v,a)=>{
+        const k=sin(t*PI)*(1+.076*cos(7*a+.45)+.023*sin(3*a));
+        return [.491*u*k,-.074*cos(t*PI)+.019*sin(6*a)*k,.437*v*k];
+      });
+      const halo=joint(head,'月晕',0,(natural?.421:.455),-.23,'head');
+      moon(halo,HALO,0,0,0,.236,0,.122);
+      for(let j=-1;j<=1;j++)star(halo,0xffdb9c,HALO,.17*j,-.193+.036*abs(j),.014,j?.017:.023,.1,.326);
+      for(const s of sides){
+        const m=joint(root,'碎星'+s,s*.702,.84,-.274,'head');motes.push(m);
+        star(m,0xffdbac,HALO,0,.434,0,.014,.3,.56);
+        star(m,0xffefcd,HALO,s*.052,.16,0,.019,.1,.53);
+        star(m,0xffe9b9,HALO,s*.082,-.135,0,.011,.1,.46);
+      }
+    }
+
+    // 同屏、同阶、同采样的几何按引用计数；关节与状态始终每只独立。换宠在最后一次释放时清空缓存。
+    if(!cached){
+      for(const [name,b] of drawing){
+        const geo=new T.BufferGeometry();
+        geo.setAttribute('position',new T.Float32BufferAttribute(b.pos,3));
+        geo.setAttribute('pigment',new T.Float32BufferAttribute(b.rgb,3));
+        geo.setAttribute('grain',new T.Float32BufferAttribute(b.grain,3));
+        geo.setIndex(b.index);geo.computeVertexNormals();geo.computeBoundingBox();
+        entry.meshes.set(name,geo);
+      }
+      library.set(key,entry);
+    }
+    entry.refs++;
+    const coat=material(T,natural),veil=high?material(T,natural,true):null;
+    for(const [name,geo] of entry.meshes){
+      const node=parts.get(name),mist=name==='月晕'||name.startsWith('碎星');
+      const obj=new T.Mesh(geo,mist?veil:coat);
+      obj.userData.part=node.userData.part;
+      if(mist)obj.raycast=()=>{};
+      node.add(obj);
+    }
+    drawing.clear();
+    g.userData.chibi=chibi;
+    let disposed=false;
+    g.userData.dispose=()=>{
+      if(disposed)return;disposed=true;
+      coat.dispose();veil?.dispose();
+      if(--entry.refs===0){
+        entry.meshes.forEach(geo=>geo.dispose());library.delete(key);
+      }
+      // 舞台在建模后单独挂载球拍和头顶星星。
+      g.traverse(o=>{
+        if(!o.isMesh||o.material===coat||o.material===veil)return;
+        o.geometry.dispose();
+        for(const m of [].concat(o.material))if(m!==K.outlineMat)m.dispose();
+      });
     };
-    const run = (i0, i1, n, dir) => { const a = []; for (let j = 0; j <= n; j++) a.push(sample(i0 + (i1 - i0) * j / n, dir)); return a; };
-    const pv = o.pivot, mat = o.mat;
-    grp.add(ribbon(K, fx, run(mid - pv, mid + pv, 64, 1), { mat, part: 'belly', caps: [] }));
-    const ends = [];
-    for (const s of [-1, 1]) {
-      const i0 = mid + s * pv, i1 = s > 0 ? N - 1 : 0, piv = new THREE.Group(), at = curve.getPoint(i0 / (N - 1)); piv.position.copy(at); grp.add(piv);
-      const sm = run(i0, i1, 44, s); sm.forEach(q => q.p.sub(at));
-      piv.add(ribbon(K, fx, sm, { mat, part: 'belly', caps: [44] }));
-      fx.sway.push({ o: piv, s, amp: o.swayAmp || 0.06, sp: o.swaySp || 1.6, ph: s > 0 ? 0 : 1.3 });
-      ends.push(piv);
+    const facing=natural?-.26:-.173;
+    g.rotation.y=facing;
+    g.scale.setScalar(natural?(baby?1.29:high?1.17:1.324):baby?1.247:high?1.06:1.282);
+    function update(t,dt,state={}){
+      const a=state.act;
+      const cast=a==='cast'||a==='lunge'||a==='catch'||a==='throw'?1:0;
+      const hurt=a==='hurt'?1:0,walk=min(1,state.walkSpeed||0);
+      const pulse=sin(t*(state.sleep?1.47:2.41));
+      root.scale.y=1+.009*pulse;
+      root.scale.x=1-.003*pulse;
+      coat.uniforms.flash.value=hurt;
+      coat.uniforms.pet.value=state.pet?1:0;
+      coat.uniforms.light.value=a==='heal'||a==='buff'?1:0;
+      for(let i=0;i<2;i++){
+        const s=sides[i],w=wings[i],ear=ears[i];
+        const stride=sin(t*9)*walk*s;
+        arms[i].rotation.x=-.044*pulse-.71*cast*(i?.84:1)+.32*stride+.132*hurt;
+        arms[i].rotation.z=s*(.008*pulse+.202*cast);
+        feet[i].rotation.x=-.28*stride;
+        ear.rotation.z=-w.rotation.z*.69+s*(-.31*(high?.42:.06)+.021*sin(t*2.83+s)+.077*cast);
+        ear.rotation.x=.043*sin(t*2.06+s)-.065*hurt+.079*cast;
+        const cloth=sashes[i];
+        if(cloth){
+          cloth.rotation.x=.016*sin(1.95*t)-.105*cast+.034*walk;
+          cloth.rotation.z=s*(.006*sin(t*2.68+s*.44)+.065*cast);
+        }
+        const m=motes[i];
+        if(m){
+          m.position.y=.79+.107*sin(t*1.23+s*1.37);
+          m.scale.setScalar(.78+.18*sin(t*2.34+s));
+        }
+      }
+      if(high){
+        const halo=parts.get('月晕');
+        halo.position.y=(natural?.421:.455)+.009*sin(t*1.65);
+        halo.rotation.z=3.88+.039*sin(t*1.48)+.09*cast;
+      }
     }
-    return { grp, ends };
-  }
-
-  /* a soft cloud to ride on (an effect: framing ignores it) */
-  function cloudOn(K, fx, parent, at, k) {
-    const { THREE, part } = K, grp = new THREE.Group(); grp.position.copy(at); parent.add(grp);
-    if (!fx.cloudGeo) fx.cloudGeo = paint(K, new THREE.SphereGeometry(1, 24, 16), [C.cloudS, C.cloud, C.cloud], (x, y) => (y + 0.7) / 1.2);
-    [[0, 0, 0, 1.25], [-1.15, -0.12, 0.35, 0.95], [1.15, -0.1, 0.3, 0.95], [-0.7, 0.05, -1.0, 0.9], [0.75, 0.02, -1.0, 0.9], [0, -0.05, 0.95, 0.85], [-1.7, -0.22, -0.4, 0.62], [1.7, -0.24, -0.45, 0.62]].forEach(([x, y, z, r]) => {
-      const b = part(fx.cloudGeo, 0xffffff, { mat: { vertexColors: true, emissive: new THREE.Color(C.glow), emissiveIntensity: 0.12 } }); b.scale.set(r * k, r * k * 0.62, r * k * 0.9); b.position.set(x * k, y * k, z * k); grp.add(b);
-    });
-    fx.bob.push({ o: grp, y: at.y, amp: 0.02, sp: 1.8, ph: 0.4 });
-    return K.fx(grp);
-  }
-  /* a small crescent halo, a head ornament floating behind the top of the head: a solid gold crescent turned by `turn`
-     and bent round the head (its horns curve forward on a cylinder of radius bend), so it reads as a curved band from the
-     side too, with three little stars on it */
-  function haloOn(K, fx, parent, at, r, o) {
-    const { THREE, part, basic } = K, halo = new THREE.Group(); halo.position.copy(at); halo.rotation.x = o.tilt || 0; parent.add(halo);
-    const geo = new THREE.ExtrudeGeometry(crescentShape(K, 0.22, 0.9), { depth: 0.08, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.035, bevelSegments: 2, curveSegments: 10, steps: 1 });
-    geo.computeBoundingBox(); const bc = geo.boundingBox.getCenter(new THREE.Vector3()); geo.translate(-bc.x, -bc.y, -bc.z);
-    const p = geo.attributes.position, c = Math.cos(o.turn), sn = Math.sin(o.turn), Rb = o.bend / r;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i) * c - p.getY(i) * sn, y = p.getX(i) * sn + p.getY(i) * c, z = p.getZ(i), th = x / Rb, rr = Rb - z;
-      p.setXYZ(i, rr * Math.sin(th), y, Rb - rr * Math.cos(th));
-    }
-    geo.computeVertexNormals();
-    const m = part(geo, C.gold, { part: 'head', ow: 1.05, mat: { emissive: new THREE.Color(C.glow), emissiveIntensity: 0.4 } }); m.scale.setScalar(r); halo.add(m);
-    fx.mats.push({ mat: m.material, base: 0.4 });
-    o.stars.forEach(([a, k], i) => {
-      const x0 = Math.cos(a) * 1.08 - bc.x, y0 = Math.sin(a) * 1.08 - bc.y, x = x0 * c - y0 * sn, y = x0 * sn + y0 * c, th = x / Rb;
-      const st = new THREE.Mesh(fx.star, basic(i % 2 ? 0xffffff : C.star, { side: THREE.DoubleSide })); st.scale.setScalar(r * k);
-      st.position.set(Rb * Math.sin(th) * r, y * r, (Rb - Rb * Math.cos(th)) * r - 0.02); st.rotation.y = th; halo.add(st);
-      fx.twinkle.push({ o: st, base: st.scale.x, ph: i * 1.3 });
-    });
-    return K.fx(halo);
-  }
-  function starMote(K, fx, parent, o) {
-    const { THREE, basic } = K, m = new THREE.Mesh(fx.star, basic(o.color || C.star, { transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
-    m.scale.setScalar(o.size); m.position.set(o.x, o.y, o.z); parent.add(m); K.fx(m);
-    fx.motes.push(Object.assign({ m, ph: fx.motes.length * 0.37 + 0.1, drift: 0.05, sp: 0.3, rise: 0.6 }, o));
-  }
-
-  function animate(fx, extra) {
-    return (now, dt, s) => {
-      s = s || {};
-      const want = s.sleep ? 0.5 : (s.pet || s.mood === 'win') ? 1.3 : s.mood === 'lose' ? 0.75 : 1;
-      fx.heat += (want - fx.heat) * Math.min(1, (dt || 0.016) * 3);
-      const H = fx.heat, pulse = 0.85 + 0.15 * Math.sin(now * 2.6), slow = s.sleep ? 0.4 : 1;
-      for (const g of fx.mats) g.mat.emissiveIntensity = g.base * pulse * H;
-      for (const c of fx.bob) {
-        if (c.breathe) c.o.scale.setScalar(1 + Math.sin(now * c.sp * slow + c.ph) * c.amp);
-        else c.o.position.y = c.y + Math.sin(now * c.sp + c.ph) * c.amp;
-      }
-      for (const w of fx.sway) { w.o.rotation.z = w.s * Math.sin(now * w.sp * slow + w.ph) * w.amp; w.o.rotation.x = Math.sin(now * w.sp * 0.8 * slow + w.ph + 0.6) * w.amp * 0.8; }
-      for (const t of fx.twinkle) t.o.scale.setScalar(t.base * (0.85 + 0.2 * Math.sin(now * 3.1 + t.ph)));
-      for (const p of fx.motes) {
-        const t = (now * p.sp + p.ph) % 1;
-        p.m.position.set(p.x + Math.sin(now * 1.7 + p.ph * 9) * p.drift, p.y + t * p.rise, p.z + Math.cos(now * 1.4 + p.ph * 7) * p.drift * 0.6);
-        p.m.rotation.z = now * 1.5 + p.ph; p.m.material.opacity = Math.sin(t * PI) * (s.sleep ? 0.25 : 0.9) * Math.min(1, H);
-      }
-      /* now and then a front paw comes up in a little wave, then goes back down */
-      for (const p of fx.paws) {
-        const t = (now + p.ph) % p.every, k = s.sleep || t > 1.2 ? 0 : Math.sin(PI * t / 1.2);
-        p.o.rotation.x = -k * p.lift; p.o.rotation.z = p.s * k * (0.75 + 0.2 * Math.sin(t * 14));
-      }
-      if (extra) extra(now, dt, s, H);
-    };
-  }
-
-  /* ---------- 幼崽: a pink mochi that is nearly all head — short lop ears, a gold crescent clip, star freckles, tiny paws
-     and feet and a puff of cloud for a tail ---------- */
-  function buildBaby(K) {
-    const { THREE, V } = K, fx = makeFx(K);
-    const g = new THREE.Group(); g.scale.setScalar(0.92);
-    const body = new THREE.Group(); g.add(body);
-    torsoOn(K, fx, body, { a: 0.3, b: 0.25, c: 0.28, y: 0.25, z: -0.02 });
-    for (const s of [-1, 1]) footOn(K, fx, body, V(0.13 * s, 0.05, 0.13), 0.085, null, 0);
-    const arms = [-1, 1].map(s => armOn(K, fx, body, V(0.24 * s, 0.32, 0.08), V(0.25 * s, 0.2, 0.2), 0.06, null, null));
-    const H = headOn(K, fx, body, { pos: V(0, 0.36, 0.03), r: 0.43, cy: 0.2, eye: 1.36, eyeYaw: 0.37, eyePitch: -0.02, blushR: 0.08, muz: 0.085, muzPitch: -0.33,
-      ear: { L: 0.34, w: 0.085, t: 0.05, bulge: 0.03, curl: 0.02, out: 0.42, back: 0.18 }, earYaw: 1.12, earPitch: 0.52, crestYaw: 0.42, crestPitch: 0.72, topY: 0.92, tiltZ: 0.06, freckles: 2 });
-    /* a little gold crescent hair clip, pinned at a tilt on the right of the crown */
-    crescentOn(K, fx, H.crest, { r: 0.075, rot: [-0.3, 0.35, -0.45], depth: 0.8 });
-    const tail = cloudTail(K, fx, body, V(0, 0.18, -0.3), 0.075);
-    const hand = new THREE.Object3D(); hand.rotation.set(0.2, 0, -0.55); hand.scale.setScalar(0.75); arms[1].hand.add(hand);
-    return { g, body, centerY: 0.3, head: H.head, mouth: H.mouth, top: H.top, eyes: H.eyes, blush: H.blush, jaw: H.jaw, crest: H.crest, wings: H.wings, tail, hand,
-      lift: 0, hover: false, pitchK: 1.3, footprint: 0.85, bouncy: 1.5, update: animate(fx) };
-  }
-
-  /* ---------- 成年: a round moon bunny sitting up — long lop ears with gold cuffs, a crescent tiara with a star gem, the
-     periwinkle 披帛 over its shoulders, paws at its tummy, a big cloud tail ---------- */
-  function buildAdult(K) {
-    const { THREE, V } = K, fx = makeFx(K);
-    const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-    torsoOn(K, fx, body, { a: 0.4, b: 0.31, c: 0.37, y: 0.31, z: -0.02 });
-    for (const s of [-1, 1]) footOn(K, fx, body, V(0.18 * s, 0.055, 0.21), 0.1, null, 0);
-    const arms = [-1, 1].map(s => armOn(K, fx, body, V(0.31 * s, 0.43, 0.1), V(0.21 * s, 0.3, 0.33), 0.075, null, s > 0 ? { s: 1, ph: 1.7, every: 7, lift: 0.75 } : null));
-    const H = headOn(K, fx, body, { pos: V(0, 0.57, 0.05), r: 0.42, cy: 0.27, eye: 1.3, eyeYaw: 0.37, eyePitch: -0.02, blushR: 0.075, muz: 0.085, muzPitch: -0.33,
-      ear: { L: 0.56, w: 0.11, t: 0.055, bulge: 0.04, curl: 0.04, out: 0.36, back: 0.2, cuff: true }, earYaw: 1.1, earPitch: 0.52, crestPitch: 0.62, topY: 0.98, tiltZ: -0.05 });
-    crescentOn(K, fx, H.crest, { r: 0.1, rot: [-0.35, 0, 0], depth: 0.8, gem: 0.42 });
-    sashOn(K, fx, body, { pivot: 6, stops: [C.sashL, C.sash, C.sash, C.sashD, C.sash],
-      path: s => [V(0, 0.17, -0.44), V(s * 0.2, 0.22, -0.41), V(s * 0.35, 0.34, -0.27), V(s * 0.42, 0.45, -0.06), V(s * 0.48, 0.38, 0.08), V(s * 0.5, 0.27, 0.13), V(s * 0.46, 0.18, 0.15),
-        V(s * 0.54, 0.1, 0.07), V(s * 0.61, 0.11, -0.04), V(s * 0.66, 0.17, -0.16), V(s * 0.68, 0.25, -0.27), V(s * 0.68, 0.32, -0.36)],
-      width: [0.085, 0.085, 0.07, 0.055, 0.06, 0.075, 0.08, 0.09, 0.1, 0.105, 0.1, 0.08],
-      face: [[0, 0.6, -1], [0.4, 0.5, -1], [0.85, 0.3, -0.6], [0.6, 0.9, -0.1], [0.85, 0.2, 0.5], [0.75, 0.05, 0.65], [0.75, 0.05, 0.65], [0.4, 0.6, 0.6], [0.3, 0.8, 0.5], [0.45, 0.4, 0.8], [0.6, 0.1, 0.8], [0.55, 0.1, 0.85]] });
-    const tail = cloudTail(K, fx, body, V(0, 0.2, -0.38), 0.115);
-    const hand = new THREE.Object3D(); hand.rotation.set(0.2, 0, -0.55); arms[1].hand.add(hand);
-    return { g, body, centerY: 0.34, head: H.head, mouth: H.mouth, top: H.top, eyes: H.eyes, blush: H.blush, jaw: H.jaw, crest: H.crest, wings: H.wings, tail, hand,
-      lift: 0, hover: false, pitchK: 1.05, footprint: 1, bouncy: 1.2, update: animate(fx) };
-  }
-
-  /* ---------- 化形: the moon-palace spirit floats on a little cloud — softly glowing, ears in gold cuffs with osmanthus, a
-     crescent crown with a shining star, the 披帛 streaming out behind, a crescent halo and stars twinkling around it ---------- */
-  function buildAscend(K) {
-    const { THREE, V } = K, fx = makeFx(K);
-    const glow = { emissive: new THREE.Color(0xff9fbf), emissiveIntensity: 0.06 };
-    const g = new THREE.Group(); g.scale.setScalar(1.07);
-    const body = new THREE.Group(); g.add(body);
-    torsoOn(K, fx, body, { a: 0.39, b: 0.31, c: 0.36, y: 0.36, z: -0.02, mat: glow });
-    /* feet tucked forward, as if sitting on the cloud */
-    for (const s of [-1, 1]) footOn(K, fx, body, V(0.17 * s, 0.11, 0.24), 0.095, glow, -0.45);
-    const arms = [-1, 1].map(s => armOn(K, fx, body, V(0.3 * s, 0.48, 0.1), V(0.2 * s, 0.35, 0.33), 0.073, glow, s > 0 ? { s: 1, ph: 2.4, every: 8, lift: 0.75 } : null));
-    const H = headOn(K, fx, body, { pos: V(0, 0.62, 0.05), r: 0.42, cy: 0.27, eye: 1.3, eyeYaw: 0.37, eyePitch: -0.02, blushR: 0.075, muz: 0.085, muzPitch: -0.33, mat: glow,
-      ear: { L: 0.6, w: 0.115, t: 0.055, bulge: 0.05, curl: 0.05, out: 0.2, back: 0.24, cuff: true, cuffGlow: 0.2, flower: 0.045 }, earYaw: 1.1, earPitch: 0.52, crestPitch: 0.62, topY: 1.02, tiltZ: 0.05 });
-    /* a taller crescent crown with a bright star gem */
-    crescentOn(K, fx, H.crest, { r: 0.13, rot: [-0.3, 0, 0], depth: 0.8, gem: 0.48, glow: 0.3, gemGlow: 0.5 });
-    sashOn(K, fx, body, { pivot: 6, stops: [C.sashL, C.sash, C.sashD, C.sash, C.sashL], mat: { emissive: new THREE.Color(C.sashL), emissiveIntensity: 0.12 }, swayAmp: 0.1, swaySp: 1.3,
-      path: s => [V(0, 0.22, -0.52), V(s * 0.22, 0.27, -0.48), V(s * 0.38, 0.39, -0.3), V(s * 0.44, 0.5, -0.08), V(s * 0.5, 0.43, 0.08), V(s * 0.53, 0.33, 0.13), V(s * 0.5, 0.25, 0.12),
-        V(s * 0.64, 0.2, 0.04), V(s * 0.74, 0.23, -0.12), V(s * 0.78, 0.29, -0.32), V(s * 0.78, 0.26, -0.52), V(s * 0.76, 0.31, -0.72), V(s * 0.74, 0.38, -0.9)],
-      width: [0.09, 0.09, 0.08, 0.06, 0.065, 0.08, 0.085, 0.095, 0.11, 0.12, 0.12, 0.115, 0.095],
-      face: [[0, 0.6, -1], [0.4, 0.5, -1], [0.85, 0.3, -0.6], [0.6, 0.9, -0.1], [0.85, 0.2, 0.5], [0.75, 0.05, 0.65], [0.75, 0.05, 0.65], [0.4, 0.7, 0.4], [0.4, 0.8, 0.2], [0.5, 0.7, 0.1], [0.45, 0.8, 0.05], [0.55, 0.7, 0.0], [0.5, 0.8, 0.0]] });
-    const tail = cloudTail(K, fx, body, V(0, 0.24, -0.37), 0.1, glow);
-    cloudOn(K, fx, body, V(0, 0.0, -0.02), 0.28);
-    haloOn(K, fx, H.inner, V(0, H.E.y + 0.47, -0.4), 0.31, { turn: 3.49, tilt: -0.85, bend: 0.9, stars: [[-PI * 0.5, 0.17], [-PI * 0.15, 0.11], [-PI * 0.85, 0.11]] });
-    for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.4, r = 0.72 + (i % 3) * 0.08; starMote(K, fx, g, { x: Math.cos(a) * r, y: 0.3 + (i % 3) * 0.2, z: Math.sin(a) * r * 0.7, rise: 0.9, size: 0.035 + (i % 2) * 0.012, sp: 0.18 + (i % 3) * 0.05, color: i % 2 ? 0xffffff : C.star }); }
-    const hand = new THREE.Object3D(); hand.rotation.set(0.2, 0, -0.55); arms[1].hand.add(hand);
-    return { g, body, centerY: 0.38, head: H.head, mouth: H.mouth, top: H.top, eyes: H.eyes, blush: H.blush, jaw: H.jaw, crest: H.crest, wings: H.wings, tail, hand,
-      lift: 0.32, hover: true, pitchK: 0.95, footprint: 0.9, bouncy: 1, update: animate(fx) };
+    update(0,0);
+    const lift=high?.23:0,modelHeight=K.bounds(g).getSize(V()).y;
+    return {g,body,head,tail,crest,jaw,hand:parts.get('持拍'),mouth,top,eyes,blush:[],wings,update,lift,
+      hover:high,modelHeight,centerY:height*.74,forwardYaw:facing,localBreathing:true,
+      frameY:modelHeight*.501+lift,lookK:.72,pitchK:baby?1.3:1.05,headDown:.2,
+      bouncy:baby?.82:high?.43:.55,arenaBounce:.38,trialFraming:true,footprint:baby?.84:1};
   }
 
   LP.moon = {
@@ -436,9 +478,9 @@
     },
     stageNotes: {
       baby: '刚破壳的粉色小糯米团，几乎全是圆脑袋：一对短短的垂耳贴在脸旁，紫罗兰色的大眼睛闪着星光，脸颊上几颗金色小星星雀斑，奶白的兔子嘴，头顶歪别着一枚金月牙发夹，身后一小朵云做尾巴。',
-      adult: '圆滚滚坐着的月宫灵兔：长长的垂耳戴着金耳环，额前一弯金月牙，月牙怀里嵌着一颗淡紫星石；肩上搭着一条淡紫披帛，两端垂在身侧轻轻飘动，小爪子捧在肚皮前，屁股上一大朵云尾巴。',
+      adult: '圆滚滚坐着的月宫灵兔：长长的垂耳戴着金耳环，额前一弯金月牙，月牙怀里嵌着一颗淡紫星石；肩上搭着一条淡紫披帛，两端垂在身侧轻轻飘动，小爪子轻轻收在身前，屁股上一大朵云尾巴。',
       ascend: '化形后坐着一朵小云飘在空中，全身泛着柔和的月光：耳环上开着小桂花，额前的月牙冠托着一颗发光的星石，披帛长长地向身后飘扬，脑后一弯月牙光环，身边几颗星星一闪一闪。'
     },
-    build(K, stage) { return stage === 'baby' ? buildBaby(K) : stage === 'adult' ? buildAdult(K) : buildAscend(K); }
+    build
   };
 })();

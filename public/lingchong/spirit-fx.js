@@ -19,6 +19,7 @@
     phoenix:[0xbe1433,0xffab29,'basic plume cry rebirth'],
     baize:  [0x3534ba,0x95edff,'basic plume cry rebirth reveal siphon edict'],
     kun:    [0x084ebc,0x65eaff,'flap soar swallow nine'],
+    moon:   [0x454985,0xdaeaff,'basic lull mend fullmoon'],
     qilin: [0x106347,0x7dffcd,'butt jade quake bliss']
   };
   const skills=new Map(Object.entries(styles).map(([k,s])=>[k,new Set(s[2].split(' '))]));
@@ -91,12 +92,13 @@
     idle.length=0;
   }
   function create(THREE,kind,move,start,end,opts={}){
-    if(!native(kind,move))return null;
+    if(!native(kind,move)||(kind==='moon'&&!opts.moon))return null;
     // 爪痕与每一击的时刻对应，不能把落空前后的两击挤到一起。
     const claw=kind==='tiger'||move==='claw';
     const pattern=claw?opts.outcomes?.slice(0,3).map(o=>o==='hit'?1:0).join(''):undefined;
     const key=[kind,move,!!opts.miss,claw||kind==='zhuque'?opts.n:0,pattern,opts.gap,
-      !!opts.heal,!!opts.poison,!!opts.tricked,!!opts.book].join('/');
+      !!opts.heal,!!opts.poison,!!opts.tricked,!!opts.book,
+      kind==='moon'? [opts.outcomes?.[0],!!opts.weak,!!opts.reduced].join(':'):''].join('/');
     const found=idle.findIndex(o=>o.key===key);
     const art=found<0?build(THREE,kind,move,opts):idle.splice(found,1)[0];
     if(!art)return null;
@@ -112,7 +114,8 @@
   function build(THREE,kind,move,opts){
     const [dark,light]=styles[kind], gold=0xffc653;
     const near=['swipe','rend','storm','claw','slam','peck','ambush','basic','flap','butt'].includes(move);
-    const guard=['crouch','shell','scale','lurk','rebirth','jade','bliss'].includes(move);
+    const moon=kind==='moon';
+    const guard=(moon&&move==='mend')||['crouch','shell','scale','lurk','rebirth','jade','bliss'].includes(move);
     const land=guard?0:near?.28:move==='thunder'?.48:.51;
     const xyz=[],tangents=[],anchors=[],brush=[],rgb=[],index=[];
     let duration=0;
@@ -121,6 +124,7 @@
     const mix=(a,b,u)=>({x:0,y:0,z:0,t:a.t+(b.t-a.t)*u});
     function stroke(color,width,start,travel,life,count,path){
       const tint=new THREE.Color(color),pts=[];
+      if(moon&&opts.reduced){travel=0;life=Math.min(life,.32)}
       duration=Math.max(duration,start+travel+life);
       for(let i=0;i<=count;i++)pts.push(path(i/count));
       for(let i=0;i<=count;i++){
@@ -291,7 +295,7 @@
       }
       if(opts.heal&&hit)ring(from,.62,0x79efd1,land,.317,-.211);
     }
-    if(guard){
+    if(guard&&!moon){
       if(move==='rebirth'){
         ring(from,.79,light,0,.24,-.486);
         wings(from,1.076,.054,kind==='phoenix');
@@ -439,10 +443,41 @@
           return shift(to,r*cos(a),-.582+1.634*u,.176+r*sin(a)*.582);
         });
       }
+    }else if(moon){
+      const landed=opts.outcomes?.[0]==='hit',resisted=opts.outcomes?.[0]==='immune';
+      const endpoint=landed||resisted?to:mix(from,to,.73);
+      const ink=0x5e75bb,pearl=0xc6deff;
+      if(move==='basic'){
+        // One small crescent; on a whiff the paw's arc stops short.
+        stroke(ink,.079,land-.098,.112,.34,25,u=>{
+          const a=-1.24+2.55*u;
+          return shift(endpoint,-.23+.46*cos(a),.44*sin(a),.39);
+        });
+      }else if(move==='lull'){
+        // A thin cold sweep. The small descending mark is status, independent of damage.
+        stroke(pearl,.051,land-.25,.25,.30,24,u=>
+          shift(mix(from,endpoint,u),0,.14+.26*sin(pi*u),.27));
+        if(opts.weak)stroke(ink,.065,land,.082,.39,18,u=>
+          shift(to,.44*(u-.5),.26-.35*sin(pi*u),.50));
+      }else if(move==='mend'){
+        // Keep the near rim over the cloud seat; its higher return is behind the pet.
+        stroke(ink,.063,.045,.30,.48,40,u=>{
+          const a=(.13+u*.88)*tau,q=sin(a);
+          return shift(from,.86*cos(a),-.34-.23*q,.20+.57*q);
+        });
+        if(opts.heal)stroke(pearl,.051,.23,.17,.36,20,u=>
+          shift(from,.48*(1-u),-.52+u*.43,.53-.12*u));
+      }else{
+        // A single large moon rim, held on landing, no secondary rays or particles.
+        stroke(pearl,.105,land-.18,.11,.44,48,u=>{
+          const a=(u+.25)*tau;
+          return shift(endpoint,.70*cos(a)-.085,.65*sin(a)+.11,.48);
+        });
+      }
     }else mountainSea();
     if(!index.length)return null;
-    stars(from,0,light,guard?21:10,guard?.92:.514);
-    if(hit&&!guard){
+    if(!moon)stars(from,0,light,guard?21:10,guard?.92:.514);
+    if(!moon&&hit&&!guard){
       stars(to,land-.076,light,near?11:21,.921);
       if(!near)stars(mix(from,to,.5),land*.34,kind==='baize'?gold:light,11,.486);
     }
@@ -457,7 +492,7 @@
     const mesh=new THREE.Mesh(geometry,material);
     mesh.frustumCulled=false;
     mesh.renderOrder=2;
-    const art={mesh,duration,land,near,guard,colors:[dark,light],step:t=>{elapsed.value=t;}};
+    const art={mesh,duration,land,near,guard,quiet:moon,colors:[dark,light],step:t=>{elapsed.value=t;}};
     mesh.userData.recycle=()=>{
       if(idle.length===24){
         const old=idle.shift().mesh;

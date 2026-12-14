@@ -6,13 +6,15 @@
   const compact = document.currentScript.dataset?.compact === 'true';
   const guardians = new Set(['wolf','leopard','panda']);
   const dual = new Set(['axolotl','tiger','dragon','duck','turtle','phoenix','baize','kun','qilin','fuzhu','bifang','dijiang','feiyue']);
-  const classic = new Set(['qing','fire','water','moon','wolf','panda','leopard']);
+  const classic = new Set(['qing','fire','water','wolf','panda','leopard']);
   const models = Object.create(null), pending = new Map();
-  let chibi = false;
-  try { chibi = localStorage.getItem(key) === 'chibi'; } catch {}
+  // 月兔默认沿用粉团；明确选过写实或 Q 版时服从同一份浏览器偏好。
+  let choice;
+  try { choice = localStorage.getItem(key); } catch {}
+  function chibiFor(kind) { return choice === 'chibi' || (kind === 'moon' && choice !== 'real'); }
   function select(value) {
-    chibi = value;
-    try { localStorage.setItem(key, value ? 'chibi' : 'real'); } catch {}
+    choice = value ? 'chibi' : 'real';
+    try { localStorage.setItem(key,choice); } catch {}
   }
   function load(kind) {
     // 老护法的原文件就是 Q 版。写实模型按需加载一次，三只共用同一个请求。
@@ -34,6 +36,11 @@
   // 取一次快照，避免异步加载时换皮导致 prepare 和 build 拿到不同版本。
   function resolve(kind, original) {
     if (!original) return original;
+    const chibi = chibiFor(kind);
+    if (kind === 'moon') {
+      const options = {compact,chibi};
+      return {...original,build:(K,stage)=>original.build(K,stage,options)};
+    }
     if (guardians.has(kind) && !chibi) return {...original,
       prepare: () => load('kunlun'),
       build: (K,stage) => window.LingKunlun.build(K,kind,stage,compact)
@@ -65,7 +72,7 @@
   }
 
   // 眼睑、睫毛和眉毛保留在原眨眼节点，平面瞳孔和高光改成一片弧面。
-  const iris = {qing:0x25cfb3,water:0x49bdff,axolotl:0xff569e,moon:0x9974ff,
+  const iris = {qing:0x25cfb3,water:0x49bdff,axolotl:0xff569e,
     phoenix:0xffbb33,panda:0xffad5d,leopard:0x43f2ce,tiger:0x43b7ff,dragon:0xffbe24,duck:0x61b3d2,
     turtle:0x37dfb7,baize:0x9caaff,kun:0x509cff,qilin:0xffcd46};
   function polish(K,kind,stage,pet) {
@@ -77,7 +84,7 @@
       if (!geo.boundingBox) geo.computeBoundingBox();
       const size = geo.boundingBox.getSize(K.V()).multiply(rim.scale).multiplyScalar(.5);
       const color = iris[kind] ?? lid.children[1].material.color.getHex();
-      const count = {qing:4,water:4,moon:6,baize:6}[kind] || 5;
+      const count = {qing:4,water:4,baize:6}[kind] || 5;
       for (const m of lid.children.slice(0,count)) lid.remove(m);
       const lens = art.group(lid,0,0,kind==='qing'?.023:kind==='leopard'?.012:.006);
       lens.scale.set(size.x,size.y,Math.max(size.x*.71,size.z*2.12));
@@ -116,5 +123,5 @@
     art.shadeContacts(pet.g,m=>coat.has(m));
     return pet;
   }
-  window.LingStyle = {models,round,resolve,select,has:kind=>dual.has(kind)||guardians.has(kind),get chibi(){return chibi;}};
+  window.LingStyle = {models,round,resolve,select,chibiFor,has:kind=>kind==='moon'||dual.has(kind)||guardians.has(kind),get chibi(){return chibiFor();}};
 })();

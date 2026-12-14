@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {hitFacts} from '../app/pet-arena';
+import {hitFacts,moonFacts} from '../app/pet-arena';
 import {hitMark,hitNotice,hitOutcome} from '../lib/client/pet-hit';
 import {baseMissChance,battleRulesVersion,fight,petMaxHp,seededRandom,type BattleHit} from '../lib/domain/pet-battle-rules';
 import type {PetKind} from '../lib/domain/pet-catalog';
@@ -103,4 +103,14 @@ test('免伤不算闪避。旧房间缺少原因时用中性提示，旧版踏�
  assert.equal(fox.missReason,'dodge');
  assert.equal(hitOutcome({...legacy,charm:true}),'dodge');
  assert.deepEqual(hitFacts([clear,legacy,fox]).outcomes,['immune','unknown','dodge']);
+});
+
+test('月兔特效只绑定本命；削攻标记按战报，不按命中猜测',()=>{
+ const moon=pet('moon');
+ for(const move of ['basic','lull','mend','fullmoon'] as const)assert.deepEqual(
+  moonFacts(moon,{move},battleRulesVersion),{moon:true,moonWeak:false});
+ assert.deepEqual(moonFacts(moon,{move:'lull',note:'对方攻击下降，失手'},battleRulesVersion),{moon:true,moonWeak:true});
+ assert.deepEqual(moonFacts(pet('feiyue'),{move:'lull',note:'对方攻击下降'},battleRulesVersion),{});
+ assert.deepEqual(moonFacts({...moon,sheet:{lull:{replace:true}}},{move:'lull'},battleRulesVersion),{});
+ assert.deepEqual(moonFacts(moon,{move:'heart'},battleRulesVersion),{});
 });

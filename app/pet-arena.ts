@@ -19,6 +19,11 @@ export function spiritFacts(s:{name?:string;note?:string;heal?:number;plate?:str
  const stone=v>=arceusOpeningSince&&s.move==='jade'&&!!s.hits?.length&&fighter?.kind==='arceus'&&!ruleFor(fighter,'jade',v)?.replace;
  return {...(s.plate?{plate:elementCode[s.plate]}:{}),...(stone?{stone:true as const}:{}),tricked:note.includes('声东击西'),venom:note.includes('中毒'),restored:!!s.heal,book};
 }
+/** Presentation only: a custom replacement must not borrow a native Moon cue. */
+export function moonFacts(f:Fighter|undefined,s:{move?:SkillId;note?:string},v:number){
+ if(f?.kind!=='moon'||!s.move||!['basic','lull','mend','fullmoon'].includes(s.move)||ruleFor(f,s.move,v)?.replace)return {};
+ return {moon:true,moonWeak:s.move==='lull'&&!!s.note?.includes('对方攻击下降')};
+}
 /** 绯月九尾的魅惑（规则 v41）：哪一方被魅惑了，给 by 出招一方看的 0/1。被迷住没出成招的是 charmed（arena 画成心晕）；
  * 回眸一笑、拂尾魅惑的是对方，踏花无痕躲开时扑中幻影的是出招的一方自己。 */
 export function charmFacts(s:{note?:string;charmed?:boolean},by:0|1){
