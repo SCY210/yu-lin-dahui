@@ -155,3 +155,18 @@ test('玄曜九尾正式灵蛋与三阶按需共用脚本；图鉴仍只接收�
  assert.deepEqual(built,['成年','化形','幼崽']);assert.equal(tags.length,2);
  assert.equal(reports.at(-1)?.id,'不能显示');
 });
+
+test('珍珠灵猫由同一资源覆盖灵蛋和三形态；弱网切换不把旧的猫装到当前宠物上',async()=>{
+ const src='pets/pearlcat.js?v=20261213plush1&pearlcat=20261214pearl1';
+ const live=stage('pearlcat');assert.equal(live.tags[0].href,src);
+ live.send('pearlcat','蛋',origin,undefined,'egg');
+ assert.equal(live.tags[1].src,src);live.loaded(1,'pearlcat');await settle();
+ for(const form of ['baby','adult','ascend'])live.send('pearlcat',form,origin,undefined,form);
+ assert.deepEqual(live.built,['蛋','baby','adult','ascend']);assert.equal(live.tags.length,2);
+ for(const name of ['desk','garden','arena','raid','tarn'])assert.ok(readFileSync('public/lingchong/'+name+'.html','utf8').includes('&pearlcat=20261214pearl1'),name);
+ const list=stage('',true);
+ list.send('pearlcat','原猫');list.send('darkfox','玄曜九尾');
+ list.loaded(1,'darkfox');await settle();list.loaded(0,'pearlcat');await settle();
+ assert.deepEqual(list.built,['玄曜九尾']);list.send('pearlcat','新猫');
+ assert.deepEqual(list.built,['玄曜九尾','新猫']);assert.equal(list.tags.length,2);
+});

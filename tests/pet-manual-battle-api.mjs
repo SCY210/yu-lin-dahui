@@ -180,6 +180,32 @@ try{
  const replay=api.manualFight(record.team.attackers,record.team.defenders,record.seed,record.v,record.team.moves,true);
  assert.deepEqual(replay.steps,(await battle.ctx.storage.get('room')).duel.steps);
  assert.equal(replay.end.winner,record.winner);
+ // 多段中途插入回爪。房间持久化独立随机种子，连接端和重连端都不能收到它。
+ {
+  clock+=day;
+  const before=await api.load(),next=structuredClone(before),id=crypto.randomUUID();
+  const fighter=(id,kind)=>pet(id,kind,{source:'gift',affinity:api.affinityFor(25,kind),ascendedAt:clock-day});
+  next.players.find(p=>p.id==='p6').pets={items:[fighter('t6','tiger')]};
+  next.players.find(p=>p.id==='p7').pets={items:[fighter('c7','pearlcat')]};
+  api.petManualStart(next,next.accounts.find(a=>a.id==='member6'),{requestId:id,targetId:'p7',petId:'t6'},clock,()=>29/4294967296);
+  await api.save(next,'pearl-'+id,before);
+  const {ws,room:live}=await enter('member6',id);
+  assert.equal((await live.ctx.storage.get('room')).duel.pearlSeed,29);
+  assert.equal(ws.last.duel.rng,0);assert.ok(!('pearlSeed' in ws.last.duel));
+  await live.webSocketMessage(ws,JSON.stringify({t:'move',move:{type:'skill',skill:'storm'}}));
+  assert.ok(ws.last.duel.steps.filter(s=>s.move==='pearlCounter').length>=3);
+  const retry=socket();await live.join(retry,await live.ctx.storage.get('meta'),'p6');
+  assert.ok(!('pearlSeed' in retry.last.duel));assert.deepEqual(retry.last.duel.steps,ws.last.duel.steps);
+  for(let i=0;i<50&&!retry.last.duel.end;i++){
+   const skill=api.readySkills(retry.last.duel,0)[0].id;
+   await live.webSocketMessage(retry,JSON.stringify({t:'move',move:{type:'skill',skill}}));
+   assert.ok(!('pearlSeed' in retry.last.duel));
+  }
+  const done=await live.ctx.storage.get('room'),saved=(await api.load()).players.find(p=>p.id==='p6').pets;
+  assert.ok(done.settled);assert.equal(saved.battles.filter(b=>b.id===id).length,1);
+  const log=saved.battles[0];
+  assert.deepEqual(api.manualFight(log.team.attackers,log.team.defenders,log.seed,log.v,log.team.moves,true).steps,done.duel.steps);
+ }
  // 守方在出征者第一招前就已获胜：新房间直接结算，旧版落盘的交手中房间由闹钟收尾。
  for(const legacy of [false,true]){
   clock+=day;

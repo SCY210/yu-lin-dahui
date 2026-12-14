@@ -70,6 +70,14 @@ try{
  assert.equal(input('对手第1位选择灵宠').props.value,'chaoling');
  for(const name of ['蹭蹭','探头碰','抖抖水','潮铃回响'])assert.ok(page().includes(name),name);
  assert.ok(page().includes('水系')&&page().includes('气血上限的 10%'));
+ await change('对手第1位选择灵宠','pearlcat');
+ assert.match(page(),/珍珠灵猫 · 宗主赠蛋.*40%.*珠影回爪/);
+ for(const name of ['软垫轻拍','双珠戏浪','抱珠护身','碎月潮','玄冰封'])assert.ok(button(name),name);
+ assert.equal(input('抱珠护身等级'),undefined);assert.ok(input('双珠戏浪等级'));
+ assert.match(ui.root.findByType('iframe').props.src,/stage\.html\?book=1&pearlcat=/);
+ await change('形态','baby');assert.ok(button('双珠戏浪')&&!button('抱珠护身')&&!button('碎月潮'));
+ await change('形态','adult');assert.ok(button('抱珠护身')&&!button('碎月潮'));
+ await change('形态','ascend');assert.ok(button('碎月潮'));assert.deepEqual(calls,[]);
  await change('对手第1位选择灵宠','darkfox');
  assert.equal(input('对手第1位选择灵宠').props.value,'darkfox');
  assert.match(page(),/玄曜九尾 · 宗主赠蛋/);assert.match(page(),/火系 · 气血/);

@@ -48,7 +48,7 @@ canvas{display:block;width:100%;height:100%}
 <script src="kit.js?v=20261213plush1&fit=1"></script>
 <script src="styles.js?v=20261213plush1&kunlun=2" data-compact="true"></script>
 <script src="shanhai.js?v=20261213plush1" data-compact="true"></script>
-<script src="spirit-fx.js?v=20261213plush1-hit46-snow1"></script>
+<script src="spirit-fx.js?v=20261213plush1-hit46-snow1&pearlcat=20261214pearl1"></script>
 <script src="glb-pets.js?v=20261213plush1"></script>
 <script src="shanhai-model-loader.js?v=1"></script>
 <script>
@@ -66,7 +66,7 @@ const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e
 if (!/^[a-z]+$/.test(bossKind) || !team.length || team.length > 20 || !team.every(t => /^(?:[a-z]+|starDeer)$/.test(t.kind) && ['baby', 'adult', 'ascend'].includes(t.stage)) || esc.length > 3 || !esc.every(k => /^[a-z]+$/.test(k))) { toParent({ type: 'raid:error' }); return; }
 const kinds = [...new Set([bossKind, ...esc, ...team.map(t => t.kind)])];
 Promise.all(kinds.map(k=>window.LingShanhaiModel?.has(k)?window.LingShanhaiModel.ensure(k):new Promise((resolve,reject)=>{
-  const node=document.createElement('script');node.src='pets/'+k+'.js?v=20261213plush1' + (k === 'moon' ? '&moon=2' : k === 'chaoling' ? '&chaoling=20261214tide3' : '');
+  const node=document.createElement('script');node.src='pets/'+k+'.js?v=20261213plush1' + (k === 'moon' ? '&moon=2' : k === 'chaoling' ? '&chaoling=20261214tide3' : k === 'pearlcat' ? '&pearlcat=20261214pearl1' : '');
   node.onload=resolve;node.onerror=reject;document.head.appendChild(node);
 }))).then(start,()=>toParent({type:'raid:error'}));
 
@@ -91,7 +91,7 @@ async function start() {
   const hills = [[-16, 6.5, 0xc4d4e6], [-12, 8.5, 0xd6e2ee], [-8, 5.2, 0xc4d4e6], [-4, 7.4, 0xd6e2ee], [0, 9, 0xc4d4e6], [4, 6.2, 0xd6e2ee], [8, 8, 0xc4d4e6], [12, 5.6, 0xd6e2ee], [16, 7.2, 0xc4d4e6]];
   hills.forEach(([x, h, c], i) => { const m = new THREE.Mesh(new THREE.ConeGeometry(3 + (i % 3) * 0.6, h, 6), K.toon(c)); m.position.set(x, h / 2 - 1.2, -17 - (i % 2) * 3); scene.add(m); });
 
-  const mk = (t, height) => { const B = t.model.build(K, t.stage), root = new THREE.Group(), turn = new THREE.Group(); turn.add(B.g); root.add(turn); scene.add(root);
+  const mk = (t, height) => { const B = t.model.build(K, t.stage,t.kind==='pearlcat'?{battle:true}:undefined), root = new THREE.Group(), turn = new THREE.Group(); turn.add(B.g); root.add(turn); scene.add(root);
     B.g.updateMatrixWorld(true); const size = K.bounds(B.g).getSize(new THREE.Vector3());
     root.scale.setScalar(K.groupScale(size, height, 1.1, 1.18));
     return { B, root, turn, kind:t.kind, act: null, t0: 0, dur: 0, down: false, lie: 0, home: new THREE.Vector3() }; };
@@ -294,6 +294,7 @@ async function start() {
     if (!window.LingSkillArt?.native(actor.kind,s.move) || s.kind==='passive') return null;
     const hits=s.hits||[];
     const effect=window.LingSkillArt.create(THREE,actor.kind,s.move,from,to,{
+      reduced:actor.kind==='pearlcat'&&!!window.LingMotion?.reduced,
       n:hits.length,outcomes:hits.map(h=>h.miss||h.immune?'blocked':'hit'),gap:.12,scale,
       miss:hits.length>0&&hits.every(h=>h.miss||h.immune),heal:!!s.heal,
       poison:s.note?.includes('中毒'),tricked:s.note?.includes('声东击西'),

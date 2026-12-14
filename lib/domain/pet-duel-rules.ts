@@ -1,10 +1,11 @@
+import {canReply,pearl,pearlChain,pearlLow,pearlProtection} from './pet-pearlcat';
 import {armMoonWard,finishMoon,recordMoonWard,spendMoon} from './pet-moon-phase';
 import {darkFoxSince,darkFoxGiftSince,darkStrike,interceptMirror,observeAttack,resetMirrors} from './pet-darkfox';
 import {shanhaiWard} from './pet-shanhai-ward';
 import {scrollTrial,isScroll,nineArtsSince,legacyTrialScroll,castScroll,interceptScroll,finishScrollAction,leaveScrollField,type ScrollSide} from './pet-practice-books';
 import {isTrialKind,type BattleKind as PetKind} from './pet-trial';
 import {pvpInitiativeSince} from './pet-initiative';
-import {mirrorReturn,carriesScroll,bindPracticeScrolls,artKindFactor,arceusOpeningSince,openingArceusPlate,strikeSteps,pvpInitiative,pvpInitiativeRoll,arceusRenewalAttack,finishArceusRenewal,baizeIgnoresElementWeakness,awakenArceusPlate,battleElementSteps,finishJudgment,plateJudgment,plateBurst,plateWard,guardWithPlate,stageRank,type StrikeOptions,afterWards,baseMissChance,ruleFor,castDesigned,originalRecovery,rebirthFor,designedPower,gradeAdvantage,gradeSave,critRule,foxPhantomMove,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltRule,consumeHitCharge,finishCrouch,shellTurns,bookBurst,atlasBonus,atlasPierce,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type BattleHit,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementEdge,elementSteps} from './pet-battle-rules';
+import {seededRandom,mirrorReturn,carriesScroll,bindPracticeScrolls,artKindFactor,arceusOpeningSince,openingArceusPlate,strikeSteps,pvpInitiative,pvpInitiativeRoll,arceusRenewalAttack,finishArceusRenewal,baizeIgnoresElementWeakness,awakenArceusPlate,battleElementSteps,finishJudgment,plateJudgment,plateBurst,plateWard,guardWithPlate,stageRank,type StrikeOptions,afterWards,baseMissChance,ruleFor,castDesigned,originalRecovery,rebirthFor,designedPower,gradeAdvantage,gradeSave,critRule,foxPhantomMove,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltRule,consumeHitCharge,finishCrouch,shellTurns,bookBurst,atlasBonus,atlasPierce,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type BattleHit,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementEdge,elementSteps} from './pet-battle-rules';
 import {castFeifei,finishWorry,isFeifeiMove,storeWorry} from './pet-feifei';
 import {castMyth,isMythMove,mythDefense,observeMyth} from './pet-myths';
 
@@ -34,7 +35,7 @@ export type DuelStep={plate?:Side['plate'];n:number;by:0|1;pet:number;kind:'skil
  to?:number;hits?:DuelHit[];heal?:number;/** 透明中回的气血（规则 v12） */clearHeal?:number;burn?:number;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;/** 被魅惑没出成招（规则 v41） */charmed?:boolean;foiled?:boolean;/** 这一方变透明了（规则 v9） */clear?:0|1;
  hp:[number[],number[]];active:[number,number]};
 export type DuelEnd={winner:0|1;reason:'knockout'|'limit'|'forfeit'|'left'};
-export type DuelState={scrolls?:typeof scrollTrial;books?:true;raid?:boolean;v:number;bv:number;rng:number;turn:0|1;/** a side whose pet fell picks the next one before anyone moves */replace?:0|1;
+export type DuelState={pearlSeed?:number;scrolls?:typeof scrollTrial;books?:true;raid?:boolean;v:number;bv:number;rng:number;turn:0|1;/** a side whose pet fell picks the next one before anyone moves */replace?:0|1;
  sides:[DuelSide,DuelSide];steps:DuelStep[];end?:DuelEnd};
 export type DuelMove={type:'skill';skill:SkillId}|{type:'switch';to:number};
 
@@ -79,6 +80,7 @@ export function startDuel(teams:[{playerId:string;pets:DuelFighter[]},{playerId:
  const st:DuelState={...(options?.raid?{raid:true as const}:{}),v:duelRulesVersion,bv,rng:seed>>>0,turn,sides,steps:[]};
  if(enabled)Object.defineProperty(st,'scrolls',{value:scrollTrial});
  if(!st.raid&&bv>=nineArtsSince&&sides.some(t=>t.pets.some(p=>carriesScroll(p.f,bv))))st.books=true;
+ if(!st.raid&&bv>=pearl.since&&sides.some(t=>t.pets.some(p=>canReply(p,bv))))st.pearlSeed=seed>>>0;
  if(!st.raid)openingPlates(st);
  return st;
 }
@@ -144,6 +146,7 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
  if((st.raid||st.bv<pvpInitiativeSince)&&me.moves===st.sides[1-i as 0|1].moves+1&&puniFirst(p,activeOf(st,1-i as 0|1),st.bv))passive(st,i,{id:'seal_eternal',note:'永恒魂印：气血占优，优先行动'});
  const immune=puniPurify(p,st.bv);if(immune)passive(st,i,immune);
  // at the start of its own move, what protected it through the other side's moves wears off
+ if(p.pearlWall)delete p.pearlWall;
  if(p.moon?.watching)delete p.moon.watching;
  if(p.guard)p.guard--;if(p.tiger==='guard')p.tiger='ready';if(p.armor)p.armor--;
  // 透明 (v12) counts its own moves too: each one while still clear afterwards brings back 10%
@@ -219,6 +222,7 @@ function fall(st:DuelState,i:0|1,step:DuelStep){
  if(canRebirth(p.f,st.bv)&&!p.reborn){p.reborn=true;p.hp=Math.round(bodyOf(p.f)*rebirthFor(p.f,st.bv));step.rise=true;step.note=rebirthNote[p.f.kind];baizeRise(p,step,st.bv);return false}
  if(protectedSide(st)===i){gradeSave(p,step);return false}
  if(p.moon)p.moon={};
+ if(p.pearlWall)delete p.pearlWall;
  step.down=true;return true;
 }
 /** One hit (exported for the 首领战 group attack, lib/domain/pet-raid-rules.ts). */
@@ -227,20 +231,21 @@ export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:S
  if(puniPreventHit(foe,me,st.bv))return {damage:0,immune:true,seal:'seal_void'};
  // 洞悉万物（v29 白泽）：闪避对它无效；五行减伤是否保留由规则版本决定
  const sees=isBaize(me.f,st.bv);
- if(foe.dodge){foe.dodge=false;if(!sees&&(foe.dodgeOdds>=1||draw(st)<foe.dodgeOdds)){
+ if(foe.dodge){foe.dodge=false;if(!sees&&(foe.dodgeOdds>=1||(opts.claw?opts.claw():draw(st))<foe.dodgeOdds)){
   // 踏花无痕（v41 九尾）：躲开的那一下，攻击的一方中了幻影被魅惑；首领和圣洁魂印不吃
-  if(isFeiyue(foe.f,st.bv)&&!me.f.bulk&&(me.f as DuelFighter).petId!=='boss'&&!hasPuniSeal(me.f,'seal_purity',st.bv)){me.charm=foxCharm.turns;return {damage:0,miss:true,missReason:'dodge',charm:true}}
+  if(!opts.claw&&isFeiyue(foe.f,st.bv)&&!me.f.bulk&&(me.f as DuelFighter).petId!=='boss'&&!hasPuniSeal(me.f,'seal_purity',st.bv)){me.charm=foxCharm.turns;return {damage:0,miss:true,missReason:'dodge',charm:true}}
   return {damage:0,miss:true,missReason:'dodge'}}}
- if(draw(st)<baseMissChance(st.bv))return {damage:0,miss:true,missReason:'accuracy'};
+ if((opts.claw?opts.claw():draw(st))<baseMissChance(st.bv))return {damage:0,miss:true,missReason:'accuracy'};
  let el=duelBattleElement(me,foe,st.bv,{id:opts.move});if((opts.noWeak||baizeIgnoresElementWeakness(me.f,st.bv))&&el<1)el=1;
- const atk=me.atk*arceusRenewalAttack(me,st.bv)*(me.f.boost??1)*(me.weak?0.8:1)*consumeHitCharge(me,st.bv,echo)*liftFactor(me.f,foe.f,st.bv),def=opts.ignoreDef?0:foe.def*(opts.atlas?1-atlasPierce(me):1)*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,st.bv);
- let dmg=atk*mult*(0.7+draw(st)*0.6)*el*10/(10+def*defenseScale(foe.f.level,st.bv)*0.5);
- const crit=draw(st)<(opts.crit??critRule.base)+(me.critUp??0);if(crit)dmg*=critRule.mult;
+ const atk=me.atk*arceusRenewalAttack(me,st.bv)*(me.f.boost??1)*(me.weak?0.8:1)*(opts.claw?1:consumeHitCharge(me,st.bv,echo))*liftFactor(me.f,foe.f,st.bv),def=opts.ignoreDef?0:foe.def*(opts.atlas?1-atlasPierce(me):1)*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,st.bv);
+ let dmg=atk*mult*(0.7+(opts.claw?opts.claw():draw(st))*0.6)*el*10/(10+def*defenseScale(foe.f.level,st.bv)*0.5);
+ const crit=!opts.claw&&draw(st)<(opts.crit??critRule.base)+(me.critUp??0);if(crit)dmg*=critRule.mult;
  const beforeWard=dmg;
  dmg=afterWards(dmg,foe,st.bv,opts.breakWard);
  const plateGuard=guardWithPlate(foe,me,mult,opts,st.bv);if(plateGuard)dmg*=plateWard.factor[stageRank[foe.f.stage]];
  if(foe.myth)dmg*=mythDefense(foe);
  let damage=Math.max(1,Math.round(dmg));
+ if(!echo&&foe.pearlWall)damage=pearlProtection(foe,beforeWard,damage,opts.breakWard);
  if((st.books||st.scrolls===scrollTrial)&&!st.raid&&!echo&&foe.scrollGuard)damage=interceptScroll(foe,damage,opts,beforeWard);
  else if(foe.mirror?.mark&&!st.raid&&!echo)damage=interceptMirror(foe,damage,opts);
  // 首领战（pet-raid-rules.ts raidSurvive）：首领这一招对它最多还能打掉多少；普通斗法和约战没有这一项
@@ -273,18 +278,30 @@ function act(st:DuelState,i:0|1,move:Skill){
   duelHit(st,me,foe,power,{...(rule?.crit===undefined?opts:{...opts,crit:rule.crit/100}),move:move.id});
  const ward=foe.wardUses===undefined?undefined:shanhaiWard(me,foe,!!art||!!scroll,hits,direct);
  const strike=ward?.strike??direct;
+ const chain=st.pearlSeed!==undefined&&!st.raid&&canReply(foe,v)&&!me.f.bulk?
+  pearlChain(st.pearlSeed,mine.moves,i,hits,me,foe,seededRandom,(landed,continuing)=>{
+   const part:DuelStep={...step,n:st.steps.length,hits:landed,name:move.name+(continuing?'·续击':''),...snapshot(st)};
+   st.steps.push(part);return part;
+  },claw=>{
+   const hit=duelHit(st,foe,me,pearl.counter,{move:'pearlCounter',claw},true);
+   const back:DuelStep={n:st.steps.length,by:j,pet:st.sides[j].active,kind:'passive',move:'pearlCounter',name:'珠影回爪',hits:[hit],...snapshot(st)};
+   const down=fall(st,i,back);
+   Object.assign(back,snapshot(st));st.steps.push(back);
+   if(down)fallen(st,i);
+   return down||!!back.rise;
+  }):undefined;
  if(scroll){
-  castScroll(me,foe,scroll,lv,artKindFactor[me.f.kind]??1,hits,step,strike);
+  castScroll(me,foe,scroll,lv,artKindFactor[me.f.kind]??1,hits,step,strike,chain?.more);
  }else if(rule?.replace){
-  castDesigned(rule,me,foe,move.id,lv,v,hits,step,strike,()=>draw(st));
+  castDesigned(rule,me,foe,move.id,lv,v,hits,step,strike,()=>draw(st),chain?.more);
  }else{
-  const base=(effect==='fullmoon'?spendMoon(me,step):undefined)??moveBase(effect,me.f,v),mult=designedPower(rule,lv,base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.myth?undefined:me.f.kind):base);
-  if(art){const strength=designedPower(rule,lv,art.mult);if(strength!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(strike(strength,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
+  const base=(effect==='fullmoon'?spendMoon(me,step):undefined)??(v>=pearl.since&&effect==='pearlTide'&&pearlLow(me)?pearl.low:moveBase(effect,me.f,v)),mult=designedPower(rule,lv,base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.myth?undefined:me.f.kind):base);
+  if(art){const strength=designedPower(rule,lv,art.mult);if(strength!==undefined)for(let k=0;k<(art.hits??1)&&(!k||foe.hp>0&&(!chain||chain.more()));k++)hits.push(strike(strength,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
   else if(me.worry&&isFeifeiMove(effect))castFeifei(me,effect,mult!,step,hits,strike);
-  else if(me.myth&&isMythMove(effect))castMyth(me,foe,effect,mult!,step,hits,strike,bodyOf(me.f));
+  else if(me.myth&&isMythMove(effect))castMyth(me,foe,effect,mult!,step,hits,strike,bodyOf(me.f),chain?.more);
   else if(me.f.kind==='darkfox'&&v>=darkFoxSince&&(!st.raid||v>=darkFoxGiftSince)&&mult!==undefined)hits.push(strike(darkStrike(me,foe,effect,mult,step)));
   else if(breaksAtlas(me,effect,v))hits.push(strike(mult!*atlasBonus(me),{atlas:true}));
-  else if(hitsOf[effect]){for(let k=0;k<hitsOf[effect]!;k++)if(!k||foe.hp>0)hits.push(strike(mult!))}
+  else if(hitsOf[effect]){for(let k=0;k<hitsOf[effect]!&&(!k||foe.hp>0&&(!chain||chain.more()));k++)hits.push(strike(mult!))}
   else if(effect==='rend'||effect==='plume'&&isBaize(me.f,v))hits.push(strike(mult!*bookBurst(me,effect,st.bv),{crit:effect==='rend'?critRule.rend:baizeMightOf(me.f,v).crit}));
   else if(effect==='ambush')hits.push(strike(wasFresh||foeMissed?mult!:1));
   else if(effect==='surge')hits.push(strike(mult!,{noWeak:true}));
@@ -314,9 +331,10 @@ function act(st:DuelState,i:0|1,move:Skill){
   if(effect==='lurk'){me.dodge=true;me.dodgeOdds=lurkOdds;step.note='潜伏起来'}
   supportMove(effect,me,step,v,st.raid);puniSealEffect(move.id,me,step);
   if(effect==='feint'&&landed&&draw(st)<feintOdds){foe.foiled=true;step.note='声东击西'}
-  originalRecovery(me,foe,move.id,lv,v,rule,art,hpBefore,hits,step);
+  if(!chain?.stopped)originalRecovery(me,foe,move.id,lv,v,rule,art,hpBefore,hits,step);
  }
  if(hits.length){step.hits=hits;me.missed=!hits.every(h=>!h.miss)}
+ if(chain?.stopped){finishCrouch(me,crouched,chain.stopped);return}
  finishCrouch(me,crouched,step);
  finishJudgment(me,move.id,step,v);
  finishArceusRenewal(me,move.id,step,v);
@@ -328,11 +346,13 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(foe.worry?.open)finishWorry(foe,saved,step);
  const purified=puniPurify(foe,v);
  if(me.moon||foe.moon)finishMoon(me,foe,effect,step);
+ chain?.remaining(step);step.n=st.steps.length;
  Object.assign(step,snapshot(st));
  const down=fall(st,j,step);Object.assign(step,snapshot(st));st.steps.push(step);
  if(purified)passive(st,j,purified);
  if(hits.some(h=>h.seal==='seal_void'))passive(st,j,{id:'seal_void',note:'虚无魂印：免疫这次攻击伤害'});
  if(down){fallen(st,j);return}
+ if(!step.rise&&chain?.finish())return;
  if(!rule?.replace&&move.id==='tailwind'&&hits.length&&hits.every(h=>!h.miss)&&foe.hp>0){
   const again:DuelStep={n:st.steps.length,by:i,pet:mine.active,kind:'skill',move:'basic',name:'顺风追击',hits:[duelHit(st,me,foe,1)],...snapshot(st)};
   if(foe.moon?.watching)finishMoon(me,foe,'basic',again);

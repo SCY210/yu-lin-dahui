@@ -1,0 +1,107 @@
+// 用游戏自身的 Three.js 跑真实蒙皮，而不是凭贴图或源文件中出现的字符串判定。
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {gzipSync} from 'node:zlib';
+import vm from 'node:vm';
+const context=vm.createContext({window:{}});
+const read=file=>readFileSync('public/lingchong/'+file);
+for(const file of ['three.min.js','kit.js','pets/pearlcat.js','spirit-fx.js'])vm.runInContext(read(file).toString(),context);
+const T=context.THREE,K=context.window.LingPetKit(T),pet=context.window.LingPets.pearlcat,fx=context.window.LingSkillArt;
+const allowed=['basic','pearlTwins','pearlWall','pearlTide','pearlCounter'];
+assert.ok(gzipSync(read('pets/pearlcat.js')).length<35000);
+assert.throws(()=>pet.build(K,'unlisted'));
+const scores=[];
+for(const [stage,budget] of [['baby',28000],['adult',31000],['ascend',35000]]){
+ const model=pet.build(K,stage),root=model.g,meshes=[],mat=new Set(),bones=new Map(),palettes=new Set();
+ const icon=read('icons/pearlcat-'+stage+'.webp');
+ assert.equal(icon.toString('ascii',8,12),'WEBP');assert.ok(icon.length<24000);
+ let tris=0;
+ root.traverse(o=>{
+  if(o.isBone)bones.set(o.name,o);
+  if(!o.isMesh)return;
+  meshes.push(o);mat.add(o.material);palettes.add(o.skeleton);
+  assert.ok(o.isSkinnedMesh);assert.ok(['head','belly','wing','tail'].includes(o.userData.part));
+  const geo=o.geometry,{position,skinWeight,skinIndex}=geo.attributes;
+  for(const a of Object.values(geo.attributes)){assert.equal(a.count,position.count);assert.ok(a.array.every(Number.isFinite))}
+  for(let i=0;i<position.count;i++){
+   let total=0;
+   for(let j=0;j<4;j++){
+    const weight=skinWeight.array[4*i+j];assert.ok(weight>=-1e-6&&weight<=1.000001);
+    assert.ok(skinIndex.array[4*i+j]<o.skeleton.bones.length);total+=weight;
+   }
+   assert.ok(Math.abs(total-1)<1e-5);
+  }
+  assert.ok(geo.index.array.every(v=>v<position.count));tris+=geo.index.count/3;
+ });
+ assert.ok(tris<=budget&&(scores.length===0||scores.at(-1)<tris));
+ scores.push(tris);assert.ok(meshes.length<=8);assert.equal(palettes.size,1);assert.equal(mat.size,2);
+ for(const key of ['Head','Malar','Fore-1','Fore1','Hind-1','Hind1','Pinna-1','Pinna1','Wing-1','Wing1','SilkenTrain','Stole','Pendant'])assert.ok(bones.has(key),key);
+ assert.equal(model.bookMotion('attack'),false);
+ const at=t=>{model.update(t,.03);root.updateMatrixWorld(true)};
+ at(0);
+ const point=new T.Vector3(),world=node=>node.getWorldPosition(new T.Vector3());
+ const mouth=world(model.mouth),paw=world(model.hand),canopy=world(bones.get('Pendant'));
+ assert.ok(model.bookMotion('paw'));at(0);at(.81);assert.ok(model.bookBusy);
+ assert.ok(world(model.hand).distanceTo(paw)>.08);assert.ok(world(bones.get('Pendant')).distanceTo(canopy)>.01);
+ at(1.7);assert.equal(model.bookBusy,false);assert.ok(model.bookMotion('steps'));at(2);at(2.12);
+ const legNames=['Fore-1','Fore1','Hind-1','Hind1'];
+ const changed=new Set();
+ for(const t of [2.41,3.01,3.63,4.21]){at(t);for(const n of legNames)if(Math.abs(bones.get(n).rotation.z)>.02)changed.add(n)}
+ assert.equal(changed.size,4);at(5.3);assert.equal(model.bookBusy,false);
+ model.jaw.rotation.x=.45;model.update(5.51,.02,{act:'eat'});assert.ok(world(model.mouth).distanceTo(mouth)>.01);model.jaw.rotation.x=0;
+ at(0);
+ // 图鉴宽窄、横屏、拖转一周：对经过实际蒙皮的点做透视投影。
+ let worst=0;
+ const pts=[];
+ for(const m of meshes){
+  const n=m.geometry.attributes.position.count,stride=process.env.PEARL_FULL?1:7;
+  for(let i=0;i<n;i+=stride){
+   m.boneTransform(i,point).applyMatrix4(m.matrixWorld);
+   pts.push(point.x,point.y-model.frameY,point.z);
+  }
+ }
+ for(const aspect of [.8,1.35,2.16])for(let i=0;i<36;i++){
+  const yaw=i*Math.PI/18,view=model.bookView(aspect,yaw),a=Math.cos(yaw),b=Math.sin(yaw);
+  const theta=Math.atan2(view.y-model.frameY,view.z),c=Math.cos(theta),s=Math.sin(theta);
+  for(let j=0;j<pts.length;j+=3){
+   const x=a*pts[j]+b*pts[j+2]-view.x,y=pts[j+1]+model.frameY-view.y,z=-b*pts[j]+a*pts[j+2]-view.z;
+   const h=-(z*c+y*s)*Math.tan(17.5*Math.PI/180);
+   if(h<=0)throw Error('invalid camera');
+   worst=Math.max(worst,Math.abs(x)/aspect/h,Math.abs(y*c-z*s)/h);
+  }
+ }
+ assert.ok(worst<.998,stage+': '+worst);
+ const parts=[...meshes.map(o=>o.geometry),...mat];
+ let disposed=0;
+ for(const o of parts)o.addEventListener('dispose',()=>disposed++);
+ root.userData.dispose();root.userData.dispose();assert.equal(disposed,parts.length);
+ console.log('pearlcat',stage,tris,'triangles,',meshes.length,'batches,',worst.toFixed(3),'max projected radius');
+}
+const origin=new T.Vector3(-1,1,0),foe=new T.Vector3(1,.75,0);
+const build=(move,outcomes,reduced=false)=>fx.create(T,'pearlcat',move,origin,foe,{outcomes,n:outcomes.length,reduced,miss:!outcomes.includes('hit')});
+assert.equal(fx.native('tiger','pearlCounter'),false);
+for(const move of allowed)assert.ok(fx.native('pearlcat',move));
+const end=art=>{
+ const a=art.mesh.geometry.getAttribute('anchor');let far=0;
+ for(let i=0;i<a.count;i++)far=Math.max(far,a.getX(i));
+ return far;
+};
+for(const move of allowed){
+ const art=build(move,['hit']);assert.ok(art.quiet);
+ assert.equal(art.guard,move==='pearlWall');
+ assert.equal(end(art),art.guard?0:1);
+ assert.ok(art.mesh.geometry.index.count<2400);
+ art.step(.17);assert.equal(art.mesh.material.uniforms.elapsed.value,.17);
+ art.mesh.userData.recycle();
+ const missed=build(move,['dodge']);assert.ok(end(missed)<.75);
+ missed.mesh.userData.recycle();
+}
+const one=build('pearlTwins',['hit']),both=build('pearlTwins',['hit','hit']),mixed=build('pearlTwins',['dodge','hit']);
+assert.ok(one.duration<both.duration);
+assert.ok(one.mesh.geometry.index.count<mixed.mesh.geometry.index.count);
+assert.ok(mixed.mesh.geometry.index.count<both.mesh.geometry.index.count);
+const full=build('pearlTide',['hit']),soft=build('pearlTide',['hit'],true);
+assert.ok(soft.duration<full.duration);assert.ok(soft.mesh.geometry.index.count<full.mesh.geometry.index.count);
+for(const art of [one,both,mixed,full,soft])art.mesh.userData.recycle();
+fx.clear();
+console.log('PASS pearlcat: three forms, shared skinning, independent animation, book framing, disposal, five effects and truncated/missed hits');

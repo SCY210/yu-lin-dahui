@@ -81,6 +81,12 @@ try{
  await act(()=>spend('shenlei').props.onClick());
  assert.equal(opened.at(-1).mapped.art,'shenlei');
  assert.match(opened.at(-1).note,/×1\.7，无视防御.*×2\.38，无视防御/);
+ await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'cat',kind:'pearlcat',stage:'ascend'},
+  learning:learning(9,{cat:{skills:{pearlTwins:2},arts:[]}}),open,busy:false})));
+ assert.match(page(),/珠影回爪 · 机制说明.*40%.*×0\.60.*不占出手/);
+ assert.match(effect('pearlWall'),/直击伤害减少 25%/);
+ assert.equal(skill('pearlWall').findAllByProps({className:'pk-spend'}).length,0);
+ assert.ok(spend('pearlTwins'));assert.ok(spend('pearlTide'));
  // 月相按实际携带的三招和宗主调校显示，幼崽或未配齐时不作生效承诺。
  const rabbit=(stage,carried,studio)=>act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'rabbit',kind:'moon',stage},
   learning:{...learning(9,{rabbit:{skills:{},arts:[],carried}}),studio},open,busy:false})));
@@ -114,6 +120,11 @@ try{
   assert.equal(dialog.action,'petSkillUp');assert.deepEqual(dialog.mapped,{petId:'demo',skill:id});
   return dialog.note;
  };
+ assert.match(await training('pearlcat','basic'),/基础伤害 ×1\.00 → ×1\.04/);
+ assert.match(await training('pearlcat','pearlTwins'),/连击 2 次，每击 ×0\.65 → ×0\.68/);
+ assert.match(await training('pearlcat','pearlTide'),/基础伤害 ×1\.30 → ×1\.35，自身气血不高于一半时 ×1\.65 → ×1\.72/);
+ const customTide=await training('pearlcat','pearlTide',{edits:{'pearlcat/pearlTide':{replace:false,power:1.5}}});
+ assert.match(customTide,/×1\.50（不变）/);assert.doesNotMatch(customTide,/一半|1\.65/);
  const quake=await training('qilin','quake');
  assert.match(quake,/基础伤害 ×1\.50 → ×1\.54.*用 1 颗悟道丹.*地鸣从 Lv\.1 修炼到 Lv\.2/);
  assert.doesNotMatch(quake,/伤害 \+|000000/);

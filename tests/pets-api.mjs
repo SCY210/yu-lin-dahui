@@ -62,7 +62,7 @@ try{
  assert.equal(Object.hasOwn(seen,'pets'),false);assert.equal(Object.hasOwn(seen,'carriedPet'),false,'nothing carried yet');assert.equal(Object.hasOwn(seen,'giftablePets'),false);
  assert.equal(other.treasureShop.pets.canClaim,true);
  const owner=(await (await get('owner')).json()).players.find(x=>x.id==='p1');
- assert.deepEqual(owner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','duck','moon','fairy','psyduck','arceus','pikachu','fuzhu','bifang','dijiang','feiyue','starDeer','feifei','chaoling','darkfox']);
+ assert.deepEqual(owner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','duck','moon','fairy','psyduck','arceus','pikachu','fuzhu','bifang','dijiang','feiyue','starDeer','feifei','chaoling','darkfox','pearlcat']);
  assert.deepEqual(owner.revocablePets.map(x=>x.source).sort(),['draw','gift'],'every unhatched egg can be taken back');
  // 宗门赏赐 of 催灵火 goes through the real database (no shop order, which must name a real product).
  const pack=crypto.randomUUID();
@@ -546,12 +546,12 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
   }finally{local.close();fixture.env.DB=db.db}
  }
  // 使用隔离的普通账号和副宗主，所有操作都经正式俱乐部路由和迁移后的 SQLite。
- for(const [type,name,label] of [['starDeer','星穗','星穗灵鹿'],['feifei','朏朏','忘忧朏朏'],['chaoling','潮铃','潮铃水豚'],['darkfox','玄曜','玄曜九尾']]){
+ for(const [type,name,label] of [['starDeer','星穗','星穗灵鹿'],['feifei','朏朏','忘忧朏朏'],['chaoling','潮铃','潮铃水豚'],['darkfox','玄曜','玄曜九尾'],['pearlcat','珠珠','珍珠灵猫']]){
   const local=sqliteD1();fixture.env.DB=local.db;
   try{
    const fresh=api.coinFixture();fresh.accounts[6].role='admin';
-   if(type==='chaoling'||type==='darkfox'){
-    api.treasureGrant(fresh,fresh.accounts[0],{playerId:'p1',amount:type==='darkfox'?420:120,reason:'Fictional training',requestId:crypto.randomUUID()},api.coinEpoch);
+   if(type==='chaoling'||type==='darkfox'||type==='pearlcat'){
+    api.treasureGrant(fresh,fresh.accounts[0],{playerId:'p1',amount:type==='chaoling'?120:420,reason:'Fictional training',requestId:crypto.randomUUID()},api.coinEpoch);
     fresh.players.find(p=>p.id==='p2').pets={items:[{id:'training-partner',kind:'qilin',source:'shop',at:api.coinEpoch,hatchedAt:api.coinEpoch,grownAt:api.coinEpoch,ascendedAt:api.coinEpoch,affinity:api.affinityFor(25,'qilin')}],carry:[{petId:'training-partner',at:api.coinEpoch}]};
    }
    await seedAccountNoticeFixture(fresh);await api.save(fresh,'fictional-gift-'+type,api.emptyState());
@@ -593,31 +593,32 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
    assert.equal(baby.kind,type);assert.equal(baby.stage,'baby');assert.equal(baby.name,name);
    assert.equal(home.eggs.filter(p=>p.kind===type).length,1);
    assert.equal((await api.load()).audits.filter(x=>x.action==='petGift'&&x.changes.kind===type).length,4);
-   if(type==='chaoling'||type==='darkfox'){
+   if(type==='chaoling'||type==='darkfox'||type==='pearlcat'){
     const act=async(account,action,payload,status=200)=>{
      const response=await post(account,action,payload);
      assert.equal(response.status,status,await response.clone().text());
     };
-    const fox=type==='darkfox',skill=fox?'cinderStar':'tideShake';
+    const fox=type==='darkfox',cat=type==='pearlcat',skill=fox?'cinderStar':cat?'pearlTwins':'tideShake';
     await act('member1','petCarry',{petId});
     await act('member1','petWisdomBuy',{quantity:4,expectedPrice:30});
-    await act('member1','petSkillUp',{petId,skill},400);
+    await act('member1','petSkillUp',{petId,skill:cat?'pearlTide':skill},400);
     await act('member6','petOwnerBoost',{playerId:'p1',petId,stage:'adult',level:12},403);
-    if(fox){
+    if(fox||cat){
      await act('member1','petBreak',{petId,expectedPrice:150});
      assert.equal((await petsOf('member1')).items.find(x=>x.id===petId).stage,'adult');
     }
     await act('owner','petOwnerBoost',{playerId:'p1',petId,stage:'adult',level:12});
+    if(cat)for(const key of ['pearlWall','pearlCounter'])await act('member1','petSkillUp',{petId,skill:key},400);
     await act('member1','petSkillUp',{petId,skill});
     if(fox)await act('member1','petSkillUp',{petId,skill:'ninefoldMirror'},400);
     await act('member1','petArtLearn',{petId,art:fox?'xuanbing':'sanmei'},400);
     await act('member1','petArtLearn',{petId,art:fox?'sanmei':'xuanbing'});
-    if(fox){
+    if(fox||cat){
      await act('member1','petBreak',{petId,expectedPrice:150});
      assert.equal((await petsOf('member1')).items.find(x=>x.id===petId).stage,'ascend');
     }
     await act('owner','petOwnerBoost',{playerId:'p1',petId,stage:'ascend',level:25});
-    const moves=fox?['moonPursuit','cinderStar','ninefoldMirror','sanmei']:['ambush','tideShake','tide','xuanbing'];
+    const moves=fox?['moonPursuit','cinderStar','ninefoldMirror','sanmei']:cat?['pearlTwins','pearlWall','pearlTide','xuanbing']:['ambush','tideShake','tide','xuanbing'];
     await act('member1','petLoadout',{petId,moves});
     const trained=await petsOf('member1'),learned=trained.battle.learning.pets[petId];
     assert.equal(trained.items.find(x=>x.id===petId).stage,'ascend');
@@ -626,11 +627,12 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
     const battle=(await api.load()).players.find(x=>x.id==='p1').pets.battles[0];
     assert.equal(battle.attacker.kind,type);assert.deepEqual(battle.attacker.moves,moves);
     if(fox)assert.ok(battle.v>=60);
+    if(cat)assert.ok(battle.v>=66);
     assert.equal(api.fight(battle.attacker,battle.defender,battle.seed,battle.v).winner,battle.winner);
     await act('owner','petGiftRevoke',{playerId:'p1',petId:eggs[1].id});
     assert.equal((await petsOf('member1')).eggs.length,0);
     assert.equal(received(await api.load(),'p1').length,1);
-    if(fox){
+    if(fox||cat){
      noon+=86400000;
      await act('owner','petRaidStart',{endAt:noon+3600000,price:0});
      await act('member1','petRaidHit',{petIds:[petId],expectedPrice:0});

@@ -62,7 +62,7 @@ export function scrollSkill(id:ScrollId,level:number,factor:number):Skill{
  switch(id){
   case 'scrollMountain':effect+='。单段重击，适合压低回响。基础会心率 0%，性格加成另算';break;
   case 'scrollAsh':effect+='。对方上一招确实回了血，这一击才升到 ×'+empowered()+'。满血空放不算';break;
-  case 'scrollRift':effect+='。对方有护体、虎踞减伤或加防时升到 ×'+empowered()+'，但不穿防。只有揽岳、流沙阵或漱玉不算';break;
+  case 'scrollRift':effect+='。对方有护体、虎踞减伤、抱珠护身或加防时升到 ×'+empowered()+'，但不穿防。只有揽岳、流沙阵或漱玉不算';break;
   case 'scrollHold':effect+='。防重击：首次单段伤害达到你气血上限的 30% 时减半，最多挡上限的 18%';break;
   case 'scrollSand':effect+='。同一招的伤害加起来，超过你气血上限 20% 的部分减伤 60%，最多挡上限的 15%';break;
   case 'scrollJade':effect+='。灼烧或中毒少扣一次血；否则，攻击降低少一回合。首次单段伤害达到你气血上限的 30% 时减伤 35%，最多挡上限的 12%';break;
@@ -92,9 +92,9 @@ export function scrollStatus(p:ScrollSide){
 export function interceptScroll(foe:ScrollSide,damage:number,opts:StrikeOptions,beforeWard=damage){
  const g=foe.scrollGuard;
  if(!g||foe.guard||opts.breakWard||g.used||g.left<=0)return damage;
- // 白虎的两种减伤都按原始伤害判定，各走正常消耗，只采用减伤更多的一项。
+ // 虎踞、抱珠与御势都按原始伤害判定，各走正常消耗，只采用减伤更多的一项。
  const guarded=damage;
- if(foe.tiger==='guard')damage=Math.max(1,Math.round(beforeWard));
+ if(foe.tiger==='guard'||foe.pearlWall)damage=Math.max(1,Math.round(beforeWard));
  const max=foe.f.max;
  let save=0;
  if(g.id==='scrollSand'){
@@ -117,10 +117,13 @@ function tickGuard(p:ScrollSide,step?:Action){
  else {g.sum=0;g.saved=0;delete g.covered}
 }
 /** 只对一只宠物的这一次出手结算；重击、伏印都不取得第二次完整施招。 */
-export function castScroll(me:ScrollSide,foe:ScrollSide,id:ScrollId,level:number,factor:number,hits:BattleHit[],step:{note?:string},strike:Strike){
- const boosted=id==='scrollAsh'&&!!foe.scrollHealed||id==='scrollRift'&&!!(foe.guard||foe.tiger==='guard'||foe.armor);
+export function castScroll(me:ScrollSide,foe:ScrollSide,id:ScrollId,level:number,factor:number,hits:BattleHit[],step:{note?:string},strike:Strike,more?:()=>boolean){
+ const boosted=id==='scrollAsh'&&!!foe.scrollHealed||id==='scrollRift'&&!!(foe.guard||foe.tiger==='guard'||foe.pearlWall||foe.armor);
  const {power,hits:count}=scrollPower(id,level,factor,boosted);
- for(let i=0;i<count&&foe.hp>0;i++)hits.push(strike(power,id==='scrollMountain'?{crit:0}:{}));
+ for(let i=0;i<count&&foe.hp>0;i++){
+  if(i&&more&&!more())return;
+  hits.push(strike(power,id==='scrollMountain'?{crit:0}:{}));
+ }
  if(boosted)note(step,id==='scrollAsh'?'捕捉回气':'迎击护法');
  if(defenseScroll(id)){
   const cap=id==='scrollJade'?12:id==='scrollSand'?15:18;
@@ -144,7 +147,8 @@ export function leaveScrollField(p:ScrollSide,other:ScrollSide,switched=false){
 export function finishScrollAction(actor:ScrollSide,target:ScrollSide,actions:readonly Action[]){
  const action=actions[0],skipped=!action||action.kind==='skip'||action.stunned||action.foiled||action.charmed;
  tickGuard(target,action);
- actor.scrollHealed=!skipped&&(action.heal??0)>0;
+ // 回爪可能把同一招的吸血、回复留在续击段；其余战报保留原来的首条判定。
+ actor.scrollHealed=!skipped&&((action.heal??0)>0||target.f.kind==='pearlcat'&&actions.some(a=>(a.heal??0)>0));
  const mark=target.scrollMark;
  delete target.scrollMark;
  if(!mark||actor.hp<=0||target.hp<=0||actions.some(a=>a.rise||a.down))return;

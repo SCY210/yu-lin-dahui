@@ -37,7 +37,7 @@ try{
  // 灵蛋管理是宗主工具的独立入口；选择与最终确认分开，重试不靠同种序号定位。
  {
   const who={id:'owner-account',isOwner:true,playerId:'me',role:'admin'};
-  const kinds=['duck','feiyue','starDeer','feifei','chaoling','darkfox'];
+  const kinds=['duck','feiyue','starDeer','feifei','chaoling','darkfox','pearlcat'];
   const eggs=['gift','shop','draw','raid','support'].map((source,i)=>({id:'egg-'+i,kind:'feiyue',source}));
   const alice={id:'other',name:'青竹',trueName:'南桥',enabled:true,giftablePets:kinds,revocablePets:eggs};
   const players=[alice,{id:'me',name:'小云',enabled:true},{id:'paused',name:'已停用甲',enabled:false,revocablePets:[eggs[0]],giftablePets:kinds},
@@ -60,8 +60,8 @@ try{
   assert.doesNotMatch(page(),/@example|egg-1/);assert.ok(!select(give)&&!select(take));
   await pick(people,'other');assert.ok(button('赠予灵蛋').props.disabled);
   assert.deepEqual(choices(give).map(o=>o[0]),kinds);
-  assert.deepEqual(choices(give).slice(-4).map(o=>o[1]),['星穗灵鹿','忘忧朏朏','潮铃水豚','玄曜九尾']);
-  for(const kind of [...kinds,'darkfox']){
+  assert.deepEqual(choices(give).slice(-5).map(o=>o[1]),['星穗灵鹿','忘忧朏朏','潮铃水豚','玄曜九尾','珍珠灵猫']);
+  for(const kind of [...kinds,'darkfox','pearlcat']){
    await pick(give,kind);await press('赠予灵蛋');
    const f=forms.pop();
    assert.equal(f.action,'petGift');assert.deepEqual(f.fields,[]);
@@ -83,7 +83,7 @@ try{
   await pick(people,'me');assert.equal(select(give).props.value,'');
   const self=choices(give).map(o=>o[0]);assert.ok(kinds.every(k=>self.includes(k)));
   assert.ok(['baize','wolf','puni','qinglong'].every(k=>!self.includes(k)));
-  for(const kind of ['chaoling','darkfox','feifei','feiyue','feiyue']){
+  for(const kind of ['chaoling','darkfox','pearlcat','pearlcat','feifei','feiyue','feiyue']){
    await pick(give,kind);await press('给自己赠蛋');
    const gift=forms.pop();assert.deepEqual(gift.convert({playerId:'other'}),{playerId:'me',kind});
    assert.match(gift.description,/小云 · 自己/);

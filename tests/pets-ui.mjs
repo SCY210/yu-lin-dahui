@@ -248,7 +248,7 @@ try{
  assert.ok(!cards.includes('玄曜九尾'));
  assert.ok(cards.includes('焰尾灵狸'));assert.ok(cards.includes('基础速度 10.500')&&cards.includes('基础速度 11.500'));
  assert.ok(!page().includes('斗法品级'),'品级 withdrawn (2026-12-13): no grade guide or badges');
- assert.ok(!cards.includes('潮铃水豚')&&!cards.includes('樱冠六角')&&!cards.includes('密探灵鸭')&&!cards.includes('皮皮')&&!cards.includes('星穗灵鹿')&&!cards.includes('忘忧朏朏'),'赠予限定灵宠不列入蛋池');
+ assert.ok(!cards.includes('珍珠灵猫')&&!cards.includes('潮铃水豚')&&!cards.includes('樱冠六角')&&!cards.includes('密探灵鸭')&&!cards.includes('皮皮')&&!cards.includes('星穗灵鹿')&&!cards.includes('忘忧朏朏'),'赠予限定灵宠不列入蛋池');
  assert.ok(page().includes('免费领取 · 灵蛋 80%'),'the odds from the shop');assert.ok(page().includes('宝可梦灵蛋 1%'));assert.ok(page().includes('斗法 +18%'));
  // 没持有、没长到的形态也可以看，各分册共用一个按需加载的只读舞台。
  const calls=[forms.length,runs.length],stages=()=>renderer.root.findAllByType('iframe');
@@ -300,6 +300,15 @@ try{
  assert.equal(stages().length,1);assert.equal(stages()[0].props.src,'/lingchong/stage.html?book=1');
  await press('关闭形态预览');
  await press('预览绯月九尾形态');await press('关闭形态预览');
+ const pearlcat=button('预览珍珠灵猫形态');
+ assert.ok(pearlcat&&text(pearlcat).includes('水 · 宗主赠送灵蛋'));
+ await press('预览珍珠灵猫形态');assert.match(stages()[0].props.src,/stage\.html\?book=1&pearlcat=/);
+ assert.match(page(),/化形解锁珠影回爪/);
+ for(const i of [0,1,2]){
+  if(i)await act(()=>radios()[i].props.onChange());
+  assert.ok(radios()[i].props.checked&&button('抬爪').props.disabled&&button('轻步').props.disabled);
+ }
+ await press('关闭形态预览');
  const darkfox=button('预览玄曜九尾形态');
  assert.ok(darkfox&&text(darkfox).includes('火 · 宗主赠送灵蛋'));
  await press('预览玄曜九尾形态');
@@ -567,7 +576,7 @@ try{
   const {readFileSync}=await import('node:fs');
   const versions=['stage','desk','arena'].map(f=>[...readFileSync(`public/lingchong/${f}.html`,'utf8').matchAll(/(?:kit|glb-pets|pets\/[a-z]+|')\.js\?v=(\w+)/g)].map(m=>m[1]));
   // 按以下正则统计小写种类脚本和两项公共依赖；山海仅在对应形态需要时按需加载。
-  assert.equal(versions[0].length,30);assert.equal(versions[1].length,3);assert.equal(versions[2].length,3);
+  assert.equal(versions[0].length,31);assert.equal(versions[1].length,3);assert.equal(versions[2].length,3);
   assert.equal(new Set(versions.flat()).size,1);
   const assetVersion=readFileSync('public/lingchong/glb-pets.js','utf8').match(/const version = '\?v=(\w+)'/);
   assert.equal(assetVersion?.[1],versions[0][0],'GLB 与加载组件同步更新缓存版本');

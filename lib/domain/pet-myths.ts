@@ -207,7 +207,7 @@ function restore(me:Side,step:Action,amount:number){
  if(me.hp>before)step.heal=(step.heal??0)+me.hp-before;
 }
 /** 每次本命出手只结算一次。火羽沿用普通命中通道，不额外获得回合。 */
-export function castMyth(me:Side,foe:Side,id:MythMove,power:number,step:Action,hits:Hit[],strike:(mult:number)=>Hit,body=me.f.max){
+export function castMyth(me:Side,foe:Side,id:MythMove,power:number,step:Action,hits:Hit[],strike:(mult:number)=>Hit,body=me.f.max,more?:()=>boolean){
  const m=me.myth!,k=m.phase;
  const recover=(n:number)=>{if(me.f.sheet?.[id]?.heal===undefined)restore(me,step,n)};
  const hit=strike(power*mythFactor(me,foe,id));hits.push(hit);
@@ -241,6 +241,7 @@ export function castMyth(me:Side,foe:Side,id:MythMove,power:number,step:Action,h
    note(step,(id==='qlSea'&&k===2?'满潮决堤 · ':id==='qlRipple'&&k===2?'叩川收潮 · ':id==='qlReef'&&k===1?'趁势分水 · ':'')+mythStatus(me));break;
   case 'zhuque':{
    if(k&&(id==='zqSky'||id==='zqCall'||k===1)){
+    if(foe.hp>0&&more&&!more())return;
     if(foe.hp>0)hits.push(strike(id==='zqSky'?1.05:.68));
     if(id==='zqCall')recover(body*.08);
     m.phase=0;note(step,'火羽回巢');

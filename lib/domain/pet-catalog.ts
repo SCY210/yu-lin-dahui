@@ -44,6 +44,7 @@ export const petCatalog=[
  {id:'feifei',label:'忘忧朏朏',name:'朏朏',element:'水风',pool:'gift'},
  {id:'chaoling',label:'潮铃水豚',name:'潮铃',element:'水',pool:'gift'},
  {id:'darkfox',label:'玄曜九尾',name:'玄曜',element:'火',pool:'gift'},
+ {id:'pearlcat',label:'珍珠灵猫',name:'珠珠',element:'水',pool:'gift'},
 ] as const;
 export type PetKind=typeof petCatalog[number]['id'];
 /** 战斗品级与获得途径分开，调整品级不改变蛋池和亲密曲线。 */
@@ -54,7 +55,7 @@ export const petGrade:Record<PetKind,PetGrade>={
  duck:'绿',moon:'绿',axolotl:'绿',
  fairy:'蓝',psyduck:'蓝',pikachu:'蓝',
  wolf:'紫',panda:'紫',leopard:'紫',
- dragon:'红',phoenix:'红',qilin:'红',tiger:'红',turtle:'红',kun:'红',starDeer:'红',chaoling:'红',
+ dragon:'红',phoenix:'红',qilin:'红',tiger:'红',turtle:'红',kun:'红',starDeer:'红',chaoling:'红',pearlcat:'红',
  darkfox:'金',feifei:'金',feiyue:'金',baize:'金',fuzhu:'金',bifang:'金',dijiang:'金',
  arceus:'传说',puni:'传说',
  qinglong:'金',zhuque:'金',zhulong:'金',qiongqi:'金',taowu:'红',taotie:'金',xiezhi:'红',pixiu:'金',
@@ -68,7 +69,7 @@ export const petRarity:Record<PetKind,PetRarity>={
  qing:'R',fire:'R',water:'R',
  dragon:'SR',phoenix:'SR',qilin:'SR',tiger:'SR',turtle:'SR',kun:'SR',fairy:'SR',psyduck:'SR',pikachu:'SR',wolf:'SR',panda:'SR',leopard:'SR',
  qinglong:'SSR',zhuque:'SSR',zhulong:'SSR',qiongqi:'SSR',taowu:'SSR',taotie:'SSR',xiezhi:'SSR',pixiu:'SSR',fuzhu:'SSR',bifang:'SSR',dijiang:'SSR',feiyue:'SSR',
- axolotl:'SP',duck:'SP',moon:'SP',arceus:'SP',baize:'SP',puni:'SP',starDeer:'SP',feifei:'SP',chaoling:'SP',darkfox:'SP',
+ axolotl:'SP',duck:'SP',moon:'SP',arceus:'SP',baize:'SP',puni:'SP',starDeer:'SP',feifei:'SP',chaoling:'SP',darkfox:'SP',pearlcat:'SP',
 };
 export const petRarityNote='稀有度 R、SR、SSR、SP 只代表获取难度，不代表强度。';
 /** 允许持有的正式种类。抽取和宗主赠蛋仍由各自的清单约束。 */

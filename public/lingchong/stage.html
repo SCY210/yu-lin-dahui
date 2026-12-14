@@ -56,6 +56,9 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
 .stage[data-pet='darkfox']:before{content:'';position:absolute;inset:70% 0 0;background:repeating-linear-gradient(178deg,#f9fcff50 0,#e1f1ff0d 1px,transparent 3px 8px),radial-gradient(ellipse at 76% 10%,#fff9df77,transparent 34%);mask-image:linear-gradient(transparent,#000a 20%,#0007 80%,transparent);pointer-events:none}
 .stage[data-pet='darkfox'] .hills{height:74%;bottom:22%;--hill1:#8ca9d0;--hill2:#556e9b;opacity:.21;mask-image:linear-gradient(black 45%,transparent 93%)}
 .stage[data-pet='darkfox'] #c{touch-action:none}
+.stage[data-pet='pearlcat']{background:radial-gradient(ellipse at 68% 12%,#a28b8e,transparent 58%),linear-gradient(180deg,#746975,#84777d 77%,#9b9091)}
+.stage[data-pet='pearlcat'] :is(.sun,.hills){display:none}
+.stage[data-pet='pearlcat'] #c{touch-action:none}
 </style>
 </head>
 <body>
@@ -119,7 +122,8 @@ const stageSources = new Map([
   ['starDeer', 'pets/starDeer.js?v=1'],
   ['feifei', 'pets/feifei.js?v=20261213plush1'],
   ['chaoling', 'pets/chaoling.js?v=20261213plush1&chaoling=20261214tide3'],
-  ['darkfox', 'pets/darkfox.js?v=20261213plush1']
+  ['darkfox', 'pets/darkfox.js?v=20261213plush1'],
+  ['pearlcat', 'pets/pearlcat.js?v=20261213plush1&pearlcat=20261214pearl1']
 ]);
 const firstSource = stageSources.get(window.frameElement?.dataset.petKind);
 if (firstSource) {
@@ -347,9 +351,10 @@ function applyTheme() {
   const dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
   const holy=stageEl.dataset.pet==='puni', fox=['feiyue','axolotl'].includes(stageEl.dataset.pet);
   const lake = stageEl.dataset.pet==='darkfox' && bookPreview;
-  ground.visible=shadow.visible=!lake;
+  const pearls=stageEl.dataset.pet==='pearlcat';
+  ground.visible=!lake&&!pearls;shadow.visible=!lake;
   ground.material.color.set(holy?0x19160f:fox?0x371027:dark ? 0x34403f : 0xd3d9d0);
-  deco.forEach(r=>{r.visible=!holy&&!fox&&!lake});grass.forEach(r=>{r.visible=!holy&&!fox&&!lake});
+  deco.forEach(r=>{r.visible=!holy&&!fox&&!lake&&!pearls});grass.forEach(r=>{r.visible=!holy&&!fox&&!lake&&!pearls});
   deco.forEach(r => r.material.color.set(dark ? 0x56625f : 0xa9b3ab));
   shadow.material.opacity = dark ? 0.35 : 0.16;
 }
@@ -908,7 +913,8 @@ function update(now, dt) {
     root.scale.setScalar(1 - (b.hover ? .23 : .09)*blend);
     showTrail(b,blend);
   } else if (trail) trail.visible=false;
-  if (b.bookMotion) shadow.position.copy(b.g.position).applyQuaternion(root.quaternion);
+  if (b.shadowAnchor) shadow.position.copy(b.shadowAnchor).applyQuaternion(root.quaternion).add(root.position);
+  else if (b.bookMotion) shadow.position.copy(b.g.position).applyQuaternion(root.quaternion);
   else shadow.position.copy(A.pos);
   shadow.position.y = .004;
   shadow.scale.setScalar(Math.max(0.5, 1 - hop * 0.7 - lift * 0.8) * (B.footprint || 1));
@@ -1032,7 +1038,7 @@ function loadStageKind(kind) {
 addEventListener('message', e => {
   if (e.origin !== location.origin || e.source !== parent) return;
   if (e.data?.type === 'lc:state') receiveState(e.data);
-  if (e.data?.type === 'lc:bookMotion' && bookPreview && !modelLoading && (cur?.kind === 'chaoling' || cur?.kind === 'feifei' || cur?.kind === 'darkfox')
+  if (e.data?.type === 'lc:bookMotion' && bookPreview && !modelLoading && (cur?.kind === 'chaoling' || cur?.kind === 'feifei' || cur?.kind === 'darkfox' || cur?.kind === 'pearlcat')
       && e.data.id === cur.id && B?.bookMotion?.(e.data.action)) {
     A.lastInteraction = clock(); kick();
   }

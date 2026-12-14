@@ -232,7 +232,7 @@ export class PetDuelRoom extends DurableObject<Cloudflare.Env>{
  /** Each player sees the room from their side: their own pets to pick from, never the random numbers to come. */
  private send(room:Room,meta:DuelRoomMeta){
   for(const ws of this.ctx.getWebSockets()){
-   const side=sideOf(ws),duel=room.duel&&{...room.duel,rng:0};
+   const side=sideOf(ws),duel=room.duel&&{...room.duel,rng:0,pearlSeed:undefined};
    try{ws.send(JSON.stringify({t:'room',you:side,phase:room.phase,size:meta.size,names:meta.names,present:[this.present(0),this.present(1)],
     absent:room.absent,deadline:room.deadline??null,roster:room.phase==='picking'?room.rosters?.[side]??[]:[],picked:[!!room.picks[0],!!room.picks[1]],
     duel,settled:!!room.settled,coins:room.coins??0,note:room.note??null,now:Date.now()}))}catch{/* closed meanwhile */}
