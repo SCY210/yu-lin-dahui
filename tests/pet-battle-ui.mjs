@@ -74,7 +74,7 @@ try{
   assert.deepEqual(choices(take).map(o=>o[1].split(' · ')[1]),['宗主赠予','宝阁购买','免费领取','首领战奖励','扶持计划']);
   await pick(take,'egg-1');await press('收回灵蛋');
   const revoke=forms.pop();assert.equal(revoke.action,'petGiftRevoke');
-  assert.match(revoke.description,/青竹.*宝阁购买 · 第 2 颗.*按购买时实付金额退还羽币/);
+  assert.match(revoke.description,/青竹.*宝阁购买 · 第 2 颗.*按购买时实付金额退还灵兽币/);
   assert.deepEqual(revoke.convert({playerId:'me',petId:'egg-0'}),{playerId:'other',petId:'egg-1'});
   await act(async()=>renderer.update(view({...base,players:[{...alice,revocablePets:eggs.filter(e=>e.id!=='egg-1')},...players.slice(1)]})));
   assert.ok(page().includes('第 2 颗'));assert.ok(button('收回灵蛋').props.disabled,'所选蛋已破壳或收回后不得换成同种的另一颗');
@@ -103,32 +103,32 @@ try{
   const check=async(at,winWindows,brief,fine=5,items=[pet()])=>{
    Date.now=()=>Date.parse(at);
    await mount(React.createElement(PetBattleSection,{data:data(battle({rewards:{winWindows,fine}}),items),open,run,busy:false}));
-   const badge=renderer.root.findByProps({'aria-label':'胜利羽币时段'});
+   const badge=renderer.root.findByProps({'aria-label':'胜利灵兽币时段'});
    assert.equal(badge.type,'details');assert.ok(!badge.props.open);
    assert.equal(text(badge.findByType('summary')),brief);
    assert.match(text(badge),/按服务器开场时间判断/);
-   assert.match(text(badge),/时段外仍可斗法，不发胜利羽币/);
+   assert.match(text(badge),/时段外仍可斗法，不发胜利灵兽币/);
    assert.equal(text(badge).includes('出征输了仍按规则扣款'),fine>0);
    return badge;
   };
   try{
    const daily=[{days:[1,2,3,4,5,6,7],start:'18:00',end:'24:00'}];
-   const bar=await check('2026-12-14T17:00Z',daily,'胜利羽币开放中至 12月15日 00:00');
+   const bar=await check('2026-12-14T17:00Z',daily,'胜利灵兽币开放中至 12月15日 00:00');
    assert.match(text(bar),/每周时段 · 马德里时间每天18:00–24:00/);
-   assert.match(bar.findByType('summary').props['aria-label'],/胜利羽币 · 开放中。结束：.*00:00（马德里）/);
+   assert.match(bar.findByType('summary').props['aria-label'],/胜利灵兽币 · 开放中。结束：.*00:00（马德里）/);
    assert.equal(bar.findByType('time').props.dateTime,'2026-12-14T23:00:00.000Z');
    await act(()=>buttons().find(x=>text(x)==='挑战').props.onClick());
-   assert.match(forms.at(-1).description,/胜利羽币 · 开放中。结束：.*00:00（马德里）/);
+   assert.match(forms.at(-1).description,/胜利灵兽币 · 开放中。结束：.*00:00（马德里）/);
    forms.length=0;
-   await check('2026-12-14T23:00Z',daily,'胜利羽币未开放下次 18:00',0);
-   await check('2026-12-13T22:02Z',[{days:[7],start:'23:00',end:'24:00'},{days:[1],start:'00:00',end:'00:30'}],'胜利羽币开放中至 12月14日 00:30');
-   await check('2026-12-14T12:00Z',[{...daily[0],start:'00:00'}],'胜利羽币开放中全天');
-   await check('2026-12-14T12:00Z',[],'胜利羽币尚未配置',5,[]);
+   await check('2026-12-14T23:00Z',daily,'胜利灵兽币未开放下次 18:00',0);
+   await check('2026-12-13T22:02Z',[{days:[7],start:'23:00',end:'24:00'},{days:[1],start:'00:00',end:'00:30'}],'胜利灵兽币开放中至 12月14日 00:30');
+   await check('2026-12-14T12:00Z',[{...daily[0],start:'00:00'}],'胜利灵兽币开放中全天');
+   await check('2026-12-14T12:00Z',[],'胜利灵兽币尚未配置',5,[]);
    const shift=[{days:[7],start:'02:15',end:'02:45'}];
-   await check('2026-03-29T00:50Z',shift,'胜利羽币未开放下次 4月5日 02:15');
-   await check('2026-10-25T00:20Z',shift,'胜利羽币开放中至 02:45（夏令时）');
-   await check('2026-10-25T00:45Z',shift,'胜利羽币未开放下次 02:15（冬令时）');
-   await check('2026-10-25T01:20Z',shift,'胜利羽币开放中至 02:45（冬令时）');
+   await check('2026-03-29T00:50Z',shift,'胜利灵兽币未开放下次 4月5日 02:15');
+   await check('2026-10-25T00:20Z',shift,'胜利灵兽币开放中至 02:45（夏令时）');
+   await check('2026-10-25T00:45Z',shift,'胜利灵兽币未开放下次 02:15（冬令时）');
+   await check('2026-10-25T01:20Z',shift,'胜利灵兽币开放中至 02:45（冬令时）');
   }finally{Date.now=saved}
  }
  // 选宠、对手与最后确认用同一速度；不把旧数据缺失的对手速度猜成基础速度。
@@ -185,23 +185,23 @@ try{
  await act(()=>button('挑战').props.onClick());
  assert.equal(forms.at(-1).action,'petBattle');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{targetId:'B',petId:'p1'});
  assert.ok(forms.at(-1).description.includes('被打空就重伤'));
- assert.ok(forms.at(-1).description.includes('赢了得到战意，还能回复上限 50% 的气血。输了扣 5 羽币。'),'the same stage and level: all of it, and what losing costs');
+ assert.ok(forms.at(-1).description.includes('赢了得到战意，还能回复上限 50% 的气血。输了扣 5 灵兽币。'),'the same stage and level: all of it, and what losing costs');
  // 阿C's carried pet is 重伤: another of theirs stands in, and says so
  {const card=name=>text(renderer.root.findAll(n=>n.type==='li'&&text(n).includes(name))[0]);
   assert.ok(card('阿C').includes('青羽灵雀 · 幼崽 Lv.1')&&card('阿C').includes('替补守家'));assert.ok(!card('阿B').includes('替补守家'));}
  await act(()=>buttons().filter(b=>text(b)==='挑战')[1].props.onClick());
  assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{targetId:'C',petId:'p1'});assert.ok(forms.at(-1).description.includes('由它替补守家'));
- assert.ok(forms.at(-1).description.includes('你比对方高 1 阶，赢了击倒羽币、亲密和回血只有平常的 50%（回复上限 25% 的气血）。输了扣 5 羽币。'),'以大欺小 by stage is said before the fight; 2 levels higher takes nothing off (v61)');
- // 只改胜利羽币折扣。自动回血按上限、手动按缺口，输时沿用原败扣。
+ assert.ok(forms.at(-1).description.includes('你比对方高 1 阶，赢了击倒灵兽币、亲密和回血只有平常的 50%（回复上限 25% 的气血）。输了扣 5 灵兽币。'),'以大欺小 by stage is said before the fight; 2 levels higher takes nothing off (v61)');
+ // 只改胜利灵兽币折扣。自动回血按上限、手动按缺口，输时沿用原败扣。
  for(const [gap,pct,other] of [[2,100,100],[3,70,100],[5,70,100],[6,40,100],[8,40,100],[9,10,100],[11,10,80],[12,0,70]]){
   const high={stage:'adult',level:3+gap},low={stage:'adult',level:3};
   const solo=stakes(high,low,10),manual=stakes(high,low,10,true);
   assert.ok(solo.includes('回复上限 '+(other/2)+'% 的气血'),solo);
   assert.ok(manual.includes('回复缺失气血的 '+other+'%'),manual);
-  if(gap>=3)assert.ok(solo.includes('击倒羽币按 '+pct+'% 算。亲密按 '+other+'% 算，得战意'),solo);
-  assert.ok(stakes(low,high,10).includes('输了扣 '+other/10+' 羽币'));
+  if(gap>=3)assert.ok(solo.includes('击倒灵兽币按 '+pct+'% 算。亲密按 '+other+'% 算，得战意'),solo);
+  assert.ok(stakes(low,high,10).includes('输了扣 '+other/10+' 灵兽币'));
  }
- assert.match(stakes({stage:'ascend',level:6},{stage:'adult',level:3}),/击倒羽币按 35%.*亲密按 50%.*回复上限 25%/);
+ assert.match(stakes({stage:'ascend',level:6},{stage:'adult',level:3}),/击倒灵兽币按 35%.*亲密按 50%.*回复上限 25%/);
  // Out of sorties: every challenge is off, with the reason.
  await mount(React.createElement(PetBattleSection,{data:data(battle({sorties:{left:0,cap:5,next:Date.now()+7*60000},block:'出征次数用完了，约 7 分钟后回来 1 次'})),open,run,busy:false}));
  assert.ok(page().includes('出征次数用完了，约 7 分钟后回来 1 次，现在不能出征'));assert.ok(page().includes('还能出征 0/5 次')&&page().includes('约 7 分钟后回来 1 次'));
@@ -218,9 +218,9 @@ try{
  const journal=()=>renderer.root.findByProps({'aria-label':'个人斗法记录'});
  const record=(i=0)=>text(journal().findAllByType('li')[i]);
  assert.match(record(),/单挑.*焰团我方守家.*碧玉麒麟阿B/);
- assert.doesNotMatch(record(),/-5 羽币/,'no fine recorded: none shown');
+ assert.doesNotMatch(record(),/-5 灵兽币/,'no fine recorded: none shown');
  await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[{...lost,id:'fined',winner:0,fine:5}],unseen:0})),open,run,busy:false}));
- assert.match(record(),/负.*-5 羽币/,'斗法输了扣羽币 shows on the loss');
+ assert.match(record(),/负.*-5 灵兽币/,'斗法输了扣羽币 shows on the loss');
  await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[lost],unseen:1})),open,run,busy:false}));
  await act(()=>button('回放').props.onClick());
  assert.equal(renderer.root.findAllByType('iframe')[0].props.src,'/lingchong/arena.html?a=qilin&as=adult&b=fire&bs=adult&ea=e&eb=f');
@@ -319,7 +319,7 @@ try{
   await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[recent]})),open,run,busy:false}));
   await act(()=>button('回放').props.onClick());await act(()=>button('跳过').props.onClick());
   assert.ok(page().includes(`回复上限 ${rate}% 的气血，现在 ${kept}`),page());
-  assert.equal(page().includes('以大欺小：胜利羽币比例 70%'),v===61);
+  assert.equal(page().includes('以大欺小：胜利灵兽币比例 70%'),v===61);
  }
  // The pet panel: 气血, marks, moves locked by stage, and the two pills.
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle({pets:{p1:{hp:10,max,full:5*3600000,wounded:true,spirit:false,wins:0,losses:1}}}),balance:500,open,busy:false}));
@@ -510,7 +510,7 @@ try{
  assert.equal(forms.at(-1).action,'petBattleLimits');assert.deepEqual(forms.at(-1).values,{sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2,restMinutes:1});
  assert.deepEqual(forms.at(-1).convert({sortieCap:'8',sortieEvery:'5',fullMinutes:'90',challengedPerDay:'4',restMinutes:'0'}),{sortieCap:8,sortieEvery:5,fullMinutes:90,challengedPerDay:4,restMinutes:0});
  // with 灵果, 灵蛋 and 催灵火 on sale, their prices are in the same form
- await tools({treasureShop:{balance:500,pets:{items:[pet()],battle:battle({owner:true}),eggPrice:300,pokeEgg:{price:100,odds:[]},quicken:{name:'催灵火',price:200,held:0},fruit:{name:'灵果',price:10,held:0,holdLimit:50,free:3}}}});
+ await tools({treasureShop:{balance:0,petBalance:500,pets:{items:[pet()],battle:battle({owner:true}),eggPrice:300,pokeEgg:{price:100,odds:[]},quicken:{name:'催灵火',price:200,held:0},fruit:{name:'灵果',price:10,held:0,holdLimit:50,free:3}}}});
  await act(()=>button('宗主：灵宠道具价格').props.onClick());
  assert.deepEqual(forms.at(-1).values,{heal:80,revive:300,fruit:10,egg:300,pokeEgg:100,quicken:200});assert.deepEqual(forms.at(-1).convert({heal:'20',revive:'40',fruit:'6',egg:'200',pokeEgg:'120',quicken:'50'}),{heal:20,revive:40,fruit:6,egg:200,pokeEgg:120,quicken:50});
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle(),balance:500,open,busy:false}));
@@ -523,8 +523,8 @@ try{
  // a rope thrown before still reads in its record, without announcing itself again
  const ko=log({id:'b7',winner:0,knockout:true,ropeOffer:null});
  await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[{...ko,coins:0,outsideWinWindow:true},{...ko,id:'old',coins:2,coinsLimited:true}]})),open,run,busy:false}));
- assert.ok(page().includes('开场不在奖励时段，未发胜利羽币'));
- assert.ok(page().includes('已按每日胜利羽币上限结算'),'旧战报原样解释');
+ assert.ok(page().includes('开场不在奖励时段，未发胜利灵兽币'));
+ assert.ok(page().includes('已按每日胜利灵兽币上限结算'),'旧战报原样解释');
 
  const noRope=()=>!buttons().some(b=>text(b).includes('甩缚灵索'));
  await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[ko]})),open,run,busy:false}));
@@ -598,7 +598,7 @@ try{
   const teamLog={...log(),id:'t1',v:battleRulesVersion,attacker:a[0],defender:d[0],winner:0,knockout:true,coins:25,team:{attackers:a,defenders:d,ends:[[30,0],[0,0]],played:[[true,true],[true,true]]},
    ropeOffer:{kinds:[],block:null,until:Date.now()+600000,targets:[{petId:d[0].petId,kind:'qilin',stage:'adult',level:3,block:null},{petId:d[1].petId,kind:'qing',stage:'adult',level:3,block:'它正警觉'}]}};
   await mount(React.createElement(PetBattleSection,{data:data(battle({pets:{p1:fit},battles:[teamLog],capture:{rules:{ropes:[{id:'rope',name:'缚灵索',chance:0.1,price:30}],rope:{perWeek:1},days:3,newcomerDays:30,ransom:{price:150},ward:{price:50,max:1}},away:{},held:[],wards:0}}),[pet()]),open,run,busy:false}));
-  assert.match(record(),/胜团体 2v2.*\+25 羽币.*焰团我方出征.*碧玉麒麟阿B.*击倒 2 只倒下 1 只/);
+  assert.match(record(),/胜团体 2v2.*\+25 灵兽币.*焰团我方出征.*碧玉麒麟阿B.*击倒 2 只倒下 1 只/);
   assert.ok(!buttons().some(x=>text(x).includes('甩缚灵索')),'no rope after a 团体斗法 either, even from a record that still offers one');
   await act(()=>button('回放').props.onClick());assert.ok(button('跳过'),'the stage plays it');
   await act(()=>button('1 倍速').props.onClick());assert.ok(button('2 倍速'),'团体战报也能调速');
@@ -615,14 +615,14 @@ try{
    {...clean,id:'free',coins:0,outsideWinWindow:true,team:{...clean.team,sweep:undefined,cleanWin:true}},
    {...lost,id:'rescue',rescue:'fixture',coins:0,winner:0}];
   await mount(React.createElement(PetBattleSection,{data:data(battle({battles:rows})),open,run,busy:false}));
-  assert.match(record(),/胜团体 3v3.*\+90 羽币.*我方守家.*击倒 3 只倒下 0 只全胜/);
+  assert.match(record(),/胜团体 3v3.*\+90 灵兽币.*我方守家.*击倒 3 只倒下 0 只全胜/);
   assert.doesNotMatch(record(),/不应公开的名字|\+120/);
-  assert.match(record(1),/负.*0 羽币/);assert.doesNotMatch(record(1),/\+90|全胜/);
-  assert.match(record(2),/单挑.*0 羽币.*自己出招.*开场不在奖励时段/);assert.doesNotMatch(record(2),/团体/);
+  assert.match(record(1),/负.*0 灵兽币/);assert.doesNotMatch(record(1),/\+90|全胜/);
+  assert.match(record(2),/单挑.*0 灵兽币.*自己出招.*开场不在奖励时段/);assert.doesNotMatch(record(2),/团体/);
   const recent=journal().findAllByType('li').map(text);
   await act(()=>button('看全部 5 场').props.onClick());
   assert.deepEqual(journal().findAllByType('li').slice(0,3).map(text),recent);
-  assert.match(record(3),/0 羽币.*全胜.*未发胜利羽币/);
+  assert.match(record(3),/0 灵兽币.*全胜.*未发胜利灵兽币/);
   assert.match(record(4),/我方守家.*对手营救被对方救走了/);
   const actions=journal().findAllByType('button');
   assert.equal(actions.length,5);assert.match(actions[0].props['aria-label'],/回放.*我方守家.*阿B的碧玉麒麟/);

@@ -4,7 +4,7 @@ import {petHundredLevelSince} from './pet-level-baseline';
 import {isGuest} from './guests';
 import {isClubOwner} from './ownership';
 import {parseDomainCommand} from './command-contract';
-import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
+import {appendPetLedger,petCoinBalance} from './treasure-ledger';
 import {eventRankingEnabled} from './event-ranking';
 import {realmLedger,type RatedGame} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
@@ -51,13 +51,13 @@ export const petPeachBuyInput=z.object({quantity:z.number().int().min(1).max(pet
 export const petPeachFeedInput=z.object({petId:id,quantity:z.number().int().min(1).max(petPeachItem.holdLimit),requestId}).strict();
 /** The price of one 蟠桃: the owner's, or the default. */
 export const peachPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.peach??petPeachItem.price;
-/** 洗心丹：花羽币给一只已破壳的灵宠马上换一个性格（lib/domain/pet-natures.ts）。 */
+/** 洗心丹：花灵兽币给一只已破壳的灵宠马上换一个性格（lib/domain/pet-natures.ts）。 */
 export const petNatureInput=z.object({petId:id,expectedPrice:z.number().int().min(1).max(1000000),requestId}).strict();
 export const naturePriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.nature??petNatureItem.price;
 /** The price of one 灵果: the owner's, or the default. */
 export const fruitPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.fruit??petFruitItem.price;
 /** The 灵蛋 price the owner set, or the default. */
-// 2026-12-10 宗主把灵蛋改为 50 羽币：之前存下的价格（egg）不再读取，宗主之后改的存在 spiritEgg。
+// 2026-12-10 宗主把灵蛋改为 50 灵兽币：之前存下的价格（egg）不再读取，宗主之后改的存在 spiritEgg。
 export const eggPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.spiritEgg??petEggPrice;
 /** The 宝可梦灵蛋 price the owner set, or the default. */
 export const pokeEggPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.pokeEgg??petPokeEggPrice;
@@ -70,12 +70,12 @@ export const kunlunEggOpen=(s:Pick<State,'settings'>,now:number)=>{const r=s.set
 export const eggOf=(s:Pick<State,'settings'>,egg:PetEggKind)=>egg==='shanhai'?{name:'山海灵蛋',price:petShanhaiEggPrice,odds:petShanhaiEggOdds}:egg==='poke'?{name:'宝可梦灵蛋',price:pokeEggPriceOf(s),odds:petPokeEggOdds}:egg==='kunlun'?{name:'昆仑灵蛋',price:kunlunEggPriceOf(s),odds:petKunlunEggOdds}:{name:'灵蛋',price:eggPriceOf(s),odds:petEggOdds};
 /** Which 宝阁灵蛋 a kind comes out of, for an egg bought before its price was kept. */
 export const eggKindOf=(kind:PetKind):PetEggKind=>isShanhaiKind(kind)?'shanhai':petPokeKinds.includes(kind)?'poke':isRaidPet(kind)?'kunlun':'spirit';
-/** 卖蛋价（2026-12-11 起按宗主要求）：买这颗蛋时付的羽币的一半，向下取整。没有买价的（免费领的，或记下买价之前买的）
+/** 卖蛋价（2026-12-11 起按宗主要求）：买这颗蛋时付的灵兽币的一半，向下取整。没有买价的（免费领的，或记下买价之前买的）
  * 按现在同一种灵蛋（宝可梦就是宝可梦灵蛋，昆仑四灵就是昆仑灵蛋）价格的一半。 */
 export const eggSellPriceOf=(s:Pick<State,'settings'>,pet:PetRecord)=>Math.floor(Math.max(0,pet.price??eggOf(s,eggKindOf(pet.kind)).price)/2);
 /** The 催灵火 price the owner set, or the default. */
 export const quickenPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.quicken??petQuickenItem.price;
-export const petQuickenInput=z.object({petId:id,expectedPrice:z.number().int().min(1).max(1000000).optional(),useHeld:z.literal(true).optional(),requestId}).strict().refine(v=>(v.expectedPrice===undefined)!==(v.useHeld===undefined),'请选择用宗门赏赐的催灵火还是花羽币');
+export const petQuickenInput=z.object({petId:id,expectedPrice:z.number().int().min(1).max(1000000).optional(),useHeld:z.literal(true).optional(),requestId}).strict().refine(v=>(v.expectedPrice===undefined)!==(v.useHeld===undefined),'请选择用宗门赏赐的催灵火还是花灵兽币');
 /** 催灵火 a member still holds from 宗门赏赐 (lib/domain/gift-packs.ts). */
 export function quickensHeld(p:Pick<Player,'pets'>){
  const got=(p.pets?.quickenGifts??[]).reduce((n,g)=>n+g.quantity,0);
@@ -235,7 +235,7 @@ export function petGift(s:State,a:Account,input:unknown,now:number){
 const stageOrder:Record<PetStage,number>={egg:-1,baby:0,adult:1,ascend:2};
 const stageLabel:Record<PetStage,string>={egg:'灵蛋',baby:'幼崽',adult:'成年',ascend:'化形'};
 /** 宗主提升灵宠（2026-12-11 起，按宗主要求）：宗主给任何一位已启用正式球友（包括自己）的一只破壳灵宠，直接提升品阶和亲密
- * 等级，只升不降。不看局数、亲密和化形丹，不扣任何人的羽币；正被羁押的也行。升品阶和破境丹一样气血回满、解除重伤；亲密
+ * 等级，只升不降。不看局数、亲密和化形丹，不扣任何人的灵兽币；正被羁押的也行。升品阶和破境丹一样气血回满、解除重伤；亲密
  * 直接设到那一级的起点（有百级起点的照样按 offset 换算）。记入宗门事务记录。 */
 export function petOwnerBoost(s:State,a:Account,input:unknown,now:number){
  if(!isClubOwner(s,a))fail('403: 只有宗主可以提升球友的灵宠');
@@ -265,7 +265,7 @@ export function boostTargets(s:State,members:ReadonlySet<string>=new Set(s.accou
   playerId:p.id,petId:pet.id,player:p.name,name:pet.name??petInfo(pet.kind)?.name??'',kind:pet.kind,label:petInfo(pet.kind)?.label??pet.kind,stage:petStage(pet),level:petLevelOf(pet)})))
   .sort((x,y)=>x.player.localeCompare(y.player,'zh-CN')||stageOrder[y.stage]-stageOrder[x.stage]||y.level-x.level);
 }
-/** 宗主收回灵蛋：任何还没破壳的蛋都能收回（免费领的、赠予的、宝阁买的）。宝阁买的照付的羽币退还；免费领的收回后不能再领。
+/** 宗主收回灵蛋：任何还没破壳的蛋都能收回（免费领的、赠予的、宝阁买的）。宝阁买的照付的灵兽币退还；免费领的收回后不能再领。
  * 它在孵化巢里就空出巢，换上储物戒里下一颗没孵的蛋。 */
 export function petGiftRevoke(s:State,a:Account,input:unknown,now:number){
  if(!isClubOwner(s,a))fail('403: 只有宗主可以收回灵蛋');
@@ -276,10 +276,10 @@ export function petGiftRevoke(s:State,a:Account,input:unknown,now:number){
  removePet(h,pet,storageClock(s,p,now));
  if(h.nest===pet.id){h.nest=undefined;const next=petSlots(h).stored.find(x=>!x.hatchedAt);if(next)nestIfEmpty(h,next,now)}
  const refund=pet.source==='shop'?pet.price??0:0;
- if(refund>0)appendTreasureLedger(s,{playerId:p.id,delta:refund,kind:'refund',reason:'宗主收回宝阁灵蛋，退还羽币',actor:a.id,at:now,requestId:`pet-revoke:${pet.id}`});
+ if(refund>0)appendPetLedger(s,{playerId:p.id,delta:refund,kind:'refund',reason:'宗主收回宝阁灵蛋，退还灵兽币',actor:a.id,at:now,requestId:`pet-revoke:${pet.id}`});
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petGiftRevoke',reason:'宗主收回灵蛋',changes:{playerId:p.id,kind:pet.kind,petId:pet.id,source:pet.source,refund}});
 }
-/** 宝阁灵蛋：扣羽币，按 petEggOdds 随机一只（可能和已有的重复），收进储物戒；孵化巢空着就直接放进去。同一请求编号重发不重复扣费。 */
+/** 宝阁灵蛋：扣灵兽币，按 petEggOdds 随机一只（可能和已有的重复），收进储物戒；孵化巢空着就直接放进去。同一请求编号重发不重复扣费。 */
 export function petEggBuy(s:State,a:Account,input:unknown,now:number,random:()=>number=Math.random){
  const c=petEggBuyInput.parse(input),p=member(s,a,'购买灵蛋'),h=holding(p),egg=eggOf(s,c.egg??'spirit'),price=egg.price;
  if(c.egg==='kunlun'&&!kunlunEggOpen(s,now))fail('昆仑灵蛋要等首领战结束以后才上架');
@@ -287,9 +287,9 @@ export function petEggBuy(s:State,a:Account,input:unknown,now:number,random:()=>
  if(s.treasureLedger.some(r=>r.actor===a.id&&r.requestId===c.requestId))fail('此请求编号已经用于其他操作');
  if(c.expectedPrice!==price)fail(`409: ${egg.name}价格已更新，请刷新后重新确认`);
  roomFor(h);
- if(treasureBalance(s,p.id)<price)fail('囊中羽币不足');
+ if(petCoinBalance(s,p.id)<price)fail('囊中灵兽币不足');
  const kind=rollEgg(egg.odds,random);
- appendTreasureLedger(s,{playerId:p.id,delta:-price,kind:'redeem',reason:egg.name,actor:a.id,at:now,requestId:c.requestId});
+ appendPetLedger(s,{playerId:p.id,delta:-price,kind:'redeem',reason:egg.name,actor:a.id,at:now,requestId:c.requestId});
  const pet=newPet(kind,'shop',now,{requestId:c.requestId,price});receivePet(h,pet,storageClock(s,p,now));nestIfEmpty(h,pet,now);
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petEggBuy',reason:'宝阁购买'+egg.name,changes:{playerId:p.id,egg:c.egg??'spirit',kind,petId:pet.id,price}});
  return pet;
@@ -324,8 +324,8 @@ export function petWarm(s:State,a:Account,input:unknown,now:number){
  if(h.items.some(x=>x.warmDays?.includes(day)))fail('今天已经捂过蛋了');
  pet.warmDays=[...(pet.warmDays??[]),day];return pet;
 }
-/** 催灵火：把孵化巢里的蛋一下子孵好，客户端随即播破壳演出并确认 petHatch。用宗门赏赐送的（useHeld）不花羽币，
- * 否则花羽币当场买一把。同一请求编号重发不重复扣费、不重复扣数量。 */
+/** 催灵火：把孵化巢里的蛋一下子孵好，客户端随即播破壳演出并确认 petHatch。用宗门赏赐送的（useHeld）不花灵兽币，
+ * 否则花灵兽币当场买一把。同一请求编号重发不重复扣费、不重复扣数量。 */
 /** 光顾 is recorded on the garden visited, once per visitor per Madrid day, the last 30 kept; only the owner reads them
  * (lib/domain/pet-battle.ts petBattleView). Looking at one's own garden is not a visit. */
 export const visitKeep=30;
@@ -352,8 +352,8 @@ export function petQuicken(s:State,a:Account,input:unknown,now:number){
   h.quickensUsed=(h.quickensUsed??0)+1;
  }else{
   if(c.expectedPrice!==quickenPriceOf(s))fail(`409: ${petQuickenItem.name}价格已更新，请刷新后重新确认`);
-  if(treasureBalance(s,p.id)<quickenPriceOf(s))fail('囊中羽币不足');
-  appendTreasureLedger(s,{playerId:p.id,delta:-quickenPriceOf(s),kind:'redeem',reason:petQuickenItem.name,actor:a.id,at:now,requestId:c.requestId});
+  if(petCoinBalance(s,p.id)<quickenPriceOf(s))fail('囊中灵兽币不足');
+  appendPetLedger(s,{playerId:p.id,delta:-quickenPriceOf(s),kind:'redeem',reason:petQuickenItem.name,actor:a.id,at:now,requestId:c.requestId});
  }
  pet.quickenedAt=now;
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petQuicken',reason:c.useHeld?'使用宗门赏赐的催灵火':'使用催灵火',changes:{playerId:p.id,petId:pet.id,kind:pet.kind,requestId:c.requestId,...(c.useHeld?{held:true}:{price:quickenPriceOf(s)})}});
@@ -432,14 +432,14 @@ export function petCare(s:State,a:Account,input:unknown,now:number){
  if(support&&gained){recordSupportDay(s,a,p,now,day);graduate(p.pets!,now)}
  return gained;
 }
-/** 买化形丹：扣羽币，收进储物戒。同一请求编号重发不重复扣费。 */
+/** 买化形丹：扣灵兽币，收进储物戒。同一请求编号重发不重复扣费。 */
 export function petPillBuy(s:State,a:Account,input:unknown,now:number){
  const c=petPillBuyInput.parse(input),p=member(s,a,'购买化形丹'),h=holding(p);
  const prior=s.treasureLedger.find(r=>r.actor===a.id&&r.requestId===c.requestId);
  if(prior){if(prior.playerId!==p.id||prior.kind!=='redeem'||prior.reason!=='化形丹')fail('此请求编号已经用于其他操作');return h.pills??0}
  if(c.expectedPrice!==petPillPrice)fail('409: 化形丹价格已更新，请刷新后重新确认');
- if(treasureBalance(s,p.id)<petPillPrice)fail('囊中羽币不足');
- appendTreasureLedger(s,{playerId:p.id,delta:-petPillPrice,kind:'redeem',reason:'化形丹',actor:a.id,at:now,requestId:c.requestId});
+ if(petCoinBalance(s,p.id)<petPillPrice)fail('囊中灵兽币不足');
+ appendPetLedger(s,{playerId:p.id,delta:-petPillPrice,kind:'redeem',reason:'化形丹',actor:a.id,at:now,requestId:c.requestId});
  h.pills=(h.pills??0)+1;
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petPillBuy',reason:'购买化形丹',changes:{playerId:p.id,price:petPillPrice}});
  return h.pills;
@@ -451,26 +451,26 @@ export function petFruitBuy(s:State,a:Account,input:unknown,now:number){
  if(prior){if(prior.playerId!==p.id||prior.kind!=='redeem'||prior.reason!==petFruitItem.name)fail('此请求编号已经用于其他操作');return h.fruits??0}
  if(c.expectedPrice!==price)fail('409: 灵果价格已更新，请刷新后重新确认');
  const held=h.fruits??0;if(held+c.quantity>petFruitItem.holdLimit)fail(`灵果最多存 ${petFruitItem.holdLimit} 个，现在还能买 ${Math.max(0,petFruitItem.holdLimit-held)} 个`);
- if(treasureBalance(s,p.id)<total)fail('囊中羽币不足');
- appendTreasureLedger(s,{playerId:p.id,delta:-total,kind:'redeem',reason:petFruitItem.name,actor:a.id,at:now,requestId:c.requestId});
+ if(petCoinBalance(s,p.id)<total)fail('囊中灵兽币不足');
+ appendPetLedger(s,{playerId:p.id,delta:-total,kind:'redeem',reason:petFruitItem.name,actor:a.id,at:now,requestId:c.requestId});
  h.fruits=held+c.quantity;
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petFruitBuy',reason:`购买灵果 ${c.quantity} 个`,changes:{playerId:p.id,quantity:c.quantity,price}});
  return h.fruits;
 }
-/** 蟠桃：花羽币买来存着，最多 petPeachItem.holdLimit 个；同一请求编号重发不重复扣费。 */
+/** 蟠桃：花灵兽币买来存着，最多 petPeachItem.holdLimit 个；同一请求编号重发不重复扣费。 */
 export function petPeachBuy(s:State,a:Account,input:unknown,now:number){
  const c=petPeachBuyInput.parse(input),p=member(s,a,'购买蟠桃'),h=holding(p),price=peachPriceOf(s),total=price*c.quantity;
  const prior=s.treasureLedger.find(r=>r.actor===a.id&&r.requestId===c.requestId);
  if(prior){if(prior.playerId!==p.id||prior.kind!=='redeem'||prior.reason!==petPeachItem.name)fail('此请求编号已经用于其他操作');return h.peaches??0}
  if(c.expectedPrice!==price)fail(`409: ${petPeachItem.name}价格已更新，请刷新后重新确认`);
  const held=h.peaches??0;if(held+c.quantity>petPeachItem.holdLimit)fail(`${petPeachItem.name}最多存 ${petPeachItem.holdLimit} 个，现在还能买 ${Math.max(0,petPeachItem.holdLimit-held)} 个`);
- if(treasureBalance(s,p.id)<total)fail('囊中羽币不足');
- appendTreasureLedger(s,{playerId:p.id,delta:-total,kind:'redeem',reason:petPeachItem.name,actor:a.id,at:now,requestId:c.requestId});
+ if(petCoinBalance(s,p.id)<total)fail('囊中灵兽币不足');
+ appendPetLedger(s,{playerId:p.id,delta:-total,kind:'redeem',reason:petPeachItem.name,actor:a.id,at:now,requestId:c.requestId});
  h.peaches=held+c.quantity;
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petPeachBuy',reason:`购买${petPeachItem.name} ${c.quantity} 个`,changes:{playerId:p.id,quantity:c.quantity,price}});
  return h.peaches;
 }
-/** 洗心丹（2026-12-11 起按宗主要求）：一次付 naturePriceOf 羽币，已破壳、在家的灵宠按几率换一个新性格，不会和原来一样。
+/** 洗心丹（2026-12-11 起按宗主要求）：一次付 naturePriceOf 灵兽币，已破壳、在家的灵宠按几率换一个新性格，不会和原来一样。
  * 同一请求编号重发不重复扣费、不再换。 */
 export function petNature(s:State,a:Account,input:unknown,now:number,random:()=>number=Math.random){
  const c=petNatureInput.parse(input),p=member(s,a,'换性格'),pet=petOf(p,c.petId),price=naturePriceOf(s);
@@ -479,9 +479,9 @@ export function petNature(s:State,a:Account,input:unknown,now:number,random:()=>
  if(!pet.hatchedAt)fail('灵蛋还没有性格，破壳后再换');
  if(activeCapture(pet,now))fail('它被羁押在外，回来后再换');
  if(c.expectedPrice!==price)fail(`409: ${petNatureItem.name}价格已更新，请刷新后重新确认`);
- if(treasureBalance(s,p.id)<price)fail('囊中羽币不足');
+ if(petCoinBalance(s,p.id)<price)fail('囊中灵兽币不足');
  const from=natureOf(pet),to=drawNature(random(),from);
- appendTreasureLedger(s,{playerId:p.id,delta:-price,kind:'redeem',reason:petNatureItem.name,actor:a.id,at:now,requestId:c.requestId});
+ appendPetLedger(s,{playerId:p.id,delta:-price,kind:'redeem',reason:petNatureItem.name,actor:a.id,at:now,requestId:c.requestId});
  pet.nature=to;
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petNature',reason:`服下${petNatureItem.name}，性格从「${petNatures[from].name}」换成「${petNatures[to].name}」`,changes:{playerId:p.id,petId:pet.id,from,to,price}});
  return to;
@@ -512,7 +512,7 @@ export function petAscend(s:State,a:Account,input:unknown,now:number){
  return pet;
 }
 /** 破境丹：让破壳的灵宠马上升到下一阶（幼崽→成年→化形），不看局数和亲密，也不用化形丹。宗门赏赐存着的先用（useHeld），
- * 否则花羽币买了当场服下。2026-12-13 起（宗主）同一种的灵蛋也能当破境丹用（eggId）：那颗蛋没了，和喂掉一样，
+ * 否则花灵兽币买了当场服下。2026-12-13 起（宗主）同一种的灵蛋也能当破境丹用（eggId）：那颗蛋没了，和喂掉一样，
  * 宗主赠予的和孵化巢里的不能用。 */
 export function petBreak(s:State,a:Account,input:unknown,now:number){
  const c=petBreakInput.parse(input),p=member(s,a,'使用破境丹'),h=holding(p),pet=petOf(p,c.petId);
@@ -531,13 +531,13 @@ export function petBreak(s:State,a:Account,input:unknown,now:number){
  else if(c.useHeld){if(!(h.breaks??0))fail(`储物戒里没有${petBreakItem.name}`)}
  else{
   if(c.expectedPrice!==petBreakItem.price)fail(`409: ${petBreakItem.name}价格已更新，请刷新后重新确认`);
-  if(treasureBalance(s,p.id)<petBreakItem.price)fail('囊中羽币不足');
+  if(petCoinBalance(s,p.id)<petBreakItem.price)fail('囊中灵兽币不足');
  }
  home(pet,now);
  const from=petStage(pet);
  if(egg)removePet(h,egg,storageClock(s,p,now));
  else if(c.useHeld)h.breaks=(h.breaks??0)-1;
- else appendTreasureLedger(s,{playerId:p.id,delta:-petBreakItem.price,kind:'redeem',reason:petBreakItem.name,actor:a.id,at:now,requestId:c.requestId});
+ else appendPetLedger(s,{playerId:p.id,delta:-petBreakItem.price,kind:'redeem',reason:petBreakItem.name,actor:a.id,at:now,requestId:c.requestId});
  if(pet.grownAt)pet.ascendedAt=now;else pet.grownAt=now;
  evolved(pet,now);
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBreak',reason:egg?'用同种灵蛋破境':'服下破境丹',changes:{playerId:p.id,kind:pet.kind,petId:pet.id,from,to:petStage(pet),requestId:c.requestId,...(egg?{eggId:egg.id}:c.useHeld?{held:true}:{price:petBreakItem.price})}});
@@ -640,7 +640,7 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
 }
 /** 喂同种灵宠（2026-12-10 起按宗主要求）：把一只重复的灵宠或灵蛋喂给同一种的另一只已破壳灵宠，它加 petFeedAffinity 亲密（同种灵蛋翻倍，feedGainOf），
  * 沿用逐级递增的升级曲线，不保底升一级，喂掉的那只没了，腾出储物戒一格。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。 */
-/** 卖蛋：没破壳的灵蛋卖回宗门，得买价一半的羽币（eggSellPriceOf），储物戒空出一格；孵化巢里的也能卖（孵化进度一起没了）。
+/** 卖蛋：没破壳的灵蛋卖回宗门，得买价一半的灵兽币（eggSellPriceOf），储物戒空出一格；孵化巢里的也能卖（孵化进度一起没了）。
  * 宗主赠予的不能卖。同一请求编号重发只算一次。 */
 export function petEggSell(s:State,a:Account,input:unknown,now:number){
  const c=petEggSellInput.parse(input),p=member(s,a,'卖蛋'),h=holding(p);
@@ -652,7 +652,7 @@ export function petEggSell(s:State,a:Account,input:unknown,now:number){
  if(egg.source==='raid')fail('首领战奖励的灵蛋不能卖');
  const price=eggSellPriceOf(s,egg);
  removePet(h,egg,storageClock(s,p,now));if(h.nest===egg.id)h.nest=undefined;
- appendTreasureLedger(s,{playerId:p.id,delta:price,kind:'refund',reason:'卖灵蛋',actor:a.id,at:now,requestId:c.requestId});
+ appendPetLedger(s,{playerId:p.id,delta:price,kind:'refund',reason:'卖灵蛋',actor:a.id,at:now,requestId:c.requestId});
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petEggSell',reason:'卖灵蛋',changes:{playerId:p.id,petId:egg.id,kind:egg.kind,price,...(egg.price!==undefined?{paid:egg.price}:{}),requestId:c.requestId}});
 }
 /** 孵化巢里的蛋也能喂（2026-12-13 宗主）；当破境丹用仍要先拿出来（forBreak）。 */

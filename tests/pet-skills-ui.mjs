@@ -48,7 +48,7 @@ try{
  assert.ok(spend('sanmei').props.disabled);
  assert.equal(spend('sanmei').props['aria-label'],'修炼三昧真火到 Lv.3，需 3 颗悟道丹，有 1 颗');
  assert.match(text(spend('sanmei')),/还差 2 颗/);
- assert.match(page(),/斗法结算 · 以大欺小.*不看招式等级.*胜利羽币折扣.*每高满 3 级.*30 个百分点.*3–5 级 70%.*6–8 级 40%.*9–11 级 10%.*12 级及以上为 0/);
+ assert.match(page(),/斗法结算 · 以大欺小.*不看招式等级.*胜利灵兽币折扣.*每高满 3 级.*30 个百分点.*3–5 级 70%.*6–8 级 40%.*9–11 级 10%.*12 级及以上为 0/);
  // 携带技能: four at most; from v25 换技能 picks all four, 普通攻击 among them (or not)
  const choices=[{id:'basic',name:'抓挠'},{id:'spark',name:'火星'},{id:'foxfire',name:'狐火'},{id:'ember',name:'浴火'},{id:'sanmei',name:'三昧真火'},{id:'pojun',name:'破军'}];
  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{...fox,stage:'ascend'},learning:learning(1,{f1:{skills:{},arts:['sanmei','pojun'],artOn:'sanmei',equipped:['sanmei'],carried:['basic','foxfire','ember','sanmei'],choices}}),open,busy:false})));
@@ -219,11 +219,11 @@ try{
  const souls=ui.root.findByProps({'aria-label':'七道被动魂印'});assert.equal(souls.findAllByType('li').length,7);assert.equal(souls.findAllByType('button').length,0);assert.ok(text(souls).includes('不占四个主动技能位'));assert.ok(page().includes('圣灵魔闪光 Lv.1'));
  await act(()=>ui.unmount());
  // the 商店 card: buy several at once at the price shown
- const data={treasureShop:{balance:100,pets:{battle:{learning:learning(58,{})}}}};
+ const data={treasureShop:{balance:0,petBalance:100,pets:{battle:{learning:learning(58,{})}}}};
  await act(()=>{ui=renderer.create(React.createElement(WisdomCard,{data,open,busy:false}))});
  assert.ok(page().includes('持有 58 颗'));await act(()=>button('买下').props.onClick());
  assert.equal(opened.at(-1).action,'petWisdomBuy');assert.equal(opened.at(-1).fields[0].max,2,'room for two more');assert.deepEqual(opened.at(-1).mapped,{quantity:2,expectedPrice:30});
- await act(()=>ui.update(React.createElement(WisdomCard,{data:{treasureShop:{balance:100,pets:{battle:{learning:learning(60,{})}}}},open,busy:false})));assert.ok(button('最多存 60 颗').props.disabled);
+ await act(()=>ui.update(React.createElement(WisdomCard,{data:{treasureShop:{balance:0,petBalance:100,pets:{battle:{learning:learning(60,{})}}}},open,busy:false})));assert.ok(button('最多存 60 颗').props.disabled);
  await act(()=>ui.unmount());
  console.log('PASS pet skills ui: levels and costs, locked moves, 秘术 to learn and carry, too few pills, babies, buying 悟道丹');
 }finally{globalThis.IS_REACT_ACT_ENVIRONMENT=prior}

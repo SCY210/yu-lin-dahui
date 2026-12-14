@@ -6,7 +6,7 @@ import type {Profile} from './domain/tarn';
 import type {TarnRewards} from './domain/tarn-rewards';
 import {zoneNames} from './domain/tarn-depths';
 import {loadClubState} from './club-maintenance';
-import {appendTreasureLedger,treasureBalance} from './domain/treasure-ledger';
+import {appendPetLedger,petCoinBalance} from './domain/treasure-ledger';
 import {RequestError} from './request-body';
 import {committed,raw,save} from './store';
 import {parseStoredObject,PersistenceError} from './persistence-payload';
@@ -61,7 +61,7 @@ function decode(payload:string){
   throw new PersistenceError('tarn');
  return rec;
 }
-// 只返回该账号的本局和个人奖励。羽币以群组账本为准，不将试玩余额带到正式环境。
+// 只返回该账号的本局和个人奖励。灵兽币以群组账本为准，不将试玩余额带到正式环境。
 function view(record:RecordV1,versions:TarnVersions){
  const {state,entry,rules,steps}=record;
  return {id:entry.id,rules,next:steps.length,run:state.run,readyAt:state.readyAt,coins:state.coins,
@@ -105,8 +105,8 @@ async function start(userId:string,input:Enter,versions:TarnVersions){
   const now=Date.now(),state=record?.state??rules.fresh();
   if(state.readyAt>now)return invalid('副本仍在冷却');
   rules.refresh(state);
-  Object.assign(state,{lead:input.lead,ally:input.ally,zone:input.zone,balance:treasureBalance(previous,player)});
-  if(state.balance<rules.fee)return invalid('囊中羽币不足');
+  Object.assign(state,{lead:input.lead,ally:input.ally,zone:input.zone,balance:petCoinBalance(previous,player)});
+  if(state.balance<rules.fee)return invalid('囊中灵兽币不足');
   if(versions.lockLoadout?.(state,member,versions.current,previous.settings.petStudio,now)!==true)throw new RequestError('灵宠阵容或配招已变化，请重新确认',409);
   const before=state.balance;
   if((input.rewardRevision??0)!==(previous.settings.tarnRewards?.revision??0))return invalid('落羽潭奖励已调整，请重新同步后确认入潭');
@@ -115,8 +115,8 @@ async function start(userId:string,input:Enter,versions:TarnVersions){
   state.balance=0;
   const next:RecordV1={v:1,rules:versions.current,entry:input,state,steps:[]};
   const copy={...previous,treasureLedger:previous.treasureLedger.slice()};
-  appendTreasureLedger(copy,{playerId:player,kind:'redeem',delta:-rules.fee,at:now,reason:'落羽潭入场',actor:userId,requestId:key});
-  // CAS 不符时利用 payload 的 NOT NULL 约束回滚整个批次，包括提交号和羽币流水。
+  appendPetLedger(copy,{playerId:player,kind:'redeem',delta:-rules.fee,at:now,reason:'落羽潭入场',actor:userId,requestId:key});
+  // CAS 不符时利用 payload 的 NOT NULL 约束回滚整个批次，包括提交号和灵兽币流水。
   const guard=raw().prepare(`INSERT INTO settings(id,payload) VALUES(?,CASE WHEN
    (SELECT payload FROM settings WHERE id=?) IS ? AND EXISTS(SELECT 1 ${membership} AND p.id=?
     AND COALESCE(json_extract(c.payload,'$.tarnRewards.revision'),0)=?)

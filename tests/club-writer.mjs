@@ -36,7 +36,7 @@ try{
  const {s}=api.club(14,16);now=s.events.at(-1).end+86400000;
  let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
  s.players.forEach(p=>{p.pets={items:Array.from({length:3},(_,k)=>({id:`${p.id}-${k}`,kind:kinds[Math.floor(rnd()*10)],source:'draw',at:now-40*86400000,hatchedAt:now-40*86400000,grownAt:now-30*86400000,affinity:api.affinityFor(12,'fire'),curve:3})),carry:[{petId:`${p.id}-0`,at:now-30*86400000}]};
-  api.appendTreasureLedger(s,{playerId:p.id,delta:500,kind:'grant',reason:'b',actor:'p0',at:now-1000,requestId:crypto.randomUUID()})});
+  api.appendTreasureLedger(s,{playerId:p.id,delta:500,kind:'grant',reason:'b',actor:'p0',at:now-1000,requestId:crypto.randomUUID()});api.appendTreasureLedger(s,{playerId:p.id,delta:500,kind:'grant',currency:'pet',reason:'b',actor:'p0',at:now-1000,requestId:crypto.randomUUID()})});
  const member=s.accounts[3],other=s.accounts[4];
  const here=database(),there=database();
  for(const d of [here,there]){fixture.env.DB=d.db;await api.save(structuredClone(s),'seed',api.emptyState());for(const key of ['owner-request:correct-thursday-oct8-date:v1','owner-request:thursday-six-equal-337:v1']){const prior=await api.load();await api.save(structuredClone(prior),key,prior)}}

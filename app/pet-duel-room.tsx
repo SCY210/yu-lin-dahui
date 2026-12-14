@@ -152,7 +152,7 @@ export function Fight({view,left,send,onClose,battle=false,practice}:FightProps)
   </div>}
   <div className="pd-sides"><Side bv={st.bv} pets={mine.pets} active={mine.active} mine owner=""/><Side bv={st.bv} pets={theirs.pets} active={theirs.active} mine={false} owner={view.names[them]}/></div>
   {st.end&&playing?<p className="pd-turn">胜负揭晓中……</p>:st.end?<div className={'pd-result '+(st.end.winner===you?'win':'lose')}><b>{st.end.winner===you?'你赢了！':'你输了。'}</b>
-    <span>{duelEndText[st.end.reason]}{view.settled&&view.coins&&st.end.winner===you?`，得 ${view.coins} 羽币`:''}{view.settled&&st.end.winner===you?battle?'。'+teamReturn(mine.pets.map(x=>x.f),theirs.pets.map(x=>x.f),st.bv):'。没倒下的灵宠回复上限 50% 的气血':''}</span>
+    <span>{duelEndText[st.end.reason]}{view.settled&&view.coins&&st.end.winner===you?`，得 ${view.coins} 灵兽币`:''}{view.settled&&st.end.winner===you?battle?'。'+teamReturn(mine.pets.map(x=>x.f),theirs.pets.map(x=>x.f),st.bv):'。没倒下的灵宠回复上限 50% 的气血':''}</span>
     {practice?<><small>仅供练习，不计战绩和奖励</small><div className="pet-actions">
      {practice.again}
      <button type="button" className="ghost" onClick={onClose}>调整阵容</button>

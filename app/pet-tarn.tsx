@@ -26,7 +26,7 @@ function Guide({done,lead}:{done:()=>void;lead?:T.Companion}){
   ['出一招，蓄羽势','出招就能积攒 1 格羽势。没带普攻也能打，治疗和防御同样算出招。',move+' · 出招'],
   ['红光亮起，接住重击','敌人即将重击。点回羽免伤反击，再积攒 2 格羽势。回羽独立于灵宠配招。','回羽 · 挡住重击'],
   ['三格满，下招落羽','现在点任意自身招式，落羽会自动追加伤害，还能挡住重击。','落羽 · '+move],
-  ['灯已点亮，潭门已开','正式入潭一次扣 10 羽币，三波共用。结算冷却 15 分钟。拿不准时，先用自己的灵宠免费试炼。','前往潭边']
+  ['灯已点亮，潭门已开','正式入潭一次扣 10 灵兽币，三波共用。结算冷却 15 分钟。拿不准时，先用自己的灵宠免费试炼。','前往潭边']
  ];
  return <div className="ty-guide">
   <div className="ty-lantern"><span>✧</span></div>
@@ -77,7 +77,7 @@ export default function TarnPage({actor,balance,exit,legacy,selected,rewards,exc
  }
  const go=(s:Scene)=>()=>setScene(s);
  const heading=result?(g.trial?'试炼结果':'本局战果'):titles[scene];
- const hint=!open?'通关'+T.zones[zone-1]?.name+'后开放':!lead?'灵蛋尚未破壳':left?'冷却 '+remaining(left):balance<T.cost?'羽币不足':null;
+ const hint=!open?'通关'+T.zones[zone-1]?.name+'后开放':!lead?'灵蛋尚未破壳':left?'冷却 '+remaining(left):balance<T.cost?'灵兽币不足':null;
  const nav=<header className="ty-bar"><button onClick={back} disabled={g.busy}>‹ {!result&&scene==='home'?'返回副本':'返回'}</button>
   <strong>{scene==='home'&&!result?'':heading}</strong><span>{p.coins} 月羽</span></header>;
  const intro=scene==='guide'&&!result&&!r;
@@ -103,7 +103,7 @@ export default function TarnPage({actor,balance,exit,legacy,selected,rewards,exc
        <p>本次没有掉落，保留每日加赠与保底进度。入场费不退。</p>}
       {!victory&&!result.quit&&<p>{result.wave===2&&result.zone>=2?(deepZone(result.zone)?.hint??'先强化羽印，在 9 回合内多次触发落羽。'):'看到重击先回羽，气血不足时优先选择灵泉或甘露。'}</p>}
       </div></div>
-      {!g.trial&&<p className="ty-note">本局已扣 10 羽币 · {left?'剩余冷却 '+remaining(left):'冷却结束'}</p>}
+      {!g.trial&&<p className="ty-note">本局已扣 10 灵兽币 · {left?'剩余冷却 '+remaining(left):'冷却结束'}</p>}
       <button className="ty-main" onClick={home}>回到潭边</button>
      </div>:intro?<Guide done={guideDone} lead={lead}/>:camp?
      <section className="ty-camp">
@@ -111,7 +111,7 @@ export default function TarnPage({actor,balance,exit,legacy,selected,rewards,exc
       <div className="ty-dock">
        <div className="ty-daily"><span>{T.tides[cal.tide][0]} · {T.tides[cal.tide][1]}</span><b>加赠 {visibleProfile.bonus} 次</b></div>
        <button className="ty-main" onClick={go('prepare')}>整装入潭　›</button>
-       <small>{left?'冷却 '+remaining(left)+' · 可免费试炼':'确认才扣 10 羽币 · 三波共用 · 冷却 15 分钟'}</small>
+       <small>{left?'冷却 '+remaining(left)+' · 可免费试炼':'确认才扣 10 灵兽币 · 三波共用 · 冷却 15 分钟'}</small>
        <div className="ty-menu">
         <button onClick={go('prizes')}><i>✧</i>奖励一览</button>
         <button onClick={go('stamps')}><i>❖</i>羽印</button>
@@ -126,13 +126,13 @@ export default function TarnPage({actor,balance,exit,legacy,selected,rewards,exc
        scene==='shop'?<Store g={{...g,progress:visibleProfile}} back={home}/>:scene==='stamps'?<Stamps g={g} back={home}/>:
        scene==='log'?<><div className="ty-scroll">{!p.log.length&&<p className="ty-sheet">尚无战果。正式入潭后记录最近 12 局。</p>}
         {p.log.map(item=><div className="ty-row" key={item.at}><span>{T.zones[item.zone].name} · {item.win?'通关':item.quit?'放弃':'落败'}<small>{new Date(item.at).toLocaleString('zh-CN',{timeZone:'Europe/Madrid'})}</small></span><b>+{item.gain} 月羽</b></div>)}</div><button onClick={home}>回到潭边</button></>:
-       scene==='confirm'?<div className="ty-buy"><small>正式入潭 · {z.name}</small><h2>花费 10 羽币</h2>
-        <p>{lead?.name}{ally?' 与 '+ally.name:' · 单宠'}　余额 {balance} 羽币</p>
+       scene==='confirm'?<div className="ty-buy"><small>正式入潭 · {z.name}</small><h2>花费 10 灵兽币</h2>
+        <p>{lead?.name}{ally?' 与 '+ally.name:' · 单宠'}　余额 {balance} 灵兽币</p>
         <p>通关可得 {prize.moons} 月羽、至少 {prize.marks} 枚羽印{prize.bonus?'（含加赠）':''}。</p>
         <p>一局三波，成功、失败或放弃后冷却 15 分钟。失败或放弃不退费，没有掉落。</p>
         {young&&<p className="ty-danger">{depth?'建议佩戴两枚三阶羽印，可先免费试炼。':'当前羽印还不足以在九回合内击破月渊首领，建议先免费试炼。'}</p>}
         {!g.persistent&&<p>本机无法保存草稿，离开后只能恢复到最近一波。</p>}
-        <button className="ty-main" disabled={!canPay} onClick={()=>enter(false)}>{g.busy?'正在确认…':'确认入潭 · 10 羽币'}</button>
+        <button className="ty-main" disabled={!canPay} onClick={()=>enter(false)}>{g.busy?'正在确认…':'确认入潭 · 10 灵兽币'}</button>
         <button disabled={g.busy} onClick={back}>再想想</button></div>:
        <><div className="ty-switch ty-zones" role="group" aria-label="选择潭境">
          {T.zones.map((x,i)=><button key={x.name} aria-pressed={zone===i} onClick={()=>setZone(i)}>
@@ -143,7 +143,7 @@ export default function TarnPage({actor,balance,exit,legacy,selected,rewards,exc
           ['入潭','带自己已破壳的灵宠，可先免费试炼任一境，不领奖、不解锁。正式通关前一境才解锁下一境。'],
           ['阵容','主战一只，可再带一只协战一次。深层建议佩戴两枚高阶羽印。'],
           ['读招',depth?'看高亮节拍，重击时留意回羽是否可用。羽势满三格，下一次主动招式触发落羽，协战不触发。':'看敌方下一招，重击时留意回羽是否可用；攒满三格羽势后，用主动招式触发落羽。'],
-          ['结算',`正式一局三波，入场 ${T.cost} 羽币。胜得月羽和羽印，失败或放弃不退费、无掉落。结局后冷却 ${T.rest/60000} 分钟，不扣正式气血。`]
+          ['结算',`正式一局三波，入场 ${T.cost} 灵兽币。胜得月羽和羽印，失败或放弃不退费、无掉落。结局后冷却 ${T.rest/60000} 分钟，不扣正式气血。`]
          ]}/>
          <div className={'ty-sheet'+(depth?' ty-depth'+(zone===mirrorZone?' mirror':''):'')}>
           <small>第 {zone+1} 境　·　{p.wins[zone]??0} 胜</small>
@@ -164,9 +164,9 @@ export default function TarnPage({actor,balance,exit,legacy,selected,rewards,exc
         </div>
         <div className="ty-enter">
          <button disabled={!lead||g.busy} onClick={()=>enter(true)}>免费试炼</button>
-         <button className="ty-main" disabled={!canPay} onClick={go('confirm')}>{hint||'入潭 · 10 羽币'}</button>
+         <button className="ty-main" disabled={!canPay} onClick={go('confirm')}>{hint||'入潭 · 10 灵兽币'}</button>
         </div>
-        <small className="ty-note">试炼不消耗羽币，无掉落，不计冷却。</small></>}
+        <small className="ty-note">试炼不消耗灵兽币，无掉落，不计冷却。</small></>}
      </section>}
    </div>}
  </div>;

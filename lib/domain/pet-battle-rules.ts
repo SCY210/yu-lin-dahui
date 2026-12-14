@@ -23,7 +23,7 @@ export const shanhaiCollectionSince=54;
 export {shanhaiWaterSince,shanhaiTrialWaterSince};
 export const arceusOpeningSince=56;
 export const chaolingSince=58;
-/** v61 只更新出征胜利羽币：赢方每高满 3 级少 30 个百分点。开局版本随房间和战报保存。 */
+/** v61 只更新出征胜利灵兽币：赢方每高满 3 级少 30 个百分点。开局版本随房间和战报保存。 */
 export const levelStride={since:61,every:3,tenths:3} as const;
 /** v64 雷纹白虎的本命虎踞只保到自己的下回合，并把蓄力限定在下一次实际施招内。 */
 export const tigerCrouch={since:64,ward:.2,power:1.5} as const;
@@ -291,14 +291,14 @@ export function msToReach(hp:number,to:number,max:number,rate:number,now:number,
  return Math.ceil(t+need-now);
 }
 export type BattlePotion=keyof typeof battlePotions;
-/** 以大欺小（2026-12-10 起按宗主要求）：高品阶打赢低品阶，击倒羽币和亲密只给这么多：高一阶一半，高两阶三分之一。 */
+/** 以大欺小（2026-12-10 起按宗主要求）：高品阶打赢低品阶，击倒灵兽币和亲密只给这么多：高一阶一半，高两阶三分之一。 */
 export const bullyShare=[1,1/2,1/3] as const;
 /** The share of the rewards for a winner of `winner` stage over a loser of `loser` stage. */
 export const winShare=(winner:FightStage,loser:FightStage)=>bullyShare[Math.max(0,Math.min(2,stageRank[winner]-stageRank[loser]))];
-/** 打等级比自己低的（v19 起，2026-12-11 宗主）：赢家每比输家高 1 级，击倒羽币、亲密和赢了回血少一成，高 10 级以上就都没有，
+/** 打等级比自己低的（v19 起，2026-12-11 宗主）：赢家每比输家高 1 级，击倒灵兽币、亲密和赢了回血少一成，高 10 级以上就都没有，
  * 也不得战意。和以大欺小（品阶）相乘。 */
 export const levelBully={since:19,per:0.1};
-/** v21 (2026-12-11 宗主: 只有相差 10 级或高一个品阶才开始减少)：高不到 10 级照拿满（击倒 10 羽币、回复上限 50% 气血），
+/** v21 (2026-12-11 宗主: 只有相差 10 级或高一个品阶才开始减少)：高不到 10 级照拿满（击倒 10 灵兽币、回复上限 50% 气血），
  * 从高 10 级起每级少一成：高 10 级九成，高 19 级以上就都没有。品阶的以大欺小照旧相乘。 */
 export const levelGrace={since:21,free:9};
 export const levelShare=(winner:number,loser:number,v:number)=>{
@@ -309,7 +309,7 @@ export const levelShare=(winner:number,loser:number,v:number)=>{
 type RewardRank={stage:FightStage;level:number};
 /** 亲密、战意、胜后回血与出征败扣沿用原等级和品阶规则。 */
 export const rewardShare=(winner:RewardRank,loser:RewardRank,v:number)=>winShare(winner.stage,loser.stage)*levelShare(winner.level,loser.level,v);
-// 胜利羽币单独折算。每档以十分位计，品阶为 1、1/2、1/3；乘积可用整数份数 / 60 精确表示。
+// 胜利灵兽币单独折算。每档以十分位计，品阶为 1、1/2、1/3；乘积可用整数份数 / 60 精确表示。
 function winCoinUnits(winner:RewardRank,loser:RewardRank){
  const steps=Math.floor(Math.max(0,winner.level-loser.level)/levelStride.every);
  const tenths=Math.max(0,10-levelStride.tenths*steps);
@@ -320,10 +320,10 @@ export const winCoinsShare=(winner:RewardRank,loser:RewardRank,v:number)=>
 /** 净击倒先合计再取整（45 × 70% → 32，两只共 63）；旧版保留原来的运算顺序。 */
 export const winCoinsAmount=(base:number,winner:RewardRank,loser:RewardRank,v:number,count=1)=>
  v<levelStride.since?Math.round(base*rewardShare(winner,loser,v)*count):Math.round(base*count*winCoinUnits(winner,loser)/60);
-/** 斗法输了扣羽币（v19 起，2026-12-11 宗主）：只有出征的一方输了才扣（守家输了不扣），扣 coins × rewardShare（赢家是对方：
+/** 斗法输了扣灵兽币（v19 起，2026-12-11 宗主）：只有出征的一方输了才扣（守家输了不扣），扣 coins × rewardShare（赢家是对方：
  * 被比自己高很多的打输了扣得少，以下犯上输了扣满），营救不扣；囊中不够就扣到 0 为止。 */
 export const loseFine={since:19,coins:5};
-/** 宗主可改的斗法奖励（2026-12-11 宗主，lib/domain/pet-battle.ts rewardsOf）：击倒羽币、赢了加的亲密、进攻方输了扣的羽币；
+/** 宗主可改的斗法奖励（2026-12-11 宗主，lib/domain/pet-battle.ts rewardsOf）：击倒灵兽币、赢了加的亲密、进攻方输了扣的灵兽币；
  * 击倒和全胜按 winCoinsAmount，亲密和败扣按 rewardShare 折算。不改的用默认值（battleSpirit.knockout、battleSpirit.affinity、loseFine.coins）。 */
 export type BattleRewards={knockout:number;affinity:number;fine:number;winWindows?:import('./pet-win-windows').PetWinWindow[]};
 export const battleRewardRange={knockout:[0,1000],affinity:[0,100],fine:[0,1000]} as const;

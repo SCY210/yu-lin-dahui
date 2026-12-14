@@ -44,9 +44,9 @@ export function bossFighter(b:Pick<RaidBoss,'kind'|'name'|'level'|'max'|'hp'|'bo
 /** 不能秒杀（2026-12-11 宗主）：气血还有一半以上的灵宠，首领一招打不倒它，最少留 1 点；
  * 大伤害照样打出来，只是不会一下就倒，人人都能多打几回合。狂暴和会心也一样。只管首领打灵宠。 */
 export const raidSurvive=0.5;
-/** 首领战奖励：前 10 名的羽币，第 11 名起每人 rest；第 2–6 名另有一颗护法灵蛋，第 1 名是白泽灵蛋 */
+/** 首领战奖励：前 10 名的灵兽币，第 11 名起每人 rest；第 2–6 名另有一颗护法灵蛋，第 1 名是白泽灵蛋 */
 export const raidPrizes={coins:[200,150,120,100,80,70,60,50,40,30],rest:20,guardianEggRanks:[2,6]} as const;
-/** 一场首领战的奖励（2026-12-11 宗主可以改）：coins 从第 1 名起的羽币，之后每人 rest；第 eggs[0]–eggs[1] 名各一颗护法灵蛋，
+/** 一场首领战的奖励（2026-12-11 宗主可以改）：coins 从第 1 名起的灵兽币，之后每人 rest；第 eggs[0]–eggs[1] 名各一颗护法灵蛋，
  * 第 lead[0]–lead[1] 名各一颗白泽灵蛋（2026-12-12 宗主也能改；[0,0] 是不发，两段名次不重叠）。没改过就是 raidPrizes，
  * 白泽灵蛋给第 1 名；改奖励以前存下的没有 lead，也是第 1 名。 */
 export type RaidReward={coins:number[];rest:number;eggs:[number,number];lead?:[number,number]};

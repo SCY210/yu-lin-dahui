@@ -28,14 +28,14 @@ function BattleLine({b,play,active}:{b:Log;play:()=>void;active:boolean}){
  // coins 是胜方入账（已含全胜加奖），fine 是败方实扣。不能把别人的奖励算成自己的。
  const delta=won?b.coins:-(b.fine??0);
  const when=stamp.format(b.at);
- const note=won&&b.outsideWinWindow?'开场不在奖励时段，未发胜利羽币':won&&b.coinsLimited?'已按每日胜利羽币上限结算':'';
+ const note=won&&b.outsideWinWindow?'开场不在奖励时段，未发胜利灵兽币':won&&b.coinsLimited?'已按每日胜利灵兽币上限结算':'';
  const rescued=b.rescue?(side===0?(won?'救回来了':'没能救回'):(won?'守住了':'被对方救走了')):'';
  return <li className={won?'win':'lose'}>
   <div className="pj-score">
    <strong>{won?'胜':'负'}</strong>
    <span>{mode}</span>
    <time dateTime={new Date(b.at).toISOString()}>{when}</time>
-   <span className="pj-coins" data-delta={delta>0?'gain':delta<0?'cost':'none'}>{delta>0?'+':''}{delta} <span>羽币</span></span>
+   <span className="pj-coins" data-delta={delta>0?'gain':delta<0?'cost':'none'}>{delta>0?'+':''}{delta} <span>灵兽币</span></span>
   </div>
   <div className="pj-pair">
    <div className="pj-side">

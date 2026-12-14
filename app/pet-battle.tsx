@@ -81,10 +81,10 @@ export function PetVitals({pet,battle,balance,open,busy,feed}:{pet:Pet;battle:Ba
  const held=battle.potionsHeld??{heal:0,revive:0};
  const take=(kind:'heal'|'revive')=>{const p=battle.potions[kind],own=held[kind]>0,effect=kind==='heal'?`让它马上回复 ${Math.round(battleRecovery.heal*100)}% 气血`:`让它马上回满气血${v.wounded?'并解除重伤，下一场活动照常陪你':''}`;
   open(`服用${p.name}`,'petPotion',own?{petId:pet.id,kind,useHeld:true}:{petId:pet.id,kind,expectedPrice:p.price},[],x=>own?{petId:x.petId,kind:x.kind,useHeld:true}:{petId:x.petId,kind:x.kind,expectedPrice:x.expectedPrice},
-   (own?`用一颗存着的${p.name}（还有 ${held[kind]} 颗），`:`花 ${p.price} 羽币，`)+effect+(own?'。':`。囊中现有 ${count(balance)} 羽币。`))};
- const label2=(kind:'heal'|'revive')=>held[kind]>0?`服${battle.potions[kind].name}（存 ${held[kind]} 颗）`:`${battle.potions[kind].name} · ${battle.potions[kind].price} 羽币`;
+   (own?`用一颗存着的${p.name}（还有 ${held[kind]} 颗），`:`花 ${p.price} 灵兽币，`)+effect+(own?'。':`。囊中现有 ${count(balance)} 灵兽币。`))};
+ const label2=(kind:'heal'|'revive')=>held[kind]>0?`服${battle.potions[kind].name}（存 ${held[kind]} 颗）`:`${battle.potions[kind].name} · ${battle.potions[kind].price} 灵兽币`;
  // under the icon: what is held, else the price, else why it cannot be taken
- const sub=(kind:'heal'|'revive',why:string)=>why||(held[kind]>0?`存 ${held[kind]}`:balance<battle.potions[kind].price?'羽币不够':`${battle.potions[kind].price} 羽币`);
+ const sub=(kind:'heal'|'revive',why:string)=>why||(held[kind]>0?`存 ${held[kind]}`:balance<battle.potions[kind].price?'灵兽币不够':`${battle.potions[kind].price} 灵兽币`);
  const pills=!full||v.wounded;
  // 回元丹（petBuff）还剩多久：回血 ×2
  const regenLeft=Math.max(0,(battle.buffsOn?.regen??0)-now);
@@ -97,7 +97,7 @@ export function PetVitals({pet,battle,balance,open,busy,feed}:{pet:Pet;battle:Ba
    {regenLeft>0&&!full?` 回元丹生效中（还剩约 ${waitText(regenLeft)}），回气血 ×2。`:''}
    {v.recovering?` 气血回到 ${recoverLine(v.max)}（${Math.round(recoverShare*100)}%）之前，别人不能挑战它。`:''}
    {!v.recovering&&v.guardRecovering?` 守家休养中：气血回到 ${guardRecoveryLine(v.max)}（${Math.round(guardRecoveryShare*100)}%）就能再守家；气血达到 ${Math.round(sortieShare*100)}% 仍可主动出征。`:''}
-   {v.spirit?` 带着战意：下一场活动陪伴羽币 ×${battleSpirit.companion}、天赋羽币 ×${battleSpirit.talent}，每赢一局多 ${battleSpirit.seasonPoints} 季度积分。`:''}</p>
+   {v.spirit?` 带着战意：下一场活动陪伴羽币 ×${battleSpirit.companion}、天赋灵兽币 ×${battleSpirit.talent}，每赢一局多 ${battleSpirit.seasonPoints} 季度积分。`:''}</p>
   {/* 整齐一点 (宗主 2026-12-11): full and unhurt, neither pill can be taken, so no pills. 2026-12-13: the pills are icons,
       in one row with 灵果、蟠桃 and feeding (feed, from the pet panel) */}
   {(pills||feed)&&<div className="pet-tray" role="group" aria-label="喂养和服药">{feed}
@@ -128,16 +128,16 @@ export function stakes(mine:Rank,theirs:Rank,fineBase?:number,manual=false){
  // 只提示实际触发折扣的等级差。自己出招按团体结算，按缺失气血而非气血上限回血。
  const ds=stageRank[mine.stage]-stageRank[theirs.stage],dl=mine.level-theirs.level,gap=[ds>0?`高 ${ds} 阶`:'',dl>=levelStride.every?`高 ${dl} 级`:''].filter(Boolean).join('、');
  const heal=manual?`回复缺失气血的 ${rewardPercent(s)}`:`回复上限 ${rewardPercent(winnerMaxShare*s)} 的气血`;
- const win=coins!==s?`你比对方${gap}，赢了击倒羽币按 ${rewardPercent(coins)} 算。亲密按 ${rewardPercent(s)} 算，得战意，${heal}。`:
-  s>=1?`赢了得到战意，还能${heal}。`:s<=0?`你比对方${gap}，赢了没有战意、击倒羽币和亲密，也不回血。`:`你比对方${gap}，赢了击倒羽币、亲密和回血只有平常的 ${rewardPercent(s)}（${heal}）。`;
- return win+(fine?`输了扣 ${fine} 羽币。`:'输了不扣羽币。');
+ const win=coins!==s?`你比对方${gap}，赢了击倒灵兽币按 ${rewardPercent(coins)} 算。亲密按 ${rewardPercent(s)} 算，得战意，${heal}。`:
+  s>=1?`赢了得到战意，还能${heal}。`:s<=0?`你比对方${gap}，赢了没有战意、击倒灵兽币和亲密，也不回血。`:`你比对方${gap}，赢了击倒灵兽币、亲密和回血只有平常的 ${rewardPercent(s)}（${heal}）。`;
+ return win+(fine?`输了扣 ${fine} 灵兽币。`:'输了不扣灵兽币。');
 }
 /** 自己出招 (宗主 2026-12-13): what changes when the attacker picks every move in the 约战 room. */
 export const manualNote=(n:number)=>`自己出招：在约战房间里每一招自己选，每招 20 秒，没选就自动帮你出；离开房间 20 秒，剩下的自动打完。对方的灵宠自动出招。用约战的规则（克制 ×1.3），${n>1?'每边一次一只在场，倒下了换下一只。':'一只对一只。'}只占 1 次出征次数；赢的一方上场的按原规则回复缺失气血，输的一方倒下的重伤。`;
 export function askChallenge(open:CardContext['open'],battle:BattleView,mine:Pet,v:Fighter,o:Opponent,manual=false){
  const rewardNote=winPrompt(battle.rewards?.winWindows,battle.rewards?.fine);
  if(manual)return open('自己出招 · 单挑','petBattle',{targetId:o.playerId,petId:mine.id,manual:true},[],x=>({targetId:x.targetId,petId:x.petId,manual:true}),
-  rewardNote+`派「${mine.name||label(mine.kind)}」（${petStageNames[mine.stage]} Lv.${mine.level}，气血 ${v.hp}/${v.max}）去挑战 ${o.name} 的${label(o.kind)}（${petStageNames[o.stage]} Lv.${o.level}，气血 ${o.hp}/${o.max}）。${battleElementLabel(mine.kind as never)}对${battleElementLabel(o.kind as never)}，${relation(mine.kind,o.kind)}。${leadNote(mine,o.speed)}${manualNote(1)}在奖励时段开场，击倒对方的基础奖励是 ${battle.rewards?.knockout??battleSpirit.knockout} 羽币。${stakes({stage:mine.stage as FightStage,level:mine.level},{stage:o.stage,level:o.level},battle.rewards?.fine,true)}出征次数还剩 ${sortiesOf(battle).left}/${battle.limits.sortieCap}。`);
+  rewardNote+`派「${mine.name||label(mine.kind)}」（${petStageNames[mine.stage]} Lv.${mine.level}，气血 ${v.hp}/${v.max}）去挑战 ${o.name} 的${label(o.kind)}（${petStageNames[o.stage]} Lv.${o.level}，气血 ${o.hp}/${o.max}）。${battleElementLabel(mine.kind as never)}对${battleElementLabel(o.kind as never)}，${relation(mine.kind,o.kind)}。${leadNote(mine,o.speed)}${manualNote(1)}在奖励时段开场，击倒对方的基础奖励是 ${battle.rewards?.knockout??battleSpirit.knockout} 灵兽币。${stakes({stage:mine.stage as FightStage,level:mine.level},{stage:o.stage,level:o.level},battle.rewards?.fine,true)}出征次数还剩 ${sortiesOf(battle).left}/${battle.limits.sortieCap}。`);
  open('派灵宠出征','petBattle',{targetId:o.playerId,petId:mine.id},[],x=>({targetId:x.targetId,petId:x.petId}),
   rewardNote+`派「${mine.name||label(mine.kind)}」（${petStageNames[mine.stage]} Lv.${mine.level}，气血 ${v.hp}/${v.max}）去挑战 ${o.name} 的${label(o.kind)}${o.standIn?'（带着的那只重伤了，由它替补守家）':''}（${petStageNames[o.stage]} Lv.${o.level}，气血 ${o.hp}/${o.max}）。${battleElementLabel(mine.kind as never)}对${battleElementLabel(o.kind as never)}，${relation(mine.kind,o.kind)}。${leadNote(mine,o.speed)}打完不会回满血，被打空就重伤、缺席下一场活动；${stakes({stage:mine.stage as FightStage,level:mine.level},{stage:o.stage,level:o.level},battle.rewards?.fine)}出征次数还剩 ${sortiesOf(battle).left}/${battle.limits.sortieCap}，用掉的每 ${battle.limits.sortieEvery} 分钟回来 1 次。`);
 }
@@ -153,7 +153,7 @@ export function askTeam(open:CardContext['open'],battle:BattleView,mine:Pet,fit:
    return {targetId:x.targetId,petId:ids[0],team:ids,...(manual?{manual:true}:{})}},
   winPrompt(battle.rewards?.winWindows,R.fine)+`圆圈里的数字是上场顺序：先取消再按想要的先后勾选，就能自己排。派几只就和 ${o.name} 同样只数的灵宠打（对方设了防守阵容就按阵容的先后，没设就由带着守家的那只打头阵，其余按亲密）。`+
   ((o.lineup?.length??0)>1?`${o.name}现在的团战阵容：${lineupText(o)}；派 2 只就对上前 2 只。`:'')+(manual?manualNote(2):`全自动，用约战的规则：每边一次一只在场，倒下了换下一只，直到一边全倒。只占 1 次出征次数，出征方上场的灵宠打完按原规则喘口气；输的一方倒下的会重伤，赢的一方上场的（倒下的也算）按原规则回复缺失气血。`)+
-  `在奖励时段开场，赢了按净击倒算羽币：击倒对方的只数减去自己倒下的只数，每只基础 ${R.knockout} 羽币（最少 0），上场的每只基础亲密 +${R.affinity}；一只都没倒就赢，另加 ${R.knockout*teamRules.sweepShare} × 只数 羽币。出征输了基础扣 ${R.fine} × 只数 羽币。双方各取最高阶、同阶等级最高的那只比较。${strideNote}${rewardScope}`);
+  `在奖励时段开场，赢了按净击倒算灵兽币：击倒对方的只数减去自己倒下的只数，每只基础 ${R.knockout} 灵兽币（最少 0），上场的每只基础亲密 +${R.affinity}；一只都没倒就赢，另加 ${R.knockout*teamRules.sweepShare} × 只数 灵兽币。出征输了基础扣 ${R.fine} × 只数 灵兽币。双方各取最高阶、同阶等级最高的那只比较。${strideNote}${rewardScope}`);
 }
 /** 团战阵容 (宗主 2026-12-13): who would defend a 团体斗法 now, in their order (lib/domain/pet-battle.ts teamGuards). */
 function FoeLineup({o}:{o:Opponent}){
@@ -312,7 +312,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active,hub}:BattleProps
     <button type="button" aria-pressed={!manual} onClick={()=>setHand('auto')}><b>全自动</b><small>灵宠自己打，马上出结果</small></button>
     <button type="button" aria-pressed={manual} onClick={()=>setHand('manual')}><b>自己出招</b><small>像约战一样每招自己选</small></button>
    </div>
-   {team&&<p className="pb-team-note">团体战：派 2–3 只轮流上场，对方也派同样只数；只算 1 次出征。在奖励时段开场，赢了按击倒只数减自己倒下的只数给羽币。</p>}
+   {team&&<p className="pb-team-note">团体战：派 2–3 只轮流上场，对方也派同样只数；只算 1 次出征。在奖励时段开场，赢了按击倒只数减自己倒下的只数给灵兽币。</p>}
    {view==='list'?<ul className="pb-opponents">{listed.map(o=>
     <li key={o.playerId}><PetMark kind={o.kind} stage={o.stage} size="ring"/><div><b>{o.name}</b><small>{label(o.kind)} · {petStageNames[o.stage]} Lv.{o.level}{o.speed?' · 速度 '+speedText(o.speed):''}{o.standIn?' · 替补守家':''}{mine?` · ${relation(mine.kind,o.kind)}`:''}</small><HpBar hp={o.hp} max={o.max} small/>{showLineup&&<FoeLineup o={o}/>}</div>
      <div className="pet-actions"><button type="button" className="ghost" onClick={()=>setVisit(o.playerId)}>光顾</button>{goButton(o,'')}</div></li>)}</ul>
@@ -331,7 +331,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active,hub}:BattleProps
   {battle.battles.length>0&&<BattleJournal battles={battle.battles} expanded={allLogs} toggle={()=>setAllLogs(x=>!x)}
    selected={replayId===replay?.id?replayId:null} open={setReplayId} close={closeReplay}/>}
   <Fold label="斗法规则" note="出征次数、击倒和会心">
-   <p className="pet-note">规则：出征次数最多攒 {battle.limits.sortieCap} 次，用掉的每 {battle.limits.sortieEvery} 分钟回来 1 次；气血不用管 {waitText(battle.limits.fullMinutes*60000)}从空到满；不限品阶；不限每天被挑战次数；出征打完一场{(battle.limits.restMinutes??1)>0?`喘口气 ${battle.limits.restMinutes??1} 分钟才能再出征`:'不用等就能再出征'}，被动守家不会重算冷却；守家实际掉血且未倒地、低于 40% 的灵宠暂不应战，倒地仍要恢复到 50% 才能被挑战；主动出征仍只要求 25% 气血并符合原条件。活动进行中也能斗法。按开场时刻判断，自动单挑、团体和自己出招只有在宗主设置的时段内才发胜利羽币，不设每日羽币上限。基础结算：时段内击倒对方得 {battle.rewards?.knockout??battleSpirit.knockout} 羽币，赢了亲密 +{battle.rewards?.affinity??battleSpirit.affinity}，出征输了扣 {battle.rewards?.fine??5} 羽币。</p>
+   <p className="pet-note">规则：出征次数最多攒 {battle.limits.sortieCap} 次，用掉的每 {battle.limits.sortieEvery} 分钟回来 1 次；气血不用管 {waitText(battle.limits.fullMinutes*60000)}从空到满；不限品阶；不限每天被挑战次数；出征打完一场{(battle.limits.restMinutes??1)>0?`喘口气 ${battle.limits.restMinutes??1} 分钟才能再出征`:'不用等就能再出征'}，被动守家不会重算冷却；守家实际掉血且未倒地、低于 40% 的灵宠暂不应战，倒地仍要恢复到 50% 才能被挑战；主动出征仍只要求 25% 气血并符合原条件。活动进行中也能斗法。按开场时刻判断，自动单挑、团体和自己出招只有在宗主设置的时段内才发胜利灵兽币，不设每日灵兽币上限。基础结算：时段内击倒对方得 {battle.rewards?.knockout??battleSpirit.knockout} 灵兽币，赢了亲密 +{battle.rewards?.affinity??battleSpirit.affinity}，出征输了扣 {battle.rewards?.fine??5} 灵兽币。</p>
    <p className="pet-note"><b>以大欺小</b>　{strideNote}{rewardScope}</p>
    <p className="pet-note">{critText}</p>
   </Fold>
@@ -399,12 +399,12 @@ function ShopManagement({busy,children}:{busy:boolean;children:ReactNode}){
  </div>;
 }
 function OwnerTools({data,battle,open,busy,shopManagement}:OwnerToolProps&{battle:BattleView}){
- const reviveAll=()=>open('赏赐全员回满','petReviveAll',{},[],()=>({}),'所有球友背包中的破壳灵宠马上回满气血、解除重伤，不用他们的还魂丹，也不扣羽币。球友打开网站时会收到宗门赏赐提醒。会记入宗门事务记录。');
+ const reviveAll=()=>open('赏赐全员回满','petReviveAll',{},[],()=>({}),'所有球友背包中的破壳灵宠马上回满气血、解除重伤，不用他们的还魂丹，也不扣灵兽币。球友打开网站时会收到宗门赏赐提醒。会记入宗门事务记录。');
  // 宗主恢复一位球友的灵宠 (petRevivePlayer): pick the member; the hurt ones are listed first
  const targets=battle.reviveTargets??[];
  const reviveOne=()=>open('恢复球友灵宠','petRevivePlayer',{playerId:targets[0]?.playerId??''},[
    {key:'playerId',label:'球友',type:'select',options:targets.map(t=>[t.playerId,`${t.name}（${t.pets} 只${t.wounded?`，${t.wounded} 只重伤`:t.hurt?`，${t.hurt} 只没满血`:'，都满血'}）`])}],
-  x=>({playerId:String(x.playerId)}),'这位球友背包中的破壳灵宠马上回满气血、解除重伤，不用这位球友的还魂丹，也不扣羽币。只有这位球友会收到宗门赏赐提醒。会记入宗门事务记录。');
+  x=>({playerId:String(x.playerId)}),'这位球友背包中的破壳灵宠马上回满气血、解除重伤，不用这位球友的还魂丹，也不扣灵兽币。只有这位球友会收到宗门赏赐提醒。会记入宗门事务记录。');
  // 宗主重置出征和防守次数 (petBattleReset): tick the members, all ticked at first (全选 / 清空); all of them means everyone
  const resetOptions:[string,string][]=(battle.reviveTargets??[]).map(t=>[t.playerId,t.name]);
  const reset=()=>open('重置出征和防守次数','petBattleReset',{playerIds:resetOptions.map(o=>o[0])},[{key:'playerIds',label:'重置哪些球友',type:'checklist',options:resetOptions,selectAll:true}],
@@ -418,19 +418,19 @@ function OwnerTools({data,battle,open,busy,shopManagement}:OwnerToolProps&{battl
   x=>{const [playerId,petId]=String(x.pet).split('|'),level=x.level===''||x.level===undefined||x.level===null?undefined:Number(x.level);
    if(!x.stage&&level===undefined)throw new Error('请选品阶或填亲密等级');
    return {playerId,petId,...(x.stage?{stage:String(x.stage)}:{}),...(level!==undefined?{level}:{})}},
-  '只升不降：不看局数和亲密，不用化形丹，也不扣任何人的羽币。背包灵宠升品阶后气血回满、解除重伤，仓库灵宠保留原气血。亲密直接设到那一级的起点。会记入宗门事务记录。');
+  '只升不降：不看局数和亲密，不用化形丹，也不扣任何人的灵兽币。背包灵宠升品阶后气血回满、解除重伤，仓库灵宠保留原气血。亲密直接设到那一级的起点。会记入宗门事务记录。');
  const fruit=data.treasureShop.pets.fruit,eggPrice=data.treasureShop.pets.eggPrice,pokePrice=data.treasureShop.pets.pokeEgg?.price,kunlunPrice=data.treasureShop.pets.kunlunEgg?.price,quickenPrice=data.treasureShop.pets.quicken?.price,wisdomPrice=battle.learning?.wisdom.price,peachPrice=data.treasureShop.pets.peach?.price,naturePrice=data.treasureShop.pets.natureItem?.price;
  const prices=()=>open('灵宠道具价格','petPotionPrice',{heal:battle.potions.heal.price,revive:battle.potions.revive.price,...(fruit?{fruit:fruit.price}:{}),...(eggPrice!==undefined?{egg:eggPrice}:{}),...(pokePrice!==undefined?{pokeEgg:pokePrice}:{}),...(kunlunPrice!==undefined?{kunlunEgg:kunlunPrice}:{}),...(quickenPrice!==undefined?{quicken:quickenPrice}:{}),...(wisdomPrice!==undefined?{wisdom:wisdomPrice}:{}),...(peachPrice!==undefined?{peach:peachPrice}:{}),...(naturePrice!==undefined?{nature:naturePrice}:{}),...(battle.buffs?{raidBuff:battle.buffs.raid.price,regenBuff:battle.buffs.regen.price}:{})},[
-   {key:'heal',label:`${battle.potions.heal.name}价格（羽币）`,type:'number',min:1,max:100000,step:1},{key:'revive',label:`${battle.potions.revive.name}价格（羽币）`,type:'number',min:1,max:100000,step:1},
-   ...(fruit?[{key:'fruit',label:`${fruit.name}价格（羽币一个）`,type:'number' as const,min:1,max:100000,step:1}]:[]),
-   ...(eggPrice!==undefined?[{key:'egg',label:'灵蛋价格（羽币一颗）',type:'number' as const,min:1,max:100000,step:1}]:[]),
-   ...(pokePrice!==undefined?[{key:'pokeEgg',label:'宝可梦灵蛋价格（羽币一颗）',type:'number' as const,min:1,max:100000,step:1}]:[]),
-   ...(kunlunPrice!==undefined?[{key:'kunlunEgg',label:'昆仑灵蛋价格（羽币一颗）',type:'number' as const,min:1,max:100000,step:1}]:[]),
-   ...(quickenPrice!==undefined?[{key:'quicken',label:'催灵火价格（羽币一把）',type:'number' as const,min:1,max:100000,step:1}]:[]),
-   ...(wisdomPrice!==undefined?[{key:'wisdom',label:'悟道丹价格（羽币一颗）',type:'number' as const,min:1,max:100000,step:1}]:[]),
-   ...(peachPrice!==undefined?[{key:'peach',label:'蟠桃价格（羽币一个）',type:'number' as const,min:1,max:100000,step:1}]:[]),
-   ...(naturePrice!==undefined?[{key:'nature',label:'洗心丹价格（羽币一颗，换一次性格）',type:'number' as const,min:1,max:100000,step:1}]:[]),
-   ...(battle.buffs?[{key:'raidBuff',label:`${battle.buffs.raid.name}价格（羽币一颗，首领战伤害 ×2 一小时）`,type:'number' as const,min:1,max:100000,step:1},{key:'regenBuff',label:`${battle.buffs.regen.name}价格（羽币一颗，回气血 ×2 一小时）`,type:'number' as const,min:1,max:100000,step:1}]:[])],
+   {key:'heal',label:`${battle.potions.heal.name}价格（灵兽币）`,type:'number',min:1,max:100000,step:1},{key:'revive',label:`${battle.potions.revive.name}价格（灵兽币）`,type:'number',min:1,max:100000,step:1},
+   ...(fruit?[{key:'fruit',label:`${fruit.name}价格（灵兽币一个）`,type:'number' as const,min:1,max:100000,step:1}]:[]),
+   ...(eggPrice!==undefined?[{key:'egg',label:'灵蛋价格（灵兽币一颗）',type:'number' as const,min:1,max:100000,step:1}]:[]),
+   ...(pokePrice!==undefined?[{key:'pokeEgg',label:'宝可梦灵蛋价格（灵兽币一颗）',type:'number' as const,min:1,max:100000,step:1}]:[]),
+   ...(kunlunPrice!==undefined?[{key:'kunlunEgg',label:'昆仑灵蛋价格（灵兽币一颗）',type:'number' as const,min:1,max:100000,step:1}]:[]),
+   ...(quickenPrice!==undefined?[{key:'quicken',label:'催灵火价格（灵兽币一把）',type:'number' as const,min:1,max:100000,step:1}]:[]),
+   ...(wisdomPrice!==undefined?[{key:'wisdom',label:'悟道丹价格（灵兽币一颗）',type:'number' as const,min:1,max:100000,step:1}]:[]),
+   ...(peachPrice!==undefined?[{key:'peach',label:'蟠桃价格（灵兽币一个）',type:'number' as const,min:1,max:100000,step:1}]:[]),
+   ...(naturePrice!==undefined?[{key:'nature',label:'洗心丹价格（灵兽币一颗，换一次性格）',type:'number' as const,min:1,max:100000,step:1}]:[]),
+   ...(battle.buffs?[{key:'raidBuff',label:`${battle.buffs.raid.name}价格（灵兽币一颗，首领战伤害 ×2 一小时）`,type:'number' as const,min:1,max:100000,step:1},{key:'regenBuff',label:`${battle.buffs.regen.name}价格（灵兽币一颗，回气血 ×2 一小时）`,type:'number' as const,min:1,max:100000,step:1}]:[])],
   x=>({heal:Number(x.heal),revive:Number(x.revive),...(x.fruit!==undefined?{fruit:Number(x.fruit)}:{}),...(x.egg!==undefined?{egg:Number(x.egg)}:{}),...(x.pokeEgg!==undefined?{pokeEgg:Number(x.pokeEgg)}:{}),...(x.kunlunEgg!==undefined?{kunlunEgg:Number(x.kunlunEgg)}:{}),...(x.quicken!==undefined?{quicken:Number(x.quicken)}:{}),...(x.wisdom!==undefined?{wisdom:Number(x.wisdom)}:{}),...(x.peach!==undefined?{peach:Number(x.peach)}:{}),...(x.nature!==undefined?{nature:Number(x.nature)}:{}),...(x.raidBuff!==undefined?{raidBuff:Number(x.raidBuff)}:{}),...(x.regenBuff!==undefined?{regenBuff:Number(x.regenBuff)}:{})}),'改价从下一次购买起生效，已经存着的丹药、灵果、蟠桃、灵蛋和赏赐的催灵火不受影响；球友正开着旧价格的确认框时会提示刷新。会记入宗门事务记录。');
  const banTargets=battle.banTargets??[],bannedCount=banTargets.filter(t=>t.banned).length;
  const manageBan=(banned:boolean)=>{
@@ -452,12 +452,12 @@ function OwnerTools({data,battle,open,busy,shopManagement}:OwnerToolProps&{battl
   x=>({revision:schedule?.revision??0,windows:x.windows}),
   '仅影响暮羽异闻，不改变斗法奖励。默认每天 '+defaultDungeonWindows.map(r=>r.start+'–'+r.end).join('、')+'。清空并保存可暂停入场，恢复默认也需保存。已发回执仍按原期限结算，不补发奖励。');
  const rewards=()=>open('斗法奖励','petBattleRewards',{knockout:R.knockout,affinity:R.affinity,fine:R.fine,winWindows:R.winWindows??[]},[
-   {key:'winWindows',label:'胜利羽币时段',control:(value,change)=><WinWindowsEditor value={value} onChange={change}/>,invalid:invalidWinWindows},
-   {key:'knockout',label:'时段内击倒对方得几羽币',type:'number',min:0,max:1000,step:1},{key:'affinity',label:'赢了灵宠亲密加几',type:'number',min:0,max:100,step:1},
-   {key:'fine',label:'出征输了扣几羽币（时段外也扣，守家和营救不扣）',type:'number',min:0,max:1000,step:1}],
-  x=>({knockout:Number(x.knockout),affinity:Number(x.affinity),fine:Number(x.fine),winWindows:x.winWindows}),'自动单挑、团体和自己出招按开场时段结算，时段内不设每日羽币上限。时段外仍可斗法，亲密和罚款照旧。约战、首领战、红包和其他收入不受影响。');
+   {key:'winWindows',label:'胜利灵兽币时段',control:(value,change)=><WinWindowsEditor value={value} onChange={change}/>,invalid:invalidWinWindows},
+   {key:'knockout',label:'时段内击倒对方得几灵兽币',type:'number',min:0,max:1000,step:1},{key:'affinity',label:'赢了灵宠亲密加几',type:'number',min:0,max:100,step:1},
+   {key:'fine',label:'出征输了扣几灵兽币（时段外也扣，守家和营救不扣）',type:'number',min:0,max:1000,step:1}],
+  x=>({knockout:Number(x.knockout),affinity:Number(x.affinity),fine:Number(x.fine),winWindows:x.winWindows}),'自动单挑、团体和自己出招按开场时段结算，时段内不设每日灵兽币上限。时段外仍可斗法，亲密和罚款照旧。约战、首领战、红包和其他收入不受影响。');
  const weeklyReward=()=>open('山海试炼奖励','petWeeklyReward',{coins:data.treasureShop.pets.weeklyRewardCoins},[
-  {key:'coins',label:'首次通关奖励（羽币，0 为无奖励）',type:'number',min:0,max:weeklyMaxCoins,step:1},
+  {key:'coins',label:'首次通关奖励（灵兽币，0 为无奖励）',type:'number',min:0,max:weeklyMaxCoins,step:1},
  ],v=>({coins:Number(v.coins)}),'只影响保存后首次通关的球友；已通关的按原有奖励领取。与正式斗法、落羽潭和暮羽异闻奖励独立。');
  const [studio,setStudio]=useState<'native'|'new'|null>(null);
  const [editTarn,setEditTarn]=useState(false),[storyLogs,setStoryLogs]=useState(false);
@@ -614,7 +614,7 @@ function BattleReplay({log,onClose,onPractice,practiceError}:ReplayProps){
     {shown&&!done&&<StepFloats key={at} step={shown} speed={speed}/>}{!done&&<button type="button" className="pb-skip" onClick={()=>setAt(steps.length)}>跳过</button>}
     {flat&&<div className="pd-flat">{pair.map((pet,i)=><span key={i} className={'pd-flat-pet'+(i?' right':'')}><PetMark kind={pet.kind} stage={pet.stage} size="entry"/></span>)}</div>}
     {(flat||!ready&&!done)&&<ReplayNotice flat={flat} retry={again}/>}</div>}
-   <p className="pb-caption" aria-live="polite">{!result?(newer?'这场斗法用的是刚更新的规则，这个页面还是更新前的版本。刷新一下就能看回放。':'这场斗法是很早以前的规则打的，只能看结果。'):done?(won?`赢了！${log.knockout?'把对方打到重伤。':'打满回合，剩余气血比对方多。'}${log.outsideWinWindow?'开场不在奖励时段，未发胜利羽币。':''}${log.knockout&&log.v>=levelBully.since?coinRate(pair[log.winner]!,pair[1-log.winner]!,log.v):''}${share===0?'本场没有战意、亲密或额外回血。':''}${back}`:`输了。${log.knockout?'被打到重伤，下一场活动它要歇着。':'打满回合，剩余气血比对方少。'}`):shown?caption(shown,names,log.v,pair):'准备开打…'}</p>
+   <p className="pb-caption" aria-live="polite">{!result?(newer?'这场斗法用的是刚更新的规则，这个页面还是更新前的版本。刷新一下就能看回放。':'这场斗法是很早以前的规则打的，只能看结果。'):done?(won?`赢了！${log.knockout?'把对方打到重伤。':'打满回合，剩余气血比对方多。'}${log.outsideWinWindow?'开场不在奖励时段，未发胜利灵兽币。':''}${log.knockout&&log.v>=levelBully.since?coinRate(pair[log.winner]!,pair[1-log.winner]!,log.v):''}${share===0?'本场没有战意、亲密或额外回血。':''}${back}`:`输了。${log.knockout?'被打到重伤，下一场活动它要歇着。':'打满回合，剩余气血比对方少。'}`):shown?caption(shown,names,log.v,pair):'准备开打…'}</p>
    {result&&steps.length>0&&<div className="pb-replay-progress"><small>{done?`打完 · 共 ${result.rounds} 回合`:shown?`第 ${shown.round} 回合`:'准备'}</small><span><i style={{width:`${Math.round(Math.max(0,Math.min(at,steps.length))/steps.length*100)}%`}}/></span></div>}
    {result&&at>0&&<ol className="pb-replay-log" aria-label="每一步">{steps.slice(0,Math.min(at,steps.length)).map((s,i)=><li key={i} className={s.by===log.side?'mine':''}>{caption(s,names,log.v,pair)}</li>).reverse()}</ol>}
    <div className="pet-actions">{!done&&result&&<BattleSpeed speed={speed} change={setSpeed}/>}
@@ -684,7 +684,7 @@ function TeamReplay({log,onClose,onPractice,practiceError}:ReplayProps){
    {!final&&!newer&&<p className="pb-caption">这份战报无法还原每一招，只显示已保存的结果。</p>}
    {newer&&<p className="pb-caption">这场斗法用的是刚更新的规则，这个页面还是更新前的版本。刷新一下就能看回放。</p>}
    {done&&<><p className="pb-caption" aria-live="polite">{won?'赢了！':'输了。'}{log.knockout?(won?'对方全倒了。':'你这边全倒了。'):'打满步数，按剩余气血的比例定胜负。'}
-     {won&&!newer&&(team.healed||log.v>=levelBully.since)?teamReturn(sides[me],sides[1-me],log.v):''}{won&&(team.sweep||team.cleanWin)?`一只都没倒，全胜${team.sweep?`多得 ${team.sweep} 羽币`:''}。`:''}{won&&log.outsideWinWindow?'开场不在奖励时段，未发胜利羽币。':won&&log.coinsLimited?'羽币已按每日上限结算。':''}{won&&log.coins?`一共得 ${log.coins} 羽币。`:''}{!won&&log.fine?`扣了 ${log.fine} 羽币。`:''}</p>
+     {won&&!newer&&(team.healed||log.v>=levelBully.since)?teamReturn(sides[me],sides[1-me],log.v):''}{won&&(team.sweep||team.cleanWin)?`一只都没倒，全胜${team.sweep?`多得 ${team.sweep} 灵兽币`:''}。`:''}{won&&log.outsideWinWindow?'开场不在奖励时段，未发胜利灵兽币。':won&&log.coinsLimited?'灵兽币已按每日上限结算。':''}{won&&log.coins?`一共得 ${log.coins} 灵兽币。`:''}{!won&&log.fine?`扣了 ${log.fine} 灵兽币。`:''}</p>
     <ul className="pb-logs">{([0,1] as const).map(i=>[team.attackers,team.defenders][i].map((f,k)=><li key={i+':'+f.petId}><div><b className={i===me?'win':''}>{who(i)}{i===me&&f.name?f.name:label(f.kind)}</b>
      <small>{petStageNames[f.stage]} Lv.{f.level} · {!team.played[i][k]?'没上场':ends[i][k]<=0?'倒下了':`剩 ${ends[i][k]}/${f.max} 气血`}</small></div></li>))}</ul></>}
    <div className="pet-actions">{!done&&final&&<BattleSpeed speed={speed} change={setSpeed}/>}

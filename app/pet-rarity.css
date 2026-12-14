@@ -17,3 +17,9 @@
 .pet-stage-levels button{border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--muted-foreground);font-size:13px;min-height:36px;padding:2px 10px}
 .pet-stage-levels button[aria-pressed=true]{border-color:currentColor;color:var(--foreground);font-weight:700}
 .pet-form-numbers{display:grid;gap:6px;padding:4px 2px}
+.pet-nature-table td:nth-child(2){text-align:left;font-size:12px}
+.pet-nature-tier{margin-inline-start:4px;padding:0 4px;border-radius:6px;font-size:10px;font-style:normal;font-weight:600;color:var(--muted-foreground);background:color-mix(in srgb,var(--border) 60%,transparent)}
+.pet-nature-tier.rare{background:#f3e3b5;color:#7a5a12}
+.pet-nature-tier.legend{background:#b3372a;color:#fff}
+.pet-nature-preview{flex-basis:100%}
+.pet-nature-preview summary{cursor:pointer;font-size:13px;color:var(--muted-foreground);min-height:32px;display:flex;align-items:center}

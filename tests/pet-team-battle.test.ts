@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState,type Match,type State} from '../lib/domain/types';
 import {apply} from '../lib/domain/commands';
-import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
+import {petCoinBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {type PetKind,type PetRecord} from '../lib/domain/pets';
 import {petBattle,petBattleView,teamGuards,rewardsOf} from '../lib/domain/pet-battle';
 import {petRope,ropeOffer} from '../lib/domain/pet-capture';
@@ -27,7 +27,7 @@ function give(s:State,id:string,kind:PetKind,stage:'baby'|'adult'|'ascend'='asce
  return pet;
 }
 const uuid=()=>crypto.randomUUID();
-const grant=(s:State,id:string,amount:number)=>treasureGrant(s,acct(s,'A'),{playerId:id,amount,reason:'测试',requestId:uuid()},t0);
+const grant=(s:State,id:string,amount:number)=>treasureGrant(s,acct(s,'A'),{currency:'pet',playerId:id,amount,reason:'测试',requestId:uuid()},t0);
 
 test('团体斗法：2–3 只对同样只数，一次出征；奖励和惩罚按只数算；对方能应战的不够就不能打',async()=>{
  const s=fixture();
@@ -40,7 +40,7 @@ test('团体斗法：2–3 只对同样只数，一次出征；奖励和惩罚�
  await assert.rejects(apply(s,acct(s,'B'),'petBattle',{targetId:'C',petId:b[1].id,team:[b[0].id,b[1].id],requestId:uuid()},t0),/打头阵/);
  await assert.rejects(apply(s,acct(s,'B'),'petBattle',{targetId:'C',petId:b[0].id,team:[b[0].id,b[0].id],requestId:uuid()},t0),/只能派一次/);
  await assert.rejects(apply(s,acct(s,'B'),'petBattle',{targetId:'C',petId:b[0].id,team:[b[0].id,b[1].id,b[2].id,b[0].id],requestId:uuid()},t0));
- const before=treasureBalance(s,'B'),aff=b.map(x=>x.affinity);
+ const before=petCoinBalance(s,'B'),aff=b.map(x=>x.affinity);
  const log=petBattle(s,acct(s,'B'),{targetId:'C',petId:b[0].id,team:b.map(x=>x.id),requestId:uuid()},t0,()=>0.5);
  assert.ok(log.team);assert.equal(log.team.attackers.length,3);assert.equal(log.team.defenders.length,3);
  assert.equal(log.attacker.petId,b[0].id);assert.equal(log.defender.petId,c[0].id);
@@ -52,7 +52,7 @@ test('团体斗法：2–3 只对同样只数，一次出征；奖励和惩罚�
  const R=rewardsOf(s),knocked=log.team.ends[1].filter(x=>x<=0).length;
  // 以大欺小: two stages above, so a third of everything
  const fallen=log.team.ends[0].filter((x,k)=>log.team!.played[0][k]&&x<=0).length;
- assert.equal(log.coins,Math.round(R.knockout/3*Math.max(0,knocked-fallen))+(log.team.sweep??0));assert.equal(treasureBalance(s,'B'),before+log.coins);
+ assert.equal(log.coins,Math.round(R.knockout/3*Math.max(0,knocked-fallen))+(log.team.sweep??0));assert.equal(petCoinBalance(s,'B'),before+log.coins);
  b.forEach((x,k)=>{if(log.team!.played[0][k])assert.equal(x.affinity-aff[k],Math.round(R.affinity/3))});
  // 赢了回血 at a third too: a third of what each lost comes back
  b.forEach((x,k)=>{if(!log.team!.played[0][k])return;const max=log.team!.attackers[k].max,left=Math.max(0,log.team!.ends[0][k]);assert.equal(x.fight!.hp,left+Math.round((max-left)/3))});
@@ -80,7 +80,7 @@ test('团体斗法输了：出征的一方扣 罚款 × 只数；营救只能单
  const log=petBattle(s,acct(s,'B'),{targetId:'C',petId:b[0].id,team:b.map(x=>x.id),requestId:uuid()},t0,()=>0.5);
  assert.equal(log.winner,1);
  // the strongest of theirs is two stages above the strongest of ours: the fine is a third, of 5 × 2
- assert.equal(log.fine,Math.round(rewardsOf(s).fine*2/3));assert.equal(treasureBalance(s,'B'),100-log.fine!);
+ assert.equal(log.fine,Math.round(rewardsOf(s).fine*2/3));assert.equal(petCoinBalance(s,'B'),100-log.fine!);
  assert.throws(()=>petBattle(s,acct(s,'B'),{targetId:'C',petId:b[0].id,team:b.map(x=>x.id),rescue:c[0].id,requestId:uuid()},t0+day),/营救只能单挑/);
  assert.equal(c.length,2);
 });

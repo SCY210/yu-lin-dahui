@@ -45,13 +45,13 @@ export function Rewards({g,back}:Panel){
     <p>每次通关有 {prize.lunaChance}% 机会获得永久光环，累计第 {prize.lunaPity} 胜必得。难度共用，失败不会清零。</p><progress value={Math.min(prize.lunaPity,T.total(p))} max={prize.lunaPity}/></div>
     <div className="ty-sheet"><h3>六种羽印 · 最多佩戴两枚</h3>
     <p>每次等概率抽 1 枚。同款累计 1、5、15 枚升到一、二、三阶。未集齐前连出 3 枚重复，下一枚必出缺少的种类。</p>
-    <p>满阶再出同款，每枚换成 {prize.overflow} 月羽。羽印只在潭内生效，月羽不能换回羽币。</p></div>
+    <p>满阶再出同款，每枚换成 {prize.overflow} 月羽。羽印只在潭内生效，月羽不能换回灵兽币。</p></div>
     <div className="ty-sheet"><h3>月渊 · 九回合破月</h3><p>首领气血 800，隐藏首领 860。每次落羽都会引动两枚羽印，每枚按阶额外造成 6 / 48 / 72 点伤害。第 9 回合结束仍未击败首领即落败。</p></div>
     {deepZones.map(d=><div key={d.name} className="ty-sheet"><h3>{d.name} · {d.title}</h3>
      <p>{d.hint}{d.beats[d.release]}额外造成 {d.bonus} 点伤害。首领气血 {d.boss[0]}，隐藏首领 {d.boss[1]}，限 {T.moonTurns} 回合。羽印破月与月渊相同。对隐藏首领连招再加 {hiddenCounter} 点。</p>
     </div>)}
     </>:<><div className="ty-sheet"><h3>三波共用一次入场</h3>
-    <p>确认入潭扣 10 羽币。成功、失败或主动放弃后，全部难度共用 15 分钟冷却。失败或放弃不退费、没有掉落，不消耗加赠。</p>
+    <p>确认入潭扣 10 灵兽币。成功、失败或主动放弃后，全部难度共用 15 分钟冷却。失败或放弃不退费、没有掉落，不消耗加赠。</p>
     <p>返回斗法保留进度，继续不再收费。试炼和教程免费，不计奖励或冷却，不影响灵宠园气血与斗法战绩。</p></div>
     <div className="ty-sheet"><h3>水镜与潮汐</h3>
     <p>保留本人的招式和等级，伤害、治疗与特殊效果按副本折算。每波敌人的气血和攻击略有变化。深潭会拉近攻血差距，招式治疗减半，普通减伤上限 15%，回羽、落羽仍能完全挡住重击。</p>

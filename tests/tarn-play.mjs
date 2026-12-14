@@ -158,7 +158,7 @@ try{
    assert.match(refused.error,/已满/);
   }
   assert.equal(rawSave(),personal);assert.deepEqual(await api.load(),frozen);
-  assert.equal(await wallet(),before-20,'只消耗月羽，不改羽币余额');
+  assert.equal(await wallet(),before-20,'只消耗月羽，不改灵兽币余额');
  }finally{Date.now=oldNow}
  console.log('PASS 落羽潭实战：身份与归属、仓库与蛋、招式快照、三波一次扣费、冷却、羽印、兑换重试和回滚');
 }finally{db.close();delete globalThis.tarnEnv;delete globalThis.tarnUser}

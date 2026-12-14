@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState,type State} from '../lib/domain/types';
-import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
+import {petCoinBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import type {PetRecord} from '../lib/domain/pets';
 import {buffUntil,msToReach,battleBuffs} from '../lib/domain/pet-battle-rules';
 import {hpRate,petBuff,petHp,petBattleView,petPotionPrice,raidBuffOn,buffsOf} from '../lib/domain/pet-battle';
@@ -14,7 +14,7 @@ function fixture(){
  s.settings.ownerAccountId='A';
  const pet:PetRecord={id:'B-qing',kind:'qing',at:t0-30*day,source:'draw',affinity:0,hatchedAt:t0-20*day};
  s.players[1].pets={items:[pet]};
- treasureGrant(s,s.accounts[0],{playerId:'B',amount:100,reason:'测试',requestId:crypto.randomUUID()},t0-hour);
+ treasureGrant(s,s.accounts[0],{currency:'pet',playerId:'B',amount:100,reason:'测试',requestId:crypto.randomUUID()},t0-hour);
  return {s,pet,b:s.accounts[1]};
 }
 const buy=(s:State,kind:'raid'|'regen',at:number,expectedPrice:number=battleBuffs[kind].price,requestId=crypto.randomUUID())=>petBuff(s,s.accounts[1],{kind,expectedPrice,requestId},at);
@@ -23,14 +23,14 @@ test('伏魔丹 30、回元丹 20 羽币：买下当场服，1 小时；再服�
  const {s}=fixture();const id=crypto.randomUUID();
  assert.deepEqual([buffsOf(s).raid.price,buffsOf(s).regen.price],[30,20]);
  buy(s,'raid',t0,30,id);buy(s,'raid',t0,30,id);
- assert.equal(treasureBalance(s,'B'),70,'one charge per request');
+ assert.equal(petCoinBalance(s,'B'),70,'one charge per request');
  const h=s.players[1].pets!;assert.ok(raidBuffOn(h,t0));assert.ok(raidBuffOn(h,t0+hour-1));assert.ok(!raidBuffOn(h,t0+hour));
- buy(s,'raid',t0+30*min);assert.equal(buffUntil(h.buffs!.raid,t0+30*min),t0+2*hour,'a second one follows on');assert.equal(treasureBalance(s,'B'),40);
+ buy(s,'raid',t0+30*min);assert.equal(buffUntil(h.buffs!.raid,t0+30*min),t0+2*hour,'a second one follows on');assert.equal(petCoinBalance(s,'B'),40);
  assert.throws(()=>buy(s,'regen',t0,5),/价格已更新/);
  h.buffs!.raid=[{from:t0,until:t0+24*hour}];assert.throws(()=>buy(s,'raid',t0),/最多攒 24 小时/);
  const v=petBattleView(s,s.accounts[1],realmLedger(s,t0),t0);assert.equal(v.buffsOn.raid,t0+24*hour);assert.equal(v.buffsOn.regen,null);
- s.players[1].pets!.buffs={};treasureGrant(s,s.accounts[0],{playerId:'B',amount:-treasureBalance(s,'B')+10,reason:'测试',requestId:crypto.randomUUID()},t0);
- assert.throws(()=>buy(s,'regen',t0),/羽币不足/);
+ s.players[1].pets!.buffs={};treasureGrant(s,s.accounts[0],{currency:'pet',playerId:'B',amount:-petCoinBalance(s,'B')+10,reason:'测试',requestId:crypto.randomUUID()},t0);
+ assert.throws(()=>buy(s,'regen',t0),/灵兽币不足/);
 });
 
 test('回元丹：1 小时里气血随时间回得快一倍，之前和之后照旧；重伤也好得早；回满时间跟着算',()=>{

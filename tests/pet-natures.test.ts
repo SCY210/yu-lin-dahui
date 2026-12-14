@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState,type State} from '../lib/domain/types';
 import {apply} from '../lib/domain/commands';
-import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
+import {petCoinBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {petNature,petView,type PetKind,type PetRecord} from '../lib/domain/pets';
 import {petPotionPrice} from '../lib/domain/pet-battle';
 import {battleRulesVersion,movesOf,fight,natureSince,petMaxHp,petStats,side,type Fighter} from '../lib/domain/pet-battle-rules';
@@ -59,20 +59,20 @@ test('性格 in a fight (v18): attack, defence, speed and 会心 change; v17 and
 
 test('洗心丹: pay once for a new 性格 at once; the same request once; not an egg or a pet away; the owner sets the price',async()=>{
  const s=fixture(),owner=acct(s,'A'),b=acct(s,'B'),pet=give(s,'B','fire'),egg=give(s,'B','qing',{hatchedAt:undefined,grownAt:undefined});
- treasureGrant(s,owner,{playerId:'B',amount:300,reason:'测试',requestId:uuid()},t0);
+ treasureGrant(s,owner,{currency:'pet',playerId:'B',amount:300,reason:'测试',requestId:uuid()},t0);
  const before=natureOf(pet),req=uuid();
  const to=petNature(s,b,{petId:pet.id,expectedPrice:petNatureItem.price,requestId:req},t0,()=>0.99);
- assert.notEqual(to,before);assert.equal(pet.nature,to);assert.equal(treasureBalance(s,'B'),200);
+ assert.notEqual(to,before);assert.equal(pet.nature,to);assert.equal(petCoinBalance(s,'B'),200);
  assert.equal(petNature(s,b,{petId:pet.id,expectedPrice:petNatureItem.price,requestId:req},t0+1,()=>0),to,'the same request: no second draw');
- assert.equal(treasureBalance(s,'B'),200,'and no second charge');
+ assert.equal(petCoinBalance(s,'B'),200,'and no second charge');
  assert.ok(s.audits.some(x=>x.action==='petNature'&&x.reason.includes(`换成「${petNatures[to].name}」`)));
  assert.throws(()=>petNature(s,b,{petId:egg.id,expectedPrice:100,requestId:uuid()},t0),/灵蛋还没有性格/);
  assert.throws(()=>petNature(s,b,{petId:pet.id,expectedPrice:80,requestId:uuid()},t0),/价格已更新/);
  // through the command too
- await apply(s,b,'petNature',{petId:pet.id,expectedPrice:100,requestId:uuid()},t0+2);assert.equal(treasureBalance(s,'B'),100);
+ await apply(s,b,'petNature',{petId:pet.id,expectedPrice:100,requestId:uuid()},t0+2);assert.equal(petCoinBalance(s,'B'),100);
  petPotionPrice(s,owner,{heal:20,revive:40,nature:150},t0+3);
  assert.throws(()=>petNature(s,b,{petId:pet.id,expectedPrice:100,requestId:uuid()},t0+4),/价格已更新/);
- assert.throws(()=>petNature(s,b,{petId:pet.id,expectedPrice:150,requestId:uuid()},t0+4),/羽币不足/);
+ assert.throws(()=>petNature(s,b,{petId:pet.id,expectedPrice:150,requestId:uuid()},t0+4),/灵兽币不足/);
  // the member's view shows it and the price
  const v=petView(s,b,[],t0+5);
  assert.equal(v.items.find(x=>x.id===pet.id)?.nature,pet.nature);assert.equal(v.items.find(x=>x.id===egg.id)?.nature,undefined);

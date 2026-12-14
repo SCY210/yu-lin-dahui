@@ -77,10 +77,10 @@ export default function PetStoryNamefall({actor,onPreview,onLegacy}:{actor?:stri
   {!v&&!error&&<p role="status">正在点亮潭灯…</p>}
   {v&&<>
    <aside className="story-volume-prize" aria-label="第一卷奖励">
-    <strong>第一卷结卷奖励 · {v.reward} 羽币</strong>
+    <strong>第一卷结卷奖励 · {v.reward} 灵兽币</strong>
     {v.legacy.conflict?<p role="status">旧领奖记录需同步后再试。</p>:v.claimed?<p role="status">本卷奖励已领齐，不会重复发放。</p>:
-     v.legacy.eligible&&v.legacy.remaining>0?<><p>你已通关旧剧情，无须重打，可领本卷剩余 {v.legacy.remaining} 羽币。</p>
-      <button type="button" className="secondary" disabled={busy} onClick={()=>void act({type:'claimLegacy'})}>领取旧通关奖励 · {v.legacy.remaining} 羽币</button></>:
+     v.legacy.eligible&&v.legacy.remaining>0?<><p>你已通关旧剧情，无须重打，可领本卷剩余 {v.legacy.remaining} 灵兽币。</p>
+      <button type="button" className="secondary" disabled={busy} onClick={()=>void act({type:'claimLegacy'})}>领取旧通关奖励 · {v.legacy.remaining} 灵兽币</button></>:
      <p>通关本卷可领一次。开篇试读不算通关。</p>}
    </aside>
    <article className={`story-novel${fight?' story-novel-fight':''}`} aria-busy={busy} onKeyDown={keyboard}>
@@ -133,7 +133,7 @@ export default function PetStoryNamefall({actor,onPreview,onLegacy}:{actor?:stri
       {v.canContinue&&<button type="button" className="primary" disabled={busy} onClick={()=>void act({type:'continue'})}>继续剧情</button>}
       {v.canBegin&&<button type="button" className="primary" disabled={busy} onClick={()=>void act({type:'begin'})}>{v.last?'重新挑战':'借宠迎战'}</button>}
       {v.done&&v.claimed&&<button type="button" className="secondary" disabled={busy} onClick={()=>void act({type:'restart'})}>重玩本卷（不重复发奖）</button>}
-      {v.done&&!v.claimed&&!v.legacy.eligible&&!v.legacy.conflict&&<button type="button" className="primary" disabled={busy} onClick={()=>void act({type:'claim'})}>领取第一卷奖励 · {v.reward} 羽币</button>}
+      {v.done&&!v.claimed&&!v.legacy.eligible&&!v.legacy.conflict&&<button type="button" className="primary" disabled={busy} onClick={()=>void act({type:'claim'})}>领取第一卷奖励 · {v.reward} 灵兽币</button>}
      </div>}
     </div>
    </article>

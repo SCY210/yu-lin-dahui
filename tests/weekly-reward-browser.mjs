@@ -71,11 +71,11 @@ try{
   await js('(()=>{const e=document.querySelector("form input[type=number]");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(e,"0");e.dispatchEvent(new Event("input",{bubbles:true}));})()');
   await submit();await wait('!document.querySelector("form")');
   await click('副本');await click('每周山海试炼',true);
-  await wait('document.querySelector("dialog[open]")?.textContent.includes("无羽币奖励")');
+  await wait('document.querySelector("dialog[open]")?.textContent.includes("无灵兽币奖励")');
   assert.equal(await js('document.documentElement.scrollWidth'),width);
   await send('Page.navigate',{url:turf+'/?member=1'});
   await click('副本');await click('每周山海试炼',true);
-  await wait('document.querySelector("dialog[open]")?.textContent.includes("500 羽币")');
+  await wait('document.querySelector("dialog[open]")?.textContent.includes("500 灵兽币")');
   assert.equal(await js('document.body?.textContent.includes("宗主工具")'),false);
   console.log('PASS '+width+'px 山海试炼：真实宗主工具、500默认、保存0以及普通球友入口');
  }

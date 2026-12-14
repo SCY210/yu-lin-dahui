@@ -26,7 +26,7 @@ function targetOf(a:AuditView,names:Map<string,string>){
  if(!c||typeof c!=='object'||!('playerId' in c)||typeof c.playerId!=='string')return '';
  const name=names.get(c.playerId);
  const egg=(a.action==='petGift'||a.action==='petGiftRevoke')&&'kind' in c&&typeof c.kind==='string'?petInfo(c.kind)?.label:'';
- const amount=a.action==='treasureGrant'&&'amount' in c?signed(c.amount,'羽币'):
+ const amount=a.action==='treasureGrant'&&'amount' in c?signed(c.amount,'currency' in c&&c.currency==='pet'?'灵兽币':'羽币'):
   a.action==='grantPoints'?['points' in c&&signed(c.points,'积分'),'rating' in c&&signed(c.rating,'修为')].filter(Boolean).join(' · '):'';
  return [name&&'对象：'+name,egg,amount].filter(Boolean).join(' · ');
 }

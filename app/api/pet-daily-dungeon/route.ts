@@ -4,7 +4,7 @@ import {loadClubState,loadClubStateForWrite} from '../../../lib/club-maintenance
 import {createDungeonTicket,dungeonClock,dungeonReward,dungeonStatus,type DungeonRecord} from '../../../lib/domain/pet-daily-dungeon';
 import {manualFight,type ManualMove} from '../../../lib/domain/pet-manual-battle';
 import {isGuest} from '../../../lib/domain/guests';
-import {appendTreasureLedger} from '../../../lib/domain/treasure-ledger';
+import {appendPetLedger} from '../../../lib/domain/treasure-ledger';
 import type {State} from '../../../lib/domain/types';
 import {cleanExpiredRateLimits,consumeRateLimit,trustedClientIP} from '../../../lib/rate-limit';
 import {readJsonBody,RequestError} from '../../../lib/request-body';
@@ -66,7 +66,7 @@ export async function POST(req:Request){try{
    const result={id:t.id,scenario:t.scenario,won,reward:won&&!row.won?dungeonReward:0};
    next={day:row.day,last:result,...(row.won||won?{won:row.won??result}:{})};
    key='pet-dungeon-finish:'+t.id;
-   if(result.reward)appendTreasureLedger(s,{playerId:player,actor:user,at:now,kind:'prize',reason:'暮羽异闻首通',requestId:key,delta:result.reward});
+   if(result.reward)appendPetLedger(s,{playerId:player,actor:user,at:now,kind:'prize',reason:'暮羽异闻首通',requestId:key,delta:result.reward});
   }
   try{
    // The receipt and the wallet share one optimistic D1 revision transaction; losing

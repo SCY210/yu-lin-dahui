@@ -26,7 +26,7 @@ try{
  assert.ok(page.includes('你的灵宠挨揍了！'));assert.ok(page.includes('有 2 场斗法，1 场吃了亏'));
  assert.equal(items.length,2,'only battles against me, newer than when I looked');
  assert.ok(items[0].includes('阿青派青羽灵雀来营救，挑战你的小婵，守住了'),items[0]);
- assert.ok(items[1].includes('阿虎派雷纹白虎来挑战你的小婵，你的灵宠被打到重伤，扣了 5 羽币，被缚灵索捆走了'),items[1]);
+ assert.ok(items[1].includes('阿虎派雷纹白虎来挑战你的小婵，你的灵宠被打到重伤，扣了 5 灵兽币，被缚灵索捆走了'),items[1]);
  const ok=button('知道了').props.onClick;await act(()=>{ok();ok()});
  assert.equal(seen.length,1,'marked seen once');assert.equal(ui.toJSON(),null,'and closed');
  await act(()=>{ui=renderer.create(React.createElement(Popup,base))});

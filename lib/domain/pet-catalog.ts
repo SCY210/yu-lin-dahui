@@ -94,7 +94,7 @@ export const petRaidKinds:PetKind[]=['wolf','panda','leopard','baize'];
 export const isRaidPet=(kind:string)=>(petRaidKinds as string[]).includes(kind);
 /** 宗主可以手动选择的灵蛋；与是否已有同种无关。 */
 export const manualGiftKind=(kind:PetKind)=>!isRaidPet(kind)&&!isExclusivePet(kind)&&!isShanhaiKind(kind);
-/** 昆仑灵蛋（2026-12-11 宗主定）：首领战结束以后（不论打没打赢）宝阁才上架，默认 100 羽币一颗，霜月白狼、竹灵熊猫、踏雪灵豹各 33%，昆仑白泽 1%。 */
+/** 昆仑灵蛋（2026-12-11 宗主定）：首领战结束以后（不论打没打赢）宝阁才上架，默认 100 灵兽币一颗，霜月白狼、竹灵熊猫、踏雪灵豹各 33%，昆仑白泽 1%。 */
 export const petKunlunRare={kind:'baize' as PetKind,chance:0.01};
 export const petKunlunEggOdds:{kind:PetKind;chance:number}[]=petRaidKinds.map(kind=>({kind,chance:kind===petKunlunRare.kind?petKunlunRare.chance:(1-petKunlunRare.chance)/(petRaidKinds.length-1)}));
 export const petKunlunEggPrice=100;
@@ -181,7 +181,7 @@ export const petNameMax=8;
 /** One egg or pet a member holds. Stage moments are stored once reached, so a later score correction never un-hatches. */
 export type PetRecord={id:string;kind:PetKind;
  /** 未标记的在背包。待领取只用于满员时的奖励和旧存档溢出。 */storage?:'stored'|'waiting';
- at:number;source:'draw'|'gift'|'shop'|/** 首领战奖励（lib/domain/pet-raid.ts） */'raid'|/** 扶持计划的绑定基础灵蛋，破壳后仍绑定。 */'support';giftedBy?:string;/** 宝阁灵蛋：买的时候付的羽币，宗主收回时照数退还。 */price?:number;requestId?:string;name?:string;
+ at:number;source:'draw'|'gift'|'shop'|/** 首领战奖励（lib/domain/pet-raid.ts） */'raid'|/** 扶持计划的绑定基础灵蛋，破壳后仍绑定。 */'support';giftedBy?:string;/** 宝阁灵蛋：买的时候付的灵兽币，宗主收回时照数退还。 */price?:number;requestId?:string;name?:string;
  /** When it went into the hatching nest; games after this count toward hatching. Unset while it waits in the ring. */nestAt?:number;
  /** Earlier stays in the nest before it was swapped out for another egg: games in these count too. */nestSpans?:[number,number][];
  /** Madrid days the egg was warmed by hand. */warmDays?:string[];
@@ -217,10 +217,10 @@ export type PetCarry={/** 携带的最后一只入库后，用空串结束上一
  /** Not a change of mind (the carried pet was caught or came back), so it does not use up the day's one change. */free?:boolean};
 /** One 斗法 as fought: the seed and both pets as they went in, enough to fight it again for the replay. Kept by both sides. */
 export type PetBattleSide={sheet?:import('./pet-design').SkillSheet;playerId:string;petId:string;kind:PetKind;stage:'baby'|'adult'|'ascend';level:number;hp:number;max:number;name:string;/** 开战时的实际防御，旧战报未保存则按原规则推导。 */defense?:number;/** 报仇: damage ×boost. */boost?:number;/** 性格（v18 起）。 */nature?:import('./pet-natures').NatureId;/** 技能等级和带进去的秘术（v7 起）。 */skills?:Partial<Record<import('./pet-battle-rules').SkillId,number>>;arts?:import('./pet-battle-rules').ArtId[];/** 携带技能（v20 起）。 */moves?:import('./pet-battle-rules').SkillId[]};
-export type PetBattleLog={id:string;at:number;v:number;seed:number;attacker:PetBattleSide;defender:PetBattleSide;winner:0|1;knockout:boolean;coins:number;/** 旧战报保留当日限额标记。 */coinsLimited?:true;/** 开场时不在胜利羽币时段。 */outsideWinWindow?:true;/** 斗法输了扣的羽币（v19 起），输的一方付 */fine?:number;
+export type PetBattleLog={id:string;at:number;v:number;seed:number;attacker:PetBattleSide;defender:PetBattleSide;winner:0|1;knockout:boolean;coins:number;/** 旧战报保留当日限额标记。 */coinsLimited?:true;/** 开场时不在胜利灵兽币时段。 */outsideWinWindow?:true;/** 斗法输了扣的灵兽币（v19 起），输的一方付 */fine?:number;
  /** A rescue (营救): the caught pet the attacker came for. */rescue?:string;
  /** 团体斗法（2026-12-11 宗主，lib/domain/pet-team-battle.ts）：双方阵容（attacker、defender 是两边打头阵的），打完每只的气血
-  * （回血之前），哪几只上过场，全胜另加的羽币（算在 coins 里）。没有这一项的是单挑。 */
+  * （回血之前），哪几只上过场，全胜另加的灵兽币（算在 coins 里）。没有这一项的是单挑。 */
  team?:{attackers:PetBattleSide[];defenders:PetBattleSide[];ends:[number[],number[]];played:[boolean[],boolean[]];sweep?:number;/** 全胜但奖金未实付；旧战报由 sweep 判断。 */cleanWin?:true;/** 赢的一方上场的都回满了（2026-12-12 起） */healed?:true;
   /** 自己出招（2026-12-13）：出征一方每一招，回放照这些再打一次（manualFight）；守家一方照旧自动。只派 1 只的也记成这样。 */moves?:import('./pet-manual-battle').ManualMove[]};
  /** The 缚灵索 the winner threw after it, and how it went. */rope?:{/** taken: a 夺灵索 made the pet the winner's for good. */result:'caught'|'broke'|'ward'|'taken';chance:number;at:number;/** 团体斗法里捆的是对方哪一只 */petId?:string;/** Which of the three 缚灵索 (lib/domain/pet-capture-rules.ts); none before there were three. */kind?:string}};

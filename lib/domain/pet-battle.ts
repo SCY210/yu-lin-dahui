@@ -9,7 +9,7 @@ import {practiceState,practiceStep,practiceCountdown} from './pet-practice-clock
 import {guestIds,isGuest} from './guests';
 import {eventRankingEnabled} from './event-ranking';
 import {parseDomainCommand} from './command-contract';
-import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
+import {appendPetLedger,petCoinBalance} from './treasure-ledger';
 import {boostTargets,bestHomePet,countedGames,carriedOwnPet,isHiddenPet,eggPriceOf,pokeEggPriceOf,kunlunEggPriceOf,fruitPriceOf,peachPriceOf,naturePriceOf,quickenPriceOf,gamesOf,holding,member,petDay,petOf} from './pets';
 import {activeCapture,captureRules} from './pet-capture-rules';
 import {captureView,petCaptureFree,petCaptureSchemas,petCaptureSwitch,petRansom,petRelease,petRope,petWard,rescueOf,revengeOn,ropeOffer} from './pet-capture';
@@ -50,7 +50,7 @@ export const petBattleLimitsInput=z.object({sortieCap:ranged(battleLimitRange.so
 export const petBattleRewardsInput=z.object({knockout:ranged(battleRewardRange.knockout),affinity:ranged(battleRewardRange.affinity),fine:ranged(battleRewardRange.fine),winWindows:winWindowsInput.optional(),
  // 旧页面仍能改其余三项，历史额度值不覆盖新时段。
  dailyWinCap:z.number().int().min(0).max(1_000_000).optional()}).strict();
-/** 斗法奖励（宗主设的，或默认）：击倒羽币、赢了加的亲密、进攻方输了扣的羽币。 */
+/** 斗法奖励（宗主设的，或默认）：击倒灵兽币、赢了加的亲密、进攻方输了扣的灵兽币。 */
 export function rewardsOf(s:Pick<State,'settings'>):Required<BattleRewards>{
  const set=s.settings.petBattleRewards;
  return {knockout:set?.knockout??battleSpirit.knockout,affinity:set?.affinity??battleSpirit.affinity,fine:set?.fine??loseFine.coins,winWindows:set?.winWindows??[]};
@@ -244,7 +244,7 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
  const r=fight(attacker,defender,seed);
  if(revenge)revenge.avenged=true;
  const sides=[{p,h,pet:mine},{p:q,h:holding(q),pet:theirs}] as const;
- // 胜利羽币单独计算。战意、亲密、回血和败扣继续用旧比例。
+ // 胜利灵兽币单独计算。战意、亲密、回血和败扣继续用旧比例。
  const [won,lost]=r.winner===0?[attacker,defender]:[defender,attacker],share=rewardShare(won,lost,battleRulesVersion),R=rewardsOf(s),softRest={count:0};
  sides.forEach((x,i)=>{
   // a guard beaten in a rescue is left 重伤 too: its 气血 goes below the line
@@ -263,11 +263,11 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
   theirs.challenged=[...recent(theirs.challenged,now,8*day),now];
   h.sorties=[...keepSorties(L,h.sorties,now),now];
  }
- // 斗法输了扣羽币 (v19): only the side that set out, when it loses (2026-12-11 宗主); not in a rescue; only what it has
- const fine=rescue||r.winner===0?0:Math.min(treasureBalance(s,p.id),fineOf(won,lost,battleRulesVersion,R.fine));
+ // 斗法输了扣灵兽币 (v19): only the side that set out, when it loses (2026-12-11 宗主); not in a rescue; only what it has
+ const fine=rescue||r.winner===0?0:Math.min(petCoinBalance(s,p.id),fineOf(won,lost,battleRulesVersion,R.fine));
  const rawCoins=r.knockout?winCoinsAmount(R.knockout,won,lost,battleRulesVersion):0;
  const coins=awardPetWinCoins(s,{playerId:sides[r.winner].p.id,actor:a.id,at:now,id:c.requestId,coins:rawCoins}),log:PetBattleLog={id:c.requestId,at:now,v:battleRulesVersion,seed,attacker,defender,winner:r.winner,knockout:r.knockout,coins,...(rawCoins>0&&coins===0?{outsideWinWindow:true as const}:{}),...(fine?{fine}:{}),...(rescue?{rescue:rescue.pet.id}:{})};
- if(fine)appendTreasureLedger(s,{playerId:p.id,delta:-fine,kind:'redeem',reason:'斗法输了',actor:a.id,at:now,requestId:`pet-battle-fine:${c.requestId}`});
+ if(fine)appendPetLedger(s,{playerId:p.id,delta:-fine,kind:'redeem',reason:'斗法输了',actor:a.id,at:now,requestId:`pet-battle-fine:${c.requestId}`});
  for(const x of sides)x.h.battles=[log,...(x.h.battles??[])].slice(0,battleLogLimit);
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBattle',reason:'灵宠斗法',changes:{attacker:p.id,defender:q.id,winner:sides[r.winner].p.id,knockout:r.knockout,battleId:log.id,...(softRest.count?{guardRestCount:softRest.count}:{}),...(rescue?{rescue:rescue.pet.id,rescued:r.winner===0}:{}),...(revenge?{revenge:true}:{})}});
  return log;
@@ -296,7 +296,7 @@ export function teamGuards(s:State,q:Player,games:readonly RatedGame[],now:numbe
 }
 /** 团体斗法 (2026-12-11 宗主): 2 or 3 of one's own against as many of theirs, in one sortie. Each pet that came on rests,
  * and each of theirs counts as challenged; the fallen are 重伤 and the winner's still standing get 赢了回血. Rewards by
- * the number of pets (rewardsOf): 击倒羽币 for each of theirs knocked out, 亲密 and 战意 for each of the winner's that
+ * the number of pets (rewardsOf): 击倒灵兽币 for each of theirs knocked out, 亲密 and 战意 for each of the winner's that
  * came on, 全胜 (none of the winner's fell) a bonus, and losing as the side that set out costs the fine × the team size.
  * 赢了回满 (2026-12-12): the winner's that came on, the fallen too, end at full 气血 (teamWinnerHp).
  * 以大欺小 compares the strongest of each side. */
@@ -338,7 +338,7 @@ function teamSides(s:State,p:Player,t:ReturnType<typeof teamSetup>){
 }
 type TeamPet={pet:PetRecord|undefined;hp:{hp:number;max:number}};
 /** What a 团体斗法 (or a 自己出招 one) that has been fought out to `st` brings both sides: 气血, 重伤, 亲密, 战意, the
- * tallies, 羽币 and the record. A pet no longer there when it is settled (a 自己出招 fight takes a while) is passed over. */
+ * tallies, 灵兽币 and the record. A pet no longer there when it is settled (a 自己出招 fight takes a while) is passed over. */
 function teamFinish(s:State,actor:string,requestId:string,p:Player,h:PetHolding,q:Player,mine:TeamPet[],theirs:TeamPet[],attackers:PetBattleSide[],defenders:PetBattleSide[],seed:number,v:number,st:DuelState,revenge:boolean,now:number,moves?:ManualMove[],winOpenAtStart?:boolean):PetBattleLog{
  const L=limitsOf(s),rate=hourShare(L),size=attackers.length;
  if(revenge){const r=revengeOn(p,q.id,now);if(r)r.avenged=true}
@@ -361,19 +361,19 @@ function teamFinish(s:State,actor:string,requestId:string,p:Player,h:PetHolding,
  addTally(h,now,{sorties:1});addTally(qh,now,{challenged:1,beaten:winner===0?1:0});
  h.sorties=[...keepSorties(L,h.sorties,now),now];
  const knocked=ends[lost].filter(x=>x<=0).length,clean=ends[winner].every((x,k)=>!played[winner][k]||x>0);
- // 净击倒 (2026-12-13 宗主): the 击倒羽币 is for each of theirs knocked out less each of the winner's own that fell, never
- // below 0 (3 对 3, three knocked out and two fallen: one 击倒羽币). The record says how many fell on each side.
+ // 净击倒 (2026-12-13 宗主): the 击倒灵兽币 is for each of theirs knocked out less each of the winner's own that fell, never
+ // below 0 (3 对 3, three knocked out and two fallen: one 击倒灵兽币). The record says how many fell on each side.
  const fallen=ends[winner].filter((x,k)=>played[winner][k]&&x<=0).length,net=Math.max(0,knocked-fallen);
- // 全胜 is for a team: one pet alone (自己出招 单挑) gets the 击倒羽币 as in an auto 单挑
+ // 全胜 is for a team: one pet alone (自己出招 单挑) gets the 击倒灵兽币 as in an auto 单挑
  const sweep=clean&&size>1?winCoinsAmount(R.knockout*teamRules.sweepShare*size,wonRank,lostRank,v):0;
  const base=winCoinsAmount(R.knockout,wonRank,lostRank,v,net),rawCoins=base+sweep;
  const winnerId=winner===0?p.id:q.id;
  const coins=awardPetWinCoins(s,{playerId:winnerId,actor,at:now,id:requestId,coins:rawCoins,sweep:sweep>0,winOpenAtStart});
  const paidSweep=Math.max(0,coins-base);
- const fine=winner===0?0:Math.min(treasureBalance(s,p.id),fineOf(wonRank,lostRank,v,R.fine*size));
+ const fine=winner===0?0:Math.min(petCoinBalance(s,p.id),fineOf(wonRank,lostRank,v,R.fine*size));
  const log:PetBattleLog={id:requestId,at:now,v,seed,attacker:attackers[0],defender:defenders[0],winner,knockout:st.end!.reason==='knockout',coins,...(rawCoins>0&&coins===0?{outsideWinWindow:true as const}:{}),...(fine?{fine}:{}),
   team:{attackers,defenders,ends,played,...(paidSweep?{sweep:paidSweep}:{}),...((v>=levelStride.since?clean&&size>1:!!sweep)&&!paidSweep?{cleanWin:true as const}:{}),...(share>=1?{healed:true as const}:{}),...(moves?{moves}:{})}};
- if(fine)appendTreasureLedger(s,{playerId:p.id,delta:-fine,kind:'redeem',reason:'斗法输了',actor,at:now,requestId:`pet-battle-fine:${requestId}`});
+ if(fine)appendPetLedger(s,{playerId:p.id,delta:-fine,kind:'redeem',reason:'斗法输了',actor,at:now,requestId:`pet-battle-fine:${requestId}`});
  for(const x of [h,qh])x.battles=[log,...(x.battles??[])].slice(0,battleLogLimit);
  const how=moves?`自己出招的灵宠斗法（${size} 对 ${size}）`:`灵宠团体斗法（${size} 对 ${size}）`;
  s.audits.push({id:crypto.randomUUID(),at:now,actor,action:'petBattle',reason:how,changes:{attacker:p.id,defender:q.id,winner:winnerId,knockout:log.knockout,battleId:log.id,team:size,knocked,...(softRest.count?{guardRestCount:softRest.count}:{}),...(moves?{manual:true}:{}),...(revenge?{revenge:true}:{})}});
@@ -422,8 +422,8 @@ export function petBuff(s:State,a:Account,input:unknown,now:number){
  if(c.expectedPrice!==buff.price)fail(`409: ${buff.name}价格已更新，请刷新后重新确认`);
  const list=h.buffs?.[c.kind]??[],from=Math.max(now,buffUntil(list,now));
  if(from-now>=buffAheadCap)fail(`${buff.name}最多攒 ${buffAheadCap/3600000} 小时`);
- if(treasureBalance(s,p.id)<buff.price)fail('囊中羽币不足');
- appendTreasureLedger(s,{playerId:p.id,delta:-buff.price,kind:'redeem',reason:buff.name,actor:a.id,at:now,requestId:c.requestId});
+ if(petCoinBalance(s,p.id)<buff.price)fail('囊中灵兽币不足');
+ appendPetLedger(s,{playerId:p.id,delta:-buff.price,kind:'redeem',reason:buff.name,actor:a.id,at:now,requestId:c.requestId});
  // windows that ended more than a week ago no longer matter: every pet has been full since (fullMinutes is at most 3 days)
  h.buffs={...h.buffs,[c.kind]:[...list.filter(x=>x.until>now-7*86400000),{from,until:from+buffMs}].slice(-40)};
  if(c.kind==='regen'){const games=gamesOf(s,p.id,now),rate=hpRate(s);
@@ -439,8 +439,8 @@ export function petPotionBuy(s:State,a:Account,input:unknown,now:number){
  if(prior){if(prior.playerId!==p.id||prior.reason!==potion.name)fail('此请求编号已经用于其他操作');return}
  if(c.expectedPrice!==potion.price)fail(`409: ${potion.name}价格已更新，请刷新后重新确认`);
  const held=h.potions?.[c.kind]??0;if(held>=potionHoldLimit)fail(`${potion.name}最多存 ${potionHoldLimit} 颗`);
- if(treasureBalance(s,p.id)<potion.price)fail('囊中羽币不足');
- appendTreasureLedger(s,{playerId:p.id,delta:-potion.price,kind:'redeem',reason:potion.name,actor:a.id,at:now,requestId:c.requestId});
+ if(petCoinBalance(s,p.id)<potion.price)fail('囊中灵兽币不足');
+ appendPetLedger(s,{playerId:p.id,delta:-potion.price,kind:'redeem',reason:potion.name,actor:a.id,at:now,requestId:c.requestId});
  h.potions={...h.potions,[c.kind]:held+1};
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petPotionBuy',reason:`购买${potion.name}`,changes:{playerId:p.id,kind:c.kind,price:potion.price}});
 }
@@ -461,8 +461,8 @@ export function petPotion(s:State,a:Account,input:unknown,now:number){
  }
  if(c.useHeld)h.potions={...h.potions,[c.kind]:(h.potions?.[c.kind]??0)-1};
  else{
-  if(treasureBalance(s,p.id)<potion.price)fail('囊中羽币不足');
-  appendTreasureLedger(s,{playerId:p.id,delta:-potion.price,kind:'redeem',reason:potion.name,actor:a.id,at:now,requestId:c.requestId});
+  if(petCoinBalance(s,p.id)<potion.price)fail('囊中灵兽币不足');
+  appendPetLedger(s,{playerId:p.id,delta:-potion.price,kind:'redeem',reason:potion.name,actor:a.id,at:now,requestId:c.requestId});
  }
  if(c.kind==='heal')setFight(pet,hp,Math.min(hp.max,hp.hp+Math.round(hp.max*battleRecovery.heal)),now,rate);
  else{delete pet.guardRecovery;pet.fight={hp:hp.max,at:now};pet.wounds=(pet.wounds??[]).map(w=>w.cured===undefined?{...w,cured:now}:w)}
@@ -476,7 +476,7 @@ export function petPotionPrice(s:State,a:Account,input:unknown,now:number){
  const wisdomBefore=wisdomPriceOf(s),wisdom=c.wisdom??wisdomBefore,peachBefore=peachPriceOf(s),peach=c.peach??peachBefore,natureBefore=naturePriceOf(s),nature=c.nature??natureBefore;
  const buffsBefore=buffsOf(s),raidBuff=c.raidBuff??buffsBefore.raid.price,regenBuff=c.regenBuff??buffsBefore.regen.price;
  s.settings.petPotionPrices={heal:c.heal,revive:c.revive,fruit,spiritEgg:egg,pokeEgg,kunlunEgg,quicken,wisdom,peach,nature,raidBuff,regenBuff};
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petPotionPrice',reason:`灵宠道具价格：回春丹 ${c.heal}、还魂丹 ${c.revive}、灵果 ${fruit}、灵蛋 ${egg}、宝可梦灵蛋 ${pokeEgg}、昆仑灵蛋 ${kunlunEgg}、催灵火 ${quicken}、悟道丹 ${wisdom}、蟠桃 ${peach}、洗心丹 ${nature}、伏魔丹 ${raidBuff}、回元丹 ${regenBuff} 羽币`,changes:{raidBuff:[buffsBefore.raid.price,raidBuff],regenBuff:[buffsBefore.regen.price,regenBuff],nature:[natureBefore,nature],wisdom:[wisdomBefore,wisdom],peach:[peachBefore,peach],heal:[before.heal.price,c.heal],revive:[before.revive.price,c.revive],fruit:[fruitBefore,fruit],egg:[eggBefore,egg],pokeEgg:[pokeBefore,pokeEgg],kunlunEgg:[kunlunBefore,kunlunEgg],quicken:[quickenBefore,quicken]}});
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petPotionPrice',reason:`灵宠道具价格：回春丹 ${c.heal}、还魂丹 ${c.revive}、灵果 ${fruit}、灵蛋 ${egg}、宝可梦灵蛋 ${pokeEgg}、昆仑灵蛋 ${kunlunEgg}、催灵火 ${quicken}、悟道丹 ${wisdom}、蟠桃 ${peach}、洗心丹 ${nature}、伏魔丹 ${raidBuff}、回元丹 ${regenBuff} 灵兽币`,changes:{raidBuff:[buffsBefore.raid.price,raidBuff],regenBuff:[buffsBefore.regen.price,regenBuff],nature:[natureBefore,nature],wisdom:[wisdomBefore,wisdom],peach:[peachBefore,peach],heal:[before.heal.price,c.heal],revive:[before.revive.price,c.revive],fruit:[fruitBefore,fruit],egg:[eggBefore,egg],pokeEgg:[pokeBefore,pokeEgg],kunlunEgg:[kunlunBefore,kunlunEgg],quicken:[quickenBefore,quicken]}});
 }
 /** 宗主改出征次数和回血: how many sorties a member can hold and how often one comes back, how long 气血 takes to come back
  * in full by time alone, and how often one pet may be challenged a day. From now on. */
@@ -487,14 +487,14 @@ export function petBattleLimits(s:State,a:Account,input:unknown,now:number){
  s.settings.petBattleLimits={sortieCap:c.sortieCap,sortieEvery:c.sortieEvery,fullMinutes:c.fullMinutes,challengedPerDay:c.challengedPerDay,restMinutes:rest};
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBattleLimits',reason:`出征次数和回血：最多攒 ${c.sortieCap} 次出征，每 ${c.sortieEvery} 分钟回来 1 次；气血只靠时间 ${c.fullMinutes} 分钟回满；每只灵宠每天最多被挑战 ${c.challengedPerDay} 次；打完喘口气 ${rest} 分钟`,changes:{sortieCap:[before.sortieCap,c.sortieCap],sortieEvery:[before.sortieEvery,c.sortieEvery],fullMinutes:[before.fullMinutes,c.fullMinutes],challengedPerDay:[before.challengedPerDay,c.challengedPerDay],restMinutes:[before.restMinutes,rest]}});
 }
-/** 宗主改斗法奖励 (2026-12-11 宗主): 击倒对方得几羽币、赢了加几亲密、进攻方输了扣几羽币。From the next 斗法 on; 约战 and 首领战 are not
+/** 宗主改斗法奖励 (2026-12-11 宗主): 击倒对方得几灵兽币、赢了加几亲密、进攻方输了扣几灵兽币。From the next 斗法 on; 约战 and 首领战 are not
  * touched, 以大欺小 still takes its share off (rewardShare). */
 export function petBattleRewards(s:State,a:Account,input:unknown,now:number){
  if(!isClubOwner(s,a))fail('403: 只有宗主可以改斗法奖励');
  const c=petBattleRewardsInput.parse(input),before=rewardsOf(s);
  const winWindows=c.winWindows??before.winWindows;
  s.settings.petBattleRewards={knockout:c.knockout,affinity:c.affinity,fine:c.fine,winWindows};
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBattleRewards',reason:`斗法奖励：击倒对方得 ${c.knockout} 羽币，赢了亲密 +${c.affinity}，出征输了扣 ${c.fine} 羽币，胜利羽币时段${winWindows.length?' '+winWindows.length+' 段':'未配置'}`,
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBattleRewards',reason:`斗法奖励：击倒对方得 ${c.knockout} 灵兽币，赢了亲密 +${c.affinity}，出征输了扣 ${c.fine} 灵兽币，胜利灵兽币时段${winWindows.length?' '+winWindows.length+' 段':'未配置'}`,
   changes:{knockout:[before.knockout,c.knockout],affinity:[before.affinity,c.affinity],fine:[before.fine,c.fine],winWindows:[before.winWindows,winWindows]}});
 }
 /** 宗主赏赐全员回满: each hatched pet in a member’s bag, gets its full 气血 back and leaves 重伤, at once. It is

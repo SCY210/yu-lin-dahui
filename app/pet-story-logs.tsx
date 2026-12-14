@@ -20,7 +20,7 @@ function receipt(p:StoryPayment){
 }
 function Participant({row}:{row:StoryLogRow}){
  const amount=row.payments.reduce((sum,p)=>sum+p.coins,0);
- const receiptText=row.check?'回执待核对':amount?'已领 '+amount+' 羽币':row.volume?.completed||row.legacy?.completed?'暂无到账记录':'未领取';
+ const receiptText=row.check?'回执待核对':amount?'已领 '+amount+' 灵兽币':row.volume?.completed||row.legacy?.completed?'暂无到账记录':'未领取';
  const progress=[{label:'失名夜',state:row.volume},{label:'经典旧篇',state:row.legacy}];
  return <li>
   <details className="om-expand" onToggle={revealRecord}>

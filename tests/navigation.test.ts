@@ -242,8 +242,10 @@ test('切换保留进园前的活动位置、保护未提交表单；无本地�
   b.setScroll(342);b.navigation.openDialog('saving',()=>false);b.navigation.switchSection();
   assert.equal(b.navigation.route.page,'events');b.navigation.dismissDialog('saving');b.flush();
   b.navigation.switchSection();assert.equal(b.navigation.route.page,'pets');
-  b.navigation.navigate({page:'treasure'});b.navigation.switchSection();b.flush();
+  b.navigation.switchSection();b.flush();
   assert.equal(b.navigation.route.eventId,'E');assert.equal(b.navigation.route.tab,'signup');assert.equal(b.scroll,342);
+  // 宝阁属于约场（2026-12-14）：从宝阁切换去的是灵宠园。
+  b.navigation.navigate({page:'treasure'});b.navigation.switchSection();assert.equal(b.navigation.route.page,'pets');
   assert.equal(browser('https://club.example/',null,'member-A',store).navigation.route.page,'home');
  }
 });

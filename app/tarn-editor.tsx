@@ -57,7 +57,7 @@ export default function TarnEditor({saved:original,exchange=initialTarnExchange,
    <b>通关预览 · 月羽</b>
    <div><span>难度</span><span>基础</span><span>含加赠</span><span>再双引潮</span></div>
    {zones.map((z,i)=><div key={z}><span>{z}</span><span>{edit.base[i]}</span><span>{rewardPreview(edit,i,true).moons}</span><strong>{rewardPreview(edit,i,true,2).moons}</strong></div>)}
-   <small>未计满阶羽印折算。每局仍为 10 羽币，冷却 15 分钟。</small>
+   <small>未计满阶羽印折算。每局仍为 10 灵兽币，冷却 15 分钟。</small>
   </div>:<p role="alert">请填完整的整数。月羽限 0–9999，羽印限 0–10，概率限 0–100，保底限 1–500。</p>}
   <div className="te-actions">
    <button type="button" disabled={busy} className="ghost" onClick={()=>setEdit({...fiveRewards(),revision:saved.revision})}>填入初始值</button>

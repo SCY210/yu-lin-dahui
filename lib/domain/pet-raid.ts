@@ -1,7 +1,7 @@
 import {receivePet} from './pet-storage';
 import {z} from 'zod';
 import {parseDomainCommand} from './command-contract';
-import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
+import {appendPetLedger,petCoinBalance} from './treasure-ledger';
 import type {RealmLedger} from './realm-rating';
 import {countedGames,gamesOf,holding,member,newPet,petOf,storageClock} from './pets';
 import {activeCapture} from './pet-capture-rules';
@@ -15,7 +15,7 @@ import {isClubOwner} from './ownership';
 import {fail,type Account,type State} from './types';
 
 /** 首领战 (docs/PET_RAID.md, 2026-12-11 宗主): the owner opens it with an end time; three 护法 one after another, then
- * 白泽, all at Lv.100. A member pays a few 羽币 a go and sends up to raidTeamLimit (6) of their pets at once against
+ * 白泽, all at Lv.100. A member pays a few 灵兽币 a go and sends up to raidTeamLimit (6) of their pets at once against
  * the boss on now; the pets fight with their own 气血 and keep what is left.
  *
  * 实时: a go is fought once when it starts (pet-raid-rules.ts raidFight), but its moves land on the clock
@@ -31,7 +31,7 @@ export const raidCast:RaidCast=[{kind:'wolf',role:'护法'},{kind:'panda',role:'
 /** 白泽身边的三护法（2026-12-11 宗主）：各 1 万气血，全宗共享、倒下就没了（2026-12-12），和白泽一起上；灵宠随机打白泽或还没倒的护法。 */
 export const raidDefaults={price:5,guardianHp:50000,bossHp:100000,escortHp:10000,
  guardian:{level:100,boost:0.7,guard:1},boss:{level:100,boost:0.9,guard:3,aoe:3,aoeName:'万象天辉'}} as const;
-/** 名次奖励（表在 pet-raid-rules.ts，页面也要用）：默认第 1 名白泽蛋，第 2–6 名随机一颗护法蛋；羽币按名次，第 11 名起参与奖。宗主可以改（petRaidEdit）。 */
+/** 名次奖励（表在 pet-raid-rules.ts，页面也要用）：默认第 1 名白泽蛋，第 2–6 名随机一颗护法蛋；灵兽币按名次，第 11 名起参与奖。宗主可以改（petRaidEdit）。 */
 export {raidPrizes,raidTeamLimit};
 export const raidFeedLimit=30;
 
@@ -56,7 +56,7 @@ export const petRaidStartInput=z.object({endAt:z.number().int(),price:z.number()
 /** 防御倍数（2026-12-11 宗主可以实时调）：0.5–10 倍，按一位小数算。 */
 const guard=z.number().min(0.5).max(10).transform(x=>Math.round(x*10)/10);
 const coin=z.number().int().min(0).max(10000);
-/** 奖励（2026-12-11 宗主可以改）：从第 1 名起最多 50 个名次的羽币，之后每人一样多；护法灵蛋、白泽灵蛋（2026-12-12）各是第几名到第几名，
+/** 奖励（2026-12-11 宗主可以改）：从第 1 名起最多 50 个名次的灵兽币，之后每人一样多；护法灵蛋、白泽灵蛋（2026-12-12）各是第几名到第几名，
  * 都是 0 就不发，两段不能重叠（petRaidEdit 查，旧页面不带白泽灵蛋的名次）。 */
 const ranks=z.tuple([z.number().int().min(0).max(200),z.number().int().min(0).max(200)]),ranksOk=([a,b]:[number,number])=>a===0&&b===0||a>=1&&a<=b;
 const rewardInput=z.object({coins:z.array(coin).min(1).max(50),rest:coin,eggs:ranks,lead:ranks.optional()}).strict()
@@ -86,7 +86,7 @@ function owner(s:State,a:Account){if(!isClubOwner(s,a))fail('403: 只有宗主�
 /** Where each pet of a go stands after its `done` moves. */
 const teamAfter=(f:RaidLog)=>f.done?timelineOf(f).steps[f.done-1].hp.team:f.team.map(x=>x.hp);
 
-/** Play the clock forward to `now` (no further than the end time). `dry` works on a copy for a page: no pets, 羽币 or
+/** Play the clock forward to `now` (no further than the end time). `dry` works on a copy for a page: no pets, 灵兽币 or
  * prizes touched. Returns whether anything a save needs happened: a go ended, a boss fell, or the end time passed. */
 export function advanceRaid(s:State,r:PetRaid,now:number,actor:string,random:()=>number=Math.random,dry=false){
  let decisive=false;const until=Math.min(now,r.endAt);
@@ -225,7 +225,7 @@ export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=
  advanceRaid(s,r,now,a.id,random);
  if(r.wonAt)fail('白泽已经被打倒了');
  if(!raidOn(r,now))fail('首领战已经结束');
- if(c.expectedPrice!==r.price)fail('409: 出手的羽币已更新，请刷新后重新确认');
+ if(c.expectedPrice!==r.price)fail('409: 出手的灵兽币已更新，请刷新后重新确认');
  if(r.excluded?.includes(p.id))fail('宗主取消了你这次首领战的资格，不能再出手');
  if(r.live.some(x=>x.playerId===p.id))fail('你的灵宠还在打，这一场打完再出手');
  if(new Set(c.petIds).size!==c.petIds.length)fail('同一只灵宠只能上一次');
@@ -242,7 +242,7 @@ export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=
   if(hp.hp<hp.max*sortieShare)fail(`「${name}」气血不到 ${Math.round(sortieShare*100)}%，先养一养`);
   return {pet,hp};
  });
- if(treasureBalance(s,p.id)<r.price)fail('囊中羽币不足');
+ if(petCoinBalance(s,p.id)<r.price)fail('囊中灵兽币不足');
  // 白泽（首领）不受五行克制（2026-12-11 宗主）：存在这一场的首领上，回放照这一场来；护法照旧
  const boss=r.bosses[r.stage],foe={...bossFighter(boss),...(boss.aoe?{aoe:boss.aoe,aoeName:boss.aoeName}:{}),...(boss.role==='首领'?{noElement:true}:{})};
  // 白泽带着三护法一起上（2026-12-11 宗主）：护法照各自的设定，气血全宗共享（各 1 万），倒下的躺在那里不再出手
@@ -253,7 +253,7 @@ export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=
  const fury=raidBuffOn(h,now)?battleBuffs.raid.mult:1,atk=(r.atk??1)*fury,fighters=team.map(x=>({...withoutScrolls(battleSide(p,x.pet,x.hp,s.settings.petStudio)),...(atk!==1?{boost:atk}:{})})),seed=Math.floor(random()*4294967296)>>>0;
  const go:RaidLog={id:c.requestId,playerId:p.id,at:now,v:raidRulesVersion,bv:battleRulesVersion,seed,stage:r.stage,boss:foe,team:fighters,petIds:c.petIds,end:now,done:0,dealt:0,...(escorts.length?{escorts}:{})};
  go.end=timelineOf(go).end;
- if(r.price)appendTreasureLedger(s,{playerId:p.id,delta:-r.price,kind:'redeem',reason:'首领战出手',actor:a.id,at:now,requestId:c.requestId});
+ if(r.price)appendPetLedger(s,{playerId:p.id,delta:-r.price,kind:'redeem',reason:'首领战出手',actor:a.id,at:now,requestId:c.requestId});
  for(const x of team)x.pet.raidUntil=go.end;
  r.live.push(go);
  const mine=r.damage[p.id]??{d:0,at:now,hits:0};r.damage[p.id]={...mine,hits:mine.hits+1};
@@ -261,7 +261,7 @@ export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=
  return go;
 }
 
-/** 打倒白泽：名次按累计伤害，同样多的先打到的在前。蛋直接放进储物戒（满了也放），羽币记入宝阁。 */
+/** 打倒白泽：名次按累计伤害，同样多的先打到的在前。蛋直接放进储物戒（满了也放），灵兽币记入宝阁。 */
 export function raidRanking(r:PetRaid){
  return Object.entries(r.damage).filter(([playerId,x])=>x.d>0&&!r.excluded?.includes(playerId)).sort(([ia,x],[ib,y])=>y.d-x.d||x.at-y.at||(ia<ib?-1:1)).map(([playerId,x],i)=>({playerId,rank:i+1,damage:x.d,hits:x.hits}));
 }
@@ -276,7 +276,7 @@ function settleRaid(s:State,r:PetRaid,now:number,actor:string,random:()=>number)
   let egg:RaidPrize['egg'];
   if(kind){const pet=newPet(kind,'raid',now);receivePet(holding(p),pet,storageClock(s,p,now));egg={kind,petId:pet.id}}
   const coins=raidCoinsFor(rank,w);
-  if(coins)appendTreasureLedger(s,{playerId,delta:coins,kind:'prize',reason:`首领战第 ${rank} 名`,actor,at:now,requestId:`pet-raid:${r.id}:${playerId}`});
+  if(coins)appendPetLedger(s,{playerId,delta:coins,kind:'prize',reason:`首领战第 ${rank} 名`,actor,at:now,requestId:`pet-raid:${r.id}:${playerId}`});
   return [{playerId,rank,damage,coins,...(egg?{egg}:{})}];
  });
  s.audits.push({id:crypto.randomUUID(),at:now,actor,action:'petRaidWin',reason:'首领战打倒白泽，按伤害发奖',changes:{raidId:r.id,players:r.prizes.length}});

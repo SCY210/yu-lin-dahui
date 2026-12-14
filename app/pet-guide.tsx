@@ -2,7 +2,7 @@
 import {Fragment,useEffect,useRef,useState,type ReactNode} from 'react';
 import './pet-guide.css';
 
-const source='/guides/pet-beginner-v56.md';
+const source='/guides/pet-beginner-v57.md';
 type Chapter={title:string;lines:string[]};
 type Guide={intro:string[];chapters:Chapter[]};
 let cached:Guide|undefined;

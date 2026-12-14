@@ -1,4 +1,4 @@
-import {appendTreasureLedger} from './treasure-ledger';
+import {appendPetLedger} from './treasure-ledger';
 import {winWindowOpen} from './pet-win-windows';
 import type {State} from './types';
 
@@ -7,5 +7,5 @@ import type {State} from './types';
 export function awardPetWinCoins(s:State,award:{playerId:string;actor:string;at:number;id:string;coins:number;sweep?:boolean;winOpenAtStart?:boolean}){
  if(award.coins<=0||!(award.winOpenAtStart??winWindowOpen(s.settings.petBattleRewards?.winWindows??[],award.at)))return 0;
  const {playerId,actor,at,id,coins}=award;
- return appendTreasureLedger(s,{playerId,actor,at,delta:coins,kind:'prize',reason:award.sweep?'团体斗法全胜':'斗法击倒对方',requestId:'pet-battle:'+id},'reuse-request').delta;
+ return appendPetLedger(s,{playerId,actor,at,delta:coins,kind:'prize',reason:award.sweep?'团体斗法全胜':'斗法击倒对方',requestId:'pet-battle:'+id},'reuse-request').delta;
 }

@@ -50,7 +50,7 @@ function Duel({battle,duel:d,run,busy,active}:{active:boolean;battle:BattleView;
   {rules&&<small className="pet-note">只和选了一样只数的人配对，最多等 3 分钟，匹配期间别人不能出征打你。算一次出征。每招 20 秒，超时自动普通攻击；离开房间超过 20 秒算认输。约战里五行克制 ×1.3，可以换宠。</small>}
   {d.logs.length>0&&<><h3 className="pb-sub">约战记录 <small>最近 {d.logs.length} 场</small></h3><ul className="pb-logs pb-records pd-records">{d.logs.map(l=>{const you=l.side,won=l.winner===you,them=(1-you) as 0|1;
    return <li key={l.id} className={won?'win':'lose'}><div className="pd-rec-teams" aria-hidden="true"><span>{l.pets[you].map(p=><PetMark key={p.petId} kind={p.kind} stage={p.stage} size="ring"/>)}</span><i>VS</i><span>{l.pets[them].map(p=><PetMark key={p.petId} kind={p.kind} stage={p.stage} size="ring"/>)}</span></div>
-    <div><b className={won?'win':'lose'}>{won?'胜':'负'}</b> 约战{l.names[them]} · {l.size} 只 · {reasonText[l.reason]}{won&&l.coins?` · +${l.coins} 羽币`:''}
+    <div><b className={won?'win':'lose'}>{won?'胜':'负'}</b> 约战{l.names[them]} · {l.size} 只 · {reasonText[l.reason]}{won&&l.coins?` · +${l.coins} 灵兽币`:''}
      <small>{l.pets[you].map(p=>`${p.name||label(p.kind)} ${p.end}/${p.max}`).join('、')}</small></div>
     <div className="pet-actions"><button type="button" className="ghost" aria-expanded={shown===l.id} onClick={()=>setShown(x=>x===l.id?null:l.id)}>{shown===l.id?'收起':'看过程'}</button></div>
     {shown===l.id&&<ol className="pd-log">{l.steps.map(x=><li key={x.n}>{duelStepText(x,you,l.names,[l.pets[0].map(p=>({name:p.name,kind:p.kind})),l.pets[1].map(p=>({name:p.name,kind:p.kind}))])}</li>)}</ol>}

@@ -93,7 +93,7 @@ try{
  assert.equal(claimed.pills,0);
  assert.equal(claimed.weeklyTrial.claimed,true);
  const wallet=(await ok(await get('member1'))).treasureShop;
- assert.equal(wallet.balance,initialMember.treasureShop.balance+500);
+ assert.equal(wallet.petBalance,initialMember.treasureShop.petBalance+500);assert.equal(wallet.balance,initialMember.treasureShop.balance,'羽币不变');
  assert.ok(wallet.ledger.some(row=>row.delta===500&&row.reason==='山海试炼首通奖励'));
  assert.equal(claimed.battle.practice.left,start.battle.practice.left);
  assert.deepEqual(claimed.battle.sorties,start.battle.sorties);

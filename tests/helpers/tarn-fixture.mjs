@@ -31,7 +31,7 @@ export async function makeFixture(tag='play'){
  }}]});
  const api=await import(pathToFileURL(outfile).href);
  const {s}=api.club(2,22),now=Date.now();
- for(const p of s.players)api.appendTreasureLedger(s,{playerId:p.id,delta:200,kind:'grant',reason:'测试',actor:'p0',at:now-20000,requestId:crypto.randomUUID()});
+ for(const p of s.players)api.appendTreasureLedger(s,{playerId:p.id,delta:200,kind:'grant',currency:'pet',reason:'测试',actor:'p0',at:now-20000,requestId:crypto.randomUUID()});
  const lead='12345678-3030-4080-a990-7ce76456d500';
  const pet=(kind,extra={})=>({id:crypto.randomUUID(),kind,at:now-30000,source:'gift',affinity:1200,hatchedAt:now-25000,grownAt:now-20000,ascendedAt:now-15000,...extra});
  const fox=pet('feiyue',{id:lead,name:'绯月九尾',nature:'genius',arts:['pojun'],skills:{soar:4,lull:3,tide:4,pojun:4},loadout:['soar','lull','tide','pojun']});
@@ -41,7 +41,7 @@ export async function makeFixture(tag='play'){
  await api.save(s,'seed',api.emptyState());
  for(const key of ['owner-request:correct-thursday-oct8-date:v1','owner-request:thursday-six-equal-337:v1']){const prior=await api.load();await api.save(structuredClone(prior),key,prior)}
  await api.loadClubState({incremental:true,shared:true});
- const wallet=async()=>api.treasureBalance(await api.load(),'p1');
+ const wallet=async()=>api.treasureBalance(await api.load(),'p1','pet');
  const route=(body,origin='https://club.example')=>api.POST(new Request('https://club.example/api/pet-tarn',{method:'POST',headers:{origin,'Content-Type':'application/json'},body:JSON.stringify(body)}));
  return {api,db,lead,ally:ally.id,stored:stored.id,egg:egg.id,s,wallet,route,T:api.T};
 }

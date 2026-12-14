@@ -2,7 +2,7 @@ import {weeklyDefaultCoins,weeklyMaxCoins,weeklyPrizeLabel} from './pet-weekly-r
 import {z} from 'zod';
 import {madridWeek} from './pet-buffs';
 import {isClubOwner} from './ownership';
-import {appendTreasureLedger} from './treasure-ledger';
+import {appendPetLedger} from './treasure-ledger';
 import {activeCapture} from './pet-capture-rules';
 import {petSlots} from './pet-storage';
 import {fail,type Account,type Player,type State} from './types';
@@ -61,6 +61,6 @@ export function claimWeekly(s:State,a:Account,p:Player,input:z.infer<typeof week
  h.weeklyTrial.claimedAt=now;
  const coins=status.rewardCoins;
  if(coins===null)h.pills=(h.pills??0)+1;
- else if(coins>0)appendTreasureLedger(s,{playerId:p.id,delta:coins,kind:'grant',reason:'山海试炼首通奖励',actor:a.id,at:now,requestId:`pet-weekly:${p.id}:${week}`});
+ else if(coins>0)appendPetLedger(s,{playerId:p.id,delta:coins,kind:'grant',reason:'山海试炼首通奖励',actor:a.id,at:now,requestId:`pet-weekly:${p.id}:${week}`});
  s.audits.push({id:crypto.randomUUID(),actor:a.id,at:now,action:'petWeeklyClaim',reason:'领取山海试炼奖励：'+weeklyPrizeLabel(coins),changes:{playerId:p.id,week,...(coins===null?{pills:1}:{coins})}});
 }

@@ -51,14 +51,14 @@ const enter=(id=crypto.randomUUID())=>({type:'enter',id,...selection});
 const wave=(id,n,more={})=>({id,type:'wave',wave:n,moves:['hit','hit'],...(n?{choice:'dew'}:{}),...more});
 const call=(actor,command)=>api.tarnCommand({userId:actor},{actor,command},versions);
 const resume=actor=>call(actor,{type:'resume'});
-const wallet=async actor=>api.treasureBalance(await api.load(),actor);
+const wallet=async actor=>api.treasureBalance(await api.load(),actor,'pet');
 const snapshot=async()=>{const {revision,cursor}=await api.readClubSnapshot();return [revision,cursor]};
 const fail=async(test,fn)=>{
  db.injectFailure(test);try{await assert.rejects(fn,/Injected database failure/)}finally{db.injectFailure(null)}
 };
 try{
  const {s}=api.club(2,22);
- for(const p of s.players)api.appendTreasureLedger(s,{playerId:p.id,delta:200,kind:'grant',reason:'测试',actor:'p0',at:time-20000,requestId:crypto.randomUUID()});
+ for(const p of s.players)api.appendTreasureLedger(s,{playerId:p.id,delta:200,kind:'grant',currency:'pet',reason:'测试',actor:'p0',at:time-20000,requestId:crypto.randomUUID()});
  s.players[4].enabled=false;
  await api.save(s,'seed',api.emptyState());
  for(const key of ['owner-request:correct-thursday-oct8-date:v1','owner-request:thursday-six-equal-337:v1']){const prior=await api.load();await api.save(structuredClone(prior),key,prior)}

@@ -102,7 +102,7 @@ try{
  await send({type:'claim',rev:0});
  const after=await api.load();
  for(const id of ['p1','p2']){
-  assert.equal(api.treasureBalance(after,id)-api.treasureBalance(before,id),first.v.reward);
+  assert.equal(api.treasureBalance(after,id,'pet')-api.treasureBalance(before,id,'pet'),first.v.reward);
   assert.deepEqual(after.players.find(p=>p.id===id).pets,before.players.find(p=>p.id===id).pets);
   assert.equal(after.treasureLedger.filter(x=>x.playerId===id&&x.requestId==='story:volume:reward:v1:namefall-1:'+id).length,1);
  }

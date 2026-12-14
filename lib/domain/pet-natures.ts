@@ -43,5 +43,5 @@ export function natureEffect(id:NatureId){
  const n=petNatures[id],parts=[n.atk&&`攻击 ${pct(n.atk)}`,n.def&&`防御 ${pct(n.def)}`,n.spd&&`速度 ${pct(n.spd)}`,n.crit&&`会心几率 ${n.crit>0?'+':'−'}${Math.round(Math.abs(n.crit)*100)} 点`].filter(Boolean);
  return parts.length?parts.join('，'):'没有增减';
 }
-/** 洗心丹: drawn again at once for 羽币; the owner may change the price (petPotionPrices.nature). */
+/** 洗心丹: drawn again at once for 灵兽币; the owner may change the price (petPotionPrices.nature). */
 export const petNatureItem={name:'洗心丹',price:100} as const;

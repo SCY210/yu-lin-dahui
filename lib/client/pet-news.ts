@@ -24,7 +24,7 @@ export function petNews(battle:{battles:readonly NewsLog[];seenAt?:number}|undef
   }
   const parts=[`${b.attackerName||'道友'}派${label(b.attacker.kind)}${b.rescue?'来营救，':'来'}挑战你的${mine}`];
   parts.push(b.rescue?(won?'守住了':'被对方救走了'):won?(b.knockout?'你赢了，还把对方打到重伤':'你守住了'):(b.knockout?'你的灵宠被打到重伤':'你的灵宠输了'));
-  if(!won&&b.fine)parts.push(`扣了 ${b.fine} 羽币`);
+  if(!won&&b.fine)parts.push(`扣了 ${b.fine} 灵兽币`);
   if(b.rope){const n=ropeOf(b.rope.kind).name;parts.push(b.rope.result==='taken'?`被${n}夺走，永久归对方所有`:b.rope.result==='caught'?`被${n}捆走了，押在对方座下`:b.rope.result==='ward'?`${n}被护主符挡下`:`${n}被挣断了`)}
   return {id:b.id,at:Math.max(b.at,b.rope?.at??0),won:won&&b.rope?.result!=='caught'&&b.rope?.result!=='taken',text:parts.join('，')};
  }).sort((x,y)=>y.at-x.at);

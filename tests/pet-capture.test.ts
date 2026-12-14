@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState,type Match,type State} from '../lib/domain/types';
 import {apply} from '../lib/domain/commands';
-import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
+import {petCoinBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {autoCarry,carriedOwnPet,companionGames,heldBy,petCarry,petCare,type PetKind,type PetRecord} from '../lib/domain/pets';
 import {carriedAt,petCarriers} from '../lib/domain/pet-buffs';
 import {activeCapture,captureEnd,captureRules,ropeOf} from '../lib/domain/pet-capture-rules';
@@ -19,7 +19,7 @@ function fixture(){
  s.settings.ownerAccountId='A';
  // everyone first played two months ago, so nobody is a newcomer
  play(s,t0-60*day,['A','B'],['C','D']);
- for(const id of ['A','B','C','D'])treasureGrant(s,acct(s,'A'),{playerId:id,amount:2000,reason:'测试',requestId:crypto.randomUUID()},t0-day);
+ for(const id of ['A','B','C','D'])treasureGrant(s,acct(s,'A'),{currency:'pet',playerId:id,amount:2000,reason:'测试',requestId:crypto.randomUUID()},t0-day);
  return s;
 }
 const acct=(s:State,id:string)=>s.accounts.find(a=>a.id===id)!;
@@ -48,10 +48,10 @@ const rope=(s:State,by:string,log:PetBattleLog,now=t0+min,roll=0,kind:'vine'|'ro
 test('a 夺灵索 for 250 羽币 takes the pet for good one time in a thousand: out of the ring of its owner and into the ring of the thrower',()=>{
  const s=fixture(),mine=give(s,'A','dragon'),theirs=give(s,'B','water','adult',{affinity:500,name:'小蓝'}),other=give(s,'B','fire');
  s.players[1].pets!.carry=[{petId:theirs.id,at:t0-day}];
- const before=treasureBalance(s,'A'),log=knockedOut(s,'A',mine,'B',theirs);
+ const before=petCoinBalance(s,'A'),log=knockedOut(s,'A',mine,'B',theirs);
  const r=rope(s,'A',log,t0+min,0.0009,'soul');
  assert.deepEqual([r.result,r.chance,r.kind],['taken',0.001,'soul']);
- assert.equal(treasureBalance(s,'A'),before-250);
+ assert.equal(petCoinBalance(s,'A'),before-250);
  const A=s.players[0].pets!,B=s.players[1].pets!;
  assert.ok(A.items.includes(theirs),'in the ring of the thrower');assert.ok(!B.items.includes(theirs),'gone from the ring of its owner');
  assert.equal(theirs.name,undefined,'its old name stays with the old owner');assert.equal(theirs.affinity,500);assert.equal(theirs.grownAt!==undefined,true,'stage kept');
@@ -65,7 +65,7 @@ test('a 夺灵索 for 250 羽币 takes the pet for good one time in a thousand: 
  const s3=fixture(),m3=give(s3,'A','dragon'),t3=give(s3,'B','water');
  for(let i=0;i<25;i++)give(s3,'A','qing');
  assert.throws(()=>rope(s3,'A',knockedOut(s3,'A',m3,'B',t3),t0+min,0,'soul'),/灵宠背包和仓库已经放满/);
- assert.equal(treasureBalance(s3,'A'),2000,'nothing paid');
+ assert.equal(petCoinBalance(s3,'A'),2000,'nothing paid');
 });
 
 test('three 缚灵索: 1% for 10, 10% for 30 and 30% for 100 羽币, the same chance against any pet, 3 days either way',()=>{
@@ -73,13 +73,13 @@ test('three 缚灵索: 1% for 10, 10% for 30 and 30% for 100 羽币, the same ch
  assert.equal(captureRules.days,3);
  assert.equal(ropeOf(undefined).id,'rope','a request from before the three kinds means the plain 缚灵索');
  for(const [kind,chance,price] of [['vine',0.01,10],['rope',0.1,30],['immortal',0.3,100]] as const){
-  const s=fixture(),mine=give(s,'A','dragon'),theirs=give(s,'B','water','ascend',{affinity:2000}),before=treasureBalance(s,'A');
+  const s=fixture(),mine=give(s,'A','dragon'),theirs=give(s,'B','water','ascend',{affinity:2000}),before=petCoinBalance(s,'A');
   const log=knockedOut(s,'A',mine,'B',theirs);
   assert.throws(()=>petRope(s,acct(s,'A'),{battleId:log.id,kind,expectedPrice:price+1,requestId:crypto.randomUUID()},t0+min,()=>0),/价格已更新/);
   // just under the chance catches, just over breaks: the owner's affinity and the pet's stage change nothing
   const r=rope(s,'A',log,t0+min,chance-0.0001,kind);
   assert.deepEqual([r.result,r.chance,r.kind],['caught',chance,kind]);
-  assert.equal(treasureBalance(s,'A'),before-price);
+  assert.equal(petCoinBalance(s,'A'),before-price);
   assert.equal(theirs.captures!.at(-1)!.until-theirs.captures!.at(-1)!.at,3*day,'3 days');
   const s2=fixture(),m2=give(s2,'A','dragon'),t2=give(s2,'B','water');
   assert.equal(rope(s2,'A',knockedOut(s2,'A',m2,'B',t2),t0+min,chance,kind).result,'broke');
@@ -90,7 +90,7 @@ test('a 缚灵索 after a knock-out catches the pet for 3 days: its owner loses 
  const s=fixture(),mine=give(s,'A','dragon'),theirs=give(s,'B','water'),other=give(s,'B','fire');
  const log=knockedOut(s,'A',mine,'B',theirs);
  const r=rope(s,'A',log);
- assert.equal(r.result,'caught');assert.equal(treasureBalance(s,'A'),1900);
+ assert.equal(r.result,'caught');assert.equal(petCoinBalance(s,'A'),1900);
  assert.ok(activeCapture(theirs,t0+min));
  assert.equal(player(s,'B').pets!.battles![0].rope?.result,'caught','the owner sees it in their record too');
  // the owner now has their other pet with them, and that switch does not use up the day's change
@@ -151,7 +151,7 @@ test('one held at a time, once a week a pet; 赎灵, letting it go and the owner
  rope(s,'A',knockedOut(s,'A',mine,'B',b));
  assert.throws(()=>rope(s,'A',knockedOut(s,'A',mine,'C',c,t0+day),t0+day+min),/座下已经押着/);
  petRansom(s,acct(s,'B'),{petId:b.id,expectedPrice:150,requestId:crypto.randomUUID()},t0+hour);
- assert.equal(activeCapture(b,t0+hour),undefined);assert.equal(treasureBalance(s,'B'),1850);assert.equal(treasureBalance(s,'A'),1900,'the ransom goes to the club, not the captor');
+ assert.equal(activeCapture(b,t0+hour),undefined);assert.equal(petCoinBalance(s,'B'),1850);assert.equal(petCoinBalance(s,'A'),1900,'the ransom goes to the club, not the captor');
  assert.throws(()=>petRansom(s,acct(s,'B'),{petId:b.id,expectedPrice:150,requestId:crypto.randomUUID()},t0+hour),/没有被羁押/);
  const D=give(s,'D','qing');
  assert.throws(()=>rope(s,'D',knockedOut(s,'D',D,'B',b,t0+2*hour),t0+2*hour+min),/本周已经被羁押过/);

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState} from '../lib/domain/types';
-import {appendTreasureLedger,treasureBalance} from '../lib/domain/treasure-ledger';
+import {appendPetLedger,petCoinBalance} from '../lib/domain/treasure-ledger';
 import {awardPetWinCoins} from '../lib/domain/pet-win-coins';
 import {maxWinWindows,winWindowOpen,winWindowProblem,winWindowStatus,type PetWinWindow} from '../lib/domain/pet-win-windows';
 
@@ -46,7 +46,7 @@ test('星期和时刻严格有效，拒绝重叠、反向、零时长；相接�
 test('空表不发，超过原额度仍按原额发，同一请求不重复入账；冻结开场资格但按结算时刻记账',()=>{
  const s=emptyState(),at=time('2026-12-14T08:00:00Z');
  const match=(id:string)=>({id,playerId:'p',actor:'a',at,coins:40});
- appendTreasureLedger(s,{playerId:'p',actor:'a',at,delta:2000,kind:'prize',reason:'斗法击倒对方',requestId:'pet-battle:old'});
+ appendPetLedger(s,{playerId:'p',actor:'a',at,delta:2000,kind:'prize',reason:'斗法击倒对方',requestId:'pet-battle:old'});
  assert.equal(awardPetWinCoins(s,match('closed')),0);
  s.settings.petBattleRewards={knockout:40,affinity:5,fine:5,winWindows:all};
  for(let i=0;i<60;i++)assert.equal(awardPetWinCoins(s,match('n'+i)),40);
@@ -56,5 +56,5 @@ test('空表不发，超过原额度仍按原额发，同一请求不重复入�
  assert.equal(awardPetWinCoins(s,{...match('frozen-on'),at:at+60000,winOpenAtStart:true}),40);
  assert.equal(s.treasureLedger.at(-1)?.at,at+60000);
  assert.equal(s.treasureLedger.length,62);
- assert.equal(treasureBalance(s,'p'),4440);
+ assert.equal(petCoinBalance(s,'p'),4440);
 });

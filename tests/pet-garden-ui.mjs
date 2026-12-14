@@ -25,7 +25,7 @@ const rules={rope:{name:'缚灵索',perWeek:1,window:600000},ropes:[{id:'vine',n
 const battle=f=>({pets:{p1:{hp:100,max:104,full:0,wounded:false,spirit:false,wins:0,losses:0}},opponents:[{playerId:'B',name:'阿B',kind:'qilin',stage:'adult',level:3,hp:80,max:100,wounded:false,tired:false,busy:false}],
  battles:[],unseen:0,sortiesToday:0,sortiesWeek:0,sorties:{left:1,cap:5,next:null},limits:{sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2,rounds:12},block:null,busy:false,potions:{heal:{name:'回春丹',price:80},revive:{name:'还魂丹',price:300}},
  capture:{off:false,rules,wards:0,ropesWeek:0,held:[],away:{},all:null},...f});
-const data=b=>({treasureShop:{balance:500,pets:{items:[mine],battle:b}}});
+const data=b=>({treasureShop:{balance:0,petBalance:500,pets:{items:[mine],battle:b}}});
 const garden={playerId:'B',name:'阿B',self:false,eggs:2,pets:[
  {id:'B-qilin',kind:'qilin',name:'麒麒',stage:'adult',level:3,hp:80,max:100,wins:4,losses:2,carried:true,wounded:false,away:null},
  {id:'B-water',kind:'water',name:'',stage:'baby',level:1,hp:60,max:60,wins:0,losses:0,carried:false,wounded:false,away:{byId:'C',byName:'阿C',left:5*3600000}},

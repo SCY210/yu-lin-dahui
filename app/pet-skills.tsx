@@ -285,11 +285,11 @@ function Loadout({pet,stage,mine,open,busy,find}:{pet:Pet;stage:FightStage;mine:
 
 /** 悟道丹 in the 商店: bought and kept, like 回春丹 and 还魂丹; spent in each pet's 技能 panel. */
 export function WisdomCard({data,open,busy}:{data:ClubData;open:CardContext['open'];busy:boolean}){
- const w=data.treasureShop.pets.battle?.learning?.wisdom,balance=data.treasureShop.balance;if(!w)return null;
+ const w=data.treasureShop.pets.battle?.learning?.wisdom,balance=data.treasureShop.petBalance;if(!w)return null;
  const room=Math.max(0,w.limit-w.held),most=Math.min(room,20,Math.floor(balance/w.price)),poor=most<1&&room>0;
  const buy=()=>open(`购买${w.name}`,'petWisdomBuy',{quantity:Math.min(3,most),expectedPrice:w.price},[{key:'quantity',label:`买几颗（最多 ${most} 颗）`,type:'number',min:1,max:most,step:1}],
   x=>({quantity:Number(x.quantity),expectedPrice:x.expectedPrice}),
-  `${w.name} ${count(w.price)} 羽币一颗，买来存在储物戒里。在灵宠的「技能」里用：修炼技能（Lv.n 升一级用 n 颗）、学秘术（3 颗）和修炼秘术。最多存 ${w.limit} 颗。囊中现有 ${count(balance)} 羽币。`);
- return <div className="pet-card"><ItemIcon kind="wisdom" size={36}/><div><b>{w.name}</b><small>修炼技能、学秘术 · {count(w.price)} 羽币一颗 · 持有 {w.held} 颗</small></div>
-  <button type="button" className="secondary" disabled={busy||room<1||poor} onClick={buy}>{room<1?`最多存 ${w.limit} 颗`:poor?'羽币不够':'买下'}</button></div>;
+  `${w.name} ${count(w.price)} 灵兽币一颗，买来存在储物戒里。在灵宠的「技能」里用：修炼技能（Lv.n 升一级用 n 颗）、学秘术（3 颗）和修炼秘术。最多存 ${w.limit} 颗。囊中现有 ${count(balance)} 灵兽币。`);
+ return <div className="pet-card"><ItemIcon kind="wisdom" size={36}/><div><b>{w.name}</b><small>修炼技能、学秘术 · {count(w.price)} 灵兽币一颗 · 持有 {w.held} 颗</small></div>
+  <button type="button" className="secondary" disabled={busy||room<1||poor} onClick={buy}>{room<1?`最多存 ${w.limit} 颗`:poor?'灵兽币不够':'买下'}</button></div>;
 }

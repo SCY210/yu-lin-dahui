@@ -78,7 +78,7 @@ export function stepStory(previous:StoryState,cmd:StoryInput,seed:()=>number,nod
   if(!r.end)return;
   const win=r.end.winner===0;
   if(win)visit(nodes,s,node.next!);else{delete s.attempt;s.losses++}
-  s.last={win,text:win?'借宠已收回，下一幕已解锁。':'借宠已收回。可以重试；不会扣出征次数、正式气血或羽币。'};
+  s.last={win,text:win?'借宠已收回，下一幕已解锁。':'借宠已收回。可以重试；不会扣出征次数、正式气血或灵兽币。'};
  }
  switch(cmd.type){
   case 'continue':if(!node.next||node.fight||node.choices)fail();visit(nodes,s,node.next!);break;

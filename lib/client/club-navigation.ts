@@ -109,10 +109,10 @@ export class ClubNavigation {
   this.write(false);
  }
  get route(){return this.frames[this.index].route}
- /** 只有主动点击切换按钮才改偏好。系统返回、活动、宝阁、重新登录都不写入。 */
+ /** 只有主动点击切换按钮才改偏好。系统返回、活动、宝阁、重新登录都不写入。宝阁属于约场。 */
  switchSection(){
   if(this.moving||this.frames[this.index].dialog)return;
-  const leaving=this.route.page==='pets'||this.route.page==='treasure';
+  const leaving=this.route.page==='pets';
   try{if(this.owner)this.sectionStore?.setItem(sectionKey(this.owner),leaving?'court':'pets')}catch{/* 无存储时本次仍可正常切换 */}
   if(!leaving){this.navigate({page:'pets'});return}
   const court=this.courtSource;
@@ -125,7 +125,7 @@ export class ClubNavigation {
  get courtSource(){
   for(let i=this.index-1;i>=0;i--){
    const frame=this.frames[i],page=frame.route.page;
-   if(!frame.dialog&&page!=='pets'&&page!=='treasure'&&page!=='simulation')return frame.route;
+   if(!frame.dialog&&page!=='pets'&&page!=='simulation')return frame.route;
   }
  }
  get profileSource(){return this.frames[this.index].profileSource}

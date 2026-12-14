@@ -2,7 +2,7 @@ import {bagPets} from './pet-storage';
 import {z} from 'zod';
 import {assertPetBattleEligible,petBattleBanReason,petBattleBanned} from './pet-battle-ban';
 import {parseDomainCommand} from './command-contract';
-import {appendTreasureLedger} from './treasure-ledger';
+import {appendPetLedger} from './treasure-ledger';
 import {countedGames,gamesOf,holding,isHiddenPet,member} from './pets';
 import {activeCapture} from './pet-capture-rules';
 import {gainPetAffinity,petInfo,petAffinityOf,petLevelOf,type PetRecord} from './pet-catalog';
@@ -156,9 +156,9 @@ export function settlePetDuel(s:State,duelId:string,st:DuelState,now:number):Pet
   pets:st.sides.map(side=>side.pets.map(x=>({petId:x.petId,kind:x.f.kind,stage:x.f.stage,level:x.f.level,name:x.name,hp:x.f.hp,max:x.f.max,end:x.hp}))) as PetDuelLog['pets'],
   winner:won,reason:st.end.reason,coins,steps:st.steps};
  // booked under the winner's own account, as 出征 books it under the attacker's: the ledger only takes accounts as the actor
- // (until 2026-12-11 it said 'system:pet-duel', so every duel with 击倒羽币 failed to save and stayed 「开始了」)
+ // (until 2026-12-11 it said 'system:pet-duel', so every duel with 击倒灵兽币 failed to save and stayed 「开始了」)
  const payee=s.accounts.find(x=>x.playerId===players[won]!.id);
- if(coins&&payee)appendTreasureLedger(s,{playerId:players[won]!.id,delta:coins,kind:'prize',reason:'约战击倒对方',actor:payee.id,at:now,requestId:`pet-duel:${d.id}`});
+ if(coins&&payee)appendPetLedger(s,{playerId:players[won]!.id,delta:coins,kind:'prize',reason:'约战击倒对方',actor:payee.id,at:now,requestId:`pet-duel:${d.id}`});
  for(const p of players)holding(p!).duels=[log,...(holding(p!).duels??[]).filter(x=>x.id!==log.id)].slice(0,duelLogLimit);
  keep(s,{...d,status:'done',doneAt:now,winner:players[won]!.id});
  s.audits.push({id:crypto.randomUUID(),at:now,actor:'system:pet-duel',action:'petDuelSettle',reason:'灵宠约战结束',changes:{duelId:d.id,winner:players[won]!.id,reason:st.end.reason,coins}});

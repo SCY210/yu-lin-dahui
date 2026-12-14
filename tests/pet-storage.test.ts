@@ -135,7 +135,7 @@ test('重伤进仓不会自然解除，回元丹和宗主治疗只管背包，�
  pet.fight={hp:0,at:t};pet.wounds=[{at:t,heals:t+900000}];
  move('x0','x6');
  const later=t+7200000;
- treasureGrant(s,owner,{playerId:a.playerId,amount:100,reason:'测试',requestId:crypto.randomUUID()},t);
+ treasureGrant(s,owner,{currency:'pet',playerId:a.playerId,amount:100,reason:'测试',requestId:crypto.randomUUID()},t);
  petBuff(s,a,{kind:'regen',expectedPrice:20,requestId:crypto.randomUUID()},later-60000);
  assert.equal(pet.wounds[0].heals,undefined);
  assert.throws(()=>petPotion(s,a,{petId:'x0',kind:'heal',useHeld:true,requestId:crypto.randomUUID()},later),/取回背包/);

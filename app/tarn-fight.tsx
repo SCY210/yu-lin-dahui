@@ -44,7 +44,7 @@ export function TarnFight({g,r,exit}:{g:Game;r:T.Run;exit:()=>void}){
   </header>
   {leave||help?<div className="ty-pane">
    <div className="ty-scroll">{leave?<div className="ty-sheet"><h2>{g.trial?'离开试炼':'暂别落羽潭'}</h2>
-    <p>{g.trial?'试炼不扣羽币，不发奖励，不会进入冷却。':'返回斗法会保留进度。主动放弃则结束本局，10 羽币不退，冷却 15 分钟。'}</p></div>:
+    <p>{g.trial?'试炼不扣灵兽币，不发奖励，不会进入冷却。':'返回斗法会保留进度。主动放弃则结束本局，10 灵兽币不退，冷却 15 分钟。'}</p></div>:
     <><div className="ty-sheet"><h3>{foe.name} · {r.turn} 回合</h3><p>{foe.tip}</p>
      <p>出招蓄 1 格羽势，重击时回羽免伤并蓄 {r.mob===3?3:2} 格。满 3 格后下次自身出招自动触发落羽，能挡住重击。协战每局一次。</p>
      <p>{T.tides[r.tide].join(' · ')}。{r.risks?'已引潮 '+r.risks+' 次，成功回羽再回 '+T.undertow[r.zone]+' 气血。':''}</p>

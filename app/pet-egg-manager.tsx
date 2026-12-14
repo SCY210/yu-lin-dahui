@@ -37,7 +37,7 @@ function recipients({players,me,accounts,loginAccounts}:Pick<ClubData,'players'|
  return members.map((m,i)=>(counts.get(m.title)??0)>1?{...m,title:m.title+' · 名册第 '+(i+1)+' 位'}:m);
 }
 
-const refundNote=(egg:Egg)=>egg.source==='shop'?'按购买时实付金额退还羽币。':egg.source==='draw'?'免费领取的蛋收回后不能再领。':'不退羽币。';
+const refundNote=(egg:Egg)=>egg.source==='shop'?'按购买时实付金额退还灵兽币。':egg.source==='draw'?'免费领取的蛋收回后不能再领。':'不退灵兽币。';
 
 function eggOptions(eggs:Egg[]){
  const totals=new Map<string,number>(),seen=new Map<string,number>();
@@ -102,7 +102,7 @@ function EggChoice({member,open,busy}:ChoiceProps){
     '从「'+title+'」收回 1 颗未破壳的「'+egg.label+'」。'+note+'此操作会记入宗门事务记录。');
   }else if(!revoke&&gift){
    open('确认赠予灵蛋','petGift',{playerId,kind:gift},[],()=>({playerId,kind:gift}),
-    '给「'+title+'」赠送 1 颗「'+species(gift)+'」灵蛋。已有同种也可以再送。收到赠蛋后不能再免费领蛋。不扣羽币，会记入宗门事务记录。');
+    '给「'+title+'」赠送 1 颗「'+species(gift)+'」灵蛋。已有同种也可以再送。收到赠蛋后不能再免费领蛋。不扣灵兽币，会记入宗门事务记录。');
   }
  };
  return <>
@@ -114,8 +114,8 @@ function EggChoice({member,open,busy}:ChoiceProps){
    <p role="status">这位球友目前不能收蛋。</p>:<>
    <Picker key={revoke?'take':'give'} name={revoke?'要收回的灵蛋':'要赠予的灵蛋'} busy={busy} value={choice} change={setChoice}
     placeholder={revoke?'搜索种类、来源或序号':'搜索灵宠名称'}
-    items={revoke?options.map(e=>({id:e.id,title:e.label,kind:e.kind,note:refundNote(e)})):gifts.map(k=>({id:k,title:species(k),kind:k,note:'赠送 1 颗 · 不扣羽币'}))}/>
-   {!kind&&<p role="status">{revoke?'只可收回未破壳的蛋，宝阁购买的按实付退还羽币。':'一次赠送一颗，同种可重复赠送，不扣羽币。'}</p>}
+    items={revoke?options.map(e=>({id:e.id,title:e.label,kind:e.kind,note:refundNote(e)})):gifts.map(k=>({id:k,title:species(k),kind:k,note:'赠送 1 颗 · 不扣灵兽币'}))}/>
+   {!kind&&<p role="status">{revoke?'只可收回未破壳的蛋，宝阁购买的按实付退还灵兽币。':'一次赠送一颗，同种可重复赠送，不扣灵兽币。'}</p>}
    <button className={'egg-accept'+(revoke?' is-revoke':'')} type="button" disabled={busy||!kind} aria-haspopup="dialog" onClick={confirm}>
     {revoke?'收回灵蛋':self?'给自己赠蛋':'赠予灵蛋'}
    </button>

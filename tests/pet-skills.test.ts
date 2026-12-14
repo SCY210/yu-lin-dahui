@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState,type State} from '../lib/domain/types';
 import {apply} from '../lib/domain/commands';
-import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
+import {petCoinBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import type {PetKind,PetRecord} from '../lib/domain/pets';
 import {petBattle} from '../lib/domain/pet-battle';
 import {duelRoster} from '../lib/domain/pet-duel';
@@ -15,7 +15,7 @@ function fixture(){
  const s=emptyState();
  for(const id of ['A','B']){s.players.push({id,name:'阿'+id,ownerId:id,initialRating:1000,rating:1000,ratedGames:0,enabled:true,ratingReason:''});s.accounts.push({id,email:'',role:id==='A'?'admin':'member',playerId:id})}
  s.settings.ownerAccountId='A';
- treasureGrant(s,s.accounts[0],{playerId:'B',amount:5000,reason:'fictional',requestId:crypto.randomUUID()},t0);
+ treasureGrant(s,s.accounts[0],{currency:'pet',playerId:'B',amount:5000,reason:'fictional',requestId:crypto.randomUUID()},t0);
  return s;
 }
 const acct=(s:State,id:string)=>s.accounts.find(a=>a.id===id)!;
@@ -73,12 +73,12 @@ test('携带四技能 (v20): at most four moves, 普通攻击 always; 换技能 
 });
 
 test('悟道丹: bought like the other pills (price checked, kept up to the limit, one charge per request), only bought',async()=>{
- const s=fixture(),before=treasureBalance(s,'B'),requestId=uuid();
+ const s=fixture(),before=petCoinBalance(s,'B'),requestId=uuid();
  await assert.rejects(run(s,'B','petWisdomBuy',{quantity:3,expectedPrice:wisdomPill.price+1,requestId:uuid()}),/价格已更新/);
  await run(s,'B','petWisdomBuy',{quantity:3,expectedPrice:wisdomPill.price,requestId});
  await run(s,'B','petWisdomBuy',{quantity:3,expectedPrice:wisdomPill.price,requestId});
  assert.equal(player(s,'B').pets!.potions!.wisdom,3,'a resent request buys nothing more');
- assert.equal(treasureBalance(s,'B'),before-3*wisdomPill.price);
+ assert.equal(petCoinBalance(s,'B'),before-3*wisdomPill.price);
  await await run(s,'B','petWisdomBuy',{quantity:20,expectedPrice:wisdomPill.price,requestId:uuid()});await await run(s,'B','petWisdomBuy',{quantity:20,expectedPrice:wisdomPill.price,requestId:uuid()});
  await assert.rejects(run(s,'B','petWisdomBuy',{quantity:20,expectedPrice:wisdomPill.price,requestId:uuid()}),new RegExp(`最多存 ${wisdomHoldLimit} 颗`));
  // the owner sets the price like the other pills'

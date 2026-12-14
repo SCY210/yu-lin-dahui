@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {assertPetBattleEligible,petBattleBanned} from './pet-battle-ban';
 import {isClubOwner} from './ownership';
-import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
+import {appendPetLedger,petCoinBalance} from './treasure-ledger';
 import {bagPets,receivePet,removePet} from './pet-storage';
 import {storageClock,pickedOwnPet,heldBy,isHiddenPet,holding,member,petDay,petOf,petStage} from './pets';
 import {madridWeek} from './pet-buffs';
@@ -56,8 +56,8 @@ function carryAnother(h:PetHolding,pet:PetRecord,now:number){
  if(next)h.carry=[...(h.carry??[]),{petId:next.id,at:now,free:true}];
 }
 function pay(s:State,a:Account,p:Player,amount:number,reason:string,requestId:string,now:number){
- if(treasureBalance(s,p.id)<amount)fail('囊中羽币不足');
- appendTreasureLedger(s,{playerId:p.id,delta:-amount,kind:'redeem',reason,actor:a.id,at:now,requestId});
+ if(petCoinBalance(s,p.id)<amount)fail('囊中灵兽币不足');
+ appendPetLedger(s,{playerId:p.id,delta:-amount,kind:'redeem',reason,actor:a.id,at:now,requestId});
 }
 const paid=(s:State,a:Account,requestId:string)=>s.treasureLedger.find(r=>r.actor===a.id&&r.requestId===requestId);
 

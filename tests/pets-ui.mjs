@@ -12,7 +12,7 @@ const listeners=[];globalThis.addEventListener=(type,fn)=>listeners.push(fn);glo
 const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n)?n.map(text).join(''):n?.children?.map(text).join('')??'';
 const care={tap:0,stroke:0,fruit:0,catch:0};
 const pet=(fields)=>({id:'e1',kind:'fire',name:'焰团',source:'draw',stage:'egg',affinity:0,level:1,hatch:2.5,inNest:true,carried:false,games:0,canHatch:false,canGrow:false,canAscend:false,care,...fields});
-const data=(pets,balance=600)=>({treasureShop:{balance,pets:{items:[],nest:null,pills:0,pillPrice:500,eggPrice:300,quicken:{name:'催灵火',price:200,held:0},holdLimit:26,storage:[],waiting:[],eggOdds:[{kind:'qing',chance:0.8},{kind:'dragon',chance:0.2}],canClaim:false,warmedToday:false,giftKinds:[],...pets}}});
+const data=(pets,balance=600)=>({treasureShop:{balance:0,petBalance:balance,pets:{items:[],nest:null,pills:0,pillPrice:500,eggPrice:300,quicken:{name:'催灵火',price:200,held:0},holdLimit:26,storage:[],waiting:[],eggOdds:[{kind:'qing',chance:0.8},{kind:'dragon',chance:0.2}],canClaim:false,warmedToday:false,giftKinds:[],...pets}}});
 let renderer;const forms=[],runs=[];
 const open=(title,action,values,fields,convert,description)=>forms.push({title,action,values,fields,convert,description});
 const run=async(action,payload)=>{runs.push([action,payload])};
@@ -33,7 +33,7 @@ try{
  assert.ok(page().includes('灵宠扶持')&&page().includes('本周照顾 2/3 天'));
  await act(()=>button('免费领取 2 颗绑定基础灵蛋').props.onClick());
  assert.equal(forms.at(-1).action,'petSupportEggs');assert.deepEqual(forms.at(-1).convert({}),{});
- assert.ok(forms.at(-1).description.includes('50 羽币'));
+ assert.ok(forms.at(-1).description.includes('50 灵兽币'));
  const bound=pet({source:'support',sellPrice:25,bound:true});
  await mount(data({eggs:[bound],storage:[bound],nest:bound.id}));
  await showTab('仓库');
@@ -42,10 +42,10 @@ try{
  // The guide is accessible to an empty account and loads only after an explicit click.
  {
   const {readFileSync}=await import('node:fs'),originalFetch=globalThis.fetch;
-  const guide=readFileSync('public/guides/pet-beginner-v56.md','utf8');
+  const guide=readFileSync('public/guides/pet-beginner-v57.md','utf8');
   let loads=0;const startingRuns=runs.length;
   globalThis.fetch=async url=>{
-   assert.equal(url,'/guides/pet-beginner-v56.md');loads++;
+   assert.equal(url,'/guides/pet-beginner-v57.md');loads++;
    if(loads===1)return new Response('temporarily offline',{status:503});
    return new Response(guide+'\n<iframe src="https://invalid.example"></iframe>\n');
   };
@@ -93,32 +93,32 @@ try{
  assert.equal(forms.at(-1).action,'petQuicken');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1',expectedPrice:200});
  assert.ok(forms.at(-1).description.includes('马上破壳'));
  await mount(data({items:[pet()],nest:'e1'},100));
- assert.equal(button('羽币不够').props.disabled,true);
+ assert.equal(button('灵兽币不够').props.disabled,true);
  await mount(data({items:[pet({inNest:false})]}));
  assert.ok(!button('烧催灵火'),'only the egg in the nest');
  // 回春丹 and 还魂丹 can be bought ahead and kept.
  if(renderer)await act(()=>renderer.unmount());
  const potions={heal:{name:'回春丹',price:80},revive:{name:'还魂丹',price:300}};
- await act(()=>{renderer=create(React.createElement(PotionCards,{data:{treasureShop:{balance:100,pets:{battle:{potions,potionsHeld:{heal:3,revive:0},potionHoldLimit:20}}}},open,busy:false}))});
+ await act(()=>{renderer=create(React.createElement(PotionCards,{data:{treasureShop:{balance:0,petBalance:100,pets:{battle:{potions,potionsHeld:{heal:3,revive:0},potionHoldLimit:20}}}},open,busy:false}))});
  assert.ok(page().includes('回春丹'));assert.ok(page().includes('持有 3 颗'));
  await act(()=>button('买下').props.onClick());
  assert.equal(forms.at(-1).action,'petPotionBuy');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{kind:'heal',expectedPrice:80});
  assert.equal(buttons()[1].props.disabled,true,'还魂丹 costs more than the purse');
  // 灵果 are bought by the handful, as many as the purse and the room allow
  await act(()=>renderer.unmount());
- const fruitData=(balance,held=0)=>({treasureShop:{balance,pets:{fruit:{name:'灵果',price:10,held,holdLimit:50,free:3}}}});
+ const fruitData=(balance,held=0)=>({treasureShop:{balance:0,petBalance:balance,pets:{fruit:{name:'灵果',price:10,held,holdLimit:50,free:3}}}});
  await act(()=>{renderer=create(React.createElement(FruitCard,{data:fruitData(35,2),open,busy:false}))});
  assert.ok(page().includes('每天免费 3 个'));assert.ok(page().includes('存着 2 个'));
  await act(()=>button('买灵果').props.onClick());
  assert.equal(forms.at(-1).action,'petFruitBuy');assert.deepEqual(forms.at(-1).values,{quantity:3,expectedPrice:10});assert.equal(forms.at(-1).fields[0].max,3);
  assert.deepEqual(forms.at(-1).convert({quantity:'2',expectedPrice:10}),{quantity:2,expectedPrice:10});
  await act(()=>renderer.unmount());await act(()=>{renderer=create(React.createElement(FruitCard,{data:fruitData(5),open,busy:false}))});
- assert.equal(button('羽币不够').props.disabled,true);
+ assert.equal(button('灵兽币不够').props.disabled,true);
  await act(()=>renderer.unmount());await act(()=>{renderer=create(React.createElement(FruitCard,{data:fruitData(500,50),open,busy:false}))});
  assert.equal(button('最多存 50 个').props.disabled,true);
  // 蟠桃: bought by the handful too; fed from the pet panel, as many as chosen, like 灵果
  await act(()=>renderer.unmount());
- await act(()=>{renderer=create(React.createElement(PeachCard,{data:{treasureShop:{balance:350,pets:{peach:{name:'蟠桃',price:100,held:1,holdLimit:50,gain:60}}}},open,busy:false}))});
+ await act(()=>{renderer=create(React.createElement(PeachCard,{data:{treasureShop:{balance:0,petBalance:350,pets:{peach:{name:'蟠桃',price:100,held:1,holdLimit:50,gain:60}}}},open,busy:false}))});
  assert.ok(page().includes('每个亲密 +60'));await act(()=>button('买蟠桃').props.onClick());
  assert.equal(forms.at(-1).action,'petPeachBuy');assert.equal(forms.at(-1).fields[0].max,3);assert.deepEqual(forms.at(-1).convert({quantity:'2',expectedPrice:100}),{quantity:2,expectedPrice:100});
  await mount(data({items:[pet({stage:'baby',inNest:false,care:{...care,fruit:1}})],fruit:{name:'灵果',price:10,held:4,holdLimit:50,free:3},peach:{name:'蟠桃',price:100,held:2,holdLimit:50,gain:60}}));
@@ -146,20 +146,23 @@ try{
  await updatePets({items:[{...picked,care}],fruit:stock});assert.match(text(oneFruit()),/可喂 3/);
  await updatePets({items:[{...picked,away:{byId:'other'}}],fruit:stock});assert.equal(fruitTiles().length,0);
  await updatePets({eggs:[pet()],storage:[pet()],nest:'e1',fruit:stock});await showTab('仓库');assert.equal(fruitTiles().length,0);
- // 性格: shown with what it does; 洗心丹 draws another one for 羽币 after a confirmation that lists the odds
+ // 性格: shown with what it does; 洗心丹 draws another one for 灵兽币 after a confirmation that lists the odds
  await mount(data({items:[pet({stage:'adult',inNest:false,nature:'brave'})],natureItem:{name:'洗心丹',price:100}}));
  assert.ok(page().includes('性格 · 勇猛'));assert.ok(page().includes('攻击 +5%，防御 −6%'));
- await act(()=>button('洗心丹 · 换性格 · 100 羽币').props.onClick());
+ // 性格一览（2026-12-14）：8 种性格、破壳几率，和不含现在这个的洗心丹几率（勇猛 14%：天纵 6/86 ≈ 7%）。
+ assert.match(page(),/性格一览 · 每个性格的几率.*破壳几率.*洗心丹几率/);
+ assert.match(page(),/勇猛普通攻击 \+5%，防御 −6%14%现在的/);assert.match(page(),/天纵传说攻击 \+6%，防御 \+6%，速度 \+6%6%7%/);
+ await act(()=>button('洗心丹 · 换性格 · 100 灵兽币').props.onClick());
  assert.equal(forms.at(-1).action,'petNature');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1',expectedPrice:100});
  assert.ok(forms.at(-1).description.includes('不会和现在的「勇猛」一样')&&forms.at(-1).description.includes('天纵（传说）'));
  await mount(data({items:[pet({stage:'adult',inNest:false,nature:'genius'})],natureItem:{name:'洗心丹',price:100}},50));
- assert.equal(button('羽币不够').props.disabled,true);
+ assert.equal(button('灵兽币不够').props.disabled,true);
  assert.match(page(),/速度 11\.130/);assert.ok(page().includes('先手规则')&&page().includes('等级不加速'));
  // 催灵火 from a 宗门赏赐 are burnt free, before any are bought.
  await mount(data({items:[pet()],nest:'e1',quicken:{name:'催灵火',price:200,held:2}}));
  await act(()=>button('宗门赏赐，还有 2 把').props.onClick());
  assert.equal(forms.at(-1).action,'petQuicken');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1',useHeld:true});
- assert.ok(!button('200 羽币'),'no buying while some are held');
+ assert.ok(!button('200 灵兽币'),'no buying while some are held');
  await mount(data({items:[pet({inNest:false})],quicken:{name:'催灵火',price:200,held:2}}));
  assert.ok(page().includes('你有 2 把宗门赏赐的催灵火'));
  // 移出孵化巢 (宗主 2026-12-12): even the only egg can come back out of the nest
@@ -195,7 +198,7 @@ try{
  assert.ok(page().includes('长按舞台空白处'));
  await act(()=>info('说明').props.onClick());assert.ok(!page().includes('抛羽毛球都会加亲密度'),'and tapping again folds it');
  assert.ok(!page().includes('长按舞台空白处'),'操作说明只在展开时出现');
- // 攻击、防御、气血 and what the next stage adds; the 破境丹 takes it there at once for 750 羽币, conditions aside.
+ // 攻击、防御、气血 and what the next stage adds; the 破境丹 takes it there at once for 750 灵兽币, conditions aside.
  const breakItem={name:'破境丹',price:750},stats={atk:130,def:80,hp:58},nextStats={atk:210,def:100,hp:97};
  await mount(data({items:[pet({stage:'baby',stats,nextStats})],breakItem},800));
  assert.ok(page().includes('攻击 130'));assert.ok(page().includes('破境 +80'));assert.ok(page().includes('气血 58'));assert.ok(page().includes('亲密每升一级三项都 +2%'));
@@ -203,7 +206,7 @@ try{
  assert.equal(forms.at(-1).action,'petBreak');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1',expectedPrice:750});
  assert.ok(forms.at(-1).description.includes('攻击 130→210'));assert.ok(forms.at(-1).description.includes('不用打满局数'));
  await mount(data({items:[pet({stage:'adult',stats,nextStats})],breakItem},700));
- assert.equal(button('破境丹 · 直接化形').props.disabled,true,'700 羽币 is not enough');
+ assert.equal(button('破境丹 · 直接化形').props.disabled,true,'700 灵兽币 is not enough');
  // 同种灵蛋当破境丹用 (宗主 2026-12-13): a 焰团 egg for the 焰团; another kind's, a gift and the one in the nest do not count
  await mount(data({items:[pet({stage:'adult',stats,nextStats}),pet({id:'g1',stage:'egg',inNest:false,hatch:1.5}),pet({id:'g2',stage:'egg',inNest:false}),pet({id:'w1',kind:'water',stage:'egg',inNest:false}),pet({id:'gf',stage:'egg',inNest:false,source:'gift'}),pet({id:'n1',stage:'egg',inNest:true})],breakItem},0));
  // every hatched pet's 攻击、防御、气血 also shows in the 储物戒 row once laid out in full, not only for the one on the stage
@@ -226,13 +229,13 @@ try{
  assert.equal(forms.at(-1).values.foodId,'e3','the same kind first');assert.match(forms.at(-1).description,/翻倍，加 600/);assert.match(forms.at(-1).fields[0].options[0][1],/同种，\+600/);
  // 卖蛋: an egg not from the owner
  await mount(data({items:[pet({stage:'egg',source:'shop',inNest:true,sellPrice:50}),pet({id:'g1',stage:'egg',source:'gift',inNest:false})]},0));
- await act(()=>button('卖掉 · 得 50 羽币').props.onClick());assert.ok(forms.at(-1).description.includes('买价的一半'));
+ await act(()=>button('卖掉 · 得 50 灵兽币').props.onClick());assert.ok(forms.at(-1).description.includes('买价的一半'));
  assert.equal(forms.at(-1).action,'petEggSell');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1'});assert.ok(forms.at(-1).description.includes('孵化进度会一起没了'));
  // 常驻山海灵蛋：领取给服务端的种类是蛋池，不可选结果；图鉴显示实际概率。
  await mount(data({shanhaiEgg:{price:200,odds:[{kind:'qinglong',chance:.09},{kind:'baize',chance:.02}]}}));
  await showTab('商店');
  {const card=renderer.root.findAll(x=>x.type==='div'&&String(x.props.className).includes('egg-buy')).find(x=>text(x).includes('山海灵蛋'));
-  assert.ok(card&&text(card).includes('200 羽币'));
+  assert.ok(card&&text(card).includes('200 灵兽币'));
   await act(()=>card.findByType('button').props.onClick());const f=forms.at(-1);
   assert.deepEqual(f.convert(f.values),{egg:'shanhai',expectedPrice:200});assert.match(f.description,/沧渊青龙 9%.*昆仑白泽 2%/);
  }
@@ -352,8 +355,8 @@ try{
  await act(()=>button('改名字').props.onClick());
  assert.deepEqual(forms.at(-1).convert({petId:'e1',name:' 小火 '}),{petId:'e1',name:'小火'});
  await showTab('商店');
- assert.ok(page().includes('囊中 400 羽币'));assert.ok(!button('携带它'),'the pet panel is on its own tab');
- assert.equal(button('羽币不够').props.disabled,true,'400 coins cannot buy a 500 pill');
+ assert.ok(page().includes('囊中 400 灵兽币'));assert.ok(!button('携带它'),'the pet panel is on its own tab');
+ assert.equal(button('灵兽币不够').props.disabled,true,'400 coins cannot buy a 500 pill');
  await mount(data({items:[pet({stage:'adult',games:150,level:8,canAscend:true})],pills:1}));
  await act(()=>button('服下化形丹').props.onClick());
  assert.equal(forms.at(-1).action,'petAscend');assert.ok(forms.at(-1).description.includes('不能变回'));
@@ -399,7 +402,7 @@ try{
   assert.ok(page().includes('灵宠背包 3/6'));assert.ok(!button('与仓库互换'),'no hatched pet in the warehouse to swap in');
   await showTab('仓库');assert.ok(page().includes('孵化中 · 3/6 局'));assert.ok(!button('换入背包'),'eggs stay in the warehouse');
   await act(()=>button('孵化与详情').props.onClick());
-  assert.ok(page().includes('还没放进孵化巢'));assert.ok(button('换进孵化巢'));assert.ok(button('卖掉 · 得 25 羽币'));
+  assert.ok(page().includes('还没放进孵化巢'));assert.ok(button('换进孵化巢'));assert.ok(button('卖掉 · 得 25 灵兽币'));
   await act(()=>button('换进孵化巢').props.onClick());assert.equal(forms.at(-1).action,'petNest');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'s1'});
   assert.ok(forms.at(-1).description.includes('从孵化巢放回仓库'));
   await mount(data({items:lineup.slice(0,3),eggs:[],storage:Array.from({length:20},(_,i)=>({...spare,id:'full'+i})),canClaim:true}));
@@ -430,7 +433,7 @@ try{
  assert.deepEqual(tabs().map(text),['背包','仓库','斗法','商店','图鉴']);assert.equal(shownTab(),'背包');
  assert.equal(buttons().filter(b=>text(b)==='副本'&&b.props['aria-haspopup']==='dialog').length,1);
  assert.ok(!button('暮羽异闻')&&!button('每周山海试炼')&&!button('落羽潭'));
- assert.ok(page().includes('气血 40/60')&&button('回春丹 · 80 羽币'),'气血 and the pills are on the first tab');
+ assert.ok(page().includes('气血 40/60')&&button('回春丹 · 80 灵兽币'),'气血 and the pills are on the first tab');
  assert.ok(!page().includes('还能出征'),'斗法 waits for its tab');
  assert.ok(!page().includes('浴火火系'),'the moves are folded');
  await act(()=>info('技能').props.onClick());assert.ok(page().includes('浴火火系冷却 4化形解锁回复'),'each move shows its element (v48)');

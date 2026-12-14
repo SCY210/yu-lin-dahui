@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState,type State} from '../lib/domain/types';
 import {affinityFor} from '../lib/domain/pet-catalog';
-import {appendTreasureLedger,treasureBalance} from '../lib/domain/treasure-ledger';
+import {appendPetLedger,petCoinBalance} from '../lib/domain/treasure-ledger';
 import {advancePetRaid,advanceRaid,raidDue,petRaidEdit,petRaidHit,petRaidStart,petRaidStop,petRaidView,raidCoinsFor,raidOver,raidPrizes,type RaidCast} from '../lib/domain/pet-raid';
 import {bossFighter,raidFight,raidProject,raidRewardOf,raidSurvive,rewardEgg,timelineOf,raidTiming,type RaidGo} from '../lib/domain/pet-raid-rules';
 import {movesOf,petDefense,petMaxHp,restingUntil} from '../lib/domain/pet-battle-rules';
@@ -19,7 +19,7 @@ function fixture(players=8){
   const id='p'+i;s.accounts.push({id:'a'+i,email:'',playerId:id,role:'member'});
   s.players.push({id,name:'球友'+i,ownerId:'a'+i,initialRating:1000,rating:1000,ratedGames:0,enabled:true,ratingReason:'',
    pets:{items:[0,1,2].map(k=>({id:`${id}-${k}`,kind:(['fire','qing','water'] as const)[k],source:'draw' as const,at:now-86400000,hatchedAt:now-86400000,grownAt:now-3600000,affinity:affinityFor(60,'fire'),curve:3}))}});
-  appendTreasureLedger(s,{playerId:id,delta:100,kind:'grant',reason:'test',actor:'a0',at:now-1000,requestId:crypto.randomUUID()});
+  appendPetLedger(s,{playerId:id,delta:100,kind:'grant',reason:'test',actor:'a0',at:now-1000,requestId:crypto.randomUUID()});
  }
  return s;
 }
@@ -75,7 +75,7 @@ test('首领战：只有宗主能开，昆仑四灵上架了就能用真的阵�
 test('出手按时间实时打：开打扣 5 羽币，灵宠这一场打完才结算气血；没打完不能再出手，也不能被挑战',async()=>{
  const s=fixture();petRaidStart(s,acct(s,0),{endAt:end},now,cast);const r=s.settings.petRaid!;
  const go=hit(s,1),line=timelineOf(go);
- assert.equal(treasureBalance(s,'p1'),95);assert.equal(r.bosses[0].hp,50000,'nothing has landed yet');
+ assert.equal(petCoinBalance(s,'p1'),95);assert.equal(r.bosses[0].hp,50000,'nothing has landed yet');
  assert.equal(line.events[0].t,now+raidTiming.lead);assert.equal(go.end,line.end);
  const pets=s.players[1].pets!.items;assert.ok(pets.every(p=>p.raidUntil===go.end&&restingUntil(p)>=go.end),'busy until it is over');
  assert.throws(()=>hit(s,1,now+1000),/还在打/);
@@ -95,16 +95,16 @@ test('出手按时间实时打：开打扣 5 羽币，灵宠这一场打完才�
  // same request, once; a changed price must be confirmed
  const requestId=crypto.randomUUID();
  const once=petRaidHit(s,acct(s,2),{petIds:['p2-0'],expectedPrice:5,requestId},go.end,()=>0.5),twice=petRaidHit(s,acct(s,2),{petIds:['p2-0'],expectedPrice:5,requestId},go.end,()=>0.9);
- assert.equal(once,twice);assert.equal(treasureBalance(s,'p2'),95);
+ assert.equal(once,twice);assert.equal(petCoinBalance(s,'p2'),95);
  assert.throws(()=>petRaidHit(s,acct(s,3),{petIds:['p3-0'],expectedPrice:6,requestId:crypto.randomUUID()},go.end),/409/);
  assert.throws(()=>petRaidHit(s,acct(s,3),{petIds:['p3-0','p3-0'],expectedPrice:5,requestId:crypto.randomUUID()},go.end),/只能上一次/);
  assert.throws(()=>petRaidHit(s,acct(s,3),{petIds:['p2-1'],expectedPrice:5,requestId:crypto.randomUUID()},go.end),/没有这只/);
  // through the command layer, as the page sends it
  await apply(s,acct(s,4),'petRaidHit',{petIds:['p4-0','p4-1'],expectedPrice:5,requestId:crypto.randomUUID()},go.end);
- assert.equal(treasureBalance(s,'p4'),95);assert.equal(r.live.length,2);
+ assert.equal(petCoinBalance(s,'p4'),95);assert.equal(r.live.length,2);
  const poor=fixture(2);petRaidStart(poor,acct(poor,0),{endAt:end},now,cast);
- appendTreasureLedger(poor,{playerId:'p1',delta:-98,kind:'redeem',reason:'test',actor:'a1',at:now,requestId:crypto.randomUUID()});
- assert.throws(()=>hit(poor,1),/羽币不足/);
+ appendPetLedger(poor,{playerId:'p1',delta:-98,kind:'redeem',reason:'test',actor:'a1',at:now,requestId:crypto.randomUUID()});
+ assert.throws(()=>hit(poor,1),/灵兽币不足/);
 });
 
 test('实时共享气血：一边把首领打倒，另一边正在打的那一场当场停下，气血按那一刻算；下一位首领出场',()=>{
@@ -151,7 +151,7 @@ test('打倒白泽的那一下结算：第 1 名白泽蛋 + 200，第 2–6 名�
  let t=now;
  for(let i=1;i<12;i++){r.bosses[3].hp=100000;const go=hit(s,i,t);t=go.end;advancePetRaid(s,t);heal(s,i)}
  assert.ok(Object.keys(r.damage).length>=10);
- const before=new Map(s.players.map(p=>[p.id,treasureBalance(s,p.id)])),eggs=new Map(s.players.map(p=>[p.id,p.pets!.items.length]));
+ const before=new Map(s.players.map(p=>[p.id,petCoinBalance(s,p.id)])),eggs=new Map(s.players.map(p=>[p.id,p.pets!.items.length]));
  r.bosses[3].hp=1;const last=hit(s,3,t);
  const first=timelineOf(last).events.find(e=>e.delta>0)!;
  advancePetRaid(s,first.t);
@@ -164,7 +164,7 @@ test('打倒白泽的那一下结算：第 1 名白泽蛋 + 200，第 2–6 名�
   assert.equal(!!x.egg,x.rank<=raidPrizes.guardianEggRanks[1],`rank ${x.rank}`);
   if(x.rank>=2&&x.rank<=6)assert.ok(['tiger','turtle','qilin'].includes(x.egg!.kind));
   const paid=x.playerId==='p3'?5:0;
-  assert.equal(treasureBalance(s,x.playerId),before.get(x.playerId)!+x.coins-paid);
+  assert.equal(petCoinBalance(s,x.playerId),before.get(x.playerId)!+x.coins-paid);
   assert.equal(s.players.find(p=>p.id===x.playerId)!.pets!.items.length,eggs.get(x.playerId)!+(x.egg?1:0));
  }
  assert.deepEqual(r.prizes.map(x=>x.damage),[...r.prizes.map(x=>x.damage)].sort((a,b)=>b-a),'by damage');
@@ -250,7 +250,7 @@ test('raidDue 只在可能有结果时才放行完整试跑，从不漏掉一场
  assert.ok(decided>3&&r.stage>0,`goes ended and bosses fell along the way (${decided}, stage ${r.stage})`);
  assert.ok(skipped>checked/2,`most reads skip the trial (${skipped}/${checked})`);
  // the end time always lets it through while anyone is still fighting
- heal(s,1);appendTreasureLedger(s,{playerId:'p1',delta:100,kind:'grant',reason:'test',actor:'a0',at:last-1,requestId:crypto.randomUUID()});if(!r.wonAt){hit(s,1,last);assert.equal(raidDue(r,r.endAt),true)}
+ heal(s,1);appendPetLedger(s,{playerId:'p1',delta:100,kind:'grant',reason:'test',actor:'a0',at:last-1,requestId:crypto.randomUUID()});if(!r.wonAt){hit(s,1,last);assert.equal(raidDue(r,r.endAt),true)}
 });
 
 // 2026-12-11 宗主：护法和白泽的防御倍数可以实时调；正在打的那一场照开打时的打完，下一场起按新的

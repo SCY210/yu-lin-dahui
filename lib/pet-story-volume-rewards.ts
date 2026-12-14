@@ -1,4 +1,4 @@
-import {appendTreasureLedger} from './domain/treasure-ledger';
+import {appendPetLedger} from './domain/treasure-ledger';
 import {storyCoins} from './domain/pet-story-script';
 import {committed,loadWithRestore,raw,save} from './store';
 import {membership as clubMember} from './tarn-session';
@@ -53,7 +53,7 @@ export async function payStoryVolume(actor:string,player:string,volume:StoryVolu
   }
   const coins=volumeReward(volume)-(status.oldPaid?storyCoins:0);
   const next={...previous,treasureLedger:[...previous.treasureLedger]};
-  appendTreasureLedger(next,{playerId:player,delta:coins,kind:'prize',reason:'剧情第 '+volume.ordinal+' 卷'+(status.oldPaid?'奖励补领':'结卷奖励'),actor,at:Date.now(),requestId:key});
+  appendPetLedger(next,{playerId:player,delta:coins,kind:'prize',reason:'剧情第 '+volume.ordinal+' 卷'+(status.oldPaid?'奖励补领':'结卷奖励'),actor,at:Date.now(),requestId:key});
   const claim=raw().prepare(`INSERT INTO settings(id,payload) VALUES(?,CASE WHEN
    (SELECT payload FROM settings WHERE id=?) IS ? AND EXISTS(SELECT 1 ${storyMembership} AND p.id=?)
    THEN ? ELSE NULL END) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload`)

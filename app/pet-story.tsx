@@ -142,7 +142,7 @@ function StoryGame({actor,tryOpening,returning}:{actor?:string;tryOpening:()=>vo
      {s.canBegin&&<><button type="button" className="primary" disabled={busy} onClick={()=>void act({type:'begin'})}>{s.last?'重新挑战':'借宠迎战'}</button>{s.losses>0&&<small>已解锁下一次借宠气血支援。</small>}</>}
      {s.done&&(s.legacyConflict?<p role="status">旧领奖记录需同步后再试。</p>:
       s.alreadyPaid||remaining===0?<p role="status">本卷奖励已领齐，不会重复发放。</p>:
-      <button type="button" className="primary" disabled={busy} onClick={()=>void act({type:'claim'})}>{s.claimed?'补领旧通关奖励':'领取旧通关奖励'} · {remaining} 羽币</button>)}
+      <button type="button" className="primary" disabled={busy} onClick={()=>void act({type:'claim'})}>{s.claimed?'补领旧通关奖励':'领取旧通关奖励'} · {remaining} 灵兽币</button>)}
     </div>}
     </div>
    </article>
@@ -151,7 +151,7 @@ function StoryGame({actor,tryOpening,returning}:{actor?:string;tryOpening:()=>vo
    </details>}
    <PetPlaybook name="剧情" tips={[
     ['调查','遇到矛盾的记录，先去不同地点核对线索再作答。可选调查不影响领奖。'],
-    ['借宠','无需自带灵宠。战前看借宠招式，失利只重打当前关，不扣羽币、出征或正式气血。'],
+    ['借宠','无需自带灵宠。战前看借宠招式，失利只重打当前关，不扣灵兽币、出征或正式气血。'],
     ['存档',`调查、线索和进行中的借宠战自动保存。六章结卷后可领第一卷奖励（与《失名夜》合计一次）。`]
    ]}/>
    <small className="story-save">离开此页可下次继续。每位正式球友仅可领一次结卷奖励。</small>

@@ -7,7 +7,7 @@ import {battleRulesVersion,choose,seededRandom,stageRank,type FightStage} from '
 export const teamSizes=[2,3] as const;
 export type TeamSize=typeof teamSizes[number];
 export const isTeamSize=(n:number):n is TeamSize=>(teamSizes as readonly number[]).includes(n);
-/** 团体战全胜（自己一只都没倒）另加的羽币：每只上场的灵宠 击倒羽币 × sweepShare。 */
+/** 团体战全胜（自己一只都没倒）另加的灵兽币：每只上场的灵宠 击倒灵兽币 × sweepShare。 */
 export const teamRules={sweepShare:0.5} as const;
 /** 团体、自己出招按整队最高成长阶段、同阶段最高等级比较，和出场顺序无关。 */
 export function teamLeader<T extends {stage:FightStage;level:number}>(team:readonly T[]){

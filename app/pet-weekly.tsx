@@ -150,7 +150,7 @@ export default function WeeklyTrial({pets,run,busy,exit}:Props){
       <p className="pwk-hint">{c.tip}</p>
       {issue&&<p role="alert">{issue}</p>}
       <button type="button" className="pwk-main" disabled={!!issue||saving} onClick={start}>{cleared?'再练一次 · 无额外奖励':'开始试炼'}</button>
-      <p className="pwk-sub">不限次，不消耗羽币、出征或练习次数，不改变灵宠气血及仓库位置。未通关时退出不保留本局。</p>
+      <p className="pwk-sub">不限次，不消耗灵兽币、出征或练习次数，不改变灵宠气血及仓库位置。未通关时退出不保留本局。</p>
      </>:state?<><section className="pwk-panel pwk-result" role="status">
        <h2>{view==='win'?'试炼通关':'试炼未成'}</h2><b>{c.progress} {state.progress}/{c.need} · 用了 {state.turn} 轮</b>
        <p>{state.reason||(cleared?'可反复练习，不重复发奖。':'通关回执保存后可领取奖励。')}</p>

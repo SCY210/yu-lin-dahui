@@ -82,6 +82,7 @@ const ChangeUsername=lazy(()=>import('./change-username'));
 const OwnerOffice=lazy(()=>import('./owner-office'));
 const TreasureShop=lazy(()=>import('./treasure-shop'));
 import ClubSectionButton from './club-sections';
+import {TreasureIcon} from './treasure-entry';
 import BonusPopup from './bonus-popup';
 const GiftPopup=lazy(()=>import('./gift-popup'));
 import RedPacketPopup,{useRedPacketPopup} from './red-packet';
@@ -139,7 +140,8 @@ export default function ClubApp(){
  const [year,setYear]=useState(Number(month(Date.now()).slice(0,4))),[data,setData]=useState<any>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[period,setPeriod]=useState(month(Date.now())),[form,setForm]=useState<Form|null>(null),[danger,setDanger]=useState<any>(null),[preview,setPreview]=useState<any>(null);
  const {route,navigation}=useClubNavigation(data?.me?.id??data?.user?.id);
  const {page,eventId,tab,playerId:profilePlayerId,socialTab}=route;
- const garden=page==='pets'||page==='treasure';
+ // 宝阁属于约场（2026-12-14 宗主：商店回到羽毛球那边），灵宠园只有灵宠页。
+ const garden=page==='pets';
  // 排名 builds thousands of elements (rows, realm badges, the podium's moving frames). After the first visit it stays
  // mounted but hidden (React Activity: no effects, display:none), so coming back shows it at once instead of building it again.
  const [rankingKept,setRankingKept]=useState(false);
@@ -385,14 +387,15 @@ export default function ClubApp(){
  const memberPanels=<><Disclosure label="道友账号管理"><Deferred><AccountManager data={data} refresh={refresh} onEditName={(account:AccountView)=>open('修改名字','profile',{playerId:account.playerId,name:trueName(account.playerId)},[text('name','名字')])} onSelfUsernameChanged={usernameChanged}/></Deferred></Disclosure><Disclosure label="临时来宾管理"><Deferred><GuestManager ctx={context}/></Deferred></Disclosure></>;
  if(loading||data?.me&&!navigation)return <AppLoading/>;
  if(!data)return <main className="shell"><h1>暂时无法连接群组</h1><p className="error">{error}</p><button className="primary" onClick={()=>refresh()}>重新加载</button><a className="ghost" href="/">重新登录</a></main>;
- return <ClubNavigationContext.Provider key={data?.me?.id??data?.user?.id??'loading'} value={navigation}><ErrorDialog/><main className={'shell app-compact'+(garden?' club-garden':'')}><Toaster richColors position="top-center"/><PullToRefresh/><EdgeBackSwipe canGoBack={()=>!!navigation?.canGoBack} onBack={()=>history.back()}/>{page!=='simulation'&&<header className={'topbar'+(data.me?' club-header':'')}>
+ return <ClubNavigationContext.Provider key={data?.me?.id??data?.user?.id??'loading'} value={navigation}><ErrorDialog/><main className={'shell app-compact'+(garden?' club-garden':'')}><Toaster richColors position="top-center"/><PullToRefresh/><EdgeBackSwipe canGoBack={()=>!!navigation?.canGoBack} onBack={()=>history.back()}/>{(page==='home'||page==='pets')&&<header className={'topbar'+(data.me?' club-header':'')}>
   <div className="brand-lockup"><BrandLogo/><button className="brand" aria-label={garden?'灵宠园首页':'约场首页'}
-   onClick={()=>page==='treasure'&&navigation?.previousPage==='pets'?navigation.backTo({page:'pets'}):setPage(garden?'pets':'home')}>
+   onClick={()=>setPage(garden?'pets':'home')}>
    {data.settings?.name??'羽林大会'}<span>{wuxia?'以羽为剑 · 会友江湖':'以球会友 · 一拍一境'}</span>
   </button></div>
   <div className="actions reminder-top-actions"><div className="top-icon-row">
    {data.me&&<ClubSectionButton navigation={navigation} garden={garden} notice={gameNotice}/>}
    <ClubHeaderTheme/>
+   {page==='home'&&data.me&&<TreasureIcon balance={data.treasureShop?.balance??0} active={false} onOpen={()=>setPage('treasure')}/>}
    {page==='home'&&<ReminderButton key={reminderScope} accountId={data.me?.id} refreshKey={page} onOpen={()=>setPage('reminders')}/>}
   </div>{admin&&<span className="badge">{data.me.isOwner?'宗主 · 最高权限':'副宗主'}</span>}{!admin&&data.me?.simulationTester&&<span className="badge">长老</span>}</div>
  </header>}
@@ -431,9 +434,9 @@ export default function ClubApp(){
 
  {page==='achievements'&&data.me&&<><button type="button" className="secondary" onClick={()=>navigation?.backTo({page:'me'})}>返回我的</button><AchievementCollection summary={data.achievements?.[data.me.playerId]} players={data.players} own/></>}
  {page==='money'&&data.me&&<MoneyPage back={()=>navigation?.backTo({page:'home'})} pay={{settlements:data.settlements,payments:data.payments,players:data.players,me:data.me,events:data.events,busy:busy,onOpen:id=>openEvent(id,'fees',{section:'pay'}),onMarkPaid:bills=>void (async()=>{for(const bill of bills)await action('feePaid',{...bill,paid:true,reason:'标记已付款'},false)})().catch(()=>{}),onMarkTransfers:list=>void (async()=>{for(const t of list)await action('feeTransferPaid',{...t,paid:true,reason:'标记已转账'},false)})().catch(()=>{})}} owed={{settlements:data.settlements,payments:data.payments??[],players:data.players,me:data.me,admin:admin||!!data.me.isOwner,now:Date.now(),events:data.events,busy:busy,onOpen:id=>openEvent(id,'fees',{section:'pay'}),onMarkTransfers:list=>void (async()=>{for(const t of list)await action('feeTransferPaid',{...t,paid:true,reason:'标记已收到转账'},false)})().catch(()=>{})}}/>}
- {page==='pets'&&<><h1 className="sr-only">灵宠园</h1><Deferred><PetHome data={data} open={open} run={petRun} busy={busy} onTreasure={()=>setPage('treasure')}
+ {page==='pets'&&<><h1 className="sr-only">灵宠园</h1><Deferred><PetHome data={data} open={open} run={petRun} busy={busy}
   shopManagement={data.me.isOwner&&<TreasureShop managementOnly data={data} open={open} busy={busy} name={name}/>}/></Deferred></>}
- {page==='treasure'&&<>{navigation?.previousPage==='me'?<button type="button" className="secondary" onClick={()=>navigation.backTo({page:'me'})}>返回我的</button>:<button type="button" className="ghost" onClick={()=>navigation?.previousPage==='pets'?navigation.backTo({page:'pets'}):setPage('pets')}>返回灵宠园</button>}<Deferred><TreasureShop data={data} open={open} busy={busy} name={name}/></Deferred></>}
+ {page==='treasure'&&<>{navigation?.previousPage==='me'?<button type="button" className="secondary" onClick={()=>navigation.backTo({page:'me'})}>返回我的</button>:<button type="button" className="ghost" onClick={()=>navigation?.previousPage==='home'?navigation.backTo({page:'home'}):setPage('home')}>返回首页</button>}<Deferred><TreasureShop data={data} open={open} busy={busy} name={name}/></Deferred></>}
  {page==='social'&&<><ProfileImagePreload player={data.players.find((player:PlayerView)=>player.id===profilePlayerId)}/><Deferred><SocialHub ctx={context} year={year} setYear={setYear} initialPlayerId={profilePlayerId} activeTab={socialTab} onTabChange={setSocialTab} onPlayerSelect={openProfile} onBackToPlayers={()=>navigation?.returnFromProfile()} backLabel={navigation?.profileBackLabel??'返回球友列表'}/></Deferred></>}
  {page==='admin'&&!admin&&canManageMembers(data.me)&&<><h1>道友与来宾管理</h1><p className="hint">长老可以开通和管理普通道友的账号，以及管理临时来宾；副宗主和长老的账号由宗主或副宗主管理。</p>{memberPanels}</>}
  {page==='admin'&&admin&&<Deferred><OwnerOffice data={data} open={open} busy={busy} labels={auditActions}

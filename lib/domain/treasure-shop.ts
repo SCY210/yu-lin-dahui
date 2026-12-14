@@ -3,7 +3,7 @@ import {isClubOwner} from './ownership';
 import {guestIds,isGuest} from './guests';
 import {parseDomainCommand} from './command-contract';
 import {attendanceStreakCoins,attendanceStreakLength,pendingAutomaticCorrection} from './automatic-coins';
-import {treasureBalance,appendTreasureLedger} from './treasure-ledger';
+import {treasureBalance,appendTreasureLedger,petCoinBalance} from './treasure-ledger';
 import {frameBoxPrice,framesInBox,openFrameBoxes} from './avatar-frames';
 import {giftMessageInput,giftParties,productGiftPoints} from './bonds';
 import {treasureGiftPack,treasureGiftPackInput} from './gift-packs';
@@ -12,12 +12,13 @@ import {redPacketGrab,redPacketGrabInput,redPacketSend,redPacketSendInput} from 
 import {maybeCreateRewardSchedule,controlRewardSchedule,rewardScheduleControlInput,rewardScheduleView} from './reward-schedules';
 import {checkAliasName,isTimedKind} from './alias';
 import {hornDuration,hornEnd,hornSpecsInput,hornStartingPrice,hornTextInput,sortHornSpecs,treasureHornRemove,treasureHornRemoveInput,treasureHornUse,treasureHornUseInput} from './horn';
-export {treasureBalance} from './treasure-ledger';
+export {treasureBalance,petCoinBalance} from './treasure-ledger';
 import {fail,type Account,type State,type TreasureLedger,type TreasureOrder,type TreasureProduct} from './types';
 
 const identifier=z.string().min(1).max(100),amount=z.number().int().min(0).max(1000000);
 export const treasureProductInput=z.object({id:identifier.optional(),name:z.string().trim().min(1).max(80),description:z.string().trim().max(1000),price:amount.min(1),stock:amount,kind:z.enum(['physical','digital','gift','horn','alias']),active:z.boolean(),hornSpecs:hornSpecsInput.optional(),expectedVersion:z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional()}).strict().superRefine((c,ctx)=>{if(isTimedKind(c.kind)&&!c.hornSpecs)ctx.addIssue({code:z.ZodIssueCode.custom,path:['hornSpecs'],message:c.kind==='alias'?'化名符需要设置时长和价格':'传音玉简需要设置保留时长和价格'});if(!isTimedKind(c.kind)&&c.hornSpecs)ctx.addIssue({code:z.ZodIssueCode.custom,path:['hornSpecs'],message:'只有传音玉简和化名符可以设置时长规格'});if(c.id&&c.expectedVersion===undefined)ctx.addIssue({code:z.ZodIssueCode.custom,path:['expectedVersion'],message:'编辑宝物需要原始版本，请重新打开编辑窗口'});if(!c.id&&c.expectedVersion!==undefined)ctx.addIssue({code:z.ZodIssueCode.custom,path:['expectedVersion'],message:'新增宝物不需要原始版本'})});
-export const treasureGrantInput=z.object({playerId:identifier,amount:z.number().int().min(-1000000).max(1000000).refine(n=>n!==0,'调整数量不能为零'),reason:z.string().trim().min(1).max(300),requestId:z.string().uuid()}).strict();
+/** 宗主调整余额；currency: 'pet' 调整灵兽币，不写调整羽币。 */
+export const treasureGrantInput=z.object({playerId:identifier,currency:z.literal('pet').optional(),amount:z.number().int().min(-1000000).max(1000000).refine(n=>n!==0,'调整数量不能为零'),reason:z.string().trim().min(1).max(300),requestId:z.string().uuid()}).strict();
 /** `giftTo` redeems the product as a gift for another member (lib/domain/bonds.ts). */
 export const treasureRedeemInput=z.object({productId:identifier,quantity:z.number().int().min(1).max(99).default(1),expectedPrice:amount.min(1),giftTo:identifier.optional(),expectedAffinity:z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),message:giftMessageInput.optional(),/** 传音玉简 only: the chosen duration and the banner text. */hornHours:z.number().int().min(1).max(100000).optional(),hornText:hornTextInput.optional(),requestId:z.string().uuid()}).strict();
 export const treasureOrderInput=z.object({id:identifier,status:z.enum(['fulfilled','cancelled'])}).strict();
@@ -45,9 +46,9 @@ export function treasureProduct(s:State,a:Account,input:unknown,now:number){
 }
 export function treasureGrant(s:State,a:Account,input:unknown,now:number){
  owner(s,a);const c=treasureGrantInput.parse(input),prior=s.treasureLedger.find(r=>r.actor===a.id&&r.requestId===c.requestId);
- if(prior){if(prior.kind!=='grant'||prior.playerId!==c.playerId||prior.delta!==c.amount||prior.reason!==c.reason)fail('此请求编号已经用于其他操作');return prior}
- member(s,c.playerId);const entry=addLedger(s,{playerId:c.playerId,delta:c.amount,kind:'grant',reason:c.reason,actor:a.id,at:now,requestId:c.requestId});
- audit(s,a,'treasureGrant',c.reason,now,{playerId:c.playerId,amount:c.amount});return entry;
+ if(prior){if(prior.kind!=='grant'||prior.playerId!==c.playerId||prior.delta!==c.amount||prior.reason!==c.reason||prior.currency!==c.currency)fail('此请求编号已经用于其他操作');return prior}
+ member(s,c.playerId);const entry=addLedger(s,{playerId:c.playerId,delta:c.amount,kind:'grant',reason:c.reason,actor:a.id,at:now,requestId:c.requestId,...(c.currency?{currency:c.currency}:{})});
+ audit(s,a,'treasureGrant',c.reason,now,{playerId:c.playerId,amount:c.amount,...(c.currency?{currency:c.currency}:{})});return entry;
 }
 export function treasureRedeem(s:State,a:Account,input:unknown,now:number){
  const c=treasureRedeemInput.parse(input);member(s,a.playerId);
@@ -142,12 +143,13 @@ function ownerWallets(s:State){
 export function treasureShopView(s:State,a:Account){
  const isOwner=isClubOwner(s,a),members=new Set(s.accounts.map(account=>account.playerId));
  const giftRecipients=s.players.filter(p=>p.enabled&&p.id!==a.playerId&&members.has(p.id)&&!p.guestEventId).map(p=>({id:p.id,name:p.name}));
- const ledger=s.treasureLedger.filter(r=>r.playerId===a.playerId).map(r=>({id:r.id,playerId:r.playerId,delta:r.delta,balance:r.balance,kind:r.kind,reason:r.reason,at:r.at,orderId:r.orderId}));
+ // 羽币和灵兽币的流水都给本人看，currency 分开列（lib/domain/treasure-ledger.ts）。
+ const ledger=s.treasureLedger.filter(r=>r.playerId===a.playerId).map(r=>({...(r.currency?{currency:r.currency}:{}),id:r.id,playerId:r.playerId,delta:r.delta,balance:r.balance,kind:r.kind,reason:r.reason,at:r.at,orderId:r.orderId}));
  const orders=s.treasureOrders.filter(o=>isOwner||o.playerId===a.playerId).map(o=>({id:o.id,playerId:o.playerId,productId:o.productId,productName:o.productName,kind:o.kind,price:o.price,quantity:o.quantity,total:o.total,status:o.status,created:o.created,updated:o.updated,...(o.giftTo?{giftTo:o.giftTo}:{}),...(o.packTitle?{packTitle:o.packTitle}:{}),...(o.message?{message:o.message}:{}),...(isTimedKind(o.kind)?{hornText:o.hornText,hornHours:o.hornHours,hornEnd:o.hornEnd,...(o.hornRemovedAt!==undefined?{hornRemovedAt:o.hornRemovedAt}:{})}:{})}));
  const ring=storageRing(s,a.playerId);
  // 机缘匣天道酬勤计数和最近的抽盒结果只给本人看（公开的球友列表里去掉了这两项）。
  const me=s.players.find(p=>p.id===a.playerId);
  const policy=s.settings.automaticCoins,rewardPolicy=policy?{version:policy.version,activatedAt:policy.activatedAt}:null;
  const streakReward={coins:attendanceStreakCoins(s),length:attendanceStreakLength,canEdit:isClubOwner(s,a)||a.role==='admin'};
- return {frameBox:{price:frameBoxPrice},frameBoxes:openFrameBoxes().map(b=>({id:b.id,name:b.name,price:b.price,size:framesInBox(b.id).length})),frameLuck:me?.frameLuck??{},frameDraws:(me?.frameDraws??[]).slice(-10).reverse(),giftRecipients,ring,products:s.treasureProducts.filter(p=>isOwner||p.active),balance:treasureBalance(s,a.playerId),pendingCorrection:pendingAutomaticCorrection(s,a.playerId),rewardPolicy,streakReward,ledger,orders,/** 宗主抽奖轮盘: the latest draws, newest first, for the owner's wheel */lotteries:isOwner?[...(s.settings.giftLotteries??[])].reverse():[],wallets:isOwner?ownerWallets(s):[],...(isOwner?{rewardSchedules:rewardScheduleView(s,a)}:{})};
+ return {frameBox:{price:frameBoxPrice},frameBoxes:openFrameBoxes().map(b=>({id:b.id,name:b.name,price:b.price,size:framesInBox(b.id).length})),frameLuck:me?.frameLuck??{},frameDraws:(me?.frameDraws??[]).slice(-10).reverse(),giftRecipients,ring,products:s.treasureProducts.filter(p=>isOwner||p.active),balance:treasureBalance(s,a.playerId),petBalance:petCoinBalance(s,a.playerId),pendingCorrection:pendingAutomaticCorrection(s,a.playerId),rewardPolicy,streakReward,ledger,orders,/** 宗主抽奖轮盘: the latest draws, newest first, for the owner's wheel */lotteries:isOwner?[...(s.settings.giftLotteries??[])].reverse():[],wallets:isOwner?ownerWallets(s):[],...(isOwner?{rewardSchedules:rewardScheduleView(s,a)}:{})};
 }

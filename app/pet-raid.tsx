@@ -140,25 +140,25 @@ function Attack({data,battle,raid:r,open,busy,now}:{data:ClubData;battle:BattleV
  const fit=pets.filter(p=>!why(p.id)).map(p=>p.id);
  // 每次最多 raidTeamLimit 只（宗主 2026-12-11）：一开始勾上前几只，勾满以后别的勾不上
  const full=fit.slice(0,raidTeamLimit),[picked,setPicked]=useState<string[]>(full);
- const chosen=picked.filter(id=>fit.includes(id)),balance=data.treasureShop.balance,boss=r.bosses[r.stage];
+ const chosen=picked.filter(id=>fit.includes(id)),balance=data.treasureShop.petBalance,boss=r.bosses[r.stage];
  // 伏魔丹（lib/domain/pet-battle.ts petBuff）：服下后 1 小时内开打的首领战伤害 ×2
  const fury=(battle.buffsOn?.raid??0)>now;
  const toggle=(id:string)=>setPicked(x=>x.includes(id)?x.filter(y=>y!==id):x.filter(y=>fit.includes(y)).length>=raidTeamLimit?x:[...x,id]);
  if(r.excludedMe)return <p className="pet-note">宗主取消了你这次首领战的资格，不能再出手。</p>;
  if(!pets.length)return <p className="pet-note">还没有破壳的灵宠，孵出来就能参加首领战。</p>;
  const go=()=>open('首领战出手','petRaidHit',{petIds:chosen,expectedPrice:r.price},[],x=>({petIds:x.petIds,expectedPrice:x.expectedPrice}),
-  `派 ${chosen.length} 只灵宠一起打${boss.name}${r.price?`，花 ${r.price} 羽币`:''}。它们用自己现在的气血上阵，打到全队倒下或${boss.name}倒下为止；打完剩多少气血就是多少，倒下的会重伤，要慢慢恢复或服丹药。${boss.aoe?`${boss.name}每 ${boss.aoe} 招放一次群攻，打到全队。`:''}从第 ${raidEnrage.from} 回合起它越打越狠。${fury?`伏魔丹生效中，这一场伤害 ×2。`:''}囊中现有 ${count(balance)} 羽币。`);
+  `派 ${chosen.length} 只灵宠一起打${boss.name}${r.price?`，花 ${r.price} 灵兽币`:''}。它们用自己现在的气血上阵，打到全队倒下或${boss.name}倒下为止；打完剩多少气血就是多少，倒下的会重伤，要慢慢恢复或服丹药。${boss.aoe?`${boss.name}每 ${boss.aoe} 招放一次群攻，打到全队。`:''}从第 ${raidEnrage.from} 回合起它越打越狠。${fury?`伏魔丹生效中，这一场伤害 ×2。`:''}囊中现有 ${count(balance)} 灵兽币。`);
  return <div className="raid-attack">
   <p className="pet-note">九卷新秘术仅在斗法、约战和演武生效。首领战自动用本命招式补位，不改变原配招。</p>
   {fury?<p className="pet-note">伏魔丹生效中（还剩 {left(battle.buffsOn!.raid!-now)}）：现在开打的这一场伤害 ×2。</p>
-   :battle.buffs?<p className="pet-note">商店里的{battle.buffs.raid.name}（{battle.buffs.raid.price} 羽币）服下后 1 小时内首领战伤害 ×2。</p>:null}
+   :battle.buffs?<p className="pet-note">商店里的{battle.buffs.raid.name}（{battle.buffs.raid.price} 灵兽币）服下后 1 小时内首领战伤害 ×2。</p>:null}
   {pets.length>raidTeamLimit&&<p className="pet-note">每次最多派 {raidTeamLimit} 只灵宠，已选 {chosen.length} 只。</p>}
   <ul className="raid-team">{pets.map(p=>{const v=battle.pets[p.id],no=why(p.id);return <li key={p.id} className={no?'off':''}>
    <label><input type="checkbox" checked={!no&&picked.includes(p.id)} disabled={!!no||!picked.includes(p.id)&&chosen.length>=raidTeamLimit} onChange={()=>toggle(p.id)}/><PetMark kind={p.kind} stage={p.stage} size="ring"/>
     <span><b>{p.name||label(p.kind)}</b><small>{petStageNames[p.stage]} Lv.{p.level} · 气血 {v.hp}/{v.max} · {petSpeedLabel(p,undefined,{raid:true})}{no?` · ${no}`:''}</small></span></label></li>})}</ul>
   <div className="pet-actions">
    {fit.length>1&&<button type="button" className="ghost" onClick={()=>setPicked(chosen.length===full.length?[]:full)}>{chosen.length===full.length?'全不选':fit.length>raidTeamLimit?`选满 ${raidTeamLimit} 只`:'全选'}</button>}
-   <button type="button" className="primary" disabled={busy||!chosen.length||balance<r.price} onClick={go}>{!chosen.length?(fit.length?'先选灵宠':'灵宠都要先恢复'):balance<r.price?'羽币不够':`出手 · ${chosen.length} 只${r.price?` · ${r.price} 羽币`:''}`}</button>
+   <button type="button" className="primary" disabled={busy||!chosen.length||balance<r.price} onClick={go}>{!chosen.length?(fit.length?'先选灵宠':'灵宠都要先恢复'):balance<r.price?'灵兽币不够':`出手 · ${chosen.length} 只${r.price?` · ${r.price} 灵兽币`:''}`}</button>
   </div>
  </div>;
 }
@@ -171,7 +171,7 @@ function Board({raid:r,players}:{raid:Raid;players:readonly BoardPlayer[]}){
  const me=r.me?.playerId,inTop=r.me&&r.me.rank<=r.board.length,tenth=r.board[r.board.length-1];
  const face=(id:string,name:string,size='')=><AvatarImage p={{...byId.get(id),name}} size={size}/>;
  // while it is on, what each place stands to win; afterwards 奖励 shows what was given
- const chip=(rank:number)=>{if(!r.on)return null;const p=rewardAt(r.reward,rank,lead);return <span className="raid-prize">{p.egg&&<i>{p.egg}</i>}{p.coins} 羽币</span>};
+ const chip=(rank:number)=>{if(!r.on)return null;const p=rewardAt(r.reward,rank,lead);return <span className="raid-prize">{p.egg&&<i>{p.egg}</i>}{p.coins} 灵兽币</span>};
  const podium=r.board.slice(0,3),order=[podium[1],podium[0],podium[2]].filter(Boolean);
  return <div className="raid-rank">
   <div className="raid-rank-head"><b>伤害排行</b><small>{r.players} 人上榜 · 出手 {r.hits} 次</small></div>
@@ -191,8 +191,8 @@ function Board({raid:r,players}:{raid:Raid;players:readonly BoardPlayer[]}){
 }
 function Prizes({raid:r,me}:{raid:Raid;me:Raid['myPrize']}){
  return <div className="raid-prizes"><b>白泽被打倒了！奖励已经发出：</b>
-  {me&&<p className="raid-mine">你第 {me.rank} 名：{me.egg?`${nameOf(me.egg.kind)}灵蛋（到背包或仓库查看）、`:''}{me.coins} 羽币。</p>}
-  <ul>{(r.prizes??[]).slice(0,10).map(x=><li key={x.playerId}>第 {x.rank} 名 {x.name}：{x.egg?`${nameOf(x.egg.kind)}灵蛋 + `:''}{x.coins} 羽币</li>)}</ul></div>;
+  {me&&<p className="raid-mine">你第 {me.rank} 名：{me.egg?`${nameOf(me.egg.kind)}灵蛋（到背包或仓库查看）、`:''}{me.coins} 灵兽币。</p>}
+  <ul>{(r.prizes??[]).slice(0,10).map(x=><li key={x.playerId}>第 {x.rank} 名 {x.name}：{x.egg?`${nameOf(x.egg.kind)}灵蛋 + `:''}{x.coins} 灵兽币</li>)}</ul></div>;
 }
 /** 整齐一点 (宗主 2026-12-11): a part of the 首领战 folded until tapped, like 首领战规则. */
 function RaidFold({label,note,children}:{label:string;note:string;children:ReactNode}){
@@ -203,13 +203,13 @@ function RaidFold({label,note,children}:{label:string;note:string;children:React
 function RaidRules({raid:r}:{raid:Raid}){
  const [open,setOpen]=useState(false);
  return <div className="pet-fold"><button type="button" className="pb-toggle" aria-expanded={open} onClick={()=>setOpen(x=>!x)}><b>首领战规则</b><small>出手、结算和奖励</small><span aria-hidden="true">{open?'收起':'展开'}</span></button>
-  {open&&<div className="pet-fold-body"><p className="pet-note">三大护法依次出场，都打倒以后白泽现身，四位都是 Lv.100{guardText(r)}。到了白泽这一关，三大护法会回到它身边一起上：护法各 {count(r.escortHp)} 气血，也是全宗门共享、实时扣减，倒下了就不再回来；灵宠每招随机打白泽或还没倒下的护法，打在护法身上的伤害也算进排名，但只有打在白泽身上的才扣白泽的气血。首领一招打不倒气血还有一半以上的灵宠，不会被秒杀。首领的气血全宗门共享，按时间实时扣减，谁打掉的就算谁的伤害；有人打倒首领时，别人正在打的那一场也当场停下。每次出手 {r.price} 羽币，不限次数；可以只派一只，每次最多派 {raidTeamLimit} 只一起上。灵宠用自己的气血，打完不会自动回满，倒下的会重伤。不限回合，从第 {raidEnrage.from} 回合起首领每回合攻击多 {Math.round(raidEnrage.per*100)}%（狂暴）。</p>
+  {open&&<div className="pet-fold-body"><p className="pet-note">三大护法依次出场，都打倒以后白泽现身，四位都是 Lv.100{guardText(r)}。到了白泽这一关，三大护法会回到它身边一起上：护法各 {count(r.escortHp)} 气血，也是全宗门共享、实时扣减，倒下了就不再回来；灵宠每招随机打白泽或还没倒下的护法，打在护法身上的伤害也算进排名，但只有打在白泽身上的才扣白泽的气血。首领一招打不倒气血还有一半以上的灵宠，不会被秒杀。首领的气血全宗门共享，按时间实时扣减，谁打掉的就算谁的伤害；有人打倒首领时，别人正在打的那一场也当场停下。每次出手 {r.price} 灵兽币，不限次数；可以只派一只，每次最多派 {raidTeamLimit} 只一起上。灵宠用自己的气血，打完不会自动回满，倒下的会重伤。不限回合，从第 {raidEnrage.from} 回合起首领每回合攻击多 {Math.round(raidEnrage.per*100)}%（狂暴）。</p>
    <p className="pet-note">只有打倒白泽才发奖，按整场累计伤害排名（同样多的，先打到的在前）：{rewardRules(r.reward,r.bosses[r.bosses.length-1]?.name??'白泽')}。时间到了白泽没倒，就没有奖励。首领战得到的灵蛋可以孵化、喂养，不能卖。</p></div>}</div>;
 }
 
 function OwnerStart({open,busy,defaults}:{open:CardContext['open'];busy:boolean;defaults:RaidView['defaults']}){
  return <div className="pet-actions"><button type="button" className="secondary" disabled={busy} onClick={()=>open('开启首领战','petRaidStart',{endAt:madridDateTime(Date.now()).slice(0,10)+'T23:59',price:defaults.price,guardianHp:defaults.guardianHp,bossHp:defaults.bossHp},
-  [{key:'endAt',label:'结束时间',type:'datetime-local'},{key:'price',label:'每次出手的羽币',type:'number'},{key:'guardianHp',label:'每位护法的气血',type:'number'},{key:'bossHp',label:'白泽的气血',type:'number'}],
+  [{key:'endAt',label:'结束时间',type:'datetime-local'},{key:'price',label:'每次出手的灵兽币',type:'number'},{key:'guardianHp',label:'每位护法的气血',type:'number'},{key:'bossHp',label:'白泽的气血',type:'number'}],
   x=>({endAt:epoch(String(x.endAt)),price:Number(x.price),guardianHp:Number(x.guardianHp),bossHp:Number(x.bossHp)}),
   '三大护法依次出场，再是白泽（都是 Lv.100，白泽防御 ×3、会群攻；不会一招秒杀灵宠）。打倒白泽的那一下按伤害排名发奖；时间到了没打倒就不发奖。开启后所有球友都会看到「白泽降临」的活动介绍和顶部横幅。')}>宗主：开启首领战</button></div>;
 }
@@ -222,13 +222,13 @@ function OwnerTools({raid:r,boss,hp,open,busy}:{raid:Raid;boss:Raid['bosses'][nu
   <button type="button" className="secondary" disabled={busy} onClick={()=>open('修改结束时间','petRaidEdit',{endAt},
    [{key:'endAt',label:'结束时间',type:'datetime-local'}],x=>({endAt:epoch(String(x.endAt))}),'改了马上生效。时间已经到了的，改到以后就重新开打。')}>宗主：修改结束时间</button>
   <button type="button" className="secondary" disabled={busy} onClick={()=>open('调整首领战','petRaidEdit',{price:r.price,hp,...(guardiansLeft?{guardianGuard}:{}),bossGuard,atk:r.atk},
-   [{key:'price',label:'每次出手的羽币',type:'number'},{key:'hp',label:`${boss.name}剩下的气血（上限 ${count(boss.max)}）`,type:'number'},
+   [{key:'price',label:'每次出手的灵兽币',type:'number'},{key:'hp',label:`${boss.name}剩下的气血（上限 ${count(boss.max)}）`,type:'number'},
     ...(guardiansLeft?[{key:'guardianGuard',label:'护法的防御倍数（0.5–10）',type:'number'} as const]:[]),{key:'bossGuard',label:`${r.bosses[r.bosses.length-1].name}的防御倍数（0.5–10）`,type:'number'},{key:'atk',label:'球友灵宠的攻击加成倍数（0.5–10）',type:'number'}],
    x=>({...(Number(x.price)!==r.price?{price:Number(x.price)}:{}),...(Number(x.hp)!==hp?{hp:Number(x.hp)}:{}),
     ...(guardiansLeft&&Number(x.guardianGuard)!==guardianGuard?{guardianGuard:Number(x.guardianGuard)}:{}),...(Number(x.bossGuard)!==bossGuard?{bossGuard:Number(x.bossGuard)}:{}),...(Number(x.atk)!==r.atk?{atk:Number(x.atk)}:{})}),
    '改了马上生效。气血不改就照现在实时的算。防御和攻击倍数从下一场出手起生效，正在打的那一场照开打时的打完。')}>宗主：调整首领战</button>
   <button type="button" className="secondary" disabled={busy} onClick={()=>open('修改奖励','petRaidEdit',{coins:rewardOr(r.reward).coins.join(', '),rest:rewardOr(r.reward).rest,leadFrom:leadRanks(rewardOr(r.reward))[0],leadTo:leadRanks(rewardOr(r.reward))[1],eggFrom:rewardOr(r.reward).eggs[0],eggTo:rewardOr(r.reward).eggs[1]},
-   [{key:'coins',label:'从第 1 名起每名的羽币（用逗号隔开，最多 50 个）'},{key:'rest',label:'再往后每人的羽币',type:'number'},
+   [{key:'coins',label:'从第 1 名起每名的灵兽币（用逗号隔开，最多 50 个）'},{key:'rest',label:'再往后每人的灵兽币',type:'number'},
     {key:'leadFrom',label:`${r.bosses[r.bosses.length-1]?.name??'白泽'}灵蛋：从第几名（不发就填 0）`,type:'number'},{key:'leadTo',label:`${r.bosses[r.bosses.length-1]?.name??'白泽'}灵蛋：到第几名（不发就填 0）`,type:'number'},
     {key:'eggFrom',label:'护法灵蛋：从第几名（不发就填 0）',type:'number'},{key:'eggTo',label:'护法灵蛋：到第几名（不发就填 0）',type:'number'}],
    x=>({reward:{coins:coinsTyped(String(x.coins??'')),rest:Number(x.rest),eggs:[Number(x.eggFrom),Number(x.eggTo)],lead:[Number(x.leadFrom),Number(x.leadTo)]}}),
@@ -244,7 +244,7 @@ function OwnerTools({raid:r,boss,hp,open,busy}:{raid:Raid;boss:Raid['bosses'][nu
     {key:'amount',label:`撤回多少伤害（${boss.name}加回这么多气血）`,type:'number'}],
    x=>({revoke:{playerId:String(x.playerId),amount:Number(x.amount)}}),
    `${boss.name}马上加回这么多气血（最多加到上限 ${count(boss.max)}），这位球友的伤害扣掉这么多。已经倒下的首领救不回来，只能撤回打在${boss.name}身上的。`)}}>宗主：撤回伤害</button>}
-  <button type="button" className="ghost" disabled={busy} onClick={()=>open('结束首领战','petRaidStop',{},[],()=>({}),'现在就结束，不发奖。已经花掉的羽币不退。')}>宗主：结束（不发奖）</button>
+  <button type="button" className="ghost" disabled={busy} onClick={()=>open('结束首领战','petRaidStop',{},[],()=>({}),'现在就结束，不发奖。已经花掉的灵兽币不退。')}>宗主：结束（不发奖）</button>
  </div>;
 }
 

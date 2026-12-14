@@ -25,14 +25,14 @@ for(let i=0;i<3;i++){
  const id='p'+i;s.accounts.push({id:'a'+i,email:'',playerId:id,role:'member'});
  s.players.push({id,name:'球友'+i,ownerId:'a'+i,initialRating:1000,rating:1000,ratedGames:0,enabled:true,ratingReason:'',
   pets:{items:[0,1,2].map(k=>({id:`${id}-${k}`,kind:['fire','qing','water'][k],source:'draw',at:now-86400000,hatchedAt:now-86400000,grownAt:now-3600000,affinity:d.affinityFor(60,'fire'),curve:3}))}});
- d.appendTreasureLedger(s,{playerId:id,delta:100,kind:'grant',reason:'test',actor:'a0',at:now-1000,requestId:crypto.randomUUID()});
+ d.appendTreasureLedger(s,{playerId:id,delta:100,kind:'grant',currency:'pet',reason:'test',actor:'a0',at:now-1000,requestId:crypto.randomUUID()});
 }
 d.petRaidStart(s,s.accounts[0],{endAt:end},now,cast);
 d.petRaidHit(s,s.accounts[1],{petIds:['p1-0','p1-1','p1-2'],expectedPrice:s.settings.petRaid.price,requestId:crypto.randomUUID()},now,()=>0.37);
 const at=now+1000;
 const mount=async(i,owner)=>{
  const battle={raid:d.petRaidView(s,s.accounts[i],at),owner,pets:{}};
- const data={players:[],treasureShop:{balance:0,pets:{items:[],battle}}};
+ const data={players:[],treasureShop:{balance:0,petBalance:0,pets:{items:[],battle}}};
  let r;await act(async()=>{r=create(React.createElement(RaidBlock,{data,battle,open:()=>{},run:async()=>{},busy:false}))});return r;
 };
 const buttons=r=>r.root.findAll(n=>n.type==='button');
@@ -61,7 +61,7 @@ await act(async()=>r.unmount());
 // 每次最多派 6 只 (宗主 2026-12-11): eight healthy pets, the first six ticked, the others cannot be ticked until one is untaken
 {const items=[...Array(8)].map((_,k)=>({id:'q'+k,kind:['fire','qing','water'][k%3],name:'',stage:'adult',level:60}));
  const battle={raid:d.petRaidView(s,s.accounts[2],at),owner:false,pets:Object.fromEntries(items.map(p=>[p.id,{hp:100,max:100,wounded:false}]))};
- const data={players:[],treasureShop:{balance:100,pets:{items,battle}}};
+ const data={players:[],treasureShop:{balance:0,petBalance:100,pets:{items,battle}}};
  await act(async()=>{r=create(React.createElement(RaidBlock,{data,battle,open:()=>{},run:async()=>{},busy:false}))});
  const boxes=()=>r.root.findAll(n=>n.type==='input'&&n.props.type==='checkbox');
  assert.equal(boxes().filter(b=>b.props.checked).length,6);assert.ok(boxes().slice(6).every(b=>b.props.disabled&&!b.props.checked));
@@ -76,7 +76,7 @@ await act(async()=>r.unmount());
  r=await mount(2,false);assert.equal(button(r,'隐藏这场首领战'),undefined,'not while it is on');await act(async()=>r.unmount());
  // an hour after its end time
  const late=end+3600000,view=i=>({raid:d.petRaidView(s,s.accounts[i],late),owner:i===0,pets:{}});
- const show=async i=>{const battle=view(i),data={players:[],treasureShop:{balance:0,pets:{items:[],battle}}};let x;await act(async()=>{x=create(React.createElement(RaidBlock,{data,battle,open:()=>{},run:async()=>{},busy:false}))});return x};
+ const show=async i=>{const battle=view(i),data={players:[],treasureShop:{balance:0,petBalance:0,pets:{items:[],battle}}};let x;await act(async()=>{x=create(React.createElement(RaidBlock,{data,battle,open:()=>{},run:async()=>{},busy:false}))});return x};
  r=await show(2);assert.ok(button(r,'隐藏这场首领战'),'a member may hide it once over');
  await act(async()=>button(r,'隐藏这场首领战').props.onClick());
  assert.equal(store.get('yulin-raid-hidden:'+s.settings.petRaid.id),'1','kept on this device for this 首领战');

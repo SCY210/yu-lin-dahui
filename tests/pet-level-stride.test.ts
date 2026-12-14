@@ -34,7 +34,7 @@ test('高十二级没有胜利羽币，亲密、战意、胜后回血与出征�
  assert.equal(fineOf(high,low,v,10),7);
  assert.equal(winnerHpAt(Date.parse('2026-12-14T12:00:00Z'),0,90,20,100,share),55);
  assert.equal(teamWinnerHp(0,90,20,100,share),76);
- assert.match(teamReturn([high],[low],v),/胜利羽币比例 0%.*回复缺失气血的 70%/);
+ assert.match(teamReturn([high],[low],v),/胜利灵兽币比例 0%.*回复缺失气血的 70%/);
  assert.match(teamReturn([rank(29)],[low],v),/没有战意/);
 });
 
@@ -51,6 +51,6 @@ test('旧版结算、旧战报和团体比较按实际开场版本及最高阶�
  const winners=[rank(100,'baby'),rank(14),rank(18)],losers=[rank(15),rank(99,'adult')];
  assert.deepEqual(teamLeader(winners),rank(18));
  assert.deepEqual(teamLeader(losers),rank(15));
- assert.match(teamReturn(winners,losers,v),/胜利羽币比例 70%.*回满/);
+ assert.match(teamReturn(winners,losers,v),/胜利灵兽币比例 70%.*回满/);
  assert.equal(teamReturn(winners,losers,60),'上场的灵宠都回满了气血。');
 });

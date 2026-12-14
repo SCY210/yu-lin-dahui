@@ -47,7 +47,7 @@ try{
  await press('宗主工具');
  assert.equal(calls.length,0,'展开工具时不查记录');
  await press('剧情参与记录');
- assert.equal(calls.length,1);assert.match(screen(),/甲道友已领 200 羽币/);
+ assert.equal(calls.length,1);assert.match(screen(),/甲道友已领 200 灵兽币/);
  const records=renderer.root.findAllByType('details').filter(n=>n.props.className==='om-expand');
  assert.equal(records.length,2,'两种剧情按参与者合并');
  const first=text(records[0].findByType('summary'));

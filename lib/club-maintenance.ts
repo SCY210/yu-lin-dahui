@@ -7,6 +7,7 @@ import {grantPetDeputyGift,grantFeiyueDeputyGift} from './domain/pet-deputy-gift
 import {refundPuniSealTraining} from './domain/pet-puni-migration';
 import {grantPetLaunchGifts} from './domain/pet-launch-gifts';
 import {migratePetLevelCurve} from './domain/pet-level-curve';
+import {splitPetCoins} from './domain/pet-coin-split';
 import {migratePetLevelBaseline} from './domain/pet-level-baseline';
 import {fixPetLevelInflation} from './domain/pet-level-inflation';
 import {settlePetSlots} from './domain/pet-storage';
@@ -47,10 +48,11 @@ async function maintain(state:State,restore:()=>State,now:number,retry:boolean,c
  for(const p of state.players)if(p.pets&&settlePetSlots(p.pets,storageClock(state,p,now)))slotsChanged=true;
  const launchGiftsChanged=grantPetLaunchGifts(state,now),deputyGiftChanged=[grantPetDeputyGift(state,now),grantFeiyueDeputyGift(state,now)].some(Boolean),levelCurveChanged=migratePetLevelCurve(state,now),levelBaselineChanged=[migratePetLevelBaseline(state,now),fixPetLevelInflation(state,now)].some(Boolean),carryChanged=[slotsChanged,autoCarry(state,now),advancePetRaid(state,now)].some(Boolean);
  const puniTrainingChanged=refundPuniSealTraining(state,now);
+ const coinSplitChanged=splitPetCoins(state,now);
  const supportChanged=settlePetSupport(state,now);
  // old 灵宠, 机缘阁 and 灵环 audit records move out of the state, a few hundred at a time (lib/audit-archive.ts)
  const archived=archiveAudits(state,now);
- const quiet=!supportChanged&&!archived&&!puniTrainingChanged&&!deputyGiftChanged&&!launchGiftsChanged&&!levelCurveChanged&&!levelBaselineChanged&&!carryChanged&&!ownershipChanged&&!attendanceChanged&&!rankingChanged&&!allRankedChanged&&!rankedEventsChanged&&!realmMigration;
+ const quiet=!coinSplitChanged&&!supportChanged&&!archived&&!puniTrainingChanged&&!deputyGiftChanged&&!launchGiftsChanged&&!levelCurveChanged&&!levelBaselineChanged&&!carryChanged&&!ownershipChanged&&!attendanceChanged&&!rankingChanged&&!allRankedChanged&&!rankedEventsChanged&&!realmMigration;
  // A changed state is no longer what was stored: its history-only results key by revision again (lib/history-key.ts).
  if(!quiet)forgetHistoryKey(state);
  const strengthMerge=quiet&&state.settings.initialized&&state.settings.strengthVersion===strengthAlgorithm?refreshStrength(state,now):mergeStrengthRating(state,now);

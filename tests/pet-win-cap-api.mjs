@@ -54,9 +54,9 @@ try{
   for(const i of [2,3,4,5,6]){const pet=equip(s,i,'fire',25);pet.fight={hp:Math.ceil(api.petMaxHp('fire','ascend',25)*.25),at:clock}}
   s.accounts.find(a=>a.id==='member6').role='admin';
   s.settings.petBattleRewards={...reward,dailyWinCap:1500}; // old saved state never opens a window
-  api.appendTreasureLedger(s,{playerId:'p1',delta:1800,kind:'prize',reason:'斗法击倒对方',actor:'member1',at:clock,requestId:'pet-battle:earlier-that-day'});
-  api.appendTreasureLedger(s,{playerId:'p1',delta:500,kind:'prize',reason:'约战击倒对方',actor:'member1',at:clock,requestId:'pet-duel:excluded'});
-  api.appendTreasureLedger(s,{playerId:'p4',delta:10,kind:'grant',reason:'测试',actor:'owner',at:clock,requestId:'synthetic-credit'});
+  api.appendTreasureLedger(s,{currency:'pet',playerId:'p1',delta:1800,kind:'prize',reason:'斗法击倒对方',actor:'member1',at:clock,requestId:'pet-battle:earlier-that-day'});
+  api.appendTreasureLedger(s,{currency:'pet',playerId:'p1',delta:500,kind:'prize',reason:'约战击倒对方',actor:'member1',at:clock,requestId:'pet-duel:excluded'});
+  api.appendTreasureLedger(s,{currency:'pet',playerId:'p4',delta:10,kind:'grant',reason:'测试',actor:'owner',at:clock,requestId:'synthetic-credit'});
  });
  assert.deepEqual((await view(1)).rewards,{...reward,winWindows:[]});
  await seeded(2172,()=>checkOK(tryBattle(5,1)));
@@ -99,7 +99,7 @@ try{
    const main=equip(s,i,kind,25);
    if(i!==3){const reserve={...main,id:'reserve'+i};h(s,i).items.push(reserve);h(s,i).guards.push(reserve.id)}
   }
-  api.appendTreasureLedger(s,{playerId:'p1',delta:1800,kind:'prize',reason:'斗法击倒对方',actor:'member1',at:clock,requestId:'pet-battle:earlier-before-team'});
+  api.appendTreasureLedger(s,{currency:'pet',playerId:'p1',delta:1800,kind:'prize',reason:'斗法击倒对方',actor:'member1',at:clock,requestId:'pet-battle:earlier-before-team'});
  };
  clock=start+hour;
  for(const open of [false,true]){
@@ -150,7 +150,7 @@ try{
  // 出征只改胜利羽币等级折扣，隔离账户、时钟、SQLite 读写和实际入账一起核对。
  clock=start;
  const scaled={knockout:45,affinity:10,fine:10,winWindows};
- const fund=s=>api.appendTreasureLedger(s,{playerId:'p1',delta:200,kind:'grant',reason:'测试',actor:'owner',at:clock,requestId:'synthetic-credit'});
+ const fund=s=>api.appendTreasureLedger(s,{currency:'pet',playerId:'p1',delta:200,kind:'grant',reason:'测试',actor:'owner',at:clock,requestId:'synthetic-credit'});
  for(const [gap,coins,affinity] of [[2,45,10],[3,32,10],[5,32,10],[6,18,10],[8,18,10],[9,5,10],[11,5,8],[12,0,7],[19,0,0]]){
   await setup('stride-'+gap,s=>{
    equip(s,1,'puni',22);equip(s,2,'fire',22-gap);s.settings.petBattleRewards=scaled;

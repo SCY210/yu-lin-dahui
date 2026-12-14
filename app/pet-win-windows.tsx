@@ -13,13 +13,13 @@ export const invalidWinWindows=(value:unknown)=>!!winWindowProblem(asRows(value)
 function status(rows:PetWinWindow[],at:number){
  const {open,next}=winWindowStatus(rows,at);
  const state=!rows.length?'尚未配置':open?'开放中':'未开放';
- const title='胜利羽币 · '+state;
+ const title='胜利灵兽币 · '+state;
  const note=next?(open?'结束：':'下次开放：')+madrid.format(next)+'（马德里）':open?'全天开放（马德里时间）':'宗主设置时段后才发放。';
  return {title,state,note,open,next};
 }
 export function winPrompt(rows:PetWinWindow[]|undefined,fine=5){
  const current=status(rows??empty,Date.now());
- return current.title+'。'+current.note+' 按服务器开场时间判断；时段外不发胜利羽币，'+(fine?'出征输了仍按规则扣款。':'当前出征输了不扣款。');
+ return current.title+'。'+current.note+' 按服务器开场时间判断；时段外不发胜利灵兽币，'+(fine?'出征输了仍按规则扣款。':'当前出征输了不扣款。');
 }
 
 // 不用“明天”：面板只在时段边界刷新，跨零点后绝对日期仍准确。
@@ -48,10 +48,10 @@ export function WinWindowBadge({rows=empty,fine=5}:{rows?:PetWinWindow[];fine?:n
   document.addEventListener('visibilitychange',refresh);
   return ()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',refresh)};
  },[current.next,rows,now]);
- return <details className={'pb-win-status'+(current.open?' is-open':'')} aria-label="胜利羽币时段">
+ return <details className={'pb-win-status'+(current.open?' is-open':'')} aria-label="胜利灵兽币时段">
   <summary aria-label={current.title+'。'+current.note}>
    <span className="pb-win-brief" role="status" aria-atomic="true">
-    <span className="pb-win-name"><strong>胜利羽币</strong><span className="pb-win-state">{current.state}</span></span>
+    <span className="pb-win-name"><strong>胜利灵兽币</strong><span className="pb-win-state">{current.state}</span></span>
     {current.next!==null?<time dateTime={new Date(current.next).toISOString()} title={current.note}>
      {current.open?'至 ':'下次 '}{brief}
     </time>:current.open&&<span>全天</span>}
@@ -60,9 +60,9 @@ export function WinWindowBadge({rows=empty,fine=5}:{rows?:PetWinWindow[];fine?:n
   <div className="pb-win-info">
    {rows.length>0?<><strong>每周时段 · 马德里时间</strong>
     <ul>{rows.map((r,i)=><li key={i}><span>{r.days.length===7?'每天':'周'+r.days.map(dayName).join('、')}</span><span>{r.start}–{r.end}</span></li>)}</ul>
-    <p>按服务器开场时间判断，含开始、不含结束。时段内照常结算，不设每日羽币上限。</p>
+    <p>按服务器开场时间判断，含开始、不含结束。时段内照常结算，不设每日灵兽币上限。</p>
    </>:<p>宗主设置时段后才发放，按服务器开场时间判断。</p>}
-   <p>时段外仍可斗法，不发胜利羽币{fine?'，出征输了仍按规则扣款':''}。</p>
+   <p>时段外仍可斗法，不发胜利灵兽币{fine?'，出征输了仍按规则扣款':''}。</p>
   </div>
  </details>;
 }
@@ -72,7 +72,7 @@ export function WinWindowsEditor({value,onChange,onResetDungeon}:{value:unknown;
  const change=(i:number,patch:Partial<PetWinWindow>)=>onChange(rows.map((r,j)=>i===j?{...r,...patch}:r));
  return <div className="pb-win-editor">
   <p>每周按马德里时间重复，含开始、不含结束。跨夜请分两段，例如周五到 24:00、周六从 00:00 开始。</p>
-  {!rows.length&&<p className="pb-win-empty">{onResetDungeon?'保存空表将暂停暮羽异闻新入场。已发回执仍可按原期限结算。':'尚未配置。保存空表将停发正式斗法的胜利羽币。'}</p>}
+  {!rows.length&&<p className="pb-win-empty">{onResetDungeon?'保存空表将暂停暮羽异闻新入场。已发回执仍可按原期限结算。':'尚未配置。保存空表将停发正式斗法的胜利灵兽币。'}</p>}
   {rows.map((row,i)=><fieldset key={i} className="pb-win-row">
    <legend>时段 {i+1}</legend>
    <div className="pb-win-actions">

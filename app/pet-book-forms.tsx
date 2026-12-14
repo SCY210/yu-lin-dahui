@@ -5,7 +5,7 @@ import {useCallback,useEffect,useId,useLayoutEffect,useRef,useState,type ReactNo
 import {petCatalog,petHatchGames,petStageNames} from '../lib/domain/pet-catalog';
 import {battleInfo,isTrialKind,practiceBeasts,type BattleKind} from '../lib/domain/pet-trial';
 import {PetMark} from './pet-mark';
-import {RarityBadge,RarityNote,StageStats} from './pet-rarity';
+import {NatureTable,RarityBadge,RarityNote,StageStats} from './pet-rarity';
 import {petTrainingMaxLevel,petMaxLevel} from '../lib/domain/pet-catalog';
 import './pet-book-forms.css';
 
@@ -130,6 +130,7 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
     <div className="pet-stage-levels" role="group" aria-label="看哪一级的数值"><small>各阶段数值</small>{bookLevels.map(l=>
      <button key={l} type="button" aria-pressed={l===level} onClick={()=>setLevel(l)}>Lv.{l}</button>)}</div>
     <StageStats kind={kind} level={level} stage={stage}/>
+    <details className="pet-nature-preview"><summary>性格一览 · 每个性格的几率</summary><NatureTable/></details>
    </div>
    <div className="pet-form-caption" aria-live="polite">
     {shown&&model.note&&<p>{model.note}</p>}

@@ -299,7 +299,7 @@ export default function PetPractice(props:Props){
   <div className="practice-mode" role="group" aria-label="练习出招方式">
    <button type="button" aria-pressed={!auto} onClick={()=>setAuto(false)}>自己出招</button>
    <button type="button" aria-pressed={auto} onClick={()=>setAuto(true)}>全自动</button></div>
-  <p className="pet-note">对手自动出招，使用约战规则。练习不计战绩，不扣气血、羽币或道具，配招只在这里生效。</p>
+  <p className="pet-note">对手自动出招，使用约战规则。练习不计战绩，不扣气血、灵兽币或道具，配招只在这里生效。</p>
   {invalid&&<button className="practice-alert" type="button" onClick={()=>select(invalid)}>{slotName(invalid)} · {invalid.error}</button>}
   {match?<PracticeMatch key={match.seed} match={match} close={()=>{if(!lock.current){setError('');setMatch(null)}}} again={gate}/>:gate}
  </section>;

@@ -11,7 +11,7 @@ const source=readFileSync('app/club-app.tsx','utf8');
 for(const component of ['ClubHeaderTheme','ClubWelcome','EventCardDecoration']){
  assert.equal(source.match(new RegExp('<'+component+'\\b','g'))?.length,1,component);
 }
-// 首页欢迎区在最上面，首页不再列「近期球局」（2026-12-15 宗主：活动卡片不该出现在首页）。
+// 首页欢迎区在最上面，首页不再列「近期球局」（2026-12-14 宗主：活动卡片不该出现在首页）。
 assert.match(source,/\{page==='home'&&<>\s*<ClubWelcome\b[\s\S]*?className="heading home-heading"[\s\S]*?<\/ClubWelcome>[\s\S]*?<HomeToday\b/);
 assert.doesNotMatch(source,/renderUpcoming|<\/HomeToday>/);
 assert.match(source,/<ClubSectionButton\b[\s\S]*?<ClubHeaderTheme\s*\/>/);

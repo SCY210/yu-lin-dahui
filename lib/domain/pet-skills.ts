@@ -4,8 +4,7 @@ import type {Studio} from './pet-design';
 import {bagPets} from './pet-storage';
 import {z} from 'zod';
 import {parseDomainCommand} from './command-contract';
-import {appendTreasureLedger} from './treasure-ledger';
-import {treasureBalance} from './treasure-shop';
+import {appendPetLedger,petCoinBalance} from './treasure-ledger';
 import {holding,member,petOf,petStage} from './pets';
 import {activeCapture} from './pet-capture-rules';
 import {isClubOwner} from './ownership';
@@ -86,8 +85,8 @@ export function petWisdomBuy(s:State,a:Account,input:unknown,now:number){
  if(prior){if(prior.playerId!==p.id||prior.reason!==`${wisdomPill.name} ×${c.quantity}`)fail('此请求编号已经用于其他操作');return}
  if(c.expectedPrice!==price)fail(`409: ${wisdomPill.name}价格已更新，请刷新后重新确认`);
  const held=h.potions?.wisdom??0;if(held+c.quantity>wisdomHoldLimit)fail(`${wisdomPill.name}最多存 ${wisdomHoldLimit} 颗，现在有 ${held} 颗`);
- const total=price*c.quantity;if(treasureBalance(s,p.id)<total)fail('囊中羽币不足');
- appendTreasureLedger(s,{playerId:p.id,delta:-total,kind:'redeem',reason:`${wisdomPill.name} ×${c.quantity}`,actor:a.id,at:now,requestId:c.requestId});
+ const total=price*c.quantity;if(petCoinBalance(s,p.id)<total)fail('囊中灵兽币不足');
+ appendPetLedger(s,{playerId:p.id,delta:-total,kind:'redeem',reason:`${wisdomPill.name} ×${c.quantity}`,actor:a.id,at:now,requestId:c.requestId});
  h.potions={...h.potions,wisdom:held+c.quantity};
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petWisdomBuy',reason:`购买${wisdomPill.name} ${c.quantity} 颗`,changes:{playerId:p.id,quantity:c.quantity,price}});
 }

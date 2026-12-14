@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState,type Match,type State} from '../lib/domain/types';
 import {apply} from '../lib/domain/commands';
-import {treasureBalance,treasureGrant} from '../lib/domain/treasure-shop';
+import {petCoinBalance,treasureGrant} from '../lib/domain/treasure-shop';
 import {affinityFor,petAffinityOf,petLevelOf,petStage,type PetKind,type PetRecord} from '../lib/domain/pets';
 import {battleMarks,markOf} from '../lib/domain/pet-buffs';
 import {battleRulesVersion,side,skillEffectId,movesOf,skillDamageFactor,skillHealFactor,moveHealShare,skillLevelNote,levelShare,defenseScale,fineOf,levelGap,rewardShare,guardRecovering,guardRecoveryLine,power,winnerHalfHp,winnerHpAt,winnerHealSince,winnerMaxSince,roundsAt,elementOf,elementsOf,elementSteps,elementFactor,artsFor,heals,supportEffects,carrySkillLevels,rebirthShare,petDefense,battleRestMs,edgeOf,petStats,winShare,fight,hpNow,petMaxHp,petSkills,seededRandom,skillsAt,woundHealAt,woundHealMs,woundShareSince,powerOf,type FightStage} from '../lib/domain/pet-battle-rules';
@@ -334,27 +334,27 @@ test('灵果 or a 回春丹 that brings 气血 back to 25% ends 重伤 at once',
 
 test('回春丹 brings half back, 还魂丹 heals 重伤 any number of times; both cost coins',()=>{
  const s=fixture(),pet=give(s,'A','phoenix');
- treasureGrant(s,acct(s,'A'),{playerId:'A',amount:1000,reason:'测试',requestId:uuid()},t0);
+ treasureGrant(s,acct(s,'A'),{currency:'pet',playerId:'A',amount:1000,reason:'测试',requestId:uuid()},t0);
  const max=petMaxHp('phoenix','baby',1);
  assert.throws(()=>petPotion(s,acct(s,'A'),{petId:pet.id,kind:'heal',expectedPrice:20,requestId:uuid()},t0),/气血是满的/);
  pet.fight={hp:0,at:t0};pet.wounds=[{at:t0}];
  petPotion(s,acct(s,'A'),{petId:pet.id,kind:'heal',expectedPrice:20,requestId:uuid()},t0);
- assert.equal(pet.fight.hp,Math.round(max*0.5));assert.equal(treasureBalance(s,'A'),980);
+ assert.equal(pet.fight.hp,Math.round(max*0.5));assert.equal(petCoinBalance(s,'A'),980);
  assert.equal(pet.wounds[0].cured,t0,'half its 气血 is over 25%: no longer 重伤');pet.wounds=[{at:t0}];
  assert.throws(()=>petPotion(s,acct(s,'A'),{petId:pet.id,kind:'revive',expectedPrice:300,requestId:uuid()},t0),/价格已更新/);
  petPotion(s,acct(s,'A'),{petId:pet.id,kind:'revive',expectedPrice:40,requestId:uuid()},t0);
- assert.equal(pet.fight.hp,max);assert.ok(!isWounded(pet,{hp:pet.fight.hp,max}));assert.equal(treasureBalance(s,'A'),940);
+ assert.equal(pet.fight.hp,max);assert.ok(!isWounded(pet,{hp:pet.fight.hp,max}));assert.equal(petCoinBalance(s,'A'),940);
  pet.fight={hp:1,at:t0+day};pet.wounds=[{at:t0+day}];
  petPotion(s,acct(s,'A'),{petId:pet.id,kind:'revive',expectedPrice:40,requestId:uuid()},t0+day);
- assert.deepEqual([pet.fight.hp,isWounded(pet,{hp:pet.fight.hp,max}),treasureBalance(s,'A')],[max,false,900],'a second 还魂丹 the same week works');
+ assert.deepEqual([pet.fight.hp,isWounded(pet,{hp:pet.fight.hp,max}),petCoinBalance(s,'A')],[max,false,900],'a second 还魂丹 the same week works');
  // bought ahead and kept: any time, at full 气血 too, one charge per request; a kept one is taken without coins
  pet.fight={hp:max,at:t0};const buyId=uuid();
  petPotionBuy(s,acct(s,'A'),{kind:'heal',expectedPrice:20,requestId:buyId},t0);petPotionBuy(s,acct(s,'A'),{kind:'heal',expectedPrice:20,requestId:buyId},t0);
- assert.deepEqual([s.players.find(p=>p.id==='A')!.pets!.potions?.heal,treasureBalance(s,'A')],[1,880]);
+ assert.deepEqual([s.players.find(p=>p.id==='A')!.pets!.potions?.heal,petCoinBalance(s,'A')],[1,880]);
  assert.throws(()=>petPotion(s,acct(s,'A'),{petId:pet.id,kind:'revive',useHeld:true,requestId:uuid()},t0+8*day),/没有存着的还魂丹/);
  pet.fight={hp:0,at:t0+day};const useId=uuid();
  petPotion(s,acct(s,'A'),{petId:pet.id,kind:'heal',useHeld:true,requestId:useId},t0+day);petPotion(s,acct(s,'A'),{petId:pet.id,kind:'heal',useHeld:true,requestId:useId},t0+day);
- assert.deepEqual([pet.fight.hp,s.players.find(p=>p.id==='A')!.pets!.potions?.heal,treasureBalance(s,'A')],[Math.round(max*0.5),0,880],'one kept pill, used once, no coins');
+ assert.deepEqual([pet.fight.hp,s.players.find(p=>p.id==='A')!.pets!.potions?.heal,petCoinBalance(s,'A')],[Math.round(max*0.5),0,880],'one kept pill, used once, no coins');
  s.players.find(p=>p.id==='A')!.pets!.potions={heal:20};
  assert.throws(()=>petPotionBuy(s,acct(s,'A'),{kind:'heal',expectedPrice:20,requestId:uuid()},t0),/最多存 20 颗/);
  assert.equal(petBattleView(s,acct(s,'A'),realmLedger(s,t0+day),t0+day).potionsHeld.heal,20);
@@ -385,13 +385,13 @@ test('the battle view shows each pet, the opponents and the unseen battles, and 
 
 test('the owner sets the potion prices and heals the pets of every member at once, announced as a 宗门赏赐',()=>{
  const s=fixture(),owner=acct(s,'A'),b=acct(s,'B'),pb=give(s,'B','fire'),pc=give(s,'C','qilin');
- treasureGrant(s,owner,{playerId:'B',amount:1000,reason:'测试',requestId:uuid()},t0);
+ treasureGrant(s,owner,{currency:'pet',playerId:'B',amount:1000,reason:'测试',requestId:uuid()},t0);
  assert.throws(()=>petPotionPrice(s,b,{heal:1,revive:1},t0),/只有宗主/);
  petPotionPrice(s,owner,{heal:60,revive:250},t0);
  assert.deepEqual([petBattleView(s,b,realmLedger(s,t0),t0).potions.heal.price,petBattleView(s,b,realmLedger(s,t0),t0).owner],[60,false]);
  assert.equal(petBattleView(s,owner,realmLedger(s,t0),t0).owner,true);
  assert.throws(()=>petPotionBuy(s,b,{kind:'heal',expectedPrice:20,requestId:uuid()},t0),/价格已更新/,'an old confirmation is refused');
- petPotionBuy(s,b,{kind:'revive',expectedPrice:250,requestId:uuid()},t0);assert.equal(treasureBalance(s,'B'),750);
+ petPotionBuy(s,b,{kind:'revive',expectedPrice:250,requestId:uuid()},t0);assert.equal(petCoinBalance(s,'B'),750);
  // both knocked out; one 还魂丹 already taken this week
  pb.fight={hp:0,at:t0};pb.wounds=[{at:t0}];pc.fight={hp:3,at:t0};s.players.find(p=>p.id==='B')!.pets!.revives=[t0];
  assert.throws(()=>petReviveAll(s,b,{},t0+1),/只有宗主/);
@@ -399,7 +399,7 @@ test('the owner sets the potion prices and heals the pets of every member at onc
  assert.equal(pb.fight.hp,petMaxHp('fire','baby',1));assert.ok(!isWounded(pb,{hp:pb.fight.hp,max:petMaxHp('fire','baby',1)}));
  assert.equal(pc.fight!.hp,petMaxHp('qilin','baby',1));
  assert.equal(s.players.find(p=>p.id==='B')!.pets!.revives!.length,1,'no weekly 还魂丹 is used');
- assert.equal(treasureBalance(s,'B'),750,'no coins move');
+ assert.equal(petCoinBalance(s,'B'),750,'no coins move');
  assert.deepEqual(giftPackNotices(s,b,t0+2).map(n=>[n.pack,n.item]),[['灵宠全员回满','背包灵宠回满气血、解除重伤']]);
  assert.deepEqual(giftPackNotices(s,acct(s,'D'),t0+2),[],'a member with no pet is not told');
 });
@@ -428,10 +428,10 @@ test('the owner sets the sortie count, how soon one comes back, the time to full
 
 test('蟠桃: bought and kept, fed a few at a time for 60 亲密 each; 灵果 fed a few at a time, free ones first',async()=>{
  const s=fixture(),owner=acct(s,'A'),b=acct(s,'B'),pet=give(s,'B','fire'),h=()=>player(s,'B').pets!;
- treasureGrant(s,owner,{playerId:'B',amount:1000,reason:'测试',requestId:uuid()},t0);
+ treasureGrant(s,owner,{currency:'pet',playerId:'B',amount:1000,reason:'测试',requestId:uuid()},t0);
  const buy=uuid();
  await apply(s,b,'petPeachBuy',{quantity:3,expectedPrice:100,requestId:buy},t0);await apply(s,b,'petPeachBuy',{quantity:3,expectedPrice:100,requestId:buy},t0);
- assert.equal(h().peaches,3,'the same request buys once');assert.equal(treasureBalance(s,'B'),700);
+ assert.equal(h().peaches,3,'the same request buys once');assert.equal(petCoinBalance(s,'B'),700);
  await assert.rejects(apply(s,b,'petPeachBuy',{quantity:1,expectedPrice:80,requestId:uuid()},t0),/价格已更新/);
  const feed=uuid();
  await apply(s,b,'petPeachFeed',{petId:pet.id,quantity:2,requestId:feed},t0+1);await apply(s,b,'petPeachFeed',{petId:pet.id,quantity:2,requestId:feed},t0+1);
@@ -529,19 +529,19 @@ test('v19: 等级压制, less for beating a lower level (rewards and 赢了回�
  assert.deepEqual([winnerHp(0,100,10,100),winnerHp(0,100,10,100,0.5),winnerHp(0,100,10,100,0),winnerHp(1,80,10,100,0)],[60,35,10,80]);
  // a Lv.20 化形 beating a Lv.1 幼崽: no 击倒羽币, 亲密, 战意 or 回血, and the loser pays nothing
  const s=fixture(),big=give(s,'A','qilin','ascend',{affinity:affinityFor(20,'qilin')}),small=give(s,'B','fire','baby');
- treasureGrant(s,acct(s,'A'),{playerId:'B',amount:100,reason:'测试',requestId:uuid()},t0);
+ treasureGrant(s,acct(s,'A'),{currency:'pet',playerId:'B',amount:100,reason:'测试',requestId:uuid()},t0);
  const log=petBattle(s,acct(s,'A'),{targetId:'B',petId:big.id,requestId:uuid()},t0,()=>0.5);
- assert.deepEqual([log.winner,log.coins,log.fine,big.affinity,big.spirits,treasureBalance(s,'B'),small.losses],[0,0,undefined,affinityFor(20,'qilin'),undefined,100,1]);
+ assert.deepEqual([log.winner,log.coins,log.fine,big.affinity,big.spirits,petCoinBalance(s,'B'),small.losses],[0,0,undefined,affinityFor(20,'qilin'),undefined,100,1]);
  assert.equal(big.fight!.hp,fight(log.attacker,log.defender,log.seed,log.v).hp[0],'no 气血 back: what the fight left');
  // only the side that set out pays, when it loses (2026-12-11 宗主): 5 at the same stage and level, or what it has
- const s2=fixture(),weak=give(s2,'C','fire','adult'),strong=give(s2,'D','qilin','adult'),grant=(id:string,amount:number)=>treasureGrant(s2,acct(s2,'A'),{playerId:id,amount,reason:'测试',requestId:uuid()},t0);
+ const s2=fixture(),weak=give(s2,'C','fire','adult'),strong=give(s2,'D','qilin','adult'),grant=(id:string,amount:number)=>treasureGrant(s2,acct(s2,'A'),{currency:'pet',playerId:id,amount,reason:'测试',requestId:uuid()},t0);
  grant('C',3);grant('D',100);
  const l2=petBattle(s2,acct(s2,'C'),{targetId:'D',petId:weak.id,requestId:uuid()},t0,()=>0.5);
- assert.deepEqual([l2.winner,l2.fine,treasureBalance(s2,'C'),treasureBalance(s2,'D')],[1,3,0,100+l2.coins],'it had only 3');
+ assert.deepEqual([l2.winner,l2.fine,petCoinBalance(s2,'C'),petCoinBalance(s2,'D')],[1,3,0,100+l2.coins],'it had only 3');
  assert.equal(strong.spirits?.length,1,'a fair win still brings 战意');
  grant('C',50);
  const l3=petBattle(s2,acct(s2,'D'),{targetId:'C',petId:strong.id,requestId:uuid()},t0+hour,()=>0.5);
- assert.deepEqual([l3.winner,l3.fine,treasureBalance(s2,'C')],[0,undefined,50],'losing at home costs nothing');
+ assert.deepEqual([l3.winner,l3.fine,petCoinBalance(s2,'C')],[0,undefined,50],'losing at home costs nothing');
 });
 
 test('重伤后休养: a knocked-out pet may not be challenged until its 气血 is back at 50%; a fight of its own ends that',()=>{
@@ -613,7 +613,7 @@ test('以大欺小: beating a lower stage brings half the coins and 亲密, two 
   const log=petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},t0,()=>i/200);
   if(log.winner!==0||!log.knockout)continue;
   assert.equal(log.coins,3,'10 coins → a third');assert.equal(mine.affinity,2,'5 亲密 → a third');
-  assert.equal(treasureBalance(s,'A'),3);assert.equal(theirs.affinity,0);checked++;
+  assert.equal(petCoinBalance(s,'A'),3);assert.equal(theirs.affinity,0);checked++;
  }
  assert.equal(checked,1,'a knockout win was found');
 });
@@ -733,13 +733,13 @@ test('宗主改斗法奖励：击倒羽币、赢了亲密、出征输了扣的�
  const winWindows=[{days:[1,2,3,4,5,6,7],start:'00:00',end:'24:00'}];
  await apply(s,owner,'petBattleRewards',{knockout:20,affinity:8,fine:2,winWindows},t0);
  assert.deepEqual(rewardsOf(s),{knockout:20,affinity:8,fine:2,winWindows});
- assert.ok(s.audits.some(x=>x.action==='petBattleRewards'&&x.reason.includes('击倒对方得 20 羽币')));
+ assert.ok(s.audits.some(x=>x.action==='petBattleRewards'&&x.reason.includes('击倒对方得 20 灵兽币')));
  assert.deepEqual(petBattleView(s,acct(s,'B'),realmLedger(s,t0),t0).rewards,{knockout:20,affinity:8,fine:2,winWindows});
  // the same fight as the 'only the side that set out pays' one: the weak one sets out and loses
  const weak=give(s,'C','fire','adult'),strong=give(s,'D','qilin','adult');
- treasureGrant(s,owner,{playerId:'C',amount:50,reason:'测试',requestId:uuid()},t0);
+ treasureGrant(s,owner,{currency:'pet',playerId:'C',amount:50,reason:'测试',requestId:uuid()},t0);
  const aff=strong.affinity,log=petBattle(s,acct(s,'C'),{targetId:'D',petId:weak.id,requestId:uuid()},t0,()=>0.5);
- assert.equal(log.winner,1);assert.equal(log.fine,2,'2 now, not 5');assert.equal(treasureBalance(s,'C'),48);
+ assert.equal(log.winner,1);assert.equal(log.fine,2,'2 now, not 5');assert.equal(petCoinBalance(s,'C'),48);
  assert.equal(strong.affinity-aff,8,'亲密 +8 now');assert.equal(log.coins,log.knockout?20:0,'a knockout brings 20 now');
  // 以大欺小 still takes its share off
  assert.equal(fineOf({stage:'ascend',level:1},{stage:'baby',level:1},battleRulesVersion,20),Math.round(20*rewardShare({stage:'ascend',level:1},{stage:'baby',level:1},battleRulesVersion)));
