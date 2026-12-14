@@ -1,3 +1,4 @@
+import {armMoonWard,finishMoon,recordMoonWard,spendMoon} from './pet-moon-phase';
 import {darkFoxSince,darkFoxGiftSince,darkStrike,interceptMirror,observeAttack,resetMirrors} from './pet-darkfox';
 import {shanhaiWard} from './pet-shanhai-ward';
 import {scrollTrial,isScroll,nineArtsSince,legacyTrialScroll,castScroll,interceptScroll,finishScrollAction,leaveScrollField,type ScrollSide} from './pet-practice-books';
@@ -143,12 +144,14 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
  if((st.raid||st.bv<pvpInitiativeSince)&&me.moves===st.sides[1-i as 0|1].moves+1&&puniFirst(p,activeOf(st,1-i as 0|1),st.bv))passive(st,i,{id:'seal_eternal',note:'永恒魂印：气血占优，优先行动'});
  const immune=puniPurify(p,st.bv);if(immune)passive(st,i,immune);
  // at the start of its own move, what protected it through the other side's moves wears off
+ if(p.moon?.watching)delete p.moon.watching;
  if(p.guard)p.guard--;if(p.tiger==='guard')p.tiger='ready';if(p.armor)p.armor--;
  // 透明 (v12) counts its own moves too: each one while still clear afterwards brings back 10%
  let healed=0;if(p.clear){p.clear--;if(p.clear&&p.hp>0)healed=clearHeal(p)}
  if(move.type==='switch'){
   if(move.to===me.active||!me.pets[move.to]||me.pets[move.to].hp<=0)throw new Error('选一只还没倒下的后备灵宠');
   delete p.tiger;
+  if(p.moon)p.moon={};
   resetMirrors(p,activeOf(st,1-i as 0|1));
   if(books)leaveScrollField(p,activeOf(st,1-i as 0|1),true);
   for(const k of Object.keys(p.cd) as SkillId[])if(p.cd[k])p.cd[k]!--;
@@ -215,6 +218,7 @@ function fall(st:DuelState,i:0|1,step:DuelStep){
  if(puniRewind(p,activeOf(st,1-i as 0|1),st.bv)){step.rise=true;step.note='轮回魂印：回溯至上次回合结束的状态';return false}
  if(canRebirth(p.f,st.bv)&&!p.reborn){p.reborn=true;p.hp=Math.round(bodyOf(p.f)*rebirthFor(p.f,st.bv));step.rise=true;step.note=rebirthNote[p.f.kind];baizeRise(p,step,st.bv);return false}
  if(protectedSide(st)===i){gradeSave(p,step);return false}
+ if(p.moon)p.moon={};
  step.down=true;return true;
 }
 /** One hit (exported for the 首领战 group attack, lib/domain/pet-raid-rules.ts). */
@@ -242,6 +246,7 @@ export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:S
  // 首领战（pet-raid-rules.ts raidSurvive）：首领这一招对它最多还能打掉多少；普通斗法和约战没有这一项
  if(foe.capLeft!==undefined){damage=Math.min(damage,Math.max(0,foe.capLeft));foe.capLeft-=damage}
  if(foe.worry?.open&&!echo)damage=storeWorry(foe,damage,opts.breakWard);
+ if(foe.moon?.watching&&!echo&&!opts.breakWard)recordMoonWard(foe,beforeWard,damage);
  foe.hp=Math.max(0,foe.hp-damage);
  if(wilts(me.f,st.bv)&&foe.hp>0)foe.wilt=wiltRule.rounds;
  if(damage)puniDamaged(foe,me,st.bv);
@@ -273,7 +278,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  }else if(rule?.replace){
   castDesigned(rule,me,foe,move.id,lv,v,hits,step,strike,()=>draw(st));
  }else{
-  const base=moveBase(effect,me.f,v),mult=designedPower(rule,lv,base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.myth?undefined:me.f.kind):base);
+  const base=(effect==='fullmoon'?spendMoon(me,step):undefined)??moveBase(effect,me.f,v),mult=designedPower(rule,lv,base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.myth?undefined:me.f.kind):base);
   if(art){const strength=designedPower(rule,lv,art.mult);if(strength!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(strike(strength,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
   else if(me.worry&&isFeifeiMove(effect))castFeifei(me,effect,mult!,step,hits,strike);
   else if(me.myth&&isMythMove(effect))castMyth(me,foe,effect,mult!,step,hits,strike,bodyOf(me.f));
@@ -300,7 +305,7 @@ function act(st:DuelState,i:0|1,move:Skill){
   if(effect==='mountain'){me.armor=3;step.note='防御上升'}
   if(effect==='soar'&&!foxPhantomMove(me,foe,step,v)){me.dodge=true;me.dodgeOdds=1;step.note=isFeiyue(me.f,v)?'化作幻影':'扶摇而上'}
   if((effect==='cry'||effect==='lull')&&(me.insight===undefined||hits[0]?.damage>0)){foe.weak=3;step.note=step.note?'对方攻击下降，'+step.note:'对方攻击下降'}
-  if(effect==='mend'){me.guard=Math.max(me.guard,1);step.note='月华护体'}
+  if(effect==='mend'){armMoonWard(me);me.guard=Math.max(me.guard,1);step.note='月华护体'}
   if(effect==='bubble'){if(hasPuniSeal(foe.f,'seal_purity',v))step.note='圣洁魂印：免疫冷却延长';else{for(const s of movesOf(foe.f,v))if(s.cd>0&&s.id!=='rebirth')foe.cd[s.id]=(foe.cd[s.id]??0)+1;step.note='对方技能冷却 +1'}}
   if(effect==='kindle'){me.charged=true;step.note='下一击 ×2'}
   if(effect==='veil'){me.guard=Math.max(me.guard,1);step.note='水幕护体'}
@@ -322,6 +327,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(foe.mirror)observeAttack(foe,move,hits,step);
  if(foe.worry?.open)finishWorry(foe,saved,step);
  const purified=puniPurify(foe,v);
+ if(me.moon||foe.moon)finishMoon(me,foe,effect,step);
  Object.assign(step,snapshot(st));
  const down=fall(st,j,step);Object.assign(step,snapshot(st));st.steps.push(step);
  if(purified)passive(st,j,purified);
@@ -329,6 +335,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(down){fallen(st,j);return}
  if(!rule?.replace&&move.id==='tailwind'&&hits.length&&hits.every(h=>!h.miss)&&foe.hp>0){
   const again:DuelStep={n:st.steps.length,by:i,pet:mine.active,kind:'skill',move:'basic',name:'顺风追击',hits:[duelHit(st,me,foe,1)],...snapshot(st)};
+  if(foe.moon?.watching)finishMoon(me,foe,'basic',again);
   Object.assign(again,snapshot(st));const fell=fall(st,j,again);Object.assign(again,snapshot(st));st.steps.push(again);
   if(fell)fallen(st,j);
  }

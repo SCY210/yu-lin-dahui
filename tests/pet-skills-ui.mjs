@@ -81,6 +81,14 @@ try{
  await act(()=>spend('shenlei').props.onClick());
  assert.equal(opened.at(-1).mapped.art,'shenlei');
  assert.match(opened.at(-1).note,/×1\.7，无视防御.*×2\.38，无视防御/);
+ // 月相按实际携带的三招和宗主调校显示，幼崽或未配齐时不作生效承诺。
+ const rabbit=(stage,carried,studio)=>act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'rabbit',kind:'moon',stage},
+  learning:{...learning(9,{rabbit:{skills:{},arts:[],carried}}),studio},open,busy:false})));
+ await rabbit('baby');assert.match(page(),/化形后，同时携带清辉/);
+ await rabbit('ascend');assert.match(page(),/月相 · 机制说明.*清辉印.*月华印.*×1\.85/);
+ await rabbit('ascend',['basic','lull','mend','pojun']);assert.match(page(),/未激活。需同时携带清辉/);
+ await rabbit('ascend',undefined,{revision:2,edits:{'moon/fullmoon':{replace:false,power:2}},arts:{}});
+ assert.match(page(),/满月倍率已调校/);assert.ok(!page().includes('×1.85'));
  // 万象石板的转系不改变可学秘术；阶段和配招影响本场的破障。
  for(const [stage,burst,guard] of [['baby','1.3',13],['adult','1.32',18],['ascend','1.5',25]]){
   await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'a',kind:'arceus',stage},learning:learning(9,{a:{skills:{jade:3},arts:[]}}),open,busy:false})));

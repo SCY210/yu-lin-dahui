@@ -5,6 +5,7 @@ import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {feifeiTrait,feifeiTactic} from '../lib/domain/pet-feifei';
 import {ItemIcon} from './pet-items';
+import {moonGuide} from '../lib/domain/pet-moon-phase';
 import {PlateGuide} from './pet-plates';
 import {strideNote,rewardNote} from '../lib/client/pet-battle-share';
 import {atlasDefaults,skinDefaults,editKey,crafted} from '../lib/domain/pet-design';
@@ -93,7 +94,7 @@ function SkillBook({pet,learning,open,busy}:Props){
     <span>{label}</span><small>{short?'还差 '+(cost-held)+' 颗':cost+' 颗'}</small>
    </button>;
  };
- const special=kind==='arceus'?'五方创世碑':kind==='feifei'?'寄忧':kind==='baize'?'白泽图':kind==='axolotl'?'透明':kind==='puni'?'七道魂印':'';
+ const special=kind==='moon'?'月相':kind==='arceus'?'五方创世碑':kind==='feifei'?'寄忧':kind==='baize'?'白泽图':kind==='axolotl'?'透明':kind==='puni'?'七道魂印':'';
  const heldArts=equipped.filter(isArt).length;
  const renderArt=(id:ArtId)=>{
   const art=artInfo(id,studio)!,rule=isScroll(id)?undefined:crafted(id)?studio?.arts[id]:studio?.edits[editKey('art',id)];
@@ -126,6 +127,7 @@ function SkillBook({pet,learning,open,busy}:Props){
    </details>
    {special&&<details className="pk-special"><summary>{special} · 机制说明</summary><div className="pk-notes">
   {pet.kind==='arceus'&&<PlateGuide stage={stage} moves={mine?.carried} studio={studio}/>}
+  {pet.kind==='moon'&&<p className="pet-note">{moonGuide(stage,mine?.carried??now.map(m=>m.id),native)}</p>}
   {pet.kind==='feifei'&&<div aria-label="忘忧朏朏的尾护和忧值"><h4>寄忧 · 被动</h4>
    <p className="pet-note">{feifeiTrait}</p>
    <p className="pet-note">{feifeiTactic}</p></div>}

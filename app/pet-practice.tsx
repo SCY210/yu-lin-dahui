@@ -7,7 +7,7 @@ import {petCatalog,isPetKind,petMaxLevel,petStageNames} from '../lib/domain/pet-
 import {battleGrade as petGrade,battleInfo as petInfo,isTrialKind,practiceBeasts} from '../lib/domain/pet-trial';
 import {feifeiTrait,feifeiTactic} from '../lib/domain/pet-feifei';
 import {isMyth,mythTraits} from '../lib/domain/pet-myths';
-import {artInfo,artSlots,battleElementLabel,battleRulesVersion,isArt,loadoutSize,petMaxHp,skillEffectId,skillLevelNote,skillMaxLevel,type SkillId,type FightStage} from '../lib/domain/pet-battle-rules';
+import {artInfo,artSlots,snapshotSkills,battleElementLabel,battleRulesVersion,isArt,loadoutSize,petMaxHp,skillEffectId,skillLevelNote,skillMaxLevel,type SkillId,type FightStage} from '../lib/domain/pet-battle-rules';
 import {isNature,natureIds,petNatures} from '../lib/domain/pet-natures';
 import {isScroll,doubleProtection,scrollConflict,scrollTrial} from '../lib/domain/pet-practice-books';
 import {manualFight,type ManualMove} from '../lib/domain/pet-manual-battle';
@@ -16,6 +16,7 @@ import {practiceState,practiceCountdown,practiceMinutes,practiceCap} from '../li
 import {holdReplayOpen} from '../lib/client/pet-news';
 import {practiceLineups,practiceTrialOptions,practiceArt,fitsPracticeArts,practicePet,practiceSkills,practiceStudioFor,trialOriginals,selectionIssue,type PracticePreset,type PracticePet,type PracticeSize,type PracticeTeams} from '../lib/client/pet-practice';
 import {Fight} from './pet-duel-room';
+import {moonGuide} from '../lib/domain/pet-moon-phase';
 import {PlateGuide} from './pet-plates';
 import {PetMark} from './pet-mark';
 import './pet-practice.css';
@@ -237,6 +238,7 @@ export default function PetPractice(props:Props){
    {pet.kind==='zhulong'&&pet.stage!=='baby'&&<p className="pet-note">烛龙可选水系和通用秘术。{options.some(m=>isArt(m.id)&&artInfo(m.id,visibleStudio)?.element==='火')&&'这只烛龙改系前已学的火系秘术仍可携带。'}</p>}
    {pet.kind==='darkfox'&&<p className="pet-note"><b>玄曜九尾 · 宗主赠蛋</b>　演武试用每层克制 ×1.1，被克 ×0.91。{pet.stage==='ascend'?'等对手打中后再开折影。留影防重招，或用烬星碎影抢攻；对手换宠可解影。':'成年习得烬星，化形后可用九尾折影。'}</p>}
    {pet.kind==='arceus'&&<PlateGuide stage={pet.stage} moves={pet.moves} studio={visibleStudio}/>}
+   {pet.kind==='moon'&&<p className="pet-note"><b>月相</b>　{moonGuide(pet.stage,pet.moves,snapshotSkills('moon',pet.stage,[],visibleStudio))}</p>}
    {pet.kind==='feifei'&&<p className="pet-note"><b>寄忧</b>　{feifeiTrait} {feifeiTactic}</p>}
    {(pet.practiceMyth||isTrialKind(pet.kind))&&isMyth(pet.kind)&&<p className="pet-note"><b>{mythTraits[pet.kind].name}</b>　{mythTraits[pet.kind].effect} {mythTraits[pet.kind].counter}
     {!isTrialKind(pet.kind)&&' 想用原招，可从「图鉴试用」选同名灵宠。'}</p>}

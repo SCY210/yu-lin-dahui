@@ -1,3 +1,4 @@
+import {armMoonWard,finishMoon,recordMoonWard,spendMoon,moonEquipped,moonPhase,type MoonPhase} from './pet-moon-phase';
 import {castFeifei,feifeiEffect,feifeiPower,feifeiSince,feifeiSkills,finishWorry,isFeifeiMove,storeWorry,worryChoice,type FeifeiMove,type Worry} from './pet-feifei';
 import {battleRecovery,woundShare} from './pet-activity-shared';
 import {scrollTrial,isScroll,legacyTrialScroll,nineArtsSince,scrollArts,compatibleArts,withoutScrolls,castScroll,interceptScroll,finishScrollAction,leaveScrollField,type ScrollSide,scrollElement,scrollPower,scrollSkill,scrollsOf,withScrolls,doubleProtection,scrollConflict,type ScrollId} from './pet-practice-books';
@@ -25,7 +26,7 @@ export const chaolingSince=58;
 export const levelStride={since:61,every:3,tenths:3} as const;
 /** v64 雷纹白虎的本命虎踞只保到自己的下回合，并把蓄力限定在下一次实际施招内。 */
 export const tigerCrouch={since:64,ward:.2,power:1.5} as const;
-export const battleRulesVersion=Math.max(tigerCrouch.since,shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxGiftSince,levelStride.since,nineArtsSince);
+export const battleRulesVersion=Math.max(tigerCrouch.since,shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxGiftSince,levelStride.since,nineArtsSince,moonPhase.since);
 export const arceusStonePower=.85;
 /** 商店正式版按幼崽、成年、化形校准到老珍稀一档，演武试用新招保留演武数值。 */
 const shanhaiCollectionPower:Record<ShanhaiKind,readonly [number,number,number]>={
@@ -1203,7 +1204,7 @@ export function castDesigned(rule:Design,me:Side,foe:Side,id:SkillId,lv:number,v
 }
 
 /** One pet in a fight; 约战 (lib/domain/pet-duel-rules.ts) uses the same. */
-export type Side={mirror?:MirrorState;worry?:Worry;/** v53：开战时已携带对应本命招才有，旧战报、首领战没有。 */wardUses?:number;myth?:MythState;f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
+export type Side={moon?:MoonPhase;mirror?:MirrorState;worry?:Worry;/** v53：开战时已携带对应本命招才有，旧战报、首领战没有。 */wardUses?:number;myth?:MythState;f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
  /** 仅新版原生虎踞写入。护体结束后可等待实际出招；换宠或该招结束就清空。 */
  tiger?:'guard'|'ready';
  shookWater?:true;
@@ -1226,6 +1227,7 @@ export function puniEnter(me:Side,foe:Side,v:number):PuniEvent|undefined{
  if(v<puniPassiveSince||!me.puni||me.puni.entered)return;me.puni.entered=true;
  if(!hasPuniSeal(me.f,'seal_element',v)||foe.f.bulk)return;
  if(!foe.guard&&!foe.tiger&&!foe.armor&&!foe.charged&&!foe.dodge&&!foe.clear&&!foe.arceusRegenTurns)return;
+ if(foe.moon?.watching)delete foe.moon.watching;
  delete foe.tiger;foe.guard=0;foe.armor=0;foe.charged=false;foe.dodge=false;foe.clear=0;delete foe.arceusRegenTurns;foe.puniBlocked=true;
  return {id:'seal_element',note:'元素魂印：清除对手回合增益，封住下一次技能'};
 }
@@ -1269,6 +1271,8 @@ export function side(f:Fighter,v:number,options?:{raid?:true;scrolls?:typeof scr
  const result:Side={f,atk:base.atk*l.atk*factor*edgeOf(f.kind,v)*lv*(1+(n.atk??0)),def:def*(1+(n.def??0)),spd:base.spd*(f.kind==='tiger'&&v>=pvpInitiativeSince&&!options?.raid?1.03:l.spd)*(1+(n.spd??0)),hp:Math.max(0,Math.min(f.max,Math.round(f.hp))),cd:{},burn:0,guard:0,weak:0,armor:0,slow:0,
   dodge:false,dodgeOdds:1,foiled:false,charged:false,stunned:false,reborn:false,lastHit:false,acted:false,critUp:n.crit??0};
  if(trial!==undefined)result.myth={phase:0};
+ if(f.kind==='moon'&&f.stage==='ascend'&&v>=moonPhase.since&&!options?.raid&&!f.bulk&&
+   moonEquipped(movesOf(f,v).map(m=>m.id),f.sheet))result.moon={};
  if(f.kind==='darkfox'&&f.stage==='ascend'&&v>=darkFoxSince&&!options?.raid&&!f.bulk&&
    movesOf(f,v).some(m=>m.id==='ninefoldMirror'&&!ruleFor(f,m.id,v)?.replace))result.mirror={};
  if(f.kind==='feifei'&&v>=feifeiSince){
@@ -1457,6 +1461,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
    else if(foe.mirror?.mark)damage=interceptMirror(foe,raw,opts);
    if(foe.worry?.open)damage=storeWorry(foe,damage,opts.breakWard);
   }
+  if(foe.moon?.watching&&!echo&&!opts.breakWard)recordMoonWard(foe,beforeWard,damage);
   foe.hp=Math.max(0,foe.hp-damage);
   if(wilts(me.f,v)&&foe.hp>0)foe.wilt=wiltRule.rounds+1;
   puniDamaged(foe,me,v);
@@ -1478,6 +1483,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const me=s[i],foe=s[1-i as 0|1];me.acted=true;
   const foeFresh=!moved[1-i],foeMissed=!!foe.missed;moved[i]=true;
   // v26: what protected it through the other side's moves wears off at the start of its own, as in 约战
+  if(me.moon?.watching)delete me.moon.watching;
   if(turns){if(me.guard)me.guard--;if(me.tiger==='guard')me.tiger='ready';if(me.armor)me.armor--}
   const step:BattleStep={round,by:i,move:move.id,name:move.name,hp:hp()};
   const purified=puniPurify(me,v);if(purified)passive(i,purified);
@@ -1503,7 +1509,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   }else if(rule?.replace){
    castDesigned(rule,me,foe,move.id,lv,v,hits,step,strike,rand);
   }else{
-   const base=moveBase(effect,me.f,v),mult=designedPower(rule,lv,base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base);
+   const base=(effect==='fullmoon'?spendMoon(me,step):undefined)??moveBase(effect,me.f,v),mult=designedPower(rule,lv,base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base);
    if(art){const strength=designedPower(rule,lv,art.mult);if(strength!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(strike(strength,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
    else if(me.worry&&isFeifeiMove(effect))castFeifei(me,effect,mult!,step,hits,strike);
    else if(v>=shanhaiCollectionSince&&isTrialKind(me.f.kind)&&me.myth&&isMythMove(effect))castMyth(me,foe,effect,mult!,step,hits,strike,bodyOf(me.f));
@@ -1530,7 +1536,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
    if(effect==='zap'&&hits[0]&&!hits[0].miss&&rand()<0.3&&foe.hp>0){foe.stunned=true;step.note='麻痹'}
    if(effect==='cry'&&(me.insight===undefined||hits[0]?.damage>0)){foe.weak=3;step.note='对方攻击下降'}
    if(effect==='lull'){foe.weak=3;step.note=step.note?'对方攻击下降，'+step.note:'对方攻击下降'}
-   if(effect==='mend'){me.guard=Math.max(me.guard,1);step.note='月华护体'}
+   if(effect==='mend'){armMoonWard(me);me.guard=Math.max(me.guard,1);step.note='月华护体'}
    if(effect==='bubble'){foe.slow=3;step.note='对方变慢'}
    if(effect==='kindle'){me.charged=true;step.note='下一击 ×2'}
    if(effect==='veil'){me.guard=Math.max(me.guard,1);step.note='水幕护体'}
@@ -1552,12 +1558,15 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(foe.mirror)observeAttack(foe,move,hits,step);
   if(foe.worry?.open)finishWorry(foe,saved,step);
   const immune=puniPurify(foe,v);
+  if(me.moon||foe.moon)finishMoon(me,foe,effect,step);
   me.lastHit=hits.length>0&&hits.every(h=>!h.miss);if(hits.length)me.missed=!me.lastHit;
   step.hp=hp();fall(1-i as 0|1,step);step.hp=hp();steps.push(step);
   if(immune)passive(1-i as 0|1,immune);
   if(hits.some(h=>h.seal==='seal_void'))passive(1-i as 0|1,{id:'seal_void',note:'虚无魂印：免疫这次攻击伤害'});
   if(!rule?.replace&&move.id==='tailwind'&&me.lastHit&&foe.hp>0){
-   const again:BattleStep={round,by:i,move:'basic',name:'顺风追击',hits:[hit(me,foe,1)],hp:hp()};again.hp=hp();fall(1-i as 0|1,again);again.hp=hp();steps.push(again);
+   const again:BattleStep={round,by:i,move:'basic',name:'顺风追击',hits:[hit(me,foe,1)],hp:hp()};
+   if(foe.moon?.watching)finishMoon(me,foe,'basic',again);
+   again.hp=hp();fall(1-i as 0|1,again);again.hp=hp();steps.push(again);
   }
  };
  const over=()=>s[0].hp<=0||s[1].hp<=0;

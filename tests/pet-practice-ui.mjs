@@ -54,6 +54,10 @@ try{
  await change('性格','calm');assert.ok(page().includes('速度 10.790'));
  await change('对手第1位选择灵宠','trial/qinglong');
  await change('形态','ascend');await click('重置配招');assert.ok(button('四海倒悬'));
+ await change('对手第1位选择灵宠','moon');
+ assert.match(page(),/月相.*清辉印.*月华印.*×1\.85/);
+ await click('揽岳');await click('换下软拍');assert.match(page(),/月相.*清辉印.*月华印/);
+ await click('破军');await click('换下清辉');assert.match(page(),/月相.*未激活/);
  await change('对手第1位选择灵宠','feifei');
  for(const name of ['踏雪','藏忧','解忧','一梦无忧','寄忧','尾护'])assert.ok(page().includes(name),name);
  await change('对手第1位选择灵宠','chaoling');
