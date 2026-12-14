@@ -1,0 +1,28 @@
+.pet-story{max-width:48rem;margin:auto;padding:.75rem;color:inherit;line-height:1.75}
+.pet-story>header{padding:.75rem .6rem 1rem;border-bottom:1px solid currentColor}
+.pet-story h2,.pet-story h3{line-height:1.3;margin:.35rem 0 .85rem}
+.story-kicker{font-size:.82rem;font-weight:700;letter-spacing:.08em}
+.pet-story nav ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem;padding:0;list-style:none}
+.pet-story nav li{line-height:1.3;min-width:0;font-size:.85rem;padding:.38rem .25rem;border-bottom:2px solid transparent;overflow-wrap:anywhere}
+.pet-story nav .active{border-color:currentColor;font-weight:700}
+.pet-story nav .passed span{font-weight:700}
+.story-paper{padding:.85rem .65rem;background:color-mix(in srgb,currentColor 5%,transparent);border-radius:.7rem;overflow-wrap:anywhere}
+.story-paper>p{margin:.65rem 0 1rem}
+.story-paper h3:focus{outline:none}
+.story-actions{display:grid;gap:.45rem;margin-top:.85rem}
+.story-actions button{text-align:left;white-space:normal;min-height:44px;padding:.55rem .7rem;line-height:1.4;overflow-wrap:anywhere}
+.story-actions button small{display:block;font-weight:normal;margin-top:.18rem}
+.story-error,.story-hint{border-left:3px solid currentColor;padding:.45rem .7rem}
+.story-sides{display:grid;grid-template-columns:1fr 1fr;gap:.55rem;margin-top:1rem}
+.story-health{display:grid;margin-bottom:.3rem}
+.story-health meter{width:100%;height:.65rem}
+.story-desk{margin:.75rem 0;font-size:.9rem}
+.story-desk summary{cursor:pointer;font-weight:600;min-height:36px}
+.story-desk ol,.story-desk ul{padding-left:1.3rem}
+.story-save{display:block;margin-top:.85rem}
+@media(min-width:640px){.pet-story nav ol{grid-template-columns:repeat(6,1fr)}}
+.story-court{margin:1rem 0;padding:.6rem;border:1px solid currentColor;border-radius:.5rem}
+.story-court figcaption{font-size:.87rem;font-weight:700;margin-bottom:.3rem}
+.story-court>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.22rem}
+.story-court span{font-size:.85rem;min-height:44px;background:color-mix(in srgb,currentColor 8%,transparent);padding:.32rem;overflow-wrap:anywhere}
+.story-court span:nth-child(even){border-left:2px solid currentColor}

@@ -290,3 +290,10 @@ html:has(dialog.pb-tarn-screen[open]){overflow:hidden}
 .pb-review li small,.pb-review>small{display:block;color:var(--muted-foreground)}
 .pb-practice-box{width:min(720px,100%);min-width:0;min-height:0}
 .pb-practice-box>.pd-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+
+.pb-parts:has(.pb-weekly){flex-wrap:wrap}
+.pb-excursions{display:flex;gap:3px;flex:1 1 auto;min-width:0}
+.pb-excursions:has(.pb-weekly){flex-basis:100%}
+.pet-mode.pb-parts .pb-excursions button{flex:1;min-height:42px}
+.pet-mode.pb-parts button.pb-weekly{background:linear-gradient(130deg,#224564,#312d56);color:#e2f6ff}
+.pb-weekly em{font-size:11px;font-style:normal;color:#ffe7a7}

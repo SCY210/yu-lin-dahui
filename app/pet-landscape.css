@@ -133,3 +133,12 @@ html[data-pet-landscape] main.shell>h1{position:absolute;width:1px;height:1px;ov
  [data-pet-landscape] .pet-form-close{flex:none;padding-inline:10px}
  [data-pet-landscape] .pet-form-switch label>span{font-size:14px;gap:2px}
 }
+
+/* 限时副本沿用同一入口，转屏不重挂、不丢本局；展开后留出整个可滚动区域。 */
+[data-pet-landscape] .pet-home:has(>.pet-dungeon-entry){grid-template-rows:auto auto minmax(0,1fr)}
+[data-pet-landscape] .pet-home>.pet-dungeon-entry{grid-area:2/2/3/-1;min-height:0}
+[data-pet-landscape] .pet-home:not(:has(>.pet-top))>.pet-dungeon-entry{grid-column:1/-1}
+[data-pet-landscape] .pet-home>.pet-dungeon-entry~.pet-body{grid-row:3/-1}
+[data-pet-landscape] .pet-home:has(>.pet-dungeon-entry>section){grid-template-rows:minmax(0,1fr)}
+[data-pet-landscape] .pet-home:has(>.pet-dungeon-entry>section)>:is(.pet-guide-entry,.pet-top,.pet-body){display:none}
+[data-pet-landscape] .pet-home>.pet-dungeon-entry:has(>section){grid-area:1/1/-1/-1;overflow:auto;overscroll-behavior:contain}

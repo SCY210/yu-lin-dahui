@@ -1,12 +1,12 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {PetMark} from './pet-mark';
-import {monsters,type Run} from '../lib/domain/tarn';
+import {foeOf,type Run} from '../lib/domain/tarn';
 import type {Shot} from './use-tarn';
 
 /** 只把画面参数发给同源的舞台。不传账号、余额、未使用的招式、掉落或存档。 */
 export function TarnArena({r,shot,aura,light,fast}:{r:Run;shot:Shot|null;aura:string;light:boolean;fast:boolean}){
  const frame=useRef<HTMLIFrameElement>(null),[live,setLive]=useState(false),[failed,setFailed]=useState(false);
- const {lead,ally}=r.team,foe=monsters[r.mob];
+ const {lead,ally}=r.team,foe=foeOf(r);
  const source='/lingchong/tarn.html?v=2';
  const view={type:'tarn:view',lead:lead.kind,stage:lead.stage,enemy:foe.id,ally:ally?.kind||'',allyStage:ally?.stage,armor:r.armor,aura,tempo:fast?3:2};
  const state=useRef(view);

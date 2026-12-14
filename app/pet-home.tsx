@@ -1,4 +1,5 @@
 'use client';
+import PetDailyDungeonEntry from './pet-daily-dungeon-entry';
 import {petSpeedLabel} from '../lib/domain/pet-speed';
 import {SpeedHelp} from './pet-speed';
 import {onPetTab,takePetTab} from '../lib/client/pet-tab';
@@ -279,7 +280,8 @@ function PetBuffs({kind,stage}:{kind:string;stage:Exclude<PetStage,'egg'>}){
  </section>;
 }
 
-type Tab='pet'|'storage'|'battle'|'shop'|'book';
+const PetStory=lazy(()=>import('./pet-story').then(m=>({default:m.PetStory})));
+type Tab='pet'|'storage'|'battle'|'shop'|'book'|'story';
 /** The 灵宠园 page: the stage and the pet in view on top; under it one tab at a time — the bag, storage, 斗法 and
  * the shop — so the things used every day fit on one phone screen. 斗法 opens by itself when there is news. */
 export function PetHome({data,open,run,busy=false}:Props){
@@ -301,7 +303,7 @@ export function PetHome({data,open,run,busy=false}:Props){
  const home=atHome(pets.items).map(p=>({...p,wounded:!!battle?.pets[p.id]?.wounded})),[mode,setMode]=useStageMode('home',home.length);
  const tabs:[Tab,string,React.ReactNode][]=[['pet','背包',null],['storage','仓库',(pets.storage?.length??0)>0?<small key="stored">{pets.storage.length}</small>:null],
   ...(battle?[['battle','斗法',battle.unseen>0?<em className="pet-tab-news" aria-label={`${battle.unseen} 条新战报`}>{battle.unseen}</em>:away?<em className="pet-tab-news" aria-label="有灵宠被羁押">!</em>:null] as [Tab,string,React.ReactNode]]:[]),
-  ['shop','商店',null],['book','图鉴',null]];
+  ['shop','商店',null],['book','图鉴',null],['story','剧情',null]];
  const shown=tabs.some(([k])=>k===tab)?tab:'pet';
  const {mode:screenMode,wide,canExpand,button:screenButton,body,toggle:toggleLandscape,expand}=usePetLandscape(shown);
  const [inTarn,setInTarn]=useState(false);
@@ -337,7 +339,8 @@ export function PetHome({data,open,run,busy=false}:Props){
    {screenMode==='rotate'&&<p role="status" className="pet-note">请把手机横过来。若画面没转，请开启系统自动旋转。</p>}
   </div>}
 
-  {!inTarn&&shown!=='book'&&<div className="pet-top">
+  {!inTarn&&<PetDailyDungeonEntry actor={data.me?.id}/>}
+  {!inTarn&&shown!=='book'&&shown!=='story'&&<div className="pet-top">
    <div className="pet-head">
     <h2>{pet?title(pet):'孵化巢空着'}{pet&&<span className="pet-seal">{petStageNames[pet.stage]}</span>}</h2>
     {pet&&pet.stage!=='egg'&&<div className="pet-level"><p><b>亲密 Lv.{pet.level}</b><small>{pet.level>=petTrainingMaxLevel?'（已达培养上限）':pet.nextAffinity?` · ${count(pet.affinity)}/${count(pet.nextAffinity)} 点`:''}</small></p><div className="pet-bar"><i style={{width:lv+'%'}}/></div><small>{petTrainingCapMessage}{pet.level>petTrainingMaxLevel?'；现有等级保留':''}。</small>{pet.levelRestored&&pet.level===20&&<small>旧版满级已保留，新增亲密可继续升级。</small>}</div>}
@@ -348,7 +351,7 @@ export function PetHome({data,open,run,busy=false}:Props){
     :<PetStage pet={pet} warmedToday={pets.warmedToday} wounded={!!(pet&&battle?.pets[pet.id]?.wounded)} fruits={pets.fruit?.held??0} queue={queue}/>}
   </div>}
   <div className="pet-body" ref={body}>
-   {pets.canClaim&&<div className="pet-card pet-claim"><span className="pet-dot gold" aria-hidden="true"/><div><b>领取灵蛋 <em>免费</em></b><small>每人一颗，从{drawNames}里随机。{storageFull(pets)?'仓库满了，请先腾出一格。':'灵蛋放进仓库，孵化巢空着就直接开始孵。'}</small></div><button type="button" className="primary" disabled={busy||storageFull(pets)} onClick={claim}>{storageFull(pets)?'仓库已满':'领取'}</button></div>}
+   {shown!=='story'&&pets.canClaim&&<div className="pet-card pet-claim"><span className="pet-dot gold" aria-hidden="true"/><div><b>领取灵蛋 <em>免费</em></b><small>每人一颗，从{drawNames}里随机。{storageFull(pets)?'仓库满了，请先腾出一格。':'灵蛋放进仓库，孵化巢空着就直接开始孵。'}</small></div><button type="button" className="primary" disabled={busy||storageFull(pets)} onClick={claim}>{storageFull(pets)?'仓库已满':'领取'}</button></div>}
    {!wide&&<div className="pet-tabs" role="tablist" aria-label="灵宠园">{tabs.map(([k,name,extra])=><button type="button" role="tab" key={k} aria-selected={shown===k} onClick={()=>setTab(k)}>{name}{extra}</button>)}</div>}
    <div className="pet-pane" role={wide?'region':'tabpanel'} aria-label={tabs.find(([k])=>k===shown)?.[1]}>
     {shown==='pet'&&<PetSupport pets={pets} open={open} busy={busy}/>}
@@ -373,6 +376,7 @@ export function PetHome({data,open,run,busy=false}:Props){
      <WisdomCard data={data} open={open} busy={busy}/>
      <PillCard data={data} open={open} busy={busy}/></section>}
     {shown==='book'&&<PetBook data={data}/>}
+    {shown==='story'&&<Suspense fallback={<p>正在打开剧情…</p>}><PetStory/></Suspense>}
    </div>
    {battle?.learning&&<div className="nf-again-row"><TourButton wisdom={battle.learning.wisdom}/></div>}
    <PetOwnerTools data={data} open={open} busy={busy}/>

@@ -209,6 +209,8 @@ export type PetQuickenGift={packId:string;title:string;from:string;quantity:numb
 /** 自己出招的斗法打到一半（2026-12-13）：开打时双方的样子和种子，种子不给页面看。 */
 export type PetManualBattle={id:string;at:number;/** 旧房间缺少该字段。 */winOpenAtStart?:boolean;targetId:string;attackers:PetBattleSide[];defenders:PetBattleSide[];seed:number;v:number;revenge?:true};
 export type PetHolding={items:PetRecord[];
+ /** 马德里当地周；仅保留本人最近一周的山海试炼通关和领奖回执。 */
+ weeklyTrial?:{week:number;clearedAt:number;claimedAt?:number};
  /** 资格和发放回执属于球友本人，不随某一只灵宠转移。 */
  support?:{
   ended?:'veteran'|'graduate';endedAt?:number;

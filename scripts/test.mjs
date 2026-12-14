@@ -31,6 +31,7 @@ if (!unitOnly) {
     'compact-match-ui', 'points-participation-api', 'points-participation-ui', 'points-auto-start-api',
     'owner-rating-ui', 'realm-history-api', 'realm-history-ui', 'event-ranking-ui',
     'account-notice-api', 'activity-notice-api', 'tarn-session', 'tarn-play',
+    'pet-story-api', 'pet-weekly-api', 'pet-weekly-ui', 'pet-daily-dungeon-api',
     'bonus-popup-ui', 'pet-news-popup-ui', 'pet-duel-ui', 'phone-prompt-ui', 'bond-ui', 'gift-art-ui', 'team-bond-ui', 'player-directory-ui', 'pairing-odds-ui', 'concurrent-lineup-api', 'club-lineup-sync-ui', 'round-lineup-sync-ui',
     'published-swap-api', 'published-swap-ui',
     'early-score-api', 'mobile-motion',

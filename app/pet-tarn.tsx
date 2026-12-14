@@ -1,4 +1,5 @@
 'use client';
+import {PetPlaybook} from './pet-playbook';
 import {useEffect,useState} from 'react';
 import {PetMark} from './pet-mark';
 import {TarnLandscape} from './tarn-landscape';
@@ -6,6 +7,7 @@ import {TarnFight} from './tarn-fight';
 import {Roster,Rewards,Stamps,Store} from './tarn-panels';
 import {localGet,localSet,useTarn} from './use-tarn';
 import * as T from '../lib/domain/tarn';
+import {deepZone,mirrorZone} from '../lib/domain/tarn-depths';
 import type {TarnExchange} from '../lib/domain/tarn-exchange';
 import {rewardPreview,type TarnRewards} from '../lib/domain/tarn-rewards';
 import './pet-tarn.css';
@@ -50,8 +52,10 @@ export default function TarnPage({actor,balance,exit,legacy,selected,rewards,exc
  const current=now+g.offset,cal=T.calendar(current),left=Math.max(0,p.readyAt-current);
  const visibleProfile=T.refresh({...p},current);
  const prize=rewardPreview(g.rewards,zone,visibleProfile.bonus>0);
- const z=T.zones[zone],open=T.unlocked(p,zone);
- const young=zone===2&&!p.equipped.some(i=>T.rank(p.counts[i])>=2);
+ const z=T.zones[zone],open=T.unlocked(p,zone),depth=deepZone(zone);
+ const resonance=p.equipped.reduce((v,i)=>v+T.moonResonance[T.rank(p.counts[i])],0);
+ const scoutingMirror=zone===mirrorZone&&!p.wins[zone];
+ const young=zone===2&&!p.equipped.some(i=>T.rank(p.counts[i])>=2)||!!depth&&resonance<144;
  const canPay=!!lead&&open&&!left&&balance>=T.cost&&!g.busy;
  const away=!!r||!g.visible,interval=left>0?1000:60000;
  useEffect(()=>{
@@ -95,9 +99,9 @@ export default function TarnPage({actor,balance,exit,legacy,selected,rewards,exc
       {g.trial?<p>免费试炼 · 无消耗、无奖励、不计冷却。</p>:victory?<><h3>+{result.gain} 月羽</h3>
        <p>基础 {result.base}　加赠 {result.bonus}　引潮 {result.risk}　转化 {result.extra}</p>
        <div className="ty-drops">{result.drops.map((id,i)=><span key={i}>{T.seals[id].name} ×1</span>)}</div>
-       {result.luna&&<h3>月羽天轮 · 永久光环</h3>}{result.first&&result.zone<2&&<p>已解锁{T.zones[result.zone+1].name}。</p>}</>:
+       {result.luna&&<h3>月羽天轮 · 永久光环</h3>}{result.first&&T.zones[result.zone+1]&&<p>已解锁{T.zones[result.zone+1].name}。</p>}</>:
        <p>本次没有掉落，保留每日加赠与保底进度。入场费不退。</p>}
-      {!victory&&!result.quit&&<p>{result.zone===2&&result.wave===2?'先强化羽印，在 9 回合内多次触发落羽。':'看到重击先回羽，气血不足时优先选择灵泉或甘露。'}</p>}
+      {!victory&&!result.quit&&<p>{result.wave===2&&result.zone>=2?(deepZone(result.zone)?.hint??'先强化羽印，在 9 回合内多次触发落羽。'):'看到重击先回羽，气血不足时优先选择灵泉或甘露。'}</p>}
       </div></div>
       {!g.trial&&<p className="ty-note">本局已扣 10 羽币 · {left?'剩余冷却 '+remaining(left):'冷却结束'}</p>}
       <button className="ty-main" onClick={home}>回到潭边</button>
@@ -126,20 +130,35 @@ export default function TarnPage({actor,balance,exit,legacy,selected,rewards,exc
         <p>{lead?.name}{ally?' 与 '+ally.name:' · 单宠'}　余额 {balance} 羽币</p>
         <p>通关可得 {prize.moons} 月羽、至少 {prize.marks} 枚羽印{prize.bonus?'（含加赠）':''}。</p>
         <p>一局三波，成功、失败或放弃后冷却 15 分钟。失败或放弃不退费，没有掉落。</p>
-        {young&&<p className="ty-danger">当前羽印还不足以在九回合内击破月渊首领，建议先免费试炼。</p>}
+        {young&&<p className="ty-danger">{depth?'建议佩戴两枚三阶羽印，可先免费试炼。':'当前羽印还不足以在九回合内击破月渊首领，建议先免费试炼。'}</p>}
         {!g.persistent&&<p>本机无法保存草稿，离开后只能恢复到最近一波。</p>}
         <button className="ty-main" disabled={!canPay} onClick={()=>enter(false)}>{g.busy?'正在确认…':'确认入潭 · 10 羽币'}</button>
         <button disabled={g.busy} onClick={back}>再想想</button></div>:
-       <><div className="ty-switch">{T.zones.map((x,i)=><button key={x.name} aria-pressed={zone===i} onClick={()=>setZone(i)}>{x.name}{T.unlocked(p,i)?'':' · 锁'}</button>)}</div>
+       <><div className="ty-switch ty-zones" role="group" aria-label="选择潭境">
+         {T.zones.map((x,i)=><button key={x.name} aria-pressed={zone===i} onClick={()=>setZone(i)}>
+          {x.name}<small>{!T.unlocked(p,i)?'未开':p.wins[i]?'已过':'可战'}</small>
+         </button>)}</div>
         <div className="ty-scroll">
-         <div className="ty-sheet"><small>第 {zone+1} 境　·　{p.wins[zone]} 胜</small>
-          <h2>{z.name}</h2><p>{z.hint}</p><p><b>通关 {prize.moons} 月羽</b> · 至少 {prize.marks} 枚羽印</p>
-          {zone===2&&<small>首领气血 800 · 每次落羽破月 +{p.equipped.reduce((v,i)=>v+T.moonResonance[T.rank(p.counts[i])],0)}</small>}
+         <PetPlaybook name="落羽潭" tips={[
+          ['入潭','带自己已破壳的灵宠，可先免费试炼任一境，不领奖、不解锁。正式通关前一境才解锁下一境。'],
+          ['阵容','主战一只，可再带一只协战一次。深层建议佩戴两枚高阶羽印。'],
+          ['读招',depth?'看高亮节拍，重击时留意回羽是否可用。羽势满三格，下一次主动招式触发落羽，协战不触发。':'看敌方下一招，重击时留意回羽是否可用；攒满三格羽势后，用主动招式触发落羽。'],
+          ['结算',`正式一局三波，入场 ${T.cost} 羽币。胜得月羽和羽印，失败或放弃不退费、无掉落。结局后冷却 ${T.rest/60000} 分钟，不扣正式气血。`]
+         ]}/>
+         <div className={'ty-sheet'+(depth?' ty-depth'+(zone===mirrorZone?' mirror':''):'')}>
+          <small>第 {zone+1} 境　·　{p.wins[zone]??0} 胜</small>
+          <h2>{z.name}{depth?' · '+depth.title:''}</h2>
+          {depth&&<small>{depth.foe} · {depth.boss[0]} 气血 · 限 {T.moonTurns} 回合</small>}
+          <p>{scoutingMirror?'首领开场就重击。合镜时直伤减半，留意镜面变化和下一招预告。':z.hint}</p>
+          {depth&&!scoutingMirror&&<div className="ty-sequence">{depth.beats.map(x=><span key={x}>{x}</span>)}</div>}
+          <p><b>通关 {prize.moons} 月羽</b> · 至少 {prize.marks} 枚羽印</p>
+          {zone===2&&<small>首领气血 800 · 每次落羽破月 +{resonance}</small>}
+          {depth&&<small>落羽破月 +{resonance} · {scoutingMirror?'抓准破绽':depth.beats[depth.release]}再加 {depth.bonus}</small>}
          </div>
          <button className="ty-row" onClick={go('team')}>{lead&&<PetMark kind={lead.kind} stage={lead.stage} size="entry"/>}
           <span><b>{lead?lead.name+' · Lv.'+lead.level:'还没有可出战的灵宠'}</b><small>{ally?'协战 · '+ally.name:lead?'单宠出战 · 可选一只协战':'灵蛋破壳后放入背包'}</small></span><i>换阵 ›</i></button>
          <p className="ty-note">{lead?.moves.map(m=>m.name).join(' · ')}</p>
-         {young&&<p className="ty-warn">建议先强化两枚羽印。低阶羽印可先免费试打。</p>}
+         {young&&<p className="ty-warn">{depth?'建议带两枚三阶羽印和一只协战宠。':'建议先强化两枚羽印。'}低阶羽印可先免费试打。</p>}
          {p.equipped.length>0&&<p className="ty-note">已佩戴 {p.equipped.map(i=>T.seals[i].name+T.rank(p.counts[i])+'阶').join(' · ')}</p>}
         </div>
         <div className="ty-enter">

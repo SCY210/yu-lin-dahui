@@ -1,12 +1,14 @@
 /** 落羽潭。把开局的战斗数字和携带技能冻结下来，客户端和服务端按同样的操作序列推演。
  * 只有过波时的奇遇、结算时的掉落由服务端抽取。预览招式、等待和回放都不抽签。 */
 import {initialTarnExchange,offers,permanent} from './tarn-exchange';
-import {initialTarnRewards,rewardPreview,type TarnRewards} from './tarn-rewards';
+import {fiveRewards,initialTarnRewards,rewardPreview,type TarnRewards} from './tarn-rewards';
+import {beat,deepBoss,deepZones,shutMirror,starZone,strikeBonus} from './tarn-depths';
 export const cost=10,rest=15*60000;
 export const zones=[
  {name:'浅潭',hp:1.20,damage:1.35,hint:'单宠可入，先学会回羽'},
  {name:'深潭',hp:1.45,damage:1.57,hint:'带上两枚羽印，留意甲壳'},
- {name:'月渊',hp:1.64,damage:1.82,hint:'首领限 9 回合，先养成两枚高阶羽印'}
+ {name:'月渊',hp:1.64,damage:1.82,hint:'首领限 9 回合，先养成两枚高阶羽印'},
+ ...deepZones
 ];
 export const monsters=[
  {id:'lamp',name:'引灯灵',hp:96,light:'灯火',heavy:'坠星灯',hits:[9,24],pattern:'01010',tip:'红光预告重击。回羽可以免伤反击。'},
@@ -16,7 +18,13 @@ export const monsters=[
 ];
 export const tides=[['月明','伤害招式多造成 4 点伤害'],['潮生','回羽成功回复 3 点气血'],['流萤','落羽多造成 10 点伤害']];
 export const moonTurns=9,moonResonance=[0,6,48,72],moonHp=[800,860];
-export const undertow=[6,9,12];
+export const undertow=[6,9,12,...deepZones.map(z=>z.tideHeal)];
+export const bossLimit=(r:Pick<Run,'zone'|'wave'>)=>r.zone>=2&&r.wave===2?moonTurns:80;
+export function foeOf(r:Run){
+ const base=monsters[r.mob],boss=deepBoss(r);
+ if(!boss)return base;
+ return {...base,name:r.mob===3?base.name:boss.foe,tip:boss.hint};
+}
 export const gifts:Record<string,string[]>={
  tide:['引潮','后续敌人伤害 +25%，两次引潮出现隐藏首领。'],
  spring:['灵泉','立即回复 40 点气血'],dew:['甘露','气血上限 +20，立即回复 25 点气血'],wall:['玉壁','之后每次受伤减少 5 点'],
@@ -60,7 +68,7 @@ export type State=Journey&{
 const {min,max,round}=Math;
 export function fresh():State{
  return {balance:0,coins:0,lead:'',ally:'',zone:0,day:0,week:-1,bonus:3,readyAt:0,
-  wins:[0,0,0],counts:[0,0,0,0,0,0],equipped:[],miss:0,owned:[],aura:'',used:{},run:null,last:null,log:[]};
+  wins:zones.map(()=>0),counts:[0,0,0,0,0,0],equipped:[],miss:0,owned:[],aura:'',used:{},run:null,last:null,log:[]};
 }
 let formatter:Intl.DateTimeFormat|undefined;
 export function calendar(at=Date.now()){
@@ -78,7 +86,9 @@ export function refresh<T extends Journey>(s:T,at=Date.now()):T{
 }
 export const total=(s:Journey)=>s.wins.reduce((a,b)=>a+b,0);
 export const rank=(n:number)=>n>=15?3:n>=5?2:n>=1?1:0;
-export const unlocked=(s:Journey,z:number)=>!!zones[z]&&(z===0||s.wins[z-1]>0);
+// 旧档只有三项胜场。只在生成展示数据或开新局时补零，已入潭的旧局仍可原样结算。
+const allWins=(s:Journey)=>s.wins.length===3?[...s.wins,0,0]:s.wins;
+export const unlocked=(s:Journey,z:number)=>Number.isInteger(z)&&!!zones[z]&&(z===0||s.wins[z-1]>0);
 export const noBasic=(p:Companion)=>!p.moves.some(m=>m.id===p.basic.id);
 /** 固定的敌人档位。攻防和气血的收益逐渐递减，低阶单宠也能靠回羽站稳。 */
 export function strength(p:Companion,zone=0){
@@ -91,7 +101,8 @@ export function strength(p:Companion,zone=0){
 export function openWave(r:Run){
  r.mob=r.wave===2&&r.risks===2?3:r.wave;
  r.phase='fight';r.picks=[];r.armor=r.mob===1;r.turn=1;r.parried=false;
- r.enemy=r.enemyMax=r.zone===2&&r.wave===2?moonHp[Number(r.mob===3)]:
+ const fixed=deepBoss(r)?.boss??(r.zone===2&&r.wave===2?moonHp:undefined);
+ r.enemy=r.enemyMax=fixed?fixed[Number(r.mob===3)]:
   round(monsters[r.mob].hp*zones[r.zone].hp*(1+r.styles[r.wave]*(r.zone===1?.16:.07)));
  r.energy=min(3,r.energy+(r.team.lead.kind==='qing'?1:0));
  r.weak=r.burn=r.guard=r.mark=0;r.charge=false;r.latest='';
@@ -109,17 +120,19 @@ export function start(s:Journey,team:Team,zone:number,tide:number,rng:()=>number
 export function begin(s:State,tide:number|undefined,at:number,rng:()=>number=Math.random,rewards:TarnRewards=initialTarnRewards){
  if(s.run||!s.team||s.balance<cost||s.readyAt>at||!unlocked(s,s.zone))return false;
  s.run=start(s,s.team,s.zone,tide??calendar(at).tide,rng);
- s.run.rewards=structuredClone(rewards);
+ s.wins=allWins(s);s.run.rewards=structuredClone(fiveRewards(rewards));
  delete s.team;s.balance-=cost;
  return true;
 }
 export function intent(r:Run){
- const m=monsters[r.mob],heavy=m.pattern[(r.turn-1)%m.pattern.length]==='1';
+ const m=monsters[r.mob],boss=deepBoss(r),pattern=boss?.pattern??m.pattern;
+ const heavy=pattern[(r.turn-1)%pattern.length]==='1';
  const hit=m.hits[heavy?1:0]*(1+r.styles[r.wave]*(r.zone===1?.14:-.095))*zones[r.zone].damage*(1+.25*r.risks);
  const dmg=round(hit*(r.weak>0?.8:1)*(r.guard>0?.5:1));
  const floor=r.zone===1?round(hit*.85):1;
  const damage=max(floor,dmg-(r.team.lead.kind==='turtle'?4:0)-(r.boosts.includes('wall')?5:0));
- return {heavy,damage,floor,name:heavy?m.heavy:m.light,drain:heavy&&r.wave===2};
+ const name=boss?boss.moves[beat(r)]:heavy?m.heavy:m.light;
+ return {heavy,damage,floor,name,drain:heavy&&r.wave===2};
 }
 export function available(r:Run){
  const p=r.team.lead,ready=p.moves.filter(m=>m.effect!=='rebirth'&&!r.cool[m.id]);
@@ -174,11 +187,11 @@ export function action(r:Run,k:string){
   }
   if(charged){
    damage+=24+r.marks[1]+(r.tide===2?10:0)+(has('blaze')?18:0)+(has('full')?8:0);
-   if(r.zone===2&&r.wave===2)damage+=r.resonance;
-   if(r.parried&&en.heavy&&r.mob===3)damage+=min(40,round(.12*r.enemyMax));
+   if(r.zone>=2&&r.wave===2)damage+=r.resonance+strikeBonus(r);
+   if(r.zone<starZone&&r.parried&&en.heavy&&r.mob===3)damage+=min(40,round(.12*r.enemyMax));
   }
  }
- if(r.armor&&!crack)damage=Math.floor(damage/2);
+ if((r.armor&&!crack)||(shutMirror(r)&&!parry))damage=Math.floor(damage/2);
  const dot=burn||r.burn?6:0;
  const incoming=block||damage+dot>=r.enemy?0:max(en.floor,round(en.damage*(guard&&!r.guard?.5:1)*(weak&&!r.weak?.8:1)));
  return {k,own,aid,charged,move,instinct,name,damage,dot,heal,gain,block,crack,incoming,guard,weak,mark,burn,fx};
@@ -188,20 +201,23 @@ export function suggest(r:Run){
  const kill=ready.filter(a=>a.damage+a.dot>=r.enemy).sort((a,b)=>a.move!.cd-b.move!.cd);
  if(kill.length)return kill[0].k;
  if(en.heavy&&!r.parried)return 'parry';
- if(aid&&((aid.crack&&r.armor)||(aid.damage>=r.enemy&&r.wave===2)||
+ // 不让协战抢走截浪、破镜，或在第一拍羽势为零时漏掉蓄势。
+ const boss=deepBoss(r),timed=boss&&((beat(r)===boss.release&&r.energy===3)||(!en.heavy&&!r.energy));
+ if(!timed&&aid&&((aid.crack&&r.armor)||(aid.damage>=r.enemy&&r.wave===2)||
    (aid.heal&&r.max-r.hp>=aid.heal&&r.hp<r.max*.65)||
    (r.wave===2&&((aid.block&&en.heavy&&r.energy<3)||(aid.gain>1&&!r.energy)))))return 'aid';
  const value=(a:typeof ready[number])=>a.damage+a.dot+min(r.max-r.hp,a.heal)*.82-a.incoming*.9+
     (a.mark&&!r.mark?9:0)+(a.weak&&!r.weak?4:0)+(a.fx==='ember'?14:0)+(!a.move?.cd?1:0);
  ready.sort((a,b)=>value(b)-value(a));
  if(aid&&r.hp<=ready[0].incoming&&r.hp+aid.heal>aid.incoming)return 'aid';
- if(aid&&r.wave===2&&value(aid)>value(ready[0])+12&&!en.heavy)return 'aid';
+ if(!timed&&aid&&r.wave===2&&value(aid)>value(ready[0])+12&&!en.heavy)return 'aid';
  return ready[0].k;
 }
 export function advance(r:Run,k:string,rng:()=>number){
  const a=action(r,k);
  if(!a)return false;
  const en=intent(r),lost=min(r.enemy,a.damage+a.dot),heal=min(r.max-r.hp,a.heal);
+ const bonus=a.charged?strikeBonus(r):0;
  r.spent++;r.hp+=heal;r.enemy-=lost;r.energy=min(3,r.energy+a.gain-(a.charged?3:0));
  if(a.aid)r.allyReady=false;
  for(const id of Object.keys(r.cool))r.cool[id]=max(0,r.cool[id]-1);
@@ -215,7 +231,7 @@ export function advance(r:Run,k:string,rng:()=>number){
  r.mark=a.mark||max(0,r.mark-1);r.burn=max(0,max(r.burn,a.burn)-1);
  if(en.drain&&a.incoming)r.energy=0;
  r.hp=max(0,r.hp-a.incoming);r.parried=k==='parry';r.turn++;
- if(r.hp<=0||r.enemy>0&&r.turn>(r.zone===2&&r.wave===2?moonTurns:80))r.phase='lost';
+ if(r.hp<=0||r.enemy>0&&r.turn>bossLimit(r))r.phase='lost';
  else if(r.enemy<=0){
   if(r.wave===2)r.phase='won';
   else{
@@ -224,7 +240,7 @@ export function advance(r:Run,k:string,rng:()=>number){
    r.picks=[sample(['spring','dew','wall']),sample(['blade','blaze','echo','full']),'tide'];
   }
  }
- const label=a.charged?'落羽 · '+a.name:a.block&&en.heavy?(k==='parry'?'回羽反击':'截断重击'):a.name;
+ const label=bonus?(r.zone===starZone?'截浪':'破镜')+' · '+a.name:a.charged?'落羽 · '+a.name:a.block&&en.heavy?(k==='parry'?'回羽反击':'截断重击'):a.name;
  r.latest=label+(lost?' −'+lost:'')+(heal?' · 回血 +'+heal:'')+(a.incoming?' · 受伤 −'+a.incoming:'')+(en.drain&&a.incoming?' · 羽势清空':'');
  return true;
 }
@@ -250,6 +266,7 @@ export function finish(s:State,rng:()=>number,at:number){
   drops,extra:0,gain:0,luna:false};
  s.readyAt=at+rest;
  if(win){
+  if(r.zone>=starZone)s.wins=allWins(s);
   s.wins[r.zone]++;
   if(result.bonus)s.bonus--;
   const n=preview.marks+Number(rng()<preview.chance/100);
@@ -273,7 +290,7 @@ export type Profile=Journey&{log:Result[];lead:string;ally:string;zone:number};
 export type Selection={equipped:number[];aura:string};
 export type MenuCommand=({type:'wear'}&Selection)|{type:'buy';id:string;item:string;price:number;week:number;exchangeRevision?:number};
 export function profile(s:State):Profile{
- const {bonus,day,week,wins,counts,equipped,miss,owned,aura,used,coins,readyAt,log,lead,ally,zone}=s;
+ const {bonus,day,week,counts,equipped,miss,owned,aura,used,coins,readyAt,log,lead,ally,zone}=s,wins=allWins(s);
  return {bonus,day,week,wins,counts,equipped,miss,owned,aura,used,coins,readyAt,log,lead,ally,zone};
 }
 export function wear(s:State,input:Selection){

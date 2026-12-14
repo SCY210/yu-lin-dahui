@@ -1,19 +1,20 @@
 import {useEffect,useRef,useState} from 'react';
 import {exchangeGoods,exchangeIds,exchangeLimits,initialTarnExchange,permanent,suggestedOffer,type ExchangeId,type ExchangeItem,type TarnExchange} from '../lib/domain/tarn-exchange';
-import {initialTarnRewards,prizeLimits,rewardPreview,type TarnRewards} from '../lib/domain/tarn-rewards';
+import {fiveRewards,prizeLimits,rewardPreview,type TarnRewards} from '../lib/domain/tarn-rewards';
+import {zoneNames as zones} from '../lib/domain/tarn-depths';
 import type {CardContext} from './match-card';
 import './tarn-editor.css';
 
 type Props={saved?:TarnRewards;exchange?:TarnExchange;open:CardContext['open'];busy:boolean;close:()=>void};
 type Row='base'|'marks'|'chance';
 type Field=Exclude<keyof TarnRewards,Row|'revision'>;
-const zones=['浅潭','深潭','月渊'];
 const labels:Record<Field,string>={daily:'每次加赠月羽',risk:'每次引潮多给月羽',doubleMarks:'双引潮多给羽印',overflow:'满阶重复折为月羽',lunaChance:'天轮掉率（%）',lunaPity:'天轮保底胜场'};
 const fields=Object.keys(labels) as Field[];
 const limit=(id:Field)=>id==='doubleMarks'?prizeLimits.marks:id==='lunaChance'?prizeLimits.percent:id==='lunaPity'?prizeLimits.pity:prizeLimits.moon;
 const valid=(v:number,max:number,min=0)=>Number.isInteger(v)&&v>=min&&v<=max;
 
-export default function TarnEditor({saved=initialTarnRewards,exchange=initialTarnExchange,open,busy,close}:Props){
+export default function TarnEditor({saved:original,exchange=initialTarnExchange,open,busy,close}:Props){
+ const saved=fiveRewards(original);
  const [edit,setEdit]=useState(saved),[tab,setTab]=useState(0);
  const panel=useRef<HTMLElement>(null);
  useEffect(()=>{panel.current?.scrollIntoView({block:'start',behavior:'auto'})},[]);
@@ -39,7 +40,7 @@ export default function TarnEditor({saved=initialTarnRewards,exchange=initialTar
  return <section ref={panel} className="tarn-editor" aria-label="调整落羽潭奖励">
   <div className="te-head"><b>落羽潭奖励</b><button type="button" className="ghost" onClick={close}>收起</button></div>
   <div className="te-tabs" role="group" aria-label="奖励设置">
-   {['三境掉落','加赠与引潮','永久光环','月羽兑换'].map((name,i)=><button type="button" key={name} onClick={()=>setTab(i)} aria-pressed={tab===i}>{name}</button>)}
+   {['五境掉落','加赠与引潮','永久光环','月羽兑换'].map((name,i)=><button type="button" key={name} onClick={()=>setTab(i)} aria-pressed={tab===i}>{name}</button>)}
   </div>
   <ExchangeEditor key={exchange.revision} saved={exchange} open={open} busy={busy} active={tab===3}/>
   {tab!==3&&<>
@@ -59,7 +60,7 @@ export default function TarnEditor({saved=initialTarnRewards,exchange=initialTar
    <small>未计满阶羽印折算。每局仍为 10 羽币，冷却 15 分钟。</small>
   </div>:<p role="alert">请填完整的整数。月羽限 0–9999，羽印限 0–10，概率限 0–100，保底限 1–500。</p>}
   <div className="te-actions">
-   <button type="button" disabled={busy} className="ghost" onClick={()=>setEdit({...initialTarnRewards,revision:saved.revision})}>填入初始值</button>
+   <button type="button" disabled={busy} className="ghost" onClick={()=>setEdit({...fiveRewards(),revision:saved.revision})}>填入初始值</button>
    <button type="button" disabled={busy||!okay||same} className="primary" onClick={ask}>确认修改</button>
   </div>
   <small>确认后从新入潭的对局生效，已付费的对局不变。</small>

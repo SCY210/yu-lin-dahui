@@ -3,7 +3,7 @@ import {createTarnProgress} from '../lib/client/tarn-progress';
 import type {TarnCommand,TarnView} from '../lib/tarn-session';
 import * as T from '../lib/domain/tarn';
 import {initialTarnExchange,type TarnExchange} from '../lib/domain/tarn-exchange';
-import {initialTarnRewards,type TarnRewards} from '../lib/domain/tarn-rewards';
+import {fiveRewards,initialTarnRewards,type TarnRewards} from '../lib/domain/tarn-rewards';
 
 export type Shot={a:NonNullable<ReturnType<typeof T.action>>;en:ReturnType<typeof T.intent>;before:{armor:boolean};after:{hp:number;enemy:number};lost:number;heal:number};
 type Message={actor:string;command:TarnCommand|T.MenuCommand};
@@ -36,7 +36,7 @@ export function useTarn(actor:string,liveRewards?:TarnRewards,liveExchange?:Tarn
  const [catalog,setCatalog]=useState(initialTarnExchange),[exchangeError,setExchangeError]=useState('');
  const exchange=liveExchange&&liveExchange.revision>=catalog.revision?liveExchange:catalog;
  const [seen,setSeen]=useState(initialTarnRewards);
- const rewards=liveRewards&&liveRewards.revision>=seen.revision?liveRewards:seen;
+ const rewards=fiveRewards(liveRewards&&liveRewards.revision>=seen.revision?liveRewards:seen);
  const [pets,setPets]=useState<T.RosterPet[]>([]),[progress,setProgress]=useState<T.Profile>(()=>T.profile(T.fresh()));
  const [run,setRun]=useState<T.Run|null>(null),[shot,setShot]=useState<Shot|null>(null);
  const [result,setResult]=useState<T.Result|null>(null),[trial,setTrial]=useState(false);

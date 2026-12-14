@@ -10,12 +10,12 @@ import {wisdomHoldLimit} from './domain/pet-skills';
 import {tarnPet} from './tarn-roster';
 import * as T from './domain/tarn';
 import {exchangeGoods,exchangeIds,exchangeLimits,initialTarnExchange,permanent,type ExchangeId,type TarnExchange} from './domain/tarn-exchange';
-import {initialTarnRewards,type TarnRewards} from './domain/tarn-rewards';
+import {fiveRewards,type TarnRewards} from './domain/tarn-rewards';
 
-const version='tarn-1';
+const version='tarn-2',legacy='tarn-1';
 function game(state:TarnState){
  const s=state as T.State;
- if(!Array.isArray(s.counts)||s.counts.length!==6||!Array.isArray(s.wins)||s.wins.length!==3)
+ if(!Array.isArray(s.counts)||s.counts.length!==6||!Array.isArray(s.wins)||![3,T.zones.length].includes(s.wins.length))
   throw new RequestError('副本存档版本不匹配',409);
  return s;
 }
@@ -28,7 +28,8 @@ const play:TarnRules={
  finish:(s,random,at)=>T.finish(game(s),random,at)
 };
 export const tarnVersions:TarnVersions={
- current:version,rules:new Map([[version,play]]),
+ // 前三境的出招、奇遇与奖励算法没变，旧局按原 zone 和入潭快照重演。新局只走 tarn-2。
+ current:version,rules:new Map([[version,play],[legacy,play]]),
  publicProfile:s=>T.profile(T.refresh({...game(s)})),
  lockLoadout(state,member,v,studio,now){
   const s=game(state),items=bagPets(member.pets);
@@ -56,7 +57,7 @@ async function roster(userId:string){
  if(!row)throw new RequestError('仅已启用的正式球友可以进入副本',403);
  const pets=bagPets(JSON.parse(row.holding) as PetHolding),studio=JSON.parse(row.studio??'null')??undefined;
  const now=Date.now();
- const rewards:TarnRewards=row.rewards?JSON.parse(row.rewards):initialTarnRewards;
+ const rewards:TarnRewards=fiveRewards(row.rewards?JSON.parse(row.rewards):undefined);
  const exchange:TarnExchange=row.catalog?JSON.parse(row.catalog):initialTarnExchange;
  return {pets:pets.map(p=>tarnPet(p,studio,now)).filter((p):p is T.RosterPet=>!!p),rewards,exchange};
 }
@@ -93,7 +94,7 @@ function deliver(held:PetHolding|undefined,id:ExchangeId):PetHolding{
 }
 async function manage(userId:string,cmd:z.infer<typeof change>){
  const {player,payload,record}=await current(userId);
- if(!record||record.rules!==version)throw mismatch();
+ if(!record||!tarnVersions.rules.has(record.rules))throw mismatch();
  const s=game(record.state),key='tarn:v1:'+player;
  T.refresh(s);
  if(cmd.type==='wear'){

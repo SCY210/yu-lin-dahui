@@ -5,6 +5,7 @@ import {nextHornEnd} from './domain/horn';
 import {redPacketHiddenAt} from './domain/red-packet-clock';
 import {nextAliasEnd} from './domain/alias';
 import {practiceState} from './domain/pet-practice-clock';
+import {madridWeek} from './domain/pet-buffs';
 import {madridDateTime,madridEpoch} from './time-planning';
 import {limitsOf,sortieState} from './domain/pet-battle';
 import {buffUntil,defendBusyUntil,guardRecoveryLine,restingUntil,woundLine} from './domain/pet-battle-rules';
@@ -183,6 +184,10 @@ export function clubViewValidUntil(s:State,a:Account,now:number){
  // 出征次数每隔几分钟回来 1 次，重伤只靠时间到点就好（灵宠斗法，2026-12-11）：自己的斗法面板到点就变。
  const L=limitsOf(s),p=a.playerId?s.players.find(p=>p.id===a.playerId):undefined,pets=p?.pets,rate=60/L.fullMinutes;
  if(a.playerId)boundary(nextGuardReturn(s,now,rate));
+ // 山海试炼也向无宠道友开放，周一当地零点要换关。马德里周一零点在 UTC 周日，仅该日需比较周次。
+ if(p?.enabled&&new Date(expires).getUTCDay()===0&&madridWeek(now)!==madridWeek(expires)){
+  boundary(madridEpoch(madridDateTime(expires).slice(0,10)+'T00:00'));
+ }
  if(pets){
   // 扶持的今日照顾和周一重置都按马德里当地零点变化。只在五分钟窗口跨日时换算时区。
   if(pets.support?.care&&madridDateTime(now).slice(0,10)!==madridDateTime(expires).slice(0,10)){

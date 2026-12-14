@@ -333,7 +333,17 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
  assert.deepEqual(audience.tarnExchange,{...catalog,revision:1});
  assert.deepEqual(audience.tarnRewards,{...prize,revision:1},'兑换修改与三境掉落相互独立');
  assert.equal((await api.load()).audits.filter(x=>x.action==='petTarnExchange').length,1);
- console.log('PASS 扶持蛋并发补领与宗主落羽潭奖励及月羽兑换读写、版本和副宗主权限');
+ const deepPrize={...prize,revision:1,base:[11,21,31,42,45],marks:[2,3,4,3,5],chance:[10,30,70,100,0]};
+ for(const who of ['member7','member4'])assert.equal((await post(who,'petTarnRewards',deepPrize)).status,403);
+ assert.equal((await post('owner','petTarnRewards',{...deepPrize,marks:[2,3,4]})).status,400);
+ const fiveKey=crypto.randomUUID();
+ for(let i=0;i<2;i++)assert.equal((await post('owner','petTarnRewards',deepPrize,fiveKey)).status,200);
+ assert.equal((await post('owner','petTarnRewards',{...prize,revision:2})).status,409,'不接受三境表覆盖五境表');
+ const fiveView=await supportPetView('member7');
+ assert.deepEqual(fiveView.tarnRewards,{...deepPrize,revision:2});
+ assert.deepEqual(fiveView.tarnExchange,audience.tarnExchange);
+ assert.equal((await api.load()).audits.filter(x=>x.action==='petTarnRewards').length,2);
+ console.log('PASS 扶持蛋并发补领与宗主落羽潭五境奖励及月羽兑换读写、版本和副宗主权限');
  }
  // The owner profile can offer a gift-only species already held, while other viewers gain no stock information.
  {

@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import {PetMark} from './pet-mark';
 import * as T from '../lib/domain/tarn';
+import {deepZones,hiddenCounter} from '../lib/domain/tarn-depths';
 import {offers} from '../lib/domain/tarn-exchange';
 import type {useTarn} from './use-tarn';
 type Game=ReturnType<typeof useTarn>;
@@ -46,12 +47,15 @@ export function Rewards({g,back}:Panel){
     <p>每次等概率抽 1 枚。同款累计 1、5、15 枚升到一、二、三阶。未集齐前连出 3 枚重复，下一枚必出缺少的种类。</p>
     <p>满阶再出同款，每枚换成 {prize.overflow} 月羽。羽印只在潭内生效，月羽不能换回羽币。</p></div>
     <div className="ty-sheet"><h3>月渊 · 九回合破月</h3><p>首领气血 800，隐藏首领 860。每次落羽都会引动两枚羽印，每枚按阶额外造成 6 / 48 / 72 点伤害。第 9 回合结束仍未击败首领即落败。</p></div>
+    {deepZones.map(d=><div key={d.name} className="ty-sheet"><h3>{d.name} · {d.title}</h3>
+     <p>{d.hint}{d.beats[d.release]}额外造成 {d.bonus} 点伤害。首领气血 {d.boss[0]}，隐藏首领 {d.boss[1]}，限 {T.moonTurns} 回合。羽印破月与月渊相同。对隐藏首领连招再加 {hiddenCounter} 点。</p>
+    </div>)}
     </>:<><div className="ty-sheet"><h3>三波共用一次入场</h3>
     <p>确认入潭扣 10 羽币。成功、失败或主动放弃后，全部难度共用 15 分钟冷却。失败或放弃不退费、没有掉落，不消耗加赠。</p>
     <p>返回斗法保留进度，继续不再收费。试炼和教程免费，不计奖励或冷却，不影响灵宠园气血与斗法战绩。</p></div>
     <div className="ty-sheet"><h3>水镜与潮汐</h3>
     <p>保留本人的招式和等级，伤害、治疗与特殊效果按副本折算。每波敌人的气血和攻击略有变化。深潭会拉近攻血差距，招式治疗减半，普通减伤上限 15%，回羽、落羽仍能完全挡住重击。</p>
-    <p>引潮后，回羽还能按难度回复 6 / 9 / 12 点气血。每日潮汐与加赠按马德里时间零点更新。</p></div></>}
+    <p>引潮后，回羽还能按难度回复 {T.undertow.join(' / ')} 点气血。每日潮汐与加赠按马德里时间零点更新。</p></div></>}
   </div>
   <button className="ty-main" onClick={back}>回到潭边</button>
  </>;
@@ -73,7 +77,7 @@ export function Stamps({g,back}:Panel){
      <span>{v.what} +{v.v[Math.max(0,lv-1)]}</span>
     </button>;
    })}</div>}
-   <p className="ty-note">{tab?'光环只改变潭内出场效果。':'点已选羽印可卸下。每次落羽对月渊首领额外造成 '+eq.reduce((s,i)=>s+T.moonResonance[T.rank(p.counts[i])],0)+' 点伤害。'}</p>
+   <p className="ty-note">{tab?'光环只改变潭内出场效果。':'点已选羽印可卸下。每次落羽对月渊及后两境首领额外造成 '+eq.reduce((s,i)=>s+T.moonResonance[T.rank(p.counts[i])],0)+' 点伤害。'}</p>
   </div>
   <button className="ty-main" disabled={g.busy} onClick={()=>{if(!T.total(p))back();else void g.manage({type:'wear',equipped:eq,aura}).then(ok=>{if(ok)back()})}}>{T.total(p)?'保存佩戴':'回到潭边'}</button>
  </>;

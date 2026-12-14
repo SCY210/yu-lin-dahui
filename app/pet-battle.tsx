@@ -27,6 +27,7 @@ import {ItemTile} from './pet-items';
 import {useRaidHidden} from '../lib/client/raid-hidden';
 import {onRaidAsked} from '../lib/client/pet-tab';
 import {useDialogHistory} from '../lib/client/club-navigation-react';
+const WeeklyTrial=lazy(()=>import('./pet-weekly'));
 const TarnPage=lazy(()=>import('./pet-tarn'));
 const TarnEditor=lazy(()=>import('./tarn-editor'));
 import './pet-duel.css';
@@ -194,16 +195,17 @@ const shownLogs=3,shownOpponents=6,foeViewKey='pet-battle-foe-view',handKey='pet
 function BattleSection({data,battle,open,run,busy,viewId,active,onTarn}:BattleProps&{battle:BattleView;active:boolean}){
  const fighters=fightersOf(data,battle),[visit,setVisit]=useState<string|null>(null);
  const [pick,setPick]=useState(''),[replayId,setReplayId]=useState<string|null>(null),[closed,setClosed]=useState<string[]>([]),[allLogs,setAllLogs]=useState(false);
- // 落羽潭是单独的全屏页面。加载时卸下旧的三维舞台，返回时保留斗法页的选择。
- const [tarn,setTarn]=useState(false),screen=useRef<HTMLDialogElement>(null);
- useDialogHistory(tarn,setTarn);
+ // 落羽潭和每周试炼共用全屏容器。加载时卸下旧的三维舞台，返回时保留斗法页的选择。
+ const [scene,setScene]=useState<'tarn'|'weekly'|null>(null),screen=useRef<HTMLDialogElement>(null);
+ const excursion=scene!==null;
+ useDialogHistory(excursion,()=>setScene(null));
  useEffect(()=>{
-  if(!tarn)return;
+  if(!excursion)return;
   const el=screen.current;
-  if(!active){const reset=setTimeout(()=>setTarn(false),0);return ()=>clearTimeout(reset)}
+  if(!active){const reset=setTimeout(()=>setScene(null),0);return ()=>clearTimeout(reset)}
   onTarn?.(true);el?.showModal();
   return ()=>{el?.close();onTarn?.(false)};
- },[active,tarn,onTarn]);
+ },[active,excursion,onTarn]);
  // 约战 and 自动斗法 apart too (宗主 2026-12-11): an invite or a 约战 under way opens on 约战 and marks its tab
  const [part,setPart]=useState<'raid'|'auto'|'duel'|'practice'|null>(null),[allOpponents,setAllOpponents]=useState(false);
  // 团体战更显眼 (宗主 2026-12-12): 单挑 or 团体战 chosen above the opponents, and every card's big button says which
@@ -218,7 +220,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active,onTarn}:BattlePr
  const lastRaid=battle.raid?.raid,raidHide=useRaidHidden(lastRaid?.id),raidOver=!!lastRaid&&!(lastRaid.on&&lastRaid.asOf<lastRaid.endAt);
  const raidShown=!!battle.raid&&(!!battle.raid.canStart||!!lastRaid&&!(raidOver&&raidHide)),duelShown=!!battle.duel,duelNews=!!battle.duel?.current;
  const showing=part==='raid'&&!raidShown||part==='duel'&&!duelShown?'auto':part??(duelNews?'duel':'auto');
- const legacy=useCallback(()=>{setTarn(false);setPart('raid')},[]);
+ const legacy=useCallback(()=>{setScene(null);setPart('raid')},[]);
  useEffect(()=>{if(active&&raidShown&&typeof window!=='undefined')return onRaidAsked(legacy)},[active,raidShown,legacy]);
  const mine=fighters.find(p=>p.id===pick)??fighters.find(p=>p.id===viewId)??fighters.find(p=>p.carried)??fighters[0];
  // a battle this member just started plays by itself once its record arrives, even if someone challenges them meanwhile
@@ -233,17 +235,19 @@ function BattleSection({data,battle,open,run,busy,viewId,active,onTarn}:BattlePr
  const closeReplay=()=>{setReplayId(null);if(replay)setClosed(x=>[...x,replay.id])};
  // 出征次数到点回来：倒计时每 30 秒走一次（服务器在那个时刻也会给出新的次数）
  const [clock,setClock]=useState(()=>Date.now()),sortieNext=battle.sorties?.next??null;
- useEffect(()=>{if(!sortieNext||tarn||!active)return;const t=setInterval(()=>setClock(Date.now()),30000);return()=>clearInterval(t)},[sortieNext,tarn,active]);
+ useEffect(()=>{if(!sortieNext||excursion||!active)return;const t=setInterval(()=>setClock(Date.now()),30000);return()=>clearInterval(t)},[sortieNext,excursion,active]);
  // battles fought against this member while away are marked seen by the 战报弹窗 (app/pet-news-popup.tsx), on any page
  const recordVisit=useCallback((id:string)=>{void run('petVisit',{playerId:id}).catch(()=>undefined)},[run]);
  const news=battle.unseen>0&&<em className="hurt">{battle.unseen} 条新战报</em>;
  const garden=visit&&<Deferred><PetGardenDialog key={visit} playerId={visit} ctx={{data,open,busy,visit:recordVisit}} onClose={()=>setVisit(null)}/></Deferred>;
  const practice=showing==='practice'&&<Deferred><Practice pets={fighters} selected={mine?.id} learning={battle.learning} opponents={battle.opponents} fullAt={battle.practice?.fullAt??0} run={run} busy={busy}/></Deferred>;
  const practiceTab=<button type="button" aria-pressed={showing==='practice'} onClick={()=>setPart('practice')}>练习模式</button>;
- const enterTarn=<button className="pb-tarn" type="button" aria-haspopup="dialog" onClick={()=>setTarn(true)}>落羽潭<span aria-hidden="true"> ›</span></button>;
- if(tarn&&active)return <dialog ref={screen} className="pb-tarn-screen" aria-label="落羽潭" onCancel={e=>{e.preventDefault();setTarn(false)}}>
-  <Deferred><TarnPage key={data.me?.id} actor={data.me?.id} balance={data.treasureShop.balance} rewards={data.treasureShop.pets.tarnRewards} exchange={data.treasureShop.pets.tarnExchange}
-   selected={fighters.find(p=>p.carried)?.id??mine?.id} exit={()=>setTarn(false)} legacy={raidShown?legacy:undefined}/></Deferred>
+ const weekly=data.treasureShop.pets.weeklyTrial;
+ const enterTarn=<div className="pb-excursions"><button className="pb-tarn" type="button" aria-haspopup="dialog" onClick={()=>setScene('tarn')}>落羽潭<span aria-hidden="true"> ›</span></button>
+  {weekly&&<button type="button" className="pb-weekly" aria-haspopup="dialog" onClick={()=>setScene('weekly')}>每周山海试炼{weekly.cleared&&!weekly.claimed&&<em>可领</em>}</button>}</div>;
+ if(excursion&&active)return <dialog ref={screen} className="pb-tarn-screen" aria-label={scene==='weekly'?'每周山海试炼':'落羽潭'} onCancel={e=>{e.preventDefault();setScene(null)}}>
+  <Deferred>{scene==='weekly'?<WeeklyTrial key={data.me?.id} pets={data.treasureShop.pets} busy={busy} run={run} exit={()=>setScene(null)}/>:<TarnPage key={data.me?.id} actor={data.me?.id} balance={data.treasureShop.balance} rewards={data.treasureShop.pets.tarnRewards} exchange={data.treasureShop.pets.tarnExchange}
+   selected={fighters.find(p=>p.carried)?.id??mine?.id} exit={()=>setScene(null)} legacy={raidShown?legacy:undefined}/>}</Deferred>
  </dialog>;
  if(active&&showing==='raid')return <section className="pb-section" aria-label="旧活动">
   <button type="button" className="ghost" onClick={()=>setPart('auto')}>‹ 返回斗法</button>

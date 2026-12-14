@@ -80,7 +80,8 @@ export function createTarnProgress({accountId,storage,send}:Port){
   },
   enter(selection:Pick<Enter,'zone'|'lead'|'ally'|'rewardRevision'>){
    if(confirmed?.run)throw new Error('请先完成当前副本');
-   return queue({type:'enter',id:crypto.randomUUID(),zone:selection.zone,lead:selection.lead,ally:selection.ally});
+   return queue({type:'enter',id:crypto.randomUUID(),zone:selection.zone,lead:selection.lead,ally:selection.ally,
+    ...(selection.rewardRevision===undefined?{}:{rewardRevision:selection.rewardRevision})});
   },
   choose(choice:string){
    const current=editable();

@@ -358,7 +358,7 @@ try{
   potions:{heal:{name:'回春丹',price:80},revive:{name:'还魂丹',price:300}},potionsHeld:{heal:0,revive:0},potionHoldLimit:20,...f});
  runs.length=0;
  await mount(data({items:[fighter],battle:battle()}));
- assert.deepEqual(tabs().map(text),['背包','仓库','斗法','商店','图鉴']);assert.equal(shownTab(),'背包');
+ assert.deepEqual(tabs().map(text),['背包','仓库','斗法','商店','图鉴','剧情']);assert.equal(shownTab(),'背包');
  assert.ok(page().includes('气血 40/60')&&button('回春丹 · 80 羽币'),'气血 and the pills are on the first tab');
  assert.ok(!page().includes('还能出征'),'斗法 waits for its tab');
  assert.ok(!page().includes('浴火火系回复'),'the moves are folded');
@@ -369,7 +369,7 @@ try{
  await act(()=>button('斗法规则').props.onClick());assert.ok(page().includes('规则：出征次数最多攒 5 次，用掉的每 10 分钟回来 1 次'));
  assert.deepEqual(runs,[],'no news, nothing marked seen');
  await mount(data({items:[fighter]}));
- assert.deepEqual(tabs().map(text),['背包','仓库','商店','图鉴'],'no 斗法 tab before 斗法 data');
+ assert.deepEqual(tabs().map(text),['背包','仓库','商店','图鉴','剧情'],'no 斗法 tab before 斗法 data');
  // News opens 斗法 by itself: battles fought against this member while away (the popup marks them seen), or a pet of theirs away.
  await mount(data({items:[fighter],battle:battle({unseen:2})}));
  assert.equal(shownTab(),'斗法2');assert.ok(page().includes('2 条新战报'));

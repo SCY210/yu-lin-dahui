@@ -201,3 +201,15 @@ test('隐藏和仓库灵宠的冷却不会使别人的阵容提前刷新',()=>{
  assert.equal(clubViewValidUntil(s,s.accounts[1],now),now+5*minute);
  assert.equal(clubViewValidUntil(s,owner,now),now+30000);
 });
+
+test('山海试炼在马德里周一零点使无宠与已有灵宠的缓存一并过期',()=>{
+ for(const at of ['2026-03-29T22:00Z','2026-10-25T23:00Z','2026-12-13T23:00Z']){
+  const cut=Date.parse(at),s=createSimulation(base).state,a=s.accounts[1];
+  const p=s.players.find(x=>x.id===a.playerId)!;
+  delete p.pets;
+  assert.equal(clubViewValidUntil(s,a,cut-12345),cut);
+  p.pets={items:[],weeklyTrial:{week:2971,clearedAt:cut-60000}};
+  assert.equal(clubViewValidUntil(s,a,cut-12345),cut);
+  assert.ok(clubViewValidUntil(s,a,cut)>cut);
+ }
+});

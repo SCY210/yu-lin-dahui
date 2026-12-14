@@ -1,0 +1,110 @@
+/* 山海试炼独立卷轴。仅在进入试炼时加载，不挂载三维舞台或额外时钟。 */
+.pwk{--sky:#0c3944;--accent:#70dfce;--glow:#246366;--line:#c8fff321;--pale:#abc6cf;--gold:#ffdf9b;display:flex;flex-direction:column;isolation:isolate;width:100%;height:100%;min-height:0;background:radial-gradient(ellipse at 70% 4%,var(--sky),transparent 65%),#081b25;color:#eff8f5;line-height:1.55;font-size:14px;color-scheme:dark;letter-spacing:normal}
+.pwk-break{--sky:#27274b;--accent:#bbb6ff;--glow:#4f5193}
+.pwk-road{--sky:#133931;--accent:#a7dfaf;--glow:#2b654f}
+.pwk *{box-sizing:border-box}
+.pwk button,.pwk select{appearance:none;min-width:0;min-height:42px;border:0;border-radius:12px;background:none;color:inherit;font:inherit;line-height:1.45;cursor:pointer;text-align:center;padding:6px;touch-action:manipulation}
+.pwk button:disabled{cursor:default;opacity:.62}
+.pwk :is(button,select,summary):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.pwk button:not(:disabled):active{filter:brightness(.86)}
+.pwk b,.pwk strong,.pwk h1,.pwk h2{color:inherit;font-weight:650;line-height:1.35}
+.pwk h1,.pwk h2,.pwk p{margin:0}
+.pwk p{line-height:1.55;color:#d4e4e6;font-size:13px}
+.pwk h1{font-family:ui-serif,"Songti SC","SimSun",serif;font-size:clamp(23px,6.6vw,32px);letter-spacing:.08em;margin:4px 0}
+.pwk h2{font-size:16px}
+.pwk small{font-size:12px;line-height:1.45;color:var(--pale)}
+.pwk header,.pwk-inner{width:min(100%,560px);margin-inline:auto}
+.pwk header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;flex:none;padding:calc(env(safe-area-inset-top,0px) + 4px) 14px 5px;border-bottom:1px solid var(--line);font-size:15px}
+.pwk header button,.pwk header span{font-size:13px;color:var(--pale)}
+.pwk header button{justify-self:start;margin-left:-6px}
+.pwk header span{justify-self:end;color:var(--gold)}
+.pwk-body{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.pwk-inner{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:14px 16px calc(22px + env(safe-area-inset-bottom,0px))}
+.pwk-scene{isolation:isolate;overflow:hidden;position:relative;padding:16px 16px 15px;display:grid;grid-template-columns:minmax(0,1fr) 78px;align-items:center;border:1px solid var(--line);border-radius:20px;background:radial-gradient(circle at 81% 25%,#ffe8ae42,transparent 23%),linear-gradient(145deg,var(--glow),var(--sky) 75%)}
+.pwk-scene::before,.pwk-scene::after{content:"";position:absolute;inset:auto -3% 0;height:74%;z-index:-1;background:#0419265c;clip-path:polygon(0 60%,8% 45%,18% 63%,26% 52%,34% 64%,52% 38%,59% 43%,70% 17%,77% 31%,91% 4%,100% 20%,100% 100%,0 100%)}
+.pwk-scene::after{transform:scaleX(-1);height:45%;background:#081c2c66}
+.pwk-scene .pet-mark{width:78px;height:78px;filter:drop-shadow(0 4px 7px #020e1c66)}
+.pwk-scene small{color:#e1eeef}
+.pwk-scene p{grid-column:1/-1;margin-top:8px;color:#f5fbfb;font-weight:530;font-size:14px}
+.pwk-scene.pwk-compact{grid-template-columns:minmax(0,1fr) 50px;padding:10px 14px}
+.pwk-compact .pet-mark{width:50px;height:50px}
+.pwk-compact h1{font-size:19px;margin:2px 0 0}
+.pwk-compact p{margin-top:5px;font-size:13px}
+.pwk-panel,.pwk-prize,.pwk-journal{padding:10px 14px 12px;border:1px solid var(--line);border-radius:16px;background:#d3fcff08}
+.pwk-row,.pwk-prize,.pwk-omen{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.pwk-prize{background:#ffcb6b0d;border-color:#ffdb9430;color:var(--gold);padding-block:10px}
+.pwk-prize b,.pwk-prize small{display:block}
+.pwk-prize b{font-size:16px}
+.pwk-prize span{font-size:12px;color:#f5d69f}
+.pwk button.pwk-main,.pwk button.pwk-action{min-height:46px;color:#0b222a;background:var(--accent);font-weight:700;font-size:15px;padding-inline:20px;box-shadow:0 6px 20px #0001}
+.pwk button.pwk-action{font-size:14px;min-height:42px;background:var(--gold)}
+.pwk button.pwk-link{color:var(--accent);font-size:13px}
+.pwk-picker{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:10px;padding-block:9px;border-top:1px solid var(--line)}
+.pwk-panel>p+.pwk-picker{margin-top:10px}
+.pwk-picker:last-child{padding-bottom:0}
+.pwk-picker span{display:grid;min-width:0;position:relative}
+.pwk-picker span::after{content:"⌄";position:absolute;bottom:2px;right:5px;color:var(--accent);pointer-events:none}
+.pwk-picker select{width:100%;font-size:14px;text-align:left;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;min-height:30px;padding:2px 22px 2px 0;color:#f9ffff;font-weight:600;background:transparent}
+.pwk-picker select option,.pwk-picker select optgroup{background:#122d39;color:white}
+.pwk-picker select option:disabled{color:#78949a}
+.pwk-picker strong{font-size:13px;color:var(--accent);white-space:nowrap}
+.pwk p.pwk-hint{border-left:2px solid var(--accent);padding-left:11px}
+.pwk p.pwk-sub,.pwk footer{font-size:12px;line-height:1.6;color:var(--pale)}
+.pwk footer{text-align:center;border-top:1px solid var(--line);padding-top:12px}
+.pwk p[role=alert]{color:#ffcca3}
+.pwk-meters,.pwk-allies,.pwk-skills{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pwk-meters{gap:20px}
+.pwk-gauge{font-size:12px;color:var(--pale)}
+.pwk-gauge b{color:#f3fbff}
+.pwk-gauge progress{appearance:none;width:100%;display:block;height:6px;border:0;border-radius:10px;overflow:hidden;margin-top:5px;background:#0004;color:var(--accent);accent-color:var(--accent)}
+.pwk-gauge progress::-webkit-progress-bar{background:#0004}
+.pwk-gauge progress::-webkit-progress-value{background:var(--accent);border-radius:10px}
+.pwk-gauge progress::-moz-progress-bar{background:var(--accent)}
+.pwk-gauge:last-child progress{--accent:var(--gold)}
+.pwk-omen{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);color:var(--gold)}
+.pwk-omen b{display:block;font-size:17px}
+.pwk-omen span{font-size:13px;color:var(--accent);text-align:right}
+.pwk-round>p{margin-top:4px}
+.pwk-last{font-size:12px;line-height:1.5;color:var(--pale);margin-top:8px;min-height:36px}
+.pwk-allies,.pwk-grid-3{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.pwk-allies button,.pwk-skills button{display:flex;flex-direction:column;align-items:center;gap:3px;border:1px solid var(--line);border-radius:13px;padding:9px 5px;background:#c4edff0a}
+.pwk-allies button[aria-pressed=true]{background:var(--sky);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.pwk-allies b{font-size:13px}
+.pwk-allies span,.pwk-skills span{font-size:12px;color:var(--accent)}
+.pwk-skills button{background:var(--glow);color:white;min-height:88px;padding:10px 7px}
+.pwk-skills button:disabled{opacity:1;background:#e2ffff08;color:var(--pale)}
+.pwk-skills b{font-size:16px}
+.pwk-skills small{color:#e6f4f4;font-size:12px}
+.pwk-skills button:disabled small{color:var(--pale)}
+.pwk-journal{padding:0 12px}
+.pwk-journal summary{cursor:pointer;line-height:42px;color:var(--pale);font-size:13px}
+.pwk-journal ol{font-size:13px;padding-left:22px;margin:0 0 12px}
+.pwk-journal p,.pwk-journal li{padding-bottom:8px}
+.pwk-result{text-align:center;padding:23px 12px}
+.pwk-result h2{color:var(--gold);font-size:23px;margin-bottom:8px}
+.pwk-result p{margin-top:10px}
+@media(max-width:355px),(max-height:665px){
+ .pwk-inner{gap:8px;padding:8px 10px calc(14px + env(safe-area-inset-bottom,0px))}
+ .pwk header{padding-bottom:0;padding-top:env(safe-area-inset-top,0px);font-size:14px}
+ .pwk-scene{padding:10px 12px;grid-template-columns:minmax(0,1fr) 60px}
+ .pwk-scene .pet-mark{width:60px;height:60px}
+ .pwk-scene.pwk-compact{padding:8px 12px;grid-template-columns:minmax(0,1fr) 43px}
+ .pwk-compact .pet-mark{width:43px;height:43px}
+ .pwk-compact p{font-size:12px}
+ .pwk-panel,.pwk-prize{padding:8px 10px}
+ .pwk-omen{margin-top:6px;padding-top:5px}
+ .pwk-omen b{font-size:15px}
+ .pwk-last{margin-top:4px}
+ .pwk-allies button,.pwk-skills button{padding:6px 4px;gap:1px}
+ .pwk-allies .pet-mark{width:28px;height:28px}
+ .pwk-skills button{min-height:74px}
+ .pwk-picker{gap:7px;padding-block:6px}
+}
+
+/* 护送有四个行动键。矮屏交战时折叠装饰，目标和整组操作尽量同屏。 */
+@media(max-height:650px){
+ .pwk-road .pwk-scene.pwk-compact{display:block}
+ .pwk-road .pwk-compact>div,.pwk-road .pwk-compact>.pet-mark{display:none}
+ .pwk-road .pwk-compact p{margin:0}
+ .pwk-road .pwk-skills{gap:7px}
+}

@@ -17,6 +17,8 @@ export async function makeFixture(tag='play'){
   export * as T from './lib/domain/tarn';
   export {changeTarnExchange,changeTarnRewards} from './lib/domain/tarn-admin';
   export {tarnPet} from './lib/tarn-roster';
+  export {affinityFor} from './lib/domain/pet-catalog';
+  export {createTarnProgress} from './lib/client/tarn-progress';
   export {load,save,readClubSnapshot} from './lib/store';
   export {loadClubState} from './lib/club-maintenance';
   export {club} from './tests/helpers/performance-fixture';

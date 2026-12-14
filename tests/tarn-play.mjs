@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {makeFixture} from './helpers/tarn-fixture.mjs';
+import {verifyDepths} from './helpers/tarn-depths.mjs';
 
 const f=await makeFixture();
 const {route,api,T,db,lead,ally,stored,egg,wallet}=f;
@@ -161,3 +162,5 @@ try{
  }finally{Date.now=oldNow}
  console.log('PASS 落羽潭实战：身份与归属、仓库与蛋、招式快照、三波一次扣费、冷却、羽印、兑换重试和回滚');
 }finally{db.close();delete globalThis.tarnEnv;delete globalThis.tarnUser}
+
+await verifyDepths();

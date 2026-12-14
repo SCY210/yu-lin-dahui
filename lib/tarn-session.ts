@@ -4,6 +4,7 @@ import type {Player} from './domain/types';
 import type {Studio} from './domain/pet-design';
 import type {Profile} from './domain/tarn';
 import type {TarnRewards} from './domain/tarn-rewards';
+import {zoneNames} from './domain/tarn-depths';
 import {loadClubState} from './club-maintenance';
 import {appendTreasureLedger,treasureBalance} from './domain/treasure-ledger';
 import {RequestError} from './request-body';
@@ -14,7 +15,7 @@ import {parseStoredObject,PersistenceError} from './persistence-payload';
 const id=z.string().uuid();
 const code=z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/);
 const petId=z.union([id,code]);
-const enter=z.object({type:z.literal('enter'),id,zone:z.number().int().min(0).max(2),lead:petId,ally:z.union([petId,z.literal('')]),rewardRevision:z.number().int().nonnegative().optional()}).strict();
+const enter=z.object({type:z.literal('enter'),id,zone:z.number().int().min(0).max(zoneNames.length-1),lead:petId,ally:z.union([petId,z.literal('')]),rewardRevision:z.number().int().nonnegative().optional()}).strict();
 const wave=z.object({type:z.literal('wave'),id,wave:z.number().int().min(0).max(2),choice:code.optional(),
  moves:z.array(code).max(80),quit:z.boolean().optional()}).strict();
 const command=z.discriminatedUnion('type',[enter,wave,z.object({type:z.literal('resume')}).strict()]);
@@ -117,9 +118,10 @@ async function start(userId:string,input:Enter,versions:TarnVersions){
   appendTreasureLedger(copy,{playerId:player,kind:'redeem',delta:-rules.fee,at:now,reason:'落羽潭入场',actor:userId,requestId:key});
   // CAS 不符时利用 payload 的 NOT NULL 约束回滚整个批次，包括提交号和羽币流水。
   const guard=raw().prepare(`INSERT INTO settings(id,payload) VALUES(?,CASE WHEN
-   (SELECT payload FROM settings WHERE id=?) IS ? AND EXISTS(SELECT 1 ${membership} AND p.id=?)
+   (SELECT payload FROM settings WHERE id=?) IS ? AND EXISTS(SELECT 1 ${membership} AND p.id=?
+    AND COALESCE(json_extract(c.payload,'$.tarnRewards.revision'),0)=?)
    THEN ? ELSE NULL END) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload`)
-   .bind(keyFor(player),keyFor(player),payload,userId,player,encode(next));
+   .bind(keyFor(player),keyFor(player),payload,userId,player,input.rewardRevision??0,encode(next));
   try{await save(copy,key,previous,[guard]);return view(next,versions)}
   catch(e){
    if(!/UNIQUE constraint failed: commits\.|NOT NULL constraint failed: settings.payload/.test(String(e)))throw e;

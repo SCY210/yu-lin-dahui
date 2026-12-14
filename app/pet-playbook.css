@@ -1,0 +1,12 @@
+.pet-playbook{
+ min-width:0;border:1px solid color-mix(in srgb,currentColor 22%,transparent);border-radius:14px;
+ background:color-mix(in srgb,currentColor 4%,transparent);line-height:1.55;overflow-wrap:anywhere;font-size:14px
+}
+.pet-playbook>summary{cursor:pointer;min-height:44px;padding:11px 13px;font-weight:700;touch-action:manipulation}
+.pet-playbook>summary:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:12px}
+.pet-playbook>dl{margin:0;padding:0 13px 12px;display:grid;gap:8px}
+.pet-playbook>dl>div{display:grid;grid-template-columns:3em minmax(0,1fr);gap:8px}
+.pet-playbook dt{font-weight:700}
+.pet-playbook dd{margin:0}
+.pet-story>.pet-playbook,.pet-dungeon>.pet-playbook{margin:10px 0}
+:is(.ty-root,.pwk) .pet-playbook>summary{color:var(--gold)}
