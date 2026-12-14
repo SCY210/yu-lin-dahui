@@ -62,18 +62,6 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
 .pet-buffs b{display:inline-block;margin-right:6px;padding:0 7px;border-radius:9px;background:color-mix(in srgb,#2c7a6b 14%,transparent);color:#2c7a6b;font-size:12px;font-weight:600}
 .pet-buffs li.locked{color:var(--muted-foreground)}
 .pet-buffs li.locked b{background:var(--border);color:var(--muted-foreground)}
-/* 技能与秘术 (app/pet-skills.tsx) */
-.pk-skills{display:grid;gap:8px}.pk-skills h4{margin:6px 0 0;font-size:14px}.pk-skills h4 small{font-weight:400;color:var(--muted-foreground)}
-.pk-skills .pb-skills li{display:grid;gap:4px}.pk-skills .pet-actions{margin:0}.pk-max{color:#b3372a}
-
-/* 九卷：名称、属性与冷却同排；窄屏按内容换行，不将倍率挤进按钮。 */
-.pk-art-title{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap}
-.pk-art-title small{color:var(--muted-foreground);font-size:12px}
-.pk-skills .pb-skills li[data-scroll=nine]{margin-block:2px;gap:7px;padding:12px;border:1px solid var(--border);border-radius:14px;background:color-mix(in srgb,var(--card) 74%,transparent);color:var(--foreground)}
-.pk-skills .pb-skills li[data-scroll=nine] b{margin:0;padding:0;background:none;color:var(--foreground);font-size:16px}
-.pk-skills [data-scroll=nine] .pk-art-title small:last-child{margin-inline-start:auto}
-.pk-skills [data-scroll=nine] summary{width:fit-content;cursor:pointer;line-height:2;color:var(--muted-foreground)}
-
 /* Tabs under the stage: only the open one is shown. */
 .pet-tabs{display:flex;gap:4px;padding:4px;border-radius:14px;background:color-mix(in srgb,var(--border) 55%,transparent);overflow-x:auto;scrollbar-width:none}
 .pet-tabs button{flex:1 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:40px;padding:6px 10px;border:0;border-radius:10px;background:transparent;color:var(--muted-foreground);font:inherit;font-size:15px;font-weight:600;white-space:nowrap;cursor:pointer}

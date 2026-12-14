@@ -1,4 +1,6 @@
 'use client';
+import {useId,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
+import './pet-skills.css';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {feifeiTrait,feifeiTactic} from '../lib/domain/pet-feifei';
@@ -8,7 +10,7 @@ import {strideNote,rewardNote} from '../lib/client/pet-battle-share';
 import {atlasDefaults,skinDefaults,editKey,crafted} from '../lib/domain/pet-design';
 import type {PetKind} from '../lib/domain/pet-catalog';
 import {isScroll,doubleProtection,scrollConflict} from '../lib/domain/pet-practice-books';
-import {snapshotSkills,baseMissChance,moveElement,adjustSkill,artInfo,hasPuniSeal,puniPassivesAt,skillEffectId,artEffect,artSlots,artsFor,elementOf,isArt,loadoutSize,skillGrowth,skillGrowthOf,skillLevelNote,skillMaxLevel,skillsAt,wisdomCost,type FightStage,type SkillId} from '../lib/domain/pet-battle-rules';
+import {snapshotSkills,baseMissChance,moveElement,adjustSkill,artInfo,hasPuniSeal,puniPassivesAt,skillEffectId,artEffect,artSlots,artsFor,elementOf,isArt,loadoutSize,skillGrowth,skillGrowthOf,skillLevelNote,skillMaxLevel,skillsAt,wisdomCost,type FightStage,type SkillId,type Skill,type ArtId} from '../lib/domain/pet-battle-rules';
 
 /** 技能与秘术 (docs/PET_SKILLS.md) in a pet's panel: each move's level and what the next one costs in 悟道丹, the 秘术 it may
  * learn, and which it carries. 悟道丹 are bought in the 商店 (WisdomCard); the server checks everything again
@@ -22,21 +24,107 @@ const lvOf=(skills:Partial<Record<string,number>>|undefined,id:string)=>Math.min
 
 /** 招式的属性（v48 起克制按招式算）：通用秘术、普通攻击写「无属性」。 */
 const arceusAll=(kind:string,e?:string)=>e&&kind==='arceus'?'全':e;
-const elTag=(e?:string)=><small className="pb-el">{e&&e!=='通用'?e+'系':'无属性'}</small>;
-export function PetSkillPanel({pet,learning,open,busy}:{pet:Pet;learning:Learning|undefined;open:CardContext['open'];busy:boolean}){
- if(pet.stage==='egg')return null;
+const elementName=(e?:string)=>e&&e!=='通用'?e+'系':'无属性';
+const fullCost=Array.from({length:skillMaxLevel-1},(_,i)=>wisdomCost.artUp(i+1)).reduce((sum,cost)=>sum+cost,Number(wisdomCost.learn));
+type Group='native'|'art'|'scroll';
+type Mine=NonNullable<Learning>['pets'][string];
+type Props={pet:Pet;learning:Learning|undefined;open:CardContext['open'];busy:boolean};
+const groupOf=(id:string):Group=>isScroll(id)?'scroll':isArt(id)?'art':'native';
+const moveGroups={scroll:'九卷',art:'秘术',native:'本命'};
+
+// 调校说明末尾已经带冷却。只搬走与当前技能字段完全一致的尾句，保留所有其他机制和数值。
+const cooling=(cd:number)=>cd?'冷却 '+cd:'无冷却';
+function effectBody(move:Skill){
+ const end='，'+cooling(move.cd);
+ return move.effect.endsWith(end)?move.effect.slice(0,-end.length):move.effect;
+}
+
+export function PetSkillPanel(props:Props){
+ return props.pet.stage==='egg'?null:<SkillBook key={props.pet.id} {...props}/>;
+}
+
+function reveal(row:HTMLElement|null|undefined){
+ if(!row)return;
+ row.focus({preventScroll:true});
+ row.scrollIntoView({block:'nearest',behavior:'instant'});
+}
+
+function SkillBook({pet,learning,open,busy}:Props){
+ const prefix=useId(),panel=useRef<HTMLElement>(null),pending=useRef<string|null>(null);
+ const [group,show]=useState<Group>('native');
+ // 只在打开技能、主动找招时定位。不监听滚动，也不在刷新余额或提交确认时跳回顶部。
+ useLayoutEffect(()=>{
+  const book=panel.current;if(!book)return;
+  const portals=book.closest('.pet-body')?.querySelector<HTMLElement>('.pet-portals');
+  const measure=()=>{
+   // 页面本身为全站栏留了 scroll-padding；这里只补背包栏和实际差额，避免重复留白。
+   const reserved=parseFloat(getComputedStyle(book.ownerDocument.documentElement).scrollPaddingTop)||0;
+   book.style.setProperty('--pk-offset',(portals?.offsetHeight??0)-reserved+'px');
+  };
+  measure();book.scrollIntoView({block:'start',behavior:'instant'});
+  if(!portals||typeof ResizeObserver==='undefined')return;
+  const observer=new ResizeObserver(measure);observer.observe(portals);
+  return ()=>observer.disconnect();
+ },[]);
+ useLayoutEffect(()=>{
+  if(!pending.current)return;
+  const row=panel.current?.ownerDocument.getElementById(pending.current);
+  pending.current=null;
+  reveal(row);
+ },[group]);
+ const find=(id:string)=>{
+  const next=groupOf(id);
+  if(next===group){reveal(panel.current?.ownerDocument.getElementById(prefix+'-'+id));return}
+  pending.current=prefix+'-'+id;show(next);
+ };
  const stage=pet.stage as FightStage,mine=learning?.pets[pet.id],held=learning?.wisdom.held??0,pill=learning?.wisdom.name??'悟道丹';
  const studio=learning?.studio,atlas=studio?.atlas??atlasDefaults,skin=studio?.skin??skinDefaults;
  const kind=pet.kind as PetKind,fighter={kind,stage};
  const now=skillsAt(kind,stage),all=skillsAt(kind,'ascend'),slots=artSlots[stage],arts=artsFor(kind,studio,{learned:mine?.arts});
- // 锁定招式按解锁后预览，已解锁的用本阶段的机制。调校范围与实战快照相同。
+ const ordinary=arts.filter(id=>!isScroll(id)),scrolls=arts.filter(isScroll);
  const native=snapshotSkills(kind,'ascend',[],studio);
  const known=mine?.arts??[],equipped=mine?.carried??mine?.equipped??[];
  const up=(id:SkillId,name:string,cost:number,lv:number,what:string)=>open(`修炼${name}`,'petSkillUp',{petId:pet.id,skill:id},[],x=>({petId:x.petId,skill:x.skill}),
-  `用 ${cost} 颗${pill}，把${name}从 Lv.${lv} 修炼到 Lv.${lv+1}：${what}。储物戒里有 ${held} 颗。`);
- const button=(cost:number,label:string,onClick:()=>void,off=false)=><button type="button" className="secondary" disabled={busy||off||!learning||held<cost} onClick={onClick}>{held<cost?`${label} · 要 ${cost} 颗（有 ${held}）`:`${label} · ${cost} 颗`}</button>;
- return <section className="pk-skills" aria-label="技能与秘术">
-  <Loadout pet={pet} stage={stage} mine={mine} open={open} busy={busy}/>
+  `用 ${cost} 颗${pill}，把${name}从 Lv.${lv} 修炼到 Lv.${lv+1}${what?'：'+what:''}。储物戒里有 ${held} 颗。`);
+ const spend=(cost:number,subject:string,level:number,onClick:()=>void)=>{
+  const label=level?'修炼到 Lv.'+(level+1):'学习',short=held<cost;
+  return <button type="button" className="pk-spend" disabled={busy||!mine||short} onClick={onClick} aria-haspopup="dialog"
+   aria-label={(level?'修炼'+subject+'到 Lv.'+(level+1):'学习'+subject)+'，需 '+cost+' 颗'+pill+(short?'，有 '+held+' 颗':'')}>
+    <span>{label}</span><small>{short?'还差 '+(cost-held)+' 颗':cost+' 颗'}</small>
+   </button>;
+ };
+ const special=kind==='arceus'?'五方创世碑':kind==='feifei'?'寄忧':kind==='baize'?'白泽图':kind==='axolotl'?'透明':kind==='puni'?'七道魂印':'';
+ const heldArts=equipped.filter(isArt).length;
+ const renderArt=(id:ArtId)=>{
+  const art=artInfo(id,studio)!,rule=isScroll(id)?undefined:crafted(id)?studio?.arts[id]:studio?.edits[editKey('art',id)];
+  const at=(n:number)=>adjustSkill({id,name:art.name,cd:'cd' in art?art.cd:art.cool??4,effect:artEffect(id,n,undefined,kind,stage)??''},rule,n,fighter);
+  const learnt=known.includes(id),lv=lvOf(mine?.skills,id),on=equipped.includes(id),move=at(learnt?lv:1);
+  const learn=()=>open(`学秘术：${art.name}`,'petArtLearn',{petId:pet.id,art:id},[],x=>({petId:x.petId,art:x.art}),
+   `用 ${wisdomCost.learn} 颗${pill}学会${art.name}（Lv.1：${at(1).effect}；修炼到 Lv.${skillMaxLevel}：${at(skillMaxLevel).effect}）。储物戒里有 ${held} 颗。`);
+  const cost=wisdomCost.artUp(lv);
+  return <SkillRow key={id} prefix={prefix} move={move} element={art.element} level={learnt?lv:undefined} on={on}
+   state={learnt?'已学':slots?'可学':'成年解锁'} label={crafted(id)?art.name+' · 自制':art.name}
+   action={!learnt?slots>0&&spend(wisdomCost.learn,art.name,0,learn):lv<skillMaxLevel?
+    spend(cost,art.name,lv,()=>up(id,art.name,cost,lv,at(lv+1).effect)):<small className="pk-max">已满级</small>}>
+   {kind==='zhulong'&&art.element==='火'&&<small className="pk-legacy">改系前已学 · 可继续使用</small>}
+   {!learnt&&<details className="pk-preview"><summary>满级效果</summary>{effectBody(at(skillMaxLevel))}</details>}
+   {learnt&&stage==='adult'&&!on&&<button type="button" className="pk-equip" disabled={busy} aria-haspopup="dialog"
+    onClick={()=>open(`带上${art.name}`,'petArtEquip',{petId:pet.id,art:id},[],x=>({petId:x.petId,art:x.art}),
+    `成年的灵宠只能带一个秘术进斗法和约战，算在四个携带技能里。换成${art.name}，修炼的等级都保留。`)}>换成这个</button>}
+  </SkillRow>;
+ };
+ return <section className="pk-skills" aria-label="技能与秘术" ref={panel}>
+  <div className="pk-paper">
+   <Loadout pet={pet} stage={stage} mine={mine} open={open} busy={busy} find={find}/>
+   <details className="pk-rules">
+    <summary><span className="pk-balance"><ItemIcon kind="wisdom" size={25}/>{pill}<strong>{held}</strong>颗</span><span>修炼与五行</span></summary>
+    <div className="pk-notes">
+     <p>储物戒里有 {held} 颗{pill}（商店里买）。技能最高 Lv.{skillMaxLevel}。{studio&&'已调校的数值按技能等级显示，不再叠加默认成长。'}{kind==='feifei'?<>本命招式每级伤害 +{pct1(skillGrowthOf(kind).dmg)}%，尾护上限和解忧的回复比例保持不变。</>:kind==='baize'?<>本命招式每升一级，伤害增加 {pct1(skillGrowthOf(kind).dmg)}%，吸血比例保持不变。</>:<>每级伤害和回复 +{pct1(skillGrowthOf(kind).dmg)}%，只防守的招式每级另回复 {pct1(skillGrowth.guardHeal*skillGrowthOf(kind).dmg/skillGrowth.step)}% 气血（每种灵宠按平衡调过）。</>}</p>
+     <p>五行克制按出手那一招的属性算：普通攻击和通用秘术无属性，不克也不被克；秘术按秘术自己的属性；阿尔宙斯的本命招式是全系，举起石板后跟石板。</p>
+     <details><summary>斗法结算 · 以大欺小</summary>看灵宠的亲密等级，不看招式等级，不降低招式伤害。{strideNote}{rewardNote}</details>
+    </div>
+   </details>
+   {special&&<details className="pk-special"><summary>{special} · 机制说明</summary><div className="pk-notes">
   {pet.kind==='arceus'&&<PlateGuide stage={stage} moves={mine?.carried} studio={studio}/>}
   {pet.kind==='feifei'&&<div aria-label="忘忧朏朏的尾护和忧值"><h4>寄忧 · 被动</h4>
    <p className="pet-note">{feifeiTrait}</p>
@@ -49,53 +137,93 @@ export function PetSkillPanel({pet,learning,open,busy}:{pet:Pet;learning:Learnin
   {pet.kind==='axolotl'&&<p className="pet-note"><b>透明</b>　{skin.threshold?'成年起，气血首次低于 '+skin.threshold+'% 时透明两回合，每回合回复气血上限的 '+skin.heal+'%。':'已停用'}</p>}
   {pet.kind==='puni'&&<div aria-label="七道被动魂印"><h4>七道魂印 · 被动</h4><p className="pet-note">随成长自动解锁、自动触发，不占四个主动技能位，不消耗悟道丹。以下为本站回合机制的适配效果。</p>
    <ul className="pb-skills">{puniPassivesAt().map(s=>{const active=hasPuniSeal({kind:'puni',stage},s.id);return <li key={s.id} className={active?'':'locked'}><b>{s.name}魂印</b>{s.effect}{!active?`（${s.stage==='adult'?'成年':'化形'}解锁）`:' · 已觉醒'}</li>})}</ul></div>}
-  <details className="pet-note"><summary>斗法结算 · 以大欺小</summary>看灵宠的亲密等级，不看招式等级，不降低招式伤害。{strideNote}{rewardNote}</details>
-  <p className="pet-note">五行克制按出手那一招的属性算：普通攻击和通用秘术无属性，不克也不被克；秘术按秘术自己的属性；阿尔宙斯的本命招式是全系，举起石板后跟石板。</p>
-  <p className="pet-note">储物戒里有 {held} 颗{pill}（商店里买）。技能最高 Lv.{skillMaxLevel}。{studio&&'已调校的数值按技能等级显示，不再叠加默认成长。'}{pet.kind==='feifei'?<>本命招式每级伤害 +{pct1(skillGrowthOf('feifei').dmg)}%，尾护上限和解忧的回复比例保持不变。</>:pet.kind==='baize'?'本命招式每升一级，伤害增加 10%，吸血比例保持不变。':<>每级伤害和回复 +{pct1(skillGrowthOf(pet.kind as never).dmg)}%，只防守的招式每级另回复 {pct1(skillGrowth.guardHeal*skillGrowthOf(pet.kind as never).dmg/skillGrowth.step)}% 气血（每种灵宠按平衡调过）。</>}</p>
-  <ul className="pb-skills">{all.map(preview=>{const current=now.find(x=>x.id===preview.id),s=current??preview,open_=!!current,lv=lvOf(mine?.skills,s.id),max=lv>=skillMaxLevel,passive=skillEffectId(s.id)==='rebirth',rule=native?.[s.id],note=rule?'':skillLevelNote(lv,s.id,s.cd,pet.kind as never),cost=wisdomCost.up(lv);
-   return <li key={s.id} className={open_?'':'locked'}><b>{s.name}{open_&&!passive?` Lv.${lv}`:''}</b>{!passive&&elTag(arceusAll(pet.kind,moveElement({kind:pet.kind as never,stage},s.id)))}{adjustSkill(s,rule,lv,fighter).effect}{note?`（${note}）`:''}{!open_?`（${skillsAt(pet.kind as never,'adult').some(x=>x.id===s.id)?'成年':'化形'}解锁）`:''}
-    {open_&&!passive&&!max&&<div className="pet-actions">{button(cost,`修炼到 Lv.${lv+1}`,()=>up(s.id,s.name,cost,lv,rule?adjustSkill(s,rule,lv+1,fighter).effect:skillLevelNote(lv+1,s.id,s.cd,pet.kind as never)))}</div>}
-    {open_&&!passive&&max&&<small className="pk-max">已满级</small>}</li>})}</ul>
-  <h4>秘术 <small>{slots?`${elementOf(pet.kind as never)}系和通用的可以学，${stage==='adult'?'成年最多带 1 个':'化形最多带 2 个'}，算在四个携带技能里`:'成年以后才能学'}</small></h4>
-  <details className="pet-note"><summary>九卷秘术 · 如何配招</summary>
-   <p>从学习到满级共 17 颗悟道丹。学会后在「换技能」里携带，下一场斗法或约战生效，也可先去演武免费试招。</p>
-   <p>{scrollConflict}。重击压回响，御势接重击，伏印的回响绕过御势。换宠、倒下或重生会解除伏印。</p>
-   <p>首领战和落羽潭自动用本命补位，不改变已选技能。</p>
-  </details>
-  <ul className="pb-skills">{arts.map(id=>{const art=artInfo(id,studio)!,rule=isScroll(id)?undefined:crafted(id)?studio?.arts[id]:studio?.edits[editKey('art',id)];
-   const effectAt=(n:number)=>adjustSkill({id,name:art.name,cd:('cd' in art?art.cd:art.cool??4),effect:artEffect(id,n,undefined,kind,stage)??''},rule,n,fighter).effect;
-   const learnt=known.includes(id),lv=lvOf(mine?.skills,id),on=equipped.includes(id);
-   const learn=()=>open(`学秘术：${art.name}`,'petArtLearn',{petId:pet.id,art:id},[],x=>({petId:x.petId,art:x.art}),`用 ${wisdomCost.learn} 颗${pill}学会${art.name}（Lv.1：${effectAt(1)}；修炼到 Lv.5：${effectAt(5)}）。储物戒里有 ${held} 颗。`);
-   const upArt=()=>up(id,art.name,wisdomCost.artUp(lv),lv,effectAt(lv+1));
-   return <li key={id} className={learnt?'':'locked'} data-scroll={isScroll(id)?'nine':undefined}>
-    <div className="pk-art-title"><b>{art.name}{crafted(id)?' · 自制':''}{learnt?` Lv.${lv}`:''}</b>{elTag(art.element)}
-     {isScroll(id)&&<small>九卷 · 冷却 4</small>}{learnt&&slots?<small>{on?'带着':'没带'}</small>:null}</div>
-    {pet.kind==='zhulong'&&art.element==='火'&&<small>改系前已学 · 可继续使用</small>}
-    {effectAt(learnt?lv:1)}
-    {!learnt&&(isScroll(id)?<details><summary>满级效果</summary>{effectAt(skillMaxLevel)}</details>:`（满级：${effectAt(skillMaxLevel)}）`)}
-    <div className="pet-actions">
-     {!learnt&&slots>0&&button(wisdomCost.learn,'学习',learn)}
-     {learnt&&lv<skillMaxLevel&&button(wisdomCost.artUp(lv),`修炼到 Lv.${lv+1}`,upArt)}
-     {learnt&&lv>=skillMaxLevel&&<small className="pk-max">已满级</small>}
-     {learnt&&stage==='adult'&&!on&&<button type="button" className="ghost" disabled={busy} onClick={()=>open(`带上${art.name}`,'petArtEquip',{petId:pet.id,art:id},[],x=>({petId:x.petId,art:x.art}),`成年的灵宠只能带一个秘术进斗法和约战，算在四个携带技能里。换成${art.name}，修炼的等级都保留。`)}>换成这个</button>}
-    </div></li>})}</ul>
+   </div></details>}
+  </div>
+  <div className="pk-library">
+   <div className="pk-groups" role="group" aria-label="技能分组">
+    {([['native','本命招式'],['art','常规秘术'],['scroll','九卷秘术']] as const).map(([tab,label])=>
+     <button type="button" key={tab} aria-pressed={tab===group} aria-controls={prefix+'-'+tab} onClick={()=>show(tab)}>{label}</button>)}
+   </div>
+   <ul hidden={group!=='native'} className="pk-list" id={prefix+'-native'} aria-label="本命招式">{all.map(preview=>{
+    const current=now.find(x=>x.id===preview.id),s=current??preview,lv=lvOf(mine?.skills,s.id);
+    const passive=skillEffectId(s.id)==='rebirth',rule=native?.[s.id],move=adjustSkill(s,rule,lv,fighter);
+    const note=rule?'':skillLevelNote(lv,s.id,s.cd,kind),cost=wisdomCost.up(lv);
+    const locked=!current?(skillsAt(kind,'adult').some(x=>x.id===s.id)?'成年':'化形')+'解锁':'';
+    return <SkillRow key={s.id} prefix={prefix} move={move} label={s.name} passive={passive}
+     element={arceusAll(kind,moveElement(fighter,s.id))} level={current&&!passive?lv:undefined} note={note}
+     on={!!mine?.carried?.includes(s.id)} state={locked|| (passive?'被动':'')}
+     action={current&&!passive&&(lv>=skillMaxLevel?<small className="pk-max">已满级</small>:
+      spend(cost,s.name,lv,()=>up(s.id,s.name,cost,lv,rule?adjustSkill(s,rule,lv+1,fighter).effect:skillLevelNote(lv+1,s.id,s.cd,kind))))}/>;
+   })}</ul>
+   {(['art','scroll'] as const).map(tab=>{
+    const list=tab==='scroll'?scrolls:ordinary;
+    return <div key={tab} hidden={group!==tab} id={prefix+'-'+tab}>
+     <details className="pk-guide">
+      <summary><span className="pk-count">{slots?<><span>本组已学 {list.filter(id=>known.includes(id)).length}/{list.length}</span><span>共带 {heldArts}/{slots}</span></>:'成年以后才能学'}</span>配招规则</summary>
+      <p>{elementOf(kind)}系和通用的可以学，成年最多带 {artSlots.adult} 个，化形最多带 {artSlots.ascend} 个，算在四个携带技能里。</p>
+      <p>从学习到满级共 {fullCost} 颗{pill}。学会后在「换技能」里携带，下一场斗法或约战生效，也可先去演武免费试招。</p>
+      <p>{scrollConflict}。重击压回响，御势接重击，伏印的回响绕过御势。换宠、倒下或重生会解除伏印。</p>
+      <p>首领战和落羽潭自动用本命补位，不改变已选技能。</p>
+     </details>
+     <ul className="pk-list" aria-label={tab==='scroll'?'九卷秘术':'常规秘术'}>{list.map(renderArt)}</ul>
+    </div>;
+   })}
+  </div>
  </section>;
 }
 
+function SkillRow({prefix,move,label,element,passive,level,on,state,note,action,children}:{
+ prefix:string;move:Skill;label:string;element?:string;passive?:boolean;level?:number;on:boolean;state:string;note?:string;action:ReactNode;children?:ReactNode;
+}){
+ return <li id={prefix+'-'+move.id} data-skill={move.id} data-scroll={isScroll(move.id)?'nine':undefined}
+  data-carried={on||undefined} className="pk-row" tabIndex={-1} aria-labelledby={prefix+'-'+move.id+'-name'}>
+  <div className="pk-title" id={prefix+'-'+move.id+'-name'}>
+   <b>{label}{level&&<small> Lv.{level}</small>}</b>
+   {!passive&&<><small className="pk-element" data-element={element}>{elementName(element)}</small><small className="pk-cool">{cooling(move.cd)}</small></>}
+   {on&&!passive?<small className="pk-on">已带</small>:state?<small className="pk-state">{state}</small>:null}
+  </div>
+  <div className="pk-effect">{effectBody(move)}{note&&<span>（{note}）</span>}</div>
+  {action&&<div className="pk-action">{action}</div>}
+  {children}
+ </li>;
+}
+
 /** 携带技能 (rules v20; v25: 普通攻击 can be swapped out too): at most four moves into 斗法 and 约战, picked by 换技能. */
-function Loadout({pet,stage,mine,open,busy}:{pet:Pet;stage:FightStage;mine:NonNullable<Learning>['pets'][string]|undefined;open:CardContext['open'];busy:boolean}){
+function Loadout({pet,stage,mine,open,busy,find}:{pet:Pet;stage:FightStage;mine:Mine|undefined;find:(id:string)=>void;open:CardContext['open'];busy:boolean}){
  const carried=mine?.carried,choices=mine?.choices??[];if(!carried?.length)return null;
- const names=new Map<string,string>([...skillsAt(pet.kind as never,stage).map(s=>[s.id,s.name] as [string,string]),...choices.map(c=>[c.id,c.name] as [string,string])]);
+ const names=new Map<string,string>([...skillsAt(pet.kind as PetKind,stage).map(s=>[s.id,s.name] as [string,string]),...choices.map(c=>[c.id,c.name] as [string,string])]);
  const rest=Math.min(loadoutSize,choices.length),slots=artSlots[stage];
- const swap=()=>open('换技能','petLoadout',{petId:pet.id,moves:carried},[{key:'moves',label:`带哪 ${rest} 个（普通攻击也可以不带）`,type:'checklist',options:choices.map(c=>[c.id,c.name+(isArt(c.id)?'（秘术）':'')])}],
+ const caption=(id:SkillId)=>skillEffectId(id)==='rebirth'?'被动':moveGroups[groupOf(id)]+' Lv.'+lvOf(mine?.skills,id);
+ const swap=()=>open('换技能','petLoadout',{petId:pet.id,moves:carried},[{key:'moves',label:`带哪 ${rest} 个（普通攻击也可以不带）`,type:'checklist',
+  options:choices.map(c=>[c.id,c.name+(isArt(c.id)?'（秘术）':'')]),
+  optionView:id=>{
+   const choice=choices.find(c=>c.id===id);
+   return choice&&<span className="pk-pick"><b>{choice.name}</b><small>{caption(choice.id)}</small></span>;
+  }}],
   x=>{const moves=(x.moves as string[]|undefined)??[];
    if(!moves.length)throw new Error('至少选一个');if(moves.length>loadoutSize)throw new Error(`最多选 ${loadoutSize} 个`);
    if(moves.filter(m=>isArt(m)).length>slots)throw new Error(`${stage==='adult'?'成年':'现在'}最多带 ${slots} 个秘术`);
    if(doubleProtection(moves))throw new Error(scrollConflict);
    return {petId:x.petId,moves}},
-  `每只灵宠斗法和约战最多带 ${loadoutSize} 个技能，自己选，普通攻击也可以换掉；四个都在冷却时，它会本能地普通攻击一下。选不满 ${loadoutSize} 个的按顺序补上。${slots?`秘术也算在里面，${stage==='adult'?'成年最多带 1 个':'化形最多带 2 个'}。${stage==='ascend'?scrollConflict+'。':''}`:''}换技能不花悟道丹，修炼的等级都保留，下一场起生效。`);
- return <div className="pk-loadout"><p className="pet-note"><b>携带技能 {carried.length}/{loadoutSize}</b>：{carried.map(id=>names.get(id)??id).join('、')}</p>
-  {choices.length>loadoutSize&&<div className="pet-actions"><button type="button" className="secondary" disabled={busy} onClick={swap}>换技能</button></div>}</div>;
+  `斗法和约战最多带 ${loadoutSize} 个技能，普通攻击也可以换掉。${slots?`其中最多 ${slots} 个秘术。${stage==='ascend'?scrollConflict+'。':''}`:''}未选满按顺序补齐，全在冷却时自动普攻。换技能免费，保留等级，下一场生效。`);
+ return <div className="pk-loadout">
+  <div className="pk-loadhead">
+   <h4>携带技能 <span>{carried.length}/{loadoutSize}</span></h4>
+   {choices.length>loadoutSize?<button type="button" disabled={busy} aria-haspopup="dialog" onClick={swap}>
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7">
+     <path d="M3 6h14l-4-4m4 12H3l4 4"/>
+    </svg>换技能</button>:<small>自动携带</small>}
+  </div>
+  <div className="pk-slots" role="group" aria-label="已携带，点按查看招式">
+   {Array.from({length:loadoutSize},(_,i)=>{
+    const id=carried[i];if(!id)return <span key={i}>空位</span>;
+    const name=names.get(id)??id;
+    return <button type="button" key={id} onClick={()=>find(id)} data-group={groupOf(id)} aria-label={'查看'+name+'，'+caption(id)}>
+     <b>{name}</b><small>{caption(id)}</small>
+    </button>;
+   })}
+  </div>
+ </div>;
 }
 
 /** 悟道丹 in the 商店: bought and kept, like 回春丹 and 还魂丹; spent in each pet's 技能 panel. */

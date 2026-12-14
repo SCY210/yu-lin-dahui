@@ -8,50 +8,76 @@ await build({stdin:{contents:"export {PetSkillPanel,WisdomCard} from './app/pet-
 const {PetSkillPanel,WisdomCard,Studio}=await import(pathToFileURL(resolve('.test-output/pet-skills-ui.mjs')).href);
 const prior=globalThis.IS_REACT_ACT_ENVIRONMENT;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n)?n.map(text).join(''):n?.children?.map(text).join('')??'';
-let ui;const opened=[];const open=(title,action,payload,fields,map,note)=>opened.push({title,action,payload,fields,mapped:map(payload),note});
+let ui;const opened=[];const open=(title,action,payload,fields,map,note)=>opened.push({title,action,payload,fields,map,mapped:map(payload),note});
 const buttons=()=>ui.root.findAllByType('button'),button=s=>buttons().find(b=>text(b).includes(s)),page=()=>text(ui.toJSON());
+const skill=id=>ui.root.findByProps({'data-skill':id});
+const spend=id=>skill(id).findByProps({className:'pk-spend'});
+const effect=id=>text(skill(id).findByProps({className:'pk-effect'}));
+const cooling=id=>text(skill(id).findByProps({className:'pk-cool'}));
 const learning=(held,pets)=>({wisdom:{name:'悟道丹',price:30,held,limit:60},owner:false,pets});
 try{
  const fox={id:'f1',kind:'fire',stage:'adult'};
  await act(()=>{ui=renderer.create(React.createElement(PetSkillPanel,{pet:fox,learning:learning(5,{f1:{skills:{foxfire:5,spark:2,sanmei:2},arts:['sanmei'],artOn:'sanmei',equipped:['sanmei']}}),open,busy:false}))});
  assert.ok(page().includes('储物戒里有 5 颗悟道丹'));
  assert.ok(page().includes('狐火 Lv.5')&&page().includes('伤害 +22%')&&page().includes('已满级'),page());assert.ok(page().includes('每级伤害和回复 +5.5%'),'the growth of this kind is said (v22)');
- assert.ok(page().includes('火星 Lv.2'));assert.ok(page().includes('浴火火系回复 10% 气血，下一击 ×2（化形解锁）'),'a locked move shows what it does and when it opens');assert.ok(page().includes('浴火')&&page().includes('化形解锁'),'locked moves greyed with the stage that opens them');
- await act(()=>button('修炼到 Lv.3 · 2 颗').props.onClick());
+ assert.ok(page().includes('火星 Lv.2'));assert.ok(text(skill('ember')).includes('浴火火系冷却 4化形解锁回复 10% 气血，下一击 ×2'),'a locked move shows what it does and when it opens');assert.ok(page().includes('浴火')&&page().includes('化形解锁'),'locked moves greyed with the stage that opens them');
+ assert.equal(spend('spark').props['aria-label'],'修炼火星到 Lv.3，需 2 颗悟道丹');
+ assert.equal(skill('ember').findAllByType('button').length,0);
+ assert.equal(skill('foxfire').findAllByType('button').length,0);
+ assert.equal(cooling('basic'),'无冷却');
+ await act(()=>spend('spark').props.onClick());
  assert.deepEqual(opened.at(-1).mapped,{petId:'f1',skill:'spark'});assert.equal(opened.at(-1).action,'petSkillUp');assert.match(opened.at(-1).note,/用 2 颗悟道丹，把火星从 Lv.2 修炼到 Lv.3/);
- assert.ok(page().includes('三昧真火 Lv.2')&&page().includes('带着'));
- await act(()=>button('学习 · 3 颗').props.onClick());assert.deepEqual(opened.at(-1).mapped,{petId:'f1',art:'pojun'});assert.equal(opened.at(-1).action,'petArtLearn');
+ assert.ok(page().includes('三昧真火 Lv.2')&&text(skill('sanmei')).includes('已带'));
+ await act(()=>spend('pojun').props.onClick());assert.deepEqual(opened.at(-1).mapped,{petId:'f1',art:'pojun'});assert.equal(opened.at(-1).action,'petArtLearn');
  assert.ok(!page().includes('玄冰封'),'只列本系和通用秘术');
- assert.ok(page().includes('烬痕火系')&&page().includes('九卷 · 冷却 4')&&page().includes('共 17 颗悟道丹'));
+ assert.ok(page().includes('烬痕火系')&&cooling('scrollAsh')==='冷却 4'&&page().includes('共 17 颗悟道丹'));
  assert.ok(page().includes('不动明王、揽岳、流沙阵、漱玉只能选一本'));
- assert.equal(button('修炼到 Lv.3 · 3 颗').props.disabled,false,'三昧真火 Lv.2→3 takes 3');
+ assert.equal(spend('sanmei').props.disabled,false);
+ assert.equal(spend('sanmei').props['aria-label'],'修炼三昧真火到 Lv.3，需 3 颗悟道丹');
+ const jump=async name=>{
+  const b=button(name);await act(()=>b.props.onClick());
+  assert.equal(b.props['aria-pressed'],true);
+  assert.equal(ui.root.findByProps({id:b.props['aria-controls']}).props.hidden,false);
+  assert.equal(buttons().filter(x=>x.props['aria-pressed']===true).length,1);
+ };
+ await jump('常规秘术');await jump('九卷秘术');await jump('本命招式');
+ assert.equal(opened.length,2,'分组切换不发指令');
  // learnt both: a grown pet switches which one it carries; too few pills: the buttons say so
  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:fox,learning:learning(1,{f1:{skills:{sanmei:2,pojun:1},arts:['sanmei','pojun'],artOn:'sanmei',equipped:['sanmei']}}),open,busy:false})));
  await act(()=>button('换成这个').props.onClick());assert.deepEqual(opened.at(-1).mapped,{petId:'f1',art:'pojun'});assert.equal(opened.at(-1).action,'petArtEquip');
- assert.ok(button('要 3 颗（有 1）').props.disabled);
+ assert.ok(spend('sanmei').props.disabled);
+ assert.equal(spend('sanmei').props['aria-label'],'修炼三昧真火到 Lv.3，需 3 颗悟道丹，有 1 颗');
+ assert.match(text(spend('sanmei')),/还差 2 颗/);
  assert.match(page(),/斗法结算 · 以大欺小.*不看招式等级.*胜利羽币折扣.*每高满 3 级.*30 个百分点.*3–5 级 70%.*6–8 级 40%.*9–11 级 10%.*12 级及以上为 0/);
  // 携带技能: four at most; from v25 换技能 picks all four, 普通攻击 among them (or not)
  const choices=[{id:'basic',name:'抓挠'},{id:'spark',name:'火星'},{id:'foxfire',name:'狐火'},{id:'ember',name:'浴火'},{id:'sanmei',name:'三昧真火'},{id:'pojun',name:'破军'}];
  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{...fox,stage:'ascend'},learning:learning(1,{f1:{skills:{},arts:['sanmei','pojun'],artOn:'sanmei',equipped:['sanmei'],carried:['basic','foxfire','ember','sanmei'],choices}}),open,busy:false})));
- assert.ok(page().includes('携带技能 4/4')&&page().includes('抓挠、狐火、浴火、三昧真火'),page());
- assert.ok(page().includes('破军')&&page().includes('没带'),'a 秘术 left out says so');
+ assert.ok(page().includes('携带技能 4/4'));
+ assert.deepEqual(ui.root.findByProps({className:'pk-slots'}).findAllByType('b').map(text),['抓挠','狐火','浴火','三昧真火']);
+ assert.ok(text(skill('pojun')).includes('已学')&&!skill('pojun').props['data-carried'],'a 秘术 left out says so');
  await act(()=>button('换技能').props.onClick());
  assert.equal(opened.at(-1).action,'petLoadout');assert.deepEqual(opened.at(-1).mapped,{petId:'f1',moves:['basic','foxfire','ember','sanmei']});
  assert.deepEqual(opened.at(-1).fields[0].options.map(o=>o[1]),['抓挠','火星','狐火','浴火','三昧真火（秘术）','破军（秘术）']);
  assert.match(opened.at(-1).note,/最多带 4 个技能/);assert.match(opened.at(-1).note,/普通攻击也可以换掉/);
+ const map=opened.at(-1).map;
+ assert.throws(()=>map({moves:[]}),/至少选一个/);
+ assert.throws(()=>map({moves:choices.slice(0,5).map(c=>c.id)}),/最多选 4 个/);
+ assert.throws(()=>map({moves:['basic','scrollHold','scrollSand']}),/只能选一本/);
+ assert.throws(()=>map({moves:['pojun','scrollHold','scrollWave']}),/最多带 2 个秘术/);
+ assert.deepEqual(map({petId:'f1',moves:['foxfire','ember','sanmei','scrollWave']}),{petId:'f1',moves:['foxfire','ember','sanmei','scrollWave']});
  const zl={id:'zl',kind:'zhulong',stage:'ascend'};
  const renderZl=arts=>act(()=>ui.update(React.createElement(PetSkillPanel,{pet:zl,learning:learning(9,{zl:{skills:{sanmei:3},arts}}),open,busy:false})));
  await renderZl([]);
  assert.ok(!page().includes('三昧真火'));
  assert.match(page(),/移晷 Lv.1无属性.*启明 Lv.1水系.*闭晦 Lv.1水系.*日月同辉 Lv.1水系/);
  assert.match(page(),/水系和通用的可以学.*玄冰封水系/);
- await act(()=>button('学习 · 3 颗').props.onClick());assert.deepEqual(opened.at(-1).mapped,{petId:'zl',art:'xuanbing'});
- await renderZl(['sanmei']);assert.match(page(),/三昧真火 Lv.3火系没带改系前已学 · 可继续使用.*玄冰封水系/);
+ await act(()=>spend('xuanbing').props.onClick());assert.deepEqual(opened.at(-1).mapped,{petId:'zl',art:'xuanbing'});
+ await renderZl(['sanmei']);assert.match(page(),/三昧真火 Lv.3火系冷却 4已学.*改系前已学 · 可继续使用.*玄冰封水系/);
  // 白虎的技能面板和学习确认都要显示第 35 版实际倍率。
  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'t',kind:'tiger',stage:'adult'},learning:learning(9,{t:{skills:{},arts:[],artOn:null,equipped:[]}}),open,busy:false})));
  assert.ok(page().includes('两回合受伤减半，下一击 ×1.6'));
  assert.ok(page().includes('伤害 ×1.7，无视防御')&&page().includes('伤害 ×2.38，无视防御'));
- await act(()=>button('学习 · 3 颗').props.onClick());
+ await act(()=>spend('shenlei').props.onClick());
  assert.equal(opened.at(-1).mapped.art,'shenlei');
  assert.match(opened.at(-1).note,/×1\.7，无视防御.*×2\.38，无视防御/);
  // 万象石板的转系不改变可学秘术；阶段和配招影响本场的破障。
@@ -68,21 +94,21 @@ try{
  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'b',kind:'baize',stage:'ascend'},learning:learning(9,{b:{skills:{reveal:5,siphon:4,edict:2},arts:[]}}),open,busy:false})));
  for(const name of ['照骨 Lv.5','归元印 Lv.4','万象天诛 Lv.2','伤害 +40%','观微','减少 15%','伤害提高 35%','60%'])assert.ok(page().includes(name),name);
  assert.ok(!page().includes('瑞兽不灭')&&!page().includes('昆仑神火'));
- await act(()=>button('修炼到 Lv.3 · 2 颗').props.onClick());
+ await act(()=>spend('edict').props.onClick());
  assert.equal(opened.at(-1).mapped.skill,'edict');
  // 宗主调校不是在原招前拼一段更新日志：普通成员看到当前值，确认修炼时看到下一级。
  const adjusted=async(kind,edits,stage='ascend',skills={})=>act(()=>ui.update(React.createElement(PetSkillPanel,{
   pet:{id:'demo',kind,stage},learning:{...learning(10,{demo:{skills,arts:[]}}),studio:{revision:1,arts:{},edits}},open,busy:false})));
  await adjusted('dijiang',{'dijiang/soar':{replace:false,power:1},'dijiang/swallow':{replace:false,power:1.5,cool:2},
   'dijiang/nine':{replace:false,power:1.8,power5:2.4,heal:5,heal5:15,cool:3},'art/wanjian':{replace:false,power:.45,power5:1.25}});
- assert.match(page(),/回风舞 Lv.1风系伤害 ×1，躲开对方下一次攻击/);
- assert.match(page(),/和鸣 Lv.1风系伤害 ×1.5，回复造成伤害一半的气血，冷却 2/);
- assert.match(page(),/天山鼓震 Lv.1风系伤害 ×1.8，回复气血上限的 5%，冷却 3/);
+ assert.match(text(skill('soar')),/回风舞 Lv.1风系/);assert.equal(effect('soar'),'伤害 ×1，躲开对方下一次攻击');
+ assert.match(text(skill('swallow')),/和鸣 Lv.1风系/);assert.equal(effect('swallow'),'伤害 ×1.5，回复造成伤害一半的气血');assert.equal(cooling('swallow'),'冷却 2');
+ assert.match(text(skill('nine')),/天山鼓震 Lv.1风系/);assert.equal(effect('nine'),'伤害 ×1.8，回复气血上限的 5%');assert.equal(cooling('nine'),'冷却 3');
  assert.doesNotMatch(page(),/原招说明|数值以调整为准|宗主调整 ·|抢先出手|伤害 ×(?:0\.6|1\.3|1\.7)(?!\d)/);
  const row=ui.root.findAllByType('li').find(n=>text(n).startsWith('天山鼓震'));
  await act(()=>row.findByType('button').props.onClick());
  assert.equal(opened.at(-1).mapped.skill,'nine');assert.match(opened.at(-1).note,/伤害 ×1.95，回复气血上限的 7.5%，冷却 3/);
- await act(()=>button('学习 · 3 颗').props.onClick());
+ await act(()=>spend('wanjian').props.onClick());
  assert.match(opened.at(-1).note,/Lv.1：连击 4 次，每次伤害 ×0.45；修炼到 Lv.5：连击 4 次，每次伤害 ×1.25/);
  await adjusted('arceus',{'arceus/jade':{replace:false,power:1.35}});
  assert.match(page(),/召唤石碑攻击一次，伤害 ×1.35/);assert.doesNotMatch(page(),/×0.85/);
@@ -111,8 +137,30 @@ try{
  const studio={revision:1,arts:{[custom]:{...made.rule,active:true,name:made.name,element:made.element}},edits:{}};
  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:fox,learning:{...learning(10,{f1:{skills:{},arts:[]}}),studio},open,busy:false})));
  assert.ok(page().includes('落霞印 · 自制')&&page().includes('追加一击 ×0.7')&&page().includes('85%'));
- await act(()=>buttons().filter(b=>text(b).includes('学习 · 3 颗')).at(-1).props.onClick());
+ await act(()=>spend(custom).props.onClick());
  assert.equal(opened.at(-1).mapped.art,custom);
+ await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:fox,learning:{...learning(10,{f1:{skills:{},arts:[]}}),studio:{...studio,arts:{[custom]:{...studio.arts[custom],active:false}}}},open,busy:false})));
+ assert.ok(!page().includes('落霞印'),'停用秘术不可学习');
+ // 各只只列本系及通用的卷，不靠固定展示列表绕过权限。普通/宗主同一确认流程。
+ const seen=new Set();
+ for(const [kind,specific] of [['fire','scrollAsh'],['tiger','scrollRift'],['turtle','scrollSand'],['zhulong','scrollJade'],['dijiang','scrollGoose']]){
+  for(const owner of [true,false]){
+   const cfg={...learning(7,{x:{arts:[],skills:{}}}),owner};
+   const props={pet:{id:'x',kind,stage:'adult'},learning:cfg,open,busy:false};
+   await act(()=>ui.update(React.createElement(PetSkillPanel,props)));
+   await jump('九卷秘术');
+   const ids=ui.root.findAllByProps({'data-scroll':'nine'}).map(n=>n.props['data-skill']);
+   assert.deepEqual(ids.sort(),['scrollMountain','scrollHold','scrollWave','scrollBell',specific].sort());
+   for(const id of ids)seen.add(id);
+   assert.match(text(skill(specific)),/可学/);assert.equal(spend(specific).props.disabled,false);
+   await act(()=>spend(specific).props.onClick());assert.deepEqual(opened.at(-1).mapped,{petId:'x',art:specific});
+   await act(()=>ui.update(React.createElement(PetSkillPanel,{...props,busy:true})));
+   assert.equal(spend(specific).props.disabled,true);
+  }
+ }
+ assert.equal(seen.size,9);
+ await adjusted('turtle',{'turtle/coil':{replace:false,cool:0}},'adult');assert.equal(cooling('coil'),'无冷却');
+ assert.match(effect('coil'),/中毒 3 回合/);assert.doesNotMatch(effect('coil'),/冷却/);
  // a baby: two moves, no 秘术 yet
  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'b',kind:'water',stage:'baby'},learning:learning(9,{b:{skills:{},arts:[],artOn:null,equipped:[]}}),open,busy:false})));
  assert.ok(page().includes('成年以后才能学'));assert.ok(!button('学习'));

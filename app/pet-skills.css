@@ -1,0 +1,129 @@
+/* 技能谱只使用背包栏的宽度；横屏时右侧栏独立滚动。 */
+.pet-panel>.pet-info button{min-height:44px}
+.pk-skills{
+ --pk-ink:var(--foreground,#243d34);--pk-muted:var(--muted-foreground,#625f54);
+ --pk-paper:var(--card,#fffdf6);--pk-line:var(--border,#dfdccf);
+ --pk-jade:#275c4d;--pk-soft:#e7f0e8;--pk-gold:#826037;--pk-sand:#f6ead5;
+ --pk-clear:calc(var(--club-switch-height,0px) + var(--pk-offset,0px) + 10px);
+ container:skillbook / inline-size;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;
+ scroll-margin-block-start:calc(var(--pk-clear) + 52px);color:var(--pk-ink);font-size:14px;line-height:1.5;
+ font-variant-numeric:tabular-nums;overflow-wrap:anywhere
+}
+html[data-pet-landscape] .pk-skills{--pk-clear:5px;scroll-margin-block-start:0}
+.pk-skills [hidden]{display:none}
+.pk-skills :is(summary,button,.pk-row){scroll-margin-block:var(--pk-clear) 12px}
+.pk-skills :is(summary,button){min-width:0;min-height:44px;cursor:pointer;font:inherit;line-height:1.33;touch-action:manipulation}
+.pk-skills :is(summary,button):focus-visible{outline:2px solid var(--pk-jade);outline-offset:-2px}
+.pk-skills button:disabled{cursor:default}
+.pk-skills .pk-paper,.pk-library{border:1px solid var(--pk-line);border-radius:16px;background:var(--pk-paper);min-width:0}
+.pk-loadout{
+ color:#fffaf0;position:relative;isolation:isolate;overflow:hidden;margin:-1px -1px 0;
+ border-radius:16px 16px 0 0;padding:4px 10px 10px;
+ background:radial-gradient(ellipse at 12% 90%,#42725a,transparent 70%),linear-gradient(120deg,#245541,#183f37)
+}
+.pk-loadout::after,.pk-loadout::before{
+ content:"";position:absolute;z-index:-1;pointer-events:none;width:210px;height:150px;border:1px solid #f1dc9c36;
+ border-radius:50%;box-shadow:0 0 0 5px #f1dc9c0b,0 0 0 10px #f1dc9c0a,0 0 0 15px #f1dc9c0a;
+ right:27%;top:-98px;transform:rotate(-17deg)
+}
+.pk-loadout::after{right:-22%;top:28px;transform:rotate(8deg)}
+.pk-loadhead,.pk-loadhead h4,.pk-loadhead button,.pk-balance,.pk-skills summary,.pk-count,.pk-title{display:flex;align-items:center}
+.pk-loadhead{justify-content:space-between;gap:6px;min-height:46px;padding:0 3px}
+.pk-loadhead h4{margin:0;gap:8px;font-size:16px;color:inherit;letter-spacing:.035em}
+.pk-loadhead h4 span{font-size:13px;font-weight:500;color:#f2dfad}
+.pk-loadhead>small{font-size:12px;color:#f7ebc3}
+.pk-skills .pk-loadhead button{padding:0 2px 0 10px;gap:6px;background:none;border:0;color:#fff5d5;font-weight:650}
+.pk-skills .pk-loadhead button:focus-visible{outline-color:#fff}
+.pk-slots{display:grid;gap:5px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.pk-skills .pk-slots button,.pk-slots>span{
+ min-width:0;display:grid;gap:2px;text-align:center;align-content:center;justify-items:center;min-height:51px;line-height:1.3;
+ border-radius:9px;padding:6px 2px;background:#f5f8ef;color:#254f40;border:1px solid #fbffe9aa
+}
+.pk-skills .pk-slots button:not([data-group=native]){background:#fff2d7;color:#69441d}
+.pk-slots b{font-size:14px;font-weight:650}.pk-slots small{font-size:11.5px;color:inherit;opacity:.9}
+.pk-slots>span{border:1px dashed #e2dfc978;background:#1c3c3233;color:#fff9ded9;font-size:13px}
+.pk-skills summary{gap:6px;list-style:none;font-size:13px;font-weight:550}
+.pk-skills summary::-webkit-details-marker{display:none}
+.pk-skills summary::after{content:"";width:6px;height:6px;flex:none;transform:rotate(45deg);border:solid currentColor;border-width:0 1.5px 1.5px 0;margin:-3px 2px 0 1px}
+.pk-skills details[open]>summary::after{transform:rotate(225deg);margin-top:4px}
+.pk-rules>summary,.pk-special>summary{padding:0 13px;color:var(--pk-jade)}
+.pk-special{border-top:1px solid var(--pk-line)}
+.pk-special>summary::after{margin-left:auto}
+.pk-balance{margin-right:auto;gap:4px;color:var(--pk-ink);font-size:14px}
+.pk-balance strong{font-size:17px;color:var(--pk-jade)}
+.pk-notes,.pk-guide[open]{display:grid;gap:7px;font-size:13px;line-height:1.65;color:var(--pk-muted)}
+.pk-notes{padding:2px 13px 10px}
+.pk-notes h4{margin:0;font-size:15px;color:var(--pk-ink)}
+.pk-notes>div{display:grid;gap:6px}.pk-notes b{color:var(--pk-ink)}
+.pk-library{padding:0 12px 2px}
+.pk-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;border-bottom:1px solid var(--pk-line)}
+.pk-skills .pk-groups button{position:relative;border:0;background:none;padding:5px 0;color:var(--pk-muted);font-weight:550}
+.pk-skills .pk-groups button[aria-pressed=true]{color:var(--pk-jade);font-weight:700}
+.pk-groups button[aria-pressed=true]::after{content:"";position:absolute;bottom:-1px;left:13%;right:13%;height:3px;border-radius:4px;background:currentColor}
+.pk-library>div:not(.pk-groups):not([hidden]){display:grid;grid-template-columns:minmax(0,1fr)}
+.pk-count{gap:4px 10px;flex-wrap:wrap;margin:0 auto 0 0;font-size:13px;color:var(--pk-muted)}
+.pk-guide{border-bottom:1px solid var(--pk-line);color:var(--pk-jade)}
+.pk-guide[open]{gap:4px;padding-bottom:10px}
+.pk-guide summary,.pk-preview summary{color:var(--pk-jade)}
+.pk-preview summary{width:fit-content}
+.pk-list{padding:0;margin:0;list-style:none}
+.pk-row{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 9px;align-items:center;
+ padding:11px 0;line-height:1.55;position:relative;
+}
+.pk-row+.pk-row{border-top:1px solid var(--pk-line)}
+.pk-row:focus{outline:2px solid #689c87;outline-offset:1px;border-radius:8px}
+.pk-title{grid-column:1/-1;gap:4px 7px;flex-wrap:wrap;font-size:16px;line-height:1.38}
+.pk-title b{font-weight:680;letter-spacing:.01em}
+.pk-title small{font-size:12px;font-weight:500;white-space:nowrap;letter-spacing:normal}
+.pk-title b small{display:inline;font-size:13px;font-weight:650;color:var(--pk-gold)}
+.pk-element,.pk-on,.pk-state{border-radius:6px;padding:2px 5px}
+.pk-title .pk-element{background:#ecece7;color:#505954}
+.pk-element[data-element=雷]{background:#f0e9f9;color:#6d4686}
+.pk-element[data-element=水]{background:#deeff9;color:#295c86}
+.pk-element[data-element=风],.pk-title .pk-on{background:#deeee5;color:#23604a}
+.pk-element[data-element=火]{background:#fbe8de;color:#983f27}
+.pk-element[data-element=土]{background:#f3e7d2;color:#785124}
+.pk-element[data-element=全],.pk-element[data-element=圣灵]{background:#f5e9d1;color:#775019}
+.pk-title .pk-on,.pk-title .pk-state{margin-left:auto;font-weight:600}
+.pk-on::before{display:inline-block;content:"";width:5px;height:5px;border-radius:50%;background:currentColor;margin:0 4px 2px 0}
+.pk-title .pk-state,.pk-title .pk-cool,.pk-effect>span,.pk-row .pk-legacy{color:var(--pk-muted)}
+.pk-effect{min-width:0;padding-block:2px;font-size:14px}
+.pk-effect>span,.pk-legacy{font-size:13px}
+.pk-legacy,.pk-preview{grid-column:1/-1}
+.pk-action{justify-self:end;text-align:center}
+.pk-skills .pk-spend,.pk-skills .pk-equip,.pk-max{font-weight:630;font-size:13px;text-align:center}
+.pk-skills .pk-spend{
+ padding:4px 5px;min-width:84px;display:grid;align-content:center;gap:1px;
+ color:var(--pk-jade);background:var(--pk-soft);border:1px solid #346b5230;border-radius:10px
+}
+.pk-spend small{color:inherit;font-size:12px;font-weight:550}
+.pk-skills .pk-spend:disabled{opacity:1;color:var(--pk-muted);background:transparent;border-color:var(--pk-line)}
+.pk-skills .pk-spend:active:not(:disabled),.pk-skills .pk-equip:active:not(:disabled){color:white;background:var(--pk-jade)}
+.pk-skills .pk-equip{grid-column:1/-1;color:var(--pk-jade);background:none;border:1px solid var(--pk-line);border-radius:10px}
+.pk-max{display:block;min-width:84px;color:var(--pk-gold)}
+.pk-preview{font-size:13px;color:var(--pk-muted)}
+.pk-row:has(.pk-preview){padding-bottom:2px}
+.pk-row:has(.pk-preview[open]){padding-bottom:10px}
+@container skillbook (max-width:330px){
+ .pk-slots{gap:4px}.pk-slots b{font-size:13px;text-wrap:balance}
+ .pk-slots small{font-size:11px}
+ .pk-skills .pk-slots button,.pk-slots>span{min-height:44px;padding:4px 2px}
+ .pk-library{padding-inline:9px}.pk-title{gap:3px 5px;font-size:15px}
+ .pk-title small{font-size:11.5px}.pk-title b small{font-size:12px}
+ .pk-count{gap:2px 6px;font-size:12px}
+ .pk-loadout{padding-inline:8px}.pk-rules>summary,.pk-special>summary{padding-inline:8px}
+ .pk-skills .pk-spend,.pk-max{min-width:78px}.pk-row{column-gap:6px}
+}
+@container skillbook (max-width:269px){
+ .pk-slots{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container skillbook (max-width:255px){
+ .pk-title .pk-state,.pk-title .pk-on{margin-left:0}
+ .pk-skills .pk-groups button{font-size:13px}
+}
+/* 换技能沿用原确认表单，只放大这一组的命中区域。 */
+.app-dialog .form-checklist>label:has(.pk-pick){min-height:46px}
+.pk-pick{display:flex;align-items:center;justify-content:space-between;flex:1;min-width:0;gap:5px;overflow-wrap:anywhere}
+.pk-pick small{white-space:nowrap;color:var(--muted-foreground);font-size:12px}
+@media (forced-colors:active){.pk-skills button,.pk-slots>span{border:1px solid ButtonText}.pk-groups button[aria-pressed=true]{text-decoration:underline}}

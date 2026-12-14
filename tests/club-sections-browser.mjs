@@ -122,9 +122,11 @@ const server=createServer(async(req,res)=>{
   if(path!=='/api/club')return reply({error:'未配置此测试接口'},'application/json',404);
   if(req.method==='POST'){
    let body='';for await(const chunk of req)body+=chunk;
-   const {action,payload}=JSON.parse(body);posts.push({action,payload});
+   const {action,payload,requestId}=JSON.parse(body);posts.push({action,payload});
+   // 和 club-write 一样，只有需扣丹的这两个操作需要把信封里的幂等键传进领域层。
+   const input=action==='petSkillUp'||action==='petArtLearn'?{...payload,requestId}:payload;
    if(withNotices()&&['petBattleSeen','giftSeen'].includes(action))return reply({ok:true});
-   try{await apply(s,viewer,action,payload,Date.now());return reply({ok:true})}catch(e){console.error(action,e.message);return reply({error:e.message},'application/json',400)}
+   try{await apply(s,viewer,action,input,Date.now());return reply({ok:true})}catch(e){console.error(action,e.message);return reply({error:e.message},'application/json',400)}
   }
   const data=structuredClone(projectClubState(s,viewer,url.searchParams.get('month')??new Date(now).toISOString().slice(0,7),year,Date.now(),{revision:posts.length+1,activityId:url.searchParams.get('activity')||undefined}));withAlerts(data);
   if(scenario==='eggs'&&data.me.isOwner)data.loginAccounts=s.accounts.map((a,i)=>({accountId:a.id,username:'member'+i,usernameChangedAt:null}));
@@ -196,6 +198,114 @@ const run=name=>!process.env.YULIN_SECTION_CASES||process.env.YULIN_SECTION_CASE
 const gameResources=/lingchong\/(?!icons)|three.*js|(?:pet-(?:home|battle|duel|raid|garden|guide|story|news-popup|book-forms|tarn|weekly|egg-manager)|desk-pet|new-feature-tour|raid-banner|treasure-shop|talisman-cast|gift-popup)-.*js|\/api\/pet-/;
 const noGames=()=>assert.deepEqual(requests.filter(p=>gameResources.test(p)),[]);
 try{
+ if(run('skills')){
+  // 实际构建、两种角色及领域投影。修改只落在临时内存，不发到任何真实账号。
+  const go=async()=>{
+   page.setDefaultTimeout(45000);
+   await page.goto(root+'?page=pets');await page.locator('.pet-info').waitFor();
+   await tap(button('技能'));await page.locator('.pk-skills').waitFor();
+   assert.ok(await page.locator('.pet-info').evaluate(el=>{
+    const tabs=document.querySelector('.pet-portals'),r=el.getBoundingClientRect();
+    return r.top>=tabs.getBoundingClientRect().bottom-1&&r.bottom<innerHeight;
+   }),'自然打开时技能按钮与换技能均在吸顶栏下方');
+  };
+  const tap=async control=>{
+   await control.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));await control.tap({timeout:45000});
+  };
+  const check=async(label,w)=>{
+   const pane=page.locator('.pk-skills');await pane.waitFor();
+   await pane.evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));
+   await checkWidth(w);
+   // 顶卡使用裁切的装饰环，测实际内容列而不是装饰层。
+   const result=await pane.evaluate(el=>{
+    const rect=e=>e.getBoundingClientRect(),header=document.querySelector('.pet-portals'),load=el.querySelector('.pk-loadhead');
+    const control=el.querySelector('.pk-loadhead button')??el.querySelector('.pk-slots button');
+    const r=rect(control);
+    return {
+     clear:(!header?.offsetHeight||rect(load).top>=rect(header).bottom-1)&&control.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),
+     small:[...el.querySelectorAll('button,summary')].filter(x=>x.offsetHeight&&(rect(x).height<44||rect(x).width<44)).map(x=>x.innerText),
+     overflow:[...el.querySelectorAll('.pk-row,.pk-title,.pk-slots,.pk-slots button,.pk-loadhead,.pk-groups,.pk-guide')].filter(x=>x.offsetHeight&&x.scrollWidth>x.clientWidth+1).map(x=>x.className)
+    };
+   });
+   assert.deepEqual(result,{clear:true,small:[],overflow:[]},label+'：换技能不被顶栏挡住，触控区 ≥44px，内容不溢出');
+   if(process.env.YULIN_CAPTURE)await page.waitForTimeout(480);
+   await shot('skills-'+label+'-'+w);
+  };
+  const save=async()=>{
+   await button('确认保存').tap();await page.locator('.app-dialog').waitFor({state:'detached'});
+   assert.equal(new URL(page.url()).search,'?page=pets');
+  };
+  await setup(390,844,true,'skills');await page.emulateMedia({reducedMotion:'reduce'});
+  const bag=s.players[0].pets,tiger=bag.items[0];
+  bag.potions={wisdom:21};
+  Object.assign(tiger,{kind:'tiger',name:'鸣霄',skills:{swipe:3,rend:4,crouch:2,storm:5,pojun:4,shenlei:2},arts:['shenlei','pojun'],loadout:['swipe','crouch','shenlei','pojun']});
+  await go();
+  const desk=page.locator('.pk-skills'),dialog=page.locator('.app-dialog');
+  const row=id=>desk.locator('[data-skill="'+id+'"]'),spend=id=>row(id).locator('.pk-spend'),slot=name=>desk.locator('.pk-slots button').filter({hasText:name});
+  const pills=n=>desk.locator('.pk-balance').getByText(String(n),{exact:true}).waitFor();
+  const top=()=>desk.evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));
+  await check('tiger',390);
+  assert.equal(await desk.locator('.pk-slots button').count(),4);
+  assert.equal(await desk.locator('details[open]').count(),0);
+  assert.equal(await spend('storm').count(),0);
+  await tap(desk.locator('.pk-rules>summary'));await desk.getByText(/五行克制按出手/).waitFor();
+  await tap(desk.locator('.pk-rules>summary'));await tap(slot('破军'));
+  await row('pojun').waitFor();
+  assert.ok(await row('pojun').evaluate(el=>el===document.activeElement&&el.getBoundingClientRect().top>=document.querySelector('.pet-portals').getBoundingClientRect().bottom));
+  await tap(button('九卷秘术'));await check('nine',390);
+  assert.equal(await desk.locator('[data-scroll=nine]').count(),5);
+  assert.ok(await row('scrollRift').isVisible());assert.equal(await row('scrollAsh').count(),0);
+  await tap(row('scrollWave').locator('.pk-preview>summary'));await row('scrollWave').locator('.pk-preview[open]').waitFor();
+  await tap(button('本命招式'));await tap(spend('crouch'));
+  await dialog.getByText(/用 2 颗悟道丹，把虎踞从 Lv.2 修炼到 Lv.3/).waitFor();
+  await dialog.getByRole('button',{name:'关闭'}).tap();await dialog.waitFor({state:'detached'});
+  assert.deepEqual(posts,[],'定位、说明和取消均不发写请求');
+  await tap(spend('crouch'));await save();await pills(19);
+  assert.equal(tiger.skills.crouch,3);assert.equal(posts.at(-1).action,'petSkillUp');
+  assert.match(await slot('虎踞').innerText(),/Lv\.3/);
+  await tap(button('九卷秘术'));await tap(spend('scrollWave'));
+  await dialog.getByText(/用 3 颗悟道丹学会叠浪印/).waitFor();await save();await pills(16);
+  assert.equal(tiger.skills.scrollWave,1);assert.equal(posts.at(-1).action,'petArtLearn');
+  if(process.env.YULIN_CAPTURE)await page.getByText('已保存',{exact:true}).first().waitFor({state:'hidden'});
+  await top();await button('换技能').tap();await dialog.waitFor();
+  const choose=name=>dialog.locator('.form-checklist label').filter({hasText:name}).tap();
+  assert.ok(await dialog.locator('.form-checklist label').evaluateAll(nodes=>nodes.length===7&&nodes.every(n=>n.getBoundingClientRect().height>=44)));
+  await choose('九霄神雷');await choose('叠浪印');
+  assert.match(await dialog.locator('.pk-pick').filter({hasText:'叠浪印'}).innerText(),/九卷 Lv\.1/);
+  if(process.env.YULIN_CAPTURE)await page.waitForTimeout(500);
+  await shot('skills-swap-390');await save();
+  await slot('叠浪印').waitFor();await pills(16);
+  assert.deepEqual(tiger.loadout,['swipe','crouch','pojun','scrollWave']);
+  assert.deepEqual(posts.map(p=>p.action),['petSkillUp','petArtLearn','petLoadout']);
+  await page.reload();await tap(button('技能'));await slot('叠浪印').waitFor();await pills(16);
+  await tap(slot('叠浪印'));assert.ok(await row('scrollWave').evaluate(el=>el===document.activeElement));
+  await tap(button('本命招式'));
+  await page.setViewportSize({width:320,height:760});await check('compact',320);
+  assert.equal(await desk.locator('.pk-slots button').evaluateAll(nodes=>new Set(nodes.map(n=>n.offsetTop)).size),1,'窄屏四格同排');
+  await tap(button('九卷秘术'));await check('learned',320);await tap(button('本命招式'));
+  await page.setViewportSize({width:844,height:390});await page.locator('html[data-pet-landscape]').waitFor();
+  await check('landscape',844);await tap(slot('叠浪印'));await row('scrollWave').waitFor();
+  assert.equal(posts.length,3,'切组、重载与旋转不能多扣悟道丹');
+  await setup(320,760,false,'skills');await page.emulateMedia({reducedMotion:'reduce'});
+  const member=s.players[1].pets,adult=member.items[0];
+  Object.assign(adult,{kind:'turtle',name:'青岩',stage:'adult',affinity:affinityFor(6,'turtle'),skills:{coil:2,budong:3,pojun:2},arts:['budong','pojun'],artOn:'budong'});
+  delete adult.ascendedAt;member.potions={wisdom:1};await go();await check('turtle',320);
+  assert.ok(await page.locator('[data-skill="coil"] .pk-spend').isDisabled());
+  assert.match(await page.locator('[data-skill="mountain"]').innerText(),/化形解锁/);
+  assert.equal(await page.locator('[data-skill="mountain"] button').count(),0);
+  await tap(button('常规秘术'));await tap(button('换成这个'));await save();
+  assert.equal(adult.artOn,'pojun');assert.equal(member.potions.wisdom,1);
+  assert.deepEqual(posts.map(p=>p.action),['petArtEquip']);
+  await setup(390,844,false,'skills');await page.emulateMedia({reducedMotion:'reduce'});
+  Object.assign(s.players[1].pets.items[0],{kind:'arceus',name:'天河',skills:{jade:2,bliss:4},arts:['pojun']});
+  await page.addInitScript(()=>localStorage.setItem('yulin-ui-theme','classic'));
+  await go();await page.locator('html.classic-theme').waitFor();await check('plates',390);
+  await tap(page.locator('.pk-special>summary'));await page.locator('.pk-special [aria-label="五方创世碑"]').waitFor();
+  assert.match(await page.locator('[data-skill="jade"]').innerText(),/全系/);
+  await tap(button('九卷秘术'));assert.ok(await page.locator('[data-skill="scrollSand"]').isVisible());
+  assert.deepEqual(posts,[]);
+  console.log('PASS 真实技能页：两种角色、四格定位、三组、查看与取消、修炼、学卷、换技能、重载、成年换秘术、五方创世碑、320/390/844');
+ }
  if(run('eggs')){
   await setup(390,844,true,'eggs');await page.emulateMedia({reducedMotion:'reduce'});
   for(let i=4;i<60;i++){
