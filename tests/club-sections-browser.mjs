@@ -28,9 +28,13 @@ const client=resolve('dist/client');
 const serverRoot=resolve('dist/server');
 const modules=(await readdir(serverRoot,{recursive:true})).filter(s=>s.endsWith('.js'))
  .sort((a,b)=>Number(b==='index.js')-Number(a==='index.js')).map(s=>({type:'ESModule',path:resolve(serverRoot,s)}));
-const mf=new Miniflare({modules,modulesRoot:serverRoot,compatibilityDate:'2026-05-15',compatibilityFlags:['nodejs_compat'],
+const mf=new Miniflare({modules,modulesRoot:serverRoot,d1Databases:['DB'],compatibilityDate:'2026-05-15',compatibilityFlags:['nodejs_compat'],
  outboundService:()=>new Response('仅本地测试',{status:403})});
 await mf.ready;
+// 部分站点在服务端绘制外观时也要核对账号及群组设置。仅在此进程的临时数据库中建立所需表。
+const db=await mf.getD1Database('DB');
+await db.exec('CREATE TABLE accounts (id TEXT PRIMARY KEY, player_id TEXT NOT NULL, role TEXT NOT NULL, email TEXT NOT NULL, payload TEXT NOT NULL);');
+await db.exec('CREATE TABLE settings (id TEXT PRIMARY KEY, payload TEXT NOT NULL);');
 const media={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.woff2':'font/woff2'};
 const hour=3600000,now=Date.now(),year=new Date(now).getUTCFullYear();
 let s,viewer,authenticated=true,scenario='';
@@ -45,6 +49,11 @@ async function seed(owner){
    pets:{items:[{id:petId,kind:'feiyue',name:'绒绒',stage:'ascend',source:'gift',affinity:affinityFor(12,'feiyue'),at:now-hour*10,hatchedAt:now-hour*6,grownAt:now-hour*5,ascendedAt:now-hour*4}],
     claimedAt:now-hour*10,carry:[{petId,at:now-hour*5}],support:{ended:'graduate',endedAt:now-hour}}});
  }
+ await db.batch([
+  db.prepare("INSERT OR REPLACE INTO settings (id,payload) VALUES ('club',?)").bind(JSON.stringify(s.settings)),
+  ...s.accounts.map(a=>db.prepare('INSERT OR REPLACE INTO accounts (id,player_id,role,email,payload) VALUES (?,?,?,?,?)')
+   .bind(a.id,a.playerId,a.role,a.email,JSON.stringify(a))),
+ ]);
  viewer=s.accounts[owner?0:1];
  const start=Math.floor(now/86400000)*86400000+86400000+13*hour;
  for(const [i,venue] of ['Pacífico','Hortaleza'].entries()){
@@ -82,7 +91,9 @@ const server=createServer(async(req,res)=>{
  const reply=(value,type='application/json',status=200)=>{res.writeHead(status,{'content-type':type,'cache-control':'no-store'});res.end(type==='application/json'?JSON.stringify(value):value)};
  requests.push(path);
  if(process.env.YULIN_TRACE&&(path==='/'||path.endsWith('.rsc')||path.startsWith('/api/')))console.log('REQ',req.method,path,url.searchParams.get('page'),req.headers.rsc);
- if(path==='/'||path.endsWith('.rsc')){
+ // 服务端返回的动态样式和页面共用测试身份，沿用站点自己的访问判断。
+ const dynamicStyle=req.method==='GET'&&path.startsWith('/api/')&&req.headers['sec-fetch-dest']==='style';
+ if(path==='/'||path.endsWith('.rsc')||dynamicStyle){
   // 仅本机 Miniflare 中的虚构测试身份，API 接口也只读写本进程中的内存对象。
   const headers=authenticated?{'oai-authenticated-user-id':viewer.id,'oai-authenticated-user-email':'fixture@example.invalid'}:{};
   for(const [k,v] of Object.entries(req.headers))if(/^(rsc$|accept$|next-|x-vinext-)/.test(k))headers[k]=v;
@@ -148,6 +159,9 @@ const setup=async(w,h,owner,kind='')=>{
   else localStorage.setItem('yulin-tour:pet-duel-skills-1:'+id,'1');
  },{id:viewer.id,room:withNotices()?roomId():null});
  page=await ctx.newPage();page.setDefaultTimeout(18000);
+ page.on('response',response=>{
+  if(response.request().resourceType()==='stylesheet'&&response.status()>=400)errors.push('样式加载失败 '+response.status());
+ });
  page.on('websocket',ws=>webSockets.push(new URL(ws.url()).pathname));
  page.on('console',m=>{if(m.type()==='error')console.error('浏览器',m.text().slice(0,200))});
  page.on('pageerror',e=>{errors.push(e.message);console.error('页面错误',e.message)});
