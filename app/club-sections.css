@@ -8,8 +8,9 @@ body main.shell.app-compact .club-header{
  animation:none
 }
 .club-header .brand-lockup,.club-header .brand{min-width:0}
-.club-header .brand{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.club-header .brand span{overflow:hidden;text-overflow:ellipsis}
+/* 首页顶栏用原来的字号和字体，名字写全（2026-12-15 宗主）；只有灵宠园顶栏放了「切回约场」，才在窄屏收小。 */
+.club-garden .club-header .brand{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.club-garden .club-header .brand span{overflow:hidden;text-overflow:ellipsis}
 body .shell.app-compact .club-header .reminder-top-actions{display:flex;flex-direction:column;align-items:flex-end;flex:none;gap:3px}
 .club-header .top-icon-row{display:flex;align-items:center;justify-content:flex-end;flex-wrap:nowrap;gap:8px}
 .club-header .club-switch{
@@ -29,15 +30,15 @@ html:not([data-pet-landscape]) body main.shell.app-compact.club-garden{padding-b
 @media(max-width:600px){
  body .shell.app-compact .club-header .top-icon-row{gap:6px}
  .club-header .club-switch{font-size:14px;min-height:40px;padding:7px 9px;gap:5px;border-radius:10px}
- body main.shell.app-compact .club-header .brand{font-size:21px}
+ body main.shell.app-compact.club-garden .club-header .brand{font-size:21px}
 }
 @media(max-width:399px){
- body main.shell.app-compact .club-header .brand{font-size:19px}
- body main.shell.app-compact .club-header .brand span{font-size:9px;letter-spacing:0}
+ body main.shell.app-compact.club-garden .club-header .brand{font-size:19px}
+ body main.shell.app-compact.club-garden .club-header .brand span{font-size:9px;letter-spacing:0}
  .club-header .club-switch{padding:7px;font-size:13px}
 }
 @media(max-width:371px){
- body main.shell.app-compact .club-header .brand-lockup>:not(.brand){display:none}
+ body main.shell.app-compact.club-garden .club-header .brand-lockup>:not(.brand){display:none}
  body main.shell.app-compact .club-header .top-icon-row{gap:5px}
  .club-header .club-switch{padding:7px 8px;gap:4px}
 }
@@ -63,3 +64,6 @@ html[data-pet-landscape] .club-garden :is(.pet-guide-entry,.pet-guide-title){pad
  html.xmas .shell.app-compact .home-heading .wuxia-greeting-line{font-size:clamp(20px,7vw,25px)}
  html.xmas .shell.app-compact .xmas-tree{width:168px}
 }
+/* 约场底栏的「灵宠园」（2026-12-15 宗主：从顶栏挪到底栏，和以前的「灵宠」一样），有游戏提醒时带红点。 */
+.bottom-nav button{position:relative}
+.bottom-nav .nav-dot{position:absolute;top:8px;left:calc(50% + 8px);width:9px;height:9px;border-radius:50%;background:#e0453a;box-shadow:0 0 0 2px #fff}

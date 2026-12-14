@@ -81,7 +81,7 @@ const ChangePassword=lazy(()=>import('./change-password'));
 const ChangeUsername=lazy(()=>import('./change-username'));
 const OwnerOffice=lazy(()=>import('./owner-office'));
 const TreasureShop=lazy(()=>import('./treasure-shop'));
-import ClubSectionButton from './club-sections';
+import ClubSectionButton,{GardenNavButton} from './club-sections';
 import {TreasureIcon} from './treasure-entry';
 import BonusPopup from './bonus-popup';
 const GiftPopup=lazy(()=>import('./gift-popup'));
@@ -395,7 +395,7 @@ export default function ClubApp(){
    {garden?'灵宠园':data.settings?.name??'羽林大会'}<span>{garden?(data.settings?.name??'羽林大会')+' · 养灵斗法':wuxia?'以羽为剑 · 会友江湖':'以球会友 · 一拍一境'}</span>
   </button></div>
   <div className="actions reminder-top-actions"><div className="top-icon-row">
-   {data.me&&<ClubSectionButton navigation={navigation} garden={garden} notice={gameNotice}/>}
+   {data.me&&garden&&<ClubSectionButton navigation={navigation} garden={garden} notice={gameNotice}/>}
    <ClubHeaderTheme/>
    {page==='home'&&data.me&&<TreasureIcon balance={data.treasureShop?.balance??0} active={false} onOpen={()=>setPage('treasure')}/>}
    {page==='home'&&<ReminderButton key={reminderScope} accountId={data.me?.id} refreshKey={page} onOpen={()=>setPage('reminders')}/>}
@@ -455,7 +455,7 @@ export default function ClubApp(){
    <Disclosure label="历史赛季重算"><section className="card"><h3>历史赛季规则重算</h3><button className="secondary" onClick={()=>historyForm()}>生成重算预览</button>{preview&&<><p className="warning">以下为预览，尚未保存。</p>{preview.leaderboard.map((r:PreviewRow)=><div className="row" key={r.playerId}><span>{r.name}</span><span>{r.points} 积分 · 修为 {Math.round(r.rating)}</span></div>)}<button className="primary" onClick={()=>historyForm(true)}>确认保存新规则并重算</button></>}</section></Disclosure>
   </>}/></Deferred>}
  {page==='treasure'&&<Deferred><DeskPet data={data} page={page} onOpen={()=>setPage('pets')} run={petRun}/></Deferred>}
- {!garden&&<nav className="bottom-nav" aria-label="约场导航">{([['home','首页',Home],['events','活动',CalendarDays],['ranking','排名',Trophy],['me','我的',User]] as [ClubPage,string,typeof Home][]).map(([v,l,I])=><button key={v} className={page===v||(v==='me'&&page==='achievements')||(v==='home'&&page==='money')?'active':''} onClick={()=>setPage(v)}><I size={22}/><span>{l}</span></button>)}</nav>}</>}
+ {!garden&&<nav className="bottom-nav" aria-label="约场导航">{([['home','首页',Home],['events','活动',CalendarDays],['ranking','排名',Trophy],['pets','灵宠园',Home],['me','我的',User]] as [ClubPage,string,typeof Home][]).map(([v,l,I])=>v==='pets'?(data.me&&<GardenNavButton key={v} navigation={navigation} notice={gameNotice}/>):<button key={v} className={page===v||(v==='me'&&page==='achievements')||(v==='home'&&page==='money')?'active':''} onClick={()=>setPage(v)}><I size={22}/><span>{l}</span></button>)}</nav>}</>}
  {(form||danger)&&<Deferred><Forms {...{form,setForm,busy,action,danger,setDanger}}/></Deferred>}{changingUsername&&<Deferred><ChangeUsername open={changingUsername} onOpenChange={setChangingUsername} currentUsername={data.auth?.username??''} isOwner={!!data.me?.isOwner} passwordEnabled={!!data.auth?.passwordEnabled} onChanged={()=>{toast.success('账号已修改，请使用新账号重新登录');usernameChanged()}}/></Deferred>}{changingPassword&&<Deferred><ChangePassword open={changingPassword} onOpenChange={setChangingPassword} onChanged={()=>{setChangingPassword(false);navigation?.reset();location.replace('/')}}/></Deferred>}{binding&&<Deferred><BindAccount onOpenChange={setBinding} onBound={()=>{setBinding(false);void refresh()}}/></Deferred>}</main></ClubNavigationContext.Provider>;
  // Since elo-v1, ranking points are 修为 changes: the stored win/loss/cap values are kept but no longer edited or used.
  function ruleFields(){return [number('target','目标分'),number('lead','领先分'),number('ceiling','封顶分')]}
