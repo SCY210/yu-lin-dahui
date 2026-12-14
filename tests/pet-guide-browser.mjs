@@ -92,7 +92,8 @@ try{
   await wait('document.querySelector(".pet-guide-article h3")?.textContent.includes("第一天与首周")');
   assert.equal(await js('document.activeElement?.tagName'),'H3');
   await js('(()=>{const s=document.querySelector(".pet-guide-nav select");s.selectedIndex=[...s.options].findIndex(x=>x.textContent.includes("气血、守家"));s.dispatchEvent(new Event("change",{bubbles:true}));})()');
-  await wait('document.querySelector(".pet-guide-article")?.textContent.includes("1500")');
+  await wait('document.querySelector(".pet-guide-article")?.textContent.includes("胜利羽币时段")');
+  assert.ok(await js('!document.querySelector(".pet-guide-article").textContent.includes("1500")'));
   assert.equal(await js('document.documentElement.scrollWidth'),width);
   await click('返回灵宠园');
   await wait('!document.querySelector(".pet-guide-panel")');

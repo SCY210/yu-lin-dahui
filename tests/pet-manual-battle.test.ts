@@ -52,7 +52,7 @@ test('自己出招：开打先记下双方，页面看不到种子；单挑打�
  const m=player(s,'A').pets!.manual!;
  assert.equal(m.defenders[0].petId,guardOf(s,q,[],now)!.pet.id,'the guard shown is the one fought');assert.equal(m.defenders[0].petId,water.id);
  const view=petBattleView(s,acct(s,'A'),realmLedger(s,now),now);
- assert.deepEqual(view.manual,{id:m.id,at:now,until:now+manualOpenMs,targetName:'B',size:1});assert.doesNotMatch(JSON.stringify(view),new RegExp(`"seed":${m.seed}\b`));
+ assert.deepEqual(view.manual,{id:m.id,at:now,until:now+manualOpenMs,targetName:'B',size:1,winOpenAtStart:false});assert.doesNotMatch(JSON.stringify(view),new RegExp(`"seed":${m.seed}\b`));
  assert.equal(petBattleView(s,acct(s,'C'),realmLedger(s,now),now).opponents.find(o=>o.playerId==='B')?.fighting,true,'others see it busy');
  // the room settles it; a second time gives the same record back
  const log=petManualSettle(s,'A',m.id,[{type:'auto'}],now+60000)!;

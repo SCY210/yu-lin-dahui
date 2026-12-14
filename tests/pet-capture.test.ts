@@ -199,7 +199,13 @@ test('营救: the owner fights the captor\'s pet once a day outside the limits; 
  rope(s,'A',knockedOut(s,'A',guard,'B',b));
  guard.fight={hp:1,at:t0+min};guard.wounds=[];
  player(s,'B').pets!.sorties=[t0];// B has set out today already: a rescue does not count
- const log=petBattle(s,acct(s,'B'),{targetId:'A',petId:champ.id,rescue:b.id,requestId:crypto.randomUUID()},t0+hour,()=>0.3);
+ const open=structuredClone(s);
+ open.settings.petBattleRewards={knockout:10,affinity:5,fine:5,winWindows:[{days:[1,2,3,4,5,6,7],start:'00:00',end:'24:00'}]};
+ const input={targetId:'A',petId:champ.id,rescue:b.id,requestId:crypto.randomUUID()};
+ const log=petBattle(s,acct(s,'B'),input,t0+hour,()=>0.3),paid=petBattle(open,acct(open,'B'),input,t0+hour,()=>0.3);
+ assert.deepEqual([log.winner,log.knockout,log.seed],[paid.winner,paid.knockout,paid.seed]);
+ assert.equal(log.coins,0);assert.equal(log.outsideWinWindow,true);assert.ok(paid.coins>0);
+ assert.equal(log.fine,undefined);assert.equal(paid.fine,undefined);
  assert.equal(log.rescue,b.id);assert.equal(log.defender.petId,guard.id);
  assert.equal(log.attacker.boost,captureRules.revenge.boost,'报仇: the first fight against the captor hits harder');
  const r=fight(log.attacker,log.defender,log.seed),kept=r.hp.map((h:number,i:number)=>i===r.winner?winnerHp(i as 0|1,[log.attacker.hp,log.defender.hp][i],h,[log.attacker.max,log.defender.max][i]):h);assert.equal(r.winner,log.winner,'the boost is in the record, so the replay fights the same');

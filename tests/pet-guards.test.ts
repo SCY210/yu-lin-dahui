@@ -2,9 +2,11 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState,type Match,type State} from '../lib/domain/types';
 import {apply} from '../lib/domain/commands';
-import {type PetKind,type PetRecord} from '../lib/domain/pets';
+import {countedGames,petDay,type PetKind,type PetRecord} from '../lib/domain/pets';
 import {guardOf,petBattle,petBattleView,petManualStart,petManualSettle,teamGuards} from '../lib/domain/pet-battle';
 import {realmLedger} from '../lib/domain/realm-rating';
+import {madridWeek} from '../lib/domain/pet-buffs';
+import {hpRate,petHp} from '../lib/domain/pet-health';
 
 // 防守阵容（2026-12-12 宗主）：自己排守家的先后，最多 3 只；不设就和以前一样
 const t0=Date.parse('2026-10-05T08:00:00Z'),day=86400000;
@@ -117,4 +119,59 @@ test('自己出招期间临时换守，归队只按当前阵容，不覆盖中�
   assert.equal(teamGuards(copy,p,[],settled+1)[0].pet.id,expected);
   assert.deepEqual(p.pets!.guards??[],edit??order);
  }
+});
+
+test('出征和被挑战按马德里当地日期、周一累计，跨夏冬令时和午夜仍与逐条换算相同',()=>{
+ const s=fixture(),pet=give(s,'A','fire'),other=give(s,'A','water'),h=player(s,'A').pets!;
+ for(const [start,midnight] of [
+  ['2026-03-29T01:00:00Z','2026-03-29T22:00:00Z'], // 春季跳过一小时，周日 23 小时
+  ['2026-10-25T01:00:00Z','2026-10-25T23:00:00Z'], // 秋季回拨一小时，周日 25 小时
+ ]){
+  const shift=Date.parse(start),monday=Date.parse(midnight);
+  const records=[monday+1,monday,monday-1,shift+3599999,shift+1,shift,shift-1,shift-1,shift-day,shift-7*day];
+  for(const now of [shift-1,shift,shift+3600000,monday-1,monday,monday+1]){
+   const times=records.filter(t=>t<=now);
+   h.sorties=times;pet.challenged=times.slice(0,3);other.challenged=times.slice(3);
+   const v=petBattleView(s,acct(s,'A'),realmLedger(s,now),now),row=v.overview!.members.find(x=>x.playerId==='A')!;
+   const today=times.filter(t=>petDay(t)===petDay(now)).length,week=times.filter(t=>madridWeek(t)===madridWeek(now)).length;
+   assert.deepEqual([v.sortiesToday,v.sortiesWeek,row.sortiesToday,row.sortiesWeek,row.challengedToday,row.challengedWeek],[today,week,today,week,today,week]);
+  }
+ }
+});
+
+test('斗法读取只在一次请求中共用名单，宗主与副宗主、来宾、停用和无宠成员范围不变',()=>{
+ const s=fixture();acct(s,'B').role='admin';
+ give(s,'B','fire');give(s,'C','water');
+ const guest={...player(s,'C'),id:'guest',ownerId:'A',guestEventId:'e0'};
+ s.players.push(guest);
+ const read=(id:string)=>petBattleView(s,acct(s,id),realmLedger(s,t0),t0);
+ const owner=read('A');
+ assert.deepEqual(Object.keys(owner.pets),[]);
+ assert.deepEqual(owner.overview!.members.map(x=>x.playerId).sort(),['A','B','C']);
+ assert.deepEqual(owner.boostTargets.map(x=>x.playerId).sort(),['B','C']);
+ const deputy=read('B');
+ assert.equal(deputy.overview,null);assert.deepEqual(deputy.reviveTargets,[]);assert.deepEqual(deputy.boostTargets,[]);
+ player(s,'C').enabled=false;
+ const next=read('A');
+ assert.deepEqual(next.reviveTargets.map(x=>x.playerId),['B']);
+ assert.deepEqual(next.boostTargets.map(x=>x.playerId),['B']);
+ assert.deepEqual(next.opponents.map(x=>x.playerId),['B']);
+});
+
+test('斗法视图不重排共享战绩，活动不计分时仍从守家气血中排除其对局',()=>{
+ const s=fixture(),pet=give(s,'B','water','adult'),q=player(s,'B');
+ pet.fight={hp:1,at:t0-10*60000};
+ const e={id:'training',title:'练球',creatorId:'A',start:t0-day,end:t0-1,venue:'',address:'',capacity:8,signupDeadline:t0-day,cancelDeadline:t0-day,note:'',status:'ended',courtMode:'equal',ballMode:'equal'} as const;
+ s.events.push({...e});
+ for(let i=0;i<4;i++)s.matches.push({...s.matches[0],id:'game-'+i,eventId:i%2?'training':'e0',start:t0-(9-2*i)*60000,end:t0-(8-2*i)*60000});
+ const ledger=realmLedger(s,t0),games=ledger.byPlayer.get('B')!,before=structuredClone(games);
+ Object.freeze(games);
+ const read=()=>petBattleView(s,acct(s,'A'),ledger,t0).opponents.find(x=>x.playerId==='B')!;
+ const full=read().hp;
+ s.events[0].ranked=false;
+ const filtered=countedGames(s,games);
+ assert.ok(filtered.length<games.length);
+ assert.equal(read().hp,petHp(pet,q.pets,filtered,t0,hpRate(s)).hp);
+ assert.ok(read().hp<full);
+ assert.deepEqual(games,before);
 });

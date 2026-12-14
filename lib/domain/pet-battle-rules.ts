@@ -314,7 +314,7 @@ export const rewardShare=(winner:{stage:FightStage;level:number},loser:{stage:Fi
 export const loseFine={since:19,coins:5};
 /** 宗主可改的斗法奖励（2026-12-11 宗主，lib/domain/pet-battle.ts rewardsOf）：击倒羽币、赢了加的亲密、进攻方输了扣的羽币；
  * 以大欺小照旧按 rewardShare 折算。不改的用默认值（battleSpirit.knockout、battleSpirit.affinity、loseFine.coins）。 */
-export type BattleRewards={knockout:number;affinity:number;fine:number;dailyWinCap?:number};
+export type BattleRewards={knockout:number;affinity:number;fine:number;winWindows?:import('./pet-win-windows').PetWinWindow[]};
 export const battleRewardRange={knockout:[0,1000],affinity:[0,100],fine:[0,1000]} as const;
 export const fineOf=(winner:{stage:FightStage;level:number},loser:{stage:FightStage;level:number},v:number,coins:number=loseFine.coins)=>v<loseFine.since?0:Math.round(coins*rewardShare(winner,loser,v));
 /** 战意: what winning brings to the next activity. Coins and season points are worked out from the records. */

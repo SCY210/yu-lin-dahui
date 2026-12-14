@@ -6,7 +6,7 @@ import {sqliteD1} from './helpers/sqlite-d1.mjs';
 import {seedAccountNoticeFixture} from './helpers/account-notice.mjs';
 
 const db=sqliteD1(),fixture=globalThis.__rewardSchedule={env:{DB:db.db},identity:new AsyncLocalStorage()};
-await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';export {ClubReader} from './lib/club-reader-object';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';export {hasDueRewardSchedule,executeRewardSchedules,sweepViaClubReader} from './lib/reward-schedule-sweep';`,resolveDir:process.cwd(),loader:'ts'},outfile:'.test-output/reward-schedule-api.mjs',bundle:true,format:'esm',platform:'node',plugins:[{name:'fictional-reward-schedule',setup(b){
+await build({stdin:{contents:`export {madridDateTime,madridEpoch} from './lib/time-planning';export {GET,POST} from './app/api/club/route';export {ClubReader} from './lib/club-reader-object';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';export {hasDueRewardSchedule,executeRewardSchedules,sweepViaClubReader} from './lib/reward-schedule-sweep';`,resolveDir:process.cwd(),loader:'ts'},outfile:'.test-output/reward-schedule-api.mjs',bundle:true,format:'esm',platform:'node',plugins:[{name:'fictional-reward-schedule',setup(b){
  b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'reward-schedule'}));
  b.onResolve({filter:/(?:^|\/)auth$/},()=>({path:'auth',namespace:'reward-schedule'}));
  b.onLoad({filter:/.*/,namespace:'reward-schedule'},a=>({loader:'js',contents:a.path==='env'?'export const env=globalThis.__rewardSchedule.env;export class DurableObject{constructor(ctx,env){this.ctx=ctx;this.env=env}}':'export const getAppUser=async()=>globalThis.__rewardSchedule.identity.getStore()??null;export const passwordEnabled=async()=>true;'}));
@@ -120,5 +120,97 @@ try{
  const oldReader={idFromName:()=>1,get:()=>({fetch:async()=>{calls++;return new Response(null,{status:400})}})};
  await assert.rejects(()=>api.sweepViaClubReader(oldReader),/下次检查/);
  assert.equal(calls,1);
+ // Restore a second real member for fictional red packets; no production clocks or rewards.
+ let beforeRandom=await api.load(),withTakers=structuredClone(beforeRandom);
+ withTakers.players.find(p=>p.id==='p2').enabled=true;
+ await api.save(withTakers,'fictional-random-takers',beforeRandom);
+ const at=(d,time)=>api.madridEpoch(d+'T'+time),t=api.madridDateTime;
+ const randomPacket=(random,title='虚构随机测试',count=2)=>({title,total:10,count,schedule:{random}});
+ const weekly={days:[1,3],perDay:2,start:18*60,end:22*60};
+ now=at('2027-01-08','18:00'); // Friday; skips weekend and Tuesday.
+ const randomId=crypto.randomUUID();
+ for(const role of ['member1','member2']){
+  assert.equal((await post(role,'treasureRedPacket',randomPacket(weekly))).status,403);
+ }
+ for(const ruled of [{...weekly,days:[]},{...weekly,days:[1,1]},{...weekly,days:[8]},{...weekly,perDay:7},{...weekly,end:17*60},{...weekly,end:18*60+10},{...weekly,seed:'spoofed'}]){
+  assert.equal((await post('owner','treasureRedPacket',randomPacket(ruled))).status,400);
+ }
+ assert.equal((await post('owner','treasureGiftPack',gift('仅红包允许',{schedule:{random:weekly}}))).status,400);
+ await ok('owner','treasureRedPacket',randomPacket(weekly),randomId);
+ const rPlan=async id=>planOf(await api.load(),id??randomId);
+ const monday=(await rPlan()).random;
+ assert.equal(monday.day,'2027-01-11');assert.equal(monday.slots.length,2);
+ assert.ok(monday.slots.every(d=>/^2027-01-11T(18|19|20|21):[0-5]0$/.test(t(d))));
+ assert.notEqual(monday.slots[0],monday.slots[1]);
+ await ok('owner','treasureRedPacket',randomPacket(weekly),randomId);
+ assert.deepEqual((await rPlan()).random,monday,'duplicate creation does not redraw');
+ const view=(await (await get('owner')).json()).treasureShop.rewardSchedules.find(p=>p.id===randomId);
+ assert.deepEqual(view.random,weekly);assert.equal(view.nextAt,monday.slots[0]);assert.equal(view.lastAt,null);
+ assert.equal(JSON.stringify(view).includes(monday.seed),false);
+ const beforePackets=(await api.load()).settings.redPackets.length;
+ now=monday.slots[0]-1;assert.equal(await sweep(),false);
+ now=monday.slots[0];db.injectFailure(query=>/INSERT INTO commits/i.test(query));await assert.rejects(sweep,/Injected database failure/);
+ db.injectFailure(null);assert.deepEqual((await rPlan()).random,monday);
+ await Promise.all([sweep(),sweep(),sweep()]);
+ assert.equal((await api.load()).settings.redPackets.length,beforePackets+1);
+ assert.equal((await rPlan()).random.sent,1);
+ now=monday.slots[1]+9*minute;await sweep();
+ assert.equal((await rPlan()).random.day,'2027-01-13');
+ assert.equal((await rPlan()).random.sent,2);
+ const wednesday=(await rPlan()).random;
+ now=at('2027-01-13','22:00');await sweep();
+ const nextMonday=(await rPlan()).random;
+ assert.equal(nextMonday.day,'2027-01-18');assert.equal(nextMonday.sent,2);
+ assert.equal((await rPlan()).history.at(-1).slots,wednesday.slots.length);
+ await ok('owner','treasureScheduleControl',{id:randomId,operation:'pause'});
+ now=nextMonday.slots[0];assert.equal(await sweep(),false);
+ await ok('owner','treasureScheduleControl',{id:randomId,operation:'resume'});
+ assert.deepEqual((await rPlan()).random.slots,nextMonday.slots.slice(1),'resume preserves future draws and skips current');
+ await ok('owner','treasureScheduleControl',{id:randomId,operation:'cancel'});
+ now=nextMonday.slots[1];assert.equal(await sweep(),false);
+
+ // Last scheduled minute cannot spill into a later window, including just one minute after a short window.
+ const shortId=crypto.randomUUID();now=at('2027-01-19','10:00');
+ await ok('owner','treasureRedPacket',randomPacket({days:[3],perDay:1,start:21*60+50,end:21*60+51}),shortId);
+ const shortDue=(await rPlan(shortId)).random.slots[0];now=shortDue+minute;
+ await sweep();assert.equal((await rPlan(shortId)).random.sent,0);
+ assert.equal((await rPlan(shortId)).history.at(-1).status,'skipped');
+ await ok('owner','treasureScheduleControl',{id:shortId,operation:'cancel'});
+
+ // Existing pause-on-send-failure remains in force when there are no longer enough eligible takers.
+ const failedId=crypto.randomUUID();
+ await ok('owner','treasureRedPacket',randomPacket(weekly),failedId);
+ const canSend=await api.load(),cannotSend=structuredClone(canSend);
+ for(const player of cannotSend.players)if(!['p0','p1'].includes(player.id))player.enabled=false;
+ await api.save(cannotSend,'fictional-random-disabled',canSend);
+ now=(await rPlan(failedId)).random.slots[0];await sweep();
+ assert.equal((await rPlan(failedId)).status,'paused');assert.match((await rPlan(failedId)).history.at(-1).reason,/最多|没有/);
+ const paused=await api.load(),restored=structuredClone(paused);for(const player of restored.players)player.enabled=true;
+ await api.save(restored,'fictional-random-restored',paused);
+ await ok('owner','treasureScheduleControl',{id:failedId,operation:'resume'});
+ now=(await rPlan(failedId)).random.slots[0];await sweep();
+ assert.equal((await rPlan(failedId)).random.sent,1);
+ await ok('owner','treasureScheduleControl',{id:failedId,operation:'cancel'});
+
+ // Madrid spring: the requested 02:xx clock doesn't exist that day. Autumn: each repeated local
+ // clock is drawn once, regardless of which UTC offset maps to its selected occurrence.
+ for(const [prev,chosen] of [['2027-03-27','2027-04-04'],['2027-10-30','2027-10-31']]){
+  const dstId=crypto.randomUUID();now=at(prev,'20:00');
+  assert.equal((await get('owner')).status,200,'refresh after clock travel triggers old packet pruning first');
+  await ok('owner','treasureRedPacket',randomPacket({days:[7],perDay:6,start:120,end:180}),dstId);
+  const local=(await rPlan(dstId)).random;
+  assert.equal(local.day,chosen);assert.equal(local.slots.length,6);
+  assert.deepEqual(local.slots.map(t),['00','10','20','30','40','50'].map(m=>chosen+'T02:'+m));
+  if(prev.includes('10-')){
+   const utc=Date.parse(chosen+'T00:00:00Z');
+   assert.equal(t(utc),t(utc+hour),'each absolute hour has its own Madrid 02:xx clock');
+   for(now=utc;now<utc+2*hour;now+=10*minute)await sweep();
+  }else for(const slot of local.slots){now=slot;await sweep()}
+  assert.equal((await rPlan(dstId)).random.sent,6,'autumn does not send an extra packet for the repeated hour');
+  await ok('owner','treasureScheduleControl',{id:dstId,operation:'cancel'});
+ }
+ const immediatePacket=crypto.randomUUID();await ok('owner','treasureRedPacket',{title:'仍可即时发',total:3,count:2},immediatePacket);
+ assert.ok((await api.load()).settings.redPackets.some(p=>p.id===immediatePacket));
+ console.log('PASS 每日随机红包：每周日历、马德里 DST、时间段边界、唯一时点、回滚、并发、暂停恢复和红包旧模式');
  console.log('PASS 定时赏赐：真实宝阁写入，宗主权限、隐私、D1 索引和原子事务、并发幂等、重复与错过、红包、库存失败以及暂停恢复取消');
 }finally{Date.now=oldNow;db.close()}

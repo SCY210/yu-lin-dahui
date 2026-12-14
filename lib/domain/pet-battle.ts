@@ -1,10 +1,12 @@
-import {awardPetWinCoins,dailyWinCapOf,maxPetDailyWinCap} from './pet-win-coins';
+import {awardPetWinCoins} from './pet-win-coins';
+import {maxWinWindows,winWindowOpen,winWindowProblem} from './pet-win-windows';
 import {petBattleSpeed} from './pet-speed';
 import {limitsOf,hpRate,fightStage,petHp,maxOf} from './pet-health';
 import {z} from 'zod';
 import {bagPets} from './pet-storage';
 import {practiceState,practiceStep,practiceCountdown} from './pet-practice-clock';
 import {guestIds,isGuest} from './guests';
+import {eventRankingEnabled} from './event-ranking';
 import {parseDomainCommand} from './command-contract';
 import {appendTreasureLedger,treasureBalance} from './treasure-ledger';
 import {boostTargets,bestHomePet,countedGames,carriedOwnPet,isHiddenPet,eggPriceOf,pokeEggPriceOf,kunlunEggPriceOf,fruitPriceOf,peachPriceOf,naturePriceOf,quickenPriceOf,gamesOf,holding,member,petDay,petOf} from './pets';
@@ -44,11 +46,16 @@ export const petPotionPriceInput=z.object({nature:ownerPrice.optional(),heal:own
 export const petBuffInput=z.object({kind:z.enum(['raid','regen']),expectedPrice:price,requestId}).strict();
 const ranged=([least,most]:readonly [number,number])=>z.number().int().min(least).max(most);
 export const petBattleLimitsInput=z.object({sortieCap:ranged(battleLimitRange.sortieCap),sortieEvery:ranged(battleLimitRange.sortieEvery),fullMinutes:ranged(battleLimitRange.fullMinutes),challengedPerDay:ranged(battleLimitRange.challengedPerDay),/** 旧页面不发，沿用原值 */restMinutes:ranged(battleLimitRange.restMinutes).optional()}).strict();
-export const petBattleRewardsInput=z.object({knockout:ranged(battleRewardRange.knockout),affinity:ranged(battleRewardRange.affinity),fine:ranged(battleRewardRange.fine),dailyWinCap:z.number().int().min(0).max(maxPetDailyWinCap).optional()}).strict();
+const winWindowsInput=z.array(z.object({days:z.array(z.number().int().min(1).max(7)).min(1).max(7),start:z.string().length(5),end:z.string().length(5)}).strict()).max(maxWinWindows).superRefine((rows,ctx)=>{
+ const message=winWindowProblem(rows);if(message)ctx.addIssue({code:'custom',message});
+});
+export const petBattleRewardsInput=z.object({knockout:ranged(battleRewardRange.knockout),affinity:ranged(battleRewardRange.affinity),fine:ranged(battleRewardRange.fine),winWindows:winWindowsInput.optional(),
+ // 旧页面仍能改其余三项，历史额度值不覆盖新时段。
+ dailyWinCap:z.number().int().min(0).max(1_000_000).optional()}).strict();
 /** 斗法奖励（宗主设的，或默认）：击倒羽币、赢了加的亲密、进攻方输了扣的羽币。 */
 export function rewardsOf(s:Pick<State,'settings'>):Required<BattleRewards>{
  const set=s.settings.petBattleRewards;
- return {knockout:set?.knockout??battleSpirit.knockout,affinity:set?.affinity??battleSpirit.affinity,fine:set?.fine??loseFine.coins,dailyWinCap:dailyWinCapOf(s)};
+ return {knockout:set?.knockout??battleSpirit.knockout,affinity:set?.affinity??battleSpirit.affinity,fine:set?.fine??loseFine.coins,winWindows:set?.winWindows??[]};
 }
 export {limitsOf,hpRate,fightStage,petHp} from './pet-health';
 export const petReviveAllInput=z.object({}).strict();
@@ -118,8 +125,25 @@ export function hasSpirit(s:Pick<State,'matches'>,playerId:string,pet:PetRecord)
  const last=Math.max(...(pet.spirits??[]));if(!Number.isFinite(last))return false;
  return !s.matches.some(m=>m.end!=null&&(m.start??m.end)>last&&(m.a.includes(playerId)||m.b.includes(playerId)));
 }
-const sameDay=(times:readonly number[]|undefined,now:number)=>(times??[]).filter(t=>petDay(t)===petDay(now)).length;
-const sameWeek=(times:readonly number[]|undefined,now:number)=>(times??[]).filter(t=>madridWeek(t)===madridWeek(now)).length;
+// 马德里现代时区与 UTC 相差整小时，夏令时切换也不会在同一 UTC 小时内跨日。
+// 同次投影里多只灵宠可能在同一小时被挑战；只换算一次当地日期和周次，不跨请求保留。
+function battleCounter(now:number){
+ const calendar=new Map<number,{date:string;week:number}>();
+ function period(t:number){
+  const key=t>=0?Math.floor(t/3600000):t;
+  let value=calendar.get(key);
+  if(!value){value={date:petDay(t),week:madridWeek(t)};calendar.set(key,value)}
+  return value;
+ }
+ return (times?:readonly number[])=>{
+  let today=0,week=0;
+  if(times?.length){
+   const current=period(now);
+   for(const t of times){const when=period(t);if(when.date===current.date)today++;if(when.week===current.week)week++}
+  }
+  return {today,week};
+ };
+}
 const recent=(times:readonly number[]|undefined,now:number,keep:number)=>(times??[]).filter(t=>now-t<keep);
 /** 出征次数（2026-12-11 起，宗主要求）：最多攒 sortieCap 次，用掉的每 sortieEvery 分钟回来 1 次。从出征记录重算：每出征一次，
  * 「攒满」的时刻往后推一格，最多推到这次出征后 sortieCap 格（宗主重置或以前的记录比上限多时不会欠账）。`next` 是下一次回来的时刻。 */
@@ -245,7 +269,7 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
  // 斗法输了扣羽币 (v19): only the side that set out, when it loses (2026-12-11 宗主); not in a rescue; only what it has
  const fine=rescue||r.winner===0?0:Math.min(treasureBalance(s,p.id),fineOf(won,lost,battleRulesVersion,R.fine));
  const rawCoins=r.knockout?Math.round(R.knockout*share):0;
- const coins=awardPetWinCoins(s,{playerId:sides[r.winner].p.id,actor:a.id,at:now,id:c.requestId,coins:rawCoins}),log:PetBattleLog={id:c.requestId,at:now,v:battleRulesVersion,seed,attacker,defender,winner:r.winner,knockout:r.knockout,coins,...(coins<rawCoins?{coinsLimited:true as const}:{}),...(fine?{fine}:{}),...(rescue?{rescue:rescue.pet.id}:{})};
+ const coins=awardPetWinCoins(s,{playerId:sides[r.winner].p.id,actor:a.id,at:now,id:c.requestId,coins:rawCoins}),log:PetBattleLog={id:c.requestId,at:now,v:battleRulesVersion,seed,attacker,defender,winner:r.winner,knockout:r.knockout,coins,...(rawCoins>0&&coins===0?{outsideWinWindow:true as const}:{}),...(fine?{fine}:{}),...(rescue?{rescue:rescue.pet.id}:{})};
  if(fine)appendTreasureLedger(s,{playerId:p.id,delta:-fine,kind:'redeem',reason:'斗法输了',actor:a.id,at:now,requestId:`pet-battle-fine:${c.requestId}`});
  for(const x of sides)x.h.battles=[log,...(x.h.battles??[])].slice(0,battleLogLimit);
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBattle',reason:'灵宠斗法',changes:{attacker:p.id,defender:q.id,winner:sides[r.winner].p.id,knockout:r.knockout,battleId:log.id,...(softRest.count?{guardRestCount:softRest.count}:{}),...(rescue?{rescue:rescue.pet.id,rescued:r.winner===0}:{}),...(revenge?{revenge:true}:{})}});
@@ -318,7 +342,7 @@ function teamSides(s:State,p:Player,t:ReturnType<typeof teamSetup>){
 type TeamPet={pet:PetRecord|undefined;hp:{hp:number;max:number}};
 /** What a 团体斗法 (or a 自己出招 one) that has been fought out to `st` brings both sides: 气血, 重伤, 亲密, 战意, the
  * tallies, 羽币 and the record. A pet no longer there when it is settled (a 自己出招 fight takes a while) is passed over. */
-function teamFinish(s:State,actor:string,requestId:string,p:Player,h:PetHolding,q:Player,mine:TeamPet[],theirs:TeamPet[],attackers:PetBattleSide[],defenders:PetBattleSide[],seed:number,v:number,st:DuelState,revenge:boolean,now:number,moves?:ManualMove[]):PetBattleLog{
+function teamFinish(s:State,actor:string,requestId:string,p:Player,h:PetHolding,q:Player,mine:TeamPet[],theirs:TeamPet[],attackers:PetBattleSide[],defenders:PetBattleSide[],seed:number,v:number,st:DuelState,revenge:boolean,now:number,moves?:ManualMove[],winOpenAtStart?:boolean):PetBattleLog{
  const L=limitsOf(s),rate=hourShare(L),size=attackers.length;
  if(revenge){const r=revengeOn(p,q.id,now);if(r)r.avenged=true}
  const winner=st.end!.winner,lost=(1-winner) as 0|1,played:[boolean[],boolean[]]=[teamPlayed(st,0),teamPlayed(st,1)];
@@ -345,10 +369,10 @@ function teamFinish(s:State,actor:string,requestId:string,p:Player,h:PetHolding,
  // 全胜 is for a team: one pet alone (自己出招 单挑) gets the 击倒羽币 as in an auto 单挑
  const sweep=clean&&size>1?Math.round(R.knockout*teamRules.sweepShare*size*share):0,base=Math.round(R.knockout*share*net),rawCoins=base+sweep;
  const winnerId=winner===0?p.id:q.id;
- const coins=awardPetWinCoins(s,{playerId:winnerId,actor,at:now,id:requestId,coins:rawCoins,sweep:sweep>0});
+ const coins=awardPetWinCoins(s,{playerId:winnerId,actor,at:now,id:requestId,coins:rawCoins,sweep:sweep>0,winOpenAtStart});
  const paidSweep=Math.max(0,coins-base);
  const fine=winner===0?0:Math.min(treasureBalance(s,p.id),fineOf(top(defenders),top(attackers),battleRulesVersion,R.fine*size));
- const log:PetBattleLog={id:requestId,at:now,v,seed,attacker:attackers[0],defender:defenders[0],winner,knockout:st.end!.reason==='knockout',coins,...(coins<rawCoins?{coinsLimited:true as const}:{}),...(fine?{fine}:{}),
+ const log:PetBattleLog={id:requestId,at:now,v,seed,attacker:attackers[0],defender:defenders[0],winner,knockout:st.end!.reason==='knockout',coins,...(rawCoins>0&&coins===0?{outsideWinWindow:true as const}:{}),...(fine?{fine}:{}),
   team:{attackers,defenders,ends,played,...(paidSweep?{sweep:paidSweep}:{}),...(sweep&&!paidSweep?{cleanWin:true as const}:{}),...(share>=1?{healed:true as const}:{}),...(moves?{moves}:{})}};
  if(fine)appendTreasureLedger(s,{playerId:p.id,delta:-fine,kind:'redeem',reason:'斗法输了',actor,at:now,requestId:`pet-battle-fine:${requestId}`});
  for(const x of [h,qh])x.battles=[log,...(x.battles??[])].slice(0,battleLogLimit);
@@ -366,7 +390,7 @@ export function petManualStart(s:State,a:Account,input:unknown,now:number,random
  manualExpire(s,p,now);
  const t=teamSetup(s,c,p,h,now,c.team??[c.petId],history),seed=Math.floor(random()*4294967296)>>>0,{attackers,defenders}=teamSides(s,p,t);
  for(const x of [...t.mine,...t.theirs])x.pet.battleUntil=now+manualOpenMs;
- h.manual={id:c.requestId,at:now,targetId:t.q.id,attackers,defenders,seed,v:battleRulesVersion,...(t.revenge?{revenge:true as const}:{})};
+ h.manual={id:c.requestId,at:now,winOpenAtStart:winWindowOpen(s.settings.petBattleRewards?.winWindows??[],now),targetId:t.q.id,attackers,defenders,seed,v:battleRulesVersion,...(t.revenge?{revenge:true as const}:{})};
 }
 /** The end of a 自己出招 fight: played again from its seed with the attacker's moves (the rest for them, if they ran
  * out), then settled as a 团体斗法. Called by the room once the fight is over, or with no moves when it was left open
@@ -382,7 +406,9 @@ export function petManualSettle(s:State,playerId:string,battleId:string,moves:re
  try{st=manualFight(m.attackers,m.defenders,m.seed,m.v,kept,true)}catch{kept=[];st=manualFight(m.attackers,m.defenders,m.seed,m.v,[],true)}
  const pets=(who:Player,list:PetBattleSide[]):TeamPet[]=>list.map(f=>({pet:who.pets?.items.find(x=>x.id===f.petId),hp:{hp:f.hp,max:f.max}}));
  delete h.manual;
- return teamFinish(s,s.accounts.find(x=>x.playerId===p.id)?.id??p.id,m.id,p,h,q,pets(p,m.attackers),pets(q,m.defenders),m.attackers,m.defenders,m.seed,m.v,st,!!m.revenge,now,kept.length?kept:[{type:'auto'}]);
+ return teamFinish(s,s.accounts.find(x=>x.playerId===p.id)?.id??p.id,m.id,p,h,q,pets(p,m.attackers),pets(q,m.defenders),m.attackers,m.defenders,m.seed,m.v,st,!!m.revenge,now,kept.length?kept:[{type:'auto'}],
+  // 旧版已开的房间没有快照，按结算时的有效配置核对原开场时刻，不用结算时刻。
+  m.winOpenAtStart??winWindowOpen(s.settings.petBattleRewards?.winWindows??[],m.at));
 }
 /** A 自己出招 fight left open past manualOpenMs (its room gone or failing): played out for the attacker and settled. */
 export function manualExpire(s:State,p:Player,now:number){
@@ -467,10 +493,10 @@ export function petBattleLimits(s:State,a:Account,input:unknown,now:number){
 export function petBattleRewards(s:State,a:Account,input:unknown,now:number){
  if(!isClubOwner(s,a))fail('403: 只有宗主可以改斗法奖励');
  const c=petBattleRewardsInput.parse(input),before=rewardsOf(s);
- const dailyWinCap=c.dailyWinCap??before.dailyWinCap;
- s.settings.petBattleRewards={knockout:c.knockout,affinity:c.affinity,fine:c.fine,dailyWinCap};
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBattleRewards',reason:`斗法奖励：击倒对方得 ${c.knockout} 羽币，赢了亲密 +${c.affinity}，出征输了扣 ${c.fine} 羽币，每人每日胜利最多 ${dailyWinCap} 羽币`,
-  changes:{knockout:[before.knockout,c.knockout],affinity:[before.affinity,c.affinity],fine:[before.fine,c.fine],dailyWinCap:[before.dailyWinCap,dailyWinCap]}});
+ const winWindows=c.winWindows??before.winWindows;
+ s.settings.petBattleRewards={knockout:c.knockout,affinity:c.affinity,fine:c.fine,winWindows};
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBattleRewards',reason:`斗法奖励：击倒对方得 ${c.knockout} 羽币，赢了亲密 +${c.affinity}，出征输了扣 ${c.fine} 羽币，胜利羽币时段${winWindows.length?' '+winWindows.length+' 段':'未配置'}`,
+  changes:{knockout:[before.knockout,c.knockout],affinity:[before.affinity,c.affinity],fine:[before.fine,c.fine],winWindows:[before.winWindows,winWindows]}});
 }
 /** 宗主赏赐全员回满: each hatched pet in a member’s bag, gets its full 气血 back and leaves 重伤, at once. It is
  * no 还魂丹: nobody's weekly 还魂丹 is used up, and no coins move. */
@@ -527,11 +553,11 @@ export function petBattleReset(s:State,a:Account,input:unknown,now:number){
  return {players};
 }
 /** For the owner: members whose hatched pets can be restored, with how many are hurt. */
-function reviveTargets(s:State,ledger:RealmLedger,now:number){
- return s.players.filter(p=>p.enabled&&!isGuest(s,p.id)).flatMap(p=>{
+function reviveTargets(s:State,guests:ReadonlySet<string>,gamesFor:(id:string)=>readonly RatedGame[],now:number,rate:number){
+ return s.players.filter(p=>p.enabled&&!guests.has(p.id)).flatMap(p=>{
   const items=bagPets(p.pets).filter(x=>fightStage(x));if(!items.length)return [];
-  const games=countedGames(s,ledger.byPlayer.get(p.id));
-  let hurt=0,wounded=0;const rate=hpRate(s);
+  const games=gamesFor(p.id);
+  let hurt=0,wounded=0;
   for(const pet of items){const hp=petHp(pet,p.pets,games,now,rate);if(hp.hp<hp.max)hurt++;if(isWounded(pet,hp))wounded++}
   return [{playerId:p.id,name:p.name,pets:items.length,hurt,wounded}];
  }).sort((x,y)=>y.wounded-x.wounded||y.hurt-x.hurt||x.name.localeCompare(y.name,'zh-CN'));
@@ -581,14 +607,14 @@ export function applyPetBattle(s:State,a:Account,action:string,input:unknown,now
 /** For the owner only: every 斗法 and 光顾 in the club, newest first. Each battle is kept by both sides; counted once. */
 export const overviewLimit=60;
 /** 宗主看每位球友：今天和本周出征、灵宠被挑战几次（宗主重置后从 0 算），累计（不受重置影响）和灵宠的胜负；被挑战多的排前面。 */
-function memberCounts(s:State,now:number,members:Set<string>){
+function memberCounts(s:State,count:ReturnType<typeof battleCounter>,members:Set<string>){
  return s.players.filter(p=>p.enabled&&members.has(p.id)).map(p=>{const h=p.pets,items=h?.items??[];
-  const challenged=items.flatMap(x=>x.challenged??[]);
-  return {playerId:p.id,name:p.name,sortiesToday:sameDay(h?.sorties,now),sortiesWeek:sameWeek(h?.sorties,now),challengedToday:sameDay(challenged,now),challengedWeek:sameWeek(challenged,now),
+  const sorties=count(h?.sorties),challenged=count(items.flatMap(x=>x.challenged??[]));
+  return {playerId:p.id,name:p.name,sortiesToday:sorties.today,sortiesWeek:sorties.week,challengedToday:challenged.today,challengedWeek:challenged.week,
    wins:items.reduce((n,x)=>n+(x.wins??0),0),losses:items.reduce((n,x)=>n+(x.losses??0),0),tally:h?.tally??null};
  }).sort((x,y)=>y.challengedWeek-x.challengedWeek||y.sortiesWeek-x.sortiesWeek||(y.tally?.challenged??0)-(x.tally?.challenged??0)||x.name.localeCompare(y.name,'zh-CN'));
 }
-function clubOverview(s:State,now:number,members:Set<string>){
+function clubOverview(s:State,count:ReturnType<typeof battleCounter>,members:Set<string>){
  const names=new Map(s.players.map(x=>[x.id,x.name])),seen=new Set<string>(),battles:PetBattleLog[]=[],visits:{by:string;to:string;at:number}[]=[];
  for(const p of s.players){
   for(const b of p.pets?.battles??[])if(!seen.has(b.id)){seen.add(b.id);battles.push(b)}
@@ -599,11 +625,21 @@ function clubOverview(s:State,now:number,members:Set<string>){
   // 宗主看回放（2026-12-12 宗主：去看看具体发生了什么）：每场带上完整战报（种子、双方当时的灵宠），照攻方的视角回放
   battles:battles.sort((x,y)=>y.at-x.at).slice(0,overviewLimit).map(b=>({replay:{...b,attackerName:names.get(b.attacker.playerId)??'',defenderName:names.get(b.defender.playerId)??'',side:0 as 0|1,ropeOffer:null},id:b.id,at:b.at,...(b.team?{team:b.team.attackers.length}:{}),attacker:side(b.attacker),defender:side(b.defender),winner:b.winner,knockout:b.knockout,rescue:!!b.rescue,rope:b.rope?.result??null})),
   visits:visits.sort((x,y)=>y.at-x.at).slice(0,overviewLimit).map(v=>({at:v.at,by:names.get(v.by)??'',to:names.get(v.to)??''})),
-  members:memberCounts(s,now,members),limits:limitsOf(s),
+  members:memberCounts(s,count,members),limits:limitsOf(s),
  };
 }
 export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
- const L=limitsOf(s),p=s.players.find(x=>x.id===a.playerId),h=p?.pets,mine=p?countedGames(s,ledger.byPlayer.get(p.id)):[];
+ // 仅本次读取共用成员、计分活动及个人战绩。全部活动都计分时不必逐局过滤；其余情形保留原顺序和筛选。
+ const events=s.events.some(e=>!eventRankingEnabled(e))?new Map(s.events.map(e=>[e.id,e])):undefined;
+ const filtered=new Map<string,RatedGame[]>();
+ function gamesFor(id:string){
+  const games=ledger.byPlayer.get(id);
+  if(!events)return games??[];
+  let list=filtered.get(id);
+  if(!list){list=countedGames(s,games,events);filtered.set(id,list)}
+  return list;
+ }
+ const L=limitsOf(s),p=s.players.find(x=>x.id===a.playerId),h=p?.pets,mine=p?gamesFor(p.id):[];
  const names=new Map(s.players.map(x=>[x.id,x.name]));
  const pets=Object.fromEntries(bagPets(h).filter(x=>fightStage(x)).map(pet=>{const hp=petHp(pet,h,mine,now,hourShare(L));
   return [pet.id,{...hp,...(restingUntil(pet,L)>now?{resting:restingUntil(pet,L)}:{}),full:msToReach(hp.hp,hp.max,hp.max,hourShare(L),now,h?.buffs?.regen),wounded:isWounded(pet,hp),recovering:recovering(pet,hp),guardRecovering:guardRecovering(pet,hp),spirit:!!p&&hasSpirit(s,p.id,pet),wins:pet.wins??0,losses:pet.losses??0}]}));
@@ -613,9 +649,8 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
  const bans=new Set(s.settings.petBattleBans??[]);
  const banTargets=owner?s.players.filter(x=>x.id!==ownerId&&members.has(x.id)&&(x.enabled||bans.has(x.id)))
   .map(x=>({playerId:x.id,name:x.name,banned:bans.has(x.id)})).sort((x,y)=>Number(y.banned)-Number(x.banned)||x.name.localeCompare(y.name,'zh-CN')):[];
- const events=new Map(s.events.map(e=>[e.id,e]));
  const opponents=!p?[]:s.players.filter(q=>q.id!==p.id&&q.enabled&&members.has(q.id)).flatMap(q=>{
-  const games=countedGames(s,ledger.byPlayer.get(q.id),events),guard=guardOf(s,q,games,now),pet=guard?.pet,stage=pet&&fightStage(pet);if(!guard||!pet||!stage)return [];
+  const games=gamesFor(q.id),guard=guardOf(s,q,games,now),pet=guard?.pet,stage=pet&&fightStage(pet);if(!guard||!pet||!stage)return [];
   const hp=petHp(pet,q.pets,games,now,hourShare(L)),ready=teamGuards(s,q,games,now,L).slice(0,3);
   // 团战阵容 (2026-12-13 宗主): who would defend a 团体斗法 now, in order (派 n 只就对上前 n 只); no names, as in the record
   // 只为已经公开的守方和阵容附上速度，不传昵称、灵宠编号或性格。首发相同时复用结果。
@@ -633,10 +668,11 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
   const rope=side===0?ropeOffer(s,p,b,now):undefined;
   return {...b,attacker:side===0?b.attacker:{...b.attacker,name:''},defender:side===1?b.defender:{...b.defender,name:''},attackerName:names.get(b.attacker.playerId)??'',defenderName:names.get(b.defender.playerId)??'',side,ropeOffer:rope??null}});
  // 自己出招打到一半：页面据此打开（或回到）约战房间；种子和双方的详细数值只在房间里
- const manual=h?.manual?{id:h.manual.id,at:h.manual.at,until:h.manual.at+manualOpenMs,targetName:names.get(h.manual.targetId)??'',size:h.manual.attackers.length}:null;
+ const manual=h?.manual?{id:h.manual.id,at:h.manual.at,until:h.manual.at+manualOpenMs,targetName:names.get(h.manual.targetId)??'',size:h.manual.attackers.length,winOpenAtStart:h.manual.winOpenAtStart}:null;
+ const count=battleCounter(now),sorties=count(h?.sorties);
  return {pets,opponents,battles,manual,/** 防守阵容（2026-12-12）：设了的、现在还在的，按先后 */guards:(h?.guards??[]).filter(id=>pets[id]),unseen:battles.filter(b=>b.side===1&&Math.max(b.at,b.rope?.at??0)>(h?.battleSeenAt??0)).length,seenAt:h?.battleSeenAt??0,capture:captureView(s,a,now),
   practice:practiceState(h?.practiceFullAt,now),
-  sortiesToday:sameDay(h?.sorties,now),sortiesWeek:sameWeek(h?.sorties,now),sorties:sortieState(L,h?.sorties,now),limits:L,rewards:rewardsOf(s),banReason:p?petBattleBanReason(s,p.id):null,block:(p?petBattleBanReason(s,p.id):null)??sortieBlock(L,h,now)??null,
+  sortiesToday:sorties.today,sortiesWeek:sorties.week,sorties:sortieState(L,h?.sorties,now),limits:L,rewards:rewardsOf(s),banReason:p?petBattleBanReason(s,p.id):null,block:(p?petBattleBanReason(s,p.id):null)??sortieBlock(L,h,now)??null,
   // 活动进行中也能斗法（2026-12-11 宗主），busy 只为旧页面保留
-  raid:petRaidView(s,a,now),busy:false,potions:potionsOf(s),buffs:buffsOf(s),buffsOn:{raid:buffUntil(h?.buffs?.raid,now)||null,regen:buffUntil(h?.buffs?.regen,now)||null},owner,banTargets,overview:owner?clubOverview(s,now,members):null,reviveTargets:isClubOwner(s,a)?reviveTargets(s,ledger,now):[],boostTargets:isClubOwner(s,a)?boostTargets(s):[],potionsHeld:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0},potionHoldLimit,duel:petDuelView(s,p,now,mine),learning:petSkillView(s,a)};
+  raid:petRaidView(s,a,now),busy:false,potions:potionsOf(s),buffs:buffsOf(s),buffsOn:{raid:buffUntil(h?.buffs?.raid,now)||null,regen:buffUntil(h?.buffs?.regen,now)||null},owner,banTargets,overview:owner?clubOverview(s,count,members):null,reviveTargets:owner?reviveTargets(s,guests,gamesFor,now,hourShare(L)):[],boostTargets:owner?boostTargets(s,members):[],potionsHeld:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0},potionHoldLimit,duel:petDuelView(s,p,now,mine),learning:petSkillView(s,a)};
 }

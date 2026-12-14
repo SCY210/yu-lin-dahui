@@ -17,8 +17,13 @@ export function treasureBalance(s:State,playerId:string){const balance=safeSum(s
 /** All pre-feature movements are a protected opening balance. Every new movement
  * receives a per-wallet sequence in the same optimistic transaction as its coins,
  * so timestamps, random IDs and database row-return order cannot reorder spends. */
-export function appendTreasureLedger(s:State,row:Omit<TreasureLedger,'id'|'balance'|'sequence'>){
+export function appendTreasureLedger(s:State,row:Omit<TreasureLedger,'id'|'balance'|'sequence'>,duplicate?:'reuse-request'){
  const ledger=s.treasureLedger.filter(entry=>entry.playerId===row.playerId);
+ // 已经取得本人的钱包记录；只在调用者明确指定时复用同一笔，不额外遍历全宗流水。
+ if(duplicate==='reuse-request'&&row.requestId){
+  const prior=ledger.find(entry=>entry.requestId===row.requestId&&entry.kind===row.kind);
+  if(prior)return prior;
+ }
  const sequence=ledger.reduce((latest,entry)=>Math.max(latest,entry.sequence??0),0)+1;
  const balance=safeSum([treasureBalance(s,row.playerId),row.delta]);
  if(!Number.isSafeInteger(sequence)||balance<0)fail('囊中羽币不足或账本异常');

@@ -12,6 +12,7 @@ import {realmLedger} from '../lib/domain/realm-rating';
 const t0=Date.parse('2026-10-05T08:00:00Z'),day=86400000;
 function fixture(){
  const s=emptyState();
+ s.settings.petBattleRewards={knockout:10,affinity:5,fine:5,winWindows:[{days:[1],start:'00:00',end:'24:00'}]};
  for(const id of ['A','B','C']){s.players.push({id,name:id,ownerId:id,initialRating:1000,rating:1000,ratedGames:0,enabled:true,ratingReason:''});s.accounts.push({id,email:'',role:id==='A'?'admin':'member',playerId:id})}
  s.settings.ownerAccountId='A';
  // long-standing members: past 新人保护

@@ -188,7 +188,8 @@ try{
  clock+=day;
  let seeded=await api.load();const prev=structuredClone(seeded);
  seeded.players.find(p=>p.id==='p2').pets.items.push(pet('b3','duck',{grownAt:undefined,affinity:5}));
- // Formal 约战 is independent: an already exhausted 斗法 allowance for both players must not reduce the real room payout.
+ // Formal 约战 is independent: no formal battle reward windows, and substantial earlier income.
+ assert.deepEqual(seeded.settings.petBattleRewards?.winWindows??[],[]);
  for(const id of ['p1','p2'])api.appendTreasureLedger(seeded,{playerId:id,delta:1500,kind:'prize',reason:'斗法击倒对方',actor:'member'+id.slice(1),at:clock,requestId:'pet-battle:final-allowance-'+id});
  await api.save(seeded,'fictional-baby',prev);
  const ko=await pair(),koA=await enter('member1',ko),koB=await enter('member2',ko);

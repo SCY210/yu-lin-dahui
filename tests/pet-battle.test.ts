@@ -608,6 +608,7 @@ test('以大欺小: beating a lower stage brings half the coins and 亲密, two 
  let checked=0;
  for(let i=1;i<200&&checked<1;i++){
   const s=fixture(),mine=give(s,'A','qilin','ascend'),theirs=give(s,'B','fire','baby');
+  s.settings.petBattleRewards={knockout:10,affinity:5,fine:5,winWindows:[{days:[1,2,3,4,5,6,7],start:'00:00',end:'24:00'}]};
   const log=petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},t0,()=>i/200);
   if(log.winner!==0||!log.knockout)continue;
   assert.equal(log.coins,3,'10 coins → a third');assert.equal(mine.affinity,2,'5 亲密 → a third');
@@ -724,14 +725,15 @@ test('技能每一级都有差距 (v22): kind-tuned growth, guard moves heal a l
 
 test('宗主改斗法奖励：击倒羽币、赢了亲密、出征输了扣的羽币，从下一场起；只有宗主；以大欺小照旧打折',async()=>{
  const s=fixture(),owner=acct(s,'A');
- assert.deepEqual(rewardsOf(s),{knockout:10,affinity:5,fine:5,dailyWinCap:1500},'the defaults');
+ assert.deepEqual(rewardsOf(s),{knockout:10,affinity:5,fine:5,winWindows:[]},'the defaults');
  assert.throws(()=>petBattleRewards(s,acct(s,'B'),{knockout:20,affinity:8,fine:2},t0),/只有宗主/);
  assert.throws(()=>petBattleRewards(s,owner,{knockout:-1,affinity:8,fine:2},t0));
  assert.throws(()=>petBattleRewards(s,owner,{knockout:20,affinity:101,fine:2},t0));
- await apply(s,owner,'petBattleRewards',{knockout:20,affinity:8,fine:2},t0);
- assert.deepEqual(rewardsOf(s),{knockout:20,affinity:8,fine:2,dailyWinCap:1500});
+ const winWindows=[{days:[1,2,3,4,5,6,7],start:'00:00',end:'24:00'}];
+ await apply(s,owner,'petBattleRewards',{knockout:20,affinity:8,fine:2,winWindows},t0);
+ assert.deepEqual(rewardsOf(s),{knockout:20,affinity:8,fine:2,winWindows});
  assert.ok(s.audits.some(x=>x.action==='petBattleRewards'&&x.reason.includes('击倒对方得 20 羽币')));
- assert.deepEqual(petBattleView(s,acct(s,'B'),realmLedger(s,t0),t0).rewards,{knockout:20,affinity:8,fine:2,dailyWinCap:1500});
+ assert.deepEqual(petBattleView(s,acct(s,'B'),realmLedger(s,t0),t0).rewards,{knockout:20,affinity:8,fine:2,winWindows});
  // the same fight as the 'only the side that set out pays' one: the weak one sets out and loses
  const weak=give(s,'C','fire','adult'),strong=give(s,'D','qilin','adult');
  treasureGrant(s,owner,{playerId:'C',amount:50,reason:'测试',requestId:uuid()},t0);

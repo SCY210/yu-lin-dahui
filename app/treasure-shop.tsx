@@ -5,7 +5,8 @@ import {ArrowUpRight,Check,Coins,Gift,PackageOpen,Megaphone,Minus,Package,Plus,S
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {choice,fmt,type Field} from './form-fields';
-import {scheduleDefaults,scheduleFields,scheduleFromForm,scheduleHelp} from './reward-schedule-form';
+import {randomPacketClock,randomPacketWeekdays} from '../lib/domain/reward-random-window';
+import {randomPacketDefaults,randomPacketHelp,redPacketScheduleFields,scheduleDefaults,scheduleFields,scheduleFromForm,scheduleHelp} from './reward-schedule-form';
 import Disclosure from './disclosure';
 import GiftArt,{productArtKind} from './gift-art';
 import StorageRing,{hornUse} from './storage-ring';
@@ -180,18 +181,18 @@ export default function TreasureShop({data,open,busy=false,name}:Props){
  },draw?'从勾选的球友里随机抽 1 位，奖品只发给抽中的那位：确认后服务器当场抽签，轮盘转到抽中的人，奖品立即送达，对方打开网站会收到赏赐提醒。奖品和发赏赐一样可以是羽币、宝阁宝物（从库存扣，已下架的也行）、灵宠道具或灵符。':'给选中的每位球友发同一份赏赐，发出后，对方打开网站时会收到赏赐提醒。羽币直接存入囊中；宝物免费发放，从库存扣除（每人件数 × 人数），实物和虚拟礼品进入待处理兑换由宗主发放，道缘礼物直接进储物戒。已下架的宝物也可以放进赏赐；传音玉简和化名符不能放进赏赐。灵宠道具（催灵火、灵果、化形丹、破境丹、回春丹、还魂丹、护主符）和灵符直接进对方的储物戒，不用库存。赏赐不加道缘。'+scheduleHelp)};
  // 宗主红包 (宗主 2026-12-12, lib/domain/red-packets.ts): some 羽币 cut into shares at random; every other member opens it once
  const takers=walletPlayers.filter(p=>p.id!==ownId).length,packets=useCurrentPackets(owner?data.redPackets:undefined);
- const redPacket=()=>open('发红包','treasureRedPacket',{title:'',total:100,count:Math.min(10,Math.max(1,takers)),message:'',...scheduleDefaults()},[
+ const redPacket=()=>open('发红包','treasureRedPacket',{title:'',total:100,count:Math.min(10,Math.max(1,takers)),message:'',...scheduleDefaults(),...randomPacketDefaults()},[
   {key:'title',label:'红包名称（可选，最多20字，默认「宗主红包」）',required:false},
   {key:'total',label:'红包总额 · 羽币（整数）',type:'number',min:1,max:100000,step:1},
   {key:'count',label:`分成几份（最多 ${takers} 份）`,type:'number',min:1,max:Math.max(1,Math.min(200,takers)),step:1},
   {key:'message',label:'祝福语（可选，最多60字）',type:'textarea',required:false},
-  ...scheduleFields,
+  ...redPacketScheduleFields,
  ],v=>{
   const total=Number(v.total),parts=Number(v.count),title=String(v.title??'').trim(),message=String(v.message??'').trim();
   const stop=(text:string)=>{showError(text);throw new Error(text)};
   if(parts>total)stop('每份至少 1 羽币：份数不能多于羽币数');
-  return {total,count:parts,...(title?{title}:{}),...(message?{message}:{}),...scheduleFromForm(v,stop)};
- },'拼手气红包：发出后，每位球友（不含宗主）打开网站会弹出红包，点「開」就能抢，每人只能抢 1 次，抢到的羽币直接存入囊中。每份金额在发出时随机分好，至少 1 羽币。24 小时内没抢完的份额作废，不会发出。红包的羽币和发赏赐一样由宗门出，不从宗主的囊中扣。'+scheduleHelp);
+  return {total,count:parts,...(title?{title}:{}),...(message?{message}:{}),...scheduleFromForm(v,stop,true)};
+ },'拼手气红包：发出后，每位球友（不含宗主）打开网站会弹出红包，点「開」就能抢，每人只能抢 1 次，抢到的羽币直接存入囊中。每份金额在发出时随机分好，至少 1 羽币。24 小时内没抢完的份额作废，不会发出。红包的羽币和发赏赐一样由宗门出，不从宗主的囊中扣。'+scheduleHelp+' '+randomPacketHelp);
  const schedules=shop.rewardSchedules??[];
  const scheduleState={active:'待发放',paused:'已暂停',finished:'已结束',cancelled:'已取消'} as const;
  const resultLabel={sent:'已发放',failed:'发放失败',skipped:'已跳过'} as const;
@@ -218,12 +219,12 @@ export default function TreasureShop({data,open,busy=false,name}:Props){
   <Disclosure label="羽币明细" className="ts-disclosure"><div className="ts-ledger">{ownLedger.length?ownLedger.map(row=><LedgerRow key={row.id} row={row}/>):<p className="muted">暂无羽币收支记录。</p>}</div></Disclosure>
   {owner&&<Disclosure label={'宗主管理'+(pending.length?' · '+pending.length+' 笔待处理':'')} className="ts-disclosure ts-management"><div className="ts-owner-heading"><h2>宝阁管理</h2><div className="actions"><button type="button" className="primary" disabled={busy} onClick={()=>editProduct()}><Plus size={17}/>添加宝物</button><button type="button" className="secondary" disabled={busy||!walletPlayers.length} onClick={grant}><Coins size={17}/>调整羽币</button><button type="button" className="secondary" disabled={busy||!walletPlayers.length} onClick={()=>giftPack()}><PackageOpen size={17}/>发赏赐</button><button type="button" className="secondary" disabled={busy||walletPlayers.length<2} onClick={()=>giftPack(true)}><Sparkles size={17}/>抽奖轮盘</button><button type="button" className="secondary" disabled={busy||!takers} onClick={redPacket}><Gift size={17}/>发红包</button></div></div>
    <Disclosure label={'定时发放 · '+schedules.filter(p=>p.status==='active'||p.status==='paused').length+' 个待处理'}>
-    <p className="muted">时间为马德里时间。定时任务每 10 分钟检查一次，超过 30 分钟未发出的不补发。</p>
+    <p className="muted">时间为马德里时间。定时任务每 10 分钟检查一次，定时一次和按间隔重复超过 30 分钟不补发；每日随机不会在所选时段外补发。</p>
     {!schedules.length&&<p className="muted">还没有定时计划，可以从「发赏赐」或「发红包」设置。</p>}
     <div className="ts-management-products">{schedules.map(plan=><section className="ts-management-product" key={plan.id}>
      <div><strong>{plan.title} · {plan.kind==='gift'?'赏赐':'红包'}</strong>
-      <small>{scheduleState[plan.status]} · {plan.details} · 已发 {plan.sent} / {plan.count} 次</small>
-      <small>{plan.intervalHours?'每 '+plan.intervalHours+' 小时，末次 '+scheduleTime(plan.lastAt):'定时一次'}</small>
+      <small>{scheduleState[plan.status]} · {plan.details} · 已发 {plan.sent}{plan.random?'':' / '+plan.count} 次</small>
+      <small>{plan.random?'每日随机 · '+[...plan.random.days].sort((a,b)=>a-b).map(i=>randomPacketWeekdays[i-1]).join('、')+' · '+randomPacketClock(plan.random.start)+'–'+randomPacketClock(plan.random.end)+' · 每天 '+plan.random.perDay+' 个':plan.intervalHours?'每 '+plan.intervalHours+' 小时，末次 '+scheduleTime(plan.lastAt!):'定时一次'}</small>
       {plan.status==='paused'&&plan.history[0]?.status==='failed'&&<small>失败原因：{plan.history[0].reason}</small>}
       {plan.playerIds.length>0&&<Disclosure label={'收件名单 · '+plan.playerIds.length+' 人'}><small>{plan.playerIds.map(playerName).join('、')}</small></Disclosure>}
       {plan.nextAt!==null&&<small>{plan.status==='paused'?'暂停前待发':'下次计划'}：{scheduleTime(plan.nextAt)}{plan.status==='active'&&nextScheduleCheck(plan.nextAt)!==plan.nextAt?' · 最早检查 '+scheduleTime(nextScheduleCheck(plan.nextAt)):''}</small>}

@@ -43,55 +43,109 @@ async function seeded(seed,f){
  try{return await f()}finally{Math.random=real}
 }
 try{
- const t0=clock;
- // The same recipient can win two attacks committed concurrently by different players; cap is decided at commit/retry.
- clock=t0+8*hour;
- await setup('daily-winning-coins',s=>{
+ // Wednesday 2035-01-03, 21:00 Madrid (UTC+1). Tests use only the isolated SQLite fixture.
+ const start=api.coinEpoch+8*hour,minute=60000,reward={knockout:30,affinity:5,fine:5};
+ const winWindows=[{days:[1,3,5],start:'21:00',end:'21:02'},{days:[3],start:'22:00',end:'22:03'}];
+ const winAwards=state=>state.treasureLedger.filter(x=>x.playerId==='p1'&&x.requestId?.startsWith('pet-battle:')&&!x.requestId.includes(':earlier-'));
+ const setHours=rows=>checkOK(post(0,'petBattleRewards',{...reward,winWindows:rows}));
+ clock=start-1;
+ await setup('weekly-rewards',s=>{
   equip(s,1,'puni',25);
   for(const i of [2,3,4,5,6]){const pet=equip(s,i,'fire',25);pet.fight={hp:Math.ceil(api.petMaxHp('fire','ascend',25)*.25),at:clock}}
   s.accounts.find(a=>a.id==='member6').role='admin';
-  api.appendTreasureLedger(s,{playerId:'p1',delta:1493,kind:'prize',reason:'斗法击倒对方',actor:'member1',at:clock,requestId:'pet-battle:earlier-that-day'});
+  s.settings.petBattleRewards={...reward,dailyWinCap:1500}; // old saved state never opens a window
+  api.appendTreasureLedger(s,{playerId:'p1',delta:1800,kind:'prize',reason:'斗法击倒对方',actor:'member1',at:clock,requestId:'pet-battle:earlier-that-day'});
   api.appendTreasureLedger(s,{playerId:'p1',delta:500,kind:'prize',reason:'约战击倒对方',actor:'member1',at:clock,requestId:'pet-duel:excluded'});
+  api.appendTreasureLedger(s,{playerId:'p4',delta:10,kind:'grant',reason:'测试',actor:'owner',at:clock,requestId:'synthetic-credit'});
  });
- assert.equal((await view(1)).rewards.dailyWinCap,1500);
- const reward={knockout:30,affinity:5,fine:5},winAwards=state=>state.treasureLedger.filter(x=>x.playerId==='p1'&&x.requestId?.startsWith('pet-battle:')&&!x.requestId.includes(':earlier-'));
- await checkFail(post(6,'petBattleRewards',{...reward,dailyWinCap:300}),/只有宗主/,403);
- await checkFail(post(2,'petBattleRewards',{...reward,dailyWinCap:300}),/只有宗主/,403);
- await checkFail(post(0,'petBattleRewards',{...reward,dailyWinCap:-1}),/./);
+ assert.deepEqual((await view(1)).rewards,{...reward,winWindows:[]});
+ await seeded(2172,()=>checkOK(tryBattle(5,1)));
+ assert.equal(h(await api.load(),1).battles[0].outsideWinWindow,true);
+ assert.equal(winAwards(await api.load()).length,0);
+ for(const actor of [6,2])await checkFail(post(actor,'petBattleRewards',{...reward,winWindows}),/只有宗主/,403);
+ const period=winWindows[0];
+ for(const invalid of [
+  [{...period,days:[]}],[{...period,days:[1,1]}],[{...period,days:[8]}],[{...period,end:'24:01'}],
+  [{...period,start:'21:03'}],[period,{...period,days:[3],start:'21:01'}],[{...period,start:'21:60'}],
+  [{...period,everyDay:true}],null,
+ ])await checkFail(post(0,'petBattleRewards',{...reward,winWindows:invalid}),/./);
+ const oldTag=(await get(1)).headers.get('etag');
+ assert.ok(oldTag);
+ await setHours(winWindows);
+ assert.equal((await get(1,{'if-none-match':oldTag})).status,200,'schedule changes invalidate a conditional GET');
+ await checkOK(post(0,'petBattleRewards',{...reward,dailyWinCap:0,affinity:6}));
  await checkOK(post(0,'petBattleRewards',reward));
+ assert.deepEqual((await view(1)).rewards,{...reward,winWindows},'older forms without a schedule preserve it');
+ clock=start;
  const startRevision=(await api.load()).revision,k1=crypto.randomUUID(),k2=crypto.randomUUID();
  await seeded(2172,async()=>{const res=await Promise.all([tryBattle(2,1,{},k1,startRevision),tryBattle(3,1,{},k2,startRevision)]);for(const r of res)await checkOK(r)});
- let snapshot=await api.load(),victories=h(snapshot,1).battles;
- assert.equal(victories.length,2);assert.ok(victories.every(b=>b.winner===1&&b.knockout&&b.coinsLimited));
- assert.deepEqual(victories.map(b=>b.coins).sort((a,b)=>a-b),[0,7]);assert.deepEqual(winAwards(snapshot).map(r=>r.delta),[7]);
- assert.equal((await checkOK(tryBattle(2,1,{},k1))).status,200,'retry cannot pay twice');
- await checkOK(post(0,'petBattleRewards',{...reward,dailyWinCap:0}));
- await checkOK(post(0,'petBattleRewards',{...reward,affinity:6}));
- assert.equal((await view(1)).rewards.dailyWinCap,0,'older forms preserve the configured cap');
+ let snapshot=await api.load();
+ const victories=h(snapshot,1).battles.filter(b=>[k1,k2].includes(b.id));
+ assert.equal(victories.length,2);assert.ok(victories.every(b=>b.winner===1&&b.knockout&&b.coins===30&&!b.outsideWinWindow&&!b.coinsLimited));
+ assert.deepEqual(winAwards(snapshot).map(r=>r.delta),[30,30],'both defensive wins pay in full even above 1500');
+ await checkOK(tryBattle(2,1,{},k1));
+ assert.equal(winAwards(await api.load()).length,2,'retry cannot pay twice');
+ clock=start+2*minute;
  await seeded(2172,()=>checkOK(tryBattle(4,1)));
- assert.equal(h(await api.load(),1).battles[0].coins,0);
- await checkOK(post(0,'petBattleRewards',{...reward,dailyWinCap:1510}));
- await seeded(2172,()=>checkOK(tryBattle(5,1)));
- snapshot=await api.load();assert.equal(h(snapshot,1).battles[0].coins,10);assert.deepEqual(winAwards(snapshot).map(r=>r.delta).sort((a,b)=>a-b),[7,10]);
- // The same payout path handles team sweep flags and manually-started matches settled by the real timeout path.
- clock+=hour;
- await setup('team-and-manual',s=>{
+ snapshot=await api.load();
+ const loss=h(snapshot,4).battles[0];
+ assert.equal(loss.winner,1);assert.equal(loss.coins,0);assert.equal(loss.outsideWinWindow,true);assert.equal(loss.fine,5);
+ assert.equal(snapshot.treasureLedger.find(row=>row.requestId==='pet-battle-fine:'+loss.id).delta,-5);
+ assert.deepEqual(winAwards(snapshot).map(r=>r.delta),[30,30]);
+
+ // A team retains its all-standing flag even when the window is closed.
+ const teamAndManual=s=>{
   for(const [i,kind] of [[1,'puni'],[2,'fire'],[3,'fire']]){
    const main=equip(s,i,kind,25);
    if(i!==3){const reserve={...main,id:'reserve'+i};h(s,i).items.push(reserve);h(s,i).guards.push(reserve.id)}
   }
-  api.appendTreasureLedger(s,{playerId:'p1',delta:1499,kind:'prize',reason:'斗法击倒对方',actor:'member1',at:clock,requestId:'pet-battle:earlier-before-team'});
- });
- await seeded(2172,()=>checkOK(tryBattle(1,2,{team:['pet1','reserve1']})));
- let log=h(await api.load(),1).battles[0];
- assert.equal(log.winner,0);assert.equal(log.coins,1);assert.equal(log.coinsLimited,true);assert.equal(log.team.sweep,undefined);assert.equal(log.team.cleanWin,true);
- clock+=2*60000;
- await seeded(2172,()=>checkOK(tryBattle(1,3,{manual:true})));
- const manual=h(await api.load(),1).manual;
- clock=manual.at+api.manualOpenMs+1;
- await checkFail(tryBattle(1,2),/喘口气/);
- log=h(await api.load(),1).battles[0];
- assert.equal(log.id,manual.id);assert.equal(log.winner,0);assert.equal(log.coins,0);assert.equal(log.coinsLimited,true);assert.ok(log.team.moves.length);
- assert.deepEqual(winAwards(await api.load()).map(r=>r.delta),[1]);
- console.log('PASS daily pet win cap: owner form/default/legacy, real defensive wins, concurrent distinct settlement, cap lowering/raising and actual payouts');
+  api.appendTreasureLedger(s,{playerId:'p1',delta:1800,kind:'prize',reason:'斗法击倒对方',actor:'member1',at:clock,requestId:'pet-battle:earlier-before-team'});
+ };
+ clock=start+hour;
+ for(const open of [false,true]){
+  await setup('team-'+open,teamAndManual);
+  await setHours(open?winWindows:[]);
+  const key=crypto.randomUUID(),team=()=>tryBattle(1,2,{team:['pet1','reserve1']},key);
+  if(open){
+   const before=await api.load();
+   db.injectFailure(q=>q.startsWith('INSERT INTO pet_attack_inbox'));
+   try{assert.equal((await seeded(2172,team)).status,503)}finally{db.injectFailure(null)}
+   const aborted=await api.load();
+   assert.equal(aborted.revision,before.revision);assert.equal(winAwards(aborted).length,0);
+   assert.deepEqual(h(aborted,1),h(before,1),'wallet, combat and attack notification roll back together');
+  }
+  await seeded(2172,()=>checkOK(team()));
+  const log=h(await api.load(),1).battles[0];
+  assert.equal(log.winner,0);
+  if(open){
+   assert.ok(log.team.sweep>0);assert.equal(log.coins,60+log.team.sweep);
+   assert.deepEqual(winAwards(await api.load()).map(r=>r.delta),[log.coins]);
+  }else{
+   assert.equal(log.team.sweep,undefined);assert.equal(log.team.cleanWin,true);assert.equal(log.coins,0);assert.equal(log.outsideWinWindow,true);
+   assert.equal(winAwards(await api.load()).length,0);
+  }
+ }
+ // Manual play: cross the end, reconfigure in either direction, and replay an old active room without a stored flag.
+ for(const mode of ['opened','closed','legacy']){
+  clock=start+hour+2*minute;
+  await setup('manual-'+mode,teamAndManual);
+  await setHours(mode==='closed'?[]:winWindows);
+  await seeded(2172,()=>checkOK(tryBattle(1,3,{manual:true})));
+  const current=await api.load(),manual=h(current,1).manual;
+  assert.equal(manual.winOpenAtStart,mode!=='closed');
+  if(mode==='legacy'){
+   const old=structuredClone(current);delete h(old,1).manual.winOpenAtStart;
+   await api.save(old,'synthetic-legacy-room',current);
+  }else await setHours(mode==='opened'?[]:[{days:[3],start:'00:00',end:'24:00'}]);
+  assert.equal((await view(1)).manual.winOpenAtStart,mode==='legacy'?undefined:mode==='opened');
+  clock=manual.at+api.manualOpenMs+1;
+  await checkFail(tryBattle(1,2),/喘口气/);
+  const settled=await api.load(),log=h(settled,1).battles[0];
+  assert.equal(log.id,manual.id);assert.equal(log.winner,0);assert.ok(log.team.moves.length);
+  assert.equal(log.coins,mode==='closed'?0:30);assert.equal(!!log.outsideWinWindow,mode==='closed');
+  assert.equal(h(settled,1).manual,undefined);
+  await checkFail(tryBattle(1,2),/喘口气/);
+  assert.deepEqual(winAwards(await api.load()).map(r=>r.delta),mode==='closed'?[]:[30]);
+ }
+ console.log('PASS weekly pet win windows: owner/roles, old settings, multi-day, ETag, start/end, concurrent defense above 1500, retry, fines, sweep, atomic rollback, manual freeze and legacy fallback');
 }finally{Date.now=originalNow;db.close();delete globalThis.__petWinCap}

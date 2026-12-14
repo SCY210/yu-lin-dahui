@@ -4,15 +4,17 @@ import {redPacketSend,redPacketSendInput,redPacketTakers} from './red-packets';
 import {clubOwnerId,isClubOwner} from './ownership';
 import {DomainError,fail,type Account,type State} from './types';
 import {ropeRemoved} from './pet-capture-rules';
+import {firstRandomPacketWindow,followingRandomPacketWindow,randomPacketRules,randomPacketStillValid,type RandomPacketWindow} from './reward-random-window';
 import {talismanName} from './talisman-catalog';
 
 const hour=3_600_000,minute=60_000,day=24*hour,maximumAge=180*day;
 const grace=30*minute;
-export const rewardScheduleLimits={minHours:1,maxHours:720,maxCount:24,maxDays:180,maxActive:8} as const;
-const scheduleInput=z.object({
+export const rewardScheduleLimits={minHours:1,maxHours:720,maxCount:24,maxDays:180,maxActive:8,maxRandom:2} as const;
+const fixedScheduleInput=z.object({
  firstAt:z.number().int().safe(),
  repeat:z.object({hours:z.number().int().min(rewardScheduleLimits.minHours).max(rewardScheduleLimits.maxHours),count:z.number().int().min(2).max(rewardScheduleLimits.maxCount)}).strict().optional(),
 }).strict();
+const scheduleInput=z.union([z.object({random:randomPacketRules}).strict(),fixedScheduleInput]);
 export const rewardScheduleControlInput=z.object({id:z.string().uuid(),operation:z.enum(['pause','resume','cancel'])}).strict();
 type Kind='gift'|'packet';
 type Reward=({kind:'gift'}&Omit<z.output<typeof treasureGiftPackInput>,'requestId'>)|({kind:'packet'}&Omit<z.output<typeof redPacketSendInput>,'requestId'>);
@@ -20,10 +22,10 @@ type Status='active'|'paused'|'cancelled'|'finished';
 type RecordStatus='sent'|'skipped'|'failed';
 export type RewardSchedule={
  id:string;ownerId:string;createdAt:number;reward:Reward;firstAt:number;interval:number;count:number;cursor:number;
- status:Status;history:{at:number;due:number;status:RecordStatus;slots?:number;reason?:string}[];
+ random?:RandomPacketWindow;status:Status;history:{at:number;due:number;status:RecordStatus;slots?:number;reason?:string}[];
 };
 type Control=z.output<typeof rewardScheduleControlInput>;
-const dueAt=(plan:RewardSchedule)=>plan.firstAt+plan.interval*plan.cursor;
+const dueAt=(plan:RewardSchedule)=>plan.random?.slots[0]??plan.firstAt+plan.interval*plan.cursor;
 const finalAt=(plan:RewardSchedule)=>plan.firstAt+plan.interval*(plan.count-1);
 const titleOf=(plan:RewardSchedule)=>plan.reward.title||(plan.reward.kind==='packet'?'宗主红包':'宗门赏赐');
 function record(s:State,actor:string,plan:RewardSchedule,action:string,summary:string,now:number,extra:Record<string,unknown>={}){
@@ -67,14 +69,21 @@ export function maybeCreateRewardSchedule(s:State,a:Account,kind:Kind,input:unkn
  if(reward.kind==='gift')reward.playerIds=[...new Set(reward.playerIds)];
  const plans=s.settings.rewardSchedules??[];
  if(plans.some(p=>p.id===requestId))return true;
- const count=schedule.repeat?.count??1,interval=(schedule.repeat?.hours??0)*hour;
- if(schedule.firstAt<=now||schedule.firstAt%minute!==0)fail('请选择马德里时间至少下一整分钟之后的发送时间');
- if(schedule.firstAt+interval*(count-1)>now+maximumAge)fail('最后一次发放不能超过未来 180 天');
+ const random='random'in schedule;
+ if(random&&kind!=='packet')fail('只有红包可以使用每日随机时段');
+ const count=random?0:schedule.repeat?.count??1,interval=random?0:(schedule.repeat?.hours??0)*hour;
+ if(!random){
+  if(schedule.firstAt<=now||schedule.firstAt%minute!==0)fail('请选择马德里时间至少下一整分钟之后的发送时间');
+  if(schedule.firstAt+interval*(count-1)>now+maximumAge)fail('最后一次发放不能超过未来 180 天');
+ }
  if(plans.filter(p=>p.status==='active'||p.status==='paused').length>=rewardScheduleLimits.maxActive)fail('最多保留 8 个待发或暂停的计划，请先取消旧计划');
+ if(random&&plans.filter(p=>p.random&&(p.status==='active'||p.status==='paused')).length>=rewardScheduleLimits.maxRandom)fail('最多保留 2 个待发或暂停的每日随机红包计划');
  validateReward(s,a,reward,now);
- const plan:RewardSchedule={id:requestId,ownerId:a.id,createdAt:now,reward,firstAt:schedule.firstAt,interval,count,cursor:0,status:'active',history:[]};
+ const window=random?firstRandomPacketWindow(schedule.random,now):undefined;
+ // A legacy reader must not mistake a new-format random plan for an immediately due fixed plan.
+ const plan:RewardSchedule={id:requestId,ownerId:a.id,createdAt:now,reward,firstAt:random?Number.MAX_SAFE_INTEGER:schedule.firstAt,interval,count,cursor:0,status:'active',history:[],...(window?{random:window}:{})};
  s.settings.rewardSchedules=[...plans,plan];refresh(s);
- record(s,a.id,plan,'rewardScheduleCreate','创建定时发放',now,{firstAt:plan.firstAt,interval,count});
+ record(s,a.id,plan,'rewardScheduleCreate','创建定时发放',now,{firstAt:dueAt(plan),interval,count,...(random?{random:schedule.random}:{})});
  return true;
 }
 function skip(s:State,plan:RewardSchedule,now:number,through:number,reason:string){
@@ -86,6 +95,28 @@ function skip(s:State,plan:RewardSchedule,now:number,through:number,reason:strin
  record(s,plan.ownerId,plan,'rewardScheduleSkip','跳过定时发放',now,{due,slots});
 }
 const throughNow=(plan:RewardSchedule,now:number)=>Math.min(plan.count,plan.interval?Math.floor((now-plan.firstAt)/plan.interval)+1:1);
+function consumeRandom(plan:RewardSchedule,now:number,slots:number,sent=false){
+ const r=plan.random!;
+ const next={...r,slots:r.slots.slice(slots),sent:r.sent+(sent?1:0)};
+ plan.cursor+=slots;
+ plan.random=next.slots.length?next:followingRandomPacketWindow(next,now);
+ // Indefinite plans retain bounded history; total sent is stored separately.
+ plan.history=plan.history.slice(-24);
+}
+function skipRandom(s:State,plan:RewardSchedule,now:number,reason:string,includeCurrent:boolean){
+ const stale=(due:number)=>due<=now&&(includeCurrent||!randomPacketStillValid(plan.random!,now,due));
+ const due=dueAt(plan);
+ let n=0;
+ // At most the stored date and today's draw can contain past slots.
+ for(let i=0;i<2&&stale(dueAt(plan));i++){
+  const count=plan.random!.slots.filter(stale).length;
+  consumeRandom(plan,now,count);n+=count;
+ }
+ if(!n)return;
+ plan.history.push({at:now,due,status:'skipped',slots:n,reason});
+ plan.history=plan.history.slice(-24);
+ record(s,plan.ownerId,plan,'rewardScheduleSkip','跳过定时发放',now,{due,slots:n});
+}
 export function controlRewardSchedule(s:State,a:Account,input:Control,now:number){
  authorized(s,a);
  const original=s.settings.rewardSchedules?.find(p=>p.id===input.id);
@@ -101,8 +132,13 @@ export function controlRewardSchedule(s:State,a:Account,input:Control,now:number
  else if(input.operation==='pause')plan.status='paused';
  else{
   // Restoring is not permission to send missed gifts now.
-  if(dueAt(plan)<=now)skip(s,plan,now,throughNow(plan,now),'暂停期间未发放，不补发');
-  if(plan.cursor<plan.count)plan.status='active';
+  if(plan.random){
+   skipRandom(s,plan,now,'暂停期间未发放，不补发',true);
+   plan.status='active';
+  }else{
+   if(dueAt(plan)<=now)skip(s,plan,now,throughNow(plan,now),'暂停期间未发放，不补发');
+   if(plan.cursor<plan.count)plan.status='active';
+  }
  }
  refresh(s);
  record(s,a.id,plan,'rewardScheduleControl',input.operation==='cancel'?'取消定时发放':input.operation==='pause'?'暂停定时发放':'恢复定时发放',now,{operation:input.operation,status:plan.status});
@@ -119,7 +155,12 @@ export function settleRewardSchedule(previous:State,now:number){
  if(!pending)return null;
  const next=writableCopy(previous),plan=next.settings.rewardSchedules!.find(p=>p.id===pending.id)!;
  const planned=dueAt(plan),key='reward-schedule:'+plan.id+':'+plan.cursor;
- if(now-planned>=grace){
+ const window=plan.random;
+ if(plan.random&&!randomPacketStillValid(plan.random,now,planned)){
+  skipRandom(next,plan,now,'错过随机时点或已离开当日时段，不补发',false);
+  refresh(next);return {state:next,key};
+ }
+ if(!plan.random&&now-planned>=grace){
   skip(next,plan,now,throughNow(plan,now),'超过 30 分钟未发放，不补发');
   refresh(next);return {state:next,key};
  }
@@ -131,14 +172,15 @@ export function settleRewardSchedule(previous:State,now:number){
   if(kind==='gift')treasureGiftPack(next,owner,{...reward,requestId},now);
   else redPacketSend(next,owner,{...reward,requestId},now);
   plan.history.push({at:now,due:planned,status:'sent'});
-  if(++plan.cursor>=plan.count)plan.status='finished';
+  if(plan.random)consumeRandom(plan,now,1,true);
+  else if(++plan.cursor>=plan.count)plan.status='finished';
   record(next,owner.id,plan,'rewardScheduleSent','定时发放成功',now,{due:planned,rewardId:requestId});
-  refresh(next);return {state:next,key};
+  refresh(next);return {state:next,key,...(window?{readyAtCommit:(actual:number)=>randomPacketStillValid(window,actual,planned)}:{})};
  }catch(error){
   if(!(error instanceof DomainError||error instanceof z.ZodError))throw error;
   const clean=writableCopy(previous),failed=clean.settings.rewardSchedules!.find(p=>p.id===pending.id)!;
   const reason=error instanceof DomainError?error.message.replace(/^403: /,'').slice(0,200):'保存的发放内容已不适用，请重新创建计划';
-  failed.status='paused';failed.history.push({at:now,due:planned,status:'failed',reason});
+  failed.status='paused';failed.history.push({at:now,due:planned,status:'failed',reason});if(failed.random)failed.history=failed.history.slice(-24);
   record(clean,failed.ownerId,failed,'rewardScheduleFailure','定时发放失败并暂停',now,{due:planned,reason});
   refresh(clean);return {state:clean,key};
  }
@@ -151,7 +193,8 @@ export function rewardScheduleView(s:State,a:Account){
    'playerIds'in r?`${r.playerIds.length} 位球友${r.coins!==undefined?` · 每人 ${r.coins} 羽币`:` · 每人 ${r.quantity??1} 件「${r.productId?s.treasureProducts.find(p=>p.id===r.productId)?.name??'已移除宝物':r.petItem?packPetItems[r.petItem]:r.talisman?talismanName(r.talisman):'赏赐'}」`}`:'';
   const playerIds='playerIds'in r?r.playerIds:[];
   return {id:plan.id,kind,title:titleOf(plan),details,status:plan.status,intervalHours:plan.interval/hour,count:plan.count,
-   sent:plan.history.filter(h=>h.status==='sent').length,nextAt:plan.status==='active'||plan.status==='paused'?dueAt(plan):null,lastAt:finalAt(plan),
+   ...(plan.random?{random:{days:plan.random.days,perDay:plan.random.perDay,start:plan.random.start,end:plan.random.end}}:{}),
+   sent:plan.random?.sent??plan.history.filter(h=>h.status==='sent').length,nextAt:plan.status==='active'||plan.status==='paused'?dueAt(plan):null,lastAt:plan.random?null:finalAt(plan),
    history:plan.history.slice().reverse(),playerIds,canControl:plan.ownerId===a.id};
  });
 }

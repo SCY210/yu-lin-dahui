@@ -12,8 +12,10 @@ export async function executeRewardSchedules(now:number){
  let previous=await loadClubState({incremental:true,shared:true}),completed=0;
  // Each plan is isolated in one D1 batch, no more than the maximum active plan count per tick.
  for(let conflicts=0;completed<rewardScheduleLimits.maxActive;){
-  const result=settleRewardSchedule(previous,now);
+  const result=settleRewardSchedule(previous,Math.max(now,Date.now()));
   if(!result)return completed>0;
+  // A slow state read or local calculation may cross the end of a chosen ten-minute slot. Re-evaluate without persisting the draft.
+  if(result.readyAtCommit&&!result.readyAtCommit(Math.max(now,Date.now())))continue;
   try{
    // save() uses a unique optimistic revision: stock, wallet, audits and cursor are one transaction.
    await save(result.state,result.key,previous);

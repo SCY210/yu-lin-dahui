@@ -258,8 +258,8 @@ export function petOwnerBoost(s:State,a:Account,input:unknown,now:number){
  return pet;
 }
 /** For the owner: every hatched pet of an enabled member, to pick one to raise. */
-export function boostTargets(s:State){
- return s.players.filter(p=>p.enabled&&!isGuest(s,p.id)&&s.accounts.some(x=>x.playerId===p.id)).flatMap(p=>(p.pets?.items??[]).filter(x=>x.hatchedAt).map(pet=>({
+export function boostTargets(s:State,members:ReadonlySet<string>=new Set(s.accounts.map(a=>a.playerId))){
+ return s.players.filter(p=>p.enabled&&members.has(p.id)).flatMap(p=>(p.pets?.items??[]).filter(x=>x.hatchedAt).map(pet=>({
   playerId:p.id,petId:pet.id,player:p.name,name:pet.name??petInfo(pet.kind)?.name??'',kind:pet.kind,label:petInfo(pet.kind)?.label??pet.kind,stage:petStage(pet),level:petLevelOf(pet)})))
   .sort((x,y)=>x.player.localeCompare(y.player,'zh-CN')||stageOrder[y.stage]-stageOrder[x.stage]||y.level-x.level);
 }

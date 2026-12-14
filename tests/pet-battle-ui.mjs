@@ -249,11 +249,15 @@ try{
  await act(()=>button('宗主：斗法奖励').props.onClick());
  const rewardsForm=forms.at(-1);
  assert.equal(rewardsForm.action,'petBattleRewards');
- assert.equal(rewardsForm.values.dailyWinCap,1500);
- assert.ok(rewardsForm.fields.some(f=>f.key==='dailyWinCap'&&f.min===0));
- assert.equal(rewardsForm.convert({...rewardsForm.values,dailyWinCap:'0'}).dailyWinCap,0);
- assert.match(rewardsForm.description,/马德里时间每天零点/);
- assert.match(rewardsForm.description,/约战、首领战、红包和其他收入都不计入/);
+ assert.deepEqual(rewardsForm.values.winWindows,[]);
+ assert.ok(!rewardsForm.fields.some(f=>f.key==='dailyWinCap'));
+ const editor=rewardsForm.fields.find(f=>f.key==='winWindows'),period={days:[1,3],start:'18:00',end:'19:00'};
+ assert.equal(typeof editor.control,'function');
+ assert.equal(editor.invalid([period,period]),true);
+ assert.equal(editor.invalid([period]),false);
+ assert.deepEqual(rewardsForm.convert({...rewardsForm.values,winWindows:[period]}).winWindows,[period]);
+ assert.match(rewardsForm.description,/按开场时段结算.*时段外仍可斗法，亲密和罚款照旧/);
+ assert.match(rewardsForm.description,/约战、首领战、红包和其他收入不受影响/);
  await act(()=>renderer.update(React.createElement(PetOwnerTools,{data:completeTools,open,busy:true})));
  for(const name of toolNames)assert.equal(!!button(name).props.disabled,!['全宗斗法与光顾','技能调校','秘术制作器'].includes(name),'保存期间保留原按钮状态：'+name);
  await act(()=>button('宗主工具').props.onClick());
@@ -338,6 +342,10 @@ try{
  // 缚灵索玩法取消（2026-12-13 群主）: no rope after a knock-out, in the record or at the end of the replay, and no 羁押 block;
  // a rope thrown before still reads in its record, without announcing itself again
  const ko=log({id:'b7',winner:0,knockout:true,ropeOffer:null});
+ await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[{...ko,coins:0,outsideWinWindow:true},{...ko,id:'old',coins:2,coinsLimited:true}]})),open,run,busy:false}));
+ assert.ok(page().includes('开场不在奖励时段，未发胜利羽币'));
+ assert.ok(page().includes('已按每日胜利羽币上限结算'),'旧战报原样解释');
+
  const noRope=()=>!buttons().some(b=>text(b).includes('甩缚灵索'));
  await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[ko]})),open,run,busy:false}));
  assert.ok(noRope(),'no rope in the record');assert.ok(!page().includes('护主符')&&!page().includes('羁押'),'no 羁押 block');
@@ -389,6 +397,11 @@ try{
   // a 自己出招 fight under way: 继续 opens its room, and nobody sets out meanwhile
   await mount(React.createElement(PetBattleSection,{data:data({...view,manual:{id:'m1',at:0,until:1,targetName:'阿B',size:1}},three),open,run,busy:false}));
   assert.ok(page().includes('和阿B自己出招的斗法还没打完'));assert.ok(button('继续'));
+  assert.ok(page().includes('旧局在结算时核对原开场时间'));
+  for(const winOpenAtStart of [true,false]){
+   await mount(React.createElement(PetBattleSection,{data:data({...view,manual:{id:'m2',at:0,until:1,targetName:'阿B',size:1,winOpenAtStart}},three),open,run,busy:false}));
+   assert.ok(page().includes(winOpenAtStart?'已锁定奖励时段':'开场不在奖励时段'));
+  }
   await mount(React.createElement(PetBattleSection,{data:data(view,three),open,run,busy:false}));
   await act(()=>renderer.root.find(n=>n.type==='button'&&n.props.className==='team').props.onClick());
   // 防守阵容 (宗主 2026-12-12): none set, the carried one defends; 设置 ticks up to three, in the order ticked
