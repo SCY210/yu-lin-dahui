@@ -161,5 +161,25 @@ try{
  assert.match(text(ui.root.findByProps({className:'pd-log'})),/玄冰封/);
  await click('返回配招');
  assert.deepEqual(calls,Array(9).fill(['petPracticeStart',{}]),'只在开局时校验次数，不提交阵容和战果');
+ await act(async()=>ui.unmount());fullAt=0;
+ await mount(data);await click('练习模式');
+ for(const name of ['定山击','揽岳','叠浪印'])assert.ok(button(name));
+ for(const name of ['烬痕','裂霄','流沙阵','漱玉','归雁印','晚钟印'])assert.ok(!button(name));
+ await change('形态','baby');assert.ok(!button('叠浪印')&&!page().includes('演武试招'));
+ await change('形态','adult');await click('揽岳');assert.ok(button('揽岳').props['aria-pressed']);
+ await click('定山击');assert.ok(button('换下揽岳'));assert.ok(!button('换下甲撞'));
+ await click('换下揽岳');assert.ok(button('定山击').props['aria-pressed']);
+ await change('形态','ascend');await click('不动明王');await click('换下甲撞');
+ await click('揽岳');assert.ok(button('换下不动明王'));assert.ok(!button('换下玄甲'));
+ await click('换下不动明王');assert.ok(button('揽岳').props['aria-pressed']);
+ await click('我方第1位 雷纹白虎');await click('叠浪印');await click('换下虎扑');
+ await change('叠浪印等级','5');assert.match(text(button('叠浪印')),/×1\.6.*×2\.2/);
+ await click('开始练习 · 1v1');
+ const scroll=ui.root.findByProps({className:'pd-moves'}).findAllByType('button').find(m=>text(m).includes('叠浪印'));
+ assert.ok(scroll);assert.match(text(scroll),/Lv\.5无属性/);
+ await act(async()=>scroll.props.onClick());assert.match(text(ui.root.findByProps({className:'pd-log'})),/叠浪印/);
+ await click('直接看结果');await click('调整阵容');await click('全自动');await click('开始练习 · 1v1');
+ await click('直接看结果');await click('调整阵容');
+ assert.deepEqual(calls,Array(11).fill(['petPracticeStart',{}]));assert.deepEqual(data,before);
  console.log('PASS 练习模式：双边选宠、级别、换招、三种规模、自选与自动、重练和无副作用');
 }finally{await act(async()=>ui?.unmount());Date.now=realNow;delete globalThis.document}

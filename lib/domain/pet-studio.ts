@@ -1,5 +1,6 @@
 import {z} from 'zod';
 import {isClubOwner} from './ownership';
+import {reservedScrollName} from './pet-practice-books';
 import {fail,type State,type Account} from './types';
 import {petKinds,petInfo} from './pet-catalog';
 import {artIds,petArts,skillsAt,skillEffectId,type ArtId,type SkillId} from './pet-battle-rules';
@@ -80,6 +81,8 @@ export function saveSkillDesign(s:State,a:Account,input:unknown,now:number){
   if(!c.id&&Object.keys(studio.arts).length>=24)fail('最多保存 24 门自制秘术，可编辑已有秘术');
   if(!c.rule.replace||!c.rule.cool||c.rule.trigger==='full')fail('自制秘术需要设置效果和冷却，不能使用白泽专属条件');
   validate(c.rule,false,false);
+  // 系统试招不能通过同名配方冒充正式秘术；既有同名自制书仍可停用、调整或改名。
+  if(reservedScrollName(c.name)&&studio.arts[id]?.name!==c.name)fail('已有同名秘术');
   if(Object.entries(studio.arts).some(([k,r])=>k!==id&&r.name===c.name)||Object.values(petArts).some(art=>art.name===c.name))fail('已有同名秘术');
   target=id;label=c.name;before=studio.arts[id];
   studio.arts[id]={...c.rule,name:c.name,element:c.element,active:c.active};

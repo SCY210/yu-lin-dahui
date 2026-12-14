@@ -66,3 +66,9 @@
 .practice-model-flat .pet-mark{width:112px;height:112px}
 .practice-from-report{min-width:0;padding:9px 10px;border:1px solid var(--border);border-radius:10px;font-size:13px;overflow-wrap:anywhere}
 .practice-from-report p{margin:3px 0}
+.practice-scroll-guide{color:var(--tone);font-size:13px;border-block:1px solid var(--border)}
+.practice-scroll-guide summary{display:list-item;padding:11px 2px;cursor:pointer;line-height:1.55;font-weight:650}
+.practice-scroll-guide p{margin:0 0 9px;color:var(--foreground);line-height:1.65}
+.practice-skill.practice-scroll{background:color-mix(in srgb,var(--tone) 5%,var(--card));border-color:color-mix(in srgb,var(--tone) 27%,var(--border))}
+.practice-skill.practice-scroll em{display:inline-block;font-size:12px}
+.practice-scroll .practice-replace .ghost{min-height:44px}

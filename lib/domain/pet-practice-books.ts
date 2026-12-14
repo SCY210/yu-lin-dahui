@@ -1,0 +1,129 @@
+import type {BattleHit,Element,Fighter,Side,Skill,StrikeOptions} from './pet-battle-rules';
+
+/** 九卷只在本机演武使用。能力是本模块的符号而非布尔值，房间、战报、请求 JSON
+ * 和自制秘术都不能传入。开放下一批须改白名单；不把这些编号登记到正式 ArtId。 */
+export const scrollTrial=Symbol('演武九卷 · 第一版');
+export const openScrolls=Object.freeze(['scrollMountain','scrollHold','scrollWave'] as const);
+type Curve=readonly [number,number];
+type Scroll={name:string;element:Element|'通用';power:Curve;echo?:Curve;hits?:2};
+const library={
+ scrollMountain:{name:'定山击',element:'通用',power:[2.50,3.40]},
+ scrollAsh:{name:'烬痕',element:'火',power:[2.10,2.90]},
+ scrollRift:{name:'裂霄',element:'雷',power:[2.10,2.90]},
+ scrollHold:{name:'揽岳',element:'通用',power:[1.95,2.80]},
+ scrollSand:{name:'流沙阵',element:'土',power:[1.90,2.70]},
+ scrollJade:{name:'漱玉',element:'水',power:[1.85,2.65]},
+ scrollWave:{name:'叠浪印',element:'通用',power:[1.10,1.60],echo:[1.50,2.20]},
+ scrollGoose:{name:'归雁印',element:'风',power:[.62,.90],hits:2,echo:[1.30,1.90]},
+ scrollBell:{name:'晚钟印',element:'通用',power:[1.30,1.85],echo:[1.15,1.75]},
+} as const satisfies Record<string,Scroll>;
+export type ScrollId=keyof typeof library;
+export const isScroll=(id:string):id is ScrollId=>Object.hasOwn(library,id);
+export const reservedScrollName=(name:string)=>Object.values(library).some(s=>s.name===name);
+export const canTryScroll=(id:string):id is typeof openScrolls[number]=>openScrolls.some(x=>x===id);
+export const scrollElement=(id:ScrollId)=>library[id].element;
+export const defenseScroll=(id:string)=>id==='scrollHold'||id==='scrollSand'||id==='scrollJade';
+export const doubleProtection=(ids:readonly string[])=>ids.filter(id=>id==='budong'||defenseScroll(id)).length>1;
+export const scrollConflict='御势秘术和不动明王只能选一本';
+const value=([a,b]:Curve,level:number)=>a+(b-a)*(level-1)/4;
+const scale=(x:number,factor:number)=>Math.round(x*factor*100)/100;
+export function scrollPower(id:ScrollId,level:number,factor:number,bonus=false){
+ const book:Scroll=library[id],extra=bonus&&(id==='scrollAsh'||id==='scrollRift') ? .6 : 0;
+ return {power:scale(value(book.power,level)+extra,factor),hits:book.hits??1};
+}
+export function scrollSkill(id:ScrollId,level:number,factor:number):Skill{
+ const book:Scroll=library[id],{power,hits}=scrollPower(id,level,factor);
+ const direct=(hits===2?'两击，各':'伤害')+' ×'+power;
+ const empowered=()=>scrollPower(id,level,factor,true).power;
+ let effect=direct;
+ switch(id){
+  case 'scrollMountain':effect+='，基础会心 0%。重击可压低回响';break;
+  case 'scrollAsh':effect+='，对方上招实际回血则 ×'+empowered();break;
+  case 'scrollRift':effect+='，对方护体或加防时 ×'+empowered()+'，不穿防';break;
+  case 'scrollHold':effect+='；两次敌方行动内，首个达到气血上限 30% 的单段伤害减半，最多减 18% 上限';break;
+  case 'scrollSand':effect+='；两次敌方行动内，首招累计超气血上限 20% 的部分减六成，最多减 15% 上限';break;
+  case 'scrollJade':effect+='；少一跳灼烧或毒，否则缩短削攻。两次敌方行动内首个满 30% 的单段减 35%，最多减 12% 上限';break;
+  default:effect+='；造成伤害后，对方下次行动结束回响 ×'+scale(value(book.echo!,level),factor)+
+   (id==='scrollBell'?'（纯辅助时 ×'+scale(value(book.echo!,level)+.6,factor)+'）':'')+'。单段反打掉我方 30% 上限可压响';
+ }
+ return {id,name:book.name,effect,cd:4};
+}
+
+/** 只标记本局新建的副本；复制、存档、重新序列化都不会带出许可。 */
+type Local={readonly [scrollTrial]?:readonly Skill[]};
+export const scrollsOf=(f:object)=>(f as Local)[scrollTrial];
+export function withScrolls<T extends Fighter>(f:T,moves:readonly Skill[]):T{
+ return Object.defineProperty({...f},scrollTrial,{value:moves});
+}
+type Guard={id:ScrollId;left:number;turns:number;sum:number;saved:number;used:boolean};
+type Mark={id:ScrollId;level:number;factor:number};
+export type ScrollSide=Side&{scrollGuard?:Guard;scrollMark?:Mark;scrollHealed?:boolean};
+type Action={kind:string;note?:string;heal?:number;hits?:BattleHit[];rise?:boolean;down?:boolean};
+type Strike=(mult:number,opts?:StrikeOptions)=>BattleHit;
+function note(step:{note?:string},part:string){step.note=[step.note,part].filter(Boolean).join('，')}
+export function scrollStatus(p:ScrollSide){
+ return [p.scrollGuard?library[p.scrollGuard.id].name+'余 '+p.scrollGuard.turns+' 次行动':'',p.scrollMark?library[p.scrollMark.id].name+'待回响':''].filter(Boolean).join(' ');
+}
+
+/** 先走普通命中、会心、克制、原防护和山海专属判定，再按实际整点伤害计算。 */
+export function interceptScroll(foe:ScrollSide,damage:number,opts:StrikeOptions){
+ const g=foe.scrollGuard;
+ if(!g||foe.guard||opts.breakWard||g.used||g.left<=0)return damage;
+ const max=foe.f.max;
+ let save=0;
+ if(g.id==='scrollSand'){
+  g.sum+=damage;
+  save=Math.round(Math.max(0,g.sum-.20*max)*.60)-g.saved;
+ }else if(damage*100>=max*30){
+  g.used=true;
+  save=Math.round(damage*(g.id==='scrollJade' ? .35 : .50));
+ }
+ save=Math.max(0,Math.min(save,g.left,damage-1));
+ g.saved+=save;g.left-=save;
+ return damage-save;
+}
+function tickGuard(p:ScrollSide,step?:Action){
+ const g=p.scrollGuard;if(!g)return;
+ if(g.saved&&step)note(step,library[g.id].name+'减伤 '+g.saved);
+ if(--g.turns<=0||g.used||g.left<=0||g.id==='scrollSand'&&g.sum*100>p.f.max*20)delete p.scrollGuard;
+ else {g.sum=0;g.saved=0}
+}
+/** 只对一只宠物的这一次出手结算；重击、伏印都不取得第二次完整施招。 */
+export function castScroll(me:ScrollSide,foe:ScrollSide,id:ScrollId,level:number,factor:number,hits:BattleHit[],step:{note?:string},strike:Strike){
+ const boosted=id==='scrollAsh'&&!!foe.scrollHealed||id==='scrollRift'&&!!(foe.guard||foe.armor);
+ const {power,hits:count}=scrollPower(id,level,factor,boosted);
+ for(let i=0;i<count&&foe.hp>0;i++)hits.push(strike(power,id==='scrollMountain'?{crit:0}:{}));
+ if(boosted)note(step,id==='scrollAsh'?'捕捉回气':'迎击护法');
+ if(defenseScroll(id)){
+  const cap=id==='scrollJade'?12:id==='scrollSand'?15:18;
+  me.scrollGuard={id,left:Math.floor(me.f.max*cap/100),turns:2,sum:0,saved:0,used:false};
+  note(step,'御势已起，限两次敌方行动');
+  if(id==='scrollJade'){
+   if(me.burn>0){me.burn--;note(step,me.burnBy==='coil'?'少一跳中毒':'少一跳灼烧')}
+   else if(me.weak>0){me.weak--;note(step,'攻击降低缩短一次')}
+  }
+ }
+ if('echo' in library[id]&&hits.some(h=>h.damage>0)&&foe.hp>0){
+  me.scrollMark={id,level,factor};note(step,'伏印已落，对手下次行动后回响');
+ }
+}
+/** 换人、倒下或重生，不让伏印追到下一条命；主动换宠也要消耗对方一拍防护。 */
+export function leaveScrollField(p:ScrollSide,other:ScrollSide,switched=false){
+ delete p.scrollGuard;delete p.scrollMark;delete p.scrollHealed;delete other.scrollMark;
+ if(switched)tickGuard(other);
+}
+/** 对方刚才应对的是哪一招由行动序列决定，不读取尚未发生的选择。持续伤害在回响之后。 */
+export function finishScrollAction(actor:ScrollSide,target:ScrollSide,actions:readonly Action[]){
+ const action=actions[0],skipped=!action||action.kind==='skip';
+ tickGuard(target,action);
+ actor.scrollHealed=!skipped&&(action.heal??0)>0;
+ const mark=target.scrollMark;
+ delete target.scrollMark;
+ if(!mark||actor.hp<=0||target.hp<=0||actions.some(a=>a.rise||a.down))return;
+ const {id,level,factor}=mark;
+ const pressed=skipped||actions.some(a=>a.hits?.some(hit=>hit.damage*100>=target.f.max*30));
+ const bonus=id==='scrollBell'&&!skipped&&!actions.some(a=>a.hits?.length);
+ const book:Scroll=library[id];
+ const mult=scale((value(book.echo!,level)+(bonus ? .60 : 0))*(pressed ? .30 : 1),factor);
+ return {id,mult,name:book.name+'·回响',note:pressed?'回响被压至三成':bonus?'纯辅助引动晚钟':'伏印回响'};
+}

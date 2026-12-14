@@ -203,6 +203,15 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
  assert.equal(tunedView.studio.edits['baize/edict'].power,2.4);
  assert.equal((await post('owner','petSkillDesign',tune)).status,409);
  const craft={type:'create',revision:1,active:true,name:'落霞印',element:'火',rule:{replace:true,power:1.55,cool:4,trigger:'hit',status:'burn',turns:2,chance:65}};
+ const scrollIds=['scrollMountain','scrollHold','scrollWave','scrollAsh','scrollRift','scrollSand','scrollJade','scrollGoose','scrollBell'];
+ for(const skill of scrollIds){
+  assert.equal((await post('owner','petSkillDesign',{...tune,kind:'art',skill,revision:1})).status,400);
+  assert.equal((await post('owner','petSkillDesign',{...craft,id:skill})).status,400);
+ }
+ for(const name of ['定山击','揽岳','叠浪印','烬痕','裂霄','流沙阵','漱玉','归雁印','晚钟印']){
+  assert.equal((await post('owner','petSkillDesign',{...craft,name})).status,400);
+ }
+ assert.equal((await api.load()).settings.petStudio.revision,1);
  r=await post('owner','petSkillDesign',craft);assert.equal(r.status,200,await r.clone().text());
  const savedStudio=(await api.load()).settings.petStudio;
  assert.equal(Object.values(savedStudio.arts)[0].name,'落霞印');
@@ -241,6 +250,7 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
  // 跨设备共用，重发同一个请求不会重复扣次。
  const quota=async id=>(await (await get(id)).json()).treasureShop.pets.battle.practice;
  const begin=(key,rev)=>post('member6','petPracticeStart',{},key,rev);
+ assert.notEqual((await post('member6','petPracticeStart',{scrolls:true,moves:['scrollWave']})).status,200);
  const at=Date.now(),firstKey=crypto.randomUUID();
  assert.equal((await quota('member6')).left,3);
  assert.notEqual((await post('member6','petPracticeStart',{playerId:'p7',practiceFullAt:0})).status,200);
@@ -451,6 +461,13 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
   };
   const views=async()=>(await scope()).battle.learning.pets;
   const beforeSkills=await views();
+  for(const skill of scrollIds){
+   await arts('petArtLearn','new-zl',{art:skill},400);
+   await arts('petArtEquip','new-zl',{art:skill},400);
+   await arts('petSkillUp','new-zl',{skill},400);
+   await arts('petLoadout','new-zl',{moves:['zlHour','zlDay','zlEclipse',skill]},400);
+  }
+  assert.deepEqual((await views())['new-zl'],beforeSkills['new-zl']);
   assert.equal(beforeSkills['old-zl'].skills.sanmei,3);assert.ok(beforeSkills['old-zl'].carried.includes('sanmei'));
   for(const [action,fields] of [['petArtLearn',{art:'sanmei'}],['petArtEquip',{art:'sanmei'}],['petSkillUp',{skill:'sanmei'}],['petLoadout',{moves:['sanmei']}],['petFeed',{foodId:'fire-egg'}]]){
    await arts(action,'new-zl',fields,400);

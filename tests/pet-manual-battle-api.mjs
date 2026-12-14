@@ -90,6 +90,10 @@ try{
  assert.equal(room.alarmAt(),clock+20000,'20 seconds for each move');
 
  // a move not allowed is turned down; a ready one is played, and the other side answers at once
+ for(const skill of ['scrollMountain','scrollHold','scrollWave','scrollBell']){
+  await room.webSocketMessage(one,JSON.stringify({t:'move',move:{type:'skill',skill}}));
+  assert.equal(one.sent.at(-1).t,'error','正式出征不能使用演武试招');
+ }
  await room.webSocketMessage(one,JSON.stringify({t:'move',move:{type:'skill',skill:'tide'}}));assert.equal(one.sent.at(-1).t,'error');
  const first=api.readySkills(one.last.duel,0)[0].id,before=one.last.duel.steps.length;
  if(one.last.duel.turn===0){await room.webSocketMessage(one,JSON.stringify({t:'move',move:{type:'skill',skill:first}}));assert.ok(one.last.duel.steps.length>=before+1);assert.ok(one.last.duel.end||one.last.duel.turn===0,'its answer comes right away')}

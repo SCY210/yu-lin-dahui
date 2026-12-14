@@ -1,3 +1,4 @@
+import type {scrollTrial} from './pet-practice-books';
 import {applyDuelMove,duelWaitingFor,forfeitDuel,startDuel,type DuelFighter,type DuelMove,type DuelState} from './pet-duel-rules';
 import {choose,seededRandom} from './pet-battle-rules';
 
@@ -12,8 +13,8 @@ export const manualTurnMs=20000,manualOpenMs=15*60000;
 
 /** The fight with the attacker's moves so far. With `finish`, once they run out the rest is played for the attacker
  * too, to the end. A move that is not allowed throws (applyDuelMove). */
-export function manualFight(attackers:readonly DuelFighter[],defenders:readonly DuelFighter[],seed:number,bv:number,moves:readonly ManualMove[],finish=false):DuelState{
- const st=startDuel([{playerId:'attacker',pets:[...attackers]},{playerId:'defender',pets:[...defenders]}],seed>>>0,bv);
+export function manualFight(attackers:readonly DuelFighter[],defenders:readonly DuelFighter[],seed:number,bv:number,moves:readonly ManualMove[],finish=false,scrolls?:typeof scrollTrial):DuelState{
+ const st=startDuel([{playerId:'attacker',pets:[...attackers]},{playerId:'defender',pets:[...defenders]}],seed>>>0,bv,scrolls?{scrolls}:undefined);
  const pick=seededRandom((seed^0x85ebca6b)>>>0);
  const auto=(i:0|1)=>{const side=st.sides[i];
   if(st.replace===i)return applyDuelMove(st,i,{type:'switch',to:side.pets.findIndex(p=>p.hp>0)});

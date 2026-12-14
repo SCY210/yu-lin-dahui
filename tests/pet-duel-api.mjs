@@ -114,6 +114,11 @@ try{
   if(st.replace!==undefined){await say(duel.id,ws[who],{t:'move',move:{type:'switch',to:st.sides[who].pets.findIndex(p=>p.hp>0)}});continue}
   if(!timedOut&&who===1){timedOut=true;const before=st.steps.length;clock+=20000;await room.alarm();assert.ok(one.last.duel.steps.length>before,'time out: the plain attack');continue}
   await say(duel.id,ws[1-who],{t:'move',move:{type:'skill',skill:'basic'}});assert.match(ws[1-who].sent.at(-1).message,/还没轮到你/);
+  if(k<=1)for(const id of ['scrollMountain','scrollHold','scrollWave','scrollAsh']){
+   await say(duel.id,ws[who],{t:'move',move:{type:'skill',skill:id}});
+   assert.equal(ws[who].sent.at(-1).t,'error');
+   assert.equal(ws[who].last.duel.steps.length,st.steps.length);
+  }
   const skill=st.sides[who].pets[st.sides[who].active].f.kind==='tiger'?'swipe':'basic';
   await say(duel.id,ws[who],{t:'move',move:{type:'skill',skill}});
  }

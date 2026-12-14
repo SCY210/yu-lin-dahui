@@ -8,11 +8,12 @@ import {battleGrade as petGrade,battleInfo as petInfo,isTrialKind,practiceBeasts
 import {isMyth,mythTraits} from '../lib/domain/pet-myths';
 import {artInfo,artSlots,battleElementLabel,battleRulesVersion,isArt,loadoutSize,petMaxHp,skillEffectId,skillLevelNote,skillMaxLevel,type SkillId,type FightStage} from '../lib/domain/pet-battle-rules';
 import {isNature,natureIds,petNatures} from '../lib/domain/pet-natures';
+import {canTryScroll,doubleProtection,scrollTrial} from '../lib/domain/pet-practice-books';
 import {manualFight,type ManualMove} from '../lib/domain/pet-manual-battle';
 import {startDuel,type DuelFighter} from '../lib/domain/pet-duel-rules';
 import {practiceState,practiceCountdown,practiceMinutes,practiceCap} from '../lib/domain/pet-practice-clock';
 import {holdReplayOpen} from '../lib/client/pet-news';
-import {practiceLineups,practiceOptions,practicePet,practiceSkills,practiceStudioFor,trialOriginals,selectionIssue,type PracticePreset,type PracticePet,type PracticeSize,type PracticeTeams} from '../lib/client/pet-practice';
+import {practiceLineups,practiceTrialOptions,practiceArt,fitsPracticeArts,practicePet,practiceSkills,practiceStudioFor,trialOriginals,selectionIssue,type PracticePreset,type PracticePet,type PracticeSize,type PracticeTeams} from '../lib/client/pet-practice';
 import {Fight} from './pet-duel-room';
 import {PlateGuide} from './pet-plates';
 import {PetMark} from './pet-mark';
@@ -111,8 +112,8 @@ function PracticeMatch({match,close,again}:{match:Match;close:()=>void;again:Rea
   return ()=>{clearTimeout(timer);release()};
  },[]);
  const ready=useCallback(()=>setStarted(true),[]);
- const duel=useMemo(()=>started||moves.length||finish?manualFight(mine,theirs,seed,battleRulesVersion,moves,finish):
-  startDuel([{playerId:'attacker',pets:mine},{playerId:'defender',pets:theirs}],seed,battleRulesVersion),
+ const duel=useMemo(()=>started||moves.length||finish?manualFight(mine,theirs,seed,battleRulesVersion,moves,finish,scrollTrial):
+  startDuel([{playerId:'attacker',pets:mine},{playerId:'defender',pets:theirs}],seed,battleRulesVersion,{scrolls:scrollTrial}),
  [mine,theirs,seed,started,moves,finish]);
  const advance=useCallback(()=>setMoves(old=>[...old,{type:'auto'}]),[]);
  return <div className="pb-replay pd-room practice-room" role="dialog" aria-modal="true" aria-label="练习对战"
@@ -142,7 +143,7 @@ export default function PetPractice(props:Props){
  const lock=useRef(false);
  const fullAt=Math.max(props.fullAt,receipt.fullAt);
  const {side,index}=slot,pet=teams[side][index];
- const options=practiceOptions(pet,studio),arts=artSlots[pet.stage],visibleStudio=practiceStudioFor(pet,studio);
+ const options=practiceTrialOptions(pet,studio),arts=artSlots[pet.stage],visibleStudio=practiceStudioFor(pet,studio);
  const invalid=names.flatMap((_,s)=>teams[s].slice(0,size).flatMap((p,i)=>{
   const error=selectionIssue(p,studio);
   return error?[{side:s as 0|1,index:i,error}]:[];
@@ -174,7 +175,7 @@ export default function PetPractice(props:Props){
  };
  const toggle=(id:SkillId)=>{
   if(pet.moves.includes(id)){update({...pet,moves:pet.moves.filter(x=>x!==id)});return}
-  if(pet.moves.length>=loadoutSize||(isArt(id)&&pet.moves.filter(isArt).length>=arts)){
+  if(pet.moves.length>=loadoutSize||!fitsPracticeArts([...pet.moves,id],pet.stage)){
    setSwap(swap===id?null:id);return;
   }
   update({...pet,moves:[...pet.moves,id]});
@@ -253,16 +254,21 @@ export default function PetPractice(props:Props){
    <div className="practice-heading"><b>携带技能 · {pet.moves.length}/{Math.min(options.length,loadoutSize)}</b>
     <button className="ghost" type="button" onClick={()=>update({...pet,moves:practiceSkills(pet).map(s=>s.id)})}>重置配招</button></div>
    <p className="pet-note">{arts?'点招式即可替换或卸下，秘术最多 '+arts+' 招。':'幼崽只能用两招本命技能。'}</p>
+   {arts>0&&<details className="practice-scroll-guide">
+    <summary>演武试招 · 定山击、揽岳、叠浪印</summary>
+    <p>定山击用重击压回响，揽岳能接重击，叠浪印的回响绕过揽岳。对手反击时单段打掉施印者气血上限的 30%，回响只剩三成。</p>
+    <p>只能在这里试，调等级不花悟道丹。揽岳和不动明王只能选一本。换宠、倒下或重生会解除伏印。</p>
+   </details>}
    <div className="practice-skills">{options.map(m=>{
-    const checked=pet.moves.includes(m.id),lv=pet.skills[m.id]??1,art=isArt(m.id),passive=skillEffectId(m.id)==='rebirth';
+    const checked=pet.moves.includes(m.id),lv=pet.skills[m.id]??1,art=practiceArt(m.id),trial=canTryScroll(m.id),passive=skillEffectId(m.id)==='rebirth';
     const note=art||visibleStudio?.edits[pet.kind+'/'+m.id]?'':skillLevelNote(lv,m.id,m.cd,pet.kind);
-    return <div key={m.id} className="practice-skill">
+    return <div key={m.id} className={'practice-skill'+(trial?' practice-scroll':'')}>
      <button type="button" aria-pressed={checked} aria-label={m.name} onClick={()=>toggle(m.id)}>
-      <i aria-hidden="true">{checked?'✓':''}</i><span><b>{m.name}{art&&<em>秘术</em>}</b><small>{m.effect}{note?'（'+note+'）':''}</small></span>
+      <i aria-hidden="true">{checked?'✓':''}</i><span><b>{m.name}{art&&<em>{trial?'演武试用 · 冷却 4':'秘术'}</em>}</b><small>{m.effect}{note?'（'+note+'）':''}</small></span>
      </button>
      {swap===m.id&&!checked&&<div className="practice-replace" role="group" aria-label="替换技能">
-      <small>用「{m.name}」换下哪一招？</small>
-      {options.filter(x=>pet.moves.includes(x.id)&&(!art||pet.moves.filter(isArt).length<arts||isArt(x.id))).map(x=>
+      <small>{doubleProtection([...pet.moves,m.id])?'御势与不动明王只能选一本。':''}用「{m.name}」换下哪一招？</small>
+      {options.filter(x=>pet.moves.includes(x.id)&&fitsPracticeArts(pet.moves.map(id=>id===x.id?m.id:id),pet.stage)).map(x=>
        <button key={x.id} type="button" className="ghost" onClick={()=>update({...pet,moves:pet.moves.map(id=>id===x.id?m.id:id)})}>换下{x.name}</button>)}
       <button type="button" className="ghost" onClick={()=>setSwap(null)}>取消</button>
      </div>}
@@ -275,7 +281,7 @@ export default function PetPractice(props:Props){
   <details className="practice-list"><summary>查看双方配招</summary>
    {teams.map((line,s)=>line.slice(0,size).map((p,i)=><div key={s+'-'+i}>
     <b>{names[s]} {i+1} · {petInfo(p.kind)?.label} Lv.{p.level}</b>
-    <small>{practiceOptions(p,studio).filter(m=>p.moves.includes(m.id)).map(m=>m.name+' Lv.'+(p.skills[m.id]??1)).join('、')||'待配招'}</small>
+    <small>{practiceTrialOptions(p,studio).filter(m=>p.moves.includes(m.id)).map(m=>m.name+' Lv.'+(p.skills[m.id]??1)).join('、')||'待配招'}</small>
    </div>))}
   </details>
   <div className="practice-mode" role="group" aria-label="练习出招方式">

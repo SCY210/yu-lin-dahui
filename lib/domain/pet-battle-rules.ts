@@ -1,4 +1,5 @@
 import {battleRecovery,woundShare} from './pet-activity-shared';
+import {scrollTrial,isScroll,canTryScroll,scrollElement,scrollPower,scrollSkill,scrollsOf,withScrolls,doubleProtection,scrollConflict,type ScrollId} from './pet-practice-books';
 export {battleRecovery,battleSpirit,sortieShare,woundShare,woundShareSince,woundHealMs} from './pet-activity-shared';
 import {shanhaiWard,shanhaiWardSince,wardSkill} from './pet-shanhai-ward';
 import {applies,applyStatus,crafted,damageAt,describeDesign,editKey,healAt,studioSince,type CraftedId,type Design,type Recipe,type SkillSheet,type Studio} from './pet-design';
@@ -146,7 +147,7 @@ export function foxSteal(me:Side,foe:Side,id:SkillId,hits:readonly {damage:numbe
 export const atlasWard=(me:Pick<Side,'insight'>&Partial<Pick<Side,'f'>>,v:number)=>v>=baizeAtlas.since?(me.insight??0)*(me.f?.sheet?.atlas?me.f.sheet.atlas.ward/100:baizeAtlas.ward):0;
 export const atlasBonus=(me:Side)=>me.f.sheet?.atlas?1+me.f.sheet.atlas.burst/100:baizeAtlas.burst;
 export const atlasPierce=(me:Side)=>me.f.sheet?.atlas?me.f.sheet.atlas.pierce/100:baizeAtlas.pierce;
-export const breaksAtlas=(me:Pick<Side,'insight'>,id:SkillId,v:number)=>v>=baizeAtlas.since&&bookFull(me)&&!isArt(id);
+export const breaksAtlas=(me:Pick<Side,'insight'>,id:SkillId,v:number)=>v>=baizeAtlas.since&&bookFull(me)&&!isArt(id)&&!isScroll(id);
 export function finishAtlas(me:Side,foe:Side,id:SkillId,step:{name?:string;note?:string;heal?:number;hits?:{damage:number;immune?:boolean}[]},v:number,hpBefore:number){
  if(!atlasActive(me.f,v))return resolveBook(me,id,step);
  const lost=hpBefore-foe.hp;
@@ -356,6 +357,7 @@ export function battleElementSteps(a:Combatant,b:Combatant,v:number){
  * 灵宠（和石板）的属性算。v51 及以前仍按灵宠算，旧战报照原样回放。 */
 export const moveElementPicks:Partial<Record<PetKind,Partial<Record<SkillId,Element>>>>={axolotl:{zap:'雷',laser:'雷'},feiyue:{tide:'火'}};
 export function moveElement(f:Pick<Fighter,'kind'|'stage'|'sheet'|'practiceMyth'>,id:SkillId,v:number=battleRulesVersion):Element|undefined{
+ if(isScroll(id)){const e=scrollElement(id);return e==='通用'?undefined:e}
  if(isArt(id)){const e=crafted(id)?(f.sheet?.[id] as Recipe|undefined)?.element:petArts[id]?.element;return !e||e==='通用'?undefined:e}
  const first=skillsAt(f.kind,f.stage,moveVersion(f,v),f.practiceMyth)[0];
  if(id==='basic'||first?.id===id&&!first.cd)return undefined;
@@ -364,7 +366,7 @@ export function moveElement(f:Pick<Fighter,'kind'|'stage'|'sheet'|'practiceMyth'
 /** 这一招此刻打出的属性：阿尔宙斯的本命招式（不含秘术）未举石板时是全系，举起后跟石板；无属性为空。 */
 export function strikeElements(me:Combatant,id:SkillId,v:number):readonly Element[]{
  const e=moveElement(me.f,id,v);
- return !e?[]:me.f.kind==='arceus'&&!isArt(id)?combatElements(me,v):[e];
+ return !e?[]:me.f.kind==='arceus'&&!isArt(id)&&!isScroll(id)?combatElements(me,v):[e];
 }
 /** 一击的克制：v52 起按这一招（没给招式就是普通攻击，不算克制），之前按灵宠。 */
 export function strikeSteps(me:Combatant,foe:Combatant,id:SkillId|undefined,v:number){
@@ -613,7 +615,7 @@ export const petDefense=(kind:PetKind,stage:FightStage,level:number)=>stageStats
 export const petStats=(kind:PetKind,stage:FightStage,level:number,defense?:number,nature?:NatureId)=>{const s=side({kind,stage,level,hp:0,max:0,defense,nature},battleRulesVersion);return {atk:Math.round(s.atk*10),def:Math.round(s.def*10),hp:petMaxHp(kind,stage,level)}};
 
 export type PuniSealId='seal_void'|'seal_element'|'seal_energy'|'seal_life'|'seal_cycle'|'seal_eternal'|'seal_purity';
-export type SkillId=MythMove|'reveal'|'siphon'|'edict'|ArtId|PuniSealId|'basic'|'gust'|'spin'|'tailwind'|'spark'|'foxfire'|'kindle'|'veil'|'surge'|'nourish'|'claw'|'flash'|'roar'|'thunder'|'plume'|'cry'|'rebirth'|'butt'|'jade'|'quake'|'bliss'|'pat'|'bubble'|'regen'|'tide'|'peck'|'lurk'|'ambush'|'feint'|'swipe'|'rend'|'howl'|'storm'|'slam'|'shell'|'coil'|'mountain'|'flap'|'soar'|'swallow'|'nine'|'lull'|'mend'|'fullmoon'|'bubbleshot'|'heart'|'zap'|'laser'|'breeze'|'ember'|'scale'|'crouch';
+export type SkillId=ScrollId|MythMove|'reveal'|'siphon'|'edict'|ArtId|PuniSealId|'basic'|'gust'|'spin'|'tailwind'|'spark'|'foxfire'|'kindle'|'veil'|'surge'|'nourish'|'claw'|'flash'|'roar'|'thunder'|'plume'|'cry'|'rebirth'|'butt'|'jade'|'quake'|'bliss'|'pat'|'bubble'|'regen'|'tide'|'peck'|'lurk'|'ambush'|'feint'|'swipe'|'rend'|'howl'|'storm'|'slam'|'shell'|'coil'|'mountain'|'flap'|'soar'|'swallow'|'nine'|'lull'|'mend'|'fullmoon'|'bubbleshot'|'heart'|'zap'|'laser'|'breeze'|'ember'|'scale'|'crouch';
 export type Skill={id:SkillId;name:string;effect:string;cd:number};
 const sk=(id:SkillId,name:string,effect:string,cd=3):Skill=>({id,name,effect,cd});
 /** 玄武和熊猫共用 shell。只调整玄武，旧战报和进行中的约战仍按开战版本结算。 */
@@ -781,7 +783,7 @@ export const artsFor=(kind:PetKind,studio?:Studio,{v=battleRulesVersion,practice
  const base=artIds.filter(id=>accepts(id,petArts[id].element));
  if(!studio)return base;
  return [...base,...(Object.keys(studio.arts) as CraftedId[]).filter(id=>{
-  const a=studio.arts[id];return a.active&&accepts(id,a.element);
+  const a=studio.arts[id];return crafted(id)&&a.active&&accepts(id,a.element);
  })];
 };
 export function artInfo(id:ArtId,studio?:Studio){
@@ -908,6 +910,19 @@ export const wisdomCost={up:(level:number)=>lvClamp(level),learn:3,artUp:(level:
 export const skillLevelOf=(f:Pick<Fighter,'skills'>,id:SkillId,v:number=battleRulesVersion)=>v>=7?lvClamp(f.skills?.[id]):1;
 // 首领战没有独立的出招表，首领白泽仍按 v44 的招式出招。
 const moveVersion=(f:{kind:PetKind},v:number)=>f.kind==='baize'&&v>=baizeAtlas.since&&!isBaize(f,v)?baizeAtlas.since-1:v;
+/** 只在演武开局时调用。独立白名单；不依赖名字、练习物种、来路或存档字段。 */
+export function bindPracticeScrolls<T extends Fighter>(f:T,v:number):T{
+ const selected=f.moves?.filter(isScroll);
+ if(!selected?.length)return f;
+ const ids=f.moves!;
+ if(v!==battleRulesVersion||v<56||selected.some(id=>!canTryScroll(id)))throw new Error('这本秘术尚未开放演武');
+ if(ids.length!==loadoutSize||new Set(ids).size!==ids.length||selected.length+(f.arts?.length??0)>artSlots[f.stage])throw new Error('演武配招不合法');
+ if(doubleProtection(ids))throw new Error(scrollConflict);
+ const local=withScrolls(f,selected.map(id=>scrollSkill(id,skillLevelOf(f,id,v),artKindFactor[f.kind]??1)));
+ const valid=movesOf(local,v);
+ if(!ids.every(id=>valid.some(x=>x.id===id)))throw new Error('演武配招已变更');
+ return local;
+}
 /** The moves it has in a fight under rules `v`: those of its stage (a Lv.5 one cooling down faster), then its 秘术. */
 export function movesOf(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'|'sheet'|'practiceMyth'>,v:number=battleRulesVersion):Skill[]{
  const own=skillsAt(f.kind,f.stage,moveVersion(f,v),f.practiceMyth);
@@ -920,6 +935,8 @@ export function movesOf(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'|'s
   const move=all[i];
   all[i]=adjustSkill(move,ruleFor(f,move.id,v),skillLevelOf(f,move.id,v));
  }
+ const scrolls=scrollsOf(f);
+ if(scrolls&&v===battleRulesVersion)all.push(...scrolls);
  return v<loadoutSince?all:pickLoadout(all,f.moves??(f.kind==='puni'&&v<puniPassiveSince?['seal_void','seal_life','thunder']:undefined),v);
 }
 /** 携带四技能 (v20, 2026-12-11 宗主): a pet takes at most loadoutSize moves into a fight. Its 普通攻击 (the first move, no
@@ -946,6 +963,10 @@ export function pickLoadout<T extends {id:string}>(all:readonly T[],chosen:reado
 }
 /** How hard a move hits in all, for picking the hardest one: the same as before for v6 and older. */
 export function movePower(f:Pick<Fighter,'skills'|'sheet'|'practiceMyth'>,id:SkillId,v:number=battleRulesVersion){
+ if(isScroll(id)&&scrollsOf(f)){
+  const p=scrollPower(id,skillLevelOf(f,id,v),artKindFactor[(f as Fighter).kind]??1);
+  return p.power*p.hits;
+ }
  const rule=ruleFor(f,id,v),custom=damageAt(rule,skillLevelOf(f,id,v));
  if(rule?.replace||custom!==undefined)return (custom??0)*(rule?.replace?rule.hits??1:hitsOf[id]??(id==='wanjian'?4:1))+(rule?.bonus??0)*(rule?.chance??100)/100;
  if(isArt(id)){const p=artPower(id,skillLevelOf(f,id,v),v,(f as Partial<Fighter>).kind,(f as Partial<Fighter>).stage);return (p.mult??0)*(p.hits??1)}
@@ -1087,7 +1108,9 @@ export function puniTurnEnd(me:Side,foe:Side,v:number,rand:()=>number,emit:(e:Pu
  }
  puniRemember(me,v);
 }
-export function side(f:Fighter,v:number,options?:{raid?:true}):Side{
+export function side(f:Fighter,v:number,options?:{raid?:true;scrolls?:typeof scrollTrial}):Side{
+ // 即使误将本机演武中的对象直接交给普通斗法或首领，也不沿用其非枚举标记。
+ if(scrollsOf(f)&&(options?.scrolls!==scrollTrial||options?.raid||v!==battleRulesVersion))f={...f};
  const base=stageStats[f.stage],l=lean[f.kind],lv=levelFactor(f.level,v);
  const def=v>=6&&typeof f.defense==='number'&&Number.isFinite(f.defense)&&f.defense>0?f.defense:base.def*l.def*lv;
  // 性格 (v18): on top of everything else, the stored 开战防御 included, so a replay works it out the same way
