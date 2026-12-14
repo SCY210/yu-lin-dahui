@@ -24,7 +24,7 @@
 const q = new URLSearchParams(location.search), kind = q.get('kind') || '', stage = q.get('stage') || 'baby';
 const hatch = Math.max(0, Math.min(1, Number(q.get('hatch')) || 0));
 const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e) {} };
-if (!/^[a-z]+$/.test(kind) || !['egg', 'baby', 'adult', 'ascend'].includes(stage)) { toParent({ type: 'desk:error' }); return; }
+if (!/^(?:[a-z]+|starDeer)$/.test(kind) || !['egg', 'baby', 'adult', 'ascend'].includes(stage)) { toParent({ type: 'desk:error' }); return; }
 if (window.LingShanhaiModel?.has(kind)) window.LingShanhaiModel.ensure(kind).then(start,()=>toParent({type:'desk:error'}));
 else {
 const s = document.createElement('script'); s.src = 'pets/' + kind + '.js?v=20261213plush1' + (kind === 'moon' ? '&moon=2' : '');

@@ -12,7 +12,7 @@ const forms=['baby','adult','ascend'] as const;
 type Form=typeof forms[number];
 type Preview={kind:BattleKind;initial:Form};
 type BookProps={shanhaiOn?:boolean;listed:Entry[];summary:ReactNode;describe:(pet:Entry)=>ReactNode;owned:ReadonlySet<string>};
-const pages=['收藏图鉴','限定预览','山海试用','模型鉴赏'] as const;
+const pages=['收藏图鉴','限定预览','山海试用'] as const;
 
 /** 收藏和获得途径仍取自原图鉴。另两册只看造型，不把试用兽或赠予限定宠算进蛋池。 */
 export default function PetBookForms({shanhaiOn,listed,summary,describe,owned}:BookProps){
@@ -21,20 +21,10 @@ export default function PetBookForms({shanhaiOn,listed,summary,describe,owned}:B
  const close=useCallback(()=>setPreview(null),[]);
  const entries=page===0?listed:page===1?limited:practiceBeasts;
  const group=useId();
- const [showDeer,setShowDeer]=useState(false);
  return <>
   <div className="pet-book-pages" role="group" aria-label="图鉴分册">{pages.map((title,i)=>
-   <button key={title} type="button" aria-pressed={page===i} onClick={()=>{setPage(i);setShowDeer(false)}}>{title}</button>)}</div>
-  {page===3?<section className="pet-model-gallery" aria-labelledby={group}>
-   <h3 id={group}>星穗灵鹿</h3>
-   <p className="pet-note">独立美术展示，拖动可旋转。不属于正式灵宠，不参与养成或斗法。</p>
-   <div className="pet-model-gallery-actions">
-    <button className="pet-form-close" type="button" aria-expanded={showDeer} onClick={()=>setShowDeer(v=>!v)}>{showDeer?'收起模型':'打开模型'}</button>
-    <a href="/models/star-deer-v1.html" download="星穗灵鹿-手机预览.html">下载离线预览</a>
-   </div>
-   {showDeer&&<iframe className="pet-model-gallery-view" src="/models/star-deer-v1.html?pose=Pose" title="星穗灵鹿 3D 模型" sandbox="allow-scripts"/>}
-  </section>:<>
-  <p className="pet-note" aria-live="polite">{page===0?summary:page===1?'限定灵宠仅展示造型，不计入收藏图鉴。':shanhaiOn?'山海八兽可在演武场试用，也可从商店的山海灵蛋获得。':'山海八兽仅供演武场试用，不能获取，不计入收藏。'}</p>
+   <button key={title} type="button" aria-pressed={page===i} onClick={()=>setPage(i)}>{title}</button>)}</div>
+  <p className="pet-note" aria-live="polite">{page===0?summary:page===1?'限定灵宠不计入收藏图鉴。':shanhaiOn?'山海八兽可在演武场试用，也可从商店的山海灵蛋获得。':'山海八兽仅供演武场试用，不能获取，不计入收藏。'}</p>
   <SpeedHelp/>
   <div className="pet-book-list">{entries.map(c=>{
    const missing=page===0&&!owned.has(c.id);
@@ -46,18 +36,18 @@ export default function PetBookForms({shanhaiOn,listed,summary,describe,owned}:B
     }}>
     <span className="pet-book-forms" aria-hidden="true">{forms.map(stage=>
      <span key={stage} data-form={stage} title={petStageNames[stage]}><PetMark kind={c.id} stage={stage} size="ring"/></span>)}</span>
-    <span id={group+c.id}>{page===0?describe(c):<><b>{c.label}</b><small>{c.element} · {page===2?shanhaiOn?'试用／可从山海灵蛋获得':'仅供试用':'仅供预览'}</small></>}<small className="pet-speed">{petSpeedLabel({kind:c.id,stage:'baby'})}</small></span>
+    <span id={group+c.id}>{page===0?describe(c):<><b>{c.label}</b><small>{c.element} · {page===2?shanhaiOn?'试用／可从山海灵蛋获得':'仅供试用':c.id==='starDeer'?'宗主赠送灵蛋':'仅供预览'}</small></>}<small className="pet-speed">{petSpeedLabel({kind:c.id,stage:'baby'})}</small></span>
     <span className="pet-book-open" aria-hidden="true">预览</span>
    </button>;
   })}</div>
   {preview&&<FormDialog {...preview} shanhaiOn={shanhaiOn} close={close}/>}
-  </>}
  </>;
 }
 
 function sharedModel(kind:BattleKind){
  if(kind==='arceus')return '三个阶段保留同一原形，体型比例和站姿不同。';
  if(kind==='psyduck')return '幼崽和成年共用造型，比例和动作不同；化形后变为哥达鸭。';
+ if(kind==='starDeer')return '三个阶段保留同一只鹿的原形，随成长逐步变大。';
  if(kind==='puni')return '三个阶段共用原形，体型、材质和光环随成长变化。';
 }
 
@@ -102,7 +92,7 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
  return <dialog className="pet-form-dialog" aria-labelledby={title} ref={dialog} onCancel={e=>{e.preventDefault();close()}}
   onClick={e=>{if(e.target===e.currentTarget)close()}}>
   <div className="pet-form-inner">
-   <header><div><small>{isTrialKind(kind)?shanhaiOn?'山海试用 · 山海灵蛋可获取':'山海试用 · 不可获取':'灵宠图鉴 · 形态预览'}</small><h3><span id={title}>{label}</span><small className="pet-speed">{petSpeedLabel({kind,stage})}</small></h3></div>
+   <header><div><small>{isTrialKind(kind)?shanhaiOn?'山海试用 · 山海灵蛋可获取':'山海试用 · 不可获取':kind==='starDeer'?'限定灵宠 · 宗主赠送灵蛋':'灵宠图鉴 · 形态预览'}</small><h3><span id={title}>{label}</span><small className="pet-speed">{petSpeedLabel({kind,stage})}</small></h3></div>
     <button className="pet-form-close" type="button" onClick={close} aria-label="关闭形态预览">关闭</button></header>
    <div className="pet-form-scene" aria-busy={!shown&&!failure}>
     {!failure&&<iframe ref={frame} src={source} title={label+' · '+petStageNames[stage]+'造型'} />}

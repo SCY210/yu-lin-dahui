@@ -939,12 +939,23 @@ celebrateGrow = async () => { if (!await buildPet()) return; play('hop', 0.8); b
 
 /* ---------- messages from the app ---------- */
 function applyTheme2(t) { if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme'); }
-let stateGeneration = 0;
+let stateGeneration = 0, deerScript;
+function loadStarDeer() {
+  if (PETS.starDeer) return Promise.resolve();
+  deerScript ??= new Promise((resolve, reject) => {
+    const node = document.createElement('script');
+    node.src = 'pets/starDeer.js?v=1';
+    node.onload = resolve;
+    node.onerror = () => { node.remove(); reject(new Error('星穗灵鹿造型读取失败')); };
+    document.head.appendChild(node);
+  }).catch(error => { deerScript = null; throw error; });
+  return deerScript;
+}
 addEventListener('message', async e => {
   if (e.origin !== location.origin || e.source !== parent || !e.data || e.data.type !== 'lc:state') return;
   const generation=++stateGeneration, kind=e.data.pet?.kind;
-  if (window.LingShanhaiModel?.has(kind) && !PETS[kind]) {
-    try { await window.LingShanhaiModel.ensure(kind); }
+  if (kind === 'starDeer' || (window.LingShanhaiModel?.has(kind) && !PETS[kind])) {
+    try { await (kind === 'starDeer' ? loadStarDeer() : window.LingShanhaiModel.ensure(kind)); }
     catch (error) {
       if (generation===stateGeneration) toParent({type:bookPreview?'lc:unavailable':'lc:nowebgl', id:e.data.pet?.id});
       return;

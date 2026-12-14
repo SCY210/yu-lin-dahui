@@ -470,6 +470,7 @@ export const lean:Record<PetKind,{atk:number;def:number;spd:number;hp:number}>={
  dragon:{atk:0.838,def:1,spd:0.97,hp:1},
  phoenix:{atk:1.052,def:0.97,spd:1.03,hp:0.97},
  qilin:{atk:1.18,def:1.1,spd:0.92,hp:1.03},
+ starDeer:{atk:1.12,def:1,spd:0.99,hp:1},
  tiger:{atk:1.08,def:0.95,spd:1.08,hp:0.97},
  turtle:{atk:0.9,def:1.2,spd:0.85,hp:1.1},
  kun:{atk:1,def:1,spd:1.05,hp:1},
@@ -502,6 +503,7 @@ export const power:Record<PetKind,[number,number,number]>={
  pixiu:[1,1,1],
  fuzhu:[0.993,1.029,0.891],bifang:[0.904,0.986,0.904],dijiang:[0.71,0.721,0.758],
  feiyue:[0.819,1.108,1.221],
+ starDeer:[0.94,0.95,0.933],
  puni:[1,1,1],qing:[0.959,1.097,1.041],fire:[0.904,0.986,0.904],water:[0.993,1.029,0.891],dragon:[1.001,1.043,0.941],phoenix:[0.814,0.999,0.914],qilin:[0.94,0.95,0.933],tiger:[0.814,0.863,0.895],turtle:[0.919,0.766,0.771],kun:[0.71,0.721,0.758],axolotl:[1.011,0.94,0.85],duck:[0.97,1.015,1.005],moon:[0.847,0.822,0.81],fairy:[1,1,1],psyduck:[1,1,1],arceus:[0.94,0.95,0.933],pikachu:[1.001,1.043,0.941],wolf:[0.71,0.721,0.758],panda:[0.919,0.766,0.771],leopard:[0.814,0.863,0.895],baize:[0.814,0.999,0.914]};
 /** 攻击系数从某一版规则起改了的种类：樱冠六角 v8 换了新技能，按新技能重调（2026-12-11 宗主）；v12 透明免伤回血以后攻击调低，
  * 让同品阶胜率约七成（宗主要求）；密探灵鸭 v13 加强到对同品阶珍稀灵宠平均约 55%（亲密 Lv.5–30，2026-12-11 宗主：比珍稀灵宠强一点）。
@@ -521,6 +523,8 @@ export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,num
  water:[{since:16,p:[1.116,1.205,1.18]},{since:19,p:[1.226,1.234,1.275]}],
  dragon:[{since:16,p:[1.254,1.259,1.084]},{since:19,p:[1.225,1.251,1.117]}],
  phoenix:[{since:16,p:[0.869,1.13,1.048]},{since:19,p:[0.877,1.145,1.057]}],
+ // 星穗灵鹿在 v56 加入，沿用同系珍稀的基础模板；独立存入当期强度，不改变任何旧宠系数。
+ starDeer:[{since:56,p:[1.08,1.14,1.221]}],
  qilin:[{since:16,p:[1.022,1.092,1.229]},{since:19,p:[0.998,1.09,1.221]}],
  tiger:[{since:16,p:[0.924,1,1.127]},{since:19,p:[0.918,1,1.15]}],
  turtle:[{since:16,p:[1.022,0.894,1.017]},{since:19,p:[0.997,0.906,1.037]}],
@@ -651,6 +655,7 @@ export const petSkills:Record<Exclude<PetKind,ShanhaiKind>,[Skill,Skill,Skill,Sk
  water:[sk('basic','甩尾','普通攻击',0),sk('veil','水幕','到下一招前受伤减半，第一回合抢先'),sk('surge','涌潮','伤害 ×1.5，被克制也不减'),sk('nourish','润泽','回复 30% 气血',4)],
  dragon:[sk('claw','龙爪','普通攻击',0),sk('scale','龙鳞','防御 +40% 三回合，回复 12% 气血'),sk('roar','雷鸣','伤害 ×1.7'),sk('thunder','雷霆','伤害 ×1.7，无视防御',4)],
  phoenix:[sk('basic','啄击','普通攻击',0),sk('plume','焰羽','伤害 ×1.4'),sk('cry','凤鸣','伤害 ×0.6，对方攻击 −20% 三回合'),sk('rebirth','涅槃','本场第一次倒下时以 40% 气血复活（自动）',99)],
+ starDeer:[sk('butt','角触','普通攻击',0),sk('jade','苔衣','防御 +40% 三回合'),sk('quake','踏星','伤害 ×1.5'),sk('bliss','穗光','两回合受伤减半，回复 15% 气血',4)],
  qilin:[sk('butt','顶撞','普通攻击',0),sk('jade','玉甲','防御 +40% 三回合'),sk('quake','地鸣','伤害 ×1.5'),sk('bliss','祥瑞','两回合受伤减半，回复 15% 气血',4)],
  tiger:[sk('swipe','虎扑','普通攻击',0),sk('rend','裂空爪','伤害 ×1.2，会心几率翻倍'),sk('crouch','虎踞',`两回合受伤减半，下一击 ×${tigerTune.charge}`),sk('storm','雷霆虎魄','连击 3 次，每次 ×0.6',4)],
  turtle:[sk('slam','甲撞','普通攻击',0),sk('shell','玄甲','到下一招前受伤减半，第一回合抢先'),sk('coil','玄蛇缠','伤害 ×1.1，中毒 3 回合'),sk('mountain','镇岳','伤害 ×1.5，防御 +40% 三回合',4)],
@@ -822,7 +827,7 @@ export const artTierSince=24;
  * 同稀有度互打）：耐打或会复活的灵宠能多放几次秘术，靠特色技能的灵宠带秘术要让出技能，不调的话强弱会大洗牌。宗主选了折中：
  * 往不带秘术时的强弱调，但系数只在 0.8～1.25 之间，秘术对每种灵宠都还是高一档。赤霞灵凰另外削到 0.6（宗主：会复活，带满秘术
  * 仍太强）：同稀有度平均胜率约 73%→57%，和白虎、鲲鹏相当。没列的是 1。 */
-export const artKindFactor:Partial<Record<PetKind,number>>={pixiu:.83,qiongqi:.87,taotie:.86,xiezhi:.91,zhulong:.925,fuzhu:0.82,bifang:1.25,dijiang:1.16,qing:0.98,fire:1.25,water:0.82,dragon:1.2,phoenix:0.6,qilin:0.8,turtle:0.81,kun:1.16,axolotl:1.25,duck:1.25,moon:1.11,fairy:1.25,psyduck:1.25,pikachu:1.2,wolf:1.13,panda:0.8,leopard:1.25,baize:0.8};
+export const artKindFactor:Partial<Record<PetKind,number>>={pixiu:.83,qiongqi:.87,taotie:.86,xiezhi:.91,zhulong:.925,fuzhu:0.82,bifang:1.25,dijiang:1.16,qing:0.98,fire:1.25,water:0.82,dragon:1.2,phoenix:0.6,qilin:0.8,starDeer:0.9,turtle:0.81,kun:1.16,axolotl:1.25,duck:1.25,moon:1.11,fairy:1.25,psyduck:1.25,pikachu:1.2,wolf:1.13,panda:0.8,leopard:1.25,baize:0.8};
 /** 玄武不动明王（v30，2026-12-12 宗主：玄武有点强）：成年只有一个秘术位，玄甲和不动明王轮着放，几乎每招都受伤减半，再加不动明王
  * 回的四成气血，成年玄武（和照它做的竹灵熊猫）带上它，模拟里对同档最优携带约 73%，只输阿尔宙斯。从 v30 起这两种成年时的不动明王
  * 回血另按这里的系数（化形以后不带玄甲，原来就不强，不改）。 */
@@ -887,7 +892,7 @@ export const skillGrowth={since:22,old:{dmg:0.03,heal:0.06},step:0.05,guardHeal:
 /** Per-kind factor on skillGrowth.step (v22), tuned by simulation (化形 Lv.20, every kind against every other): all moves
  * at Lv.5 against the field at Lv.1 wins about 22 points more often than at Lv.1, alike for every kind, and with every
  * kind at Lv.5 each wins about as often as with every kind at Lv.1, so training does not reshuffle who is strong. Kinds that heal or guard a lot get less. */
-export const skillGrowthKind:Partial<Record<PetKind,number>>={fuzhu:0.55,bifang:1.1,dijiang:0.9,qing:0.8,fire:1.1,water:0.55,dragon:0.8,phoenix:0.8,qilin:0.5,tiger:0.7,turtle:0.7,kun:0.9,axolotl:0.85,duck:0.95,moon:0.75,fairy:0.75,psyduck:0.55,arceus:0.65,pikachu:0.8,wolf:0.85,panda:0.65,leopard:0.7,baize:0.75};
+export const skillGrowthKind:Partial<Record<PetKind,number>>={fuzhu:0.55,bifang:1.1,dijiang:0.9,qing:0.8,fire:1.1,water:0.55,dragon:0.8,phoenix:0.8,qilin:0.5,starDeer:0.5,tiger:0.7,turtle:0.7,kun:0.9,axolotl:0.85,duck:0.95,moon:0.75,fairy:0.75,psyduck:0.55,arceus:0.65,pikachu:0.8,wolf:0.85,panda:0.65,leopard:0.7,baize:0.75};
 export const skillGrowthOf=(kind:PetKind|undefined,v:number=battleRulesVersion)=>kind==='baize'&&v>=baizeAtlas.since?{dmg:baizeAtlas.growth,heal:0}:v>=skillGrowth.since?{dmg:skillGrowth.step*(kind?skillGrowthKind[kind]??1:1),heal:skillGrowth.step*(kind?skillGrowthKind[kind]??1:1)}:skillGrowth.old;
 export const skillDamageFactor=(level:number,v:number=battleRulesVersion,kind?:PetKind)=>1+skillGrowthOf(kind,v).dmg*(lvClamp(level)-1);
 export const skillHealFactor=(level:number,v:number=battleRulesVersion,kind?:PetKind)=>1+skillGrowthOf(kind,v).heal*(lvClamp(level)-1);

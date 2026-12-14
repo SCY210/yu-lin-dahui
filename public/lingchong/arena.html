@@ -26,7 +26,7 @@ canvas{display:block;width:100%;height:100%}</style>
 'use strict';
 const q = new URLSearchParams(location.search), kinds = [q.get('a') || '', q.get('b') || ''], stages = [q.get('as') || 'baby', q.get('bs') || 'baby'];
 const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e) {} };
-if (!kinds.every(k => /^[a-z]+$/.test(k)) || !stages.every(s => ['baby', 'adult', 'ascend'].includes(s))) { toParent({ type: 'arena:error' }); return; }
+if (!kinds.every(k => /^(?:[a-z]+|starDeer)$/.test(k)) || !stages.every(s => ['baby', 'adult', 'ascend'].includes(s))) { toParent({ type: 'arena:error' }); return; }
 async function loadModels() {
   try {
     await Promise.all([...new Set(kinds)].map(k=>window.LingShanhaiModel?.has(k)?window.LingShanhaiModel.ensure(k):

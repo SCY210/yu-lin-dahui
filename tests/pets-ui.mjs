@@ -246,7 +246,7 @@ try{
  const cards=renderer.root.findAll(x=>x.props.className?.startsWith?.('pet-card pet-book-row')).map(text).join('');
  assert.ok(cards.includes('焰尾灵狸'));assert.ok(cards.includes('基础速度 10.500')&&cards.includes('基础速度 11.500'));
  assert.ok(!page().includes('斗法品级'),'品级 withdrawn (2026-12-13): no grade guide or badges');
- assert.ok(!cards.includes('樱冠六角')&&!cards.includes('密探灵鸭')&&!cards.includes('皮皮'),'赠予限定灵宠不列入蛋池');
+ assert.ok(!cards.includes('樱冠六角')&&!cards.includes('密探灵鸭')&&!cards.includes('皮皮')&&!cards.includes('星穗灵鹿'),'赠予限定灵宠不列入蛋池');
  assert.ok(page().includes('免费领取 · 灵蛋 80%'),'the odds from the shop');assert.ok(page().includes('宝可梦灵蛋 1%'));assert.ok(page().includes('斗法 +18%'));
  // 没持有、没长到的形态也可以看，各分册共用一个按需加载的只读舞台。
  const calls=[forms.length,runs.length],stages=()=>renderer.root.findAllByType('iframe');
@@ -263,7 +263,13 @@ try{
  await press('关闭形态预览');assert.equal(stages().length,0);
  await press('预览阿尔宙斯形态');assert.ok(page().includes('三个阶段保留同一原形'));await press('关闭形态预览');
  await press('限定预览');assert.ok(page().includes('不计入收藏')&&button('预览蚀日帝江形态')&&button('预览绯月九尾形态'));
- assert.ok(!page().includes('灵蛋')&&!button('预览阿尔宙斯形态'));
+ const deer=button('预览星穗灵鹿形态');
+ assert.ok(deer&&text(deer).includes('土 · 宗主赠送灵蛋'));
+ assert.ok(!page().replace('宗主赠送灵蛋','').includes('灵蛋')&&!button('预览阿尔宙斯形态'));
+ await press('预览星穗灵鹿形态');
+ assert.match(page(),/限定灵宠 · 宗主赠送灵蛋/);
+ assert.equal(stages().length,1);assert.equal(stages()[0].props.src,'/lingchong/stage.html?book=1');
+ await press('关闭形态预览');
  await press('预览绯月九尾形态');await press('关闭形态预览');
  await press('山海试用');assert.equal(buttons().filter(b=>b.props['aria-haspopup']==='dialog'&&b.props['aria-label']?.startsWith('预览')).length,8);
  assert.ok(page().includes('不能获取')&&!page().includes('灵蛋'));

@@ -54,6 +54,9 @@ try{
  await change('性格','calm');assert.ok(page().includes('速度 10.790'));
  await change('对手第1位选择灵宠','trial/qinglong');
  await change('形态','ascend');await click('重置配招');assert.ok(button('四海倒悬'));
+ await change('对手第1位选择灵宠','starDeer');
+ assert.equal(input('对手第1位选择灵宠').props.value,'starDeer');
+ for(const name of ['角触','苔衣','踏星','穗光'])assert.ok(page().includes(name),name);
  for(const [kind,newMove,oldMove] of [['dijiang','天山六律','天山鼓震'],['bifang','画地为烽','赤纹'],['fuzhu','四渎决堤','莲露回春']]){
   await change('对手第1位选择灵宠','trial/'+kind);
   assert.ok(button(newMove));assert.equal(button(oldMove),undefined);

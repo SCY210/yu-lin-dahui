@@ -354,7 +354,7 @@ addEventListener('message', e => {
   const d = e.data;
   if (d.type === 'gd:state' && Array.isArray(d.pets)) {
     const t = d.theme; if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme'); applyTheme();
-    const list = d.pets.filter(p => p && typeof p.id === 'string' && /^[a-z]+$/.test(p.kind) && STAGES.includes(p.stage)).slice(0, 30)
+    const list = d.pets.filter(p => p && typeof p.id === 'string' && /^(?:[a-z]+|starDeer)$/.test(p.kind) && STAGES.includes(p.stage)).slice(0, 30)
       .map(p => ({ id: p.id, kind: p.kind, stage: p.stage, name: typeof p.name === 'string' ? p.name.slice(0, 20) : '', wounded: !!p.wounded, hatch: Math.max(0, Math.min(1, Number(p.hatch) || 0)) }));
     focus = typeof d.focus === 'string' ? d.focus : null;
     setPets(list); for (const x of P.values()) if (x.tag) label(x);

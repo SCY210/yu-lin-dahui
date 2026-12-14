@@ -14,7 +14,6 @@ const working=await mkdtemp(join(tmpdir(),'yulin-pet-guide-'));
 const profile=join(working,'profile'),outdir=join(working,'site');
 const path='/guides/pet-beginner-v56.md';
 let browser,ws,network=0,modelNetwork=0;
-const modelPath="/models/star-deer-v1.html";
 const guide=await readFile(resolve('public'+path));
 await build({entryPoints:{app:'tests/fixtures/pet-guide-browser.tsx'},outdir,bundle:true,platform:'browser',format:'esm',splitting:true,jsx:'automatic',
  plugins:[{name:'static-css-urls',setup(b){b.onResolve({filter:/^\//},a=>a.kind==='url-token'?{path:a.path,external:true}:null)}}]});
@@ -24,7 +23,14 @@ const html='<!doctype html><meta charset="utf-8"><meta name="viewport" content="
  '<style>*{box-sizing:border-box}body{margin:0;color:#242324;--card:white;--border:#ccc;--muted-foreground:#555}main{max-width:760px;margin:auto;padding:12px}</style><div id="root"></div><script type="module" src="/bundle/app.js"></script>';
 const server=createServer(async(req,res)=>{
  const url=new URL(req.url,'http://localhost');
- if(url.pathname===modelPath){modelNetwork++;res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});res.end(await readFile(resolve('public'+modelPath)));return}
+ if(url.pathname.startsWith('/lingchong/')){
+  try {
+   const content=await readFile(resolve('public'+url.pathname));
+   if(/star-deer\.glb/.test(url.pathname))modelNetwork++;
+   const file=url.pathname;
+   res.writeHead(200,{'content-type':file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.js')?'text/javascript':file.endsWith('.webp')?'image/webp':file.endsWith('.svg')?'image/svg+xml':'application/octet-stream'});res.end(content);return;
+  }catch{res.writeHead(404);res.end();return}
+ }
  if(url.pathname===path){network++;res.writeHead(200,{'content-type':'text/plain; charset=utf-8','cache-control':'no-store'});res.end(guide);return}
  if(url.pathname.startsWith('/bundle/')&&files.includes(url.pathname.slice(8))){
   const file=url.pathname.slice(8);res.writeHead(200,{'content-type':file.endsWith('.css')?'text/css':'text/javascript'});res.end(await readFile(join(outdir,file)));return;
@@ -62,26 +68,22 @@ try{
   await click('图鉴');
   await wait('!!document.querySelector(".pet-book-pages")');
   const modelBefore=modelNetwork;
-  await click('模型鉴赏');
-  assert.equal(modelNetwork,modelBefore);
-  assert.equal(await js('document.querySelector(".pet-model-gallery iframe")'),null);
-  await click('打开模型');
-  await wait('performance.getEntriesByType("resource").some(x=>x.name.endsWith("star-deer-v1.html?pose=Pose"))');
-  assert.equal(modelNetwork,modelBefore+1);
-  assert.equal(await js('document.querySelector(".pet-model-gallery iframe").getAttribute("sandbox")'),'allow-scripts');
-  // Evaluate the rendering frame through CDP, not site JavaScript (opaque sandbox origin).
-  const frames=(await send('Page.getFrameTree')).frameTree.childFrames??[];
-  const modelFrame=frames.find(f=>f.frame.url.endsWith('star-deer-v1.html?pose=Pose'));
-  assert.ok(modelFrame);
-  const {executionContextId}=await send('Page.createIsolatedWorld',{frameId:modelFrame.frame.id,worldName:'gallery-test'});
-  const modelEval=async expression=>(await send('Runtime.evaluate',{expression,contextId:executionContextId,returnByValue:true})).result.value;
-  for(let i=0;i<100&&!(await modelEval('document.querySelector("#frame")?.dataset.ready==="true"'));i++)await delay(60);
-  assert.ok(await modelEval('document.querySelector("#frame").dataset.ready==="true"'));
-  assert.ok(await modelEval('document.querySelector("[data-pose=Pose]").getAttribute("aria-pressed")==="true"'));
-  assert.ok(await modelEval('document.querySelector("#poses").getBoundingClientRect().right<=innerWidth'));
+  assert.equal(await js('[...document.querySelectorAll(".pet-book-pages button")].map(b=>b.textContent).join("|")'),'收藏图鉴|限定预览|山海试用');
+  assert.equal(await js('!!document.querySelector("[aria-label=预览星穗灵鹿形态]")'),false);
+  await click('限定预览');
+  await wait('!!document.querySelector("[aria-label=预览星穗灵鹿形态]")');
+  assert.equal(modelNetwork,modelBefore,'限定列表只载入缩略图');
+  await js('document.querySelector("[aria-label=预览星穗灵鹿形态]").click()');
+  await wait('document.querySelector(".pet-form-scene")?.getAttribute("aria-busy")==="false" && !!document.querySelector(".pet-form-caption p")');
+  for(const [stage,text] of [['baby','幼崽'],['adult','成年'],['ascend','化形']]){
+   await js('document.querySelector(".pet-form-switch [value='+stage+']").click()');
+   await wait('document.querySelector(".pet-form-caption p")?.textContent.startsWith('+JSON.stringify(text+'·')+')');
+  }
+  assert.equal(modelNetwork,modelBefore+1,'三阶切换只取一次共享模型');
   assert.equal(await js('document.documentElement.scrollWidth'),width);
+  await js('document.querySelector("[aria-label=关闭形态预览]").click()');
+  await wait('!document.querySelector(".pet-form-dialog iframe")');
   await click('收藏图鉴');
-  await wait('!document.querySelector(".pet-model-gallery iframe")');
   await click('灵宠新手教程');
   await wait('document.querySelector(".pet-guide-article h3")?.textContent.includes("10 分钟")');
   assert.equal(network,before+1);
@@ -99,7 +101,7 @@ try{
   await wait('!document.querySelector(".pet-guide-panel")');
   assert.equal(await js('document.querySelector("[role=tab][aria-selected=true]").textContent'),'图鉴');
   assert.equal(await js('document.activeElement?.textContent'),'灵宠新手教程');
-  console.log('PASS actual PetHome browser at '+width+'px: lazy opening, chapters, table overflow, empty bag, return/focus');
+  console.log('PASS actual PetHome browser at '+width+'px: 限定灵鹿三阶共用模型、零预载，教程与返回焦点正常');
  }
  // 真实响应式入口：界面切换只改布局，不得重挂主舞台或挤掉教程/页面切换。
  await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
