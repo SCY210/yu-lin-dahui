@@ -79,3 +79,13 @@ test('宗主红包：发红包和抢红包不改历史版本（排行、修为�
  // anything else in the settings still counts
  assert.equal(historyNeutral('settings',before,JSON.stringify({...s.settings,name:'Fictional other'})),false);
 });
+
+test('灵兽币红包（2026-12-15 宗主）：抢到的进灵兽币，羽币不变；文字写灵兽币',()=>{
+ const s=club(),owner=acct(s,'owner');
+ const packet=redPacketSend(s,owner,{title:'Fictional pet packet',currency:'pet',total:9,count:3,requestId:crypto.randomUUID()},1000,()=>0.5);
+ assert.equal(packet.currency,'pet');assert.match(s.audits.at(-1)!.reason!,/9 灵兽币分 3 份/);
+ const grab=redPacketGrab(s,acct(s,'m1'),{packetId:packet.id,requestId:crypto.randomUUID()},2000);
+ assert.equal(treasureBalance(s,'a','pet'),grab.coins);assert.equal(treasureBalance(s,'a'),0);
+ assert.equal(redPacketView(s,acct(s,'m2'),2000)[0].currency,'pet');
+ assert.equal(redPacketView(s,acct(s,'m2'),2000)[0].canGrab,true);
+});

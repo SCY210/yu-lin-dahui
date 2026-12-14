@@ -189,8 +189,8 @@ export function rewardScheduleView(s:State,a:Account){
  if(!isClubOwner(s,a))return [];
  return [...(s.settings.rewardSchedules??[])].reverse().map(plan=>{
   const {kind,...r}=plan.reward;
-  const details=kind==='packet'&&'total'in r?`${r.total} 羽币 / ${r.count} 份`:
-   'playerIds'in r?`${r.playerIds.length} 位球友${r.coins!==undefined?` · 每人 ${r.coins} 羽币`:` · 每人 ${r.quantity??1} 件「${r.productId?s.treasureProducts.find(p=>p.id===r.productId)?.name??'已移除宝物':r.petItem?packPetItems[r.petItem]:r.talisman?talismanName(r.talisman):'赏赐'}」`}`:'';
+  const details=kind==='packet'&&'total'in r?`${r.total} ${r.currency==='pet'?'灵兽币':'羽币'} / ${r.count} 份`:
+   'playerIds'in r?`${r.playerIds.length} 位球友${r.coins!==undefined?` · 每人 ${r.coins} ${r.currency==='pet'?'灵兽币':'羽币'}`:` · 每人 ${r.quantity??1} 件「${r.productId?s.treasureProducts.find(p=>p.id===r.productId)?.name??'已移除宝物':r.petItem?packPetItems[r.petItem]:r.talisman?talismanName(r.talisman):'赏赐'}」`}`:'';
   const playerIds='playerIds'in r?r.playerIds:[];
   return {id:plan.id,kind,title:titleOf(plan),details,status:plan.status,intervalHours:plan.interval/hour,count:plan.count,
    ...(plan.random?{random:{days:plan.random.days,perDay:plan.random.perDay,start:plan.random.start,end:plan.random.end}}:{}),

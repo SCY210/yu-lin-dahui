@@ -17,7 +17,7 @@ const secureRandom=()=>crypto.getRandomValues(new Uint32Array(1))[0]/2**32;
 /** What the gift is, in words: "50 羽币", "灵果 × 2". */
 export function lotteryPrize(s:State,c:z.infer<typeof treasureLotteryInput>){
  const n=c.quantity??1,times=n>1?` × ${n}`:'';
- if(c.coins!==undefined)return `${c.coins} 羽币`;
+ if(c.coins!==undefined)return `${c.coins} ${c.currency==='pet'?'灵兽币':'羽币'}`;
  if(c.petItem)return packPetItems[c.petItem]+times;
  if(c.talisman)return '灵符 · '+talismanName(c.talisman)+times;
  return (s.treasureProducts.find(p=>p.id===c.productId)?.name??'宝物')+times;

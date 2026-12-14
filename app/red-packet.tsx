@@ -6,6 +6,8 @@ import type {ClubData} from '../lib/contracts/club';
 import './red-packet.css';
 
 type Packet=ClubData['redPackets'][number];
+/** 灵兽币红包（2026-12-15）抢到的进灵兽币，其他是羽币。 */
+export const packetUnit=(p:{currency?:'pet'})=>p.currency==='pet'?'灵兽币':'羽币';
 const count=(n:number)=>new Intl.NumberFormat('zh-CN').format(n);
 
 // 只在下一个过期或移出记录的时刻唤醒。回到前台也刷新本地显示，不新增网络轮询。
@@ -33,7 +35,7 @@ export function useCurrentPackets(packets:readonly Packet[]|undefined){
 /** Who opened a packet and how much, with 手气最佳 once it is all taken. */
 export function RedPacketGrabs({packet,name}:{packet:Packet;name:(id:string)=>string}){
  const best=packet.left===0&&packet.grabs.length>1?Math.max(...packet.grabs.map(g=>g.coins)):null;
- return <ul className="rp-grabs">{[...packet.grabs].reverse().map(g=><li key={g.playerId}><span>{name(g.playerId)}</span><strong>{count(g.coins)} 羽币</strong>{best===g.coins&&<em>手气最佳</em>}</li>)}</ul>;
+ return <ul className="rp-grabs">{[...packet.grabs].reverse().map(g=><li key={g.playerId}><span>{name(g.playerId)}</span><strong>{count(g.coins)} {packetUnit(packet)}</strong>{best===g.coins&&<em>手气最佳</em>}</li>)}</ul>;
 }
 
 /** 宗主红包 (lib/domain/red-packets.ts): a packet the member has not opened pops up over the page; "开" opens it on the
@@ -65,8 +67,8 @@ export default function RedPacketPopup({popup,name,busy,grab}:{popup:Popup;name:
  };
  if(result)return frame('红包结果',<div className="rp-card rp-card-open">
    <div className="rp-top"><small>宗主的红包</small><h2>{result.title}</h2>{result.message&&<q>{result.message}</q>}</div>
-   {result.mine!==undefined?<p className="rp-amount"><strong>{count(result.mine)}</strong>羽币<small>已存入囊中，可在羽林宝阁的羽币明细里查看</small></p>:<p className="rp-amount rp-missed">手慢了，红包派完了</p>}
-   <p className="rp-summary">{count(result.total)} 羽币 · {result.count} 份{result.left>0?` · 还剩 ${result.left} 份`:' · 已抢完'}</p>
+   {result.mine!==undefined?<p className="rp-amount"><strong>{count(result.mine)}</strong>{packetUnit(result)}<small>{result.currency==='pet'?'已存入灵兽币，在灵宠园使用，可在羽林宝阁的灵兽币明细里查看':'已存入囊中，可在羽林宝阁的羽币明细里查看'}</small></p>:<p className="rp-amount rp-missed">手慢了，红包派完了</p>}
+   <p className="rp-summary">{count(result.total)} {packetUnit(result)} · {result.count} 份{result.left>0?` · 还剩 ${result.left} 份`:' · 已抢完'}</p>
    <RedPacketGrabs packet={result} name={name}/>
    <button type="button" className="rp-close" onClick={()=>setShown(null)}>收下</button>
   </div>);

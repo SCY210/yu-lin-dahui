@@ -52,8 +52,8 @@ test('宝物赏赐免费发放、按人数扣库存，取消时只恢复库存',
 test('只有宗主能发赏赐；名单、内容和传音玉简都会被拦下',()=>{
  const s=club(),pack=(input:object)=>({title:'Fictional pack',playerIds:['a'],requestId:crypto.randomUUID(),...input});
  for(const actor of [admin,m1])assert.throws(()=>treasureGiftPack(s,actor,pack({coins:5}),1),/403/);
- assert.throws(()=>treasureGiftPack(s,owner,pack({}),1),/羽币、宝物、灵宠道具和灵符中选一种/);
- assert.throws(()=>treasureGiftPack(s,owner,pack({coins:5,productId:'x'}),1),/羽币、宝物、灵宠道具和灵符中选一种/);
+ assert.throws(()=>treasureGiftPack(s,owner,pack({}),1),/羽币、灵兽币、宝物、灵宠道具和灵符中选一种/);
+ assert.throws(()=>treasureGiftPack(s,owner,pack({coins:5,productId:'x'}),1),/羽币、灵兽币、宝物、灵宠道具和灵符中选一种/);
  assert.throws(()=>treasureGiftPack(s,owner,pack({coins:5,playerIds:[]}),1),/至少选择一位/);
  assert.throws(()=>treasureGiftPack(s,owner,pack({coins:5,quantity:2}),1),/只有宝物赏赐/);
  s.players.find(p=>p.id==='b')!.enabled=false;
@@ -63,4 +63,13 @@ test('只有宗主能发赏赐；名单、内容和传音玉简都会被拦下',
  assert.equal(s.treasureLedger.length+s.treasureOrders.length,0,'a refused pack changes nothing');
  assert.equal(applyTreasure(s,owner,'treasureGiftPack',pack({coins:3}),2),true,'dispatched with the other shop commands');
  assert.equal(treasureBalance(s,'a'),3);
+});
+
+test('灵兽币赏赐（2026-12-15 宗主）：每人进灵兽币，羽币不变；提醒标灵兽币；只有发币时能选币种',()=>{
+ const s=club(),requestId=crypto.randomUUID();
+ treasureGiftPack(s,owner,{title:'Fictional pet pack',playerIds:['a','b'],coins:30,currency:'pet',requestId},10);
+ assert.deepEqual([treasureBalance(s,'a','pet'),treasureBalance(s,'a'),treasureBalance(s,'b','pet')],[30,0,30]);
+ assert.match(s.audits.at(-1)!.reason!,/每人 30 灵兽币/);
+ const notice=giftPackNotices(s,m1,12)[0];assert.equal(notice.coins,30);assert.equal(notice.petCoins,true);
+ assert.throws(()=>treasureGiftPack(s,owner,{title:'x',playerIds:['a'],petItem:'fruit',currency:'pet',requestId:crypto.randomUUID()},13),/选币种/);
 });

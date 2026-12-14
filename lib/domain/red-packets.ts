@@ -13,9 +13,12 @@ import {fail,type Account,type State} from './types';
  * which. Like a 宗门赏赐 the coins are the club's, not taken from the owner's own purse; a share nobody opened in time is
  * simply never paid. Only the 宗主, not 副宗主, may send one. */
 export type RedPacketGrab={playerId:string;coins:number;at:number};
-export type RedPacket={id:string;at:number;from:string;title:string;total:number;count:number;until:number;shares:number[];grabs:RedPacketGrab[];message?:string};
+/** currency 'pet': 灵兽币红包（2026-12-15 宗主），抢到的进灵兽币；不写就是羽币。 */
+export type RedPacket={id:string;at:number;from:string;title:string;total:number;count:number;until:number;shares:number[];grabs:RedPacketGrab[];message?:string;currency?:'pet'};
+const unit=(p:{currency?:'pet'})=>p.currency==='pet'?'灵兽币':'羽币';
 export const redPacketSendInput=z.object({
  title:z.string().trim().max(20,'红包名称最多20字').optional(),
+ currency:z.literal('pet').optional(),
  total:z.number().int().min(1,'红包至少 1 羽币').max(redPacketRules.maxTotal,`一个红包最多 ${redPacketRules.maxTotal} 羽币`),
  count:z.number().int().min(1,'红包至少分 1 份').max(redPacketRules.maxCount,`一个红包最多分 ${redPacketRules.maxCount} 份`),
  message:giftMessageInput.optional(),
@@ -52,9 +55,9 @@ export function redPacketSend(s:State,a:Account,input:unknown,now:number,random:
  if(!takers)fail('还没有可以抢红包的正式球友');
  if(c.count>takers)fail(`现在只有 ${takers} 位球友可以抢，红包最多分 ${takers} 份`);
  const title=c.title||'宗主红包';
- const packet:RedPacket={id,at:now,from:a.playerId,title,total:c.total,count:c.count,until:now+redPacketRules.hours*3600000,shares:cutRedPacket(c.total,c.count,random),grabs:[],...(c.message?{message:c.message}:{})};
+ const packet:RedPacket={id,at:now,from:a.playerId,title,total:c.total,count:c.count,until:now+redPacketRules.hours*3600000,shares:cutRedPacket(c.total,c.count,random),grabs:[],...(c.message?{message:c.message}:{}),...(c.currency?{currency:c.currency}:{})};
  s.settings.redPackets=[...(s.settings.redPackets??[]),packet].slice(-redPacketRules.keep);
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'treasureRedPacket',reason:`宗主红包「${title}」：${c.total} 羽币分 ${c.count} 份`,changes:{packetId:id,total:c.total,count:c.count}});
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'treasureRedPacket',reason:`宗主红包「${title}」：${c.total} ${unit(c)}分 ${c.count} 份`,changes:{packetId:id,total:c.total,count:c.count,...(c.currency?{currency:c.currency}:{})}});
  return packet;
 }
 
@@ -69,7 +72,7 @@ export function redPacketGrab(s:State,a:Account,input:unknown,now:number){
  if(now>=packet.until)fail('红包已经过期');
  if(packet.grabs.length>=packet.shares.length)fail('红包已经被抢完了');
  const grab:RedPacketGrab={playerId:a.playerId,coins:packet.shares[packet.grabs.length],at:now};
- appendTreasureLedger(s,{playerId:a.playerId,delta:grab.coins,kind:'grant',reason:`抢到宗主红包「${packet.title}」`,actor:a.id,at:now,requestId:`redpacket:${packet.id}:${a.playerId}`});
+ appendTreasureLedger(s,{playerId:a.playerId,delta:grab.coins,kind:'grant',reason:`抢到宗主红包「${packet.title}」`,actor:a.id,at:now,requestId:`redpacket:${packet.id}:${a.playerId}`,...(packet.currency?{currency:packet.currency}:{})});
  s.settings.redPackets=(s.settings.redPackets??[]).map(p=>p.id===packet.id?{...p,grabs:[...p.grabs,grab]}:p);
  return grab;
 }
@@ -83,7 +86,7 @@ export function redPacketView(s:State,a:Account,now:number){
  const can=packets.some(p=>now<p.until&&p.grabs.length<p.shares.length)&&redPacketTakers(s,owner??'').some(p=>p.id===me);
  return packets.map(p=>{
   const mine=p.grabs.find(g=>g.playerId===me),left=p.shares.length-p.grabs.length,open=left>0&&now<p.until;
-  return {id:p.id,at:p.at,title:p.title,total:p.total,count:p.count,until:p.until,left,open,grabs:p.grabs,...(p.message?{message:p.message}:{}),
+  return {id:p.id,at:p.at,title:p.title,total:p.total,count:p.count,until:p.until,left,open,grabs:p.grabs,...(p.message?{message:p.message}:{}),...(p.currency?{currency:p.currency}:{}),
    ...(mine?{mine:mine.coins}:{}),canGrab:open&&!mine&&can&&p.from!==me};
  });
 }

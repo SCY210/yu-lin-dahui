@@ -25,6 +25,8 @@ export const treasureGiftPackInput=z.object({
  title:z.string().trim().min(1,'请填写赏赐名称').max(30,'赏赐名称最多30字'),
  playerIds:z.array(identifier).min(1,'请至少选择一位球友').max(giftPackMaxMembers,`一个赏赐最多发给 ${giftPackMaxMembers} 位球友`),
  coins:z.number().int().min(1).max(100000).optional(),
+ /** 'pet': coins 发灵兽币（2026-12-15 宗主）；不写是羽币。 */
+ currency:z.literal('pet').optional(),
  productId:identifier.optional(),
  petItem:z.enum(packPetItemIds).optional(),
  talisman:z.enum(talismanKinds).optional(),
@@ -32,7 +34,8 @@ export const treasureGiftPackInput=z.object({
  message:giftMessageInput.optional(),
  requestId:z.string().uuid(),
 }).strict().superRefine((c,ctx)=>{
- if([c.coins,c.productId,c.petItem,c.talisman].filter(x=>x!==undefined).length!==1)ctx.addIssue({code:z.ZodIssueCode.custom,path:['coins'],message:'赏赐内容请在羽币、宝物、灵宠道具和灵符中选一种'});
+ if([c.coins,c.productId,c.petItem,c.talisman].filter(x=>x!==undefined).length!==1)ctx.addIssue({code:z.ZodIssueCode.custom,path:['coins'],message:'赏赐内容请在羽币、灵兽币、宝物、灵宠道具和灵符中选一种'});
+ if(c.currency!==undefined&&c.coins===undefined)ctx.addIssue({code:z.ZodIssueCode.custom,path:['currency'],message:'只有羽币或灵兽币赏赐可以选币种'});
  if(c.quantity!==undefined&&c.productId===undefined&&c.petItem===undefined&&c.talisman===undefined)ctx.addIssue({code:z.ZodIssueCode.custom,path:['quantity'],message:'只有宝物赏赐可以设置件数'});
 });
 
@@ -53,8 +56,8 @@ export function treasureGiftPack(s:State,a:Account,input:unknown,now:number){
  if(prior)return {packId,count:prior};
  const people=ids.map(id=>packRecipient(s,id)),note=c.message?{message:c.message}:{},pack={packId,packTitle:c.title,packFrom:a.playerId};
  if(c.coins!==undefined){
-  for(const {player} of people)appendTreasureLedger(s,{playerId:player.id,delta:c.coins,kind:'grant',reason:`宗门赏赐「${c.title}」`,actor:a.id,at:now,requestId:`pack:${packId}:${player.id}`,...pack,...note});
-  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'treasureGiftPack',reason:`宗门赏赐「${c.title}」：每人 ${c.coins} 羽币，共 ${people.length} 人`,changes:{packId,count:people.length,coins:c.coins}});
+  for(const {player} of people)appendTreasureLedger(s,{playerId:player.id,delta:c.coins,kind:'grant',reason:`宗门赏赐「${c.title}」`,actor:a.id,at:now,requestId:`pack:${packId}:${player.id}`,...pack,...note,...(c.currency?{currency:c.currency}:{})});
+  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'treasureGiftPack',reason:`宗门赏赐「${c.title}」：每人 ${c.coins} ${c.currency==='pet'?'灵兽币':'羽币'}，共 ${people.length} 人`,changes:{packId,count:people.length,coins:c.coins,...(c.currency?{currency:c.currency}:{})}});
   return {packId,count:people.length};
  }
  if(c.petItem==='quicken'){
@@ -107,7 +110,7 @@ export function treasureGiftPack(s:State,a:Account,input:unknown,now:number){
  * start with `pack:` so they share the gift popup's acknowledgement list without meeting a ledger row id. */
 export function giftPackNotices(s:Pick<State,'treasureLedger'|'treasureOrders'>&Partial<Pick<State,'players'|'settings'>>,a:Pick<Account,'playerId'|'giftSeen'>,now:number):GiftNotice[]{
  const seen=new Set(a.giftSeen??[]),since=now-giftNoticeDays*86400000,fresh=(id:string,at:number)=>at>=since&&at<=now&&!seen.has('pack:'+id);
- const coins=s.treasureLedger.filter(r=>r.packId&&r.playerId===a.playerId&&fresh(r.id,r.at)).map(r=>({id:'pack:'+r.id,fromPlayerId:r.packFrom??'',pack:r.packTitle??'',coins:r.delta,value:r.delta,affinity:0,...(r.message?{message:r.message}:{}),at:r.at}));
+ const coins=s.treasureLedger.filter(r=>r.packId&&r.playerId===a.playerId&&fresh(r.id,r.at)).map(r=>({id:'pack:'+r.id,fromPlayerId:r.packFrom??'',pack:r.packTitle??'',coins:r.delta,...(r.currency==='pet'?{petCoins:true as const}:{}),value:r.delta,affinity:0,...(r.message?{message:r.message}:{}),at:r.at}));
  const items=s.treasureOrders.filter(o=>o.packId&&o.playerId===a.playerId&&o.status!=='cancelled'&&fresh(o.id,o.created)).map(o=>({id:'pack:'+o.id,fromPlayerId:o.packFrom??'',pack:o.packTitle??'',coins:0,item:`${o.productName} × ${o.quantity}`,...(o.status==='fulfilled'?{instant:true}:{}),value:0,affinity:0,...(o.message?{message:o.message}:{}),at:o.created}));
  const itemPacks=(s.players?.find(p=>p.id===a.playerId)?.packItems??[]).filter(g=>fresh(g.packId,g.at)).map(g=>({id:'pack:'+g.packId,fromPlayerId:g.from,pack:g.title,coins:0,item:`${g.item} × ${g.quantity}`,instant:true,value:0,affinity:0,...(g.message?{message:g.message}:{}),at:g.at}));
  const quickens=(s.players?.find(p=>p.id===a.playerId)?.pets?.quickenGifts??[]).filter(g=>fresh(g.packId,g.at)).map(g=>({id:'pack:'+g.packId,fromPlayerId:g.from,pack:g.title,coins:0,item:`${petQuickenItem.name} × ${g.quantity}`,instant:true,value:0,affinity:0,...(g.message?{message:g.message}:{}),at:g.at}));

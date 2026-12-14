@@ -153,10 +153,11 @@ export default function TreasureShop({data,open,busy=false,name,managementOnly=f
  const lotteries=shop.lotteries??[],armed=useRef<string|null|undefined>(undefined),[wheel,setWheel]=useState<{draw:typeof lotteries[number];replay:boolean}|null>(null);
  const latestDraw=lotteries[0];
  useEffect(()=>{if(armed.current===undefined||!latestDraw||latestDraw.id===armed.current)return;armed.current=undefined;setWheel({draw:latestDraw,replay:false})},[latestDraw]);
- const giftPack=(draw=false)=>{if(draw)armed.current=lotteries[0]?.id??null;open(draw?'宗主抽奖轮盘':'发放宗门赏赐',draw?'treasureLottery':'treasureGiftPack',{title:'',form:'coins',coins:10,productId:packProducts[0]?.id??'',quantity:1,quickens:1,message:'',playerIds:[],...(!draw?scheduleDefaults():{})},[
+ const giftPack=(draw=false)=>{if(draw)armed.current=lotteries[0]?.id??null;open(draw?'宗主抽奖轮盘':'发放宗门赏赐',draw?'treasureLottery':'treasureGiftPack',{title:'',form:'coins',currency:'coin',coins:10,productId:packProducts[0]?.id??'',quantity:1,quickens:1,message:'',playerIds:[],...(!draw?scheduleDefaults():{})},[
   {key:'title',label:draw?'抽奖名称（最多30字）':'赏赐名称（最多30字）'},
-  choice('form','赏赐内容',[['coins','羽币'],...(packProducts.length?[['product','宝阁宝物']]:[]),...packItemChoices]),
-  {key:'coins',label:draw?'奖品羽币（整数）':'每人羽币（整数）',type:'number',min:1,max:100000,step:1,when:{key:'form',value:'coins'}},
+  choice('form','赏赐内容',[['coins','羽币或灵兽币'],...(packProducts.length?[['product','宝阁宝物']]:[]),...packItemChoices]),
+  {...choice('currency','发什么币',[['coin','羽币'],['pet','灵兽币（灵宠园用）']]),when:{key:'form',value:'coins'}},
+  {key:'coins',label:draw?'奖品数量（整数）':'每人几枚（整数）',type:'number',min:1,max:100000,step:1,when:{key:'form',value:'coins'}},
   {...choice('productId','宝物',packProducts.map(p=>[p.id,p.name+'（'+(p.active?'':'已下架 · ')+'库存 '+count(p.stock)+'）'])),when:{key:'form',value:'product'}},
   {key:'quantity',label:draw?'件数':'每人件数',type:'number',min:1,max:99,step:1,when:{key:'form',value:'product'}},
   {key:'quickens',label:draw?'几件（灵宠道具、灵符）':'每人几件（灵宠道具、灵符）',type:'number',min:1,max:99,step:1,whenNot:{key:'form',value:['coins','product']}},
@@ -177,22 +178,24 @@ export default function TreasureShop({data,open,busy=false,name,managementOnly=f
   const form=String(v.form);
   if(form.startsWith('pet:'))return {title,playerIds,petItem:form.slice(4),quantity:Number(v.quickens),...(message?{message}:{}),...timing};
   if(form.startsWith('talisman:'))return {title,playerIds,talisman:form.slice(9),quantity:Number(v.quickens),...(message?{message}:{}),...timing};
-  return {title,playerIds,coins:Number(v.coins),...(message?{message}:{}),...timing};
- },draw?'从勾选的球友里随机抽 1 位，奖品只发给抽中的那位：确认后服务器当场抽签，轮盘转到抽中的人，奖品立即送达，对方打开网站会收到赏赐提醒。奖品和发赏赐一样可以是羽币、宝阁宝物（从库存扣，已下架的也行）、灵宠道具或灵符。':'给选中的每位球友发同一份赏赐，发出后，对方打开网站时会收到赏赐提醒。羽币直接存入囊中；宝物免费发放，从库存扣除（每人件数 × 人数），实物和虚拟礼品进入待处理兑换由宗主发放，道缘礼物直接进储物戒。已下架的宝物也可以放进赏赐；传音玉简和化名符不能放进赏赐。灵宠道具（催灵火、灵果、化形丹、破境丹、回春丹、还魂丹、护主符）和灵符直接进对方的储物戒，不用库存。赏赐不加道缘。'+scheduleHelp)};
+  return {title,playerIds,coins:Number(v.coins),...(v.currency==='pet'?{currency:'pet'}:{}),...(message?{message}:{}),...timing};
+ },draw?'从勾选的球友里随机抽 1 位，奖品只发给抽中的那位：确认后服务器当场抽签，轮盘转到抽中的人，奖品立即送达，对方打开网站会收到赏赐提醒。奖品和发赏赐一样可以是羽币、灵兽币、宝阁宝物（从库存扣，已下架的也行）、灵宠道具或灵符。':'给选中的每位球友发同一份赏赐，发出后，对方打开网站时会收到赏赐提醒。羽币直接存入囊中，灵兽币存入灵兽币（灵宠园用，和羽币分开）；宝物免费发放，从库存扣除（每人件数 × 人数），实物和虚拟礼品进入待处理兑换由宗主发放，道缘礼物直接进储物戒。已下架的宝物也可以放进赏赐；传音玉简和化名符不能放进赏赐。灵宠道具（催灵火、灵果、化形丹、破境丹、回春丹、还魂丹、护主符）和灵符直接进对方的储物戒，不用库存。赏赐不加道缘。'+scheduleHelp)};
  // 宗主红包 (宗主 2026-12-12, lib/domain/red-packets.ts): some 羽币 cut into shares at random; every other member opens it once
  const takers=walletPlayers.filter(p=>p.id!==ownId).length,packets=useCurrentPackets(owner?data.redPackets:undefined);
- const redPacket=()=>open('发红包','treasureRedPacket',{title:'',total:100,count:Math.min(10,Math.max(1,takers)),message:'',...scheduleDefaults(),...randomPacketDefaults()},[
+ const redPacket=()=>open('发红包','treasureRedPacket',{title:'',currency:'coin',total:100,count:Math.min(10,Math.max(1,takers)),message:'',...scheduleDefaults(),...randomPacketDefaults()},[
   {key:'title',label:'红包名称（可选，最多20字，默认「宗主红包」）',required:false},
-  {key:'total',label:'红包总额 · 羽币（整数）',type:'number',min:1,max:100000,step:1},
+  choice('currency','发什么币',[['coin','羽币'],['pet','灵兽币（灵宠园用）']]),
+  {key:'total',label:'红包总额（整数）',type:'number',min:1,max:100000,step:1},
   {key:'count',label:`分成几份（最多 ${takers} 份）`,type:'number',min:1,max:Math.max(1,Math.min(200,takers)),step:1},
   {key:'message',label:'祝福语（可选，最多60字）',type:'textarea',required:false},
   ...redPacketScheduleFields,
  ],v=>{
   const total=Number(v.total),parts=Number(v.count),title=String(v.title??'').trim(),message=String(v.message??'').trim();
   const stop=(text:string)=>{showError(text);throw new Error(text)};
-  if(parts>total)stop('每份至少 1 羽币：份数不能多于羽币数');
-  return {total,count:parts,...(title?{title}:{}),...(message?{message}:{}),...scheduleFromForm(v,stop,true)};
- },'拼手气红包：发出后，每位球友（不含宗主）打开网站会弹出红包，点「開」就能抢，每人只能抢 1 次，抢到的羽币直接存入囊中。每份金额在发出时随机分好，至少 1 羽币。24 小时内没抢完的份额作废，不会发出。红包的羽币和发赏赐一样由宗门出，不从宗主的囊中扣。'+scheduleHelp+' '+randomPacketHelp);
+  const pet=v.currency==='pet',unit=pet?'灵兽币':'羽币';
+  if(parts>total)stop(`每份至少 1 ${unit}：份数不能多于${unit}数`);
+  return {total,count:parts,...(pet?{currency:'pet'}:{}),...(title?{title}:{}),...(message?{message}:{}),...scheduleFromForm(v,stop,true)};
+ },'拼手气红包：发出后，每位球友（不含宗主）打开网站会弹出红包，点「開」就能抢，每人只能抢 1 次，可以发羽币或灵兽币，抢到的直接存入对应的币。每份金额在发出时随机分好，至少 1 枚。24 小时内没抢完的份额作废，不会发出。红包和发赏赐一样由宗门出，不从宗主的囊中扣。'+scheduleHelp+' '+randomPacketHelp);
  const schedules=shop.rewardSchedules??[];
  const scheduleState={active:'待发放',paused:'已暂停',finished:'已结束',cancelled:'已取消'} as const;
  const resultLabel={sent:'已发放',failed:'发放失败',skipped:'已跳过'} as const;
