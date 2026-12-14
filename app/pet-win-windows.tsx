@@ -42,12 +42,12 @@ export function WinWindowBadge({rows=empty,fine=5}:{rows?:PetWinWindow[];fine?:n
  </aside>;
 }
 
-export function WinWindowsEditor({value,onChange}:{value:unknown;onChange:(rows:PetWinWindow[])=>void}){
+export function WinWindowsEditor({value,onChange,onResetDungeon}:{value:unknown;onChange:(rows:PetWinWindow[])=>void;onResetDungeon?:()=>void}){
  const rows=asRows(value),error=winWindowProblem(rows);
  const change=(i:number,patch:Partial<PetWinWindow>)=>onChange(rows.map((r,j)=>i===j?{...r,...patch}:r));
  return <div className="pb-win-editor">
   <p>每周按马德里时间重复，含开始、不含结束。跨夜请分两段，例如周五到 24:00、周六从 00:00 开始。</p>
-  {!rows.length&&<p className="pb-win-empty">尚未配置。保存空表将停发正式斗法的胜利羽币。</p>}
+  {!rows.length&&<p className="pb-win-empty">{onResetDungeon?'保存空表将暂停暮羽异闻新入场。已发回执仍可按原期限结算。':'尚未配置。保存空表将停发正式斗法的胜利羽币。'}</p>}
   {rows.map((row,i)=><fieldset key={i} className="pb-win-row">
    <legend>时段 {i+1}</legend>
    <div className="pb-win-actions">
@@ -67,6 +67,7 @@ export function WinWindowsEditor({value,onChange}:{value:unknown;onChange:(rows:
   <div className="pb-win-actions">
    <button type="button" disabled={rows.length>=maxWinWindows} onClick={()=>onChange([...rows,{days:[],start:'',end:''}])}>＋ 添加时段</button>
    {rows.length>0&&<button type="button" onClick={()=>onChange([])}>清空时段</button>}
+   {onResetDungeon&&<button type="button" onClick={onResetDungeon}>恢复默认时段</button>}
   </div>
   {error&&<p role="alert">{error}</p>}
  </div>;

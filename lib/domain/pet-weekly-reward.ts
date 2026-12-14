@@ -1,0 +1,2 @@
+export const weeklyDefaultCoins=500,weeklyMaxCoins=10000;
+export const weeklyPrizeLabel=(coins:number|null)=>coins===null?'化形丹 ×1（旧奖励）':coins===0?'无羽币奖励':coins+' 羽币';

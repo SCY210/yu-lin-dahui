@@ -9,7 +9,6 @@ export const trialSkills=['guard','focus','mend','strike','clean','lead','rest']
 export type TrialSkill=typeof trialSkills[number];
 export type TrialMove={slot:TrialSlot;skill:TrialSkill};
 export const trialLimit=9;
-export const weeklyPrize='化形丹';
 type TrialWave={hit:number;heavy?:true;charge?:number;release?:true;fog?:number};
 export type Challenge={
  id:'stone'|'break'|'road';name:string;enemy:PetKind;goal:string;progress:string;need:number;

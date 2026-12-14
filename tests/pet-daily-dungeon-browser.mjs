@@ -15,7 +15,7 @@ const profile=join(working,'profile'),outdir=join(working,'site');
 const path='/api/pet-daily-dungeon';
 let browser,ws,network=0,mode='failure',posts=0,active=false;
 const now=Date.now();
-const base={day:'2026-12-14',now,close:now+3600000,next:now+3600000,ticket:null,last:null,won:null};
+const base={day:'2026-12-14',now,open:true,resetAt:now+86400000,windows:[{days:[1,2,3,4,5,6,7],start:'12:00',end:'14:00'}],close:now+3600000,next:now+3600000,ticket:null,last:null,won:null};
 const scripted={id:'46c3cf0f-5744-46da-89a8-6dda388d41d1',day:base.day,scenario:'mist',expires:now+720000,seed:63,version:56,
  ally:{petId:'loan',name:'沧澜灵鲤',kind:'water',stage:'adult',level:12,hp:120,max:120},
  enemy:{petId:'enemy',name:'雾灯妖',kind:'fire',stage:'adult',level:9,hp:84,max:114}};
@@ -36,7 +36,9 @@ const server=createServer(async(req,res)=>{
   if(post){const parts=[];for await(const chunk of req)parts.push(chunk);input=JSON.parse(Buffer.concat(parts))}
   const fail=mode==='failure';res.writeHead(fail?503:200,{'content-type':'application/json','cache-control':'no-store'});
   if(fail){res.end(JSON.stringify({error:'模拟的临时断线'}));return}
-  if(mode==='closed'){res.end(JSON.stringify({...base,close:null}));return}
+  if(mode==='closed'){res.end(JSON.stringify({...base,open:false,close:null}));return}
+  if(mode==='paused'){res.end(JSON.stringify({...base,open:false,windows:[],close:null,next:null}));return}
+  if(mode==='always'){res.end(JSON.stringify({...base,windows:[{...base.windows[0],start:'00:00',end:'24:00'}],close:null,next:null}));return}
   if(input?.action==='enter'){
    assert.equal(input.scenario,'mist');active=true;res.end(JSON.stringify({...base,ticket:scripted}));return;
   }
@@ -91,6 +93,14 @@ try{
   assert.equal(await js('document.documentElement.scrollWidth'),width,'no page overflow in dungeon help');
   assert.equal(posts,beforePosts,'reading the rules does not enter a dungeon');
   await js(help+'.querySelector("summary").click()');
+  mode='paused';await click('刷新时段');
+  await wait('document.querySelector(".pet-dungeon-state")?.textContent.includes("已暂停入场")');
+  assert.equal(await js('document.querySelector(".pet-dungeon-state").textContent.includes("下次开放")'),false);
+  assert.equal(await js('[...document.querySelectorAll(".pet-dungeon-choices button")].every(x=>x.disabled)'),true);
+  mode='always';await click('刷新时段');
+  await wait('document.querySelector(".pet-dungeon-state")?.textContent.includes("全天开放")');
+  assert.equal(await js('[...document.querySelectorAll(".pet-dungeon-choices button")].every(x=>!x.disabled)'),true);
+  assert.equal(posts,beforePosts);
   await click('收起副本');
   assert.equal(await js('document.activeElement?.textContent'),'暮羽异闻 · 限时副本');
   mode='open';

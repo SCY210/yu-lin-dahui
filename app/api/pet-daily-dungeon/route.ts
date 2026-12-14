@@ -31,8 +31,8 @@ async function stored(player:string){
 }
 export async function GET(){try{
  const u=await getAppUser();if(!u)throw new RequestError('请先登录',401);
- const {player}=member(await loadClubState({incremental:true,shared:true}),u.userId);
- return json(dungeonStatus(Date.now(),await stored(player)));
+ const state=await loadClubState({incremental:true,shared:true}),{player}=member(state,u.userId),row=await stored(player);
+ return json(dungeonStatus(dungeonClock(Date.now(),state.settings.petDungeonHours?.windows),row));
 }catch(error){return writeErrorResponse(error)}}
 export async function POST(req:Request){try{
  assertWriteRequest(req);
@@ -43,17 +43,18 @@ export async function POST(req:Request){try{
  const cmd=payload.parse(await readJsonBody(req,8192));
  if(cmd.actor&&cmd.actor!==u.userId)throw new RequestError('登录账号已切换，请重新打开副本',409);
  for(let attempt=0;attempt<5;attempt++){
-  const {state:s,previous}=await loadClubStateForWrite('petDailyDungeon'),{player,user}=member(s,u.userId),now=Date.now(),clock=dungeonClock(now);
+  const {state:s,previous}=await loadClubStateForWrite('petDailyDungeon'),{player,user}=member(s,u.userId),now=Date.now(),clock=dungeonClock(now,s.settings.petDungeonHours?.windows);
   const old=await stored(player),row=old?.day===clock.day?old:null;
   let next:DungeonRecord,key:string;
   if(cmd.action==='enter'){
-   if(!clock.close)throw new RequestError('暮羽异闻现在未开放',409);
-   if(row?.ticket&&row.ticket.expires>now)return json(dungeonStatus(now,row));
+   // 已发回执按开场时的截止继续；关门或改表后仅禁止创建新回执。
+   if(row?.ticket&&row.ticket.expires>now)return json(dungeonStatus(clock,row));
+   if(!clock.open)throw new RequestError(clock.windows.length?'暮羽异闻现在未开放':'暮羽异闻已暂停入场',409);
    const ticket=createDungeonTicket(cmd.scenario,clock);
    next={...row,day:clock.day,ticket};
    key='pet-dungeon-enter:'+ticket.id;
   }else{
-   if(row?.last?.id===cmd.ticket||row?.won?.id===cmd.ticket)return json(dungeonStatus(now,row));
+   if(row?.last?.id===cmd.ticket||row?.won?.id===cmd.ticket)return json(dungeonStatus(clock,row));
    const t=row?.ticket;
    if(!row||!t||t.id!==cmd.ticket||t.expires<=now)throw new RequestError('入场回执已失效，请回到副本入口',409);
    let won=false;
@@ -71,7 +72,7 @@ export async function POST(req:Request){try{
    // The receipt and the wallet share one optimistic D1 revision transaction; losing
    // racing writes are retried from both the newest club and receipt snapshots.
    await save(s,key,previous,[raw().prepare('INSERT INTO pet_daily_dungeon(player_id,payload) VALUES(?,?) ON CONFLICT(player_id) DO UPDATE SET payload=excluded.payload').bind(player,JSON.stringify(next))]);
-   return json(dungeonStatus(now,next));
+   return json(dungeonStatus(clock,next));
   }catch(error){if(!String(error).includes('UNIQUE constraint failed: commits'))throw error}
  }
  throw new RequestError('同时操作较多，请重试',409);

@@ -7,3 +7,7 @@
 .pet-dungeon-combat,.pet-dungeon-choices article,.pet-dungeon-both div{display:grid;gap:6px}
 .pet-dungeon-choices article button{justify-self:start;margin-top:3px}
 .pet-dungeon-log{margin:0;padding-inline-start:1.3rem}
+
+.pet-dungeon-hours{flex-basis:100%;line-height:1.75}
+.pet-dungeon-hours summary{cursor:pointer;font-weight:600;min-height:44px;padding-block:9px}
+.pet-dungeon-hours div{font-variant-numeric:tabular-nums}

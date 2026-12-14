@@ -21,7 +21,7 @@ const run=async(action,input)=>{
  return {ok:true};
 };
 const battle={pets:{},battles:[],opponents:[],sorties:{left:0,cap:5,next:null},limits:{fullMinutes:60,challengedPerDay:2}};
-const scene=(week,storage=[])=>React.createElement(PetBattleSection,{run,busy:false,open:()=>assert.fail('不能打开正式挑战'),data:{me:{id:'member1'},treasureShop:{pets:{weeklyTrial:{week,cleared:false,claimed:false},items:[],storage,battle}}}});
+const scene=(week,storage=[])=>React.createElement(PetBattleSection,{run,busy:false,open:()=>assert.fail('不能打开正式挑战'),data:{me:{id:'member1'},treasureShop:{pets:{weeklyTrial:{week,cleared:false,claimed:false,rewardCoins:500},items:[],storage,battle}}}});
 const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n)?n.map(text).join(''):n?.children?.map(text).join('')??'';
 let ui;
 const page=()=>text(ui.toJSON());
@@ -39,7 +39,7 @@ try{
  assert.equal(ui.root.findByProps({className:'pb-tarn'}).props['aria-haspopup'],'dialog');await click('每周山海试炼');
  const guide=ui.root.findByProps({className:'pet-playbook'});
  assert.equal(guide.type,'details');assert.ok(!guide.props.open);assert.ok(!guide.props.onToggle);
- assert.match(text(guide),/打断要清空韧性/);assert.match(text(guide),/领取 1 颗化形丹/);assert.deepEqual(calls,[]);
+ assert.match(text(guide),/打断要清空韧性/);assert.match(text(guide),/首次通关时锁定/);assert.deepEqual(calls,[]);
  assert.match(page(),/守望潮碑/);assert.match(page(),/12月21日（周一）00:00/);
  await click('开始试炼');await play('0水幕 1焰盾');
  assert.match(page(),/只挡住了 4/);assert.deepEqual(calls,[]);

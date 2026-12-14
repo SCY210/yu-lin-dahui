@@ -3,7 +3,8 @@ import {battleRulesVersion,petMaxHp,petDefense,type FightStage} from './pet-batt
 import type {DuelFighter} from './pet-duel-rules';
 import type {PetKind} from './pet-catalog';
 
-export const dungeonWindows=[['13:00','14:00'],['20:00','22:00']] as const;
+import {defaultDungeonWindows,winWindowStatus,type PetWinWindow} from './pet-win-windows';
+
 export const dungeonReward=30;
 const ticketLife=12*60000,closingGrace=8*60000;
 export const dungeonChoices=[
@@ -15,14 +16,16 @@ export type DungeonId=typeof dungeonChoices[number]['id'];
 export type DungeonTicket={id:string;day:string;scenario:DungeonId;expires:number;seed:number;version:number;ally:DuelFighter;enemy:DuelFighter};
 export type DungeonFinish={id:string;scenario:DungeonId;won:boolean;reward:number};
 export type DungeonRecord={day:string;ticket?:DungeonTicket;last?:DungeonFinish;won?:DungeonFinish};
-export function dungeonClock(now:number){
+/** 只按服务器当前时刻判断入场；连续开放可能没有下一边界，不能从 close 推断开闭。 */
+export function dungeonClock(now:number,windows:PetWinWindow[]=defaultDungeonWindows){
  const day=madridDateTime(now).slice(0,10),tomorrow=new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,10);
- const windows=dungeonWindows.map(([a,b])=>[madridEpoch(day+'T'+a),madridEpoch(day+'T'+b)] as const);
- const active=windows.find(([a,b])=>a<=now&&now<b);
- return {day,now,close:active?.[1]??null,next:windows.find(([a])=>a>now)?.[0]??madridEpoch(tomorrow+'T'+dungeonWindows[0][0])};
+ const resetAt=madridEpoch(tomorrow+'T00:00'),status=winWindowStatus(windows,now);
+ const close=status.open?status.next:null;
+ const next=close===null?status.next:winWindowStatus(windows,close).next;
+ return {day,now,resetAt,windows,open:status.open,close,next};
 }
-export function dungeonStatus(now:number,record:DungeonRecord|null){
- const clock=dungeonClock(now),row=record?.day===clock.day?record:null;
+export function dungeonStatus(clock:ReturnType<typeof dungeonClock>,record:DungeonRecord|null){
+ const row=record?.day===clock.day?record:null,now=clock.now;
  return {...clock,ticket:row?.ticket&&row.ticket.expires>now?row.ticket:null,last:row?.last??null,won:row?.won??null};
 }
 export type DungeonStatus=ReturnType<typeof dungeonStatus>;
@@ -33,6 +36,6 @@ export function createDungeonTicket(scenario:DungeonId,clock:ReturnType<typeof d
   return {petId,name,kind,stage,level,nature:'calm',max,hp:enemy?Math.ceil(max*.75):max,defense:petDefense(kind,stage,level)};
  };
  const seed=crypto.getRandomValues(new Uint32Array(1))[0];
- return {id:crypto.randomUUID(),day:clock.day,scenario,expires:Math.min(clock.now+ticketLife,clock.close!+closingGrace),seed,version:battleRulesVersion,
+ return {id:crypto.randomUUID(),day:clock.day,scenario,expires:Math.min(clock.now+ticketLife,(clock.close??Infinity)+closingGrace,clock.resetAt),seed,version:battleRulesVersion,
   ally:fighter(c.ally,c.stage,c.loan,'loan'),enemy:fighter(c.enemy,c.stage,c.foe,'enemy',true)};
 }

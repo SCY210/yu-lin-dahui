@@ -1,5 +1,6 @@
 import {awardPetWinCoins} from './pet-win-coins';
-import {maxWinWindows,winWindowOpen,winWindowProblem} from './pet-win-windows';
+import {winWindowOpen} from './pet-win-windows';
+import {winWindowsInput} from './pet-window-input';
 import {petBattleSpeed} from './pet-speed';
 import {limitsOf,hpRate,fightStage,petHp,maxOf} from './pet-health';
 import {z} from 'zod';
@@ -46,9 +47,6 @@ export const petPotionPriceInput=z.object({nature:ownerPrice.optional(),heal:own
 export const petBuffInput=z.object({kind:z.enum(['raid','regen']),expectedPrice:price,requestId}).strict();
 const ranged=([least,most]:readonly [number,number])=>z.number().int().min(least).max(most);
 export const petBattleLimitsInput=z.object({sortieCap:ranged(battleLimitRange.sortieCap),sortieEvery:ranged(battleLimitRange.sortieEvery),fullMinutes:ranged(battleLimitRange.fullMinutes),challengedPerDay:ranged(battleLimitRange.challengedPerDay),/** 旧页面不发，沿用原值 */restMinutes:ranged(battleLimitRange.restMinutes).optional()}).strict();
-const winWindowsInput=z.array(z.object({days:z.array(z.number().int().min(1).max(7)).min(1).max(7),start:z.string().length(5),end:z.string().length(5)}).strict()).max(maxWinWindows).superRefine((rows,ctx)=>{
- const message=winWindowProblem(rows);if(message)ctx.addIssue({code:'custom',message});
-});
 export const petBattleRewardsInput=z.object({knockout:ranged(battleRewardRange.knockout),affinity:ranged(battleRewardRange.affinity),fine:ranged(battleRewardRange.fine),winWindows:winWindowsInput.optional(),
  // 旧页面仍能改其余三项，历史额度值不覆盖新时段。
  dailyWinCap:z.number().int().min(0).max(1_000_000).optional()}).strict();

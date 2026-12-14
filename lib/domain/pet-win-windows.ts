@@ -1,6 +1,11 @@
 /** 每周同一马德里当地时刻开放。周一为 1，周日为 7，结束时刻不含；24:00 仅能作为结束。 */
 export type PetWinWindow={days:number[];start:string;end:string};
 export const maxWinWindows=28;
+/** 与斗法共用星期和区间校验，不共用配置。仅没有自定义表时使用；空表代表暂停入场。 */
+export const defaultDungeonWindows:PetWinWindow[]=[
+ {days:[1,2,3,4,5,6,7],start:'12:00',end:'14:00'},
+ {days:[1,2,3,4,5,6,7],start:'20:00',end:'22:00'}
+];
 const minute=60000,day=1440,week=7*day;
 const clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Madrid',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const weekdays=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
@@ -40,7 +45,7 @@ function includes(rows:readonly PetWinWindow[],local:number){
 /** 服务端只按实际开场这一刻判断，不读战报、账本、次数或浏览器时区。 */
 export const winWindowOpen=(rows:readonly PetWinWindow[],at:number)=>rows.length>0&&includes(rows,madridMinute(at));
 
-/** 仅用于界面：找下次开闭，不逐分钟轮询。相接的区间在共同端点不改变开闭。
+/** 查找下次开闭，不逐分钟轮询。相接的区间在共同端点不改变开闭。
  * 一周内马德里至多换一次时区偏移。若下一端点前有切换，二分定位真实切换分钟，
  * 先判断跳时/回拨本身是否改变状态，再从新的当地时刻继续；春季被整个跳过可等至下周。 */
 export function winWindowStatus(rows:readonly PetWinWindow[],at:number):{open:boolean;next:number|null}{

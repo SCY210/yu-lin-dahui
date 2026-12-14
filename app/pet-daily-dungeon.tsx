@@ -19,26 +19,32 @@ async function call(body?:object,signal?:AbortSignal):Promise<DungeonStatus>{
  const r=await fetch(url,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal}:{cache:'no-store',signal});
  const result=await r.json() as Partial<DungeonStatus>&{error?:unknown};
  if(!r.ok)throw Error(typeof result.error==='string'?result.error:'副本暂时不可用');
- if(!result||typeof result.now!=='number'||typeof result.next!=='number')throw Error('没有收到完整副本状态，请重试');
+ if(!result||typeof result.now!=='number'||typeof result.open!=='boolean'||typeof result.resetAt!=='number'||!Array.isArray(result.windows))throw Error('没有收到完整副本状态，请重试');
  return result as DungeonStatus;
 }
-export default function PetDailyDungeon({actor}:{actor?:string}){
+export default function PetDailyDungeon({actor,revision}:{actor?:string;revision?:number}){
  const [status,setStatus]=useState<DungeonStatus|null>(null),[moves,setMoves]=useState<ManualMove[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [localNow,setLocalNow]=useState(()=>Date.now()),[offset,setOffset]=useState(0),accepted=useRef<string|null>(null);
+ const reading=useRef(0),writing=useRef(false);
  const accept=useCallback((got:DungeonStatus)=>{
   const t=got.ticket?.id??null;
   if(accepted.current!==t){accepted.current=t;setMoves(t?restored(t):[])}
-  setOffset(got.now-Date.now());setLocalNow(Date.now());setStatus(got);
+  setError('');setOffset(got.now-Date.now());setLocalNow(Date.now());setStatus(got);
  },[]);
+ // 旧的状态请求不得覆盖刚签发的回执；按宗门设置修订号刷新，不追加轮询。
  const refresh=useCallback(async(signal?:AbortSignal)=>{
-  try{const data=await call(undefined,signal);if(!signal?.aborted)accept(data)}
-  catch(e){if(!signal?.aborted)setError((e as Error).message)}
+  if(writing.current)return;
+  const n=++reading.current;
+  try{const data=await call(undefined,signal);if(!signal?.aborted&&n===reading.current)accept(data)}
+  catch(e){if(!signal?.aborted&&n===reading.current)setError((e as Error).message)}
  },[accept]);
  useEffect(()=>{
   const c=new AbortController(),timer=setTimeout(()=>void refresh(c.signal),0);
-  return ()=>{clearTimeout(timer);c.abort()};
- },[refresh]);
- const nextBoundary=status?.close??status?.next;
+  const visible=()=>{if(!document.hidden)void refresh(c.signal)};
+  document.addEventListener('visibilitychange',visible);
+  return ()=>{clearTimeout(timer);c.abort();document.removeEventListener('visibilitychange',visible)};
+ },[refresh,revision]);
+ const nextBoundary=status?Math.min(status.close??status.next??Infinity,status.resetAt):null;
  useEffect(()=>{
   if(!nextBoundary)return;
   const timer=setTimeout(()=>void refresh(),Math.max(50,nextBoundary-Date.now()-offset+100));
@@ -57,10 +63,10 @@ export default function PetDailyDungeon({actor}:{actor?:string}){
   catch{return null}
  },[t,moves]);
  const act=async(body:object,settled?:string)=>{
-  if(busy)return;setBusy(true);setError('');
+  if(writing.current)return;writing.current=true;reading.current++;setBusy(true);setError('');
   try{accept(await call({...body,actor}));if(settled)clearMoves(settled)}
   catch(e){setError((e as Error).message)}
-  finally{setBusy(false)}
+  finally{writing.current=false;setBusy(false)}
  };
  const enter=(scenario:DungeonId)=>void act({action:'enter',scenario});
  const add=(move:ManualMove)=>{
@@ -70,21 +76,29 @@ export default function PetDailyDungeon({actor}:{actor?:string}){
  const clear=()=>{if(t){clearMoves(t.id);setMoves([])}};
  const finish=()=>{if(t&&!expired)void act({action:'finish',ticket:t.id,moves},t.id)};
  return <div className="pet-dungeon">
-  <p>马德里时间每日 <strong>13:00–14:00、20:00–22:00</strong> 开放。三个地点可在开放时重试，每天共用一次首通，成功可得 <strong>{dungeonReward} 羽币</strong>。借宠免费，不耗自己的气血或出征次数。</p>
+  <p>三处开放时均可重试，每天共用一次首通，成功可得 <strong>{dungeonReward} 羽币</strong>。借宠免费，不耗自己的气血或出征次数。</p>
   {error&&<div role="alert"><p>{error}</p><button type="button" className="secondary" onClick={()=>{setError('');void refresh()}}>重新读取副本</button></div>}
   {status?<div className="pet-dungeon-state">
-   <strong>{status.close?'开放中':'未开放'}</strong>
-   {status.close&&<span>本档结束 {madrid.format(status.close)}</span>}
-   <span>下次开放 {madrid.format(status.next)}（马德里）</span>
+   <strong>{status.open?'开放中':status.windows.length?'未开放':'已暂停入场'}</strong>
+   {status.close!==null&&<span>本档结束 {madrid.format(status.close)}</span>}
+   {status.next!==null&&<span>下次开放 {madrid.format(status.next)}</span>}
+   {status.open&&status.close===null&&<span>全天开放</span>}
+   <span>马德里时间</span>
+   <button type="button" className="ghost" disabled={busy} onClick={()=>void refresh()}>刷新时段</button>
+   {status.windows.length>0&&<details className="pet-dungeon-hours" open={status.windows.length<=2}>
+    <summary>每周入场时段 · 含开始，不含结束</summary>
+    {status.windows.map((r,i)=><div key={i}>{r.days.length===7?'每天':'周'+r.days.map(d=>'一二三四五六日'[d-1]).join('、')} {r.start}–{r.end}</div>)}
+   </details>}
   </div>:!error?<p role="status">正在读取开放时间…</p>:null}
   {!t&&<PetPlaybook name="暮羽异闻" tips={[
-   ['借宠','马德里每天 13:00–14:00、20:00–22:00 可入场。三处各借一只固定灵宠。'],
-   ['续战','关门后可看下次开放时间和地点预告。回执有效时，同一浏览器标签页可接着打；换设备沿用原回执，从头出招。'],
+   ['借宠','按上方马德里时段入场，与斗法奖励时段无关。三处各借一只固定灵宠。'],
+   ['续战','同一浏览器标签页可接着打；换设备沿用原回执，从头出招。改时段不影响已发回执。'],
+   ['限时','一场最多 12 分钟，最晚在开场时约定的关门后 8 分钟内结算，且须在马德里当天午夜前完成。'],
    ['读招','先看守怪提示，再决定何时护体、何时出重招。留意剩余结算时间。'],
    ['重试','免费入场。失败、超时或放弃不扣正式气血或出征，开放时可重试。'],
    ['结算',`打完要点「结算挑战」才发奖。三处每天共用一次首通奖励，共 ${dungeonReward} 羽币。`]
   ]}/>}
-  {status?.won&&<p role="status">今日首通完成：{dungeonChoices.find(x=>x.id===status.won?.scenario)?.name}，已发 {status.won.reward} 羽币。仍可继续挑战，今天不再重复发放。</p>}
+  {status?.won&&<p role="status">今日首通完成：{dungeonChoices.find(x=>x.id===status.won?.scenario)?.name}，已发 {status.won.reward} 羽币。开放时仍可挑战，今天不再重复发放。</p>}
   {status?.last&&!status.last.won&&!t&&<p>上一场未通过。开放时可重新选择地点。</p>}
   {status?.last?.won&&status.last.reward===0&&!t&&<p>上一场已通过。今天的首通奖励已领取，本场不再发放。</p>}
   {t&&<div className="pet-dungeon-combat">
@@ -101,7 +115,7 @@ export default function PetDailyDungeon({actor}:{actor?:string}){
   </div>}
   {!t&&<div className="pet-dungeon-choices">{dungeonChoices.map(c=><article key={c.id}>
    <h3>{c.name}</h3><p>对手：{c.foe} · 借用：{c.loan}</p><p>{c.hint}</p>
-   <button type="button" className="secondary" disabled={busy||!status?.close} onClick={()=>enter(c.id)}>挑战{c.name}</button>
+   <button type="button" className="secondary" disabled={busy||!status?.open} onClick={()=>enter(c.id)}>挑战{c.name}</button>
   </article>)}</div>}
  </div>;
 }

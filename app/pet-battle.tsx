@@ -1,4 +1,5 @@
 'use client';
+import {defaultDungeonWindows} from '../lib/domain/pet-win-windows';
 import {WinWindowBadge,WinWindowsEditor,invalidWinWindows,winPrompt} from './pet-win-windows';
 import {petSpeedLabel,speedText} from '../lib/domain/pet-speed';
 import {SpeedHelp,leadNote} from './pet-speed';
@@ -27,6 +28,7 @@ import {ItemTile} from './pet-items';
 import {useRaidHidden} from '../lib/client/raid-hidden';
 import {onRaidAsked} from '../lib/client/pet-tab';
 import {useDialogHistory} from '../lib/client/club-navigation-react';
+import {weeklyMaxCoins} from '../lib/domain/pet-weekly-reward';
 const WeeklyTrial=lazy(()=>import('./pet-weekly'));
 const TarnPage=lazy(()=>import('./pet-tarn'));
 const TarnEditor=lazy(()=>import('./tarn-editor'));
@@ -436,11 +438,19 @@ function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;ope
    {key:'fullMinutes',label:'气血只靠时间从空到满要几分钟',type:'number',min:10,max:4320,step:1},{key:'restMinutes',label:'出征打完一场喘口气（冷却）几分钟，0 是不用等；被动守家不重算',type:'number',min:0,max:120,step:1}],
   x=>({sortieCap:Number(x.sortieCap),sortieEvery:Number(x.sortieEvery),fullMinutes:Number(x.fullMinutes),challengedPerDay:Number(x.challengedPerDay??L.challengedPerDay),restMinutes:Number(x.restMinutes)}),'马上生效，对所有球友都一样。回血按气血上限的比例算，幼崽、成年、化形都一样快；带着打球、灵果和丹药另外回血。营救不占出征次数。会记入宗门事务记录。');
  const R=battle.rewards??{knockout:battleSpirit.knockout,affinity:battleSpirit.affinity,fine:5,winWindows:[]};
+ const schedule=data.treasureShop.pets.dungeonHours;
+ const dungeon=()=>open('暮羽开放时段','petDungeonHours',{windows:schedule?.windows??null},[
+  {key:'windows',label:'暮羽异闻入场时段',control:(value,change)=><WinWindowsEditor value={value??defaultDungeonWindows} onChange={change} onResetDungeon={()=>change(null)}/>,invalid:invalidWinWindows}],
+  x=>({revision:schedule?.revision??0,windows:x.windows}),
+  '仅影响暮羽异闻，不改变斗法奖励。默认每天 '+defaultDungeonWindows.map(r=>r.start+'–'+r.end).join('、')+'。清空并保存可暂停入场，恢复默认也需保存。已发回执仍按原期限结算，不补发奖励。');
  const rewards=()=>open('斗法奖励','petBattleRewards',{knockout:R.knockout,affinity:R.affinity,fine:R.fine,winWindows:R.winWindows??[]},[
    {key:'winWindows',label:'胜利羽币时段',control:(value,change)=><WinWindowsEditor value={value} onChange={change}/>,invalid:invalidWinWindows},
    {key:'knockout',label:'时段内击倒对方得几羽币',type:'number',min:0,max:1000,step:1},{key:'affinity',label:'赢了灵宠亲密加几',type:'number',min:0,max:100,step:1},
    {key:'fine',label:'出征输了扣几羽币（时段外也扣，守家和营救不扣）',type:'number',min:0,max:1000,step:1}],
   x=>({knockout:Number(x.knockout),affinity:Number(x.affinity),fine:Number(x.fine),winWindows:x.winWindows}),'自动单挑、团体和自己出招按开场时段结算，时段内不设每日羽币上限。时段外仍可斗法，亲密和罚款照旧。约战、首领战、红包和其他收入不受影响。');
+ const weeklyReward=()=>open('山海试炼奖励','petWeeklyReward',{coins:data.treasureShop.pets.weeklyRewardCoins},[
+  {key:'coins',label:'首次通关奖励（羽币，0 为无奖励）',type:'number',min:0,max:weeklyMaxCoins,step:1},
+ ],v=>({coins:Number(v.coins)}),'只影响保存后首次通关的球友；已通关的按原有奖励领取。与正式斗法、落羽潭和暮羽异闻奖励独立。');
  const [studio,setStudio]=useState<'native'|'new'|null>(null);
  const [editTarn,setEditTarn]=useState(false);
  const [overview,setOverview]=useState(false),[peek,setPeek]=useState<Log|null>(null);
@@ -459,6 +469,8 @@ function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;ope
      <OwnerAction icon="trophy" disabled={busy} onClick={rewards}>斗法奖励</OwnerAction>
      <OwnerAction icon="pond" expanded={editTarn} disabled={busy} onClick={()=>{setStudio(null);setEditTarn(!editTarn)}}>落羽潭奖励</OwnerAction>
     </div>
+    <OwnerAction icon="pond" disabled={busy} onClick={dungeon}>暮羽开放时段</OwnerAction>
+    <OwnerAction icon="trophy" disabled={busy} onClick={weeklyReward}>山海试炼奖励</OwnerAction>
     {editTarn&&<Deferred><TarnEditor key={data.treasureShop.pets.tarnRewards?.revision??0} saved={data.treasureShop.pets.tarnRewards} exchange={data.treasureShop.pets.tarnExchange} open={open} busy={busy} close={()=>setEditTarn(false)}/></Deferred>}
    </div>
    <div className="pb-owner-group" role="group" aria-label="灵宠与技能">

@@ -3,8 +3,9 @@ import {PetPlaybook} from './pet-playbook';
 import {useEffect,useRef,useState} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import {petInfo,type PetKind} from '../lib/domain/pet-catalog';
-import {replayTrial,trialChoice,trialForecast,trialSlots,trialTeamIssue,trialTrait,weeklyChallenge,weeklyDates,weeklyLoans,weeklyPrize,type Challenge,type TrialMove,type TrialRun,type TrialSlot,type TrialTeam} from '../lib/domain/pet-weekly';
+import {replayTrial,trialChoice,trialForecast,trialSlots,trialTeamIssue,trialTrait,weeklyChallenge,weeklyDates,weeklyLoans,type Challenge,type TrialMove,type TrialRun,type TrialSlot,type TrialTeam} from '../lib/domain/pet-weekly';
 import {PetMark} from './pet-mark';
+import {weeklyPrizeLabel} from '../lib/domain/pet-weekly-reward';
 import './pet-weekly.css';
 
 type Pets=ClubData['treasureShop']['pets'];
@@ -120,7 +121,7 @@ export default function WeeklyTrial({pets,run,busy,exit}:Props){
   if(result.phase==='win'&&!cleared)void save(next);
  };
  const reward=<div className="pwk-prize">
-  <div><small>{claimed?'本周奖励已领取':cleared?'本周已通关':'每周首次通关'}</small><b>{weeklyPrize} ×1</b></div>
+  <div><small>{claimed?'本周奖励已领取':cleared?'本周已通关':'每周首次通关'}</small><b>{weeklyPrizeLabel(status.rewardCoins)}</b></div>
   {claimed?<strong>已入储物戒</strong>:cleared?<button className="pwk-action" type="button" disabled={saving||busy} onClick={()=>void save()}>{saving?'领取中…':'领取奖励'}</button>:
    view==='win'&&attempt?<button className="pwk-action" type="button" disabled={saving||busy} onClick={()=>void save(attempt)}>{saving?'正在存档…':'重试存档'}</button>:<span>每周限领一次</span>}
  </div>;
@@ -143,7 +144,7 @@ export default function WeeklyTrial({pets,run,busy,exit}:Props){
        ['布阵','三只都可借用，也可换成背包或仓库的灵宠影身。不看原宠等级或配招。'],
        ['轮换','每轮选一只出招，另外两只各回 1 点灵力，上限 2 点。先看目标和下轮预告。'],
        ['应对','护盾挡直接伤害，破势打断蓄力，清瘴再赶路。打断要清空韧性，不只看出招次数。'],
-       ['领奖',`免费不限次，未通关退出不存档。首次通关联网存档，马德里周一 00:00 前在此领取 1 颗${weeklyPrize}。`]
+       ['领奖',`免费不限次，未通关退出不存档。首次通关联网存档，奖励在首次通关时锁定，马德里周一 00:00 前在此确认领取；旧存档仍按通关时的承诺。`]
       ]}/>
       <RosterEditor pets={pets} roster={roster} team={team} update={setRoster} c={c}/>
       <p className="pwk-hint">{c.tip}</p>

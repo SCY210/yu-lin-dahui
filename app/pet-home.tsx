@@ -339,7 +339,7 @@ export function PetHome({data,open,run,busy=false}:Props){
    {screenMode==='rotate'&&<p role="status" className="pet-note">请把手机横过来。若画面没转，请开启系统自动旋转。</p>}
   </div>}
 
-  {!inTarn&&<PetDailyDungeonEntry actor={data.me?.id}/>}
+  {!inTarn&&<PetDailyDungeonEntry key={data.me?.id} actor={data.me?.id} revision={pets.dungeonRevision}/>}
   {!inTarn&&shown!=='book'&&shown!=='story'&&<div className="pet-top">
    <div className="pet-head">
     <h2>{pet?title(pet):'孵化巢空着'}{pet&&<span className="pet-seal">{petStageNames[pet.stage]}</span>}</h2>
