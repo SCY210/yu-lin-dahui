@@ -241,7 +241,8 @@ try{
  // 图鉴: only the kinds an egg can give, how to get each, and how many of it one has; gift-only kinds are left out
  await mount(data({items:[pet({source:'shop'}),pet({id:'e2',source:'shop'}),pet({id:'g1',kind:'axolotl',name:'小樱',source:'gift'})],eggOdds:[{kind:'qing',chance:0.8},{kind:'fire',chance:0.1},{kind:'dragon',chance:0.1}],pokeEgg:{price:100,odds:[{kind:'arceus',chance:0.01},{kind:'pikachu',chance:0.99}]}},0));
  await showTab('图鉴');
- assert.ok(page().includes('灵蛋里抽得到的共 5 种')&&page().includes('你已有 1 种'),'the gift-only axolotl is not counted');assert.ok(page().includes('焰尾灵狸已有 2 只'));assert.ok(page().includes('阿尔宙斯'));
+ assert.ok(page().includes('灵蛋里抽得到的共 5 种')&&page().includes('你已有 1 种'),'the gift-only axolotl is not counted');assert.ok(page().includes('焰尾灵狸R已有 2 只'),'稀有度角标跟在名字后面');
+ assert.ok(page().includes('稀有度 R、SR、SSR、SP 只代表获取难度，不代表强度。'),'稀有度声明');assert.ok(!/常见 ·|珍稀 ·/.test(page()),'旧的常见、珍稀、稀有分级换成了四级稀有度');assert.ok(page().includes('阿尔宙斯'));
  assert.ok(page().includes('首领战奖励 4 种')&&page().includes('昆仑白泽')&&page().includes('霜月白狼'),'the four boss-raid pets are listed as raid rewards');
  const cards=renderer.root.findAll(x=>x.props.className?.startsWith?.('pet-card pet-book-row')).map(text).join('');
  assert.ok(!cards.includes('玄曜九尾'));
@@ -260,7 +261,13 @@ try{
  for(const [index,name] of ['幼崽','成年','化形'].entries()){
   if(index)await act(()=>radios()[index].props.onChange());
   assert.equal(stages()[0],stage);assert.ok(radios()[index].props.checked&&stage.props.title.includes(name));
+  const current=renderer.root.findAll(x=>x.type==='tr'&&x.props['aria-current']);assert.equal(current.length,1);assert.ok(text(current[0]).startsWith(name),'选中的阶段在数值表里高亮');
  }
+ // 各阶段数值：三个阶段一起列，默认按普通培养上限 Lv.25，可切到 Lv.1 和 Lv.100。
+ const statRows=()=>renderer.root.findAll(x=>x.type==='tbody')[0].findAll(x=>x.type==='tr').map(text);
+ assert.equal(statRows().length,3);assert.ok(page().includes('Lv.25 · 不计性格'));
+ const at25=statRows();await press('Lv.1');assert.ok(page().includes('Lv.1 · 不计性格'));assert.notDeepEqual(statRows(),at25,'等级不同数值不同');
+ await press('Lv.100');assert.ok(page().includes('Lv.100 · 不计性格'));
  await press('关闭形态预览');assert.equal(stages().length,0);
  await press('预览阿尔宙斯形态');assert.ok(page().includes('三个阶段保留同一原形'));await press('关闭形态预览');
  await press('限定预览');assert.ok(page().includes('不计入收藏')&&button('预览蚀日帝江形态')&&button('预览绯月九尾形态'));

@@ -52,6 +52,12 @@ try{
  await change('对手第1位选择灵宠','trial/xiezhi');assert.match(page(),/连续同冷却/);
  await change('性格','nimble');assert.ok(page().includes('速度 12.0848')&&page().includes('先手规则'));
  await change('性格','calm');assert.ok(page().includes('速度 10.790'));
+ // 各阶段数值跟着选中灵宠的等级和性格；稀有度角标只代表获取难度。
+ const rows=()=>ui.root.findAll(n=>n.type==='tbody')[0].findAll(n=>n.type==='tr');
+ assert.equal(rows().length,3);assert.ok(page().includes('不含技能、秘术和战斗中的加成'));
+ assert.equal(rows().filter(r=>r.props['aria-current']).length,1,'当前形态高亮');
+ assert.ok(page().includes('SSR')&&page().includes('只代表获取难度，不代表强度'),'山海八兽是 SSR，并写明不代表强度');
+ assert.ok(rows().every(r=>r.children.length===5));
  await change('对手第1位选择灵宠','trial/qinglong');
  await change('形态','ascend');await click('重置配招');assert.ok(button('四海倒悬'));
  await change('对手第1位选择灵宠','moon');

@@ -4,7 +4,7 @@ import {SpeedHelp} from './pet-speed';
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import {petCatalog,isPetKind,petMaxLevel,petStageNames} from '../lib/domain/pet-catalog';
-import {battleGrade as petGrade,battleInfo as petInfo,isTrialKind,practiceBeasts} from '../lib/domain/pet-trial';
+import {battleInfo as petInfo,isTrialKind,practiceBeasts} from '../lib/domain/pet-trial';
 import {feifeiTrait,feifeiTactic} from '../lib/domain/pet-feifei';
 import {isMyth,mythTraits} from '../lib/domain/pet-myths';
 import {artInfo,artSlots,snapshotSkills,battleElementLabel,battleRulesVersion,isArt,loadoutSize,petMaxHp,skillEffectId,skillLevelNote,skillMaxLevel,type SkillId,type FightStage} from '../lib/domain/pet-battle-rules';
@@ -19,6 +19,7 @@ import {Fight} from './pet-duel-room';
 import {moonGuide} from '../lib/domain/pet-moon-phase';
 import {PlateGuide} from './pet-plates';
 import {PetMark} from './pet-mark';
+import {RarityBadge,RarityNote,StageStats} from './pet-rarity';
 import './pet-practice.css';
 
 type Pets=ClubData['treasureShop']['pets'];
@@ -221,7 +222,7 @@ export default function PetPractice(props:Props){
   <SpeedHelp/>
   <p className="pet-note">点上方灵宠换人或配招。{size>1?'按编号上场，场上各一只，战斗中能换宠。':'双方都能选未拥有的灵宠。在「山海试用」里可看八兽造型、试三灵新招。'}</p>
   <div className="practice-editor" data-side={side}>
-   <div className="practice-heading"><b>{slotName(slot)} · {petGrade[pet.kind]}{petGrade[pet.kind]==='传说'?'':'品'}</b>
+   <div className="practice-heading"><b>{slotName(slot)}<RarityBadge kind={pet.kind}/></b>
     {index>0&&<button type="button" className="ghost" onClick={promote}>调到首位</button>}
     <span>{battleElementLabel(pet.kind,battleRulesVersion,pet.practiceMyth)} · 气血 {petMaxHp(pet.kind,pet.stage,pet.level)}</span></div>
    <label>选择灵宠<select aria-label={slotName(slot)+'选择灵宠'} value={pet.practiceMyth?'trial/'+pet.kind:pet.kind} onChange={e=>pickKind(e.target.value)}>
@@ -251,6 +252,8 @@ export default function PetPractice(props:Props){
     <label>性格<select value={pet.nature} onChange={e=>{if(isNature(e.target.value))update({...pet,nature:e.target.value})}}>
      {natureIds.map(id=><option key={id} value={id}>{petNatures[id].name}</option>)}</select></label>
    </div>
+   <StageStats kind={pet.kind} level={pet.level||1} nature={pet.nature} stage={pet.stage}/>
+   <RarityNote/>
    {(pet.practiceMyth||isTrialKind(pet.kind)||pet.kind==='darkfox')&&<div className="practice-viewer">
     <div className="practice-heading"><button className="ghost" type="button" aria-expanded={modelOpen} onClick={()=>setModelOpen(v=>!v)}>{modelOpen?'收起造型':'看 3D 造型'}</button>
      <small>{modelOpen?'拖动旋转，切换形态看成长':'只看造型不消耗练习次数'}</small></div>

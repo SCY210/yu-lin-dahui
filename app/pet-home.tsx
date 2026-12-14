@@ -16,6 +16,7 @@ import {ItemIcon,ItemTile} from './pet-items';
 import {PetSkillPanel,WisdomCard} from './pet-skills';
 import {TourButton} from './new-feature-tour';
 import {battleElementLabel,battleRecovery,edgeOf} from '../lib/domain/pet-battle-rules';
+import {RarityBadge} from './pet-rarity';
 import {useMinuteClock} from './use-minute-clock';
 import {usePetLandscape} from './use-pet-landscape';
 import './pet-home.css';
@@ -447,12 +448,11 @@ export function PetBook({data}:{data:ClubData}){
  const how=(kind:string,pool:string)=>[pool==='draw'?'免费领取':'',odds.get(kind)??'',pool==='gift'&&!isRaidPet(kind)?'宗主赠予':''].filter(Boolean).join(' · ');
  const collection=[...pets.items,...(pets.storage??[]),...(pets.waiting??[])];
  const listed=petCatalog.filter(c=>odds.has(c.id)),owned=new Set(collection.map(x=>x.kind).filter(k=>odds.has(k)));
- const tier={draw:'常见',rare:'珍稀',gift:'稀有'} as Record<string,string>;
  return <section className="pet-ring pet-book" aria-label="灵宠图鉴">
   {!PetBookForms?<p role="status" className="pet-note">正在展开图鉴…</p>:
    <PetBookForms shanhaiOn={!!pets.shanhaiEgg} listed={listed} summary={<>灵蛋里抽得到的共 {listed.filter(c=>!isRaidPet(c.id)||pets.shanhaiEgg?.odds.some(o=>o.kind===c.id)||pets.kunlunEgg?.odds.some(o=>o.kind===c.id)).length} 种 · 首领战奖励 {petRaidKinds.length} 种 · 你已有 {owned.size} 种</>} describe={c=>{
     const mine=collection.filter(x=>x.kind===c.id).length,edge=Math.round((edgeOf(c.id)-1)*100);
-    return <><b>{c.label}{mine>0&&<em>已有 {mine} 只</em>}</b><small>{tier[c.pool]??''} · {battleElementLabel(c.id)}{edge>0?` · 斗法 +${edge}%`:''}</small><small>{how(c.id,c.pool)}</small></>;
+    return <><b>{c.label}<RarityBadge kind={c.id}/>{mine>0&&<em>已有 {mine} 只</em>}</b><small>{battleElementLabel(c.id)}{edge>0?` · 斗法 +${edge}%`:''}</small><small>{how(c.id,c.pool)}</small></>;
    }} owned={owned}/>
   }
  </section>;

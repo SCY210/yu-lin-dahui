@@ -59,6 +59,18 @@ export const petGrade:Record<PetKind,PetGrade>={
  arceus:'传说',puni:'传说',
  qinglong:'金',zhuque:'金',zhulong:'金',qiongqi:'金',taowu:'红',taotie:'金',xiezhi:'红',pixiu:'金',
 };
+/** 稀有度（2026-12-14 宗主：按稀有度分四级，只代表获取难度，不代表强度）：只用于显示，不进斗法、蛋池和亲密曲线。
+ * R 免费领取；SR 宝阁灵蛋、宝可梦灵蛋、昆仑灵蛋里常见的那几种；SSR 山海灵蛋里 5%～9% 的；SP 只能宗主赠予、定向发放，
+ * 或在灵蛋里只有 1%～2% 的。斗法里的品级（petGrade）只为旧战报回放保留，界面不再显示。 */
+export const petRarities=['R','SR','SSR','SP'] as const;
+export type PetRarity=typeof petRarities[number];
+export const petRarity:Record<PetKind,PetRarity>={
+ qing:'R',fire:'R',water:'R',
+ dragon:'SR',phoenix:'SR',qilin:'SR',tiger:'SR',turtle:'SR',kun:'SR',fairy:'SR',psyduck:'SR',pikachu:'SR',wolf:'SR',panda:'SR',leopard:'SR',
+ qinglong:'SSR',zhuque:'SSR',zhulong:'SSR',qiongqi:'SSR',taowu:'SSR',taotie:'SSR',xiezhi:'SSR',pixiu:'SSR',fuzhu:'SSR',bifang:'SSR',dijiang:'SSR',feiyue:'SSR',
+ axolotl:'SP',duck:'SP',moon:'SP',arceus:'SP',baize:'SP',puni:'SP',starDeer:'SP',feifei:'SP',chaoling:'SP',darkfox:'SP',
+};
+export const petRarityNote='稀有度 R、SR、SSR、SP 只代表获取难度，不代表强度。';
 /** 允许持有的正式种类。抽取和宗主赠蛋仍由各自的清单约束。 */
 export const petKinds=petCatalog.map(p=>p.id) as [PetKind,...PetKind[]];
 /** The free egg every member draws once comes from these; rare pets are not given out yet, gift pets only by the owner. */
