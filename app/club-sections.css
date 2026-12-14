@@ -58,7 +58,6 @@ html[data-pet-landscape] .club-garden :is(.pet-guide-entry,.pet-guide-title){pad
  html[data-pet-landscape] .club-garden .pet-top{grid-row:2/-1}
 }
 @media(max-width:370px){
- .home-next-courts .event-card .event-info>.row:first-child>h3{font-size:clamp(16px,5vw,18px);text-wrap:balance}
  html.xmas .shell.app-compact .home-heading{min-height:226px;padding:58px 116px 22px 18px;row-gap:8px}
  html.xmas .shell.app-compact .home-heading .wuxia-greeting-name{font-size:21px}
  html.xmas .shell.app-compact .home-heading .wuxia-greeting-line{font-size:clamp(20px,7vw,25px)}
