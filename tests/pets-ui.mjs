@@ -39,6 +39,36 @@ try{
  await showTab('仓库');
  assert.ok(!button('卖蛋')&&page().includes('绑定灵蛋'));
  forms.length=0;
+ // The guide is accessible to an empty account and loads only after an explicit click.
+ {
+  const {readFileSync}=await import('node:fs'),originalFetch=globalThis.fetch;
+  const guide=readFileSync('public/guides/pet-beginner-v56.md','utf8');
+  let loads=0;const startingRuns=runs.length;
+  globalThis.fetch=async url=>{
+   assert.equal(url,'/guides/pet-beginner-v56.md');loads++;
+   if(loads===1)return new Response('temporarily offline',{status:503});
+   return new Response(guide+'\n<iframe src="https://invalid.example"></iframe>\n');
+  };
+  try{
+   await mount(data({canClaim:true}));
+   await showTab('图鉴');
+   assert.equal(loads,0);assert.ok(button('灵宠新手教程'));
+   await act(async()=>{button('灵宠新手教程').props.onClick();await new Promise(r=>setImmediate(r));});
+   assert.equal(loads,1);assert.ok(page().includes('教程暂时没载入'));assert.ok(button('返回灵宠园'));
+   await act(async()=>button('重新加载教程').props.onClick());
+   assert.equal(loads,2);assert.ok(page().includes('先花 10 分钟上手'));
+   assert.ok(renderer.root.findAllByType('table').length>0);
+   await act(()=>button('下一章').props.onClick());assert.ok(page().includes('第一天与首周'));
+   const select=renderer.root.findByType('select');
+   const options=select.findAllByType('option');
+   await act(()=>select.props.onChange({target:{value:String(options.length-1)}}));assert.ok(page().includes('常见问题'));
+   assert.equal(renderer.root.findAllByType('iframe').some(n=>n.props.src==='https://invalid.example'),false,'Markdown HTML is text, never an iframe');
+   assert.equal(runs.length,startingRuns,'reading may not create game writes');
+   await act(()=>button('返回灵宠园').props.onClick());assert.equal(shownTab(),'图鉴');
+   await act(async()=>button('灵宠新手教程').props.onClick());assert.equal(loads,2,'already loaded content is reused');
+   assert.ok(page().includes('先花 10 分钟上手'));
+  }finally{globalThis.fetch=originalFetch}
+ }
  // No pet yet: the free egg names the draw pool, and claiming sends no payload of its own.
  await mount(data({canClaim:true}));
  assert.ok(page().includes('孵化巢空着'));assert.ok(page().includes('从青羽灵雀、焰尾灵狸、沧澜灵鲤里随机'));

@@ -224,3 +224,11 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
 @media(max-width:480px){.pet-home .pet-tabs button{padding-inline:5px;font-size:14px;min-height:42px}
  .pet-home .pet-tabs{gap:2px}
  .pet-store-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Tutorial entry/shell is tiny; reading styles and content load only on demand. */
+.pet-home[hidden]{display:none}
+.pet-guide-entry,.pet-guide-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pet-guide-entry button,.pet-guide-title button{min-height:44px}
+.pet-guide-title{justify-content:space-between}
+.pet-guide-title h2{margin:0;font-size:1.3rem;scroll-margin-top:70px}
+.pet-guide-panel{min-width:0;max-width:100%;display:grid;gap:12px}

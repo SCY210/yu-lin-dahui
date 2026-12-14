@@ -2,7 +2,7 @@
 import {petSpeedLabel} from '../lib/domain/pet-speed';
 import {SpeedHelp} from './pet-speed';
 import {onPetTab,takePetTab} from '../lib/client/pet-tab';
-import {lazy,Suspense,useCallback,useEffect,useEffectEvent,useLayoutEffect,useRef,useState} from 'react';
+import {lazy,Suspense,useCallback,useEffect,useEffectEvent,useLayoutEffect,useRef,useState,type ComponentType} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petBagLimit,petStorageLimit,affinityFor,affinityRemaining,fedAffinity,feedGainOf,petCareRules,petTrainingCapMessage,petTrainingMaxLevel,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petRaidKinds,isRaidPet,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
@@ -302,7 +302,27 @@ export function PetHome({data,open,run,busy=false}:Props){
   ['shop','商店',null],['book','图鉴',null]];
  const shown=tabs.some(([k])=>k===tab)?tab:'pet';
  const [inTarn,setInTarn]=useState(false);
- return <div className="pet-home">
+ const [guide,setGuide]=useState(false),[Guide,setGuideView]=useState<ComponentType|null>(null),[guideError,setGuideError]=useState(false);
+ const guideEntry=useRef<HTMLButtonElement>(null),guideTitle=useRef<HTMLHeadingElement>(null),entryFocus=useRef(false);
+ const loadGuide=()=>{
+  setGuideError(false);
+  void import('./pet-guide').then(({default:Reader})=>setGuideView(()=>Reader),()=>setGuideError(true));
+ };
+ const openGuide=()=>{setGuide(true);if(!Guide)loadGuide()};
+ const closeGuide=()=>{entryFocus.current=true;setGuide(false)};
+ useEffect(()=>{
+  if(guide)guideTitle.current?.focus();
+  else if(entryFocus.current){entryFocus.current=false;guideEntry.current?.focus()}
+ },[guide]);
+ return <>
+ {guide&&<section className="pet-guide-panel" aria-labelledby="pet-guide-title">
+   <div className="pet-guide-title"><h2 id="pet-guide-title" tabIndex={-1} ref={guideTitle}>灵宠新手教程</h2>
+    <button type="button" className="secondary" onClick={closeGuide}>返回灵宠园</button></div>
+   {Guide?<Guide/>:guideError?<div role="alert"><p>教程暂时没载入，请稍后重试。</p><button type="button" className="secondary" onClick={loadGuide}>重新加载教程</button></div>:<p role="status">正在加载教程…</p>}
+  </section>}
+ <div className="pet-home" hidden={guide}>
+  {!inTarn&&<div className="pet-guide-entry"><button type="button" className="secondary" ref={guideEntry} onClick={openGuide}>灵宠新手教程</button></div>}
+
   {!inTarn&&shown!=='book'&&<div className="pet-top">
    <div className="pet-head">
     <h2>{pet?title(pet):'孵化巢空着'}{pet&&<span className="pet-seal">{petStageNames[pet.stage]}</span>}</h2>
@@ -343,7 +363,7 @@ export function PetHome({data,open,run,busy=false}:Props){
    {battle?.learning&&<div className="nf-again-row"><TourButton wisdom={battle.learning.wisdom}/></div>}
    <PetOwnerTools data={data} open={open} busy={busy}/>
   </div>
- </div>;
+ </div></>;
 }
 
 /** 攻击、防御、气血上限 now (lib/domain/pet-battle-rules.ts petStats), and what the next stage adds: each 亲密 Lv and each
