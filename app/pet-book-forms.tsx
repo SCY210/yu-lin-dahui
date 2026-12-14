@@ -10,7 +10,11 @@ import './pet-book-forms.css';
 type Entry=(typeof petCatalog)[number];
 const forms=['baby','adult','ascend'] as const;
 type Form=typeof forms[number];
-type Preview={kind:BattleKind;initial:Form};
+type Preview={kind:BattleKind|'chaoling';initial:Form};
+
+function ChaolingMark({stage}:{stage:Form}){
+ return <span aria-hidden="true" className={'pet-mark pet-chaoling-mark chaoling-'+stage}/>;
+}
 type BookProps={shanhaiOn?:boolean;listed:Entry[];summary:ReactNode;describe:(pet:Entry)=>ReactNode;owned:ReadonlySet<string>};
 const pages=['收藏图鉴','限定预览','山海试用'] as const;
 
@@ -26,7 +30,14 @@ export default function PetBookForms({shanhaiOn,listed,summary,describe,owned}:B
    <button key={title} type="button" aria-pressed={page===i} onClick={()=>setPage(i)}>{title}</button>)}</div>
   <p className="pet-note" aria-live="polite">{page===0?summary:page===1?'限定灵宠不计入收藏图鉴。':shanhaiOn?'山海八兽可在演武场试用，也可从商店的山海灵蛋获得。':'山海八兽仅供演武场试用，不能获取，不计入收藏。'}</p>
   <SpeedHelp/>
-  <div className="pet-book-list">{entries.map(c=>{
+  <div className="pet-book-list">
+   {page===1&&<button type="button" className="pet-card pet-book-row" aria-label="预览潮铃水豚形态"
+    aria-describedby={group+'chaoling'} aria-haspopup="dialog" onClick={()=>setPreview({kind:'chaoling',initial:'adult'})}>
+    <span className="pet-book-forms"><ChaolingMark stage="adult"/></span>
+    <span id={group+'chaoling'}><b>潮铃水豚</b><small>仅供鉴赏 · 幼崽和成年</small></span>
+    <span className="pet-book-open" aria-hidden="true">预览</span>
+   </button>}
+   {entries.map(c=>{
    const missing=page===0&&!owned.has(c.id);
    return <button type="button" className={'pet-card pet-book-row'+(missing?' missing':'')} key={c.id}
     aria-label={'预览'+c.label+'形态'} aria-describedby={group+c.id} aria-haspopup="dialog"
@@ -56,9 +67,9 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
  const dialog=useRef<HTMLDialogElement>(null),frame=useRef<HTMLIFrameElement>(null);
  const [stage,setStage]=useState(initial),[ready,setReady]=useState(false),[failure,setFailure]=useState('');
  const [model,setModel]=useState<{id:string;note:string}|null>(null);
- const label=battleInfo(kind)!.label,title=useId(),group=useId();
+ const chaoling=kind==='chaoling',label=chaoling?'潮铃水豚':battleInfo(kind)!.label,title=useId(),group=useId();
  const id='book-'+kind+'-'+stage,shown=!failure&&model?.id===id;
- const source='/lingchong/stage.html?book=1'+(isTrialKind(kind)?'&trial='+kind:'');
+ const source='/lingchong/stage.html?book=1'+(chaoling?'&chaoling=20261214walk2':isTrialKind(kind)?'&trial='+kind:'');
  useLayoutEffect(()=>{
   const box=dialog.current;if(!box)return;
   const opener=document.activeElement;
@@ -92,23 +103,32 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
  return <dialog className="pet-form-dialog" aria-labelledby={title} ref={dialog} onCancel={e=>{e.preventDefault();close()}}
   onClick={e=>{if(e.target===e.currentTarget)close()}}>
   <div className="pet-form-inner">
-   <header><div><small>{isTrialKind(kind)?shanhaiOn?'山海试用 · 山海灵蛋可获取':'山海试用 · 不可获取':kind==='starDeer'?'限定灵宠 · 宗主赠送灵蛋':'灵宠图鉴 · 形态预览'}</small><h3><span id={title}>{label}</span><small className="pet-speed">{petSpeedLabel({kind,stage})}</small></h3></div>
+   <header><div><small>{chaoling?'限定预览 · 仅供鉴赏':isTrialKind(kind)?shanhaiOn?'山海试用 · 山海灵蛋可获取':'山海试用 · 不可获取':kind==='starDeer'?'限定灵宠 · 宗主赠送灵蛋':'灵宠图鉴 · 形态预览'}</small><h3><span id={title}>{label}</span>{!chaoling&&<small className="pet-speed">{petSpeedLabel({kind,stage})}</small>}</h3></div>
     <button className="pet-form-close" type="button" onClick={close} aria-label="关闭形态预览">关闭</button></header>
    <div className="pet-form-scene" aria-busy={!shown&&!failure}>
     {!failure&&<iframe ref={frame} src={source} data-pet-kind={kind} title={label+' · '+petStageNames[stage]+'造型'} />}
-    {!shown&&<div className="pet-form-poster"><PetMark kind={kind} stage={stage} size="entry"/>
+    {!shown&&<div className="pet-form-poster">{chaoling?<ChaolingMark stage={stage}/>:<PetMark kind={kind} stage={stage} size="entry"/>}
      <span role="status">{failure||'正在加载造型…'}</span>
      {failure&&<button type="button" onClick={()=>{setReady(false);setFailure('')}}>重试 3D</button>}</div>}
    </div>
    <div className="pet-form-switch" role="radiogroup" aria-label="选择形态">
-    {forms.map(form=><label key={form}>
+    {forms.map(form=>chaoling&&form==='ascend'?<label key={form}>
+     <input type="radio" name={group} value={form} disabled/>
+     <span>化形<small>暂未开放</small></span>
+    </label>:<label key={form}>
      <input type="radio" name={group} value={form} checked={form===stage} onChange={()=>{setModel(null);setStage(form)}}/>
-     <span><PetMark kind={kind} stage={form} size="ring"/>{petStageNames[form]}</span>
+     <span>{chaoling?<ChaolingMark stage={form}/>:<PetMark kind={kind} stage={form} size="ring"/>}{petStageNames[form]}</span>
     </label>)}
    </div>
+   {chaoling&&<div className="pet-chaoling-actions" role="group" aria-label="动作鉴赏">
+    {[['walk','走几步'],['probe','探头'],['shake','抖抖水']].map(([action,name])=>
+     <button key={action} type="button" disabled={!shown} onClick={()=>{
+      frame.current?.contentWindow?.postMessage({type:'lc:bookMotion',id,action},location.origin);
+     }}>{name}</button>)}
+   </div>}
    <div className="pet-form-caption" aria-live="polite">
     {shown&&model.note&&<p>{model.note}</p>}
-    <small>{sharedModel(kind)||'仅供预览，不影响实际成长。'}{shown?' 拖动可旋转。':''}</small>
+    <small>{chaoling?'仅供鉴赏，不可获取。':sharedModel(kind)||'仅供预览，不影响实际成长。'}{shown?' 拖动可旋转。':''}</small>
    </div>
   </div>
  </dialog>;

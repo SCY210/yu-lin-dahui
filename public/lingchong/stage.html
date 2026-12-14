@@ -811,7 +811,7 @@ function update(now, dt) {
     if (now > A.fxAt) { A.fxAt = now + (reduce ? 2.5 : 0.9); particle('✦', 'spark', 120); }
   }
   /* idle quirks: look around, preen, little hop */
-  if (!crawling && !A.act && !A.pet && !shot && !fruit && !sleep && !weary() && now > A.idleAt) { A.idleKind = B.egg ? 'egg' : pick(['look', 'preen', 'hop']); A.idleT0 = now; A.idleAt = now + (B.egg ? 3 + Math.random() * 3 : 6 + Math.random() * 5); if (A.idleKind === 'hop') play('hop', 0.5); if (A.idleKind === 'egg') play('wobble', 0.7); }
+  if (!b.bookMotion && !crawling && !A.act && !A.pet && !shot && !fruit && !sleep && !weary() && now > A.idleAt) { A.idleKind = B.egg ? 'egg' : pick(['look', 'preen', 'hop']); A.idleT0 = now; A.idleAt = now + (B.egg ? 3 + Math.random() * 3 : 6 + Math.random() * 5); if (A.idleKind === 'hop') play('hop', 0.5); if (A.idleKind === 'egg') play('wobble', 0.7); }
   if (A.idleKind && now - A.idleT0 < 1.6) {
     const p = (now - A.idleT0) / 1.6;
     if (A.idleKind === 'look') headY += Math.sin(p * Math.PI * 2) * 0.6;
@@ -891,7 +891,10 @@ function update(now, dt) {
     root.scale.setScalar(1 - (b.hover ? .23 : .09)*blend);
     showTrail(b,blend);
   } else if (trail) trail.visible=false;
-  shadow.position.set(A.pos.x, 0.004, A.pos.z); shadow.scale.setScalar(Math.max(0.5, 1 - hop * 0.7 - lift * 0.8) * (B.footprint || 1));
+  if (b.bookMotion) shadow.position.copy(b.g.position).applyQuaternion(root.quaternion);
+  else shadow.position.copy(A.pos);
+  shadow.position.y = .004;
+  shadow.scale.setScalar(Math.max(0.5, 1 - hop * 0.7 - lift * 0.8) * (B.footprint || 1));
 
   /* eggshell pieces after hatching */
   for (let i = debris.length - 1; i >= 0; i--) {
@@ -931,7 +934,7 @@ function resize() {
 const motion = window.LingMotion;
 const kick = motion.loop(stageEl, (now, elapsed) => {
   if (modelLoading || !B) return 0;
-  const busy = shot || fruit || drag || A.act || A.pet || A.hatching || B.crawl?.enabled || growPending;
+  const busy = B.bookBusy || shot || fruit || drag || A.act || A.pet || A.hatching || B.crawl?.enabled || growPending;
   update(now, Math.min(0.05, elapsed));
   renderer.render(scene, camera);
   B.afterPaint?.();
@@ -990,7 +993,7 @@ const modelScripts = new Map();
 function loadStageKind(kind) {
   if (PETS[kind]) return Promise.resolve();
   if (window.LingShanhaiModel?.has(kind)) return window.LingShanhaiModel.ensure(kind);
-  const src = stageSources.get(kind);
+  const src = bookPreview && kind === 'chaoling' ? 'pets/chaoling.js?v=20261213plush1&chaoling=20261214walk2' : stageSources.get(kind);
   if (!src) return Promise.reject(new Error('未知灵宠'));
   if (!modelScripts.has(kind)) {
     const job = new Promise((resolve, reject) => {
@@ -1005,10 +1008,19 @@ function loadStageKind(kind) {
   return modelScripts.get(kind);
 }
 addEventListener('message', e => {
-  if (e.origin !== location.origin || e.source !== parent || e.data?.type !== 'lc:state') return;
-  receiveState(e.data);
+  if (e.origin !== location.origin || e.source !== parent) return;
+  if (e.data?.type === 'lc:state') receiveState(e.data);
+  if (e.data?.type === 'lc:bookMotion' && bookPreview && !modelLoading && cur?.kind === 'chaoling'
+      && e.data.id === cur.id && B?.bookMotion?.(e.data.action)) {
+    A.lastInteraction = clock(); kick();
+  }
 });
 async function receiveState(d) {
+  // 鉴赏造型不进正式名录、照顾流程，也不通过通用换形入口请求未开放形态。
+  if (d.pet?.kind === 'chaoling' && (!bookPreview || d.visitor !== true || !['baby','adult'].includes(d.pet.stage))) {
+    if (bookPreview) toParent({type:'lc:unavailable', id:d.pet.id});
+    return;
+  }
   const generation = ++stateGeneration, kind = d.pet?.kind;
   if (kind && !PETS[kind]) {
     // 换宠当下先交接照顾并作废旧的异步建模；等待时不能把触摸或破壳记到另一只身上。

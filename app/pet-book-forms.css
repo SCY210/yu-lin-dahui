@@ -63,3 +63,24 @@ body:has(.pet-form-dialog[open]){overflow:hidden}
  .pet-book>.pet-note{padding:0 6px}
  .pet-book .pet-book-row.missing .pet-mark{opacity:.68}
 }
+
+/* 潮铃水豚仅有图鉴造型，不注册成可领取的灵宠。 */
+.pet-chaoling-mark{aspect-ratio:1;background:center/contain no-repeat}
+.chaoling-adult{background-image:url('/lingchong/icons/chaoling-adult-w2.webp')}
+.chaoling-baby{background-image:url('/lingchong/icons/chaoling-baby-w2.webp')}
+.pet-book-row .pet-book-forms>.pet-chaoling-mark{width:clamp(48px,16vw,64px)}
+.pet-form-switch input:disabled{cursor:not-allowed}
+.pet-form-switch input:disabled+span{flex-direction:column;gap:0;border-style:dashed;font-size:13px}
+.pet-chaoling-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.pet-chaoling-actions button{
+ min-height:44px;padding:4px 2px;background:var(--book-soft);color:var(--book-jade);
+ border:none;border-radius:12px;font-size:15px;font-weight:600
+}
+.pet-chaoling-actions button:disabled{color:var(--muted-foreground)}
+.pet-chaoling-actions button:enabled:active{background:var(--book-jade);color:var(--card)}
+@media(max-height:500px) and (min-width:540px){
+ .pet-form-dialog:has(.pet-chaoling-actions){width:min(740px,calc(100vw - 24px))}
+ .pet-form-inner:has(.pet-chaoling-actions){grid-template-columns:minmax(0,1fr) minmax(230px,42%);align-items:center}
+ .pet-form-inner:has(.pet-chaoling-actions) .pet-form-scene{grid-area:1/1/5/2;height:min(75dvh,310px)}
+ .pet-form-inner:has(.pet-chaoling-actions) .pet-mark{width:32px}
+}

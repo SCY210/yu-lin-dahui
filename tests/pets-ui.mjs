@@ -246,7 +246,7 @@ try{
  const cards=renderer.root.findAll(x=>x.props.className?.startsWith?.('pet-card pet-book-row')).map(text).join('');
  assert.ok(cards.includes('焰尾灵狸'));assert.ok(cards.includes('基础速度 10.500')&&cards.includes('基础速度 11.500'));
  assert.ok(!page().includes('斗法品级'),'品级 withdrawn (2026-12-13): no grade guide or badges');
- assert.ok(!cards.includes('樱冠六角')&&!cards.includes('密探灵鸭')&&!cards.includes('皮皮')&&!cards.includes('星穗灵鹿'),'赠予限定灵宠不列入蛋池');
+ assert.ok(!cards.includes('潮铃水豚')&&!cards.includes('樱冠六角')&&!cards.includes('密探灵鸭')&&!cards.includes('皮皮')&&!cards.includes('星穗灵鹿'),'赠予限定灵宠不列入蛋池');
  assert.ok(page().includes('免费领取 · 灵蛋 80%'),'the odds from the shop');assert.ok(page().includes('宝可梦灵蛋 1%'));assert.ok(page().includes('斗法 +18%'));
  // 没持有、没长到的形态也可以看，各分册共用一个按需加载的只读舞台。
  const calls=[forms.length,runs.length],stages=()=>renderer.root.findAllByType('iframe');
@@ -263,6 +263,16 @@ try{
  await press('关闭形态预览');assert.equal(stages().length,0);
  await press('预览阿尔宙斯形态');assert.ok(page().includes('三个阶段保留同一原形'));await press('关闭形态预览');
  await press('限定预览');assert.ok(page().includes('不计入收藏')&&button('预览蚀日帝江形态')&&button('预览绯月九尾形态'));
+ const chaoling=button('预览潮铃水豚形态');
+ assert.ok(chaoling&&text(chaoling).includes('仅供鉴赏')&&!/灵蛋|赠送|速度/.test(text(chaoling)));
+ await press('预览潮铃水豚形态');
+ assert.equal(stages().length,1);const chaolingStage=stages()[0];
+ assert.match(chaolingStage.props.src,/stage\.html\?book=1&chaoling=/);
+ assert.ok(radios()[1].props.checked&&radios()[2].props.disabled&&!radios()[2].props.onChange);
+ for(const label of ['走几步','探头','抖抖水'])assert.ok(button(label).props.disabled,'模型未显示前不触发动作');
+ await act(()=>radios()[0].props.onChange());assert.equal(stages()[0],chaolingStage);
+ assert.ok(chaolingStage.props.title.includes('幼崽')&&page().includes('暂未开放'));
+ await press('关闭形态预览');assert.equal(stages().length,0);
  const deer=button('预览星穗灵鹿形态');
  assert.ok(deer&&text(deer).includes('土 · 宗主赠送灵蛋'));
  assert.ok(!page().replace('宗主赠送灵蛋','').includes('灵蛋')&&!button('预览阿尔宙斯形态'));
@@ -512,8 +522,8 @@ try{
 {
   const {readFileSync}=await import('node:fs');
   const versions=['stage','desk','arena'].map(f=>[...readFileSync(`public/lingchong/${f}.html`,'utf8').matchAll(/(?:kit|glb-pets|pets\/[a-z]+|')\.js\?v=(\w+)/g)].map(m=>m[1]));
-  // 灵宠园 25 个注册脚本、两项公共依赖；山海仅在对应形态需要时按需加载。
-  assert.equal(versions[0].length,27);assert.equal(versions[1].length,3);assert.equal(versions[2].length,3);
+  // 灵宠园 25 个注册脚本、一个只读图鉴脚本、两项公共依赖；山海仅在对应形态需要时按需加载。
+  assert.equal(versions[0].length,28);assert.equal(versions[1].length,3);assert.equal(versions[2].length,3);
   assert.equal(new Set(versions.flat()).size,1);
   const assetVersion=readFileSync('public/lingchong/glb-pets.js','utf8').match(/const version = '\?v=(\w+)'/);
   assert.equal(assetVersion?.[1],versions[0][0],'GLB 与加载组件同步更新缓存版本');

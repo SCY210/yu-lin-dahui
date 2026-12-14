@@ -36,8 +36,8 @@ function stage(first:string,bookPreview=false){
   section('function offerRetry(', 'async function buildPet('),
   section('let stateGeneration =','function chooseStyle('),
  ])runInContext(src,ctx);
- const send=(kind:string|null,id:string,from=origin,source=parent)=>listener({source,origin:from,
-  data:{type:'lc:state',visitor:bookPreview,pet:kind&&{id,kind,stage:'baby',care:{}}}});
+ const send=(kind:string|null,id:string,from=origin,source=parent,form='baby',visitor=bookPreview)=>listener({source,origin:from,
+  data:{type:'lc:state',visitor,pet:kind&&{id,kind,stage:form,care:{}}}});
  const loaded=(index:number,kind:string)=>{pets[kind]={};tags[index].onload()};
  return {ctx,tags,built,reports,send,loaded,retry:()=>retry?.onclick()};
 }
@@ -68,6 +68,20 @@ test('待加载脚本复用请求；快速换宠、换形态和旧请求失败�
  assert.equal(reports.at(-1)?.type,'lc:unavailable');assert.equal(reports.at(-1)?.id,'鹿');
  send('../other','越界');await settle();assert.equal(tags.length,3);
  assert.deepEqual(built,['化形','成年']);
+});
+
+test('潮铃水豚只在图鉴的只读状态中装载，幼崽、成年共用脚本，不加载化形或蛋',async()=>{
+ const live=stage('chaoling');live.send('chaoling','自养');assert.equal(live.tags.length,0);
+ const {tags,send,loaded,built,reports}=stage('chaoling',true);
+ for(const form of ['egg','ascend'])send('chaoling',form,origin,undefined,form);
+ send('chaoling','非访客',origin,undefined,'adult',false);
+ assert.equal(tags.length,0);
+ assert.deepEqual(reports.map(m=>m.id),['egg','ascend','非访客']);
+ send('chaoling','成年',origin,undefined,'adult');
+ assert.deepEqual(tags.map(n=>n.src),['pets/chaoling.js?v=20261213plush1&chaoling=20261214walk2']);
+ loaded(0,'chaoling');await settle();send('chaoling','幼崽');
+ send('chaoling','化形',origin,undefined,'ascend');await settle();
+ assert.deepEqual(built,['成年','幼崽']);assert.equal(tags.length,1);
 });
 
 test('切宠先交接旧照顾，断网可重试，切回空巢后迟到的模型不覆盖',async()=>{
