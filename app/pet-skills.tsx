@@ -8,10 +8,10 @@ import {ItemIcon} from './pet-items';
 import {moonGuide} from '../lib/domain/pet-moon-phase';
 import {PlateGuide} from './pet-plates';
 import {strideNote,rewardNote} from '../lib/client/pet-battle-share';
-import {atlasDefaults,skinDefaults,editKey,crafted} from '../lib/domain/pet-design';
+import {describeDesign,healAt,type Design,atlasDefaults,skinDefaults,editKey,crafted} from '../lib/domain/pet-design';
 import type {PetKind} from '../lib/domain/pet-catalog';
 import {isScroll,doubleProtection,scrollConflict,scrollGuardHelp,scrollMarkHelp,scrollScope} from '../lib/domain/pet-practice-books';
-import {snapshotSkills,baseMissChance,moveElement,adjustSkill,artInfo,hasPuniSeal,puniPassivesAt,skillEffectId,artEffect,artSlots,artsFor,elementOf,isArt,loadoutSize,skillGrowth,skillGrowthOf,skillLevelNote,skillMaxLevel,skillsAt,wisdomCost,type FightStage,type SkillId,type Skill,type ArtId} from '../lib/domain/pet-battle-rules';
+import {artPower,battleRulesVersion,designedPower,guardOnly,hitsOf,moveBase,moveHealShare,skillDamageFactor,snapshotSkills,baseMissChance,moveElement,adjustSkill,artInfo,hasPuniSeal,puniPassivesAt,skillEffectId,artEffect,artSlots,artsFor,elementOf,isArt,loadoutSize,skillGrowth,skillGrowthOf,skillLevelNote,skillMaxLevel,skillsAt,wisdomCost,type FightStage,type SkillId,type Skill,type ArtId} from '../lib/domain/pet-battle-rules';
 
 /** 技能与秘术 (docs/PET_SKILLS.md) in a pet's panel: each move's level and what the next one costs in 悟道丹, the 秘术 it may
  * learn, and which it carries. 悟道丹 are bought in the 商店 (WisdomCard); the server checks everything again
@@ -38,6 +38,54 @@ const cooling=(cd:number)=>cd?'冷却 '+cd:'无冷却';
 function effectBody(move:Skill){
  const end='，'+cooling(move.cd);
  return move.effect.endsWith(end)?move.effect.slice(0,-end.length):move.effect;
+}
+
+/** 修炼只比较本招的基础直击，不把伤害总和、追加一击或实战增益算成每击倍率。 */
+const twoDigits=new Intl.NumberFormat('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false});
+const clean=(n:number)=>Math.round(n*1e6)/1e6;
+function progression(a:number,b:number,percent=false){
+ const show=(x:number,exact=false)=>percent?clean(x*100)+'%':'×'+(exact?clean(x):twoDigits.format(clean(x)));
+ if(clean(a)===clean(b))return show(a)+'（不变）';
+ const exact=show(a)===show(b);
+ return show(a,exact)+' → '+show(b,exact);
+}
+
+function trainingEffect(id:SkillId,level:number,f:{kind:PetKind;stage:FightStage},rule:Design|undefined){
+ const effect=skillEffectId(id),v=battleRulesVersion;
+ const base=isArt(id)||rule?.replace?undefined:moveBase(effect,f,v);
+ const at=(lv:number)=>{
+  const art=isArt(id)&&!rule?.replace?artPower(id,lv,v,f.kind,f.stage):undefined;
+  const raw=base===undefined?art?.mult:base*skillDamageFactor(lv,v,f.kind);
+  return {power:designedPower(rule,lv,raw),art,heal:healAt(rule,lv)??(rule?.replace?undefined:art?.heal??moveHealShare(id,lv,v,f.kind))};
+ };
+ const a=at(level),b=at(level+1),parts:string[]=[];
+ if(a.power!==undefined&&b.power!==undefined&&(a.power||b.power)){
+  const hits=rule?.replace?rule.hits??1:b.art?.hits??hitsOf[effect]??1;
+  const delta=progression(a.power,b.power);
+  if(!rule?.replace&&effect==='ambush')parts.push('对方还没出手或上一招落空时，伤害 '+delta+'，否则仍为 ×1');
+  else parts.push((hits>1?'连击 '+hits+' 次，每击':'基础伤害')+' '+delta);
+  if(isScroll(id)){
+   // 九卷后半段是独立的触发条件、御势或回响。只去掉和系统秘术完全相同的直击前缀。
+   const note=artEffect(id,level+1,v,f.kind,f.stage),head=(hits===2?'连打两次，每次':'伤害')+' ×'+b.power+'。';
+   if(note)parts.push(note.startsWith(head)?note.slice(head.length):note);
+  }
+ }
+ const conditional=rule?.replace&&((rule.trigger??'cast')!=='cast'||(rule.chance??100)<100);
+ if(!conditional&&(a.heal||b.heal)){
+  const extra=!rule?.replace&&!isArt(id)&&rule?.heal===undefined&&guardOnly(id);
+  parts.push((extra?'额外回复':'回复')+'气血上限的 '+progression(a.heal??0,b.heal??0,true));
+ }
+ if(rule?.replace){
+  // 追加、吸血与带条件的治疗仍按真实调校描述，不能当作无条件回复。
+  const rest=describeDesign({...rule,power:undefined,heal:conditional?rule.heal:undefined},level+1);
+  if(rest)parts.push(rest);
+ }else{
+  if(a.art?.odds!==undefined&&b.art?.odds!==undefined)parts.push('冰封几率 '+progression(a.art.odds,b.art.odds,true));
+  if(rule?.crit===undefined&&a.art?.crit!==undefined&&b.art?.crit!==undefined&&a.art.crit!==b.art.crit)
+   parts.push('会心几率 '+progression(a.art.crit,b.art.crit,true));
+  if(rule?.cool!==undefined)parts.push(cooling(rule.cool));
+ }
+ return parts.join('，')||'本级效果不变';
 }
 
 export function PetSkillPanel(props:Props){
@@ -85,8 +133,8 @@ function SkillBook({pet,learning,open,busy}:Props){
  const ordinary=arts.filter(id=>!isScroll(id)),scrolls=arts.filter(isScroll);
  const native=snapshotSkills(kind,'ascend',[],studio);
  const known=mine?.arts??[],equipped=mine?.carried??mine?.equipped??[];
- const up=(id:SkillId,name:string,cost:number,lv:number,what:string)=>open(`修炼${name}`,'petSkillUp',{petId:pet.id,skill:id},[],x=>({petId:x.petId,skill:x.skill}),
-  `用 ${cost} 颗${pill}，把${name}从 Lv.${lv} 修炼到 Lv.${lv+1}${what?'：'+what:''}。储物戒里有 ${held} 颗。`);
+ const up=(id:SkillId,name:string,cost:number,lv:number,rule:Design|undefined)=>open(`修炼${name}`,'petSkillUp',{petId:pet.id,skill:id},[],x=>({petId:x.petId,skill:x.skill}),
+  `${trainingEffect(id,lv,fighter,rule)}。用 ${cost} 颗${pill}，把${name}从 Lv.${lv} 修炼到 Lv.${lv+1}。储物戒里有 ${held} 颗。`);
  const spend=(cost:number,subject:string,level:number,onClick:()=>void)=>{
   const label=level?'修炼到 Lv.'+(level+1):'学习',short=held<cost;
   return <button type="button" className="pk-spend" disabled={busy||!mine||short} onClick={onClick} aria-haspopup="dialog"
@@ -106,7 +154,7 @@ function SkillBook({pet,learning,open,busy}:Props){
   return <SkillRow key={id} prefix={prefix} move={move} element={art.element} level={learnt?lv:undefined} on={on}
    state={learnt?'已学':slots?'可学':'成年解锁'} label={crafted(id)?art.name+' · 自制':art.name}
    action={!learnt?slots>0&&spend(wisdomCost.learn,art.name,0,learn):lv<skillMaxLevel?
-    spend(cost,art.name,lv,()=>up(id,art.name,cost,lv,at(lv+1).effect)):<small className="pk-max">已满级</small>}>
+    spend(cost,art.name,lv,()=>up(id,art.name,cost,lv,rule)):<small className="pk-max">已满级</small>}>
    {kind==='zhulong'&&art.element==='火'&&<small className="pk-legacy">改系前已学 · 可继续使用</small>}
    {!learnt&&<details className="pk-preview"><summary>满级效果</summary>{effectBody(at(skillMaxLevel))}</details>}
    {learnt&&stage==='adult'&&!on&&<button type="button" className="pk-equip" disabled={busy} aria-haspopup="dialog"
@@ -155,7 +203,7 @@ function SkillBook({pet,learning,open,busy}:Props){
      element={arceusAll(kind,moveElement(fighter,s.id))} level={current&&!passive?lv:undefined} note={note}
      on={!!mine?.carried?.includes(s.id)} state={locked|| (passive?'被动':'')}
      action={current&&!passive&&(lv>=skillMaxLevel?<small className="pk-max">已满级</small>:
-      spend(cost,s.name,lv,()=>up(s.id,s.name,cost,lv,rule?adjustSkill(s,rule,lv+1,fighter).effect:skillLevelNote(lv+1,s.id,s.cd,kind))))}/>;
+      spend(cost,s.name,lv,()=>up(s.id,s.name,cost,lv,rule)))}/>;
    })}</ul>
    {(['art','scroll'] as const).map(tab=>{
     const list=tab==='scroll'?scrolls:ordinary;

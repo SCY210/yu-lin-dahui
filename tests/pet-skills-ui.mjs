@@ -105,6 +105,36 @@ try{
  assert.ok(!page().includes('瑞兽不灭')&&!page().includes('昆仑神火'));
  await act(()=>spend('edict').props.onClick());
  assert.equal(opened.at(-1).mapped.skill,'edict');
+ // 修炼只比较当前等级和下一级，攻击按每段基础倍率，守招不能借用下一击或会心倍率。
+ const training=async(kind,id,{level=1,edits={},arts=[],stage='ascend'}={})=>{
+  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'demo',kind,stage},
+   learning:{...learning(10,{demo:{skills:{[id]:level},arts}}),studio:{revision:1,arts:{},edits}},open,busy:false})));
+  await act(()=>spend(id).props.onClick());
+  const dialog=opened.at(-1);
+  assert.equal(dialog.action,'petSkillUp');assert.deepEqual(dialog.mapped,{petId:'demo',skill:id});
+  return dialog.note;
+ };
+ const quake=await training('qilin','quake');
+ assert.match(quake,/基础伤害 ×1\.50 → ×1\.54.*用 1 颗悟道丹.*地鸣从 Lv\.1 修炼到 Lv\.2/);
+ assert.doesNotMatch(quake,/伤害 \+|000000/);
+ assert.match(await training('qilin','quake',{level:2}),/×1\.54 → ×1\.58/);
+ assert.match(await training('qilin','bliss'),/回复气血上限的 15% → 15\.375%/);
+ assert.match(await training('qilin','jade'),/额外回复气血上限的 0% → 0\.75%/);
+ assert.doesNotMatch(await training('tiger','crouch'),/伤害|×/);
+ assert.match(await training('tiger','storm'),/连击 3 次，每击 ×0\.60 → ×0\.62/);
+ assert.match(await training('duck','ambush'),/上一招落空时，伤害 ×1\.80 → ×1\.89，否则仍为 ×1/);
+ assert.match(await training('qilin','quake',{edits:{'qilin/quake':{replace:false,power:1.2,power5:1.21}}}),/×1\.2 → ×1\.2025/);
+ assert.match(await training('qilin','quake',{edits:{'qilin/quake':{replace:false,power:1.9}}}),/×1\.90（不变）/);
+ assert.match(await training('qilin','bliss',{edits:{'qilin/bliss':{replace:false,heal:0}}}),/本级效果不变/);
+ const replaced=await training('duck','ambush',{edits:{'duck/ambush':{replace:true,power:.4,power5:.8,hits:2,trigger:'hit',chance:80,bonus:.6,heal:10,heal5:14}}});
+ assert.match(replaced,/连击 2 次，每击 ×0\.40 → ×0\.50.*命中时.*80% 几率追加一击 ×0\.6.*11%/);
+ assert.doesNotMatch(replaced,/落空|1\.80/);
+ assert.match(await training('qilin','pojun',{arts:['pojun']}),/×1\.84 → ×1\.96，会心几率 25% → 30%.*用 2 颗悟道丹/);
+ assert.match(await training('dijiang','wanjian',{arts:['wanjian'],edits:{'art/wanjian':{replace:false,power:.45,power5:1.25}}}),/连击 4 次，每击 ×0\.45 → ×0\.65/);
+ assert.match(await training('turtle','budong',{arts:['budong'],stage:'adult'}),/回复气血上限的 18% → 21%/);
+ assert.match(await training('qilin','scrollWave',{arts:['scrollWave']}),/×0\.88 → ×0\.98.*回响一次 ×1\.34/);
+ assert.match(await training('dijiang','scrollGoose',{arts:['scrollGoose']}),/连击 2 次，每击 ×0\.72 → ×0\.80.*任一击.*回响/);
+ assert.match(await training('fire','scrollAsh',{arts:['scrollAsh']}),/×2\.63 → ×2\.88.*上一招确实回了血.*×3\.63/);
  // 宗主调校不是在原招前拼一段更新日志：普通成员看到当前值，确认修炼时看到下一级。
  const adjusted=async(kind,edits,stage='ascend',skills={})=>act(()=>ui.update(React.createElement(PetSkillPanel,{
   pet:{id:'demo',kind,stage},learning:{...learning(10,{demo:{skills,arts:[]}}),studio:{revision:1,arts:{},edits}},open,busy:false})));
@@ -116,7 +146,7 @@ try{
  assert.doesNotMatch(page(),/原招说明|数值以调整为准|宗主调整 ·|抢先出手|伤害 ×(?:0\.6|1\.3|1\.7)(?!\d)/);
  const row=ui.root.findAllByType('li').find(n=>text(n).startsWith('天山鼓震'));
  await act(()=>row.findByType('button').props.onClick());
- assert.equal(opened.at(-1).mapped.skill,'nine');assert.match(opened.at(-1).note,/伤害 ×1.95，回复气血上限的 7.5%，冷却 3/);
+ assert.equal(opened.at(-1).mapped.skill,'nine');assert.match(opened.at(-1).note,/基础伤害 ×1\.80 → ×1\.95，回复气血上限的 5% → 7\.5%，冷却 3/);
  await act(()=>spend('wanjian').props.onClick());
  assert.match(opened.at(-1).note,/Lv.1：连击 4 次，每次伤害 ×0.45；修炼到 Lv.5：连击 4 次，每次伤害 ×1.25/);
  await adjusted('arceus',{'arceus/jade':{replace:false,power:1.35}});
