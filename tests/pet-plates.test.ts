@@ -40,7 +40,7 @@ test('首次万象石板按对手选择五行，预览、克制、回放色彩�
   assert.equal(plateFor(foe,48),plate);
   const step=cast(st,'jade');
   assert.equal(me.plate,plate);assert.ok(step.note?.includes(plateName[plate]));
-  assert.equal(me.armor,3);assert.equal(spiritFacts(step).plate,code);
+  assert.equal(me.armor,3);assert.equal(spiritFacts(step,a,48).plate,code);
   assert.equal(battleElementSteps(me,foe,48),1);
   assert.equal(duelBattleElement(me,foe,48),1.3);
   assert.equal(duelBattleElement(foe,me,48),['axolotl','feiyue'].includes(kind)?1:.77);

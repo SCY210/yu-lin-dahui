@@ -562,8 +562,8 @@ function BattleReplay({log,onClose,onPractice,practiceError}:ReplayProps){
   if(at<0||!result)return;
   if(at>=steps.length){post({type:'arena:end',winner:result.winner});return}
   const s=steps[at];
-  post({type:'arena:step',by:s.by,move:s.move,...spiritFacts(s),...hitFacts(s.hits),...charmFacts(s,s.by),poison:!!s.burn&&s.name==='中毒',passive:s.passive,hit:!!s.hits?.length&&!s.burn,heal:!!s.heal||!!s.clearHeal,burn:!!s.burn,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:1-s.by,clear:s.clear});
- },[at,result,steps,post]);
+  post({type:'arena:step',by:s.by,move:s.move,...spiritFacts(s,s.by===0?log.attacker:log.defender,log.v),...hitFacts(s.hits),...charmFacts(s,s.by),poison:!!s.burn&&s.name==='中毒',passive:s.passive,hit:!!s.hits?.length&&!s.burn,heal:!!s.heal||!!s.clearHeal,burn:!!s.burn,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:1-s.by,clear:s.clear});
+ },[at,result,steps,post,log]);
  // 改变倍速只重排剩余时长，不重新发送当前招式。
  const timing=useRef({index:-1,remaining:0});
  useEffect(()=>{

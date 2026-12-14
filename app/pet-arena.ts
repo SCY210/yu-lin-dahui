@@ -1,5 +1,5 @@
 import {battleElementAt} from '../lib/domain/pet-trial';
-import type {BattleHit} from '../lib/domain/pet-battle-rules';
+import {arceusOpeningSince,ruleFor,type BattleHit,type Fighter,type SkillId} from '../lib/domain/pet-battle-rules';
 import {hitOutcome} from '../lib/client/pet-hit';
 
 /** 五行 → the letter the arena page (public/lingchong/arena.html) reads for a pet's move effects. */
@@ -12,10 +12,12 @@ export function arenaSrc(a:ArenaPet,b:ArenaPet,v?:number){
  return `/lingchong/arena.html?a=${a.kind}&as=${a.stage}&b=${b.kind}&bs=${b.stage}&ea=${codeOf(a,v)}&eb=${codeOf(b,v)}${a.practiceMyth||b.practiceMyth?'&trial=shanhai':''}`;
 }
 /** 仅传递战报中已经触发的特殊效果，避免把招式名称当成状态生效。 */
-export function spiritFacts(s:{name?:string;note?:string;heal?:number;plate?:string}){
+export function spiritFacts(s:{name?:string;note?:string;heal?:number;plate?:string;move?:SkillId;hits?:readonly BattleHit[]},fighter:Pick<Fighter,'kind'|'sheet'>|undefined,v:number){
  const note=s.note??'';
  const book=s.name?.startsWith('破妄·')?'break':s.name?.startsWith('回春·')?'spring':undefined;
- return {...(s.plate?{plate:elementCode[s.plate]}:{}),...(/(?:创世碑|石板)砸向对手/.test(note)?{stone:true as const}:{}),tricked:note.includes('声东击西'),venom:note.includes('中毒'),restored:!!s.heal,book};
+ // 击倒触发重生时叙事 note 会被替换，不用它来推断这一招的动画。
+ const stone=v>=arceusOpeningSince&&s.move==='jade'&&!!s.hits?.length&&fighter?.kind==='arceus'&&!ruleFor(fighter,'jade',v)?.replace;
+ return {...(s.plate?{plate:elementCode[s.plate]}:{}),...(stone?{stone:true as const}:{}),tricked:note.includes('声东击西'),venom:note.includes('中毒'),restored:!!s.heal,book};
 }
 /** 绯月九尾的魅惑（规则 v41）：哪一方被魅惑了，给 by 出招一方看的 0/1。被迷住没出成招的是 charmed（arena 画成心晕）；
  * 回眸一笑、拂尾魅惑的是对方，踏花无痕躲开时扑中幻影的是出招的一方自己。 */

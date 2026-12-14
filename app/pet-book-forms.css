@@ -63,3 +63,11 @@ body:has(.pet-form-dialog[open]){overflow:hidden}
  .pet-book>.pet-note{padding:0 6px}
  .pet-book .pet-book-row.missing .pet-mark{opacity:.68}
 }
+
+/* 模型鉴赏单独挂载三维舞台，退出此分册即释放。 */
+.pet-book-pages{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pet-model-gallery{min-width:0;display:grid;gap:8px}
+.pet-model-gallery h3{margin:0;font-size:19px}
+.pet-model-gallery-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.pet-model-gallery-actions a{color:var(--book-jade);text-decoration:underline}
+.pet-model-gallery-view{display:block;width:100%;height:clamp(360px,64dvh,590px);border:1px solid var(--border);border-radius:16px;background:var(--book-soft)}

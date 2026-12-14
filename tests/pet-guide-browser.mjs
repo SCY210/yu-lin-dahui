@@ -13,7 +13,8 @@ import {build} from 'esbuild';
 const working=await mkdtemp(join(tmpdir(),'yulin-pet-guide-'));
 const profile=join(working,'profile'),outdir=join(working,'site');
 const path='/guides/pet-beginner-v56.md';
-let browser,ws,network=0;
+let browser,ws,network=0,modelNetwork=0;
+const modelPath="/models/star-deer-v1.html";
 const guide=await readFile(resolve('public'+path));
 await build({entryPoints:{app:'tests/fixtures/pet-guide-browser.tsx'},outdir,bundle:true,platform:'browser',format:'esm',splitting:true,jsx:'automatic',
  plugins:[{name:'static-css-urls',setup(b){b.onResolve({filter:/^\//},a=>a.kind==='url-token'?{path:a.path,external:true}:null)}}]});
@@ -23,6 +24,7 @@ const html='<!doctype html><meta charset="utf-8"><meta name="viewport" content="
  '<style>*{box-sizing:border-box}body{margin:0;color:#242324;--card:white;--border:#ccc;--muted-foreground:#555}main{max-width:760px;margin:auto;padding:12px}</style><div id="root"></div><script type="module" src="/bundle/app.js"></script>';
 const server=createServer(async(req,res)=>{
  const url=new URL(req.url,'http://localhost');
+ if(url.pathname===modelPath){modelNetwork++;res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});res.end(await readFile(resolve('public'+modelPath)));return}
  if(url.pathname===path){network++;res.writeHead(200,{'content-type':'text/plain; charset=utf-8','cache-control':'no-store'});res.end(guide);return}
  if(url.pathname.startsWith('/bundle/')&&files.includes(url.pathname.slice(8))){
   const file=url.pathname.slice(8);res.writeHead(200,{'content-type':file.endsWith('.css')?'text/css':'text/javascript'});res.end(await readFile(join(outdir,file)));return;
@@ -32,7 +34,7 @@ const server=createServer(async(req,res)=>{
 });
 try{
  server.listen(0,'127.0.0.1');await once(server,'listening');
- browser=spawn(process.env.CHROMIUM??'/usr/bin/chromium',['--headless=new','--disable-gpu','--no-sandbox','--disable-dev-shm-usage','--no-first-run','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+ browser=spawn(process.env.CHROMIUM??'/usr/bin/chromium',['--headless=new','--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox','--disable-dev-shm-usage','--no-first-run','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
  let port;
  for(let i=0;i<100&&!port;i++){try{port=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]}catch{await delay(60)}}
  assert.ok(port,'Chromium exposes DevTools');
@@ -58,6 +60,28 @@ try{
   await wait('document.querySelector(".pet-guide-entry") && document.body.textContent.includes("孵化巢空着")');
   assert.equal(await js('innerWidth'),width);assert.equal(network,before,'initial render does not fetch tutorial');
   await click('图鉴');
+  await wait('!!document.querySelector(".pet-book-pages")');
+  const modelBefore=modelNetwork;
+  await click('模型鉴赏');
+  assert.equal(modelNetwork,modelBefore);
+  assert.equal(await js('document.querySelector(".pet-model-gallery iframe")'),null);
+  await click('打开模型');
+  await wait('performance.getEntriesByType("resource").some(x=>x.name.endsWith("star-deer-v1.html?pose=Pose"))');
+  assert.equal(modelNetwork,modelBefore+1);
+  assert.equal(await js('document.querySelector(".pet-model-gallery iframe").getAttribute("sandbox")'),'allow-scripts');
+  // Evaluate the rendering frame through CDP, not site JavaScript (opaque sandbox origin).
+  const frames=(await send('Page.getFrameTree')).frameTree.childFrames??[];
+  const modelFrame=frames.find(f=>f.frame.url.endsWith('star-deer-v1.html?pose=Pose'));
+  assert.ok(modelFrame);
+  const {executionContextId}=await send('Page.createIsolatedWorld',{frameId:modelFrame.frame.id,worldName:'gallery-test'});
+  const modelEval=async expression=>(await send('Runtime.evaluate',{expression,contextId:executionContextId,returnByValue:true})).result.value;
+  for(let i=0;i<100&&!(await modelEval('document.querySelector("#frame")?.dataset.ready==="true"'));i++)await delay(60);
+  assert.ok(await modelEval('document.querySelector("#frame").dataset.ready==="true"'));
+  assert.ok(await modelEval('document.querySelector("[data-pose=Pose]").getAttribute("aria-pressed")==="true"'));
+  assert.ok(await modelEval('document.querySelector("#poses").getBoundingClientRect().right<=innerWidth'));
+  assert.equal(await js('document.documentElement.scrollWidth'),width);
+  await click('收藏图鉴');
+  await wait('!document.querySelector(".pet-model-gallery iframe")');
   await click('灵宠新手教程');
   await wait('document.querySelector(".pet-guide-article h3")?.textContent.includes("10 分钟")');
   assert.equal(network,before+1);

@@ -31,7 +31,7 @@ export function DuelStage({st,you,names,onPlaying,onReady,speed=1,corner}:{st:Du
  const them=(1-you) as 0|1;
  const seen=useRef(st.steps.length),queue=useRef<DuelStep[]>([]),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),fxId=useRef(0);
  const [shown,setShown]=useState<DuelStep|null>(null),[fx,setFx]=useState<Fx[]>([]),[banner,setBanner]=useState<{side:0|1;text:string;n:number}|null>(null);
- const [act,setAct]=useState<{n:number;moves:[string,string]}|null>(null),[flat,setFlat]=useState(false),[ready,setReady]=useState('');
+ const [act,setAct]=useState<{n:number;moves:[string,string]}|null>(null),[flat,setFlat]=useState(false),[ready,setReady]=useState<HTMLIFrameElement|null>(null);
  const frame=useRef<HTMLIFrameElement>(null);
  // what is on the stage: the step being acted out, or the room as it stands once all are played
  const actives:[number,number]=shown?shown.active:[st.sides[0].active,st.sides[1].active];
@@ -40,13 +40,18 @@ export function DuelStage({st,you,names,onPlaying,onReady,speed=1,corner}:{st:Du
  const left=pet(you),right=pet(them);
  const src=arenaSrc(left.f,right.f,st.bv);
  const post=useCallback((m:Record<string,unknown>)=>{try{frame.current?.contentWindow?.postMessage(m,location.origin)}catch{/* gone */}},[]);
- useEffect(()=>{if(ready===src)post({type:'arena:speed',speed})},[ready,src,post,speed]);
+ useEffect(()=>{if(ready&&ready===frame.current)post({type:'arena:speed',speed})},[ready,src,post,speed]);
  useEffect(()=>{
   const listen=(e:MessageEvent)=>{if(e.origin!==location.origin||e.source!==frame.current?.contentWindow||!e.data)return;
-   if(e.data.type==='arena:ready'){setReady(frame.current?.getAttribute('src')??'');onReady?.()}
+   if(e.data.type==='arena:ready'){setReady(frame.current);onReady?.()}
    else if(e.data.type==='arena:nowebgl'||e.data.type==='arena:error'){setFlat(true);onReady?.()}};
   addEventListener('message',listen);return()=>removeEventListener('message',listen);
  },[onReady]);
+ useEffect(()=>{
+  const pending=frame.current;if(flat||!pending||pending===ready)return;
+  const t=setTimeout(()=>{if(frame.current===pending){setFlat(true);onReady?.()}},8000);
+  return()=>clearTimeout(t);
+ },[src,flat,ready,onReady]);
  const float=useCallback((items:Omit<Fx,'id'>[])=>{
   const made=items.map(x=>({...x,id:++fxId.current}));setFx(f=>[...f.slice(-8),...made]);
   setTimeout(()=>setFx(f=>f.filter(x=>!made.includes(x))),1500/speed);
@@ -56,7 +61,7 @@ export function DuelStage({st,you,names,onPlaying,onReady,speed=1,corner}:{st:Du
   if(s.kind==='skill'||s.kind==='passive'){
    setBanner({side:me,text:s.name??'',n:s.n});
    const hits=s.hits??[],facts=hitFacts(hits);
-   post({type:'arena:step',by:me,move:s.move,...spiritFacts(s),...facts,...charmFacts(s,me),passive:s.kind==='passive',hit:!!hits.length,heal:!!s.heal||!!s.clearHeal,burn:false,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:foe,...(s.clear===undefined?{}:{clear:s.clear===you?0:1})});
+   post({type:'arena:step',by:me,move:s.move,...spiritFacts(s,st.sides[s.by].pets[s.pet]?.f,st.bv),...facts,...charmFacts(s,me),passive:s.kind==='passive',hit:!!hits.length,heal:!!s.heal||!!s.clearHeal,burn:false,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:foe,...(s.clear===undefined?{}:{clear:s.clear===you?0:1})});
    const attack=s.stunned?'dizzy':hits.length?'lunge':s.heal?'heal':'buff';
    const reaction=facts.outcomes.includes('hit')?'hurt':facts.outcomes.includes('dodge')?'dodge':'';
    setAct({n:s.n,moves:me===0?[attack,reaction]:[reaction,attack]});
@@ -87,17 +92,23 @@ export function DuelStage({st,you,names,onPlaying,onReady,speed=1,corner}:{st:Du
   }else if(s.kind==='skip'){
    post({type:'arena:step',by:me,stunned:!!s.stunned,foiled:!!s.foiled,...charmFacts(s,me)});float([{side:me,text:s.note??'动弹不得',cls:'note'}]);
   }
- },[float,post,st.sides,you,names,speed]);
+ },[float,post,st.sides,st.bv,you,names,speed]);
  // the queue plays one step at a time; kept in a ref so each step can schedule the next
  const play=useRef<()=>void>(()=>{});
  const timing=useRef({started:0,remaining:0,rate:1});
  useEffect(()=>{play.current=()=>{
-  const s=queue.current.shift();
-  if(!s){timer.current=undefined;setShown(null);setBanner(null);onPlaying?.(false);return}
-  setShown(s);perform(s);
+  timer.current=undefined;
+  const s=queue.current[0];
+  if(!s){setShown(null);setBanner(null);onPlaying?.(false);return}
+  if(!flat&&frame.current&&s.kind!=='switch'&&s.kind!=='replace'&&s.kind!=='forfeit'){
+   const next=arenaSrc(st.sides[you].pets[s.active[you]].f,st.sides[them].pets[s.active[them]].f,st.bv);
+   if(next!==src){setShown(s);onPlaying?.(false);return}
+   if(ready!==frame.current){onPlaying?.(false);return}
+  }
+  queue.current.shift();onPlaying?.(true);setShown(s);perform(s);
   timing.current={started:performance.now(),remaining:stepMs(s),rate:speed};
   timer.current=setTimeout(()=>play.current(),stepMs(s)/speed);
- }},[perform,onPlaying,speed]);
+ }},[perform,onPlaying,speed,flat,ready,src,st.sides,st.bv,you,them]);
  useEffect(()=>{
   const prev=timing.current;
   if(!timer.current||prev.rate===speed)return;
@@ -111,12 +122,13 @@ export function DuelStage({st,you,names,onPlaying,onReady,speed=1,corner}:{st:Du
   const fresh=st.steps.slice(seen.current);seen.current=st.steps.length;
   if(!fresh.length)return;
   queue.current.push(...fresh);
-  if(!timer.current){onPlaying?.(true);play.current()}
+  if(!timer.current)play.current()
  },[st.steps,onPlaying]);
+ useEffect(()=>{if(queue.current.length&&!timer.current)play.current()},[ready,flat,src]);
  useEffect(()=>()=>clearTimeout(timer.current),[]);
  // once everything is played: the winner cheers
  const winner=st.end?(st.end.winner===you?0:1):null;
- useEffect(()=>{if(winner!==null&&!shown&&ready===src)post({type:'arena:end',winner})},[winner,shown,ready,src,post]);
+ useEffect(()=>{if(winner!==null&&!shown&&ready&&ready===frame.current)post({type:'arena:end',winner})},[winner,shown,ready,src,post]);
  const bar=(i:0|1,k:number,p:Pet,mine:boolean)=><div className={mine?'':'right'}>
   <b>{mine?'你的':names[i]+'的'}{p.name||label(p.f.kind)}</b>
   <small>{petStageNames[p.f.stage as FightStage]} Lv.{p.f.level} · {hpOf(i,k)}/{p.f.max}</small><HpBar hp={hpOf(i,k)} max={p.f.max} chip/></div>;

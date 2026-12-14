@@ -12,7 +12,7 @@ const forms=['baby','adult','ascend'] as const;
 type Form=typeof forms[number];
 type Preview={kind:BattleKind;initial:Form};
 type BookProps={shanhaiOn?:boolean;listed:Entry[];summary:ReactNode;describe:(pet:Entry)=>ReactNode;owned:ReadonlySet<string>};
-const pages=['收藏图鉴','限定预览','山海试用'] as const;
+const pages=['收藏图鉴','限定预览','山海试用','模型鉴赏'] as const;
 
 /** 收藏和获得途径仍取自原图鉴。另两册只看造型，不把试用兽或赠予限定宠算进蛋池。 */
 export default function PetBookForms({shanhaiOn,listed,summary,describe,owned}:BookProps){
@@ -21,9 +21,19 @@ export default function PetBookForms({shanhaiOn,listed,summary,describe,owned}:B
  const close=useCallback(()=>setPreview(null),[]);
  const entries=page===0?listed:page===1?limited:practiceBeasts;
  const group=useId();
+ const [showDeer,setShowDeer]=useState(false);
  return <>
   <div className="pet-book-pages" role="group" aria-label="图鉴分册">{pages.map((title,i)=>
-   <button key={title} type="button" aria-pressed={page===i} onClick={()=>setPage(i)}>{title}</button>)}</div>
+   <button key={title} type="button" aria-pressed={page===i} onClick={()=>{setPage(i);setShowDeer(false)}}>{title}</button>)}</div>
+  {page===3?<section className="pet-model-gallery" aria-labelledby={group}>
+   <h3 id={group}>星穗灵鹿</h3>
+   <p className="pet-note">独立美术展示，拖动可旋转。不属于正式灵宠，不参与养成或斗法。</p>
+   <div className="pet-model-gallery-actions">
+    <button className="pet-form-close" type="button" aria-expanded={showDeer} onClick={()=>setShowDeer(v=>!v)}>{showDeer?'收起模型':'打开模型'}</button>
+    <a href="/models/star-deer-v1.html" download="星穗灵鹿-手机预览.html">下载离线预览</a>
+   </div>
+   {showDeer&&<iframe className="pet-model-gallery-view" src="/models/star-deer-v1.html?pose=Pose" title="星穗灵鹿 3D 模型" sandbox="allow-scripts"/>}
+  </section>:<>
   <p className="pet-note" aria-live="polite">{page===0?summary:page===1?'限定灵宠仅展示造型，不计入收藏图鉴。':shanhaiOn?'山海八兽可在演武场试用，也可从商店的山海灵蛋获得。':'山海八兽仅供演武场试用，不能获取，不计入收藏。'}</p>
   <SpeedHelp/>
   <div className="pet-book-list">{entries.map(c=>{
@@ -41,6 +51,7 @@ export default function PetBookForms({shanhaiOn,listed,summary,describe,owned}:B
    </button>;
   })}</div>
   {preview&&<FormDialog {...preview} shanhaiOn={shanhaiOn} close={close}/>}
+  </>}
  </>;
 }
 
