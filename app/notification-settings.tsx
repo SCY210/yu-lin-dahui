@@ -4,6 +4,7 @@ import {useDialogHistory} from '../lib/client/club-navigation-react';
 import {attackReport,reportExpired,PetAttackCard,reminderTime,type AttackReport} from './pet-attack-notice';
 import './notification-settings.css';
 import './notification-pet-attack.css';
+import type {ReportPracticeContext} from './pet-battle';
 import {reminderFocus,reminderLabels,reminderKinds,type ReminderKind,type InboxItem,type PetAttackNotice} from '../lib/reminder-contract';
 import type {RouteFocus} from '../lib/client/club-navigation';
 import {Bell,BellOff,CheckCheck} from 'lucide-react';
@@ -19,12 +20,12 @@ const PetBattleReplay=lazy(()=>import('./pet-battle').then(m=>({default:m.PetBat
 type Props={
  accountId:string;onOpen?:(eventId:string,tab:string,focus?:RouteFocus)=>void;
  battles?:readonly AttackReport[];name?:(playerId:string)=>string;
- refreshBattles?:()=>Promise<readonly AttackReport[]|undefined>;
+ refreshBattles?:()=>Promise<readonly AttackReport[]|undefined>;practice?:ReportPracticeContext;
 };
 
 /** onOpen also gets what the notice brings into view: a game notice's round (the member's match), else its section, a
  * registration's slot included (docs/JUMP_TO_MATCH.md). */
-export default function NotificationSettings({accountId,onOpen,battles=[],name,refreshBattles}:Props){
+export default function NotificationSettings({accountId,onOpen,battles=[],name,refreshBattles,practice}:Props){
  const [replay,setReplay]=useState<AttackReport|null>(null),[expired,setExpired]=useState<string[]>([]);
  const reading=useRef(false),active=useRef(true),loadId=useRef(0);
  useDialogHistory(!!replay,open=>{if(!open)setReplay(null)});
@@ -101,6 +102,6 @@ export default function NotificationSettings({accountId,onOpen,battles=[],name,r
    {denied&&(isIphone()?<><p className="hint">系统已阻止通知。在 iPhone 设置里允许后重新打开：</p><IosDeniedSteps/></>:<p className="hint">系统已阻止通知，请在浏览器或手机通知设置中允许后重新打开。</p>)}{config&&!config.configured&&<p className="hint">系统推送暂不可用；站内提醒仍可查看。</p>}<p className="hint">每台设备单独开启；退出登录会停止这台设备的推送。提醒中心保留最近30天，最多展示40条。</p>
   </details><Dialog open={confirmDisable} onOpenChange={setConfirmDisable}><DialogContent className="app-dialog"><DialogHeader><DialogTitle>关闭这台设备的通知？</DialogTitle><DialogDescription>{config?.incentive?.eligibleOnDevice===false?"关闭这台电脑的通知不会加分或扣分，也不会改变手机通知的积分状态。":"领过首次开启奖励后，主动关闭任意一台手机的通知将扣 30 双打赛季积分；重新开启并验证成功加 10 分，不退还这 30 分。同一次关闭不重复扣；重新开启后再次关闭会重新扣。即使其他手机仍开启，也会扣分。电脑通知不加分也不扣分。在系统中关闭后，下次进入检测到权限关闭也扣分。退出登录、订阅失效不扣分。"}</DialogDescription></DialogHeader><div className="actions"><button type="button" className="secondary" disabled={busy} onClick={()=>setConfirmDisable(false)}>保留通知</button><button type="button" className="primary" disabled={busy} onClick={()=>void disable()}>确认关闭</button></div>{error&&<p role="alert">{error}</p>}</DialogContent></Dialog>{error&&<p className="connection-note" role="status">{error}</p>}
  </section>
- {replay&&<Suspense fallback={<p role="status">正在打开战报…</p>}><PetBattleReplay log={replay} onClose={()=>setReplay(null)}/></Suspense>}
+ {replay&&<Suspense fallback={<p role="status">正在打开战报…</p>}><PetBattleReplay key={replay.id} log={replay} onClose={()=>setReplay(null)} practice={practice}/></Suspense>}
  </>;
 }

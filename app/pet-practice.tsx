@@ -12,7 +12,7 @@ import {manualFight,type ManualMove} from '../lib/domain/pet-manual-battle';
 import {startDuel,type DuelFighter} from '../lib/domain/pet-duel-rules';
 import {practiceState,practiceCountdown,practiceMinutes,practiceCap} from '../lib/domain/pet-practice-clock';
 import {holdReplayOpen} from '../lib/client/pet-news';
-import {practiceLineups,practiceOptions,practicePet,practiceSkills,trialOriginals,selectionIssue,type PracticePet,type PracticeSize,type PracticeTeams} from '../lib/client/pet-practice';
+import {practiceLineups,practiceOptions,practicePet,practiceSkills,practiceStudioFor,trialOriginals,selectionIssue,type PracticePreset,type PracticePet,type PracticeSize,type PracticeTeams} from '../lib/client/pet-practice';
 import {Fight} from './pet-duel-room';
 import {PlateGuide} from './pet-plates';
 import {PetMark} from './pet-mark';
@@ -22,7 +22,7 @@ type Pets=ClubData['treasureShop']['pets'];
 type Owned=Pets['items'][number];
 type Learning=NonNullable<Pets['battle']>['learning'];
 type Props={pets:Owned[];selected?:string;learning?:Learning;opponents:NonNullable<Pets['battle']>['opponents'];
- fullAt:number;busy:boolean;run:(action:string,payload:Record<string,unknown>)=>Promise<unknown>};
+ preset?:PracticePreset;fullAt:number;busy:boolean;run:(action:string,payload:Record<string,unknown>)=>Promise<unknown>};
 type Slot={side:0|1;index:number};
 type Match={teams:[DuelFighter[],DuelFighter[]];seed:number;auto:boolean};
 const names:[string,string]=['我方','对手'];
@@ -129,8 +129,12 @@ function PracticeMatch({match,close,again}:{match:Match;close:()=>void;again:Rea
 export default function PetPractice(props:Props){
  const {pets,learning,opponents}=props,studio=learning?.studio;
  const [modelOpen,setModelOpen]=useState(false);
- const [teams,setTeams]=useState<PracticeTeams>(()=>initialTeams(props));
- const [size,setSize]=useState<PracticeSize>(1),[slot,setSlot]=useState<Slot>({side:1,index:0});
+ const [teams,setTeams]=useState<PracticeTeams>(()=>{
+  const base=initialTeams(props);
+  return [base[0].map((p,i)=>props.preset?.teams[0][i]??p),base[1].map((p,i)=>props.preset?.teams[1][i]??p)];
+ });
+ const [fallback,setFallback]=useState(()=>props.preset?.teams.map(line=>line.map(p=>!p))??[[],[]]);
+ const [size,setSize]=useState<PracticeSize>(props.preset?.size??1),[slot,setSlot]=useState<Slot>({side:1,index:0});
  const [auto,setAuto]=useState(false),[match,setMatch]=useState<Match|null>(null);
  const [swap,setSwap]=useState<SkillId|null>(null);
  const [pending,setPending]=useState(false),[error,setError]=useState('');
@@ -138,32 +142,34 @@ export default function PetPractice(props:Props){
  const lock=useRef(false);
  const fullAt=Math.max(props.fullAt,receipt.fullAt);
  const {side,index}=slot,pet=teams[side][index];
- const options=practiceOptions(pet,studio),arts=artSlots[pet.stage];
+ const options=practiceOptions(pet,studio),arts=artSlots[pet.stage],visibleStudio=practiceStudioFor(pet,studio);
  const invalid=names.flatMap((_,s)=>teams[s].slice(0,size).flatMap((p,i)=>{
   const error=selectionIssue(p,studio);
   return error?[{side:s as 0|1,index:i,error}]:[];
  }))[0];
  const select=(at:Slot)=>{setSlot(at);setSwap(null)};
- const update=(p:PracticePet)=>{
+ const update=(p:PracticePet,choosePet=false)=>{
   const list:PracticeTeams=[[...teams[0]],[...teams[1]]];
   list[side][index]=p;setTeams(list);setSwap(null);
+  if(choosePet)setFallback(old=>old.map((line,i)=>i===side?line.map((show,j)=>j===index?false:show):line));
  };
  const pickKind=(id:string)=>{
   const own=pets.find(p=>'own/'+p.id===id);
-  if(own){const copy=copyPet(own,learning);if(copy)update(copy)}
+  if(own){const copy=copyPet(own,learning);if(copy)update(copy,true)}
   else if(id.startsWith('trial/')){
    const kind=id.slice(6);
-   if(isMyth(kind))update(practicePet(kind,pet.stage,pet.level,pet.nature,true));
+   if(isMyth(kind))update(practicePet(kind,pet.stage,pet.level,pet.nature,true),true);
   }
-  else if(isPetKind(id))update(practicePet(id,pet.stage,pet.level,pet.nature,false));
+  else if(isPetKind(id))update(practicePet(id,pet.stage,pet.level,pet.nature,false),true);
   else if(side===1){
    const rival=opponents.find(o=>'rival/'+o.playerId===id);
-   if(rival&&isPetKind(rival.kind))update(practicePet(rival.kind,rival.stage as FightStage,rival.level,'calm',false));
+   if(rival&&isPetKind(rival.kind))update(practicePet(rival.kind,rival.stage as FightStage,rival.level,'calm',false),true);
   }
  };
  const promote=()=>{
   const list:PracticeTeams=[[...teams[0]],[...teams[1]]];
   list[side].splice(index,1);list[side].unshift(pet);
+  setFallback(old=>old.map((line,i)=>{if(i!==side)return line;const copy=[...line];copy.unshift(copy.splice(index,1)[0]??false);return copy}));
   setTeams(list);select({side,index:0});
  };
  const toggle=(id:SkillId)=>{
@@ -193,6 +199,8 @@ export default function PetPractice(props:Props){
  return <section className="practice" aria-label="练习配置">
   <div className="practice-heading"><b>演武场</b><span>满血开局 · 不耗出征次数</span></div>
   <p className="pet-note">每 {practiceMinutes} 分钟恢复 1 次，最多攒 {practiceCap} 次。开局或再练各用 1 次，三种规模共用。</p>
+  {props.preset&&<div className="practice-from-report" role="note"><b>已从战报带入阵容</b><p>双方满血，使用当前演武规则；可先改一招，再自行出招。这不是重放原战斗。</p>
+  {props.preset.notes.map(note=><p key={note}>{note}</p>)}</div>}
   <div className="practice-size" role="group" aria-label="练习人数">{sizes.map(n=>
    <button type="button" key={n} aria-pressed={size===n} onClick={()=>{setSize(n);select({side,index:Math.min(index,n-1)})}}>{n}v{n}</button>)}</div>
   <div className="practice-lineups">
@@ -201,7 +209,7 @@ export default function PetPractice(props:Props){
     {teams[s].slice(0,size).map((p,i)=>{
      const at={side:s as 0|1,index:i},label=petInfo(p.kind)!.label,bad=!!selectionIssue(p,studio);
      return <button type="button" key={i} aria-pressed={s===side&&i===index} aria-label={slotName(at)+' '+label} onClick={()=>select(at)}>
-      <PetMark kind={p.kind} stage={p.stage} size="ring"/><span><b>{label}{p.practiceMyth?' · 试用':''}</b>
+      <PetMark kind={p.kind} stage={p.stage} size="ring"/><span><b>{label}{p.practiceMyth?' · 试用':''}{fallback[s][i]?' · 演武替补':''}</b>
        <small>{bad?'待配招':petStageNames[p.stage]+' Lv.'+p.level}</small><small className="pet-speed">{petSpeedLabel(p)}</small></span><i>{i+1}</i>
      </button>
     })}
@@ -224,8 +232,8 @@ export default function PetPractice(props:Props){
     </optgroup>
     <optgroup label="图鉴试用">{petCatalog.map(p=><option key={p.id} value={p.id}>{p.label} · {battleElementLabel(p.id)}{isTrialKind(p.id)?' · 正式数值':''}</option>)}</optgroup>
    </select></label>
-   {pet.kind==='zhulong'&&pet.stage!=='baby'&&<p className="pet-note">烛龙可选水系和通用秘术。{options.some(m=>isArt(m.id)&&artInfo(m.id,studio)?.element==='火')&&'这只烛龙改系前已学的火系秘术仍可携带。'}</p>}
-   {pet.kind==='arceus'&&<PlateGuide stage={pet.stage} moves={pet.moves} studio={studio}/>}
+   {pet.kind==='zhulong'&&pet.stage!=='baby'&&<p className="pet-note">烛龙可选水系和通用秘术。{options.some(m=>isArt(m.id)&&artInfo(m.id,visibleStudio)?.element==='火')&&'这只烛龙改系前已学的火系秘术仍可携带。'}</p>}
+   {pet.kind==='arceus'&&<PlateGuide stage={pet.stage} moves={pet.moves} studio={visibleStudio}/>}
    {(pet.practiceMyth||isTrialKind(pet.kind))&&isMyth(pet.kind)&&<p className="pet-note"><b>{mythTraits[pet.kind].name}</b>　{mythTraits[pet.kind].effect} {mythTraits[pet.kind].counter}
     {!isTrialKind(pet.kind)&&' 想用原招，可从「图鉴试用」选同名灵宠。'}</p>}
    <div className="practice-stats">
@@ -247,7 +255,7 @@ export default function PetPractice(props:Props){
    <p className="pet-note">{arts?'点招式即可替换或卸下，秘术最多 '+arts+' 招。':'幼崽只能用两招本命技能。'}</p>
    <div className="practice-skills">{options.map(m=>{
     const checked=pet.moves.includes(m.id),lv=pet.skills[m.id]??1,art=isArt(m.id),passive=skillEffectId(m.id)==='rebirth';
-    const note=art||studio?.edits[pet.kind+'/'+m.id]?'':skillLevelNote(lv,m.id,m.cd,pet.kind);
+    const note=art||visibleStudio?.edits[pet.kind+'/'+m.id]?'':skillLevelNote(lv,m.id,m.cd,pet.kind);
     return <div key={m.id} className="practice-skill">
      <button type="button" aria-pressed={checked} aria-label={m.name} onClick={()=>toggle(m.id)}>
       <i aria-hidden="true">{checked?'✓':''}</i><span><b>{m.name}{art&&<em>秘术</em>}</b><small>{m.effect}{note?'（'+note+'）':''}</small></span>

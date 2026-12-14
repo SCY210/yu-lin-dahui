@@ -64,3 +64,5 @@
 .practice-viewer .practice-model iframe{width:100%;height:clamp(245px,38vh,330px);border:0;border-radius:12px}
 .practice-model-flat{display:grid;justify-items:center;gap:4px;padding-block:10px}
 .practice-model-flat .pet-mark{width:112px;height:112px}
+.practice-from-report{min-width:0;padding:9px 10px;border:1px solid var(--border);border-radius:10px;font-size:13px;overflow-wrap:anywhere}
+.practice-from-report p{margin:3px 0}

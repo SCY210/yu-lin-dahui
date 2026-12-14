@@ -283,3 +283,10 @@ html:has(dialog.pb-tarn-screen[open]){overflow:hidden}
 .pb-mode-pets{min-height:24px}
 .pb-mode-pets .pet-mark-ring{width:24px;height:24px}
 .pb-mode-pets .pet-mark-ring+.pet-mark-ring{margin-left:-8px}
+.pb-review{min-width:0;display:grid;gap:6px;padding:10px;border:1px solid var(--border);border-radius:12px;overflow-wrap:anywhere}
+.pb-review-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pb-review p,.pb-review ol{margin:0;font-size:13px}
+.pb-review ol{display:grid;gap:4px;padding-inline-start:1.35rem}
+.pb-review li small,.pb-review>small{display:block;color:var(--muted-foreground)}
+.pb-practice-box{width:min(720px,100%);min-width:0;min-height:0}
+.pb-practice-box>.pd-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
