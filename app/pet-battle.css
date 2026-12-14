@@ -42,6 +42,13 @@
 .pb-caption{margin:0;min-height:3em;font-size:15px;line-height:1.5}
 /* 回放搞好一点 (宗主 2026-12-11)：伤害飘字、回合进度、每一步的记录 */
 .pb-arena{position:relative}
+.pb-replay-wait,.pb-replay-fallback{position:absolute;z-index:2;display:flex;align-items:center;justify-content:center;gap:6px;color:#fff;background:rgb(24 43 50/.88);font-size:13px;font-weight:600;line-height:1.35}
+.pb-replay-wait{left:50%;top:50%;transform:translate(-50%,-50%);padding:8px 14px;white-space:nowrap;border-radius:20px;pointer-events:none}
+.pb-replay-fallback{inset:auto 6px 6px;padding:2px 6px;border-radius:10px;justify-content:space-evenly}
+.pb-replay-fallback button.ghost{min-height:44px;padding:4px 8px;white-space:nowrap;background:transparent;color:#fff;text-decoration:underline;text-underline-offset:3px}
+.pb-arena .pd-flat,.pd-ring.has-corner .pd-flat{padding-bottom:56px}
+.pb-arena .pd-flat{background:linear-gradient(#78aeb0,#a8cdc4 42%,#e3e6cf 72%,#f2e3c3);border-radius:14px}
+[data-pet-landscape] .pb-arena .pd-flat{height:100%}
 /* 跳过 sits on the stage's top-right corner, in the single and team replays alike (2026-12-13 宗主) */
 .pb-skip{position:absolute;top:8px;right:8px;z-index:3;border:0;border-radius:999px;padding:6px 14px;min-height:34px;background:rgb(255 255 255/.85);color:#3b3862;font-size:14px;font-weight:600;box-shadow:0 2px 8px rgb(0 0 0/.16);cursor:pointer}
 .pb-skip:hover{background:#fff}

@@ -26,12 +26,20 @@ export function BattleSpeed({speed,change}:{speed:number;change:(n:number)=>void
  return <button type="button" className="ghost" title="切换动画倍速，不改变出招倒计时" onClick={()=>change(speed===3?1:speed+1)}>{speed} 倍速</button>;
 }
 
+export const arenaWaitMs=8000;
+export type ArenaFallback=false|'error'|'nowebgl';
+export function ReplayNotice({flat,retry}:{flat:ArenaFallback;retry:()=>void}){
+ if(!flat)return <span className="pb-replay-wait" role="status">正在加载 3D 舞台…</span>;
+ return <div className="pb-replay-fallback"><span role="status">{flat==='nowebgl'?'设备暂不支持 3D，已切换图文回放':'3D 加载失败，图文回放中'}</span>
+  {flat==='error'&&<button type="button" className="ghost" onClick={retry}>重试 3D</button>}</div>;
+}
+
 /** `corner`: a control laid over the stage's top-right corner (the 斗法回放's 跳过). */
-export function DuelStage({st,you,names,onPlaying,onReady,speed=1,corner}:{st:DuelState;you:0|1;names:[string,string];onPlaying?:(playing:boolean)=>void;onReady?:()=>void;speed?:number;corner?:ReactNode}){
+export function DuelStage({st,you,names,onPlaying,onReady,speed=1,corner,retryReplay}:{st:DuelState;you:0|1;names:[string,string];onPlaying?:(playing:boolean)=>void;onReady?:()=>void;speed?:number;corner?:ReactNode;retryReplay?:()=>void}){
  const them=(1-you) as 0|1;
  const seen=useRef(st.steps.length),queue=useRef<DuelStep[]>([]),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),fxId=useRef(0);
  const [shown,setShown]=useState<DuelStep|null>(null),[fx,setFx]=useState<Fx[]>([]),[banner,setBanner]=useState<{side:0|1;text:string;n:number}|null>(null);
- const [act,setAct]=useState<{n:number;moves:[string,string]}|null>(null),[flat,setFlat]=useState(false),[ready,setReady]=useState<HTMLIFrameElement|null>(null);
+ const [act,setAct]=useState<{n:number;moves:[string,string]}|null>(null),[flat,setFlat]=useState<ArenaFallback>(false),[ready,setReady]=useState<{node:HTMLIFrameElement;src:string}|null>(null);
  const frame=useRef<HTMLIFrameElement>(null);
  // what is on the stage: the step being acted out, or the room as it stands once all are played
  const actives:[number,number]=shown?shown.active:[st.sides[0].active,st.sides[1].active];
@@ -40,16 +48,16 @@ export function DuelStage({st,you,names,onPlaying,onReady,speed=1,corner}:{st:Du
  const left=pet(you),right=pet(them);
  const src=arenaSrc(left.f,right.f,st.bv);
  const post=useCallback((m:Record<string,unknown>)=>{try{frame.current?.contentWindow?.postMessage(m,location.origin)}catch{/* gone */}},[]);
- useEffect(()=>{if(ready&&ready===frame.current)post({type:'arena:speed',speed})},[ready,src,post,speed]);
+ useEffect(()=>{if(ready&&ready.node===frame.current)post({type:'arena:speed',speed})},[ready,src,post,speed]);
  useEffect(()=>{
   const listen=(e:MessageEvent)=>{if(e.origin!==location.origin||e.source!==frame.current?.contentWindow||!e.data)return;
-   if(e.data.type==='arena:ready'){setReady(frame.current);onReady?.()}
-   else if(e.data.type==='arena:nowebgl'||e.data.type==='arena:error'){setFlat(true);onReady?.()}};
+   if(e.data.type==='arena:ready'&&frame.current){setReady({node:frame.current,src});onReady?.()}
+   else if(e.data.type==='arena:nowebgl'||e.data.type==='arena:error'){setFlat(e.data.type==='arena:nowebgl'?'nowebgl':'error');onReady?.()}};
   addEventListener('message',listen);return()=>removeEventListener('message',listen);
- },[onReady]);
+ },[onReady,src]);
  useEffect(()=>{
-  const pending=frame.current;if(flat||!pending||pending===ready)return;
-  const t=setTimeout(()=>{if(frame.current===pending){setFlat(true);onReady?.()}},8000);
+  const pending=frame.current;if(flat||!pending||pending===ready?.node)return;
+  const t=setTimeout(()=>{if(frame.current===pending){setFlat('error');onReady?.()}},arenaWaitMs);
   return()=>clearTimeout(t);
  },[src,flat,ready,onReady]);
  const float=useCallback((items:Omit<Fx,'id'>[])=>{
@@ -102,13 +110,14 @@ export function DuelStage({st,you,names,onPlaying,onReady,speed=1,corner}:{st:Du
   if(!s){setShown(null);setBanner(null);onPlaying?.(false);return}
   if(!flat&&frame.current&&s.kind!=='switch'&&s.kind!=='replace'&&s.kind!=='forfeit'){
    const next=arenaSrc(st.sides[you].pets[s.active[you]].f,st.sides[them].pets[s.active[them]].f,st.bv);
-   if(next!==src){setShown(s);onPlaying?.(false);return}
-   if(ready!==frame.current){onPlaying?.(false);return}
+   // 回放等舞台时队列还没播完；实时约战仍可先操作，不因模型加载锁住出招。
+   if(next!==src){setShown(s);onPlaying?.(!!retryReplay);return}
+   if(ready?.node!==frame.current){onPlaying?.(!!retryReplay);return}
   }
   queue.current.shift();onPlaying?.(true);setShown(s);perform(s);
   timing.current={started:performance.now(),remaining:stepMs(s),rate:speed};
   timer.current=setTimeout(()=>play.current(),stepMs(s)/speed);
- }},[perform,onPlaying,speed,flat,ready,src,st.sides,st.bv,you,them]);
+ }},[perform,onPlaying,speed,flat,ready,src,st.sides,st.bv,you,them,retryReplay]);
  useEffect(()=>{
   const prev=timing.current;
   if(!timer.current||prev.rate===speed)return;
@@ -128,7 +137,7 @@ export function DuelStage({st,you,names,onPlaying,onReady,speed=1,corner}:{st:Du
  useEffect(()=>()=>clearTimeout(timer.current),[]);
  // once everything is played: the winner cheers
  const winner=st.end?(st.end.winner===you?0:1):null;
- useEffect(()=>{if(winner!==null&&!shown&&ready&&ready===frame.current)post({type:'arena:end',winner})},[winner,shown,ready,src,post]);
+ useEffect(()=>{if(winner!==null&&!shown&&ready&&ready.node===frame.current)post({type:'arena:end',winner})},[winner,shown,ready,src,post]);
  const bar=(i:0|1,k:number,p:Pet,mine:boolean)=><div className={mine?'':'right'}>
   <b>{mine?'你的':names[i]+'的'}{p.name||label(p.f.kind)}</b>
   <small>{petStageNames[p.f.stage as FightStage]} Lv.{p.f.level} · {hpOf(i,k)}/{p.f.max}</small><HpBar hp={hpOf(i,k)} max={p.f.max} chip/></div>;
@@ -140,6 +149,7 @@ export function DuelStage({st,you,names,onPlaying,onReady,speed=1,corner}:{st:Du
     <PetMark kind={p.f.kind} stage={p.f.stage} size="entry"/></span>)}</div>}
    {banner&&<span key={banner.n} className={'pd-banner'+(banner.side===1?' right':'')}>{banner.text}</span>}
    <div className="pd-floats">{fx.map(x=><span key={x.id} className={`pd-fx ${x.cls}${x.side===1?' right':''}`} style={{animationDuration:`${1.4/speed}s`}}>{x.text}</span>)}</div>
+   {retryReplay&&(flat||ready?.src!==src)&&<ReplayNotice flat={flat} retry={retryReplay}/>}
    {corner}
   </div>
  </div>;

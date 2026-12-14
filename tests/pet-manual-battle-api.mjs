@@ -64,8 +64,11 @@ try{
  s.players[2].pets={items:[pet('b1','qing',{affinity:50}),pet('b2','water',{affinity:40})]};
  s.players[4].pets={items:[pet('a4','arceus',{source:'gift',ascendedAt:clock-day,skills:{jade:3,quake:4}})]};
  s.players[5].pets={items:[pet('b5','baize',{source:'raid',ascendedAt:clock-day})]};
+ s.settings.petBattleBans=['p2'];
  await api.save(s,'fictional-seed',api.emptyState());
 
+ // 被暂停的守方仍可被挑战。出征后再暂停进攻方，也不能作废已开打的房间。
+ const pause=async(playerId,banned)=>{const resp=await post('owner','petBattleBan',{playerId,banned});assert.equal(resp.status,200,await resp.clone().text())};
  // set out, picking the moves: nothing is fought yet, both sides are in the fight
  let r=await post('member1','petBattle',{targetId:'p2',petId:'a1',manual:true});assert.equal(r.status,200,await r.clone().text());
  let stored=await api.load();const m=mine(stored).pets.manual;
@@ -76,6 +79,7 @@ try{
  assert.deepEqual(recipients(m.id),[],'开房还不发守家战报');
  r=await post('member1','petBattle',{targetId:'p2',petId:'a2'});assert.equal(r.status,400);assert.match((await r.json()).error,/没打完/);
 
+ await pause('p1',true);
  // only the one who set out gets in; the room has both sides and the seed, the page never sees the random numbers
  const reader=new api.ClubReader({},fixture.env);
  let sent=0;
@@ -116,6 +120,7 @@ try{
  const revision=stored.revision;await room.alarm();assert.equal((await api.load()).revision,revision);
  assert.deepEqual(recipients(m.id),['member2'],'手动房间完成和重复 alarm 只发给守方一次');
 
+ await pause('p1',false);await pause('p2',false);
  // a fight left open too long (its room never opened) is played out before the next sortie
  clock+=day;
  r=await post('member1','petBattle',{targetId:'p2',petId:'a2',manual:true});assert.equal(r.status,200,await r.clone().text());
@@ -213,5 +218,9 @@ try{
   for(const extra of [[auto,auto],[{type:'forfeit'}],[{type:'skill',skill:'tide'}]])assert.throws(()=>api.manualFight(...args,extra,true),/打完了/);
  }
  console.log('PASS 守方开场已决：新房间保存重试、旧房间闹钟收尾、重连及晚到操作只结算一次，零操作战报可重放。');
+ clock+=day;await pause('p2',true);
+ const two=await post('member1','petBattle',{targetId:'p2',petId:'a1',team:['a1','a2'],manual:true});
+ assert.equal(two.status,200,await two.clone().text());
+ assert.equal(mine(await api.load()).pets.manual.defenders.length,2,'暂停不减少手动团体战守方人数');
  console.log('PASS 自己出招: set out with manual, both sides held in the fight, no second sortie, only the attacker gets a ticket, no seed on the page, a move turned down, the other side answers at once, a timeout, walking out plays the rest, the result saved once, the replay is the same fight, a fight left open is played out.');
 }finally{Date.now=originalNow;db.close?.()}

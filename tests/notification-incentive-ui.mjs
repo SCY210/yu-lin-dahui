@@ -16,7 +16,7 @@ const Settings=(await import(pathToFileURL(resolve('.test-output/notification-in
 const originals=Object.fromEntries(['window','document','navigator','Notification','IS_REACT_ACT_ENVIRONMENT'].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
 const fixture={enabled:true,requests:[],claims:[],toasts:[],config:{configured:true,publicKey:'synthetic-key',accountId:'synthetic-account',items:[],unread:0,preferences:{},incentive:{policy:'2026-10-13-v1',enablePoints:10,disablePoints:30,status:'available'}}};
 Object.defineProperty(globalThis,'navigator',{configurable:true,value:{userAgent:'Synthetic'}});
-globalThis.window={fixture,addEventListener(){},removeEventListener(){},dispatchEvent(){}};globalThis.document={visibilityState:'visible'};globalThis.Notification={permission:'granted'};globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+globalThis.window={fixture,addEventListener(){},removeEventListener(){},dispatchEvent(){}};globalThis.document=Object.assign(new EventTarget(),{visibilityState:'visible'});globalThis.Notification={permission:'granted'};globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 let ui;const text=n=>typeof n==='string'?n:Array.isArray(n)?n.map(text).join(''):n?.children?text(n.children):'';
 const click=async label=>{const button=ui.root.findAllByType('button').find(node=>text(node)===label);assert.ok(button,label);await act(async()=>{await button.props.onClick()})};
 try{

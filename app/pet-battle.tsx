@@ -14,7 +14,7 @@ import {holdReplayOpen} from '../lib/client/pet-news';
 import {rewardPercent,rewardNote as rewardScope,strideNote,coinRate,teamReturn} from '../lib/client/pet-battle-share';
 import Deferred from './deferred';
 import {DuelBlock} from './pet-duel';
-import {BattleSpeed,DuelStage} from './pet-duel-stage';
+import {arenaWaitMs,BattleSpeed,DuelStage,ReplayNotice,type ArenaFallback} from './pet-duel-stage';
 import {arenaSrc,charmFacts,hitFacts,moonFacts,spiritFacts} from './pet-arena';
 import {hitMark,hitNotice} from '../lib/client/pet-hit';
 import {startDuel,type DuelFighter} from '../lib/domain/pet-duel-rules';
@@ -114,7 +114,7 @@ export function unfitFor(battle:BattleView,v:Fighter|undefined){
  return !v?'':v.wounded?'它重伤未愈':v.resting&&v.resting>Date.now()?'它刚打完一场，喘口气':v.hp<v.max*sortieShare?`气血不到 ${Math.round(sortieShare*100)}%`:'';
 }
 /** Why this opponent cannot be challenged by that pet, if it cannot. */
-export function offReason(o:Opponent){
+export function offReason(o:Opponent&{unavailable?:boolean}){
  return o.unavailable?'对方暂时不能应战':o.wounded?'重伤中':o.recovering?'重伤后休养中':o.guardRecovering?`守家休养中（未到 ${Math.round(guardRecoveryShare*100)}%）`:o.fighting?'正在斗法':o.tired?'今天被挑战够了':'';
 }
 /** The pet to send by default: the one carried, if it may fight. */
@@ -251,7 +251,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active,hub}:BattleProps
   <div className="pet-mode pb-parts" role="group" aria-label="斗法内容">
    <button type="button" aria-pressed={showing!=='practice'} onClick={()=>setPart('auto')}>自动斗法</button>{practiceTab}
   </div>
-  {practice||<><WinWindowBadge rows={battle.rewards?.winWindows} fine={battle.rewards?.fine}/>{battle.banReason&&<p className="pet-note pb-why" role="status">{battle.banReason}，仍可使用练习模式。</p>}<div className="pb-head"><b>还没有能出征的灵宠</b>{news}</div><p className="pet-note">灵蛋破壳以后就能派它去和球友的灵宠斗法。先去球友的灵宠园逛逛吧。</p>
+  {practice||<><WinWindowBadge rows={battle.rewards?.winWindows} fine={battle.rewards?.fine}/>{battle.banReason&&<p className="pet-note pb-why" role="status">{battle.banReason}，仍可使用练习模式。其他球友仍可挑战你，暂停期间不显示灵宠遇袭提醒。</p>}<div className="pb-head"><b>还没有能出征的灵宠</b>{news}</div><p className="pet-note">灵蛋破壳以后就能派它去和球友的灵宠斗法。先去球友的灵宠园逛逛吧。</p>
   {battle.opponents.length>0&&<ul className="pb-opponents">{battle.opponents.map(o=><li key={o.playerId}><PetMark kind={o.kind} stage={o.stage} size="ring"/><div><b>{o.name}</b><small>{label(o.kind)} · {petStageNames[o.stage]} Lv.{o.level}{o.speed?' · 速度 '+speedText(o.speed):''}{o.standIn?' · 替补守家':''}</small></div>
    <div className="pet-actions"><button type="button" className="ghost" onClick={()=>setVisit(o.playerId)}>光顾</button></div></li>)}</ul>}
   {garden}</>}
@@ -296,11 +296,11 @@ function BattleSection({data,battle,open,run,busy,viewId,active,hub}:BattleProps
     <b>还能出征 {sorties.left}/{sorties.cap} 次</b>{sorties.next&&<small>约 {waitText(Math.max(0,sorties.next-clock))}后回来 1 次</small>}<small className="pb-me-record">{v.wins} 胜 {v.losses} 负</small></div>
   </div>}
   {/* why it cannot set out, right under its own card */}
-  {why&&(!pending||battle.banReason)&&<p className="pet-note pb-why" role="status">{battle.banReason?why+'，仍可使用练习模式。':why+'，现在不能出征。'}</p>}
+  {why&&(!pending||battle.banReason)&&<p className="pet-note pb-why" role="status">{battle.banReason?why+'，仍可使用练习模式。其他球友仍可挑战你，暂停期间不显示灵宠遇袭提醒。':why+'，现在不能出征。'}</p>}
   {fighters.length>1&&<div className="pb-pick" role="group" aria-label="出征的灵宠"><small>换出征的灵宠</small><div>{fighters.map(p=>{const f=battle.pets[p.id];
    return <button key={p.id} type="button" aria-pressed={p.id===mine?.id} onClick={()=>setPick(p.id)}><PetMark kind={p.kind} stage={p.stage} size="ring"/><span>{p.name||label(p.kind)}<small className="pet-speed">{petSpeedLabel(p)}</small><HpBar hp={f.hp} max={f.max} small/></span></button>})}</div></div>}
   <SpeedHelp/>
-  {!battle.banReason&&<GuardLineup battle={battle} fighters={fighters} open={open} busy={busy}/>}
+  <GuardLineup battle={battle} fighters={fighters} open={open} busy={busy}/>
   {pending&&<div className="pb-manual"><span>和{pending.targetName}自己出招的斗法还没打完{pending.winOpenAtStart===true?' · 已锁定奖励时段':pending.winOpenAtStart===false?' · 开场不在奖励时段':' · 旧局在结算时核对原开场时间'}{pending.size>1?`（${pending.size} 对 ${pending.size}）`:''}</span><button type="button" className="primary" onClick={()=>openDuelRoom('battle:'+pending.id)}>继续</button></div>}
   {battle.opponents.length?<><div className="pb-sub-row"><h3 className="pb-sub">挑战谁 <small>{opponents.length} 位球友带着灵宠</small></h3>
    <div className="pb-view" role="group" aria-label="对手显示方式"><button type="button" aria-pressed={view==='card'} onClick={()=>setView('card')}>卡片</button><button type="button" aria-pressed={view==='list'} onClick={()=>setView('list')}>列表</button></div></div>
@@ -438,7 +438,7 @@ function OwnerTools({data,battle,open,busy,shopManagement}:OwnerToolProps&{battl
   open(banned?'暂停斗法资格':'恢复斗法资格','petBattleBan',{playerId:'',banned},[
    {key:'playerId',label:'球友',type:'select',options:[['','请选择球友'],...choices.map(t=>[t.playerId,t.name] as [string,string])]},
   ],x=>{const playerId=String(x.playerId??'');if(!choices.some(t=>t.playerId===playerId))throw new Error('请选择球友');return {playerId,banned}},
-  banned?'这位球友不能再发起或接受正式斗法，也不会被挑战。已经开打的场次照常结算；练习、首领战、养成和打球不受影响。此操作可随时撤销，并记入宗门事务记录。':'恢复后可以出征、守家和约战。不会补发先前取消的约战邀请。此操作会记入宗门事务记录。');
+  banned?'这位球友不能主动出征或参加新约战。其他球友仍可挑战，灵宠照常守家，暂停期间不显示灵宠遇袭提醒。已经开打的场次照常结算；练习、首领战、养成和打球不受影响。此操作可随时撤销，并记入宗门事务记录。':'恢复后可以主动出征和约战，保留期内的遇袭提醒重新可见。不会补发先前取消的约战邀请。此操作会记入宗门事务记录。');
  };
  const L=battle.limits;
  const limits=()=>open('出征次数、冷却和回血','petBattleLimits',{sortieCap:L.sortieCap,sortieEvery:L.sortieEvery,fullMinutes:L.fullMinutes,challengedPerDay:L.challengedPerDay,restMinutes:L.restMinutes??1},[
@@ -561,18 +561,25 @@ function BattleReplay({log,onClose,onPractice,practiceError}:ReplayProps){
  const review=useMemo(()=>battleReview(log,result),[log,result]);
  // fought under rules newer than this page knows: the site was updated after the page loaded, so a refresh shows it
  const newer=log.v>battleRulesVersion;
- const frame=useRef<HTMLIFrameElement>(null),[ready,setReady]=useState(false),[flat,setFlat]=useState(false),[at,setAt]=useState(-1);
+ const frame=useRef<HTMLIFrameElement>(null),[ready,setReady]=useState(false),[flat,setFlat]=useState<ArenaFallback>(false),[at,setAt]=useState(-1);
  // 再看一遍时重建舞台，沿用当前倍速。
  const [speed,setSpeed]=useState(1),[take,setTake]=useState(0);
- const again=()=>{setTake(x=>x+1);setReady(flat);setAt(-1)};
+ const timing=useRef({index:-1,remaining:0});
+ const again=()=>{timing.current.index=-1;setTake(x=>x+1);setFlat(false);setReady(false);setAt(-1)};
  const steps=useMemo(()=>result?.steps??[],[result]),done=!result||at>=steps.length;
  const names=[log.side===0?'你的'+(log.attacker.name||label(log.attacker.kind)):log.attackerName+'的'+label(log.attacker.kind),log.side===1?'你的'+(log.defender.name||label(log.defender.kind)):log.defenderName+'的'+label(log.defender.kind)];
  const post=useCallback((m:Record<string,unknown>)=>frame.current?.contentWindow?.postMessage(m,location.origin),[]);
  useEffect(()=>{
   const listen=(e:MessageEvent)=>{if(e.origin!==location.origin||e.source!==frame.current?.contentWindow||!e.data)return;
-   if(e.data.type==='arena:ready')setReady(true);else if(e.data.type==='arena:nowebgl'||e.data.type==='arena:error'){setFlat(true);setReady(true)}};
+   if(e.data.type==='arena:ready')setReady(true);else if(e.data.type==='arena:nowebgl'||e.data.type==='arena:error'){setFlat(e.data.type==='arena:nowebgl'?'nowebgl':'error');setReady(true)}};
   addEventListener('message',listen);return()=>removeEventListener('message',listen);
  },[]);
+ // iframe 整页没取到时不会发 arena:error。只为当前这一轮等一次，跳过、重试或关闭都取消。
+ useEffect(()=>{
+  const pending=frame.current;if(!pending||done||ready)return;
+  const timer=setTimeout(()=>{if(frame.current===pending){setFlat('error');setReady(true)}},arenaWaitMs);
+  return()=>clearTimeout(timer);
+ },[done,ready,take]);
  useEffect(()=>{if(ready&&at<0){const t=setTimeout(()=>setAt(0),500);return()=>clearTimeout(t)}},[ready,at]);
  useEffect(()=>{if(ready)post({type:'arena:speed',speed})},[ready,post,speed]);
  useEffect(()=>{
@@ -582,7 +589,6 @@ function BattleReplay({log,onClose,onPractice,practiceError}:ReplayProps){
   post({type:'arena:step',by:s.by,move:s.move,...spiritFacts(s,s.by===0?log.attacker:log.defender,log.v),...moonFacts(s.by===0?log.attacker:log.defender,s,log.v),...hitFacts(s.hits),...charmFacts(s,s.by),poison:!!s.burn&&s.name==='中毒',passive:s.passive,hit:!!s.hits?.length&&!s.burn,heal:!!s.heal||!!s.clearHeal,burn:!!s.burn,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:1-s.by,clear:s.clear});
  },[at,result,steps,post,log]);
  // 改变倍速只重排剩余时长，不重新发送当前招式。
- const timing=useRef({index:-1,remaining:0});
  useEffect(()=>{
   const s=steps[at];if(!s)return;
   if(timing.current.index!==at)timing.current={index:at,remaining:s.down||s.rise?1700:1250};
@@ -604,8 +610,10 @@ function BattleReplay({log,onClose,onPractice,practiceError}:ReplayProps){
   <div className="pb-replay-box">
    <ReviewPanel review={review} side={log.side} onPractice={onPractice} practiceError={practiceError}/>
    <div className="pb-replay-bars">{[log.attacker,log.defender].map((f,i)=><div key={i} className={i===1?'right':''}><b>{names[i]}</b><small>{petStageNames[f.stage]} Lv.{f.level} · {hp[i]}/{f.max}</small><HpBar hp={hp[i]} max={f.max} chip/></div>)}</div>
-   <div className="pb-arena">{!flat&&<iframe key={take} ref={frame} src={src} title="斗法回放"/>}
-    {shown&&!done&&<StepFloats key={at} step={shown} speed={speed}/>}{!done&&<button type="button" className="pb-skip" onClick={()=>setAt(steps.length)}>跳过</button>}{flat&&<p className="pet-note">这台设备不支持 3D 显示，下面照样逐回合显示战况。</p>}</div>
+   {result&&<div className="pb-arena">{!flat&&<iframe key={take} ref={frame} src={src} title="斗法回放"/>}
+    {shown&&!done&&<StepFloats key={at} step={shown} speed={speed}/>}{!done&&<button type="button" className="pb-skip" onClick={()=>setAt(steps.length)}>跳过</button>}
+    {flat&&<div className="pd-flat">{pair.map((pet,i)=><span key={i} className={'pd-flat-pet'+(i?' right':'')}><PetMark kind={pet.kind} stage={pet.stage} size="entry"/></span>)}</div>}
+    {(flat||!ready&&!done)&&<ReplayNotice flat={flat} retry={again}/>}</div>}
    <p className="pb-caption" aria-live="polite">{!result?(newer?'这场斗法用的是刚更新的规则，这个页面还是更新前的版本。刷新一下就能看回放。':'这场斗法是很早以前的规则打的，只能看结果。'):done?(won?`赢了！${log.knockout?'把对方打到重伤。':'打满回合，剩余气血比对方多。'}${log.outsideWinWindow?'开场不在奖励时段，未发胜利羽币。':''}${log.knockout&&log.v>=levelBully.since?coinRate(pair[log.winner]!,pair[1-log.winner]!,log.v):''}${share===0?'本场没有战意、亲密或额外回血。':''}${back}`:`输了。${log.knockout?'被打到重伤，下一场活动它要歇着。':'打满回合，剩余气血比对方少。'}`):shown?caption(shown,names,log.v,pair):'准备开打…'}</p>
    {result&&steps.length>0&&<div className="pb-replay-progress"><small>{done?`打完 · 共 ${result.rounds} 回合`:shown?`第 ${shown.round} 回合`:'准备'}</small><span><i style={{width:`${Math.round(Math.max(0,Math.min(at,steps.length))/steps.length*100)}%`}}/></span></div>}
    {result&&at>0&&<ol className="pb-replay-log" aria-label="每一步">{steps.slice(0,Math.min(at,steps.length)).map((s,i)=><li key={i} className={s.by===log.side?'mine':''}>{caption(s,names,log.v,pair)}</li>).reverse()}</ol>}
@@ -652,11 +660,19 @@ function TeamReplay({log,onClose,onPractice,practiceError}:ReplayProps){
   try{return !reviewVersion(log.v)?null:moves?manualFight(sides[0],sides[1],log.seed,log.v,moves,true):teamFight(sides[0],sides[1],log.seed,log.v)}catch{return null}
  },[sides,log.seed,log.v,moves]);
  const review=useMemo(()=>teamBattleReview(log,final),[log,final]);
- const [st,setSt]=useState(()=>final?startDuel([{playerId:'attacker',pets:sides[0]},{playerId:'defender',pets:sides[1]}],log.seed,log.v):null);
- const [playing,setPlaying]=useState(false),[done,setDone]=useState(!final),[speed,setSpeed]=useState(1);
- // the fight goes onto the stage once it has come up; when it has all been played, the result
- useEffect(()=>{if(!final)return;const t=setTimeout(()=>setSt(final),600);return()=>clearTimeout(t)},[final]);
- useEffect(()=>{if(final&&st===final&&!playing){const t=setTimeout(()=>setDone(true),900);return()=>clearTimeout(t)}},[final,st,playing]);
+ const opening=useMemo(()=>final?startDuel([{playerId:'attacker',pets:sides[0]},{playerId:'defender',pets:sides[1]}],log.seed,log.v):null,[final,sides,log.seed,log.v]);
+ const [phase,setPhase]=useState<'intro'|'playing'|'result'|'done'>(final?'intro':'done'),[speed,setSpeed]=useState(1),[take,setTake]=useState(0);
+ const again=useCallback(()=>{setTake(x=>x+1);setPhase('intro')},[]);
+ const progress=useCallback((active:boolean)=>{if(!active)setPhase('result')},[]);
+ // 先给舞台首发阵容和动作，等队列播完再交付终局。不能因等模型就提前亮出末场阵容、跳过整场。
+ const hasMoves=!!(opening&&final&&final.steps.length>opening.steps.length);
+ useEffect(()=>{
+  if(phase!=='intro'&&phase!=='result')return;
+  const t=setTimeout(()=>setPhase(phase==='intro'&&hasMoves?'playing':'done'),phase==='intro'?600:900);
+  return()=>clearTimeout(t);
+ },[phase,hasMoves,take]);
+ const done=phase==='done'||!final;
+ const st=phase==='intro'?opening:phase==='playing'&&opening&&final?{...opening,steps:final.steps}:final;
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose()};addEventListener('keydown',key);return()=>removeEventListener('keydown',key)},[onClose]);
  const names:[string,string]=[log.attackerName,log.defenderName],won=log.winner===me;
  const who=(i:0|1)=>i===me?'你的':names[i]+'的';
@@ -664,14 +680,15 @@ function TeamReplay({log,onClose,onPractice,practiceError}:ReplayProps){
  return <div className="pb-replay" role="dialog" aria-modal="true" aria-label="团体斗法回放">
   <div className="pb-replay-box">
    <ReviewPanel review={review} side={log.side} onPractice={onPractice} practiceError={practiceError}/>
-   {!done&&final&&st&&<DuelStage st={st} you={me} names={names} onPlaying={setPlaying} speed={speed} corner={<button type="button" className="pb-skip" onClick={()=>setDone(true)}>跳过</button>}/>}
+   {!done&&final&&st&&<DuelStage key={take} st={st} you={me} names={names} onPlaying={progress} retryReplay={again} speed={speed} corner={<button type="button" className="pb-skip" onClick={()=>setPhase('done')}>跳过</button>}/>}
+   {!final&&!newer&&<p className="pb-caption">这份战报无法还原每一招，只显示已保存的结果。</p>}
    {newer&&<p className="pb-caption">这场斗法用的是刚更新的规则，这个页面还是更新前的版本。刷新一下就能看回放。</p>}
    {done&&<><p className="pb-caption" aria-live="polite">{won?'赢了！':'输了。'}{log.knockout?(won?'对方全倒了。':'你这边全倒了。'):'打满步数，按剩余气血的比例定胜负。'}
      {won&&!newer&&(team.healed||log.v>=levelBully.since)?teamReturn(sides[me],sides[1-me],log.v):''}{won&&(team.sweep||team.cleanWin)?`一只都没倒，全胜${team.sweep?`多得 ${team.sweep} 羽币`:''}。`:''}{won&&log.outsideWinWindow?'开场不在奖励时段，未发胜利羽币。':won&&log.coinsLimited?'羽币已按每日上限结算。':''}{won&&log.coins?`一共得 ${log.coins} 羽币。`:''}{!won&&log.fine?`扣了 ${log.fine} 羽币。`:''}</p>
     <ul className="pb-logs">{([0,1] as const).map(i=>[team.attackers,team.defenders][i].map((f,k)=><li key={i+':'+f.petId}><div><b className={i===me?'win':''}>{who(i)}{i===me&&f.name?f.name:label(f.kind)}</b>
      <small>{petStageNames[f.stage]} Lv.{f.level} · {!team.played[i][k]?'没上场':ends[i][k]<=0?'倒下了':`剩 ${ends[i][k]}/${f.max} 气血`}</small></div></li>))}</ul></>}
    <div className="pet-actions">{!done&&final&&<BattleSpeed speed={speed} change={setSpeed}/>}
-    {done&&final&&<button type="button" className="ghost" onClick={()=>{setDone(false);setSt(startDuel([{playerId:'attacker',pets:sides[0]},{playerId:'defender',pets:sides[1]}],log.seed,log.v));setTimeout(()=>setSt(final),600)}}>再看一遍</button>}
+    {done&&final&&<button type="button" className="ghost" onClick={again}>再看一遍</button>}
     {newer&&<button type="button" className="primary" onClick={()=>location.reload()}>刷新</button>}
     <button type="button" className="primary" onClick={onClose}>{done?'关闭':'离开'}</button></div>
   </div>

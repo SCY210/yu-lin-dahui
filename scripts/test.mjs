@@ -47,7 +47,7 @@ if (!unitOnly) {
 
     'event-date-repair-api', 'settlement-api', 'requested-thursday-split-api',
     'write-retry-api', 'club-read-api', 'club-read-shared-api', 'club-parts-api', 'requested-event-merge-api',
-    'trial-cleanup-api', 'push-api', 'pet-attack-notifications-api', 'pet-attack-notifications-ui', 'fee-reminder-sweep-api', 'bounty-reminder-sweep-api', 'live-score-api', 'auth-business.integration',
+    'trial-cleanup-api', 'push-api', 'pet-attack-notifications-api', 'pet-attack-notifications-ui', 'pet-replay-loading-ui', 'fee-reminder-sweep-api', 'bounty-reminder-sweep-api', 'live-score-api', 'auth-business.integration',
   ];
   for (const suite of suites) run([`tests/${suite}.mjs`]);
 }

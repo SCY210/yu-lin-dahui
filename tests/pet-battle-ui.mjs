@@ -345,10 +345,13 @@ try{
   assert.match(page(),/斗法资格已被宗主暂停，仍可使用练习模式/);
   assert.equal(button('练习模式').props.disabled,undefined);assert.equal(button('光顾').props.disabled,undefined);
   assert.equal(button('挑战').props.disabled,true);assert.equal(button('对方暂时不能应战').props.disabled,true);
+  assert.match(page(),/防守阵容/);assert.match(page(),/其他球友仍可挑战/);assert.match(page(),/不显示灵宠遇袭提醒/);
+  await act(()=>button('设置').props.onClick());assert.equal(forms.pop().action,'petGuards');
   await mount(React.createElement(PetOwnerTools,{data:data(battle({owner:true,banTargets:[{playerId:'B',name:'阿B',banned:false},{playerId:'C',name:'阿C',banned:true}]})),open,busy:false}));
   await act(()=>button('宗主工具').props.onClick());
   await act(()=>button('暂停斗法资格').props.onClick());
   let f=forms.pop();assert.equal(f.action,'petBattleBan');assert.deepEqual(f.fields[0].options,[['','请选择球友'],['B','阿B']]);
+  assert.match(f.description,/其他球友仍可挑战/);assert.match(f.description,/不显示灵宠遇袭提醒/);
   assert.throws(()=>f.convert(f.values),/请选择球友/);assert.deepEqual(f.convert({playerId:'B'}),{playerId:'B',banned:true});
   await act(()=>button('恢复斗法资格（1）').props.onClick());
   f=forms.pop();assert.deepEqual(f.fields[0].options,[['','请选择球友'],['C','阿C']]);assert.deepEqual(f.convert({playerId:'C'}),{playerId:'C',banned:false});

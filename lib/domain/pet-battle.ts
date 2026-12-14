@@ -19,7 +19,7 @@ import {defendBusyUntil,guardLineupMax,battleRewardRange,loseFine,type BattleRew
 import {realmLedger,type RatedGame,type RealmLedger} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
 import {clubOwnerPlayerId,isClubOwner} from './ownership';
-import {assertPetBattleEligible,petBattleBan,petBattleBanInput,petBattleBanReason} from './pet-battle-ban';
+import {assertPetBattleEligible,petBattleBan,petBattleBanInput,petBattleBanned,petBattleBanReason} from './pet-battle-ban';
 import {petDefenseOf} from './pet-defense';
 import {natureOf} from './pet-natures';
 import {fightLearning,petSkillView,wisdomPriceOf} from './pet-skills';
@@ -208,7 +208,7 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
  const c=petBattleInput.parse(input),p=member(s,a,'斗法'),h=holding(p);
  const prior=h.battles?.find(b=>b.id===c.requestId);if(prior)return prior;
  if(c.manual)fail('自己出招请用 petManualStart');
- assertPetBattleEligible(s,p.id,c.targetId);
+ assertPetBattleEligible(s,p.id); // 暂停限制发起者，守方只按正常守家条件判断。
  manualExpire(s,p,now);if(h.manual)fail('还有一场自己出招的斗法没打完，打完再出征');
  if(c.team)return teamBattle(s,a,c,p,h,now,random,history);
  const mine=petOf(p,c.petId),stage=fightStage(mine);if(!stage)fail('灵蛋不能出征，孵出来才行');
@@ -385,7 +385,7 @@ function teamFinish(s:State,actor:string,requestId:string,p:Player,h:PetHolding,
 export function petManualStart(s:State,a:Account,input:unknown,now:number,random:()=>number=Math.random,history?:RealmLedger){
  const c=petBattleInput.parse(input),p=member(s,a,'斗法'),h=holding(p);
  if(h.manual?.id===c.requestId||h.battles?.some(b=>b.id===c.requestId))return;
- assertPetBattleEligible(s,p.id,c.targetId);
+ assertPetBattleEligible(s,p.id); // 暂停限制发起者，守方只按正常守家条件判断。
  manualExpire(s,p,now);
  const t=teamSetup(s,c,p,h,now,c.team??[c.petId],history),seed=Math.floor(random()*4294967296)>>>0,{attackers,defenders}=teamSides(s,p,t);
  for(const x of [...t.mine,...t.theirs])x.pet.battleUntil=now+manualOpenMs;
@@ -591,7 +591,7 @@ export function applyPetBattle(s:State,a:Account,action:string,input:unknown,now
    h.practiceFullAt=Math.max(now,state.fullAt)+practiceStep;
    break;
   }
-  case 'petBattleSeen':{const p=member(s,a,'查看战报');holding(p).battleSeenAt=now;break}
+  case 'petBattleSeen':{const p=member(s,a,'查看战报');if(!petBattleBanned(s,p.id))holding(p).battleSeenAt=now;break}
   case 'petRope':petRope(s,a,parsed.payload,now);break;
   case 'petWard':petWard(s,a,parsed.payload,now);break;
   case 'petRansom':petRansom(s,a,parsed.payload,now);break;
@@ -660,7 +660,7 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
     speed:y.pet===pet?speed:petBattleSpeed({kind:y.pet.kind,stage:st,nature:natureOf(y.pet)})};
   });
   return [{playerId:q.id,name:q.name,kind:pet.kind,stage,speed,level:petLevelOf(pet),hp:hp.hp,max:hp.max,wounded:isWounded(pet,hp),...(recovering(pet,hp)?{recovering:true}:{}),...(guardRecovering(pet,hp)?{guardRecovering:true}:{}),...(guard.standIn?{standIn:true}:{}),
-   tired:false,busy:false,...(bans.has(q.id)?{unavailable:true}:{}),/** 团体斗法：对方现在能派出几只（最多 3） */team:bans.has(q.id)?0:ready.length,lineup:bans.has(q.id)?[]:lineup,...(defendBusyUntil(pet)>now?{fighting:true}:{})}];
+   tired:false,busy:false,/** 团体斗法：对方现在能派出几只（最多 3） */team:ready.length,lineup,...(defendBusyUntil(pet)>now?{fighting:true}:{})}];
  }).sort((x,y)=>stageRank[y.stage]-stageRank[x.stage]||y.level-x.level||x.name.localeCompare(y.name,'zh-CN'));
  // a pet's name is seen only by its owner, so the other side's is left out
  const battles=(h?.battles??[]).map(b=>{const side=(b.attacker.playerId===p?.id?0:1) as 0|1;
@@ -669,9 +669,10 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
  // 自己出招打到一半：页面据此打开（或回到）约战房间；种子和双方的详细数值只在房间里
  const manual=h?.manual?{id:h.manual.id,at:h.manual.at,until:h.manual.at+manualOpenMs,targetName:names.get(h.manual.targetId)??'',size:h.manual.attackers.length,winOpenAtStart:h.manual.winOpenAtStart}:null;
  const count=battleCounter(now),sorties=count(h?.sorties);
- return {pets,opponents,battles,manual,/** 防守阵容（2026-12-12）：设了的、现在还在的，按先后 */guards:(h?.guards??[]).filter(id=>pets[id]),unseen:battles.filter(b=>b.side===1&&Math.max(b.at,b.rope?.at??0)>(h?.battleSeenAt??0)).length,seenAt:h?.battleSeenAt??0,capture:captureView(s,a,now),
+ const banReason=p?petBattleBanReason(s,p.id):null;
+ return {pets,opponents,battles,manual,/** 防守阵容（2026-12-12）：设了的、现在还在的，按先后 */guards:(h?.guards??[]).filter(id=>pets[id]),unseen:banReason?0:battles.filter(b=>b.side===1&&Math.max(b.at,b.rope?.at??0)>(h?.battleSeenAt??0)).length,seenAt:h?.battleSeenAt??0,capture:captureView(s,a,now),
   practice:practiceState(h?.practiceFullAt,now),
-  sortiesToday:sorties.today,sortiesWeek:sorties.week,sorties:sortieState(L,h?.sorties,now),limits:L,rewards:rewardsOf(s),banReason:p?petBattleBanReason(s,p.id):null,block:(p?petBattleBanReason(s,p.id):null)??sortieBlock(L,h,now)??null,
+  sortiesToday:sorties.today,sortiesWeek:sorties.week,sorties:sortieState(L,h?.sorties,now),limits:L,rewards:rewardsOf(s),banReason,block:banReason??sortieBlock(L,h,now)??null,
   // 活动进行中也能斗法（2026-12-11 宗主），busy 只为旧页面保留
   raid:petRaidView(s,a,now),busy:false,potions:potionsOf(s),buffs:buffsOf(s),buffsOn:{raid:buffUntil(h?.buffs?.raid,now)||null,regen:buffUntil(h?.buffs?.regen,now)||null},owner,banTargets,overview:owner?clubOverview(s,count,members):null,reviveTargets:owner?reviveTargets(s,guests,gamesFor,now,hourShare(L)):[],boostTargets:owner?boostTargets(s,members):[],potionsHeld:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0},potionHoldLimit,duel:petDuelView(s,p,now,mine),learning:petSkillView(s,a)};
 }

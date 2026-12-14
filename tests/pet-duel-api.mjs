@@ -242,14 +242,29 @@ try{
  for(const payload of [{},{manual:true},{team:['b1','b2']},{manual:true,team:['b1','b2']}]){
   await requireStatus(post('member2','petBattle',{targetId:'p1',petId:'b1',...payload}),403,/斗法资格.*暂停/);
  }
- await requireStatus(post('member1','petBattle',{targetId:'p2',petId:'a1'}),403,/对方暂时/);
+ // 禁攻不是免战：别人看见正常防守阵容，不能从公开视图判断谁被暂停。
+ const defender=battleView(other).opponents.find(o=>o.playerId===banTarget);
+ assert.ok(defender.team>=2);assert.equal(defender.lineup.length,defender.team);assert.ok(!('unavailable' in defender));
+ await requireStatus(post('member2','petGuards',{petIds:['b2','b1']}),200);
+ await requireStatus(post('member1','petBattle',{targetId:'p2',petId:'a1'}),200);
+ const defended=battleView(await view('member2'));
+ assert.equal(defended.battles[0].side,1);assert.equal(defended.unseen,0);
+ assert.equal((await api.load()).players.find(p=>p.id===banTarget).pets.battles[0].defender.petId,'b2');
+ await requireStatus(post('member2','petBattleSeen',{}),200);
+ assert.equal(battleView(await view('member2')).seenAt,mine.seenAt,'旧弹窗不能覆盖隐藏期间的已读时间');
  await requireStatus(post('member1','petDuelInvite',{targetId:'p2',size:1}),403,/对方暂时/);
  await requireStatus(post('member2','petDuelInvite',{targetId:'p1',size:1}),403,/斗法资格/);
  await requireStatus(matchTicket('member2',1),409,/斗法资格/);
  await requireStatus(post('member2','petPracticeStart',{}),200);
  await requireStatus(post('member2','petVisit',{playerId:'p1'}),200);
  await requireStatus(setBan(false),200);
- assert.equal(battleView(await view('member2')).banReason,null);
+ const restored=battleView(await view('member2'));
+ assert.equal(restored.banReason,null);assert.ok(restored.unseen>0);
+ await requireStatus(post('member2','petBattleSeen',{}),200);
+ assert.equal(battleView(await view('member2')).unseen,0);
+ clock+=day;
+ await requireStatus(post('member2','petBattle',{targetId:'p1',petId:'b1'}),200);
+ clock+=day;
  // A match ticket issued before a ban cannot result in a new room after the ban.
  const oldSearch=await seek('member2',1);
  await requireStatus(setBan(true),200);

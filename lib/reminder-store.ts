@@ -1,4 +1,5 @@
 import {raw} from './store';
+import {RequestError} from './request-body';
 import {defaultReminderPreferences,reminderPreferences,remindersForChange,unpaidFeeReminders,inboxAge,petAttackPrefix,type InboxItem,type PetAttackSummary,type Reminder,type ReminderPreferences} from './reminder-contract';
 import {signupPushStatements} from './push-outbox';
 import type {State,Account} from './domain/types';
@@ -26,13 +27,18 @@ export function noticeStatements(notice:Reminder,key:string,now:number){
 const visible="EXISTS(SELECT 1 FROM events e WHERE e.id=reminder_inbox.event_id AND json_extract(e.payload,'$.deletedAt') IS NULL)";
 type Recipient=Pick<Account,'id'|'playerId'>;
 const activityFilter=`account_id=? AND kind<>'upcoming' AND created_at>? AND ${visible}`;
-const petFilter='account_id=? AND player_id=? AND created_at>?';
+// 只按收件者当前的斗法资格过滤，不删除旧消息、也不改变普通活动通知。
+// 子查询与提醒行无关，每条语句只核对一次设置；在混排截断、计数和已读之前执行。
+const petAllowed="NOT EXISTS (SELECT 1 FROM settings s, json_each(s.payload,'$.petBattleBans') b WHERE s.id='club' AND b.value=?)";
+const petRecipient=`account_id=? AND player_id=? AND ${petAllowed}`;
+const petArgs=(account:Recipient)=>[account.id,account.playerId,account.playerId] as const;
+const petFilter=`${petRecipient} AND created_at>?`;
 function unreadQuery(account:Recipient,now:number){
  const since=now-inboxAge;
  return raw().prepare(`SELECT SUM(count) AS count FROM (
   SELECT COUNT(*) AS count FROM reminder_inbox WHERE ${activityFilter} AND read_at IS NULL
   UNION ALL SELECT COUNT(*) AS count FROM pet_attack_inbox WHERE ${petFilter} AND read_at IS NULL
- )`).bind(account.id,since,account.id,account.playerId,since);
+ )`).bind(account.id,since,...petArgs(account),since);
 }
 export async function reminderUnread(account:Recipient){
  const row=await unreadQuery(account,Date.now()).first<{count:number}>();
@@ -41,11 +47,18 @@ export async function reminderUnread(account:Recipient){
 export async function markRemindersRead(account:Recipient,id?:string){
  const now=Date.now(),db=raw();
  if(id){
-  if(id.startsWith(petAttackPrefix))await db.prepare('UPDATE pet_attack_inbox SET read_at=? WHERE account_id=? AND player_id=? AND id=? AND read_at IS NULL').bind(now,account.id,account.playerId,id).run();
+  if(id.startsWith(petAttackPrefix)){
+   // 旧页面可能仍有卡片。资格和写入使用同一快照，拒绝后客户端不从通知打开本地回放。
+   const [access]=await db.batch([
+    db.prepare(`SELECT ${petAllowed} AS allowed`).bind(account.playerId),
+    db.prepare(`UPDATE pet_attack_inbox SET read_at=? WHERE ${petRecipient} AND id=? AND read_at IS NULL`).bind(now,...petArgs(account),id)
+   ]);
+   if(!(access.results[0] as {allowed:number})?.allowed)throw new RequestError('暂停斗法期间不显示灵宠遇袭提醒',403);
+  }
   else await db.prepare('UPDATE reminder_inbox SET read_at=? WHERE account_id=? AND id=? AND read_at IS NULL').bind(now,account.id,id).run();
  }else await db.batch([
   db.prepare('UPDATE reminder_inbox SET read_at=? WHERE account_id=? AND read_at IS NULL').bind(now,account.id),
-  db.prepare('UPDATE pet_attack_inbox SET read_at=? WHERE account_id=? AND player_id=? AND read_at IS NULL').bind(now,account.id,account.playerId)
+  db.prepare(`UPDATE pet_attack_inbox SET read_at=? WHERE ${petRecipient} AND read_at IS NULL`).bind(now,...petArgs(account))
  ]);
 }
 type InboxRow={id:string;kind:string;payload:string;readAt:number|null;createdAt:number};
@@ -68,7 +81,7 @@ export async function reminderCenter(account:Recipient){
   FROM reminder_inbox WHERE ${activityFilter}
   UNION ALL SELECT id,'petAttack' AS kind,payload,read_at AS readAt,created_at AS createdAt
   FROM pet_attack_inbox WHERE ${petFilter}
-  ORDER BY createdAt DESC,id DESC LIMIT 40`).bind(account.id,since,account.id,account.playerId,since),unreadQuery(account,now)]);
+  ORDER BY createdAt DESC,id DESC LIMIT 40`).bind(account.id,since,...petArgs(account),since),unreadQuery(account,now)]);
  const items=(results[0].results as unknown as InboxRow[]).map(inboxItem);
  return {items,unread:Number((results[1].results[0] as {count:number}|undefined)?.count??0),preferences:await preferencesFor(account.id)};
 }

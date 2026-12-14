@@ -36,7 +36,7 @@ const log={id:n.battleId,side:1,at:n.createdAt,attacker:{playerId:'other'},attac
 const battles=[{...log,attackerName:'错误：自己出征',side:0},{...log,attackerName:'错误：同编号',attacker:{playerId:'third'}},log];
 const fixture={requests:[],messages:[],failing:false,config:{unread:2,items:[n,archived],preferences:{},configured:false}};
 globalThis.window={fixture,addEventListener(){},removeEventListener(){}};
-globalThis.document={visibilityState:'visible'};globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+globalThis.document=Object.assign(new EventTarget(),{visibilityState:'visible'});globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 let ui,refreshes=0;
 const text=x=>typeof x==='string'?x:Array.isArray(x)?x.map(text).join(''):x?.children?text(x.children):'';
 const click=async pattern=>{
@@ -59,6 +59,17 @@ try{
  assert.match(all(),/所有提醒都已读完/);await click(/^全部$/);assert.match(all(),/战报已过期/);
  assert.doesNotMatch(all(),/回放：/);assert.match(all(),/云团/);
  await click(/守家失利/);assert.equal(refreshes,1,'已确认过期不重复取数');
+ // 旧提醒在暂停前已加载，但点击时服务端已拒绝。同步页面且不打开本地战报。
+ fixture.failing=true;
+ fixture.config={...fixture.config,unread:1,items:[{id:'event:1',kind:'changes',createdAt:n.createdAt,readAt:null,title:'场次调整',body:'时间变更',eventId:'test',tab:'overview'}]};
+ await click(/守家成功/);assert.doesNotMatch(all(),/回放：|守家成功|守家失利/);
+ assert.match(all(),/场次调整/);assert.match(all(),/1 条未读/);
+ assert.equal(refreshes,2,'旧卡片被拒时同步灵宠园未读状态');
+ fixture.config={...fixture.config,unread:2,items:[n,...fixture.config.items]};
+ document.visibilityState='hidden';await act(async()=>{document.dispatchEvent(new Event('visibilitychange'))});
+ assert.doesNotMatch(all(),/守家成功/);
+ document.visibilityState='visible';await act(async()=>{document.dispatchEvent(new Event('visibilitychange'))});
+ assert.match(all(),/守家成功/);assert.match(all(),/场次调整/);assert.match(all(),/2 条未读/);
  console.log('PASS 灵宠提醒中心：守家身份与同编号战报、未读筛选、重复阅读、失败状态、缺失时单次刷新');
 }finally{
  if(ui)await act(()=>ui.unmount());

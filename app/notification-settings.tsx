@@ -1,5 +1,5 @@
 'use client';
-import {lazy,Suspense,useEffect,useRef,useState} from 'react';
+import {lazy,Suspense,useCallback,useEffect,useRef,useState} from 'react';
 import {useDialogHistory} from '../lib/client/club-navigation-react';
 import {attackReport,reportExpired,PetAttackCard,reminderTime,type AttackReport} from './pet-attack-notice';
 import './notification-settings.css';
@@ -33,12 +33,17 @@ export default function NotificationSettings({accountId,onOpen,battles=[],name,r
  const [confirmDisable,setConfirmDisable]=useState(false);
  const [config,setConfig]=useState<NotificationConfig|null>(null),[support,setSupport]=useState('checking'),[enabled,setEnabled]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[denied,setDenied]=useState(false),[unreadOnly,setUnreadOnly]=useState(false);
  useEffect(()=>{let current=true;const changed=()=>{void syncPushAccount(accountId).then(value=>{if(current&&value!==null){setEnabled(value);setDenied('Notification' in window&&Notification.permission==='denied')}})};window.addEventListener(pushStateChanged,changed);return()=>{current=false;window.removeEventListener(pushStateChanged,changed)}},[accountId]);
- async function reload(){
+ const reload=useCallback(async()=>{
   const id=++loadId.current;
   try{const next=await notificationConfig(accountId);if(loadId.current===id)setConfig(next)}
   catch(e){if(loadId.current===id)setError(e instanceof Error?e.message:'无法读取提醒')}
- }
- useEffect(()=>{const timer=setInterval(()=>{if(document.visibilityState==='visible')void reload()},60000);return()=>clearInterval(timer)},[accountId]);
+ },[accountId]);
+ useEffect(()=>{
+  // 暂停又恢复可能落在两次宗门快照之间。回到前台时也要核对收件箱，不另加轮询。
+  const visible=()=>{if(document.visibilityState==='visible')void reload()};
+  const timer=setInterval(visible,60000);document.addEventListener('visibilitychange',visible);
+  return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',visible)};
+ },[reload]);
  async function preference(kind:ReminderKind,value:boolean){if(!config||busy)return;setBusy(true);setError('');try{const next={...config.preferences,[kind]:value};await notificationRequest(accountId,'preferences',{preferences:next});setConfig(c=>c?{...c,preferences:next}:c)}catch(e){setError(e instanceof Error?e.message:'设置保存失败')}finally{setBusy(false)}}
  const unavailable=(n:PetAttackNotice)=>expired.includes(n.id)||reportExpired(battles,n);
  async function openReport(n:PetAttackNotice){
@@ -69,11 +74,17 @@ export default function NotificationSettings({accountId,onOpen,battles=[],name,r
    });
    if(notice?.kind==='petAttack')await openReport(notice);
    else if(notice)onOpen?.(notice.eventId,notice.tab,reminderFocus(notice));
-  }catch(e){setError(e instanceof Error?e.message:'提醒状态保存失败')}
+  }catch(e){
+   setError(e instanceof Error?e.message:'提醒状态保存失败');
+   if(active.current&&notice?.kind==='petAttack'){
+    // 旧卡片被拒时，收件箱和灵宠园入口的角标可能都已过期。
+    void reload();void refreshBattles?.().catch(()=>{});
+   }
+  }
   finally{reading.current=false}
  }
- useEffect(()=>{let current=true;const supported=pushSupport();
-  void (async()=>{try{const cfg=await notificationConfig(accountId);if(!current)return;setSupport(supported);setDenied('Notification' in window&&Notification.permission==='denied');setConfig(cfg);if(supported!=='supported')return;const subscription=await localPushSubscription();if(subscription){const status=await notificationRequest(accountId,'status',{endpoint:subscription.endpoint});if(status.resetDevice)await subscription.unsubscribe();if(current)setEnabled(!!status.enabled&&!status.resetDevice)}}catch(e){if(current){setSupport(supported);setError(e instanceof Error?e.message:'无法读取通知设置')}}})();return()=>{current=false};
+ useEffect(()=>{let current=true;const supported=pushSupport(),id=++loadId.current;
+  void (async()=>{try{const cfg=await notificationConfig(accountId);if(!current)return;setSupport(supported);setDenied('Notification' in window&&Notification.permission==='denied');if(id===loadId.current)setConfig(cfg);if(supported!=='supported')return;const subscription=await localPushSubscription();if(subscription){const status=await notificationRequest(accountId,'status',{endpoint:subscription.endpoint});if(status.resetDevice)await subscription.unsubscribe();if(current)setEnabled(!!status.enabled&&!status.resetDevice)}}catch(e){if(current){setSupport(supported);setError(e instanceof Error?e.message:'无法读取通知设置')}}})();return()=>{current=false};
  },[accountId]);
  async function enable(){
   if(!config?.publicKey||support!=='supported')return;setBusy(true);setError('');
