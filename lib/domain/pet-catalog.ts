@@ -198,11 +198,11 @@ export type PetCarry={/** 携带的最后一只入库后，用空串结束上一
  /** Not a change of mind (the carried pet was caught or came back), so it does not use up the day's one change. */free?:boolean};
 /** One 斗法 as fought: the seed and both pets as they went in, enough to fight it again for the replay. Kept by both sides. */
 export type PetBattleSide={sheet?:import('./pet-design').SkillSheet;playerId:string;petId:string;kind:PetKind;stage:'baby'|'adult'|'ascend';level:number;hp:number;max:number;name:string;/** 开战时的实际防御，旧战报未保存则按原规则推导。 */defense?:number;/** 报仇: damage ×boost. */boost?:number;/** 性格（v18 起）。 */nature?:import('./pet-natures').NatureId;/** 技能等级和带进去的秘术（v7 起）。 */skills?:Partial<Record<import('./pet-battle-rules').SkillId,number>>;arts?:import('./pet-battle-rules').ArtId[];/** 携带技能（v20 起）。 */moves?:import('./pet-battle-rules').SkillId[]};
-export type PetBattleLog={id:string;at:number;v:number;seed:number;attacker:PetBattleSide;defender:PetBattleSide;winner:0|1;knockout:boolean;coins:number;/** 斗法输了扣的羽币（v19 起），输的一方付 */fine?:number;
+export type PetBattleLog={id:string;at:number;v:number;seed:number;attacker:PetBattleSide;defender:PetBattleSide;winner:0|1;knockout:boolean;coins:number;/** 实付受当日胜利羽币上限限制。 */coinsLimited?:true;/** 斗法输了扣的羽币（v19 起），输的一方付 */fine?:number;
  /** A rescue (营救): the caught pet the attacker came for. */rescue?:string;
  /** 团体斗法（2026-12-11 宗主，lib/domain/pet-team-battle.ts）：双方阵容（attacker、defender 是两边打头阵的），打完每只的气血
   * （回血之前），哪几只上过场，全胜另加的羽币（算在 coins 里）。没有这一项的是单挑。 */
- team?:{attackers:PetBattleSide[];defenders:PetBattleSide[];ends:[number[],number[]];played:[boolean[],boolean[]];sweep?:number;/** 赢的一方上场的都回满了（2026-12-12 起） */healed?:true;
+ team?:{attackers:PetBattleSide[];defenders:PetBattleSide[];ends:[number[],number[]];played:[boolean[],boolean[]];sweep?:number;/** 全胜但奖金未实付；旧战报由 sweep 判断。 */cleanWin?:true;/** 赢的一方上场的都回满了（2026-12-12 起） */healed?:true;
   /** 自己出招（2026-12-13）：出征一方每一招，回放照这些再打一次（manualFight）；守家一方照旧自动。只派 1 只的也记成这样。 */moves?:import('./pet-manual-battle').ManualMove[]};
  /** The 缚灵索 the winner threw after it, and how it went. */rope?:{/** taken: a 夺灵索 made the pet the winner's for good. */result:'caught'|'broke'|'ward'|'taken';chance:number;at:number;/** 团体斗法里捆的是对方哪一只 */petId?:string;/** Which of the three 缚灵索 (lib/domain/pet-capture-rules.ts); none before there were three. */kind?:string}};
 export type PetQuickenGift={packId:string;title:string;from:string;quantity:number;at:number;message?:string};

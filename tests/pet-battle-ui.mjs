@@ -247,7 +247,13 @@ try{
  assert.equal(button('宗主：赏赐全员回满').props['aria-haspopup'],'dialog');
  assert.equal(button('宗主：重置出征和防守次数').props['aria-haspopup'],'dialog');
  await act(()=>button('宗主：斗法奖励').props.onClick());
- assert.equal(forms.at(-1).action,'petBattleRewards');
+ const rewardsForm=forms.at(-1);
+ assert.equal(rewardsForm.action,'petBattleRewards');
+ assert.equal(rewardsForm.values.dailyWinCap,1500);
+ assert.ok(rewardsForm.fields.some(f=>f.key==='dailyWinCap'&&f.min===0));
+ assert.equal(rewardsForm.convert({...rewardsForm.values,dailyWinCap:'0'}).dailyWinCap,0);
+ assert.match(rewardsForm.description,/马德里时间每天零点/);
+ assert.match(rewardsForm.description,/约战、首领战、红包和其他收入都不计入/);
  await act(()=>renderer.update(React.createElement(PetOwnerTools,{data:completeTools,open,busy:true})));
  for(const name of toolNames)assert.equal(!!button(name).props.disabled,!['全宗斗法与光顾','技能调校','秘术制作器'].includes(name),'保存期间保留原按钮状态：'+name);
  await act(()=>button('宗主工具').props.onClick());

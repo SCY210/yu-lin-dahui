@@ -724,14 +724,14 @@ test('技能每一级都有差距 (v22): kind-tuned growth, guard moves heal a l
 
 test('宗主改斗法奖励：击倒羽币、赢了亲密、出征输了扣的羽币，从下一场起；只有宗主；以大欺小照旧打折',async()=>{
  const s=fixture(),owner=acct(s,'A');
- assert.deepEqual(rewardsOf(s),{knockout:10,affinity:5,fine:5},'the defaults');
+ assert.deepEqual(rewardsOf(s),{knockout:10,affinity:5,fine:5,dailyWinCap:1500},'the defaults');
  assert.throws(()=>petBattleRewards(s,acct(s,'B'),{knockout:20,affinity:8,fine:2},t0),/只有宗主/);
  assert.throws(()=>petBattleRewards(s,owner,{knockout:-1,affinity:8,fine:2},t0));
  assert.throws(()=>petBattleRewards(s,owner,{knockout:20,affinity:101,fine:2},t0));
  await apply(s,owner,'petBattleRewards',{knockout:20,affinity:8,fine:2},t0);
- assert.deepEqual(rewardsOf(s),{knockout:20,affinity:8,fine:2});
+ assert.deepEqual(rewardsOf(s),{knockout:20,affinity:8,fine:2,dailyWinCap:1500});
  assert.ok(s.audits.some(x=>x.action==='petBattleRewards'&&x.reason.includes('击倒对方得 20 羽币')));
- assert.deepEqual(petBattleView(s,acct(s,'B'),realmLedger(s,t0),t0).rewards,{knockout:20,affinity:8,fine:2});
+ assert.deepEqual(petBattleView(s,acct(s,'B'),realmLedger(s,t0),t0).rewards,{knockout:20,affinity:8,fine:2,dailyWinCap:1500});
  // the same fight as the 'only the side that set out pays' one: the weak one sets out and loses
  const weak=give(s,'C','fire','adult'),strong=give(s,'D','qilin','adult');
  treasureGrant(s,owner,{playerId:'C',amount:50,reason:'测试',requestId:uuid()},t0);
