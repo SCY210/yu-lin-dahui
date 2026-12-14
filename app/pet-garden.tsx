@@ -113,7 +113,7 @@ function GardenStage({pet}:{pet:Pet}){
  },[]);
  useEffect(()=>{if(ready)frame.current?.contentWindow?.postMessage({type:'lc:state',visitor:true,warmedToday:true,pet:{id:pet.id,kind:pet.kind,stage:pet.stage,name:pet.name,hatch:pet.stage==='egg'?pet.hatch:petHatchGames,inNest:pet.inNest,canHatch:false,wounded:pet.wounded,care:{}}},location.origin)},[ready,pet.id,pet.kind,pet.stage,pet.name,pet.hatch,pet.inNest,pet.wounded]);
  return <div className="pet-stage pg-stage">
-  <iframe ref={frame} src="/lingchong/stage.html" title={'和'+title(pet)+'玩'}/>
+  <iframe ref={frame} src="/lingchong/stage.html" data-pet-kind={pet.kind} title={'和'+title(pet)+'玩'}/>
   {flat&&<p className="pet-flat">这台设备不支持 3D 显示，下面照样能看它的情况。</p>}
  </div>;
 }

@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+import {createContext,runInContext} from 'node:vm';
+import {isShanhaiKind,petKinds} from '../lib/domain/pet-catalog';
+
+const html=readFileSync('public/lingchong/stage.html','utf8');
+function section(start:string,end:string){
+ const first=html.indexOf(start),last=html.indexOf(end,first);
+ assert.ok(first>=0&&last>first,start);return html.slice(first,last);
+}
+
+type Tag={src:string;href:string;rel:string;as:string;onload:()=>void;onerror:()=>void;onclick:()=>void};
+const origin='https://club.example';
+const settle=()=>new Promise<void>(resolve=>setImmediate(resolve));
+
+// 运行实际舞台的名录、脚本装载器和接收器。把脚本完成时机与建模替换成可控的测试边界。
+function stage(first:string,bookPreview=false){
+ const tags:Tag[]=[],built:string[]=[],reports:{type:string;petId?:string;id?:string;tap?:number}[]=[];
+ const pets:Record<string,object>=Object.create(null),parent={};
+ let listener:(e:unknown)=>void,retry:Tag|undefined;
+ const ctx=createContext({
+  window:{frameElement:{dataset:{petKind:first}},LingPets:pets},parent,location:{origin},
+  document:{createElement:()=>({remove(){}}),head:{appendChild:(n:Tag)=>tags.push(n)}},
+  addEventListener:(name:string,fn:typeof listener)=>{assert.equal(name,'message');listener=fn},
+  bookPreview,trialKind:null,modelLoading:true,loading:{style:{},appendChild:(n:Tag)=>{retry=n}},
+  cur:null,A:{pos:{set(){}}},st:{},visitor:false,warmedToday:false,growPending:false,
+  pending:{tap:0,stroke:0,catch:0,fruit:0},flushTimer:0,clearTimeout,buildEpoch:0,drag:null,press:null,sw:null,
+  CARE_MAX:{fruit:3},showTools(){},applyTheme2(){},ui(){},play(){},chirp(){},toParent:(m:typeof reports[number])=>reports.push(m),
+  buildPet(){ctx.modelLoading=false;ctx.buildEpoch++;built.push(ctx.cur?.id??'空巢')},
+ });
+ for(const src of [
+  section('const stageSources =','</script>'),
+  section('const PETS =','const STAGE_LABELS'),
+  section('function takeCare()', "addEventListener('pagehide'"),
+  section('function offerRetry(', 'async function buildPet('),
+  section('let stateGeneration =','function chooseStyle('),
+ ])runInContext(src,ctx);
+ const send=(kind:string|null,id:string,from=origin,source=parent)=>listener({source,origin:from,
+  data:{type:'lc:state',visitor:bookPreview,pet:kind&&{id,kind,stage:'baby',care:{}}}});
+ const loaded=(index:number,kind:string)=>{pets[kind]={};tags[index].onload()};
+ return {ctx,tags,built,reports,send,loaded,retry:()=>retry?.onclick()};
+}
+
+test('单宠只预取当前种类，名录与实际脚本版本一致，不从输入生成地址',()=>{
+ assert.doesNotMatch(html,/<script\s+src="pets\//);
+ const {ctx,tags}=stage('moon');
+ const sources=runInContext('stageSources',ctx) as Map<string,string>;
+ assert.deepEqual([...sources.keys()].sort(),petKinds.filter(k=>!isShanhaiKind(k)).sort());
+ for(const [kind,src] of sources){
+  assert.ok(src.startsWith('pets/'+kind+'.js?v='));
+  assert.ok(readFileSync('public/lingchong/'+src.split('?')[0]).length);
+ }
+ assert.deepEqual(tags.map(n=>[n.rel,n.as,n.href]),[['preload','script',sources.get('moon')]]);
+ for(const hint of ['','qinglong','../other','constructor','__proto__'])assert.equal(stage(hint).tags.length,0);
+});
+
+test('待加载脚本复用请求；快速换宠、换形态和旧请求失败都只认最后一次',async()=>{
+ const {tags,send,loaded,built,reports}=stage('',true);
+ send('tiger','外域','https://else.example');send('moon','其他页面',origin,{});
+ assert.equal(tags.length,0);
+ send('moon','旧请求');send('tiger','幼崽');send('tiger','化形');
+ assert.deepEqual(tags.map(n=>n.src),['pets/moon.js?v=20261213plush1&moon=2','pets/tiger.js?v=20261213plush1']);
+ loaded(1,'tiger');await settle();tags[0].onerror();await settle();
+ assert.deepEqual(built,['化形']);assert.equal(reports.length,0);
+ send('tiger','成年');assert.equal(tags.length,2);
+ send('starDeer','鹿');tags[2].onload();await settle();
+ assert.equal(reports.at(-1)?.type,'lc:unavailable');assert.equal(reports.at(-1)?.id,'鹿');
+ send('../other','越界');await settle();assert.equal(tags.length,3);
+ assert.deepEqual(built,['化形','成年']);
+});
+
+test('切宠先交接旧照顾，断网可重试，切回空巢后迟到的模型不覆盖',async()=>{
+ const {ctx,tags,send,loaded,built,reports,retry}=stage('');
+ send('fire','火');loaded(0,'fire');await settle();
+ ctx.pending.tap=1;ctx.A.hatching=true;
+ send('water','水');assert.equal(ctx.modelLoading,true);assert.equal(ctx.A.hatching,false);
+ assert.equal(reports.length,1);assert.equal(reports[0].petId,'火');assert.equal(reports[0].tap,1);
+ tags[1].onerror();await settle();assert.equal(ctx.modelLoading,true);assert.equal(reports.length,1);
+ retry();loaded(2,'water');await settle();assert.deepEqual(built,['火','水']);
+ send('moon','月');send(null,'空');loaded(3,'moon');await settle();
+ retry();await settle();
+ assert.deepEqual(built,['火','水','空巢']);assert.equal(reports.length,1);
+});
+
+test('图鉴换形立刻释放旧几何和贴图，普通材质仅保留到下次绘制或切形，自定义释放不延迟',()=>{
+ const ctx=createContext({window:{},resize(){},basic(){return new T.MeshBasicMaterial()},makeRacket(){return new T.Group()}});
+ runInContext(readFileSync('public/lingchong/three.min.js','utf8'),ctx);
+ const T=ctx.THREE??ctx.window.THREE;
+ Object.assign(ctx,{THREE:T,B:null,outlineMat:{},root:new T.Group()});
+ const events:string[]=[];
+ function model(id:string){
+  const g=new T.Group(),head=new T.Group(),top=new T.Group(),geometry=new T.BufferGeometry();
+  const map=new T.Texture(),material=new T.MeshBasicMaterial({map});
+  g.add(head,new T.Mesh(geometry,material));head.add(top);
+  geometry.dispose=()=>events.push(id+'几何');
+  map.dispose=()=>events.push(id+'贴图');
+  material.dispose=()=>events.push(id+'材质');
+  return {g,head,top,empty:true};
+ }
+ runInContext(section('function disposeTree(', 'function makeRacket(')+section('function attachPet(', 'function offerRetry('),ctx);
+ ctx.attachPet(model('甲'),true);ctx.attachPet(model('乙'),true);
+ assert.deepEqual(events,['甲几何','甲贴图']);
+ ctx.attachPet(model('丙'),true);
+ assert.deepEqual(events,['甲几何','甲贴图','甲材质','乙几何','乙贴图']);
+ ctx.B.afterPaint();assert.equal(ctx.B.afterPaint,null);assert.equal(events.at(-1),'乙材质');
+ ctx.B.g.userData.dispose=()=>events.push('丙自定义');
+ ctx.attachPet(model('丁'),true);assert.equal(events.at(-1),'丙自定义');
+ ctx.attachPet(model('戊'),false);assert.equal(events.filter(x=>x==='丁材质').length,1);
+});

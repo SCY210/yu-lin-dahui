@@ -2,7 +2,7 @@
 import {petSpeedLabel} from '../lib/domain/pet-speed';
 import {SpeedHelp} from './pet-speed';
 import {onPetTab,takePetTab} from '../lib/client/pet-tab';
-import {lazy,Suspense,useCallback,useEffect,useEffectEvent,useLayoutEffect,useRef,useState,type ComponentType} from 'react';
+import {useCallback,useEffect,useEffectEvent,useLayoutEffect,useRef,useState,type ComponentType} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petBagLimit,petStorageLimit,affinityFor,affinityRemaining,fedAffinity,feedGainOf,petCareRules,petTrainingCapMessage,petTrainingMaxLevel,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petRaidKinds,isRaidPet,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
@@ -187,7 +187,7 @@ function PetStage({pet,warmedToday,wounded=false,fruits=0,queue}:{pet:Pet|null;w
  const hatchAsked=useRef<string|null>(null);
  useEffect(()=>{if(flat&&pet&&pet.stage==='egg'&&pet.canHatch&&hatchAsked.current!==pet.id){hatchAsked.current=pet.id;void queue('petHatch',{petId:pet.id})}},[flat,pet,queue]);
  return <div className="pet-stage">
-  <iframe ref={frame} src="/lingchong/stage.html" title={pet?'和'+title(pet)+'互动':'孵化巢'} loading="lazy"/>
+  <iframe ref={frame} src="/lingchong/stage.html" data-pet-kind={pet?.kind} title={pet?'和'+title(pet)+'互动':'孵化巢'} loading="lazy"/>
   {flat&&<p className="pet-flat">这台设备不支持 3D 显示，灵宠的孵化、成长和照顾都照常记录。</p>}
  </div>;
 }
@@ -410,9 +410,23 @@ function PetNature({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Prop
   <ItemTile kind="nature" name={item.name} sub={pet.away?'被羁押':short?'羽币不够':`${count(item.price)} 羽币`} label={pet.away?'被羁押，回来再换':short?`羽币不够（${item.name} ${count(item.price)}）`:`${item.name} · 换性格 · ${count(item.price)} 羽币`} disabled={busy||!!pet.away||short} onClick={draw}/></div>;
 }
 
-const PetBookForms=lazy(()=>import('./pet-book-forms'));
+// 仍只在点开图鉴时取分包。到达后直接显示，不让列表再等一轮挂起占位；只缓存组件，不缓存球友数据。
+type BookForms=typeof import('./pet-book-forms').default;
+let loadedBook:BookForms|undefined;
 /** 灵宠图鉴（2026-12-10 起按宗主要求）：列灵蛋和宝可梦灵蛋里抽得到的灵宠，以及首领战奖励的昆仑四灵（2026-12-11），每种的三个形态、五行、怎么得到、斗法加成，以及自己有几只。 */
 export function PetBook({data}:{data:ClubData}){
+ const [PetBookForms,setForms]=useState(()=>loadedBook),[failure,setFailure]=useState<{error:unknown}>();
+ useEffect(()=>{
+  if(PetBookForms)return;
+  let current=true;
+  void import('./pet-book-forms').then(({default:View})=>{
+   loadedBook=View;
+   if(current)setForms(()=>View);
+  },error=>{if(current)setFailure({error})});
+  return ()=>{current=false};
+ },[PetBookForms]);
+ // 保留宿主对更新后旧分包失效的刷新恢复。
+ if(failure)throw failure.error;
  const pets=data.treasureShop.pets,pct=(c:number)=>`${Math.round(c*1000)/10}%`;
  const odds=new Map<string,string>([...pets.eggOdds.map(o=>[o.kind,`灵蛋 ${pct(o.chance)}`] as [string,string]),...(pets.pokeEgg?.odds??[]).map(o=>[o.kind,`宝可梦灵蛋 ${pct(o.chance)}`] as [string,string]),...petRaidKinds.map(kind=>{const o=pets.kunlunEgg?.odds.find(x=>x.kind===kind);return [kind,'首领战奖励'+(o?` · 昆仑灵蛋 ${pct(o.chance)}`:'')] as [string,string]})]);
  for(const o of pets.shanhaiEgg?.odds??[]){const old=odds.get(o.kind);odds.set(o.kind,[old,`山海灵蛋 ${pct(o.chance)}`].filter(Boolean).join(' · '))}
@@ -421,12 +435,12 @@ export function PetBook({data}:{data:ClubData}){
  const listed=petCatalog.filter(c=>odds.has(c.id)),owned=new Set(collection.map(x=>x.kind).filter(k=>odds.has(k)));
  const tier={draw:'常见',rare:'珍稀',gift:'稀有'} as Record<string,string>;
  return <section className="pet-ring pet-book" aria-label="灵宠图鉴">
-  <Suspense fallback={<p className="pet-note">正在展开图鉴…</p>}>
+  {!PetBookForms?<p role="status" className="pet-note">正在展开图鉴…</p>:
    <PetBookForms shanhaiOn={!!pets.shanhaiEgg} listed={listed} summary={<>灵蛋里抽得到的共 {listed.filter(c=>!isRaidPet(c.id)||pets.shanhaiEgg?.odds.some(o=>o.kind===c.id)||pets.kunlunEgg?.odds.some(o=>o.kind===c.id)).length} 种 · 首领战奖励 {petRaidKinds.length} 种 · 你已有 {owned.size} 种</>} describe={c=>{
     const mine=collection.filter(x=>x.kind===c.id).length,edge=Math.round((edgeOf(c.id)-1)*100);
     return <><b>{c.label}{mine>0&&<em>已有 {mine} 只</em>}</b><small>{tier[c.pool]??''} · {battleElementLabel(c.id)}{edge>0?` · 斗法 +${edge}%`:''}</small><small>{how(c.id,c.pool)}</small></>;
    }} owned={owned}/>
-  </Suspense>
+  }
  </section>;
 }
 

@@ -95,7 +95,7 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
    <header><div><small>{isTrialKind(kind)?shanhaiOn?'山海试用 · 山海灵蛋可获取':'山海试用 · 不可获取':kind==='starDeer'?'限定灵宠 · 宗主赠送灵蛋':'灵宠图鉴 · 形态预览'}</small><h3><span id={title}>{label}</span><small className="pet-speed">{petSpeedLabel({kind,stage})}</small></h3></div>
     <button className="pet-form-close" type="button" onClick={close} aria-label="关闭形态预览">关闭</button></header>
    <div className="pet-form-scene" aria-busy={!shown&&!failure}>
-    {!failure&&<iframe ref={frame} src={source} title={label+' · '+petStageNames[stage]+'造型'} />}
+    {!failure&&<iframe ref={frame} src={source} data-pet-kind={kind} title={label+' · '+petStageNames[stage]+'造型'} />}
     {!shown&&<div className="pet-form-poster"><PetMark kind={kind} stage={stage} size="entry"/>
      <span role="status">{failure||'正在加载造型…'}</span>
      {failure&&<button type="button" onClick={()=>{setReady(false);setFailure('')}}>重试 3D</button>}</div>}

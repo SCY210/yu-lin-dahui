@@ -20,6 +20,7 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
 .hills .h1{fill:var(--hill1)}.hills .h2{fill:var(--hill2)}
 .sun{position:absolute;top:22px;right:26px;width:38px;height:38px;border-radius:50%;background:var(--seal);opacity:.7;pointer-events:none}
 #c{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab;display:block}
+#c[hidden]~.fx,#c[hidden]~.bubble{visibility:hidden}
 .style-picker{position:absolute;top:10px;left:10px;display:flex;padding:3px;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:24px;box-shadow:0 2px 6px #152a2514}
 .style-picker button{font-family:inherit;font-size:14px;font-weight:600;min-width:52px;min-height:34px;border:0;border-radius:20px;cursor:pointer;background:transparent;color:var(--mute);touch-action:manipulation}
 .style-picker button[aria-pressed=true]{color:var(--card);background:var(--jade)}
@@ -81,6 +82,44 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
       <button class="item snd" id="soundBtn" type="button" aria-pressed="true">音效 开</button>
     </div>
   </section>
+<script>
+// 首屏只预取当前种类，和三维库并发。只认名录内的固定路径，不把消息或地址参数拼进脚本地址。
+// 切宠仍复用同一舞台，真正展示哪一只永远以同源宿主发来的 lc:state 为准。
+const stageSources = new Map([
+  ['qing', 'pets/qing.js?v=20261213plush1'],
+  ['fire', 'pets/fire.js?v=20261213plush1'],
+  ['water', 'pets/water.js?v=20261213plush1'],
+  ['axolotl', 'pets/axolotl.js?v=20261213plush1'],
+  ['dragon', 'pets/dragon.js?v=20261213plush1'],
+  ['phoenix', 'pets/phoenix.js?v=20261213plush1'],
+  ['qilin', 'pets/qilin.js?v=20261213plush1'],
+  ['tiger', 'pets/tiger.js?v=20261213plush1'],
+  ['turtle', 'pets/turtle.js?v=20261213plush1'],
+  ['kun', 'pets/kun.js?v=20261213plush1'],
+  ['duck', 'pets/duck.js?v=20261213plush1'],
+  ['moon', 'pets/moon.js?v=20261213plush1&moon=2'],
+  ['fairy', 'pets/fairy.js?v=20261213plush1'],
+  ['psyduck', 'pets/psyduck.js?v=20261213plush1'],
+  ['arceus', 'pets/arceus.js?v=20261213plush1'],
+  ['pikachu', 'pets/pikachu.js?v=20261213plush1'],
+  ['wolf', 'pets/wolf.js?v=20261213plush1'],
+  ['panda', 'pets/panda.js?v=20261213plush1'],
+  ['leopard', 'pets/leopard.js?v=20261213plush1'],
+  ['baize', 'pets/baize.js?v=20261213plush1'],
+  ['fuzhu', 'pets/fuzhu.js?v=20261213plush1'],
+  ['bifang', 'pets/bifang.js?v=20261213plush1'],
+  ['dijiang', 'pets/dijiang.js?v=20261213plush1'],
+  ['puni', 'pets/puni.js?v=20261213plush1'],
+  ['feiyue', 'pets/feiyue.js?v=20261213plush1'],
+  ['starDeer', 'pets/starDeer.js?v=1']
+]);
+const firstSource = stageSources.get(window.frameElement?.dataset.petKind);
+if (firstSource) {
+  const hint = document.createElement('link');
+  hint.rel = 'preload'; hint.as = 'script'; hint.href = firstSource;
+  document.head.appendChild(hint);
+}
+</script>
 <script src="three.min.js"></script>
 <script src="motion.js?v=20261213energy1"></script>
 <script src="kit.js?v=20261213plush1&fit=1"></script>
@@ -88,31 +127,6 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
 <script src="shanhai.js?v=20261213plush1"></script>
 <script src="glb-pets.js?v=20261213plush1"></script>
 <script src="shanhai-model-loader.js?v=1"></script>
-<script src="pets/qing.js?v=20261213plush1"></script>
-<script src="pets/fire.js?v=20261213plush1"></script>
-<script src="pets/water.js?v=20261213plush1"></script>
-<script src="pets/axolotl.js?v=20261213plush1"></script>
-<script src="pets/dragon.js?v=20261213plush1"></script>
-<script src="pets/phoenix.js?v=20261213plush1"></script>
-<script src="pets/qilin.js?v=20261213plush1"></script>
-<script src="pets/tiger.js?v=20261213plush1"></script>
-<script src="pets/turtle.js?v=20261213plush1"></script>
-<script src="pets/kun.js?v=20261213plush1"></script>
-<script src="pets/duck.js?v=20261213plush1"></script>
-<script src="pets/moon.js?v=20261213plush1&moon=2"></script>
-<script src="pets/fairy.js?v=20261213plush1"></script>
-<script src="pets/psyduck.js?v=20261213plush1"></script>
-<script src="pets/arceus.js?v=20261213plush1"></script>
-<script src="pets/pikachu.js?v=20261213plush1"></script>
-<script src="pets/wolf.js?v=20261213plush1"></script>
-<script src="pets/panda.js?v=20261213plush1"></script>
-<script src="pets/leopard.js?v=20261213plush1"></script>
-<script src="pets/baize.js?v=20261213plush1"></script>
-<script src="pets/fuzhu.js?v=20261213plush1"></script>
-<script src="pets/bifang.js?v=20261213plush1"></script>
-<script src="pets/dijiang.js?v=20261213plush1"></script>
-<script src="pets/puni.js?v=20261213plush1"></script>
-<script src="pets/feiyue.js?v=20261213plush1"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -130,7 +144,7 @@ const store = {
 };
 const todayKey = (() => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); })();
 const FRUIT_MAX = 3, THROW_MAX = 8, PET_CAP = 20, TAP_CAP = 10;
-const PETS = window.LingPets || {};
+const PETS = window.LingPets ??= Object.create(null);
 const STAGE_LABELS = { egg: '灵蛋', baby: '幼崽', adult: '成年', ascend: '化形' };
 const HATCH_FULL = 6, WARM_GAIN = 0.5;
 const eggOf = p => Object.assign({ shell: 0xeef3ea, spot: 0x58b0a1, glow: 0x9fe8d6 }, (p && p.egg) || {});
@@ -204,6 +218,8 @@ function showTools(open) {
   canvas.setAttribute('aria-expanded', String(open));
 }
 function ui() {
+  // 旧画布有最后一帧；新模型迟到或失败时不要把上一只和“空巢”叠在加载提示下。
+  canvas.hidden = modelLoading;
   $('stylePicker').hidden = bookPreview || !window.LingStyle || st.stage === 'egg' || !LingStyle.has(st.pet);
   const chibi = !!window.LingStyle?.chibiFor(st.pet);
   $('real').setAttribute('aria-pressed',String(!chibi));
@@ -223,7 +239,7 @@ function ui() {
     : cur.stage !== 'egg' ? ''
     : visitor ? '来串门：点一点灵蛋会晃'
     : cur.inNest ? '点蛋会晃 · 每天第一次长按捂蛋算半局' : '先放进孵化巢才会孵';
-  hint.hidden = !hint.textContent;
+  hint.hidden = modelLoading || !hint.textContent;
 }
 function saveDay() { store.set('day', day); ui(); }
 /* ---------- sound ---------- */
@@ -245,12 +261,11 @@ function chirp(n, k) {
 }
 
 /* ---------- controls ---------- */
-let B = null, modelLoading = false, celebrateGrow = () => {};
-if (bookPreview && (!window.THREE || !window.LingMotion || typeof LingPetKit !== 'function' || !Object.keys(PETS).length)) {
-  toParent({ type:'lc:unavailable' });
-} else if (!window.THREE) { loading.textContent = '3D 库没有加载出来，请检查网络后刷新。'; }
-else if (!Object.keys(PETS).length) { loading.textContent = '灵宠文件没有加载出来，请刷新。'; }
-else main();
+let B = null, modelLoading = true, celebrateGrow = () => {};
+if (!window.THREE || !window.LingMotion || typeof LingPetKit !== 'function') {
+  loading.textContent = '3D 库没有加载出来，请检查网络后刷新。';
+  if (bookPreview) toParent({ type:'lc:unavailable' });
+} else main();
 function main() {
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' }); }
@@ -328,7 +343,20 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme
 
 /* ---------- 共用舞台契约：普通几何模型同步构建，贴图模型先异步加载 ---------- */
 const root = new THREE.Group(); scene.add(root);
-function disposeTree(o) { if (o.userData.dispose) { o.userData.dispose(); return; } const textures = new Set(); o.traverse(n => { if (n.isMesh) { n.geometry.dispose(); for (const m of [].concat(n.material)) { if (m === outlineMat) continue; for (const value of Object.values(m)) if (value && value.isTexture) textures.add(value); m.dispose(); } } }); textures.forEach(t => t.dispose()); }
+function disposeTree(o, afterPaint) {
+  if (o.userData.dispose) { o.userData.dispose(); return; }
+  const textures = new Set();
+  o.traverse(n => {
+    if (!n.isMesh) return;
+    n.geometry.dispose();
+    for (const m of [].concat(n.material)) {
+      if (m === outlineMat) continue;
+      for (const value of Object.values(m)) if (value && value.isTexture) textures.add(value);
+      if (afterPaint) afterPaint.add(m); else m.dispose();
+    }
+  });
+  textures.forEach(t => t.dispose());
+}
 function makeRacket() {
   const racket = new THREE.Group();
   const handle = part(new THREE.CylinderGeometry(0.022, 0.022, 0.42, 8), 0x8a5a3c, { ow: 1.25 }); handle.position.y = -0.2;
@@ -389,8 +417,18 @@ function buildEgg(pet) {
   return { g, body, centerY: 0.02, head, mouth, top, eyes: [], blush: [], jaw, wings: [], tail: null, crest: null, hand, lift: 0, hover: false, pitchK: 0.6, footprint: 0.8, lookK: 0.12, bouncy: 0.45, egg: true, colors: E, update, setProgress };
 }
 let buildEpoch = 0;
-function attachPet(next) {
-  if (B) { root.remove(B.g); disposeTree(B.g); }
+function attachPet(next, preview = false) {
+  if (B) {
+    root.remove(B.g);
+    B.afterPaint?.();
+    // 图鉴换形时立刻释放旧几何与贴图。普通材质晚到首帧提交后释放，让同款着色程序被新形态复用。
+    // 快速连切至多留一组；带自定义清理的模型仍按原协议立即释放。
+    if (preview && !B.g.userData.dispose) {
+      const materials = new Set();
+      disposeTree(B.g, materials);
+      next.afterPaint = () => { materials.forEach(m => m.dispose()); next.afterPaint = null; };
+    } else disposeTree(B.g);
+  }
   B = next;
   root.scale.setScalar(1);
   if (!B.egg && !B.empty) B.frame = K.profile(B);
@@ -399,6 +437,12 @@ function attachPet(next) {
   B.stars = new THREE.Group(); B.stars.position.copy(B.top.position).y -= 0.04; B.stars.visible = false; B.top.parent.add(B.stars);
   for (let i = 0; i < 3; i++) B.stars.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.06), basic(0xf5c542)));
   root.add(B.g); resize();
+}
+function offerRetry(action) {
+  modelLoading = true; loading.style.display = 'grid'; loading.style.pointerEvents = 'auto';
+  loading.textContent = '灵宠模型加载失败，请检查网络后重试。';
+  const retry = document.createElement('button'); retry.type = 'button'; retry.textContent = '重新加载';
+  retry.onclick = action; loading.appendChild(retry); ui();
 }
 async function buildPet(forBook = false) {
   stageEl.dataset.pet=cur?.kind||'';applyTheme();
@@ -411,14 +455,13 @@ async function buildPet(forBook = false) {
   modelLoading = !!(pet && stg !== 'egg' && pet.prepare);
   loading.style.pointerEvents = 'none'; loading.textContent = '灵宠正踏云而来…';
   loading.style.display = modelLoading ? 'grid' : 'none';
-  if (modelLoading) {
-    const placeholder = buildEgg(null); placeholder.empty = true; placeholder.g.visible = false; attachPet(placeholder); ui();
-  }
+  // 读取期间绘制与交互都已暂停，不再为不可见的占位构建蛋壳、裂纹和球拍。
+  if (modelLoading) ui();
   try {
     if (modelLoading) await pet.prepare(K, stg);
     if (epoch !== buildEpoch) return false;
     const next = !pet ? buildEgg(null) : stg === 'egg' ? buildEgg(pet) : pet.build(K, stg, cur.kind==='axolotl' ? {high:true} : undefined);
-    next.empty = !pet; attachPet(next);
+    next.empty = !pet; attachPet(next, forBook);
     A.lastInteraction = clock();
     modelLoading = false; loading.style.display = 'none'; ui(); kick();
     if (forBook && cur) toParent({ type:'lc:bookShown', id:cur.id, note:pet.stageNotes?.[stg] || '' });
@@ -426,10 +469,7 @@ async function buildPet(forBook = false) {
   } catch (e) {
     if (epoch !== buildEpoch) return false;
     if (forBook) { toParent({ type:'lc:unavailable', id:cur?.id }); return false; }
-    modelLoading = true; loading.style.display = 'grid'; loading.style.pointerEvents = 'auto';
-    loading.textContent = '灵宠模型加载失败，请检查网络后重试。';
-    const retry = document.createElement('button'); retry.type = 'button'; retry.textContent = '重新加载';
-    retry.onclick = () => buildPet(); loading.appendChild(retry); ui();
+    offerRetry(() => buildPet());
     return false;
   }
 }
@@ -876,9 +916,14 @@ function update(now, dt) {
 }
 
 /* ---------- loop, size, pause ---------- */
+let lastWidth = 0, lastHeight = 0;
 function resize() {
   const w = stageEl.clientWidth, h = stageEl.clientHeight; if (!w || !h) return;
-  renderer.setSize(w, h, false); camera.aspect = w / h;
+  // 切换形态必须重新取景，但同尺寸下重复写画布宽高会清空绘制缓冲。
+  if (w !== lastWidth || h !== lastHeight) {
+    renderer.setSize(w, h, false); lastWidth = w; lastHeight = h;
+  }
+  camera.aspect = w / h;
   const {y: frameY, distance: dist} = B?.frame ? K.stageView(B.frame, camera.aspect, B.frameY)
     : {y: .78, distance: Math.max(4.9, 5.1 / camera.aspect)};
   camera.position.set(0, 1.9, dist); camera.lookAt(0, frameY, 0); camera.updateProjectionMatrix();
@@ -889,6 +934,7 @@ const kick = motion.loop(stageEl, (now, elapsed) => {
   const busy = shot || fruit || drag || A.act || A.pet || A.hatching || B.crawl?.enabled || growPending;
   update(now, Math.min(0.05, elapsed));
   renderer.render(scene, camera);
+  B.afterPaint?.();
   if (!motion.mobile && !motion.reduced) return 60;
   if (busy) return 30;
   if (sleeping(now) || !cur) return 0;
@@ -939,30 +985,50 @@ celebrateGrow = async () => { if (!await buildPet()) return; play('hop', 0.8); b
 
 /* ---------- messages from the app ---------- */
 function applyTheme2(t) { if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme'); }
-let stateGeneration = 0, deerScript;
-function loadStarDeer() {
-  if (PETS.starDeer) return Promise.resolve();
-  deerScript ??= new Promise((resolve, reject) => {
-    const node = document.createElement('script');
-    node.src = 'pets/starDeer.js?v=1';
-    node.onload = resolve;
-    node.onerror = () => { node.remove(); reject(new Error('星穗灵鹿造型读取失败')); };
-    document.head.appendChild(node);
-  }).catch(error => { deerScript = null; throw error; });
-  return deerScript;
+let stateGeneration = 0;
+const modelScripts = new Map();
+function loadStageKind(kind) {
+  if (PETS[kind]) return Promise.resolve();
+  if (window.LingShanhaiModel?.has(kind)) return window.LingShanhaiModel.ensure(kind);
+  const src = stageSources.get(kind);
+  if (!src) return Promise.reject(new Error('未知灵宠'));
+  if (!modelScripts.has(kind)) {
+    const job = new Promise((resolve, reject) => {
+      const node = document.createElement('script');
+      node.src = src;
+      node.onerror = () => { node.remove(); reject(new Error('灵宠造型读取失败')); };
+      node.onload = () => PETS[kind] ? resolve() : node.onerror();
+      document.head.appendChild(node);
+    });
+    modelScripts.set(kind, job.finally(() => modelScripts.delete(kind)));
+  }
+  return modelScripts.get(kind);
 }
-addEventListener('message', async e => {
-  if (e.origin !== location.origin || e.source !== parent || !e.data || e.data.type !== 'lc:state') return;
-  const generation=++stateGeneration, kind=e.data.pet?.kind;
-  if (kind === 'starDeer' || (window.LingShanhaiModel?.has(kind) && !PETS[kind])) {
-    try { await (kind === 'starDeer' ? loadStarDeer() : window.LingShanhaiModel.ensure(kind)); }
-    catch (error) {
-      if (generation===stateGeneration) toParent({type:bookPreview?'lc:unavailable':'lc:nowebgl', id:e.data.pet?.id});
+addEventListener('message', e => {
+  if (e.origin !== location.origin || e.source !== parent || e.data?.type !== 'lc:state') return;
+  receiveState(e.data);
+});
+async function receiveState(d) {
+  const generation = ++stateGeneration, kind = d.pet?.kind;
+  if (kind && !PETS[kind]) {
+    // 换宠当下先交接照顾并作废旧的异步建模；等待时不能把触摸或破壳记到另一只身上。
+    flush(); cur = null; ++buildEpoch; A.hatching = false;
+    if (drag) { clearTimeout(drag.timer); drag = null; }
+    press = sw = null; showTools(false);
+    modelLoading = true; loading.style.display = 'grid'; loading.style.pointerEvents = 'none';
+    loading.textContent = '灵宠正踏云而来…'; ui();
+    try {
+      await loadStageKind(kind);
+      if (!PETS[kind]) throw new Error('灵宠造型未注册');
+    } catch {
+      if (generation !== stateGeneration) return;
+      if (bookPreview || trialKind) toParent({type:'lc:unavailable', id:d.pet.id});
+      else offerRetry(() => { if (generation === stateGeneration) return receiveState(d); });
       return;
     }
   }
-  if (generation!==stateGeneration) return;
-  const d = e.data, next = d.pet && PETS[d.pet.kind] ? Object.assign({ care: {} }, d.pet) : null;
+  if (generation !== stateGeneration) return;
+  const next = d.pet && PETS[kind] ? Object.assign({ care: {} }, d.pet) : null;
   if (bookPreview && (!d.visitor || !next || !['baby','adult','ascend'].includes(next.stage))) {
     toParent({ type:'lc:unavailable', id:d.pet?.id }); return;
   }
@@ -986,7 +1052,7 @@ addEventListener('message', async e => {
   }
   if (cur && cur.stage === 'egg' && cur.canHatch && !A.hatching) setTimeout(() => { if (cur && cur.stage === 'egg' && cur.canHatch) startHatch(); }, 700);
   ui();
-});
+}
 function chooseStyle(chibi) {
   if (!cur || cur.stage==='egg' || !LingStyle.has(cur.kind) || LingStyle.chibiFor(cur.kind)===chibi) return;
   if (shot || fruit || A.hatching || growPending || drag) {
@@ -1006,7 +1072,7 @@ const soundBtn = $('soundBtn');
 const soundUi = () => { soundBtn.textContent = soundOn ? '音效 开' : '音效 关'; soundBtn.setAttribute('aria-pressed', String(soundOn)); };
 soundBtn.addEventListener('click', () => { soundOn = !soundOn; store.set('sound', soundOn); soundUi(); if (soundOn) { audioInit(); chirp(1); } });
 soundUi();
-buildPet();
+// 只有收到空巢状态才搭建空巢，首屏不再先绘一帧与当前选择无关的巢。
 ui();
 const trialKind=new URLSearchParams(location.search).get('trial');
 const stageReady=()=>toParent({type:'lc:ready'});
