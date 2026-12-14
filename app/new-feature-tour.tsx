@@ -6,7 +6,7 @@ import {rememberTour,tourSeen} from '../lib/client/feature-tour';
 import './new-feature-tour.css';
 
 /** 新玩法教程 (docs/PET_SKILLS.md, docs/PET_DUEL.md): four short pages on 约战 by matching and on 悟道丹, 技能等级 and 秘术.
- * Each account sees it once on this device after logging in (TourPopup); the 灵宠园 has a button to read it again
+ * Each account sees it once on this device when entering the game (TourPopup); the 灵宠园 has a button to read it again
  * (TourButton). Whether it was seen is kept in lib/client/feature-tour.ts; nothing is sent to the server. */
 
 export type TourWisdom={name:string;price:number;limit:number};
@@ -31,9 +31,9 @@ const pages=(w:TourWisdom):Page[]=>[
   '技能等级和秘术在出征、守家和约战里都生效；以前的战报回放不变。'],arts:true},
 ];
 
-function Tour({wisdom,onClose,onOpen}:{wisdom:TourWisdom;onClose:()=>void;onOpen?:()=>void}){
+function Tour({wisdom,onClose,onOpen,notice}:{wisdom:TourWisdom;notice?:boolean;onClose:()=>void;onOpen?:()=>void}){
  const list=pages(wisdom),[at,setAt]=useState(0),page=list[at],last=at===list.length-1;
- return <Dialog open onOpenChange={open=>{if(!open)onClose()}}><DialogContent className="nf-tour">
+ return <Dialog open onOpenChange={open=>{if(!open)onClose()}}><DialogContent className="nf-tour" data-notice={notice||undefined}>
   <DialogHeader>
    <p className="nf-kicker">灵宠新玩法 · {at+1}/{list.length}</p>
    <div className="nf-head"><span className="nf-seal" aria-hidden="true">{page.seal}</span><DialogTitle>{page.title}</DialogTitle></div>
@@ -53,11 +53,11 @@ function Tour({wisdom,onClose,onOpen}:{wisdom:TourWisdom;onClose:()=>void;onOpen
  </DialogContent></Dialog>;
 }
 
-/** Shown once per account on this device when the member logs in (waits while another popup is open). */
+/** Shown once per account on this device when the member visits the game (waits while another popup is open). */
 export default function TourPopup({accountId,wisdom,blocked,onOpen}:{accountId:string;wisdom:TourWisdom;blocked:boolean;onOpen?:()=>void}){
  const [closed,setClosed]=useState(()=>tourSeen(accountId));
  if(closed||blocked)return null;
- return <Tour wisdom={wisdom} onOpen={onOpen} onClose={()=>{rememberTour(accountId);setClosed(true)}}/>;
+ return <Tour notice wisdom={wisdom} onOpen={onOpen} onClose={()=>{rememberTour(accountId);setClosed(true)}}/>;
 }
 
 /** 「新玩法教程」 in the 灵宠园: read the tutorial again any time. */

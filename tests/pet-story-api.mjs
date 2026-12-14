@@ -104,7 +104,7 @@ try{
  for(const id of ['p1','p2']){
   assert.equal(api.treasureBalance(after,id)-api.treasureBalance(before,id),first.v.reward);
   assert.deepEqual(after.players.find(p=>p.id===id).pets,before.players.find(p=>p.id===id).pets);
-  assert.equal(after.treasureLedger.filter(x=>x.playerId===id&&x.reason.includes('剧情结卷')).length,1);
+  assert.equal(after.treasureLedger.filter(x=>x.playerId===id&&x.requestId==='story:volume:reward:v1:namefall-1:'+id).length,1);
  }
  console.log('PASS 剧情 SQLite GET/POST：两成员、空背包、私有存档、双支、继续、退战、进度校验、并发领奖与正式宠不变',JSON.stringify({first:{visits:first.visits,steps:first.steps,fights:first.fights},second:{visits:second.visits,steps:second.steps,fights:second.fights}}));
 }finally{Date.now=liveNow;db.close();delete globalThis.storyUser;delete globalThis.storyEnv}

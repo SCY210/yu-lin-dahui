@@ -7,7 +7,7 @@ import {openingPaths,openingScenes,openingTurns,type OpeningChoice,type OpeningS
 import {StorySpeaker} from './pet-story-illustration';
 import {PetMark} from './pet-mark';
 
-export default function StoryOpeningPreview({exit,fromHub,openOriginal}:{exit:()=>void;fromHub:boolean;openOriginal?:()=>void}){
+export default function StoryOpeningPreview({exit,fromHub,openOriginal,openVolume}:{exit:()=>void;fromHub:boolean;openOriginal?:()=>void;openVolume?:()=>void}){
  const [scene,go]=useState<OpeningSceneId>('fall'),[at,turn]=useState(0),[choice,setChoice]=useState<OpeningChoice>('rope');
  const [moves,setMoves]=useState<ManualMove[]>([]),[attempts,retry]=useState(0),[error,setError]=useState('');
  const heading=useRef<HTMLHeadingElement>(null),last=useRef<OpeningSceneId|null>(null);
@@ -88,6 +88,7 @@ export default function StoryOpeningPreview({exit,fromHub,openOriginal}:{exit:()
      <button type="button" className="primary" onClick={exit}>{fromHub?'结束试读，返回副本':'结束试读，返回正式剧情'}</button></div>}
    </div>
   </article>
+  {openVolume&&!active&&<button type="button" className="secondary story-preview-button" onClick={openVolume}>返回正式第一卷</button>}
   {openOriginal&&!active&&<button type="button" className="ghost story-legacy-link" onClick={openOriginal}>旧剧情／原存档</button>}
  </section>;
 }

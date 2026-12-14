@@ -8,24 +8,30 @@ import type {StoryView,StoryInput} from '../lib/domain/pet-story';
 import './pet-story.css';
 
 const chapters=['两面负碑','羽印错账','记分者密室','风从空位来','断桥两端','不记胜负的一局'];
+type LegacyView=StoryView&{claimRemaining?:number;alreadyPaid?:boolean;legacyConflict?:boolean};
 type Action=StoryInput extends infer T?T extends StoryInput?Omit<T,'rev'>:never:never;
-async function request(command?:StoryInput,signal?:AbortSignal):Promise<StoryView>{
+async function request(command?:StoryInput,signal?:AbortSignal):Promise<LegacyView>{
  const r=await fetch('/api/pet-story',{cache:'no-store',signal,...(command?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(command)}:{})});
- const data=await r.json() as StoryView & {error?:string};if(!r.ok)throw Error(data.error??'暂时无法读取剧情，请重试');
+ const data=await r.json() as LegacyView & {error?:string};if(!r.ok)throw Error(data.error??'暂时无法读取剧情，请重试');
  return data;
 }
 const local=()=>{try{return window.localStorage}catch{return undefined}};
 const OpeningPreview=lazy(()=>import('./pet-story-opening-preview'));
+const NamefallVolume=lazy(()=>import('./pet-story-namefall'));
+type StoryMode='volume'|'preview'|'legacy';
 export function PetStory({actor,onExitNamefall}:{actor?:string;onExitNamefall?:()=>void}={}){
- const [preview,setPreview]=useState(!!onExitNamefall);
- const openOriginal=()=>setPreview(false);
- if(preview)return <Suspense fallback={<p role="status">正在点亮潭灯…</p>}>
-  <OpeningPreview exit={onExitNamefall??openOriginal} fromHub={!!onExitNamefall} openOriginal={onExitNamefall?openOriginal:undefined}/>
+ const [mode,go]=useState<StoryMode>(()=>onExitNamefall?'volume':'legacy');
+ const original=()=>go('legacy'),volume=()=>go('volume');
+ if(mode==='legacy')return <StoryGame key={actor} actor={actor}
+  tryOpening={()=>go(onExitNamefall?'volume':'preview')} returning={!!onExitNamefall}/>;
+ return <Suspense fallback={<p role="status">正在点亮潭灯…</p>}>
+  {mode==='volume'?<NamefallVolume key={actor} actor={actor} onPreview={()=>go('preview')} onLegacy={original}/>:
+   <OpeningPreview exit={onExitNamefall??original} fromHub={!!onExitNamefall}
+    openOriginal={onExitNamefall?original:undefined} openVolume={onExitNamefall?volume:undefined}/>}
  </Suspense>;
- return <StoryGame key={actor} actor={actor} tryOpening={()=>setPreview(true)} returning={!!onExitNamefall}/>;
 }
 function StoryGame({actor,tryOpening,returning}:{actor?:string;tryOpening:()=>void;returning:boolean}){
- const [s,set]=useState<StoryView|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[shown,setShown]=useState(false);
+ const [s,set]=useState<LegacyView|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[shown,setShown]=useState(false);
  const [reading,read]=useState<{node:string;index:number}>({node:'',index:0});
  const pending=useRef(false),heading=useRef<HTMLHeadingElement>(null),stage=useRef<HTMLElement>(null),text=useRef<HTMLDivElement>(null);
  const previous=useRef<string|undefined>(undefined),alive=useRef(true);
@@ -33,8 +39,9 @@ function StoryGame({actor,tryOpening,returning}:{actor?:string;tryOpening:()=>vo
  const final=Math.max(0,pages.length-1),index=reading.node===s?.node?Math.min(reading.index,final):0;
  const fight=!!s?.battle,choices=index===final||!!s?.last||fight;
  const page=pages[index];
+ const remaining=s?.claimRemaining??(s?.claimed?0:s?.reward??0);
  const node=s?.node;
- function show(view:StoryView,resume:boolean){
+ function show(view:LegacyView,resume:boolean){
   if(!alive.current)return;
   const end=Math.max(0,storyPages(view.node,view.lines).length-1);
   // 旧存档没有读到第几句的记录，恢复到可继续的本场末页；新的一幕从头读。
@@ -133,7 +140,9 @@ function StoryGame({actor,tryOpening,returning}:{actor?:string;tryOpening:()=>vo
      {s.options.map(x=><button key={x.id} type="button" className="secondary" disabled={busy||!!x.locked} onClick={()=>void act({type:'choose',choice:x.id})}>{x.label}{x.locked&&<small>{x.locked}</small>}</button>)}
      {s.canContinue&&<button type="button" className="primary" disabled={busy} onClick={()=>void act({type:'continue'})}>继续剧情</button>}
      {s.canBegin&&<><button type="button" className="primary" disabled={busy} onClick={()=>void act({type:'begin'})}>{s.last?'重新挑战':'借宠迎战'}</button>{s.losses>0&&<small>已解锁下一次借宠气血支援。</small>}</>}
-     {s.done&&(s.claimed?<p role="status">已领取 {s.reward} 羽币。不重复发放。</p>:<button type="button" className="primary" disabled={busy} onClick={()=>void act({type:'claim'})}>领取结卷奖励 · {s.reward} 羽币</button>)}
+     {s.done&&(s.legacyConflict?<p role="status">旧领奖记录需同步后再试。</p>:
+      s.alreadyPaid||remaining===0?<p role="status">本卷奖励已领齐，不会重复发放。</p>:
+      <button type="button" className="primary" disabled={busy} onClick={()=>void act({type:'claim'})}>{s.claimed?'补领旧通关奖励':'领取旧通关奖励'} · {remaining} 羽币</button>)}
     </div>}
     </div>
    </article>
@@ -143,10 +152,10 @@ function StoryGame({actor,tryOpening,returning}:{actor?:string;tryOpening:()=>vo
    <PetPlaybook name="剧情" tips={[
     ['调查','遇到矛盾的记录，先去不同地点核对线索再作答。可选调查不影响领奖。'],
     ['借宠','无需自带灵宠。战前看借宠招式，失利只重打当前关，不扣羽币、出征或正式气血。'],
-    ['存档',`调查、线索和进行中的借宠战自动保存。六章结卷后可领一次 ${s.reward} 羽币。`]
+    ['存档',`调查、线索和进行中的借宠战自动保存。六章结卷后可领第一卷奖励（与《失名夜》合计一次）。`]
    ]}/>
    <small className="story-save">离开此页可下次继续。每位正式球友仅可领一次结卷奖励。</small>
-   {!fight&&<button type="button" className="secondary story-preview-button" onClick={tryOpening}>{returning?'返回《失名夜》开篇试玩':'试读新开篇：失名夜'}</button>}
+   {!fight&&<button type="button" className="secondary story-preview-button" onClick={tryOpening}>{returning?'返回《失名夜》第一卷':'试读新开篇：失名夜'}</button>}
   </>}
  </section>;
 }

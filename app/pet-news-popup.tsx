@@ -4,7 +4,7 @@ import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@
 import {petNews,replayOpenNow,subscribeReplayOpen,type NewsLog} from '../lib/client/pet-news';
 import './pet-news-popup.css';
 
-/** 灵宠战报弹窗 (docs/PET_BATTLE.md): shown on any page, 灵宠园 included, when someone challenged this member's pets since
+/** 灵宠战报弹窗 (docs/PET_BATTLE.md): shown in the game area only, when someone challenged this member's pets since
  * they last looked; it waits while a 斗法回放 or 缚灵索结算 is open. Either button marks the news seen; 「去灵宠园看看」 (not offered on the 灵宠园 itself) also goes there. */
 export default function PetNewsPopup({battle,blocked,busy,seen,onOpen}:{battle:{battles:readonly NewsLog[];seenAt?:number}|undefined;blocked:boolean;busy:boolean;seen:()=>Promise<unknown>;onOpen?:()=>void}){
  const [closed,setClosed]=useState(false);

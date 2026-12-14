@@ -1,10 +1,23 @@
-.pb-win-status,.pb-win-row{min-width:0;margin:10px 0;padding:12px;border:1px solid var(--border,#dedad1);background:var(--card,#fff);border-radius:14px;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
-.pb-win-status.is-open{border-inline-start:4px solid #228369}
-.pb-win-status strong,.pb-win-status small{display:block}
-.pb-win-status strong{font-size:15px}
-.pb-win-status small,.pb-win-editor p{font-size:13px;color:var(--muted-foreground,#666)}
-.pb-win-status p,.pb-win-editor p{margin:4px 0}
-.pb-win-status summary{cursor:pointer;padding-top:5px;font-weight:600}
+/* 与相邻「先手规则」同一密度，整行都是展开热区。 */
+.pb-win-status{min-width:0;border-radius:12px;background:color-mix(in srgb,#418d79 7%,var(--card));color:var(--foreground);font-size:13px;font-variant-numeric:tabular-nums;line-height:1.55;overflow-wrap:anywhere}
+.pb-win-status>summary{font-size:inherit;color:inherit;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px;padding:7px 11px;list-style:none}
+.pb-win-status>summary::-webkit-details-marker{display:none}
+.pb-win-status>summary:focus-visible{outline:2px solid #418d79;border-radius:12px}
+.pb-win-status>summary:after{content:'';margin-left:auto;border:solid currentColor;border-width:0 1.5px 1.5px 0;width:7px;height:7px;transform:rotate(45deg);flex:none}
+.pb-win-status[open]>summary:after{transform:rotate(225deg)}
+.pb-win-brief,.pb-win-name{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;min-width:0}
+.pb-win-name{font-size:14px}
+.pb-win-brief>time,.pb-win-brief>span:not(.pb-win-name){color:color-mix(in srgb,var(--foreground) 25%,var(--muted-foreground))}
+.pb-win-state{padding:1px 8px;border-radius:999px;background:color-mix(in srgb,currentColor 8%,transparent);font-size:12px;font-weight:600}
+.pb-win-status.is-open .pb-win-state{color:color-mix(in srgb,#187b5f 42%,var(--foreground));background:color-mix(in srgb,#16835d 12%,transparent)}
+.pb-win-info{display:grid;gap:6px;margin:0 11px;padding:9px 0 11px;border-top:1px solid var(--border)}
+.pb-win-info p,.pb-win-info ul{margin:0;padding:0}
+.pb-win-info li{display:flex;justify-content:space-between;align-items:baseline;gap:2px 8px;flex-wrap:wrap}
+.pb-win-info li+li{margin-top:3px}
+.pb-win-info li>span:last-child{font-weight:600}
+
+.pb-win-row{min-width:0;margin:10px 0;padding:12px;border:1px solid var(--border,#dedad1);background:var(--card,#fff);border-radius:14px;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.pb-win-editor p{font-size:13px;color:var(--muted-foreground,#666);margin:4px 0}
 .pb-win-editor{min-width:0;max-width:100%;font-size:14px;line-height:1.55}
 .pb-win-editor .pb-win-row{min-inline-size:0;padding:9px}
 .pb-win-row legend{font-weight:700;padding:0 6px}

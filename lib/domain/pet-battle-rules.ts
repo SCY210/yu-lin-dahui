@@ -1,3 +1,5 @@
+import {battleRecovery,woundShare} from './pet-activity-shared';
+export {battleRecovery,battleSpirit,sortieShare,woundShare,woundShareSince,woundHealMs} from './pet-activity-shared';
 import {shanhaiWard,shanhaiWardSince,wardSkill} from './pet-shanhai-ward';
 import {applies,applyStatus,crafted,damageAt,describeDesign,editKey,healAt,studioSince,type CraftedId,type Design,type Recipe,type SkillSheet,type Studio} from './pet-design';
 import {petGrades,petMaxLevel,type ShanhaiKind,type PetStage} from './pet-catalog';
@@ -226,23 +228,10 @@ export const levelGapRule={since:19,perLevel:1.015,cap:20};
 export const levelGap=(mine:number,theirs:number,v:number)=>v<levelGapRule.since?1:levelGapRule.perLevel**Math.max(-levelGapRule.cap,Math.min(levelGapRule.cap,Math.max(1,mine)-Math.max(1,theirs)));
 export const defenseScale=(level:number,v:number)=>v>=defenseAtSince?levelFactor(defenseAtLevel,v)/levelFactor(level,v):1;
 export const maxHp=(stage:FightStage,level:number)=>Math.round(stageHp[stage]*levelFactor(level));
-/** Recovery, as a share of the most it can have: each game it is carried for, a 灵果, a 回春丹. `hour` is the old rate by time
- * (4% an hour), kept for 重伤 from before woundShareSince; by time it now comes back at hourShare (宗主可改，默认 1 小时回满). */
-export const battleRecovery={hour:0.04,game:0.01,fruit:0.15,heal:0.5} as const;
-/** It may set out with at least this share of its 气血. */
-export const sortieShare=0.25;
-/** 重伤 (docs/PET_BATTLE.md): knocked out and 气血 still below this share of its most. Back at it (by time, games, 灵果 or a
- * 回春丹), 重伤 is over; it is the same line as sortieShare, so a pet out of 重伤 may set out again. */
-export const woundShare=0.25;
-/** 重伤 from before this moment ended only with the owner's next activity or a 还魂丹; for an activity from here on it ends
- * when 气血 is back at woundShare, as if by time alone (lib/domain/pet-buffs.ts battleMarks). */
-export const woundShareSince=Date.parse('2026-12-11T00:00:00+01:00');
 /** The 气血 that ends 重伤: woundShare of its most, rounded up, as 气血 is counted in whole points. */
 export const woundLine=(max:number)=>Math.ceil(max*woundShare);
 /** When 气血 `hp` of `max`, recorded at `at`, is back at woundLine by time alone. */
 export const woundHealAt=(hp:number,max:number,at:number,rate:number)=>at+Math.max(0,Math.ceil((woundLine(max)-hp)/(max*rate)*3600000));
-/** A 重伤 from before woundShareSince, with no `heals` recorded, ends by time alone this long after the knock-out. */
-export const woundHealMs=Math.ceil(woundShare/battleRecovery.hour*3600000);
 /** 重伤后休养（2026-12-11 宗主要求）：被打空之后，气血回到上限的这一成（向上取整）之前，别的球友不能挑战它（替补守家也跳过它）。
  * 它自己出过 25% 就能出征，营救也照旧；它自己再打一场，休养就结束。 */
 export const recoverShare=0.5;
@@ -317,8 +306,6 @@ export const loseFine={since:19,coins:5};
 export type BattleRewards={knockout:number;affinity:number;fine:number;winWindows?:import('./pet-win-windows').PetWinWindow[]};
 export const battleRewardRange={knockout:[0,1000],affinity:[0,100],fine:[0,1000]} as const;
 export const fineOf=(winner:{stage:FightStage;level:number},loser:{stage:FightStage;level:number},v:number,coins:number=loseFine.coins)=>v<loseFine.since?0:Math.round(coins*rewardShare(winner,loser,v));
-/** 战意: what winning brings to the next activity. Coins and season points are worked out from the records. */
-export const battleSpirit={companion:2,talent:1.5,seasonPoints:1,affinity:5,knockout:10} as const;
 export const battleLogLimit=10;
 /** Ordinary cooldown after an active sortie or arranged duel, not after passive defense. The owner can change it. */
 export const battleRestMs=battleLimits.restMinutes*60000;

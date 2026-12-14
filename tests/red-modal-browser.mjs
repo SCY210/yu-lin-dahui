@@ -1,5 +1,5 @@
 // Optional local smoke: CHROMIUM=/path/to/chromium node tests/red-modal-browser.mjs
-// Mounts the real battle section, its owner form and blank member fixture. No production backend.
+// 两个分区都挂载真实 ClubEntry。只用虚构账号，不触及线上。
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
@@ -64,7 +64,12 @@ try{
  for(const width of [320,390]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:820,deviceScaleFactor:1,mobile:true});
   for(const late of [false,true]){
-   await send('Page.navigate',{url:turf+(late?'/?late=1':'')});
+   await send('Page.navigate',{url:turf+(late?'/?late=1':'/?page=home')});
+   await wait('document.querySelector("button.club-switch[data-to=pets] i")');
+   assert.deepEqual(await js(dialogs),[],'约场不弹红包或战报');
+   assert.equal(await js('window.mockRedSeen()'),0);
+   assert.equal(await js('document.querySelectorAll("iframe").length'),0);
+   await js('document.querySelector("button.club-switch[data-to=pets]").click()');
    if(late){
     await wait(dialogs+'.includes("你的灵宠挨揍了！")');
     await js('window.mockRedArrive()');

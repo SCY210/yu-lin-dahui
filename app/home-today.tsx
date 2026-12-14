@@ -13,7 +13,7 @@ type Tab='overview'|'rounds'|'fees'|'social';
 /** Home "today": things to do, running activities (one highlighted card each) and activities that just ended. */
 /** onScore: open the activity's rounds at that match with its score form (docs/JUMP_TO_MATCH.md); without it the form
  * opens over home. */
-export default function HomeToday({data,onOpen,onBrowse,hasUnpaid,onScore}:{data:ClubData;onOpen:(eventId:string,tab:Tab,section?:'mine'|'awards')=>void;onBrowse:()=>void;hasUnpaid:boolean;onScore?:(eventId:string,matchId:string)=>void}){
+export default function HomeToday({data,onOpen,onBrowse,hasUnpaid,onScore,renderUpcoming,children}:{data:ClubData;children?:React.ReactNode;renderUpcoming?:(event:ClubData['events'][number])=>React.ReactNode;onOpen:(eventId:string,tab:Tab,section?:'mine'|'awards')=>void;onBrowse:()=>void;hasUnpaid:boolean;onScore?:(eventId:string,matchId:string)=>void}){
  const score=(eventId:string,matchId:string)=>onScore?onScore(eventId,matchId):requestScoreEntry(matchId);
  const [now,setNow]=useState(Date.now);
  useEffect(()=>{
@@ -24,6 +24,9 @@ export default function HomeToday({data,onOpen,onBrowse,hasUnpaid,onScore}:{data
  const name=(id:string)=>data.players.find(p=>p.id===id)?.name??'球友';
  const team=(ids:string[])=>ids.map(name).join(' / ');
  const todos=homeTodos(data,now),live=liveActivities(data,now),ended=recentlyEnded(data,now);
+ // 复用活动页的报名状态、时段容量和详情入口，沿用本页已有的时钟。
+ const upcoming=renderUpcoming?data.events.filter(e=>e.start>now&&!e.deletedAt&&e.status!=='draft'&&e.status!=='cancelled'&&e.status!=='ended')
+  .sort((a,b)=>a.start-b.start).slice(0,2):[];
  const icons={score:ClipboardList,signup:CalendarClock,promoted:UserCheck};
  return <>
   {todos.length>0&&<section className="card home-todos" aria-label="需要你处理">
@@ -44,6 +47,11 @@ export default function HomeToday({data,onOpen,onBrowse,hasUnpaid,onScore}:{data
    {canVote&&!voted?<><p className="hint">比赛结束了，选出本场 MVP 吧。</p><button type="button" className="primary" onClick={()=>onOpen(event.id,'social','awards')}><Trophy size={17} aria-hidden="true"/> 去投 MVP</button></>
     :<button type="button" className="secondary" onClick={()=>onOpen(event.id,isPractice(event)?'overview':'social',isPractice(event)?undefined:'awards')}>{isPractice(event)?'查看练球记录':voted?'已投票 · 看看结果':'查看本场结果'}</button>}
   </section>)}
-  {!todos.length&&!live.length&&!ended.length&&!hasUnpaid&&<section className="card home-quiet"><p>现在没有进行中的活动。</p><button type="button" className="secondary" onClick={onBrowse}>查看全部活动</button></section>}
+  {renderUpcoming&&upcoming.length>0&&<section className="home-next-courts" aria-label="近期球局">
+   <div className="section-title"><h2>近期球局</h2><button type="button" className="ghost" onClick={onBrowse}>全部活动</button></div>
+   {upcoming.map(renderUpcoming)}
+  </section>}
+  {children}
+  {!upcoming.length&&!todos.length&&!live.length&&!ended.length&&!hasUnpaid&&<section className="card home-quiet"><p>现在没有进行中的活动。</p><button type="button" className="secondary" onClick={onBrowse}>查看全部活动</button></section>}
  </>;
 }

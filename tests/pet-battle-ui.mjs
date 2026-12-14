@@ -34,6 +34,40 @@ const buttons=()=>renderer.root.findAllByType('button');
 const button=t=>buttons().find(b=>text(b).includes(t)||String(b.props['aria-label']??'').includes(t));
 const page=()=>text(renderer.toJSON());
 try{
+ // 奖励栏默认收起。摘要用马德里当地日期，含跨周连续开放和秋季两个 02:xx；开场确认仍给全称。
+ {
+  const saved=Date.now;
+  const check=async(at,winWindows,brief,fine=5,items=[pet()])=>{
+   Date.now=()=>Date.parse(at);
+   await mount(React.createElement(PetBattleSection,{data:data(battle({rewards:{winWindows,fine}}),items),open,run,busy:false}));
+   const badge=renderer.root.findByProps({'aria-label':'胜利羽币时段'});
+   assert.equal(badge.type,'details');assert.ok(!badge.props.open);
+   assert.equal(text(badge.findByType('summary')),brief);
+   assert.match(text(badge),/按服务器开场时间判断/);
+   assert.match(text(badge),/时段外仍可斗法，不发胜利羽币/);
+   assert.equal(text(badge).includes('出征输了仍按规则扣款'),fine>0);
+   return badge;
+  };
+  try{
+   const daily=[{days:[1,2,3,4,5,6,7],start:'18:00',end:'24:00'}];
+   const bar=await check('2026-12-14T17:00Z',daily,'胜利羽币开放中至 12月15日 00:00');
+   assert.match(text(bar),/每周时段 · 马德里时间每天18:00–24:00/);
+   assert.match(bar.findByType('summary').props['aria-label'],/胜利羽币 · 开放中。结束：.*00:00（马德里）/);
+   assert.equal(bar.findByType('time').props.dateTime,'2026-12-14T23:00:00.000Z');
+   await act(()=>buttons().find(x=>text(x)==='挑战').props.onClick());
+   assert.match(forms.at(-1).description,/胜利羽币 · 开放中。结束：.*00:00（马德里）/);
+   forms.length=0;
+   await check('2026-12-14T23:00Z',daily,'胜利羽币未开放下次 18:00',0);
+   await check('2026-12-13T22:02Z',[{days:[7],start:'23:00',end:'24:00'},{days:[1],start:'00:00',end:'00:30'}],'胜利羽币开放中至 12月14日 00:30');
+   await check('2026-12-14T12:00Z',[{...daily[0],start:'00:00'}],'胜利羽币开放中全天');
+   await check('2026-12-14T12:00Z',[],'胜利羽币尚未配置',5,[]);
+   const shift=[{days:[7],start:'02:15',end:'02:45'}];
+   await check('2026-03-29T00:50Z',shift,'胜利羽币未开放下次 4月5日 02:15');
+   await check('2026-10-25T00:20Z',shift,'胜利羽币开放中至 02:45（夏令时）');
+   await check('2026-10-25T00:45Z',shift,'胜利羽币未开放下次 02:15（冬令时）');
+   await check('2026-10-25T01:20Z',shift,'胜利羽币开放中至 02:45（冬令时）');
+  }finally{Date.now=saved}
+ }
  // 选宠、对手与最后确认用同一速度；不把旧数据缺失的对手速度猜成基础速度。
  {
   const b=battle();b.opponents=[{...b.opponents[0],speed:9.2}];
@@ -240,7 +274,7 @@ try{
   reviveTargets:[{playerId:'q2',name:'乙',pets:1,hurt:0,wounded:0}],
   boostTargets:[{playerId:'q2',petId:'a',player:'乙',name:'绒绒',stage:'baby',level:1}]}));
  await tools(completeTools);
- const toolNames=['全宗斗法与光顾','出征次数、冷却和回血','暂停斗法资格','恢复斗法资格（0）','斗法奖励','落羽潭奖励','暮羽开放时段','山海试炼奖励','灵宠道具价格','恢复球友灵宠','提升球友灵宠','技能调校','秘术制作器','赏赐全员回满','重置出征和防守次数'];
+ const toolNames=['全宗斗法与光顾','出征次数、冷却和回血','暂停斗法资格','恢复斗法资格（0）','斗法奖励','落羽潭奖励','暮羽开放时段','山海试炼奖励','剧情参与记录','灵宠道具价格','恢复球友灵宠','提升球友灵宠','技能调校','秘术制作器','赏赐全员回满','重置出征和防守次数'];
  assert.equal(text(button('宗主工具')),'宗主工具收起','标题不再挤入全部功能的说明');
  assert.ok(!page().includes('宗主：'),'面板内不重复显示宗主前缀');
  assert.deepEqual(buttons().slice(1).map(b=>(b.props['aria-label']??text(b)).replace(/^宗主：/,'')),toolNames);
@@ -268,7 +302,7 @@ try{
  const cleared=dField.control([],()=>{});assert.deepEqual(cleared.props.value,[]);
  assert.equal(dField.control(null,()=>{}).props.value[0].start,'12:00');
  await act(()=>renderer.update(React.createElement(PetOwnerTools,{data:completeTools,open,busy:true})));
- for(const name of toolNames)assert.equal(!!button(name).props.disabled,!['全宗斗法与光顾','技能调校','秘术制作器'].includes(name),'保存期间保留原按钮状态：'+name);
+ for(const name of toolNames)assert.equal(!!button(name).props.disabled,!['全宗斗法与光顾','剧情参与记录','技能调校','秘术制作器'].includes(name),'保存期间保留原按钮状态：'+name);
  await act(()=>button('宗主工具').props.onClick());
  assert.equal(buttons().length,1,'收起后不留下可操作按钮');
  await mount(React.createElement(PetBattleSection,{data:data(battle({owner:true})),open,run,busy:false}));

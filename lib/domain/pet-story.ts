@@ -3,7 +3,7 @@ import {battleRulesVersion,petDefense,petMaxHp,type SkillId,type FightStage,type
 import {duelWaitingFor,readySkills,type DuelFighter} from './pet-duel-rules';
 import {battleInfo} from './pet-trial';
 import {manualFight,type ManualMove} from './pet-manual-battle';
-import {storyNodes,storyStart,storyCoins} from './pet-story-script';
+import {storyNodes,storyStart,storyCoins,type StoryNode} from './pet-story-script';
 
 export const storyInput=z.discriminatedUnion('type',[
  z.object({type:z.literal('continue'),rev:z.number().int().nonnegative().safe()}).strict(),
@@ -16,8 +16,13 @@ export const storyInput=z.discriminatedUnion('type',[
 ]);
 export type StoryInput=z.infer<typeof storyInput>;
 type Attempt={seed:number;version:number;ours:DuelFighter[];theirs:DuelFighter[];moves:ManualMove[]};
-export type StoryState={version:1;rev:number;node:string;clues:string[];found?:string[];branch?:'witness'|'record'|'sealed';mistakes?:number;hint?:string;losses:number;attempt?:Attempt;last?:{win:boolean;text:string};claimed?:true};
-export const initialStory=():StoryState=>({version:1,rev:0,node:storyStart,clues:[],losses:0});
+export type StoryState={version:1;rev:number;node:string;clues:string[];found?:string[];branch?:'witness'|'record'|'sealed';mistakes?:number;hint?:string;losses:number;attempt?:Attempt;last?:{win:boolean;text:string};claimed?:true;startedAt?:number;finishedAt?:number};
+export const initialStory=(start=storyStart):StoryState=>({version:1,rev:0,node:start,clues:[],losses:0});
+export function stampStory(previous:StoryState,next:StoryState,now:number){
+ if(previous.rev===0&&previous.startedAt===undefined)next.startedAt=now;
+ if(previous.node!=='done'&&next.node==='done'&&next.finishedAt===undefined)next.finishedAt=now;
+ return next;
+}
 type Kind=DuelFighter['kind'];
 const kits:Partial<Record<Kind,SkillId[]>>={
  fire:['foxfire','ember','sanmei','pojun'],qing:['gust','breeze','tailwind','pojun'],water:['veil','surge','nourish','xuanbing'],turtle:['coil','mountain','budong','pojun'],
@@ -55,15 +60,15 @@ function open(spec:Spec,s:StoryState,seed:number):Attempt{
   theirs:spec.theirs.map(([k,n,h,b],i)=>pet(k,n,20,'npc',i,'ascend',h,b))};
 }
 const run=(a:Attempt)=>manualFight(a.ours,a.theirs,a.seed,a.version,a.moves);
-const info=(s:StoryState)=>storyNodes[s.node];
-const has=(s:StoryState,ids?:string[])=>!ids||ids.every(id=>s.found?.includes(id)||!!storyNodes[id]?.clue&&s.clues.includes(storyNodes[id].clue!));
-function visit(s:StoryState,to:string){
+type StoryGraph=Readonly<Record<string,StoryNode>>;
+const has=(nodes:StoryGraph,s:StoryState,ids?:string[])=>!ids||ids.every(id=>s.found?.includes(id)||!!nodes[id]?.clue&&s.clues.includes(nodes[id].clue!));
+function visit(nodes:StoryGraph,s:StoryState,to:string){
  s.node=to;delete s.attempt;delete s.last;delete s.hint;delete s.mistakes;s.losses=0;
- const clue=info(s)?.clue;if(clue&&!s.clues.includes(clue))s.clues.push(clue);
+ const clue=nodes[s.node]?.clue;if(clue&&!s.clues.includes(clue))s.clues.push(clue);
  if(clue){const found=s.found??=[];if(!found.includes(to))found.push(to)}
 }
-export function stepStory(previous:StoryState,cmd:StoryInput,seed:()=>number){
- const s=structuredClone(previous),node=info(s);
+export function stepStory(previous:StoryState,cmd:StoryInput,seed:()=>number,nodes:StoryGraph=storyNodes){
+ const s=structuredClone(previous),node=nodes[s.node];
  if(!node)throw Error('剧情存档无法读取');
  if(cmd.type==='claim'&&s.claimed)return s;
  if(cmd.rev!==s.rev)throw Error('剧情进度已变化，请同步后继续');
@@ -72,18 +77,18 @@ export function stepStory(previous:StoryState,cmd:StoryInput,seed:()=>number){
   const r=run(attempt);
   if(!r.end)return;
   const win=r.end.winner===0;
-  if(win)visit(s,node.next!);else{delete s.attempt;s.losses++}
+  if(win)visit(nodes,s,node.next!);else{delete s.attempt;s.losses++}
   s.last={win,text:win?'借宠已收回，下一幕已解锁。':'借宠已收回。可以重试；不会扣出征次数、正式气血或羽币。'};
  }
  switch(cmd.type){
-  case 'continue':if(!node.next||node.fight||node.choices)fail();visit(s,node.next!);break;
+  case 'continue':if(!node.next||node.fight||node.choices)fail();visit(nodes,s,node.next!);break;
   case 'choose':{
    const choice=node.choices?.find(x=>x.id===cmd.choice);if(!choice)fail();
-   if(!has(s,choice?.requires))throw Error(choice?.missing??'还缺一项证据');
+   if(!has(nodes,s,choice?.requires))throw Error(choice?.missing??'还缺一项证据');
    if(choice?.wrong){s.hint=choice.wrong;s.mistakes=(s.mistakes??0)+1;break}
    if(!choice?.to)fail();
    if(choice?.branch){if(s.branch)fail();s.branch=choice.branch}
-   visit(s,choice!.to!);break;
+   visit(nodes,s,choice!.to!);break;
   }
   case 'begin':
    if(!node.fight||s.attempt)fail();
@@ -102,8 +107,8 @@ export function stepStory(previous:StoryState,cmd:StoryInput,seed:()=>number){
  }
  s.rev++;return s;
 }
-export function viewStory(s:StoryState){
- const node=info(s);
+export function viewStory(s:StoryState,nodes:StoryGraph=storyNodes,reward=storyCoins){
+ const node=nodes[s.node];
  const fight=s.attempt?run(s.attempt):null;
  const a=fight?.sides[0],b=fight?.sides[1];
  const roster=(side:NonNullable<typeof a>)=>side.pets.map(x=>({name:x.name,kind:x.f.kind,species:battleInfo(x.f.kind)?.label??x.f.kind,hp:x.hp,max:x.f.max}));
@@ -116,8 +121,8 @@ export function viewStory(s:StoryState){
  const receipt=s.branch==='sealed'?'你选择先公开案号、密封署名。':s.branch==='record'?'你选择让两岸先看见卷宗。':s.branch==='witness'?'你选择先接证人上岸。':undefined;
  const lines=s.node==='done'&&receipt?[...node.lines,receipt]:node.lines;
  return {rev:s.rev,node:s.node,chapter:node.chapter,title:node.title,lines,done:s.node==='done',clues:s.clues,branch:s.branch,
-  hint:s.hint,last:s.last,reward:storyCoins,claimed:!!s.claimed,losses:s.losses,battle,
+  hint:s.hint,last:s.last,reward,claimed:!!s.claimed,losses:s.losses,battle,
   canContinue:!!node.next&&!node.fight&&!node.choices,canBegin:!!node.fight&&!s.attempt,tactic:node.fight?encounters[node.fight].hint:undefined,
-  court:node.court,options:node.choices?.map(c=>({id:c.id,label:c.label,...(!has(s,c.requires)?{locked:c.missing??'还缺一项证据'}:{})}))??[]};
+  court:node.court,options:node.choices?.map(c=>({id:c.id,label:c.label,...(!has(nodes,s,c.requires)?{locked:c.missing??'还缺一项证据'}:{})}))??[]};
 }
 export type StoryView=ReturnType<typeof viewStory>;

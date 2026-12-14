@@ -47,7 +47,7 @@ export default function PetDungeonHub({data,busy,run,selected,exit,legacy}:Props
   last.current=scene;
  },[scene]);
  const cards:[Scene,string,boolean?][]=[
-  ['story','开篇试玩 · 免费借用灵宠'],
+  ['story','第一卷 · 六章新故事，免费借宠'],
   ['daily','查看时段，借宠挑战三处秘境'],
   ['weekly',!pets.battle||!weekly?'本周试炼暂不可用':weekly.claimed?'本周已领奖，可再次挑战':weekly.cleared?'已通关，首通奖励待领取':'每周一换新，借宠组队闯关',!pets.battle||!weekly],
   ['tarn',pets.battle?'探索五境，收集月羽换道具':'暂不可用，请稍后再试',!pets.battle],

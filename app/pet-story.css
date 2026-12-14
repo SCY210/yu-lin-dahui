@@ -134,3 +134,10 @@
 .story-preview-log{padding-left:1rem;font-size:.86rem}
 
 .story-legacy-link{justify-self:start;min-height:44px;margin:.45rem 0 0;font-size:.81rem;text-decoration:underline;text-underline-offset:.2em}
+.story-volume-prize{grid-column:1/-1;border:1px solid color-mix(in srgb,currentColor 22%,transparent);
+ border-radius:.6rem;padding:.45rem .65rem;margin:0 0 .45rem;font-size:.81rem}
+.story-volume-prize p{margin:.16rem 0 0}
+.story-volume-prize button{min-height:44px;margin-top:.25rem}
+.story-volume-aim{font-size:.84rem;margin:.32rem 0 .48rem;color:#ffe9ad}
+.story-volume-aim b{margin-inline-end:.28rem}
+.story-alternate-links{display:flex;flex-wrap:wrap;gap:.45rem .75rem;align-items:center}

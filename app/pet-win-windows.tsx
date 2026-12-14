@@ -12,19 +12,35 @@ export const invalidWinWindows=(value:unknown)=>!!winWindowProblem(asRows(value)
 
 function status(rows:PetWinWindow[],at:number){
  const {open,next}=winWindowStatus(rows,at);
- const title=!rows.length?'胜利羽币 · 尚未配置':open?'胜利羽币 · 开放中':'胜利羽币 · 未开放';
+ const state=!rows.length?'尚未配置':open?'开放中':'未开放';
+ const title='胜利羽币 · '+state;
  const note=next?(open?'结束：':'下次开放：')+madrid.format(next)+'（马德里）':open?'全天开放（马德里时间）':'宗主设置时段后才发放。';
- return {title,note,open,next};
+ return {title,state,note,open,next};
 }
 export function winPrompt(rows:PetWinWindow[]|undefined,fine=5){
  const current=status(rows??empty,Date.now());
  return current.title+'。'+current.note+' 按服务器开场时间判断；时段外不发胜利羽币，'+(fine?'出征输了仍按规则扣款。':'当前出征输了不扣款。');
 }
 
+// 不用“明天”：面板只在时段边界刷新，跨零点后绝对日期仍准确。
+const localParts=(at:number)=>Object.fromEntries(madrid.formatToParts(at).map(p=>[p.type,p.value]));
+function briefTime(now:number,next:number){
+ const today=localParts(now),end=localParts(next);
+ const date=end.month===today.month&&end.day===today.day?'':end.month+'月'+end.day+'日 ';
+ // 马德里秋季拨慢时钟时有两个 02:xx，用相邻小时区分，不改变服务器时段。
+ let suffix='';
+ if(end.hour==='02'){
+  if(localParts(next+3600000).hour===end.hour)suffix='（夏令时）';
+  else if(localParts(next-3600000).hour===end.hour)suffix='（冬令时）';
+ }
+ return date+end.hour+':'+end.minute+suffix;
+}
+
 /** 时段本身随宗门版本发送；客户端只在下一个边界或重新可见时重算，不让每次轮询多查一次。 */
 export function WinWindowBadge({rows=empty,fine=5}:{rows?:PetWinWindow[];fine?:number}){
  const [now,setNow]=useState(()=>Date.now());
  const current=useMemo(()=>status(rows,now),[rows,now]);
+ const brief=useMemo(()=>current.next===null?null:briefTime(now,current.next),[now,current.next]);
  useEffect(()=>{
   if(!rows.length||typeof document==='undefined')return;
   const refresh=()=>setNow(Date.now());
@@ -32,14 +48,23 @@ export function WinWindowBadge({rows=empty,fine=5}:{rows?:PetWinWindow[];fine?:n
   document.addEventListener('visibilitychange',refresh);
   return ()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',refresh)};
  },[current.next,rows,now]);
- return <aside className={'pb-win-status'+(current.open?' is-open':'')} aria-label="胜利羽币时段">
-  <div role="status"><strong>{current.title}</strong><small>{current.note}</small></div>
-  <p>按开场时间。时段外仍可斗法，不发胜利羽币{fine?'，出征输了仍按规则扣款':''}。</p>
-  {rows.length>0&&<details><summary>每周时段 · 马德里时间</summary>
-   {rows.map((r,i)=><div key={i}>{r.days.length===7?'每天':'周'+r.days.map(dayName).join('、')} {r.start}–{r.end}</div>)}
-   <small>含开始，不含结束。时段内照常结算，不设每日羽币上限。</small>
-  </details>}
- </aside>;
+ return <details className={'pb-win-status'+(current.open?' is-open':'')} aria-label="胜利羽币时段">
+  <summary aria-label={current.title+'。'+current.note}>
+   <span className="pb-win-brief" role="status" aria-atomic="true">
+    <span className="pb-win-name"><strong>胜利羽币</strong><span className="pb-win-state">{current.state}</span></span>
+    {current.next!==null?<time dateTime={new Date(current.next).toISOString()} title={current.note}>
+     {current.open?'至 ':'下次 '}{brief}
+    </time>:current.open&&<span>全天</span>}
+   </span>
+  </summary>
+  <div className="pb-win-info">
+   {rows.length>0?<><strong>每周时段 · 马德里时间</strong>
+    <ul>{rows.map((r,i)=><li key={i}><span>{r.days.length===7?'每天':'周'+r.days.map(dayName).join('、')}</span><span>{r.start}–{r.end}</span></li>)}</ul>
+    <p>按服务器开场时间判断，含开始、不含结束。时段内照常结算，不设每日羽币上限。</p>
+   </>:<p>宗主设置时段后才发放，按服务器开场时间判断。</p>}
+   <p>时段外仍可斗法，不发胜利羽币{fine?'，出征输了仍按规则扣款':''}。</p>
+  </div>
+ </details>;
 }
 
 export function WinWindowsEditor({value,onChange,onResetDungeon}:{value:unknown;onChange:(rows:PetWinWindow[])=>void;onResetDungeon?:()=>void}){

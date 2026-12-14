@@ -34,6 +34,7 @@ import './pet-duel.css';
 const PetGardenDialog=lazy(()=>import('./pet-garden'));
 const Practice=lazy(()=>import('./pet-practice'));
 const SkillStudio=lazy(()=>import('./pet-studio'));
+const StoryLogs=lazy(()=>import('./pet-story-logs'));
 const ClubOverview=lazy(()=>import('./pet-overview'));
 import {useMinuteClock} from './use-minute-clock';
 import './pet-battle.css';
@@ -436,7 +437,7 @@ function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;ope
   {key:'coins',label:'首次通关奖励（羽币，0 为无奖励）',type:'number',min:0,max:weeklyMaxCoins,step:1},
  ],v=>({coins:Number(v.coins)}),'只影响保存后首次通关的球友；已通关的按原有奖励领取。与正式斗法、落羽潭和暮羽异闻奖励独立。');
  const [studio,setStudio]=useState<'native'|'new'|null>(null);
- const [editTarn,setEditTarn]=useState(false);
+ const [editTarn,setEditTarn]=useState(false),[storyLogs,setStoryLogs]=useState(false);
  const [overview,setOverview]=useState(false),[peek,setPeek]=useState<Log|null>(null);
  return <>
   <Fold label={<><OwnerMark icon="crown" size={18}/>宗主工具</>} className="pb-owner-fold">
@@ -454,7 +455,10 @@ function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;ope
      <OwnerAction icon="pond" expanded={editTarn} disabled={busy} onClick={()=>{setStudio(null);setEditTarn(!editTarn)}}>落羽潭奖励</OwnerAction>
     </div>
     <OwnerAction icon="pond" disabled={busy} onClick={dungeon}>暮羽开放时段</OwnerAction>
-    <OwnerAction icon="trophy" disabled={busy} onClick={weeklyReward}>山海试炼奖励</OwnerAction>
+    <div className="pb-owner-pair">
+     <OwnerAction icon="trophy" disabled={busy} onClick={weeklyReward}>山海试炼奖励</OwnerAction>
+     <OwnerAction icon="scroll" onClick={()=>setStoryLogs(true)}>剧情参与记录</OwnerAction>
+    </div>
     {editTarn&&<Deferred><TarnEditor key={data.treasureShop.pets.tarnRewards?.revision??0} saved={data.treasureShop.pets.tarnRewards} exchange={data.treasureShop.pets.tarnExchange} open={open} busy={busy} close={()=>setEditTarn(false)}/></Deferred>}
    </div>
    <div className="pb-owner-group" role="group" aria-label="灵宠与技能">
@@ -476,6 +480,7 @@ function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;ope
     <OwnerAction kind="reset" icon="reset" disabled={busy} onClick={reset}>重置出征和防守次数</OwnerAction>
    </div>
   </Fold>
+  {storyLogs&&<Deferred><StoryLogs key={data.me.id} accountId={data.me.id} close={()=>setStoryLogs(false)}/></Deferred>}
   {overview&&battle.overview&&<Deferred><ClubOverview view={battle.overview} onClose={()=>setOverview(false)} onReplay={log=>{setOverview(false);setPeek(log)}}/></Deferred>}
   {peek&&(peek.team?<TeamReplay log={peek} onClose={()=>{setPeek(null);setOverview(true)}}/>:<BattleReplay log={peek} onClose={()=>{setPeek(null);setOverview(true)}}/>)}
  </>;

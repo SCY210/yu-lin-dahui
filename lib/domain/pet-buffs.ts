@@ -1,6 +1,6 @@
 import type {PetCarry,PetHolding,PetKind,PetRecord,PetStage} from './pet-catalog';
 import {activeCapture} from './pet-capture-rules';
-import {woundHealMs,woundShareSince} from './pet-battle-rules';
+import {woundHealMs,woundShareSince} from './pet-activity-shared';
 
 /** 灵宠增益 (docs/PETS.md). Only the pet a member carried when an activity started counts, and only once it has
  * hatched. Everything is replayed from the records like the points themselves, so a corrected score moves it too.

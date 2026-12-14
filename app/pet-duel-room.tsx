@@ -11,6 +11,7 @@ import {moveElementSince,strikeElements,plateName,baizeBook,atlasWard,breaksAtla
 import {duelBattleElement,readySkills,type DuelFighter,type DuelMove,type DuelState} from '../lib/domain/pet-duel-rules';
 import {duelEndText,duelStepText} from '../lib/client/pet-duel';
 import {holdReplayOpen} from '../lib/client/pet-news';
+import {useDialogHistory} from '../lib/client/club-navigation-react';
 import {PetMark} from './pet-mark';
 import {BattleSpeed,DuelStage} from './pet-duel-stage';
 import './pet-duel.css';
@@ -30,6 +31,9 @@ export default function PetDuelRoomDialog({duelId,onClose,onDone}:{duelId:string
  const [view,setView]=useState<RoomView|null>(null),[error,setError]=useState(''),[lost,setLost]=useState(false),[order,setOrder]=useState<string[]>([]);
  const [skew,setSkew]=useState(0),[now,setNow]=useState(()=>Date.now());
  const socket=useRef<WebSocket|null>(null),over=useRef(false),done=useRef(false);
+ // 等人时允许直接返回约场，交手中须走“离开”的二次确认，不能被手机返回键静默断线。
+ // 结果回执抵达前也保留连接。只拦系统返回，不更改倒计时、超时判定或显式退出。
+ useDialogHistory(!!view&&view.phase!=='waiting'&&(view.phase!=='over'||!view.settled),undefined,true);
  useEffect(()=>holdReplayOpen(),[]);
  useEffect(()=>{const id=setInterval(()=>setNow(Date.now()),250);return ()=>clearInterval(id)},[]);
  useEffect(()=>{

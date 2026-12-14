@@ -20,11 +20,13 @@ import {useMinuteClock} from './use-minute-clock';
 import {usePetLandscape} from './use-pet-landscape';
 import './pet-home.css';
 import './pet-landscape.css';
+import {BookOpen,Coins,Mountain,ShoppingBag,Swords} from 'lucide-react';
+import './pet-portals.css';
 
 /** 灵宠 (docs/PETS.md): the member's eggs and pets. The 3D stage is public/lingchong/stage.html in an iframe; it sends
  * care, warming and hatching back by postMessage and the server checks every one of them (lib/domain/pets.ts). */
 export type PetRun=(action:string,payload:Record<string,unknown>)=>Promise<unknown>;
-type Props={data:ClubData;open:CardContext['open'];run:PetRun;busy?:boolean};
+type Props={data:ClubData;open:CardContext['open'];run:PetRun;busy?:boolean;onTreasure?:()=>void};
 type PetsView=ClubData['treasureShop']['pets'];
 type Pet=PetsView['items'][number];
 const count=(n:number)=>new Intl.NumberFormat('zh-CN').format(n);
@@ -282,13 +284,13 @@ function PetBuffs({kind,stage}:{kind:string;stage:Exclude<PetStage,'egg'>}){
 type Tab='pet'|'storage'|'battle'|'shop'|'book';
 /** The 灵宠园 page: the stage and the pet in view on top; under it one tab at a time — the bag, storage, 斗法 and
  * the shop — so the things used every day fit on one phone screen. 斗法 opens by itself when there is news. */
-export function PetHome({data,open,run,busy=false}:Props){
+export function PetHome({data,open,run,busy=false,onTreasure}:Props){
  const pets=data.treasureShop.pets,queue=useQueue(run),[viewId,setViewId]=useState<string|null>(null);
  const pet=pickView(pets,viewId),grown=useRef(new Set<string>());
  // battles fought against this member while away, or a pet of theirs away in 羁押: 斗法 is the tab shown first
  // a duel under way (back after a reload while in its room) shows 斗法 first too
  // asked for from elsewhere (the 首领战 banner and its intro, lib/client/pet-tab.ts): 斗法
- const [tab,setTab]=useState<Tab>(()=>takePetTab()==='battle'||battleNews(pets.battle)||pets.battle?.duel?.current?.status==='accepted'?'battle':'pet');
+ const [tab,setTab]=useState<Tab>(()=>takePetTab()==='battle'||battleNews(pets.battle)||pets.battle?.duel?.current||pets.battle?.manual?'battle':'pet');
  const [hubActor,setHubActor]=useState<string|null>(null),hubButton=useRef<HTMLButtonElement>(null),returnToHubButton=useRef(false);
  const unclaimedTrial=pets.weeklyTrial?.cleared&&!pets.weeklyTrial.claimed;
  const hubOpen=hubActor!==null&&hubActor===(data.me?.id??'');
@@ -310,6 +312,8 @@ export function PetHome({data,open,run,busy=false}:Props){
   ['shop','商店',null],['book','图鉴',null]];
  const shown=tabs.some(([k])=>k===tab)?tab:'pet';
  const {mode:screenMode,wide,canExpand,button:screenButton,body,toggle:toggleLandscape,expand}=usePetLandscape(shown);
+ const dungeon=<button type="button" className="secondary pet-dungeon-entry" ref={hubButton} aria-haspopup="dialog"
+  aria-describedby={unclaimedTrial?'pet-hub-reward':undefined} onClick={()=>setHubActor(data.me?.id??'')}>{!wide&&<Mountain aria-hidden="true" size={23}/>}副本</button>;
  const [guide,setGuide]=useState(false),[Guide,setGuideView]=useState<ComponentType|null>(null),[guideError,setGuideError]=useState(false);
  const guideEntry=useRef<HTMLButtonElement>(null),guideTitle=useRef<HTMLHeadingElement>(null),entryFocus=useRef(false);
  const loadGuide=()=>{
@@ -331,12 +335,12 @@ export function PetHome({data,open,run,busy=false}:Props){
  {unclaimedTrial&&<span hidden id="pet-hub-reward">每周山海试炼有待领取的奖励</span>}
  <div className="pet-home" hidden={guide}>
   <div className="pet-guide-entry">
-   {wide&&<select className="pet-section-picker" aria-label="切换灵宠页面" value={shown} onChange={e=>setTab(e.target.value as Tab)}>
+   {wide&&<select className="pet-section-picker" aria-label="切换灵宠页面" value={shown} onChange={e=>e.target.value==='treasure'?onTreasure?.():setTab(e.target.value as Tab)}>
     {tabs.map(([k,name])=><option key={k} value={k}>{name}{k==='storage'&&pets.storage?.length?' · '+pets.storage.length:
      k==='battle'&&battle?.unseen?' · '+battle.unseen+' 条新战报':k==='battle'&&away?' · 有灵宠被羁押':''}</option>)}
+    {onTreasure&&<option value="treasure">宝阁</option>}
    </select>}
-   <button type="button" className="secondary pet-dungeon-entry" ref={hubButton} aria-haspopup="dialog"
-    aria-describedby={unclaimedTrial?'pet-hub-reward':undefined} onClick={()=>setHubActor(data.me?.id??'')}>副本</button>
+   {wide?dungeon:<span className="pet-home-coins" title="囊中羽币"><Coins size={16} aria-hidden="true"/>{count(data.treasureShop.balance)} 羽币</span>}
    <button type="button" className="secondary" ref={guideEntry} onClick={openGuide} aria-label="灵宠新手教程">{wide?'教程':'灵宠新手教程'}</button>
    {wide&&canExpand&&<button type="button" className="secondary" onClick={expand}>全屏</button>}
    <button type="button" className="secondary pet-landscape-toggle" ref={screenButton} onClick={toggleLandscape}>
@@ -356,7 +360,17 @@ export function PetHome({data,open,run,busy=false}:Props){
   </div>}
   <div className="pet-body" ref={body}>
    {pets.canClaim&&<div className="pet-card pet-claim"><span className="pet-dot gold" aria-hidden="true"/><div><b>领取灵蛋 <em>免费</em></b><small>每人一颗，从{drawNames}里随机。{storageFull(pets)?'仓库满了，请先腾出一格。':'灵蛋放进仓库，孵化巢空着就直接开始孵。'}</small></div><button type="button" className="primary" disabled={busy||storageFull(pets)} onClick={claim}>{storageFull(pets)?'仓库已满':'领取'}</button></div>}
-   {!wide&&<div className="pet-tabs" role="tablist" aria-label="灵宠园">{tabs.map(([k,name,extra])=><button type="button" role="tab" key={k} aria-selected={shown===k} onClick={()=>setTab(k)}>{name}{extra}</button>)}</div>}
+   {!wide&&<>
+    <div className="pet-tabs pet-portals" role="tablist" aria-label="灵宠园">
+     {tabs.map(([k,name,extra])=><button type="button" role="tab" data-pet-tab={k} key={k} aria-selected={shown===k} onClick={()=>setTab(k)}>
+      {k==='book'?<BookOpen size={23} aria-hidden="true"/>:k==='battle'?<Swords size={23} aria-hidden="true"/>:null}{name}{extra}
+     </button>)}
+    </div>
+    <div className="pet-destinations">
+     {dungeon}
+     {onTreasure&&<button type="button" className="pet-treasury" onClick={onTreasure}><ShoppingBag aria-hidden="true" size={23}/>宝阁</button>}
+    </div>
+   </>}
    <div className="pet-pane" role={wide?'region':'tabpanel'} aria-label={tabs.find(([k])=>k===shown)?.[1]}>
     {shown==='pet'&&<PetSupport pets={pets} open={open} busy={busy}/>}
     {shown==='pet'&&<RingStrip pets={pets} pet={pet} battle={battle} view={view} open={open} busy={busy}/>}
@@ -590,7 +604,7 @@ function DeskPetSwitch({items}:{items:Pet[]}){
  const [on,setOn]=useState(true),[pick,setPick]=useState('');
  useEffect(()=>{const sync=()=>{setOn(deskPetShown());setPick(deskPetPick())};sync();addEventListener(deskPetEvent,sync);return()=>removeEventListener(deskPetEvent,sync)},[]);
  const cur=deskPetOf(items,pick);
- return <div className="pet-card pet-desk">{cur&&cur.stage!=='egg'?<PetMark kind={cur.kind} stage={cur.stage} size="ring"/>:<span className="pet-dot gold" aria-hidden="true"/>}<div><b>桌宠</b><small>在每个页面走来走去：点它打招呼，按住抚摸，拖着走。灵蛋也能当。</small>
+ return <div className="pet-card pet-desk">{cur&&cur.stage!=='egg'?<PetMark kind={cur.kind} stage={cur.stage} size="ring"/>:<span className="pet-dot gold" aria-hidden="true"/>}<div><b>桌宠</b><small>在宝阁陪你逛。点它打招呼，按住抚摸，拖着走。灵蛋也能当。</small>
   {items.length>1&&<label className="pet-desk-pick">当桌宠的<select value={cur?.id??''} onChange={e=>setDeskPetPick(e.target.value)}>{items.map(p=><option key={p.id} value={p.id}>{title(p)} · {petStageNames[p.stage]}{p.carried?'（携带中）':''}</option>)}</select></label>}
  </div><button type="button" className="secondary" aria-pressed={on} onClick={()=>setDeskPetShown(!on)}>{on?'收起':'放出来'}</button></div>;
 }

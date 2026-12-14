@@ -6,7 +6,7 @@ import {petHatchGames,petInfo} from '../lib/domain/pet-catalog';
 import type {PetRun} from './pet-home';
 import './desk-pet.css';
 
-/** 桌宠 (docs/PETS.md): one of the player's pets, or an egg, wanders the screen on every page except 灵宠园, where the
+/** 桌宠 (docs/PETS.md): one of the player's pets, or an egg, wanders the screen in the game shop, not on court pages or 灵宠园, where the
  * big stage already shows it, and goes back to the bottom bar to doze. By default it is the carried pet; with several, the player picks one. The 3D drawing is public/lingchong/desk.html in a small iframe that ignores the pointer; this
  * component owns position and behaviour and sends the iframe what to do. Tap: it hops and says a line; hold: it is
  * stroked; drag: it is carried and dropped; the bubble offers 灵宠园 and 收起. Taps and strokes count as care, sent a few

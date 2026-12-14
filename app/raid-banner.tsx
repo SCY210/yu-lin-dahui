@@ -5,7 +5,7 @@ import {raidProject,type RaidGo} from '../lib/domain/pet-raid-rules';
 import {hideRaid,useRaidHidden} from '../lib/client/raid-hidden';
 import './raid-banner.css';
 
-/** 白泽降临 strip at the top of every page while the 首领战 is on (docs/PET_RAID.md), and for a day after 白泽 falls the
+/** 白泽降临 strip at the top of the game area while the 首领战 is on (docs/PET_RAID.md), and for a day after 白泽 falls the
  * news of who came first. Tapping it opens the 首领战. The 气血 shown is worked out on the clock like the 首领战 card. */
 type RaidView=ClubData['treasureShop']['pets']['battle']['raid'];
 export default function RaidBanner({raid:view,name,onOpen}:{raid:RaidView|undefined;name:(id:string)=>string;onOpen:()=>void}){

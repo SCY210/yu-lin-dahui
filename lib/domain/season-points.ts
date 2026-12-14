@@ -1,5 +1,5 @@
 import type {RatedGame} from './realm-rating';
-import {battleSpirit} from './pet-battle-rules';
+import {battleSpirit} from './pet-activity-shared';
 import {month,type Match} from './types';
 import {rankingQuarter} from '../ranking-quarter';
 
