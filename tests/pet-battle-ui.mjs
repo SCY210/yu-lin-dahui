@@ -240,7 +240,7 @@ try{
   reviveTargets:[{playerId:'q2',name:'乙',pets:1,hurt:0,wounded:0}],
   boostTargets:[{playerId:'q2',petId:'a',player:'乙',name:'绒绒',stage:'baby',level:1}]}));
  await tools(completeTools);
- const toolNames=['全宗斗法与光顾','出征次数、冷却和回血','暂停斗法资格','恢复斗法资格（0）','斗法奖励','落羽潭奖励','暮羽开放时段','灵宠道具价格','恢复球友灵宠','提升球友灵宠','技能调校','秘术制作器','赏赐全员回满','重置出征和防守次数'];
+ const toolNames=['全宗斗法与光顾','出征次数、冷却和回血','暂停斗法资格','恢复斗法资格（0）','斗法奖励','落羽潭奖励','暮羽开放时段','山海试炼奖励','灵宠道具价格','恢复球友灵宠','提升球友灵宠','技能调校','秘术制作器','赏赐全员回满','重置出征和防守次数'];
  assert.equal(text(button('宗主工具')),'宗主工具收起','标题不再挤入全部功能的说明');
  assert.ok(!page().includes('宗主：'),'面板内不重复显示宗主前缀');
  assert.deepEqual(buttons().slice(1).map(b=>(b.props['aria-label']??text(b)).replace(/^宗主：/,'')),toolNames);
