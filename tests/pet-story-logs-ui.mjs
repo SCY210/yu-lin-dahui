@@ -48,6 +48,11 @@ try{
  assert.equal(calls.length,0,'展开工具时不查记录');
  await press('剧情参与记录');
  assert.equal(calls.length,1);assert.match(screen(),/甲道友已领 200 羽币/);
+ const records=renderer.root.findAllByType('details').filter(n=>n.props.className==='om-expand');
+ assert.equal(records.length,2,'两种剧情按参与者合并');
+ const first=text(records[0].findByType('summary'));
+ assert.match(first,/失名夜 · 进行中.*经典旧篇 · 已通关/);assert.doesNotMatch(first,/旧篇补领/);
+ assert.match(text(records[0]),/旧篇补领 \+192/);
  for(const label of ['进行中','已通关','旧档未记录时间','旧篇原奖 +8','旧篇补领 +192','失名夜结卷 +200','22:15','第 1 页'])assert.ok(screen().includes(label),label);
  await act(async()=>renderer.update(view()));
  assert.equal(calls.length,1,'其他状态更新时不重复读取');

@@ -20,6 +20,8 @@ import {aliasNameMax,defaultAliasSpecs,isTimedKind} from '../lib/domain/alias';
 import {showError} from './error-dialog';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import './treasure-shop.css';
+import {RecordTag,RecordTime} from './owner-record';
+import './owner-treasury.css';
 import AliasNote from './alias-note';
 import LotteryWheel from './gift-lottery-wheel';
 import {RedPacketGrabs,useCurrentPackets} from './red-packet';
@@ -27,7 +29,7 @@ import {RedPacketGrabs,useCurrentPackets} from './red-packet';
 type Product=ClubData['treasureShop']['products'][number];
 type Order=ClubData['treasureShop']['orders'][number];
 type Ledger=ClubData['treasureShop']['ledger'][number];
-type Props={data:ClubData;open:CardContext['open'];busy?:boolean;name?:(id:string)=>string};
+type Props={data:ClubData;open:CardContext['open'];busy?:boolean;name?:(id:string)=>string;managementOnly?:boolean};
 const count=(n:number)=>new Intl.NumberFormat('zh-CN').format(n);
 const statusName={pending:'待领取',fulfilled:'已完成',cancelled:'已取消'};
 const ledgerNames:Record<string,string>={grant:'宗主调整',redeem:'礼品兑换',refund:'兑换退款',prize:'机缘匣奖励',automatic_reward:'活动奖励',automatic_correction:'奖励校正',gift_sent:'赠送球友',gift_received:'收到赠礼'};
@@ -116,13 +118,11 @@ function LedgerRow({row}:{row:Ledger}){
  return <div className="ts-ledger-row"><div><span className="ts-ledger-kind">{ledgerNames[row.kind]??'羽币变动'}</span><strong>{row.reason}</strong><small>{fmt(row.at)}</small></div><div><b className={row.delta>0?'ts-credit':''}>{row.delta>0?'+':''}{count(row.delta)}</b><small>囊中 {count(row.balance)}</small></div></div>;
 }
 
-export default function TreasureShop({data,open,busy=false,name}:Props){
+export default function TreasureShop({data,open,busy=false,name,managementOnly=false}:Props){
  const [filter,setFilter]=useState<'all'|'physical'|'digital'|'gift'|'horn'|'alias'>('all'),[selectedId,setSelectedId]=useState<string|null>(null);
  const shop=data.treasureShop,owner=!!data.me.isOwner,ownId=data.me.playerId,playerName=name??((id:string)=>data.players.find(p=>p.id===id)?.name??'已移除球友');
  const products:Product[]=shop.products,orders:Order[]=shop.orders,ledger:Ledger[]=shop.ledger;
- const catalog=products.filter(p=>p.active&&(filter==='all'||p.kind===filter)),selectedProduct=products.find(p=>p.id===selectedId&&p.active);
- const ownOrders=orders.filter(o=>o.playerId===ownId).sort((a,b)=>b.created-a.created||b.id.localeCompare(a.id));
- const ownLedger=ledger.filter(l=>l.playerId===ownId).sort((a,b)=>b.at-a.at||b.id.localeCompare(a.id));
+
  const walletPlayers=owner?data.players.filter(p=>shop.wallets.some(wallet=>wallet.playerId===p.id)):[];
  const pending=orders.filter(o=>o.status==='pending').sort((a,b)=>a.created-b.created||a.id.localeCompare(b.id));
  const editProduct=(p?:Product)=>open(p?'编辑宝物':'添加宝物','treasureProduct',p?{id:p.id,expectedVersion:p.version??0,name:p.name,description:p.description,kind:p.kind,price:p.price,stock:p.stock,active:p.active,hornSpecs:formatHornSpecs(p.kind==='horn'&&p.hornSpecs?p.hornSpecs:defaultHornSpecs),aliasSpecs:formatHornSpecs(p.kind==='alias'&&p.hornSpecs?p.hornSpecs:defaultAliasSpecs)}:{name:'',description:'',kind:'physical',price:10,stock:1,active:true,hornSpecs:formatHornSpecs(defaultHornSpecs),aliasSpecs:formatHornSpecs(defaultAliasSpecs)},productFields,v=>{
@@ -204,6 +204,77 @@ export default function TreasureShop({data,open,busy=false,name}:Props){
    label+'「'+plan.title+'」？已发出的不会收回。'+(operation==='resume'?'只恢复未来的发放时间，不补发暂停期间错过的次数。':'成功保存后，尚未处理的发放不会再执行。'));
  };
  const editStreak=()=>open('调整连续到场奖励','treasureStreakReward',{coins:shop.streakReward.coins},[{key:'coins',label:`每连续 ${shop.streakReward.length} 场积分赛奖励的羽币（0 为关闭）`,type:'number',min:0,max:1000,step:1}],v=>({coins:Number(v.coins)}),`修改后只影响之后满 ${shop.streakReward.length} 场的奖励，已经发出的连续到场奖励不变。`);
+ // 两个入口共用同一组宗主管理控件、表单及抽奖状态。灵宠园只显示管理区，不加载第二套兑换界面。
+ const management=owner&&<>
+   <div className="ts-owner-heading"><h2>宝阁管理</h2><div className="actions"><button type="button" className="primary" disabled={busy} onClick={()=>editProduct()}><Plus size={17}/>添加宝物</button><button type="button" className="secondary" disabled={busy||!walletPlayers.length} onClick={grant}><Coins size={17}/>调整羽币</button><button type="button" className="secondary" disabled={busy||!walletPlayers.length} onClick={()=>giftPack()}><PackageOpen size={17}/>发赏赐</button><button type="button" className="secondary" disabled={busy||walletPlayers.length<2} onClick={()=>giftPack(true)}><Sparkles size={17}/>抽奖轮盘</button><button type="button" className="secondary" disabled={busy||!takers} onClick={redPacket}><Gift size={17}/>发红包</button></div></div>
+   <Disclosure label={'定时发放 · '+schedules.filter(p=>p.status==='active'||p.status==='paused').length+' 个待处理'}>
+    <p className="muted">时间为马德里时间。定时任务每 10 分钟检查一次，定时一次和按间隔重复超过 30 分钟不补发；每日随机不会在所选时段外补发。</p>
+    {!schedules.length&&<p className="muted">还没有定时计划，可以从「发赏赐」或「发红包」设置。</p>}
+    <div className="ts-management-products">{schedules.map(plan=><section className="ts-management-product om-schedule" key={plan.id}>
+     <div>
+      <div className="om-row"><strong>{plan.title} · {plan.kind==='gift'?'赏赐':'红包'}</strong>
+       <RecordTag tone={plan.status==='paused'?'warn':plan.status==='active'?'pending':'plain'}>{scheduleState[plan.status]}</RecordTag>
+      </div>
+      <small>{plan.details} · 已发 {plan.sent}{plan.random?'':' / '+plan.count} 次</small>
+      <small>{plan.random?'每日随机 · '+[...plan.random.days].sort((a,b)=>a-b).map(i=>randomPacketWeekdays[i-1]).join('、')+' · '+randomPacketClock(plan.random.start)+'–'+randomPacketClock(plan.random.end)+' · 每天 '+plan.random.perDay+' 个':plan.intervalHours?'每 '+plan.intervalHours+' 小时，末次 '+scheduleTime(plan.lastAt!):'定时一次'}</small>
+      {plan.status==='paused'&&plan.history[0]?.status==='failed'&&<small className="om-failure">失败原因：{plan.history[0].reason}</small>}
+      {plan.playerIds.length>0&&<Disclosure label={'收件名单 · '+plan.playerIds.length+' 人'}><small>{plan.playerIds.map(playerName).join('、')}</small></Disclosure>}
+      {plan.nextAt!==null&&<small>{plan.status==='paused'?'暂停前待发':'下次计划'}：{scheduleTime(plan.nextAt)}{plan.status==='active'&&nextScheduleCheck(plan.nextAt)!==plan.nextAt?' · 最早检查 '+scheduleTime(nextScheduleCheck(plan.nextAt)):''}</small>}
+      {plan.history.length>0&&<Disclosure label={'执行记录 · '+plan.history.length}>
+       {()=><ul className="om-list">{plan.history.map((h,i)=><li key={h.at+':'+i}>
+        <div className="om-row">
+         <RecordTag tone={h.status==='sent'?'ok':h.status==='failed'?'warn':'pending'}>{resultLabel[h.status]}{h.slots&&h.slots>1?' '+h.slots+' 次':''}</RecordTag>
+         <RecordTime at={h.at} full/>
+        </div>
+        <small>计划 {scheduleTime(h.due)}{h.reason?' · '+h.reason:''}</small>
+       </li>)}</ul>}
+      </Disclosure>}
+     </div>
+     {(plan.status==='active'||plan.status==='paused')&&<div className="actions">
+      {plan.canControl&&(plan.status==='active'?<button className="secondary" type="button" disabled={busy} onClick={()=>scheduleOp(plan,'pause')}>暂停</button>:<button className="secondary" type="button" disabled={busy} onClick={()=>scheduleOp(plan,'resume')}>恢复</button>)}
+      <button className="ghost" type="button" disabled={busy} onClick={()=>scheduleOp(plan,'cancel')}>取消</button>
+     </div>}
+    </section>)}</div>
+   </Disclosure>
+   <h3>待处理兑换 · {pending.length}</h3>{pending.length?pending.map(order=><OrderRow key={order.id} order={order} owner busy={busy} name={playerName} onHandle={handleOrder}/>):<p className="muted">当前没有待处理的兑换。</p>}
+   <h3>发放与兑换记录</h3>
+   <Disclosure label="已处理兑换"><div className="ts-history">{orders.filter(o=>o.status!=='pending').sort((a,b)=>b.updated-a.updated).map(order=><OrderRow key={order.id} order={order} owner busy={busy} name={playerName} onAir={onAir.has(order.id)}/>)}{!orders.some(o=>o.status!=='pending')&&<p className="muted">暂无已处理记录。</p>}</div></Disclosure>
+   {lotteries.length>0&&<Disclosure label={'抽奖记录 · '+lotteries.length}>
+    {()=><ul className="om-list lottery-history">{lotteries.map(d=>
+     <li key={d.id} className="om-draw">
+      <div>
+       <div className="om-row"><strong>{playerName(d.winnerId)} 中奖</strong><RecordTime at={d.at}/></div>
+       <span>{d.title} · {d.prize}</span><span className="om-prize">{d.candidates.length} 人参与</span>
+      </div>
+      <button type="button" className="ghost" onClick={()=>setWheel({draw:d,replay:true})}>回放</button>
+     </li>
+    )}</ul>}
+   </Disclosure>}
+   {packets.length>0&&<Disclosure label={'红包记录 · '+packets.length}>
+    {()=><ul className="om-list rp-history">{packets.map(p=>{
+     const title=<>
+      <span className="om-row"><strong>{p.title}</strong><RecordTime at={p.at}/></span>
+      <span className="om-row"><span>{count(p.total)} 羽币 · {p.count} 份</span>
+       <RecordTag tone={p.left===0?'ok':p.open?'pending':'plain'}>{p.left===0?'已抢完':p.open?'还剩 '+p.left+' 份':'已过期，'+p.left+' 份没人抢'}</RecordTag>
+      </span>
+     </>;
+     return <li key={p.id}>{p.grabs.length>0?<details className="om-expand">
+      <summary>{title}<span className="sr-only">领取名单</span></summary>
+      <RedPacketGrabs packet={p} name={playerName}/>
+     </details>:title}</li>;
+    })}</ul>}
+   </Disclosure>}
+   <h3>库存管理</h3><div className="ts-management-products">{products.length?products.map(p=><div className="ts-management-product" key={p.id}><div><strong>{p.name}</strong><small>{p.active?'已上架':'已下架'} · {kindNames[p.kind]} · {isTimedKind(p.kind)&&p.hornSpecs?p.hornSpecs.map(s=>hornDuration(s.hours)+' '+count(s.price)).join(' / ')+' 羽币':count(p.price)+' 羽币'} · 库存 {count(p.stock)}</small></div><button type="button" className="secondary" disabled={busy} onClick={()=>editProduct(p)}>编辑</button></div>):<p className="muted">还没有宝物。</p>}</div>
+   <Disclosure label="球友囊中羽币"><div className="ts-owner-wallets">{(shop.wallets??[]).map(wallet=><div key={wallet.playerId}><span>{playerName(wallet.playerId)}</span><div><strong>{count(wallet.balance)} 羽币</strong>{wallet.pendingCorrection>0&&<small>待校正 {count(wallet.pendingCorrection)} 羽币</small>}</div></div>)}</div></Disclosure>
+ </>;
+ const wheelView=wheel&&<LotteryWheel key={wheel.draw.id} draw={wheel.draw} replay={wheel.replay} name={playerName} onClose={()=>setWheel(null)}/>;
+ if(managementOnly)return owner?<div className="treasure-shop ts-owner-garden">
+  <section className="ts-management" aria-label="宝阁管理">{management}</section>
+  {wheelView}
+ </div>:null;
+ const catalog=products.filter(p=>p.active&&(filter==='all'||p.kind===filter)),selectedProduct=products.find(p=>p.id===selectedId&&p.active);
+ const ownOrders=orders.filter(o=>o.playerId===ownId).sort((a,b)=>b.created-a.created||b.id.localeCompare(a.id));
+ const ownLedger=ledger.filter(l=>l.playerId===ownId).sort((a,b)=>b.at-a.at||b.id.localeCompare(a.id));
  return <div className="treasure-shop">
   <header className="ts-header"><h1>羽林宝阁</h1><div className="ts-wallet" aria-label={'我的囊中羽币 '+count(shop.balance)} title="羽币来自活动奖励或宗主发放，用于兑换礼品；不影响排行积分与修为。"><Coins size={18} aria-hidden="true"/><strong>{count(shop.balance)}</strong><span>羽币</span></div></header>
   <RewardRules policy={shop.rewardPolicy} pendingCorrection={shop.pendingCorrection} streak={shop.streakReward} onEditStreak={shop.streakReward.canEdit?editStreak:undefined}/>
@@ -217,34 +288,8 @@ export default function TreasureShop({data,open,busy=false,name}:Props){
   {aliases.length>0&&<section className="ts-horns ts-aliases" aria-label="正在化名"><h2><VenetianMask size={18}/>正在化名 · {aliases.length}</h2>{aliases.map(p=><div className="ts-horn-row" key={p.id}><div><strong>{p.name}<AliasNote p={p}/></strong><small>至 {fmt(p.aliasEnd!)}</small></div>{canRemoveHorn&&<button type="button" className="ghost" disabled={busy} onClick={()=>revokeAlias(p)}>收回</button>}</div>)}</section>}
   <div className="ts-tools"><Disclosure label={'我的兑换 · '+ownOrders.length+' 笔'} className="ts-disclosure"><div className="ts-history">{ownOrders.length?ownOrders.map(order=><OrderRow key={order.id} order={order} busy={busy} name={playerName} onAir={onAir.has(order.id)}/>):<p className="muted">还没有兑换记录，遇到喜欢的礼品再出手。</p>}</div></Disclosure>
   <Disclosure label="羽币明细" className="ts-disclosure"><div className="ts-ledger">{ownLedger.length?ownLedger.map(row=><LedgerRow key={row.id} row={row}/>):<p className="muted">暂无羽币收支记录。</p>}</div></Disclosure>
-  {owner&&<Disclosure label={'宗主管理'+(pending.length?' · '+pending.length+' 笔待处理':'')} className="ts-disclosure ts-management"><div className="ts-owner-heading"><h2>宝阁管理</h2><div className="actions"><button type="button" className="primary" disabled={busy} onClick={()=>editProduct()}><Plus size={17}/>添加宝物</button><button type="button" className="secondary" disabled={busy||!walletPlayers.length} onClick={grant}><Coins size={17}/>调整羽币</button><button type="button" className="secondary" disabled={busy||!walletPlayers.length} onClick={()=>giftPack()}><PackageOpen size={17}/>发赏赐</button><button type="button" className="secondary" disabled={busy||walletPlayers.length<2} onClick={()=>giftPack(true)}><Sparkles size={17}/>抽奖轮盘</button><button type="button" className="secondary" disabled={busy||!takers} onClick={redPacket}><Gift size={17}/>发红包</button></div></div>
-   <Disclosure label={'定时发放 · '+schedules.filter(p=>p.status==='active'||p.status==='paused').length+' 个待处理'}>
-    <p className="muted">时间为马德里时间。定时任务每 10 分钟检查一次，定时一次和按间隔重复超过 30 分钟不补发；每日随机不会在所选时段外补发。</p>
-    {!schedules.length&&<p className="muted">还没有定时计划，可以从「发赏赐」或「发红包」设置。</p>}
-    <div className="ts-management-products">{schedules.map(plan=><section className="ts-management-product" key={plan.id}>
-     <div><strong>{plan.title} · {plan.kind==='gift'?'赏赐':'红包'}</strong>
-      <small>{scheduleState[plan.status]} · {plan.details} · 已发 {plan.sent}{plan.random?'':' / '+plan.count} 次</small>
-      <small>{plan.random?'每日随机 · '+[...plan.random.days].sort((a,b)=>a-b).map(i=>randomPacketWeekdays[i-1]).join('、')+' · '+randomPacketClock(plan.random.start)+'–'+randomPacketClock(plan.random.end)+' · 每天 '+plan.random.perDay+' 个':plan.intervalHours?'每 '+plan.intervalHours+' 小时，末次 '+scheduleTime(plan.lastAt!):'定时一次'}</small>
-      {plan.status==='paused'&&plan.history[0]?.status==='failed'&&<small>失败原因：{plan.history[0].reason}</small>}
-      {plan.playerIds.length>0&&<Disclosure label={'收件名单 · '+plan.playerIds.length+' 人'}><small>{plan.playerIds.map(playerName).join('、')}</small></Disclosure>}
-      {plan.nextAt!==null&&<small>{plan.status==='paused'?'暂停前待发':'下次计划'}：{scheduleTime(plan.nextAt)}{plan.status==='active'&&nextScheduleCheck(plan.nextAt)!==plan.nextAt?' · 最早检查 '+scheduleTime(nextScheduleCheck(plan.nextAt)):''}</small>}
-      {plan.history.length>0&&<Disclosure label={'执行记录 · '+plan.history.length}>{plan.history.map((h,i)=><small key={h.at+':'+i}>
-       {resultLabel[h.status]}{h.slots&&h.slots>1?' '+h.slots+' 次':''} · 计划 {scheduleTime(h.due)}{h.status==='sent'?'，发于 '+scheduleTime(h.at):''}{h.reason?' · '+h.reason:''}</small>)}</Disclosure>}
-     </div>
-     {(plan.status==='active'||plan.status==='paused')&&<div className="actions">
-      {plan.canControl&&(plan.status==='active'?<button className="secondary" type="button" disabled={busy} onClick={()=>scheduleOp(plan,'pause')}>暂停</button>:<button className="secondary" type="button" disabled={busy} onClick={()=>scheduleOp(plan,'resume')}>恢复</button>)}
-      <button className="ghost" type="button" disabled={busy} onClick={()=>scheduleOp(plan,'cancel')}>取消</button>
-     </div>}
-    </section>)}</div>
-   </Disclosure>
-   <h3>宝物与库存</h3><div className="ts-management-products">{products.length?products.map(p=><div className="ts-management-product" key={p.id}><div><strong>{p.name}</strong><small>{p.active?'已上架':'已下架'} · {kindNames[p.kind]} · {isTimedKind(p.kind)&&p.hornSpecs?p.hornSpecs.map(s=>hornDuration(s.hours)+' '+count(s.price)).join(' / ')+' 羽币':count(p.price)+' 羽币'} · 库存 {count(p.stock)}</small></div><button type="button" className="secondary" disabled={busy} onClick={()=>editProduct(p)}>编辑</button></div>):<p className="muted">还没有宝物。</p>}</div>
-   <h3>待处理兑换 · {pending.length}</h3>{pending.length?pending.map(order=><OrderRow key={order.id} order={order} owner busy={busy} name={playerName} onHandle={handleOrder}/>):<p className="muted">当前没有待处理的兑换。</p>}
-   <Disclosure label="已处理兑换"><div className="ts-history">{orders.filter(o=>o.status!=='pending').sort((a,b)=>b.updated-a.updated).map(order=><OrderRow key={order.id} order={order} owner busy={busy} name={playerName} onAir={onAir.has(order.id)}/>)}{!orders.some(o=>o.status!=='pending')&&<p className="muted">暂无已处理记录。</p>}</div></Disclosure>
-   {lotteries.length>0&&<Disclosure label={'抽奖记录 · '+lotteries.length}><div className="lottery-history">{lotteries.map(d=><div key={d.id}><span>{d.title} · {d.prize}<small>{new Date(d.at).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} · {d.candidates.length} 人里抽中 {playerName(d.winnerId)}</small></span><button type="button" className="ghost" onClick={()=>setWheel({draw:d,replay:true})}>回放</button></div>)}</div></Disclosure>}
-   {packets.length>0&&<Disclosure label={'红包记录 · '+packets.length}><div className="rp-history">{packets.map(p=><div key={p.id}><span>{p.title} · {count(p.total)} 羽币 {p.count} 份<small>{new Date(p.at).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} · {p.left===0?'已抢完':p.open?`还剩 ${p.left} 份`:`已过期，${p.left} 份没人抢`}</small></span>{p.grabs.length>0&&<RedPacketGrabs packet={p} name={playerName}/>}</div>)}</div></Disclosure>}
-   <Disclosure label="球友囊中羽币"><div className="ts-owner-wallets">{(shop.wallets??[]).map(wallet=><div key={wallet.playerId}><span>{playerName(wallet.playerId)}</span><div><strong>{count(wallet.balance)} 羽币</strong>{wallet.pendingCorrection>0&&<small>待校正 {count(wallet.pendingCorrection)} 羽币</small>}</div></div>)}</div></Disclosure>
-  </Disclosure>}</div>
-  {wheel&&<LotteryWheel key={wheel.draw.id} draw={wheel.draw} replay={wheel.replay} name={playerName} onClose={()=>setWheel(null)}/>}
+  {owner&&<Disclosure label={'宗主管理'+(pending.length?' · '+pending.length+' 笔待处理':'')} className="ts-disclosure ts-management">{management}</Disclosure>}</div>
+  {wheelView}
   {selectedProduct&&isTimedKind(selectedProduct.kind)&&<HornDetails key={selectedProduct.id} product={selectedProduct} balance={shop.balance} busy={busy} onClose={()=>setSelectedId(null)} recipients={shop.giftRecipients} onRedeem={(product,hours,price,text,giftTo,message)=>{setSelectedId(null);redeemHorn(product,hours,price,text,giftTo,message)}}/>}
   {selectedProduct&&!isTimedKind(selectedProduct.kind)&&<ProductDetails key={selectedProduct.id} product={selectedProduct} balance={shop.balance} busy={busy} recipients={shop.giftRecipients} onClose={()=>setSelectedId(null)} onRedeem={(product,quantity,giftTo,message)=>{setSelectedId(null);redeem(product,quantity,giftTo,message)}}/>}
  </div>;

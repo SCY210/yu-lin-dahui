@@ -7,10 +7,11 @@ import {lazy,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
-import {baseMissChance,critRule,guardLineupMax,winnerHpAt,winnerMaxSince,winnerMaxShare,winnerHealSince,clearImmune,battleRecovery,battleRulesVersion,battleSpirit,fineOf,levelBully,levelShare,rewardShare,stageRank,elementFactor,battleElementLabel,fight,recoverLine,recoverShare,guardRecoveryLine,guardRecoveryShare,sortieShare,msToReach,woundLine,woundShare,hourShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
+import {baseMissChance,critRule,guardLineupMax,winnerHpAt,winnerMaxSince,winnerMaxShare,winnerHealSince,clearImmune,battleRecovery,battleRulesVersion,battleSpirit,fineOf,levelBully,levelStride,winCoinsShare,rewardShare,stageRank,elementFactor,battleElementLabel,fight,recoverLine,recoverShare,guardRecoveryLine,guardRecoveryShare,sortieShare,msToReach,woundLine,woundShare,hourShare,type BattleStep,type FightStage} from '../lib/domain/pet-battle-rules';
 import {PetMark,PetOption} from './pet-mark';
 import {ropeLine} from '../lib/client/rope-result';
 import {holdReplayOpen} from '../lib/client/pet-news';
+import {rewardPercent,rewardNote as rewardScope,strideNote,coinRate,teamReturn} from '../lib/client/pet-battle-share';
 import Deferred from './deferred';
 import {DuelBlock} from './pet-duel';
 import {BattleSpeed,DuelStage} from './pet-duel-stage';
@@ -29,6 +30,7 @@ import {useRaidHidden} from '../lib/client/raid-hidden';
 import {onRaidAsked} from '../lib/client/pet-tab';
 import PetDungeonHub from './pet-dungeon-hub';
 import {weeklyMaxCoins} from '../lib/domain/pet-weekly-reward';
+const EggManager=lazy(()=>import('./pet-egg-manager'));
 const TarnEditor=lazy(()=>import('./tarn-editor'));
 import './pet-duel.css';
 const PetGardenDialog=lazy(()=>import('./pet-garden'));
@@ -37,6 +39,7 @@ const SkillStudio=lazy(()=>import('./pet-studio'));
 const StoryLogs=lazy(()=>import('./pet-story-logs'));
 const ClubOverview=lazy(()=>import('./pet-overview'));
 import {useMinuteClock} from './use-minute-clock';
+import './owner-record.css';
 import './pet-battle.css';
 
 /** 灵宠斗法 (docs/PET_BATTLE.md) on the 灵宠园 page: each pet's 气血 and moves, sending one out, the battles and their
@@ -120,19 +123,21 @@ export function fightersOf(data:ClubData,battle:BattleView){
 }
 type Rank={stage:FightStage;level:number};
 /** What a win brings (以大欺小 by stage and, from v19, by level: rewardShare) and what losing costs (fineOf). */
-export function stakes(mine:Rank,theirs:Rank,fineBase?:number){
- const s=rewardShare(mine,theirs,battleRulesVersion),fine=fineOf(theirs,mine,battleRulesVersion,fineBase);
- // a level gap is named only once it takes something off (v21: 10 levels or more)
- const ds=stageRank[mine.stage]-stageRank[theirs.stage],dl=mine.level-theirs.level,gap=[ds>0?`高 ${ds} 阶`:'',levelShare(mine.level,theirs.level,battleRulesVersion)<1?`高 ${dl} 级`:''].filter(Boolean).join('、');
- const win=s>=1?`赢了得到战意，还能回复上限 ${Math.round(winnerMaxShare*100)}% 的气血。`:s<=0?`你比对方${gap}，赢了没有战意、击倒羽币和亲密，也不回血。`:`你比对方${gap}，赢了击倒羽币、亲密和回血只有平常的 ${Math.round(s*100)}%（回复上限 ${Math.round(winnerMaxShare*s*100)}% 的气血）。`;
- return win+(fine?`输了扣 ${fine} 羽币。`:'');
+export function stakes(mine:Rank,theirs:Rank,fineBase?:number,manual=false){
+ const s=rewardShare(mine,theirs,battleRulesVersion),coins=winCoinsShare(mine,theirs,battleRulesVersion),fine=fineOf(theirs,mine,battleRulesVersion,fineBase);
+ // 只提示实际触发折扣的等级差。自己出招按团体结算，按缺失气血而非气血上限回血。
+ const ds=stageRank[mine.stage]-stageRank[theirs.stage],dl=mine.level-theirs.level,gap=[ds>0?`高 ${ds} 阶`:'',dl>=levelStride.every?`高 ${dl} 级`:''].filter(Boolean).join('、');
+ const heal=manual?`回复缺失气血的 ${rewardPercent(s)}`:`回复上限 ${rewardPercent(winnerMaxShare*s)} 的气血`;
+ const win=coins!==s?`你比对方${gap}，赢了击倒羽币按 ${rewardPercent(coins)} 算。亲密按 ${rewardPercent(s)} 算，得战意，${heal}。`:
+  s>=1?`赢了得到战意，还能${heal}。`:s<=0?`你比对方${gap}，赢了没有战意、击倒羽币和亲密，也不回血。`:`你比对方${gap}，赢了击倒羽币、亲密和回血只有平常的 ${rewardPercent(s)}（${heal}）。`;
+ return win+(fine?`输了扣 ${fine} 羽币。`:'输了不扣羽币。');
 }
 /** 自己出招 (宗主 2026-12-13): what changes when the attacker picks every move in the 约战 room. */
-export const manualNote=(n:number)=>`自己出招：在约战房间里每一招自己选，每招 20 秒，没选就自动帮你出；离开房间 20 秒，剩下的自动打完。对方的灵宠自动出招。用约战的规则（克制 ×1.3），${n>1?'每边一次一只在场，倒下了换下一只。':'一只对一只。'}只占 1 次出征次数；赢的一方上场的回满气血，输的一方倒下的重伤。`;
+export const manualNote=(n:number)=>`自己出招：在约战房间里每一招自己选，每招 20 秒，没选就自动帮你出；离开房间 20 秒，剩下的自动打完。对方的灵宠自动出招。用约战的规则（克制 ×1.3），${n>1?'每边一次一只在场，倒下了换下一只。':'一只对一只。'}只占 1 次出征次数；赢的一方上场的按原规则回复缺失气血，输的一方倒下的重伤。`;
 export function askChallenge(open:CardContext['open'],battle:BattleView,mine:Pet,v:Fighter,o:Opponent,manual=false){
  const rewardNote=winPrompt(battle.rewards?.winWindows,battle.rewards?.fine);
  if(manual)return open('自己出招 · 单挑','petBattle',{targetId:o.playerId,petId:mine.id,manual:true},[],x=>({targetId:x.targetId,petId:x.petId,manual:true}),
-  rewardNote+`派「${mine.name||label(mine.kind)}」（${petStageNames[mine.stage]} Lv.${mine.level}，气血 ${v.hp}/${v.max}）去挑战 ${o.name} 的${label(o.kind)}（${petStageNames[o.stage]} Lv.${o.level}，气血 ${o.hp}/${o.max}）。${battleElementLabel(mine.kind as never)}对${battleElementLabel(o.kind as never)}，${relation(mine.kind,o.kind)}。${leadNote(mine,o.speed)}${manualNote(1)}在奖励时段开场，赢了击倒对方得 ${battle.rewards?.knockout??battleSpirit.knockout} 羽币；以大欺小照样打折。出征次数还剩 ${sortiesOf(battle).left}/${battle.limits.sortieCap}。`);
+  rewardNote+`派「${mine.name||label(mine.kind)}」（${petStageNames[mine.stage]} Lv.${mine.level}，气血 ${v.hp}/${v.max}）去挑战 ${o.name} 的${label(o.kind)}（${petStageNames[o.stage]} Lv.${o.level}，气血 ${o.hp}/${o.max}）。${battleElementLabel(mine.kind as never)}对${battleElementLabel(o.kind as never)}，${relation(mine.kind,o.kind)}。${leadNote(mine,o.speed)}${manualNote(1)}在奖励时段开场，击倒对方的基础奖励是 ${battle.rewards?.knockout??battleSpirit.knockout} 羽币。${stakes({stage:mine.stage as FightStage,level:mine.level},{stage:o.stage,level:o.level},battle.rewards?.fine,true)}出征次数还剩 ${sortiesOf(battle).left}/${battle.limits.sortieCap}。`);
  open('派灵宠出征','petBattle',{targetId:o.playerId,petId:mine.id},[],x=>({targetId:x.targetId,petId:x.petId}),
   rewardNote+`派「${mine.name||label(mine.kind)}」（${petStageNames[mine.stage]} Lv.${mine.level}，气血 ${v.hp}/${v.max}）去挑战 ${o.name} 的${label(o.kind)}${o.standIn?'（带着的那只重伤了，由它替补守家）':''}（${petStageNames[o.stage]} Lv.${o.level}，气血 ${o.hp}/${o.max}）。${battleElementLabel(mine.kind as never)}对${battleElementLabel(o.kind as never)}，${relation(mine.kind,o.kind)}。${leadNote(mine,o.speed)}打完不会回满血，被打空就重伤、缺席下一场活动；${stakes({stage:mine.stage as FightStage,level:mine.level},{stage:o.stage,level:o.level},battle.rewards?.fine)}出征次数还剩 ${sortiesOf(battle).left}/${battle.limits.sortieCap}，用掉的每 ${battle.limits.sortieEvery} 分钟回来 1 次。`);
 }
@@ -147,8 +152,8 @@ export function askTeam(open:CardContext['open'],battle:BattleView,mine:Pet,fit:
    if(ids.length<2)throw new Error('团体战至少派 2 只');if(ids.length>most)throw new Error(`最多派 ${most} 只（对方能应战的有 ${o.team??0} 只）`);
    return {targetId:x.targetId,petId:ids[0],team:ids,...(manual?{manual:true}:{})}},
   winPrompt(battle.rewards?.winWindows,R.fine)+`圆圈里的数字是上场顺序：先取消再按想要的先后勾选，就能自己排。派几只就和 ${o.name} 同样只数的灵宠打（对方设了防守阵容就按阵容的先后，没设就由带着守家的那只打头阵，其余按亲密）。`+
-  ((o.lineup?.length??0)>1?`${o.name}现在的团战阵容：${lineupText(o)}；派 2 只就对上前 2 只。`:'')+(manual?manualNote(2):`全自动，用约战的规则：每边一次一只在场，倒下了换下一只，直到一边全倒。只占 1 次出征次数，出征方上场的灵宠打完按原规则喘口气；输的一方倒下的会重伤，赢的一方上场的（倒下的也算）都回满气血。`)+
-  `在奖励时段开场，赢了按净击倒算羽币：击倒对方的只数减去自己倒下的只数，每只 ${R.knockout} 羽币（最少 0），上场的每只亲密 +${R.affinity}、得战意；一只都没倒就赢，另加 ${Math.round(R.knockout*teamRules.sweepShare)} × 只数 羽币。出征输了扣 ${R.fine} × 只数 羽币。以大欺小按双方最强的那只比，照样打折。`);
+  ((o.lineup?.length??0)>1?`${o.name}现在的团战阵容：${lineupText(o)}；派 2 只就对上前 2 只。`:'')+(manual?manualNote(2):`全自动，用约战的规则：每边一次一只在场，倒下了换下一只，直到一边全倒。只占 1 次出征次数，出征方上场的灵宠打完按原规则喘口气；输的一方倒下的会重伤，赢的一方上场的（倒下的也算）按原规则回复缺失气血。`)+
+  `在奖励时段开场，赢了按净击倒算羽币：击倒对方的只数减去自己倒下的只数，每只基础 ${R.knockout} 羽币（最少 0），上场的每只基础亲密 +${R.affinity}；一只都没倒就赢，另加 ${R.knockout*teamRules.sweepShare} × 只数 羽币。出征输了基础扣 ${R.fine} × 只数 羽币。双方各取最高阶、同阶等级最高的那只比较。${strideNote}${rewardScope}`);
 }
 /** 团战阵容 (宗主 2026-12-13): who would defend a 团体斗法 now, in their order (lib/domain/pet-battle.ts teamGuards). */
 function FoeLineup({o}:{o:Opponent}){
@@ -329,7 +334,8 @@ function BattleSection({data,battle,open,run,busy,viewId,active,hub}:BattleProps
    <button type="button" className="ghost pb-replay-go" onClick={()=>setReplayId(b.id)}>回放</button></div></li>})}</ul>
    {battle.battles.length>shownLogs&&<button type="button" className="ghost pb-more" aria-expanded={allLogs} onClick={()=>setAllLogs(x=>!x)}>{allLogs?`只看最近 ${shownLogs} 场`:`看全部 ${battle.battles.length} 场`}</button>}</>}
   <Fold label="斗法规则" note="出征次数、击倒和会心">
-   <p className="pet-note">规则：出征次数最多攒 {battle.limits.sortieCap} 次，用掉的每 {battle.limits.sortieEvery} 分钟回来 1 次；气血不用管 {waitText(battle.limits.fullMinutes*60000)}从空到满；不限品阶；不限每天被挑战次数；出征打完一场{(battle.limits.restMinutes??1)>0?`喘口气 ${battle.limits.restMinutes??1} 分钟才能再出征`:'不用等就能再出征'}，被动守家不会重算冷却；守家实际掉血且未倒地、低于 40% 的灵宠暂不应战，倒地仍要恢复到 50% 才能被挑战；主动出征仍只要求 25% 气血并符合原条件。活动进行中也能斗法。按开场时刻判断，自动单挑、团体和自己出招只有在宗主设置的时段内才发胜利羽币，不设每日羽币上限。时段内击倒对方多得 {battle.rewards?.knockout??battleSpirit.knockout} 羽币，赢了亲密 +{battle.rewards?.affinity??battleSpirit.affinity}，出征输了扣 {battle.rewards?.fine??5} 羽币；高品阶打赢低品阶，羽币和亲密减半，高两阶只得三分之一。</p>
+   <p className="pet-note">规则：出征次数最多攒 {battle.limits.sortieCap} 次，用掉的每 {battle.limits.sortieEvery} 分钟回来 1 次；气血不用管 {waitText(battle.limits.fullMinutes*60000)}从空到满；不限品阶；不限每天被挑战次数；出征打完一场{(battle.limits.restMinutes??1)>0?`喘口气 ${battle.limits.restMinutes??1} 分钟才能再出征`:'不用等就能再出征'}，被动守家不会重算冷却；守家实际掉血且未倒地、低于 40% 的灵宠暂不应战，倒地仍要恢复到 50% 才能被挑战；主动出征仍只要求 25% 气血并符合原条件。活动进行中也能斗法。按开场时刻判断，自动单挑、团体和自己出招只有在宗主设置的时段内才发胜利羽币，不设每日羽币上限。基础结算：时段内击倒对方得 {battle.rewards?.knockout??battleSpirit.knockout} 羽币，赢了亲密 +{battle.rewards?.affinity??battleSpirit.affinity}，出征输了扣 {battle.rewards?.fine??5} 羽币。</p>
+   <p className="pet-note"><b>以大欺小</b>　{strideNote}{rewardScope}</p>
    <p className="pet-note">{critText}</p>
   </Fold>
   </>}
@@ -340,18 +346,23 @@ function BattleSection({data,battle,open,run,busy,viewId,active,hub}:BattleProps
 
 /** The owner of the club's tools (lib/domain/pet-battle.ts petReviveAll, petRevivePlayer, petPotionPrice, petBattleLimits
  * and the club overview), folded under 「宗主工具」 at the foot of the 灵宠园 page whichever tab is open. */
-export function PetOwnerTools({data,open,busy}:{data:ClubData;open:CardContext['open'];busy:boolean}){
+type OwnerToolProps={data:ClubData;open:CardContext['open'];busy:boolean;shopManagement?:ReactNode};
+export function PetOwnerTools({data,open,busy,shopManagement}:OwnerToolProps){
  const battle=data.treasureShop.pets.battle as BattleView|undefined;
- return battle?.owner?<OwnerTools data={data} battle={battle} open={open} busy={busy}/>:null;
+ return battle?.owner?<OwnerTools data={data} battle={battle} open={open} busy={busy} shopManagement={shopManagement}/>:null;
 }
 // 宗主印、卷宗、铜钱等用同一组静态线稿，不启动动画或加载图片。
 const ownerMarks={
+ ban:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM6 6l12 12',
+ allow:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM8 12l3 3 5-6',
+ moon:'M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Zm-3-11v6m-3-3h6',
  crown:'M3 6l5 4 4-7 4 7 5-4-2 11H5ZM6 21h12',
  scroll:'M5 4h13a2 2 0 0 1 0 4h-1M17 6v12a2 2 0 0 0 4 0v-2H8v2a2 2 0 0 1-4 0V6a2 2 0 0 1 4 0v2H4M10 11h4m-4 3h4M6 20h13',
  rules:'M12 6a8 8 0 1 0 8 8 8 8 0 0 0-8-8Zm-2-4h4m-2 0v4m6 2 2-2m-8 4v4l3 2',
  trophy:'M6 4h12v5a6 6 0 0 1-12 0ZM6 6H2q0 6 5 6m11-6h4q0 6-5 6m-5 3v5m-4 1h8',
  pond:'M9 10Q7 6 12 2q5 4 3 8a4 4 0 0 1-6 0ZM2 15q2.5 2 5 0t5 0 5 0 5 0M2 19q2.5 2 5 0t5 0 5 0 5 0',
  coin:'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18ZM9.5 9.5h5v5h-5Z',
+ shop:'M3 9l2-5h14l2 5M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M5 12v8h14v-8M10 20v-5h4v5',
  heal:'M12 21C9 18 2 14 2 9a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 5-7 9-10 12ZM9 12h6m-3-3v6',
  boost:'M5 18l7-7 7 7M5 11l7-7 7 7',
  tune:'M3 6h9m5 0h4M3 12h3m5 0h10M3 18h10m5 0h3M12 4h5v4h-5ZM6 10h5v4H6Zm7 6h5v4h-5Z',
@@ -375,7 +386,22 @@ function OwnerAction({icon,kind='tile',onClick,disabled,expanded,children}:{
   {kind!=='tile'&&<OwnerMark icon="more" size={15}/>}
  </button>;
 }
-function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;open:CardContext['open'];busy:boolean}){
+function OwnerEggs(props:{data:ClubData;open:CardContext['open'];busy:boolean}){
+ const [shown,setShown]=useState(false);
+ return <div className="pb-owner-group pb-owner-egg">
+  <OwnerAction icon="gift" disabled={props.busy} expanded={shown} onClick={()=>setShown(!shown)}>灵蛋管理</OwnerAction>
+  {shown&&<Deferred><EggManager {...props}/></Deferred>}
+ </div>;
+}
+// 复用主界面传入的懒加载面板，只有宗主展开后才挂载宝阁。
+function ShopManagement({busy,children}:{busy:boolean;children:ReactNode}){
+ const [expanded,setExpanded]=useState(false);
+ return <div className="pb-owner-group pb-shop">
+  <OwnerAction icon="shop" expanded={expanded} disabled={busy} onClick={()=>setExpanded(value=>!value)}>商店管理</OwnerAction>
+  {expanded&&<Deferred>{children}</Deferred>}
+ </div>;
+}
+function OwnerTools({data,battle,open,busy,shopManagement}:OwnerToolProps&{battle:BattleView}){
  const reviveAll=()=>open('赏赐全员回满','petReviveAll',{},[],()=>({}),'所有球友背包中的破壳灵宠马上回满气血、解除重伤，不用他们的还魂丹，也不扣羽币。球友打开网站时会收到宗门赏赐提醒。会记入宗门事务记录。');
  // 宗主恢复一位球友的灵宠 (petRevivePlayer): pick the member; the hurt ones are listed first
  const targets=battle.reviveTargets??[];
@@ -441,20 +467,22 @@ function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;ope
  const [overview,setOverview]=useState(false),[peek,setPeek]=useState<Log|null>(null);
  return <>
   <Fold label={<><OwnerMark icon="crown" size={18}/>宗主工具</>} className="pb-owner-fold">
+   {data.me?.isOwner===true&&<OwnerEggs key={'eggs:'+data.me.id} data={data} open={open} busy={busy}/>}
    <div className="pb-owner-group" role="group" aria-label="斗法与奖励">
-    <div className="pb-owner-heading"><b>斗法与奖励</b>
+    <div className="pb-owner-heading"><b>斗法与资格</b>
      {battle.overview&&<OwnerAction kind="link" icon="scroll" onClick={()=>setOverview(true)}>全宗斗法与光顾</OwnerAction>}
     </div>
     <OwnerAction icon="rules" disabled={busy} onClick={limits}>出征次数、冷却和回血</OwnerAction>
     <div className="pb-owner-pair">
-     <OwnerAction icon="rules" disabled={busy||banTargets.length===bannedCount} onClick={()=>manageBan(true)}>暂停斗法资格</OwnerAction>
-     <OwnerAction icon="rules" disabled={busy||!bannedCount} onClick={()=>manageBan(false)}>{'恢复斗法资格（'+bannedCount+'）'}</OwnerAction>
+     <OwnerAction icon="ban" disabled={busy||banTargets.length===bannedCount} onClick={()=>manageBan(true)}>暂停斗法资格</OwnerAction>
+     <OwnerAction icon="allow" disabled={busy||!bannedCount} onClick={()=>manageBan(false)}>{'恢复斗法资格（'+bannedCount+'）'}</OwnerAction>
     </div>
+    <div className="pb-owner-band"><b>副本与奖励</b></div>
     <div className="pb-owner-pair">
      <OwnerAction icon="trophy" disabled={busy} onClick={rewards}>斗法奖励</OwnerAction>
      <OwnerAction icon="pond" expanded={editTarn} disabled={busy} onClick={()=>{setStudio(null);setEditTarn(!editTarn)}}>落羽潭奖励</OwnerAction>
     </div>
-    <OwnerAction icon="pond" disabled={busy} onClick={dungeon}>暮羽开放时段</OwnerAction>
+    <OwnerAction icon="moon" disabled={busy} onClick={dungeon}>暮羽开放时段</OwnerAction>
     <div className="pb-owner-pair">
      <OwnerAction icon="trophy" disabled={busy} onClick={weeklyReward}>山海试炼奖励</OwnerAction>
      <OwnerAction icon="scroll" onClick={()=>setStoryLogs(true)}>剧情参与记录</OwnerAction>
@@ -475,6 +503,7 @@ function OwnerTools({data,battle,open,busy}:{data:ClubData;battle:BattleView;ope
     </div>
     {studio&&<Deferred><SkillStudio key={studio} tab={studio} studio={battle.learning?.studio} open={open} busy={busy} close={()=>setStudio(null)}/></Deferred>}
    </div>
+   {data.me?.isOwner&&shopManagement&&<ShopManagement key={'shop:'+data.me.id} busy={busy}>{shopManagement}</ShopManagement>}
    <div className="pb-owner-confirm" role="group" aria-label="需确认的宗门操作">
     <OwnerAction kind="gift" icon="gift" disabled={busy} onClick={reviveAll}>赏赐全员回满</OwnerAction>
     <OwnerAction kind="reset" icon="reset" disabled={busy} onClick={reset}>重置出征和防守次数</OwnerAction>
@@ -587,7 +616,7 @@ function BattleReplay({log,onClose,onPractice,practiceError}:ReplayProps){
  const pair=[log.attacker,log.defender],share=log.v>=levelBully.since?rewardShare(pair[log.winner]!,pair[1-log.winner]!,log.v):1;
  const healed=done&&result&&log.at>=winnerHealSince?winnerHpAt(log.at,log.winner,[log.attacker.hp,log.defender.hp][log.winner]!,result.hp[log.winner]!,[log.attacker.max,log.defender.max][log.winner]!,share):undefined;
  const hp=done&&result?result.hp.map((x,i)=>i===log.winner&&healed!==undefined?healed:x):shown?shown.hp:[log.attacker.hp,log.defender.hp];
- const back=healed!==undefined&&result&&healed>result.hp[log.winner]!?(log.at>=winnerMaxSince?`${names[log.winner]}赢了，回复上限 ${Math.round(winnerMaxShare*share*100)}% 的气血，现在 ${healed}。`:log.winner===1?`${names[1]}守住了家，气血回到开打前的 ${healed}。`:`${names[0]}赢了，补回这场掉的一半气血，现在 ${healed}。`):'';
+ const back=healed!==undefined&&result&&healed>result.hp[log.winner]!?(log.at>=winnerMaxSince&&!(log.winner===1&&healed===log.defender.hp)?`${names[log.winner]}赢了，回复上限 ${rewardPercent(winnerMaxShare*share)} 的气血，现在 ${healed}。`:log.winner===1?`${names[1]}守住了家，气血回到开打前的 ${healed}。`:`${names[0]}赢了，补回这场掉的一半气血，现在 ${healed}。`):'';
  const won=log.winner===log.side;
  const src=arenaSrc(log.attacker,log.defender,log.v);
  return <div className="pb-replay" role="dialog" aria-modal="true" aria-label="斗法回放">
@@ -596,7 +625,7 @@ function BattleReplay({log,onClose,onPractice,practiceError}:ReplayProps){
    <div className="pb-replay-bars">{[log.attacker,log.defender].map((f,i)=><div key={i} className={i===1?'right':''}><b>{names[i]}</b><small>{petStageNames[f.stage]} Lv.{f.level} · {hp[i]}/{f.max}</small><HpBar hp={hp[i]} max={f.max} chip/></div>)}</div>
    <div className="pb-arena">{!flat&&<iframe key={take} ref={frame} src={src} title="斗法回放"/>}
     {shown&&!done&&<StepFloats key={at} step={shown} speed={speed}/>}{!done&&<button type="button" className="pb-skip" onClick={()=>setAt(steps.length)}>跳过</button>}{flat&&<p className="pet-note">这台设备不支持 3D 显示，下面照样逐回合显示战况。</p>}</div>
-   <p className="pb-caption" aria-live="polite">{!result?(newer?'这场斗法用的是刚更新的规则，这个页面还是更新前的版本。刷新一下就能看回放。':'这场斗法是很早以前的规则打的，只能看结果。'):done?(won?`赢了！${log.knockout?'把对方打到重伤。':'打满回合，剩余气血比对方多。'}${log.outsideWinWindow?'开场不在奖励时段，未发胜利羽币。':''}${back}`:`输了。${log.knockout?'被打到重伤，下一场活动它要歇着。':'打满回合，剩余气血比对方少。'}`):shown?caption(shown,names,log.v,pair):'准备开打…'}</p>
+   <p className="pb-caption" aria-live="polite">{!result?(newer?'这场斗法用的是刚更新的规则，这个页面还是更新前的版本。刷新一下就能看回放。':'这场斗法是很早以前的规则打的，只能看结果。'):done?(won?`赢了！${log.knockout?'把对方打到重伤。':'打满回合，剩余气血比对方多。'}${log.outsideWinWindow?'开场不在奖励时段，未发胜利羽币。':''}${log.knockout&&log.v>=levelBully.since?coinRate(pair[log.winner]!,pair[1-log.winner]!,log.v):''}${share===0?'本场没有战意、亲密或额外回血。':''}${back}`:`输了。${log.knockout?'被打到重伤，下一场活动它要歇着。':'打满回合，剩余气血比对方少。'}`):shown?caption(shown,names,log.v,pair):'准备开打…'}</p>
    {result&&steps.length>0&&<div className="pb-replay-progress"><small>{done?`打完 · 共 ${result.rounds} 回合`:shown?`第 ${shown.round} 回合`:'准备'}</small><span><i style={{width:`${Math.round(Math.max(0,Math.min(at,steps.length))/steps.length*100)}%`}}/></span></div>}
    {result&&at>0&&<ol className="pb-replay-log" aria-label="每一步">{steps.slice(0,Math.min(at,steps.length)).map((s,i)=><li key={i} className={s.by===log.side?'mine':''}>{caption(s,names,log.v,pair)}</li>).reverse()}</ol>}
    <div className="pet-actions">{!done&&result&&<BattleSpeed speed={speed} change={setSpeed}/>}
@@ -657,7 +686,7 @@ function TeamReplay({log,onClose,onPractice,practiceError}:ReplayProps){
    {!done&&final&&st&&<DuelStage st={st} you={me} names={names} onPlaying={setPlaying} speed={speed} corner={<button type="button" className="pb-skip" onClick={()=>setDone(true)}>跳过</button>}/>}
    {newer&&<p className="pb-caption">这场斗法用的是刚更新的规则，这个页面还是更新前的版本。刷新一下就能看回放。</p>}
    {done&&<><p className="pb-caption" aria-live="polite">{won?'赢了！':'输了。'}{log.knockout?(won?'对方全倒了。':'你这边全倒了。'):'打满步数，按剩余气血的比例定胜负。'}
-     {won&&team.healed?'上场的灵宠都回满了气血。':''}{won&&(team.sweep||team.cleanWin)?`一只都没倒，全胜${team.sweep?`多得 ${team.sweep} 羽币`:''}。`:''}{won&&log.outsideWinWindow?'开场不在奖励时段，未发胜利羽币。':won&&log.coinsLimited?'羽币已按每日上限结算。':''}{won&&log.coins?`一共得 ${log.coins} 羽币。`:''}{!won&&log.fine?`扣了 ${log.fine} 羽币。`:''}</p>
+     {won&&!newer&&(team.healed||log.v>=levelBully.since)?teamReturn(sides[me],sides[1-me],log.v):''}{won&&(team.sweep||team.cleanWin)?`一只都没倒，全胜${team.sweep?`多得 ${team.sweep} 羽币`:''}。`:''}{won&&log.outsideWinWindow?'开场不在奖励时段，未发胜利羽币。':won&&log.coinsLimited?'羽币已按每日上限结算。':''}{won&&log.coins?`一共得 ${log.coins} 羽币。`:''}{!won&&log.fine?`扣了 ${log.fine} 羽币。`:''}</p>
     <ul className="pb-logs">{([0,1] as const).map(i=>[team.attackers,team.defenders][i].map((f,k)=><li key={i+':'+f.petId}><div><b className={i===me?'win':''}>{who(i)}{i===me&&f.name?f.name:label(f.kind)}</b>
      <small>{petStageNames[f.stage]} Lv.{f.level} · {!team.played[i][k]?'没上场':ends[i][k]<=0?'倒下了':`剩 ${ends[i][k]}/${f.max} 气血`}</small></div></li>))}</ul></>}
    <div className="pet-actions">{!done&&final&&<BattleSpeed speed={speed} change={setSpeed}/>}

@@ -9,7 +9,7 @@ import {sqliteD1} from './helpers/sqlite-d1.mjs';
 
 mkdirSync('.test-output',{recursive:true});
 const fixture=globalThis.__petWinCap={env:{},identity:new AsyncLocalStorage()};
-await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';export {load,save} from './lib/store';export {appendTreasureLedger} from './lib/domain/treasure-ledger';export {emptyState} from './lib/domain/types';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';export {affinityFor} from './lib/domain/pet-catalog';export {petMaxHp} from './lib/domain/pet-battle-rules';export {manualOpenMs} from './lib/domain/pet-manual-battle';`,resolveDir:process.cwd(),loader:'ts'},outfile:'.test-output/pet-win-cap-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-win-cap',setup(b){
+await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';export {load,save} from './lib/store';export {appendTreasureLedger} from './lib/domain/treasure-ledger';export {emptyState} from './lib/domain/types';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';export {affinityFor} from './lib/domain/pet-catalog';export {petMaxHp,fight} from './lib/domain/pet-battle-rules';export {manualOpenMs} from './lib/domain/pet-manual-battle';`,resolveDir:process.cwd(),loader:'ts'},outfile:'.test-output/pet-win-cap-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-win-cap',setup(b){
  b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'win-cap'}));
  b.onResolve({filter:/(?:^|\/)auth$/},()=>({path:'auth',namespace:'win-cap'}));
  b.onLoad({filter:/.*/,namespace:'win-cap'},a=>({loader:'js',contents:a.path==='env'?'export const env=globalThis.__petWinCap.env;':'export const getAppUser=async()=>globalThis.__petWinCap.identity.getStore()??null;export const passwordEnabled=async()=>true;'}));
@@ -147,5 +147,90 @@ try{
   await checkFail(tryBattle(1,2),/喘口气/);
   assert.deepEqual(winAwards(await api.load()).map(r=>r.delta),mode==='closed'?[]:[30]);
  }
+ // 出征只改胜利羽币等级折扣，隔离账户、时钟、SQLite 读写和实际入账一起核对。
+ clock=start;
+ const scaled={knockout:45,affinity:10,fine:10,winWindows};
+ const fund=s=>api.appendTreasureLedger(s,{playerId:'p1',delta:200,kind:'grant',reason:'测试',actor:'owner',at:clock,requestId:'synthetic-credit'});
+ for(const [gap,coins,affinity] of [[2,45,10],[3,32,10],[5,32,10],[6,18,10],[8,18,10],[9,5,10],[11,5,8],[12,0,7],[19,0,0]]){
+  await setup('stride-'+gap,s=>{
+   equip(s,1,'puni',22);equip(s,2,'fire',22-gap);s.settings.petBattleRewards=scaled;
+  });
+  const key=crypto.randomUUID();
+  await seeded(2172,()=>checkOK(tryBattle(1,2,{},key)));
+  await checkOK(tryBattle(1,2,{},key));
+  const result=await api.load(),winner=h(result,1),log=winner.battles[0];
+  assert.ok(log.v>=61);assert.deepEqual([log.winner,log.knockout,log.coins,log.outsideWinWindow],[0,true,coins,undefined]);
+  assert.equal(winner.items[0].affinity-api.affinityFor(22,'puni'),affinity);
+  assert.equal(winner.items[0].spirits?.length??0,gap>=19?0:1);
+  assert.deepEqual(winAwards(result).map(x=>x.delta),coins?[coins]:[]);
+ }
+ for(const [kind,seed,ko,gap,coins,affinity] of [['fire',0,true,3,32,10],['puni',67,false,3,0,10],['fire',0,true,12,0,7]]){
+  await setup('stride-heal-'+kind+'-'+gap,s=>{
+   const player=equip(s,1,kind,18);equip(s,2,ko?'qing':'puni',18-gap);s.settings.petBattleRewards=scaled;
+   if(gap===12)player.fight={hp:Math.ceil(api.petMaxHp(kind,'ascend',18)*.4),at:clock};
+  });
+  await seeded(seed,()=>checkOK(tryBattle(1,2)));
+  const result=await api.load(),winner=h(result,1),log=winner.battles[0];
+  assert.deepEqual([log.winner,log.knockout,log.coins],[0,ko,coins]);
+  const after=api.fight(log.attacker,log.defender,log.seed,log.v).hp[0];
+  assert.equal(winner.items[0].fight.hp,Math.min(log.attacker.max,after+Math.round(log.attacker.max*.5*(affinity/10))));
+  if(gap===12)assert.ok(after<winner.items[0].fight.hp&&winner.items[0].fight.hp<log.attacker.max);
+  assert.equal(winner.items[0].affinity-api.affinityFor(18,kind),affinity);
+  assert.equal(winner.items[0].spirits.length,1);
+ }
+ // 两只全胜：击倒基数和全胜加奖各算一次；比例 0 时是全胜，但不是时段外。
+ for(const [gap,coins,bonus] of [[3,95,32],[12,0,undefined]]){
+  await setup('stride-sweep-'+gap,s=>{
+   for(const i of [1,2]){
+    const main=equip(s,i,i===1?'puni':'fire',i===1?22:22-gap),reserve={...main,id:'reserve'+i};
+    h(s,i).items.push(reserve);h(s,i).guards.push(reserve.id);
+   }
+   s.settings.petBattleRewards=scaled;
+  });
+  await seeded(2172,()=>checkOK(tryBattle(1,2,{team:['pet1','reserve1']})));
+  const result=await api.load(),log=h(result,1).battles[0];
+  assert.deepEqual([log.winner,log.coins,log.team.sweep,log.team.cleanWin,log.outsideWinWindow],[0,coins,bonus,gap===12?true:undefined,undefined]);
+  assert.equal(log.team.healed,gap===3?true:undefined);
+  assert.equal(h(result,1).items[1].fight,undefined,'未上场的替补不回血');
+ }
+ // 净击倒 3−1=2：先乘只数后取整，不能先把每只 31.5 取成 32。
+ await setup('stride-net',s=>{
+  for(const i of [1,2]){
+   const level=i===1?18:15,lead=equip(s,i,'tiger',level);
+   for(const kind of ['qilin','dragon']){
+    const pet={...lead,id:kind+i,kind,affinity:api.affinityFor(level,kind)};
+    h(s,i).items.push(pet);h(s,i).guards.push(pet.id);
+   }
+  }
+  s.settings.petBattleRewards=scaled;
+ });
+ await seeded(10,()=>checkOK(tryBattle(1,2,{team:['pet1','qilin1','dragon1']})));
+ {
+  const result=await api.load(),log=h(result,1).battles[0],t=log.team;
+  assert.deepEqual(t.ends.map(xs=>xs.filter(hp=>hp<=0).length),[1,3]);
+  assert.deepEqual([log.winner,log.coins,t.sweep,t.cleanWin],[0,63,undefined,undefined]);
+  assert.equal(h(result,1).items[0].fight.hp,t.attackers[0].max);
+ }
+ // 手动房间跨版本、跨时段：按开局的房间等级与开关，连攻方败扣也不借用新规则。
+ for(const legacy of [false,true])for(const lose of [false,true])for(const gap of [3,12]){
+  clock=start;
+  await setup('stride-room-'+legacy+'-'+lose+'-'+gap,s=>{
+   equip(s,lose?2:1,'puni',22);equip(s,lose?1:2,'fire',22-gap);equip(s,3,'qing',19);
+   s.settings.petBattleRewards=scaled;fund(s);
+  });
+  await seeded(2172,()=>checkOK(tryBattle(1,2,{manual:true})));
+  const original=await api.load(),next=structuredClone(original),room=h(next,1).manual;
+  assert.equal(room.winOpenAtStart,true);assert.ok(room.v>=61);
+  if(legacy)room.v=60;
+  next.settings.petBattleRewards={...scaled,winWindows:[]};
+  await api.save(next,'synthetic-stride-room-'+legacy+'-'+lose+'-'+gap,original);
+  clock=room.at+api.manualOpenMs+1;
+  await checkFail(tryBattle(1,3),/喘口气/);
+  const state=await api.load(),log=h(state,1).battles[0],expected=gap===3?(legacy?45:32):(legacy?Math.round(45*.7):0),fine=gap===3?10:7;
+  assert.deepEqual([log.v,log.winner,log.coins,log.fine,log.outsideWinWindow],[room.v,lose?1:0,expected,lose?fine:undefined,undefined]);
+  assert.equal(log.team.sweep,undefined);assert.equal(log.team.cleanWin,undefined);
+  assert.equal(state.treasureLedger.find(row=>row.requestId==='pet-battle-fine:'+room.id)?.delta,lose?-fine:undefined);
+ }
+ console.log('PASS 三级三成仅胜利羽币：单挑击倒及未击倒、原亲密战意回血、重复请求、净击倒、全胜加奖、跨版本与开场时段、败扣');
  console.log('PASS weekly pet win windows: owner/roles, old settings, multi-day, ETag, start/end, concurrent defense above 1500, retry, fines, sweep, atomic rollback, manual freeze and legacy fallback');
 }finally{Date.now=originalNow;db.close();delete globalThis.__petWinCap}

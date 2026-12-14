@@ -5,8 +5,8 @@ import {pathToFileURL} from 'node:url';
 import React,{act} from 'react';
 import {create} from 'react-test-renderer';
 
-await build({entryPoints:['app/pet-battle.tsx'],outfile:'.test-output/pet-battle-ui.mjs',bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('.')},external:['react','react/*','react-dom','react-dom/*'],loader:{'.css':'empty','.webp':'empty','.png':'empty'},logLevel:'error'});
-const {PetBattleSection,PetVitals,PetOwnerTools}=await import(pathToFileURL(resolve('.test-output/pet-battle-ui.mjs')).href);
+await build({stdin:{contents:"export * from './app/pet-battle';export {default as TreasureShop} from './app/treasure-shop';",resolveDir:resolve('.')},outfile:'.test-output/pet-battle-ui.mjs',banner:{js:"import {createRequire} from 'node:module';const require=createRequire(import.meta.url);"},bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('.')},external:['react','react/*','react-dom','react-dom/*'],loader:{'.css':'empty','.webp':'empty','.png':'empty'},logLevel:'error'});
+const {PetBattleSection,PetVitals,PetOwnerTools,TreasureShop,stakes}=await import(pathToFileURL(resolve('.test-output/pet-battle-ui.mjs')).href);
 const {fight,petMaxHp,winnerHp,battleRulesVersion}=await import(pathToFileURL(resolve('.test-output/pet-battle-ui.mjs')).href).then(()=>build({entryPoints:['lib/domain/pet-battle-rules.ts'],outfile:'.test-output/pet-battle-rules.mjs',bundle:true,platform:'node',format:'esm',logLevel:'error'})).then(()=>import(pathToFileURL(resolve('.test-output/pet-battle-rules.mjs')).href));
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 globalThis.addEventListener=()=>{};globalThis.removeEventListener=()=>{};globalThis.location={origin:'https://club.example'};
@@ -34,6 +34,69 @@ const buttons=()=>renderer.root.findAllByType('button');
 const button=t=>buttons().find(b=>text(b).includes(t)||String(b.props['aria-label']??'').includes(t));
 const page=()=>text(renderer.toJSON());
 try{
+ // 灵蛋管理是宗主工具的独立入口；选择与最终确认分开，重试不靠同种序号定位。
+ {
+  const who={id:'owner-account',isOwner:true,playerId:'me',role:'admin'};
+  const kinds=['duck','feiyue','starDeer','feifei','chaoling','darkfox'];
+  const eggs=['gift','shop','draw','raid','support'].map((source,i)=>({id:'egg-'+i,kind:'feiyue',source}));
+  const alice={id:'other',name:'青竹',trueName:'南桥',enabled:true,giftablePets:kinds,revocablePets:eggs};
+  const players=[alice,{id:'me',name:'小云',enabled:true},{id:'paused',name:'已停用甲',enabled:false,revocablePets:[eggs[0]],giftablePets:kinds},
+   {id:'guest',name:'临时球友',guest:true,giftablePets:kinds},{id:'other-guest',name:'代报球友',guestFriendId:'guest',giftablePets:kinds},
+   {id:'none',name:'无资格'},{id:'disabled',name:'已停用乙',enabled:false,giftablePets:kinds}];
+  const base={...data(battle({owner:true})),me:who,players,accounts:[{id:'a',playerId:'other',email:'private@example.invalid'}],
+   loginAccounts:[{accountId:'a',username:'nq01'}]};
+  const view=(d=base,busy=false)=>React.createElement(PetOwnerTools,{data:d,open,busy});
+  const press=async name=>{const el=buttons().find(b=>text(b)===name);assert.ok(el&&!el.props.disabled,name);await act(async()=>el.props.onClick())};
+  const select=name=>renderer.root.findAll(n=>n.props.name===name&&Array.isArray(n.props.items)&&typeof n.props.change==='function')[0];
+  const choices=name=>select(name).props.items.map(o=>[o.id,o.title]);
+  const pick=async(name,value)=>{await act(async()=>select(name).props.change(value))};
+  const people='球友',give='要赠予的灵蛋',take='要收回的灵蛋';
+  for(const me of [{...who,isOwner:false},{...who,role:'member',isOwner:false}]){
+   await mount(view({...base,me}));await act(()=>button('宗主工具').props.onClick());assert.ok(!button('灵蛋管理'));
+  }
+  await mount(view());await act(()=>button('宗主工具').props.onClick());await press('灵蛋管理');
+  assert.deepEqual(choices(people).map(o=>o[0]).sort(),['me','other','paused']);
+  assert.match(choices(people)[0][1],/自己/);assert.match(page(),/青竹 · 原名 南桥 · @nq01/);
+  assert.doesNotMatch(page(),/@example|egg-1/);assert.ok(!select(give)&&!select(take));
+  await pick(people,'other');assert.ok(button('赠予灵蛋').props.disabled);
+  assert.deepEqual(choices(give).map(o=>o[0]),kinds);
+  assert.deepEqual(choices(give).slice(-4).map(o=>o[1]),['星穗灵鹿','忘忧朏朏','潮铃水豚','玄曜九尾']);
+  for(const kind of [...kinds,'darkfox']){
+   await pick(give,kind);await press('赠予灵蛋');
+   const f=forms.pop();
+   assert.equal(f.action,'petGift');assert.deepEqual(f.fields,[]);
+   assert.match(f.description,/青竹.*南桥.*@nq01.*已有同种也可以再送/);
+   assert.deepEqual(f.convert({playerId:'me',kind:'puni',extra:1}),{playerId:'other',kind});
+  }
+  await pick(give,'baize');assert.ok(button('赠予灵蛋').props.disabled);
+  await press('回收');assert.ok(button('收回灵蛋').props.disabled);
+  assert.deepEqual(choices(take).map(o=>o[0]),eggs.map(e=>e.id));
+  assert.deepEqual(choices(take).map(o=>o[1].split(' · ')[1]),['宗主赠予','宝阁购买','免费领取','首领战奖励','扶持计划']);
+  await pick(take,'egg-1');await press('收回灵蛋');
+  const revoke=forms.pop();assert.equal(revoke.action,'petGiftRevoke');
+  assert.match(revoke.description,/青竹.*宝阁购买 · 第 2 颗.*按购买时实付金额退还羽币/);
+  assert.deepEqual(revoke.convert({playerId:'me',petId:'egg-0'}),{playerId:'other',petId:'egg-1'});
+  await act(async()=>renderer.update(view({...base,players:[{...alice,revocablePets:eggs.filter(e=>e.id!=='egg-1')},...players.slice(1)]})));
+  assert.ok(page().includes('第 2 颗'));assert.ok(button('收回灵蛋').props.disabled,'所选蛋已破壳或收回后不得换成同种的另一颗');
+  await pick(take,'egg-2');await press('收回灵蛋');assert.match(forms.pop().description,/免费领取的蛋收回后不能再领/);
+  await pick(people,'paused');assert.ok(button('赠送').props.disabled);assert.ok(select(take));
+  await pick(people,'me');assert.equal(select(give).props.value,'');
+  const self=choices(give).map(o=>o[0]);assert.ok(kinds.every(k=>self.includes(k)));
+  assert.ok(['baize','wolf','puni','qinglong'].every(k=>!self.includes(k)));
+  for(const kind of ['chaoling','darkfox','feifei','feiyue','feiyue']){
+   await pick(give,kind);await press('给自己赠蛋');
+   const gift=forms.pop();assert.deepEqual(gift.convert({playerId:'other'}),{playerId:'me',kind});
+   assert.match(gift.description,/小云 · 自己/);
+  }
+  await act(async()=>renderer.update(view(base,true)));
+  assert.ok(button('给自己赠蛋').props.disabled&&select(people).props.busy&&select(give).props.busy);
+  await act(async()=>renderer.update(view({...base,me:{...who,id:'changed-account'}})));
+  assert.ok(!select(people),'账号切换不继承旧选择');
+  await press('灵蛋管理');await pick(people,'me');await press('回收');assert.match(page(),/没有可收回/);
+  await act(async()=>renderer.update(view({...base,me:{...who,isOwner:false}})));
+  assert.ok(!button('灵蛋管理')&&!select(people),'权限撤回时收起');
+  console.log('PASS 灵蛋管理：宗主双重资格、账号与原名、自己、重复赠送、停用与来宾、五种来源、逐颗收回和刷新失效');
+ }
  // 奖励栏默认收起。摘要用马德里当地日期，含跨周连续开放和秋季两个 02:xx；开场确认仍给全称。
  {
   const saved=Date.now;
@@ -128,7 +191,17 @@ try{
   assert.ok(card('阿C').includes('青羽灵雀 · 幼崽 Lv.1')&&card('阿C').includes('替补守家'));assert.ok(!card('阿B').includes('替补守家'));}
  await act(()=>buttons().filter(b=>text(b)==='挑战')[1].props.onClick());
  assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{targetId:'C',petId:'p1'});assert.ok(forms.at(-1).description.includes('由它替补守家'));
- assert.ok(forms.at(-1).description.includes('你比对方高 1 阶，赢了击倒羽币、亲密和回血只有平常的 50%（回复上限 25% 的气血）。输了扣 5 羽币。'),'以大欺小 by stage is said before the fight; 2 levels higher takes nothing off (v21)');
+ assert.ok(forms.at(-1).description.includes('你比对方高 1 阶，赢了击倒羽币、亲密和回血只有平常的 50%（回复上限 25% 的气血）。输了扣 5 羽币。'),'以大欺小 by stage is said before the fight; 2 levels higher takes nothing off (v61)');
+ // 只改胜利羽币折扣。自动回血按上限、手动按缺口，输时沿用原败扣。
+ for(const [gap,pct,other] of [[2,100,100],[3,70,100],[5,70,100],[6,40,100],[8,40,100],[9,10,100],[11,10,80],[12,0,70]]){
+  const high={stage:'adult',level:3+gap},low={stage:'adult',level:3};
+  const solo=stakes(high,low,10),manual=stakes(high,low,10,true);
+  assert.ok(solo.includes('回复上限 '+(other/2)+'% 的气血'),solo);
+  assert.ok(manual.includes('回复缺失气血的 '+other+'%'),manual);
+  if(gap>=3)assert.ok(solo.includes('击倒羽币按 '+pct+'% 算。亲密按 '+other+'% 算，得战意'),solo);
+  assert.ok(stakes(low,high,10).includes('输了扣 '+other/10+' 羽币'));
+ }
+ assert.match(stakes({stage:'ascend',level:6},{stage:'adult',level:3}),/击倒羽币按 35%.*亲密按 50%.*回复上限 25%/);
  // Out of sorties: every challenge is off, with the reason.
  await mount(React.createElement(PetBattleSection,{data:data(battle({sorties:{left:0,cap:5,next:Date.now()+7*60000},block:'出征次数用完了，约 7 分钟后回来 1 次'})),open,run,busy:false}));
  assert.ok(page().includes('出征次数用完了，约 7 分钟后回来 1 次，现在不能出征'));assert.ok(page().includes('还能出征 0/5 次')&&page().includes('约 7 分钟后回来 1 次'));
@@ -231,6 +304,21 @@ try{
   await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[log({v:battleRulesVersion,seed,defender,at:Date.parse('2026-12-11T20:00:00Z'),winner:0,knockout:r.knockout})]})),open,run,busy:false}));
   await act(()=>button('回放').props.onClick());await act(()=>button('跳过').props.onClick());
   assert.ok(page().includes(`赢了，回复上限 50% 的气血，现在 ${kept}`),page());assert.ok(page().includes(`${kept}/${attacker.max}`));}
+ // 同一份开场数据，新旧战报的羽币比例不同，回血相同。
+ for(const v of [60,61]){
+  const rate=50;
+  const attacker={...side('me','fire','ascend','焰团'),level:18,max:182,hp:182,nature:'steady'};
+  const defender={...side('B','qing','ascend',''),level:15,nature:'steady'};
+  defender.hp=defender.max=petMaxHp('qing','ascend',15);
+  const seed=0,r=fight(attacker,defender,seed,v);
+  assert.equal(r.winner,0);
+  const kept=Math.min(attacker.max,r.hp[0]+Math.round(attacker.max*rate/100));
+  const recent=log({attacker,defender,v,seed,at:Date.parse('2026-12-14T20:00:00Z'),winner:0,knockout:r.knockout});
+  await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[recent]})),open,run,busy:false}));
+  await act(()=>button('回放').props.onClick());await act(()=>button('跳过').props.onClick());
+  assert.ok(page().includes(`回复上限 ${rate}% 的气血，现在 ${kept}`),page());
+  assert.equal(page().includes('以大欺小：胜利羽币比例 70%'),v===61);
+ }
  // The pet panel: 气血, marks, moves locked by stage, and the two pills.
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle({pets:{p1:{hp:10,max,full:5*3600000,wounded:true,spirit:false,wins:0,losses:1}}}),balance:500,open,busy:false}));
  assert.ok(page().includes(`气血 10/${max}`));assert.ok(page().includes('重伤'));
@@ -270,6 +358,41 @@ try{
  // 宗主工具只根据服务端下发的 owner 开放，副宗主不是宗主。完整数据下每个入口只出现一次。
  await tools({...data(battle({owner:false})),me:{role:'admin'}},false);
  assert.equal(renderer.toJSON(),null,'副宗主不显示宗主工具');
+ // 商店管理复用宝阁表单。即便斗法视图尚未刷新，已失去宗主身份也不显示商店工具。
+ {
+  const me={id:'owner',playerId:'me',role:'admin',isOwner:true};
+  const players=[{id:'me',name:'甲'},{id:'q2',name:'乙'}];
+  const shop={me,players,treasureShop:{...data(battle({owner:true})).treasureShop,
+   products:[{id:'stock',kind:'physical',active:false,price:5,stock:1,name:'库存保留款',version:7}],
+   orders:[],ledger:[],wallets:players.map(p=>({playerId:p.id,balance:50}))}};
+  const gardenTools=(data,busy=false)=>React.createElement(PetOwnerTools,{data,open,busy,shopManagement:React.createElement(TreasureShop,{data,open,busy,managementOnly:true})});
+  for(const role of ['member','admin']){
+   await mount(gardenTools({...shop,me:{...me,role,isOwner:false}}));
+   await act(()=>button('宗主工具').props.onClick());
+   assert.equal(button('商店管理'),undefined);
+  }
+  await mount(gardenTools(shop));await act(()=>button('宗主工具').props.onClick());
+  assert.equal(button('商店管理').props['aria-expanded'],false);
+  assert.equal(button('添加宝物'),undefined);
+  await act(()=>button('商店管理').props.onClick());
+  assert.equal(button('商店管理').props['aria-expanded'],true);
+  assert.match(page(),/库存保留款/);
+  assert.doesNotMatch(page(),/兑换宝物|我的兑换|羽币明细/);
+  for(const [label,action] of [['添加宝物','treasureProduct'],['调整羽币','treasureGrant'],['发赏赐','treasureGiftPack'],['抽奖轮盘','treasureLottery'],['发红包','treasureRedPacket']]){
+   const control=button(label);assert.ok(control&&!control.props.disabled,label);
+   await act(()=>control.props.onClick());assert.equal(forms.at(-1).action,action);
+  }
+  assert.ok(forms.at(-1).fields.some(f=>f.key==='sendWhen'&&f.label==='发放方式'));
+  await act(()=>button('商店管理').props.onClick());
+  assert.equal(button('添加宝物'),undefined);
+  await act(()=>button('商店管理').props.onClick());
+  const update=(data,busy)=>act(()=>renderer.update(gardenTools(data,busy)));
+  await update({...shop,treasureShop:{...shop.treasureShop,products:[{...shop.treasureShop.products[0],name:'更新后库存'}]}},true);
+  assert.match(page(),/更新后库存/);assert.equal(button('发红包').props.disabled,true);
+  await update({...shop,me:{...me,isOwner:false}},false);
+  assert.equal(button('商店管理'),undefined);assert.equal(button('发红包'),undefined);
+  await update(shop,false);assert.equal(button('商店管理').props['aria-expanded'],false);
+ }
  const completeTools=data(battle({owner:true,overview:{battles:[],visits:[],members:[]},
   reviveTargets:[{playerId:'q2',name:'乙',pets:1,hurt:0,wounded:0}],
   boostTargets:[{playerId:'q2',petId:'a',player:'乙',name:'绒绒',stage:'baby',level:1}]}));

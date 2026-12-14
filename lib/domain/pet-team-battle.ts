@@ -1,5 +1,5 @@
 import {applyDuelMove,duelWaitingFor,startDuel,type DuelFighter,type DuelState} from './pet-duel-rules';
-import {battleRulesVersion,choose,seededRandom} from './pet-battle-rules';
+import {battleRulesVersion,choose,seededRandom,stageRank,type FightStage} from './pet-battle-rules';
 
 /** 团体斗法 (docs/PET_BATTLE.md, 2026-12-11 宗主): 出征时选单挑或团体战。团体战派 2 或 3 只，对方派同样只数守家，
  * 全自动：用约战的引擎（pet-duel-rules.ts），每边一次一只在场，倒下了按顺序换下一只，直到一边全倒或打满约战的步数。
@@ -9,6 +9,10 @@ export type TeamSize=typeof teamSizes[number];
 export const isTeamSize=(n:number):n is TeamSize=>(teamSizes as readonly number[]).includes(n);
 /** 团体战全胜（自己一只都没倒）另加的羽币：每只上场的灵宠 击倒羽币 × sweepShare。 */
 export const teamRules={sweepShare:0.5} as const;
+/** 团体、自己出招按整队最高成长阶段、同阶段最高等级比较，和出场顺序无关。 */
+export function teamLeader<T extends {stage:FightStage;level:number}>(team:readonly T[]){
+ return team.reduce((a,b)=>stageRank[b.stage]>stageRank[a.stage]||a.stage===b.stage&&b.level>a.level?b:a);
+}
 /** 团体战赢了回满 (2026-12-12 宗主): each of the winner's pets that came on, the fallen too, comes back to full 气血. 以大欺小
  * (`share` below 1) brings back only that share of what it lost, and nothing at all at 0; 守家 still ends no lower than it
  * started. */

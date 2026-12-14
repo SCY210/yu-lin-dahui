@@ -34,6 +34,25 @@ try{
  await act(async()=>ui.update(React.createElement(AuditLog,{data:{...data,audits:[]},labels})));
  assert.equal(requests.length,1,'regular club polling must not download weekly history again');
  const click=async(label)=>act(async()=>ui.root.findAllByType('button').find(b=>text(b.children)===label).props.onClick());
+ const withRoles={...data,accounts:[...data.accounts,{id:'retired',playerId:'gone',email:'private@example.invalid'}]};
+ await act(async()=>ui.update(React.createElement(AuditLog,{data:withRoles,labels})));
+ const changes={playerId:'p1',kind:'feiyue',petId:'opaque-id'};
+ replies.push({body:page([
+  {...data.audits[0],id:'gift',action:'petGift',reason:'宗主赠予灵蛋',changes},
+  {...data.audits[0],id:'score',action:'grantPoints',reason:'记分校正',changes:{playerId:'p1',points:-10,rating:20}},
+  {...data.audits[0],id:'coins',action:'treasureGrant',reason:'系统奖励',changes:{playerId:'p1',amount:150}},
+  {...data.audits[0],id:'retired',actor:'retired',action:'constructor',reason:'历史记录',changes:{playerId:'missing-id'}},
+ ])});await click('刷新日志');
+ const snapshots=ui.root.findAllByType('summary').map(s=>text(s.children));
+ assert.match(snapshots[0],/赠予灵蛋.*对象：Fictional organiser · 绯月九尾/);
+ assert.match(snapshots[1],/-10 积分 · \+20 修为/);assert.match(snapshots[2],/\+150 羽币/);
+ assert.match(snapshots[3],/未命名账号.*其他操作/);
+ assert.doesNotMatch(text(ui.toJSON()),/opaque-id|private@example|missing-id/);
+ assert.equal(ui.root.findAllByType('pre').length,0,'collapsed rows omit raw JSON');
+ const row=ui.root.findAllByType('details')[0];
+ await act(()=>row.props.onToggle({currentTarget:{open:true}}));
+ assert.deepEqual(JSON.parse(text(ui.root.findByType('pre'))),changes);
+ await act(()=>row.props.onToggle({currentTarget:{open:false}}));assert.equal(ui.root.findAllByType('pre').length,0);
  const fifty=Array.from({length:50},(_,i)=>({...data.audits[0],id:'page-'+i,at:at-i}));
  replies.push({body:page(fifty,'next-page')});await click('刷新日志');
  assert.equal(ui.root.findAllByType('summary').length,50);

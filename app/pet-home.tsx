@@ -26,7 +26,7 @@ import './pet-portals.css';
 /** 灵宠 (docs/PETS.md): the member's eggs and pets. The 3D stage is public/lingchong/stage.html in an iframe; it sends
  * care, warming and hatching back by postMessage and the server checks every one of them (lib/domain/pets.ts). */
 export type PetRun=(action:string,payload:Record<string,unknown>)=>Promise<unknown>;
-type Props={data:ClubData;open:CardContext['open'];run:PetRun;busy?:boolean;onTreasure?:()=>void};
+type Props={data:ClubData;open:CardContext['open'];run:PetRun;busy?:boolean;onTreasure?:()=>void;shopManagement?:React.ReactNode};
 type PetsView=ClubData['treasureShop']['pets'];
 type Pet=PetsView['items'][number];
 const count=(n:number)=>new Intl.NumberFormat('zh-CN').format(n);
@@ -284,7 +284,7 @@ function PetBuffs({kind,stage}:{kind:string;stage:Exclude<PetStage,'egg'>}){
 type Tab='pet'|'storage'|'battle'|'shop'|'book';
 /** The 灵宠园 page: the stage and the pet in view on top; under it one tab at a time — the bag, storage, 斗法 and
  * the shop — so the things used every day fit on one phone screen. 斗法 opens by itself when there is news. */
-export function PetHome({data,open,run,busy=false,onTreasure}:Props){
+export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Props){
  const pets=data.treasureShop.pets,queue=useQueue(run),[viewId,setViewId]=useState<string|null>(null);
  const pet=pickView(pets,viewId),grown=useRef(new Set<string>());
  // battles fought against this member while away, or a pet of theirs away in 羁押: 斗法 is the tab shown first
@@ -399,7 +399,7 @@ export function PetHome({data,open,run,busy=false,onTreasure}:Props){
     {!hubOpen&&shown==='book'&&<PetBook data={data}/>}
    </div>
    {battle?.learning&&<div className="nf-again-row"><TourButton wisdom={battle.learning.wisdom}/></div>}
-   <PetOwnerTools data={data} open={open} busy={busy}/>
+   <PetOwnerTools data={data} open={open} busy={busy} shopManagement={shopManagement}/>
   </div>
  </div></>;
 }

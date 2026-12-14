@@ -2,16 +2,15 @@
 import {useEffect,useState} from 'react';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import type {StoryFilter,StoryLogPage,StoryLogRow,StoryPayment,StoryProgress} from '../lib/pet-story-logs';
+import {RecordTag,RecordTime,revealRecord} from './owner-record';
 import './pet-story-logs.css';
 
 const tabs=[['all','全部'],['namefall-1','失名夜'],['legacy','经典旧篇']] as const;
-const format=new Intl.DateTimeFormat('zh-CN',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-const when=(t:number)=><time dateTime={new Date(t).toISOString()}>{format.format(t)}</time>;
 function Progress({label,state}:{label:string;state:StoryProgress}){
  return <div className="psl-progress">
   <div><b>{label}</b><span data-complete={state.completed}>{state.completed?'已通关':'进行中'}</span></div>
-  {state.startedAt?<p>开始　{when(state.startedAt)}</p>:<p>{state.finishedAt?'开始时间未记录':'旧档未记录时间'}</p>}
-  {state.finishedAt?<p>通关　{when(state.finishedAt)}</p>:state.completed&&state.startedAt?<p>通关时间未记录</p>:null}
+  {state.startedAt?<p>开始　<RecordTime at={state.startedAt} full/></p>:<p>{state.finishedAt?'开始时间未记录':'旧档未记录时间'}</p>}
+  {state.finishedAt?<p>通关　<RecordTime at={state.finishedAt} full/></p>:state.completed&&state.startedAt?<p>通关时间未记录</p>:null}
  </div>;
 }
 function receipt(p:StoryPayment){
@@ -21,15 +20,28 @@ function receipt(p:StoryPayment){
 }
 function Participant({row}:{row:StoryLogRow}){
  const amount=row.payments.reduce((sum,p)=>sum+p.coins,0);
+ const receiptText=row.check?'回执待核对':amount?'已领 '+amount+' 羽币':row.volume?.completed||row.legacy?.completed?'暂无到账记录':'未领取';
+ const progress=[{label:'失名夜',state:row.volume},{label:'经典旧篇',state:row.legacy}];
  return <li>
-  <div className="psl-person"><strong>{row.name}</strong>
-   <span>{row.check?'回执待核对':amount?'已领 '+amount+' 羽币':row.volume?.completed||row.legacy?.completed?'暂无到账记录':'未领取'}</span>
-  </div>
-  {row.volume&&<Progress label="第一卷 · 失名夜" state={row.volume}/>}
-  {row.legacy&&<Progress label="旧篇 · 没写完的第一场" state={row.legacy}/>}
-  {row.payments.length>0&&<div className="psl-paid">{row.payments.map(p=>
-   <p key={p.kind}><b>{receipt(p)} +{p.coins}</b>{when(p.at)}</p>
-  )}</div>}
+  <details className="om-expand" onToggle={revealRecord}>
+   <summary>
+    <span className="om-row psl-person"><strong>{row.name}</strong>
+     <RecordTag tone={row.check?'warn':amount?'ok':'pending'}>{receiptText}</RecordTag>
+    </span>
+    {progress.map(({label,state})=>state&&<span key={label} className="om-row psl-line">
+     <span>{label} · {state.completed?'已通关':'进行中'}</span>
+     {state.completed&&!state.finishedAt?<span className="om-time">{state.startedAt?'通关时间未记录':'旧档未记录时间'}</span>:
+      <RecordTime at={state.completed?state.finishedAt:state.startedAt}/>}
+    </span>)}
+   </summary>
+   <div className="om-detail">
+    {row.volume&&<Progress label="第一卷 · 失名夜" state={row.volume}/>}
+    {row.legacy&&<Progress label="旧篇 · 没写完的第一场" state={row.legacy}/>}
+    {row.payments.length>0&&<div className="psl-paid">{row.payments.map(p=>
+     <p className="om-row" key={p.kind}><b>{receipt(p)} +{p.coins}</b><RecordTime at={p.at} full/></p>
+    )}</div>}
+   </div>
+  </details>
  </li>;
 }
 
@@ -60,17 +72,17 @@ export default function StoryLogs({accountId,close}:{accountId:string;close:()=>
   void load();return ()=>controller.abort();
  },[accountId,volume,cursors]);
  return <Dialog open onOpenChange={open=>{if(!open)close()}}>
-  <DialogContent className="app-dialog psl-dialog">
+  <DialogContent className="app-dialog om-dialog psl-dialog">
    <DialogHeader className="text-left"><DialogTitle>剧情参与记录</DialogTitle>
     <DialogDescription>只看正式参与，不含试阅和选项。两篇共用第一卷奖励，每人合并显示。时间为马德里当地时间。</DialogDescription>
    </DialogHeader>
-   <div className="psl-tabs" role="group" aria-label="按卷筛选">
+   <div className="psl-tabs om-tabs" role="group" aria-label="按卷筛选">
     {tabs.map(([id,text])=><button type="button" key={id} aria-pressed={id===volume} onClick={()=>visit(id)}>{text}</button>)}
    </div>
-   {error?<div className="psl-empty" role="alert">{error}<button type="button" onClick={()=>visit(volume,cursors)}>重试</button></div>:
-    !current?<p className="psl-empty" role="status">正在读取参与记录…</p>:
-    current.rows.length?<ul className="psl-list" aria-label="参与球友">{current.rows.map((row,i)=><Participant key={i} row={row}/>)}</ul>:
-     <p className="psl-empty" role="status">{cursors.length?'本页已无记录，请刷新。':'暂无正式参与记录。'}</p>}
+   {error?<div className="psl-empty om-empty om-scroll" role="alert">{error}<button type="button" onClick={()=>visit(volume,cursors)}>重试</button></div>:
+    !current?<p className="psl-empty om-empty om-scroll" role="status">正在读取参与记录…</p>:
+    current.rows.length?<ul className="psl-list om-list om-scroll" tabIndex={0} aria-label="参与球友">{current.rows.map((row,i)=><Participant key={i} row={row}/>)}</ul>:
+     <p className="psl-empty om-empty om-scroll" role="status">{cursors.length?'本页已无记录，请刷新。':'暂无正式参与记录。'}</p>}
    <div className="psl-pages">
     <button type="button" disabled={!cursors.length} onClick={()=>visit(volume,cursors.slice(0,-1))}>上一页</button>
     <span aria-live="polite">第 {cursors.length+1} 页</span>

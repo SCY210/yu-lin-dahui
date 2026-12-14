@@ -31,7 +31,12 @@ const sideOf=(ws:WebSocket)=>Number(ws.deserializeAttachment()?.side) as 0|1;
 export class PetDuelRoom extends DurableObject<Cloudflare.Env>{
  constructor(ctx:DurableObjectState,env:Cloudflare.Env){super(ctx,env);ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'))}
  private async meta(){return this.ctx.storage.get<DuelRoomMeta>('meta')}
- private async room(){return (await this.ctx.storage.get<Room>('room'))??{phase:'waiting',picks:[null,null],absent:[null,null]} as Room}
+ // 守方可能在出征者第一招前就已获胜。开房和唤醒旧房间都先认终局，不能再为它补超时招式。
+ private checkEnd(room:Room){
+  if(room.phase==='fighting'&&room.duel?.end)this.after(room);
+  return room;
+ }
+ private async room(){return this.checkEnd((await this.ctx.storage.get<Room>('room'))??{phase:'waiting',picks:[null,null],absent:[null,null]})}
  private present(side:0|1){return this.ctx.getWebSockets().some(ws=>sideOf(ws)===side)}
 
  async fetch(req:Request){
@@ -140,7 +145,7 @@ export class PetDuelRoom extends DurableObject<Cloudflare.Env>{
     await this.ctx.storage.put('meta',meta);
     // not in yet: counted as away until the socket joins, so a room nobody comes to is played out (alarm)
     const room:Room={phase:'fighting',picks:[null,null],absent:[Date.now(),null],moves:[],duel:manualFight(b.attackers,b.defenders,b.seed,b.v,[]),deadline:Date.now()+manualTurnMs};
-    await this.store(room);
+    await this.store(this.checkEnd(room));
    }
    if(!meta.battle||meta.players[0]!==b.playerId)return new Response('not yours',{status:403});
    const token=crypto.randomUUID();await this.ctx.storage.put('ticket:'+token,b.playerId);

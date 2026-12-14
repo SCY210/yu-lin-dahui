@@ -1,0 +1,68 @@
+/* 同一组管理操作既能放在宝阁，也能放在灵宠园右侧窄栏。不能以整个视口的宽度推断栏宽。 */
+.treasure-shop .ts-management{min-width:0;max-width:100%;overflow-wrap:anywhere;scroll-margin-block-start:96px}
+.treasure-shop .ts-tools>.ts-management[open]>.app-disclosure-content{padding:10px 0}
+.treasure-shop .ts-tools>.ts-management>summary{font-size:14px;color:var(--om-accent);font-weight:600}
+.treasure-shop .ts-management .ts-owner-heading{container:treasury / inline-size;display:block;width:100%;min-width:0}
+.treasure-shop .ts-management .ts-owner-heading h2{color:var(--om-ink);font-size:18px;margin:0 0 11px}
+.treasure-shop .ts-management h3{display:flex;align-items:center;gap:8px;color:var(--om-ink);font-size:15px;margin:19px 0 6px}
+.treasure-shop .ts-management h3::before,.treasure-shop .ts-management h3::after{display:none}
+.treasure-shop .ts-management .ts-owner-heading .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;width:100%;min-width:0}
+.treasure-shop .ts-management .ts-owner-heading .actions button{
+ display:flex;align-items:center;justify-content:center;gap:7px;width:auto;min-width:0;min-height:46px;line-height:1.4;padding:8px 5px;
+ color:var(--om-accent);background:var(--om-paper);border:1px solid var(--om-line);border-radius:8px;font-size:14px;font-weight:600;letter-spacing:0;white-space:normal;
+}
+.treasure-shop .ts-management .ts-owner-heading .actions svg{flex:none}
+.treasure-shop .ts-management .ts-owner-heading .actions .primary{background:var(--om-accent);color:#fff;border-color:var(--om-accent)}
+.treasure-shop .ts-management .ts-owner-heading .actions button:last-child{grid-column:1/-1;color:#903d29;border-color:#e4cbbd;background:#fcf1e7}
+@container treasury (max-width:255px){
+ .treasure-shop .ts-management .ts-owner-heading .actions button{gap:4px;padding-inline:3px;font-size:13px}
+}
+@container treasury (min-width:590px){
+ .treasure-shop .ts-management .ts-owner-heading .actions{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .treasure-shop .ts-management .ts-owner-heading .actions button:last-child{grid-column:auto}
+}
+.treasure-shop .ts-management .app-disclosure{background:var(--om-paper);border:1px solid var(--om-line);margin:8px 0;border-radius:var(--om-round);min-width:0;scroll-margin-top:96px}
+.treasure-shop .ts-management .app-disclosure>summary{color:var(--om-ink);display:flex;align-items:center;justify-content:space-between;font-size:14px;letter-spacing:.02em;min-height:46px;line-height:1.45;list-style:none;padding:10px 12px}
+.treasure-shop .ts-management .app-disclosure>summary::-webkit-details-marker{display:none}
+.treasure-shop .ts-management .app-disclosure>summary::after{content:'';flex:none;width:8px;height:8px;margin:0 4px 3px 8px;transform:rotate(45deg);border:solid var(--om-accent);border-width:0 1.5px 1.5px 0}
+.treasure-shop .ts-management .app-disclosure[open]>summary::after{transform:rotate(225deg);margin:4px 4px 0 8px}
+.treasure-shop .ts-management .app-disclosure>.app-disclosure-content{padding:0 12px 5px}
+.treasure-shop .ts-management .ts-management-product{min-width:0;gap:8px;padding:12px 0}
+.treasure-shop .ts-management .ts-management-product small,.treasure-shop .ts-management .muted{line-height:1.55;font-size:13px;overflow-wrap:anywhere;color:var(--om-dim)}
+.treasure-shop .ts-management .ts-management-product .secondary,.treasure-shop .ts-management .ghost,.treasure-shop .ts-management .ts-order-actions button{min-height:44px;font-size:13px;line-height:1.4;padding:8px 11px}
+.treasure-shop .ts-management .ts-management-product:last-child{border-bottom:0}
+.treasure-shop .ts-management .om-schedule{display:grid;grid-template-columns:minmax(0,1fr)}
+.treasure-shop .ts-management .om-schedule>.actions{display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.treasure-shop .ts-management .om-schedule .app-disclosure{margin:0;background:transparent;border-radius:7px}
+.treasure-shop .ts-management .om-schedule .om-row{flex-direction:row}
+.treasure-shop .ts-management .om-schedule .om-row strong{font-size:15px}
+.treasure-shop .ts-management .om-schedule .om-failure{color:#943d29}
+.treasure-shop .ts-management .ts-order{background:var(--om-paper);border-radius:var(--om-round);padding:11px 12px}
+.treasure-shop .ts-management .ts-order small{font-size:13px;line-height:1.55}
+.treasure-shop .ts-management .ts-order-actions{display:flex;flex-wrap:wrap;gap:6px}
+.treasure-shop .ts-management .ts-order-actions button{width:auto;white-space:normal}
+.treasure-shop .ts-management .ts-order-main{grid-template-columns:minmax(0,1fr) auto}
+.treasure-shop .ts-management .ts-order-icon{display:none}
+.treasure-shop .ts-management .ts-order-status{font-size:12px}
+.treasure-shop .ts-management .ts-history{gap:0}
+.treasure-shop .ts-management .ts-history>.ts-order{border:0;border-bottom:1px solid var(--om-line);border-radius:0;padding-inline:0}
+.treasure-shop .ts-management .ts-owner-wallets>div{font-size:14px;gap:8px;align-items:baseline;flex-wrap:wrap}
+.treasure-shop .ts-management .ts-owner-wallets strong{font-size:14px;color:var(--om-accent)}
+.treasure-shop .ts-management .ts-owner-wallets small{font-size:12px}
+.treasure-shop .ts-management :is(.rp-history,.lottery-history){display:block;font-size:14px;max-height:none;overflow:visible}
+.om-draw{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}
+.om-draw .om-row strong,.ts-management .rp-history .om-row strong{font-size:15px}
+.om-draw .om-prize{display:block;color:var(--om-dim);margin-top:5px;font-size:13px}
+.treasure-shop .ts-management .om-draw button.ghost{color:var(--om-accent);border:1px solid var(--om-line);border-radius:8px;min-width:48px}
+.treasure-shop .ts-management .rp-history .om-row{align-items:center;gap:4px 8px;font-size:13px}
+.treasure-shop .ts-management .rp-history .om-row+.om-row{margin-top:6px}
+.treasure-shop .ts-management .rp-history .rp-grabs{padding:4px 0 0;margin-top:8px}
+.treasure-shop .ts-management .rp-history .rp-grabs li{padding:8px 0;gap:5px;flex-wrap:wrap}
+.treasure-shop .ts-management .rp-history .rp-grabs li span{overflow:visible;white-space:normal;overflow-wrap:anywhere;flex:1 1 4em}
+.treasure-shop .ts-management .rp-history .rp-grabs li strong{font-size:14px;color:#903d29}
+.treasure-shop .ts-management .rp-history .rp-grabs li em{background:#f9eac3;color:#7a4918}
+.treasure-shop .ts-management .rp-history .rp-grabs li:last-child{border:0}
+.treasure-shop .ts-management :is(button,summary):focus-visible{outline:2px solid var(--om-accent);outline-offset:1px}
+.treasure-shop .ts-management .om-list>li{padding-block:11px}
+.treasure-shop .ts-management .om-ledger+.om-ledger{margin-top:0}
+@media (hover:hover){.treasure-shop .ts-management .ts-owner-heading .actions button:not(:disabled):hover{border-color:currentColor;box-shadow:0 1px 5px #1e3d2c19}}

@@ -27,6 +27,7 @@ try{
  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:fox,learning:learning(1,{f1:{skills:{sanmei:2,pojun:1},arts:['sanmei','pojun'],artOn:'sanmei',equipped:['sanmei']}}),open,busy:false})));
  await act(()=>button('换成这个').props.onClick());assert.deepEqual(opened.at(-1).mapped,{petId:'f1',art:'pojun'});assert.equal(opened.at(-1).action,'petArtEquip');
  assert.ok(button('要 3 颗（有 1）').props.disabled);
+ assert.match(page(),/斗法结算 · 以大欺小.*不看招式等级.*胜利羽币折扣.*每高满 3 级.*30 个百分点.*3–5 级 70%.*6–8 级 40%.*9–11 级 10%.*12 级及以上为 0/);
  // 携带技能: four at most; from v25 换技能 picks all four, 普通攻击 among them (or not)
  const choices=[{id:'basic',name:'抓挠'},{id:'spark',name:'火星'},{id:'foxfire',name:'狐火'},{id:'ember',name:'浴火'},{id:'sanmei',name:'三昧真火'},{id:'pojun',name:'破军'}];
  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{...fox,stage:'ascend'},learning:learning(1,{f1:{skills:{},arts:['sanmei','pojun'],artOn:'sanmei',equipped:['sanmei'],carried:['basic','foxfire','ember','sanmei'],choices}}),open,busy:false})));

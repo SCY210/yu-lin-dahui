@@ -37,3 +37,7 @@
 .ts-horn-row>div{display:grid;gap:2px;min-width:0}
 .ts-horn-row strong{font-size:14px;overflow-wrap:anywhere}
 .ts-horn-row small{font-size:12px;color:var(--ts-muted)}
+
+/* 灵宠园不经过宝阁的外层折叠面板，保留管理区与待处理订单的间距。 */
+.ts-owner-garden>.ts-management{margin-top:8px;min-width:0;overflow-wrap:anywhere}
+.ts-owner-garden .ts-management>.ts-order{margin-bottom:12px}

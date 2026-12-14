@@ -21,7 +21,9 @@ export const shanhaiCollectionSince=54;
 export {shanhaiWaterSince,shanhaiTrialWaterSince};
 export const arceusOpeningSince=56;
 export const chaolingSince=58;
-export const battleRulesVersion=Math.max(shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxGiftSince);
+/** v61 只更新出征胜利羽币：赢方每高满 3 级少 30 个百分点。开局版本随房间和战报保存。 */
+export const levelStride={since:61,every:3,tenths:3} as const;
+export const battleRulesVersion=Math.max(shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxGiftSince,levelStride.since);
 export const arceusStonePower=.85;
 /** 商店正式版按幼崽、成年、化形校准到老珍稀一档，演武试用新招保留演武数值。 */
 const shanhaiCollectionPower:Record<ShanhaiKind,readonly [number,number,number]>={
@@ -300,13 +302,25 @@ export const levelShare=(winner:number,loser:number,v:number)=>{
  const gap=Math.max(0,winner-loser)-(v>=levelGrace.since?levelGrace.free:0);
  return Math.max(0,1-levelBully.per*Math.max(0,gap));
 };
-/** What a win over `loser` still brings `winner`, under rules `v`: 1 is all of it. */
-export const rewardShare=(winner:{stage:FightStage;level:number},loser:{stage:FightStage;level:number},v:number)=>winShare(winner.stage,loser.stage)*levelShare(winner.level,loser.level,v);
+type RewardRank={stage:FightStage;level:number};
+/** 亲密、战意、胜后回血与出征败扣沿用原等级和品阶规则。 */
+export const rewardShare=(winner:RewardRank,loser:RewardRank,v:number)=>winShare(winner.stage,loser.stage)*levelShare(winner.level,loser.level,v);
+// 胜利羽币单独折算。每档以十分位计，品阶为 1、1/2、1/3；乘积可用整数份数 / 60 精确表示。
+function winCoinUnits(winner:RewardRank,loser:RewardRank){
+ const steps=Math.floor(Math.max(0,winner.level-loser.level)/levelStride.every);
+ const tenths=Math.max(0,10-levelStride.tenths*steps);
+ return tenths*Math.round(6*winShare(winner.stage,loser.stage));
+}
+export const winCoinsShare=(winner:RewardRank,loser:RewardRank,v:number)=>
+ v<levelStride.since?rewardShare(winner,loser,v):winCoinUnits(winner,loser)/60;
+/** 净击倒先合计再取整（45 × 70% → 32，两只共 63）；旧版保留原来的运算顺序。 */
+export const winCoinsAmount=(base:number,winner:RewardRank,loser:RewardRank,v:number,count=1)=>
+ v<levelStride.since?Math.round(base*rewardShare(winner,loser,v)*count):Math.round(base*count*winCoinUnits(winner,loser)/60);
 /** 斗法输了扣羽币（v19 起，2026-12-11 宗主）：只有出征的一方输了才扣（守家输了不扣），扣 coins × rewardShare（赢家是对方：
  * 被比自己高很多的打输了扣得少，以下犯上输了扣满），营救不扣；囊中不够就扣到 0 为止。 */
 export const loseFine={since:19,coins:5};
 /** 宗主可改的斗法奖励（2026-12-11 宗主，lib/domain/pet-battle.ts rewardsOf）：击倒羽币、赢了加的亲密、进攻方输了扣的羽币；
- * 以大欺小照旧按 rewardShare 折算。不改的用默认值（battleSpirit.knockout、battleSpirit.affinity、loseFine.coins）。 */
+ * 击倒和全胜按 winCoinsAmount，亲密和败扣按 rewardShare 折算。不改的用默认值（battleSpirit.knockout、battleSpirit.affinity、loseFine.coins）。 */
 export type BattleRewards={knockout:number;affinity:number;fine:number;winWindows?:import('./pet-win-windows').PetWinWindow[]};
 export const battleRewardRange={knockout:[0,1000],affinity:[0,100],fine:[0,1000]} as const;
 export const fineOf=(winner:{stage:FightStage;level:number},loser:{stage:FightStage;level:number},v:number,coins:number=loseFine.coins)=>v<loseFine.since?0:Math.round(coins*rewardShare(winner,loser,v));

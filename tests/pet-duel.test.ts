@@ -134,3 +134,16 @@ test('约战亲密奖励只到 Lv.25，保留原本超上限的等级和真实�
   assert.equal(log.pets[0][0].level,level);
  }
 });
+
+test('约战不套用出征等级折扣：高十九级仍只按品阶算击倒与亲密',async()=>{
+ const s=fixture(),start=affinityFor(20,'tiger');
+ const lead=give(s,'A','tiger','ascend',{affinity:start});
+ give(s,'A','fire','baby');give(s,'B','qing','baby');give(s,'B','water','baby');
+ const d=petDuelInvite(s,acct(s,'A'),{targetId:'B',size:2,requestId:uuid()},t0);
+ await apply(s,acct(s,'B'),'petDuelAnswer',{duelId:d.id,accept:true},t0+1000);
+ const st=fightOut(s,d.id),log=settlePetDuel(s,d.id,st,t0+60000)!;
+ assert.equal(log.winner,0);
+ assert.equal(log.coins,Math.round(20/3));
+ assert.equal(lead.affinity,start+2);
+ assert.equal(lead.spirits?.length,1);
+});

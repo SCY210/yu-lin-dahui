@@ -1,15 +1,51 @@
 'use client';
-import {useCallback,useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import type {AuditLogPage} from '../lib/audit-log';
 import {auditActorName} from '../lib/client/audit-actor';
-import {fmt} from './form-fields';
+import {petInfo} from '../lib/domain/pet-catalog';
+import {RecordTime} from './owner-record';
 
 type AuditView=ClubData['audits'][number];
 const isAuditPage=(value:unknown):value is AuditLogPage=>{
  if(!value||typeof value!=='object'||!('accountId' in value)||typeof value.accountId!=='string'||!('from' in value)||typeof value.from!=='number'||!('to' in value)||typeof value.to!=='number'||!('nextCursor' in value)||!(value.nextCursor===null||typeof value.nextCursor==='string')||!('audits' in value)||!Array.isArray(value.audits))return false;
  return value.audits.every(row=>row&&typeof row==='object'&&typeof row.id==='string'&&typeof row.at==='number'&&typeof row.actor==='string'&&typeof row.action==='string'&&typeof row.reason==='string');
 };
+
+// 旧记录和未知动作保留原始说明。摘要只提取已公开给本次查看者的姓名、数值；不拿账号或数据库标识补缺。
+const extraLabels:Record<string,string>={
+ petGift:'赠予灵蛋',petGiftRevoke:'收回灵蛋',petOwnerBoost:'提升灵宠',petBattleBan:'斗法资格',petReviveAll:'全员回满',petRevivePlayer:'恢复灵宠',
+ petBattleReset:'重置出征与防守',petBattleLimits:'出征与恢复',petBattleRewards:'斗法奖励',petTarnRewards:'落羽潭奖励',petTarnExchange:'落羽潭兑换',
+ petDungeonHours:'暮羽开放时段',petWeeklyReward:'山海试炼奖励',petPotionPrice:'灵宠道具价格',petSkillDesign:'技能与秘术',
+ rewardScheduleCreate:'新建发放计划',rewardScheduleControl:'调整发放计划',rewardScheduleFailure:'定时发放失败',rewardScheduleSent:'定时发放完成',
+ rewardScheduleSkip:'跳过定时发放',treasureRedPacketGrab:'领取红包',treasureHornRemove:'收回传音或化名',
+};
+const signed=(n:unknown,unit:string)=>typeof n==='number'&&Number.isFinite(n)&&n!==0?(n>0?'+':'')+n+' '+unit:'';
+function targetOf(a:AuditView,names:Map<string,string>){
+ const c=a.changes;
+ if(!c||typeof c!=='object'||!('playerId' in c)||typeof c.playerId!=='string')return '';
+ const name=names.get(c.playerId);
+ const egg=(a.action==='petGift'||a.action==='petGiftRevoke')&&'kind' in c&&typeof c.kind==='string'?petInfo(c.kind)?.label:'';
+ const amount=a.action==='treasureGrant'&&'amount' in c?signed(c.amount,'羽币'):
+  a.action==='grantPoints'?['points' in c&&signed(c.points,'积分'),'rating' in c&&signed(c.rating,'修为')].filter(Boolean).join(' · '):'';
+ return [name&&'对象：'+name,egg,amount].filter(Boolean).join(' · ');
+}
+
+function AuditRow({row,actor,label,target}:{row:AuditView;actor:string;label:string;target:string}){
+ const [expanded,setExpanded]=useState(false);
+ const sep=<span className="sr-only"> · </span>;
+ return <details className="audit om-expand" onToggle={event=>setExpanded(event.currentTarget.open)}>
+  <summary>
+   <RecordTime at={row.at}/>{sep}<strong className="audit-actor">{actor}</strong>
+   <span className="om-kind">{sep}{label}</span>
+   <span className="om-reason">{sep}{row.reason}</span>
+   {target&&<span className="om-target">{target}</span>}
+  </summary>
+  {expanded&&<div className="om-detail"><strong>原始改动</strong>
+   <pre tabIndex={0} aria-label="原始改动">{JSON.stringify(row.changes??{},null,2)}</pre>
+  </div>}
+ </details>;
+}
 
 /** Mounted only when the disclosure opens. Weekly history is fetched in pages, independently of club polling. */
 export default function AuditLog({data,labels}:{data:Pick<ClubData,'me'|'accounts'|'players'>;labels:Record<string,string>}){
@@ -39,14 +75,19 @@ export default function AuditLog({data,labels}:{data:Pick<ClubData,'me'|'account
  },[load]);
  const request=(cursor?:string)=>{setBusy(true);setError('');void load(cursor)};
  const current=page?.accountId===accountId?page:null;
- return <section className="card"><h3>操作日志 · 最近 7 天</h3><p className="hint">按时间从新到旧排列，每次加载 50 条。</p>
- <button className="ghost" disabled={busy} onClick={()=>request()}>刷新日志</button>
- {error&&<p role="alert">{error}</p>}{busy&&<p role="status">正在读取日志…</p>}
- {!busy&&!error&&current&&!current.audits.length&&<p className="hint">最近 7 天暂无操作日志。</p>}
- {current?.audits.map((a:AuditView)=><details className="audit" key={a.id}>
-  <summary>{fmt(a.at)} · <strong className="audit-actor">{auditActorName(a.actor,data)}</strong> · {labels[a.action]??'其他操作'} · {a.reason}</summary>
-  <pre>{JSON.stringify(a.changes??{},null,2)}</pre>
- </details>)}
- {current?.nextCursor&&<button className="secondary" disabled={busy} onClick={()=>request(current.nextCursor!)}>加载更早日志</button>}
+ const names=useMemo(()=>new Map(data.players.map(player=>[player.id,player.name] as const)),[data.players]);
+ // 没有可显示的球友名时，不把登录名或邮箱当作昵称公开在摘要中。
+ const people=useMemo(()=>({players:data.players,accounts:data.accounts.map(({id,playerId})=>({id,playerId}))}),[data.accounts,data.players]);
+ return <section className="om-log" aria-label="最近 7 天的操作日志">
+  <header className="om-topline">
+   <div><h3>最近 7 天{current?' · 已载入 '+current.audits.length+' 条':''}</h3>
+    <p>从新到旧，每次 50 条 · 马德里时间</p></div>
+   <button type="button" className="ghost" disabled={busy} onClick={()=>request()}>刷新日志</button>
+  </header>
+  {error&&<p className="om-notice" role="alert">{error}</p>}{busy&&<p className="om-notice" role="status">正在读取日志…</p>}
+  {!busy&&!error&&current&&!current.audits.length&&<p className="om-notice" role="status">最近 7 天暂无操作日志。</p>}
+  {current?.audits.map((a:AuditView)=><AuditRow key={a.id} row={a} actor={auditActorName(a.actor,people)}
+   label={Object.hasOwn(labels,a.action)?labels[a.action]:Object.hasOwn(extraLabels,a.action)?extraLabels[a.action]:'其他操作'} target={targetOf(a,names)}/>)}
+  {current?.nextCursor&&<button type="button" className="secondary om-older" disabled={busy} onClick={()=>request(current.nextCursor!)}>加载更早日志</button>}
  </section>;
 }

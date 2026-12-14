@@ -20,7 +20,7 @@ export default function OwnerRating({data,open,busy}:Props){
   <div className="section-title"><h2>手动调整修为</h2><button type="button" className="primary" disabled={busy||!players.length} onClick={adjust}><ArrowUpDown size={18}/>调整修为</button></div>
   <p className="hint">宗主专用，可提高或减少修为，每次调整 1–300。保存后立即生效，不改变积分或比赛场次。</p>
   <Disclosure label={'修为调整记录 · '+grants.length}>
-   {grants.slice(0,20).map(g=><div className="rank-line" key={g.id}><div style={{minWidth:0,overflowWrap:'anywhere'}}><strong>{data.players.find(p=>p.id===g.playerId)?.name??'已移除球友'}</strong><small>{fmt(g.at)}</small></div><strong>{g.rating!>0?'+':''}{g.rating}<small>修为</small></strong></div>)}
+   {grants.slice(0,20).map(g=><div className="om-balance" key={g.id}><div style={{minWidth:0,overflowWrap:'anywhere'}}><strong>{data.players.find(p=>p.id===g.playerId)?.name??'已移除球友'}</strong><small>{fmt(g.at)}</small></div><strong data-negative={g.rating!<0}>{g.rating!>0?'+':''}{g.rating}<small>修为</small></strong></div>)}
    {!grants.length&&<p className="muted">还没有手动修为调整记录。</p>}
    {grants.length>20&&<p className="hint">显示最近 20 条调整；完整记录仍保存在操作日志中。</p>}
   </Disclosure>

@@ -4,6 +4,7 @@ import type {CardContext} from './match-card';
 import {feifeiTrait,feifeiTactic} from '../lib/domain/pet-feifei';
 import {ItemIcon} from './pet-items';
 import {PlateGuide} from './pet-plates';
+import {strideNote,rewardNote} from '../lib/client/pet-battle-share';
 import {atlasDefaults,skinDefaults,editKey,crafted} from '../lib/domain/pet-design';
 import type {PetKind} from '../lib/domain/pet-catalog';
 import {snapshotSkills,baseMissChance,moveElement,adjustSkill,artInfo,hasPuniSeal,puniPassivesAt,skillEffectId,artEffect,artSlots,artsFor,elementOf,isArt,loadoutSize,skillGrowth,skillGrowthOf,skillLevelNote,skillMaxLevel,skillsAt,wisdomCost,type FightStage,type SkillId} from '../lib/domain/pet-battle-rules';
@@ -47,6 +48,7 @@ export function PetSkillPanel({pet,learning,open,busy}:{pet:Pet;learning:Learnin
   {pet.kind==='axolotl'&&<p className="pet-note"><b>透明</b>　{skin.threshold?'成年起，气血首次低于 '+skin.threshold+'% 时透明两回合，每回合回复气血上限的 '+skin.heal+'%。':'已停用'}</p>}
   {pet.kind==='puni'&&<div aria-label="七道被动魂印"><h4>七道魂印 · 被动</h4><p className="pet-note">随成长自动解锁、自动触发，不占四个主动技能位，不消耗悟道丹。以下为本站回合机制的适配效果。</p>
    <ul className="pb-skills">{puniPassivesAt().map(s=>{const active=hasPuniSeal({kind:'puni',stage},s.id);return <li key={s.id} className={active?'':'locked'}><b>{s.name}魂印</b>{s.effect}{!active?`（${s.stage==='adult'?'成年':'化形'}解锁）`:' · 已觉醒'}</li>})}</ul></div>}
+  <details className="pet-note"><summary>斗法结算 · 以大欺小</summary>看灵宠的亲密等级，不看招式等级，不降低招式伤害。{strideNote}{rewardNote}</details>
   <p className="pet-note">五行克制按出手那一招的属性算：普通攻击和通用秘术无属性，不克也不被克；秘术按秘术自己的属性；阿尔宙斯的本命招式是全系，举起石板后跟石板。</p>
   <p className="pet-note">储物戒里有 {held} 颗{pill}（商店里买）。技能最高 Lv.{skillMaxLevel}。{studio&&'已调校的数值按技能等级显示，不再叠加默认成长。'}{pet.kind==='feifei'?<>本命招式每级伤害 +{pct1(skillGrowthOf('feifei').dmg)}%，尾护上限和解忧的回复比例保持不变。</>:pet.kind==='baize'?'本命招式每升一级，伤害增加 10%，吸血比例保持不变。':<>每级伤害和回复 +{pct1(skillGrowthOf(pet.kind as never).dmg)}%，只防守的招式每级另回复 {pct1(skillGrowth.guardHeal*skillGrowthOf(pet.kind as never).dmg/skillGrowth.step)}% 气血（每种灵宠按平衡调过）。</>}</p>
   <ul className="pb-skills">{all.map(preview=>{const current=now.find(x=>x.id===preview.id),s=current??preview,open_=!!current,lv=lvOf(mine?.skills,s.id),max=lv>=skillMaxLevel,passive=skillEffectId(s.id)==='rebirth',rule=native?.[s.id],note=rule?'':skillLevelNote(lv,s.id,s.cd,pet.kind as never),cost=wisdomCost.up(lv);

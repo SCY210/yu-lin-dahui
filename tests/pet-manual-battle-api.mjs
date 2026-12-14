@@ -11,7 +11,7 @@ import {sqliteD1} from './helpers/sqlite-d1.mjs';
 
 mkdirSync('.test-output',{recursive:true});
 const fixture=globalThis.__petManual={env:{},identity:new AsyncLocalStorage()};
-await build({stdin:{contents:`export {POST} from './app/api/club/route';export {freezeSharedArrays} from './lib/club-view-shared';export {POST as ticket} from './app/api/pet-duel/route';export {ClubReader} from './lib/club-reader-object';export {PetDuelRoom} from './lib/pet-duel-room';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';export {battleRulesVersion} from './lib/domain/pet-battle-rules';export {manualFight} from './lib/domain/pet-manual-battle';export {readySkills} from './lib/domain/pet-duel-rules';`,resolveDir:process.cwd(),loader:'ts'},
+await build({stdin:{contents:`export {POST} from './app/api/club/route';export {freezeSharedArrays} from './lib/club-view-shared';export {POST as ticket} from './app/api/pet-duel/route';export {ClubReader} from './lib/club-reader-object';export {PetDuelRoom} from './lib/pet-duel-room';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {coinEpoch,coinFixture} from './tests/helpers/automatic-coins-fixture';export {battleRulesVersion} from './lib/domain/pet-battle-rules';export {manualFight} from './lib/domain/pet-manual-battle';export {affinityFor} from './lib/domain/pet-catalog';export {petManualStart} from './lib/domain/pet-battle';export {readySkills} from './lib/domain/pet-duel-rules';`,resolveDir:process.cwd(),loader:'ts'},
  outfile:'.test-output/pet-manual-battle-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'isolated-manual',setup(b){
  b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'manual'}));
  b.onResolve({filter:/(?:^|\/)auth$/},()=>({path:'auth',namespace:'manual'}));
@@ -173,5 +173,43 @@ try{
  const replay=api.manualFight(record.team.attackers,record.team.defenders,record.seed,record.v,record.team.moves,true);
  assert.deepEqual(replay.steps,(await battle.ctx.storage.get('room')).duel.steps);
  assert.equal(replay.end.winner,record.winner);
+ // 守方在出征者第一招前就已获胜：新房间直接结算，旧版落盘的交手中房间由闹钟收尾。
+ for(const legacy of [false,true]){
+  clock+=day;
+  const before=await api.load(),next=structuredClone(before),id=crypto.randomUUID();
+  const bag=n=>next.players.find(p=>p.id==='p'+n);
+  bag(6).pets={items:[pet('a6','fire')]};
+  bag(7).pets={items:[pet('b7','puni',{source:'gift',affinity:api.affinityFor(25,'puni'),ascendedAt:clock-day})]};
+  api.petManualStart(next,next.accounts.find(a=>a.id==='member6'),{requestId:id,targetId:'p7',petId:'a6'},clock,()=>0);
+  await api.save(next,'opening-'+id,before);
+  assert.equal((await ticket('member6',id)).status,200);
+  const instant=roomFor('battle:'+id),store=instant.ctx.storage,meta=await store.get('meta'),opened=await store.get('room');
+  assert.equal(opened.duel.end?.winner,1);assert.deepEqual(opened.moves,[]);
+  const ws=socket();
+  if(legacy){
+   await store.put('room',{...opened,phase:'fighting',deadline:clock,absent:[null,null]});
+   await instant.alarm();
+  }else{
+   assert.equal(opened.phase,'over');assert.equal(opened.deadline,undefined);
+   db.injectFailure(q=>q.startsWith('INSERT INTO players'));
+   try{await instant.join(ws,meta,'p6')}finally{db.injectFailure(null)}
+   assert.equal(ws.last.phase,'over');assert.equal(ws.last.settled,false);assert.equal(ws.last.deadline,null);
+   assert.deepEqual(recipients(id),[]);assert.equal(instant.alarmAt(),clock+10000);
+   clock=instant.alarmAt();await instant.alarm();
+  }
+  const reconnected=socket();await instant.join(reconnected,meta,'p6');
+  await instant.webSocketMessage(reconnected,JSON.stringify({t:'move',move:{type:'auto'}}));
+  await instant.alarm();assert.equal(instant.alarmAt(),null);
+  assert.equal(reconnected.last.phase,'over');assert.equal(reconnected.last.settled,true);
+  assert.deepEqual((await store.get('room')).moves,[]);assert.deepEqual(reconnected.last.duel.steps,opened.duel.steps);
+  const saved=(await api.load()).players.find(p=>p.id==='p6').pets;
+  assert.equal(saved.manual,undefined);assert.equal(saved.battles.filter(b=>b.id===id).length,1);assert.deepEqual(recipients(id),['member7']);
+  const log=saved.battles[0],args=[log.team.attackers,log.team.defenders,log.seed,log.v],auto={type:'auto'};
+  assert.deepEqual(log.team.moves,[auto]);
+  assert.deepEqual(api.manualFight(...args,log.team.moves,true),opened.duel,'零操作战报的托管占位不是额外的一招');
+  assert.throws(()=>api.manualFight(...args,[auto]),/打完了/);
+  for(const extra of [[auto,auto],[{type:'forfeit'}],[{type:'skill',skill:'tide'}]])assert.throws(()=>api.manualFight(...args,extra,true),/打完了/);
+ }
+ console.log('PASS 守方开场已决：新房间保存重试、旧房间闹钟收尾、重连及晚到操作只结算一次，零操作战报可重放。');
  console.log('PASS 自己出招: set out with manual, both sides held in the fight, no second sortie, only the attacker gets a ticket, no seed on the page, a move turned down, the other side answers at once, a timeout, walking out plays the rest, the result saved once, the replay is the same fight, a fight left open is played out.');
 }finally{Date.now=originalNow;db.close?.()}

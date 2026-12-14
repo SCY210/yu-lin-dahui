@@ -32,7 +32,9 @@ export function manualFight(attackers:readonly DuelFighter[],defenders:readonly 
   else if(m.type==='auto')auto(0);
   else applyDuelMove(st,0,m);
  }
- if(next<moves.length)throw new Error('这场已经打完了');
+ // 没有出过招的手动战报也会保存一条托管占位。仅完整回放时兼容开场即结束的这一条，实时操作仍严格校验。
+ const openingMarker=finish&&st.end&&next===0&&moves.length===1&&moves[0]?.type==='auto';
+ if(next<moves.length&&!openingMarker)throw new Error('这场已经打完了');
  return st;
 }
 /** A move from the room, checked for its shape: the fight itself decides whether it may be made. */

@@ -1,0 +1,65 @@
+/* 宗主记录共用字号、状态和时间。范围不延伸到普通球友的战报或红包弹窗。 */
+:where(.om-office,.om-log,.om-dialog,.ts-management,.pb-owner-fold){
+ --om-ink:#38355d;--om-accent:#5244ab;--om-dim:#625e72;--om-line:#dcd9ed;--om-soft:#f5f4fe;
+ --om-paper:#fff;--om-round:16px;--om-deep:#322e61;--om-light:#575288;
+}
+.wuxia-theme :where(.om-office,.om-log,.om-dialog,.ts-management,.pb-owner-fold){
+ --om-ink:#243931;--om-accent:#225f52;--om-dim:#605d4e;--om-line:#d9cfb8;--om-soft:#f0ecde;
+ --om-paper:#fcf9f0;--om-round:10px;--om-deep:#183b35;--om-light:#3f6f63;
+}
+.om-time{color:var(--om-dim);font-size:12px;line-height:1.55;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:0}
+.om-tag{font-size:12px;line-height:1.65;font-weight:600;letter-spacing:0;color:var(--om-accent);background:var(--om-soft);padding:1px 7px;border-radius:5px;max-width:100%;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.om-tag[data-tone=ok]{background:#e2efe5;color:#1c5f43}
+.om-tag[data-tone=pending]{background:#faedd0;color:#7a4918}
+.om-tag[data-tone=warn]{background:#fbe5da;color:#8c3323}
+.om-row{display:flex;align-items:baseline;gap:4px 10px;justify-content:space-between;flex-wrap:wrap;min-width:0;overflow-wrap:anywhere}
+.om-row>strong{font-size:16px;line-height:1.55;color:var(--om-ink)}
+.om-list{min-width:0;list-style:none;padding:0;margin:0}
+.om-list>li{padding:12px 0;min-width:0;overflow-wrap:anywhere;line-height:1.6;font-size:14px}
+.om-list>li+li{border-top:1px solid var(--om-line)}
+.om-expand>summary{list-style:none;position:relative;padding-right:24px;min-height:44px;cursor:pointer;overflow-wrap:anywhere}
+.om-expand>summary::-webkit-details-marker{display:none}
+.om-expand>summary::after{content:'';position:absolute;right:5px;top:calc(50% - 6px);width:8px;height:8px;border:solid var(--om-accent);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.om-expand[open]>summary::after{top:calc(50% - 1px);transform:rotate(225deg)}
+.om-expand>summary:focus-visible,.om-dialog button:focus-visible,.om-dialog [tabindex]:focus-visible{outline:2px solid var(--om-accent);outline-offset:-2px;border-radius:6px}
+.om-detail{margin-top:7px;padding:8px 10px;background:var(--om-soft);color:var(--om-dim);border-radius:7px;font-size:13px;overflow-wrap:anywhere}
+.om-detail p{margin:0;line-height:1.65}
+
+/* 记录弹窗将装饰留在题签，不把纹理、印章盖在内容和翻页键上。 */
+html .om-dialog.app-dialog[data-slot=dialog-content]{
+ display:flex;flex-direction:column;gap:0;min-width:0;width:min(560px,calc(100vw - 24px));max-width:calc(100vw - 24px);
+ max-height:min(90dvh,780px);overflow:hidden;padding:0!important;
+ color:var(--om-ink);background:var(--om-paper)!important;border:1px solid var(--om-line)!important;border-radius:var(--om-round)!important;
+ box-shadow:0 16px 70px #112c273d;transition:none;
+}
+.om-dialog [data-slot=dialog-header]{min-width:0;flex:none;gap:0;text-align:left}
+.om-dialog [data-slot=dialog-title],.om-office .om-heading,.pet-fold.pb-owner-fold>.pb-toggle{
+ background:url('/owner-ridge.svg') right center/auto 100% no-repeat,linear-gradient(110deg,var(--om-deep),var(--om-light));color:#fffaf0;text-shadow:0 1px 3px #14252559;
+}
+.om-dialog [data-slot=dialog-title]{padding:14px 52px 14px 17px;font-size:19px;line-height:1.38;letter-spacing:.04em}
+.om-dialog [data-slot=dialog-description]{font-size:13px;line-height:1.55;padding:11px 16px 0;color:var(--om-dim)}
+.om-dialog.app-dialog button[data-slot=dialog-close]{position:absolute;top:4px;right:5px;width:44px;height:44px;display:grid;place-items:center;color:#fff;opacity:1;border:0;background:transparent}
+.om-dialog.app-dialog button[data-slot=dialog-close]:focus-visible{outline-color:#fff}
+.om-dialog .om-tabs{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:3px;margin:10px 14px 0;background:var(--om-soft);border-radius:10px}
+.om-dialog .om-tabs button{min-width:0;min-height:42px;border:0;padding:0 3px;font-size:14px;font-weight:600;color:var(--om-dim);background:none;border-radius:8px}
+.om-dialog .om-tabs button[aria-pressed=true]{color:white;background:var(--om-accent)}
+.om-dialog .om-tabs button[aria-pressed=true]:focus-visible{outline-offset:1px}
+.om-dialog .om-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 16px 5px;margin:4px 0 0;scroll-padding-block:8px}
+.om-dialog .om-empty{display:grid;justify-items:center;gap:6px;text-align:center;padding:20px;line-height:1.6;color:var(--om-dim);font-size:14px}
+@media(max-width:350px){
+ .om-dialog .om-scroll,.om-dialog [data-slot=dialog-description]{padding-inline:12px}
+ .om-dialog .om-tabs{margin-inline:10px}
+ .om-dialog [data-slot=dialog-title]{padding-left:12px;font-size:17px}
+ .om-dialog .om-tabs button{font-size:13px}
+}
+@media(max-height:500px){
+ html .om-dialog.app-dialog[data-slot=dialog-content]{max-height:calc(100dvh - 16px);width:min(720px,calc(100vw - 24px))}
+ .om-dialog [data-slot=dialog-title]{font-size:17px;padding-block:11px}
+ .om-dialog.app-dialog button[data-slot=dialog-close]{top:1px}
+ .om-dialog [data-slot=dialog-description]{padding-top:6px;font-size:12px;line-height:1.4}
+ .om-dialog .om-tabs{margin-top:6px}
+}
+@media(max-height:320px){
+ html .om-dialog.app-dialog[data-slot=dialog-content]{display:block;overflow:auto}
+ .om-dialog .om-scroll{overflow:visible}
+}

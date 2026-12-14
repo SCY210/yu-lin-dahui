@@ -11,7 +11,6 @@ import {choice, number, text} from './ui';
 const AvatarEditor=lazy(()=>import('./avatar-editor'));
 import FeatureGuide from './feature-guide';
 import {avatarFrames,frameBoxes,frameName,isAvatarFrame,wornFrame} from '../lib/domain/avatar-frame-catalog';
-import {manualGiftKind,petInfo,petKinds} from '../lib/domain/pet-catalog';
 const RacketGallery=lazy(()=>import('./racket-gallery'));
 import './player-profile.css';
 const AchievementCollection=lazy(()=>import('./achievement-collection'));
@@ -49,20 +48,6 @@ export default function PlayerProfile({p, stats, ctx}:any) {
     choice('from','换下',[[addOnly,'不换下，只添加'],...ownedFrames.map(id=>[id,frameName(id)+(id===wornFrame(p)?'（佩戴中）':'')])]),
     choice('to','换成',avatarFrames.map(f=>[f.id,f.name+' · '+(frameBoxes.find(b=>b.id===f.box)?.name??'')+(ownedFrames.includes(f.id)?'（已有）':'')]))],
    (v:Record<string,unknown>)=>({playerId:p.id,from:!v.from||v.from===addOnly?'':v.from,to:v.to}),`把${p.name}的灵环换成另一款并为其戴上，不扣也不退羽币，会记入宗门事务记录。`)};
-  // 宗主可以再次赠送同种灵蛋，不显示球友的私有持有量。
-  const verifiedOwner=ctx.data.me.isOwner===true;
-  const giftSelf=verifiedOwner&&isOwn&&p.enabled!==false&&!p.guest&&!p.guestEventId&&!p.guestFriendId;
-  // 自己的档案即使尚未刷新赠予清单，宗主也能打开选蛋；服务端仍负责资格和容量。
-  const giftable:string[]=giftSelf?petKinds.filter(manualGiftKind):p.giftablePets??[];
-  const giftTitle=giftSelf?'给自己赠蛋':'赠予灵蛋';
-  const giftPet=()=>ctx.open(giftTitle,'petGift',{playerId:p.id,kind:giftSelf?'':giftable[0]},[
-   choice('kind','灵宠',[...(giftSelf?[['','请选择灵宠'] as [string,string]]:[]),...giftable.map(k=>[k,petInfo(k)?.label??k] as [string,string])])],
-   (v:Record<string,unknown>)=>{const kind=String(v.kind??'');if(!giftable.includes(kind))throw new Error('请选择可赠予的灵宠');return {playerId:p.id,kind}},
-   giftSelf?'给自己的仓库放一颗灵蛋。已有同种也可以再送，每次确认送一颗。孵化巢空着就开始孵；不扣羽币，会记入宗门事务记录。':`送${p.name}一颗灵蛋，收进对方的储物戒；孵化巢空着就直接放进去。对方已有同种灵宠或灵蛋也可以再送，每次确认送一颗。收到后对方不能再免费领灵蛋；宗主赠予的灵宠不会被缚灵索羁押。不扣羽币，会记入宗门事务记录。`);
-  // 收回灵蛋: any egg that has not hatched (lib/domain/pets.ts petGiftRevoke).
-  const revocable:{id:string;kind:string;source:string}[]=p.revocablePets??[];
-  const eggFrom:Record<string,string>={draw:'免费领的',gift:'宗主赠予',shop:'宝阁买的'};
-  const revokePet=()=>ctx.open('收回灵蛋','petGiftRevoke',{playerId:p.id,petId:revocable[0]?.id},[choice('petId','灵蛋',revocable.map(x=>[x.id,`${petInfo(x.kind)?.label??x.kind} · ${eggFrom[x.source]??''}${revocable.filter(y=>y.kind===x.kind).length>1?` · 第 ${revocable.filter(y=>y.kind===x.kind).indexOf(x)+1} 颗`:''}`]))],(v:Record<string,unknown>)=>({playerId:p.id,petId:v.petId}),`收回${p.name}一颗还没破壳的灵蛋。宝阁买的会退还羽币；免费领的收回后不能再领。会记入宗门事务记录。`);
   const rules = ctx.data.settings.rules;
   const state = stats ?? {};
   const range=tensionRange(p.profile);
@@ -101,8 +86,6 @@ export default function PlayerProfile({p, stats, ctx}:any) {
         <button type="button" className="pp-edit" onClick={edit}><Pencil size={16} aria-hidden="true"/>{genderOnly?'修改性别':'编辑档案'}</button>
         {ctx.admin && canEdit && !genderOnly && <button type="button" className="pp-rename" onClick={()=>ctx.open('修改球友姓名', 'profile', {playerId:p.id, name:p.trueName??p.name}, [text('name', '球友姓名')])}>修改姓名</button>}
         {ctx.data.me.isOwner && !p.guestEventId && !p.guestFriendId && <button type="button" className="pp-rename" onClick={swapFrame}>调整灵环</button>}
-        {verifiedOwner && giftable.length>0 && <button type="button" className="pp-rename" onClick={giftPet}>{giftTitle}</button>}
-        {ctx.data.me.isOwner && revocable.length>0 && <button type="button" className="pp-rename" onClick={revokePet}>收回灵蛋</button>}
       </div>}
     </header>
 

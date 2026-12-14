@@ -127,6 +127,7 @@ const server=createServer(async(req,res)=>{
    try{await apply(s,viewer,action,payload,Date.now());return reply({ok:true})}catch(e){console.error(action,e.message);return reply({error:e.message},'application/json',400)}
   }
   const data=structuredClone(projectClubState(s,viewer,url.searchParams.get('month')??new Date(now).toISOString().slice(0,7),year,Date.now(),{revision:posts.length+1,activityId:url.searchParams.get('activity')||undefined}));withAlerts(data);
+  if(scenario==='eggs'&&data.me.isOwner)data.loginAccounts=s.accounts.map((a,i)=>({accountId:a.id,username:'member'+i,usernameChangedAt:null}));
   return reply({...data,accountNotice:{required:false,currentVersion:'local',receipts:[]},auth:{method:'password',username:viewer.id,passwordEnabled:true,isOwner:viewer.id==='fixture-owner'}});
  }
  if(path==='/sw.js'||path==='/offline.html'||path.startsWith('/_next/')||path.startsWith('/lingchong/')||/\.(?:png|webp|svg|woff2)$/.test(path)){
@@ -192,9 +193,84 @@ const signIn=async id=>{
 };
 const run=name=>!process.env.YULIN_SECTION_CASES||process.env.YULIN_SECTION_CASES.split(',').includes(name);
 // 允许记分、球友资料、轻量未读判定确实共用的模块，不得加载专用交互包、舞台或请求游戏接口。
-const gameResources=/lingchong\/(?!icons)|three.*js|(?:pet-(?:home|battle|duel|raid|garden|guide|story|news-popup|book-forms|tarn|weekly)|desk-pet|new-feature-tour|raid-banner|treasure-shop|talisman-cast|gift-popup)-.*js|\/api\/pet-/;
+const gameResources=/lingchong\/(?!icons)|three.*js|(?:pet-(?:home|battle|duel|raid|garden|guide|story|news-popup|book-forms|tarn|weekly|egg-manager)|desk-pet|new-feature-tour|raid-banner|treasure-shop|talisman-cast|gift-popup)-.*js|\/api\/pet-/;
 const noGames=()=>assert.deepEqual(requests.filter(p=>gameResources.test(p)),[]);
 try{
+ if(run('eggs')){
+  await setup(390,844,true,'eggs');await page.emulateMedia({reducedMotion:'reduce'});
+  for(let i=4;i<60;i++){
+   const playerId='p'+i,id='fixture-'+i;
+   s.accounts.push({id,playerId,role:'member',email:''});
+   s.players.push({...s.players[3],id:playerId,ownerId:id,name:i===59?'云间试炼团第六十位很长很长的球友名字':'云间道友'+i,pets:undefined});
+  }
+  const writes=[];
+  page.on('request',req=>{
+   if(req.method()!=='POST'||new URL(req.url()).pathname!=='/api/club')return;
+   const body=req.postDataJSON();if(body.action==='petGift'||body.action==='petGiftRevoke')writes.push(body);
+  });
+  const desk=page.locator('.egg-desk'),dialog=page.locator('.app-dialog');
+  const search=label=>desk.getByRole('searchbox',{name:'搜索'+label});
+  const select=label=>desk.getByRole('button',{name:label}).first();
+  const tap=async control=>{
+   await control.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));await control.tap({timeout:45000});
+  };
+  const capture=async (label,w)=>{
+   if(process.env.YULIN_CAPTURE)await page.waitForTimeout(2050);
+   await desk.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+   await checkWidth(w);if(process.env.YULIN_CAPTURE)await page.waitForTimeout(540);await shot('egg-'+label+'-'+w);
+  };
+  const save=async()=>{
+   await button('确认保存').tap();await dialog.waitFor({state:'detached'});
+   assert.equal(new URL(page.url()).search,'?page=pets');await desk.waitFor();
+  };
+  const choosePerson=async (value,match)=>{
+   await search('球友').fill(value);await tap(select(match));
+  };
+  const gift=async label=>{await search('要赠予的灵蛋').fill(label);await tap(select(label))};
+  await page.goto(root+'?page=pets');
+  assert.equal(await page.locator('.pp-card').count(),0);
+  await tap(button('宗主工具'));await tap(button('灵蛋管理'));await desk.waitFor();
+  assert.ok(await select(/更多选项/).count());await capture('roster',390);
+  await search('球友').fill('无此道友');await desk.getByText(/没有匹配项/).waitFor();
+  await choosePerson('member59',/云间试炼团/);await checkWidth(390);
+  await tap(select(/重新选择球友/));await choosePerson('member2',/南桥/);
+  await gift('玄曜九尾');await capture('gift',390);await tap(button('赠予灵蛋'));
+  await dialog.getByText(/南桥.*@member2.*玄曜九尾/).waitFor();if(process.env.YULIN_CAPTURE)await page.waitForTimeout(550);await shot('egg-confirm-390');
+  await dialog.getByRole('button',{name:'关闭'}).tap();await dialog.waitFor({state:'detached'});
+  assert.equal(writes.length,0,'取消确认不发请求');
+  await tap(button('赠予灵蛋'));
+  const other=s.players[2];other.enabled=false;
+  await button('确认保存').tap();await page.getByText(/只能赠予已启用的正式球友/).first().waitFor();
+  assert.equal(other.pets.items.length,1);other.enabled=true;
+  await button('知道了').tap();await page.locator('.error-dialog').waitFor({state:'detached'});
+  await save();assert.equal(writes.length,2);assert.ok(writes[0].requestId);
+  assert.equal(writes[1].requestId,writes[0].requestId,'同一确认在失败后重试仍沿用请求键');
+  assert.equal(other.pets.items.length,2);
+  await tap(button('赠予灵蛋'));await save();assert.notEqual(writes[2].requestId,writes[1].requestId);
+  const two=other.pets.items.filter(p=>p.kind==='darkfox');assert.equal(two.length,2);
+  await page.setViewportSize({width:320,height:760});
+  await tap(button('回收'));await capture('eggs',320);
+  await tap(select(/玄曜九尾.*第 2 颗/));await capture('revoke',320);await tap(button('收回灵蛋'));
+  await dialog.getByText(/南桥.*玄曜九尾.*第 2 颗/).waitFor();await save();
+  assert.deepEqual(writes.at(-1).payload,{playerId:'p2',petId:two[1].id});
+  assert.deepEqual(other.pets.items.filter(p=>p.kind==='darkfox').map(p=>p.id),[two[0].id]);
+  assert.ok(await button('收回灵蛋').isDisabled(),'不自动选中剩余的同种蛋');
+  await page.setViewportSize({width:844,height:390});await page.locator('html[data-pet-landscape]').waitFor();
+  await tap(select(/重新选择球友/));await choosePerson('自己',/青峦/);await gift('潮铃水豚');
+  await capture('self',844);await tap(button('给自己赠蛋'));await save();
+  assert.deepEqual(writes.at(-1).payload,{playerId:'p0',kind:'chaoling'});
+  await page.setViewportSize({width:390,height:844});await tap(select(/重新选择要赠予/));
+  await gift('忘忧朏朏');await tap(button('给自己赠蛋'));await save();
+  assert.deepEqual(writes.at(-1).payload,{playerId:'p0',kind:'feifei'});
+  assert.deepEqual(s.players[0].pets.items.slice(-2).map(p=>p.kind),['chaoling','feifei']);
+  await tap(button('灵蛋管理'));await desk.waitFor({state:'detached'});
+  await tap(tab('图鉴'));await page.locator('.pet-book-pages').waitFor();
+  await page.locator(courtLink).tap();await page.locator('.event-card').first().waitFor();
+  assert.equal(await page.locator('.egg-desk,.pb-owner-fold').count(),0);
+  await setup(390,844,false);viewer=s.accounts[2];await page.goto(root+'?page=pets');await page.locator(stage).waitFor();
+  assert.equal(await page.locator('.egg-desk,.pb-owner-fold').count(),0,'副宗主无入口');
+  console.log('PASS 真实灵宠园：宗主 60 人搜索、取消与失败重试、重复赠送、按颗回收、横屏自赠、图鉴与约场、拒绝副宗主');
+ }
  for(const [w,h,owner] of [[390,844,false],[320,760,true]]){
   if(!run(String(w)))continue;await setup(w,h,owner);await page.goto(root);await page.locator('.event-card').first().waitFor();
   await page.waitForTimeout(2800);await checkWidth(w);noGames();
@@ -214,12 +290,7 @@ try{
   assert.equal(posts.find(p=>p.action==='courtRegister').payload.note,'保留备注');
   assert.ok(s.registrations.some(r=>r.playerId===viewer.playerId&&r.eventId==='e0'&&r.status==='confirmed'));
   await page.locator('.ev-roster-profile[aria-label*="南桥"]').first().tap();await page.locator('.pp-garden').first().waitFor();
-  assert.equal(await button('赠予灵蛋').count()>0,owner);
-  if(owner){
-   await button('赠予灵蛋').tap();await button('确认保存').tap();
-   await page.locator('.app-dialog').waitFor({state:'detached'});
-   assert.equal(posts.at(-1).action,'petGift');assert.equal(s.players[2].pets.items.length,2);
-  }
+  for(const name of ['赠予灵蛋','给自己赠蛋','收回灵蛋','灵蛋管理'])assert.equal(await button(name).count(),0,'球友档案中不再显示 '+name);
   await page.getByRole('button',{name:/返回活动|返回接龙/}).first().tap();await page.locator('#court-c0').waitFor();
   assert.equal(new URL(page.url()).searchParams.get('event'),'e0');noGames();
   await page.locator(petLink).tap();await page.locator(stage).waitFor();

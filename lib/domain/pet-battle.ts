@@ -15,7 +15,7 @@ import {activeCapture,captureRules} from './pet-capture-rules';
 import {captureView,petCaptureFree,petCaptureSchemas,petCaptureSwitch,petRansom,petRelease,petRope,petWard,rescueOf,revengeOn,ropeOffer} from './pet-capture';
 import {madridWeek} from './pet-buffs';
 import {gainPetAffinity,petInfo,petAffinityOf,petLevelOf,type PetBattleLog,type PetBattleSide,type PetHolding,type PetRecord} from './pet-catalog';
-import {defendBusyUntil,guardLineupMax,battleRewardRange,loseFine,type BattleRewards,winnerHp,battleLimitRange,battleLogLimit,battlePotions,battleBuffs,buffMs,buffAheadCap,buffUntil,msToReach,restingUntil,battleRecovery,potionHoldLimit,battleRulesVersion,battleSpirit,fineOf,rewardShare,fight,hourShare,recoverLine,recoverShare,guardRecovering,guardRecoveryLine,guardRecoveryShare,sortieShare,stageRank,woundHealAt,woundLine,woundShare,type BattleLimits} from './pet-battle-rules';
+import {defendBusyUntil,guardLineupMax,battleRewardRange,loseFine,type BattleRewards,winnerHp,battleLimitRange,battleLogLimit,battlePotions,battleBuffs,buffMs,buffAheadCap,buffUntil,msToReach,restingUntil,battleRecovery,potionHoldLimit,battleRulesVersion,battleSpirit,fineOf,rewardShare,winCoinsAmount,levelStride,fight,hourShare,recoverLine,recoverShare,guardRecovering,guardRecoveryLine,guardRecoveryShare,sortieShare,stageRank,woundHealAt,woundLine,woundShare,type BattleLimits} from './pet-battle-rules';
 import {realmLedger,type RatedGame,type RealmLedger} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
 import {clubOwnerPlayerId,isClubOwner} from './ownership';
@@ -26,7 +26,7 @@ import {fightLearning,petSkillView,wisdomPriceOf} from './pet-skills';
 import {inDuel} from './pet-duel-store';
 import {petDuelView} from './pet-duel';
 import {petRaidView} from './pet-raid';
-import {teamFight,teamPlayed,teamRules,teamWinnerHp} from './pet-team-battle';
+import {teamFight,teamPlayed,teamRules,teamWinnerHp,teamLeader} from './pet-team-battle';
 import {manualFight,manualOpenMs,type ManualMove} from './pet-manual-battle';
 import type {DuelState} from './pet-duel-rules';
 
@@ -244,8 +244,7 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
  const r=fight(attacker,defender,seed);
  if(revenge)revenge.avenged=true;
  const sides=[{p,h,pet:mine},{p:q,h:holding(q),pet:theirs}] as const;
- // 以大欺小: a higher stage beating a lower one gets half the rewards, two stages higher a third; from v19 each level
- // above the loser takes a tenth more off (rewardShare), 赢了回血 included, and with nothing left there is no 战意 either
+ // 胜利羽币单独计算。战意、亲密、回血和败扣继续用旧比例。
  const [won,lost]=r.winner===0?[attacker,defender]:[defender,attacker],share=rewardShare(won,lost,battleRulesVersion),R=rewardsOf(s),softRest={count:0};
  sides.forEach((x,i)=>{
   // a guard beaten in a rescue is left 重伤 too: its 气血 goes below the line
@@ -266,7 +265,7 @@ export function petBattle(s:State,a:Account,input:unknown,now:number,random:()=>
  }
  // 斗法输了扣羽币 (v19): only the side that set out, when it loses (2026-12-11 宗主); not in a rescue; only what it has
  const fine=rescue||r.winner===0?0:Math.min(treasureBalance(s,p.id),fineOf(won,lost,battleRulesVersion,R.fine));
- const rawCoins=r.knockout?Math.round(R.knockout*share):0;
+ const rawCoins=r.knockout?winCoinsAmount(R.knockout,won,lost,battleRulesVersion):0;
  const coins=awardPetWinCoins(s,{playerId:sides[r.winner].p.id,actor:a.id,at:now,id:c.requestId,coins:rawCoins}),log:PetBattleLog={id:c.requestId,at:now,v:battleRulesVersion,seed,attacker,defender,winner:r.winner,knockout:r.knockout,coins,...(rawCoins>0&&coins===0?{outsideWinWindow:true as const}:{}),...(fine?{fine}:{}),...(rescue?{rescue:rescue.pet.id}:{})};
  if(fine)appendTreasureLedger(s,{playerId:p.id,delta:-fine,kind:'redeem',reason:'斗法输了',actor:a.id,at:now,requestId:`pet-battle-fine:${c.requestId}`});
  for(const x of sides)x.h.battles=[log,...(x.h.battles??[])].slice(0,battleLogLimit);
@@ -345,8 +344,9 @@ function teamFinish(s:State,actor:string,requestId:string,p:Player,h:PetHolding,
  if(revenge){const r=revengeOn(p,q.id,now);if(r)r.avenged=true}
  const winner=st.end!.winner,lost=(1-winner) as 0|1,played:[boolean[],boolean[]]=[teamPlayed(st,0),teamPlayed(st,1)];
  const ends:[number[],number[]]=[st.sides[0].pets.map(x=>x.hp),st.sides[1].pets.map(x=>x.hp)],teams=[attackers,defenders];
- const top=(xs:PetBattleSide[])=>[...xs].sort((x,y)=>stageRank[y.stage]-stageRank[x.stage]||y.level-x.level)[0];
- const share=rewardShare(top(teams[winner]),top(teams[lost]),battleRulesVersion),R=rewardsOf(s),qh=holding(q),softRest={count:0};
+ // 自己出招的对局可能跨版本，结算和回放均按开局的版本和阵容，不重读目前等级。
+ const wonRank=teamLeader(teams[winner]),lostRank=teamLeader(teams[lost]);
+ const share=rewardShare(wonRank,lostRank,v),R=rewardsOf(s),qh=holding(q),softRest={count:0};
  [mine,theirs].forEach((list,i)=>list.forEach((x,k)=>{
   if(!x.pet)return;
   delete x.pet.battleUntil;
@@ -365,13 +365,14 @@ function teamFinish(s:State,actor:string,requestId:string,p:Player,h:PetHolding,
  // below 0 (3 对 3, three knocked out and two fallen: one 击倒羽币). The record says how many fell on each side.
  const fallen=ends[winner].filter((x,k)=>played[winner][k]&&x<=0).length,net=Math.max(0,knocked-fallen);
  // 全胜 is for a team: one pet alone (自己出招 单挑) gets the 击倒羽币 as in an auto 单挑
- const sweep=clean&&size>1?Math.round(R.knockout*teamRules.sweepShare*size*share):0,base=Math.round(R.knockout*share*net),rawCoins=base+sweep;
+ const sweep=clean&&size>1?winCoinsAmount(R.knockout*teamRules.sweepShare*size,wonRank,lostRank,v):0;
+ const base=winCoinsAmount(R.knockout,wonRank,lostRank,v,net),rawCoins=base+sweep;
  const winnerId=winner===0?p.id:q.id;
  const coins=awardPetWinCoins(s,{playerId:winnerId,actor,at:now,id:requestId,coins:rawCoins,sweep:sweep>0,winOpenAtStart});
  const paidSweep=Math.max(0,coins-base);
- const fine=winner===0?0:Math.min(treasureBalance(s,p.id),fineOf(top(defenders),top(attackers),battleRulesVersion,R.fine*size));
+ const fine=winner===0?0:Math.min(treasureBalance(s,p.id),fineOf(wonRank,lostRank,v,R.fine*size));
  const log:PetBattleLog={id:requestId,at:now,v,seed,attacker:attackers[0],defender:defenders[0],winner,knockout:st.end!.reason==='knockout',coins,...(rawCoins>0&&coins===0?{outsideWinWindow:true as const}:{}),...(fine?{fine}:{}),
-  team:{attackers,defenders,ends,played,...(paidSweep?{sweep:paidSweep}:{}),...(sweep&&!paidSweep?{cleanWin:true as const}:{}),...(share>=1?{healed:true as const}:{}),...(moves?{moves}:{})}};
+  team:{attackers,defenders,ends,played,...(paidSweep?{sweep:paidSweep}:{}),...((v>=levelStride.since?clean&&size>1:!!sweep)&&!paidSweep?{cleanWin:true as const}:{}),...(share>=1?{healed:true as const}:{}),...(moves?{moves}:{})}};
  if(fine)appendTreasureLedger(s,{playerId:p.id,delta:-fine,kind:'redeem',reason:'斗法输了',actor,at:now,requestId:`pet-battle-fine:${requestId}`});
  for(const x of [h,qh])x.battles=[log,...(x.battles??[])].slice(0,battleLogLimit);
  const how=moves?`自己出招的灵宠斗法（${size} 对 ${size}）`:`灵宠团体斗法（${size} 对 ${size}）`;

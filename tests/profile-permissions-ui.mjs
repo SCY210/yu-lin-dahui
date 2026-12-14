@@ -32,26 +32,8 @@ try{
  const ownerPlayer={...player,profileEditMode:'full',giftablePets:['duck','feiyue','starDeer','feifei','chaoling','darkfox'],revocablePets:[{id:'one',kind:'feiyue',source:'gift'},{id:'two',kind:'feiyue',source:'gift'}],avatarFrames:[{id:'xmas-a'}],avatarFrame:'xmas-a'},ownerContext={...ctx,admin:true,data:{...ctx.data,me:{id:'verified-owner',playerId:'owner-player',role:'admin',isOwner:true},players:[ownerPlayer],photos:ctx.data.photos.map(photo=>({...photo,canDelete:true}))}};
  await act(async()=>{ui=renderer.create(React.createElement(PlayerProfile,{p:ownerPlayer,ctx:ownerContext}));});
  assert.ok(buttons().some(button=>text(button)==='更换头像'));assert.ok(buttons().some(button=>text(button)==='修改姓名'));
- // Private stock is not shown in the gift form. Both gift-only choices remain even with identical revocable eggs.
- for(let i=0;i<2;i++){
-  await act(()=>buttons().find(button=>text(button)==='赠予灵蛋').props.onClick());
-  const form=calls.at(-1);assert.equal(form[1],'petGift');assert.equal(form[3][0].options[1][0],'feiyue');
-  assert.deepEqual(form[3][0].options[2],['starDeer','星穗灵鹿']);
-  assert.deepEqual(form[3][0].options[3],['feifei','忘忧朏朏']);
-  assert.deepEqual(form[4]({kind:'feifei',playerId:'owner-player'}),{playerId:player.id,kind:'feifei'});
-  assert.deepEqual(form[4]({kind:'starDeer',playerId:'owner-player'}),{playerId:player.id,kind:'starDeer'});
-  assert.deepEqual(form[3][0].options[4],['chaoling','潮铃水豚']);
-  assert.deepEqual(form[4]({kind:'chaoling',playerId:'owner-player'}),{playerId:player.id,kind:'chaoling'});
-  assert.deepEqual(form[3][0].options[5],['darkfox','玄曜九尾']);
-  assert.deepEqual(form[4]({kind:'darkfox',playerId:'owner-player'}),{playerId:player.id,kind:'darkfox'});
-  assert.match(form[5],/已有同种灵宠或灵蛋也可以再送，每次确认送一颗/);
-  assert.deepEqual(form[4]({kind:'feiyue',extra:6}),{playerId:player.id,kind:'feiyue'});
- }
- calls.length=0;
- await act(()=>buttons().find(button=>text(button)==='收回灵蛋').props.onClick());
- assert.equal(calls[0][1],'petGiftRevoke');assert.deepEqual(calls[0][3][0].options.map(x=>x[0]),['one','two']);
- assert.match(calls[0][3][0].options[1][1],/第 2 颗/);
- calls.length=0;
+ const noEggActions=()=>assert.ok(!buttons().some(button=>/给自己赠蛋|赠予灵蛋|收回灵蛋|灵蛋管理/.test(text(button))),'球友档案中不再保留赠蛋或回收操作');
+ noEggActions();
  // 宗主调整灵环: the worn frame is offered first, the payload stays strict and the dialog says no coins move.
  await act(()=>buttons().find(button=>text(button)==='调整灵环').props.onClick());
  assert.equal(calls[0][1],'frameSwap');assert.equal(calls[0][2].from,'xmas-a');assert.notEqual(calls[0][2].to,'xmas-a');
@@ -78,18 +60,7 @@ try{
  await act(()=>ui.unmount());calls.length=0;
  const own={...player,id:'owner-player',protectedOwner:true,enabled:true,giftablePets:undefined};
  await act(async()=>{ui=renderer.create(React.createElement(PlayerProfile,{p:own,ctx:ownerContext}));});
- const selfGift=buttons().find(button=>text(button)==='给自己赠蛋');assert.ok(selfGift,'宗主自己的档案不等赠予清单也有入口');
- await act(()=>selfGift.props.onClick());
- {const f=calls.pop();assert.equal(f[1],'petGift');assert.equal(f[2].kind,'');
-  const kinds=f[3][0].options.map(x=>x[0]);assert.ok(kinds.includes('feiyue')&&kinds.includes('dijiang'));
-  assert.ok(kinds.includes('feifei'));assert.deepEqual(f[4]({kind:'feifei'}),{kind:'feifei',playerId:'owner-player'});
-  assert.ok(kinds.includes('starDeer'));assert.deepEqual(f[4]({kind:'starDeer'}),{kind:'starDeer',playerId:'owner-player'});
-  assert.equal(kinds.filter(x=>x==='chaoling').length,1);assert.deepEqual(f[4]({kind:'chaoling'}),{kind:'chaoling',playerId:'owner-player'});
-  assert.equal(kinds.filter(x=>x==='darkfox').length,1);assert.deepEqual(f[4]({kind:'darkfox'}),{kind:'darkfox',playerId:'owner-player'});
-  assert.ok(['baize','wolf','puni','qinglong'].every(x=>!kinds.includes(x)));
-  assert.throws(()=>f[4]({kind:'baize'}),/请选择/);
-  assert.deepEqual(f[4]({kind:'feiyue',playerId:'another-player'}),{kind:'feiyue',playerId:'owner-player'});
- }
+ noEggActions();
  await act(()=>ui.unmount());
  await act(async()=>{ui=renderer.create(React.createElement(PlayerProfile,{p:{...player,giftablePets:['feiyue']},ctx}));});
  assert.ok(buttons().every(button=>!/给自己赠蛋|赠予灵蛋/.test(text(button))),'普通成员没有赠蛋入口');
