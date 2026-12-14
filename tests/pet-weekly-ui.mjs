@@ -21,7 +21,7 @@ const run=async(action,input)=>{
  return {ok:true};
 };
 const battle={pets:{},battles:[],opponents:[],sorties:{left:0,cap:5,next:null},limits:{fullMinutes:60,challengedPerDay:2}};
-const scene=(week,storage=[])=>React.createElement(PetBattleSection,{run,busy:false,open:()=>assert.fail('不能打开正式挑战'),data:{me:{id:'member1'},treasureShop:{pets:{weeklyTrial:{week,cleared:false,claimed:false,rewardCoins:500},items:[],storage,battle}}}});
+const scene=(week,storage=[])=>React.createElement(PetBattleSection,{run,busy:false,hub:{exit(){},raid(){}},open:()=>assert.fail('不能打开正式挑战'),data:{me:{id:'member1'},treasureShop:{pets:{weeklyTrial:{week,cleared:false,claimed:false,rewardCoins:500},items:[],storage,battle}}}});
 const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n)?n.map(text).join(''):n?.children?.map(text).join('')??'';
 let ui;
 const page=()=>text(ui.toJSON());
@@ -36,7 +36,8 @@ const play=async line=>{
 };
 try{
  await act(async()=>{ui=create(scene(2972))});
- assert.equal(ui.root.findByProps({className:'pb-tarn'}).props['aria-haspopup'],'dialog');await click('每周山海试炼');
+ assert.deepEqual(ui.root.findAllByType('button').map(b=>b.props['aria-label']).filter(Boolean),['剧情 · 失名夜','暮羽异闻','每周山海试炼','落羽潭']);
+ assert.deepEqual(calls,[]);await click('每周山海试炼');
  const guide=ui.root.findByProps({className:'pet-playbook'});
  assert.equal(guide.type,'details');assert.ok(!guide.props.open);assert.ok(!guide.props.onToggle);
  assert.match(text(guide),/打断要清空韧性/);assert.match(text(guide),/首次通关时锁定/);assert.deepEqual(calls,[]);
@@ -60,6 +61,6 @@ try{
  await play('2破势 0蓄势 1破势 2破势');
  assert.match(page(),/打断蓄雷 2\/2/);
  assert.deepEqual(calls[3][1].roster,['stored',null,null]);
- await click('‹ 返回斗法');assert.ok(button('每周山海试炼'));
+ await click('‹ 返回副本');assert.ok(button('每周山海试炼'));
  console.log('PASS 山海试炼界面：无宠入口、战败重试、保存重试、防连点、领奖后重练、轮换、仓库影身、蓄力条');
 }finally{await act(async()=>ui?.unmount());delete globalThis.document}

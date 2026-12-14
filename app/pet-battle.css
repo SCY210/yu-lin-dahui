@@ -106,8 +106,6 @@
 .pb-more{justify-self:start;min-height:36px;padding:4px 8px;font-size:14px}
 /* 首领战 / 日常斗法 (宗主 2026-12-11)：一次只看一块 */
 .pb-parts{display:flex;justify-self:stretch;margin:0}
-.pet-mode.pb-parts button.pb-tarn{color:#f8e9b5;background:linear-gradient(130deg,#0d4c50,#123645);min-height:42px}
-.pb-tarn span{font-size:19px;margin-left:4px;line-height:1}
 dialog.pb-tarn-screen{position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:0;overflow:hidden;background:#061b24;color:#edf8f7}
 dialog.pb-tarn-screen::backdrop{background:#061b24}
 html:has(dialog.pb-tarn-screen[open]){overflow:hidden}
@@ -290,10 +288,3 @@ html:has(dialog.pb-tarn-screen[open]){overflow:hidden}
 .pb-review li small,.pb-review>small{display:block;color:var(--muted-foreground)}
 .pb-practice-box{width:min(720px,100%);min-width:0;min-height:0}
 .pb-practice-box>.pd-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-
-.pb-parts:has(.pb-weekly){flex-wrap:wrap}
-.pb-excursions{display:flex;gap:3px;flex:1 1 auto;min-width:0}
-.pb-excursions:has(.pb-weekly){flex-basis:100%}
-.pet-mode.pb-parts .pb-excursions button{flex:1;min-height:42px}
-.pet-mode.pb-parts button.pb-weekly{background:linear-gradient(130deg,#224564,#312d56);color:#e2f6ff}
-.pb-weekly em{font-size:11px;font-style:normal;color:#ffe7a7}

@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {PetBattleSection,PetOwnerTools} from '../../app/pet-battle';
+import {PetHome} from '../../app/pet-home';
 import {Forms,type Form} from '../../app/ui';
 import {fixtureData} from './treasure-shop-preview';
 function Preview(){
@@ -10,7 +10,7 @@ function Preview(){
   setData(old=>{const next=structuredClone(old),pets=next.treasureShop.pets;pets.weeklyRewardCoins=payload.coins;if(pets.weeklyTrial&&!pets.weeklyTrial.cleared)pets.weeklyTrial.rewardCoins=payload.coins;return next});
   setForm(null);
  };
- const open:Parameters<typeof PetOwnerTools>[0]['open']=(title,action,values,fields,convert,description)=>setForm({title,action,values,fields,convert,description});
- return <main className="shell"><PetOwnerTools data={data} busy={false} open={open}/><PetBattleSection data={data} busy={false} open={open} run={async()=>{throw Error('No actual game state')}}/><Forms form={form} setForm={setForm} danger={null} setDanger={()=>{}} busy={false} action={save}/></main>;
+ const open:Parameters<typeof PetHome>[0]['open']=(title,action,values,fields,convert,description)=>setForm({title,action,values,fields,convert,description});
+ return <main className="shell"><PetHome data={data} busy={false} open={open} run={async()=>{throw Error('No actual game state')}}/><Forms form={form} setForm={setForm} danger={null} setDanger={()=>{}} busy={false} action={save}/></main>;
 }
 createRoot(document.getElementById('root')!).render(<Preview/>);

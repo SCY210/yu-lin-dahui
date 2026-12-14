@@ -95,7 +95,7 @@ export default function WeeklyTrial({pets,run,busy,exit}:Props){
  const state=attempt&&!expired?replayTrial(c,attempt.team,attempt.moves):null;
  const view=expired?'expired':state?.phase??'lobby';
  useEffect(()=>{body.current?.scrollTo?.(0,0)},[view,week]);
- if(!status)return <button type="button" onClick={exit}>试炼暂不可用，返回斗法</button>;
+ if(!status)return <button type="button" onClick={exit}>试炼暂不可用，返回副本</button>;
  const cleared=status.cleared||receipt?.week===week,claimed=status.claimed||receipt?.week===week&&receipt.claimed;
  const rosterPets=[...pets.items,...(pets.storage??[])].filter(p=>p.stage!=='egg'&&!p.away);
  const ally=(i:TrialSlot)=>rosterPets.find(p=>p.id===roster[i])?.kind??weeklyLoans[i];
@@ -126,7 +126,7 @@ export default function WeeklyTrial({pets,run,busy,exit}:Props){
    view==='win'&&attempt?<button className="pwk-action" type="button" disabled={saving||busy} onClick={()=>void save(attempt)}>{saving?'正在存档…':'重试存档'}</button>:<span>每周限领一次</span>}
  </div>;
  return <div className={'pwk pwk-'+c.id}>
-  <header><button type="button" onClick={exit}>‹ 返回斗法</button><b>每周山海试炼</b><span>{claimed?'已领取':cleared?'可领奖':'未通关'}</span></header>
+  <header><button type="button" onClick={exit}>‹ 返回副本</button><b>每周山海试炼</b><span>{claimed?'已领取':cleared?'可领奖':'未通关'}</span></header>
   <div className="pwk-body" ref={body}>
    <div className="pwk-inner">
     <div className={'pwk-scene'+(view==='play'?' pwk-compact':'')}>

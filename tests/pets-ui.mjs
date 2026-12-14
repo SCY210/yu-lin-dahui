@@ -265,7 +265,7 @@ try{
  await press('限定预览');assert.ok(page().includes('不计入收藏')&&button('预览蚀日帝江形态')&&button('预览绯月九尾形态'));
  assert.ok(!page().includes('灵蛋')&&!button('预览阿尔宙斯形态'));
  await press('预览绯月九尾形态');await press('关闭形态预览');
- await press('山海试用');assert.equal(buttons().filter(b=>b.props['aria-haspopup']==='dialog').length,8);
+ await press('山海试用');assert.equal(buttons().filter(b=>b.props['aria-haspopup']==='dialog'&&b.props['aria-label']?.startsWith('预览')).length,8);
  assert.ok(page().includes('不能获取')&&!page().includes('灵蛋'));
  await press('预览沧渊青龙形态');assert.equal(stages().length,1);assert.equal(stages()[0].props.src,'/lingchong/stage.html?book=1&trial=qinglong');
  await press('关闭形态预览');await press('收藏图鉴');assert.equal(stages().length,0);assert.ok(page().includes('你已有 1 种'));
@@ -358,7 +358,9 @@ try{
   potions:{heal:{name:'回春丹',price:80},revive:{name:'还魂丹',price:300}},potionsHeld:{heal:0,revive:0},potionHoldLimit:20,...f});
  runs.length=0;
  await mount(data({items:[fighter],battle:battle()}));
- assert.deepEqual(tabs().map(text),['背包','仓库','斗法','商店','图鉴','剧情']);assert.equal(shownTab(),'背包');
+ assert.deepEqual(tabs().map(text),['背包','仓库','斗法','商店','图鉴']);assert.equal(shownTab(),'背包');
+ assert.equal(buttons().filter(b=>text(b)==='副本'&&b.props['aria-haspopup']==='dialog').length,1);
+ assert.ok(!button('暮羽异闻')&&!button('每周山海试炼')&&!button('落羽潭'));
  assert.ok(page().includes('气血 40/60')&&button('回春丹 · 80 羽币'),'气血 and the pills are on the first tab');
  assert.ok(!page().includes('还能出征'),'斗法 waits for its tab');
  assert.ok(!page().includes('浴火火系回复'),'the moves are folded');
@@ -368,8 +370,12 @@ try{
  assert.ok(!page().includes('规则：出征次数'),'the rules are folded');
  await act(()=>button('斗法规则').props.onClick());assert.ok(page().includes('规则：出征次数最多攒 5 次，用掉的每 10 分钟回来 1 次'));
  assert.deepEqual(runs,[],'no news, nothing marked seen');
+ await mount(data({items:[fighter],battle:battle(),weeklyTrial:{week:2972,cleared:true,claimed:false,rewardCoins:500}}));
+ assert.equal(button('副本').props['aria-describedby'],'pet-hub-reward');
+ assert.equal(text(renderer.root.findByProps({id:'pet-hub-reward'})),'每周山海试炼有待领取的奖励');
  await mount(data({items:[fighter]}));
- assert.deepEqual(tabs().map(text),['背包','仓库','商店','图鉴','剧情'],'no 斗法 tab before 斗法 data');
+ assert.equal(button('副本').props['aria-describedby'],undefined);
+ assert.deepEqual(tabs().map(text),['背包','仓库','商店','图鉴'],'no 斗法 tab before 斗法 data');
  // News opens 斗法 by itself: battles fought against this member while away (the popup marks them seen), or a pet of theirs away.
  await mount(data({items:[fighter],battle:battle({unseen:2})}));
  assert.equal(shownTab(),'斗法2');assert.ok(page().includes('2 条新战报'));

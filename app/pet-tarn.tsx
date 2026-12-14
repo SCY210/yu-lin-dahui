@@ -78,14 +78,14 @@ export default function TarnPage({actor,balance,exit,legacy,selected,rewards,exc
  const go=(s:Scene)=>()=>setScene(s);
  const heading=result?(g.trial?'试炼结果':'本局战果'):titles[scene];
  const hint=!open?'通关'+T.zones[zone-1]?.name+'后开放':!lead?'灵蛋尚未破壳':left?'冷却 '+remaining(left):balance<T.cost?'羽币不足':null;
- const nav=<header className="ty-bar"><button onClick={back} disabled={g.busy}>‹ {!result&&scene==='home'?'斗法':'返回'}</button>
+ const nav=<header className="ty-bar"><button onClick={back} disabled={g.busy}>‹ {!result&&scene==='home'?'返回副本':'返回'}</button>
   <strong>{scene==='home'&&!result?'':heading}</strong><span>{p.coins} 月羽</span></header>;
  const intro=scene==='guide'&&!result&&!r;
  const camp=scene==='home'&&!result&&!r;
  const victory=result?.win;
  return <div className={'ty-root '+(camp||intro?'ty-clear':'')+(r?' ty-inbattle':'')}>
   <TarnLandscape/>
-  {g.error?<div className="ty-content"><header className="ty-bar"><button onClick={exit}>‹ 斗法</button><b>灵讯中断</b></header>
+  {g.error?<div className="ty-content"><header className="ty-bar"><button onClick={exit}>‹ 返回副本</button><b>灵讯中断</b></header>
    <div className="ty-buy"><h2>同步副本进度</h2><p role="alert">{g.error}</p>
    <button disabled={g.busy} className="ty-main" onClick={()=>void g.retry()}>重试上次操作</button>
    <button disabled={g.busy} onClick={()=>void g.sync(true)}>放弃未提交操作，读取存档</button></div></div>:

@@ -68,7 +68,7 @@ try{
  const send=(method,params={})=>new Promise((done,reject)=>{ops.set(++id,{done,reject});ws.send(JSON.stringify({id,method,params}))});
  const js=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});assert.ok(!r.exceptionDetails,r.exceptionDetails?.exception?.description??expression);return r.result.value};
  const wait=async expression=>{for(let i=0;i<100;i++){if(await js(expression))return;await delay(40)}assert.fail(expression)};
- const click=label=>js('Array.from(document.querySelectorAll("button")).find(x=>!x.closest("[hidden]")&&x.textContent.trim()==='+JSON.stringify(label)+').click()');
+ const click=label=>js('Array.from(document.querySelectorAll("button")).find(x=>!x.closest("[hidden]")&&(x.getAttribute("aria-label")||x.textContent.trim())==='+JSON.stringify(label)+').click()');
  for(const width of [320,390]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:820,deviceScaleFactor:1,mobile:true});
   await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port});
@@ -77,7 +77,13 @@ try{
   mode='failure';active=false;
   await wait('document.querySelector(".pet-dungeon-entry") && document.body.textContent.includes("孵化巢空着")');
   assert.equal(await js('innerWidth'),width);assert.equal(network,before,'initial render does not fetch dungeon');
-  await click('暮羽异闻 · 限时副本');
+  await click('副本');
+  await wait('!!document.querySelector("dialog[open] .pet-hub-list")');
+  assert.equal(await js('document.querySelectorAll("dialog[open] [data-dungeon]").length'),4);
+  assert.equal(await js('document.querySelectorAll("dialog[open] [data-dungeon]:disabled").length'),2,'没有斗法权限时不开放试炼和落羽潭');
+  assert.equal(await js('document.querySelectorAll("canvas, iframe").length'),0);
+  assert.equal(network,before,'副本目录不请求暮羽');
+  await click('暮羽异闻');
   await wait('document.querySelector("[role=alert]")?.textContent.includes("模拟的临时断线")');
   assert.equal(posts,beforePosts);
   mode='closed';
@@ -101,22 +107,31 @@ try{
   await wait('document.querySelector(".pet-dungeon-state")?.textContent.includes("全天开放")');
   assert.equal(await js('[...document.querySelectorAll(".pet-dungeon-choices button")].every(x=>!x.disabled)'),true);
   assert.equal(posts,beforePosts);
-  await click('收起副本');
-  assert.equal(await js('document.activeElement?.textContent'),'暮羽异闻 · 限时副本');
+  await click('返回副本');
+  assert.equal(await js('document.activeElement?.getAttribute("aria-label")'),'暮羽异闻');
   mode='open';
-  await click('暮羽异闻 · 限时副本');
+  await click('暮羽异闻');
   await wait('document.body.textContent.includes("开放中")');
   const startPosts=posts;
   await click('挑战雾渡灯影');
   await wait('document.querySelector(".pet-dungeon-combat")?.textContent.includes("沧澜灵鲤")');
   await click('水幕');
   await wait('document.querySelector(".pet-dungeon-log")?.textContent.includes("水幕")');
-  await click('收起副本');
-  await click('暮羽异闻 · 限时副本');
+  const beforeRotate=network;
+  await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
+  await send('Emulation.setDeviceMetricsOverride',{width:640,height:360,deviceScaleFactor:1,mobile:true});
+  await wait('document.documentElement.hasAttribute("data-pet-landscape")');
+  assert.equal(await js('document.querySelectorAll("dialog[open] .pet-dungeon-combat").length'),1);
+  assert.ok(await js('document.querySelector(".pet-dungeon-log")?.textContent.includes("水幕")'));
+  await send('Emulation.setDeviceMetricsOverride',{width,height:820,deviceScaleFactor:1,mobile:true});
+  await wait('!document.documentElement.hasAttribute("data-pet-landscape")');
+  assert.equal(network,beforeRotate,'旋转不重载或另开一场');
+  await click('返回副本');
+  await click('暮羽异闻');
   await wait('document.querySelector(".pet-dungeon-log")?.textContent.includes("水幕")');
   await send('Page.reload');
   await wait('document.querySelector(".pet-dungeon-entry") && !document.querySelector(".pet-dungeon-combat")');
-  await click('暮羽异闻 · 限时副本');
+  await click('副本');await click('暮羽异闻');
   await wait('document.querySelector(".pet-dungeon-log")?.textContent.includes("水幕")');
   assert.equal(posts,startPosts+1,'reopening or reloading the same tab reuses the active ticket and local moves');
   await click('放弃本场');
@@ -124,8 +139,10 @@ try{
   await wait('document.body.textContent.includes("上一场未通过")');
   assert.equal(posts,startPosts+2,'entry and settlement only; selecting moves is local');
   assert.equal(await js('document.documentElement.scrollWidth'),width,'no page overflow while playing');
-  await click('收起副本');
-  assert.equal(await js('document.activeElement?.textContent'),'暮羽异闻 · 限时副本');
+  await click('返回副本');
+  assert.equal(await js('document.activeElement?.getAttribute("aria-label")'),'暮羽异闻');
+  await click('返回灵宠园');
+  await wait('document.activeElement?.textContent==="副本" && !document.querySelector("dialog[open]")');
   console.log('PASS actual PetHome browser at '+width+'px: lazy opening, empty bag, offline retry, closed preview, open and finish, focus');
  }
 }finally{

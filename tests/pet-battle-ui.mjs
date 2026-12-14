@@ -62,7 +62,7 @@ try{
   assert.equal(buttons().filter(b=>text(b)==='光顾').length,6);assert.ok(!page().includes('球友0'),'the knocked-out one goes to the end');
   await act(()=>button('看全部 9 位球友').props.onClick());assert.equal(buttons().filter(b=>text(b)==='光顾').length,9);
   assert.ok(!button('首领战'),'no raid, no switch');
-  assert.equal(button('落羽潭').props['aria-haspopup'],'dialog');
+  assert.ok(!button('落羽潭')&&!button('每周山海试炼'),'斗法不重复副本入口');
   assert.ok(!page().includes('整装入潭'),'斗法页不展开副本详情');}
  // 约战 apart from 自动斗法 (宗主 2026-12-11): an invite opens on 约战; 自动斗法 still has the opponents
  {globalThis.document={visibilityState:'hidden',addEventListener(){},removeEventListener(){}}; // the lobby count waits for a visible page
@@ -441,7 +441,7 @@ try{
   await act(()=>button('回放').props.onClick());assert.ok(button('跳过'),'the stage plays it');
   await act(()=>button('1 倍速').props.onClick());assert.ok(button('2 倍速'),'团体战报也能调速');
   await act(()=>button('跳过').props.onClick());assert.ok(page().includes('赢了！')&&page().includes('倒下了')&&page().includes('剩 30/'),page());}
- // 从斗法入口走到月羽小筑：已打开的确认不能跟着换价，服务器拒绝后只同步，不重买。
+ // 从副本入口走到月羽小筑：已打开的确认不能跟着换价，服务器拒绝后只同步，不重买。
  {
   const priorFetch=globalThis.fetch,requests=[],at=Date.parse('2026-12-13T10:00:00Z'),day=Math.floor(at/86400000);
   const profile={coins:12,wins:[1,0,0],owned:['firefly'],counts:[1,0,0,0,0,0],equipped:[],aura:'',used:{},bonus:2,day,week:Math.floor((day+3)/7),readyAt:0,log:[],zone:0};
@@ -449,7 +449,7 @@ try{
   let current=menu(1,2),lost=true;
   const storeView=exchange=>{
    const d=data(battle());d.me={id:'shopper'};d.treasureShop.pets.tarnExchange=exchange;
-   return React.createElement(PetBattleSection,{data:d,open,run,busy:false});
+   return React.createElement(PetBattleSection,{data:d,open,run,busy:false,hub:{exit(){},raid(){}}});
   };
   globalThis.document={hidden:false,addEventListener(){},removeEventListener(){}};
   globalThis.fetch=async(url,options)=>{
