@@ -62,7 +62,7 @@ try{
  assert.equal(Object.hasOwn(seen,'pets'),false);assert.equal(Object.hasOwn(seen,'carriedPet'),false,'nothing carried yet');assert.equal(Object.hasOwn(seen,'giftablePets'),false);
  assert.equal(other.treasureShop.pets.canClaim,true);
  const owner=(await (await get('owner')).json()).players.find(x=>x.id==='p1');
- assert.deepEqual(owner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','duck','moon','fairy','psyduck','arceus','pikachu','fuzhu','bifang','dijiang','feiyue','starDeer','feifei','chaoling']);
+ assert.deepEqual(owner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','duck','moon','fairy','psyduck','arceus','pikachu','fuzhu','bifang','dijiang','feiyue','starDeer','feifei','chaoling','darkfox']);
  assert.deepEqual(owner.revocablePets.map(x=>x.source).sort(),['draw','gift'],'every unhatched egg can be taken back');
  // 宗门赏赐 of 催灵火 goes through the real database (no shop order, which must name a real product).
  const pack=crypto.randomUUID();
@@ -368,7 +368,7 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
  const ownerProfile=byId('owner'),catalog=(await ownerProfile()).giftablePets;
  assert.ok(catalog.includes('feiyue'));assert.ok(!catalog.includes('puni'));
  for(const id of ['member7','member4']){const denied=await post(id,'petGift',gift);assert.equal(denied.status,403,await denied.clone().text());}
- for(const kind of ['puni','baize','darkfox','unknown-kind']){const denied=await post('owner','petGift',{playerId:recipient,kind});assert.equal(denied.status,400,await denied.clone().text());}
+ for(const kind of ['puni','baize','qinglong','unknown-kind']){const denied=await post('owner','petGift',{playerId:recipient,kind});assert.equal(denied.status,400,await denied.clone().text());}
  const a=crypto.randomUUID(),revision=(await api.load()).revision;
  const concurrent=await Promise.all(Array.from({length:3},()=>post('owner','petGift',gift,a,revision)));
  for(const res of concurrent)assert.equal(res.status,200,await res.clone().text());
@@ -492,12 +492,12 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
   console.log('PASS 正式烛龙同属性喂蛋、秘术学习、旧三昧按只保留、携带和自动斗法回放');
  }
  // 使用隔离的普通账号和副宗主，所有操作都经正式俱乐部路由和迁移后的 SQLite。
- for(const [type,name,label] of [['starDeer','星穗','星穗灵鹿'],['feifei','朏朏','忘忧朏朏'],['chaoling','潮铃','潮铃水豚']]){
+ for(const [type,name,label] of [['starDeer','星穗','星穗灵鹿'],['feifei','朏朏','忘忧朏朏'],['chaoling','潮铃','潮铃水豚'],['darkfox','玄曜','玄曜九尾']]){
   const local=sqliteD1();fixture.env.DB=local.db;
   try{
    const fresh=api.coinFixture();fresh.accounts[6].role='admin';
-   if(type==='chaoling'){
-    api.treasureGrant(fresh,fresh.accounts[0],{playerId:'p1',amount:120,reason:'Fictional training',requestId:crypto.randomUUID()},api.coinEpoch);
+   if(type==='chaoling'||type==='darkfox'){
+    api.treasureGrant(fresh,fresh.accounts[0],{playerId:'p1',amount:type==='darkfox'?420:120,reason:'Fictional training',requestId:crypto.randomUUID()},api.coinEpoch);
     fresh.players.find(p=>p.id==='p2').pets={items:[{id:'training-partner',kind:'qilin',source:'shop',at:api.coinEpoch,hatchedAt:api.coinEpoch,grownAt:api.coinEpoch,ascendedAt:api.coinEpoch,affinity:api.affinityFor(25,'qilin')}],carry:[{petId:'training-partner',at:api.coinEpoch}]};
    }
    await seedAccountNoticeFixture(fresh);await api.save(fresh,'fictional-gift-'+type,api.emptyState());
@@ -539,32 +539,51 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
    assert.equal(baby.kind,type);assert.equal(baby.stage,'baby');assert.equal(baby.name,name);
    assert.equal(home.eggs.filter(p=>p.kind===type).length,1);
    assert.equal((await api.load()).audits.filter(x=>x.action==='petGift'&&x.changes.kind===type).length,4);
-   if(type==='chaoling'){
+   if(type==='chaoling'||type==='darkfox'){
     const act=async(account,action,payload,status=200)=>{
      const response=await post(account,action,payload);
      assert.equal(response.status,status,await response.clone().text());
     };
+    const fox=type==='darkfox',skill=fox?'cinderStar':'tideShake';
     await act('member1','petCarry',{petId});
     await act('member1','petWisdomBuy',{quantity:4,expectedPrice:30});
-    await act('member1','petSkillUp',{petId,skill:'tideShake'},400);
+    await act('member1','petSkillUp',{petId,skill},400);
     await act('member6','petOwnerBoost',{playerId:'p1',petId,stage:'adult',level:12},403);
+    if(fox){
+     await act('member1','petBreak',{petId,expectedPrice:150});
+     assert.equal((await petsOf('member1')).items.find(x=>x.id===petId).stage,'adult');
+    }
     await act('owner','petOwnerBoost',{playerId:'p1',petId,stage:'adult',level:12});
-    await act('member1','petSkillUp',{petId,skill:'tideShake'});
-    await act('member1','petArtLearn',{petId,art:'sanmei'},400);
-    await act('member1','petArtLearn',{petId,art:'xuanbing'});
+    await act('member1','petSkillUp',{petId,skill});
+    if(fox)await act('member1','petSkillUp',{petId,skill:'ninefoldMirror'},400);
+    await act('member1','petArtLearn',{petId,art:fox?'xuanbing':'sanmei'},400);
+    await act('member1','petArtLearn',{petId,art:fox?'sanmei':'xuanbing'});
+    if(fox){
+     await act('member1','petBreak',{petId,expectedPrice:150});
+     assert.equal((await petsOf('member1')).items.find(x=>x.id===petId).stage,'ascend');
+    }
     await act('owner','petOwnerBoost',{playerId:'p1',petId,stage:'ascend',level:25});
-    const moves=['ambush','tideShake','tide','xuanbing'];
+    const moves=fox?['moonPursuit','cinderStar','ninefoldMirror','sanmei']:['ambush','tideShake','tide','xuanbing'];
     await act('member1','petLoadout',{petId,moves});
     const trained=await petsOf('member1'),learned=trained.battle.learning.pets[petId];
     assert.equal(trained.items.find(x=>x.id===petId).stage,'ascend');
-    assert.equal(learned.skills.tideShake,2);assert.deepEqual(learned.carried,moves);
+    assert.equal(learned.skills[skill],2);assert.deepEqual(learned.carried,moves);
     await act('member1','petBattle',{targetId:'p2',petId});
     const battle=(await api.load()).players.find(x=>x.id==='p1').pets.battles[0];
     assert.equal(battle.attacker.kind,type);assert.deepEqual(battle.attacker.moves,moves);
+    if(fox)assert.ok(battle.v>=60);
     assert.equal(api.fight(battle.attacker,battle.defender,battle.seed,battle.v).winner,battle.winner);
     await act('owner','petGiftRevoke',{playerId:'p1',petId:eggs[1].id});
     assert.equal((await petsOf('member1')).eggs.length,0);
     assert.equal(received(await api.load(),'p1').length,1);
+    if(fox){
+     noon+=86400000;
+     await act('owner','petRaidStart',{endAt:noon+3600000,price:0});
+     await act('member1','petRaidHit',{petIds:[petId],expectedPrice:0});
+     const raid=(await api.load()).settings.petRaid.live[0];
+     assert.equal(raid.team[0].kind,type);assert.ok(raid.bv>=60);
+     assert.deepEqual(raid.team[0].moves,moves);
+    }
    }
    console.log('PASS '+label+'：副宗主和成员禁赠、宗主自送及他送同种各两颗、请求幂等、十二日捂蛋破壳');
   }finally{fixture.env.DB=db.db;local.close()}

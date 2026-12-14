@@ -3,8 +3,8 @@ import test from 'node:test';
 import {arenaSrc} from '../app/pet-arena';
 import {practiceFighter,practiceOptions,practicePet,selectionIssue} from '../lib/client/pet-practice';
 import {battleRulesVersion as v,artsFor,fight,mirrorReturn,moveElement,roundsAt,side,skillsAt,type FightStage,type SkillId} from '../lib/domain/pet-battle-rules';
-import {isPetKind,isPreviewPet,isShanhaiKind,manualGiftKind,shanhaiBeasts,petCatalog,petDrawPool,petEggOdds,petGiftKinds,petInfo,petKinds,petKunlunEggOdds,petPokeEggOdds,petRareKinds,petShanhaiEggOdds,type PetKind} from '../lib/domain/pet-catalog';
-import {darkFoxSince,darkHint,interceptMirror,mirrorStatus} from '../lib/domain/pet-darkfox';
+import {isPetKind,isShanhaiKind,manualGiftKind,shanhaiBeasts,petCatalog,petDrawPool,petEggOdds,petGiftKinds,petInfo,petKinds,petKunlunEggOdds,petPokeEggOdds,petRareKinds,petShanhaiEggOdds,type PetKind} from '../lib/domain/pet-catalog';
+import {darkFoxSince,darkFoxGiftSince,darkHint,interceptMirror,mirrorStatus} from '../lib/domain/pet-darkfox';
 import {applyDuelMove,duelBattleElement,duelMovesAt,readySkills,startDuel,type DuelFighter,type DuelState} from '../lib/domain/pet-duel-rules';
 import {manualFight} from '../lib/domain/pet-manual-battle';
 import {scrollTrial} from '../lib/domain/pet-practice-books';
@@ -20,13 +20,13 @@ const match=(a:DuelFighter[]=[long()],b:DuelFighter[]=[long('dragon')],seed=31)=
  startDuel([{playerId:'甲',pets:a},{playerId:'乙',pets:b}],seed,v);
 const playMove=(st:DuelState,i:0|1,skill:SkillId)=>applyDuelMove(st,i,{type:'skill',skill});
 
-test('限定试用不进持有、灵蛋、赠予域；宗主直接传参也不能发放',()=>{
+test('玄曜九尾仅宗主可赠予，可自赠及重复送蛋，不进入任何概率池',()=>{
  assert.equal(petCatalog.filter(p=>p.id===kind).length,1);
  assert.deepEqual(petInfo(kind),{id:kind,label:'玄曜九尾',name:'玄曜',element:'火',pool:'gift'});
- assert.ok(isPreviewPet(kind)&&!isPetKind(kind)&&!petKinds.includes(kind));
+ assert.ok(isPetKind(kind)&&petKinds.includes(kind));
  assert.ok(!isShanhaiKind(kind));
  assert.deepEqual(shanhaiBeasts.map(s=>s.id),['qinglong','zhuque','zhulong','qiongqi','taowu','taotie','xiezhi','pixiu']);
- assert.ok(!manualGiftKind(kind)&&!giftablePets().includes(kind)&&!petGiftKinds.includes(kind));
+ assert.ok(manualGiftKind(kind)&&giftablePets().includes(kind)&&petGiftKinds.includes(kind));
  assert.ok(!petDrawPool.includes(kind)&&!petRareKinds.includes(kind));
  for(const pool of [petEggOdds,petPokeEggOdds,petShanhaiEggOdds,petKunlunEggOdds])assert.ok(!pool.some(p=>p.kind===kind));
  const s=emptyState();
@@ -37,12 +37,17 @@ test('限定试用不进持有、灵蛋、赠予域；宗主直接传参也不�
  s.settings.ownerAccountId='甲';
  const before=structuredClone(s);
  for(const playerId of ['甲','乙']){
-  assert.ok(!petGiftInput.safeParse({playerId,kind}).success);
-  assert.throws(()=>petGift(s,s.accounts[0],{playerId,kind},1));
+  assert.ok(petGiftInput.safeParse({playerId,kind}).success);
+  assert.throws(()=>petGift(s,s.accounts[1],{playerId,kind},1),/只有宗主/);
  }
  assert.deepEqual(s,before);
+ for(const playerId of ['甲','乙']){
+  const first=petGift(s,s.accounts[0],{playerId,kind},1),second=petGift(s,s.accounts[0],{playerId,kind},2);
+  assert.notEqual(first.id,second.id);
+  assert.deepEqual([first.kind,first.source,first.giftedBy,first.hatchedAt],[kind,'gift','甲',undefined]);
+ }
  for(const prior of ['feiyue','feifei','chaoling'] as const){
-  assert.ok(isPetKind(prior)&&!isPreviewPet(prior)&&manualGiftKind(prior));
+  assert.ok(isPetKind(prior)&&manualGiftKind(prior));
   assert.equal(petGift(s,s.accounts[0],{playerId:'乙',kind:prior},1).kind,prior);
  }
 });
@@ -60,11 +65,21 @@ test('图鉴三阶只解锁 2/3/4 招；火系本命、无属性普攻、正式�
  assert.deepEqual(artsFor(kind),['sanmei','pojun']);
  const fox=pet(),me=side(fox,v),kun=side(pet('kun'),v),water=side(pet('water'),v);
  assert.match(arenaSrc(fox,pet('kun'),v),/a=darkfox&as=ascend.*ea=f&eb=a/);
+ assert.equal(darkFoxGiftSince,60);assert.ok(v>=darkFoxGiftSince);
+ const teams:[{playerId:string;pets:DuelFighter[]},{playerId:string;pets:DuelFighter[]}]=[
+  {playerId:'甲',pets:[{...fox,petId:'practice-0-0',name:'演武试用'}]},{playerId:'乙',pets:[pet('kun'),pet('water')]}];
+ const trial=startDuel(teams,31,v,{scrolls:scrollTrial}),formal=startDuel(teams,31,v);
+ const preview=trial.sides[0].pets[0],actual=formal.sides[0].pets[0];
  assert.equal(moveElement(fox,'darkClaw',v),undefined);
  assert.equal(duelBattleElement(me,kun,v,{id:'darkClaw'}),1);
  for(const id of ['moonPursuit','cinderStar','ninefoldMirror'] as const){
-  assert.equal(moveElement(fox,id,v),'火');assert.equal(duelBattleElement(me,kun,v,{id}),1.1);
-  assert.equal(duelBattleElement(me,water,v,{id}),.91);
+  assert.equal(moveElement(fox,id,v),'火');assert.equal(duelBattleElement(me,kun,v,{id}),1.3);
+  assert.equal(duelBattleElement(actual,water,v,{id}),.77);
+  assert.equal(duelBattleElement(preview,kun,v,{id}),1.1);
+  assert.equal(duelBattleElement(preview,water,v,{id}),.91);
+  assert.equal(duelBattleElement(me,kun,darkFoxSince,{id}),1.1);
+  assert.equal(duelBattleElement(me,water,darkFoxSince,{id}),.91);
+  assert.equal(duelBattleElement(JSON.parse(JSON.stringify(preview)),kun,v,{id}),1.3);
  }
  assert.equal(duelBattleElement(side(pet('phoenix'),v),kun,v,{id:'plume'}),1.3);
  assert.equal(match([fox],[pet('feiyue')]).turn,1,'快的绯月先动，不抢先手');
@@ -151,6 +166,10 @@ test('领悟两本秘术、演武试招、手动与托管、团体、首领可�
  const dual=practiceFighter(f,'dark'),fox=pet(),other=pet('dragon');
  const round=()=>manualFight([dual],[other],31,v,[{type:'skill',skill:'scrollWave'}],true,scrollTrial);
  assert.ok(round().end);assert.deepEqual(round(),round());
+ const historical=manualFight([dual],[other],31,darkFoxSince,[{type:'skill',skill:'scrollWave'}],true,scrollTrial);
+ assert.equal(historical.bv,darkFoxSince);assert.deepEqual(historical.steps,round().steps);
+ assert.throws(()=>manualFight([dual],[other],31,darkFoxSince,[{type:'skill',skill:'scrollWave'}],true));
+ assert.throws(()=>manualFight([dual],[other],31,v,[{type:'skill',skill:'scrollWave'}],true));
  assert.ok(!readySkills(match([dual],[other]),0).some(m=>m.id==='scrollWave'));
  for(const seed of [1,13,31,42]){
   const a=fight(fox,other,seed);assert.deepEqual(a,fight(fox,other,seed));assert.ok(a.rounds<=roundsAt(v));

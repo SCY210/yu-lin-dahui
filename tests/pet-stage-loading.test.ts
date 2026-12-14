@@ -132,9 +132,14 @@ test('图鉴换形立刻释放旧几何和贴图，普通材质仅保留到下�
  ctx.attachPet(model('戊'),false);assert.equal(events.filter(x=>x==='丁材质').length,1);
 });
 
-test('玄曜九尾只接受图鉴或演武的访客预览，三阶按需共用脚本，不装载蛋；中断后可重试',async()=>{
- const live=stage('darkfox');live.send('darkfox','普通');assert.equal(live.tags.length,0);
- const {tags,send,loaded,built,reports}=stage('darkfox',true);
+test('玄曜九尾正式灵蛋与三阶按需共用脚本；图鉴仍只接收访客的三阶预览并可重试',async()=>{
+ const live=stage('darkfox'),src='pets/darkfox.js?v=20261213plush1';
+ assert.equal(live.tags[0].href,src);
+ live.send('darkfox','灵蛋',origin,undefined,'egg');
+ assert.equal(live.tags[1].src,src);live.loaded(1,'darkfox');await settle();
+ for(const form of ['baby','adult','ascend'])live.send('darkfox',form,origin,undefined,form);
+ assert.deepEqual(live.built,['灵蛋','baby','adult','ascend']);assert.equal(live.tags.length,2);
+ const {tags,send,loaded,built,reports}=stage('',true);
  send('darkfox','蛋',origin,undefined,'egg');
  send('darkfox','非访客',origin,undefined,'adult',false);
  send('darkfox','错页','https://else.example');

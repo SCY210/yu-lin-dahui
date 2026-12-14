@@ -294,14 +294,14 @@ try{
  await press('关闭形态预览');
  await press('预览绯月九尾形态');await press('关闭形态预览');
  const darkfox=button('预览玄曜九尾形态');
- assert.ok(darkfox&&text(darkfox).includes('火 · 演武场可试用'));
+ assert.ok(darkfox&&text(darkfox).includes('火 · 宗主赠送灵蛋'));
  await press('预览玄曜九尾形态');
  assert.match(stages()[0].props.src,/stage\.html\?book=1&darkfox=/);
  for(const [index,name] of ['摇尾','舒尾','展尾'].entries()){
   if(index)await act(()=>radios()[index].props.onChange());
   assert.ok(radios()[index].props.checked&&button(name).props.disabled&&button('踏花').props.disabled);
  }
- assert.match(page(),/演武场试用，暂不可获取/);await press('关闭形态预览');
+ assert.match(page(),/仅宗主可赠予灵蛋。可在演武场试用/);await press('关闭形态预览');
  await press('山海试用');assert.equal(buttons().filter(b=>b.props['aria-haspopup']==='dialog'&&b.props['aria-label']?.startsWith('预览')).length,8);
  assert.ok(page().includes('不能获取')&&!page().includes('灵蛋'));
  await press('预览沧渊青龙形态');assert.equal(stages().length,1);assert.equal(stages()[0].props.src,'/lingchong/stage.html?book=1&trial=qinglong');
@@ -388,6 +388,15 @@ try{
   assert.ok(forms.at(-1).description.includes('从孵化巢放回仓库'));
   await mount(data({items:lineup.slice(0,3),eggs:[],storage:Array.from({length:20},(_,i)=>({...spare,id:'full'+i})),canClaim:true}));
   assert.ok(button('仓库已满').props.disabled,'no room for a free egg');}
+ // 玄曜九尾走普通的仓库和背包流程。宗主赠蛋不提供卖出操作。
+ {const egg=pet({kind:'darkfox',name:'玄曜',source:'gift',hatch:3});
+  await mount(data({eggs:[egg],storage:[egg],nest:egg.id}));await showTab('仓库');
+  assert.match(page(),/玄曜九尾/);assert.ok(!button('卖掉')&&!button('换入背包'));
+  assert.ok(renderer.root.findAll(n=>n.type==='span'&&n.props.style?.background==='#314059').length);
+  for(const stage of ['baby','adult','ascend']){
+   await mount(data({items:[{...egg,stage,inNest:false,level:25}]}));
+   assert.match(page(),/玄曜/);assert.ok(renderer.root.findAllByType('img').some(x=>x.props.src==='/lingchong/icons/darkfox-'+stage+'.webp'));
+  }}
  // 潮铃水豚走普通的仓库和背包流程。宗主赠蛋不提供卖出操作。
  {const egg=pet({kind:'chaoling',name:'潮铃',source:'gift',hatch:3});
   await mount(data({eggs:[egg],storage:[egg],nest:egg.id}));await showTab('仓库');
@@ -550,7 +559,7 @@ try{
 {
   const {readFileSync}=await import('node:fs');
   const versions=['stage','desk','arena'].map(f=>[...readFileSync(`public/lingchong/${f}.html`,'utf8').matchAll(/(?:kit|glb-pets|pets\/[a-z]+|')\.js\?v=(\w+)/g)].map(m=>m[1]));
-  // 灵宠园 26 个注册脚本、两个只读图鉴脚本、两项公共依赖；山海仅在对应形态需要时按需加载。
+  // 按以下正则统计小写种类脚本和两项公共依赖；山海仅在对应形态需要时按需加载。
   assert.equal(versions[0].length,30);assert.equal(versions[1].length,3);assert.equal(versions[2].length,3);
   assert.equal(new Set(versions.flat()).size,1);
   const assetVersion=readFileSync('public/lingchong/glb-pets.js','utf8').match(/const version = '\?v=(\w+)'/);

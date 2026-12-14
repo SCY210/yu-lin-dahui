@@ -1,5 +1,4 @@
-import {isPreviewPet} from './pet-catalog';
-import {darkFoxSince,darkStrike,interceptMirror,observeAttack,resetMirrors} from './pet-darkfox';
+import {darkFoxSince,darkFoxGiftSince,darkStrike,interceptMirror,observeAttack,resetMirrors} from './pet-darkfox';
 import {shanhaiWard} from './pet-shanhai-ward';
 import {scrollTrial,isScroll,canTryScroll,castScroll,interceptScroll,finishScrollAction,leaveScrollField,type ScrollSide} from './pet-practice-books';
 import {isTrialKind,type BattleKind as PetKind} from './pet-trial';
@@ -42,8 +41,11 @@ export type DuelMove={type:'skill';skill:SkillId}|{type:'switch';to:number};
 function draw(st:DuelState){
  st.rng=(st.rng+0x6d2b79f5)>>>0;let t=st.rng;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;
 }
-/** 演武限定与山海试用共用温和克制；可持有的其他旧宠之间照旧。 */
-const gentleKind=(kind:PetKind,v:number)=>isTrialKind(kind)||v>=darkFoxSince&&isPreviewPet(kind);
+/** v59 玄曜只在演武开放。v60 正式对局使用普通倍率，演武沿用旧试用倍率。
+ * 本机标记放在本场阵位上，不从宠物名、请求字段或保存的快照推断。 */
+const practiceFox=Symbol('玄曜九尾 · 本机演武');
+const gentleKind=(kind:PetKind,v:number)=>isTrialKind(kind)||kind==='darkfox'&&v>=darkFoxSince&&v<darkFoxGiftSince;
+const gentleSide=(p:Side,v:number)=>gentleKind(p.f.kind,v)||practiceFox in p;
 export function duelElement(a:PetKind,b:PetKind,v:number=battleRulesVersion){
  const gentle=gentleKind(a,v)||gentleKind(b,v);
  return edgeFactor(elementSteps(a,b,v),gentle?elementEdge:duelElementEdge);
@@ -52,11 +54,11 @@ export function duelElement(a:PetKind,b:PetKind,v:number=battleRulesVersion){
 /** 传了 move 就按那一招的属性算（v52 起，strikeSteps；id 为空是普通攻击）；不传按灵宠，只作房间提示。 */
 export function duelBattleElement(me:Side,foe:Side,v:number,move?:{id?:SkillId}){
  // 原三灵只有显式选择山海新招才与八兽和限定试用同用练习倍率。
- const gentle=me.myth||foe.myth||gentleKind(me.f.kind,v)||gentleKind(foe.f.kind,v);
+ const gentle=me.myth||foe.myth||gentleSide(me,v)||gentleSide(foe,v);
  return (me.f as DuelFighter).noElement||(foe.f as DuelFighter).noElement?1:edgeFactor(move?strikeSteps(me,foe,move.id,v):battleElementSteps(me,foe,v),gentle?elementEdge:duelElementEdge);
 }
 type DuelOptions={raid?:true;scrolls?:typeof scrollTrial};
-const pet=(f:DuelFighter,bv:number,options?:DuelOptions):PetState=>({...side(options?.scrolls===scrollTrial?bindPracticeScrolls(f,bv):f,bv,options),petId:f.petId,name:f.name,fresh:true,missed:false});
+const pet=(f:DuelFighter,bv:number,options?:DuelOptions,legacyFox=false):PetState=>({...side(options?.scrolls===scrollTrial?bindPracticeScrolls(f,bv,legacyFox):f,bv,options),petId:f.petId,name:f.name,fresh:true,missed:false});
 const activeOf=(st:DuelState,i:0|1)=>st.sides[i].pets[st.sides[i].active];
 const standing=(s:DuelSide)=>s.pets.filter(p=>p.hp>0).length;
 const snapshot=(st:DuelState):Pick<DuelStep,'hp'|'active'>=>({hp:[st.sides[0].pets.map(p=>p.hp),st.sides[1].pets.map(p=>p.hp)],active:[st.sides[0].active,st.sides[1].active]});
@@ -64,9 +66,14 @@ const snapshot=(st:DuelState):Pick<DuelStep,'hp'|'active'>=>({hp:[st.sides[0].pe
 /** Start: side 0 challenged side 1. Each team in the order chosen, its first pet going in first. The faster lead moves
  * first. From v52 PvP, exact ties use a separate draw from the saved seed, without consuming combat RNG. */
 export function startDuel(teams:[{playerId:string;pets:DuelFighter[]},{playerId:string;pets:DuelFighter[]}],seed:number,bv:number=battleRulesVersion,options?:DuelOptions):DuelState{
- const enabled=options?.scrolls===scrollTrial&&!options.raid&&bv===battleRulesVersion&&bv>=56&&teams.some(t=>t.pets.some(f=>f.moves?.some(isScroll)));
+ const practice=options?.scrolls===scrollTrial&&!options.raid;
+ const legacyFox=practice&&bv===darkFoxSince&&teams.some(t=>t.pets.some(f=>f.kind==='darkfox'));
+ const enabled=practice&&(bv===battleRulesVersion||legacyFox)&&bv>=56&&teams.some(t=>t.pets.some(f=>f.moves?.some(isScroll)));
  if(!enabled&&options?.scrolls)options=options.raid?{raid:true}:undefined;
- const sides=teams.map(t=>({playerId:t.playerId,pets:t.pets.map(f=>pet(f,bv,options)),active:0,moves:0})) as [DuelSide,DuelSide];
+ const sides=teams.map(t=>({playerId:t.playerId,pets:t.pets.map(f=>pet(f,bv,options,legacyFox)),active:0,moves:0})) as [DuelSide,DuelSide];
+ if(practice&&bv>=darkFoxGiftSince)for(const team of sides)for(const p of team.pets){
+  if(p.f.kind==='darkfox')Object.defineProperty(p,practiceFox,{value:true});
+ }
  const a=sides[0].pets[0],b=sides[1].pets[0],turn:0|1=bv>=pvpInitiativeSince&&!options?.raid?pvpInitiative(a,b,pvpInitiativeRoll(seed)):puniFirst(a,b,bv)?0:puniFirst(b,a,bv)?1:a.spd>b.spd?0:1;
  const st:DuelState={...(options?.raid?{raid:true as const}:{}),v:duelRulesVersion,bv,rng:seed>>>0,turn,sides,steps:[]};
  if(enabled)Object.defineProperty(st,'scrolls',{value:scrollTrial});
@@ -265,7 +272,7 @@ function act(st:DuelState,i:0|1,move:Skill){
   if(art){const strength=designedPower(rule,lv,art.mult);if(strength!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(strike(strength,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
   else if(me.worry&&isFeifeiMove(effect))castFeifei(me,effect,mult!,step,hits,strike);
   else if(me.myth&&isMythMove(effect))castMyth(me,foe,effect,mult!,step,hits,strike,bodyOf(me.f));
-  else if(me.f.kind==='darkfox'&&v>=darkFoxSince&&!st.raid&&mult!==undefined)hits.push(strike(darkStrike(me,foe,effect,mult,step)));
+  else if(me.f.kind==='darkfox'&&v>=darkFoxSince&&(!st.raid||v>=darkFoxGiftSince)&&mult!==undefined)hits.push(strike(darkStrike(me,foe,effect,mult,step)));
   else if(breaksAtlas(me,effect,v))hits.push(strike(mult!*atlasBonus(me),{atlas:true}));
   else if(hitsOf[effect]){for(let k=0;k<hitsOf[effect]!;k++)if(!k||foe.hp>0)hits.push(strike(mult!))}
   else if(effect==='rend'||effect==='plume'&&isBaize(me.f,v))hits.push(strike(mult!*bookBurst(me,effect,st.bv),{crit:effect==='rend'?critRule.rend:baizeMightOf(me.f,v).crit}));

@@ -6,7 +6,7 @@ import {shanhaiWard,shanhaiWardSince,wardSkill} from './pet-shanhai-ward';
 import {applies,applyStatus,crafted,damageAt,describeDesign,editKey,healAt,studioSince,type CraftedId,type Design,type Recipe,type SkillSheet,type Studio} from './pet-design';
 import {petGrades,petMaxLevel,type ShanhaiKind,type PetStage} from './pet-catalog';
 import {battleGrade as petGrade,battleInfo as petInfo,battleElementAt,shanhaiWaterSince,shanhaiTrialWaterSince,isTrialKind,type BattleKind as PetKind} from './pet-trial';
-import {darkChoice,darkFoxSince,darkPower,darkSkills,darkStrike,finishMirror,interceptMirror,observeAttack,type DarkMove,type MirrorState} from './pet-darkfox';
+import {darkChoice,darkFoxSince,darkFoxGiftSince,darkPower,darkSkills,darkStrike,finishMirror,interceptMirror,observeAttack,type DarkMove,type MirrorState} from './pet-darkfox';
 import {castMyth,isMyth,isMythMove,mythChoice,mythDefense,mythPower,mythSkills,observeMyth,trialPower,type MythMove,type MythState} from './pet-myths';
 import {pvpInitiativeSince,speedUnits} from './pet-initiative';
 import {isNature,petNatures,type NatureId} from './pet-natures';
@@ -21,7 +21,7 @@ export const shanhaiCollectionSince=54;
 export {shanhaiWaterSince,shanhaiTrialWaterSince};
 export const arceusOpeningSince=56;
 export const chaolingSince=58;
-export const battleRulesVersion=Math.max(shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxSince);
+export const battleRulesVersion=Math.max(shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxGiftSince);
 export const arceusStonePower=.85;
 /** 商店正式版按幼崽、成年、化形校准到老珍稀一档，演武试用新招保留演武数值。 */
 const shanhaiCollectionPower:Record<ShanhaiKind,readonly [number,number,number]>={
@@ -931,15 +931,19 @@ export const wisdomCost={up:(level:number)=>lvClamp(level),learn:3,artUp:(level:
 export const skillLevelOf=(f:Pick<Fighter,'skills'>,id:SkillId,v:number=battleRulesVersion)=>v>=7?lvClamp(f.skills?.[id]):1;
 // 首领战没有独立的出招表，首领白泽仍按 v44 的招式出招。
 const moveVersion=(f:{kind:PetKind},v:number)=>f.kind==='baize'&&v>=baizeAtlas.since&&!isBaize(f,v)?baizeAtlas.since-1:v;
-/** 只在演武开局时调用。独立白名单；不依赖名字、练习物种、来路或存档字段。 */
-export function bindPracticeScrolls<T extends Fighter>(f:T,v:number):T{
+/** 只为内存中已开局的 v59 玄曜演武保留九卷；标记不随 JSON 进入正式对局。 */
+const legacyFoxBooks=Symbol('v59 玄曜演武');
+const localBookVersion=(f:object,v:number)=>v===battleRulesVersion||v===darkFoxSince&&legacyFoxBooks in f;
+/** 只在演武开局时调用。独立白名单；不依赖名字、来路或存档字段。 */
+export function bindPracticeScrolls<T extends Fighter>(f:T,v:number,legacyFox=false):T{
  const selected=f.moves?.filter(isScroll);
  if(!selected?.length)return f;
  const ids=f.moves!;
- if(v!==battleRulesVersion||v<56||selected.some(id=>!canTryScroll(id)))throw new Error('这本秘术尚未开放演武');
+ if((v!==battleRulesVersion&&!(legacyFox&&v===darkFoxSince))||v<56||selected.some(id=>!canTryScroll(id)))throw new Error('这本秘术尚未开放演武');
  if(ids.length!==loadoutSize||new Set(ids).size!==ids.length||selected.length+(f.arts?.length??0)>artSlots[f.stage])throw new Error('演武配招不合法');
  if(doubleProtection(ids))throw new Error(scrollConflict);
  const local=withScrolls(f,selected.map(id=>scrollSkill(id,skillLevelOf(f,id,v),artKindFactor[f.kind]??1)));
+ if(legacyFox&&v===darkFoxSince)Object.defineProperty(local,legacyFoxBooks,{value:true});
  const valid=movesOf(local,v);
  if(!ids.every(id=>valid.some(x=>x.id===id)))throw new Error('演武配招已变更');
  return local;
@@ -957,7 +961,7 @@ export function movesOf(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'|'s
   all[i]=adjustSkill(move,ruleFor(f,move.id,v),skillLevelOf(f,move.id,v),f,v);
  }
  const scrolls=scrollsOf(f);
- if(scrolls&&v===battleRulesVersion)all.push(...scrolls);
+ if(scrolls&&localBookVersion(f,v))all.push(...scrolls);
  return v<loadoutSince?all:pickLoadout(all,f.moves??(f.kind==='puni'&&v<puniPassiveSince?['seal_void','seal_life','thunder']:undefined),v);
 }
 /** 携带四技能 (v20, 2026-12-11 宗主): a pet takes at most loadoutSize moves into a fight. Its 普通攻击 (the first move, no
@@ -1205,7 +1209,7 @@ export function puniTurnEnd(me:Side,foe:Side,v:number,rand:()=>number,emit:(e:Pu
 }
 export function side(f:Fighter,v:number,options?:{raid?:true;scrolls?:typeof scrollTrial}):Side{
  // 即使误将本机演武中的对象直接交给普通斗法或首领，也不沿用其非枚举标记。
- if(scrollsOf(f)&&(options?.scrolls!==scrollTrial||options?.raid||v!==battleRulesVersion))f={...f};
+ if(scrollsOf(f)&&(options?.scrolls!==scrollTrial||options?.raid||!localBookVersion(f,v)))f={...f};
  const base=stageStats[f.stage],l=lean[f.kind],lv=levelFactor(f.level,v);
  const def=v>=6&&typeof f.defense==='number'&&Number.isFinite(f.defense)&&f.defense>0?f.defense:base.def*l.def*lv;
  // 性格 (v18): on top of everything else, the stored 开战防御 included, so a replay works it out the same way

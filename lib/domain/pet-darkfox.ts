@@ -1,7 +1,7 @@
 import type {BattleHit,Side,Skill,SkillId,StrikeOptions} from './pet-battle-rules';
 
 /** 玄曜九尾：只存招式标识与展示名，不复制技能效果、倍率、状态或对手的下一手。 */
-export const darkFoxSince=59;
+export const darkFoxSince=59,darkFoxGiftSince=60;
 export const darkPower={darkClaw:1,moonPursuit:1.25,cinderStar:1.5,ninefoldMirror:1.2};
 export type DarkMove=keyof typeof darkPower;
 export const darkSkills:[Skill,Skill,Skill,Skill]=[

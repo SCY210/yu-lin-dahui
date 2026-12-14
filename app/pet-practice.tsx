@@ -3,7 +3,7 @@ import {petSpeedLabel} from '../lib/domain/pet-speed';
 import {SpeedHelp} from './pet-speed';
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import type {ClubData} from '../lib/contracts/club';
-import {petCatalog,isPetKind,isPreviewPet,petMaxLevel,petStageNames} from '../lib/domain/pet-catalog';
+import {petCatalog,isPetKind,petMaxLevel,petStageNames} from '../lib/domain/pet-catalog';
 import {battleGrade as petGrade,battleInfo as petInfo,isTrialKind,practiceBeasts} from '../lib/domain/pet-trial';
 import {feifeiTrait,feifeiTactic} from '../lib/domain/pet-feifei';
 import {isMyth,mythTraits} from '../lib/domain/pet-myths';
@@ -54,7 +54,7 @@ function TrialStage({pet}:{pet:PracticePet}){
   }},location.origin);
  },[ready,kind,stage]);
  return flat?<div className="practice-model-flat"><PetMark kind={kind} stage={stage} size="entry"/><small>此设备暂时无法展示 3D 造型</small></div>:
-  <div className="pet-stage practice-model"><iframe ref={frame} title={petInfo(kind)!.label+' · 试用造型'} src={kind==='darkfox'?'/lingchong/stage.html?book=1&darkfox=20261214ink1':'/lingchong/stage.html?trial='+kind} loading="lazy"/></div>;
+  <div className="pet-stage practice-model"><iframe ref={frame} title={petInfo(kind)!.label+' · 试用造型'} src={kind==='darkfox'?'/lingchong/stage.html?book=1&darkfox=20261214ink2':'/lingchong/stage.html?trial='+kind} loading="lazy"/></div>;
 }
 
 function copyPet(p:Owned,learning?:Learning){
@@ -162,7 +162,7 @@ export default function PetPractice(props:Props){
    const kind=id.slice(6);
    if(isMyth(kind))update(practicePet(kind,pet.stage,pet.level,pet.nature,true),true);
   }
-  else if(isPetKind(id)||isPreviewPet(id))update(practicePet(id,pet.stage,pet.level,pet.nature,false),true);
+  else if(isPetKind(id))update(practicePet(id,pet.stage,pet.level,pet.nature,false),true);
   else if(side===1){
    const rival=opponents.find(o=>'rival/'+o.playerId===id);
    if(rival&&isPetKind(rival.kind))update(practicePet(rival.kind,rival.stage as FightStage,rival.level,'calm',false),true);
@@ -232,10 +232,10 @@ export default function PetPractice(props:Props){
      {practiceBeasts.map(p=><option key={p.id} value={'trial/'+p.id}>{p.label} · {p.element}系</option>)}
      {trialOriginals.map(kind=><option key={kind} value={'trial/'+kind}>{petInfo(kind)!.label} · 新招</option>)}
     </optgroup>
-    <optgroup label="图鉴试用">{petCatalog.map(p=><option key={p.id} value={p.id}>{p.label} · {battleElementLabel(p.id)}{isPreviewPet(p.id)?' · 限定试用':isTrialKind(p.id)?' · 正式数值':''}</option>)}</optgroup>
+    <optgroup label="图鉴试用">{petCatalog.map(p=><option key={p.id} value={p.id}>{p.label} · {battleElementLabel(p.id)}{p.id==='darkfox'?' · 宗主赠蛋':isTrialKind(p.id)?' · 正式数值':''}</option>)}</optgroup>
    </select></label>
    {pet.kind==='zhulong'&&pet.stage!=='baby'&&<p className="pet-note">烛龙可选水系和通用秘术。{options.some(m=>isArt(m.id)&&artInfo(m.id,visibleStudio)?.element==='火')&&'这只烛龙改系前已学的火系秘术仍可携带。'}</p>}
-   {pet.kind==='darkfox'&&<p className="pet-note"><b>玄曜九尾 · 限定试用</b>　每层克制 ×1.1，被克 ×0.91。{pet.stage==='ascend'?'等对手打中后再开折影。留影防重招，或用烬星碎影抢攻；对手换宠可解影。':'成年习得烬星，化形后可用九尾折影。'}</p>}
+   {pet.kind==='darkfox'&&<p className="pet-note"><b>玄曜九尾 · 宗主赠蛋</b>　演武试用每层克制 ×1.1，被克 ×0.91。{pet.stage==='ascend'?'等对手打中后再开折影。留影防重招，或用烬星碎影抢攻；对手换宠可解影。':'成年习得烬星，化形后可用九尾折影。'}</p>}
    {pet.kind==='arceus'&&<PlateGuide stage={pet.stage} moves={pet.moves} studio={visibleStudio}/>}
    {pet.kind==='feifei'&&<p className="pet-note"><b>寄忧</b>　{feifeiTrait} {feifeiTactic}</p>}
    {(pet.practiceMyth||isTrialKind(pet.kind))&&isMyth(pet.kind)&&<p className="pet-note"><b>{mythTraits[pet.kind].name}</b>　{mythTraits[pet.kind].effect} {mythTraits[pet.kind].counter}
@@ -249,7 +249,7 @@ export default function PetPractice(props:Props){
     <label>性格<select value={pet.nature} onChange={e=>{if(isNature(e.target.value))update({...pet,nature:e.target.value})}}>
      {natureIds.map(id=><option key={id} value={id}>{petNatures[id].name}</option>)}</select></label>
    </div>
-   {(pet.practiceMyth||isTrialKind(pet.kind)||isPreviewPet(pet.kind))&&<div className="practice-viewer">
+   {(pet.practiceMyth||isTrialKind(pet.kind)||pet.kind==='darkfox')&&<div className="practice-viewer">
     <div className="practice-heading"><button className="ghost" type="button" aria-expanded={modelOpen} onClick={()=>setModelOpen(v=>!v)}>{modelOpen?'收起造型':'看 3D 造型'}</button>
      <small>{modelOpen?'拖动旋转，切换形态看成长':'只看造型不消耗练习次数'}</small></div>
     {modelOpen&&!match&&<TrialStage key={pet.kind} pet={pet}/>}

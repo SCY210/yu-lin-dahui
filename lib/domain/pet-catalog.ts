@@ -43,7 +43,6 @@ export const petCatalog=[
  {id:'starDeer',label:'星穗灵鹿',name:'星穗',element:'土',pool:'gift'},
  {id:'feifei',label:'忘忧朏朏',name:'朏朏',element:'水风',pool:'gift'},
  {id:'chaoling',label:'潮铃水豚',name:'潮铃',element:'水',pool:'gift'},
- // 只开放图鉴与本机演武；gift 用于限定分册和同档战斗系数，不代表开放赠送。
  {id:'darkfox',label:'玄曜九尾',name:'玄曜',element:'火',pool:'gift'},
 ] as const;
 export type PetKind=typeof petCatalog[number]['id'];
@@ -60,14 +59,13 @@ export const petGrade:Record<PetKind,PetGrade>={
  arceus:'传说',puni:'传说',
  qinglong:'金',zhuque:'金',zhulong:'金',qiongqi:'金',taowu:'红',taotie:'金',xiezhi:'红',pixiu:'金',
 };
-/** 允许正式持有的种类。只读预览不进入赠予、撤回或技能调校的服务端参数域。 */
-export const isPreviewPet=(kind:string):kind is 'darkfox'=>kind==='darkfox';
-export const petKinds=petCatalog.filter(p=>!isPreviewPet(p.id)).map(p=>p.id) as [PetKind,...PetKind[]];
+/** 允许持有的正式种类。抽取和宗主赠蛋仍由各自的清单约束。 */
+export const petKinds=petCatalog.map(p=>p.id) as [PetKind,...PetKind[]];
 /** The free egg every member draws once comes from these; rare pets are not given out yet, gift pets only by the owner. */
 export const petDrawPool:PetKind[]=petCatalog.filter(p=>p.pool==='draw').map(p=>p.id);
 /** 定向发放，不进入任何概率池或普通赠予清单。 */
 export const isExclusivePet=(kind:string)=>kind==='puni';
-export const petGiftKinds:PetKind[]=petCatalog.filter(p=>p.pool==='gift'&&!isPreviewPet(p.id)).map(p=>p.id);
+export const petGiftKinds:PetKind[]=petCatalog.filter(p=>p.pool==='gift').map(p=>p.id);
 /** 宝阁灵蛋：常见灵宠合计 80%、珍稀灵宠合计 20%，各自均分；可以抽到已有的种类。 */
 export const petRareKinds:PetKind[]=petCatalog.filter(p=>p.pool==='rare').map(p=>p.id);
 export const petEggOdds:{kind:PetKind;chance:number}[]=[...petDrawPool.map(kind=>({kind,chance:0.7/petDrawPool.length})),...petRareKinds.map(kind=>({kind,chance:0.3/petRareKinds.length}))];
@@ -82,7 +80,7 @@ export const petPokeEggPrice=100;
 export const petRaidKinds:PetKind[]=['wolf','panda','leopard','baize'];
 export const isRaidPet=(kind:string)=>(petRaidKinds as string[]).includes(kind);
 /** 宗主可以手动选择的灵蛋；与是否已有同种无关。 */
-export const manualGiftKind=(kind:PetKind)=>!isPreviewPet(kind)&&!isRaidPet(kind)&&!isExclusivePet(kind)&&!isShanhaiKind(kind);
+export const manualGiftKind=(kind:PetKind)=>!isRaidPet(kind)&&!isExclusivePet(kind)&&!isShanhaiKind(kind);
 /** 昆仑灵蛋（2026-12-11 宗主定）：首领战结束以后（不论打没打赢）宝阁才上架，默认 100 羽币一颗，霜月白狼、竹灵熊猫、踏雪灵豹各 33%，昆仑白泽 1%。 */
 export const petKunlunRare={kind:'baize' as PetKind,chance:0.01};
 export const petKunlunEggOdds:{kind:PetKind;chance:number}[]=petRaidKinds.map(kind=>({kind,chance:kind===petKunlunRare.kind?petKunlunRare.chance:(1-petKunlunRare.chance)/(petRaidKinds.length-1)}));

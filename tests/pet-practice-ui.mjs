@@ -62,7 +62,7 @@ try{
  assert.ok(page().includes('水系')&&page().includes('气血上限的 10%'));
  await change('对手第1位选择灵宠','darkfox');
  assert.equal(input('对手第1位选择灵宠').props.value,'darkfox');
- assert.match(page(),/玄曜九尾 · 限定试用/);assert.match(page(),/火系 · 气血/);
+ assert.match(page(),/玄曜九尾 · 宗主赠蛋/);assert.match(page(),/火系 · 气血/);
  for(const name of ['夜爪','逐月','烬星','九尾折影','三昧真火','破军'])assert.ok(button(name),name);
  assert.ok(!button('玄冰封'));
  assert.match(ui.root.findByType('iframe').props.src,/stage\.html\?book=1&darkfox=/);

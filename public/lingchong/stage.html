@@ -118,7 +118,8 @@ const stageSources = new Map([
   ['feiyue', 'pets/feiyue.js?v=20261213plush1'],
   ['starDeer', 'pets/starDeer.js?v=1'],
   ['feifei', 'pets/feifei.js?v=20261213plush1'],
-  ['chaoling', 'pets/chaoling.js?v=20261213plush1&chaoling=20261214tide3']
+  ['chaoling', 'pets/chaoling.js?v=20261213plush1&chaoling=20261214tide3'],
+  ['darkfox', 'pets/darkfox.js?v=20261213plush1']
 ]);
 const firstSource = stageSources.get(window.frameElement?.dataset.petKind);
 if (firstSource) {
@@ -1014,7 +1015,7 @@ const modelScripts = new Map();
 function loadStageKind(kind) {
   if (PETS[kind]) return Promise.resolve();
   if (window.LingShanhaiModel?.has(kind)) return window.LingShanhaiModel.ensure(kind);
-  const src = bookPreview && kind === 'darkfox' ? 'pets/darkfox.js?v=20261213plush1' : stageSources.get(kind);
+  const src = stageSources.get(kind);
   if (!src) return Promise.reject(new Error('未知灵宠'));
   if (!modelScripts.has(kind)) {
     const job = new Promise((resolve, reject) => {
@@ -1037,8 +1038,6 @@ addEventListener('message', e => {
   }
 });
 async function receiveState(d) {
-  // 玄曜九尾仅开放图鉴与演武；普通互动与蛋阶段均不装载。
-  if (!bookPreview && d.pet?.kind === 'darkfox') return;
   // 图鉴只接收同源只读预览。无效形态不发起脚本、模型或照顾请求。
   if (bookPreview && (d.visitor !== true || !['baby','adult','ascend'].includes(d.pet?.stage))) {
     toParent({type:'lc:unavailable', id:d.pet?.id}); return;
