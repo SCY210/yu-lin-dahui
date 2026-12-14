@@ -131,3 +131,22 @@ test('图鉴换形立刻释放旧几何和贴图，普通材质仅保留到下�
  ctx.attachPet(model('丁'),true);assert.equal(events.at(-1),'丙自定义');
  ctx.attachPet(model('戊'),false);assert.equal(events.filter(x=>x==='丁材质').length,1);
 });
+
+test('玄曜九尾只接受图鉴或演武的访客预览，三阶按需共用脚本，不装载蛋；中断后可重试',async()=>{
+ const live=stage('darkfox');live.send('darkfox','普通');assert.equal(live.tags.length,0);
+ const {tags,send,loaded,built,reports}=stage('darkfox',true);
+ send('darkfox','蛋',origin,undefined,'egg');
+ send('darkfox','非访客',origin,undefined,'adult',false);
+ send('darkfox','错页','https://else.example');
+ assert.equal(tags.length,0);
+ assert.deepEqual(reports.map(m=>m.id),['蛋','非访客']);
+ send('darkfox','幼崽');send('darkfox','成年',origin,undefined,'adult');
+ assert.deepEqual(tags.map(n=>n.src),['pets/darkfox.js?v=20261213plush1']);
+ tags[0].onerror();await settle();
+ assert.equal(reports.at(-1)?.id,'成年');assert.deepEqual(built,[]);
+ send('darkfox','重试');send('darkfox','成年',origin,undefined,'adult');loaded(1,'darkfox');await settle();
+ send('darkfox','化形',origin,undefined,'ascend');send('darkfox','幼崽');await settle();
+ send('darkfox','不能显示',origin,undefined,'egg');await settle();
+ assert.deepEqual(built,['成年','化形','幼崽']);assert.equal(tags.length,2);
+ assert.equal(reports.at(-1)?.id,'不能显示');
+});

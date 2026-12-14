@@ -67,7 +67,7 @@ test('雷纹白虎、镇岳玄武、北冥鲲鹏: 雷霆虎魄 hits three times,
 });
 
 test('技能更丰富 (v10): every kind has a move that heals, guards or dodges; the new ones work in 斗法 and 约战; old battles and trained levels keep',()=>{
- const support=new Set<string>([...Object.keys(heals),...Object.keys(supportEffects),'heart','veil','shell','jade','mountain','soar','lurk','rebirth','swallow','siphon','ffEase','tideShake']);
+ const support=new Set<string>([...Object.keys(heals),...Object.keys(supportEffects),'heart','veil','shell','jade','mountain','soar','lurk','rebirth','swallow','siphon','ffEase','tideShake','ninefoldMirror']);
  for(const [kind,list] of Object.entries(petSkills))assert.ok(list.some(x=>support.has(skillEffectId(x.id))),kind+' has a move that is not only an attack');
  assert.deepEqual(skillsAt('qing','ascend').map(x=>x.name),['啄击','疾风','清风护羽','顺风']);
  assert.deepEqual(skillsAt('fire','ascend').map(x=>x.name),['抓挠','火星','狐火','浴火']);

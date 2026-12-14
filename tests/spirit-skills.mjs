@@ -7,6 +7,7 @@ for(const f of ['three.min.js','spirit-fx.js'])vm.runInContext(read(f),ctx,{file
 const T=ctx.THREE??window.THREE,art=window.LingSkillArt;
 const names={
     feifei:'ffStep ffVeil ffEase ffDream',
+    darkfox:'darkClaw moonPursuit cinderStar ninefoldMirror',
     dijiang:'djTap djPair djTrio djDrum',
     bifang:'bfBeak bfWarn bfCinder bfSky',
     fuzhu:'fzMark fzFord fzReturn fzFlood',
@@ -117,3 +118,31 @@ assert.ok(pos.every((coord,i)=>i%3!==1||coord<0),'Moonward never rises into the 
 const full=opts=>moonArt('fullmoon',opts).mesh.geometry.attributes.anchor.array;
 assert.ok(full({outcomes:['hit']}).some((v,i)=>i%2===0&&v===1));
 assert.ok(full({outcomes:['accuracy']}).every((v,i)=>i%2!==0||v<1));
+
+// 玄曜主动和被动都能命中，但主动要先展开镜阵。无命中段时仅开阵，不能借用前一击的轨迹。
+const invoke=(move,opts={})=>build('darkfox',move,opts);
+const reach=effect=>effect.mesh.geometry.attributes.anchor.array.some((v,i)=>i%2===0&&v===1);
+const same=invoke('ninefoldMirror',{outcomes:['hit']});
+assert.equal(same.guard,true);assert.equal(same.quiet,true);assert.equal(reach(same),true);
+same.mesh.userData.recycle();
+const counter=invoke('ninefoldMirror',{counter:true,outcomes:['hit']});
+assert.ok(counter.land>0&&counter.land<same.land&&reach(counter));counter.mesh.userData.recycle();
+assert.equal(reach(invoke('ninefoldMirror',{strike:false,outcomes:['hit']})),false);
+assert.equal(reach(invoke('ninefoldMirror',{outcomes:['accuracy']})),false);
+assert.equal(reach(invoke('ninefoldMirror',{counter:true,outcomes:['dodge']})),false);
+for(const move of ['darkClaw','moonPursuit','cinderStar']){
+  const ok=invoke(move,{outcomes:['hit']});
+  assert.equal(ok.near,move!=='cinderStar');
+  assert.ok(reach(ok));
+  const {land,duration}=ok;ok.mesh.userData.recycle();
+  for(const outcome of ['accuracy','dodge','immune']){
+    const failed=invoke(move,{outcomes:[outcome]});
+    assert.equal(reach(failed),false);
+    failed.mesh.userData.recycle();
+  }
+  const short=invoke(move,{outcomes:['hit'],reduced:true});
+  assert.equal(short.land,land);assert.ok(short.duration<=duration);
+  assert.equal(build('feiyue',move),null);
+  short.mesh.userData.recycle();
+}
+art.clear();

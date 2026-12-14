@@ -1,6 +1,6 @@
 'use client';
 import {useState} from 'react';
-import {petCatalog,type PetKind} from '../lib/domain/pet-catalog';
+import {isPreviewPet,petCatalog,type PetKind} from '../lib/domain/pet-catalog';
 import {battleRulesVersion,artEffect,artIds,artPower,moveBase,moveHealShare,petArts,skillDamageFactor,skillEffectId,skillsAt,type ArtId,type Skill} from '../lib/domain/pet-battle-rules';
 import {atlasDefaults,skinDefaults,artElements,describeDesign,editKey,hostile,statuses,timed,triggers,type CraftedId,type Design,type Recipe,type Studio} from '../lib/domain/pet-design';
 import type {CardContext} from './match-card';
@@ -35,7 +35,7 @@ export default function SkillStudio(props:Props){
    <div className="studio-tabs">{(['本命技能','已有秘术'] as const).map((text,i)=><button type="button" key={text} aria-pressed={(kind==='art')===!!i} onClick={()=>{setKind(i?'art':'baize');setChoice('')}}>{text}</button>)}</div>
    <div className="studio-grid">
     {kind!=='art'&&<label>灵宠<select value={kind} onChange={e=>{setKind(e.target.value as PetKind);setChoice('')}}>
-     {petCatalog.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}
+     {petCatalog.filter(p=>!isPreviewPet(p.id)).map(p=><option key={p.id} value={p.id}>{p.label}</option>)}
     </select></label>}
     <label>招式<select value={passiveTab?'passive':move.id} onChange={e=>setChoice(e.target.value)}>
      {list.map(s=><option key={s.id} value={s.id}>{s.name}{studio?.edits[editKey(kind,s.id)]?' · 已调':''}</option>)}

@@ -1,8 +1,10 @@
+import {isPreviewPet} from './pet-catalog';
+import {darkFoxSince,darkStrike,interceptMirror,observeAttack,resetMirrors} from './pet-darkfox';
 import {shanhaiWard} from './pet-shanhai-ward';
 import {scrollTrial,isScroll,canTryScroll,castScroll,interceptScroll,finishScrollAction,leaveScrollField,type ScrollSide} from './pet-practice-books';
 import {isTrialKind,type BattleKind as PetKind} from './pet-trial';
 import {pvpInitiativeSince} from './pet-initiative';
-import {bindPracticeScrolls,artKindFactor,arceusOpeningSince,openingArceusPlate,strikeSteps,pvpInitiative,pvpInitiativeRoll,arceusRenewalAttack,finishArceusRenewal,baizeIgnoresElementWeakness,awakenArceusPlate,battleElementSteps,finishJudgment,plateJudgment,plateBurst,plateWard,guardWithPlate,stageRank,type StrikeOptions,afterWards,baseMissChance,ruleFor,castDesigned,originalRecovery,rebirthFor,designedPower,gradeAdvantage,gradeSave,critRule,foxPhantomMove,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltRule,chargeMultiplier,shellTurns,bookBurst,atlasBonus,atlasPierce,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type BattleHit,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementEdge,elementSteps} from './pet-battle-rules';
+import {mirrorReturn,bindPracticeScrolls,artKindFactor,arceusOpeningSince,openingArceusPlate,strikeSteps,pvpInitiative,pvpInitiativeRoll,arceusRenewalAttack,finishArceusRenewal,baizeIgnoresElementWeakness,awakenArceusPlate,battleElementSteps,finishJudgment,plateJudgment,plateBurst,plateWard,guardWithPlate,stageRank,type StrikeOptions,afterWards,baseMissChance,ruleFor,castDesigned,originalRecovery,rebirthFor,designedPower,gradeAdvantage,gradeSave,critRule,foxPhantomMove,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltRule,chargeMultiplier,shellTurns,bookBurst,atlasBonus,atlasPierce,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type BattleHit,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementEdge,elementSteps} from './pet-battle-rules';
 import {castFeifei,finishWorry,isFeifeiMove,storeWorry} from './pet-feifei';
 import {castMyth,isMythMove,mythDefense,observeMyth} from './pet-myths';
 
@@ -40,16 +42,17 @@ export type DuelMove={type:'skill';skill:SkillId}|{type:'switch';to:number};
 function draw(st:DuelState){
  st.rng=(st.rng+0x6d2b79f5)>>>0;let t=st.rng;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;
 }
+/** 演武限定与山海试用共用温和克制；可持有的其他旧宠之间照旧。 */
+const gentleKind=(kind:PetKind,v:number)=>isTrialKind(kind)||v>=darkFoxSince&&isPreviewPet(kind);
 export function duelElement(a:PetKind,b:PetKind,v:number=battleRulesVersion){
- // 新增八兽沿用单挑的温和克制，避免固定先后手放大五行优势。原灵宠彼此交手仍用原倍率。
- const gentle=isTrialKind(a)||isTrialKind(b);
+ const gentle=gentleKind(a,v)||gentleKind(b,v);
  return edgeFactor(elementSteps(a,b,v),gentle?elementEdge:duelElementEdge);
 }
 /** 房间展示和实际出招用同一份战斗中属性，含无五行首领。 */
 /** 传了 move 就按那一招的属性算（v52 起，strikeSteps；id 为空是普通攻击）；不传按灵宠，只作房间提示。 */
 export function duelBattleElement(me:Side,foe:Side,v:number,move?:{id?:SkillId}){
- // 原三灵只有显式选择山海新招才与八兽同用练习倍率，普通对战和原招不改。
- const gentle=me.myth||foe.myth||isTrialKind(me.f.kind)||isTrialKind(foe.f.kind);
+ // 原三灵只有显式选择山海新招才与八兽和限定试用同用练习倍率。
+ const gentle=me.myth||foe.myth||gentleKind(me.f.kind,v)||gentleKind(foe.f.kind,v);
  return (me.f as DuelFighter).noElement||(foe.f as DuelFighter).noElement?1:edgeFactor(move?strikeSteps(me,foe,move.id,v):battleElementSteps(me,foe,v),gentle?elementEdge:duelElementEdge);
 }
 type DuelOptions={raid?:true;scrolls?:typeof scrollTrial};
@@ -115,6 +118,7 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
  if(move.type==='skill'&&isScroll(move.skill)&&(!local||!canTryScroll(move.skill)||!readySkills(st,i).some(s=>s.id===move.skill)))throw new Error('这个技能现在用不了');
  if(st.replace===i){
   if(move.type!=='switch'||!me.pets[move.to]||me.pets[move.to].hp<=0)throw new Error('选一只还没倒下的灵宠上场');
+  resetMirrors(activeOf(st,i),activeOf(st,1-i as 0|1));
   me.active=move.to;me.pets[move.to].fresh=true;st.replace=undefined;
   if(me.pets[move.to].puni)me.pets[move.to].puni!.entered=false;
   st.steps.push({n:st.steps.length,by:i,pet:move.to,kind:'replace',to:move.to,name:me.pets[move.to].name,...snapshot(st)});
@@ -135,6 +139,7 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
  let healed=0;if(p.clear){p.clear--;if(p.clear&&p.hp>0)healed=clearHeal(p)}
  if(move.type==='switch'){
   if(move.to===me.active||!me.pets[move.to]||me.pets[move.to].hp<=0)throw new Error('选一只还没倒下的后备灵宠');
+  resetMirrors(p,activeOf(st,1-i as 0|1));
   if(local)leaveScrollField(p,activeOf(st,1-i as 0|1),true);
   for(const k of Object.keys(p.cd) as SkillId[])if(p.cd[k])p.cd[k]!--;
   me.active=move.to;me.pets[move.to].fresh=true;
@@ -145,6 +150,15 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
   const skill=usableMoves(p.f,p.cd,st.bv).find(s=>s.id===move.skill);
   if(!skill)throw new Error('这个技能现在用不了');
   act(st,i,skill);
+  const j=1-i as 0|1,owner=activeOf(st,j);
+  if(owner.mirror){
+   const reflected=mirrorReturn(owner,p,st.bv);
+   if(reflected){
+    const echo:DuelStep={n:st.steps.length,by:j,pet:st.sides[j].active,kind:'passive',...reflected,...snapshot(st)};
+    const down=fall(st,i,echo);Object.assign(echo,snapshot(st));st.steps.push(echo);
+    if(down)fallen(st,i);
+   }
+  }
   if(local&&!st.end)resolveScroll(st,i,from);
   if(!st.end){
    // its own move done: cooldowns tick, 攻击下降 counts its moves, 灼烧 and 中毒 hurt
@@ -213,6 +227,7 @@ export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:S
  if(foe.myth)dmg*=mythDefense(foe);
  let damage=Math.max(1,Math.round(dmg));
  if(st.scrolls===scrollTrial&&!st.raid&&!echo&&foe.scrollGuard)damage=interceptScroll(foe,damage,opts);
+ else if(foe.mirror?.mark&&!st.raid&&!echo)damage=interceptMirror(foe,damage,opts);
  // 首领战（pet-raid-rules.ts raidSurvive）：首领这一招对它最多还能打掉多少；普通斗法和约战没有这一项
  if(foe.capLeft!==undefined){damage=Math.min(damage,Math.max(0,foe.capLeft));foe.capLeft-=damage}
  if(foe.worry?.open&&!echo)damage=storeWorry(foe,damage,opts.breakWard);
@@ -250,6 +265,7 @@ function act(st:DuelState,i:0|1,move:Skill){
   if(art){const strength=designedPower(rule,lv,art.mult);if(strength!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(strike(strength,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
   else if(me.worry&&isFeifeiMove(effect))castFeifei(me,effect,mult!,step,hits,strike);
   else if(me.myth&&isMythMove(effect))castMyth(me,foe,effect,mult!,step,hits,strike,bodyOf(me.f));
+  else if(me.f.kind==='darkfox'&&v>=darkFoxSince&&!st.raid&&mult!==undefined)hits.push(strike(darkStrike(me,foe,effect,mult,step)));
   else if(breaksAtlas(me,effect,v))hits.push(strike(mult!*atlasBonus(me),{atlas:true}));
   else if(hitsOf[effect]){for(let k=0;k<hitsOf[effect]!;k++)if(!k||foe.hp>0)hits.push(strike(mult!))}
   else if(effect==='rend'||effect==='plume'&&isBaize(me.f,v))hits.push(strike(mult!*bookBurst(me,effect,st.bv),{crit:effect==='rend'?critRule.rend:baizeMightOf(me.f,v).crit}));
@@ -290,6 +306,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  finishAtlas(me,foe,effect,step,v,hpBefore);
  if(foe.myth)observeMyth(foe,move,hpBefore,step);
  ward?.finish(step);
+ if(foe.mirror)observeAttack(foe,move,hits,step);
  if(foe.worry?.open)finishWorry(foe,saved,step);
  const purified=puniPurify(foe,v);
  Object.assign(step,snapshot(st));

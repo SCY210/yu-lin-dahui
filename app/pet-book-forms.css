@@ -65,6 +65,7 @@ body:has(.pet-form-dialog[open]){overflow:hidden}
 }
 
 .pet-chaoling-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.pet-chaoling-actions:has(:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
 .pet-chaoling-actions button{
  min-height:44px;padding:4px 2px;background:var(--book-soft);color:var(--book-jade);
  border:none;border-radius:12px;font-size:15px;font-weight:600

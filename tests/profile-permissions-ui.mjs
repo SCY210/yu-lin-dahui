@@ -83,7 +83,7 @@ try{
   assert.ok(kinds.includes('feifei'));assert.deepEqual(f[4]({kind:'feifei'}),{kind:'feifei',playerId:'owner-player'});
   assert.ok(kinds.includes('starDeer'));assert.deepEqual(f[4]({kind:'starDeer'}),{kind:'starDeer',playerId:'owner-player'});
   assert.equal(kinds.filter(x=>x==='chaoling').length,1);assert.deepEqual(f[4]({kind:'chaoling'}),{kind:'chaoling',playerId:'owner-player'});
-  assert.ok(['baize','wolf','puni','qinglong'].every(x=>!kinds.includes(x)));
+  assert.ok(['baize','wolf','puni','qinglong','darkfox'].every(x=>!kinds.includes(x)));
   assert.throws(()=>f[4]({kind:'baize'}),/请选择/);
   assert.deepEqual(f[4]({kind:'feiyue',playerId:'another-player'}),{kind:'feiyue',playerId:'owner-player'});
  }

@@ -6,6 +6,7 @@ import {shanhaiWard,shanhaiWardSince,wardSkill} from './pet-shanhai-ward';
 import {applies,applyStatus,crafted,damageAt,describeDesign,editKey,healAt,studioSince,type CraftedId,type Design,type Recipe,type SkillSheet,type Studio} from './pet-design';
 import {petGrades,petMaxLevel,type ShanhaiKind,type PetStage} from './pet-catalog';
 import {battleGrade as petGrade,battleInfo as petInfo,battleElementAt,shanhaiWaterSince,shanhaiTrialWaterSince,isTrialKind,type BattleKind as PetKind} from './pet-trial';
+import {darkChoice,darkFoxSince,darkPower,darkSkills,darkStrike,finishMirror,interceptMirror,observeAttack,type DarkMove,type MirrorState} from './pet-darkfox';
 import {castMyth,isMyth,isMythMove,mythChoice,mythDefense,mythPower,mythSkills,observeMyth,trialPower,type MythMove,type MythState} from './pet-myths';
 import {pvpInitiativeSince,speedUnits} from './pet-initiative';
 import {isNature,petNatures,type NatureId} from './pet-natures';
@@ -20,7 +21,7 @@ export const shanhaiCollectionSince=54;
 export {shanhaiWaterSince,shanhaiTrialWaterSince};
 export const arceusOpeningSince=56;
 export const chaolingSince=58;
-export const battleRulesVersion=Math.max(shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince);
+export const battleRulesVersion=Math.max(shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxSince);
 export const arceusStonePower=.85;
 /** 商店正式版按幼崽、成年、化形校准到老珍稀一档，演武试用新招保留演武数值。 */
 const shanhaiCollectionPower:Record<ShanhaiKind,readonly [number,number,number]>={
@@ -454,6 +455,7 @@ export const lean:Record<PetKind,{atk:number;def:number;spd:number;hp:number}>={
  xiezhi:{atk:1.03,def:1.014,spd:1.079,hp:0.998},
  pixiu:{atk:1.01,def:1.02,spd:0.985,hp:1.02},
  puni:{atk:6,def:6,spd:3,hp:6},
+ darkfox:{atk:1,def:1,spd:1.03,hp:1},
  feiyue:{atk:0.98,def:0.96,spd:1.1,hp:0.97},
  qing:{atk:1.016,def:0.92,spd:1.15,hp:0.97},
  fire:{atk:0.948,def:0.95,spd:1.05,hp:0.97},
@@ -495,6 +497,7 @@ export const power:Record<PetKind,[number,number,number]>={
  xiezhi:[1,1,1],
  pixiu:[1,1,1],
  fuzhu:[0.993,1.029,0.891],bifang:[0.904,0.986,0.904],dijiang:[0.71,0.721,0.758],
+ darkfox:[.90,.94,.98],
  feiyue:[0.819,1.108,1.221],
  feifei:[1,1,1],
  starDeer:[0.94,0.95,0.933],
@@ -509,6 +512,7 @@ export const power:Record<PetKind,[number,number,number]>={
 export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,number]}[]>>={
  // 山海三灵按同档对手、同阶段 Lv.20 交替先后手模拟，分别调到约五成胜率。
  fuzhu:[{since:32,p:[1.161,1.266,1.187]}],
+ darkfox:[{since:darkFoxSince,p:[.87,1,1.20]}],
  // v41 九尾狐媚以后按白泽的胜率调（foxCharm）
  feiyue:[{since:41,p:[0.655,0.865,1.15]},{since:43,p:[0.82,1.02,1.25]}],
  bifang:[{since:32,p:[0.917,1.067,1.21]}],
@@ -623,7 +627,7 @@ export const petDefense=(kind:PetKind,stage:FightStage,level:number)=>stageStats
 export const petStats=(kind:PetKind,stage:FightStage,level:number,defense?:number,nature?:NatureId)=>{const s=side({kind,stage,level,hp:0,max:0,defense,nature},battleRulesVersion);return {atk:Math.round(s.atk*10),def:Math.round(s.def*10),hp:petMaxHp(kind,stage,level)}};
 
 export type PuniSealId='seal_void'|'seal_element'|'seal_energy'|'seal_life'|'seal_cycle'|'seal_eternal'|'seal_purity';
-export type SkillId=FeifeiMove|ScrollId|MythMove|'tideShake'|'reveal'|'siphon'|'edict'|ArtId|PuniSealId|'basic'|'gust'|'spin'|'tailwind'|'spark'|'foxfire'|'kindle'|'veil'|'surge'|'nourish'|'claw'|'flash'|'roar'|'thunder'|'plume'|'cry'|'rebirth'|'butt'|'jade'|'quake'|'bliss'|'pat'|'bubble'|'regen'|'tide'|'peck'|'lurk'|'ambush'|'feint'|'swipe'|'rend'|'howl'|'storm'|'slam'|'shell'|'coil'|'mountain'|'flap'|'soar'|'swallow'|'nine'|'lull'|'mend'|'fullmoon'|'bubbleshot'|'heart'|'zap'|'laser'|'breeze'|'ember'|'scale'|'crouch';
+export type SkillId=FeifeiMove|ScrollId|MythMove|'tideShake'|'reveal'|DarkMove|'siphon'|'edict'|ArtId|PuniSealId|'basic'|'gust'|'spin'|'tailwind'|'spark'|'foxfire'|'kindle'|'veil'|'surge'|'nourish'|'claw'|'flash'|'roar'|'thunder'|'plume'|'cry'|'rebirth'|'butt'|'jade'|'quake'|'bliss'|'pat'|'bubble'|'regen'|'tide'|'peck'|'lurk'|'ambush'|'feint'|'swipe'|'rend'|'howl'|'storm'|'slam'|'shell'|'coil'|'mountain'|'flap'|'soar'|'swallow'|'nine'|'lull'|'mend'|'fullmoon'|'bubbleshot'|'heart'|'zap'|'laser'|'breeze'|'ember'|'scale'|'crouch';
 export type Skill={id:SkillId;name:string;effect:string;cd:number};
 const sk=(id:SkillId,name:string,effect:string,cd=3):Skill=>({id,name,effect,cd});
 /** 玄武和熊猫共用 shell。只调整玄武，旧战报和进行中的约战仍按开战版本结算。 */
@@ -643,6 +647,7 @@ export const petSkills:Record<Exclude<PetKind,ShanhaiKind>,[Skill,Skill,Skill,Sk
  fuzhu:[sk('basic','踏浪','普通攻击',0),sk('veil','水镜','到下一招前受伤减半，第一回合抢先'),sk('surge','四海潮生','伤害 ×1.5，被克制也不减'),sk('nourish','莲露回春','回复 30% 气血',4)],
  bifang:[sk('basic','白喙','普通攻击',0),sk('spark','赤纹','伤害 ×0.9，灼烧 3 回合'),sk('foxfire','焚羽','伤害 ×1.6'),sk('ember','金乌引焰','回复 10% 气血，下一击 ×2',4)],
  dijiang:[sk('flap','踏拍','普通攻击',0),sk('soar','回风舞','伤害 ×0.6，躲开对方下一次攻击'),sk('swallow','和鸣','伤害 ×1.3，回复造成伤害一半的气血'),sk('nine','天山鼓震','伤害 ×1.7，第一回合抢先出手',4)],
+ darkfox:darkSkills,
  feiyue:[
   sk('basic','拂尾','普通攻击，打被魅惑的对方时吸取造成伤害一半的气血',0),
   sk('soar','踏花无痕','伤害 ×0.8，留下幻影：到下一招前受伤减半，必定魅惑对方（接下来两次出招各 30% 神魂颠倒、什么也做不了，还被吸走 5% 气血）'),
@@ -832,7 +837,7 @@ export const artTierSince=24;
  * 同稀有度互打）：耐打或会复活的灵宠能多放几次秘术，靠特色技能的灵宠带秘术要让出技能，不调的话强弱会大洗牌。宗主选了折中：
  * 往不带秘术时的强弱调，但系数只在 0.8～1.25 之间，秘术对每种灵宠都还是高一档。赤霞灵凰另外削到 0.6（宗主：会复活，带满秘术
  * 仍太强）：同稀有度平均胜率约 73%→57%，和白虎、鲲鹏相当。没列的是 1。 */
-export const artKindFactor:Partial<Record<PetKind,number>>={pixiu:.83,qiongqi:.87,taotie:.86,xiezhi:.91,zhulong:.925,fuzhu:0.82,bifang:1.25,dijiang:1.16,qing:0.98,fire:1.25,water:0.82,dragon:1.2,phoenix:0.6,qilin:0.8,feifei:.97,starDeer:0.9,chaoling:0.875,turtle:0.81,kun:1.16,axolotl:1.25,duck:1.25,moon:1.11,fairy:1.25,psyduck:1.25,pikachu:1.2,wolf:1.13,panda:0.8,leopard:1.25,baize:0.8};
+export const artKindFactor:Partial<Record<PetKind,number>>={darkfox:1.17,pixiu:.83,qiongqi:.87,taotie:.86,xiezhi:.91,zhulong:.925,fuzhu:0.82,bifang:1.25,dijiang:1.16,qing:0.98,fire:1.25,water:0.82,dragon:1.2,phoenix:0.6,qilin:0.8,feifei:.97,starDeer:0.9,chaoling:0.875,turtle:0.81,kun:1.16,axolotl:1.25,duck:1.25,moon:1.11,fairy:1.25,psyduck:1.25,pikachu:1.2,wolf:1.13,panda:0.8,leopard:1.25,baize:0.8};
 /** 玄武不动明王（v30，2026-12-12 宗主：玄武有点强）：成年只有一个秘术位，玄甲和不动明王轮着放，几乎每招都受伤减半，再加不动明王
  * 回的四成气血，成年玄武（和照它做的竹灵熊猫）带上它，模拟里对同档最优携带约 73%，只输阿尔宙斯。从 v30 起这两种成年时的不动明王
  * 回血另按这里的系数（化形以后不带玄甲，原来就不强，不改）。 */
@@ -897,7 +902,7 @@ export const skillGrowth={since:22,old:{dmg:0.03,heal:0.06},step:0.05,guardHeal:
 /** Per-kind factor on skillGrowth.step (v22), tuned by simulation (化形 Lv.20, every kind against every other): all moves
  * at Lv.5 against the field at Lv.1 wins about 22 points more often than at Lv.1, alike for every kind, and with every
  * kind at Lv.5 each wins about as often as with every kind at Lv.1, so training does not reshuffle who is strong. Kinds that heal or guard a lot get less. */
-export const skillGrowthKind:Partial<Record<PetKind,number>>={fuzhu:0.55,bifang:1.1,dijiang:0.9,qing:0.8,fire:1.1,water:0.55,dragon:0.8,phoenix:0.8,qilin:0.5,starDeer:0.5,chaoling:1.1,tiger:0.7,turtle:0.7,kun:0.9,axolotl:0.85,duck:0.95,moon:0.75,fairy:0.75,psyduck:0.55,arceus:0.65,pikachu:0.8,wolf:0.85,panda:0.65,leopard:0.7,baize:0.75};
+export const skillGrowthKind:Partial<Record<PetKind,number>>={darkfox:.87,fuzhu:0.55,bifang:1.1,dijiang:0.9,qing:0.8,fire:1.1,water:0.55,dragon:0.8,phoenix:0.8,qilin:0.5,starDeer:0.5,chaoling:1.1,tiger:0.7,turtle:0.7,kun:0.9,axolotl:0.85,duck:0.95,moon:0.75,fairy:0.75,psyduck:0.55,arceus:0.65,pikachu:0.8,wolf:0.85,panda:0.65,leopard:0.7,baize:0.75};
 export const skillGrowthOf=(kind:PetKind|undefined,v:number=battleRulesVersion)=>kind==='baize'&&v>=baizeAtlas.since?{dmg:baizeAtlas.growth,heal:0}:v>=skillGrowth.since?{dmg:skillGrowth.step*(kind?skillGrowthKind[kind]??1:1),heal:skillGrowth.step*(kind?skillGrowthKind[kind]??1:1)}:skillGrowth.old;
 export const skillDamageFactor=(level:number,v:number=battleRulesVersion,kind?:PetKind)=>1+skillGrowthOf(kind,v).dmg*(lvClamp(level)-1);
 export const skillHealFactor=(level:number,v:number=battleRulesVersion,kind?:PetKind)=>1+skillGrowthOf(kind,v).heal*(lvClamp(level)-1);
@@ -1148,7 +1153,7 @@ export function castDesigned(rule:Design,me:Side,foe:Side,id:SkillId,lv:number,v
 }
 
 /** One pet in a fight; 约战 (lib/domain/pet-duel-rules.ts) uses the same. */
-export type Side={worry?:Worry;/** v53：开战时已携带对应本命招才有，旧战报、首领战没有。 */wardUses?:number;myth?:MythState;f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
+export type Side={mirror?:MirrorState;worry?:Worry;/** v53：开战时已携带对应本命招才有，旧战报、首领战没有。 */wardUses?:number;myth?:MythState;f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
  shookWater?:true;
  dodge:boolean;dodgeOdds:number;foiled:boolean;charged:boolean;stunned:boolean;/** 玄冰封只管战报文字。 */iced?:boolean;reborn:boolean;lastHit:boolean;acted:boolean;/** v26 上次攻击落空。 */missed?:boolean;/** 性格加的会心几率（v18） */critUp:number;/** 变透明用过了 */cleared?:boolean;/** 还透明几回合（v12，clearImmune） */clear?:number;/** 樱华蚀愈还剩几回合（v35，wiltRule） */wilt?:number;
  insight?:number;/** v48 创世碑已定下的战斗属性，独立于图鉴和存档。 */plate?:ArceusPlate;plateReady?:true;arceusRegenTurns?:number;/** 被九尾魅惑：还剩几次出招（v41，foxCharm） */charm?:number;
@@ -1211,6 +1216,8 @@ export function side(f:Fighter,v:number,options?:{raid?:true;scrolls?:typeof scr
  const result:Side={f,atk:base.atk*l.atk*factor*edgeOf(f.kind,v)*lv*(1+(n.atk??0)),def:def*(1+(n.def??0)),spd:base.spd*(f.kind==='tiger'&&v>=pvpInitiativeSince&&!options?.raid?1.03:l.spd)*(1+(n.spd??0)),hp:Math.max(0,Math.min(f.max,Math.round(f.hp))),cd:{},burn:0,guard:0,weak:0,armor:0,slow:0,
   dodge:false,dodgeOdds:1,foiled:false,charged:false,stunned:false,reborn:false,lastHit:false,acted:false,critUp:n.crit??0};
  if(trial!==undefined)result.myth={phase:0};
+ if(f.kind==='darkfox'&&f.stage==='ascend'&&v>=darkFoxSince&&!options?.raid&&!f.bulk&&
+   movesOf(f,v).some(m=>m.id==='ninefoldMirror'&&!ruleFor(f,m.id,v)?.replace))result.mirror={};
  if(f.kind==='feifei'&&v>=feifeiSince){
   const open=f.stage==='ascend'&&!ruleFor(f,'ffVeil',v)?.replace&&movesOf(f,v).some(m=>m.id==='ffVeil');
   result.worry={open,saved:0};
@@ -1226,7 +1233,7 @@ export function side(f:Fighter,v:number,options?:{raid?:true;scrolls?:typeof scr
 }
 /** 性格 counts from this version of the rules on. */
 export const natureSince=18;
-export const damaging:Partial<Record<SkillId,number>>={...feifeiPower,...mythPower,tideShake:1.25,reveal:1.55,siphon:1.35,edict:2.1,basic:1,claw:1,butt:1,pat:1,peck:1,gust:1.2,spin:0.7,tailwind:1,spark:0.9,foxfire:1.6,kindle:1,surge:1.5,flash:1.1,roar:1.7,thunder:1.7,plume:1.4,cry:0.6,quake:1.5,bubble:0.8,tide:1.8,ambush:1.8,feint:0.8,swipe:1,slam:1,flap:1,rend:1.2,howl:1.3,storm:0.6,coil:1.1,mountain:1.5,soar:0.6,swallow:1.3,nine:1.7,lull:0.8,fullmoon:1.5,bubbleshot:1,heart:1.2,zap:1.5,laser:1.9};
+export const damaging:Partial<Record<SkillId,number>>={...feifeiPower,...mythPower,...darkPower,tideShake:1.25,reveal:1.55,siphon:1.35,edict:2.1,basic:1,claw:1,butt:1,pat:1,peck:1,gust:1.2,spin:0.7,tailwind:1,spark:0.9,foxfire:1.6,kindle:1,surge:1.5,flash:1.1,roar:1.7,thunder:1.7,plume:1.4,cry:0.6,quake:1.5,bubble:0.8,tide:1.8,ambush:1.8,feint:0.8,swipe:1,slam:1,flap:1,rend:1.2,howl:1.3,storm:0.6,coil:1.1,mountain:1.5,soar:0.6,swallow:1.3,nine:1.7,lull:0.8,fullmoon:1.5,bubbleshot:1,heart:1.2,zap:1.5,laser:1.9};
 /** Moves that hit more than once, and how often. */
 export const hitsOf:Partial<Record<SkillId,number>>={spin:2,storm:3};
 /** 涅槃: the share of 气血 it rises with; more from v10, where fights with the new heal-or-guard moves last longer. */
@@ -1253,6 +1260,7 @@ export function choose(me:Side,foe:Side,rand:()=>number,v:number):Skill{
   return rule?.heal!==undefined?!!healAt(rule,skillLevelOf(me.f,s.id,v)):!rule?.replace&&(heals[skillEffectId(s.id)]!==undefined||s.id==='budong');
  };
  const heal=ready.find(healing);
+ if(me.mirror){const preferred=darkChoice(me,foe,ready);if(preferred)return preferred}
  if(me.worry){
   const preferred=worryChoice(me,foe,ready);if(preferred)return preferred;
  }
@@ -1330,6 +1338,15 @@ export function puniSealEffect(id:SkillId,me:Side,step:{note?:string}){
  if(id==='seal_purity'){me.burn=0;me.weak=0;me.slow=0;me.foiled=false;step.note='圣洁封印：净化护体'}
  if(id==='seal_eternal'){for(const k of Object.keys(me.cd) as SkillId[])if(k!==id)me.cd[k]=0;step.note='永恒封印：其余技能冷却清零'}
 }
+/** 原攻击全部结束而且持镜者仍在场才折返。固定反伤不掷骰、不触发连击、吸血或新的镜影。 */
+export function mirrorReturn(owner:Side,attacker:Side,v:number){
+ const amount=finishMirror(owner,attacker);
+ if(!amount)return;
+ const immune=!!attacker.clear||puniPreventHit(attacker,owner,v);
+ const damage=immune?0:Math.min(attacker.hp,Math.round(afterWards(amount,attacker,v)));
+ if(damage){attacker.hp-=damage;puniDamaged(attacker,owner,v)}
+ return {move:'ninefoldMirror' as const,name:'九尾折影·折返',hits:[{damage,...(immune?{immune:true}:{})}]};
+}
 /** Fight it out: at most roundsAt(v) rounds; a pet with no 气血 left loses. If both stand at the end, the one
  * with the larger share of its 气血 wins, and nobody is knocked out. A tie goes to the side that was challenged. */
 export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersion,options?:{explainMisses?:boolean}):BattleResult{
@@ -1375,7 +1392,8 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(v>=shanhaiCollectionSince&&isTrialKind(foe.f.kind)&&foe.myth)dmg*=mythDefense(foe);
   dmg=afterWards(dmg,foe,v,opts.breakWard);
   const plateGuard=guardWithPlate(foe,me,mult,opts,v);if(plateGuard)dmg*=plateWard.factor[stageRank[foe.f.stage]];
-  const raw=Math.max(1,Math.round(dmg)),damage=foe.worry?.open?storeWorry(foe,raw,opts.breakWard):raw;
+  const raw=Math.max(1,Math.round(dmg));
+  const damage=foe.worry?.open?storeWorry(foe,raw,opts.breakWard):foe.mirror?.mark?interceptMirror(foe,raw,opts):raw;
   foe.hp=Math.max(0,foe.hp-damage);
   if(wilts(me.f,v)&&foe.hp>0)foe.wilt=wiltRule.rounds+1;
   puniDamaged(foe,me,v);
@@ -1422,6 +1440,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
    if(art){const strength=designedPower(rule,lv,art.mult);if(strength!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(strike(strength,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
    else if(me.worry&&isFeifeiMove(effect))castFeifei(me,effect,mult!,step,hits,strike);
    else if(v>=shanhaiCollectionSince&&isTrialKind(me.f.kind)&&me.myth&&isMythMove(effect))castMyth(me,foe,effect,mult!,step,hits,strike,bodyOf(me.f));
+   else if(me.f.kind==='darkfox'&&v>=darkFoxSince&&mult!==undefined)hits.push(strike(darkStrike(me,foe,effect,mult,step)));
    else if(breaksAtlas(me,effect,v))hits.push(strike(mult!*atlasBonus(me),{atlas:true}));
    else if(hitsOf[effect]){for(let k=0;k<hitsOf[effect]!;k++)if(!k||foe.hp>0)hits.push(strike(mult!))}
    else if(effect==='rend'||effect==='plume'&&isBaize(me.f,v))hits.push(strike(mult!*bookBurst(me,effect,v),{crit:effect==='rend'?critRule.rend:baizeMightOf(me.f,v).crit}));
@@ -1462,6 +1481,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   finishAtlas(me,foe,effect,step,v,hpBefore);
   if(v>=shanhaiCollectionSince&&isTrialKind(foe.f.kind)&&foe.myth)observeMyth(foe,move,hpBefore,step);
   ward?.finish(step);
+  if(foe.mirror)observeAttack(foe,move,hits,step);
   if(foe.worry?.open)finishWorry(foe,saved,step);
   const immune=puniPurify(foe,v);
   me.lastHit=hits.length>0&&hits.every(h=>!h.miss);if(hits.length)me.missed=!me.lastHit;
@@ -1485,7 +1505,18 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const soulLead=speedOpen?undefined:puniFirst(s[0],s[1],v)?0:puniFirst(s[1],s[0],v)?1:undefined;
   const actingOrder:(0|1)[]=soulLead===undefined?order:soulLead===0?[0,1]:[1,0];
   if(soulLead!==undefined)passive(soulLead,{id:'seal_eternal',note:'永恒魂印：气血占优，优先行动'});
-  for(const i of actingOrder){if(over())break;act(i,moves[i])}
+  for(const i of actingOrder){
+   if(over())break;
+   act(i,moves[i]);
+   const j=1-i as 0|1;
+   if(s[j].mirror){
+    const reflected=mirrorReturn(s[j],s[i],v);
+    if(reflected){
+     const echo:BattleStep={round,by:j,passive:true,...reflected,hp:hp()};
+     fall(i,echo);echo.hp=hp();steps.push(echo);
+    }
+   }
+  }
   for(const i of [0,1] as const){
    const me=s[i];
    if(me.burn&&me.clear)me.burn--;

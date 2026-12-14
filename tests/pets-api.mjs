@@ -368,7 +368,7 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
  const ownerProfile=byId('owner'),catalog=(await ownerProfile()).giftablePets;
  assert.ok(catalog.includes('feiyue'));assert.ok(!catalog.includes('puni'));
  for(const id of ['member7','member4']){const denied=await post(id,'petGift',gift);assert.equal(denied.status,403,await denied.clone().text());}
- for(const kind of ['puni','baize','unknown-kind']){const denied=await post('owner','petGift',{playerId:recipient,kind});assert.equal(denied.status,400,await denied.clone().text());}
+ for(const kind of ['puni','baize','darkfox','unknown-kind']){const denied=await post('owner','petGift',{playerId:recipient,kind});assert.equal(denied.status,400,await denied.clone().text());}
  const a=crypto.randomUUID(),revision=(await api.load()).revision;
  const concurrent=await Promise.all(Array.from({length:3},()=>post('owner','petGift',gift,a,revision)));
  for(const res of concurrent)assert.equal(res.status,200,await res.clone().text());

@@ -38,7 +38,7 @@ export default function PetBookForms({shanhaiOn,listed,summary,describe,owned}:B
     }}>
     <span className="pet-book-forms" aria-hidden="true">{forms.map(stage=>
      <span key={stage} data-form={stage} title={petStageNames[stage]}><PetMark kind={c.id} stage={stage} size="ring"/></span>)}</span>
-    <span id={group+c.id}>{page===0?describe(c):<><b>{c.label}</b><small>{c.element} · {page===2?shanhaiOn?'试用／可从山海灵蛋获得':'仅供试用':c.id==='feifei'?'仅宗主赠予':ownerEgg(c.id)?'宗主赠送灵蛋':'仅供预览'}</small></>}<small className="pet-speed">{petSpeedLabel({kind:c.id,stage:'baby'})}</small></span>
+    <span id={group+c.id}>{page===0?describe(c):<><b>{c.label}</b><small>{c.element} · {page===2?shanhaiOn?'试用／可从山海灵蛋获得':'仅供试用':c.id==='darkfox'?'演武场可试用':c.id==='feifei'?'仅宗主赠予':ownerEgg(c.id)?'宗主赠送灵蛋':'仅供预览'}</small></>}<small className="pet-speed">{petSpeedLabel({kind:c.id,stage:'baby'})}</small></span>
     <span className="pet-book-open" aria-hidden="true">预览</span>
    </button>;
   })}</div>
@@ -50,6 +50,7 @@ function sharedModel(kind:BattleKind){
  if(kind==='arceus')return '三个阶段保留同一原形，体型比例和站姿不同。';
  if(kind==='psyduck')return '幼崽和成年共用造型，比例和动作不同；化形后变为哥达鸭。';
  if(kind==='feifei')return '仅宗主可赠予灵蛋。化形带上藏忧，进场即有尾护。';
+ if(kind==='darkfox')return '可在演武场试用，暂不可获取。';
  if(kind==='starDeer')return '三个阶段保留同一只鹿的原形，随成长逐步变大。';
  if(kind==='puni')return '三个阶段共用原形，体型、材质和光环随成长变化。';
 }
@@ -62,7 +63,7 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
  const feifei=kind==='feifei';
  const chaoling=kind==='chaoling',label=battleInfo(kind)!.label,title=useId(),group=useId();
  const id='book-'+kind+'-'+stage,shown=!failure&&model?.id===id;
- const source='/lingchong/stage.html?book=1'+(chaoling?'&chaoling=20261214tide3':feifei?'&pet=feifei':isTrialKind(kind)?'&trial='+kind:'');
+ const source='/lingchong/stage.html?book=1'+(kind==='darkfox'?'&darkfox=20261214ink1':chaoling?'&chaoling=20261214tide3':feifei?'&pet=feifei':isTrialKind(kind)?'&trial='+kind:'');
  useLayoutEffect(()=>{
   const box=dialog.current;if(!box)return;
   const opener=document.activeElement;
@@ -110,8 +111,9 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
      <span><PetMark kind={kind} stage={form} size="ring"/>{petStageNames[form]}</span>
     </label>)}
    </div>
-   {(chaoling||feifei)&&<div className="pet-chaoling-actions" role="group" aria-label="动作鉴赏">
-    {(feifei?[['walk','漫步'],['run','奔跑'],['jump','跳跃'],['crawl','爬行'],['sit','坐下'],['stand','起身']]:
+   {(chaoling||feifei||kind==='darkfox')&&<div className="pet-chaoling-actions" role="group" aria-label="动作鉴赏">
+    {(kind==='darkfox'?[['fan',stage==='baby'?'摇尾':stage==='adult'?'舒尾':'展尾'],['bloom','踏花']]:
+      feifei?[['walk','漫步'],['run','奔跑'],['jump','跳跃'],['crawl','爬行'],['sit','坐下'],['stand','起身']]:
       [['walk','走几步'],['probe','探头'],['shake','抖抖水']]).map(([action,name])=>
      <button key={action} type="button" disabled={!shown} onClick={()=>{
       frame.current?.contentWindow?.postMessage({type:'lc:bookMotion',id,action},location.origin);

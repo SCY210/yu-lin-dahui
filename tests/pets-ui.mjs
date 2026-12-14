@@ -244,6 +244,7 @@ try{
  assert.ok(page().includes('灵蛋里抽得到的共 5 种')&&page().includes('你已有 1 种'),'the gift-only axolotl is not counted');assert.ok(page().includes('焰尾灵狸已有 2 只'));assert.ok(page().includes('阿尔宙斯'));
  assert.ok(page().includes('首领战奖励 4 种')&&page().includes('昆仑白泽')&&page().includes('霜月白狼'),'the four boss-raid pets are listed as raid rewards');
  const cards=renderer.root.findAll(x=>x.props.className?.startsWith?.('pet-card pet-book-row')).map(text).join('');
+ assert.ok(!cards.includes('玄曜九尾'));
  assert.ok(cards.includes('焰尾灵狸'));assert.ok(cards.includes('基础速度 10.500')&&cards.includes('基础速度 11.500'));
  assert.ok(!page().includes('斗法品级'),'品级 withdrawn (2026-12-13): no grade guide or badges');
  assert.ok(!cards.includes('潮铃水豚')&&!cards.includes('樱冠六角')&&!cards.includes('密探灵鸭')&&!cards.includes('皮皮')&&!cards.includes('星穗灵鹿')&&!cards.includes('忘忧朏朏'),'赠予限定灵宠不列入蛋池');
@@ -292,6 +293,15 @@ try{
  assert.equal(stages().length,1);assert.equal(stages()[0].props.src,'/lingchong/stage.html?book=1');
  await press('关闭形态预览');
  await press('预览绯月九尾形态');await press('关闭形态预览');
+ const darkfox=button('预览玄曜九尾形态');
+ assert.ok(darkfox&&text(darkfox).includes('火 · 演武场可试用'));
+ await press('预览玄曜九尾形态');
+ assert.match(stages()[0].props.src,/stage\.html\?book=1&darkfox=/);
+ for(const [index,name] of ['摇尾','舒尾','展尾'].entries()){
+  if(index)await act(()=>radios()[index].props.onChange());
+  assert.ok(radios()[index].props.checked&&button(name).props.disabled&&button('踏花').props.disabled);
+ }
+ assert.match(page(),/演武场试用，暂不可获取/);await press('关闭形态预览');
  await press('山海试用');assert.equal(buttons().filter(b=>b.props['aria-haspopup']==='dialog'&&b.props['aria-label']?.startsWith('预览')).length,8);
  assert.ok(page().includes('不能获取')&&!page().includes('灵蛋'));
  await press('预览沧渊青龙形态');assert.equal(stages().length,1);assert.equal(stages()[0].props.src,'/lingchong/stage.html?book=1&trial=qinglong');
@@ -540,8 +550,8 @@ try{
 {
   const {readFileSync}=await import('node:fs');
   const versions=['stage','desk','arena'].map(f=>[...readFileSync(`public/lingchong/${f}.html`,'utf8').matchAll(/(?:kit|glb-pets|pets\/[a-z]+|')\.js\?v=(\w+)/g)].map(m=>m[1]));
-  // 灵宠园 26 个注册脚本、一个只读图鉴脚本、两项公共依赖；山海仅在对应形态需要时按需加载。
-  assert.equal(versions[0].length,29);assert.equal(versions[1].length,3);assert.equal(versions[2].length,3);
+  // 灵宠园 26 个注册脚本、两个只读图鉴脚本、两项公共依赖；山海仅在对应形态需要时按需加载。
+  assert.equal(versions[0].length,30);assert.equal(versions[1].length,3);assert.equal(versions[2].length,3);
   assert.equal(new Set(versions.flat()).size,1);
   const assetVersion=readFileSync('public/lingchong/glb-pets.js','utf8').match(/const version = '\?v=(\w+)'/);
   assert.equal(assetVersion?.[1],versions[0][0],'GLB 与加载组件同步更新缓存版本');

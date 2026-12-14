@@ -1,6 +1,7 @@
 /* 灵宠本命招式共用一条绘制管线。只消费战报，绝不在动画中掷命中或触发概率。 */
 (function () {
   const styles={
+    darkfox:[0x263453,0xffd989,'darkClaw moonPursuit cinderStar ninefoldMirror'],
     dijiang: [0x982e45,0xffb467,'djTap djPair djTrio djDrum'],
     bifang:  [0x166982,0xff7436,'bfBeak bfWarn bfCinder bfSky'],
     fuzhu:   [0x448892,0xb7ffed,'fzMark fzFord fzReturn fzFlood'],
@@ -99,7 +100,8 @@
     const pattern=claw?opts.outcomes?.slice(0,3).map(o=>o==='hit'?1:0).join(''):undefined;
     const key=[kind,move,!!opts.miss,claw||kind==='zhuque'?opts.n:0,pattern,opts.gap,
       !!opts.heal,!!opts.poison,!!opts.tricked,!!opts.book,
-      kind==='moon'? [opts.outcomes?.[0],!!opts.weak,!!opts.reduced].join(':'):''].join('/');
+      kind==='moon'? [opts.outcomes?.[0],!!opts.weak,!!opts.reduced].join(':'):
+      kind==='darkfox'?[opts.outcomes?.[0],!!opts.counter,opts.strike!==false,!!opts.reduced].join(':'):''].join('/');
     const found=idle.findIndex(o=>o.key===key);
     const art=found<0?build(THREE,kind,move,opts):idle.splice(found,1)[0];
     if(!art)return null;
@@ -114,10 +116,11 @@
   }
   function build(THREE,kind,move,opts){
     const [dark,light]=styles[kind], gold=0xffc653;
-    const near=['ffStep','swipe','rend','storm','claw','slam','peck','ambush','basic','flap','butt'].includes(move);
+    const fox=kind==='darkfox';
+    const near=['ffStep','darkClaw','moonPursuit','swipe','rend','storm','claw','slam','peck','ambush','basic','flap','butt'].includes(move);
     const moon=kind==='moon';
-    const guard=(moon&&move==='mend')||['crouch','shell','scale','lurk','rebirth','jade','bliss'].includes(move);
-    const land=guard?0:near?.28:move==='thunder'?.48:.51;
+    const guard=(fox&&move==='ninefoldMirror')||(moon&&move==='mend')||['crouch','shell','scale','lurk','rebirth','jade','bliss'].includes(move);
+    const land=guard?(fox?(opts.counter?.32:.48):0):near?.28:move==='thunder'?.48:.51;
     const xyz=[],tangents=[],anchors=[],brush=[],rgb=[],index=[];
     let duration=0;
     const from={x:0,y:0,z:0,t:0},to={x:0,y:0,z:0,t:1};
@@ -125,7 +128,7 @@
     const mix=(a,b,u)=>({x:0,y:0,z:0,t:a.t+(b.t-a.t)*u});
     function stroke(color,width,start,travel,life,count,path){
       const tint=new THREE.Color(color),pts=[];
-      if(moon&&opts.reduced){travel=0;life=Math.min(life,.32)}
+      if((moon||fox)&&opts.reduced){travel=0;life=Math.min(life,.32)}
       duration=Math.max(duration,start+travel+life);
       for(let i=0;i<=count;i++)pts.push(path(i/count));
       for(let i=0;i<=count;i++){
@@ -296,7 +299,57 @@
       }
       if(opts.heal&&hit)ring(from,.62,0x79efd1,land,.317,-.211);
     }
-    if(guard&&!moon){
+    if(fox){
+      // 玄曜九尾：九道折影沿扇面展开，主动上弦，战报触发的折返从下弦掠出。
+      // 墨线先起，金锋稍慢半拍；失手或闪避时在两宠之间收光，不给对方盖印。
+      const contact=(opts.outcomes?.[0]??(hit?'hit':'miss'))==='hit';
+      const endpoint=contact?to:mix(from,to,.62);
+      const ink=0x202c55, moonlight=0xaacffe, fire=0xff9949;
+      const path=(color,width,bend,time=0)=>{
+        stroke(color,width,time,Math.max(.05,land-time),.27,25,u=>
+          shift(mix(from,endpoint,u),0,bend*sin(pi*u),.11+.22*u));
+      };
+      if(guard){
+        const origin=shift(from,0,-.38,0);
+        ring(origin,.66,moonlight,0,.24,.0,.035);
+        for(let i=-4;i<=4;i++){
+          const a=i*.34,delay=.033*Math.abs(i);
+          const strand=u=>{
+            const b=a+.14*sin(6.6*u+i*.58), r=.14+u*(1.14-.059*Math.abs(i));
+            return shift(origin,r*sin(b),r*cos(b),-.14-.19*u);
+          };
+          stroke(ink,.117,delay,.21,.46,15,strand);
+          stroke(light,.035,.15+delay,.136,.38,10,u=>strand(.63+.37*u));
+        }
+        if(opts.counter){
+          path(ink,.115,-.26,.035);path(light,.038,-.26,.083);
+          if(contact)arc(to,pi*.82,.30,light,land-.05,.049);
+        }else if(opts.strike!==false){
+          // 主动也有一次直接攻击，不能只亮起身边的镜阵。
+          path(ink,.104,.21,.128);path(moonlight,.043,.236,.164);
+          if(contact)arc(to,-pi*.28,.36,light,land-.035,.056);
+        }
+      }else if(move==='darkClaw'){
+        for(let i=-1;i<=1;i++)stroke(i===0?light:ink,.059,
+          land-.095+.029*i,.123,.242,15,u=>
+            shift(endpoint,i*.122+.47*(u-.5),.40-.79*u+.135*sin(pi*u),.455+.026*i));
+      }else if(move==='moonPursuit'){
+        path(ink,.11,.342);path(moonlight,.043,.368,.044);
+        stroke(light,.082,land-.083,.147,.31,28,u=>{
+          const a=pi*(1.21+1.12*u);
+          return shift(endpoint,.46*cos(a)-.11,.48*sin(a),.31+.17*u);
+        });
+      }else{
+        path(ink,.135,.30);path(fire,.058,.33,.041);path(light,.037,.23,.09);
+        if(contact){
+          for(let i=0;i<6;i++)stroke(i%2?fire:light,.06,land-.01,.134,.31,13,u=>{
+            const a=tau*i/6+.41*u;
+            return shift(to,(.042+.5*u)*cos(a),(.042+.53*u)*sin(a),.45-.18*u);
+          });
+          if(!opts.reduced)stars(to,land,light,8,.482);
+        }
+      }
+    }else if(guard&&!moon){
       if(move==='rebirth'){
         ring(from,.79,light,0,.24,-.486);
         wings(from,1.076,.054,kind==='phoenix');
@@ -514,8 +567,8 @@
       }
     }else mountainSea();
     if(!index.length)return null;
-    if(!moon)stars(from,0,light,guard?21:10,guard?.92:.514);
-    if(!moon&&hit&&!guard){
+    if(!moon&&!fox)stars(from,0,light,guard?21:10,guard?.92:.514);
+    if(!moon&&!fox&&hit&&!guard){
       stars(to,land-.076,light,near?11:21,.921);
       if(!near)stars(mix(from,to,.5),land*.34,kind==='baize'?gold:light,11,.486);
     }
@@ -530,7 +583,7 @@
     const mesh=new THREE.Mesh(geometry,material);
     mesh.frustumCulled=false;
     mesh.renderOrder=2;
-    const art={mesh,duration,land,near,guard,quiet:moon,colors:[dark,light],step:t=>{elapsed.value=t;}};
+    const art={mesh,duration,land,near,guard,quiet:moon||fox,colors:[dark,light],step:t=>{elapsed.value=t;}};
     mesh.userData.recycle=()=>{
       if(idle.length===24){
         const old=idle.shift().mesh;

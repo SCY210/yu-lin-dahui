@@ -60,6 +60,15 @@ try{
  assert.equal(input('对手第1位选择灵宠').props.value,'chaoling');
  for(const name of ['蹭蹭','探头碰','抖抖水','潮铃回响'])assert.ok(page().includes(name),name);
  assert.ok(page().includes('水系')&&page().includes('气血上限的 10%'));
+ await change('对手第1位选择灵宠','darkfox');
+ assert.equal(input('对手第1位选择灵宠').props.value,'darkfox');
+ assert.match(page(),/玄曜九尾 · 限定试用/);assert.match(page(),/火系 · 气血/);
+ for(const name of ['夜爪','逐月','烬星','九尾折影','三昧真火','破军'])assert.ok(button(name),name);
+ assert.ok(!button('玄冰封'));
+ assert.match(ui.root.findByType('iframe').props.src,/stage\.html\?book=1&darkfox=/);
+ await change('形态','baby');assert.ok(button('逐月')&&!button('烬星')&&!button('九尾折影'));
+ await change('形态','adult');assert.ok(button('烬星')&&!button('九尾折影'));
+ await change('形态','ascend');assert.ok(button('九尾折影'));assert.deepEqual(calls,[]);
  await change('对手第1位选择灵宠','starDeer');
  assert.equal(input('对手第1位选择灵宠').props.value,'starDeer');
  for(const name of ['角触','苔衣','踏星','穗光'])assert.ok(page().includes(name),name);

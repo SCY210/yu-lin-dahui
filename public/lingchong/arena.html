@@ -15,7 +15,7 @@ canvas{display:block;width:100%;height:100%}</style>
 <script src="kit.js?v=20261213plush1&fit=1"></script>
 <script src="styles.js?v=20261213plush1&kunlun=2"></script>
 <script src="shanhai.js?v=20261213plush1"></script>
-<script src="spirit-fx.js?v=20261213plush1-moon1-snow1"></script>
+<script src="spirit-fx.js?v=20261213plush1-moon1-snow1-ink1"></script>
 <script src="glb-pets.js?v=20261213plush1"></script>
 <script src="shanhai-model-loader.js?v=1"></script>
 <script>
@@ -630,7 +630,8 @@ async function start() {
     const src = d.hit ? mouthOf(me) : chestOf(me);
     const effect = art.create(THREE,kinds[i],move,src,chestOf(foe),{
       miss:d.miss,n,outcomes,heal:d.restored,poison:d.venom,tricked:d.tricked,book:d.book,
-      moon:d.moon,weak:d.moonWeak,reduced:d.moon && window.LingMotion.reduced
+      moon:d.moon,weak:d.moonWeak,counter:d.passive&&d.hit,strike:d.hit,
+      reduced:(d.moon||kinds[i]==='darkfox') && window.LingMotion.reduced
     });
     if (!effect) return null;
     scene.add(effect.mesh);
@@ -656,7 +657,8 @@ async function start() {
       /* the move lands `at` seconds from now (each further hit a little later) */
       const current = generation;
       const stone=d.stone===true&&d.hit&&d.move==='jade'&&kinds[d.by]==='arceus';
-      const art = !stone && !d.passive && !d.stunned && !d.foiled && !d.burn && spiritArt(d.by,d.move,d,n,outcomes);
+      const mirror=d.passive && kinds[d.by]==='darkfox' && d.move==='ninefoldMirror';
+      const art = !stone && (!d.passive || mirror) && !d.stunned && !d.foiled && !d.burn && spiritArt(d.by,d.move,d,n,outcomes);
       const land = at => { for (let i = 0; i < n; i++) later(() => {
         if (generation !== current) return;
         if (outcomes[i]==='dodge') play(foe,'dodge',.6);
@@ -667,7 +669,7 @@ async function start() {
         }
         kick();
       }, (at + i * 0.16) * 1000); };
-      if (d.passive) { play(me, d.heal ? 'heal' : 'buff', 0.8); if (d.heal) healFx(me); else powerFx(me, el); if (d.hit) land(0.25); }
+      if (d.passive && !art) { play(me, d.heal ? 'heal' : 'buff', 0.8); if (d.heal) healFx(me); else powerFx(me, el); if (d.hit) land(0.25); }
       else if (d.stunned) { play(me, 'dizzy', 0.9); if (d.charmed) charmFx(me); else stunFx(me); }
       else if (d.foiled) play(me, 'whiff', 0.8);
       else if (d.burn) { play(foe, 'hurt', 0.6); burnFx(foe, !!d.poison); foe.flash = 0.6; }
@@ -754,6 +756,7 @@ async function start() {
         if (u >= 1) p.intro = null; else if (u < 0) { grow = 0.001; } else { const c1 = 1.7, v = u - 1; grow = Math.max(0.001, 1 + (c1 + 1) * v * v * v + c1 * v * v); drop = (1 - ease(u)) * 1.1; }
       }
       // 月兔入场回弹和第一招重叠时收住长耳、月晕，不改变招式时序。
+      if (kinds[i]==='darkfox' && p.act==='buff' && p.skill==='ninefoldMirror') hop=0;
       if (B.arenaBounce !== undefined) { hop *= B.arenaBounce; drop *= B.arenaBounce; }
       p.root.scale.setScalar(p.k * grow);
       /* knocked out: falls over backwards, away from the other, eyes shut */
