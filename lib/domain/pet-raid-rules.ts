@@ -1,3 +1,4 @@
+import {finishWorry} from './pet-feifei';
 import {applyDuelMove,duelHit,startDuel,type DuelFighter,type DuelState,type DuelStep} from './pet-duel-rules';
 import {arceusOpeningSince,openingArceusPlate,baizeRise,canRebirth,battleRulesVersion,choose,petDefense,petMaxHp,rebirthFor,seededRandom,type Fighter,type FightStage} from './pet-battle-rules';
 /** How much harder the boss hits in a round: 狂暴 from round raidEnrage.from on. */
@@ -110,10 +111,16 @@ export function raidFight(team:RaidFighter[],boss:RaidFighter&{aoe?:number;aoeNa
     if(boss.aoe&&bossMoves%boss.aoe===0){
      // 群攻: one hit on every pet standing; a stunned boss loses the move like any other
      if(foe.stunned){foe.stunned=false;foe.iced=false;steps.push({n:steps.length,round,by:1,pet:0,kind:'skip',stunned:true,note:'被定住，动弹不得',...(withEscorts?{foe:0}:{}),hp:hp()});continue}
-     const hits=alive.map(t=>{const p=me.pets[t];p.capLeft=capOf(p);const h=duelHit(st,foe,p,1);delete p.capLeft;return h});
+     const tails:{note?:string}={};
+     const hits=alive.map(t=>{
+      const p=me.pets[t],before=p.worry?.saved??0;p.capLeft=capOf(p);
+      const h=duelHit(st,foe,p,1);delete p.capLeft;
+      if(p.worry?.open)finishWorry(p,before,tails);
+      return h
+     });
      const down=alive.filter(t=>me.pets[t].hp<=0);
      for(const t of down){const p=me.pets[t];if(canRebirth(p.f,bv)&&!p.reborn){p.reborn=true;p.hp=Math.round(p.f.max*rebirthFor(p.f,bv));if(p.insight!==undefined)baizeRise(p,{},bv)}}
-     steps.push({n:steps.length,round,by:1,pet:0,kind:'aoe',move:'aoe',name:boss.aoeName??'群攻',targets:alive,hits,...(down.filter(t=>me.pets[t].hp<=0).length?{down:down.filter(t=>me.pets[t].hp<=0)}:{}),...(withEscorts?{foe:0}:{}),hp:hp()});
+     steps.push({n:steps.length,round,by:1,pet:0,kind:'aoe',move:'aoe',name:boss.aoeName??'群攻',targets:alive,hits,...tails,...(down.filter(t=>me.pets[t].hp<=0).length?{down:down.filter(t=>me.pets[t].hp<=0)}:{}),...(withEscorts?{foe:0}:{}),hp:hp()});
     }else{
      me.active=alive[Math.floor(pick()*alive.length)];
      const p=me.pets[me.active];p.capLeft=capOf(p);

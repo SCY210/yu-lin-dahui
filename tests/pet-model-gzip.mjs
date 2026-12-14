@@ -12,7 +12,7 @@ function page({fail=false,decoded=false}={}){
   for(const f of ['three.min.js','kit.js','vendor/GLTFLoader.js','vendor/SkeletonUtils.js'])vm.runInContext(readFileSync('public/lingchong/'+f,'utf8'),context);
   const T=context.THREE??window.THREE,Real=T.GLTFLoader;
   T.GLTFLoader=class extends Real{load(url,ok,progress,no){loaded.push(url);this.parse(read(url.replace(/^\/lingchong\//,'').replace(/\?.*$/,'')),'',ok,no)}};
-  for(const f of ['glb-pets.js','pets/pikachu.js','pets/puni.js','pets/feiyue.js','pets/chaoling.js'])vm.runInContext(readFileSync('public/lingchong/'+f,'utf8'),context);
+  for(const f of ['glb-pets.js','pets/pikachu.js','pets/puni.js','pets/feiyue.js','pets/chaoling.js','pets/feifei.js'])vm.runInContext(readFileSync('public/lingchong/'+f,'utf8'),context);
   return {K:window.LingPetKit(T),pets:window.LingPets,fetched,loaded};
 }
 const meshes=m=>{let n=0,v=0;m.g.traverse(x=>{if(x.isMesh){n++;v+=x.geometry.attributes.position.count}});return [n,v]};
@@ -25,6 +25,54 @@ assert.deepEqual(through.loaded,[],'中间层已经解开也能直接用');
 for(const [kind,stage] of [['pikachu','adult'],['puni','baby'],['feiyue','adult']]){
   const [a,b,c]=[zipped,plain,through].map(p=>meshes(p.pets[kind].build(p.K,stage)));
   assert.deepEqual(a,b);assert.deepEqual(c,b);assert.ok(b[1]>0);
+}
+// 朏朏三阶共用一个资源，每只各自驱动眼睑、耳尖和尾链。换宠释放旧模型不能打断仍在场的另一只。
+for(const p of [zipped,plain,through]){
+  const pet=p.pets.feifei,stages=['baby','adult','ascend'];
+  const before=p.fetched.length;
+  await assert.rejects(pet.prepare(p.K,'egg'));
+  await Promise.all(stages.map(stage=>pet.prepare(p.K,stage)));
+  assert.equal(p.fetched.length,before+1);
+  assert.match(p.fetched.at(-1),/\/feifei\.glb\.gz\?/);
+  if(p===plain)assert.match(p.loaded.at(-1),/\/feifei\.glb\?/);
+  const [baby,adult,ascend]=stages.map(stage=>pet.build(p.K,stage));
+  assert.ok(baby.modelHeight<adult.modelHeight&&adult.modelHeight<ascend.modelHeight);
+  assert.notEqual(adult.g.getObjectByName('Tail29'),ascend.g.getObjectByName('Tail29'));
+  const [parts,vertices]=meshes(adult);
+  assert.ok(parts<70&&vertices>30000&&vertices<80000);
+  const profile=p.K.profile(adult);
+  assert.ok(profile.height>1.5&&profile.height<2&&profile.radius<2);
+  assert.equal(adult.bookMotion('feed'),false);
+  const paw=adult.g.getObjectByName('FR-Paw'),tail=adult.g.getObjectByName('Tail29');
+  const at=n=>{adult.g.updateMatrixWorld(true);return n.getWorldPosition(new p.K.THREE.Vector3())};
+  const idleTail=at(tail);
+  let t=0;
+  for(const name of ['walk','run','jump','crawl','sit','stand']){
+    assert.ok(adult.bookMotion(name));
+    const sitting=name==='sit'||name==='stand';
+    const joint=sitting?adult.g.getObjectByName('Hip'):paw,start=at(joint),front=at(paw);
+    let extent=0;
+    for(let i=0;i<130;i++){
+      t+=1/30;adult.update(t,1/30);
+      extent=Math.max(extent,start.distanceTo(at(joint)));
+      if(name==='crawl'&&i===25)assert.ok(adult.crawl.amount>.92&&adult.crawl.distance>0);
+      if(name==='run'&&i===20)assert.ok(at(tail).distanceTo(idleTail)>.72);
+    }
+    if(sitting){
+      assert.ok(extent>.25,name+' 应当带动髋部');
+      assert.ok(front.distanceTo(at(paw))<.08,'起坐时前足留在原处');
+    }else assert.ok(extent>.06,name+' 应当带动足尖');
+    assert.equal(adult.bookBusy,false);
+  }
+  baby.g.userData.dispose();baby.g.userData.dispose();
+  const eyes=[];
+  adult.g.traverse(o=>{if(o.isMesh&&o.userData.coat===11)eyes.push(o)});
+  assert.ok(eyes.length);
+  adult.update(t,1/30,{sleep:true});
+  assert.equal(eyes[0].morphTargetInfluences[0],1);
+  for(let i=0;i<21;i++)adult.update(t+=1/30,1/30);
+  assert.ok(eyes[0].morphTargetInfluences[0]<.1);
+  adult.g.userData.dispose();ascend.g.userData.dispose();
 }
 // 鉴赏模型不预取其他阶段。两阶都能靠原始 .glb 退回；仅允许三种只读动作。
 for(const p of [zipped,plain,through]){

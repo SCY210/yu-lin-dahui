@@ -17,6 +17,7 @@
     duck:   [0x482282,0x99ccff,'peck lurk ambush feint'],
     turtle: [0x075258,0x61ffcf,'slam shell coil mountain'],
     phoenix:[0xbe1433,0xffab29,'basic plume cry rebirth'],
+    feifei: [0x286781,0xb6fff2,'ffStep ffVeil ffEase ffDream'],
     baize:  [0x3534ba,0x95edff,'basic plume cry rebirth reveal siphon edict'],
     kun:    [0x084ebc,0x65eaff,'flap soar swallow nine'],
     moon:   [0x454985,0xdaeaff,'basic lull mend fullmoon'],
@@ -113,7 +114,7 @@
   }
   function build(THREE,kind,move,opts){
     const [dark,light]=styles[kind], gold=0xffc653;
-    const near=['swipe','rend','storm','claw','slam','peck','ambush','basic','flap','butt'].includes(move);
+    const near=['ffStep','swipe','rend','storm','claw','slam','peck','ambush','basic','flap','butt'].includes(move);
     const moon=kind==='moon';
     const guard=(moon&&move==='mend')||['crouch','shell','scale','lurk','rebirth','jade','bliss'].includes(move);
     const land=guard?0:near?.28:move==='thunder'?.48:.51;
@@ -398,6 +399,43 @@
         wings(from,.854,.01,true);
         for(let i=-2;i<=2;i++)flight(i*.253,i%2?light:dark,i===0?.146:.083,.019*Math.abs(i));
         if(hit)corona(to,land);
+      }
+    }else if(kind==='feifei'){
+      // 踏雪留下爪印。三招水风用卷尾形的弧线，是否接住或回流以战报为准。
+      const frost=0xeafcfe;
+      if(move==='ffStep'){
+        for(let i=0;i<3;i++){
+          const paw=shift(mix(from,to,(i+1)/4),0,-.27+.12*(i%2),.12);
+          ring(paw,.082,light,.056*i,.79,0,.045);
+          stars(paw,.056*i,frost,3,.112);
+        }
+        if(hit)for(let i=-1;i<=1;i++)arc(shift(to,.13*i,.08*i,0),-.76,.37,i?light:dark,land-.043,.051);
+      }else if(move==='ffVeil'){
+        flight(.18,dark,.124);
+        flight(.27,light,.078,.016);
+        if(hit)for(let i=0;i<3;i++)stroke([dark,light,frost][i],.10-i*.021,land+.032*i,.244,.403,42,u=>{
+          const a=tau*(u*1.23-.13)+.074*i,r=(.78-.14*u-.37*u**4)+.065*i;
+          return shift(from,r*cos(a),r*sin(a)-.17,.23+.31*u);
+        });
+      }else if(move==='ffEase'){
+        flight(-.22,light,.117);
+        if(hit&&opts.heal){
+          flight(.42,frost,.064,land,true);
+          for(let i=0;i<5;i++)stroke(i%2?light:0x5cd1b9,.049,land+.16+.023*i,.192,.35,22,u=>{
+            const a=tau*i/5,r=.46*sin(pi*u);
+            return shift(from,r*cos(a+u),.57*u-.39,r*sin(a+u)+.17);
+          });
+          stars(from,land+.22,frost,10,.63);
+        }
+      }else{
+        // 一梦无忧，双股风带掠过月轮，命中时向内合拢。
+        ring(from,.57,gold,.013,.93,.12,.036);
+        for(const s of [-1,1])stroke(s>0?light:dark,.102,0,land,.291,41,u=>
+          shift(mix(from,to,u),0,s*.39*sin(tau*u),.125+s*.21*cos(tau*u)));
+        if(hit)for(let i=0;i<5;i++)stroke(i%2?frost:light,.091,land-.107,.234,.33,34,u=>{
+          const a=i*tau/5+u*2.39,r=.86*(1-u*u);
+          return shift(to,r*cos(a),r*sin(a),.35+.14*sin(pi*u));
+        });
       }
     }else if(kind==='baize'){
       const boosted=opts.book==='break'||opts.book==='spring';

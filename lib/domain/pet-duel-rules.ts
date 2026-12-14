@@ -3,6 +3,7 @@ import {scrollTrial,isScroll,canTryScroll,castScroll,interceptScroll,finishScrol
 import {isTrialKind,type BattleKind as PetKind} from './pet-trial';
 import {pvpInitiativeSince} from './pet-initiative';
 import {bindPracticeScrolls,artKindFactor,arceusOpeningSince,openingArceusPlate,strikeSteps,pvpInitiative,pvpInitiativeRoll,arceusRenewalAttack,finishArceusRenewal,baizeIgnoresElementWeakness,awakenArceusPlate,battleElementSteps,finishJudgment,plateJudgment,plateBurst,plateWard,guardWithPlate,stageRank,type StrikeOptions,afterWards,baseMissChance,ruleFor,castDesigned,originalRecovery,rebirthFor,designedPower,gradeAdvantage,gradeSave,critRule,foxPhantomMove,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltRule,chargeMultiplier,shellTurns,bookBurst,atlasBonus,atlasPierce,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type BattleHit,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementEdge,elementSteps} from './pet-battle-rules';
+import {castFeifei,finishWorry,isFeifeiMove,storeWorry} from './pet-feifei';
 import {castMyth,isMythMove,mythDefense,observeMyth} from './pet-myths';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
@@ -214,6 +215,7 @@ export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:S
  if(st.scrolls===scrollTrial&&!st.raid&&!echo&&foe.scrollGuard)damage=interceptScroll(foe,damage,opts);
  // 首领战（pet-raid-rules.ts raidSurvive）：首领这一招对它最多还能打掉多少；普通斗法和约战没有这一项
  if(foe.capLeft!==undefined){damage=Math.min(damage,Math.max(0,foe.capLeft));foe.capLeft-=damage}
+ if(foe.worry?.open&&!echo)damage=storeWorry(foe,damage,opts.breakWard);
  foe.hp=Math.max(0,foe.hp-damage);
  if(wilts(me.f,st.bv)&&foe.hp>0)foe.wilt=wiltRule.rounds;
  if(damage)puniDamaged(foe,me,st.bv);
@@ -233,7 +235,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  const v=st.bv,lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv,v,me.f.kind,me.f.stage):undefined;
  const effect=skillEffectId(move.id);
  const scroll=st.scrolls===scrollTrial&&!st.raid&&isScroll(move.id)?move.id:undefined;
- const hpBefore=foe.hp,rule=scroll?undefined:ruleFor(me.f,move.id,v);
+ const hpBefore=foe.hp,rule=scroll?undefined:ruleFor(me.f,move.id,v),saved=foe.worry?.saved??0;
  const hits:DuelHit[]=[];
  const direct=(power:number,opts:StrikeOptions={})=>
   duelHit(st,me,foe,power,{...(rule?.crit===undefined?opts:{...opts,crit:rule.crit/100}),move:move.id});
@@ -246,6 +248,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  }else{
   const base=moveBase(effect,me.f,v),mult=designedPower(rule,lv,base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.myth?undefined:me.f.kind):base);
   if(art){const strength=designedPower(rule,lv,art.mult);if(strength!==undefined)for(let k=0;k<(art.hits??1);k++)if(!k||foe.hp>0)hits.push(strike(strength,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
+  else if(me.worry&&isFeifeiMove(effect))castFeifei(me,effect,mult!,step,hits,strike);
   else if(me.myth&&isMythMove(effect))castMyth(me,foe,effect,mult!,step,hits,strike,bodyOf(me.f));
   else if(breaksAtlas(me,effect,v))hits.push(strike(mult!*atlasBonus(me),{atlas:true}));
   else if(hitsOf[effect]){for(let k=0;k<hitsOf[effect]!;k++)if(!k||foe.hp>0)hits.push(strike(mult!))}
@@ -287,6 +290,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  finishAtlas(me,foe,effect,step,v,hpBefore);
  if(foe.myth)observeMyth(foe,move,hpBefore,step);
  ward?.finish(step);
+ if(foe.worry?.open)finishWorry(foe,saved,step);
  const purified=puniPurify(foe,v);
  Object.assign(step,snapshot(st));
  const down=fall(st,j,step);Object.assign(step,snapshot(st));st.steps.push(step);

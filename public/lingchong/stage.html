@@ -111,7 +111,8 @@ const stageSources = new Map([
   ['dijiang', 'pets/dijiang.js?v=20261213plush1'],
   ['puni', 'pets/puni.js?v=20261213plush1'],
   ['feiyue', 'pets/feiyue.js?v=20261213plush1'],
-  ['starDeer', 'pets/starDeer.js?v=1']
+  ['starDeer', 'pets/starDeer.js?v=1'],
+  ['feifei', 'pets/feifei.js?v=20261213plush1']
 ]);
 const firstSource = stageSources.get(window.frameElement?.dataset.petKind);
 if (firstSource) {
@@ -299,10 +300,10 @@ let trail;
 function showTrail(b,blend) {
   if (!trail && blend>0) {
     const mat = new THREE.ShaderMaterial({
-      transparent:true, depthWrite:false, uniforms:{distanceAlong:{value:0},fade:{value:0}},
+      transparent:true, depthWrite:false, uniforms:{distanceAlong:{value:0},fade:{value:0},snow:{value:0}},
       vertexShader:`varying vec2 tile;
         void main(){tile=vec2(position.x,-position.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader:`varying vec2 tile;uniform float distanceAlong,fade;
+      fragmentShader:`varying vec2 tile;uniform float distanceAlong,fade,snow;
         float seed(vec2 p){return fract(sin(dot(p,vec2(86.7,117.9)))*4153.789);}
         void main(){
           vec2 uv=(tile+vec2(0.,distanceAlong))/vec2(.55,.45);
@@ -312,7 +313,12 @@ function showTrail(b,blend) {
           vec2 petal=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*p;
           float d=length(petal*vec2(.74,1.64));
           float edge=1.-smoothstep(1.05,1.65,length(tile));
-          gl_FragColor=vec4(.98,.65,.63,fade*.54*edge*(1.-smoothstep(.049,.079,d)));
+          if(snow>.5){
+            vec2 star=abs(petal);
+            d=.46*max(star.x,star.y)+1.85*min(star.x,star.y);
+          }
+          vec3 tone=mix(vec3(.98,.65,.63),vec3(.39,.78,.85),snow);
+          gl_FragColor=vec4(tone,fade*.54*edge*(1.-smoothstep(.049,.079,d)));
         }`
     });
     trail = new THREE.Mesh(new THREE.CircleGeometry(R_PLAT,48),mat);
@@ -323,6 +329,7 @@ function showTrail(b,blend) {
   if (!trail.visible) return;
   trail.rotation.set(-Math.PI/2,root.rotation.y+b.walkYaw,0,'YXZ');
   trail.material.uniforms.fade.value=blend;
+  trail.material.uniforms.snow.value=b.crawl.snow?1:0;
   trail.material.uniforms.distanceAlong.value=b.crawl.distance*root.scale.x;
 }
 const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.62, 32), basic(INK, { transparent: true, opacity: 0.16, depthWrite: false }));
@@ -1010,7 +1017,7 @@ function loadStageKind(kind) {
 addEventListener('message', e => {
   if (e.origin !== location.origin || e.source !== parent) return;
   if (e.data?.type === 'lc:state') receiveState(e.data);
-  if (e.data?.type === 'lc:bookMotion' && bookPreview && !modelLoading && cur?.kind === 'chaoling'
+  if (e.data?.type === 'lc:bookMotion' && bookPreview && !modelLoading && (cur?.kind === 'chaoling' || cur?.kind === 'feifei')
       && e.data.id === cur.id && B?.bookMotion?.(e.data.action)) {
     A.lastInteraction = clock(); kick();
   }

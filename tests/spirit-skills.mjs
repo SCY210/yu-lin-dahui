@@ -6,6 +6,7 @@ const window={},ctx=vm.createContext({window});
 for(const f of ['three.min.js','spirit-fx.js'])vm.runInContext(read(f),ctx,{filename:f});
 const T=ctx.THREE??window.THREE,art=window.LingSkillArt;
 const names={
+    feifei:'ffStep ffVeil ffEase ffDream',
     dijiang:'djTap djPair djTrio djDrum',
     bifang:'bfBeak bfWarn bfCinder bfSky',
     fuzhu:'fzMark fzFord fzReturn fzFlood',

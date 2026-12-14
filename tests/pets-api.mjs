@@ -62,7 +62,7 @@ try{
  assert.equal(Object.hasOwn(seen,'pets'),false);assert.equal(Object.hasOwn(seen,'carriedPet'),false,'nothing carried yet');assert.equal(Object.hasOwn(seen,'giftablePets'),false);
  assert.equal(other.treasureShop.pets.canClaim,true);
  const owner=(await (await get('owner')).json()).players.find(x=>x.id==='p1');
- assert.deepEqual(owner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','duck','moon','fairy','psyduck','arceus','pikachu','fuzhu','bifang','dijiang','feiyue','starDeer']);
+ assert.deepEqual(owner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','duck','moon','fairy','psyduck','arceus','pikachu','fuzhu','bifang','dijiang','feiyue','starDeer','feifei']);
  assert.deepEqual(owner.revocablePets.map(x=>x.source).sort(),['draw','gift'],'every unhatched egg can be taken back');
  // 宗门赏赐 of 催灵火 goes through the real database (no shop order, which must name a real product).
  const pack=crypto.randomUUID();
@@ -492,14 +492,14 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
   console.log('PASS 正式烛龙同属性喂蛋、秘术学习、旧三昧按只保留、携带和自动斗法回放');
  }
  // 使用隔离的普通账号和副宗主，所有操作都经正式俱乐部路由和迁移后的 SQLite。
- {
+ for(const [type,petName] of [['starDeer','星穗'],['feifei','朏朏']]){
   const local=sqliteD1();fixture.env.DB=local.db;
   try{
    const fresh=api.coinFixture();fresh.accounts[6].role='admin';
-   await seedAccountNoticeFixture(fresh);await api.save(fresh,'fictional-star-deer',api.emptyState());
+   await seedAccountNoticeFixture(fresh);await api.save(fresh,'fictional-gift-'+type,api.emptyState());
    let noon=Date.parse('2035-02-01T11:00:00Z');Date.now=()=>noon;
-   const type='starDeer',gift=playerId=>({playerId,kind:type}),petsOf=async id=>(await (await get(id)).json()).treasureShop.pets;
-   const deer=(state,id)=>state.players.find(x=>x.id===id).pets.items.filter(p=>p.kind===type);
+   const gift=playerId=>({playerId,kind:type}),petsOf=async id=>(await (await get(id)).json()).treasureShop.pets;
+   const received=(state,id)=>state.players.find(x=>x.id===id).pets.items.filter(p=>p.kind===type);
    const stock=await petsOf('member1');assert.ok(!stock.giftKinds.length);
    for(const id of ['member1','member6'])for(const target of ['p1','p0'])assert.equal((await post(id,'petGift',gift(target))).status,403);
    const before=await api.load();
@@ -509,14 +509,14 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
      const response=await post('owner','petGift',gift(playerId),request);
      assert.equal(response.status,200,await response.clone().text());
     }
-    const data=await api.load(),items=deer(data,playerId);
+    const data=await api.load(),items=received(data,playerId);
     assert.equal(items.length,2);assert.notEqual(items[0].id,items[1].id);
     assert.ok(items.every(item=>item.source==='gift'&&!item.hatchedAt&&item.giftedBy==='owner'));
     assert.equal(api.treasureBalance(data,playerId),api.treasureBalance(before,playerId));
     const profile=(await (await get('owner')).json()).players.find(p=>p.id===playerId);
     assert.equal(profile.giftablePets.filter(k=>k===type).length,1);
    }
-   const eggs=deer(await api.load(),'p1'),petId=eggs[0].id;
+   const eggs=received(await api.load(),'p1'),petId=eggs[0].id;
    assert.equal((await petsOf('member1')).nest,petId);
    for(let day=0;day<12;day++){
     const warmed=await post('member1','petWarm',{petId});
@@ -530,10 +530,10 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
    const ready=await petsOf('member1');assert.equal(ready.eggs.find(p=>p.id===petId).canHatch,true);
    const born=await post('member1','petHatch',{petId});assert.equal(born.status,200,await born.clone().text());
    const home=await petsOf('member1'),baby=home.items.find(p=>p.id===petId);
-   assert.equal(baby.kind,type);assert.equal(baby.stage,'baby');assert.equal(baby.name,'星穗');
+   assert.equal(baby.kind,type);assert.equal(baby.stage,'baby');assert.equal(baby.name,petName);
    assert.equal(home.eggs.filter(p=>p.kind===type).length,1);
    assert.equal((await api.load()).audits.filter(x=>x.action==='petGift'&&x.changes.kind===type).length,4);
-   console.log('PASS 星穗灵鹿：副宗主和成员禁赠、宗主自送及他送同种各两颗、请求幂等、十二日捂蛋破壳');
+   console.log('PASS '+petName+'：副宗主和成员禁赠、宗主自送及他送同种各两颗、请求幂等、十二日捂蛋破壳');
   }finally{fixture.env.DB=db.db;local.close()}
  }
  console.log('PASS pets API: envelope replay key, stale-revision claim, warm, pill and egg purchase, one egg each, owner-only gifts and take-back with refund, no double charge, private records');

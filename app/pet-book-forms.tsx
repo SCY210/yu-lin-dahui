@@ -47,7 +47,7 @@ export default function PetBookForms({shanhaiOn,listed,summary,describe,owned}:B
     }}>
     <span className="pet-book-forms" aria-hidden="true">{forms.map(stage=>
      <span key={stage} data-form={stage} title={petStageNames[stage]}><PetMark kind={c.id} stage={stage} size="ring"/></span>)}</span>
-    <span id={group+c.id}>{page===0?describe(c):<><b>{c.label}</b><small>{c.element} · {page===2?shanhaiOn?'试用／可从山海灵蛋获得':'仅供试用':c.id==='starDeer'?'宗主赠送灵蛋':'仅供预览'}</small></>}<small className="pet-speed">{petSpeedLabel({kind:c.id,stage:'baby'})}</small></span>
+    <span id={group+c.id}>{page===0?describe(c):<><b>{c.label}</b><small>{c.element} · {page===2?shanhaiOn?'试用／可从山海灵蛋获得':'仅供试用':c.id==='feifei'?'仅宗主赠予':c.id==='starDeer'?'宗主赠送灵蛋':'仅供预览'}</small></>}<small className="pet-speed">{petSpeedLabel({kind:c.id,stage:'baby'})}</small></span>
     <span className="pet-book-open" aria-hidden="true">预览</span>
    </button>;
   })}</div>
@@ -58,6 +58,7 @@ export default function PetBookForms({shanhaiOn,listed,summary,describe,owned}:B
 function sharedModel(kind:BattleKind){
  if(kind==='arceus')return '三个阶段保留同一原形，体型比例和站姿不同。';
  if(kind==='psyduck')return '幼崽和成年共用造型，比例和动作不同；化形后变为哥达鸭。';
+ if(kind==='feifei')return '仅宗主可赠予灵蛋。化形带上藏忧，进场即有尾护。';
  if(kind==='starDeer')return '三个阶段保留同一只鹿的原形，随成长逐步变大。';
  if(kind==='puni')return '三个阶段共用原形，体型、材质和光环随成长变化。';
 }
@@ -67,9 +68,10 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
  const dialog=useRef<HTMLDialogElement>(null),frame=useRef<HTMLIFrameElement>(null);
  const [stage,setStage]=useState(initial),[ready,setReady]=useState(false),[failure,setFailure]=useState('');
  const [model,setModel]=useState<{id:string;note:string}|null>(null);
+ const feifei=kind==='feifei';
  const chaoling=kind==='chaoling',label=chaoling?'潮铃水豚':battleInfo(kind)!.label,title=useId(),group=useId();
  const id='book-'+kind+'-'+stage,shown=!failure&&model?.id===id;
- const source='/lingchong/stage.html?book=1'+(chaoling?'&chaoling=20261214walk2':isTrialKind(kind)?'&trial='+kind:'');
+ const source='/lingchong/stage.html?book=1'+(chaoling?'&chaoling=20261214walk2':feifei?'&pet=feifei':isTrialKind(kind)?'&trial='+kind:'');
  useLayoutEffect(()=>{
   const box=dialog.current;if(!box)return;
   const opener=document.activeElement;
@@ -103,7 +105,7 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
  return <dialog className="pet-form-dialog" aria-labelledby={title} ref={dialog} onCancel={e=>{e.preventDefault();close()}}
   onClick={e=>{if(e.target===e.currentTarget)close()}}>
   <div className="pet-form-inner">
-   <header><div><small>{chaoling?'限定预览 · 仅供鉴赏':isTrialKind(kind)?shanhaiOn?'山海试用 · 山海灵蛋可获取':'山海试用 · 不可获取':kind==='starDeer'?'限定灵宠 · 宗主赠送灵蛋':'灵宠图鉴 · 形态预览'}</small><h3><span id={title}>{label}</span>{!chaoling&&<small className="pet-speed">{petSpeedLabel({kind,stage})}</small>}</h3></div>
+   <header><div><small>{chaoling?'限定预览 · 仅供鉴赏':isTrialKind(kind)?shanhaiOn?'山海试用 · 山海灵蛋可获取':'山海试用 · 不可获取':feifei?'限定灵宠 · 仅宗主赠予':kind==='starDeer'?'限定灵宠 · 宗主赠送灵蛋':'灵宠图鉴 · 形态预览'}</small><h3><span id={title}>{label}</span>{!chaoling&&<small className="pet-speed">{petSpeedLabel({kind,stage})}</small>}</h3></div>
     <button className="pet-form-close" type="button" onClick={close} aria-label="关闭形态预览">关闭</button></header>
    <div className="pet-form-scene" aria-busy={!shown&&!failure}>
     {!failure&&<iframe ref={frame} src={source} data-pet-kind={kind} title={label+' · '+petStageNames[stage]+'造型'} />}
@@ -120,8 +122,9 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
      <span>{chaoling?<ChaolingMark stage={form}/>:<PetMark kind={kind} stage={form} size="ring"/>}{petStageNames[form]}</span>
     </label>)}
    </div>
-   {chaoling&&<div className="pet-chaoling-actions" role="group" aria-label="动作鉴赏">
-    {[['walk','走几步'],['probe','探头'],['shake','抖抖水']].map(([action,name])=>
+   {(chaoling||feifei)&&<div className="pet-chaoling-actions" role="group" aria-label="动作鉴赏">
+    {(feifei?[['walk','漫步'],['run','奔跑'],['jump','跳跃'],['crawl','爬行'],['sit','坐下'],['stand','起身']]:
+      [['walk','走几步'],['probe','探头'],['shake','抖抖水']]).map(([action,name])=>
      <button key={action} type="button" disabled={!shown} onClick={()=>{
       frame.current?.contentWindow?.postMessage({type:'lc:bookMotion',id,action},location.origin);
      }}>{name}</button>)}

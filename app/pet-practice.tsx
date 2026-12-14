@@ -5,6 +5,7 @@ import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'reac
 import type {ClubData} from '../lib/contracts/club';
 import {petCatalog,isPetKind,petMaxLevel,petStageNames} from '../lib/domain/pet-catalog';
 import {battleGrade as petGrade,battleInfo as petInfo,isTrialKind,practiceBeasts} from '../lib/domain/pet-trial';
+import {feifeiTrait,feifeiTactic} from '../lib/domain/pet-feifei';
 import {isMyth,mythTraits} from '../lib/domain/pet-myths';
 import {artInfo,artSlots,battleElementLabel,battleRulesVersion,isArt,loadoutSize,petMaxHp,skillEffectId,skillLevelNote,skillMaxLevel,type SkillId,type FightStage} from '../lib/domain/pet-battle-rules';
 import {isNature,natureIds,petNatures} from '../lib/domain/pet-natures';
@@ -235,6 +236,7 @@ export default function PetPractice(props:Props){
    </select></label>
    {pet.kind==='zhulong'&&pet.stage!=='baby'&&<p className="pet-note">烛龙可选水系和通用秘术。{options.some(m=>isArt(m.id)&&artInfo(m.id,visibleStudio)?.element==='火')&&'这只烛龙改系前已学的火系秘术仍可携带。'}</p>}
    {pet.kind==='arceus'&&<PlateGuide stage={pet.stage} moves={pet.moves} studio={visibleStudio}/>}
+   {pet.kind==='feifei'&&<p className="pet-note"><b>寄忧</b>　{feifeiTrait} {feifeiTactic}</p>}
    {(pet.practiceMyth||isTrialKind(pet.kind))&&isMyth(pet.kind)&&<p className="pet-note"><b>{mythTraits[pet.kind].name}</b>　{mythTraits[pet.kind].effect} {mythTraits[pet.kind].counter}
     {!isTrialKind(pet.kind)&&' 想用原招，可从「图鉴试用」选同名灵宠。'}</p>}
    <div className="practice-stats">

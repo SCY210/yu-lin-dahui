@@ -29,7 +29,7 @@ try{
  assert.ok(!buttons().some(button=>/上传照片|删除战拍|更换头像/.test(text(button))));
  assert.ok(ui.root.findAllByType('img').some(image=>image.props.src==='/api/photos/racket?size=preview'));
  await act(()=>ui.unmount());calls.length=0;
- const ownerPlayer={...player,profileEditMode:'full',giftablePets:['duck','feiyue','starDeer'],revocablePets:[{id:'one',kind:'feiyue',source:'gift'},{id:'two',kind:'feiyue',source:'gift'}],avatarFrames:[{id:'xmas-a'}],avatarFrame:'xmas-a'},ownerContext={...ctx,admin:true,data:{...ctx.data,me:{id:'verified-owner',playerId:'owner-player',role:'admin',isOwner:true},players:[ownerPlayer],photos:ctx.data.photos.map(photo=>({...photo,canDelete:true}))}};
+ const ownerPlayer={...player,profileEditMode:'full',giftablePets:['duck','feiyue','starDeer','feifei'],revocablePets:[{id:'one',kind:'feiyue',source:'gift'},{id:'two',kind:'feiyue',source:'gift'}],avatarFrames:[{id:'xmas-a'}],avatarFrame:'xmas-a'},ownerContext={...ctx,admin:true,data:{...ctx.data,me:{id:'verified-owner',playerId:'owner-player',role:'admin',isOwner:true},players:[ownerPlayer],photos:ctx.data.photos.map(photo=>({...photo,canDelete:true}))}};
  await act(async()=>{ui=renderer.create(React.createElement(PlayerProfile,{p:ownerPlayer,ctx:ownerContext}));});
  assert.ok(buttons().some(button=>text(button)==='更换头像'));assert.ok(buttons().some(button=>text(button)==='修改姓名'));
  // Private stock is not shown in the gift form. Both gift-only choices remain even with identical revocable eggs.
@@ -37,6 +37,8 @@ try{
   await act(()=>buttons().find(button=>text(button)==='赠予灵蛋').props.onClick());
   const form=calls.at(-1);assert.equal(form[1],'petGift');assert.equal(form[3][0].options[1][0],'feiyue');
   assert.deepEqual(form[3][0].options[2],['starDeer','星穗灵鹿']);
+  assert.deepEqual(form[3][0].options[3],['feifei','忘忧朏朏']);
+  assert.deepEqual(form[4]({kind:'feifei',playerId:'owner-player'}),{playerId:player.id,kind:'feifei'});
   assert.deepEqual(form[4]({kind:'starDeer',playerId:'owner-player'}),{playerId:player.id,kind:'starDeer'});
   assert.match(form[5],/已有同种灵宠或灵蛋也可以再送，每次确认送一颗/);
   assert.deepEqual(form[4]({kind:'feiyue',extra:6}),{playerId:player.id,kind:'feiyue'});
@@ -76,6 +78,7 @@ try{
  await act(()=>selfGift.props.onClick());
  {const f=calls.pop();assert.equal(f[1],'petGift');assert.equal(f[2].kind,'');
   const kinds=f[3][0].options.map(x=>x[0]);assert.ok(kinds.includes('feiyue')&&kinds.includes('dijiang'));
+  assert.ok(kinds.includes('feifei'));assert.deepEqual(f[4]({kind:'feifei'}),{kind:'feifei',playerId:'owner-player'});
   assert.ok(kinds.includes('starDeer'));assert.deepEqual(f[4]({kind:'starDeer'}),{kind:'starDeer',playerId:'owner-player'});
   assert.ok(['baize','wolf','puni','qinglong'].every(x=>!kinds.includes(x)));
   assert.throws(()=>f[4]({kind:'baize'}),/请选择/);

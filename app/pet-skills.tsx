@@ -1,6 +1,7 @@
 'use client';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
+import {feifeiTrait,feifeiTactic} from '../lib/domain/pet-feifei';
 import {ItemIcon} from './pet-items';
 import {PlateGuide} from './pet-plates';
 import {atlasDefaults,skinDefaults,editKey,crafted} from '../lib/domain/pet-design';
@@ -35,6 +36,9 @@ export function PetSkillPanel({pet,learning,open,busy}:{pet:Pet;learning:Learnin
  return <section className="pk-skills" aria-label="技能与秘术">
   <Loadout pet={pet} stage={stage} mine={mine} open={open} busy={busy}/>
   {pet.kind==='arceus'&&<PlateGuide stage={stage} moves={mine?.carried} studio={studio}/>}
+  {pet.kind==='feifei'&&<div aria-label="忘忧朏朏的尾护和忧值"><h4>寄忧 · 被动</h4>
+   <p className="pet-note">{feifeiTrait}</p>
+   <p className="pet-note">{feifeiTactic}</p></div>}
   {pet.kind==='baize'&&<div aria-label="白泽图与洞悉万物"><h4>白泽图 · 被动</h4>
    <p className="pet-note">化形时开场自带 {atlas.opening} 层。每招造成直接伤害积 1 层，最多 2 层。每层使受到的直接伤害减少 {atlas.ward}%。秘术能积图、留图。</p>
    <p className="pet-note"><b>破妄</b>　满图后，本命招式命中时消耗 2 层，伤害提高 {atlas.burst}%，忽略 {atlas.pierce}% 防御。{!native?.siphon?.replace&&native?.siphon?.drain!==0&&'可用万象天诛收尾，也可用归元印吸血。'}</p>
@@ -44,7 +48,7 @@ export function PetSkillPanel({pet,learning,open,busy}:{pet:Pet;learning:Learnin
   {pet.kind==='puni'&&<div aria-label="七道被动魂印"><h4>七道魂印 · 被动</h4><p className="pet-note">随成长自动解锁、自动触发，不占四个主动技能位，不消耗悟道丹。以下为本站回合机制的适配效果。</p>
    <ul className="pb-skills">{puniPassivesAt().map(s=>{const active=hasPuniSeal({kind:'puni',stage},s.id);return <li key={s.id} className={active?'':'locked'}><b>{s.name}魂印</b>{s.effect}{!active?`（${s.stage==='adult'?'成年':'化形'}解锁）`:' · 已觉醒'}</li>})}</ul></div>}
   <p className="pet-note">五行克制按出手那一招的属性算：普通攻击和通用秘术无属性，不克也不被克；秘术按秘术自己的属性；阿尔宙斯的本命招式是全系，举起石板后跟石板。</p>
-  <p className="pet-note">储物戒里有 {held} 颗{pill}（商店里买）。技能最高 Lv.{skillMaxLevel}。{studio&&'已调校的数值按技能等级显示，不再叠加默认成长。'}{pet.kind==='baize'?'本命招式每升一级，伤害增加 10%，吸血比例保持不变。':<>每级伤害和回复 +{pct1(skillGrowthOf(pet.kind as never).dmg)}%，只防守的招式每级另回复 {pct1(skillGrowth.guardHeal*skillGrowthOf(pet.kind as never).dmg/skillGrowth.step)}% 气血（每种灵宠按平衡调过）。</>}</p>
+  <p className="pet-note">储物戒里有 {held} 颗{pill}（商店里买）。技能最高 Lv.{skillMaxLevel}。{studio&&'已调校的数值按技能等级显示，不再叠加默认成长。'}{pet.kind==='feifei'?<>本命招式每级伤害 +{pct1(skillGrowthOf('feifei').dmg)}%，尾护上限和解忧的回复比例保持不变。</>:pet.kind==='baize'?'本命招式每升一级，伤害增加 10%，吸血比例保持不变。':<>每级伤害和回复 +{pct1(skillGrowthOf(pet.kind as never).dmg)}%，只防守的招式每级另回复 {pct1(skillGrowth.guardHeal*skillGrowthOf(pet.kind as never).dmg/skillGrowth.step)}% 气血（每种灵宠按平衡调过）。</>}</p>
   <ul className="pb-skills">{all.map(preview=>{const current=now.find(x=>x.id===preview.id),s=current??preview,open_=!!current,lv=lvOf(mine?.skills,s.id),max=lv>=skillMaxLevel,passive=skillEffectId(s.id)==='rebirth',rule=native?.[s.id],note=rule?'':skillLevelNote(lv,s.id,s.cd,pet.kind as never),cost=wisdomCost.up(lv);
    return <li key={s.id} className={open_?'':'locked'}><b>{s.name}{open_&&!passive?` Lv.${lv}`:''}</b>{!passive&&elTag(arceusAll(pet.kind,moveElement({kind:pet.kind as never,stage},s.id)))}{adjustSkill(s,rule,lv,fighter).effect}{note?`（${note}）`:''}{!open_?`（${skillsAt(pet.kind as never,'adult').some(x=>x.id===s.id)?'成年':'化形'}解锁）`:''}
     {open_&&!passive&&!max&&<div className="pet-actions">{button(cost,`修炼到 Lv.${lv+1}`,()=>up(s.id,s.name,cost,lv,rule?adjustSkill(s,rule,lv+1,fighter).effect:skillLevelNote(lv+1,s.id,s.cd,pet.kind as never)))}</div>}
