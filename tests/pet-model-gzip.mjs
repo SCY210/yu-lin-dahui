@@ -74,19 +74,36 @@ for(const p of [zipped,plain,through]){
   assert.ok(eyes[0].morphTargetInfluences[0]<.1);
   adult.g.userData.dispose();ascend.g.userData.dispose();
 }
-// 鉴赏模型不预取其他阶段。两阶都能靠原始 .glb 退回；仅允许三种只读动作。
+// 潮铃水豚不预取其他阶段，三阶都可回退原始模型。图鉴可做三种动作，正式实例靠宿主驱动。
 for(const p of [zipped,plain,through]){
   const pet=p.pets.chaoling;
   const before=p.fetched.length;
-  await assert.rejects(pet.prepare(p.K,'ascend'));
+  await assert.rejects(pet.prepare(p.K,'egg'));
+  await assert.rejects(pet.prepare(p.K,'constructor'));
+  assert.equal(pet.egg.shell,0xc0e8d3);
   assert.equal(p.fetched.length,before);
-  for(const [index,stage] of ['adult','baby'].entries()){
+  for(const [index,stage] of ['adult','baby','ascend'].entries()){
     await Promise.all([pet.prepare(p.K,stage),pet.prepare(p.K,stage)]);
     assert.equal(p.fetched.length,before+index+1);
     assert.ok(p.fetched.at(-1).includes('/chaoling-'+stage+'-w2.glb.gz?'));
     if(p===plain)assert.ok(p.loaded.at(-1).includes('/chaoling-'+stage+'-w2.glb?'));
-    const b=pet.build(p.K,stage);
-    assert.equal(meshes(b)[0],3);
+    const b=pet.build(p.K,stage,{book:true});
+    const live=pet.build(p.K,stage);
+    assert.ok(readFileSync('public/lingchong/icons/chaoling-'+stage+'-w2.webp').length>0);
+    assert.equal(meshes(b)[0],stage==='ascend'?4:3);
+    assert.equal(live.bookMotion,undefined);
+    assert.ok(live.walkPace>0&&live.forwardYaw===live.walkYaw);
+    live.update(0,0);
+    const paw=live.g.getObjectByName('forepaw_L'),loc=()=>paw.getWorldPosition(new p.K.THREE.Vector3());
+    const atRest=loc();
+    for(let i=1;i<=12;i++)live.update(i/40,1/40,{walkSpeed:.45});
+    assert.ok(atRest.distanceTo(loc())>.003&&live.g.position.length()===0,'普通舞台抬掌但不重复平移');
+    live.update(.32,.02,{act:'cast',phase:.46,skill:'tideShake'});
+    live.g.updateMatrixWorld(true);
+    const ray=new p.K.THREE.Raycaster(new p.K.THREE.Vector3(0,live.centerY,5),new p.K.THREE.Vector3(0,0,-1));
+    assert.ok(ray.intersectObject(live.g,true).some(hit=>['head','belly'].includes(hit.part)));
+    live.g.userData.dispose();
+    assert.equal(p.fetched.length,before+index+1,'同形态复用加载，卸载另一实例不影响图鉴');
     b.update(0,0);
     const start=b.g.position.clone();
     assert.equal(b.bookMotion('feed'),false);

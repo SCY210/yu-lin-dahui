@@ -1,4 +1,4 @@
-/* 潮铃水豚 · 仅在图鉴打开幼崽或成年时装载。复用舞台的时间、暂停和绘制循环。 */
+/* 潮铃水豚 · 三阶段各自按需装载，动作共用宿主的时钟、暂停和绘制循环。 */
 (function () {
   'use strict';
   function nap(T) {
@@ -39,7 +39,7 @@
     'vec2 u=vec2(p.x+sway-.033*p.z,p.y+.13*p.z);',
     'vec2 v=vec2(p.z+sway-.043*p.x,p.y-.15*p.x);',
     'vec2 fuzz=mix(texture2D(brush,u).rg,texture2D(brush,v).rg,smoothstep(.22,.91,turn))-.5;',
-    'vec3 face=vP;', '#ifdef KID', 'face=(vP-vec3(.0,.065,-.065))/.65;', '#endif', 'float cheek=smoothstep(.16,.32,abs(face.x))*smoothstep(-.18,.08,face.z)*(1.-smoothstep(.25,.42,abs(face.y-1.0)));',
+    'vec3 face=vP;', '#ifdef KID', 'face=(vP-vec3(.0,.065,-.065))/.65;', '#endif', '#ifdef TIDE', 'face=(vP-vec3(.0,.805,-.06))/1.07;', '#endif', 'float cheek=smoothstep(.16,.32,abs(face.x))*smoothstep(-.18,.08,face.z)*(1.-smoothstep(.25,.42,abs(face.y-1.0)));',
     'float outer=smoothstep(-.26,.51,sign(vP.x)*vSurf.x);',
     'float tooth=(.11*fuzz.r+.098*fuzz.g)*(1.-.25*cheek);',
     'float dark=1.-smoothstep(.405,.585,c.g);',
@@ -65,11 +65,18 @@
     'float gleam=smoothstep(.15,.8,spec)+.74*smoothstep(.18,.65,bead);',
     'c=mix(water,vec3(1.,.996,.98),clamp(gleam+.92*smoothstep(.65,.97,rim),0.,1.));',
     'alpha=clamp(.17+.37*sky+.53*rim+.82*gleam,.16,.99);',
+    '#ifdef TIDE',
+    'vec3 foam=1.055*pow(max(vTint,vec3(.00001)),vec3(.4166667))-.055;',
+    'float line=smoothstep(.51,.91,rim)+.42*pow(abs(n.y),7.);',
+    'c=mix(foam,vec3(1.,.997,.989),clamp(.89*gleam+.92*line+.33*spec,0.,1.));',
+    'alpha=clamp(.46+.44*foam.r+.31*line+.49*gleam,.41,.99);',
+    '#endif',
     '#endif',
     'gl_FragColor=vec4(clamp(c,0.,1.),alpha);}'
   ].join('\n');
+  let cloth=null, coats=0;
   function apply(T,scene) {
-    let cloth=null;const kid=scene.getObjectByName('chao_ling_baby');
+    const kid=scene.getObjectByName('chao_ling_baby'),ascended=scene.getObjectByName('chao_ling_ascend');
     scene.traverse(o=>{
       if(!o.isSkinnedMesh)return;
       const name=o.material.name;
@@ -78,8 +85,13 @@
       const uniforms=coat?{brush:{value:cloth||(cloth=nap(T))}}:{};
       const mat=new T.ShaderMaterial({name,vertexColors:true,skinning:true,morphTargets:true,transparent:water,
         side:T.FrontSide,opacity:water?.48:1,depthWrite:!water,
-        defines:kid?{[tag]:1,KID:1}:{[tag]:1},vertexShader:vs,fragmentShader:fs,uniforms});
-      if(coat)mat.addEventListener('dispose',()=>cloth?.dispose());
+        defines:kid?{[tag]:1,KID:1}:ascended?{[tag]:1,TIDE:1}:{[tag]:1},vertexShader:vs,fragmentShader:fs,uniforms});
+      if(coat){
+        // 全家福里同屏的多只共用一张微纹理，最后一只离开才释放。
+        coats++;
+        const release=()=>{mat.removeEventListener('dispose',release);if(!--coats){cloth.dispose();cloth=null}};
+        mat.addEventListener('dispose',release);
+      }
       o.material=mat;o.frustumCulled=false;
     });
   }
@@ -94,7 +106,8 @@
   const phases={forepaw_L:0,forepaw_R:.5,hindpaw_L:.742,hindpaw_R:.242};
   function bind(scene,stage) {
     const bones=Object.create(null), rest=new Map(), transforms=new Map(), blinkMeshes=[];
-    const kid=stage==='baby', size=kid?.66:1, stride=kid?.193:.318, rate=kid?.962:.807;
+    const kid=stage==='baby',tall=stage==='ascend';
+    const size=kid?.66:1, stride=kid?.193:tall?.326:.318, rate=kid?.962:.807;
     scene.traverse(n=>{
       if(n.isBone){
         bones[n.name]=n;rest.set(n,n.position.clone());
@@ -189,6 +202,11 @@
       );
       bones.bead.position.y=rest.get(bones.bead).y+size*((.018-.014*w)*drop+.057*bounce+.005*w*Math.sin(2*step-.1));
       bones.bead.position.x=rest.get(bones.bead).x-size*.026*follow;
+      if(tall){
+        // 浪尖轻微起伏，不移动脚下绕铃的涟漪。
+        bones.tide.scale.y=1+.016*drop+.057*bounce-.021*w;
+        bones.tide.rotation.z=.011*drop+.037*follow;
+      }
       const closed=clamp(Math.max(blink,resting,1.63*burst));
       for(const m of blinkMeshes)m.morphTargetInfluences[m.morphTargetDictionary.Blink]=closed;
     }
@@ -213,7 +231,7 @@
           const side=i%2?1:-1,k=(i*17)%7/6;
           const q=clamp((p-.22-(i%3)*.079)/(.466+.096*k));
           const r=size*(.018+.016*k)*Math.sin(pi*q)**.61;
-          dummy.position.set(size*side*(.35+q*(.41+.62*k)),(kid?1.169:1.689)+size*((.16+.2*k)*4*q*(1-q)-q*q*.47),size*(-.52+(.18-.62*k)*q));
+          dummy.position.set(size*side*(.35+q*(.41+.62*k)),(kid?1.169:tall?2.54:1.689)+size*((.16+.2*k)*4*q*(1-q)-q*q*.47),size*(-.52+(.18-.62*k)*q));
           dummy.scale.set(r,r*1.36,r);dummy.rotation.z=side*1.23*(q-.5);
           dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
         }
@@ -224,7 +242,7 @@
     return {bones,legs,pose,animate,spray,stride,rate,phases,support,travel,length};
   }
   const assets = new Map(), pending = new Map(), glb = window.LingPetGLB;
-  const forms = { baby:[1.39,.38], adult:[1.65,.71] };
+  const users = new Map(),forms = { baby:[1.39,.38], adult:[1.65,.71], ascend:[2.03,.54] };
   async function prepare(K,stage) {
     if (!Object.hasOwn(forms,stage)) throw new Error('暂不支持该形态');
     if (assets.has(stage)) return;
@@ -235,65 +253,112 @@
     })().finally(()=>pending.delete(stage)));
     return pending.get(stage);
   }
-  function build(K,stage) {
-    const T=K.THREE,[height,shift]=forms[stage];
+  // 给两个触摸部位各一个随骨骼移动的椭球。一次点击不必逐三角形重算蒙皮，
+  // 水浪、铃铛不截走长按空地打开工具的手势。
+  function touchZones(T,model,head,stage){
+    const inverse=new T.Matrix4(),local=new T.Ray(),sphere=new T.Sphere(new T.Vector3(),1);
+    const scale=stage==='baby'?.65:stage==='ascend'?1.07:1;
+    const zones=[
+      [head,'head',new T.Matrix4().makeScale(.93*scale,.63*scale,1.08*scale).setPosition(0,.22*scale,.13*scale)],
+      [model,'belly',stage==='baby'?new T.Matrix4().makeScale(.56,.44,.67).setPosition(0,.40,-.44)
+        :stage==='adult'?new T.Matrix4().makeScale(.90,.73,1.3).setPosition(0,.7,-.99)
+        :new T.Matrix4().makeScale(1.09,.98,1.22).setPosition(0,.94,-.84)]
+    ];
+    model.raycast=(caster,hits)=>{
+      for(const [bone,part,shape] of zones){
+        inverse.multiplyMatrices(bone.matrixWorld,shape).invert();
+        local.copy(caster.ray).applyMatrix4(inverse);
+        const point=local.intersectSphere(sphere,new T.Vector3());
+        if(!point)continue;
+        point.applyMatrix4(shape).applyMatrix4(bone.matrixWorld);
+        const distance=point.distanceTo(caster.ray.origin);
+        if(distance>=caster.near&&distance<=caster.far)hits.push({object:model,part,distance,point});
+      }
+    };
+  }
+  function build(K,stage,{book=false}={}) {
+    if(!assets.has(stage))throw new Error('潮铃水豚造型未就绪');
+    const T=K.THREE,[height,shift]=forms[stage],tall=stage==='ascend';
     const g=new T.Group(),body=new T.Group(),model=T.SkeletonUtils.clone(assets.get(stage));
     const rig=bind(model,stage);
-    const {head,mouth,jaw,eye_L,eye_R,forepaw_R,bell}=rig.bones;
+    const {head,mouth,jaw,eye_L,eye_R,forepaw_R,bell,tide}=rig.bones;
     const top=new T.Object3D(),box=K.bounds(model),s=height/(box.max.y-box.min.y);
     g.add(body);body.add(model);
     model.position.set(0,-box.min.y*s,shift);
     model.scale.setScalar(s);
-    const skeletons=new Set();
+    const skeletons=new Set(),geometries=new Set();
     model.traverse(o=>{
       if(!o.isSkinnedMesh)return;
-      if(o.material.name==='Bell')o.userData.fx=true;
-      skeletons.add(o.skeleton);
+      if(o.material.name==='Bell'||(tall&&o.material.name==='Water'))o.userData.fx=true;
+      o.raycast=K.noRay;
+      skeletons.add(o.skeleton);geometries.add(o.geometry);
     });
     apply(T,model);
+    if(!book)touchZones(T,model,head,stage);
     top.position.y=box.max.y-head.getWorldPosition(new T.Vector3()).y/s+.16+model.position.y/s; head.add(top);
     const hand=new T.Object3D();hand.position.set(.03,.24,.14);forepaw_R.add(hand);
-    const eyes=[eye_L,eye_R];
-    const distance=rig.travel(rig.length)*rig.stride;
-    const angle=-.68,dir=new T.Vector3(Math.sin(angle),0,Math.cos(angle));
-    let offset=-.5*distance,motion='',t=0,mist=null;
+    // 把宿主的视线输入和真实头骨分开，首领战不会把上一帧的转头叠到下一帧上。
+    const look=new T.Group();head.add(look);
+    const eyes=[eye_L,eye_R],distance=rig.travel(rig.length)*rig.stride;
+    const angle=book&&!tall?-.68:-.47,dir=new T.Vector3(Math.sin(angle),0,Math.cos(angle));
+    let offset=book?-.5*distance:0,motion='',t=0,mist=null,steps=0,pace=0;
     function bookMotion(action){
       if(action===motion||!['walk','probe','shake'].includes(action))return false;
       motion=action;t=0;return true;
     }
     function update(now,dt,ctx={}) {
-      const x=head.rotation.x,y=head.rotation.y,z=head.rotation.z;
+      const {x,y,z}=look.rotation;
       const mouthMove=jaw.rotation.x,blink=1-(eye_L.scale.y-.08)/.92;
-      t+=Math.max(0,dt||0);
+      const elapsed=Math.max(0,dt||0);
+      t+=elapsed;
       const finite=motion==='walk';
-      const cycle=finite?Math.min(rig.length,t*rig.rate):0;
-      const walk=smooth(clamp(Math.min(cycle,rig.length-cycle)/.28));
+      const stroll=!book&&!ctx.sleep&&!ctx.held&&ctx.walkSpeed>0;
+      // 全家福的位移由宿主做；此处只驱动四足，不重复给根节点加位移。
+      pace+=((stroll?1:0)-pace)*Math.min(1,elapsed*12);
+      if(stroll)steps=(steps+elapsed*rig.rate*Math.min(1.8,Math.max(1,ctx.walkSpeed/.45)))%1;
+      const cycle=finite?Math.min(rig.length,t*rig.rate):steps;
+      const walk=finite?smooth(clamp(Math.min(cycle,rig.length-cycle)/.28)):smooth(pace);
       if(finite)offset=rig.travel(cycle)*rig.stride-distance*.5;
-      // 模型沿自身的朝向前进，铃铛不随脚步平移。初次取景时仍用居中的原始包围盒。
       body.rotation.y=angle;
-      g.position.copy(dir).multiplyScalar(offset*s);
+      if(book)g.position.copy(dir).multiplyScalar(offset*s);
       if(stage==='adult')bell.position.set(1.33,.003,-.73-offset);
-      const probe=motion==='probe'?Math.min(1,t/2.05):0;
-      const shake=motion==='shake'?Math.min(1,t/1.55):0;
+      if(tall)bell.position.z=-offset;
+      // 只复用本次出招的动作进度，不设额外时钟或伤害/治疗事件。
+      const cast=ctx.act==='cast'||ctx.act==='lunge'?clamp(ctx.phase||0):0;
+      const probe=motion==='probe'?Math.min(1,t/2.05):ctx.skill==='ambush'?cast:0;
+      const shake=motion==='shake'?Math.min(1,t/1.55):ctx.skill==='tideShake'?cast:0;
       rig.animate(now,{finite,walk,cycle,probe,shake,blink,resting:+!!ctx.sleep,look:motion?0:.65});
       if(!motion){
         head.rotation.x+=Math.max(-.155,Math.min(x,.14));
         head.rotation.y+=Math.max(-.22,Math.min(y,.22));
         head.rotation.z+=Math.max(-.12,Math.min(z,.12));
       }
+      if(tall&&ctx.skill==='tide')tide.scale.y+=.17*Math.sin(pi*cast);
       jaw.rotation.x=Math.min(.09,mouthMove*.18);
       if(shake>.22&&shake<.95&&!mist)mist=rig.spray(T);
       mist?.update(shake);
       if(probe===1||shake===1||cycle===rig.length)motion='';
     }
+    users.set(stage,(users.get(stage)||0)+1);
+    let disposed=false;
     g.userData.dispose=()=>{
-      mist?.dispose();
+      if(disposed)return;
+      disposed=true;mist?.dispose();
       skeletons.forEach(x=>x.dispose());
       model.traverse(o=>{if(o.isSkinnedMesh)o.material.dispose()});
+      users.set(stage,users.get(stage)-1);
+      if(!users.get(stage))geometries.forEach(x=>x.dispose());
     };
-    return {g,body,head,mouth,jaw,eyes,top,hand,update,bookMotion,get bookBusy(){return !!motion},
+    return {g,body,head:look,mouth,jaw,eyes,top,hand,update,bookMotion:book?bookMotion:undefined,get bookBusy(){return !!motion},
       wings:[],blush:[],tail:null,crest:null,centerY:height*.46,headDown:.14,lookK:.40,
-      footprint:height*.78,localBreathing:true};
+      footprint:height*.78,localBreathing:true,walkYaw:angle,forwardYaw:angle,modelHeight:height,
+      walkPace:rig.stride*rig.rate*s,bouncy:.54,arenaBounce:.68};
   }
-  window.LingPets.chaoling={name:'潮铃水豚',prepare,build};
+  const pets=window.LingPets=window.LingPets||{};
+  pets.chaoling={
+    label:'潮铃水豚',name:'潮铃',element:'水',voice:{pitch:1160,type:'sine'},
+    egg:{shell:0xc0e8d3,spot:0x58ab99,glow:0xffe6a3},
+    hatchLine:'叮咚，潮铃水豚来蹭蹭你的手心。',
+    prepare,build
+  };
 })();

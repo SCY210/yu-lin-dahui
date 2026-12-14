@@ -19,7 +19,8 @@ export const moveElementSince=52;
 export const shanhaiCollectionSince=54;
 export {shanhaiWaterSince,shanhaiTrialWaterSince};
 export const arceusOpeningSince=56;
-export const battleRulesVersion=Math.max(shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince);
+export const chaolingSince=58;
+export const battleRulesVersion=Math.max(shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince);
 export const arceusStonePower=.85;
 /** 商店正式版按幼崽、成年、化形校准到老珍稀一档，演武试用新招保留演武数值。 */
 const shanhaiCollectionPower:Record<ShanhaiKind,readonly [number,number,number]>={
@@ -462,6 +463,7 @@ export const lean:Record<PetKind,{atk:number;def:number;spd:number;hp:number}>={
  qilin:{atk:1.18,def:1.1,spd:0.92,hp:1.03},
  feifei:{atk:1.04,def:.984,spd:1.048,hp:1.035},
  starDeer:{atk:1.12,def:1,spd:0.99,hp:1},
+ chaoling:{atk:1,def:1.04,spd:0.98,hp:1.06},
  tiger:{atk:1.08,def:0.95,spd:1.08,hp:0.97},
  turtle:{atk:0.9,def:1.2,spd:0.85,hp:1.1},
  kun:{atk:1,def:1,spd:1.05,hp:1},
@@ -496,6 +498,7 @@ export const power:Record<PetKind,[number,number,number]>={
  feiyue:[0.819,1.108,1.221],
  feifei:[1,1,1],
  starDeer:[0.94,0.95,0.933],
+ chaoling:[1,1,1],
  puni:[1,1,1],qing:[0.959,1.097,1.041],fire:[0.904,0.986,0.904],water:[0.993,1.029,0.891],dragon:[1.001,1.043,0.941],phoenix:[0.814,0.999,0.914],qilin:[0.94,0.95,0.933],tiger:[0.814,0.863,0.895],turtle:[0.919,0.766,0.771],kun:[0.71,0.721,0.758],axolotl:[1.011,0.94,0.85],duck:[0.97,1.015,1.005],moon:[0.847,0.822,0.81],fairy:[1,1,1],psyduck:[1,1,1],arceus:[0.94,0.95,0.933],pikachu:[1.001,1.043,0.941],wolf:[0.71,0.721,0.758],panda:[0.919,0.766,0.771],leopard:[0.814,0.863,0.895],baize:[0.814,0.999,0.914]};
 /** 攻击系数从某一版规则起改了的种类：樱冠六角 v8 换了新技能，按新技能重调（2026-12-11 宗主）；v12 透明免伤回血以后攻击调低，
  * 让同品阶胜率约七成（宗主要求）；密探灵鸭 v13 加强到对同品阶珍稀灵宠平均约 55%（亲密 Lv.5–30，2026-12-11 宗主：比珍稀灵宠强一点）。
@@ -518,6 +521,7 @@ export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,num
  feifei:[{since:feifeiSince,p:[.839,1.056,1.335]}],
  // 星穗灵鹿在 v56 加入，沿用同系珍稀的基础模板；独立存入当期强度，不改变任何旧宠系数。
  starDeer:[{since:56,p:[1.08,1.14,1.221]}],
+ chaoling:[{since:chaolingSince,p:[0.93,1.12,1.3]}],
  qilin:[{since:16,p:[1.022,1.092,1.229]},{since:19,p:[0.998,1.09,1.221]}],
  tiger:[{since:16,p:[0.924,1,1.127]},{since:19,p:[0.918,1,1.15]}],
  turtle:[{since:16,p:[1.022,0.894,1.017]},{since:19,p:[0.997,0.906,1.037]}],
@@ -619,7 +623,7 @@ export const petDefense=(kind:PetKind,stage:FightStage,level:number)=>stageStats
 export const petStats=(kind:PetKind,stage:FightStage,level:number,defense?:number,nature?:NatureId)=>{const s=side({kind,stage,level,hp:0,max:0,defense,nature},battleRulesVersion);return {atk:Math.round(s.atk*10),def:Math.round(s.def*10),hp:petMaxHp(kind,stage,level)}};
 
 export type PuniSealId='seal_void'|'seal_element'|'seal_energy'|'seal_life'|'seal_cycle'|'seal_eternal'|'seal_purity';
-export type SkillId=FeifeiMove|ScrollId|MythMove|'reveal'|'siphon'|'edict'|ArtId|PuniSealId|'basic'|'gust'|'spin'|'tailwind'|'spark'|'foxfire'|'kindle'|'veil'|'surge'|'nourish'|'claw'|'flash'|'roar'|'thunder'|'plume'|'cry'|'rebirth'|'butt'|'jade'|'quake'|'bliss'|'pat'|'bubble'|'regen'|'tide'|'peck'|'lurk'|'ambush'|'feint'|'swipe'|'rend'|'howl'|'storm'|'slam'|'shell'|'coil'|'mountain'|'flap'|'soar'|'swallow'|'nine'|'lull'|'mend'|'fullmoon'|'bubbleshot'|'heart'|'zap'|'laser'|'breeze'|'ember'|'scale'|'crouch';
+export type SkillId=FeifeiMove|ScrollId|MythMove|'tideShake'|'reveal'|'siphon'|'edict'|ArtId|PuniSealId|'basic'|'gust'|'spin'|'tailwind'|'spark'|'foxfire'|'kindle'|'veil'|'surge'|'nourish'|'claw'|'flash'|'roar'|'thunder'|'plume'|'cry'|'rebirth'|'butt'|'jade'|'quake'|'bliss'|'pat'|'bubble'|'regen'|'tide'|'peck'|'lurk'|'ambush'|'feint'|'swipe'|'rend'|'howl'|'storm'|'slam'|'shell'|'coil'|'mountain'|'flap'|'soar'|'swallow'|'nine'|'lull'|'mend'|'fullmoon'|'bubbleshot'|'heart'|'zap'|'laser'|'breeze'|'ember'|'scale'|'crouch';
 export type Skill={id:SkillId;name:string;effect:string;cd:number};
 const sk=(id:SkillId,name:string,effect:string,cd=3):Skill=>({id,name,effect,cd});
 /** 玄武和熊猫共用 shell。只调整玄武，旧战报和进行中的约战仍按开战版本结算。 */
@@ -629,6 +633,8 @@ export const shellTurns=(kind:PetKind,v:number)=>kind==='turtle'&&v>=turtleTuneS
 const tigerTune={since:36,charge:1.6,shenlei:0.85} as const;
 const tunedTiger=(kind:PetKind|undefined,v:number)=>kind==='tiger'&&v>=tigerTune.since;
 export const chargeMultiplier=(kind:PetKind,v:number)=>tunedTiger(kind,v)?tigerTune.charge:2;
+const tideShakeHeal=.1;
+const tideShakeEffect=(heal:boolean)=>'半血及以下首次用这招打出伤害时，灼烧或中毒少一跳'+(heal?'，回复气血上限的 '+Math.round(tideShakeHeal*100)+'%':'');
 /** The four moves of each pet: the first two as a baby, the third once grown, the last once ascended. */
 const formerArceus:[Skill,Skill,Skill,Skill]=[
  sk('butt','撞击','普通攻击',0),sk('jade','宇宙力量','防御 +40% 三回合'),sk('quake','制裁光砾','伤害 ×1.5'),sk('bliss','自我再生','两回合受伤减半，回复 15% 气血',4),
@@ -650,6 +656,11 @@ export const petSkills:Record<Exclude<PetKind,ShanhaiKind>,[Skill,Skill,Skill,Sk
  phoenix:[sk('basic','啄击','普通攻击',0),sk('plume','焰羽','伤害 ×1.4'),sk('cry','凤鸣','伤害 ×0.6，对方攻击 −20% 三回合'),sk('rebirth','涅槃','本场第一次倒下时以 40% 气血复活（自动）',99)],
  feifei:feifeiSkills,
  starDeer:[sk('butt','角触','普通攻击',0),sk('jade','苔衣','防御 +40% 三回合'),sk('quake','踏星','伤害 ×1.5'),sk('bliss','穗光','两回合受伤减半，回复 15% 气血',4)],
+ chaoling:[
+  sk('basic','蹭蹭','普通攻击',0),
+  sk('ambush','探头碰','对方还没出过手或上一招落空时伤害 ×1.8，否则 ×1'),
+  sk('tideShake','抖抖水','伤害 ×1.25。'+tideShakeEffect(true)),
+  sk('tide','潮铃回响','伤害 ×1.8',4)],
  qilin:[sk('butt','顶撞','普通攻击',0),sk('jade','玉甲','防御 +40% 三回合'),sk('quake','地鸣','伤害 ×1.5'),sk('bliss','祥瑞','两回合受伤减半，回复 15% 气血',4)],
  tiger:[sk('swipe','虎扑','普通攻击',0),sk('rend','裂空爪','伤害 ×1.2，会心几率翻倍'),sk('crouch','虎踞',`两回合受伤减半，下一击 ×${tigerTune.charge}`),sk('storm','雷霆虎魄','连击 3 次，每次 ×0.6',4)],
  turtle:[sk('slam','甲撞','普通攻击',0),sk('shell','玄甲','到下一招前受伤减半，第一回合抢先'),sk('coil','玄蛇缠','伤害 ×1.1，中毒 3 回合'),sk('mountain','镇岳','伤害 ×1.5，防御 +40% 三回合',4)],
@@ -821,7 +832,7 @@ export const artTierSince=24;
  * 同稀有度互打）：耐打或会复活的灵宠能多放几次秘术，靠特色技能的灵宠带秘术要让出技能，不调的话强弱会大洗牌。宗主选了折中：
  * 往不带秘术时的强弱调，但系数只在 0.8～1.25 之间，秘术对每种灵宠都还是高一档。赤霞灵凰另外削到 0.6（宗主：会复活，带满秘术
  * 仍太强）：同稀有度平均胜率约 73%→57%，和白虎、鲲鹏相当。没列的是 1。 */
-export const artKindFactor:Partial<Record<PetKind,number>>={pixiu:.83,qiongqi:.87,taotie:.86,xiezhi:.91,zhulong:.925,fuzhu:0.82,bifang:1.25,dijiang:1.16,qing:0.98,fire:1.25,water:0.82,dragon:1.2,phoenix:0.6,qilin:0.8,feifei:.97,starDeer:0.9,turtle:0.81,kun:1.16,axolotl:1.25,duck:1.25,moon:1.11,fairy:1.25,psyduck:1.25,pikachu:1.2,wolf:1.13,panda:0.8,leopard:1.25,baize:0.8};
+export const artKindFactor:Partial<Record<PetKind,number>>={pixiu:.83,qiongqi:.87,taotie:.86,xiezhi:.91,zhulong:.925,fuzhu:0.82,bifang:1.25,dijiang:1.16,qing:0.98,fire:1.25,water:0.82,dragon:1.2,phoenix:0.6,qilin:0.8,feifei:.97,starDeer:0.9,chaoling:0.875,turtle:0.81,kun:1.16,axolotl:1.25,duck:1.25,moon:1.11,fairy:1.25,psyduck:1.25,pikachu:1.2,wolf:1.13,panda:0.8,leopard:1.25,baize:0.8};
 /** 玄武不动明王（v30，2026-12-12 宗主：玄武有点强）：成年只有一个秘术位，玄甲和不动明王轮着放，几乎每招都受伤减半，再加不动明王
  * 回的四成气血，成年玄武（和照它做的竹灵熊猫）带上它，模拟里对同档最优携带约 73%，只输阿尔宙斯。从 v30 起这两种成年时的不动明王
  * 回血另按这里的系数（化形以后不带玄甲，原来就不强，不改）。 */
@@ -886,7 +897,7 @@ export const skillGrowth={since:22,old:{dmg:0.03,heal:0.06},step:0.05,guardHeal:
 /** Per-kind factor on skillGrowth.step (v22), tuned by simulation (化形 Lv.20, every kind against every other): all moves
  * at Lv.5 against the field at Lv.1 wins about 22 points more often than at Lv.1, alike for every kind, and with every
  * kind at Lv.5 each wins about as often as with every kind at Lv.1, so training does not reshuffle who is strong. Kinds that heal or guard a lot get less. */
-export const skillGrowthKind:Partial<Record<PetKind,number>>={fuzhu:0.55,bifang:1.1,dijiang:0.9,qing:0.8,fire:1.1,water:0.55,dragon:0.8,phoenix:0.8,qilin:0.5,starDeer:0.5,tiger:0.7,turtle:0.7,kun:0.9,axolotl:0.85,duck:0.95,moon:0.75,fairy:0.75,psyduck:0.55,arceus:0.65,pikachu:0.8,wolf:0.85,panda:0.65,leopard:0.7,baize:0.75};
+export const skillGrowthKind:Partial<Record<PetKind,number>>={fuzhu:0.55,bifang:1.1,dijiang:0.9,qing:0.8,fire:1.1,water:0.55,dragon:0.8,phoenix:0.8,qilin:0.5,starDeer:0.5,chaoling:1.1,tiger:0.7,turtle:0.7,kun:0.9,axolotl:0.85,duck:0.95,moon:0.75,fairy:0.75,psyduck:0.55,arceus:0.65,pikachu:0.8,wolf:0.85,panda:0.65,leopard:0.7,baize:0.75};
 export const skillGrowthOf=(kind:PetKind|undefined,v:number=battleRulesVersion)=>kind==='baize'&&v>=baizeAtlas.since?{dmg:baizeAtlas.growth,heal:0}:v>=skillGrowth.since?{dmg:skillGrowth.step*(kind?skillGrowthKind[kind]??1:1),heal:skillGrowth.step*(kind?skillGrowthKind[kind]??1:1)}:skillGrowth.old;
 export const skillDamageFactor=(level:number,v:number=battleRulesVersion,kind?:PetKind)=>1+skillGrowthOf(kind,v).dmg*(lvClamp(level)-1);
 export const skillHealFactor=(level:number,v:number=battleRulesVersion,kind?:PetKind)=>1+skillGrowthOf(kind,v).heal*(lvClamp(level)-1);
@@ -1005,9 +1016,17 @@ export const ruleFor=(f:Pick<Fighter,'sheet'>,id:SkillId,v:number)=>v>=studioSin
 export const designedPower=(rule:Design|undefined,lv:number,base:number|undefined)=>damageAt(rule,lv)??base;
 /** 原招的直接回复和吸血分开结算，按实际回复的合计数显示。 */
 export function originalRecovery(me:Side,foe:Side,id:SkillId,lv:number,v:number,rule:Design|undefined,
- art:ReturnType<typeof artPower>|undefined,hpBefore:number,hits:NonNullable<BattleStep['hits']>,step:{heal?:number}){
- const share=healAt(rule,lv)??art?.heal??moveHealShare(id,lv,v,me.f.kind);
+ art:ReturnType<typeof artPower>|undefined,hpBefore:number,hits:NonNullable<BattleStep['hits']>,step:{heal?:number;note?:string}){
  const priorHeal=id==='ffEase'?(step.heal??0):0,before=me.hp;
+ // 按每只灵宠的对战状态记一次，换下再上不重置。未造成伤害、整招改写都不消耗。
+ const shake=id==='tideShake'&&me.f.kind==='chaoling'&&v>=chaolingSince&&!rule?.replace&&!me.shookWater&&before>0&&before*2<=me.f.max&&hits.some(h=>h.damage>0);
+ if(shake){
+  me.shookWater=true;
+  const reduced=me.burn>0;
+  if(reduced)me.burn--;
+  step.note=[step.note,'潮铃轻响',reduced?(me.burnBy==='coil'?'中毒':'灼烧')+'少一跳':''].filter(Boolean).join('，');
+ }
+ const share=healAt(rule,lv)??art?.heal??(shake?tideShakeHeal:moveHealShare(id,lv,v,me.f.kind));
  if(share!==undefined){
   const n=bodyOf(me.f)*share;
   me.hp=Math.min(me.f.max,me.hp+Math.round(art?wiltHeal(me,n):n));
@@ -1047,6 +1066,7 @@ function retainedEffect(s:Skill,rule:Design,f:Pick<Fighter,'kind'|'stage'>|undef
   case 'shell':case 'veil':case 'lurk':case 'crouch':case 'tailwind':return s.effect;
   case 'soar':return fox?'留下幻影：到下一招前受伤减半，必定魅惑对方（接下来两次出招各 '+pct(foxCharm.odds)+'% 神魂颠倒、什么也做不了，还被吸走 '+pct(foxCharm.drain)+'% 气血）':'躲开对方下一次攻击';
   case 'lull':case 'cry':return (fox?'必定魅惑对方，':'')+'对方攻击 −20% 三回合';
+  case 'tideShake':return tideShakeEffect(rule.heal===undefined);
   case 'tide':return fox?'打被魅惑的对方伤害 +'+pct(foxCharm.charmed-1)+'%':'';
   case 'nine':case 'gust':case 'fullmoon':return v<pvpInitiativeSince?'第一回合抢先出手':'';
   case 'breeze':return '到下一招前受伤减半'+(v<pvpInitiativeSince?'，第一回合抢先':'');
@@ -1129,6 +1149,7 @@ export function castDesigned(rule:Design,me:Side,foe:Side,id:SkillId,lv:number,v
 
 /** One pet in a fight; 约战 (lib/domain/pet-duel-rules.ts) uses the same. */
 export type Side={worry?:Worry;/** v53：开战时已携带对应本命招才有，旧战报、首领战没有。 */wardUses?:number;myth?:MythState;f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
+ shookWater?:true;
  dodge:boolean;dodgeOdds:number;foiled:boolean;charged:boolean;stunned:boolean;/** 玄冰封只管战报文字。 */iced?:boolean;reborn:boolean;lastHit:boolean;acted:boolean;/** v26 上次攻击落空。 */missed?:boolean;/** 性格加的会心几率（v18） */critUp:number;/** 变透明用过了 */cleared?:boolean;/** 还透明几回合（v12，clearImmune） */clear?:number;/** 樱华蚀愈还剩几回合（v35，wiltRule） */wilt?:number;
  insight?:number;/** v48 创世碑已定下的战斗属性，独立于图鉴和存档。 */plate?:ArceusPlate;plateReady?:true;arceusRegenTurns?:number;/** 被九尾魅惑：还剩几次出招（v41，foxCharm） */charm?:number;
  puni?:{shield:boolean;entered:boolean;memory:PuniMemory};puniBlocked?:boolean};
@@ -1205,7 +1226,7 @@ export function side(f:Fighter,v:number,options?:{raid?:true;scrolls?:typeof scr
 }
 /** 性格 counts from this version of the rules on. */
 export const natureSince=18;
-export const damaging:Partial<Record<SkillId,number>>={...feifeiPower,...mythPower,reveal:1.55,siphon:1.35,edict:2.1,basic:1,claw:1,butt:1,pat:1,peck:1,gust:1.2,spin:0.7,tailwind:1,spark:0.9,foxfire:1.6,kindle:1,surge:1.5,flash:1.1,roar:1.7,thunder:1.7,plume:1.4,cry:0.6,quake:1.5,bubble:0.8,tide:1.8,ambush:1.8,feint:0.8,swipe:1,slam:1,flap:1,rend:1.2,howl:1.3,storm:0.6,coil:1.1,mountain:1.5,soar:0.6,swallow:1.3,nine:1.7,lull:0.8,fullmoon:1.5,bubbleshot:1,heart:1.2,zap:1.5,laser:1.9};
+export const damaging:Partial<Record<SkillId,number>>={...feifeiPower,...mythPower,tideShake:1.25,reveal:1.55,siphon:1.35,edict:2.1,basic:1,claw:1,butt:1,pat:1,peck:1,gust:1.2,spin:0.7,tailwind:1,spark:0.9,foxfire:1.6,kindle:1,surge:1.5,flash:1.1,roar:1.7,thunder:1.7,plume:1.4,cry:0.6,quake:1.5,bubble:0.8,tide:1.8,ambush:1.8,feint:0.8,swipe:1,slam:1,flap:1,rend:1.2,howl:1.3,storm:0.6,coil:1.1,mountain:1.5,soar:0.6,swallow:1.3,nine:1.7,lull:0.8,fullmoon:1.5,bubbleshot:1,heart:1.2,zap:1.5,laser:1.9};
 /** Moves that hit more than once, and how often. */
 export const hitsOf:Partial<Record<SkillId,number>>={spin:2,storm:3};
 /** 涅槃: the share of 气血 it rises with; more from v10, where fights with the new heal-or-guard moves last longer. */

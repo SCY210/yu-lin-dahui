@@ -70,18 +70,27 @@ test('待加载脚本复用请求；快速换宠、换形态和旧请求失败�
  assert.deepEqual(built,['化形','成年']);
 });
 
-test('潮铃水豚只在图鉴的只读状态中装载，幼崽、成年共用脚本，不加载化形或蛋',async()=>{
- const live=stage('chaoling');live.send('chaoling','自养');assert.equal(live.tags.length,0);
- const {tags,send,loaded,built,reports}=stage('chaoling',true);
- for(const form of ['egg','ascend'])send('chaoling',form,origin,undefined,form);
+test('潮铃水豚正式灵蛋与三形态共用脚本；图鉴仍拒绝灵蛋和非只读状态',async()=>{
+ const src='pets/chaoling.js?v=20261213plush1&chaoling=20261214tide3';
+ const live=stage('chaoling');
+ assert.equal(live.tags[0].href,src);
+ live.send('chaoling','灵蛋',origin,undefined,'egg');
+ assert.equal(live.tags[1].src,src);live.loaded(1,'chaoling');await settle();
+ live.send('chaoling','自养',origin,undefined,'ascend');
+ assert.deepEqual(live.built,['灵蛋','自养']);assert.equal(live.tags.length,2);
+ for(const page of ['desk','garden','arena','raid','tarn']){
+  assert.ok(readFileSync('public/lingchong/'+page+'.html','utf8').includes('&chaoling=20261214tide3'),page);
+ }
+ const {tags,send,loaded,built,reports}=stage('',true);
+ for(const form of ['egg','other'])send('chaoling',form,origin,undefined,form);
  send('chaoling','非访客',origin,undefined,'adult',false);
  assert.equal(tags.length,0);
- assert.deepEqual(reports.map(m=>m.id),['egg','ascend','非访客']);
+ assert.deepEqual(reports.map(m=>m.id),['egg','other','非访客']);
  send('chaoling','成年',origin,undefined,'adult');
- assert.deepEqual(tags.map(n=>n.src),['pets/chaoling.js?v=20261213plush1&chaoling=20261214walk2']);
+ assert.deepEqual(tags.map(n=>n.src),[src]);
  loaded(0,'chaoling');await settle();send('chaoling','幼崽');
  send('chaoling','化形',origin,undefined,'ascend');await settle();
- assert.deepEqual(built,['成年','幼崽']);assert.equal(tags.length,1);
+ assert.deepEqual(built,['成年','幼崽','化形']);assert.equal(tags.length,1);
 });
 
 test('切宠先交接旧照顾，断网可重试，切回空巢后迟到的模型不覆盖',async()=>{

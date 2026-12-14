@@ -31,7 +31,7 @@ async function loadModels() {
   try {
     await Promise.all([...new Set(kinds)].map(k=>window.LingShanhaiModel?.has(k)?window.LingShanhaiModel.ensure(k):
       new Promise((resolve,reject)=>{
-        const node=document.createElement('script');node.src='pets/'+k+'.js?v=20261213plush1' + (k === 'moon' ? '&moon=2' : '');
+        const node=document.createElement('script');node.src='pets/'+k+'.js?v=20261213plush1' + (k === 'moon' ? '&moon=2' : k === 'chaoling' ? '&chaoling=20261214tide3' : '');
         node.onload=resolve;node.onerror=reject;document.head.appendChild(node);
       })));
     await start();
@@ -785,7 +785,7 @@ async function start() {
       B.jaw.rotation.x = p.act === 'lunge' || p.act === 'cheer' || p.act === 'cast' ? 0.35 : 0;
       B.wings.forEach(w => { w.rotation.z = w.userData.s * ((B.hover ? 0.42 : 0.06) + flap * 0.9); });
       if (B.tail) B.tail.rotation.y = Math.sin(now * 2.4 + p.dir) * 0.15;
-      if (B.update) B.update(now, dt, { hop, sleep: p.down, pet: false, act: p.act, skill:p.skill, mood: null });
+      if (B.update) B.update(now, dt, { hop, sleep: p.down, pet: false, act: p.act, skill:p.skill, phase:p.act?(now-p.t0)/p.dur:0, mood: null });
       /* glowing (回血) or flashing (struck): only walk the model when the glow changes, not every frame standing still */
       const em = p.glow * 0.5 + p.flash * 1.2;
       if (em !== p.em) { p.em = em; B.g.traverse(o => { if (o.material && o.material.emissive && o.userData.baseEm === undefined) o.userData.baseEm = o.material.emissiveIntensity || 0;

@@ -264,14 +264,19 @@ try{
  await press('预览阿尔宙斯形态');assert.ok(page().includes('三个阶段保留同一原形'));await press('关闭形态预览');
  await press('限定预览');assert.ok(page().includes('不计入收藏')&&button('预览蚀日帝江形态')&&button('预览绯月九尾形态'));
  const chaoling=button('预览潮铃水豚形态');
- assert.ok(chaoling&&text(chaoling).includes('仅供鉴赏')&&!/灵蛋|赠送|速度/.test(text(chaoling)));
+ assert.equal(buttons().filter(b=>b.props['aria-label']==='预览潮铃水豚形态').length,1);
+ assert.ok(chaoling&&text(chaoling).includes('水 · 宗主赠送灵蛋')&&text(chaoling).includes('基础速度 9.800'));
+ assert.deepEqual(chaoling.findAllByType('img').map(x=>x.props.src),['baby','adult','ascend'].map(s=>'/lingchong/icons/chaoling-'+s+'-w2.webp'));
  await press('预览潮铃水豚形态');
  assert.equal(stages().length,1);const chaolingStage=stages()[0];
- assert.match(chaolingStage.props.src,/stage\.html\?book=1&chaoling=/);
- assert.ok(radios()[1].props.checked&&radios()[2].props.disabled&&!radios()[2].props.onChange);
+ assert.equal(chaolingStage.props.src,'/lingchong/stage.html?book=1&chaoling=20261214tide3');
+ assert.match(page(),/限定灵宠 · 宗主赠送灵蛋/);
  for(const label of ['走几步','探头','抖抖水'])assert.ok(button(label).props.disabled,'模型未显示前不触发动作');
- await act(()=>radios()[0].props.onChange());assert.equal(stages()[0],chaolingStage);
- assert.ok(chaolingStage.props.title.includes('幼崽')&&page().includes('暂未开放'));
+ for(const [index,name] of ['幼崽','成年','化形'].entries()){
+  if(index)await act(()=>radios()[index].props.onChange());
+  assert.equal(stages()[0],chaolingStage);assert.ok(radios()[index].props.checked&&chaolingStage.props.title.includes(name));
+  assert.ok(!radios()[index].props.disabled&&!page().includes('暂未开放'));
+ }
  await press('关闭形态预览');assert.equal(stages().length,0);
  assert.ok(text(button('预览忘忧朏朏形态')).includes('水风 · 仅宗主赠予'));
  await press('预览忘忧朏朏形态');
@@ -281,7 +286,7 @@ try{
  await press('关闭形态预览');
  const deer=button('预览星穗灵鹿形态');
  assert.ok(deer&&text(deer).includes('土 · 宗主赠送灵蛋'));
- assert.ok(!page().replace('宗主赠送灵蛋','').includes('灵蛋')&&!button('预览阿尔宙斯形态'));
+ assert.ok(!page().replaceAll('宗主赠送灵蛋','').includes('灵蛋')&&!button('预览阿尔宙斯形态'));
  await press('预览星穗灵鹿形态');
  assert.match(page(),/限定灵宠 · 宗主赠送灵蛋/);
  assert.equal(stages().length,1);assert.equal(stages()[0].props.src,'/lingchong/stage.html?book=1');
@@ -373,6 +378,13 @@ try{
   assert.ok(forms.at(-1).description.includes('从孵化巢放回仓库'));
   await mount(data({items:lineup.slice(0,3),eggs:[],storage:Array.from({length:20},(_,i)=>({...spare,id:'full'+i})),canClaim:true}));
   assert.ok(button('仓库已满').props.disabled,'no room for a free egg');}
+ // 潮铃水豚走普通的仓库和背包流程。宗主赠蛋不提供卖出操作。
+ {const egg=pet({kind:'chaoling',name:'潮铃',source:'gift',hatch:3});
+  await mount(data({eggs:[egg],storage:[egg],nest:egg.id}));await showTab('仓库');
+  assert.match(page(),/潮铃水豚/);assert.ok(!button('卖掉')&&!button('换入背包'));
+  assert.ok(renderer.root.findAll(n=>n.type==='span'&&n.props.style?.background==='#c0e8d3').length);
+  await mount(data({items:[{...egg,stage:'ascend',inNest:false,level:25}]}));
+  assert.match(page(),/潮铃/);assert.ok(renderer.root.findAllByType('img').some(x=>x.props.src==='/lingchong/icons/chaoling-ascend-w2.webp'));}
  // The tabs: 背包 first; 斗法 only with battle data; the shop always.
  const fighter=pet({stage:'baby',carried:true,games:3,level:1,affinity:10});
  const battle=f=>({pets:{e1:{hp:40,max:60,full:3600000,wounded:false,spirit:false,wins:1,losses:0}},opponents:[{playerId:'B',name:'阿B',kind:'qilin',stage:'adult',level:3,hp:80,max:100,wounded:false,tired:false,busy:false}],

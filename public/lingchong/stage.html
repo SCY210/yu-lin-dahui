@@ -112,7 +112,8 @@ const stageSources = new Map([
   ['puni', 'pets/puni.js?v=20261213plush1'],
   ['feiyue', 'pets/feiyue.js?v=20261213plush1'],
   ['starDeer', 'pets/starDeer.js?v=1'],
-  ['feifei', 'pets/feifei.js?v=20261213plush1']
+  ['feifei', 'pets/feifei.js?v=20261213plush1'],
+  ['chaoling', 'pets/chaoling.js?v=20261213plush1&chaoling=20261214tide3']
 ]);
 const firstSource = stageSources.get(window.frameElement?.dataset.petKind);
 if (firstSource) {
@@ -467,7 +468,8 @@ async function buildPet(forBook = false) {
   try {
     if (modelLoading) await pet.prepare(K, stg);
     if (epoch !== buildEpoch) return false;
-    const next = !pet ? buildEgg(null) : stg === 'egg' ? buildEgg(pet) : pet.build(K, stg, cur.kind==='axolotl' ? {high:true} : undefined);
+    const options = cur?.kind==='axolotl' ? {high:true} : cur?.kind==='chaoling' ? {book:forBook} : undefined;
+    const next = !pet ? buildEgg(null) : stg === 'egg' ? buildEgg(pet) : pet.build(K, stg, options);
     next.empty = !pet; attachPet(next, forBook);
     A.lastInteraction = clock();
     modelLoading = false; loading.style.display = 'none'; ui(); kick();
@@ -1000,7 +1002,7 @@ const modelScripts = new Map();
 function loadStageKind(kind) {
   if (PETS[kind]) return Promise.resolve();
   if (window.LingShanhaiModel?.has(kind)) return window.LingShanhaiModel.ensure(kind);
-  const src = bookPreview && kind === 'chaoling' ? 'pets/chaoling.js?v=20261213plush1&chaoling=20261214walk2' : stageSources.get(kind);
+  const src = stageSources.get(kind);
   if (!src) return Promise.reject(new Error('未知灵宠'));
   if (!modelScripts.has(kind)) {
     const job = new Promise((resolve, reject) => {
@@ -1023,10 +1025,9 @@ addEventListener('message', e => {
   }
 });
 async function receiveState(d) {
-  // 鉴赏造型不进正式名录、照顾流程，也不通过通用换形入口请求未开放形态。
-  if (d.pet?.kind === 'chaoling' && (!bookPreview || d.visitor !== true || !['baby','adult'].includes(d.pet.stage))) {
-    if (bookPreview) toParent({type:'lc:unavailable', id:d.pet.id});
-    return;
+  // 图鉴只接收同源只读预览。无效形态不发起脚本、模型或照顾请求。
+  if (bookPreview && (d.visitor !== true || !['baby','adult','ascend'].includes(d.pet?.stage))) {
+    toParent({type:'lc:unavailable', id:d.pet?.id}); return;
   }
   const generation = ++stateGeneration, kind = d.pet?.kind;
   if (kind && !PETS[kind]) {
@@ -1048,7 +1049,7 @@ async function receiveState(d) {
   }
   if (generation !== stateGeneration) return;
   const next = d.pet && PETS[kind] ? Object.assign({ care: {} }, d.pet) : null;
-  if (bookPreview && (!d.visitor || !next || !['baby','adult','ascend'].includes(next.stage))) {
+  if (bookPreview && !next) {
     toParent({ type:'lc:unavailable', id:d.pet?.id }); return;
   }
   if (next) next.fruitCap = Math.max(CARE_MAX.fruit, next.care.fruit || 0) + Math.max(0, Math.floor(Number(next.fruits) || 0));

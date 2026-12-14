@@ -92,7 +92,7 @@ function loadKind(kind) {
       window.LingShanhaiModel.ensure(kind).then(()=>resolve(window.LingPets?.[kind]||null),()=>resolve(null));
       return;
     }
-    const s = document.createElement('script'); s.src = 'pets/' + kind + '.js' + VER + (kind === 'moon' ? '&moon=2' : '');
+    const s = document.createElement('script'); s.src = 'pets/' + kind + '.js' + VER + (kind === 'moon' ? '&moon=2' : kind === 'chaoling' ? '&chaoling=20261214tide3' : '');
     s.onload = () => resolve((window.LingPets && window.LingPets[kind]) || null); s.onerror = () => resolve(null);
     document.head.appendChild(s);
   }));
@@ -256,7 +256,7 @@ function animate(x, now, dt) {
     if (x.target) {
       tmp.copy(x.target).sub(x.root.position); tmp.y = 0; const d = tmp.length();
       if (d < 0.03) { x.target = null; x.restUntil = now + rnd(3, 9); }
-      else { const step = Math.min(d, dt * 0.45 * layout.h); x.root.position.addScaledVector(tmp.normalize(), step); moving = true; x.face = Math.atan2(tmp.x, tmp.z); }
+      else { const step = Math.min(d, dt * (B.walkPace ? B.walkPace*x.scale : .45*layout.h)); x.root.position.addScaledVector(tmp.normalize(), step); moving = true; x.face = Math.atan2(tmp.x, tmp.z); }
     }
   } else if (x.root.position.distanceTo(x.home) > 0.02) { x.root.position.lerp(x.home, Math.min(1, dt * 2)); }
   /* keep a little room between neighbours */

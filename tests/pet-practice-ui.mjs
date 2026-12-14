@@ -56,6 +56,10 @@ try{
  await change('形态','ascend');await click('重置配招');assert.ok(button('四海倒悬'));
  await change('对手第1位选择灵宠','feifei');
  for(const name of ['踏雪','藏忧','解忧','一梦无忧','寄忧','尾护'])assert.ok(page().includes(name),name);
+ await change('对手第1位选择灵宠','chaoling');
+ assert.equal(input('对手第1位选择灵宠').props.value,'chaoling');
+ for(const name of ['蹭蹭','探头碰','抖抖水','潮铃回响'])assert.ok(page().includes(name),name);
+ assert.ok(page().includes('水系')&&page().includes('气血上限的 10%'));
  await change('对手第1位选择灵宠','starDeer');
  assert.equal(input('对手第1位选择灵宠').props.value,'starDeer');
  for(const name of ['角触','苔衣','踏星','穗光'])assert.ok(page().includes(name),name);

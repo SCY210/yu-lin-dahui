@@ -10,11 +10,8 @@ import './pet-book-forms.css';
 type Entry=(typeof petCatalog)[number];
 const forms=['baby','adult','ascend'] as const;
 type Form=typeof forms[number];
-type Preview={kind:BattleKind|'chaoling';initial:Form};
-
-function ChaolingMark({stage}:{stage:Form}){
- return <span aria-hidden="true" className={'pet-mark pet-chaoling-mark chaoling-'+stage}/>;
-}
+type Preview={kind:BattleKind;initial:Form};
+const ownerEgg=(kind:BattleKind)=>kind==='starDeer'||kind==='chaoling';
 type BookProps={shanhaiOn?:boolean;listed:Entry[];summary:ReactNode;describe:(pet:Entry)=>ReactNode;owned:ReadonlySet<string>};
 const pages=['收藏图鉴','限定预览','山海试用'] as const;
 
@@ -31,12 +28,6 @@ export default function PetBookForms({shanhaiOn,listed,summary,describe,owned}:B
   <p className="pet-note" aria-live="polite">{page===0?summary:page===1?'限定灵宠不计入收藏图鉴。':shanhaiOn?'山海八兽可在演武场试用，也可从商店的山海灵蛋获得。':'山海八兽仅供演武场试用，不能获取，不计入收藏。'}</p>
   <SpeedHelp/>
   <div className="pet-book-list">
-   {page===1&&<button type="button" className="pet-card pet-book-row" aria-label="预览潮铃水豚形态"
-    aria-describedby={group+'chaoling'} aria-haspopup="dialog" onClick={()=>setPreview({kind:'chaoling',initial:'adult'})}>
-    <span className="pet-book-forms"><ChaolingMark stage="adult"/></span>
-    <span id={group+'chaoling'}><b>潮铃水豚</b><small>仅供鉴赏 · 幼崽和成年</small></span>
-    <span className="pet-book-open" aria-hidden="true">预览</span>
-   </button>}
    {entries.map(c=>{
    const missing=page===0&&!owned.has(c.id);
    return <button type="button" className={'pet-card pet-book-row'+(missing?' missing':'')} key={c.id}
@@ -47,7 +38,7 @@ export default function PetBookForms({shanhaiOn,listed,summary,describe,owned}:B
     }}>
     <span className="pet-book-forms" aria-hidden="true">{forms.map(stage=>
      <span key={stage} data-form={stage} title={petStageNames[stage]}><PetMark kind={c.id} stage={stage} size="ring"/></span>)}</span>
-    <span id={group+c.id}>{page===0?describe(c):<><b>{c.label}</b><small>{c.element} · {page===2?shanhaiOn?'试用／可从山海灵蛋获得':'仅供试用':c.id==='feifei'?'仅宗主赠予':c.id==='starDeer'?'宗主赠送灵蛋':'仅供预览'}</small></>}<small className="pet-speed">{petSpeedLabel({kind:c.id,stage:'baby'})}</small></span>
+    <span id={group+c.id}>{page===0?describe(c):<><b>{c.label}</b><small>{c.element} · {page===2?shanhaiOn?'试用／可从山海灵蛋获得':'仅供试用':c.id==='feifei'?'仅宗主赠予':ownerEgg(c.id)?'宗主赠送灵蛋':'仅供预览'}</small></>}<small className="pet-speed">{petSpeedLabel({kind:c.id,stage:'baby'})}</small></span>
     <span className="pet-book-open" aria-hidden="true">预览</span>
    </button>;
   })}</div>
@@ -69,9 +60,9 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
  const [stage,setStage]=useState(initial),[ready,setReady]=useState(false),[failure,setFailure]=useState('');
  const [model,setModel]=useState<{id:string;note:string}|null>(null);
  const feifei=kind==='feifei';
- const chaoling=kind==='chaoling',label=chaoling?'潮铃水豚':battleInfo(kind)!.label,title=useId(),group=useId();
+ const chaoling=kind==='chaoling',label=battleInfo(kind)!.label,title=useId(),group=useId();
  const id='book-'+kind+'-'+stage,shown=!failure&&model?.id===id;
- const source='/lingchong/stage.html?book=1'+(chaoling?'&chaoling=20261214walk2':feifei?'&pet=feifei':isTrialKind(kind)?'&trial='+kind:'');
+ const source='/lingchong/stage.html?book=1'+(chaoling?'&chaoling=20261214tide3':feifei?'&pet=feifei':isTrialKind(kind)?'&trial='+kind:'');
  useLayoutEffect(()=>{
   const box=dialog.current;if(!box)return;
   const opener=document.activeElement;
@@ -105,21 +96,18 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
  return <dialog className="pet-form-dialog" aria-labelledby={title} ref={dialog} onCancel={e=>{e.preventDefault();close()}}
   onClick={e=>{if(e.target===e.currentTarget)close()}}>
   <div className="pet-form-inner">
-   <header><div><small>{chaoling?'限定预览 · 仅供鉴赏':isTrialKind(kind)?shanhaiOn?'山海试用 · 山海灵蛋可获取':'山海试用 · 不可获取':feifei?'限定灵宠 · 仅宗主赠予':kind==='starDeer'?'限定灵宠 · 宗主赠送灵蛋':'灵宠图鉴 · 形态预览'}</small><h3><span id={title}>{label}</span>{!chaoling&&<small className="pet-speed">{petSpeedLabel({kind,stage})}</small>}</h3></div>
+   <header><div><small>{isTrialKind(kind)?shanhaiOn?'山海试用 · 山海灵蛋可获取':'山海试用 · 不可获取':feifei?'限定灵宠 · 仅宗主赠予':ownerEgg(kind)?'限定灵宠 · 宗主赠送灵蛋':'灵宠图鉴 · 形态预览'}</small><h3><span id={title}>{label}</span><small className="pet-speed">{petSpeedLabel({kind,stage})}</small></h3></div>
     <button className="pet-form-close" type="button" onClick={close} aria-label="关闭形态预览">关闭</button></header>
    <div className="pet-form-scene" aria-busy={!shown&&!failure}>
     {!failure&&<iframe ref={frame} src={source} data-pet-kind={kind} title={label+' · '+petStageNames[stage]+'造型'} />}
-    {!shown&&<div className="pet-form-poster">{chaoling?<ChaolingMark stage={stage}/>:<PetMark kind={kind} stage={stage} size="entry"/>}
+    {!shown&&<div className="pet-form-poster"><PetMark kind={kind} stage={stage} size="entry"/>
      <span role="status">{failure||'正在加载造型…'}</span>
      {failure&&<button type="button" onClick={()=>{setReady(false);setFailure('')}}>重试 3D</button>}</div>}
    </div>
    <div className="pet-form-switch" role="radiogroup" aria-label="选择形态">
-    {forms.map(form=>chaoling&&form==='ascend'?<label key={form}>
-     <input type="radio" name={group} value={form} disabled/>
-     <span>化形<small>暂未开放</small></span>
-    </label>:<label key={form}>
+    {forms.map(form=><label key={form}>
      <input type="radio" name={group} value={form} checked={form===stage} onChange={()=>{setModel(null);setStage(form)}}/>
-     <span>{chaoling?<ChaolingMark stage={form}/>:<PetMark kind={kind} stage={form} size="ring"/>}{petStageNames[form]}</span>
+     <span><PetMark kind={kind} stage={form} size="ring"/>{petStageNames[form]}</span>
     </label>)}
    </div>
    {(chaoling||feifei)&&<div className="pet-chaoling-actions" role="group" aria-label="动作鉴赏">
@@ -131,7 +119,7 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
    </div>}
    <div className="pet-form-caption" aria-live="polite">
     {shown&&model.note&&<p>{model.note}</p>}
-    <small>{chaoling?'仅供鉴赏，不可获取。':sharedModel(kind)||'仅供预览，不影响实际成长。'}{shown?' 拖动可旋转。':''}</small>
+    <small>{sharedModel(kind)||'仅供预览，不影响实际成长。'}{shown?' 拖动可旋转。':''}</small>
    </div>
   </div>
  </dialog>;
