@@ -15,6 +15,12 @@ for(const component of ['ClubHeaderTheme','ClubWelcome','EventCardDecoration']){
 assert.match(source,/\{page==='home'&&<>\s*<ClubWelcome\b[\s\S]*?className="heading home-heading"[\s\S]*?<\/ClubWelcome>[\s\S]*?<HomeToday\b/);
 assert.doesNotMatch(source,/renderUpcoming|<\/HomeToday>/);
 assert.match(source,/<ClubSectionButton\b[\s\S]*?<ClubHeaderTheme\s*\/>/);
+// 顶栏只在首页和灵宠园；灵宠园有自己的名字和标志；顶栏随页面滚走，不吸顶（2026-12-14 宗主）。
+assert.match(source,/\{\(page==='home'\|\|page==='pets'\)&&<header\b/);
+assert.match(source,/\{garden\?<GardenLogo\/>:<BrandLogo\/>\}/);assert.match(source,/\{garden\?'灵宠园':/);
+const sections=readFileSync('app/club-sections.css','utf8'),headerRule=sections.match(/\.club-header\{([^}]*)\}/)[1];
+assert.doesNotMatch(headerRule,/sticky|fixed/);assert.doesNotMatch(readFileSync('app/pet-portals.css','utf8')+readFileSync('app/pet-skills.css','utf8'),/--club-switch-height/);
+assert.ok(readFileSync('public/brand/garden-v1.svg','utf8').startsWith('<svg'));
 assert.match(source,/<PointsMatchBadge\b[^>]*\/><\/div><EventCardDecoration\s*\/><\/button>/);
 mkdirSync('.test-output',{recursive:true});
 const outfile=resolve('.test-output/club-presentation-ui.mjs');

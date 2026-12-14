@@ -105,6 +105,7 @@ import FeatureGuide from './feature-guide';
 const AvatarEditor=lazy(()=>import('./avatar-editor'));
 import {Avatar} from './avatar';
 import BrandLogo from './brand-logo';
+import GardenLogo from './garden-logo';
 import MyRealmCard from './my-realm-card';
 import {ClubNavigationContext,useClubNavigation} from '../lib/client/club-navigation-react';
 import EdgeBackSwipe from './swipe-gestures';
@@ -388,9 +389,10 @@ export default function ClubApp(){
  if(loading||data?.me&&!navigation)return <AppLoading/>;
  if(!data)return <main className="shell"><h1>暂时无法连接群组</h1><p className="error">{error}</p><button className="primary" onClick={()=>refresh()}>重新加载</button><a className="ghost" href="/">重新登录</a></main>;
  return <ClubNavigationContext.Provider key={data?.me?.id??data?.user?.id??'loading'} value={navigation}><ErrorDialog/><main className={'shell app-compact'+(garden?' club-garden':'')}><Toaster richColors position="top-center"/><PullToRefresh/><EdgeBackSwipe canGoBack={()=>!!navigation?.canGoBack} onBack={()=>history.back()}/>{(page==='home'||page==='pets')&&<header className={'topbar'+(data.me?' club-header':'')}>
-  <div className="brand-lockup"><BrandLogo/><button className="brand" aria-label={garden?'灵宠园首页':'约场首页'}
+  <div className="brand-lockup">{garden?<GardenLogo/>:<BrandLogo/>}<button className="brand" aria-label={garden?'灵宠园首页':'约场首页'}
    onClick={()=>setPage(garden?'pets':'home')}>
-   {data.settings?.name??'羽林大会'}<span>{wuxia?'以羽为剑 · 会友江湖':'以球会友 · 一拍一境'}</span>
+   {/* 灵宠园顶上有自己的名字和标志（2026-12-14 宗主）。 */}
+   {garden?'灵宠园':data.settings?.name??'羽林大会'}<span>{garden?(data.settings?.name??'羽林大会')+' · 养灵斗法':wuxia?'以羽为剑 · 会友江湖':'以球会友 · 一拍一境'}</span>
   </button></div>
   <div className="actions reminder-top-actions"><div className="top-icon-row">
    {data.me&&<ClubSectionButton navigation={navigation} garden={garden} notice={gameNotice}/>}

@@ -13,7 +13,7 @@ html:not([data-pet-landscape]) .pet-head .pet-level>small{display:block;font-siz
 html:not([data-pet-landscape]) .pet-top .pet-stage iframe{border-radius:14px}
 .pet-home .pet-tabs.pet-portals{
  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;
- top:var(--club-switch-height,0);background:var(--background);padding:3px 0 0;
+ top:0;background:var(--background);padding:3px 0 0;
  overflow:visible;box-shadow:none;border-radius:0
 }
 .pet-home .pet-portals [data-pet-tab]{
@@ -44,5 +44,5 @@ html:not([data-pet-landscape]) .pet-top .pet-stage iframe{border-radius:14px}
  .pet-home-coins{font-size:13px;gap:3px}
 }
 @media(min-width:900px){
- .club-garden .pet-top{top:calc(10px + var(--club-switch-height))}
+ .club-garden .pet-top{top:10px}
 }

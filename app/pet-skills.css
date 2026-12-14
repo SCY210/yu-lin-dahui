@@ -4,7 +4,7 @@
  --pk-ink:var(--foreground,#243d34);--pk-muted:var(--muted-foreground,#625f54);
  --pk-paper:var(--card,#fffdf6);--pk-line:var(--border,#dfdccf);
  --pk-jade:#275c4d;--pk-soft:#e7f0e8;--pk-gold:#826037;--pk-sand:#f6ead5;
- --pk-clear:calc(var(--club-switch-height,0px) + var(--pk-offset,0px) + 10px);
+ --pk-clear:calc(var(--pk-offset,0px) + 10px);
  container:skillbook / inline-size;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;
  scroll-margin-block-start:calc(var(--pk-clear) + 52px);color:var(--pk-ink);font-size:14px;line-height:1.5;
  font-variant-numeric:tabular-nums;overflow-wrap:anywhere

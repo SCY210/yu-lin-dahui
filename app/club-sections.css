@@ -2,7 +2,7 @@
 main.shell.app-compact{--club-switch-height:calc(58px + env(safe-area-inset-top,0px))}
 main.shell.app-compact:has(.club-header .reminder-top-actions>.badge){--club-switch-height:calc(80px + env(safe-area-inset-top,0px))}
 body main.shell.app-compact .club-header{
- position:sticky;top:0;z-index:18;display:flex;align-items:center;justify-content:space-between;
+ position:relative;z-index:18;display:flex;align-items:center;justify-content:space-between;
  gap:8px;flex-wrap:nowrap;min-height:var(--club-switch-height);margin:0 0 12px;
  padding:calc(4px + env(safe-area-inset-top,0px)) 0 6px;border:0;background:var(--background);
  animation:none
@@ -24,7 +24,7 @@ body .shell.app-compact .club-header .reminder-top-actions{display:flex;flex-dir
 .club-header .club-switch:focus-visible{outline:3px solid #c06f32;outline-offset:3px}
 .club-header .club-switch:active{transform:translateY(1px)}
 .club-header .club-switch svg{flex-shrink:0}
-html:has(.club-header){scroll-padding-top:calc(82px + env(safe-area-inset-top,0px))}
+/* 顶栏随页面滚走，不再一直悬浮在上面（2026-12-14 宗主），下面吸顶的东西也不用再让出它的高度。 */
 html:not([data-pet-landscape]) body main.shell.app-compact.club-garden{padding-bottom:calc(32px + env(safe-area-inset-bottom,0px))}
 @media(max-width:600px){
  body .shell.app-compact .club-header .top-icon-row{gap:6px}
