@@ -933,7 +933,7 @@ export function movesOf(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'|'s
   ...arts.map(id=>({id,name:crafted(id)?(f.sheet![id] as Recipe).name:petArts[id].name,effect:artEffect(id,skillLevelOf(f,id,v),v,f.kind,f.stage),cd:petArts[id]?.cd??4}))];
  if(f.sheet&&v>=studioSince)for(let i=0;i<all.length;i++){
   const move=all[i];
-  all[i]=adjustSkill(move,ruleFor(f,move.id,v),skillLevelOf(f,move.id,v));
+  all[i]=adjustSkill(move,ruleFor(f,move.id,v),skillLevelOf(f,move.id,v),f,v);
  }
  const scrolls=scrollsOf(f);
  if(scrolls&&v===battleRulesVersion)all.push(...scrolls);
@@ -1031,10 +1031,73 @@ export function finishArceusRenewal(me:Side,id:SkillId,step:{note?:string},v:num
  }
 }
 export const rebirthFor=(f:Fighter,v:number)=>healAt(ruleFor(f,'rebirth',v),1)??rebirthShare(v);
-export function adjustSkill(s:Skill,rule:Design|undefined,lv:number):Skill{
+/** 调校只替换指定的数值，非数值机制仍来自对应的招式。按技能编号组合，不从中文中查找、
+ * 替换数字：例如虎踞和浴火的「下一击」不是本招倍率，魅惑的 5% 也不是本招吸血。 */
+function retainedEffect(s:Skill,rule:Design,f:Pick<Fighter,'kind'|'stage'>|undefined,v:number,art?:ReturnType<typeof artPower>){
+ const fox=f&&isFeiyue(f,v);
+ switch(s.id){
+  case 'basic':return fox&&rule.drain!==undefined?'普通攻击':s.effect;
+  case 'claw':case 'butt':case 'pat':case 'peck':case 'swipe':case 'slam':case 'flap':case 'bubbleshot':
+  case 'shell':case 'veil':case 'lurk':case 'crouch':case 'tailwind':return s.effect;
+  case 'soar':return fox?'留下幻影：到下一招前受伤减半，必定魅惑对方（接下来两次出招各 '+pct(foxCharm.odds)+'% 神魂颠倒、什么也做不了，还被吸走 '+pct(foxCharm.drain)+'% 气血）':'躲开对方下一次攻击';
+  case 'lull':case 'cry':return (fox?'必定魅惑对方，':'')+'对方攻击 −20% 三回合';
+  case 'tide':return fox?'打被魅惑的对方伤害 +'+pct(foxCharm.charmed-1)+'%':'';
+  case 'nine':case 'gust':case 'fullmoon':return v<pvpInitiativeSince?'第一回合抢先出手':'';
+  case 'breeze':return '到下一招前受伤减半'+(v<pvpInitiativeSince?'，第一回合抢先':'');
+  case 'mend':return '到下一招前受伤减半';
+  case 'spark':case 'sanmei':return '灼烧 3 回合';
+  case 'ember':return '下一击 ×2';
+  case 'surge':return '被克制也不减';
+  case 'scale':case 'mountain':return '防御 +40% 三回合';
+  case 'thunder':case 'laser':case 'shenlei':return '无视防御';
+  case 'coil':return '中毒 3 回合';
+  case 'zap':return '30% 麻痹对方一回合';
+  case 'feint':return pct(dodgeOdds.feint)+'% 机会让对方下一招落空';
+  case 'jade':return isArceusStone(f?.kind,s.id,v)?'防御 +40% 三回合。先机转系不占出招':s.effect;
+  case 'quake':return f?.kind==='arceus'&&v>=arceusPlateSince?'唤醒后首次命中触发破障，穿过护体和白泽图减伤':'';
+  case 'bliss':return f?.kind==='arceus'&&v>=arceusRenewal.since
+   ?'两次对方出招受伤减半，接下来 '+arceusRenewal.turns+' 次实际出招攻击 +'+pct(arceusRenewal.attack-1)+'%（不叠加）':'两回合受伤减半';
+  case 'reveal':return '命中护体或防御提升的对手时，额外积 1 层白泽图';
+  case 'edict':return '满图时发动破妄';
+  case 'xuanbing':return pct(art!.odds!)+'% 冰封对方一回合';
+  case 'budong':return '受伤减半 1 回合。出招前气血不超过 '+budongRule.threshold+'% 时改为 2 回合';
+  default:return '';
+ }
+}
+const displayAmount=(x:number)=>Math.round(x*1e6)/1e6;
+function adjustedEffect(s:Skill,rule:Design,lv:number,f:Pick<Fighter,'kind'|'stage'>|undefined,v:number){
+ // 整招改写不继承任何原招机制；0 回复、0 吸血表示移除，不当作额外效果列出。
+ if(rule.replace)return describeDesign({...rule,heal:healAt(rule,lv)?rule.heal:undefined,drain:rule.drain||undefined},lv)||'无主动效果';
+ const id=skillEffectId(s.id),kind=f?.kind;
+ if(id==='rebirth')return '本场第一次倒下时以 '+displayAmount((healAt(rule,1)??rebirthShare(v))*100)+'% 气血复活（自动）';
+ const art=isArt(id)?artPower(id,lv,v,kind,f?.stage):undefined;
+ const base=f?moveBase(id,f,v):damaging[id];
+ const power=designedPower(rule,lv,art?art.mult:base===undefined?undefined:base*skillDamageFactor(lv,v,kind));
+ const hits=art?.hits??hitsOf[id]??1,parts:string[]=[];
+ if(power!==undefined){
+  const prefix=hits>1?'连击 '+hits+' 次，每次':isArceusStone(kind,id,v)?'召唤石碑攻击一次，':'';
+  const damage='伤害 ×'+displayAmount(power);
+  parts.push(id==='ambush'?'对方还没出过手或上一招落空时'+damage+'，否则 ×1':prefix+damage);
+ }
+ if(rule.crit!==undefined)parts.push('基础会心 '+rule.crit+'%');
+ else if(id==='rend')parts.push('会心几率翻倍');
+ else if(art?.crit!==undefined)parts.push('会心几率 '+pct(art.crit)+'%');
+ const retained=retainedEffect(s,rule,f,v,art);
+ if(retained)parts.push(retained);
+ // 与 originalRecovery 一致：气血上限回复和按伤害吸血是两个独立的槽位。0 不能回退。
+ const share=healAt(rule,lv)??art?.heal??moveHealShare(id,lv,v,kind);
+ if(share)parts.push('回复气血上限的 '+displayAmount(share*100)+'%');
+ if(rule.drain!==undefined){
+  if(power&&rule.drain)parts.push('吸取对手实际损失气血的 '+rule.drain+'%');
+ }else if(id==='swallow'||id==='heart')parts.push('回复造成伤害一半的气血');
+ else if(id==='siphon')parts.push('吸取对手实际损失气血的 '+pct(baizeAtlas.drain)+'%');
+ if(!parts.length)parts.push('无主动效果');
+ if(rule.cool!==undefined)parts.push(rule.cool?'冷却 '+rule.cool:'无冷却');
+ return parts.join('，');
+}
+export function adjustSkill(s:Skill,rule:Design|undefined,lv:number,f?:Pick<Fighter,'kind'|'stage'>,v:number=battleRulesVersion):Skill{
  if(!rule)return s;
- const info=describeDesign(rule,lv);
- return {...s,cd:rule.cool??s.cd,effect:rule.replace?info:'宗主调整 · '+info+'。原招说明（数值以调整为准）'+s.effect};
+ return {...s,cd:rule.cool??s.cd,effect:adjustedEffect(s,rule,lv,f,v)};
 }
 
 /** 两种结算模式共用。攻击仍经过原有的闪避、免伤、会心、护体和首领保护。 */
@@ -1149,7 +1212,7 @@ const first=new Set<SkillId>(['gust','veil','lurk','shell','nine','fullmoon','br
 export function usableMoves(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'|'sheet'|'practiceMyth'>,cd:Partial<Record<string,number>>,v:number):Skill[]{
  const ready=movesOf(f,v).filter(s=>skillEffectId(s.id)!=='rebirth'&&!(cd[s.id]??0));
  if(ready.length||v<freeLoadoutSince)return ready;
- const basic=skillsAt(f.kind,f.stage,moveVersion(f,v),f.practiceMyth)[0];return basic?[adjustSkill(basic,ruleFor(f,basic.id,v),skillLevelOf(f,basic.id,v))]:[];
+ const basic=skillsAt(f.kind,f.stage,moveVersion(f,v),f.practiceMyth)[0];return basic?[adjustSkill(basic,ruleFor(f,basic.id,v),skillLevelOf(f,basic.id,v),f,v)]:[];
 }
 export function choose(me:Side,foe:Side,rand:()=>number,v:number):Skill{
  const ready=usableMoves(me.f,me.cd,v);

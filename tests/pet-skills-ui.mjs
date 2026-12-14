@@ -67,6 +67,26 @@ try{
  assert.ok(!page().includes('瑞兽不灭')&&!page().includes('昆仑神火'));
  await act(()=>button('修炼到 Lv.3 · 2 颗').props.onClick());
  assert.equal(opened.at(-1).mapped.skill,'edict');
+ // 宗主调校不是在原招前拼一段更新日志：普通成员看到当前值，确认修炼时看到下一级。
+ const adjusted=async(kind,edits,stage='ascend',skills={})=>act(()=>ui.update(React.createElement(PetSkillPanel,{
+  pet:{id:'demo',kind,stage},learning:{...learning(10,{demo:{skills,arts:[]}}),studio:{revision:1,arts:{},edits}},open,busy:false})));
+ await adjusted('dijiang',{'dijiang/soar':{replace:false,power:1},'dijiang/swallow':{replace:false,power:1.5,cool:2},
+  'dijiang/nine':{replace:false,power:1.8,power5:2.4,heal:5,heal5:15,cool:3},'art/wanjian':{replace:false,power:.45,power5:1.25}});
+ assert.match(page(),/回风舞 Lv.1风系伤害 ×1，躲开对方下一次攻击/);
+ assert.match(page(),/和鸣 Lv.1风系伤害 ×1.5，回复造成伤害一半的气血，冷却 2/);
+ assert.match(page(),/天山鼓震 Lv.1风系伤害 ×1.8，回复气血上限的 5%，冷却 3/);
+ assert.doesNotMatch(page(),/原招说明|数值以调整为准|宗主调整 ·|抢先出手|伤害 ×(?:0\.6|1\.3|1\.7)(?!\d)/);
+ const row=ui.root.findAllByType('li').find(n=>text(n).startsWith('天山鼓震'));
+ await act(()=>row.findByType('button').props.onClick());
+ assert.equal(opened.at(-1).mapped.skill,'nine');assert.match(opened.at(-1).note,/伤害 ×1.95，回复气血上限的 7.5%，冷却 3/);
+ await act(()=>button('学习 · 3 颗').props.onClick());
+ assert.match(opened.at(-1).note,/Lv.1：连击 4 次，每次伤害 ×0.45；修炼到 Lv.5：连击 4 次，每次伤害 ×1.25/);
+ await adjusted('arceus',{'arceus/jade':{replace:false,power:1.35}});
+ assert.match(page(),/召唤石碑攻击一次，伤害 ×1.35/);assert.doesNotMatch(page(),/×0.85/);
+ await adjusted('baize',{'baize/siphon':{replace:false,drain:0}});
+ assert.doesNotMatch(page(),/归元印吸血|损失气血的 60%/);
+ await adjusted('fuzhu',{'fuzhu/veil':{replace:false,cool:1}},'adult');assert.doesNotMatch(page(),/霜镜/);
+ await adjusted('fuzhu',{'fuzhu/veil':{replace:false,cool:1}});assert.match(page(),/霜镜/);
  // 宗主调校和制作器经统一确认框提交，名称、概率和血线均是战斗可执行的数值。
  const panel=async(tab,studio)=>act(()=>ui.update(React.createElement(Studio,{key:tab,tab,studio,open,busy:false,close:()=>{}})));
  const label=prefix=>ui.root.findAllByType('label').find(n=>text(n).startsWith(prefix));
