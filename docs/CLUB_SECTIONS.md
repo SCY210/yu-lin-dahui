@@ -18,3 +18,9 @@ YULIN_PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs YULIN_BROWSER_PATH=/path/t
 ```
 
 在本机运行生产构建的页面和模块，使用虚构账号与内存接龙、赠蛋数据，房间为本地 WebSocket 回包，通知为合成快照。测试覆盖 320 / 390 像素竖屏和 844 像素横屏、同设备多账号、主动切换偏好、分享链接、退出和登录返回、刷新与历史记录、宗主/普通成员入口、冷启动请求及提醒顺序。可选 `YULIN_CAPTURE=1` 保存本地截图。不会连接生产接口或写入线上数据。
+
+## 分区调整时怎样保留不同站点的外观
+
+导航、提醒、页面状态和活动入口统一维护在 `app/club-app.tsx`。主题选择、首页欢迎区和活动卡片装饰分别调用 `app/club-presentation.tsx` 的 `ClubHeaderTheme`、`ClubWelcome`、`EventCardDecoration`。新增业务入口时保留这些组件，不在主页面按部署目标分叉。站点外观不参与权限判定，后端仍按登录身份校验。
+
+各站点额外的集成测试在 `scripts/site-suites.mjs` 登记。公共测试仍直接加入 `scripts/test.mjs`。调整导航和首页时运行 `node tests/club-presentation-ui.mjs`，构建后再运行 `tests/club-sections-browser.mjs`，覆盖分区切换、提醒顺序、权限和返回行为。

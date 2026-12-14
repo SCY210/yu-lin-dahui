@@ -1,0 +1,31 @@
+// 共享页面始终使用同一组展示组件。站点可以更换外观，但普通球友仍需看到原样的首页内容。
+import assert from 'node:assert/strict';
+import {readFileSync,mkdirSync} from 'node:fs';
+import {build} from 'esbuild';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+
+const source=readFileSync('app/club-app.tsx','utf8');
+for(const component of ['ClubHeaderTheme','ClubWelcome','EventCardDecoration']){
+ assert.equal(source.match(new RegExp('<'+component+'\\b','g'))?.length,1,component);
+}
+assert.match(source,/<HomeToday\b[\s\S]*?<ClubWelcome\b[\s\S]*?className="heading home-heading"[\s\S]*?<\/ClubWelcome>[\s\S]*?<\/HomeToday>/);
+assert.match(source,/<ClubSectionButton\b[\s\S]*?<ClubHeaderTheme\s*\/>/);
+assert.match(source,/<PointsMatchBadge\b[^>]*\/><\/div><EventCardDecoration\s*\/><\/button>/);
+mkdirSync('.test-output',{recursive:true});
+const outfile=resolve('.test-output/club-presentation-ui.mjs');
+await build({entryPoints:['app/club-presentation.tsx'],bundle:true,format:'esm',platform:'node',jsx:'automatic',outfile,
+ banner:{js:"import {createRequire} from 'node:module'; const require=createRequire(import.meta.url);"},
+ alias:{'@':resolve('.')},external:['react','react/*','react-dom','react-dom/*','lucide-react'],loader:{'.css':'empty'}});
+const {ClubWelcome,ClubHeaderTheme,EventCardDecoration}=await import(pathToFileURL(outfile).href);
+const element=React.createElement;
+const greeting=element('h1',{},'今日开局');
+assert.equal(renderToStaticMarkup(element(ClubWelcome,{name:'球友',openProfile:()=>{}},greeting)),renderToStaticMarkup(greeting));
+assert.equal(renderToStaticMarkup(element(EventCardDecoration)),'');
+const toolbar=renderToStaticMarkup(element(ClubHeaderTheme));
+assert.match(toolbar,/visual-theme-picker is-compact/);
+assert.match(toolbar,/切换主题/);
+assert.match(toolbar,/清雅原版/);assert.match(toolbar,/水墨江湖/);
+console.log('PASS 共享页面外观：导航与主题切换并存、首页标题原样渲染、活动卡片保留原按钮结构');

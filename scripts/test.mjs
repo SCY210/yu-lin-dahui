@@ -2,6 +2,7 @@ import { build } from 'esbuild';
 import { mkdirSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { assertRuntime } from './runtime.mjs';
+import { siteSuites } from './site-suites.mjs';
 
 assertRuntime();
 mkdirSync('.test-output', { recursive: true });
@@ -24,6 +25,8 @@ if (!unitOnly) {
   // These suites run handlers locally with isolated persistence. Legacy scripts
   // requiring a running Worker are separate and must never target production.
   const suites = [
+    ...siteSuites,
+    'club-presentation-ui',
     'image-loading-ui', 'photo-read-api', 'photo-auth-api', 'photo-variants-runtime', 'app-select-ui', 'booking-claims-api', 'booking-claims-ui', 'audit-log-api', 'audit-log-ui',
     'incremental-club-read', 'history-key-read', 'live-history-read', 'club-reader', 'club-writer', 'audit-archive', 'club-activity-api', 'club-entry-ui', 'deferred-render-ui',
     'winning-streak-api-ui', 'ranking-breakdown-ui', 'avatar-fire-ui',
