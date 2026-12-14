@@ -28,6 +28,9 @@ export const scrollElement=(id:ScrollId)=>library[id].element;
 export const defenseScroll=(id:string)=>id==='scrollHold'||id==='scrollSand'||id==='scrollJade';
 export const doubleProtection=(ids:readonly string[])=>ids.filter(id=>id==='budong'||defenseScroll(id)).length>1;
 export const scrollConflict='不动明王、揽岳、流沙阵、漱玉只能选一本';
+export const scrollGuardHelp='揽岳、流沙阵、漱玉出招就有「御势」，在对方接下来的两次行动内只挡一招。普通护体优先；遇上虎踞，减伤取较高的一种。御势挡不住破障、灼烧、中毒和回响。';
+export const scrollMarkHelp='「回响」是挂印后补的一击，可能落空，也受护体影响。对方下次行动时，若单段实际伤害达到你气血上限的 30%，或被控没能出招，回响只剩三成威力。任一方换宠、倒下或重生，印记消失。';
+export const scrollScope='九卷可用于斗法、约战和演武。首领战和落羽潭自动换成本命招式，原配招不变。';
 /** 默认配招和兼容旧存档时按原顺序保留首本御势；手选冲突则在入口明确拒绝。 */
 export function compatibleArts<T extends string>(ids:T[]){
  if(!ids.some(defenseScroll))return ids;
@@ -53,18 +56,18 @@ export function scrollPower(id:ScrollId,level:number,factor:number,bonus=false){
 }
 export function scrollSkill(id:ScrollId,level:number,factor:number):Skill{
  const book:Scroll=library[id],{power,hits}=scrollPower(id,level,factor);
- const direct=(hits===2?'两击，各':'伤害')+' ×'+power;
+ const direct=(hits===2?'连打两次，每次':'伤害')+' ×'+power;
  const empowered=()=>scrollPower(id,level,factor,true).power;
  let effect=direct;
  switch(id){
-  case 'scrollMountain':effect+='，基础会心 0%。重击可压低回响';break;
-  case 'scrollAsh':effect+='，对方上招实际回血则 ×'+empowered();break;
-  case 'scrollRift':effect+='，对方护体或加防时 ×'+empowered()+'，不穿防';break;
-  case 'scrollHold':effect+='；两次敌方行动内，首个达到气血上限 30% 的单段伤害减半，最多减 18% 上限';break;
-  case 'scrollSand':effect+='；两次敌方行动内，首招累计超气血上限 20% 的部分减六成，最多减 15% 上限';break;
-  case 'scrollJade':effect+='；少一跳灼烧或毒，否则缩短削攻。两次敌方行动内首个满 30% 的单段减 35%，最多减 12% 上限';break;
-  default:effect+='；造成伤害后，对方下次行动结束回响 ×'+scale(value(book.echo!,level),factor)+
-   (id==='scrollBell'?'（纯辅助时 ×'+scale(value(book.echo!,level)+.6,factor)+'）':'')+'。单段反打掉我方 30% 上限可压响';
+  case 'scrollMountain':effect+='。单段重击，适合压低回响。基础会心率 0%，性格加成另算';break;
+  case 'scrollAsh':effect+='。对方上一招确实回了血，这一击才升到 ×'+empowered()+'。满血空放不算';break;
+  case 'scrollRift':effect+='。对方有护体、虎踞减伤或加防时升到 ×'+empowered()+'，但不穿防。只有揽岳、流沙阵或漱玉不算';break;
+  case 'scrollHold':effect+='。防重击：首次单段伤害达到你气血上限的 30% 时减半，最多挡上限的 18%';break;
+  case 'scrollSand':effect+='。同一招的伤害加起来，超过你气血上限 20% 的部分减伤 60%，最多挡上限的 15%';break;
+  case 'scrollJade':effect+='。灼烧或中毒少扣一次血；否则，攻击降低少一回合。首次单段伤害达到你气血上限的 30% 时减伤 35%，最多挡上限的 12%';break;
+  default:effect+=(hits===2?'。任一击造成伤害就挂印':'。造成伤害才挂印')+'，对方下次行动后回响一次 ×'+scale(value(book.echo!,level),factor)+
+   (id==='scrollBell'?'。对方只出辅助招才升到 ×'+scale(value(book.echo!,level)+.6,factor)+'，打空或被免疫不算':'');
  }
  return {id,name:book.name,effect,cd:scrollArts[id].cd};
 }

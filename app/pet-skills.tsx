@@ -10,7 +10,7 @@ import {PlateGuide} from './pet-plates';
 import {strideNote,rewardNote} from '../lib/client/pet-battle-share';
 import {atlasDefaults,skinDefaults,editKey,crafted} from '../lib/domain/pet-design';
 import type {PetKind} from '../lib/domain/pet-catalog';
-import {isScroll,doubleProtection,scrollConflict} from '../lib/domain/pet-practice-books';
+import {isScroll,doubleProtection,scrollConflict,scrollGuardHelp,scrollMarkHelp,scrollScope} from '../lib/domain/pet-practice-books';
 import {snapshotSkills,baseMissChance,moveElement,adjustSkill,artInfo,hasPuniSeal,puniPassivesAt,skillEffectId,artEffect,artSlots,artsFor,elementOf,isArt,loadoutSize,skillGrowth,skillGrowthOf,skillLevelNote,skillMaxLevel,skillsAt,wisdomCost,type FightStage,type SkillId,type Skill,type ArtId} from '../lib/domain/pet-battle-rules';
 
 /** 技能与秘术 (docs/PET_SKILLS.md) in a pet's panel: each move's level and what the next one costs in 悟道丹, the 秘术 it may
@@ -161,11 +161,12 @@ function SkillBook({pet,learning,open,busy}:Props){
     const list=tab==='scroll'?scrolls:ordinary;
     return <div key={tab} hidden={group!==tab} id={prefix+'-'+tab}>
      <details className="pk-guide">
-      <summary><span className="pk-count">{slots?<><span>本组已学 {list.filter(id=>known.includes(id)).length}/{list.length}</span><span>共带 {heldArts}/{slots}</span></>:'成年以后才能学'}</span>配招规则</summary>
+      <summary><span className="pk-count">{slots?<><span>本组已学 {list.filter(id=>known.includes(id)).length}/{list.length}</span><span>共带 {heldArts}/{slots}</span></>:'成年以后才能学'}</span>{tab==='scroll'?'九卷说明':'配招规则'}</summary>
       <p>{elementOf(kind)}系和通用的可以学，成年最多带 {artSlots.adult} 个，化形最多带 {artSlots.ascend} 个，算在四个携带技能里。</p>
       <p>从学习到满级共 {fullCost} 颗{pill}。学会后在「换技能」里携带，下一场斗法或约战生效，也可先去演武免费试招。</p>
-      <p>{scrollConflict}。重击压回响，御势接重击，伏印的回响绕过御势。换宠、倒下或重生会解除伏印。</p>
-      <p>首领战和落羽潭自动用本命补位，不改变已选技能。</p>
+      <p>{scrollConflict}。</p>
+      {tab==='scroll'&&<><p>{scrollGuardHelp}</p><p>{scrollMarkHelp}</p></>}
+      <p>{scrollScope}</p>
      </details>
      <ul className="pk-list" aria-label={tab==='scroll'?'九卷秘术':'常规秘术'}>{list.map(renderArt)}</ul>
     </div>;

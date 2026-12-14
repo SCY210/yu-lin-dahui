@@ -9,7 +9,7 @@ import {feifeiTrait,feifeiTactic} from '../lib/domain/pet-feifei';
 import {isMyth,mythTraits} from '../lib/domain/pet-myths';
 import {artInfo,artSlots,snapshotSkills,battleElementLabel,battleRulesVersion,isArt,loadoutSize,petMaxHp,skillEffectId,skillLevelNote,skillMaxLevel,type SkillId,type FightStage} from '../lib/domain/pet-battle-rules';
 import {isNature,natureIds,petNatures} from '../lib/domain/pet-natures';
-import {isScroll,doubleProtection,scrollConflict,scrollTrial} from '../lib/domain/pet-practice-books';
+import {isScroll,doubleProtection,scrollConflict,scrollGuardHelp,scrollMarkHelp,scrollScope,scrollTrial} from '../lib/domain/pet-practice-books';
 import {manualFight,type ManualMove} from '../lib/domain/pet-manual-battle';
 import {startDuel,type DuelFighter} from '../lib/domain/pet-duel-rules';
 import {practiceState,practiceCountdown,practiceMinutes,practiceCap} from '../lib/domain/pet-practice-clock';
@@ -260,9 +260,11 @@ export default function PetPractice(props:Props){
     <button className="ghost" type="button" onClick={()=>update({...pet,moves:practiceSkills(pet).map(s=>s.id)})}>重置配招</button></div>
    <p className="pet-note">{arts?'点招式即可替换或卸下，秘术最多 '+arts+' 招。':'幼崽只能用两招本命技能。'}</p>
    {arts>0&&<details className="practice-scroll-guide">
-    <summary>九卷秘术 · 重击、御势、伏印</summary>
-    <p>定山击用重击压回响，揽岳能接重击，叠浪印的回响绕过揽岳。对手反击时单段打掉施印者气血上限的 30%，回响只剩三成。</p>
-    <p>演武试招不消耗悟道丹。正式斗法请到灵宠的「技能」里学习并携带。{scrollConflict}。换宠、倒下或重生会解除伏印。</p>
+    <summary>九卷秘术 · 怎么挡伤、削弱回响？</summary>
+    <p>{scrollGuardHelp}</p>
+    <p>{scrollMarkHelp}</p>
+    <p>演武试招不消耗悟道丹。正式斗法请到灵宠的「技能」里学习并携带。{scrollConflict}。</p>
+    <p>{scrollScope}</p>
    </details>}
    <div className="practice-skills">{options.map(m=>{
     const checked=pet.moves.includes(m.id),lv=pet.skills[m.id]??1,art=practiceArt(m.id),scroll=isScroll(m.id),passive=skillEffectId(m.id)==='rebirth';
