@@ -22,6 +22,8 @@ await build({entryPoints:['app/club-app.tsx'],outfile:'.test-output/club-lineup-
  b.onLoad({filter:/.*/,namespace:'club-sync'},a=>{
   const content=a.path==='./visual-theme'?themeHooks.map(name=>`export const ${name}=()=>${/^use/.test(name)?'false':'null'};`).join('\n')
    :a.path==='toast'?`export const Toaster=()=>null;export const toast=Object.fromEntries(['info','success','error'].map(kind=>[kind,message=>globalThis.__clubLineupUi.toasts.push({kind,message})]));`
+   :a.path==='./red-packet'?'export default function Popup(){return null}export const useRedPacketPopup=()=>({modal:false});'
+   :a.path==='./automatic-modal'?'export const useOtherInteractiveDialog=()=>false;'
    :a.path==='navigation'?`import{createContext}from'react';export const ClubNavigationContext=createContext(null);export const useClubNavigation=()=>({route:globalThis.__clubLineupUi.route,navigation:globalThis.__clubLineupUi.navigation});`
    :a.path==='session'?`export const listenForSessionChanges=()=>({stop(){}});export const notifySessionChange=()=>{};`
    :a.path==='transport'?`export const fetchWithWakeRetry=(...args)=>globalThis.__clubLineupUi.fetch(...args);export const fetchReadWithRetry=(...args)=>globalThis.__clubLineupUi.fetch(...args);`

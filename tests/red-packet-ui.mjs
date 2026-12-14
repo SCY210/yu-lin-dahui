@@ -7,8 +7,11 @@ import {create} from 'react-test-renderer';
 
 mkdirSync('.test-output',{recursive:true});
 await build({entryPoints:['app/red-packet.tsx'],bundle:true,format:'esm',platform:'node',jsx:'automatic',
- outfile:'.test-output/red-packet-ui.mjs',external:['react','react/*'],loader:{'.css':'empty'}});
-const {default:Popup,useCurrentPackets}=await import('../.test-output/red-packet-ui.mjs');
+ outfile:'.test-output/red-packet-ui.mjs',external:['react','react/*'],loader:{'.css':'empty'},plugins:[{name:'dialog-shell',setup(b){
+ b.onResolve({filter:/^@\/components\/ui\/dialog$/},()=>({path:'dialog',namespace:'test-shell'}));
+ b.onLoad({filter:/.*/,namespace:'test-shell'},()=>({loader:'js',contents:'export const Dialog=p=>p.children;export const DialogContent=p=>p.children;export const DialogDescription=()=>null;export const DialogTitle=()=>null;'}));
+}}]});
+const {default:Popup,useCurrentPackets,useRedPacketPopup}=await import('../.test-output/red-packet-ui.mjs');
 const oldNow=Date.now,old=Object.fromEntries(['setTimeout','clearTimeout','window','document','IS_REACT_ACT_ENVIRONMENT'].map(k=>[k,globalThis[k]]));
 let now=100000000,start=now,id=0,ui,grabs=0;
 const day=86400000,timers=new Map();
@@ -20,6 +23,7 @@ globalThis.clearTimeout=key=>timers.delete(key);
 Date.now=()=>now;
 const packet={id:'a',at:start-day+2000,until:start+2000,grabs:[],canGrab:true,open:true,count:1,total:8,left:1,title:'虚构红包'};
 const props={packets:[packet],name:()=>'',busy:false,blocked:false,grab:async()=>{grabs++}};
+function PopupFixture(p){const popup=useRedPacketPopup(p.packets,p.blocked);return React.createElement(Popup,{...p,popup})}
 function History({packets}){
  const visible=useCurrentPackets(packets);
  return React.createElement('span',null,...visible.map(p=>p.open?'可领取':'已过期'));
@@ -29,7 +33,7 @@ const advance=async t=>{
  await act(async()=>{for(const [key,timer] of [...timers])if(timer.at<=now){timers.delete(key);timer.fn()}});
 };
 try{
- await act(async()=>{ui=create(React.createElement(Popup,props))});
+ await act(async()=>{ui=create(React.createElement(PopupFixture,props))});
  assert.equal(timers.size,1);
  const open=ui.root.findByProps({className:'rp-open'});
  await advance(packet.until-1);assert.ok(ui.toJSON());
@@ -37,7 +41,7 @@ try{
  await advance(now);assert.equal(ui.toJSON(),null);
  await act(async()=>ui.unmount());assert.equal(timers.size,0);
 
- now=start;await act(async()=>{ui=create(React.createElement(Popup,props))});
+ now=start;await act(async()=>{ui=create(React.createElement(PopupFixture,props))});
  await act(async()=>ui.root.findByProps({className:'rp-later'}).props.onClick());
  assert.equal(ui.root.findByType('button').props.className,'rp-corner');
  document.hidden=true;now=packet.until+1;

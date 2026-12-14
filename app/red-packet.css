@@ -47,3 +47,5 @@
 .rp-history small{color:var(--muted-foreground,#888);font-size:12px}
 .rp-history .rp-grabs{max-height:none}
 .rp-history .rp-grabs li{color:inherit;border-color:var(--border,rgb(0 0 0/.08))}
+/* Use the shared dialog focus/scroll lock and history; the art remains the dialog's body. */
+[data-slot="dialog-content"].rp-modal{display:flex;justify-content:center;align-items:center;width:auto;max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);padding:0;border:0;background:transparent;overflow:auto;box-shadow:none}

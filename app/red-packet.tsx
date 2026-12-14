@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
+import {Dialog,DialogContent,DialogDescription,DialogTitle} from '@/components/ui/dialog';
 import {redPacketHiddenAt} from '../lib/domain/red-packet-clock';
 import type {ClubData} from '../lib/contracts/club';
 import './red-packet.css';
@@ -37,37 +38,45 @@ export function RedPacketGrabs({packet,name}:{packet:Packet;name:(id:string)=>st
 
 /** 宗主红包 (lib/domain/red-packets.ts): a packet the member has not opened pops up over the page; "开" opens it on the
  * server and then shows the share drawn and who else got what. "稍后再抢" leaves a small packet at the corner. */
-export default function RedPacketPopup({packets:source,name,busy,blocked,grab}:{packets:Packet[];name:(id:string)=>string;busy:boolean;blocked:boolean;grab:(id:string)=>Promise<unknown>}){
+export function useRedPacketPopup(source:Packet[]|undefined,blocked:boolean){
  const [later,setLater]=useState<string[]>([]),[opening,setOpening]=useState<string|null>(null),[shown,setShown]=useState<string|null>(null);
- const inFlight=useRef(false);
  const packets=useCurrentPackets(source);
  const waiting=packets.filter(p=>p.canGrab);
  // the packet being opened stays on screen while the page refreshes underneath
  const next=(opening?packets.find(p=>p.id===opening):undefined)??waiting.find(p=>!later.includes(p.id));
  const result=shown?packets.find(p=>p.id===shown):undefined;
- useEffect(()=>{if(!result)return;const close=(e:KeyboardEvent)=>{if(e.key==='Escape')setShown(null)};addEventListener('keydown',close);return ()=>removeEventListener('keydown',close)},[result]);
+ const modal=!!(result||opening||(!blocked&&next));
+ return {waiting,next,result,opening,modal,blocked,setOpening,setShown,setLater};
+}
+type Popup=ReturnType<typeof useRedPacketPopup>;
+export default function RedPacketPopup({popup,name,busy,grab}:{popup:Popup;name:(id:string)=>string;busy:boolean;grab:(id:string)=>Promise<unknown>}){
+ const {waiting,next,result,opening,modal,blocked,setOpening,setShown,setLater}=popup;
+ const inFlight=useRef(false);
+ const close=()=>{if(opening)return;if(result)setShown(null);else if(next)setLater(l=>[...l,next.id])};
+ const frame=(title:string,body:React.ReactNode)=><Dialog open historyCloseBlocked={!!opening} onOpenChange={open=>{if(!open)close()}}>
+  <DialogContent className="rp-modal" showCloseButton={false}>
+   <DialogTitle className="sr-only">{title}</DialogTitle><DialogDescription className="sr-only">宗主红包 · {result?'领取结果':'打开或稍后再抢'}</DialogDescription>
+   {body}
+  </DialogContent>
+ </Dialog>;
  const open=(p:Packet)=>{
   if(busy||inFlight.current||Date.now()>=p.until)return;inFlight.current=true;setOpening(p.id);
   void grab(p.id).then(()=>setShown(p.id)).catch(()=>setLater(l=>[...l,p.id])).finally(()=>{inFlight.current=false;setOpening(null)});
  };
- if(result)return <div className="rp-layer" role="dialog" aria-modal="true" aria-label="红包结果" onClick={e=>{if(e.target===e.currentTarget)setShown(null)}}>
-  <div className="rp-card rp-card-open">
+ if(result)return frame('红包结果',<div className="rp-card rp-card-open">
    <div className="rp-top"><small>宗主的红包</small><h2>{result.title}</h2>{result.message&&<q>{result.message}</q>}</div>
    {result.mine!==undefined?<p className="rp-amount"><strong>{count(result.mine)}</strong>羽币<small>已存入囊中，可在羽林宝阁的羽币明细里查看</small></p>:<p className="rp-amount rp-missed">手慢了，红包派完了</p>}
    <p className="rp-summary">{count(result.total)} 羽币 · {result.count} 份{result.left>0?` · 还剩 ${result.left} 份`:' · 已抢完'}</p>
    <RedPacketGrabs packet={result} name={name}/>
    <button type="button" className="rp-close" onClick={()=>setShown(null)}>收下</button>
-  </div>
- </div>;
+  </div>);
  if(blocked&&!opening)return null;
- if(next)return <div className="rp-layer" role="dialog" aria-modal="true" aria-label="宗主红包">
-  <div className={'rp-card'+(opening===next.id?' rp-opening':'')}>
+ if(modal&&next)return frame('宗主红包',<div className={'rp-card'+(opening===next.id?' rp-opening':'')}>
    <div className="rp-flap"/>
    <div className="rp-top"><small>宗主发了一个红包</small><h2>{next.title}</h2>{next.message&&<q>{next.message}</q>}<span className="rp-meta">{next.count} 份 · 还剩 {next.left} 份</span></div>
    <button type="button" className="rp-open" disabled={busy||!!opening} aria-label="开红包" onClick={()=>open(next)}>開</button>
    <button type="button" className="rp-later" disabled={!!opening} onClick={()=>setLater(l=>[...l,next.id])}>稍后再抢</button>
-  </div>
- </div>;
+  </div>);
  // 稍后再抢: a little packet at the corner brings it back
  if(waiting.length)return <button type="button" className="rp-corner" aria-label={'还有 '+waiting.length+' 个红包没抢'} onClick={()=>setLater(l=>l.filter(id=>!waiting.some(p=>p.id===id)))}><span>红包</span>{waiting.length>1&&<b>{waiting.length}</b>}</button>;
  return null;
