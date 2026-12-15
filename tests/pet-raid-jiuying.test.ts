@@ -337,6 +337,9 @@ test('每个首领都有群攻；每次出手最多 20 回合，到了收兵；�
  const big=res.steps.filter(x=>x.name==='怒极天倾');assert.ok(big.length>=1);assert.ok(big.every(x=>x.round%2===0&&!x.down));
  assert.ok(res.rounds>2,'不再到回合就收兵');assert.equal(res.team.filter(h=>h>0).length,0);
  assert.ok(!raidFight(team(['fire','qing','water']),boss('fengxi',undefined,{},100000000),7).steps.some(x=>x.name==='怒极天倾'),'昆仑和旧战报没有大招');
+ // v3 的旧战报：rounds 是回合上限，回放照旧到了收兵（页面认版本，不拿新规则乱播）
+ const v3=raidFight(team(['fire','qing','water']),boss('fengxi',undefined,{rounds:2},100000000),7,undefined,[],3);
+ assert.ok(v3.rounds<=2&&v3.steps.some(x=>x.name==='回合用尽')&&!v3.steps.some(x=>x.name==='怒极天倾'));
  petRaidEdit(s,acct(s,0),{bossHit:1.6},now+1);
  for(const b of r.bosses)if(b.downAt===undefined)assert.equal(b.boost,1.6);
  assert.throws(()=>petRaidEdit(s,acct(s,1),{bossHit:2},now+1));

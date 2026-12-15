@@ -15,7 +15,9 @@ import {xiongshuiBossKit} from './pet-xiongshui';
  * every few of its moves (群攻). */
 /** 2: 白泽带三护法（RaidGo.escorts）；1 的回放照旧，页面认得比它旧的。
  * 3（2026-12-15 宗主）：活动可选，凶水 · 九婴的首领机制存在每一场的首领上（`mech`）；没有 mech 的（昆仑）和 2 一模一样。 */
-export const raidRulesVersion=3;
+/** v4（2026-12-15）：九婴活动每 rounds 回合放大招（打掉当前气血的 roundHit），不再到回合就收兵；v3 的九婴战报里 rounds 是回合上限。
+ * 打法一变就要升版本：旧页面拿到新版本的战报会认出来、不按旧规则乱播。 */
+export const raidRulesVersion=4;
 export const raidEnrage={from:30,per:0.1} as const;
 /** A safety net only: with 狂暴 no fight gets anywhere near it. */
 export const raidRoundCap=400;
@@ -67,7 +69,9 @@ type MechState={gust?:Map<number,number>;bound?:{pet:number;need:number;got:numb
 const mechState=(m?:RaidMech):MechState=>m?.heads?{heads:m.heads}:{};
 /** how much one boss move may still take from this pet: all but 1 while it has half its 气血 or more */
 const capOf=(p:{hp:number;f:{max:number}})=>p.hp>=p.f.max*raidSurvive?p.hp-1:undefined;
-export function raidFight(team:RaidFighter[],boss:RaidBossFighter,seed:number,bv:number=battleRulesVersion,escorts:readonly RaidFighter[]=[]):RaidResult{
+export function raidFight(team:RaidFighter[],boss:RaidBossFighter,seed:number,bv:number=battleRulesVersion,escorts:readonly RaidFighter[]=[],rv:number=raidRulesVersion):RaidResult{
+ // v3 的九婴战报：rounds 是回合上限，到了收兵（没有 roundHit）；v4 起是大招间隔
+ const capAt=rv<4&&boss.rounds&&boss.roundHit===undefined?boss.rounds:raidRoundCap,bigEvery=capAt===raidRoundCap?boss.rounds:undefined;
  // 白泽带三护法（2026-12-11 宗主）: the boss's side is the boss (0) and its escorts (1…), all on the field at once
  const st:DuelState=startDuel([{playerId:'team',pets:team},{playerId:'boss',pets:[boss,...escorts]}],seed,bv,{raid:true,...(boss.scrolls?{raidScrolls:true as const}:{})});
  const pick=seededRandom((seed^0x9e3779b9)>>>0),me=st.sides[0],them=st.sides[1],foe=them.pets[0],start=foe.hp,steps:RaidStep[]=[],withEscorts=escorts.length>0;
@@ -164,7 +168,7 @@ export function raidFight(team:RaidFighter[],boss:RaidBossFighter,seed:number,bv
    break;
   }
  }
- while(foe.hp>0&&standing().length&&round<raidRoundCap){
+ while(foe.hp>0&&standing().length&&round<capAt){
   round++;
   if(rageOf(round))them.pets.forEach((p,k)=>{p.f={...p.f,boost:baseBoost[k]*(1+rageOf(round))}});
   // who moves this round, fastest first; the boss's side after a pet just as fast, the boss before its escorts
@@ -212,11 +216,12 @@ export function raidFight(team:RaidFighter[],boss:RaidBossFighter,seed:number,bv
    }
   }
   // 九婴活动（2026-12-15 宗主）：每 boss.rounds 回合，首领放一次大招，每只站着的灵宠掉当前气血的 roundHit（默认一半，向下取整，打不死）
-  if(boss.rounds&&round%boss.rounds===0&&foe.hp>0&&standing().length){
+  if(bigEvery&&round%bigEvery===0&&foe.hp>0&&standing().length){
    const alive=standing(),hits=alive.map(t=>{const p=me.pets[t],d=Math.min(p.hp-1,Math.floor(p.hp*(boss.roundHit??0.5)));p.hp-=d;return {damage:d}});
    steps.push({n:steps.length,round,by:1,pet:0,kind:'aoe',move:'aoe',name:'怒极天倾',note:`第 ${round} 回合，首领放出大招，每只灵宠掉当前 ${Math.round((boss.roundHit??0.5)*100)}% 气血`,targets:alive,hits,hp:hp()});
   }
  }
+ if(capAt<raidRoundCap&&round>=capAt&&foe.hp>0&&standing().length)steps.push({n:steps.length,round,by:1,pet:0,kind:'passive',name:'回合用尽',note:`${capAt} 回合已到，收兵再战`,hp:hp()});
  return {steps,rounds:round,team:me.pets.map(p=>p.hp),boss:foe.hp,won:foe.hp<=0,damage:start-foe.hp,...(withEscorts?{escorts:them.pets.slice(1).map(p=>p.hp)}:{})};
 }
 
@@ -249,9 +254,9 @@ export type RaidGo={id:string;playerId:string;at:number;seed:number;bv:number;te
  /** 白泽带的三护法（2026-12-11 宗主），开打时全宗共享的气血（2026-12-12），倒下的是 0 */escorts?:RaidFighter[]};
 /** A go's moves on the clock. Fighting it again takes about a millisecond; kept for the goes seen lately. */
 const timelines=new Map<string,{steps:RaidStep[];events:RaidEvent[];end:number}>();
-export function timelineOf(f:Pick<RaidGo,'id'|'at'|'seed'|'bv'|'team'|'boss'|'escorts'>){
+export function timelineOf(f:Pick<RaidGo,'id'|'at'|'seed'|'bv'|'team'|'boss'|'escorts'>&{v?:number}){
  const known=timelines.get(f.id);if(known)return known;
- const steps=raidFight(f.team,f.boss,f.seed,f.bv,f.escorts).steps,t={steps,...raidTimeline(steps,f.at,f.boss.hp,f.escorts?.map(x=>x.hp))};
+ const steps=raidFight(f.team,f.boss,f.seed,f.bv,f.escorts,f.v).steps,t={steps,...raidTimeline(steps,f.at,f.boss.hp,f.escorts?.map(x=>x.hp))};
  timelines.set(f.id,t);if(timelines.size>64)timelines.delete(timelines.keys().next().value!);
  return t;
 }
