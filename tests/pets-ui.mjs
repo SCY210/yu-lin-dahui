@@ -277,12 +277,12 @@ try{
  const chaoling=button('预览潮铃水豚形态');
  assert.equal(buttons().filter(b=>b.props['aria-label']==='预览潮铃水豚形态').length,1);
  assert.ok(chaoling&&text(chaoling).includes('水 · 宗主赠送灵蛋')&&text(chaoling).includes('基础速度 9.800'));
- assert.deepEqual(chaoling.findAllByType('img').map(x=>x.props.src),['baby','adult','ascend'].map(s=>'/lingchong/icons/chaoling-'+s+'-w2.webp'));
+ assert.deepEqual(chaoling.findAllByType('img').map(x=>x.props.src),['baby','adult','ascend'].map(s=>'/lingchong/icons/chaoling-'+s+'-plush1.webp'));
  await press('预览潮铃水豚形态');
  assert.equal(stages().length,1);const chaolingStage=stages()[0];
- assert.equal(chaolingStage.props.src,'/lingchong/stage.html?book=1&chaoling=20261214tide3');
+ assert.equal(chaolingStage.props.src,'/lingchong/stage.html?book=1&chaoling=20261215hug1');
  assert.match(page(),/限定灵宠 · 宗主赠送灵蛋/);
- for(const label of ['走几步','探头','抖抖水'])assert.ok(button(label).props.disabled,'模型未显示前不触发动作');
+ for(const label of ['走几步','探头','抖抖水','抱紧爱心','挥挥爪','打个盹'])assert.ok(button(label).props.disabled,'模型未显示前不触发动作');
  for(const [index,name] of ['幼崽','成年','化形'].entries()){
   if(index)await act(()=>radios()[index].props.onChange());
   assert.equal(stages()[0],chaolingStage);assert.ok(radios()[index].props.checked&&chaolingStage.props.title.includes(name));
@@ -426,7 +426,7 @@ try{
   assert.match(page(),/潮铃水豚/);assert.ok(!button('卖掉')&&!button('换入背包'));
   assert.ok(renderer.root.findAll(n=>n.type==='span'&&n.props.style?.background==='#c0e8d3').length);
   await mount(data({items:[{...egg,stage:'ascend',inNest:false,level:25}]}));
-  assert.match(page(),/潮铃/);assert.ok(renderer.root.findAllByType('img').some(x=>x.props.src==='/lingchong/icons/chaoling-ascend-w2.webp'));}
+  assert.match(page(),/潮铃/);assert.ok(renderer.root.findAllByType('img').some(x=>x.props.src==='/lingchong/icons/chaoling-ascend-plush1.webp'));}
  // The tabs: 背包 first; 斗法 only with battle data; the shop always.
  const fighter=pet({stage:'baby',carried:true,games:3,level:1,affinity:10});
  const battle=f=>({pets:{e1:{hp:40,max:60,full:3600000,wounded:false,spirit:false,wins:1,losses:0}},opponents:[{playerId:'B',name:'阿B',kind:'qilin',stage:'adult',level:3,hp:80,max:100,wounded:false,tired:false,busy:false}],

@@ -57,6 +57,7 @@ export default function PetBookForms({shanhaiOn,listed,summary,describe,owned}:B
 function sharedModel(kind:BattleKind,stage:Form){
  if(kind==='arceus')return '三个阶段保留同一原形，体型比例和站姿不同。';
  if(kind==='psyduck')return '幼崽和成年共用造型，比例和动作不同；化形后变为哥达鸭。';
+ if(kind==='chaoling')return '走路时爱心会变成小挂坠，坐下后再抱回怀里。';
  if(kind==='feifei')return '仅宗主可赠予灵蛋。化形带上藏忧，进场即有尾护。';
   if(isXiongshui(kind))return '首领战「凶水 · 九婴」的奖励，宗主不能单独赠送。'+xiongshuiTraits[kind].split('：')[0]+'等被动见技能页。';
  if(kind==='pearlcat'){
@@ -80,7 +81,7 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
  const feifei=kind==='feifei';
  const chaoling=kind==='chaoling',label=battleInfo(kind)!.label,title=useId(),group=useId();
  const id='book-'+kind+'-'+stage,shown=!failure&&model?.id===id;
- const source='/lingchong/stage.html?book=1'+(kind==='crystallion'?'&crystallion=20261215lion1':kind==='pearlcat'?'&pearlcat=20261214pearl1':kind==='darkfox'?'&darkfox=20261214ink2':chaoling?'&chaoling=20261214tide3':feifei?'&pet=feifei':isTrialKind(kind)?'&trial='+kind:'');
+ const source='/lingchong/stage.html?book=1'+(kind==='crystallion'?'&crystallion=20261215lion1':kind==='pearlcat'?'&pearlcat=20261214pearl1':kind==='darkfox'?'&darkfox=20261214ink2':chaoling?'&chaoling=20261215hug1':feifei?'&pet=feifei':isTrialKind(kind)?'&trial='+kind:'');
  useLayoutEffect(()=>{
   const box=dialog.current;if(!box)return;
   const opener=document.activeElement;
@@ -132,7 +133,7 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
     {(kind==='crystallion'?[['walk','踱步'],['roar','低吼'],['wings','展翼']]:
       kind==='pearlcat'?[['paw','抬爪'],['steps','轻步']]:kind==='darkfox'?[['fan',stage==='baby'?'摇尾':stage==='adult'?'舒尾':'展尾'],['bloom','踏花']]:
       feifei?[['walk','漫步'],['run','奔跑'],['jump','跳跃'],['crawl','爬行'],['sit','坐下'],['stand','起身']]:
-      [['walk','走几步'],['probe','探头'],['shake','抖抖水']]).map(([action,name])=>
+      [['walk','走几步'],['probe','探头'],['shake','抖抖水'],['hug','抱紧爱心'],['wave','挥挥爪'],['doze','打个盹']]).map(([action,name])=>
      <button key={action} type="button" disabled={!shown} onClick={()=>{
       frame.current?.contentWindow?.postMessage({type:'lc:bookMotion',id,action},location.origin);
      }}>{name}</button>)}

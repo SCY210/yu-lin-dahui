@@ -71,7 +71,7 @@ test('待加载脚本复用请求；快速换宠、换形态和旧请求失败�
 });
 
 test('潮铃水豚正式灵蛋与三形态共用脚本；图鉴仍拒绝灵蛋和非只读状态',async()=>{
- const src='pets/chaoling.js?v=20261213plush1&chaoling=20261214tide3';
+ const src='pets/chaoling.js?v=20261213plush1&chaoling=20261215hug1';
  const live=stage('chaoling');
  assert.equal(live.tags[0].href,src);
  live.send('chaoling','灵蛋',origin,undefined,'egg');
@@ -79,7 +79,7 @@ test('潮铃水豚正式灵蛋与三形态共用脚本；图鉴仍拒绝灵蛋�
  live.send('chaoling','自养',origin,undefined,'ascend');
  assert.deepEqual(live.built,['灵蛋','自养']);assert.equal(live.tags.length,2);
  for(const page of ['desk','garden','arena','raid','tarn']){
-  assert.ok(readFileSync('public/lingchong/'+page+'.html','utf8').includes('&chaoling=20261214tide3'),page);
+  assert.ok(readFileSync('public/lingchong/'+page+'.html','utf8').includes('&chaoling=20261215hug1'),page);
  }
  const {tags,send,loaded,built,reports}=stage('',true);
  for(const form of ['egg','other'])send('chaoling',form,origin,undefined,form);
