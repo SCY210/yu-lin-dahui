@@ -8,7 +8,7 @@ import {xiongshuiHint,xiongshuiStatus} from '../lib/domain/pet-xiongshui';
 import {wardStatus} from '../lib/domain/pet-shanhai-ward';
 import {mythHint,mythStatus} from '../lib/domain/pet-myths';
 import {petStageNames} from '../lib/domain/pet-catalog';
-import {battleInfo as petInfo} from '../lib/domain/pet-trial';
+import {battleInfo as petInfo,lionDualSince} from '../lib/domain/pet-trial';
 import {plateHint} from './pet-plates';
 import {moveElementSince,strikeElements,plateName,baizeBook,atlasWard,breaksAtlas,bookFull,baizeIgnoresElementWeakness,battleElementLabel,movesOf,skillDamageFactor,skillLevelOf} from '../lib/domain/pet-battle-rules';
 import {lion} from '../lib/domain/pet-crystallion';
@@ -131,8 +131,8 @@ type FightProps={
 };
 /** 练习只复用对战面板，房间连接、倒计时和结算仍由正式房间管理。 */
 /** 每一招的属性和对眼前这只的克制（v52 起按招式算，阿尔宙斯全系和石板也算）。 */
-function moveTag(me:Parameters<typeof duelBattleElement>[0],foe:Parameters<typeof duelBattleElement>[1],id:Parameters<typeof strikeElements>[1],v:number){
- const xs=strikeElements(me,id,v),e=xs.length>1?'全':xs[0],k=duelBattleElement(me,foe,v,{id});
+function moveTag(me:Parameters<typeof duelBattleElement>[0],foe:Parameters<typeof duelBattleElement>[1],id:Parameters<typeof strikeElements>[1],v:number,field?:Parameters<typeof duelBattleElement>[4]){
+ const xs=strikeElements(me,id,v),e=xs.length>1?'全':xs[0],k=duelBattleElement(me,foe,v,{id},v>=lionDualSince&&(me.f.kind==='crystallion'||foe.f.kind==='crystallion')?field:undefined);
  return (e?e+'系':'无属性')+(k>1?` · 克制 ×${Number(k.toFixed(3))}`:k<1?baizeIgnoresElementWeakness(me.f,v)?' · 洞悉万物不减':` · 被克 ×${Number(k.toFixed(3))}`:'');
 }
 export function Fight({view,left,send,onClose,battle=false,practice}:FightProps){
@@ -178,7 +178,7 @@ export function Fight({view,left,send,onClose,battle=false,practice}:FightProps)
    {!practice?.auto&&myTurn&&!choosing&&!playing&&<div className="pd-moves">
     <small>{st.bv>=moveElementSince?'克制按每一招的属性算，普通攻击和通用秘术无属性':edge>1?'你克制对方，伤害 ×'+Number(edge.toFixed(3)):edge<1?baizeIgnoresElementWeakness(me.f,st.bv)?'洞悉万物 · 无视克制减伤':'你被对方克制，伤害 ×'+Number(edge.toFixed(3)):'五行无克'}</small>
     {skills.map(s=>{const cd=me.cd[s.id]??0,boosted=!cd&&empoweredMoon(me,s.id),hint=cd?'':[s.id==='lionBreak'&&me.crystal==='core'?(me.charged?'晶核与蓄力取高':'亮核 · 本次 ×'+Number((lion.lit*skillDamageFactor(skillLevelOf(me.f,s.id,st.bv),st.bv,me.f.kind)).toFixed(5))):'',s.id==='pearlTide'&&pearlLow(me)&&!me.f.sheet?.pearlTide?.replace&&me.f.sheet?.pearlTide?.power===undefined?'半血强化 · 基础 ×'+pearlAt(st.bv).low.toFixed(2):'',plateHint(me,foe,s.id,st.bv),mythHint(me,foe,s),worryHint(me,foe,s.id),xiongshuiHint(me,foe,s.id),darkHint(me,foe,s.id),stanceHint(foe,s.id,st),moonHint(me,s.id,boosted?skillDamageFactor(skillLevelOf(me.f,s.id,st.bv),st.bv,me.f.kind):1)].filter(Boolean).join(' · ');return <button key={s.id} type="button" className={cd?'ghost':'secondary'} disabled={!!cd} onClick={()=>move({type:'skill',skill:s.id})} title={s.effect}>
-     <b>{bookFull(me)&&!cd?(breaksAtlas(me,s.id,st.bv)||s.id==='plume'?'破妄·':s.id==='cry'?'回春·':''):''}{s.name}{st.bv>=7&&skillLevelOf(me.f,s.id,st.bv)>1?` Lv.${skillLevelOf(me.f,s.id,st.bv)}`:''}{cd?` · 冷却 ${cd}`:''}</b>{hint&&<small className="pd-myth">{hint}</small>}{st.bv>=moveElementSince&&<small className="pd-el">{moveTag(me,foe,s.id,st.bv)}{stanceTag(s.id,st)}</small>}<small>{boosted?'平时：':''}{s.effect}</small></button>})}
+     <b>{bookFull(me)&&!cd?(breaksAtlas(me,s.id,st.bv)||s.id==='plume'?'破妄·':s.id==='cry'?'回春·':''):''}{s.name}{st.bv>=7&&skillLevelOf(me.f,s.id,st.bv)>1?` Lv.${skillLevelOf(me.f,s.id,st.bv)}`:''}{cd?` · 冷却 ${cd}`:''}</b>{hint&&<small className="pd-myth">{hint}</small>}{st.bv>=moveElementSince&&<small className="pd-el">{moveTag(me,foe,s.id,st.bv,st.field)}{stanceTag(s.id,st)}</small>}<small>{boosted?'平时：':''}{s.effect}</small></button>})}
    </div>}
    {!practice?.auto&&myTurn&&!playing&&mine.pets.length>1&&<div className="pd-switch">{mine.pets.map((p,k)=>k!==mine.active&&p.hp>0&&<button key={k} type="button" className="ghost" onClick={()=>move({type:'switch',to:k})}>
     {choosing?'派':'换上'}{p.name||label(p.f.kind)}（{p.hp}/{p.f.max}）<FieldLean field={st.field} v={st.bv} elements={combatElements(p,st.bv)}/></button>)}</div>}

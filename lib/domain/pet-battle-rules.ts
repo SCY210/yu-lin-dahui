@@ -10,7 +10,7 @@ export {battleRecovery,battleSpirit,sortieShare,woundShare,woundShareSince,wound
 import {shanhaiWard,shanhaiWardSince,wardSkill} from './pet-shanhai-ward';
 import {applies,applyStatus,crafted,damageAt,describeDesign,editKey,healAt,studioSince,type CraftedId,type Design,type Recipe,type SkillSheet,type Studio} from './pet-design';
 import {petGrades,petMaxLevel,type DesignKind,type ShanhaiKind,type PetStage} from './pet-catalog';
-import {battleGrade as petGrade,battleInfo as petInfo,battleElementAt,shanhaiWaterSince,shanhaiTrialWaterSince,isTrialKind,type BattleKind as PetKind} from './pet-trial';
+import {battleGrade as petGrade,battleInfo as petInfo,battleElementAt,lionDualSince,shanhaiWaterSince,shanhaiTrialWaterSince,isTrialKind,type BattleKind as PetKind} from './pet-trial';
 import {darkChoice,darkFoxSince,darkFoxGiftSince,darkPower,darkSkills,darkStrike,finishMirror,interceptMirror,observeAttack,type DarkMove,type MirrorState} from './pet-darkfox';
 import {castMyth,mythAfter,mythBegin,mythOpening,mythSkip,isMyth,isMythMove,mythChoice,mythDefense,mythPower,mythSkills,observeMyth,trialPower,type MythMove,type MythState} from './pet-myths';
 import {pvpInitiativeSince,speedUnits} from './pet-initiative';
@@ -33,7 +33,7 @@ export const levelStride={since:61,every:3,tenths:3} as const;
 export const tigerCrouch={since:64,ward:.2,power:1.5} as const;
 /** 樱冠六角：非首领战的直击按段触发透明，挡住越过阈值的伤害。 */
 export const clearStopSince=68;
-export const battleRulesVersion=Math.max(fieldSince,lion.since,xiongshuiSince,clearStopSince,stanceSince,tigerCrouch.since,shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxGiftSince,levelStride.since,nineArtsSince,moonPhase.since,pearl.upgrade);
+export const battleRulesVersion=Math.max(fieldSince,lion.since,lionDualSince,xiongshuiSince,clearStopSince,stanceSince,tigerCrouch.since,shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxGiftSince,levelStride.since,nineArtsSince,moonPhase.since,pearl.upgrade);
 export const arceusStonePower=.85;
 /** 商店正式版按幼崽、成年、化形校准到老珍稀一档，演武试用新招保留演武数值。 */
 const shanhaiCollectionPower:Record<ShanhaiKind,readonly [number,number,number]>={
@@ -389,6 +389,7 @@ export function moveElement(f:Pick<Fighter,'kind'|'stage'|'sheet'|'practiceMyth'
  if(isArt(id)){const e=crafted(id)?(f.sheet?.[id] as Recipe|undefined)?.element:petArts[id]?.element;return !e||e==='通用'?undefined:e}
  const first=skillsAt(f.kind,f.stage,moveVersion(f,v),f.practiceMyth)[0];
  if(id==='basic'||id==='pearlCounter'||first?.id===id&&!first.cd)return undefined;
+ if(v>=lionDualSince&&f.kind==='crystallion'&&id==='lionPounce')return '雷';
  return moveElementPicks[f.kind]?.[id]??elementsOf(f.kind,v,f.practiceMyth)[0];
 }
 /** 这一招此刻打出的属性：阿尔宙斯的本命招式（不含秘术）未举石板时是全系，举起后跟石板；无属性为空。 */

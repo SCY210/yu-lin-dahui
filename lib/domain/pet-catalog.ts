@@ -64,7 +64,7 @@ export const petCatalog=[
  {id:'jiuying',label:'九婴',name:'九九',element:'水火',pool:'gift'},
  {id:'jinwu',label:'金乌',name:'阳阳',element:'火',pool:'gift'},
  {id:'tiangou',label:'天狗',name:'月饼',element:'风',pool:'gift'},
- {id:'crystallion',label:'晶甲天狮兽',name:'晶晶',element:'土',pool:'gift'},
+ {id:'crystallion',label:'晶甲天狮兽',name:'晶晶',element:'土雷',pool:'gift'},
  // 常见雷、土灵宠（2026-12-15 宗主：50 灵蛋里常见的只有风火水，雷、土灵宠喂不到同属性的蛋、升级难）：进免费领取和宝阁灵蛋的常见池。
  {id:'mink',label:'紫电灵貂',name:'小闪',element:'雷',pool:'draw'},
  {id:'pangolin',label:'岩甲灵鲮',name:'石团',element:'土',pool:'draw'},
