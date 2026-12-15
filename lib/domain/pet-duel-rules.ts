@@ -32,9 +32,10 @@ export type DuelFighter=Fighter&{petId:string;name:string;affinity?:number;
  /** 不受五行克制：它打别人、别人打它都按 ×1（首领战的白泽，2026-12-11 宗主）。存在每一场里，旧战报没有这一项，照旧。 */noElement?:boolean;
  /** 玄冰封冰封的几率，盖过秘术等级算的（首领战小雪，pet-raid-rules.ts raidBossKit） */iceOdds?:number};
 export type PetState=ScrollSide&{petId:string;name:string;/** came in and has not moved yet */fresh:boolean;/** its last attack missed */missed:boolean;
+ /** 首领战 v5：由本场引擎只给玩家珍珠灵猫设置，战报中的原始灵宠不写入。 */raidCatDamage?:number;
  /** 首领战：首领这一招对它最多还能打掉多少气血（pet-raid-rules.ts raidSurvive），只在首领出招时有 */capLeft?:number};
 export type DuelSide={playerId:string;pets:PetState[];active:number;moves:number};
-export type DuelHit=BattleHit;
+export type DuelHit=BattleHit&{/** 首领战 v5：这一段命中猫时实际存下的逆潮珠。 */pearlStored?:number};
 export type DuelStep={plate?:Side['plate'];n:number;by:0|1;pet:number;kind:'skill'|'passive'|'switch'|'replace'|'skip'|'burn'|'forfeit';move?:SkillId;name?:string;
  to?:number;hits?:DuelHit[];heal?:number;/** 透明中回的气血（规则 v12） */clearHeal?:number;burn?:number;/** 场地的环境效果（v72，pet-fields.ts） */field?:FieldId;/** 灵宠大赛换了场地：换成的这一块 */shift?:FieldId;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;/** 被魅惑没出成招（规则 v41） */charmed?:boolean;foiled?:boolean;/** 这一方变透明了（规则 v9） */clear?:0|1;
  hp:[number[],number[]];active:[number,number]};
@@ -150,7 +151,7 @@ function openingPlates(st:DuelState){
 function enter(st:DuelState,i:0|1){const event=puniEnter(activeOf(st,i),activeOf(st,1-i as 0|1),st.bv);if(event)passive(st,i,event)}
 
 /** Apply a player's choice. Throws on a choice that is not theirs to make or not allowed; the room then ignores it. */
-export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
+export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove,raidReply?:RaidReply):DuelStep[]{
  if(st.end)throw new Error('约战已经结束');
  if(duelWaitingFor(st)!==i)throw new Error('还没轮到你');
  const from=st.steps.length,me=st.sides[i];
@@ -196,7 +197,7 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
  }else{
   const skill=usableMoves(p.f,p.cd,st.bv).find(s=>s.id===move.skill);
   if(!skill)throw new Error('这个技能现在用不了');
-  act(st,i,skill);
+  act(st,i,skill,st.raid&&i===1?raidReply:undefined);
   const j=1-i as 0|1,owner=activeOf(st,j);
   if(typeof owner.crystal==='object')delete owner.crystal;
   if(owner.mirror){
@@ -280,7 +281,7 @@ function fall(st:DuelState,i:0|1,step:DuelStep){
  step.down=true;return true;
 }
 /** One hit (exported for the 首领战 group attack, lib/domain/pet-raid-rules.ts). */
-export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:StrikeOptions={},echo=false):DuelHit{
+export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:StrikeOptions&{raidAoe?:true}={},echo=false):DuelHit{
  if(foe.clear)return {damage:0,immune:true};
  if(puniPreventHit(foe,me,st.bv))return {damage:0,immune:true,seal:'seal_void'};
  // 洞悉万物（v29 白泽）：闪避对它无效；五行减伤是否保留由规则版本决定
@@ -301,6 +302,8 @@ export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:S
  const crit=!opts.claw&&draw(st)<(opts.crit??critRule.base)+(me.critUp??0)+fieldCrit(field)&&xiongshuiUnload(foe,critRule.mult)>1;if(crit)dmg*=critRule.mult;
  if(field!=='plain')dmg*=fieldStrike(field,opts.move?strikeElements(me,opts.move,st.bv):[],combatElements(foe,st.bv));
  if(me.pearls?.stored)dmg=releasePearl(me,dmg,opts,echo);
+ // 首领战给猫自己的伤害加成，含放珠、回爪和秘术；不改基础攻击、护体或回复。
+ if(st.raid&&me.raidCatDamage)dmg*=me.raidCatDamage;
  const beforeWard=dmg;
  dmg=afterWards(dmg,foe,st.bv,opts.breakWard);
  const plateGuard=guardWithPlate(foe,me,mult,opts,st.bv);if(plateGuard)dmg*=plateWard.factor[stageRank[foe.f.stage]];
@@ -317,9 +320,16 @@ export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:S
  if(foe.worry?.open&&!echo)damage=storeWorry(foe,damage,opts.breakWard);
  if(foe.moon?.watching&&!echo&&!opts.breakWard)recordMoonWard(foe,beforeWard,damage);
  if(st.bv>=stanceSince&&!st.raid)damage=stanceTaken(foe,damage,crit,critRule.mult);
- if(foe.pearls)damage=catchPearl(me,foe,damage,opts,echo);
+ let pearlStored:number|undefined;
+ if(foe.pearls){
+  const before=damage;damage=catchPearl(me,foe,damage,opts,echo);
+  if(st.raid&&before>damage)pearlStored=foe.pearls.stored;
+  // 同一招留 1 血的额度只扣实际伤害，逆潮珠挡掉的部分不能吃掉下一段的额度。
+  if(foe.capLeft!==undefined)foe.capLeft+=before-damage;
+ }
  if(wing&&!st.raid)damage=interceptWing(foe,beforeWard,damage,opts,prior);
  const result:DuelHit={damage,...(plateGuard?{plateGuard:true as const}:{}),...(crit?{crit}:{}),...(el>1?{strong:true}:{}),...(el<1?{weak:true}:{})};
+ if(pearlStored)result.pearlStored=pearlStored;
  if(!st.raid&&!echo&&st.bv>=clearStopSince)turnsClear(foe,st.bv,result);
  foe.hp=Math.max(0,foe.hp-result.damage);
  if(wilts(me.f,st.bv)&&foe.hp>0)foe.wilt=wiltRule.rounds;
@@ -327,7 +337,9 @@ export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:S
  return result;
 }
 const lurkOdds=0.6,feintOdds=0.75;
-function act(st:DuelState,i:0|1,move:Skill){
+/** 仅对新版首领正在攻击的玩家化形猫传入。首领的行动编号和环境倍率由首领战提供。 */
+type RaidReply={seed:number;strike:(roll:()=>number)=>DuelHit};
+function act(st:DuelState,i:0|1,move:Skill,raidReply?:RaidReply){
  const mine=st.sides[i],me=activeOf(st,i),foe=activeOf(st,(1-i) as 0|1),j=(1-i) as 0|1;
  const step:DuelStep={n:st.steps.length,by:i,pet:mine.active,kind:'skill',move:move.id,name:move.name,...snapshot(st)};
  const wasFresh=foe.fresh,foeMissed=foe.missed;me.fresh=false;
@@ -353,12 +365,13 @@ function act(st:DuelState,i:0|1,move:Skill){
  const ward=foe.wardUses===undefined?undefined:shanhaiWard(me,foe,!!art||!!scroll,hits,direct);
  const stance=v>=stanceSince&&!st.raid?stanceOpen(me,foe,move.id,v,step):undefined;
  const strike=stance?stanceStrike(stance,ward?.strike??direct):ward?.strike??direct;
- const chain=st.pearlSeed!==undefined&&!st.raid&&canReply(foe,v)&&!me.f.bulk?
-  pearlChain(st.pearlSeed,mine.moves,i,hits,me,foe,seededRandom,(landed,continuing)=>{
+ const replySeed=st.raid?raidReply?.seed:me.f.bulk?undefined:st.pearlSeed;
+ const chain=replySeed!==undefined&&canReply(foe,v)?
+  pearlChain(replySeed,mine.moves,i,hits,me,foe,seededRandom,(landed,continuing)=>{
    const part:DuelStep={...step,n:st.steps.length,hits:landed,name:move.name+(continuing?'·续击':''),...snapshot(st)};
    reportPearl?.(part);st.steps.push(part);return part;
   },claw=>{
-   const hit=duelHit(st,foe,me,pearl.counter,{move:'pearlCounter',claw},true);
+   const hit=raidReply?raidReply.strike(claw):duelHit(st,foe,me,pearl.counter,{move:'pearlCounter',claw},true);
    const back:DuelStep={n:st.steps.length,by:j,pet:st.sides[j].active,kind:'passive',move:'pearlCounter',name:'珠影回爪',hits:[hit],...snapshot(st)};
    const down=fall(st,i,back);
    Object.assign(back,snapshot(st));st.steps.push(back);

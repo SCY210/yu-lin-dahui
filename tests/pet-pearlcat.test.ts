@@ -77,7 +77,7 @@ test('三段三次回爪，段间气血按序留档；同一主动行动、冷�
  assert.equal(play(blocked,'basic',1)[0].kind,'skip');assert.equal(p.cd.pearlWall,2);
 });
 
-test('无伤、已倒下、未化形、旧版本和首领不回爪；闪掉一段仍可按剩下两段反击',()=>{
+test('无伤、已倒下、未化形、旧版本和旧首领战不回爪；闪掉一段仍可按剩下两段反击',()=>{
  for(const st of [room(undefined,pet(cat,'baby')),room(undefined,pet(cat,'adult')),room(undefined,undefined,29,65),room(undefined,undefined,29,v,true)]){
   assert.equal(st.pearlSeed,undefined);assert.equal(replies(play(st)).length,0);
  }
@@ -89,7 +89,7 @@ test('无伤、已倒下、未化形、旧版本和首领不回爪；闪掉一�
  const blank=room();front(blank,0).burn=2;const dot=play(blank,'crouch');
  assert.ok(dot.some(s=>s.kind==='burn'));assert.equal(replies(dot).length,0);
  const boss=bossFighter({kind:'baize',name:'首领',level:25,hp:1e4,max:1e4,boost:1,guard:1});
- const raid=raidFight([pet()],{...boss,aoe:2},29);
+ const raid=raidFight([pet()],{...boss,aoe:2},29,v,[],4);
  assert.ok(!raid.steps.some(s=>s.name==='珠影回爪'));
 });
 
@@ -204,10 +204,10 @@ test('珍珠灵猫 V69：旧约战续打、自动、团体和演武按开局版�
  }
 });
 
-test('首领战和落羽潭保持珍珠灵猫原数值，不跟随 V69 斗法强化',()=>{
+test('旧首领战和落羽潭保持珍珠灵猫原数值，不跟随 V69 斗法强化',()=>{
  const a=pet(),boss=bossFighter({kind:'baize',name:'首领',level:25,hp:1e4,max:1e4,boost:1,guard:1});
  for(const seed of [0,29,99,228]){
-  assert.deepEqual(raidFight([a],boss,seed,69),raidFight([a],boss,seed,66));
+  assert.deepEqual(raidFight([a],boss,seed,69,[],4),raidFight([a],boss,seed,66,[],4));
  }
  const st=room(a,pet('dragon'),29,69,true);
  assert.equal(play(st,'pearlWall')[0].note,'抱珠护身·直击减伤 25%');

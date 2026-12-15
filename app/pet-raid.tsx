@@ -174,7 +174,8 @@ function Attack({data,battle,raid:r,open,busy,now}:{data:ClubData;battle:BattleV
   {r.jiuying&&<EdgeEstimate raid={r} team={pets.filter(p=>team.includes(p.id))}/>}
   <ul className="raid-team">{pets.map(p=>{const v=battle.pets[p.id],no=why(p.id);return <li key={p.id} className={no?'off':''}>
    <label><input type="checkbox" checked={!no&&team.includes(p.id)} disabled={all||!!no||!picked.includes(p.id)&&chosen.length>=raidTeamLimit} onChange={()=>toggle(p.id)}/><PetMark kind={p.kind} stage={p.stage} size="ring"/>
-    <span><b>{p.name||label(p.kind)}</b><small>{petStageNames[p.stage]} Lv.{p.level} · 气血 {v.hp}/{v.max} · {petSpeedLabel(p,undefined,{raid:true})}{no?` · ${no}`:''}</small></span></label></li>})}</ul>
+    <span><b>{p.name||label(p.kind)}</b><small>{petStageNames[p.stage]} Lv.{p.level} · 气血 {v.hp}/{v.max} · {petSpeedLabel(p,undefined,{raid:true})}{no?` · ${no}`:''}</small>
+     {p.kind==='pearlcat'&&<small>首领战伤害 +30%{p.stage==='ascend'?' · 每段直击受伤后 40% 回爪':''}</small>}</span></label></li>})}</ul>
   <div className="pet-actions">
    {!all&&fit.length>1&&<button type="button" className="ghost" onClick={()=>setPicked(chosen.length===full.length?[]:full)}>{chosen.length===full.length?'全不选':fit.length>raidTeamLimit?`选满 ${raidTeamLimit} 只`:'全选'}</button>}
    <button type="button" className="primary" disabled={busy||capped||!!cool||!team.length||balance<r.price} onClick={go}>{capped?`今天出手 ${mine!.dailyCap} 次已满，明天再来`:cool?`出征次数用完了 · 约 ${cool} 分钟后回来 1 次`:!team.length?(fit.length?'先选灵宠':'灵宠都要先恢复'):balance<r.price?'灵兽币不够':`出手 · ${team.length} 只${r.price?` · ${r.price} 灵兽币`:''}`}</button>
@@ -381,7 +382,7 @@ const head=after?.won?`打倒了${boss.name}！`:after?.fellByOther?`${boss.name
   :live?'全队倒下':(go as Log).won?`打倒了${go.boss.name}！`:`对${go.boss.name}`;
  const host=useSyncExternalStore(noStore,()=>document.body,()=>null);
  useEffect(()=>{const root=document.documentElement,was=root.style.overflow;root.style.overflow='hidden';return()=>{root.style.overflow=was}},[]);
-const src=`/lingchong/raid.html?v=3&boss=${bossModel(r,go)}&team=${go.team.map(f=>`${f.kind}:${f.stage}`).join(',')}${go.escorts?.length?`&esc=${go.escorts.map(f=>f.kind).join(',')}`:''}${r.event==='jiuying'?`&ev=jiuying&mech=${boss?.mech??''}`:''}`;
+const src=`/lingchong/raid.html?v=4&boss=${bossModel(r,go)}&team=${go.team.map(f=>`${f.kind}:${f.stage}`).join(',')}${go.escorts?.length?`&esc=${go.escorts.map(f=>f.kind).join(',')}`:''}${r.event==='jiuying'?`&ev=jiuying&mech=${boss?.mech??''}`:''}`;
  if(!host)return null;
  return createPortal(<div className="raid-full" role="dialog" aria-modal="true" aria-label={watch?`观战：${watch}`:live?'首领战':'首领战回放'}>
   {!flat&&line&&<iframe ref={frame} src={src} title="首领战"/>}
@@ -420,10 +421,12 @@ function projectedDealt(go:Live|Log,t:number,p:ReturnType<typeof projected>){
 }
 /** How a move looks in the boss view: its 五行 (a 秘术 by its own) and whether it comes big. */
 function moveLook(s:RaidStep,go:Live|Log){
+ if(s.move==='pearlCounter')return {el:'通用',big:false};
  const kind=s.by===0?go.team[s.pet]?.kind:s.foe?go.escorts?.[s.foe-1]?.kind:go.boss.kind,art=s.move&&Object.hasOwn(petArts,s.move)?petArts[s.move as ArtId]:s.by===0&&s.move?go.team[s.pet]?.sheet?.[s.move as ArtId]:undefined;
  return {el:(art&&'element' in art?art.element:undefined)??s.plate??(kind?battleElementAt(kind,go.bv):undefined)??'通用',big:!!art};
 }
 function raidCaption(s:RaidStep,log:Live|Log){
+ const pearlNote=s.note&&/逆潮珠|醒珠/.test(s.note)?`（${s.note}）`:'';
  const pet=(k:number)=>log.team[k]?.name||label(log.team[k]?.kind??''),foe=(k=0)=>k?log.escorts?.[k-1]?.name??'护法':log.boss.name,boss=foe(s.foe),rage=rageOf(s.round)?`（狂暴 +${Math.round(rageOf(s.round)*100)}%）`:'';
  const dealt=(s.hits??[]).map(h=>hitNotice(h)??`${h.damage}${h.crit?'（会心）':''}${h.plateGuard?'（石板护身）':''}`).join('、');
  if(s.kind==='burn')return `第 ${s.round} 回合：${s.by===0?pet(s.pet):boss}${s.name==='中毒'?'中毒':'被灼烧'}，掉了 ${s.burn} 点气血。`;
@@ -435,10 +438,10 @@ function raidCaption(s:RaidStep,log:Live|Log){
    if(!note||target===undefined)return [];
    return [h.missReason==='accuracy'?`对${pet(target)}失手`:pet(target)+note];
   });
-  return `第 ${s.round} 回合：${boss}放出「${s.name}」，攻击全队${rage}${avoided.length?'，'+avoided.join('、'):''}${s.down?.length?`，${s.down.map(pet).join('、')}倒下了`:''}。`;
+  return `第 ${s.round} 回合：${boss}放出「${s.name}」，攻击全队${rage}${pearlNote}${avoided.length?'，'+avoided.join('、'):''}${s.down?.length?`，${s.down.map(pet).join('、')}倒下了`:''}。`;
  }
- if(s.by===1)return `第 ${s.round} 回合：${boss}对${pet(s.targets?.[0]??0)}使出「${s.name}」${s.note?.includes('白泽图')?'（'+s.note+'）':''}${dealt?`：${dealt}`:''}${rage}${s.down?.length?`，${pet(s.down[0])}倒下了`:''}。`;
- const book=s.note&&(s.note.includes('白泽图')||s.move==='jade'&&s.plate)?'（'+s.note+'）':'';
+ if(s.by===1)return `第 ${s.round} 回合：${boss}对${pet(s.targets?.[0]??0)}使出「${s.name}」${s.note?.includes('白泽图')?'（'+s.note+'）':pearlNote}${dealt?`：${dealt}`:''}${rage}${s.down?.length?`，${pet(s.down[0])}倒下了`:''}。`;
+ const book=s.note&&(s.note.includes('白泽图')||s.move==='jade'&&s.plate)?'（'+s.note+'）':pearlNote;
  const at=s.target!==undefined?`对${foe(s.target)}`:'';
  return `第 ${s.round} 回合：${pet(s.pet)}${at}使出「${s.name}」${book}${dealt?`：${dealt}`:''}${s.heal?`，回复 ${s.heal}`:''}${s.bossDown?`，${foe(0)}倒下了！`:s.foeDown?`，${foe(s.foeDown)}倒下了`:''}。`;
 }

@@ -70,11 +70,13 @@ r=await mount(1,true);
 assert.equal(button(r,'观战：球友1'),undefined,'one\'s own go opens by itself, not as 观战');
 await act(async()=>r.unmount());
 // 每次最多派 6 只 (宗主 2026-12-11): eight healthy pets, the first six ticked, the others cannot be ticked until one is untaken
-{const items=[...Array(8)].map((_,k)=>({id:'q'+k,kind:['fire','qing','water'][k%3],name:'',stage:'adult',level:60}));
+{const items=[...Array(8)].map((_,k)=>({id:'q'+k,kind:k<2?'pearlcat':['fire','qing','water'][k%3],name:'',stage:k===0?'ascend':'adult',level:60}));
  const battle={raid:d.petRaidView(s,s.accounts[2],at),owner:false,pets:Object.fromEntries(items.map(p=>[p.id,{hp:100,max:100,wounded:false}]))};
  const data={players:[],treasureShop:{balance:0,petBalance:100,pets:{items,battle}}};
  await act(async()=>{r=create(React.createElement(RaidBlock,{data,battle,open:()=>{},run:async()=>{},busy:false}))});
  const boxes=()=>r.root.findAll(n=>n.type==='input'&&n.props.type==='checkbox');
+ assert.equal(text(r.toJSON()).split('首领战伤害 +30%').length-1,2);
+ assert.equal(text(r.toJSON()).split('40% 回爪').length-1,1,'只有化形的猫显示回爪');
  assert.equal(boxes().filter(b=>b.props.checked).length,6);assert.ok(boxes().slice(6).every(b=>b.props.disabled&&!b.props.checked));
  assert.ok(text(r.toJSON()).includes('每次最多派 6 只灵宠，已选 6 只'));assert.ok(button(r,'出手 · 6 只'));
  await act(async()=>boxes()[0].props.onChange());assert.equal(boxes()[6].props.disabled,false,'one untaken frees a place');
@@ -116,7 +118,7 @@ await act(async()=>r.unmount());
  // 球友1 的这一场还在打：画面按封豨自己的模型加载，带上凶水的场景
  r=await show(1,false,now+2000);
  const frame=r.root.findAll(n=>n.type==='iframe')[0];assert.ok(frame,'one\'s own go fills the screen');
- assert.match(frame.props.src,/[?&]boss=fengxi&/);assert.match(frame.props.src,/&ev=jiuying&mech=fengxi/);assert.match(frame.props.src,/raid\.html\?v=3&/);
+ assert.match(frame.props.src,/[?&]boss=fengxi&/);assert.match(frame.props.src,/&ev=jiuying&mech=fengxi/);assert.match(frame.props.src,/raid\.html\?v=4&/);
  await act(async()=>r.unmount());
  // 跳过（宗主 2026-12-15：画面和灵宠都跳过然后回来）：自己正在打的这一场有「跳过」，点了让服务器马上结算这一场；别人的观战没有
  {const calls=[],battle={raid:view(1,now+2000),owner:false,pets:{}},data={players:[],treasureShop:{balance:0,petBalance:0,pets:{items:[],battle}}};

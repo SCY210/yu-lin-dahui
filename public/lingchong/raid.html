@@ -340,7 +340,7 @@ async function start() {
   /* 首领方的机制：缠绕、吸血、噬人、挺矛反击；我方挣脱缠绕。认得就画，返回 true */
   function mechStep(s) {
     if (!jy.mech || s.kind !== 'passive') return false;
-    if (s.by === 0) { if (s.name !== '挣脱缠绕') return false; const p = P[s.pet]; if (p) { unbind(p); float(overPet(p), '挣脱缠绕', 'heal'); play(p, 'cheer', 0.8); } return true; }
+    if (s.by === 0) { if (s.name !== '挣脱缠绕' && s.name !== '醒珠') return false; const p = P[s.pet]; if (p) { unbind(p); float(overPet(p), s.name, 'heal'); play(p, 'cheer', 0.8); } return true; }
     const top = new THREE.Vector3(0, 5.6, -3.6), k = (s.targets || [])[0], p = P[k];
     if (s.name === '缠绕') { play(boss, 'cast', 0.7); float(top, '缠绕', 'skill big'); bind(p); return true; }
     if (s.name === '吸血') { play(boss, 'cast', 0.6); drainFx(); setTimeout(() => { healFx(chestOfBoss(), 2.4); float(overBoss(), '吸血 +' + fmt(s.heal || 0), 'heal'); }, 600); return true; }
@@ -367,6 +367,7 @@ async function start() {
     }else{
       play(target,'hurt',.45);
       if(aoe)flash(chestOfPet(target),0xbfeaff,1.3);
+      if(h.pearlStored)float(over(target).setY(2.2),'逆潮珠·存 '+h.pearlStored,'heal');
       float(over(target),(h.plateGuard?'石板护身 -':'-')+h.damage,h.crit?'crit':aoe?'aoe':'');
     }
     kick();
@@ -401,7 +402,9 @@ async function start() {
         const hits = s.hits || [];
         if (s.name) float(overPet(p).setY(1.9), s.name, 'skill' + (s.big ? ' big' : ''));
         if (jy.mech && /潮汐弱点/.test(s.note || '')) float(overPet(p).setY(2.4), '潮汐 ×' + ((s.note.match(/×([\d.]+)/) || [])[1] || '1.5'), 'tide');
-        play(p, s.kind==='passive' ? 'buff' : hits.length ? 'cast' : 'cheer', 0.7);
+        const pearls = s.note?.match(/醒珠·抵消一次控制|逆潮珠·放珠 \+\d+/g);
+        if (pearls) float(overPet(p).setY(2.8), pearls.join(' · '), 'heal');
+        play(p, s.kind==='passive' && s.move!=='pearlCounter' ? 'buff' : hits.length ? 'cast' : 'cheer', 0.7);
         const u=foeOf(s.target),art=spiritArt(s,p,chestOfPet(p),chestOfFoe(u),hits.length&&u===boss?1.65:1);
         if (hits.length) { const land = art?.land ?? fxOf(s.el)(chestOfPet(p), chestOfFoe(u), !!s.big, u === boss ? 2.2 : 1.3);
           hits.forEach((h,i)=>setTimeout(()=>showHit(p,u,h),land*1000+i*120)); }

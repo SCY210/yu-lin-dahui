@@ -34,6 +34,28 @@ function skipTo(r:PetRaid,stage:number,at:number){r.stage=stage;r.bosses.slice(0
 const team=(kinds:readonly string[],level=60,boost?:number):RaidFighter[]=>kinds.map((k,i)=>{const max=petMaxHp(k as never,'ascend',level);return {kind:k as never,stage:'ascend' as const,level,hp:max,max,defense:petDefense(k as never,'ascend',level),petId:'t'+i,name:k,...(boost?{boost}:{})}});
 const boss=(kind:string,mech:RaidBossFighter['mech'],extra:Partial<RaidBossFighter>={},hp=1000000):RaidBossFighter=>({...bossFighter({kind:kind as never,name:kind,level:100,max:1000000,hp,boost:0.7,guard:1}),mech,...extra});
 
+test('九婴出手→回放→结算：猫咪回爪计入共享伤害和功勋各一次，跳过结果一致',()=>{
+ const play=(skip:boolean)=>{
+  const s=fixture(3,()=>({level:25,stage:'ascend'}));
+  for(const p of s.players[1].pets!.items){p.kind='pearlcat';p.affinity=affinityFor(25,'pearlcat')}
+  const r=start(s);hit(s,1);
+  const f=r.live[0],line=timelineOf(f),hp=r.bosses[0].hp;
+  assert.equal(f.v,5);assert.equal(f.team.length,3);
+  assert.ok(line.events.some(e=>line.steps[e.i].move==='pearlCounter'&&e.delta>0));
+  assert.deepEqual(timelineOf({...JSON.parse(JSON.stringify(f)),id:'replay-'+f.id}),line);
+  const expected=line.events.reduce((sum,e)=>sum+Math.max(0,e.delta),0);
+  if(skip)f.skip=now+1000;
+  advanceRaid(s,r,skip?now+1000:line.end,'a1');
+  const log=r.logs.p1;
+  assert.equal(log.dealt,expected);assert.equal(r.damage.p1.d,expected);
+  assert.equal(hp-r.bosses[0].hp,expected);
+  assert.equal(log.merit,meritOf(expected,true,tuneOf(r)));
+  advanceRaid(s,r,line.end+1,'a1');assert.equal(r.merit!.p1.m,log.merit);
+  return [log.dealt,log.merit,log.done];
+ };
+ assert.deepEqual(play(true),play(false));
+});
+
 test('只有宗主能开凶水 · 九婴、调整、改规则、取消资格和结束；副宗主不行',()=>{
  const s=fixture();s.accounts[1].role='admin';
  assert.throws(()=>petRaidStart(s,acct(s,1),{event:'jiuying',endAt:end},now),/只有宗主/);
