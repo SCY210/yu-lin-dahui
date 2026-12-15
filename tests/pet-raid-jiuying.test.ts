@@ -322,3 +322,17 @@ test('每日特攻：每天抽三种（只抽宗里孵出来的，不抽谱尼�
  // 关掉：featCount 0 就没有特攻
  const s3=fixture(4);start(s3);assert.equal(hit(s3,1).feat,undefined);
 });
+
+test('每个首领都有群攻；每次出手最多 20 回合，到了收兵；宗主能改首领的伤害倍数',()=>{
+ const s=fixture(4);start(s);const r=s.settings.petRaid!;
+ for(const b of r.bosses)assert.ok(b.aoe&&b.aoeName,b.name+' 有群攻');
+ // 开得早、存档里没有群攻的，出手时按默认补上
+ delete r.bosses[0].aoe;delete r.bosses[0].aoeName;
+ const go=hit(s,1);assert.equal(go.boss.aoe,4);assert.equal(go.boss.rounds,20);
+ const tough=boss('fengxi','fengxi',{rounds:2},100000000),res=raidFight(team(['fire','qing','water']),tough,7);
+ assert.ok(res.rounds<=2);assert.ok(res.steps.some(x=>x.name==='回合用尽'));
+ assert.ok(!raidFight(team(['fire','qing','water']),boss('fengxi','fengxi',{},100000000),7).steps.some(x=>x.name==='回合用尽'),'昆仑和旧战报没有回合上限');
+ petRaidEdit(s,acct(s,0),{bossHit:1.6},now+1);
+ for(const b of r.bosses)if(b.downAt===undefined)assert.equal(b.boost,1.6);
+ assert.throws(()=>petRaidEdit(s,acct(s,1),{bossHit:2},now+1));
+});

@@ -104,9 +104,9 @@ function Mech({raid:r,boss:b,hp,now,heads}:{raid:Raid;boss:Boss;hp:number;now:nu
 export function JiuyingFeatured({raid:r}:{raid:Raid}){
  const f=(r.jiuying as Jiuying).featured;
  if(!f.kinds.length)return null;
- return <div className="jy-feat"><small>今日特攻灵宠 · 马德里时间每天零点换</small>
-  <ul>{f.kinds.map(k=><li key={k}><PetMark kind={k} stage="adult" size="rank"/><span>{petInfo(k)?.name??k}</span></li>)}</ul>
-  <span>带它们上阵：攻击 ×{f.atk}、防御 ×{f.guard}</span></div>;
+ return <div className="jy-feat"><div className="jy-feat-head"><b>今日特攻</b><small>马德里时间每天零点换</small></div>
+  <ul>{f.kinds.map(k=>{const p=petInfo(k);return <li key={k} style={elStyle(p?.element??'')}><PetMark kind={k} stage="adult" size="ring"/><b>{p?.label??k}</b>{p?.element&&<i>{p.element}</i>}</li>})}</ul>
+  <p className="jy-feat-buff"><span>攻击 ×{f.atk}</span><span>防御 ×{f.guard}</span><small>带它们上阵就有</small></p></div>;
 }
 
 /** 凶水潮汐和羿弓：两块并排 */

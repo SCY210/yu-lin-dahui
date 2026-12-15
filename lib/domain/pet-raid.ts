@@ -83,12 +83,12 @@ const rewardInput=z.object({coins:z.array(coin).min(1).max(50),rest:coin,eggs:ra
 const share=z.number().min(0).max(1),times=z.number().min(1).max(10);
 const tuneInput=z.object({fengxiPer:z.number().min(0).max(2),fengxiFloor:z.number().min(0.5).max(10),bindEvery:z.number().int().min(2).max(20),bindRescue:z.number().min(0.05).max(5),
  drain:z.number().min(0).max(2),frenzyAt:share,frenzyHit:times,frenzyTaken:times,shieldMinutes:z.number().int().min(1).max(720),shieldTaken:z.number().min(0.05).max(1),spearCounter:z.number().min(0).max(2),
- regrowMinutes:z.number().int().min(5).max(1440),tideMult:times,bowNeed:z.number().int().min(1).max(200),bowMinutes:z.number().int().min(1).max(120),bowMult:times,edgeMax:times,featCount:z.number().int().min(0).max(10),featAtk:times,featGuard:times,
+ regrowMinutes:z.number().int().min(5).max(1440),tideMult:times,bowNeed:z.number().int().min(1).max(200),bowMinutes:z.number().int().min(1).max(120),bowMult:times,edgeMax:times,roundCap:z.number().int().min(3).max(400),featCount:z.number().int().min(0).max(10),featAtk:times,featGuard:times,
  meritBase:z.number().int().min(0).max(100000),meritPer:z.number().min(0).max(10000),dailyFull:z.number().int().min(0).max(100),dailyLate:share,
  milestones:z.array(z.number().int().min(1).max(100000000)).max(10),milestoneCoins:z.array(coin).max(10),stageCoins:coin,stageEggs:z.number().int().min(0).max(10),
  lotteryMerit:z.number().int().min(0).max(100000000),sunLottery:z.number().int().min(0).max(10)}).partial().strict()
  .refine(t=>!t.milestones||t.milestones.every((x,i)=>i===0||x>t.milestones![i-1]),{message:'功勋里程碑要从小到大'});
-export const petRaidEditInput=z.object({endAt:z.number().int().optional(),price:z.number().int().min(0).max(1000).optional(),hp:hp.optional(),guardianGuard:guard.optional(),bossGuard:guard.optional(),atk:guard.optional(),reward:rewardInput.optional(),
+export const petRaidEditInput=z.object({endAt:z.number().int().optional(),price:z.number().int().min(0).max(1000).optional(),hp:hp.optional(),guardianGuard:guard.optional(),bossGuard:guard.optional(),/** 首领的伤害倍数（2026-12-15 宗主：还没倒下的都改成这个） */bossHit:z.number().min(0.1).max(10).optional(),atk:guard.optional(),reward:rewardInput.optional(),
  /** 九婴活动的规则数字 */tune:tuneInput.optional(),
  /** 取消（on）或恢复某位参战球友的排名资格 */exclude:z.object({playerId:id,on:z.boolean()}).strict().optional(),
  /** 撤回某位球友打在现在这位首领身上的伤害：首领加回这么多气血，他的伤害扣掉这么多 */revoke:z.object({playerId:id,amount:hp}).strict().optional()}).strict();
@@ -261,6 +261,12 @@ function featuredFor(s:State,r:PetRaid,now:number,keep:boolean){
  if(keep)(r.featured??={})[day]=kinds;
  return kinds;
 }
+/** 群攻：存在这一关上的；九婴活动开得早、存档里五害还没有群攻的，照现在的默认补上（2026-12-15 宗主：每个首领都要有群攻） */
+function aoeOf(r:PetRaid,boss:RaidBossEntry){
+ if(boss.aoe)return {aoe:boss.aoe,aoeName:boss.aoeName};
+ const st=r.event==='jiuying'?jiuyingStages.find(x=>x.mech===boss.mech):undefined;
+ return st?.aoe?{aoe:st.aoe,aoeName:st.aoeName}:undefined;
+}
 function mechFor(r:PetRaid,now:number){
  const b=r.bosses[r.stage];if(r.event!=='jiuying'||!b.mech)return;
  const t=tuneOf(r),seed=r.seed??0,mech:RaidMech={kind:b.mech,tide:tideAt(seed,r.at,now).element,tideMult:t.tideMult};
@@ -300,6 +306,7 @@ export function petRaidEdit(s:State,a:Account,input:unknown,now:number){
  if(c.tune){const next={...r.tune,...c.tune},ms=next.milestones??tuneOf(r).milestones;
   if(ms.some((x,i)=>i>0&&x<=ms[i-1]))fail('功勋里程碑要从小到大');
   r.tune=next}
+ if(c.bossHit!==undefined)for(const b of r.bosses)if(b.downAt===undefined)b.boost=c.bossHit;
  if(c.atk!==undefined){if(c.atk===1)delete r.atk;else r.atk=c.atk}
  if(c.reward){
   // 旧页面没带白泽灵蛋的名次：照现在的
@@ -361,7 +368,7 @@ export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=
  if(petCoinBalance(s,p.id)<r.price)fail('囊中灵兽币不足');
  // 白泽（首领）不受五行克制（2026-12-11 宗主）：存在这一场的首领上，回放照这一场来；护法照旧
  // 九婴活动（2026-12-15）：首领照五行克制，机制和这一刻的潮汐存在这一场的首领上（mechFor）；封豨的防御按破甲以后的
- const boss=r.bosses[r.stage],mf=mechFor(r,now),foe={...bossFighter(mf?{...boss,guard:mf.guard}:boss),...(boss.aoe?{aoe:boss.aoe,aoeName:boss.aoeName}:{}),...(!jy&&boss.role==='首领'?{noElement:true}:{}),...(mf?{mech:mf.mech}:{})};
+ const boss=r.bosses[r.stage],mf=mechFor(r,now),foe={...bossFighter(mf?{...boss,guard:mf.guard}:boss),...(aoeOf(r,boss)?{aoe:aoeOf(r,boss)!.aoe,aoeName:aoeOf(r,boss)!.aoeName}:{}),...(!jy&&boss.role==='首领'?{noElement:true}:{}),...(mf?{mech:mf.mech}:{}),...(jy?{rounds:tuneOf(r).roundCap}:{})};
  // 白泽带着三护法一起上（2026-12-11 宗主）：护法照各自的设定，气血全宗共享（各 1 万），倒下的躺在那里不再出手
  const guards=r.bosses.filter(b=>b.role==='护法');
  if(!jy&&boss.role==='首领')r.escorts??=guards.map(()=>({hp:raidDefaults.escortHp,max:raidDefaults.escortHp}));
@@ -500,7 +507,7 @@ export function petRaidView(s:State,a:Account,now:number){
  const jy=r.event==='jiuying';
  return {canStart:ownerNow&&ready&&!raidOn(r,now),canStartJiuying:jyReady&&!raidOn(r,now),defaults:raidDefaults,jiuyingDefaults,raid:{id:r.id,event:r.event??'kunlun' as const,eventName:raidEvents[r.event??'kunlun'].name,asOf:now,on:raidOn(r,now),at:r.at,endAt:r.endAt,price:r.price,atk:r.atk??1,escortHp:raidDefaults.escortHp,
   escorts:r.bosses.filter(b=>b.role==='护法').map((b,k)=>{const e=r.escorts?.[k];return {kind:b.kind,name:b.name,max:e?.max??raidDefaults.escortHp,hp:e?.hp??raidDefaults.escortHp,downByName:e?.downBy?names.get(e.downBy)??'':null}}),reward:raidRewardOf(r),stage:r.stage,
-  bosses:r.bosses.map(b=>({kind:b.kind,name:b.name,role:b.role,level:b.level,max:b.max,hp:b.hp,guard:b.mech==='fengxi'&&b.downAt===undefined?fengxiGuard(r):b.guard,aoe:b.aoe??null,aoeName:b.aoeName??null,down:b.downAt!==undefined,downAt:b.downAt??null,downByName:b.downBy?names.get(b.downBy)??'':null,
+  bosses:r.bosses.map(b=>({kind:b.kind,name:b.name,role:b.role,level:b.level,boost:b.boost,max:b.max,hp:b.hp,guard:b.mech==='fengxi'&&b.downAt===undefined?fengxiGuard(r):b.guard,aoe:b.aoe??null,aoeName:b.aoeName??null,down:b.downAt!==undefined,downAt:b.downAt??null,downByName:b.downBy?names.get(b.downBy)??'':null,
    ...(b.id?{id:b.id}:{}),...(b.mech?{mech:b.mech}:{}),...(b.endless?{endless:true as const}:{})})),
   board:ranking.slice(0,10).map(named),me:me??null,players:ranking.length,hits:Object.values(r.damage).reduce((n,x)=>n+x.hits,0),
   feed:r.feed.slice(0,12).map(named),live:r.live.map(go),mine:r.live.find(x=>x.playerId===a.playerId)?.id??null,last:r.logs[a.playerId]??null,

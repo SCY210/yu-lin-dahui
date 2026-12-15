@@ -127,10 +127,11 @@ export function RaidBlock({data,battle,open,busy}:{data:ClubData;battle:BattleVi
     {b.role==='首领'&&!down&&r.escorts.length>0&&<small>{escortLine(r,i===r.stage?proj.escorts:undefined)}</small>}</div></li>})}</ol>}
   {r.live.length>0&&<p className="pet-note raid-now">正在打：{r.live.map(x=>x.name).join('、')}</p>}
   {owner&&r.live.some(x=>x.id!==r.mine)&&<div className="pet-actions raid-watch">{r.live.filter(x=>x.id!==r.mine).map(x=><button type="button" key={x.id} className="ghost" onClick={()=>setSpect({go:x,raid:r})}>观战：{x.name}</button>)}</div>}
+  {/* 九婴活动（2026-12-15 宗主：怎么没有排行榜）：功勋和排行放在出手选宠上面，不用滑到底 */}
+  {jy&&<><JiuyingMerit raid={r}/><Board raid={r} players={data.players}/></>}
   {on&&!fighting&&<Attack data={data} battle={battle} raid={r} open={open} busy={busy} now={now}/>}
   {r.prizes&&<Prizes raid={r} me={r.myPrize}/>}
-  {jy&&<JiuyingMerit raid={r}/>}
-  <Board raid={r} players={data.players}/>
+  {!jy&&<Board raid={r} players={data.players}/>}
   {jy&&<JiuyingRecords raid={r}/>}
   {/* a go that started just as the boss fell took nothing: leave it out */}
   {r.feed.some(x=>x.damage>0)&&<><h3>战况</h3><ul className="raid-feed">{r.feed.filter(x=>x.damage>0).slice(0,6).map((x,i)=><li key={i}><b>{x.name}</b> 带 {x.pets} 只灵宠打掉{r.bosses[x.stage]?.name??''} {count(x.damage)}{x.down?'，把它打倒了！':''}{jy&&x.merit?`，功勋 +${count(x.merit)}`:''}</li>)}</ul></>}
@@ -183,7 +184,7 @@ function jiuyingNote(r:Raid,now:number){
 /** What a place would bring if 白泽 falls: the egg for the top six, coins for all. */
 type BoardPlayer={id:string;name?:string;avatarId?:string};
 function Board({raid:r,players}:{raid:Raid;players:readonly BoardPlayer[]}){
- if(!r.board.length)return <p className="pet-note">还没有人出手，第一个打出伤害的就是榜首。</p>;
+ if(!r.board.length)return <p className="pet-note">{r.jiuying?'功勋排行：还没有人打完一次，第一个打完的就是榜首。':'还没有人出手，第一个打出伤害的就是榜首。'}</p>;
  // 九婴活动按功勋排（2026-12-15），伤害照样写在名字下面
  const jy=!!r.jiuying,score=(x:{damage:number;merit?:number})=>jy?x.merit??0:x.damage;
  const byId=new Map(players.map(p=>[p.id,p])),top=score(r.board[0])||1,lead=leadName(r);
@@ -248,16 +249,16 @@ function OwnerStart({open,busy,defaults,jiuying,kunlun=true}:{open:CardContext['
 function OwnerTools({raid:r,boss,hp,open,busy}:{raid:Raid;boss:Raid['bosses'][number];hp:number;open:CardContext['open'];busy:boolean}){
  const endAt=madridDateTime(r.endAt).slice(0,16),guardOf=(role:string)=>(r.bosses.find(b=>b.role===role&&!b.down)??r.bosses.find(b=>b.role===role))?.guard??1;
  // 九婴活动：五害按「护法的防御倍数」调，九婴和金乌按首领的
- const harm=r.jiuying?'五害':'护法',guardianGuard=guardOf(harm),bossGuard=guardOf('首领'),guardiansLeft=r.bosses.some(b=>b.role===harm&&!b.down);
+ const harm=r.jiuying?'五害':'护法',guardianGuard=guardOf(harm),bossGuard=guardOf('首领'),guardiansLeft=r.bosses.some(b=>b.role===harm&&!b.down),bossHit=(r.bosses.find(b=>!b.down)??boss).boost;
  return <div className="pet-actions">
   <button type="button" className="secondary" disabled={busy} onClick={()=>open('修改结束时间','petRaidEdit',{endAt},
    [{key:'endAt',label:'结束时间',type:'datetime-local'}],x=>({endAt:epoch(String(x.endAt))}),'改了马上生效。时间已经到了的，改到以后就重新开打。')}>宗主：修改结束时间</button>
-  <button type="button" className="secondary" disabled={busy} onClick={()=>open('调整首领战','petRaidEdit',{price:r.price,...(boss.endless?{}:{hp}),...(guardiansLeft?{guardianGuard}:{}),bossGuard,atk:r.atk},
+  <button type="button" className="secondary" disabled={busy} onClick={()=>open('调整首领战','petRaidEdit',{price:r.price,...(boss.endless?{}:{hp}),...(guardiansLeft?{guardianGuard}:{}),bossGuard,bossHit,atk:r.atk},
    [{key:'price',label:'每次出手的灵兽币',type:'number'},...(boss.endless?[]:[{key:'hp',label:`${boss.name}剩下的气血（上限 ${count(boss.max)}）`,type:'number'} as const]),
-    ...(guardiansLeft?[{key:'guardianGuard',label:`${harm}的防御倍数（0.5–10）`,type:'number'} as const]:[]),{key:'bossGuard',label:`${r.jiuying?'九婴和金乌':r.bosses[r.bosses.length-1].name}的防御倍数（0.5–10）`,type:'number'},{key:'atk',label:'球友灵宠的攻击加成倍数（0.5–10）',type:'number'}],
+    ...(guardiansLeft?[{key:'guardianGuard',label:`${harm}的防御倍数（0.5–10）`,type:'number'} as const]:[]),{key:'bossGuard',label:`${r.jiuying?'九婴和金乌':r.bosses[r.bosses.length-1].name}的防御倍数（0.5–10）`,type:'number'},{key:'bossHit',label:'首领的伤害倍数（还没倒下的都改，0.1–10）',type:'number'},{key:'atk',label:'球友灵宠的攻击加成倍数（0.5–10）',type:'number'}],
    x=>({...(Number(x.price)!==r.price?{price:Number(x.price)}:{}),...(!boss.endless&&Number(x.hp)!==hp?{hp:Number(x.hp)}:{}),
-    ...(guardiansLeft&&Number(x.guardianGuard)!==guardianGuard?{guardianGuard:Number(x.guardianGuard)}:{}),...(Number(x.bossGuard)!==bossGuard?{bossGuard:Number(x.bossGuard)}:{}),...(Number(x.atk)!==r.atk?{atk:Number(x.atk)}:{})}),
-   '改了马上生效。气血不改就照现在实时的算。防御和攻击倍数从下一场出手起生效，正在打的那一场照开打时的打完。')}>宗主：调整首领战</button>
+    ...(guardiansLeft&&Number(x.guardianGuard)!==guardianGuard?{guardianGuard:Number(x.guardianGuard)}:{}),...(Number(x.bossGuard)!==bossGuard?{bossGuard:Number(x.bossGuard)}:{}),...(Number(x.bossHit)!==bossHit?{bossHit:Number(x.bossHit)}:{}),...(Number(x.atk)!==r.atk?{atk:Number(x.atk)}:{})}),
+   '改了马上生效。气血不改就照现在实时的算。防御、伤害和攻击倍数从下一场出手起生效，正在打的那一场照开打时的打完。')}>宗主：调整首领战</button>
   <button type="button" className="secondary" disabled={busy} onClick={()=>open('修改奖励','petRaidEdit',{coins:rewardOr(r.reward).coins.join(', '),rest:rewardOr(r.reward).rest,leadFrom:leadRanks(rewardOr(r.reward))[0],leadTo:leadRanks(rewardOr(r.reward))[1],eggFrom:rewardOr(r.reward).eggs[0],eggTo:rewardOr(r.reward).eggs[1]},
    [{key:'coins',label:'从第 1 名起每名的灵兽币（用逗号隔开，最多 50 个）'},{key:'rest',label:'再往后每人的灵兽币',type:'number'},
     {key:'leadFrom',label:`${leadName(r)}灵蛋：从第几名（不发就填 0）`,type:'number'},{key:'leadTo',label:`${leadName(r)}灵蛋：到第几名（不发就填 0）`,type:'number'},
@@ -283,7 +284,7 @@ function OwnerTools({raid:r,boss,hp,open,busy}:{raid:Raid;boss:Raid['bosses'][nu
 /** 宗主改九婴活动的规则数字（petRaidEdit 的 tune）：只提交改过的；里程碑和各自的灵兽币用逗号隔开 */
 const tuneLabels:Record<string,string>={fengxiPer:'封豨：每多一人防御降多少',fengxiFloor:'封豨：防御最低',bindEvery:'修蛇：每几招缠一次',bindRescue:'修蛇：救出要打掉被缠灵宠气血上限的几倍',
  drain:'猰貐：吸血比例',frenzyAt:'猰貐：气血低于几成噬人',frenzyHit:'猰貐：噬人伤害倍数',frenzyTaken:'猰貐：噬人挨打倍数',shieldMinutes:'凿齿：举盾、挺矛各几分钟',shieldTaken:'凿齿：举盾时灵宠伤害倍数',spearCounter:'凿齿：挺矛反击比例',
- regrowMinutes:'九婴：几分钟没人斩头就长回一个',tideMult:'潮汐弱点倍数',bowNeed:'羿弓：几人蓄满',bowMinutes:'羿弓：窗口几分钟',bowMult:'羿弓：伤害倍数',edgeMax:'逆势加成最高几倍',featCount:'每日特攻：每天几种（0 关掉）',featAtk:'每日特攻：攻击倍数',featGuard:'每日特攻：防御倍数',
+ regrowMinutes:'九婴：几分钟没人斩头就长回一个',tideMult:'潮汐弱点倍数',bowNeed:'羿弓：几人蓄满',bowMinutes:'羿弓：窗口几分钟',bowMult:'羿弓：伤害倍数',edgeMax:'逆势加成最高几倍',roundCap:'每次出手最多几回合',featCount:'每日特攻：每天几种（0 关掉）',featAtk:'每日特攻：攻击倍数',featGuard:'每日特攻：防御倍数',
  meritBase:'功勋保底',meritPer:'功勋：√伤害的系数',dailyFull:'每天前几次全额功勋',dailyLate:'之后功勋倍数',milestones:'功勋里程碑（逗号隔开）',milestoneCoins:'各里程碑的灵兽币（逗号隔开）',
  stageCoins:'阶段奖励：每人灵兽币',stageEggs:'阶段奖励：每一害灵蛋几颗',lotteryMerit:'九婴灵蛋抽签：功勋门槛',sunLottery:'金乌灵蛋：另抽几颗'};
 function JiuyingTune({raid:r,open,busy}:{raid:Raid;open:CardContext['open'];busy:boolean}){

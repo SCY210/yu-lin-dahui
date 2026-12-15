@@ -55,6 +55,6 @@ function JiuyingStory({raid:r,compact}:{raid:RaidStoryRaid;compact?:boolean}){
    <li><b>奖励</b>每倒下一位首领，这一关出过手的都有 {t.stageCoins} 灵兽币，五害的灵蛋按出手次数抽签；功勋到 {ms} 各领一次，第一个就送天狗灵蛋。结束时九婴倒下了，按功勋发最终奖励。</li>
    <li><b>射日</b>九婴倒下后{sun?.name??'金乌'}现身，没有血条，比射日伤害打到活动结束，第 1 名得{sun?.name??'金乌'}灵蛋，另抽 {t.sunLottery} 颗。</li>
   </ol>
-  <p className="raid-story-note">每次出手 {r.price} 灵兽币，每次最多派 6 只灵宠。截止 {when(r.endAt)}，到时九婴没倒就没有最终奖励（阶段奖励和里程碑照发）。</p>
+  <p className="raid-story-note">每次出手 {r.price} 灵兽币、最多 {t.roundCap} 回合（到了首领没倒就收兵），每次最多派 6 只灵宠。截止 {when(r.endAt)}，到时九婴没倒就没有最终奖励（阶段奖励和里程碑照发）。</p>
  </div>;
 }

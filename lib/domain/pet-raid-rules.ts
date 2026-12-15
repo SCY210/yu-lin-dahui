@@ -26,7 +26,7 @@ export type RaidBoss={kind:PetKind;name:string;level:number;max:number;hp:number
  /** 群攻: every this many of its moves hits every pet */aoe?:number;aoeName?:string};
 export type RaidFighter=DuelFighter;
 /** 一场出手里的首领：群攻（白泽、大风、九婴、金乌），和九婴活动的机制（pet-raid-events.ts RaidMech，2026-12-15） */
-export type RaidBossFighter=RaidFighter&{aoe?:number;aoeName?:string;mech?:RaidMech};
+export type RaidBossFighter=RaidFighter&{aoe?:number;aoeName?:string;mech?:RaidMech;/** 这一场最多几回合（九婴活动，2026-12-15 宗主）；没有就是 raidRoundCap */rounds?:number};
 /** One move, as the page shows it. `by` 0 is the team (`pet` which one), 1 the boss; `targets` the pets the boss hit. */
 export type RaidStep={plate?:DuelStep['plate'];n:number;round:number;by:0|1;pet:number;kind:DuelStep['kind']|'aoe';move?:string;name?:string;targets?:number[];
  hits?:DuelStep['hits'];heal?:number;burn?:number;note?:string;down?:number[];bossDown?:boolean;rise?:boolean;stunned?:boolean;foiled?:boolean;
@@ -164,7 +164,8 @@ export function raidFight(team:RaidFighter[],boss:RaidBossFighter,seed:number,bv
    break;
   }
  }
- while(foe.hp>0&&standing().length&&round<raidRoundCap){
+ const roundCap=boss.rounds??raidRoundCap;
+ while(foe.hp>0&&standing().length&&round<roundCap){
   round++;
   if(rageOf(round))them.pets.forEach((p,k)=>{p.f={...p.f,boost:baseBoost[k]*(1+rageOf(round))}});
   // who moves this round, fastest first; the boss's side after a pet just as fast, the boss before its escorts
@@ -212,6 +213,8 @@ export function raidFight(team:RaidFighter[],boss:RaidBossFighter,seed:number,bv
    }
   }
  }
+ // 回合用尽（九婴活动）：首领没倒、队伍还站着，就收兵
+ if(boss.rounds&&round>=roundCap&&foe.hp>0&&standing().length)steps.push({n:steps.length,round,by:1,pet:0,kind:'passive',name:'回合用尽',note:`${roundCap} 回合已到，收兵再战`,hp:hp()});
  return {steps,rounds:round,team:me.pets.map(p=>p.hp),boss:foe.hp,won:foe.hp<=0,damage:start-foe.hp,...(withEscorts?{escorts:them.pets.slice(1).map(p=>p.hp)}:{})};
 }
 

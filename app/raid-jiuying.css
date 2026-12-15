@@ -1,7 +1,7 @@
 /* 凶水 · 九婴的首领战卡片（app/raid-jiuying.tsx）：沿用首领战卡片的样子，水色底，手机竖屏为主 */
 .raid.raid-jy{background:linear-gradient(165deg,#e8f3f6,#d2e3ec 60%,#c9dbe8)}
 .jy-face-big{width:64px;height:64px}
-.jy-el{font-style:normal;font-weight:800;color:var(--el,#2f7fd6)}
+.jy-el{font-style:normal;font-weight:800;color:#fff;background:var(--el,#2f7fd6);border-radius:7px;padding:0 6px;margin:0 2px}
 
 /* 关卡路线：七个首领一排，倒下的变灰打勾，现在这一关亮起来 */
 .jy-track{list-style:none;margin:0;padding:6px 4px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;border-radius:12px;background:rgb(255 255 255/.6)}
@@ -48,11 +48,19 @@
 @keyframes jy-next{50%{transform:translateY(-3px)}}
 
 /* 潮汐、羿弓 */
-.jy-feat{display:grid;gap:4px;padding:8px 10px;border-radius:12px;background:linear-gradient(120deg,rgb(255 236 200/.9),rgb(255 255 255/.8))}
-.jy-feat>small{font-size:11px;color:#8a5a12}
-.jy-feat>span{font-size:12px;color:#5a3d10}
-.jy-feat ul{display:flex;gap:10px;margin:0;padding:0;list-style:none;flex-wrap:wrap}
-.jy-feat li{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:#3a2a10}
+.jy-feat{display:grid;gap:8px;padding:10px 12px 12px;border-radius:16px;background:radial-gradient(120% 90% at 0% 0%,#fff6dc,#ffe2a8 55%,#f7c76d);box-shadow:0 2px 10px rgb(176 120 20/.18),inset 0 0 0 1px rgb(255 255 255/.6)}
+.jy-feat-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.jy-feat-head b{font-size:16px;letter-spacing:2px;color:#6b3d00}
+.jy-feat-head b::before{content:'✦ ';color:#d9820a}
+.jy-feat-head small{font-size:11px;color:#8a5a12}
+.jy-feat ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;padding:0;list-style:none}
+.jy-feat li{display:grid;justify-items:center;gap:2px;padding:8px 4px 6px;border-radius:12px;background:rgb(255 255 255/.72);box-shadow:inset 0 -3px 0 var(--el,#d9a030);min-width:0}
+.jy-feat li>b{font-size:13px;color:#3a2a10;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.jy-feat li>i{font-style:normal;font-size:11px;font-weight:700;color:#fff;background:var(--el,#d9a030);border-radius:999px;padding:0 7px;line-height:17px}
+.jy-feat-buff{display:flex;align-items:center;gap:6px;margin:0;flex-wrap:wrap}
+.jy-feat-buff span{font-size:13px;font-weight:800;color:#fff;background:linear-gradient(135deg,#e0702a,#c2410c);border-radius:999px;padding:2px 10px}
+.jy-feat-buff span+span{background:linear-gradient(135deg,#3b82c4,#1d5f9e)}
+.jy-feat-buff small{font-size:11px;color:#7a5010}
 .jy-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .jy-tile{display:grid;align-content:start;gap:2px;padding:8px 10px;border-radius:12px;background:rgb(255 255 255/.75);min-width:0}
 .jy-tile>small{font-size:11px;color:#4b6080}

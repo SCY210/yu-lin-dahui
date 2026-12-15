@@ -23,13 +23,13 @@ export const jiuyingKind=(id:string)=>(jiuyingStandIns[id]??id) as PetKind;
 /** 九婴活动的关卡：五害依次出场，再是九婴；九婴倒下后开启隐藏关「射日」（金乌，没有血条，比伤害打到活动结束）。都是 Lv.100。 */
 export type JiuyingStage={id:string;name:string;role:RaidRole;mech:RaidMechKind;level:number;boost:number;guard:number;/** 默认气血（射日没有） */hp?:number;aoe?:number;aoeName?:string};
 export const jiuyingStages:readonly JiuyingStage[]=[
- {id:'fengxi',name:'封豨',role:'五害',mech:'fengxi',level:100,boost:0.7,guard:4,hp:650000},
- {id:'dafeng',name:'大风',role:'五害',mech:'dafeng',level:100,boost:0.7,guard:1,hp:500000,aoe:3,aoeName:'摧屋狂风'},
- {id:'xiushe',name:'修蛇',role:'五害',mech:'xiushe',level:100,boost:0.7,guard:1.2,hp:1150000},
- {id:'yayu',name:'猰貐',role:'五害',mech:'yayu',level:100,boost:0.75,guard:1,hp:800000},
- {id:'zaochi',name:'凿齿',role:'五害',mech:'zaochi',level:100,boost:0.75,guard:1,hp:400000},
- {id:'jiuying',name:'九婴',role:'首领',mech:'jiuying',level:100,boost:0.9,guard:1.5,hp:1500000,aoe:3,aoeName:'九首吐息'},
- {id:'jinwu',name:'金乌',role:'射日',mech:'sun',level:100,boost:0.9,guard:1,aoe:3,aoeName:'金乌焚天'},
+ {id:'fengxi',name:'封豨',role:'五害',mech:'fengxi',level:100,boost:1,guard:4,hp:650000,aoe:4,aoeName:'山崩冲撞'},
+ {id:'dafeng',name:'大风',role:'五害',mech:'dafeng',level:100,boost:1,guard:1,hp:500000,aoe:3,aoeName:'摧屋狂风'},
+ {id:'xiushe',name:'修蛇',role:'五害',mech:'xiushe',level:100,boost:1,guard:1.2,hp:1150000,aoe:4,aoeName:'巨尾横扫'},
+ {id:'yayu',name:'猰貐',role:'五害',mech:'yayu',level:100,boost:1.05,guard:1,hp:800000,aoe:4,aoeName:'烈焰践踏'},
+ {id:'zaochi',name:'凿齿',role:'五害',mech:'zaochi',level:100,boost:1.05,guard:1,hp:400000,aoe:4,aoeName:'雷霆震地'},
+ {id:'jiuying',name:'九婴',role:'首领',mech:'jiuying',level:100,boost:1.25,guard:1.5,hp:1500000,aoe:3,aoeName:'九首吐息'},
+ {id:'jinwu',name:'金乌',role:'射日',mech:'sun',level:100,boost:1.25,guard:1,aoe:3,aoeName:'金乌焚天'},
 ];
 export const jiuyingLeadIndex=jiuyingStages.findIndex(x=>x.role==='首领');
 /** 开启时的默认气血在各关的 hp：按八只凶水灵宠的真实数值和线上练度模拟（2026-12-15），冷淡出手量约 150 次/天时五害各约大半天、
@@ -47,6 +47,7 @@ export type JiuyingTune={
  /** 凶水潮汐：每小时换一次弱点属性，那一系的招式伤害 ×tideMult */tideMult:number;
  /** 羿弓：蓄力期间 bowNeed 位不同的球友出过手就蓄满，之后 bowMinutes 分钟开打的每一场伤害 ×bowMult */bowNeed:number;bowMinutes:number;bowMult:number;
  /** 逆势加成最高几倍 */edgeMax:number;
+ /** 每次出手最多几回合（2026-12-15 宗主：要有回合上限），到了首领没倒就收兵 */roundCap:number;
  /** 每日特攻（2026-12-15 宗主）：每天（马德里日界线）抽 featCount 种灵宠，带它们出战的那只攻击 ×featAtk、防御 ×featGuard */featCount:number;featAtk:number;featGuard:number;
  /** 功勋 = meritBase + meritPer×√(加成后伤害)；每人每天前 dailyFull 次全额，之后 ×dailyLate */meritBase:number;meritPer:number;dailyFull:number;dailyLate:number;
  /** 功勋里程碑和各自的灵兽币；第一个里程碑另发天狗灵蛋 */milestones:number[];milestoneCoins:number[];
@@ -54,7 +55,7 @@ export type JiuyingTune={
  /** 九婴灵蛋的第二颗：在功勋达到 lotteryMerit 的人里抽（不含已经拿到九婴灵蛋的）；金乌灵蛋：射日伤害第 1 名一颗，再在其余射日出过手的人里抽 sunLottery 颗 */lotteryMerit:number;sunLottery:number;
 };
 export const jiuyingTuneDefaults:Readonly<JiuyingTune>={fengxiPer:0.1,fengxiFloor:1,bindEvery:4,bindRescue:0.5,drain:0.3,frenzyAt:0.5,frenzyHit:1.5,frenzyTaken:1.3,
- shieldMinutes:20,shieldTaken:0.3,spearCounter:0.3,regrowMinutes:30,tideMult:1.5,bowNeed:8,bowMinutes:10,bowMult:2,edgeMax:3,featCount:3,featAtk:1.5,featGuard:1.5,
+ shieldMinutes:20,shieldTaken:0.3,spearCounter:0.3,regrowMinutes:30,tideMult:1.5,bowNeed:8,bowMinutes:10,bowMult:2,edgeMax:3,roundCap:20,featCount:3,featAtk:1.5,featGuard:1.5,
  meritBase:500,meritPer:40,dailyFull:8,dailyLate:0.5,milestones:[1000,5000,20000],milestoneCoins:[200,500,1000],stageCoins:300,stageEggs:2,lotteryMerit:5000,sunLottery:1};
 export const tuneOf=(r:{tune?:Partial<JiuyingTune>}):JiuyingTune=>({...jiuyingTuneDefaults,...r.tune});
 
