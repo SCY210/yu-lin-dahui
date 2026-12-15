@@ -26,7 +26,7 @@ function GiftRules(){
 }
 
 // 移动键盘只缩小 visualViewport 时，保持题签和确认栏在键盘上方，中间单独滚动。
-function watchViewport(form:HTMLFormElement|null){
+export function watchViewport(form:HTMLFormElement|null){
   const node=form?.parentElement,view=typeof window!=='undefined'&&window.visualViewport;
   if(!node||!view)return;
   let frame=0;

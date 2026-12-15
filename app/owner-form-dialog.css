@@ -1,0 +1,12 @@
+/* 宗主工具表单沿用「发放宗门赏赐」的题签、字段、分段按钮和底部确认栏（gift-pack-dialog.css），这里只补通用控件。 */
+.of-dialog .gp-main>.form-field-group{display:grid;min-width:0;gap:5px;color:var(--om-dim);font-size:13px;font-weight:400;line-height:1.6}
+.of-dialog .gp-main>.form-field-group>span:first-child{color:var(--om-ink);font-size:14px;font-weight:600}
+.of-dialog .gp-main>label:has(.check-label){display:flex}
+.of-dialog .gp-main .check-label{display:flex;align-items:center;gap:8px;min-height:44px}
+.of-dialog .gp-main>label>span{overflow-wrap:anywhere}
+.of-dialog .gp-timing[data-count="2"]>div{grid-template-columns:repeat(2,minmax(0,1fr))}
+.of-dialog .gp-extra>.gp-main{padding:2px 0 12px}
+.of-dialog .of-lead{margin:0;font-size:15px;line-height:1.75;color:var(--om-ink);overflow-wrap:anywhere}
+.of-dialog .of-note{margin:0;padding:0 0 10px;font-size:13px;line-height:1.7;color:var(--om-dim);overflow-wrap:anywhere}
+.of-dialog .gp-foot [role=status]:empty::before{content:'\00a0'}
+.of-dialog .form-picks{max-height:none}

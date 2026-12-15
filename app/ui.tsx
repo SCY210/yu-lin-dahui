@@ -1,6 +1,7 @@
 'use client';
 import type {FormEventHandler} from 'react';
 import GiftPackDialog from './gift-pack-dialog';
+import OwnerFormDialog,{isOwnerForm} from './owner-form-dialog';
 import AppSelect from './app-select';
 import VenueField from './venue-field';
 import Disclosure from './disclosure';
@@ -42,7 +43,7 @@ export function Forms({form,setForm,busy,action,danger,setDanger}:any){
  </>}</label>;
  const submit:FormEventHandler<HTMLFormElement>=async ev=>{ev.preventDefault();try{const values={...form.values,reason:form.values.reason?.trim()||form.title};await action(form.action,form.convert?form.convert(values):values)}catch{}};
  return <><Dialog open={!!form} historyCloseBlocked={busy} onOpenChange={v=>{if(!v&&!busy)setForm(null)}}>
- {form?.action==='treasureGiftPack'?<GiftPackDialog form={form} fields={fields} busy={busy} submit={submit} render={renderField} change={updateValues}/>:<DialogContent className="app-dialog"><DialogHeader><DialogTitle>{form?.title}</DialogTitle><DialogDescription>{form?.description??'保存到群组共享记录。时间统一为马德里时间。'}</DialogDescription></DialogHeader>
+ {form?.action==='treasureGiftPack'?<GiftPackDialog form={form} fields={fields} busy={busy} submit={submit} render={renderField} change={updateValues}/>:isOwnerForm(form?.action)?<OwnerFormDialog key={form.action+'|'+form.title} form={form} fields={fields} busy={busy} submit={submit} render={renderField} change={updateValues}/>:<DialogContent className="app-dialog"><DialogHeader><DialogTitle>{form?.title}</DialogTitle><DialogDescription>{form?.description??'保存到群组共享记录。时间统一为马德里时间。'}</DialogDescription></DialogHeader>
  {form&&<form onSubmit={submit}>
  <div className="form-fields">{fields.filter((f:Field)=>!f.optional).map(renderField)}</div>{fields.some((f:Field)=>f.optional)&&<Disclosure label="更多资料与选项（可选）"><div className="form-fields">{fields.filter((f:Field)=>f.optional).map(renderField)}</div></Disclosure>}<button className="primary full" type="submit" disabled={busy||fields.some((f:Field)=>f.invalid?.(form.values[f.key])||(f.type==='venue'&&!form.values[f.key]))}>{busy?'正在保存…':'确认保存'}</button></form>}
  </DialogContent>}</Dialog><AlertDialog open={!!danger} onOpenChange={v=>{if(!v)setDanger(null)}}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{danger?.title}</AlertDialogTitle><AlertDialogDescription>{danger?.description}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>返回</AlertDialogCancel><AlertDialogAction disabled={busy} onClick={()=>{void action(danger.action,{...danger.payload,reason:danger.reason?.trim()||danger.title}).catch(()=>{});setDanger(null)}}>{danger?.action==='deleteEvent'?'确认删除':danger?.action==='restoreEvent'?'确认恢复':'确认'}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog></>;
