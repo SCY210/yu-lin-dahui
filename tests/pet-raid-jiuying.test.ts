@@ -368,3 +368,13 @@ test('功勋的伤害次方宗主可调：默认 0.5（√），0.75 更看重�
  const s=fixture(2),r=start(s);petRaidEdit(s,acct(s,0),{tune:{meritPow:0.75}},now);assert.equal(tuneOf(r).meritPow,0.75);
  assert.throws(()=>petRaidEdit(s,acct(s,0),{tune:{meritPow:2}},now));
 });
+
+test('宗主可调每人每天出手上限：默认不限，设了以后当天满了就不能再打，第二天重置',()=>{
+ const s=fixture(2),r=start(s);assert.equal(tuneOf(r).dailyCap,0);
+ petRaidEdit(s,acct(s,0),{tune:{dailyCap:1}},now);
+ const a=hit(s,1,now);advanceRaid(s,r,a.end+1,'a0');heal(s,1);
+ assert.equal(petRaidView(s,acct(s,1),a.end+2).raid!.jiuying!.mine.dailyCap,1);
+ assert.throws(()=>hit(s,1,a.end+2),/到上限了/);
+ hit(s,1,a.end+86400000);
+ petRaidEdit(s,acct(s,0),{tune:{dailyCap:0}},a.end+86400000+1);
+});
