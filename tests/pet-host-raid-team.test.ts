@@ -19,11 +19,11 @@ function fixture(){
  s.players[0].pets={items:[...old,...stored]};
  return {s,old,stored};
 }
-test('宗主的神队只发一次：六只小澜，化形 25 级，技能和玄冰封、断流斩全满并带上换进背包，原来的灵宠一只不少，没有宝可梦灵蛋和限定的',()=>{
+test('宗主的神队只发一次：六只小鲲，化形 25 级，技能和风息、透甲针全满并带上换进背包，原来的灵宠一只不少，没有宝可梦灵蛋和限定的',()=>{
  const {s,old,stored}=fixture(),h=s.players[0].pets!;
  assert.equal(grantHostRaidTeam(s,coinEpoch),true);
  const {bag,stored:inStore}=petSlots(h);
- assert.deepEqual(bag.map(x=>x.kind).sort(),Array(6).fill('water'),'背包是神队');
+ assert.deepEqual(bag.map(x=>x.kind).sort(),Array(6).fill('kun'),'背包是神队');
  assert.ok(!h.items.some(x=>x.kind!=='qing'&&x.kind!=='fire'&&hostTeamBanned(x.kind)),'没有宝可梦灵蛋和限定的');
  for(const x of bag){assert.equal(fightStage(x),'ascend');assert.equal(petLevelOf(x),hostTeamLevel);assert.equal(hostTeamLevel,25);assert.equal(x.source,'gift');
   for(const m of movesOf({kind:x.kind,stage:'ascend'}))assert.equal(x.skills?.[m.id],skillMaxLevel,'技能全满');
@@ -32,7 +32,7 @@ test('宗主的神队只发一次：六只小澜，化形 25 级，技能和玄�
   assert.deepEqual(movesOf({kind:x.kind,stage:'ascend',...f}).map(m=>m.id).sort(),[...hostTeamLoadout].sort(),'携带技能')}
  for(const x of [...old,...stored])assert.ok(h.items.includes(x)&&inStore.includes(x),'原来的灵宠都在仓库');
  assert.equal(h.items.length,old.length+stored.length+hostRaidTeam.length);
- assert.equal(s.settings.hostRaidTeam!.petIds.length,6);assert.equal(s.settings.hostRaidTeam!.version,'host-raid-v5');
+ assert.equal(s.settings.hostRaidTeam!.petIds.length,6);assert.equal(s.settings.hostRaidTeam!.version,'host-raid-v6');
  assert.ok(s.audits.some(a=>a.action==='petGift'&&/神队/.test(a.reason)));
  const again=structuredClone(s);assert.equal(grantHostRaidTeam(s,coinEpoch+1),false);assert.deepEqual(s,again,'不会再发');
  for(const p of s.players.slice(1))assert.ok(!p.pets?.items.some(x=>x.source==='gift'),'别人没有');
@@ -49,7 +49,7 @@ test('旧版发过阿尔宙斯：收回那几只再发这一版，正在出战�
  const busy=structuredClone(s);assert.equal(grantHostRaidTeam(s,coinEpoch),false);assert.deepEqual(s,busy,'正在出战：先不动');
  assert.equal(grantHostRaidTeam(s,coinEpoch+6000),true);
  assert.ok(!h.items.some(x=>x.kind==='arceus'),'阿尔宙斯收回了');
- assert.deepEqual(petSlots(h).bag.map(x=>x.kind).sort(),Array(6).fill('water'));
+ assert.deepEqual(petSlots(h).bag.map(x=>x.kind).sort(),Array(6).fill('kun'));
  for(const x of old)assert.ok(h.items.includes(x),'原来的灵宠还在');
  assert.ok(s.audits.some(a=>/收回旧版的 6 只/.test(a.reason)));
  assert.equal(grantHostRaidTeam(s,coinEpoch+7000),false);

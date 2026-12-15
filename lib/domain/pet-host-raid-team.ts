@@ -13,19 +13,20 @@ export const hostTeamBanned=(kind:PetKind)=>petPokeKinds.includes(kind)||petInfo
 /** 2026-12-15 用户：技能也要升满，然后 Lv 到 25 级，模拟当前最强阵容。 */
 export const hostTeamLevel=25;
 /** 宗主的首领战神队（2026-12-15 用户：给宗主配一个打 boss 神队，直接加进宗主背包里面；要带秘术配最强的）。
- * 用真实的首领战代码模拟挑出来的（25 级、化形、技能和秘术全满，去掉 hostTeamBanned）：首领战只用携带技能里的秘术，
- * 所以连携带技能一起挑。六只小澜各学玄冰封、断流斩，带涌潮、润泽、玄冰封、断流斩，打九婴各关伤害最高，
- * 比五只小澜加一只小闪、或者加青龙都高。 */
-export const hostRaidTeam:readonly PetKind[]=['water','water','water','water','water','water'];
-export const hostTeamArts:readonly ArtId[]=['xuanbing','stanceCut'];
-export const hostTeamLoadout:readonly SkillId[]=['surge','nourish','xuanbing','stanceCut'];
+ * 用真实的首领战代码模拟挑出来的（25 级、化形、技能和秘术全满，去掉 hostTeamBanned）。首领战只用携带技能里的秘术，
+ * 所以种类、秘术和携带技能一起挑；只看现在还要打的九婴和射日（前面五害已经倒了），潮汐五种弱点各打一次取平均。
+ * 六只小鲲各学风息、透甲针，带扶摇、九万里、风息、透甲针最高，比混进白虎、小闪、麟宝都高，
+ * 打九婴平均是上一版六只小澜的三倍多（用户：才打了 2670）。 */
+export const hostRaidTeam:readonly PetKind[]=['kun','kun','kun','kun','kun','kun'];
+export const hostTeamArts:readonly ArtId[]=['stanceBreath','stancePierce'];
+export const hostTeamLoadout:readonly SkillId[]=['soar','nine','stanceBreath','stancePierce'];
 
 /** 只发一次（回执 settings.hostRaidTeam），随维护事务提交。都是已破壳、化形、25 级、技能全满的宗主赠予灵宠；
  * 按「与仓库互换」的规则一进一出换进背包，背包里原来的灵宠放到仓库（一只不少），正在出战、约战的不动。
- * 之前的版本（阿尔宙斯；小谍、巴巴、朏朏；小谍、小闪；小闪、昼夜）已经发出去的那几只收回，再发这一版。 */
+ * 之前的版本（阿尔宙斯；小谍、巴巴、朏朏；小谍、小闪；小闪、昼夜；小澜）已经发出去的那几只收回，再发这一版。 */
 export function grantHostRaidTeam(s:State,now:number){
  const prior=s.settings.hostRaidTeam;
- if(prior?.version==='host-raid-v5'||!s.settings.initialized||clubOwnerId(s)!==releaseOwnerId)return false;
+ if(prior?.version==='host-raid-v6'||!s.settings.initialized||clubOwnerId(s)!==releaseOwnerId)return false;
  const owner=s.accounts.find(a=>a.id===releaseOwnerId),p=owner&&s.players.find(x=>x.id===owner.playerId);
  if(!owner||!p)return false;
  const h=p.pets??={items:[]},clock=storageClock(s,p,now);
@@ -51,8 +52,8 @@ export function grantHostRaidTeam(s:State,now:number){
   }
  }
  const inBag=petSlots(h).bag.filter(x=>team.has(x.id)).length;
- s.audits.push({id:crypto.randomUUID(),at:now,actor:owner.id,action:'petGift',reason:`宗主首领战神队：${made.length} 只化形 25 级、技能全满的灵宠（六只小澜，玄冰封、断流斩全满），${inBag} 只在背包${taken.length?`；收回旧版的 ${taken.length} 只`:''}`,
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:owner.id,action:'petGift',reason:`宗主首领战神队：${made.length} 只化形 25 级、技能全满的灵宠（六只小鲲，风息、透甲针全满并带上），${inBag} 只在背包${taken.length?`；收回旧版的 ${taken.length} 只`:''}`,
   changes:{playerId:p.id,pets:made.map(x=>({kind:x.kind,petId:x.id})),swapped,...(taken.length?{taken}:{})}});
- s.settings.hostRaidTeam={version:'host-raid-v5',at:now,playerId:p.id,petIds:made.map(x=>x.id)};
+ s.settings.hostRaidTeam={version:'host-raid-v6',at:now,playerId:p.id,petIds:made.map(x=>x.id)};
  return true;
 }
