@@ -51,13 +51,13 @@ test('仓库不参与斗法、守家、约战、照顾或自动携带，取回�
 });
 
 test('背包优先放满六只，旧存档的空位自动补齐，仓库与待安置容量保持独立',()=>{
- for(let n=0;n<=29;n++){
+ for(let n=0;n<=109;n++){
   const {h,view,move}=setup(n);
   for(const x of h.items.slice(0,-1))x.storage='stored';
   const before=structuredClone(h),v=view();
   assert.equal(v.items.length,Math.min(n,6));
-  assert.equal(v.storage.length,Math.max(0,Math.min(n-6,20)));
-  assert.equal(v.waiting.length,Math.max(0,n-26));
+  assert.equal(v.storage.length,Math.max(0,Math.min(n-6,100)));
+  assert.equal(v.waiting.length,Math.max(0,n-106));
   assert.equal(new Set([...v.items,...v.storage,...v.waiting].map(x=>x.id)).size,n);
   assert.throws(()=>move('x0'),/背包要满 6 只才能存入仓库/,'旧页面只发 storeId：说清楚要满 6 只，不报 takeId Required');
   assert.throws(()=>move(undefined,'x6'));
@@ -78,14 +78,14 @@ test('灵蛋只放仓库（2026-12-13）：新蛋进仓库，背包只补破壳�
  removePet(h,six,clock);assert.ok(bagPets(h).includes(seven),'破壳的从仓库补位');assert.equal(view().storage.length,0);
 });
 
-test('容量 6 加 20，满时原子互换，奖励排队，腾位后按顺序补入',()=>{
+test('容量 6 加 100，满时原子互换，奖励排队，腾位后按顺序补入',()=>{
  const {s,h,view,move}=setup(6);
- for(let i=0;i<20;i++)petGift(s,s.accounts[0],{playerId:'p1',kind:'fire'},t);
+ for(let i=0;i<100;i++)petGift(s,s.accounts[0],{playerId:'p1',kind:'fire'},t);
  assert.equal(h.nest,h.items[6].id,'仓库里的第一颗蛋直接进孵化巢');
- const v=view();assert.equal(v.items.length,6);assert.equal(v.storage.length,20);
+ const v=view();assert.equal(v.items.length,6);assert.equal(v.storage.length,100);
  const egg=v.storage[1].id;
  const before=structuredClone(h);
- assert.throws(()=>petGift(s,s.accounts[0],{playerId:'p1',kind:'fire'},t),/最多放 26/);
+ assert.throws(()=>petGift(s,s.accounts[0],{playerId:'p1',kind:'fire'},t),/最多放 106/);
  assert.throws(()=>move(undefined,egg));
  assert.throws(()=>move('x0'));
  assert.throws(()=>move('x0','wrong'),/位置已变/);assert.deepEqual(h,before);
@@ -95,9 +95,9 @@ test('容量 6 加 20，满时原子互换，奖励排队，腾位后按顺序�
  assert.equal(view().items.some(x=>x.id===egg),true);
  assert.equal(view().storage.some(x=>x.id==='x0'),true);
  const prize=newPet('baize','raid',t);receivePet(h,prize,clock);
- assert.equal(view().waiting[0].id,prize.id);assert.equal(view().storage.length,20);
+ assert.equal(view().waiting[0].id,prize.id);assert.equal(view().storage.length,100);
  removePet(h,h.items[0],clock);assert.equal(prize.storage,'stored');assert.equal(view().waiting.length,0);
- assert.equal(h.items.length,26);assert.equal(new Set(h.items.map(x=>x.id)).size,26);
+ assert.equal(h.items.length,106);assert.equal(new Set(h.items.map(x=>x.id)).size,106);
 });
 
 test('灵蛋在仓库里孵：互换不打断孵化，灵蛋换不进背包，战斗中与跨账号请求均不能移动',()=>{

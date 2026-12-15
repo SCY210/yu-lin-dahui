@@ -17,6 +17,7 @@ import {bagPets,petSlots,receivePet,removePet,settlePetSlots,placePet,type Stora
 import {graduate,recordSupportDay,supportActive,supportBonus,supportEggCount,supportView} from './pet-support';
 import {changeDungeonHours,dungeonHoursInput} from './pet-window-input';
 import {changeTarnExchange,changeTarnRewards,tarnExchangeInput,tarnRewardsInput} from './tarn-admin';
+import {madridWeek} from './pet-buffs';
 import {inDuel} from './pet-duel-store';
 import {activeCapture} from './pet-capture-rules';
 import {changeWeeklyReward,claimWeekly,clearWeekly,weeklyCommands,weeklyRewardOf,weeklyView} from './pet-weekly-claim';
@@ -90,8 +91,9 @@ export function quickensHeld(p:Pick<Player,'pets'>){
  return Math.max(0,got-(p.pets?.quickensUsed??0));
 }
 // takeId 可缺：旧页面的「存入仓库」只发 storeId，给一句看得懂的话，不报 takeId Required（2026-12-13 宗主）。
+const soulReleaseInput=z.object({petId:id,confirm:z.literal(true)}).strict();
 const petStorageInput=z.object({storeId:id,takeId:id.optional()}).strict();
-const schemas={...weeklyCommands,petDungeonHours:dungeonHoursInput,petTarnExchange:tarnExchangeInput,petTarnRewards:tarnRewardsInput,petSupportEggs:petClaimInput,petStorage:petStorageInput,petNature:petNatureInput,petPeachBuy:petPeachBuyInput,petPeachFeed:petPeachFeedInput,petOwnerBoost:petOwnerBoostInput,petEggSell:petEggSellInput,petFeed:petFeedInput,petHide:petHideInput,petBreak:petBreakInput,petClaim:petClaimInput,petNest:petNestInput,petNestOut:petNestOutInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput,petGiftRevoke:petGiftRevokeInput,petEggBuy:petEggBuyInput,petQuicken:petQuickenInput,petVisit:petVisitInput,petFruitBuy:petFruitBuyInput};
+const schemas={...weeklyCommands,petDungeonHours:dungeonHoursInput,petTarnExchange:tarnExchangeInput,petTarnRewards:tarnRewardsInput,petSupportEggs:petClaimInput,petStorage:petStorageInput,petSoulRelease:soulReleaseInput,petNature:petNatureInput,petPeachBuy:petPeachBuyInput,petPeachFeed:petPeachFeedInput,petOwnerBoost:petOwnerBoostInput,petEggSell:petEggSellInput,petFeed:petFeedInput,petHide:petHideInput,petBreak:petBreakInput,petClaim:petClaimInput,petNest:petNestInput,petNestOut:petNestOutInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput,petGiftRevoke:petGiftRevokeInput,petEggBuy:petEggBuyInput,petQuicken:petQuickenInput,petVisit:petVisitInput,petFruitBuy:petFruitBuyInput};
 export const petActions=[...Object.keys(schemas),...petBattleActionNames,...petCaptureAdminActions,...petBattleAdminActions];
 /** A member's own pet actions touch only their own record, so they may rebase onto newer data (app/api/club/route.ts).
  * 灵宠大赛的球友操作（报名、秘境、禁场、排阵……）改的是 settings.petCup，但每次都在最新的数据上重新校验和执行，所以也可以重放；
@@ -559,6 +561,36 @@ export function petBreak(s:State,a:Account,input:unknown,now:number){
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBreak',reason:egg?'用同种灵蛋破境':'服下破境丹',changes:{playerId:p.id,kind:pet.kind,petId:pet.id,from,to:petStage(pet),requestId:c.requestId,...(egg?{eggId:egg.id}:c.useHeld?{held:true}:{price:petBreakItem.price})}});
  return pet;
 }
+const soulReleaseLimit=3;
+function soulReleaseLeft(h:PetHolding|undefined,week:number){return h?.soulRelease?.week===week?Math.max(0,soulReleaseLimit-h.soulRelease.used):soulReleaseLimit}
+function releaseBlock(s:State,p:Player,h:PetHolding,x:PetRecord,now:number,dueling:boolean){
+ if(!x.hatchedAt)return '灵蛋不能返魂';
+ if(x.source==='support'||x.source==='gift')return '绑定或宗主赠予的灵宠不能返魂';
+ if(activeCapture(x,now))return '被羁押的灵宠不能返魂';
+ if(h.nest===x.id||h.guards?.includes(x.id)||lastCarry(h)?.petId===x.id)return '正在携带、守家或孵化，不能返魂';
+ if(dueling||Math.max(x.battleUntil??0,x.raidUntil??0)>now)return '正在出战或约战，结束后才能返魂';
+ const cup=s.settings.petCup;
+ if(cup&&!cup.doneAt&&!cup.stoppedAt){
+  const entered=cup.entries.some(e=>e.playerId===p.id&&e.pets.includes(x.id));
+  const locked=cup.lineups?.[p.id]?.pets.includes(x.id)||cup.matches?.some(m=>m.winner===undefined&&m.sides.some((id,i)=>id===p.id&&m.games.some(g=>!g.result&&g.orders[i]?.pets.includes(x.id))));
+  if(entered&&now<cup.signupEnd&&!locked)return '这只灵宠已登记，请先修改或取消大赛报名，再返魂';
+  if(entered||locked)return '这只灵宠已锁定在进行中的灵宠大赛，暂不能返魂';
+ }
+}
+export function petSoulRelease(s:State,a:Account,c:z.infer<typeof soulReleaseInput>,now:number){
+ const p=member(s,a,'返魂'),h=p.pets;
+ const x=h&&petSlots(h).stored.find(x=>x.id===c.petId);
+ if(!h||!x)fail('409: 只能返魂自己仓库中已安置的灵宠，请刷新');
+ const block=releaseBlock(s,p,h,x,now,inDuel(s,p.id,now));
+ if(block)fail(block);
+ const week=madridWeek(now),left=soulReleaseLeft(h,week);
+ if(!left)fail('本周 3 次返魂已用完，马德里时间周一 00:00 重置');
+ const waiting=new Set(petSlots(h).waiting.map(pet=>pet.id));
+ removePet(h,x,storageClock(s,p,now));
+ const warehouseRefilled=waiting.size>0&&petSlots(h).stored.some(pet=>waiting.has(pet.id));
+ h.soulRelease={week,used:soulReleaseLimit-left+1};
+ s.audits.push({id:crypto.randomUUID(),actor:a.id,at:now,action:'petSoulRelease',reason:'永久返魂仓库灵宠（无返还）',changes:{playerId:p.id,petId:x.id,kind:x.kind,remaining:left-1,warehouseRefilled}});
+}
 /** 背包优先放满，仓库只接受一进一出的互换。先核对两只的位置，避免旧页面移错灵宠。 */
 export function petStorage(s:State,a:Account,input:unknown,now:number){
  const c=petStorageInput.parse(input),p=member(s,a,'整理灵宠'),h=holding(p);
@@ -593,6 +625,7 @@ export function applyPets(s:State,a:Account,action:string,input:unknown,now:numb
   case 'petWeeklyReward':changeWeeklyReward(s,a,parsed.payload,now);break;
   case 'petWeeklyClear':clearWeekly(s,a,member(s,a,'参加山海试炼'),parsed.payload,now);break;
   case 'petWeeklyClaim':claimWeekly(s,a,member(s,a,'领取山海试炼奖励'),parsed.payload,now);break;
+  case 'petSoulRelease':petSoulRelease(s,a,parsed.payload,now);break;
   case 'petStorage':petStorage(s,a,parsed.payload,now);break;
   case 'petClaim':petClaim(s,a,parsed.payload,now);break;
   case 'petSupportEggs':petSupportEggs(s,a,parsed.payload,now);break;
@@ -632,6 +665,7 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
  const p=s.players.find(x=>x.id===a.playerId),h=p?.pets,counted=countedGames(s,games),day=petDay(now),carried=carriedOwnPet(h,now)?.id;
  const {bag,stored,waiting}=petSlots(h);
  const heal=petHealAccess(s,a,p,now);
+ const releaseWeek=madridWeek(now),releaseDuel=!!p&&inDuel(s,p.id,now);
  const summary=(pet:PetRecord)=>({...(pet.source==='support'?{bound:true}:{}),...(pet.hatchedAt?{health:petHp(pet,h,counted,now,hpRate(s))}:{}),id:pet.id,kind:pet.kind,name:pet.name??petInfo(pet.kind)?.name??'',stage:petStage(pet),level:petLevelOf(pet),hatch:hatchProgress(pet,counted),away:!!activeCapture(pet,now)});
  const full=(pet:PetRecord)=>{
   const stage=petStage(pet),companion=companionGames(pet,h?.carry,counted),away=!!activeCapture(pet,now),level=petLevelOf(pet);
@@ -652,7 +686,7 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
  const items=bag.map(full),eggs=stored.filter(x=>!x.hatchedAt).map(full);
  return {weeklyTrial:p?.enabled?weeklyView(s,p,now):undefined,weeklyRewardCoins:weeklyRewardOf(s),
   dungeonRevision:s.settings.petDungeonHours?.revision,dungeonHours:isClubOwner(s,a)?s.settings.petDungeonHours:undefined,
-  tarnExchange:s.settings.tarnExchange,tarnRewards:s.settings.tarnRewards,support:p?.enabled?supportView(s,h,now,day):undefined,items,eggs,storage:stored.map(summary),waiting:waiting.map(summary),nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,breakItem:petBreakItem,breaks:h?.breaks??0,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},natureItem:{name:petNatureItem.name,price:naturePriceOf(s)},peach:{name:petPeachItem.name,price:peachPriceOf(s),held:h?.peaches??0,holdLimit:petPeachItem.holdLimit,gain:petPeachItem.gain},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,pokeEgg:{price:pokeEggPriceOf(s),odds:petPokeEggOdds},shanhaiEgg:{price:petShanhaiEggPrice,odds:petShanhaiEggOdds},beastEgg:{price:beastEggPriceOf(s),odds:petBeastEggOdds},...(kunlunEggOpen(s,now)?{kunlunEgg:{price:kunlunEggPriceOf(s),odds:petKunlunEggOdds}}:{}),...(xiongshuiEggOpen(s,now)?{xiongshuiEgg:{price:xiongshuiEggPriceOf(s),odds:petXiongshuiEggOdds,raidId:s.settings.petRaid!.id}}:{}),xiongshuiEggPrice:xiongshuiEggPriceOf(s),holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
+  tarnExchange:s.settings.tarnExchange,tarnRewards:s.settings.tarnRewards,support:p?.enabled?supportView(s,h,now,day):undefined,items,eggs,storage:stored.map(x=>({...summary(x),releaseBlock:p&&h?releaseBlock(s,p,h,x,now,releaseDuel):undefined})),soulReleaseLeft:soulReleaseLeft(h,releaseWeek),waiting:waiting.map(summary),nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,breakItem:petBreakItem,breaks:h?.breaks??0,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},natureItem:{name:petNatureItem.name,price:naturePriceOf(s)},peach:{name:petPeachItem.name,price:peachPriceOf(s),held:h?.peaches??0,holdLimit:petPeachItem.holdLimit,gain:petPeachItem.gain},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,pokeEgg:{price:pokeEggPriceOf(s),odds:petPokeEggOdds},shanhaiEgg:{price:petShanhaiEggPrice,odds:petShanhaiEggOdds},beastEgg:{price:beastEggPriceOf(s),odds:petBeastEggOdds},...(kunlunEggOpen(s,now)?{kunlunEgg:{price:kunlunEggPriceOf(s),odds:petKunlunEggOdds}}:{}),...(xiongshuiEggOpen(s,now)?{xiongshuiEgg:{price:xiongshuiEggPriceOf(s),odds:petXiongshuiEggOdds,raidId:s.settings.petRaid!.id}}:{}),xiongshuiEggPrice:xiongshuiEggPriceOf(s),holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
   ...(isClubOwner(s,a)?{healTargets:petHealTargets(s)}:{}),
   warmedToday:(h?.items??[]).some(x=>x.warmDays?.includes(day)),
   giftKinds:isClubOwner(s,a)?giftablePets():[],canHide:!!p&&canHidePets(s,p.id)};

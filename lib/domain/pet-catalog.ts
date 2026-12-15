@@ -152,7 +152,7 @@ export const petBeastEggPrice=150;
 export const petEggKinds=['spirit','poke','kunlun','shanhai','xiongshui','beast'] as const;
 export type PetEggKind=typeof petEggKinds[number];
 /** 灵宠和灵蛋各占一格。待领取的首领战奖励不占用格子。 */
-export const petBagLimit=6,petStorageLimit=20;
+export const petBagLimit=6,petStorageLimit=100;
 export const petHoldLimit=petBagLimit+petStorageLimit;
 export const petInfo=(kind:string)=>petCatalog.find(p=>p.id===kind);
 export const isPetKind=(kind:unknown):kind is PetKind=>typeof kind==='string'&&petKinds.includes(kind as PetKind);
@@ -272,6 +272,7 @@ export type PetQuickenGift={packId:string;title:string;from:string;quantity:numb
 /** 自己出招的斗法打到一半（2026-12-13）：开打时双方的样子和种子，种子不给页面看。 */
 export type PetManualBattle={id:string;at:number;/** 旧房间缺少该字段。 */winOpenAtStart?:boolean;targetId:string;attackers:PetBattleSide[];defenders:PetBattleSide[];seed:number;v:number;/** 斗法场地（v72），平地不存 */field?:import('./pet-fields').FieldId;revenge?:true};
 export type PetHolding={items:PetRecord[];
+ /** 马德里自然周返魂额度，独立于已移除的灵宠。 */soulRelease?:{week:number;used:number};
  /** 马德里当地周；仅保留本人最近一周的山海试炼通关和领奖回执。 */
  weeklyTrial?:{week:number;clearedAt:number;claimedAt?:number;rewardCoins?:number};
  /** 资格和发放回执属于球友本人，不随某一只灵宠转移。 */

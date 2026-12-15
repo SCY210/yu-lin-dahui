@@ -390,7 +390,7 @@ try{
  await act(()=>button('与仓库互换').props.onClick());
  assert.equal(forms.at(-1).action,'petStorage');
  assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{storeId:'slot0',takeId:'box'});
- await showTab('仓库');assert.ok(page().includes('九霄'));assert.ok(page().includes('1/20'));assert.ok(page().includes('气血 32/180 · 暂停恢复'));
+ await showTab('仓库');assert.ok(page().includes('九霄'));assert.ok(page().includes('1/100'));assert.ok(page().includes('气血 32/180 · 暂停恢复'));
  await act(()=>button('换入背包').props.onClick());
  const swap=forms.at(-1);assert.equal(swap.fields[0].options.length,6);
  assert.deepEqual(swap.convert({...swap.values,storeId:'slot2'}),{takeId:'box',storeId:'slot2'});
@@ -398,9 +398,16 @@ try{
   await mount(data({items:lineup.slice(0,n)}));assert.ok(!button('存入仓库'));assert.ok(!button('与仓库互换'));
   await showTab('仓库');assert.ok(page().includes('第 7 只起的灵宠放在这里'));assert.ok(!button('取回背包'));
  }
- await mount(data({items:lineup,storage:Array.from({length:20},(_,i)=>({...waiting,id:'box'+i}))}));
- await act(()=>button('与仓库互换').props.onClick());assert.equal(forms.at(-1).fields[0].options.length,20);
+ await mount(data({items:lineup,storage:Array.from({length:100},(_,i)=>({...waiting,id:'box'+i}))}));
+ await act(()=>button('与仓库互换').props.onClick());assert.equal(forms.at(-1).fields[0].options.length,100);
  await showTab('商店');assert.ok(button('仓库已满').props.disabled);
+ await mount(data({items:lineup,storage:[waiting],soulReleaseLeft:2}));
+ await showTab('仓库');assert.match(page(),/本周可返魂 2\/3 次/);
+ await act(()=>button('返魂').props.onClick());
+ {const release=forms.at(-1),confirm=release.fields.find(f=>f.key==='confirm');assert.equal(release.action,'petSoulRelease');
+  assert.equal(confirm.invalid(false),true);assert.equal(confirm.invalid(true),false);
+  assert.deepEqual(release.convert({...release.values,confirm:true}),{petId:waiting.id,confirm:true});
+  assert.match(release.description,/永久离开仓库/);}
  // 灵蛋只放仓库、在仓库孵化 (宗主 2026-12-13): an egg card opens its nest controls under the warehouse; it cannot be swapped into the bag
  {const nestEgg=pet({id:'n1',inNest:true,hatch:3}),spare=pet({id:'s1',kind:'water',inNest:false,hatch:0,sellPrice:25,source:'shop'});
   await mount(data({items:lineup.slice(0,3),eggs:[nestEgg,spare],storage:[nestEgg,spare],nest:'n1'}));
@@ -410,7 +417,7 @@ try{
   assert.ok(page().includes('还没放进孵化巢'));assert.ok(button('换进孵化巢'));assert.ok(button('卖掉 · 得 25 灵兽币'));
   await act(()=>button('换进孵化巢').props.onClick());assert.equal(forms.at(-1).action,'petNest');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'s1'});
   assert.ok(forms.at(-1).description.includes('从孵化巢放回仓库'));
-  await mount(data({items:lineup.slice(0,3),eggs:[],storage:Array.from({length:20},(_,i)=>({...spare,id:'full'+i})),canClaim:true}));
+  await mount(data({items:lineup.slice(0,3),eggs:[],storage:Array.from({length:100},(_,i)=>({...spare,id:'full'+i})),canClaim:true}));
   assert.ok(button('仓库已满').props.disabled,'no room for a free egg');}
  // 玄曜九尾走普通的仓库和背包流程。宗主赠蛋不提供卖出操作。
  {const egg=pet({kind:'darkfox',name:'玄曜',source:'gift',hatch:3});

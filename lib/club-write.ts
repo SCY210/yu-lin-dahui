@@ -41,6 +41,7 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
         const { state: s, previous } = await loadClubStateForWrite(body.action,body.payload);
         // 每次尝试持有独立的回放缓存。录分后和推进场地后，分别按实际对局及时间校验可复用段。
         let settlementKey: string | undefined;
+        let warehouseRefilled: boolean | undefined;
         const replay = body.action === 'score' ? scoreReplayCache() : undefined;
         let a = s.accounts.find(a => a.id === user.userId);
         if (await committed(key))
@@ -109,7 +110,9 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
                 // 同一次请求在同一个时间点只读未改动的战绩。重试必须重新获取快照。
                 const needsGames = body.action==='petHeal'||body.action==='petBattle'||body.action==='petBotBattle'||body.action==='petRaidHit'||body.action==='petDuelInvite'||body.action==='petDuelAnswer';
                 const petLedger = needsGames && Object.isFrozen(previous) ? sharedRealmLedger(previous,now) : undefined;
+                const auditStart = s.audits.length;
                 const preview = await apply(s, a, body.action, payload, now, replay, petLedger);
+                if(body.action==='petSoulRelease')warehouseRefilled=s.audits.slice(auditStart).some(audit=>audit.action==='petSoulRelease'&&(audit.changes as {warehouseRefilled?:boolean}|undefined)?.warehouseRefilled===true);
                 if (body.action === 'historyPreview' && preview)
                     return response({ preview: { input: body.payload, leaderboard: leaderboard(preview, z.object({ season: z.string() }).parse(body.payload).season), ratingHistory: replayRating(preview) } });
             }
@@ -135,7 +138,7 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
                 const fullAt=s.players.find(p=>p.id===a!.playerId)?.pets?.practiceFullAt;
                 return response({ok:true,revision:s.revision,practiceFullAt:fullAt,serverNow:Date.now()});
             }
-            return response({ ok: true, revision: s.revision });
+            return response({ ok: true, revision: s.revision, ...(warehouseRefilled===true?{warehouseRefilled:true}:{}) });
         }
         catch (e) {
             if (String(e).includes('UNIQUE constraint failed: commits') && attempt < 4) {

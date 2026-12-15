@@ -103,9 +103,14 @@ function storageAction({pets,open}:StorageProps,x:Stored,store:boolean){
 }
 function PetWarehouse(props:StorageProps&{pick:(id:string)=>void;picked?:string}){
  const {pets,busy,pick,picked}=props,stored=pets.storage??[],waiting=pets.waiting??[];
+ const releaseLeft=pets.soulReleaseLeft??0;
+ const release=(x:Stored)=>props.open('确认返魂','petSoulRelease',{petId:x.id,confirm:false},[
+  {key:'confirm',type:'checkbox',label:'我确认永久移除此灵宠，不可找回',invalid:value=>value!==true},
+ ],v=>({petId:x.id,confirm:v.confirm}),`返魂「${storageName(x)}」后，它会永久离开仓库。不会返还羽币、道具或灵蛋。本周还可返魂 ${releaseLeft} 次；马德里时间周一 00:00 重置。`);
  return <section className="pet-warehouse" aria-label="灵宠仓库">
   <div className="pet-store-head"><b>灵宠仓库 <span>{stored.length}/{petStorageLimit}</span></b><small>背包 {pets.items.length}/{petBagLimit}</small></div>
   <p className="pet-note">灵蛋都放在仓库，也在仓库里放进孵化巢孵；孵出来背包有空位就进背包。背包只放破壳的灵宠，最多 {petBagLimit} 只，有空位时按下方顺序自动补齐。仓库里的灵宠不出战、不守家，气血和重伤恢复暂停。</p>
+  <p className="pet-note">本周可返魂 {releaseLeft}/3 次 · 永久移除，无返还 · 马德里周一 00:00 重置</p>
   {waiting.length>0&&<p className="pet-store-wait">待安置 {waiting.length} 只 · 腾出空位后自动放入<br/>{waiting.map(storageName).join('、')}</p>}
   {stored.length?<div className="pet-store-grid">{stored.map(x=>
    <div className={'pet-store-card'+(picked===x.id?' on':'')} key={x.id}>
@@ -114,6 +119,7 @@ function PetWarehouse(props:StorageProps&{pick:(id:string)=>void;picked?:string}
     {x.stage==='egg'?<button className={picked===x.id?'primary':'secondary'} type="button" aria-pressed={picked===x.id} onClick={()=>pick(x.id)}>{pets.nest===x.id?'看孵化':'孵化与详情'}</button>
      :<button className="secondary" type="button" disabled={busy||x.away||!bagFull(pets)||pets.items.every(p=>p.away)}
      onClick={()=>storageAction(props,x,false)}>{x.away?'暂时无法互换':'换入背包'}</button>}
+    {x.stage!=='egg'&&(x.releaseBlock?<small>{x.releaseBlock}</small>:<button className="ghost" type="button" disabled={busy||!releaseLeft} onClick={()=>release(x)}>返魂</button>)}
    </div>)}</div>:<div className="pet-store-empty"><b>仓库空着</b><span>灵蛋和第 {petBagLimit+1} 只起的灵宠放在这里。</span></div>}
  </section>;
 }
