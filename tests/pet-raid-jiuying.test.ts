@@ -381,3 +381,17 @@ test('宗主可调每人每天出手上限：默认不限，设了以后当天�
  hit(s,1,a.end+86400000);
  petRaidEdit(s,acct(s,0),{tune:{dailyCap:0}},a.end+86400000+1);
 });
+
+test('宗主可开关「出手次数和斗法共用」：默认关、不占出征次数；开了每次出手用掉一次，用完不能打',()=>{
+ const s=fixture(2),r=start(s);assert.equal(tuneOf(r).shareSorties,0);
+ s.settings.petBattleLimits={...s.settings.petBattleLimits,sortieCap:1,sortieEvery:60};
+ const a=hit(s,1,now);assert.equal(s.players[1].pets!.sorties,undefined,'关着不占');
+ assert.equal(petRaidView(s,acct(s,1),now).raid!.jiuying!.mine.sortie,null);
+ advanceRaid(s,r,a.end+1,'a0');heal(s,1);
+ petRaidEdit(s,acct(s,0),{tune:{shareSorties:1}},a.end+2);
+ const b=hit(s,1,a.end+3);assert.equal(s.players[1].pets!.sorties!.length,1,'开了用掉一次');
+ assert.equal(petRaidView(s,acct(s,1),a.end+4).raid!.jiuying!.mine.sortie!.left,0);
+ advanceRaid(s,r,b.end+1,'a0');heal(s,1);
+ assert.throws(()=>hit(s,1,b.end+2),/出征次数（和斗法共用）用完了/);
+ assert.throws(()=>petRaidEdit(s,acct(s,0),{tune:{shareSorties:2}},b.end+3));
+});

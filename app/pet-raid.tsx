@@ -156,7 +156,7 @@ function Attack({data,battle,raid:r,open,busy,now}:{data:ClubData;battle:BattleV
  const fury=(battle.buffsOn?.raid??0)>now;
  const toggle=(id:string)=>setPicked(x=>x.includes(id)?x.filter(y=>y!==id):x.filter(y=>fit.includes(y)).length>=raidTeamLimit?x:[...x,id]);
  // 九婴活动（2026-12-15 宗主）：背包里能出战的灵宠全都要上，不能取消
- const all=!!r.jiuying,team=all?full:chosen,mine=r.jiuying?.mine,capped=!!mine&&mine.dailyCap>0&&mine.today>=mine.dailyCap;
+ const all=!!r.jiuying,team=all?full:chosen,mine=r.jiuying?.mine,capped=!!mine&&mine.dailyCap>0&&mine.today>=mine.dailyCap,so=mine?.sortie,cool=so&&so.left<1?Math.max(1,Math.ceil(((so.next??now)-now)/60000)):0;
  if(r.excludedMe)return <p className="pet-note">宗主取消了你这次首领战的资格，不能再出手。</p>;
  if(!pets.length)return <p className="pet-note">还没有破壳的灵宠，孵出来就能参加首领战。</p>;
  const go=()=>open('首领战出手','petRaidHit',{petIds:team,expectedPrice:r.price},[],x=>({petIds:x.petIds,expectedPrice:x.expectedPrice}),
@@ -165,7 +165,7 @@ function Attack({data,battle,raid:r,open,busy,now}:{data:ClubData;battle:BattleV
   {r.jiuying?<p className="pet-note">凶水 · 九婴里九卷秘术照常能用（2026-12-15 起）。</p>:<p className="pet-note">九卷新秘术仅在斗法、约战和演武生效。首领战自动用本命招式补位，不改变原配招。</p>}
   {fury?<p className="pet-note">伏魔丹生效中（还剩 {left(battle.buffsOn!.raid!-now)}）：现在开打的这一场伤害 ×2。</p>
    :battle.buffs?<p className="pet-note">商店里的{battle.buffs.raid.name}（{battle.buffs.raid.price} 灵兽币）服下后 1 小时内首领战伤害 ×2。</p>:null}
-  {all&&<p className="pet-note">凶水 · 九婴每次出征要带上背包里所有能出战的灵宠{mine&&mine.dailyCap>0?`；每人每天最多出手 ${mine.dailyCap} 次，今天还剩 ${Math.max(0,mine.dailyCap-mine.today)} 次`:''}。</p>}
+  {all&&<p className="pet-note">凶水 · 九婴每次出征要带上背包里所有能出战的灵宠{mine&&mine.dailyCap>0?`；每人每天最多出手 ${mine.dailyCap} 次，今天还剩 ${Math.max(0,mine.dailyCap-mine.today)} 次`:''}{so?`；每次出手用掉一次出征次数（和斗法共用），现在还有 ${so.left}/${so.cap} 次`:''}。</p>}
   {!all&&pets.length>raidTeamLimit&&<p className="pet-note">每次最多派 {raidTeamLimit} 只灵宠，已选 {chosen.length} 只。</p>}
   {r.jiuying&&<EdgeEstimate raid={r} team={pets.filter(p=>team.includes(p.id))}/>}
   <ul className="raid-team">{pets.map(p=>{const v=battle.pets[p.id],no=why(p.id);return <li key={p.id} className={no?'off':''}>
@@ -173,7 +173,7 @@ function Attack({data,battle,raid:r,open,busy,now}:{data:ClubData;battle:BattleV
     <span><b>{p.name||label(p.kind)}</b><small>{petStageNames[p.stage]} Lv.{p.level} · 气血 {v.hp}/{v.max} · {petSpeedLabel(p,undefined,{raid:true})}{no?` · ${no}`:''}</small></span></label></li>})}</ul>
   <div className="pet-actions">
    {!all&&fit.length>1&&<button type="button" className="ghost" onClick={()=>setPicked(chosen.length===full.length?[]:full)}>{chosen.length===full.length?'全不选':fit.length>raidTeamLimit?`选满 ${raidTeamLimit} 只`:'全选'}</button>}
-   <button type="button" className="primary" disabled={busy||capped||!team.length||balance<r.price} onClick={go}>{capped?`今天出手 ${mine!.dailyCap} 次已满，明天再来`:!team.length?(fit.length?'先选灵宠':'灵宠都要先恢复'):balance<r.price?'灵兽币不够':`出手 · ${team.length} 只${r.price?` · ${r.price} 灵兽币`:''}`}</button>
+   <button type="button" className="primary" disabled={busy||capped||!!cool||!team.length||balance<r.price} onClick={go}>{capped?`今天出手 ${mine!.dailyCap} 次已满，明天再来`:cool?`出征次数用完了 · 约 ${cool} 分钟后回来 1 次`:!team.length?(fit.length?'先选灵宠':'灵宠都要先恢复'):balance<r.price?'灵兽币不够':`出手 · ${team.length} 只${r.price?` · ${r.price} 灵兽币`:''}`}</button>
   </div>
  </div>;
 }
@@ -287,7 +287,7 @@ function OwnerTools({raid:r,boss,hp,open,busy}:{raid:Raid;boss:Raid['bosses'][nu
 /** 宗主改九婴活动的规则数字（petRaidEdit 的 tune）：只提交改过的；里程碑和各自的灵兽币用逗号隔开 */
 const tuneLabels:Record<string,string>={fengxiPer:'封豨：每多一人防御降多少',fengxiFloor:'封豨：防御最低',bindEvery:'修蛇：每几招缠一次',bindRescue:'修蛇：救出要打掉被缠灵宠气血上限的几倍',
  drain:'猰貐：吸血比例',frenzyAt:'猰貐：气血低于几成噬人',frenzyHit:'猰貐：噬人伤害倍数',frenzyTaken:'猰貐：噬人挨打倍数',shieldMinutes:'凿齿：举盾、挺矛各几分钟',shieldTaken:'凿齿：举盾时灵宠伤害倍数',spearCounter:'凿齿：挺矛反击比例',
- regrowMinutes:'九婴：几分钟没人斩头就长回一个',tideMult:'潮汐弱点倍数',bowNeed:'羿弓：几人蓄满',bowMinutes:'羿弓：窗口几分钟',bowMult:'羿弓：伤害倍数',edgeMax:'逆势加成最高几倍',dailyCap:'每人每天最多出手几次（0 是不限）',roundCap:'每几回合首领放一次大招',roundHit:'大招打掉每只灵宠当前气血的几成（0.5 是一半）',featCount:'每日特攻：每天几种（0 关掉）',featAtk:'每日特攻：攻击倍数',featGuard:'每日特攻：防御倍数',
+ regrowMinutes:'九婴：几分钟没人斩头就长回一个',tideMult:'潮汐弱点倍数',bowNeed:'羿弓：几人蓄满',bowMinutes:'羿弓：窗口几分钟',bowMult:'羿弓：伤害倍数',edgeMax:'逆势加成最高几倍',dailyCap:'每人每天最多出手几次（0 是不限）',shareSorties:'出手次数和斗法共用出征次数（1 开，0 关）',roundCap:'每几回合首领放一次大招',roundHit:'大招打掉每只灵宠当前气血的几成（0.5 是一半）',featCount:'每日特攻：每天几种（0 关掉）',featAtk:'每日特攻：攻击倍数',featGuard:'每日特攻：防御倍数',
  meritBase:'功勋保底',meritPer:'功勋：伤害那一项的系数',meritPow:'功勋：伤害的几次方（0.5 是开根号，1 是按伤害）',dailyFull:'每天前几次全额功勋',dailyLate:'之后功勋倍数',milestones:'功勋里程碑（逗号隔开）',milestoneCoins:'各里程碑的灵兽币（逗号隔开）',
  stageCoins:'阶段奖励：每人灵兽币',stageEggs:'阶段奖励：每一害灵蛋几颗',lotteryMerit:'九婴灵蛋抽签：功勋门槛',sunLottery:'金乌灵蛋：另抽几颗'};
 function JiuyingTune({raid:r,open,busy}:{raid:Raid;open:CardContext['open'];busy:boolean}){

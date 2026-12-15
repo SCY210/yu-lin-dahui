@@ -6,7 +6,7 @@ import type {RealmLedger} from './realm-rating';
 import {countedGames,gamesOf,holding,member,newPet,petOf,storageClock} from './pets';
 import {activeCapture} from './pet-capture-rules';
 import {inDuel} from './pet-duel-store';
-import {battleSide,fightStage,hpRate,isWounded,petHp,raidBuffOn,setFight} from './pet-battle';
+import {battleSide,fightStage,hpRate,isWounded,keepSorties,limitsOf,petHp,raidBuffOn,setFight,sortieBlock,sortieState} from './pet-battle';
 import {withoutScrolls} from './pet-practice-books';
 import {battleBuffs,battleRulesVersion,sortieShare,woundHealAt} from './pet-battle-rules';
 import {bossFighter,raidLeadRanks,raidPrizes,raidTeamLimit,raidRewardOf,rewardCoins,rewardEgg,leadRanks,type RaidReward,raidQueue,raidRulesVersion,timelineOf,escortsAfter,type RaidEvent,type RaidBoss,type RaidBossFighter,type RaidFighter} from './pet-raid-rules';
@@ -83,7 +83,7 @@ const rewardInput=z.object({coins:z.array(coin).min(1).max(50),rest:coin,eggs:ra
 const share=z.number().min(0).max(1),times=z.number().min(1).max(10);
 const tuneInput=z.object({fengxiPer:z.number().min(0).max(2),fengxiFloor:z.number().min(0.5).max(10),bindEvery:z.number().int().min(2).max(20),bindRescue:z.number().min(0.05).max(5),
  drain:z.number().min(0).max(2),frenzyAt:share,frenzyHit:times,frenzyTaken:times,shieldMinutes:z.number().int().min(1).max(720),shieldTaken:z.number().min(0.05).max(1),spearCounter:z.number().min(0).max(2),
- regrowMinutes:z.number().int().min(5).max(1440),tideMult:times,bowNeed:z.number().int().min(1).max(200),bowMinutes:z.number().int().min(1).max(120),bowMult:times,edgeMax:times,dailyCap:z.number().int().min(0).max(1000),roundCap:z.number().int().min(3).max(400),roundHit:z.number().min(0).max(1),featCount:z.number().int().min(0).max(10),featAtk:times,featGuard:times,
+ regrowMinutes:z.number().int().min(5).max(1440),tideMult:times,bowNeed:z.number().int().min(1).max(200),bowMinutes:z.number().int().min(1).max(120),bowMult:times,edgeMax:times,dailyCap:z.number().int().min(0).max(1000),shareSorties:z.number().int().min(0).max(1),roundCap:z.number().int().min(3).max(400),roundHit:z.number().min(0).max(1),featCount:z.number().int().min(0).max(10),featAtk:times,featGuard:times,
  meritBase:z.number().int().min(0).max(100000),meritPer:z.number().min(0).max(10000),meritPow:z.number().min(0.3).max(1),dailyFull:z.number().int().min(0).max(100),dailyLate:share,
  milestones:z.array(z.number().int().min(1).max(100000000)).max(10),milestoneCoins:z.array(coin).max(10),stageCoins:coin,stageEggs:z.number().int().min(0).max(10),
  lotteryMerit:z.number().int().min(0).max(100000000),sunLottery:z.number().int().min(0).max(10)}).partial().strict()
@@ -392,6 +392,9 @@ export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=
  if(r.live.some(x=>x.playerId===p.id))fail('你的灵宠还在打，这一场打完再出手');
  if(new Set(c.petIds).size!==c.petIds.length)fail('同一只灵宠只能上一次');
  // 九婴活动的出手上限（2026-12-15 宗主可调）：每人每天（马德里日界线）最多 dailyCap 次，0 是不限
+ // 宗主开了「和斗法共用出征次数」：每次出手用掉一次出征次数，用完了等它按斗法的节奏回来
+ const share=jy&&tuneOf(r).shareSorties===1,L=limitsOf(s);
+ if(share){const block=sortieBlock(L,holding(p),now);if(block)fail(block.replace('出征次数用完了','出征次数（和斗法共用）用完了'))}
  if(jy){const cap=tuneOf(r).dailyCap,d=r.daily?.[p.id];if(cap>0&&d?.day===raidDay(now)&&d.n>=cap)fail(`今天已经出手 ${cap} 次，到上限了，明天再来`)}
  if(inDuel(s,p.id,now))fail('你正在约战，打完再来');
  const h=holding(p),rate=hpRate(s),games=history?countedGames(s,history.byPlayer.get(p.id)):gamesOf(s,p.id,now);
@@ -443,6 +446,7 @@ export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=
  go.end=timelineOf(go).end;
  if(r.price)appendPetLedger(s,{playerId:p.id,delta:-r.price,kind:'redeem',reason:'首领战出手',actor:a.id,at:now,requestId:c.requestId});
  for(const x of team)x.pet.raidUntil=go.end;
+ if(share)h.sorties=[...keepSorties(L,h.sorties,now),now];
  r.live.push(go);
  const mine=r.damage[p.id]??{d:0,at:now,hits:0};r.damage[p.id]={...mine,hits:mine.hits+1};
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petRaidHit',reason:`首领战出手：${boss.name}`,changes:{raidId:r.id,stage:r.stage,pets:team.length,goId:go.id,...(fury!==1?{fury}:{}),...(jy?{edge:go.edge}:{}),...(go.bow?{bow:true}:{})}});
@@ -561,10 +565,10 @@ export function petRaidView(s:State,a:Account,now:number){
   board:ranking.slice(0,10).map(named),me:me??null,players:ranking.length,hits:Object.values(r.damage).reduce((n,x)=>n+x.hits,0),
   feed:r.feed.slice(0,12).map(named),live:r.live.map(go),mine:r.live.find(x=>x.playerId===a.playerId)?.id??null,last:r.logs[a.playerId]??null,
   wonAt:r.wonAt??null,stoppedAt:r.stoppedAt??null,prizes:r.prizes?.map(named)??null,myPrize:r.prizes?.find(x=>x.playerId===a.playerId)??null,
-  excludedMe:!!r.excluded?.includes(a.playerId),entrants,jiuying:jy?jiuyingView(r,a.playerId,now,names,featuredFor(s,r,now,false),playerPower(s,a.playerId),median(othersPower(s,r,a.playerId))):null}};
+  excludedMe:!!r.excluded?.includes(a.playerId),entrants,jiuying:jy?jiuyingView(r,a.playerId,now,names,featuredFor(s,r,now,false),playerPower(s,a.playerId),median(othersPower(s,r,a.playerId)),tuneOf(r).shareSorties===1?sortieState(limitsOf(s),s.players.find(x=>x.id===a.playerId)?.pets?.sorties,now):null):null}};
 }
 /** 九婴活动页面要的（2026-12-15）：各关机制此刻的状态、潮汐、羿弓、九首、功勋和里程碑、阶段奖励、射日排行和结算抽签。别人的队伍强度只给中位数。 */
-function jiuyingView(r:PetRaid,me:string,now:number,names:Map<string,string>,featured:string[],myPower:number,others:number){
+function jiuyingView(r:PetRaid,me:string,now:number,names:Map<string,string>,featured:string[],myPower:number,others:number,/** 和斗法共用的出征次数；没开共用是 null */sortie:ReturnType<typeof sortieState>|null){
  const t=tuneOf(r),seed=r.seed??0,b=r.bosses[r.stage],tide=tideAt(seed,r.at,now),named=<T extends {playerId:string}>(x:T)=>({...x,name:names.get(x.playerId)??''});
  const lastBow=r.bow?.fired[r.bow.fired.length-1],bowOn=!!lastBow&&now<lastBow.until;
  const lead=r.bosses[jiuyingLeadIndex],heads=jiuyingHeads(seed),alive=lead?headsOf(lead.hp,lead.max):0;
@@ -580,7 +584,7 @@ function jiuyingView(r:PetRaid,me:string,now:number,names:Map<string,string>,fea
   zaochi:z?{phase:z.phase,next:z.next,shieldTaken:t.shieldTaken,spearCounter:t.spearCounter}:null,
   heads:lead?{alive,total:heads.length,list:heads,breath:breathOf(heads,alive),down:lead.downAt!==undefined,regrowAt:leadNow&&lead.hp<lead.max?r.jy!.mark+t.regrowMinutes*60000*(Math.floor(Math.max(0,now-r.jy!.mark)/(t.regrowMinutes*60000))+1):null}:null,
   /** 手机按时间算气血用（pet-raid-rules.ts raidProject 的 regrow） */regrow:leadNow?{mark:r.jy!.mark,minutes:t.regrowMinutes}:null,
-  mine:{merit:r.merit?.[me]?.m??0,today,dailyCap:t.dailyCap,dailyFull:t.dailyFull,dailyLate:t.dailyLate,edge:r.logs[me]?.edge??null,power:myPower,/** 现在出手的大羿加持（按功勋名次） */edgeNow:edgeNow(r,me,t.edgeMax),
+  mine:{merit:r.merit?.[me]?.m??0,today,dailyCap:t.dailyCap,sortie,dailyFull:t.dailyFull,dailyLate:t.dailyLate,edge:r.logs[me]?.edge??null,power:myPower,/** 现在出手的大羿加持（按功勋名次） */edgeNow:edgeNow(r,me,t.edgeMax),
    milestones:t.milestones.map((at,i)=>({at,coins:t.milestoneCoins[i]??0,egg:i===0?jiuyingKind('tiangou'):null,got:i<got}))},
   /** 全宗其他参战道友实力（最强 6 只）的中位数（不含自己，和开打时 edgeOf 用的一样），页面只拿来估自己的加持 */
   median:others,
