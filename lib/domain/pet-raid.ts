@@ -10,7 +10,7 @@ import {battleSide,fightStage,hpRate,isWounded,keepSorties,limitsOf,petHp,raidBu
 import {withoutScrolls} from './pet-practice-books';
 import {battleBuffs,battleRulesVersion,sortieShare,woundHealAt} from './pet-battle-rules';
 import {bossFighter,raidLeadRanks,raidPrizes,raidTeamLimit,raidRewardOf,rewardCoins,rewardEgg,leadRanks,type RaidReward,raidQueue,raidRulesVersion,timelineOf,escortsAfter,type RaidEvent,type RaidBoss,type RaidBossFighter,type RaidFighter} from './pet-raid-rules';
-import {breathOf,edgeByRank,featuredDraw,headsOf,jiuyingDefaults,jiuyingHeads,jiuyingKind,jiuyingLeadIndex,jiuyingStages,median,meritOf,rosterPower,raidDay,raidEventIds,raidEvents,regrowUntil,seedOf,stageStartOf,tideAt,tuneOf,weightedDraw,zaochiPhase,type JiuyingTune,type RaidMech,type RaidMechKind,type RaidRole} from './pet-raid-events';
+import {breathOf,edgeByRank,featuredDraw,headsOf,jiuyingDefaults,jiuyingHeads,jiuyingKind,jiuyingLeadIndex,jiuyingStages,median,meritOf,rosterPower,raidDay,raidHour,raidEventIds,raidEvents,regrowUntil,seedOf,stageStartOf,tideAt,tuneOf,weightedDraw,zaochiPhase,type JiuyingTune,type RaidMech,type RaidMechKind,type RaidRole} from './pet-raid-events';
 import {seededRandom} from './pet-battle-rules';
 import {isXiongshuiPet,petInfo,petLevelOf,type PetKind} from './pet-catalog';
 import {isClubOwner} from './ownership';
@@ -57,7 +57,7 @@ export type PetRaid={id:string;by:string;at:number;endAt:number;price:number;sta
  sun?:Record<string,{d:number;at:number;hits:number}>;
  /** 羿弓：这一轮蓄力出过手的人，和每次蓄满开的窗口 */bow?:{by:string[];fired:{at:number;until:number;by:string}[]};
  /** 九婴长头的计时起点（最近一次斩头、长头或九婴出场） */jy?:{mark:number};
- /** 每日特攻：哪天抽到哪几种（当天第一次出手或第一次看时定下，之后不变） */featured?:Record<string,string[]>;
+ /** 特攻：哪个小时抽到哪几种（键是 raidHour；那一小时第一次出手时定下，之后不变；只留最近 48 个）。早先的键是日期 */featured?:Record<string,string[]>;
  /** 每人领到第几个功勋里程碑 */milestones?:Record<string,number>;stageRewards?:RaidStageReward[];
  /** 最终结算的抽签（九婴灵蛋第二颗、金乌灵蛋） */lottery?:{playerId:string;kind:string;petId:string;why:string}[];
  /** 球友攻击加成：每只出战灵宠的伤害 ×这个，宗主实时调（2026-12-11），没有就是 1 */atk?:number;
@@ -255,7 +255,7 @@ export function fengxiGuard(r:PetRaid){
  return Math.max(Math.min(t.fengxiFloor,b.guard),Math.round((b.guard-t.fengxiPer*n)*10)/10);
 }
 /** 这一场出手开打时，现在这一关首领带的机制（存在这一场的首领上，回放照这一场来） */
-/** 每日特攻（2026-12-15 宗主）：从宗里有人孵出来的种类里抽（谱尼和凶水八宠不算），当天第一次用到时存进这一场，之后不变 */
+/** 特攻（2026-12-15 宗主，改成每小时换）：从宗里有人孵出来的种类里抽（谱尼和凶水八宠不算），这一小时第一次出手时存进这一场，之后不变 */
 /** 羿之慈心看道友的实力：孵出来的灵宠（不含谱尼）里最强 6 只，不看这一次带几只；全宗其他参战道友也照他们现在的实力算 */
 function playerPower(s:State,id:string){
  const p=s.players.find(x=>x.id===id);
@@ -268,10 +268,10 @@ function edgeNow(r:PetRaid,id:string,edgeMax:number){
  return edgeByRank(me?.rank??board.length+1,me?board.length:board.length+1,edgeMax);
 }
 function featuredFor(s:State,r:PetRaid,now:number,keep:boolean){
- const day=raidDay(now),got=r.featured?.[day];if(got)return got;
+ const day=raidHour(now),got=r.featured?.[day];if(got)return got;
  const pool=[...new Set(s.players.filter(p=>p.enabled).flatMap(p=>(p.pets?.items??[]).filter(x=>x.hatchedAt).map(x=>x.kind as string)))].filter(k=>k!=='puni'&&!isXiongshuiPet(k));
  const kinds=featuredDraw(r.seed??0,day,pool,tuneOf(r).featCount);
- if(keep)(r.featured??={})[day]=kinds;
+ if(keep){const f=r.featured??={};f[day]=kinds;const keys=Object.keys(f).sort();for(const k of keys.slice(0,Math.max(0,keys.length-48)))delete f[k]}
  return kinds;
 }
 /** 群攻：存在这一关上的；九婴活动开得早、存档里五害还没有群攻的，照现在的默认补上（2026-12-15 宗主：每个首领都要有群攻） */
@@ -584,7 +584,7 @@ function jiuyingView(r:PetRaid,me:string,now:number,names:Map<string,string>,fea
  const got=r.milestones?.[me]??0,day=r.daily?.[me],today=day?.day===raidDay(now)?day.n:0;
  const sun=sunRanking(r),mySun=sun.find(x=>x.playerId===me);
  return {tune:t,
-  /** 今天的特攻灵宠 */featured:{kinds:featured,atk:t.featAtk,guard:t.featGuard},
+  /** 这一小时的特攻灵宠 */featured:{kinds:featured,atk:t.featAtk,guard:t.featGuard},
   tide:{element:tide.element,mult:t.tideMult,next:tide.next},
   bow:{charge:bowOn?t.bowNeed:r.bow?.by.length??0,need:t.bowNeed,mult:t.bowMult,minutes:t.bowMinutes,until:bowOn?lastBow!.until:null,lastAt:lastBow?.at??null,lastByName:lastBow?names.get(lastBow.by)??'':null,charged:!!r.bow?.by.includes(me)},
   fengxi:{guard:fengxiGuard(r),floor:t.fengxiFloor,per:t.fengxiPer,players:Object.values(r.damage).filter(x=>x.hits>0).length},

@@ -7,7 +7,7 @@ import {appendPetLedger,petCoinBalance} from '../lib/domain/treasure-ledger';
 import {kunlunEggOpen} from '../lib/domain/pets';
 import {advancePetRaid,advanceRaid,fengxiGuard,meritFloors,petRaidEdit,petRaidHit,petRaidStart,petRaidStop,petRaidView,raidDue,raidRanking,type PetRaid} from '../lib/domain/pet-raid';
 import {bossFighter,raidFight,raidProject,raidRulesVersion,raidTimeline,timelineOf,type RaidBossFighter,type RaidFighter} from '../lib/domain/pet-raid-rules';
-import {breathOf,edgeByRank,headSegment,headsOf,jiuyingHeads,jiuyingKind,jiuyingStandIns,jiuyingStages,meritOf,raidClockAt,rosterPower,raidDay,regrowUntil,seedOf,teamPower,tideAt,tuneOf,weightedDraw,zaochiPhase} from '../lib/domain/pet-raid-events';
+import {breathOf,edgeByRank,headSegment,headsOf,jiuyingHeads,jiuyingKind,jiuyingStandIns,jiuyingStages,meritOf,raidClockAt,rosterPower,raidDay,raidHour,regrowUntil,seedOf,teamPower,tideAt,tuneOf,weightedDraw,zaochiPhase} from '../lib/domain/pet-raid-events';
 import {petDefense,petMaxHp} from '../lib/domain/pet-battle-rules';
 
 // 凶水 · 九婴（docs/PET_RAID.md，2026-12-15 宗主）。新灵宠还没进图鉴，首领和灵蛋都是占位灵宠（jiuyingStandIns）。
@@ -304,24 +304,28 @@ test('页面数据：机制状态、潮汐、羿弓、九首、功勋和里程�
  assert.ok(seedOf(1,'a')!==seedOf(1,'b'));
 });
 
-test('每日特攻：每天抽三种（只抽宗里孵出来的，不抽谱尼和凶水八宠），当天不变；带上阵的那只攻击、防御各 ×1.5，强度按加成前算',()=>{
+test('特攻：每小时抽三种（只抽宗里孵出来的，不抽谱尼和凶水八宠），同一小时不变、整点重抽、只留最近 48 个；带上阵的那只攻击、防御各 ×1.5，强度按加成前算',()=>{
  const s=fixture(4);start(s);const r=s.settings.petRaid!;r.tune={};
  const v=petRaidView(s,acct(s,1),now).raid!.jiuying!;
  assert.deepEqual([...v.featured.kinds].sort(),['fire','qing','water']);
  assert.equal(v.featured.atk,1.5);assert.equal(v.featured.guard,1.5);
  assert.equal(r.featured,undefined,'看一眼不存档');
- const log=hit(s,1),day=raidDay(now);
+ const log=hit(s,1),day=raidHour(now);assert.equal(day,'2026-12-11T16');
  assert.deepEqual(r.featured?.[day],v.featured.kinds);
  assert.equal(log.feat,3);
  const plain=petDefense('fire','adult',60);
  const f=log.team.find(x=>x.kind==='fire')!;
  assert.ok(Math.abs((f.defense??0)-plain*1.5)<1e-9,'防御 ×1.5');
  assert.ok(Math.abs((f.boost??1)-(log.edge??1)*1.5)<1e-9,'攻击 = 逆势加成 × 1.5');
- // 只抽一种：同一天结果不变，存档以后改规则也不变
+ // 只抽一种：同一小时结果不变，存档以后改规则也不变
  const s2=fixture(4);start(s2);const r2=s2.settings.petRaid!;r2.tune={featCount:1};
  hit(s2,1);const one=r2.featured![day];assert.equal(one.length,1);
- heal(s2,2);const log2=hit(s2,2,now+hour);assert.deepEqual(r2.featured![day],one);assert.equal(log2.feat,1);
+ heal(s2,2);const log2=hit(s2,2,now+20*minute);assert.deepEqual(r2.featured![day],one);assert.equal(log2.feat,1);
  assert.equal(log2.team.filter(x=>(x.boost??1)!==(log2.edge??1)).length,1,'只有特攻那只多乘');
+ // 下一个整点重抽、另存一个键；只留最近 48 个小时
+ heal(s2,3);hit(s2,3,now+hour);assert.ok(r2.featured![raidHour(now+hour)]&&raidHour(now+hour)!==day);
+ for(let i=0;i<60;i++)r2.featured![`2026-12-0${1+Math.floor(i/24)}T${String(i%24).padStart(2,'0')}`]=['qing'];
+ heal(s2,1);hit(s2,1,now+2*hour);assert.equal(Object.keys(r2.featured!).length,48);assert.ok(r2.featured![raidHour(now+2*hour)]);
  // 关掉：featCount 0 就没有特攻
  const s3=fixture(4);start(s3);assert.equal(hit(s3,1).feat,undefined);
 });

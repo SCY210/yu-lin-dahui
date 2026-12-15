@@ -50,7 +50,7 @@ export type JiuyingTune={
  /** 每人每天最多出手几次（2026-12-15 宗主可调），0 是不限 */dailyCap:number;
  /** 出手次数和斗法的出征次数共用（2026-12-15 宗主可开关）：1 开，0 关 */shareSorties:number;
  /** 每几回合首领放一次大招（2026-12-15 宗主） */roundCap:number;/** 大招打掉每只灵宠当前气血的几成 */roundHit:number;
- /** 每日特攻（2026-12-15 宗主）：每天（马德里日界线）抽 featCount 种灵宠，带它们出战的那只攻击 ×featAtk、防御 ×featGuard */featCount:number;featAtk:number;featGuard:number;
+ /** 特攻（2026-12-15 宗主，当天改成每小时换）：每小时（马德里时间整点）抽 featCount 种灵宠，带它们出战的那只攻击 ×featAtk、防御 ×featGuard */featCount:number;featAtk:number;featGuard:number;
  /** 功勋 = meritBase + meritPer×(加成后伤害)^meritPow；每人每天前 dailyFull 次全额，之后 ×dailyLate */meritBase:number;meritPer:number;/** 伤害的几次方（2026-12-15 宗主可调）：0.5 是开根号，越大越看重伤害，1 就是按伤害 */meritPow:number;dailyFull:number;dailyLate:number;
  /** 功勋里程碑和各自的灵兽币；第一个里程碑另发天狗灵蛋 */milestones:number[];milestoneCoins:number[];
  /** 阶段奖励：每倒下一害（含九婴），这一关出过手的人各 stageCoins 灵兽币；每一害的灵蛋 stageEggs 颗，按这一关出手次数加权抽签 */stageCoins:number;stageEggs:number;
@@ -141,8 +141,10 @@ export function edgeOf(mine:number,others:readonly number[],edgeMax:number){
 export const meritOf=(dealt:number,full:boolean,t:Pick<JiuyingTune,'meritBase'|'meritPer'|'dailyLate'>&{meritPow?:number})=>Math.round((t.meritBase+t.meritPer*Math.max(0,dealt)**(t.meritPow??0.5))*(full?1:t.dailyLate));
 /** 「一天」按项目统一的马德里当地日界线（lib/time-planning.ts，山海试炼、扶持也是） */
 export const raidDay=(t:number)=>madridDateTime(t).slice(0,10);
+/** 特攻换人的那一个小时（马德里时间，如 2026-12-15T13；2026-12-15 宗主：每日特攻改成每小时） */
+export const raidHour=(t:number)=>madridDateTime(t).slice(0,13);
 
-/** 每日特攻：这一天从 pool（宗里有人孵出来的种类）里等概率抽 count 种，同一场同一天结果不变 */
+/** 特攻：这一小时（键是 raidHour）从 pool（宗里有人孵出来的种类）里等概率抽 count 种，同一场同一小时结果不变 */
 export const featuredDraw=(seed:number,day:string,pool:readonly string[],count:number)=>weightedDraw(pool.map(id=>({id,w:1})),count,seedOf(seed,'feat:'+day));
 
 /** 加权抽签，不放回：按编号排好再抽，同样的种子同样的结果 */

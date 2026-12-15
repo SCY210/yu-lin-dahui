@@ -99,11 +99,11 @@ function Mech({raid:r,boss:b,hp,now,heads}:{raid:Raid;boss:Boss;hp:number;now:nu
  }
 }
 
-/** 每日特攻（2026-12-15 宗主）：今天抽到的三种灵宠，带上阵攻防都更高 */
-export function JiuyingFeatured({raid:r}:{raid:Raid}){
+/** 特攻（2026-12-15 宗主，改成每小时换）：这一小时抽到的灵宠，带上阵攻防都更高；整点换（马德里时区和整点对齐） */
+export function JiuyingFeatured({raid:r,now}:{raid:Raid;now:number}){
  const f=(r.jiuying as Jiuying).featured;
  if(!f.kinds.length)return null;
- return <div className="jy-feat"><div className="jy-feat-head"><b>今日特攻</b><small>马德里时间每天零点换</small></div>
+ return <div className="jy-feat"><div className="jy-feat-head"><b>本小时特攻</b><small>每个整点换 · 还有 {Math.max(1,Math.ceil((Math.floor(now/3600000)*3600000+3600000-now)/60000))} 分钟</small></div>
   <ul>{f.kinds.map(k=>{const p=petInfo(k);return <li key={k} style={elStyle(p?.element??'')}><PetMark kind={k} stage="adult" size="ring"/><b>{p?.label??k}</b>{p?.element&&<i>{p.element}</i>}</li>})}</ul>
   <p className="jy-feat-buff"><span>攻击 ×{f.atk}</span><span>防御 ×{f.guard}</span><small>带它们上阵就有</small></p></div>;
 }

@@ -119,7 +119,7 @@ export function RaidBlock({data,battle,open,busy}:{data:ClubData;battle:BattleVi
   {/* 打完了可以隐藏（2026-12-13 群主）：只记在这台设备上，下一场开打照常显示；宗主要从这里开下一场，不给隐藏 */}
   {!on&&!view.canStart&&!view.canStartJiuying&&<button type="button" className="ghost raid-hide" onClick={()=>hideRaid(r.id)}>隐藏这场首领战<small>下一场开打会再出现</small></button>}
   {/* 凶水 · 九婴（2026-12-15）：关卡路线、现在这一关和它的机制、潮汐和羿弓（app/raid-jiuying.tsx） */}
-  {jy?<><JiuyingTrack raid={r}/><JiuyingBoss raid={r} hp={proj.hp} now={now} fell={!!proj.fell}/>{!r.wonAt&&!r.stoppedAt&&<><JiuyingFeatured raid={r}/><JiuyingTide raid={r} now={now}/></>}</>:
+  {jy?<><JiuyingTrack raid={r}/><JiuyingBoss raid={r} hp={proj.hp} now={now} fell={!!proj.fell}/>{!r.wonAt&&!r.stoppedAt&&<><JiuyingFeatured raid={r} now={now}/><JiuyingTide raid={r} now={now}/></>}</>:
   <ol className="raid-stages">{r.bosses.map((b,i)=>{const hp=i===r.stage?proj.hp:b.hp,down=b.down||i===r.stage&&!!proj.fell;
    return <li key={i} className={down?'down':i===r.stage&&r.on?'now':''}>
    <PetMark kind={b.kind} stage="ascend" size="ring"/><div><b>{b.name}</b><small>{b.role} Lv.{b.level}{b.guard!==1?` · 防御 ×${b.guard}`:''}{b.aoe?' · 群攻':''}{b.role==='首领'?' · 带三护法':''}{(raidBossKit[b.kind as keyof typeof raidBossKit]?.arts??[]).map(x=>` · ${petArts[x as ArtId].name}`).join('')}</small>
@@ -292,7 +292,7 @@ function OwnerTools({raid:r,boss,hp,open,busy}:{raid:Raid;boss:Raid['bosses'][nu
 /** 宗主改九婴活动的规则数字（petRaidEdit 的 tune）：只提交改过的；里程碑和各自的灵兽币用逗号隔开 */
 const tuneLabels:Record<string,string>={fengxiPer:'封豨：每多一人防御降多少',fengxiFloor:'封豨：防御最低',bindEvery:'修蛇：每几招缠一次',bindRescue:'修蛇：救出要打掉被缠灵宠气血上限的几倍',
  drain:'猰貐：吸血比例',frenzyAt:'猰貐：气血低于几成噬人',frenzyHit:'猰貐：噬人伤害倍数',frenzyTaken:'猰貐：噬人挨打倍数',shieldMinutes:'凿齿：举盾、挺矛各几分钟',shieldTaken:'凿齿：举盾时灵宠伤害倍数',spearCounter:'凿齿：挺矛反击比例',
- regrowMinutes:'九婴：几分钟没人斩头就长回一个',tideMult:'潮汐弱点倍数',bowNeed:'羿弓：几人蓄满',bowMinutes:'羿弓：窗口几分钟',bowMult:'羿弓：伤害倍数',edgeMax:'逆势加成最高几倍',dailyCap:'每人每天最多出手几次（0 是不限）',shareSorties:'出手次数和斗法共用出征次数（1 开，0 关）',roundCap:'每几回合首领放一次大招',roundHit:'大招打掉每只灵宠当前气血的几成（0.5 是一半）',featCount:'每日特攻：每天几种（0 关掉）',featAtk:'每日特攻：攻击倍数',featGuard:'每日特攻：防御倍数',
+ regrowMinutes:'九婴：几分钟没人斩头就长回一个',tideMult:'潮汐弱点倍数',bowNeed:'羿弓：几人蓄满',bowMinutes:'羿弓：窗口几分钟',bowMult:'羿弓：伤害倍数',edgeMax:'逆势加成最高几倍',dailyCap:'每人每天最多出手几次（0 是不限）',shareSorties:'出手次数和斗法共用出征次数（1 开，0 关）',roundCap:'每几回合首领放一次大招',roundHit:'大招打掉每只灵宠当前气血的几成（0.5 是一半）',featCount:'特攻：每小时几种（0 关掉）',featAtk:'特攻：攻击倍数',featGuard:'特攻：防御倍数',
  meritBase:'功勋保底',meritPer:'功勋：伤害那一项的系数',meritPow:'功勋：伤害的几次方（0.5 是开根号，1 是按伤害）',dailyFull:'每天前几次全额功勋',dailyLate:'之后功勋倍数',milestones:'功勋里程碑（逗号隔开）',milestoneCoins:'各里程碑的灵兽币（逗号隔开）',
  stageCoins:'阶段奖励：每人灵兽币',stageEggs:'阶段奖励：每一害灵蛋几颗',lotteryMerit:'九婴灵蛋抽签：功勋门槛',sunLottery:'金乌灵蛋：另抽几颗'};
 function JiuyingTune({raid:r,open,busy}:{raid:Raid;open:CardContext['open'];busy:boolean}){
