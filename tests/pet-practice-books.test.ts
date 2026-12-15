@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {practiceFighter,practicePet,practiceTrialOptions,selectionIssue} from '../lib/client/pet-practice';
-import {artIds,artKindFactor,artPower,artsFor,elementsOf,clearStopSince,fight,isArt,movesOf,moveElement,side,type SkillId} from '../lib/domain/pet-battle-rules';
+import {artIds,artKindFactor,artPower,artsFor,battleRulesVersion,elementsOf,clearStopSince,fight,isArt,movesOf,moveElement,side,type SkillId} from '../lib/domain/pet-battle-rules';
+import {lionDualSince} from '../lib/domain/pet-trial';
 import {applyDuelMove,duelHit,readySkills,startDuel,type DuelFighter,type DuelState} from '../lib/domain/pet-duel-rules';
 import {bossFighter,raidFight} from '../lib/domain/pet-raid-rules';
 import {teamFight} from '../lib/domain/pet-team-battle';
@@ -30,7 +31,10 @@ test('九卷：正式学习、演武和战斗许可同源，改系前旧火系�
   assert.ok(isArt(id));
   for(const kind of petKinds){
    const el=scrollElement(id);
-   assert.equal(artsFor(kind,undefined,{v}).includes(id),el==='通用'||elementsOf(kind).some(e=>e===el));
+   // 回放和当前学习各用本版属性，避免把后来新增的属性带回旧战斗。
+   for(const version of [v,battleRulesVersion]){
+    assert.equal(artsFor(kind,undefined,{v:version}).includes(id),el==='通用'||elementsOf(kind,version).some(e=>e===el),kind+' '+id+' v'+version);
+   }
    assert.ok(!artsFor(kind,undefined,{v:nineArtsSince-1}).includes(id));
   }
  }
@@ -38,6 +42,8 @@ test('九卷：正式学习、演武和战斗许可同源，改系前旧火系�
   const p=practicePet(kind,stage,25);
   assert.deepEqual(practiceTrialOptions(p).map(s=>s.id).filter(isScroll),stage==='baby'?[]:artsFor(kind,undefined,p).filter(isScroll));
  }
+ assert.ok(!artsFor('crystallion',undefined,{v:lionDualSince-1}).includes('scrollRift'));
+ assert.ok(artsFor('crystallion',undefined,{v:lionDualSince}).includes('scrollRift'));
  const p=practicePet('qilin','ascend',25);
  for(const id of ['scrollAsh','scrollRift','scrollGoose','scrollJade'] as const){
   const changed={...p,moves:[...p.moves.slice(1),id]};

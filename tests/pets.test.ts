@@ -9,7 +9,7 @@ import {levelFactor,petStats} from '../lib/domain/pet-battle-rules';
 import {giftPackNotices,treasureGiftPack} from '../lib/domain/gift-packs';
 import {petGardenView} from '../lib/domain/pet-garden';
 import {migratePetLevelCurve,petRarityCurveSince} from '../lib/domain/pet-level-curve';
-import {affinityFor,fedAffinity,levelProgress,petBreakItem,petCatalog,petLevel,petMaxLevel,petRaidKinds,petPokeEggOdds,petKunlunEggOdds,isRaidPet,plainAffinityFor,sameElement} from '../lib/domain/pet-catalog';
+import {affinityFor,fedAffinity,levelProgress,petBreakItem,petCatalog,petLevel,petMaxLevel,petRaidKinds,petPokeEggOdds,petKunlunEggOdds,isRaidPet,plainAffinityFor,sameElement,petStorageLimit,petHoldLimit} from '../lib/domain/pet-catalog';
 import {petBattle,petBattleView,petHp,hpRate} from '../lib/domain/pet-battle';
 import {ropeBlock} from '../lib/domain/pet-capture';
 import {projectClubState} from '../lib/club-view';
@@ -88,7 +88,8 @@ test('灵蛋只放仓库（2026-12-13）：背包满 6 只时孵出来的留在�
  assert.equal(v.items.length,6);assert.ok(v.storage.some(x=>x.id===egg.id&&x.stage==='baby'),'背包满了，留在仓库');
  assert.equal(v.items.find(x=>x.carried)?.id,'h0');
  p.pets!.items=p.pets!.items.filter(x=>x.id!=='h1'&&x.id!=='h2');assert.equal(view(s,'B',later).items.length,5,'腾出位置，孵出来的补进背包');
- for(let i=0;i<20;i++)holding(p).items.push({id:'e'+i,kind:'fire',at:t0,source:'shop',affinity:0,storage:'stored'});
+ for(let i=0;i<petStorageLimit;i++)holding(p).items.push({id:'e'+i,kind:'fire',at:t0,source:'shop',affinity:0,storage:'stored'});
+ assert.equal(view(s,'B',later).storage.length,100);
  assert.throws(()=>petEggBuy(s,a,{requestId:crypto.randomUUID(),expectedPrice:50},later),/仓库满了/);
 });
 
@@ -199,9 +200,9 @@ test('宝阁灵蛋: 50 coins for a random egg by the posted odds, duplicates all
  assert.equal(petEggBuy(s,b,{expectedPrice:50,requestId:crypto.randomUUID()},t0,()=>0.01).kind,'qing','the same kind can come again');
  assert.equal(petEggBuy(s,b,{expectedPrice:50,requestId:crypto.randomUUID()},t0,()=>0.999).kind,'kun');
  assert.throws(()=>petEggBuy(s,b,{expectedPrice:250,requestId:crypto.randomUUID()},t0),/价格已更新/);
- assert.equal(view(s,'B',t0).eggPrice,50);assert.equal(view(s,'B',t0).holdLimit,26);
- const h=s.players[1].pets!;while(h.items.length<26)h.items.push({...h.items[0],id:'x'+h.items.length});
- assert.throws(()=>petEggBuy(s,b,{expectedPrice:50,requestId:crypto.randomUUID()},t0),/最多放 26/);
+ assert.equal(view(s,'B',t0).eggPrice,50);assert.equal(view(s,'B',t0).holdLimit,106);
+ const h=s.players[1].pets!;while(h.items.length<petHoldLimit)h.items.push({...h.items[0],id:'x'+h.items.length});
+ assert.throws(()=>petEggBuy(s,b,{expectedPrice:50,requestId:crypto.randomUUID()},t0),/最多放 106/);
  const c=acct(s,'C');assert.throws(()=>petEggBuy(s,c,{expectedPrice:50,requestId:crypto.randomUUID()},t0),/灵兽币不足/);
  assert.equal(s.players[2].pets?.items.length??0,0,'nothing is given without the coins');
 });

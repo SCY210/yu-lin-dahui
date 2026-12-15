@@ -56,9 +56,11 @@ const ringOrder=(items:Pet[])=>[...items].sort((a,b)=>ringRank(a)-ringRank(b));
 type BattleView=NonNullable<PetsView['battle']>;
 /** 背包优先放满，两个入口共用同一个互换确认面板。 */
 type Stored=PetsView['storage'][number];
+// 背包、待安置和仓库共用展示与互换字段，返魂仍接收完整的仓库记录。
+type StorageEntry=Pick<Stored,'id'|'kind'|'stage'|'name'|'hatch'|'level'|'bound'|'away'>;
 type StorageProps={pets:PetsView;open:Props['open'];busy:boolean};
-const storageName=(x:Stored)=>x.stage==='egg'?label(x.kind)+'灵蛋':x.name||label(x.kind);
-const storageNote=(x:Stored)=>(x.bound?'绑定 · ':'')+(x.stage==='egg'?(x.hatch?'已孵 '+half(x.hatch)+' 局':'灵蛋'):petStageNames[x.stage]+' · Lv.'+x.level);
+const storageName=(x:StorageEntry)=>x.stage==='egg'?label(x.kind)+'灵蛋':x.name||label(x.kind);
+const storageNote=(x:StorageEntry)=>(x.bound?'绑定 · ':'')+(x.stage==='egg'?(x.hatch?'已孵 '+half(x.hatch)+' 局':'灵蛋'):petStageNames[x.stage]+' · Lv.'+x.level);
 function PetSupport({pets,open,busy}:StorageProps){
  const plan=pets.support;
  if(!plan)return null;
@@ -83,13 +85,13 @@ function storageFull(pets:PetsView){return (pets.storage?.length??0)+(pets.waiti
 /** 背包里的灵宠和仓库里的灵蛋：选中、喂养、破境都在这里面找。 */
 const allOf=(pets:PetsView)=>[...pets.items,...(pets.eggs??[])];
 function bagFull(pets:PetsView){return pets.items.length>=petBagLimit}
-function storageAction({pets,open}:StorageProps,x:Stored,store:boolean){
+function storageAction({pets,open}:StorageProps,x:StorageEntry,store:boolean){
  if(!bagFull(pets))return;
  // 灵蛋只放仓库：从仓库换回背包的只能是破壳的
- const other:Stored[]=(store?(pets.storage??[]).filter(y=>y.stage!=='egg'):pets.items).filter(y=>!y.away);
+ const other:StorageEntry[]=(store?(pets.storage??[]).filter(y=>y.stage!=='egg'):pets.items).filter(y=>!y.away);
  const key=store?'takeId':'storeId';
- const role=(y:Stored)=>[pets.nest===y.id?'孵化中':'',pets.items.some(z=>z.id===y.id&&z.carried)?'携带中':'',pets.battle?.guards?.includes(y.id)?'守家':''].filter(Boolean).join(' · ');
- const note=(y:Stored)=>[storageNote(y),role(y)].filter(Boolean).join(' · ');
+ const role=(y:StorageEntry)=>[pets.nest===y.id?'孵化中':'',pets.items.some(z=>z.id===y.id&&z.carried)?'携带中':'',pets.battle?.guards?.includes(y.id)?'守家':''].filter(Boolean).join(' · ');
+ const note=(y:StorageEntry)=>[storageNote(y),role(y)].filter(Boolean).join(' · ');
  const choice=other.find(y=>!role(y))??other[0];
  if(!choice)return;
  const name='「'+storageName(x)+'」';
