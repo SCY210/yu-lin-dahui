@@ -42,7 +42,24 @@
  ' vec3 t=c*shade+edge*vec3(.158,.129,.116)+back*vec3(.275,.228,.2);',
  ' float spot=max(0.,dot(n,normalize(vec3(-.26,.45,.86))));',
  ' float strip=pow(max(0.,dot(n,normalize(vec3(.7,.36,.57)))),14.);',
- " if(m>13.5){",
+ " if(m>16.5){",
+ "  float shine=.5+.5*sin(n.x*6.2+n.y*5.2+n.z*3.1);",
+ "  float grain=pow(.5+.5*cos(uv0.y*37.7+uv0.x*4.),6.);",
+ "  float sparkle=pow(spot,17.)+strip*.52+.41*grain;",
+ "  t=mix(vec3(.393,.191,.124),vec3(.943,.774,.614),.23+.46*key+.28*shine)+sparkle*vec3(.59,.51,.46)+vec3(.24,.18,.132)*edge;",
+ " }else if(m>15.5){",
+ "  float gloss=pow(spot,54.);",
+ "  float glimmer=pow(max(0.,dot(n,normalize(vec3(.44,.48,.74)))),44.);",
+ "  float shell=pow(max(0.,1.-n.z),1.19);",
+ "  float mist=.5+.5*sin(n.x*3.+n.y*6.+n.z*4.);",
+ "  t=mix(vec3(.666,.471,.406),vec3(.949,.886,.862),smoothstep(-.86,.89,n.y+.16*n.x));",
+ "  t+=vec3(.021,.063,.151)*mist*pow(spot,4.)+vec3(.08,.071,.089)*strip;",
+ "  t+=vec3(.32,.42,.49)*gloss+.094*glimmer+vec3(.3,.174,.095)*pow(max(0.,-n.y),5.);",
+ "  t=mix(t,vec3(1.,.796,.656),.62*shell)+vec3(.138,.124,.152)*pow(shell,2.);",
+ " }else if(m>14.5){",
+ "  vec2 p=uv0*2.-1.;float edge=dot(p,p);float vein=sin(p.x*13./(1.59+p.y)+p.y);",
+ "  t=c*(.74+.19*key+.051*vein)+vec3(.17,.15,.13)*edge+vec3(.13,.096,.073)*pow(spot,5.);",
+ " }else if(m>13.5){",
  " float q=abs(2.*uv0.x-1.);float v=uv0.y; float pleat=sin(q*14.+v*3.1+sin(q*9.));",
  " t=c*(.74+.23*key+.044*pleat)+vec3(.17,.13,.115)*pow(v,5.)+vec3(.118,.065,.044)*pow(q,4.)+vec3(.124,.114,.103)*pow(spot,5.);",
  " }else if(m>12.5){",
@@ -155,7 +172,16 @@
  " float yarn=pow(max(0.,cos(57.*u+3.*sin(4.*v+3.*u)+v*5.)),14.)*pow(eddy,3.);c+=vec3(.32,.39,.45)*fleck+vec3(.24,.205,.211)*yarn; alpha=min(.94,k*.8+.44*fleck+.071*luster+.109*angular+.12*shine+.105*rim+.043*ripples+.015*thread+.31*gild+.23*yarn);",
  " }",
  " }",
- " if(m< -2.){",
+ " if(m< -3.){",
+ " float w=across*16.+.61*sin(6.*along+across*4.);",
+ " float hair=.43*cos(3.2*w)+.36*cos(1.7*w+along*8.)+.21*cos(w*5.7);",
+ " float lock=sin(9.*across-1.+sin(7.*along+across*3.));",
+ " float pearl=pow(max(0.,cos(11.*across+along*3.1+lock*.6)),4.);",
+ " float safe=smoothstep(9.,13.5,min(length(clearEye.xy),length(clearEye.zw)));",
+ " float tip=1.-smoothstep(.558+.198*hair,1.,along);",
+ " c=col.rgb*(.827+.094*n.y+.056*hair+.049*lock+.095*along)+vec3(.071,.077,.089)*pearl+.066*shine+.028*angular;",
+ " alpha=safe*tip*smoothstep(.0,.13,along)*min(.98,(-m-3.)*(.92+.19*hair+.21*pearl))*(1.-.91*pow(edge,2.4));",
+ " }else if(m< -2.){",
  " float u=across;float v=along;float silkWave=sin(u*19.+v*8.+1.2*sin(v*6.+u*4.));",
  " float fine=pow(max(0.,cos(u*51.+v*5.+.84*sin(4.*u+v*9.))),4.);",
  " float roll=pow(max(0.,sin(u*9.+v*5.+.46*sin(u*7.))),2.);",
@@ -248,10 +274,23 @@
 
  function sphere(j,col,x,y,z,a,b=a,c=a,k=10,m=1){
   const p=V(x,y,z);k=max(4,Math.round(k*(a<4?.42:.62)));
-  grid(j,k,Math.ceil(k*.63),col,m,(u,v)=>{const a0=(u-.25)*tau,d=(v-.5)*PI;return [V(C(a0)*C(d)*a,S(d)*b,-S(a0)*C(d)*c).add(p)]},0,3);
+  grid(j,k,Math.ceil(k*.63),col,m,(u,v)=>{const a0=(u+(j===head ? .25 : -.25))*tau,d=(v-.5)*PI;return [V(C(a0)*C(d)*a,S(d)*b,-S(a0)*C(d)*c).add(p)]},0,3);
  }
  const gold=0xe6b278,cream=0xfff0e2,milk=0xfff7f1;
+ // 小珠的棱边在近景显眼，用交错的两圈珠面把反光连起来。
+ function gem(j,p,r,kind,c){
+    const b=bucket(j,0),i=b.pos.length/3,color=Q(c);
+    const add=(x,y,z)=>{b.pos.push(p[0]+x*r,p[1]+y*r,p[2]+z*r);b.uv.push(.5+.5*x,.5+.5*y);b.col.push(color.r,color.g,color.b,kind);b.w.push(0,0,0)};
+    add(0,0,1);
+    for(let n=0;n<10;n++){const a=n*PI*.4+.31+(n<5?0:PI*.2);add(C(a)*.895,S(a)*.895,n<5?.447:-.447)}
+    add(0,0,-1);
+    for(let n=0;n<5;n++){
+      const a=i+1+n,b1=i+1+(n+1)%5;
+      b.idx.push(i,a,b1,a,a+5,b1,b1,a+5,b1+5,i+11,b1+5,a+5);
+    }
+ }
  function bead(j,p,r,m=3,c=0xffe6ce){
+   if((j===head||j.name==='Pendant')&&m===11&&r>=2.32&&r<3.18)return gem(j,p,r,m,c);
    if(r<3.18){
     const b=bucket(j,0),i=b.pos.length/3,color=Q(c);
     for(const [x,y,z] of [[0,0,1],[1,0,0],[0,1,0],[-1,0,0],[0,-1,0],[0,0,-1]]){b.pos.push(p[0]+x*r,p[1]+y*r,p[2]+z*r);b.uv.push(.5+.5*x,.5+.5*y);b.col.push(color.r,color.g,color.b,m);b.w.push(0,0,0)}
@@ -406,13 +445,7 @@
   const lab=s===1?'R':'L';marks[lab+'p']=eyelid(0,.542).p;
  }
  const my=fit.mouthY;
- const onFace=(x,y,h=.34)=>surf(x,y,h).toArray();
- for(const s of [-1,1]){
-  for(let i=0;i<4;i++){
-   const h=-13.6-i*2.15;
-   stalk(mask,[onFace(14*s,h,.66),onFace(29*s,h+1.61,1.71),[s*47,h+1.41-i*2.15,44],[s*(67+i*3),h+3-i*4,32-i*2]],.121,0xffedde,1,10,3,.043)
-  }
- }
+
  marks.lip=surf(0,my);
  const spine=[[-30,135,-9,1,2,.83],[-23,134,-8,31,32,.89],[-6,139,-2,45,46,.94],[23,141,7,51,48,.94],[57,148,18,45,43,.9],[91,165,29,46,40,.96],[125,179,40,59,47,.98],[154,167,49,52,44,.95],[182,176,57,38,33,.93],[195,177,62,1,1,.91]];
  grid(trunk,15,15,cream,1,(u,t)=>{
@@ -540,15 +573,11 @@
      })
    }
  }
- sphere(head,0xffedde,-1,68,6,14.4,14.61,14.4,23,11);
+ sphere(head,0xffedde,-6,68,11,14.55,14.65,14.55,24,16);
 
  const longHair=(j,P,w,shade=0xffdfca,hi=0xfff9ef,a=.91,phase=rnd()*tau,layer=11)=>{
   if(j===head&&P[0][1]<0&&P[0][2]>29)return;
-  if(j===head&&P[0][2]<14&&P[0][1]>26){P=P.map(([x,y,z,t],k)=>[x*.99,y+(k===3?4*S(x*.87):0),z*1.04,t]);w*=.91;}
-  if(j===head&&P[0][2]>19&&A(P[0][0])>24){P=P.map(([x,y,z,t])=>[x*1.076,y,z*.87,t]);w*=.7;}
-  if(j===head&&P[0][2]>13&&P[0][1]>30&&A(P[0][0])<25)return;
   const K=P.map(([x,y,z,tw=0],i)=>[x,y,z,w*[.35,1,.62,.01][i],tw]);
-  if(j===mask){veil(j,K,shade,hi,1+a,layer,{w:2,n:w<3.6?5:7,fold:.045,hem:.16,phase});return}
   veil(j,K,shade,hi,1+a,layer,{w:2,n:4,fold:.11,hem:.31,phase})
  };
  function wisps(j,P,W,N=4,c=0xffdfc5,h=0xfff8ea,sc=.92,l=11){
@@ -560,28 +589,9 @@
    longHair(j,path,W*(k===0?1.06:.13+.47*rnd()),c,h,sc,rnd()*tau,l);
   }
  }
+ // 脸侧的发束有独立的走向。固定两侧颈毛的种子，修改额饰时不改变身体绒毛。
  for(const s of [-1,1]){
-  const mirror=P=>P.map(([x,y,z,a=0])=>[x*s,y,z,a*s]);
-  for(let i=0;i<6;i++){
-   const d=i*6;wisps(head,mirror([[38,27-d,22],[49,23-d,28],[53+i*.44,7-d,22],[61-4*rnd(),1-1.05*d,15]]),7,3,0xe9bda9,0xffeee0,.96,12)
-  }
-  for(let i=0;i<7;i++){
-   const x=i*6.7,z=40-Math.pow(i,2)*.355;
-   longHair(head,mirror([[x,-18+i*.9,z+3.8],[x+10,-25+.74*i,z+3.1],[x+17,-29+i,z-1],[x+13+7*rnd(),-33+2.2*i+6*rnd(),z+1]]),3.6+2.7*rnd(),0xffe6ce,0xfffbf2,.69);
-  }
-  for(let i=0;i<7;i++){
-   let x=i*5.49,z=46-x*x*.0076;const h=9+11*rnd()-6*C(i*1.1);
-   longHair(head,mirror([[x*.31,42,z-26],[x*.75+1,36,z-10],[x+6,26,z+1],[x+3+9*rnd(),h+4.1*rnd(),z+3]]),8+rnd()*3,0xeca898,0xfffaeb,.78);
-   longHair(head,mirror([[x*.29,41,z-19],[x*.73-1,33,z-5],[x+3,23,z+2],[x+2,h+6*rnd(),z+3]]),3.4+rnd(),0xffddbe,0xfff9ee,.7,1.1*i,12);
-  }
-  for(let i=0;i<6;i++){
-   const ear=ears[s===1?1:0];let x=2+i*3;
-   longHair(ear,mirror([[x,-13,7],[x+3,-2,10],[x+9,4,8],[x+12,9+i*2,4]]),4,0xf59591,0xffede1,.94)
-  }
-  for(let i=0;i<12;i++){
-   const a=i/11*1.71+1.35,x=54*S(a),z=49*C(a);
-   longHair(head,mirror([[x*.72,33,z*.71,.21],[x*.96,15,z*.94,.26],[x*1.1,-13,z*1.13,.53],[x*1.1,-21-24*rnd(),z*1.19,.86]]),7+3*rnd(),0xefb7ab,0xffefda,.96)
-  }
+  seed=s<0?1353997132:2235854711;
   for(let i=0;i<16;i++){
    const a=i/15*PI,xx=C(a)*s,zz=S(a)*s;
    const x=180+xx*43,z=64+zz*42;
@@ -686,40 +696,88 @@
     bead(head,bud,2.15,11,cream);
     sepal(head,p,[p[0]+dir*10,p[1]+.5,p[2]+3],2.7,dir*.41,1,false,1)
  }
- for(const s of [-1,1]){
-   stalk(head,[[s*3,51,11],[s*13,59,10],[s*17,68,6],[s*14,75,7],[s*13,78,3]],1.73,0xebad60,12,16,6,.12);
-   stalk(head,[[0,48,20],[s*7,55,18],[s*11,59,14],[s*12,65,13],[s*9,67,16]],.96,0xffc86d,12,17,5,.13);
- }
- // 珠冠的花萼包住主珠，鬓花与后簪都固定在头骨上。
- for(let i=0;i<8;i++){
-   const a=tau*i/8;
-   sepal(head,[4*S(a),48,6+4*C(a)],[17*S(a),63+3*C(3*a),6+17*C(a)],6.5,a,1,false,i%2);
-   bead(head,[13*S(a),58,6+13*C(a)],1.86,12,gold)
- }
- for(const s of [-1,1]){
-   const edge=[[0,51,24],[s*16,51,24],[s*30,44,26],[s*44,34,26],[s*55,22,25],[s*59,5,21],[s*54,-16,18]];
-   const back=[[0,52,-10],[s*15,43,-26],[s*32,33,-42],[s*43,22,-34],[s*55,15,-23],edge[5]];
-   chain(head,edge,1,[[.13,2.1,13],[.214,2],[.4,2.7],[.61,2.5,13],[.759,2.1],[.85,2.5]],1.37);
-   chain(head,back,1,[[.24,2.05],[.47,2.6],[.76,2.1,13]],1.04);
-   ranunculus(head,edge[1],baby?7.3:10,-.73,.24*s,s*.35);
-   ranunculus(head,edge[4],baby?8:11.5,-.29,s*.81,.38);
-   if(baby)continue;
-   const drape=[[0,51,24],[s*12,43,35],[s*26,39,34],[s*38,36,29],edge[4]];
-   chain(head,drape,1,[[.24,1.52],[.34,1.09,13],[.488,2.31],[.67,1.52],[.84,1.15,13]],.73);
-   ranunculus(head,edge[2],6.1,-.38,.4*s,-.25,4);
-   ranunculus(head,back[2],9,-.35,s*2.52,.23);
-   for(const [x,y,z,dx,dy,dz,w,k] of [[15,50,20,18,14,-6,5,0],[17,49,21,27,6,-3,4,1],[29,40,24,16,6,6,3,1],[41,33,18,20,2,-5,4,0],[42,30,18,21,-7,4,3.8,1],[52,19,17,12,-15,-6,4,0]]){
-     const a=[s*x,y,z],b=[s*(x+dx),y+dy,z+dz];
-     sepal(head,a,b,w,.21*s,1,!!k,1);
-     if(k)bead(head,b,1.6,11,cream)
+ // 珠托、缠枝和花簪。每一朵的花瓣从低处向外翻，角度跟随头骨和耳骨。
+ function blossom(j,p,r,angle,tilt,phase,num=5){
+   const q=new T.Euler(tilt,angle,0,'YXZ'),c=V(...p);
+   const place=(x,y,z)=>V(x*r,y*r,z*r).applyEuler(q).add(c);
+   for(let i=0;i<num;i++){
+     const a=phase+tau*i/num+.095*S(i*3+phase),d=.93+.13*S(a*3+phase),h=.21+.14*C(i*5+phase);
+     const pink=Q(i%2?0xbb625b:0xe28a74),tip=Q(i%3?0xffcac0:0xffe7d9);
+     grid(j,8,1,cream,15,(u,v)=>{
+       const x=C(tau*u)*v,y=S(tau*u)*v;
+       const w=x*(.38+.086*y),l=(.53+.53*y-.106*max(0,y)**6)*d;
+       const b=h*l+.15*x*x+.14*l*l+.047*S(5*x+a)*v;
+       return [place(C(a)*w-S(a)*l,S(a)*w+C(a)*l,b),pink.clone().lerp(tip,clamp(.06+l*.89)),1,0,0,0,(x+1)*.5,(y+1)*.5]
+     },0,1)
    }
-   const tassel=[edge[4],[s*48,12,32],[s*48,3,34],[s*51,-8,31],[s*48,-17,30]];
-   chain(head,tassel,1,[[.25,1.44,13],[.39,1.73],[.62,1.45,13],[.81,1.43]],.71);
-   sphere(head,cream,...tassel.at(-1),2.56,3.91,2.53,9,11);
-   ranunculus(head,edge[6],7,-.06,s*1.22,.13);
+   bead(j,place(0,0,.24).toArray(),r*.222,11,0xffeee0);
+   if(r>8)for(let k=0;k<3;k++){
+     const a=k*tau/3+phase;
+     bead(j,place(.257*C(a),.25*S(a),.26).toArray(),1.14,12,gold)
+   }
+ }
+ function vine(P,w,studs=[],j=head){
+   stalk(j,P,w,0xcd8c50,17,(P.length-1)*(w<.65?6.6:5.5),5,.65);
+   for(const [t,r,m=11] of studs)bead(j,F(P,t),r,m,m===11?cream:gold)
+ }
+ const seat=[-5,54,28],dropA=[56,-15,22];
+ sphere(head,cream,...seat,4.14,4.7,4.1,13,16);
+ for(let i=1;i<8;i++){
+   const a=tau*i/8;
+   sepal(head,[-5,49,10],[-5+17*S(a),63+2*C(3*a),11+17*C(a)],6.9,a,1,i%3===0,1)
+ }
+ for(const s of [-1,1]){
+   const at=(x,y,z)=>[-4+s*x,y,z];
+   const k=s<0?0:3.6,flower=at(26,46+k,27);
+   const bud=[s*55,12+k*.65,29],ear=[s*62,1,14];
+   vine([seat,at(10,52,30),at(17,55,25),flower,at(38,36,29),bud],1.46,[[.13,1.58,13],[.33,2.52],[.57,2.43,13],[.82,1.84]]);
+   vine([seat,at(6,52,26),at(13,57,22),at(16,65,17),at(14,72,13)],1.43);
+   blossom(head,flower,baby?7.2:9.6,.47*s,-.65,s*.29);
+   blossom(head,bud,baby?8.3:12.8,.93*s,-.27,s*.6,6);
+   if(baby)continue;
+   // 珠下的金丝先向外挑，再回旋到额角。两边的额坠长短不同。
+   const curl=[seat,at(10,52,32),at(23,49,32),at(31,53,28),at(24,57,23),at(14,57,25),seat];
+   vine([seat,at(10,47,32),at(20,46,32),at(16,52,28),at(10,53,29)],1.26,[[.28,1.57,13],[.59,1.91]]);
+   for(let i=0;i<3;i++){
+     const p=at(10+i*8,54-3*i,27);
+     sepal(head,p,at(21+i*9,64-i*8,16),4.3,.13*s,s,i===2,1);
+     bead(head,p,2.4,i===1?11:12,i===1?cream:gold);
+   }
+   vine(curl,.94,[[.21,1.8],[.45,2.18,13],[.66,1.61]]);
+   const fall=[at(14,50,32),at(26,42,34),at(36,33,38),at(42,24+k,41),at(44,6+5.25*k,41)];
+   vine(fall,1.11,[[.2,1.74,13],[.45,2.78],[.63,1.69,13],[.84,1.22]]);
+   const node=fall.at(-1);
+   sphere(head,gold,...node,2.08,2.74,2.09,9,13);
+   sphere(head,cream,node[0],node[1]-3.6,node[2],1.74,2.88,1.74,8,11);
+   vine([seat,at(10,43,38),at(22,32+1.28*k,44),at(33,31+k,41),fall[2]],.84,[[.23,1.27,13],[.37,1.86],[.53,1.76],[.73,1.55,13]]);
+   const temple=[flower,at(36,41,20),[s*48,30,22],bud,ear,s>0?dropA:[-56,-15,22]];
+   vine(temple,1.08,[[.19,1.84],[.39,2.61,13],[.54,1.59],[.74,2.53],[.93,2.73]]);
+   blossom(head,ear,11.6,s*1.14,.11,.43);
    if(adult)continue;
-   const sprig=[edge[1],[s*25,56,19],[s*33,61,23],[s*42,62,18]];
-   chain(head,sprig,1,[[.36,1.57],[.65,2.47],[1,1.89,13]],.78);
+   for(const [x,y,z,w] of [[43,57,10,5.4],[36,61,17,5.9],[46,46,16,5.1],[41,37,29,3.8]]){
+     sepal(head,at(16,51,23),at(x,y,z),w,s*.41,1,x===41,1)
+   }
+   const sprout=[flower,at(34,49,25),at(42,44,16),at(58,39,11),at(71,44,6),at(72,49,4)];
+   vine(sprout,.94,[[.184,2.08],[.36,1.78,13],[.67,1.52],[.96,1.28]]);
+   vine([at(9,53,19),at(16,60,15),at(23,62,18)],.96,[[.56,2.29],[1,2.63,13]]);
+   blossom(head,at(16,53,27),6.86,s*.33,-.59,1.35,4);
+   blossom(head,at(34,40,30),7.44,s*.51,-.24,.32);
+   blossom(head,[s*58,-12,22],8.21,s*1.06,.16,s*.6);
+   const knot=[s*55,-18,19],last=[s*58,-26,24];
+   vine([bud,[s*62,6,27],[s*61,-7,29],last,[s*50,-32,27],knot],.93,[[.18,1.87,13],[.34,2.81],[.47,1.74,13],[.65,2.32],[.81,1.9]]);
+   if(s>0)sphere(head,cream,...last,3.31,4.4,3.31,10,11);
+   vine([sprout[2],at(48,46,11),at(51,49,9),at(51,53,7),at(47,54,9),at(45,51,10),at(46,47,12)],.52,[[.25,1.51],[.44,1.47,13]]);
+   const pin=[s*55,8,2],budlet=[s*62,-7,-13];
+   blossom(head,budlet,7.2,s*1.82,.33,.2,4);
+   vine([ear,[s*62,4,0],budlet,[s*56,-19,-18],[s*49,-32,-19]],.86,[[.25,1.66],[.61,1.89],[.72,1.36,13],[1,1.77]]);
+   for(let i=0;i<3;i++)sepal(head,pin,[s*(62+i*2),3-i*7,-14-6*i],6.1,s*.56,s,false,i%2)
+ }
+ for(const s of [-1,1]){
+   const back=[[0,52,-10],[s*15,43,-26],[s*32,33,-42],[s*43,22,-34],[s*55,15,-23],[s*59,5,21]];
+   chain(head,back,1,[[.24,2.05],[.47,2.6],[.76,2.1,13]],1.04);
+   if(baby)continue;
+   ranunculus(head,back[2],9,-.35,s*2.52,.23);
+   if(!ascend)continue;
    const jewel=[[0,26,-52],[s*13,23,-53],[s*26,23,-47],back[2]];
    chain(head,jewel,1,[[.2,1.73],[.38,1.35,13],[.51,2.15],[.77,1.63]],.82);
    // 后簪下放两束鲛绡，遮住冠带和颈毛之间的接缝。
@@ -729,23 +787,19 @@
      veil(head,P,0xe5a7a4,0xffeddb,-2.43,12,{w:6,n:18,amp:2,phase:s+i})
    }
  }
- ranunculus(head,[0,51,24],baby?6:8.6,-.38,0,.16);
- const brow=[[0,50,27],[0,42,36],[0,34,43],[0,29,46]];
- chain(head,brow,1,[[.27,1.56,13],[.47,1.65],[.746,1.46,13]],.72);
- sphere(head,cream,...brow[3],2.42,3.4,2.42,10,11);
  if(ascend){
    ranunculus(head,[0,24,-53],10.4,-.14,PI,.22);
    chain(head,[[0,24,-53],[1,12,-60],[0,3,-60],[-2,-16,-62],[0,-30,-57]],1,
      [[.22,2.27],[.33,1.5,13],[.44,1.56],[.61,2.39],[.78,1.66,13],[1,2.82]],.92)
  }
- // 让饰件密度的变化不影响后续的绒毛分布。
- for(let i=0;i<322;i++)rnd();
+ // 复用原颈肩绒毛的随机序列，两侧的花数不参与采样。
+ seed=1079332609;
  // 珠穗从鬓边花扣垂下，包金珠帽、扇形丝穗与两根收尾细绳共用摆动骨。
- const dropA=[54,-16,18],drop=joint(trunk,'Pendant');
- const dropPath=[[0,0,0],[6,-17,4],[12,-37,9],[24,-66,13],[37,-90,17],[43,-112,20],[49,-129,23]];
+ const drop=joint(trunk,'Pendant');
+ const dropPath=[[0,0,0],[6,-17,9],[12,-37,17],[24,-66,18],[37,-90,20],[43,-112,20],[49,-129,23]];
  const pearlAt=t=>F(dropPath,t);
- chain(drop,dropPath,1,[[.046,2.4,13],[.12,3,11],[.225,2.7,13],[.34,2.6],[.51,2.75,13],[.58,2.26],[.81,2.83,13],[.95,2.27]],1.54);
- for(const [t,r,m] of [[.27,4.27,11],[.43,3.8,13],[.899,3.41,11]]){
+ vine(dropPath,1.86,[[.03,2,13],[.1,2.6],[.225,2.7,13],[.34,2.6],[.51,2.75,13],[.58,2.26],[.81,2.83,13],[.95,2.27]],drop);
+ for(const [t,r,m] of [[.147,3.3,13],[.23,4.66,11],[.32,3.1,13],[.421,4.03,11],[.899,3.41,11]]){
    sphere(drop,m===11?cream:gold,...pearlAt(t),r,r*1.16,r,10,m)
  }
  for(let i=0;i<5;i++){
@@ -784,16 +838,17 @@
     bridgeShift.copy(scarfSocket).sub(flight.position).applyQuaternion(turnBack.copy(flight.quaternion).invert());
  }
  for(const s of [-1,1]){
-    const ear=ears[s===1?1:0],base=ear.mem.atY(.537,-8);
-    const p=V(...base.p).add(V(s*5,0,4)).toArray();
-    ranunculus(ear,p,baby?6:9.4,.07,s*1.13,.22);
-    if(baby)continue;
-    const path=[p,[s*12,-18,5],[s*15,-25,-6],[s*12,-33,-13],[s*4,-39,-18]];
-    chain(ear,path,1,[[.17,1.5],[.38,1.37,13],[.53,2.39],[.78,1.63],[1,1.35,13]],.88);
-    ranunculus(ear,path[2],ascend?11:7,.22,s*1.48,.61);
-    for(let i=0;i<4;i++){
-      const q=path[2];sepal(ear,q,[s*(18+3*i),-49+8*i,-9-i*5],5,.22*s,s,false,i%2)
-    }
+   const j=ears[s===1?1:0];
+   for(let i=0;i<4;i++){
+     const P=[[s*2,-11,7,1],[s*10,-4+i*2,9,6.7],[s*17,4+i*2,5,4.7],[s*(22+i),9+2.54*i,1,.1]];
+     veil(j,P,0xe68c7f,0xffeee6,-3.78,18,{w:5,n:8,phase:i*2.7})
+   }
+   if(!baby){
+     for(let i=0;i<4;i++){
+       const P=[[s*2,-6,9,1],[s*13,-10,11,7],[s*21,-12-i*4,7,6.8],[s*(28+i),-9-i*5,1,3],[s*(31+i),-1-i*6,-3,.1]];
+       veil(j,P,i%2?0xf78e8b:0xf3b5a2,0xffeadf,-3.81,18,{w:5,n:13,phase:i*3.1})
+     }
+   }
  }
 
  const flight=joint(trunk,'Stole',242,321,58);
@@ -984,17 +1039,7 @@
   }
  }
  for(const s of [-1,1]){
-  const X=P=>P.map(([x,y,z,a=0])=>[x*s,y,z,a*s]);
-  for(let i=0;i<4;i++){
-   const d=i*3;
-   fineTufts(head,X([[6+d*.72,-9,55],[8+d*.86,-13-d*.17,54.8-d*.1],[9+d*1.13,-17.5,53.8-d*.45],[13+d*1.35,-21-d*.53,50-d*.62]]),1.75,2,0xffebe0,0xfff0e2,18);
-   fineTufts(head,X([[4+d*.81,39,26],[4+d*1.8,29,39],[3+d*2.7,22-d*.34,44],[.8+d*3.2,8.2+d*.75,47-d*.67]]),7.2,3,0xf4c2b9,0xfff6e8);
-   const v=i*7;
-   fineTufts(head,X([[37,24-v,27],[47,18-v,31],[51,6-v,31],[63,3-v,23]]),8,3,0xf8c9bc,0xfff6e5);
-   fineTufts(head,X([[48,18-v,12],[51,7-v,19],[58,-3-v,12],[70,-3-v,4]]),5,2,0xf3c2b9,0xfffaeb);
-  }
-  fineTufts(head,X([[4,34,32],[20,33,40],[25,22,40],[38,16,36]]),8.6,3);
-  fineTufts(head,X([[37,25,26],[36,9,38],[42,-2,34],[54,-7,31]]),7.7,4,0xf5bfaf,0xffefdb);
+  seed=s<0?3386869211:183320776;
   for(let i=0;i<5;i++){
    const P=[[208-i*12,256-i*3,111],[218-i*14,245-i*4,120],[217-i*16,229-i*5,121],[218-i*19,218-i*6,117]];
    fineTufts(trunk,P.map(([x,y,z])=>[x,y,x*.31*(1-s)+s*z]),13,3,0xe8c5ba,0xfff5df,16);
@@ -1024,20 +1069,29 @@
   }
  }
 
- if(!baby)for(const s of [-1,1]){
-   // 碎发的弧线从耳根挑出，发梢带一丝弯钩。
-   for(let i=0;i<7;i++){
-     const a=i/6,b=13*a;
-     const P=[[s*27,45,19,.4],[s*48,37-b,21+b*.27,4.7],
-       [s*(58+7*a),19-b,19+b,3.8],[s*(57+9*C(i*.93)),5-2*b,25+a*10,2.4],
-       [s*(61+12*S(i*.77)),2-2.7*b,28-b,1.6],[s*(66+13*S(i*.77)),7-3.1*b,19-b,.1]];
-     veil(head,P,0xf5c4ba,0xfff0da,i%3?-2.36:1.75,18,{w:5,n:24,amp:1.6,phase:i*2.7,hem:.39})
-   }
+ for(const s of [-1,1]){
+   const locks=[
+     [[28,37,29,1],[43,25,33,9],[52,10,35,10],[47,-7,42,7],[39,-18,46,3],[28,-23,48,.1]],
+     [[42,26,21,2],[53,12,25,9],[57,-3,25,8],[54,-18,31,9],[38,-29,41,3],[30,-24,45,.1]],
+     [[38,23,29,2],[45,10,41,5],[43,-7,46,6],[51,-18,40,4],[55,-12,38,.1]],
+     [[48,17,15,2],[59,2,17,11],[57,-17,23,10],[45,-32,37,7],[25,-35,41,.1]],
+     [[49,0,20,2],[53,-14,23,7],[48,-23,32,6],[38,-37,37,3],[47,-45,33,.1]],
+     [[50,15,8,1],[56,7,5,8],[65,2,-1,8],[76,6,-3,3],[79,12,-2,.1]],
+     [[28,43,9,1],[47,34,4,7],[57,8,-3,12],[56,-12,-12,14],[57,-31,-23,10],[45,-53,-31,.1]],
+     [[39,24,-7,1],[56,14,-12,11],[61,-14,-22,13],[57,-28,-33,8],[38,-42,-37,.1]],
+     [[45,30,18,1],[58,26,19,3],[67,29,12,1.6],[69,35,7,.6],[65,37,8,.1]],
+     [[47,5,36,1],[50,-13,41,2.4],[37,-26,48,3.8],[34,-33,45,2],[43,-40,42,.1]]
+   ];
+   locks.forEach((P,i)=>{
+     const q=P.map(([x,y,z,w],k)=>[x*s,y,z,w*.93,s*(.42+.4*S(k*1.35+i))]);
+     veil(head,q,i%2?0xf3b5aa:0xfce1d2,0xfff2e1,-3.77,19,{w:i<5?6:5,n:20,amp:1.6,phase:i*2.7,hem:.37,fold:.14});
+     if(!baby&&i<4)veil(head,q.map(([x,y,z,w,a],k)=>[x+s*(3+3*S(k+i)),y+k*1.26,z+3,w*.21,a+.14]),0xfce3d6,0xfff8ec,-3.62,20,{w:5,n:19,amp:1,phase:i})
+   })
  }
  for(const s of [-1,1]){
   // 冠毛沿头部曲面展开，先露出额心，再从耳后垂下。
-  for(let i=0;i<13;i++){
-    const a=1+i*.181,w=.21+.05*S(i*3.4),end=36+10*C(i*2.7),P=[
+  for(let i=0;i<11;i++){
+    const a=1+i*.213,w=.24+.05*S(i*3.4),end=36+10*C(i*2.7),P=[
       [6,53,.13],[29,46,.08],[46,33,-.03],[55,17,-.16],[58,1,-.05],[59,-17,.1],[63,-end,.21]
     ];
     grid(head,2,7,i%2?0xffefe3:0xffe6dc,1.93,(u,t)=>{
@@ -1071,44 +1125,36 @@
   longHair(trunk,[[x-12,156,z,a+1.49],[x-12,138,z,a+1.68],[x-22,111-j*.4,z-6,a+1.47],[x-36,91+j,z-8,a+1.57]],r,0xe8c5b2,0xffede0,1.04,i*.75,18);
  }
 
- const on=(s,arr)=>arr.map(([x,y,h,r=0])=>[s*x,y,depthAt(x,y)+h,s*r]);
- const lock=(s,pts,w,k,phase,c0=0xf7dfd8,c1=0xfff8f2)=>longHair(mask,on(s,pts),w,c0,c1,k,phase,18);
- for(const s of [-1,1]){
-  for(let i=0;i<10;i++){
-   const k=i/9,dx=.94*S(i*11+s),v=i*2.5,D=S(1.33*i+s),R=C(.77*i-2*s);
-   lock(s,[[6.2*s+D*4+10*k,45+dx,2.3],[6+12*k+dx*6,39-6*k+D,3.3],[7+25*k+6*R,28.5+dx*5,2.1],[12+23*k+dx*6,10.05+9.03*k+dx*5+2.3*D,.43]],3.06+1.42*dx,.342,i*.7,0xffdccd,0xfff8f6);
-   lock(s,[[5.6*s+9*k,44+R,.2],[3.3+21*k+dx*3,35+5*R,3.95],[1.5+18*k+4*D,28+6*dx,4.05],[1+22*k+dx*4,13+7*k+dx*6,2.15]],1.18+1.34*k,.448,i*1.3,0xf8ddd5,0xfffbf1);
-   lock(s,[[2+i*.74+R,-10.7-v*.42+R*2,.24],[13+i*.81,-13.7-v*.46+D*2,1.2],[25+6*k+dx*4,-12-v*.44+dx,1.93],[41+3.1*dx,-9.6-v*.39+dx*2,1.24]],2.56+dx,.065,i*.81,0xf9ebe6,0xfff7f0);
-   lock(s,[[2+3*k+dx,-10.65-v*.36+D,.24],[14,-12.65-v*.41+1.4*dx,1.81],[25+7*k,-10.41-v*.36+D,2.63],[35+2.54*dx,-9-v*.4+D,1.64]],.68+.22*dx,.139,i*1.31,0xfff0ec,0xfffaf3);
-   const p=[[31+k*5,25-i*.34,-.1],[39+k*3,14+dx*3,.83],[42+3*k,1.9+dx*3,2.74],[42+1.2*k,-10-5*k+dx*3,1.54]];
-   lock(s,p,3.43+dx, .48,i*1.72,0xf6d1bc,0xfff1e7);
-   const q=[[22+6*k,-21-v*.16,-.1],[32+3*k,-20+dx-v*.19,1.92],[40+3*k,-12-i*.48+dx*1.8,2.42],[40+k*4,-6-v*.27+dx*4,1.55]];
-   lock(s,q,3.5+dx,.32,i*.6,0xffdac9,0xfff5e9);
-   if(i%2===0)lock(s,[[4+i,33,1],[7+2.4*i,28+dx*3,2.4],[14+2.36*i,26+D,4.1],[14+2.4*i,19+3*dx,1.61]],2.8+dx,.57,i*1.8,0xffebe5,0xfff8ef);
-  }
-  for(let i=0;i<11;i++){
-   let k=i/10,D=S(i*1.65-s),E=C(i*2.7+s);
-   const p=[[8+19*k,-26+3.4*k+E,-.3],[13+17*k,-29+6.6*k+E*1.15,1.38],[18+17*k,-29.4+8.4*k+E,2.4],[25+14*k,-31.6+10.57*k+1.1*D,1.62]];
-   lock(s,p,2.53+.63*D,.31,i*2.26,0xffdac9,0xffeee0);
-   if(i%2===0)lock(s,[[6*s+9*k,44,2],[4+9*k,34+E,4],[8+17*k+3*E,31+3*D,3.8],[17+18*k,28+5*D,2.8]],1.48+.65*D,.48,i*.9,0xffebdd,0xfff8ef);
-   if(i<7)lock(s,[[27+k*7,24+E,1],[25+6*k+E,20+5*D,4.2],[23+11*k,16+6*D,3.53],[18+10*k,14+4*D,2.1]],1.21+.47*D,.316,i*.69,0xfbdcd0,0xfff7f1);
-  }
+ // 额发沿面部曲面走，在两眼上方散开。每缕都在脸部局部坐标内采样。
+ function fringe(P,hue,rise,alpha,phase){
+   let a;
+   const dark=Q(hue),pale=Q(0xfff6ec);
+   grid(mask,2,9,cream,-3-alpha,(u,t,l)=>{
+     if(!l)a=F(P,t);
+     const q=2*u-1,w=a[2]*q;
+     const x=a[0]+w,y=a[1]+.17*w*S(phase);
+     const h=rise+2.35*(1-q*q)*S(t*PI)+1.2*S(t*6+phase);
+     return [surf(x,y,h),dark.clone().lerp(pale,clamp(t+.14+.12*q)),1,.29*t,phase-5*t,.27]
+   },18,2)
  }
-
- for(const [P,w,k] of [
-  [[[4,45,1.8],[-1,39,4.2],[-2.2,32,4.4],[5,26,2]],3.34,.76],
-  [[[6,45,1],[1.2,38,5.75],[3.8,31,5.93],[-.42,24,3.1]],1.62,.68],
-  [[[8,43,.32],[7,36,4.19],[12,32,4.85],[12.63,26.8,3.54]],2.1,.64],
-  [[[-17,39,1.12],[-18,34,3.17],[-12.4,28.5,4.18],[-13,21.6,2.46]],2.5,.57],
-  [[[-9,38,1.81],[-14,32,3.7],[-8,27,3.61],[-5,18,3.18]],2.37,.78],
-  [[[19,36,2.2],[13.2,32,4.5],[13.2,26,4.4],[16.9,22.3,1.82]],2.74,.61],
-  [[[-1,35,3.06],[-1,27,4.18],[4,21.8,3.25],[5,14.4,1.82]],2.36,.74],
-  [[[-20,31,3.6],[-22,25.9,3.32],[-16,22.6,3.4],[-14,15.2,2.21]],2.35,.61],
-  [[[28.5,25,2.3],[22.7,23.2,3.07],[22,17.4,3.1],[16.6,13.7,1.34]],1.46,.75],
-  [[[-6.2,33.2,3.1],[-13.43,26.7,5.9],[-6.7,21.1,4.3],[-8.3,16.9,3.43]],.86,.69],
-  [[[4.7,38.2,4.9],[7.3,33.4,6.12],[13,28.34,6.17],[14.78,24.38,4.8]],1.04,.84],
-  [[[-23.2,31.7,2.1],[-19.42,25.3,3.1],[-19.7,21.6,3.21],[-16.4,18.8,2.1]],1.42,.78]
- ])lock(1,P,w,k,w*.612,0xffe6da,0xfffbf9);
+ for(const s of [-1,1]){
+   const sweep=(P,c,h,a,k)=>fringe(P.map(([x,y,w])=>[s*x,y,w]),c,h,a,k);
+   // 内层铺底，外层绕额心分出长短错落的卷梢。
+   for(let i=0;i<5;i++){
+     const x=i*7.9+1.1*s,d=S(i*4.97+s),e=C(i*3.28+s);
+     const y=i===0?-1.73:i===1?3.5:9.78+4*e;
+     sweep([[2+x*.49,46,1],[x*.74+1,36,9.3],[x+3.4*d,29,9.3],[x+2.7*e,17,6.6],[x+1.6*d,y,0]],i%2?0xda9e90:0xf4c3b6,2.1,.94,i+s);
+     sweep([[3+x*.39,45,1.5],[x*.66+7,35,6.7],[x+5.8+2*e,28,5.6],[x+1.5*d,22,4.7],[x+1.5+4*e,5.1+5*e+i*.69,0]],i%2?0xf9dacc:0xf0c6b8,4.12,.77,i*3-s)
+   }
+   sweep([[16,39,2],[31,32,8],[40,20,11],[43,8,7.3],[40,-6,0]],0xe9b7ac,3.7,.95,.17);
+   sweep([[30,34,2],[39,25,7],[47,14,9],[45,-2,7],[39,-13,0]],0xf8d4c7,5.8,.96,2);
+   for(let i=0;i<5;i++){
+     const y=-14-i*1.72;
+     const P=[[s*(12+i),y,depthAt(12+i,y)+.47,.24],[s*26,y-.5,depthAt(26,y-.5)+.78,2.1],
+       [s*39,y+1.4-i*.64,44,1.58],[s*53,y+1-i*2.7,37,.79],[s*(67+i*2),y-i*3.1,29,.1]];
+     veil(mask,P,0xfff0e2,cream,-3.27,19,{w:5,n:10,hem:.1,fold:.05,phase:i})
+   }
+ }
  mats[1].uniforms.tether={value:bridgeShift};
  const dropRest=V(...dropA);compile();dropRest.multiplyScalar(head.scale.x);
  function animate(t=0,mode='idle',turn=0,tilt=null,power=0,nod=0){

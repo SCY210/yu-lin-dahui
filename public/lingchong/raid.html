@@ -60,7 +60,7 @@ body.jy .stages{flex-wrap:wrap}
 <script src="kit.js?v=20261213plush1&fit=1"></script>
 <script src="styles.js?v=20261213plush1&kunlun=2" data-compact="true"></script>
 <script src="shanhai.js?v=20261213plush1" data-compact="true"></script>
-<script src="spirit-fx.js?v=20261213plush1-hit46-snow1&pearlcat=20261215pearl2&crystallion=20261215lion1"></script>
+<script src="spirit-fx.js?v=20261213plush1-hit46-snow1&pearlcat=20261215pearl3&crystallion=20261215lion1"></script>
 <script src="glb-pets.js?v=20261213plush1"></script>
 <script src="shanhai-model-loader.js?v=1"></script>
 <script>
@@ -81,7 +81,7 @@ const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e
 if (!/^[a-z]+$/.test(bossKind) || !team.length || team.length > 20 || !team.every(t => /^(?:[a-z]+|starDeer)$/.test(t.kind) && ['baby', 'adult', 'ascend'].includes(t.stage)) || esc.length > 3 || !esc.every(k => /^[a-z]+$/.test(k))) { toParent({ type: 'raid:error' }); return; }
 const kinds = [...new Set([bossKind, ...esc, ...team.map(t => t.kind)])];
 Promise.all(kinds.map(k=>window.LingShanhaiModel?.has(k)?window.LingShanhaiModel.ensure(k):new Promise((resolve,reject)=>{
-  const node=document.createElement('script');node.src='pets/'+k+'.js?v=20261213plush1' + (k === 'moon' ? '&moon=2' : k === 'chaoling' ? '&chaoling=20261215hug1' : k === 'pearlcat' ? '&pearlcat=20261215pearl2' : k === 'crystallion' ? '&crystallion=20261215lion1' : '');
+  const node=document.createElement('script');node.src='pets/'+k+'.js?v=20261213plush1' + (k === 'moon' ? '&moon=2' : k === 'chaoling' ? '&chaoling=20261215hug1' : k === 'pearlcat' ? '&pearlcat=20261215pearl3' : k === 'crystallion' ? '&crystallion=20261215lion1' : '');
   node.onload=resolve;node.onerror=reject;document.head.appendChild(node);
 }))).then(start,()=>toParent({type:'raid:error'}));
 

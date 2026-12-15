@@ -59,6 +59,23 @@ for(const [stage,budget] of [['baby',28000],['adult',31000],['ascend',35000]]){
  // 吊坠可以摆动，靠耳朵的一端必须始终落在同一个花扣上。
  const pin=()=>bones.get('Head').worldToLocal(world(bones.get('Pendant')));
  const startPin=pin();
+ // 从实际蒙皮后的珠饰取样。花簪要落在两侧耳根，珠穗起点应接到右侧的金丝上。
+ const ornaments=root.getObjectByName('headCoat');
+ const invHead=bones.get('Head').matrixWorld.clone().invert();
+ const sides=new Set();
+ let pearlHigh=-Infinity,pearlLow=Infinity,gap=Infinity;
+ const {tint:finish,skinIndex:mount}=ornaments.geometry.attributes;
+ for(let i=0;i<finish.count;i++){
+  const kind=finish.getW(i);
+  if(kind<15||ornaments.skeleton.bones[mount.getX(i)]!==bones.get('Head'))continue;
+  ornaments.boneTransform(i,point).applyMatrix4(ornaments.matrixWorld).applyMatrix4(invHead);
+  if(kind===15&&point.y<24&&Math.abs(point.x)>45)sides.add(Math.sign(point.x));
+  if(kind===16){pearlHigh=Math.max(pearlHigh,point.y);pearlLow=Math.min(pearlLow,point.y)}
+  if(kind===17)gap=Math.min(gap,point.distanceTo(startPin));
+ }
+ assert.equal(sides.size,2,stage+' 耳侧缺少花簪');
+ assert.ok(pearlHigh>78&&pearlLow<52,stage+' 主珠和珠托不完整');
+ if(stage!=='baby')assert.ok(gap<2,stage+' 金丝与珠穗之间有空隙');
  model.head.rotation.set(.05,1.3,-.74);at(.42);
  assert.ok(pin().distanceTo(startPin)<1e-5,stage+' 转头时珠穗脱离花扣');
  model.head.rotation.set(0,0,0);at(0);
