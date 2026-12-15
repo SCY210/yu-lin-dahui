@@ -55,7 +55,7 @@ export function RealmStage({state,event,immersive,overview,onPick,onTarget,onOve
   const io=new IntersectionObserver(([e])=>frame.current?.contentWindow?.postMessage({type:'rm:hidden',hidden:!e.isIntersecting},location.origin));
   io.observe(el);return()=>io.disconnect();
  },[ready]);
- const stage=<div ref={box} className={'pc-stage'+(immersive?' pc-immersive':'')}>
+ const stage=<div ref={box} className={'pc-realm3d'+(immersive?' pc-immersive':'')}>
   <iframe ref={frame} src="/lingchong/realm.html?v=20261215realm1&pearlcat=20261215pearl4" title="上古秘境 3D 场景"/>
   {children}
  </div>;
