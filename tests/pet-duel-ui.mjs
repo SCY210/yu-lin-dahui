@@ -46,6 +46,19 @@ try{
  await act(()=>button('就这 2 只').props.onClick());assert.deepEqual(moves().at(-1),{t:'pick',pets:['fire','tiger']});
  await say(view({phase:'picking',present:[true,true],deadline:now+20000,picked:[true,false]}));assert.ok(page().includes('已经选好了，等阿虎选'));
 
+ // 对战中即使用了新版前端，也按房间的开局版本显示招式、护身状态和半血提示。
+ for(const [bv,twins,wall,tide,low] of [[66,'0.65',25,'1.3','1.65'],[67,'0.65',25,'1.3','1.65'],[68,'0.65',25,'1.3','1.65'],[69,'0.75',35,'1.55','1.90']]){
+  const duel=startDuel([{playerId:'p1',pets:[f('pearlcat','珠珠','ascend')]},{playerId:'p2',pets:[f('tiger','虎')]}],29,bv);
+  const me=duel.sides[0].pets[0];
+  duel.turn=0;me.hp=Math.floor(me.f.max/2);me.pearlWall=true;
+  await say(view({phase:'fighting',size:1,present:[true,true],deadline:now+20000,duel}));
+  assert.equal(page().includes('逆潮珠就绪 · 醒珠就绪'),bv>=69);
+  assert.ok(page().includes('抱珠减伤 '+wall+'%')&&page().includes('半血强化 · 基础 ×'+low));
+  assert.ok(text(button('双珠戏浪')).includes('每次伤害 ×'+twins));
+  assert.ok(text(button('抱珠护身')).includes('直击伤害减少 '+wall+'%'));
+  assert.ok(text(button('碎月潮')).includes('伤害 ×'+tide+'。'));
+ }
+
  // 满图白泽在约战中能看见双方层数和本次可选的两种强化。
  const book=startDuel([{playerId:'p1',pets:[f('baize','小白','ascend')]},{playerId:'p2',pets:[f('psyduck','小鸭')]}],3);
  book.turn=0;book.sides[0].pets[0].insight=2;

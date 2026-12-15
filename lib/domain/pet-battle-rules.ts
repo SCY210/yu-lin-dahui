@@ -1,4 +1,4 @@
-import {canReply,pearl,pearlChain,pearlLow,pearlProtection,pearlSkills,type PearlMove} from './pet-pearlcat';
+import {pearlEquipped,type TwinPearls,wakePearl,catchPearl,releasePearl,wakeBlocked,pearlLog,canReply,pearl,pearlAt,pearlBefore,pearlChain,pearlLow,pearlProtection,pearlSkills,type PearlMove} from './pet-pearlcat';
 import {armMoonWard,finishMoon,recordMoonWard,spendMoon,moonEquipped,moonPhase,type MoonPhase} from './pet-moon-phase';
 import {castFeifei,feifeiEffect,feifeiPower,feifeiSince,feifeiSkills,finishWorry,isFeifeiMove,storeWorry,worryChoice,type FeifeiMove,type Worry} from './pet-feifei';
 import {battleRecovery,woundShare} from './pet-activity-shared';
@@ -30,7 +30,7 @@ export const levelStride={since:61,every:3,tenths:3} as const;
 export const tigerCrouch={since:64,ward:.2,power:1.5} as const;
 /** 樱冠六角：非首领战的直击按段触发透明，挡住越过阈值的伤害。 */
 export const clearStopSince=68;
-export const battleRulesVersion=Math.max(clearStopSince,stanceSince,tigerCrouch.since,shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxGiftSince,levelStride.since,nineArtsSince,moonPhase.since,pearl.since);
+export const battleRulesVersion=Math.max(clearStopSince,stanceSince,tigerCrouch.since,shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxGiftSince,levelStride.since,nineArtsSince,moonPhase.since,pearl.upgrade);
 export const arceusStonePower=.85;
 /** 商店正式版按幼崽、成年、化形校准到老珍稀一档，演武试用新招保留演武数值。 */
 const shanhaiCollectionPower:Record<ShanhaiKind,readonly [number,number,number]>={
@@ -122,7 +122,7 @@ export function charmFoe(foe:Side,step:{note?:string},v:number){
 export function charmTakes(me:Side,foe:Side,rand:()=>number):number|undefined{
  if(!me.charm)return;
  me.charm--;
- if(rand()>=foxCharm.odds)return;
+ if(rand()>=foxCharm.odds||me.pearls&&wakePearl(me))return;
  const n=Math.max(0,Math.min(me.hp-1,Math.round(bodyOf(me.f)*foxCharm.drain)));
  me.hp-=n;if(foe.f.kind==='feiyue'&&foe.hp>0)foe.hp=Math.min(foe.f.max,foe.hp+n);
  return n;
@@ -188,12 +188,13 @@ export function finishAtlas(me:Side,foe:Side,id:SkillId,step:{name?:string;note?
  }
  step.note=[step.note,'白泽图 '+me.insight+'/'+baizeBook.max+(bookFull(me)?'，图满护身':'')].filter(Boolean).join('，');
 }
+const baseAt=(id:SkillId,v:number,dungeon=false)=>id==='pearlTwins'?pearlAt(v,dungeon).twins:id==='pearlTide'?pearlAt(v,dungeon).tide:damaging[id];
 /** 一招的基础倍数，不含技能等级和满图加成。 */
-export const moveBase=(effect:SkillId,f:{kind:PetKind},v:number)=>{
+export const moveBase=(effect:SkillId,f:{kind:PetKind},v:number,dungeon=false)=>{
  if(isArceusStone(f.kind,effect,v))return arceusStonePower;
  if(isFeiyue(f,v))return foxCharm.mult[effect]??damaging[effect];
  if(usesBook(f,v))return effect==='plume'?bookOf(v).plume:effect==='cry'?bookOf(v).cry:damaging[effect];
- return baizeUp(f,v)?baizePower.mult[effect]??damaging[effect]:damaging[effect];
+ return baizeUp(f,v)?baizePower.mult[effect]??damaging[effect]:baseAt(effect,v,dungeon);
 };
 /** 防守阵容最多几只（lib/domain/pet-battle.ts petGuards，2026-12-12 宗主）。 */
 export const guardLineupMax=3;
@@ -741,6 +742,7 @@ export const petSkills:Record<Exclude<PetKind,ShanhaiKind>,[Skill,Skill,Skill,Sk
 };
 /** 换过技能的种类以前的技能：规则版本小于 until 的战报（回放、还没打完的约战）照旧用这些。 */
 export const skillsBefore:Partial<Record<PetKind,{until:number;list:[Skill,Skill,Skill,Skill]}>>={
+ pearlcat:pearlBefore,
  arceus:{until:arceusPlateSince,list:formerArceus},
  feiyue:{until:foxCharm.since,list:[sk('basic','拂尾','普通攻击',0),sk('soar','踏花无痕','伤害 ×0.6，躲开对方下一次攻击'),sk('lull','回眸一笑','伤害 ×0.8，对方攻击 −20% 三回合'),sk('tide','九尾焚月','伤害 ×1.8',4)]},
  baize:{until:baizeBook.since,list:[sk('basic','灵角','普通攻击',0),sk('plume','昆仑神火','伤害 ×1.6，会心几率 40%'),sk('cry','知万物','伤害 ×0.8，对方攻击 −20% 三回合；被动「洞悉万物」：攻击不被五行克制减伤、无视闪避'),sk('rebirth','瑞兽不灭','本场第一次倒下时以 40% 气血复活，之后攻击 +25%（自动）',99)]},
@@ -1050,7 +1052,7 @@ export function pickLoadout<T extends {id:string}>(all:readonly T[],chosen:reado
  return [basic,...rest.filter(s=>picked.includes(s))];
 }
 /** How hard a move hits in all, for picking the hardest one: the same as before for v6 and older. */
-export function movePower(f:Pick<Fighter,'skills'|'sheet'|'practiceMyth'>,id:SkillId,v:number=battleRulesVersion){
+export function movePower(f:Pick<Fighter,'skills'|'sheet'|'practiceMyth'>,id:SkillId,v:number=battleRulesVersion,dungeon=false){
  if(isScroll(id)&&scrollsOf(f)){
   const p=scrollPower(id,skillLevelOf(f,id,v),artKindFactor[(f as Fighter).kind]??1);
   return p.power*p.hits;
@@ -1058,7 +1060,7 @@ export function movePower(f:Pick<Fighter,'skills'|'sheet'|'practiceMyth'>,id:Ski
  const rule=ruleFor(f,id,v),custom=damageAt(rule,skillLevelOf(f,id,v));
  if(rule?.replace||custom!==undefined)return (custom??0)*(rule?.replace?rule.hits??1:hitsOf[id]??(id==='wanjian'?4:1))+(rule?.bonus??0)*(rule?.chance??100)/100;
  if(isArt(id)){const p=artPower(id,skillLevelOf(f,id,v),v,(f as Partial<Fighter>).kind,(f as Partial<Fighter>).stage);return (p.mult??0)*(p.hits??1)}
- const effect=skillEffectId(id),m=(f as Partial<Fighter>).kind?moveBase(effect,f as Fighter,v):damaging[effect];return m===undefined?undefined:m*(hitsOf[effect]??1)*(v>=7?skillDamageFactor(skillLevelOf(f,id,v),v,f.practiceMyth?undefined:(f as Partial<Fighter>).kind):1);
+ const effect=skillEffectId(id),m=(f as Partial<Fighter>).kind?moveBase(effect,f as Fighter,v,dungeon):baseAt(effect,v,dungeon);return m===undefined?undefined:m*(hitsOf[effect]??1)*(v>=7?skillDamageFactor(skillLevelOf(f,id,v),v,f.practiceMyth?undefined:(f as Partial<Fighter>).kind):1);
 }
 
 /** One side as it went into the fight. */
@@ -1139,7 +1141,7 @@ function retainedEffect(s:Skill,rule:Design,f:Pick<Fighter,'kind'|'stage'>|undef
   case 'pearlWall':case 'shell':case 'veil':case 'lurk':case 'crouch':case 'tailwind':return s.effect;
   case 'soar':return fox?'留下幻影：到下一招前受伤减半，必定魅惑对方（接下来两次出招各 '+pct(foxCharm.odds)+'% 神魂颠倒、什么也做不了，还被吸走 '+pct(foxCharm.drain)+'% 气血）':'躲开对方下一次攻击';
   case 'lull':case 'cry':return (fox?'必定魅惑对方，':'')+'对方攻击 −20% 三回合';
-  case 'pearlTide':return rule.power===undefined?'自身半血及以下时改为基础 ×1.65':'';
+  case 'pearlTide':return rule.power===undefined?'自身半血及以下时改为基础 ×'+pearlAt(v).low.toFixed(2):'';
   case 'tideShake':return tideShakeEffect(rule.heal===undefined);
   case 'tide':return fox?'打被魅惑的对方伤害 +'+pct(foxCharm.charmed-1)+'%':'';
   case 'nine':case 'gust':case 'fullmoon':return v<pvpInitiativeSince?'第一回合抢先出手':'';
@@ -1171,7 +1173,7 @@ function adjustedEffect(s:Skill,rule:Design,lv:number,f:Pick<Fighter,'kind'|'sta
  const id=skillEffectId(s.id),kind=f?.kind;
  if(id==='rebirth')return '本场第一次倒下时以 '+displayAmount((healAt(rule,1)??rebirthShare(v))*100)+'% 气血复活（自动）';
  const art=isArt(id)?artPower(id,lv,v,kind,f?.stage):undefined;
- const base=f?moveBase(id,f,v):damaging[id];
+ const base=f?moveBase(id,f,v):baseAt(id,v);
  const power=designedPower(rule,lv,art?art.mult:base===undefined?undefined:base*skillDamageFactor(lv,v,kind));
  const hits=art?.hits??hitsOf[id]??1,parts:string[]=[];
  if(power!==undefined){
@@ -1224,7 +1226,7 @@ export function castDesigned(rule:Design,me:Side,foe:Side,id:SkillId,lv:number,v
 }
 
 /** One pet in a fight; 约战 (lib/domain/pet-duel-rules.ts) uses the same. */
-export type Side={pearlWall?:true;moon?:MoonPhase;mirror?:MirrorState;worry?:Worry;/** v53：开战时已携带对应本命招才有，旧战报、首领战没有。 */wardUses?:number;myth?:MythState;f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
+export type Side={pearls?:TwinPearls;pearlWall?:true;moon?:MoonPhase;mirror?:MirrorState;worry?:Worry;/** v53：开战时已携带对应本命招才有，旧战报、首领战没有。 */wardUses?:number;myth?:MythState;f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
  /** 仅新版原生虎踞写入。护体结束后可等待实际出招；换宠或该招结束就清空。 */
  tiger?:'guard'|'ready';
  shookWater?:true;
@@ -1290,6 +1292,8 @@ export function side(f:Fighter,v:number,options?:{raid?:true;scrolls?:typeof scr
  const factor=(trial??powerOf(f.kind,f.stage,(f as {petId?:string}).petId==='boss'?Math.min(v,bossPowerV):v))*stockPower;
  const result:Side={f,atk:base.atk*l.atk*factor*edgeOf(f.kind,v)*lv*(1+(n.atk??0)),def:def*(1+(n.def??0)),spd:base.spd*(f.kind==='tiger'&&v>=pvpInitiativeSince&&!options?.raid?1.03:l.spd)*(1+(n.spd??0)),hp:Math.max(0,Math.min(f.max,Math.round(f.hp))),cd:{},burn:0,guard:0,weak:0,armor:0,slow:0,
   dodge:false,dodgeOdds:1,foiled:false,charged:false,stunned:false,reborn:false,lastHit:false,acted:false,critUp:n.crit??0};
+ if(v>=pearl.upgrade&&f.kind==='pearlcat'&&f.stage==='ascend'&&!options?.raid&&!f.bulk&&
+   pearlEquipped(movesOf(f,v).map(m=>m.id),f.sheet))result.pearls={};
  if(trial!==undefined)result.myth={phase:0};
  if(f.kind==='moon'&&f.stage==='ascend'&&v>=moonPhase.since&&!options?.raid&&!f.bulk&&
    moonEquipped(movesOf(f,v).map(m=>m.id),f.sheet))result.moon={};
@@ -1329,7 +1333,7 @@ export function usableMoves(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves
  if(ready.length||v<freeLoadoutSince)return ready;
  const basic=skillsAt(f.kind,f.stage,moveVersion(f,v),f.practiceMyth)[0];return basic?[adjustSkill(basic,ruleFor(f,basic.id,v),skillLevelOf(f,basic.id,v),f,v)]:[];
 }
-export function choose(me:Side,foe:Side,rand:()=>number,v:number):Skill{
+export function choose(me:Side,foe:Side,rand:()=>number,v:number,raid=false):Skill{
  const ready=usableMoves(me.f,me.cd,v);
  const share=me.hp/me.f.max,foeShare=foe.hp/foe.f.max;
  const healing=(s:Skill)=>{
@@ -1370,7 +1374,10 @@ export function choose(me:Side,foe:Side,rand:()=>number,v:number):Skill{
  }
  if(heal&&share<0.45)return heal;
  if(foe.charm&&isFeiyue(me.f,v)){const moon=ready.find(s=>s.id==='tide');if(moon)return moon}
- if(foeShare<0.25){const hit=[...ready].filter(s=>movePower(me.f,s.id,v)).sort((a,b)=>movePower(me.f,b.id,v)!-movePower(me.f,a.id,v)!)[0];if(hit)return hit}
+ if(foeShare<0.25){
+  const power=(s:Skill)=>movePower(me.f,s.id,v,raid);
+  const hit=ready.filter(power).sort((a,b)=>power(b)!-power(a)!)[0];if(hit)return hit;
+ }
  if(v>=arceusPlateSince&&me.f.kind==='arceus'){
   const wanted=v<arceusOpeningSince&&!me.plate&&(v>=arceusAllElementsSince?plateFor(foe,v)!==undefined:canAttune(foe))?'jade':me.plateReady&&!foe.clear?judgmentId(me):undefined;
   const move=wanted&&ready.find(s=>s.id===wanted&&!ruleFor(me.f,s.id,v)?.replace);
@@ -1387,7 +1394,7 @@ export function choose(me:Side,foe:Side,rand:()=>number,v:number):Skill{
 /** The heal-or-guard moves of v10 (skillSwaps), in 斗法 and 约战 alike: what they do besides the healing in `heals`.
  * guard: rounds of 受伤减半; armor: rounds of 防御 +40%; charge: empower the next hit (chargeMultiplier). */
 export const supportEffects:Partial<Record<SkillId,{guard?:number;armor?:number;charge?:boolean;note:string}>>={
- pearlWall:{note:'抱珠护身·直击减伤 25%'},
+ pearlWall:{note:'抱珠护身·直击减伤 '+pearl.wall*100+'%'},
  breeze:{guard:1,note:'清风护体'},ember:{charge:true,note:'浴火重燃，下一击 ×2'},scale:{armor:3,note:'防御上升'},crouch:{guard:2,charge:true,note:'虎踞蓄势'},
 };
 export function supportMove(id:SkillId,me:Pick<Side,'guard'|'armor'|'charged'|'f'|'tiger'|'pearlWall'>,step:{note?:string},v:number,raid=false){
@@ -1395,7 +1402,10 @@ export function supportMove(id:SkillId,me:Pick<Side,'guard'|'armor'|'charged'|'f
   me.tiger='guard';step.note='虎踞·减伤 20% 一回合，下次出招首个命中段 ×1.5';return;
  }
  const e=supportEffects[id];if(!e)return;
- if(id==='pearlWall'){if(v<pearl.since)return;me.pearlWall=true}
+ if(id==='pearlWall'){
+  if(v<pearl.since)return;
+  me.pearlWall=true;step.note='抱珠护身·直击减伤 '+pearlAt(v,raid).wall*100+'%';return;
+ }
  if(e.guard)me.guard=Math.max(me.guard,e.guard);if(e.armor)me.armor=Math.max(me.armor,e.armor);if(e.charge)me.charged=true;
  step.note=id==='crouch'?`${e.note}，下一击 ×${chargeMultiplier(me.f.kind,v,raid)}`:e.note;
 }
@@ -1476,19 +1486,21 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   let dmg=atk*mult*(0.7+(opts.claw?opts.claw():rand())*0.6)*el*levelGap(baizeLevel(me.f,foe.f,v),baizeLevel(foe.f,me.f,v),v)*10/(10+def*defenseScale(foe.f.level,v)*0.5);
   const crit=!opts.claw&&rand()<(opts.crit??critRule.base)+me.critUp;if(crit)dmg*=critRule.mult;
   if(v>=shanhaiCollectionSince&&isTrialKind(foe.f.kind)&&foe.myth)dmg*=mythDefense(foe);
+  if(me.pearls?.stored)dmg=releasePearl(me,dmg,opts,echo);
   const beforeWard=dmg;
   dmg=afterWards(dmg,foe,v,opts.breakWard);
   const plateGuard=guardWithPlate(foe,me,mult,opts,v);if(plateGuard)dmg*=plateWard.factor[stageRank[foe.f.stage]];
   const raw=Math.max(1,Math.round(dmg));
   let damage=raw;
   if(!echo){
-   if(foe.pearlWall)damage=pearlProtection(foe,beforeWard,damage,opts.breakWard);
+   if(foe.pearlWall)damage=pearlProtection(foe,beforeWard,damage,v,opts.breakWard);
    if(books&&foe.scrollGuard)damage=interceptScroll(foe,damage,opts,beforeWard,hitMult);
    else if(foe.mirror?.mark)damage=interceptMirror(foe,raw,opts);
    if(foe.worry?.open)damage=storeWorry(foe,damage,opts.breakWard);
   }
   if(foe.moon?.watching&&!echo&&!opts.breakWard)recordMoonWard(foe,beforeWard,damage);
   if(stanced)damage=stanceTaken(foe,damage,crit,critRule.mult);
+  if(foe.pearls)damage=catchPearl(me,foe,damage,opts,echo);
   const result:BattleHit={damage,...(plateGuard?{plateGuard:true as const}:{}),...(crit?{crit}:{}),...(el>1?{strong:true}:{}),...(el<1?{weak:true}:{})};
   if(!echo&&v>=clearStopSince)turnsClear(foe,v,result);
   foe.hp=Math.max(0,foe.hp-result.damage);
@@ -1521,11 +1533,13 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const purified=puniPurify(me,v);if(purified)passive(i,purified);
   // 透明回血: once a round, from the round after it turned clear
   if(me.clear&&me.clear<clearImmune.rounds&&me.hp>0){const n=clearHeal(me);if(n)step.clearHeal=n}
-  if(me.stunned){me.stunned=false;step.stunned=true;step.note=me.iced?'被冰封，动弹不得':'被麻痹，动弹不得';me.iced=false;step.hp=hp();steps.push(step);return}
-  if(me.foiled){me.foiled=false;step.foiled=true;step.note='被声东击西骗过，扑了个空';step.hp=hp();steps.push(step);me.lastHit=false;me.missed=true;return}
-  if(me.puniBlocked){me.puniBlocked=false;step.foiled=true;step.note='元素魂印：本次技能失效';step.hp=hp();steps.push(step);return}
+  const reportPearl=me.pearls||foe.pearls?pearlLog(me,foe):undefined;
+  if(me.pearls)wakeBlocked(me);
+  if(me.stunned){me.stunned=false;step.stunned=true;step.note=me.iced?'被冰封，动弹不得':'被麻痹，动弹不得';me.iced=false;step.hp=hp();reportPearl?.(step);steps.push(step);return}
+  if(me.foiled){me.foiled=false;step.foiled=true;step.note='被声东击西骗过，扑了个空';step.hp=hp();reportPearl?.(step);steps.push(step);me.lastHit=false;me.missed=true;return}
+  if(me.puniBlocked){me.puniBlocked=false;step.foiled=true;step.note='元素魂印：本次技能失效';step.hp=hp();reportPearl?.(step);steps.push(step);return}
   const drained=charmTakes(me,foe,rand);
-  if(drained!==undefined){step.stunned=true;step.charmed=true;step.note=charmNote(drained);step.hp=hp();steps.push(step);return}
+  if(drained!==undefined){step.stunned=true;step.charmed=true;step.note=charmNote(drained);step.hp=hp();reportPearl?.(step);steps.push(step);return}
   const crouched=me.tiger==='ready';
   if(move.cd)me.cd[move.id]=move.cd;
   const hits:NonNullable<BattleStep['hits']>=[];
@@ -1540,7 +1554,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const chain=canReply(foe,v)&&!me.f.bulk?
    pearlChain(seed,round,i,hits,me,foe,seededRandom,(landed,continuing)=>{
     const part:BattleStep={...step,hits:landed,name:move.name+(continuing?'·续击':''),hp:hp()};
-    delete step.clearHeal;steps.push(part);return part;
+    delete step.clearHeal;reportPearl?.(part);steps.push(part);return part;
    },claw=>{
     const h=hit(foe,me,pearl.counter,{move:'pearlCounter',claw},true);
     const back:BattleStep={round,by:1-i as 0|1,passive:true,move:'pearlCounter',name:'珠影回爪',hits:[h],hp:hp()};
@@ -1552,7 +1566,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   }else if(rule?.replace){
    castDesigned(rule,me,foe,move.id,lv,v,hits,step,strike,rand,chain?.more);
   }else{
-   const base=(effect==='fullmoon'?spendMoon(me,step):undefined)??(v>=pearl.since&&effect==='pearlTide'&&pearlLow(me)?pearl.low:moveBase(effect,me.f,v)),mult=designedPower(rule,lv,base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base);
+   const base=(effect==='fullmoon'?spendMoon(me,step):undefined)??(v>=pearl.since&&effect==='pearlTide'&&pearlLow(me)?pearlAt(v).low:moveBase(effect,me.f,v)),mult=designedPower(rule,lv,base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.f.kind):base);
    if(art){const strength=designedPower(rule,lv,art.mult);if(strength!==undefined)for(let k=0;k<(art.hits??1)&&(!k||foe.hp>0&&(!chain||chain.more()));k++)hits.push(strike(strength,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
    else if(me.worry&&isFeifeiMove(effect))castFeifei(me,effect,mult!,step,hits,strike);
    else if(v>=shanhaiCollectionSince&&isTrialKind(me.f.kind)&&me.myth&&isMythMove(effect))castMyth(me,foe,effect,mult!,step,hits,strike,bodyOf(me.f),chain?.more);
@@ -1606,7 +1620,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(me.moon||foe.moon)finishMoon(me,foe,effect,step);
   me.lastHit=hits.length>0&&hits.every(h=>!h.miss);if(hits.length)me.missed=!me.lastHit;
   chain?.remaining(step);
-  step.hp=hp();fall(1-i as 0|1,step);step.hp=hp();steps.push(step);
+  step.hp=hp();fall(1-i as 0|1,step);step.hp=hp();reportPearl?.(step);steps.push(step);
   if(immune)passive(1-i as 0|1,immune);
   if(hits.some(h=>h.seal==='seal_void'))passive(1-i as 0|1,{id:'seal_void',note:'虚无魂印：免疫这次攻击伤害'});
   if(!step.rise&&chain?.finish())return;

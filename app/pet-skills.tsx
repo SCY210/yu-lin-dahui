@@ -1,5 +1,5 @@
 'use client';
-import {pearl,pearlTrait,pearlLimits} from '../lib/domain/pet-pearlcat';
+import {pearl,pearlTrait,pearlLimits,pearlActivation,pearlSet,pearlGuide,pearlWakeGuide} from '../lib/domain/pet-pearlcat';
 import {useId,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
 import './pet-skills.css';
 import type {ClubData} from '../lib/contracts/club';
@@ -181,7 +181,9 @@ function SkillBook({pet,learning,open,busy}:Props){
    </details>
    {special&&<details className="pk-special"><summary>{special} · 机制说明</summary><div className="pk-notes">
   {pet.kind==='arceus'&&<PlateGuide stage={stage} moves={mine?.carried} studio={studio}/>}
-  {pet.kind==='pearlcat'&&<><p className="pet-note">{pearlTrait}</p><p className="pet-note">被动不占招式位。{pearlLimits}</p></>}
+  {pet.kind==='pearlcat'&&<><p className="pet-note">{pearlTrait}</p><p className="pet-note">被动不占招式位。{pearlLimits}</p>
+   <p className="pet-note"><b>逆潮珠和醒珠 · {stage==='ascend'?pearlActivation(mine?.carried??now.map(m=>m.id),native):'化形后可用'}</b>　{pearlSet}</p>
+   <p className="pet-note">{pearlGuide}</p><p className="pet-note">{pearlWakeGuide}</p></>}
   {pet.kind==='moon'&&<p className="pet-note">{moonGuide(stage,mine?.carried??now.map(m=>m.id),native)}</p>}
   {pet.kind==='feifei'&&<div aria-label="忘忧朏朏的尾护和忧值"><h4>寄忧 · 被动</h4>
    <p className="pet-note">{feifeiTrait}</p>

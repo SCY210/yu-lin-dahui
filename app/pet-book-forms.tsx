@@ -1,4 +1,5 @@
 'use client';
+import {pearl,pearlSet} from '../lib/domain/pet-pearlcat';
 import {petSpeedLabel} from '../lib/domain/pet-speed';
 import {SpeedHelp} from './pet-speed';
 import {useCallback,useEffect,useId,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
@@ -51,11 +52,16 @@ export default function PetBookForms({shanhaiOn,listed,summary,describe,owned}:B
  </>;
 }
 
-function sharedModel(kind:BattleKind){
+function sharedModel(kind:BattleKind,stage:Form){
  if(kind==='arceus')return '三个阶段保留同一原形，体型比例和站姿不同。';
  if(kind==='psyduck')return '幼崽和成年共用造型，比例和动作不同；化形后变为哥达鸭。';
  if(kind==='feifei')return '仅宗主可赠予灵蛋。化形带上藏忧，进场即有尾护。';
- if(kind==='pearlcat')return '仅宗主可赠予灵蛋。化形解锁珠影回爪，每段直击受伤后有 40% 机会立即反击。';
+ if(kind==='pearlcat'){
+  const moves=['双珠戏浪两段各 ×'+pearl.twins];
+  if(stage!=='baby')moves.push('抱珠护身直击减伤 '+pearl.wall*100+'%');
+  if(stage==='ascend')moves.push('碎月潮 ×'+pearl.tide+'，半血及以下 ×'+pearl.low.toFixed(2));
+  return '斗法基础：'+moves.join('；')+'。化形解锁珠影回爪，每段直击受伤后有 40% 机会立即反击。'+(stage==='ascend'?pearlSet:'');
+ }
  if(kind==='darkfox')return '仅宗主可赠予灵蛋。可在演武场试用，化形后习得九尾折影。';
  if(kind==='starDeer')return '三个阶段保留同一只鹿的原形，随成长逐步变大。';
  if(kind==='puni')return '三个阶段共用原形，体型、材质和光环随成长变化。';
@@ -134,7 +140,7 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
    </div>
    <div className="pet-form-caption" aria-live="polite">
     {shown&&model.note&&<p>{model.note}</p>}
-    <small>{sharedModel(kind)||'仅供预览，不影响实际成长。'}{shown?' 拖动可旋转。':''}</small>
+    <small>{sharedModel(kind,stage)||'仅供预览，不影响实际成长。'}{shown?' 拖动可旋转。':''}</small>
    </div>
   </div>
  </dialog>;

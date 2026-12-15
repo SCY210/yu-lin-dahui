@@ -104,7 +104,7 @@ export function raidFight(team:RaidFighter[],boss:RaidFighter&{aoe?:number;aoeNa
     me.active=k;
     // with escorts each pet goes for one of the boss's side still standing, at random (宗主 2026-12-11)
     if(withEscorts){const up=foesUp();them.active=up[Math.floor(pick()*up.length)]}
-    move(0,choose(p,them.pets[them.active],pick,bv).id);
+    move(0,choose(p,them.pets[them.active],pick,bv,true).id);
    }else if(k===0){
     bossMoves++;them.active=0;
     const alive=standing();
@@ -124,14 +124,14 @@ export function raidFight(team:RaidFighter[],boss:RaidFighter&{aoe?:number;aoeNa
     }else{
      me.active=alive[Math.floor(pick()*alive.length)];
      const p=me.pets[me.active];p.capLeft=capOf(p);
-     move(1,choose(foe,p,pick,bv).id);delete p.capLeft;
+     move(1,choose(foe,p,pick,bv,true).id);delete p.capLeft;
     }
    }else{
     // an escort: one pet at random, one move, never more than the boss's own cap
     const e=them.pets[k];if(e.hp<=0)continue;
     const alive=standing();them.active=k;me.active=alive[Math.floor(pick()*alive.length)];
     const p=me.pets[me.active];p.capLeft=capOf(p);
-    move(1,choose(e,p,pick,bv).id);delete p.capLeft;
+    move(1,choose(e,p,pick,bv,true).id);delete p.capLeft;
    }
   }
  }

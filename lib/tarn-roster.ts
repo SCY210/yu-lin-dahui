@@ -20,7 +20,7 @@ export function tarnPet(p:PetRecord,studio?:Studio,now=Date.now()):RosterPet|nul
   const id=m.id,lv=skillLevelOf(f,id),rule=ruleFor(f,id,v);
   const art=isArt(id)&&!id.startsWith('art_')?artPower(id,lv,v,kind,f.stage):undefined;
   const heal=healAt(rule,lv)??(rule?.replace?0:(art?.heal??moveHealShare(id,lv,v,kind)??0));
-  return {id,name:m.name,lv,cd:m.cd,power:+(movePower(f,id,v)??0).toFixed(4),heal:+heal.toFixed(5),
+  return {id,name:m.name,lv,cd:m.cd,power:+(movePower(f,id,v,true)??0).toFixed(4),heal:+heal.toFixed(5),
    effect:skillEffectId(id)==='rebirth'?'rebirth':rule?.replace?'':skillEffectId(id),status:rule?.status};
  }
  const moves=movesOf(f).map(convert);

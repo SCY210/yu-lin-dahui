@@ -1,5 +1,5 @@
 'use client';
-import {pearlTrait,pearlLimits} from '../lib/domain/pet-pearlcat';
+import {pearlTrait,pearlLimits,pearlActivation,pearlSet,pearlGuide,pearlWakeGuide} from '../lib/domain/pet-pearlcat';
 import {petSpeedLabel} from '../lib/domain/pet-speed';
 import {SpeedHelp} from './pet-speed';
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
@@ -238,7 +238,10 @@ export default function PetPractice(props:Props){
     <optgroup label="图鉴试用">{petCatalog.map(p=><option key={p.id} value={p.id}>{p.label} · {battleElementLabel(p.id)}{p.id==='darkfox'||p.id==='pearlcat'?' · 宗主赠蛋':isTrialKind(p.id)?' · 正式数值':''}</option>)}</optgroup>
    </select></label>
    {pet.kind==='zhulong'&&pet.stage!=='baby'&&<p className="pet-note">烛龙可选水系和通用秘术。{options.some(m=>isArt(m.id)&&artInfo(m.id,visibleStudio)?.element==='火')&&'这只烛龙改系前已学的火系秘术仍可携带。'}</p>}
-   {pet.kind==='pearlcat'&&<div className="pet-note"><b>珍珠灵猫 · 宗主赠蛋</b>　{pet.stage==='ascend'?<>{pearlTrait}<details><summary>珠影回爪 · 触发条件</summary>{pearlLimits}</details></>:'成年学会抱珠护身，化形解锁碎月潮和珠影回爪。'}</div>}
+   {pet.kind==='pearlcat'&&<div className="pet-note"><b>珍珠灵猫 · 宗主赠蛋</b>　{pet.stage==='ascend'?<>{pearlTrait}<details><summary>珠影回爪 · 触发条件</summary>{pearlLimits}</details>
+    <details><summary>逆潮珠和醒珠 · {pearlActivation(pet.moves,snapshotSkills('pearlcat',pet.stage,[],visibleStudio))}</summary>
+     <p>{pearlSet}</p><p>{pearlGuide}</p><p>{pearlWakeGuide}</p>
+    </details></>:'成年学会抱珠护身，化形解锁碎月潮和珠影回爪。'}</div>}
    {pet.kind==='darkfox'&&<p className="pet-note"><b>玄曜九尾 · 宗主赠蛋</b>　演武试用每层克制 ×1.1，被克 ×0.91。{pet.stage==='ascend'?'等对手打中后再开折影。留影防重招，或用烬星碎影抢攻；对手换宠可解影。':'成年习得烬星，化形后可用九尾折影。'}</p>}
    {pet.kind==='arceus'&&<PlateGuide stage={pet.stage} moves={pet.moves} studio={visibleStudio}/>}
    {pet.kind==='moon'&&<p className="pet-note"><b>月相</b>　{moonGuide(pet.stage,pet.moves,snapshotSkills('moon',pet.stage,[],visibleStudio))}</p>}

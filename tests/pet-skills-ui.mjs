@@ -85,9 +85,15 @@ try{
  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'cat',kind:'pearlcat',stage:'ascend'},
   learning:learning(9,{cat:{skills:{pearlTwins:2},arts:[]}}),open,busy:false})));
  assert.match(page(),/珠影回爪 · 机制说明.*40%.*×0\.60.*不占出手/);
- assert.match(effect('pearlWall'),/直击伤害减少 25%/);
+ assert.match(effect('pearlWall'),/直击伤害减少 35%/);
+ assert.match(effect('pearlTwins'),/每次伤害 ×0\.75/);
+ assert.match(effect('pearlTide'),/伤害 ×1\.55.*改为 ×1\.90/);
  assert.equal(skill('pearlWall').findAllByProps({className:'pk-spend'}).length,0);
  assert.ok(spend('pearlTwins'));assert.ok(spend('pearlTide'));
+ assert.match(page(),/逆潮珠和醒珠 · 已激活.*超过你气血上限的 45%.*醒珠：/);
+ await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'cat',kind:'pearlcat',stage:'ascend'},
+  learning:learning(9,{cat:{skills:{},arts:['pojun'],carried:['basic','pearlTwins','pojun','pearlTide']}}),open,busy:false})));
+ assert.match(page(),/珠影回爪 · 机制说明.*40%.*逆潮珠和醒珠 · 未激活/);
  // 月相按实际携带的三招和宗主调校显示，幼崽或未配齐时不作生效承诺。
  const rabbit=(stage,carried,studio)=>act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'rabbit',kind:'moon',stage},
   learning:{...learning(9,{rabbit:{skills:{},arts:[],carried}}),studio},open,busy:false})));
@@ -122,10 +128,10 @@ try{
   return dialog.note;
  };
  assert.match(await training('pearlcat','basic'),/基础伤害 ×1\.00 → ×1\.04/);
- assert.match(await training('pearlcat','pearlTwins'),/连击 2 次，每击 ×0\.65 → ×0\.68/);
- assert.match(await training('pearlcat','pearlTide'),/基础伤害 ×1\.30 → ×1\.35，自身气血不高于一半时 ×1\.65 → ×1\.72/);
+ assert.match(await training('pearlcat','pearlTwins'),/连击 2 次，每击 ×0\.75 → ×0\.78/);
+ assert.match(await training('pearlcat','pearlTide'),/基础伤害 ×1\.55 → ×1\.61，自身气血不高于一半时 ×1\.90 → ×1\.98/);
  const customTide=await training('pearlcat','pearlTide',{edits:{'pearlcat/pearlTide':{replace:false,power:1.5}}});
- assert.match(customTide,/×1\.50（不变）/);assert.doesNotMatch(customTide,/一半|1\.65/);
+ assert.match(customTide,/×1\.50（不变）/);assert.doesNotMatch(customTide,/一半|1\.65|1\.90/);
  const quake=await training('qilin','quake');
  assert.match(quake,/基础伤害 ×1\.50 → ×1\.54.*用 1 颗悟道丹.*地鸣从 Lv\.1 修炼到 Lv\.2/);
  assert.doesNotMatch(quake,/伤害 \+|000000/);

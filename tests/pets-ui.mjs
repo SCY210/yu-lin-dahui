@@ -310,6 +310,10 @@ try{
  for(const i of [0,1,2]){
   if(i)await act(()=>radios()[i].props.onChange());
   assert.ok(radios()[i].props.checked&&button('抬爪').props.disabled&&button('轻步').props.disabled);
+  assert.match(page(),/双珠戏浪两段各 ×0\.75/);
+  assert.equal(page().includes('抱珠护身直击减伤 35%'),i>=1);
+  assert.equal(page().includes('碎月潮 ×1.55，半血及以下 ×1.90'),i===2);
+  assert.equal(page().includes('另开逆潮珠和醒珠'),i===2);
  }
  await press('关闭形态预览');
  const darkfox=button('预览玄曜九尾形态');

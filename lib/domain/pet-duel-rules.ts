@@ -1,4 +1,4 @@
-import {canReply,pearl,pearlChain,pearlLow,pearlProtection} from './pet-pearlcat';
+import {catchPearl,releasePearl,wakeBlocked,pearlLog,canReply,pearl,pearlAt,pearlChain,pearlLow,pearlProtection} from './pet-pearlcat';
 import {armMoonWard,finishMoon,recordMoonWard,spendMoon} from './pet-moon-phase';
 import {darkFoxSince,darkFoxGiftSince,darkStrike,interceptMirror,observeAttack,resetMirrors} from './pet-darkfox';
 import {shanhaiWard} from './pet-shanhai-ward';
@@ -251,12 +251,13 @@ export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:S
  const atk=me.atk*arceusRenewalAttack(me,st.bv)*(me.f.boost??1)*(me.weak?0.8:1)*(opts.claw?1:consumeHitCharge(me,st.bv,echo))*liftFactor(me.f,foe.f,st.bv),def=opts.ignoreDef?0:foe.def*(opts.atlas?1-atlasPierce(me):1)*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,st.bv);
  let dmg=atk*mult*(0.7+(opts.claw?opts.claw():draw(st))*0.6)*el*10/(10+def*defenseScale(foe.f.level,st.bv)*0.5);
  const crit=!opts.claw&&draw(st)<(opts.crit??critRule.base)+(me.critUp??0);if(crit)dmg*=critRule.mult;
+ if(me.pearls?.stored)dmg=releasePearl(me,dmg,opts,echo);
  const beforeWard=dmg;
  dmg=afterWards(dmg,foe,st.bv,opts.breakWard);
  const plateGuard=guardWithPlate(foe,me,mult,opts,st.bv);if(plateGuard)dmg*=plateWard.factor[stageRank[foe.f.stage]];
  if(foe.myth)dmg*=mythDefense(foe);
  let damage=Math.max(1,Math.round(dmg));
- if(!echo&&foe.pearlWall)damage=pearlProtection(foe,beforeWard,damage,opts.breakWard);
+ if(!echo&&foe.pearlWall)damage=pearlProtection(foe,beforeWard,damage,st.bv,opts.breakWard,st.raid);
  if((st.books||st.scrolls===scrollTrial)&&!st.raid&&!echo&&foe.scrollGuard)damage=interceptScroll(foe,damage,opts,beforeWard,mult);
  else if(foe.mirror?.mark&&!st.raid&&!echo)damage=interceptMirror(foe,damage,opts);
  // 首领战（pet-raid-rules.ts raidSurvive）：首领这一招对它最多还能打掉多少；普通斗法和约战没有这一项
@@ -264,6 +265,7 @@ export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:S
  if(foe.worry?.open&&!echo)damage=storeWorry(foe,damage,opts.breakWard);
  if(foe.moon?.watching&&!echo&&!opts.breakWard)recordMoonWard(foe,beforeWard,damage);
  if(st.bv>=stanceSince&&!st.raid)damage=stanceTaken(foe,damage,crit,critRule.mult);
+ if(foe.pearls)damage=catchPearl(me,foe,damage,opts,echo);
  const result:DuelHit={damage,...(plateGuard?{plateGuard:true as const}:{}),...(crit?{crit}:{}),...(el>1?{strong:true}:{}),...(el<1?{weak:true}:{})};
  if(!st.raid&&!echo&&st.bv>=clearStopSince)turnsClear(foe,st.bv,result);
  foe.hp=Math.max(0,foe.hp-result.damage);
@@ -277,11 +279,13 @@ function act(st:DuelState,i:0|1,move:Skill){
  const step:DuelStep={n:st.steps.length,by:i,pet:mine.active,kind:'skill',move:move.id,name:move.name,...snapshot(st)};
  const wasFresh=foe.fresh,foeMissed=foe.missed;me.fresh=false;
  if(st.bv>=stanceSince&&!st.raid)stanceBegin(me);
- if(me.stunned){me.stunned=false;step.kind='skip';step.stunned=true;step.note=me.iced?'被冰封，动弹不得':'被麻痹，动弹不得';me.iced=false;st.steps.push(step);return}
- if(me.foiled){me.foiled=false;step.kind='skip';step.foiled=true;step.note='被声东击西骗过，扑了个空';me.missed=true;st.steps.push(step);return}
- if(me.puniBlocked){me.puniBlocked=false;step.kind='skip';step.foiled=true;step.note='元素魂印：本次技能失效';st.steps.push(step);return}
+ const reportPearl=me.pearls||foe.pearls?pearlLog(me,foe):undefined;
+ if(me.pearls)wakeBlocked(me);
+ if(me.stunned){me.stunned=false;step.kind='skip';step.stunned=true;step.note=me.iced?'被冰封，动弹不得':'被麻痹，动弹不得';me.iced=false;reportPearl?.(step);st.steps.push(step);return}
+ if(me.foiled){me.foiled=false;step.kind='skip';step.foiled=true;step.note='被声东击西骗过，扑了个空';me.missed=true;reportPearl?.(step);st.steps.push(step);return}
+ if(me.puniBlocked){me.puniBlocked=false;step.kind='skip';step.foiled=true;step.note='元素魂印：本次技能失效';reportPearl?.(step);st.steps.push(step);return}
  const drained=charmTakes(me,foe,()=>draw(st));
- if(drained!==undefined){step.kind='skip';step.stunned=true;step.charmed=true;step.note=charmNote(drained);Object.assign(step,snapshot(st));st.steps.push(step);return}
+ if(drained!==undefined){step.kind='skip';step.stunned=true;step.charmed=true;step.note=charmNote(drained);Object.assign(step,snapshot(st));reportPearl?.(step);st.steps.push(step);return}
  const crouched=me.tiger==='ready';
  if(move.cd)me.cd[move.id]=move.cd;
  const v=st.bv,lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv,v,me.f.kind,me.f.stage):undefined;
@@ -297,7 +301,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  const chain=st.pearlSeed!==undefined&&!st.raid&&canReply(foe,v)&&!me.f.bulk?
   pearlChain(st.pearlSeed,mine.moves,i,hits,me,foe,seededRandom,(landed,continuing)=>{
    const part:DuelStep={...step,n:st.steps.length,hits:landed,name:move.name+(continuing?'·续击':''),...snapshot(st)};
-   st.steps.push(part);return part;
+   reportPearl?.(part);st.steps.push(part);return part;
   },claw=>{
    const hit=duelHit(st,foe,me,pearl.counter,{move:'pearlCounter',claw},true);
    const back:DuelStep={n:st.steps.length,by:j,pet:st.sides[j].active,kind:'passive',move:'pearlCounter',name:'珠影回爪',hits:[hit],...snapshot(st)};
@@ -311,7 +315,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  }else if(rule?.replace){
   castDesigned(rule,me,foe,move.id,lv,v,hits,step,strike,()=>draw(st),chain?.more);
  }else{
-  const base=(effect==='fullmoon'?spendMoon(me,step):undefined)??(v>=pearl.since&&effect==='pearlTide'&&pearlLow(me)?pearl.low:moveBase(effect,me.f,v)),mult=designedPower(rule,lv,base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.myth?undefined:me.f.kind):base);
+  const base=(effect==='fullmoon'?spendMoon(me,step):undefined)??(v>=pearl.since&&effect==='pearlTide'&&pearlLow(me)?pearlAt(v,st.raid).low:moveBase(effect,me.f,v,st.raid)),mult=designedPower(rule,lv,base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.myth?undefined:me.f.kind):base);
   if(art){const strength=designedPower(rule,lv,art.mult);if(strength!==undefined)for(let k=0;k<(art.hits??1)&&(!k||foe.hp>0&&(!chain||chain.more()));k++)hits.push(strike(strength,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
   else if(me.worry&&isFeifeiMove(effect))castFeifei(me,effect,mult!,step,hits,strike);
   else if(me.myth&&isMythMove(effect))castMyth(me,foe,effect,mult!,step,hits,strike,bodyOf(me.f),chain?.more);
@@ -365,7 +369,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(me.moon||foe.moon)finishMoon(me,foe,effect,step);
  chain?.remaining(step);step.n=st.steps.length;
  Object.assign(step,snapshot(st));
- const down=fall(st,j,step);Object.assign(step,snapshot(st));st.steps.push(step);
+ const down=fall(st,j,step);Object.assign(step,snapshot(st));reportPearl?.(step);st.steps.push(step);
  if(purified)passive(st,j,purified);
  if(hits.some(h=>h.seal==='seal_void'))passive(st,j,{id:'seal_void',note:'虚无魂印：免疫这次攻击伤害'});
  if(down){fallen(st,j);return}
