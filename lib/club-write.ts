@@ -26,6 +26,7 @@ import { advancePetRaid } from './domain/pet-raid';
 const readReceipts=['giftSeen','bonusSeen'];
 const response = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 /** What the Worker hands over after checking the sign-in, the rate limits and the body (app/api/club/route.ts). */
+type SoulReleaseReceipt={warehouseRefilled?:boolean;refund?:number};
 export type ClubWriteBody = { action: string; payload?: unknown; requestId: string; revision?: number; actor?: string };
 
 /** One club write (POST /api/club): apply the action to the latest state and save it, retrying when another write won
@@ -41,7 +42,7 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
         const { state: s, previous } = await loadClubStateForWrite(body.action,body.payload);
         // 每次尝试持有独立的回放缓存。录分后和推进场地后，分别按实际对局及时间校验可复用段。
         let settlementKey: string | undefined;
-        let warehouseRefilled: boolean | undefined;
+        let soulRelease: SoulReleaseReceipt | undefined;
         const replay = body.action === 'score' ? scoreReplayCache() : undefined;
         let a = s.accounts.find(a => a.id === user.userId);
         if (await committed(key))
@@ -90,7 +91,7 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
             if (!rebaseLineup && ![...readReceipts, 'register', 'cancel', 'courtRegister', 'courtCancel', 'friend', 'friendSignup', 'profile', 'shuttleVote', 'pointsModeVote', 'feePaid', 'treasureRedeem', 'treasureRedPacketGrab', 'frameDraw', 'frameSell', 'frameUpgrade', 'frameEquip', 'talismanBuy', 'talismanUse', ...petSelfActions].includes(body.action) && body.revision !== s.revision)
                 fail('409: 数据已更新，请刷新后重试');
             // Domain replay keys come from the authenticated write envelope, never a client-selected payload key.
-            const payload = ['treasureGrant','treasureGiftPack','treasureLottery','treasureRedPacket','treasureRedPacketGrab','treasureRedeem','frameDraw','frameSell','frameUpgrade','talismanBuy','petClaim','petSupportEggs','petPillBuy','petEggBuy','petBattle','petBotBattle','petRaidHit','petDuelInvite','petPotion','petPotionBuy','petBuff','petWisdomBuy','petSkillUp','petArtLearn','petRope','petWard','petRansom','petQuicken','petFruitBuy','petPeachBuy','petPeachFeed','petNature','petBreak','petFeed','petEggSell'].includes(body.action) && body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload)
+            const payload = ['treasureGrant','treasureGiftPack','treasureLottery','treasureRedPacket','treasureRedPacketGrab','treasureRedeem','frameDraw','frameSell','frameUpgrade','talismanBuy','petClaim','petSupportEggs','petPillBuy','petEggBuy','petBattle','petBotBattle','petRaidHit','petDuelInvite','petPotion','petPotionBuy','petBuff','petWisdomBuy','petSkillUp','petArtLearn','petRope','petWard','petRansom','petQuicken','petFruitBuy','petPeachBuy','petPeachFeed','petNature','petBreak','petFeed','petEggSell','petSoulRelease'].includes(body.action) && body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload)
                 ? { ...body.payload, requestId: body.requestId } : body.payload;
             // 匹配期间不能被揍: the one looking for a duel in the lobby cannot be attacked meanwhile
             if (body.action === 'petBattle' && await seekingDuel(String((payload as {targetId?:unknown}).targetId ?? '')))
@@ -112,7 +113,7 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
                 const petLedger = needsGames && Object.isFrozen(previous) ? sharedRealmLedger(previous,now) : undefined;
                 const auditStart = s.audits.length;
                 const preview = await apply(s, a, body.action, payload, now, replay, petLedger);
-                if(body.action==='petSoulRelease')warehouseRefilled=s.audits.slice(auditStart).some(audit=>audit.action==='petSoulRelease'&&(audit.changes as {warehouseRefilled?:boolean}|undefined)?.warehouseRefilled===true);
+                if(body.action==='petSoulRelease')soulRelease=s.audits.slice(auditStart).find(audit=>audit.action==='petSoulRelease')?.changes as SoulReleaseReceipt | undefined;
                 if (body.action === 'historyPreview' && preview)
                     return response({ preview: { input: body.payload, leaderboard: leaderboard(preview, z.object({ season: z.string() }).parse(body.payload).season), ratingHistory: replayRating(preview) } });
             }
@@ -138,7 +139,7 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
                 const fullAt=s.players.find(p=>p.id===a!.playerId)?.pets?.practiceFullAt;
                 return response({ok:true,revision:s.revision,practiceFullAt:fullAt,serverNow:Date.now()});
             }
-            return response({ ok: true, revision: s.revision, ...(warehouseRefilled===true?{warehouseRefilled:true}:{}) });
+            return response({ ok: true, revision: s.revision, ...(soulRelease?.warehouseRefilled===true?{warehouseRefilled:true}:{}), ...(soulRelease?.refund!==undefined?{soulReleaseCoins:soulRelease.refund}:{}) });
         }
         catch (e) {
             if (String(e).includes('UNIQUE constraint failed: commits') && attempt < 4) {

@@ -410,6 +410,11 @@ try{
   assert.equal(confirm.invalid(false),true);assert.equal(confirm.invalid(true),false);
   assert.deepEqual(release.convert({...release.values,confirm:true}),{petId:waiting.id,confirm:true});
   assert.match(release.description,/永久离开仓库/);}
+ for(const [kind,amount] of [['qing',50],['dragon',100],['feilian',150],['kui',150]]){
+  await mount(data({items:lineup,storage:[{...waiting,kind}],soulReleaseLeft:2}));
+  await showTab('仓库');await act(()=>button('返魂').props.onClick());
+  assert.ok(forms.at(-1).description.includes('返还 '+amount+' 灵兽币'),kind);
+ }
  // 灵蛋只放仓库、在仓库孵化 (宗主 2026-12-13): an egg card opens its nest controls under the warehouse; it cannot be swapped into the bag
  {const nestEgg=pet({id:'n1',inNest:true,hatch:3}),spare=pet({id:'s1',kind:'water',inNest:false,hatch:0,sellPrice:25,source:'shop'});
   await mount(data({items:lineup.slice(0,3),eggs:[nestEgg,spare],storage:[nestEgg,spare],nest:'n1'}));

@@ -100,6 +100,9 @@ export const petRarity:Record<PetKind,PetRarity>={
  // 五只新灵宠（2026-12-15）：异兽灵蛋里祸斗、文鳐各 41%（SR），飞廉、当康各 8%（SSR），夔牛 2%（SP）。
  huodou:'SR',wenyao:'SR',feilian:'SSR',dangkang:'SSR',kui:'SP',
 };
+// 返魂使用图鉴稀有度，不用旧斗法品级。最高固定返 150 灵兽币。
+const soulCoinsByRarity:Record<PetRarity,number>={R:50,SR:100,SSR:150,SP:150};
+export const petSoulCoins=(kind:PetKind)=>soulCoinsByRarity[petRarity[kind]];
 export const petRarityNote='稀有度 R、SR、SSR、SP 只代表获取难度，不代表强度。';
 /** 允许持有的正式种类。抽取和宗主赠蛋仍由各自的清单约束。 */
 export const petKinds=petCatalog.map(p=>p.id) as [PetKind,...PetKind[]];

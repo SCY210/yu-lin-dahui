@@ -7,7 +7,7 @@ import {BeastEggNotice} from './beast-egg-notice';
 import {useCallback,useEffect,useEffectEvent,useLayoutEffect,useRef,useState,type ComponentType} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
-import {petBagLimit,petStorageLimit,affinityFor,affinityRemaining,fedAffinity,feedGainOf,petCareRules,petTrainingCapMessage,petTrainingMaxLevel,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petRaidKinds,isRaidPet,isXiongshuiPet,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
+import {petBagLimit,petStorageLimit,petSoulCoins,affinityFor,affinityRemaining,fedAffinity,feedGainOf,petCareRules,petTrainingCapMessage,petTrainingMaxLevel,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petRaidKinds,isRaidPet,isXiongshuiPet,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
 import {petBondBonus,petCompanionCoins,petTalents,talentStrength} from '../lib/domain/pet-buffs';
 import {FamilyStage,StageModeSwitch,atHome,useStageMode} from './pet-family';
 import {natureEffect,natureIds,natureOdds,natureTierNames,petNatures} from '../lib/domain/pet-natures';
@@ -108,11 +108,11 @@ function PetWarehouse(props:StorageProps&{pick:(id:string)=>void;picked?:string}
  const releaseLeft=pets.soulReleaseLeft??0;
  const release=(x:Stored)=>props.open('确认返魂','petSoulRelease',{petId:x.id,confirm:false},[
   {key:'confirm',type:'checkbox',label:'我确认永久移除此灵宠，不可找回',invalid:value=>value!==true},
- ],v=>({petId:x.id,confirm:v.confirm}),`返魂「${storageName(x)}」后，它会永久离开仓库。不会返还羽币、道具或灵蛋。本周还可返魂 ${releaseLeft} 次；马德里时间周一 00:00 重置。`);
+ ],v=>({petId:x.id,confirm:v.confirm}),`返魂「${storageName(x)}」后，它会永久离开仓库。按稀有度返还 ${petSoulCoins(x.kind)} 灵兽币，不返还道具或灵蛋。本周还可返魂 ${releaseLeft} 次；马德里时间周一 00:00 重置。`);
  return <section className="pet-warehouse" aria-label="灵宠仓库">
   <div className="pet-store-head"><b>灵宠仓库 <span>{stored.length}/{petStorageLimit}</span></b><small>背包 {pets.items.length}/{petBagLimit}</small></div>
   <p className="pet-note">灵蛋都放在仓库，也在仓库里放进孵化巢孵；孵出来背包有空位就进背包。背包只放破壳的灵宠，最多 {petBagLimit} 只，有空位时按下方顺序自动补齐。仓库里的灵宠不出战、不守家，气血和重伤恢复暂停。</p>
-  <p className="pet-note">本周可返魂 {releaseLeft}/3 次 · 永久移除，无返还 · 马德里周一 00:00 重置</p>
+  <p className="pet-note">本周可返魂 {releaseLeft}/3 次 · 永久移除 · 按稀有度返还灵兽币 · 马德里周一 00:00 重置</p>
   {waiting.length>0&&<p className="pet-store-wait">待安置 {waiting.length} 只 · 腾出空位后自动放入<br/>{waiting.map(storageName).join('、')}</p>}
   {stored.length?<div className="pet-store-grid">{stored.map(x=>
    <div className={'pet-store-card'+(picked===x.id?' on':'')} key={x.id}>

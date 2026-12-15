@@ -305,7 +305,7 @@ export default function ClubApp(){
    if(submittedOwner!==dataSnapshot.current?.me?.id)return d;
    if(action==='deleteEvent'&&navigation?.route.page==='events'&&navigation.route.eventId===payload.eventId)navigation.replaceRoute({page:'events'});
    if(close)setForm((current:Form|null)=>current===submittedForm?null:current);
-   if(!quiet)toast.success(action==='petSoulRelease'?(d.warehouseRefilled===true?'返魂完成，待安置的奖励已补入仓库':'返魂完成'):action==='petGift'?'已赠予 1 颗灵蛋':action==='petGiftRevoke'?'已收回 1 颗灵蛋':action==='friendSignup'?'朋友已加入场地接龙，满员时自动候补':action==='notifyFees'?'已提醒还没标记付款的球友':action==='feeTransferPaid'?(payload.paid?'已标记转账':'已撤销转账标记'):action==='feeAdvance'?'已更新垫付人':action==='feePaid'?(payload.paid?'已标记为已付款':'已撤销付款标记'):action==='settle'?(payload.confirmed?'分摊已确认，球友可以查看每人金额':'分摊草稿已保存'):action==='deleteEvent'?'活动已删除，可在已删除活动中恢复':action==='restoreEvent'?'活动已恢复':'已保存');
+   if(!quiet)toast.success(action==='petSoulRelease'?(d.duplicate?'返魂请求已处理，不会重复返还':(typeof d.soulReleaseCoins==='number'?`返魂完成，已返还 ${d.soulReleaseCoins} 灵兽币`:'返魂完成')+(d.warehouseRefilled===true?'，待安置的奖励已补入仓库':'')):action==='petGift'?'已赠予 1 颗灵蛋':action==='petGiftRevoke'?'已收回 1 颗灵蛋':action==='friendSignup'?'朋友已加入场地接龙，满员时自动候补':action==='notifyFees'?'已提醒还没标记付款的球友':action==='feeTransferPaid'?(payload.paid?'已标记转账':'已撤销转账标记'):action==='feeAdvance'?'已更新垫付人':action==='feePaid'?(payload.paid?'已标记为已付款':'已撤销付款标记'):action==='settle'?(payload.confirmed?'分摊已确认，球友可以查看每人金额':'分摊草稿已保存'):action==='deleteEvent'?'活动已删除，可在已删除活动中恢复':action==='restoreEvent'?'活动已恢复':'已保存');
    return d;
   }catch(e){toast.error((e as Error).message);throw e}
   finally{actionInFlight.current=false;setBusy(false)}

@@ -9,7 +9,7 @@ import {appendPetLedger,petCoinBalance} from './treasure-ledger';
 import {eventRankingEnabled} from './event-ranking';
 import {realmLedger,type RatedGame} from './realm-rating';
 import {fail,type Account,type Player,type State} from './types';
-import {isDesignKind,petBeastEggOdds,petBeastEggPrice,isExclusivePet,isShanhaiKind,manualGiftKind,sameElement,petBagLimit,petStorageLimit,affinityFor,affinityRemaining,gainPetAffinity,petTrainingCapMessage,petTrainingMaxLevel,feedGainOf,petAffinityOf,petLevelOf,petMaxLevel,petPokeKinds,isRaidPet,isXiongshuiPet,petKunlunEggOdds,petKunlunEggPrice,petXiongshuiEggOdds,petXiongshuiEggPrice,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,petShanhaiEggOdds,petShanhaiEggPrice,type PetEggKind,petFruitItem,petPeachItem,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
+import {isDesignKind,petBeastEggOdds,petBeastEggPrice,isExclusivePet,isShanhaiKind,manualGiftKind,sameElement,petBagLimit,petStorageLimit,petSoulCoins,petRarity,affinityFor,affinityRemaining,gainPetAffinity,petTrainingCapMessage,petTrainingMaxLevel,feedGainOf,petAffinityOf,petLevelOf,petMaxLevel,petPokeKinds,isRaidPet,isXiongshuiPet,petKunlunEggOdds,petKunlunEggPrice,petXiongshuiEggOdds,petXiongshuiEggPrice,petBreakItem,petCareKinds,petCareRules,petDrawPool,petEggOdds,petEggPrice,petEggKinds,petPokeEggOdds,petPokeEggPrice,petShanhaiEggOdds,petShanhaiEggPrice,type PetEggKind,petFruitItem,petPeachItem,petHoldLimit,petGrowth,petHatchAffinity,petHatchGames,petInfo,petKinds,petNameMax,petPillPrice,petQuickenItem,petWarmGain,type PetHolding,type PetKind,type PetRecord,type PetStage} from './pet-catalog';
 export * from './pet-catalog';
 import {battleRecovery,petBattleActionNames,petBattleAdminActions,petCaptureAdminActions,petDefense,petStats,type FightStage} from './pet-battle-rules';
 import {drawNature,natureOf,petNatureItem,petNatures} from './pet-natures';
@@ -91,7 +91,7 @@ export function quickensHeld(p:Pick<Player,'pets'>){
  return Math.max(0,got-(p.pets?.quickensUsed??0));
 }
 // takeId 可缺：旧页面的「存入仓库」只发 storeId，给一句看得懂的话，不报 takeId Required（2026-12-13 宗主）。
-const soulReleaseInput=z.object({petId:id,confirm:z.literal(true)}).strict();
+const soulReleaseInput=z.object({petId:id,confirm:z.literal(true),requestId}).strict();
 const petStorageInput=z.object({storeId:id,takeId:id.optional()}).strict();
 const schemas={...weeklyCommands,petDungeonHours:dungeonHoursInput,petTarnExchange:tarnExchangeInput,petTarnRewards:tarnRewardsInput,petSupportEggs:petClaimInput,petStorage:petStorageInput,petSoulRelease:soulReleaseInput,petNature:petNatureInput,petPeachBuy:petPeachBuyInput,petPeachFeed:petPeachFeedInput,petOwnerBoost:petOwnerBoostInput,petEggSell:petEggSellInput,petFeed:petFeedInput,petHide:petHideInput,petBreak:petBreakInput,petClaim:petClaimInput,petNest:petNestInput,petNestOut:petNestOutInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput,petGiftRevoke:petGiftRevokeInput,petEggBuy:petEggBuyInput,petQuicken:petQuickenInput,petVisit:petVisitInput,petFruitBuy:petFruitBuyInput};
 export const petActions=[...Object.keys(schemas),...petBattleActionNames,...petCaptureAdminActions,...petBattleAdminActions];
@@ -589,7 +589,9 @@ export function petSoulRelease(s:State,a:Account,c:z.infer<typeof soulReleaseInp
  removePet(h,x,storageClock(s,p,now));
  const warehouseRefilled=waiting.size>0&&petSlots(h).stored.some(pet=>waiting.has(pet.id));
  h.soulRelease={week,used:soulReleaseLimit-left+1};
- s.audits.push({id:crypto.randomUUID(),actor:a.id,at:now,action:'petSoulRelease',reason:'永久返魂仓库灵宠（无返还）',changes:{playerId:p.id,petId:x.id,kind:x.kind,remaining:left-1,warehouseRefilled}});
+ const refund=petSoulCoins(x.kind),rarity=petRarity[x.kind];
+ appendPetLedger(s,{playerId:p.id,delta:refund,kind:'refund',reason:'灵宠返魂·'+(x.name??petInfo(x.kind)?.name??'灵宠'),actor:a.id,at:now,requestId:'pet-soul-release:'+a.id+':'+c.requestId});
+ s.audits.push({id:crypto.randomUUID(),actor:a.id,at:now,action:'petSoulRelease',reason:'永久返魂仓库灵宠',changes:{playerId:p.id,petId:x.id,kind:x.kind,remaining:left-1,warehouseRefilled,refund,rarity}});
 }
 /** 背包优先放满，仓库只接受一进一出的互换。先核对两只的位置，避免旧页面移错灵宠。 */
 export function petStorage(s:State,a:Account,input:unknown,now:number){

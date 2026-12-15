@@ -35,6 +35,7 @@ try{
  const s=api.coinFixture(),player=s.players[1],at=now-10000;
  const owned=Array.from({length:108},(_,i)=>({id:'soul-'+i,kind:'qing',source:'draw',at,hatchedAt:at,affinity:0,...(i>=6?{storage:'stored'}:{})}));
  owned[7].source='support';owned[8].source='gift';owned[9].hatchedAt=undefined;owned[10].battleUntil=now+1000;
+ owned[15].kind='dragon';owned[15].source='shop';owned[15].price=50;owned[16].kind='feilian';owned[17].kind='kui';owned[19].kind='feilian';owned[20].kind='kui';
  player.pets={items:owned,guards:['soul-11'],carry:[{petId:'soul-0',at}]};
  await seedAccountNoticeFixture(s);await api.save(s,'fictional-soul-seed',api.emptyState());
  let v=await info();
@@ -45,23 +46,30 @@ try{
  db.injectFailure(q=>q.startsWith('INSERT INTO audits'));
  try{assert.equal((await release('member1','soul-14',key)).status,503)}finally{db.injectFailure(null)}
  assert.equal((await info()).soulReleaseLeft,3);
+ assert.deepEqual((await api.load()).treasureLedger,s.treasureLedger,'注入审计失败时返币也回滚');
  const duplicate=await Promise.all([release('member1','soul-14',key),release('member1','soul-14',key)]);
  const firstReplies=await Promise.all(duplicate.map(ok));
  assert.equal(firstReplies.filter(x=>x.warehouseRefilled===true).length,1);
+ assert.deepEqual(firstReplies.flatMap(x=>x.soulReleaseCoins??[]),[50]);
  assert.equal(firstReplies.filter(x=>x.duplicate===true).length,1);
  assert.equal((await info()).soulReleaseLeft,2);
- assert.equal((await ok(await release('member1','soul-15'))).warehouseRefilled,true);
+ const fromShop=await ok(await release('member1','soul-15'));
+ assert.equal(fromShop.warehouseRefilled,true);assert.equal(fromShop.soulReleaseCoins,100);
  assert.equal((await info()).soulReleaseLeft,1);
  const keys=[crypto.randomUUID(),crypto.randomUUID()],ids=['soul-16','soul-17'];
  const finals=await Promise.all(ids.map((id,i)=>release('member1',id,keys[i])));
  assert.equal(finals.filter(r=>r.status===200).length,1);
  const winner=finals.findIndex(r=>r.status===200);
- assert.equal((await ok(finals[winner])).warehouseRefilled,undefined);
+ const third=await ok(finals[winner]);
+ assert.equal(third.warehouseRefilled,undefined);assert.equal(third.soulReleaseCoins,150);
  const replay=await ok(await release('member1',ids[winner],keys[winner]));
- assert.equal(replay.duplicate,true);assert.equal(replay.warehouseRefilled,undefined);
+ assert.equal(replay.duplicate,true);assert.equal(replay.warehouseRefilled,undefined);assert.equal(replay.soulReleaseCoins,undefined);
  v=await info();assert.equal(v.soulReleaseLeft,0);assert.equal(v.storage.length,99);assert.equal(v.waiting.length,0);
  await fail(await release('member1','soul-18'));
- const snap=await api.load();assert.deepEqual(snap.treasureLedger,s.treasureLedger);assert.equal(snap.audits.filter(a=>a.action==='petSoulRelease').length,3);
+ const snap=await api.load(),credits=snap.treasureLedger.filter(r=>r.reason.startsWith('灵宠返魂·'));
+ assert.deepEqual(credits.map(r=>r.delta).sort((a,b)=>a-b),[50,100,150]);assert.ok(credits.every(r=>r.currency==='pet'&&r.playerId==='p1'&&r.kind==='refund'));
+ assert.equal(new Set(credits.map(r=>r.requestId)).size,3);
+ assert.deepEqual(snap.treasureLedger.filter(r=>!r.reason.startsWith('灵宠返魂·')),s.treasureLedger);assert.equal(snap.audits.filter(a=>a.action==='petSoulRelease').length,3);
  now=Date.parse('2026-12-20T23:00:00Z');
  assert.equal((await info()).soulReleaseLeft,3);
  await ok(await release('member1','soul-18'));assert.equal((await info()).soulReleaseLeft,2);
@@ -77,9 +85,9 @@ try{
  const locked=await release('member1','soul-19');
  assert.equal(locked.status,400);assert.match((await locked.json()).error,/已锁定/);
  await updateCup({doneAt:now},'fixture-real-cup-ended');
- assert.equal((await ok(await release('member1','soul-19'))).warehouseRefilled,undefined);
+ assert.equal((await ok(await release('member1','soul-19'))).soulReleaseCoins,150);
  await updateCup({stoppedAt:now},'fixture-real-cup-cancelled');
- await ok(await release('member1','soul-20'));
+ assert.equal((await ok(await release('member1','soul-20'))).soulReleaseCoins,150);
  assert.equal((await info()).soulReleaseLeft,0);
- console.log('PASS warehouse100/soul release: ownership, active protections, confirmation, overflow, idempotency, concurrent quota, rollback, Madrid reset and no refunds');
+ console.log('PASS warehouse100/soul release: ownership, active protections, confirmation, overflow, idempotency, concurrent quota, rollback, Madrid reset and fixed rarity refunds');
 }finally{Date.now=originalNow;db.close();delete globalThis.__soulTest}
