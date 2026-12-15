@@ -150,6 +150,6 @@ await act(async()=>r.unmount());
  goTo(6,late);raid.sun={p1:{d:12345,at:late-1000,hits:1}};
  r=await show(2,false,late);has(r,'射日：没有血条','射日伤害榜','球友1','12,345','阶段奖励','封豨倒下','2 人各 30 灵兽币（有你）','抽中灵蛋：球友1');await act(async()=>r.unmount());
  b=await banner(2,late);t=text(b.toJSON());assert.ok(t.includes('射日：金乌当空'),t);await act(async()=>b.unmount());
- // 活动介绍（开场弹窗里也是它）
- let st;await act(async()=>{st=create(React.createElement(RaidStory,{raid:view(2,late).raid,compact:true}))});assert.ok(text(st.toJSON()).includes('随羿出征'));await act(async()=>st.unmount());}
+ // 开场弹窗只放一屏要点（2026-12-15 宗主：别做成要一直往下滑的），完整的在「活动说明」
+ let st;await act(async()=>{st=create(React.createElement(RaidStory,{raid:view(2,late).raid,compact:true}))});{const c=text(st.toJSON());for(const w of ['依次讨伐','最高 ×5','特攻灵宠','活动说明'])assert.ok(c.includes(w),w);assert.ok(!c.includes('随羿出征')&&!c.includes('射日伤害打到'),'弹窗不放完整规则')}await act(async()=>st.unmount());}
 console.log('PASS pet raid UI: story and owner tools folded; the owner watches a go on now and leaves at will; members cannot; six pets a go at most; 凶水 · 九婴: stages, mechanics, heads, tide, bow, merit, records, banner and the boss model by its own id');

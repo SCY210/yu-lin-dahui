@@ -30,7 +30,19 @@ export function RaidStory({raid:r,compact}:{raid:RaidStoryRaid;compact?:boolean}
 function JiuyingStory({raid:r,compact}:{raid:RaidStoryRaid;compact?:boolean}){
  const t=r.jiuying!.tune,harms=r.bosses.filter(b=>b.role==='五害'),lead=r.bosses.find(b=>b.role==='首领'),sun=r.bosses.find(b=>b.role==='射日');
  const ms=t.milestones.map(x=>new Intl.NumberFormat('zh-CN').format(x)).join(' / ');
- return <div className={'raid-story raid-story-jy'+(compact?' compact':'')}>
+ // 开场弹窗（compact）只放一屏的要点（2026-12-15 宗主：别做成要一直往下滑的）；完整规则在首领战页的「活动说明」里
+ if(compact)return <div className="raid-story raid-story-jy compact">
+  <div className="raid-story-cast" aria-hidden="true">{harms.map(b=><BossFace key={b.name} boss={b} size="ring"/>)}{lead&&<span className="raid-story-lead"><BossFace boss={lead} size="ring"/></span>}</div>
+  <p className="raid-story-tale">十日并出，{harms.length?'五害':'凶兽'}与<b>{lead?.name??'九婴'}</b>为害人间，全宗随大羿依次讨伐。</p>
+  <ul className="raid-story-points">
+   <li>五害、{lead?.name??'九婴'}、{sun?.name??'金乌'}依次出场，每关一个机制</li>
+   <li>队伍越弱伤害越高，最高 ×{t.edgeMax}；排名看功勋</li>
+   {t.featCount>0&&<li>每天 {t.featCount} 种特攻灵宠，攻防 ×{t.featAtk}</li>}
+   <li>每倒一关都发奖励，功勋到点领灵蛋</li>
+  </ul>
+  <p className="raid-story-note">每次出手 {r.price} 灵兽币 · 截止 {when(r.endAt)} · 详细规则见首领战页「活动说明」</p>
+ </div>;
+ return <div className={'raid-story raid-story-jy'}>
   <div className="raid-story-cast" aria-hidden="true">{harms.map(b=><BossFace key={b.name} boss={b} size="ring"/>)}{lead&&<span className="raid-story-lead"><BossFace boss={lead} size="ring"/></span>}</div>
   <p className="raid-story-tale">上古十日并出，禾稼焦枯，{harms.map(b=>b.name).join('、')}与凶水之主<b>{lead?.name??'九婴'}</b>趁乱为害人间。大羿受命持弓下界，一路除害。羽林大会全体弟子听令：随羿出征，先破五害，再斩九婴于凶水之上！九婴伏诛之后，空中金乌犹在——射日之战，开弓无悔。</p>
   <ol className="raid-story-steps">

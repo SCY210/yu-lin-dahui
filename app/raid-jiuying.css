@@ -111,3 +111,7 @@
 .raid-story-jy .raid-story-cast .pet-mark-ring{width:36px;height:36px}
 .raid-story-jy .raid-story-lead{transform:scale(1.5);margin:0 12px 0 14px}
 .raid-story-jy .raid-story-steps li{padding-top:5px;padding-bottom:5px}
+/* 开场弹窗的一屏要点 */
+.raid-story-points{margin:0;padding:0 0 0 2px;list-style:none;display:grid;gap:4px}
+.raid-story-points li{position:relative;padding:5px 8px 5px 22px;border-radius:9px;background:rgb(255 255 255/.1);font-size:13px;line-height:1.45}
+.raid-story-points li::before{content:'';position:absolute;left:9px;top:11px;width:6px;height:6px;border-radius:50%;background:#ffd36b}
