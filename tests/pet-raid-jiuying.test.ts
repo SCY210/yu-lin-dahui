@@ -395,3 +395,14 @@ test('宗主可开关「出手次数和斗法共用」：默认关、不占出�
  assert.throws(()=>hit(s,1,b.end+2),/出征次数（和斗法共用）用完了/);
  assert.throws(()=>petRaidEdit(s,acct(s,0),{tune:{shareSorties:2}},b.end+3));
 });
+
+test('宗主改首领气血上限：没开打的换成新满血，正在打的保留已打掉的；倒下的和射日不能改；防御倍数能调到 20',()=>{
+ const s=fixture(2),r=start(s);r.bosses[0].hp=r.bosses[0].max-1000;
+ petRaidEdit(s,acct(s,0),{maxHp:{'0':2000000,'3':2400000}},now);
+ assert.equal(r.bosses[0].max,2000000);assert.equal(r.bosses[0].hp,1999000,'保留已经打掉的 1000');
+ assert.equal(r.bosses[3].max,2400000);assert.equal(r.bosses[3].hp,2400000);
+ assert.throws(()=>petRaidEdit(s,acct(s,0),{maxHp:{'6':5}},now),/不能改气血上限/);
+ assert.throws(()=>petRaidEdit(s,acct(s,1),{maxHp:{'3':5}},now));
+ petRaidEdit(s,acct(s,0),{guardianGuard:15},now);assert.equal(r.bosses[1].guard,15);
+ assert.equal(jiuyingStages.find(x=>x.id==='yayu')!.hp,2400000);
+});

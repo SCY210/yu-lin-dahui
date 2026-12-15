@@ -254,12 +254,12 @@ test('raidDue 只在可能有结果时才放行完整试跑，从不漏掉一场
 });
 
 // 2026-12-11 宗主：护法和白泽的防御倍数可以实时调；正在打的那一场照开打时的打完，下一场起按新的
-test('宗主实时调护法和白泽的防御倍数：只管没倒下的，已经开打的那一场不变；只有宗主能调，范围 0.5–10',()=>{
+test('宗主实时调护法和白泽的防御倍数：只管没倒下的，已经开打的那一场不变；只有宗主能调，范围 0.5–20（2026-12-15 宗主从 10 放宽）',()=>{
  const s=fixture();petRaidStart(s,acct(s,0),{endAt:end},now,cast);const r=s.settings.petRaid!;
  const before=hit(s,1,now),defBefore=before.boss.defense!;
  assert.throws(()=>petRaidEdit(s,acct(s,2),{bossGuard:5},now+1000));
  assert.throws(()=>petRaidEdit(s,acct(s,0),{guardianGuard:0.2},now+1000));
- assert.throws(()=>petRaidEdit(s,acct(s,0),{bossGuard:11},now+1000));
+ assert.throws(()=>petRaidEdit(s,acct(s,0),{bossGuard:21},now+1000));
  petRaidEdit(s,acct(s,0),{guardianGuard:2.04,bossGuard:5},now+1000);
  assert.deepEqual(r.bosses.map(b=>b.guard),[2,2,2,5],'rounded to one decimal');
  assert.equal(r.live[0].boss.defense,defBefore,'the go already on keeps its defence');

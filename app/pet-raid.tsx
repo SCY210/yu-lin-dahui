@@ -256,9 +256,14 @@ function OwnerTools({raid:r,boss,hp,open,busy}:{raid:Raid;boss:Raid['bosses'][nu
  return <div className="pet-actions">
   <button type="button" className="secondary" disabled={busy} onClick={()=>open('修改结束时间','petRaidEdit',{endAt},
    [{key:'endAt',label:'结束时间',type:'datetime-local'}],x=>({endAt:epoch(String(x.endAt))}),'改了马上生效。时间已经到了的，改到以后就重新开打。')}>宗主：修改结束时间</button>
+  {(()=>{const left=r.bosses.map((b,i)=>({b,i})).filter(({b})=>!b.down&&!b.endless);if(!left.length)return null;
+   return <button type="button" className="secondary" disabled={busy} onClick={()=>open('首领气血上限','petRaidEdit',Object.fromEntries(left.map(({b,i})=>['m'+i,b.max])),
+    left.map(({b,i})=>({key:'m'+i,label:`${b.name}的气血上限（现在 ${count(b.max)}）`,type:'number' as const})),
+    x=>{const maxHp:Record<string,number>={};for(const {b,i} of left){const v=Number(x['m'+i]);if(v!==b.max)maxHp[String(i)]=v}return Object.keys(maxHp).length?{maxHp}:{}},
+    '改了马上生效。还没开打的首领换成新的满血；正在打的保留已经打掉的部分。打倒了的和射日不能改。')}>宗主：首领气血上限</button>})()}
   <button type="button" className="secondary" disabled={busy} onClick={()=>open('调整首领战','petRaidEdit',{price:r.price,...(boss.endless?{}:{hp}),...(guardiansLeft?{guardianGuard}:{}),bossGuard,bossHit,atk:r.atk},
    [{key:'price',label:'每次出手的灵兽币',type:'number'},...(boss.endless?[]:[{key:'hp',label:`${boss.name}剩下的气血（上限 ${count(boss.max)}）`,type:'number'} as const]),
-    ...(guardiansLeft?[{key:'guardianGuard',label:`${harm}的防御倍数（0.5–10）`,type:'number'} as const]:[]),{key:'bossGuard',label:`${r.jiuying?'九婴和金乌':r.bosses[r.bosses.length-1].name}的防御倍数（0.5–10）`,type:'number'},{key:'bossHit',label:'首领的伤害倍数（还没倒下的都改，0.1–10）',type:'number'},{key:'atk',label:'球友灵宠的攻击加成倍数（0.5–10）',type:'number'}],
+    ...(guardiansLeft?[{key:'guardianGuard',label:`${harm}的防御倍数（0.5–20）`,type:'number'} as const]:[]),{key:'bossGuard',label:`${r.jiuying?'九婴和金乌':r.bosses[r.bosses.length-1].name}的防御倍数（0.5–20）`,type:'number'},{key:'bossHit',label:'首领的伤害倍数（还没倒下的都改，0.1–10）',type:'number'},{key:'atk',label:'球友灵宠的攻击加成倍数（0.5–10）',type:'number'}],
    x=>({...(Number(x.price)!==r.price?{price:Number(x.price)}:{}),...(!boss.endless&&Number(x.hp)!==hp?{hp:Number(x.hp)}:{}),
     ...(guardiansLeft&&Number(x.guardianGuard)!==guardianGuard?{guardianGuard:Number(x.guardianGuard)}:{}),...(Number(x.bossGuard)!==bossGuard?{bossGuard:Number(x.bossGuard)}:{}),...(Number(x.bossHit)!==bossHit?{bossHit:Number(x.bossHit)}:{}),...(Number(x.atk)!==r.atk?{atk:Number(x.atk)}:{})}),
    '改了马上生效。气血不改就照现在实时的算。防御、伤害和攻击倍数从下一场出手起生效，正在打的那一场照开打时的打完。')}>宗主：调整首领战</button>

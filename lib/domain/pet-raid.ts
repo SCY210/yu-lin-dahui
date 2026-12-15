@@ -72,6 +72,8 @@ const id=z.string().min(1).max(80),requestId=z.string().uuid(),hp=z.number().int
 export const petRaidStartInput=z.object({event:z.enum(raidEventIds).optional(),endAt:z.number().int(),price:z.number().int().min(0).max(1000).optional(),guardianHp:hp.optional(),bossHp:hp.optional()}).strict();
 /** 防御倍数（2026-12-11 宗主可以实时调）：0.5–10 倍，按一位小数算。 */
 const guard=z.number().min(0.5).max(10).transform(x=>Math.round(x*10)/10);
+/** 首领的防御倍数可以调到 20（2026-12-15 宗主：防御再加点） */
+const bossGuardInput=z.number().min(0.5).max(20).transform(x=>Math.round(x*10)/10);
 const coin=z.number().int().min(0).max(10000);
 /** 奖励（2026-12-11 宗主可以改）：从第 1 名起最多 50 个名次的灵兽币，之后每人一样多；护法灵蛋、白泽灵蛋（2026-12-12）各是第几名到第几名，
  * 都是 0 就不发，两段不能重叠（petRaidEdit 查，旧页面不带白泽灵蛋的名次）。 */
@@ -88,7 +90,7 @@ const tuneInput=z.object({fengxiPer:z.number().min(0).max(2),fengxiFloor:z.numbe
  milestones:z.array(z.number().int().min(1).max(100000000)).max(10),milestoneCoins:z.array(coin).max(10),stageCoins:coin,stageEggs:z.number().int().min(0).max(10),
  lotteryMerit:z.number().int().min(0).max(100000000),sunLottery:z.number().int().min(0).max(10)}).partial().strict()
  .refine(t=>!t.milestones||t.milestones.every((x,i)=>i===0||x>t.milestones![i-1]),{message:'功勋里程碑要从小到大'});
-export const petRaidEditInput=z.object({endAt:z.number().int().optional(),price:z.number().int().min(0).max(1000).optional(),hp:hp.optional(),guardianGuard:guard.optional(),bossGuard:guard.optional(),/** 首领的伤害倍数（2026-12-15 宗主：还没倒下的都改成这个） */bossHit:z.number().min(0.1).max(10).optional(),/** 收回保底功勋（2026-12-15 宗主：之前保底太高） */floorBack:z.literal(true).optional(),atk:guard.optional(),reward:rewardInput.optional(),
+export const petRaidEditInput=z.object({endAt:z.number().int().optional(),price:z.number().int().min(0).max(1000).optional(),hp:hp.optional(),guardianGuard:bossGuardInput.optional(),bossGuard:bossGuardInput.optional(),/** 各关首领的气血上限（2026-12-15 宗主可改）：键是第几关（从 0 起） */maxHp:z.record(z.string().regex(/^\d+$/),hp).optional(),/** 首领的伤害倍数（2026-12-15 宗主：还没倒下的都改成这个） */bossHit:z.number().min(0.1).max(10).optional(),/** 收回保底功勋（2026-12-15 宗主：之前保底太高） */floorBack:z.literal(true).optional(),atk:guard.optional(),reward:rewardInput.optional(),
  /** 九婴活动的规则数字 */tune:tuneInput.optional(),
  /** 取消（on）或恢复某位参战球友的排名资格 */exclude:z.object({playerId:id,on:z.boolean()}).strict().optional(),
  /** 撤回某位球友打在现在这位首领身上的伤害：首领加回这么多气血，他的伤害扣掉这么多 */revoke:z.object({playerId:id,amount:hp}).strict().optional()}).strict();
@@ -337,6 +339,11 @@ export function petRaidEdit(s:State,a:Account,input:unknown,now:number){
  if((c.hp!==undefined||c.revoke)&&r.bosses[r.stage].endless)fail('射日没有血条，不能改气血');
  if(c.endAt!==undefined)r.endAt=endTime(c.endAt,now);
  if(c.price!==undefined)r.price=c.price;
+ // 气血上限：还没开打的整条换成新的；正在打的保留已经打掉的部分（新上限 − 已打掉，至少 1）；倒下的和射日不改
+ if(c.maxHp)for(const [k,max] of Object.entries(c.maxHp)){
+  const b=r.bosses[Number(k)];if(!b)fail('没有这一关');if(b.downAt!==undefined||b.endless)fail(`${b.name}不能改气血上限`);
+  b.hp=b.hp>=b.max?max:Math.max(1,max-(b.max-b.hp));b.max=max;
+ }
  if(c.hp!==undefined){const b=r.bosses[r.stage];b.hp=Math.min(c.hp,b.max)}
  // 防御：只管还没被打倒的；已经开打的那一场照它开打时的防御打完，下一场起按新的（九婴活动：五害按护法的，九婴和金乌按首领的）
  for(const b of r.bosses)if(b.downAt===undefined){const g=b.role==='首领'||b.role==='射日'?c.bossGuard:c.guardianGuard;if(g!==undefined)b.guard=g}

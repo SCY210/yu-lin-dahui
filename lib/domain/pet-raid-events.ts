@@ -26,16 +26,16 @@ export const jiuyingStages:readonly JiuyingStage[]=[
  {id:'fengxi',name:'封豨',role:'五害',mech:'fengxi',level:100,boost:1,guard:4,hp:650000,aoe:4,aoeName:'山崩冲撞'},
  {id:'dafeng',name:'大风',role:'五害',mech:'dafeng',level:100,boost:1,guard:1,hp:500000,aoe:3,aoeName:'摧屋狂风'},
  {id:'xiushe',name:'修蛇',role:'五害',mech:'xiushe',level:100,boost:1,guard:1.2,hp:1150000,aoe:4,aoeName:'巨尾横扫'},
- {id:'yayu',name:'猰貐',role:'五害',mech:'yayu',level:100,boost:1.05,guard:1,hp:800000,aoe:4,aoeName:'烈焰践踏'},
- {id:'zaochi',name:'凿齿',role:'五害',mech:'zaochi',level:100,boost:1.05,guard:1,hp:400000,aoe:4,aoeName:'雷霆震地'},
- {id:'jiuying',name:'九婴',role:'首领',mech:'jiuying',level:100,boost:1.25,guard:1.5,hp:1500000,aoe:3,aoeName:'九首吐息'},
+ {id:'yayu',name:'猰貐',role:'五害',mech:'yayu',level:100,boost:1.05,guard:1.5,hp:2400000,aoe:4,aoeName:'烈焰践踏'},
+ {id:'zaochi',name:'凿齿',role:'五害',mech:'zaochi',level:100,boost:1.05,guard:1.5,hp:1200000,aoe:4,aoeName:'雷霆震地'},
+ {id:'jiuying',name:'九婴',role:'首领',mech:'jiuying',level:100,boost:1.25,guard:2,hp:4500000,aoe:3,aoeName:'九首吐息'},
  {id:'jinwu',name:'金乌',role:'射日',mech:'sun',level:100,boost:1.25,guard:1,aoe:3,aoeName:'金乌焚天'},
 ];
 export const jiuyingLeadIndex=jiuyingStages.findIndex(x=>x.role==='首领');
 /** 开启时的默认气血在各关的 hp：按八只凶水灵宠的真实数值和线上练度模拟（2026-12-15），冷淡出手量约 150 次/天时五害各约大半天、
  * 九婴约 2.5 天；各关难度不同，所以气血不一样。射日没有血条，金乌用一个打不完的气血（sunHp），伤害照算，气血不扣。
  * 宗主开启时可以改九婴的气血（以前的表单还能把五害统一改成 guardianHp），开打以后每一关都能实时调。 */
-export const jiuyingDefaults={price:5,bossHp:1500000,sunHp:100000000,days:7} as const;
+export const jiuyingDefaults={price:5,bossHp:4500000,sunHp:100000000,days:7} as const;
 
 /** 九婴活动的规则数字（宗主可以改，petRaidEdit 的 tune；没改过就是这些）。 */
 export type JiuyingTune={
