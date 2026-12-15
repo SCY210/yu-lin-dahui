@@ -32,13 +32,25 @@ canvas{display:block;width:100%;height:100%}
 .float.crit{font-size:23px}
 .float.skill{color:#fff6d8;text-shadow:0 1px 3px #6b4300,0 0 8px #ffbf3c;font-size:15px;letter-spacing:1px}
 .float.skill.big{font-size:19px;color:#fff;text-shadow:0 1px 3px #7a1f00,0 0 10px #ff8a3c,0 0 18px #ffd36b}
+/* 凶水 · 九婴（2026-12-15，ev=jiuying）：凶水的天色，射日是金色的天；顶上标出潮汐、凿齿的姿态、逆势加成和羿弓。昆仑不带 ev，照旧 */
+body.jy{background:radial-gradient(ellipse at 50% 16%,#dff1f4 0%,#93bccb 34%,#3f6a84 68%,#1b3349 100%)}
+body.jy.sun{background:radial-gradient(ellipse at 50% 12%,#fff6d2 0%,#ffcf73 30%,#e4843c 62%,#6e3426 100%)}
+body.jy .stages{flex-wrap:wrap}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.tags[hidden]{display:none}
+.tags span{font-size:11px;padding:1px 6px;border-radius:8px;background:rgba(255,255,255,.18)}
+.tags .bow{background:#ffd36b;color:#4a3300;font-weight:700}.tags .edge{background:#7fe0a0;color:#06310f}.tags .frenzy{background:#d9361e}
+.tags .shield{background:#9fd3ff;color:#06314f}.tags .spear{background:#ffb36b;color:#4a2300}
+.boss.endless .bar{display:none}
+.float.cut{font-size:22px;color:#fff3c8;text-shadow:0 1px 3px #7a3a00,0 0 10px #ffb84d,0 0 18px #ff7a3c}
+.float.tide{font-size:12px;color:#e8fbff;text-shadow:0 1px 3px #0c3a5a,0 0 6px #4fd0ff}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div class="hud"><div class="boss">
+<div class="hud"><div class="boss" id="bossBox">
  <div class="row"><b id="bossName"></b><span class="tag" id="bossRole"></span><span class="tag def" id="bossDef" hidden></span><span class="tag rage" id="rage" hidden></span><span class="num" id="bossNum"></span></div>
  <div class="bar"><i id="bossBar" style="width:100%"></i></div>
+ <div class="tags" id="tags" hidden></div>
  <div class="esc" id="esc" hidden></div>
  <div class="stages" id="stages"></div>
 </div></div>
@@ -61,6 +73,9 @@ canvas{display:block;width:100%;height:100%}
 const q = new URLSearchParams(location.search), bossKind = q.get('boss') || '';
 /* 白泽带三护法 (app/pet-raid.tsx): `esc` is their kinds, standing in front of the boss */
 const esc = (q.get('esc') || '').split(',').filter(Boolean);
+/* 凶水 · 九婴 (app/pet-raid.tsx)：`ev=jiuying` 换成凶水的场景，`mech` 是这一关的机制（sun 是射日）；boss 是新灵宠自己的编号 */
+const ev = q.get('ev') === 'jiuying', mech = /^[a-z]+$/.test(q.get('mech') || '') ? q.get('mech') : '';
+if (ev) { document.body.classList.add('jy'); if (mech === 'sun') document.body.classList.add('sun'); }
 const team = (q.get('team') || '').split(',').filter(Boolean).map(x => { const [kind, stage] = x.split(':'); return { kind, stage: stage || 'adult' }; });
 const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e) {} };
 if (!/^[a-z]+$/.test(bossKind) || !team.length || team.length > 20 || !team.every(t => /^(?:[a-z]+|starDeer)$/.test(t.kind) && ['baby', 'adult', 'ascend'].includes(t.stage)) || esc.length > 3 || !esc.every(k => /^[a-z]+$/.test(k))) { toParent({ type: 'raid:error' }); return; }
@@ -80,16 +95,21 @@ async function start() {
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: team.length <= 6, alpha: true, powerPreference: 'low-power' }); }
   catch (e) { toParent({ type: 'raid:nowebgl' }); return; }
   renderer.setPixelRatio(window.LingMotion.ratio(team.length > 8 ? 1 : 1.5, team.length > 4 ? 1 : 1.25)); renderer.setClearColor(0, 0);
-  const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xb7cbe0, 14, 30);
+  /* 凶水：深色的石台浮在水上；射日：晒焦的赤土。昆仑（不带 ev）照旧 */
+  const theme = !ev ? null : mech === 'sun' ? { fog: 0xf0b878, plat: 0x8a6a52, rim: 0xffc75a, rune: 0xffd36b, hills: [0x9a5a3a, 0xb8734a], water: 0 }
+    : { fog: 0x7fa3b6, plat: 0x56697a, rim: 0x5fc3d8, rune: 0x4fd0ff, hills: [0x2f4a5e, 0x3d5b70], water: 0x2c6f8f };
+  const scene = new THREE.Scene(); scene.fog = new THREE.Fog(theme ? theme.fog : 0xb7cbe0, 14, 30);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x6f7f96, 0.65));
   const sun = new THREE.DirectionalLight(0xffffff, 0.65); sun.position.set(3, 8, 6); scene.add(sun);
   /* 昆仑山巅: a wide snowy platform, an ice-blue rune ring under the boss, mountains far off */
-  const plat = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 8, 0.4, 56), K.toon(0xdfe6ee)); plat.position.y = -0.2; scene.add(plat);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(7.5, 0.08, 6, 64), K.toon(0xa9c8e8)); rim.rotation.x = Math.PI / 2; scene.add(rim);
-  const rune = new THREE.Mesh(new THREE.RingGeometry(2.3, 2.55, 64), new THREE.MeshBasicMaterial({ color: 0x7fd0ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+  const plat = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 8, 0.4, 56), K.toon(theme ? theme.plat : 0xdfe6ee)); plat.position.y = -0.2; scene.add(plat);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(7.5, 0.08, 6, 64), K.toon(theme ? theme.rim : 0xa9c8e8)); rim.rotation.x = Math.PI / 2; scene.add(rim);
+  const rune = new THREE.Mesh(new THREE.RingGeometry(2.3, 2.55, 64), new THREE.MeshBasicMaterial({ color: theme ? theme.rune : 0x7fd0ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
   rune.rotation.x = -Math.PI / 2; rune.position.set(0, 0.02, -4.2); rune.scale.setScalar(1.3); scene.add(rune);
   const hills = [[-16, 6.5, 0xc4d4e6], [-12, 8.5, 0xd6e2ee], [-8, 5.2, 0xc4d4e6], [-4, 7.4, 0xd6e2ee], [0, 9, 0xc4d4e6], [4, 6.2, 0xd6e2ee], [8, 8, 0xc4d4e6], [12, 5.6, 0xd6e2ee], [16, 7.2, 0xc4d4e6]];
-  hills.forEach(([x, h, c], i) => { const m = new THREE.Mesh(new THREE.ConeGeometry(3 + (i % 3) * 0.6, h, 6), K.toon(c)); m.position.set(x, h / 2 - 1.2, -17 - (i % 2) * 3); scene.add(m); });
+  hills.forEach(([x, h, c], i) => { const m = new THREE.Mesh(new THREE.ConeGeometry(3 + (i % 3) * 0.6, h, 6), K.toon(theme ? theme.hills[i % 2] : c)); m.position.set(x, h / 2 - 1.2, -17 - (i % 2) * 3); scene.add(m); });
+  /* 凶水：石台四周一大片水 */
+  if (theme && theme.water) { const sea = new THREE.Mesh(new THREE.CircleGeometry(34, 48), new THREE.MeshBasicMaterial({ color: theme.water, transparent: true, opacity: 0.88 })); sea.rotation.x = -Math.PI / 2; sea.position.y = -0.32; scene.add(sea); }
 
   const mk = (t, height) => { const B = t.model.build(K, t.stage,t.kind==='pearlcat'?{battle:true}:undefined), root = new THREE.Group(), turn = new THREE.Group(); turn.add(B.g); root.add(turn); scene.add(root);
     B.g.updateMatrixWorld(true); const size = K.bounds(B.g).getSize(new THREE.Vector3());
@@ -128,7 +148,13 @@ async function start() {
   const setEsc = (e, hp) => { e.hp = hp; e.el.querySelector('i').style.width = Math.max(0, Math.min(100, hp / (e.max || 1) * 100)) + '%'; e.el.classList.toggle('down', hp <= 0); };
   let bossMax = 1;
   const fmt = n => Math.max(0, Math.round(n)).toLocaleString('zh-CN');
-  const setBoss = hp => { bossNum.textContent = `气血 ${fmt(hp)} / ${fmt(bossMax)}`; bossBar.style.width = Math.max(0, Math.min(100, hp / bossMax * 100)) + '%'; };
+  /* 九婴活动：`jy` 是这一关的机制（raid:init 的 boss.mech）；射日没有血条，只显示这一场的累计伤害；九婴的头跟着全宗的气血断、长 */
+  const jy = { mech: '', endless: false, start: 0, heads: null };
+  const setBoss = hp => {
+    if (jy.endless) { bossNum.textContent = `本场伤害 ${fmt(jy.start - hp)}`; return; }
+    bossNum.textContent = `气血 ${fmt(hp)} / ${fmt(bossMax)}` + (jy.heads ? ` · ${headsOf(hp)} 首` : ''); bossBar.style.width = Math.max(0, Math.min(100, hp / bossMax * 100)) + '%';
+    if (jy.heads) setHeads(hp, false);
+  };
   const setPet = (p, hp) => { p.hp = hp; const r = p.max ? hp / p.max : 0; p.el.querySelector('i').style.width = Math.max(0, Math.min(100, r * 100)) + '%'; p.el.classList.toggle('low', r > 0 && r <= 0.25); p.el.classList.toggle('down', hp <= 0); };
   const screen = v => { const p = v.clone().project(camera); return { x: (p.x + 1) / 2 * canvas.clientWidth, y: (1 - p.y) / 2 * canvas.clientHeight }; };
   function float(at, text, cls) {
@@ -149,10 +175,10 @@ async function start() {
   const play = (p, act, dur) => { p.act = act; p.t0 = clock(); p.dur = dur; };
   function flash(at, color, size) { const s = glow(color, size, 0.9); s.position.copy(at); fx(0.35, t => { s.material.opacity = 0.9 * (1 - t / 0.35); s.scale.setScalar(size * (1 + t * 2.5)); }, () => { scene.remove(s); s.material.dispose(); }); }
   /* 群攻: a ring of ice-blue light rolls out from under the boss across the platform */
-  function wave() {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), new THREE.MeshBasicMaterial({ color: 0x8fdcff, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+  function wave(color = 0x8fdcff, skyColor = 0xbfeaff) {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2; ring.position.set(0, 0.06, -4.2); scene.add(ring);
-    const sky = glow(0xbfeaff, 3.4, 0.9); sky.position.set(0, 5.4, -4.2);
+    const sky = glow(skyColor, 3.4, 0.9); sky.position.set(0, 5.4, -4.2);
     fx(0.9, t => { ring.scale.setScalar(1 + t * 10); ring.material.opacity = 0.85 * (1 - t / 0.9); sky.material.opacity = 0.9 * (1 - t / 0.9); },
       () => { scene.remove(ring); scene.remove(sky); ring.geometry.dispose(); ring.material.dispose(); sky.material.dispose(); });
   }
@@ -270,6 +296,63 @@ async function start() {
     ring.rotation.x = -Math.PI / 2; ring.position.set(at.x, 0.05, at.z); const col = G.glow(0xffe7a0, 1.4 * size, 0.6); col.position.set(at.x, 0.8 * size, at.z);
     fx(0.9, t => { ring.scale.setScalar((0.3 + t * 1.2) * size); ring.material.opacity = 0.9 * (1 - t / 0.9); col.material.opacity = 0.6 * Math.sin(t / 0.9 * Math.PI); col.scale.set(1.2 * size, (1 + t * 2) * size, 1); }, () => G.end());
   }
+  /* —— 凶水 · 九婴（2026-12-15）—— */
+  /* 群攻的颜色：九婴吐息带「（水）」「（火）」，大风是青白的狂风，金乌是金色的火；昆仑照旧冰蓝 */
+  const aoeLook = name => !jy.mech ? null : /（水）/.test(name || '') ? { ring: 0x4fa8ff, sky: 0x9fd8ff, el: '水' } : /（火）/.test(name || '') ? { ring: 0xff6a3a, sky: 0xffb08a, el: '火' }
+    : jy.mech === 'dafeng' ? { ring: 0xc8ffe0, sky: 0xe8fff0, el: '风' } : jy.mech === 'sun' ? { ring: 0xffc04a, sky: 0xffe7a0, el: '火' } : null;
+  /* 九首：还剩几个头和 lib/domain/pet-raid-events.ts 的 headsOf 一样算 */
+  const headsOf = hp => { const n = jy.heads.els.length; return hp <= 0 ? 0 : Math.min(n, Math.ceil(hp * n / bossMax - 1e-9)); };
+  /* 模型的头从左到右是水火水火…水（B.headElements）；斩的是页面给的九首（从外往里，序号大的先斩），在模型上找同一系、最靠外的头断掉，
+     同一系的没有了就断最靠外的。次序固定，头数一样画出来就一样。instant：开场、回放跳转时直接到位 */
+  function setHeads(hp, instant) {
+    const H = jy.heads, alive = headsOf(hp); if (alive === H.alive) return;
+    const m = H.model, mid = (m.length - 1) / 2, keep = m.map(() => true);
+    const order = m.map((_, i) => i).sort((a, b) => Math.abs(b - mid) - Math.abs(a - mid) || a - b);
+    for (let i = H.els.length - 1; i >= alive; i--) { let k = order.find(x => keep[x] && m[x] === H.els[i]); if (k === undefined) k = order.find(x => keep[x]); if (k !== undefined) keep[k] = false; }
+    const was = H.alive, before = H.keep; H.alive = alive; H.keep = keep;
+    boss.B.setHeads(keep, { instant });
+    if (!instant && was >= 0) {
+      if (alive < was) { float(overBoss(), '斩首！', 'cut'); keep.forEach((on, k) => { if (!on && before[k]) { const h = boss.B.heads?.[k]?.head; if (!h) return; const at = h.getWorldPosition(new THREE.Vector3());
+        flash(at, m[k] === '火' ? 0xff7a4a : 0x6fc0ff, 2.4); sparks(at, m[k] === '火' ? 0xff8a2a : 0x8fdcff, 14, 0.16, 3.4); } }); }
+      else if (alive > was) float(overBoss(), '长回一首', 'heal');
+    }
+    kick();
+  }
+  /* 修蛇缠绕：被缠的灵宠身上套几圈青黑的蛇身，救出来或倒下就散掉 */
+  function bind(p) {
+    if (!p || p.coil) return; const G = group(), rings = [0, 1, 2].map(i => { const m = G.add(new THREE.Mesh(new THREE.TorusGeometry(0.42 - i * 0.05, 0.07, 6, 28), K.toon(i % 2 ? 0x2c5a52 : 0x1f3f44)));
+      m.rotation.x = Math.PI / 2 + (i - 1) * 0.25; m.position.set(p.home.x, 0.25 + i * 0.28, p.home.z); m.scale.setScalar(0.01); return m; });
+    p.coil = G; fx(0.4, t => rings.forEach((m, i) => m.scale.setScalar(Math.max(0.01, ease(t / 0.4 - i * 0.15) * (1.4 - t)))), () => rings.forEach(m => m.scale.setScalar(1)));
+    float(overPet(p), '被缠住', 'miss');
+  }
+  function unbind(p) { if (!p || !p.coil) return; const c = p.coil; p.coil = null; sparks(chestOfPet(p), 0x8fe0c8, 10, 0.12, 2.6); c.end(); }
+  /* 猰貐吸血：每只灵宠身上飞出一团红光回到它身上 */
+  function drainFx() {
+    P.forEach((p, i) => { if (p.down) return; const G = group(), g = G.glow(0xff4a5a, 0.5, 0.9), from = chestOfPet(p), to = chestOfBoss(), v = new THREE.Vector3(), lag = i * 0.05;
+      fx(0.65 + lag, t => { const k = ease((t - lag) / 0.65); arcAt(from, to, k, 1, v); g.position.copy(v); g.material.opacity = t < lag ? 0 : 0.9; }, () => G.end()); });
+  }
+  /* 凿齿挺矛：一道金光从它身上直刺过来 */
+  function spearFx(from, to) {
+    const G = group(), tip = G.glow(0xfff2a0, 0.7, 1), tail = [0, 1, 2, 3, 4].map(i => G.glow(0xffc84a, 0.5 - i * 0.08, 0.8)), go = 0.22;
+    fx(go, t => { const k = ease(t / go); tip.position.lerpVectors(from, to, k); tail.forEach((g, i) => g.position.lerpVectors(from, to, Math.max(0, k - (i + 1) * 0.07))); }, () => { G.end(); slashFx(to, to, false, 1); });
+    return go;
+  }
+  /* 首领方的机制：缠绕、吸血、噬人、挺矛反击；我方挣脱缠绕。认得就画，返回 true */
+  function mechStep(s) {
+    if (!jy.mech || s.kind !== 'passive') return false;
+    if (s.by === 0) { if (s.name !== '挣脱缠绕') return false; const p = P[s.pet]; if (p) { unbind(p); float(overPet(p), '挣脱缠绕', 'heal'); play(p, 'cheer', 0.8); } return true; }
+    const top = new THREE.Vector3(0, 5.6, -3.6), k = (s.targets || [])[0], p = P[k];
+    if (s.name === '缠绕') { play(boss, 'cast', 0.7); float(top, '缠绕', 'skill big'); bind(p); return true; }
+    if (s.name === '吸血') { play(boss, 'cast', 0.6); drainFx(); setTimeout(() => { healFx(chestOfBoss(), 2.4); float(overBoss(), '吸血 +' + fmt(s.heal || 0), 'heal'); }, 600); return true; }
+    if (s.name === '噬人') { play(boss, 'cast', 1); float(top, '噬人', 'skill big'); flash(chestOfBoss(), 0xff3a2a, 7);
+      if (!jy.rage) { jy.rage = glow(0xff3a2a, 7, 0.32); jy.rage.position.copy(chestOfBoss()); addTag('噬人', 'frenzy'); } return true; }
+    if (s.name === '挺矛反击') { play(boss, 'lunge', 0.6); float(top, '挺矛反击', 'skill big');
+      if (p) { const land = spearFx(chestOfBoss(), chestOfPet(p)); (s.hits || []).forEach((h, i) => setTimeout(() => showHit(boss, p, h), land * 1000 + i * 120)); } return true; }
+    return false;
+  }
+  const tagsEl = $('tags');
+  function addTag(text, cls, color) { const t = document.createElement('span'); t.textContent = text; if (cls) t.className = cls; if (color) t.style.background = color; tagsEl.appendChild(t); tagsEl.hidden = false; }
+  const tideColor = { 水: '#2f7fd6', 火: '#e0532f', 风: '#2fa87a', 土: '#b07a2e', 雷: '#c99a00' };
   // 单体失手标在出招者身上。群攻分目标判定，各自标明首领失手或目标闪避。
   function showHit(actor,target,h,aoe=false) {
     const over=p=>p===boss||E.includes(p)?overFoe(p):overPet(p);
@@ -308,13 +391,15 @@ async function start() {
   /* one step from app/pet-raid.tsx: who moved, who got hit, everyone's 气血 after */
   function step(s) {
     const t = s.hp || { team: [], boss: 0 };
-    if (s.by === 0) {
+    if (mechStep(s)) {}
+    else if (s.by === 0) {
       const p = P[s.pet];if(p)p.skill=s.move;
       if (p && s.kind === 'burn') { float(overPet(p), (s.name || '灼烧') + ' -' + s.burn, 'aoe'); play(p, 'hurt', 0.4); }
       else if (p && s.kind === 'skip') { float(overPet(p), s.note || '动弹不得', 'miss'); play(p, 'hurt', 0.4); }
       else if (p) {
         const hits = s.hits || [];
         if (s.name) float(overPet(p).setY(1.9), s.name, 'skill' + (s.big ? ' big' : ''));
+        if (jy.mech && /潮汐弱点/.test(s.note || '')) float(overPet(p).setY(2.4), '潮汐 ×' + ((s.note.match(/×([\d.]+)/) || [])[1] || '1.5'), 'tide');
         play(p, s.kind==='passive' ? 'buff' : hits.length ? 'cast' : 'cheer', 0.7);
         const u=foeOf(s.target),art=spiritArt(s,p,chestOfPet(p),chestOfFoe(u),hits.length&&u===boss?1.65:1);
         if (hits.length) { const land = art?.land ?? fxOf(s.el)(chestOfPet(p), chestOfFoe(u), !!s.big, u === boss ? 2.2 : 1.3);
@@ -327,7 +412,11 @@ async function start() {
       if (s.kind === 'burn') { float(overFoe(u), (s.name || '灼烧') + ' -' + s.burn, 'aoe'); play(u, 'hurt', 0.4); }
       else if (s.kind === 'skip') float(overFoe(u), s.note || '动弹不得', 'miss');
       else if (s.kind === 'aoe') {
-        play(boss, 'cast', 1); wave(); if (s.name) float(new THREE.Vector3(0, 5.6, -3.6), s.name, 'skill big');
+        const look = aoeLook(s.name);
+        play(boss, 'cast', 1); if (look) wave(look.ring, look.sky); else wave(); if (s.name) float(new THREE.Vector3(0, 5.6, -3.6), s.name, 'skill big');
+        /* 九婴吐息：水是一串水球，火是火球，从首领飞向每一只灵宠 */
+        if (look && (look.el === '水' || look.el === '火') && jy.mech === 'jiuying') (s.targets || []).forEach(k => { const p = P[k]; if (p) skillFx[look.el](chestOfBoss(), chestOfPet(p), false, 1); });
+        if (jy.mech && /打乱/.test(s.note || '')) float(new THREE.Vector3(0, 4.9, -2.4), '出手顺序被打乱', 'skill');
         (s.targets || []).forEach((k, i) => { const p = P[k], h = (s.hits || [])[i]; if (!p || !h) return;
           setTimeout(()=>showHit(boss,p,h,true),250+p.home.distanceTo(boss.home)*45); });
       } else {
@@ -351,7 +440,7 @@ async function start() {
       },560);
     }
     // once down (raid:boss, someone else's blow) it stays down
-    setTimeout(() => { if (!boss.down) { setBoss(t.boss); boss.down = t.boss <= 0; } P.forEach((p, i) => { if (t.team[i] !== undefined) { setPet(p, t.team[i]); p.down = t.team[i] <= 0; } });
+    setTimeout(() => { if (!boss.down) { setBoss(t.boss); boss.down = t.boss <= 0; } P.forEach((p, i) => { if (t.team[i] !== undefined) { setPet(p, t.team[i]); p.down = t.team[i] <= 0; if (p.down && p.coil) unbind(p); } });
       E.forEach((e, i) => { const h = (t.escorts || [])[i]; if (h !== undefined) { setEsc(e, h); e.down = h <= 0; } }); }, s.kind === 'aoe' ? 600 : 300);
     kick();
   }
@@ -360,8 +449,17 @@ async function start() {
     const d = e.data;
     if (d.type === 'raid:init') {
       bossMax = d.boss.max || 1; $('bossName').textContent = d.boss.name || ''; $('bossRole').textContent = d.boss.role || '首领';
+      /* 九婴活动这一场开打时的样子（app/pet-raid.tsx jiuyingLook）；昆仑没有这些 */
+      if (d.boss.mech) {
+        jy.mech = String(d.boss.mech); jy.endless = !!d.boss.endless; jy.start = d.boss.start ?? d.boss.hp; $('bossBox').classList.toggle('endless', jy.endless);
+        tagsEl.innerHTML = ''; tagsEl.hidden = true;
+        (d.boss.tags || []).forEach(x => { const t = String(x), el = t.startsWith('潮汐 ') ? t.slice(3, 4) : '';
+          addTag(t, t.startsWith('羿弓') ? 'bow' : t.startsWith('逆势') ? 'edge' : t === '举盾' ? 'shield' : t === '挺矛' ? 'spear' : '', tideColor[el]); });
+        const B = boss.B, list = Array.isArray(d.boss.heads) ? d.boss.heads.map(String) : null;
+        if (list && typeof B.setHeads === 'function' && (B.headElements || []).length) jy.heads = { els: list, model: B.headElements.slice(), alive: -1, keep: B.headElements.map(() => true) };
+      }
       const def = $('bossDef'); def.hidden = !(d.boss.guard && d.boss.guard !== 1); def.textContent = '防御 ×' + d.boss.guard;
-      setBoss(d.boss.hp);
+      if (jy.heads) setHeads(d.boss.hp, true); setBoss(d.boss.hp);
       $('stages').innerHTML = ''; (d.stages || []).forEach(x => { const s = document.createElement('span'); s.className = x.done ? 'done' : x.now ? 'now' : ''; s.textContent = x.name; $('stages').appendChild(s); });
       if (d.note) { const s = document.createElement('span'); s.style.marginLeft = 'auto'; s.textContent = d.note; $('stages').appendChild(s); }
       E.forEach((e, i) => { const x = (d.escorts || [])[i] || {}; e.max = x.max || 1; e.el.querySelector('span').textContent = '护法 ' + (x.name || ''); setEsc(e, x.hp ?? e.max); e.down = (x.hp ?? 1) <= 0; });

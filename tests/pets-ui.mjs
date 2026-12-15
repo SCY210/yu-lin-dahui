@@ -577,7 +577,10 @@ try{
 /* 模型缓存：三个页面引用模型和 kit.js 时带同一个版本号，改模型时一起改，手机就不会用一小时内的旧模型 */
 {
   const {readFileSync}=await import('node:fs');
-  const versions=['stage','desk','arena'].map(f=>[...readFileSync(`public/lingchong/${f}.html`,'utf8').matchAll(/(?:kit|glb-pets|pets\/[a-z]+|')\.js\?v=(\w+)/g)].map(m=>m[1]));
+  // 凶水八宠（2026-12-15）的新模型单独用 20261215xiong1，其余仍共用一个版本号
+  const xiong=/pets\/(?:fengxi|dafeng|xiushe|yayu|zaochi|jiuying|jinwu|tiangou)\.js\?v=(\w+)/g;
+  assert.deepEqual([...new Set([...readFileSync('public/lingchong/stage.html','utf8').matchAll(xiong)].map(m=>m[1]))],['20261215xiong1']);
+  const versions=['stage','desk','arena'].map(f=>[...readFileSync(`public/lingchong/${f}.html`,'utf8').replace(xiong,'').matchAll(/(?:kit|glb-pets|pets\/[a-z]+|')\.js\?v=(\w+)/g)].map(m=>m[1]));
   // 按以下正则统计小写种类脚本和两项公共依赖；山海仅在对应形态需要时按需加载。
   assert.equal(versions[0].length,31);assert.equal(versions[1].length,3);assert.equal(versions[2].length,3);
   assert.equal(new Set(versions.flat()).size,1);

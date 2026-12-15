@@ -7,6 +7,7 @@ import type {ClubData} from '../lib/contracts/club';
 import {petCatalog,isPetKind,petMaxLevel,petStageNames} from '../lib/domain/pet-catalog';
 import {battleInfo as petInfo,isTrialKind,practiceBeasts} from '../lib/domain/pet-trial';
 import {feifeiTrait,feifeiTactic} from '../lib/domain/pet-feifei';
+import {isXiongshui,xiongshuiTraits} from '../lib/domain/pet-xiongshui';
 import {isMyth,mythTraits} from '../lib/domain/pet-myths';
 import {artInfo,artSlots,snapshotSkills,battleElementLabel,battleRulesVersion,isArt,loadoutSize,petMaxHp,skillEffectId,skillLevelNote,skillMaxLevel,type SkillId,type FightStage} from '../lib/domain/pet-battle-rules';
 import {isNature,natureIds,petNatures} from '../lib/domain/pet-natures';
@@ -243,6 +244,7 @@ export default function PetPractice(props:Props){
    {pet.kind==='arceus'&&<PlateGuide stage={pet.stage} moves={pet.moves} studio={visibleStudio}/>}
    {pet.kind==='moon'&&<p className="pet-note"><b>月相</b>　{moonGuide(pet.stage,pet.moves,snapshotSkills('moon',pet.stage,[],visibleStudio))}</p>}
    {pet.kind==='feifei'&&<p className="pet-note"><b>寄忧</b>　{feifeiTrait} {feifeiTactic}</p>}
+   {isXiongshui(pet.kind)&&<p className="pet-note"><b>凶水被动</b>　{xiongshuiTraits[pet.kind]}</p>}
    {(pet.practiceMyth||isTrialKind(pet.kind))&&isMyth(pet.kind)&&<p className="pet-note"><b>{mythTraits[pet.kind].name}</b>　{mythTraits[pet.kind].effect} {mythTraits[pet.kind].counter}
     {!isTrialKind(pet.kind)&&' 想用原招，可从「图鉴试用」选同名灵宠。'}</p>}
    <div className="practice-stats">

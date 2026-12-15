@@ -5,6 +5,7 @@ import './pet-skills.css';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {feifeiTrait,feifeiTactic} from '../lib/domain/pet-feifei';
+import {isXiongshui,xiongshuiTraits} from '../lib/domain/pet-xiongshui';
 import {ItemIcon} from './pet-items';
 import {moonGuide} from '../lib/domain/pet-moon-phase';
 import {PlateGuide} from './pet-plates';
@@ -147,7 +148,7 @@ function SkillBook({pet,learning,open,busy}:Props){
     <span>{label}</span><small>{short?'还差 '+(cost-held)+' 颗':cost+' 颗'}</small>
    </button>;
  };
- const special=kind==='pearlcat'?'珠影回爪':kind==='moon'?'月相':kind==='arceus'?'五方创世碑':kind==='feifei'?'寄忧':kind==='baize'?'白泽图':kind==='axolotl'?'透明':kind==='puni'?'七道魂印':'';
+ const special=kind==='pearlcat'?'珠影回爪':kind==='moon'?'月相':kind==='arceus'?'五方创世碑':kind==='feifei'?'寄忧':kind==='baize'?'白泽图':kind==='axolotl'?'透明':kind==='puni'?'七道魂印':isXiongshui(kind)?'凶水被动':'';
  const heldArts=equipped.filter(isArt).length;
  const renderArt=(id:ArtId)=>{
   const art=artInfo(id,studio)!,rule=isScroll(id)?undefined:crafted(id)?studio?.arts[id]:studio?.edits[editKey('art',id)];
@@ -182,6 +183,7 @@ function SkillBook({pet,learning,open,busy}:Props){
   {pet.kind==='arceus'&&<PlateGuide stage={stage} moves={mine?.carried} studio={studio}/>}
   {pet.kind==='pearlcat'&&<><p className="pet-note">{pearlTrait}</p><p className="pet-note">被动不占招式位。{pearlLimits}</p></>}
   {pet.kind==='moon'&&<p className="pet-note">{moonGuide(stage,mine?.carried??now.map(m=>m.id),native)}</p>}
+  {isXiongshui(pet.kind)&&<p className="pet-note">{xiongshuiTraits[pet.kind]}</p>}
   {pet.kind==='feifei'&&<div aria-label="忘忧朏朏的尾护和忧值"><h4>寄忧 · 被动</h4>
    <p className="pet-note">{feifeiTrait}</p>
    <p className="pet-note">{feifeiTactic}</p></div>}

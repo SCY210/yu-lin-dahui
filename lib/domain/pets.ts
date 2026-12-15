@@ -65,8 +65,8 @@ export const pokeEggPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPric
 /** The 昆仑灵蛋 price the owner set, or the default. */
 export const kunlunEggPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.kunlunEgg??petKunlunEggPrice;
 /** 昆仑灵蛋在宝阁上架了没有：有过一场首领战，而且已经结束（打赢、宗主结束或时间到）。和 lib/domain/pet-raid.ts 的 raidOver 一样，
- * 不从那里引入，因为 pet-raid.ts 引入了这个文件。 */
-export const kunlunEggOpen=(s:Pick<State,'settings'>,now:number)=>{const r=s.settings.petRaid;return !!r&&(!!r.wonAt||!!r.stoppedAt||now>=r.endAt)};
+ * 不从那里引入，因为 pet-raid.ts 引入了这个文件。之后开的别的活动（凶水 · 九婴，2026-12-15）在昆仑那场之后，昆仑灵蛋照常上架。 */
+export const kunlunEggOpen=(s:Pick<State,'settings'>,now:number)=>{const r=s.settings.petRaid;return !!r&&(r.event==='jiuying'||!!r.wonAt||!!r.stoppedAt||now>=r.endAt)};
 /** 宝阁灵蛋: name, price and odds. */
 export const eggOf=(s:Pick<State,'settings'>,egg:PetEggKind)=>egg==='shanhai'?{name:'山海灵蛋',price:petShanhaiEggPrice,odds:petShanhaiEggOdds}:egg==='poke'?{name:'宝可梦灵蛋',price:pokeEggPriceOf(s),odds:petPokeEggOdds}:egg==='kunlun'?{name:'昆仑灵蛋',price:kunlunEggPriceOf(s),odds:petKunlunEggOdds}:{name:'灵蛋',price:eggPriceOf(s),odds:petEggOdds};
 /** Which 宝阁灵蛋 a kind comes out of, for an egg bought before its price was kept. */

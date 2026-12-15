@@ -45,6 +45,15 @@ export const petCatalog=[
  {id:'chaoling',label:'潮铃水豚',name:'潮铃',element:'水',pool:'gift'},
  {id:'darkfox',label:'玄曜九尾',name:'玄曜',element:'火',pool:'gift'},
  {id:'pearlcat',label:'珍珠灵猫',name:'珠珠',element:'水',pool:'gift'},
+ // 凶水八宠（2026-12-15 宗主）：首领战「凶水 · 九婴」的奖励，宗主不能单独赠送（xiongshuiPetKinds）。
+ {id:'fengxi',label:'封豨',name:'石墩',element:'土',pool:'gift'},
+ {id:'dafeng',label:'大风',name:'阿飙',element:'风',pool:'gift'},
+ {id:'xiushe',label:'修蛇',name:'巴巴',element:'水',pool:'gift'},
+ {id:'yayu',label:'猰貐',name:'赤面',element:'火',pool:'gift'},
+ {id:'zaochi',label:'凿齿',name:'阿凿',element:'雷',pool:'gift'},
+ {id:'jiuying',label:'九婴',name:'九九',element:'水火',pool:'gift'},
+ {id:'jinwu',label:'金乌',name:'阳阳',element:'火',pool:'gift'},
+ {id:'tiangou',label:'天狗',name:'月饼',element:'风',pool:'gift'},
 ] as const;
 export type PetKind=typeof petCatalog[number]['id'];
 /** 战斗品级与获得途径分开，调整品级不改变蛋池和亲密曲线。 */
@@ -58,6 +67,7 @@ export const petGrade:Record<PetKind,PetGrade>={
  dragon:'红',phoenix:'红',qilin:'红',tiger:'红',turtle:'红',kun:'红',starDeer:'红',chaoling:'红',pearlcat:'红',
  darkfox:'金',feifei:'金',feiyue:'金',baize:'金',fuzhu:'金',bifang:'金',dijiang:'金',
  arceus:'传说',puni:'传说',
+ fengxi:'红',dafeng:'红',xiushe:'红',yayu:'红',zaochi:'红',jiuying:'金',jinwu:'金',tiangou:'红',
  qinglong:'金',zhuque:'金',zhulong:'金',qiongqi:'金',taowu:'红',taotie:'金',xiezhi:'红',pixiu:'金',
 };
 /** 稀有度（2026-12-14 宗主：按稀有度分四级，只代表获取难度，不代表强度）：只用于显示，不进斗法、蛋池和亲密曲线。
@@ -70,6 +80,7 @@ export const petRarity:Record<PetKind,PetRarity>={
  dragon:'SR',phoenix:'SR',qilin:'SR',tiger:'SR',turtle:'SR',kun:'SR',fairy:'SR',psyduck:'SR',pikachu:'SR',wolf:'SR',panda:'SR',leopard:'SR',
  qinglong:'SSR',zhuque:'SSR',zhulong:'SSR',qiongqi:'SSR',taowu:'SSR',taotie:'SSR',xiezhi:'SSR',pixiu:'SSR',fuzhu:'SSR',bifang:'SSR',dijiang:'SSR',feiyue:'SSR',
  axolotl:'SP',duck:'SP',moon:'SP',arceus:'SP',baize:'SP',puni:'SP',starDeer:'SP',feifei:'SP',chaoling:'SP',darkfox:'SP',pearlcat:'SP',
+ fengxi:'SR',dafeng:'SR',xiushe:'SR',yayu:'SR',zaochi:'SR',tiangou:'SR',jiuying:'SP',jinwu:'SP',
 };
 export const petRarityNote='稀有度 R、SR、SSR、SP 只代表获取难度，不代表强度。';
 /** 允许持有的正式种类。抽取和宗主赠蛋仍由各自的清单约束。 */
@@ -92,8 +103,11 @@ export const petPokeEggPrice=100;
  * 首领战结束以后宝阁才卖昆仑灵蛋。不进免费领取、灵蛋和宝可梦灵蛋，宗主也不能单独赠送。 */
 export const petRaidKinds:PetKind[]=['wolf','panda','leopard','baize'];
 export const isRaidPet=(kind:string)=>(petRaidKinds as string[]).includes(kind);
+/** 凶水八宠（2026-12-15）：和昆仑四灵一样只从首领战「凶水 · 九婴」得到，宗主不能单独赠送，也不进任何灵蛋。 */
+export const xiongshuiPetKinds:PetKind[]=['fengxi','dafeng','xiushe','yayu','zaochi','jiuying','jinwu','tiangou'];
+export const isXiongshuiPet=(kind:string)=>(xiongshuiPetKinds as string[]).includes(kind);
 /** 宗主可以手动选择的灵蛋；与是否已有同种无关。 */
-export const manualGiftKind=(kind:PetKind)=>!isRaidPet(kind)&&!isExclusivePet(kind)&&!isShanhaiKind(kind);
+export const manualGiftKind=(kind:PetKind)=>!isRaidPet(kind)&&!isXiongshuiPet(kind)&&!isExclusivePet(kind)&&!isShanhaiKind(kind);
 /** 昆仑灵蛋（2026-12-11 宗主定）：首领战结束以后（不论打没打赢）宝阁才上架，默认 100 灵兽币一颗，霜月白狼、竹灵熊猫、踏雪灵豹各 33%，昆仑白泽 1%。 */
 export const petKunlunRare={kind:'baize' as PetKind,chance:0.01};
 export const petKunlunEggOdds:{kind:PetKind;chance:number}[]=petRaidKinds.map(kind=>({kind,chance:kind===petKunlunRare.kind?petKunlunRare.chance:(1-petKunlunRare.chance)/(petRaidKinds.length-1)}));

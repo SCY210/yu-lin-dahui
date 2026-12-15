@@ -16,3 +16,10 @@
 .raid-banner-row .raid-banner{flex:1;min-width:0;margin:0}
 .raid-banner-hide{display:grid;place-items:center;flex:none;width:36px;padding:0;border:1px solid color-mix(in srgb,#2f6fb3 30%,transparent);border-radius:10px;background:var(--card);color:var(--muted-foreground);cursor:pointer}
 .raid-banner-hide:hover,.raid-banner-hide:focus-visible{color:var(--foreground);outline:2px solid #2f6fb3;outline-offset:1px}
+/* 凶水 · 九婴（2026-12-15）：深青色；羿弓开弦时整条换成金色、慢慢闪，这就是全宗广播 */
+.raid-banner.raid-banner-jy{--raid:#1d6a86;background:linear-gradient(90deg,color-mix(in srgb,#5fc3d8 26%,var(--card)),var(--card))}
+.raid-banner.raid-banner-bow{--raid:#c77a00;border-width:2px;background:linear-gradient(90deg,#ffe08a,#fff3c8 60%,#ffe08a);color:#5a3200;animation:raid-banner-bow 1.4s ease-in-out infinite}
+.raid-banner-bow .raid-banner-seal{background:#d9480f;color:#fff6dc}
+.raid-banner-bow .raid-banner-track{font-size:15px;animation-duration:20s}
+@keyframes raid-banner-bow{50%{box-shadow:0 0 0 2px rgb(245 184 58/.55),0 0 16px rgb(245 160 40/.6)}}
+@media (prefers-reduced-motion:reduce){.raid-banner-bow{animation:none}}

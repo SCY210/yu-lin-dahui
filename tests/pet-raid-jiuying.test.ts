@@ -1,0 +1,301 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {emptyState,type State} from '../lib/domain/types';
+import {affinityFor} from '../lib/domain/pet-catalog';
+import {appendPetLedger,petCoinBalance} from '../lib/domain/treasure-ledger';
+import {kunlunEggOpen} from '../lib/domain/pets';
+import {advancePetRaid,advanceRaid,fengxiGuard,petRaidEdit,petRaidHit,petRaidStart,petRaidStop,petRaidView,raidDue,raidRanking,type PetRaid} from '../lib/domain/pet-raid';
+import {bossFighter,raidFight,raidProject,raidRulesVersion,raidTimeline,timelineOf,type RaidBossFighter,type RaidFighter} from '../lib/domain/pet-raid-rules';
+import {breathOf,edgeOf,headSegment,headsOf,jiuyingHeads,jiuyingKind,jiuyingStandIns,jiuyingStages,meritOf,raidClockAt,raidDay,regrowUntil,seedOf,teamPower,tideAt,tuneOf,weightedDraw,zaochiPhase} from '../lib/domain/pet-raid-events';
+import {petDefense,petMaxHp} from '../lib/domain/pet-battle-rules';
+
+// 凶水 · 九婴（docs/PET_RAID.md，2026-12-15 宗主）。新灵宠还没进图鉴，首领和灵蛋都是占位灵宠（jiuyingStandIns）。
+const now=Date.parse('2026-12-11T15:00:00Z'),end=now+6*86400000,minute=60000,hour=3600000;
+type Level={level:number;stage:'baby'|'adult'|'ascend'};
+function fixture(players=8,levels:(i:number)=>Level=()=>({level:60,stage:'adult'})){
+ const s=emptyState();s.settings.initialized=true;s.settings.ownerAccountId='a0';
+ for(let i=0;i<players;i++){
+  const id='p'+i,l=levels(i);s.accounts.push({id:'a'+i,email:'',playerId:id,role:'member'});
+  s.players.push({id,name:'球友'+i,ownerId:'a'+i,initialRating:1000,rating:1000,ratedGames:0,enabled:true,ratingReason:'',
+   pets:{items:[0,1,2].map(k=>({id:`${id}-${k}`,kind:(['fire','qing','water'] as const)[k],source:'draw' as const,at:now-86400000,hatchedAt:now-86400000,
+    ...(l.stage!=='baby'?{grownAt:now-3600000}:{}),...(l.stage==='ascend'?{ascendedAt:now-1800000}:{}),affinity:affinityFor(l.level,'fire'),curve:3}))}});
+  appendPetLedger(s,{playerId:id,delta:500,kind:'grant',reason:'test',actor:'a0',at:now-1000,requestId:crypto.randomUUID()});
+ }
+ return s;
+}
+const acct=(s:State,i:number)=>s.accounts[i];
+const start=(s:State,at=now)=>{const r=petRaidStart(s,acct(s,0),{event:'jiuying',endAt:end},at);r.seed=12345;return r};
+const hit=(s:State,i:number,at=now,petIds=[`p${i}-0`,`p${i}-1`,`p${i}-2`])=>petRaidHit(s,acct(s,i),{petIds,expectedPrice:s.settings.petRaid!.price,requestId:crypto.randomUUID()},at,()=>0.37);
+const heal=(s:State,i:number)=>s.players[i].pets!.items.forEach(p=>{delete p.fight;delete p.wounds;delete p.raidUntil});
+/** 把前几关都放倒，直接打第 stage 关（和昆仑的测试一样直接改存档） */
+function skipTo(r:PetRaid,stage:number,at:number){r.stage=stage;r.bosses.slice(0,stage).forEach((b,i)=>{b.hp=0;b.downAt=at-(stage-i)})}
+const team=(kinds:readonly string[],level=60,boost?:number):RaidFighter[]=>kinds.map((k,i)=>{const max=petMaxHp(k as never,'ascend',level);return {kind:k as never,stage:'ascend' as const,level,hp:max,max,defense:petDefense(k as never,'ascend',level),petId:'t'+i,name:k,...(boost?{boost}:{})}});
+const boss=(kind:string,mech:RaidBossFighter['mech'],extra:Partial<RaidBossFighter>={},hp=1000000):RaidBossFighter=>({...bossFighter({kind:kind as never,name:kind,level:100,max:1000000,hp,boost:0.7,guard:1}),mech,...extra});
+
+test('只有宗主能开凶水 · 九婴、调整、改规则、取消资格和结束；副宗主不行',()=>{
+ const s=fixture();s.accounts[1].role='admin';
+ assert.throws(()=>petRaidStart(s,acct(s,1),{event:'jiuying',endAt:end},now),/只有宗主/);
+ const view=petRaidView(s,acct(s,1),now);assert.equal(view.canStartJiuying,false,'副宗主看不到开启按钮');assert.equal(petRaidView(s,acct(s,0),now).canStartJiuying,true);
+ const r=start(s);hit(s,2);
+ for(const input of [{price:3},{tune:{bowNeed:2}},{reward:{coins:[1],rest:0,eggs:[2,2] as [number,number]}},{exclude:{playerId:'p2',on:true}},{endAt:end-hour}])
+  assert.throws(()=>petRaidEdit(s,acct(s,1),input,now+1),/只有宗主/,JSON.stringify(input));
+ assert.throws(()=>petRaidStop(s,acct(s,1),{},now+1),/只有宗主/);
+ assert.equal(r.tune,undefined);assert.equal(r.price,5);
+ petRaidEdit(s,acct(s,0),{tune:{bowNeed:2}},now+1);assert.equal(tuneOf(r).bowNeed,2);
+ assert.throws(()=>petRaidEdit(s,acct(s,0),{tune:{milestones:[5000,1000]}},now+1),/从小到大/);
+});
+
+test('开启：五害、九婴、金乌按顺序，首领和灵蛋就是八只凶水灵宠（不再占位）；各关默认气血不同；射日没有血条；昆仑灵蛋照常上架',()=>{
+ const s=fixture(),r=petRaidStart(s,acct(s,0),{event:'jiuying',endAt:end,guardianHp:1200000,bossHp:540000},now);
+ assert.equal(r.event,'jiuying');assert.equal(typeof r.seed,'number');
+ assert.deepEqual(r.bosses.map(b=>[b.id,b.name,b.role,b.kind]),[['fengxi','封豨','五害','fengxi'],['dafeng','大风','五害','dafeng'],['xiushe','修蛇','五害','xiushe'],['yayu','猰貐','五害','yayu'],['zaochi','凿齿','五害','zaochi'],['jiuying','九婴','首领','jiuying'],['jinwu','金乌','射日','jinwu']]);
+ assert.deepEqual(r.bosses.map(b=>b.max).slice(0,6),[1200000,1200000,1200000,1200000,1200000,540000]);assert.equal(r.bosses[6].endless,true);
+ assert.deepEqual(jiuyingStandIns,{});assert.equal(jiuyingKind('tiangou'),'tiangou');assert.equal(jiuyingKind('wolf'),'wolf','已有的灵宠照原样');
+ assert.deepEqual(petRaidStart(fixture(),acct(fixture(),0),{event:'jiuying',endAt:end},now).bosses.map(b=>b.max).slice(0,6),jiuyingStages.slice(0,6).map(x=>x.hp),'不填就按各关默认');
+ assert.equal(kunlunEggOpen(s,now),true,'昆仑那场之后的活动不收回昆仑灵蛋');
+ assert.throws(()=>petRaidStart(s,acct(s,0),{endAt:end},now),/已经有一场/);
+ assert.throws(()=>petRaidStart(fixture(),acct(s,0),{event:'jiuying',endAt:now+8*86400000},now),/最长 7 天/);
+});
+
+test('昆仑照旧：存档没有九婴字段，出手不带机制，旧的出手回放一模一样（和改版前同一份战报）',()=>{
+ const s=fixture(),r=petRaidStart(s,acct(s,0),{endAt:end},now,[{kind:'tiger',role:'护法'},{kind:'turtle',role:'护法'},{kind:'qilin',role:'护法'},{kind:'dragon',role:'首领'}]);
+ for(const k of ['event','seed','merit','daily','power','stageHits','bow','jy'] as const)assert.equal(r[k],undefined,k);
+ const go=hit(s,1);assert.equal(go.v,raidRulesVersion);assert.equal(go.boss.mech,undefined);assert.equal(go.edge,undefined);
+ const v=petRaidView(s,acct(s,1),now).raid!;assert.equal(v.event,'kunlun');assert.equal(v.jiuying,null);assert.equal(v.board.length,0);
+ // 改版前（规则 2）同样的输入打出的战报：哈希是改版前的代码算的
+ const lead={...bossFighter({kind:'baize',name:'白泽',level:100,max:100000,hp:100000,boost:0.9,guard:3}),aoe:3,aoeName:'万象天辉',noElement:true};
+ const esc=(['wolf','panda','leopard'] as const).map(k=>bossFighter({kind:k,name:k,level:100,max:10000,hp:10000,boost:0.7,guard:1}));
+ const old=raidFight(team(['fire','qing','water','tiger'],80,3),lead,987654321,58,esc);
+ assert.equal(createHash('sha1').update(JSON.stringify(old)).digest('hex'),KUNLUN_V2);
+ assert.equal(advanceRaid(s,r,go.end,'a0'),true);assert.equal(r.merit,undefined,'昆仑没有功勋');
+});
+const KUNLUN_V2='a8ecd124a83835b5926b58982095dad3882da3f0';
+
+test('封豨破甲：全宗每多一个出过手的人防御降 0.1，有下限；出手时按破甲后的防御存进这一场',()=>{
+ const s=fixture(10),r=start(s);
+ assert.equal(fengxiGuard(r),4);
+ const g1=hit(s,1);assert.ok(Math.abs(g1.boss.defense!-petDefense('fengxi','ascend',100)*4)<1e-6,'第一位出手时还没人出过手');
+ hit(s,2,now+1000);assert.equal(fengxiGuard(r),3.8);
+ const g3=hit(s,3,now+2000);assert.ok(Math.abs(g3.boss.defense!-petDefense('fengxi','ascend',100)*3.8)<1e-6);
+ petRaidEdit(s,acct(s,0),{tune:{fengxiPer:1,fengxiFloor:2}},now+3000);assert.equal(fengxiGuard(r),2,'降到下限为止');
+ assert.equal(petRaidView(s,acct(s,4),now+3000).raid!.bosses[0].guard,2,'页面上的防御是破甲以后的');
+});
+
+test('大风：每 3 招摧屋狂风打到全队，并打乱我方出手顺序',()=>{
+ let shuffled=0,gales=0;
+ for(let seed=1;seed<=20;seed++){
+  const res=raidFight(team(['fire','qing','water','tiger'],70),boss('kun',{kind:'dafeng'},{aoe:3,aoeName:'摧屋狂风'}),seed);
+  const gale=res.steps.filter(x=>x.kind==='aoe');gales+=gale.length;
+  assert.ok(gale.every(x=>x.note?.includes('我方出手顺序被打乱')));
+  const order=(round:number)=>res.steps.filter(x=>x.round===round&&x.by===0&&x.kind==='skill').map(x=>x.pet).join();
+  const first=order(1),after=gale[0]?.round;
+  if(after!==undefined&&[after+1,after+2].some(k=>order(k)&&order(k).split(',').length===first.split(',').length&&order(k)!==first))shuffled++;
+ }
+ assert.ok(gales>0);assert.ok(shuffled>0,'狂风以后出手顺序和按速度的不一样');
+ const plain=raidFight(team(['fire','qing','water','tiger'],70),boss('kun',undefined,{aoe:3,aoeName:'摧屋狂风'}),3);
+ assert.ok(plain.steps.every(x=>!x.note?.includes('打乱')),'没有机制就照旧');
+});
+
+test('修蛇缠绕：缠住的灵宠动不了，同伴打修蛇累计到一定伤害就把它救出来',()=>{
+ let bound=0,freed=0,stuck=0;
+ for(let seed=1;seed<=15;seed++){
+  const res=raidFight(team(['fire','qing','water','tiger'],80,3),boss('water',{kind:'xiushe',bindEvery:2,bindRescue:0.3}),seed);
+  for(const [i,x] of res.steps.entries()){
+   if(x.name!=='缠绕')continue;bound++;const t=x.targets![0];
+   const rest=res.steps.slice(i+1),out=rest.findIndex(y=>y.name==='挣脱缠绕'&&y.pet===t);
+   const held=out<0?rest:rest.slice(0,out);
+   assert.ok(held.every(y=>!(y.by===0&&y.pet===t&&y.kind==='skill')),'缠住的时候不出招');
+   if(out>=0&&rest[out].note==='被同伴救了出来')freed++;
+  }
+  stuck+=res.steps.filter(y=>y.kind==='skip'&&y.note==='被缠住，动弹不得').length;
+ }
+ assert.ok(bound>0,'会缠人');assert.ok(stuck>0,'缠住的轮到时动不了');assert.ok(freed>0,'同伴能救出来');
+});
+
+test('猰貐：吸血让共享气血回升（时间轴上是负的伤害），气血不到一半进入噬人',()=>{
+ let drained=0,frenzied=0;
+ for(let seed=1;seed<=10;seed++){
+  const b=boss('fire',{kind:'yayu',drain:0.3,frenzyAt:0.5,frenzyHit:1.5,frenzyTaken:1.3},{},520000);
+  const res=raidFight(team(['qing','water','tiger','kun'],90,8),b,seed);
+  const heals=res.steps.filter(x=>x.name==='吸血');drained+=heals.length;
+  assert.ok(heals.every(x=>x.by===1&&x.heal!>0));
+  frenzied+=res.steps.filter(x=>x.name==='噬人').length;assert.ok(res.steps.filter(x=>x.name==='噬人').length<=1,'只提示一次');
+  if(heals.length){const line=raidTimeline(res.steps,now,b.hp);assert.ok(line.events.some(e=>e.delta<0),'吸血在时间轴上是回血')}
+ }
+ assert.ok(drained>0);assert.ok(frenzied>0);
+});
+
+test('凿齿：按出场时间举盾、挺矛轮换；举盾时伤害大减，挺矛时打它会被反击',()=>{
+ const s=fixture(),r=start(s),t0=now+hour;skipTo(r,4,t0);
+ assert.deepEqual(zaochiPhase(t0,t0+minute,20),{phase:'shield',next:t0+20*minute});assert.equal(zaochiPhase(t0,t0+21*minute,20).phase,'spear');
+ const shield=hit(s,1,t0+minute),spear=hit(s,2,t0+21*minute);
+ assert.equal(shield.boss.mech!.phase,'shield');assert.equal(spear.boss.mech!.phase,'spear');assert.equal(shield.boss.mech!.spearCounter,undefined);
+ const dealt=(b:RaidBossFighter,go=shield)=>raidFight(go.team,b,go.seed,go.bv).steps.reduce((n,x)=>Math.max(n,b.hp-x.hp.boss),0);
+ assert.ok(dealt(shield.boss)<dealt({...shield.boss,mech:{...shield.boss.mech!,phase:undefined,shieldTaken:undefined}}),'举盾减伤');
+ const steps=raidFight(team(['fire','qing','water'],80,3),boss('tiger',{kind:'zaochi',phase:'spear',spearCounter:0.3}),4).steps;
+ const counters=steps.filter(x=>x.name==='挺矛反击');assert.ok(counters.length>0);
+ assert.ok(counters.every(x=>x.by===1&&x.hits![0].damage>0&&x.targets!.length===1));
+ const view=petRaidView(s,acct(s,3),t0+21*minute).raid!.jiuying!;assert.equal(view.zaochi!.phase,'spear');assert.equal(view.zaochi!.next,r.bosses[3].downAt!+40*minute,'从凿齿出场（上一位倒下）算起');
+});
+
+test('九婴九首：九段血条，水火两系；吐息按剩下的头多数那一系，斩头有提示',()=>{
+ const heads=jiuyingHeads(12345);assert.equal(heads.length,9);
+ const w=heads.filter(x=>x==='水').length;assert.equal(w,5,'总是五水四火，和模型对得上');assert.deepEqual(jiuyingHeads(12345),heads,'同一个种子一样');
+ assert.equal(breathOf(['水','水','火'],3),'水');assert.equal(breathOf(['水','火','火'],3),'火');assert.equal(breathOf(['水','火','火'],2),'火','一样多看最外面那个');assert.equal(breathOf(['水','火','火'],1),'水');
+ assert.equal(headsOf(900,900),9);assert.equal(headsOf(801,900),9);assert.equal(headsOf(800,900),8);assert.equal(headsOf(1,900),1);assert.equal(headsOf(0,900),0);
+ const max=900000,b=boss('baize',{kind:'jiuying',heads},{aoe:3,aoeName:'九首吐息',max},max);b.max=max;
+ let cut=0,breaths=0;
+ for(let seed=1;seed<=8;seed++){
+  const res=raidFight(team(['fire','qing','water','tiger'],100,40),{...b,hp:headSegment(max)*8+500},seed);
+  for(const x of res.steps){
+   if(x.kind==='aoe'){breaths++;const before=res.steps[x.n-1]?.hp.boss??b.hp;assert.equal(x.name,`九首吐息（${breathOf(heads,headsOf(before,max))}）`)}
+   if(x.note?.includes('斩下'))cut++;
+  }
+ }
+ assert.ok(cut>0,'斩头有提示');assert.ok(breaths>0);
+});
+
+test('九婴长头：全宗 30 分钟没人斩下新头就长回一个头；服务器、手机和 raidDue 一致；斩下新头重新计时',()=>{
+ const s=fixture(),r=start(s),t0=now+2*hour;skipTo(r,5,t0);r.jy={mark:t0};
+ const b=r.bosses[5],seg=headSegment(b.max);b.hp=b.max-2*seg-100;
+ assert.equal(raidDue(r,t0+29*minute),false);assert.equal(raidDue(r,t0+30*minute),true);
+ const projected=raidProject(b.hp,b.max,[],t0+61*minute,undefined,{regrow:{mark:t0,minutes:30}}).hp;
+ assert.equal(advancePetRaid(s,t0+61*minute),true);
+ assert.equal(b.hp,b.max-100,'两次各回一段');assert.equal(projected,b.hp,'手机算的一样');assert.equal(r.jy.mark,t0+60*minute);
+ assert.equal(regrowUntil(b.max,b.max,0,10*hour,30).grew,0,'满了不长');
+ b.hp=b.max;assert.equal(raidDue(r,t0+5*hour),false,'满血不用存');
+ // 有人斩下新头：从那一刻重新计时
+ b.hp=headSegment(b.max)*8+1;const go=hit(s,1,t0+62*minute);
+ const first=timelineOf(go).events.find(e=>e.delta>0)!;
+ advanceRaid(s,r,first.t,'a0');assert.equal(headsOf(b.hp,b.max),8);assert.equal(r.jy.mark,first.t);
+ const v=petRaidView(s,acct(s,2),first.t).raid!.jiuying!;assert.equal(v.heads!.alive,8);assert.deepEqual(v.regrow,{mark:first.t,minutes:30});
+});
+
+test('凶水潮汐：每小时换一次弱点属性，和上一小时不同；那一系的招式伤害 ×1.5，记在这一场上',()=>{
+ const seen=new Set<string>();let prev='';
+ for(let h=0;h<48;h++){const x=tideAt(777,now,now+h*hour+5*minute);assert.notEqual(x.element,prev);assert.equal(x.next,now+(h+1)*hour);seen.add(x.element);prev=x.element;
+  assert.deepEqual(tideAt(777,now,now+h*hour+50*minute),x,'同一小时不变')}
+ assert.equal(seen.size,5);
+ const s=fixture(),r=start(s),go=hit(s,1,now+3*hour);
+ assert.equal(go.boss.mech!.tide,tideAt(r.seed!,r.at,now+3*hour).element);assert.equal(go.boss.mech!.tideMult,1.5);
+ // 火系招式在火潮里有提示，打得也比没有潮汐的多
+ const fire=boss('turtle',{kind:'fengxi',tide:'火',tideMult:1.5}),dry=boss('turtle',{kind:'fengxi'});
+ const ts=team(['fire','fire','fire'],60);let more=0;
+ for(let seed=1;seed<=6;seed++){const a=raidFight(ts,fire,seed),b=raidFight(ts,dry,seed);if(a.steps.some(x=>x.note?.includes('潮汐弱点火')))more++;assert.ok(b.steps.every(x=>!x.note?.includes('潮汐')))}
+ assert.ok(more>0);
+ assert.ok(raidClockAt(r,now+3*hour+minute).includes(now+4*hour),'换属性的时间登记成实时读取的边界');
+});
+
+test('羿弓：按参战人数蓄满（不按伤害），之后 10 分钟全员伤害 ×2；窗口里不再蓄，过了重新蓄',()=>{
+ const s=fixture(8),r=start(s);petRaidEdit(s,acct(s,0),{tune:{bowNeed:3}},now);
+ const a=hit(s,1,now+1000),b=hit(s,2,now+2000);assert.ok(!a.bow&&!b.bow);assert.equal(r.bow!.by.length,2);
+ const c=hit(s,3,now+3000);assert.equal(c.bow,true);assert.ok(c.team.every(x=>x.boost===2),'蓄满的这一场也算');
+ assert.equal(s.audits.filter(x=>x.action==='petRaidBow').length,1);
+ const d=hit(s,4,now+9*minute);assert.equal(d.bow,true);assert.ok(d.team.every(x=>x.boost===2));assert.equal(r.bow!.by.length,0,'窗口里不蓄');
+ const view=petRaidView(s,acct(s,5),now+9*minute).raid!.jiuying!.bow;assert.equal(view.until,now+3000+10*minute);
+ const e=hit(s,5,now+11*minute);assert.ok(!e.bow);assert.ok(e.team.every(x=>x.boost===undefined));assert.deepEqual(r.bow!.by,['p5']);
+});
+
+test('逆势加成：本队强度对比全宗已参战队伍的中位数，弱队最多 ×5，强队 ×1；存在这一场上',()=>{
+ const s=fixture(4,i=>i===1?{level:90,stage:'ascend'}:{level:3,stage:'baby'}),r=start(s);
+ const strong=hit(s,1,now);assert.equal(strong.edge,1,'还没人参战过');
+ const weak=hit(s,2,now+1000);
+ assert.ok(teamPower(strong.team)>teamPower(weak.team)*5);assert.equal(weak.edge,5,'最多 ×5');assert.ok(weak.team.every(x=>x.boost===5));
+ advanceRaid(s,r,strong.end+1,'a0');heal(s,1);
+ const again=hit(s,1,strong.end+2);assert.equal(again.edge,1,'强队 ×1');
+ assert.equal(edgeOf(100,[200,300,400],5),3);assert.equal(edgeOf(100,[150],5),1.5);assert.equal(edgeOf(100,[],5),1);
+ assert.equal(teamPower([{kind:'fire',stage:'adult',level:10}]),10);assert.equal(teamPower([{kind:'dragon',stage:'ascend',level:10}]),Math.round(10*1.4*1.2**4*10)/10,'红品 ×1.2⁴');
+ assert.equal(petRaidView(s,acct(s,2),now+2000).raid!.jiuying!.mine.power,r.power!.p2);
+});
+
+test('功勋：500 + 40×√(加成后伤害)，排名按功勋；每人每天（马德里日界线）前 8 次全额，之后减半',()=>{
+ assert.equal(raidDay(Date.parse('2026-12-11T22:30:00Z')),'2026-12-11');assert.equal(raidDay(Date.parse('2026-12-11T23:30:00Z')),'2026-12-12','马德里零点');
+ assert.equal(meritOf(10000,true,tuneOf({})),4500);assert.equal(meritOf(10000,false,tuneOf({})),2250);
+ const s=fixture(3),r=start(s);let t=now;
+ for(let k=1;k<=9;k++){const go=hit(s,1,t);assert.equal(go.full,k<=8,`第 ${k} 次`);t=go.end+1;advanceRaid(s,r,t,'a0');heal(s,1);
+  const log=r.logs.p1;assert.equal(log.merit,meritOf(log.dealt,k<=8,tuneOf(r)))}
+ const sum=r.feed.filter(x=>x.playerId==='p1').reduce((n,x)=>n+(x.merit??0),0);assert.equal(r.merit!.p1.m,sum);
+ hit(s,2,t);advanceRaid(s,r,t+10*minute,'a0');
+ const rank=raidRanking(r);assert.equal(rank[0].playerId,'p1');assert.ok(rank.every(x=>x.merit!>0&&x.damage>=0));
+ const view=petRaidView(s,acct(s,1),t+10*minute).raid!;assert.equal(view.board[0].merit,r.merit!.p1.m);assert.equal(view.jiuying!.mine.merit,r.merit!.p1.m);
+ const late=hit(s,1,Date.parse('2026-12-11T23:30:00Z'));assert.equal(late.full,true,'第二天重新算');
+});
+
+test('阶段奖励：一害倒下，这一关出过手的人各得灵兽币；两颗灵蛋按这一关的出手次数加权抽签，存档相同结果相同',()=>{
+ assert.deepEqual(weightedDraw([{id:'b',w:1},{id:'a',w:1}],5,1),weightedDraw([{id:'a',w:1},{id:'b',w:1}],5,1),'顺序无关');
+ let heavy=0;for(let seed=1;seed<=200;seed++)if(weightedDraw([{id:'a',w:9},{id:'b',w:1}],1,seed)[0]==='a')heavy++;assert.ok(heavy>150,`出手多的更容易中（${heavy}/200）`);
+ const s=fixture(6),r=start(s);let t=now;
+ for(const i of [1,2,3,1,4]){hit(s,i,t+=1000);advanceRaid(s,r,t+=5*minute,'a0');heal(s,i)}
+ assert.deepEqual(r.stageHits!['0'],{p1:2,p2:1,p3:1,p4:1});
+ r.bosses[0].hp=1;const last=hit(s,5,t+=1000),fell=timelineOf(last).events.find(e=>e.delta>0)!.t;
+ const copy=structuredClone(s),coins=new Map(s.players.map(p=>[p.id,petCoinBalance(s,p.id)]));
+ advancePetRaid(s,fell);advancePetRaid(copy,fell);
+ assert.equal(r.stage,1);const got=r.stageRewards![0];
+ assert.deepEqual(got.players,['p1','p2','p3','p4','p5']);assert.equal(got.coins,30);
+ for(const id of got.players)assert.equal(petCoinBalance(s,id),coins.get(id)!+30);
+ assert.equal(got.eggs.length,2);assert.equal(new Set(got.eggs.map(x=>x.playerId)).size,2,'一人最多一颗');assert.ok(got.eggs.every(x=>x.kind==='fengxi'));
+ assert.deepEqual(copy.settings.petRaid!.stageRewards![0].eggs.map(x=>x.playerId),got.eggs.map(x=>x.playerId),'可复现');
+ for(const e of got.eggs)assert.ok(s.players.find(p=>p.id===e.playerId)!.pets!.items.some(p=>p.id===e.petId&&p.source==='raid'&&p.kind==='fengxi'));
+ assert.equal(s.audits.filter(x=>x.action==='petRaidStage').length,1);
+ assert.equal(petRaidView(s,acct(s,1),fell).raid!.jiuying!.stageRewards[0].name,'封豨');
+});
+
+test('功勋里程碑：每个只发一次，第一个另发天狗灵蛋（占位）',()=>{
+ const s=fixture(3),r=start(s);petRaidEdit(s,acct(s,0),{tune:{milestones:[100,1100,99999999],milestoneCoins:[5,7,9]}},now);
+ const tiangou=()=>s.players[1].pets!.items.filter(p=>p.kind===jiuyingKind('tiangou')&&p.source==='raid').length;
+ let t=now;const coins=petCoinBalance(s,'p1');
+ for(let k=0;k<3;k++){const go=hit(s,1,t);t=go.end+1;advanceRaid(s,r,t,'a0');heal(s,1)}
+ assert.equal(r.milestones!.p1,2);assert.equal(tiangou(),1,'天狗灵蛋只一颗');
+ assert.equal(petCoinBalance(s,'p1'),coins-15+5+7);
+ advanceRaid(s,r,t+hour,'a0');assert.equal(s.audits.filter(x=>x.action==='petRaidMilestone').length,2,'不重复发');
+ assert.deepEqual(petRaidView(s,acct(s,1),t).raid!.jiuying!.mine.milestones.map(x=>x.got),[true,true,false]);
+});
+
+test('射日：九婴倒下开启，金乌没有血条、比伤害；结束时间到按功勋结算，九婴、五害、金乌灵蛋照规则发，抽签可复现',()=>{
+ const s=fixture(9),r=start(s),t0=now+hour;skipTo(r,5,t0);r.jy={mark:t0};
+ // 先有功勋：每人打几场九婴
+ let t=t0;for(let i=1;i<9;i++){r.bosses[5].hp=r.bosses[5].max;const go=hit(s,i,t);t=go.end+1;advancePetRaid(s,t);heal(s,i)}
+ r.bosses[5].hp=1;const kill=hit(s,1,t),fell=timelineOf(kill).events.find(e=>e.delta>0)!.t;advancePetRaid(s,fell);heal(s,1);
+ assert.equal(r.stage,6);assert.equal(r.stageRewards!.at(-1)!.stage,5);assert.equal(r.stageRewards!.at(-1)!.eggs.length,0,'九婴的灵蛋留到最后');
+ assert.equal(r.wonAt,undefined,'射日一直打到结束时间');
+ const sunMax=r.bosses[6].hp;let u=fell+1000;
+ for(const i of [2,3,4]){const go=hit(s,i,u);u=go.end+1;advancePetRaid(s,u);heal(s,i)}
+ assert.equal(r.bosses[6].hp,sunMax,'金乌不扣气血');assert.ok(Object.keys(r.sun!).length===3);
+ assert.equal(petRaidView(s,acct(s,2),fell+hour).raid!.bosses[6].endless,true);
+ assert.throws(()=>petRaidEdit(s,acct(s,0),{hp:5},fell+hour),/没有血条/);
+ const copy=structuredClone(s);
+ assert.equal(raidDue(r,end),true);assert.equal(advancePetRaid(s,end),true);advancePetRaid(copy,end);
+ assert.equal(r.wonAt,end);const prizes=r.prizes!;
+ assert.equal(prizes[0].egg!.kind,'jiuying','功勋第 1 名九婴灵蛋');
+ for(const x of prizes.filter(x=>x.rank>=2&&x.rank<=6))assert.ok(['fengxi','dafeng','xiushe','yayu','zaochi'].includes(x.egg!.kind),'第 2–6 名五害灵蛋');
+ assert.ok(prizes.filter(x=>x.rank>6).every(x=>!x.egg));
+ const sunTop=Object.entries(r.sun!).sort(([,a],[,b])=>b.d-a.d)[0][0];
+ assert.ok(r.lottery!.some(x=>x.playerId===sunTop&&x.kind==='jinwu'&&x.why==='射日伤害第 1 名'));
+ assert.equal(r.lottery!.filter(x=>x.kind==='jinwu').length,2,'金乌灵蛋第 1 名 + 抽 1 颗');
+ const leadLottery=r.lottery!.filter(x=>x.kind==='jiuying');assert.ok(leadLottery.every(x=>x.playerId!==prizes[0].playerId));
+ assert.deepEqual(copy.settings.petRaid!.lottery!.map(x=>[x.playerId,x.kind,x.why]),r.lottery!.map(x=>[x.playerId,x.kind,x.why]),'可复现');
+ assert.deepEqual(copy.settings.petRaid!.prizes!.map(x=>x.egg?.kind),prizes.map(x=>x.egg?.kind));
+ assert.equal(advancePetRaid(s,end+hour),false);assert.equal(s.audits.filter(x=>x.action==='petRaidWin').length,1,'只结算一次');
+ assert.throws(()=>hit(s,5,end+hour),/结束/);
+ const v=petRaidView(s,acct(s,1),end+hour).raid!;assert.ok(v.jiuying!.lottery.length>=2);assert.ok(v.prizes!.length>0);
+});
+
+test('九婴没倒、时间到了：没有最终奖励；阶段奖励和里程碑已经发的照旧',()=>{
+ const s=fixture(3),r=start(s);petRaidEdit(s,acct(s,0),{tune:{milestones:[100]}},now);const go=hit(s,1);advancePetRaid(s,go.end+1);
+ assert.ok(r.milestones?.p1,'第一个里程碑已经领了');
+ assert.equal(raidDue(r,end),false,'没人在打、九婴没倒：不用存');advancePetRaid(s,end+1);
+ assert.equal(r.prizes,undefined);assert.equal(r.wonAt,undefined);
+});
+
+test('页面数据：机制状态、潮汐、羿弓、九首、功勋和里程碑都在 jiuying 里；别人的队伍强度只给中位数',()=>{
+ const s=fixture(4),r=start(s);hit(s,1);hit(s,2,now+1000);
+ const v=petRaidView(s,acct(s,3),now+2000).raid!,j=v.jiuying!;
+ assert.equal(v.event,'jiuying');assert.equal(v.eventName,'凶水 · 九婴');
+ assert.equal(j.tide.element,tideAt(r.seed!,r.at,now+2000).element);assert.equal(j.bow.charge,2);assert.equal(j.bow.need,8);
+ assert.equal(j.fengxi.players,2);assert.equal(j.heads!.alive,9);assert.equal(j.heads!.list.length,9);assert.equal(j.zaochi,null);
+ assert.equal(j.mine.merit,0);assert.equal(j.mine.milestones[0].egg,jiuyingKind('tiangou'));assert.equal(j.mine.power,null);
+ assert.equal(typeof j.median,'number');assert.ok(!JSON.stringify(j).includes('"p1":'),'不按人给强度');
+ assert.deepEqual(jiuyingStages.map(x=>x.id),['fengxi','dafeng','xiushe','yayu','zaochi','jiuying','jinwu']);
+ assert.ok(seedOf(1,'a')!==seedOf(1,'b'));
+});

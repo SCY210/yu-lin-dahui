@@ -10,7 +10,9 @@ import {create} from 'react-test-renderer';
 const portal={name:'portal',setup(b){b.onResolve({filter:/^react-dom$/},()=>({path:'react-dom',namespace:'portal'}));b.onLoad({filter:/.*/,namespace:'portal'},()=>({loader:'js',contents:'export const createPortal=node=>node;'}))}};
 await build({entryPoints:['app/pet-raid.tsx'],outfile:'.test-output/pet-raid-ui.mjs',bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('.')},external:['react','react/*'],plugins:[portal],loader:{'.css':'empty','.webp':'empty','.png':'empty'},logLevel:'error'});
 await build({stdin:{contents:"export {emptyState} from './lib/domain/types';export {affinityFor} from './lib/domain/pet-catalog';export {appendTreasureLedger} from './lib/domain/treasure-ledger';export {petRaidStart,petRaidHit,petRaidView} from './lib/domain/pet-raid';",resolveDir:resolve('.'),loader:'ts'},outfile:'.test-output/pet-raid-ui-domain.mjs',bundle:true,platform:'node',format:'esm',alias:{'@':resolve('.')},logLevel:'error'});
+await build({stdin:{contents:"export {default as RaidBanner} from './app/raid-banner';export {RaidStory} from './app/raid-story';",resolveDir:resolve('.'),loader:'tsx'},outfile:'.test-output/pet-raid-ui-notice.mjs',bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('.')},external:['react','react/*','lucide-react'],loader:{'.css':'empty','.webp':'empty','.png':'empty'},logLevel:'error'});
 const {RaidBlock}=await import(pathToFileURL(resolve('.test-output/pet-raid-ui.mjs')).href);
+const {RaidBanner,RaidStory}=await import(pathToFileURL(resolve('.test-output/pet-raid-ui-notice.mjs')).href);
 const d=await import(pathToFileURL(resolve('.test-output/pet-raid-ui-domain.mjs')).href);
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 globalThis.addEventListener=()=>{};globalThis.removeEventListener=()=>{};globalThis.location={origin:'https://club.example'};
@@ -83,4 +85,71 @@ await act(async()=>r.unmount());
  await act(async()=>r.unmount());
  r=await show(0);assert.equal(button(r,'隐藏这场首领战'),undefined,'the owner starts the next one from here');await act(async()=>r.unmount());
  delete globalThis.localStorage;}
-console.log('PASS pet raid UI: story and owner tools folded; the owner watches a go on now and leaves at will; members cannot; six pets a go at most');
+// 凶水 · 九婴（2026-12-15）：先只有文字信息；宗主能从这里开，开打以后功勋排行、潮汐、羿弓和这一关的机制都写出来，宗主工具里有九婴规则
+{const j=structuredClone(s);delete j.settings.petRaid;for(const p of j.players)for(const x of p.pets.items){delete x.raidUntil;delete x.fight;delete x.wounds}
+ const show=async(i,owner,t)=>{const battle={raid:d.petRaidView(j,j.accounts[i],t),owner,pets:{}},data={players:[],treasureShop:{balance:0,petBalance:0,pets:{items:[],battle}}};let x;await act(async()=>{x=create(React.createElement(RaidBlock,{data,battle,open:()=>{},run:async()=>{},busy:false}))});return x};
+ r=await show(0,true,now);assert.ok(button(r,'宗主：开启凶水 · 九婴'));await act(async()=>r.unmount());
+ d.petRaidStart(j,j.accounts[0],{event:'jiuying',endAt:now+3*86400000},now);
+ d.petRaidHit(j,j.accounts[1],{petIds:['p1-0','p1-1','p1-2'],expectedPrice:5,requestId:crypto.randomUUID()},now,()=>0.37);
+ r=await show(2,false,now+600000);const words=text(r.toJSON());
+ for(const w of ['首领战 · 凶水 · 九婴','封豨','凶水潮汐','羿弓蓄力','封豨破甲','功勋排行','我的功勋'])assert.ok(words.includes(w),w);
+ assert.ok(!words.includes('昆仑山巅'));await act(async()=>r.unmount());
+ r=await show(0,true,now+600000);await act(async()=>fold(r,'宗主工具').props.onClick());assert.ok(button(r,'宗主：九婴规则'));await act(async()=>r.unmount());}
+// 凶水 · 九婴的正式界面（2026-12-15）：每一关的机制状态、九首、潮汐、羿弓、功勋和里程碑、阶段奖励、射日伤害榜；横幅显示现在这一关，羿弓开弦时醒目；
+// 3D 画面按新灵宠的编号加载模型；副宗主（不是宗主）看不到宗主的按钮
+{const j=structuredClone(s);delete j.settings.petRaid;for(const p of j.players)for(const x of p.pets.items){delete x.raidUntil;delete x.fight;delete x.wounds}
+ d.petRaidStart(j,j.accounts[0],{event:'jiuying',endAt:now+5*86400000},now);
+ d.petRaidHit(j,j.accounts[1],{petIds:['p1-0','p1-1','p1-2'],expectedPrice:5,requestId:crypto.randomUUID()},now,()=>0.37);
+ const raid=j.settings.petRaid;
+ const view=(i,t)=>d.petRaidView(j,j.accounts[i],t);
+ const show=async(i,owner,t,items=[])=>{const battle={raid:view(i,t),owner,pets:Object.fromEntries(items.map(p=>[p.id,{hp:100,max:100,wounded:false}]))},data={players:[],treasureShop:{balance:0,petBalance:100,pets:{items,battle}}};let x;await act(async()=>{x=create(React.createElement(RaidBlock,{data,battle,open:()=>{},run:async()=>{},busy:false}))});return x};
+ const has=(r,...ws)=>{const t=text(r.toJSON());for(const w of ws)assert.ok(t.includes(w),w);return t};
+ // 球友1 的这一场还在打：画面按封豨自己的模型加载，带上凶水的场景
+ r=await show(1,false,now+2000);
+ const frame=r.root.findAll(n=>n.type==='iframe')[0];assert.ok(frame,'one\'s own go fills the screen');
+ assert.match(frame.props.src,/[?&]boss=fengxi&/);assert.match(frame.props.src,/&ev=jiuying&mech=fengxi/);assert.match(frame.props.src,/raid\.html\?v=3&/);
+ await act(async()=>r.unmount());
+ // 第 1 关封豨：关卡路线七位、破甲、潮汐、羿弓蓄力、我的功勋和里程碑；出手前估自己的逆势加成
+ const items=[{id:'p2-0',kind:'fire',name:'',stage:'adult',level:60},{id:'p2-1',kind:'qing',name:'',stage:'adult',level:60}];
+ const late=now+3600000;
+ r=await show(2,false,late,items);
+ let t=has(r,'封豨','大风','修蛇','猰貐','凿齿','九婴','金乌','封豨破甲','防御 ×','已有 1 位道友出过手','凶水潮汐','羿弓蓄力','1 / 8 人','我的功勋','功勋排行','逆势加成预估');
+ assert.equal(r.root.findAll(n=>n.props?.className==='jy-track').length,1);
+ assert.equal(button(r,'宗主'),undefined,'副宗主和道友都没有宗主的按钮');
+ // 活动说明讲后羿除六害、九首、潮汐、羿弓、逆势、功勋、阶段奖励、射日
+ await act(async()=>fold(r,'活动说明').props.onClick());
+ has(r,'大羿','五害','九首','潮汐','羿弓','逆势','功勋','天狗灵蛋','射日');assert.ok(!text(r.toJSON()).includes('昆仑山巅'));
+ await act(async()=>r.unmount());
+ // 宗主照样有折叠的宗主工具
+ r=await show(0,true,late);assert.equal(button(r,'宗主：修改结束时间'),undefined);await act(async()=>fold(r,'宗主工具').props.onClick());assert.ok(button(r,'宗主：九婴规则'));await act(async()=>r.unmount());
+ // 横幅：现在这一关是封豨（不是最后的金乌），潮汐弱点和羿弓进度
+ const banner=async(i,t)=>{let x;await act(async()=>{x=create(React.createElement(RaidBanner,{raid:view(i,t),name:id=>id,onOpen:()=>{}}))});return x};
+ let b=await banner(2,late);t=text(b.toJSON());
+ assert.ok(t.includes('五害 封豨 剩')&&t.includes('潮汐弱点')&&t.includes('羿弓蓄力 1/8 人'),t);assert.ok(!t.includes('金乌'),'not the last boss');await act(async()=>b.unmount());
+ // 羿弓开弦：横幅整条换成广播，卡片上也亮起来
+ raid.bow={by:[],fired:[{at:late-60000,until:late+7*60000,by:'p1'}]};
+ b=await banner(2,late);t=text(b.toJSON());assert.ok(t.startsWith('羿弓开弦！还剩 7 分钟'),t);assert.ok(b.root.findAll(n=>n.type==='button'&&String(n.props.className).includes('raid-banner-bow')).length);await act(async()=>b.unmount());
+ r=await show(2,false,late);has(r,'羿弓开弦中','全员伤害 ×2','球友1拉满了弓');await act(async()=>r.unmount());
+ raid.bow={by:[],fired:[]};
+ // 往后的关：把前面的首领放倒
+ const goTo=(k,at)=>{raid.live=[];raid.bosses.forEach((x,i)=>{if(i<k){x.hp=0;x.downAt=at-300000*(k-i)}else{x.hp=x.max;delete x.downAt}});raid.stage=k};
+ // 凿齿：举盾和下次换的时间
+ goTo(4,late);r=await show(2,false,late);has(r,'凿齿 · 举盾','后换成挺矛','×0.3');await act(async()=>r.unmount());
+ r=await show(2,false,late+25*60000);has(r,'凿齿 · 挺矛','后换成举盾');await act(async()=>r.unmount());
+ // 猰貐：半血以下噬人
+ goTo(3,late);raid.bosses[3].hp=Math.floor(raid.bosses[3].max*0.4);r=await show(2,false,late);has(r,'猰貐 · 噬人','噬人中');await act(async()=>r.unmount());
+ // 九婴：还剩 6 首，3 个头显示被斩，下一次长头的倒计时；横幅写剩几首
+ goTo(5,late);const lead=raid.bosses[5];lead.hp=Math.floor(lead.max*6/9)-1;raid.jy={mark:late-10*60000};
+ r=await show(2,false,late);has(r,'还剩 6 / 9 首','吐息：','长头倒计时：');
+ assert.equal(r.root.findAll(n=>n.type==='li'&&String(n.props.className).startsWith('cut')).length,3);
+ assert.equal(r.root.findAll(n=>n.type==='li'&&String(n.props.className).startsWith('up')).length,6);await act(async()=>r.unmount());
+ b=await banner(2,late);assert.ok(text(b.toJSON()).includes('九婴 剩 6 首'));await act(async()=>b.unmount());
+ // 阶段奖励记录和抽签结果
+ raid.stageRewards=[{stage:0,at:late-5*3600000,coins:30,players:['p1','p2'],eggs:[{playerId:'p1',kind:'turtle',petId:'x'}]}];
+ // 射日：没有血条，射日伤害榜
+ goTo(6,late);raid.sun={p1:{d:12345,at:late-1000,hits:1}};
+ r=await show(2,false,late);has(r,'射日：没有血条','射日伤害榜','球友1','12,345','阶段奖励','封豨倒下','2 人各 30 灵兽币（有你）','抽中灵蛋：球友1');await act(async()=>r.unmount());
+ b=await banner(2,late);t=text(b.toJSON());assert.ok(t.includes('射日：金乌当空'),t);await act(async()=>b.unmount());
+ // 活动介绍（开场弹窗里也是它）
+ let st;await act(async()=>{st=create(React.createElement(RaidStory,{raid:view(2,late).raid,compact:true}))});assert.ok(text(st.toJSON()).includes('随羿出征'));await act(async()=>st.unmount());}
+console.log('PASS pet raid UI: story and owner tools folded; the owner watches a go on now and leaves at will; members cannot; six pets a go at most; 凶水 · 九婴: stages, mechanics, heads, tide, bow, merit, records, banner and the boss model by its own id');
