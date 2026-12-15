@@ -84,7 +84,7 @@ const share=z.number().min(0).max(1),times=z.number().min(1).max(10);
 const tuneInput=z.object({fengxiPer:z.number().min(0).max(2),fengxiFloor:z.number().min(0.5).max(10),bindEvery:z.number().int().min(2).max(20),bindRescue:z.number().min(0.05).max(5),
  drain:z.number().min(0).max(2),frenzyAt:share,frenzyHit:times,frenzyTaken:times,shieldMinutes:z.number().int().min(1).max(720),shieldTaken:z.number().min(0.05).max(1),spearCounter:z.number().min(0).max(2),
  regrowMinutes:z.number().int().min(5).max(1440),tideMult:times,bowNeed:z.number().int().min(1).max(200),bowMinutes:z.number().int().min(1).max(120),bowMult:times,edgeMax:times,roundCap:z.number().int().min(3).max(400),featCount:z.number().int().min(0).max(10),featAtk:times,featGuard:times,
- meritBase:z.number().int().min(0).max(100000),meritPer:z.number().min(0).max(10000),dailyFull:z.number().int().min(0).max(100),dailyLate:share,
+ meritBase:z.number().int().min(0).max(100000),meritPer:z.number().min(0).max(10000),meritPow:z.number().min(0.3).max(1),dailyFull:z.number().int().min(0).max(100),dailyLate:share,
  milestones:z.array(z.number().int().min(1).max(100000000)).max(10),milestoneCoins:z.array(coin).max(10),stageCoins:coin,stageEggs:z.number().int().min(0).max(10),
  lotteryMerit:z.number().int().min(0).max(100000000),sunLottery:z.number().int().min(0).max(10)}).partial().strict()
  .refine(t=>!t.milestones||t.milestones.every((x,i)=>i===0||x>t.milestones![i-1]),{message:'功勋里程碑要从小到大'});

@@ -359,3 +359,10 @@ test('九婴每次出征要带上背包里所有能出战的灵宠；宗主收�
  petRaidEdit(s,acct(s,0),{tune:{meritBase:0}},g2.end+4);heal(s,1);
  hit(s,1,g2.end+5);assert.equal(meritFloors(s,r).get('p1'),floor,'保底 0 的出手不算');
 });
+
+test('功勋的伤害次方宗主可调：默认 0.5（√），0.75 更看重伤害',()=>{
+ const t={meritBase:0,meritPer:10,dailyLate:0.5};
+ assert.equal(meritOf(10000,true,t),1000);assert.equal(meritOf(10000,true,{...t,meritPow:0.75}),10000);
+ const s=fixture(2),r=start(s);petRaidEdit(s,acct(s,0),{tune:{meritPow:0.75}},now);assert.equal(tuneOf(r).meritPow,0.75);
+ assert.throws(()=>petRaidEdit(s,acct(s,0),{tune:{meritPow:2}},now));
+});
