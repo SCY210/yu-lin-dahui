@@ -171,66 +171,115 @@ function useShownPositions(game:Game){
  return shown;
 }
 
+/** 镜头：棋盘按视口宽度的 1.6 倍画，格子够大；跟着正在走的棋子平移，「看全图」时缩回一屏 */
+const zoom=1.6;
+function useWidth(){
+ const ref=useRef<HTMLDivElement|null>(null),[w,setW]=useState(340);
+ useEffect(()=>{
+  const el=ref.current;if(!el||typeof ResizeObserver==='undefined')return;
+  const ro=new ResizeObserver(([e])=>{const x=Math.round(e.contentRect.width);if(x>0)setW(x)});ro.observe(el);return ()=>ro.disconnect();
+ },[]);
+ return [ref,w] as const;
+}
+function camera(tile:number,w:number,h:number,whole:boolean){
+ const size=Math.round(w*zoom);
+ if(whole){const s=Math.min(w,h)/size;return {size,s,x:(w-size*s)/2,y:(h-size*s)/2}}
+ // 四周留半格边，后仰之后靠边的格子也不会被切掉
+ const {row,col}=cellOf(tile),cx=(col-.5)/9*size,cy=(row-.5)/9*size,pad=size/18,clamp=(v:number,min:number)=>Math.min(pad,Math.max(min-pad,v));
+ return {size,s:1,x:clamp(w/2-cx,w-size),y:clamp(h/2-cy,h-size)};
+}
+const tileNote:Record<string,string>={start:`经过领 ${gameRules.pass} 灵石，还能给自己一块灵地加盖`,chance:'抽一张机缘',tax:`交 ${gameRules.tax} 灵石进灵泉`,vein:`得 ${gameRules.vein} 灵石`,
+ jail:`被押进来要掷出对子、交 ${gameRules.bail} 保释或等三回合`,spring:'领走灵泉里所有灵石',doom:'直接押去羁押所'};
+
 function Match({view,game:g,skew,send,leave,bubbles}:{view:RoomView;game:Game;skew:number;send:(m:object)=>void;leave:()=>void;bubbles:{id:number;playerId:string;text:string}[]}){
  const shown=useShownPositions(g),[now,setNow]=useState(()=>Date.now()),[pick,setPick]=useState<number|null>(null),[water,setWater]=useState(false);
+ const [whole,setWhole]=useState(false),[feed,setFeed]=useState(false),[viewRef,w]=useWidth();
  useEffect(()=>{const t=setInterval(()=>setNow(Date.now()),500);return ()=>clearInterval(t)},[]);
  const mine=g.seats.findIndex(s=>s.playerId===view.me),myTurn=mine>=0&&g.turn===mine&&g.phase!=='over',s=g.seats[g.turn];
  const left=view.due?Math.max(0,Math.ceil((view.due-skew-now)/1000)):null;
  const act=(a:Act)=>{setWater(false);send({t:'act',act:a})};
  const grow=myTurn&&g.phase==='grow'?growOptions(g,mine):[];
  const last=g.last,seatColor=(i:number)=>colors[i%colors.length];
- const tileInfo=pick===null?null:board[pick];
- const latest=useMemo(()=>g.log.slice(-6).reverse(),[g.log]);
- return <div className="ly-match">
-  <ol className="ly-players">{g.seats.map((p,i)=>{const b=bubbles.filter(x=>x.playerId===p.playerId).at(-1);
-   return <li key={i} className={(i===g.turn&&g.phase!=='over'?'turn ':'')+(p.out?'out':'')} style={{'--seat':seatColor(i)} as React.CSSProperties}>
-    {p.pet?<PetMark kind={p.pet.kind} stage={p.pet.stage} size="ring"/>:<i className="ly-face">{p.name.slice(0,1)}</i>}
-    <i className="ly-el" style={{background:elColor[p.el]}} aria-hidden="true">{p.el}</i>
-    <b>{p.name}{i===mine?'（你）':''}</b>
+ const latest=useMemo(()=>g.log.slice(-8).reverse(),[g.log]);
+ // 镜头跟着正在跳的棋子，没人在跳就看轮到的人
+ const moving=g.seats.findIndex((x,k)=>!x.out&&shown[k]!==undefined&&shown[k]!==x.pos);
+ const focus=moving>=0?shown[moving]:(shown[g.turn]??s.pos);
+ const h=Math.round(w*.96),cam=camera(focus,w,h,whole||grow.length>0||g.phase==='over');
+ const seat=(i:number)=>{const p=g.seats[i];if(!p)return null;const b=bubbles.filter(x=>x.playerId===p.playerId).at(-1);
+  return <li key={i} className={(i===g.turn&&g.phase!=='over'?'turn ':'')+(p.out?'out':'')} style={{'--seat':seatColor(i)} as React.CSSProperties}>
+   <span className="ly-avatar">{p.pet?<PetMark kind={p.pet.kind} stage={p.pet.stage} size="ring"/>:<i className="ly-face">{p.name.slice(0,1)}</i>}
+    <i className="ly-el" style={{background:elColor[p.el]}} aria-hidden="true">{p.el}</i></span>
+   <span className="ly-who"><b>{p.name}{i===mine?'（你）':''}</b>
     <span className="ly-cash">{p.out?'出局':`${p.cash} 灵石`}</span>
-    <small>{p.jail?'羁押中':p.shield?`免租×${p.shield}`:p.skillUsed?'神通已用':`神通 ${skills[p.el].name}`}</small>
-    {b&&<em className="ly-bubble" key={b.id}>{b.text}</em>}
-   </li>})}</ol>
-  <ol className="ly-feed" aria-label="战况">{latest.slice(0,3).map(x=><li key={x.seq+x.text} style={{'--seat':seatColor(x.seat)} as React.CSSProperties}>{x.text}</li>)}</ol>
-  <div className="ly-board" role="grid" aria-label="灵园棋盘">
-   {board.map((t,i)=>{const {row,col}=cellOf(i),o=g.owner[i],here=g.seats.map((_,k)=>k).filter(k=>!g.seats[k].out&&shown[k]===i),canGrow=grow.includes(i);
-    return <button type="button" key={i} role="gridcell" className={'ly-tile '+t.kind+(canGrow?' grow':'')+(last?.path.at(-1)===i?' landed':'')} style={{gridRow:row,gridColumn:col,'--el':t.el?elColor[t.el]:undefined,'--owner':o===null?undefined:seatColor(o)} as React.CSSProperties}
-     aria-label={`${t.name}${t.price?`，${t.el}系 ${t.price}`:''}${o!==null?`，${g.seats[o].name}的${levelNames[g.level[i]]}，租金 ${rentOf(g,i)}`:''}${here.length?'，'+here.map(k=>g.seats[k].name).join('、')+'在这里':''}`}
-     onClick={()=>canGrow?act({t:'build',tile:i}):setPick(pick===i?null:i)}>
-     {t.kind!=='plot'&&<GameIcon name={kindIcon[t.kind]}/>}
-     {(t.kind==='plot'||corners.has(t.kind))&&<span className="ly-tile-name">{t.name.slice(0,2)}</span>}
-     {t.kind==='plot'&&g.level[i]>0&&<span className="ly-tile-sub">{Array.from({length:g.level[i]},(_,k)=><GameIcon key={k} name="hall"/>)}</span>}
-     {here.length>0&&<span className="ly-tokens">{here.map(k=><i key={k} style={{background:seatColor(k)}} className={last?.seat===k?'hop':''}>
-      {g.seats[k].pet?<PetMark kind={g.seats[k].pet!.kind} stage={g.seats[k].pet!.stage} size="ring"/>:g.seats[k].name.slice(0,1)}</i>)}</span>}
-    </button>})}
-   <div className="ly-center">
-    <p className="ly-turn" aria-live="polite">{g.phase==='over'?'对局结束':<>第 {g.round}/{g.maxRounds} 轮 · 轮到<b style={{color:seatColor(g.turn)}}>{s.name}</b>{left!==null&&<span className="ly-clock">{left}s</span>}</>}</p>
-    {last?.dice&&<p className="ly-dice" key={last.seq} aria-label={`掷出 ${last.dice[0]} 和 ${last.dice[1]}`}><span>{last.dice[0]}</span><span>{last.dice[1]}</span></p>}
-    {last?.card&&<p className="ly-cardline">机缘「{last.card}」</p>}
-    <p className="ly-pot">灵泉 {g.pot} 灵石</p>
-    {tileInfo&&pick!==null&&<div className="ly-pop" role="status">
-     <b>{tileInfo.name}</b>
-     {tileInfo.kind==='plot'?<small>{tileInfo.el}系 · 地价 {tileInfo.price} · {g.owner[pick]===null?'无主':`${g.seats[g.owner[pick]!].name}的${levelNames[g.level[pick]]}，租金 ${rentOf(g,pick)}${fullGroup(g,pick)?'（四块凑齐 ×2）':''}`}</small>
-      :<small>{({start:`经过领 ${gameRules.pass} 灵石，还能给自己一块灵地加盖`,chance:'抽一张机缘',tax:`交 ${gameRules.tax} 灵石进灵泉`,vein:`得 ${gameRules.vein} 灵石`,jail:`被押进来要掷出对子、交 ${gameRules.bail} 保释或等三回合`,spring:'领走灵泉里所有灵石',doom:'直接押去羁押所'} as Record<string,string>)[tileInfo.kind]}</small>}
-    </div>}
-    {myTurn&&<div className="ly-actions">
-     {g.phase==='roll'&&<>
-      <button type="button" className="primary" onClick={()=>act({t:'roll'})}>掷骰子</button>
-      {g.seats[mine].jail>0&&<button type="button" className="secondary" disabled={g.seats[mine].cash<gameRules.bail} onClick={()=>act({t:'bail'})}>交 {gameRules.bail} 保释</button>}
-      {!g.seats[mine].skillUsed&&!g.seats[mine].jail&&(g.seats[mine].el==='水'
-       ?<button type="button" className="secondary" onClick={()=>setWater(!water)}>神通「御水」</button>
-       :<button type="button" className="secondary" onClick={()=>act({t:'skill'})}>神通「{skills[g.seats[mine].el].name}」</button>)}
-     </>}
-     {water&&g.phase==='roll'&&<div className="ly-row" role="group" aria-label="走几步">{[1,2,3,4,5,6].map(n=><button key={n} type="button" className="ghost" onClick={()=>act({t:'skill',steps:n})}>{n}</button>)}</div>}
-     {g.phase==='buy'&&g.pending&&<><button type="button" className="primary" onClick={()=>act({t:'buy'})}>花 {g.pending.cost} 买下{board[g.pending.tile].name}</button><button type="button" className="ghost" onClick={()=>act({t:'pass'})}>不买</button></>}
-     {g.phase==='build'&&g.pending&&<><button type="button" className="primary" onClick={()=>act({t:'build'})}>花 {g.pending.cost} 盖{levelNames[g.level[g.pending.tile]+1]}</button><button type="button" className="ghost" onClick={()=>act({t:'pass'})}>不盖</button></>}
-     {g.phase==='grow'&&<><small>点亮着的灵地加盖一层（{grow.map(i=>`${board[i].name} ${buildCostOf(g,mine,i)}`).join('、')}）</small><button type="button" className="ghost" onClick={()=>act({t:'pass'})}>不加盖</button></>}
-    </div>}
+    <small>{p.jail?'羁押中':p.shield?`免租×${p.shield}`:p.skillUsed?'神通已用':`神通 ${skills[p.el].name}`}</small></span>
+   {b&&<em className="ly-bubble" key={b.id}>{b.text}</em>}
+  </li>};
+ const info=pick===null?null:board[pick];
+ return <div className="ly-match">
+  <ol className="ly-players top">{seat(0)}{seat(1)}</ol>
+  {latest[0]&&<button type="button" className="ly-ticker" aria-expanded={feed} onClick={()=>setFeed(!feed)} style={{'--seat':seatColor(latest[0].seat)} as React.CSSProperties}>
+   <span key={latest[0].seq+latest[0].text}>{latest[0].text}</span><small>{feed?'收起':'战况'}</small></button>}
+  {feed&&<ol className="ly-feed" aria-label="战况">{latest.map(x=><li key={x.seq+x.text} style={{'--seat':seatColor(x.seat)} as React.CSSProperties}>{x.text}</li>)}</ol>}
+  <div className="ly-view" ref={viewRef} style={{height:h}}>
+   <div className="ly-tilt">
+    <div className="ly-board" role="grid" aria-label="灵园棋盘" style={{width:cam.size,height:cam.size,'--t':`${cam.size/9}px`,transform:`translate(${cam.x}px,${cam.y}px) scale(${cam.s})`} as React.CSSProperties}>
+     {board.map((t,i)=>{const {row,col}=cellOf(i),o=g.owner[i],here=g.seats.map((_,k)=>k).filter(k=>!g.seats[k].out&&shown[k]===i),canGrow=grow.includes(i);
+      return <button type="button" key={i} role="gridcell" className={'ly-tile '+t.kind+(canGrow?' grow':'')+(last?.path.at(-1)===i?' landed':'')+(pick===i?' picked':'')} style={{gridRow:row,gridColumn:col,'--el':t.el?elColor[t.el]:undefined,'--owner':o===null?undefined:seatColor(o)} as React.CSSProperties}
+       aria-label={`${t.name}${t.price?`，${t.el}系 ${t.price}`:''}${o!==null?`，${g.seats[o].name}的${levelNames[g.level[i]]}，租金 ${rentOf(g,i)}`:''}${here.length?'，'+here.map(k=>g.seats[k].name).join('、')+'在这里':''}`}
+       onClick={()=>canGrow?act({t:'build',tile:i}):setPick(pick===i?null:i)}>
+       {t.kind!=='plot'&&<GameIcon name={kindIcon[t.kind]}/>}
+       <span className="ly-tile-name">{t.kind==='plot'||corners.has(t.kind)?t.name.slice(0,3):t.name}</span>
+       {t.kind==='plot'&&o!==null&&g.level[i]>0&&<span className="ly-tile-lv">{Array.from({length:g.level[i]},(_,k)=><GameIcon key={k} name="hall"/>)}</span>}
+       {t.kind==='plot'&&<span className="ly-tile-sub">{o===null?t.price:`租${rentOf(g,i)}`}</span>}
+       {here.length>0&&<span className="ly-tokens">{here.map(k=><i key={k} style={{background:seatColor(k)}} className={(last?.seat===k?'hop ':'')+(k===g.turn?'now':'')}>
+        {g.seats[k].pet?<PetMark kind={g.seats[k].pet!.kind} stage={g.seats[k].pet!.stage} size="ring"/>:g.seats[k].name.slice(0,1)}</i>)}</span>}
+      </button>})}
+     <div className="ly-center" aria-hidden="true"><span className="ly-crest">灵园</span><span className="ly-pot">灵泉 {g.pot} 灵石</span></div>
+    </div>
    </div>
+   <button type="button" className="ly-whole" onClick={()=>setWhole(!whole)}>{whole?'跟随棋子':'看全图'}</button>
+   {last?.card&&<span className="ly-cardline" key={'c'+last.seq}>机缘「{last.card}」</span>}
   </div>
+  <ol className="ly-players bottom">{seat(3)}{seat(2)}</ol>
+  {info&&pick!==null&&<div className="ly-pop" role="status" style={{'--el':info.el?elColor[info.el]:'#b9860f'} as React.CSSProperties}>
+   <b>{info.name}</b>
+   {info.kind==='plot'?<small>{info.el}系 · 地价 {info.price} · {g.owner[pick]===null?'无主':`${g.seats[g.owner[pick]!].name}的${levelNames[g.level[pick]]}，租金 ${rentOf(g,pick)}${fullGroup(g,pick)?'（四块凑齐 ×2）':''}`}</small>:<small>{tileNote[info.kind]}</small>}
+   <button type="button" className="ghost" aria-label="关上" onClick={()=>setPick(null)}>×</button>
+  </div>}
+  <div className="ly-dock">
+   <p className="ly-turn" aria-live="polite">{g.phase==='over'?'对局结束':<>第 {g.round}/{g.maxRounds} 轮 · 轮到<b style={{color:seatColor(g.turn)}}>{s.name}</b>{left!==null&&<span className="ly-clock">{left}s</span>}</>}</p>
+   {last?.dice&&<p className="ly-dice" key={last.seq} aria-label={`掷出 ${last.dice[0]} 和 ${last.dice[1]}`}><span>{last.dice[0]}</span><span>{last.dice[1]}</span></p>}
+   {myTurn&&g.phase==='roll'&&<div className="ly-actions">
+    {!g.seats[mine].skillUsed&&!g.seats[mine].jail&&(g.seats[mine].el==='水'
+     ?<button type="button" className="secondary" onClick={()=>setWater(!water)}>神通「御水」</button>
+     :<button type="button" className="secondary" onClick={()=>act({t:'skill'})}>神通「{skills[g.seats[mine].el].name}」</button>)}
+    <button type="button" className="primary ly-roll" onClick={()=>act({t:'roll'})}>掷骰子</button>
+    {g.seats[mine].jail>0&&<button type="button" className="secondary" disabled={g.seats[mine].cash<gameRules.bail} onClick={()=>act({t:'bail'})}>交 {gameRules.bail} 保释</button>}
+   </div>}
+   {myTurn&&water&&g.phase==='roll'&&<div className="ly-row ly-steps" role="group" aria-label="走几步">{[1,2,3,4,5,6].map(n=><button key={n} type="button" className="ghost" onClick={()=>act({t:'skill',steps:n})}>{n}</button>)}</div>}
+   {myTurn&&g.phase==='grow'&&<div className="ly-actions"><small>点亮着的灵地加盖一层（{grow.map(i=>`${board[i].name} ${buildCostOf(g,mine,i)}`).join('、')}）</small><button type="button" className="ghost" onClick={()=>act({t:'pass'})}>不加盖</button></div>}
+   {!myTurn&&g.phase!=='over'&&<p className="ly-wait">{view.watch?'观战中':`等 ${s.name} 走…`}</p>}
+  </div>
+  {myTurn&&(g.phase==='buy'||g.phase==='build')&&g.pending&&<Deed game={g} tile={g.pending.tile} cost={g.pending.cost} build={g.phase==='build'} onYes={()=>act({t:g.phase==='buy'?'buy':'build'})} onNo={()=>act({t:'pass'})}/>}
   {!view.watch&&g.phase!=='over'&&<div className="ly-emotes" role="group" aria-label="喊话">{emotes.map((e,i)=><button key={e} type="button" className="ghost" onClick={()=>send({t:'emote',i})}>{e}</button>)}</div>}
   {g.phase==='over'&&<Results view={view} game={g} leave={leave}/>}
   {g.phase!=='over'&&<button type="button" className="ghost ly-leave" onClick={leave}>{view.watch?'回大厅':'先回大厅（灵宠替你走，随时回来）'}</button>}
+ </div>;
+}
+
+/** 买地、盖楼时弹出的地契：五行色抬头，各层租金一目了然 */
+function Deed({game:g,tile,cost,build,onYes,onNo}:{game:Game;tile:number;cost:number;build:boolean;onYes:()=>void;onNo:()=>void}){
+ const t=board[tile],level=g.level[tile],group=fullGroup(g,tile)?gameRules.groupMult:1,next=build?level+1:0;
+ return <div className="ly-deed-back" role="dialog" aria-modal="true" aria-label={`${t.name}地契`}>
+  <div className="ly-deed" style={{'--el':elColor[t.el!]} as React.CSSProperties}>
+   <header><small>{t.el}系灵地</small><b>{t.name}</b></header>
+   <ol>{levelNames.map((n,k)=><li key={n} className={k===next?'next':k<next?'done':''}><span>{n}</span><span>租金 {Math.round(t.price!*gameRules.rentRate[k]*group)}</span></li>)}</ol>
+   <p className="ly-note">{build?`现在是${levelNames[level]}，加盖成${levelNames[next]}。`:`地价 ${t.price}${cost<t.price!?`，同系八折只要 ${cost}`:''}。`}同系四块都在自己手里，租金翻倍{group>1?'（已凑齐）':''}。</p>
+   <div className="ly-row">
+    <button type="button" className="primary" onClick={onYes}>{build?`花 ${cost} 盖${levelNames[next]}`:`花 ${cost} 买下${t.name}`}</button>
+    <button type="button" className="ghost" onClick={onNo}>{build?'不盖':'不买'}</button>
+   </div>
+  </div>
  </div>;
 }
 

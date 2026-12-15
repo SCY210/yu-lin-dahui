@@ -50,6 +50,6 @@
 
 - 规则：`lib/domain/lingyuan.ts`（纯函数，给随机数就能跑；傀儡的想法 `botAct` 也在这里）；帖子：`lib/domain/lingyuan-tickets.ts`。
 - 房间：`lib/lingyuan-room.ts`，一桌一个 Durable Object（绑定 `LINGYUAN`，迁移标签 `lingyuan-v1`），名叫 `hall` 的同类对象记着开着的桌子。WebSocket 走 `/api/lingyuan/ws`（`lib/lingyuan-socket.ts`，在应用处理之前转给房间）。
-- 接口：`app/api/lingyuan/route.ts` 发进房的票、买帖子、宗主改奖励；页面：`app/pet-lingyuan.tsx`。
+- 接口：`app/api/lingyuan/route.ts` 发进房的票、买帖子、宗主改奖励；页面：`app/pet-lingyuan.tsx`。对局画面照手机大富翁的常见排法：四位玩家按座位顺时针分在棋盘上下四角，中间一行最新战况（点开看最近八步）；棋盘画成视口宽度的 1.6 倍并略微后仰，镜头跟着正在走的棋子平移，「看全图」缩回一屏，山门加盖和结算时自动看全图；底部正中是大骰子按钮，买地、盖楼弹出地契，列出各层租金。
 - 每人的帖子记录存在 D1 表 `pet_lingyuan`（`drizzle/0024_pet_lingyuan.sql`）。买帖和发奖时，帖子记录和灵兽币流水放在同一个事务里，并先核对记录没被别处改过，否则整批回滚重来。开局用帖按读到的内容条件更新。奖励按 `lingyuan:<桌号>:<球友>` 记一笔，只发一次；宗门忙时由房间的闹钟重试。
 - 测试：`tests/lingyuan.test.ts`（规则）、`tests/lingyuan-api.mjs`（真实接口和房间、SQLite）、`tests/lingyuan-ui.mjs`（页面）。

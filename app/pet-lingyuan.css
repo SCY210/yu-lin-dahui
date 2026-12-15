@@ -1,5 +1,5 @@
-/* 灵园争霸（app/pet-lingyuan.tsx）：深色游戏面板配金边。9×9 外圈 32 格像地契卡片：顶上一条五行色，主人用座位色描底和插小旗，
- * 盖的灵巢、灵殿、灵府画成小楼；中间垫一幅灵湖夜景，放骰子、操作和战况。 */
+/* 灵园争霸（app/pet-lingyuan.tsx）：照手机大富翁的常见排法——四位玩家分在棋盘上下四角，中间一行战况；
+ * 棋盘比屏幕大、略微后仰，镜头跟着正在走的棋子，可以切到看全图；底部正中一个大骰子按钮，买地盖楼弹地契。 */
 .ly{--ly-gold:#e2b552;--ly-night:#141a2a;--ly-cream:#f6ecd2;--ly-ink:color-mix(in srgb,currentColor 76%,transparent);display:grid;gap:16px;min-width:0}
 .ly-hall-head{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px;border-radius:18px;color:var(--ly-cream);
  background:linear-gradient(180deg,#3a2430,#1d1520);border:1px solid color-mix(in srgb,var(--ly-gold) 40%,transparent);box-shadow:inset 0 1px 0 #ffffff1f,0 6px 16px #0003}
@@ -45,83 +45,126 @@
 .ly-pet{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
 .ly-pet select{min-height:40px;max-width:100%;border-radius:10px}
 
-/* 对局：四位玩家 */
-.ly-match{display:grid;gap:14px;min-width:0}
-.ly-players{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.ly-players li{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;padding:9px 3px 7px;border-radius:14px;min-width:0;text-align:center;color:var(--ly-cream);
- background:linear-gradient(180deg,color-mix(in srgb,var(--seat) 50%,#151a28),#151a28 80%);border:1px solid color-mix(in srgb,var(--seat) 50%,transparent);box-shadow:0 3px 8px #0002}
-.ly-players li.turn{border-color:#ffd96b;box-shadow:0 0 0 2px #ffd96b,0 0 14px 2px #ffd96b88}
-.ly-players li.turn::after{content:'行动中';position:absolute;top:-9px;left:50%;translate:-50% 0;padding:0 7px;border-radius:8px;font-size:10px;font-weight:800;line-height:16px;color:#3a2606;background:#ffd96b;white-space:nowrap}
+/* 对局：四位玩家分在棋盘上下四个角（顺时针 0、1、2、3），轮到的发光 */
+.ly-match{display:grid;gap:10px;min-width:0}
+.ly-players{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ly-players li{position:relative;display:flex;gap:8px;align-items:center;padding:7px 9px;border-radius:16px;min-width:0;color:var(--ly-cream);
+ background:linear-gradient(135deg,color-mix(in srgb,var(--seat) 55%,#151a28),#151a28 80%);border:1px solid color-mix(in srgb,var(--seat) 50%,transparent);box-shadow:0 3px 8px #0002}
+.ly-players li:nth-child(2),.ly-players.bottom li:only-child{flex-direction:row-reverse;text-align:right}
+.ly-players.bottom li:only-child{grid-column:2}
+.ly-players li.turn{border-color:#ffd96b;box-shadow:0 0 0 2px #ffd96b,0 0 16px 3px #ffd96b88}
+.ly-players li.turn::after{content:'行动中';position:absolute;top:-9px;left:50%;translate:-50% 0;padding:0 8px;border-radius:8px;font-size:10px;font-weight:800;line-height:17px;color:#3a2606;background:#ffd96b;white-space:nowrap}
 .ly-players li.out{opacity:.45;filter:grayscale(1)}
-.ly-players .pet-mark,.ly-players .ly-face{width:40px;height:40px;flex:none;margin-bottom:3px}
-.ly-players .pet-mark{border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--seat)}
-.ly-el{position:absolute;top:36px;left:calc(50% + 10px);display:grid;place-items:center;width:17px;height:17px;border-radius:50%;font-style:normal;font-size:10px;font-weight:800;color:#fff;border:1.5px solid #151a28}
-.ly-players b{display:block;max-width:100%;font-size:12px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff6dc}
-.ly-cash{font-size:13px;font-weight:800;line-height:1.3;color:#ffe7a6;white-space:nowrap}
-.ly-players small{display:block;max-width:100%;font-size:10.5px;line-height:1.3;color:#d9cba6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ly-feed{list-style:none;margin:0;padding:9px 12px;display:grid;gap:3px;min-height:64px;align-content:start;border-radius:14px;color:var(--ly-cream);font-size:13px;line-height:1.45;
- background:linear-gradient(180deg,#1d2335,#141a2a);border:1px solid #e2b55244}
-.ly-feed li{display:flex;gap:7px;align-items:baseline;opacity:.62}
-.ly-feed li::before{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:var(--seat);translate:0 -1px}
-.ly-feed li:first-child{opacity:1;font-weight:700;color:#fff3d0;animation:ly-pop .3s ease}
-.ly-bubble{position:absolute;right:6px;top:-13px;padding:3px 10px;border-radius:12px 12px 12px 3px;font-style:normal;font-size:13px;font-weight:700;background:#fff8dc;color:#5c3b0a;
+.ly-avatar{position:relative;flex:none;display:grid}
+.ly-avatar .pet-mark,.ly-avatar .ly-face{width:42px;height:42px}
+.ly-avatar .pet-mark{border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--seat)}
+.ly-el{position:absolute;right:-4px;bottom:-4px;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;font-style:normal;font-size:10px;font-weight:800;color:#fff;border:1.5px solid #151a28}
+.ly-who{display:grid;min-width:0}
+.ly-who b{font-size:13px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff6dc}
+.ly-cash{font-size:14px;font-weight:800;line-height:1.3;color:#ffe7a6;white-space:nowrap}
+.ly-who small{font-size:11px;line-height:1.3;color:#d9cba6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ly-bubble{position:absolute;right:8px;top:-14px;padding:3px 10px;border-radius:12px 12px 12px 3px;font-style:normal;font-size:13px;font-weight:700;background:#fff8dc;color:#5c3b0a;
  border:1px solid #e2b552;box-shadow:0 3px 8px #0003;animation:ly-pop .25s cubic-bezier(.2,1.5,.4,1);z-index:3}
 
-/* 棋盘 */
-.ly-board{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));grid-template-rows:repeat(9,auto);gap:3px;padding:6px;margin-inline:-6px;border-radius:18px;
- background:linear-gradient(135deg,#2b2233,#141a2a);border:2px solid #caa24c;box-shadow:0 0 0 3px var(--ly-night),0 0 0 4px color-mix(in srgb,#caa24c 55%,transparent),0 14px 30px #0004}
-.ly-tile{--el:#9a8a68;position:relative;display:grid;grid-template-rows:24% 1fr auto;justify-items:center;align-items:center;aspect-ratio:1;min-width:0;min-height:0;padding:0 0 1px;margin:0;
- border-radius:6px;border:0;overflow:visible;cursor:pointer;font:inherit;line-height:1.05;color:#3a2f1c;
- background:linear-gradient(180deg,var(--el) 0 22%,#fbf4e2 22%,#efe3c6);box-shadow:inset 0 0 0 1px #0000001f,0 2px 3px #0005}
-.ly-tile .ly-tile-name{grid-row:2;font-size:clamp(10px,2.9vw,14px);font-weight:800;white-space:nowrap;letter-spacing:-.5px}
-.ly-tile-sub{grid-row:3;display:flex;gap:0;align-items:center;font-size:clamp(8px,2.2vw,11px);font-weight:600;color:#7a6440;letter-spacing:-.5px}
-.ly-tile-sub .game-icon{width:clamp(8px,2.4vw,12px);height:clamp(8px,2.4vw,12px);color:var(--owner,#7a6440);--icon-fill:color-mix(in srgb,var(--owner,#7a6440) 45%,transparent);stroke-width:2.4}
-.ly-tile[style*="--owner"]{background:linear-gradient(180deg,var(--el) 0 22%,#fbf4e2 22%,color-mix(in srgb,var(--owner) 22%,#fbf4e2) 70%);box-shadow:inset 0 -4px 0 var(--owner),inset 0 0 0 1px #0000001f,0 2px 3px #0005}
-.ly-tile[style*="--owner"]::before{content:'';position:absolute;top:-2px;right:-1px;width:9px;height:11px;background:var(--owner);clip-path:polygon(0 0,100% 0,100% 100%,50% 75%,0 100%);filter:drop-shadow(0 1px 1px #0006)}
-/* 角上和特殊格：金色底、带图标 */
-.ly-tile:not(.plot){grid-template-rows:1fr;place-items:center;padding:2px 0;background:radial-gradient(circle at 50% 35%,#fff7de,#ecd9ab);color:#6b4b12}
-.ly-tile:not(.plot):has(.ly-tile-name){grid-template-rows:1fr auto}
-.ly-tile:not(.plot) .ly-tile-name{grid-row:2;font-size:clamp(9px,2.5vw,12px)}
-.ly-tile:not(.plot) .game-icon{grid-row:1;width:clamp(16px,5.4vw,26px);height:clamp(16px,5.4vw,26px);--icon-fill:color-mix(in srgb,currentColor 18%,transparent)}
-.ly-tile.start,.ly-tile.jail,.ly-tile.spring,.ly-tile.doom{background:radial-gradient(circle at 50% 35%,#fbe7a8,#d9a940);color:#4a2f04;box-shadow:inset 0 0 0 1px #8a6a1f88,0 2px 4px #0006}
+/* 一行战况，点开看最近八步 */
+.ly-ticker{display:flex;gap:8px;align-items:center;width:100%;min-height:42px;margin:0;padding:8px 10px 8px 12px;border-radius:14px;text-align:left;cursor:pointer;
+ font:inherit;font-size:13px;font-weight:700;line-height:1.4;color:#fff3d0;background:linear-gradient(180deg,#1d2335,#141a2a);border:1px solid #e2b55244}
+.ly-ticker::before{content:'';flex:none;width:9px;height:9px;border-radius:50%;background:var(--seat);box-shadow:0 0 6px var(--seat)}
+.ly-ticker span{flex:1;min-width:0;animation:ly-slide .3s ease}
+.ly-ticker small{flex:none;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:600;color:#ffd96b;border:1px solid #e2b55266}
+.ly-feed{list-style:none;margin:0;padding:9px 12px;display:grid;gap:3px;border-radius:14px;color:var(--ly-cream);font-size:13px;line-height:1.45;background:#141a2a;border:1px solid #e2b55244}
+.ly-feed li{display:flex;gap:7px;align-items:baseline;opacity:.7}
+.ly-feed li::before{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:var(--seat);translate:0 -1px}
+.ly-feed li:first-child{opacity:1;font-weight:700}
+
+/* 镜头：棋盘比屏幕大，略微后仰，跟着棋子平移 */
+.ly-view{position:relative;overflow:hidden;border-radius:20px;perspective:1100px;background:radial-gradient(ellipse at 50% 40%,#2c3552,#0e1220 75%);
+ border:2px solid #caa24c;box-shadow:0 0 0 3px #141a2a,0 0 0 4px #caa24c88,0 14px 30px #0004}
+.ly-tilt{position:absolute;inset:0;transform:rotateX(14deg);transform-origin:50% 50%}
+.ly-board{position:absolute;left:0;top:0;box-sizing:border-box;transform-origin:0 0;transition:transform .55s cubic-bezier(.3,.8,.3,1);
+ display:grid;grid-template-columns:repeat(9,minmax(0,1fr));grid-template-rows:repeat(9,minmax(0,1fr));gap:calc(var(--t)*.05);padding:calc(var(--t)*.07);
+ border-radius:calc(var(--t)*.3);background:linear-gradient(135deg,#2b2233,#141a2a);box-shadow:inset 0 0 0 2px #caa24c88}
+.ly-tile{--el:#9a8a68;position:relative;display:grid;grid-template-rows:22% 1fr auto;justify-items:center;align-items:center;min-width:0;min-height:0;margin:0;
+ padding:0 0 calc(var(--t)*.07);border:0;border-radius:calc(var(--t)*.12);overflow:visible;cursor:pointer;font:inherit;line-height:1.1;color:#3a2f1c;
+ background:linear-gradient(180deg,var(--el) 0 22%,#fbf4e2 22%,#efe3c6);box-shadow:inset 0 0 0 1px #0000001f,0 3px 4px #0006}
+.ly-tile .ly-tile-name{grid-row:2;font-size:calc(var(--t)*.2);font-weight:800;white-space:nowrap;letter-spacing:-.5px}
+.ly-tile-sub{grid-row:3;display:flex;align-items:center;font-size:calc(var(--t)*.17);font-weight:700;color:#7a6440}
+.ly-tile-lv{position:absolute;top:0;left:0;right:0;height:22%;display:flex;justify-content:center;align-items:center;gap:1px}
+.ly-tile-lv .game-icon{width:calc(var(--t)*.18);height:calc(var(--t)*.18);color:#fff;--icon-fill:#ffffff55;stroke-width:2.6;filter:drop-shadow(0 1px 1px #0006)}
+.ly-tile-sub .game-icon{width:calc(var(--t)*.22);height:calc(var(--t)*.22);color:var(--owner,#7a6440);--icon-fill:color-mix(in srgb,var(--owner,#7a6440) 45%,transparent);stroke-width:2.4}
+.ly-tile[style*="--owner"]{background:linear-gradient(180deg,var(--el) 0 22%,#fbf4e2 22%,color-mix(in srgb,var(--owner) 24%,#fbf4e2) 70%);
+ box-shadow:inset 0 calc(var(--t)*-.07) 0 var(--owner),inset 0 0 0 1px #0000001f,0 3px 4px #0006}
+.ly-tile[style*="--owner"] .ly-tile-sub{color:var(--owner)}
+.ly-tile[style*="--owner"]::before{content:'';position:absolute;top:-3px;right:2px;width:calc(var(--t)*.17);height:calc(var(--t)*.22);background:var(--owner);
+ clip-path:polygon(0 0,100% 0,100% 100%,50% 75%,0 100%);filter:drop-shadow(0 1px 1px #0006)}
+.ly-tile:not(.plot){grid-template-rows:1fr auto;padding:calc(var(--t)*.06) 2px;background:radial-gradient(circle at 50% 35%,#fff7de,#ecd9ab);color:#6b4b12}
+.ly-tile:not(.plot) .ly-tile-name{grid-row:2;font-size:calc(var(--t)*.17)}
+.ly-tile:not(.plot) .game-icon{grid-row:1;width:calc(var(--t)*.42);height:calc(var(--t)*.42);--icon-fill:color-mix(in srgb,currentColor 18%,transparent)}
+.ly-tile.start,.ly-tile.jail,.ly-tile.spring,.ly-tile.doom{background:radial-gradient(circle at 50% 35%,#fbe7a8,#d9a940);color:#4a2f04;box-shadow:inset 0 0 0 1px #8a6a1f88,0 3px 4px #0006}
 .ly-tile.chance{color:#a8336a;background:radial-gradient(circle at 50% 35%,#fff0f5,#f1cfdc)}
 .ly-tile.vein{color:#2c62a8;background:radial-gradient(circle at 50% 35%,#f0f6ff,#cfdff2)}
 .ly-tile.tax{color:#7b5a14}
 .ly-tile.doom{color:#5b2b8a;background:radial-gradient(circle at 50% 35%,#efe4ff,#b99ae6)}
 .ly-tile.spring{color:#1f6b86;background:radial-gradient(circle at 50% 35%,#e4fbff,#8fd0de)}
 .ly-tile.jail{color:#4b4b4b;background:radial-gradient(circle at 50% 35%,#f2f2f2,#b9b4aa)}
-.ly-tile.grow{outline:3px solid #ffd96b;outline-offset:0;animation:ly-glow 1s ease-in-out infinite alternate;z-index:1}
-.ly-tile.landed{outline:2px solid #ffd96b;outline-offset:1px;z-index:1}
-.ly-tokens{position:absolute;inset:auto 0 -7px 0;display:flex;justify-content:center;pointer-events:none;z-index:2}
-.ly-tokens i{display:grid;place-items:center;width:62%;max-width:28px;aspect-ratio:1;margin:0 -5px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 6px #0007;overflow:hidden;font-style:normal;font-size:10px;color:#fff;font-weight:800}
+.ly-tile.grow{outline:3px solid #ffd96b;animation:ly-glow 1s ease-in-out infinite alternate;z-index:1}
+.ly-tile.landed{outline:3px solid #ffd96b;outline-offset:1px;z-index:1}
+.ly-tile.picked{outline:3px solid #fff;outline-offset:1px;z-index:2}
+.ly-tokens{position:absolute;inset:auto 0 calc(var(--t)*-.16) 0;display:flex;justify-content:center;pointer-events:none;z-index:2}
+.ly-tokens i{display:grid;place-items:center;width:calc(var(--t)*.52);aspect-ratio:1;margin:0 calc(var(--t)*-.1);border-radius:50%;border:2px solid #fff;box-shadow:0 3px 7px #0008;overflow:hidden;
+ font-style:normal;font-size:calc(var(--t)*.2);color:#fff;font-weight:800}
 .ly-tokens i .pet-mark{width:100%;height:100%;background:#fff}
-.ly-tokens i.hop{animation:ly-hop .18s ease;box-shadow:0 0 0 2px #ffd96b,0 0 10px 2px #ffd96b}
+.ly-tokens i.now{box-shadow:0 0 0 2px #ffd96b,0 0 14px 4px #ffd96bcc;z-index:1}
+.ly-tokens i.hop{animation:ly-hop .18s ease}
+.ly-center{grid-row:2/9;grid-column:2/9;margin:calc(var(--t)*.12);display:grid;place-content:center;justify-items:center;gap:calc(var(--t)*.18);border-radius:calc(var(--t)*.22);
+ background:linear-gradient(180deg,#0d122055,#0d1220cc),url(/lingchong/story/shore.webp) center/cover;box-shadow:inset 0 0 0 1px #e2b55255,inset 0 0 30px #000a}
+.ly-crest{display:grid;place-items:center;width:calc(var(--t)*1.7);height:calc(var(--t)*1.7);border-radius:50%;font-size:calc(var(--t)*.46);font-weight:900;letter-spacing:2px;color:#ffe7a6;
+ border:2px solid #e2b55299;background:radial-gradient(circle,#b0473aaa,#0d122066);text-shadow:0 2px 6px #000;box-shadow:0 0 30px #b0473a66}
+.ly-pot{font-size:calc(var(--t)*.26);font-weight:700;color:#ffe7a6;text-shadow:0 1px 3px #000}
+.ly-whole{position:absolute;right:10px;top:10px;z-index:3;min-height:34px;padding:0 13px;border-radius:999px;font-size:13px;background:#0d1220cc;color:#ffe7a6;border:1px solid #e2b55299}
+.ly-cardline{position:absolute;left:50%;top:12px;translate:-50% 0;z-index:3;padding:4px 12px;border-radius:999px;white-space:nowrap;font-size:13px;font-weight:700;color:#fff;
+ background:linear-gradient(180deg,#e06a9b,#b8406f);box-shadow:0 4px 10px #0006;animation:ly-pop .3s ease}
 
-/* 中间：灵湖夜景 */
-.ly-center{grid-row:2/9;grid-column:2/9;display:flex;flex-direction:column;justify-content:center;gap:10px;align-items:stretch;margin:3px;padding:10px 12px;min-width:0;overflow:hidden;font-size:13px;border-radius:12px;color:var(--ly-cream);
- background:linear-gradient(180deg,#0d1220aa,#0d1220e6 70%),url(/lingchong/story/shore.webp) center/cover;box-shadow:inset 0 0 0 1px #e2b55255,inset 0 0 24px #0008}
+/* 点格子看详情 */
+.ly-pop{position:relative;display:grid;gap:2px;padding:10px 44px 10px 14px;border-radius:14px;background:#fff8e6;color:#3a2f1c;border-left:6px solid var(--el);box-shadow:0 3px 10px #0003;animation:ly-pop .2s ease}
+.ly-pop small{font-size:13px;color:#7a6440}
+.ly-pop button{position:absolute;right:6px;top:50%;translate:0 -50%;min-width:36px;min-height:36px;padding:0;border-radius:50%;font-size:18px}
+
+/* 底部：轮次、骰子、正中的大骰子按钮 */
+.ly-dock{display:grid;justify-items:center;gap:8px;padding:12px;border-radius:18px;color:var(--ly-cream);background:linear-gradient(180deg,#1d2335,#141a2a);border:1px solid #e2b55255}
 .ly-turn{margin:0;text-align:center;font-size:14px;color:#fff3d0}
 .ly-turn b{margin:0 3px;filter:brightness(1.6) saturate(1.2)}
 .ly-clock{margin-left:6px;padding:1px 8px;border-radius:10px;background:#ffffff1f;font-variant-numeric:tabular-nums;color:#ffd96b}
 .ly-dice{display:flex;gap:12px;justify-content:center;margin:0}
-.ly-dice span{display:grid;place-items:center;width:38px;height:38px;border-radius:9px;font-weight:900;font-size:18px;color:#a8261a;
+.ly-dice span{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;font-weight:900;font-size:21px;color:#a8261a;
  background:linear-gradient(145deg,#fffdf6,#eadfc6);box-shadow:inset 0 -3px 0 #d6c59c,0 3px 0 #6b5220,0 6px 10px #0006;animation:ly-roll .45s ease}
-.ly-cardline,.ly-pot{margin:0;text-align:center;font-size:12px;color:#d9cba6}
-.ly-cardline{color:#ff9cc4;font-weight:700}
-.ly-pot::before{content:'灵泉 · ';display:none}
-.ly-pop{display:grid;gap:2px;padding:6px 8px;border-radius:10px;background:#fff8e6;color:#3a2f1c;box-shadow:0 3px 10px #0006;text-align:center}
-.ly-pop small{font-size:12px;color:#7a6440}
-.ly-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
-.ly-actions button{min-height:44px;padding-inline:16px;border-radius:12px}
-.ly .ly-actions .primary{border:0;font-weight:800;color:#3a2606;background:linear-gradient(180deg,#f7d983,#dba236 55%,#c98a1d);box-shadow:inset 0 1px 0 #fff6,0 3px 0 #8f6212}
-.ly .ly-actions .primary:active{transform:translateY(2px);box-shadow:0 1px 0 #8f6212}
-.ly .ly-actions .secondary,.ly .ly-actions .ghost{background:#ffffff14;color:var(--ly-cream);border:1px solid #e2b55277}
+.ly-actions{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
+.ly .ly-actions .secondary,.ly .ly-actions .ghost,.ly .ly-steps button{min-height:44px;padding-inline:14px;border-radius:12px;background:#ffffff14;color:var(--ly-cream);border:1px solid #e2b55277}
+.ly .ly-roll{width:96px;height:96px;padding:0;border-radius:50%;border:0;font-size:19px;font-weight:900;color:#3a2606;
+ background:radial-gradient(circle at 35% 30%,#fde9a8,#e0a93a 60%,#b9801a);box-shadow:inset 0 2px 0 #fff8,0 5px 0 #8f6212,0 0 0 6px #e2b55233,0 12px 22px #0006;animation:ly-breathe 1.6s ease-in-out infinite}
+.ly .ly-roll:active{translate:0 3px;box-shadow:inset 0 2px 0 #fff8,0 2px 0 #8f6212,0 0 0 6px #e2b55233}
 .ly-actions small{flex-basis:100%;text-align:center;font-size:12px;color:#ffe7a6}
-.ly-actions .ly-row{margin:0;justify-content:center}
-.ly-actions .ly-row button{min-width:40px}
+.ly-steps{margin:0;justify-content:center}
+.ly-steps button{min-width:44px}
+.ly-wait{margin:0;font-size:13px;color:#d9cba6}
 .ly-emotes{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
 .ly-emotes button{flex:none;min-height:36px;padding-inline:12px;font-size:13px;border-radius:999px;background:#fff8e6;border:1px solid #e2b55299;color:#6b4708}
 .ly-leave{justify-self:start;min-height:40px}
+
+/* 买地盖楼的地契 */
+.ly-deed-back{position:fixed;inset:0;z-index:50;display:grid;align-items:end;justify-items:center;padding:16px;background:#070a1288;animation:ly-fade .2s ease}
+.ly-deed{width:min(380px,100%);overflow:hidden;border-radius:22px;background:#fffaf0;color:#3a2f1c;border:2px solid var(--el);box-shadow:0 18px 40px #0007;animation:ly-up .32s cubic-bezier(.2,1.2,.4,1)}
+.ly-deed header{display:grid;justify-items:center;padding:14px 12px 12px;color:#fff;text-shadow:0 1px 2px #0005;background:linear-gradient(180deg,color-mix(in srgb,var(--el) 80%,#fff),var(--el))}
+.ly-deed header small{font-size:12px;opacity:.92}
+.ly-deed header b{font-size:24px;letter-spacing:3px}
+.ly-deed ol{list-style:none;margin:12px 16px 0;padding:0;display:grid;gap:4px}
+.ly-deed li{display:flex;justify-content:space-between;padding:6px 10px;border-radius:10px;font-size:14px;background:#0000000a}
+.ly-deed li.done{opacity:.5}
+.ly-deed li.next{font-weight:800;background:color-mix(in srgb,var(--el) 16%,#fff);box-shadow:inset 0 0 0 2px var(--el)}
+.ly-deed .ly-note{margin:10px 16px 0;color:#6b5a3c}
+.ly-deed .ly-row{justify-content:center;margin:0;padding:12px 16px 16px}
+.ly-deed .ly-row button{min-height:46px;min-width:110px;border-radius:12px}
+.ly .ly-deed .primary{border:0;font-weight:800;color:#3a2606;background:linear-gradient(180deg,#f7d983,#dba236 55%,#c98a1d);box-shadow:inset 0 1px 0 #fff6,0 3px 0 #8f6212}
 
 /* 结算和引导弹窗 */
 .ly-card-back{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:#070a12b3}
@@ -145,10 +188,12 @@
 @keyframes ly-roll{0%{rotate:-200deg;scale:.6}100%{rotate:0deg;scale:1}}
 @keyframes ly-pop{from{transform:scale(.7);opacity:0}}
 @keyframes ly-glow{to{outline-color:#fff2b0;box-shadow:0 0 12px 3px #ffd96b}}
+@keyframes ly-fade{from{opacity:0}}
+@keyframes ly-up{from{transform:translateY(40px);opacity:0}}
+@keyframes ly-slide{from{transform:translateX(12px);opacity:0}}
+@keyframes ly-breathe{50%{box-shadow:inset 0 2px 0 #fff8,0 5px 0 #8f6212,0 0 0 11px #e2b55222,0 12px 22px #0006}}
 @media(min-width:560px){
  .ly-hall-head{grid-template-columns:repeat(3,minmax(0,1fr)) auto}
  .ly-tools{grid-column:auto;align-items:center}
-  .ly-board{gap:3px;padding:8px}
- .ly-center{font-size:14px}
 }
-@media(prefers-reduced-motion:reduce){.ly-tokens i.hop,.ly-dice span,.ly-result,.ly-bubble,.ly-tile.grow{animation:none}}
+@media(prefers-reduced-motion:reduce){.ly-tokens i.hop,.ly-dice span,.ly-result,.ly-bubble,.ly-tile.grow,.ly-roll,.ly-deed,.ly-ticker span{animation:none}.ly-board{transition:none}}
