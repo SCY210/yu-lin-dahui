@@ -47,34 +47,42 @@
 
 /* 对局：四位玩家 */
 .ly-match{display:grid;gap:14px;min-width:0}
-.ly-players{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.ly-players li{position:relative;display:flex;gap:7px;align-items:center;padding:6px 8px;border-radius:14px;min-width:0;color:var(--ly-cream);
- background:linear-gradient(135deg,color-mix(in srgb,var(--seat) 55%,#151a28),#151a28 75%);border:1px solid color-mix(in srgb,var(--seat) 50%,transparent);box-shadow:0 3px 8px #0002}
+.ly-players{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.ly-players li{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;padding:9px 3px 7px;border-radius:14px;min-width:0;text-align:center;color:var(--ly-cream);
+ background:linear-gradient(180deg,color-mix(in srgb,var(--seat) 50%,#151a28),#151a28 80%);border:1px solid color-mix(in srgb,var(--seat) 50%,transparent);box-shadow:0 3px 8px #0002}
 .ly-players li.turn{border-color:#ffd96b;box-shadow:0 0 0 2px #ffd96b,0 0 14px 2px #ffd96b88}
+.ly-players li.turn::after{content:'行动中';position:absolute;top:-9px;left:50%;translate:-50% 0;padding:0 7px;border-radius:8px;font-size:10px;font-weight:800;line-height:16px;color:#3a2606;background:#ffd96b;white-space:nowrap}
 .ly-players li.out{opacity:.45;filter:grayscale(1)}
-.ly-players .pet-mark,.ly-players .ly-face{width:36px;height:36px;flex:none}
+.ly-players .pet-mark,.ly-players .ly-face{width:40px;height:40px;flex:none;margin-bottom:3px}
 .ly-players .pet-mark{border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--seat)}
-.ly-players span{min-width:0}
-.ly-players b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff6dc}
-.ly-players small{display:block;font-size:12px;color:#e2d6b8;line-height:1.35}
+.ly-el{position:absolute;top:36px;left:calc(50% + 10px);display:grid;place-items:center;width:17px;height:17px;border-radius:50%;font-style:normal;font-size:10px;font-weight:800;color:#fff;border:1.5px solid #151a28}
+.ly-players b{display:block;max-width:100%;font-size:12px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff6dc}
+.ly-cash{font-size:13px;font-weight:800;line-height:1.3;color:#ffe7a6;white-space:nowrap}
+.ly-players small{display:block;max-width:100%;font-size:10.5px;line-height:1.3;color:#d9cba6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ly-feed{list-style:none;margin:0;padding:9px 12px;display:grid;gap:3px;min-height:64px;align-content:start;border-radius:14px;color:var(--ly-cream);font-size:13px;line-height:1.45;
+ background:linear-gradient(180deg,#1d2335,#141a2a);border:1px solid #e2b55244}
+.ly-feed li{display:flex;gap:7px;align-items:baseline;opacity:.62}
+.ly-feed li::before{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:var(--seat);translate:0 -1px}
+.ly-feed li:first-child{opacity:1;font-weight:700;color:#fff3d0;animation:ly-pop .3s ease}
 .ly-bubble{position:absolute;right:6px;top:-13px;padding:3px 10px;border-radius:12px 12px 12px 3px;font-style:normal;font-size:13px;font-weight:700;background:#fff8dc;color:#5c3b0a;
  border:1px solid #e2b552;box-shadow:0 3px 8px #0003;animation:ly-pop .25s cubic-bezier(.2,1.5,.4,1);z-index:3}
 
 /* 棋盘 */
-.ly-board{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));grid-template-rows:repeat(9,auto);gap:2px;padding:5px;border-radius:18px;
+.ly-board{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));grid-template-rows:repeat(9,auto);gap:3px;padding:6px;margin-inline:-6px;border-radius:18px;
  background:linear-gradient(135deg,#2b2233,#141a2a);border:2px solid #caa24c;box-shadow:0 0 0 3px var(--ly-night),0 0 0 4px color-mix(in srgb,#caa24c 55%,transparent),0 14px 30px #0004}
-.ly-tile{--el:#9a8a68;position:relative;display:grid;grid-template-rows:auto 1fr auto;justify-items:center;align-items:center;aspect-ratio:1;min-width:0;min-height:0;padding:0 0 1px;margin:0;
+.ly-tile{--el:#9a8a68;position:relative;display:grid;grid-template-rows:24% 1fr auto;justify-items:center;align-items:center;aspect-ratio:1;min-width:0;min-height:0;padding:0 0 1px;margin:0;
  border-radius:6px;border:0;overflow:visible;cursor:pointer;font:inherit;line-height:1.05;color:#3a2f1c;
  background:linear-gradient(180deg,var(--el) 0 22%,#fbf4e2 22%,#efe3c6);box-shadow:inset 0 0 0 1px #0000001f,0 2px 3px #0005}
-.ly-tile .ly-tile-name{grid-row:2;font-size:clamp(9px,2.6vw,13px);font-weight:700;white-space:nowrap}
+.ly-tile .ly-tile-name{grid-row:2;font-size:clamp(10px,2.9vw,14px);font-weight:800;white-space:nowrap;letter-spacing:-.5px}
 .ly-tile-sub{grid-row:3;display:flex;gap:0;align-items:center;font-size:clamp(8px,2.2vw,11px);font-weight:600;color:#7a6440;letter-spacing:-.5px}
 .ly-tile-sub .game-icon{width:clamp(8px,2.4vw,12px);height:clamp(8px,2.4vw,12px);color:var(--owner,#7a6440);--icon-fill:color-mix(in srgb,var(--owner,#7a6440) 45%,transparent);stroke-width:2.4}
 .ly-tile[style*="--owner"]{background:linear-gradient(180deg,var(--el) 0 22%,#fbf4e2 22%,color-mix(in srgb,var(--owner) 22%,#fbf4e2) 70%);box-shadow:inset 0 -4px 0 var(--owner),inset 0 0 0 1px #0000001f,0 2px 3px #0005}
 .ly-tile[style*="--owner"]::before{content:'';position:absolute;top:-2px;right:-1px;width:9px;height:11px;background:var(--owner);clip-path:polygon(0 0,100% 0,100% 100%,50% 75%,0 100%);filter:drop-shadow(0 1px 1px #0006)}
 /* 角上和特殊格：金色底、带图标 */
-.ly-tile:not(.plot){grid-template-rows:1fr auto;padding:2px 0;background:radial-gradient(circle at 50% 35%,#fff7de,#ecd9ab);color:#6b4b12}
-.ly-tile:not(.plot) .ly-tile-name{grid-row:2;font-size:clamp(8px,2.3vw,12px)}
-.ly-tile:not(.plot) .game-icon{grid-row:1;width:clamp(12px,4vw,22px);height:clamp(12px,4vw,22px);--icon-fill:color-mix(in srgb,currentColor 18%,transparent)}
+.ly-tile:not(.plot){grid-template-rows:1fr;place-items:center;padding:2px 0;background:radial-gradient(circle at 50% 35%,#fff7de,#ecd9ab);color:#6b4b12}
+.ly-tile:not(.plot):has(.ly-tile-name){grid-template-rows:1fr auto}
+.ly-tile:not(.plot) .ly-tile-name{grid-row:2;font-size:clamp(9px,2.5vw,12px)}
+.ly-tile:not(.plot) .game-icon{grid-row:1;width:clamp(16px,5.4vw,26px);height:clamp(16px,5.4vw,26px);--icon-fill:color-mix(in srgb,currentColor 18%,transparent)}
 .ly-tile.start,.ly-tile.jail,.ly-tile.spring,.ly-tile.doom{background:radial-gradient(circle at 50% 35%,#fbe7a8,#d9a940);color:#4a2f04;box-shadow:inset 0 0 0 1px #8a6a1f88,0 2px 4px #0006}
 .ly-tile.chance{color:#a8336a;background:radial-gradient(circle at 50% 35%,#fff0f5,#f1cfdc)}
 .ly-tile.vein{color:#2c62a8;background:radial-gradient(circle at 50% 35%,#f0f6ff,#cfdff2)}
@@ -111,13 +119,6 @@
 .ly-actions small{flex-basis:100%;text-align:center;font-size:12px;color:#ffe7a6}
 .ly-actions .ly-row{margin:0;justify-content:center}
 .ly-actions .ly-row button{min-width:40px}
-.ly-news{margin:0;text-align:center;font-size:13px;font-weight:700;line-height:1.45;filter:brightness(1.75) saturate(.9);animation:ly-pop .3s ease;
- display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.ly-feed{padding:12px 14px;border-radius:16px;color:var(--ly-cream);background:linear-gradient(180deg,#1d2335,#141a2a);border:1px solid #e2b55244}
-.ly-feed h3{margin:0 0 6px;font-size:15px;color:#ffe7a6}
-.ly-log{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:13px;line-height:1.5}
-.ly-log li{filter:brightness(1.75) saturate(.9)}
-.ly-log li:first-child{font-weight:700}
 .ly-emotes{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
 .ly-emotes button{flex:none;min-height:36px;padding-inline:12px;font-size:13px;border-radius:999px;background:#fff8e6;border:1px solid #e2b55299;color:#6b4708}
 .ly-leave{justify-self:start;min-height:40px}
@@ -147,8 +148,7 @@
 @media(min-width:560px){
  .ly-hall-head{grid-template-columns:repeat(3,minmax(0,1fr)) auto}
  .ly-tools{grid-column:auto;align-items:center}
- .ly-players{grid-template-columns:repeat(4,minmax(0,1fr))}
- .ly-board{gap:3px;padding:8px}
+  .ly-board{gap:3px;padding:8px}
  .ly-center{font-size:14px}
 }
 @media(prefers-reduced-motion:reduce){.ly-tokens i.hop,.ly-dice span,.ly-result,.ly-bubble,.ly-tile.grow{animation:none}}

@@ -17,6 +17,7 @@ const api='/api/lingyuan';
 const colors=['#c2453a','#2f6fb3','#2f8a52','#b07a17'];
 const elColor:Record<El,string>={'风':'#3f9a8c','水':'#3a6fb8','土':'#9a6b2e','火':'#c4482f','雷':'#7b55b5'};
 const kindIcon:Record<string,string>={start:'start',jail:'jail',spring:'spring',doom:'doom',chance:'fortune',tax:'tax',vein:'vein'};
+const corners=new Set(['start','jail','spring','doom']);
 const roundName:Record<number,string>={12:'快局',20:'标准',30:'长局'};
 const emotes=['发财了','求放过','手下留情','哈哈哈','我的灵地！','天助我也'];
 const introKey=(a:string)=>'yulin-hint:lingyuan-intro-1:'+a,roomKey=(a:string)=>'yulin-lingyuan-room:'+a;
@@ -184,17 +185,21 @@ function Match({view,game:g,skew,send,leave,bubbles}:{view:RoomView;game:Game;sk
   <ol className="ly-players">{g.seats.map((p,i)=>{const b=bubbles.filter(x=>x.playerId===p.playerId).at(-1);
    return <li key={i} className={(i===g.turn&&g.phase!=='over'?'turn ':'')+(p.out?'out':'')} style={{'--seat':seatColor(i)} as React.CSSProperties}>
     {p.pet?<PetMark kind={p.pet.kind} stage={p.pet.stage} size="ring"/>:<i className="ly-face">{p.name.slice(0,1)}</i>}
-    <span><b>{p.name}{i===mine?'（你）':''}</b><small>{p.out?'出局':`${p.cash} 灵石`} · {p.el}系{p.skillUsed?'':` · ${skills[p.el].name}`}{p.shield?` · 免租×${p.shield}`:''}{p.jail?' · 羁押中':''}</small></span>
+    <i className="ly-el" style={{background:elColor[p.el]}} aria-hidden="true">{p.el}</i>
+    <b>{p.name}{i===mine?'（你）':''}</b>
+    <span className="ly-cash">{p.out?'出局':`${p.cash} 灵石`}</span>
+    <small>{p.jail?'羁押中':p.shield?`免租×${p.shield}`:p.skillUsed?'神通已用':`神通 ${skills[p.el].name}`}</small>
     {b&&<em className="ly-bubble" key={b.id}>{b.text}</em>}
    </li>})}</ol>
+  <ol className="ly-feed" aria-label="战况">{latest.slice(0,3).map(x=><li key={x.seq+x.text} style={{'--seat':seatColor(x.seat)} as React.CSSProperties}>{x.text}</li>)}</ol>
   <div className="ly-board" role="grid" aria-label="灵园棋盘">
    {board.map((t,i)=>{const {row,col}=cellOf(i),o=g.owner[i],here=g.seats.map((_,k)=>k).filter(k=>!g.seats[k].out&&shown[k]===i),canGrow=grow.includes(i);
     return <button type="button" key={i} role="gridcell" className={'ly-tile '+t.kind+(canGrow?' grow':'')+(last?.path.at(-1)===i?' landed':'')} style={{gridRow:row,gridColumn:col,'--el':t.el?elColor[t.el]:undefined,'--owner':o===null?undefined:seatColor(o)} as React.CSSProperties}
      aria-label={`${t.name}${t.price?`，${t.el}系 ${t.price}`:''}${o!==null?`，${g.seats[o].name}的${levelNames[g.level[i]]}，租金 ${rentOf(g,i)}`:''}${here.length?'，'+here.map(k=>g.seats[k].name).join('、')+'在这里':''}`}
      onClick={()=>canGrow?act({t:'build',tile:i}):setPick(pick===i?null:i)}>
      {t.kind!=='plot'&&<GameIcon name={kindIcon[t.kind]}/>}
-     <span className="ly-tile-name">{t.name.length>3?t.name.slice(0,2):t.name}</span>
-     {t.kind==='plot'&&<span className="ly-tile-sub">{o===null?t.price:g.level[i]?Array.from({length:g.level[i]},(_,k)=><GameIcon key={k} name="hall"/>):'地'}</span>}
+     {(t.kind==='plot'||corners.has(t.kind))&&<span className="ly-tile-name">{t.name.slice(0,2)}</span>}
+     {t.kind==='plot'&&g.level[i]>0&&<span className="ly-tile-sub">{Array.from({length:g.level[i]},(_,k)=><GameIcon key={k} name="hall"/>)}</span>}
      {here.length>0&&<span className="ly-tokens">{here.map(k=><i key={k} style={{background:seatColor(k)}} className={last?.seat===k?'hop':''}>
       {g.seats[k].pet?<PetMark kind={g.seats[k].pet!.kind} stage={g.seats[k].pet!.stage} size="ring"/>:g.seats[k].name.slice(0,1)}</i>)}</span>}
     </button>})}
@@ -221,11 +226,8 @@ function Match({view,game:g,skew,send,leave,bubbles}:{view:RoomView;game:Game;sk
      {g.phase==='build'&&g.pending&&<><button type="button" className="primary" onClick={()=>act({t:'build'})}>花 {g.pending.cost} 盖{levelNames[g.level[g.pending.tile]+1]}</button><button type="button" className="ghost" onClick={()=>act({t:'pass'})}>不盖</button></>}
      {g.phase==='grow'&&<><small>点亮着的灵地加盖一层（{grow.map(i=>`${board[i].name} ${buildCostOf(g,mine,i)}`).join('、')}）</small><button type="button" className="ghost" onClick={()=>act({t:'pass'})}>不加盖</button></>}
     </div>}
-    {latest[0]&&<p className="ly-news" key={latest[0].seq+latest[0].text} style={{color:seatColor(latest[0].seat)}}>{latest[0].text}</p>}
    </div>
   </div>
-  {latest.length>1&&<section className="ly-feed" aria-label="战况"><h3>战况</h3>
-   <ol className="ly-log">{latest.map(x=><li key={x.seq+x.text} style={{color:seatColor(x.seat)}}>{x.text}</li>)}</ol></section>}
   {!view.watch&&g.phase!=='over'&&<div className="ly-emotes" role="group" aria-label="喊话">{emotes.map((e,i)=><button key={e} type="button" className="ghost" onClick={()=>send({t:'emote',i})}>{e}</button>)}</div>}
   {g.phase==='over'&&<Results view={view} game={g} leave={leave}/>}
   {g.phase!=='over'&&<button type="button" className="ghost ly-leave" onClick={leave}>{view.watch?'回大厅':'先回大厅（灵宠替你走，随时回来）'}</button>}
