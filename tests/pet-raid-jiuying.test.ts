@@ -310,6 +310,19 @@ test('射日（2026-12-15 用户：同时打，九婴没了就结束）：九婴
  const v=petRaidView(s,acct(s,1),fell+hour).raid!;assert.ok(v.jiuying!.lottery.length>=2);assert.ok(v.prizes!.length>0);assert.equal(v.jiuying!.sunOpen,false);
 });
 
+test('宗主也不领金乌灵蛋（2026-12-16 用户）：宗主射日伤害第 1 也照样上射日榜，金乌灵蛋顺延给后面的人，抽签也不抽宗主',()=>{
+ const s=fixture(4),r=start(s),t0=now+hour;skipTo(r,5,t0);r.jy={mark:t0};
+ let u=t0;for(const i of [0,1,2]){const go=sunHit(s,i,u);u=go.end+1;advancePetRaid(s,u);heal(s,i)}
+ r.sun!.p0.d=10_000_000;r.sun!.p1.d=2000;r.sun!.p2.d=1000;
+ const v=petRaidView(s,acct(s,1),u).raid!;assert.equal(v.jiuying!.sun.board[0].playerId,'p0','宗主照样在射日榜首');
+ r.bosses[5].hp=1;const kill=hit(s,3,u),fell=timelineOf(kill).events.find(e=>e.delta>0)!.t;advancePetRaid(s,fell);
+ assert.equal(r.wonAt,fell);
+ const sun=r.lottery!.filter(x=>x.kind==='jinwu');
+ assert.ok(sun.some(x=>x.playerId==='p1'&&x.why==='射日伤害第 1 名'),'第 1 名的金乌灵蛋顺延给 p1');
+ assert.ok(sun.every(x=>x.playerId!=='p0'),'宗主不领、也不抽金乌灵蛋');
+ assert.ok(r.lottery!.every(x=>x.playerId!=='p0'),'宗主什么灵蛋都不领');
+});
+
 test('九婴没倒、时间到了：没有最终奖励；阶段奖励和里程碑已经发的照旧',()=>{
  const s=fixture(3),r=start(s);petRaidEdit(s,acct(s,0),{tune:{milestones:[100]}},now);const go=hit(s,1);advancePetRaid(s,go.end+1);
  assert.ok(r.milestones?.p1,'第一个里程碑已经领了');

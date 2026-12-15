@@ -153,7 +153,9 @@ export function JiuyingSun({raid:r}:{raid:Raid}){
    <small>{j.sunOpen?'和九婴同时出场，出手时选射日':'射日伤害榜'} · 没有血条，永远不倒</small></div></div>
   <div className="jy-big"><strong>{sun.me?`我的射日伤害 ${count(sun.me.damage)}`:'还没射过'}</strong><small>{sun.me?`第 ${sun.me.rank} 名`:'伤害照算功勋'}</small></div>
   <p>射日伤害第 1 名得一颗{b.name}灵蛋，其余射过的道友再抽 {t.sunLottery} 颗。九婴倒下活动就结束，射日也一起停。</p>
-  <b>射日伤害榜</b>{sun.board.length?<ol>{sun.board.map(x=><li key={x.playerId} className={x.playerId===sun.me?.playerId?'mine':''}><span>{x.rank}</span><b>{x.name}</b><strong>{count(x.damage)}</strong></li>)}
+  {/* 宗主上榜不领奖（2026-12-16 用户：宗主也不领金乌蛋）：射日榜照样有宗主，金乌灵蛋顺延给后面的人 */}
+  {r.host&&sun.board.some(x=>x.playerId===r.host)&&<p className="pet-note">{r.hostMe?'你是宗主：照样上射日榜，但不领也不抽金乌灵蛋，顺延给后面的人。':`宗主照样上射日榜，但不领也不抽${b.name}灵蛋，第 1 名的蛋顺延给后面的人。`}</p>}
+  <b>射日伤害榜</b>{sun.board.length?<ol>{sun.board.map(x=><li key={x.playerId} className={x.playerId===sun.me?.playerId?'mine':''}><span>{x.rank}</span><b>{x.name}{x.playerId===r.host&&<small className="raid-prize raid-host">宗主不领蛋</small>}</b><strong>{count(x.damage)}</strong></li>)}
    {sun.me&&sun.me.rank>sun.board.length&&<li className="mine"><span>{sun.me.rank}</span><b>我</b><strong>{count(sun.me.damage)}</strong></li>}</ol>:<p className="pet-note">还没有人射日，第一个出手的就是榜首。</p>}
  </div>;
 }
