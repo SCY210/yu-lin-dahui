@@ -386,7 +386,7 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
  after=await api.load();assert.deepEqual(records(after).map(x=>x.id),['hidden-hatched-fox',second]);assert.equal(audits(after).length,2);
  assert.equal(api.treasureBalance(after,recipient,'pet'),bank,'returning a gifted egg gives no refund');
  const fullSeed=structuredClone(after),h=held(fullSeed),eggs=h.items.filter(x=>!x.hatchedAt).length;
- h.items.push(...Array.from({length:20-eggs},(_,i)=>({id:'space-'+i,kind:'fire',source:'shop',at:Date.now()-40,affinity:0,storage:'stored'})));
+ h.items.push(...Array.from({length:100-eggs},(_,i)=>({id:'space-'+i,kind:'fire',source:'shop',at:Date.now()-40,affinity:0,storage:'stored'})));
  await api.save(fullSeed,'fictional-repeat-gift-capacity',after);
  await ownerProfile();
  const blocked=await post('owner','petGift',gift);assert.notEqual(blocked.status,200);assert.match((await blocked.json()).error,/仓库满了/);
