@@ -11,6 +11,7 @@ import {openRealm,realmAct,realmMap,realmStanding,advanceRealm,collapseTime,type
 import {apply,authorized} from '../lib/domain/commands';
 import {petSelfActions} from '../lib/domain/pets';
 import type {PetKind} from '../lib/domain/pets';
+import {acted,realmStep,type RealmSnap} from '../lib/client/pet-cup-realm-events';
 
 const H=3600000,now=Date.parse('2026-12-15T08:00:00Z');
 const team=(kinds:PetKind[],tag:string)=>kinds.map((k,i)=>practiceFighter(practicePet(k,'ascend',20,'calm',false),tag+i));
@@ -253,4 +254,35 @@ test('通过俱乐部命令入口也走得通（apply）',async()=>{
  await apply(s,s.accounts[2],'petCupJoin',{pets:['p2-0','p2-1','p2-2']},now+1);
  assert.equal(s.settings.petCup!.entries.length,1);
  assert.ok(fieldIds.length>2);
+});
+
+test('秘境战报带种类，3D 场景按它演：埋伏、妖兽（带妖兽长什么样）、崩塌',()=>{
+ const teams={a:team(six,'a'),b:team(['fire','fire','fire'],'b')},c=ctx(teams);
+ const r=openRealm(['a','b'],now,now+72*H,c,seededRandom(1));
+ r.players.a.node=0;r.players.b.node=1;r.players.a.ambush=true;
+ realmAct(r,'b',{type:'move',to:0},now+3,c,seededRandom(3));
+ assert.ok(r.log.some(l=>l.kind==='ambush'&&l.node===0),'埋伏的一场记成 ambush');
+ assert.ok(r.log.some(l=>l.kind==='life'||l.kind==='decoy'),'掉命也有种类');
+ let beast=null;
+ for(let i=0;i<40&&!beast;i++){r.players.a.ap=6;realmAct(r,'a',{type:'explore'},now+10+i,c,seededRandom(100+i));beast=r.log.find(l=>l.kind==='beast'||l.kind==='beastLost')}
+ assert.ok(beast&&typeof beast.beast==='string'&&/^[a-z]+$/.test(beast.beast),'撞上妖兽会记下是哪种');
+ advanceRealm(r,collapseTime(r,0),c);
+ assert.ok(r.log.some(l=>l.kind==='collapse'));
+});
+
+test('3D 秘境的动画：走路（被埋伏就接着打一场）、妖兽、普通探索、挑战输了用掉替身木偶；没真做成的不演',()=>{
+ const b:RealmSnap={node:0,lives:3,points:40,ap:3,focus:false,decoy:true,items:{}};
+ const walk=realmStep({type:'move',to:1},b,{...b,node:1,ap:2,lives:2},[{at:1,text:'甲在古战场埋伏得手，击败了乙',kind:'ambush',node:1}],[0,2]);
+ assert.deepEqual([walk?.kind,walk?.from,walk?.to,walk?.then?.kind,walk?.then?.ambush,walk?.then?.win],['walk',0,1,'fight',true,false]);
+ const beast=realmStep({type:'explore'},b,{...b,ap:2,points:60},[{at:1,text:'乙斩杀妖兽',kind:'beast',beast:'tiger'}],[]);
+ assert.deepEqual([beast?.kind,beast?.beast,beast?.win],['fight','tiger',true]);
+ const find=realmStep({type:'explore'},b,{...b,ap:2,points:50,items:{hide:1}},[],[]);
+ assert.equal(find?.kind,'find');assert.match(find?.text??'',/10 秘境积分.*隐身符/);
+ const lost=realmStep({type:'challenge',target:'x'},b,{...b,ap:2,decoy:false},[{at:1,text:'乙挑战甲，甲胜',kind:'clash'}],[]);
+ assert.deepEqual([lost?.kind,lost?.win],['fight',false],'替身木偶碎了也算输');
+ const thunder=realmStep({type:'item',item:'thunder'},b,{...b,items:{}},[],[2,3]);
+ assert.deepEqual(thunder?.nodes,[2,3]);
+ assert.equal(acted(b,{...b}),false,'什么都没变就不演');
+ assert.equal(acted(b,{...b,ap:2}),true);
+ assert.equal(acted(b,{...b,focus:true}),true);
 });

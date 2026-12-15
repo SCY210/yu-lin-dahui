@@ -40,7 +40,9 @@ export const realmRules={lives:3,apStart:3,apMax:6,apEveryMs:2*3600000,regenShar
 
 export type RealmPlayer={node:number;lives:number;ap:number;apAt:number;focus?:true;points:number;hp:Record<string,number>;items:Partial<Record<RealmItem,number>>;
  hidden?:number;ambush?:true;decoy?:true;outAt?:number;acts:number;vision?:{at:number;nodes:Record<number,{name:string;lives:number}[]>}};
-export type RealmLog={at:number;text:string;node?:number};
+/** 战报的种类：3D 秘境（public/lingchong/realm.html）按它播动画；beast 是撞上的妖兽长什么样。 */
+export type RealmLogKind='collapse'|'life'|'out'|'clash'|'ambush'|'decoy'|'beast'|'beastLost'|'flee'|'inherit'|'thunder';
+export type RealmLog={at:number;text:string;node?:number;kind?:RealmLogKind;beast?:string};
 export type CupRealm={start:number;end:number;players:Record<string,RealmPlayer>;collapsed:number;log:RealmLog[];explored:Record<number,{n:number;window:number}>};
 export type RealmAction={type:'move';to:number}|{type:'sneak';to:number}|{type:'explore'}|{type:'ambush'}|{type:'challenge';target:string}|{type:'meditate'}|{type:'item';item:RealmItem;to?:number};
 export const realmCost:Record<RealmAction['type'],number>={move:1,sneak:2,explore:1,ambush:1,challenge:1,meditate:0,item:0};
@@ -62,7 +64,7 @@ export function openRealm(ids:string[],start:number,end:number,ctx:RealmContext,
  }
  return {start,end,players,collapsed:0,log:[{at:start,text:`上古秘境开启，${ids.length} 位道友落入外围`}],explored:{}};
 }
-function log(r:CupRealm,at:number,text:string,node?:number){r.log.push({at,text,...(node!==undefined?{node}:{})});if(r.log.length>realmRules.logLimit)r.log.splice(0,r.log.length-realmRules.logLimit)}
+function log(r:CupRealm,at:number,text:string,node?:number,kind?:RealmLogKind,beast?:string){r.log.push({at,text,...(node!==undefined?{node}:{}),...(kind?{kind}:{}),...(beast?{beast}:{})});if(r.log.length>realmRules.logLimit)r.log.splice(0,r.log.length-realmRules.logLimit)}
 
 /** 时间推进：行动力和气血按 2 小时一跳回；到点的那一圈崩塌，里面的人掉一条命并被甩向内圈。 */
 export function advanceRealm(r:CupRealm,now:number,ctx:RealmContext){
@@ -70,7 +72,7 @@ export function advanceRealm(r:CupRealm,now:number,ctx:RealmContext){
  for(const [id,p] of Object.entries(r.players))regen(id,p,until,ctx);
  while(r.collapsed<3&&collapseTime(r,r.collapsed)<=until){
   const ring=r.collapsed,at=collapseTime(r,ring);r.collapsed++;
-  log(r,at,`空间崩塌：${['外围','中层','内圈'][ring]}化为虚无`);
+  log(r,at,`空间崩塌：${['外围','中层','内圈'][ring]}化为虚无`,undefined,'collapse');
   for(const [id,p] of Object.entries(r.players)){
    if(!alive(p)||realmMap[p.node].ring>ring)continue;
    const safe=realmMap[p.node].links.find(n=>realmMap[n].ring>ring)??realmMap.findIndex(n=>n.ring>ring);
@@ -93,8 +95,8 @@ function heal(p:RealmPlayer,fighters:DuelFighter[],share:number){
 }
 function loseLife(r:CupRealm,id:string,p:RealmPlayer,at:number,ctx:RealmContext,why:string){
  p.lives--;
- if(p.lives<=0){p.lives=0;p.outAt=at;p.ambush=undefined;log(r,at,`${ctx.name(id)}${why}，护身玉符尽碎，出局`,p.node)}
- else log(r,at,`${ctx.name(id)}${why}，还剩 ${p.lives} 条命`,p.node);
+ if(p.lives<=0){p.lives=0;p.outAt=at;p.ambush=undefined;log(r,at,`${ctx.name(id)}${why}，护身玉符尽碎，出局`,p.node,'out')}
+ else log(r,at,`${ctx.name(id)}${why}，还剩 ${p.lives} 条命`,p.node,'life');
 }
 
 /** 这一边上场的 3 只：先按自己排的顺序，再按剩下的气血；倒下的不上。 */
@@ -118,8 +120,8 @@ function clash(r:CupRealm,at:number,first:string,second:string,ctx:RealmContext,
  const [wid,lid]=winner===0?[first,second]:[second,first],w=r.players[wid],l=r.players[lid];
  const take=Math.floor(l.points/2);w.points+=take;l.points-=take;
  const how=ambush?(winner===0?`${ctx.name(first)}在${realmMap[node].name}埋伏得手，击败了${ctx.name(second)}`:`${ctx.name(second)}在${realmMap[node].name}识破埋伏，反杀${ctx.name(first)}`):`${ctx.name(first)}在${realmMap[node].name}挑战${ctx.name(second)}，${ctx.name(wid)}胜`;
- log(r,at,how+(take?`，夺得 ${take} 秘境积分`:''),node);
- if(l.decoy){l.decoy=undefined;log(r,at,`${ctx.name(lid)}的替身木偶碎了，没有掉命`,node)}
+ log(r,at,how+(take?`，夺得 ${take} 秘境积分`:''),node,ambush?'ambush':'clash');
+ if(l.decoy){l.decoy=undefined;log(r,at,`${ctx.name(lid)}的替身木偶碎了，没有掉命`,node,'decoy')}
  else loseLife(r,lid,l,at,ctx,'落败');
  return wid;
 }
@@ -155,14 +157,14 @@ export function realmAct(r:CupRealm,id:string,action:RealmAction,now:number,ctx:
    if(node.spring)heal(p,ctx.team(id),realmRules.springHeal);
    if(roll<realmRules.beastOdds){
     const mine=lineup(p,id,ctx),beast=beastOf(node.ring,random,mine);
-    if(!mine.length){log(r,now,`${ctx.name(id)}在${node.name}撞上妖兽，灵宠都倒下了，只能逃走`,p.node);break}
+    if(!mine.length){log(r,now,`${ctx.name(id)}在${node.name}撞上妖兽，灵宠都倒下了，只能逃走`,p.node,'flee');break}
     const st=teamFight(mine,beast,seed(),ctx.bv,node.field);
     st.sides[0].pets.forEach(x=>{p.hp[x.petId]=Math.max(0,x.hp)});
-    if(st.end?.winner===0){p.points+=base*2;if(random()<0.4)gain(p,random);log(r,now,`${ctx.name(id)}在${node.name}斩杀妖兽，得 ${base*2} 秘境积分`,p.node)}
-    else log(r,now,`${ctx.name(id)}在${node.name}被妖兽击退`,p.node);
+    if(st.end?.winner===0){p.points+=base*2;if(random()<0.4)gain(p,random);log(r,now,`${ctx.name(id)}在${node.name}斩杀妖兽，得 ${base*2} 秘境积分`,p.node,'beast',beast[0].kind)}
+    else log(r,now,`${ctx.name(id)}在${node.name}被妖兽击退`,p.node,'beastLost',beast[0].kind);
    }else{
     p.points+=base;
-    if(node.ring===3&&random()<realmRules.inheritOdds){p.points+=realmRules.inheritPoints;log(r,now,`${ctx.name(id)}在传承殿得到上古传承，秘境积分 +${realmRules.inheritPoints}！`,p.node)}
+    if(node.ring===3&&random()<realmRules.inheritOdds){p.points+=realmRules.inheritPoints;log(r,now,`${ctx.name(id)}在传承殿得到上古传承，秘境积分 +${realmRules.inheritPoints}！`,p.node,'inherit')}
     else if(roll<realmRules.beastOdds+realmRules.itemOdds)gain(p,random);
    }
    break;
@@ -187,7 +189,7 @@ export function realmAct(r:CupRealm,id:string,action:RealmAction,now:number,ctx:
    }else if(action.item==='thunder'){
     const hit=Object.entries(r.players).filter(([x,q])=>x!==id&&realmMap[p.node].links.includes(q.node)&&visible(q,now));
     for(const [x,q] of hit)for(const f of ctx.team(x))if((q.hp[f.petId]??0)>0)q.hp[f.petId]=Math.max(1,q.hp[f.petId]-Math.round(f.max*realmRules.thunderHit));
-    log(r,now,`${ctx.name(id)}祭出天雷符，${hit.length?`劈中相邻 ${hit.length} 人`:'却没劈中任何人'}`,p.node);
+    log(r,now,`${ctx.name(id)}祭出天雷符，${hit.length?`劈中相邻 ${hit.length} 人`:'却没劈中任何人'}`,p.node,'thunder');
    }
    p.items[action.item]=have-1;
    break;

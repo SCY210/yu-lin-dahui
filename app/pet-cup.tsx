@@ -1,12 +1,14 @@
 'use client';
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {epoch} from './form-fields';
 import {madridDateTime} from '../lib/time-planning';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
 import {fieldIds,fields,type FieldId} from '../lib/domain/pet-fields';
-import {realmItems,realmRules,type RealmItem} from '../lib/domain/pet-cup-realm';
+import {realmItems,realmRules,type RealmAction,type RealmItem} from '../lib/domain/pet-cup-realm';
+import {RealmStage,type StageEvent,type StagePet,type StageState} from './pet-cup-realm-stage';
+import {acted,logKey,realmStep,type RealmSnap} from '../lib/client/pet-cup-realm-events';
 import {openDuelRoom} from '../lib/client/pet-duel';
 import {cupHintSeen,rememberCupHint} from '../lib/client/feature-tour';
 import {PetMark} from './pet-mark';
@@ -59,7 +61,7 @@ export function PetCupSection({data,open,run,busy=false}:Props){
    {c.note&&<p className="pet-note">{c.note}</p>}
    {c.phase==='signup'&&<Signup cup={c} run={run} busy={busy} account={account}/>}
    {(c.phase==='waiting'||c.phase==='signup')&&<Entrants cup={c}/>}
-   {c.realm&&!c.matches.length&&<Realm cup={c} run={run} busy={busy} now={now} account={account}/>}
+   {c.realm&&!c.matches.length&&<Realm cup={c} run={run} busy={busy} now={now} account={account} myName={c.names[data.me?.playerId??'']??''}/>}
    {c.matches.length>0&&<Knockout cup={c} run={run} busy={busy} now={now} account={account}/>}
    {c.realm&&c.matches.length>0&&<details className="pc-old"><summary>回看秘境战报</summary><RealmLog cup={c}/></details>}
    {c.champion&&<p className="pc-champion">第 {c.n} 届灵宠王：<b>{c.champion}</b></p>}
@@ -190,34 +192,99 @@ function RealmMap({cup:c,me,pick,picked}:{cup:Cup;me:NonNullable<NonNullable<Cup
    </g>})}
  </svg>;
 }
-function Realm({cup:c,run,busy,now,account}:{cup:Cup;run:Run;busy:boolean;now:number;account:string}){
- const realm=c.realm!,me=realm.me,[picked,setPicked]=useState<number|null>(null);
- const act=(action:Record<string,unknown>)=>void run('petCupRealm',{action});
+const viewKey='pc-realm-view';
+/** 3D 场景里站在前面的三只：按出战顺序先排没倒下的，不够再补倒下的。 */
+function stageTeam(c:Cup,hp:Record<string,number>):StagePet[]{
+ const ok=c.myPets.filter(p=>p.stage),up=(p:Card)=>(hp[p.id]??0)>0;
+ return [...ok.filter(up),...ok.filter(p=>!up(p))].slice(0,3).map(p=>({id:p.id,kind:p.kind,stage:p.stage!,name:petName(p),down:!up(p)}));
+}
+function Realm({cup:c,run,busy,now,account,myName}:{cup:Cup;run:Run;busy:boolean;now:number;account:string;myName:string}){
+ const realm=c.realm!,me=realm.me,[picked,setPicked]=useState<number|null>(null),[target,setTarget]=useState<string|null>(null);
+ const [view,setView]=useState<'3d'|'map'>(()=>{try{return localStorage.getItem(viewKey)==='map'?'map':'3d'}catch{return '3d'}});
+ const pickView=(v:'3d'|'map')=>{setView(v);try{localStorage.setItem(viewKey,v)}catch{/* private mode */}};
+ const [immersive,setImmersive]=useState(false),[overview,setOverview]=useState(false),[panel,setPanel]=useState<'act'|'team'|'log'|'none'>('act');
+ const [event,setEvent]=useState<StageEvent|null>(null);
+ const pending=useRef<{action:RealmAction;b:RealmSnap;seen:Set<string>;at:number}|null>(null);
+ const snap=(m:NonNullable<typeof me>):RealmSnap=>({node:m.node,lives:m.lives,points:m.points,ap:m.ap,focus:m.focus,decoy:m.decoy,items:m.items});
+ const act=(action:RealmAction)=>{
+  if(me)pending.current={action,b:snap(me),seen:new Set(realm.log.map(logKey)),at:Date.now()};
+  Promise.resolve(run('petCupRealm',{action})).catch(()=>{pending.current=null});
+ };
+ // 服务器的结果回来以后，看这一下发生了什么，交给 3D 场景去演
+ useEffect(()=>{
+  const p=pending.current;if(!p)return;
+  if(!me||Date.now()-p.at>20000){pending.current=null;return}
+  const a=snap(me);if(!acted(p.b,a))return;
+  pending.current=null;
+  // 只看这一下新出现、说到自己的战报（别人同一时间的动静不算）
+  const step=realmStep(p.action,p.b,a,realm.log.filter(l=>!p.seen.has(logKey(l))&&(!myName||l.text.includes(myName))),c.map[a.node].links);
+  if(step)setEvent({...step,id:Date.now()});
+ },[realm]); // eslint-disable-line react-hooks/exhaustive-deps -- only a new state from the server matters
+ useEffect(()=>{
+  if(!immersive)return;
+  const old=document.body.style.overflow;document.body.style.overflow='hidden';
+  const key=(e:KeyboardEvent)=>{if(e.key==='Escape')setImmersive(false)};
+  addEventListener('keydown',key);
+  return()=>{document.body.style.overflow=old;removeEventListener('keydown',key)};
+ },[immersive]);
  const node=picked!==null?c.map[picked]:null,linked=me&&picked!==null&&c.map[me.node].links.includes(picked);
  const items=me?(Object.entries(me.items) as [RealmItem,number][]).filter(([,n])=>n>0):[];
+ const foe=me&&target?me.here.find(x=>x.id===target):undefined;
+ const challenge=(id:string)=>{if(confirm(`挑战${c.names[id]??'这位道友'}？输了掉 1 条命。`)){act({type:'challenge',target:id});setTarget(null)}};
+ const title=<>上古秘境 · 还剩 {realm.alive}/{realm.total} 人 · {now<realm.end?`${left(realm.end-now)}后关闭`:'已关闭'}</>;
+ const warn=realm.next?.warned?<p className="pc-warn" role="alert">空间即将崩塌：{ringName[realm.next.ring]}在 {left(realm.next.at-now)}后化为虚无，里面的人会掉 1 条命！</p>:null;
+ const stage:StageState={map:c.map.map(n=>({name:n.name,ring:n.ring,links:n.links,...('spring' in n&&n.spring?{spring:true}:{})})),collapsed:realm.collapsed,warn:realm.next?.warned?realm.next.ring:null,
+  me:me?{node:me.node,out:me.out,hidden:!!me.hidden,ambush:me.ambush,focus:me.focus,decoy:me.decoy}:null,
+  team:me?stageTeam(c,me.hp):[],here:me?me.here.map(x=>({id:x.id,name:c.names[x.id]??'道友',lives:x.lives})):[],near:me?me.near:{},
+  vision:me?.vision?Object.fromEntries(Object.entries(me.vision).map(([k,v])=>[k,v.map(x=>({name:x.name}))])):null,picked,target};
+ const controls=!me?<p className="pet-note">你没有进入这一届秘境，可以看秘境战报。</p>:me.out?<p className="pet-note">你已经出局了。可以继续看秘境战报。</p>:<>
+  <Hint id="realm" account={account}>点地点选目标：相邻地点可以移动或潜行。数字是那里有几个人（只看得到自己和相邻地点）。</Hint>
+  <p className="pc-stats"><span>命 <b>{'♥'.repeat(me.lives)}</b></span><span>行动力 <b>{me.ap}</b>/{realmRules.apMax}{me.nextAp?<small>（{left(me.nextAp-now)}后 +{me.focus?2:1}）</small>:null}</span><span>秘境积分 <b>{me.points}</b></span>
+   <span>在 <b>{c.map[me.node].name}</b>（{fields[c.map[me.node].field].name}）</span>{me.hidden&&<span>隐身到 {when(me.hidden)}</span>}{me.ambush&&<span>埋伏中</span>}{me.decoy&&<span>带着替身木偶</span>}</p>
+  <div className="pet-actions pc-acts">
+   <button type="button" className="secondary" disabled={busy||me.ap<1} onClick={()=>act({type:'explore'})}>探索（1）</button>
+   <button type="button" className="secondary" disabled={busy||me.ap<1||me.ambush} onClick={()=>act({type:'ambush'})}>埋伏（1）</button>
+   <button type="button" className="ghost" disabled={busy||me.focus} onClick={()=>act({type:'meditate'})}>{me.focus?'打坐中':'打坐'}</button>
+   {node&&linked&&<><button type="button" className="primary" disabled={busy||me.ap<1} onClick={()=>{act({type:'move',to:picked});setPicked(null)}}>移动到{node.name}（1）</button>
+    <button type="button" className="secondary" disabled={busy||me.ap<2} onClick={()=>{act({type:'sneak',to:picked});setPicked(null)}}>潜行到{node.name}（2）</button></>}
+   {foe&&<button type="button" className="primary" disabled={busy||me.ap<1} onClick={()=>challenge(foe.id)}>挑战{c.names[foe.id]??'道友'}（1）</button>}
+  </div>
+  {node&&!linked&&picked!==me.node&&<p className="pet-note">{node.name}不相邻，{items.some(([k])=>k==='teleport')?'可以用传送符过去。':'要一步步走过去。'}</p>}
+  {me.here.length>0&&<div className="pc-here"><b>同在{c.map[me.node].name}的：</b>{me.here.map(x=><button key={x.id} type="button" className="ghost" disabled={busy||me.ap<1} onClick={()=>challenge(x.id)}>挑战{c.names[x.id]??'道友'}（{x.lives} 条命）</button>)}</div>}
+  {items.length>0&&<div className="pc-items"><b>法宝：</b>{items.map(([k,n])=><button key={k} type="button" className="ghost" disabled={busy||(k==='teleport'&&(picked===null||picked===me.node))} title={realmItems[k].note}
+   onClick={()=>{act({type:'item',item:k,...(k==='teleport'?{to:picked}:{})} as RealmAction);if(k==='teleport')setPicked(null)}}>{realmItems[k].name} ×{n}{k==='teleport'&&node&&picked!==me.node?` → ${node.name}`:''}</button>)}</div>}
+  {me.vision&&<div className="pc-vision"><b>窥天镜：</b>{Object.entries(me.vision).map(([n,xs])=><span key={n}>{c.map[Number(n)].name}：{xs.length?xs.map(x=>`${x.name}（${x.lives} 命）`).join('、'):'没人'}</span>)}</div>}
+ </>;
+ const team=me&&!me.out?<RealmTeam cup={c} hp={me.hp} run={run} busy={busy}/>:null;
  return <div className="pc-card pc-realm">
-  <h4>上古秘境 · 还剩 {realm.alive}/{realm.total} 人 · {now<realm.end?`${left(realm.end-now)}后关闭`:'已关闭'}</h4>
-  {realm.next?.warned&&<p className="pc-warn" role="alert">空间即将崩塌：{ringName[realm.next.ring]}在 {left(realm.next.at-now)}后化为虚无，里面的人会掉 1 条命！</p>}
-  <RealmMap cup={c} me={me} pick={setPicked} picked={picked}/>
-  {!me?<p className="pet-note">你没有进入这一届秘境，可以看下面的秘境战报。</p>:me.out?<p className="pet-note">你已经出局了。可以继续看秘境战报。</p>:<>
-   <Hint id="realm" account={account}>点地图上的地点选目标：相邻地点可以移动或潜行。数字是那里有几个人（只看得到自己和相邻地点）。</Hint>
-   <p className="pc-stats"><span>命 <b>{'♥'.repeat(me.lives)}</b></span><span>行动力 <b>{me.ap}</b>/{realmRules.apMax}{me.nextAp?<small>（{left(me.nextAp-now)}后 +{me.focus?2:1}）</small>:null}</span><span>秘境积分 <b>{me.points}</b></span>
-    <span>在 <b>{c.map[me.node].name}</b>（{fields[c.map[me.node].field].name}）</span>{me.hidden&&<span>隐身到 {when(me.hidden)}</span>}{me.ambush&&<span>埋伏中</span>}{me.decoy&&<span>带着替身木偶</span>}</p>
-   <div className="pet-actions pc-acts">
-    <button type="button" className="secondary" disabled={busy||me.ap<1} onClick={()=>act({type:'explore'})}>探索（1）</button>
-    <button type="button" className="secondary" disabled={busy||me.ap<1||me.ambush} onClick={()=>act({type:'ambush'})}>埋伏（1）</button>
-    <button type="button" className="ghost" disabled={busy||me.focus} onClick={()=>act({type:'meditate'})}>{me.focus?'打坐中':'打坐'}</button>
-    {node&&linked&&<><button type="button" className="primary" disabled={busy||me.ap<1} onClick={()=>{act({type:'move',to:picked});setPicked(null)}}>移动到{node.name}（1）</button>
-     <button type="button" className="secondary" disabled={busy||me.ap<2} onClick={()=>{act({type:'sneak',to:picked});setPicked(null)}}>潜行到{node.name}（2）</button></>}
-   </div>
-   {node&&!linked&&picked!==me.node&&<p className="pet-note">{node.name}不相邻，{items.some(([k])=>k==='teleport')?'可以用传送符过去。':'要一步步走过去。'}</p>}
-   {me.here.length>0&&<div className="pc-here"><b>同在{c.map[me.node].name}的：</b>{me.here.map(x=><button key={x.id} type="button" className="ghost" disabled={busy||me.ap<1} onClick={()=>{if(confirm(`挑战${c.names[x.id]??'这位道友'}？输了掉 1 条命。`))act({type:'challenge',target:x.id})}}>挑战{c.names[x.id]??'道友'}（{x.lives} 条命）</button>)}</div>}
-   {items.length>0&&<div className="pc-items"><b>法宝：</b>{items.map(([k,n])=><button key={k} type="button" className="ghost" disabled={busy||(k==='teleport'&&(picked===null||picked===me.node))} title={realmItems[k].note}
-    onClick={()=>act({type:'item',item:k,...(k==='teleport'?{to:picked}:{})})}>{realmItems[k].name} ×{n}{k==='teleport'&&node&&picked!==me.node?` → ${node.name}`:''}</button>)}</div>}
-   {me.vision&&<div className="pc-vision"><b>窥天镜：</b>{Object.entries(me.vision).map(([n,xs])=><span key={n}>{c.map[Number(n)].name}：{xs.length?xs.map(x=>`${x.name}（${x.lives} 命）`).join('、'):'没人'}</span>)}</div>}
-   <RealmTeam cup={c} hp={me.hp} run={run} busy={busy}/>
-  </>}
-  <RealmLog cup={c}/>
+  <div className="pc-realm-head"><h4>{title}</h4>
+   <div className="pc-view" role="group" aria-label="秘境显示"><button type="button" aria-pressed={view==='3d'} onClick={()=>pickView('3d')}>3D 实景</button><button type="button" aria-pressed={view==='map'} onClick={()=>pickView('map')}>平面图</button></div></div>
+  {warn}
+  {view==='3d'?<>
+   <Hint id="realm3d" account={account}>这是秘境的 3D 实景，你的灵宠就站在所在的地点。拖动转视角，双指或滚轮拉远拉近，点地点选目标，点道友可以挑战，双击看全景。点「进入秘境」铺满屏幕。</Hint>
+   <RealmStage state={stage} event={event} immersive={immersive} overview={overview} onPick={setPicked} onTarget={setTarget} onOverview={setOverview} onFlat={()=>pickView('map')}>
+    {!immersive?<button type="button" className="primary pc-enter" onClick={()=>{setImmersive(true);setPanel('act')}}>进入秘境</button>:<>
+     <div className="pc-hud-top">
+      <button type="button" className="pc-hud-btn" onClick={()=>setImmersive(false)}>‹ 退出</button>
+      <span className="pc-hud-title">{title}</span>
+      <button type="button" className="pc-hud-btn" onClick={()=>setOverview(v=>!v)}>{overview?'回到我':'全景'}</button>
+     </div>
+     {warn&&<div className="pc-hud-warn">{warn}</div>}
+     <div className={'pc-hud-panel'+(panel==='none'?' folded':'')}>
+      <div className="pc-hud-tabs" role="tablist" aria-label="秘境面板">
+       {([['act','行动'],['team','出战顺序'],['log','战报']] as const).map(([k,label])=><button key={k} type="button" role="tab" aria-selected={panel===k} onClick={()=>setPanel(panel===k?'none':k)}>{label}</button>)}
+       <button type="button" className="pc-hud-fold" aria-label={panel==='none'?'展开面板':'收起面板'} onClick={()=>setPanel(panel==='none'?'act':'none')}>{panel==='none'?'▴':'▾'}</button>
+      </div>
+      {panel==='act'&&<div className="pc-hud-body">{controls}</div>}
+      {panel==='team'&&<div className="pc-hud-body">{team??<p className="pet-note">没有在秘境里的灵宠。</p>}</div>}
+      {panel==='log'&&<div className="pc-hud-body"><RealmLog cup={c}/></div>}
+     </div>
+    </>}
+   </RealmStage>
+  </>:<RealmMap cup={c} me={me} pick={setPicked} picked={picked}/>}
+  {!immersive&&controls}
+  {!immersive&&team}
+  {!immersive&&<RealmLog cup={c}/>}
  </div>;
 }
 /** 秘境里的气血和出战顺序：按顺序派 3 只没倒下的。 */
