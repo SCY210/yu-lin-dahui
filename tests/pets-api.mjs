@@ -34,7 +34,7 @@ try{
  let r=await post('member1','petClaim',{},requestId,stale);assert.equal(r.status,200,await r.clone().text());
  r=await post('member1','petClaim',{},requestId);assert.equal(r.status,200,'a resent claim returns the same egg');
  let stored=await api.load(),p=stored.players.find(x=>x.id==='p1');
- assert.equal(p.pets.items.length,1);assert.ok(['qing','fire','water'].includes(p.pets.items[0].kind));assert.equal(p.pets.nest,p.pets.items[0].id);
+ assert.equal(p.pets.items.length,1);assert.ok(['qing','fire','water','mink','pangolin'].includes(p.pets.items[0].kind));assert.equal(p.pets.nest,p.pets.items[0].id);
  r=await post('member1','petClaim',{});assert.notEqual(r.status,200,'one free egg each');
  const egg=p.pets.items[0].id;
  r=await post('member1','petWarm',{petId:egg},crypto.randomUUID(),stale);assert.equal(r.status,200,await r.clone().text());
@@ -62,7 +62,7 @@ try{
  assert.equal(Object.hasOwn(seen,'pets'),false);assert.equal(Object.hasOwn(seen,'carriedPet'),false,'nothing carried yet');assert.equal(Object.hasOwn(seen,'giftablePets'),false);
  assert.equal(other.treasureShop.pets.canClaim,true);
  const owner=(await (await get('owner')).json()).players.find(x=>x.id==='p1');
- assert.deepEqual(owner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','duck','moon','fairy','psyduck','arceus','pikachu','fuzhu','bifang','dijiang','feiyue','starDeer','feifei','chaoling','darkfox','pearlcat','crystallion']);
+ assert.deepEqual(owner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','duck','moon','fairy','psyduck','arceus','pikachu','fuzhu','bifang','dijiang','feiyue','starDeer','feifei','chaoling','darkfox','pearlcat','crystallion','mink','pangolin']);
  assert.deepEqual(owner.revocablePets.map(x=>x.source).sort(),['draw','gift'],'every unhatched egg can be taken back');
  // 宗门赏赐 of 催灵火 goes through the real database (no shop order, which must name a real product).
  const pack=crypto.randomUUID();
@@ -411,7 +411,7 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
   const stock=await scope();assert.equal(stock.kunlunEgg,undefined);assert.equal(stock.shanhaiEgg.price,200);
   const odds=stock.shanhaiEgg.odds,expected={qinglong:9,zhuque:9,zhulong:9,qiongqi:9,taowu:9,taotie:9,xiezhi:9,pixiu:9,dijiang:7,bifang:7,fuzhu:7,feiyue:5,baize:2};
   assert.deepEqual(Object.fromEntries(odds.map(({kind,chance})=>[kind,Math.round(chance*100)])),expected);
-  assert.deepEqual(stock.eggOdds.map(o=>o.kind),['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun']);
+  assert.deepEqual(stock.eggOdds.map(o=>o.kind),['qing','fire','water','mink','pangolin','dragon','phoenix','qilin','tiger','turtle','kun']);
   assert.equal((await post('member7','petEggBuy',{egg:'shanhai',expectedPrice:100})).status,409);
   assert.notEqual((await post('owner','petGift',{playerId:'p7',kind:'qinglong'})).status,200);
   const before=api.treasureBalance(await api.load(),'p7','pet');

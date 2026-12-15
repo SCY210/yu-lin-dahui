@@ -71,7 +71,7 @@ try{
  }
  // No pet yet: the free egg names the draw pool, and claiming sends no payload of its own.
  await mount(data({canClaim:true}));
- assert.ok(page().includes('孵化巢空着'));assert.ok(page().includes('从青羽灵雀、焰尾灵狸、沧澜灵鲤里随机'));
+ assert.ok(page().includes('孵化巢空着'));assert.ok(page().includes('从青羽灵雀、焰尾灵狸、沧澜灵鲤、紫电灵貂、岩甲灵鲮里随机'));
  assert.equal(renderer.root.findAllByType('iframe')[0].props.src,'/lingchong/stage.html');
  await act(async()=>{button('领取').props.onClick()});
  assert.deepEqual(runs.at(-1),['petClaim',{}]);
@@ -627,7 +627,7 @@ try{
   assert.deepEqual([...new Set([...readFileSync('public/lingchong/stage.html','utf8').matchAll(xiong)].map(m=>m[1]))],['20261215xiong1']);
   const versions=['stage','desk','arena'].map(f=>[...readFileSync(`public/lingchong/${f}.html`,'utf8').replace(xiong,'').matchAll(/(?:kit|glb-pets|pets\/[a-z]+|')\.js\?v=(\w+)/g)].map(m=>m[1]));
   // 按以下正则统计小写种类脚本和两项公共依赖；山海仅在对应形态需要时按需加载。
-  assert.equal(versions[0].length,32);assert.equal(versions[1].length,3);assert.equal(versions[2].length,3);
+  assert.equal(versions[0].length,34);assert.equal(versions[1].length,3);assert.equal(versions[2].length,3);
   assert.equal(new Set(versions.flat()).size,1);
   const assetVersion=readFileSync('public/lingchong/glb-pets.js','utf8').match(/const version = '\?v=(\w+)'/);
   assert.equal(assetVersion?.[1],versions[0][0],'GLB 与加载组件同步更新缓存版本');
