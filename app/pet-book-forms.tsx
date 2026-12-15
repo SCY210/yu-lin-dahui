@@ -81,7 +81,7 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
  const feifei=kind==='feifei';
  const chaoling=kind==='chaoling',label=battleInfo(kind)!.label,title=useId(),group=useId();
  const id='book-'+kind+'-'+stage,shown=!failure&&model?.id===id;
- const source='/lingchong/stage.html?book=1'+(kind==='crystallion'?'&crystallion=20261215lion1':kind==='pearlcat'?'&pearlcat=20261214pearl1':kind==='darkfox'?'&darkfox=20261214ink2':chaoling?'&chaoling=20261215hug1':feifei?'&pet=feifei':isTrialKind(kind)?'&trial='+kind:'');
+ const source='/lingchong/stage.html?book=1'+(kind==='crystallion'?'&crystallion=20261215lion1':kind==='pearlcat'?'&pearlcat=20261215pearl2':kind==='darkfox'?'&darkfox=20261214ink2':chaoling?'&chaoling=20261215hug1':feifei?'&pet=feifei':isTrialKind(kind)?'&trial='+kind:'');
  useLayoutEffect(()=>{
   const box=dialog.current;if(!box)return;
   const opener=document.activeElement;

@@ -60,7 +60,7 @@ function TrialStage({pet}:{pet:PracticePet}){
   }},location.origin);
  },[ready,kind,stage]);
  return flat?<div className="practice-model-flat"><PetMark kind={kind} stage={stage} size="entry"/><small>此设备暂时无法展示 3D 造型</small></div>:
-  <div className="pet-stage practice-model"><iframe ref={frame} title={petInfo(kind)!.label+' · 试用造型'} src={kind==='crystallion'?'/lingchong/stage.html?book=1&crystallion=20261215lion1':kind==='pearlcat'?'/lingchong/stage.html?book=1&pearlcat=20261214pearl1':kind==='darkfox'?'/lingchong/stage.html?book=1&darkfox=20261214ink2':'/lingchong/stage.html?trial='+kind} loading="lazy"/></div>;
+  <div className="pet-stage practice-model"><iframe ref={frame} title={petInfo(kind)!.label+' · 试用造型'} src={kind==='crystallion'?'/lingchong/stage.html?book=1&crystallion=20261215lion1':kind==='pearlcat'?'/lingchong/stage.html?book=1&pearlcat=20261215pearl2':kind==='darkfox'?'/lingchong/stage.html?book=1&darkfox=20261214ink2':'/lingchong/stage.html?trial='+kind} loading="lazy"/></div>;
 }
 
 function copyPet(p:Owned,learning?:Learning){

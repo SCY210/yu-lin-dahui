@@ -40,9 +40,32 @@ for(const [stage,budget] of [['baby',28000],['adult',31000],['ascend',35000]]){
  const at=t=>{model.update(t,.03);root.updateMatrixWorld(true)};
  at(0);
  const point=new T.Vector3(),world=node=>node.getWorldPosition(new T.Vector3());
+ // 正面沿身体的横向量两侧肩羽的真实展幅。把向后伸出的翼尖、长飘带误算作横向宽度会掩盖单侧被挡的问题。
+ const wing=root.getObjectByName('wingSilk');
+ const {position,skinIndex,tint}=wing.geometry.attributes;
+ const lateral=new T.Vector3(-Math.cos(model.walkYaw),0,Math.sin(model.walkYaw));
+ const spans=[-1,1].map(s=>{
+  const joint=bones.get('Wing'+s),origin=world(joint);
+  let span=0;
+  for(let i=0;i<position.count;i++){
+   if(wing.skeleton.bones[skinIndex.getX(i)]!==joint||tint.getW(i)<=-1)continue;
+   wing.boneTransform(i,point).applyMatrix4(wing.matrixWorld).sub(origin);
+   span=Math.max(span,s*lateral.dot(point));
+  }
+  return span;
+ });
+ assert.ok(Math.min(...spans)>{baby:.24,adult:.47,ascend:.66}[stage],stage+' 肩羽外展不足');
+ assert.ok(Math.min(...spans)>.93*Math.max(...spans),stage+' 左右肩羽失衡');
+ // 吊坠可以摆动，靠耳朵的一端必须始终落在同一个花扣上。
+ const pin=()=>bones.get('Head').worldToLocal(world(bones.get('Pendant')));
+ const startPin=pin();
+ model.head.rotation.set(.05,1.3,-.74);at(.42);
+ assert.ok(pin().distanceTo(startPin)<1e-5,stage+' 转头时珠穗脱离花扣');
+ model.head.rotation.set(0,0,0);at(0);
  const mouth=world(model.mouth),paw=world(model.hand),canopy=world(bones.get('Pendant'));
  assert.ok(model.bookMotion('paw'));at(0);at(.81);assert.ok(model.bookBusy);
  assert.ok(world(model.hand).distanceTo(paw)>.08);assert.ok(world(bones.get('Pendant')).distanceTo(canopy)>.01);
+ assert.ok(pin().distanceTo(startPin)<1e-5,stage+' 抬爪时珠穗脱离花扣');
  at(1.7);assert.equal(model.bookBusy,false);assert.ok(model.bookMotion('steps'));at(2);at(2.12);
  const legNames=['Fore-1','Fore1','Hind-1','Hind1'];
  const changed=new Set();
@@ -60,7 +83,7 @@ for(const [stage,budget] of [['baby',28000],['adult',31000],['ascend',35000]]){
    pts.push(point.x,point.y-model.frameY,point.z);
   }
  }
- for(const aspect of [.8,1.35,2.16])for(let i=0;i<36;i++){
+ for(const aspect of [.72,.8,1.35,2.16])for(let i=0;i<36;i++){
   const yaw=i*Math.PI/18,view=model.bookView(aspect,yaw),a=Math.cos(yaw),b=Math.sin(yaw);
   const theta=Math.atan2(view.y-model.frameY,view.z),c=Math.cos(theta),s=Math.sin(theta);
   for(let j=0;j<pts.length;j+=3){
