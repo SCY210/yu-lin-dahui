@@ -16,6 +16,8 @@ import {hasDueRewardSchedule,executeRewardSchedules,sweepViaClubReader} from '..
 import {petDuelSocket} from '../lib/pet-duel-socket';
 export {PetDuelRoom} from '../lib/pet-duel-room';
 export {PetDuelLobby} from '../lib/pet-duel-lobby';
+export {LingyuanRoom} from '../lib/lingyuan-room';
+import {lingyuanSocket} from '../lib/lingyuan-socket';
 export {ClubReader} from '../lib/club-reader-object';
 
 export default {
@@ -52,6 +54,8 @@ async function serve(request: Request, env: Cloudflare.Env, ctx: ExecutionContex
     stage.name = 'duel';
     const duel = petDuelSocket(request, env);
     if (duel) return duel;
+    const lingyuan = lingyuanSocket(request, env);
+    if (lingyuan) return lingyuan;
     stage.name = 'export';
     const exported = await operatorExport(request, env);
     if (exported) return exported;

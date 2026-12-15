@@ -64,6 +64,7 @@ export type Settings={
  /** 暮羽异闻单独的马德里当地周表；未设置按默认，空表暂停入场。 */
  petDungeonHours?:{revision:number;windows?:import('./pet-win-windows').PetWinWindow[]};
  /** 灵墟寻宝的骰子规则（宗主可改，lib/domain/lingxu.ts）；不写按默认 */lingxu?:import('./lingxu').LingxuRules;
+ /** 灵园争霸的帖子价钱和名次奖励（宗主可改，lib/domain/lingyuan-tickets.ts） */lingyuan?:import('./lingyuan-tickets').LingyuanRules;
  tarnRewards?:import('./tarn-rewards').TarnRewards;
  tarnExchange?:import('./tarn-exchange').TarnExchange;
  /** 宗主赐予的随时回血权限。绑定当时的账号和球友，改绑不继承。 */
