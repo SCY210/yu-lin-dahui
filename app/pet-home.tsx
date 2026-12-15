@@ -15,6 +15,7 @@ import {PetMark,PetOption,eggColor} from './pet-mark';
 import {deskPetEvent,deskPetOf,deskPetPick,deskPetShown,setDeskPetPick,setDeskPetShown} from './desk-pet';
 import {PetBattleSection,PetOwnerTools,PetVitals,battleNews} from './pet-battle';
 import {ItemIcon,ItemTile} from './pet-items';
+import {feedHint} from '../lib/client/pet-feed-hint';
 import {PetSkillPanel,WisdomCard} from './pet-skills';
 import {TourButton} from './new-feature-tour';
 import {CupNotice,PetCupSection} from './pet-cup';
@@ -492,11 +493,12 @@ function EggSellButton({pet,open,busy}:{pet:Pet;open:Props['open'];busy:boolean}
 
 /** 喂灵宠 (lib/domain/pets.ts petFeed): a duplicate of the same kind, or an egg of the same 属性 (2026-12-13), is fed to this one for 亲密. */
 function FeedButton({pet,pets,open,busy}:{pet:Pet;pets:PetsView;open:Props['open'];busy:boolean}){
- if(pet.away||pet.level>=petTrainingMaxLevel)return null;
+ if(pet.away)return null;
  // 同种灵蛋亲密翻倍（2026-12-13）：排在最前面，默认就选它
  const gainOf=(x:Pet)=>feedGainOf({kind:x.kind,hatched:x.stage!=='egg'},pet);
  const foods=(pet.foods??[]).map(id=>allOf(pets).find(x=>x.id===id)).filter((x):x is Pet=>!!x).sort((x,y)=>gainOf(y)-gainOf(x));
- if(!foods.length)return null;
+ // 没有能喂的（2026-12-15 宗主）：按钮不消失，变灰写原因（不同属性、到了上限、蛋不能喂掉）
+ if(!foods.length||pet.level>=petTrainingMaxLevel){const h=feedHint(pet,allOf(pets));return <ItemTile kind="egg" name="喂灵蛋" sub={h.sub} label={`喂灵蛋 · ${h.why}`} disabled onClick={()=>{}}/>}
  // 与服务端一致：固定加亲密，高等级可能需要多只才能升一级。按默认选的那只算。
  const gain=gainOf(foods[0]),top=Math.max(...foods.map(gainOf)),low=Math.min(...foods.map(gainOf)),double=petFeedAffinity*2;
  const lv=petLevel(pet.affinity,pet.kind),after=fedAffinity(pet.affinity,pet.kind,gain),to=petLevel(after,pet.kind);

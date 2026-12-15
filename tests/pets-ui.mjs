@@ -216,6 +216,9 @@ try{
   assert.match(f.description,/代替破境丹/);assert.match(f.description,/也不用化形丹/)}
  // 喂同种灵宠: the duplicates the server allows, one picked in the form
  assert.ok(!buttons().some(b=>text(b).includes('亲密（可喂')),'no duplicates, no button');
+ // 没有能喂的蛋（宗主 2026-12-15）：按钮不消失，变灰写原因
+ await mount(data({items:[pet({kind:'duck',stage:'baby',stats,foods:[],level:11}),pet({id:'q1',kind:'qing',stage:'egg',inNest:false}),pet({id:'k1',kind:'kun',stage:'egg',inNest:false})]},0));
+ {const b=button('喂灵蛋 · 灵蛋只能喂给同属性的灵宠');assert.equal(b.props.disabled,true);assert.match(b.props['aria-label'],/青羽灵雀（风）、北冥鲲鹏（风）/);assert.ok(text(b).includes('无水属性蛋'))}
  await mount(data({items:[pet({stage:'baby',stats,foods:['e2'],affinity:60,level:2,nextAffinity:125}),pet({id:'e2',stage:'egg'})]},0));
  assert.ok(page().includes('亲密 Lv.2 · 60/125 点'));
  await act(()=>button('喂灵蛋 · +600 亲密（可喂 1 只）').props.onClick());
