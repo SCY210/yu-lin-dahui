@@ -1,10 +1,10 @@
 /** 凶水八宠（2026-12-15 宗主）：封豨、大风、修蛇、猰貐、凿齿、九婴、金乌、天狗的本命招和被动。
  * 和朏朏（pet-feifei.ts）一样挂在自动斗法（pet-battle-rules.ts fight）和约战引擎（pet-duel-rules.ts）上，两边共用同一套结算。
- * 第 69 版起才有，旧战报里没有这八只，照原样回放。设计稿和模拟见 docs/PET_SKILLS.md「凶水八宠」。
+ * 第 70 版起才有，旧战报里没有这八只，照原样回放。设计稿和模拟见 docs/PET_SKILLS.md「凶水八宠」。
  * 这里只引类型，不从斗法规则里取值，免得循环引用。 */
 import type {BattleHit,Fighter,Side,Skill,SkillId,StrikeOptions} from './pet-battle-rules';
 
-export const xiongshuiSince=69;
+export const xiongshuiSince=70;
 export const xiongshuiKinds=['fengxi','dafeng','xiushe','yayu','zaochi','jiuying','jinwu','tiangou'] as const;
 export type XiongshuiKind=typeof xiongshuiKinds[number];
 export const isXiongshui=(kind:string):kind is XiongshuiKind=>(xiongshuiKinds as readonly string[]).includes(kind);
@@ -119,7 +119,7 @@ const body=(f:Pick<Fighter,'max'|'bulk'>)=>typeof f.bulk==='number'&&Number.isFi
 const isBoss=(f:Fighter)=>(f as {petId?:string}).petId==='boss'||typeof f.bulk==='number'&&f.bulk>1;
 const note=(step:{note?:string},s:string)=>{step.note=[step.note,s].filter(Boolean).join('，')};
 
-/** 开战时（side）调用；第 69 版以前和别的种类什么也不做。 */
+/** 开战时（side）调用；第 70 版以前和别的种类什么也不做。 */
 export function xiongshuiInit(p:Side,v:number){
  const k=p.f.kind;if(v<xiongshuiSince||!isXiongshui(k))return;
  const i=stageIndex(p.f),x:XiongshuiState={};

@@ -492,7 +492,7 @@ export const lean:Record<PetKind,{atk:number;def:number;spd:number;hp:number}>={
  feifei:{atk:1.04,def:.984,spd:1.048,hp:1.035},
  starDeer:{atk:1.12,def:1,spd:0.99,hp:1},
  chaoling:{atk:1,def:1.04,spd:0.98,hp:1.06},
- /* 凶水八宠（v69，2026-12-15 宗主）：封豨厚重慢，大风最慢（逆风吃速度差），金乌、天狗快。 */
+ /* 凶水八宠（v70，2026-12-15 宗主）：封豨厚重慢，大风最慢（逆风吃速度差），金乌、天狗快。 */
  fengxi:{atk:1,def:1.12,spd:.9,hp:1.06},dafeng:{atk:1.04,def:.97,spd:.88,hp:1},xiushe:{atk:1,def:1.02,spd:.96,hp:1.05},
  yayu:{atk:1.06,def:.98,spd:1,hp:1.02},zaochi:{atk:1.02,def:1.04,spd:.97,hp:1},jiuying:{atk:1.05,def:1,spd:1,hp:1.05},
  jinwu:{atk:1.04,def:.96,spd:1.08,hp:.97},tiangou:{atk:1,def:.97,spd:1.06,hp:.98},
@@ -556,7 +556,7 @@ export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,num
  dragon:[{since:16,p:[1.254,1.259,1.084]},{since:19,p:[1.225,1.251,1.117]}],
  phoenix:[{since:16,p:[0.869,1.13,1.048]},{since:19,p:[0.877,1.145,1.057]}],
  feifei:[{since:feifeiSince,p:[.839,1.056,1.335]}],
- // 凶水八宠（v69）：九婴对标白泽（略强）；猰貐、金乌对标绯月九尾；其余五只走机制特攻，对红档约五成（天狗略低）。
+ // 凶水八宠（v70）：九婴对标白泽（略强）；猰貐、金乌对标绯月九尾；其余五只走机制特攻，对红档约五成（天狗略低）。
  // 本命 Lv.1 自动单挑按 scripts/pet-xiongshui-sim.ts 调。
  fengxi:[{since:xiongshuiSince,p:[1.126,1.081,1.033]}],dafeng:[{since:xiongshuiSince,p:[0.907,0.922,1]}],xiushe:[{since:xiongshuiSince,p:[0.977,1.011,1.23]}],yayu:[{since:xiongshuiSince,p:[0.777,0.922,1.118]}],zaochi:[{since:xiongshuiSince,p:[1.43,1.111,1.09]}],jiuying:[{since:xiongshuiSince,p:[0.899,1.048,1.33]}],jinwu:[{since:xiongshuiSince,p:[0.93,1.204,1.497]}],tiangou:[{since:xiongshuiSince,p:[0.818,0.803,0.91]}],
  // 星穗灵鹿在 v56 加入，沿用同系珍稀的基础模板；独立存入当期强度，不改变任何旧宠系数。
@@ -1239,7 +1239,7 @@ export function castDesigned(rule:Design,me:Side,foe:Side,id:SkillId,lv:number,v
 }
 
 /** One pet in a fight; 约战 (lib/domain/pet-duel-rules.ts) uses the same. */
-export type Side={/** 凶水八宠（v69）：自己的状态；被封豨叠的裂甲、被修蛇上的缠身；一招之内挨打的临时记录 */xs?:XiongshuiState;xsRend?:number;xsBound?:number;xsHit?:XiongshuiHit;pearls?:TwinPearls;pearlWall?:true;moon?:MoonPhase;mirror?:MirrorState;worry?:Worry;/** v53：开战时已携带对应本命招才有，旧战报、首领战没有。 */wardUses?:number;myth?:MythState;f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
+export type Side={/** 凶水八宠（v70）：自己的状态；被封豨叠的裂甲、被修蛇上的缠身；一招之内挨打的临时记录 */xs?:XiongshuiState;xsRend?:number;xsBound?:number;xsHit?:XiongshuiHit;pearls?:TwinPearls;pearlWall?:true;moon?:MoonPhase;mirror?:MirrorState;worry?:Worry;/** v53：开战时已携带对应本命招才有，旧战报、首领战没有。 */wardUses?:number;myth?:MythState;f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
  /** 仅新版原生虎踞写入。护体结束后可等待实际出招；换宠或该招结束就清空。 */
  tiger?:'guard'|'ready';
  shookWater?:true;

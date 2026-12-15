@@ -25,8 +25,8 @@ function cast(me:Side,foe:Side,id:XiongshuiMove,hit:BattleHit={damage:10},mult=1
  return {...step,hits,powers,opts};
 }
 
-test('凶水八宠登记：首领战奖励，宗主不能单独赠送，不进任何蛋池；第 69 版起',()=>{
- assert.equal(battleRulesVersion,69);
+test('凶水八宠登记：首领战奖励，宗主不能单独赠送，不进任何蛋池；第 70 版起',()=>{
+ assert.equal(battleRulesVersion,70);
  assert.deepEqual([...xiongshuiKinds],['fengxi','dafeng','xiushe','yayu','zaochi','jiuying','jinwu','tiangou']);
  const names={fengxi:['封豨','石墩','土'],dafeng:['大风','阿飙','风'],xiushe:['修蛇','巴巴','水'],yayu:['猰貐','赤面','火'],
   zaochi:['凿齿','阿凿','雷'],jiuying:['九婴','九九','水火'],jinwu:['金乌','阳阳','火'],tiangou:['天狗','月饼','风']} as const;
@@ -39,7 +39,7 @@ test('凶水八宠登记：首领战奖励，宗主不能单独赠送，不进�
   for(const pool of [petEggOdds,petKunlunEggOdds,petPokeEggOdds,petShanhaiEggOdds])assert.ok(!pool.some(o=>o.kind===kind));
   assert.equal(petRarity[kind],kind==='jiuying'||kind==='jinwu'?'SP':'SR');
   assert.equal(petGrade[kind],kind==='jiuying'||kind==='jinwu'?'金':'红');
-  // 新系数从第 69 版起，旧版本不会用到
+  // 新系数从第 70 版起，旧版本不会用到
   assert.equal(side(fighter(kind),v-1).xs,undefined);
   assert.ok(side(fighter(kind),v).xs);
  }
@@ -207,7 +207,7 @@ test('天狗食月吞走对方回血的 25%，攒成月食给天狗食月增伤�
  foe.guard=2;cast(tg,foe,'tgHowl');assert.equal(foe.guard,0);
 });
 
-test('自动斗法、团体斗法同种子结果相同；没有凶水灵宠的对局第 68、69 版逐步一致',()=>{
+test('自动斗法、团体斗法同种子结果相同；没有凶水灵宠的对局第 69、70 版逐步一致',()=>{
  for(const kind of xiongshuiKinds)for(const o of ['leopard','dijiang','baize','turtle'] as PetKind[]){
   const a=fight(fighter(kind),fighter(o),99,v),b=fight(fighter(kind),fighter(o),99,v);
   assert.deepEqual(a,b);
@@ -215,8 +215,8 @@ test('自动斗法、团体斗法同种子结果相同；没有凶水灵宠的�
   assert.deepEqual(t1.end,t2.end);
  }
  for(const [x,y] of [['leopard','tiger'],['baize','feiyue'],['dijiang','qilin'],['feifei','pearlcat']] as [PetKind,PetKind][])for(const seed of [1,2,3]){
-  const old=fight(fighter(x),fighter(y),seed,68),now=fight(fighter(x),fighter(y),seed,69);
-  assert.deepEqual(now,old,x+' 对 '+y+' 不受第 69 版影响');
+  const old=fight(fighter(x),fighter(y),seed,69),now=fight(fighter(x),fighter(y),seed,70);
+  assert.deepEqual(now,old,x+' 对 '+y+' 不受第 70 版影响');
  }
 });
 
