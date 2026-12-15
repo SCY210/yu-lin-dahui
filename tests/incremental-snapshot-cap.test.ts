@@ -14,7 +14,7 @@ function fakeDb(chars: number) {
       return statements.map(({ sql }) => {
         if (sql.includes('MAX(revision)')) return { results: [{ revision: 1, cursor: 0, first: 0 }] };
         if (sql.startsWith('SELECT seq')) return { results: [] };
-        if (sql.startsWith('SELECT id,payload FROM audits')) { fullReads++; return { results: [{ id: 'a', payload }] }; }
+        if (sql.startsWith('SELECT id,payload,rowid AS position FROM audits')) { fullReads++; return { results: [{ id: 'a', payload }] }; }
         return { results: [] };
       });
     },
@@ -41,4 +41,30 @@ test('a snapshot over the cap still reads correctly, falls back to full reads an
   assert.equal(fullReads(), 3);
   assert.equal(warnings.length, 1);
   assert.match(String(warnings[0][0]), /over cap/);
+});
+
+test('大批历史行在原文超过阈值时仍能复用，字节往返保留原文', async () => {
+  const values = ['\uFEFF{ "name": "羽🏸" }', '未配对\ud800', '简体中文'.repeat(100)];
+  const rows = Array.from({length: 900}, (_, i) => ({
+    id: String(i), payload: (values[i % values.length] + 'x'.repeat(19000)),
+  }));
+  let scans = 0;
+  const db = {
+    prepare(sql: string) { return {sql, bind() {return this;}}; },
+    async batch(statements: {sql: string}[]) {
+      return statements.map(({sql}) => {
+        if (sql.includes('MAX(revision)')) return {results: [{revision: 1, cursor: 0, first: 0}]};
+        if (sql.includes('FROM audits')) { scans++; return {results: rows}; }
+        return {results: []};
+      });
+    },
+  };
+  assert.ok(rows.reduce((sum, row) => sum + 2 * row.payload.length, 0) > maximumSnapshotBytes);
+  const store = createIncrementalStore(db as unknown as D1Database, ['audits']);
+  const before = (await store.read()).rows('audits'), after = (await store.read()).rows('audits');
+  assert.equal(scans, 1);
+  after.forEach((item, i) => {
+    assert.equal(item, before[i]);
+    assert.equal(item.payload, rows[i].payload);
+  });
 });

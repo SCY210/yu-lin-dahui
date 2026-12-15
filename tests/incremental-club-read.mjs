@@ -100,5 +100,55 @@ try{
  assert.ok(writeBudget<80000,`D1 write reserve exceeded: ${writeBudget}`);
  const receipt={viewers:20,hours:3,pollSeconds:3,requests:20*polls,coldIntervalSeconds:300,changedRowsEvery30Seconds:9,returnedRows:returned,readBudgetIncludingIndexedAllowance:budgetRows,writeBudgetIncludingAllowance:writeBudget,quota:{reads:5000000,writes:100000,requests:100000},note:'SQLite functional/capacity rehearsal; conservative indexed-row allowance, not Cloudflare CPU or billing measurement. One event was deleted before the rehearsal, so nine of each ten UPDATE statements match.'};
  writeFileSync('.test-output/incremental-club-capacity.json',JSON.stringify(receipt,null,2)+'\n');
+ // 分页时穿插更新、删除页尾和插入，结果应与目标版本的一次整读完全一致。
+ const paged=api.createIncrementalStore(db,['audits','events']);
+ const text=JSON.stringify({id:'audit-0',action:'petTest',note:'羽🏸'.repeat(10)+'x'.repeat(400)},null,2);
+ const changeAudit=sql.prepare('UPDATE audits SET payload=? WHERE id=?');
+ const originalBatch=db.batch;
+ let injected=false;
+ db.batch=async statements=>{
+  const result=await originalBatch(statements);
+  if(!injected&&statements.some(s=>s.query.includes('FROM audits ORDER BY rowid'))){
+   injected=true;
+   changeAudit.run(text,'audit-0');
+   sql.exec("DELETE FROM audits WHERE id='audit-1023'");
+   insertAudit.run('last',row('Added','last'));
+  }
+  return result;
+ };
+ const snapshot=await paged.read();
+ assert.ok(injected);
+ const auditRows=()=>sql.prepare('SELECT id,payload FROM audits ORDER BY rowid').all().map(r=>({...r}));
+ assert.deepEqual(snapshot.rows('audits').map(r=>({id:r.id,payload:r.payload})),auditRows());
+ assert.equal(snapshot.rows('audits')[0].payload,text);
+ assert.throws(()=>{snapshot.rows('audits')[0].payload='bad'},TypeError);
+ // 多页回执逐行比对。首批之后的新提交只能在下一次读取里出现。
+ const many=Array.from({length:60},(_,i)=>({table:'audits',id:'audit-'+i,payload:row('z'.repeat(400)+i,'audit-'+i)}));
+ sql.prepare('INSERT INTO commits(revision,key,at) VALUES(?,?,?)').run(snapshot.revision+1,'paged',1);
+ for(const r of many)changeAudit.run(r.payload,r.id);
+ paged.rememberWrite({revision:snapshot.revision,cursor:snapshot.cursor,from:1,until:2,rows:many});
+ const expected=auditRows();let sizes=[];
+ db.batch=async statements=>{
+  const result=await originalBatch(statements);
+  const index=statements.findIndex(s=>s.query.startsWith('SELECT seq'));
+  if(index>=0){
+   sizes.push(result[index].results.length);
+   if(sizes.length===1)changeAudit.run(text,'audit-0');
+  }
+  return result;
+ };
+ const caught=await paged.read();
+ assert.ok(sizes.length>1&&Math.max(...sizes)<=24);
+ assert.deepEqual(caught.checked,{from:1,until:2});
+ assert.deepEqual(caught.rows('audits').map(r=>({id:r.id,payload:r.payload})),expected);
+ assert.equal(snapshot.rows('audits')[0].payload,text);
+ assert.equal((await paged.read()).rows('audits')[0].payload,text);
+ db.batch=originalBatch;
+ // 窗口内部断档也必须重建，不能静默跳过缺失更新。
+ for(const r of many)changeAudit.run(row('changed',r.id),r.id);
+ sql.exec('DELETE FROM club_changes WHERE seq=(SELECT MAX(seq)-30 FROM club_changes)');
+ queries=[];
+ assert.deepEqual((await paged.read()).rows('audits').map(r=>({id:r.id,payload:r.payload})),auditRows());
+ assert.ok(queries.includes('SELECT id,payload FROM events'));
  console.log('PASS incremental reads: fresh versions, inserts/updates/deletes, immutable restore, rollback, concurrent readers, pruning, retry and indexed query plan.');console.log(JSON.stringify(receipt));
 }finally{sqlitedb.close();delete globalThis.__incrementalClub}
