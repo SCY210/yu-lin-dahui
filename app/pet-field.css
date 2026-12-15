@@ -39,5 +39,6 @@
 .pf-strip>span{flex:1;min-width:12em;font-size:14px}
 .pf-strip button{min-height:36px}
 .pf-hint{flex-basis:100%;color:#9a4a12;line-height:1.5}
-.pf-guide{max-height:calc(100dvh - 2rem);overflow-y:auto}
+.pf-guide{flex-basis:100%;display:grid;gap:8px;margin-top:4px}
+.pf-guide>p{margin:0;font-size:14px;line-height:1.55}
 .pf-tips{margin:10px 0 0;padding-left:1.2rem;display:grid;gap:4px;font-size:14px;line-height:1.5}

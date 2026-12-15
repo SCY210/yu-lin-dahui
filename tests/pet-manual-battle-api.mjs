@@ -114,7 +114,7 @@ try{
  assert.equal(h.items.find(x=>x.id==='a1').battleUntil,undefined,'free again');assert.equal(stored.players.find(p=>p.id==='p2').pets.items.find(x=>x.id===theirs).battleUntil,undefined);
  assert.equal(h.sorties.length,1,'one sortie');
  // the replay is the same fight
- const again=api.manualFight(log.team.attackers,log.team.defenders,log.seed,log.v,log.team.moves,true);
+ const again=api.manualFight(log.team.attackers,log.team.defenders,log.seed,log.v,log.team.moves,true,undefined,log.field);
  assert.deepEqual([again.sides[0].pets.map(x=>x.hp),again.sides[1].pets.map(x=>x.hp)],log.team.ends);assert.equal(again.end.winner,log.winner);
  // settled once: the room asked again changes nothing
  const revision=stored.revision;await room.alarm();assert.equal((await api.load()).revision,revision);
@@ -177,7 +177,7 @@ try{
  assert.equal(record.v,api.battleRulesVersion);assert.equal(record.id,setup.id);
  assert.deepEqual(record.team.moves.slice(0,2).map(x=>x.skill),['jade','quake']);
  assert.equal('plate' in after.items[0],false);assert.equal('plate' in record.team.attackers[0],false);
- const replay=api.manualFight(record.team.attackers,record.team.defenders,record.seed,record.v,record.team.moves,true);
+ const replay=api.manualFight(record.team.attackers,record.team.defenders,record.seed,record.v,record.team.moves,true,undefined,record.field);
  assert.deepEqual(replay.steps,(await battle.ctx.storage.get('room')).duel.steps);
  assert.equal(replay.end.winner,record.winner);
  // 多段中途插入回爪。房间持久化独立随机种子，连接端和重连端都不能收到它。
@@ -204,7 +204,7 @@ try{
   const done=await live.ctx.storage.get('room'),saved=(await api.load()).players.find(p=>p.id==='p6').pets;
   assert.ok(done.settled);assert.equal(saved.battles.filter(b=>b.id===id).length,1);
   const log=saved.battles[0];
-  assert.deepEqual(api.manualFight(log.team.attackers,log.team.defenders,log.seed,log.v,log.team.moves,true).steps,done.duel.steps);
+  assert.deepEqual(api.manualFight(log.team.attackers,log.team.defenders,log.seed,log.v,log.team.moves,true,undefined,log.field).steps,done.duel.steps);
  }
  // 守方在出征者第一招前就已获胜：新房间直接结算，旧版落盘的交手中房间由闹钟收尾。
  for(const legacy of [false,true]){
@@ -239,7 +239,7 @@ try{
   assert.equal(saved.manual,undefined);assert.equal(saved.battles.filter(b=>b.id===id).length,1);assert.deepEqual(recipients(id),['member7']);
   const log=saved.battles[0],args=[log.team.attackers,log.team.defenders,log.seed,log.v],auto={type:'auto'};
   assert.deepEqual(log.team.moves,[auto]);
-  assert.deepEqual(api.manualFight(...args,log.team.moves,true),opened.duel,'零操作战报的托管占位不是额外的一招');
+  assert.deepEqual(api.manualFight(...args,log.team.moves,true,undefined,log.field),opened.duel,'零操作战报的托管占位不是额外的一招');
   assert.throws(()=>api.manualFight(...args,[auto]),/打完了/);
   for(const extra of [[auto,auto],[{type:'forfeit'}],[{type:'skill',skill:'tide'}]])assert.throws(()=>api.manualFight(...args,extra,true),/打完了/);
  }

@@ -1,7 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {fieldAt,fieldIds,fields,fieldLean,type FieldId} from '../lib/domain/pet-fields';
-import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import {rememberFieldHint,fieldHintSeen} from '../lib/client/feature-tour';
 import type {FieldView} from '../lib/domain/pet-field-settings';
 import './pet-field.css';
@@ -53,19 +52,18 @@ export function FieldList({weights,off}:{weights?:Partial<Record<FieldId,number>
  </div>;
 }
 
-/** 斗法页顶上的一条：现在场地开没开、固定了哪块，「场地说明」打开一览。第一次看到时多一句提示，看过说明就不再出现。 */
+/** 斗法页顶上的一条：现在场地开没开、固定了哪块，「场地说明」在下面展开一览。第一次看到时多一句提示，看过说明就不再出现。 */
 export function FieldStrip({view,accountId}:{view?:FieldView;accountId?:string}){
  const [open,setOpen]=useState(false),[hint,setHint]=useState(()=>!!accountId&&!fieldHintSeen(accountId));
  if(!view)return null;
  const state=view.off?'已关闭，每场都是平地':view.fixed?`固定为「${fields[view.fixed.field].name}」`:'每场开打随机抽一块';
- const read=()=>{setOpen(true);if(accountId){rememberFieldHint(accountId);setHint(false)}};
+ const read=()=>{setOpen(!open);if(accountId){rememberFieldHint(accountId);setHint(false)}};
  return <div className="pf-strip">
   <span><b>斗法场地</b> · {state}</span>
-  <button type="button" className="ghost" onClick={read}>场地说明</button>
+  <button type="button" className="ghost" aria-expanded={open} onClick={read}>{open?'收起说明':'场地说明'}</button>
   {hint&&<small className="pf-hint" role="note">新玩法：每场斗法会随机抽一块场地，帮一些灵宠、坑一些灵宠。点「场地说明」看看。</small>}
-  {open&&<Dialog open onOpenChange={x=>{if(!x)setOpen(false)}}><DialogContent className="pf-guide">
-   <DialogHeader><DialogTitle>斗法场地说明</DialogTitle>
-    <DialogDescription>出征、营救、团体、自己出招、约战和演武练习，每场开打时按下面的几率抽一块场地；约战开打才揭晓。首领战不受场地影响。</DialogDescription></DialogHeader>
+  {open&&<section className="pf-guide" aria-label="斗法场地说明">
+   <p>出征、营救、团体、自己出招、约战和演武练习，每场开打时按下面的几率抽一块场地；约战开打才揭晓。首领战不受场地影响。</p>
    <FieldList weights={view.weights} off={view.off}/>
    {view.fixed&&!view.off&&<p className="pf-off">宗主把场地固定为「{fields[view.fixed.field].name}」，到 {new Date(view.fixed.until).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} 为止。</p>}
    <ul className="pf-tips">
@@ -74,7 +72,6 @@ export function FieldStrip({view,accountId}:{view?:FieldView;accountId?:string})
     <li>战报左上角写着那场的场地，点一下看效果。以前的战报照原来回放。</li>
     <li>演武练习里可以自己选场地先试。</li>
    </ul>
-   <div className="pet-actions"><button type="button" className="primary" onClick={()=>setOpen(false)}>知道了</button></div>
-  </DialogContent></Dialog>}
+  </section>}
  </div>;
 }

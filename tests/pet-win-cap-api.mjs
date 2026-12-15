@@ -36,6 +36,8 @@ function equip(s,i,kind,level,extra={}){
 }
 async function setup(name,equipScenario){
  const previous=await api.load(),next=api.coinFixture();next.revision=previous.revision;equipScenario(next);
+ // 固定种子对应的结局按平地算；斗法场地另有测试（tests/pet-fields.test.ts）
+ next.settings.petFields={off:true};
  await api.save(next,'fictional-win-'+name,previous);await checkOK(get(1));
 }
 async function seeded(seed,f){
