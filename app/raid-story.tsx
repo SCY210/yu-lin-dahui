@@ -48,6 +48,7 @@ function JiuyingStory({raid:r,compact}:{raid:RaidStoryRaid;compact?:boolean}){
   <ol className="raid-story-steps">
    <li><b>五害</b>{harms.map(b=>b.name).join(' → ')}依次出场，各有一手：封豨防御高，出过手的道友越多它越好打；大风打乱出手顺序；修蛇缠住灵宠；猰貐吸血、半血后噬人；凿齿举盾与挺矛轮换。</li>
    <li><b>九首</b>{lead?.name??'九婴'}的血条分九段，一段一个头，分水、火两系；吐息用剩下的头里多的那一系。全宗 {t.regrowMinutes} 分钟没人斩下新头，就长回一个。</li>
+   <li><b>不吃控制</b>{lead?.name??'九婴'}和{sun?.name??'金乌'}不会被冰封、麻痹，也不吃声东击西；也不受五行克制，属性相克打它都按 ×1（潮汐弱点照算）。</li>
    <li><b>潮汐</b>每小时换一次弱点属性，那一系的招式伤害 ×{t.tideMult}。看准了派对的灵宠。</li>
    <li><b>羿弓</b>不看伤害看人数：凑满 {t.bowNeed} 位道友出手就蓄满，接下来 {t.bowMinutes} 分钟全员伤害 ×{t.bowMult}，顶上横幅会告诉全宗。</li>
    <li><b>慈心</b>大羿怜惜势弱的道友，出手时会暗中加持；排名看功勋：每次出手 {t.meritBase} + {t.meritPer}×{t.meritPow===0.5?'√伤害':`伤害的 ${t.meritPow} 次方`}，每天前 {t.dailyFull} 次全额。人人有机会，不是强者恒强。</li>

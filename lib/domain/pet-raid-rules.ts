@@ -160,7 +160,7 @@ export function raidFight(team:RaidFighter[],boss:RaidBossFighter,seed:number,bv
   }
   steps.push({n:steps.length,round,by:0,pet:k,kind:'skip',stunned:true,note:'被缠住，动弹不得',hp:hp()});return true;
  };
- /** 灵宠出一招：潮汐弱点 ×tideMult、猰貐噬人时挨打 ×frenzyTaken、凿齿举盾时 ×shieldTaken；之后救缠住的同伴、吃挺矛反击、斩九婴的头 */
+ /** 灵宠出一招：潮汐弱点 ×tideMult、猰貐噬人时挨打 ×frenzyTaken、凿齿举盾时 ×shieldTaken；九婴、金乌不吃控制；之后救缠住的同伴、吃挺矛反击、斩九婴的头 */
  const petMove=(k:number,id:string)=>{
   const p=me.pets[k],base=p.f.boost,before=foe.hp;
   const tide=!!mech!.tide&&!!mech!.tideMult&&strikeElements(p,id as never,bv).includes(mech!.tide);
@@ -169,6 +169,12 @@ export function raidFight(team:RaidFighter[],boss:RaidBossFighter,seed:number,bv
   const from=steps.length;move(0,id);
   if(mult!==1)p.f={...p.f,boost:base};
   if(tide&&steps.length>from)addNote(steps[from],`潮汐弱点${mech!.tide}，伤害 ×${mech!.tideMult}`);
+  // 九婴、金乌不吃控制（2026-12-15 宗主）：冰封、麻痹、声东击西落在它身上当场作废，这一招的伤害照算（魅惑、元素魂印本来就对首领无效）
+  if(mech!.steady&&foe.hp>0&&(foe.stunned||foe.foiled)){
+   foe.stunned=false;foe.iced=false;foe.foiled=false;
+   const x=steps.slice(from).reverse().find(y=>y.by===0&&y.pet===k&&y.kind!=='passive')??last();
+   addNote(x,`${boss.name??'首领'}不吃控制`);
+  }
   const took=onDamage(k,before,foe.hp);
   if(mech!.phase==='spear'&&mech!.spearCounter&&took>0&&p.hp>0&&foe.hp>0){
    const cap=capOf(p),c=Math.min(Math.round(took*mech!.spearCounter),cap??Infinity);

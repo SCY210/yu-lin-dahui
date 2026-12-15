@@ -291,6 +291,7 @@ function mechFor(r:PetRaid,now:number){
  else if(b.mech==='yayu')Object.assign(mech,{drain:t.drain,frenzyAt:t.frenzyAt,frenzyHit:t.frenzyHit,frenzyTaken:t.frenzyTaken});
  else if(b.mech==='zaochi'){const ph=zaochiPhase(stageStartOf(r,r.stage),now,t.shieldMinutes).phase;mech.phase=ph;if(ph==='shield')mech.shieldTaken=t.shieldTaken;else mech.spearCounter=t.spearCounter}
  else if(b.mech==='jiuying')mech.heads=jiuyingHeads(seed);
+ if(b.mech==='jiuying'||b.mech==='sun')mech.steady=true;
  return {mech,guard};
 }
 /** 羿弓：窗口开着就 ×bowMult；不然记下这一位（每人一轮只算一次），蓄满 bowNeed 位就开 bowMinutes 分钟的窗口，这一场也算 */
@@ -440,8 +441,8 @@ export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=
  }
  if(petCoinBalance(s,p.id)<r.price)fail('囊中灵兽币不足');
  // 白泽（首领）不受五行克制（2026-12-11 宗主）：存在这一场的首领上，回放照这一场来；护法照旧
- // 九婴活动（2026-12-15）：首领照五行克制，机制和这一刻的潮汐存在这一场的首领上（mechFor）；封豨的防御按破甲以后的
- const boss=r.bosses[r.stage],mf=mechFor(r,now),foe={...bossFighter(mf?{...boss,guard:mf.guard}:boss),...(aoeOf(r,boss)?{aoe:aoeOf(r,boss)!.aoe,aoeName:aoeOf(r,boss)!.aoeName}:{}),...(!jy&&boss.role==='首领'?{noElement:true}:{}),...(mf?{mech:mf.mech}:{}),...(jy?{rounds:tuneOf(r).roundCap,roundHit:tuneOf(r).roundHit,scrolls:true as const}:{})};
+ // 九婴活动（2026-12-15）：五害照五行克制，九婴、金乌和白泽一样不受五行克制（2026-12-15 宗主，跟着 steady）；机制和这一刻的潮汐存在这一场的首领上（mechFor）；封豨的防御按破甲以后的
+ const boss=r.bosses[r.stage],mf=mechFor(r,now),foe={...bossFighter(mf?{...boss,guard:mf.guard}:boss),...(aoeOf(r,boss)?{aoe:aoeOf(r,boss)!.aoe,aoeName:aoeOf(r,boss)!.aoeName}:{}),...(!jy&&boss.role==='首领'||jy&&mf?.mech.steady?{noElement:true}:{}),...(mf?{mech:mf.mech}:{}),...(jy?{rounds:tuneOf(r).roundCap,roundHit:tuneOf(r).roundHit,scrolls:true as const}:{})};
  // 白泽带着三护法一起上（2026-12-11 宗主）：护法照各自的设定，气血全宗共享（各 1 万），倒下的躺在那里不再出手
  const guards=r.bosses.filter(b=>b.role==='护法');
  if(!jy&&boss.role==='首领')r.escorts??=guards.map(()=>({hp:raidDefaults.escortHp,max:raidDefaults.escortHp}));

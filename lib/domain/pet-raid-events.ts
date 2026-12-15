@@ -64,7 +64,8 @@ export const tuneOf=(r:{tune?:Partial<JiuyingTune>}):JiuyingTune=>({...jiuyingTu
 /** 一场出手开打时首领身上带的机制（存在这一场的首领上，回放照这一场来；数字开打时抄进来，之后宗主改了也不变）。 */
 export type RaidMech={kind:RaidMechKind;/** 凶水潮汐：这一场的弱点属性和倍数 */tide?:Element;tideMult?:number;
  bindEvery?:number;bindRescue?:number;drain?:number;frenzyAt?:number;frenzyHit?:number;frenzyTaken?:number;
- phase?:'shield'|'spear';shieldTaken?:number;spearCounter?:number;/** 九婴每个头是水还是火，从外往里斩 */heads?:HeadElement[]};
+ phase?:'shield'|'spear';shieldTaken?:number;spearCounter?:number;/** 九婴每个头是水还是火，从外往里斩 */heads?:HeadElement[];
+ /** 不吃控制（九婴、金乌，2026-12-15 宗主）：冰封、麻痹、声东击西对它无效，也不受五行克制（首领上带 noElement）。存在这一场上，之前开打的场次照旧 */steady?:true};
 export type HeadElement='水'|'火';
 
 const hour=3600000,minute=60000;

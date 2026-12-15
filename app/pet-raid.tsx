@@ -402,10 +402,10 @@ const src=`/lingchong/raid.html?v=4&boss=${bossModel(r,go)}&team=${go.team.map(f
 const noStore=()=>()=>{};
 /** 九婴活动的画面按首领真正的新灵宠编号加载模型（public/lingchong/pets 已有），占位灵宠只管数值；昆仑照旧用首领自己的 */
 function bossModel(r:Raid,go:Live|Log){const id=r.event==='jiuying'?r.bosses[go.stage]?.id:undefined;return id&&/^[a-z]+$/.test(id)?id:go.boss.kind}
-/** 九婴活动这一场开打时的样子，画面顶上标出来：潮汐、凿齿的姿态、逆势加成、羿弓；九婴的九个头各是水还是火；射日没有血条 */
+/** 九婴活动这一场开打时的样子，画面顶上标出来：潮汐、凿齿的姿态、九婴和金乌不吃控制、逆势加成、羿弓；九婴的九个头各是水还是火；射日没有血条 */
 function jiuyingLook(r:Raid,go:Live|Log){
  const m=go.boss.mech;if(!m)return {};
- const tags=[m.tide?`潮汐 ${m.tide} ×${m.tideMult??1}`:'',m.phase==='shield'?'举盾':m.phase==='spear'?'挺矛':'',go.edge&&go.edge>1?`大羿加持 ×${go.edge}`:'',go.bow?`羿弓 ×${r.jiuying?.tune.bowMult??2}`:''].filter(Boolean);
+ const tags=[m.tide?`潮汐 ${m.tide} ×${m.tideMult??1}`:'',m.phase==='shield'?'举盾':m.phase==='spear'?'挺矛':'',m.steady?'不吃控制、克制':'',go.edge&&go.edge>1?`大羿加持 ×${go.edge}`:'',go.bow?`羿弓 ×${r.jiuying?.tune.bowMult??2}`:''].filter(Boolean);
  return {mech:m.kind,tags,...(m.heads?{heads:m.heads}:{}),...(r.bosses[go.stage]?.endless?{endless:true,start:go.boss.hp}:{})};
 }
 /** The 防御倍数 a go was fought with: the boss's defence over its own kind's at that level. */

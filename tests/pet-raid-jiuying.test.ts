@@ -432,3 +432,27 @@ test('宗主改首领气血上限：没开打的换成新满血，正在打的�
  petRaidEdit(s,acct(s,0),{guardianGuard:15},now);assert.equal(r.bosses[1].guard,15);
  assert.equal(jiuyingStages.find(x=>x.id==='yayu')!.hp,2400000);
 });
+
+test('九婴、金乌不吃控制、不受五行克制（2026-12-15 宗主）：冰封、麻痹落在身上当场作废，首领照常出招；五害照旧；开打时存在这一场上',()=>{
+ const icers=(n:number)=>team(Array(n).fill('leopard'),90,3).map(f=>({...f,arts:['xuanbing'],skills:{xuanbing:5},moves:['swipe','xuanbing'],iceOdds:1} as RaidFighter));
+ const count=(steady:boolean)=>{let held=0,shrug=0,moves=0;
+  for(let seed=1;seed<=8;seed++){
+   const res=raidFight(icers(4),boss('water',{kind:'jiuying',heads:jiuyingHeads(seed),...(steady?{steady:true as const}:{})}),seed);
+   held+=res.steps.filter(x=>x.by===1&&x.kind==='skip'&&x.stunned).length;
+   shrug+=res.steps.filter(x=>x.by===0&&x.note?.includes('不吃控制')).length;
+   moves+=res.steps.filter(x=>x.by===1&&(x.kind==='skill'||x.kind==='aoe')).length;
+  }
+  return {held,shrug,moves};
+ };
+ const before=count(false),after=count(true);
+ assert.ok(before.held>0,'没有这条规则时首领会被冰封');
+ assert.equal(after.held,0,'不吃控制：首领从不因冰封跳过');
+ assert.ok(after.shrug>0,'战报写「不吃控制」');
+ assert.ok(after.moves>before.moves,'首领照常出招');
+ // 服务器：九婴和金乌开打时带上 steady，五害不带
+ const s=fixture(3);const r=start(s);
+ const mechAt=(stage:number)=>{skipTo(r,stage,now);heal(s,1);hit(s,1,now+stage*hour);const go=r.live!.at(-1)!;return {...go.boss.mech,noElement:(go.boss as RaidBossFighter).noElement}};
+ {const m=mechAt(0);assert.equal(m.steady,undefined,'封豨吃控制');assert.equal(m.noElement,undefined,'封豨吃克制')}
+ const lead=jiuyingStages.findIndex(x=>x.mech==='jiuying'),sun=jiuyingStages.findIndex(x=>x.mech==='sun');
+ for(const [k,name] of [[lead,'九婴'],[sun,'金乌']] as const){const m=mechAt(k);assert.equal(m.steady,true,name+'不吃控制');assert.equal(m.noElement,true,name+'不受五行克制')}
+});
