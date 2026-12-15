@@ -50,13 +50,23 @@ export function RealmStage({state,event,immersive,overview,onPick,onTarget,onOve
   frame.current?.contentWindow?.postMessage({type:'rm:state',...JSON.parse(key),theme:theme(),hint:!immersive,event:ev},location.origin);
  },[ready,key,event,immersive]);
  useEffect(()=>{if(ready)frame.current?.contentWindow?.postMessage({type:'rm:view',overview},location.origin)},[ready,overview]);
+ // 铺满屏幕时告诉场景下面的面板有多高，镜头把灵宠放在面板上面
+ useEffect(()=>{
+  const post=(bottom:number,top=0)=>frame.current?.contentWindow?.postMessage({type:'rm:inset',bottom,top},location.origin);
+  const panel=immersive?box.current?.querySelector<HTMLElement>('.pc-hud-panel'):null;
+  if(!ready||!panel){if(ready)post(0);return}
+  const bar=box.current!.querySelector<HTMLElement>('.pc-hud-top'),r=()=>box.current!.getBoundingClientRect();
+  const measure=()=>post(Math.round(r().bottom-panel.getBoundingClientRect().top),bar?Math.round(bar.getBoundingClientRect().bottom-r().top-14):0);
+  const ro=new ResizeObserver(measure);ro.observe(panel);measure();
+  return()=>ro.disconnect();
+ },[ready,immersive]);
  useEffect(()=>{
   const el=box.current;if(!ready||!el||typeof IntersectionObserver==='undefined')return;
   const io=new IntersectionObserver(([e])=>frame.current?.contentWindow?.postMessage({type:'rm:hidden',hidden:!e.isIntersecting},location.origin));
   io.observe(el);return()=>io.disconnect();
  },[ready]);
  const stage=<div ref={box} className={'pc-realm3d'+(immersive?' pc-immersive':'')}>
-  <iframe ref={frame} src="/lingchong/realm.html?v=20261215realm1&pearlcat=20261215pearl4" title="上古秘境 3D 场景"/>
+  <iframe ref={frame} src="/lingchong/realm.html?v=20261215realm2&pearlcat=20261215pearl4" title="上古秘境 3D 场景"/>
   {children}
  </div>;
  return place==='portal'?createPortal(stage,document.body):stage;

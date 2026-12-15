@@ -28,7 +28,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;color:var(
 .tag.near{border-color:var(--jade)}
 .tag.pick{box-shadow:0 0 0 2px #d8a23a;z-index:2}
 .tag.gone{opacity:.6;text-decoration:line-through}
-.tag.who{background:#3a2c36;border-color:#6d4a5b;color:#fbe9e4}.tag.who small{color:#e9b9b0}
+.tag.who{background:#3a2c36;border-color:#6d4a5b;color:#fbe9e4}.tag.who small{display:inline;color:#e9b9b0}
 .tag.who.pick{box-shadow:0 0 0 2px #e0705c}
 .tag[hidden]{display:none}
 .caption{position:absolute;left:50%;top:11%;transform:translateX(-50%);max-width:88%;padding:8px 16px;border-radius:12px;background:rgba(20,16,12,.74);color:#fdf3dc;font-size:15px;text-align:center;opacity:0;transition:opacity .35s;pointer-events:none}
@@ -481,7 +481,7 @@ function setTeam(list) {
       s = { key: slotKey(p), data: p, x: null }; team.slots.push(s);
       buildPet(p.kind, p.stage).then(B => {
         if (s.dead || !B) { if (B) dispose(B.g); return; }
-        s.x = wrap(B, .95); scene.add(s.x.root);
+        s.x = wrap(B, 1.25); scene.add(s.x.root);
         if (team.node !== null) s.x.base.copy(spot(s.i)); s.x.root.position.copy(s.x.base);
         doneLoading(); kick();
       }, () => {});
@@ -493,7 +493,7 @@ function setTeam(list) {
 }
 /* where the i-th pet stands at rest: a little triangle on the place's pad, opened toward the camera */
 function spot(i, node = team.node) {
-  const c = padTop(node), f = [[0, .35], [-.75, -.35], [.75, -.35]][i] || [0, 0], cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+  const c = padTop(node), f = [[0, .45], [-.92, -.38], [.92, -.38]][i] || [0, 0], cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
   return new V3(c.x + f[0] * cy + f[1] * sy, c.y, c.z - f[0] * sy + f[1] * cy);
 }
 function walkPath(from, to) {
@@ -539,7 +539,7 @@ function setPeople() {
     let f = figures.get(h.id);
     if (!f) { f = { g: robe(), tag: document.createElement('span') }; f.tag.className = 'tag who'; tagsEl.appendChild(f.tag); scene.add(f.g); figures.set(h.id, f); }
     f.k = k; f.name = h.name; f.lives = h.lives;
-    f.tag.innerHTML = ''; f.tag.append(h.name); const sm = document.createElement('small'); sm.textContent = '♥'.repeat(clamp(h.lives | 0, 0, 3)) + ' · 点一下可挑战'; f.tag.append(sm);
+    f.tag.innerHTML = ''; f.tag.append(h.name); const sm = document.createElement('small'); sm.textContent = ' ' + '♥'.repeat(clamp(h.lives | 0, 0, 3)) + (here.length <= 2 ? ' · 点一下可挑战' : ''); f.tag.append(sm);
     f.tag.classList.toggle('pick', target === h.id);
   });
   for (const [n, list] of wisps) { list.forEach(s => scene.remove(s)); wisps.delete(n); }
@@ -553,7 +553,8 @@ function placePeople(now) {
   if (team.node === null) return;
   const c = padTop(team.node), n = figures.size;
   for (const f of figures.values()) {
-    const a = cam.yaw + Math.PI * .58 + (f.k - (n - 1) / 2) * .5, r = 2.3;   /* to the side, so a fight in front of the team has room */
+    /* 左右两边轮流排开、一圈圈往后，人多也不挤在一起；正前方留给打斗 */
+    const side = f.k % 2 ? -1 : 1, j = f.k >> 1, a = cam.yaw + side * (Math.PI * .5 + j * .42), r = 2.7 + j * .3;
     f.g.visible = !fightCam;
     f.g.position.set(c.x + Math.sin(a) * r, 0, c.z + Math.cos(a) * r); f.g.position.y = groundY(f.g.position.x, f.g.position.z);
     f.g.rotation.y = Math.atan2(c.x - f.g.position.x, c.z - f.g.position.z);
@@ -667,7 +668,7 @@ async function fight(ev, done) {
   const at = padTop(team.node), back = new V3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw));
   const fp = at.clone().addScaledVector(back, 2.6); fp.y = groundY(fp.x, fp.z);
   let foe = null;
-  if (typeof ev.beast === 'string' && /^[a-z]+$/.test(ev.beast)) { const B = await buildPet(ev.beast, 'adult').catch(() => null); if (B) foe = wrap(B, 1.9); }
+  if (typeof ev.beast === 'string' && /^[a-z]+$/.test(ev.beast)) { const B = await buildPet(ev.beast, 'adult').catch(() => null); if (B) foe = wrap(B, 2.4); }
   const beast = !!foe, fg = beast ? foe.root : robe(0x5a2430);
   const haze = sprite(beast ? 0xff3a2a : 0xff6a5a, beast ? 4.5 : 2.8, 0), smoke = sprite(0x140a10, beast ? 5 : 3, 0, false);
   const ring = mesh(new THREE.RingGeometry(.8, 1.7, 40), glowMat(beast ? 0xff3a2a : 0xff6a5a, 0)); ring.rotation.x = -Math.PI / 2; ring.position.set(fp.x, fp.y + .08, fp.z);
@@ -675,7 +676,7 @@ async function fight(ev, done) {
   fg.position.copy(fp); haze.position.copy(fp); haze.position.y += 1.1; smoke.position.copy(haze.position);
   if (beast) foe.lookAt = at.clone(); else fg.rotation.y = Math.atan2(at.x - fp.x, at.z - fp.z);
   team.faceAt = fp.clone();
-  fightCam = { target: at.clone().lerp(fp, .5).setY(at.y + .9), dist: 9, pitch: .36 };
+  fightCam = { target: at.clone().lerp(fp, .5).setY(at.y + 1), dist: 8, pitch: .34 };
   const win = !!ev.win, alive = team.slots.filter(s => s.x && !s.data.down), size = beast ? foe.scale : 1;
   let hits = 0, settled = false;
   if (ev.ambush) shake(.35);
@@ -845,15 +846,49 @@ function pose(x, data, now, dt, mine) {
 /* ---------- camera: follows me, glides toward a picked place, pulls back for the whole mountain ---------- */
 const cam = { yaw: .6, wantYaw: null, pitchOff: 0, zoom: 1, dist: 60, pitch: .9, target: new V3(0, 1.5, 0) };
 /* looking at a place from a little to the side, so its landmark frames the team instead of hiding it */
-function faceNode(i) { const n = nodes[i]; if (n) cam.wantYaw = Math.atan2(n.x, n.z) + .8; }
+/* 到了一个地点，镜头转到看得最清楚的方向：试 36 个方向，从灵宠到镜头这条线上
+   不能有山坡、别的地点和景观（自己的景观也一样）挡着；都差不多时，自己的景观在灵宠背后最好看。 */
+const FOLLOW = { dist: 8.2, pitch: .4, up: .75 };
+function segDist(p, a, b) { const ab = b.clone().sub(a), t = clamp(p.clone().sub(a).dot(ab) / ab.lengthSq(), 0, 1); return p.distanceTo(a.clone().addScaledVector(ab, t)); }
+/* 景观实心部分的中心和半径：透明的光柱、光晕不算（传承殿的光柱有 40 高） */
+function solidOf(m) {
+  const b = new THREE.Box3(), ob = new THREE.Box3();
+  m.mark.updateMatrixWorld(true);
+  m.mark.traverse(o => { if (!o.isMesh || !o.geometry) return; const mt = Array.isArray(o.material) ? o.material[0] : o.material; if (mt && (mt.transparent || mt.blending === THREE.AdditiveBlending)) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.union(ob.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); });
+  if (b.isEmpty()) b.setFromCenterAndSize(m.mark.position.clone().setY(m.mark.position.y + 1), new V3(2, 2, 2));
+  const z = b.getSize(new V3());
+  return [b.getCenter(new V3()), Math.max(1.5, Math.hypot(z.x, z.z) * .42, z.y * .4)];
+}
+function homeYaw(i) {
+  const n = nodes[i]; if (!n) return cam.yaw;
+  const t = padTop(i); t.y += FOLLOW.up;
+  const pref = Math.atan2(n.x - n.lmPos.x, n.z - n.lmPos.z), cp = Math.cos(FOLLOW.pitch), d = FOLLOW.dist;
+  const blocks = [];
+  nodes.forEach(m => {
+    const [bc, r] = solidOf(m);
+    blocks.push([bc, r, m.i === i]);
+    if (m.i !== i) blocks.push([padTop(m.i).setY(padTop(m.i).y + .4), 1.6, false]);
+  });
+  let best = pref, bs = Infinity;
+  for (let k = 0; k < 36; k++) {
+    const yw = pref + k / 36 * Math.PI * 2, c = new V3(t.x + Math.sin(yw) * cp * d, t.y + Math.sin(FOLLOW.pitch) * d, t.z + Math.cos(yw) * cp * d);
+    let sc = Math.min(k, 36 - k) * .08;
+    for (let q = 1; q <= 12; q++) { const p = t.clone().lerp(c, q / 12); if (Math.hypot(p.x, p.z) < 18.6 && groundY(p.x, p.z) > p.y - .35) sc += 4; }
+    /* 自己的景观就在旁边，只看它是不是挡在镜头这一侧（从灵宠往镜头走出一段以后再算） */
+    for (const [o, r, own] of blocks) { const e = segDist(o, own ? t.clone().lerp(c, .3) : t, c); if (e < r) sc += 3 + 6 * (r - e) / r; }
+    if (sc < bs) { bs = sc; best = yw; }
+  }
+  return best;
+}
+function faceNode(i) { if (nodes[i]) cam.wantYaw = homeYaw(i); }
 function overviewDist() { const half = camera.fov * Math.PI / 360, h = Math.atan(Math.tan(half) * camera.aspect); return clamp(17 / Math.tan(Math.min(h, half)), 30, 80); }
 function camGoal() {
   if (fightCam) return fightCam;
   if (overview || team.node === null) return { target: new V3(0, 1.2, 0), dist: overviewDist(), pitch: .9 };
-  if (team.walk) { const p = lead(); return { target: p.setY(p.y + .6), dist: 13, pitch: .5 }; }
+  if (team.walk) { const p = lead(); return { target: p.setY(p.y + .7), dist: 9.5, pitch: .46 }; }
   const c = padTop(team.node);
   if (picked !== null && picked !== team.node) { const q = padTop(picked); return { target: c.clone().lerp(q, .45).setY(Math.max(c.y, q.y) + .6), dist: 14 + c.distanceTo(q) * .55, pitch: .55 }; }
-  return { target: c.setY(c.y + .6), dist: 12, pitch: .48 };
+  return { target: c.setY(c.y + FOLLOW.up), dist: FOLLOW.dist, pitch: FOLLOW.pitch };
 }
 function updateCam(dt) {
   const g = camGoal(), k = 1 - Math.exp(-dt * 2.6), want = g.dist * cam.zoom, pw = clamp(g.pitch + cam.pitchOff, .15, 1.35);
@@ -939,7 +974,8 @@ function placeTags() {
     if (!n.showTag) { n.tag.hidden = true; return; }
     const s = screenOf(tv.set(n.mark.position.x, n.mark.position.y + n.top + .3, n.mark.position.z));
     n.tag.hidden = s.z > 1 || s.x < -60 || s.x > w + 60;
-    n.tag.style.transform = `translate(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px) translate(-50%,-100%)`;
+    const y = Math.max(s.y, insetTop + n.tag.offsetHeight + 6);
+    n.tag.style.transform = `translate(${s.x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
   });
   for (const f of figures.values()) {
     const s = screenOf(tv.set(f.g.position.x, f.g.position.y + 1.75, f.g.position.z));
@@ -979,9 +1015,16 @@ function applyTheme() {
   if (map) shapeTerrain();
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { applyTheme(); kick(); });
+let insetBottom = 0, insetTop = 0;
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
-  renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < .8 ? 52 : 42; camera.updateProjectionMatrix(); kick();
+  /* 铺满屏幕时下面有面板挡着：画一张更高的画面、只取下面这一截，画面中心就落在面板上面那块的中间；
+     视角也跟着放宽一些，灵宠和不铺满时差不多大 */
+  const b = Math.min(insetBottom, h * .6), fov = (w / h < .8 ? 52 : 42) * Math.PI / 360;
+  renderer.setSize(w, h, false); camera.fov = Math.atan(Math.tan(fov) * (h + b) / h) * 360 / Math.PI;
+  camera.aspect = w / (h + b);
+  if (b > 0) camera.setViewOffset(w, h + b, 0, b, w, h); else camera.clearViewOffset();
+  camera.updateProjectionMatrix(); kick();
 }
 new ResizeObserver(resize).observe(canvas);
 function doneLoading() { loading.style.display = 'none'; }
@@ -1014,7 +1057,7 @@ function applyState(d) {
   if (!me) { team.node = null; overview = true; }
   else if (team.node === null) {
     team.node = travel && nodes[ev.from] ? ev.from : me.node;
-    if (overview && d.follow !== false) { overview = false; cam.yaw = Math.atan2(nodes[team.node].x, nodes[team.node].z) + .8; }
+    if (overview && d.follow !== false) { overview = false; cam.yaw = homeYaw(team.node); }
     for (const s of team.slots) if (s.x) s.x.base.copy(spot(s.i));
   } else if (!travel && !team.walk && me.node !== team.node && me.node !== prev) blink(team.node, me.node);
   else if (!travel && !team.walk && me.node !== team.node) { team.node = me.node; for (const s of team.slots) if (s.x) s.x.base.copy(spot(s.i)); }
@@ -1028,6 +1071,7 @@ addEventListener('message', e => {
   if (d.type === 'rm:state') applyState(d);
   else if (d.type === 'rm:view') { overview = d.overview === true || team.node === null; if (!overview && team.node !== null) cam.zoom = 1; labelNodes(); kick(); }
   else if (d.type === 'rm:hidden') { hidden = !!d.hidden; kick(); }
+  else if (d.type === 'rm:inset') { insetBottom = Math.max(0, +d.bottom || 0); insetTop = Math.max(0, +d.top || 0); resize(); }
 });
 applyTheme();
 toParent({ type: 'rm:ready' });

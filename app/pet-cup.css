@@ -83,10 +83,10 @@
 .pc-view{display:inline-flex;border:1px solid var(--line,#e5e7eb);border-radius:999px;overflow:hidden}
 .pc-view button{border:0;border-radius:0;padding:3px 10px;background:transparent;font-size:.9em}
 .pc-view button[aria-pressed=true]{background:#2c7a6b;color:#fff}
-.pc-realm3d{position:relative;height:min(64vh,470px);min-height:300px;border-radius:14px;overflow:hidden;border:1px solid var(--line,#e5e7eb);background:#d5dad0}
+.pc-realm3d{position:relative;margin:0 -12px;height:clamp(380px,74svh,680px);overflow:hidden;border-block:1px solid var(--line,#e5e7eb);background:#d5dad0}
 .pc-realm3d iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
-.pc-enter{position:absolute;right:10px;top:10px;box-shadow:0 2px 10px rgba(0,0,0,.18)}
-.pc-realm3d.pc-immersive{position:fixed;inset:0;z-index:2147483000;height:100vh;height:100dvh;min-height:0;border:0;border-radius:0}
+.pc-enter{position:absolute;right:12px;bottom:12px;padding:10px 18px;font-size:1.05em;border-radius:999px;box-shadow:0 3px 14px rgba(0,0,0,.25)}
+.pc-realm3d.pc-immersive{position:fixed;inset:0;margin:0;z-index:2147483000;height:100vh;height:100dvh;min-height:0;border:0;border-radius:0}
 .pc-hud-top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 8px) 10px 18px;background:linear-gradient(rgba(16,14,12,.55),transparent);color:#fff;pointer-events:none}
 .pc-hud-top>*{pointer-events:auto}
 .pc-hud-title{flex:1;min-width:0;font-weight:600;font-size:.92em;text-align:center;text-shadow:0 1px 2px rgba(0,0,0,.5);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -99,5 +99,5 @@
 .pc-hud-tabs button{border:0;background:transparent;padding:4px 10px;border-radius:999px;font-size:.92em}
 .pc-hud-tabs button[aria-selected=true]{background:#2c7a6b;color:#fff}
 .pc-hud-fold{margin-left:auto}
-.pc-hud-body{display:grid;gap:8px;max-height:min(40dvh,320px);overflow:auto;overscroll-behavior:contain}
+.pc-hud-body{display:grid;gap:8px;max-height:min(32dvh,300px);overflow:auto;overscroll-behavior:contain}
 .pc-hud-body .pc-log{max-height:none}
