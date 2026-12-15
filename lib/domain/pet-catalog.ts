@@ -120,10 +120,10 @@ export const petShanhaiEggOdds:{kind:PetKind;chance:number}[]=[
  {kind:'feiyue',chance:.05},{kind:'baize',chance:.02},
 ];
 /** 凶水灵蛋（2026-12-15 宗主）：和昆仑灵蛋一样，首领战「凶水 · 九婴」打完（打赢、宗主结束或时间到）宝阁立刻上架，
- * 活动进行中不卖（lib/domain/pets.ts xiongshuiEggOpen）。蛋里是凶水八宠：九婴 2%、金乌 1.5%（合计 3.5%，金乌最稀有；守住 SP「灵蛋里只有 1%～2%」），
+ * 活动进行中不卖（lib/domain/pets.ts xiongshuiEggOpen）。蛋里是凶水八宠：九婴 1.5%、金乌 2%（合计 3.5%；2026-12-15 宗主对调：九婴更强，所以九婴最稀有；守住 SP「灵蛋里只有 1%～2%」），
  * 其余六只各约 16.1%。默认 250 灵兽币一颗（2026-12-15 宗主定）：池子九成多是红品、平均强度低于山海灵蛋（200，八成多金品），
  * 但它是首领战限定、稀有合计 3.5%（昆仑只有 1%），所以比山海略高、远低于两倍。宗主可以在「灵宠道具价格」里改（petPotionPrices.xiongshuiEgg）。 */
-export const petXiongshuiRare:readonly {kind:PetKind;chance:number}[]=[{kind:'jiuying',chance:0.02},{kind:'jinwu',chance:0.015}];
+export const petXiongshuiRare:readonly {kind:PetKind;chance:number}[]=[{kind:'jiuying',chance:0.015},{kind:'jinwu',chance:0.02}];
 export const petXiongshuiEggOdds:{kind:PetKind;chance:number}[]=xiongshuiPetKinds.map(kind=>({kind,chance:petXiongshuiRare.find(x=>x.kind===kind)?.chance??(1-petXiongshuiRare.reduce((n,x)=>n+x.chance,0))/(xiongshuiPetKinds.length-petXiongshuiRare.length)}));
 /** 凶水灵蛋一颗的灵兽币（2026-12-15 宗主定 250），宗主还能在灵宠道具价格里改 */
 export const petXiongshuiEggPrice=250;

@@ -20,17 +20,17 @@ const acct=(s:State,id:string)=>s.accounts.find(a=>a.id===id)!;
 const view=(s:State,id:string,now:number)=>petView(s,acct(s,id),realmLedger(s,now).byPlayer.get(id),now);
 const buy=(s:State,id:string,now:number,price=petXiongshuiEggPrice,random?:()=>number)=>petEggBuy(s,acct(s,id),{egg:'xiongshui',expectedPrice:price,requestId:crypto.randomUUID()},now,random);
 
-test('凶水灵蛋概率：凶水八宠合计 100%，九婴、金乌稀有合计 4%～6%，金乌最稀有，其余六只均分',()=>{
+test('凶水灵蛋概率：凶水八宠合计 100%，九婴、金乌稀有合计 3.5%，九婴最稀有（更强），其余六只均分',()=>{
  assert.deepEqual(petXiongshuiEggOdds.map(o=>o.kind),xiongshuiPetKinds);
  assert.ok(Math.abs(petXiongshuiEggOdds.reduce((n,o)=>n+o.chance,0)-1)<1e-9,'合计为 1');
  const p=(k:string)=>petXiongshuiEggOdds.find(o=>o.kind===k)!.chance,rare=p('jiuying')+p('jinwu');
- assert.ok(rare>=0.03-1e-9&&rare<=0.04+1e-9&&p('jiuying')<=0.02+1e-12,'九婴、金乌合计 '+rare);
- assert.ok(p('jinwu')<p('jiuying'),'金乌比九婴更稀有');
- assert.equal(Math.min(...petXiongshuiEggOdds.map(o=>o.chance)),p('jinwu'),'金乌最稀有');
+ assert.ok(rare>=0.03-1e-9&&rare<=0.04+1e-9&&p('jinwu')<=0.02+1e-12,'九婴、金乌合计 '+rare);
+ assert.ok(p('jiuying')<p('jinwu'),'九婴比金乌更稀有');
+ assert.equal(Math.min(...petXiongshuiEggOdds.map(o=>o.chance)),p('jiuying'),'九婴最稀有');
  const rest=petXiongshuiEggOdds.filter(o=>o.kind!=='jiuying'&&o.kind!=='jinwu');
  assert.equal(rest.length,6);for(const o of rest)assert.ok(Math.abs(o.chance-rest[0].chance)<1e-12,o.kind+' 均分');
- assert.ok(rest[0].chance>p('jiuying'));
- assert.deepEqual(petXiongshuiEggOdds.map(o=>[o.kind,Math.round(o.chance*1000)/10]),[['fengxi',16.1],['dafeng',16.1],['xiushe',16.1],['yayu',16.1],['zaochi',16.1],['jiuying',2],['jinwu',1.5],['tiangou',16.1]]);
+ assert.ok(rest[0].chance>p('jinwu'));
+ assert.deepEqual(petXiongshuiEggOdds.map(o=>[o.kind,Math.round(o.chance*1000)/10]),[['fengxi',16.1],['dafeng',16.1],['xiushe',16.1],['yayu',16.1],['zaochi',16.1],['jiuying',1.5],['jinwu',2],['tiangou',16.1]]);
  assert.ok(petXiongshuiEggPrice>=petKunlunEggPrice,'默认价格不低于昆仑灵蛋');
  assert.ok(petEggKinds.includes('xiongshui'));
  assert.equal(petEggBuyInput.safeParse({egg:'xiongshui',expectedPrice:250,requestId:crypto.randomUUID()}).success,true);
