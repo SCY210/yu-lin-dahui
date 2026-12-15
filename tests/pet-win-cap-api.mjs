@@ -174,7 +174,7 @@ try{
   await seeded(seed,()=>checkOK(tryBattle(1,2)));
   const result=await api.load(),winner=h(result,1),log=winner.battles[0];
   assert.deepEqual([log.winner,log.knockout,log.coins],[0,ko,coins]);
-  const after=api.fight(log.attacker,log.defender,log.seed,log.v).hp[0];
+  const after=api.fight(log.attacker,log.defender,log.seed,log.v,{field:log.field}).hp[0];
   assert.equal(winner.items[0].fight.hp,Math.min(log.attacker.max,after+Math.round(log.attacker.max*.5*(affinity/10))));
   if(gap===12)assert.ok(after<winner.items[0].fight.hp&&winner.items[0].fight.hp<log.attacker.max);
   assert.equal(winner.items[0].affinity-api.affinityFor(18,kind),affinity);
