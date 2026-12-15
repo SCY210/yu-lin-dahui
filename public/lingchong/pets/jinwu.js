@@ -1,6 +1,145 @@
-/* 金乌 · 凶水首领战隐藏关「射日」（2026-12-15）。三足乌，玄羽金边，背负日轮。 */
+/* 金乌 · 凶水首领战隐藏关「射日」（2026-12-15）。三足乌，玄羽金边，背负日轮。
+   造型与山海三灵同一套雕塑曲面（shanhai.js）：逐片的覆羽和飞羽、三只金足、身后一轮带金芒的日。 */
 (function () {
   const LP = window.LingPets = window.LingPets || {};
+  /* ---- 雕塑造型的共用底座（与山海三灵同一套曲面和着色，见 shanhai.js 的 atelier）。
+     每只凶水灵宠的文件各带一份，互不依赖；远景页面（首领战、灵宠园、桌宠）按 q 减少采样。 ---- */
+  const S = window.LingShanhai;
+  const farPage = (() => { try { return document.querySelector('script[src*="shanhai.js"]')?.dataset?.compact === 'true'; } catch (e) { return false; } })();
+  const shared = new Map();
+  function tools(A, q) {
+    const N = (n, least) => Math.max(least, Math.round(n * q));
+    const B = Object.assign({}, A);
+    B.q = q;
+    B.tube = (o, pal, path, dep = 1, mode = 0, n = 14, m = (path.length - 1) * 6, up) => {
+      // 行内只给半径时补上厚度，免得样条在缺项处算出空值。
+      if (path.some(a => a.length > 4)) path = path.map(a => a.length > 4 ? a : [...a, a[3] * dep]);
+      A.tube(o, pal, path, dep, mode, N(n, 5), N(m, 3), up);
+    };
+    B.oval = (o, pal, x, y, z, a, b, c, mode = 0, tilt = 0, turn = 0, n = 24, m = 16) => A.oval(o, pal, x, y, z, a, b, c, mode, tilt, turn, N(n, 8), N(m, 5));
+    B.loft = (o, pal, path, mode = 0, n = 38, m = 42) => A.loft(o, pal, path, mode, N(n, 10), N(m, 8));
+    B.hair = (o, pal, path, depth = .68, side = 1, count = 5) => A.hair(o, pal, path, depth, side, q < 1 ? Math.ceil(count * q) : count);
+    // 任意回转面：rows 为 [半径, 高度] 的折线，绕局部 Y 轴一周。盾、鼓、日轮都用它。
+    B.lathe = (o, pal, rows, mode = 0, n = 32, sx = 1, sz = 1) => {
+      const m = (rows.length - 1) * 4;
+      A.patch(o, pal, N(m, rows.length - 1), N(n, 8), mode, (t, u, w) => { const [r, y] = A.profile(rows, t); return A.V(u * Math.max(.0001, r) * sx, y, w * Math.max(.0001, r) * sz); });
+    };
+    // 绕局部 Z 轴的圆盘：rows 为 [半径, 前后位置]。
+    B.disc = (o, pal, rows, mode = 0, n = 40) => {
+      A.patch(o, pal, N((rows.length - 1) * 4, rows.length - 1), N(n, 10), mode, (t, u, w) => { const [r, z] = A.profile(rows, t); return A.V(u * Math.max(.0001, r), w * Math.max(.0001, r), z); });
+    };
+    // 羽片（羽轴、羽缘缺口），远景同样减采样。
+    B.plume = S.wingBrush(Object.assign({}, A, { tube: B.tube,
+      patch: (o, pal, m, n, mode, sample, shade) => q < 1 ? A.patch(o, pal, N(m, 4), N(n, 5), mode, (t, u, w) => sample(t, u, w, Math.round(t * m)), shade) : A.patch(o, pal, m, n, mode, sample, shade) }));
+    // 在刚生成的顶点上补色或压暗（腹部浅色、面纹、环纹）。fn(x,y,z,颜色,序号) 直接改颜色；返回数字时写入明暗。
+    B.mark = (o) => A.prepared ? 0 : A.raw(o).p.length / 3;
+    B.paint = (o, from, fn) => {
+      if (A.prepared) return;
+      const d = A.raw(o), c = A.C(0);
+      for (let i = from; i < d.p.length / 3; i++) {
+        c.setRGB(d.c[3 * i], d.c[3 * i + 1], d.c[3 * i + 2]);
+        const ao = fn(d.p[3 * i], d.p[3 * i + 1], d.p[3 * i + 2], c, i - from);
+        d.c[3 * i] = c.r; d.c[3 * i + 1] = c.g; d.c[3 * i + 2] = c.b;
+        if (typeof ao === 'number') d.g[4 * i + 3] = ao;
+      }
+    };
+    // 大眼睛：眼眶、眼白、渐变虹膜、瞳孔、两点高光和上眼线。返回可眨眼的眼睑组。
+    B.eye = (face, x, y, z, r, iris, o = {}) => {
+      const orbit = A.group(face, x, y, z, '眼'); orbit.rotation.y = o.yaw ?? .5; orbit.rotation.z = o.slant ?? .1; orbit.rotation.x = o.pitch ?? 0;
+      const lid = A.group(orbit, 0, 0, 0, '眼睑'), h = r * (o.tall ?? 1.08), ink = o.ink ?? 0x1a1226;
+      B.oval(lid, ink, 0, 0, -r * .08, r * 1.08, h * 1.08, r * .2, 6, 0, 0, 30, 18);
+      B.oval(lid, o.white ?? 0xfff6ea, 0, -r * .03, -r * .02, r * .97, h * .96, r * .2, 5, 0, 0, 30, 18);
+      B.oval(lid, iris, -r * .1, -r * .06, r * .07, r * .74, h * .86, r * .16, 4, 0, 0, 30, 22);
+      B.oval(lid, o.pupil ?? [0x140c22, 0x07060f], -r * .13, -r * .02, r * .15, r * .4, h * .56, r * .11, 6, 0, 0, 22, 14);
+      B.oval(lid, 0xffffff, -r * .42, h * .4, r * .2, r * .2, r * .22, r * .07, 5, 0, 0, 12, 8);
+      B.oval(lid, o.glint ?? 0xfff3d0, r * .2, -h * .42, r * .19, r * .11, r * .11, r * .05, 5, 0, 0, 10, 6);
+      if (o.star) B.oval(lid, o.glint ?? 0xfff3d0, r * .34, h * .16, r * .2, r * .07, r * .07, r * .04, 5, 0, 0, 10, 6);
+      B.tube(lid, [ink, ink], [[-r * 1.12, -h * .12, r * .02, 0], [-r * .62, h * .78, r * .14, r * .15], [r * .2, h * 1.02, r * .15, r * .19], [r * .95, h * .7, r * .02, r * .17], [r * 1.5, h * (o.wingtip ?? 1.05), -r * .3, 0]], .7, 6, 8, 22);
+      if (o.lash) for (let j = 0; j < 2; j++) B.tube(lid, [ink, ink], [[r * .8, h * .72, r * .12, r * .08], [r * 1.22, h * (.62 - j * .3), -r * .05, r * .06], [r * (1.5 - j * .12), h * (.5 - j * .42), -r * .2, 0]], .6, 6, 6, 10);
+      return lid;
+    };
+    // 额外的柔光（月晕、日冕、雷光）：加色混合，由中心向外渐隐；不参与取景、点按和受击泛白。
+    B.light = (parent, color, opacity = .6, power = 2) => {
+      const T = B.T, uniforms = { tint: { value: new T.Color(color) }, alpha: { value: opacity }, power: { value: power } };
+      const mat = new T.ShaderMaterial({ uniforms, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide,
+        vertexShader: 'varying vec2 vUv;void main(){vUv=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+        fragmentShader: 'varying vec2 vUv;uniform vec3 tint;uniform float alpha,power;void main(){float k=pow(max(0.,1.-length(vUv)),power);gl_FragColor=vec4(tint,k*alpha);}' });
+      Object.defineProperty(mat, 'opacity', { get: () => uniforms.alpha.value, set: v => { uniforms.alpha.value = v; } });
+      const m = new T.Mesh(new T.PlaneGeometry(2, 2), mat);
+      m.userData.fx = true; m.raycast = () => {}; m.renderOrder = 3; parent.add(m); return m;
+    };
+    return B;
+  }
+  const anchor = (parent, x = 0, y = 0, z = 0) => { const o = new parent.constructor(); o.position.set(x, y, z); parent.add(o); return o; };
+  function pivot(node) { const o = anchor(node.parent, ...node.position.toArray()); node.position.set(0, 0, 0); o.add(node); return o; }
+  function partOf(o) { for (let n = o; n; n = n.parent) if (n.userData.part) return n.userData.part; return 'belly'; }
+  /* sculpt(A,T) 只管捏形并返回关节：{head,lids,jaw,wings,tail,mouth,top,hand,...}。这里统一挂页面要用的关节、缩放、取景和动作包络。 */
+  function rig(K, stage, kind, sculpt, opt) {
+    const T = K.THREE, q = farPage ? opt.far || .6 : 1, key = stage + q;
+    let entry = shared.get(key);
+    const A = tools(S.atelier(T, stage, false, entry && entry.geo), q); A.T = T;
+    const J = sculpt(A, T), model = A.finish();
+    if (!entry) { entry = { geo: model.geometries, users: 0 }; shared.set(key, entry); }
+    entry.users++;
+    const baby = stage === 'baby', high = stage === 'ascend';
+    const g = new T.Group(), body = anchor(g), pose = model.g;
+    body.add(pose);
+    pose.traverse(o => { if (o.isMesh && !o.userData.fx) o.userData.part = partOf(o); });
+    const head = pivot(J.head), eyes = J.lids.map(pivot);
+    const wings = (J.wings || []).map(w => { const c = pivot(w); c.userData.s = w.userData.s || 1; c.rotation.z = c.userData.s * .06; return c; });
+    const tail = J.tail ? pivot(J.tail) : null, crest = J.crest ? pivot(J.crest) : null;
+    const jaw = J.jaw ? pivot(J.jaw) : anchor(head);
+    const mouth = anchor(head, ...J.mouth), top = anchor(head, ...J.top), hand = anchor(J.handOn || pose, ...J.hand);
+    model.update(.62, 0, { flare: 0, walk: 0, step: 0, strike: 0, cast: 0, hurt: 0, flap: 0, rest: 0 });
+    const size = K.bounds(pose).getSize(new T.Vector3()), box = K.bounds(pose);
+    const target = opt.height[baby ? 0 : high ? 2 : 1], span = opt.span[baby ? 0 : high ? 2 : 1];
+    const scale = Math.min(target / size.y, span / Math.max(size.x, size.z));
+    pose.scale.setScalar(scale);
+    pose.position.y = -box.min.y * scale + .012;
+    const modelHeight = size.y * scale, lift = opt.lift ? opt.lift[baby ? 0 : high ? 2 : 1] : 0;
+    g.userData.modelId = kind;
+    let freed = false;
+    g.userData.dispose = () => {
+      if (freed) return; freed = true;
+      g.traverse(n => { if (n.isMesh && !n.geometry.attributes.grain) { n.geometry.dispose(); n.material.dispose(); } });
+      model.dispose();
+      if (--entry.users) return;
+      for (const geo of entry.geo.values()) geo.dispose();
+      if (shared.get(key) === entry) shared.delete(key);
+    };
+    let phase = .62, flare = 0, walk = 0, step = 0, strike = 0, cast = 0, hurt = 0, rest = 0, flap = 0;
+    const ease = (a, b, dt, k) => a + (b - a) * (dt ? 1 - Math.exp(-dt * k) : 1);
+    function update(t, dt = .016, state = {}) {
+      dt = Math.min(.09, Math.max(0, dt));
+      const act = state.act, p = Math.min(1, Math.max(0, state.phase || 0)), timed = state.phase != null && !!act;
+      const speed = state.sleep ? 0 : Math.min(1, state.walkSpeed || 0);
+      walk = ease(walk, speed, dt, 10); step += dt * (4.6 + 5 * walk);
+      phase += dt * (state.sleep ? .3 : 1);
+      // 出招：有进度时按进度走完整的蓄力、出手、收回；没有进度的页面用平滑包络。
+      const hit = act === 'lunge' || act === 'whiff', spell = act === 'cast' || act === 'buff' || act === 'heal' || act === 'cheer';
+      strike = hit ? (timed ? Math.sin(Math.min(1, p * 1.45) * Math.PI) : ease(strike, 1, dt, 9)) : ease(strike, 0, dt, 9);
+      cast = spell ? (timed ? Math.sin(Math.min(1, p * 1.2) * Math.PI) : ease(cast, 1, dt, 8)) : ease(cast, 0, dt, 7);
+      hurt = ease(hurt, act === 'hurt' || act === 'dizzy' ? 1 : 0, dt, 12);
+      rest = ease(rest, state.sleep ? 1 : 0, dt, 4);
+      const beating = act === 'flap' || act === 'hop' || spell || hit || state.held || state.pet;
+      flare = ease(flare, beating ? 1 : 0, dt, 6);
+      // 页面每帧把 wings 的 z 转角写成 s*(基准+扇动)。读出扇动量交给造型自己的翼、耳、臂，再把关节放回原位。
+      let beat = 0;
+      for (const w of wings) { beat = Math.max(beat, Math.abs(w.rotation.z) - .06); w.rotation.z = 0; }
+      flap = ease(flap, Math.min(1.4, Math.max(0, beat)), dt, 18);
+      if (tail) { tail.rotation.y *= opt.tailK ?? .6; tail.rotation.x *= .5; }
+      model.update(phase, dt, { ...state, t, flare, walk, step, strike, cast, hurt, rest, flap, p });
+      if (J.mouthFollow) J.mouthFollow(mouth);
+    }
+    const out = {
+      g, body, head, eyes, blush: [], jaw, wings, tail, crest, mouth, top, hand, update, carryAnchor: mouth,
+      centerY: modelHeight * (opt.center || .46), localBreathing: true, forwardYaw: J.yaw || 0, walkYaw: J.yaw || 0, lookK: opt.lookK ?? .55,
+      modelHeight, frameY: modelHeight * .49 + lift, headDown: opt.headDown ?? .2, pitchK: baby ? 1.15 : 1, lift, hover: false,
+      footprint: opt.foot ? opt.foot[baby ? 0 : high ? 2 : 1] : baby ? .8 : 1, bouncy: baby ? 1.15 : .95
+    };
+    if (J.extend) J.extend(out, { pose, scale });
+    return out;
+  }
   LP.jinwu = {
     label: '金乌', name: '金乌', element: '火',
     voice: { pitch: 1180, type: 'triangle' },
@@ -18,142 +157,169 @@
       night: ['Zzz…（日轮暗成一枚小月亮）']
     },
     stageNotes: {
-      baby: '幼崽 · 圆滚滚的小黑乌，三只小脚，肩后跟着一颗小日头。',
+      baby: '幼崽 · 圆滚滚的小黑乌，三只小金脚，脑后跟着一颗小日头。',
       adult: '成年 · 玄羽镶金，三足立定，背后日轮放出十二道金芒。',
-      ascend: '化形 · 双翼高举，日轮燃起一圈火焰，金冠羽迎风扬起。'
+      ascend: '化形 · 双翼高举，日轮外燃起一圈火羽，金冠羽迎风扬起。'
     },
-    build(K, stage) {
-      const {R,baby,spirit,group,orb,blade,hull,wisp,gaze,wing,flight,jewel,glow,finish}=K.sculpt(stage,true);
-      const {head,body,jaw,tail,crest}=R;
-      const P=(b,a,s)=>baby?b:spirit?s:a;
-      // 玄羽偏紫黑，羽缘渐成金色；喙与三足是金橙。
-      const black=[0x07070f,0x15131f,0x2a2438,0x3f3550], sheen=[0x0d0c18,0x2a2340,0x5a4a3a,0xd79a35];
-      const gold=[0x7a3a10,0xe08a20,0xffc84a,0xfff0b0], beak=[0x6a2c0e,0xd2801f,0xffcf5a,0xffeeb0];
-      const sun=[0x9a2c10,0xf0701e,0xffb43a,0xfff0a0], ray=[0xff9a2a,0xffe27a,0xffffff];
-      R.g.userData.modelId='jinwu';
-      R.hover=false;R.lift=spirit?.12:0;
-      const h=P(.28,.42,.48);
-      R.g.scale.setScalar(P(1.2,1.1,.98));
-      R.bouncy=baby?1.1:1;
-      R.centerY=h+.25;
-      const chest=group(body,0,h,0);
-      const bw=P(1.05,.92,.9);
-      hull(chest,'belly',black,[[-.3,0,0,0],[-.25,.25*bw,.27,0],[-.06,.36*bw,.37,-.02],[.13,.34*bw,.35,-.04],[.28,.23*bw,.24,0],[.36,0,0,.03]],20);
-      // 胸口一片金色喉羽，向腹部渐暗。
-      orb(chest,'belly',[0x2a1d24,0xb8741f,0xffc850,0xffe9a0],0,.07,.2,.2*bw,.19,.2,0,18);
-      // 背羽向后叠。
-      for(let i=0;i<7;i++){
-        const a=(i/6-.5)*1.6;
-        wisp(chest,'belly',sheen,[[.2*Math.sin(a),.25,-.05+.1*Math.cos(a)],[.3*Math.sin(a),.2,-.2],[.32*Math.sin(a),.05,-.34],[.28*Math.sin(a),-.1,-.38]],.08);
-      }
-      // 头：圆头、粗金喙、红金色的眼。
-      head.position.set(0,h+P(.42,.43,.45),P(.1,.13,.14));
-      head.scale.setScalar(P(1.3,1.02,1));
-      const hr=.27;
-      orb(head,'head',black,0,0,0,hr,hr*.94,hr*.95,0,24);
-      for(let i=0;i<6;i++)for(const s of [-1,1]){
-        const y=hr*(.3-.16*i);
-        wisp(head,'head',sheen,[[s*hr*.75,y,0],[s*hr*.98,y-.02,-hr*.25],[s*hr*.95,y-.05,-hr*.6],[s*hr*(.85+.06*Math.sin(i)),y-.04,-hr*.92]],.06);
-      }
-      blade(head,'head',beak,[[0,-hr*.06,hr*.72,hr*.3],[0,-hr*.1,hr*1.06,hr*.22],[0,-hr*.2,hr*1.36,hr*.1],[0,-hr*.32,hr*1.46,0]],.82,false,3);
-      jaw.position.set(0,-hr*.3,hr*.75);
-      blade(jaw,'head',beak,[[0,0,0,hr*.22],[0,-hr*.02,hr*.32,hr*.14],[0,-hr*.04,hr*.55,0]],.7,false,3);
-      R.mouth.position.set(0,-hr*.25,hr*1.4);
-      R.top.position.set(0,hr*1.1,0);
-      for(const s of [-1,1]){
-        gaze(s,hr*.48,hr*.14,hr*.78,P(.085,.07,.07),0xff6a2a,.5,P(.06,.12,.15),P(1.12,.92,.86));
-        orb(head,'head',[0x2a1018,0x6a2a1a],s*hr*.18,-hr*.02,hr*1.03,hr*.04,hr*.03,hr*.03,2,8);
-      }
-      jewel(head,'head',0,hr*.62,hr*.78,hr*.1,0xff4a1a);
-      // 金冠羽：幼崽一根呆毛，成年三根，化形五根。
-      const plumes=[];
-      const cn=P(0,1,2);
-      for(let i=-cn;i<=cn;i++){
-        const f=group(crest,i*hr*.12,hr*.85,-hr*.05);
-        plumes.push(f);
-        const L=P(.22,.36,.5)*(1-.18*Math.abs(i));
-        blade(f,'head',gold,[[0,0,0,.025],[i*.03,L*.45,-L*.3,.032],[i*.06,L*.85,-L*.55,.02],[i*.05,L,-L*.85,0]],.5,false,1);
-      }
-      // 三足：左右两足加正前方一足。
-      const legs=[];
-      const L=h-.05;
-      for(const [x,z] of [[-.17,-.07],[.17,-.07],[0,.2]]){
-        const leg=group(chest,x,-.24,z);
-        legs.push(leg);
-        blade(leg,'belly',gold,[[0,.04,0,.07],[0,-L*.45,.01,.052],[0,-L+.02,.03,.042]],.9,false,3);
-        blade(leg,'belly',[0x8a1a10,0xe0401e,0xff8a4a],Array.from({length:9},(_,i)=>{const a=i/8*Math.PI*2;return [.05*Math.sin(a),-L*.55,.015+.05*Math.cos(a),.014];}),.8,false,2);
-        for(let i=-1;i<=1;i++)blade(leg,'belly',beak,[[0,-L+.02,.03,.028],[i*.05,-L,.08,.022],[i*.08,-L-.01,.14-.02*Math.abs(i),0]],.9,false,3);
-        blade(leg,'belly',beak,[[0,-L+.02,0,.02],[0,-L,-.07,0]],.9,false,3);
-      }
-      // 双翼：玄羽金梢。页面按 wings 扇动。
-      const fans=[];
-      for(const s of [-1,1]){
-        const root=wing(chest,s,s*.3*bw,.12,-.04);
-        const fan=group(root);
-        fans.push(fan);
-        if(spirit){fan.rotation.set(0,s*.25,s*.55,'YZX');}
-        else fan.rotation.set(.14,s*(baby?.95:1.05),s*-.22,'YZX');
-        flight(fan,s,P(.42,.78,1.05),[0x07070f,0x1f1a30,0x6a4a1c,0xffc24a],[0x0b0b16,0x2a2238,0x4a3f5e],[0xffd468,0xfff2b8],P(6,8,9));
-      }
-      // 尾羽扇：五根玄羽，羽梢镶金。
-      tail.position.set(0,h+.02,-.3);
-      const tails=[];
-      const tn=P(1,2,3);
-      for(let i=-tn;i<=tn;i++){
-        const t=group(tail);
-        tails.push(t);
-        const a=i/(tn||1),L2=P(.3,.55,.7)*(1-.12*Math.abs(a));
-        t.rotation.set(-.35,0,a*.55);
-        blade(t,'tail',[0x07070f,0x1f1a30,0x6a4a1c,0xffc24a],[[0,0,0,.04],[0,-L2*.2,-L2*.4,.07],[0,-L2*.35,-L2*.8,.06],[0,-L2*.4,-L2,0]],.3,false,1);
-      }
-      // 日轮：金盘、赤心、十二道金芒，化形时外圈燃起火焰。
-      const disc=group(body,0,h+P(.34,.44,.58),P(-.4,-.36,-.44));
-      const dr=P(.17,.42,.55);
-      if(baby){
-        // 幼崽驮的是一颗圆圆的小日头，从肩后探出来。
-        disc.position.set(.24,h+.64,-.34);
-        orb(disc,'tail',[0xe0501a,0xff9a2a,0xffd25a,0xfff2b0],0,0,0,dr,dr,dr,4,24);
-        for(let i=0;i<8;i++){
-          const a=i/8*Math.PI*2,c=Math.cos(a),sn=Math.sin(a);
-          blade(disc,'tail',ray,[[c*dr*.95,sn*dr*.95,0,.03],[c*dr*1.25,sn*dr*1.25,0,.022],[c*dr*1.45,sn*dr*1.45,0,0]],.4,true);
-        }
-      }else{
-        orb(disc,'tail',gold,0,0,0,dr,dr,dr*.12,3,28);
-        orb(disc,'tail',sun,0,0,dr*.08,dr*.78,dr*.78,dr*.08,4,28);
-        orb(disc,'tail',[0xfff4c0,0xffffff],0,0,dr*.14,dr*.32,dr*.32,dr*.05,4,18);
-      }
-      if(!baby){
-        for(let i=0;i<12;i++){
-          const a=i/12*Math.PI*2,c=Math.cos(a),sn=Math.sin(a),L3=i%2?.16:.26;
-          blade(disc,'tail',ray,[[c*dr*.98,sn*dr*.98,0,.04],[c*(dr+L3*.5),sn*(dr+L3*.5),0,.035],[c*(dr+L3),sn*(dr+L3),0,0]],.3,true);
-        }
-        blade(disc,'tail',[0x9b491d,0xffdb79,0xfff0a3],Array.from({length:33},(_,i)=>{const a=i/32*Math.PI*2;return [dr*1.02*Math.cos(a),dr*1.02*Math.sin(a),dr*.02,.016];}),.8,false,3);
-      }
-      let corona=null;
-      if(spirit){
-        corona=K.fx(group(disc));
-        for(let i=0;i<18;i++){
-          const a=i/18*Math.PI*2+.17,c=Math.cos(a),sn=Math.sin(a),L4=.26+.08*Math.sin(i*2.3);
-          const b=dr*1.02;
-          blade(corona,'tail',[0xd8301a,0xff8a2a,0xffe27a],[[c*b,sn*b,-.03,.09],[c*(b+L4*.45)-sn*.06,sn*(b+L4*.45)+c*.06,-.03,.07],[c*(b+L4*.8)+sn*.02,sn*(b+L4*.8)-c*.02,-.03,.035],[c*(b+L4)+sn*.06,sn*(b+L4)-c*.06,-.03,0]],.35,true);
-        }
-        glow(disc,0xffc860,dr*1.7,0,0,-.05);
-      }else glow(disc,0xffd27a,dr*1.25,0,0,-.04);
-      R.hand.position.set(-.3,h-.05,.2);
-      let step=0,flare=0;
-      R.update=(t,dt=0,state={})=>{
-        const speed=Math.min(1,state.walkSpeed||0),k=state.sleep?.2:1;
-        step+=dt*(6+speed*6);
-        legs.forEach((v,i)=>{v.rotation.x=speed*.45*Math.sin(step+i*2.1);});
-        const act=state.act;
-        flare+=(((act==='lunge'||act==='cast'||act==='cheer'||act==='buff')?1:0)-flare)*(dt?Math.min(1,dt*7):1);
-        plumes.forEach((v,i)=>{v.rotation.x=k*.08*Math.sin(t*3-i*.4);});
-        tails.forEach((v,i)=>{v.rotation.y=k*.06*Math.sin(t*2.3+i*.5);});
-        disc.rotation.z=t*(.15+.6*flare);
-        disc.scale.setScalar(1+.08*flare+.02*Math.sin(t*2.2)*k);
-        if(corona)corona.rotation.z=-t*.4;
-      };
-      return finish();
-    }
+    build(K, stage) { return rig(K, stage, 'jinwu', sculpt, { height: [1.5, 1.95, 2.35], span: [2.1, 2.6, 3.3], far: .6, lift: [0, 0, .12] }); }
   };
+
+  function sculpt(A, T) {
+    const { baby, high, group, body, anim, tube, loft, oval, wire, loop, gem, dot, hair, gold, rand, mark, paint, eye, profile, plume, disc, C } = A;
+    const P = (b, a, s) => baby ? b : high ? s : a;
+    const jet = [0x08070f, 0x15122a, 0x272042, 0x3c315c], dusk = [0x0a0914, 0x1c1736, 0x33284e, 0x5a3f58],
+      sheen = [0x0b0a14, 0x1d1836, 0x30264a, 0x5a3c3a, 0xb8782c], aur = [0x8a3a10, 0xe88a1c, 0xffd25a, 0xfff3b0],
+      ember = [0x7a1408, 0xe2401a, 0xff9426, 0xffe27a], bill = [0x9a4a12, 0xf2a22a, 0xffd86a, 0xfff1b8], claw = [0x2a1418, 0x12090f],
+      sunIris = [0xffe680, 0xffa028, 0xd63a12, 0x561024], ruby = [0x5a0a14, 0xe2401a, 0xffc86a];
+    const cGold = C(0xe9a030), cWarm = C(0x4a3040);
+    const h = P(.47, .6, .86), bs = P(.86, 1, 1.02);
+    const torso = group(body, 0, h, 0, '乌身'); torso.userData.part = 'belly';
+    const chest = group(torso); chest.rotation.x = P(.42, .6, .5); chest.scale.setScalar(bs);
+    let from = mark(chest);
+    loft(chest, [0x0c0a16, 0x15122a, 0x211b3a, 0x2a2244, 0x1c1732], [[-.6, 0, 0, -.02], [-.5, .19, .15, -.04], [-.3, .31, .27, -.01], [-.04, .365, .35, 0], [.2, .34, .33, 0], [.38, .24, .24, .01], [.48, 0, 0, .02]], 0, 46, 50);
+    paint(chest, from, (x, y, z, c) => { c.lerp(cGold, Math.max(0, Math.min(1, (z - .2) * 6)) * Math.max(0, 1 - Math.abs(x) * 4.6) * Math.max(0, Math.min(1, (.22 - Math.abs(y + .02)) * 7)) * .9); });
+    // 覆羽一圈圈贴着胸腹，前胸几片是金的。
+    const rowsR = [.3, .352, .368, .35, .3, .22];
+    for (const s of [-1, 1]) for (let i = 0; i < 6; i++) {
+      const y = .3 - i * .125, r = rowsR[i];
+      for (let j = 0; j < 8; j++) {
+        const a = j * .4 + (i % 2 ? .2 : 0) + rand() * .06, x = Math.sin(a), z = Math.cos(a);
+        const goldy = j === 0 && i > 1 && i < 4;
+        plume(chest, goldy ? aur : j < 2 && i > 0 ? sheen : i % 2 ? jet : dusk, [[s * x * r * .74, y + .14, z * r * .78], [s * x * r, y, z * r], [s * x * r * 1.06, y - .09, z * r * 1.1],
+          [s * x * (r + .04), y - .22 + .05 * rand(), z * (r + .05)]], .1, 0, [s * x, 0, z]);
+      }
+    }
+    // ---- 头 ----
+    const hs = P(1.24, 1, .96);
+    const head = group(torso, 0, P(.4, .5, .5) * bs, P(.17, .25, .27) * bs, '乌首'); head.userData.part = 'head'; head.scale.setScalar(hs);
+    loft(head, [0x0d0b18, 0x17132c, 0x241d3e, 0x2c2448, 0x1b1630], [[-.25, 0, 0, .04], [-.21, .16, .17, .05], [-.1, .26, .27, .04], [.03, .3, .3, .01], [.15, .27, .27, -.02], [.24, .17, .17, -.04], [.275, 0, 0, -.05]], 0, 50, 50);
+    tube(head, bill, [[0, -.015, .22, .1, .085], [0, -.025, .33, .082, .066], [0, -.05, .44, .045, .04], [0, -.1, .52, .0005, .0005]], 1, 4, 26, 36, [0, 1, 0]);
+    tube(head, [0x8a4010, 0xc8761c], [[0, .028, .25, .012], [0, .02, .36, .01], [0, -.02, .47, .0005]], .6, 4, 6, 20);
+    const jaw = group(head, 0, -.075, .2, '下喙');
+    tube(jaw, bill.slice(0, 3), [[0, -.01, .0, .075, .04], [0, -.018, .12, .06, .034], [0, -.022, .22, .03, .018], [0, -.02, .275, .0005, .0005]], 1, 4, 20, 26, [0, 1, 0]);
+    oval(jaw, [0x8a1a24, 0xe25a4a], 0, .012, .1, .04, .008, .08, 5, 0, 0, 12, 8);
+    const lids = [];
+    for (const s of [-1, 1]) {
+      const face = group(head); face.scale.x = s;
+      lids.push(eye(face, .158, .03, .252, P(.094, .084, .08), sunIris, { yaw: .56, slant: P(.02, .12, .2), tall: P(1.12, 1.02, .96), white: 0xfff0d2, ink: 0x05040a, glint: 0xfff0b0, lash: false, wingtip: P(.9, 1.1, 1.25) }));
+      // 眼后的金纹和鼻孔
+      tube(face, aur.slice(1), [[.215, .085, .2, .0005], [.262, .11, .11, .014], [.283, .14, .02, .011], [.275, .17, -.06, .0005]], .4, 3, 7, 18);
+      oval(face, claw, .04, .0, .33, .012, .008, .022, 6, 0, -.3, 10, 6);
+      oval(face, [0xff8a6a, 0xffb48a], .21, -.07, .2, .05, .028, .016, 5, 0, .75, 14, 8);
+      // 颊羽
+      for (let j = 0; j < 6; j++) { const u = j / 5; hair(face, j % 2 ? jet : dusk, [[.2, -.02 - u * .16, .1, .014], [.27, -.05 - u * .16, .04, .052], [.3, -.1 - u * .17, -.06, .04], [.31 + .03 * rand(), -.15 - u * .2, -.14 - .04 * rand(), .0005]], .7, s, 2); }
+    }
+    gem(head, 0, .13, .262, P(.024, .028, .032), ruby);
+    wire(head, gold, [[-.07, .13, .255], [0, .165, .262], [.07, .13, .255]], .005);
+    // 金冠羽
+    const crest = group(head, 0, .23, .0, '金冠'); crest.userData.part = 'head';
+    const nc = P(1, 3, 5);
+    for (let j = 0; j < nc; j++) {
+      const i = j - (nc - 1) / 2, L = P(.26, .42, .6) * (1 - .16 * Math.abs(i));
+      plume(crest, j % 2 && nc > 1 ? ember : aur, [[i * .03, 0, .06], [i * .06, L * .45, .02], [i * .1, L * .8, -.12], [i * .14, L * (1 - .1 * Math.abs(i)), -.3 - .04 * Math.abs(i)]], P(.05, .055, .06), 2, [0, 0, 1]);
+    }
+    for (let j = 0; j < 7; j++) hair(head, jet, [[(j - 3) * .04, .25, -.06, .02], [(j - 3) * .06, .3, -.14, .045], [(j - 3) * .075, .27, -.26 - .04 * rand(), .0005]], .7, 1, 2);
+    // ---- 双翼：翼臂、两排覆羽、十枚飞羽 ----
+    const wings = [], rigs = [];
+    for (const s of [-1, 1]) {
+      const wing = group(torso, s * .27 * bs, .16 * bs, -.02, '翼'); wing.scale.set(s, 1, 1); wing.userData.s = s; wing.userData.part = 'wing'; wings.push(wing);
+      const arm = group(wing, 0, 0, 0, '翼臂'), outer = group(arm, .44, .1, -.1, '腕翼');
+      arm.scale.setScalar(P(.42, .78, 1.08));
+      const fans = [];
+      for (let j = 0; j < 10; j++) {
+        const u = j / 9, fan = group(outer, -u * .22, -.11 * u, -.2 * u), l = 1.4 - .68 * u, y = .3 + .07 * Math.sin(j * .94);
+        plume(fan, j < 4 ? [0x0b0a14, 0x1d1836, 0x3a2a44, 0xb8742a, 0xffd25a] : j % 2 ? jet : dusk, [[0, 0, 0], [l * .26, -.04, -.016], [l * .58, -.024, -.09], [l * .83, y * .36, -.15], [l, y, -.3]], .145 - .03 * u, 2);
+        if (high && j < 4) plume(group(fan, l * .82, y * .38, -.15), ember, [[0, 0, 0], [.14, .09, -.07], [.27, .22, -.14], [.39, .44, -.25]], .045, 1);
+        const angle = .8 - 1.72 * u; fan.rotation.z = angle; fans.push({ fan, angle, j });
+      }
+      tube(arm, [0x0c0b16, 0x241d3e, 0x15122a], [[0, -.07, 0, .16], [.23, .085, -.07, .2], [.54, .12, -.13, .135], [.76, .22, -.16, .0005]], .8, 1, 18, 30);
+      for (const side of [-1, 1]) for (let row = 0; row < 2; row++) {
+        const n = [9, 7][row];
+        for (let j = 0; j < n; j++) {
+          const u = j / (n - 1), v = group(arm, .3 - row * .09 - u * .11, .15 - .155 * u, -.11 + side * (.13 + row * .05) - .03 * u), l = .86 - row * .17 - .24 * u;
+          v.rotation.z = .72 - u * 1.7 - row * .1; v.userData.staticFeather = true;
+          plume(v, row === 0 ? (j % 3 === 0 ? sheen : jet) : sheen, [[0, 0, 0], [l * .32, -.04, side * .045], [l * .67, -.05, side * .013], [l, .02, -side * .05]], .12 - row * .007, 1);
+        }
+      }
+      for (let j = 0; j < 3; j++) plume(arm, aur, [[.01, .08, .16], [.14, .12 - j * .035, .22], [.42, .18 - j * .06, .16], [.72, .36 - j * .12, .03]], .04, 1);
+      rigs.push({ arm, outer, fans, s });
+    }
+    // ---- 尾羽 ----
+    const tail = group(torso, 0, P(-.16, -.2, -.2) * bs, P(-.22, -.3, -.3) * bs, '尾羽'); tail.userData.part = 'tail';
+    const tails = [];
+    for (let i = -3; i <= 3; i++) {
+      const k = i / 3, v = group(tail), l = P(.42, .72, 1.25) * (1 - .32 * Math.abs(k)), lift = P(.12, .02, .3);
+      plume(v, i % 2 ? sheen : [0x0b0a14, 0x1d1836, 0x35284a, 0xc8842c, 0xffdc6a], [[0, 0, .1], [0, -.04, -l * .32], [.02, lift * .3 - .08, -l * .62], [0, lift * .7 - .05, -l * .86], [.02, lift + .1 * Math.abs(k), -l]], .1, 2, [0, 1, 0]);
+      if (high) plume(v, ember, [[0, lift * .6 - .04, -l * .8], [.02, lift + .1, -l * 1.02], [.0, lift + .34, -l * 1.16], [.03, lift + .6, -l * 1.14]], .04, 1, [0, 1, 0]);
+      v.rotation.y = k * .7; tails.push({ v, i });
+    }
+    // ---- 三足：金色的胫、三趾一距、暗色的爪 ----
+    const legs = [], Lg = h - .02, top = P(-.24, -.3, -.3);
+    [[-.14, -.02], [.14, -.02], [0, .13]].forEach(([x, z], n) => {
+      const leg = group(torso, x * bs, top * bs, z * bs, '金足'); leg.userData.part = 'belly';
+      const len = Lg + top * bs;
+      for (let j = 0; j < 6; j++) { const a = j / 6 * 6.28; hair(leg, jet, [[Math.cos(a) * .04, .08, Math.sin(a) * .04, .02], [Math.cos(a) * .085, -.02, Math.sin(a) * .085, .05], [Math.cos(a) * .07, -.12 - .03 * rand(), Math.sin(a) * .07, .0005]], .7, 1, 1); }
+      tube(leg, [0xc8641a, 0xf2a22a, 0xffc84a, 0xe8901e], [[0, .02, 0, .05], [0, -len * .4, .01, .036], [0, -len * .8, -.01, .03], [0, -len + .03, .01, .04]], 1, 4, 14, 24);
+      for (let k = 0; k < 2; k++) loop(leg, 0, -len * (.5 + k * .09), .005, .037, .04, .007, Math.PI / 2);
+      for (const d of [-1, 0, 1]) {
+        tube(leg, [0xf2a22a, 0xffc84a, 0xd87a1a], [[0, -len + .035, .01, .036], [d * .06, -len + .03, .09, .026], [d * .1, -len + .022, .17, .02], [d * .115, -len + .012, d ? .2 : .235, .0005]], .9, 4, 10, 16);
+        tube(leg, claw, [[d * .105, -len + .022, d ? .185 : .215, .014], [d * .12, -len + .016, d ? .22 : .255, .011], [d * .13, -len - .012, d ? .235 : .275, .0005]], .8, 6, 8, 10);
+      }
+      tube(leg, [0xf2a22a, 0xd87a1a, 0x2a1418], [[0, -len + .035, 0, .03], [0, -len + .025, -.07, .02], [0, -len + .0, -.12, .0005]], .9, 4, 8, 12);
+      legs.push({ leg, n });
+    });
+    // ---- 日轮 ----
+    const R = P(.27, .46, .66);
+    const sun = group(torso, 0, P(.62, .56, .6) * bs, P(-.36, -.5, -.6) * bs, '日轮'); sun.userData.part = 'tail';
+    const face = group(sun); face.scale.setScalar(R / .365);
+    disc(face, 0xffffff, [[.0005, .04], [.2, .04], [.33, .028], [.365, 0], [.33, -.028], [.2, -.04], [.0005, -.04]], 8, 48);
+    loop(sun, 0, 0, 0, R * 1.04, R * 1.04, R * .045, 0, gold, 48);
+    if (!baby) loop(sun, 0, 0, 0, R * 1.17, R * 1.17, R * .014, 0, gold, 48);
+    const rays = group(sun, 0, 0, 0, '金芒'), nr = P(8, 12, 12);
+    for (let k = 0; k < nr; k++) {
+      const a = k / nr * 6.283, long = k % 2 === 0, r0 = R * 1.1, r1 = R * (long ? P(1.5, 1.62, 1.6) : P(1.3, 1.36, 1.34)), cx = Math.cos(a), sy = Math.sin(a);
+      tube(rays, gold, [[cx * r0, sy * r0, 0, R * (long ? .085 : .06)], [cx * (r0 + r1) / 2, sy * (r0 + r1) / 2, 0, R * (long ? .06 : .04)], [cx * r1, sy * r1, 0, .0005]], .45, 3, 10, 14, [0, 0, 1]);
+      if (!baby && long) gem(rays, cx * R * 1.17, sy * R * 1.17, R * .03, R * .035, ruby);
+    }
+    const flames = group(sun, 0, 0, -.01, '火羽');
+    if (high) for (let k = 0; k < 12; k++) {
+      const a = (k + .5) / 12 * 6.283, f = group(flames); f.rotation.z = a;
+      plume(f, k % 2 ? ember : [0xa82a0c, 0xff7a1e, 0xffc84a, 0xfff0b0], [[R * 1.12, 0, 0], [R * 1.4, R * .1, -.02], [R * 1.66, R * .28, -.04], [R * 1.8, R * .56, -.03]], R * .12, 1, [0, 0, 1]);
+    }
+    const glow = A.light(sun, 0xffb648, P(.4, .5, .6), 1.5); glow.scale.setScalar(R * P(2.2, 2.3, 2.6)); glow.position.z = -.06;
+    body.rotation.y = -.5;
+    anim.push((t, dt, s) => {
+      const w = s.walk, st = s.step, k = 1 - s.rest;
+      const bob = Math.sin(t * 2.1);
+      torso.position.y = h + (high ? .08 * Math.sin(t * 1.9) + .12 * s.flap : .012 * bob) + w * .05 * Math.abs(Math.sin(st * 1.5)) - .06 * s.rest * h;
+      torso.rotation.x = (high ? -.08 : 0) + .02 * Math.sin(t * 1.4) + .26 * s.strike - .14 * s.cast + .05 * s.hurt;
+      chest.scale.setScalar(bs * (1 + .012 * bob));
+      head.rotation.order = 'YXZ';
+      head.rotation.y = (.36 + .12 * Math.sin(t * .9) + .1 * Math.pow(Math.max(0, Math.sin(t * .6)), 12)) * k * (1 - s.strike) * (1 - .6 * w);
+      head.rotation.z = (.07 * Math.sin(t * 1.4) + .12 * Math.pow(Math.max(0, Math.sin(t * .47 + 1)), 20)) * k;
+      head.rotation.x = .1 * s.strike - .34 * s.cast + .14 * s.hurt + .22 * s.rest + w * .06 * Math.sin(st * 3);
+      head.position.z = .12 * s.strike + w * .02 * Math.sin(st * 3);
+      for (const { arm, outer, fans, s: side } of rigs) {
+        const open = Math.min(1.3, s.flap * 1.1 + .7 * s.cast + .5 * s.strike + .25 * w), beat = Math.sin(t * (high ? 2.2 : 1.9) + side * .2);
+        arm.rotation.order = 'YXZ';
+        arm.rotation.y = P(1.2, .95, .22) - open * P(.75, .62, .1) + .05 * s.hurt;
+        arm.rotation.z = P(-.74, -.62, .3) + beat * (high ? .13 : .035) + open * P(.75, .62, .34) * (.55 + .45 * Math.sin(t * 13)) - .2 * s.rest * (high ? 1 : 0);
+        arm.rotation.x = high ? .1 * beat : 0;
+        outer.rotation.z = .08 * Math.sin(t * 1.9 - .5) + open * .12;
+        for (const { fan, j, angle } of fans) fan.rotation.z = angle + .03 * Math.sin(t * 2.1 - .13 * j) + open * (.1 - j * .018);
+      }
+      for (const { v, i } of tails) { v.rotation.x = .09 * Math.sin(t * 1.9 + i * .37) + .2 * s.cast; v.rotation.y = i / 3 * (.7 + .25 * s.flare); }
+      for (const { leg, n } of legs) {
+        const a = st * 1.5 + n * 2.09;
+        leg.rotation.x = (high ? .5 + .06 * Math.sin(t * 1.9 + n) : 0) + w * .5 * Math.sin(a) - .3 * s.strike;
+        leg.rotation.z = high ? (n === 0 ? -.12 : n === 1 ? .12 : 0) : 0;
+      }
+      crest.rotation.x = .08 * Math.sin(t * 2.3) - .2 * s.strike + .16 * s.cast - .25 * s.hurt;
+      rays.rotation.z = t * (.22 + .9 * s.cast);
+      flames.rotation.z = -t * .16;
+      sun.scale.setScalar(1 + .03 * Math.sin(t * 2.4) + .1 * s.cast);
+      glow.material.opacity = P(.4, .5, .6) * (.85 + .15 * Math.sin(t * 2.4)) * (1 - .6 * s.rest) + .4 * s.cast + .2 * s.strike;
+    });
+    return { head, lids, jaw, wings, tail, crest: null, mouth: [0, -.07 * hs, .5 * hs], top: [0, .5 * hs, 0], hand: [.3, .1, .22], handOn: torso, yaw: body.rotation.y };
+  }
 })();
