@@ -16,7 +16,7 @@ const isAuditPage=(value:unknown):value is AuditLogPage=>{
 const extraLabels:Record<string,string>={
  petHealGrant:'随时回血权限',
  petGift:'赠予灵蛋',petGiftRevoke:'收回灵蛋',petOwnerBoost:'提升灵宠',petBattleBan:'斗法资格',petReviveAll:'全员回满',petRevivePlayer:'恢复灵宠',
- petBattleReset:'重置出征与防守',petBattleLimits:'出征与恢复',petBattleRewards:'斗法奖励',petTarnRewards:'落羽潭奖励',petTarnExchange:'落羽潭兑换',
+ petBattleReset:'重置出征与防守',petBattleLimits:'出征与恢复',petBattleRewards:'斗法奖励',petFields:'斗法场地',petTarnRewards:'落羽潭奖励',petTarnExchange:'落羽潭兑换',
  petDungeonHours:'暮羽开放时段',petWeeklyReward:'山海试炼奖励',petPotionPrice:'灵宠道具价格',petSkillDesign:'技能与秘术',
  rewardScheduleCreate:'新建发放计划',rewardScheduleControl:'调整发放计划',rewardScheduleFailure:'定时发放失败',rewardScheduleSent:'定时发放完成',
  rewardScheduleSkip:'跳过定时发放',treasureRedPacketGrab:'领取红包',treasureHornRemove:'收回传音或化名',

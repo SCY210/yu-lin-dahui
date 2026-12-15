@@ -72,3 +72,6 @@
 .practice-skill.practice-scroll{background:color-mix(in srgb,var(--tone) 5%,var(--card));border-color:color-mix(in srgb,var(--tone) 27%,var(--border))}
 .practice-skill.practice-scroll em{display:inline-block;font-size:12px}
 .practice-scroll .practice-replace .ghost{min-height:44px}
+.practice-field{display:grid;gap:4px;margin:8px 0;font-size:14px}
+.practice-field select{min-height:40px;padding:0 10px;border:1px solid var(--border);border-radius:10px;background:#fff;font:inherit}
+.practice-field small{color:var(--muted-foreground);line-height:1.5}

@@ -8,7 +8,7 @@ export type PetDuel={id:string;from:string;to:string;size:DuelSize;at:number;sta
  /** 匹配来的（lib/pet-duel-lobby.ts）：两边都是自己要打的，都算一次出征。 */match?:true};
 export type PetDuelLogPet={petId:string;kind:string;stage:FightStage;level:number;name:string;hp:number;max:number;end:number};
 export type PetDuelLog={id:string;at:number;size:DuelSize;players:[string,string];names:[string,string];pets:[PetDuelLogPet[],PetDuelLogPet[]];
- winner:0|1;reason:DuelEnd['reason'];coins:number;steps:DuelStep[]};
+ winner:0|1;reason:DuelEnd['reason'];coins:number;/** 斗法场地（v72），平地不存 */field?:import('./pet-fields').FieldId;steps:DuelStep[]};
 
 /** An invitation stands this long; once accepted, the two have this long to finish before it counts for nothing. */
 export const duelInviteMs=2*60000;

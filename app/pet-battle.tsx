@@ -41,6 +41,8 @@ const ClubOverview=lazy(()=>import('./pet-overview'));
 import {useMinuteClock} from './use-minute-clock';
 import './owner-record.css';
 import './pet-battle.css';
+import {fieldAt,fieldIds,fields} from '../lib/domain/pet-fields';
+import {FieldBadge,FieldReveal,FieldStrip} from './pet-field';
 
 /** 灵宠斗法 (docs/PET_BATTLE.md) on the 灵宠园 page: each pet's 气血 and moves, sending one out, the battles and their
  * 3D replay (public/lingchong/arena.html). The server decides everything (lib/domain/pet-battle.ts); the replay fights
@@ -297,6 +299,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active,hub}:BattleProps
    {/* 首领战（2026-12-15 宗主：斗法里看不到首领战）：有一场在打、宗主能开、或打完还没隐藏的，斗法这一排就有入口 */}
    {raidShown&&<button type="button" aria-pressed={false} onClick={legacy}>首领战{lastRaid&&!raidOver&&<em className="pb-live" aria-label="首领战进行中"/>}</button>}
   </div>
+  <FieldStrip view={battle.fields} accountId={data.me?.id}/>
   {practice}
   {/* kept mounted while another part is shown, so a search for an opponent goes on */}
   {duelShown&&<div hidden={showing!=='duel'}><DuelBlock battle={battle} run={run} busy={busy} active={showing==='duel'}/></div>}
@@ -475,6 +478,17 @@ function OwnerTools({data,battle,open,busy,shopManagement}:OwnerToolProps&{battl
    {key:'sortieCap',label:'出征次数最多攒几次',type:'number',min:1,max:20,step:1},{key:'sortieEvery',label:'用掉的出征次数每几分钟回来 1 次',type:'number',min:1,max:720,step:1},
    {key:'fullMinutes',label:'气血只靠时间从空到满要几分钟',type:'number',min:10,max:4320,step:1},{key:'restMinutes',label:'出征打完一场喘口气（冷却）几分钟，0 是不用等；被动守家不重算',type:'number',min:0,max:120,step:1}],
   x=>({sortieCap:Number(x.sortieCap),sortieEvery:Number(x.sortieEvery),fullMinutes:Number(x.fullMinutes),challengedPerDay:Number(x.challengedPerDay??L.challengedPerDay),restMinutes:Number(x.restMinutes)}),'马上生效，对所有球友都一样。回血按气血上限的比例算，幼崽、成年、化形都一样快；带着打球、灵果和丹药另外回血。营救不占出征次数。会记入宗门事务记录。');
+ // 斗法场地（v72，2026-12-15）：只有宗主能改；副宗主看不到这一项
+ const FV=battle.fields;
+ const fieldSettings=()=>FV&&open('斗法场地','petFields',{enabled:FV.off?'off':'on',fixed:FV.fixed?.field??'',hours:'',...Object.fromEntries(fieldIds.map(id=>['w_'+id,FV.weights[id]]))},[
+   {key:'enabled',label:'场地开关',type:'select',options:[['on','开启：每场随机一块场地'],['off','关闭：每场都是平地']]},
+   {key:'fixed',label:FV.fixed?`固定一块场地（现在固定为「${fields[FV.fixed.field].name}」，到 ${new Date(FV.fixed.until).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}）`:'固定一块场地（活动、比赛日用）',type:'select',options:[['','不固定，按下面的权重随机'],...fieldIds.map(id=>[id,fields[id].name] as [string,string])]},
+   {key:'hours',label:'固定几小时（1–72，固定场地时必填）',type:'number',min:1,max:72,step:1,optional:true},
+   ...fieldIds.map(id=>({key:'w_'+id,label:`${fields[id].name}出现权重（默认 ${fields[id].weight}，0 是不出现）`,type:'number' as const,min:0,max:100,step:1}))],
+  x=>{const fixed=String(x.fixed??''),hours=x.hours===''||x.hours===undefined||x.hours===null?undefined:Number(x.hours);
+   if(fixed&&!hours)throw new Error('固定场地要填几小时');
+   return {enabled:x.enabled!=='off',weights:Object.fromEntries(fieldIds.map(id=>[id,Number(x['w_'+id])])),fixed:fixed?{field:fixed,hours}:null}},
+  '每场开打时按权重随机抽一块场地，权重越大越常出现（默认：平地和五行场地各 12，特殊场地各 6，稀有场地各 2）。约战开打才揭晓，出征、团体、自己出招和营救也一样；首领战不受场地影响。从下一场起生效，打完的战报照原来的场地回放。会记入宗门事务记录。');
  const R=battle.rewards??{knockout:battleSpirit.knockout,affinity:battleSpirit.affinity,fine:5,winWindows:[]};
  const schedule=data.treasureShop.pets.dungeonHours;
  const dungeon=()=>open('暮羽开放时段','petDungeonHours',{windows:schedule?.windows??null},[
@@ -500,6 +514,7 @@ function OwnerTools({data,battle,open,busy,shopManagement}:OwnerToolProps&{battl
      {battle.overview&&<OwnerAction kind="link" icon="scroll" onClick={()=>setOverview(true)}>全宗斗法与光顾</OwnerAction>}
     </div>
     <OwnerAction icon="rules" disabled={busy} onClick={limits}>出征次数、冷却和回血</OwnerAction>
+    {FV&&<OwnerAction icon="moon" disabled={busy} onClick={fieldSettings}>{'斗法场地（'+(FV.off?'已关闭':FV.fixed?'固定'+fields[FV.fixed.field].name:'随机')+'）'}</OwnerAction>}
     <div className="pb-owner-pair">
      <OwnerAction icon="ban" disabled={busy||banTargets.length===bannedCount} onClick={()=>manageBan(true)}>暂停斗法资格</OwnerAction>
      <OwnerAction icon="allow" disabled={busy||!bannedCount} onClick={()=>manageBan(false)}>{'恢复斗法资格（'+bannedCount+'）'}</OwnerAction>
@@ -590,7 +605,7 @@ function ReviewPanel({review,side,onPractice,practiceError}:{review:BattleReview
 function BattleReplay({log,onClose,onPractice,practiceError}:ReplayProps){
  useEffect(()=>holdReplayOpen(),[]);
  const result=useMemo(()=>{
-  try{return reviewVersion(log.v)?fight(log.attacker,log.defender,log.seed,log.v,{explainMisses:true}):null}catch{return null}
+  try{return reviewVersion(log.v)?fight(log.attacker,log.defender,log.seed,log.v,{explainMisses:true,field:log.field}):null}catch{return null}
  },[log]);
  const review=useMemo(()=>battleReview(log,result),[log,result]);
  // fought under rules newer than this page knows: the site was updated after the page loaded, so a refresh shows it
@@ -614,13 +629,15 @@ function BattleReplay({log,onClose,onPractice,practiceError}:ReplayProps){
   const timer=setTimeout(()=>{if(frame.current===pending){setFlat('error');setReady(true)}},arenaWaitMs);
   return()=>clearTimeout(timer);
  },[done,ready,take]);
- useEffect(()=>{if(ready&&at<0){const t=setTimeout(()=>setAt(0),500);return()=>clearTimeout(t)}},[ready,at]);
+ // 场地（v72）：先揭晓场地，再开始播招式
+ const [revealing,setRevealing]=useState(()=>fieldAt(log.field,log.v)!=='plain'),revealed=()=>setRevealing(false);
+ useEffect(()=>{if(ready&&at<0&&!revealing){const t=setTimeout(()=>setAt(0),500);return()=>clearTimeout(t)}},[ready,at,revealing]);
  useEffect(()=>{if(ready)post({type:'arena:speed',speed})},[ready,post,speed]);
  useEffect(()=>{
   if(at<0||!result)return;
   if(at>=steps.length){post({type:'arena:end',winner:result.winner});return}
   const s=steps[at];
-  post({type:'arena:step',by:s.by,move:s.move,...spiritFacts(s,s.by===0?log.attacker:log.defender,log.v),...moonFacts(s.by===0?log.attacker:log.defender,s,log.v),...hitFacts(s.hits),...charmFacts(s,s.by),poison:!!s.burn&&s.name==='中毒',passive:s.passive,hit:!!s.hits?.length&&!s.burn,heal:!!s.heal||!!s.clearHeal,burn:!!s.burn,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:1-s.by,clear:s.clear});
+  post({type:'arena:step',by:s.by,move:s.field?undefined:s.move,...spiritFacts(s,s.by===0?log.attacker:log.defender,log.v),...moonFacts(s.by===0?log.attacker:log.defender,s,log.v),...hitFacts(s.hits),...charmFacts(s,s.by),poison:!!s.burn&&s.name==='中毒',passive:s.passive,hit:!!s.hits?.length&&!s.burn,heal:!!s.heal||!!s.clearHeal,burn:!!s.burn,stunned:!!s.stunned,foiled:!!s.foiled,down:!!s.down,rise:!!s.rise,downSide:1-s.by,clear:s.clear});
  },[at,result,steps,post,log]);
  // 改变倍速只重排剩余时长，不重新发送当前招式。
  useEffect(()=>{
@@ -639,7 +656,7 @@ function BattleReplay({log,onClose,onPractice,practiceError}:ReplayProps){
  const hp=done&&result?result.hp.map((x,i)=>i===log.winner&&healed!==undefined?healed:x):shown?shown.hp:[log.attacker.hp,log.defender.hp];
  const back=healed!==undefined&&result&&healed>result.hp[log.winner]!?(log.at>=winnerMaxSince&&!(log.winner===1&&healed===log.defender.hp)?`${names[log.winner]}赢了，回复上限 ${rewardPercent(winnerMaxShare*share)} 的气血，现在 ${healed}。`:log.winner===1?`${names[1]}守住了家，气血回到开打前的 ${healed}。`:`${names[0]}赢了，补回这场掉的一半气血，现在 ${healed}。`):'';
  const won=log.winner===log.side;
- const src=arenaSrc(log.attacker,log.defender,log.v);
+ const src=arenaSrc(log.attacker,log.defender,log.v,log.field);
  return <div className="pb-replay" role="dialog" aria-modal="true" aria-label="斗法回放">
   <div className="pb-replay-box">
    <ReviewPanel review={review} side={log.side} onPractice={onPractice} practiceError={practiceError}/>
@@ -647,7 +664,8 @@ function BattleReplay({log,onClose,onPractice,practiceError}:ReplayProps){
    {result&&<div className="pb-arena">{!flat&&<iframe key={take} ref={frame} src={src} title="斗法回放"/>}
     {shown&&!done&&<StepFloats key={at} step={shown} speed={speed}/>}{!done&&<button type="button" className="pb-skip" onClick={()=>setAt(steps.length)}>跳过</button>}
     {flat&&<div className="pd-flat">{pair.map((pet,i)=><span key={i} className={'pd-flat-pet'+(i?' right':'')}><PetMark kind={pet.kind} stage={pet.stage} size="entry"/></span>)}</div>}
-    {(flat||!ready&&!done)&&<ReplayNotice flat={flat} retry={again}/>}</div>}
+    {(flat||!ready&&!done)&&<ReplayNotice flat={flat} retry={again}/>}
+    <FieldBadge field={log.field} v={log.v}/>{revealing&&ready&&<FieldReveal field={log.field} v={log.v} speed={speed} onDone={revealed}/>}</div>}
    <p className="pb-caption" aria-live="polite">{!result?(newer?'这场斗法用的是刚更新的规则，这个页面还是更新前的版本。刷新一下就能看回放。':'这场斗法是很早以前的规则打的，只能看结果。'):done?(won?`赢了！${log.knockout?'把对方打到重伤。':'打满回合，剩余气血比对方多。'}${log.outsideWinWindow?'开场不在奖励时段，未发胜利灵兽币。':''}${log.knockout&&log.v>=levelBully.since?coinRate(pair[log.winner]!,pair[1-log.winner]!,log.v):''}${share===0?'本场没有战意、亲密或额外回血。':''}${back}`:`输了。${log.knockout?'被打到重伤，下一场活动它要歇着。':'打满回合，剩余气血比对方少。'}`):shown?caption(shown,names,log.v,pair):'准备开打…'}</p>
    {result&&steps.length>0&&<div className="pb-replay-progress"><small>{done?`打完 · 共 ${result.rounds} 回合`:shown?`第 ${shown.round} 回合`:'准备'}</small><span><i style={{width:`${Math.round(Math.max(0,Math.min(at,steps.length))/steps.length*100)}%`}}/></span></div>}
    {result&&at>0&&<ol className="pb-replay-log" aria-label="每一步">{steps.slice(0,Math.min(at,steps.length)).map((s,i)=><li key={i} className={s.by===log.side?'mine':''}>{caption(s,names,log.v,pair)}</li>).reverse()}</ol>}
@@ -674,6 +692,8 @@ function caption(s:BattleStep,names:string[],v:number,pair:Log['attacker'][]){
  const who=names[s.by],foe=names[1-s.by];
  const clear=s.clear===undefined?'':v>=clearImmune.since?`${names[s.clear]}身体变透明了，接下来两回合不受伤害，每回合回复 ${pair[s.clear]?.sheet?.skin?.heal??Math.round(clearImmune.heal*100)}% 气血。`:`${names[s.clear]}身体变透明了，接下来两回合受伤减半。`;
  const healed=s.clearHeal?`${who}透明中回复 ${s.clearHeal} 点气血，`:'';
+ if(s.field&&s.heal)return `第 ${s.round} 回合结束：${who}受「${s.name}」回复 ${s.heal} 点气血。`;
+ if(s.field&&s.burn)return `第 ${s.round} 回合结束：${foe}遭「${s.name}」，掉了 ${s.burn} 点气血${s.down?'，倒下了':''}。${clear}`;
  if(s.burn)return `${foe}${s.name==='中毒'?'中了毒':'被灼烧'}，掉了 ${s.burn} 点气血${s.rise&&s.note?.startsWith('瑞兽重生')?'，'+s.note:''}${s.down?'，倒下了':''}。${clear}`;
  if(s.stunned||s.foiled)return `第 ${s.round} 回合：${healed}${who}${s.note}。`;
  let text=`${s.round===0?'开场先机':'第 '+s.round+' 回合'}：${healed}${who}${s.passive?'自动触发':'使出'}「${s.name}」`;
@@ -691,10 +711,10 @@ function TeamReplay({log,onClose,onPractice,practiceError}:ReplayProps){
  const team=log.team!,newer=log.v>battleRulesVersion,me=log.side;
  const sides=useMemo(()=>[team.attackers,team.defenders] as unknown as [DuelFighter[],DuelFighter[]],[team]);
  const moves=team.moves,final=useMemo(()=>{
-  try{return !reviewVersion(log.v)?null:moves?manualFight(sides[0],sides[1],log.seed,log.v,moves,true):teamFight(sides[0],sides[1],log.seed,log.v)}catch{return null}
- },[sides,log.seed,log.v,moves]);
+  try{return !reviewVersion(log.v)?null:moves?manualFight(sides[0],sides[1],log.seed,log.v,moves,true,undefined,log.field):teamFight(sides[0],sides[1],log.seed,log.v,log.field)}catch{return null}
+ },[sides,log.seed,log.v,log.field,moves]);
  const review=useMemo(()=>teamBattleReview(log,final),[log,final]);
- const opening=useMemo(()=>final?startDuel([{playerId:'attacker',pets:sides[0]},{playerId:'defender',pets:sides[1]}],log.seed,log.v):null,[final,sides,log.seed,log.v]);
+ const opening=useMemo(()=>final?startDuel([{playerId:'attacker',pets:sides[0]},{playerId:'defender',pets:sides[1]}],log.seed,log.v,log.field?{field:log.field}:undefined):null,[final,sides,log.seed,log.v,log.field]);
  const [phase,setPhase]=useState<'intro'|'playing'|'result'|'done'>(final?'intro':'done'),[speed,setSpeed]=useState(1),[take,setTake]=useState(0);
  const again=useCallback(()=>{setTake(x=>x+1);setPhase('intro')},[]);
  const progress=useCallback((active:boolean)=>{if(!active)setPhase('result')},[]);

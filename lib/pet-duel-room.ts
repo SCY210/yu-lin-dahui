@@ -1,3 +1,4 @@
+import {isFieldId,pickField,type FieldId} from './domain/pet-fields';
 import {DurableObject} from 'cloudflare:workers';
 import {loadClubState,loadClubStateForWrite} from './club-maintenance';
 import {petBattleBanned} from './domain/pet-battle-ban';
@@ -20,7 +21,7 @@ import {manualFight,manualMoveOf,manualTurnMs,type ManualMove} from './domain/pe
  * hibernation between moves. */
 export type DuelRoomMeta={duelId:string;players:[string,string];names:[string,string];size:number;created:number;/** 自己出招的斗法（2026-12-13）：只有出征的一方在房间里，守家一方自动出招 */battle?:true};
 /** 自己出招：开打时双方的样子和种子，只在房间里（lib/domain/pet-manual-battle.ts）。 */
-type ManualSetup={battleId:string;playerId:string;attackers:DuelFighter[];defenders:DuelFighter[];seed:number;v:number};
+type ManualSetup={battleId:string;playerId:string;attackers:DuelFighter[];defenders:DuelFighter[];seed:number;v:number;/** 斗法场地（v72） */field?:FieldId};
 type Room={phase:'waiting'|'picking'|'fighting'|'over';rosters?:[DuelFighter[],DuelFighter[]];picks:[string[]|null,string[]|null];
  duel?:DuelState;deadline?:number;absent:[number|null,number|null];settled?:boolean;coins?:number;note?:string;/** failed tries to write the result: each waits longer */tries?:number;/** 自己出招：出征一方到现在的每一招 */moves?:ManualMove[]};
 export type DuelClientMessage={t:'pick';pets:string[]}|{t:'move';move:DuelMove}|{t:'forfeit'};
@@ -118,7 +119,7 @@ export class PetDuelRoom extends DurableObject<Cloudflare.Env>{
    }
    if(room.phase==='fighting'&&meta.battle){
     // left the room: the rest is played for them at once; out of time: this one move is picked for them
-    if(room.absent[0]!==null&&now>=room.absent[0]+manualTurnMs){const setup=await this.setup();if(setup)room.duel=manualFight(setup.attackers,setup.defenders,setup.seed,setup.v,room.moves??[],true)}
+    if(room.absent[0]!==null&&now>=room.absent[0]+manualTurnMs){const setup=await this.setup();if(setup)room.duel=manualFight(setup.attackers,setup.defenders,setup.seed,setup.v,room.moves??[],true,undefined,setup.field)}
     else if(room.deadline&&now>=room.deadline)await this.manualMove(room,{type:'auto'});
     if(room.duel?.end){room.phase='over';room.deadline=undefined}
    }else if(room.phase==='fighting'){
@@ -141,10 +142,10 @@ export class PetDuelRoom extends DurableObject<Cloudflare.Env>{
    let meta=await this.meta();
    if(!meta){
     meta={duelId:'battle:'+b.battleId,players:[b.playerId,''],names:b.names,size:b.attackers.length,created:Date.now(),battle:true};
-    await this.ctx.storage.put('battle',{battleId:b.battleId,playerId:b.playerId,attackers:b.attackers,defenders:b.defenders,seed:b.seed,v:b.v} satisfies ManualSetup);
+    await this.ctx.storage.put('battle',{battleId:b.battleId,playerId:b.playerId,attackers:b.attackers,defenders:b.defenders,seed:b.seed,v:b.v,...(isFieldId(b.field)?{field:b.field}:{})} satisfies ManualSetup);
     await this.ctx.storage.put('meta',meta);
     // not in yet: counted as away until the socket joins, so a room nobody comes to is played out (alarm)
-    const room:Room={phase:'fighting',picks:[null,null],absent:[Date.now(),null],moves:[],duel:manualFight(b.attackers,b.defenders,b.seed,b.v,[]),deadline:Date.now()+manualTurnMs};
+    const room:Room={phase:'fighting',picks:[null,null],absent:[Date.now(),null],moves:[],duel:manualFight(b.attackers,b.defenders,b.seed,b.v,[],false,undefined,isFieldId(b.field)?b.field:undefined),deadline:Date.now()+manualTurnMs};
     await this.store(this.checkEnd(room));
    }
    if(!meta.battle||meta.players[0]!==b.playerId)return new Response('not yours',{status:403});
@@ -157,7 +158,7 @@ export class PetDuelRoom extends DurableObject<Cloudflare.Env>{
   if(!move)throw new Error('操作无效');
   const setup=await this.setup();if(!setup)throw new Error('这场斗法不在了');
   const moves=[...(room.moves??[]),move];
-  room.duel=manualFight(setup.attackers,setup.defenders,setup.seed,setup.v,moves);
+  room.duel=manualFight(setup.attackers,setup.defenders,setup.seed,setup.v,moves,false,undefined,setup.field);
   room.moves=moves;this.after(room);
   if(!room.duel.end)room.deadline=Date.now()+manualTurnMs;
  }
@@ -180,10 +181,13 @@ export class PetDuelRoom extends DurableObject<Cloudflare.Env>{
  }
  private async fight(room:Room,meta:DuelRoomMeta){
   // Selection may have begun before the owner changed eligibility.
-  if(this.banBlocks(room,meta,await loadClubState({incremental:true,shared:true})))return;
+  const s=await loadClubState({incremental:true,shared:true});
+  if(this.banBlocks(room,meta,s))return;
   const team=(i:0|1)=>room.picks[i]!.map(id=>room.rosters![i].find(p=>p.petId===id)!);
   const seed=crypto.getRandomValues(new Uint32Array(1))[0];
-  room.duel=startDuel([{playerId:meta.players[0],pets:team(0)},{playerId:meta.players[1],pets:team(1)}],seed,battleRulesVersion);
+  // 场地（v72）开打时才抽，选阵时谁也不知道
+  const field=pickField(seed,Date.now(),s.settings.petFields);
+  room.duel=startDuel([{playerId:meta.players[0],pets:team(0)},{playerId:meta.players[1],pets:team(1)}],seed,battleRulesVersion,field==='plain'?undefined:{field});
   room.phase='fighting';room.deadline=Date.now()+duelTurnMs;
  }
  /** After a move: over, or the next one has 20 seconds. */

@@ -245,7 +245,7 @@ test('赢了回血: 赢的一方回复上限 50% 的气血，不超过上限；�
  for(let k=0;k<24;k++)for(const reverse of k%2?[false]:[false,true]){
   const s=fixture(),mine=give(s,'A',reverse?'tiger':'dragon','adult'),theirs=give(s,'B',reverse?'dragon':k%2?'water':'tiger','adult');
   mine.fight={hp:Math.round(petMaxHp(mine.kind,'adult',5)*0.8),at:t0-1};theirs.fight={hp:Math.round(petMaxHp(theirs.kind,'adult',5)*0.7),at:t0-1};
-  const log=petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},t0,()=>k/24),r=fight(log.attacker,log.defender,log.seed);
+  const log=petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},t0,()=>k/24),r=fight(log.attacker,log.defender,log.seed,log.v,{field:log.field});
   const won=log.winner===0?mine:theirs,lost=log.winner===0?theirs:mine,start=[log.attacker.hp,log.defender.hp][log.winner];
   const max=[log.attacker.max,log.defender.max][log.winner],left=r.hp[log.winner],back=Math.min(max,left+Math.round(max/2));
   if(log.winner===1)assert.equal(won.fight!.hp,Math.max(start,back),'守家赢了：回复上限一半，不低于开打前');
@@ -259,7 +259,7 @@ test('斗法: both pets keep what is left, the battle is kept by both sides, and
  const s=fixture(),mine=give(s,'A','dragon','adult'),theirs=give(s,'B','water','adult');give(s,'C','fire','baby');
  const log=petBattle(s,acct(s,'A'),{targetId:'B',petId:mine.id,requestId:uuid()},t0,()=>0.5);
  assert.equal(mine.fight?.hp,log.winner===0||!log.knockout?mine.fight?.hp:0);
- const r=fight(log.attacker,log.defender,log.seed);assert.equal(r.winner,log.winner,'the stored seed fights the same battle again');
+ const r=fight(log.attacker,log.defender,log.seed,log.v,{field:log.field});assert.equal(r.winner,log.winner,'the stored seed fights the same battle again');
  assert.deepEqual([mine.fight?.hp,theirs.fight?.hp],r.hp.map((h:number,i:number)=>i===r.winner?winnerHp(i as 0|1,[log.attacker.hp,log.defender.hp][i],h,[log.attacker.max,log.defender.max][i]):h),'the winner gets 气血 back, the loser keeps what is left');
  assert.equal(player(s,'A').pets?.battles?.[0].id,log.id);assert.equal(player(s,'B').pets?.battles?.[0].id,log.id);
  const winner=log.winner===0?mine:theirs;assert.equal(winner.wins,1);assert.equal(winner.affinity,5);assert.equal(winner.spirits?.length,1);
@@ -533,7 +533,7 @@ test('v19: 等级压制, less for beating a lower level (rewards and 赢了回�
  treasureGrant(s,acct(s,'A'),{currency:'pet',playerId:'B',amount:100,reason:'测试',requestId:uuid()},t0);
  const log=petBattle(s,acct(s,'A'),{targetId:'B',petId:big.id,requestId:uuid()},t0,()=>0.5);
  assert.deepEqual([log.winner,log.coins,log.fine,big.affinity,big.spirits,petCoinBalance(s,'B'),small.losses],[0,0,undefined,affinityFor(20,'qilin'),undefined,100,1]);
- assert.equal(big.fight!.hp,fight(log.attacker,log.defender,log.seed,log.v).hp[0],'no 气血 back: what the fight left');
+ assert.equal(big.fight!.hp,fight(log.attacker,log.defender,log.seed,log.v,{field:log.field}).hp[0],'no 气血 back: what the fight left');
  // only the side that set out pays, when it loses (2026-12-11 宗主): 5 at the same stage and level, or what it has
  const s2=fixture(),weak=give(s2,'C','fire','adult'),strong=give(s2,'D','qilin','adult'),grant=(id:string,amount:number)=>treasureGrant(s2,acct(s2,'A'),{currency:'pet',playerId:id,amount,reason:'测试',requestId:uuid()},t0);
  grant('C',3);grant('D',100);

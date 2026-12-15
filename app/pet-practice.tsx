@@ -24,6 +24,7 @@ import {PlateGuide} from './pet-plates';
 import {PetMark} from './pet-mark';
 import {RarityBadge,RarityNote,StageStats} from './pet-rarity';
 import './pet-practice.css';
+import {fieldIds,fields,pickField,type FieldId} from '../lib/domain/pet-fields';
 
 type Pets=ClubData['treasureShop']['pets'];
 type Owned=Pets['items'][number];
@@ -31,7 +32,7 @@ type Learning=NonNullable<Pets['battle']>['learning'];
 type Props={pets:Owned[];selected?:string;learning?:Learning;opponents:NonNullable<Pets['battle']>['opponents'];
  preset?:PracticePreset;fullAt:number;busy:boolean;run:(action:string,payload:Record<string,unknown>)=>Promise<unknown>};
 type Slot={side:0|1;index:number};
-type Match={teams:[DuelFighter[],DuelFighter[]];seed:number;auto:boolean};
+type Match={teams:[DuelFighter[],DuelFighter[]];seed:number;auto:boolean;field:FieldId};
 const names:[string,string]=['我方','对手'];
 const stages:FightStage[]=['baby','adult','ascend'];
 const sizes:PracticeSize[]=[1,2,3];
@@ -106,7 +107,7 @@ function PracticeGate({fullAt,skew,disabled,pending,label,begin,error}:{
 
 /** 与正式约战共用出招面板。本机只保留本局种子和出招序列，不创建房间或调用结算。 */
 function PracticeMatch({match,close,again}:{match:Match;close:()=>void;again:ReactNode}){
- const {teams:[mine,theirs],seed}=match;
+ const {teams:[mine,theirs],seed,field}=match,fieldOption=field==='plain'?undefined:field;
  const [auto,setAuto]=useState(match.auto),[finish,setFinish]=useState(false);
  const [moves,setMoves]=useState<ManualMove[]>([]),[started,setStarted]=useState(false);
  const exit=useRef<HTMLButtonElement>(null);
@@ -118,9 +119,9 @@ function PracticeMatch({match,close,again}:{match:Match;close:()=>void;again:Rea
   return ()=>{clearTimeout(timer);release()};
  },[]);
  const ready=useCallback(()=>setStarted(true),[]);
- const duel=useMemo(()=>started||moves.length||finish?manualFight(mine,theirs,seed,battleRulesVersion,moves,finish,scrollTrial):
-  startDuel([{playerId:'attacker',pets:mine},{playerId:'defender',pets:theirs}],seed,battleRulesVersion,{scrolls:scrollTrial}),
- [mine,theirs,seed,started,moves,finish]);
+ const duel=useMemo(()=>started||moves.length||finish?manualFight(mine,theirs,seed,battleRulesVersion,moves,finish,scrollTrial,fieldOption):
+  startDuel([{playerId:'attacker',pets:mine},{playerId:'defender',pets:theirs}],seed,battleRulesVersion,{scrolls:scrollTrial,field:fieldOption}),
+ [mine,theirs,seed,started,moves,finish,fieldOption]);
  const advance=useCallback(()=>setMoves(old=>[...old,{type:'auto'}]),[]);
  return <div className="pb-replay pd-room practice-room" role="dialog" aria-modal="true" aria-label="练习对战"
   onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();close()}}}>
@@ -142,7 +143,7 @@ export default function PetPractice(props:Props){
  });
  const [fallback,setFallback]=useState(()=>props.preset?.teams.map(line=>line.map(p=>!p))??[[],[]]);
  const [size,setSize]=useState<PracticeSize>(props.preset?.size??1),[slot,setSlot]=useState<Slot>({side:1,index:0});
- const [auto,setAuto]=useState(false),[match,setMatch]=useState<Match|null>(null);
+ const [auto,setAuto]=useState(false),[match,setMatch]=useState<Match|null>(null),[fieldChoice,setFieldChoice]=useState<FieldId|'random'>('random');
  const [swap,setSwap]=useState<SkillId|null>(null);
  const [pending,setPending]=useState(false),[error,setError]=useState('');
  const [receipt,setReceipt]=useState({fullAt:0,skew:0});
@@ -197,7 +198,8 @@ export default function PetPractice(props:Props){
    if(typeof result.practiceFullAt==='number'&&typeof result.serverNow==='number'){
     setReceipt({fullAt:result.practiceFullAt,skew:result.serverNow-Date.now()});
    }
-   setMatch({teams:lineup,auto:match?.auto??auto,seed:seed()});
+   const at=seed();
+   setMatch({teams:lineup,auto:match?.auto??auto,seed:at,field:fieldChoice==='random'?pickField(at,Date.now()):fieldChoice});
   }catch(e){setError(e instanceof Error?e.message:'练习开局失败，请稍后重试')}
   finally{lock.current=false;setPending(false)}
  };
@@ -310,6 +312,9 @@ export default function PetPractice(props:Props){
   <div className="practice-mode" role="group" aria-label="练习出招方式">
    <button type="button" aria-pressed={!auto} onClick={()=>setAuto(false)}>自己出招</button>
    <button type="button" aria-pressed={auto} onClick={()=>setAuto(true)}>全自动</button></div>
+  <label className="practice-field">斗法场地 <select value={fieldChoice} onChange={e=>setFieldChoice(e.target.value as FieldId|'random')}>
+   <option value="random">随机（开打才揭晓）</option>{fieldIds.map(id=><option key={id} value={id}>{fields[id].name}</option>)}</select>
+   {fieldChoice!=='random'&&<small>{fields[fieldChoice].note}</small>}</label>
   <p className="pet-note">对手自动出招，使用约战规则。练习不计战绩，不扣气血、灵兽币或道具，配招只在这里生效。</p>
   {invalid&&<button className="practice-alert" type="button" onClick={()=>select(invalid)}>{slotName(invalid)} · {invalid.error}</button>}
   {match?<PracticeMatch key={match.seed} match={match} close={()=>{if(!lock.current){setError('');setMatch(null)}}} again={gate}/>:gate}

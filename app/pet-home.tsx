@@ -402,7 +402,7 @@ export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Pro
      <PillCard data={data} open={open} busy={busy}/></section>}
     {!hubOpen&&shown==='book'&&<PetBook data={data}/>}
    </div>
-   {battle?.learning&&<div className="nf-again-row"><TourButton wisdom={battle.learning.wisdom}/></div>}
+   {battle?.learning&&<div className="nf-again-row"><TourButton wisdom={battle.learning.wisdom} fields={battle.fields}/></div>}
    <PetOwnerTools data={data} open={open} busy={busy} shopManagement={shopManagement}/>
   </div>
  </div></>;

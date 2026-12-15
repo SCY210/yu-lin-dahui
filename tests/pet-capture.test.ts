@@ -208,7 +208,7 @@ test('营救: the owner fights the captor\'s pet once a day outside the limits; 
  assert.equal(log.fine,undefined);assert.equal(paid.fine,undefined);
  assert.equal(log.rescue,b.id);assert.equal(log.defender.petId,guard.id);
  assert.equal(log.attacker.boost,captureRules.revenge.boost,'报仇: the first fight against the captor hits harder');
- const r=fight(log.attacker,log.defender,log.seed),kept=r.hp.map((h:number,i:number)=>i===r.winner?winnerHp(i as 0|1,[log.attacker.hp,log.defender.hp][i],h,[log.attacker.max,log.defender.max][i]):h);assert.equal(r.winner,log.winner,'the boost is in the record, so the replay fights the same');
+ const r=fight(log.attacker,log.defender,log.seed,log.v,{field:log.field}),kept=r.hp.map((h:number,i:number)=>i===r.winner?winnerHp(i as 0|1,[log.attacker.hp,log.defender.hp][i],h,[log.attacker.max,log.defender.max][i]):h);assert.equal(r.winner,log.winner,'the boost is in the record, so the replay fights the same');
  assert.equal(champ.fight!.hp,kept[0]);if(log.winner===1)assert.equal(guard.fight!.hp,kept[1]);
  if(log.winner===0){
   assert.equal(activeCapture(b,t0+hour),undefined);assert.equal(b.captures![0].how,'rescue');

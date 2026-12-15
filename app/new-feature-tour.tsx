@@ -3,14 +3,32 @@ import {useState} from 'react';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import {artEffect,artIds,petArts,skillMaxLevel} from '../lib/domain/pet-battle-rules';
 import {rememberTour,tourSeen} from '../lib/client/feature-tour';
+import {fieldTune} from '../lib/domain/pet-fields';
+import type {FieldView} from '../lib/domain/pet-field-settings';
+import {FieldList} from './pet-field';
 import './new-feature-tour.css';
 
-/** 新玩法教程 (docs/PET_SKILLS.md, docs/PET_DUEL.md): four short pages on 约战 by matching and on 悟道丹, 技能等级 and 秘术.
+/** 新玩法教程 (docs/PET_FIELDS.md, docs/PET_SKILLS.md, docs/PET_DUEL.md): three pages on 斗法场地 (2026-12-15, shown once as
+ * the popup), then the older four on 约战 by matching and on 悟道丹, 技能等级 and 秘术 (only when read again from the button).
  * Each account sees it once on this device when entering the game (TourPopup); the 灵宠园 has a button to read it again
  * (TourButton). Whether it was seen is kept in lib/client/feature-tour.ts; nothing is sent to the server. */
 
 export type TourWisdom={name:string;price:number;limit:number};
-type Page={seal:string;title:string;lead:string;items:string[];arts?:boolean};
+type Page={seal:string;title:string;lead:string;items:string[];arts?:boolean;fields?:boolean};
+const pct=(x:number)=>Math.round(x*100)+'%';
+const fieldPages=():Page[]=>[
+ {seal:'场',title:'斗法场地：每场一块随机场地',lead:'每场斗法开打时随机抽一块场地，有的帮你，有的坑你。',items:[
+  '出征、营救、团体斗法、自己出招、约战和演武练习都有场地；首领战不受场地影响。',
+  '约战选好阵容、开打那一刻才揭晓：舞台上先亮出场地名字和效果，3D 舞台的天色也会跟着变。',
+  '战报和回放左上角写着这场的场地，点一下就能看效果。以前打完的战报照原来的样子回放。',
+  '抽到「平地」就和以前一模一样，没有任何效果。']},
+ {seal:'览',title:'十二块场地一览',lead:'五行场地帮一个属性、压一个属性；特殊和稀有场地改全场的规则。几率按宗主现在的设置算。',items:[],fields:true},
+ {seal:'应',title:'怎么应对场地',lead:'场地看的是招式的属性和灵宠自己的属性，普通攻击不吃五行场地的加成。',items:[
+  `五行场地：对应属性的招式伤害 +${pct(fieldTune.boost-1)}，被压的属性 -${pct(1-fieldTune.nerf)}。多带几种属性的招，就不怕抽到坑你的场地。`,
+  '约战换宠时，每只灵宠旁标着「场地得利」或「场地吃亏」，可以换上合适的灵宠再打。',
+  '「五行逆乱」把克制倒过来；「天劫之地」拖得越久双方掉血越多，速战速决更划算。',
+  '想先试试？去演武练习，「斗法场地」可以自己选一块，不耗正式出征次数。']},
+];
 const pages=(w:TourWisdom):Page[]=>[
  {seal:'战',title:'约战：随机匹配，亲自出招',lead:'不用找人下战帖，系统帮你配一位同时在找对手的球友。',items:[
   '灵宠园 →「斗法」→ 约战：选比几只（1、2 或 3 只），点「开始匹配」。',
@@ -31,15 +49,17 @@ const pages=(w:TourWisdom):Page[]=>[
   '技能等级和秘术在出征、守家和约战里都生效；以前的战报回放不变。'],arts:true},
 ];
 
-function Tour({wisdom,onClose,onOpen,notice}:{wisdom:TourWisdom;notice?:boolean;onClose:()=>void;onOpen?:()=>void}){
- const list=pages(wisdom),[at,setAt]=useState(0),page=list[at],last=at===list.length-1;
+function Tour({wisdom,fields,onClose,onOpen,notice}:{wisdom:TourWisdom;fields?:FieldView;notice?:boolean;onClose:()=>void;onOpen?:()=>void}){
+ // 首次弹出只讲场地；从按钮再看时场地之后接着以前的约战和技能教程
+ const list=notice?fieldPages():[...fieldPages(),...pages(wisdom)],[at,setAt]=useState(0),page=list[at],last=at===list.length-1;
  return <Dialog open onOpenChange={open=>{if(!open)onClose()}}><DialogContent className="nf-tour" data-notice={notice||undefined}>
   <DialogHeader>
    <p className="nf-kicker">灵宠新玩法 · {at+1}/{list.length}</p>
    <div className="nf-head"><span className="nf-seal" aria-hidden="true">{page.seal}</span><DialogTitle>{page.title}</DialogTitle></div>
    <DialogDescription>{page.lead}</DialogDescription>
   </DialogHeader>
-  <ol className="nf-items">{page.items.map(x=><li key={x}>{x}</li>)}</ol>
+  {page.items.length>0&&<ol className="nf-items">{page.items.map(x=><li key={x}>{x}</li>)}</ol>}
+  {page.fields&&<FieldList weights={fields?.weights} off={fields?.off}/>}
   {page.arts&&<table className="nf-arts"><caption>{artIds.length} 种系统秘术（Lv.1 → Lv.{skillMaxLevel}，实际倍率以灵宠面板为准）</caption><tbody>{artIds.map(id=><tr key={id}>
    <th scope="row">{petArts[id].name}<small>{petArts[id].element}</small></th><td>{artEffect(id,1)}<span aria-hidden="true"> → </span><span className="nf-sr">，满级 </span>{artEffect(id,skillMaxLevel)}</td></tr>)}</tbody></table>}
   <div className="nf-dots" aria-hidden="true">{list.map((_,i)=><i key={i} className={i===at?'on':''}/>)}</div>
@@ -54,17 +74,17 @@ function Tour({wisdom,onClose,onOpen,notice}:{wisdom:TourWisdom;notice?:boolean;
 }
 
 /** Shown once per account on this device when the member visits the game (waits while another popup is open). */
-export default function TourPopup({accountId,wisdom,blocked,onOpen}:{accountId:string;wisdom:TourWisdom;blocked:boolean;onOpen?:()=>void}){
+export default function TourPopup({accountId,wisdom,fields,blocked,onOpen}:{accountId:string;wisdom:TourWisdom;fields?:FieldView;blocked:boolean;onOpen?:()=>void}){
  const [closed,setClosed]=useState(()=>tourSeen(accountId));
  if(closed||blocked)return null;
- return <Tour notice wisdom={wisdom} onOpen={onOpen} onClose={()=>{rememberTour(accountId);setClosed(true)}}/>;
+ return <Tour notice wisdom={wisdom} fields={fields} onOpen={onOpen} onClose={()=>{rememberTour(accountId);setClosed(true)}}/>;
 }
 
 /** 「新玩法教程」 in the 灵宠园: read the tutorial again any time. */
-export function TourButton({wisdom}:{wisdom:TourWisdom}){
+export function TourButton({wisdom,fields}:{wisdom:TourWisdom;fields?:FieldView}){
  const [open,setOpen]=useState(false);
  return <>
   <button type="button" className="ghost nf-again" onClick={()=>setOpen(true)}>新玩法教程</button>
-  {open&&<Tour wisdom={wisdom} onClose={()=>setOpen(false)}/>}
+  {open&&<Tour wisdom={wisdom} fields={fields} onClose={()=>setOpen(false)}/>}
  </>;
 }

@@ -8,6 +8,8 @@ import {PetMark} from './pet-mark';
 import {HpBar} from './pet-battle';
 import {arenaSrc,charmFacts,hitFacts,moonFacts,spiritFacts} from './pet-arena';
 import {hitMark} from '../lib/client/pet-hit';
+import {fieldAt} from '../lib/domain/pet-fields';
+import {FieldBadge,FieldReveal} from './pet-field';
 
 /** 约战的舞台 (app/pet-duel-room.tsx): the two pets on the stone ring of the 斗法回放 (public/lingchong/arena.html), this
  * member's on the left. Each move the room sends is acted out in turn — the attacker lunges, the other recoils or dodges,
@@ -46,7 +48,10 @@ export function DuelStage({st,you,names,onPlaying,onReady,speed=1,corner,retryRe
  const hpOf=(i:0|1,k:number)=>shown?shown.hp[i][k]:st.sides[i].pets[k].hp;
  const pet=(i:0|1)=>st.sides[i].pets[actives[i]];
  const left=pet(you),right=pet(them);
- const src=arenaSrc(left.f,right.f,st.bv);
+ const src=arenaSrc(left.f,right.f,st.bv,st.field);
+ // 场地（v72）：从头开始的一场先揭晓场地，揭晓完才开始播招式
+ const [revealing,setRevealing]=useState(()=>fieldAt(st.field,st.bv)!=='plain'&&st.steps.length===0);
+ const revealed=useCallback(()=>setRevealing(false),[]);
  const post=useCallback((m:Record<string,unknown>)=>{try{frame.current?.contentWindow?.postMessage(m,location.origin)}catch{/* gone */}},[]);
  useEffect(()=>{if(ready&&ready.node===frame.current)post({type:'arena:speed',speed})},[ready,src,post,speed]);
  useEffect(()=>{
@@ -92,7 +97,7 @@ export function DuelStage({st,you,names,onPlaying,onReady,speed=1,corner,retryRe
    // the pet burning is `by` itself: the arena shows the hurt on the other of the two it is told
    post({type:'arena:step',by:(1-me) as 0|1,burn:true,poison:s.name==='中毒',down:!!s.down,rise:!!s.rise,downSide:me,...(s.clear===undefined?{}:{clear:me})});
    setAct({n:s.n,moves:me===0?['hurt','']:['','hurt']});
-   float([{side:me,text:`${s.name??'灼烧'} -${s.burn??0}`,cls:'burn'},...(s.down?[{side:me,text:'倒下',cls:'down'}]:[]),...(s.clear!==undefined?[{side:me,text:'变透明',cls:'note'}]:[])]);
+   float([{side:me,text:`${s.name??'灼烧'} -${s.burn??0}`,cls:s.field?'burn field':'burn'},...(s.down?[{side:me,text:'倒下',cls:'down'}]:[]),...(s.clear!==undefined?[{side:me,text:'变透明',cls:'note'}]:[])]);
   }else if(s.kind==='switch'||s.kind==='replace'){
    const p=st.sides[s.by].pets[s.to??s.active[s.by]];
    setBanner({side:me,text:`${s.by===you?'换上':names[s.by]+'换上'}${p?.name||label(p?.f.kind??'')}`,n:s.n});
@@ -108,8 +113,9 @@ export function DuelStage({st,you,names,onPlaying,onReady,speed=1,corner,retryRe
   timer.current=undefined;
   const s=queue.current[0];
   if(!s){setShown(null);setBanner(null);onPlaying?.(false);return}
+  if(revealing){onPlaying?.(true);return}
   if(!flat&&frame.current&&s.kind!=='switch'&&s.kind!=='replace'&&s.kind!=='forfeit'){
-   const next=arenaSrc(st.sides[you].pets[s.active[you]].f,st.sides[them].pets[s.active[them]].f,st.bv);
+   const next=arenaSrc(st.sides[you].pets[s.active[you]].f,st.sides[them].pets[s.active[them]].f,st.bv,st.field);
    // 回放等舞台时队列还没播完；实时约战仍可先操作，不因模型加载锁住出招。
    if(next!==src){setShown(s);onPlaying?.(!!retryReplay);return}
    if(ready?.node!==frame.current){onPlaying?.(!!retryReplay);return}
@@ -117,7 +123,7 @@ export function DuelStage({st,you,names,onPlaying,onReady,speed=1,corner,retryRe
   queue.current.shift();onPlaying?.(true);setShown(s);perform(s);
   timing.current={started:performance.now(),remaining:stepMs(s),rate:speed};
   timer.current=setTimeout(()=>play.current(),stepMs(s)/speed);
- }},[perform,onPlaying,speed,flat,ready,src,st.sides,st.bv,you,them,retryReplay]);
+ }},[perform,onPlaying,speed,flat,ready,src,st.sides,st.bv,st.field,you,them,retryReplay,revealing]);
  useEffect(()=>{
   const prev=timing.current;
   if(!timer.current||prev.rate===speed)return;
@@ -133,7 +139,7 @@ export function DuelStage({st,you,names,onPlaying,onReady,speed=1,corner,retryRe
   queue.current.push(...fresh);
   if(!timer.current)play.current()
  },[st.steps,onPlaying]);
- useEffect(()=>{if(queue.current.length&&!timer.current)play.current()},[ready,flat,src]);
+ useEffect(()=>{if(queue.current.length&&!timer.current)play.current()},[ready,flat,src,revealing]);
  useEffect(()=>()=>clearTimeout(timer.current),[]);
  // once everything is played: the winner cheers
  const winner=st.end?(st.end.winner===you?0:1):null;
@@ -150,6 +156,8 @@ export function DuelStage({st,you,names,onPlaying,onReady,speed=1,corner,retryRe
    {banner&&<span key={banner.n} className={'pd-banner'+(banner.side===1?' right':'')}>{banner.text}</span>}
    <div className="pd-floats">{fx.map(x=><span key={x.id} className={`pd-fx ${x.cls}${x.side===1?' right':''}`} style={{animationDuration:`${1.4/speed}s`}}>{x.text}</span>)}</div>
    {retryReplay&&(flat||ready?.src!==src)&&<ReplayNotice flat={flat} retry={retryReplay}/>}
+   <FieldBadge field={st.field} v={st.bv}/>
+   {revealing&&<FieldReveal field={st.field} v={st.bv} speed={speed} onDone={revealed}/>}
    {corner}
   </div>
  </div>;

@@ -1,3 +1,4 @@
+import type {FieldId} from './pet-fields';
 import {applyDuelMove,duelWaitingFor,startDuel,type DuelFighter,type DuelState} from './pet-duel-rules';
 import {battleRulesVersion,choose,seededRandom,stageRank,type FightStage} from './pet-battle-rules';
 
@@ -23,8 +24,8 @@ export function teamWinnerHp(side:0|1,before:number,after:number,max:number,shar
 }
 
 /** Fight it out, both teams in their order. Moves are picked the way the auto battle picks them (choose). */
-export function teamFight(attackers:readonly DuelFighter[],defenders:readonly DuelFighter[],seed:number,bv:number=battleRulesVersion):DuelState{
- const st=startDuel([{playerId:'attacker',pets:[...attackers]},{playerId:'defender',pets:[...defenders]}],seed>>>0,bv);
+export function teamFight(attackers:readonly DuelFighter[],defenders:readonly DuelFighter[],seed:number,bv:number=battleRulesVersion,field?:FieldId):DuelState{
+ const st=startDuel([{playerId:'attacker',pets:[...attackers]},{playerId:'defender',pets:[...defenders]}],seed>>>0,bv,field?{field}:undefined);
  const pick=seededRandom((seed^0x85ebca6b)>>>0);
  // a safety net only: the duel's move limit ends every fight long before this
  for(let n=0;n<5000&&!st.end;n++){

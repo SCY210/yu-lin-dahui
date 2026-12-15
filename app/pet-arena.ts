@@ -8,8 +8,9 @@ const codeOf=(pet:ArenaPet,v?:number)=>elementCode[battleElementAt(pet.kind,v,pe
 
 /** The 3D arena for two pets, each with its stage and 五行 (2026-12-13: the move effects are drawn in its colour). */
 type ArenaPet={kind:string;stage:string;practiceMyth?:true};
-export function arenaSrc(a:ArenaPet,b:ArenaPet,v?:number){
- return `/lingchong/arena.html?a=${a.kind}&as=${a.stage}&b=${b.kind}&bs=${b.stage}&ea=${codeOf(a,v)}&eb=${codeOf(b,v)}${a.practiceMyth||b.practiceMyth?'&trial=shanhai':''}`;
+/** field：斗法场地（v72，lib/domain/pet-fields.ts），舞台换成那块场地的天色；平地不带。 */
+export function arenaSrc(a:ArenaPet,b:ArenaPet,v?:number,field?:string){
+ return `/lingchong/arena.html?a=${a.kind}&as=${a.stage}&b=${b.kind}&bs=${b.stage}&ea=${codeOf(a,v)}&eb=${codeOf(b,v)}${a.practiceMyth||b.practiceMyth?'&trial=shanhai':''}${field&&field!=='plain'?'&field='+field:''}`;
 }
 /** 仅传递战报中已经触发的特殊效果，避免把招式名称当成状态生效。 */
 export function spiritFacts(s:{name?:string;note?:string;heal?:number;plate?:string;move?:SkillId;hits?:readonly BattleHit[]},fighter:Pick<Fighter,'kind'|'sheet'>|undefined,v:number){

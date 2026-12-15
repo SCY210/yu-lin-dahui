@@ -240,7 +240,7 @@ export type PetCarry={/** 携带的最后一只入库后，用空串结束上一
  /** Not a change of mind (the carried pet was caught or came back), so it does not use up the day's one change. */free?:boolean};
 /** One 斗法 as fought: the seed and both pets as they went in, enough to fight it again for the replay. Kept by both sides. */
 export type PetBattleSide={sheet?:import('./pet-design').SkillSheet;playerId:string;petId:string;kind:PetKind;stage:'baby'|'adult'|'ascend';level:number;hp:number;max:number;name:string;/** 开战时的实际防御，旧战报未保存则按原规则推导。 */defense?:number;/** 报仇: damage ×boost. */boost?:number;/** 性格（v18 起）。 */nature?:import('./pet-natures').NatureId;/** 技能等级和带进去的秘术（v7 起）。 */skills?:Partial<Record<import('./pet-battle-rules').SkillId,number>>;arts?:import('./pet-battle-rules').ArtId[];/** 携带技能（v20 起）。 */moves?:import('./pet-battle-rules').SkillId[]};
-export type PetBattleLog={id:string;at:number;v:number;seed:number;attacker:PetBattleSide;defender:PetBattleSide;winner:0|1;knockout:boolean;coins:number;/** 旧战报保留当日限额标记。 */coinsLimited?:true;/** 开场时不在胜利灵兽币时段。 */outsideWinWindow?:true;/** 斗法输了扣的灵兽币（v19 起），输的一方付 */fine?:number;
+export type PetBattleLog={id:string;at:number;v:number;seed:number;/** 斗法场地（v72），平地不存 */field?:import('./pet-fields').FieldId;attacker:PetBattleSide;defender:PetBattleSide;winner:0|1;knockout:boolean;coins:number;/** 旧战报保留当日限额标记。 */coinsLimited?:true;/** 开场时不在胜利灵兽币时段。 */outsideWinWindow?:true;/** 斗法输了扣的灵兽币（v19 起），输的一方付 */fine?:number;
  /** A rescue (营救): the caught pet the attacker came for. */rescue?:string;
  /** 团体斗法（2026-12-11 宗主，lib/domain/pet-team-battle.ts）：双方阵容（attacker、defender 是两边打头阵的），打完每只的气血
   * （回血之前），哪几只上过场，全胜另加的灵兽币（算在 coins 里）。没有这一项的是单挑。 */
@@ -249,7 +249,7 @@ export type PetBattleLog={id:string;at:number;v:number;seed:number;attacker:PetB
  /** The 缚灵索 the winner threw after it, and how it went. */rope?:{/** taken: a 夺灵索 made the pet the winner's for good. */result:'caught'|'broke'|'ward'|'taken';chance:number;at:number;/** 团体斗法里捆的是对方哪一只 */petId?:string;/** Which of the three 缚灵索 (lib/domain/pet-capture-rules.ts); none before there were three. */kind?:string}};
 export type PetQuickenGift={packId:string;title:string;from:string;quantity:number;at:number;message?:string};
 /** 自己出招的斗法打到一半（2026-12-13）：开打时双方的样子和种子，种子不给页面看。 */
-export type PetManualBattle={id:string;at:number;/** 旧房间缺少该字段。 */winOpenAtStart?:boolean;targetId:string;attackers:PetBattleSide[];defenders:PetBattleSide[];seed:number;v:number;revenge?:true};
+export type PetManualBattle={id:string;at:number;/** 旧房间缺少该字段。 */winOpenAtStart?:boolean;targetId:string;attackers:PetBattleSide[];defenders:PetBattleSide[];seed:number;v:number;/** 斗法场地（v72），平地不存 */field?:import('./pet-fields').FieldId;revenge?:true};
 export type PetHolding={items:PetRecord[];
  /** 马德里当地周；仅保留本人最近一周的山海试炼通关和领奖回执。 */
  weeklyTrial?:{week:number;clearedAt:number;claimedAt?:number;rewardCoins?:number};

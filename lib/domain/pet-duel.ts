@@ -154,7 +154,7 @@ export function settlePetDuel(s:State,duelId:string,st:DuelState,now:number):Pet
   for(const p of late?[]:d.match?players:[players[0]]){const h=holding(p!);h.sorties=[...keepSorties(limitsOf(s),h.sorties,now),now];addTally(h,now,{sorties:1})}
  const log:PetDuelLog={id:d.id,at:now,size:d.size,players:[d.from,d.to],names:[players[0].name,players[1].name],
   pets:st.sides.map(side=>side.pets.map(x=>({petId:x.petId,kind:x.f.kind,stage:x.f.stage,level:x.f.level,name:x.name,hp:x.f.hp,max:x.f.max,end:x.hp}))) as PetDuelLog['pets'],
-  winner:won,reason:st.end.reason,coins,steps:st.steps};
+  winner:won,reason:st.end.reason,coins,...(st.field?{field:st.field}:{}),steps:st.steps};
  // booked under the winner's own account, as 出征 books it under the attacker's: the ledger only takes accounts as the actor
  // (until 2026-12-11 it said 'system:pet-duel', so every duel with 击倒灵兽币 failed to save and stayed 「开始了」)
  const payee=s.accounts.find(x=>x.playerId===players[won]!.id);

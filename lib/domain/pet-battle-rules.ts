@@ -15,6 +15,7 @@ import {darkChoice,darkFoxSince,darkFoxGiftSince,darkPower,darkSkills,darkStrike
 import {castMyth,isMyth,isMythMove,mythChoice,mythDefense,mythPower,mythSkills,observeMyth,trialPower,type MythMove,type MythState} from './pet-myths';
 import {pvpInitiativeSince,speedUnits} from './pet-initiative';
 import {isNature,petNatures,type NatureId} from './pet-natures';
+import {fieldAt,fieldBurn,fieldCooldown,fieldCrit,fieldDefense,fieldDodgeOdds,fieldGaleDodge,fieldInverts,fieldMiss,fieldSince,fieldStrike,fieldTick,type FieldId} from './pet-fields';
 
 /** 灵宠斗法 (docs/PET_BATTLE.md): the numbers and the fight itself. Shared by the server, which fights with a random seed
  * and stores only the seed and both pets as they were, and the client, which fights again from the same seed to play
@@ -32,7 +33,7 @@ export const levelStride={since:61,every:3,tenths:3} as const;
 export const tigerCrouch={since:64,ward:.2,power:1.5} as const;
 /** 樱冠六角：非首领战的直击按段触发透明，挡住越过阈值的伤害。 */
 export const clearStopSince=68;
-export const battleRulesVersion=Math.max(lion.since,xiongshuiSince,clearStopSince,stanceSince,tigerCrouch.since,shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxGiftSince,levelStride.since,nineArtsSince,moonPhase.since,pearl.upgrade);
+export const battleRulesVersion=Math.max(fieldSince,lion.since,xiongshuiSince,clearStopSince,stanceSince,tigerCrouch.since,shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxGiftSince,levelStride.since,nineArtsSince,moonPhase.since,pearl.upgrade);
 export const arceusStonePower=.85;
 /** 商店正式版按幼崽、成年、化形校准到老珍稀一档，演武试用新招保留演武数值。 */
 const shanhaiCollectionPower:Record<ShanhaiKind,readonly [number,number,number]>={
@@ -204,7 +205,7 @@ export const petBattleActionNames=['petPracticeStart','petBattle','petGuards','p
 /** The owner of the club's 羁押 controls: not a member's own action. */
 export const petCaptureAdminActions=['petCaptureSwitch','petCaptureFree'] as const;
 /** The owner's 斗法 tools: heal every member's pets at once, the potion prices, and the sortie limits. */
-export const petBattleAdminActions=['petBattleBan','petSkillDesign','petHealGrant','petReviveAll','petRevivePlayer','petPotionPrice','petBattleLimits','petBattleRewards','petBattleReset','petRaidStart','petRaidEdit','petRaidStop'] as const;
+export const petBattleAdminActions=['petBattleBan','petSkillDesign','petHealGrant','petReviveAll','petRevivePlayer','petPotionPrice','petBattleLimits','petBattleRewards','petBattleReset','petRaidStart','petRaidEdit','petRaidStop','petFields'] as const;
 export type FightStage=Exclude<PetStage,'egg'>;
 export const stageRank:Record<FightStage,number>={baby:0,adult:1,ascend:2};
 /** v42 按场上双方判断。仅保护尚未被越级的高品级一方，达到门槛后仍按原有技能和属性交手。 */
@@ -374,7 +375,7 @@ type ArceusPlate=Exclude<Element,'圣灵'>;
 const arceusPlates:readonly ArceusPlate[]=['土','风','火','水','雷'];
 export const plateName:Record<ArceusPlate,string>={土:'大地石板',风:'蓝天石板',火:'火球石板',水:'水滴石板',雷:'雷电石板'};
 type Combatant=Pick<Side,'f'|'plate'|'xs'>;
-const combatElements=(p:Combatant,v:number):readonly Element[]=>(v>=xiongshuiSince?xiongshuiDefend(p):undefined)??(v>=arceusPlateSince&&p.f.kind==='arceus'&&p.plate?[p.plate]:battleElementsOf(p.f.kind,v,p.f.practiceMyth));
+export const combatElements=(p:Combatant,v:number):readonly Element[]=>(v>=xiongshuiSince?xiongshuiDefend(p):undefined)??(v>=arceusPlateSince&&p.f.kind==='arceus'&&p.plate?[p.plate]:battleElementsOf(p.f.kind,v,p.f.practiceMyth));
 export function battleElementSteps(a:Combatant,b:Combatant,v:number){
  return elementMatchup(combatElements(a,v),combatElements(b,v),v);
 }
@@ -1096,7 +1097,7 @@ export type BattleHit={
 };
 /** What happened, step by step, for the replay. `hp` is both sides after the step. */
 export type BattleStep={plate?:ArceusPlate;round:number;by:0|1;move:SkillId;name:string;passive?:boolean;hits?:BattleHit[];
- heal?:number;/** `by` 透明中回的气血（v12） */clearHeal?:number;burn?:number;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;/** 被魅惑、神魂颠倒没出成招（v41，也记 stunned） */charmed?:boolean;foiled?:boolean;/** 这一方变透明了（v9） */clear?:0|1;hp:[number,number]};
+ heal?:number;/** `by` 透明中回的气血（v12） */clearHeal?:number;burn?:number;/** 场地的环境效果（v72，pet-fields.ts） */field?:FieldId;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;/** 被魅惑、神魂颠倒没出成招（v41，也记 stunned） */charmed?:boolean;foiled?:boolean;/** 这一方变透明了（v9） */clear?:0|1;hp:[number,number]};
 export type BattleResult={winner:0|1;rounds:number;hp:[number,number];knockout:boolean;steps:BattleStep[]};
 
 /** mulberry32: small, fast and the same everywhere. */
@@ -1476,8 +1477,8 @@ export function mirrorReturn(owner:Side,attacker:Side,v:number){
 }
 /** Fight it out: at most roundsAt(v) rounds; a pet with no 气血 left loses. If both stand at the end, the one
  * with the larger share of its 气血 wins, and nobody is knocked out. A tie goes to the side that was challenged. */
-export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersion,options?:{explainMisses?:boolean}):BattleResult{
- const protectedSide=gradeAdvantage(a,b,v);
+export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersion,options?:{explainMisses?:boolean;field?:FieldId}):BattleResult{
+ const protectedSide=gradeAdvantage(a,b,v),field=fieldAt(options?.field,v);
  const rand=seededRandom(seed),s:[ScrollSide,ScrollSide]=[side(a,v),side(b,v)],steps:BattleStep[]=[];
  const books=v>=nineArtsSince&&(carriesScroll(a,v)||carriesScroll(b,v)),stanced=v>=stanceSince;
  if(v>=turnOrderSince)for(const x of s)x.atk*=turnOrderTune[x.f.kind]?.[stageRank[x.f.stage]]??1;
@@ -1509,16 +1510,21 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   // 洞悉万物（v29 白泽）：闪避对它无效；五行减伤是否保留由规则版本决定
   const sees=isBaize(me.f,v);
   if(xiongshuiPin(foe))foe.dodge=false;
-  if(foe.dodge){foe.dodge=false;if(!sees&&(foe.dodgeOdds>=1||(opts.claw?opts.claw():rand())<foe.dodgeOdds)){
+  const odds=fieldDodgeOdds(field,foe.dodgeOdds);
+  if(foe.dodge){foe.dodge=false;if(!sees&&(odds>=1||(opts.claw?opts.claw():rand())<odds)){
    // 踏花无痕（v41 九尾）：躲开的那一下，攻击的一方中了幻影被魅惑
    if(!opts.claw&&isFeiyue(foe.f,v)&&charmable(me)&&!hasPuniSeal(me.f,'seal_purity',v)){me.charm=foxCharm.turns;return missed('dodge',true)}
    xiongshuiDodged(me,foe);return missed('dodge')}}
-  if((opts.claw?opts.claw():rand())<baseMissChance(v))return missed('accuracy');
-  let el=edgeFactor(strikeSteps(me,foe,opts.move,v),elementEdge);if((opts.noWeak||baizeIgnoresElementWeakness(me.f,v))&&el<1)el=1;
-  const atk=me.atk*xiongshuiAttack(me,foe)*arceusRenewalAttack(me,v)*(me.f.boost??1)*(me.weak?0.8:1)*(opts.claw?1:xiongshuiUnload(foe,consumeHitCharge(me,v,echo)))*liftFactor(me.f,foe.f,v),def=opts.ignoreDef?0:foe.def*xiongshuiDefense(foe,opts)*(opts.atlas?1-atlasPierce(me):1)*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,v);
+  // 青冥风谷（v72）：风系另有一次闪避，只有这块场地才掷骰
+  const gale=sees?0:fieldGaleDodge(field,combatElements(foe,v));
+  if(gale&&(opts.claw?opts.claw():rand())<gale)return missed('dodge');
+  if((opts.claw?opts.claw():rand())<fieldMiss(field,baseMissChance(v)))return missed('accuracy');
+  let el=edgeFactor((fieldInverts(field)?-1:1)*strikeSteps(me,foe,opts.move,v),elementEdge);if((opts.noWeak||baizeIgnoresElementWeakness(me.f,v))&&el<1)el=1;
+  const atk=me.atk*xiongshuiAttack(me,foe)*arceusRenewalAttack(me,v)*(me.f.boost??1)*(me.weak?0.8:1)*(opts.claw?1:xiongshuiUnload(foe,consumeHitCharge(me,v,echo)))*liftFactor(me.f,foe.f,v),def=opts.ignoreDef?0:foe.def*xiongshuiDefense(foe,opts)*(opts.atlas?1-atlasPierce(me):1)*(foe.armor?1.4:1)*fieldDefense(field)*liftFactor(foe.f,me.f,v);
   // defence takes a share off rather than a fixed amount, so a small edge in numbers stays a small edge
   let dmg=atk*mult*(0.7+(opts.claw?opts.claw():rand())*0.6)*el*levelGap(baizeLevel(me.f,foe.f,v),baizeLevel(foe.f,me.f,v),v)*10/(10+def*defenseScale(foe.f.level,v)*0.5);
-  const crit=!opts.claw&&rand()<(opts.crit??critRule.base)+me.critUp&&xiongshuiUnload(foe,critRule.mult)>1;if(crit)dmg*=critRule.mult;
+  const crit=!opts.claw&&rand()<(opts.crit??critRule.base)+me.critUp+fieldCrit(field)&&xiongshuiUnload(foe,critRule.mult)>1;if(crit)dmg*=critRule.mult;
+  if(field!=='plain')dmg*=fieldStrike(field,opts.move?strikeElements(me,opts.move,v):[],combatElements(foe,v));
   if(v>=shanhaiCollectionSince&&isTrialKind(foe.f.kind)&&foe.myth)dmg*=mythDefense(foe);
   if(me.pearls?.stored)dmg=releasePearl(me,dmg,opts,echo);
   const beforeWard=dmg;
@@ -1580,7 +1586,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const drained=charmTakes(me,foe,rand);
   if(drained!==undefined){step.stunned=true;step.charmed=true;step.note=charmNote(drained);step.hp=hp();reportPearl?.(step);steps.push(step);return}
   const crouched=me.tiger==='ready';xiongshuiStart(me,foe);
-  if(move.cd)me.cd[move.id]=move.cd;
+  if(move.cd)me.cd[move.id]=fieldCooldown(field,move.cd,isArt(move.id));
   const hits:NonNullable<BattleStep['hits']>=[];
   const lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv,v,me.f.kind,me.f.stage):undefined;
   const effect=skillEffectId(move.id);
@@ -1719,9 +1725,25 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   for(const i of [0,1] as const){
    const me=s[i];
    if(me.burn&&me.clear)me.burn--;
-   else if(me.burn&&me.hp>0&&!over()){const burn=stanced?stanceBurn(me,Math.max(1,Math.round(bodyOf(me.f)*0.05))):Math.max(1,Math.round(bodyOf(me.f)*0.05));me.hp=Math.max(0,me.hp-burn);me.burn--;const poison=me.burnBy==='coil',step:BattleStep={round,by:(1-i) as 0|1,move:poison?'coil':'spark',name:poison?'中毒':'灼烧',burn,hp:hp()};fall(i,step);step.hp=hp();steps.push(step)}
+   else if(me.burn&&me.hp>0&&!over()){const tick=Math.max(1,Math.round(bodyOf(me.f)*0.05*fieldBurn(field))),burn=stanced?stanceBurn(me,tick):tick;me.hp=Math.max(0,me.hp-burn);me.burn--;const poison=me.burnBy==='coil',step:BattleStep={round,by:(1-i) as 0|1,move:poison?'coil':'spark',name:poison?'中毒':'灼烧',burn,hp:hp()};fall(i,step);step.hp=hp();steps.push(step)}
    for(const k of Object.keys(me.cd) as SkillId[])if(me.cd[k])me.cd[k]!--;
    if(!turns){if(me.guard)me.guard--;if(me.armor)me.armor--}if(me.weak)me.weak--;if(me.slow)me.slow--;if(me.clear)me.clear--;if(me.wilt)me.wilt--;
+  }
+  if(field!=='plain'&&!over()){
+   // 场地的环境效果（v72）：先按回合结束时的气血比例定谁落后，再依次结算
+   const share=(i:0|1)=>s[i].hp/s[i].f.max,low=[share(0)<share(1),share(1)<share(0)];
+   for(const i of [0,1] as const){
+    const me=s[i];if(over()||me.hp<=0)continue;
+    const tick=fieldTick(field,combatElements(me,v),round,bodyOf(me.f),low[i]);if(!tick)continue;
+    if(tick.damage){
+     if(me.clear)continue;
+     me.hp=Math.max(0,me.hp-tick.damage);
+     const step:BattleStep={round,by:(1-i) as 0|1,move:'spark',name:tick.name,burn:tick.damage,field,hp:hp()};fall(i,step);step.hp=hp();steps.push(step);
+    }else if(tick.heal&&me.hp<me.f.max){
+     const before=me.hp;me.hp=Math.min(me.f.max,me.hp+tick.heal);
+     steps.push({round,by:i,move:'basic',name:tick.name,passive:true,heal:me.hp-before,field,hp:hp()});
+    }
+   }
   }
   if(!over())for(const i of [0,1] as const){if(over())break;puniTurnEnd(s[i],s[1-i as 0|1],v,rand,e=>passive(i,e))}
  }

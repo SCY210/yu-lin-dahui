@@ -6,7 +6,21 @@
 <title>斗法</title>
 <style>html,body{margin:0;height:100%;overflow:hidden}
 body{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 120' preserveAspectRatio='none'%3E%3Cpath d='M0 120V70l30-18 26 14 34-34 30 24 22-12 40 30 34-40 38 28 26-16 44 30 30-20 46 26v38z' fill='%23628f8c' fill-opacity='.42'/%3E%3Cpath d='M0 120V92l42-20 30 12 40-22 46 26 38-14 44 20 40-24 36 18 40-12 44 18v26z' fill='%237aa39b' fill-opacity='.55'/%3E%3C/svg%3E") center 58%/100% 42% no-repeat,radial-gradient(90% 55% at 50% 100%,#fff1cf 0%,rgba(255,241,207,0) 70%),radial-gradient(60% 40% at 78% 8%,rgba(255,250,228,.75) 0%,rgba(255,250,228,0) 70%),linear-gradient(#78aeb0 0%,#a8cdc4 42%,#e3e6cf 72%,#f2e3c3 100%)}
-canvas{display:block;width:100%;height:100%}</style>
+canvas{display:block;width:100%;height:100%}
+/* 斗法场地（v72，lib/domain/pet-fields.ts）：只换天色，擂台和灵宠不变 */
+html[data-field=lava] body{background:radial-gradient(90% 55% at 50% 100%,#ffb36b 0%,rgba(255,140,60,0) 70%),linear-gradient(#3b0f0a 0%,#8a2a12 45%,#e0662a 78%,#f6a24a 100%)}
+html[data-field=tide] body{background:radial-gradient(90% 55% at 50% 100%,#d9f6ff 0%,rgba(217,246,255,0) 70%),linear-gradient(#1d5d86 0%,#3d9bc4 45%,#8fd3e6 75%,#d7f1f2 100%)}
+html[data-field=thunder] body{background:radial-gradient(60% 40% at 60% 10%,rgba(200,180,255,.55) 0%,rgba(200,180,255,0) 70%),linear-gradient(#1a1540 0%,#3b2f7a 45%,#6d63a8 75%,#a9a2c8 100%)}
+html[data-field=gale] body{background:radial-gradient(90% 55% at 50% 100%,#efffe9 0%,rgba(239,255,233,0) 70%),linear-gradient(#5aa58b 0%,#8fcfae 45%,#cfe9cf 75%,#eef5df 100%)}
+html[data-field=earth] body{background:radial-gradient(90% 55% at 50% 100%,#f7e2b5 0%,rgba(247,226,181,0) 70%),linear-gradient(#8a6a3c 0%,#b8935a 45%,#dcc08a 75%,#efdcb2 100%)}
+html[data-field=battlefield] body{background:radial-gradient(70% 45% at 30% 12%,rgba(255,120,90,.45) 0%,rgba(255,120,90,0) 70%),linear-gradient(#3a1d1a 0%,#6e3a2c 45%,#a8735a 75%,#d6b493 100%)}
+html[data-field=mist] body{background:radial-gradient(100% 70% at 50% 60%,rgba(255,255,255,.75) 0%,rgba(255,255,255,0) 75%),linear-gradient(#7e9196 0%,#a9b8b9 45%,#cdd6d2 75%,#e4e8e2 100%)}
+html[data-field=leyline] body{background:radial-gradient(90% 55% at 50% 100%,#c9fff0 0%,rgba(201,255,240,0) 70%),linear-gradient(#1f6f66 0%,#45a89a 45%,#9fdcc9 75%,#e4f6e8 100%)}
+html[data-field=moonlit] body{background:radial-gradient(22% 26% at 76% 16%,#fffbe6 0%,rgba(255,251,230,.5) 45%,rgba(255,251,230,0) 70%),linear-gradient(#141a3d 0%,#2c3672 45%,#5a64a0 75%,#9ba3c9 100%)}
+html[data-field=chaos] body{background:conic-gradient(from 0deg at 50% 40%,rgba(255,90,60,.35),rgba(60,160,255,.35),rgba(255,220,80,.35),rgba(90,220,140,.35),rgba(200,120,255,.35),rgba(255,90,60,.35)),linear-gradient(#2b1240 0%,#5b2a73 50%,#a57bb0 100%)}
+html[data-field=tribulation] body{background:radial-gradient(50% 35% at 50% 0%,rgba(255,236,140,.7) 0%,rgba(255,236,140,0) 70%),linear-gradient(#141214 0%,#3a3328 45%,#6e6146 75%,#a8977a 100%)}
+</style>
+<script>(function(){var f=new URLSearchParams(location.search).get('field');if(/^(lava|tide|thunder|gale|earth|battlefield|mist|leyline|moonlit|chaos|tribulation)$/.test(f||''))document.documentElement.dataset.field=f;})();</script>
 </head>
 <body>
 <canvas id="c"></canvas>

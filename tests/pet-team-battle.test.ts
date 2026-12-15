@@ -45,7 +45,7 @@ test('团体斗法：2–3 只对同样只数，一次出征；奖励和惩罚�
  assert.ok(log.team);assert.equal(log.team.attackers.length,3);assert.equal(log.team.defenders.length,3);
  assert.equal(log.attacker.petId,b[0].id);assert.equal(log.defender.petId,c[0].id);
  // the replay fights it again the same way
- const again=teamFight(log.team.attackers,log.team.defenders,log.seed,log.v);
+ const again=teamFight(log.team.attackers,log.team.defenders,log.seed,log.v,log.field);
  assert.deepEqual([again.sides[0].pets.map(x=>x.hp),again.sides[1].pets.map(x=>x.hp)],log.team.ends);
  assert.deepEqual([teamPlayed(again,0),teamPlayed(again,1)],log.team.played);
  assert.equal(log.winner,0,'three ascended against three babies');

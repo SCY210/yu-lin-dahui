@@ -29,6 +29,8 @@ import {useDialogHistory} from '../lib/client/club-navigation-react';
 import {PetMark} from './pet-mark';
 import {BattleSpeed,DuelStage} from './pet-duel-stage';
 import './pet-duel.css';
+import {FieldLean} from './pet-field';
+import {combatElements} from '../lib/domain/pet-battle-rules';
 
 /** 灵宠约战的对战房间 (docs/PET_DUEL.md, lib/pet-duel-room.ts): get a ticket, join the room by WebSocket, then pick the pets,
  * take turns and see how it ends. The room decides everything; this only shows what it sends and passes on the choices. */
@@ -174,7 +176,7 @@ export function Fight({view,left,send,onClose,battle=false,practice}:FightProps)
      <b>{bookFull(me)&&!cd?(breaksAtlas(me,s.id,st.bv)||s.id==='plume'?'破妄·':s.id==='cry'?'回春·':''):''}{s.name}{st.bv>=7&&skillLevelOf(me.f,s.id,st.bv)>1?` Lv.${skillLevelOf(me.f,s.id,st.bv)}`:''}{cd?` · 冷却 ${cd}`:''}</b>{hint&&<small className="pd-myth">{hint}</small>}{st.bv>=moveElementSince&&<small className="pd-el">{moveTag(me,foe,s.id,st.bv)}{stanceTag(s.id,st)}</small>}<small>{boosted?'平时：':''}{s.effect}</small></button>})}
    </div>}
    {!practice?.auto&&myTurn&&!playing&&mine.pets.length>1&&<div className="pd-switch">{mine.pets.map((p,k)=>k!==mine.active&&p.hp>0&&<button key={k} type="button" className="ghost" onClick={()=>move({type:'switch',to:k})}>
-    {choosing?'派':'换上'}{p.name||label(p.f.kind)}（{p.hp}/{p.f.max}）</button>)}</div>}
+    {choosing?'派':'换上'}{p.name||label(p.f.kind)}（{p.hp}/{p.f.max}）<FieldLean field={st.field} v={st.bv} elements={combatElements(p,st.bv)}/></button>)}</div>}
   </>}
   <ol className="pd-log">{lines.map(l=><li key={l.n}>{l.text}</li>)}</ol>
   </div>

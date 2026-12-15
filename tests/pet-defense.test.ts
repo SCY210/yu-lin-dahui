@@ -33,7 +33,7 @@ test('所有人的防御都按原值（2026-12-11 起去掉宗主和副宗主守
  const log=petBattle(s,owner,input,now,()=>0.5);
  assert.equal(log.v,battleRulesVersion);assert.ok(battleRulesVersion>=49);
  assert.equal(log.attacker.defense,petDefense('fire','adult',30),'宗主出征按原值');assert.equal(log.defender.defense,petDefense('fire','adult',30),'副宗主守家也按原值');
- const result=fight(log.attacker,log.defender,log.seed,log.v);
+ const result=fight(log.attacker,log.defender,log.seed,log.v,{field:log.field});
  assert.equal(result.winner,log.winner);assert.equal(result.knockout,log.knockout);
  const r=result;assert.deepEqual(r.hp.map((h:number,i:number)=>i===r.winner?winnerHp(i as 0|1,[log.attacker.hp,log.defender.hp][i],h,[log.attacker.max,log.defender.max][i]):h),[s.players[0].pets!.items[0].fight!.hp,s.players[1].pets!.items[0].fight!.hp]);
  // the 宗主 defending is the same as anyone

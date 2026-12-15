@@ -28,7 +28,7 @@ async function prepare(userId:string,input:Input){
   const me=s.players.find(p=>p.id===playerId),m=me?.pets?.manual;
   if(!me||!m||m.id!==input.battleId)throw new RequestError('这场斗法已经打完了',404);
   const names=[me.name,s.players.find(p=>p.id===m.targetId)?.name??''];
-  return {kind:'battle' as const,id:'battle:'+m.id,payload:{battleId:m.id,playerId:me.id,names,attackers:m.attackers,defenders:m.defenders,seed:m.seed,v:m.v}};
+  return {kind:'battle' as const,id:'battle:'+m.id,payload:{battleId:m.id,playerId:me.id,names,attackers:m.attackers,defenders:m.defenders,seed:m.seed,v:m.v,...(m.field?{field:m.field}:{})}};
  }
  const d=duelsOf(s).find(x=>x.id===input.duelId);
  if(!d||!playerId||(d.from!==playerId&&d.to!==playerId))throw new RequestError('没有这场约战',404);
