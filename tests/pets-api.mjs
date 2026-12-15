@@ -115,7 +115,7 @@ try{
  r=await post('member1','petBattle',battlePayload);assert.equal(r.status,200,await r.clone().text());
  const afterBattle=await api.load(),savedBattle=afterBattle.players.find(x=>x.id==='p1').pets.battles[0];
  assert.equal(savedBattle.v,api.battleRulesVersion);assert.equal(savedBattle.attacker.defense,api.petDefense('fire','adult',99));assert.equal(savedBattle.defender.defense,api.petDefense('fire','adult',60),'the 宗主 defending: no doubling (2026-12-11)');
- const replay=api.fight(savedBattle.attacker,savedBattle.defender,savedBattle.seed,savedBattle.v);assert.equal(replay.winner,savedBattle.winner);
+ const replay=api.fight(savedBattle.attacker,savedBattle.defender,savedBattle.seed,savedBattle.v,{field:savedBattle.field});assert.equal(replay.winner,savedBattle.winner);
 // v19: a win over a lower level brings less back (Lv.99 over Lv.60: nothing)
 const sides=[savedBattle.attacker,savedBattle.defender],share=api.rewardShare(sides[replay.winner],sides[1-replay.winner],savedBattle.v);
 const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.attacker.hp,savedBattle.defender.hp][i],h,[savedBattle.attacker.max,savedBattle.defender.max][i],share):h);
@@ -187,7 +187,7 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
  assert.equal((await readCap('member1')).items.find(x=>x.id===candidate.id).level,100);
  stored=await api.load();assert.equal(by('p1',candidate.id).affinity,api.affinityFor(100,'fire'));
  assert.deepEqual(pocket('p1').battles[0],savedBattle);
- assert.equal(api.fight(savedBattle.attacker,savedBattle.defender,savedBattle.seed,savedBattle.v).winner,savedBattle.winner);
+ assert.equal(api.fight(savedBattle.attacker,savedBattle.defender,savedBattle.seed,savedBattle.v,{field:savedBattle.field}).winner,savedBattle.winner);
  // Restore separate fixtures so later independent tests do not acquire a new carry target.
  const restore=pocket('p1');
  restore.items=restore.items.filter(x=>x.id!==spare.id);
@@ -444,7 +444,7 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
   r=await post('member7','petBattle',{targetId:'p6',petId:leadEgg.id});assert.equal(r.status,200,await r.clone().text());
   const log=(await api.load()).players[7].pets.battles[0];
   assert.equal(log.attacker.kind,'qinglong');assert.ok(log.v>=54);
-  const trace=api.fight(log.attacker,log.defender,log.seed,log.v);
+  const trace=api.fight(log.attacker,log.defender,log.seed,log.v,{field:log.field});
   assert.ok(trace.steps.some(x=>x.by===0&&x.hits?.some(h=>h.damage>0)));
   console.log('PASS 山海灵蛋：十三种、200 羽币常驻、不影响旧池、重试只扣一次、孵化和正式出战');
   // 同一虚构玩家拥有两只烛龙，旧秘术资格不串到另一只。
@@ -488,7 +488,7 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
   const live=(await api.load()).players[7].pets.battles[0];
   assert.ok(live.v>=api.shanhaiWaterSince);assert.equal(live.attacker.kind,'zhulong');assert.equal(live.defender.kind,'zhuque');
   assert.deepEqual(live.attacker.arts,['sanmei','xuanbing']);assert.equal(live.attacker.skills.sanmei,4);
-  assert.equal(api.fight(live.attacker,live.defender,live.seed,live.v).winner,live.winner);
+  assert.equal(api.fight(live.attacker,live.defender,live.seed,live.v,{field:live.field}).winner,live.winner);
   console.log('PASS 正式烛龙同属性喂蛋、秘术学习、旧三昧按只保留、携带和自动斗法回放');
  }
  // 九卷只用原悟道丹和自己的灵宠；实走鉴权、同请求重试、持久化、换招、结算和回放。
@@ -539,7 +539,7 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
    await call('petBattle',{targetId:'p2'});
    const live=(await read()).battles[0];
    assert.ok(live.v>=62);assert.deepEqual(live.attacker.arts,['scrollWave','scrollSand']);
-   const replay=api.fight(live.attacker,live.defender,live.seed,live.v);
+   const replay=api.fight(live.attacker,live.defender,live.seed,live.v,{field:live.field});
    assert.equal(replay.winner,live.winner);
    assert.deepEqual((await learning()).pets.earth,view.pets.earth);
    console.log('PASS 九卷：本人权限、丹耗、幂等、五行、库存、御势互斥、重新读取、自动斗法与回放');
@@ -628,7 +628,7 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
     assert.equal(battle.attacker.kind,type);assert.deepEqual(battle.attacker.moves,moves);
     if(fox)assert.ok(battle.v>=60);
     if(cat)assert.ok(battle.v>=66);
-    assert.equal(api.fight(battle.attacker,battle.defender,battle.seed,battle.v).winner,battle.winner);
+    assert.equal(api.fight(battle.attacker,battle.defender,battle.seed,battle.v,{field:battle.field}).winner,battle.winner);
     await act('owner','petGiftRevoke',{playerId:'p1',petId:eggs[1].id});
     assert.equal((await petsOf('member1')).eggs.length,0);
     assert.equal(received(await api.load(),'p1').length,1);
