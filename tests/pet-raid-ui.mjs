@@ -156,12 +156,14 @@ await act(async()=>r.unmount());
  r=await show(2,false,late+25*60000);has(r,'凿齿 · 挺矛','后换成举盾');await act(async()=>r.unmount());
  // 猰貐：半血以下噬人
  goTo(3,late);raid.bosses[3].hp=Math.floor(raid.bosses[3].max*0.4);r=await show(2,false,late);has(r,'猰貐 · 噬人','噬人中');await act(async()=>r.unmount());
- // 九婴：还剩 6 首，3 个头显示被斩，下一次长头的倒计时；横幅写剩几首
+ // 九婴：还剩 6 首，3 个头显示被斩；不再长头（2026-12-15 用户），九婴倒下活动就结束；横幅写剩几首
  goTo(5,late);const lead=raid.bosses[5];lead.hp=Math.floor(lead.max*6/9)-1;raid.jy={mark:late-10*60000};
- r=await show(2,false,late);has(r,'还剩 6 / 9 首','吐息：','长头倒计时：');
+ r=await show(2,false,late,items);has(r,'还剩 6 / 9 首','吐息：','斩下的头不会再长回来','九婴倒下活动就结束');assert.ok(!text(r.toJSON()).includes('长头倒计时'));
+ // 金乌和九婴同时出场：金乌一张卡和射日伤害榜，出手处可以选打九婴或射日
+ has(r,'射日 · 金乌','和九婴同时出场','射日伤害榜','还没有人射日','打九婴 · 2 只','射日 · 打金乌');
  assert.equal(r.root.findAll(n=>n.type==='li'&&String(n.props.className).startsWith('cut')).length,3);
  assert.equal(r.root.findAll(n=>n.type==='li'&&String(n.props.className).startsWith('up')).length,6);await act(async()=>r.unmount());
- b=await banner(2,late);assert.ok(text(b.toJSON()).includes('九婴 剩 6 首'));await act(async()=>b.unmount());
+ b=await banner(2,late);{const t=text(b.toJSON());assert.ok(t.includes('九婴 剩 6 首')&&t.includes('金乌同时当空可射日'),t)}await act(async()=>b.unmount());
  // 阶段奖励记录和抽签结果
  raid.stageRewards=[{stage:0,at:late-5*3600000,coins:30,players:['p1','p2'],eggs:[{playerId:'p1',kind:'turtle',petId:'x'}]}];
  // 射日：没有血条，射日伤害榜

@@ -161,13 +161,12 @@ export function weightedDraw(entries:readonly {id:string;w:number}[],count:numbe
 
 /** 第 i 关从什么时候开始：第一关是活动开始，之后是上一关首领倒下那一刻（凿齿的姿态、九婴的长头都从这里算） */
 export const stageStartOf=(r:{at:number;bosses:readonly {downAt?:number}[]},i:number)=>i<=0?r.at:r.bosses[i-1]?.downAt??r.at;
-/** 九婴活动按时间变的（实时条件读取的边界，lib/club-read-cache.ts）：结束时间、潮汐换属性、羿弓窗口结束、凿齿换姿态、九婴下一次长头 */
+/** 九婴活动按时间变的（实时条件读取的边界，lib/club-read-cache.ts）：结束时间、潮汐换属性、羿弓窗口结束、凿齿换姿态（九婴不再长头，2026-12-15） */
 export function raidClockAt(r:{at:number;endAt:number;stage:number;event?:string;seed?:number;wonAt?:number;stoppedAt?:number;tune?:Partial<JiuyingTune>;
  bosses:readonly {mech?:string;downAt?:number;hp:number;max:number}[];bow?:{fired:readonly {until:number}[]};jy?:{mark:number}},now:number):number[]{
  if(r.event!=='jiuying'||r.wonAt||r.stoppedAt!==undefined)return [];
  const t=tuneOf(r),b=r.bosses[r.stage],out=[r.endAt,tideAt(r.seed??0,r.at,now).next];
  const bow=r.bow?.fired[r.bow.fired.length-1];if(bow)out.push(bow.until);
  if(b?.mech==='zaochi')out.push(zaochiPhase(stageStartOf(r,r.stage),now,t.shieldMinutes).next);
- if(b?.mech==='jiuying'&&b.downAt===undefined&&r.jy&&b.hp<b.max){const every=Math.max(1,t.regrowMinutes)*minute;out.push(r.jy.mark+every*(Math.floor(Math.max(0,now-r.jy.mark)/every)+1))}
  return out;
 }

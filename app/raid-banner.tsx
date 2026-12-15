@@ -31,7 +31,7 @@ export default function RaidBanner({raid:view,name,onOpen}:{raid:RaidView|undefi
  }else{
  const lead=r.bosses.at(-1)?.name??'白泽';
  if(r.on&&now<r.endAt){
-  const b=r.bosses[r.stage],hp=raidProject(b.hp,b.max,r.live as RaidGo[],now).hp,ms=r.endAt-now,h=Math.floor(ms/3600000),m=Math.ceil(ms%3600000/60000);
+  const b=r.bosses[r.stage],hp=raidProject(b.hp,b.max,r.live.filter(g=>g.stage===r.stage) as RaidGo[],now).hp,ms=r.endAt-now,h=Math.floor(ms/3600000),m=Math.ceil(ms%3600000/60000);
   text=`${lead}降临昆仑！全宗门同心共斗首领，伤害排名领${lead}灵蛋 · 现在：${b.role} ${b.name} 剩 ${Math.max(1,Math.ceil(hp/b.max*100))}% · 还剩 ${h?`${h} 小时 ${m} 分`:`${m} 分钟`} · 点此参战`;
  }else if(r.wonAt&&now-r.wonAt<86400000&&!hidden){
   const top=r.prizes?.[0];
@@ -51,11 +51,11 @@ function jiuyingText(r:Raid,now:number,name:(id:string)=>string):{text:string;bo
  const j=r.jiuying!;
  if(r.on&&now<r.endAt){
   const b=r.bosses[r.stage];if(!b)return null;
-  const hp=raidProject(b.hp,b.max,r.live as RaidGo[],now,undefined,{endless:!!b.endless,regrow:j.regrow??undefined}).hp,pct=Math.max(1,Math.ceil(hp/b.max*100));
+  const hp=raidProject(b.hp,b.max,r.live.filter(g=>g.stage===r.stage) as RaidGo[],now,undefined,{endless:!!b.endless}).hp,pct=Math.max(1,Math.ceil(hp/b.max*100));
   const boss=b.endless?`射日：${b.name}当空，比射日伤害`:b.mech==='jiuying'?`${b.name} 剩 ${headsOf(hp,b.max)} 首（${pct}%）`:`${b.role} ${b.name} 剩 ${pct}%`;
   const on=j.bow.until!==null&&j.bow.until>now;
   const bowText=on?`羿弓开弦！还剩 ${span(j.bow.until!-now)}，全员伤害 ×${j.bow.mult}${j.bow.lastByName?`（${j.bow.lastByName}拉满了弓）`:''}，速来出手`:`羿弓蓄力 ${j.bow.charge}/${j.bow.need} 人`;
-  const parts=[`现在：${boss}`,`潮汐弱点 ${j.tide.element} 系`,...(on?[]:[bowText]),`还剩 ${span(r.endAt-now)}`,'点此参战'];
+  const parts=[`现在：${boss}${j.sunOpen?'，金乌同时当空可射日':''}`,`潮汐弱点 ${j.tide.element} 系`,...(on?[]:[bowText]),`还剩 ${span(r.endAt-now)}`,'点此参战'];
   return {text:on?`${bowText} · ${parts.join(' · ')}`:`凶水滔天，随羿除害！${parts.join(' · ')}`,bow:on};
  }
  if(r.wonAt&&now-r.wonAt<86400000){

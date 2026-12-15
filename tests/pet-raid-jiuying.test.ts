@@ -6,8 +6,8 @@ import {affinityFor} from '../lib/domain/pet-catalog';
 import {appendPetLedger,petCoinBalance} from '../lib/domain/treasure-ledger';
 import {kunlunEggOpen} from '../lib/domain/pets';
 import {advancePetRaid,advanceRaid,fengxiGuard,meritFloors,petRaidEdit,petRaidHit,petRaidStart,petRaidStop,petRaidView,raidDue,raidRanking,type PetRaid} from '../lib/domain/pet-raid';
-import {bossFighter,raidFight,raidProject,raidRulesVersion,raidTimeline,timelineOf,type RaidBossFighter,type RaidFighter} from '../lib/domain/pet-raid-rules';
-import {breathOf,edgeByRank,headSegment,headsOf,jiuyingHeads,jiuyingKind,jiuyingStandIns,jiuyingStages,meritOf,raidClockAt,rosterPower,raidDay,raidHour,regrowUntil,seedOf,teamPower,tideAt,tuneOf,weightedDraw,zaochiPhase} from '../lib/domain/pet-raid-events';
+import {bossFighter,raidFight,raidRulesVersion,raidTimeline,timelineOf,type RaidBossFighter,type RaidFighter} from '../lib/domain/pet-raid-rules';
+import {breathOf,edgeByRank,headSegment,headsOf,jiuyingHeads,jiuyingKind,jiuyingStandIns,jiuyingStages,meritOf,raidClockAt,rosterPower,raidDay,raidHour,seedOf,teamPower,tideAt,tuneOf,weightedDraw,zaochiPhase} from '../lib/domain/pet-raid-events';
 import {petDefense,petMaxHp} from '../lib/domain/pet-battle-rules';
 
 // 凶水 · 九婴（docs/PET_RAID.md，2026-12-15 宗主）。新灵宠还没进图鉴，首领和灵蛋都是占位灵宠（jiuyingStandIns）。
@@ -28,6 +28,8 @@ const acct=(s:State,i:number)=>s.accounts[i];
 /** 每日特攻默认关掉，免得别的测试的倍数被它带偏；专门的测试里再打开 */
 const start=(s:State,at=now)=>{const r=petRaidStart(s,acct(s,0),{event:'jiuying',endAt:end},at);r.seed=12345;r.tune={featCount:0};return r};
 const hit=(s:State,i:number,at=now,petIds=[`p${i}-0`,`p${i}-1`,`p${i}-2`])=>petRaidHit(s,acct(s,i),{petIds,expectedPrice:s.settings.petRaid!.price,requestId:crypto.randomUUID()},at,()=>0.37);
+/** 射金乌（和九婴同时出场） */
+const sunHit=(s:State,i:number,at=now)=>petRaidHit(s,acct(s,i),{petIds:[`p${i}-0`,`p${i}-1`,`p${i}-2`],expectedPrice:s.settings.petRaid!.price,requestId:crypto.randomUUID(),sun:true},at,()=>0.37);
 const heal=(s:State,i:number)=>s.players[i].pets!.items.forEach(p=>{delete p.fight;delete p.wounds;delete p.raidUntil});
 /** 把前几关都放倒，直接打第 stage 关（和昆仑的测试一样直接改存档） */
 function skipTo(r:PetRaid,stage:number,at:number){r.stage=stage;r.bosses.slice(0,stage).forEach((b,i)=>{b.hp=0;b.downAt=at-(stage-i)})}
@@ -179,20 +181,14 @@ test('九婴九首：九段血条，水火两系；吐息按剩下的头多数�
  assert.ok(cut>0,'斩头有提示');assert.ok(breaths>0);
 });
 
-test('九婴长头：全宗 30 分钟没人斩下新头就长回一个头；服务器、手机和 raidDue 一致；斩下新头重新计时',()=>{
+test('九婴不再长头（2026-12-15 用户）：多久没人斩头也不回血；raidDue 不为长头存档；页面没有长头倒计时',()=>{
  const s=fixture(),r=start(s),t0=now+2*hour;skipTo(r,5,t0);r.jy={mark:t0};
- const b=r.bosses[5],seg=headSegment(b.max);b.hp=b.max-2*seg-100;
- assert.equal(raidDue(r,t0+29*minute),false);assert.equal(raidDue(r,t0+30*minute),true);
- const projected=raidProject(b.hp,b.max,[],t0+61*minute,undefined,{regrow:{mark:t0,minutes:30}}).hp;
- assert.equal(advancePetRaid(s,t0+61*minute),true);
- assert.equal(b.hp,b.max-100,'两次各回一段');assert.equal(projected,b.hp,'手机算的一样');assert.equal(r.jy.mark,t0+60*minute);
- assert.equal(regrowUntil(b.max,b.max,0,10*hour,30).grew,0,'满了不长');
- b.hp=b.max;assert.equal(raidDue(r,t0+5*hour),false,'满血不用存');
- // 有人斩下新头：从那一刻重新计时
- b.hp=headSegment(b.max)*8+1;const go=hit(s,1,t0+62*minute);
- const first=timelineOf(go).events.find(e=>e.delta>0)!;
- advanceRaid(s,r,first.t,'a0');assert.equal(headsOf(b.hp,b.max),8);assert.equal(r.jy.mark,first.t);
- const v=petRaidView(s,acct(s,2),first.t).raid!.jiuying!;assert.equal(v.heads!.alive,8);assert.deepEqual(v.regrow,{mark:first.t,minutes:30});
+ const b=r.bosses[5],seg=headSegment(b.max);b.hp=b.max-2*seg-100;const before=b.hp;
+ assert.equal(raidDue(r,t0+5*hour),false,'没人在打：不用存');
+ advancePetRaid(s,t0+5*hour);assert.equal(b.hp,before,'五个小时也不长头');
+ assert.deepEqual(raidClockAt(r,t0+hour).length,2,'只剩结束时间和潮汐两个时刻');
+ const v=petRaidView(s,acct(s,2),t0+5*hour).raid!.jiuying!;assert.equal(v.heads!.alive,headsOf(before,b.max));
+ assert.equal('regrow' in v,false);assert.equal('regrowAt' in v.heads!,false);
 });
 
 test('凶水潮汐：每小时换一次弱点属性，和上一小时不同；那一系的招式伤害 ×1.5，记在这一场上',()=>{
@@ -278,21 +274,28 @@ test('功勋里程碑：每个只发一次，第一个另发天狗灵蛋（占�
  assert.deepEqual(petRaidView(s,acct(s,1),t).raid!.jiuying!.mine.milestones.map(x=>x.got),[true,true,false]);
 });
 
-test('射日：九婴倒下开启，金乌没有血条、比伤害；结束时间到按功勋结算，九婴、五害、金乌灵蛋照规则发，抽签可复现',()=>{
- const s=fixture(9),r=start(s),t0=now+hour;skipTo(r,5,t0);r.jy={mark:t0};
+test('射日（2026-12-15 用户：同时打，九婴没了就结束）：九婴在场时能选射金乌；金乌不扣气血、不扣九婴；九婴倒下马上结算，射金乌的一起收尾',()=>{
+ const s=fixture(9),r=start(s),t0=now+hour;
+ // 五害那几关还不能射日
+ assert.throws(()=>sunHit(s,1,now),/一起出场/);
+ skipTo(r,5,t0);r.jy={mark:t0};
  // 先有功勋：每人打几场九婴
  let t=t0;for(let i=1;i<9;i++){r.bosses[5].hp=r.bosses[5].max;const go=hit(s,i,t);t=go.end+1;advancePetRaid(s,t);heal(s,i)}
- r.bosses[5].hp=1;const kill=hit(s,1,t),fell=timelineOf(kill).events.find(e=>e.delta>0)!.t;advancePetRaid(s,fell);heal(s,1);
- assert.equal(r.stage,6);assert.equal(r.stageRewards!.at(-1)!.stage,5);assert.equal(r.stageRewards!.at(-1)!.eggs.length,0,'九婴的灵蛋留到最后');
- assert.equal(r.wonAt,undefined,'射日一直打到结束时间');
- const sunMax=r.bosses[6].hp;let u=fell+1000;
- for(const i of [2,3,4]){const go=hit(s,i,u);u=go.end+1;advancePetRaid(s,u);heal(s,i)}
- assert.equal(r.bosses[6].hp,sunMax,'金乌不扣气血');assert.ok(Object.keys(r.sun!).length===3);
- assert.equal(petRaidView(s,acct(s,2),fell+hour).raid!.bosses[6].endless,true);
- assert.throws(()=>petRaidEdit(s,acct(s,0),{hp:5},fell+hour),/没有血条/);
+ assert.equal(petRaidView(s,acct(s,2),t).raid!.jiuying!.sunOpen,true);
+ // 射金乌：打的是金乌这一关，金乌不扣气血，九婴的气血也不动
+ r.bosses[5].hp=r.bosses[5].max;const sunMax=r.bosses[6].hp,leadHp=r.bosses[5].hp;let u=t;
+ for(const i of [2,3]){const go=sunHit(s,i,u);assert.equal(go.stage,6);u=go.end+1;advancePetRaid(s,u);heal(s,i)}
+ assert.equal(r.bosses[6].hp,sunMax,'金乌不扣气血');assert.equal(r.bosses[5].hp,leadHp,'射日不扣九婴');assert.equal(Object.keys(r.sun!).length,2);
+ assert.ok(r.damage.p2.d>0,'射日也算伤害和功勋');
+ // 一个人在射日、另一个人斩下最后一首：九婴倒下，活动马上结束
+ const shooting=sunHit(s,4,u);
+ r.bosses[5].hp=1;const kill=hit(s,1,u+1000),fell=timelineOf(kill).events.find(e=>e.delta>0)!.t;
+ assert.ok(fell<timelineOf(shooting).end,'射日这一场还没打完');
  const copy=structuredClone(s);
- assert.equal(raidDue(r,end),true);assert.equal(advancePetRaid(s,end),true);advancePetRaid(copy,end);
- assert.equal(r.wonAt,end);const prizes=r.prizes!;
+ assert.equal(advancePetRaid(s,fell),true);advancePetRaid(copy,fell);
+ assert.equal(r.wonAt,fell,'九婴倒下就结束，不等结束时间');assert.equal(r.stage,5);assert.equal(r.live.length,0,'射日那一场一起收尾');
+ assert.ok(r.sun!.p4,'收尾前射到的照算');assert.equal(r.stageRewards!.at(-1)!.stage,5);
+ const prizes=r.prizes!;
  assert.equal(prizes[0].egg!.kind,'jiuying','功勋第 1 名九婴灵蛋');
  for(const x of prizes.filter(x=>x.rank>=2&&x.rank<=6))assert.ok(['fengxi','dafeng','xiushe','yayu','zaochi'].includes(x.egg!.kind),'第 2–6 名五害灵蛋');
  assert.ok(prizes.filter(x=>x.rank>6).every(x=>!x.egg));
@@ -302,9 +305,9 @@ test('射日：九婴倒下开启，金乌没有血条、比伤害；结束时�
  const leadLottery=r.lottery!.filter(x=>x.kind==='jiuying');assert.ok(leadLottery.every(x=>x.playerId!==prizes[0].playerId));
  assert.deepEqual(copy.settings.petRaid!.lottery!.map(x=>[x.playerId,x.kind,x.why]),r.lottery!.map(x=>[x.playerId,x.kind,x.why]),'可复现');
  assert.deepEqual(copy.settings.petRaid!.prizes!.map(x=>x.egg?.kind),prizes.map(x=>x.egg?.kind));
- assert.equal(advancePetRaid(s,end+hour),false);assert.equal(s.audits.filter(x=>x.action==='petRaidWin').length,1,'只结算一次');
- assert.throws(()=>hit(s,5,end+hour),/结束/);
- const v=petRaidView(s,acct(s,1),end+hour).raid!;assert.ok(v.jiuying!.lottery.length>=2);assert.ok(v.prizes!.length>0);
+ assert.equal(advancePetRaid(s,end),false);assert.equal(s.audits.filter(x=>x.action==='petRaidWin').length,1,'只结算一次');
+ assert.throws(()=>hit(s,5,fell+hour),/结束/);assert.throws(()=>sunHit(s,5,fell+hour),/结束/);
+ const v=petRaidView(s,acct(s,1),fell+hour).raid!;assert.ok(v.jiuying!.lottery.length>=2);assert.ok(v.prizes!.length>0);assert.equal(v.jiuying!.sunOpen,false);
 });
 
 test('九婴没倒、时间到了：没有最终奖励；阶段奖励和里程碑已经发的照旧',()=>{

@@ -16,7 +16,7 @@ import {PetMark} from './pet-mark';
 import {AvatarImage} from './avatar';
 import {RaidStory} from './raid-story';
 import {coinsTyped,rewardAt,rewardOr,rewardRules} from './raid-reward';
-import {dur,EdgeEstimate,JiuyingBoss,JiuyingFeatured,JiuyingMerit,JiuyingRecords,JiuyingTide,JiuyingTrack} from './raid-jiuying';
+import {dur,EdgeEstimate,JiuyingBoss,JiuyingFeatured,JiuyingMerit,JiuyingRecords,JiuyingSun,JiuyingTide,JiuyingTrack} from './raid-jiuying';
 import './pet-raid.css';
 
 /** 首领战 (docs/PET_RAID.md) on the 斗法 tab: the boss on now and its 气血, picking the pets that go (up to raidTeamLimit at
@@ -44,13 +44,15 @@ function useServerClock(asOf:number,every:number){
 }
 /** The raid as it stands at `t`: the boss on now and its 气血, from the data and the goes still being fought. */
 function projected(r:Raid,t:number){
- const b=r.bosses[r.stage],p=raidProject(b.hp,b.max,r.live as RaidGo[],t,escortsAt(r),projOpts(r));
+ const b=r.bosses[r.stage],p=raidProject(b.hp,b.max,onStage(r),t,escortsAt(r),projOpts(r));
  return {hp:p.hp,fell:p.fell,done:p.done,escorts:p.escorts};
 }
 /** 白泽这一关的三护法，全宗共享的气血（只在白泽这一关算；九婴活动没有护法） */
 function escortsAt(r:Raid){return r.bosses[r.stage]?.role==='首领'&&r.escorts.length?r.escorts:undefined}
-/** 九婴活动（2026-12-15）：射日没有血条，九婴按时间长头，和服务器一样算 */
-function projOpts(r:Raid){return {endless:!!r.bosses[r.stage]?.endless,regrow:r.jiuying?.regrow??undefined}}
+/** 九婴活动（2026-12-15）：射日没有血条 */
+function projOpts(r:Raid){return {endless:!!r.bosses[r.stage]?.endless}}
+/** 打现在这一关的那几场：射金乌的不扣九婴的气血（2026-12-15 金乌和九婴同时打） */
+const onStage=(r:Raid)=>r.live.filter(g=>g.stage===r.stage) as RaidGo[];
 /** 名次奖励里的首领灵蛋：昆仑是白泽，九婴活动是九婴 */
 const leadName=(r:Raid)=>r.bosses.find(b=>b.role==='首领')?.name??'白泽';
 /** 「护法：小霜 8,200 · 团团 已倒下」 */
@@ -132,7 +134,7 @@ export function RaidBlock({data,battle,open,run,busy}:{data:ClubData;battle:Batt
   {r.live.length>0&&<p className="pet-note raid-now">正在打：{r.live.map(x=>x.name).join('、')}</p>}
   {owner&&r.live.some(x=>x.id!==r.mine)&&<div className="pet-actions raid-watch">{r.live.filter(x=>x.id!==r.mine).map(x=><button type="button" key={x.id} className="ghost" onClick={()=>setSpect({go:x,raid:r})}>观战：{x.name}</button>)}</div>}
   {/* 九婴活动（2026-12-15 宗主：怎么没有排行榜）：功勋和排行放在出手选宠上面，不用滑到底 */}
-  {jy&&<><JiuyingMerit raid={r}/><Board raid={r} players={data.players}/></>}
+  {jy&&<><JiuyingMerit raid={r}/><Board raid={r} players={data.players}/><JiuyingSun raid={r}/></>}
   {on&&!fighting&&<Attack data={data} battle={battle} raid={r} open={open} busy={busy} now={now}/>}
   {r.prizes&&<Prizes raid={r} me={r.myPrize}/>}
   {!jy&&<Board raid={r} players={data.players}/>}
@@ -155,7 +157,7 @@ function Attack({data,battle,raid:r,open,busy,now}:{data:ClubData;battle:BattleV
  const fit=pets.filter(p=>!why(p.id)).map(p=>p.id);
  // 每次最多 raidTeamLimit 只（宗主 2026-12-11）：一开始勾上前几只，勾满以后别的勾不上
  const full=fit.slice(0,raidTeamLimit),[picked,setPicked]=useState<string[]>(full);
- const chosen=picked.filter(id=>fit.includes(id)),balance=data.treasureShop.petBalance,boss=r.bosses[r.stage];
+ const chosen=picked.filter(id=>fit.includes(id)),balance=data.treasureShop.petBalance;
  // 伏魔丹（lib/domain/pet-battle.ts petBuff）：服下后 1 小时内开打的首领战伤害 ×2
  const fury=(battle.buffsOn?.raid??0)>now;
  const toggle=(id:string)=>setPicked(x=>x.includes(id)?x.filter(y=>y!==id):x.filter(y=>fit.includes(y)).length>=raidTeamLimit?x:[...x,id]);
@@ -163,8 +165,10 @@ function Attack({data,battle,raid:r,open,busy,now}:{data:ClubData;battle:BattleV
  const all=!!r.jiuying,team=all?full:chosen,mine=r.jiuying?.mine,capped=!!mine&&mine.dailyCap>0&&mine.today>=mine.dailyCap,so=mine?.sortie,cool=so&&so.left<1?Math.max(1,Math.ceil(((so.next??now)-now)/60000)):0;
  if(r.excludedMe)return <p className="pet-note">宗主取消了你这次首领战的资格，不能再出手。</p>;
  if(!pets.length)return <p className="pet-note">还没有破壳的灵宠，孵出来就能参加首领战。</p>;
- const go=()=>open('首领战出手','petRaidHit',{petIds:team,expectedPrice:r.price},[],x=>({petIds:x.petIds,expectedPrice:x.expectedPrice}),
-  `派 ${team.length} 只灵宠一起打${boss.name}${r.price?`，花 ${r.price} 灵兽币`:''}。它们用自己现在的气血上阵，打到全队倒下或${boss.name}${boss.endless?'的这一场打完':'倒下'}为止；打完剩多少气血就是多少，倒下的会重伤，要慢慢恢复或服丹药。${boss.aoe?`${boss.name}每 ${boss.aoe} 招放一次${boss.aoeName??'群攻'}，打到全队。`:''}从第 ${raidEnrage.from} 回合起它越打越狠。${fury?`伏魔丹生效中，这一场伤害 ×2。`:''}${jiuyingNote(r,now)}囊中现有 ${count(balance)} 灵兽币。`);
+ // 金乌和九婴同时出场（2026-12-15）：选射日就打金乌，比射日伤害
+ const sunBoss=r.jiuying?.sunOpen?r.bosses.find(b=>b.endless):undefined;
+ const go=(sun=false)=>{const boss=sun&&sunBoss?sunBoss:r.bosses[r.stage];open(sun?'射日':'首领战出手','petRaidHit',{petIds:team,expectedPrice:r.price,...(sun?{sun:true}:{})},[],x=>({petIds:x.petIds,expectedPrice:x.expectedPrice,...(x.sun?{sun:true}:{})}),
+  `派 ${team.length} 只灵宠一起打${boss.name}${r.price?`，花 ${r.price} 灵兽币`:''}。它们用自己现在的气血上阵，打到全队倒下或${boss.name}${boss.endless?'的这一场打完':'倒下'}为止；打完剩多少气血就是多少，倒下的会重伤，要慢慢恢复或服丹药。${boss.aoe?`${boss.name}每 ${boss.aoe} 招放一次${boss.aoeName??'群攻'}，打到全队。`:''}从第 ${raidEnrage.from} 回合起它越打越狠。${fury?`伏魔丹生效中，这一场伤害 ×2。`:''}${jiuyingNote(r,now)}囊中现有 ${count(balance)} 灵兽币。`)};
  return <div className="raid-attack">
   {r.jiuying?<p className="pet-note">凶水 · 九婴里九卷秘术照常能用（2026-12-15 起）。</p>:<p className="pet-note">九卷新秘术仅在斗法、约战和演武生效。首领战自动用本命招式补位，不改变原配招。</p>}
   {fury?<p className="pet-note">伏魔丹生效中（还剩 {left(battle.buffsOn!.raid!-now)}）：现在开打的这一场伤害 ×2。</p>
@@ -178,8 +182,10 @@ function Attack({data,battle,raid:r,open,busy,now}:{data:ClubData;battle:BattleV
      {p.kind==='pearlcat'&&<small>首领战伤害 +30%{p.stage==='ascend'?' · 每段直击受伤后 40% 回爪':''}</small>}</span></label></li>})}</ul>
   <div className="pet-actions">
    {!all&&fit.length>1&&<button type="button" className="ghost" onClick={()=>setPicked(chosen.length===full.length?[]:full)}>{chosen.length===full.length?'全不选':fit.length>raidTeamLimit?`选满 ${raidTeamLimit} 只`:'全选'}</button>}
-   <button type="button" className="primary" disabled={busy||capped||!!cool||!team.length||balance<r.price} onClick={go}>{capped?`今天出手 ${mine!.dailyCap} 次已满，明天再来`:cool?`出征次数用完了 · 约 ${cool} 分钟后回来 1 次`:!team.length?(fit.length?'先选灵宠':'灵宠都要先恢复'):balance<r.price?'灵兽币不够':`出手 · ${team.length} 只${r.price?` · ${r.price} 灵兽币`:''}`}</button>
+   <button type="button" className="primary" disabled={busy||capped||!!cool||!team.length||balance<r.price} onClick={()=>go()}>{sunBoss&&!capped&&!cool&&team.length&&balance>=r.price?`打${r.bosses[r.stage].name} · ${team.length} 只${r.price?` · ${r.price} 灵兽币`:''}`:capped?`今天出手 ${mine!.dailyCap} 次已满，明天再来`:cool?`出征次数用完了 · 约 ${cool} 分钟后回来 1 次`:!team.length?(fit.length?'先选灵宠':'灵宠都要先恢复'):balance<r.price?'灵兽币不够':`出手 · ${team.length} 只${r.price?` · ${r.price} 灵兽币`:''}`}</button>
+   {sunBoss&&<button type="button" className="primary raid-sun-go" disabled={busy||capped||!!cool||!team.length||balance<r.price} onClick={()=>go(true)}>{`射日 · 打${sunBoss.name}`}</button>}
   </div>
+  {sunBoss&&<p className="pet-note">{sunBoss.name}和九婴一起出场：打九婴推进度，九婴倒下活动就结束；射日比射日伤害，第 1 名得{sunBoss.name}灵蛋。</p>}
  </div>;
 }
 
@@ -255,9 +261,9 @@ function RaidFold({label,note,children}:{label:string;note:string;children:React
 function RaidRules({raid:r}:{raid:Raid}){
  const [open,setOpen]=useState(false);
  if(r.jiuying){const t=r.jiuying.tune;return <div className="pet-fold"><button type="button" className="pb-toggle" aria-expanded={open} onClick={()=>setOpen(x=>!x)}><b>首领战规则</b><small>出手、功勋和奖励</small><span aria-hidden="true">{open?'收起':'展开'}</span></button>
-  {open&&<div className="pet-fold-body"><p className="pet-note">五害（封豨、大风、修蛇、猰貐、凿齿）依次出场，再是九婴；九婴倒下后开启射日，金乌没有血条，比伤害打到活动结束。首领的气血全宗门共享，按时间实时扣减。每次出手 {r.price} 灵兽币，每次最多派 {raidTeamLimit} 只。</p>
+  {open&&<div className="pet-fold-body"><p className="pet-note">五害（封豨、大风、修蛇、猰貐、凿齿）依次出场，再是九婴；金乌和九婴一起出场，出手时选打九婴还是射日，金乌没有血条，比射日伤害。九婴倒下活动就结束，马上结算；斩下的头不会长回来。首领的气血全宗门共享，按时间实时扣减。每次出手 {r.price} 灵兽币，每次最多派 {raidTeamLimit} 只。</p>
    <p className="pet-note">羿之慈心：大羿怜惜势弱的道友，出手时会暗中加持，不论灵宠强弱人人都有机会。</p>
-   <p className="pet-note">阶段奖励：每倒下一位首领，这一关出过手的人各 {t.stageCoins} 灵兽币；五害的灵蛋每关 {t.stageEggs} 颗，按这一关的出手次数抽签。功勋达到 {t.milestones.join(' / ')} 各领一次奖，第一个另有天狗灵蛋。活动结束时九婴倒下了就按功勋发奖：{rewardRules(r.reward,leadName(r)).replace('护法灵蛋','五害灵蛋')}；另 1 颗九婴灵蛋在功勋达到 {t.lotteryMerit} 的人里抽；金乌灵蛋给射日伤害第 1 名，再抽 {t.sunLottery} 颗。宗主可以出手、也上榜，但不领名次奖励、不参加这些抽签，排在宗主后面的人往前顶一位领奖。</p></div>}</div>}
+   <p className="pet-note">阶段奖励：每倒下一位首领，这一关出过手的人各 {t.stageCoins} 灵兽币；五害的灵蛋每关 {t.stageEggs} 颗，按这一关的出手次数抽签。功勋达到 {t.milestones.join(' / ')} 各领一次奖，第一个另有天狗灵蛋。九婴倒下时按功勋发奖：{rewardRules(r.reward,leadName(r)).replace('护法灵蛋','五害灵蛋')}；另 1 颗九婴灵蛋在功勋达到 {t.lotteryMerit} 的人里抽；金乌灵蛋给射日伤害第 1 名，再抽 {t.sunLottery} 颗。宗主可以出手、也上榜，但不领名次奖励、不参加这些抽签，排在宗主后面的人往前顶一位领奖。</p></div>}</div>}
  return <div className="pet-fold"><button type="button" className="pb-toggle" aria-expanded={open} onClick={()=>setOpen(x=>!x)}><b>首领战规则</b><small>出手、结算和奖励</small><span aria-hidden="true">{open?'收起':'展开'}</span></button>
   {open&&<div className="pet-fold-body"><p className="pet-note">三大护法依次出场，都打倒以后白泽现身，四位都是 Lv.100{guardText(r)}。到了白泽这一关，三大护法会回到它身边一起上：护法各 {count(r.escortHp)} 气血，也是全宗门共享、实时扣减，倒下了就不再回来；灵宠每招随机打白泽或还没倒下的护法，打在护法身上的伤害也算进排名，但只有打在白泽身上的才扣白泽的气血。首领一招打不倒气血还有一半以上的灵宠，不会被秒杀。首领的气血全宗门共享，按时间实时扣减，谁打掉的就算谁的伤害；有人打倒首领时，别人正在打的那一场也当场停下。每次出手 {r.price} 灵兽币，不限次数；可以只派一只，每次最多派 {raidTeamLimit} 只一起上。灵宠用自己的气血，打完不会自动回满，倒下的会重伤。不限回合，从第 {raidEnrage.from} 回合起首领每回合攻击多 {Math.round(raidEnrage.per*100)}%（狂暴）。</p>
    <p className="pet-note">只有打倒白泽才发奖，按整场累计伤害排名（同样多的，先打到的在前）：{rewardRules(r.reward,leadName(r))}。时间到了白泽没倒，就没有奖励。宗主可以出手、也上榜，但不领名次奖励，排在宗主后面的人往前顶一位领奖。首领战得到的灵蛋可以孵化、喂养，不能卖。</p></div>}</div>;
@@ -268,7 +274,7 @@ function OwnerStart({open,busy,defaults,jiuying,kunlun=true}:{open:CardContext['
  const jy=jiuying&&<button type="button" className="secondary" disabled={busy} onClick={()=>open('开启凶水 · 九婴','petRaidStart',{event:'jiuying',endAt:madridDateTime(Date.now()+(jiuying.days-1)*86400000).slice(0,10)+'T23:59',price:jiuying.price,bossHp:jiuying.bossHp},
   [{key:'endAt',label:'结束时间（最长 7 天）',type:'datetime-local'},{key:'price',label:'每次出手的灵兽币',type:'number'},{key:'bossHp',label:'九婴的气血（分九段；五害各关按默认，开打后可调）',type:'number'}],
   x=>({event:'jiuying',endAt:epoch(String(x.endAt)),price:Number(x.price),bossHp:Number(x.bossHp)}),
-  '五害依次出场，再是九婴；九婴倒下后开启射日，比伤害打到结束。排名按功勋，弱一些的道友有逆势加成；每倒下一位首领发阶段奖励，功勋到里程碑另有奖励，结束时九婴倒下了才按功勋发最终奖励。')}>宗主：开启凶水 · 九婴</button>;
+  '五害依次出场，再是九婴；金乌和九婴一起出场，可以选射日比伤害。排名按功勋，弱一些的道友有逆势加成；每倒下一位首领发阶段奖励，功勋到里程碑另有奖励。九婴倒下活动就结束，马上按功勋发最终奖励；时间到了九婴没倒就没有最终奖励。')}>宗主：开启凶水 · 九婴</button>;
  if(!kunlun)return <div className="pet-actions">{jy}</div>;
  return <div className="pet-actions">{jy}<button type="button" className="secondary" disabled={busy} onClick={()=>open('开启首领战','petRaidStart',{endAt:madridDateTime(Date.now()).slice(0,10)+'T23:59',price:defaults.price,guardianHp:defaults.guardianHp,bossHp:defaults.bossHp},
   [{key:'endAt',label:'结束时间',type:'datetime-local'},{key:'price',label:'每次出手的灵兽币',type:'number'},{key:'guardianHp',label:'每位护法的气血',type:'number'},{key:'bossHp',label:'白泽的气血',type:'number'}],
@@ -320,7 +326,7 @@ function OwnerTools({raid:r,boss,hp,open,busy}:{raid:Raid;boss:Raid['bosses'][nu
 /** 宗主改九婴活动的规则数字（petRaidEdit 的 tune）：只提交改过的；里程碑和各自的灵兽币用逗号隔开 */
 const tuneLabels:Record<string,string>={fengxiPer:'封豨：每多一人防御降多少',fengxiFloor:'封豨：防御最低',bindEvery:'修蛇：每几招缠一次',bindRescue:'修蛇：救出要打掉被缠灵宠气血上限的几倍',
  drain:'猰貐：吸血比例',frenzyAt:'猰貐：气血低于几成噬人',frenzyHit:'猰貐：噬人伤害倍数',frenzyTaken:'猰貐：噬人挨打倍数',shieldMinutes:'凿齿：举盾、挺矛各几分钟',shieldTaken:'凿齿：举盾时灵宠伤害倍数',spearCounter:'凿齿：挺矛反击比例',
- regrowMinutes:'九婴：几分钟没人斩头就长回一个',tideMult:'潮汐弱点倍数',bowNeed:'羿弓：几人蓄满',bowMinutes:'羿弓：窗口几分钟',bowMult:'羿弓：伤害倍数',edgeMax:'逆势加成最高几倍',dailyCap:'每人每天最多出手几次（0 是不限）',shareSorties:'出手次数和斗法共用出征次数（1 开，0 关）',roundCap:'每几回合首领放一次大招',roundHit:'大招打掉每只灵宠当前气血的几成（0.5 是一半）',featCount:'特攻：每小时几种（0 关掉）',featAtk:'特攻：攻击倍数',featGuard:'特攻：防御倍数',
+tideMult:'潮汐弱点倍数',bowNeed:'羿弓：几人蓄满',bowMinutes:'羿弓：窗口几分钟',bowMult:'羿弓：伤害倍数',edgeMax:'逆势加成最高几倍',dailyCap:'每人每天最多出手几次（0 是不限）',shareSorties:'出手次数和斗法共用出征次数（1 开，0 关）',roundCap:'每几回合首领放一次大招',roundHit:'大招打掉每只灵宠当前气血的几成（0.5 是一半）',featCount:'特攻：每小时几种（0 关掉）',featAtk:'特攻：攻击倍数',featGuard:'特攻：防御倍数',
  meritBase:'功勋保底',meritPer:'功勋：伤害那一项的系数',meritPow:'功勋：伤害的几次方（0.5 是开根号，1 是按伤害）',dailyFull:'每天前几次全额功勋',dailyLate:'之后功勋倍数',milestones:'功勋里程碑（逗号隔开）',milestoneCoins:'各里程碑的灵兽币（逗号隔开）',
  stageCoins:'阶段奖励：每人灵兽币',stageEggs:'阶段奖励：每一害灵蛋几颗',lotteryMerit:'九婴灵蛋抽签：功勋门槛',sunLottery:'金乌灵蛋：另抽几颗'};
 function JiuyingTune({raid:r,open,busy}:{raid:Raid;open:CardContext['open'];busy:boolean}){
@@ -373,7 +379,7 @@ const RaidStage=memo(function RaidStage({go,raid:r,live,watch,after,onSkip,onClo
  // send what is due: live, the boss's 气血 is everyone's at that moment
  useEffect(()=>{if(!ready||!line)return;
   while(sent.current<shown){const s=line.steps[sent.current++];
-   const at=live&&proj&&!endless?raidProject(boss.hp,boss.max,r.live as RaidGo[],line.events[sent.current-1].t,escortsAt(r),projOpts(r)):null;
+   const at=live&&proj&&!endless?raidProject(boss.hp,boss.max,onStage(r),line.events[sent.current-1].t,escortsAt(r),projOpts(r)):null;
    const hp=at?{...s.hp,boss:at.hp,...(s.hp.escorts?{escorts:at.escorts}:{})}:s.hp;
    post({type:'raid:step',step:{...s,hp,...moveLook(s,go),dealt:sums[sent.current-1]}});post({type:'raid:rage',rage:Math.round(rageOf(s.round)*100)})}
   // the boss's 气血 is everyone's: it moves between one's own moves too, and falls here whoever brought it down

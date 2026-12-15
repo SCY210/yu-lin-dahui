@@ -48,7 +48,8 @@ export function HeadsFan({list,alive}:{list:readonly string[];alive:number}){
 
 /** 关卡路线：五害、九婴、射日，倒下的打勾，现在这一关亮起来 */
 export function JiuyingTrack({raid:r}:{raid:Raid}){
- return <ol className="jy-track">{r.bosses.map((b,i)=><li key={i} className={b.down?'down':i===r.stage&&!r.wonAt?'now':''}>
+ const sunOn=!!r.jiuying?.sunOpen;
+ return <ol className="jy-track">{r.bosses.map((b,i)=><li key={i} className={b.down?'down':(i===r.stage||sunOn&&b.endless)&&!r.wonAt?'now':''}>
   <BossFace boss={b} size="entry"/><small>{b.name}</small></li>)}</ol>;
 }
 
@@ -86,12 +87,11 @@ function Mech({raid:r,boss:b,hp,now,heads}:{raid:Raid;boss:Boss;hp:number;now:nu
     <div className="jy-big"><strong>{shield?'举盾':'挺矛'}</strong><small>{dur(z.next-now)}后换成{shield?'挺矛':'举盾'}</small></div>
     <p>{shield?`举盾时灵宠伤害只有 ×${z.shieldTaken}，不如等它换成挺矛再出手。`:`挺矛时伤害全额，但每次打中它，会被反击伤害的 ${Math.round(z.spearCounter*100)}%（气血一半以上的灵宠不会被打倒）。`}</p></div>}
   case 'jiuying':{const h=j.heads;if(!h)return null;
-   const regrowAt=h.regrowAt===null?null:h.regrowAt+Math.max(0,Math.ceil((now-h.regrowAt)/(t.regrowMinutes*60000)))*t.regrowMinutes*60000;
    return <div className="jy-mech"><b>九首</b>
     <HeadsFan list={h.list} alive={heads}/>
     <div className="jy-big"><strong>还剩 {heads} / {h.total} 首</strong><small style={elStyle(breathOf(h.list,heads))}>吐息：<em className="jy-el">{breathOf(h.list,heads)}</em>系</small></div>
-    <p>每斩下一首就是一段气血。九婴每 {b.aoe??3} 招吐息打到全队，用剩下的头里占多数的那一系，按五行克制伤灵宠。</p>
-    <p className="jy-regrow">{regrowAt!==null&&heads<h.total?<>长头倒计时：<strong>{dur(regrowAt-now)}</strong>，这之前没人斩下新头就长回一个。</>:`全宗 ${t.regrowMinutes} 分钟没人斩下新头，就长回一个头。`}</p></div>}
+    <p>每斩下一首就是一段气血，斩下的头不会再长回来。九婴每 {b.aoe??3} 招吐息打到全队，用剩下的头里占多数的那一系，按五行克制伤灵宠。</p>
+    <p className="jy-regrow">九婴倒下活动就结束，马上按功勋和射日伤害发奖。</p></div>}
   case 'sun':return <div className="jy-mech sun"><b>射日</b>
    <div className="jy-big"><strong>{j.sun.me?`我的射日伤害 ${count(j.sun.me.damage)}`:'还没射过'}</strong><small>{j.sun.me?`第 ${j.sun.me.rank} 名`:'金乌不倒，伤害照算'}</small></div>
    <p>九婴伏诛，金乌当空。它没有血条，永远不倒；射日伤害第 1 名得一颗金乌灵蛋，其余射过的道友再抽 {t.sunLottery} 颗。</p></div>;
@@ -144,15 +144,27 @@ export function EdgeEstimate({raid:r,team}:{raid:Raid;team:readonly unknown[]}){
  return <p className="jy-edge up">这一次出手有大羿加持 <strong>×{edge}</strong><small>大羿怜惜势弱的道友，暗中相助</small></p>;
 }
 
-/** 阶段奖励、射日伤害榜和结算抽签 */
+/** 射日（2026-12-15 用户：金乌排行榜也搞出来，同时打，九婴没了就结束活动）：金乌和九婴一起出场，射日伤害榜放在功勋榜旁边 */
+export function JiuyingSun({raid:r}:{raid:Raid}){
+ const j=r.jiuying as Jiuying,sun=j.sun,b=r.bosses.find(x=>x.endless),t=j.tune;
+ if(!b||!j.sunOpen&&!sun.board.length&&!r.bosses[r.stage]?.endless)return null;
+ return <div className="jy-records jy-sun">
+  <div className="jy-boss-head"><BossFace boss={b} size="entry"/><div><b>射日 · {b.name}</b>
+   <small>{j.sunOpen?'和九婴同时出场，出手时选射日':'射日伤害榜'} · 没有血条，永远不倒</small></div></div>
+  <div className="jy-big"><strong>{sun.me?`我的射日伤害 ${count(sun.me.damage)}`:'还没射过'}</strong><small>{sun.me?`第 ${sun.me.rank} 名`:'伤害照算功勋'}</small></div>
+  <p>射日伤害第 1 名得一颗{b.name}灵蛋，其余射过的道友再抽 {t.sunLottery} 颗。九婴倒下活动就结束，射日也一起停。</p>
+  <b>射日伤害榜</b>{sun.board.length?<ol>{sun.board.map(x=><li key={x.playerId} className={x.playerId===sun.me?.playerId?'mine':''}><span>{x.rank}</span><b>{x.name}</b><strong>{count(x.damage)}</strong></li>)}
+   {sun.me&&sun.me.rank>sun.board.length&&<li className="mine"><span>{sun.me.rank}</span><b>我</b><strong>{count(sun.me.damage)}</strong></li>}</ol>:<p className="pet-note">还没有人射日，第一个出手的就是榜首。</p>}
+ </div>;
+}
+
+/** 阶段奖励和结算抽签（射日伤害榜在 JiuyingSun） */
 export function JiuyingRecords({raid:r}:{raid:Raid}){
- const j=r.jiuying as Jiuying,sun=j.sun,sunOn=r.bosses[r.stage]?.endless||sun.board.length>0;
+ const j=r.jiuying as Jiuying;
  return <>
   {j.stageRewards.length>0&&<div className="jy-records"><b>阶段奖励</b><ul>{j.stageRewards.map(x=>{const b=r.bosses[x.stage];return <li key={x.stage} className={x.mine?'mine':''}>
    {b&&<BossFace boss={b} size="entry"/>}<div><b>{x.name}倒下</b><small>{x.players} 人各 {x.coins} 灵兽币{x.mine?'（有你）':''}</small>
     {x.eggs.length>0?<small>抽中灵蛋：{x.eggs.map(e=>`${e.name}（${eggName(e.kind)}）`).join('、')}</small>:b?.role==='五害'?<small>灵蛋按这一关出手次数抽签</small>:null}</div></li>})}</ul></div>}
-  {sunOn&&<div className="jy-records jy-sun"><b>射日伤害榜</b>{sun.board.length?<ol>{sun.board.map(x=><li key={x.playerId} className={x.playerId===sun.me?.playerId?'mine':''}><span>{x.rank}</span><b>{x.name}</b><strong>{count(x.damage)}</strong></li>)}
-   {sun.me&&sun.me.rank>sun.board.length&&<li className="mine"><span>{sun.me.rank}</span><b>我</b><strong>{count(sun.me.damage)}</strong></li>}</ol>:<p className="pet-note">还没有人射日，第一个出手的就是榜首。</p>}</div>}
   {j.lottery.length>0&&<div className="jy-records"><b>结算抽签</b><ul>{j.lottery.map((x,i)=><li key={i}><PetMark kind={x.kind} stage="baby" size="entry"/><div><b>{x.name}</b><small>{eggName(x.kind)} · {x.why}</small></div></li>)}</ul></div>}
  </>;
 }

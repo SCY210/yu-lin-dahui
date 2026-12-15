@@ -123,3 +123,7 @@
 .raid-story-points{margin:0;padding:0 0 0 2px;list-style:none;display:grid;gap:4px}
 .raid-story-points li{position:relative;padding:5px 8px 5px 22px;border-radius:9px;background:rgb(255 255 255/.1);font-size:13px;line-height:1.45}
 .raid-story-points li::before{content:'';position:absolute;left:9px;top:11px;width:6px;height:6px;border-radius:50%;background:#ffd36b}
+/* 射日和九婴同时打（2026-12-15）：金乌一张卡，放在功勋榜下面；出手处多一个射日按钮 */
+.jy-records.jy-sun{padding:10px 12px;border-radius:16px;background:linear-gradient(160deg,#fff7e0,#ffe2b0);border:1px solid #f3c26b}
+.jy-records.jy-sun>p{margin:0;font-size:12.5px;color:#6b4a12}
+.raid-attack .raid-sun-go{background:linear-gradient(180deg,#ffb347,#e8590c);border-color:#c2410c;color:#fff}
