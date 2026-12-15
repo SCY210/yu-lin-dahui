@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {dungeonClock,createDungeonTicket} from '../lib/domain/pet-daily-dungeon';
+import {dungeonClock,createDungeonTicket,dungeonCleared,dungeonReward,settleDungeon,type DungeonRecord} from '../lib/domain/pet-daily-dungeon';
 
 const daily=[1,2,3,4,5,6,7];
 const at=(s:string)=>Date.parse(s+'Z');
@@ -27,4 +27,19 @@ test('相邻时段无假关门；整周开放的回执最多十二分钟且不�
   assert.equal(createDungeonTicket('mist',clock).expires,at(stamp)+720000);
   assert.equal(createDungeonTicket('mist',dungeonClock(clock.resetAt-1000,rows)).expires,clock.resetAt);
  }
+});
+
+test('暮羽每处地点每天各一次首通；旧记录只有 won 时按它的地点算已领',()=>{
+ const clock=dungeonClock(Date.parse('2026-12-14T12:30:00+01:00'));
+ const mist=createDungeonTicket('mist',clock),tower=createDungeonTicket('tower',clock),tower2=createDungeonTicket('tower',clock);
+ const legacy:DungeonRecord={day:clock.day,won:{id:'old',scenario:'mist',won:true,reward:30}};
+ assert.deepEqual(dungeonCleared(legacy),['mist']);
+ assert.equal(settleDungeon(legacy,mist,true).last?.reward,0);
+ const a=settleDungeon(legacy,tower,true);
+ assert.equal(a.last?.reward,dungeonReward);assert.equal(a.won?.id,'old');assert.deepEqual(a.cleared,['mist','tower']);
+ assert.equal(settleDungeon(a,tower2,true).last?.reward,0);
+ const lost=settleDungeon({day:clock.day},mist,false);
+ assert.equal(lost.last?.reward,0);assert.equal(lost.won,undefined);assert.equal(lost.cleared,undefined);
+ const first=settleDungeon(lost,mist,true);
+ assert.equal(first.last?.reward,dungeonReward);assert.equal(first.won?.id,mist.id);assert.deepEqual(first.cleared,['mist']);
 });

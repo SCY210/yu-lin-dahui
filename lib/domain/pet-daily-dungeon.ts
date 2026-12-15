@@ -5,7 +5,8 @@ import type {PetKind} from './pet-catalog';
 
 import {defaultDungeonWindows,winWindowStatus,type PetWinWindow} from './pet-win-windows';
 
-export const dungeonReward=30;
+/** 每处地点每天一次首通（2026-12-15 起，原为三处共用一次 30）。 */
+export const dungeonReward=50;
 const ticketLife=12*60000,closingGrace=8*60000;
 export const dungeonChoices=[
  {id:'mist',name:'雾渡灯影',foe:'雾灯妖',hint:'雾灯妖的火招会灼烧。借沧澜灵鲤，先看火招节奏，水幕扛伤，涌潮反击。',loan:'沧澜灵鲤',ally:'water',enemy:'fire',stage:'adult'},
@@ -15,7 +16,16 @@ export const dungeonChoices=[
 export type DungeonId=typeof dungeonChoices[number]['id'];
 export type DungeonTicket={id:string;day:string;scenario:DungeonId;expires:number;seed:number;version:number;ally:DuelFighter;enemy:DuelFighter};
 export type DungeonFinish={id:string;scenario:DungeonId;won:boolean;reward:number};
-export type DungeonRecord={day:string;ticket?:DungeonTicket;last?:DungeonFinish;won?:DungeonFinish};
+/** won 是当天第一次通关（重复结算按它识别）；cleared 是当天已领首通的地点，旧记录没有时按 won 推出。 */
+export type DungeonRecord={day:string;ticket?:DungeonTicket;last?:DungeonFinish;won?:DungeonFinish;cleared?:DungeonId[]};
+export const dungeonCleared=(row:DungeonRecord|null|undefined):DungeonId[]=>row?.cleared??(row?.won?[row.won.scenario]:[]);
+/** 结算一场：该地点今天还没首通且本场获胜才发奖。 */
+export function settleDungeon(row:DungeonRecord,ticket:DungeonTicket,won:boolean):DungeonRecord{
+ const cleared=dungeonCleared(row),first=won&&!cleared.includes(ticket.scenario);
+ const last:DungeonFinish={id:ticket.id,scenario:ticket.scenario,won,reward:first?dungeonReward:0};
+ const next=first?[...cleared,ticket.scenario]:cleared;
+ return {day:row.day,last,...(row.won||won?{won:row.won??last}:{}),...(next.length?{cleared:next}:{})};
+}
 /** 只按服务器当前时刻判断入场；连续开放可能没有下一边界，不能从 close 推断开闭。 */
 export function dungeonClock(now:number,windows:PetWinWindow[]=defaultDungeonWindows){
  const day=madridDateTime(now).slice(0,10),tomorrow=new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,10);
@@ -26,7 +36,7 @@ export function dungeonClock(now:number,windows:PetWinWindow[]=defaultDungeonWin
 }
 export function dungeonStatus(clock:ReturnType<typeof dungeonClock>,record:DungeonRecord|null){
  const row=record?.day===clock.day?record:null,now=clock.now;
- return {...clock,ticket:row?.ticket&&row.ticket.expires>now?row.ticket:null,last:row?.last??null,won:row?.won??null};
+ return {...clock,ticket:row?.ticket&&row.ticket.expires>now?row.ticket:null,last:row?.last??null,won:row?.won??null,cleared:dungeonCleared(row)};
 }
 export type DungeonStatus=ReturnType<typeof dungeonStatus>;
 export function createDungeonTicket(scenario:DungeonId,clock:ReturnType<typeof dungeonClock>):DungeonTicket{

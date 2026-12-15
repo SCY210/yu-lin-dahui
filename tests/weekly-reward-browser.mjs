@@ -66,7 +66,7 @@ try{
   await send('Page.navigate',{url:turf});
   await click('宗主工具',true);
   await click('山海试炼奖励');
-  await wait('document.querySelector("form input[type=number]")?.value==="500"');
+  await wait('document.querySelector("form input[type=number]")?.value==="800"');
   assert.equal(await js('document.documentElement.scrollWidth'),width);
   await js('(()=>{const e=document.querySelector("form input[type=number]");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(e,"0");e.dispatchEvent(new Event("input",{bubbles:true}));})()');
   await submit();await wait('!document.querySelector("form")');
@@ -75,9 +75,9 @@ try{
   assert.equal(await js('document.documentElement.scrollWidth'),width);
   await send('Page.navigate',{url:turf+'/?member=1'});
   await click('副本');await click('每周山海试炼',true);
-  await wait('document.querySelector("dialog[open]")?.textContent.includes("500 灵兽币")');
+  await wait('document.querySelector("dialog[open]")?.textContent.includes("800 灵兽币")');
   assert.equal(await js('document.body?.textContent.includes("宗主工具")'),false);
-  console.log('PASS '+width+'px 山海试炼：真实宗主工具、500默认、保存0以及普通球友入口');
+  console.log('PASS '+width+'px 山海试炼：真实宗主工具、800默认、保存0以及普通球友入口');
  }
 }finally{
  ws?.close();if(browser&&browser.exitCode===null&&browser.signalCode===null){browser.kill('SIGTERM');await once(browser,'exit').catch(()=>{})}

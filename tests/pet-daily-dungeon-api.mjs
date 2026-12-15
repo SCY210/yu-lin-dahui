@@ -77,19 +77,27 @@ try{
  await check(send(1,{action:'finish',ticket:l.ticket.id,moves:[moves[0]]}),409);
  at('2035-01-03T13:07:59Z');
  const done=await Promise.all(Array.from({length:3},()=>check(send(1,{action:'finish',ticket:l.ticket.id,moves}))));
- assert.ok(done.every(x=>x.won.reward===30));assert.equal((await awards()).length,1);
+ assert.ok(done.every(x=>x.won.reward===50));assert.equal((await awards()).length,1);
  at('2035-01-03T19:00:00Z');
- const replay=await check(send(1,{action:'enter',scenario:'tower'}));
+ // 同一地点当天重打不再发奖；另一处地点仍有自己的首通。
+ const replay=await check(send(1,{action:'enter',scenario:'mist'}));
  assert.equal((await check(send(1,{action:'finish',ticket:replay.ticket.id,moves:win(replay.ticket)}))).last.reward,0);
  await check(send(1,{action:'finish',ticket:l.ticket.id,moves}));
  assert.equal((await awards()).length,1);
+ const second=await check(send(1,{action:'enter',scenario:'tower'}));
+ const towerDone=await check(send(1,{action:'finish',ticket:second.ticket.id,moves:win(second.ticket)}));
+ assert.equal(towerDone.last.reward,50);assert.equal(towerDone.won.id,l.ticket.id);assert.deepEqual(towerDone.cleared,['mist','tower']);
+ await check(send(1,{action:'finish',ticket:second.ticket.id,moves:win(second.ticket)}));
+ const again=await check(send(1,{action:'enter',scenario:'tower'}));
+ assert.equal((await check(send(1,{action:'finish',ticket:again.ticket.id,moves:win(again.ticket)}))).last.reward,0);
+ assert.equal((await awards()).length,2);
  // Second and third dungeons can complete in real API even for players who own no pets.
  for(const [i,scenario] of [[2,'tower'],[3,'woods']]){
   const row=await check(send(i,{action:'enter',scenario}));
   assert.equal(row.ticket.scenario,scenario);
   assert.ok((await check(send(i,{action:'finish',ticket:row.ticket.id,moves:win(row.ticket)}))).won);
  }
- assert.equal((await awards()).length,3);assert.ok((await awards()).every(x=>x.delta===30&&!x.requestId.startsWith('pet-battle:')));
+ assert.equal((await awards()).length,4);assert.ok((await awards()).every(x=>x.delta===50&&!x.requestId.startsWith('pet-battle:')));
  // A fresh start after timeout consumes the earlier attempt and cannot settle a stale receipt.
  at('2035-01-03T20:59:59Z');
  let late=await check(send(4,{action:'enter',scenario:'mist'}));
@@ -106,10 +114,10 @@ try{
  }
  at('2035-01-04T19:00:00Z');
  const evening=await check(send(4,{action:'enter',scenario:'mist'}));
- assert.equal((await check(send(4,{action:'finish',ticket:evening.ticket.id,moves:win(evening.ticket)}))).won.reward,30);
+ assert.equal((await check(send(4,{action:'finish',ticket:evening.ticket.id,moves:win(evening.ticket)}))).won.reward,50);
  const records=await api.load();
  assert.ok(records.players.every(p=>!p.pets?.items.length&&!p.pets?.sorties?.length));
- assert.equal((await awards()).length,4);
+ assert.equal((await awards()).length,5);
  // The owner form uses the real club write and saved settings. Member 6 is an admin, not the owner.
  const period={days:[1,2,3,4,5,6,7],start:'10:00',end:'11:00'};
  const original=(await check(get(1))).windows;
@@ -131,8 +139,8 @@ try{
  const pending=await check(send(5,{action:'enter',scenario:'woods'}));
  assert.deepEqual(pending.ticket,existing.ticket,'a reopened tab must resume the original ticket, not reroll after a settings change');
  at('2035-01-05T11:11:59Z');
- assert.equal((await check(send(5,{action:'finish',ticket:pending.ticket.id,moves:win(pending.ticket)}))).won.reward,30);
- assert.equal((await awards()).length,5);
+ assert.equal((await check(send(5,{action:'finish',ticket:pending.ticket.id,moves:win(pending.ticket)}))).won.reward,50);
+ assert.equal((await awards()).length,6);
  const adjacent=[period,{...period,start:'11:00',end:'11:30'}];
  await check(hours(0,1,adjacent));
  const owner=(await check(clubRead(0))).treasureShop.pets,member=(await check(clubRead(1))).treasureShop.pets;
@@ -156,8 +164,8 @@ try{
  await check(hours(0,3,null));
  assert.deepEqual((await api.load()).settings.petDungeonHours,{revision:4});
  assert.deepEqual((await check(get(1))).windows,original);
- assert.equal((await check(send(1,{action:'finish',ticket:fresh.ticket.id,moves:win(fresh.ticket)}))).won.reward,30);
- assert.equal((await awards()).length,6);
+ assert.equal((await check(send(1,{action:'finish',ticket:fresh.ticket.id,moves:win(fresh.ticket)}))).won.reward,50);
+ assert.equal((await awards()).length,7);
  assert.equal((await api.load()).audits.filter(x=>x.action==='petDungeonHours').length,4);
  console.log('PASS owner schedule: admin denied, interleaved PvP updates, revisions, adjacent, pause, original ticket, full week, midnight and reset');
  console.log('PASS timed dungeons: Madrid DST and bounds, no-pet loans, all three clear, immutable prize, concurrent retry, cross-window and date, expiration and free failure');

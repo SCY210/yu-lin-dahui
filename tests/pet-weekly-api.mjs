@@ -49,7 +49,7 @@ try{
  await seedAccountNoticeFixture(s);await api.save(s,'fictional-weekly-seed',api.emptyState());
  const initialMember=await ok(await get('member1')),start=initialMember.treasureShop.pets;
  assert.equal(start.items.length,0);
- assert.deepEqual(start.weeklyTrial,{week:2972,cleared:false,claimed:false,rewardCoins:500});
+ assert.deepEqual(start.weeklyTrial,{week:2972,cleared:false,claimed:false,rewardCoins:800});
  const ledger=(await api.load()).treasureLedger;
  await notOk(await claim('member1'));
  await notOk(await clear('member7'));await notOk(await clear('unregistered'));
@@ -67,7 +67,7 @@ try{
  const first=crypto.randomUUID();
  await ok(await clear('member1',stone,first));
  assert.ok((await ok(await clear('member1',stone,first))).duplicate);
- assert.deepEqual((await pets('member1')).weeklyTrial,{week:2972,cleared:true,claimed:false,rewardCoins:500});
+ assert.deepEqual((await pets('member1')).weeklyTrial,{week:2972,cleared:true,claimed:false,rewardCoins:800});
  assert.equal((await pets('member1')).canClaim,start.canClaim,'不影响免费灵蛋');
  assert.equal((await pets('member3')).weeklyTrial.cleared,false);
  await notOk(await clear('member1'));
@@ -76,7 +76,7 @@ try{
  for(const id of ['member1','member2'])assert.equal((await change(id,100)).status,403);
  for(const coins of [-1,10001,1.5,'100'])await notOk(await change('owner',coins));
  await ok(await change('owner',720));
- assert.equal((await pets('member1')).weeklyTrial.rewardCoins,500);
+ assert.equal((await pets('member1')).weeklyTrial.rewardCoins,800);
  assert.equal((await pets('member3')).weeklyTrial.rewardCoins,720);
  assert.equal((await pets('member4')).weeklyTrial.rewardCoins,null);
  await ok(await claim('member4'));assert.equal((await pets('member4')).pills,1);
@@ -93,8 +93,8 @@ try{
  assert.equal(claimed.pills,0);
  assert.equal(claimed.weeklyTrial.claimed,true);
  const wallet=(await ok(await get('member1'))).treasureShop;
- assert.equal(wallet.petBalance,initialMember.treasureShop.petBalance+500);assert.equal(wallet.balance,initialMember.treasureShop.balance,'羽币不变');
- assert.ok(wallet.ledger.some(row=>row.delta===500&&row.reason==='山海试炼首通奖励'));
+ assert.equal(wallet.petBalance,initialMember.treasureShop.petBalance+800);assert.equal(wallet.balance,initialMember.treasureShop.balance,'羽币不变');
+ assert.ok(wallet.ledger.some(row=>row.delta===800&&row.reason==='山海试炼首通奖励'));
  assert.equal(claimed.battle.practice.left,start.battle.practice.left);
  assert.deepEqual(claimed.battle.sorties,start.battle.sorties);
  assert.deepEqual(claimed.battle.battles,start.battle.battles);
@@ -129,7 +129,7 @@ try{
  await ok(await change('owner',180));
  await ok(await claim('member1',2974));
  assert.equal((await player('p1')).pets.pills??0,0);
- assert.deepEqual((await api.load()).treasureLedger.filter(r=>r.requestId?.startsWith('pet-weekly:')).map(r=>[r.requestId,r.delta]).sort(),[['pet-weekly:p1:2972',500],['pet-weekly:p1:2973',720],['pet-weekly:p2:2972',720]]);
+ assert.deepEqual((await api.load()).treasureLedger.filter(r=>r.requestId?.startsWith('pet-weekly:')).map(r=>[r.requestId,r.delta]).sort(),[['pet-weekly:p1:2972',800],['pet-weekly:p1:2973',720],['pet-weekly:p2:2972',720]]);
  assert.equal((await api.load()).audits.filter(x=>x.action==='petWeeklyClaim').length,5);
  console.log('PASS 山海试炼：真实路由与 SQLite，三周轮换、无宠借用、仓库影身、失利重试、越权与伪造、并发与回滚、经济隔离');
 }finally{db.close();Date.now=originalNow;delete globalThis.__weeklyTest}

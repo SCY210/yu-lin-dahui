@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {getAppUser} from '../../../lib/auth';
 import {loadClubState,loadClubStateForWrite} from '../../../lib/club-maintenance';
-import {createDungeonTicket,dungeonClock,dungeonReward,dungeonStatus,type DungeonRecord} from '../../../lib/domain/pet-daily-dungeon';
+import {createDungeonTicket,dungeonClock,dungeonStatus,settleDungeon,type DungeonRecord} from '../../../lib/domain/pet-daily-dungeon';
 import {manualFight,type ManualMove} from '../../../lib/domain/pet-manual-battle';
 import {isGuest} from '../../../lib/domain/guests';
 import {appendPetLedger} from '../../../lib/domain/treasure-ledger';
@@ -63,8 +63,9 @@ export async function POST(req:Request){try{
     if(!fight.end)throw new RequestError('挑战尚未结束，不能领取奖励',409);
     won=fight.end.winner===0;
    }catch(error){if(error instanceof RequestError)throw error;throw new RequestError('出招记录无效，请重试这场挑战',400)}
-   const result={id:t.id,scenario:t.scenario,won,reward:won&&!row.won?dungeonReward:0};
-   next={day:row.day,last:result,...(row.won||won?{won:row.won??result}:{})};
+   // 每处地点每天各一次首通，同一回执的重复结算在上面按回执号直接返回。
+   next=settleDungeon(row,t,won);
+   const result=next.last!;
    key='pet-dungeon-finish:'+t.id;
    if(result.reward)appendPetLedger(s,{playerId:player,actor:user,at:now,kind:'prize',reason:'暮羽异闻首通',requestId:key,delta:result.reward});
   }

@@ -75,8 +75,9 @@ export default function PetDailyDungeon({actor,revision}:{actor?:string;revision
  };
  const clear=()=>{if(t){clearMoves(t.id);setMoves([])}};
  const finish=()=>{if(t&&!expired)void act({action:'finish',ticket:t.id,moves},t.id)};
+ const cleared=status?.cleared??[];
  return <div className="pet-dungeon">
-  <p>三处开放时均可重试，每天共用一次首通，成功可得 <strong>{dungeonReward} 灵兽币</strong>。借宠免费，不耗自己的气血或出征次数。</p>
+  <p>三处开放时均可重试，每处每天各有一次首通，各得 <strong>{dungeonReward} 灵兽币</strong>，三处全通共 {dungeonReward*dungeonChoices.length}。借宠免费，不耗自己的气血或出征次数。</p>
   {error&&<div role="alert"><p>{error}</p><button type="button" className="secondary" onClick={()=>{setError('');void refresh()}}>重新读取副本</button></div>}
   {status?<div className="pet-dungeon-state">
    <strong>{status.open?'开放中':status.windows.length?'未开放':'已暂停入场'}</strong>
@@ -96,11 +97,11 @@ export default function PetDailyDungeon({actor,revision}:{actor?:string;revision
    ['限时','一场最多 12 分钟，最晚在开场时约定的关门后 8 分钟内结算，且须在马德里当天午夜前完成。'],
    ['读招','先看守怪提示，再决定何时护体、何时出重招。留意剩余结算时间。'],
    ['重试','免费入场。失败、超时或放弃不扣正式气血或出征，开放时可重试。'],
-   ['结算',`打完要点「结算挑战」才发奖。三处每天共用一次首通奖励，共 ${dungeonReward} 灵兽币。`]
+   ['结算',`打完要点「结算挑战」才发奖。每处每天首通各得 ${dungeonReward} 灵兽币，三处全通共 ${dungeonReward*dungeonChoices.length}。`]
   ]}/>}
-  {status?.won&&<p role="status">今日首通完成：{dungeonChoices.find(x=>x.id===status.won?.scenario)?.name}，已发 {status.won.reward} 灵兽币。开放时仍可挑战，今天不再重复发放。</p>}
+  {cleared.length>0&&<p role="status">今日已首通 {cleared.length}/{dungeonChoices.length}：{dungeonChoices.filter(x=>cleared.includes(x.id)).map(x=>x.name).join('、')}，已得 {cleared.length*dungeonReward} 灵兽币。{cleared.length<dungeonChoices.length?'其余地点首通仍各得 '+dungeonReward+' 灵兽币。':'三处首通都已领取，开放时仍可挑战。'}</p>}
   {status?.last&&!status.last.won&&!t&&<p>上一场未通过。开放时可重新选择地点。</p>}
-  {status?.last?.won&&status.last.reward===0&&!t&&<p>上一场已通过。今天的首通奖励已领取，本场不再发放。</p>}
+  {status?.last?.won&&status.last.reward===0&&!t&&<p>上一场已通过。这处今天的首通奖励已领取，本场不再发放。</p>}
   {t&&<div className="pet-dungeon-combat">
    <h3>{dungeonChoices.find(x=>x.id===t.scenario)?.name}</h3>
    {expired?<p>本次挑战的结算时间已到。返回入口可检查开放时间。</p>:
@@ -115,6 +116,7 @@ export default function PetDailyDungeon({actor,revision}:{actor?:string;revision
   </div>}
   {!t&&<div className="pet-dungeon-choices">{dungeonChoices.map(c=><article key={c.id}>
    <h3>{c.name}</h3><p>对手：{c.foe} · 借用：{c.loan}</p><p>{c.hint}</p>
+   <p className="pet-dungeon-prize">{cleared.includes(c.id)?'今日首通已领':'今日首通 +'+dungeonReward+' 灵兽币'}</p>
    <button type="button" className="secondary" disabled={busy||!status?.open} onClick={()=>enter(c.id)}>挑战{c.name}</button>
   </article>)}</div>}
  </div>;

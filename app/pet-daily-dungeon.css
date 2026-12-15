@@ -6,6 +6,7 @@
 .pet-dungeon-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px}
 .pet-dungeon-combat,.pet-dungeon-choices article,.pet-dungeon-both div{display:grid;gap:6px}
 .pet-dungeon-choices article button{justify-self:start;margin-top:3px}
+.pet-dungeon-choices .pet-dungeon-prize{margin:0;font-weight:600;color:var(--primary)}
 .pet-dungeon-log{margin:0;padding-inline-start:1.3rem}
 
 .pet-dungeon-hours{flex-basis:100%;line-height:1.75}
