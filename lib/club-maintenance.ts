@@ -14,6 +14,7 @@ import {settlePetSlots} from './domain/pet-storage';
 import {settlePetSupport} from './domain/pet-support';
 import {autoCarry,storageClock} from './domain/pets';
 import {advancePetRaid} from './domain/pet-raid';
+import {advancePetCup} from './domain/pet-cup';
 import {startDuePointsSessions} from './domain/points-auto-start';
 import {deleteUnplayedPlanned} from './domain/planned-cleanup';
 import {enableAllRanked} from './domain/all-ranked';
@@ -46,7 +47,7 @@ async function maintain(state:State,restore:()=>State,now:number,retry:boolean,c
  // coin ledger can be shared between requests of the same revision (lib/club-view-shared.ts).
  let slotsChanged=false;
  for(const p of state.players)if(p.pets&&settlePetSlots(p.pets,storageClock(state,p,now)))slotsChanged=true;
- const launchGiftsChanged=grantPetLaunchGifts(state,now),deputyGiftChanged=[grantPetDeputyGift(state,now),grantFeiyueDeputyGift(state,now)].some(Boolean),levelCurveChanged=migratePetLevelCurve(state,now),levelBaselineChanged=[migratePetLevelBaseline(state,now),fixPetLevelInflation(state,now)].some(Boolean),carryChanged=[slotsChanged,autoCarry(state,now),advancePetRaid(state,now)].some(Boolean);
+ const launchGiftsChanged=grantPetLaunchGifts(state,now),deputyGiftChanged=[grantPetDeputyGift(state,now),grantFeiyueDeputyGift(state,now)].some(Boolean),levelCurveChanged=migratePetLevelCurve(state,now),levelBaselineChanged=[migratePetLevelBaseline(state,now),fixPetLevelInflation(state,now)].some(Boolean),carryChanged=[slotsChanged,autoCarry(state,now),advancePetRaid(state,now),advancePetCup(state,now)].some(Boolean);
  const puniTrainingChanged=refundPuniSealTraining(state,now);
  const coinSplitChanged=splitPetCoins(state,now);
  const supportChanged=settlePetSupport(state,now);

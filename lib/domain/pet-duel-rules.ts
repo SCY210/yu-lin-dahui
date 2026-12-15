@@ -11,7 +11,7 @@ import {seededRandom,mirrorReturn,carriesScroll,bindPracticeScrolls,artKindFacto
 import {castFeifei,finishWorry,isFeifeiMove,storeWorry} from './pet-feifei';
 import {castXiongshui,isXiongshuiMove,xiongshuiAfter,xiongshuiAttack,xiongshuiDefense,xiongshuiDodged,xiongshuiHealTax,xiongshuiLeave,xiongshuiPin,xiongshuiShot,xiongshuiSince,xiongshuiStart,xiongshuiTaken,xiongshuiUnload} from './pet-xiongshui';
 import {castMyth,isMythMove,mythDefense,observeMyth} from './pet-myths';
-import {fieldAt,fieldBurn,fieldCooldown,fieldCrit,fieldDefense,fieldDodgeOdds,fieldGaleDodge,fieldInverts,fieldMiss,fieldStrike,fieldTick,type FieldId} from './pet-fields';
+import {fields,fieldSince,fieldTune,fieldAt,fieldBurn,fieldCooldown,fieldCrit,fieldDefense,fieldDodgeOdds,fieldGaleDodge,fieldInverts,fieldMiss,fieldStrike,fieldTick,type FieldId} from './pet-fields';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
  * Everything here is pure: the room (lib/pet-duel-room.ts) keeps a DuelState, applies each move with applyDuelMove and
@@ -36,10 +36,12 @@ export type PetState=ScrollSide&{petId:string;name:string;/** came in and has no
 export type DuelSide={playerId:string;pets:PetState[];active:number;moves:number};
 export type DuelHit=BattleHit;
 export type DuelStep={plate?:Side['plate'];n:number;by:0|1;pet:number;kind:'skill'|'passive'|'switch'|'replace'|'skip'|'burn'|'forfeit';move?:SkillId;name?:string;
- to?:number;hits?:DuelHit[];heal?:number;/** 透明中回的气血（规则 v12） */clearHeal?:number;burn?:number;/** 场地的环境效果（v72，pet-fields.ts） */field?:FieldId;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;/** 被魅惑没出成招（规则 v41） */charmed?:boolean;foiled?:boolean;/** 这一方变透明了（规则 v9） */clear?:0|1;
+ to?:number;hits?:DuelHit[];heal?:number;/** 透明中回的气血（规则 v12） */clearHeal?:number;burn?:number;/** 场地的环境效果（v72，pet-fields.ts） */field?:FieldId;/** 灵宠大赛换了场地：换成的这一块 */shift?:FieldId;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;/** 被魅惑没出成招（规则 v41） */charmed?:boolean;foiled?:boolean;/** 这一方变透明了（规则 v9） */clear?:0|1;
  hp:[number[],number[]];active:[number,number]};
 export type DuelEnd={winner:0|1;reason:'knockout'|'limit'|'forfeit'|'left'};
-export type DuelState={/** 这一场的场地（v72）；首领战没有 */field?:FieldId;pearlSeed?:number;scrolls?:typeof scrollTrial;books?:true;raid?:boolean;/** 九婴活动的首领战也能用九卷秘术（2026-12-15 宗主） */raidScrolls?:true;v:number;bv:number;rng:number;turn:0|1;/** a side whose pet fell picks the next one before anyone moves */replace?:0|1;
+/** 灵宠大赛的一局（lib/domain/pet-cup.ts）：场地按 fields 的顺序每 every 回合换一块，每边最多 limit 招。 */
+export type DuelCup={fields:FieldId[];every:number;limit:number};
+export type DuelState={/** 这一场的场地（v72）；首领战没有。大赛里是现在这块 */field?:FieldId;/** 灵宠大赛 */cup?:DuelCup;pearlSeed?:number;scrolls?:typeof scrollTrial;books?:true;raid?:boolean;/** 九婴活动的首领战也能用九卷秘术（2026-12-15 宗主） */raidScrolls?:true;v:number;bv:number;rng:number;turn:0|1;/** a side whose pet fell picks the next one before anyone moves */replace?:0|1;
  sides:[DuelSide,DuelSide];steps:DuelStep[];end?:DuelEnd};
 export type DuelMove={type:'skill';skill:SkillId}|{type:'switch';to:number};
 
@@ -65,7 +67,7 @@ export function duelBattleElement(me:Side,foe:Side,v:number,move?:{id?:SkillId},
  const flip=field&&fieldInverts(fieldAt(field,v))?-1:1;
  return (me.f as DuelFighter).noElement||(foe.f as DuelFighter).noElement?1:edgeFactor(flip*(move?strikeSteps(me,foe,move.id,v):battleElementSteps(me,foe,v)),gentle?elementEdge:duelElementEdge);
 }
-type DuelOptions={raid?:true;raidScrolls?:true;scrolls?:typeof scrollTrial;/** 场地（v72），首领战忽略 */field?:FieldId};
+type DuelOptions={raid?:true;raidScrolls?:true;scrolls?:typeof scrollTrial;/** 场地（v72），首领战忽略 */field?:FieldId;/** 灵宠大赛：换场地的顺序和每边招数上限 */cup?:DuelCup};
 const pet=(f:DuelFighter,bv:number,options?:DuelOptions,legacyFox=false):PetState=>({...side(options?.scrolls===scrollTrial?bindPracticeScrolls(f,bv,legacyFox):f,bv,options),petId:f.petId,name:f.name,fresh:true,missed:false});
 const activeOf=(st:DuelState,i:0|1)=>st.sides[i].pets[st.sides[i].active];
 const standing=(s:DuelSide)=>s.pets.filter(p=>p.hp>0).length;
@@ -74,8 +76,9 @@ const snapshot=(st:DuelState):Pick<DuelStep,'hp'|'active'>=>({hp:[st.sides[0].pe
 /** Start: side 0 challenged side 1. Each team in the order chosen, its first pet going in first. The faster lead moves
  * first. From v52 PvP, exact ties use a separate draw from the saved seed, without consuming combat RNG. */
 export function startDuel(teams:[{playerId:string;pets:DuelFighter[]},{playerId:string;pets:DuelFighter[]}],seed:number,bv:number=battleRulesVersion,options?:DuelOptions):DuelState{
- const practice=options?.scrolls===scrollTrial&&!options.raid,field=options?.raid?'plain':fieldAt(options?.field,bv);
- if(options?.field){options={...options};delete options.field;if(!Object.keys(options).length)options=undefined}
+ const cup=!options?.raid&&options?.cup&&bv>=fieldSince&&options.cup.fields.length?{fields:options.cup.fields.map(f=>fieldAt(f,bv)),every:Math.max(1,options.cup.every),limit:Math.max(1,options.cup.limit)}:undefined;
+ const practice=options?.scrolls===scrollTrial&&!options.raid,field=options?.raid?'plain':cup?cup.fields[0]:fieldAt(options?.field,bv);
+ if(options?.field||options?.cup){options={...options};delete options.field;delete options.cup;if(!Object.keys(options).length)options=undefined}
  const legacyFox=practice&&bv===darkFoxSince&&teams.some(t=>t.pets.some(f=>f.kind==='darkfox'));
  const enabled=legacyFox&&teams.some(t=>t.pets.some(f=>f.moves?.some(isScroll)));
  if(!enabled&&options?.scrolls)options=options.raid?{raid:true,...(options.raidScrolls?{raidScrolls:true as const}:{})}:undefined;
@@ -84,7 +87,7 @@ export function startDuel(teams:[{playerId:string;pets:DuelFighter[]},{playerId:
   if(p.f.kind==='darkfox')Object.defineProperty(p,practiceFox,{value:true});
  }
  const a=sides[0].pets[0],b=sides[1].pets[0],turn:0|1=bv>=pvpInitiativeSince&&!options?.raid?pvpInitiative(a,b,pvpInitiativeRoll(seed)):puniFirst(a,b,bv)?0:puniFirst(b,a,bv)?1:a.spd>b.spd?0:1;
- const st:DuelState={...(field!=='plain'?{field}:{}),...(options?.raid?{raid:true as const,...(options.raidScrolls?{raidScrolls:true as const}:{})}:{}),v:duelRulesVersion,bv,rng:seed>>>0,turn,sides,steps:[]};
+ const st:DuelState={...(field!=='plain'?{field}:{}),...(cup?{cup}:{}),...(options?.raid?{raid:true as const,...(options.raidScrolls?{raidScrolls:true as const}:{})}:{}),v:duelRulesVersion,bv,rng:seed>>>0,turn,sides,steps:[]};
  if(enabled)Object.defineProperty(st,'scrolls',{value:scrollTrial});
  if((!st.raid||st.raidScrolls)&&bv>=nineArtsSince&&sides.some(t=>t.pets.some(p=>carriesScroll(p.f,bv))))st.books=true;
  if(!st.raid&&bv>=pearl.since&&sides.some(t=>t.pets.some(p=>canReply(p,bv))))st.pearlSeed=seed>>>0;
@@ -107,7 +110,9 @@ const fieldOf=(st:DuelState)=>st.raid?'plain':fieldAt(st.field,st.bv);
 function fieldTurn(st:DuelState,i:0|1){
  const field=fieldOf(st);if(field==='plain')return;
  const me=st.sides[i],p=activeOf(st,i),foe=activeOf(st,1-i as 0|1);if(p.hp<=0)return;
- const tick=fieldTick(field,combatElements(p,st.bv),me.moves,bodyOf(p.f),p.hp/p.f.max<foe.hp/foe.f.max);if(!tick)return;
+ // 大赛里按这块场地上的第几回合算；天劫一上场就劈，越劈越狠
+ const age=st.cup?(me.moves-1)%st.cup.every+1:me.moves,round=st.cup&&field==='tribulation'?age+fieldTune.tribulationFrom-1:age;
+ const tick=fieldTick(field,combatElements(p,st.bv),round,bodyOf(p.f),p.hp/p.f.max<foe.hp/foe.f.max);if(!tick)return;
  if(tick.damage){
   if(p.clear)return;
   p.hp=Math.max(0,p.hp-tick.damage);
@@ -121,7 +126,7 @@ function fieldTurn(st:DuelState,i:0|1){
 }
 function protectedSide(st:DuelState){return st.raid?undefined:gradeAdvantage(activeOf(st,0).f,activeOf(st,1).f,st.bv)}
 function checkLimit(st:DuelState){
- const limit=duelMovesAt(st.bv);
+ const limit=st.cup?.limit??duelMovesAt(st.bv);
  if(st.end||st.sides[0].moves<limit||st.sides[1].moves<limit)return;
  const share=(s:DuelSide)=>s.pets.reduce((n,p)=>n+p.hp,0)/s.pets.reduce((n,p)=>n+p.f.max,0);
  finish(st,{winner:protectedSide(st)??(share(st.sides[0])>share(st.sides[1])?0:1),reason:'limit'});
@@ -221,7 +226,18 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
  if(healed&&st.steps[from])st.steps[from].clearHeal=healed;
  if(opened!==undefined&&st.steps[from]&&st.steps[from].clear===undefined)st.steps[from].clear=opened;
  if(!st.end){st.turn=(1-i) as 0|1;if((st.raid||st.bv<pvpInitiativeSince)&&st.sides[0].moves===st.sides[1].moves){if(puniFirst(activeOf(st,0),activeOf(st,1),st.bv))st.turn=0;else if(puniFirst(activeOf(st,1),activeOf(st,0),st.bv))st.turn=1}checkLimit(st)}
+ if(!st.end)shiftField(st,i);
  return st.steps.slice(from);
+}
+/** 灵宠大赛：双方都打满一段（every 回合）以后换下一块场地，记一步让舞台重新揭晓。 */
+export function cupFieldAt(cup:DuelCup,round:number){return cup.fields[Math.min(cup.fields.length-1,Math.floor((Math.max(1,round)-1)/cup.every))]}
+export const cupRound=(st:DuelState)=>Math.min(st.sides[0].moves,st.sides[1].moves)+1;
+function shiftField(st:DuelState,i:0|1){
+ if(!st.cup)return;
+ const next=cupFieldAt(st.cup,cupRound(st)),now=st.field??'plain';
+ if(next===now)return;
+ if(next==='plain')delete st.field;else st.field=next;
+ st.steps.push({n:st.steps.length,by:i,pet:st.sides[i].active,kind:'passive',name:'场地变换',note:`第 ${cupRound(st)} 回合起场地变为「${fields[next].name}」`,shift:next,...snapshot(st)});
 }
 /** Leaving the room or giving up: the other side wins. */
 export function forfeitDuel(st:DuelState,i:0|1,reason:'forfeit'|'left'){

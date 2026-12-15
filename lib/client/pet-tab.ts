@@ -1,6 +1,6 @@
 /** Asking the 灵宠园 (app/pet-home.tsx) to show a tab, from anywhere: the 首领战 banner and its intro (app/raid-intro.tsx)
  * open 斗法 and bring the 首领战 into view. Read once when the page mounts, or at once by an open page. */
-export type PetTabAsk='battle';
+export type PetTabAsk='battle'|'cup';
 let asked:PetTabAsk|null=null;
 const event='yulin:pet-tab';
 export function askPetTab(tab:PetTabAsk){asked=tab;try{dispatchEvent(new CustomEvent(event,{detail:tab}))}catch{/* no window: read on mount */}}

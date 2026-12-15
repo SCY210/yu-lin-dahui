@@ -8,8 +8,9 @@ import type {FieldView} from '../lib/domain/pet-field-settings';
 import {FieldList} from './pet-field';
 import './new-feature-tour.css';
 
-/** 新玩法教程 (docs/PET_FIELDS.md, docs/PET_SKILLS.md, docs/PET_DUEL.md): three pages on 斗法场地 (2026-12-15, shown once as
- * the popup), then the older four on 约战 by matching and on 悟道丹, 技能等级 and 秘术 (only when read again from the button).
+/** 新玩法教程 (docs/PET_CUP.md, docs/PET_FIELDS.md, docs/PET_SKILLS.md, docs/PET_DUEL.md): four pages on 灵宠大赛 (2026-12-15,
+ * shown once as the popup while a 大赛 is on), then three on 斗法场地 and the older four on 约战 by matching and on 悟道丹,
+ * 技能等级 and 秘术 (only when read again from the button).
  * Each account sees it once on this device when entering the game (TourPopup); the 灵宠园 has a button to read it again
  * (TourButton). Whether it was seen is kept in lib/client/feature-tour.ts; nothing is sent to the server. */
 
@@ -28,6 +29,25 @@ const fieldPages=():Page[]=>[
   '约战换宠时，每只灵宠旁标着「场地得利」或「场地吃亏」，可以换上合适的灵宠再打。',
   '「五行逆乱」把克制倒过来；「天劫之地」拖得越久双方掉血越多，速战速决更划算。',
   '想先试试？去演武练习，「斗法场地」可以自己选一块，不耗正式出征次数。']},
+];
+const cupPages=():Page[]=>[
+ {seal:'赛',title:'灵宠大赛：报名 → 秘境 → 淘汰赛 → 灵宠王',lead:'宗主开一届，大家带自己的灵宠来比，冠军得「灵宠王」称号。',items:[
+  '灵宠园 →「大赛」报名：挑 3–6 只自己已破壳的灵宠，点的顺序就是出战顺序。',
+  '第一环节「上古秘境」：异步闯几天，随时上线走几步；活到最后、秘境积分高的前 16 名进淘汰赛。',
+  '第二环节「约战淘汰赛」：6v6、每轮 BO5，一直打到决赛。']},
+ {seal:'境',title:'秘境怎么玩',lead:'三条命、行动力、空间崩塌、神识。',items:[
+  '每人 3 条命，行动力每 2 小时回 1 点（最多 6 点）：移动、探索、埋伏、挑战都要花。',
+  '打一场是自动团体斗法，派前 3 只没倒下的灵宠，气血各自带着走；输的掉 1 条命。',
+  '秘境会一圈圈崩塌（提前 6 小时预警），还在外面的掉命，逼大家往中心传承殿走。',
+  '神识只看得到自己和相邻地点有几个人，同在一处才知道是谁。']},
+ {seal:'谋',title:'斗智：埋伏、潜行、法宝',lead:'秘境里拼的不只是灵宠强弱。',items:[
+  '埋伏：守在原地，有人走进来就先打，对方先掉一截气血。潜行多花 1 点行动力，但不会撞进埋伏。',
+  '探索能找到法宝：隐身符、传送符、窥天镜、替身木偶、天雷符、回春丹，用法在大赛页的「说明」里。',
+  '打赢的拿走对方一半秘境积分；中心传承殿有机会拿到大机缘。']},
+ {seal:'决',title:'淘汰赛：先定场地再排阵',lead:'每一局先各禁一块场地，再抽场地、再秘密排上阵顺序。',items:[
+  '每轮开打前可以从自己所有灵宠里换阵容；每轮有一个时段，两人都点「准备」就开打。',
+  '开打后每 5 回合换一块场地（不会是禁掉的）；一招限时 15 秒，离开房间不算认输，会自动出招。',
+  '先赢 3 局的晋级，决赛也是 BO5。所有人都能观战。']},
 ];
 const pages=(w:TourWisdom):Page[]=>[
  {seal:'战',title:'约战：随机匹配，亲自出招',lead:'不用找人下战帖，系统帮你配一位同时在找对手的球友。',items:[
@@ -50,8 +70,8 @@ const pages=(w:TourWisdom):Page[]=>[
 ];
 
 function Tour({wisdom,fields,onClose,onOpen,notice}:{wisdom:TourWisdom;fields?:FieldView;notice?:boolean;onClose:()=>void;onOpen?:()=>void}){
- // 首次弹出只讲场地；从按钮再看时场地之后接着以前的约战和技能教程
- const list=notice?fieldPages():[...fieldPages(),...pages(wisdom)],[at,setAt]=useState(0),page=list[at],last=at===list.length-1;
+ // 首次弹出只讲灵宠大赛；从按钮再看时接着场地和以前的约战、技能教程
+ const list=notice?cupPages():[...cupPages(),...fieldPages(),...pages(wisdom)],[at,setAt]=useState(0),page=list[at],last=at===list.length-1;
  return <Dialog open onOpenChange={open=>{if(!open)onClose()}}><DialogContent className="nf-tour" data-notice={notice||undefined}>
   <DialogHeader>
    <p className="nf-kicker">灵宠新玩法 · {at+1}/{list.length}</p>
@@ -66,7 +86,7 @@ function Tour({wisdom,fields,onClose,onOpen,notice}:{wisdom:TourWisdom;fields?:F
   <div className="nf-actions">
    {at>0&&<button type="button" className="ghost" onClick={()=>setAt(at-1)}>上一步</button>}
    {!last&&<button type="button" className="primary" onClick={()=>setAt(at+1)}>下一步</button>}
-   {last&&onOpen&&<button type="button" className="primary" onClick={()=>{onClose();onOpen()}}>去灵宠园</button>}
+   {last&&onOpen&&<button type="button" className="primary" onClick={()=>{onClose();onOpen()}}>{notice?'去大赛页':'去灵宠园'}</button>}
    {last&&<button type="button" className={onOpen?'ghost':'primary'} onClick={onClose}>知道了</button>}
    {!last&&<button type="button" className="nf-skip" onClick={onClose}>跳过</button>}
   </div>

@@ -11,6 +11,8 @@ const label=(kind:string)=>petInfo(kind)?.label??'灵宠';
 export function duelStepText(step:DuelStep,you:0|1,names:[string,string],pets:[{name:string;kind:string}[],{name:string;kind:string}[]]){
  const who=(side:0|1,k:number)=>`${side===you?'你的':names[side]+'的'}${pets[side][k]?.name||label(pets[side][k]?.kind??'')}`;
  const me=who(step.by,step.pet);
+ // 灵宠大赛：每 5 回合换场地
+ if(step.shift)return step.note??'场地变换';
  if(step.kind==='switch')return `${step.by===you?'你':names[step.by]}换上了${me}`;
  if(step.kind==='replace')return `${step.by===you?'你':names[step.by]}派${me}上场`;
  if(step.kind==='forfeit')return `${step.by===you?'你':names[step.by]}离场认输`;

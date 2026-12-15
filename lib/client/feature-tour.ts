@@ -1,6 +1,6 @@
 /** Whether this account has seen the 新玩法教程 on this device (app/new-feature-tour.tsx). Kept apart so the page can check
  * without loading the tutorial. Bump tourVersion for the next tutorial: everyone sees that one once. */
-export const tourVersion='pet-fields-1';
+export const tourVersion='pet-cup-1';
 const seenKey=(accountId:string)=>`yulin-tour:${tourVersion}:${accountId}`;
 export function tourSeen(accountId:string){try{return localStorage.getItem(seenKey(accountId))==='1'}catch{return false}}
 export function rememberTour(accountId:string){try{localStorage.setItem(seenKey(accountId),'1')}catch{/* private mode: shown again next visit */}}
@@ -8,3 +8,7 @@ export function rememberTour(accountId:string){try{localStorage.setItem(seenKey(
 const fieldHintKey=(accountId:string)=>`yulin-hint:pet-fields-1:${accountId}`;
 export function fieldHintSeen(accountId:string){try{return localStorage.getItem(fieldHintKey(accountId))==='1'}catch{return true}}
 export function rememberFieldHint(accountId:string){try{localStorage.setItem(fieldHintKey(accountId),'1')}catch{/* private mode */}}
+/** 灵宠大赛页的首次提示（app/pet-cup.tsx Hint）：每一句点过「知道了」就不再显示。 */
+const cupHintKey=(accountId:string,id:string)=>`yulin-hint:pet-cup-1:${id}:${accountId}`;
+export function cupHintSeen(accountId:string,id:string){try{return localStorage.getItem(cupHintKey(accountId,id))==='1'}catch{return true}}
+export function rememberCupHint(accountId:string,id:string){try{localStorage.setItem(cupHintKey(accountId,id),'1')}catch{/* private mode */}}

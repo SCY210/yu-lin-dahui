@@ -16,6 +16,7 @@ import {PetBattleSection,PetOwnerTools,PetVitals,battleNews} from './pet-battle'
 import {ItemIcon,ItemTile} from './pet-items';
 import {PetSkillPanel,WisdomCard} from './pet-skills';
 import {TourButton} from './new-feature-tour';
+import {CupNotice,PetCupSection} from './pet-cup';
 import {battleElementLabel,battleRecovery,edgeOf} from '../lib/domain/pet-battle-rules';
 import {NatureTable,RarityBadge} from './pet-rarity';
 import {useMinuteClock} from './use-minute-clock';
@@ -283,7 +284,7 @@ function PetBuffs({kind,stage}:{kind:string;stage:Exclude<PetStage,'egg'>}){
  </section>;
 }
 
-type Tab='pet'|'storage'|'battle'|'shop'|'book';
+type Tab='pet'|'storage'|'battle'|'cup'|'shop'|'book';
 /** The 灵宠园 page: the stage and the pet in view on top; under it one tab at a time — the bag, storage, 斗法 and
  * the shop — so the things used every day fit on one phone screen. 斗法 opens by itself when there is news. */
 export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Props){
@@ -292,7 +293,7 @@ export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Pro
  // battles fought against this member while away, or a pet of theirs away in 羁押: 斗法 is the tab shown first
  // a duel under way (back after a reload while in its room) shows 斗法 first too
  // asked for from elsewhere (the 首领战 banner and its intro, lib/client/pet-tab.ts): 斗法
- const [tab,setTab]=useState<Tab>(()=>takePetTab()==='battle'||battleNews(pets.battle)||pets.battle?.duel?.current||pets.battle?.manual?'battle':'pet');
+ const [tab,setTab]=useState<Tab>(()=>{const asked=takePetTab();return asked==='cup'?'cup':asked==='battle'||battleNews(pets.battle)||pets.battle?.duel?.current||pets.battle?.manual?'battle':'pet'});
  const [hubActor,setHubActor]=useState<string|null>(null),hubButton=useRef<HTMLButtonElement>(null),returnToHubButton=useRef(false);
  const unclaimedTrial=pets.weeklyTrial?.cleared&&!pets.weeklyTrial.claimed;
  const hubOpen=hubActor!==null&&hubActor===(data.me?.id??'');
@@ -311,6 +312,8 @@ export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Pro
  const home=atHome(pets.items).map(p=>({...p,wounded:!!battle?.pets[p.id]?.wounded})),[mode,setMode]=useStageMode('home',home.length);
  const tabs:[Tab,string,React.ReactNode][]=[['pet','背包',null],['storage','仓库',(pets.storage?.length??0)>0?<small key="stored">{pets.storage.length}</small>:null],
   ...(battle?[['battle','斗法',battle.unseen>0?<em className="pet-tab-news" aria-label={`${battle.unseen} 条新战报`}>{battle.unseen}</em>:away?<em className="pet-tab-news" aria-label="有灵宠被羁押">!</em>:null] as [Tab,string,React.ReactNode]]:[]),
+  // 灵宠大赛（2026-12-15）：有一届在办、办过，或者是宗主（要从这里开一届）才有这一页
+  ...(battle?.cup&&(battle.cup.cup||battle.cup.hall.length||data.me?.isOwner)?[['cup','大赛',battle.cup.cup&&battle.cup.cup.phase!=='done'&&battle.cup.cup.phase!=='stopped'?<em className="pet-tab-news" aria-label="灵宠大赛进行中">赛</em>:null] as [Tab,string,React.ReactNode]]:[]),
   ['shop','商店',null],['book','图鉴',null]];
  const shown=tabs.some(([k])=>k===tab)?tab:'pet';
  const {mode:screenMode,wide,canExpand,button:screenButton,body,toggle:toggleLandscape,expand}=usePetLandscape(shown);
@@ -364,6 +367,8 @@ export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Pro
    {pets.canClaim&&<div className="pet-card pet-claim"><span className="pet-dot gold" aria-hidden="true"/><div><b>领取灵蛋 <em>免费</em></b><small>每人一颗，从{drawNames}里随机。{storageFull(pets)?'仓库满了，请先腾出一格。':'灵蛋放进仓库，孵化巢空着就直接开始孵。'}</small></div><button type="button" className="primary" disabled={busy||storageFull(pets)} onClick={claim}>{storageFull(pets)?'仓库已满':'领取'}</button></div>}
    {/* 凶水 · 九婴的通知只在灵宠园（2026-12-15 宗主）：开打、打完凶水灵蛋上架，可关闭 */}
    <XiongshuiNotice pets={pets} onRaid={()=>{setHubActor(null);setTab('battle');showRaid()}} onShop={()=>{setHubActor(null);setTab('shop')}}/>
+   {/* 灵宠大赛的公告（2026-12-15）：报名时间和自己的状态，点进去是大赛页 */}
+   {shown!=='cup'&&<CupNotice data={data} onOpen={()=>{setHubActor(null);setTab('cup')}}/>}
    {!wide&&<>
     <div className="pet-tabs pet-portals" role="tablist" aria-label="灵宠园">
      {tabs.map(([k,name,extra])=><button type="button" role="tab" data-pet-tab={k} key={k} aria-selected={shown===k} onClick={()=>setTab(k)}>
@@ -389,6 +394,7 @@ export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Pro
      exit:()=>{returnToHubButton.current=true;setHubActor(null)},
      raid:()=>{setHubActor(null);setTab('battle')},
     }:undefined}/>
+    {shown==='cup'&&<PetCupSection data={data} open={open} run={run} busy={busy}/>}
     {shown==='shop'&&<section className="pet-shop" aria-label="商店"><p className="pet-note pet-purse">囊中 <b>{count(data.treasureShop.petBalance)}</b> 灵兽币 · 买下前都会先确认</p>
      <h3 className="pet-shop-h">灵蛋</h3>
      <PetEggCard data={data} open={open} busy={busy}/>

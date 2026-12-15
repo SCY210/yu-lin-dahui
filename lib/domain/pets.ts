@@ -91,7 +91,9 @@ export function quickensHeld(p:Pick<Player,'pets'>){
 const petStorageInput=z.object({storeId:id,takeId:id.optional()}).strict();
 const schemas={...weeklyCommands,petDungeonHours:dungeonHoursInput,petTarnExchange:tarnExchangeInput,petTarnRewards:tarnRewardsInput,petSupportEggs:petClaimInput,petStorage:petStorageInput,petNature:petNatureInput,petPeachBuy:petPeachBuyInput,petPeachFeed:petPeachFeedInput,petOwnerBoost:petOwnerBoostInput,petEggSell:petEggSellInput,petFeed:petFeedInput,petHide:petHideInput,petBreak:petBreakInput,petClaim:petClaimInput,petNest:petNestInput,petNestOut:petNestOutInput,petWarm:petWarmInput,petHatch:petHatchInput,petGrow:petGrowInput,petCarry:petCarryInput,petRename:petRenameInput,petCare:petCareInput,petPillBuy:petPillBuyInput,petAscend:petAscendInput,petGift:petGiftInput,petGiftRevoke:petGiftRevokeInput,petEggBuy:petEggBuyInput,petQuicken:petQuickenInput,petVisit:petVisitInput,petFruitBuy:petFruitBuyInput};
 export const petActions=[...Object.keys(schemas),...petBattleActionNames,...petCaptureAdminActions,...petBattleAdminActions];
-/** A member's own pet actions touch only their own record, so they may rebase onto newer data (app/api/club/route.ts). */
+/** A member's own pet actions touch only their own record, so they may rebase onto newer data (app/api/club/route.ts).
+ * 灵宠大赛的球友操作（报名、秘境、禁场、排阵……）改的是 settings.petCup，但每次都在最新的数据上重新校验和执行，所以也可以重放；
+ * 否则秘境里别人走一步、到点崩塌一次，大家手里的页面就都要刷新。宗主的开、改、停（petBattleAdminActions）不重放。 */
 export const petSelfActions=petActions.filter(a=>a!=='petDungeonHours'&&a!=='petWeeklyReward'&&a!=='petTarnExchange'&&a!=='petTarnRewards'&&a!=='petGift'&&a!=='petGiftRevoke'&&a!=='petOwnerBoost'&&!([...petCaptureAdminActions,...petBattleAdminActions] as readonly string[]).includes(a));
 /** 收到宗主赠予的灵蛋就不再免费领取。 */
 const hasGift=(h:PetHolding|undefined)=>!!h?.items.some(x=>x.source==='gift');

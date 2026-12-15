@@ -1,3 +1,4 @@
+import {cupClockAt} from './domain/pet-cup';
 import type {Account,Event,Settings,State} from './domain/types';
 import {awardVotingClosesAt} from './domain/activity-voting';
 import {bountyHonorUntil,bountyOfferAt} from './domain/bounties';
@@ -184,6 +185,8 @@ export function clubViewValidUntil(s:State,a:Account,now:number){
  }
  // 凶水 · 九婴（2026-12-15）：潮汐每小时换属性、羿弓窗口结束、凿齿换姿态、九婴长头、到点结算，都不靠写入
  const raid=s.settings?.petRaid;if(raid)for(const at of raidClockAt(raid,now))boundary(at);
+ // 灵宠大赛（2026-12-15）：报名截止、秘境崩塌、每轮时段、每局禁场排阵截止，都不靠写入
+ for(const at of cupClockAt(s.settings?.petCup,now))boundary(at);
  // 出征次数每隔几分钟回来 1 次，重伤只靠时间到点就好（灵宠斗法，2026-12-11）：自己的斗法面板到点就变。
  const L=limitsOf(s),p=a.playerId?s.players.find(p=>p.id===a.playerId):undefined,pets=p?.pets,rate=60/L.fullMinutes;
  if(a.playerId)boundary(nextGuardReturn(s,now,rate));

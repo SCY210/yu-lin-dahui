@@ -10,6 +10,7 @@ import {applyPets,isPetAction} from './pets';
 import {applyPetBattle,fruitHeal} from './pet-battle';
 import {applyPetDuel} from './pet-duel';
 import {advancePetRaid,applyPetRaid} from './pet-raid';
+import {advancePetCup,applyPetCup} from './pet-cup';
 import {applyPetSkills} from './pet-skills';
 import {applyBond,isBondAction} from './bonds';
 import {applyPairingOdds} from './pairing-odds';
@@ -124,12 +125,13 @@ export async function apply(s: State, a: Account, action: string, input: unknown
     if(applyFrames(s,a,action,input,now)) return null;
     if(applyTalismans(s,a,action,input,now)) return null;
     // 首领战: what the clock has decided (a go ended, a boss fell) counts before any pet action sees the pets
-    if(action.startsWith('pet'))advancePetRaid(s,now);
+    if(action.startsWith('pet')){advancePetRaid(s,now);advancePetCup(s,now)}
     if(action==='petCare'){fruitHeal(s,a,(input as {petId?:unknown}|null)?.petId,now,()=>applyPets(s,a,action,input,now));return null}
     if(applyPets(s,a,action,input,now)) return null;
     if(applyPetBattle(s,a,action,input,now,petLedger)) return null;
     if(applyPetDuel(s,a,action,input,now,petLedger)) return null;
     if(applyPetRaid(s,a,action,input,now,petLedger)) return null;
+    if(applyPetCup(s,a,action,input,now)) return null;
     if(applyPetSkills(s,a,action,input,now)) return null;
     if(applyBond(s,a,action,input)) return null;
     if(applyPairingOdds(s,a,action,input,now)) return null;

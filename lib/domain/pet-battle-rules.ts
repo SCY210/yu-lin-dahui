@@ -201,11 +201,11 @@ export const moveBase=(effect:SkillId,f:{kind:PetKind},v:number,dungeon=false)=>
 };
 /** 防守阵容最多几只（lib/domain/pet-battle.ts petGuards，2026-12-12 宗主）。 */
 export const guardLineupMax=3;
-export const petBattleActionNames=['petPracticeStart','petBattle','petGuards','petHeal','petPotion','petPotionBuy','petBuff','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip','petLoadout','petRaidHit'] as const;
+export const petBattleActionNames=['petCupJoin','petCupLeave','petCupRealm','petCupRealmOrder','petCupLineup','petCupReady','petCupBan','petCupOrder','petPracticeStart','petBattle','petGuards','petHeal','petPotion','petPotionBuy','petBuff','petBattleSeen','petRope','petWard','petRansom','petRelease','petDuelInvite','petDuelAnswer','petDuelCancel','petWisdomBuy','petSkillUp','petArtLearn','petArtEquip','petLoadout','petRaidHit'] as const;
 /** The owner of the club's 羁押 controls: not a member's own action. */
 export const petCaptureAdminActions=['petCaptureSwitch','petCaptureFree'] as const;
 /** The owner's 斗法 tools: heal every member's pets at once, the potion prices, and the sortie limits. */
-export const petBattleAdminActions=['petBattleBan','petSkillDesign','petHealGrant','petReviveAll','petRevivePlayer','petPotionPrice','petBattleLimits','petBattleRewards','petBattleReset','petRaidStart','petRaidEdit','petRaidStop','petFields'] as const;
+export const petBattleAdminActions=['petCupStart','petCupEdit','petCupStop','petBattleBan','petSkillDesign','petHealGrant','petReviveAll','petRevivePlayer','petPotionPrice','petBattleLimits','petBattleRewards','petBattleReset','petRaidStart','petRaidEdit','petRaidStop','petFields'] as const;
 export type FightStage=Exclude<PetStage,'egg'>;
 export const stageRank:Record<FightStage,number>={baby:0,adult:1,ascend:2};
 /** v42 按场上双方判断。仅保护尚未被越级的高品级一方，达到门槛后仍按原有技能和属性交手。 */

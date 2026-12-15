@@ -180,6 +180,7 @@ export async function save(s: State, key: string, previous: State, extra: D1Prep
         // 仅允许首领战或红包其中一项变化。混改、超限仍回退，首次读取再逐行比对 D1。
         if (receipt && settings.length <= 128*1024 && (
             (s.settings.petRaid && settings === JSON.stringify({...previous.settings,petRaid:s.settings.petRaid})) ||
+            (s.settings.petCup && settings === JSON.stringify({...previous.settings,petCup:s.settings.petCup})) ||
             (Array.isArray(s.settings.redPackets) && settings === JSON.stringify({...previous.settings,redPackets:s.settings.redPackets}))
         )) remember('settings','club',settings);
         else receipt=undefined;
