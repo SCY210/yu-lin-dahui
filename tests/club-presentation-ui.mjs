@@ -17,8 +17,9 @@ assert.doesNotMatch(source,/renderUpcoming|<\/HomeToday>/);
 assert.match(source,/<ClubSectionButton\b[\s\S]*?<ClubHeaderTheme\s*\/>/);
 // 顶栏只在首页和灵宠园；灵宠园有自己的名字和标志；顶栏随页面滚走，不吸顶（2026-12-14 宗主）。
 assert.match(source,/\{\(page==='home'\|\|page==='pets'\)&&<header\b/);
-// 「切到灵宠园」在约场底栏，顶栏只在灵宠园放「切回约场」；首页名字不再收小截断（2026-12-15 宗主）。
-assert.match(source,/\{data\.me&&garden&&<ClubSectionButton\b/);assert.match(source,/\['ranking','排名',Trophy\],\['pets','灵宠园',[\s\S]*?<GardenNavButton\b/);
+// 「切到灵宠园」在顶栏第二行宗主徽章旁边，不在底栏；灵宠园的「切回约场」在第一行；首页名字不再收小截断（2026-12-15 宗主）。
+assert.match(source,/\{data\.me&&garden&&<ClubSectionButton\b/);assert.match(source,/<\/div>\{data\.me&&!garden&&<ClubSectionButton\b[^>]*\/>\}\{admin&&<span className="badge">/);
+assert.match(source,/\['ranking','排名',Trophy\],\['me','我的',User\]\]/);assert.doesNotMatch(source,/GardenNavButton/);
 assert.match(source,/\{garden\?<GardenLogo\/>:<BrandLogo\/>\}/);assert.match(source,/\{garden\?'灵宠园':/);
 const sections=readFileSync('app/club-sections.css','utf8'),headerRule=sections.match(/\.club-header\{([^}]*)\}/)[1];
 assert.doesNotMatch(sections,/^\s*(body main\.shell\.app-compact )?\.club-header \.brand\{(font-size|white-space)/m);

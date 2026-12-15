@@ -1,6 +1,6 @@
 /* 分区切换与主题放在同一行。用独立的去向按钮，不占一整行或底栏。 */
 main.shell.app-compact{--club-switch-height:calc(58px + env(safe-area-inset-top,0px))}
-main.shell.app-compact:has(.club-header .reminder-top-actions>.badge){--club-switch-height:calc(80px + env(safe-area-inset-top,0px))}
+main.shell.app-compact:has(.club-header .reminder-top-actions>:is(.badge,.club-switch)){--club-switch-height:calc(80px + env(safe-area-inset-top,0px))}
 body main.shell.app-compact .club-header{
  position:relative;z-index:18;display:flex;align-items:center;justify-content:space-between;
  gap:8px;flex-wrap:nowrap;min-height:var(--club-switch-height);margin:0 0 12px;
@@ -11,7 +11,13 @@ body main.shell.app-compact .club-header{
 /* 首页顶栏用原来的字号和字体，名字写全（2026-12-15 宗主）；只有灵宠园顶栏放了「切回约场」，才在窄屏收小。 */
 .club-garden .club-header .brand{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .club-garden .club-header .brand span{overflow:hidden;text-overflow:ellipsis}
-body .shell.app-compact .club-header .reminder-top-actions{display:flex;flex-direction:column;align-items:flex-end;flex:none;gap:3px}
+body .shell.app-compact .club-header .reminder-top-actions{display:grid;grid-template-columns:auto auto;justify-content:end;justify-items:end;align-items:center;flex:none;gap:4px 0}
+.club-header .reminder-top-actions>.top-icon-row{grid-column:1/-1}
+.club-header .reminder-top-actions>.club-switch:has(+.badge){margin-inline-end:6px}
+.club-header .reminder-top-actions>.badge{letter-spacing:0;padding:3px 6px}
+/* 约场的「切到灵宠园」在第二行，和宗主徽章并排，第一行只放图标，「羽林大会」写得下（2026-12-15 宗主）。 */
+.club-header .reminder-top-actions>.club-switch{min-height:30px;padding:3px 9px;gap:4px;font-size:13px;border-radius:9px}
+.club-header .reminder-top-actions>.club-switch svg{width:15px;height:15px}
 .club-header .top-icon-row{display:flex;align-items:center;justify-content:flex-end;flex-wrap:nowrap;gap:8px}
 .club-header .club-switch{
  flex:none;display:inline-flex;align-items:center;justify-content:center;position:relative;
@@ -33,6 +39,9 @@ html:not([data-pet-landscape]) body main.shell.app-compact.club-garden{padding-b
  body main.shell.app-compact.club-garden .club-header .brand{font-size:21px}
 }
 @media(max-width:399px){
+ /* 窄屏宗主徽章放到按钮下面一行，不挤名字。 */
+ body .shell.app-compact .club-header .reminder-top-actions{grid-template-columns:auto}
+ .club-header .reminder-top-actions>.club-switch:has(+.badge){margin-inline-end:0}
  body main.shell.app-compact.club-garden .club-header .brand{font-size:19px}
  body main.shell.app-compact.club-garden .club-header .brand span{font-size:9px;letter-spacing:0}
  .club-header .club-switch{padding:7px;font-size:13px}
@@ -64,6 +73,3 @@ html[data-pet-landscape] .club-garden :is(.pet-guide-entry,.pet-guide-title){pad
  html.xmas .shell.app-compact .home-heading .wuxia-greeting-line{font-size:clamp(20px,7vw,25px)}
  html.xmas .shell.app-compact .xmas-tree{width:168px}
 }
-/* 约场底栏的「灵宠园」（2026-12-15 宗主：从顶栏挪到底栏，和以前的「灵宠」一样），有游戏提醒时带红点。 */
-.bottom-nav button{position:relative}
-.bottom-nav .nav-dot{position:absolute;top:8px;left:calc(50% + 8px);width:9px;height:9px;border-radius:50%;background:#e0453a;box-shadow:0 0 0 2px #fff}
