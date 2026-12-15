@@ -7,6 +7,8 @@ import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {feifeiTrait,feifeiTactic} from '../lib/domain/pet-feifei';
 import {isXiongshui,xiongshuiTraits} from '../lib/domain/pet-xiongshui';
+import {mythTraits} from '../lib/domain/pet-myths';
+import {isDesignKind} from '../lib/domain/pet-catalog';
 import {ItemIcon} from './pet-items';
 import {moonGuide} from '../lib/domain/pet-moon-phase';
 import {PlateGuide} from './pet-plates';
@@ -154,7 +156,7 @@ function SkillBook({pet,learning,open,busy}:Props){
     <span>{label}</span><small>{short?'还差 '+(cost-held)+' 颗':cost+' 颗'}</small>
    </button>;
  };
- const special=kind==='crystallion'?'晶翼与晶核':kind==='pearlcat'?'珠影回爪':kind==='moon'?'月相':kind==='arceus'?'五方创世碑':kind==='feifei'?'寄忧':kind==='baize'?'白泽图':kind==='axolotl'?'透明':kind==='puni'?'七道魂印':isXiongshui(kind)?'凶水被动':'';
+ const special=kind==='crystallion'?'晶翼与晶核':kind==='pearlcat'?'珠影回爪':kind==='moon'?'月相':kind==='arceus'?'五方创世碑':kind==='feifei'?'寄忧':kind==='baize'?'白泽图':kind==='axolotl'?'透明':kind==='puni'?'七道魂印':isXiongshui(kind)?'凶水被动':isDesignKind(kind)?mythTraits[kind].name:'';
  const heldArts=equipped.filter(isArt).length;
  const renderArt=(id:ArtId)=>{
   const art=artInfo(id,studio)!,rule=isScroll(id)?undefined:crafted(id)?studio?.arts[id]:studio?.edits[editKey('art',id)];
@@ -187,6 +189,7 @@ function SkillBook({pet,learning,open,busy}:Props){
    </details>
    {special&&<details className="pk-special"><summary>{special} · 机制说明</summary><div className="pk-notes">
   {pet.kind==='arceus'&&<PlateGuide stage={stage} moves={mine?.carried} studio={studio}/>}
+  {isDesignKind(pet.kind)&&<><p className="pet-note">{mythTraits[pet.kind].effect}</p><p className="pet-note">被动不占招式位。对手的应对：{mythTraits[pet.kind].counter}</p></>}
   {pet.kind==='crystallion'&&<><p className="pet-note">{lionGuide}</p><p className="pet-note">{lionTiming}</p>
    {stage==='ascend'&&!lionLinked(stage,mine?.carried??now.map(m=>m.id),native)&&<p className="pet-note">晶核未激活。须携带原版晶翼折光和天翼破晶，且天翼倍率未被调校。</p>}</>}
   {pet.kind==='pearlcat'&&<><p className="pet-note">{pearlTrait}</p><p className="pet-note">被动不占招式位。{pearlLimits}</p>

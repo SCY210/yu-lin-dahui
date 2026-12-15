@@ -10,6 +10,16 @@ export const shanhaiBeasts=[
  {id:'xiezhi',label:'执律獬豸',name:'明断',element:'雷',pool:'shanhai'},
  {id:'pixiu',label:'纳瑞貔貅',name:'元宝',element:'雷',pool:'shanhai'},
 ] as const;
+/** 设计稿（五只新灵宠设计.md）：五只新灵宠，沿用山海八兽的本命机制（lib/domain/pet-myths.ts）。只是原型，未定获取途径。 */
+export const designBeasts=[
+ {id:'huodou',label:'吞焰祸斗',name:'炭团',element:'火',pool:'gift'},
+ {id:'wenyao',label:'夜飞文鳐',name:'汐羽',element:'水',pool:'gift'},
+ {id:'feilian',label:'御风飞廉',name:'八风',element:'风',pool:'gift'},
+ {id:'dangkang',label:'丰岁当康',name:'满仓',element:'土',pool:'gift'},
+ {id:'kui',label:'雷泽夔牛',name:'震鼓',element:'雷',pool:'gift'},
+] as const;
+export type DesignKind=typeof designBeasts[number]['id'];
+export const isDesignKind=(kind:string):kind is DesignKind=>designBeasts.some(p=>p.id===kind);
 export type ShanhaiKind=typeof shanhaiBeasts[number]['id'];
 export const isShanhaiKind=(kind:string):kind is ShanhaiKind=>shanhaiBeasts.some(p=>p.id===kind);
 export const petCatalog=[
@@ -58,6 +68,7 @@ export const petCatalog=[
  // 常见雷、土灵宠（2026-12-15 宗主：50 灵蛋里常见的只有风火水，雷、土灵宠喂不到同属性的蛋、升级难）：进免费领取和宝阁灵蛋的常见池。
  {id:'mink',label:'紫电灵貂',name:'小闪',element:'雷',pool:'draw'},
  {id:'pangolin',label:'岩甲灵鲮',name:'石团',element:'土',pool:'draw'},
+ ...designBeasts,
 ] as const;
 export type PetKind=typeof petCatalog[number]['id'];
 /** 战斗品级与获得途径分开，调整品级不改变蛋池和亲密曲线。 */
@@ -73,6 +84,7 @@ export const petGrade:Record<PetKind,PetGrade>={
  arceus:'传说',puni:'传说',
  fengxi:'红',dafeng:'红',xiushe:'红',yayu:'红',zaochi:'红',jiuying:'金',jinwu:'金',tiangou:'红',
  qinglong:'金',zhuque:'金',zhulong:'金',qiongqi:'金',taowu:'红',taotie:'金',xiezhi:'红',pixiu:'金',
+ huodou:'红',wenyao:'红',feilian:'金',dangkang:'金',kui:'金',
 };
 /** 稀有度（2026-12-14 宗主：按稀有度分四级，只代表获取难度，不代表强度）：只用于显示，不进斗法、蛋池和亲密曲线。
  * R 免费领取；SR 宝阁灵蛋、宝可梦灵蛋、昆仑灵蛋里常见的那几种；SSR 山海灵蛋里 5%～9% 的；SP 只能宗主赠予、定向发放，
@@ -85,6 +97,8 @@ export const petRarity:Record<PetKind,PetRarity>={
  qinglong:'SSR',zhuque:'SSR',zhulong:'SSR',qiongqi:'SSR',taowu:'SSR',taotie:'SSR',xiezhi:'SSR',pixiu:'SSR',fuzhu:'SSR',bifang:'SSR',dijiang:'SSR',feiyue:'SSR',
  axolotl:'SP',duck:'SP',moon:'SP',arceus:'SP',baize:'SP',puni:'SP',starDeer:'SP',feifei:'SP',chaoling:'SP',darkfox:'SP',pearlcat:'SP',crystallion:'SP',
  fengxi:'SR',dafeng:'SR',xiushe:'SR',yayu:'SR',zaochi:'SR',tiangou:'SR',jiuying:'SP',jinwu:'SP',
+ // 五只新灵宠（2026-12-15）只能宗主赠蛋，按获取难度都是 SP。强度按设计稿对标 SR、SSR、SP 三档调（docs/PET_NEW_BEASTS.md）。
+ huodou:'SP',wenyao:'SP',feilian:'SP',dangkang:'SP',kui:'SP',
 };
 export const petRarityNote='稀有度 R、SR、SSR、SP 只代表获取难度，不代表强度。';
 /** 允许持有的正式种类。抽取和宗主赠蛋仍由各自的清单约束。 */

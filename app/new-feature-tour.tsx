@@ -3,6 +3,8 @@ import {useState} from 'react';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import {artEffect,artIds,petArts,skillMaxLevel} from '../lib/domain/pet-battle-rules';
 import {rememberTour,tourSeen} from '../lib/client/feature-tour';
+import {designBeasts} from '../lib/domain/pet-catalog';
+import {mythTraits} from '../lib/domain/pet-myths';
 import {fieldTune} from '../lib/domain/pet-fields';
 import type {FieldView} from '../lib/domain/pet-field-settings';
 import {FieldList} from './pet-field';
@@ -11,7 +13,7 @@ import './new-feature-tour.css';
 
 /** 新玩法教程 (docs/PET_CUP.md, docs/PET_BOTS.md, docs/PET_FIELDS.md, docs/PET_SKILLS.md, docs/PET_DUEL.md): four pages on 灵宠大赛 (2026-12-15,
  * shown once as the popup while a 大赛 is on), then two on 斗法人机 (2026-12-15), three on 斗法场地 and the older four on 约战 by matching and on 悟道丹,
- * 技能等级 and 秘术 (only when read again from the button).
+ * 技能等级 and 秘术, and last one on the five new pets of 2026-12-15 (only when read again from the button).
  * Each account sees it once on this device when entering the game (TourPopup); the 灵宠园 has a button to read it again
  * (TourButton). Whether it was seen is kept in lib/client/feature-tour.ts; nothing is sent to the server. */
 
@@ -61,6 +63,11 @@ const cupPages=():Page[]=>[
   '开打后每 5 回合换一块场地（不会是禁掉的）；一招限时 15 秒，离开房间不算认输，会自动出招。',
   '先赢 3 局的晋级，决赛也是 BO5。所有人都能观战。']},
 ];
+/** 五只新灵宠（2026-12-15，docs/PET_NEW_BEASTS.md）：从灵宠园按钮再看时排在最后。 */
+const beastPages=():Page[]=>[
+ {seal:'兽',title:'五只新灵宠：宗主赠蛋',lead:'山海经里的五只异兽加入图鉴，五行各一只，只能由宗主赠送灵蛋。每只有自己的被动计数，四招围着它转。',items:
+  designBeasts.map(b=>`${b.label}（${b.element}）·「${mythTraits[b.id].name}」：${mythTraits[b.id].effect.split('。')[0]}。`).concat('图鉴「限定预览」能看三阶造型；斗法里出招按钮会提示这一招对计数的影响。')},
+];
 const pages=(w:TourWisdom):Page[]=>[
  {seal:'战',title:'约战：随机匹配，亲自出招',lead:'不用找人下战帖，系统帮你配一位同时在找对手的球友。',items:[
   '灵宠园 →「斗法」→ 约战：选比几只（1、2 或 3 只），点「开始匹配」。',
@@ -83,7 +90,7 @@ const pages=(w:TourWisdom):Page[]=>[
 
 function Tour({wisdom,fields,bots,onClose,onOpen,notice}:{wisdom:TourWisdom;fields?:FieldView;bots?:BotRewards;notice?:boolean;onClose:()=>void;onOpen?:()=>void}){
  // 首次弹出只讲灵宠大赛；从按钮再看时接着场地和以前的约战、技能教程
- const list=notice?cupPages():[...cupPages(),...botPages(bots??defaultBotRewards),...fieldPages(),...pages(wisdom)],[at,setAt]=useState(0),page=list[at],last=at===list.length-1;
+ const list=notice?cupPages():[...cupPages(),...botPages(bots??defaultBotRewards),...fieldPages(),...pages(wisdom),...beastPages()],[at,setAt]=useState(0),page=list[at],last=at===list.length-1;
  return <Dialog open onOpenChange={open=>{if(!open)onClose()}}><DialogContent className="nf-tour" data-notice={notice||undefined}>
   <DialogHeader>
    <p className="nf-kicker">灵宠新玩法 · {at+1}/{list.length}</p>

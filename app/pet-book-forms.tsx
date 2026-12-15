@@ -4,8 +4,9 @@ import {petSpeedLabel} from '../lib/domain/pet-speed';
 import {SpeedHelp} from './pet-speed';
 import {crystalGuide} from '../lib/domain/pet-crystallion';
 import {useCallback,useEffect,useId,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
-import {petCatalog,petHatchGames,petStageNames} from '../lib/domain/pet-catalog';
-import {battleInfo,isTrialKind,practiceBeasts,type BattleKind} from '../lib/domain/pet-trial';
+import {isDesignKind,isShanhaiKind,petCatalog,petHatchGames,petStageNames} from '../lib/domain/pet-catalog';
+import {isMyth,mythTraits} from '../lib/domain/pet-myths';
+import {battleInfo,practiceBeasts,type BattleKind} from '../lib/domain/pet-trial';
 import {PetMark} from './pet-mark';
 import {NatureTable,RarityBadge,RarityNote,StageStats} from './pet-rarity';
 import {petTrainingMaxLevel,petMaxLevel} from '../lib/domain/pet-catalog';
@@ -18,7 +19,7 @@ const forms=['baby','adult','ascend'] as const;
 const bookLevels=[1,petTrainingMaxLevel,petMaxLevel] as const;
 type Form=typeof forms[number];
 type Preview={kind:BattleKind;initial:Form};
-const ownerEgg=(kind:BattleKind)=>kind==='starDeer'||kind==='chaoling'||kind==='darkfox'||kind==='pearlcat'||kind==='crystallion';
+const ownerEgg=(kind:BattleKind)=>kind==='starDeer'||kind==='chaoling'||kind==='darkfox'||kind==='pearlcat'||kind==='crystallion'||isDesignKind(kind);
 type BookProps={shanhaiOn?:boolean;listed:Entry[];summary:ReactNode;describe:(pet:Entry)=>ReactNode;owned:ReadonlySet<string>};
 const pages=['收藏图鉴','限定预览','山海试用'] as const;
 
@@ -70,6 +71,7 @@ function sharedModel(kind:BattleKind,stage:Form){
  if(kind==='darkfox')return '仅宗主可赠予灵蛋。可在演武场试用，化形后习得九尾折影。';
  if(kind==='starDeer')return '三个阶段保留同一只鹿的原形，随成长逐步变大。';
  if(kind==='puni')return '三个阶段共用原形，体型、材质和光环随成长变化。';
+ if(isDesignKind(kind)&&isMyth(kind))return '仅宗主可赠予灵蛋。被动「'+mythTraits[kind].name+'」：'+mythTraits[kind].effect;
 }
 
 /** 只接受名录种类和阶段。没有玩家数据、照顾队列、练习次数或升阶入口。 */
@@ -81,7 +83,7 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
  const feifei=kind==='feifei';
  const chaoling=kind==='chaoling',label=battleInfo(kind)!.label,title=useId(),group=useId();
  const id='book-'+kind+'-'+stage,shown=!failure&&model?.id===id;
- const source='/lingchong/stage.html?book=1'+(kind==='crystallion'?'&crystallion=20261215lion1':kind==='pearlcat'?'&pearlcat=20261215pearl2':kind==='darkfox'?'&darkfox=20261214ink2':chaoling?'&chaoling=20261215hug1':feifei?'&pet=feifei':isTrialKind(kind)?'&trial='+kind:'');
+ const source='/lingchong/stage.html?book=1'+(kind==='crystallion'?'&crystallion=20261215lion1':kind==='pearlcat'?'&pearlcat=20261215pearl2':kind==='darkfox'?'&darkfox=20261214ink2':chaoling?'&chaoling=20261215hug1':feifei?'&pet=feifei':isShanhaiKind(kind)?'&trial='+kind:'');
  useLayoutEffect(()=>{
   const box=dialog.current;if(!box)return;
   const opener=document.activeElement;
@@ -115,7 +117,7 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
  return <dialog className="pet-form-dialog" aria-labelledby={title} ref={dialog} onCancel={e=>{e.preventDefault();close()}}
   onClick={e=>{if(e.target===e.currentTarget)close()}}>
   <div className="pet-form-inner">
-   <header><div><small>{isTrialKind(kind)?shanhaiOn?'山海试用 · 山海灵蛋可获取':'山海试用 · 不可获取':feifei?'限定灵宠 · 仅宗主赠予':ownerEgg(kind)?'限定灵宠 · 宗主赠送灵蛋':isXiongshui(kind)?'限定灵宠 · 凶水首领战奖励':'灵宠图鉴 · 形态预览'}</small><h3><span id={title}>{label}</span><RarityBadge kind={kind}/><small className="pet-speed">{petSpeedLabel({kind,stage})}</small></h3></div>
+   <header><div><small>{isShanhaiKind(kind)?shanhaiOn?'山海试用 · 山海灵蛋可获取':'山海试用 · 不可获取':feifei?'限定灵宠 · 仅宗主赠予':ownerEgg(kind)?'限定灵宠 · 宗主赠送灵蛋':isXiongshui(kind)?'限定灵宠 · 凶水首领战奖励':'灵宠图鉴 · 形态预览'}</small><h3><span id={title}>{label}</span><RarityBadge kind={kind}/><small className="pet-speed">{petSpeedLabel({kind,stage})}</small></h3></div>
     <button className="pet-form-close" style={kind==='crystallion'?{flex:'none',whiteSpace:'nowrap'}:undefined} type="button" onClick={close} aria-label="关闭形态预览">关闭</button></header>
    <div className="pet-form-scene" aria-busy={!shown&&!failure}>
     {!failure&&<iframe ref={frame} src={source} data-pet-kind={kind} title={label+' · '+petStageNames[stage]+'造型'} />}

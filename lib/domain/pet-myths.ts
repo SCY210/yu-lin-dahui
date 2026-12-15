@@ -12,7 +12,13 @@ export const mythTraits={
  taowu:{name:'逆骨',effect:'冲撞用自己的气血换取高伤害，每次最多付出上限的 6%，最低留 1 点。生命越低，背水和不退越强。',counter:'留好收尾招，别在低血量阶段和它拖。'},
  taotie:{name:'吞时',effect:'吞掉对手最长冷却的一部分换取额外伤害。代价是对手会提前拿回那一招。',counter:'刚放过的长冷却大招可能更快转好，抓住提前出招的窗口。'},
  xiezhi:{name:'辨曲直',effect:'对手重用最近两招之一，就记下一条罪证，下次本命命中判罚。明察期间还查前三招和连续同冷却的招式。',counter:'明察时错开冷却时长。出招前看「会被判罚」提示。'},
- pixiu:{name:'聚散有时',effect:'最多攒三颗金珠。满珠再用衔金可掷珠增伤，成年后还可用散财回血，化形后用金阙大开爆发。',counter:'三珠时防大招。逼它提早散财，就少一次爆发。'}
+ pixiu:{name:'聚散有时',effect:'最多攒三颗金珠。满珠再用衔金可掷珠增伤，成年后还可用散财回血，化形后用金阙大开爆发。',counter:'三珠时防大招。逼它提早散财，就少一次爆发。'},
+ // 设计稿五只新灵宠（五只新灵宠设计.md）。
+ huodou:{name:'食火',effect:'最多攒三个火囊。对方烧着时衔炭攒一个，吞焰把对方剩下的灼烧吃掉换成火囊和气血；别人烧它，它当场吞下也算一个。燎天把火囊全喷出去。两个以上算蓄力（巧）。',counter:'它身上有两个火囊时用刚势秘术打中，火囊全散。不让它点着你，它就攒不起来。'},
+ wenyao:{name:'夜飞',effect:'夜跃后腾空到下一次出招前，直接伤害少受 20%。腾空时用穿浪、月下飞鳐会越过对方的护体并增伤，出招后落回水里。腾空算蓄力（巧）。',counter:'它腾空时别开护体，用刚势秘术打中能把它击落。落水那一手没有加成。'},
+ feilian:{name:'八风',effect:'每次出招和上一招不同并且打中，风势加一层，最多三层，每层本命伤害 +7%。重复同一招、整招落空或被控住没出成招，风势清零。用秘术势克成功，风势直接满。',counter:'冰封、麻痹、声东击西和闪避都能吹散风势。别让它连着势克。'},
+ dangkang:{name:'岁稔',effect:'被一招打掉上限 18% 以上的气血就囤一颗谷，最多三颗，每颗让直接伤害少受 4%。伏垄期间挨打必囤。开仓把谷换成气血，大穰按谷增伤，对方刚用过重击时更狠。',counter:'用小招和灼烧、中毒磨它，不给谷。它伏垄时算守，巧势秘术能拆掉。'},
+ kui:{name:'一鼓作气',effect:'开场鼓气三点，每点本命伤害 +8%。擂鼓、雷音各耗一点，出入风雨耗两点，独足踏回一点。雷音打中会震散对方的蓄力和伏印，对方在巧势时再增伤。',counter:'开场两手最凶，先护体或用守势秘术反震。鼓气打空以后它要踏步回气。'}
 } as const;
 export type MythKind=keyof typeof mythTraits;
 export function isMyth(kind:string):kind is MythKind{return Object.hasOwn(mythTraits,kind)}
@@ -72,7 +78,32 @@ const actions={
   ['pxCoin','衔金',1,0,'收一珠；已有三珠时改为掷出三珠，增伤 36%'],
   ['pxStore','聚宝',1.45,3,'收两珠'],
   ['pxHeal','散财',1.32,3,'每珠回复气血上限的 5%，花掉现有金珠'],
-  ['pxVault','金阙大开',1.82,4,'每珠提高 20% 伤害，花掉现有金珠']]
+  ['pxVault','金阙大开',1.82,4,'每珠提高 20% 伤害，花掉现有金珠']],
+ huodou:[
+  ['hdBite','衔炭',1,0,'对方灼烧时攒一个火囊；已有三个时改为喷出，增伤 36%'],
+  ['hdSpit','吐焰',1,3,'灼烧 3 回合'],
+  ['hdGulp','吞焰',1.2,3,'吞掉对方剩下的灼烧，每回合攒一个火囊并回复气血上限的 4%'],
+  ['hdBlaze','燎天',1.5,4,'每个火囊增伤 14%，花掉全部火囊']],
+ wenyao:[
+  ['wyFin','拍鳍',1,0,'腾空时改为掠水，增伤 25%'],
+  ['wyLeap','夜跃',1.25,3,'腾空：到下一次出招前直接伤害少受 20%'],
+  ['wyDive','穿浪',1.25,3,'腾空时越过护体，增伤 35%，回复气血上限的 6%'],
+  ['wySky','月下飞鳐',1.55,4,'腾空时越过护体，增伤 45%']],
+ feilian:[
+  ['flPeck','啄风',1,0,'承接风势'],
+  ['flGale','回风',1.35,3,'风势两层以上时追加一击 ×0.4'],
+  ['flCalm','息羽',1.4,3,'花掉全部风势，每层回复气血上限的 5%'],
+  ['flEight','八风齐至',1.75,4,'风势满三层时追加两击各 ×0.35，并花掉风势']],
+ dangkang:[
+  ['dkTusk','拱牙',1,0,'不消耗谷'],
+  ['dkBrace','伏垄',1.2,3,'到下一次出招前直接伤害少受 20%，期间挨到攻击招必囤一颗谷'],
+  ['dkFeast','开仓',1.35,3,'花掉全部谷，每颗回复气血上限的 6%'],
+  ['dkHarvest','大穰',1.7,4,'每颗谷增伤 10%，不消耗；对方上一手是重击或刚势时再增伤 15%']],
+ kui:[
+  ['kuStep','独足踏',1,0,'回一点鼓气'],
+  ['kuDrum','擂鼓',1.35,3,'耗一点鼓气'],
+  ['kuRoar','雷音',1.4,3,'耗一点鼓气，震散对方的蓄力和伏印；对方在巧势时增伤 20%'],
+  ['kuStorm','出入风雨',1.75,4,'耗两点鼓气']]
 } as const;
 /** 只供显式选择试用的练习副本使用。正式战斗仍读取原始 powerOf 和 petSkills。 */
 export const trialPower:Record<MythKind,[number,number,number]>={
@@ -87,6 +118,8 @@ export const trialPower:Record<MythKind,[number,number,number]>={
  taotie:[0.94,1.092,1.242],
  xiezhi:[0.7,0.804,1.04],
  pixiu:[0.896,1.123,1.41],
+ // 设计稿五只新灵宠：scripts/pet-newpets-tune.ts 按同稀有度平均五成调。
+ huodou:[0.694,0.848,0.988],wenyao:[0.77,0.81,1.029],feilian:[0.779,0.827,1.082],dangkang:[0.839,0.902,1.042],kui:[0.777,1.011,1.316],
 };
 export type MythMove=typeof actions[MythKind][number][0];
 export const mythSkills={} as Record<MythKind,[Skill,Skill,Skill,Skill]>;
@@ -99,7 +132,46 @@ for(const kind of Object.keys(actions) as MythKind[]){
  mythSkills[kind]=[list[0],list[1],list[2],list[3]];
 }
 // phase 是每只灵宠的独立计数（拍点、潮位、水位或火兆）。只随本场、该只灵宠保存。
-export type MythState={phase:number;stake?:number;lastDamage?:number;last?:SkillId;previous?:SkillId;third?:SkillId;lastCd?:number;watch?:number};
+export type MythState={phase:number;stake?:number;lastDamage?:number;last?:SkillId;previous?:SkillId;third?:SkillId;lastCd?:number;watch?:number;
+ /** 设计稿：当康伏垄中；飞廉自己的上一招；这一手开始了但还没出成（被控住就留着）。 */brace?:true;own?:SkillId;pending?:true};
+/** 开场的计数：夔牛鼓气三点，其余从零起。 */
+export const mythOpening=(kind:string)=>kind==='kui'?3:0;
+type StanceFoe={stanceHeavy?:boolean;stanceTrick?:boolean;scrollMark?:unknown;charged?:boolean;tiger?:string};
+/** 新灵宠自己的状态算哪一势（lib/domain/pet-stances.ts stanceState）：火囊两个以上、腾空算巧，伏垄算守。 */
+export function mythStance(p:{f:{kind:string};myth?:MythState}):'qiao'|'shou'|undefined{
+ const m=p.myth;if(!m)return;
+ if(p.f.kind==='huodou'&&m.phase>=2||p.f.kind==='wenyao'&&m.phase===1)return 'qiao';
+ if(p.f.kind==='dangkang'&&m.brace)return 'shou';
+}
+const tricky=(foe:Side)=>{const x=foe as Side&StanceFoe;return !!(x.scrollMark||x.charged||x.tiger==='ready'||x.stanceTrick||mythStance(foe)==='qiao')};
+/** 刚势克打中或夔牛雷音：火囊散尽、文鳐击落。 */
+export function mythScatter(p:{f:{kind:string};myth?:MythState}){
+ if(mythStance(p)!=='qiao')return false;
+ p.myth!.phase=0;return true;
+}
+/** 巧势克拆防护：伏垄也算一层。 */
+export function mythStrip(p:{f:{kind:string};myth?:MythState}){
+ if(mythStance(p)!=='shou')return '';
+ delete p.myth!.brace;return '伏垄';
+}
+/** 自己这一手开始（被控住跳过也会调用）：伏垄到此为止；上一手没出成，飞廉的风势散掉。 */
+export function mythBegin(me:{f:{kind:string};myth?:MythState}){
+ const m=me.myth;if(!m)return;
+ delete m.brace;
+ if(me.f.kind==='feilian'){if(m.pending)m.phase=0;m.pending=true}
+}
+/** 自己这一手打完（本命招和秘术都算）。counter 是这一手势克成功。 */
+export function mythAfter(me:{f:{kind:string};myth?:MythState},id:string,hits:readonly {damage:number;miss?:boolean}[],counter:boolean,step:{note?:string}){
+ const m=me.myth;if(!m)return;
+ if(me.f.kind==='wenyao'&&id!=='wyLeap'&&m.phase===1){m.phase=0}
+ if(me.f.kind==='feilian'){
+  delete m.pending;
+  const whiffed=hits.length>0&&hits.every(h=>h.miss);
+  if(id===m.own||whiffed){if(m.phase)note(step,'风势散了');m.phase=0}
+  else{m.phase=counter?3:Math.min(3,m.phase+1);note(step,counter?'势克 · 风势满':'风势 '+m.phase+'/3')}
+  m.own=id as SkillId;
+ }
+}
 const tides=['低潮','涨潮','满潮'];
 export function mythStatus(me:Side){
  const v=me.myth?.phase??0;
@@ -115,11 +187,18 @@ export function mythStatus(me:Side){
   case 'taotie':return '吞时';
   case 'xiezhi':return v?'可判罚':me.myth?.watch?'明察 · 剩 '+me.myth.watch+' 招':'察招';
   case 'pixiu':return '金珠 '+v+'/3';
+  case 'huodou':return '火囊 '+v+'/3'+(v>=2?' · 蓄力':'');
+  case 'wenyao':return v?'腾空 · 减伤':'在水';
+  case 'feilian':return '风势 '+v+'/3';
+  case 'dangkang':return '谷 '+v+'/3'+(me.myth?.brace?' · 伏垄':'');
+  case 'kui':return '鼓气 '+v+'/3';
   default:return '';
  }
 }
 export const isMythMove=(id:SkillId):id is MythMove=>Object.hasOwn(mythPower,id);
-export const mythDefense=(me:Side)=>me.f.kind==='zhulong'&&me.myth?.phase===1?.82:1;
+export const mythDefense=(me:Side)=>me.f.kind==='zhulong'&&me.myth?.phase===1?.82:
+ me.f.kind==='wenyao'&&me.myth?.phase===1?.8:
+ me.f.kind==='dangkang'&&me.myth?(1-.04*me.myth.phase)*(me.myth.brace?.8:1):1;
 function longest(foe:Side){
  let key:SkillId|undefined,turns=0;
  for(const id of Object.keys(foe.cd) as SkillId[]){
@@ -149,6 +228,11 @@ export function mythFactor(me:Side,foe:Side,id:MythMove){
   case 'taotie':return 1+biteSize(id,longest(foe).turns)*(id==='ttBite'?.34:id==='ttFeast'?.21:0);
   case 'xiezhi':return k?(id==='xzJudge'?1.55:1.4):1;
   case 'pixiu':return id==='pxVault'?1+k*.2:id==='pxCoin'&&k===3?1.36:1;
+  case 'huodou':return id==='hdBlaze'?1+k*.14:id==='hdBite'&&k===3?1.36:1;
+  case 'wenyao':return k===1?(id==='wySky'?1.45:id==='wyDive'?1.35:id==='wyFin'?1.25:1):1;
+  case 'feilian':return 1+k*.07;
+  case 'dangkang':return id==='dkHarvest'?(1+k*.1)*((foe as Side&StanceFoe).stanceHeavy?1.15:1):1;
+  case 'kui':return (1+k*.08)*(id==='kuRoar'&&tricky(foe)?1.2:1);
   default:return 1;
  }
 }
@@ -163,7 +247,9 @@ function repeats(m:MythState,id:SkillId,cd:number){
 export function mythHint(me:Side,foe:Side,move:Skill){
  const {id,cd}=move;
  const risk=foe.f.kind==='bifang'&&foe.myth?.phase===1?(cd?'越线点火':'可灭火'):
-  foe.f.kind==='xiezhi'&&foe.myth&&!foe.myth.phase&&repeats(foe.myth,id,cd)?'会被判罚':'';
+  foe.f.kind==='xiezhi'&&foe.myth&&!foe.myth.phase&&repeats(foe.myth,id,cd)?'会被判罚':
+  foe.f.kind==='dangkang'&&foe.myth?.brace?'它在伏垄，挨打就囤谷':
+  foe.f.kind==='wenyao'&&foe.myth?.phase===1?'它在腾空，少受 20%':'';
  const m=me.myth;
  if(!m||!isMythMove(id)||me.f.sheet?.[id]?.replace)return risk;
  const k=m.phase,delta=Math.round((mythFactor(me,foe,id)-1)*100);
@@ -195,6 +281,27 @@ export function mythHint(me:Side,foe:Side,move:Skill){
   if(id==='pxHeal')hint=k?'回气 '+k*5+'%':'无珠可用';
   if(id==='pxVault'&&!k)hint='无珠可用';
   if(id==='pxStore'||id==='pxCoin')hint=id==='pxCoin'&&k===3?'掷三珠 +36%':'金珠 '+pearls(k,id)+'/3';
+ }else if(me.f.kind==='huodou'){
+  const lit=foe.burn&&foe.burnBy!=='coil'?foe.burn:0;
+  if(id==='hdBite')hint=k===3?'喷三个火囊 +36%':lit?'攒火囊 '+(k+1)+'/3':'对方没烧着';
+  if(id==='hdGulp')hint=lit?'吞 '+lit+' 回合灼烧 · 回气 '+lit*4+'%':'无火可吞';
+  if(id==='hdBlaze'&&!k)hint='没有火囊';
+ }else if(me.f.kind==='wenyao'){
+  if(id==='wyLeap')hint=k?'已在腾空':'腾空 · 少受 20%';
+  else if(k&&id!=='wyFin')hint+=' · 越过护体';
+  else if(!k&&id!=='wyFin')hint='先夜跃才越过护体';
+ }else if(me.f.kind==='feilian'){
+  if(id===m.own)hint='重复上一招 · 风势会散';
+  else if(id==='flEight'&&k===3)hint+=' · 追加两击';
+  else if(id==='flCalm')hint=k?'回气 '+k*5+'%':'没有风势';
+  else hint=[hint,'风势 → '+Math.min(3,k+1)+'/3'].filter(Boolean).join(' · ');
+ }else if(me.f.kind==='dangkang'){
+  if(id==='dkBrace')hint='伏垄 · 少受 20%';
+  if(id==='dkFeast')hint=k?'回气 '+k*6+'%':'没有谷';
+ }else if(me.f.kind==='kui'){
+  if(id==='kuStep')hint=k<3?'鼓气 → '+(k+1)+'/3':'鼓气已满';
+  else if(!k)hint='鼓气已竭';
+  else if(id==='kuRoar'&&tricky(foe))hint+=' · 可震散蓄力';
  }
  return [hint,risk].filter(Boolean).join(' · ');
 }
@@ -207,10 +314,12 @@ function restore(me:Side,step:Action,amount:number){
  if(me.hp>before)step.heal=(step.heal??0)+me.hp-before;
 }
 /** 每次本命出手只结算一次。火羽沿用普通命中通道，不额外获得回合。 */
-export function castMyth(me:Side,foe:Side,id:MythMove,power:number,step:Action,hits:Hit[],strike:(mult:number)=>Hit,body=me.f.max,more?:()=>boolean){
+export function castMyth(me:Side,foe:Side,id:MythMove,power:number,step:Action,hits:Hit[],strike:(mult:number,opts?:{breakWard?:boolean})=>Hit,body=me.f.max,more?:()=>boolean){
  const m=me.myth!,k=m.phase;
  const recover=(n:number)=>{if(me.f.sheet?.[id]?.heal===undefined)restore(me,step,n)};
- const hit=strike(power*mythFactor(me,foe,id));hits.push(hit);
+ // 文鳐腾空时的穿浪、月下飞鳐越过护体。
+ const over=me.f.kind==='wenyao'&&k===1&&(id==='wyDive'||id==='wySky');
+ const hit=over?strike(power*mythFactor(me,foe,id),{breakWard:true}):strike(power*mythFactor(me,foe,id));hits.push(hit);
  if(hit.damage<=0)return;
  switch(me.f.kind){
   case 'dijiang':{
@@ -281,6 +390,44 @@ export function castMyth(me:Side,foe:Side,id:MythMove,power:number,step:Action,h
     m.phase=0;note(step,'花费 '+k+' 颗金珠');
    }else{m.phase=pearls(k,id);note(step,mythStatus(me))}
    break;
+  case 'huodou':
+   if(id==='hdSpit'){foe.burn=3;foe.burnBy='spark';note(step,'灼烧')}
+   else if(id==='hdGulp'){
+    const n=foe.burnBy==='coil'?0:foe.burn;
+    if(n){foe.burn=0;m.phase=Math.min(3,k+n);recover(body*.04*n);note(step,'吞焰 · 吃掉 '+n+' 回合灼烧 · '+mythStatus(me))}
+   }else if(id==='hdBlaze'){if(k){m.phase=0;note(step,'喷出 '+k+' 个火囊')}}
+   else if(k===3){m.phase=0;note(step,'喷出三个火囊')}
+   else if(foe.burn&&foe.burnBy!=='coil'){m.phase=k+1;note(step,mythStatus(me))}
+   break;
+  case 'wenyao':
+   if(id==='wyLeap'){m.phase=1;note(step,'腾空 · 直接伤害少受 20%')}
+   else if(k===1){if(id==='wyDive')recover(body*.06);note(step,id==='wyFin'?'掠水':'越过护体 · 落回水中')}
+   break;
+  case 'feilian':
+   if(id==='flGale'&&k>=2&&foe.hp>0&&(!more||more()))hits.push(strike(.4));
+   else if(id==='flCalm'&&k){recover(body*.05*k);m.phase=0;note(step,'息羽 · 花掉 '+k+' 层风势')}
+   else if(id==='flEight'&&k===3){
+    for(let i=0;i<2&&foe.hp>0&&(!more||more());i++)hits.push(strike(.35));
+    m.phase=0;note(step,'八风齐至');
+   }
+   break;
+  case 'dangkang':
+   if(id==='dkBrace'){m.brace=true;note(step,'伏垄 · 直接伤害少受 20%')}
+   else if(id==='dkFeast'&&k){recover(body*.06*k);m.phase=0;note(step,'开仓 · 花掉 '+k+' 颗谷')}
+   else if(id==='dkHarvest'&&k)note(step,'大穰 · '+k+' 颗谷');
+   break;
+  case 'kui':
+   if(id==='kuStep')m.phase=Math.min(3,k+1);
+   else{
+    m.phase=Math.max(0,k-(id==='kuStorm'?2:1));
+    if(id==='kuRoar'){
+     const x=foe as Side&StanceFoe;
+     if(x.scrollMark||x.charged||x.tiger==='ready'||mythStance(foe)==='qiao'){
+      delete x.scrollMark;foe.charged=false;if(x.tiger==='ready')delete (foe as Side).tiger;mythScatter(foe);note(step,'雷音 · 震散蓄力');
+     }
+    }
+   }
+   note(step,mythStatus(me));break;
  }
 }
 /** 对手的技能，包括秘术和未命中的攻击。换宠、跳过和回合末的持续伤害不算出招。 */
@@ -302,6 +449,17 @@ export function observeMyth(foe:Side,move:Pick<Skill,'id'|'cd'>,previousHp:numbe
   }else if(m.watch)m.watch--;
   m.third=m.previous;m.previous=m.last;m.last=id;m.lastCd=cd;
  }
+ if(foe.f.kind==='huodou'&&foe.burn&&foe.burnBy!=='coil'){
+  foe.burn=0;m.phase=Math.min(3,m.phase+1);note(step,'祸斗吞下灼烧 · '+mythStatus(foe));
+ }
+ if(foe.f.kind==='dangkang'){
+  const lost=Math.max(0,previousHp-foe.hp);
+  if(m.phase<3&&lost>0&&(m.brace||lost>=foe.f.max*.18)){m.phase++;note(step,'当康囤谷 · '+mythStatus(foe))}
+ }
+}
+/** 公共出招策略随机挑招时跳过的招：文鳐没有能接的招就不白跳。只对新灵宠返回 true。 */
+export function mythSkip(me:Side,ready:readonly Skill[],move:Skill){
+ return me.f.kind==='wenyao'&&move.id==='wyLeap'&&!me.myth?.phase&&!ready.some(s=>s.id==='wySky'||s.id==='wyDive')&&ready.some(s=>!isMythMove(s.id));
 }
 /** 只从已携带且不在冷却的招式里挑选。没有合适的连招时继续用公共出招策略。 */
 export function mythChoice(me:Side,foe:Side,ready:Skill[]){
@@ -349,5 +507,30 @@ export function mythChoice(me:Side,foe:Side,ready:Skill[]){
    if(k>=2&&pick('pxVault'))return pick('pxVault');
    if(k===3)return (me.hp<me.f.max*.87&&foe.hp>foe.f.max*.25?pick('pxHeal'):undefined)??pick('pxCoin');
    return (k<2?pick('pxStore'):undefined)??(hasAlternative()?undefined:pick('pxCoin'));
+  case 'huodou':{
+   const lit=foe.burn&&foe.burnBy!=='coil';
+   if(k>=2&&pick('hdBlaze'))return pick('hdBlaze');
+   if(k===3)return pick('hdBite');
+   if(lit)return pick('hdGulp')??(hasAlternative()?undefined:pick('hdBite'));
+   return pick('hdSpit');
+  }
+  case 'wenyao':
+   if(k)return pick('wySky')??pick('wyDive')??pick('wyFin');
+   // 有秘术可出时，只为穿浪、月下飞鳐起跳；没有别的招才跳起来接掠水。
+   return pick('wySky')||pick('wyDive')||!hasAlternative()&&pick('wyFin')?pick('wyLeap'):undefined;
+  case 'feilian':{
+   const fresh=ready.filter(s=>s.id!==me.myth!.own);
+   if(k===3&&pick('flEight'))return pick('flEight');
+   if(k>=2&&me.hp<me.f.max*.5&&foe.hp>foe.f.max*.25&&pick('flCalm'))return pick('flCalm');
+   return fresh.find(s=>s.cd&&s.id!=='flEight'&&s.id!=='flCalm')??fresh.find(s=>s.id==='flCalm'&&!k)??fresh.find(s=>s.cd===0)??fresh[0];
+  }
+  case 'dangkang':
+   if(k&&pick('dkFeast')&&foe.hp>foe.f.max*.25&&(me.hp<me.f.max*.4||k>=2&&me.hp<me.f.max*.62))return pick('dkFeast');
+   if(k>=2&&pick('dkHarvest'))return pick('dkHarvest');
+   return k<3?pick('dkBrace'):undefined;
+  case 'kui':
+   if(k>=2&&pick('kuStorm'))return pick('kuStorm');
+   if(k>=1)return pick('kuRoar')??pick('kuDrum')??(k<3&&!hasAlternative()?pick('kuStep'):undefined);
+   return pick('kuStep');
  }
 }

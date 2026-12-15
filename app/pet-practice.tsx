@@ -5,7 +5,7 @@ import {SpeedHelp} from './pet-speed';
 import {crystalGuide,lionGuide,lionTiming} from '../lib/domain/pet-crystallion';
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import type {ClubData} from '../lib/contracts/club';
-import {petCatalog,isPetKind,petMaxLevel,petStageNames} from '../lib/domain/pet-catalog';
+import {petCatalog,isDesignKind,isPetKind,petMaxLevel,petStageNames} from '../lib/domain/pet-catalog';
 import {battleInfo as petInfo,isTrialKind,practiceBeasts} from '../lib/domain/pet-trial';
 import {feifeiTrait,feifeiTactic} from '../lib/domain/pet-feifei';
 import {isXiongshui,xiongshuiTraits} from '../lib/domain/pet-xiongshui';
@@ -239,7 +239,7 @@ export default function PetPractice(props:Props){
      {practiceBeasts.map(p=><option key={p.id} value={'trial/'+p.id}>{p.label} · {p.element}系</option>)}
      {trialOriginals.map(kind=><option key={kind} value={'trial/'+kind}>{petInfo(kind)!.label} · 新招</option>)}
     </optgroup>
-    <optgroup label="图鉴试用">{petCatalog.map(p=><option key={p.id} value={p.id}>{p.label} · {battleElementLabel(p.id)}{p.id==='darkfox'||p.id==='pearlcat'||p.id==='crystallion'?' · 宗主赠蛋':isTrialKind(p.id)?' · 正式数值':''}</option>)}</optgroup>
+    <optgroup label="图鉴试用">{petCatalog.map(p=><option key={p.id} value={p.id}>{p.label} · {battleElementLabel(p.id)}{p.id==='darkfox'||p.id==='pearlcat'||p.id==='crystallion'||isDesignKind(p.id)?' · 宗主赠蛋':isTrialKind(p.id)?' · 正式数值':''}</option>)}</optgroup>
    </select></label>
    {pet.kind==='zhulong'&&pet.stage!=='baby'&&<p className="pet-note">烛龙可选水系和通用秘术。{options.some(m=>isArt(m.id)&&artInfo(m.id,visibleStudio)?.element==='火')&&'这只烛龙改系前已学的火系秘术仍可携带。'}</p>}
    {pet.kind==='pearlcat'&&<div className="pet-note"><b>珍珠灵猫 · 宗主赠蛋</b>　{pet.stage==='ascend'?<>{pearlTrait}<details><summary>珠影回爪 · 触发条件</summary>{pearlLimits}</details>

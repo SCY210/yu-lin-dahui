@@ -1,12 +1,13 @@
 import type {BattleHit,StrikeOptions} from './pet-battle-rules';
 import {stanceArtsSince,stripLayer,type ScrollSide} from './pet-practice-books';
+import {mythScatter,mythStance,mythStrip} from './pet-myths';
 
 /** 三势相克（斗法第 67 版，2026-12-15 宗主：秘术要有克制关系，让斗法多些花样，旧秘术也一起）。
  * 每本系统秘术属于刚、巧、守之一：刚克巧，巧克守，守克刚。是否势克只看对方此刻的状态，不看对方带了什么书：
  * - 对方在「守」：有护体、虎踞减伤、抱珠、御势或加防。
  * - 对方在「巧」：挂着伏印、蓄力（浴火、虎踞蓄势），或上一手用了巧势秘术、把你控住。
  * - 对方在「刚」：上一手有一击倍率 ×1.8 以上，或用了刚势秘术。
- * 势克时这招每段 ×1.2，另有一势一个效果：刚击散伏印和蓄力，巧在出手前拆一层防护，守把对方上一手伤害的三成反震回去。
+ * 势克时这招每段 ×1.15，另有一势一个效果：刚击散伏印和蓄力，巧在出手前拆一层防护，守把对方上一手伤害的三成反震回去。
  * 自制秘术不分势。首领战和落羽潭不判定。 */
 export const stanceSince=stanceArtsSince;
 export type Stance='gang'|'qiao'|'shou';
@@ -19,14 +20,16 @@ const stances:Record<string,Stance>={
 };
 export const stanceOf=(id:string):Stance|undefined=>Object.hasOwn(stances,id)?stances[id]:undefined;
 export const stanceBonus=1.15,stanceRecoilShare=.3,stanceRecoilCap=.12,heavyMult=1.8;
-export const stanceHelp='秘术分刚、巧、守三势：刚克巧，巧克守，守克刚。对方护体、加防或挂着御势时算「守」；挂着伏印、蓄力，或上一手用了巧势、把你控住时算「巧」；上一手有 ×1.8 以上的重击或用了刚势时算「刚」。用克住对方的势出招就是「势克」：这招伤害 ×1.2，刚还会击散伏印和蓄力，巧在出手前拆掉一层防护，守把对方上一手伤害的三成反震回去（最多你气血上限的 12%）。首领战和落羽潭不判定。';
+export const stanceHelp='秘术分刚、巧、守三势：刚克巧，巧克守，守克刚。对方护体、加防或挂着御势时算「守」；挂着伏印、蓄力，或上一手用了巧势、把你控住时算「巧」；上一手有 ×1.8 以上的重击或用了刚势时算「刚」。用克住对方的势出招就是「势克」：这招伤害 ×'+stanceBonus+'，刚还会击散伏印和蓄力，巧在出手前拆掉一层防护，守把对方上一手伤害的三成反震回去（最多你气血上限的 12%）。首领战和落羽潭不判定。';
 
-type Foe=Pick<ScrollSide,'guard'|'armor'|'tiger'|'pearlWall'|'crystal'|'scrollGuard'|'scrollMark'|'charged'|'stanceTrick'|'stanceHeavy'>;
+type Foe=Pick<ScrollSide,'guard'|'armor'|'tiger'|'pearlWall'|'crystal'|'scrollGuard'|'scrollMark'|'charged'|'stanceTrick'|'stanceHeavy'>&Partial<Pick<ScrollSide,'myth'|'f'>>;
+/** 五只新灵宠自己的状态也算势（火囊、腾空算巧，伏垄算守）。 */
+const own=(foe:Foe)=>foe.myth&&foe.f?mythStance(foe as ScrollSide):undefined;
 /** 对方此刻处于哪些势（可同时几种）。 */
 export function stanceState(foe:Foe):Record<Stance,boolean>{
  return {
-  shou:!!(foe.guard||foe.armor||foe.tiger==='guard'||foe.pearlWall||typeof foe.crystal==='object'||foe.scrollGuard),
-  qiao:!!(foe.scrollMark||foe.charged||foe.tiger==='ready'||foe.stanceTrick),
+  shou:!!(foe.guard||foe.armor||foe.tiger==='guard'||foe.pearlWall||typeof foe.crystal==='object'||foe.scrollGuard||own(foe)==='shou'),
+  qiao:!!(foe.scrollMark||foe.charged||foe.tiger==='ready'||foe.stanceTrick||own(foe)==='qiao'),
   gang:!!foe.stanceHeavy,
  };
 }
@@ -46,10 +49,10 @@ export function stanceBegin(me:ScrollSide){
 export function stanceOpen(me:ScrollSide,foe:ScrollSide,id:string,v:number,step:{note?:string},raid=false):StanceTurn{
  const counter=stanceCounter(id,foe,v,raid);
  const turn:StanceTurn={stance:v>=stanceSince&&!raid?stanceOf(id):undefined,counter,heavy:0,controlled:!!(foe.stunned||foe.foiled)};
- if(counter==='qiao'){const layer=stripLayer(foe);note(step,'势克·拆去'+(layer||'防护'))}
+ if(counter==='qiao'){const layer=stripLayer(foe)||mythStrip(foe);note(step,'势克·拆去'+(layer||'防护'))}
  return turn;
 }
-/** 包一层出手：势克每段 ×1.2，并记下这一手最重的一击。 */
+/** 包一层出手：势克每段 ×1.15，并记下这一手最重的一击。 */
 export function stanceStrike(turn:StanceTurn,strike:(mult:number,opts?:StrikeOptions)=>BattleHit){
  return (mult:number,opts?:StrikeOptions)=>{turn.heavy=Math.max(turn.heavy,mult);return strike(turn.counter?mult*stanceBonus:mult,opts)};
 }
@@ -59,8 +62,8 @@ export function stanceClose(me:ScrollSide,foe:ScrollSide,turn:StanceTurn,hits:re
  if(turn.heavy>=heavyMult||turn.stance==='gang')me.stanceHeavy=true;
  if(turn.stance==='qiao'||controlled)me.stanceTrick=true;
  me.stanceDealt=hits.reduce((n,h)=>n+(h.damage||0),0);
- if(turn.counter==='gang'&&hits.some(h=>h.damage>0)&&(foe.scrollMark||foe.charged||foe.tiger==='ready')){
-  delete foe.scrollMark;foe.charged=false;if(foe.tiger==='ready')delete foe.tiger;delete foe.stanceTrick;note(step,'势克·击散伏印蓄力');
+ if(turn.counter==='gang'&&hits.some(h=>h.damage>0)&&(foe.scrollMark||foe.charged||foe.tiger==='ready'||mythStance(foe)==='qiao')){
+  delete foe.scrollMark;foe.charged=false;if(foe.tiger==='ready')delete foe.tiger;delete foe.stanceTrick;mythScatter(foe);note(step,'势克·击散伏印蓄力');
  }else if(turn.counter==='gang')note(step,'势克');
  if(turn.counter==='shou'){
   const n=Math.min(Math.round((foe.stanceDealt??0)*stanceRecoilShare),Math.floor(me.f.max*stanceRecoilCap));

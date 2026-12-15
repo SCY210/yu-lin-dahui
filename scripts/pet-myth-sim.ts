@@ -23,6 +23,9 @@ function opening(stage:FightStage):Record<MythKind,[MythMove,MythMove]>{
   qiongqi:['qqSnarl',top?'qqHunt':baby?'qqBite':'qqWing'],taowu:['twRush',baby?'twFang':'twStand'],
   taotie:top?['ttFeast','ttBite']:['ttBite',baby?'ttSnap':'ttMeal'],
   xiezhi:['xzAsk',top?'xzJudge':baby?'xzTap':'xzMirror'],pixiu:['pxStore',top?'pxVault':'pxCoin'],
+  huodou:['hdSpit',top?'hdBlaze':baby?'hdBite':'hdGulp'],wenyao:['wyLeap',top?'wySky':baby?'wyFin':'wyDive'],
+  feilian:['flGale',top?'flEight':baby?'flPeck':'flCalm'],dangkang:['dkBrace',top?'dkHarvest':baby?'dkTusk':'dkFeast'],
+  kui:['kuDrum',top?'kuStorm':baby?'kuStep':'kuRoar'],
  };
 }
 const score=()=>({won:0,total:0});

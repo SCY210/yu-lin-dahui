@@ -6,7 +6,7 @@ import {practicePet,practiceFighter,practiceLineups,practiceSkills,selectionIssu
 import {arenaSrc} from '../app/pet-arena';
 import {practiceBeasts,isTrialKind,type BattleKind as PetKind} from '../lib/domain/pet-trial';
 import {manualFight} from '../lib/domain/pet-manual-battle';
-import {castMyth,isMythMove,mythChoice,mythDefense,mythFactor,mythHint,mythPower,mythSkills,mythStatus,observeMyth,type MythKind,type MythMove} from '../lib/domain/pet-myths';
+import {castMyth,isMythMove,mythChoice,mythOpening,mythDefense,mythFactor,mythHint,mythPower,mythSkills,mythStatus,observeMyth,type MythKind,type MythMove} from '../lib/domain/pet-myths';
 import {isPetKind,petKinds,petCatalog,petEggOdds,petDrawPool,petGiftKinds,petEggKinds,petPokeEggOdds,petKunlunEggOdds} from '../lib/domain/pet-catalog';
 import {petGiftInput,petEggBuyInput} from '../lib/domain/pets';
 
@@ -21,12 +21,12 @@ function cast(me:Side,id:MythMove,foe=unit('tiger'),damage=10){
 const observe=(me:Side,id:SkillId,cd:number,before=me.hp)=>observeMyth(me,{id,cd},before,{});
 const hint=(me:Side,foe:Side,id:SkillId)=>mythHint(me,foe,movesOf(me.f).find(s=>s.id===id)!);
 
-test('十一只山海灵宠各有四个独立招式，失手或被免疫时不消耗本命状态',()=>{
- assert.equal(kinds.length,11);
- assert.equal(new Set(Object.values(mythSkills).flat().map(x=>x.id)).size,44);
+test('十六只山海灵宠（含 2026-12-15 新五只）各有四个独立招式，失手或被免疫时不消耗本命状态',()=>{
+ assert.equal(kinds.length,16);
+ assert.equal(new Set(Object.values(mythSkills).flat().map(x=>x.id)).size,64);
  for(const kind of kinds){
   const me=unit(kind),foe=unit('baize');
-  assert.equal(me.myth?.phase,0);
+  assert.equal(me.myth?.phase,mythOpening(kind));
   me.hp=400;me.myth!.phase=kind==='fuzhu'?800:1;
   for(const s of movesOf(me.f)){
    assert.ok(isMythMove(s.id)&&mythPower[s.id]>0);
@@ -161,7 +161,7 @@ test('真实约战里秘术不走拍，技能免疫不走拍，切换和跳过�
  st.turn=0;applyDuelMove(st,0,{type:'switch',to:1});assert.equal(b.myth!.phase,1);
 });
 
-test('十一只山海试用的练习对战能手动操作、自动托管和换宠',()=>{
+test('十六只山海试用的练习对战能手动操作、自动托管和换宠',()=>{
  const v=battleRulesVersion;
  for(const [i,kind] of kinds.entries()){
   const hero=practiceFighter(practicePet(kind,'ascend',20,'calm',true),'practice-0-0'),foe=fighter('tiger');
@@ -172,7 +172,7 @@ test('十一只山海试用的练习对战能手动操作、自动托管和换�
   const team=manualFight(a,b,49,v,[{type:'switch',to:1}],true);
   assert.ok(team.end);
   for(const p of team.sides.flatMap(s=>s.pets))assert.ok(Number.isInteger(p.hp)&&p.hp>=0&&p.hp<=p.f.max);
-  assert.equal(unit(kind).myth!.phase,0);
+  assert.equal(unit(kind).myth!.phase,mythOpening(kind));
  }
 });
 

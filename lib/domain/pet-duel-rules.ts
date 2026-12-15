@@ -10,7 +10,7 @@ import {pvpInitiativeSince} from './pet-initiative';
 import {seededRandom,mirrorReturn,carriesScroll,bindPracticeScrolls,artKindFactor,arceusOpeningSince,openingArceusPlate,strikeSteps,pvpInitiative,pvpInitiativeRoll,arceusRenewalAttack,finishArceusRenewal,baizeIgnoresElementWeakness,awakenArceusPlate,battleElementSteps,finishJudgment,plateJudgment,plateBurst,plateWard,guardWithPlate,stageRank,type StrikeOptions,afterWards,baseMissChance,ruleFor,castDesigned,originalRecovery,rebirthFor,designedPower,gradeAdvantage,gradeSave,critRule,foxPhantomMove,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltRule,consumeHitCharge,finishCrouch,shellTurns,bookBurst,atlasBonus,atlasPierce,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type BattleHit,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,clearStopSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementEdge,elementSteps,combatElements,strikeElements} from './pet-battle-rules';
 import {castFeifei,finishWorry,isFeifeiMove,storeWorry} from './pet-feifei';
 import {castXiongshui,isXiongshuiMove,xiongshuiAfter,xiongshuiAttack,xiongshuiDefense,xiongshuiDodged,xiongshuiHealTax,xiongshuiLeave,xiongshuiPin,xiongshuiShot,xiongshuiSince,xiongshuiStart,xiongshuiTaken,xiongshuiUnload} from './pet-xiongshui';
-import {castMyth,isMythMove,mythDefense,observeMyth} from './pet-myths';
+import {castMyth,isMythMove,mythAfter,mythBegin,mythDefense,observeMyth} from './pet-myths';
 import {fields,fieldSince,fieldTune,fieldAt,fieldBurn,fieldCooldown,fieldCrit,fieldDefense,fieldDodgeOdds,fieldGaleDodge,fieldInverts,fieldMiss,fieldStrike,fieldTick,type FieldId} from './pet-fields';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
@@ -332,6 +332,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  const step:DuelStep={n:st.steps.length,by:i,pet:mine.active,kind:'skill',move:move.id,name:move.name,...snapshot(st)};
  const wasFresh=foe.fresh,foeMissed=foe.missed;me.fresh=false;
  if(st.bv>=stanceSince&&!st.raid)stanceBegin(me);
+ mythBegin(me);
  const reportPearl=me.pearls||foe.pearls?pearlLog(me,foe):undefined;
  const lit=me.crystal?beginLion(me,st.bv):false;
  if(me.pearls)wakeBlocked(me);
@@ -410,6 +411,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  }
  if(stance)stanceClose(me,foe,stance,hits,step);
  if(v>=xiongshuiSince){xiongshuiHealTax(me,foe,step);xiongshuiAfter(me,foe,hits,step)}
+ mythAfter(me,move.id,hits,!!stance?.counter,step);
  if(hits.length){step.hits=hits;me.missed=!hits.every(h=>!h.miss)}
  if(chain?.stopped){finishCrouch(me,crouched,chain.stopped);return}
  finishCrouch(me,crouched,step);

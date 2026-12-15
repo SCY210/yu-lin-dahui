@@ -9,7 +9,7 @@ for(const page of ['stage','arena','garden','desk','raid']){
   assert.ok(html.includes('kit.js?v='+version),page);
   assert.ok(html.replace('kit.js?v='+version,'').includes('?v='+version),page);
 }
-for(const kind of ['tiger','dragon','duck','turtle','phoenix','baize','kun']){
+for(const kind of ['tiger','dragon','duck','turtle','phoenix','baize','kun','huodou','wenyao','feilian','dangkang','kui']){
   const window={},ctx=vm.createContext({window});
   // 桌宠和斗法可能只加载单只灵宠。
   for(const file of ['three.min.js','kit.js','pets/'+kind+'.js'])vm.runInContext(read(file),ctx,{filename:file});
@@ -75,4 +75,4 @@ for(const kind of ['tiger','dragon','duck','turtle','phoenix','baize','kun']){
   }
   assert.equal(shapes.size,3);
 }
-console.log('七只灵宠的 21 个模型、互动关节、动画、网格和图标通过');
+console.log('十二只灵宠的 36 个模型、互动关节、动画、网格和图标通过');

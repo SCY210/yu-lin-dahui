@@ -15,6 +15,11 @@
     taotie:  [0x206259,0xa2e9ae,'ttSnap ttBite ttMeal ttFeast'],
     xiezhi:  [0x5164a4,0xe9efff,'xzTap xzAsk xzMirror xzJudge'],
     pixiu:   [0xba5a10,0xffd75a,'pxCoin pxStore pxHeal pxVault'],
+    huodou:  [0x2a1f24,0xff8a3a,'hdBite hdSpit hdGulp hdBlaze'],
+    wenyao:  [0x23395a,0xdff6ff,'wyFin wyLeap wyDive wySky'],
+    feilian: [0x2c6f68,0xc8fff0,'flPeck flGale flCalm flEight'],
+    dangkang:[0x7a5420,0xffe08a,'dkTusk dkBrace dkFeast dkHarvest'],
+    kui:     [0x2f4552,0x9fe8ff,'kuStep kuDrum kuRoar kuStorm'],
     tiger:  [0x2347d3,0x82faff,'swipe rend crouch storm'],
     dragon: [0xd95210,0xffdb62,'claw scale roar thunder'],
     duck:   [0x482282,0x99ccff,'peck lurk ambush feint'],
@@ -299,6 +304,38 @@
             glyph(at,.067,.024+.091*i,4,dark);
           }
           line(.042,gold,.053);
+          break;
+        case 'huodou':
+          // 炭火一路滚过去，火囊越多火舌越多；吞焰反向把火收回来。
+          if(move==='hdGulp'){for(let i=0;i<3;i++)stroke(i%2?light:gold,.07,.03*i,land,.28,22,u=>shift(mix(where,from,u),0,(.18-.12*i)*sin(pi*u),.2))}
+          else for(let i=0;i<n;i++)line(-.2+.2*i,i%2?gold:light,.07+.02*tier,.03*i);
+          if(hit&&tier>=1)for(let i=0;i<n;i++)ring(to,.22+.1*i,i%2?gold:light,land-.04+.03*i,.5,-.2);
+          break;
+        case 'wenyao':
+          // 夜跃是一道向上的弧，俯冲从高处折下，月下飞鳐落地带一弯月。
+          if(move==='wyLeap'){stroke(light,.08,0,.3,.42,26,u=>shift(from,.3*sin(pi*u),.9*u,.2));ring(from,.5,light,.25,.9,-.3)}
+          else stroke(light,.07+.02*tier,0,land,.3,30,u=>shift(mix(from,where,u),0,(.5+.25*tier)*(1-u)*(1-u),.15));
+          if(hit&&tier>=2){arc(to,pi/2,.42,light,land-.06);ring(to,.55,dark,land,.92)}
+          break;
+        case 'feilian':
+          // 风环：几道交错的旋风，八风齐至把八道风同时收拢。
+          for(let i=0;i<(move==='flEight'?8:n+1);i++)stroke(i%2?dark:light,.05,.018*i,land,.28,30,u=>{
+            const a=tau*(u*1.5+i/8),r=.22*sin(pi*u);
+            return shift(mix(from,where,u),0,r*cos(a),.12+r*sin(a));
+          });
+          if(move==='flCalm')ring(from,.6,light,land,.3,-.2);
+          break;
+        case 'dangkang':
+          // 谷粒落地成垄，大穰时一圈金穗在对方脚下炸开。
+          if(move==='dkBrace'){for(let i=0;i<3;i++)ring(from,.42+.1*i,i%2?gold:dark,.04*i,.18,-.45)}
+          else line(-.12,gold,.09);
+          if(hit)for(let i=0;i<n;i++)glyph(mix(where,from,.12*i),.1+.06*i,land-.05+.03*i,6,i%2?gold:light);
+          break;
+        case 'kui':
+          // 鼓声一圈圈荡开，雷音和出入风雨从天上落下一道雷。
+          for(let i=0;i<n;i++)ring(from,.3+.14*i,i%2?gold:light,.05*i,.97,-.4,.04);
+          if(tier>=2&&hit)bolt(to,.2,land-.1);else line(0,light,.08);
+          if(hit)ring(to,.5,light,land,.4,-.3);
           break;
       }
       if(opts.heal&&hit)ring(from,.62,0x79efd1,land,.317,-.211);
