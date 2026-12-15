@@ -229,7 +229,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active,hub}:BattleProps
  const setView=(x:'card'|'list')=>{setViewState(x);try{localStorage.setItem(foeViewKey,x)}catch{/* private mode */}};
  // 打完的首领战，球友在这台设备上隐藏了就不再显示（宗主要开下一场，照常显示）
  const lastRaid=battle.raid?.raid,raidHide=useRaidHidden(lastRaid?.id),raidOver=!!lastRaid&&!(lastRaid.on&&lastRaid.asOf<lastRaid.endAt);
- const raidShown=!!battle.raid&&(!!battle.raid.canStart||!!lastRaid&&!(raidOver&&raidHide)),duelShown=!!battle.duel,duelNews=!!battle.duel?.current;
+ const raidShown=!!battle.raid&&(!!battle.raid.canStart||!!battle.raid.canStartJiuying||!!lastRaid&&!(raidOver&&raidHide)),duelShown=!!battle.duel,duelNews=!!battle.duel?.current;
  const showing=part==='raid'&&!raidShown||part==='duel'&&!duelShown?'auto':part??(duelNews?'duel':'auto');
  const legacy=useCallback(()=>{setPart('raid')},[]);
  useEffect(()=>{if(active&&raidShown&&typeof window!=='undefined')return onRaidAsked(legacy)},[active,raidShown,legacy]);
@@ -294,6 +294,8 @@ function BattleSection({data,battle,open,run,busy,viewId,active,hub}:BattleProps
    <button type="button" aria-pressed={showing==='auto'} onClick={()=>setPart('auto')}>自动斗法{battle.unseen>0&&<em className="pet-tab-news" aria-label={`${battle.unseen} 条新战报`}>{battle.unseen}</em>}</button>
    {duelShown&&<button type="button" aria-pressed={showing==='duel'} onClick={()=>setPart('duel')}>约战{duelNews&&<em className="pb-live" aria-label="有约战"/>}</button>}
    {practiceTab}
+   {/* 首领战（2026-12-15 宗主：斗法里看不到首领战）：有一场在打、宗主能开、或打完还没隐藏的，斗法这一排就有入口 */}
+   {raidShown&&<button type="button" aria-pressed={false} onClick={legacy}>首领战{lastRaid&&!raidOver&&<em className="pb-live" aria-label="首领战进行中"/>}</button>}
   </div>
   {practice}
   {/* kept mounted while another part is shown, so a search for an opponent goes on */}
