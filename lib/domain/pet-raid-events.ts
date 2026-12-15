@@ -47,7 +47,7 @@ export type JiuyingTune={
  /** 凶水潮汐：每小时换一次弱点属性，那一系的招式伤害 ×tideMult */tideMult:number;
  /** 羿弓：蓄力期间 bowNeed 位不同的球友出过手就蓄满，之后 bowMinutes 分钟开打的每一场伤害 ×bowMult */bowNeed:number;bowMinutes:number;bowMult:number;
  /** 逆势加成最高几倍 */edgeMax:number;
- /** 每次出手最多几回合（2026-12-15 宗主：要有回合上限），到了首领没倒就收兵 */roundCap:number;
+ /** 每几回合首领放一次大招（2026-12-15 宗主） */roundCap:number;/** 大招打掉每只灵宠气血上限的几成 */roundHit:number;
  /** 每日特攻（2026-12-15 宗主）：每天（马德里日界线）抽 featCount 种灵宠，带它们出战的那只攻击 ×featAtk、防御 ×featGuard */featCount:number;featAtk:number;featGuard:number;
  /** 功勋 = meritBase + meritPer×(加成后伤害)^meritPow；每人每天前 dailyFull 次全额，之后 ×dailyLate */meritBase:number;meritPer:number;/** 伤害的几次方（2026-12-15 宗主可调）：0.5 是开根号，越大越看重伤害，1 就是按伤害 */meritPow:number;dailyFull:number;dailyLate:number;
  /** 功勋里程碑和各自的灵兽币；第一个里程碑另发天狗灵蛋 */milestones:number[];milestoneCoins:number[];
@@ -55,7 +55,7 @@ export type JiuyingTune={
  /** 九婴灵蛋的第二颗：在功勋达到 lotteryMerit 的人里抽（不含已经拿到九婴灵蛋的）；金乌灵蛋：射日伤害第 1 名一颗，再在其余射日出过手的人里抽 sunLottery 颗 */lotteryMerit:number;sunLottery:number;
 };
 export const jiuyingTuneDefaults:Readonly<JiuyingTune>={fengxiPer:0.1,fengxiFloor:1,bindEvery:4,bindRescue:0.5,drain:0.3,frenzyAt:0.5,frenzyHit:1.5,frenzyTaken:1.3,
- shieldMinutes:20,shieldTaken:0.3,spearCounter:0.3,regrowMinutes:30,tideMult:1.5,bowNeed:8,bowMinutes:10,bowMult:2,edgeMax:3,roundCap:20,featCount:3,featAtk:1.5,featGuard:1.5,
+ shieldMinutes:20,shieldTaken:0.3,spearCounter:0.3,regrowMinutes:30,tideMult:1.5,bowNeed:8,bowMinutes:10,bowMult:2,edgeMax:3,roundCap:20,roundHit:0.5,featCount:3,featAtk:1.5,featGuard:1.5,
  meritBase:500,meritPer:40,meritPow:0.5,dailyFull:8,dailyLate:0.5,milestones:[1000,5000,20000],milestoneCoins:[200,500,1000],stageCoins:300,stageEggs:2,lotteryMerit:5000,sunLottery:1};
 export const tuneOf=(r:{tune?:Partial<JiuyingTune>}):JiuyingTune=>({...jiuyingTuneDefaults,...r.tune});
 

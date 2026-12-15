@@ -26,7 +26,7 @@ function fixture(players=8,levels:(i:number)=>Level=()=>({level:60,stage:'adult'
 }
 const acct=(s:State,i:number)=>s.accounts[i];
 /** 每日特攻默认关掉，免得别的测试的倍数被它带偏；专门的测试里再打开 */
-const start=(s:State,at=now)=>{s.settings.petBattleLimits={...s.settings.petBattleLimits,sortieCap:20,sortieEvery:1};const r=petRaidStart(s,acct(s,0),{event:'jiuying',endAt:end},at);r.seed=12345;r.tune={featCount:0};return r};
+const start=(s:State,at=now)=>{const r=petRaidStart(s,acct(s,0),{event:'jiuying',endAt:end},at);r.seed=12345;r.tune={featCount:0};return r};
 const hit=(s:State,i:number,at=now,petIds=[`p${i}-0`,`p${i}-1`,`p${i}-2`])=>petRaidHit(s,acct(s,i),{petIds,expectedPrice:s.settings.petRaid!.price,requestId:crypto.randomUUID()},at,()=>0.37);
 const heal=(s:State,i:number)=>s.players[i].pets!.items.forEach(p=>{delete p.fight;delete p.wounds;delete p.raidUntil});
 /** 把前几关都放倒，直接打第 stage 关（和昆仑的测试一样直接改存档） */
@@ -331,10 +331,12 @@ test('每个首领都有群攻；每次出手最多 20 回合，到了收兵；�
  for(const b of r.bosses)assert.ok(b.aoe&&b.aoeName,b.name+' 有群攻');
  // 开得早、存档里没有群攻的，出手时按默认补上
  delete r.bosses[0].aoe;delete r.bosses[0].aoeName;
- const go=hit(s,1);assert.equal(go.boss.aoe,4);assert.equal(go.boss.rounds,20);
+ const go=hit(s,1);assert.equal(go.boss.aoe,4);assert.equal(go.boss.rounds,20);assert.equal(go.boss.roundHit,0.5);
  const tough=boss('fengxi',undefined,{rounds:2},100000000),res=raidFight(team(['fire','qing','water']),tough,7);
- assert.ok(res.rounds<=2);assert.ok(res.steps.some(x=>x.name==='回合用尽'));
- assert.ok(!raidFight(team(['fire','qing','water']),boss('fengxi',undefined,{},100000000),7).steps.some(x=>x.name==='回合用尽'),'昆仑和旧战报没有回合上限');
+ // 每 2 回合放一次大招，每只站着的灵宠掉一半气血；不收兵，打到全队倒下
+ const big=res.steps.filter(x=>x.name==='怒极天倾');assert.ok(big.length>=1);assert.ok(big.every(x=>x.round%2===0));
+ assert.ok(res.rounds>2,'不再到回合就收兵');assert.equal(res.team.filter(h=>h>0).length,0);
+ assert.ok(!raidFight(team(['fire','qing','water']),boss('fengxi',undefined,{},100000000),7).steps.some(x=>x.name==='怒极天倾'),'昆仑和旧战报没有大招');
  petRaidEdit(s,acct(s,0),{bossHit:1.6},now+1);
  for(const b of r.bosses)if(b.downAt===undefined)assert.equal(b.boost,1.6);
  assert.throws(()=>petRaidEdit(s,acct(s,1),{bossHit:2},now+1));
@@ -351,10 +353,10 @@ test('九婴每次出征要带上背包里所有能出战的灵宠；宗主收�
  assert.equal(r.merit!.p1.m,before-floor,'只减保底');assert.equal(r.floorBack!.p1,floor);
  assert.throws(()=>petRaidEdit(s,acct(s,0),{floorBack:true},go.end+3),/没有可以收回/,'再点没有新拿的');
  assert.throws(()=>petRaidEdit(s,acct(s,1),{floorBack:true},go.end+3));
- // 出征次数和斗法共用：用完了不能出手
+ // 2026-12-15 宗主：首领战没有次数限制，不占斗法的出征次数
  s.settings.petBattleLimits={...s.settings.petBattleLimits,sortieCap:1,sortieEvery:60};heal(s,2);const g2=hit(s,2,go.end+2);advanceRaid(s,r,g2.end+1,'a0');heal(s,2);
- assert.throws(()=>hit(s,2,g2.end+2),/出征次数（和斗法共用）用完了/);
- s.settings.petBattleLimits={...s.settings.petBattleLimits,sortieCap:20,sortieEvery:1};
+ hit(s,2,g2.end+2);assert.equal(s.players[2].pets!.sorties,undefined,'不用掉出征次数');
+ s.settings.petBattleLimits={...s.settings.petBattleLimits,sortieCap:20,sortieEvery:1};advanceRaid(s,r,g2.end+600000,'a0');heal(s,2);
  // 改过保底以后的出手按当时的保底算
  petRaidEdit(s,acct(s,0),{tune:{meritBase:0}},g2.end+4);heal(s,1);
  hit(s,1,g2.end+5);assert.equal(meritFloors(s,r).get('p1'),floor,'保底 0 的出手不算');
