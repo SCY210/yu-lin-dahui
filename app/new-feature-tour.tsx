@@ -6,10 +6,11 @@ import {rememberTour,tourSeen} from '../lib/client/feature-tour';
 import {fieldTune} from '../lib/domain/pet-fields';
 import type {FieldView} from '../lib/domain/pet-field-settings';
 import {FieldList} from './pet-field';
+import {botRefreshMs,botTierInfo,defaultBotRewards,type BotRewards} from '../lib/domain/pet-bot-tiers';
 import './new-feature-tour.css';
 
-/** 新玩法教程 (docs/PET_CUP.md, docs/PET_FIELDS.md, docs/PET_SKILLS.md, docs/PET_DUEL.md): four pages on 灵宠大赛 (2026-12-15,
- * shown once as the popup while a 大赛 is on), then three on 斗法场地 and the older four on 约战 by matching and on 悟道丹,
+/** 新玩法教程 (docs/PET_CUP.md, docs/PET_BOTS.md, docs/PET_FIELDS.md, docs/PET_SKILLS.md, docs/PET_DUEL.md): four pages on 灵宠大赛 (2026-12-15,
+ * shown once as the popup while a 大赛 is on), then two on 斗法人机 (2026-12-15), three on 斗法场地 and the older four on 约战 by matching and on 悟道丹,
  * 技能等级 and 秘术 (only when read again from the button).
  * Each account sees it once on this device when entering the game (TourPopup); the 灵宠园 has a button to read it again
  * (TourButton). Whether it was seen is kept in lib/client/feature-tour.ts; nothing is sent to the server. */
@@ -17,6 +18,17 @@ import './new-feature-tour.css';
 export type TourWisdom={name:string;price:number;limit:number};
 type Page={seal:string;title:string;lead:string;items:string[];arts?:boolean;fields?:boolean};
 const pct=(x:number)=>Math.round(x*100)+'%';
+const botPages=(r:BotRewards):Page[]=>[
+ {seal:'傀',title:'斗法人机：和自己的傀儡过招',lead:'同级打不过、低级打了没奖励？斗法里多了三只只属于你的傀儡。',items:[
+  '灵宠园 →「斗法」→ 自动斗法，「挑战谁」上面就是「人机傀儡」：简单、普通、困难三档。',
+  `傀儡和出征的那只同品阶：简单低 ${-botTierInfo.easy.levelGap} 级，普通低 ${-botTierInfo.normal.levelGap} 级，困难高 ${botTierInfo.hard.levelGap} 级，困难多是稀有和山海灵宠。换出征的灵宠，傀儡也跟着变。`,
+  `打赢的那一档马上换一只新的；输了它还在，可以再来。「换一批」三档一起换，之后等 ${Math.round(botRefreshMs/60000)} 分钟。`]},
+ {seal:'币',title:'人机的得失',lead:'难度越高，赢得越多，输了也扣得越多。',items:[
+  `赢了得：简单 ${r.win[0]}、普通 ${r.win[1]}、困难 ${r.win[2]} 灵兽币。`,
+  `输了扣：简单 ${r.fine[0]}、普通 ${r.fine[1]}、困难 ${r.fine[2]} 灵兽币，余额不够只扣到 0。`,
+  '不看胜利灵兽币时段，也不按以大欺小打折。',
+  '和出征一样用掉 1 次出征次数、打完喘口气，气血照扣；赢了加亲密，不算灵宠胜负。人机战报只有自己看得到。']},
+];
 const fieldPages=():Page[]=>[
  {seal:'场',title:'斗法场地：每场一块随机场地',lead:'每场斗法开打时随机抽一块场地，有的帮你，有的坑你。',items:[
   '出征、营救、团体斗法、自己出招、约战和演武练习都有场地；首领战不受场地影响。',
@@ -69,9 +81,9 @@ const pages=(w:TourWisdom):Page[]=>[
   '技能等级和秘术在出征、守家和约战里都生效；以前的战报回放不变。'],arts:true},
 ];
 
-function Tour({wisdom,fields,onClose,onOpen,notice}:{wisdom:TourWisdom;fields?:FieldView;notice?:boolean;onClose:()=>void;onOpen?:()=>void}){
+function Tour({wisdom,fields,bots,onClose,onOpen,notice}:{wisdom:TourWisdom;fields?:FieldView;bots?:BotRewards;notice?:boolean;onClose:()=>void;onOpen?:()=>void}){
  // 首次弹出只讲灵宠大赛；从按钮再看时接着场地和以前的约战、技能教程
- const list=notice?cupPages():[...cupPages(),...fieldPages(),...pages(wisdom)],[at,setAt]=useState(0),page=list[at],last=at===list.length-1;
+ const list=notice?cupPages():[...cupPages(),...botPages(bots??defaultBotRewards),...fieldPages(),...pages(wisdom)],[at,setAt]=useState(0),page=list[at],last=at===list.length-1;
  return <Dialog open onOpenChange={open=>{if(!open)onClose()}}><DialogContent className="nf-tour" data-notice={notice||undefined}>
   <DialogHeader>
    <p className="nf-kicker">灵宠新玩法 · {at+1}/{list.length}</p>
@@ -101,10 +113,10 @@ export default function TourPopup({accountId,wisdom,fields,blocked,onOpen}:{acco
 }
 
 /** 「新玩法教程」 in the 灵宠园: read the tutorial again any time. */
-export function TourButton({wisdom,fields}:{wisdom:TourWisdom;fields?:FieldView}){
+export function TourButton({wisdom,fields,bots}:{wisdom:TourWisdom;fields?:FieldView;bots?:BotRewards}){
  const [open,setOpen]=useState(false);
  return <>
   <button type="button" className="ghost nf-again" onClick={()=>setOpen(true)}>新玩法教程</button>
-  {open&&<Tour wisdom={wisdom} fields={fields} onClose={()=>setOpen(false)}/>}
+  {open&&<Tour wisdom={wisdom} fields={fields} bots={bots} onClose={()=>setOpen(false)}/>}
  </>;
 }

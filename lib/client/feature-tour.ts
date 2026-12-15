@@ -12,3 +12,7 @@ export function rememberFieldHint(accountId:string){try{localStorage.setItem(fie
 const cupHintKey=(accountId:string,id:string)=>`yulin-hint:pet-cup-1:${id}:${accountId}`;
 export function cupHintSeen(accountId:string,id:string){try{return localStorage.getItem(cupHintKey(accountId,id))==='1'}catch{return true}}
 export function rememberCupHint(accountId:string,id:string){try{localStorage.setItem(cupHintKey(accountId,id),'1')}catch{/* private mode */}}
+/** 斗法页「人机傀儡」的首次提示（app/pet-bots.tsx）：点过「知道了」就不再显示。 */
+const botHintKey=(accountId:string)=>`yulin-hint:pet-bots-1:${accountId}`;
+export function botHintSeen(accountId:string){try{return localStorage.getItem(botHintKey(accountId))==='1'}catch{return true}}
+export function rememberBotHint(accountId:string){try{localStorage.setItem(botHintKey(accountId),'1')}catch{/* private mode */}}

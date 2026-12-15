@@ -161,6 +161,24 @@ try{
   assert.ok(!button('首领战'),'no raid, no switch');
   assert.ok(!button('落羽潭')&&!button('每周山海试炼'),'斗法不重复副本入口');
   assert.ok(!page().includes('整装入潭'),'斗法页不展开副本详情');}
+ // 斗法人机 (宗主 2026-12-15): three bots above the opponents, at the stage of the pet sent and levels around it
+ {const bots={seeds:[11,22,33],refreshAt:null,rewards:{win:[6,15,35],fine:[2,5,10]}};
+  await mount(React.createElement(PetBattleSection,{data:data(battle({bots,battles:[{...log({id:'bot1'}),bot:'hard',defenderName:'玄铁傀儡·南明朱雀'}]})),open,run,busy:false}));
+  const card=tier=>renderer.root.findAll(n=>n.type==='li'&&n.props.className==='pbot-'+tier)[0];
+  assert.ok(page().includes('人机傀儡'));assert.match(card('easy').findByType('b').props.title,/^木傀儡·/);assert.match(card('hard').findByType('b').props.title,/^玄铁傀儡·/);
+  assert.ok(text(card('easy')).includes('Lv.1')&&text(card('normal')).includes('Lv.2')&&text(card('hard')).includes('Lv.5'),'Lv.3 pet: easy clamps at Lv.1, normal Lv.2, hard Lv.5');
+  assert.ok(text(card('easy')).includes('赢 +6')&&text(card('hard')).includes('输 −10'));
+  assert.ok(page().includes('新玩法：')&&page().includes('人机说明'),'first-use hint and the rules');
+  await act(()=>card('normal').findByType('button').props.onClick());
+  const f=forms.at(-1);assert.equal(f.action,'petBotBattle');assert.deepEqual(f.convert(f.values),{tier:'normal',petId:'p1'});
+  assert.match(f.description,/铜傀儡·/);  assert.match(f.description,/赢了得 15 灵兽币/);assert.match(f.description,/输了扣 5 灵兽币/);assert.match(f.description,/算 1 次出征/);
+  await act(async()=>button('换一批').props.onClick());assert.deepEqual(runs.at(-1),['petBotRefresh',{}]);
+  assert.ok(page().includes('人机·困难'),'the bot fight in the record says so');
+  await act(()=>button('知道了').props.onClick());assert.ok(!page().includes('新玩法：'));
+  await mount(React.createElement(PetBattleSection,{data:data(battle({bots:{...bots,refreshAt:Date.now()+5*60000}})),open,run,busy:false}));
+  const wait=buttons().find(b=>text(b).includes('分钟后可换'));assert.ok(wait&&wait.props.disabled,'换一批 waits');
+  await mount(React.createElement(PetBattleSection,{data:data(battle({bots,sorties:{left:0,cap:5,next:null},block:'出征次数用完了'})),open,run,busy:false}));
+  assert.ok(card('easy').findByType('button').props.disabled,'no sorties left, no bot fight');}
  // 约战 apart from 自动斗法 (宗主 2026-12-11): an invite opens on 约战; 自动斗法 still has the opponents
  {globalThis.document={visibilityState:'hidden',addEventListener(){},removeEventListener(){}}; // the lobby count waits for a visible page
   const invite={sizes:[1,2,3],roster:3,logs:[],current:{id:'d1',status:'pending',mine:false,fromName:'阿B',toName:'我',size:1}};
@@ -406,7 +424,7 @@ try{
   reviveTargets:[{playerId:'q2',name:'乙',pets:1,hurt:0,wounded:0}],
   boostTargets:[{playerId:'q2',petId:'a',player:'乙',name:'绒绒',stage:'baby',level:1}]}));
  await tools(completeTools);
- const toolNames=['全宗斗法与光顾','出征次数、冷却和回血','暂停斗法资格','恢复斗法资格（0）','斗法奖励','落羽潭奖励','暮羽开放时段','山海试炼奖励','剧情参与记录','灵宠道具价格','恢复球友灵宠','提升球友灵宠','技能调校','秘术制作器','赏赐全员回满','重置出征和防守次数'];
+ const toolNames=['全宗斗法与光顾','出征次数、冷却和回血','暂停斗法资格','恢复斗法资格（0）','斗法奖励','落羽潭奖励','暮羽开放时段','山海试炼奖励','剧情参与记录','人机奖励','灵宠道具价格','恢复球友灵宠','提升球友灵宠','技能调校','秘术制作器','赏赐全员回满','重置出征和防守次数'];
  assert.equal(text(button('宗主工具')),'宗主工具收起','标题不再挤入全部功能的说明');
  assert.ok(!page().includes('宗主：'),'面板内不重复显示宗主前缀');
  assert.deepEqual(buttons().slice(1).map(b=>(b.props['aria-label']??text(b)).replace(/^宗主：/,'')),toolNames);

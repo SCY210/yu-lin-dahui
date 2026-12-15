@@ -89,7 +89,7 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
             if (!rebaseLineup && ![...readReceipts, 'register', 'cancel', 'courtRegister', 'courtCancel', 'friend', 'friendSignup', 'profile', 'shuttleVote', 'pointsModeVote', 'feePaid', 'treasureRedeem', 'treasureRedPacketGrab', 'frameDraw', 'frameSell', 'frameUpgrade', 'frameEquip', 'talismanBuy', 'talismanUse', ...petSelfActions].includes(body.action) && body.revision !== s.revision)
                 fail('409: 数据已更新，请刷新后重试');
             // Domain replay keys come from the authenticated write envelope, never a client-selected payload key.
-            const payload = ['treasureGrant','treasureGiftPack','treasureLottery','treasureRedPacket','treasureRedPacketGrab','treasureRedeem','frameDraw','frameSell','frameUpgrade','talismanBuy','petClaim','petSupportEggs','petPillBuy','petEggBuy','petBattle','petRaidHit','petDuelInvite','petPotion','petPotionBuy','petBuff','petWisdomBuy','petSkillUp','petArtLearn','petRope','petWard','petRansom','petQuicken','petFruitBuy','petPeachBuy','petPeachFeed','petNature','petBreak','petFeed','petEggSell'].includes(body.action) && body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload)
+            const payload = ['treasureGrant','treasureGiftPack','treasureLottery','treasureRedPacket','treasureRedPacketGrab','treasureRedeem','frameDraw','frameSell','frameUpgrade','talismanBuy','petClaim','petSupportEggs','petPillBuy','petEggBuy','petBattle','petBotBattle','petRaidHit','petDuelInvite','petPotion','petPotionBuy','petBuff','petWisdomBuy','petSkillUp','petArtLearn','petRope','petWard','petRansom','petQuicken','petFruitBuy','petPeachBuy','petPeachFeed','petNature','petBreak','petFeed','petEggSell'].includes(body.action) && body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload)
                 ? { ...body.payload, requestId: body.requestId } : body.payload;
             // 匹配期间不能被揍: the one looking for a duel in the lobby cannot be attacked meanwhile
             if (body.action === 'petBattle' && await seekingDuel(String((payload as {targetId?:unknown}).targetId ?? '')))
@@ -107,7 +107,7 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
                 settlementKey = 'pet-manual:' + pending.id;
             } else {
                 // 同一次请求在同一个时间点只读未改动的战绩。重试必须重新获取快照。
-                const needsGames = body.action==='petHeal'||body.action==='petBattle'||body.action==='petRaidHit'||body.action==='petDuelInvite'||body.action==='petDuelAnswer';
+                const needsGames = body.action==='petHeal'||body.action==='petBattle'||body.action==='petBotBattle'||body.action==='petRaidHit'||body.action==='petDuelInvite'||body.action==='petDuelAnswer';
                 const petLedger = needsGames && Object.isFrozen(previous) ? sharedRealmLedger(previous,now) : undefined;
                 const preview = await apply(s, a, body.action, payload, now, replay, petLedger);
                 if (body.action === 'historyPreview' && preview)

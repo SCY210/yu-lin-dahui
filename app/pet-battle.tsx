@@ -43,6 +43,8 @@ import './owner-record.css';
 import './pet-battle.css';
 import {fieldAt,fieldIds,fields} from '../lib/domain/pet-fields';
 import {FieldBadge,FieldReveal,FieldStrip} from './pet-field';
+import {BotBlock} from './pet-bots';
+import {botRewardMax,botTierInfo,botTiers,defaultBotRewards} from '../lib/domain/pet-bots';
 
 /** 灵宠斗法 (docs/PET_BATTLE.md) on the 灵宠园 page: each pet's 气血 and moves, sending one out, the battles and their
  * 3D replay (public/lingchong/arena.html). The server decides everything (lib/domain/pet-battle.ts); the replay fights
@@ -321,6 +323,8 @@ function BattleSection({data,battle,open,run,busy,viewId,active,hub}:BattleProps
   <SpeedHelp/>
   <GuardLineup battle={battle} fighters={fighters} open={open} busy={busy}/>
   {pending&&<div className="pb-manual"><span>和{pending.targetName}自己出招的斗法还没打完{pending.winOpenAtStart===true?' · 已锁定奖励时段':pending.winOpenAtStart===false?' · 开场不在奖励时段':' · 旧局在结算时核对原开场时间'}{pending.size>1?`（${pending.size} 对 ${pending.size}）`:''}</span><button type="button" className="primary" onClick={()=>openDuelRoom('battle:'+pending.id)}>继续</button></div>}
+  {/* 斗法人机（宗主 2026-12-15）：同级打不过、低级没奖励时，和自己的三档傀儡过招 */}
+  <BotBlock battle={battle} mine={mine as never} why={why} open={open} run={run} busy={busy} accountId={data.me?.id}/>
   {battle.opponents.length?<><div className="pb-sub-row"><h3 className="pb-sub">挑战谁 <small>{opponents.length} 位球友带着灵宠</small></h3>
    <div className="pb-view" role="group" aria-label="对手显示方式"><button type="button" aria-pressed={view==='card'} onClick={()=>setView('card')}>卡片</button><button type="button" aria-pressed={view==='list'} onClick={()=>setView('list')}>列表</button></div></div>
    {canTeam&&<div className="pb-modes" role="group" aria-label="挑战方式">
@@ -500,6 +504,12 @@ function OwnerTools({data,battle,open,busy,shopManagement}:OwnerToolProps&{battl
    {key:'knockout',label:'时段内击倒对方得几灵兽币',type:'number',min:0,max:1000,step:1},{key:'affinity',label:'赢了灵宠亲密加几',type:'number',min:0,max:100,step:1},
    {key:'fine',label:'出征输了扣几灵兽币（时段外也扣，守家和营救不扣）',type:'number',min:0,max:1000,step:1}],
   x=>({knockout:Number(x.knockout),affinity:Number(x.affinity),fine:Number(x.fine),winWindows:x.winWindows}),'自动单挑、团体和自己出招按开场时段结算，时段内不设每日灵兽币上限。时段外仍可斗法，亲密和罚款照旧。约战、首领战、红包和其他收入不受影响。');
+ // 斗法人机奖励（宗主 2026-12-15）：三档傀儡赢了得、输了扣的灵兽币
+ const BR=battle.bots?.rewards??defaultBotRewards;
+ const botRewards=()=>open('人机奖励','petBotRewards',Object.fromEntries(botTiers.flatMap((t,i)=>[['win_'+t,BR.win[i]],['fine_'+t,BR.fine[i]]])),
+  botTiers.flatMap(t=>[{key:'win_'+t,label:`${botTierInfo[t].name}：赢了得几灵兽币`,type:'number' as const,min:0,max:botRewardMax,step:1},{key:'fine_'+t,label:`${botTierInfo[t].name}：输了扣几灵兽币`,type:'number' as const,min:0,max:botRewardMax,step:1}]),
+  x=>({win:botTiers.map(t=>Number(x['win_'+t])),fine:botTiers.map(t=>Number(x['fine_'+t]))}),
+  `每位道友斗法里的三档傀儡（简单、普通、困难）。默认赢 ${defaultBotRewards.win.join(' / ')}、输扣 ${defaultBotRewards.fine.join(' / ')}。不看胜利灵兽币时段和以大欺小；输了余额不够只扣到 0。保存后下一场起生效。`);
  const weeklyReward=()=>open('山海试炼奖励','petWeeklyReward',{coins:data.treasureShop.pets.weeklyRewardCoins},[
   {key:'coins',label:'首次通关奖励（灵兽币，0 为无奖励）',type:'number',min:0,max:weeklyMaxCoins,step:1},
  ],v=>({coins:Number(v.coins)}),'只影响保存后首次通关的球友；已通关的按原有奖励领取。与正式斗法、落羽潭和暮羽异闻奖励独立。');
@@ -529,6 +539,7 @@ function OwnerTools({data,battle,open,busy,shopManagement}:OwnerToolProps&{battl
      <OwnerAction icon="trophy" disabled={busy} onClick={weeklyReward}>山海试炼奖励</OwnerAction>
      <OwnerAction icon="scroll" onClick={()=>setStoryLogs(true)}>剧情参与记录</OwnerAction>
     </div>
+    <OwnerAction icon="trophy" disabled={busy} onClick={botRewards}>人机奖励</OwnerAction>
     {editTarn&&<Deferred><TarnEditor key={data.treasureShop.pets.tarnRewards?.revision??0} saved={data.treasureShop.pets.tarnRewards} exchange={data.treasureShop.pets.tarnExchange} open={open} busy={busy} close={()=>setEditTarn(false)}/></Deferred>}
    </div>
    <div className="pb-owner-group" role="group" aria-label="灵宠与技能">

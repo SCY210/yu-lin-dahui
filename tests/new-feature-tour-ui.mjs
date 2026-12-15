@@ -3,7 +3,7 @@ import {build} from 'esbuild';import {mkdirSync} from 'node:fs';import {resolve}
 
 // 新玩法教程 (app/new-feature-tour.tsx): shown once per account on this device, waiting while another popup is open. The popup is
 // the four 灵宠大赛 pages (2026-12-15; app/club-app.tsx shows it only while a 大赛 is on); the 灵宠园 button shows those, then the
-// three 斗法场地 pages with the odds from the owner's settings and the older four (约战匹配, 出招和克制, 悟道丹 with the live
+// two 斗法人机 pages with the owner's rewards, the three 斗法场地 pages with the odds from the owner's settings and the older four (约战匹配, 出招和克制, 悟道丹 with the live
 // price, 秘术). 跳过 or 知道了 or 去大赛页 all mark it seen.
 mkdirSync('.test-output',{recursive:true});
 await build({stdin:{contents:"export {default,TourButton} from './app/new-feature-tour.tsx';export {tourSeen} from './lib/client/feature-tour.ts';",resolveDir:resolve('.'),loader:'ts'},outfile:'.test-output/new-feature-tour-ui.mjs',bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('.')},external:['react','react/*'],loader:{'.css':'empty'},plugins:[{name:'tour-shell',setup(b){b.onResolve({filter:/components\/ui\/dialog$/},()=>({path:'dialog',namespace:'tour-shell'}));b.onLoad({filter:/.*/,namespace:'tour-shell'},()=>({loader:'js',contents:"import {createElement as h} from 'react';export const Dialog=({open,children,onOpenChange})=>open?h('section',{role:'dialog',onOpenChange},children):null;export const DialogContent=({children})=>h('article',null,children);export const DialogHeader=({children})=>children;export const DialogTitle=({children})=>h('h2',null,children);export const DialogDescription=({children})=>h('p',null,children);"}))}}]});
@@ -35,25 +35,30 @@ try{
  // another account on the same phone sees it; 跳过 counts as seen; on the 灵宠园 itself there is no 「去大赛页」
  await act(()=>{ui=renderer.create(popup({accountId:'acc-2',onOpen:undefined}))});assert.ok(page().includes('1/4'));
  await act(()=>button('跳过').props.onClick());assert.equal(tourSeen('acc-2'),true);assert.equal(ui.toJSON(),null);await act(()=>ui.unmount());
- // the 灵宠园 button: again any time, the 大赛 pages, then the 斗法场地 pages and the older four
- await act(()=>{ui=renderer.create(React.createElement(TourButton,{wisdom,fields}))});assert.ok(!page().includes('1/11'));
- await act(()=>button('新玩法教程').props.onClick());assert.ok(page().includes('1/11')&&page().includes('灵宠大赛'));
+ // the 灵宠园 button: again any time, the 大赛 pages, then the 斗法人机 pages, the 斗法场地 pages and the older four
+ const bots={win:[8,20,40],fine:[3,6,12]};
+ await act(()=>{ui=renderer.create(React.createElement(TourButton,{wisdom,fields,bots}))});assert.ok(!page().includes('1/13'));
+ await act(()=>button('新玩法教程').props.onClick());assert.ok(page().includes('1/13')&&page().includes('灵宠大赛'));
  for(let i=0;i<4;i++)await act(()=>button('下一步').props.onClick());
- assert.ok(page().includes('5/11')&&page().includes('斗法场地')&&page().includes('开打那一刻才揭晓'));
+ assert.ok(page().includes('5/13')&&page().includes('斗法人机')&&page().includes('人机傀儡')&&page().includes('简单低 4 级')&&page().includes('困难高 2 级')&&page().includes('等 20 分钟'));
  await act(()=>button('下一步').props.onClick());
- assert.ok(page().includes('6/11')&&page().includes('熔岩炎狱')&&page().includes('21.4%')&&page().includes('10.7%'),'odds from the owner settings');
- await act(()=>button('下一步').props.onClick());assert.ok(page().includes('7/11')&&page().includes('+6%')&&page().includes('-5%')&&page().includes('场地得利'));
- await act(()=>button('下一步').props.onClick());assert.ok(page().includes('8/11')&&page().includes('开始匹配')&&page().includes('最多等 3 分钟'));
- await act(()=>button('下一步').props.onClick());assert.ok(page().includes('9/11')&&page().includes('克制 ×1.3')&&page().includes('离开房间超过 20 秒算认输'));
+ assert.ok(page().includes('6/13')&&page().includes('简单 8、普通 20、困难 40')&&page().includes('简单 3、普通 6、困难 12')&&page().includes('只扣到 0'),'bot rewards the owner set');
+ await act(()=>button('下一步').props.onClick());
+ assert.ok(page().includes('7/13')&&page().includes('斗法场地')&&page().includes('开打那一刻才揭晓'));
+ await act(()=>button('下一步').props.onClick());
+ assert.ok(page().includes('8/13')&&page().includes('熔岩炎狱')&&page().includes('21.4%')&&page().includes('10.7%'),'odds from the owner settings');
+ await act(()=>button('下一步').props.onClick());assert.ok(page().includes('9/13')&&page().includes('+6%')&&page().includes('-5%')&&page().includes('场地得利'));
+ await act(()=>button('下一步').props.onClick());assert.ok(page().includes('10/13')&&page().includes('开始匹配')&&page().includes('最多等 3 分钟'));
+ await act(()=>button('下一步').props.onClick());assert.ok(page().includes('11/13')&&page().includes('克制 ×1.3')&&page().includes('离开房间超过 20 秒算认输'));
  await act(()=>button('下一步').props.onClick());assert.ok(page().includes('45 灵兽币一颗，最多存 60 颗'),'the price the owner set');assert.ok(page().includes('修满一招共 10 颗'));
  await act(()=>button('下一步').props.onClick());
- assert.ok(page().includes('11/11')&&page().includes('三昧真火')&&page().includes('九霄神雷')&&page().includes('伤害 ×2.9，会心几率 45%'),'the six 秘术 with Lv.1 and Lv.5');
+ assert.ok(page().includes('13/13')&&page().includes('三昧真火')&&page().includes('九霄神雷')&&page().includes('伤害 ×2.9，会心几率 45%'),'the six 秘术 with Lv.1 and Lv.5');
  assert.ok(!button('去灵宠园')&&!button('去大赛页'));
  await act(()=>button('知道了').props.onClick());assert.ok(!page().includes('灵宠新玩法'));
  await act(()=>ui.unmount());
  await act(()=>{ui=renderer.create(React.createElement(TourButton,{wisdom,fields:{...fields,off:true}}))});await act(()=>button('新玩法教程').props.onClick());
- for(let i=0;i<5;i++)await act(()=>button('下一步').props.onClick());
- assert.ok(page().includes('6/11')&&page().includes('宗主暂时关掉了场地'),'says so when the owner turned fields off');
+ for(let i=0;i<7;i++)await act(()=>button('下一步').props.onClick());
+ assert.ok(page().includes('8/13')&&page().includes('宗主暂时关掉了场地'),'says so when the owner turned fields off');
  await act(()=>ui.unmount());
- console.log('PASS new feature tour ui: 灵宠大赛 popup once per account, waits for other popups, skip, opens the 大赛 page; the 灵宠园 button adds the 斗法场地 pages with the owner odds and the off notice, then the older four, live price, 秘术 table');
+ console.log('PASS new feature tour ui: 灵宠大赛 popup once per account, waits for other popups, skip, opens the 大赛 page; the 灵宠园 button adds the 斗法人机 pages with the owner rewards, the 斗法场地 pages with the owner odds and the off notice, then the older four, live price, 秘术 table');
 }finally{globalThis.IS_REACT_ACT_ENVIRONMENT=prior}

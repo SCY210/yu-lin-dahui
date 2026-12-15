@@ -4,6 +4,7 @@ import {useDialogHistory} from '../lib/client/club-navigation-react';
 import {ropeLine} from '../lib/client/rope-result';
 import type {ClubData} from '../lib/contracts/club';
 import {petInfo} from '../lib/domain/pet-catalog';
+import {botTierInfo} from '../lib/domain/pet-bot-tiers';
 import {PetMark} from './pet-mark';
 import './pet-battle-journal.css';
 
@@ -23,7 +24,7 @@ function BattleLine({b,play,active}:{b:Log;play:()=>void;active:boolean}){
  const own=mine.name||species(mine.kind),foe=species(other.kind),who=opponent||'对手';
  // 自己出招的单挑也有 team（甚至会有空的 moves）；只有多只上阵才是团体。
  const n=team?.attackers.length??1,group=n>1;
- const mode=group?'团体 '+n+'v'+n:'单挑';
+ const mode=b.bot?'人机·'+botTierInfo[b.bot].name:group?'团体 '+n+'v'+n:'单挑';
  const direction=side===0?'我方出征':'我方守家';
  // coins 是胜方入账（已含全胜加奖），fine 是败方实扣。不能把别人的奖励算成自己的。
  const delta=won?b.coins:-(b.fine??0);

@@ -12,7 +12,7 @@ import './owner-form-dialog.css';
 const icons:Record<string,LucideIcon>={
  petReviveAll:HeartPulse,petRevivePlayer:HeartPulse,petHealGrant:HeartPulse,petBattleReset:RotateCcw,petOwnerBoost:ArrowUpCircle,
  petPotionPrice:Coins,petBattleBan:ShieldBan,petBattleLimits:SlidersHorizontal,petFields:Map,petDungeonHours:CalendarClock,
- petBattleRewards:Trophy,petWeeklyReward:Trophy,petTarnRewards:Waves,petTarnExchange:Waves,petGift:Egg,petGiftRevoke:Egg,
+ petBattleRewards:Trophy,petBotRewards:Trophy,petWeeklyReward:Trophy,petTarnRewards:Waves,petTarnExchange:Waves,petGift:Egg,petGiftRevoke:Egg,
  petSkillDesign:WandSparkles,petRaidStart:Swords,petRaidEdit:Swords,petCupStart:Crown,petCupEdit:Crown,petCupStop:Crown,
  treasureGrant:Coins,treasureStreakReward:Trophy,treasureRedPacket:Gift,treasureLottery:Gift,treasureScheduleControl:CalendarClock,
  treasureProduct:Store,treasureOrder:Package,treasureHornRemove:Megaphone,
