@@ -500,6 +500,47 @@ try{
  assert.equal(forms.at(-1).fields[0].max,2);
  assert.ok(!page().includes('身份加成')&&!page().includes('防御翻倍')&&!page().includes('潜规则'));
  console.log('PASS pets UI: tabs, news opens 斗法, folded moves, buffs, notes and owner tools, free egg, nest progress, busy nest, automatic growth, 化形 needs a pill, carry, rename, egg and pill confirmations');
+ // 凶水 · 九婴的通知（2026-12-15 宗主「通知只在灵兽园看到」）：活动进行中提示开打，打完提示凶水灵蛋已上架，各自可以关掉
+ {
+  const store=new Map(),dispatched=[];
+  globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v))};
+  const typed=[],add=globalThis.addEventListener,remove=globalThis.removeEventListener;
+  globalThis.addEventListener=(type,fn)=>typed.push([type,fn]);globalThis.removeEventListener=(type,fn)=>{const i=typed.findIndex(x=>x[0]===type&&x[1]===fn);if(i>=0)typed.splice(i,1)};
+  globalThis.dispatchEvent=e=>{dispatched.push(e.type);for(const [type,fn] of [...typed])if(type===e.type)fn(e);return true};
+  try{
+   const asOf=Date.parse('2026-12-15T10:00:00Z');
+   const jy=(f={})=>({id:'jy1',event:'jiuying',on:true,asOf,endAt:asOf+3600000,...f});
+   await mount(data({items:[fighter],battle:battle({raid:{raid:jy()}})}));
+   assert.ok(page().includes('凶水 · 九婴首领战开打'));assert.ok(!page().includes('凶水灵蛋已上架'));
+   await act(()=>button('去参战').props.onClick());
+   assert.ok(shownTab().startsWith('斗法'),'去参战打开斗法');assert.ok(dispatched.includes('yulin:raid-open'),'并展开首领战');
+   assert.ok(!page().includes('凶水 · 九婴首领战开打'),'点进去以后不再显示');
+   await mount(data({items:[fighter],battle:battle({raid:{raid:jy()}})}));
+   assert.ok(!page().includes('凶水 · 九婴首领战开打'),'这台设备上这一场看过就不再显示');
+   // 昆仑那场不出这条通知
+   await mount(data({items:[fighter],battle:battle({raid:{raid:jy({id:'k1',event:'kunlun'})}})}));
+   assert.ok(!page().includes('凶水'));
+   // 打完：凶水灵蛋已上架，商店里有凶水灵蛋
+   const odds=[{kind:'fengxi',chance:0.96},{kind:'jiuying',chance:0.025},{kind:'jinwu',chance:0.015}];
+   const over=()=>data({items:[fighter],battle:battle({raid:{raid:jy({on:false,stoppedAt:asOf})}}),xiongshuiEgg:{price:120,odds,raidId:'jy1'},xiongshuiEggPrice:120});
+   await mount(over());
+   assert.ok(page().includes('凶水灵蛋已上架')&&page().includes('120 灵兽币一颗'));assert.ok(!page().includes('首领战开打'));
+   await act(()=>button('关闭这条通知').props.onClick());
+   assert.ok(!page().includes('凶水灵蛋已上架'),'可以关掉');
+   await mount(over());assert.ok(!page().includes('凶水灵蛋已上架'),'关掉以后不再显示');
+   store.clear();await mount(over());
+   await act(()=>button('去商店').props.onClick());assert.ok(shownTab().startsWith('商店'));
+   assert.ok(!page().includes('凶水灵蛋已上架'));
+   const xs=buttons().filter(b=>text(b).includes('买下'))[1];
+   await act(()=>xs.props.onClick());
+   assert.equal(forms.at(-1).title,'购买凶水灵蛋');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{egg:'xiongshui',expectedPrice:120});
+   assert.ok(forms.at(-1).description.includes('九婴 2.5%')&&forms.at(-1).description.includes('金乌 1.5%'));
+   // 图鉴：上架以后凶水八宠写明从凶水灵蛋得到，不写宗主赠予
+   await showTab('图鉴');assert.match(page(),/首领战奖励 · 凶水灵蛋 2\.5%/);assert.match(page(),/首领战奖励 · 凶水灵蛋 96%/);
+   const rows=renderer.root.findAll(x=>x.props.className?.startsWith?.('pet-card pet-book-row')).map(text).filter(x=>x.includes('凶水灵蛋'));
+   assert.equal(rows.length,3);assert.ok(rows.every(x=>!x.includes('宗主赠予')),'凶水八宠不写宗主赠予');
+  }finally{delete globalThis.localStorage;delete globalThis.dispatchEvent;globalThis.addEventListener=add;globalThis.removeEventListener=remove}
+ }
 }finally{if(renderer)await act(()=>renderer.unmount())}
 
 // 单只舞台默认不留操作栏。用实际舞台的 UI 和手势代码检查宿主刷新与长按。

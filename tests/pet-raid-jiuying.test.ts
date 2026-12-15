@@ -25,7 +25,8 @@ function fixture(players=8,levels:(i:number)=>Level=()=>({level:60,stage:'adult'
  return s;
 }
 const acct=(s:State,i:number)=>s.accounts[i];
-const start=(s:State,at=now)=>{const r=petRaidStart(s,acct(s,0),{event:'jiuying',endAt:end},at);r.seed=12345;return r};
+/** 每日特攻默认关掉，免得别的测试的倍数被它带偏；专门的测试里再打开 */
+const start=(s:State,at=now)=>{const r=petRaidStart(s,acct(s,0),{event:'jiuying',endAt:end},at);r.seed=12345;r.tune={featCount:0};return r};
 const hit=(s:State,i:number,at=now,petIds=[`p${i}-0`,`p${i}-1`,`p${i}-2`])=>petRaidHit(s,acct(s,i),{petIds,expectedPrice:s.settings.petRaid!.price,requestId:crypto.randomUUID()},at,()=>0.37);
 const heal=(s:State,i:number)=>s.players[i].pets!.items.forEach(p=>{delete p.fight;delete p.wounds;delete p.raidUntil});
 /** 把前几关都放倒，直接打第 stage 关（和昆仑的测试一样直接改存档） */
@@ -41,7 +42,7 @@ test('只有宗主能开凶水 · 九婴、调整、改规则、取消资格和�
  for(const input of [{price:3},{tune:{bowNeed:2}},{reward:{coins:[1],rest:0,eggs:[2,2] as [number,number]}},{exclude:{playerId:'p2',on:true}},{endAt:end-hour}])
   assert.throws(()=>petRaidEdit(s,acct(s,1),input,now+1),/只有宗主/,JSON.stringify(input));
  assert.throws(()=>petRaidStop(s,acct(s,1),{},now+1),/只有宗主/);
- assert.equal(r.tune,undefined);assert.equal(r.price,5);
+ assert.deepEqual(r.tune,{featCount:0});assert.equal(r.price,5);
  petRaidEdit(s,acct(s,0),{tune:{bowNeed:2}},now+1);assert.equal(tuneOf(r).bowNeed,2);
  assert.throws(()=>petRaidEdit(s,acct(s,0),{tune:{milestones:[5000,1000]}},now+1),/从小到大/);
 });
@@ -298,4 +299,26 @@ test('页面数据：机制状态、潮汐、羿弓、九首、功勋和里程�
  assert.equal(typeof j.median,'number');assert.ok(!JSON.stringify(j).includes('"p1":'),'不按人给强度');
  assert.deepEqual(jiuyingStages.map(x=>x.id),['fengxi','dafeng','xiushe','yayu','zaochi','jiuying','jinwu']);
  assert.ok(seedOf(1,'a')!==seedOf(1,'b'));
+});
+
+test('每日特攻：每天抽三种（只抽宗里孵出来的，不抽谱尼和凶水八宠），当天不变；带上阵的那只攻击、防御各 ×1.5，强度按加成前算',()=>{
+ const s=fixture(4);start(s);const r=s.settings.petRaid!;r.tune={};
+ const v=petRaidView(s,acct(s,1),now).raid!.jiuying!;
+ assert.deepEqual([...v.featured.kinds].sort(),['fire','qing','water']);
+ assert.equal(v.featured.atk,1.5);assert.equal(v.featured.guard,1.5);
+ assert.equal(r.featured,undefined,'看一眼不存档');
+ const log=hit(s,1),day=raidDay(now);
+ assert.deepEqual(r.featured?.[day],v.featured.kinds);
+ assert.equal(log.feat,3);
+ const plain=petDefense('fire','adult',60);
+ const f=log.team.find(x=>x.kind==='fire')!;
+ assert.ok(Math.abs((f.defense??0)-plain*1.5)<1e-9,'防御 ×1.5');
+ assert.ok(Math.abs((f.boost??1)-(log.edge??1)*1.5)<1e-9,'攻击 = 逆势加成 × 1.5');
+ // 只抽一种：同一天结果不变，存档以后改规则也不变
+ const s2=fixture(4);start(s2);const r2=s2.settings.petRaid!;r2.tune={featCount:1};
+ hit(s2,1);const one=r2.featured![day];assert.equal(one.length,1);
+ heal(s2,2);const log2=hit(s2,2,now+hour);assert.deepEqual(r2.featured![day],one);assert.equal(log2.feat,1);
+ assert.equal(log2.team.filter(x=>(x.boost??1)!==(log2.edge??1)).length,1,'只有特攻那只多乘');
+ // 关掉：featCount 0 就没有特攻
+ const s3=fixture(4);start(s3);assert.equal(hit(s3,1).feat,undefined);
 });

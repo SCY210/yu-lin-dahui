@@ -48,6 +48,11 @@
 @keyframes jy-next{50%{transform:translateY(-3px)}}
 
 /* 潮汐、羿弓 */
+.jy-feat{display:grid;gap:4px;padding:8px 10px;border-radius:12px;background:linear-gradient(120deg,rgb(255 236 200/.9),rgb(255 255 255/.8))}
+.jy-feat>small{font-size:11px;color:#8a5a12}
+.jy-feat>span{font-size:12px;color:#5a3d10}
+.jy-feat ul{display:flex;gap:10px;margin:0;padding:0;list-style:none;flex-wrap:wrap}
+.jy-feat li{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:#3a2a10}
 .jy-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .jy-tile{display:grid;align-content:start;gap:2px;padding:8px 10px;border-radius:12px;background:rgb(255 255 255/.75);min-width:0}
 .jy-tile>small{font-size:11px;color:#4b6080}

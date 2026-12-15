@@ -100,6 +100,15 @@ function Mech({raid:r,boss:b,hp,now,heads}:{raid:Raid;boss:Boss;hp:number;now:nu
  }
 }
 
+/** 每日特攻（2026-12-15 宗主）：今天抽到的三种灵宠，带上阵攻防都更高 */
+export function JiuyingFeatured({raid:r}:{raid:Raid}){
+ const f=(r.jiuying as Jiuying).featured;
+ if(!f.kinds.length)return null;
+ return <div className="jy-feat"><small>今日特攻灵宠 · 马德里时间每天零点换</small>
+  <ul>{f.kinds.map(k=><li key={k}><PetMark kind={k} stage="adult" size="rank"/><span>{petInfo(k)?.name??k}</span></li>)}</ul>
+  <span>带它们上阵：攻击 ×{f.atk}、防御 ×{f.guard}</span></div>;
+}
+
 /** 凶水潮汐和羿弓：两块并排 */
 export function JiuyingTide({raid:r,now}:{raid:Raid;now:number}){
  const j=r.jiuying as Jiuying,bow=j.bow,on=bow.until!==null&&bow.until>now;
