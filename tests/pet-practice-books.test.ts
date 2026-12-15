@@ -85,6 +85,8 @@ test('正式房间只看合法技能快照，跨 JSON 可重放；未携带、�
   assert.ok(!raidFight([x],boss,3,v).steps.some(s=>s.move&&isScroll(s.move)));
   assert.deepEqual(raidFight([x],boss,3,v),raidFight([withoutScrolls(x)],boss,3,nineArtsSince-1));
  }
+ // 九婴活动（2026-12-15 宗主）：首领带 scrolls 的那一场，九卷秘术照常出
+ assert.ok([1,2,3,4,5,6,7,8].some(seed=>raidFight([a],{...boss,scrolls:true},seed,v).steps.some(s=>s.move&&isScroll(s.move))),'九婴活动里能出九卷');
  const mixed={...a,arts:['shenlei','scrollWave'],moves:['swipe','rend','shenlei','scrollWave']} as DuelFighter;
  const before=structuredClone(mixed),replaced=withoutScrolls(mixed);
  assert.deepEqual(movesOf(replaced).map(x=>x.id),['swipe','rend','crouch','shenlei']);

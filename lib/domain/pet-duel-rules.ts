@@ -37,7 +37,7 @@ export type DuelStep={plate?:Side['plate'];n:number;by:0|1;pet:number;kind:'skil
  to?:number;hits?:DuelHit[];heal?:number;/** 透明中回的气血（规则 v12） */clearHeal?:number;burn?:number;note?:string;down?:boolean;rise?:boolean;stunned?:boolean;/** 被魅惑没出成招（规则 v41） */charmed?:boolean;foiled?:boolean;/** 这一方变透明了（规则 v9） */clear?:0|1;
  hp:[number[],number[]];active:[number,number]};
 export type DuelEnd={winner:0|1;reason:'knockout'|'limit'|'forfeit'|'left'};
-export type DuelState={pearlSeed?:number;scrolls?:typeof scrollTrial;books?:true;raid?:boolean;v:number;bv:number;rng:number;turn:0|1;/** a side whose pet fell picks the next one before anyone moves */replace?:0|1;
+export type DuelState={pearlSeed?:number;scrolls?:typeof scrollTrial;books?:true;raid?:boolean;/** 九婴活动的首领战也能用九卷秘术（2026-12-15 宗主） */raidScrolls?:true;v:number;bv:number;rng:number;turn:0|1;/** a side whose pet fell picks the next one before anyone moves */replace?:0|1;
  sides:[DuelSide,DuelSide];steps:DuelStep[];end?:DuelEnd};
 export type DuelMove={type:'skill';skill:SkillId}|{type:'switch';to:number};
 
@@ -61,7 +61,7 @@ export function duelBattleElement(me:Side,foe:Side,v:number,move?:{id?:SkillId})
  const gentle=me.myth||foe.myth||gentleSide(me,v)||gentleSide(foe,v);
  return (me.f as DuelFighter).noElement||(foe.f as DuelFighter).noElement?1:edgeFactor(move?strikeSteps(me,foe,move.id,v):battleElementSteps(me,foe,v),gentle?elementEdge:duelElementEdge);
 }
-type DuelOptions={raid?:true;scrolls?:typeof scrollTrial};
+type DuelOptions={raid?:true;raidScrolls?:true;scrolls?:typeof scrollTrial};
 const pet=(f:DuelFighter,bv:number,options?:DuelOptions,legacyFox=false):PetState=>({...side(options?.scrolls===scrollTrial?bindPracticeScrolls(f,bv,legacyFox):f,bv,options),petId:f.petId,name:f.name,fresh:true,missed:false});
 const activeOf=(st:DuelState,i:0|1)=>st.sides[i].pets[st.sides[i].active];
 const standing=(s:DuelSide)=>s.pets.filter(p=>p.hp>0).length;
@@ -73,15 +73,15 @@ export function startDuel(teams:[{playerId:string;pets:DuelFighter[]},{playerId:
  const practice=options?.scrolls===scrollTrial&&!options.raid;
  const legacyFox=practice&&bv===darkFoxSince&&teams.some(t=>t.pets.some(f=>f.kind==='darkfox'));
  const enabled=legacyFox&&teams.some(t=>t.pets.some(f=>f.moves?.some(isScroll)));
- if(!enabled&&options?.scrolls)options=options.raid?{raid:true}:undefined;
+ if(!enabled&&options?.scrolls)options=options.raid?{raid:true,...(options.raidScrolls?{raidScrolls:true as const}:{})}:undefined;
  const sides=teams.map(t=>({playerId:t.playerId,pets:t.pets.map(f=>pet(f,bv,options,legacyFox)),active:0,moves:0})) as [DuelSide,DuelSide];
  if(practice&&bv>=darkFoxGiftSince)for(const team of sides)for(const p of team.pets){
   if(p.f.kind==='darkfox')Object.defineProperty(p,practiceFox,{value:true});
  }
  const a=sides[0].pets[0],b=sides[1].pets[0],turn:0|1=bv>=pvpInitiativeSince&&!options?.raid?pvpInitiative(a,b,pvpInitiativeRoll(seed)):puniFirst(a,b,bv)?0:puniFirst(b,a,bv)?1:a.spd>b.spd?0:1;
- const st:DuelState={...(options?.raid?{raid:true as const}:{}),v:duelRulesVersion,bv,rng:seed>>>0,turn,sides,steps:[]};
+ const st:DuelState={...(options?.raid?{raid:true as const,...(options.raidScrolls?{raidScrolls:true as const}:{})}:{}),v:duelRulesVersion,bv,rng:seed>>>0,turn,sides,steps:[]};
  if(enabled)Object.defineProperty(st,'scrolls',{value:scrollTrial});
- if(!st.raid&&bv>=nineArtsSince&&sides.some(t=>t.pets.some(p=>carriesScroll(p.f,bv))))st.books=true;
+ if((!st.raid||st.raidScrolls)&&bv>=nineArtsSince&&sides.some(t=>t.pets.some(p=>carriesScroll(p.f,bv))))st.books=true;
  if(!st.raid&&bv>=pearl.since&&sides.some(t=>t.pets.some(p=>canReply(p,bv))))st.pearlSeed=seed>>>0;
  if(!st.raid)openingPlates(st);
  return st;
@@ -128,7 +128,7 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
  if(duelWaitingFor(st)!==i)throw new Error('还没轮到你');
  const from=st.steps.length,me=st.sides[i];
  // 新版资格来自服务端战斗快照，跨 WebSocket、存档和回放不依赖本机符号。
- const books=!st.raid&&(st.bv>=nineArtsSince?st.books:st.scrolls===scrollTrial);
+ const books=(!st.raid||!!st.raidScrolls)&&(st.bv>=nineArtsSince?st.books:st.scrolls===scrollTrial);
  if(move.type==='skill'&&isScroll(move.skill)&&(!books||st.bv<nineArtsSince&&!legacyTrialScroll(move.skill)||!readySkills(st,i).some(s=>s.id===move.skill)))throw new Error('这个技能现在用不了');
  if(st.replace===i){
   if(move.type!=='switch'||!me.pets[move.to]||me.pets[move.to].hp<=0)throw new Error('选一只还没倒下的灵宠上场');
@@ -228,7 +228,7 @@ function resolveScroll(st:DuelState,i:0|1,from:number){
 }
 function fall(st:DuelState,i:0|1,step:DuelStep){
  const p=activeOf(st,i);if(p.hp>0){if((p.clear&&step.hits?.some(h=>h.clearStart))||turnsClear(p,st.bv))step.clear=i;return false}
- if(!st.raid&&(st.scrolls===scrollTrial||st.books))leaveScrollField(p,activeOf(st,1-i as 0|1));
+ if((!st.raid||st.raidScrolls)&&(st.scrolls===scrollTrial||st.books))leaveScrollField(p,activeOf(st,1-i as 0|1));
  if(!st.raid&&st.bv>=stanceSince)leaveStanceField(p,activeOf(st,1-i as 0|1));
  if(puniRewind(p,activeOf(st,1-i as 0|1),st.bv)){step.rise=true;step.note='轮回魂印：回溯至上次回合结束的状态';return false}
  if(canRebirth(p.f,st.bv)&&!p.reborn){p.reborn=true;p.hp=Math.round(bodyOf(p.f)*rebirthFor(p.f,st.bv));step.rise=true;step.note=rebirthNote[p.f.kind];baizeRise(p,step,st.bv);return false}
@@ -261,7 +261,7 @@ export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:S
  if(foe.xs||foe.xsHit){dmg=xiongshuiTaken(foe,me,dmg,opts);xiongshuiShot(foe,crit)}
  let damage=Math.max(1,Math.round(dmg));
  if(!echo&&foe.pearlWall)damage=pearlProtection(foe,beforeWard,damage,st.bv,opts.breakWard,st.raid);
- if((st.books||st.scrolls===scrollTrial)&&!st.raid&&!echo&&foe.scrollGuard)damage=interceptScroll(foe,damage,opts,beforeWard,mult);
+ if((st.books||st.scrolls===scrollTrial)&&(!st.raid||st.raidScrolls)&&!echo&&foe.scrollGuard)damage=interceptScroll(foe,damage,opts,beforeWard,mult);
  else if(foe.mirror?.mark&&!st.raid&&!echo)damage=interceptMirror(foe,damage,opts);
  // 首领战（pet-raid-rules.ts raidSurvive）：首领这一招对它最多还能打掉多少；普通斗法和约战没有这一项
  if(foe.capLeft!==undefined){damage=Math.min(damage,Math.max(0,foe.capLeft));foe.capLeft-=damage}
@@ -293,7 +293,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(move.cd)me.cd[move.id]=move.cd;
  const v=st.bv,lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv,v,me.f.kind,me.f.stage):undefined;
  const effect=skillEffectId(move.id);
- const scroll=(st.books||st.scrolls===scrollTrial)&&!st.raid&&isScroll(move.id)?move.id:undefined;
+ const scroll=(st.books||st.scrolls===scrollTrial)&&(!st.raid||st.raidScrolls)&&isScroll(move.id)?move.id:undefined;
  const hpBefore=foe.hp,rule=scroll?undefined:ruleFor(me.f,move.id,v),saved=foe.worry?.saved??0;
  const hits:DuelHit[]=[];
  const direct=(power:number,opts:StrikeOptions={})=>

@@ -26,7 +26,7 @@ export type RaidBoss={kind:PetKind;name:string;level:number;max:number;hp:number
  /** 群攻: every this many of its moves hits every pet */aoe?:number;aoeName?:string};
 export type RaidFighter=DuelFighter;
 /** 一场出手里的首领：群攻（白泽、大风、九婴、金乌），和九婴活动的机制（pet-raid-events.ts RaidMech，2026-12-15） */
-export type RaidBossFighter=RaidFighter&{aoe?:number;aoeName?:string;mech?:RaidMech;/** 这一场最多几回合（九婴活动，2026-12-15 宗主）；没有就是 raidRoundCap */rounds?:number};
+export type RaidBossFighter=RaidFighter&{aoe?:number;aoeName?:string;mech?:RaidMech;/** 这一场最多几回合（九婴活动，2026-12-15 宗主）；没有就是 raidRoundCap */rounds?:number;/** 这一场能用九卷秘术（九婴活动，2026-12-15 宗主）；存在首领上，回放照这一场来 */scrolls?:true};
 /** One move, as the page shows it. `by` 0 is the team (`pet` which one), 1 the boss; `targets` the pets the boss hit. */
 export type RaidStep={plate?:DuelStep['plate'];n:number;round:number;by:0|1;pet:number;kind:DuelStep['kind']|'aoe';move?:string;name?:string;targets?:number[];
  hits?:DuelStep['hits'];heal?:number;burn?:number;note?:string;down?:number[];bossDown?:boolean;rise?:boolean;stunned?:boolean;foiled?:boolean;
@@ -69,7 +69,7 @@ const mechState=(m?:RaidMech):MechState=>m?.heads?{heads:m.heads}:{};
 const capOf=(p:{hp:number;f:{max:number}})=>p.hp>=p.f.max*raidSurvive?p.hp-1:undefined;
 export function raidFight(team:RaidFighter[],boss:RaidBossFighter,seed:number,bv:number=battleRulesVersion,escorts:readonly RaidFighter[]=[]):RaidResult{
  // 白泽带三护法（2026-12-11 宗主）: the boss's side is the boss (0) and its escorts (1…), all on the field at once
- const st:DuelState=startDuel([{playerId:'team',pets:team},{playerId:'boss',pets:[boss,...escorts]}],seed,bv,{raid:true});
+ const st:DuelState=startDuel([{playerId:'team',pets:team},{playerId:'boss',pets:[boss,...escorts]}],seed,bv,{raid:true,...(boss.scrolls?{raidScrolls:true as const}:{})});
  const pick=seededRandom((seed^0x9e3779b9)>>>0),me=st.sides[0],them=st.sides[1],foe=them.pets[0],start=foe.hp,steps:RaidStep[]=[],withEscorts=escorts.length>0;
  // the boss never gets back up (白泽's 瑞兽重生 is for members' pets): its 气血 is the whole club's, and a fall ends the raid stage
  foe.reborn=true;

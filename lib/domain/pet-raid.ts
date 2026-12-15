@@ -418,14 +418,14 @@ export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=
  if(petCoinBalance(s,p.id)<r.price)fail('囊中灵兽币不足');
  // 白泽（首领）不受五行克制（2026-12-11 宗主）：存在这一场的首领上，回放照这一场来；护法照旧
  // 九婴活动（2026-12-15）：首领照五行克制，机制和这一刻的潮汐存在这一场的首领上（mechFor）；封豨的防御按破甲以后的
- const boss=r.bosses[r.stage],mf=mechFor(r,now),foe={...bossFighter(mf?{...boss,guard:mf.guard}:boss),...(aoeOf(r,boss)?{aoe:aoeOf(r,boss)!.aoe,aoeName:aoeOf(r,boss)!.aoeName}:{}),...(!jy&&boss.role==='首领'?{noElement:true}:{}),...(mf?{mech:mf.mech}:{}),...(jy?{rounds:tuneOf(r).roundCap}:{})};
+ const boss=r.bosses[r.stage],mf=mechFor(r,now),foe={...bossFighter(mf?{...boss,guard:mf.guard}:boss),...(aoeOf(r,boss)?{aoe:aoeOf(r,boss)!.aoe,aoeName:aoeOf(r,boss)!.aoeName}:{}),...(!jy&&boss.role==='首领'?{noElement:true}:{}),...(mf?{mech:mf.mech}:{}),...(jy?{rounds:tuneOf(r).roundCap,scrolls:true as const}:{})};
  // 白泽带着三护法一起上（2026-12-11 宗主）：护法照各自的设定，气血全宗共享（各 1 万），倒下的躺在那里不再出手
  const guards=r.bosses.filter(b=>b.role==='护法');
  if(!jy&&boss.role==='首领')r.escorts??=guards.map(()=>({hp:raidDefaults.escortHp,max:raidDefaults.escortHp}));
  const escorts=!jy&&boss.role==='首领'&&r.escorts?guards.map((b,k)=>bossFighter({...b,max:r.escorts![k].max,hp:r.escorts![k].hp})):[];
  // 伏魔丹（2026-12-12 宗主）：服下后 1 小时内开打的每一场，灵宠伤害再 ×2，和宗主的攻击加成相乘
  const fury=raidBuffOn(h,now)?battleBuffs.raid.mult:1;
- let atk=(r.atk??1)*fury;let featAtk=1,feat:string[]=[];const sides=team.map(x=>withoutScrolls(battleSide(p,x.pet,x.hp,s.settings.petStudio)));
+ let atk=(r.atk??1)*fury;let featAtk=1,feat:string[]=[];const sides=team.map(x=>{const b=battleSide(p,x.pet,x.hp,s.settings.petStudio);return jy?b:withoutScrolls(b)});
  // 九婴活动（2026-12-15）：逆势加成（本队强度对比全宗已参战队伍的中位数，1–5 倍）、羿弓 ×2、当天第几次（功勋全额还是减半）
  let extra:Pick<RaidLog,'edge'|'power'|'full'|'bow'|'feat'>={},bow:'on'|'off'|'fired'='off';
  if(jy){

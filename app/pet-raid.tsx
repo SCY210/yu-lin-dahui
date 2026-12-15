@@ -162,7 +162,7 @@ function Attack({data,battle,raid:r,open,busy,now}:{data:ClubData;battle:BattleV
  const go=()=>open('首领战出手','petRaidHit',{petIds:team,expectedPrice:r.price},[],x=>({petIds:x.petIds,expectedPrice:x.expectedPrice}),
   `派 ${team.length} 只灵宠一起打${boss.name}${r.price?`，花 ${r.price} 灵兽币`:''}。它们用自己现在的气血上阵，打到全队倒下或${boss.name}${boss.endless?'的这一场打完':'倒下'}为止；打完剩多少气血就是多少，倒下的会重伤，要慢慢恢复或服丹药。${boss.aoe?`${boss.name}每 ${boss.aoe} 招放一次${boss.aoeName??'群攻'}，打到全队。`:''}从第 ${raidEnrage.from} 回合起它越打越狠。${fury?`伏魔丹生效中，这一场伤害 ×2。`:''}${jiuyingNote(r,now)}囊中现有 ${count(balance)} 灵兽币。`);
  return <div className="raid-attack">
-  <p className="pet-note">九卷新秘术仅在斗法、约战和演武生效。首领战自动用本命招式补位，不改变原配招。</p>
+  {r.jiuying?<p className="pet-note">凶水 · 九婴里九卷秘术照常能用（2026-12-15 起）。</p>:<p className="pet-note">九卷新秘术仅在斗法、约战和演武生效。首领战自动用本命招式补位，不改变原配招。</p>}
   {fury?<p className="pet-note">伏魔丹生效中（还剩 {left(battle.buffsOn!.raid!-now)}）：现在开打的这一场伤害 ×2。</p>
    :battle.buffs?<p className="pet-note">商店里的{battle.buffs.raid.name}（{battle.buffs.raid.price} 灵兽币）服下后 1 小时内首领战伤害 ×2。</p>:null}
   {all&&<p className="pet-note">凶水 · 九婴每次出征要带上背包里所有能出战的灵宠；每次出手用掉一次出征次数（和斗法共用）{so?`，现在还有 ${so.left}/${so.cap} 次`:''}。</p>}

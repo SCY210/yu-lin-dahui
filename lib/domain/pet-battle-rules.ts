@@ -1292,8 +1292,8 @@ export function puniTurnEnd(me:Side,foe:Side,v:number,rand:()=>number,emit:(e:Pu
  }
  puniRemember(me,v);
 }
-export function side(f:Fighter,v:number,options?:{raid?:true;scrolls?:typeof scrollTrial}):Side{
- if(options?.raid)f=withoutScrolls(f);
+export function side(f:Fighter,v:number,options?:{raid?:true;raidScrolls?:true;scrolls?:typeof scrollTrial}):Side{
+ if(options?.raid&&!options.raidScrolls)f=withoutScrolls(f);
  // 即使误将本机演武中的对象直接交给普通斗法或首领，也不沿用其非枚举标记。
  if(scrollsOf(f)&&(options?.scrolls!==scrollTrial||options?.raid||!localBookVersion(f,v)))f={...f};
  const base=stageStats[f.stage],l=lean[f.kind],lv=levelFactor(f.level,v);
