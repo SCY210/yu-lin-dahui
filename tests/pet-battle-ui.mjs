@@ -363,40 +363,44 @@ try{
  // 宗主工具只根据服务端下发的 owner 开放，副宗主不是宗主。完整数据下每个入口只出现一次。
  await tools({...data(battle({owner:false})),me:{role:'admin'}},false);
  assert.equal(renderer.toJSON(),null,'副宗主不显示宗主工具');
- // 商店管理复用宝阁表单。即便斗法视图尚未刷新，已失去宗主身份也不显示商店工具。
+ // 灵兽币管理复用宝阁表单，只留灵兽币那一边。即便斗法视图尚未刷新，已失去宗主身份也不显示。
  {
   const me={id:'owner',playerId:'me',role:'admin',isOwner:true};
   const players=[{id:'me',name:'甲'},{id:'q2',name:'乙'}];
   const shop={me,players,treasureShop:{...data(battle({owner:true})).treasureShop,
    products:[{id:'stock',kind:'physical',active:false,price:5,stock:1,name:'库存保留款',version:7}],
-   orders:[],ledger:[],wallets:players.map(p=>({playerId:p.id,balance:50}))}};
+   orders:[],ledger:[],wallets:players.map((p,i)=>({playerId:p.id,balance:50,petBalance:70+i}))}};
   const gardenTools=(data,busy=false)=>React.createElement(PetOwnerTools,{data,open,busy,shopManagement:React.createElement(TreasureShop,{data,open,busy,managementOnly:true})});
   for(const role of ['member','admin']){
    await mount(gardenTools({...shop,me:{...me,role,isOwner:false}}));
    await act(()=>button('宗主工具').props.onClick());
-   assert.equal(button('商店管理'),undefined);
+   assert.equal(button('灵兽币管理'),undefined);
   }
   await mount(gardenTools(shop));await act(()=>button('宗主工具').props.onClick());
-  assert.equal(button('商店管理').props['aria-expanded'],false);
+  assert.equal(button('灵兽币管理').props['aria-expanded'],false);
   assert.equal(button('添加宝物'),undefined);
-  await act(()=>button('商店管理').props.onClick());
-  assert.equal(button('商店管理').props['aria-expanded'],true);
-  assert.match(page(),/库存保留款/);
-  assert.doesNotMatch(page(),/兑换宝物|我的兑换|羽币明细/);
-  for(const [label,action] of [['添加宝物','treasureProduct'],['调整羽币','treasureGrant'],['发赏赐','treasureGiftPack'],['抽奖轮盘','treasureLottery'],['发红包','treasureRedPacket']]){
+  await act(()=>button('灵兽币管理').props.onClick());
+  assert.equal(button('灵兽币管理').props['aria-expanded'],true);
+  // 宗主 2026-12-15：灵宠园只看灵兽币那一边——没有宝物库存、兑换单和羽币余额。
+  assert.doesNotMatch(page(),/库存保留款|库存管理|待处理兑换|兑换宝物|我的兑换|羽币/);
+  assert.match(page(),/灵兽币管理/);assert.match(page(),/球友囊中灵兽币/);
+  assert.equal(button('添加宝物'),undefined);assert.equal(button('调整羽币'),undefined);
+  for(const [label,action] of [['调整灵兽币','treasureGrant'],['发赏赐','treasureGiftPack'],['抽奖轮盘','treasureLottery'],['发红包','treasureRedPacket']]){
    const control=button(label);assert.ok(control&&!control.props.disabled,label);
    await act(()=>control.props.onClick());assert.equal(forms.at(-1).action,action);
   }
   assert.ok(forms.at(-1).fields.some(f=>f.key==='sendWhen'&&f.label==='发放方式'));
-  await act(()=>button('商店管理').props.onClick());
+  assert.ok(!forms.at(-1).fields.some(f=>f.key==='currency'),'红包币种跟着灵宠园固定为灵兽币');
+  await act(()=>button('灵兽币管理').props.onClick());
   assert.equal(button('添加宝物'),undefined);
-  await act(()=>button('商店管理').props.onClick());
+  await act(()=>button('灵兽币管理').props.onClick());
   const update=(data,busy)=>act(()=>renderer.update(gardenTools(data,busy)));
-  await update({...shop,treasureShop:{...shop.treasureShop,products:[{...shop.treasureShop.products[0],name:'更新后库存'}]}},true);
-  assert.match(page(),/更新后库存/);assert.equal(button('发红包').props.disabled,true);
+  await update({...shop,treasureShop:{...shop.treasureShop,wallets:[{playerId:'q2',balance:50,petBalance:321}]}},true);
+  {const d=renderer.root.findAllByType('details').find(d=>text(d.findByType('summary')).startsWith('球友囊中灵兽币'));await act(()=>d.props.onToggle({currentTarget:{open:true}}))}
+  assert.match(page(),/321 灵兽币/);assert.doesNotMatch(page(),/50 羽币/);assert.equal(button('发红包').props.disabled,true);
   await update({...shop,me:{...me,isOwner:false}},false);
-  assert.equal(button('商店管理'),undefined);assert.equal(button('发红包'),undefined);
-  await update(shop,false);assert.equal(button('商店管理').props['aria-expanded'],false);
+  assert.equal(button('灵兽币管理'),undefined);assert.equal(button('发红包'),undefined);
+  await update(shop,false);assert.equal(button('灵兽币管理').props['aria-expanded'],false);
  }
  const completeTools=data(battle({owner:true,overview:{battles:[],visits:[],members:[]},
   reviveTargets:[{playerId:'q2',name:'乙',pets:1,hurt:0,wounded:0}],

@@ -192,9 +192,11 @@ export function rewardScheduleView(s:State,a:Account){
   const details=kind==='packet'&&'total'in r?`${r.total} ${r.currency==='pet'?'灵兽币':'羽币'} / ${r.count} 份`:
    'playerIds'in r?`${r.playerIds.length} 位球友${r.coins!==undefined?` · 每人 ${r.coins} ${r.currency==='pet'?'灵兽币':'羽币'}`:` · 每人 ${r.quantity??1} 件「${r.productId?s.treasureProducts.find(p=>p.id===r.productId)?.name??'已移除宝物':r.petItem?packPetItems[r.petItem]:r.talisman?talismanName(r.talisman):'赏赐'}」`}`:'';
   const playerIds='playerIds'in r?r.playerIds:[];
+  // 灵兽币、灵宠道具的计划在灵宠园的宗主面板里列，其余（羽币、宝物、灵符）在宝阁。
+  const pet=('currency'in r&&r.currency==='pet')||('petItem'in r&&!!r.petItem);
   return {id:plan.id,kind,title:titleOf(plan),details,status:plan.status,intervalHours:plan.interval/hour,count:plan.count,
    ...(plan.random?{random:{days:plan.random.days,perDay:plan.random.perDay,start:plan.random.start,end:plan.random.end}}:{}),
    sent:plan.random?.sent??plan.history.filter(h=>h.status==='sent').length,nextAt:plan.status==='active'||plan.status==='paused'?dueAt(plan):null,lastAt:plan.random?null:finalAt(plan),
-   history:plan.history.slice().reverse(),playerIds,canControl:plan.ownerId===a.id};
+   history:plan.history.slice().reverse(),playerIds,pet,canControl:plan.ownerId===a.id};
  });
 }

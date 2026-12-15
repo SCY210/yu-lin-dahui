@@ -406,11 +406,11 @@ function OwnerEggs(props:{data:ClubData;open:CardContext['open'];busy:boolean}){
   {shown&&<Deferred><EggManager {...props}/></Deferred>}
  </div>;
 }
-// 复用主界面传入的懒加载面板，只有宗主展开后才挂载宝阁。
+// 复用主界面传入的懒加载面板，只有宗主展开后才挂载；这里只管灵兽币那一边（灵兽币、灵宠道具、球友囊中灵兽币）。
 function ShopManagement({busy,children}:{busy:boolean;children:ReactNode}){
  const [expanded,setExpanded]=useState(false);
  return <div className="pb-owner-group pb-shop">
-  <OwnerAction icon="shop" expanded={expanded} disabled={busy} onClick={()=>setExpanded(value=>!value)}>商店管理</OwnerAction>
+  <OwnerAction icon="shop" expanded={expanded} disabled={busy} onClick={()=>setExpanded(value=>!value)}>灵兽币管理</OwnerAction>
   {expanded&&<Deferred>{children}</Deferred>}
  </div>;
 }

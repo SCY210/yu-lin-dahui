@@ -77,7 +77,7 @@ export default function GiftPackDialog({form,fields,busy,submit,render,change}:P
       <input type="text" required maxLength={30} aria-label="赏赐名称" placeholder="例如：冬日签到礼" value={v.title} onChange={e=>change({title:e.target.value})}/>
      </label>
      <div className="gp-pair">{field('form')}{field(qtyKey,coins?'每人'+currency:'每人件数')}</div>
-     {coins&&<fieldset className="gp-timing gp-currency"><legend className="sr-only">币种</legend>
+     {coins&&fields.some(f=>f.key==='currency')&&<fieldset className="gp-timing gp-currency"><legend className="sr-only">币种</legend>
       <div>{fields.find(f=>f.key==='currency')?.options?.map(([value,name])=>
        <label key={value}><input type="radio" className="sr-only" name="currency" value={value} checked={(v.currency??'coin')===value} onChange={()=>change({currency:value})}/><span>{value==='pet'?'灵兽币':name}</span></label>
       )}</div>

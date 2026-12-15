@@ -7,7 +7,7 @@ import {treasureBalance,appendTreasureLedger,petCoinBalance} from './treasure-le
 import {frameBoxPrice,framesInBox,openFrameBoxes} from './avatar-frames';
 import {giftMessageInput,giftParties,productGiftPoints} from './bonds';
 import {treasureGiftPack,treasureGiftPackInput} from './gift-packs';
-import {treasureLottery,treasureLotteryInput} from './gift-lottery';
+import {lotteryIsPet,treasureLottery,treasureLotteryInput} from './gift-lottery';
 import {redPacketGrab,redPacketGrabInput,redPacketSend,redPacketSendInput} from './red-packets';
 import {maybeCreateRewardSchedule,controlRewardSchedule,rewardScheduleControlInput,rewardScheduleView} from './reward-schedules';
 import {checkAliasName,isTimedKind} from './alias';
@@ -135,7 +135,7 @@ function ownerWallets(s:State){
  const entries=Map.groupBy(s.treasureLedger,row=>row.playerId);
  return s.accounts.filter(a=>enabled.has(a.playerId)).map(({playerId})=>{
   const mine={...s,treasureRewardClaims:claims.get(playerId)??[],treasureLedger:entries.get(playerId)??[]};
-  return {playerId,balance:treasureBalance(mine,playerId),pendingCorrection:pendingAutomaticCorrection(mine,playerId)};
+  return {playerId,balance:treasureBalance(mine,playerId),petBalance:treasureBalance(mine,playerId,'pet'),pendingCorrection:pendingAutomaticCorrection(mine,playerId)};
  });
 }
 
@@ -151,5 +151,5 @@ export function treasureShopView(s:State,a:Account){
  const me=s.players.find(p=>p.id===a.playerId);
  const policy=s.settings.automaticCoins,rewardPolicy=policy?{version:policy.version,activatedAt:policy.activatedAt}:null;
  const streakReward={coins:attendanceStreakCoins(s),length:attendanceStreakLength,canEdit:isClubOwner(s,a)||a.role==='admin'};
- return {frameBox:{price:frameBoxPrice},frameBoxes:openFrameBoxes().map(b=>({id:b.id,name:b.name,price:b.price,size:framesInBox(b.id).length})),frameLuck:me?.frameLuck??{},frameDraws:(me?.frameDraws??[]).slice(-10).reverse(),giftRecipients,ring,products:s.treasureProducts.filter(p=>isOwner||p.active),balance:treasureBalance(s,a.playerId),petBalance:petCoinBalance(s,a.playerId),pendingCorrection:pendingAutomaticCorrection(s,a.playerId),rewardPolicy,streakReward,ledger,orders,/** 宗主抽奖轮盘: the latest draws, newest first, for the owner's wheel */lotteries:isOwner?[...(s.settings.giftLotteries??[])].reverse():[],wallets:isOwner?ownerWallets(s):[],...(isOwner?{rewardSchedules:rewardScheduleView(s,a)}:{})};
+ return {frameBox:{price:frameBoxPrice},frameBoxes:openFrameBoxes().map(b=>({id:b.id,name:b.name,price:b.price,size:framesInBox(b.id).length})),frameLuck:me?.frameLuck??{},frameDraws:(me?.frameDraws??[]).slice(-10).reverse(),giftRecipients,ring,products:s.treasureProducts.filter(p=>isOwner||p.active),balance:treasureBalance(s,a.playerId),petBalance:petCoinBalance(s,a.playerId),pendingCorrection:pendingAutomaticCorrection(s,a.playerId),rewardPolicy,streakReward,ledger,orders,/** 宗主抽奖轮盘: the latest draws, newest first, for the owner's wheel */lotteries:isOwner?[...(s.settings.giftLotteries??[])].reverse().map(d=>lotteryIsPet(d.prize)?{...d,pet:true as const}:d):[],wallets:isOwner?ownerWallets(s):[],...(isOwner?{rewardSchedules:rewardScheduleView(s,a)}:{})};
 }

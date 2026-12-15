@@ -36,7 +36,7 @@ function projection(s:ReturnType<typeof initialState>,mode:Mode):ClubData{const 
 export function fixtureData(mode:Mode='owner'){return projection(initialState(),mode)}
 
 /** Synthetic local fixture only: no fetch, credentials, or live persistence. */
-export default function Preview({mode='owner',busy=false,fail=false,rewardPreview=false,onOpen,onAction}:{mode?:Mode;busy?:boolean;fail?:boolean;rewardPreview?:boolean;onOpen?:(form:Form)=>void;onAction?:(action:string,payload:Record<string,unknown>)=>void}){
+export default function Preview({mode='owner',busy=false,fail=false,rewardPreview=false,managementOnly=false,onOpen,onAction}:{mode?:Mode;busy?:boolean;fail?:boolean;rewardPreview?:boolean;managementOnly?:boolean;onOpen?:(form:Form)=>void;onAction?:(action:string,payload:Record<string,unknown>)=>void}){
  const [state,setState]=useState(initialState),[form,setForm]=useState<Form|null>(null),[error,setError]=useState(''),[saved,setSaved]=useState('');
  const data=projection(state,mode);
  if(rewardPreview){
@@ -53,5 +53,5 @@ export default function Preview({mode='owner',busy=false,fail=false,rewardPrevie
   const next=structuredClone(state),input=['treasureGrant','treasureRedeem','treasureLottery','treasureGiftPack','treasureRedPacket'].includes(command)?{...payload,requestId:crypto.randomUUID()}:payload;
   try{applyTreasure(next,actorFor(next,mode),command,input,now+180000);setState(next);setForm(null);setSaved('虚构操作已保存。')}catch(e){setError(e instanceof Error?e.message:'Fixture failure');throw e}
  };
- return <main className="shell app-compact"><p className="hint">羽林宝阁 · 本地虚构验收（不访问线上数据）</p>{error&&<p role="alert" className="error">{error}</p>}{saved&&<p role="status">{saved}</p>}<TreasureShop data={data} open={open} busy={busy}/><Forms form={form} setForm={setForm} danger={null} setDanger={()=>{}} busy={busy} action={action}/></main>;
+ return <main className="shell app-compact"><p className="hint">羽林宝阁 · 本地虚构验收（不访问线上数据）</p>{error&&<p role="alert" className="error">{error}</p>}{saved&&<p role="status">{saved}</p>}<TreasureShop data={data} open={open} busy={busy} managementOnly={managementOnly}/><Forms form={form} setForm={setForm} danger={null} setDanger={()=>{}} busy={busy} action={action}/></main>;
 }

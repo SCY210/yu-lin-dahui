@@ -14,6 +14,8 @@ export const treasureLotteryInput=treasureGiftPackInput.superRefine((c,ctx)=>{
 });
 const secureRandom=()=>crypto.getRandomValues(new Uint32Array(1))[0]/2**32;
 
+/** 灵兽币那一边的抽奖（灵兽币、灵宠道具）：宗主在灵宠园里看，宝阁只看羽币那一边。按奖品文字判断，旧记录也适用。 */
+export const lotteryIsPet=(prize:string)=>/ 灵兽币$/.test(prize)||Object.values(packPetItems).some(n=>prize===n||prize.startsWith(n+' × '));
 /** What the gift is, in words: "50 羽币", "灵果 × 2". */
 export function lotteryPrize(s:State,c:z.infer<typeof treasureLotteryInput>){
  const n=c.quantity??1,times=n>1?` × ${n}`:'';

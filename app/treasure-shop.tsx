@@ -123,6 +123,8 @@ export default function TreasureShop({data,open,busy=false,name,managementOnly=f
  const shop=data.treasureShop,owner=!!data.me.isOwner,ownId=data.me.playerId,playerName=name??((id:string)=>data.players.find(p=>p.id===id)?.name??'已移除球友');
  const products:Product[]=shop.products,orders:Order[]=shop.orders,ledger:Ledger[]=shop.ledger;
 
+ // 宗主管理分两边（宗主 2026-12-15）：宝阁只管羽币那一边，灵宠园（managementOnly）只管灵兽币那一边。
+ const pet=managementOnly,unit=pet?'灵兽币':'羽币';
  const walletPlayers=owner?data.players.filter(p=>shop.wallets.some(wallet=>wallet.playerId===p.id)):[];
  const pending=orders.filter(o=>o.status==='pending').sort((a,b)=>a.created-b.created||a.id.localeCompare(b.id));
  const editProduct=(p?:Product)=>open(p?'编辑宝物':'添加宝物','treasureProduct',p?{id:p.id,expectedVersion:p.version??0,name:p.name,description:p.description,kind:p.kind,price:p.price,stock:p.stock,active:p.active,hornSpecs:formatHornSpecs(p.kind==='horn'&&p.hornSpecs?p.hornSpecs:defaultHornSpecs),aliasSpecs:formatHornSpecs(p.kind==='alias'&&p.hornSpecs?p.hornSpecs:defaultAliasSpecs)}:{name:'',description:'',kind:'physical',price:10,stock:1,active:true,hornSpecs:formatHornSpecs(defaultHornSpecs),aliasSpecs:formatHornSpecs(defaultAliasSpecs)},productFields,v=>{
@@ -144,19 +146,18 @@ export default function TreasureShop({data,open,busy=false,name,managementOnly=f
  const revokeAlias=(p:typeof aliases[number])=>open('收回化名','treasureHornRemove',{orderId:p.aliasOrderId},[],v=>({orderId:v.orderId}),`收回 ${p.trueName} 的化名「${p.name}」？收回后立即恢复原名，不会自动退还羽币；如需补偿，请宗主另行调整羽币。`);
  const removeHorn=(h:typeof horns[number])=>open('撤下传音','treasureHornRemove',{orderId:h.id},[],v=>({orderId:v.orderId}),`撤下 ${playerName(h.playerId)} 的传音「${h.hornText}」？撤下后立即从顶部横幅消失，不会自动退还羽币；如需补偿，请宗主另行调整羽币。`);
  const handleOrder=(o:Order,status:'fulfilled'|'cancelled')=>open(status==='fulfilled'?'确认礼品已完成':'取消兑换并退款','treasureOrder',{id:o.id,status},[],v=>({id:v.id,status:v.status}),status==='fulfilled'?`确认已向 ${playerName(o.giftTo??o.playerId)} 发放「${o.productName}」${o.quantity} 件？完成后将保留兑换记录。`:o.packTitle?`取消 ${playerName(o.playerId)} 在赏赐「${o.packTitle}」里的「${o.productName}」${o.quantity} 件并恢复库存。赏赐是免费发放的，没有羽币可退。`:`取消 ${playerName(o.playerId)} 的「${o.productName}」${o.quantity} 件，退回 ${count(o.total)} 羽币并恢复库存。`);
- const grant=()=>open('调整球友羽币或灵兽币','treasureGrant',{playerId:'',currency:'coin',operation:'add',amount:10,adjustmentReason:''},[choice('playerId','球友',walletPlayers.map(p=>[p.id,p.name])),choice('currency','币种',[['coin','羽币（打球、宝阁）'],['pet','灵兽币（灵宠园）']]),choice('operation','操作',[['add','发放'],['subtract','扣除']]),{key:'amount',label:'数量（整数）',type:'number',min:1,max:1000000,step:1},{key:'adjustmentReason',label:'调整原因',type:'textarea',required:true}],v=>({playerId:v.playerId,...(v.currency==='pet'?{currency:'pet'}:{}),amount:(v.operation==='subtract'?-1:1)*Number(v.amount),reason:String(v.adjustmentReason??'').trim()}),'只允许宗主操作，原因会出现在球友自己的明细中。羽币和灵兽币分开记、不能互换，都独立于排行积分和修为，不能扣成负数。');
+ const grant=()=>open('调整球友'+unit,'treasureGrant',{playerId:'',operation:'add',amount:10,adjustmentReason:''},[choice('playerId','球友',walletPlayers.map(p=>[p.id,p.name])),choice('operation','操作',[['add','发放'],['subtract','扣除']]),{key:'amount',label:'数量（整数）',type:'number',min:1,max:1000000,step:1},{key:'adjustmentReason',label:'调整原因',type:'textarea',required:true}],v=>({playerId:v.playerId,...(pet?{currency:'pet'}:{}),amount:(v.operation==='subtract'?-1:1)*Number(v.amount),reason:String(v.adjustmentReason??'').trim()}),'只允许宗主操作，原因会出现在球友自己的'+unit+'明细中。羽币和灵兽币分开记、不能互换，都独立于排行积分和修为，不能扣成负数。');
  const packProducts=products.filter(p=>!isTimedKind(p.kind));
  // 灵宠道具 and 灵符 a pack can carry (lib/domain/gift-packs.ts): straight into each member's records
- const packItemChoices:[string,string][]=[['pet:quicken','催灵火（灵蛋马上破壳）'],['pet:fruit','灵果'],['pet:pill','化形丹'],['pet:break','破境丹（灵宠直接升下一阶）'],['pet:heal','回春丹'],['pet:revive','还魂丹'],
-  ...talismanCatalog.map(t=>['talisman:'+t.id,'灵符 · '+t.name] as [string,string])];
+ const petItemChoices:[string,string][]=[['pet:quicken','催灵火（灵蛋马上破壳）'],['pet:fruit','灵果'],['pet:pill','化形丹'],['pet:break','破境丹（灵宠直接升下一阶）'],['pet:heal','回春丹'],['pet:revive','还魂丹'],];
+ const talismanChoices=talismanCatalog.map(t=>['talisman:'+t.id,'灵符 · '+t.name] as [string,string]);
  // 宗主抽奖轮盘 (宗主 2026-12-12): the same gift choices, drawn for one of the members picked; the wheel spins once it lands
- const lotteries=shop.lotteries??[],armed=useRef<string|null|undefined>(undefined),[wheel,setWheel]=useState<{draw:typeof lotteries[number];replay:boolean}|null>(null);
+ const lotteries=(shop.lotteries??[]).filter(d=>!!('pet' in d&&d.pet)===pet),armed=useRef<string|null|undefined>(undefined),[wheel,setWheel]=useState<{draw:typeof lotteries[number];replay:boolean}|null>(null);
  const latestDraw=lotteries[0];
  useEffect(()=>{if(armed.current===undefined||!latestDraw||latestDraw.id===armed.current)return;armed.current=undefined;setWheel({draw:latestDraw,replay:false})},[latestDraw]);
- const giftPack=(draw=false)=>{if(draw)armed.current=lotteries[0]?.id??null;open(draw?'宗主抽奖轮盘':'发放宗门赏赐',draw?'treasureLottery':'treasureGiftPack',{title:'',form:'coins',currency:'coin',coins:10,productId:packProducts[0]?.id??'',quantity:1,quickens:1,message:'',playerIds:[],...(!draw?scheduleDefaults():{})},[
+ const giftPack=(draw=false)=>{if(draw)armed.current=lotteries[0]?.id??null;open(draw?'宗主抽奖轮盘':'发放宗门赏赐',draw?'treasureLottery':'treasureGiftPack',{title:'',form:'coins',currency:pet?'pet':'coin',coins:10,productId:packProducts[0]?.id??'',quantity:1,quickens:1,message:'',playerIds:[],...(!draw?scheduleDefaults():{})},[
   {key:'title',label:draw?'抽奖名称（最多30字）':'赏赐名称（最多30字）'},
-  choice('form','赏赐内容',[['coins','羽币或灵兽币'],...(packProducts.length?[['product','宝阁宝物']]:[]),...packItemChoices]),
-  {...choice('currency','发什么币',[['coin','羽币'],['pet','灵兽币（灵宠园用）']]),when:{key:'form',value:'coins'}},
+  choice('form','赏赐内容',pet?[['coins','灵兽币'],...petItemChoices]:[['coins','羽币'],...(packProducts.length?[['product','宝阁宝物']]:[]),...talismanChoices]),
   {key:'coins',label:draw?'奖品数量（整数）':'每人几枚（整数）',type:'number',min:1,max:100000,step:1,when:{key:'form',value:'coins'}},
   {...choice('productId','宝物',packProducts.map(p=>[p.id,p.name+'（'+(p.active?'':'已下架 · ')+'库存 '+count(p.stock)+'）'])),when:{key:'form',value:'product'}},
   {key:'quantity',label:draw?'件数':'每人件数',type:'number',min:1,max:99,step:1,when:{key:'form',value:'product'}},
@@ -178,13 +179,12 @@ export default function TreasureShop({data,open,busy=false,name,managementOnly=f
   const form=String(v.form);
   if(form.startsWith('pet:'))return {title,playerIds,petItem:form.slice(4),quantity:Number(v.quickens),...(message?{message}:{}),...timing};
   if(form.startsWith('talisman:'))return {title,playerIds,talisman:form.slice(9),quantity:Number(v.quickens),...(message?{message}:{}),...timing};
-  return {title,playerIds,coins:Number(v.coins),...(v.currency==='pet'?{currency:'pet'}:{}),...(message?{message}:{}),...timing};
- },draw?'从勾选的球友里随机抽 1 位，奖品只发给抽中的那位：确认后服务器当场抽签，轮盘转到抽中的人，奖品立即送达，对方打开网站会收到赏赐提醒。奖品和发赏赐一样可以是羽币、灵兽币、宝阁宝物（从库存扣，已下架的也行）、灵宠道具或灵符。':'每位选中的球友将收到相同的赏赐。')};
+  return {title,playerIds,coins:Number(v.coins),...(pet?{currency:'pet'}:{}),...(message?{message}:{}),...timing};
+ },draw?'从勾选的球友里随机抽 1 位，奖品只发给抽中的那位：确认后服务器当场抽签，轮盘转到抽中的人，奖品立即送达，对方打开网站会收到赏赐提醒。'+(pet?'奖品可以是灵兽币或灵宠道具。':'奖品可以是羽币、宝阁宝物（从库存扣，已下架的也行）或灵符。'):'每位选中的球友将收到相同的赏赐。')};
  // 宗主红包 (宗主 2026-12-12, lib/domain/red-packets.ts): some 羽币 cut into shares at random; every other member opens it once
- const takers=walletPlayers.filter(p=>p.id!==ownId).length,packets=useCurrentPackets(owner?data.redPackets:undefined);
- const redPacket=()=>open('发红包','treasureRedPacket',{title:'',currency:'coin',total:100,count:Math.min(10,Math.max(1,takers)),message:'',...scheduleDefaults(),...randomPacketDefaults()},[
+ const takers=walletPlayers.filter(p=>p.id!==ownId).length,packets=useCurrentPackets(owner?data.redPackets:undefined).filter(p=>(p.currency==='pet')===pet);
+ const redPacket=()=>open('发'+unit+'红包','treasureRedPacket',{title:'',total:100,count:Math.min(10,Math.max(1,takers)),message:'',...scheduleDefaults(),...randomPacketDefaults()},[
   {key:'title',label:'红包名称（可选，最多20字，默认「宗主红包」）',required:false},
-  choice('currency','发什么币',[['coin','羽币'],['pet','灵兽币（灵宠园用）']]),
   {key:'total',label:'红包总额（整数）',type:'number',min:1,max:100000,step:1},
   {key:'count',label:`分成几份（最多 ${takers} 份）`,type:'number',min:1,max:Math.max(1,Math.min(200,takers)),step:1},
   {key:'message',label:'祝福语（可选，最多60字）',type:'textarea',required:false},
@@ -192,11 +192,10 @@ export default function TreasureShop({data,open,busy=false,name,managementOnly=f
  ],v=>{
   const total=Number(v.total),parts=Number(v.count),title=String(v.title??'').trim(),message=String(v.message??'').trim();
   const stop=(text:string)=>{showError(text);throw new Error(text)};
-  const pet=v.currency==='pet',unit=pet?'灵兽币':'羽币';
   if(parts>total)stop(`每份至少 1 ${unit}：份数不能多于${unit}数`);
   return {total,count:parts,...(pet?{currency:'pet'}:{}),...(title?{title}:{}),...(message?{message}:{}),...scheduleFromForm(v,stop,true)};
- },'拼手气红包：发出后，每位球友（不含宗主）打开网站会弹出红包，点「開」就能抢，每人只能抢 1 次，可以发羽币或灵兽币，抢到的直接存入对应的币。每份金额在发出时随机分好，至少 1 枚。24 小时内没抢完的份额作废，不会发出。红包和发赏赐一样由宗门出，不从宗主的囊中扣。'+scheduleHelp+' '+randomPacketHelp);
- const schedules=shop.rewardSchedules??[];
+ },'拼手气红包：发出后，每位球友（不含宗主）打开网站会弹出红包，点「開」就能抢，每人只能抢 1 次，抢到的'+unit+'直接存入囊中。每份金额在发出时随机分好，至少 1 枚。24 小时内没抢完的份额作废，不会发出。红包和发赏赐一样由宗门出，不从宗主的囊中扣。'+scheduleHelp+' '+randomPacketHelp);
+ const schedules=(shop.rewardSchedules??[]).filter(p=>!!p.pet===pet);
  const scheduleState={active:'待发放',paused:'已暂停',finished:'已结束',cancelled:'已取消'} as const;
  const resultLabel={sent:'已发放',failed:'发放失败',skipped:'已跳过'} as const;
  const scheduleTime=(time:number)=>fmt(time,{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -209,7 +208,7 @@ export default function TreasureShop({data,open,busy=false,name,managementOnly=f
  const editStreak=()=>open('调整连续到场奖励','treasureStreakReward',{coins:shop.streakReward.coins},[{key:'coins',label:`每连续 ${shop.streakReward.length} 场积分赛奖励的羽币（0 为关闭）`,type:'number',min:0,max:1000,step:1}],v=>({coins:Number(v.coins)}),`修改后只影响之后满 ${shop.streakReward.length} 场的奖励，已经发出的连续到场奖励不变。`);
  // 两个入口共用同一组宗主管理控件、表单及抽奖状态。灵宠园只显示管理区，不加载第二套兑换界面。
  const management=owner&&<>
-   <div className="ts-owner-heading"><h2>宝阁管理</h2><div className="actions"><button type="button" className="primary" disabled={busy} onClick={()=>editProduct()}><Plus size={17}/>添加宝物</button><button type="button" className="secondary" disabled={busy||!walletPlayers.length} onClick={grant}><Coins size={17}/>调整羽币</button><button type="button" className="secondary" disabled={busy||!walletPlayers.length} onClick={()=>giftPack()}><PackageOpen size={17}/>发赏赐</button><button type="button" className="secondary" disabled={busy||walletPlayers.length<2} onClick={()=>giftPack(true)}><Sparkles size={17}/>抽奖轮盘</button><button type="button" className="secondary" disabled={busy||!takers} onClick={redPacket}><Gift size={17}/>发红包</button></div></div>
+   <div className="ts-owner-heading"><h2>{pet?'灵兽币管理':'宝阁管理'}</h2><div className="actions">{!pet&&<button type="button" className="primary" disabled={busy} onClick={()=>editProduct()}><Plus size={17}/>添加宝物</button>}<button type="button" className="secondary" disabled={busy||!walletPlayers.length} onClick={grant}><Coins size={17}/>调整{unit}</button><button type="button" className="secondary" disabled={busy||!walletPlayers.length} onClick={()=>giftPack()}><PackageOpen size={17}/>发赏赐</button><button type="button" className="secondary" disabled={busy||walletPlayers.length<2} onClick={()=>giftPack(true)}><Sparkles size={17}/>抽奖轮盘</button><button type="button" className="secondary" disabled={busy||!takers} onClick={redPacket}><Gift size={17}/>发红包</button></div></div>
    <Disclosure label={'定时发放 · '+schedules.filter(p=>p.status==='active'||p.status==='paused').length+' 个待处理'}>
     <p className="muted">时间为马德里时间。定时任务每 10 分钟检查一次，定时一次和按间隔重复超过 30 分钟不补发；每日随机不会在所选时段外补发。</p>
     {!schedules.length&&<p className="muted">还没有定时计划，可以从「发赏赐」或「发红包」设置。</p>}
@@ -239,9 +238,10 @@ export default function TreasureShop({data,open,busy=false,name,managementOnly=f
      </div>}
     </section>)}</div>
    </Disclosure>
-   <h3>待处理兑换 · {pending.length}</h3>{pending.length?pending.map(order=><OrderRow key={order.id} order={order} owner busy={busy} name={playerName} onHandle={handleOrder}/>):<p className="muted">当前没有待处理的兑换。</p>}
+   {!pet&&<><h3>待处理兑换 · {pending.length}</h3>{pending.length?pending.map(order=><OrderRow key={order.id} order={order} owner busy={busy} name={playerName} onHandle={handleOrder}/>):<p className="muted">当前没有待处理的兑换。</p>}
    <h3>发放与兑换记录</h3>
-   <Disclosure label="已处理兑换"><div className="ts-history">{orders.filter(o=>o.status!=='pending').sort((a,b)=>b.updated-a.updated).map(order=><OrderRow key={order.id} order={order} owner busy={busy} name={playerName} onAir={onAir.has(order.id)}/>)}{!orders.some(o=>o.status!=='pending')&&<p className="muted">暂无已处理记录。</p>}</div></Disclosure>
+   <Disclosure label="已处理兑换"><div className="ts-history">{orders.filter(o=>o.status!=='pending').sort((a,b)=>b.updated-a.updated).map(order=><OrderRow key={order.id} order={order} owner busy={busy} name={playerName} onAir={onAir.has(order.id)}/>)}{!orders.some(o=>o.status!=='pending')&&<p className="muted">暂无已处理记录。</p>}</div></Disclosure></>}
+   {pet&&(lotteries.length>0||packets.length>0)&&<h3>发放记录</h3>}
    {lotteries.length>0&&<Disclosure label={'抽奖记录 · '+lotteries.length}>
     {()=><ul className="om-list lottery-history">{lotteries.map(d=>
      <li key={d.id} className="om-draw">
@@ -257,7 +257,7 @@ export default function TreasureShop({data,open,busy=false,name,managementOnly=f
     {()=><ul className="om-list rp-history">{packets.map(p=>{
      const title=<>
       <span className="om-row"><strong>{p.title}</strong><RecordTime at={p.at}/></span>
-      <span className="om-row"><span>{count(p.total)} 羽币 · {p.count} 份</span>
+      <span className="om-row"><span>{count(p.total)} {unit} · {p.count} 份</span>
        <RecordTag tone={p.left===0?'ok':p.open?'pending':'plain'}>{p.left===0?'已抢完':p.open?'还剩 '+p.left+' 份':'已过期，'+p.left+' 份没人抢'}</RecordTag>
       </span>
      </>;
@@ -267,8 +267,8 @@ export default function TreasureShop({data,open,busy=false,name,managementOnly=f
      </details>:title}</li>;
     })}</ul>}
    </Disclosure>}
-   <h3>库存管理</h3><div className="ts-management-products">{products.length?products.map(p=><div className="ts-management-product" key={p.id}><div><strong>{p.name}</strong><small>{p.active?'已上架':'已下架'} · {kindNames[p.kind]} · {isTimedKind(p.kind)&&p.hornSpecs?p.hornSpecs.map(s=>hornDuration(s.hours)+' '+count(s.price)).join(' / ')+' 羽币':count(p.price)+' 羽币'} · 库存 {count(p.stock)}</small></div><button type="button" className="secondary" disabled={busy} onClick={()=>editProduct(p)}>编辑</button></div>):<p className="muted">还没有宝物。</p>}</div>
-   <Disclosure label="球友囊中羽币"><div className="ts-owner-wallets">{(shop.wallets??[]).map(wallet=><div key={wallet.playerId}><span>{playerName(wallet.playerId)}</span><div><strong>{count(wallet.balance)} 羽币</strong>{wallet.pendingCorrection>0&&<small>待校正 {count(wallet.pendingCorrection)} 羽币</small>}</div></div>)}</div></Disclosure>
+   {!pet&&<><h3>库存管理</h3><div className="ts-management-products">{products.length?products.map(p=><div className="ts-management-product" key={p.id}><div><strong>{p.name}</strong><small>{p.active?'已上架':'已下架'} · {kindNames[p.kind]} · {isTimedKind(p.kind)&&p.hornSpecs?p.hornSpecs.map(s=>hornDuration(s.hours)+' '+count(s.price)).join(' / ')+' 羽币':count(p.price)+' 羽币'} · 库存 {count(p.stock)}</small></div><button type="button" className="secondary" disabled={busy} onClick={()=>editProduct(p)}>编辑</button></div>):<p className="muted">还没有宝物。</p>}</div></>}
+   <Disclosure label={'球友囊中'+unit}><div className="ts-owner-wallets">{(shop.wallets??[]).map(wallet=><div key={wallet.playerId}><span>{playerName(wallet.playerId)}</span><div><strong>{count(pet?wallet.petBalance??0:wallet.balance)} {unit}</strong>{!pet&&wallet.pendingCorrection>0&&<small>待校正 {count(wallet.pendingCorrection)} 羽币</small>}</div></div>)}</div></Disclosure>
  </>;
  const wheelView=wheel&&<LotteryWheel key={wheel.draw.id} draw={wheel.draw} replay={wheel.replay} name={playerName} onClose={()=>setWheel(null)}/>;
  if(managementOnly)return owner?<div className="treasure-shop ts-owner-garden">

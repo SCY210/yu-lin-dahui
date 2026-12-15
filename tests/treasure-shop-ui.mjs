@@ -50,9 +50,10 @@ try{
   assert.deepEqual(form.convert({title:' 年终赏赐 ',form:'coins',coins:'8',productId:products.options[0][0],quantity:1,message:' ',playerIds:[id],reason:'ignored'}),{title:'年终赏赐',playerIds:[id],coins:8});
   assert.deepEqual(form.convert({title:'挂件赏赐',form:'product',coins:8,productId:products.options[0][0],quantity:'1',message:'辛苦了',playerIds:[id]}),{title:'挂件赏赐',playerIds:[id],productId:products.options[0][0],quantity:1,message:'辛苦了'});
   assert.throws(()=>form.convert({title:'空赏赐',form:'coins',coins:8,playerIds:[]}),/至少选择一位/);
-  // every 灵宠 item and 灵符 can go in a pack
+  // 宝阁的赏赐只有羽币那一边：每种灵符都能发，灵宠道具改在灵宠园发（宗主 2026-12-15）
   const kinds=form.fields.find(f=>f.key==='form').options.map(o=>o[0]);
-  for(const k of ['pet:quicken','pet:fruit','pet:pill','pet:break','pet:heal','pet:revive','talisman:double','talisman:shield','talisman:streak','talisman:proxy'])assert.ok(kinds.includes(k),k);
+  for(const k of ['talisman:double','talisman:shield','talisman:streak','talisman:proxy'])assert.ok(kinds.includes(k),k);
+  for(const k of ['pet:quicken','pet:fruit','pet:pill','pet:break','pet:heal','pet:revive'])assert.ok(!kinds.includes(k),k);
   assert.ok(!kinds.includes('pet:ward'),'缚灵索玩法取消（2026-12-13）: no 护主符 to give');
   assert.deepEqual(form.convert({title:'灵宠赏赐',form:'pet:break',quickens:'2',message:'',playerIds:[id]}),{title:'灵宠赏赐',playerIds:[id],petItem:'break',quantity:2});
   assert.deepEqual(form.convert({title:'灵符赏赐',form:'talisman:double',quickens:'3',message:'',playerIds:[id]}),{title:'灵符赏赐',playerIds:[id],talisman:'double',quantity:3});
@@ -78,11 +79,10 @@ try{
   const recipients=forms.at(-1).fields.find(f=>f.key==='playerIds').options.map(([id])=>id);
   const footer=()=>text(renderer.root.find(n=>n.props.className==='gp-foot'));
   const currency=()=>controls('radio').filter(n=>n.props.name==='currency');
-  const payWith=async value=>act(()=>currency().find(n=>n.props.value===value).props.onChange());
-  assert.deepEqual(currency().map(n=>[n.props.value,n.props.checked]),[['coin',true],['pet',false]]);
+  // 宗主 2026-12-15：宝阁只发羽币，灵兽币改在灵宠园的灵兽币管理里发，所以这里没有币种选项。
+  assert.equal(currency().length,0);
   assert.ok(footer().includes(recipients.length*10+' 羽币'));
-  await payWith('pet');assert.ok(footer().includes(recipients.length*10+' 灵兽币'));
-  await payWith('coin');assert.ok(footer().includes(recipients.length*10+' 羽币'));
+  assert.ok(!forms.at(-1).fields.find(f=>f.key==='form').options.some(([v])=>v.startsWith('pet:')),'灵宠道具只在灵宠园发');
   await click('清空');assert.ok(button('确认发放').props.disabled);
   await act(()=>controls('checkbox')[0].props.onChange({target:{checked:true}}));
   const message=renderer.root.findByType('textarea');assert.equal(message.props.maxLength,60);
@@ -93,12 +93,13 @@ try{
   await switchTo('repeat');assert.ok(controls('number').some(e=>e.props.max===24));
   await switchTo('now');assert.equal(controls('datetime-local').length,0);
   await submit();assert.deepEqual(calls.at(-1),{action:'treasureGiftPack',payload:{title:'四时之礼',playerIds:[recipients[0]],coins:10,message:'练习辛苦了'}});
-  await mount();await expand('宗主管理');await click('发赏赐');
-  await set(controls('text')[0],'灵兽礼');await click('全选');await payWith('pet');
+  await mount({managementOnly:true});await click('发赏赐');assert.equal(currency().length,0);
+  const kinds=forms.at(-1).fields.find(f=>f.key==='form').options.map(([v])=>v);
+  assert.ok(kinds.includes('coins')&&kinds.some(v=>v.startsWith('pet:'))&&!kinds.includes('product')&&!kinds.some(v=>v.startsWith('talisman:')),'灵宠园只发灵兽币和灵宠道具');
+  await set(controls('text')[0],'灵兽礼');await click('全选');assert.ok(footer().includes(recipients.length*10+' 灵兽币'));
   await submit();assert.deepEqual(calls.at(-1),{action:'treasureGiftPack',payload:{title:'灵兽礼',playerIds:recipients,coins:10,currency:'pet'}});
-  await mount();await expand('宗主管理');await click('发赏赐');
-  assert.equal(currency().find(n=>n.props.checked).props.value,'coin');
-  await set(controls('text')[0],'重阳礼');await click('全选');await switchTo('repeat');await payWith('pet');
+  await mount({managementOnly:true});await click('发赏赐');
+  await set(controls('text')[0],'重阳礼');await click('全选');await switchTo('repeat');
   assert.ok(footer().includes('每次')&&footer().includes(recipients.length*10+' 灵兽币'));
   await set(controls('datetime-local')[0],'2026-10-15T10:00');await set(controls('number').find(n=>n.props.max===24),'3');
   await submit();assert.deepEqual(calls.at(-1),{action:'treasureGiftPack',payload:{title:'重阳礼',playerIds:recipients,coins:10,currency:'pet',schedule:{firstAt:Date.parse('2026-10-15T08:00:00Z'),repeat:{hours:24,count:3}}}});

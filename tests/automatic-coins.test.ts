@@ -195,7 +195,7 @@ test('宗主钱包按账号原序汇总，与逐个核对半枚羽币和待扣�
  s.treasureRewardClaims.find(r=>r.playerId==='p0'&&r.amount>0)!.amount-=0.5;
  s.treasureLedger.push({id:'extra',playerId:'p1',kind:'grant',delta:0.5,balance:balance(s,'p1')+0.5,reason:'测试',actor:'owner',at:done+1,requestId:'extra'});
  s.players[2].enabled=false;
- const want=s.accounts.filter(a=>a.playerId!=='p2').map(({playerId})=>({playerId,balance:balance(s,playerId),pendingCorrection:pendingAutomaticCorrection(s,playerId)}));
+ const want=s.accounts.filter(a=>a.playerId!=='p2').map(({playerId})=>({playerId,balance:balance(s,playerId),petBalance:0,pendingCorrection:pendingAutomaticCorrection(s,playerId)}));
  assert.equal(want[0].pendingCorrection,0.5);
  assert.deepEqual(treasureShopView(s,s.accounts[0]).wallets,want);
  assert.deepEqual(treasureShopView(s,{...s.accounts[1],role:'admin'}).wallets,[]);
