@@ -74,7 +74,7 @@ for(const p of [zipped,plain,through]){
   assert.ok(eyes[0].morphTargetInfluences[0]<.1);
   adult.g.userData.dispose();ascend.g.userData.dispose();
 }
-// 潮铃水豚不预取其他阶段，三阶都可回退原始模型。图鉴可做三种动作，正式实例靠宿主驱动。
+// 潮铃水豚不预取其他阶段，三阶都可回退原始模型。图鉴可做六种动作，正式实例靠宿主驱动。
 for(const p of [zipped,plain,through]){
   const pet=p.pets.chaoling;
   const before=p.fetched.length;
@@ -85,12 +85,20 @@ for(const p of [zipped,plain,through]){
   for(const [index,stage] of ['adult','baby','ascend'].entries()){
     await Promise.all([pet.prepare(p.K,stage),pet.prepare(p.K,stage)]);
     assert.equal(p.fetched.length,before+index+1);
-    assert.ok(p.fetched.at(-1).includes('/chaoling-'+stage+'-w2.glb.gz?'));
-    if(p===plain)assert.ok(p.loaded.at(-1).includes('/chaoling-'+stage+'-w2.glb?'));
+    assert.ok(p.fetched.at(-1).includes('/chaoling-'+stage+'-plush1.glb.gz?'));
+    if(p===plain)assert.ok(p.loaded.at(-1).includes('/chaoling-'+stage+'-plush1.glb?'));
     const b=pet.build(p.K,stage,{book:true});
     const live=pet.build(p.K,stage);
-    assert.ok(readFileSync('public/lingchong/icons/chaoling-'+stage+'-w2.webp').length>0);
-    assert.equal(meshes(b)[0],stage==='ascend'?4:3);
+    assert.ok(readFileSync('public/lingchong/icons/chaoling-'+stage+'-plush1.webp').length>0);
+    const mainParts=stage==='ascend'?4:3;
+    assert.equal(meshes(live)[0],mainParts,'小尺寸实例只画主体');
+    assert.equal(meshes(b)[0],mainParts+1,'图鉴有独立的短绒层');
+    assert.ok(meshes(b)[1]<132000);
+    const fluff=b.g.getObjectByName('短绒').geometry;
+    assert.ok(fluff.attributes.tuft.array.every(n=>Number.isFinite(n)&&Math.abs(n)<.8));
+    for(let i=0;i<fluff.attributes.tuft.count;i+=3)assert.ok(fluff.attributes.tuft.getX(i+2)<.026);
+    const first=b.g.getObjectByName('forepaw_L');
+    assert.notEqual(first,live.g.getObjectByName('forepaw_L'));
     assert.equal(live.bookMotion,undefined);
     assert.ok(live.walkPace>0&&live.forwardYaw===live.walkYaw);
     live.update(0,0);
@@ -110,9 +118,17 @@ for(const p of [zipped,plain,through]){
     assert.ok(b.bookMotion('walk'));assert.equal(b.bookMotion('walk'),false);
     for(let i=1;i<=160;i++)b.update(i/40,1/40);
     assert.ok(!b.bookBusy&&start.distanceTo(b.g.position)>.35);
-    for(const action of ['probe','shake']){
+    const joint=(name)=>b.g.getObjectByName(name);
+    const pos=name=>joint(name).getWorldPosition(new p.K.THREE.Vector3());
+    for(const action of ['probe','shake','hug','wave','doze']){
+      const bone={probe:'head',shake:'bell',hug:'heart',wave:'forepaw_R',doze:'head'}[action];
+      const origin=pos(bone);let movement=0;
       assert.ok(b.bookMotion(action));
-      for(let i=1;i<=90;i++)b.update(i/40,1/40);
+      for(let i=1;i<=145;i++){
+        b.update(i/40,1/40);
+        movement=Math.max(movement,pos(bone).distanceTo(origin));
+      }
+      assert.ok(movement>.02,stage+' '+action+' 应当带动 '+bone);
       assert.equal(b.bookBusy,false);
     }
     b.g.userData.dispose();

@@ -45,7 +45,7 @@ async function loadModels() {
   try {
     await Promise.all([...new Set(kinds)].map(k=>window.LingShanhaiModel?.has(k)?window.LingShanhaiModel.ensure(k):
       new Promise((resolve,reject)=>{
-        const node=document.createElement('script');node.src='pets/'+k+'.js?v=20261213plush1' + (k === 'moon' ? '&moon=2' : k === 'chaoling' ? '&chaoling=20261214tide3' : k === 'pearlcat' ? '&pearlcat=20261214pearl1' : k === 'crystallion' ? '&crystallion=20261215lion1' : '');
+        const node=document.createElement('script');node.src='pets/'+k+'.js?v=20261213plush1' + (k === 'moon' ? '&moon=2' : k === 'chaoling' ? '&chaoling=20261215hug1' : k === 'pearlcat' ? '&pearlcat=20261214pearl1' : k === 'crystallion' ? '&crystallion=20261215lion1' : '');
         node.onload=resolve;node.onerror=reject;document.head.appendChild(node);
       })));
     await start();
