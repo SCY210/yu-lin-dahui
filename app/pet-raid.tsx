@@ -138,7 +138,7 @@ export function RaidBlock({data,battle,open,run,busy}:{data:ClubData;battle:Batt
   {!jy&&<Board raid={r} players={data.players}/>}
   {jy&&<JiuyingRecords raid={r}/>}
   {/* a go that started just as the boss fell took nothing: leave it out */}
-  {r.feed.some(x=>x.damage>0)&&<><h3>战况</h3><ul className="raid-feed">{r.feed.filter(x=>x.damage>0).slice(0,6).map((x,i)=><li key={i}><b>{x.name}</b> 带 {x.pets} 只灵宠打掉{r.bosses[x.stage]?.name??''} {count(x.damage)}{x.down?'，把它打倒了！':''}{jy&&x.merit?`，功勋 +${count(x.merit)}`:''}</li>)}</ul></>}
+  <RaidFeed raid={r} players={data.players} now={now}/>
   {r.last&&!fighting&&<div className="pet-actions"><button type="button" className="ghost" onClick={()=>setReplay(r.last)}>回放我上一次出手</button></div>}
   <RaidRules raid={r}/>
   {owner&&!r.wonAt&&!r.stoppedAt&&!(proj.fell&&r.stage===r.bosses.length-1)&&<RaidFold label="宗主工具" note="结束时间、调整首领、奖励、排名资格、撤回伤害"><OwnerTools raid={r} boss={r.bosses[r.stage]} hp={proj.hp} open={open} busy={busy}/></RaidFold>}
@@ -190,6 +190,26 @@ function jiuyingNote(r:Raid,now:number){
 }
 /** What a place would bring if 白泽 falls: the egg for the top six, coins for all. */
 type BoardPlayer={id:string;name?:string;avatarId?:string};
+const ago=(ms:number)=>ms<60000?'刚刚':ms<3600000?`${Math.floor(ms/60000)} 分钟前`:ms<86400000?`${Math.floor(ms/3600000)} 小时前`:`${Math.floor(ms/86400000)} 天前`;
+/** 战况（2026-12-15 用户：做好看一点）：最近几次出手一行一个，头像、谁、多久以前、带几只打的哪个首领，
+ * 右边是大字伤害（九婴活动下面写功勋）；底下的条按这几条里最高的伤害比。自己的那行和打倒首领的那一下高亮。 */
+function RaidFeed({raid:r,players,now}:{raid:Raid;players:readonly BoardPlayer[];now:number}){
+ const rows=r.feed.filter(x=>x.damage>0).slice(0,6);
+ if(!rows.length)return null;
+ const jy=!!r.jiuying,byId=new Map(players.map(p=>[p.id,p])),top=Math.max(...rows.map(x=>x.damage)),me=r.me?.playerId;
+ return <section className="raid-feed-box" aria-label="战况"><h3>战况<small>最近 {rows.length} 次出手</small></h3>
+  <ol className="raid-feed">{rows.map((x,i)=>{const boss=r.bosses[x.stage];
+   return <li key={`${x.at}-${x.playerId}-${i}`} className={[x.playerId===me?'me':'',x.down?'kill':''].filter(Boolean).join(' ')||undefined}>
+    <AvatarImage p={{...byId.get(x.playerId),name:x.name}} size="raid-mini"/>
+    <div className="raid-feed-main">
+     <p><b>{x.name}</b>{x.playerId===me&&<span className="raid-feed-tag">我</span>}<time>{ago(Math.max(0,now-x.at))}</time></p>
+     <small>{x.pets} 只灵宠 → {boss?.name??'首领'}{x.down&&<em>打倒了！</em>}</small>
+     <span className="raid-feed-bar" aria-hidden="true"><i style={{width:`${Math.max(4,x.damage/top*100)}%`}}/></span>
+    </div>
+    <div className="raid-feed-num"><strong>{count(x.damage)}</strong><small>{jy&&x.merit?`功勋 +${count(x.merit)}`:'伤害'}</small></div>
+   </li>})}</ol>
+ </section>;
+}
 function Board({raid:r,players}:{raid:Raid;players:readonly BoardPlayer[]}){
  if(!r.board.length)return <p className="pet-note">{r.jiuying?'功勋排行：还没有人打完一次，第一个打完的就是榜首。':'还没有人出手，第一个打出伤害的就是榜首。'}</p>;
  // 九婴活动按功勋排（2026-12-15），伤害照样写在名字下面
