@@ -1,6 +1,7 @@
 'use client';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {PetMark} from './pet-mark';
+import {GameIcon} from './game-icons';
 import {assetsOf,board,buildCostOf,fullGroup,growOptions,levelNames,rentOf,rules as gameRules,skills,type Act,type El,type Game} from '../lib/domain/lingyuan';
 import type {LingyuanRules} from '../lib/domain/lingyuan-tickets';
 import './pet-lingyuan.css';
@@ -15,6 +16,7 @@ type RoomView={id:string;me:string;host:string;phase:'lobby'|'playing'|'over';ma
 const api='/api/lingyuan';
 const colors=['#c2453a','#2f6fb3','#2f8a52','#b07a17'];
 const elColor:Record<El,string>={'风':'#3f9a8c','水':'#3a6fb8','土':'#9a6b2e','火':'#c4482f','雷':'#7b55b5'};
+const kindIcon:Record<string,string>={start:'start',jail:'jail',spring:'spring',doom:'doom',chance:'fortune',tax:'tax',vein:'vein'};
 const roundName:Record<number,string>={12:'快局',20:'标准',30:'长局'};
 const emotes=['发财了','求放过','手下留情','哈哈哈','我的灵地！','天助我也'];
 const introKey=(a:string)=>'yulin-hint:lingyuan-intro-1:'+a,roomKey=(a:string)=>'yulin-lingyuan-room:'+a;
@@ -54,9 +56,9 @@ export default function PetLingyuan({actor}:{actor?:string}){
  const rewardsLine=hall.rules.rewards.map((v,i)=>`第 ${i+1} 名 ${v}`).join('、');
  return <div className="ly">
   <header className="ly-hall-head">
-   <div className="ly-stat"><b>{hall.tickets}</b><small>灵园帖</small></div>
-   <div className="ly-stat"><b>{hall.rewardsLeft}</b><small>今天还能领奖</small></div>
-   <div className="ly-stat"><b>{hall.balance}</b><small>灵兽币</small></div>
+   <div className="ly-stat"><GameIcon name="ticket"/><span><b>{hall.tickets}</b><small>灵园帖</small></span></div>
+   <div className="ly-stat"><GameIcon name="chest"/><span><b>{hall.rewardsLeft}</b><small>今天还能领奖</small></span></div>
+   <div className="ly-stat"><GameIcon name="coin"/><span><b>{hall.balance}</b><small>灵兽币</small></span></div>
    <div className="ly-tools">
     <button type="button" className="ghost" onClick={()=>setIntro(true)}>引导</button>
     <button type="button" className="ghost" aria-expanded={panel==='rules'} onClick={()=>setPanel(panel==='rules'?null:'rules')}>规则</button>
@@ -66,7 +68,7 @@ export default function PetLingyuan({actor}:{actor?:string}){
   {panel==='rules'&&<RulesPanel rules={hall.rules}/>}
   {panel==='edit'&&<EditRules rules={hall.rules} busy={busy} onSave={r=>void act<Hall>({action:'rules',rules:r},h=>{setHall(h);setPanel(null)})}/>}
   {error&&<p className="ly-error" role="alert">{error}</p>}
-  <section className="ly-card">
+  <section className="ly-card ly-hero">
    <h3>开一桌</h3>
    <p className="ly-note">2–4 人，空位可以补灵宠傀儡。两位以上真人开局时每人用一张灵园帖，结束按名次领灵兽币（{rewardsLine}，每天前 {hall.rules.rewardGames} 局）；一个人带傀儡是练习局，不用帖子也没有奖励。</p>
    <div className="ly-row">{hall.roundChoices.map(n=><button key={n} type="button" className={n===20?'primary':'secondary'} disabled={busy}
@@ -190,8 +192,9 @@ function Match({view,game:g,skew,send,leave,bubbles}:{view:RoomView;game:Game;sk
     return <button type="button" key={i} role="gridcell" className={'ly-tile '+t.kind+(canGrow?' grow':'')+(last?.path.at(-1)===i?' landed':'')} style={{gridRow:row,gridColumn:col,'--el':t.el?elColor[t.el]:undefined,'--owner':o===null?undefined:seatColor(o)} as React.CSSProperties}
      aria-label={`${t.name}${t.price?`，${t.el}系 ${t.price}`:''}${o!==null?`，${g.seats[o].name}的${levelNames[g.level[i]]}，租金 ${rentOf(g,i)}`:''}${here.length?'，'+here.map(k=>g.seats[k].name).join('、')+'在这里':''}`}
      onClick={()=>canGrow?act({t:'build',tile:i}):setPick(pick===i?null:i)}>
+     {t.kind!=='plot'&&<GameIcon name={kindIcon[t.kind]}/>}
      <span className="ly-tile-name">{t.name.length>3?t.name.slice(0,2):t.name}</span>
-     {t.kind==='plot'&&<span className="ly-tile-sub">{o===null?t.price:'◆'.repeat(g.level[i])||'地'}</span>}
+     {t.kind==='plot'&&<span className="ly-tile-sub">{o===null?t.price:g.level[i]?Array.from({length:g.level[i]},(_,k)=><GameIcon key={k} name="hall"/>):'地'}</span>}
      {here.length>0&&<span className="ly-tokens">{here.map(k=><i key={k} style={{background:seatColor(k)}} className={last?.seat===k?'hop':''}>
       {g.seats[k].pet?<PetMark kind={g.seats[k].pet!.kind} stage={g.seats[k].pet!.stage} size="ring"/>:g.seats[k].name.slice(0,1)}</i>)}</span>}
     </button>})}
@@ -218,9 +221,11 @@ function Match({view,game:g,skew,send,leave,bubbles}:{view:RoomView;game:Game;sk
      {g.phase==='build'&&g.pending&&<><button type="button" className="primary" onClick={()=>act({t:'build'})}>花 {g.pending.cost} 盖{levelNames[g.level[g.pending.tile]+1]}</button><button type="button" className="ghost" onClick={()=>act({t:'pass'})}>不盖</button></>}
      {g.phase==='grow'&&<><small>点亮着的灵地加盖一层（{grow.map(i=>`${board[i].name} ${buildCostOf(g,mine,i)}`).join('、')}）</small><button type="button" className="ghost" onClick={()=>act({t:'pass'})}>不加盖</button></>}
     </div>}
-    <ol className="ly-log">{latest.map(x=><li key={x.seq+x.text} style={{color:seatColor(x.seat)}}>{x.text}</li>)}</ol>
+    {latest[0]&&<p className="ly-news" key={latest[0].seq+latest[0].text} style={{color:seatColor(latest[0].seat)}}>{latest[0].text}</p>}
    </div>
   </div>
+  {latest.length>1&&<section className="ly-feed" aria-label="战况"><h3>战况</h3>
+   <ol className="ly-log">{latest.map(x=><li key={x.seq+x.text} style={{color:seatColor(x.seat)}}>{x.text}</li>)}</ol></section>}
   {!view.watch&&g.phase!=='over'&&<div className="ly-emotes" role="group" aria-label="喊话">{emotes.map((e,i)=><button key={e} type="button" className="ghost" onClick={()=>send({t:'emote',i})}>{e}</button>)}</div>}
   {g.phase==='over'&&<Results view={view} game={g} leave={leave}/>}
   {g.phase!=='over'&&<button type="button" className="ghost ly-leave" onClick={leave}>{view.watch?'回大厅':'先回大厅（灵宠替你走，随时回来）'}</button>}
@@ -274,14 +279,14 @@ function EditRules({rules,busy,onSave}:{rules:LingyuanRules;busy:boolean;onSave:
 }
 function Intro({rules,onClose}:{rules:LingyuanRules;onClose:()=>void}){
  const pages=[
-  {seal:'园',title:'灵园争霸',text:'和球友一起绕灵园走、抢灵地、盖灵府、收租金。2–4 人一桌，人不够可以补灵宠傀儡。'},
-  {seal:'宠',title:'带上你的灵宠',text:'灵宠是哪一系，那一系的灵地打八折；整局还能放一次五行神通：御水定步、焚地烧楼、坚壁免租、乘风再掷、引雷收钱。'},
-  {seal:'帖',title:'灵园帖和奖励',text:`两位以上真人开局时每人用一张灵园帖（每天送 1 张）。结束后宗门按名次发灵兽币，第 1 名 ${rules.rewards[0]}；每天前 ${rules.rewardGames} 局有奖励。`},
+  {seal:'hall',title:'灵园争霸',text:'和球友一起绕灵园走、抢灵地、盖灵府、收租金。2–4 人一桌，人不够可以补灵宠傀儡。'},
+  {seal:'fortune',title:'带上你的灵宠',text:'灵宠是哪一系，那一系的灵地打八折；整局还能放一次五行神通：御水定步、焚地烧楼、坚壁免租、乘风再掷、引雷收钱。'},
+  {seal:'ticket',title:'灵园帖和奖励',text:`两位以上真人开局时每人用一张灵园帖（每天送 1 张）。结束后宗门按名次发灵兽币，第 1 名 ${rules.rewards[0]}；每天前 ${rules.rewardGames} 局有奖励。`},
  ],[at,setAt]=useState(0),p=pages[at],last=at===pages.length-1;
  return <div className="ly-card-back" role="dialog" aria-modal="true" aria-label="灵园争霸引导">
   <div className="ly-result ly-intro">
    <small>新玩法 · {at+1}/{pages.length}</small>
-   <span className="ly-seal" aria-hidden="true">{p.seal}</span>
+   <span className="ly-seal" aria-hidden="true"><GameIcon name={p.seal}/></span>
    <h3>{p.title}</h3><p>{p.text}</p>
    <div className="ly-row">
     {at>0&&<button type="button" className="ghost" onClick={()=>setAt(at-1)}>上一步</button>}

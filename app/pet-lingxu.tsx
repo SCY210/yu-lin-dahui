@@ -1,6 +1,7 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {PetMark} from './pet-mark';
+import {GameIcon} from './game-icons';
 import {lingxuEnd,lingxuRegions,offerName,regionOf,tileInfo,type LingxuEvent,type LingxuRules,type LingxuStatus,type TileKind} from '../lib/domain/lingxu';
 import './pet-lingxu.css';
 
@@ -25,7 +26,7 @@ async function call(body?:object):Promise<LingxuStatus>{
 }
 
 function Die({face,rolling}:{face:number;rolling:boolean}){
- return <span className={'lx-die'+(rolling?' rolling':'')} aria-hidden="true">{Array.from({length:9},(_,i)=><i key={i} className={pips[face]?.includes(i)?'on':''}/>)}</span>;
+ return <span className={'lx-die'+(rolling?' rolling':'')} aria-hidden="true"><span className="lx-die-face">{Array.from({length:9},(_,i)=><i key={i} className={pips[face]?.includes(i)?'on':''}/>)}</span></span>;
 }
 
 export default function PetLingxu({actor}:{actor?:string}){
@@ -81,9 +82,9 @@ export default function PetLingxu({actor}:{actor?:string}){
  const canRoll=!busy&&!play&&st.dice>0;
  return <div className="lx" data-region={lingxuRegions.indexOf(region)}>
   <header className="lx-head">
-   <div className="lx-stat"><b>{st.dice}</b><small>寻灵骰</small></div>
-   <div className="lx-stat"><b>{count(st.balance)}</b><small>灵兽币</small></div>
-   <div className="lx-stat"><b>第 {st.round} 轮</b><small>{region.name}</small></div>
+   <div className="lx-stat dice"><GameIcon name="dice"/><span><b>{st.dice}</b><small>寻灵骰</small></span></div>
+   <div className="lx-stat coin"><GameIcon name="coin"/><span><b>{count(st.balance)}</b><small>灵兽币</small></span></div>
+   <div className="lx-stat"><GameIcon name="start"/><span><b>第 {st.round} 轮</b><small>{region.name}</small></span></div>
    <div className="lx-tools">
     <button type="button" className="ghost" onClick={()=>setPanel(panel==='rules'?null:'rules')} aria-expanded={panel==='rules'}>规则</button>
     <button type="button" className="ghost" onClick={()=>setPanel(panel==='log'?null:'log')} aria-expanded={panel==='log'}>收获</button>
@@ -96,10 +97,11 @@ export default function PetLingxu({actor}:{actor?:string}){
   {error&&<p className="lx-error" role="alert">{error}</p>}
 
   <div className="lx-board" role="list" aria-label={`灵墟棋盘，你在第 ${pos+1} 格`}>
+   {lingxuRegions.map((r,k)=><div key={r.name} className="lx-band" data-region={k} style={{gridRow:`${k*2+1} / span 2`}} aria-hidden="true"/>)}
    {tiles.map((_,i)=>{const t=shown(i),here=i===pos,reg=lingxuRegions.indexOf(regionOf(i));
     return <div role="listitem" key={i} className={'lx-tile'+(t?' open':'')+(here?' here':'')+(i===lingxuEnd?' vault':'')} data-kind={t??undefined} data-region={reg} style={cell(i)}
      aria-label={`第 ${i+1} 格：${t?tileInfo[t].name:'还没翻开'}${here?'，棋子在这里':''}`}>
-     <span className="lx-seal">{t?tileInfo[t].seal:i===lingxuEnd?'库':'？'}</span>
+     {t||i===lingxuEnd?<><GameIcon name={t??'end'}/><span className="lx-name">{tileInfo[t??'end'].seal}</span></>:<span className="lx-num">{i+1}</span>}
      {here&&<span className={'lx-token'+(play?' moving':'')}>{pet?<PetMark kind={pet.kind} stage={pet.stage} size="ring"/>:<i>你</i>}</span>}
     </div>})}
   </div>
@@ -141,7 +143,7 @@ function EventCard({ev,actor,offer,balance,busy,onDeal,onClose}:{ev:LingxuEvent;
  const f=ev.fight;
  return <div className="lx-card-back" role="dialog" aria-modal="true" aria-label={info.name}>
   <div className={'lx-card'+(ev.coins?' gain':'')} data-kind={kind}>
-   <span className="lx-card-seal" aria-hidden="true">{info.seal}</span>
+   <span className="lx-card-seal" aria-hidden="true"><GameIcon name={kind}/></span>
    <h3>{ev.bought?'成交':info.name}</h3>
    {ev.roll&&<small className="lx-card-roll">掷出 {ev.roll} 点</small>}
    {f&&<div className={'lx-fight'+(f.won?' won':' lost')}>
@@ -175,7 +177,7 @@ function Rules({rules}:{rules:LingxuRules}){
    <li>棋盘分三段：{lingxuRegions.map(r=>`${r.name}（第 ${r.from+1} 格起，奖励 ×${r.mult}）`).join('、')}。越往深处宝箱越大、妖兽越强。</li>
    <li>走到第 36 格灵墟宝库开大宝箱：60–120 灵兽币，还可能有破境丹、化形丹，运气好有灵蛋（仓库满了改发 80 灵兽币）。之后换一张新棋盘从山门再走。</li>
   </ul>
-  <dl>{(Object.keys(tileInfo) as TileKind[]).filter(k=>k!=='start').map(k=><div key={k}><dt><span className="lx-seal" data-kind={k}>{tileInfo[k].seal}</span>{tileInfo[k].name}</dt><dd>{tileInfo[k].hint}</dd></div>)}</dl>
+  <dl>{(Object.keys(tileInfo) as TileKind[]).filter(k=>k!=='start').map(k=><div key={k}><dt><span className="lx-seal" data-kind={k}><GameIcon name={k}/></span>{tileInfo[k].name}</dt><dd>{tileInfo[k].hint}</dd></div>)}</dl>
   <p className="lx-note">骰子点数和每格的事件都由服务器决定，换设备、刷新页面都接着走。</p>
  </section>;
 }
@@ -183,7 +185,7 @@ function Log({status:st}:{status:LingxuStatus}){
  return <section className="lx-panel" aria-label="收获">
   <h3>收获</h3>
   <p>一共掷了 {st.total.rolls} 次，走完 {st.total.rounds} 轮，得到 {count(st.total.coins)} 灵兽币。</p>
-  {st.log.length?<ol className="lx-log">{st.log.map(e=><li key={e.id}><span className="lx-seal" data-kind={e.kind}>{tileInfo[e.kind].seal}</span><span>{e.roll?`掷出 ${e.roll}：`:''}{e.text}</span></li>)}</ol>:<p className="lx-note">还没有收获，掷一次骰子试试。</p>}
+  {st.log.length?<ol className="lx-log">{st.log.map(e=><li key={e.id}><span className="lx-seal" data-kind={e.kind}><GameIcon name={e.kind}/></span><span>{e.roll?`掷出 ${e.roll}：`:''}{e.text}</span></li>)}</ol>:<p className="lx-note">还没有收获，掷一次骰子试试。</p>}
  </section>;
 }
 function EditRules({rules,busy,onSave}:{rules:LingxuRules;busy:boolean;onSave:(r:LingxuRules)=>void}){
@@ -198,14 +200,14 @@ function EditRules({rules,busy,onSave}:{rules:LingxuRules;busy:boolean;onSave:(r
 }
 function Intro({rules,onClose}:{rules:LingxuRules;onClose:()=>void}){
  const pages=[
-  {seal:'墟',title:'灵墟寻宝',text:`一张 36 格的棋盘，从山门一路走进灵墟深处。每掷一次寻灵骰走 1–6 步，格子翻开前谁也不知道是什么。`},
-  {seal:'骰',title:'寻灵骰',text:`每天送 ${rules.freePerDay} 个，最多攒 ${rules.hold} 个；用完了可以花 ${rules.price} 灵兽币买，每天最多 ${rules.buyPerDay} 个。`},
-  {seal:'宝',title:'格子里有什么',text:'宝箱、灵草仙果、机缘、游方商人，也有妖兽和陷阱。妖兽由你带去的灵宠按斗法规则对付，满血上阵、不扣真实气血。走到宝库开大宝箱。'},
+  {seal:'end',title:'灵墟寻宝',text:`一张 36 格的棋盘，从山门一路走进灵墟深处。每掷一次寻灵骰走 1–6 步，格子翻开前谁也不知道是什么。`},
+  {seal:'dice',title:'寻灵骰',text:`每天送 ${rules.freePerDay} 个，最多攒 ${rules.hold} 个；用完了可以花 ${rules.price} 灵兽币买，每天最多 ${rules.buyPerDay} 个。`},
+  {seal:'chest',title:'格子里有什么',text:'宝箱、灵草仙果、机缘、游方商人，也有妖兽和陷阱。妖兽由你带去的灵宠按斗法规则对付，满血上阵、不扣真实气血。走到宝库开大宝箱。'},
  ],[at,setAt]=useState(0),p=pages[at],last=at===pages.length-1;
  return <div className="lx-card-back" role="dialog" aria-modal="true" aria-label="灵墟寻宝引导">
   <div className="lx-card lx-intro">
    <small className="lx-card-roll">新玩法 · {at+1}/{pages.length}</small>
-   <span className="lx-card-seal" aria-hidden="true">{p.seal}</span>
+   <span className="lx-card-seal" aria-hidden="true"><GameIcon name={p.seal}/></span>
    <h3>{p.title}</h3><p>{p.text}</p>
    <div className="lx-card-actions">
     {at>0&&<button type="button" className="ghost" onClick={()=>setAt(at-1)}>上一步</button>}

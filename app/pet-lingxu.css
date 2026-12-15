@@ -1,116 +1,148 @@
-/* 灵墟寻宝（app/pet-lingxu.tsx）：六列蛇形棋盘，三段地方三种底色；没翻开的格子是问号。 */
-.lx{--lx-gold:#b9861f;--lx-ink:color-mix(in srgb,currentColor 78%,transparent);display:grid;gap:12px;min-width:0}
-.lx-head{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:stretch}
-.lx-stat{display:grid;justify-items:center;padding:8px 4px;border-radius:14px;border:1px solid var(--border);background:var(--card)}
-.lx-stat b{font-size:19px;line-height:1.3;color:inherit}
-.lx-stat small{font-size:13px;color:var(--lx-ink)}
-.lx-tools{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
-.lx-tools button{min-height:40px}
+/* 灵墟寻宝（app/pet-lingxu.tsx）：深色游戏面板配金边；六列蛇形棋盘，三段地方各垫一幅画；
+ * 没翻开的格子是半透明玉牌，翻开后按事件换成有颜色的宝石格和图标（app/game-icons.tsx）。 */
+.lx{--lx-gold:#e2b552;--lx-gold-deep:#a8771c;--lx-night:#141a2a;--lx-cream:#f6ecd2;--lx-ink:color-mix(in srgb,currentColor 76%,transparent);
+ --k:var(--lx-gold);display:grid;gap:16px;min-width:0}
+.lx [data-kind=chest]{--k:#c98d1c}
+.lx [data-kind=herb]{--k:#2f8a55}
+.lx [data-kind=beast]{--k:#b83c2c}
+.lx [data-kind=portal]{--k:#3a64c6}
+.lx [data-kind=trap]{--k:#6c4a88}
+.lx [data-kind=fortune]{--k:#d0568a}
+.lx [data-kind=merchant]{--k:#99662d}
+.lx [data-kind=empty]{--k:#6b7383}
+.lx [data-kind=end],.lx [data-kind=start]{--k:#d39f26}
+
+/* 顶上的状态条 */
+.lx-head{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:10px;border-radius:18px;color:var(--lx-cream);
+ background:linear-gradient(180deg,#26304a,#161c2c);border:1px solid color-mix(in srgb,var(--lx-gold) 40%,transparent);
+ box-shadow:inset 0 1px 0 #ffffff1f,0 6px 16px #0003}
+.lx-stat{display:flex;gap:7px;align-items:center;min-width:0;padding:6px 7px;border-radius:12px;background:#ffffff0f}
+.lx-stat .game-icon{width:26px;height:26px;color:var(--lx-gold);--icon-fill:color-mix(in srgb,var(--lx-gold) 22%,transparent)}
+.lx-stat span{min-width:0}
+.lx-stat b{display:block;font-size:17px;line-height:1.2;color:#fff6dc;white-space:nowrap}
+.lx-stat small{display:block;font-size:12px;color:#d6c9a6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lx-tools{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding-top:2px}
+.lx .lx-tools button{min-height:36px;padding:0 14px;border-radius:999px;background:#ffffff12;color:var(--lx-cream);border:1px solid color-mix(in srgb,var(--lx-gold) 45%,transparent);font-size:14px}
+.lx .lx-tools button[aria-expanded=true]{background:var(--lx-gold);color:#2c1d04}
 .lx-error{margin:0;color:var(--destructive,#b3261e)}
 .lx-note{color:var(--lx-ink);font-size:13px}
 
-.lx-board{
- position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:10px;border-radius:20px;
- background:linear-gradient(180deg,#eef3e4,#e9e1cf 34%,#ddd3c7 67%,#d5cfe3);border:1px solid color-mix(in srgb,#6d5a33 22%,var(--border))
-}
-.lx-tile{
- position:relative;aspect-ratio:1;display:grid;place-items:center;border-radius:12px;min-width:0;
- background:color-mix(in srgb,#fff 72%,transparent);border:1px dashed color-mix(in srgb,#5c4b2a 35%,transparent);
- color:#5c4b2a;transition:transform .2s ease,background .3s ease
-}
-.lx-tile[data-region="1"]{background:color-mix(in srgb,#f4ead8 82%,transparent)}
-.lx-tile[data-region="2"]{background:color-mix(in srgb,#e7e0f4 82%,transparent)}
-.lx-tile.open{border-style:solid;animation:lx-flip .45s ease both}
-.lx-tile.vault{border:2px solid var(--lx-gold);box-shadow:0 0 0 3px color-mix(in srgb,var(--lx-gold) 18%,transparent)}
-.lx-tile.here{transform:scale(1.06);z-index:1}
-.lx-seal{font-size:clamp(14px,4.2vw,22px);font-weight:700;line-height:1;opacity:.85}
-.lx-tile:not(.open) .lx-seal{opacity:.35}
-.lx-tile[data-kind=chest],.lx-seal[data-kind=chest]{color:#a5711a}
-.lx-tile[data-kind=herb],.lx-seal[data-kind=herb]{color:#2f7d4a}
-.lx-tile[data-kind=beast],.lx-seal[data-kind=beast]{color:#b13d2e}
-.lx-tile[data-kind=portal],.lx-seal[data-kind=portal]{color:#3a62b0}
-.lx-tile[data-kind=trap],.lx-seal[data-kind=trap]{color:#6b4a7a}
-.lx-tile[data-kind=fortune],.lx-seal[data-kind=fortune]{color:#c0567f}
-.lx-tile[data-kind=merchant],.lx-seal[data-kind=merchant]{color:#8a5a2b}
-.lx-tile[data-kind=empty],.lx-seal[data-kind=empty]{color:#7b7b70}
-.lx-tile[data-kind=end],.lx-seal[data-kind=end]{color:var(--lx-gold)}
-.lx-token{position:absolute;inset:auto -4px -6px auto;display:grid;place-items:center;width:62%;aspect-ratio:1;border-radius:50%;
- background:#fff;border:2px solid var(--lx-gold);box-shadow:0 3px 8px #0003;overflow:hidden;animation:lx-hop .23s ease}
+/* 棋盘：金边框里三段画，从山门外的林间晨雾走进古墓，再到灵墟深处 */
+.lx-board{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(6,auto);
+ gap:7px;padding:12px;border-radius:22px;background:var(--lx-night);border:2px solid #caa24c;
+ box-shadow:0 0 0 3px var(--lx-night),0 0 0 4px color-mix(in srgb,#caa24c 55%,transparent),0 14px 30px #0004}
+.lx-band{grid-column:1/-1;position:relative;z-index:-1;margin:-4px -12px;background:var(--lx-night) center/cover no-repeat}
+.lx-band[data-region="0"]{margin-top:-12px;background-image:linear-gradient(180deg,#0c111d55,#0c111daa),url(/lingchong/story/namefall-dawn.webp)}
+.lx-band[data-region="1"]{background-image:linear-gradient(180deg,#0c111d88,#0c111daa),url(/lingchong/story/namefall-passage.webp)}
+.lx-band[data-region="2"]{margin-bottom:-12px;background-image:linear-gradient(180deg,#140c2288,#140c22cc),url(/lingchong/story/namefall-stele.webp)}
+.lx-band+.lx-band{box-shadow:0 -1px 0 color-mix(in srgb,var(--lx-gold) 55%,transparent)}
+
+.lx-tile{position:relative;aspect-ratio:1;display:grid;place-items:center;min-width:0;border-radius:12px;color:var(--lx-cream);
+ background:linear-gradient(155deg,#ffffff38,#ffffff0e 60%);border:1px solid #ffffff4a;
+ -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);box-shadow:inset 0 1px 0 #ffffff40,0 3px 8px #0005;transition:transform .2s ease}
+.lx-tile:not(.open)::before{content:'';position:absolute;inset:27%;rotate:45deg;border-radius:4px;border:1px solid #ffffff30;background:#ffffff0c}
+.lx-num{position:relative;font-size:12px;font-weight:700;opacity:.7;text-shadow:0 1px 2px #0008}
+.lx-tile.open{border-color:color-mix(in srgb,var(--k) 55%,#fff);animation:lx-flip .45s ease both;
+ background:radial-gradient(circle at 30% 22%,color-mix(in srgb,var(--k) 45%,#fff),var(--k) 62%,color-mix(in srgb,var(--k) 70%,#000));
+ box-shadow:inset 0 1px 0 #ffffff66,inset 0 -3px 0 #0003,0 3px 9px #0006}
+.lx-tile .game-icon{width:58%;height:58%;color:#fff;--icon-fill:#ffffff38;filter:drop-shadow(0 1px 1px #0006)}
+.lx-name{position:absolute;right:4px;bottom:2px;font-size:10px;font-weight:700;line-height:1;color:#fff;opacity:.85;text-shadow:0 1px 1px #0008}
+.lx-tile.vault:not(.open){border:2px solid #f0c75c;background:radial-gradient(circle at 50% 40%,#f6d57e88,#8a5d1288);animation:lx-glow 1.6s ease-in-out infinite alternate}
+.lx-tile.vault .game-icon{color:#ffe7a6}
+.lx-tile.here{z-index:2;outline:2px solid #ffd96b;outline-offset:1px}
+.lx-token{position:absolute;right:-5px;bottom:-7px;display:grid;place-items:center;width:64%;aspect-ratio:1;border-radius:50%;overflow:hidden;
+ background:radial-gradient(circle,#fffaf0,#f1e3be);border:2px solid #ffd96b;box-shadow:0 0 0 2px #2a1d06,0 0 14px 3px #ffd96b99;animation:lx-hop .23s ease}
 .lx-token .pet-mark{width:100%;height:100%;object-fit:contain}
-.lx-token i{font-style:normal;font-size:13px;font-weight:700;color:#5c4b2a}
+.lx-token i{font-style:normal;font-size:13px;font-weight:800;color:#5c4b2a}
 .lx-token.moving{animation:lx-hop .23s ease infinite}
 
-.lx-dock{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center}
-.lx-roll{min-height:52px;font-size:17px}
+/* 骰子和掷骰按钮 */
+.lx-dock{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center}
+.lx-die{display:grid;place-items:center;width:58px;height:58px;border-radius:14px;
+ background:linear-gradient(145deg,#fffdf6,#eadfc6);box-shadow:inset 0 -4px 0 #d6c59c,inset 0 2px 0 #fff,0 4px 0 #8a6a2c,0 9px 16px #0003}
+.lx-die-face{display:grid;grid-template-columns:repeat(3,9px);grid-template-rows:repeat(3,9px);gap:4px}
+.lx-die i{border-radius:50%}
+.lx-die i.on{background:radial-gradient(circle at 35% 30%,#ef6a55,#a8261a);box-shadow:inset 0 1px 1px #0004}
+.lx-die.rolling{animation:lx-roll .3s linear infinite}
+.lx .lx-roll{min-height:58px;border:0;border-radius:18px;font-size:18px;font-weight:800;letter-spacing:1px;color:#3a2606;
+ background:linear-gradient(180deg,#f7d983,#dba236 55%,#c98a1d);box-shadow:inset 0 1px 0 #fff6,0 4px 0 #8f6212,0 10px 18px #b07a1a55;transition:transform .08s ease,box-shadow .08s ease}
+.lx .lx-roll:active:not(:disabled){transform:translateY(3px);box-shadow:inset 0 1px 0 #fff6,0 1px 0 #8f6212,0 4px 10px #b07a1a55}
+.lx .lx-roll:disabled{filter:grayscale(.85);opacity:.6;box-shadow:0 3px 0 #777}
 .lx-side{grid-column:1/-1;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .lx-pet{display:flex;gap:6px;align-items:center;font-size:14px}
-.lx-pet select{min-height:40px;max-width:60vw}
+.lx-pet select{min-height:40px;max-width:60vw;border-radius:10px}
 .lx-side button{min-height:40px}
-.lx-die{display:grid;grid-template-columns:repeat(3,10px);grid-template-rows:repeat(3,10px);gap:3px;padding:8px;border-radius:12px;
- background:#fffdf7;border:2px solid #5c4b2a;box-shadow:0 3px 0 #5c4b2a}
-.lx-die i{border-radius:50%}
-.lx-die i.on{background:#b13d2e}
-.lx-die.rolling{animation:lx-roll .3s linear infinite}
-.lx-buy,.lx-offer{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px;border-radius:14px;border:1px solid var(--border);background:var(--card)}
+.lx-buy,.lx-offer{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-radius:16px;border:1px solid color-mix(in srgb,var(--lx-gold) 45%,var(--border));
+ background:linear-gradient(180deg,color-mix(in srgb,var(--lx-gold) 10%,var(--card)),var(--card))}
 .lx-buy b{min-width:2ch;text-align:center;font-size:18px}
 .lx-buy button,.lx-offer button{min-height:40px}
 .lx-buy small{flex-basis:100%;color:var(--lx-ink)}
 .lx-offer span{flex:1 1 200px}
 .lx-foot{margin:0;font-size:13px;color:var(--lx-ink)}
 
+/* 规则、收获、宗主面板 */
 .lx-panel{padding:12px 14px;border-radius:16px;border:1px solid var(--border);background:var(--card);line-height:1.6}
 .lx-panel h3{margin:0 0 6px;font-size:17px;color:inherit}
 .lx-panel ul{margin:0 0 8px;padding-left:1.2em}
-.lx-panel dl{display:grid;gap:6px;margin:0}
-.lx-panel dl div{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px}
+.lx-panel dl{display:grid;gap:8px;margin:0}
+.lx-panel dl div{display:grid;grid-template-columns:8em minmax(0,1fr);gap:8px;align-items:start}
 .lx-panel dt{display:flex;gap:6px;align-items:center;font-weight:600}
 .lx-panel dd{margin:0}
+.lx-panel .lx-seal{display:inline-grid;place-items:center;width:26px;height:26px;flex:none;border-radius:8px;color:#fff;
+ background:radial-gradient(circle at 30% 25%,color-mix(in srgb,var(--k) 45%,#fff),var(--k))}
+.lx-panel .lx-seal .game-icon{width:18px;height:18px;--icon-fill:#ffffff38}
 .lx-log{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.lx-log li{display:grid;grid-template-columns:1.6em minmax(0,1fr);gap:6px}
+.lx-log li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:8px;align-items:start}
 .lx-edit div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .lx-edit label{display:grid;gap:3px;font-size:14px}
 .lx-edit input{min-height:40px}
 .lx-edit>button{margin-top:8px;min-height:44px}
 
-.lx-card-back{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:#0006;animation:lx-fade .2s ease}
-.lx-card{position:relative;width:min(420px,100%);max-height:90dvh;overflow:auto;box-sizing:border-box;padding:22px 18px 16px;border-radius:22px;
- background:var(--card,#fff);color:var(--card-foreground,inherit);text-align:center;box-shadow:0 18px 40px #0004;animation:lx-pop .32s cubic-bezier(.2,1.4,.4,1)}
-.lx-card.gain{background:linear-gradient(180deg,color-mix(in srgb,var(--lx-gold) 16%,var(--card,#fff)),var(--card,#fff) 55%)}
-.lx-card-seal{display:inline-grid;place-items:center;width:58px;height:58px;border-radius:50%;font-size:28px;font-weight:700;
- border:2px solid currentColor;color:#5c4b2a}
-.lx-card[data-kind=chest] .lx-card-seal,.lx-card[data-kind=end] .lx-card-seal{color:var(--lx-gold)}
-.lx-card[data-kind=beast] .lx-card-seal{color:#b13d2e}
-.lx-card[data-kind=herb] .lx-card-seal{color:#2f7d4a}
-.lx-card[data-kind=portal] .lx-card-seal{color:#3a62b0}
-.lx-card[data-kind=trap] .lx-card-seal{color:#6b4a7a}
-.lx-card[data-kind=fortune] .lx-card-seal{color:#c0567f}
-.lx-card h3{margin:8px 0 2px;font-size:20px;color:inherit}
+/* 翻开格子后的结果卡：中间一枚发光的徽记，背后慢慢转的光芒 */
+.lx-card-back{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:#070a12b3;animation:lx-fade .2s ease}
+.lx-card{position:relative;isolation:isolate;width:min(420px,100%);max-height:90dvh;overflow:auto;box-sizing:border-box;padding:30px 18px 16px;border-radius:24px;
+ background:linear-gradient(180deg,color-mix(in srgb,var(--k) 16%,var(--card,#fff)),var(--card,#fff) 45%);color:var(--card-foreground,inherit);text-align:center;
+ border:2px solid color-mix(in srgb,var(--k) 50%,transparent);box-shadow:0 0 0 5px color-mix(in srgb,var(--k) 14%,transparent),0 18px 40px #0006;animation:lx-pop .32s cubic-bezier(.2,1.4,.4,1)}
+.lx-card-seal{position:relative;display:inline-grid;place-items:center;width:82px;height:82px;border-radius:50%;color:#fff;
+ background:radial-gradient(circle at 32% 26%,color-mix(in srgb,var(--k) 40%,#fff),var(--k) 62%,color-mix(in srgb,var(--k) 70%,#000));
+ box-shadow:inset 0 2px 0 #ffffff55,0 0 0 4px color-mix(in srgb,var(--k) 25%,transparent),0 10px 22px color-mix(in srgb,var(--k) 45%,transparent)}
+.lx-card-seal::before{content:'';position:absolute;inset:-34px;z-index:-1;border-radius:50%;
+ background:repeating-conic-gradient(color-mix(in srgb,var(--k) 32%,transparent) 0 9deg,transparent 9deg 22deg);
+ -webkit-mask:radial-gradient(circle,#000 35%,transparent 70%);mask:radial-gradient(circle,#000 35%,transparent 70%);animation:lx-spin 9s linear infinite}
+.lx-card-seal .game-icon{width:48px;height:48px;--icon-fill:#ffffff40;filter:drop-shadow(0 2px 2px #0005)}
+.lx-card h3{margin:14px 0 2px;font-size:21px;color:inherit}
 .lx-card-roll{display:block;color:var(--lx-ink)}
 .lx-card p{margin:10px 0;line-height:1.65}
 .lx-gains{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
-.lx-gains span{padding:4px 10px;border-radius:999px;background:color-mix(in srgb,#2f7d4a 12%,transparent);font-weight:600}
-.lx-gains .coin{background:color-mix(in srgb,var(--lx-gold) 20%,transparent);animation:lx-pop .5s .15s both}
-.lx-gains .egg{background:color-mix(in srgb,#c0567f 18%,transparent)}
-.lx-first{padding:8px 10px;border-radius:12px;background:color-mix(in srgb,#3a62b0 9%,transparent);text-align:left;font-size:14px}
-.lx-card-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
-.lx-card-actions button{min-height:44px}
+.lx-gains span{padding:5px 12px;border-radius:999px;background:color-mix(in srgb,#2f8a55 14%,transparent);font-weight:700}
+.lx-gains .coin{font-size:18px;color:#6b4708;background:linear-gradient(180deg,#fbe39f,#efc25a);box-shadow:0 3px 0 #b98a24;animation:lx-pop .5s .15s both}
+.lx-gains .egg{background:color-mix(in srgb,#d0568a 18%,transparent)}
+.lx-first{padding:8px 10px;border-radius:12px;background:color-mix(in srgb,#3a64c6 9%,transparent);text-align:left;font-size:14px}
+.lx-card-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.lx-card-actions button{min-height:44px;min-width:96px}
 .lx-fight{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;margin-top:10px}
 .lx-fight span{display:grid;justify-items:center;gap:2px}
-.lx-fight .pet-mark{width:48px;height:48px}
-.lx-fight em{font-style:normal;font-size:22px;font-weight:800;color:#b13d2e}
-.lx-fight.won em{color:#2f7d4a}
-.lx-intro .lx-card-roll{margin-bottom:8px}
+.lx-fight .pet-mark{width:52px;height:52px}
+.lx-fight em{font-style:normal;font-size:24px;font-weight:900;color:#b83c2c}
+.lx-fight.won em{color:#2f8a55}
+.lx-intro .lx-card-roll{margin-bottom:10px}
 
-@keyframes lx-flip{from{transform:rotateY(90deg)}to{transform:none}}
-@keyframes lx-hop{0%,100%{translate:0 0}50%{translate:0 -5px}}
-@keyframes lx-roll{0%{rotate:0deg}25%{rotate:12deg}75%{rotate:-12deg}100%{rotate:0deg}}
+@keyframes lx-flip{from{transform:rotateY(90deg) scale(.9)}to{transform:none}}
+@keyframes lx-hop{0%,100%{translate:0 0}50%{translate:0 -6px}}
+@keyframes lx-roll{0%{rotate:0deg}25%{rotate:14deg}75%{rotate:-14deg}100%{rotate:0deg}}
 @keyframes lx-pop{from{transform:scale(.7);opacity:0}to{transform:none;opacity:1}}
 @keyframes lx-fade{from{opacity:0}}
+@keyframes lx-spin{to{rotate:360deg}}
+@keyframes lx-glow{from{box-shadow:0 0 6px 1px #f0c75c66}to{box-shadow:0 0 16px 4px #f0c75ccc}}
 @media(min-width:560px){
- .lx-board{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;padding:14px}
+ .lx-board{gap:8px;padding:14px}
+ .lx-band{margin:-4px -14px}
+ .lx-band[data-region="0"]{margin-top:-14px}
+ .lx-band[data-region="2"]{margin-bottom:-14px}
  .lx-head{grid-template-columns:repeat(3,minmax(0,1fr)) auto}
  .lx-tools{grid-column:auto;align-items:center}
+ .lx-name{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){
- .lx-tile.open,.lx-token,.lx-token.moving,.lx-die.rolling,.lx-card,.lx-gains .coin,.lx-card-back{animation:none}
+ .lx-tile.open,.lx-tile.vault,.lx-token,.lx-token.moving,.lx-die.rolling,.lx-card,.lx-card-seal::before,.lx-gains .coin,.lx-card-back{animation:none}
 }
