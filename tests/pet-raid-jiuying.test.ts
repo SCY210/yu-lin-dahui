@@ -5,7 +5,8 @@ import {emptyState,type State} from '../lib/domain/types';
 import {affinityFor} from '../lib/domain/pet-catalog';
 import {appendPetLedger,petCoinBalance} from '../lib/domain/treasure-ledger';
 import {kunlunEggOpen} from '../lib/domain/pets';
-import {advancePetRaid,advanceRaid,fengxiGuard,petRaidEdit,petRaidHit,petRaidStart,petRaidStop,petRaidView,raidDue,raidRanking,type PetRaid} from '../lib/domain/pet-raid';
+import {petSlots} from '../lib/domain/pet-storage';
+import {advancePetRaid,advanceRaid,fengxiGuard,meritFloors,petRaidEdit,petRaidHit,petRaidStart,petRaidStop,petRaidView,raidDue,raidRanking,type PetRaid} from '../lib/domain/pet-raid';
 import {bossFighter,raidFight,raidProject,raidRulesVersion,raidTimeline,timelineOf,type RaidBossFighter,type RaidFighter} from '../lib/domain/pet-raid-rules';
 import {breathOf,edgeOf,headSegment,headsOf,jiuyingHeads,jiuyingKind,jiuyingStandIns,jiuyingStages,meritOf,raidClockAt,rosterPower,raidDay,regrowUntil,seedOf,teamPower,tideAt,tuneOf,weightedDraw,zaochiPhase} from '../lib/domain/pet-raid-events';
 import {petDefense,petMaxHp} from '../lib/domain/pet-battle-rules';
@@ -26,7 +27,7 @@ function fixture(players=8,levels:(i:number)=>Level=()=>({level:60,stage:'adult'
 }
 const acct=(s:State,i:number)=>s.accounts[i];
 /** 每日特攻默认关掉，免得别的测试的倍数被它带偏；专门的测试里再打开 */
-const start=(s:State,at=now)=>{const r=petRaidStart(s,acct(s,0),{event:'jiuying',endAt:end},at);r.seed=12345;r.tune={featCount:0};return r};
+const start=(s:State,at=now)=>{s.settings.petBattleLimits={...s.settings.petBattleLimits,sortieCap:20,sortieEvery:1};const r=petRaidStart(s,acct(s,0),{event:'jiuying',endAt:end},at);r.seed=12345;r.tune={featCount:0};return r};
 const hit=(s:State,i:number,at=now,petIds=[`p${i}-0`,`p${i}-1`,`p${i}-2`])=>petRaidHit(s,acct(s,i),{petIds,expectedPrice:s.settings.petRaid!.price,requestId:crypto.randomUUID()},at,()=>0.37);
 const heal=(s:State,i:number)=>s.players[i].pets!.items.forEach(p=>{delete p.fight;delete p.wounds;delete p.raidUntil});
 /** 把前几关都放倒，直接打第 stage 关（和昆仑的测试一样直接改存档） */
@@ -211,7 +212,7 @@ test('逆势加成：本队强度对比全宗已参战队伍的中位数，弱�
  // 2026-12-15 宗主：看道友最强 6 只，不看这一次带几只；园里有强宠、只带一只弱的也蹭不到加持
  const p3=s.players.find(x=>x.id==='p3')!;
  p3.pets!.items.push(...s.players.find(x=>x.id==='p1')!.pets!.items.map(x=>({...x,id:'p3-'+x.id})));
- const lone=hit(s,3,now+3000);assert.equal(lone.edge,1,'只带一只弱的，实力照园里最强的算');
+ const lone=hit(s,3,now+3000,petSlots(p3.pets).bag.map(x=>x.id));assert.equal(lone.edge,1,'园里有强宠，实力照最强 6 只算');
  assert.equal(rosterPower([{kind:'fire',stage:'adult',level:10},{kind:'fire',stage:'adult',level:20}]),30);
  assert.equal(rosterPower(Array.from({length:8},(_,i)=>({kind:'fire',stage:'adult' as const,level:i+1}))),3+4+5+6+7+8,'只算最强 6 只');
 });
@@ -341,4 +342,24 @@ test('每个首领都有群攻；每次出手最多 20 回合，到了收兵；�
  petRaidEdit(s,acct(s,0),{bossHit:1.6},now+1);
  for(const b of r.bosses)if(b.downAt===undefined)assert.equal(b.boost,1.6);
  assert.throws(()=>petRaidEdit(s,acct(s,1),{bossHit:2},now+1));
+});
+
+test('九婴每次出征要带上背包里所有能出战的灵宠；宗主收回保底功勋，打伤害得来的不动，再点只收新拿的',()=>{
+ const s=fixture(4),r=start(s);
+ assert.throws(()=>hit(s,1,now,['p1-0']),/背包里所有能出战的灵宠/);
+ const go=hit(s,1,now);assert.equal(go.petIds.length,3);
+ advanceRaid(s,r,go.end+1,'a0');
+ const t=tuneOf(r),before=r.merit!.p1.m,floor=t.meritBase;
+ assert.equal(meritFloors(s,r).get('p1'),floor);
+ petRaidEdit(s,acct(s,0),{floorBack:true},go.end+2);
+ assert.equal(r.merit!.p1.m,before-floor,'只减保底');assert.equal(r.floorBack!.p1,floor);
+ assert.throws(()=>petRaidEdit(s,acct(s,0),{floorBack:true},go.end+3),/没有可以收回/,'再点没有新拿的');
+ assert.throws(()=>petRaidEdit(s,acct(s,1),{floorBack:true},go.end+3));
+ // 出征次数和斗法共用：用完了不能出手
+ s.settings.petBattleLimits={...s.settings.petBattleLimits,sortieCap:1,sortieEvery:60};heal(s,2);const g2=hit(s,2,go.end+2);advanceRaid(s,r,g2.end+1,'a0');heal(s,2);
+ assert.throws(()=>hit(s,2,g2.end+2),/出征次数（和斗法共用）用完了/);
+ s.settings.petBattleLimits={...s.settings.petBattleLimits,sortieCap:20,sortieEvery:1};
+ // 改过保底以后的出手按当时的保底算
+ petRaidEdit(s,acct(s,0),{tune:{meritBase:0}},g2.end+4);heal(s,1);
+ hit(s,1,g2.end+5);assert.equal(meritFloors(s,r).get('p1'),floor,'保底 0 的出手不算');
 });

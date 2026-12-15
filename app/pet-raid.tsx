@@ -155,22 +155,25 @@ function Attack({data,battle,raid:r,open,busy,now}:{data:ClubData;battle:BattleV
  // 伏魔丹（lib/domain/pet-battle.ts petBuff）：服下后 1 小时内开打的首领战伤害 ×2
  const fury=(battle.buffsOn?.raid??0)>now;
  const toggle=(id:string)=>setPicked(x=>x.includes(id)?x.filter(y=>y!==id):x.filter(y=>fit.includes(y)).length>=raidTeamLimit?x:[...x,id]);
+ // 九婴活动（2026-12-15 宗主）：背包里能出战的灵宠全都要上，不能取消
+ const all=!!r.jiuying,team=all?full:chosen,so=r.jiuying?.mine.sortie,cool=so&&so.left<1?Math.max(1,Math.ceil(((so.next??now)-now)/60000)):0;
  if(r.excludedMe)return <p className="pet-note">宗主取消了你这次首领战的资格，不能再出手。</p>;
  if(!pets.length)return <p className="pet-note">还没有破壳的灵宠，孵出来就能参加首领战。</p>;
- const go=()=>open('首领战出手','petRaidHit',{petIds:chosen,expectedPrice:r.price},[],x=>({petIds:x.petIds,expectedPrice:x.expectedPrice}),
-  `派 ${chosen.length} 只灵宠一起打${boss.name}${r.price?`，花 ${r.price} 灵兽币`:''}。它们用自己现在的气血上阵，打到全队倒下或${boss.name}${boss.endless?'的这一场打完':'倒下'}为止；打完剩多少气血就是多少，倒下的会重伤，要慢慢恢复或服丹药。${boss.aoe?`${boss.name}每 ${boss.aoe} 招放一次${boss.aoeName??'群攻'}，打到全队。`:''}从第 ${raidEnrage.from} 回合起它越打越狠。${fury?`伏魔丹生效中，这一场伤害 ×2。`:''}${jiuyingNote(r,now)}囊中现有 ${count(balance)} 灵兽币。`);
+ const go=()=>open('首领战出手','petRaidHit',{petIds:team,expectedPrice:r.price},[],x=>({petIds:x.petIds,expectedPrice:x.expectedPrice}),
+  `派 ${team.length} 只灵宠一起打${boss.name}${r.price?`，花 ${r.price} 灵兽币`:''}。它们用自己现在的气血上阵，打到全队倒下或${boss.name}${boss.endless?'的这一场打完':'倒下'}为止；打完剩多少气血就是多少，倒下的会重伤，要慢慢恢复或服丹药。${boss.aoe?`${boss.name}每 ${boss.aoe} 招放一次${boss.aoeName??'群攻'}，打到全队。`:''}从第 ${raidEnrage.from} 回合起它越打越狠。${fury?`伏魔丹生效中，这一场伤害 ×2。`:''}${jiuyingNote(r,now)}囊中现有 ${count(balance)} 灵兽币。`);
  return <div className="raid-attack">
   <p className="pet-note">九卷新秘术仅在斗法、约战和演武生效。首领战自动用本命招式补位，不改变原配招。</p>
   {fury?<p className="pet-note">伏魔丹生效中（还剩 {left(battle.buffsOn!.raid!-now)}）：现在开打的这一场伤害 ×2。</p>
    :battle.buffs?<p className="pet-note">商店里的{battle.buffs.raid.name}（{battle.buffs.raid.price} 灵兽币）服下后 1 小时内首领战伤害 ×2。</p>:null}
-  {pets.length>raidTeamLimit&&<p className="pet-note">每次最多派 {raidTeamLimit} 只灵宠，已选 {chosen.length} 只。</p>}
-  {r.jiuying&&<EdgeEstimate raid={r} team={pets.filter(p=>chosen.includes(p.id))}/>}
+  {all&&<p className="pet-note">凶水 · 九婴每次出征要带上背包里所有能出战的灵宠；每次出手用掉一次出征次数（和斗法共用）{so?`，现在还有 ${so.left}/${so.cap} 次`:''}。</p>}
+  {!all&&pets.length>raidTeamLimit&&<p className="pet-note">每次最多派 {raidTeamLimit} 只灵宠，已选 {chosen.length} 只。</p>}
+  {r.jiuying&&<EdgeEstimate raid={r} team={pets.filter(p=>team.includes(p.id))}/>}
   <ul className="raid-team">{pets.map(p=>{const v=battle.pets[p.id],no=why(p.id);return <li key={p.id} className={no?'off':''}>
-   <label><input type="checkbox" checked={!no&&picked.includes(p.id)} disabled={!!no||!picked.includes(p.id)&&chosen.length>=raidTeamLimit} onChange={()=>toggle(p.id)}/><PetMark kind={p.kind} stage={p.stage} size="ring"/>
+   <label><input type="checkbox" checked={!no&&team.includes(p.id)} disabled={all||!!no||!picked.includes(p.id)&&chosen.length>=raidTeamLimit} onChange={()=>toggle(p.id)}/><PetMark kind={p.kind} stage={p.stage} size="ring"/>
     <span><b>{p.name||label(p.kind)}</b><small>{petStageNames[p.stage]} Lv.{p.level} · 气血 {v.hp}/{v.max} · {petSpeedLabel(p,undefined,{raid:true})}{no?` · ${no}`:''}</small></span></label></li>})}</ul>
   <div className="pet-actions">
-   {fit.length>1&&<button type="button" className="ghost" onClick={()=>setPicked(chosen.length===full.length?[]:full)}>{chosen.length===full.length?'全不选':fit.length>raidTeamLimit?`选满 ${raidTeamLimit} 只`:'全选'}</button>}
-   <button type="button" className="primary" disabled={busy||!chosen.length||balance<r.price} onClick={go}>{!chosen.length?(fit.length?'先选灵宠':'灵宠都要先恢复'):balance<r.price?'灵兽币不够':`出手 · ${chosen.length} 只${r.price?` · ${r.price} 灵兽币`:''}`}</button>
+   {!all&&fit.length>1&&<button type="button" className="ghost" onClick={()=>setPicked(chosen.length===full.length?[]:full)}>{chosen.length===full.length?'全不选':fit.length>raidTeamLimit?`选满 ${raidTeamLimit} 只`:'全选'}</button>}
+   <button type="button" className="primary" disabled={busy||!!cool||!team.length||balance<r.price} onClick={go}>{cool?`出征次数用完了 · 约 ${cool} 分钟后回来 1 次`:!team.length?(fit.length?'先选灵宠':'灵宠都要先恢复'):balance<r.price?'灵兽币不够':`出手 · ${team.length} 只${r.price?` · ${r.price} 灵兽币`:''}`}</button>
   </div>
  </div>;
 }
@@ -237,7 +240,7 @@ function OwnerStart({open,busy,defaults,jiuying,kunlun=true}:{open:CardContext['
  const jy=jiuying&&<button type="button" className="secondary" disabled={busy} onClick={()=>open('开启凶水 · 九婴','petRaidStart',{event:'jiuying',endAt:madridDateTime(Date.now()+(jiuying.days-1)*86400000).slice(0,10)+'T23:59',price:jiuying.price,bossHp:jiuying.bossHp},
   [{key:'endAt',label:'结束时间（最长 7 天）',type:'datetime-local'},{key:'price',label:'每次出手的灵兽币',type:'number'},{key:'bossHp',label:'九婴的气血（分九段；五害各关按默认，开打后可调）',type:'number'}],
   x=>({event:'jiuying',endAt:epoch(String(x.endAt)),price:Number(x.price),bossHp:Number(x.bossHp)}),
-  '五害依次出场，再是九婴；九婴倒下后开启射日，比伤害打到结束。排名按功勋，弱一些的队伍有逆势加成；每倒下一位首领发阶段奖励，功勋到里程碑另有奖励，结束时九婴倒下了才按功勋发最终奖励。')}>宗主：开启凶水 · 九婴</button>;
+  '五害依次出场，再是九婴；九婴倒下后开启射日，比伤害打到结束。排名按功勋，弱一些的道友有逆势加成；每倒下一位首领发阶段奖励，功勋到里程碑另有奖励，结束时九婴倒下了才按功勋发最终奖励。')}>宗主：开启凶水 · 九婴</button>;
  if(!kunlun)return <div className="pet-actions">{jy}</div>;
  return <div className="pet-actions">{jy}<button type="button" className="secondary" disabled={busy} onClick={()=>open('开启首领战','petRaidStart',{endAt:madridDateTime(Date.now()).slice(0,10)+'T23:59',price:defaults.price,guardianHp:defaults.guardianHp,bossHp:defaults.bossHp},
   [{key:'endAt',label:'结束时间',type:'datetime-local'},{key:'price',label:'每次出手的灵兽币',type:'number'},{key:'guardianHp',label:'每位护法的气血',type:'number'},{key:'bossHp',label:'白泽的气血',type:'number'}],
@@ -290,9 +293,10 @@ const tuneLabels:Record<string,string>={fengxiPer:'封豨：每多一人防御�
 function JiuyingTune({raid:r,open,busy}:{raid:Raid;open:CardContext['open'];busy:boolean}){
  const t=r.jiuying!.tune,keys=Object.keys(tuneLabels) as (keyof typeof t)[];
  const shown=Object.fromEntries(keys.map(k=>[k,Array.isArray(t[k])?(t[k] as number[]).join(', '):t[k]]));
- return <button type="button" className="secondary" disabled={busy} onClick={()=>open('九婴规则','petRaidEdit',shown,keys.map(k=>Array.isArray(t[k])?{key:k,label:tuneLabels[k]}:{key:k,label:tuneLabels[k],type:'number' as const}),
+ return <><button type="button" className="secondary" disabled={busy} onClick={()=>open('九婴规则','petRaidEdit',shown,keys.map(k=>Array.isArray(t[k])?{key:k,label:tuneLabels[k]}:{key:k,label:tuneLabels[k],type:'number' as const}),
   x=>{const tune:Record<string,unknown>={};for(const k of keys){const was=t[k];if(Array.isArray(was)){const now=coinsTyped(String(x[k]??''));if(now.join()!==was.join())tune[k]=now}else if(Number(x[k])!==was)tune[k]=Number(x[k])}return {tune}},
-  '改了马上生效；机制的数字从下一场出手起按新的，正在打的那一场照开打时的打完。')}>宗主：九婴规则</button>;
+  '改了马上生效；机制的数字从下一场出手起按新的，正在打的那一场照开打时的打完。')}>宗主：九婴规则</button>
+  {r.jiuying&&<button type="button" className="secondary" disabled={busy} onClick={()=>open('收回保底功勋','petRaidEdit',{},[],()=>({floorBack:true}),'每人减去这一场拿过的保底功勋（照每次出手当时的保底和当天第几次算），不到 0 的按 0。再点一次只收之后新拿的。打伤害得来的功勋不动；里程碑已经发的灵兽币和灵蛋不收回。')}>宗主：收回保底功勋</button>}</>;
 }
 
 /** One go in the boss view. `live`: on the server's clock, the boss's 气血 being everyone's at that moment, and stopping
