@@ -41,7 +41,7 @@ test('十六只山海灵宠（含 2026-12-15 新五只）各有四个独立招�
 
 test('山海八兽用于试用和正式培养，只加入新商店蛋池',()=>{
  assert.equal(practiceBeasts.length,8);
- assert.deepEqual(petEggKinds,['spirit','poke','kunlun','shanhai','xiongshui']);
+ assert.deepEqual(petEggKinds,['spirit','poke','kunlun','shanhai','xiongshui','beast']);
  assert.equal(petEggBuyInput.safeParse({egg:'shanhai',expectedPrice:200,requestId:crypto.randomUUID()}).success,true);
  for(const {id} of practiceBeasts){
   assert.ok(isTrialKind(id));assert.equal(isPetKind(id),true);assert.ok(petKinds.includes(id));assert.equal(petCatalog.find(p=>p.id===id)?.pool,'shanhai');

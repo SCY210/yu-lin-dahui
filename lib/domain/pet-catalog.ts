@@ -97,8 +97,8 @@ export const petRarity:Record<PetKind,PetRarity>={
  qinglong:'SSR',zhuque:'SSR',zhulong:'SSR',qiongqi:'SSR',taowu:'SSR',taotie:'SSR',xiezhi:'SSR',pixiu:'SSR',fuzhu:'SSR',bifang:'SSR',dijiang:'SSR',feiyue:'SSR',
  axolotl:'SP',duck:'SP',moon:'SP',arceus:'SP',baize:'SP',puni:'SP',starDeer:'SP',feifei:'SP',chaoling:'SP',darkfox:'SP',pearlcat:'SP',crystallion:'SP',
  fengxi:'SR',dafeng:'SR',xiushe:'SR',yayu:'SR',zaochi:'SR',tiangou:'SR',jiuying:'SP',jinwu:'SP',
- // 五只新灵宠（2026-12-15）只能宗主赠蛋，按获取难度都是 SP。强度按设计稿对标 SR、SSR、SP 三档调（docs/PET_NEW_BEASTS.md）。
- huodou:'SP',wenyao:'SP',feilian:'SP',dangkang:'SP',kui:'SP',
+ // 五只新灵宠（2026-12-15）：异兽灵蛋里祸斗、文鳐各 41%（SR），飞廉、当康各 8%（SSR），夔牛 2%（SP）。
+ huodou:'SR',wenyao:'SR',feilian:'SSR',dangkang:'SSR',kui:'SP',
 };
 export const petRarityNote='稀有度 R、SR、SSR、SP 只代表获取难度，不代表强度。';
 /** 允许持有的正式种类。抽取和宗主赠蛋仍由各自的清单约束。 */
@@ -145,7 +145,11 @@ export const petXiongshuiRare:readonly {kind:PetKind;chance:number}[]=[{kind:'ji
 export const petXiongshuiEggOdds:{kind:PetKind;chance:number}[]=xiongshuiPetKinds.map(kind=>({kind,chance:petXiongshuiRare.find(x=>x.kind===kind)?.chance??(1-petXiongshuiRare.reduce((n,x)=>n+x.chance,0))/(xiongshuiPetKinds.length-petXiongshuiRare.length)}));
 /** 凶水灵蛋一颗的灵兽币（2026-12-15 宗主定 250），宗主还能在灵宠道具价格里改 */
 export const petXiongshuiEggPrice=250;
-export const petEggKinds=['spirit','poke','kunlun','shanhai','xiongshui'] as const;
+/** 异兽灵蛋（2026-12-15 宗主「做一个放进去吧」「150」）：宝阁常驻，开出五只新灵宠之一。祸斗、文鳐各 41%，飞廉、当康各 8%，夔牛 2%。
+ * 强度按设计稿：祸斗、文鳐对标 SR，飞廉、当康对标 SSR，夔牛对标 SP（docs/PET_NEW_BEASTS.md）。宗主仍可以单独赠送，也能在「灵宠道具价格」里改价（petPotionPrices.beastEgg）。 */
+export const petBeastEggOdds:{kind:PetKind;chance:number}[]=[{kind:'huodou',chance:.41},{kind:'wenyao',chance:.41},{kind:'feilian',chance:.08},{kind:'dangkang',chance:.08},{kind:'kui',chance:.02}];
+export const petBeastEggPrice=150;
+export const petEggKinds=['spirit','poke','kunlun','shanhai','xiongshui','beast'] as const;
 export type PetEggKind=typeof petEggKinds[number];
 /** 灵宠和灵蛋各占一格。待领取的首领战奖励不占用格子。 */
 export const petBagLimit=6,petStorageLimit=20;

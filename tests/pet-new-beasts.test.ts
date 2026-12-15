@@ -4,7 +4,7 @@ import {battleRulesVersion,fight,movesOf,petMaxHp,side,type BattleHit,type Battl
 import {applyDuelMove,startDuel} from '../lib/domain/pet-duel-rules';
 import {castMyth,mythAfter,mythBegin,mythDefense,mythHint,mythOpening,mythSkills,mythStance,mythStatus,mythStrip,observeMyth,type MythMove} from '../lib/domain/pet-myths';
 import {stanceState,stanceHelp,stanceBonus} from '../lib/domain/pet-stances';
-import {designBeasts,manualGiftKind,petCatalog,petEggOdds,petKunlunEggOdds,petPokeEggOdds,petRarity,petShanhaiEggOdds} from '../lib/domain/pet-catalog';
+import {designBeasts,manualGiftKind,petCatalog,petEggOdds,petKunlunEggOdds,petPokeEggOdds,petShanhaiEggOdds} from '../lib/domain/pet-catalog';
 import {isTrialKind,type BattleKind as PetKind} from '../lib/domain/pet-trial';
 
 const kinds=designBeasts.map(p=>p.id);
@@ -17,13 +17,13 @@ function cast(me:Side,id:MythMove,foe=unit('tiger'),damage=10,opts:{breakWard?:b
 }
 const move=(me:Side,id:string)=>mythSkills[me.f.kind as keyof typeof mythSkills].find(s=>s.id===id)!;
 
-test('五只新灵宠只能宗主赠蛋，不进任何灵蛋池，正式斗法直接走本命机制',()=>{
+test('五只新灵宠只从异兽灵蛋和宗主赠蛋来，不进其他灵蛋池，正式斗法直接走本命机制',()=>{
  assert.deepEqual(kinds,['huodou','wenyao','feilian','dangkang','kui']);
  const pooled=new Set([...petEggOdds,...petPokeEggOdds,...petKunlunEggOdds,...petShanhaiEggOdds].map(o=>o.kind));
  for(const kind of kinds){
   assert.equal(petCatalog.find(p=>p.id===kind)?.pool,'gift');
   assert.ok(manualGiftKind(kind));assert.ok(!pooled.has(kind));
-  assert.equal(petRarity[kind],'SP');assert.ok(isTrialKind(kind));
+  assert.ok(isTrialKind(kind));
   assert.ok(unit(kind).myth,kind);assert.equal(unit(kind).myth!.phase,mythOpening(kind));
   assert.ok(mythStatus(unit(kind)).length>0);
  }

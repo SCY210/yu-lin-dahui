@@ -54,7 +54,7 @@ try{
  await act(()=>button('下一步').props.onClick());
  assert.ok(page().includes('13/14')&&page().includes('三昧真火')&&page().includes('九霄神雷')&&page().includes('伤害 ×2.9，会心几率 45%'),'the six 秘术 with Lv.1 and Lv.5');
  await act(()=>button('下一步').props.onClick());
- assert.ok(page().includes('14/14')&&page().includes('吞焰祸斗')&&page().includes('雷泽夔牛')&&page().includes('宗主赠送灵蛋'),'the five new pets last');
+ assert.ok(page().includes('14/14')&&page().includes('吞焰祸斗')&&page().includes('雷泽夔牛')&&page().includes('异兽灵蛋'),'the five new pets last');
  assert.ok(!button('去灵宠园')&&!button('去大赛页'));
  await act(()=>button('知道了').props.onClick());assert.ok(!page().includes('灵宠新玩法'));
  await act(()=>ui.unmount());

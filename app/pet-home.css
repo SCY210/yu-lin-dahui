@@ -139,9 +139,11 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
 .pet-dot{flex:none;border:1.5px solid rgb(28 36 34/.45);box-shadow:inset -3px -4px 0 rgb(0 0 0/.08),inset 3px 3px 0 rgb(255 255 255/.45)}
 .pet-dot.egg-poke{background:linear-gradient(135deg,#ffe0ea,#f58fb0 60%,#7fb6e8)}
 .pet-dot.egg-kunlun{background:linear-gradient(135deg,#e6fff4,#5fc3a0 55%,#2c7a6b)}
+.pet-dot.egg-beast{background:linear-gradient(135deg,#ffb35c,#3f86c4 50%,#a9d8cf)}
 .pet-dot.egg-xiongshui{background:linear-gradient(135deg,#d8f3ff,#2f8fb0 50%,#b3361f)}
 /* 凶水 · 九婴的通知（app/xiongshui-notice.tsx）：只在灵宠园，右上角「×」关掉 */
 .pet-card.pet-xiongshui-notice{position:relative;padding-right:40px;border-color:#2f8fb0;background:color-mix(in srgb,#5fc3d8 12%,var(--card))}
+.pet-card.pet-beast-notice{border-color:#e08a3c;background:color-mix(in srgb,#ffb35c 12%,var(--card))}
 .pet-card>.pet-xiongshui-close{grid-column:auto;grid-row:auto;justify-self:auto;position:absolute;top:6px;right:6px;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--muted-foreground);cursor:pointer}
 .pet-xiongshui-close:hover,.pet-xiongshui-close:focus-visible{color:var(--foreground);outline:2px solid #2f8fb0;outline-offset:1px}
 /* the shop: the purse first, then 灵蛋 / 喂养 / 丹药 */

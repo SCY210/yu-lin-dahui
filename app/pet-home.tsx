@@ -3,6 +3,7 @@ import {petSpeedLabel} from '../lib/domain/pet-speed';
 import {SpeedHelp} from './pet-speed';
 import {onPetTab,showRaid,takePetTab} from '../lib/client/pet-tab';
 import {XiongshuiNotice} from './xiongshui-notice';
+import {BeastEggNotice} from './beast-egg-notice';
 import {useCallback,useEffect,useEffectEvent,useLayoutEffect,useRef,useState,type ComponentType} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
@@ -367,6 +368,8 @@ export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Pro
    {pets.canClaim&&<div className="pet-card pet-claim"><span className="pet-dot gold" aria-hidden="true"/><div><b>领取灵蛋 <em>免费</em></b><small>每人一颗，从{drawNames}里随机。{storageFull(pets)?'仓库满了，请先腾出一格。':'灵蛋放进仓库，孵化巢空着就直接开始孵。'}</small></div><button type="button" className="primary" disabled={busy||storageFull(pets)} onClick={claim}>{storageFull(pets)?'仓库已满':'领取'}</button></div>}
    {/* 凶水 · 九婴的通知只在灵宠园（2026-12-15 宗主）：开打、打完凶水灵蛋上架，可关闭 */}
    <XiongshuiNotice pets={pets} onRaid={()=>{setHubActor(null);setTab('battle');showRaid()}} onShop={()=>{setHubActor(null);setTab('shop')}}/>
+   {/* 异兽灵蛋降临（2026-12-15 宗主）：宝阁上了异兽灵蛋，可关闭 */}
+   <BeastEggNotice pets={pets} onShop={()=>{setHubActor(null);setTab('shop')}}/>
    {/* 灵宠大赛的公告（2026-12-15）：报名时间和自己的状态，点进去是大赛页 */}
    {shown!=='cup'&&<CupNotice data={data} onOpen={()=>{setHubActor(null);setTab('cup')}}/>}
    {!wide&&<>
@@ -456,6 +459,7 @@ export function PetBook({data}:{data:ClubData}){
  const odds=new Map<string,string>([...pets.eggOdds.map(o=>[o.kind,`灵蛋 ${pct(o.chance)}`] as [string,string]),...(pets.pokeEgg?.odds??[]).map(o=>[o.kind,`宝可梦灵蛋 ${pct(o.chance)}`] as [string,string]),...petRaidKinds.map(kind=>{const o=pets.kunlunEgg?.odds.find(x=>x.kind===kind);return [kind,'首领战奖励'+(o?` · 昆仑灵蛋 ${pct(o.chance)}`:'')] as [string,string]})]);
  // 凶水灵蛋上架以后，凶水八宠也进收藏图鉴，写明概率
  for(const o of pets.xiongshuiEgg?.odds??[])odds.set(o.kind,`首领战奖励 · 凶水灵蛋 ${pct(o.chance)}`);
+ for(const o of pets.beastEgg?.odds??[])odds.set(o.kind,`异兽灵蛋 ${pct(o.chance)}`);
  for(const o of pets.shanhaiEgg?.odds??[]){const old=odds.get(o.kind);odds.set(o.kind,[old,`山海灵蛋 ${pct(o.chance)}`].filter(Boolean).join(' · '))}
  const how=(kind:string,pool:string)=>[pool==='draw'?'免费领取':'',odds.get(kind)??'',pool==='gift'&&!isRaidPet(kind)&&!isXiongshuiPet(kind)?'宗主赠予':''].filter(Boolean).join(' · ');
  const collection=[...pets.items,...(pets.storage??[]),...(pets.waiting??[])];
@@ -632,13 +636,15 @@ export function PetEggCard({data,open,busy}:{data:ClubData;open:CardContext['ope
   {pets.kunlunEgg&&<EggBuy data={data} open={open} busy={busy} name="昆仑灵蛋" egg="kunlun" price={pets.kunlunEgg.price} odds={pets.kunlunEgg.odds}/>}
   {/* 凶水灵蛋: only once the 凶水 · 九婴 首领战 is over (lib/domain/pets.ts xiongshuiEggOpen) */}
   {pets.xiongshuiEgg&&<EggBuy data={data} open={open} busy={busy} name="凶水灵蛋" egg="xiongshui" price={pets.xiongshuiEgg.price} odds={pets.xiongshuiEgg.odds}/>}
+  {/* 异兽灵蛋 (2026-12-15): the five new pets, always on sale */}
+  {pets.beastEgg&&<EggBuy data={data} open={open} busy={busy} name="异兽灵蛋" egg="beast" price={pets.beastEgg.price} odds={pets.beastEgg.odds}/>}
   {pets.shanhaiEgg&&<EggBuy data={data} open={open} busy={busy} name="山海灵蛋" egg="shanhai" price={pets.shanhaiEgg.price} odds={pets.shanhaiEgg.odds}/>}
  </>;
 }
-function EggBuy({data,open,busy,name,egg,price,odds:list}:{data:ClubData;open:CardContext['open'];busy:boolean;name:string;egg:'spirit'|'poke'|'kunlun'|'shanhai'|'xiongshui';price:number;odds:readonly {kind:string;chance:number}[]}){
+function EggBuy({data,open,busy,name,egg,price,odds:list}:{data:ClubData;open:CardContext['open'];busy:boolean;name:string;egg:'spirit'|'poke'|'kunlun'|'shanhai'|'xiongshui'|'beast';price:number;odds:readonly {kind:string;chance:number}[]}){
  const pets=data.treasureShop.pets,full=storageFull(pets),poor=data.treasureShop.petBalance<price;
  const odds=list.map(o=>`${label(o.kind)} ${Math.round(o.chance*1000)/10}%`).join('、');
- const buy=()=>open(`购买${name}`,'petEggBuy',{egg,expectedPrice:price},[],v=>({...(v.egg==='poke'||v.egg==='kunlun'||v.egg==='shanhai'||v.egg==='xiongshui'?{egg:v.egg}:{}),expectedPrice:v.expectedPrice}),
+ const buy=()=>open(`购买${name}`,'petEggBuy',{egg,expectedPrice:price},[],v=>({...(v.egg==='poke'||v.egg==='kunlun'||v.egg==='shanhai'||v.egg==='xiongshui'||v.egg==='beast'?{egg:v.egg}:{}),expectedPrice:v.expectedPrice}),
   `买 1 颗${name}，${count(price)} 灵兽币，随机孵出一只灵宠，可能和已有的重复。概率：${odds}。灵蛋放进仓库，孵化巢空着就直接开始孵。囊中现有 ${count(data.treasureShop.petBalance)} 灵兽币。`);
  return <div className="pet-card pet-egg-buy"><span className={'pet-dot gold egg-'+egg} aria-hidden="true"/><div><b>{name}</b><small>随机一只 · {count(price)} 灵兽币 · 背包 {pets.items.length}/{petBagLimit} · 仓库 {pets.storage?.length??0}/{petStorageLimit}</small></div><button type="button" className="secondary" disabled={busy||full||poor} onClick={buy}>{full?'仓库已满':poor?'灵兽币不够':'买下'}</button></div>;
 }

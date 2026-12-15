@@ -66,7 +66,7 @@ const cupPages=():Page[]=>[
 ];
 /** 五只新灵宠（2026-12-15，docs/PET_NEW_BEASTS.md）：从灵宠园按钮再看时排在最后。 */
 const beastPages=():Page[]=>[
- {seal:'兽',title:'五只新灵宠：宗主赠蛋',lead:'山海经里的五只异兽加入图鉴，五行各一只，只能由宗主赠送灵蛋。每只有自己的被动计数，四招围着它转。',items:
+ {seal:'兽',title:'五只新灵宠：异兽灵蛋',lead:'山海经里的五只异兽加入图鉴，五行各一只。宝阁「异兽灵蛋」能开出来，夔牛最稀有；宗主也能赠送灵蛋。每只有自己的被动计数，四招围着它转。',items:
   designBeasts.map(b=>`${b.label}（${b.element}）·「${mythTraits[b.id].name}」：${mythTraits[b.id].effect.split('。')[0]}。`).concat('图鉴「限定预览」能看三阶造型；斗法里出招按钮会提示这一招对计数的影响。')},
 ];
 const pages=(w:TourWisdom):Page[]=>[

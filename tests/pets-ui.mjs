@@ -297,7 +297,8 @@ try{
  await press('关闭形态预览');
  const deer=button('预览星穗灵鹿形态');
  assert.ok(deer&&text(deer).includes('土 · 宗主赠送灵蛋'));
- assert.ok(!page().replaceAll('宗主赠送灵蛋','').includes('灵蛋')&&!button('预览阿尔宙斯形态'));
+ assert.ok(!page().replaceAll('宗主赠送灵蛋','').replaceAll('宝阁异兽灵蛋','').includes('灵蛋')&&!button('预览阿尔宙斯形态'));
+ assert.ok(text(button('预览雷泽夔牛形态')).includes('雷 · 宝阁异兽灵蛋'),'五只新灵宠写从异兽灵蛋得到');
  await press('预览星穗灵鹿形态');
  assert.match(page(),/限定灵宠 · 宗主赠送灵蛋/);
  assert.equal(stages().length,1);assert.equal(stages()[0].props.src,'/lingchong/stage.html?book=1');
@@ -539,6 +540,21 @@ try{
    await showTab('图鉴');assert.match(page(),/首领战奖励 · 凶水灵蛋 2\.5%/);assert.match(page(),/首领战奖励 · 凶水灵蛋 96%/);
    const rows=renderer.root.findAll(x=>x.props.className?.startsWith?.('pet-card pet-book-row')).map(text).filter(x=>x.includes('凶水灵蛋'));
    assert.equal(rows.length,3);assert.ok(rows.every(x=>!x.includes('宗主赠予')),'凶水八宠不写宗主赠予');
+   // 异兽灵蛋降临（2026-12-15 宗主「然后有一个通知就是蛋降临」）：商店里有异兽灵蛋就提示，可以关掉，去商店能买
+   const beastOdds=[{kind:'huodou',chance:.41},{kind:'wenyao',chance:.41},{kind:'feilian',chance:.08},{kind:'dangkang',chance:.08},{kind:'kui',chance:.02}];
+   const beast=()=>data({items:[fighter],beastEgg:{price:150,odds:beastOdds}});
+   await mount(beast());
+   assert.ok(page().includes('异兽灵蛋降临')&&page().includes('150 灵兽币一颗')&&page().includes('雷泽夔牛最稀有（2%）'));
+   await act(()=>button('关闭这条通知').props.onClick());assert.ok(!page().includes('异兽灵蛋降临'),'可以关掉');
+   await mount(beast());assert.ok(!page().includes('异兽灵蛋降临'),'关掉以后不再显示');
+   store.clear();await mount(beast());
+   await act(()=>button('去商店').props.onClick());assert.ok(shownTab().startsWith('商店'));assert.ok(!page().includes('异兽灵蛋降临'));
+   const card=renderer.root.findAll(x=>x.props.className==='pet-card pet-egg-buy').find(c=>text(c).includes('异兽灵蛋'));
+   assert.ok(card&&text(card).includes('150 灵兽币'),'商店有异兽灵蛋');
+   await act(()=>card.findByType('button').props.onClick());
+   assert.equal(forms.at(-1).title,'购买异兽灵蛋');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{egg:'beast',expectedPrice:150});
+   assert.ok(forms.at(-1).description.includes('雷泽夔牛 2%')&&forms.at(-1).description.includes('吞焰祸斗 41%'));
+   await showTab('图鉴');assert.match(page(),/异兽灵蛋 41%/);assert.match(page(),/异兽灵蛋 2%/);
   }finally{delete globalThis.localStorage;delete globalThis.dispatchEvent;globalThis.addEventListener=add;globalThis.removeEventListener=remove}
  }
 }finally{if(renderer)await act(()=>renderer.unmount())}
