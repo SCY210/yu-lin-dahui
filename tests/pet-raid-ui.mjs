@@ -42,7 +42,13 @@ const button=(r,label)=>buttons(r).find(b=>text(b.props.children).startsWith(lab
 const fold=(r,label)=>buttons(r).find(b=>b.props.className==='pb-toggle'&&b.findAll(n=>n.type==='b'&&n.props.children===label).length);
 
 // 宗主观战 (2026-12-11): the owner opens 球友1's go, which is on now, in the boss view, and may leave at any time
+// 回放卡顿（宗主 2026-12-15）：有人在打时，外面这一页每秒跟一次表；全屏画面打开后画面自己 0.25 秒走表，下面被盖住的只 5 秒一次
+const realInterval=globalThis.setInterval,ticks=new Map();
+globalThis.setInterval=(f,ms,...a)=>{const id=realInterval(f,ms,...a);ticks.set(id,ms);return id};
+const realClear=globalThis.clearInterval;globalThis.clearInterval=id=>{ticks.delete(id);return realClear(id)};
+const running=()=>[...ticks.values()].sort((a,b)=>a-b);
 let r=await mount(0,true);
+assert.deepEqual(running(),[1000],'有人在打、没开画面：每秒一次');
 assert.ok(text(r.toJSON()).includes('正在打：球友1'));
 // 整齐一点 (宗主 2026-12-11): the story and the owner's tools stay folded until tapped
 assert.equal(button(r,'宗主：修改结束时间'),undefined);assert.ok(!text(r.toJSON()).includes('昆仑山巅'));
@@ -50,9 +56,12 @@ await act(async()=>fold(r,'宗主工具').props.onClick());assert.ok(button(r,'�
 await act(async()=>fold(r,'活动说明').props.onClick());assert.ok(text(r.toJSON()).includes('每次最多派 6 只一起上'));
 await act(async()=>button(r,'观战：球友1').props.onClick());
 assert.ok(r.root.findAll(n=>n.props?.['aria-label']==='观战：球友1').length,'the boss view opens on 球友1\'s go');
+assert.deepEqual(running(),[250,5000],'观战画面自己 0.25 秒走表，下面这一页 5 秒一次');
 await act(async()=>button(r,'观战 球友1 · 退出').props.onClick());
 assert.equal(r.root.findAll(n=>n.props?.['aria-label']==='观战：球友1').length,0,'and closes again');
+assert.deepEqual(running(),[1000],'关掉画面回到每秒一次');
 await act(async()=>r.unmount());
+globalThis.setInterval=realInterval;globalThis.clearInterval=realClear;
 // a member sees who is fighting but cannot watch them; 球友1 is not offered their own go to watch either
 r=await mount(2,false);
 assert.ok(text(r.toJSON()).includes('正在打：球友1'));assert.equal(button(r,'观战'),undefined);

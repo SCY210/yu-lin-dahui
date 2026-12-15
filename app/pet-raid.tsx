@@ -1,7 +1,7 @@
 'use client';
 import {petSpeedLabel} from '../lib/domain/pet-speed';
 import {hideRaid} from '../lib/client/raid-hidden';
-import {useCallback,useEffect,useMemo,useRef,useState,useSyncExternalStore,type ReactNode} from 'react';
+import {memo,useCallback,useEffect,useMemo,useRef,useState,useSyncExternalStore,type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
@@ -35,11 +35,11 @@ const label=(kind:string)=>petInfo(kind)?.label??petInfo(kind)?.name??'灵宠';
 const nameOf=(kind:string)=>petInfo(kind)?.name??'灵宠';
 function left(ms:number){if(ms<=0)return '已结束';const h=Math.floor(ms/3600000),m=Math.ceil(ms%3600000/60000);return h?`${h} 小时 ${m} 分`:`${m} 分钟`}
 
-/** The server's clock, from the time the raid data was made: ticks every second while goes are being fought. */
-function useServerClock(asOf:number,live:boolean){
+/** The server's clock, from the time the raid data was made, ticking every `every` ms (0: not at all). */
+function useServerClock(asOf:number,every:number){
  const skew=useRef(0),[now,setNow]=useState(asOf);
  useEffect(()=>{skew.current=asOf-Date.now()},[asOf]);
- useEffect(()=>{const t=setInterval(()=>setNow(Date.now()+skew.current),live?250:30000);return()=>clearInterval(t)},[live]);
+ useEffect(()=>{if(!every)return;const t=setInterval(()=>setNow(Date.now()+skew.current),every);return()=>clearInterval(t)},[every]);
  return Math.max(now,asOf);
 }
 /** The raid as it stands at `t`: the boss on now and its 气血, from the data and the goes still being fought. */
@@ -93,7 +93,6 @@ function useFreshRaid(view:RaidView|undefined){
 }
 export function RaidBlock({data,battle,open,busy}:{data:ClubData;battle:BattleView;open:CardContext['open'];run:Run;busy:boolean}){
  const view=useFreshRaid(battle.raid as RaidView|undefined),r=view?.raid??null;
- const now=useServerClock(r?.asOf??0,!!r?.live.length);
  // one's own go fills the screen, live, until it is over (宗主 2026-12-11: no leaving mid-fight); the last finished one can be watched again
  const mine=r?.live.find(x=>x.id===r.mine)??null,[closed,setClosed]=useState<string[]>([]),[replay,setReplay]=useState<Log|null>(null);
  // the go is kept on screen after the server has settled it, with its result, until 「返回」
@@ -105,13 +104,16 @@ export function RaidBlock({data,battle,open,busy}:{data:ClubData;battle:BattleVi
  const [spect,setSpect]=useState<{go:Live;raid:Raid}|null>(null),spectNow=spect&&r?.live.find(x=>x.id===spect.go.id);
  if(spect&&spectNow&&r&&(spect.go!==spectNow||spect.raid!==r))setSpect({go:spectNow,raid:r});
  const after=settled&&r&&watching?{dealt:final?.dealt??null,won:!!final?.won,fellByOther:!final?.won&&(r.stage>watching.go.stage||!!r.wonAt)}:undefined;
+ // 回放卡顿（宗主 2026-12-15）：全屏的首领战画面和外面这一页在同一个主线程上。画面打开时它自己走表（实时 0.25 秒、回放不用表），
+ // 下面被盖住的这一页只每 5 秒跟一次；没开画面时有人在打每秒一次，没人打 30 秒一次。
+ const covered=!!(watching||spect||replay),now=useServerClock(r?.asOf??0,r?.live.length?(covered?5000:1000):30000);
  if(!view)return null;
  if(!r)return view.canStart||view.canStartJiuying?<section className="raid raid-off"><b>首领战</b><p className="pet-note">还没有开启。</p><OwnerStart open={open} busy={busy} defaults={view.defaults} jiuying={view.canStartJiuying?view.jiuyingDefaults:null} kunlun={view.canStart}/></section>:null;
  const owner=battle.owner,proj=projected(r,now),on=r.on&&now<r.endAt&&!(proj.fell&&r.stage===r.bosses.length-1);
  const fighting=!!mine&&now<timelineOf(mine as RaidGo).end&&!proj.fell;
- const box=watching?<RaidStage key={watching.go.id} go={watching.go} raid={watching.raid} live now={now} after={after} onClose={()=>setClosed(c=>[...c,watching.go.id])}/>
-  :spect?<RaidStage key={'w'+spect.go.id} go={spect.go} raid={spect.raid} live watch={spect.go.name} now={now} onClose={()=>setSpect(null)}/>
-  :replay?<RaidStage key={'r'+replay.id} go={replay} raid={r} now={now} onClose={()=>setReplay(null)}/>:null;
+ const box=watching?<RaidStage key={watching.go.id} go={watching.go} raid={watching.raid} live after={after} onClose={()=>setClosed(c=>[...c,watching.go.id])}/>
+  :spect?<RaidStage key={'w'+spect.go.id} go={spect.go} raid={spect.raid} live watch={spect.go.name} onClose={()=>setSpect(null)}/>
+  :replay?<RaidStage key={'r'+replay.id} go={replay} raid={r} onClose={()=>setReplay(null)}/>:null;
  const jy=!!r.jiuying;
  return <section className={'raid'+(r.on?'':' raid-over')+(jy?' raid-jy':'')} aria-label="首领战">
   {r.on&&!r.wonAt&&<RaidFold label="活动说明" note={jy?'后羿除六害、九首、潮汐、羿弓、功勋和奖励':'来历、怎么出战、怎么共斗、怎么领奖'}><RaidStory raid={r}/></RaidFold>}
@@ -307,11 +309,17 @@ function JiuyingTune({raid:r,open,busy}:{raid:Raid;open:CardContext['open'];busy
 /** One go in the boss view. `live`: on the server's clock, the boss's 气血 being everyone's at that moment, and stopping
  * where the boss fell, whoever brought it down. Otherwise a replay of a finished go, as far as it counted. */
 /** `after`: one's own live go that the server has since settled, shown at its end with what it really did. */
-function RaidStage({go,raid:r,live,watch,now,after,onClose}:{go:Live|Log;raid:Raid;live?:boolean;/** 宗主观战: whose go this is; 「退出观战」 any time */watch?:string;now:number;after?:{dealt:number|null;won:boolean;fellByOther:boolean};onClose:()=>void}){
+type StageProps={go:Live|Log;raid:Raid;live?:boolean;/** 宗主观战: whose go this is; 「退出观战」 any time */watch?:string;after?:{dealt:number|null;won:boolean;fellByOther:boolean};onClose:()=>void};
+/** 外面那一页重画时画面不跟着重画：只看这几样有没有变。onClose 每次是新的箭头函数，但同一个画面（key 是这一场的编号）关的总是同一场。 */
+const sameStage=(a:StageProps,b:StageProps)=>a.go===b.go&&a.raid===b.raid&&a.live===b.live&&a.watch===b.watch
+ &&a.after?.dealt===b.after?.dealt&&a.after?.won===b.after?.won&&a.after?.fellByOther===b.after?.fellByOther;
+const RaidStage=memo(function RaidStage({go,raid:r,live,watch,after,onClose}:StageProps){
+ const now=useServerClock(r.asOf,live?250:0);
  const ok=go.v<=raidRulesVersion,line=useMemo(()=>ok?timelineOf(go as RaidGo):null,[go,ok]);
  const frame=useRef<HTMLIFrameElement>(null),[ready,setReady]=useState(false),[flat,setFlat]=useState(false),[local,setLocal]=useState(0);
  const post=useCallback((m:unknown)=>frame.current?.contentWindow?.postMessage(m,location.origin),[]);
- const stageAt=go.stage,boss=r.bosses[stageAt],proj=live?projected(r,now):null;
+ // 每走一下表只算一次全宗气血，后面的伤害也用这一份
+ const stageAt=go.stage,boss=r.bosses[stageAt],proj=useMemo(()=>live?projected(r,now):null,[live,r,now]);
  // 射日没有血条（2026-12-15）：画面显示这一场自己的累计伤害，不按全宗的气血
  const endless=!!boss?.endless;
  // how far it has got: live by the clock (to where the boss fell, if it did), a replay by its own timer
@@ -341,7 +349,7 @@ function RaidStage({go,raid:r,live,watch,now,after,onClose}:{go:Live|Log;raid:Ra
   if(live&&proj&&!endless)post({type:'raid:boss',hp:proj.hp,...(go.escorts?.length?{escorts:proj.escorts}:{}),...(proj.fell&&proj.fell.goId!==go.id?{note:'被同门打倒了'}:{})});
   if(over)post({type:'raid:end',won:after?after.won:live?proj?.fell?.goId===go.id:!!(go as Log).won});
  },[ready,line,shown,over,live,proj?.hp]); // eslint-disable-line react-hooks/exhaustive-deps
- const step=shown>0&&line?line.steps[shown-1]:null,dealt=after?.dealt??(live?projectedDealt(r,go,now):go.dealt);
+ const step=shown>0&&line?line.steps[shown-1]:null,dealt=after?.dealt??(live&&proj?projectedDealt(go,now,proj):go.dealt);
  const fellBy=live&&proj?.fell&&r.stage===stageAt?proj.fell:null;
  // 宗主 2026-12-11: the fight fills the screen, no words over it and no way out until it is over; then only the result
 const head=after?.won?`打倒了${boss.name}！`:after?.fellByOther?`${boss.name}被同门打倒了`:fellBy?(fellBy.goId===go.id?`打倒了${boss.name}！`:`${boss.name}被同门打倒了`)
@@ -360,7 +368,7 @@ const src=`/lingchong/raid.html?v=3&boss=${bossModel(r,go)}&team=${go.team.map(f
    <button type="button" className="primary" onClick={onClose}>返回</button>
   </div>}
  </div>,host);
-}
+},sameStage);
 const noStore=()=>()=>{};
 /** 九婴活动的画面按首领真正的新灵宠编号加载模型（public/lingchong/pets 已有），占位灵宠只管数值；昆仑照旧用首领自己的 */
 function bossModel(r:Raid,go:Live|Log){const id=r.event==='jiuying'?r.bosses[go.stage]?.id:undefined;return id&&/^[a-z]+$/.test(id)?id:go.boss.kind}
@@ -378,8 +386,8 @@ function guardText(r:Raid){
  return `${g!==1?`，护法防御 ×${g}`:''}${lead&&lead.guard!==1?`，${lead.name}防御 ×${lead.guard}`:''}${r.atk!==1?`，球友灵宠攻击 ×${r.atk}`:''}`;
 }
 /** What one's own go has taken off the boss so far, on the clock. */
-function projectedDealt(r:Raid,go:Live|Log,t:number){
- const line=timelineOf(go as RaidGo),p=projected(r,t),until=p.fell&&p.fell.t<t?p.fell.t:t;
+function projectedDealt(go:Live|Log,t:number,p:ReturnType<typeof projected>){
+ const line=timelineOf(go as RaidGo),until=p.fell&&p.fell.t<t?p.fell.t:t;
  const due=line.events.filter(e=>e.t<=until);
  // 打在白泽身上的最多是它这一场开打时的气血；打在护法身上的另算
  return Math.min(go.boss.hp,due.reduce((n,e)=>n+Math.max(0,e.delta),0))+due.reduce((n,e)=>n+(e.esc??[]).reduce((m,x)=>m+Math.max(0,x),0),0);
