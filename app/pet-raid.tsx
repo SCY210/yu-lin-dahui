@@ -287,7 +287,7 @@ function OwnerTools({raid:r,boss,hp,open,busy}:{raid:Raid;boss:Raid['bosses'][nu
 /** 宗主改九婴活动的规则数字（petRaidEdit 的 tune）：只提交改过的；里程碑和各自的灵兽币用逗号隔开 */
 const tuneLabels:Record<string,string>={fengxiPer:'封豨：每多一人防御降多少',fengxiFloor:'封豨：防御最低',bindEvery:'修蛇：每几招缠一次',bindRescue:'修蛇：救出要打掉被缠灵宠气血上限的几倍',
  drain:'猰貐：吸血比例',frenzyAt:'猰貐：气血低于几成噬人',frenzyHit:'猰貐：噬人伤害倍数',frenzyTaken:'猰貐：噬人挨打倍数',shieldMinutes:'凿齿：举盾、挺矛各几分钟',shieldTaken:'凿齿：举盾时灵宠伤害倍数',spearCounter:'凿齿：挺矛反击比例',
- regrowMinutes:'九婴：几分钟没人斩头就长回一个',tideMult:'潮汐弱点倍数',bowNeed:'羿弓：几人蓄满',bowMinutes:'羿弓：窗口几分钟',bowMult:'羿弓：伤害倍数',edgeMax:'逆势加成最高几倍',roundCap:'每几回合首领放一次大招',roundHit:'大招打掉每只灵宠气血的几成（0.5 是一半）',featCount:'每日特攻：每天几种（0 关掉）',featAtk:'每日特攻：攻击倍数',featGuard:'每日特攻：防御倍数',
+ regrowMinutes:'九婴：几分钟没人斩头就长回一个',tideMult:'潮汐弱点倍数',bowNeed:'羿弓：几人蓄满',bowMinutes:'羿弓：窗口几分钟',bowMult:'羿弓：伤害倍数',edgeMax:'逆势加成最高几倍',roundCap:'每几回合首领放一次大招',roundHit:'大招打掉每只灵宠当前气血的几成（0.5 是一半）',featCount:'每日特攻：每天几种（0 关掉）',featAtk:'每日特攻：攻击倍数',featGuard:'每日特攻：防御倍数',
  meritBase:'功勋保底',meritPer:'功勋：伤害那一项的系数',meritPow:'功勋：伤害的几次方（0.5 是开根号，1 是按伤害）',dailyFull:'每天前几次全额功勋',dailyLate:'之后功勋倍数',milestones:'功勋里程碑（逗号隔开）',milestoneCoins:'各里程碑的灵兽币（逗号隔开）',
  stageCoins:'阶段奖励：每人灵兽币',stageEggs:'阶段奖励：每一害灵蛋几颗',lotteryMerit:'九婴灵蛋抽签：功勋门槛',sunLottery:'金乌灵蛋：另抽几颗'};
 function JiuyingTune({raid:r,open,busy}:{raid:Raid;open:CardContext['open'];busy:boolean}){

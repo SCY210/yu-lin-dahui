@@ -26,7 +26,7 @@ export type RaidBoss={kind:PetKind;name:string;level:number;max:number;hp:number
  /** 群攻: every this many of its moves hits every pet */aoe?:number;aoeName?:string};
 export type RaidFighter=DuelFighter;
 /** 一场出手里的首领：群攻（白泽、大风、九婴、金乌），和九婴活动的机制（pet-raid-events.ts RaidMech，2026-12-15） */
-export type RaidBossFighter=RaidFighter&{aoe?:number;aoeName?:string;mech?:RaidMech;/** 每几回合首领放一次大招（九婴活动，2026-12-15 宗主）：每只站着的灵宠掉气血上限的 roundHit */rounds?:number;roundHit?:number;/** 这一场能用九卷秘术（九婴活动，2026-12-15 宗主）；存在首领上，回放照这一场来 */scrolls?:true};
+export type RaidBossFighter=RaidFighter&{aoe?:number;aoeName?:string;mech?:RaidMech;/** 每几回合首领放一次大招（九婴活动，2026-12-15 宗主）：每只站着的灵宠掉当前气血的 roundHit */rounds?:number;roundHit?:number;/** 这一场能用九卷秘术（九婴活动，2026-12-15 宗主）；存在首领上，回放照这一场来 */scrolls?:true};
 /** One move, as the page shows it. `by` 0 is the team (`pet` which one), 1 the boss; `targets` the pets the boss hit. */
 export type RaidStep={plate?:DuelStep['plate'];n:number;round:number;by:0|1;pet:number;kind:DuelStep['kind']|'aoe';move?:string;name?:string;targets?:number[];
  hits?:DuelStep['hits'];heal?:number;burn?:number;note?:string;down?:number[];bossDown?:boolean;rise?:boolean;stunned?:boolean;foiled?:boolean;
@@ -211,13 +211,10 @@ export function raidFight(team:RaidFighter[],boss:RaidBossFighter,seed:number,bv
     move(1,choose(e,p,pick,bv,true).id);delete p.capLeft;
    }
   }
-  // 九婴活动（2026-12-15 宗主）：每 boss.rounds 回合，首领放一次大招，每只站着的灵宠掉气血上限的 roundHit（默认一半）
+  // 九婴活动（2026-12-15 宗主）：每 boss.rounds 回合，首领放一次大招，每只站着的灵宠掉当前气血的 roundHit（默认一半，向下取整，打不死）
   if(boss.rounds&&round%boss.rounds===0&&foe.hp>0&&standing().length){
-   const alive=standing(),hits=alive.map(t=>{const p=me.pets[t],d=Math.min(p.hp,Math.round(p.f.max*(boss.roundHit??0.5)));p.hp-=d;return {damage:d}});
-   const down=alive.filter(t=>me.pets[t].hp<=0);
-   for(const t of down){const p=me.pets[t];if(canRebirth(p.f,bv)&&!p.reborn){p.reborn=true;p.hp=Math.round(p.f.max*rebirthFor(p.f,bv));if(p.insight!==undefined)baizeRise(p,{},bv)}}
-   const fell=down.filter(t=>me.pets[t].hp<=0);
-   steps.push({n:steps.length,round,by:1,pet:0,kind:'aoe',move:'aoe',name:'怒极天倾',note:`第 ${round} 回合，首领放出大招，每只灵宠掉 ${Math.round((boss.roundHit??0.5)*100)}% 气血`,targets:alive,hits,...(fell.length?{down:fell}:{}),hp:hp()});
+   const alive=standing(),hits=alive.map(t=>{const p=me.pets[t],d=Math.min(p.hp-1,Math.floor(p.hp*(boss.roundHit??0.5)));p.hp-=d;return {damage:d}});
+   steps.push({n:steps.length,round,by:1,pet:0,kind:'aoe',move:'aoe',name:'怒极天倾',note:`第 ${round} 回合，首领放出大招，每只灵宠掉当前 ${Math.round((boss.roundHit??0.5)*100)}% 气血`,targets:alive,hits,hp:hp()});
   }
  }
  return {steps,rounds:round,team:me.pets.map(p=>p.hp),boss:foe.hp,won:foe.hp<=0,damage:start-foe.hp,...(withEscorts?{escorts:them.pets.slice(1).map(p=>p.hp)}:{})};

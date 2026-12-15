@@ -333,8 +333,8 @@ test('每个首领都有群攻；每次出手最多 20 回合，到了收兵；�
  delete r.bosses[0].aoe;delete r.bosses[0].aoeName;
  const go=hit(s,1);assert.equal(go.boss.aoe,4);assert.equal(go.boss.rounds,20);assert.equal(go.boss.roundHit,0.5);
  const tough=boss('fengxi',undefined,{rounds:2},100000000),res=raidFight(team(['fire','qing','water']),tough,7);
- // 每 2 回合放一次大招，每只站着的灵宠掉一半气血；不收兵，打到全队倒下
- const big=res.steps.filter(x=>x.name==='怒极天倾');assert.ok(big.length>=1);assert.ok(big.every(x=>x.round%2===0));
+ // 每 2 回合放一次大招，每只站着的灵宠掉当前一半气血（打不死）；不收兵，打到全队倒下
+ const big=res.steps.filter(x=>x.name==='怒极天倾');assert.ok(big.length>=1);assert.ok(big.every(x=>x.round%2===0&&!x.down));
  assert.ok(res.rounds>2,'不再到回合就收兵');assert.equal(res.team.filter(h=>h>0).length,0);
  assert.ok(!raidFight(team(['fire','qing','water']),boss('fengxi',undefined,{},100000000),7).steps.some(x=>x.name==='怒极天倾'),'昆仑和旧战报没有大招');
  petRaidEdit(s,acct(s,0),{bossHit:1.6},now+1);
