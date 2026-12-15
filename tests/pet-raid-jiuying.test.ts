@@ -5,10 +5,9 @@ import {emptyState,type State} from '../lib/domain/types';
 import {affinityFor} from '../lib/domain/pet-catalog';
 import {appendPetLedger,petCoinBalance} from '../lib/domain/treasure-ledger';
 import {kunlunEggOpen} from '../lib/domain/pets';
-import {petSlots} from '../lib/domain/pet-storage';
 import {advancePetRaid,advanceRaid,fengxiGuard,meritFloors,petRaidEdit,petRaidHit,petRaidStart,petRaidStop,petRaidView,raidDue,raidRanking,type PetRaid} from '../lib/domain/pet-raid';
 import {bossFighter,raidFight,raidProject,raidRulesVersion,raidTimeline,timelineOf,type RaidBossFighter,type RaidFighter} from '../lib/domain/pet-raid-rules';
-import {breathOf,edgeOf,headSegment,headsOf,jiuyingHeads,jiuyingKind,jiuyingStandIns,jiuyingStages,meritOf,raidClockAt,rosterPower,raidDay,regrowUntil,seedOf,teamPower,tideAt,tuneOf,weightedDraw,zaochiPhase} from '../lib/domain/pet-raid-events';
+import {breathOf,edgeByRank,headSegment,headsOf,jiuyingHeads,jiuyingKind,jiuyingStandIns,jiuyingStages,meritOf,raidClockAt,rosterPower,raidDay,regrowUntil,seedOf,teamPower,tideAt,tuneOf,weightedDraw,zaochiPhase} from '../lib/domain/pet-raid-events';
 import {petDefense,petMaxHp} from '../lib/domain/pet-battle-rules';
 
 // 凶水 · 九婴（docs/PET_RAID.md，2026-12-15 宗主）。新灵宠还没进图鉴，首领和灵蛋都是占位灵宠（jiuyingStandIns）。
@@ -190,7 +189,7 @@ test('凶水潮汐：每小时换一次弱点属性，和上一小时不同；�
 });
 
 test('羿弓：按参战人数蓄满（不按伤害），之后 10 分钟全员伤害 ×2；窗口里不再蓄，过了重新蓄',()=>{
- const s=fixture(8),r=start(s);petRaidEdit(s,acct(s,0),{tune:{bowNeed:3}},now);
+ const s=fixture(8),r=start(s);petRaidEdit(s,acct(s,0),{tune:{bowNeed:3,edgeMax:1}},now);
  const a=hit(s,1,now+1000),b=hit(s,2,now+2000);assert.ok(!a.bow&&!b.bow);assert.equal(r.bow!.by.length,2);
  const c=hit(s,3,now+3000);assert.equal(c.bow,true);assert.ok(c.team.every(x=>x.boost===2),'蓄满的这一场也算');
  assert.equal(s.audits.filter(x=>x.action==='petRaidBow').length,1);
@@ -199,21 +198,18 @@ test('羿弓：按参战人数蓄满（不按伤害），之后 10 分钟全员�
  const e=hit(s,5,now+11*minute);assert.ok(!e.bow);assert.ok(e.team.every(x=>x.boost===undefined));assert.deepEqual(r.bow!.by,['p5']);
 });
 
-test('逆势加成：本队强度对比全宗已参战队伍的中位数，弱队最多 ×3（2026-12-15 宗主从 ×5 降到 ×3），强队 ×1；存在这一场上',()=>{
- const s=fixture(4,i=>i===1?{level:90,stage:'ascend'}:{level:3,stage:'baby'}),r=start(s);
- const strong=hit(s,1,now);assert.equal(strong.edge,1,'还没人参战过');
- const weak=hit(s,2,now+1000);
- assert.ok(teamPower(strong.team)>teamPower(weak.team)*3);assert.equal(weak.edge,3,'最多 ×3');assert.ok(weak.team.every(x=>x.boost===3));
- advanceRaid(s,r,strong.end+1,'a0');heal(s,1);
- const again=hit(s,1,strong.end+2);assert.equal(again.edge,1,'强队 ×1');
- assert.equal(edgeOf(100,[200,300,400],5),3);assert.equal(edgeOf(100,[150],5),1.5);assert.equal(edgeOf(100,[],5),1);
+test('大羿加持按功勋名次（2026-12-15 宗主）：第 1 名没有，从第 2 名起越往后越高，还没上榜的按最后一名之后',()=>{
+ const s=fixture(4),r=start(s);
+ const first=hit(s,1,now);assert.equal(first.edge,1,'榜上没人，自己就是第 1');
+ advanceRaid(s,r,first.end+1,'a0');
+ const second=hit(s,2,first.end+2);assert.equal(second.edge,3,'还没上榜，排在最后');assert.ok(second.team.every(x=>x.boost===3));
+ advanceRaid(s,r,second.end+1,'a0');
+ const top=raidRanking(r)[0].playerId,other=top==='p1'?2:1,lead=top==='p1'?1:2;
+ assert.equal(petRaidView(s,acct(s,lead),second.end+2).raid!.jiuying!.mine.edgeNow,1,'第 1 名没有');
+ assert.equal(petRaidView(s,acct(s,other),second.end+2).raid!.jiuying!.mine.edgeNow,3,'最后一名最高');
+ assert.equal(edgeByRank(1,10,3),1);assert.equal(edgeByRank(10,10,3),3);assert.equal(edgeByRank(2,10,3),1.22);
+ assert.equal(edgeByRank(2,100,1.5),1.01,'第 2 名起至少有一点');assert.equal(edgeByRank(11,10,3),3);
  assert.equal(teamPower([{kind:'fire',stage:'adult',level:10}]),10);assert.equal(teamPower([{kind:'dragon',stage:'ascend',level:10}]),Math.round(10*1.4*1.2**4*10)/10,'红品 ×1.2⁴');
- assert.equal(petRaidView(s,acct(s,2),now+2000).raid!.jiuying!.mine.power,r.power!.p2);
- // 2026-12-15 宗主：看道友最强 6 只，不看这一次带几只；园里有强宠、只带一只弱的也蹭不到加持
- const p3=s.players.find(x=>x.id==='p3')!;
- p3.pets!.items.push(...s.players.find(x=>x.id==='p1')!.pets!.items.map(x=>({...x,id:'p3-'+x.id})));
- const lone=hit(s,3,now+3000,petSlots(p3.pets).bag.map(x=>x.id));assert.equal(lone.edge,1,'园里有强宠，实力照最强 6 只算');
- assert.equal(rosterPower([{kind:'fire',stage:'adult',level:10},{kind:'fire',stage:'adult',level:20}]),30);
  assert.equal(rosterPower(Array.from({length:8},(_,i)=>({kind:'fire',stage:'adult' as const,level:i+1}))),3+4+5+6+7+8,'只算最强 6 只');
 });
 

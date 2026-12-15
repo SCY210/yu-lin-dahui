@@ -124,6 +124,13 @@ export const rosterSize=6;
 export const rosterPower=(pets:readonly {kind:string;stage:FightStage;level:number}[])=>teamPower([...pets].sort((a,b)=>petPower(b)-petPower(a)).slice(0,rosterSize));
 export function median(xs:readonly number[]){const ys=[...xs].sort((a,b)=>a-b),m=ys.length>>1;return !ys.length?0:ys.length%2?ys[m]:(ys[m-1]+ys[m])/2}
 /** 逆势加成：全宗已参战队伍（每人最近一队，不含自己）强度的中位数 ÷ 本队强度，1–edgeMax 倍，按一位小数；没人参战过是 1 */
+/** 羿之慈心按功勋名次（2026-12-15 宗主：第 1 名没有，从第 2 名起有，越往后越高，最后一名 edgeMax 倍，人人都有体验感）。
+ * rank 是自己的名次，last 是最后一名的名次（还没上榜的排在最后一名之后）；按两位小数，第 2 名起至少 1.01。 */
+export function edgeByRank(rank:number,last:number,edgeMax:number){
+ if(rank<=1||last<=1||edgeMax<=1)return 1;
+ const x=1+(edgeMax-1)*Math.min(1,(rank-1)/(last-1));
+ return Math.min(edgeMax,Math.max(1.01,Math.round(x*100)/100));
+}
 export function edgeOf(mine:number,others:readonly number[],edgeMax:number){
  if(!others.length||mine<=0)return 1;
  return Math.min(edgeMax,Math.max(1,Math.round(median(others)/mine*10)/10));
