@@ -7,7 +7,7 @@ import {appendPetLedger,petCoinBalance} from '../lib/domain/treasure-ledger';
 import {kunlunEggOpen} from '../lib/domain/pets';
 import {advancePetRaid,advanceRaid,fengxiGuard,petRaidEdit,petRaidHit,petRaidStart,petRaidStop,petRaidView,raidDue,raidRanking,type PetRaid} from '../lib/domain/pet-raid';
 import {bossFighter,raidFight,raidProject,raidRulesVersion,raidTimeline,timelineOf,type RaidBossFighter,type RaidFighter} from '../lib/domain/pet-raid-rules';
-import {breathOf,edgeOf,headSegment,headsOf,jiuyingHeads,jiuyingKind,jiuyingStandIns,jiuyingStages,meritOf,raidClockAt,raidDay,regrowUntil,seedOf,teamPower,tideAt,tuneOf,weightedDraw,zaochiPhase} from '../lib/domain/pet-raid-events';
+import {breathOf,edgeOf,headSegment,headsOf,jiuyingHeads,jiuyingKind,jiuyingStandIns,jiuyingStages,meritOf,raidClockAt,rosterPower,raidDay,regrowUntil,seedOf,teamPower,tideAt,tuneOf,weightedDraw,zaochiPhase} from '../lib/domain/pet-raid-events';
 import {petDefense,petMaxHp} from '../lib/domain/pet-battle-rules';
 
 // 凶水 · 九婴（docs/PET_RAID.md，2026-12-15 宗主）。新灵宠还没进图鉴，首领和灵蛋都是占位灵宠（jiuyingStandIns）。
@@ -208,6 +208,12 @@ test('逆势加成：本队强度对比全宗已参战队伍的中位数，弱�
  assert.equal(edgeOf(100,[200,300,400],5),3);assert.equal(edgeOf(100,[150],5),1.5);assert.equal(edgeOf(100,[],5),1);
  assert.equal(teamPower([{kind:'fire',stage:'adult',level:10}]),10);assert.equal(teamPower([{kind:'dragon',stage:'ascend',level:10}]),Math.round(10*1.4*1.2**4*10)/10,'红品 ×1.2⁴');
  assert.equal(petRaidView(s,acct(s,2),now+2000).raid!.jiuying!.mine.power,r.power!.p2);
+ // 2026-12-15 宗主：看道友最强 6 只，不看这一次带几只；园里有强宠、只带一只弱的也蹭不到加持
+ const p3=s.players.find(x=>x.id==='p3')!;
+ p3.pets!.items.push(...s.players.find(x=>x.id==='p1')!.pets!.items.map(x=>({...x,id:'p3-'+x.id})));
+ const lone=hit(s,3,now+3000);assert.equal(lone.edge,1,'只带一只弱的，实力照园里最强的算');
+ assert.equal(rosterPower([{kind:'fire',stage:'adult',level:10},{kind:'fire',stage:'adult',level:20}]),30);
+ assert.equal(rosterPower(Array.from({length:8},(_,i)=>({kind:'fire',stage:'adult' as const,level:i+1}))),3+4+5+6+7+8,'只算最强 6 只');
 });
 
 test('功勋：500 + 40×√(加成后伤害)，排名按功勋；每人每天（马德里日界线）前 8 次全额，之后减半',()=>{
@@ -295,7 +301,7 @@ test('页面数据：机制状态、潮汐、羿弓、九首、功勋和里程�
  assert.equal(v.event,'jiuying');assert.equal(v.eventName,'凶水 · 九婴');
  assert.equal(j.tide.element,tideAt(r.seed!,r.at,now+2000).element);assert.equal(j.bow.charge,2);assert.equal(j.bow.need,8);
  assert.equal(j.fengxi.players,2);assert.equal(j.heads!.alive,9);assert.equal(j.heads!.list.length,9);assert.equal(j.zaochi,null);
- assert.equal(j.mine.merit,0);assert.equal(j.mine.milestones[0].egg,jiuyingKind('tiangou'));assert.equal(j.mine.power,null);
+ assert.equal(j.mine.merit,0);assert.equal(j.mine.milestones[0].egg,jiuyingKind('tiangou'));assert.equal(typeof j.mine.power,'number','实力按自己最强 6 只，没出手也有');
  assert.equal(typeof j.median,'number');assert.ok(!JSON.stringify(j).includes('"p1":'),'不按人给强度');
  assert.deepEqual(jiuyingStages.map(x=>x.id),['fengxi','dafeng','xiushe','yayu','zaochi','jiuying','jinwu']);
  assert.ok(seedOf(1,'a')!==seedOf(1,'b'));

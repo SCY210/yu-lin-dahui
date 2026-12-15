@@ -119,6 +119,9 @@ export function petPower(f:{kind:string;stage:FightStage;level:number}){
  return Math.max(1,f.level)*powerStage[f.stage]*1.2**Math.max(0,g);
 }
 export const teamPower=(team:readonly {kind:string;stage:FightStage;level:number}[])=>Math.round(team.reduce((n,f)=>n+petPower(f),0)*10)/10;
+/** 道友的实力（羿之慈心用，2026-12-15 宗主：只带一只灵宠就被当成弱队、蹭到加持）：自己最强 rosterSize 只灵宠的强度之和，不看这一次带了几只 */
+export const rosterSize=6;
+export const rosterPower=(pets:readonly {kind:string;stage:FightStage;level:number}[])=>teamPower([...pets].sort((a,b)=>petPower(b)-petPower(a)).slice(0,rosterSize));
 export function median(xs:readonly number[]){const ys=[...xs].sort((a,b)=>a-b),m=ys.length>>1;return !ys.length?0:ys.length%2?ys[m]:(ys[m-1]+ys[m])/2}
 /** 逆势加成：全宗已参战队伍（每人最近一队，不含自己）强度的中位数 ÷ 本队强度，1–edgeMax 倍，按一位小数；没人参战过是 1 */
 export function edgeOf(mine:number,others:readonly number[],edgeMax:number){

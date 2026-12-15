@@ -1,7 +1,6 @@
 'use client';
 import type {CSSProperties} from 'react';
-import {breathOf,edgeOf,headsOf,teamPower} from '../lib/domain/pet-raid-events';
-import type {FightStage} from '../lib/domain/pet-battle-rules';
+import {breathOf,edgeOf,headsOf} from '../lib/domain/pet-raid-events';
 import {petInfo} from '../lib/domain/pet-catalog';
 import {PetMark} from './pet-mark';
 import type {RaidStoryRaid as Raid} from './raid-story';
@@ -137,11 +136,12 @@ export function JiuyingMerit({raid:r}:{raid:Raid}){
  </div>;
 }
 /** 出手前：这一队的逆势加成预估（按全宗其他参战队伍强度的中位数，服务器开打时照这个算；别人的强度不显示） */
-export function EdgeEstimate({raid:r,team}:{raid:Raid;team:readonly {kind:string;stage:string;level?:number}[]}){
- const j=r.jiuying as Jiuying;if(!team.length)return null;
- const power=teamPower(team.map(p=>({kind:p.kind,stage:p.stage as FightStage,level:p.level??1}))),edge=edgeOf(power,j.median>0?[j.median]:[],j.tune.edgeMax);
+/** 羿之慈心看道友自己最强 6 只灵宠的实力，不看这一次带几只（2026-12-15） */
+export function EdgeEstimate({raid:r,team}:{raid:Raid;team:readonly unknown[]}){
+ const j=r.jiuying as Jiuying;if(!team.length||!j.mine.power)return null;
+ const edge=edgeOf(j.mine.power,j.median>0?[j.median]:[],j.tune.edgeMax);
  if(edge<=1)return null;
- return <p className="jy-edge up">这一队有大羿加持 <strong>×{edge}</strong><small>大羿怜惜势弱的道友，暗中相助</small></p>;
+ return <p className="jy-edge up">这一次出手有大羿加持 <strong>×{edge}</strong><small>大羿怜惜势弱的道友，暗中相助</small></p>;
 }
 
 /** 阶段奖励、射日伤害榜和结算抽签 */

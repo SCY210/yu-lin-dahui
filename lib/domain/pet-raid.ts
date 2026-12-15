@@ -10,9 +10,9 @@ import {battleSide,fightStage,hpRate,isWounded,petHp,raidBuffOn,setFight} from '
 import {withoutScrolls} from './pet-practice-books';
 import {battleBuffs,battleRulesVersion,sortieShare,woundHealAt} from './pet-battle-rules';
 import {bossFighter,raidLeadRanks,raidPrizes,raidTeamLimit,raidRewardOf,rewardCoins,rewardEgg,leadRanks,type RaidReward,raidQueue,raidRulesVersion,timelineOf,escortsAfter,type RaidEvent,type RaidBoss,type RaidBossFighter,type RaidFighter} from './pet-raid-rules';
-import {breathOf,edgeOf,featuredDraw,headsOf,jiuyingDefaults,jiuyingHeads,jiuyingKind,jiuyingLeadIndex,jiuyingStages,median,meritOf,raidDay,raidEventIds,raidEvents,regrowUntil,seedOf,stageStartOf,teamPower,tideAt,tuneOf,weightedDraw,zaochiPhase,type JiuyingTune,type RaidMech,type RaidMechKind,type RaidRole} from './pet-raid-events';
+import {breathOf,edgeOf,featuredDraw,headsOf,jiuyingDefaults,jiuyingHeads,jiuyingKind,jiuyingLeadIndex,jiuyingStages,median,meritOf,rosterPower,raidDay,raidEventIds,raidEvents,regrowUntil,seedOf,stageStartOf,tideAt,tuneOf,weightedDraw,zaochiPhase,type JiuyingTune,type RaidMech,type RaidMechKind,type RaidRole} from './pet-raid-events';
 import {seededRandom} from './pet-battle-rules';
-import {isXiongshuiPet,petInfo,type PetKind} from './pet-catalog';
+import {isXiongshuiPet,petInfo,petLevelOf,type PetKind} from './pet-catalog';
 import {isClubOwner} from './ownership';
 import {fail,type Account,type State} from './types';
 
@@ -254,6 +254,12 @@ export function fengxiGuard(r:PetRaid){
 }
 /** 这一场出手开打时，现在这一关首领带的机制（存在这一场的首领上，回放照这一场来） */
 /** 每日特攻（2026-12-15 宗主）：从宗里有人孵出来的种类里抽（谱尼和凶水八宠不算），当天第一次用到时存进这一场，之后不变 */
+/** 羿之慈心看道友的实力：孵出来的灵宠（不含谱尼）里最强 6 只，不看这一次带几只；全宗其他参战道友也照他们现在的实力算 */
+function playerPower(s:State,id:string){
+ const p=s.players.find(x=>x.id===id);
+ return rosterPower((p?.pets?.items??[]).filter(x=>x.hatchedAt&&x.kind!=='puni').flatMap(x=>{const stage=fightStage(x);return stage?[{kind:x.kind,stage,level:petLevelOf(x)}]:[]}));
+}
+const othersPower=(s:State,r:PetRaid,me:string)=>Object.keys(r.power??{}).filter(id=>id!==me).map(id=>playerPower(s,id)).filter(x=>x>0);
 function featuredFor(s:State,r:PetRaid,now:number,keep:boolean){
  const day=raidDay(now),got=r.featured?.[day];if(got)return got;
  const pool=[...new Set(s.players.filter(p=>p.enabled).flatMap(p=>(p.pets?.items??[]).filter(x=>x.hatchedAt).map(x=>x.kind as string)))].filter(k=>k!=='puni'&&!isXiongshuiPet(k));
@@ -379,7 +385,7 @@ export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=
  // 九婴活动（2026-12-15）：逆势加成（本队强度对比全宗已参战队伍的中位数，1–5 倍）、羿弓 ×2、当天第几次（功勋全额还是减半）
  let extra:Pick<RaidLog,'edge'|'power'|'full'|'bow'|'feat'>={},bow:'on'|'off'|'fired'='off';
  if(jy){
-  const t=tuneOf(r),power=teamPower(sides),edge=edgeOf(power,Object.entries(r.power??{}).filter(([id])=>id!==p.id).map(([,x])=>x),t.edgeMax);
+  const t=tuneOf(r),power=playerPower(s,p.id),edge=edgeOf(power,othersPower(s,r,p.id),t.edgeMax);
   bow=bowFor(r,p.id,now,t);
   const day=raidDay(now),d=r.daily?.[p.id],n=d?.day===day?d.n+1:1;(r.daily??={})[p.id]={day,n};(r.power??={})[p.id]=power;
   atk*=edge*(bow==='off'?1:t.bowMult);
@@ -512,10 +518,10 @@ export function petRaidView(s:State,a:Account,now:number){
   board:ranking.slice(0,10).map(named),me:me??null,players:ranking.length,hits:Object.values(r.damage).reduce((n,x)=>n+x.hits,0),
   feed:r.feed.slice(0,12).map(named),live:r.live.map(go),mine:r.live.find(x=>x.playerId===a.playerId)?.id??null,last:r.logs[a.playerId]??null,
   wonAt:r.wonAt??null,stoppedAt:r.stoppedAt??null,prizes:r.prizes?.map(named)??null,myPrize:r.prizes?.find(x=>x.playerId===a.playerId)??null,
-  excludedMe:!!r.excluded?.includes(a.playerId),entrants,jiuying:jy?jiuyingView(r,a.playerId,now,names,featuredFor(s,r,now,false)):null}};
+  excludedMe:!!r.excluded?.includes(a.playerId),entrants,jiuying:jy?jiuyingView(r,a.playerId,now,names,featuredFor(s,r,now,false),playerPower(s,a.playerId),median(othersPower(s,r,a.playerId))):null}};
 }
 /** 九婴活动页面要的（2026-12-15）：各关机制此刻的状态、潮汐、羿弓、九首、功勋和里程碑、阶段奖励、射日排行和结算抽签。别人的队伍强度只给中位数。 */
-function jiuyingView(r:PetRaid,me:string,now:number,names:Map<string,string>,featured:string[]){
+function jiuyingView(r:PetRaid,me:string,now:number,names:Map<string,string>,featured:string[],myPower:number,others:number){
  const t=tuneOf(r),seed=r.seed??0,b=r.bosses[r.stage],tide=tideAt(seed,r.at,now),named=<T extends {playerId:string}>(x:T)=>({...x,name:names.get(x.playerId)??''});
  const lastBow=r.bow?.fired[r.bow.fired.length-1],bowOn=!!lastBow&&now<lastBow.until;
  const lead=r.bosses[jiuyingLeadIndex],heads=jiuyingHeads(seed),alive=lead?headsOf(lead.hp,lead.max):0;
@@ -531,10 +537,10 @@ function jiuyingView(r:PetRaid,me:string,now:number,names:Map<string,string>,fea
   zaochi:z?{phase:z.phase,next:z.next,shieldTaken:t.shieldTaken,spearCounter:t.spearCounter}:null,
   heads:lead?{alive,total:heads.length,list:heads,breath:breathOf(heads,alive),down:lead.downAt!==undefined,regrowAt:leadNow&&lead.hp<lead.max?r.jy!.mark+t.regrowMinutes*60000*(Math.floor(Math.max(0,now-r.jy!.mark)/(t.regrowMinutes*60000))+1):null}:null,
   /** 手机按时间算气血用（pet-raid-rules.ts raidProject 的 regrow） */regrow:leadNow?{mark:r.jy!.mark,minutes:t.regrowMinutes}:null,
-  mine:{merit:r.merit?.[me]?.m??0,today,dailyFull:t.dailyFull,dailyLate:t.dailyLate,edge:r.logs[me]?.edge??null,power:r.power?.[me]??null,
+  mine:{merit:r.merit?.[me]?.m??0,today,dailyFull:t.dailyFull,dailyLate:t.dailyLate,edge:r.logs[me]?.edge??null,power:myPower,
    milestones:t.milestones.map((at,i)=>({at,coins:t.milestoneCoins[i]??0,egg:i===0?jiuyingKind('tiangou'):null,got:i<got}))},
-  /** 全宗其他道友最近一队强度的中位数（不含自己，和开打时 edgeOf 用的一样），页面只拿来估自己的逆势加成 */
-  median:median(Object.entries(r.power??{}).filter(([id])=>id!==me).map(([,x])=>x)),
+  /** 全宗其他参战道友实力（最强 6 只）的中位数（不含自己，和开打时 edgeOf 用的一样），页面只拿来估自己的加持 */
+  median:others,
   stageRewards:(r.stageRewards??[]).map(x=>({stage:x.stage,name:r.bosses[x.stage]?.name??'',at:x.at,coins:x.coins,players:x.players.length,mine:x.players.includes(me),eggs:x.eggs.map(named)})),
   sun:{board:sun.slice(0,10).map(named),me:mySun??null},
   lottery:(r.lottery??[]).map(named)};
