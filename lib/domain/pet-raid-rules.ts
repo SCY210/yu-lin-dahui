@@ -1,9 +1,11 @@
 import {finishWorry} from './pet-feifei';
 import {applyDuelMove,duelHit,startDuel,type DuelFighter,type DuelState,type DuelStep} from './pet-duel-rules';
-import {arceusOpeningSince,openingArceusPlate,baizeRise,canRebirth,battleRulesVersion,choose,petDefense,petMaxHp,rebirthFor,seededRandom,type Fighter,type FightStage} from './pet-battle-rules';
+import {arceusOpeningSince,openingArceusPlate,baizeRise,canRebirth,battleRulesVersion,choose,petDefense,petMaxHp,rebirthFor,seededRandom,strikeElements,type Fighter,type FightStage} from './pet-battle-rules';
+import {breathEdge,breathOf,headsOf,regrowUntil,type HeadElement,type RaidMech} from './pet-raid-events';
 /** How much harder the boss hits in a round: 狂暴 from round raidEnrage.from on. */
 export const rageOf=(round:number)=>round>=raidEnrage.from?raidEnrage.per*(round-raidEnrage.from+1):0;
 import type {PetKind} from './pet-catalog';
+import {xiongshuiBossKit} from './pet-xiongshui';
 
 /** 首领战 (docs/PET_RAID.md, 2026-12-11 宗主): a member's whole team, every pet on the field at once, against one boss
  * whose 气血 the whole club shares. Pure and deterministic like the other fights: the server runs raidFight once with a
@@ -11,8 +13,9 @@ import type {PetKind} from './pet-catalog';
  * driven one pet at a time: each round every pet still standing moves in order of speed, the boss among them. No round
  * limit: from round `enrage.from` the boss hits harder every round (狂暴), so every fight ends. 白泽 hits the whole team
  * every few of its moves (群攻). */
-/** 2: 白泽带三护法（RaidGo.escorts）；1 的回放照旧，页面认得比它旧的 */
-export const raidRulesVersion=2;
+/** 2: 白泽带三护法（RaidGo.escorts）；1 的回放照旧，页面认得比它旧的。
+ * 3（2026-12-15 宗主）：活动可选，凶水 · 九婴的首领机制存在每一场的首领上（`mech`）；没有 mech 的（昆仑）和 2 一模一样。 */
+export const raidRulesVersion=3;
 export const raidEnrage={from:30,per:0.1} as const;
 /** A safety net only: with 狂暴 no fight gets anywhere near it. */
 export const raidRoundCap=400;
@@ -22,6 +25,8 @@ export const raidTeamLimit=6;
 export type RaidBoss={kind:PetKind;name:string;level:number;max:number;hp:number;/** its hits ×this */boost:number;/** its defence ×this */guard:number;
  /** 群攻: every this many of its moves hits every pet */aoe?:number;aoeName?:string};
 export type RaidFighter=DuelFighter;
+/** 一场出手里的首领：群攻（白泽、大风、九婴、金乌），和九婴活动的机制（pet-raid-events.ts RaidMech，2026-12-15） */
+export type RaidBossFighter=RaidFighter&{aoe?:number;aoeName?:string;mech?:RaidMech};
 /** One move, as the page shows it. `by` 0 is the team (`pet` which one), 1 the boss; `targets` the pets the boss hit. */
 export type RaidStep={plate?:DuelStep['plate'];n:number;round:number;by:0|1;pet:number;kind:DuelStep['kind']|'aoe';move?:string;name?:string;targets?:number[];
  hits?:DuelStep['hits'];heal?:number;burn?:number;note?:string;down?:number[];bossDown?:boolean;rise?:boolean;stunned?:boolean;foiled?:boolean;
@@ -33,8 +38,9 @@ export type RaidResult={steps:RaidStep[];rounds:number;team:number[];boss:number
  * (灼烧, 回血) count from an ordinary body (bulk, pet-battle-rules.ts bodyOf). */
 /** 首领战专属招式（2026-12-11 宗主）：小雪（踏雪灵豹）带满级秘术「玄冰封」（伤害 ×2.5，冰封被打的那只灵宠一回合；几率 iceOdds 90%，宗主嫌满级的 80% 低），
  * 换掉雪崩连爪。从下一场出手起生效；已经开打的那一场照开打时的打完（每一场存着开打时的首领）。 */
+/** 凶水七位首领（2026-12-15）各带自己的四招（lib/domain/pet-xiongshui.ts xiongshuiBossKit）。 */
 export const raidBossKit:Partial<Record<PetKind,Pick<Fighter,'arts'|'skills'|'moves'>&{iceOdds?:number}>>={
- leopard:{arts:['xuanbing'],skills:{xuanbing:5},moves:['swipe','rend','crouch','xuanbing'],iceOdds:0.9}};
+ leopard:{arts:['xuanbing'],skills:{xuanbing:5},moves:['swipe','rend','crouch','xuanbing'],iceOdds:0.9},...xiongshuiBossKit as Partial<Record<PetKind,Pick<Fighter,'arts'|'skills'|'moves'>>>};
 export function bossFighter(b:Pick<RaidBoss,'kind'|'name'|'level'|'max'|'hp'|'boost'|'guard'>):RaidFighter{
  const stage:FightStage='ascend',body=petMaxHp(b.kind,stage,b.level),kit=raidBossKit[b.kind];
  return {kind:b.kind,stage,level:b.level,hp:Math.max(0,b.hp),max:b.max,defense:petDefense(b.kind,stage,b.level)*b.guard,boost:b.boost,bulk:b.max/body,petId:'boss',name:b.name,
@@ -56,15 +62,20 @@ export const raidRewardOf=(r:{reward?:RaidReward}):RaidReward=>r.reward?{...r.re
 export const rewardCoins=(w:RaidReward,rank:number)=>w.coins[rank-1]??w.rest;
 const inRanks=([lo,hi]:readonly [number,number],rank:number)=>lo>0&&rank>=lo&&rank<=hi;
 export const rewardEgg=(w:RaidReward,rank:number)=>inRanks(leadRanks(w),rank)?'lead':inRanks(w.eggs,rank)?'guardian':null;
+/** 一场里机制的状态：大风打乱后的速度、修蛇缠住的灵宠、猰貐进没进噬人、九婴的头和这一口吐息的属性 */
+type MechState={gust?:Map<number,number>;bound?:{pet:number;need:number;got:number};frenzied?:boolean;heads?:readonly HeadElement[];breath?:HeadElement;teamBefore?:number[]};
+const mechState=(m?:RaidMech):MechState=>m?.heads?{heads:m.heads}:{};
 /** how much one boss move may still take from this pet: all but 1 while it has half its 气血 or more */
 const capOf=(p:{hp:number;f:{max:number}})=>p.hp>=p.f.max*raidSurvive?p.hp-1:undefined;
-export function raidFight(team:RaidFighter[],boss:RaidFighter&{aoe?:number;aoeName?:string},seed:number,bv:number=battleRulesVersion,escorts:readonly RaidFighter[]=[]):RaidResult{
+export function raidFight(team:RaidFighter[],boss:RaidBossFighter,seed:number,bv:number=battleRulesVersion,escorts:readonly RaidFighter[]=[]):RaidResult{
  // 白泽带三护法（2026-12-11 宗主）: the boss's side is the boss (0) and its escorts (1…), all on the field at once
  const st:DuelState=startDuel([{playerId:'team',pets:team},{playerId:'boss',pets:[boss,...escorts]}],seed,bv,{raid:true});
  const pick=seededRandom((seed^0x9e3779b9)>>>0),me=st.sides[0],them=st.sides[1],foe=them.pets[0],start=foe.hp,steps:RaidStep[]=[],withEscorts=escorts.length>0;
  // the boss never gets back up (白泽's 瑞兽重生 is for members' pets): its 气血 is the whole club's, and a fall ends the raid stage
  foe.reborn=true;
  const baseBoost=them.pets.map(p=>p.f.boost??1);let round=0,bossMoves=0;
+ // 凶水 · 九婴（2026-12-15 宗主）：首领身上带的机制；昆仑没有，下面照旧
+ const mech=boss.mech,M=mechState(mech);
  const hp=()=>({team:me.pets.map(p=>p.hp),boss:foe.hp,...(withEscorts?{escorts:them.pets.slice(1).map(p=>p.hp)}:{})});
  const standing=()=>me.pets.map((p,k)=>p.hp>0?k:-1).filter(k=>k>=0);
  const foesUp=()=>them.pets.map((p,k)=>p.hp>0?k:-1).filter(k=>k>=0);
@@ -83,6 +94,68 @@ export function raidFight(team:RaidFighter[],boss:RaidFighter&{aoe?:number;aoeNa
  // one move through the 约战 engine: no move limit, no waiting for a replacement
  const move=(i:0|1,skill:string)=>{st.end=undefined;st.replace=undefined;st.turn=i;st.sides[i].moves=0;
   for(const x of applyDuelMove(st,i,{type:'skill',skill:skill as never}))push(x)};
+ // —— 凶水 · 九婴的首领机制（pet-raid-events.ts，2026-12-15 宗主）。只在 mech 有时走到，昆仑一步不变 ——
+ const last=()=>steps[steps.length-1];
+ const addNote=(x:RaidStep,note:string)=>{x.note=[x.note,note].filter(Boolean).join('，')};
+ const fall=(t:number)=>{const p=me.pets[t];if(p.hp>0)return;if(canRebirth(p.f,bv)&&!p.reborn){p.reborn=true;p.hp=Math.round(p.f.max*rebirthFor(p.f,bv));if(p.insight!==undefined)baizeRise(p,{},bv)}};
+ const frenzy=()=>!!mech?.frenzyAt&&foe.hp>0&&foe.hp<foe.f.max*mech.frenzyAt;
+ /** 修蛇缠住的灵宠轮到时动不了；它倒下就松开，同伴都倒下了它自己挣脱 */
+ const bindTurn=(k:number)=>{
+  const b=M.bound;if(!b)return false;
+  if(me.pets[b.pet].hp<=0){M.bound=undefined;return false}
+  if(standing().every(x=>x===b.pet)){M.bound=undefined;steps.push({n:steps.length,round,by:0,pet:b.pet,kind:'passive',name:'挣脱缠绕',note:'同伴都倒下了，自己挣脱',hp:hp()});return false}
+  if(k!==b.pet)return false;
+  steps.push({n:steps.length,round,by:0,pet:k,kind:'skip',stunned:true,note:'被缠住，动弹不得',hp:hp()});return true;
+ };
+ /** 灵宠出一招：潮汐弱点 ×tideMult、猰貐噬人时挨打 ×frenzyTaken、凿齿举盾时 ×shieldTaken；之后救缠住的同伴、吃挺矛反击、斩九婴的头 */
+ const petMove=(k:number,id:string)=>{
+  const p=me.pets[k],base=p.f.boost,before=foe.hp,heads=M.heads?headsOf(foe.hp,foe.f.max):0;
+  const tide=!!mech!.tide&&!!mech!.tideMult&&strikeElements(p,id as never,bv).includes(mech!.tide);
+  let mult=tide?mech!.tideMult!:1;
+  if(frenzy()&&mech!.frenzyTaken)mult*=mech!.frenzyTaken;
+  if(mech!.phase==='shield'&&mech!.shieldTaken!==undefined)mult*=mech!.shieldTaken;
+  if(mult!==1)p.f={...p.f,boost:(base??1)*mult};
+  const from=steps.length;move(0,id);
+  if(mult!==1)p.f={...p.f,boost:base};
+  const took=Math.max(0,before-foe.hp);
+  if(tide&&steps.length>from)addNote(steps[from],`潮汐弱点${mech!.tide}，伤害 ×${mech!.tideMult}`);
+  if(M.heads&&foe.hp>0){const now=headsOf(foe.hp,foe.f.max);if(now<heads)addNote(last(),`斩下 ${heads-now} 首，还剩 ${now} 首`)}
+  if(mech!.frenzyAt&&!M.frenzied&&frenzy()){M.frenzied=true;steps.push({n:steps.length,round,by:1,pet:0,kind:'passive',name:'噬人',note:'气血不到一半，凶性大发',hp:hp()})}
+  const b=M.bound;
+  if(b&&k!==b.pet&&took>0){b.got+=took;if(b.got>=b.need){M.bound=undefined;steps.push({n:steps.length,round,by:0,pet:b.pet,kind:'passive',name:'挣脱缠绕',note:'被同伴救了出来',hp:hp()})}}
+  if(mech!.phase==='spear'&&mech!.spearCounter&&took>0&&p.hp>0&&foe.hp>0){
+   const cap=capOf(p),c=Math.min(Math.round(took*mech!.spearCounter),cap??Infinity);
+   if(c>0){p.hp=Math.max(0,p.hp-c);fall(k);
+    steps.push({n:steps.length,round,by:1,pet:0,kind:'passive',name:'挺矛反击',targets:[k],hits:[{damage:c}],...(p.hp<=0?{down:[k]}:{}),hp:hp()})}
+  }
+ };
+ /** 首领这一招前：修蛇每 bindEvery 招改成缠住一只灵宠（这一招不打人）；猰貐噬人时伤害更高 */
+ const bossMech=(alive:number[])=>{
+  if(mech!.frenzyHit)foe.f={...foe.f,boost:baseBoost[0]*(1+rageOf(round))*(frenzy()?mech!.frenzyHit:1)};
+  if(mech!.bindEvery&&!M.bound&&!foe.stunned&&alive.length>=2&&bossMoves%mech!.bindEvery===0){
+   const t=alive[Math.floor(pick()*alive.length)];
+   M.bound={pet:t,need:Math.max(1,Math.round(me.pets[t].f.max*(mech!.bindRescue??0.5))),got:0};
+   steps.push({n:steps.length,round,by:1,pet:0,kind:'passive',name:'缠绕',targets:[t],note:'缠住了一只灵宠',hp:hp()});
+   return true;
+  }
+  if(M.heads)M.breath=breathOf(M.heads,headsOf(foe.hp,foe.f.max));
+  M.teamBefore=me.pets.map(p=>p.hp);
+  return false;
+ };
+ /** 首领这一招后：大风的摧屋狂风打乱我方出手顺序（把全队的速度随机换一遍，慢的不吃亏）；猰貐吸血 */
+ const afterBoss=(alive:number[])=>{
+  const x=last();
+  if(mech!.kind==='dafeng'&&x.kind==='aoe'&&boss.aoe&&bossMoves%boss.aoe===0){
+   const ks=standing(),speeds=ks.map(k=>me.pets[k].spd).sort((a,b)=>b-a),perm=[...ks];
+   for(let i=perm.length-1;i>0;i--){const j=Math.floor(pick()*(i+1));[perm[i],perm[j]]=[perm[j],perm[i]]}
+   M.gust=new Map(perm.map((k,i)=>[k,speeds[i]]));addNote(x,'我方出手顺序被打乱');
+  }
+  if(mech!.drain&&M.teamBefore&&foe.hp>0){
+   const lost=alive.reduce((n,t)=>n+Math.max(0,M.teamBefore![t]-me.pets[t].hp),0),heal=Math.min(foe.f.max-foe.hp,Math.round(lost*mech!.drain));
+   if(heal>0){foe.hp+=heal;steps.push({n:steps.length,round,by:1,pet:0,kind:'passive',name:'吸血',heal,hp:hp()})}
+  }
+  M.teamBefore=undefined;M.breath=undefined;
+ };
  if(bv>=arceusOpeningSince)for(const pet of standing()){
   const p=me.pets[pet];if(p.f.kind!=='arceus')continue;
   for(const k of foesUp()){
@@ -95,37 +168,41 @@ export function raidFight(team:RaidFighter[],boss:RaidFighter&{aoe?:number;aoeNa
   round++;
   if(rageOf(round))them.pets.forEach((p,k)=>{p.f={...p.f,boost:baseBoost[k]*(1+rageOf(round))}});
   // who moves this round, fastest first; the boss's side after a pet just as fast, the boss before its escorts
-  const order=[...standing().map(k=>({k,side:0,spd:me.pets[k].spd})),...foesUp().map(k=>({k,side:1,spd:them.pets[k].spd}))]
+  const order=[...standing().map(k=>({k,side:0,spd:M.gust?.get(k)??me.pets[k].spd})),...foesUp().map(k=>({k,side:1,spd:them.pets[k].spd}))]
    .sort((a,b)=>b.spd-a.spd||a.side-b.side||a.k-b.k);
   for(const {k,side} of order){
    if(foe.hp<=0||!standing().length)break;
    if(side===0){
     const p=me.pets[k];if(p.hp<=0)continue;
+    if(mech&&bindTurn(k))continue;
     me.active=k;
     // with escorts each pet goes for one of the boss's side still standing, at random (宗主 2026-12-11)
     if(withEscorts){const up=foesUp();them.active=up[Math.floor(pick()*up.length)]}
-    move(0,choose(p,them.pets[them.active],pick,bv,true).id);
+    const id=choose(p,them.pets[them.active],pick,bv,true).id;
+    if(!mech)move(0,id);else petMove(k,id);
    }else if(k===0){
     bossMoves++;them.active=0;
     const alive=standing();
+    if(mech&&bossMech(alive))continue;
     if(boss.aoe&&bossMoves%boss.aoe===0){
      // 群攻: one hit on every pet standing; a stunned boss loses the move like any other
      if(foe.stunned){foe.stunned=false;foe.iced=false;steps.push({n:steps.length,round,by:1,pet:0,kind:'skip',stunned:true,note:'被定住，动弹不得',...(withEscorts?{foe:0}:{}),hp:hp()});continue}
      const tails:{note?:string}={};
      const hits=alive.map(t=>{
       const p=me.pets[t],before=p.worry?.saved??0;p.capLeft=capOf(p);
-      const h=duelHit(st,foe,p,1);delete p.capLeft;
+      const h=duelHit(st,foe,p,M.breath?breathEdge(M.breath,p.f.kind,bv):1);delete p.capLeft;
       if(p.worry?.open)finishWorry(p,before,tails);
       return h
      });
      const down=alive.filter(t=>me.pets[t].hp<=0);
      for(const t of down){const p=me.pets[t];if(canRebirth(p.f,bv)&&!p.reborn){p.reborn=true;p.hp=Math.round(p.f.max*rebirthFor(p.f,bv));if(p.insight!==undefined)baizeRise(p,{},bv)}}
-     steps.push({n:steps.length,round,by:1,pet:0,kind:'aoe',move:'aoe',name:boss.aoeName??'群攻',targets:alive,hits,...tails,...(down.filter(t=>me.pets[t].hp<=0).length?{down:down.filter(t=>me.pets[t].hp<=0)}:{}),...(withEscorts?{foe:0}:{}),hp:hp()});
+     steps.push({n:steps.length,round,by:1,pet:0,kind:'aoe',move:'aoe',name:(boss.aoeName??'群攻')+(M.breath?`（${M.breath}）`:''),targets:alive,hits,...tails,...(down.filter(t=>me.pets[t].hp<=0).length?{down:down.filter(t=>me.pets[t].hp<=0)}:{}),...(withEscorts?{foe:0}:{}),hp:hp()});
     }else{
      me.active=alive[Math.floor(pick()*alive.length)];
      const p=me.pets[me.active];p.capLeft=capOf(p);
      move(1,choose(foe,p,pick,bv,true).id);delete p.capLeft;
     }
+    if(mech)afterBoss(alive);
    }else{
     // an escort: one pet at random, one move, never more than the boss's own cap
     const e=them.pets[k];if(e.hp<=0)continue;
@@ -163,7 +240,7 @@ export function escortsAfter(hp:readonly number[],max:readonly number[],esc:read
 /** The moves of the goes on now that land after the `done` ones and by `until`, in the order they count: by time, then
  * the go that started first, then its own order. The same order on the server and on every phone. */
 /** A go as stored (lib/domain/pet-raid.ts RaidLog): enough to fight it again and to know how far it has counted. */
-export type RaidGo={id:string;playerId:string;at:number;seed:number;bv:number;team:RaidFighter[];boss:RaidFighter&{aoe?:number;aoeName?:string};done:number;
+export type RaidGo={id:string;playerId:string;at:number;seed:number;bv:number;team:RaidFighter[];boss:RaidBossFighter;done:number;
  /** 白泽带的三护法（2026-12-11 宗主），开打时全宗共享的气血（2026-12-12），倒下的是 0 */escorts?:RaidFighter[]};
 /** A go's moves on the clock. Fighting it again takes about a millisecond; kept for the goes seen lately. */
 const timelines=new Map<string,{steps:RaidStep[];events:RaidEvent[];end:number}>();
@@ -175,14 +252,21 @@ export function timelineOf(f:Pick<RaidGo,'id'|'at'|'seed'|'bv'|'team'|'boss'|'es
 }
 /** The boss's 气血 at `until`, from `hp` with the goes counted up to their `done`: for a page between refreshes. Stops at
  * the move that brings it to 0, and says whose go that was. */
-export function raidProject(hp:number,max:number,goes:RaidGo[],until:number,escorts?:readonly {hp:number;max:number}[]){
+/** 九婴活动（2026-12-15）：`endless` 是射日的金乌，没有血条，气血不扣；`regrow` 是九婴长头，和服务器 advanceRaid 一样按时间长回来。 */
+export type RaidProjectOptions={endless?:boolean;regrow?:{mark:number;minutes:number}};
+export function raidProject(hp:number,max:number,goes:RaidGo[],until:number,escorts?:readonly {hp:number;max:number}[],o:RaidProjectOptions={}){
  const done=new Map(goes.map(f=>[f.id,f.done]));let fell:{t:number;goId:string;playerId:string}|undefined;
  let esc=escorts?.map(x=>x.hp)??[];const escMax=escorts?.map(x=>x.max)??[];
+ let mark=o.regrow?.mark??0;const grow=(t:number)=>{if(!o.regrow)return;const g=regrowUntil(hp,max,mark,t,o.regrow.minutes);hp=g.hp;mark=g.mark};
  for(const e of raidQueue(goes.map(f=>({f,events:timelineOf(f).events})),until)){
-  hp=e.delta>0?Math.max(0,hp-e.delta):Math.min(max,hp-e.delta);done.set(e.f.id,e.i+1);
+  grow(e.t);
+  const heads=o.regrow?headsOf(hp,max):0;
+  if(!o.endless)hp=e.delta>0?Math.max(0,hp-e.delta):Math.min(max,hp-e.delta);done.set(e.f.id,e.i+1);
+  if(o.regrow&&headsOf(hp,max)<heads)mark=e.t;
   if(escorts)esc=escortsAfter(esc,escMax,e.esc).hp;
   if(hp<=0){fell={t:e.t,goId:e.f.id,playerId:e.f.playerId};break}
  }
+ if(!fell)grow(until);
  return {hp,done,fell,escorts:esc};
 }
 export function raidQueue<F extends {id:string;at:number;done:number}>(goes:{f:F;events:RaidEvent[]}[],until:number){

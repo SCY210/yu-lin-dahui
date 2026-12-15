@@ -8,6 +8,7 @@ import {isTrialKind,type BattleKind as PetKind} from './pet-trial';
 import {pvpInitiativeSince} from './pet-initiative';
 import {seededRandom,mirrorReturn,carriesScroll,bindPracticeScrolls,artKindFactor,arceusOpeningSince,openingArceusPlate,strikeSteps,pvpInitiative,pvpInitiativeRoll,arceusRenewalAttack,finishArceusRenewal,baizeIgnoresElementWeakness,awakenArceusPlate,battleElementSteps,finishJudgment,plateJudgment,plateBurst,plateWard,guardWithPlate,stageRank,type StrikeOptions,afterWards,baseMissChance,ruleFor,castDesigned,originalRecovery,rebirthFor,designedPower,gradeAdvantage,gradeSave,critRule,foxPhantomMove,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltRule,consumeHitCharge,finishCrouch,shellTurns,bookBurst,atlasBonus,atlasPierce,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type BattleHit,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,clearStopSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementEdge,elementSteps} from './pet-battle-rules';
 import {castFeifei,finishWorry,isFeifeiMove,storeWorry} from './pet-feifei';
+import {castXiongshui,isXiongshuiMove,xiongshuiAfter,xiongshuiAttack,xiongshuiDefense,xiongshuiDodged,xiongshuiHealTax,xiongshuiLeave,xiongshuiPin,xiongshuiShot,xiongshuiSince,xiongshuiStart,xiongshuiTaken,xiongshuiUnload} from './pet-xiongshui';
 import {castMyth,isMythMove,mythDefense,observeMyth} from './pet-myths';
 
 /** 灵宠约战 (docs/PET_DUEL.md): two members in one room take turns, one move each, until one side has no pet standing.
@@ -154,7 +155,7 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
  let healed=0;if(p.clear){p.clear--;if(p.clear&&p.hp>0)healed=clearHeal(p)}
  if(move.type==='switch'){
   if(move.to===me.active||!me.pets[move.to]||me.pets[move.to].hp<=0)throw new Error('选一只还没倒下的后备灵宠');
-  delete p.tiger;
+  delete p.tiger;xiongshuiLeave(p);
   if(p.moon)p.moon={};
   resetMirrors(p,activeOf(st,1-i as 0|1));
   if(books)leaveScrollField(p,activeOf(st,1-i as 0|1),true);
@@ -242,20 +243,22 @@ export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:S
  if(puniPreventHit(foe,me,st.bv))return {damage:0,immune:true,seal:'seal_void'};
  // 洞悉万物（v29 白泽）：闪避对它无效；五行减伤是否保留由规则版本决定
  const sees=isBaize(me.f,st.bv);
+ if(xiongshuiPin(foe))foe.dodge=false;
  if(foe.dodge){foe.dodge=false;if(!sees&&(foe.dodgeOdds>=1||(opts.claw?opts.claw():draw(st))<foe.dodgeOdds)){
   // 踏花无痕（v41 九尾）：躲开的那一下，攻击的一方中了幻影被魅惑；首领和圣洁魂印不吃
   if(!opts.claw&&isFeiyue(foe.f,st.bv)&&!me.f.bulk&&(me.f as DuelFighter).petId!=='boss'&&!hasPuniSeal(me.f,'seal_purity',st.bv)){me.charm=foxCharm.turns;return {damage:0,miss:true,missReason:'dodge',charm:true}}
-  return {damage:0,miss:true,missReason:'dodge'}}}
+  xiongshuiDodged(me,foe);return {damage:0,miss:true,missReason:'dodge'}}}
  if((opts.claw?opts.claw():draw(st))<baseMissChance(st.bv))return {damage:0,miss:true,missReason:'accuracy'};
  let el=duelBattleElement(me,foe,st.bv,{id:opts.move});if((opts.noWeak||baizeIgnoresElementWeakness(me.f,st.bv))&&el<1)el=1;
- const atk=me.atk*arceusRenewalAttack(me,st.bv)*(me.f.boost??1)*(me.weak?0.8:1)*(opts.claw?1:consumeHitCharge(me,st.bv,echo))*liftFactor(me.f,foe.f,st.bv),def=opts.ignoreDef?0:foe.def*(opts.atlas?1-atlasPierce(me):1)*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,st.bv);
+ const atk=me.atk*xiongshuiAttack(me,foe)*arceusRenewalAttack(me,st.bv)*(me.f.boost??1)*(me.weak?0.8:1)*(opts.claw?1:xiongshuiUnload(foe,consumeHitCharge(me,st.bv,echo)))*liftFactor(me.f,foe.f,st.bv),def=opts.ignoreDef?0:foe.def*xiongshuiDefense(foe,opts)*(opts.atlas?1-atlasPierce(me):1)*(foe.armor?1.4:1)*liftFactor(foe.f,me.f,st.bv);
  let dmg=atk*mult*(0.7+(opts.claw?opts.claw():draw(st))*0.6)*el*10/(10+def*defenseScale(foe.f.level,st.bv)*0.5);
- const crit=!opts.claw&&draw(st)<(opts.crit??critRule.base)+(me.critUp??0);if(crit)dmg*=critRule.mult;
+ const crit=!opts.claw&&draw(st)<(opts.crit??critRule.base)+(me.critUp??0)&&xiongshuiUnload(foe,critRule.mult)>1;if(crit)dmg*=critRule.mult;
  if(me.pearls?.stored)dmg=releasePearl(me,dmg,opts,echo);
  const beforeWard=dmg;
  dmg=afterWards(dmg,foe,st.bv,opts.breakWard);
  const plateGuard=guardWithPlate(foe,me,mult,opts,st.bv);if(plateGuard)dmg*=plateWard.factor[stageRank[foe.f.stage]];
  if(foe.myth)dmg*=mythDefense(foe);
+ if(foe.xs||foe.xsHit){dmg=xiongshuiTaken(foe,me,dmg,opts);xiongshuiShot(foe,crit)}
  let damage=Math.max(1,Math.round(dmg));
  if(!echo&&foe.pearlWall)damage=pearlProtection(foe,beforeWard,damage,st.bv,opts.breakWard,st.raid);
  if((st.books||st.scrolls===scrollTrial)&&!st.raid&&!echo&&foe.scrollGuard)damage=interceptScroll(foe,damage,opts,beforeWard,mult);
@@ -286,7 +289,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  if(me.puniBlocked){me.puniBlocked=false;step.kind='skip';step.foiled=true;step.note='元素魂印：本次技能失效';reportPearl?.(step);st.steps.push(step);return}
  const drained=charmTakes(me,foe,()=>draw(st));
  if(drained!==undefined){step.kind='skip';step.stunned=true;step.charmed=true;step.note=charmNote(drained);Object.assign(step,snapshot(st));reportPearl?.(step);st.steps.push(step);return}
- const crouched=me.tiger==='ready';
+ const crouched=me.tiger==='ready';xiongshuiStart(me,foe);
  if(move.cd)me.cd[move.id]=move.cd;
  const v=st.bv,lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv,v,me.f.kind,me.f.stage):undefined;
  const effect=skillEffectId(move.id);
@@ -318,6 +321,7 @@ function act(st:DuelState,i:0|1,move:Skill){
   const base=(effect==='fullmoon'?spendMoon(me,step):undefined)??(v>=pearl.since&&effect==='pearlTide'&&pearlLow(me)?pearlAt(v,st.raid).low:moveBase(effect,me.f,v,st.raid)),mult=designedPower(rule,lv,base===undefined?undefined:v>=7?base*skillDamageFactor(lv,v,me.myth?undefined:me.f.kind):base);
   if(art){const strength=designedPower(rule,lv,art.mult);if(strength!==undefined)for(let k=0;k<(art.hits??1)&&(!k||foe.hp>0&&(!chain||chain.more()));k++)hits.push(strike(strength,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
   else if(me.worry&&isFeifeiMove(effect))castFeifei(me,effect,mult!,step,hits,strike);
+  else if(me.xs&&isXiongshuiMove(effect))castXiongshui(me,foe,effect,mult,step,hits,strike);
   else if(me.myth&&isMythMove(effect))castMyth(me,foe,effect,mult!,step,hits,strike,bodyOf(me.f),chain?.more);
   else if(me.f.kind==='darkfox'&&v>=darkFoxSince&&(!st.raid||v>=darkFoxGiftSince)&&mult!==undefined)hits.push(strike(darkStrike(me,foe,effect,mult,step)));
   else if(breaksAtlas(me,effect,v))hits.push(strike(mult!*atlasBonus(me),{atlas:true}));
@@ -354,6 +358,7 @@ function act(st:DuelState,i:0|1,move:Skill){
   if(!chain?.stopped)originalRecovery(me,foe,move.id,lv,v,rule,art,hpBefore,hits,step);
  }
  if(stance)stanceClose(me,foe,stance,hits,step);
+ if(v>=xiongshuiSince){xiongshuiHealTax(me,foe,step);xiongshuiAfter(me,foe,hits,step)}
  if(hits.length){step.hits=hits;me.missed=!hits.every(h=>!h.miss)}
  if(chain?.stopped){finishCrouch(me,crouched,chain.stopped);return}
  finishCrouch(me,crouched,step);

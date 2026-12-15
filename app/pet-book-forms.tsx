@@ -8,6 +8,7 @@ import {battleInfo,isTrialKind,practiceBeasts,type BattleKind} from '../lib/doma
 import {PetMark} from './pet-mark';
 import {NatureTable,RarityBadge,RarityNote,StageStats} from './pet-rarity';
 import {petTrainingMaxLevel,petMaxLevel} from '../lib/domain/pet-catalog';
+import {isXiongshui,xiongshuiTraits} from '../lib/domain/pet-xiongshui';
 import './pet-book-forms.css';
 
 type Entry=(typeof petCatalog)[number];
@@ -44,7 +45,7 @@ export default function PetBookForms({shanhaiOn,listed,summary,describe,owned}:B
     }}>
     <span className="pet-book-forms" aria-hidden="true">{forms.map(stage=>
      <span key={stage} data-form={stage} title={petStageNames[stage]}><PetMark kind={c.id} stage={stage} size="ring"/></span>)}</span>
-    <span id={group+c.id}>{page===0?describe(c):<><b>{c.label}<RarityBadge kind={c.id}/></b><small>{c.element} · {page===2?shanhaiOn?'试用／可从山海灵蛋获得':'仅供试用':c.id==='feifei'?'仅宗主赠予':ownerEgg(c.id)?'宗主赠送灵蛋':'仅供预览'}</small></>}<small className="pet-speed">{petSpeedLabel({kind:c.id,stage:'baby'})}</small></span>
+    <span id={group+c.id}>{page===0?describe(c):<><b>{c.label}<RarityBadge kind={c.id}/></b><small>{c.element} · {page===2?shanhaiOn?'试用／可从山海灵蛋获得':'仅供试用':c.id==='feifei'?'仅宗主赠予':ownerEgg(c.id)?'宗主赠送灵蛋':isXiongshui(c.id)?'凶水首领战奖励':'仅供预览'}</small></>}<small className="pet-speed">{petSpeedLabel({kind:c.id,stage:'baby'})}</small></span>
     <span className="pet-book-open" aria-hidden="true">预览</span>
    </button>;
   })}</div>
@@ -56,6 +57,7 @@ function sharedModel(kind:BattleKind,stage:Form){
  if(kind==='arceus')return '三个阶段保留同一原形，体型比例和站姿不同。';
  if(kind==='psyduck')return '幼崽和成年共用造型，比例和动作不同；化形后变为哥达鸭。';
  if(kind==='feifei')return '仅宗主可赠予灵蛋。化形带上藏忧，进场即有尾护。';
+  if(isXiongshui(kind))return '首领战「凶水 · 九婴」的奖励，宗主不能单独赠送。'+xiongshuiTraits[kind].split('：')[0]+'等被动见技能页。';
  if(kind==='pearlcat'){
   const moves=['双珠戏浪两段各 ×'+pearl.twins];
   if(stage!=='baby')moves.push('抱珠护身直击减伤 '+pearl.wall*100+'%');
@@ -110,7 +112,7 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
  return <dialog className="pet-form-dialog" aria-labelledby={title} ref={dialog} onCancel={e=>{e.preventDefault();close()}}
   onClick={e=>{if(e.target===e.currentTarget)close()}}>
   <div className="pet-form-inner">
-   <header><div><small>{isTrialKind(kind)?shanhaiOn?'山海试用 · 山海灵蛋可获取':'山海试用 · 不可获取':feifei?'限定灵宠 · 仅宗主赠予':ownerEgg(kind)?'限定灵宠 · 宗主赠送灵蛋':'灵宠图鉴 · 形态预览'}</small><h3><span id={title}>{label}</span><RarityBadge kind={kind}/><small className="pet-speed">{petSpeedLabel({kind,stage})}</small></h3></div>
+   <header><div><small>{isTrialKind(kind)?shanhaiOn?'山海试用 · 山海灵蛋可获取':'山海试用 · 不可获取':feifei?'限定灵宠 · 仅宗主赠予':ownerEgg(kind)?'限定灵宠 · 宗主赠送灵蛋':isXiongshui(kind)?'限定灵宠 · 凶水首领战奖励':'灵宠图鉴 · 形态预览'}</small><h3><span id={title}>{label}</span><RarityBadge kind={kind}/><small className="pet-speed">{petSpeedLabel({kind,stage})}</small></h3></div>
     <button className="pet-form-close" type="button" onClick={close} aria-label="关闭形态预览">关闭</button></header>
    <div className="pet-form-scene" aria-busy={!shown&&!failure}>
     {!failure&&<iframe ref={frame} src={source} data-pet-kind={kind} title={label+' · '+petStageNames[stage]+'造型'} />}

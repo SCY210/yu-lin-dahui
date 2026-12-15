@@ -16,6 +16,7 @@ import {PetMark} from './pet-mark';
 import {AvatarImage} from './avatar';
 import {RaidStory} from './raid-story';
 import {coinsTyped,rewardAt,rewardOr,rewardRules} from './raid-reward';
+import {dur,EdgeEstimate,JiuyingBoss,JiuyingMerit,JiuyingRecords,JiuyingTide,JiuyingTrack} from './raid-jiuying';
 import './pet-raid.css';
 
 /** 首领战 (docs/PET_RAID.md) on the 斗法 tab: the boss on now and its 气血, picking the pets that go (up to raidTeamLimit at
@@ -43,11 +44,15 @@ function useServerClock(asOf:number,live:boolean){
 }
 /** The raid as it stands at `t`: the boss on now and its 气血, from the data and the goes still being fought. */
 function projected(r:Raid,t:number){
- const b=r.bosses[r.stage],p=raidProject(b.hp,b.max,r.live as RaidGo[],t,escortsAt(r));
+ const b=r.bosses[r.stage],p=raidProject(b.hp,b.max,r.live as RaidGo[],t,escortsAt(r),projOpts(r));
  return {hp:p.hp,fell:p.fell,done:p.done,escorts:p.escorts};
 }
-/** 白泽这一关的三护法，全宗共享的气血（只在白泽这一关算） */
-function escortsAt(r:Raid){return r.bosses[r.stage]?.role==='首领'?r.escorts:undefined}
+/** 白泽这一关的三护法，全宗共享的气血（只在白泽这一关算；九婴活动没有护法） */
+function escortsAt(r:Raid){return r.bosses[r.stage]?.role==='首领'&&r.escorts.length?r.escorts:undefined}
+/** 九婴活动（2026-12-15）：射日没有血条，九婴按时间长头，和服务器一样算 */
+function projOpts(r:Raid){return {endless:!!r.bosses[r.stage]?.endless,regrow:r.jiuying?.regrow??undefined}}
+/** 名次奖励里的首领灵蛋：昆仑是白泽，九婴活动是九婴 */
+const leadName=(r:Raid)=>r.bosses.find(b=>b.role==='首领')?.name??'白泽';
 /** 「护法：小霜 8,200 · 团团 已倒下」 */
 function escortLine(r:Raid,hp:readonly number[]|undefined){
  return '护法：'+r.escorts.map((e,k)=>{const h=hp?.[k]??e.hp;return `${e.name} ${h<=0?'已倒下':`${count(h)} / ${count(e.max)}`}`}).join(' · ');
@@ -101,33 +106,38 @@ export function RaidBlock({data,battle,open,busy}:{data:ClubData;battle:BattleVi
  if(spect&&spectNow&&r&&(spect.go!==spectNow||spect.raid!==r))setSpect({go:spectNow,raid:r});
  const after=settled&&r&&watching?{dealt:final?.dealt??null,won:!!final?.won,fellByOther:!final?.won&&(r.stage>watching.go.stage||!!r.wonAt)}:undefined;
  if(!view)return null;
- if(!r)return view.canStart?<section className="raid raid-off"><b>首领战</b><p className="pet-note">还没有开启。</p><OwnerStart open={open} busy={busy} defaults={view.defaults}/></section>:null;
+ if(!r)return view.canStart||view.canStartJiuying?<section className="raid raid-off"><b>首领战</b><p className="pet-note">还没有开启。</p><OwnerStart open={open} busy={busy} defaults={view.defaults} jiuying={view.canStartJiuying?view.jiuyingDefaults:null} kunlun={view.canStart}/></section>:null;
  const owner=battle.owner,proj=projected(r,now),on=r.on&&now<r.endAt&&!(proj.fell&&r.stage===r.bosses.length-1);
  const fighting=!!mine&&now<timelineOf(mine as RaidGo).end&&!proj.fell;
  const box=watching?<RaidStage key={watching.go.id} go={watching.go} raid={watching.raid} live now={now} after={after} onClose={()=>setClosed(c=>[...c,watching.go.id])}/>
   :spect?<RaidStage key={'w'+spect.go.id} go={spect.go} raid={spect.raid} live watch={spect.go.name} now={now} onClose={()=>setSpect(null)}/>
   :replay?<RaidStage key={'r'+replay.id} go={replay} raid={r} now={now} onClose={()=>setReplay(null)}/>:null;
- return <section className={'raid'+(r.on?'':' raid-over')} aria-label="首领战">
-  {r.on&&!r.wonAt&&<RaidFold label="活动说明" note="来历、怎么出战、怎么共斗、怎么领奖"><RaidStory raid={r}/></RaidFold>}
-  <div className="raid-head"><b>首领战 · 昆仑</b><span>{r.wonAt?'白泽已被打倒':r.stoppedAt?'宗主已结束':r.on&&now<r.endAt?`还剩 ${left(r.endAt-now)}`:'时间到了，没有打倒白泽'}</span></div>
+ const jy=!!r.jiuying;
+ return <section className={'raid'+(r.on?'':' raid-over')+(jy?' raid-jy':'')} aria-label="首领战">
+  {r.on&&!r.wonAt&&<RaidFold label="活动说明" note={jy?'后羿除六害、九首、潮汐、羿弓、功勋和奖励':'来历、怎么出战、怎么共斗、怎么领奖'}><RaidStory raid={r}/></RaidFold>}
+  <div className="raid-head"><b>首领战 · {r.eventName??'昆仑'}</b><span>{r.wonAt?(r.jiuying?'活动结束，奖励已发':'白泽已被打倒'):r.stoppedAt?'宗主已结束':r.on&&now<r.endAt?`还剩 ${jy?dur(r.endAt-now):left(r.endAt-now)}`:`时间到了，没有打倒${leadName(r)}`}</span></div>
   {/* 打完了可以隐藏（2026-12-13 群主）：只记在这台设备上，下一场开打照常显示；宗主要从这里开下一场，不给隐藏 */}
-  {!on&&!view.canStart&&<button type="button" className="ghost raid-hide" onClick={()=>hideRaid(r.id)}>隐藏这场首领战<small>下一场开打会再出现</small></button>}
+  {!on&&!view.canStart&&!view.canStartJiuying&&<button type="button" className="ghost raid-hide" onClick={()=>hideRaid(r.id)}>隐藏这场首领战<small>下一场开打会再出现</small></button>}
+  {/* 凶水 · 九婴（2026-12-15）：关卡路线、现在这一关和它的机制、潮汐和羿弓（app/raid-jiuying.tsx） */}
+  {jy?<><JiuyingTrack raid={r}/><JiuyingBoss raid={r} hp={proj.hp} now={now} fell={!!proj.fell}/>{!r.wonAt&&!r.stoppedAt&&<JiuyingTide raid={r} now={now}/>}</>:
   <ol className="raid-stages">{r.bosses.map((b,i)=>{const hp=i===r.stage?proj.hp:b.hp,down=b.down||i===r.stage&&!!proj.fell;
    return <li key={i} className={down?'down':i===r.stage&&r.on?'now':''}>
    <PetMark kind={b.kind} stage="ascend" size="ring"/><div><b>{b.name}</b><small>{b.role} Lv.{b.level}{b.guard!==1?` · 防御 ×${b.guard}`:''}{b.aoe?' · 群攻':''}{b.role==='首领'?' · 带三护法':''}{(raidBossKit[b.kind as keyof typeof raidBossKit]?.arts??[]).map(x=>` · ${petArts[x as ArtId].name}`).join('')}</small>
-    <div className="raid-hp"><i style={{width:Math.max(0,Math.min(100,hp/b.max*100))+'%'}}/></div><small>{down?`已被打倒${b.downByName?`（最后一击：${b.downByName}）`:''}`:`${count(hp)} / ${count(b.max)}`}</small>
-    {b.role==='首领'&&!down&&<small>{escortLine(r,i===r.stage?proj.escorts:undefined)}</small>}</div></li>})}</ol>
+    {b.endless?<small>射日：没有血条，比伤害打到活动结束</small>:<><div className="raid-hp"><i style={{width:Math.max(0,Math.min(100,hp/b.max*100))+'%'}}/></div><small>{down?`已被打倒${b.downByName?`（最后一击：${b.downByName}）`:''}`:`${count(hp)} / ${count(b.max)}`}</small></>}
+    {b.role==='首领'&&!down&&r.escorts.length>0&&<small>{escortLine(r,i===r.stage?proj.escorts:undefined)}</small>}</div></li>})}</ol>}
   {r.live.length>0&&<p className="pet-note raid-now">正在打：{r.live.map(x=>x.name).join('、')}</p>}
   {owner&&r.live.some(x=>x.id!==r.mine)&&<div className="pet-actions raid-watch">{r.live.filter(x=>x.id!==r.mine).map(x=><button type="button" key={x.id} className="ghost" onClick={()=>setSpect({go:x,raid:r})}>观战：{x.name}</button>)}</div>}
   {on&&!fighting&&<Attack data={data} battle={battle} raid={r} open={open} busy={busy} now={now}/>}
   {r.prizes&&<Prizes raid={r} me={r.myPrize}/>}
+  {jy&&<JiuyingMerit raid={r}/>}
   <Board raid={r} players={data.players}/>
+  {jy&&<JiuyingRecords raid={r}/>}
   {/* a go that started just as the boss fell took nothing: leave it out */}
-  {r.feed.some(x=>x.damage>0)&&<><h3>战况</h3><ul className="raid-feed">{r.feed.filter(x=>x.damage>0).slice(0,6).map((x,i)=><li key={i}><b>{x.name}</b> 带 {x.pets} 只灵宠打掉{r.bosses[x.stage]?.name??''} {count(x.damage)}{x.down?'，把它打倒了！':''}</li>)}</ul></>}
+  {r.feed.some(x=>x.damage>0)&&<><h3>战况</h3><ul className="raid-feed">{r.feed.filter(x=>x.damage>0).slice(0,6).map((x,i)=><li key={i}><b>{x.name}</b> 带 {x.pets} 只灵宠打掉{r.bosses[x.stage]?.name??''} {count(x.damage)}{x.down?'，把它打倒了！':''}{jy&&x.merit?`，功勋 +${count(x.merit)}`:''}</li>)}</ul></>}
   {r.last&&!fighting&&<div className="pet-actions"><button type="button" className="ghost" onClick={()=>setReplay(r.last)}>回放我上一次出手</button></div>}
   <RaidRules raid={r}/>
   {owner&&!r.wonAt&&!r.stoppedAt&&!(proj.fell&&r.stage===r.bosses.length-1)&&<RaidFold label="宗主工具" note="结束时间、调整首领、奖励、排名资格、撤回伤害"><OwnerTools raid={r} boss={r.bosses[r.stage]} hp={proj.hp} open={open} busy={busy}/></RaidFold>}
-  {owner&&!r.on&&view.canStart&&<OwnerStart open={open} busy={busy} defaults={view.defaults}/>}
+  {owner&&!r.on&&(view.canStart||view.canStartJiuying)&&<OwnerStart open={open} busy={busy} defaults={view.defaults} jiuying={view.canStartJiuying?view.jiuyingDefaults:null} kunlun={view.canStart}/>}
   {box}
  </section>;
 }
@@ -147,12 +157,13 @@ function Attack({data,battle,raid:r,open,busy,now}:{data:ClubData;battle:BattleV
  if(r.excludedMe)return <p className="pet-note">宗主取消了你这次首领战的资格，不能再出手。</p>;
  if(!pets.length)return <p className="pet-note">还没有破壳的灵宠，孵出来就能参加首领战。</p>;
  const go=()=>open('首领战出手','petRaidHit',{petIds:chosen,expectedPrice:r.price},[],x=>({petIds:x.petIds,expectedPrice:x.expectedPrice}),
-  `派 ${chosen.length} 只灵宠一起打${boss.name}${r.price?`，花 ${r.price} 灵兽币`:''}。它们用自己现在的气血上阵，打到全队倒下或${boss.name}倒下为止；打完剩多少气血就是多少，倒下的会重伤，要慢慢恢复或服丹药。${boss.aoe?`${boss.name}每 ${boss.aoe} 招放一次群攻，打到全队。`:''}从第 ${raidEnrage.from} 回合起它越打越狠。${fury?`伏魔丹生效中，这一场伤害 ×2。`:''}囊中现有 ${count(balance)} 灵兽币。`);
+  `派 ${chosen.length} 只灵宠一起打${boss.name}${r.price?`，花 ${r.price} 灵兽币`:''}。它们用自己现在的气血上阵，打到全队倒下或${boss.name}${boss.endless?'的这一场打完':'倒下'}为止；打完剩多少气血就是多少，倒下的会重伤，要慢慢恢复或服丹药。${boss.aoe?`${boss.name}每 ${boss.aoe} 招放一次${boss.aoeName??'群攻'}，打到全队。`:''}从第 ${raidEnrage.from} 回合起它越打越狠。${fury?`伏魔丹生效中，这一场伤害 ×2。`:''}${jiuyingNote(r,now)}囊中现有 ${count(balance)} 灵兽币。`);
  return <div className="raid-attack">
   <p className="pet-note">九卷新秘术仅在斗法、约战和演武生效。首领战自动用本命招式补位，不改变原配招。</p>
   {fury?<p className="pet-note">伏魔丹生效中（还剩 {left(battle.buffsOn!.raid!-now)}）：现在开打的这一场伤害 ×2。</p>
    :battle.buffs?<p className="pet-note">商店里的{battle.buffs.raid.name}（{battle.buffs.raid.price} 灵兽币）服下后 1 小时内首领战伤害 ×2。</p>:null}
   {pets.length>raidTeamLimit&&<p className="pet-note">每次最多派 {raidTeamLimit} 只灵宠，已选 {chosen.length} 只。</p>}
+  {r.jiuying&&<EdgeEstimate raid={r} team={pets.filter(p=>chosen.includes(p.id))}/>}
   <ul className="raid-team">{pets.map(p=>{const v=battle.pets[p.id],no=why(p.id);return <li key={p.id} className={no?'off':''}>
    <label><input type="checkbox" checked={!no&&picked.includes(p.id)} disabled={!!no||!picked.includes(p.id)&&chosen.length>=raidTeamLimit} onChange={()=>toggle(p.id)}/><PetMark kind={p.kind} stage={p.stage} size="ring"/>
     <span><b>{p.name||label(p.kind)}</b><small>{petStageNames[p.stage]} Lv.{p.level} · 气血 {v.hp}/{v.max} · {petSpeedLabel(p,undefined,{raid:true})}{no?` · ${no}`:''}</small></span></label></li>})}</ul>
@@ -163,36 +174,45 @@ function Attack({data,battle,raid:r,open,busy,now}:{data:ClubData;battle:BattleV
  </div>;
 }
 
+/** 九婴活动出手前的提醒：潮汐、羿弓、凿齿的姿态（都按开打那一刻） */
+function jiuyingNote(r:Raid,now:number){
+ const j=r.jiuying;if(!j)return '';
+ const bow=j.bow.until!==null&&j.bow.until>now;
+ return `这一刻潮汐弱点${j.tide.element}系，${j.tide.element}系招式伤害 ×${j.tide.mult}。${bow?`羿弓开弦中，这一场伤害 ×${j.bow.mult}。`:''}${j.zaochi&&r.bosses[r.stage]?.mech==='zaochi'?(j.zaochi.phase==='shield'?`凿齿正举盾，灵宠伤害只有 ×${j.zaochi.shieldTaken}。`:'凿齿正挺矛，打中它会被反击。'):''}`;
+}
 /** What a place would bring if 白泽 falls: the egg for the top six, coins for all. */
 type BoardPlayer={id:string;name?:string;avatarId?:string};
 function Board({raid:r,players}:{raid:Raid;players:readonly BoardPlayer[]}){
  if(!r.board.length)return <p className="pet-note">还没有人出手，第一个打出伤害的就是榜首。</p>;
- const byId=new Map(players.map(p=>[p.id,p])),top=r.board[0].damage||1,lead=r.bosses[r.bosses.length-1]?.name??'首领';
+ // 九婴活动按功勋排（2026-12-15），伤害照样写在名字下面
+ const jy=!!r.jiuying,score=(x:{damage:number;merit?:number})=>jy?x.merit??0:x.damage;
+ const byId=new Map(players.map(p=>[p.id,p])),top=score(r.board[0])||1,lead=leadName(r);
  const me=r.me?.playerId,inTop=r.me&&r.me.rank<=r.board.length,tenth=r.board[r.board.length-1];
  const face=(id:string,name:string,size='')=><AvatarImage p={{...byId.get(id),name}} size={size}/>;
  // while it is on, what each place stands to win; afterwards 奖励 shows what was given
- const chip=(rank:number)=>{if(!r.on)return null;const p=rewardAt(r.reward,rank,lead);return <span className="raid-prize">{p.egg&&<i>{p.egg}</i>}{p.coins} 灵兽币</span>};
+ const chip=(rank:number)=>{if(!r.on)return null;const p=rewardAt(r.reward,rank,lead);if(jy&&p.egg==='护法灵蛋')p.egg='五害灵蛋';return <span className="raid-prize">{p.egg&&<i>{p.egg}</i>}{p.coins} 灵兽币</span>};
  const podium=r.board.slice(0,3),order=[podium[1],podium[0],podium[2]].filter(Boolean);
  return <div className="raid-rank">
-  <div className="raid-rank-head"><b>伤害排行</b><small>{r.players} 人上榜 · 出手 {r.hits} 次</small></div>
+  <div className="raid-rank-head"><b>{jy?'功勋排行':'伤害排行'}</b><small>{r.players} 人上榜 · 出手 {r.hits} 次</small></div>
   <ol className="raid-podium">{order.map(x=><li key={x.playerId} className={'p'+x.rank+(x.playerId===me?' me':'')}>
    <span className="raid-face">{face(x.playerId,x.name)}<em>{x.rank}</em></span>
-   <b>{x.name}</b><strong>{count(x.damage)}</strong>{chip(x.rank)}<i className="raid-step" aria-hidden="true"/></li>)}</ol>
+   <b>{x.name}</b><strong>{count(score(x))}</strong>{jy&&<small>伤害 {count(x.damage)}</small>}{chip(x.rank)}<i className="raid-step" aria-hidden="true"/></li>)}</ol>
   {r.board.length>3&&<ol className="raid-board" start={4}>{r.board.slice(3).map(x=><li key={x.playerId} className={x.playerId===me?'me':''}>
    <span className="raid-no">{x.rank}</span>{face(x.playerId,x.name,'raid-mini')}
-   <div className="raid-who"><b>{x.name}</b><i className="raid-bar"><i style={{width:Math.max(3,x.damage/top*100)+'%'}}/></i></div>
-   <div className="raid-num"><strong>{count(x.damage)}</strong>{chip(x.rank)}</div></li>)}</ol>}
+   <div className="raid-who"><b>{x.name}</b><i className="raid-bar"><i style={{width:Math.max(3,score(x)/top*100)+'%'}}/></i></div>
+   <div className="raid-num"><strong>{count(score(x))}</strong>{jy&&<small>伤害 {count(x.damage)}</small>}{chip(x.rank)}</div></li>)}</ol>}
   {r.me&&!inTop&&<ul className="raid-board raid-mine-row"><li className="me">
    <span className="raid-no">{r.me.rank}</span>{face(r.me.playerId,'我','raid-mini')}
-   <div className="raid-who"><b>我</b><small>离第 {tenth.rank} 名还差 {count(Math.max(0,tenth.damage-r.me.damage)+1)}</small></div>
-   <div className="raid-num"><strong>{count(r.me.damage)}</strong>{chip(r.me.rank)}</div></li></ul>}
+   <div className="raid-who"><b>我</b><small>离第 {tenth.rank} 名还差 {count(Math.max(0,score(tenth)-score(r.me))+1)}</small></div>
+   <div className="raid-num"><strong>{count(score(r.me))}</strong>{chip(r.me.rank)}</div></li></ul>}
   {r.excludedMe&&<p className="pet-note">宗主取消了你这次首领战的资格：不能再出手，之前打出的伤害不进排行榜、不领奖。</p>}
  </div>;
 }
 function Prizes({raid:r,me}:{raid:Raid;me:Raid['myPrize']}){
- return <div className="raid-prizes"><b>白泽被打倒了！奖励已经发出：</b>
-  {me&&<p className="raid-mine">你第 {me.rank} 名：{me.egg?`${nameOf(me.egg.kind)}灵蛋（到背包或仓库查看）、`:''}{me.coins} 灵兽币。</p>}
-  <ul>{(r.prizes??[]).slice(0,10).map(x=><li key={x.playerId}>第 {x.rank} 名 {x.name}：{x.egg?`${nameOf(x.egg.kind)}灵蛋 + `:''}{x.coins} 灵兽币</li>)}</ul></div>;
+ const more=(x:{extra?:{kind:string;why:string}[]})=>(x.extra??[]).map(e=>`、${nameOf(e.kind)}灵蛋（${e.why}）`).join('');
+ return <div className="raid-prizes"><b>{r.jiuying?'凶水 · 九婴结束了！按功勋发的奖励：':'白泽被打倒了！奖励已经发出：'}</b>
+  {me&&<p className="raid-mine">你第 {me.rank} 名：{me.egg?`${nameOf(me.egg.kind)}灵蛋（到背包或仓库查看）、`:''}{me.coins} 灵兽币{more(me)}。</p>}
+  <ul>{(r.prizes??[]).slice(0,10).map(x=><li key={x.playerId}>第 {x.rank} 名 {x.name}：{x.egg?`${nameOf(x.egg.kind)}灵蛋 + `:''}{x.coins} 灵兽币{more(x)}</li>)}</ul></div>;
 }
 /** 整齐一点 (宗主 2026-12-11): a part of the 首领战 folded until tapped, like 首领战规则. */
 function RaidFold({label,note,children}:{label:string;note:string;children:ReactNode}){
@@ -202,37 +222,48 @@ function RaidFold({label,note,children}:{label:string;note:string;children:React
 }
 function RaidRules({raid:r}:{raid:Raid}){
  const [open,setOpen]=useState(false);
+ if(r.jiuying){const t=r.jiuying.tune;return <div className="pet-fold"><button type="button" className="pb-toggle" aria-expanded={open} onClick={()=>setOpen(x=>!x)}><b>首领战规则</b><small>出手、功勋和奖励</small><span aria-hidden="true">{open?'收起':'展开'}</span></button>
+  {open&&<div className="pet-fold-body"><p className="pet-note">五害（封豨、大风、修蛇、猰貐、凿齿）依次出场，再是九婴；九婴倒下后开启射日，金乌没有血条，比伤害打到活动结束。首领的气血全宗门共享，按时间实时扣减。每次出手 {r.price} 灵兽币，每次最多派 {raidTeamLimit} 只。</p>
+   <p className="pet-note">逆势加成：每次出手按本队强度（每只灵宠 等级 × 形态 × 品级，全队加起来）对比全宗已参战队伍强度的中位数，弱一些的伤害最多 ×{t.edgeMax}。排名按功勋：每次出手 {t.meritBase} + {t.meritPer}×√(加成后伤害)，每人每天前 {t.dailyFull} 次全额，之后 ×{t.dailyLate}。</p>
+   <p className="pet-note">阶段奖励：每倒下一位首领，这一关出过手的人各 {t.stageCoins} 灵兽币；五害的灵蛋每关 {t.stageEggs} 颗，按这一关的出手次数抽签。功勋达到 {t.milestones.join(' / ')} 各领一次奖，第一个另有天狗灵蛋。活动结束时九婴倒下了就按功勋发奖：{rewardRules(r.reward,leadName(r)).replace('护法灵蛋','五害灵蛋')}；另 1 颗九婴灵蛋在功勋达到 {t.lotteryMerit} 的人里抽；金乌灵蛋给射日伤害第 1 名，再抽 {t.sunLottery} 颗。</p></div>}</div>}
  return <div className="pet-fold"><button type="button" className="pb-toggle" aria-expanded={open} onClick={()=>setOpen(x=>!x)}><b>首领战规则</b><small>出手、结算和奖励</small><span aria-hidden="true">{open?'收起':'展开'}</span></button>
   {open&&<div className="pet-fold-body"><p className="pet-note">三大护法依次出场，都打倒以后白泽现身，四位都是 Lv.100{guardText(r)}。到了白泽这一关，三大护法会回到它身边一起上：护法各 {count(r.escortHp)} 气血，也是全宗门共享、实时扣减，倒下了就不再回来；灵宠每招随机打白泽或还没倒下的护法，打在护法身上的伤害也算进排名，但只有打在白泽身上的才扣白泽的气血。首领一招打不倒气血还有一半以上的灵宠，不会被秒杀。首领的气血全宗门共享，按时间实时扣减，谁打掉的就算谁的伤害；有人打倒首领时，别人正在打的那一场也当场停下。每次出手 {r.price} 灵兽币，不限次数；可以只派一只，每次最多派 {raidTeamLimit} 只一起上。灵宠用自己的气血，打完不会自动回满，倒下的会重伤。不限回合，从第 {raidEnrage.from} 回合起首领每回合攻击多 {Math.round(raidEnrage.per*100)}%（狂暴）。</p>
-   <p className="pet-note">只有打倒白泽才发奖，按整场累计伤害排名（同样多的，先打到的在前）：{rewardRules(r.reward,r.bosses[r.bosses.length-1]?.name??'白泽')}。时间到了白泽没倒，就没有奖励。首领战得到的灵蛋可以孵化、喂养，不能卖。</p></div>}</div>;
+   <p className="pet-note">只有打倒白泽才发奖，按整场累计伤害排名（同样多的，先打到的在前）：{rewardRules(r.reward,leadName(r))}。时间到了白泽没倒，就没有奖励。首领战得到的灵蛋可以孵化、喂养，不能卖。</p></div>}</div>;
 }
 
-function OwnerStart({open,busy,defaults}:{open:CardContext['open'];busy:boolean;defaults:RaidView['defaults']}){
- return <div className="pet-actions"><button type="button" className="secondary" disabled={busy} onClick={()=>open('开启首领战','petRaidStart',{endAt:madridDateTime(Date.now()).slice(0,10)+'T23:59',price:defaults.price,guardianHp:defaults.guardianHp,bossHp:defaults.bossHp},
+function OwnerStart({open,busy,defaults,jiuying,kunlun=true}:{open:CardContext['open'];busy:boolean;defaults:RaidView['defaults'];jiuying?:RaidView['jiuyingDefaults']|null;kunlun?:boolean}){
+ // 宗主开启时选活动（2026-12-15）：凶水 · 九婴默认打 6 天多（最长 7 天）
+ const jy=jiuying&&<button type="button" className="secondary" disabled={busy} onClick={()=>open('开启凶水 · 九婴','petRaidStart',{event:'jiuying',endAt:madridDateTime(Date.now()+(jiuying.days-1)*86400000).slice(0,10)+'T23:59',price:jiuying.price,bossHp:jiuying.bossHp},
+  [{key:'endAt',label:'结束时间（最长 7 天）',type:'datetime-local'},{key:'price',label:'每次出手的灵兽币',type:'number'},{key:'bossHp',label:'九婴的气血（分九段；五害各关按默认，开打后可调）',type:'number'}],
+  x=>({event:'jiuying',endAt:epoch(String(x.endAt)),price:Number(x.price),bossHp:Number(x.bossHp)}),
+  '五害依次出场，再是九婴；九婴倒下后开启射日，比伤害打到结束。排名按功勋，弱一些的队伍有逆势加成；每倒下一位首领发阶段奖励，功勋到里程碑另有奖励，结束时九婴倒下了才按功勋发最终奖励。')}>宗主：开启凶水 · 九婴</button>;
+ if(!kunlun)return <div className="pet-actions">{jy}</div>;
+ return <div className="pet-actions">{jy}<button type="button" className="secondary" disabled={busy} onClick={()=>open('开启首领战','petRaidStart',{endAt:madridDateTime(Date.now()).slice(0,10)+'T23:59',price:defaults.price,guardianHp:defaults.guardianHp,bossHp:defaults.bossHp},
   [{key:'endAt',label:'结束时间',type:'datetime-local'},{key:'price',label:'每次出手的灵兽币',type:'number'},{key:'guardianHp',label:'每位护法的气血',type:'number'},{key:'bossHp',label:'白泽的气血',type:'number'}],
   x=>({endAt:epoch(String(x.endAt)),price:Number(x.price),guardianHp:Number(x.guardianHp),bossHp:Number(x.bossHp)}),
-  '三大护法依次出场，再是白泽（都是 Lv.100，白泽防御 ×3、会群攻；不会一招秒杀灵宠）。打倒白泽的那一下按伤害排名发奖；时间到了没打倒就不发奖。开启后所有球友都会看到「白泽降临」的活动介绍和顶部横幅。')}>宗主：开启首领战</button></div>;
+  '三大护法依次出场，再是白泽（都是 Lv.100，白泽防御 ×3、会群攻；不会一招秒杀灵宠）。打倒白泽的那一下按伤害排名发奖；时间到了没打倒就不发奖。开启后所有球友都会看到「白泽降临」的活动介绍和顶部横幅。')}>宗主：开启首领战{jiuying?'（昆仑）':''}</button></div>;
 }
 /** The owner, until 白泽 falls or it is called off (also once time has run out: a later end opens it again). Each form sends
  * only what was changed: the boss's 气血 moves while goes are on, so it is never sent back unchanged. */
 function OwnerTools({raid:r,boss,hp,open,busy}:{raid:Raid;boss:Raid['bosses'][number];hp:number;open:CardContext['open'];busy:boolean}){
  const endAt=madridDateTime(r.endAt).slice(0,16),guardOf=(role:string)=>(r.bosses.find(b=>b.role===role&&!b.down)??r.bosses.find(b=>b.role===role))?.guard??1;
- const guardianGuard=guardOf('护法'),bossGuard=guardOf('首领'),guardiansLeft=r.bosses.some(b=>b.role==='护法'&&!b.down);
+ // 九婴活动：五害按「护法的防御倍数」调，九婴和金乌按首领的
+ const harm=r.jiuying?'五害':'护法',guardianGuard=guardOf(harm),bossGuard=guardOf('首领'),guardiansLeft=r.bosses.some(b=>b.role===harm&&!b.down);
  return <div className="pet-actions">
   <button type="button" className="secondary" disabled={busy} onClick={()=>open('修改结束时间','petRaidEdit',{endAt},
    [{key:'endAt',label:'结束时间',type:'datetime-local'}],x=>({endAt:epoch(String(x.endAt))}),'改了马上生效。时间已经到了的，改到以后就重新开打。')}>宗主：修改结束时间</button>
-  <button type="button" className="secondary" disabled={busy} onClick={()=>open('调整首领战','petRaidEdit',{price:r.price,hp,...(guardiansLeft?{guardianGuard}:{}),bossGuard,atk:r.atk},
-   [{key:'price',label:'每次出手的灵兽币',type:'number'},{key:'hp',label:`${boss.name}剩下的气血（上限 ${count(boss.max)}）`,type:'number'},
-    ...(guardiansLeft?[{key:'guardianGuard',label:'护法的防御倍数（0.5–10）',type:'number'} as const]:[]),{key:'bossGuard',label:`${r.bosses[r.bosses.length-1].name}的防御倍数（0.5–10）`,type:'number'},{key:'atk',label:'球友灵宠的攻击加成倍数（0.5–10）',type:'number'}],
-   x=>({...(Number(x.price)!==r.price?{price:Number(x.price)}:{}),...(Number(x.hp)!==hp?{hp:Number(x.hp)}:{}),
+  <button type="button" className="secondary" disabled={busy} onClick={()=>open('调整首领战','petRaidEdit',{price:r.price,...(boss.endless?{}:{hp}),...(guardiansLeft?{guardianGuard}:{}),bossGuard,atk:r.atk},
+   [{key:'price',label:'每次出手的灵兽币',type:'number'},...(boss.endless?[]:[{key:'hp',label:`${boss.name}剩下的气血（上限 ${count(boss.max)}）`,type:'number'} as const]),
+    ...(guardiansLeft?[{key:'guardianGuard',label:`${harm}的防御倍数（0.5–10）`,type:'number'} as const]:[]),{key:'bossGuard',label:`${r.jiuying?'九婴和金乌':r.bosses[r.bosses.length-1].name}的防御倍数（0.5–10）`,type:'number'},{key:'atk',label:'球友灵宠的攻击加成倍数（0.5–10）',type:'number'}],
+   x=>({...(Number(x.price)!==r.price?{price:Number(x.price)}:{}),...(!boss.endless&&Number(x.hp)!==hp?{hp:Number(x.hp)}:{}),
     ...(guardiansLeft&&Number(x.guardianGuard)!==guardianGuard?{guardianGuard:Number(x.guardianGuard)}:{}),...(Number(x.bossGuard)!==bossGuard?{bossGuard:Number(x.bossGuard)}:{}),...(Number(x.atk)!==r.atk?{atk:Number(x.atk)}:{})}),
    '改了马上生效。气血不改就照现在实时的算。防御和攻击倍数从下一场出手起生效，正在打的那一场照开打时的打完。')}>宗主：调整首领战</button>
   <button type="button" className="secondary" disabled={busy} onClick={()=>open('修改奖励','petRaidEdit',{coins:rewardOr(r.reward).coins.join(', '),rest:rewardOr(r.reward).rest,leadFrom:leadRanks(rewardOr(r.reward))[0],leadTo:leadRanks(rewardOr(r.reward))[1],eggFrom:rewardOr(r.reward).eggs[0],eggTo:rewardOr(r.reward).eggs[1]},
    [{key:'coins',label:'从第 1 名起每名的灵兽币（用逗号隔开，最多 50 个）'},{key:'rest',label:'再往后每人的灵兽币',type:'number'},
-    {key:'leadFrom',label:`${r.bosses[r.bosses.length-1]?.name??'白泽'}灵蛋：从第几名（不发就填 0）`,type:'number'},{key:'leadTo',label:`${r.bosses[r.bosses.length-1]?.name??'白泽'}灵蛋：到第几名（不发就填 0）`,type:'number'},
-    {key:'eggFrom',label:'护法灵蛋：从第几名（不发就填 0）',type:'number'},{key:'eggTo',label:'护法灵蛋：到第几名（不发就填 0）',type:'number'}],
+    {key:'leadFrom',label:`${leadName(r)}灵蛋：从第几名（不发就填 0）`,type:'number'},{key:'leadTo',label:`${leadName(r)}灵蛋：到第几名（不发就填 0）`,type:'number'},
+    {key:'eggFrom',label:`${r.jiuying?'五害':'护法'}灵蛋：从第几名（不发就填 0）`,type:'number'},{key:'eggTo',label:`${r.jiuying?'五害':'护法'}灵蛋：到第几名（不发就填 0）`,type:'number'}],
    x=>({reward:{coins:coinsTyped(String(x.coins??'')),rest:Number(x.rest),eggs:[Number(x.eggFrom),Number(x.eggTo)],lead:[Number(x.leadFrom),Number(x.leadTo)]}}),
-   `两种灵蛋的名次不能重叠，每人最多一颗。改了马上生效，打倒${r.bosses[r.bosses.length-1]?.name??'白泽'}的那一刻按这里发。`)}>宗主：修改奖励</button>
+   `两种灵蛋的名次不能重叠，每人最多一颗。改了马上生效，打倒${leadName(r)}的那一刻按这里发。`)}>宗主：修改奖励</button>
   {!!r.entrants?.length&&<button type="button" className="secondary" disabled={busy} onClick={()=>{const list=r.entrants!;open('排名资格','petRaidEdit',{playerId:list[0].playerId,on:list[0].excluded?'restore':'cancel'},
    [{key:'playerId',label:'参战的球友',type:'select',options:list.map(x=>[x.playerId,`${x.name} · 伤害 ${count(x.damage)}${x.excluded?' · 已取消资格':''}`] as [string,string])},
     {key:'on',label:'怎么处理',type:'select',options:[['cancel','取消排名资格'],['restore','恢复排名资格']]}],
@@ -244,8 +275,23 @@ function OwnerTools({raid:r,boss,hp,open,busy}:{raid:Raid;boss:Raid['bosses'][nu
     {key:'amount',label:`撤回多少伤害（${boss.name}加回这么多气血）`,type:'number'}],
    x=>({revoke:{playerId:String(x.playerId),amount:Number(x.amount)}}),
    `${boss.name}马上加回这么多气血（最多加到上限 ${count(boss.max)}），这位球友的伤害扣掉这么多。已经倒下的首领救不回来，只能撤回打在${boss.name}身上的。`)}}>宗主：撤回伤害</button>}
+  {r.jiuying&&<JiuyingTune raid={r} open={open} busy={busy}/>}
   <button type="button" className="ghost" disabled={busy} onClick={()=>open('结束首领战','petRaidStop',{},[],()=>({}),'现在就结束，不发奖。已经花掉的灵兽币不退。')}>宗主：结束（不发奖）</button>
  </div>;
+}
+
+/** 宗主改九婴活动的规则数字（petRaidEdit 的 tune）：只提交改过的；里程碑和各自的灵兽币用逗号隔开 */
+const tuneLabels:Record<string,string>={fengxiPer:'封豨：每多一人防御降多少',fengxiFloor:'封豨：防御最低',bindEvery:'修蛇：每几招缠一次',bindRescue:'修蛇：救出要打掉被缠灵宠气血上限的几倍',
+ drain:'猰貐：吸血比例',frenzyAt:'猰貐：气血低于几成噬人',frenzyHit:'猰貐：噬人伤害倍数',frenzyTaken:'猰貐：噬人挨打倍数',shieldMinutes:'凿齿：举盾、挺矛各几分钟',shieldTaken:'凿齿：举盾时灵宠伤害倍数',spearCounter:'凿齿：挺矛反击比例',
+ regrowMinutes:'九婴：几分钟没人斩头就长回一个',tideMult:'潮汐弱点倍数',bowNeed:'羿弓：几人蓄满',bowMinutes:'羿弓：窗口几分钟',bowMult:'羿弓：伤害倍数',edgeMax:'逆势加成最高几倍',
+ meritBase:'功勋保底',meritPer:'功勋：√伤害的系数',dailyFull:'每天前几次全额功勋',dailyLate:'之后功勋倍数',milestones:'功勋里程碑（逗号隔开）',milestoneCoins:'各里程碑的灵兽币（逗号隔开）',
+ stageCoins:'阶段奖励：每人灵兽币',stageEggs:'阶段奖励：每一害灵蛋几颗',lotteryMerit:'九婴灵蛋抽签：功勋门槛',sunLottery:'金乌灵蛋：另抽几颗'};
+function JiuyingTune({raid:r,open,busy}:{raid:Raid;open:CardContext['open'];busy:boolean}){
+ const t=r.jiuying!.tune,keys=Object.keys(tuneLabels) as (keyof typeof t)[];
+ const shown=Object.fromEntries(keys.map(k=>[k,Array.isArray(t[k])?(t[k] as number[]).join(', '):t[k]]));
+ return <button type="button" className="secondary" disabled={busy} onClick={()=>open('九婴规则','petRaidEdit',shown,keys.map(k=>Array.isArray(t[k])?{key:k,label:tuneLabels[k]}:{key:k,label:tuneLabels[k],type:'number' as const}),
+  x=>{const tune:Record<string,unknown>={};for(const k of keys){const was=t[k];if(Array.isArray(was)){const now=coinsTyped(String(x[k]??''));if(now.join()!==was.join())tune[k]=now}else if(Number(x[k])!==was)tune[k]=Number(x[k])}return {tune}},
+  '改了马上生效；机制的数字从下一场出手起按新的，正在打的那一场照开打时的打完。')}>宗主：九婴规则</button>;
 }
 
 /** One go in the boss view. `live`: on the server's clock, the boss's 气血 being everyone's at that moment, and stopping
@@ -256,6 +302,8 @@ function RaidStage({go,raid:r,live,watch,now,after,onClose}:{go:Live|Log;raid:Ra
  const frame=useRef<HTMLIFrameElement>(null),[ready,setReady]=useState(false),[flat,setFlat]=useState(false),[local,setLocal]=useState(0);
  const post=useCallback((m:unknown)=>frame.current?.contentWindow?.postMessage(m,location.origin),[]);
  const stageAt=go.stage,boss=r.bosses[stageAt],proj=live?projected(r,now):null;
+ // 射日没有血条（2026-12-15）：画面显示这一场自己的累计伤害，不按全宗的气血
+ const endless=!!boss?.endless;
  // how far it has got: live by the clock (to where the boss fell, if it did), a replay by its own timer
  const fellAt=live&&proj?.fell&&r.stage===stageAt?proj.fell.t:Infinity;
  const shown=!line?0:live?line.events.filter(e=>e.t<=Math.min(now,fellAt)).length:Math.min(local,go.done||line.events.length);
@@ -268,7 +316,7 @@ function RaidStage({go,raid:r,live,watch,now,after,onClose}:{go:Live|Log;raid:Ra
  useEffect(()=>{if(!ready||!line)return;
   const first=live?Math.max(0,shown-1):0;sent.current=first;
   const start=first?line.steps[first-1].hp:{team:go.team.map(x=>x.hp),boss:go.boss.hp,escorts:go.escorts?.map(x=>x.hp)};
-  post({type:'raid:init',boss:{name:boss?.name??go.boss.name,max:go.boss.max,hp:live&&proj?proj.hp:start.boss,guard:goGuard(go),role:boss?.role??'首领'},
+  post({type:'raid:init',boss:{name:boss?.name??go.boss.name,max:go.boss.max,hp:live&&proj&&!endless?proj.hp:start.boss,guard:goGuard(go),role:boss?.role??'首领',...jiuyingLook(r,go)},
    team:go.team.map((f,i)=>({name:f.name||label(f.kind),max:f.max,hp:start.team[i]})),escorts:(go.escorts??[]).map((f,i)=>({name:f.name,max:f.max,hp:live&&proj?proj.escorts[i]??f.hp:start.escorts?.[i]??f.hp})),stages:r.bosses.map((b,i)=>({name:b.name.slice(-2),done:i<stageAt,now:i===stageAt})),note:live?'实时':'回放'});
  },[ready]); // eslint-disable-line react-hooks/exhaustive-deps
  // a replay steps on by itself
@@ -276,11 +324,11 @@ function RaidStage({go,raid:r,live,watch,now,after,onClose}:{go:Live|Log;raid:Ra
  // send what is due: live, the boss's 气血 is everyone's at that moment
  useEffect(()=>{if(!ready||!line)return;
   while(sent.current<shown){const s=line.steps[sent.current++];
-   const at=live&&proj?raidProject(boss.hp,boss.max,r.live as RaidGo[],line.events[sent.current-1].t,escortsAt(r)):null;
+   const at=live&&proj&&!endless?raidProject(boss.hp,boss.max,r.live as RaidGo[],line.events[sent.current-1].t,escortsAt(r),projOpts(r)):null;
    const hp=at?{...s.hp,boss:at.hp,...(s.hp.escorts?{escorts:at.escorts}:{})}:s.hp;
    post({type:'raid:step',step:{...s,hp,...moveLook(s,go)}});post({type:'raid:rage',rage:Math.round(rageOf(s.round)*100)})}
   // the boss's 气血 is everyone's: it moves between one's own moves too, and falls here whoever brought it down
-  if(live&&proj)post({type:'raid:boss',hp:proj.hp,...(go.escorts?.length?{escorts:proj.escorts}:{}),...(proj.fell&&proj.fell.goId!==go.id?{note:'被同门打倒了'}:{})});
+  if(live&&proj&&!endless)post({type:'raid:boss',hp:proj.hp,...(go.escorts?.length?{escorts:proj.escorts}:{}),...(proj.fell&&proj.fell.goId!==go.id?{note:'被同门打倒了'}:{})});
   if(over)post({type:'raid:end',won:after?after.won:live?proj?.fell?.goId===go.id:!!(go as Log).won});
  },[ready,line,shown,over,live,proj?.hp]); // eslint-disable-line react-hooks/exhaustive-deps
  const step=shown>0&&line?line.steps[shown-1]:null,dealt=after?.dealt??(live?projectedDealt(r,go,now):go.dealt);
@@ -290,7 +338,7 @@ const head=after?.won?`打倒了${boss.name}！`:after?.fellByOther?`${boss.name
   :live?'全队倒下':(go as Log).won?`打倒了${go.boss.name}！`:`对${go.boss.name}`;
  const host=useSyncExternalStore(noStore,()=>document.body,()=>null);
  useEffect(()=>{const root=document.documentElement,was=root.style.overflow;root.style.overflow='hidden';return()=>{root.style.overflow=was}},[]);
-const src=`/lingchong/raid.html?v=2&boss=${go.boss.kind}&team=${go.team.map(f=>`${f.kind}:${f.stage}`).join(',')}${go.escorts?.length?`&esc=${go.escorts.map(f=>f.kind).join(',')}`:''}`;
+const src=`/lingchong/raid.html?v=3&boss=${bossModel(r,go)}&team=${go.team.map(f=>`${f.kind}:${f.stage}`).join(',')}${go.escorts?.length?`&esc=${go.escorts.map(f=>f.kind).join(',')}`:''}${r.event==='jiuying'?`&ev=jiuying&mech=${boss?.mech??''}`:''}`;
  if(!host)return null;
  return createPortal(<div className="raid-full" role="dialog" aria-modal="true" aria-label={watch?`观战：${watch}`:live?'首领战':'首领战回放'}>
   {!flat&&line&&<iframe ref={frame} src={src} title="首领战"/>}
@@ -304,6 +352,14 @@ const src=`/lingchong/raid.html?v=2&boss=${go.boss.kind}&team=${go.team.map(f=>`
  </div>,host);
 }
 const noStore=()=>()=>{};
+/** 九婴活动的画面按首领真正的新灵宠编号加载模型（public/lingchong/pets 已有），占位灵宠只管数值；昆仑照旧用首领自己的 */
+function bossModel(r:Raid,go:Live|Log){const id=r.event==='jiuying'?r.bosses[go.stage]?.id:undefined;return id&&/^[a-z]+$/.test(id)?id:go.boss.kind}
+/** 九婴活动这一场开打时的样子，画面顶上标出来：潮汐、凿齿的姿态、逆势加成、羿弓；九婴的九个头各是水还是火；射日没有血条 */
+function jiuyingLook(r:Raid,go:Live|Log){
+ const m=go.boss.mech;if(!m)return {};
+ const tags=[m.tide?`潮汐 ${m.tide} ×${m.tideMult??1}`:'',m.phase==='shield'?'举盾':m.phase==='spear'?'挺矛':'',go.edge&&go.edge>1?`逆势 ×${go.edge}`:'',go.bow?`羿弓 ×${r.jiuying?.tune.bowMult??2}`:''].filter(Boolean);
+ return {mech:m.kind,tags,...(m.heads?{heads:m.heads}:{}),...(r.bosses[go.stage]?.endless?{endless:true,start:go.boss.hp}:{})};
+}
 /** The 防御倍数 a go was fought with: the boss's defence over its own kind's at that level. */
 const goGuard=(go:Live|Log)=>{const own=petDefense(go.boss.kind,'ascend',go.boss.level);return Math.round((go.boss.defense??own)/own*10)/10};
 /** 「，白泽防御 ×3」 and the like, from what the owner has set now. */

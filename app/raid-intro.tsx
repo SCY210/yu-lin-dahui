@@ -11,11 +11,13 @@ export default function RaidIntroPopup({raid:r,accountId,blocked,onOpen}:{raid:R
  if(closed||blocked)return null;
  const close=()=>{rememberRaidIntro(r.id,accountId);setClosed(true)};
  const lead=r.bosses.find(b=>b.role==='首领')?.name??'白泽';
+ // 凶水 · 九婴（2026-12-15 宗主）：另一套标题，介绍正文见 RaidStory
+ const jy=!!r.jiuying;
  return <Dialog open onOpenChange={open=>{if(!open)close()}}><DialogContent className="raid-intro-popup">
-  <DialogHeader><DialogTitle>{lead}降临 · 昆仑首领战</DialogTitle><DialogDescription>全宗门一起打，伤害排名领奖。</DialogDescription></DialogHeader>
+  <DialogHeader><DialogTitle>{jy?'凶水滔天 · 随羿除六害':`${lead}降临 · 昆仑首领战`}</DialogTitle><DialogDescription>{jy?'全宗门一起打，五害、九婴依次出场；排名看功勋，弱队也有逆势加成。':'全宗门一起打，伤害排名领奖。'}</DialogDescription></DialogHeader>
   <RaidStory raid={r} compact/>
   <div className="raid-intro-actions">
-   <button type="button" className="primary" onClick={()=>{close();onOpen()}}>前往参战</button>
+   <button type="button" className="primary" onClick={()=>{close();onOpen()}}>{jy?'持弓出征':'前往参战'}</button>
    <button type="button" className="ghost" onClick={close}>知道了</button>
   </div>
  </DialogContent></Dialog>;
