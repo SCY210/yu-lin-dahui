@@ -125,7 +125,8 @@ export const petShanhaiEggOdds:{kind:PetKind;chance:number}[]=[
  * 仍远低于山海灵蛋（200）。宗主可以在「灵宠道具价格」里改（petPotionPrices.xiongshuiEgg）。 */
 export const petXiongshuiRare:readonly {kind:PetKind;chance:number}[]=[{kind:'jiuying',chance:0.02},{kind:'jinwu',chance:0.015}];
 export const petXiongshuiEggOdds:{kind:PetKind;chance:number}[]=xiongshuiPetKinds.map(kind=>({kind,chance:petXiongshuiRare.find(x=>x.kind===kind)?.chance??(1-petXiongshuiRare.reduce((n,x)=>n+x.chance,0))/(xiongshuiPetKinds.length-petXiongshuiRare.length)}));
-export const petXiongshuiEggPrice=120;
+/** 凶水灵蛋一颗的灵兽币（2026-12-15 宗主：标 400 一颗），宗主还能在灵宠道具价格里改 */
+export const petXiongshuiEggPrice=400;
 export const petEggKinds=['spirit','poke','kunlun','shanhai','xiongshui'] as const;
 export type PetEggKind=typeof petEggKinds[number];
 /** 灵宠和灵蛋各占一格。待领取的首领战奖励不占用格子。 */

@@ -33,7 +33,7 @@ test('凶水灵蛋概率：凶水八宠合计 100%，九婴、金乌稀有合计
  assert.deepEqual(petXiongshuiEggOdds.map(o=>[o.kind,Math.round(o.chance*1000)/10]),[['fengxi',16.1],['dafeng',16.1],['xiushe',16.1],['yayu',16.1],['zaochi',16.1],['jiuying',2],['jinwu',1.5],['tiangou',16.1]]);
  assert.ok(petXiongshuiEggPrice>=petKunlunEggPrice,'默认价格不低于昆仑灵蛋');
  assert.ok(petEggKinds.includes('xiongshui'));
- assert.equal(petEggBuyInput.safeParse({egg:'xiongshui',expectedPrice:120,requestId:crypto.randomUUID()}).success,true);
+ assert.equal(petEggBuyInput.safeParse({egg:'xiongshui',expectedPrice:400,requestId:crypto.randomUUID()}).success,true);
  assert.ok(Math.abs(petKunlunEggOdds.reduce((n,o)=>n+o.chance,0)-1)<1e-9,'昆仑灵蛋不变');
 });
 
@@ -49,10 +49,10 @@ test('凶水八宠都出自凶水灵蛋（卖蛋价按它算），宗主仍不�
 
 test('上架时机：最新一场是凶水 · 九婴而且已经结束（打赢、宗主结束或到结束时间）才卖；活动进行中不卖；昆仑灵蛋照旧',()=>{
  const s=fixture();
- treasureGrant(s,acct(s,'A'),{currency:'pet',playerId:'B',amount:1000,reason:'测试',requestId:crypto.randomUUID()},t0);
+ treasureGrant(s,acct(s,'A'),{currency:'pet',playerId:'B',amount:2000,reason:'测试',requestId:crypto.randomUUID()},t0);
  // 没有首领战
  assert.equal(xiongshuiEggOpen(s,t0),false);assert.ok(!('xiongshuiEgg' in view(s,'B',t0)));
- assert.equal(view(s,'B',t0).xiongshuiEggPrice,120,'价格先给宗主改价表单');
+ assert.equal(view(s,'B',t0).xiongshuiEggPrice,400,'价格先给宗主改价表单');
  assert.throws(()=>buy(s,'B',t0),/凶水 · 九婴首领战结束以后/);
  // 昆仑那场：进行中、结束以后都不卖凶水灵蛋
  for(const r of [{endAt:t0+hour},{endAt:t0-1},{endAt:t0+hour,wonAt:t0-1},{endAt:t0+hour,stoppedAt:t0-1}]){
@@ -68,13 +68,13 @@ test('上架时机：最新一场是凶水 · 九婴而且已经结束（打赢�
  for(const r of [{endAt:t0+hour,wonAt:t0-1},{endAt:t0+hour,stoppedAt:t0-1},{endAt:t0}]){
   s.settings.petRaid={id:'j',event:'jiuying',...r} as never;
   assert.equal(xiongshuiEggOpen(s,t0),true,JSON.stringify(r));
-  const e=view(s,'B',t0).xiongshuiEgg!;assert.equal(e.price,120);assert.equal(e.raidId,'j');assert.deepEqual(e.odds,petXiongshuiEggOdds);
+  const e=view(s,'B',t0).xiongshuiEgg!;assert.equal(e.price,400);assert.equal(e.raidId,'j');assert.deepEqual(e.odds,petXiongshuiEggOdds);
   assert.equal(kunlunEggOpen(s,t0),true);
  }
  assert.equal(xiongshuiEggOpen({settings:{...s.settings,petRaid:{id:'j',event:'jiuying',endAt:t0} as never}},t0-1),false,'结束前一刻还不卖');
- const first=buy(s,'B',t0,120,()=>0),rare=buy(s,'B',t0,120,()=>0.81),gold=buy(s,'B',t0,120,()=>0.83);
- assert.deepEqual([first.kind,first.source,first.price,rare.kind,gold.kind],['fengxi','shop',120,'jiuying','jinwu']);
- assert.equal(petCoinBalance(s,'B'),640);assert.equal(s.treasureLedger.at(-1)!.reason,'凶水灵蛋');
+ const first=buy(s,'B',t0,400,()=>0),rare=buy(s,'B',t0,400,()=>0.81),gold=buy(s,'B',t0,400,()=>0.83);
+ assert.deepEqual([first.kind,first.source,first.price,rare.kind,gold.kind],['fengxi','shop',400,'jiuying','jinwu']);
+ assert.equal(petCoinBalance(s,'B'),2000-3*400);assert.equal(s.treasureLedger.at(-1)!.reason,'凶水灵蛋');
  assert.throws(()=>buy(s,'B',t0,100),/409: 凶水灵蛋价格已更新/);
 });
 
