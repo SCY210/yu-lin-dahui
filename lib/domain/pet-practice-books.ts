@@ -158,7 +158,7 @@ function tickGuard(p:ScrollSide,step?:Action){
 }
 /** 只对一只宠物的这一次出手结算；重击、伏印都不取得第二次完整施招。 */
 export function castScroll(me:ScrollSide,foe:ScrollSide,id:ScrollId,level:number,factor:number,hits:BattleHit[],step:{note?:string;heal?:number},strike:Strike,more?:()=>boolean){
- const boosted=id==='scrollAsh'&&!!foe.scrollHealed||id==='scrollRift'&&!!(foe.guard||foe.tiger==='guard'||foe.pearlWall||foe.armor);
+ const boosted=id==='scrollAsh'&&!!foe.scrollHealed||id==='scrollRift'&&!!(foe.guard||foe.tiger==='guard'||foe.pearlWall||typeof foe.crystal==='object'||foe.armor);
  const {power,hits:count,heal}=scrollPower(id,level,factor,boosted);
  if(id==='stanceUnbind'){const layer=stripLayer(foe);if(layer)note(step,'卸去对方'+layer)}
  for(let i=0;i<count&&foe.hp>0;i++){
@@ -207,6 +207,7 @@ export function stripLayer(foe:ScrollSide){
  if(foe.scrollGuard){const name=library[foe.scrollGuard.id].name;delete foe.scrollGuard;return name}
  if(foe.guard){foe.guard=0;return '护体'}
  if(foe.pearlWall){delete foe.pearlWall;return '抱珠护身'}
+ if(typeof foe.crystal==='object'){delete foe.crystal;return '晶翼折光'}
  if(foe.armor){foe.armor=0;return '加防'}
  return '';
 }

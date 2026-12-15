@@ -96,6 +96,7 @@ export function petSkillUp(s:State,a:Account,input:unknown,now:number){
  if(done(s,a,'petSkillUp',c.requestId))return;
  const stage=usable(pet,now),skill=c.skill as SkillId,art=isArt(skill);
  if(art?!knownArts(pet,s.settings.petStudio).includes(skill):!skillsAt(pet.kind,stage).some(x=>x.id===skill))fail(art?'它还没学会这个秘术':'它现在还没有这个技能');
+ if(skill==='lionWing')fail('晶翼折光是固定招式，不消耗悟道丹');
  if(skill==='pearlWall')fail('抱珠护身是固定招式，不消耗悟道丹');
  if(skillEffectId(skill)==='rebirth')fail('这一招是天生的，不用修炼');
  const level=skillLevel(pet,skill);if(level>=skillMaxLevel)fail('已经修炼到满级了');

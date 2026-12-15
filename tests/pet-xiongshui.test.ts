@@ -26,7 +26,7 @@ function cast(me:Side,foe:Side,id:XiongshuiMove,hit:BattleHit={damage:10},mult=1
 }
 
 test('凶水八宠登记：首领战奖励，宗主不能单独赠送，不进任何蛋池；第 70 版起',()=>{
- assert.equal(battleRulesVersion,70);
+ assert.equal(v,70);assert.ok(battleRulesVersion>=v);
  assert.deepEqual([...xiongshuiKinds],['fengxi','dafeng','xiushe','yayu','zaochi','jiuying','jinwu','tiangou']);
  const names={fengxi:['封豨','石墩','土'],dafeng:['大风','阿飙','风'],xiushe:['修蛇','巴巴','水'],yayu:['猰貐','赤面','火'],
   zaochi:['凿齿','阿凿','雷'],jiuying:['九婴','九九','水火'],jinwu:['金乌','阳阳','火'],tiangou:['天狗','月饼','风']} as const;

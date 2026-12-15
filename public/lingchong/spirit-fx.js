@@ -1,6 +1,7 @@
 /* 灵宠本命招式共用一条绘制管线。只消费战报，绝不在动画中掷命中或触发概率。 */
 (function () {
   const styles={
+    crystallion:[0x5284de,0xddeeff,'lionClaw lionWing lionPounce lionBreak'],
     pearlcat:[0x459cbc,0xc3f7ff,'basic pearlTwins pearlWall pearlTide pearlCounter'],
     darkfox:[0x263453,0xffd989,'darkClaw moonPursuit cinderStar ninefoldMirror'],
     dijiang: [0x982e45,0xffb467,'djTap djPair djTrio djDrum'],
@@ -102,6 +103,7 @@
     const key=[kind,move,!!opts.miss,claw||kind==='zhuque'?opts.n:0,pattern,opts.gap,
       !!opts.heal,!!opts.poison,!!opts.tricked,!!opts.book,
       kind==='moon'? [opts.outcomes?.[0],!!opts.weak,!!opts.reduced].join(':'):
+      kind==='crystallion'?[opts.outcomes?.[0],!!opts.strike,!!opts.reduced].join(':'):
       kind==='pearlcat'?[opts.outcomes?.slice(0,2).join(','),opts.n,!!opts.reduced].join(':'):
       kind==='darkfox'?[opts.outcomes?.[0],!!opts.counter,opts.strike!==false,!!opts.reduced].join(':'):''].join('/');
     const found=idle.findIndex(o=>o.key===key);
@@ -118,11 +120,11 @@
   }
   function build(THREE,kind,move,opts){
     const [dark,light]=styles[kind], gold=0xffc653;
-    const fox=kind==='darkfox',cat=kind==='pearlcat';
-    const near=['pearlCounter','ffStep','darkClaw','moonPursuit','swipe','rend','storm','claw','slam','peck','ambush','basic','flap','butt'].includes(move);
+    const lion=kind==='crystallion',fox=kind==='darkfox',cat=kind==='pearlcat';
+    const near=(lion&&(move==='lionClaw'||move==='lionPounce'))||['pearlCounter','ffStep','darkClaw','moonPursuit','swipe','rend','storm','claw','slam','peck','ambush','basic','flap','butt'].includes(move);
     const moon=kind==='moon';
-    const guard=(cat&&move==='pearlWall')||(fox&&move==='ninefoldMirror')||(moon&&move==='mend')||['crouch','shell','scale','lurk','rebirth','jade','bliss'].includes(move);
-    const land=guard?(fox?(opts.counter?.32:.48):0):near?.28:move==='thunder'?.48:.51;
+    const guard=(lion&&move==='lionWing')||(cat&&move==='pearlWall')||(fox&&move==='ninefoldMirror')||(moon&&move==='mend')||['crouch','shell','scale','lurk','rebirth','jade','bliss'].includes(move);
+    const land=guard?(fox?(opts.counter?.32:.48):lion&&opts.strike?.28:0):near?.28:move==='thunder'?.48:.51;
     const xyz=[],tangents=[],anchors=[],brush=[],rgb=[],index=[];
     let duration=0;
     const from={x:0,y:0,z:0,t:0},to={x:0,y:0,z:0,t:1};
@@ -130,7 +132,7 @@
     const mix=(a,b,u)=>({x:0,y:0,z:0,t:a.t+(b.t-a.t)*u});
     function stroke(color,width,start,travel,life,count,path){
       const tint=new THREE.Color(color),pts=[];
-      if((moon||fox||cat)&&opts.reduced){travel=0;life=Math.min(life,.32)}
+      if((moon||fox||cat||lion)&&opts.reduced){travel=0;life=Math.min(life,.32)}
       duration=Math.max(duration,start+travel+life);
       for(let i=0;i<=count;i++)pts.push(path(i/count));
       for(let i=0;i<=count;i++){
@@ -301,7 +303,46 @@
       }
       if(opts.heal&&hit)ring(from,.62,0x79efd1,land,.317,-.211);
     }
-    if(cat){
+    if(lion){
+      // 盾只在自身合拢。扑击、破晶只有战报命中时才在目标身上留爪、碎晶。
+      const connected=(opts.outcomes?.[0]??(hit?'hit':'miss'))==='hit';
+      const end=connected?to:mix(from,to,.62),ruby=0xff4963;
+      if(guard){
+        // 折光先轻击、后护体。未命中也开盾；没有攻击段的旧消息只播护体。
+        const delay=opts.strike?land+.06:0;
+        if(opts.strike){
+          stroke(light,.077,0,land,.159,20,u=>shift(mix(from,end,u),0,.103*sin(pi*u),.216));
+          if(connected)arc(end,.68*pi,.224,light,land-.046,.046);
+        }
+        for(const s of [-1,1])for(let i=0;i<3;i++){
+          const edge=i*.122;
+          stroke(i===0?light:dark,.061-.007*i,delay+.027*i,.242,.366,16,u=>
+            shift(from,s*(.48-edge)*sin(pi*u),.59-1.05*u-edge,.22+.20*sin(pi*u)));
+        }
+        glyph(shift(from,0,.047,.31),.129,delay+.10,4,ruby);
+      }else if(near){
+        const strike=move==='lionPounce';
+        if(strike)for(const s of [-1,1])stroke(dark,.045,0,land,.17,15,u=>
+          shift(mix(from,end,u),0,(.29+.081*s)*sin(pi*u),.12*s));
+        for(let i=-1;i<=1;i++)stroke(i===0&&strike?ruby:light,.053,land-.08+.026*i,.115,.24,13,u=>
+          shift(end,.119*i+(.5-u)*.395,.25-.50*u+.102*sin(pi*u),.39+.036*i));
+        if(strike&&connected)arc(end,.43*pi,.354,dark,land,.046);
+      }else{
+        for(let i=-1;i<=1;i++)stroke(i===0?ruby:light,i===0?.067:.048,.024*Math.abs(i),land-.027,.21,24,u=>
+          shift(mix(from,end,u),0,i*.39*sin(u*pi),.183+.12*sin(u*pi)));
+        if(connected){
+          glyph(to,.34,land-.17,6,dark);
+          for(let i=0;i<6;i++){
+            const a=i*pi/3;
+            stroke(i%3?light:dark,.068,land,.155,.209,8,u=>{
+              const r=.132+.517*u;
+              return shift(to,r*cos(a),r*sin(a),.371-.13*u);
+            });
+          }
+          if(!opts.reduced)stars(to,land,light,7,.49);
+        }
+      }
+    }else if(cat){
       // 只读已结算的段数、结果及触发步。回爪截断双珠时，未打出的那颗不能飞过去。
       const peach=0xffadb0,ivory=0xfff0d7;
       const connects=i=>(opts.outcomes?.[i]??(hit?'hit':'miss'))==='hit';
@@ -612,8 +653,8 @@
       }
     }else mountainSea();
     if(!index.length)return null;
-    if(!moon&&!fox&&!cat)stars(from,0,light,guard?21:10,guard?.92:.514);
-    if(!moon&&!fox&&!cat&&hit&&!guard){
+    if(!moon&&!fox&&!cat&&!lion)stars(from,0,light,guard?21:10,guard?.92:.514);
+    if(!moon&&!fox&&!cat&&!lion&&hit&&!guard){
       stars(to,land-.076,light,near?11:21,.921);
       if(!near)stars(mix(from,to,.5),land*.34,kind==='baize'?gold:light,11,.486);
     }
@@ -628,7 +669,7 @@
     const mesh=new THREE.Mesh(geometry,material);
     mesh.frustumCulled=false;
     mesh.renderOrder=2;
-    const art={mesh,duration,land,near,guard,quiet:moon||fox||cat,colors:[dark,light],step:t=>{elapsed.value=t;}};
+    const art={mesh,duration,land,near,guard,quiet:moon||fox||cat||lion,colors:[dark,light],step:t=>{elapsed.value=t;}};
     mesh.userData.recycle=()=>{
       if(idle.length===24){
         const old=idle.shift().mesh;

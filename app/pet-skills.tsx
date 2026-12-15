@@ -1,4 +1,5 @@
 'use client';
+import {lion,lionGuide,lionTiming,lionLinked} from '../lib/domain/pet-crystallion';
 import {pearl,pearlTrait,pearlLimits,pearlActivation,pearlSet,pearlGuide,pearlWakeGuide} from '../lib/domain/pet-pearlcat';
 import {useId,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
 import './pet-skills.css';
@@ -67,6 +68,10 @@ function trainingEffect(id:SkillId,level:number,f:{kind:PetKind;stage:FightStage
   const delta=progression(a.power,b.power);
   if(!rule?.replace&&effect==='ambush')parts.push('对方还没出手或上一招落空时，伤害 '+delta+'，否则仍为 ×1');
   else parts.push((hits>1?'连击 '+hits+' 次，每击':'基础伤害')+' '+delta);
+  if(effect==='lionBreak'&&!rule?.replace&&rule?.power===undefined){
+   const lit=(lv:number)=>lion.lit*skillDamageFactor(lv,v,f.kind);
+   parts.push('晶核点亮时 '+progression(lit(level),lit(level+1)));
+  }
   if(effect==='pearlTide'&&!rule?.replace&&rule?.power===undefined){
    const low=(lv:number)=>pearl.low*skillDamageFactor(lv,v,f.kind);
    parts.push('自身气血不高于一半时 '+progression(low(level),low(level+1)));
@@ -149,7 +154,7 @@ function SkillBook({pet,learning,open,busy}:Props){
     <span>{label}</span><small>{short?'还差 '+(cost-held)+' 颗':cost+' 颗'}</small>
    </button>;
  };
- const special=kind==='pearlcat'?'珠影回爪':kind==='moon'?'月相':kind==='arceus'?'五方创世碑':kind==='feifei'?'寄忧':kind==='baize'?'白泽图':kind==='axolotl'?'透明':kind==='puni'?'七道魂印':isXiongshui(kind)?'凶水被动':'';
+ const special=kind==='crystallion'?'晶翼与晶核':kind==='pearlcat'?'珠影回爪':kind==='moon'?'月相':kind==='arceus'?'五方创世碑':kind==='feifei'?'寄忧':kind==='baize'?'白泽图':kind==='axolotl'?'透明':kind==='puni'?'七道魂印':isXiongshui(kind)?'凶水被动':'';
  const heldArts=equipped.filter(isArt).length;
  const renderArt=(id:ArtId)=>{
   const art=artInfo(id,studio)!,rule=isScroll(id)?undefined:crafted(id)?studio?.arts[id]:studio?.edits[editKey('art',id)];
@@ -175,13 +180,15 @@ function SkillBook({pet,learning,open,busy}:Props){
    <details className="pk-rules">
     <summary><span className="pk-balance"><ItemIcon kind="wisdom" size={25}/>{pill}<strong>{held}</strong>颗</span><span>修炼与五行</span></summary>
     <div className="pk-notes">
-     <p>储物戒里有 {held} 颗{pill}（商店里买）。技能最高 Lv.{skillMaxLevel}。{studio&&'已调校的数值按技能等级显示，不再叠加默认成长。'}{kind==='pearlcat'?<>本命伤害每级 +{pct1(skillGrowthOf(kind).dmg)}%。抱珠护身固定，不消耗悟道丹。珠影回爪不随修炼升级。</>:kind==='feifei'?<>本命招式每级伤害 +{pct1(skillGrowthOf(kind).dmg)}%，尾护上限和解忧的回复比例保持不变。</>:kind==='baize'?<>本命招式每升一级，伤害增加 {pct1(skillGrowthOf(kind).dmg)}%，吸血比例保持不变。</>:<>每级伤害和回复 +{pct1(skillGrowthOf(kind).dmg)}%，只防守的招式每级另回复 {pct1(skillGrowth.guardHeal*skillGrowthOf(kind).dmg/skillGrowth.step)}% 气血（每种灵宠按平衡调过）。</>}</p>
+     <p>储物戒里有 {held} 颗{pill}（商店里买）。技能最高 Lv.{skillMaxLevel}。{studio&&'已调校的数值按技能等级显示，不再叠加默认成长。'}{kind==='crystallion'?<>本命伤害每级 +{pct1(skillGrowthOf(kind).dmg)}%。晶翼折光固定，不消耗悟道丹。</>:kind==='pearlcat'?<>本命伤害每级 +{pct1(skillGrowthOf(kind).dmg)}%。抱珠护身固定，不消耗悟道丹。珠影回爪不随修炼升级。</>:kind==='feifei'?<>本命招式每级伤害 +{pct1(skillGrowthOf(kind).dmg)}%，尾护上限和解忧的回复比例保持不变。</>:kind==='baize'?<>本命招式每升一级，伤害增加 {pct1(skillGrowthOf(kind).dmg)}%，吸血比例保持不变。</>:<>每级伤害和回复 +{pct1(skillGrowthOf(kind).dmg)}%，只防守的招式每级另回复 {pct1(skillGrowth.guardHeal*skillGrowthOf(kind).dmg/skillGrowth.step)}% 气血（每种灵宠按平衡调过）。</>}</p>
      <p>五行克制按出手那一招的属性算：普通攻击和通用秘术无属性，不克也不被克；秘术按秘术自己的属性；阿尔宙斯的本命招式是全系，举起石板后跟石板。</p>
      <details><summary>斗法结算 · 以大欺小</summary>看灵宠的亲密等级，不看招式等级，不降低招式伤害。{strideNote}{rewardNote}</details>
     </div>
    </details>
    {special&&<details className="pk-special"><summary>{special} · 机制说明</summary><div className="pk-notes">
   {pet.kind==='arceus'&&<PlateGuide stage={stage} moves={mine?.carried} studio={studio}/>}
+  {pet.kind==='crystallion'&&<><p className="pet-note">{lionGuide}</p><p className="pet-note">{lionTiming}</p>
+   {stage==='ascend'&&!lionLinked(stage,mine?.carried??now.map(m=>m.id),native)&&<p className="pet-note">晶核未激活。须携带原版晶翼折光和天翼破晶，且天翼倍率未被调校。</p>}</>}
   {pet.kind==='pearlcat'&&<><p className="pet-note">{pearlTrait}</p><p className="pet-note">被动不占招式位。{pearlLimits}</p>
    <p className="pet-note"><b>逆潮珠和醒珠 · {stage==='ascend'?pearlActivation(mine?.carried??now.map(m=>m.id),native):'化形后可用'}</b>　{pearlSet}</p>
    <p className="pet-note">{pearlGuide}</p><p className="pet-note">{pearlWakeGuide}</p></>}
@@ -207,7 +214,7 @@ function SkillBook({pet,learning,open,busy}:Props){
    </div>
    <ul hidden={group!=='native'} className="pk-list" id={prefix+'-native'} aria-label="本命招式">{all.map(preview=>{
     const current=now.find(x=>x.id===preview.id),s=current??preview,lv=lvOf(mine?.skills,s.id);
-    const passive=skillEffectId(s.id)==='rebirth',fixed=s.id==='pearlWall',rule=native?.[s.id],move=adjustSkill(s,rule,lv,fighter);
+    const passive=skillEffectId(s.id)==='rebirth',fixed=s.id==='pearlWall'||s.id==='lionWing',rule=native?.[s.id],move=adjustSkill(s,rule,lv,fighter);
     const note=fixed?'固定招式，不消耗悟道丹。':rule?'':skillLevelNote(lv,s.id,s.cd,kind),cost=wisdomCost.up(lv);
     const locked=!current?(skillsAt(kind,'adult').some(x=>x.id===s.id)?'成年':'化形')+'解锁':'';
     return <SkillRow key={s.id} prefix={prefix} move={move} label={s.name} passive={passive}

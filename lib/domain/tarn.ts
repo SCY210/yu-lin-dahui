@@ -1,5 +1,6 @@
 /** 落羽潭。把开局的战斗数字和携带技能冻结下来，客户端和服务端按同样的操作序列推演。
  * 只有过波时的奇遇、结算时的掉落由服务端抽取。预览招式、等待和回放都不抽签。 */
+import {lion} from './pet-crystallion';
 import {initialTarnExchange,offers,permanent} from './tarn-exchange';
 import {fiveRewards,initialTarnRewards,rewardPreview,type TarnRewards} from './tarn-rewards';
 import {beat,deepBoss,deepZones,shutMirror,starZone,strikeBonus} from './tarn-depths';
@@ -193,7 +194,8 @@ export function action(r:Run,k:string){
  }
  if((r.armor&&!crack)||(shutMirror(r)&&!parry))damage=Math.floor(damage/2);
  const dot=burn||r.burn?6:0;
- const incoming=block||damage+dot>=r.enemy?0:max(en.floor,round(en.damage*(guard&&!r.guard?.5:1)*(weak&&!r.weak?.8:1)));
+ // 落羽潭只处理本拍折光，不点亮斗法的晶核，不与既有护体叠加。
+ const incoming=block||damage+dot>=r.enemy?0:max(en.floor,round(en.damage*(guard&&!r.guard?.5:fx==='lionWing'&&!r.guard?1-lion.wall:1)*(weak&&!r.weak?.8:1)));
  return {k,own,aid,charged,move,instinct,name,damage,dot,heal,gain,block,crack,incoming,guard,weak,mark,burn,fx};
 }
 export function suggest(r:Run){

@@ -21,11 +21,11 @@ export const stanceOf=(id:string):Stance|undefined=>Object.hasOwn(stances,id)?st
 export const stanceBonus=1.15,stanceRecoilShare=.3,stanceRecoilCap=.12,heavyMult=1.8;
 export const stanceHelp='秘术分刚、巧、守三势：刚克巧，巧克守，守克刚。对方护体、加防或挂着御势时算「守」；挂着伏印、蓄力，或上一手用了巧势、把你控住时算「巧」；上一手有 ×1.8 以上的重击或用了刚势时算「刚」。用克住对方的势出招就是「势克」：这招伤害 ×1.2，刚还会击散伏印和蓄力，巧在出手前拆掉一层防护，守把对方上一手伤害的三成反震回去（最多你气血上限的 12%）。首领战和落羽潭不判定。';
 
-type Foe=Pick<ScrollSide,'guard'|'armor'|'tiger'|'pearlWall'|'scrollGuard'|'scrollMark'|'charged'|'stanceTrick'|'stanceHeavy'>;
+type Foe=Pick<ScrollSide,'guard'|'armor'|'tiger'|'pearlWall'|'crystal'|'scrollGuard'|'scrollMark'|'charged'|'stanceTrick'|'stanceHeavy'>;
 /** 对方此刻处于哪些势（可同时几种）。 */
 export function stanceState(foe:Foe):Record<Stance,boolean>{
  return {
-  shou:!!(foe.guard||foe.armor||foe.tiger==='guard'||foe.pearlWall||foe.scrollGuard),
+  shou:!!(foe.guard||foe.armor||foe.tiger==='guard'||foe.pearlWall||typeof foe.crystal==='object'||foe.scrollGuard),
   qiao:!!(foe.scrollMark||foe.charged||foe.tiger==='ready'||foe.stanceTrick),
   gang:!!foe.stanceHeavy,
  };
@@ -78,7 +78,7 @@ export function stanceTaken(foe:ScrollSide,damage:number,crit:boolean,critMult:n
 }
 /** 灼烧一跳：火蚀的灼烧在对方护体或加防时翻倍。 */
 export function stanceBurn(p:ScrollSide,base:number){
- const n=p.stanceCorroded&&(p.guard||p.armor||p.scrollGuard||p.pearlWall||p.tiger==='guard')?base*2:base;
+ const n=p.stanceCorroded&&(p.guard||p.armor||p.scrollGuard||p.pearlWall||typeof p.crystal==='object'||p.tiger==='guard')?base*2:base;
  if(p.burn<=1)delete p.stanceCorroded;
  return n;
 }

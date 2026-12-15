@@ -54,6 +54,7 @@ export const petCatalog=[
  {id:'jiuying',label:'九婴',name:'九九',element:'水火',pool:'gift'},
  {id:'jinwu',label:'金乌',name:'阳阳',element:'火',pool:'gift'},
  {id:'tiangou',label:'天狗',name:'月饼',element:'风',pool:'gift'},
+ {id:'crystallion',label:'晶甲天狮兽',name:'晶晶',element:'土',pool:'gift'},
 ] as const;
 export type PetKind=typeof petCatalog[number]['id'];
 /** 战斗品级与获得途径分开，调整品级不改变蛋池和亲密曲线。 */
@@ -64,7 +65,7 @@ export const petGrade:Record<PetKind,PetGrade>={
  duck:'绿',moon:'绿',axolotl:'绿',
  fairy:'蓝',psyduck:'蓝',pikachu:'蓝',
  wolf:'紫',panda:'紫',leopard:'紫',
- dragon:'红',phoenix:'红',qilin:'红',tiger:'红',turtle:'红',kun:'红',starDeer:'红',chaoling:'红',pearlcat:'红',
+ dragon:'红',phoenix:'红',qilin:'红',tiger:'红',turtle:'红',kun:'红',starDeer:'红',chaoling:'红',pearlcat:'红',crystallion:'红',
  darkfox:'金',feifei:'金',feiyue:'金',baize:'金',fuzhu:'金',bifang:'金',dijiang:'金',
  arceus:'传说',puni:'传说',
  fengxi:'红',dafeng:'红',xiushe:'红',yayu:'红',zaochi:'红',jiuying:'金',jinwu:'金',tiangou:'红',
@@ -79,7 +80,7 @@ export const petRarity:Record<PetKind,PetRarity>={
  qing:'R',fire:'R',water:'R',
  dragon:'SR',phoenix:'SR',qilin:'SR',tiger:'SR',turtle:'SR',kun:'SR',fairy:'SR',psyduck:'SR',pikachu:'SR',wolf:'SR',panda:'SR',leopard:'SR',
  qinglong:'SSR',zhuque:'SSR',zhulong:'SSR',qiongqi:'SSR',taowu:'SSR',taotie:'SSR',xiezhi:'SSR',pixiu:'SSR',fuzhu:'SSR',bifang:'SSR',dijiang:'SSR',feiyue:'SSR',
- axolotl:'SP',duck:'SP',moon:'SP',arceus:'SP',baize:'SP',puni:'SP',starDeer:'SP',feifei:'SP',chaoling:'SP',darkfox:'SP',pearlcat:'SP',
+ axolotl:'SP',duck:'SP',moon:'SP',arceus:'SP',baize:'SP',puni:'SP',starDeer:'SP',feifei:'SP',chaoling:'SP',darkfox:'SP',pearlcat:'SP',crystallion:'SP',
  fengxi:'SR',dafeng:'SR',xiushe:'SR',yayu:'SR',zaochi:'SR',tiangou:'SR',jiuying:'SP',jinwu:'SP',
 };
 export const petRarityNote='稀有度 R、SR、SSR、SP 只代表获取难度，不代表强度。';

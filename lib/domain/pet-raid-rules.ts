@@ -1,4 +1,5 @@
 import {finishWorry} from './pet-feifei';
+import {finishWing} from './pet-crystallion';
 import {applyDuelMove,duelHit,startDuel,type DuelFighter,type DuelState,type DuelStep} from './pet-duel-rules';
 import {arceusOpeningSince,openingArceusPlate,baizeRise,canRebirth,battleRulesVersion,choose,petDefense,petMaxHp,rebirthFor,seededRandom,strikeElements,type Fighter,type FightStage} from './pet-battle-rules';
 import {breathEdge,breathOf,headsOf,regrowUntil,type HeadElement,type RaidMech} from './pet-raid-events';
@@ -196,6 +197,7 @@ export function raidFight(team:RaidFighter[],boss:RaidBossFighter,seed:number,bv
       const p=me.pets[t],before=p.worry?.saved??0;p.capLeft=capOf(p);
       const h=duelHit(st,foe,p,M.breath?breathEdge(M.breath,p.f.kind,bv):1);delete p.capLeft;
       if(p.worry?.open)finishWorry(p,before,tails);
+      if(p.crystal)finishWing(p,tails);
       return h
      });
      const down=alive.filter(t=>me.pets[t].hp<=0);

@@ -1,4 +1,5 @@
 import {useEffect,useEffectEvent,useRef,useState} from 'react';
+import {lion} from '../lib/domain/pet-crystallion';
 import {TarnArena} from './tarn-arena';
 import {localGet,localSet,type useTarn} from './use-tarn';
 import * as T from '../lib/domain/tarn';
@@ -84,7 +85,7 @@ export function TarnFight({g,r,exit}:{g:Game;r:T.Run;exit:()=>void}){
      {rows.map(m=>{
       const a=T.action(r,m.id);
       if(!a&&rows.length>4)return null;
-      const desc=a?[a.damage+a.dot?'伤害 '+(a.damage+a.dot):'',a.heal?'回血 '+a.heal:'',a.guard?'护体':a.weak?'减攻':a.mark?'幻印':a.fx==='ember'?'蓄力':''].filter(Boolean).join(' · '):'';
+      const desc=a?[a.damage+a.dot?'伤害 '+(a.damage+a.dot):'',a.heal?'回血 '+a.heal:'',a.guard?'护体':a.fx==='lionWing'&&!r.guard?'当次减伤 '+lion.wall*100+'%':a.weak?'减攻':a.mark?'幻印':a.fx==='ember'?'蓄力':''].filter(Boolean).join(' · '):'';
       return <button key={m.id} disabled={!a||g.busy||delay} className={a?.charged?'ty-charge':''} onClick={()=>{g.setAuto(false);cast(m.id)}}>
        <b>{a?.charged?'落羽 · ':''}{a?.name||m.name}</b>
        <small>{a?desc||'羽势 +1':m.effect==='rebirth'?'被动':'冷却 '+(r.cool[m.id]||1)+' 回合'}</small>

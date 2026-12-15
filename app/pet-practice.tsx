@@ -2,6 +2,7 @@
 import {pearlTrait,pearlLimits,pearlActivation,pearlSet,pearlGuide,pearlWakeGuide} from '../lib/domain/pet-pearlcat';
 import {petSpeedLabel} from '../lib/domain/pet-speed';
 import {SpeedHelp} from './pet-speed';
+import {crystalGuide,lionGuide,lionTiming} from '../lib/domain/pet-crystallion';
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import {petCatalog,isPetKind,petMaxLevel,petStageNames} from '../lib/domain/pet-catalog';
@@ -58,7 +59,7 @@ function TrialStage({pet}:{pet:PracticePet}){
   }},location.origin);
  },[ready,kind,stage]);
  return flat?<div className="practice-model-flat"><PetMark kind={kind} stage={stage} size="entry"/><small>此设备暂时无法展示 3D 造型</small></div>:
-  <div className="pet-stage practice-model"><iframe ref={frame} title={petInfo(kind)!.label+' · 试用造型'} src={kind==='pearlcat'?'/lingchong/stage.html?book=1&pearlcat=20261214pearl1':kind==='darkfox'?'/lingchong/stage.html?book=1&darkfox=20261214ink2':'/lingchong/stage.html?trial='+kind} loading="lazy"/></div>;
+  <div className="pet-stage practice-model"><iframe ref={frame} title={petInfo(kind)!.label+' · 试用造型'} src={kind==='crystallion'?'/lingchong/stage.html?book=1&crystallion=20261215lion1':kind==='pearlcat'?'/lingchong/stage.html?book=1&pearlcat=20261214pearl1':kind==='darkfox'?'/lingchong/stage.html?book=1&darkfox=20261214ink2':'/lingchong/stage.html?trial='+kind} loading="lazy"/></div>;
 }
 
 function copyPet(p:Owned,learning?:Learning){
@@ -236,13 +237,18 @@ export default function PetPractice(props:Props){
      {practiceBeasts.map(p=><option key={p.id} value={'trial/'+p.id}>{p.label} · {p.element}系</option>)}
      {trialOriginals.map(kind=><option key={kind} value={'trial/'+kind}>{petInfo(kind)!.label} · 新招</option>)}
     </optgroup>
-    <optgroup label="图鉴试用">{petCatalog.map(p=><option key={p.id} value={p.id}>{p.label} · {battleElementLabel(p.id)}{p.id==='darkfox'||p.id==='pearlcat'?' · 宗主赠蛋':isTrialKind(p.id)?' · 正式数值':''}</option>)}</optgroup>
+    <optgroup label="图鉴试用">{petCatalog.map(p=><option key={p.id} value={p.id}>{p.label} · {battleElementLabel(p.id)}{p.id==='darkfox'||p.id==='pearlcat'||p.id==='crystallion'?' · 宗主赠蛋':isTrialKind(p.id)?' · 正式数值':''}</option>)}</optgroup>
    </select></label>
    {pet.kind==='zhulong'&&pet.stage!=='baby'&&<p className="pet-note">烛龙可选水系和通用秘术。{options.some(m=>isArt(m.id)&&artInfo(m.id,visibleStudio)?.element==='火')&&'这只烛龙改系前已学的火系秘术仍可携带。'}</p>}
    {pet.kind==='pearlcat'&&<div className="pet-note"><b>珍珠灵猫 · 宗主赠蛋</b>　{pet.stage==='ascend'?<>{pearlTrait}<details><summary>珠影回爪 · 触发条件</summary>{pearlLimits}</details>
     <details><summary>逆潮珠和醒珠 · {pearlActivation(pet.moves,snapshotSkills('pearlcat',pet.stage,[],visibleStudio))}</summary>
      <p>{pearlSet}</p><p>{pearlGuide}</p><p>{pearlWakeGuide}</p>
     </details></>:'成年学会抱珠护身，化形解锁碎月潮和珠影回爪。'}</div>}
+   {pet.kind==='crystallion'&&<div className="pet-note"><b>晶甲天狮兽 · 宗主赠蛋</b>{'　'}
+    {pet.stage==='ascend'&&(!pet.moves.includes('lionWing')||!pet.moves.includes('lionBreak'))?
+     '未启用连招：需同时携带晶翼折光和天翼破晶。':crystalGuide(pet.stage)}
+    {pet.stage==='ascend'&&<details><summary>晶核何时失效？</summary><p>{lionTiming}</p><p>{lionGuide}</p></details>}
+   </div>}
    {pet.kind==='darkfox'&&<p className="pet-note"><b>玄曜九尾 · 宗主赠蛋</b>　演武试用每层克制 ×1.1，被克 ×0.91。{pet.stage==='ascend'?'等对手打中后再开折影。留影防重招，或用烬星碎影抢攻；对手换宠可解影。':'成年习得烬星，化形后可用九尾折影。'}</p>}
    {pet.kind==='arceus'&&<PlateGuide stage={pet.stage} moves={pet.moves} studio={visibleStudio}/>}
    {pet.kind==='moon'&&<p className="pet-note"><b>月相</b>　{moonGuide(pet.stage,pet.moves,snapshotSkills('moon',pet.stage,[],visibleStudio))}</p>}
@@ -261,7 +267,7 @@ export default function PetPractice(props:Props){
    </div>
    <StageStats kind={pet.kind} level={pet.level||1} nature={pet.nature} stage={pet.stage}/>
    <RarityNote/>
-   {(pet.practiceMyth||isTrialKind(pet.kind)||pet.kind==='darkfox'||pet.kind==='pearlcat')&&<div className="practice-viewer">
+   {(pet.practiceMyth||isTrialKind(pet.kind)||pet.kind==='darkfox'||pet.kind==='pearlcat'||pet.kind==='crystallion')&&<div className="practice-viewer">
     <div className="practice-heading"><button className="ghost" type="button" aria-expanded={modelOpen} onClick={()=>setModelOpen(v=>!v)}>{modelOpen?'收起造型':'看 3D 造型'}</button>
      <small>{modelOpen?'拖动旋转，切换形态看成长':'只看造型不消耗练习次数'}</small></div>
     {modelOpen&&!match&&<TrialStage key={pet.kind} pet={pet}/>}
@@ -289,7 +295,7 @@ export default function PetPractice(props:Props){
        <button key={x.id} type="button" className="ghost" onClick={()=>update({...pet,moves:pet.moves.map(id=>id===x.id?m.id:id)})}>换下{x.name}</button>)}
       <button type="button" className="ghost" onClick={()=>setSwap(null)}>取消</button>
      </div>}
-     {m.id==='pearlWall'?<small>固定招式</small>:!passive&&<select aria-label={m.name+'等级'} value={lv} onChange={e=>update({...pet,skills:{...pet.skills,[m.id]:Number(e.target.value)}})}>
+     {m.id==='pearlWall'||m.id==='lionWing'?<small>固定招式</small>:!passive&&<select aria-label={m.name+'等级'} value={lv} onChange={e=>update({...pet,skills:{...pet.skills,[m.id]:Number(e.target.value)}})}>
       {levels.map(n=><option key={n} value={n}>Lv.{n}</option>)}</select>}
     </div>
    })}</div>
