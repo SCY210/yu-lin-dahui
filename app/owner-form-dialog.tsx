@@ -13,13 +13,13 @@ const icons:Record<string,LucideIcon>={
  petReviveAll:HeartPulse,petRevivePlayer:HeartPulse,petHealGrant:HeartPulse,petBattleReset:RotateCcw,petOwnerBoost:ArrowUpCircle,
  petPotionPrice:Coins,petBattleBan:ShieldBan,petBattleLimits:SlidersHorizontal,petFields:Map,petDungeonHours:CalendarClock,
  petBattleRewards:Trophy,petWeeklyReward:Trophy,petTarnRewards:Waves,petTarnExchange:Waves,petGift:Egg,petGiftRevoke:Egg,
- petSkillDesign:WandSparkles,petRaidStart:Swords,petRaidEdit:Swords,
+ petSkillDesign:WandSparkles,petRaidStart:Swords,petRaidEdit:Swords,petCupStart:Crown,petCupEdit:Crown,petCupStop:Crown,
  treasureGrant:Coins,treasureStreakReward:Trophy,treasureRedPacket:Gift,treasureLottery:Gift,treasureScheduleControl:CalendarClock,
  treasureProduct:Store,treasureOrder:Package,treasureHornRemove:Megaphone,
 };
 export const isOwnerForm=(action:string|undefined)=>!!action&&Object.hasOwn(icons,action);
 // 会马上改动别人资产或资格的操作，说明默认展开，不让宗主漏看后果。
-const warnings=new Set(['petReviveAll','petBattleReset','petGiftRevoke','petBattleBan','petRaidStart','treasureOrder','treasureHornRemove','treasureScheduleControl']);
+const warnings=new Set(['petReviveAll','petBattleReset','petGiftRevoke','petBattleBan','petRaidStart','petCupStart','petCupStop','treasureOrder','treasureHornRemove','treasureScheduleControl']);
 
 type Props={
  form:Form;fields:Field[];busy:boolean;submit:FormEventHandler<HTMLFormElement>;
