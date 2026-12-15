@@ -43,6 +43,13 @@ body.jy .stages{flex-wrap:wrap}
 .boss.endless .bar{display:none}
 .float.cut{font-size:22px;color:#fff3c8;text-shadow:0 1px 3px #7a3a00,0 0 10px #ffb84d,0 0 18px #ff7a3c}
 .float.tide{font-size:12px;color:#e8fbff;text-shadow:0 1px 3px #0c3a5a,0 0 6px #4fd0ff}
+/* 打在首领身上的伤害（2026-12-15 用户：攻击到 boss 身上可以看到造成了多少伤害）：金色大字弹出再升起，停 1.5 秒；暴击更大 */
+.float.dealt{font-size:27px;font-weight:900;color:#ffe45c;text-shadow:0 2px 0 #6b2400,0 0 2px #000,0 0 3px #000,0 0 12px #ff7a00;transition:none;animation:dealt 1.5s ease-out forwards;z-index:3}
+.float.dealt.crit{font-size:35px;color:#fff3b0}
+.float.dealt.crit::after{content:' 暴击';font-size:14px;vertical-align:middle}
+@keyframes dealt{0%{transform:scale(.4);opacity:0}12%{transform:scale(1.3);opacity:1}24%{transform:scale(1)}70%{transform:translateY(-14px);opacity:1}100%{transform:translateY(-52px);opacity:0}}
+.boss .dealt{display:flex;align-items:baseline;gap:6px;margin-top:5px;font-size:12px;color:#ffe9a8}.boss .dealt[hidden]{display:none}
+.boss .dealt b{font-size:17px;color:#ffd84a;text-shadow:0 1px 2px #000;transition:transform .15s}.boss .dealt b.bump{transform:scale(1.25)}
 </style>
 </head>
 <body>
@@ -50,6 +57,7 @@ body.jy .stages{flex-wrap:wrap}
 <div class="hud"><div class="boss" id="bossBox">
  <div class="row"><b id="bossName"></b><span class="tag" id="bossRole"></span><span class="tag def" id="bossDef" hidden></span><span class="tag rage" id="rage" hidden></span><span class="num" id="bossNum"></span></div>
  <div class="bar"><i id="bossBar" style="width:100%"></i></div>
+ <div class="dealt" id="dealt" hidden>本场伤害 <b>0</b></div>
  <div class="tags" id="tags" hidden></div>
  <div class="esc" id="esc" hidden></div>
  <div class="stages" id="stages"></div>
@@ -157,10 +165,20 @@ async function start() {
   };
   const setPet = (p, hp) => { p.hp = hp; const r = p.max ? hp / p.max : 0; p.el.querySelector('i').style.width = Math.max(0, Math.min(100, r * 100)) + '%'; p.el.classList.toggle('low', r > 0 && r <= 0.25); p.el.classList.toggle('down', hp <= 0); };
   const screen = v => { const p = v.clone().project(camera); return { x: (p.x + 1) / 2 * canvas.clientWidth, y: (1 - p.y) / 2 * canvas.clientHeight }; };
+  let stack = 0;
   function float(at, text, cls) {
     const e = document.createElement('div'); e.className = 'float' + (cls ? ' ' + cls : ''); e.textContent = text; const s = screen(at);
-    e.style.left = (s.x - 18 + (Math.random() - 0.5) * 24) + 'px'; e.style.top = (s.y - 10) + 'px'; document.body.appendChild(e);
-    requestAnimationFrame(() => { e.style.transform = 'translateY(-42px)'; e.style.opacity = '0'; }); setTimeout(() => e.remove(), 1000);
+    // 打在首领身上的数字用 CSS 动画，连续几下错开高度，不叠在一起
+    const dealt = /\bdealt\b/.test(cls || ''), lift = dealt ? (stack++ % 3) * 26 : 0;
+    e.style.left = (s.x - 18 + (Math.random() - 0.5) * (dealt ? 90 : 24)) + 'px'; e.style.top = (s.y - 10 - lift) + 'px'; document.body.appendChild(e);
+    if (!dealt) requestAnimationFrame(() => { e.style.transform = 'translateY(-42px)'; e.style.opacity = '0'; }); setTimeout(() => e.remove(), dealt ? 1600 : 1000);
+  }
+  /* 这一场自己打掉的累计（app/pet-raid.tsx 按时间线算好随每一招发来，和打完的「这次的伤害」同一个口径）；射日已经在气血那里写了 */
+  const dealtEl = $('dealt'), dealtNum = dealtEl.querySelector('b');
+  function setDealt(n) {
+    if (typeof n !== 'number' || jy.endless) return; dealtEl.hidden = false;
+    const text = fmt(n); if (dealtNum.textContent === text) return; dealtNum.textContent = text;
+    dealtNum.classList.add('bump'); setTimeout(() => dealtNum.classList.remove('bump'), 160);
   }
   const overBoss = () => new THREE.Vector3((Math.random() - 0.5) * 1.4, 3.6, -3.4), overPet = p => p.root.position.clone().setY(1.5);
   /* one of the boss's side: 0 the boss, 1… its escorts */
@@ -368,7 +386,8 @@ async function start() {
       play(target,'hurt',.45);
       if(aoe)flash(chestOfPet(target),0xbfeaff,1.3);
       if(h.pearlStored)float(over(target).setY(2.2),'逆潮珠·存 '+h.pearlStored,'heal');
-      float(over(target),(h.plateGuard?'石板护身 -':'-')+h.damage,h.crit?'crit':aoe?'aoe':'');
+      const foe=target===boss||E.includes(target);
+      float(over(target),(h.plateGuard?'石板护身 -':'-')+h.damage,foe?'dealt'+(h.crit?' crit':''):h.crit?'crit':aoe?'aoe':'');
     }
     kick();
   }
@@ -392,6 +411,7 @@ async function start() {
   }
   /* one step from app/pet-raid.tsx: who moved, who got hit, everyone's 气血 after */
   function step(s) {
+    if (typeof s.dealt === 'number') setTimeout(() => setDealt(s.dealt), 650);
     const t = s.hp || { team: [], boss: 0 };
     if (mechStep(s)) {}
     else if (s.by === 0) {
@@ -463,7 +483,7 @@ async function start() {
         if (list && typeof B.setHeads === 'function' && (B.headElements || []).length) jy.heads = { els: list, model: B.headElements.slice(), alive: -1, keep: B.headElements.map(() => true) };
       }
       const def = $('bossDef'); def.hidden = !(d.boss.guard && d.boss.guard !== 1); def.textContent = '防御 ×' + d.boss.guard;
-      if (jy.heads) setHeads(d.boss.hp, true); setBoss(d.boss.hp);
+      if (jy.heads) setHeads(d.boss.hp, true); setBoss(d.boss.hp); setDealt(d.dealt ?? 0);
       $('stages').innerHTML = ''; (d.stages || []).forEach(x => { const s = document.createElement('span'); s.className = x.done ? 'done' : x.now ? 'now' : ''; s.textContent = x.name; $('stages').appendChild(s); });
       if (d.note) { const s = document.createElement('span'); s.style.marginLeft = 'auto'; s.textContent = d.note; $('stages').appendChild(s); }
       E.forEach((e, i) => { const x = (d.escorts || [])[i] || {}; e.max = x.max || 1; e.el.querySelector('span').textContent = '护法 ' + (x.name || ''); setEsc(e, x.hp ?? e.max); e.down = (x.hp ?? 1) <= 0; });
@@ -477,7 +497,7 @@ async function start() {
       (d.escorts || []).forEach((h, i) => { const e = E[i]; if (!e) return; setEsc(e, h); if (h <= 0 && !e.down) { e.down = true; play(e, 'hurt', 0.6); } });
       if (d.hp <= 0 && !boss.down) { play(boss, 'hurt', 1); boss.down = true; if (d.note) float(overBoss(), d.note, 'crit'); } kick(); }
     else if (d.type === 'raid:rage') { const r = $('rage'); r.hidden = !d.rage; r.textContent = '狂暴 +' + d.rage + '%'; }
-    else if (d.type === 'raid:end') { if (d.won) { play(boss, 'hurt', 1); boss.down = true; } P.forEach(p => { if (!p.down) play(p, 'cheer', 1.2); }); kick(); }
+    else if (d.type === 'raid:end') { setDealt(d.dealt); if (d.won) { play(boss, 'hurt', 1); boss.down = true; } P.forEach(p => { if (!p.down) play(p, 'cheer', 1.2); }); kick(); }
   });
 
   function pose(p, now, dt, toward, big) {

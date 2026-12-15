@@ -118,7 +118,7 @@ await act(async()=>r.unmount());
  // 球友1 的这一场还在打：画面按封豨自己的模型加载，带上凶水的场景
  r=await show(1,false,now+2000);
  const frame=r.root.findAll(n=>n.type==='iframe')[0];assert.ok(frame,'one\'s own go fills the screen');
- assert.match(frame.props.src,/[?&]boss=fengxi&/);assert.match(frame.props.src,/&ev=jiuying&mech=fengxi/);assert.match(frame.props.src,/raid\.html\?v=4&/);
+ assert.match(frame.props.src,/[?&]boss=fengxi&/);assert.match(frame.props.src,/&ev=jiuying&mech=fengxi/);assert.match(frame.props.src,/raid\.html\?v=5&/);
  await act(async()=>r.unmount());
  // 跳过（宗主 2026-12-15：画面和灵宠都跳过然后回来）：自己正在打的这一场有「跳过」，点了让服务器马上结算这一场；别人的观战没有
  {const calls=[],battle={raid:view(1,now+2000),owner:false,pets:{}},data={players:[],treasureShop:{balance:0,petBalance:0,pets:{items:[],battle}}};

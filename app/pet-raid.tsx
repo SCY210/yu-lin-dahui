@@ -345,6 +345,8 @@ const RaidStage=memo(function RaidStage({go,raid:r,live,watch,after,onSkip,onClo
  const skip=async()=>{if(!onSkip||skipping)return;setSkipping(true);try{await onSkip()}catch{setSkipping(false)/* the page shows the server's message */}};
  const now=useServerClock(r.asOf,live?250:0);
  const ok=go.v<=raidRulesVersion,line=useMemo(()=>ok?timelineOf(go as RaidGo):null,[go,ok]);
+ // 画面上的「本场伤害」（2026-12-15 用户：攻击到 boss 身上可以看到造成了多少伤害）：每一招以后这一场自己累计打掉多少，首领和护法都算
+ const sums=useMemo(()=>(line?.events??[]).reduce<number[]>((out,e)=>[...out,(out.at(-1)??0)+Math.max(0,e.delta)+(e.esc??[]).reduce((n,x)=>n+Math.max(0,x),0)],[]),[line]);
  const frame=useRef<HTMLIFrameElement>(null),[ready,setReady]=useState(false),[flat,setFlat]=useState(false),[local,setLocal]=useState(0);
  const post=useCallback((m:unknown)=>frame.current?.contentWindow?.postMessage(m,location.origin),[]);
  // 每走一下表只算一次全宗气血，后面的伤害也用这一份
@@ -364,7 +366,7 @@ const RaidStage=memo(function RaidStage({go,raid:r,live,watch,after,onSkip,onClo
   const first=live?Math.max(0,shown-1):0;sent.current=first;
   const start=first?line.steps[first-1].hp:{team:go.team.map(x=>x.hp),boss:go.boss.hp,escorts:go.escorts?.map(x=>x.hp)};
   post({type:'raid:init',boss:{name:boss?.name??go.boss.name,max:go.boss.max,hp:live&&proj&&!endless?proj.hp:start.boss,guard:goGuard(go),role:boss?.role??'首领',...jiuyingLook(r,go)},
-   team:go.team.map((f,i)=>({name:f.name||label(f.kind),max:f.max,hp:start.team[i]})),escorts:(go.escorts??[]).map((f,i)=>({name:f.name,max:f.max,hp:live&&proj?proj.escorts[i]??f.hp:start.escorts?.[i]??f.hp})),stages:r.bosses.map((b,i)=>({name:b.name.slice(-2),done:i<stageAt,now:i===stageAt})),note:live?'实时':'回放'});
+   team:go.team.map((f,i)=>({name:f.name||label(f.kind),max:f.max,hp:start.team[i]})),escorts:(go.escorts??[]).map((f,i)=>({name:f.name,max:f.max,hp:live&&proj?proj.escorts[i]??f.hp:start.escorts?.[i]??f.hp})),stages:r.bosses.map((b,i)=>({name:b.name.slice(-2),done:i<stageAt,now:i===stageAt})),note:live?'实时':'回放',dealt:first?sums[first-1]:0});
  },[ready]); // eslint-disable-line react-hooks/exhaustive-deps
  // a replay steps on by itself
  useEffect(()=>{if(live||!ready||!line||local>=total)return;const t=setTimeout(()=>setLocal(x=>x+1),local?raidStepMs(line.steps[local-1]):900);return()=>clearTimeout(t)},[live,ready,line,local,total]);
@@ -373,10 +375,10 @@ const RaidStage=memo(function RaidStage({go,raid:r,live,watch,after,onSkip,onClo
   while(sent.current<shown){const s=line.steps[sent.current++];
    const at=live&&proj&&!endless?raidProject(boss.hp,boss.max,r.live as RaidGo[],line.events[sent.current-1].t,escortsAt(r),projOpts(r)):null;
    const hp=at?{...s.hp,boss:at.hp,...(s.hp.escorts?{escorts:at.escorts}:{})}:s.hp;
-   post({type:'raid:step',step:{...s,hp,...moveLook(s,go)}});post({type:'raid:rage',rage:Math.round(rageOf(s.round)*100)})}
+   post({type:'raid:step',step:{...s,hp,...moveLook(s,go),dealt:sums[sent.current-1]}});post({type:'raid:rage',rage:Math.round(rageOf(s.round)*100)})}
   // the boss's 气血 is everyone's: it moves between one's own moves too, and falls here whoever brought it down
   if(live&&proj&&!endless)post({type:'raid:boss',hp:proj.hp,...(go.escorts?.length?{escorts:proj.escorts}:{}),...(proj.fell&&proj.fell.goId!==go.id?{note:'被同门打倒了'}:{})});
-  if(over)post({type:'raid:end',won:after?after.won:live?proj?.fell?.goId===go.id:!!(go as Log).won});
+  if(over)post({type:'raid:end',won:after?after.won:live?proj?.fell?.goId===go.id:!!(go as Log).won,dealt:after?.dealt??(live&&proj?projectedDealt(go,now,proj):go.dealt)});
  },[ready,line,shown,over,live,proj?.hp]); // eslint-disable-line react-hooks/exhaustive-deps
  const step=shown>0&&line?line.steps[shown-1]:null,dealt=after?.dealt??(live&&proj?projectedDealt(go,now,proj):go.dealt);
  const fellBy=live&&proj?.fell&&r.stage===stageAt?proj.fell:null;
@@ -385,7 +387,7 @@ const head=after?.won?`打倒了${boss.name}！`:after?.fellByOther?`${boss.name
   :live?'全队倒下':(go as Log).won?`打倒了${go.boss.name}！`:`对${go.boss.name}`;
  const host=useSyncExternalStore(noStore,()=>document.body,()=>null);
  useEffect(()=>{const root=document.documentElement,was=root.style.overflow;root.style.overflow='hidden';return()=>{root.style.overflow=was}},[]);
-const src=`/lingchong/raid.html?v=4&boss=${bossModel(r,go)}&team=${go.team.map(f=>`${f.kind}:${f.stage}`).join(',')}${go.escorts?.length?`&esc=${go.escorts.map(f=>f.kind).join(',')}`:''}${r.event==='jiuying'?`&ev=jiuying&mech=${boss?.mech??''}`:''}`;
+const src=`/lingchong/raid.html?v=5&boss=${bossModel(r,go)}&team=${go.team.map(f=>`${f.kind}:${f.stage}`).join(',')}${go.escorts?.length?`&esc=${go.escorts.map(f=>f.kind).join(',')}`:''}${r.event==='jiuying'?`&ev=jiuying&mech=${boss?.mech??''}`:''}`;
  if(!host)return null;
  return createPortal(<div className="raid-full" role="dialog" aria-modal="true" aria-label={watch?`观战：${watch}`:live?'首领战':'首领战回放'}>
   {!flat&&line&&<iframe ref={frame} src={src} title="首领战"/>}
