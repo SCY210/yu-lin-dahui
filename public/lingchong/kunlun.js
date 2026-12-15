@@ -140,7 +140,145 @@ function build(K,kind,stage,compact=false){
    arc(o,col,[[.016*s,.144,.012,.021],[x,.18,-.054,.043],[x*1.38,.239+.019*k,-.142,.023],[x*1.62,.25+.041*k,-.191,0]]);
   }
  }
+ // 雪豹的腕口、脚背和四趾用一张连续曲面：趾缝压进毛皮而不是把脚趾接成圆珠。
+ function snowPaw(foot,s,front){
+  const fur=[0xc9d2d7,0xf5f4ed,0xe9eff0,0xf1f3ee,0xc3cfda];
+  // 高度、横宽、后沿、前沿。后沿沿跟腱升高，最宽处在趾掌不是腕口。
+  const path=[
+   [.006,.001,-.024,-.023],[.008,.061,-.078,.119],[.02,.105,-.105,.171],[.036,.133,-.118,.205],
+   [.062,.14,-.121,.208],[.084,.133,-.109,.192],[.105,.112,-.084,.146],[.127,.086,-.072,.09],
+   [.151,.071,-.06,.068],[.177,.066,-.057,.061],[.202,.061,-.061,.05],[.226,.036,-.033,.029],
+   [.242,.001,-.019,-.018]];
+  const width=rank(.981,1,1.012)*(front?1:.931),sole=rank(.931,1,1.021)*(front?1:1.04);
+  const smooth=x=>x*x*(3-2*x);
+  const blend=(a,l,h)=>{const u=max(0,min(1,(a-l)/(h-l)));return smooth(u)};
+  function groove(x){
+   const a=(x+.065)/.019,b=(x+.003)/.016,c=(x-.062)/.019;
+   return max(Math.exp(-a*a),Math.exp(-b*b),Math.exp(-c*c));
+  }
+  function surface(t,u,v){
+   const [y,w,heel,toe]=profile(path,t),x=u*w*(.966+.034*v);
+   const z=(heel+toe)*.5+(toe-heel)*.5*(v>0?Math.pow(v,.783):v);
+   const frontRise=blend(v,-.16,.64)*blend(y,.016,.047)*(1-blend(y,.083,.133));
+   const seam=groove(x)*frontRise;
+   return V(x*width,y-.01*seam,sole*(z-.024*seam)-.019*s*x);
+  }
+  patch(foot,fur,compact?44:touch?13:20,compact?45:touch?19:31,0,surface,
+   (t,u,v)=>{
+    const [y,w]=profile(path,t),x=u*w*(.966+.034*v);
+    return .94+.06*max(0,v)-.34*groove(x)*blend(v,-.17,.54)*blend(y,.016,.047)*(1-blend(y,.096,.156));
+   });
+ }
+ // 雪豹头骨：用同一张曲面定位眼眶、泪线和额斑。斑纹只染在毛面上，不做悬起的黑珠。
+ function snowFace(){
+  const fur=[0xa0b0c2,0xecf1f3,0xf3f4f2,0xd4dee6,0xaab8cc,0x8293ad];
+  const slate=[0x243146,0x313d52,0x55647b],velvet=[0x756473,0xc99491,0xf2d6c6];
+  const shape=[[.001,.001,.017],[.276,.216,.041],[.357,.285,.027],[.369,.298,.012],
+   [.36,.297,0],[.326,.269,-.006],[.266,.214,-.017],[.177,.153,-.029],[.001,.001,-.034]];
+  const section=y=>profile(shape,min(1,max(0,(y+.282)/.597)));
+  const sq=x=>x*x;
+  // 鼻梁向前自然抬起，嘴边的两片白绒仍然连在脸上；耳根和颧骨处收浅。
+  const muzzle=(x,y)=>.04*Math.exp(-sq(x/.096)-sq((y+.101)/.087))
+   +.075*Math.exp(-sq((abs(x)-.082)/.101)-sq((y+.153)/.068));
+  function skin(x,y,lift=0){
+   const [w,d,z]=section(y);
+   return z+d*Math.sqrt(max(0,1-sq(x/w)))+muzzle(x,y)+lift;
+  }
+  function mark(f,x,y,a,b,angle,col=slate){
+   patch(f,col,2,compact?17:touch?7:13,0,(t,u,v)=>{
+    const dx=u*a*t,dy=v*b*t,X=x+dx*cos(angle)-dy*sin(angle),Y=y+dy*cos(angle)+dx*sin(angle);
+    return V(X,Y,skin(X,Y,.003));
+   });
+  }
+  function trace(f,p,pal,depth=.68,mode=1){
+   arc(f,pal,p.map(([x,y,r,d])=>[x,y,skin(x,y,d||.003),r]),depth,mode);
+  }
+  patch(head,fur,compact?42:touch?15:30,compact?68:touch?29:54,0,(t,u,v)=>{
+   const y=.597*t-.282,[w,d,z]=section(y),x=-v*w;
+   return V(x,t>.875?.316-.076*(1-t)*8*(1-t)*8:y,z+u*d+(u>0?muzzle(x,y)*min(1,u*2):0));
+  });
+  const nose=skin(0,-.099)+.031, bridge=fixed(group(head,0,-.098,nose+.005));
+  // 宽而短的玫瑰色鼻镜，浅粉鼻脊下留两道暗色鼻孔。
+  loft(bridge,[0x302435,0x392937,0x744654,0xd78e88,0x503745],
+   [[-.045,0,0,.001],[-.027,.035,.017,.007],[.004,.066,.029,0],[.021,.057,.024,-.007],[.029,0,0,-.017]],0,18,11);
+  oval(bridge,0xf6d8cb,-.018,.012,.024,.016,.004,.004,5);
+  const lip=skin(0,-.18)+.011;
+  oval(head,ink,0,-.184,lip-.069,.119,.021,.073,6);
+  oval(jaw,[0x8e9ca9,0xe2e6e5,0xfffcf4],0,-.084,lip-.249,.123,.051,.098);
+  oval(jaw,coral,0,-.07,lip-.25,.069,.021,.107);
+  for(const s of sides){
+   const f=half(head,s);
+   oval(f,[0xb0becd,0xe3e8ea,0xfffcf4,0xf5f2e8],.071,-.149,lip-.047,.107,.061,.084,0,.033,.126);
+   oval(f,0x281f2e,.043,-.104,nose+.023,.014,.006,.008,6,.29);
+   arc(f,ink,[[0,-.127,nose+.011,.006],[.003,-.17,lip+.022,.006],[.053,-.205,lip+.01,.005],[.116,-.192,lip-.004,.005],[.151,-.162,lip-.033,0]],.9,6);
+   for(const [x,y] of [[.078,-.127],[.105,-.134],[.091,-.15],[.123,-.15]])dot(f,smoke,x,y,lip-.046+.084*Math.sqrt(max(0,1-sq((x-.071)/.107)-sq((y+.149)/.061))),.005);
+   for(let i=0;i<3;i++){
+    const y=-.136-.014*i,x=.104+.009*i;
+    arc(f,snow,[[x,y,lip+.022,.0025],[.207,y+.016-.009*i,.38,.0024],[baby?.294:.342,y+.023-.031*i,.317,0]],1);
+   }
+   if(!baby)arc(f,ivory,[[.096,-.177,lip-.023,.014],[.099,-.198,lip-.025,.014],[.089,-.222,lip-.029,0]],.9,3);
+   // 泪沟、眼线和眉间的短纹沿眼眶生长。深色留在眼角，不把眉毛做成两片厚甲。
+   trace(f,[[.094,.019,.004],[.088,-.016,.009],[.114,-.065,.013],[.146,-.112,.009],[.151,-.14,0]],slate);
+   if(!baby)trace(f,[[.09,.071,0],[.139,.095,.009],[.188,.113,.013],[.228,.114,.008],[.26,.106,0]],slate);
+   trace(f,[[.219,.047,.004],[.26,.072,.012],[.306,.107,0]],slate);
+   if(!baby)trace(f,[[.183,-.029,0],[.215,-.029,.008],[.279,.009,.006],[.302,.031,0]],smoke);
+   for(const [x,y,a,b,w] of [[.053,.111,.011,.022,.47],[.082,.159,.013,.024,.54],[.135,.18,.015,.022,.99],
+    [.114,.232,.012,.009,.87],[.045,.244,.011,.013,.34],[.191,.157,.012,.021,1.08],[.253,.1,.009,.013,.77],
+    [.196,-.066,.012,.015,.49],[.244,-.044,.015,.014,.18],[.269,-.079,.012,.011,.14],[.212,-.111,.013,.011,.19],
+    [.296,-.043,.009,.018,.072],[.282,.032,.011,.009,.29],[.179,-.099,.007,.008,0]]){
+    if(!compact||a>=.011)mark(f,x,y,a,b,w);
+   }
+   const ex=baby?.151:.157,ey=baby?.016:.02,ez=skin(ex,ey),a=baby?.078:.073,h=baby?.072:.052;
+   const lid=group(f,ex,ey,ez,'眼睑');eyes.push(lid);
+   // 眼球在独立的眼睑关节内，沿鼻梁曲率弯折，眨眼时仍留出细眼线。
+   const lens=(u,v,t)=>{
+    const x=u*t*a,y=v*t*h*(1-(baby?.12:.35)*u*u)+x*(baby?.021:.181);
+    return V(x,y,skin(ex+x,ey+y,.006+.027*(1-t*t))-ez);
+   };
+   patch(lid,ink,compact?9:touch?4:6,compact?49:touch?18:32,6,(t,u,v)=>lens(u,v,t*1.1));
+   const iris=[0x0b2637,0x2e727f,0x5bc8c2,0x89e2cc,0x256675,0x17334a];
+   patch(lid,iris,compact?11:touch?5:9,compact?48:touch?18:33,1,(t,u,v)=>{
+    const p=lens(u,v,t*.927);p.z+=.003;return p;
+   },(t,u,v)=>.93-.46*v*t+.12*cos(15*u+8*v));
+   const px=baby?.698:.578,py=baby?.733:.78;
+   patch(lid,0x0b1626,compact?9:touch?4:6,compact?44:touch?15:24,6,(t,u,v)=>{
+    const p=lens(px*u-.073,py*v+.03,t);
+    p.x-=.006*(1-t);p.z+=.009;return p;
+   });
+   const sparkle=(u,v,r,c)=>{
+    const p=lens(u,v,1);
+    dot(lid,c,p.x,p.y,p.z+.011,r);
+   };
+   sparkle(-.315,.396,baby?.016:.012,white);sparkle(.212,-.335,.005,0xb7f9ec);
+   // 脸颊是贴着颧骨向后收的短绒。细毛只在桌面近景生成，侧脸不伸出长角。
+   for(let j=0;j<6;j++){
+    const t=j/5,y=.059-.185*t,x=.291-.023*t,z=skin(x,y)-.068;
+    const p=[[x-.061,y,z,.023],[x+.008,y-.024,z-.027,.068],[.334-.025*t,y-.035-.045*t,z-.088,.057],
+      [.372-.04*t+.011*cos(4*j),y-.053-.064*t,z-.135,.031],[.407-.061*t,y-.035-.087*t+.019*cos(4*j),z-.191,0]];
+    const color=j===0?[0x8995ad,0xb2c6d9,0x90abc5]:j===2?[0xaabfd3,0xfaf8ee,0xc2cfda]:[0xadbdca,0xeaf0f1,0xfefdfa];
+    if(j%2)tuft(f,color,p,.924);else arc(f,color,p,.908);
+   }
+   // 圆、矮、背面留白眼斑。耳绒顺着耳缘长，腾出里面的暖灰粉色。
+   const ear=group(head,s*(baby?.234:.247),baby?.202:.19,-.059,'耳');
+   ear.userData.s=s; ear.userData.part='wing';wings.push(ear);
+   const e=half(ear,s),er=baby?.119:.103;
+   oval(e,smoke,.023,.039,0,er,er*1.07,.064,0,-.37,.18);
+   oval(e,snow,.021,.063,-.052,er*.53,er*.43,.016,0,.17,.18);
+   oval(e,snow,.027,.039,.023,er*.869,er*.914,.052,0,-.442,.18);
+   oval(e,velvet,.024,.049,.043,er*.657,er*.638,.036,0,-.39,.18);
+   for(let j=0;j<4;j++)arc(e,snow,[[-.024+.016*j,-.015,.026,.008],[.002+.016*j,.014,.067,.017],
+    [.024+.017*j,.054+.012*cos(2*j),.078,0]],.728);
+  }
+  const front=skin(0,.162);
+  crystal(crest,mint,0,.162,front+.011,baby?.028:.034);
+  if(high)for(let k=-1;k<=1;k++){
+   const jewel=fixed(group(crest,k*.078,.275-.023*abs(k),.111));jewel.rotation.z=-k*.389;
+   crystal(jewel,frost,0,.057,0,.055-.013*abs(k));
+  }
+  top.position.set(0,.484,-.011);mouth.position.set(0,-.166,nose+.041);
+ }
  function face(){
+  if(cat)return snowFace();
   loft(head,wolf?moon:snow,[[-.267,0,0,.041],[-.196,.212,.211,.039],[-.096,.294,.252,.029],
    [.062,.34,.292,0],[.178,.305,.236,-.02],[.257,.211,.171,-.051],[.317,0,0,-.074]],0,24,20);
   const nose=wolf?rank(.387,.493,.528):baby?.345:.374;
@@ -220,7 +358,8 @@ function build(K,kind,stage,compact=false){
  // 梅花斑按躯干的经纬线描边。斑点贴合腰线，转身时不会浮在皮毛以外。
  function trunk(hip,len,r){
   const skin=group(root,0,hip,0);
-  const path=[[.048,0,0],[.074,.789,.116],[.046,1.027,.123],[.027,.916,.093],[.043,.805,.059],
+  const path=cat?[[.051,0,0],[.077,.832,.072],[.057,1.022,.076],[.031,.941,.071],[.033,.879,.062],
+   [.04,.921,.068],[.061,1.067,.074],[.043,.959,.092],[.024,0,0]]:[[.048,0,0],[.074,.789,.116],[.046,1.027,.123],[.027,.916,.093],[.043,.805,.059],
    [.02,.836,.077],[.053,1.017,.087],[.04,.861,.08],[.017,0,0]];
   const surface=(t,x,y,offset=0)=>{
    const [h,w,d]=profile(path,t);
@@ -236,17 +375,20 @@ function build(K,kind,stage,compact=false){
    data.c[i]=c.r;data.c[i+1]=c.g;data.c[i+2]=c.b;
   }
   if(cat){
-   const side=compact?5:touch?7:9;
-   for(const s of sides)for(let row=0;row<(compact?3:touch?4:5);row++)for(let j=0;j<7;j++){
-    const a=-.466+row*(compact?.707:touch?.541:.439)+.067*cos(3*j+row*2),f=.133+.11*j+.04*(row%2);
-    const n=j+row*3,rad=.039+.013*cos(n*1.72),rot=2.49*n;
-    const points=[];
-    for(let k=0;k<=side;k++){
-     const u=k/side,theta=rot+u*tau*.791,b=a+sin(theta)*.137;
-     const pos=surface(f+cos(theta)*rad,s*cos(b),sin(b),compact?.002:.004);
-     points.push([...pos.toArray(),.003+.012*sin(PI*u)]);
-    }
-    tube(skin,high&&n%4===0?frost:smoke,points,.659,6,5,side);
+   // 断环按躯干上的弧长铺设。用低起伏浅灰底和深色缺口替代悬在皮肤上的管圈。
+   for(const s of sides)for(let row=0;row<(compact?3:4);row++)for(let j=0;j<7;j++){
+    if(compact&&(j===0||j===6&&row===0))continue;
+    const n=j+row*7+(s<0?2:0),a=-.401+row*(compact?.748:.54)+.094*cos(3*j+row*2);
+    const f=.142+.112*j+.048*(row%2)+.012*sin(n*3);
+    const w=(baby?.044:.036)+.006*cos(n*2.7),h=(baby?.142:.175)+.027*sin(n*1.584);
+    const rot=n*2.493,hue=high&&n%4===0?[0x596d8d,0x395b83,0x84b7c3]:[0x718294,0x364459,0x5b6272];
+    patch(skin,hue,2,compact?24:touch?12:18,0,(t,x,y)=>{
+     const u=Math.atan2(y,x)+rot,cut=.612+.372*cos(u-rot);
+     const grain=1+.12*sin(3*u+n)+.075*cos(5*u-n);
+     const size=grain*(.62+(t-.5)*(.64+.17*cos(3.2*u+n))*cut);
+     const b=a+sin(u)*h*size;
+     return surface(f+cos(u)*w*size,s*cos(b),sin(b),.004+.001*sin(t*PI));
+    });
    }
   }else for(const s of sides){
    const f=half(skin,s);
@@ -258,16 +400,20 @@ function build(K,kind,stage,compact=false){
   }
  }
  function quadruped(){
-  const hip=rank(.482,cat?.602:.755,cat?.681:.876),length=rank(.964,cat?1.722:1.482,cat?1.917:1.566);
+  const hip=rank(.482,cat?.602:.755,cat?.681:.876),length=rank(.964,cat?1.567:1.482,cat?1.749:1.566);
   const r=baby?.284:wolf?.307:.288;
   trunk(hip,length,r);
   const y=hip+rank(.27,cat?.257:.421,cat?.312:.493),z=length*.451;
-  neck.position.set(0,y,z);head.scale.setScalar(rank(1.086,.934,.97));
+  neck.position.set(0,y,z);head.scale.setScalar(cat?rank(1.12,1.023,1.045):rank(1.086,.934,.97));
+  if(cat)motion.push((t,b,k,w)=>{
+   neck.rotation.y+=.21*(1-w);neck.rotation.z+=baby?.074*(1-k):0;
+   neck.position.y=y+.011*b-.048*w+.037*k;
+  });
   tube(root,snow,[[0,hip-.121,.272,r*.7],[0,hip+.051,.346,r],[0,y-.203,z-.183,r*.93],[0,y+.031,z,.137]],1.127,0,18,16);
   face();
   for(const s of sides){
    const f=half(root,s);
-   const n=baby?5:wolf?12:7;
+   const n=cat?0:baby?5:12;
    for(let i=0;i<n;i++){
     const t=i/(n-1),ang=t*1.75,dx=sin(ang),dz=cos(ang),a=y-.081-.042*i/n;
     const end=hip-(wolf?.343:.224)+.317*t+.041*cos(12*t)+.042*sin(i*1.76);
@@ -275,6 +421,14 @@ function build(K,kind,stage,compact=false){
      [.327*dx,end+.226,z+.279*dz-.221,.103],[.381*dx,end+.091,z+.277*dz-.277,.059],
      [.427*dx+.051*sin(11*t),end,z+.311*dz-.335-.196*t-.038*cos(i*1.27),0]];
     if(i%2)tuft(f,wolf?(i%4===1?snow:moon):snow,points,.792,snow);else arc(f,i===6&&wolf?moon:snow,points,.891);
+   }
+   if(cat)for(let i=0;i<5;i++){
+    const t=i/4,xe=.018+t*.274,back=.116*t;
+    const p=[[xe*.584,y-.026,z-.071,.024],[xe,y-.119,z-.02-back,.082],
+     [xe+.042,y-.188,z+.057-back,.105],[xe+.058,y-.283+t*.054,z+.082-back,.069],
+     [xe+.09*t,y-.463+.118*t+.026*cos(i*3),z+.033-back,0]];
+    const pal=i%2?snow:[0x8497a7,0xdee6ea,0xf7f8f2,0xc0ccd6];
+    if(i===2)tuft(f,pal,p,.786);else arc(f,pal,p,.81);
    }
    if(!baby){
     rim(f,[[0,hip+.118,z+.174],[.139,hip+.207,z+.103],[.261,hip+.247,z-.087],[.249,hip+.337,z-.166]],.012);
@@ -284,7 +438,7 @@ function build(K,kind,stage,compact=false){
    }
   }
   if(!baby){
-   const jewel=group(root,0,hip+.064,z+.211,'佩玉');
+   const jewel=group(root,0,hip+(cat?.009:.064),z+(cat?.186:.211),'佩玉');
    loop(jewel,0,0,0,.078,.078,.011,0,gold,20);
    crystal(jewel,wolf?frost:mint,0,-.01,0,.052);
    arc(jewel,wolf?smoke:mint,[[0,-.069,0,.011],[0,-.126,0,.027],[.012,-.218,.031,0]],.711);
@@ -299,25 +453,46 @@ function build(K,kind,stage,compact=false){
    const leg=group(root,x,hip,z,'步足');
    const dz=lifted?.288:forward?.237:front?.091:-.081;
    const h=lifted?.148:0,depth=front?.113:.148;
-   tube(leg,wolf?moon:snow,[[0,.211,0,.022],[0,.039,0,depth*1.13],[s*.036,-hip*.231,front?-.009:.047,depth],
+   if(cat)tube(leg,snow,[[0,.211,0,.022],[0,.039,0,depth*1.13],[s*.036,-hip*.231,front?-.009:.047,depth],
+    [s*.041,-hip*.504,front?-.056:.139,depth*.763],[s*.018,-hip*.67+h*.6,front?dz*.389:-.117,.076],
+    [s*.022,-hip+h+.145,dz-.023,.072],[s*.025,-hip+h+.093,dz-.012,.048],[s*.026,-hip+h+.064,dz-.005,0]],1.107,0,13,16);
+   else tube(leg,moon,[[0,.211,0,.022],[0,.039,0,depth*1.13],[s*.036,-hip*.231,front?-.009:.047,depth],
     [s*.041,-hip*.504,front?-.056:.139,depth*.763],[s*.016,-hip*.687+h*.62,front?dz*.389:-.117,.067],
     [s*.028,-hip+h+.112,dz,.064],[s*.031,-hip+h+.038,dz,0]],1.137,0,13,16);
    const foot=group(leg,s*.028,-hip+h,dz,'足掌');
-   paw(foot,s,snow,cat);
-   if(cat)for(let j=0;j<5;j++){
-    const a=j*.086;
-    const x=s*((front?.127:.161)-.077*(j/4)),z=front?-.024:j<2?.04:.101;
-    oval(leg,smoke,x,-.027-a,z,.019,.023,.028,6);
-    if(j<4)oval(leg,smoke,x*.827,-.073-a,z+.077,.021,.023,.026,6);
+   if(cat)snowPaw(foot,s,front);else paw(foot,s,snow);
+   // 腿上的点斑直接写入腿部毛色。原来独立的小球在屈膝时会露出轮廓。
+   if(cat&&!A.prepared){
+    const {p,c,g}=A.raw(leg),ash=C(0x596378),base=C(0);
+    for(let i=0;i<p.length/3;i++){
+     const t=g[4*i+1],u=g[4*i];
+     if(t<.08||t>.784)continue;
+     const a=sin(21*u+15*t)+cos(42*t-7*u);
+     if(a>.89)base.fromArray(c,3*i).lerp(ash,min(1,(a-.89)*1.8)).toArray(c,3*i);
+    }
    }
    if(!baby&&front){
-    const n=fixed(group(foot,0,.158,-.037));n.rotation.x=PI/2;
-    loop(n,0,0,0,.084,.093,.011,0,high?gold:moon,16);
-    if(high)loop(n,0,0,-.036,.088,.099,.009,0,wolf?frost:mint,16);
+    const n=fixed(group(foot,0,cat?.15:.158,cat?.009:-.037));n.rotation.x=PI/2;
+    if(cat){
+     loop(n,0,0,0,.077,.074,high?.008:.006,0,high?gold:moon,16);
+     if(high)loop(n,0,0,-.029,.082,.08,.008,0,mint,16);
+    }else{
+     loop(n,0,0,0,.084,.093,.011,0,high?gold:moon,16);
+     if(high)loop(n,0,0,-.036,.088,.099,.009,0,frost,16);
+    }
    }
-   motion.push((t,b,k,w,phase)=>{
+   if(cat)motion.push((t,b,k,w,phase)=>{
+    const a=phase+(s===fore?0:PI),u=max(0,sin(a)),swing=u*u*w;
+    const angle=.223*cos(a)*w,pitch=-.237*swing,hingeY=hip+.025*k*(front?1:-.39);
+    // 支撑相的脚底不随肩胛起伏；摆动相抬跟、抬趾，踝口始终与小腿重叠。
+    const bounce=.012*abs(w*sin(phase)),soleY=h*Math.pow(1-w,3)+.113*swing-bounce;
+    const extension=(hingeY-sin(angle)*dz-soleY)/((hip-h)*cos(angle));
+    leg.rotation.x=angle;leg.position.y=hingeY;leg.scale.y=extension;
+    foot.rotation.x=Math.atan2(sin(pitch-angle),extension*cos(pitch-angle));
+   });
+   else motion.push((t,b,k,w,phase)=>{
     const a=phase+(s===fore?0:PI),u=max(0,sin(a));
-    const stride=(cat?.252:.174)*cos(a)*w;
+    const stride=.174*cos(a)*w;
     leg.rotation.x=stride;foot.rotation.x=-stride+.283*u*w;
     leg.position.y=hip+.054*k*(front?1:-.41);
     leg.scale.y=1-(u*u*.1-h)*w/hip;
@@ -345,46 +520,47 @@ function build(K,kind,stage,compact=false){
   }
  }
  function catTail(){
-  tail.scale.setScalar(rank(.621,.893,.922));
-  const path=[[0,0,0,.118],[.103,-.042,-.331,.143],[.317,-.167,-.56,.148],[.599,-.151,-.74,.14],
-    [.861,.052,-.833,.133],[.952,.453,-.788,.118],[.852,.786,-.697,.114],
-    [.629,.769,-.582,.097],[.543,.569,-.531,.079],[.684,.456,-.497,.059],[.748,.524,-.462,.001]];
-  A.tube(tail,[0x858897,0xd1d3d5,0xf4f5f0,0xacb6c4],path,1,1,touch?10:16,touch?36:42);
-  // 小屏把尾环染入曲面，避免简化后的独立圆环嵌进尾巴。
-  if(touch){
-   const {c,g}=A.raw(tail);
+  // 后腿后方低垂再横扫；圆钝尾端与根部几乎等粗。骨架整体摆尾，末段延迟跟随。
+  tail.scale.setScalar(rank(.65,.906,.95));
+  const path=[[0,0,.041,.117],[.045,-.06,-.227,.133],[.191,-.222,-.441,.142],
+   [.426,-.336,-.537,.142],[.688,-.369,-.516,.145],[.886,-.321,-.386,.15],
+   [1.027,-.189,-.182,.147],[1.057,-.009,-.105,.143],[1.009,.12,-.109,.121],
+   [.94,.18,-.147,.071],[.904,.196,-.167,0]];
+  if(baby)for(const p of path){p[1]+=.22*max(0,p[0]-.12);p[3]*=1.09}
+  if(high)for(const p of path)p[1]+=.102*p[0];
+  const [x,y,z]=path[path.length-1],q=high?group(tail,x,y,z,'尾霜'):null;
+  A.tube(tail,snow,path,1,1,compact?31:touch?11:18,compact?91:touch?42:68,[0,1,0]);
+  if(!A.prepared){
+   const data=A.raw(tail),{c,g}=data;
+   const bands=[.183,.284,.39,.501,.61,.725,.847,.982];
+   const grey=C(0x364554),white=C(0xeff4f1),ice=C(0x78cad6),slate=C(0xb7c5d0),tmp=C(0);
+   data.gait=[];
    for(let j=0;j<c.length/3;j++){
-    const u=(g[4*j+1]-.076)/.081,i=Math.round(u);
-    if(i<0||i>9||abs(u-i)>.24)continue;
-    const shade=C(high&&i%5===3?mint[1]:ash[0]);
-    shade.toArray(c,3*j);
+    const u=g[4*j],t=g[4*j+1],k=t+.013*sin(3*u+12*t);
+    const shade=min(1,max(0,(t-.2)/.71));
+    tmp.copy(white).lerp(slate,.16+.15*u+.27*(1-t));
+    for(let n=0;n<bands.length;n++){
+     const b=bands[n];
+     const width=.018+.017*shade;
+     const opacity=min(1,max(0,(width+.011-abs(k-b))/.014));
+     const broken=n<5&&sin(4*u+7*n)>.45?.16:1;
+     tmp.lerp(high&&n===6?ice:grey,opacity*broken*.96);
+    }
+    tmp.toArray(c,3*j);
+    data.gait.push(shade*shade,0,0,0);
    }
   }
-  for(let i=0;i<10;i++){
-   const u=.076+.081*i;
-   if(!touch){
-    const p=[-.017,-.011,.009,.017].map(t=>{const q=profile(path,u+t);q[3]*=1.031;return q});
-    tube(tail,high&&i%5===3?mint:i<7?ash:smoke,p,1,1,11,4);
-   }
-   const [x,y,z,r]=profile(path,u);
-   const n=i<5?2:1;
-   for(let j=0;j<n;j++){
-    const sign=j===0?1:-1;
-    const f=profile(path,min(1,u+.059));
-    const a=profile(path,min(1,u+.117));
-    arc(tail,i%2?snow:moon,[[x+r*.41*sign,y,z+r*.329,.033],
-     [f[0]+r*.688*sign,f[1]-.042,f[2]+r*.706,.041],[a[0]+r*.86*sign,a[1]-.057,a[2]+r*.652,0]],.76);
-   }
+  if(high)for(let i=-1;i<=1;i++){
+   const p=[[-.008,-.036,0,.021],[-.057,.029,.013,.038],[-.088+.036*i,.107,.007,.028],
+    [-.125+.084*i,.226-.072*abs(i),-.061,0]];
+   tuft(q,i?moon:frost,p,.71,frost);
   }
-  if(high){
-   const q=group(tail,.692,.476,-.423,'尾霜');
-   for(let i=0;i<5;i++){
-    const u=i/4;
-    tuft(q,i%2?frost:moon,[[-.103,.084,-.051,.019],[-.017,.021,.022,.049],
-      [.036+.1*u,.057+.066*u,.011,.036],[.145+.063*u,.263-.234*u,.024,0]],.685,frost);
-   }
-   motion.push((t,b,k)=>{q.rotation.z=.099*b-.391*k});
-  }
+  motion.push((t,b,k,w,phase)=>{
+   const tip=A.steps[0];
+   tip.set(.041*sin(t*1.754),.074*sin(t*1.833-.75)+.134*k,.099*sin(t*1.43)+.055*w*cos(phase));
+   if(q){q.position.set(x+tip.x,y+tip.y,z+tip.z);q.rotation.z=.162*b-.394*k;}
+   tail.rotation.z=.057*sin(t*1.67)+.041*w*sin(phase);
+  });
  }
  function iceSky(hip){
   const color=wolf?frost:mint;

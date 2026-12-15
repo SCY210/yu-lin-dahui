@@ -24,7 +24,7 @@
     if (!pending.has(kind)) {
       const job = new Promise((resolve,reject) => {
         const script = document.createElement('script');
-        script.src = guard ? 'kunlun.js?v=20261213guard1' : 'chibi/' + kind + '.js' + version;
+        script.src = guard ? 'kunlun.js?v=20261215snow2' : 'chibi/' + kind + '.js' + version;
         script.onload = () => loaded() ? resolve() : reject(new Error(kind));
         script.onerror = () => reject(new Error(kind));
         document.head.appendChild(script);
