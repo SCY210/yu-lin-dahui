@@ -6,7 +6,7 @@ import {scrollTrial,isScroll,nineArtsSince,legacyTrialScroll,castScroll,intercep
 import {stanceSince,stanceBegin,stanceOpen,stanceStrike,stanceClose,stanceTaken,stanceBurn,leaveStanceField} from './pet-stances';
 import {isTrialKind,type BattleKind as PetKind} from './pet-trial';
 import {pvpInitiativeSince} from './pet-initiative';
-import {seededRandom,mirrorReturn,carriesScroll,bindPracticeScrolls,artKindFactor,arceusOpeningSince,openingArceusPlate,strikeSteps,pvpInitiative,pvpInitiativeRoll,arceusRenewalAttack,finishArceusRenewal,baizeIgnoresElementWeakness,awakenArceusPlate,battleElementSteps,finishJudgment,plateJudgment,plateBurst,plateWard,guardWithPlate,stageRank,type StrikeOptions,afterWards,baseMissChance,ruleFor,castDesigned,originalRecovery,rebirthFor,designedPower,gradeAdvantage,gradeSave,critRule,foxPhantomMove,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltRule,consumeHitCharge,finishCrouch,shellTurns,bookBurst,atlasBonus,atlasPierce,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type BattleHit,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementEdge,elementSteps} from './pet-battle-rules';
+import {seededRandom,mirrorReturn,carriesScroll,bindPracticeScrolls,artKindFactor,arceusOpeningSince,openingArceusPlate,strikeSteps,pvpInitiative,pvpInitiativeRoll,arceusRenewalAttack,finishArceusRenewal,baizeIgnoresElementWeakness,awakenArceusPlate,battleElementSteps,finishJudgment,plateJudgment,plateBurst,plateWard,guardWithPlate,stageRank,type StrikeOptions,afterWards,baseMissChance,ruleFor,castDesigned,originalRecovery,rebirthFor,designedPower,gradeAdvantage,gradeSave,critRule,foxPhantomMove,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltRule,consumeHitCharge,finishCrouch,shellTurns,bookBurst,atlasBonus,atlasPierce,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type BattleHit,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,clearStopSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementEdge,elementSteps} from './pet-battle-rules';
 import {castFeifei,finishWorry,isFeifeiMove,storeWorry} from './pet-feifei';
 import {castMyth,isMythMove,mythDefense,observeMyth} from './pet-myths';
 
@@ -226,7 +226,7 @@ function resolveScroll(st:DuelState,i:0|1,from:number){
  if(down)fallen(st,i);
 }
 function fall(st:DuelState,i:0|1,step:DuelStep){
- const p=activeOf(st,i);if(p.hp>0){if(turnsClear(p,st.bv))step.clear=i;return false}
+ const p=activeOf(st,i);if(p.hp>0){if((p.clear&&step.hits?.some(h=>h.clearStart))||turnsClear(p,st.bv))step.clear=i;return false}
  if(!st.raid&&(st.scrolls===scrollTrial||st.books))leaveScrollField(p,activeOf(st,1-i as 0|1));
  if(!st.raid&&st.bv>=stanceSince)leaveStanceField(p,activeOf(st,1-i as 0|1));
  if(puniRewind(p,activeOf(st,1-i as 0|1),st.bv)){step.rise=true;step.note='轮回魂印：回溯至上次回合结束的状态';return false}
@@ -264,10 +264,12 @@ export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:S
  if(foe.worry?.open&&!echo)damage=storeWorry(foe,damage,opts.breakWard);
  if(foe.moon?.watching&&!echo&&!opts.breakWard)recordMoonWard(foe,beforeWard,damage);
  if(st.bv>=stanceSince&&!st.raid)damage=stanceTaken(foe,damage,crit,critRule.mult);
- foe.hp=Math.max(0,foe.hp-damage);
+ const result:DuelHit={damage,...(plateGuard?{plateGuard:true as const}:{}),...(crit?{crit}:{}),...(el>1?{strong:true}:{}),...(el<1?{weak:true}:{})};
+ if(!st.raid&&!echo&&st.bv>=clearStopSince)turnsClear(foe,st.bv,result);
+ foe.hp=Math.max(0,foe.hp-result.damage);
  if(wilts(me.f,st.bv)&&foe.hp>0)foe.wilt=wiltRule.rounds;
- if(damage)puniDamaged(foe,me,st.bv);
- return {damage,...(plateGuard?{plateGuard:true as const}:{}),...(crit?{crit}:{}),...(el>1?{strong:true}:{}),...(el<1?{weak:true}:{})};
+ if(result.damage)puniDamaged(foe,me,st.bv);
+ return result;
 }
 const lurkOdds=0.6,feintOdds=0.75;
 function act(st:DuelState,i:0|1,move:Skill){

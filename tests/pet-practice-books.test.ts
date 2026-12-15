@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {practiceFighter,practicePet,practiceTrialOptions,selectionIssue} from '../lib/client/pet-practice';
-import {artIds,artKindFactor,artPower,artsFor,elementsOf,battleRulesVersion as current,fight,isArt,movesOf,moveElement,side,type SkillId} from '../lib/domain/pet-battle-rules';
+import {artIds,artKindFactor,artPower,artsFor,elementsOf,clearStopSince,fight,isArt,movesOf,moveElement,side,type SkillId} from '../lib/domain/pet-battle-rules';
 import {applyDuelMove,duelHit,readySkills,startDuel,type DuelFighter,type DuelState} from '../lib/domain/pet-duel-rules';
 import {bossFighter,raidFight} from '../lib/domain/pet-raid-rules';
 import {teamFight} from '../lib/domain/pet-team-battle';
@@ -10,7 +10,7 @@ import {petKinds} from '../lib/domain/pet-catalog';
 import {scrollSince,castScroll,doubleProtection,finishScrollAction,interceptScroll,isScroll,leaveScrollField,nineArtsSince,openScrolls,scrollElement,withoutScrolls,scrollPower,scrollSkill,scrollStatus,scrollTrial,type ScrollId,type ScrollSide} from '../lib/domain/pet-practice-books';
 
 /** 九卷的时序按第 66 版验证；三势（第 67 版）另见 tests/pet-stances.test.ts。 */
-const v=current-1;
+const v=66;
 const all:ScrollId[]=['scrollMountain','scrollHold','scrollWave','scrollAsh','scrollRift','scrollSand','scrollJade','scrollGoose','scrollBell'];
 const pet=(kind:Parameters<typeof practicePet>[0],book?:ScrollId,level=5)=>{
  const p=practicePet(kind,'ascend',25,'calm',false);
@@ -243,4 +243,23 @@ test('白泽只按施放积图，石板不改通用属性，六角按现行半�
  const [defender,attacker]=states(protection);const guardBefore=defender.scrollGuard;
  duelHit(protection,attacker,defender,4,{move:'scrollWave'},true);
  assert.equal(guardBefore?.saved,0);
+});
+
+test('六角锁血只按实伤结算三势和伏印，旧 67 版仍按原样回响',()=>{
+ for(const [version,above] of [[67,0],[clearStopSince,0],[clearStopSince,1]] as const){
+  const room=startDuel(teams([pet('tiger','scrollWave')],[pet('axolotl')]),3,version,{scrolls:scrollTrial});
+  room.turn=0;
+  const [caster,target]=states(room),half=Math.ceil(target.f.max/2);
+  target.hp=half+above;target.guard=2;
+  const [wave]=use(room,'scrollWave');
+  assert.match(wave.note??'',/势克/);assert.equal(target.guard,0);
+  assert.ok(target.clear);assert.equal(wave.clear,1);
+  if(version===67){assert.ok(target.hp<half);assert.ok((wave.hits?.[0].damage??0)>0)}
+  else{assert.equal(target.hp,half);assert.equal(wave.hits?.[0].damage,above);assert.equal(caster.stanceDealt,above)}
+  const placed=version===67||above>0;
+  assert.equal(!!caster.scrollMark,placed);
+  const echo=use(room,'bubbleshot').find(x=>x.kind==='passive'&&x.move==='scrollWave');
+  if(placed){assert.ok(echo?.hits?.[0].immune);assert.equal(echo.hits[0].damage,0)}
+  else assert.equal(echo,undefined);
+ }
 });

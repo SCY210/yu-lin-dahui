@@ -148,7 +148,7 @@ function PassiveEditor({atlas,studio,busy,open}:Props&{atlas:boolean}){
  const type=atlas?'atlas':'skin',caption=atlas?'白泽图与观微':'樱冠六角 · 透明';
  const preview=atlas?
   `化形开场 ${book.opening} 层，每层减伤 ${book.ward}%。满图伤害提高 ${book.burst}%，忽略 ${book.pierce}% 防御。${book.observe?'整招被免疫时满图，回复 '+book.immuneHeal+'% 气血并清除本招冷却。':'观微停用。'}`:
-  skin.threshold?`成年起气血首次低于 ${skin.threshold}% 时透明两回合，每回合回复 ${skin.heal}%。`:'透明停用。';
+  skin.threshold?`成年起，每战一次。斗法中直击触及 ${skin.threshold}% 时锁血，连击余段免伤。透明两回合，每回合回复 ${skin.heal}%。`:'透明停用。';
  const save=(reset:boolean)=>open(reset?'恢复被动':'保存被动','petSkillDesign',{},[],()=>({type,revision:studio?.revision??0,values:reset?null:atlas?book:skin}),
   caption+' · '+(reset?'恢复系统原始规则。':preview)+'全宗新对局生效。');
  const field=(title:string,value:number,set:(n:number)=>void,max=100)=><label>{title}<input type="number" min="0" max={max} required value={Number.isNaN(value)?'':value} onChange={e=>set(e.target.valueAsNumber)}/></label>;

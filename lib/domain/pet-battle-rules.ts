@@ -28,7 +28,9 @@ export const chaolingSince=58;
 export const levelStride={since:61,every:3,tenths:3} as const;
 /** v64 雷纹白虎的本命虎踞只保到自己的下回合，并把蓄力限定在下一次实际施招内。 */
 export const tigerCrouch={since:64,ward:.2,power:1.5} as const;
-export const battleRulesVersion=Math.max(stanceSince,tigerCrouch.since,shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxGiftSince,levelStride.since,nineArtsSince,moonPhase.since,pearl.since);
+/** 樱冠六角：非首领战的直击按段触发透明，挡住越过阈值的伤害。 */
+export const clearStopSince=68;
+export const battleRulesVersion=Math.max(clearStopSince,stanceSince,tigerCrouch.since,shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxGiftSince,levelStride.since,nineArtsSince,moonPhase.since,pearl.since);
 export const arceusStonePower=.85;
 /** 商店正式版按幼崽、成年、化形校准到老珍稀一档，演武试用新招保留演武数值。 */
 const shanhaiCollectionPower:Record<ShanhaiKind,readonly [number,number,number]>={
@@ -630,9 +632,16 @@ export const wiltHeal=(me:{wilt?:number},n:number)=>me.wilt?n*wiltRule.share:n;
 /** v17 起（2026-12-11 宗主：残血开局也得触发）：开打时气血就不到一半，一上场就变透明——斗法里是第 1、2 回合免伤、各回 10%，
  * 约战里是轮到任一方出招、它在场上时（开局、换上场都算）。之前要等它再挨一下才会触发。 */
 export const clearOpenSince=17;
-/** Whether `me` turns clear now; marks it so it happens once. */
-export function turnsClear(me:Side,v:number){
- if(v<clearSkin.since||me.cleared||me.f.kind!==clearSkin.kind||me.f.stage==='baby'||me.hp<=0||me.hp>=me.f.max*(me.f.sheet?.skin?me.f.sheet.skin.threshold/100:clearSkin.below))return false;
+/** 直击在每段扣血前判定，后续段会立即看到免伤。开场和非直击仍按原规则在存活时判定。 */
+export function turnsClear(me:Side,v:number,hit?:BattleHit){
+ if(v<clearSkin.since||me.cleared||me.f.kind!==clearSkin.kind||me.f.stage==='baby'||me.hp<=0)return false;
+ const skin=me.f.sheet?.skin;
+ if(hit){
+  const at=skin?me.f.max*skin.threshold/100:me.f.max*clearSkin.below;
+  if(v<clearStopSince||at<=0||hit.damage<=0||me.hp-hit.damage>at)return false;
+  hit.damage=Math.max(0,me.hp-Math.ceil(at));
+  hit.clearStart=true;
+ }else if(me.hp>=me.f.max*(skin?skin.threshold/100:clearSkin.below))return false;
  me.cleared=true;
  if(v>=clearImmune.since)me.clear=clearImmune.rounds;else me.guard=Math.max(me.guard,clearSkin.guard);
  return true;
@@ -1060,6 +1069,7 @@ export type Fighter={practiceMyth?:true;sheet?:SkillSheet;kind:PetKind;stage:Fig
 export const bodyOf=(f:Pick<Fighter,'max'|'bulk'>)=>typeof f.bulk==='number'&&Number.isFinite(f.bulk)&&f.bulk>1?f.max/f.bulk:f.max;
 /** miss 仍表示这一击落空。额外的原因只用于展示，兼容未记录原因的旧房间。 */
 export type BattleHit={
+ /** 这一段直击触发透明；整招结束后将标记传给原有回放。 */clearStart?:true;
  damage:number;crit?:boolean;miss?:boolean;missReason?:'accuracy'|'dodge';
  strong?:boolean;weak?:boolean;seal?:PuniSealId;immune?:boolean;plateGuard?:true;
  /** 被踏花无痕躲开，攻击的一方中了幻影（v41） */charm?:boolean;
@@ -1479,13 +1489,15 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   }
   if(foe.moon?.watching&&!echo&&!opts.breakWard)recordMoonWard(foe,beforeWard,damage);
   if(stanced)damage=stanceTaken(foe,damage,crit,critRule.mult);
-  foe.hp=Math.max(0,foe.hp-damage);
+  const result:BattleHit={damage,...(plateGuard?{plateGuard:true as const}:{}),...(crit?{crit}:{}),...(el>1?{strong:true}:{}),...(el<1?{weak:true}:{})};
+  if(!echo&&v>=clearStopSince)turnsClear(foe,v,result);
+  foe.hp=Math.max(0,foe.hp-result.damage);
   if(wilts(me.f,v)&&foe.hp>0)foe.wilt=wiltRule.rounds+1;
   puniDamaged(foe,me,v);
-  return {damage,...(plateGuard?{plateGuard:true as const}:{}),...(crit?{crit}:{}),...(el>1?{strong:true}:{}),...(el<1?{weak:true}:{})};
+  return result;
  };
  const fall=(i:0|1,step:BattleStep)=>{
-  const me=s[i];if(me.hp>0){if(turnsClear(me,v))step.clear=i;return}
+  const me=s[i];if(me.hp>0){if((me.clear&&step.hits?.some(h=>h.clearStart))||turnsClear(me,v))step.clear=i;return}
   if(books)leaveScrollField(me,s[1-i as 0|1]);
   if(stanced)leaveStanceField(me,s[1-i as 0|1]);
   if(puniRewind(me,s[1-i as 0|1],v)){step.rise=true;step.note='轮回魂印：回溯至上次回合结束的状态';return}

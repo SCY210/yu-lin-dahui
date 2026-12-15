@@ -166,9 +166,9 @@ test('广寒灵兔: 清辉 weakens the other side, 月华 heals and guards, 满�
  assert.deepEqual(skillsAt('moon','ascend').map(x=>x.name),['软拍','清辉','月华','满月']);
  assert.deepEqual(skillsAt('axolotl','ascend').map(x=>x.name),['泡泡弹','爱心光波','霹雷','樱花激光'],'樱冠六角 from rules v8');
  assert.deepEqual(skillsAt('axolotl','ascend',7).map(x=>x.name),['拍打','泡泡','再生','樱潮'],'older battles replay with its old moves');
- // 变透明 (v9): at most once a fight, only below half, and only grown
+ // v67 历史回放：结算整招后仍存活且低于半血才透明。
  for(let seed=1;seed<40;seed++){
-  const ax=petMaxHp('axolotl','adult',5),tg=petMaxHp('tiger','adult',5),r=fight({kind:'axolotl',stage:'adult',level:5,hp:ax,max:ax},{kind:'tiger',stage:'adult',level:5,hp:tg,max:tg},seed);
+  const ax=petMaxHp('axolotl','adult',5),tg=petMaxHp('tiger','adult',5),r=fight({kind:'axolotl',stage:'adult',level:5,hp:ax,max:ax},{kind:'tiger',stage:'adult',level:5,hp:tg,max:tg},seed,67);
   const marks=r.steps.filter(x=>x.clear!==undefined);assert.ok(marks.length<=1);
   if(marks.length){assert.equal(marks[0].clear,0);assert.ok(marks[0].hp[0]>0&&marks[0].hp[0]<ax*0.5)}
   const baby=petMaxHp('axolotl','baby',5),tb=petMaxHp('tiger','baby',5);
