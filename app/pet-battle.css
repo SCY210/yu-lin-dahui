@@ -13,6 +13,12 @@
 .pb-vitals-head span{margin-left:auto;font-size:13px;color:var(--muted-foreground)}
 .pb-vitals em,.pb-section em{font-style:normal;font-size:12px;padding:1px 7px;border-radius:10px;color:#fff}
 .pb-vitals em.hurt{background:#b3372a}
+.pb-self-heal{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;padding:8px 9px;border:1px solid var(--border);border-radius:12px;background:color-mix(in srgb,var(--primary) 6%,var(--card))}
+.pb-self-heal b{display:flex;align-items:center;gap:5px;font-size:14px;overflow-wrap:anywhere}
+.pb-self-heal svg{flex:none}
+.pb-self-heal small{display:block;font-size:12px;line-height:1.45;margin-top:3px;color:var(--muted-foreground)}
+.pb-self-heal button.secondary{flex:none;display:inline-flex;align-items:center;justify-content:center;width:auto;min-height:44px;padding:7px 12px;font-size:14px;border-radius:11px}
+.pb-self-heal button.secondary:enabled{color:var(--primary-foreground);background:var(--primary);border-color:var(--primary)}
 .pb-vitals em.spirit{background:linear-gradient(90deg,#e7792a,#e7b84a)}
 .pb-skills{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:14px;line-height:1.5}
 .pb-skills b{display:inline-block;margin-right:6px;padding:0 7px;border-radius:9px;background:color-mix(in srgb,#b3372a 12%,transparent);color:#b3372a;font-size:12px;font-weight:600}

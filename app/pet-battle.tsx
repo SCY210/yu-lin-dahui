@@ -72,11 +72,19 @@ export function Fold({label,note,className='',defaultOpen=false,children}:{label
 }
 
 /** Under a hatched pet: its 气血, marks, record and the two pills. The moves are in app/pet-skills.tsx PetSkillPanel. */
-export function PetVitals({pet,battle,balance,open,busy,feed}:{pet:Pet;battle:BattleView|undefined;balance:number;open:CardContext['open'];busy:boolean;feed?:ReactNode}){
- const now=useMinuteClock();
+export function PetVitals({pet,battle,balance,open,run,busy,feed}:{pet:Pet;battle:BattleView|undefined;run?:Run;balance:number;open:CardContext['open'];busy:boolean;feed?:ReactNode}){
+ const now=useMinuteClock(),healing=useRef(false);
  // data saved on the device before 斗法 existed has no battle part yet
  const v=battle?.pets[pet.id];if(!battle||!v||pet.stage==='egg')return null;
  const heal=battle.potions.heal,revive=battle.potions.revive,full=v.hp>=v.max;
+ const restore=async()=>{
+  if(!run||!pet.selfHeal||pet.selfHeal.blocked||full||busy||healing.current)return;
+  healing.current=true;
+  try{await run('petHeal',{petId:pet.id})}
+  // 写入口已提示具体错误；宗主刚收回权限或这只宠已出战，还要同步最新按钮状态。
+  catch{window.dispatchEvent(new Event('yulin:club-stale'))}
+  finally{healing.current=false}
+ };
  // a potion kept in the 储物戒 is taken first; without one it is bought and taken at once
  const held=battle.potionsHeld??{heal:0,revive:0};
  const take=(kind:'heal'|'revive')=>{const p=battle.potions[kind],own=held[kind]>0,effect=kind==='heal'?`让它马上回复 ${Math.round(battleRecovery.heal*100)}% 气血`:`让它马上回满气血${v.wounded?'并解除重伤，下一场活动照常陪你':''}`;
@@ -93,6 +101,12 @@ export function PetVitals({pet,battle,balance,open,busy,feed}:{pet:Pet;battle:Ba
    {v.wounded&&<em className="hurt">重伤 · 没精神</em>}{v.spirit&&<em className="spirit">战意</em>}
    <span>{v.wins} 胜 {v.losses} 负</span></div>
   <HpBar hp={v.hp} max={v.max}/>
+  {run&&pet.selfHeal&&<div className="pb-self-heal">
+   <div><b><OwnerMark icon="heal" size={16}/><span>随时回血 · {pet.name||label(pet.kind)}</span></b>
+    <small role="status">{pet.selfHeal.blocked??(full?'气血已满':'宗主赐予 · 不耗灵兽币和丹药')}</small></div>
+   <button type="button" className="secondary" disabled={busy||full||!!pet.selfHeal.blocked}
+    aria-label={'一键回满「'+(pet.name||label(pet.kind))+'」的气血'} onClick={restore}>一键回满</button>
+  </div>}
   <p className="pet-note">{v.wounded?`重伤中：气血回到 ${woundLine(v.max)}（${Math.round(woundShare*100)}%）就好，不用回满；不用管约 ${waitText(msToReach(v.hp,woundLine(v.max),v.max,hourShare(battle.limits),0,regenLeft>0?[{from:0,until:regenLeft}]:undefined))}，喂灵果、服回春丹更快。在那之前开始的活动里它不算携带（没有陪伴羽币、天赋和道缘加成）。`:full?'气血是满的。':`不用管也会慢慢恢复，再过约 ${waitText(v.full)} 回满。`}
    {regenLeft>0&&!full?` 回元丹生效中（还剩约 ${waitText(regenLeft)}），回气血 ×2。`:''}
    {v.recovering?` 气血回到 ${recoverLine(v.max)}（${Math.round(recoverShare*100)}%）之前，别人不能挑战它。`:''}
@@ -400,6 +414,18 @@ function ShopManagement({busy,children}:{busy:boolean;children:ReactNode}){
 }
 function OwnerTools({data,battle,open,busy,shopManagement}:OwnerToolProps&{battle:BattleView}){
  const reviveAll=()=>open('赏赐全员回满','petReviveAll',{},[],()=>({}),'所有球友背包中的破壳灵宠马上回满气血、解除重伤，不用他们的还魂丹，也不扣灵兽币。球友打开网站时会收到宗门赏赐提醒。会记入宗门事务记录。');
+ // 「赐予」是长期权限，与下方的一次性恢复不同。不预选球友，避免误操作。
+ const healTargets=data.treasureShop.pets.healTargets,canGrant=healTargets?.filter(t=>!t.granted)??[],canRevoke=healTargets?.filter(t=>t.granted)??[];
+ const grantHealing=(granted:boolean)=>{
+  const choices=granted?canGrant:canRevoke;
+  open(granted?'赐予随时回血':'收回随时回血','petHealGrant',{playerId:''},[
+   {key:'playerId',label:'球友',type:'select',invalid:v=>!v,options:choices.map(t=>[t.playerId,t.name+(t.stale?'（已停用或换绑）':'')] as [string,string])},
+  ],x=>{
+   const playerId=String(x.playerId??'');
+   if(!choices.some(t=>t.playerId===playerId))throw new Error('请选择球友');
+   return {playerId,granted};
+  },granted?'这位球友可在自家灵宠的气血条下反复一键回满，不耗灵兽币和丹药。出战时不能用。权限长期有效，直到宗主收回。':'已赐予 '+canRevoke.length+' 位球友。收回所选球友的权限后，已经恢复的气血不变，仍可正常服药和自然恢复。');
+ };
  // 宗主恢复一位球友的灵宠 (petRevivePlayer): pick the member; the hurt ones are listed first
  const targets=battle.reviveTargets??[];
  const reviveOne=()=>open('恢复球友灵宠','petRevivePlayer',{playerId:targets[0]?.playerId??''},[
@@ -490,6 +516,10 @@ function OwnerTools({data,battle,open,busy,shopManagement}:OwnerToolProps&{battl
     <div className="pb-owner-heading"><b>灵宠与技能</b>
      <OwnerAction kind="link" icon="coin" disabled={busy} onClick={prices}>灵宠道具价格</OwnerAction>
     </div>
+    {healTargets&&<div className="pb-owner-pair">
+     <OwnerAction icon="heal" disabled={busy||!canGrant.length} onClick={()=>grantHealing(true)}>赐予随时回血</OwnerAction>
+     <OwnerAction icon="reset" disabled={busy||!canRevoke.length} onClick={()=>grantHealing(false)}>收回随时回血</OwnerAction>
+    </div>}
     {(targets.length>0||boost.length>0)&&<div className="pb-owner-pair">
      {targets.length>0&&<OwnerAction icon="heal" disabled={busy} onClick={reviveOne}>恢复球友灵宠</OwnerAction>}
      {boost.length>0&&<OwnerAction icon="boost" disabled={busy} onClick={raise}>提升球友灵宠</OwnerAction>}

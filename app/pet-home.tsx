@@ -201,7 +201,7 @@ const infoNames:[Info,string][]=[['skills','技能'],['buffs','增益'],['notes'
 
 /** Everything about one pet under the stage: 气血 and pills first, then growth, carrying and renaming; its moves, buffs
  * and the notes on care are folded behind 「技能」「增益」「说明」, one at a time. */
-function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props['open'];busy:boolean;balance:number}){
+function PetPanel({pet,pets,open,run,busy,balance}:{pet:Pet;pets:PetsView;run:PetRun;open:Props['open'];busy:boolean;balance:number}){
  const [info,setInfo]=useState<Info|null>(null);
  const nestBusy=!!pets.nest&&pets.nest!==pet.id;
  const rename=()=>open('给灵宠起名','petRename',{petId:pet.id,name:pet.name},[{key:'name',label:`名字（最多 ${petNameMax} 个字）`}],v=>({petId:v.petId,name:String(v.name??'').trim()}),'球友光顾你的灵宠园时能看到名字。');
@@ -234,7 +234,7 @@ function PetPanel({pet,pets,open,busy,balance}:{pet:Pet;pets:PetsView;open:Props
  // 灵果、蟠桃、喂灵蛋 as icons, in the row with 回春丹 and 还魂丹 (app/pet-battle.tsx PetVitals)
  const feed=<><FeedTiles pet={pet} pets={pets} open={open} busy={busy}/><FeedButton pet={pet} pets={pets} open={open} busy={busy}/></>;
  return <div className="pet-panel">
-  <PetVitals pet={pet} battle={pets.battle} balance={balance} open={open} busy={busy} feed={feed}/>
+  <PetVitals pet={pet} battle={pets.battle} run={run} balance={balance} open={open} busy={busy} feed={feed}/>
   {!pets.battle?.pets[pet.id]&&<div className="pet-tray" role="group" aria-label="喂养">{feed}</div>}
   <PetStats pet={pet}/>
   <SpeedHelp pet={pet}/>
@@ -378,8 +378,8 @@ export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Pro
     {shown==='storage'&&<PetWarehouse pets={pets} open={open} busy={busy} pick={setViewId} picked={pet?.stage==='egg'?pet.id:undefined}/>}
     {(shown==='pet'||shown==='storage'&&pet?.stage==='egg')&&pet?.source==='support'&&<p className="pet-note pet-bound">绑定{pet.stage==='egg'?'灵蛋':'灵宠'} · 可孵化、培养和出战，不能出售、喂掉或当破境材料。</p>}
     {/* 在仓库孵化（2026-12-13）：选中的灵蛋在仓库里放进孵化巢、烧灵火、卖掉 */}
-    {shown==='storage'&&pet?.stage==='egg'&&<PetPanel pet={pet} pets={pets} open={open} busy={busy} balance={data.treasureShop.petBalance}/>}
-    {shown==='pet'&&(pet?<PetPanel pet={pet} pets={pets} open={open} busy={busy} balance={data.treasureShop.petBalance}/>:<p className="pet-note">背包空着。{pets.canClaim?'先领取上面的免费灵蛋，':''}也可以在「商店」买一颗灵蛋。</p>)}
+    {shown==='storage'&&pet?.stage==='egg'&&<PetPanel pet={pet} pets={pets} open={open} run={run} busy={busy} balance={data.treasureShop.petBalance}/>}
+    {shown==='pet'&&(pet?<PetPanel pet={pet} pets={pets} open={open} run={run} busy={busy} balance={data.treasureShop.petBalance}/>:<p className="pet-note">背包空着。{pets.canClaim?'先领取上面的免费灵蛋，':''}也可以在「商店」买一颗灵蛋。</p>)}
     {shown==='pet'&&allOf(pets).length>0&&<section className="pet-ring" aria-label="桌宠"><DeskPetSwitch items={allOf(pets)}/></section>}
     {/* kept mounted on the other tabs too: a battle this member just started replays by itself when its record arrives */}
     <PetBattleSection data={data} open={open} run={run} busy={busy} viewId={pet?.id} active={shown==='battle'} hub={hubOpen?{

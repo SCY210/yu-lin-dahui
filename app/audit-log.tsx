@@ -14,6 +14,7 @@ const isAuditPage=(value:unknown):value is AuditLogPage=>{
 
 // 旧记录和未知动作保留原始说明。摘要只提取已公开给本次查看者的姓名、数值；不拿账号或数据库标识补缺。
 const extraLabels:Record<string,string>={
+ petHealGrant:'随时回血权限',
  petGift:'赠予灵蛋',petGiftRevoke:'收回灵蛋',petOwnerBoost:'提升灵宠',petBattleBan:'斗法资格',petReviveAll:'全员回满',petRevivePlayer:'恢复灵宠',
  petBattleReset:'重置出征与防守',petBattleLimits:'出征与恢复',petBattleRewards:'斗法奖励',petTarnRewards:'落羽潭奖励',petTarnExchange:'落羽潭兑换',
  petDungeonHours:'暮羽开放时段',petWeeklyReward:'山海试炼奖励',petPotionPrice:'灵宠道具价格',petSkillDesign:'技能与秘术',

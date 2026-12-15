@@ -107,7 +107,7 @@ export async function clubWrite(user: AppUser, body: ClubWriteBody, url: string)
                 settlementKey = 'pet-manual:' + pending.id;
             } else {
                 // 同一次请求在同一个时间点只读未改动的战绩。重试必须重新获取快照。
-                const needsGames = body.action==='petBattle'||body.action==='petRaidHit'||body.action==='petDuelInvite'||body.action==='petDuelAnswer';
+                const needsGames = body.action==='petHeal'||body.action==='petBattle'||body.action==='petRaidHit'||body.action==='petDuelInvite'||body.action==='petDuelAnswer';
                 const petLedger = needsGames && Object.isFrozen(previous) ? sharedRealmLedger(previous,now) : undefined;
                 const preview = await apply(s, a, body.action, payload, now, replay, petLedger);
                 if (body.action === 'historyPreview' && preview)

@@ -513,6 +513,31 @@ try{
  await tools({treasureShop:{balance:0,petBalance:500,pets:{items:[pet()],battle:battle({owner:true}),eggPrice:300,pokeEgg:{price:100,odds:[]},quicken:{name:'催灵火',price:200,held:0},fruit:{name:'灵果',price:10,held:0,holdLimit:50,free:3}}}});
  await act(()=>button('宗主：灵宠道具价格').props.onClick());
  assert.deepEqual(forms.at(-1).values,{heal:80,revive:300,fruit:10,egg:300,pokeEgg:100,quicken:200});assert.deepEqual(forms.at(-1).convert({heal:'20',revive:'40',fruit:'6',egg:'200',pokeEgg:'120',quicken:'50'}),{heal:20,revive:40,fruit:6,egg:200,pokeEgg:120,quicken:50});
+ {
+  const settings=data(battle({owner:true}));
+  settings.treasureShop.pets.healTargets=[{playerId:'q2',name:'乙',granted:false},{playerId:'q3',name:'丙',granted:true}];
+  await tools(settings);
+  for(const [label,granted,id] of [['赐予随时回血',true,'q2'],['收回随时回血',false,'q3']]){
+   await act(()=>button('宗主：'+label).props.onClick());
+   const form=forms.pop();
+   assert.equal(form.action,'petHealGrant');assert.equal(form.values.playerId,'');
+   assert.deepEqual(form.fields[0].options.map(o=>o[0]),[id]);assert.ok(form.fields[0].invalid(''));
+   assert.throws(()=>form.convert(form.values),/请选择/);
+   assert.deepEqual(form.convert({playerId:id,granted:!granted}),{playerId:id,granted});
+  }
+  const requests=[],show=(selfHeal,hp=5,busy=false)=>mount(React.createElement(PetVitals,{
+   pet:pet({selfHeal}),battle:battle({pets:{p1:{hp,max,full:0,wins:0,losses:0}}}),
+   balance:0,open,busy,run:async(...args)=>{requests.push(args)}
+  }));
+  await show();assert.ok(!button('一键回满'));
+  await show({blocked:'正在出战'});assert.ok(button('一键回满').props.disabled&&page().includes('正在出战'));
+  await show({blocked:null},max);assert.ok(button('一键回满').props.disabled);
+  await show({blocked:null},5,true);assert.ok(button('一键回满').props.disabled);
+  await show({blocked:null});const restore=button('一键回满');
+  assert.ok(!restore.props.disabled&&restore.props['aria-label'].includes('焰团'));
+  await act(async()=>{await Promise.all([restore.props.onClick(),restore.props.onClick()])});
+  assert.deepEqual(requests,[['petHeal',{petId:'p1'}]],'连点只提交当前灵宠一次');
+ }
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle(),balance:500,open,busy:false}));
  assert.equal(button('回春丹'),undefined,'full 气血 and unhurt: no pill buttons at all');assert.equal(button('还魂丹'),undefined);
  // a kept pill is taken first, without coins, even when the coins would not do

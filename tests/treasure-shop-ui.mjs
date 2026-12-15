@@ -59,6 +59,50 @@ try{
   assert.deepEqual(form.convert({title:'孵蛋',form:'pet:quicken',quickens:'1',message:'',playerIds:[id]}),{title:'孵蛋',playerIds:[id],petItem:'quicken',quantity:1});
   const soldOut=products.options.find(([,label])=>label.includes('已兑完'))[0];
   assert.throws(()=>form.convert({title:'缺货',form:'product',productId:soldOut,quantity:1,playerIds:[id]}),/库存不足/);}
+ // 赏赐独立排版仍由同一个 Forms 送出原有字段，不能污染红包和抽奖的时间选项。
+ {
+  Date.now=()=>Date.parse('2026-10-12T07:00:00Z');
+  await mount();await expand('宗主管理');await click('发赏赐');
+  assert.ok(forms.at(-1).description.length<30,'题签不再朗读整页规则');
+  const extra=renderer.root.findAllByType('details').filter(e=>e.props.className==='gp-extra');
+  assert.deepEqual(extra.map(e=>text(e.findByType('summary'))),['留言可选','发放规则']);
+  assert.ok(extra.every(e=>!e.props.open));assert.match(text(extra[1]),/按每人件数 × 人数扣库存/);
+  const controls=(type)=>renderer.root.findAll(n=>n.type==='input'&&n.props.type===type);
+  const timing=()=>controls('radio').filter(n=>n.props.name==='sendWhen');
+  const set=async(control,value)=>act(()=>control.props.onChange({target:{value}}));
+  const switchTo=async value=>act(()=>timing().find(n=>n.props.value===value).props.onChange());
+  assert.deepEqual(timing().map(e=>e.props.value),['now','once','repeat']);
+  assert.ok(button('确认发放').props.disabled);assert.equal(controls('datetime-local').length,0);
+  const title=controls('text')[0];assert.equal(title.props.maxLength,30);
+  await set(title,' 四时之礼 ');await click('全选');assert.ok(!button('确认发放').props.disabled);
+  const recipients=forms.at(-1).fields.find(f=>f.key==='playerIds').options.map(([id])=>id);
+  const footer=()=>text(renderer.root.find(n=>n.props.className==='gp-foot'));
+  const currency=()=>controls('radio').filter(n=>n.props.name==='currency');
+  const payWith=async value=>act(()=>currency().find(n=>n.props.value===value).props.onChange());
+  assert.deepEqual(currency().map(n=>[n.props.value,n.props.checked]),[['coin',true],['pet',false]]);
+  assert.ok(footer().includes(recipients.length*10+' 羽币'));
+  await payWith('pet');assert.ok(footer().includes(recipients.length*10+' 灵兽币'));
+  await payWith('coin');assert.ok(footer().includes(recipients.length*10+' 羽币'));
+  await click('清空');assert.ok(button('确认发放').props.disabled);
+  await act(()=>controls('checkbox')[0].props.onChange({target:{checked:true}}));
+  const message=renderer.root.findByType('textarea');assert.equal(message.props.maxLength,60);
+  await set(message,' 练习辛苦了 ');
+  await switchTo('once');assert.equal(controls('datetime-local').length,1);
+  assert.ok(button('保存计划'));assert.equal(button('确认发放'),undefined);
+  await set(controls('datetime-local')[0],'2026-10-15T10:00');
+  await switchTo('repeat');assert.ok(controls('number').some(e=>e.props.max===24));
+  await switchTo('now');assert.equal(controls('datetime-local').length,0);
+  await submit();assert.deepEqual(calls.at(-1),{action:'treasureGiftPack',payload:{title:'四时之礼',playerIds:[recipients[0]],coins:10,message:'练习辛苦了'}});
+  await mount();await expand('宗主管理');await click('发赏赐');
+  await set(controls('text')[0],'灵兽礼');await click('全选');await payWith('pet');
+  await submit();assert.deepEqual(calls.at(-1),{action:'treasureGiftPack',payload:{title:'灵兽礼',playerIds:recipients,coins:10,currency:'pet'}});
+  await mount();await expand('宗主管理');await click('发赏赐');
+  assert.equal(currency().find(n=>n.props.checked).props.value,'coin');
+  await set(controls('text')[0],'重阳礼');await click('全选');await switchTo('repeat');await payWith('pet');
+  assert.ok(footer().includes('每次')&&footer().includes(recipients.length*10+' 灵兽币'));
+  await set(controls('datetime-local')[0],'2026-10-15T10:00');await set(controls('number').find(n=>n.props.max===24),'3');
+  await submit();assert.deepEqual(calls.at(-1),{action:'treasureGiftPack',payload:{title:'重阳礼',playerIds:recipients,coins:10,currency:'pet',schedule:{firstAt:Date.parse('2026-10-15T08:00:00Z'),repeat:{hours:24,count:3}}}});
+ }
  // 手机宝阁能切换时间字段、提交计划，并再次打开计划控制；即时王道不需要任何日期字段。
  Date.now=()=>Date.parse('2026-12-30T12:00:00Z');
  await mount();await expand('宗主管理');await click('发红包');

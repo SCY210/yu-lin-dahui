@@ -4,6 +4,7 @@ import {winWindowsInput} from './pet-window-input';
 import {petBattleSpeed} from './pet-speed';
 import {limitsOf,hpRate,fightStage,petHp,maxOf} from './pet-health';
 import {z} from 'zod';
+import {changePetHealGrant,petHealAccess,petHealGrantInput} from './pet-healing';
 import {bagPets} from './pet-storage';
 import {practiceState,practiceStep,practiceCountdown} from './pet-practice-clock';
 import {guestIds,isGuest} from './guests';
@@ -75,7 +76,7 @@ export function potionsOf(s:Pick<State,'settings'>){
 export const petBattleSeenInput=z.object({}).strict();
 /** 防守阵容（2026-12-12 宗主）：最多 3 只自己已破壳的灵宠，按守家的先后；空的就是不设，照原来的（带着的那只守家，团体战其余按亲密）。 */
 export const petGuardsInput=z.object({petIds:z.array(id).max(guardLineupMax)}).strict();
-const schemas={petPracticeStart:z.object({}).strict(),petGuards:petGuardsInput,petBattleBan:petBattleBanInput,petBattleReset:petBattleResetInput,petBattle:petBattleInput,petPotion:petPotionInput,petPotionBuy:petPotionBuyInput,petPotionPrice:petPotionPriceInput,petBuff:petBuffInput,petBattleLimits:petBattleLimitsInput,petBattleRewards:petBattleRewardsInput,petReviveAll:petReviveAllInput,petRevivePlayer:petRevivePlayerInput,petBattleSeen:petBattleSeenInput,...petCaptureSchemas};
+const schemas={petHeal:z.object({petId:id}).strict(),petHealGrant:petHealGrantInput,petPracticeStart:z.object({}).strict(),petGuards:petGuardsInput,petBattleBan:petBattleBanInput,petBattleReset:petBattleResetInput,petBattle:petBattleInput,petPotion:petPotionInput,petPotionBuy:petPotionBuyInput,petPotionPrice:petPotionPriceInput,petBuff:petBuffInput,petBattleLimits:petBattleLimitsInput,petBattleRewards:petBattleRewardsInput,petReviveAll:petReviveAllInput,petRevivePlayer:petRevivePlayerInput,petBattleSeen:petBattleSeenInput,...petCaptureSchemas};
 
 const day=86400000;
 /** 重伤: knocked out and its 气血 (petHp) still below woundShare. Climbing back there by time, games, 灵果 or a 回春丹 ends it;
@@ -444,6 +445,18 @@ export function petPotionBuy(s:State,a:Account,input:unknown,now:number){
  h.potions={...h.potions,[c.kind]:held+1};
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petPotionBuy',reason:`购买${potion.name}`,changes:{playerId:p.id,kind:c.kind,price:potion.price}});
 }
+// 只恢复当前宠的气血与相应伤势，不动丹药、出征时钟、免战或对战记录。
+function petHeal(s:State,a:Account,petId:string,now:number,history?:RealmLedger){
+ const p=member(s,a,'恢复气血'),access=petHealAccess(s,a,p,now);
+ if(!access)fail('403: 尚未获得宗主赐予的随时回血权限');
+ const pet=petOf(p,petId);
+ if(!fightStage(pet))fail('灵蛋不能回血');
+ const blocked=access(pet);if(blocked)fail(blocked);
+ const games=history?countedGames(s,history.byPlayer.get(p.id)):gamesOf(s,p.id,now);
+ const rate=hpRate(s),hp=petHp(pet,p.pets,games,now,rate);
+ if(hp.hp>=hp.max)fail('它的气血已满');
+ setFight(pet,hp,hp.max,now,rate);
+}
 /** 回春丹 (half its 气血 back) or 还魂丹 (full, and no longer 重伤; one a week): one kept (useHeld), or bought and
  * taken at once. A resent request changes nothing. */
 export function petPotion(s:State,a:Account,input:unknown,now:number){
@@ -573,6 +586,8 @@ export function applyPetBattle(s:State,a:Account,action:string,input:unknown,now
  const parsed=parseDomainCommand(schemas,action,input);if(!parsed)return false;
  switch(parsed.action){
   case 'petBattle':if((parsed.payload as {manual?:boolean}|undefined)?.manual)petManualStart(s,a,parsed.payload,now,Math.random,history);else petBattle(s,a,parsed.payload,now,Math.random,history);break;
+  case 'petHealGrant':changePetHealGrant(s,a,parsed.payload,now);break;
+  case 'petHeal':petHeal(s,a,parsed.payload.petId,now,history);break;
   case 'petPotion':petPotion(s,a,parsed.payload,now);break;
   case 'petPotionBuy':petPotionBuy(s,a,parsed.payload,now);break;
   case 'petPotionPrice':petPotionPrice(s,a,parsed.payload,now);break;

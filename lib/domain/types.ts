@@ -65,6 +65,8 @@ export type Settings={
  petDungeonHours?:{revision:number;windows?:import('./pet-win-windows').PetWinWindow[]};
  tarnRewards?:import('./tarn-rewards').TarnRewards;
  tarnExchange?:import('./tarn-exchange').TarnExchange;
+ /** 宗主赐予的随时回血权限。绑定当时的账号和球友，改绑不继承。 */
+ petHealGrants?:{playerId:string;accountId:string}[];
  /** 第一次启用扶持时划定已有成熟阵容。此后只看十级毕业线。 */
  petSupportStartedAt?:number;
  /** 副宗主绯月九尾一次性发放回执。 */feiyueDeputyGift?:{version:'feiyue-v1';at:number;playerId:string;petId:string};

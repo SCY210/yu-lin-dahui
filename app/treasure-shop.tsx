@@ -179,7 +179,7 @@ export default function TreasureShop({data,open,busy=false,name,managementOnly=f
   if(form.startsWith('pet:'))return {title,playerIds,petItem:form.slice(4),quantity:Number(v.quickens),...(message?{message}:{}),...timing};
   if(form.startsWith('talisman:'))return {title,playerIds,talisman:form.slice(9),quantity:Number(v.quickens),...(message?{message}:{}),...timing};
   return {title,playerIds,coins:Number(v.coins),...(v.currency==='pet'?{currency:'pet'}:{}),...(message?{message}:{}),...timing};
- },draw?'从勾选的球友里随机抽 1 位，奖品只发给抽中的那位：确认后服务器当场抽签，轮盘转到抽中的人，奖品立即送达，对方打开网站会收到赏赐提醒。奖品和发赏赐一样可以是羽币、灵兽币、宝阁宝物（从库存扣，已下架的也行）、灵宠道具或灵符。':'给选中的每位球友发同一份赏赐，发出后，对方打开网站时会收到赏赐提醒。羽币直接存入囊中，灵兽币存入灵兽币（灵宠园用，和羽币分开）；宝物免费发放，从库存扣除（每人件数 × 人数），实物和虚拟礼品进入待处理兑换由宗主发放，道缘礼物直接进储物戒。已下架的宝物也可以放进赏赐；传音玉简和化名符不能放进赏赐。灵宠道具（催灵火、灵果、化形丹、破境丹、回春丹、还魂丹、护主符）和灵符直接进对方的储物戒，不用库存。赏赐不加道缘。'+scheduleHelp)};
+ },draw?'从勾选的球友里随机抽 1 位，奖品只发给抽中的那位：确认后服务器当场抽签，轮盘转到抽中的人，奖品立即送达，对方打开网站会收到赏赐提醒。奖品和发赏赐一样可以是羽币、灵兽币、宝阁宝物（从库存扣，已下架的也行）、灵宠道具或灵符。':'每位选中的球友将收到相同的赏赐。')};
  // 宗主红包 (宗主 2026-12-12, lib/domain/red-packets.ts): some 羽币 cut into shares at random; every other member opens it once
  const takers=walletPlayers.filter(p=>p.id!==ownId).length,packets=useCurrentPackets(owner?data.redPackets:undefined);
  const redPacket=()=>open('发红包','treasureRedPacket',{title:'',currency:'coin',total:100,count:Math.min(10,Math.max(1,takers)),message:'',...scheduleDefaults(),...randomPacketDefaults()},[
