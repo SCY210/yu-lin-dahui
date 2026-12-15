@@ -2,7 +2,8 @@ import {canReply,pearl,pearlChain,pearlLow,pearlProtection} from './pet-pearlcat
 import {armMoonWard,finishMoon,recordMoonWard,spendMoon} from './pet-moon-phase';
 import {darkFoxSince,darkFoxGiftSince,darkStrike,interceptMirror,observeAttack,resetMirrors} from './pet-darkfox';
 import {shanhaiWard} from './pet-shanhai-ward';
-import {scrollTrial,isScroll,nineArtsSince,legacyTrialScroll,castScroll,interceptScroll,finishScrollAction,leaveScrollField,type ScrollSide} from './pet-practice-books';
+import {scrollTrial,isScroll,nineArtsSince,legacyTrialScroll,castScroll,interceptScroll,finishScrollAction,leaveScrollField,takeRecoil,type ScrollSide} from './pet-practice-books';
+import {stanceSince,stanceBegin,stanceOpen,stanceStrike,stanceClose,stanceTaken,stanceBurn,leaveStanceField} from './pet-stances';
 import {isTrialKind,type BattleKind as PetKind} from './pet-trial';
 import {pvpInitiativeSince} from './pet-initiative';
 import {seededRandom,mirrorReturn,carriesScroll,bindPracticeScrolls,artKindFactor,arceusOpeningSince,openingArceusPlate,strikeSteps,pvpInitiative,pvpInitiativeRoll,arceusRenewalAttack,finishArceusRenewal,baizeIgnoresElementWeakness,awakenArceusPlate,battleElementSteps,finishJudgment,plateJudgment,plateBurst,plateWard,guardWithPlate,stageRank,type StrikeOptions,afterWards,baseMissChance,ruleFor,castDesigned,originalRecovery,rebirthFor,designedPower,gradeAdvantage,gradeSave,critRule,foxPhantomMove,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltRule,consumeHitCharge,finishCrouch,shellTurns,bookBurst,atlasBonus,atlasPierce,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type BattleHit,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementEdge,elementSteps} from './pet-battle-rules';
@@ -157,6 +158,7 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
   if(p.moon)p.moon={};
   resetMirrors(p,activeOf(st,1-i as 0|1));
   if(books)leaveScrollField(p,activeOf(st,1-i as 0|1),true);
+  if(st.bv>=stanceSince&&!st.raid)leaveStanceField(p,activeOf(st,1-i as 0|1));
   for(const k of Object.keys(p.cd) as SkillId[])if(p.cd[k])p.cd[k]!--;
   me.active=move.to;me.pets[move.to].fresh=true;
   if(me.pets[move.to].puni)me.pets[move.to].puni!.entered=false;
@@ -182,7 +184,7 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove):DuelStep[]{
    if(p.weak)p.weak--;if(p.wilt)p.wilt--;
    if(p.burn&&p.clear)p.burn--;
    else if(p.burn&&p.hp>0){
-    const burn=Math.max(1,Math.round(bodyOf(p.f)*0.05));p.hp=Math.max(0,p.hp-burn);p.burn--;
+    const base=Math.max(1,Math.round(bodyOf(p.f)*0.05)),burn=st.bv>=stanceSince&&!st.raid?stanceBurn(p,base):base;p.hp=Math.max(0,p.hp-burn);p.burn--;
     const step:DuelStep={n:st.steps.length,by:i,pet:me.active,kind:'burn',name:p.burnBy==='coil'?'中毒':'灼烧',burn,...snapshot(st)};
     fall(st,i,step);Object.assign(step,snapshot(st));st.steps.push(step);
     if(p.hp<=0)fallen(st,i);
@@ -206,6 +208,14 @@ export function forfeitDuel(st:DuelState,i:0|1,reason:'forfeit'|'left'){
 /** 只看当前主动行动的攻击段，不重复施放、不额外推进冷却，不读取下一手。 */
 function resolveScroll(st:DuelState,i:0|1,from:number){
  const j=1-i as 0|1,p=activeOf(st,i),other=activeOf(st,j);
+ const recoil=takeRecoil(other);
+ if(recoil&&p.hp>0){
+  p.hp=Math.max(0,p.hp-recoil);
+  const back:DuelStep={n:st.steps.length,by:j,pet:st.sides[j].active,kind:'passive',move:'stanceRecoil',name:'反震甲·反震',hits:[{damage:recoil}],...snapshot(st)};
+  const down=fall(st,i,back);Object.assign(back,snapshot(st));st.steps.push(back);
+  if(down){fallen(st,i);return}
+  if(st.end)return;
+ }
  const actions=st.steps.slice(from).filter(s=>s.by===i&&(s.kind==='skill'||s.kind==='skip'));
  const echo=finishScrollAction(p,other,actions);
  if(!echo)return;
@@ -218,6 +228,7 @@ function resolveScroll(st:DuelState,i:0|1,from:number){
 function fall(st:DuelState,i:0|1,step:DuelStep){
  const p=activeOf(st,i);if(p.hp>0){if(turnsClear(p,st.bv))step.clear=i;return false}
  if(!st.raid&&(st.scrolls===scrollTrial||st.books))leaveScrollField(p,activeOf(st,1-i as 0|1));
+ if(!st.raid&&st.bv>=stanceSince)leaveStanceField(p,activeOf(st,1-i as 0|1));
  if(puniRewind(p,activeOf(st,1-i as 0|1),st.bv)){step.rise=true;step.note='轮回魂印：回溯至上次回合结束的状态';return false}
  if(canRebirth(p.f,st.bv)&&!p.reborn){p.reborn=true;p.hp=Math.round(bodyOf(p.f)*rebirthFor(p.f,st.bv));step.rise=true;step.note=rebirthNote[p.f.kind];baizeRise(p,step,st.bv);return false}
  if(protectedSide(st)===i){gradeSave(p,step);return false}
@@ -246,12 +257,13 @@ export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:S
  if(foe.myth)dmg*=mythDefense(foe);
  let damage=Math.max(1,Math.round(dmg));
  if(!echo&&foe.pearlWall)damage=pearlProtection(foe,beforeWard,damage,opts.breakWard);
- if((st.books||st.scrolls===scrollTrial)&&!st.raid&&!echo&&foe.scrollGuard)damage=interceptScroll(foe,damage,opts,beforeWard);
+ if((st.books||st.scrolls===scrollTrial)&&!st.raid&&!echo&&foe.scrollGuard)damage=interceptScroll(foe,damage,opts,beforeWard,mult);
  else if(foe.mirror?.mark&&!st.raid&&!echo)damage=interceptMirror(foe,damage,opts);
  // 首领战（pet-raid-rules.ts raidSurvive）：首领这一招对它最多还能打掉多少；普通斗法和约战没有这一项
  if(foe.capLeft!==undefined){damage=Math.min(damage,Math.max(0,foe.capLeft));foe.capLeft-=damage}
  if(foe.worry?.open&&!echo)damage=storeWorry(foe,damage,opts.breakWard);
  if(foe.moon?.watching&&!echo&&!opts.breakWard)recordMoonWard(foe,beforeWard,damage);
+ if(st.bv>=stanceSince&&!st.raid)damage=stanceTaken(foe,damage,crit,critRule.mult);
  foe.hp=Math.max(0,foe.hp-damage);
  if(wilts(me.f,st.bv)&&foe.hp>0)foe.wilt=wiltRule.rounds;
  if(damage)puniDamaged(foe,me,st.bv);
@@ -262,6 +274,7 @@ function act(st:DuelState,i:0|1,move:Skill){
  const mine=st.sides[i],me=activeOf(st,i),foe=activeOf(st,(1-i) as 0|1),j=(1-i) as 0|1;
  const step:DuelStep={n:st.steps.length,by:i,pet:mine.active,kind:'skill',move:move.id,name:move.name,...snapshot(st)};
  const wasFresh=foe.fresh,foeMissed=foe.missed;me.fresh=false;
+ if(st.bv>=stanceSince&&!st.raid)stanceBegin(me);
  if(me.stunned){me.stunned=false;step.kind='skip';step.stunned=true;step.note=me.iced?'被冰封，动弹不得':'被麻痹，动弹不得';me.iced=false;st.steps.push(step);return}
  if(me.foiled){me.foiled=false;step.kind='skip';step.foiled=true;step.note='被声东击西骗过，扑了个空';me.missed=true;st.steps.push(step);return}
  if(me.puniBlocked){me.puniBlocked=false;step.kind='skip';step.foiled=true;step.note='元素魂印：本次技能失效';st.steps.push(step);return}
@@ -277,7 +290,8 @@ function act(st:DuelState,i:0|1,move:Skill){
  const direct=(power:number,opts:StrikeOptions={})=>
   duelHit(st,me,foe,power,{...(rule?.crit===undefined?opts:{...opts,crit:rule.crit/100}),move:move.id});
  const ward=foe.wardUses===undefined?undefined:shanhaiWard(me,foe,!!art||!!scroll,hits,direct);
- const strike=ward?.strike??direct;
+ const stance=v>=stanceSince&&!st.raid?stanceOpen(me,foe,move.id,v,step):undefined;
+ const strike=stance?stanceStrike(stance,ward?.strike??direct):ward?.strike??direct;
  const chain=st.pearlSeed!==undefined&&!st.raid&&canReply(foe,v)&&!me.f.bulk?
   pearlChain(st.pearlSeed,mine.moves,i,hits,me,foe,seededRandom,(landed,continuing)=>{
    const part:DuelStep={...step,n:st.steps.length,hits:landed,name:move.name+(continuing?'·续击':''),...snapshot(st)};
@@ -333,6 +347,7 @@ function act(st:DuelState,i:0|1,move:Skill){
   if(effect==='feint'&&landed&&draw(st)<feintOdds){foe.foiled=true;step.note='声东击西'}
   if(!chain?.stopped)originalRecovery(me,foe,move.id,lv,v,rule,art,hpBefore,hits,step);
  }
+ if(stance)stanceClose(me,foe,stance,hits,step);
  if(hits.length){step.hits=hits;me.missed=!hits.every(h=>!h.miss)}
  if(chain?.stopped){finishCrouch(me,crouched,chain.stopped);return}
  finishCrouch(me,crouched,step);

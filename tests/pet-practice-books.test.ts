@@ -1,14 +1,16 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {practiceFighter,practicePet,practiceTrialOptions,selectionIssue} from '../lib/client/pet-practice';
-import {artIds,artKindFactor,artPower,artsFor,elementsOf,battleRulesVersion as v,fight,isArt,movesOf,moveElement,side,type SkillId} from '../lib/domain/pet-battle-rules';
+import {artIds,artKindFactor,artPower,artsFor,elementsOf,battleRulesVersion as current,fight,isArt,movesOf,moveElement,side,type SkillId} from '../lib/domain/pet-battle-rules';
 import {applyDuelMove,duelHit,readySkills,startDuel,type DuelFighter,type DuelState} from '../lib/domain/pet-duel-rules';
 import {bossFighter,raidFight} from '../lib/domain/pet-raid-rules';
 import {teamFight} from '../lib/domain/pet-team-battle';
 import {manualFight} from '../lib/domain/pet-manual-battle';
 import {petKinds} from '../lib/domain/pet-catalog';
-import {castScroll,doubleProtection,finishScrollAction,interceptScroll,isScroll,leaveScrollField,nineArtsSince,openScrolls,scrollElement,withoutScrolls,scrollPower,scrollSkill,scrollStatus,scrollTrial,type ScrollId,type ScrollSide} from '../lib/domain/pet-practice-books';
+import {scrollSince,castScroll,doubleProtection,finishScrollAction,interceptScroll,isScroll,leaveScrollField,nineArtsSince,openScrolls,scrollElement,withoutScrolls,scrollPower,scrollSkill,scrollStatus,scrollTrial,type ScrollId,type ScrollSide} from '../lib/domain/pet-practice-books';
 
+/** 九卷的时序按第 66 版验证；三势（第 67 版）另见 tests/pet-stances.test.ts。 */
+const v=current-1;
 const all:ScrollId[]=['scrollMountain','scrollHold','scrollWave','scrollAsh','scrollRift','scrollSand','scrollJade','scrollGoose','scrollBell'];
 const pet=(kind:Parameters<typeof practicePet>[0],book?:ScrollId,level=5)=>{
  const p=practicePet(kind,'ascend',25,'calm',false);
@@ -22,13 +24,13 @@ const states=(st:DuelState)=>st.sides.map(s=>s.pets[s.active]);
 const simple=(max=250):ScrollSide=>{const p=side(pet('tiger'),v);p.hp=p.f.hp=p.f.max=max;return p};
 
 test('九卷：正式学习、演武和战斗许可同源，改系前旧火系烛龙不因此增发烬痕',()=>{
- assert.deepEqual([...openScrolls].sort(),[...all].sort());
- assert.equal(artIds.length,15);assert.ok(v>=nineArtsSince);
+ assert.deepEqual([...openScrolls].filter(id=>scrollSince(id)===nineArtsSince).sort(),[...all].sort());
+ assert.equal(artIds.length,24);assert.ok(v>=nineArtsSince);
  for(const id of all){
   assert.ok(isArt(id));
   for(const kind of petKinds){
    const el=scrollElement(id);
-   assert.equal(artsFor(kind).includes(id),el==='通用'||elementsOf(kind).some(e=>e===el));
+   assert.equal(artsFor(kind,undefined,{v}).includes(id),el==='通用'||elementsOf(kind).some(e=>e===el));
    assert.ok(!artsFor(kind,undefined,{v:nineArtsSince-1}).includes(id));
   }
  }
@@ -112,7 +114,7 @@ test('所有九卷皆能用于自动、手动、双宠和三宠，回放一致�
 });
 
 test('演武自动、分步和手动共用规则；白虎蓄力只结算一次，定山击无基础会心',()=>{
- for(const id of openScrolls.filter(id=>artsFor('tiger').includes(id))){
+ for(const id of openScrolls.filter(id=>artsFor('tiger',undefined,{v}).includes(id))){
   const a=pet('tiger',id),b=pet('qilin','scrollHold');
   const st=begin(a,b);
   assert.equal(st.turn,0);

@@ -2,7 +2,8 @@ import {canReply,pearl,pearlChain,pearlLow,pearlProtection,pearlSkills,type Pear
 import {armMoonWard,finishMoon,recordMoonWard,spendMoon,moonEquipped,moonPhase,type MoonPhase} from './pet-moon-phase';
 import {castFeifei,feifeiEffect,feifeiPower,feifeiSince,feifeiSkills,finishWorry,isFeifeiMove,storeWorry,worryChoice,type FeifeiMove,type Worry} from './pet-feifei';
 import {battleRecovery,woundShare} from './pet-activity-shared';
-import {scrollTrial,isScroll,legacyTrialScroll,nineArtsSince,scrollArts,compatibleArts,withoutScrolls,castScroll,interceptScroll,finishScrollAction,leaveScrollField,type ScrollSide,scrollElement,scrollPower,scrollSkill,scrollsOf,withScrolls,doubleProtection,scrollConflict,type ScrollId} from './pet-practice-books';
+import {stanceSince,stanceBegin,stanceOpen,stanceStrike,stanceClose,stanceTaken,stanceBurn,leaveStanceField,stanceCounter} from './pet-stances';
+import {takeRecoil,scrollSince,scrollTrial,isScroll,legacyTrialScroll,nineArtsSince,scrollArts,compatibleArts,withoutScrolls,castScroll,interceptScroll,finishScrollAction,leaveScrollField,type ScrollSide,scrollElement,scrollPower,scrollSkill,scrollsOf,withScrolls,doubleProtection,scrollConflict,type ScrollId} from './pet-practice-books';
 export {battleRecovery,battleSpirit,sortieShare,woundShare,woundShareSince,woundHealMs} from './pet-activity-shared';
 import {shanhaiWard,shanhaiWardSince,wardSkill} from './pet-shanhai-ward';
 import {applies,applyStatus,crafted,damageAt,describeDesign,editKey,healAt,studioSince,type CraftedId,type Design,type Recipe,type SkillSheet,type Studio} from './pet-design';
@@ -27,7 +28,7 @@ export const chaolingSince=58;
 export const levelStride={since:61,every:3,tenths:3} as const;
 /** v64 雷纹白虎的本命虎踞只保到自己的下回合，并把蓄力限定在下一次实际施招内。 */
 export const tigerCrouch={since:64,ward:.2,power:1.5} as const;
-export const battleRulesVersion=Math.max(tigerCrouch.since,shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxGiftSince,levelStride.since,nineArtsSince,moonPhase.since,pearl.since);
+export const battleRulesVersion=Math.max(stanceSince,tigerCrouch.since,shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxGiftSince,levelStride.since,nineArtsSince,moonPhase.since,pearl.since);
 export const arceusStonePower=.85;
 /** 商店正式版按幼崽、成年、化形校准到老珍稀一档，演武试用新招保留演武数值。 */
 const shanhaiCollectionPower:Record<ShanhaiKind,readonly [number,number,number]>={
@@ -843,7 +844,7 @@ export const artsFor=(kind:PetKind,studio?:Studio,{v=battleRulesVersion,practice
  // 学习时不传 learned。仅正式烛龙可继续使用本身已学的火系秘术，仍受启用状态与携带上限限制。
  const accepts=(id:ArtId,el:Element|'通用')=>el==='通用'||elements.includes(el)||
   (kind==='zhulong'&&!practiceMyth&&v>=shanhaiWaterSince&&el==='火'&&!isScroll(id)&&learned?.includes(id));
- const base=artIds.filter(id=>(v>=nineArtsSince||!isScroll(id))&&accepts(id,petArts[id].element));
+ const base=artIds.filter(id=>(!isScroll(id)||v>=scrollSince(id))&&accepts(id,petArts[id].element));
  if(!studio)return base;
  return [...base,...(Object.keys(studio.arts) as CraftedId[]).filter(id=>{
   const a=studio.arts[id];return crafted(id)&&a.active&&accepts(id,a.element);
@@ -896,9 +897,9 @@ export function applyBudong(me:Pick<Side,'hp'|'f'|'guard'>,step:{note?:string},v
 export function artPower(id:ArtId,level:number,v:number=battleRulesVersion,kind?:PetKind,stage?:FightStage):{mult?:number;hits?:number;odds?:number;heal?:number;crit?:number}{
  const k=lvClamp(level)-1,f=kind?(id==='budong'&&v>=budongTune.since&&stage===budongTune.stage?budongTune.kind[kind]:undefined)??artKindFactor[kind]??1:1,r=(x:number)=>Math.round(x*f*100)/100;
  if(isScroll(id)){
-  if(v<nineArtsSince)return {};
-  const {power,hits}=scrollPower(id,k+1,f);
-  return {mult:power,hits,...(id==='scrollMountain'?{crit:0}:{})};
+  if(v<scrollSince(id))return {};
+  const {power,hits,heal}=scrollPower(id,k+1,f);
+  return heal!==undefined?{heal}:{mult:power,hits,...(id==='scrollMountain'?{crit:0}:{})};
  }
  if(v>=artTierSince)switch(id){
   case 'sanmei':return {mult:r(2.1+0.2*k)};
@@ -929,7 +930,7 @@ export function artPower(id:ArtId,level:number,v:number=battleRulesVersion,kind?
 const pct=(x:number)=>Math.round(x*100);
 const times=(x:number)=>`×${Math.round(x*100)/100}`;
 export function artEffect(id:ArtId,level:number,v:number=battleRulesVersion,kind?:PetKind,stage?:FightStage){
- if(isScroll(id))return v>=nineArtsSince?scrollSkill(id,lvClamp(level),kind?artKindFactor[kind]??1:1).effect:'';
+ if(isScroll(id))return v>=scrollSince(id)?scrollSkill(id,lvClamp(level),kind?artKindFactor[kind]??1:1).effect:'';
  const p=artPower(id,level,v,kind,stage);
  if(crafted(id))return '自制秘术';
  switch(id){
@@ -1365,6 +1366,8 @@ export function choose(me:Side,foe:Side,rand:()=>number,v:number):Skill{
   const move=wanted&&ready.find(s=>s.id===wanted&&!ruleFor(me.f,s.id,v)?.replace);
   if(move)return move;
  }
+ // 三势（v67）：手里有能势克的秘术，六成会选它。
+ if(v>=stanceSince){const counter=ready.find(s=>stanceCounter(s.id,foe as ScrollSide,v));if(counter&&rand()<.6)return counter}
  const weights=ready.map((s):number=>(ruleFor(me.f,s.id,v)?healing(s):heals[skillEffectId(s.id)]!==undefined)?(share<0.8?1.5:0):['veil','pearlWall','lurk','jade','shell','budong','crouch'].includes(skillEffectId(s.id))?(share<0.7?2:0.7):s.cd?2.2:1);
  const sum=weights.reduce((a,b)=>a+b,0);let r=rand()*sum;
  for(let i=0;i<ready.length;i++){r-=weights[i];if(r<0)return ready[i]}
@@ -1423,7 +1426,7 @@ export function mirrorReturn(owner:Side,attacker:Side,v:number){
 export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersion,options?:{explainMisses?:boolean}):BattleResult{
  const protectedSide=gradeAdvantage(a,b,v);
  const rand=seededRandom(seed),s:[ScrollSide,ScrollSide]=[side(a,v),side(b,v)],steps:BattleStep[]=[];
- const books=v>=nineArtsSince&&(carriesScroll(a,v)||carriesScroll(b,v));
+ const books=v>=nineArtsSince&&(carriesScroll(a,v)||carriesScroll(b,v)),stanced=v>=stanceSince;
  if(v>=turnOrderSince)for(const x of s)x.atk*=turnOrderTune[x.f.kind]?.[stageRank[x.f.stage]]??1;
  // 残血开局 (v17): already below half, it turns clear before the first round; clear for rounds 1 and 2
  const opening=v>=clearOpenSince?([0,1] as const).filter(i=>turnsClear(s[i],v)):[];
@@ -1446,6 +1449,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   return h;
  };
  const hit=(me:Side,foe:ScrollSide,mult:number,opts:StrikeOptions={},echo=false):BattleHit=>{
+  const hitMult=mult;
   if(foe.clear)return {damage:0,immune:true};
   if(puniPreventHit(foe,me,v))return {damage:0,immune:true,seal:'seal_void' as const};
   // odds below 1 (潜伏 from v5) draw a number; a sure dodge does not, so older battles replay as they were
@@ -1469,11 +1473,12 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   let damage=raw;
   if(!echo){
    if(foe.pearlWall)damage=pearlProtection(foe,beforeWard,damage,opts.breakWard);
-   if(books&&foe.scrollGuard)damage=interceptScroll(foe,damage,opts,beforeWard);
+   if(books&&foe.scrollGuard)damage=interceptScroll(foe,damage,opts,beforeWard,hitMult);
    else if(foe.mirror?.mark)damage=interceptMirror(foe,raw,opts);
    if(foe.worry?.open)damage=storeWorry(foe,damage,opts.breakWard);
   }
   if(foe.moon?.watching&&!echo&&!opts.breakWard)recordMoonWard(foe,beforeWard,damage);
+  if(stanced)damage=stanceTaken(foe,damage,crit,critRule.mult);
   foe.hp=Math.max(0,foe.hp-damage);
   if(wilts(me.f,v)&&foe.hp>0)foe.wilt=wiltRule.rounds+1;
   puniDamaged(foe,me,v);
@@ -1482,6 +1487,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
  const fall=(i:0|1,step:BattleStep)=>{
   const me=s[i];if(me.hp>0){if(turnsClear(me,v))step.clear=i;return}
   if(books)leaveScrollField(me,s[1-i as 0|1]);
+  if(stanced)leaveStanceField(me,s[1-i as 0|1]);
   if(puniRewind(me,s[1-i as 0|1],v)){step.rise=true;step.note='轮回魂印：回溯至上次回合结束的状态';return}
   if(canRebirth(me.f,v)&&!me.reborn){me.reborn=true;me.hp=Math.round(bodyOf(me.f)*rebirthFor(me.f,v));step.rise=true;step.note=rebirthNote[me.f.kind];baizeRise(me,step,v);return}
   if(protectedSide===i){gradeSave(me,step);return}
@@ -1493,6 +1499,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
  };
  const act=(i:0|1,move:Skill)=>{
   const me=s[i],foe=s[1-i as 0|1];me.acted=true;
+  if(stanced)stanceBegin(me);
   const foeFresh=!moved[1-i],foeMissed=!!foe.missed;moved[i]=true;
   // v26: what protected it through the other side's moves wears off at the start of its own, as in 约战
   if(me.pearlWall)delete me.pearlWall;
@@ -1516,7 +1523,8 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const direct=(power:number,opts:StrikeOptions={})=>
    hit(me,foe,power,{...(rule?.crit===undefined?opts:{...opts,crit:rule.crit/100}),move:move.id});
   const ward=foe.wardUses===undefined?undefined:shanhaiWard(me,foe,!!art,hits,direct);
-  const strike=ward?.strike??direct;
+  const stance=stanced?stanceOpen(me,foe,move.id,v,step):undefined;
+  const strike=stance?stanceStrike(stance,ward?.strike??direct):ward?.strike??direct;
   const chain=canReply(foe,v)&&!me.f.bulk?
    pearlChain(seed,round,i,hits,me,foe,seededRandom,(landed,continuing)=>{
     const part:BattleStep={...step,hits:landed,name:move.name+(continuing?'·续击':''),hp:hp()};
@@ -1570,6 +1578,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
    if(effect==='feint'&&hits[0]&&!hits[0].miss&&(v<dodgeOdds.since||rand()<dodgeOdds.feint)){foe.foiled=true;step.note='声东击西'}
    if(!chain?.stopped)originalRecovery(me,foe,move.id,lv,v,rule,art,hpBefore,hits,step);
   }
+  if(stance)stanceClose(me,foe,stance,hits,step);
   if(hits.length)step.hits=hits;
   if(chain?.stopped){finishCrouch(me,crouched,chain.stopped);return}
   finishCrouch(me,crouched,step);
@@ -1621,6 +1630,14 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
     }
    }
    if(books&&!over()){
+    const recoil=takeRecoil(s[j]);
+    if(recoil&&s[i].hp>0){
+     s[i].hp=Math.max(0,s[i].hp-recoil);
+     const back:BattleStep={round,by:j,move:'stanceRecoil',name:'反震甲·反震',passive:true,hits:[{damage:recoil}],hp:hp()};
+     fall(i,back);back.hp=hp();steps.push(back);
+    }
+   }
+   if(books&&!over()){
     const actions=steps.slice(from).filter(step=>step.by===i&&!step.passive);
     const echo=finishScrollAction(s[i],s[j],actions);
     if(echo){
@@ -1633,7 +1650,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   for(const i of [0,1] as const){
    const me=s[i];
    if(me.burn&&me.clear)me.burn--;
-   else if(me.burn&&me.hp>0&&!over()){const burn=Math.max(1,Math.round(bodyOf(me.f)*0.05));me.hp=Math.max(0,me.hp-burn);me.burn--;const poison=me.burnBy==='coil',step:BattleStep={round,by:(1-i) as 0|1,move:poison?'coil':'spark',name:poison?'中毒':'灼烧',burn,hp:hp()};fall(i,step);step.hp=hp();steps.push(step)}
+   else if(me.burn&&me.hp>0&&!over()){const burn=stanced?stanceBurn(me,Math.max(1,Math.round(bodyOf(me.f)*0.05))):Math.max(1,Math.round(bodyOf(me.f)*0.05));me.hp=Math.max(0,me.hp-burn);me.burn--;const poison=me.burnBy==='coil',step:BattleStep={round,by:(1-i) as 0|1,move:poison?'coil':'spark',name:poison?'中毒':'灼烧',burn,hp:hp()};fall(i,step);step.hp=hp();steps.push(step)}
    for(const k of Object.keys(me.cd) as SkillId[])if(me.cd[k])me.cd[k]!--;
    if(!turns){if(me.guard)me.guard--;if(me.armor)me.armor--}if(me.weak)me.weak--;if(me.slow)me.slow--;if(me.clear)me.clear--;if(me.wilt)me.wilt--;
   }

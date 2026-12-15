@@ -97,7 +97,7 @@ test('修炼: its own moves to Lv.5 (1+2+3+4 悟道丹), 秘术 of its element o
  assert.equal(fox.skills!.foxfire,5);assert.equal(held(),60-10,'1+2+3+4, each request once');
  await assert.rejects(run(s,'B','petSkillUp',{petId:fox.id,skill:'foxfire',requestId:uuid()}),/满级/);
  await assert.rejects(run(s,'B','petSkillUp',{petId:fox.id,skill:'rebirth',requestId:uuid()}),/没有这个技能|涅槃/);
- assert.deepEqual(artsFor('fire'),['sanmei','pojun','scrollMountain','scrollAsh','scrollHold','scrollWave','scrollBell']);
+ assert.deepEqual(artsFor('fire'),['sanmei','pojun','scrollMountain','scrollAsh','scrollHold','scrollWave','scrollBell','stanceUnbind','stanceCorrode']);
  await assert.rejects(run(s,'B','petArtLearn',{petId:fox.id,art:'xuanbing',requestId:uuid()}),/自己五行/);
  await run(s,'B','petArtLearn',{petId:fox.id,art:'sanmei',requestId:uuid()});assert.equal(held(),47);assert.equal(fox.artOn,'sanmei');assert.equal(fox.skills!.sanmei,1);
  await assert.rejects(run(s,'B','petArtLearn',{petId:fox.id,art:'sanmei',requestId:uuid()}),/已经学会/);

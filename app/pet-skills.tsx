@@ -11,7 +11,8 @@ import {PlateGuide} from './pet-plates';
 import {strideNote,rewardNote} from '../lib/client/pet-battle-share';
 import {describeDesign,healAt,type Design,atlasDefaults,skinDefaults,editKey,crafted} from '../lib/domain/pet-design';
 import type {PetKind} from '../lib/domain/pet-catalog';
-import {isScroll,doubleProtection,scrollConflict,scrollGuardHelp,scrollMarkHelp,scrollScope} from '../lib/domain/pet-practice-books';
+import {isScroll,stanceScroll,doubleProtection,scrollConflict,scrollGuardHelp,scrollMarkHelp,scrollScope} from '../lib/domain/pet-practice-books';
+import {stanceHelp,stanceName,stanceOf} from '../lib/domain/pet-stances';
 import {artPower,battleRulesVersion,designedPower,guardOnly,hitsOf,moveBase,moveHealShare,skillDamageFactor,snapshotSkills,baseMissChance,moveElement,adjustSkill,artInfo,hasPuniSeal,puniPassivesAt,skillEffectId,artEffect,artSlots,artsFor,elementOf,isArt,loadoutSize,skillGrowth,skillGrowthOf,skillLevelNote,skillMaxLevel,skillsAt,wisdomCost,type FightStage,type SkillId,type Skill,type ArtId} from '../lib/domain/pet-battle-rules';
 
 /** 技能与秘术 (docs/PET_SKILLS.md) in a pet's panel: each move's level and what the next one costs in 悟道丹, the 秘术 it may
@@ -28,11 +29,11 @@ const lvOf=(skills:Partial<Record<string,number>>|undefined,id:string)=>Math.min
 const arceusAll=(kind:string,e?:string)=>e&&kind==='arceus'?'全':e;
 const elementName=(e?:string)=>e&&e!=='通用'?e+'系':'无属性';
 const fullCost=Array.from({length:skillMaxLevel-1},(_,i)=>wisdomCost.artUp(i+1)).reduce((sum,cost)=>sum+cost,Number(wisdomCost.learn));
-type Group='native'|'art'|'scroll';
+type Group='native'|'art'|'scroll'|'stance';
 type Mine=NonNullable<Learning>['pets'][string];
 type Props={pet:Pet;learning:Learning|undefined;open:CardContext['open'];busy:boolean};
-const groupOf=(id:string):Group=>isScroll(id)?'scroll':isArt(id)?'art':'native';
-const moveGroups={scroll:'九卷',art:'秘术',native:'本命'};
+const groupOf=(id:string):Group=>stanceScroll(id)?'stance':isScroll(id)?'scroll':isArt(id)?'art':'native';
+const moveGroups={stance:'三势',scroll:'九卷',art:'秘术',native:'本命'};
 
 // 调校说明末尾已经带冷却。只搬走与当前技能字段完全一致的尾句，保留所有其他机制和数值。
 const cooling=(cd:number)=>cd?'冷却 '+cd:'无冷却';
@@ -71,7 +72,7 @@ function trainingEffect(id:SkillId,level:number,f:{kind:PetKind;stage:FightStage
   }
   if(isScroll(id)){
    // 九卷后半段是独立的触发条件、御势或回响。只去掉和系统秘术完全相同的直击前缀。
-   const note=artEffect(id,level+1,v,f.kind,f.stage),head=(hits===2?'连打两次，每次':'伤害')+' ×'+b.power+'。';
+   const note=artEffect(id,level+1,v,f.kind,f.stage),head=(hits===3?'连打三次，每次':hits===2?'连打两次，每次':'伤害')+' ×'+b.power+'。';
    if(note)parts.push(note.startsWith(head)?note.slice(head.length):note);
   }
  }
@@ -135,7 +136,7 @@ function SkillBook({pet,learning,open,busy}:Props){
  const studio=learning?.studio,atlas=studio?.atlas??atlasDefaults,skin=studio?.skin??skinDefaults;
  const kind=pet.kind as PetKind,fighter={kind,stage};
  const now=skillsAt(kind,stage),all=skillsAt(kind,'ascend'),slots=artSlots[stage],arts=artsFor(kind,studio,{learned:mine?.arts});
- const ordinary=arts.filter(id=>!isScroll(id)),scrolls=arts.filter(isScroll);
+ const ordinary=arts.filter(id=>!isScroll(id)),scrolls=arts.filter(id=>isScroll(id)&&!stanceScroll(id)),stances=arts.filter(stanceScroll);
  const native=snapshotSkills(kind,'ascend',[],studio);
  const known=mine?.arts??[],equipped=mine?.carried??mine?.equipped??[];
  const up=(id:SkillId,name:string,cost:number,lv:number,rule:Design|undefined)=>open(`修炼${name}`,'petSkillUp',{petId:pet.id,skill:id},[],x=>({petId:x.petId,skill:x.skill}),
@@ -197,7 +198,7 @@ function SkillBook({pet,learning,open,busy}:Props){
   </div>
   <div className="pk-library">
    <div className="pk-groups" role="group" aria-label="技能分组">
-    {([['native','本命招式'],['art','常规秘术'],['scroll','九卷秘术']] as const).map(([tab,label])=>
+    {([['native','本命招式'],['art','常规秘术'],['scroll','九卷秘术'],['stance','三势秘术']] as const).map(([tab,label])=>
      <button type="button" key={tab} aria-pressed={tab===group} aria-controls={prefix+'-'+tab} onClick={()=>show(tab)}>{label}</button>)}
    </div>
    <ul hidden={group!=='native'} className="pk-list" id={prefix+'-native'} aria-label="本命招式">{all.map(preview=>{
@@ -211,18 +212,19 @@ function SkillBook({pet,learning,open,busy}:Props){
      action={current&&!passive&&!fixed&&(lv>=skillMaxLevel?<small className="pk-max">已满级</small>:
       spend(cost,s.name,lv,()=>up(s.id,s.name,cost,lv,rule)))}/>;
    })}</ul>
-   {(['art','scroll'] as const).map(tab=>{
-    const list=tab==='scroll'?scrolls:ordinary;
+   {(['art','scroll','stance'] as const).map(tab=>{
+    const list=tab==='stance'?stances:tab==='scroll'?scrolls:ordinary;
     return <div key={tab} hidden={group!==tab} id={prefix+'-'+tab}>
      <details className="pk-guide">
-      <summary><span className="pk-count">{slots?<><span>本组已学 {list.filter(id=>known.includes(id)).length}/{list.length}</span><span>共带 {heldArts}/{slots}</span></>:'成年以后才能学'}</span>{tab==='scroll'?'九卷说明':'配招规则'}</summary>
+      <summary><span className="pk-count">{slots?<><span>本组已学 {list.filter(id=>known.includes(id)).length}/{list.length}</span><span>共带 {heldArts}/{slots}</span></>:'成年以后才能学'}</span>{tab==='stance'?'三势说明':tab==='scroll'?'九卷说明':'配招规则'}</summary>
+      <p className="pk-stance-help">{stanceHelp}</p>
       <p>{elementOf(kind)}系和通用的可以学，成年最多带 {artSlots.adult} 个，化形最多带 {artSlots.ascend} 个，算在四个携带技能里。</p>
       <p>从学习到满级共 {fullCost} 颗{pill}。学会后在「换技能」里携带，下一场斗法或约战生效，也可先去演武免费试招。</p>
       <p>{scrollConflict}。</p>
-      {tab==='scroll'&&<><p>{scrollGuardHelp}</p><p>{scrollMarkHelp}</p></>}
+      {tab!=='art'&&<><p>{scrollGuardHelp}</p>{tab==='scroll'&&<p>{scrollMarkHelp}</p>}</>}
       <p>{scrollScope}</p>
      </details>
-     <ul className="pk-list" aria-label={tab==='scroll'?'九卷秘术':'常规秘术'}>{list.map(renderArt)}</ul>
+     <ul className="pk-list" aria-label={tab==='stance'?'三势秘术':tab==='scroll'?'九卷秘术':'常规秘术'}>{list.map(renderArt)}</ul>
     </div>;
    })}
   </div>
@@ -232,11 +234,11 @@ function SkillBook({pet,learning,open,busy}:Props){
 function SkillRow({prefix,move,label,element,passive,level,on,state,note,action,children}:{
  prefix:string;move:Skill;label:string;element?:string;passive?:boolean;level?:number;on:boolean;state:string;note?:string;action:ReactNode;children?:ReactNode;
 }){
- return <li id={prefix+'-'+move.id} data-skill={move.id} data-scroll={isScroll(move.id)?'nine':undefined}
+ return <li id={prefix+'-'+move.id} data-skill={move.id} data-scroll={stanceScroll(move.id)?'stance':isScroll(move.id)?'nine':undefined}
   data-carried={on||undefined} className="pk-row" tabIndex={-1} aria-labelledby={prefix+'-'+move.id+'-name'}>
   <div className="pk-title" id={prefix+'-'+move.id+'-name'}>
    <b>{label}{level&&<small> Lv.{level}</small>}</b>
-   {!passive&&<><small className="pk-element" data-element={element}>{elementName(element)}</small><small className="pk-cool">{cooling(move.cd)}</small></>}
+   {!passive&&<><small className="pk-element" data-element={element}>{elementName(element)}</small>{stanceOf(move.id)&&<small className="pk-stance" data-stance={stanceOf(move.id)} title={stanceHelp}>{stanceName[stanceOf(move.id)!]}势</small>}<small className="pk-cool">{cooling(move.cd)}</small></>}
    {on&&!passive?<small className="pk-on">已带</small>:state?<small className="pk-state">{state}</small>:null}
   </div>
   <div className="pk-effect">{effectBody(move)}{note&&<span>（{note}）</span>}</div>

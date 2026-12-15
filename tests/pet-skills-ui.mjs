@@ -31,7 +31,8 @@ try{
  await act(()=>spend('pojun').props.onClick());assert.deepEqual(opened.at(-1).mapped,{petId:'f1',art:'pojun'});assert.equal(opened.at(-1).action,'petArtLearn');
  assert.ok(!page().includes('玄冰封'),'只列本系和通用秘术');
  assert.ok(page().includes('烬痕火系')&&cooling('scrollAsh')==='冷却 4'&&page().includes('共 17 颗悟道丹'));
- assert.ok(page().includes('不动明王、揽岳、流沙阵、漱玉只能选一本'));
+ assert.ok(page().includes('不动明王、揽岳、流沙阵、漱玉、反震甲、镜花水月只能选一本'));
+ assert.ok(page().includes('刚克巧，巧克守，守克刚'),'三势说明');
  assert.equal(spend('sanmei').props.disabled,false);
  assert.equal(spend('sanmei').props['aria-label'],'修炼三昧真火到 Lv.3，需 3 颗悟道丹');
  const jump=async name=>{
@@ -72,7 +73,7 @@ try{
  assert.match(page(),/移晷 Lv.1无属性.*启明 Lv.1水系.*闭晦 Lv.1水系.*日月同辉 Lv.1水系/);
  assert.match(page(),/水系和通用的可以学.*玄冰封水系/);
  await act(()=>spend('xuanbing').props.onClick());assert.deepEqual(opened.at(-1).mapped,{petId:'zl',art:'xuanbing'});
- await renderZl(['sanmei']);assert.match(page(),/三昧真火 Lv.3火系冷却 4已学.*改系前已学 · 可继续使用.*玄冰封水系/);
+ await renderZl(['sanmei']);assert.match(page(),/三昧真火 Lv.3火系刚势冷却 4已学.*改系前已学 · 可继续使用.*玄冰封水系/);
  // 白虎的技能面板和学习确认都要显示第 35 版实际倍率。
  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:{id:'t',kind:'tiger',stage:'adult'},learning:learning(9,{t:{skills:{},arts:[],artOn:null,equipped:[]}}),open,busy:false})));
  assert.ok(page().includes('减伤 20% 一回合，与护体、御势取高。下次出招首个命中段 ×1.5'));
@@ -209,6 +210,10 @@ try{
   }
  }
  assert.equal(seen.size,9);
+ // 三势秘术单独一组（v67），按本系列出。
+ await jump('三势秘术');
+ assert.deepEqual(ui.root.findAllByProps({'data-scroll':'stance'}).map(n=>n.props['data-skill']).sort(),['stancePierce','stanceUnbind','stanceBreath'].sort(),'帝江是风系');
+ assert.match(text(skill('stanceBreath')),/风系守势冷却 4/);assert.match(text(skill('stancePierce')),/风系巧势冷却 4/);
  await adjusted('turtle',{'turtle/coil':{replace:false,cool:0}},'adult');assert.equal(cooling('coil'),'无冷却');
  assert.match(effect('coil'),/中毒 3 回合/);assert.doesNotMatch(effect('coil'),/冷却/);
  // a baby: two moves, no 秘术 yet

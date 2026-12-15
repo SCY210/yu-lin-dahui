@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {stanceSince} from '../lib/domain/pet-stances';
 import test from 'node:test';
 import {arenaSrc} from '../app/pet-arena';
 import {practiceFighter,practiceOptions,practicePet,selectionIssue} from '../lib/client/pet-practice';
@@ -62,7 +63,7 @@ test('图鉴三阶只解锁 2/3/4 招；火系本命、无属性普攻、正式�
   assert.deepEqual(options.slice(0,length).map(s=>s.name),names.slice(0,length));
   assert.equal(options.length,length+(stage==='baby'?0:artsFor(kind).length));
  }
- assert.deepEqual(artsFor(kind),['sanmei','pojun','scrollMountain','scrollAsh','scrollHold','scrollWave','scrollBell']);
+ assert.deepEqual(artsFor(kind),['sanmei','pojun','scrollMountain','scrollAsh','scrollHold','scrollWave','scrollBell','stanceUnbind','stanceCorrode']);
  const fox=pet(),me=side(fox,v),kun=side(pet('kun'),v),water=side(pet('water'),v);
  assert.match(arenaSrc(fox,pet('kun'),v),/a=darkfox&as=ascend.*ea=f&eb=a/);
  assert.equal(darkFoxGiftSince,60);assert.ok(v>=darkFoxGiftSince);
@@ -167,7 +168,9 @@ test('领悟两本秘术、演武试招、手动与托管、团体、首领可�
  const round=()=>manualFight([dual],[other],31,v,[{type:'skill',skill:'scrollWave'}],true,scrollTrial);
  assert.ok(round().end);assert.deepEqual(round(),round());
  const historical=manualFight([dual],[other],31,darkFoxSince,[{type:'skill',skill:'scrollWave'}],true,scrollTrial);
- assert.equal(historical.bv,darkFoxSince);assert.deepEqual(historical.steps,round().steps);
+ // 第 67 版起三势会改变同一局的走向；旧版演武只和三势之前的正式规则逐步一致。
+ const beforeStances=manualFight([dual],[other],31,stanceSince-1,[{type:'skill',skill:'scrollWave'}],true,scrollTrial);
+ assert.equal(historical.bv,darkFoxSince);assert.deepEqual(historical.steps,beforeStances.steps);
  assert.throws(()=>manualFight([dual],[other],31,darkFoxSince,[{type:'skill',skill:'scrollWave'}],true));
  assert.ok(manualFight([dual],[other],31,v,[{type:'skill',skill:'scrollWave'}],true).end);
  assert.ok(readySkills(match([dual],[other]),0).some(m=>m.id==='scrollWave'));

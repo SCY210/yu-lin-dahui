@@ -56,7 +56,7 @@ html[data-pet-landscape] .pk-skills{--pk-clear:5px;scroll-margin-block-start:0}
 .pk-notes h4{margin:0;font-size:15px;color:var(--pk-ink)}
 .pk-notes>div{display:grid;gap:6px}.pk-notes b{color:var(--pk-ink)}
 .pk-library{padding:0 12px 2px}
-.pk-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;border-bottom:1px solid var(--pk-line)}
+.pk-groups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;border-bottom:1px solid var(--pk-line)}
 .pk-skills .pk-groups button{position:relative;border:0;background:none;padding:5px 0;color:var(--pk-muted);font-weight:550}
 .pk-skills .pk-groups button[aria-pressed=true]{color:var(--pk-jade);font-weight:700}
 .pk-groups button[aria-pressed=true]::after{content:"";position:absolute;bottom:-1px;left:13%;right:13%;height:3px;border-radius:4px;background:currentColor}
@@ -79,6 +79,11 @@ html[data-pet-landscape] .pk-skills{--pk-clear:5px;scroll-margin-block-start:0}
 .pk-title b small{display:inline;font-size:13px;font-weight:650;color:var(--pk-gold)}
 .pk-element,.pk-on,.pk-state{border-radius:6px;padding:2px 5px}
 .pk-title .pk-element{background:#ecece7;color:#505954}
+/* 三势（v67）：刚赤、巧青、守土黄，和五行色区分开。 */
+.pk-title .pk-stance{border-radius:6px;padding:2px 5px;font-weight:700;background:#f6e5e1;color:#8d3429}
+.pk-title .pk-stance[data-stance=qiao]{background:#e2eff0;color:#2c6670}
+.pk-title .pk-stance[data-stance=shou]{background:#f1ead8;color:#7a5f22}
+.pk-stance-help{font-weight:550}
 .pk-element[data-element=雷]{background:#f0e9f9;color:#6d4686}
 .pk-element[data-element=水]{background:#deeff9;color:#295c86}
 .pk-element[data-element=风],.pk-title .pk-on{background:#deeee5;color:#23604a}

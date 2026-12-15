@@ -41,7 +41,7 @@ test('潮铃水豚以水系参加正式战斗和演武，三阶解锁 2、3、4 
   assert.deepEqual(practiceSkills(pet).map(s=>s.name),['蹭蹭','探头碰','抖抖水','潮铃回响'].slice(0,n));
  }
  const pet=practicePet(kind,'ascend',25);
- assert.deepEqual(artsFor(kind),['xuanbing','pojun','scrollMountain','scrollHold','scrollJade','scrollWave','scrollBell']);
+ assert.deepEqual(artsFor(kind),['xuanbing','pojun','scrollMountain','scrollHold','scrollJade','scrollWave','scrollBell','stanceCut','stanceUnbind','stanceMirror']);
  assert.deepEqual(practiceOptions(pet).map(s=>s.id),[...pet.moves,...artsFor(kind)]);
  pet.moves=['tideShake','tide','xuanbing','pojun'];assert.equal(selectionIssue(pet),'');
  pet.moves[2]='sanmei';assert.notEqual(selectionIssue(pet),'');

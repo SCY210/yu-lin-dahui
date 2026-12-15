@@ -118,7 +118,7 @@ test('樱冠六角水雷双系 (v11): 克制 with either element, both elements 
  assert.equal(elementSteps('dragon','axolotl',13),1);assert.equal(elementSteps('qilin','axolotl'),1);assert.equal(elementSteps('fire','axolotl'),-1);assert.equal(elementSteps('water','axolotl'),-1);assert.equal(elementSteps('qing','axolotl'),0);
  assert.equal(elementSteps('qilin','axolotl',10),0,'v10: 土 against 水, nothing');
  assert.equal(elementFactor('axolotl','fire'),1.1);assert.equal(elementFactor('fire','axolotl'),0.91);assert.equal(elementFactor('fire','water'),0.91);
- assert.deepEqual(artsFor('axolotl'),['xuanbing','shenlei','pojun','scrollMountain','scrollRift','scrollHold','scrollJade','scrollWave','scrollBell'],'水 and 雷 秘术 both');
+ assert.deepEqual(artsFor('axolotl'),['xuanbing','shenlei','pojun','scrollMountain','scrollRift','scrollHold','scrollJade','scrollWave','scrollBell','stanceCut','stanceBolt','stanceUnbind','stanceMirror'],'水 and 雷 秘术 both');
  const side=(kind:PetKind)=>{const max=petMaxHp(kind,'ascend',20);return {kind,stage:'ascend' as const,level:20,hp:max,max}};
  const old=fight(side('axolotl'),side('dragon'),9,10);assert.deepEqual(old,fight(side('axolotl'),side('dragon'),9,10));
  assert.ok(old.steps.filter(x=>x.by===0&&x.hits).some(x=>x.hits!.some(h=>h.weak)),'v10: 水 is still 被克 by 雷');

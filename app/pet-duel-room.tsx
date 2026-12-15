@@ -14,6 +14,12 @@ import {pearlLow,canReply} from '../lib/domain/pet-pearlcat';
 import {darkHint,mirrorStatus} from '../lib/domain/pet-darkfox';
 import {scrollStatus} from '../lib/domain/pet-practice-books';
 import {duelBattleElement,readySkills,type DuelFighter,type DuelMove,type DuelState} from '../lib/domain/pet-duel-rules';
+import {stanceBonus,stanceCounter,stanceName,stanceOf,stanceSince} from '../lib/domain/pet-stances';
+import type {ScrollSide} from '../lib/domain/pet-practice-books';
+
+/** 三势（v67）：秘术标上势，眼下能势克就提示。首领战不判定。 */
+const stanceHint=(foe:ScrollSide,id:string,st:Pick<DuelState,'bv'|'raid'>)=>{const c=stanceCounter(id,foe,st.bv,st.raid);return c?`势克 ×${stanceBonus}（${stanceName[c]}克${stanceName[c==='gang'?'qiao':c==='qiao'?'shou':'gang']}）`:''};
+const stanceTag=(id:string,st:Pick<DuelState,'bv'|'raid'>)=>st.bv>=stanceSince&&!st.raid&&stanceOf(id)?' · '+stanceName[stanceOf(id)!]+'势':'';
 import {duelEndText,duelStepText} from '../lib/client/pet-duel';
 import {holdReplayOpen} from '../lib/client/pet-news';
 import {teamReturn} from '../lib/client/pet-battle-share';
@@ -162,8 +168,8 @@ export function Fight({view,left,send,onClose,battle=false,practice}:FightProps)
     {away&&<em>{view.names[them]}离开了房间，20 秒内不回来就算认输</em>}</p>
    {!practice?.auto&&myTurn&&!choosing&&!playing&&<div className="pd-moves">
     <small>{st.bv>=moveElementSince?'克制按每一招的属性算，普通攻击和通用秘术无属性':edge>1?'你克制对方，伤害 ×'+Number(edge.toFixed(3)):edge<1?baizeIgnoresElementWeakness(me.f,st.bv)?'洞悉万物 · 无视克制减伤':'你被对方克制，伤害 ×'+Number(edge.toFixed(3)):'五行无克'}</small>
-    {skills.map(s=>{const cd=me.cd[s.id]??0,boosted=!cd&&empoweredMoon(me,s.id),hint=cd?'':[s.id==='pearlTide'&&pearlLow(me)&&!me.f.sheet?.pearlTide?.replace&&me.f.sheet?.pearlTide?.power===undefined?'半血强化 · 基础 ×1.65':'',plateHint(me,foe,s.id,st.bv),mythHint(me,foe,s),worryHint(me,foe,s.id),darkHint(me,foe,s.id),moonHint(me,s.id,boosted?skillDamageFactor(skillLevelOf(me.f,s.id,st.bv),st.bv,me.f.kind):1)].filter(Boolean).join(' · ');return <button key={s.id} type="button" className={cd?'ghost':'secondary'} disabled={!!cd} onClick={()=>move({type:'skill',skill:s.id})} title={s.effect}>
-     <b>{bookFull(me)&&!cd?(breaksAtlas(me,s.id,st.bv)||s.id==='plume'?'破妄·':s.id==='cry'?'回春·':''):''}{s.name}{st.bv>=7&&skillLevelOf(me.f,s.id,st.bv)>1?` Lv.${skillLevelOf(me.f,s.id,st.bv)}`:''}{cd?` · 冷却 ${cd}`:''}</b>{hint&&<small className="pd-myth">{hint}</small>}{st.bv>=moveElementSince&&<small className="pd-el">{moveTag(me,foe,s.id,st.bv)}</small>}<small>{boosted?'平时：':''}{s.effect}</small></button>})}
+    {skills.map(s=>{const cd=me.cd[s.id]??0,boosted=!cd&&empoweredMoon(me,s.id),hint=cd?'':[s.id==='pearlTide'&&pearlLow(me)&&!me.f.sheet?.pearlTide?.replace&&me.f.sheet?.pearlTide?.power===undefined?'半血强化 · 基础 ×1.65':'',plateHint(me,foe,s.id,st.bv),mythHint(me,foe,s),worryHint(me,foe,s.id),darkHint(me,foe,s.id),stanceHint(foe,s.id,st),moonHint(me,s.id,boosted?skillDamageFactor(skillLevelOf(me.f,s.id,st.bv),st.bv,me.f.kind):1)].filter(Boolean).join(' · ');return <button key={s.id} type="button" className={cd?'ghost':'secondary'} disabled={!!cd} onClick={()=>move({type:'skill',skill:s.id})} title={s.effect}>
+     <b>{bookFull(me)&&!cd?(breaksAtlas(me,s.id,st.bv)||s.id==='plume'?'破妄·':s.id==='cry'?'回春·':''):''}{s.name}{st.bv>=7&&skillLevelOf(me.f,s.id,st.bv)>1?` Lv.${skillLevelOf(me.f,s.id,st.bv)}`:''}{cd?` · 冷却 ${cd}`:''}</b>{hint&&<small className="pd-myth">{hint}</small>}{st.bv>=moveElementSince&&<small className="pd-el">{moveTag(me,foe,s.id,st.bv)}{stanceTag(s.id,st)}</small>}<small>{boosted?'平时：':''}{s.effect}</small></button>})}
    </div>}
    {!practice?.auto&&myTurn&&!playing&&mine.pets.length>1&&<div className="pd-switch">{mine.pets.map((p,k)=>k!==mine.active&&p.hp>0&&<button key={k} type="button" className="ghost" onClick={()=>move({type:'switch',to:k})}>
     {choosing?'派':'换上'}{p.name||label(p.f.kind)}（{p.hp}/{p.f.max}）</button>)}</div>}
