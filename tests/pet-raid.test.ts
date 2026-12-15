@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {emptyState,type State} from '../lib/domain/types';
 import {affinityFor} from '../lib/domain/pet-catalog';
 import {appendPetLedger,petCoinBalance} from '../lib/domain/treasure-ledger';
-import {advancePetRaid,advanceRaid,raidDue,petRaidEdit,petRaidHit,petRaidStart,petRaidStop,petRaidView,raidCoinsFor,raidOver,raidPrizes,type RaidCast} from '../lib/domain/pet-raid';
+import {advancePetRaid,advanceRaid,raidDue,petRaidEdit,petRaidHit,petRaidSkip,petRaidStart,petRaidStop,petRaidView,raidCoinsFor,raidOver,raidPrizes,type RaidCast} from '../lib/domain/pet-raid';
 import {bossFighter,raidFight,raidProject,raidRewardOf,raidSurvive,rewardEgg,timelineOf,raidTiming,type RaidGo} from '../lib/domain/pet-raid-rules';
 import {movesOf,petDefense,petMaxHp,restingUntil} from '../lib/domain/pet-battle-rules';
 import {petBattleView} from '../lib/domain/pet-battle';
@@ -456,4 +456,25 @@ test('伏魔丹：服下后 1 小时内开打的首领战，灵宠伤害 ×2，�
  const g3=hit(s,1,g.end+2);assert.ok(g3.team.every(x=>x.boost===6),'×3 and ×2');
  advanceRaid(s,r,g3.end+1,'x');heal(s,1);
  const g4=hit(s,1,now+3600000);assert.ok(g4.team.every(x=>x.boost===3),'the hour is over');
+});
+
+test('跳过（宗主 2026-12-15）：剩下的招马上一起落下，伤害和不跳过一样，灵宠马上回来；只能跳过自己的',()=>{
+ const s=fixture(),r=petRaidStart(s,acct(s,0),{endAt:end},now,cast);
+ const go=hit(s,1),slow=structuredClone(s);
+ const full=timelineOf(go).end;assert.ok(full>now+5000,'a go takes a while');
+ assert.throws(()=>petRaidSkip(s,acct(s,2),{goId:go.id},now+2000),/只能跳过自己的/);
+ petRaidSkip(s,acct(s,1),{goId:go.id},now+2000);
+ assert.equal(r.live.length,0,'settled at once');
+ assert.equal(r.logs.p1.skip,now+2000);assert.equal(r.logs.p1.end,now+2000);
+ assert.ok(s.players[1].pets!.items.every(p=>p.raidUntil===undefined),'the pets are back');
+ // the same moves and the same damage as playing it out
+ const q=slow.settings.petRaid!;advanceRaid(slow,q,full+1,'a0');
+ assert.equal(r.logs.p1.dealt,q.logs.p1.dealt);assert.ok(r.logs.p1.dealt>0);
+ assert.equal(r.damage.p1.d,q.damage.p1.d);
+ assert.equal(r.bosses[r.stage].hp,q.bosses[q.stage].hp);
+ // again: nothing left to skip
+ petRaidSkip(s,acct(s,1),{goId:go.id},now+3000);assert.equal(r.logs.p1.dealt,q.logs.p1.dealt);
+ // and another go right away
+ heal(s,1);const next=hit(s,1,now+4000);assert.equal(r.live[0].id,next.id);
+ const view=apply(s,acct(s,1),'petRaidSkip',{goId:next.id},now+5000);assert.equal(r.live.length,0);void view;
 });

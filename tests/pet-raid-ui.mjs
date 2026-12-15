@@ -118,6 +118,13 @@ await act(async()=>r.unmount());
  const frame=r.root.findAll(n=>n.type==='iframe')[0];assert.ok(frame,'one\'s own go fills the screen');
  assert.match(frame.props.src,/[?&]boss=fengxi&/);assert.match(frame.props.src,/&ev=jiuying&mech=fengxi/);assert.match(frame.props.src,/raid\.html\?v=3&/);
  await act(async()=>r.unmount());
+ // 跳过（宗主 2026-12-15：画面和灵宠都跳过然后回来）：自己正在打的这一场有「跳过」，点了让服务器马上结算这一场；别人的观战没有
+ {const calls=[],battle={raid:view(1,now+2000),owner:false,pets:{}},data={players:[],treasureShop:{balance:0,petBalance:0,pets:{items:[],battle}}};
+  await act(async()=>{r=create(React.createElement(RaidBlock,{data,battle,open:()=>{},run:async(action,payload)=>{calls.push([action,payload])},busy:false}))});
+  await act(async()=>button(r,'跳过').props.onClick());
+  assert.deepEqual(calls,[['petRaidSkip',{goId:raid.live[0].id}]]);assert.ok(button(r,'结算中'),'waits for the server');
+  await act(async()=>r.unmount());
+  r=await show(2,false,now+2000);assert.equal(button(r,'跳过'),undefined,'nothing to skip on another one\'s page');await act(async()=>r.unmount());}
  // 第 1 关封豨：关卡路线七位、破甲、潮汐、羿弓蓄力、我的功勋和里程碑；出手前估自己的逆势加成
  const items=[{id:'p2-0',kind:'fire',name:'',stage:'adult',level:60},{id:'p2-1',kind:'qing',name:'',stage:'adult',level:60}];
  const late=now+3600000;

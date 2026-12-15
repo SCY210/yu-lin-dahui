@@ -253,13 +253,16 @@ export function escortsAfter(hp:readonly number[],max:readonly number[],esc:read
  * the go that started first, then its own order. The same order on the server and on every phone. */
 /** A go as stored (lib/domain/pet-raid.ts RaidLog): enough to fight it again and to know how far it has counted. */
 export type RaidGo={id:string;playerId:string;at:number;seed:number;bv:number;team:RaidFighter[];boss:RaidBossFighter;done:number;
- /** 白泽带的三护法（2026-12-11 宗主），开打时全宗共享的气血（2026-12-12），倒下的是 0 */escorts?:RaidFighter[]};
+ /** 白泽带的三护法（2026-12-11 宗主），开打时全宗共享的气血（2026-12-12），倒下的是 0 */escorts?:RaidFighter[];
+ /** 跳过（2026-12-15 宗主：画面和灵宠都跳过）：这个时刻以后还没落下的招，全都挪到这一刻一起落下，这一场就此打完 */skip?:number};
 /** A go's moves on the clock. Fighting it again takes about a millisecond; kept for the goes seen lately. */
 const timelines=new Map<string,{steps:RaidStep[];events:RaidEvent[];end:number}>();
-export function timelineOf(f:Pick<RaidGo,'id'|'at'|'seed'|'bv'|'team'|'boss'|'escorts'>&{v?:number}){
- const known=timelines.get(f.id);if(known)return known;
- const steps=raidFight(f.team,f.boss,f.seed,f.bv,f.escorts,f.v).steps,t={steps,...raidTimeline(steps,f.at,f.boss.hp,f.escorts?.map(x=>x.hp))};
- timelines.set(f.id,t);if(timelines.size>64)timelines.delete(timelines.keys().next().value!);
+export function timelineOf(f:Pick<RaidGo,'id'|'at'|'seed'|'bv'|'team'|'boss'|'escorts'|'skip'>&{v?:number}){
+ const key=f.skip===undefined?f.id:`${f.id}:${f.skip}`,known=timelines.get(key);if(known)return known;
+ const steps=raidFight(f.team,f.boss,f.seed,f.bv,f.escorts,f.v).steps,full=raidTimeline(steps,f.at,f.boss.hp,f.escorts?.map(x=>x.hp));
+ // 跳过：同样的招、同样的伤害，只是剩下的都在跳过的那一刻落下（同一刻的按原来的先后）
+ const at=f.skip,t={steps,...(at===undefined||full.end<=at?full:{events:full.events.map(e=>e.t>at?{...e,t:at}:e),end:at})};
+ timelines.set(key,t);if(timelines.size>64)timelines.delete(timelines.keys().next().value!);
  return t;
 }
 /** The boss's 气血 at `until`, from `hp` with the goes counted up to their `done`: for a page between refreshes. Stops at

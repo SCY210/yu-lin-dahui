@@ -91,9 +91,9 @@ function useFreshRaid(view:RaidView|undefined){
  },[every,key]);
  return cur;
 }
-export function RaidBlock({data,battle,open,busy}:{data:ClubData;battle:BattleView;open:CardContext['open'];run:Run;busy:boolean}){
+export function RaidBlock({data,battle,open,run,busy}:{data:ClubData;battle:BattleView;open:CardContext['open'];run:Run;busy:boolean}){
  const view=useFreshRaid(battle.raid as RaidView|undefined),r=view?.raid??null;
- // one's own go fills the screen, live, until it is over (宗主 2026-12-11: no leaving mid-fight); the last finished one can be watched again
+ // one's own go fills the screen, live, until it is over (宗主 2026-12-11: no leaving mid-fight; 2026-12-15:「跳过」settles it at once); the last finished one can be watched again
  const mine=r?.live.find(x=>x.id===r.mine)??null,[closed,setClosed]=useState<string[]>([]),[replay,setReplay]=useState<Log|null>(null);
  // the go is kept on screen after the server has settled it, with its result, until 「返回」
  const [held,setHeld]=useState<{go:Live;raid:Raid}|null>(null);
@@ -111,7 +111,9 @@ export function RaidBlock({data,battle,open,busy}:{data:ClubData;battle:BattleVi
  if(!r)return view.canStart||view.canStartJiuying?<section className="raid raid-off"><b>首领战</b><p className="pet-note">还没有开启。</p><OwnerStart open={open} busy={busy} defaults={view.defaults} jiuying={view.canStartJiuying?view.jiuyingDefaults:null} kunlun={view.canStart}/></section>:null;
  const owner=battle.owner,proj=projected(r,now),on=r.on&&now<r.endAt&&!(proj.fell&&r.stage===r.bosses.length-1);
  const fighting=!!mine&&now<timelineOf(mine as RaidGo).end&&!proj.fell;
- const box=watching?<RaidStage key={watching.go.id} go={watching.go} raid={watching.raid} live after={after} onClose={()=>setClosed(c=>[...c,watching.go.id])}/>
+ // 跳过（宗主 2026-12-15：画面和灵宠都跳过然后回来）：服务器把剩下的招一起落下、马上结算（petRaidSkip），画面接着显示结果
+ const skip=watching&&mine?()=>run('petRaidSkip',{goId:watching.go.id}):undefined;
+ const box=watching?<RaidStage key={watching.go.id} go={watching.go} raid={watching.raid} live after={after} onSkip={skip} onClose={()=>setClosed(c=>[...c,watching.go.id])}/>
   :spect?<RaidStage key={'w'+spect.go.id} go={spect.go} raid={spect.raid} live watch={spect.go.name} onClose={()=>setSpect(null)}/>
   :replay?<RaidStage key={'r'+replay.id} go={replay} raid={r} onClose={()=>setReplay(null)}/>:null;
  const jy=!!r.jiuying;
@@ -309,11 +311,14 @@ function JiuyingTune({raid:r,open,busy}:{raid:Raid;open:CardContext['open'];busy
 /** One go in the boss view. `live`: on the server's clock, the boss's 气血 being everyone's at that moment, and stopping
  * where the boss fell, whoever brought it down. Otherwise a replay of a finished go, as far as it counted. */
 /** `after`: one's own live go that the server has since settled, shown at its end with what it really did. */
-type StageProps={go:Live|Log;raid:Raid;live?:boolean;/** 宗主观战: whose go this is; 「退出观战」 any time */watch?:string;after?:{dealt:number|null;won:boolean;fellByOther:boolean};onClose:()=>void};
+type StageProps={go:Live|Log;raid:Raid;live?:boolean;/** 宗主观战: whose go this is; 「退出观战」 any time */watch?:string;after?:{dealt:number|null;won:boolean;fellByOther:boolean};
+ /** 自己正在打的这一场：跳过，马上结算 */onSkip?:()=>Promise<unknown>;onClose:()=>void};
 /** 外面那一页重画时画面不跟着重画：只看这几样有没有变。onClose 每次是新的箭头函数，但同一个画面（key 是这一场的编号）关的总是同一场。 */
-const sameStage=(a:StageProps,b:StageProps)=>a.go===b.go&&a.raid===b.raid&&a.live===b.live&&a.watch===b.watch
+const sameStage=(a:StageProps,b:StageProps)=>a.go===b.go&&a.raid===b.raid&&a.live===b.live&&a.watch===b.watch&&!a.onSkip===!b.onSkip
  &&a.after?.dealt===b.after?.dealt&&a.after?.won===b.after?.won&&a.after?.fellByOther===b.after?.fellByOther;
-const RaidStage=memo(function RaidStage({go,raid:r,live,watch,after,onClose}:StageProps){
+const RaidStage=memo(function RaidStage({go,raid:r,live,watch,after,onSkip,onClose}:StageProps){
+ const [skipping,setSkipping]=useState(false);
+ const skip=async()=>{if(!onSkip||skipping)return;setSkipping(true);try{await onSkip()}catch{setSkipping(false)/* the page shows the server's message */}};
  const now=useServerClock(r.asOf,live?250:0);
  const ok=go.v<=raidRulesVersion,line=useMemo(()=>ok?timelineOf(go as RaidGo):null,[go,ok]);
  const frame=useRef<HTMLIFrameElement>(null),[ready,setReady]=useState(false),[flat,setFlat]=useState(false),[local,setLocal]=useState(0);
@@ -362,6 +367,7 @@ const src=`/lingchong/raid.html?v=3&boss=${bossModel(r,go)}&team=${go.team.map(f
   {!flat&&line&&<iframe ref={frame} src={src} title="首领战"/>}
   {flat&&line&&!over&&<p className="raid-flat" aria-live="polite">{step?raidCaption(step,go):'…'}</p>}
   {!live&&line&&!over&&<button type="button" className="raid-skip" onClick={()=>setLocal(total)}>跳过</button>}
+  {live&&!watch&&onSkip&&line&&!over&&<button type="button" className="raid-skip" disabled={skipping} onClick={()=>void skip()}>{skipping?'结算中…':'跳过'}</button>}
   {watch&&!over&&<button type="button" className="raid-skip" onClick={onClose}>{`观战 ${watch} · 退出`}</button>}
   {(over||!line)&&<div className="raid-result">
    {line?<><b>{head}</b><strong>{count(live?dealt:go.dealt)}</strong><small>这次的伤害</small></>:<b>规则刚更新，刷新页面再看</b>}

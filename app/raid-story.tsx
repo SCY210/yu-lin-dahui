@@ -21,7 +21,7 @@ export function RaidStory({raid:r,compact}:{raid:RaidStoryRaid;compact?:boolean}
    <li><b>共斗</b>首领的气血全宗门共享，实时扣减。谁打掉的就算谁的伤害，护法和{lead?.name??'白泽'}的伤害合在一起排名。</li>
    <li><b>论功</b>打倒{lead?.name??'白泽'}的那一刻结算：{rewardShort(r.reward,lead?.name??'白泽')}</li>
   </ol>
-  <p className="raid-story-note">截止 {when(r.endAt)}，到时没打倒{lead?.name??'白泽'}就不发奖。灵宠打完会掉气血、可能重伤，恢复了再上。</p>
+  <p className="raid-story-note">截止 {when(r.endAt)}，到时没打倒{lead?.name??'白泽'}就不发奖。灵宠打完会掉气血、可能重伤，恢复了再上。战斗画面右上角可以「跳过」：这一场马上打完结算，伤害照算，灵宠立刻回来。</p>
  </div>;
 }
 
@@ -55,6 +55,6 @@ function JiuyingStory({raid:r,compact}:{raid:RaidStoryRaid;compact?:boolean}){
    <li><b>奖励</b>每倒下一位首领，这一关出过手的都有 {t.stageCoins} 灵兽币，五害的灵蛋按出手次数抽签；功勋到 {ms} 各领一次，第一个就送天狗灵蛋。结束时九婴倒下了，按功勋发最终奖励。</li>
    <li><b>射日</b>九婴倒下后{sun?.name??'金乌'}现身，没有血条，比射日伤害打到活动结束，第 1 名得{sun?.name??'金乌'}灵蛋，另抽 {t.sunLottery} 颗。</li>
   </ol>
-  <p className="raid-story-note">每次出手 {r.price} 灵兽币，每 {t.roundCap} 回合首领放一次大招、打掉每只灵宠当前 {Math.round(t.roundHit*100)}% 的气血，每次最多派 6 只灵宠。截止 {when(r.endAt)}，到时九婴没倒就没有最终奖励（阶段奖励和里程碑照发）。</p>
+  <p className="raid-story-note">每次出手 {r.price} 灵兽币，每 {t.roundCap} 回合首领放一次大招、打掉每只灵宠当前 {Math.round(t.roundHit*100)}% 的气血，每次最多派 6 只灵宠。战斗画面右上角可以「跳过」：这一场马上打完结算，伤害和功勋照算，灵宠立刻回来。截止 {when(r.endAt)}，到时九婴没倒就没有最终奖励（阶段奖励和里程碑照发）。</p>
  </div>;
 }

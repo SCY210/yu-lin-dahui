@@ -39,7 +39,7 @@ export const raidFeedLimit=30;
 
 /** One go: what it takes to fight it again, and how far it has counted (`done` moves, `dealt` 气血 off the boss and,
  * at 白泽, off its escorts too, as far as their shared 气血 went: that counts for the ranking but not against 白泽). */
-export type RaidLog={id:string;playerId:string;at:number;v:number;bv:number;seed:number;stage:number;boss:RaidBossFighter;team:RaidFighter[];
+export type RaidLog={id:string;playerId:string;at:number;v:number;bv:number;seed:number;stage:number;boss:RaidBossFighter;team:RaidFighter[];/** 跳过的时刻（2026-12-15）：之后的招都在这一刻落下 */skip?:number;
  petIds:string[];end:number;done:number;dealt:number;/** 白泽的三护法，开打时的样子（气血是那一刻全宗共享的） */escorts?:RaidFighter[];/** it ended early: the boss fell (to this go or another) or time ran out */cut?:boolean;won?:boolean;
  /** 九婴活动（2026-12-15）：逆势加成、本队强度、当天前几次全额功勋、羿弓 ×2、这一场的功勋 */edge?:number;power?:number;full?:boolean;bow?:boolean;merit?:number;/** 这一队有几只是当天的特攻灵宠 */feat?:number};
 export type RaidPrize={playerId:string;rank:number;damage:number;coins:number;egg?:{kind:string;petId:string};/** 九婴活动：功勋，和抽签另得的灵蛋 */merit?:number;extra?:{kind:string;petId:string;why:string}[]};
@@ -96,7 +96,9 @@ export const petRaidEditInput=z.object({endAt:z.number().int().optional(),price:
  /** 撤回某位球友打在现在这位首领身上的伤害：首领加回这么多气血，他的伤害扣掉这么多 */revoke:z.object({playerId:id,amount:hp}).strict().optional()}).strict();
 export const petRaidStopInput=z.object({}).strict();
 export const petRaidHitInput=z.object({petIds:z.array(id).min(1).max(50),expectedPrice:z.number().int().min(0).max(1000),requestId}).strict();
-const schemas={petRaidStart:petRaidStartInput,petRaidEdit:petRaidEditInput,petRaidStop:petRaidStopInput,petRaidHit:petRaidHitInput};
+/** 跳过自己正在打的这一场（2026-12-15 宗主：画面和灵宠都跳过然后回来） */
+export const petRaidSkipInput=z.object({goId:id}).strict();
+const schemas={petRaidStart:petRaidStartInput,petRaidEdit:petRaidEditInput,petRaidStop:petRaidStopInput,petRaidHit:petRaidHitInput,petRaidSkip:petRaidSkipInput};
 export const petRaidAdminActions=['petRaidStart','petRaidEdit','petRaidStop'] as const;
 
 export const raidOf=(s:Pick<State,'settings'>)=>s.settings.petRaid;
@@ -384,6 +386,18 @@ export function petRaidStop(s:State,a:Account,input:unknown,now:number){
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petRaidStop',reason:'宗主结束首领战（不发奖）',changes:{raidId:r.id}});
 }
 
+/** 跳过（2026-12-15 宗主：画面和灵宠都跳过然后回来）：自己正在打的这一场，剩下的招不再按 0.4 秒一招慢慢落，
+ * 全部挪到现在一起落下（timelineOf 的 skip），马上结算：伤害、功勋、首领倒下照常算，灵宠马上回来，可以接着出手。
+ * 已经打完、被同门打倒首领或时间到的，什么都不做。 */
+export function petRaidSkip(s:State,a:Account,input:unknown,now:number){
+ const c=petRaidSkipInput.parse(input),p=member(s,a,'跳过首领战'),r=raidOf(s);if(!r)fail('现在没有首领战');
+ advanceRaid(s,r,now,a.id);
+ const go=r.live?.find(x=>x.id===c.goId);if(!go)return;
+ if(go.playerId!==p.id)fail('403: 只能跳过自己的出手');
+ go.skip=now;go.end=now;
+ advanceRaid(s,r,now,a.id);
+}
+
 /** 出手: the chosen pets, all on the field together, against the boss on now, on the clock from now. */
 export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=>number=Math.random,history?:RealmLedger){
  const c=petRaidHitInput.parse(input),p=member(s,a,'参加首领战'),r=raidOf(s);
@@ -607,6 +621,7 @@ export function applyPetRaid(s:State,a:Account,action:string,input:unknown,now:n
   case 'petRaidEdit':petRaidEdit(s,a,parsed.payload,now);break;
   case 'petRaidStop':petRaidStop(s,a,parsed.payload,now);break;
   case 'petRaidHit':petRaidHit(s,a,parsed.payload,now,Math.random,history);break;
+  case 'petRaidSkip':petRaidSkip(s,a,parsed.payload,now);break;
  }
  return true;
 }
