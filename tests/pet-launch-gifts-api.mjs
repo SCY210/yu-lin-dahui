@@ -19,7 +19,7 @@ try{
  const results=await Promise.all(Array.from({length:8},()=>api.loadClubState()));
  const saved=await api.load();assert.ok(saved.settings.petLaunchGifts);assert.equal(saved.players[0].pets.items.filter(p=>p.kind==='psyduck').length,1);assert.equal(saved.players[1].pets.items.filter(p=>p.kind==='fairy').length,1);assert.equal(saved.audits.filter(a=>a.action==='petGift').length,5);assert.equal(saved.players[1].pets.items.filter(p=>p.kind==='puni').length,1);assert.ok(saved.settings.petDeputyGift);
  // 宗主的首领战神队（2026-12-15）：八次并发也只发一份
- const team=saved.players[0].pets.items.filter(p=>p.kind==='arceus'||p.kind==='yayu');assert.equal(team.length,7);assert.deepEqual(saved.settings.hostRaidTeam.petIds.sort(),team.map(p=>p.id).sort());
+ const team=saved.players[0].pets.items.filter(p=>p.source==='gift'&&['duck','xiushe','feifei'].includes(p.kind));assert.equal(team.length,6);assert.deepEqual(saved.settings.hostRaidTeam.petIds.sort(),team.map(p=>p.id).sort());
  const foxes=saved.players[1].pets.items.filter(p=>p.kind==='feiyue');assert.equal(foxes.length,1);
  assert.equal(saved.settings.feiyueDeputyGift.petId,foxes[0].id);assert.equal(saved.settings.feiyueDeputyGift.playerId,saved.players[1].id);
  assert.ok(results.every(s=>s.revision===saved.revision));assert.ok(saved.players.slice(2).every(p=>!p.pets));
