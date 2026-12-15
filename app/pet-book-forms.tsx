@@ -80,10 +80,11 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
  const [stage,setStage]=useState(initial),[ready,setReady]=useState(false),[failure,setFailure]=useState('');
  const [level,setLevel]=useState<number>(petTrainingMaxLevel);
  const [model,setModel]=useState<{id:string;note:string}|null>(null);
+ const [faceDetail,setFaceDetail]=useState(false);
  const feifei=kind==='feifei';
  const chaoling=kind==='chaoling',label=battleInfo(kind)!.label,title=useId(),group=useId();
  const id='book-'+kind+'-'+stage,shown=!failure&&model?.id===id;
- const source='/lingchong/stage.html?book=1'+(kind==='crystallion'?'&crystallion=20261215lion1':kind==='pearlcat'?'&pearlcat=20261215pearl3':kind==='darkfox'?'&darkfox=20261214ink2':chaoling?'&chaoling=20261215hug1':feifei?'&pet=feifei':isShanhaiKind(kind)?'&trial='+kind:'');
+ const source='/lingchong/stage.html?book=1'+(kind==='crystallion'?'&crystallion=20261215lion1':kind==='pearlcat'?'&pearlcat=20261215pearl4':kind==='darkfox'?'&darkfox=20261214ink2':chaoling?'&chaoling=20261215hug1':feifei?'&pet=feifei':isShanhaiKind(kind)?'&trial='+kind:'');
  useLayoutEffect(()=>{
   const box=dialog.current;if(!box)return;
   const opener=document.activeElement;
@@ -110,6 +111,10 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
   }},location.origin);
  },[ready,failure,id,kind,stage,label]);
  useEffect(()=>{
+  if(kind!=='pearlcat'||!shown)return;
+  frame.current?.contentWindow?.postMessage({type:'lc:bookMotion',id,action:faceDetail?'face':'full'},location.origin);
+ },[kind,shown,id,faceDetail]);
+ useEffect(()=>{
   if(shown||failure)return;
   const timer=setTimeout(()=>setFailure('模型加载超时，已显示形态图。'),15000);
   return ()=>clearTimeout(timer);
@@ -118,7 +123,7 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
   onClick={e=>{if(e.target===e.currentTarget)close()}}>
   <div className="pet-form-inner">
    <header><div><small>{isShanhaiKind(kind)?shanhaiOn?'山海试用 · 山海灵蛋可获取':'山海试用 · 不可获取':feifei?'限定灵宠 · 仅宗主赠予':ownerEgg(kind)?'限定灵宠 · 宗主赠送灵蛋':isDesignKind(kind)?'异兽灵宠 · 宝阁异兽灵蛋':isXiongshui(kind)?'限定灵宠 · 凶水首领战奖励':'灵宠图鉴 · 形态预览'}</small><h3><span id={title}>{label}</span><RarityBadge kind={kind}/><small className="pet-speed">{petSpeedLabel({kind,stage})}</small></h3></div>
-    <button className="pet-form-close" style={kind==='crystallion'?{flex:'none',whiteSpace:'nowrap'}:undefined} type="button" onClick={close} aria-label="关闭形态预览">关闭</button></header>
+    <button className="pet-form-close" style={kind==='crystallion'||kind==='pearlcat'?{flex:'none',whiteSpace:'nowrap'}:undefined} type="button" onClick={close} aria-label="关闭形态预览">关闭</button></header>
    <div className="pet-form-scene" aria-busy={!shown&&!failure}>
     {!failure&&<iframe ref={frame} src={source} data-pet-kind={kind} title={label+' · '+petStageNames[stage]+'造型'} />}
     {!shown&&<div className="pet-form-poster"><PetMark kind={kind} stage={stage} size="entry"/>
@@ -139,6 +144,9 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
      <button key={action} type="button" disabled={!shown} onClick={()=>{
       frame.current?.contentWindow?.postMessage({type:'lc:bookMotion',id,action},location.origin);
      }}>{name}</button>)}
+    {kind==='pearlcat'&&<button type="button" disabled={!shown} onClick={()=>setFaceDetail(v=>!v)}>
+     {faceDetail?'看全身':'看脸饰'}
+    </button>}
    </div>}
    <div className="pet-form-numbers">
     <div className="pet-stage-levels" role="group" aria-label="看哪一级的数值"><small>各阶段数值</small>{bookLevels.map(l=>

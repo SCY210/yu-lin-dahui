@@ -23,6 +23,11 @@
  '#include <skinbase_vertex>',
  '#include <skinnormal_vertex>',
  '#include <skinning_vertex>',
+ // 小颗粒按骨骼中心展开。半径随模型缩放，逐像素计算球面反光。
+ 'if(tint.w>17.5 && tint.w<19.5){',
+ ' vec4 q=modelViewMatrix*vec4(transformed,1.);float radius=wind.z*length(modelViewMatrix[0].xyz);',
+ ' q.xyz+=radius*vec3(uv*2.-1.,.51);gl_Position=projectionMatrix*q;',
+ ' clearEye=vec4(0.);N=vec3(0.,0.,1.);flank=0.;eyeV=0.;return;}',
  'N=normalize(normalMatrix*objectNormal);vec3 p=transformed;',
  'clearEye=vec4(0.);eyeV=0.;flank=wind.z;',
  'if(tint.w>7.5&&tint.w<9.5){p+=mat3(skinMatrix)*(wind*shut+vec3(0.,0.,.84*4.*shut*(1.-shut)*uv.y));}else if(tint.w>3.5&&tint.w<4.5)eyeV=wind.y;',
@@ -42,11 +47,19 @@
  ' vec3 t=c*shade+edge*vec3(.158,.129,.116)+back*vec3(.275,.228,.2);',
  ' float spot=max(0.,dot(n,normalize(vec3(-.26,.45,.86))));',
  ' float strip=pow(max(0.,dot(n,normalize(vec3(.7,.36,.57)))),14.);',
- " if(m>16.5){",
+ // 珠母薄片沿折线反光，根部暖金，梢部近白。
+ " if(m>19.5){",
+ "  float q=abs(2.*uv0.x-1.),v=uv0.y;",
+ "  float foil=pow(1.-q,6.)+.71*smoothstep(.71,.91,q);",
+ "  float opal=pow(spot,7.)+.6*strip;",
+ "  t=c*(.654+.187*key+.061*cos(q*6.+v*3.))+vec3(.107,.124,.159)*opal;",
+ "  t=mix(t,vec3(1.,.942,.849),.59*foil)+vec3(.137,.124,.108)*pow(v,5.);",
+ "  t=mix(t,vec3(.878,.625,.405),.54*smoothstep(.71,.99,q));",
+ " }else if(m>16.5){",
  "  float shine=.5+.5*sin(n.x*6.2+n.y*5.2+n.z*3.1);",
  "  float grain=pow(.5+.5*cos(uv0.y*37.7+uv0.x*4.),6.);",
- "  float sparkle=pow(spot,17.)+strip*.52+.41*grain;",
- "  t=mix(vec3(.393,.191,.124),vec3(.943,.774,.614),.23+.46*key+.28*shine)+sparkle*vec3(.59,.51,.46)+vec3(.24,.18,.132)*edge;",
+ "  float sparkle=pow(spot,17.)+strip*.52+.51*grain;",
+ "  t=mix(vec3(.314,.148,.086),vec3(.927,.767,.636),.18+.46*key+.27*shine)+sparkle*vec3(.52,.48,.42)+vec3(.154,.128,.09)*edge;",
  " }else if(m>15.5){",
  "  float gloss=pow(spot,54.);",
  "  float glimmer=pow(max(0.,dot(n,normalize(vec3(.44,.48,.74)))),44.);",
@@ -57,8 +70,10 @@
  "  t+=vec3(.32,.42,.49)*gloss+.094*glimmer+vec3(.3,.174,.095)*pow(max(0.,-n.y),5.);",
  "  t=mix(t,vec3(1.,.796,.656),.62*shell)+vec3(.138,.124,.152)*pow(shell,2.);",
  " }else if(m>14.5){",
- "  vec2 p=uv0*2.-1.;float edge=dot(p,p);float vein=sin(p.x*13./(1.59+p.y)+p.y);",
- "  t=c*(.74+.19*key+.051*vein)+vec3(.17,.15,.13)*edge+vec3(.13,.096,.073)*pow(spot,5.);",
+ "  vec2 p=uv0*2.-1.;float r2=dot(p,p);float vein=pow(.5+.5*cos(p.x*19./(1.25+p.y)+p.y),3.);",
+ "  float lip=smoothstep(.58,1.,r2);float fold=.5+.5*cos(9.*p.x+p.y*.63);",
+ "  t=c*(.75+.16*key+.064*vein+.056*fold)+vec3(.12,.079,.063)*lip;",
+ "  t+=vec3(.142,.122,.135)*pow(spot,7.)+vec3(.104,.086,.073)*pow(lip,4.);",
  " }else if(m>13.5){",
  " float q=abs(2.*uv0.x-1.);float v=uv0.y; float pleat=sin(q*14.+v*3.1+sin(q*9.));",
  " t=c*(.74+.23*key+.044*pleat)+vec3(.17,.13,.115)*pow(v,5.)+vec3(.118,.065,.044)*pow(q,4.)+vec3(.124,.114,.103)*pow(spot,5.);",
@@ -100,6 +115,12 @@
  '   vec2 f=uv0;float wave=f.x*5.1+f.y*(.24+.64*sin(f.y*.097))+2.*sin(f.x*.32+f.y*.51);',
  '   float grain=.0031*(sin(wave*1.14)+sin(wave*1.88+1.6)+sin(wave*.4+1.));',
  '   t=c*mix(vec3(.676,.586,.548),vec3(.998,.978,.976),k)+edge*vec3(.116,.095,.073)+vec3(grain);if(m>7.5)t=mix(t,vec3(.804,.605,.535),.66*shut*uv0.y);',
+ '   if(m<7.5&&f.y<61.){',
+ '    float fall=smoothstep(29.,53.,abs(f.x))*smoothstep(-30.,-5.,f.y)+smoothstep(5.,30.,f.y);',
+ '    t*=vec3(1.)-vec3(.081,.138,.169)*min(fall,1.);',
+ '    vec2 inset=(vec2(abs(f.x),f.y)-vec2(34.,-18.2))*vec2(.079,.193);',
+ '    t*=1.-vec3(.058,.136,.113)*exp(-dot(inset,inset));',
+ '   }',
  '   if(m<7.5&&f.y<7.&&f.y> -33.){',
  '    float x=abs(f.x);float z=f.y+8.32;',
  '    float blue=exp(-pow(x*.111,2.)-pow(abs(z)*.195,2.));',
@@ -124,6 +145,8 @@
  'void main(){vec3 n=normalize(N);if(n.z<0.)n=-n;',
  ' float m=col.a;vec3 c;float alpha=1.;',
  'if(m>3.5&&m<4.5&&(eyeV<.285*shut||eyeV>1.-.715*shut||shut>.991))discard;',
+ 'if(m>17.5 && m<19.5){vec2 b=uv0*2.-1.;float rr=dot(b,b);if(rr>1.)discard;',
+ ' n=vec3(b,sqrt(max(0.,1.-rr)));m=m<18.5?16.:13.;}',
  '#ifdef SHEER',
  ' float across=uv0.x;float along=uv0.y;float edge=max(0.,abs(2.*across-1.));float angular=1.-abs(n.z);',
  ' float ridges=sin(across*22.+along*7.+.95*sin(along*6.));float line=pow(abs(sin(across*20.+along*5.+sin(along*6.))),18.);',
@@ -179,7 +202,7 @@
  " float pearl=pow(max(0.,cos(11.*across+along*3.1+lock*.6)),4.);",
  " float safe=smoothstep(9.,13.5,min(length(clearEye.xy),length(clearEye.zw)));",
  " float tip=1.-smoothstep(.558+.198*hair,1.,along);",
- " c=col.rgb*(.827+.094*n.y+.056*hair+.049*lock+.095*along)+vec3(.071,.077,.089)*pearl+.066*shine+.028*angular;",
+ " c=col.rgb*(.804+.091*n.y+.041*hair+.044*lock+.112*along)+vec3(.059,.069,.081)*pearl+.052*shine+.022*angular;",
  " alpha=safe*tip*smoothstep(.0,.13,along)*min(.98,(-m-3.)*(.92+.19*hair+.21*pearl))*(1.-.91*pow(edge,2.4));",
  " }else if(m< -2.){",
  " float u=across;float v=along;float silkWave=sin(u*19.+v*8.+1.2*sin(v*6.+u*4.));",
@@ -240,6 +263,7 @@
     const o=packets.get(name),base=o.pos.length/3,id=joints.indexOf(j);
     for(let i=0;i<b.pos.length/3;i++){
       p.fromArray(b.pos,i*3);
+      if(b.col[4*i+3]===18||b.col[4*i+3]===19)b.w[3*i+2]*=j===mask?head.scale.x:j.scale.x;
       if(part==='head'||part==='wing')p.applyMatrix4(j.matrixWorld);
       else {
         p.applyMatrix4(original.get(j)).multiply(size);
@@ -277,20 +301,13 @@
   grid(j,k,Math.ceil(k*.63),col,m,(u,v)=>{const a0=(u+(j===head ? .25 : -.25))*tau,d=(v-.5)*PI;return [V(C(a0)*C(d)*a,S(d)*b,-S(a0)*C(d)*c).add(p)]},0,3);
  }
  const gold=0xe6b278,cream=0xfff0e2,milk=0xfff7f1;
- // 小珠的棱边在近景显眼，用交错的两圈珠面把反光连起来。
- function gem(j,p,r,kind,c){
-    const b=bucket(j,0),i=b.pos.length/3,color=Q(c);
-    const add=(x,y,z)=>{b.pos.push(p[0]+x*r,p[1]+y*r,p[2]+z*r);b.uv.push(.5+.5*x,.5+.5*y);b.col.push(color.r,color.g,color.b,kind);b.w.push(0,0,0)};
-    add(0,0,1);
-    for(let n=0;n<10;n++){const a=n*PI*.4+.31+(n<5?0:PI*.2);add(C(a)*.895,S(a)*.895,n<5?.447:-.447)}
-    add(0,0,-1);
-    for(let n=0;n<5;n++){
-      const a=i+1+n,b1=i+1+(n+1)%5;
-      b.idx.push(i,a,b1,a,a+5,b1,b1,a+5,b1+5,i+11,b1+5,a+5);
-    }
- }
+ // 一颗细珠只需四个随骨骼移动的顶点。大珠、珠托和主坠保留实体曲面。
  function bead(j,p,r,m=3,c=0xffe6ce){
-   if((j===head||j.name==='Pendant')&&m===11&&r>=2.32&&r<3.18)return gem(j,p,r,m,c);
+   if((j===head||j===mask||j.name==='Pendant')&&r<4.2){
+     const center=V(...p);
+     grid(j,1,1,c,m===11||m===3?18:19,()=>[center,undefined,1,0,0,r]);
+     return
+   }
    if(r<3.18){
     const b=bucket(j,0),i=b.pos.length/3,color=Q(c);
     for(const [x,y,z] of [[0,0,1],[1,0,0],[0,1,0],[-1,0,0],[0,-1,0],[0,0,-1]]){b.pos.push(p[0]+x*r,p[1]+y*r,p[2]+z*r);b.uv.push(.5+.5*x,.5+.5*y);b.col.push(color.r,color.g,color.b,m);b.w.push(0,0,0)}
@@ -700,77 +717,94 @@
  function blossom(j,p,r,angle,tilt,phase,num=5){
    const q=new T.Euler(tilt,angle,0,'YXZ'),c=V(...p);
    const place=(x,y,z)=>V(x*r,y*r,z*r).applyEuler(q).add(c);
-   for(let i=0;i<num;i++){
-     const a=phase+tau*i/num+.095*S(i*3+phase),d=.93+.13*S(a*3+phase),h=.21+.14*C(i*5+phase);
-     const pink=Q(i%2?0xbb625b:0xe28a74),tip=Q(i%3?0xffcac0:0xffe7d9);
-     grid(j,8,1,cream,15,(u,v)=>{
+   const full=r>10,inner=full?4:0;
+   for(let i=0;i<num+inner;i++){
+     const heart=i>=num,k=heart?i-num:i;
+     const a=phase+tau*k/(heart?inner:num)+.074*S(i*3+phase)+(heart?.56:0);
+     const d=(.96+.15*S(a*3+phase))*(heart?.59:1);
+     const rose=Q(heart?0xbc6358:i%2?0xbc6058:0xe28375);
+     const tip=Q(heart?0xffb5a3:i%2?0xffddd0:0xffc7ba);
+     grid(j,full?12:8,1,cream,15,(u,v)=>{
        const x=C(tau*u)*v,y=S(tau*u)*v;
-       const w=x*(.38+.086*y),l=(.53+.53*y-.106*max(0,y)**6)*d;
-       const b=h*l+.15*x*x+.14*l*l+.047*S(5*x+a)*v;
-       return [place(C(a)*w-S(a)*l,S(a)*w+C(a)*l,b),pink.clone().lerp(tip,clamp(.06+l*.89)),1,0,0,0,(x+1)*.5,(y+1)*.5]
+       const w=x*(.417+.096*y)*d,l=(.52+.516*y-.091*max(0,y)**9)*d;
+       const b=.048+.13*x*x*d+.11*l*l+.056*S(4*x+a)*v+(heart?.47:.157+.091*C(a))*l;
+       return [place(C(a)*w-S(a)*l,S(a)*w+C(a)*l,b),rose.clone().lerp(tip,clamp(.08+l/d)),1,0,0,0,(x+1)*.5,(y+1)*.5]
      },0,1)
    }
-   bead(j,place(0,0,.24).toArray(),r*.222,11,0xffeee0);
-   if(r>8)for(let k=0;k<3;k++){
-     const a=k*tau/3+phase;
-     bead(j,place(.257*C(a),.25*S(a),.26).toArray(),1.14,12,gold)
+   bead(j,place(0,0,.285).toArray(),r*.201,11,cream);
+   if(r>7)for(let k=0;k<6;k++){
+     const a=k*tau/6+phase;
+     bead(j,place(.263*C(a),.263*S(a),.26).toArray(),k%2?1.1:.93,k%3?12:11,k%3?gold:cream)
    }
  }
  function vine(P,w,studs=[],j=head){
    stalk(j,P,w,0xcd8c50,17,(P.length-1)*(w<.65?6.6:5.5),5,.65);
    for(const [t,r,m=11] of studs)bead(j,F(P,t),r,m,m===11?cream:gold)
  }
- const seat=[-5,54,28],dropA=[56,-15,22];
+ const seat=[-5,54,28],dropA=[55,-18,32];
  sphere(head,cream,...seat,4.14,4.7,4.1,13,16);
  for(let i=1;i<8;i++){
    const a=tau*i/8;
    sepal(head,[-5,49,10],[-5+17*S(a),63+2*C(3*a),11+17*C(a)],6.9,a,1,i%3===0,1)
  }
+ // 额边的花向前，耳下的小花绕到侧面。花间的珠串往下兜，两侧只在额心相接。
  for(const s of [-1,1]){
-   const at=(x,y,z)=>[-4+s*x,y,z];
-   const k=s<0?0:3.6,flower=at(26,46+k,27);
-   const bud=[s*55,12+k*.65,29],ear=[s*62,1,14];
-   vine([seat,at(10,52,30),at(17,55,25),flower,at(38,36,29),bud],1.46,[[.13,1.58,13],[.33,2.52],[.57,2.43,13],[.82,1.84]]);
+   const left=s<0,k=left?0:3;
+   const at=(x,y,z)=>[x*s-3,y,z];
+   const crown=at(31,45+k,26),bud=at(51.2,19.5+k,34.49),ear=at(59.4,6.1+k,15.2);
+   const pin=left?at(56,-15,28):dropA;
+   vine([seat,at(10,52,30),at(17,55,25),crown,at(38,36,32),bud],1.29,[[.13,1.58,13],[.33,2.52],[.57,2.43,13],[.82,1.84]]);
    vine([seat,at(6,52,26),at(13,57,22),at(16,65,17),at(14,72,13)],1.43);
-   blossom(head,flower,baby?7.2:9.6,.47*s,-.65,s*.29);
-   blossom(head,bud,baby?8.3:12.8,.93*s,-.27,s*.6,6);
-   if(baby)continue;
-   // 珠下的金丝先向外挑，再回旋到额角。两边的额坠长短不同。
-   const curl=[seat,at(10,52,32),at(23,49,32),at(31,53,28),at(24,57,23),at(14,57,25),seat];
-   vine([seat,at(10,47,32),at(20,46,32),at(16,52,28),at(10,53,29)],1.26,[[.28,1.57,13],[.59,1.91]]);
+   blossom(head,crown,baby?7.2:9.6,.47*s,-.65,s*.29);
+   blossom(head,bud,baby?9.8:adult?12.4:left?13.98:12.81,(left?.69:.56)*s,-.23,.52*s);
+   if(baby){
+     vine([bud,at(54,8,36),at(56,-8,35),pin],.83,[[.19,1.42],[.44,2.1,13],[.68,1.93],[.86,1.62]]);
+     bead(head,pin,2.4,11,cream);
+     continue
+   }
+   const curl=[seat,at(10,52,32),at(23,49,32),at(30,53,28),at(24,57,23),at(14,57,25),seat];
+   vine(curl,.94,[[.21,1.8],[.45,2.18,13],[.66,1.61]]);
    for(let i=0;i<3;i++){
      const p=at(10+i*8,54-3*i,27);
      sepal(head,p,at(21+i*9,64-i*8,16),4.3,.13*s,s,i===2,1);
      bead(head,p,2.4,i===1?11:12,i===1?cream:gold);
    }
-   vine(curl,.94,[[.21,1.8],[.45,2.18,13],[.66,1.61]]);
-   const fall=[at(14,50,32),at(26,42,34),at(36,33,38),at(42,24+k,41),at(44,6+5.25*k,41)];
-   vine(fall,1.11,[[.2,1.74,13],[.45,2.78],[.63,1.69,13],[.84,1.22]]);
+   const brow=at(39,31+k,39);
+   vine([seat,at(9,43,38),at(20,35+k,44),at(31,32+k,43),brow],.72,
+     [[.22,1.4,13],[.32,1.21],[.44,2.32],[.56,1.67],[.71,1.27,13],[.89,1.91]]);
+   const fall=[at(12,51,30),at(27,43,33),brow,at(40.1,23+k,40.8),at(41.4,11.38+3.64*k,39.2)];
+   vine(fall,.99,[[.18,1.8,13],[.34,2.2],[.44,1.34],[.51,2.55,13],[.64,1.71],[.79,1.64,13],[.91,1.35]]);
    const node=fall.at(-1);
-   sphere(head,gold,...node,2.08,2.74,2.09,9,13);
-   sphere(head,cream,node[0],node[1]-3.6,node[2],1.74,2.88,1.74,8,11);
-   vine([seat,at(10,43,38),at(22,32+1.28*k,44),at(33,31+k,41),fall[2]],.84,[[.23,1.27,13],[.37,1.86],[.53,1.76],[.73,1.55,13]]);
-   const temple=[flower,at(36,41,20),[s*48,30,22],bud,ear,s>0?dropA:[-56,-15,22]];
-   vine(temple,1.08,[[.19,1.84],[.39,2.61,13],[.54,1.59],[.74,2.53],[.93,2.73]]);
-   blossom(head,ear,11.6,s*1.14,.11,.43);
+   bead(head,node,2.22,13,gold);
+   sphere(head,cream,node[0],node[1]-3.54,node[2],1.92,3.55,1.92,10,11);
+   const tip=at(62,-6,25);
+   vine([crown,at(37,42,18),at(50,30,19),bud,ear,tip,pin],1.19,[[.24,2.14],[.41,1.88,13],[.63,2.36],[.81,2.31]]);
+   blossom(head,ear,12.41,1.29*s,-.12,.53*s,5);
+   const loop=[bud,at(59,10,35),at(59,-5,33.5),at(55,-16,35),at(48,-23,38),at(44,-28,35),pin];
+   vine(loop,.73,[[.18,1.71],[.27,2.23,13],[.36,2.13],[.44,1.53],[.52,2.4],[.59,1.52,13],[.71,2.39],[.84,1.77]]);
    if(adult)continue;
    for(const [x,y,z,w] of [[43,57,10,5.4],[36,61,17,5.9],[46,46,16,5.1],[41,37,29,3.8]]){
      sepal(head,at(16,51,23),at(x,y,z),w,s*.41,1,x===41,1)
    }
-   const sprout=[flower,at(34,49,25),at(42,44,16),at(58,39,11),at(71,44,6),at(72,49,4)];
-   vine(sprout,.94,[[.184,2.08],[.36,1.78,13],[.67,1.52],[.96,1.28]]);
+   vine([crown,at(35,48,25),at(43,43,18),at(57,39,12),at(69,43,7),at(74,49,5)],.86,
+     [[.26,1.71],[.44,1.9,13],[.73,1.45],[1,1.12]]);
    vine([at(9,53,19),at(16,60,15),at(23,62,18)],.96,[[.56,2.29],[1,2.63,13]]);
    blossom(head,at(16,53,27),6.86,s*.33,-.59,1.35,4);
-   blossom(head,at(34,40,30),7.44,s*.51,-.24,.32);
-   blossom(head,[s*58,-12,22],8.21,s*1.06,.16,s*.6);
-   const knot=[s*55,-18,19],last=[s*58,-26,24];
-   vine([bud,[s*62,6,27],[s*61,-7,29],last,[s*50,-32,27],knot],.93,[[.18,1.87,13],[.34,2.81],[.47,1.74,13],[.65,2.32],[.81,1.9]]);
-   if(s>0)sphere(head,cream,...last,3.31,4.4,3.31,10,11);
-   vine([sprout[2],at(48,46,11),at(51,49,9),at(51,53,7),at(47,54,9),at(45,51,10),at(46,47,12)],.52,[[.25,1.51],[.44,1.47,13]]);
-   const pin=[s*55,8,2],budlet=[s*62,-7,-13];
-   blossom(head,budlet,7.2,s*1.82,.33,.2,4);
-   vine([ear,[s*62,4,0],budlet,[s*56,-19,-18],[s*49,-32,-19]],.86,[[.25,1.66],[.61,1.89],[.72,1.36,13],[1,1.77]]);
-   for(let i=0;i<3;i++)sepal(head,pin,[s*(62+i*2),3-i*7,-14-6*i],6.1,s*.56,s,false,i%2)
+   blossom(head,at(39,37,29),7.84,s*.51,-.24,.32);
+   blossom(head,at(55.8,1.5,30.5),8.06,.94*s,-.09,.74*s);
+   blossom(head,at(60.4,-9,3),8.77,1.63*s,.12,.43,5);
+   const lace=[ear,at(64,-9,15),at(59,-18,10),at(56,-24,18),at(54,-23,26),pin];
+   vine(lace,.96,[[.15,1.77,13],[.25,2.4],[.31,1.95],[.42,2.94],[.56,1.39,13],[.68,1.87],[.81,1.48]]);
+   const ribbon=[bud,at(53,8,36),at(54,-1,35.6),at(53,-12,36),pin];
+   vine(ribbon,.64,[[.29,1.81],[.47,1.46,13],[.65,1.5],[.82,1.31]]);
+   const circlet=[crown,at(37,34,41),at(44,23,41),bud,at(62,17,24),at(63,12,16),ear];
+   vine(circlet,.74,[[.11,1.56],[.19,1.48,13],[.28,1.47],[.63,1.92],[.75,1.47,13],[.94,1.86]]);
+   const hook=[ear,at(64,5,10),at(68,6,-3),at(64,-1,-10),at(58,-9,-14),at(55,-19,-9),lace[3]];
+   vine(hook,.68,[[.17,1.68],[.32,1.36,13],[.48,1.59],[.56,1.79,13],[.69,1.96]]);
+   for(let i=0;i<4;i++){
+     sepal(head,ear,at(68+i,12-i*7,8-i*5),5.2,.43*s,s,i===1,i%2);
+     sepal(head,bud,at(61+i*2,30-i*6,27),4.63,.18*s,s,i===2,i%2)
+   }
  }
  for(const s of [-1,1]){
    const back=[[0,52,-10],[s*15,43,-26],[s*32,33,-42],[s*43,22,-34],[s*55,15,-23],[s*59,5,21]];
@@ -796,21 +830,24 @@
  seed=1079332609;
  // 珠穗从鬓边花扣垂下，包金珠帽、扇形丝穗与两根收尾细绳共用摆动骨。
  const drop=joint(trunk,'Pendant');
- const dropPath=[[0,0,0],[6,-17,9],[12,-37,17],[24,-66,18],[37,-90,20],[43,-112,20],[49,-129,23]];
+ const dropPath=[[0,0,0],[4,-15,6],[9,-32,12],[20,-59,18],[31,-85,20],[37,-109,22],[41,-126,24]];
  const pearlAt=t=>F(dropPath,t);
- vine(dropPath,1.86,[[.03,2,13],[.1,2.6],[.225,2.7,13],[.34,2.6],[.51,2.75,13],[.58,2.26],[.81,2.83,13],[.95,2.27]],drop);
- for(const [t,r,m] of [[.147,3.3,13],[.23,4.66,11],[.32,3.1,13],[.421,4.03,11],[.899,3.41,11]]){
-   sphere(drop,m===11?cream:gold,...pearlAt(t),r,r*1.16,r,10,m)
+ vine(dropPath,1.18,[[.06,2.7,13],[.15,3.1],[.22,2.8,13],[.33,2.12],[.37,2.71,13],[.51,2.5],[.58,2.34,13],[.84,2.65,13],[.96,2.31]],drop);
+ for(const [t,r,m] of [[.096,3.52,13],[.26,4.71,11],[.416,3.85,13],[.544,3.26,11],[.90,3.47,11]]){
+   const p=pearlAt(t);
+   if(r<4.2)bead(drop,p,r,m,m===11?cream:gold);
+   else sphere(drop,cream,...p,r,r*1.06,r,11,16);
+   for(const s of [-1,1])bead(drop,[p[0]+s*(r+.72),p[1]-s*1.7,p[2]+1.67],s>0?1.77:1.41,s>0?13:11)
  }
- for(let i=0;i<5;i++){
+ for(let i=0;i<4;i++){
    const sign=i%2?1:-1;
-   const P=Array.from({length:5},(_,k)=>{
-     const u=k/4,[x,y,z]=pearlAt(.02+.125*i+.125*u);
-     return [x+sign*4.4*S(PI*u),y+sign*1.8*S(PI*u),z+2.7*S(PI*u)]
+   const P=Array.from({length:6},(_,k)=>{
+     const u=k/5,[x,y,z]=pearlAt(.012+.151*i+.173*u),b=sign*(4.35+i*.59)*S(PI*u);
+     return [x+b,y+b*.22,z+3.1*S(PI*u)]
    });
-   clasp(drop,P,.86)
+   vine(P,.86,[[.23,1.32],[.41,1.47],[.57,1.82,i%2?13:11],[.74,1.38]],drop)
  }
- const jp=dropPath[4];sphere(drop,0xffedde,...jp,8.85,9.21,8.85,20,11);
+ const jp=dropPath[4];sphere(drop,0xffedde,...jp,8.85,9.21,8.85,20,16);
  for(let i=0;i<5;i++){
    const a=tau*i/5;
    for(const s of [-1,1]){
@@ -821,13 +858,13 @@
  const end=dropPath.at(-1);
  sphere(drop,gold,...end,3.84,5.3,3.84,10,13);
  for(let i=-1;i<=1;i++){
-   const P=[end,[50+2*i,-158,24+i*2],[55+3*i,-190,21+i*2],[54+i*4,-216,20+i*3],[56+i*3,-250+A(i)*3,20+i*4]];
+   const P=[end,[42+2*i,-158,24+i*2],[46+3*i,-190,21+i*2],[45+i*4,-216,20+i*3],[48+i*3,-250+A(i)*3,20+i*4]];
    stalk(drop,P,.66,0xf5bd74,12,23,5,.61);
    bead(drop,P.at(-1),i?1.86:2.48,12,gold)
  }
  for(let i=-3;i<=3;i++){
    const v=i*1.91;
-   const P=[[...end,.3],[49+i,-137,24+v,1.94],[51+2*i,-155,25+v,3.59],[52+3.46*i,-181+C(i)*4,23+v,.62]];
+   const P=[[...end,.3],[41+i,-137,24+v,1.94],[43+2*i,-155,25+v,3.59],[44+3.46*i,-181+C(i)*4,23+v,.62]];
    veil(drop,P,i%2?0xfd9383:0xffb996,i%2?0xf78e86:0xffdaae,-1.69,9,{w:5,n:12,amp:3.1,phase:i*.52})
  }
  const knotEar=ears[1],cup=knotEar.mem.atY(.537,-8);
@@ -841,7 +878,9 @@
    const j=ears[s===1?1:0];
    for(let i=0;i<4;i++){
      const P=[[s*2,-11,7,1],[s*10,-4+i*2,9,6.7],[s*17,4+i*2,5,4.7],[s*(22+i),9+2.54*i,1,.1]];
-     veil(j,P,0xe68c7f,0xffeee6,-3.78,18,{w:5,n:8,phase:i*2.7})
+     veil(j,P,0xe68c7f,0xffeee6,-3.8,18,{w:5,n:8,phase:i*2.7});
+     const down=[[s*6,4,0,1],[s*15,2-i*2,-i*3,7],[s*18,-13,-i*5,12],[s*18,-25,-14-i*4,11],[s*(9+6*i),-39+i*5,-28-i*3,.1]];
+     veil(j,down,i%2?0xd88582:0xf5ae9f,0xffe6d9,-3.83,18,{w:5,n:14,amp:1.75,phase:s*i,fold:.2})
    }
    if(!baby){
      for(let i=0;i<4;i++){
@@ -1080,7 +1119,10 @@
      [[28,43,9,1],[47,34,4,7],[57,8,-3,12],[56,-12,-12,14],[57,-31,-23,10],[45,-53,-31,.1]],
      [[39,24,-7,1],[56,14,-12,11],[61,-14,-22,13],[57,-28,-33,8],[38,-42,-37,.1]],
      [[45,30,18,1],[58,26,19,3],[67,29,12,1.6],[69,35,7,.6],[65,37,8,.1]],
-     [[47,5,36,1],[50,-13,41,2.4],[37,-26,48,3.8],[34,-33,45,2],[43,-40,42,.1]]
+     [[47,5,36,1],[50,-13,41,2.4],[37,-26,48,3.8],[34,-33,45,2],[43,-40,42,.1]],
+     [[34,39,26,1],[50,32,27,7],[57,8,24,7],[61,-9,29,7],[61,-31,17,5],[49,-40,5,.1]],
+     [[49,11,7,1],[61,2,16,6],[66,-11,5,6],[57,-31,-14,3],[41,-38,-18,.1]],
+     [[37,27,32,1],[43,15,37,2],[46,-1,42,3.1],[41,-17,49,2.6],[30,-24,47,.1]]
    ];
    locks.forEach((P,i)=>{
      const q=P.map(([x,y,z,w],k)=>[x*s,y,z,w*.93,s*(.42+.4*S(k*1.35+i))]);
@@ -1125,6 +1167,45 @@
   longHair(trunk,[[x-12,156,z,a+1.49],[x-12,138,z,a+1.68],[x-22,111-j*.4,z-6,a+1.47],[x-36,91+j,z-8,a+1.57]],r,0xe8c5b2,0xffede0,1.04,i*.75,18);
  }
 
+ // 额钿和颊饰与脸共同蒙皮，按同一组面部起伏取弧度。
+ function inlay(x,y,u,v,r,h,peach=false,bend=0){
+   const dx=u-x,dy=v-y,len=Math.hypot(dx,dy);
+   const base=Q(peach?0xcc7269:0xe8a784),tip=Q(peach?0xffcac1:0xfff9fa);
+   grid(mask,2,5,cream,20,(s,t)=>{
+     const q=2*s-1,w=r*S(t*PI)**.74;
+     const bow=w*q+bend*S(t*PI);
+     const a=x+t*dx+bow*dy/len,b=y+t*dy-bow*dx/len;
+     const lift=h>4?mix(1.63,h,clamp((b-9.5)/13.7)):h;
+     return [surf(a,b,lift+w*(1-q*q)*.51),base.clone().lerp(tip,clamp(.18+1.04*t))]
+   },0,3)
+ }
+ const freckle=(x,y,r,h,m=11)=>bead(mask,surf(x,y,h).toArray(),r,m);
+ const browHeight=6.1;
+ inlay(-.61,27,.03,11.86,baby?2.1:2.77,browHeight,false,.53);
+ freckle(0,28.62,1.43,6.93,12);freckle(0,10.8,1.27,1.96);
+ if(!baby){
+   const stitch=[];
+   for(let k=0;k<5;k++){
+     const x=-1.24*S(.85*k),y=28.65+k*3.45;
+     stitch.push(surf(x,y,6.22).toArray());
+     if(k)freckle(x,y,k%2?.83:1.24,6.67,k%2?12:11)
+   }
+   stalk(mask,stitch,.38,gold,17,13,5,.46)
+ }
+ for(const s of [-1,1]){
+   inlay(s*1.75,22.2,s*8.7,30.9,1.76,6.28,false,-1.38*s);
+   inlay(s*1.87,17.42,s*10.4,24.3,1.45,6.45,false,1.1*s);
+   if(ascend){
+     inlay(s*8.5,23,s*15.72,26.8,1.09,5.37,true,-1.05*s);
+     freckle(s*9.68,32,1.16,6.74);
+     freckle(s*14.8,27.6,.81,6.84,12);
+   }
+   inlay(s*30.6,-17.79,s*38.9,-14.97,1.58,2.21,true,-.52*s);
+   inlay(s*30.05,-18.71,s*37.97,-20.26,1.16,2.38,false,-.23*s);
+   freckle(s*28.5,-18.55,1.45,2.27);
+   freckle(s*25.13,-18.37,.85,2.04,12);
+   freckle(s*38.77,-17.58,1.01,2.34)
+ }
  // 额发沿面部曲面走，在两眼上方散开。每缕都在脸部局部坐标内采样。
  function fringe(P,hue,rise,alpha,phase){
    let a;
@@ -1167,7 +1248,7 @@
   trunk.position.y=1.27*S(t*2.35);
   mask.updateWorldMatrix(true,false);blinkL.value.copy(marks.Lp).applyMatrix4(mask.matrixWorld);blinkR.value.copy(marks.Rp).applyMatrix4(mask.matrixWorld);
   drop.position.copy(dropRest).applyQuaternion(head.quaternion).add(head.position);
-  drop.rotation.z=.034*S(t*1.74)+.11*greet;drop.rotation.x=.064*S(t*1.31);drop.rotation.y=.809*turn;
+  drop.rotation.z=.034*S(t*1.74)+.11*greet-.04*clamp(turn/1.18);drop.rotation.x=.064*S(t*1.31);drop.rotation.y=.64*turn;
   flight.rotation.z=.035*S(t*1.82);flight.rotation.x=.052*S(t*1.59);
   // 脸转向侧方时长绡随耳结绕向身后，侧面轮廓绕开口鼻。
   const sweep=clamp(turn/1.18);
@@ -1190,8 +1271,10 @@
  top.position.set(182*size.x*scale,frameY*2+.11,72*size.z*scale);
  const front=legs.find(l=>l.front&&l.s===1);front.paw.add(hand);hand.scale.setScalar(1/scale);
  const reduced=!!window.LingMotion?.reduced;
+ let detail=false;
  let action='',request='',begin=-5,busy=false,lastSkill='',beat=-5;
  function bookMotion(key){
+   if(key==='face'||key==='full'){detail=key==='face';a0=undefined;return true}
    if(key!=='paw'&&key!=='steps')return false;
    request=key;busy=true;return true;
  }
@@ -1232,8 +1315,15 @@
  }
  function bookView(aspect,yaw){
    if(a0===aspect&&y0===yaw)return view;
-   a0=aspect;y0=yaw;support ||= restingHull();
-   const a=C(yaw),b=S(yaw),k=3.31/max(aspect,.1),q=Math.hypot(k,1);
+   a0=aspect;y0=yaw;
+   const a=C(yaw),b=S(yaw);
+   if(detail){
+     const {x,y,z}=head.position,d=head.scale.x*max(1.59,1.53/max(.1,aspect));
+     const targetY=(y+14*head.scale.x)*scale,targetZ=(a*z-b*x)*scale;
+     return view={x:(a*x+b*z)*scale,y:targetY+.04*d,z:targetZ+d,targetY,targetZ}
+   }
+   support ||= restingHull();
+   const k=3.31/max(aspect,.1),q=Math.hypot(k,1);
    let lo=0,hi=0,h=3.74*frameY;
    for(let i=0;i<support.length;i+=4){
      const x=support[i],y=support[i+1],z=support[i+2],r=support[i+3];

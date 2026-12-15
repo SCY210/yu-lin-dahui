@@ -56,7 +56,7 @@ export function RealmStage({state,event,immersive,overview,onPick,onTarget,onOve
   io.observe(el);return()=>io.disconnect();
  },[ready]);
  const stage=<div ref={box} className={'pc-stage'+(immersive?' pc-immersive':'')}>
-  <iframe ref={frame} src="/lingchong/realm.html?v=20261215realm1&pearlcat=20261215pearl3" title="上古秘境 3D 场景"/>
+  <iframe ref={frame} src="/lingchong/realm.html?v=20261215realm1&pearlcat=20261215pearl4" title="上古秘境 3D 场景"/>
   {children}
  </div>;
  return place==='portal'?createPortal(stage,document.body):stage;

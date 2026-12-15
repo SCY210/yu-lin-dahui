@@ -126,7 +126,7 @@ const stageSources = new Map([
   ['feifei', 'pets/feifei.js?v=20261213plush1'],
   ['chaoling', 'pets/chaoling.js?v=20261213plush1&chaoling=20261215hug1'],
   ['darkfox', 'pets/darkfox.js?v=20261213plush1'],
-  ['pearlcat', 'pets/pearlcat.js?v=20261213plush1&pearlcat=20261215pearl3'],
+  ['pearlcat', 'pets/pearlcat.js?v=20261213plush1&pearlcat=20261215pearl4'],
   ['crystallion', 'pets/crystallion.js?v=20261213plush1&crystallion=20261215lion1'],
   ['fengxi', 'pets/fengxi.js?v=20261215xiong1'],
   ['dafeng', 'pets/dafeng.js?v=20261215xiong1'],
@@ -982,7 +982,7 @@ const kick = motion.loop(stageEl, (now, elapsed) => {
   if (B.bookView && bookPreview) {
     const view=B.bookView(camera.aspect,root.rotation.y);
     camera.position.set(view.x,view.y,view.z);
-    camera.lookAt(view.x,B.frameY,0);
+    camera.lookAt(view.x,view.targetY??B.frameY,view.targetZ??0);
   }
   renderer.render(scene, camera);
   B.afterPaint?.();

@@ -75,8 +75,43 @@ for(const [stage,budget] of [['baby',28000],['adult',31000],['ascend',35000]]){
  }
  assert.equal(sides.size,2,stage+' 耳侧缺少花簪');
  assert.ok(pearlHigh>78&&pearlLow<52,stage+' 主珠和珠托不完整');
- if(stage!=='baby')assert.ok(gap<2,stage+' 金丝与珠穗之间有空隙');
+ assert.ok(gap<2,stage+' 金丝与珠穗之间有空隙');
+ // 额钿和两边的颊饰必须随脸走。以脸部朝向为基准，检查回眸和转身时珠子是否侵入瞳孔。
+ const mask=bones.get('Malar');
+ function checkFace(){
+  const invMask=mask.matrixWorld.clone().invert();
+  const front=new T.Vector3(0,0,1).transformDirection(mask.matrixWorld);
+  const yaw=-Math.atan2(front.x,front.z);
+  const regions=new Set();
+  const {wind}=ornaments.geometry.attributes;
+  const {glintL,glintR}=ornaments.material.uniforms;
+  const eyes=[glintL.value,glintR.value],scale=new T.Vector3().setFromMatrixScale(mask.matrixWorld).x;
+  const views=[-78,-60,-30,0,30,60,78].map(deg=>{
+   const a=yaw+deg*Math.PI/180;
+   return {c:Math.cos(a),s:Math.sin(a),targets:eyes.filter((_,k)=>deg*(k?1:-1)<=35)};
+  });
+  for(let i=0;i<finish.count;i++){
+   const k=finish.getW(i);
+   if(k<11)continue;
+   ornaments.boneTransform(i,point).applyMatrix4(ornaments.matrixWorld);
+   if(k===20){
+    assert.equal(ornaments.skeleton.bones[mount.getX(i)],mask);
+    const p=point.clone().applyMatrix4(invMask);
+    if(Math.abs(p.x)<6&&p.y>10&&p.y<30)regions.add('brow');
+    if(Math.abs(p.x)>24&&p.y< -13)regions.add(Math.sign(p.x));
+   }
+   const radius=k===18||k===19?wind.getZ(i)/mask.parent.scale.x:0;
+   for(const {s,c,targets} of views)for(const e of targets){
+    const x=(point.x-e.x)/scale,y=(point.y-e.y)/scale,z=(point.z-e.z)/scale,d=c*z-s*x;
+    if(d+radius<=0)continue;
+    assert.ok(Math.hypot(c*x+s*z,y-.04*d)-radius>6.3,stage+' 脸饰遮挡眼睛');
+   }
+  }
+  assert.equal(regions.size,3,stage+' 额钿或颊饰缺失');
+ }
+ checkFace();
  model.head.rotation.set(.05,1.3,-.74);at(.42);
+ checkFace();
  assert.ok(pin().distanceTo(startPin)<1e-5,stage+' 转头时珠穗脱离花扣');
  model.head.rotation.set(0,0,0);at(0);
  const mouth=world(model.mouth),paw=world(model.hand),canopy=world(bones.get('Pendant'));
@@ -111,6 +146,22 @@ for(const [stage,budget] of [['baby',28000],['adult',31000],['ascend',35000]]){
   }
  }
  assert.ok(worst<.998,stage+': '+worst);
+ // 近景必须跟着头部转，切回全身后恢复原来的取景。
+ for(const aspect of [.72,1.15,2.16]){
+  for(const yaw of [0,.8,-1.25,Math.PI]){
+   const full=model.bookView(aspect,yaw);
+   assert.ok(model.bookMotion('face'));
+   const view=model.bookView(aspect,yaw);
+   assert.ok(view.z-view.targetZ<full.z);
+   assert.equal(model.bookView(aspect,yaw),view);
+   const camera=new T.PerspectiveCamera(35,aspect,.05,30);
+   camera.position.set(view.x,view.y,view.z);
+   camera.lookAt(view.x,view.targetY,view.targetZ);camera.updateMatrixWorld(true);
+   const top=world(bones.get('Head')).applyAxisAngle(new T.Vector3(0,1,0),yaw).project(camera);
+   assert.ok(Math.abs(top.x)<.04&&Math.abs(top.y)<.22,stage+' 脸饰近景偏离头部');
+   assert.ok(model.bookMotion('full'));assert.deepEqual(model.bookView(aspect,yaw),full);
+  }
+ }
  const parts=[...meshes.map(o=>o.geometry),...mat];
  let disposed=0;
  for(const o of parts)o.addEventListener('dispose',()=>disposed++);
