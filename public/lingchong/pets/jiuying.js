@@ -185,7 +185,7 @@
     const { baby, high, group, body, anim, tube, loft, oval, wire, loop, gem, dot, thread, hair, ink, gold, white, rand, light } = A;
     const stage = baby ? 'baby' : high ? 'ascend' : 'adult', fan = FAN[stage], kinds = elements(stage);
     const C = x => new T.Color(x), sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-    const cy = .6, hub = [0, .6, 0], hs = baby ? [.6, .5] : high ? [.56, .4] : [.58, .43];
+    const cy = .6, hub = [0, .6, 0], hs = baby ? [.5, .42] : high ? [.5, .37] : [.52, .4];
     // 距离场只在前后方向留了一臂宽，所以盘身在局部坐标里侧着雕，再整体转回正面。w() 把正面坐标换成雕刻坐标。
     const trunk = group(body, 0, .12, 0, '盘身'); trunk.rotation.y = -Math.PI / 2;
     const w = (x, y, z, r) => [z, y - .12, -x, r];
@@ -212,30 +212,31 @@
       const halo = light(stump, hue.glow, .7, 2); halo.scale.setScalar(Q[3] * 3.2);
       const size = main ? hs[0] : hs[1] * (1 - .05 * Math.abs(a));
       const h = group(neck, P[0] - Q[0], P[1] - Q[1], P[2] - Q[2], el + '首');
-      h.scale.set(size * .9, size, size * 1.12);
+      h.scale.setScalar(size);
       h.rotation.order = 'YXZ'; h.rotation.set(.08, a * .3, -a * .22);
       // 头：吻部连到颧骨一体成形，下颌浅、头顶深
-      loft(h, [hue.lite, hue.lite, hue.main, hue.main, hue.deep], [[-.245, 0, 0, .247], [-.225, .083, .115, .269], [-.177, .136, .214, .189], [-.101, .209, .322, .081],
-        [-.065, .248, .313, .026], [.012, .269, .291, -.005], [.11, .255, .259, -.029], [.205, .211, .211, -.052], [.28, .121, .148, -.091], [.306, 0, 0, -.116]], 0, 40, 44);
-      tube(h, [0x2a1630, 0x140c1c, 0x2a1630], [[-.075, -.19, .37, 0], [0, -.184, .4, .004], [.075, -.19, .37, 0]], .8, 6, 6, 14);
-      if (main) { jaw = group(h, 0, -.2, .3, '颌'); oval(jaw, [hue.lite, hue.lite], 0, -.014, .04, .05, .02, .055, 0, 0, 0, 14, 8); mainHead = h; }
+      // 蛇龙首：扁阔的颅向前拉成长吻，下颌微张
+      tube(h, [hue.deep, hue.main, hue.main, hue.main, hue.main, hue.lite], [[0, .02, -.22, .02, .02], [0, .04, -.12, .17, .14], [0, .05, 0, .2, .15], [0, .03, .13, .17, .12], [0, 0, .26, .12, .085], [0, -.01, .42, .1, .07], [0, -.01, .54, .085, .06], [0, -.015, .6, .02, .02]], 1, 0, 30, 44, [0, 1, 0]);
+      const jw = group(h, 0, -.075, .1, '颌'); jw.rotation.x = baby ? .06 : .16;
+      tube(jw, [hue.lite, hue.lite, hue.lite], [[0, 0, 0, .14, .035], [0, -.01, .2, .1, .03], [0, 0, .4, .075, .025], [0, 0, .46, .01, .01]], 1, 0, 16, 18, [0, 1, 0]);
+      tube(jw, [0x5a1420, 0x9a2a3a], [[0, .022, .08, .07, .008], [0, .02, .26, .06, .008], [0, .02, .4, .01, .004]], 1, 6, 8, 8, [0, 1, 0]);
+      if (main) { jaw = jw; mainHead = h; }
       for (const s of [-1, 1]) {
         const face = group(h); face.scale.x = s;
-        dot(face, 0x1a1026, .028, -.128, .418, .008);
-        const eye = group(face, .169, .02, .206, '眼'); eye.rotation.y = .677; eye.rotation.z = baby ? .16 : .36; eye.scale.y = baby ? .98 : .8;
+        dot(face, 0x1a1026, .035, .03, .575, .008);
+        const eye = group(face, .13, .075, .17, '眼'); eye.rotation.y = .75; eye.rotation.z = baby ? .2 : .5; eye.scale.set(baby ? .6 : .46, baby ? .5 : .3, baby ? .6 : .46);
         const lid = group(eye, 0, 0, 0, '眼睑'); lids.push(lid);
-        if (baby) lid.scale.setScalar(1.14);
         oval(lid, 0x1a1026, .008, 0, -.006, .095, .064, .03, 6, .05, 0, 26, 16);
         oval(lid, 0xfff6ea, 0, -.004, .003, .088, .054, .029, 5, 0, 0, 26, 14);
         oval(lid, hue.iris, -.012, -.003, .022, .053, .054, .02, 4, 0, 0, 24, 16);
-        oval(lid, [0x140c1c, 0x07060f], -.016, .006, .036, baby ? .03 : .019, .044, .013, 6, 0, 0, 14, 10);
+        oval(lid, [0x140c1c, 0x07060f], -.016, .006, .036, baby ? .024 : .013, .048, .013, 6, 0, 0, 14, 10);
         dot(lid, white, -.034, .026, .046, .013);
         tube(lid, ink, [[-.093, -.012, .013, 0], [-.041, .035, .038, .009], [.025, .049, .034, .014], [.087, .038, .009, .014], [.14, .07, -.03, 0]], .78, 6, 8, 16);
         thread(eye, el === '水' ? 0x7fe0ff : 0xffc04a, [[-.06, .072, .006], [0, .094, .017], [.075, .102, -.013], [.105, .12, -.03]], .011);
         // 角：向后上方收尖
         const k = baby ? .6 : main ? 1.8 : 1.45;
-        if (!baby) tube(face, [0xf0e4cc, 0xfffdf4, 0xffffff], [[.06, -.165, .35, .016], [.064, -.22, .365, .012], [.064, -.27, .36, 0]], 1, 4, 6, 8);
-        tube(face, hue.horn, [[.1, .23, -.02, .044], [.1 + .06 * k, .23 + .12 * k, -.02 - .12 * k, .028], [.1 + .1 * k, .23 + .2 * k, -.02 - .28 * k, .016], [.1 + .11 * k, .23 + .26 * k, -.02 - .4 * k, 0]], 1, 4, 10, 18);
+        if (!baby) tube(face, [0xf0e4cc, 0xfffdf4, 0xffffff], [[.07, -.05, .47, .02], [.074, -.13, .485, .015], [.074, -.2, .478, 0]], 1, 4, 6, 8);
+        tube(face, hue.horn, [[.09, .15, -.04, .044], [.09 + .06 * k, .15 + .1 * k, -.04 - .14 * k, .03], [.09 + .1 * k, .15 + .17 * k, -.04 - .32 * k, .016], [.09 + .11 * k, .15 + .2 * k, -.04 - .48 * k, 0]], 1, 4, 10, 18);
         if (el === '水') {
           // 鳍耳：两片，薄而后掠
           tube(face, [hue.deep, hue.main, 0x8fd8ff, 0xeaffff], [[.2, .1, -.06, 0], [.33, .17, -.15, .1], [.44, .22, -.3, .08], [.53, .26, -.47, 0]], .2, 1, 14, 24);
@@ -243,12 +244,12 @@
         } else {
           for (let j = 0; j < 3; j++) hair(face, [hue.deep, 0xf2662a, 0xffb436, 0xffe9a0], [[.2, .1 - j * .07, -.07, .012], [.3, .13 - j * .08, -.16, .05], [.38, .19 - j * .09, -.3, .04], [.42, .27 - j * .1, -.44 + j * .03, 0]], .5, s, 1);
         }
-        if (main && !baby) tube(face, [hue.lite, hue.lite, 0xffffff], [[.07, -.16, .36, .009], [.17, -.23, .42, .008], [.27, -.2, .33, .005], [.33, -.1, .25, 0]], 1, 4, 5, 18);
+        if (main && !baby) tube(face, [hue.lite, hue.lite, 0xffffff], [[.07, -.03, .52, .01], [.17, -.1, .6, .008], [.26, -.06, .5, .005], [.32, .04, .4, 0]], 1, 4, 5, 18);
       }
       // 头顶：水首一道背鳍，火首一束焰鬃
-      if (el === '水') for (let j = 0; j < 4; j++) tube(h, [0x2f86d6, 0x9fdcff, 0xeaffff, 0xffffff], [[0, .27, .08 - j * .12, .035], [0, .4 + .03 * j, .02 - j * .135, .022], [0, .52 + .05 * j, -.05 - j * .15, 0]], .55, 4, 6, 8);
-      else for (let j = 0; j < 6; j++) hair(h, [hue.deep, 0xf2662a, 0xffb436, 0xffe9a0], [[0, .24, .1 - j * .08, .025], [0, .38, .02 - j * .09, .065], [0, .5, -.12 - j * .09, .05], [0, .56 + .04 * j, -.32 - j * .08, 0]], .5, j % 2 ? 1 : -1, 2);
-      if (main && !baby) gem(h, 0, .12, .262, .026, el === '水' ? [0x0a3a6a, 0x3fc0ff, 0xdff6ff] : [0x6a1010, 0xff5a2a, 0xffe0a0]);
+      if (el === '水') for (let j = 0; j < 4; j++) tube(h, [0x2f86d6, 0x9fdcff, 0xeaffff, 0xffffff], [[0, .17, .1 - j * .1, .035], [0, .3 + .03 * j, .03 - j * .12, .022], [0, .42 + .05 * j, -.06 - j * .14, 0]], .55, 4, 6, 8);
+      else for (let j = 0; j < 6; j++) hair(h, [hue.deep, 0xf2662a, 0xffb436, 0xffe9a0], [[0, .16, .1 - j * .08, .025], [0, .3, .02 - j * .09, .065], [0, .42, -.12 - j * .09, .05], [0, .48 + .04 * j, -.34 - j * .08, 0]], .5, j % 2 ? 1 : -1, 2);
+      if (main && !baby) gem(h, 0, .15, .1, .026, el === '水' ? [0x0a3a6a, 0x3fc0ff, 0xdff6ff] : [0x6a1010, 0xff5a2a, 0xffe0a0]);
       heads.push({ index: i, element: el, main: !!main, root, neck, head: h, stump, halo, alive: true, k: 1, phase: i * 1.37, a, Q, hue });
     });
     S.coat(A, trunk, strokes, 1);
@@ -308,7 +309,7 @@
       body.scale.y = 1 + .008 * Math.sin(t * 2.3);
     });
     const P = fan.find(f => f[3]);
-    return { head: mainHead, lids, jaw, wings: [], tail: null, mouth: [0, -.1, .25], top: [0, .2, 0], hand: [0, .45, .62], handOn: body,
+    return { head: mainHead, lids, jaw, wings: [], tail: null, mouth: [0, -.03, .3], top: [0, .16, 0], hand: [0, .45, .62], handOn: body,
       extend(out) {
         // group 是整根颈（含断颈），head 是头部节点，可用来取世界坐标放斩首特效。
         out.heads = heads.map(h => ({ index: h.index, element: h.element, main: h.main, get alive() { return h.alive; }, group: h.root, head: h.head }));
