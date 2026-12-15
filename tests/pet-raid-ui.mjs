@@ -113,12 +113,12 @@ await act(async()=>r.unmount());
  const items=[{id:'p2-0',kind:'fire',name:'',stage:'adult',level:60},{id:'p2-1',kind:'qing',name:'',stage:'adult',level:60}];
  const late=now+3600000;
  r=await show(2,false,late,items);
- let t=has(r,'封豨','大风','修蛇','猰貐','凿齿','九婴','金乌','封豨破甲','防御 ×','已有 1 位道友出过手','凶水潮汐','羿弓蓄力','1 / 8 人','我的功勋','功勋排行','逆势加成预估');
+ let t=has(r,'封豨','大风','修蛇','猰貐','凿齿','九婴','金乌','封豨破甲','防御 ×','已有 1 位道友出过手','凶水潮汐','羿弓蓄力','1 / 8 人','我的功勋','功勋排行');
  assert.equal(r.root.findAll(n=>n.props?.className==='jy-track').length,1);
  assert.equal(button(r,'宗主'),undefined,'副宗主和道友都没有宗主的按钮');
  // 活动说明讲后羿除六害、九首、潮汐、羿弓、逆势、功勋、阶段奖励、射日
  await act(async()=>fold(r,'活动说明').props.onClick());
- has(r,'大羿','五害','九首','潮汐','羿弓','逆势','功勋','天狗灵蛋','射日');assert.ok(!text(r.toJSON()).includes('昆仑山巅'));
+ has(r,'大羿','五害','九首','潮汐','羿弓','慈心','功勋','天狗灵蛋','射日');assert.ok(!text(r.toJSON()).includes('昆仑山巅'));for(const w of ['越弱','逆势'])assert.ok(!text(r.toJSON()).includes(w),'不明写弱队加成：'+w);
  await act(async()=>r.unmount());
  // 宗主照样有折叠的宗主工具
  r=await show(0,true,late);assert.equal(button(r,'宗主：修改结束时间'),undefined);await act(async()=>fold(r,'宗主工具').props.onClick());assert.ok(button(r,'宗主：九婴规则'));await act(async()=>r.unmount());
@@ -151,5 +151,5 @@ await act(async()=>r.unmount());
  r=await show(2,false,late);has(r,'射日：没有血条','射日伤害榜','球友1','12,345','阶段奖励','封豨倒下','2 人各 30 灵兽币（有你）','抽中灵蛋：球友1');await act(async()=>r.unmount());
  b=await banner(2,late);t=text(b.toJSON());assert.ok(t.includes('射日：金乌当空'),t);await act(async()=>b.unmount());
  // 开场弹窗只放一屏要点（2026-12-15 宗主：别做成要一直往下滑的），完整的在「活动说明」
- let st;await act(async()=>{st=create(React.createElement(RaidStory,{raid:view(2,late).raid,compact:true}))});{const c=text(st.toJSON());for(const w of ['依次讨伐','最高 ×5','特攻灵宠','活动说明'])assert.ok(c.includes(w),w);assert.ok(!c.includes('随羿出征')&&!c.includes('射日伤害打到'),'弹窗不放完整规则')}await act(async()=>st.unmount());}
+ let st;await act(async()=>{st=create(React.createElement(RaidStory,{raid:view(2,late).raid,compact:true}))});{const c=text(st.toJSON());for(const w of ['依次讨伐','羿之慈心','特攻灵宠','活动说明'])assert.ok(c.includes(w),w);assert.ok(!c.includes('随羿出征')&&!c.includes('射日伤害打到'),'弹窗不放完整规则')}await act(async()=>st.unmount());}
 console.log('PASS pet raid UI: story and owner tools folded; the owner watches a go on now and leaves at will; members cannot; six pets a go at most; 凶水 · 九婴: stages, mechanics, heads, tide, bow, merit, records, banner and the boss model by its own id');

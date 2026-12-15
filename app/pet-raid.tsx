@@ -224,7 +224,7 @@ function RaidRules({raid:r}:{raid:Raid}){
  const [open,setOpen]=useState(false);
  if(r.jiuying){const t=r.jiuying.tune;return <div className="pet-fold"><button type="button" className="pb-toggle" aria-expanded={open} onClick={()=>setOpen(x=>!x)}><b>首领战规则</b><small>出手、功勋和奖励</small><span aria-hidden="true">{open?'收起':'展开'}</span></button>
   {open&&<div className="pet-fold-body"><p className="pet-note">五害（封豨、大风、修蛇、猰貐、凿齿）依次出场，再是九婴；九婴倒下后开启射日，金乌没有血条，比伤害打到活动结束。首领的气血全宗门共享，按时间实时扣减。每次出手 {r.price} 灵兽币，每次最多派 {raidTeamLimit} 只。</p>
-   <p className="pet-note">逆势加成：每次出手按本队强度（每只灵宠 等级 × 形态 × 品级，全队加起来）对比全宗已参战队伍强度的中位数，弱一些的伤害最多 ×{t.edgeMax}。排名按功勋：每次出手 {t.meritBase} + {t.meritPer}×√(加成后伤害)，每人每天前 {t.dailyFull} 次全额，之后 ×{t.dailyLate}。</p>
+   <p className="pet-note">羿之慈心：大羿怜惜势弱的道友，出手时会暗中加持，不论灵宠强弱人人都有机会。</p>
    <p className="pet-note">阶段奖励：每倒下一位首领，这一关出过手的人各 {t.stageCoins} 灵兽币；五害的灵蛋每关 {t.stageEggs} 颗，按这一关的出手次数抽签。功勋达到 {t.milestones.join(' / ')} 各领一次奖，第一个另有天狗灵蛋。活动结束时九婴倒下了就按功勋发奖：{rewardRules(r.reward,leadName(r)).replace('护法灵蛋','五害灵蛋')}；另 1 颗九婴灵蛋在功勋达到 {t.lotteryMerit} 的人里抽；金乌灵蛋给射日伤害第 1 名，再抽 {t.sunLottery} 颗。</p></div>}</div>}
  return <div className="pet-fold"><button type="button" className="pb-toggle" aria-expanded={open} onClick={()=>setOpen(x=>!x)}><b>首领战规则</b><small>出手、结算和奖励</small><span aria-hidden="true">{open?'收起':'展开'}</span></button>
   {open&&<div className="pet-fold-body"><p className="pet-note">三大护法依次出场，都打倒以后白泽现身，四位都是 Lv.100{guardText(r)}。到了白泽这一关，三大护法会回到它身边一起上：护法各 {count(r.escortHp)} 气血，也是全宗门共享、实时扣减，倒下了就不再回来；灵宠每招随机打白泽或还没倒下的护法，打在护法身上的伤害也算进排名，但只有打在白泽身上的才扣白泽的气血。首领一招打不倒气血还有一半以上的灵宠，不会被秒杀。首领的气血全宗门共享，按时间实时扣减，谁打掉的就算谁的伤害；有人打倒首领时，别人正在打的那一场也当场停下。每次出手 {r.price} 灵兽币，不限次数；可以只派一只，每次最多派 {raidTeamLimit} 只一起上。灵宠用自己的气血，打完不会自动回满，倒下的会重伤。不限回合，从第 {raidEnrage.from} 回合起首领每回合攻击多 {Math.round(raidEnrage.per*100)}%（狂暴）。</p>
@@ -357,7 +357,7 @@ function bossModel(r:Raid,go:Live|Log){const id=r.event==='jiuying'?r.bosses[go.
 /** 九婴活动这一场开打时的样子，画面顶上标出来：潮汐、凿齿的姿态、逆势加成、羿弓；九婴的九个头各是水还是火；射日没有血条 */
 function jiuyingLook(r:Raid,go:Live|Log){
  const m=go.boss.mech;if(!m)return {};
- const tags=[m.tide?`潮汐 ${m.tide} ×${m.tideMult??1}`:'',m.phase==='shield'?'举盾':m.phase==='spear'?'挺矛':'',go.edge&&go.edge>1?`逆势 ×${go.edge}`:'',go.bow?`羿弓 ×${r.jiuying?.tune.bowMult??2}`:''].filter(Boolean);
+ const tags=[m.tide?`潮汐 ${m.tide} ×${m.tideMult??1}`:'',m.phase==='shield'?'举盾':m.phase==='spear'?'挺矛':'',go.edge&&go.edge>1?`大羿加持 ×${go.edge}`:'',go.bow?`羿弓 ×${r.jiuying?.tune.bowMult??2}`:''].filter(Boolean);
  return {mech:m.kind,tags,...(m.heads?{heads:m.heads}:{}),...(r.bosses[go.stage]?.endless?{endless:true,start:go.boss.hp}:{})};
 }
 /** The 防御倍数 a go was fought with: the boss's defence over its own kind's at that level. */

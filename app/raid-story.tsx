@@ -36,7 +36,7 @@ function JiuyingStory({raid:r,compact}:{raid:RaidStoryRaid;compact?:boolean}){
   <p className="raid-story-tale">十日并出，{harms.length?'五害':'凶兽'}与<b>{lead?.name??'九婴'}</b>为害人间，全宗随大羿依次讨伐。</p>
   <ul className="raid-story-points">
    <li>五害、{lead?.name??'九婴'}、{sun?.name??'金乌'}依次出场，每关一个机制</li>
-   <li>队伍越弱伤害越高，最高 ×{t.edgeMax}；排名看功勋</li>
+   <li>羿之慈心：势弱的道友会得到大羿暗中加持</li>
    {t.featCount>0&&<li>每天 {t.featCount} 种特攻灵宠，攻防 ×{t.featAtk}</li>}
    <li>每倒一关都发奖励，功勋到点领灵蛋</li>
   </ul>
@@ -50,7 +50,7 @@ function JiuyingStory({raid:r,compact}:{raid:RaidStoryRaid;compact?:boolean}){
    <li><b>九首</b>{lead?.name??'九婴'}的血条分九段，一段一个头，分水、火两系；吐息用剩下的头里多的那一系。全宗 {t.regrowMinutes} 分钟没人斩下新头，就长回一个。</li>
    <li><b>潮汐</b>每小时换一次弱点属性，那一系的招式伤害 ×{t.tideMult}。看准了派对的灵宠。</li>
    <li><b>羿弓</b>不看伤害看人数：凑满 {t.bowNeed} 位道友出手就蓄满，接下来 {t.bowMinutes} 分钟全员伤害 ×{t.bowMult}，顶上横幅会告诉全宗。</li>
-   <li><b>逆势</b>队伍比全宗参战队伍弱的，伤害最多 ×{t.edgeMax}；排名看功勋：每次出手 {t.meritBase} + {t.meritPer}×√伤害，每天前 {t.dailyFull} 次全额。人人有机会，不是强者恒强。</li>
+   <li><b>慈心</b>大羿怜惜势弱的道友，出手时会暗中加持；排名看功勋：每次出手 {t.meritBase} + {t.meritPer}×√伤害，每天前 {t.dailyFull} 次全额。人人有机会，不是强者恒强。</li>
    <li><b>特攻</b>每天（马德里时间零点）抽 {t.featCount} 种灵宠当特攻，带它们上阵的那只攻击 ×{t.featAtk}、防御 ×{t.featGuard}。今天抽到谁，看首领战卡片上的「今日特攻灵宠」。</li>
    <li><b>奖励</b>每倒下一位首领，这一关出过手的都有 {t.stageCoins} 灵兽币，五害的灵蛋按出手次数抽签；功勋到 {ms} 各领一次，第一个就送天狗灵蛋。结束时九婴倒下了，按功勋发最终奖励。</li>
    <li><b>射日</b>九婴倒下后{sun?.name??'金乌'}现身，没有血条，比射日伤害打到活动结束，第 1 名得{sun?.name??'金乌'}灵蛋，另抽 {t.sunLottery} 颗。</li>

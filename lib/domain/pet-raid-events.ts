@@ -54,8 +54,8 @@ export type JiuyingTune={
  /** 九婴灵蛋的第二颗：在功勋达到 lotteryMerit 的人里抽（不含已经拿到九婴灵蛋的）；金乌灵蛋：射日伤害第 1 名一颗，再在其余射日出过手的人里抽 sunLottery 颗 */lotteryMerit:number;sunLottery:number;
 };
 export const jiuyingTuneDefaults:Readonly<JiuyingTune>={fengxiPer:0.1,fengxiFloor:1,bindEvery:4,bindRescue:0.5,drain:0.3,frenzyAt:0.5,frenzyHit:1.5,frenzyTaken:1.3,
- shieldMinutes:20,shieldTaken:0.3,spearCounter:0.3,regrowMinutes:30,tideMult:1.5,bowNeed:8,bowMinutes:10,bowMult:2,edgeMax:5,featCount:3,featAtk:1.5,featGuard:1.5,
- meritBase:500,meritPer:40,dailyFull:8,dailyLate:0.5,milestones:[1000,5000,20000],milestoneCoins:[20,50,100],stageCoins:30,stageEggs:2,lotteryMerit:5000,sunLottery:1};
+ shieldMinutes:20,shieldTaken:0.3,spearCounter:0.3,regrowMinutes:30,tideMult:1.5,bowNeed:8,bowMinutes:10,bowMult:2,edgeMax:3,featCount:3,featAtk:1.5,featGuard:1.5,
+ meritBase:500,meritPer:40,dailyFull:8,dailyLate:0.5,milestones:[1000,5000,20000],milestoneCoins:[200,500,1000],stageCoins:300,stageEggs:2,lotteryMerit:5000,sunLottery:1};
 export const tuneOf=(r:{tune?:Partial<JiuyingTune>}):JiuyingTune=>({...jiuyingTuneDefaults,...r.tune});
 
 /** 一场出手开打时首领身上带的机制（存在这一场的首领上，回放照这一场来；数字开打时抄进来，之后宗主改了也不变）。 */

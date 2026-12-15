@@ -128,7 +128,7 @@ export function JiuyingMerit({raid:r}:{raid:Raid}){
  const j=r.jiuying as Jiuying,m=j.mine,ms=m.milestones,top=ms[ms.length-1]?.at??1,next=ms.find(x=>!x.got);
  return <div className="jy-merit">
   <div className="jy-merit-head"><small>我的功勋</small><strong>{count(m.merit)}</strong>
-   <span>今天出手 {m.today} 次{m.today<m.dailyFull?`，还有 ${m.dailyFull-m.today} 次全额`:`，之后功勋 ×${m.dailyLate}`}{m.edge!==null?` · 上一次逆势加成 ×${m.edge}`:''}</span></div>
+   <span>今天出手 {m.today} 次{m.today<m.dailyFull?`，还有 ${m.dailyFull-m.today} 次全额`:`，之后功勋 ×${m.dailyLate}`}{m.edge!==null&&m.edge>1?` · 上一次有大羿加持 ×${m.edge}`:''}</span></div>
   {ms.length>0&&<div className="jy-miles"><i className="jy-meter"><i style={{width:Math.min(100,m.merit/top*100)+'%'}}/></i>
    <ol>{ms.map(x=><li key={x.at} className={x.got?'got':''} style={{left:Math.min(100,x.at/top*100)+'%'}}><span>{count(x.at)}</span></li>)}</ol></div>}
   <ul className="jy-mile-list">{ms.map(x=><li key={x.at} className={x.got?'got':''}>
@@ -140,7 +140,8 @@ export function JiuyingMerit({raid:r}:{raid:Raid}){
 export function EdgeEstimate({raid:r,team}:{raid:Raid;team:readonly {kind:string;stage:string;level?:number}[]}){
  const j=r.jiuying as Jiuying;if(!team.length)return null;
  const power=teamPower(team.map(p=>({kind:p.kind,stage:p.stage as FightStage,level:p.level??1}))),edge=edgeOf(power,j.median>0?[j.median]:[],j.tune.edgeMax);
- return <p className={'jy-edge'+(edge>1?' up':'')}>逆势加成预估 <strong>×{edge}</strong><small>{j.median>0?`这一队强度 ${power}；队伍越弱加成越高，最高 ×${j.tune.edgeMax}`:'还没有别的道友参战，先按 ×1'}</small></p>;
+ if(edge<=1)return null;
+ return <p className="jy-edge up">这一队有大羿加持 <strong>×{edge}</strong><small>大羿怜惜势弱的道友，暗中相助</small></p>;
 }
 
 /** 阶段奖励、射日伤害榜和结算抽签 */

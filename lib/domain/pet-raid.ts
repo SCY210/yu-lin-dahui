@@ -9,7 +9,7 @@ import {inDuel} from './pet-duel-store';
 import {battleSide,fightStage,hpRate,isWounded,petHp,raidBuffOn,setFight} from './pet-battle';
 import {withoutScrolls} from './pet-practice-books';
 import {battleBuffs,battleRulesVersion,sortieShare,woundHealAt} from './pet-battle-rules';
-import {bossFighter,raidPrizes,raidTeamLimit,raidRewardOf,rewardCoins,rewardEgg,leadRanks,type RaidReward,raidQueue,raidRulesVersion,timelineOf,escortsAfter,type RaidEvent,type RaidBoss,type RaidBossFighter,type RaidFighter} from './pet-raid-rules';
+import {bossFighter,raidLeadRanks,raidPrizes,raidTeamLimit,raidRewardOf,rewardCoins,rewardEgg,leadRanks,type RaidReward,raidQueue,raidRulesVersion,timelineOf,escortsAfter,type RaidEvent,type RaidBoss,type RaidBossFighter,type RaidFighter} from './pet-raid-rules';
 import {breathOf,edgeOf,featuredDraw,headsOf,jiuyingDefaults,jiuyingHeads,jiuyingKind,jiuyingLeadIndex,jiuyingStages,median,meritOf,raidDay,raidEventIds,raidEvents,regrowUntil,seedOf,stageStartOf,teamPower,tideAt,tuneOf,weightedDraw,zaochiPhase,type JiuyingTune,type RaidMech,type RaidMechKind,type RaidRole} from './pet-raid-events';
 import {seededRandom} from './pet-battle-rules';
 import {isXiongshuiPet,petInfo,type PetKind} from './pet-catalog';
@@ -239,7 +239,9 @@ function startJiuying(s:State,a:Account,c:z.infer<typeof petRaidStartInput>,now:
  const d=jiuyingDefaults,seed=crypto.getRandomValues(new Uint32Array(1))[0];
  const bosses:RaidBossEntry[]=jiuyingStages.map(x=>{const max=x.role==='射日'?d.sunHp:x.role==='首领'?c.bossHp??d.bossHp:c.guardianHp??x.hp??d.bossHp;
   return {kind:jiuyingKind(x.id),id:x.id,name:x.name,role:x.role,mech:x.mech,level:x.level,max,hp:max,boost:x.boost,guard:x.guard,...(x.aoe?{aoe:x.aoe,aoeName:x.aoeName}:{}),...(x.role==='射日'?{endless:true as const}:{})}});
- const r:PetRaid={id:crypto.randomUUID(),by:a.id,at:now,endAt:endTime(c.endAt,now),price:c.price??d.price,stage:0,bosses,damage:{},feed:[],live:[],logs:{},event:'jiuying',seed};
+ const r:PetRaid={id:crypto.randomUUID(),by:a.id,at:now,endAt:endTime(c.endAt,now),price:c.price??d.price,stage:0,bosses,damage:{},feed:[],live:[],logs:{},event:'jiuying',seed,
+  // 2026-12-15 宗主：这一场的灵兽币奖励都是昆仑的 10 倍（阶段奖励、里程碑在 jiuyingTuneDefaults）
+  reward:{coins:raidPrizes.coins.map(x=>x*10),rest:raidPrizes.rest*10,eggs:[...raidPrizes.guardianEggRanks],lead:[...raidLeadRanks]}};
  s.settings.petRaid=r;
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petRaidStart',reason:'宗主开启首领战：凶水 · 九婴',changes:{raidId:r.id,event:'jiuying',endAt:r.endAt,price:r.price,hp:bosses.map(b=>b.max),seed}});
  return r;

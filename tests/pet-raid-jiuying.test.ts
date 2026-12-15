@@ -198,11 +198,11 @@ test('羿弓：按参战人数蓄满（不按伤害），之后 10 分钟全员�
  const e=hit(s,5,now+11*minute);assert.ok(!e.bow);assert.ok(e.team.every(x=>x.boost===undefined));assert.deepEqual(r.bow!.by,['p5']);
 });
 
-test('逆势加成：本队强度对比全宗已参战队伍的中位数，弱队最多 ×5，强队 ×1；存在这一场上',()=>{
+test('逆势加成：本队强度对比全宗已参战队伍的中位数，弱队最多 ×3（2026-12-15 宗主从 ×5 降到 ×3），强队 ×1；存在这一场上',()=>{
  const s=fixture(4,i=>i===1?{level:90,stage:'ascend'}:{level:3,stage:'baby'}),r=start(s);
  const strong=hit(s,1,now);assert.equal(strong.edge,1,'还没人参战过');
  const weak=hit(s,2,now+1000);
- assert.ok(teamPower(strong.team)>teamPower(weak.team)*5);assert.equal(weak.edge,5,'最多 ×5');assert.ok(weak.team.every(x=>x.boost===5));
+ assert.ok(teamPower(strong.team)>teamPower(weak.team)*3);assert.equal(weak.edge,3,'最多 ×3');assert.ok(weak.team.every(x=>x.boost===3));
  advanceRaid(s,r,strong.end+1,'a0');heal(s,1);
  const again=hit(s,1,strong.end+2);assert.equal(again.edge,1,'强队 ×1');
  assert.equal(edgeOf(100,[200,300,400],5),3);assert.equal(edgeOf(100,[150],5),1.5);assert.equal(edgeOf(100,[],5),1);
@@ -233,8 +233,8 @@ test('阶段奖励：一害倒下，这一关出过手的人各得灵兽币；�
  const copy=structuredClone(s),coins=new Map(s.players.map(p=>[p.id,petCoinBalance(s,p.id)]));
  advancePetRaid(s,fell);advancePetRaid(copy,fell);
  assert.equal(r.stage,1);const got=r.stageRewards![0];
- assert.deepEqual(got.players,['p1','p2','p3','p4','p5']);assert.equal(got.coins,30);
- for(const id of got.players)assert.equal(petCoinBalance(s,id),coins.get(id)!+30);
+ assert.deepEqual(got.players,['p1','p2','p3','p4','p5']);assert.equal(got.coins,300,'灵兽币是昆仑的 10 倍');
+ for(const id of got.players)assert.equal(petCoinBalance(s,id),coins.get(id)!+300);
  assert.equal(got.eggs.length,2);assert.equal(new Set(got.eggs.map(x=>x.playerId)).size,2,'一人最多一颗');assert.ok(got.eggs.every(x=>x.kind==='fengxi'));
  assert.deepEqual(copy.settings.petRaid!.stageRewards![0].eggs.map(x=>x.playerId),got.eggs.map(x=>x.playerId),'可复现');
  for(const e of got.eggs)assert.ok(s.players.find(p=>p.id===e.playerId)!.pets!.items.some(p=>p.id===e.petId&&p.source==='raid'&&p.kind==='fengxi'));
