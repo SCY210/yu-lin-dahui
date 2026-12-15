@@ -173,13 +173,13 @@
       bolt = [0xffd24a, 0xfff3b0, 0xffffff], wood = [0x3a2014, 0x6a3c22, 0x8a5430], plum = [0x3a1a6a, 0x7a4ad8, 0xc6a8ff];
     // 折线闪电：每一段一根两头收尖的细梭
     const zig = (o, pts, w, pal = bolt) => { for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], m = a.map((v, j) => (v + b[j]) / 2); tube(o, pal, [[...a, w * .35], [...m, w], [...b, i === pts.length - 1 ? .0005 : w * .35]], .45, 4, 6, 6); } };
-    const h = P(.4, .56, .6), kb = baby ? .82 : 1, hs = P(1.22, 1.04, 1.04);
+    const h = P(.4, .56, .6), kb = baby ? .82 : 1, hs = P(1.08, .95, .98);
     const trunk = group(body, 0, h, 0, '躯干'), top = .54 * kb, head = group(body, 0, h + top + .2 * hs, .05, '兽首');
     head.scale.setScalar(hs);
-    const legPath = s => { const x = s * .14 * kb; return [[x * .8, 0, 0, .12 * kb], [x * 1.1, -.2 * h, .04, .112 * kb], [x * 1.15, -.5 * h, -.01, .08 * kb], [x * 1.15, -.84 * h, 0, .068 * kb], [x * 1.15, -h + .075, .05, .085 * kb], [x * 1.15, -h + .065, .16, .07 * kb]]; };
+    const legPath = s => { const x = s * (baby ? .14 : .175) * kb, lw = baby ? 1 : 1.3; return [[x * .8, 0, 0, .12 * kb * lw], [x * 1.1, -.2 * h, .04, .112 * kb * lw], [x * 1.15, -.5 * h, -.01, .08 * kb * lw], [x * 1.15, -.84 * h, 0, .068 * kb * lw], [x * 1.15, -h + .075, .05, .085 * kb * lw], [x * 1.15, -h + .065, .17, .07 * kb * lw]]; };
     const L = legPath(-1), R = legPath(1);
     const strokes = [
-      [[[0, -.02, 0, .17 * kb], [0, .12 * kb, 0, .165 * kb], [0, .3 * kb, .03, (baby ? .245 : .3) * kb], [0, .43 * kb, .02, (baby ? .21 : .27) * kb], [0, top, .03, .13 * kb]], .06],
+      [[[0, -.02, 0, (baby ? .17 : .21) * kb], [0, .12 * kb, 0, (baby ? .165 : .2) * kb], [0, .3 * kb, .03, (baby ? .255 : .37) * kb], [0, .43 * kb, .02, (baby ? .22 : .34) * kb], [0, top, .03, (baby ? .13 : .17) * kb]], .06],
       [[[0, .02, -.14 * kb, .06], [0, -.04, -.32 * kb, .046], [0, .02, -.48 * kb, .036], [0, .16, -.58 * kb, .03]], .05],
       [L, .035], [L, .035], [R, .035], [R, .035]];
     // 首领战、灵宠园、桌宠里个头小，距离场按远景的粗格雕
@@ -195,34 +195,31 @@
     });
     if (!A.prepared) { const d = A.raw(trunk); for (let i = 0; i < d.p.length / 3; i++) d.g[4 * i] *= 2.6; }
     // 头：短吻连到颧骨，吻部米白
-    loft(head, [0xf1dfc6, 0xfff1dc, 0x6079bd, 0x4f63a8, 0x33407a], [[-.245, 0, 0, .247], [-.225, .083, .115, .269], [-.177, .136, .214, .189], [-.101, .209, .322, .081],
-      [-.065, .248, .313, .026], [.012, .269, .291, -.005], [.11, .255, .259, -.029], [.205, .211, .211, -.052], [.28, .121, .148, -.091], [.306, 0, 0, -.116]], 0, 54, 60);
-    oval(head, [0x241424, 0x120c18, 0x3a3040], 0, -.128, .393, .064, .04, .036, 6);
-    dot(head, 0xede8ec, -.018, -.108, .422, .009);
-    tube(head, [0x4a2a30, 0x241420, 0x4a2a30], [[-.075, -.19, .372, 0], [0, -.182, .402, .004], [.075, -.19, .372, 0]], .8, 6, 9, 20);
-    const jaw = group(head, 0, -.2, .3, '颌');
-    oval(jaw, pale, 0, -.014, .045, .055, .022, .055, 0, 0, 0, 16, 10);
-    if (!baby) zig(head, [[-.012, .2, .225], [.02, .17, .243], [-.012, .15, .252], [.014, .11, .264]], .013);
-    else dot(head, 0xffd24a, 0, .14, .26, .016);
-    const lids = [], ears = [], tl = P(.15, .44, .54), tw = baby ? 1 : 1.55;
+    // 兽面：宽颅、厚眉弓、短而阔的吻
+    tube(head, [0x33407a, 0x4f63a8, 0x4f63a8, 0x6079bd, 0x8f9ccf, 0xd9c8b4], [[0, .02, -.24, .02, .02], [0, .05, -.14, .2, .19], [0, .06, 0, .25, .22], [0, .04, .12, .235, .19], [0, -.03, .22, .175, .14], [0, -.06, .32, .15, .115], [0, -.07, .4, .12, .095], [0, -.07, .44, .02, .02]], 1, 0, 40, 56, [0, 1, 0]);
+    oval(head, [0x241424, 0x120c18, 0x3a3040], 0, -.025, .425, .042, .026, .022, 6);
+    const jaw = group(head, 0, -.13, .15, '颌'); jaw.rotation.x = baby ? .03 : .1;
+    tube(jaw, [0xc4ad94, 0xf1dfc6, 0xfff5e4], [[0, 0, 0, .14, .04], [0, -.01, .12, .125, .04], [0, 0, .22, .095, .035], [0, 0, .265, .01, .01]], 1, 0, 18, 20, [0, 1, 0]);
+    if (!baby) zig(head, [[-.012, .26, .1], [.02, .23, .15], [-.012, .2, .19], [.014, .15, .225]], .015, [0xd6ccff, 0xffffff]);
+    else dot(head, 0xffd24a, 0, .17, .215, .014);
+    const lids = [], ears = [], tl = P(.17, .56, .68), tw = baby ? 1.1 : 2;
     for (const s of [-1, 1]) {
       const face = group(head); face.scale.x = s;
-      const eye = group(face, .169, .017, .206, '眼'); eye.rotation.y = .677; eye.rotation.z = baby ? .2 : .42; eye.scale.y = baby ? .95 : .8;
+      const eye = group(face, .19, .08, .2, '眼'); eye.rotation.y = .62; eye.rotation.z = baby ? .25 : .5; eye.scale.set(baby ? .7 : .62, baby ? .6 : .46, baby ? .7 : .62);
       const lid = group(eye, 0, 0, 0, '眼睑'); lids.push(lid);
-      if (baby) lid.scale.setScalar(1.14);
       oval(lid, 0x140f22, .008, 0, -.006, .095, .064, .03, 6, .05, 0, 32, 20);
       oval(lid, 0xfff1dc, 0, -.004, .003, .088, .054, .029, 5, 0, 0, 32, 18);
       oval(lid, [0xfff6b0, 0xffc22e, 0xc0621a, 0x3a1608], -.012, -.003, .022, .053, .054, .02, 4, 0, 0, 30, 22);
-      oval(lid, [0x140c1c, 0x07060f], -.016, .008, .036, .024, .04, .013, 6);
+      oval(lid, [0x140c1c, 0x07060f], -.016, .008, .036, baby ? .026 : .015, .046, .013, 6);
       dot(lid, white, -.034, .026, .046, .013);
       tube(lid, ink, [[-.093, -.012, .013, 0], [-.041, .035, .038, .009], [.025, .049, .034, .014], [.087, .038, .009, .014], [.14, .07, -.03, 0]], .78, 6);
       // 压低的浓眉
-      tube(face, [0x0d1030, 0x1a2358], [[.07, .105, .262, 0], [.13, .135, .236, .02], [.2, .155, .17, .018], [.25, .185, .09, 0]], .5, 0, 8, 16);
+      tube(face, [0x0d1030, 0x1a2358], [[.03, .125, .235, 0], [.11, .185, .2, .024], [.2, .205, .12, .022], [.25, .2, .02, 0]], .55, 0, 10, 18);
       // 凿牙：自上颌垂下，扁而长，牙尖平切
-      tube(face, ivory, [[.07, -.15, .33, .02 * tw], [.086, -.15 - tl * .35, .375, .03 * tw], [.094, -.15 - tl * .8, .385, .028 * tw], [.094, -.15 - tl, .38, .022 * tw], [.094, -.15 - tl - .014, .38, .0005]], .62, 4, 12, 24);
-      if (!baby) loop(face, .078, -.19, .348, .03, .022, .006, Math.PI / 2);
+      tube(face, ivory, [[.085, -.12, .32, .02 * tw], [.1, -.12 - tl * .35, .37, .03 * tw], [.11, -.12 - tl * .8, .385, .028 * tw], [.11, -.12 - tl, .38, .022 * tw], [.11, -.12 - tl - .014, .38, .0005]], .62, 4, 12, 24);
+      if (!baby) loop(face, .092, -.2, .345, .045, .034, .008, Math.PI / 2);
       // 耳：尖而后掠
-      const ear = group(face, .16, .17, -.08, '兽耳'); ear.userData.s = s; ear.rotation.z = .7; ear.rotation.y = -.35;
+      const ear = group(face, .17, .15, -.1, '兽耳'); ear.userData.s = s; ear.rotation.z = .7; ear.rotation.y = -.35;
       tube(ear, [0x4f63a8, 0x33407a, 0x1d2548, 0x0d1030], [[0, 0, 0, .05], [.09, 0, -.03, .1], [.18, .01, -.05, .085], [.26, .02, -.07, .045], [.33, .03, -.08, 0]], .5, 1, 22, 30);
       tube(ear, [0x5a3a5a, 0xb88aa0, 0xe2b8c0], [[.05, -.005, .03, 0], [.12, 0, .03, .062], [.19, .01, .012, .05], [.26, .02, -.03, 0]], .26, 1, 16, 24);
       ears.push(ear);
@@ -236,17 +233,25 @@
     }
     // 头顶一道竖起的雷鬃
     for (let j = 0; j < (baby ? 3 : 6); j++) hair(head, mane, [[0, .26, .12 - j * .08, .03], [0, .4 + (baby ? 0 : .02), .06 - j * .09, .075], [0, .48 + (baby ? 0 : .04), -.1 - j * .1, .06], [0, .5 + (baby ? 0 : .06) + .02 * j, -.3 - j * .09, 0]], .45, j % 2 ? 1 : -1, 2);
+    // 雷纹胸甲和腰甲
+    if (!baby) {
+      oval(trunk, bronze, 0, .33, .24, .27, .16, .2, 3, 0, 0, 26, 14);
+      gem(trunk, 0, .33, .44, .04, violet);
+      zig(trunk, [[-.17, .4, .37], [-.08, .35, .43], [-.13, .32, .415], [-.04, .26, .43]], .014, [0xd6ccff, 0xffffff]);
+      zig(trunk, [[.17, .4, .37], [.08, .35, .43], [.13, .32, .415], [.04, .26, .43]], .014, [0xd6ccff, 0xffffff]);
+      for (const s of [-1, 1]) oval(trunk, bronze, s * .2, -.02, .02, .1, .13, .14, 3, 0, 0, 16, 10);
+    }
     // 腰带和前襟
     if (!baby) {
       const belt = group(trunk, 0, .03, 0);
-      loop(belt, 0, .02, .005, .185, .17, .022, Math.PI / 2, bronze, 40);
-      gem(belt, 0, .02, .18, .03, violet);
-      tube(belt, [0x6d3fd8, 0x4a2a9a, 0x2c1458], [[0, .0, .165, .05, .012], [0, -.1, .15, .06, .012], [0, -.2, .13, .05, .01], [0, -.26, .12, .0005, .0005]], 1, 1, 12, 20, [0, 0, 1]);
+      loop(belt, 0, .04, .005, .225, .21, .03, Math.PI / 2, bronze, 40);
+      gem(belt, 0, .04, .225, .034, violet);
+      tube(belt, [0x6d3fd8, 0x4a2a9a, 0x2c1458], [[0, .02, .21, .07, .012], [0, -.1, .2, .08, .012], [0, -.22, .17, .06, .01], [0, -.3, .15, .0005, .0005]], 1, 1, 12, 20, [0, 0, 1]);
     }
     // 脚爪跟着步子走
     const feet = [];
     for (const s of [-1, 1]) {
-      const foot = group(trunk, s * .161 * kb, -h + .05, .2, '爪');
+      const foot = group(trunk, s * (baby ? .161 : .2) * kb, -h + .05, baby ? .2 : .23, '爪'); if (!baby) foot.scale.setScalar(1.5);
       for (const d of [-1, 0, 1]) tube(foot, ivory, [[d * .035, .0, -.02, .017], [d * .042, -.005, .03, .013], [d * .046, -.03, .06, 0]], 1, 4, 6, 8);
       feet.push({ foot, s, rest: foot.position.clone() });
     }
@@ -256,9 +261,9 @@
     // ---- 双臂：左臂（+x）挎雷盾，右臂（-x）拄长矛 ----
     const shY = .43 * kb, arms = {};
     for (const s of [-1, 1]) {
-      const shield = s > 0, arm = group(trunk, s * (baby ? .22 : .31) * kb, shY, 0, shield ? '盾臂' : '矛臂'); arm.scale.x = s; arm.userData.s = s;
+      const shield = s > 0, arm = group(trunk, s * (baby ? .22 : .4) * kb, shY, 0, shield ? '盾臂' : '矛臂'); arm.scale.x = s; arm.userData.s = s;
       const swing = group(arm);
-      const aw = baby ? 1 : 1.32, path = (shield ? [[-.04, 0, 0, .085], [.07, -.08, .05, .088], [.14, -.18, .15, .07], [.12, -.19, .27, .066]] : [[-.04, 0, 0, .085], [.08, -.09, .03, .088], [.15, -.22, .1, .07], [.17, -.3, .2, .066]]).map(([x, y, z, r]) => [x, y, z, r * aw]);
+      const aw = baby ? 1 : 1.7, path = (shield ? [[-.04, 0, 0, .085], [.07, -.08, .05, .088], [.14, -.18, .15, .07], [.12, -.19, .27, .066]] : [[-.04, 0, 0, .085], [.08, -.09, .03, .088], [.15, -.22, .1, .07], [.17, -.3, .2, .066]]).map(([x, y, z, r]) => [x, y, z, r * aw]);
       tube(swing, [fur[3], fur[2], fur[1], fur[0]], path, 1, 0, 18, 24);
       const hp = path.at(-1), hand = group(swing, hp[0], hp[1] - .01, hp[2] + .03);
       oval(hand, [fur[0], fur[1]], 0, 0, 0, .074 * aw, .066 * aw, .08 * aw, 0, 0, 0, 18, 12);
@@ -267,7 +272,7 @@
       if (!baby) loop(swing, path[2][0], path[2][1], path[2][2], .095, .095, .016, shield ? 1.0 : .5, bronze);
       if (!baby) { oval(swing, bronze, .01, .06, 0, .17, .1, .17, 3, 0, 0, 22, 12); loop(swing, .01, .03, 0, .168, .168, .012, Math.PI / 2); gem(swing, .07, .13, .08, .026, violet); tube(swing, bronze, [[.06, .12, 0, .04], [.13, .2, -.01, .026], [.2, .31, -.03, 0]], 1, 3, 8, 10); }
       if (shield) {
-        const SR = P(.24, .35, .4), sh = group(hand, .05, .02, .09, '雷盾'); sh.rotation.y = .42; sh.rotation.x = -.06;
+        const SR = P(.24, .42, .5), sh = group(hand, .05, .02, .09, '雷盾'); sh.rotation.y = .42; sh.rotation.x = -.06;
         disc(sh, [0x1a1242, 0x2c1e6a, 0x4a36a4, 0x3a2a86, 0x241858], [[.0005, .075], [SR * .3, .07], [SR * .7, .045], [SR * .93, .012], [SR, -.01], [SR * .9, -.03], [.0005, -.035]], 4, 48);
         loop(sh, 0, 0, 0, SR, SR, SR * .085, 0, bronze, 48);
         loop(sh, 0, 0, .03, SR * .62, SR * .62, .008, 0, gold, 40);
@@ -293,11 +298,11 @@
     // ---- 化形：雷角金冠、六面雷鼓 ----
     let drums = null, drumGlow = null;
     if (high) {
-      wire(head, gold, [[-.2, .2, .13], [-.1, .225, .235], [0, .215, .262], [.1, .225, .235], [.2, .2, .13]], .013);
-      gem(head, 0, .25, .25, .028, violet);
-      for (const s of [-1, 1]) { const horn = group(head, s * .12, .27, .08); horn.scale.x = s; zig(horn, [[0, 0, 0], [.08, .09, 0], [.04, .13, 0], [.14, .25, -.02], [.09, .28, -.02], [.17, .43, -.04]], .028, gold); }
+      wire(head, gold, [[-.225, .17, .08], [-.13, .21, .17], [0, .225, .2], [.13, .21, .17], [.225, .17, .08]], .016);
+      gem(head, 0, .27, .2, .032, violet);
+      for (const s of [-1, 1]) { const horn = group(head, s * .13, .25, .04); horn.scale.set(s * 1.5, 1.5, 1.5); zig(horn, [[0, 0, 0], [.08, .09, 0], [.04, .13, 0], [.14, .25, -.02], [.09, .28, -.02], [.17, .43, -.04]], .028, gold); }
       drums = group(body, 0, h + top - .06, -.27, '雷鼓');
-      const DR = .7, arc = [];
+      const DR = .86, arc = [];
       for (let i = 0; i < 6; i++) {
         const a = Math.PI * (.06 + .88 * i / 5), x = Math.cos(a) * DR, y = Math.sin(a) * DR * 1.02, d = group(drums, x, y, 0), barrel = group(d); barrel.rotation.x = Math.PI / 2;
         lathe(barrel, [0x3a1a5a, 0x5a2f94, 0x3a1a5a], [[.0005, -.055], [.105, -.055], [.125, 0], [.105, .055], [.0005, .055]], 4, 28);
@@ -337,6 +342,6 @@
       if (drums) { drums.rotation.z = .06 * Math.sin(t * .9) + .1 * cast * Math.sin(t * 6); drums.position.y = h + top - .06 + .015 * Math.sin(t * 1.3); drumGlow.material.opacity = .2 + .06 * Math.sin(t * 2.6) + .45 * cast + .2 * strike; }
     });
     body.rotation.order = 'YXZ'; body.rotation.y = -.42;
-    return { yaw: body.rotation.y, head, lids, jaw, wings: ears, tail: null, mouth: [0, -.12 * hs, .4 * hs], top: [0, .34 * hs, 0], hand: [0, 0, 0], handOn: arms.spear.arm };
+    return { yaw: body.rotation.y, head, lids, jaw, wings: ears, tail: null, mouth: [0, -.1 * hs, .42 * hs], top: [0, .3 * hs, 0], hand: [0, 0, 0], handOn: arms.spear.arm };
   }
 })();

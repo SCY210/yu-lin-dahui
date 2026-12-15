@@ -170,7 +170,7 @@
       cocoa = [0x2e1b18, 0x4d2f22, 0x7a4c2c], teal = [0x0f4a5c, 0x1f8fa0, 0x6fd8cf, 0xdcfff6], jade = [0x0a3a4a, 0x1aa0a8, 0xc8fff0];
     const h = baby ? .5 : high ? .86 : .82, len = baby ? .74 : 1, rise = baby ? .5 : .66;
     const trunk = group(body, 0, h, 0, '狸身'), head = group(body, 0, h + rise, (baby ? .7 : .8) * len, '白首');
-    head.scale.setScalar(baby ? 1.2 : 1.08);
+    head.scale.setScalar(baby ? 1.02 : .9);
     const neck = group(trunk, 0, 0, .427 * len, '颈');
     const k = baby ? .86 : .9;
     const strokes = [
@@ -180,41 +180,38 @@
         [0, rise * .928, .7 * len, .17], [0, rise, (baby ? .7 : .8) * len, .15]], .147]
     ];
     // 头：短吻连到颧骨，一体成形
-    loft(head, [0xd9c9bf, 0xfff3e4, 0xfffaf1, 0xfffdf8, 0xf3ece4], [
-      [-.245, 0, 0, .247], [-.225, .083, .115, .269], [-.177, .136, .214, .189], [-.101, .209, .322, .081],
-      [-.065, .248, .313, .026], [.012, .269, .291, -.005], [.11, .255, .259, -.029], [.205, .211, .211, -.052],
-      [.28, .121, .148, -.091], [.306, 0, 0, -.116]], 0, 54, 60);
-    oval(head, [0x38222b, 0x171323, 0x404550], 0, -.128, .393, .062, .038, .035, 6);
-    dot(head, 0xede8ec, -.018, -.108, .42, .009);
-    tube(head, [0x72494a, 0x341e2b, 0x6f383c], [[-.068, -.187, .377, 0], [0, -.18, .404, .003], [.077, -.173, .373, 0]], .81, 6, 9, 20);
-    const jaw = group(head, 0, -.2, .3, '颌');
-    oval(jaw, [0xe9d8cc, 0xfff6ea], 0, -.014, .045, .05, .02, .055, 0, 0, 0, 16, 10);
+    // 犬首：颅骨向前收成狭长的吻，沿鼻梁一体成形
+    tube(head, [0xd9c9bf, 0xfff3e4, 0xfffaf1, 0xfffdf8, 0xfffdf8], [[0, .02, -.24, .02, .02], [0, .04, -.16, .15, .15], [0, .05, -.02, .2, .19], [0, .03, .12, .175, .16], [0, -.02, .22, .11, .105], [0, -.045, .36, .082, .075], [0, -.05, .5, .06, .055], [0, -.05, .545, .012, .012]], 1, 0, 36, 56, [0, 1, 0]);
+    oval(head, [0x38222b, 0x171323, 0x404550], 0, -.03, .54, .04, .032, .03, 6);
+    dot(head, 0xede8ec, -.012, -.016, .566, .006);
+    const jaw = group(head, 0, -.085, .17, '颌'); jaw.rotation.x = baby ? .04 : .1;
+    tube(jaw, [0xe9d8cc, 0xfff6ea, 0xfff6ea], [[0, 0, 0, .075, .03], [0, -.01, .16, .06, .026], [0, -.005, .3, .045, .022], [0, 0, .345, .01, .01]], 1, 0, 16, 20, [0, 1, 0]);
+    if (!baby) tube(jaw, [0x5a2430, 0x8a3a48], [[0, .02, .06, .04, .008], [0, .018, .2, .035, .008], [0, .02, .3, .01, .004]], 1, 6, 8, 10, [0, 1, 0]);
     const lids = [], ears = [];
     for (const s of [-1, 1]) {
       const face = group(head); face.scale.x = s;
-      const eye = group(face, .169, .017, .206, '眼'); eye.rotation.y = .677; eye.rotation.z = baby ? .12 : .34; eye.scale.y = baby ? .95 : .84;
+      const eye = group(face, .15, .078, .15, '眼'); eye.rotation.y = .95; eye.rotation.z = baby ? .2 : .45; eye.scale.set(baby ? .7 : .6, baby ? .62 : .46, baby ? .7 : .6);
       const lid = group(eye, 0, 0, 0, '眼睑'); lids.push(lid);
-      if (baby) lid.scale.setScalar(1.16);
+      
       oval(lid, 0x21172c, .008, 0, -.006, .095, .064, .03, 6, .05, 0, 32, 20);
       oval(lid, 0xfff1dc, 0, -.004, .003, .088, .054, .029, 5, 0, 0, 32, 18);
       oval(lid, [0xffe9a0, 0xf4a92e, 0x9a4f16, 0x2a1408], -.012, -.003, .022, .053, .054, .02, 4, 0, 0, 30, 22);
-      oval(lid, [0x1a0f14, 0x0b0810], -.016, .008, .036, .029, .04, .013, 6);
+      oval(lid, [0x1a0f14, 0x0b0810], -.016, .008, .036, baby ? .029 : .017, .046, .013, 6);
       dot(lid, white, -.034, .026, .046, .013);
       dot(lid, 0xfff0c0, .004, -.027, .042, .006);
       tube(lid, ink, [[-.093, -.012, .013, 0], [-.041, .035, .038, .009], [.025, .049, .034, .014], [.087, .038, .009, .014], [.14, .07, -.03, 0]], .78, 6);
       // 眼尾一抹赭红，眼上豆眉
       thread(eye, 0xb5562c, [[-.06, .07, .006], [-.0, .092, .017], [.075, .1, -.013], [.105, .118, -.03]], .011);
-      tube(face, [0x8a4a22, 0xc9813c, 0xe6b877], [[.166, -.044, .253, 0], [.211, -.049, .183, .009], [.271, -.007, .106, .007], [.283, .048, .052, 0]], .49, 2);
-      oval(face, [0xb5733a, 0xdca25c], .105, .168, .225, .03, .016, .014, 0, .25, .3, 12, 8);
-      if (!baby) tube(face, [0xf0e4cc, 0xfffdf4, 0xffffff], [[.05, -.172, .36, .013], [.053, -.215, .372, .01], [.053, -.255, .366, 0]], 1, 4, 6, 8);
+      tube(face, [0x8a4a22, 0xb5733a], [[.03, .12, .2, 0], [.08, .155, .175, .016], [.14, .165, .1, .014], [.17, .17, .03, 0]], .5, 0, 8, 14);
+      if (!baby) tube(face, [0xf0e4cc, 0xfffdf4, 0xffffff], [[.05, -.1, .43, .016], [.054, -.17, .44, .012], [.054, -.23, .432, 0]], 1, 4, 6, 8);
       // 立耳：比鹿耳短而宽，耳背狸色、耳尖深栗
-      const ear = group(face, .15, .17, -.1, '犬耳'); ear.userData.s = s;
-      ear.rotation.z = baby ? .95 : .82; ear.rotation.y = -.25;
+      const ear = group(face, .1, .16, -.09, '犬耳'); ear.userData.s = s;
+      ear.rotation.z = baby ? .95 : 1.12; ear.rotation.y = -.25; ear.scale.set(1.15, .8, 1);
       tube(ear, [0xfff6ea, 0xf0cc93, 0xdcaa6a, 0x7a4c2c, 0x3a2219], [[0, 0, 0, .05], [.09, .0, -.03, .125], [.2, .01, -.05, .135], [.3, .02, -.06, .08], [.37, .03, -.06, 0]], .5, 1, 24, 34);
       tube(ear, [0x7a4650, 0xd89a90, 0xf6c3ae, 0xc99a8c], [[.05, -.005, .03, 0], [.14, .0, .03, .085], [.22, .01, .015, .08], [.31, .02, -.02, 0]], .26, 1, 18, 30);
       for (let j = 0; j < 5; j++) { const u = j / 4; hair(ear, snow, [[.03, .04 - u * .08, .03, .01], [.09, .05 - u * .1, .05, .024], [.15, .05 - u * .1, .045, .022], [.2 + .03 * rand(), .05 - u * .1, .03, 0]], .6, s, 1); }
       ears.push(ear);
-      anim.push((t, dt, st) => { ear.rotation.x = .05 * Math.sin(t * 2.7 + .3 * s) + .16 * Math.pow(Math.max(0, Math.sin(t * 1.14 + s)), 24) - .5 * (st.hurt || 0) - .35 * (st.rest || 0); ear.rotation.z = (baby ? .95 : .82) - .25 * (st.flap || 0) - .3 * (st.hurt || 0); });
+      anim.push((t, dt, st) => { ear.rotation.x = .05 * Math.sin(t * 2.7 + .3 * s) + .16 * Math.pow(Math.max(0, Math.sin(t * 1.14 + s)), 24) - .5 * (st.hurt || 0) - .35 * (st.rest || 0); ear.rotation.z = (baby ? .95 : 1.12) - .25 * (st.flap || 0) - .3 * (st.hurt || 0); });
       // 腮毛：九缕，由颧骨向后下收拢
       for (let j = 0; j < 9; j++) {
         const u = j / 8;
@@ -298,11 +295,11 @@
     });
     if (!A.prepared) { const d = A.raw(trunk); for (let i = from; i < d.p.length / 3; i++) d.g[4 * i] *= 2.6; }
     // 额心金月（幼崽是一点星）、颈下的金月坠
-    if (baby) gem(head, 0, .13, .262, .022, [0x9b491d, 0xffc04a, 0xfff1a8]);
-    else tube(head, gold, Array.from({ length: 9 }, (_, i) => { const a = -2.6 + i / 8 * 3.7, w = Math.sin(i / 8 * Math.PI); return [Math.cos(a) * .066 + .008, .15 + Math.sin(a) * .066, .258 - .05 * Math.max(0, Math.sin(a)) - .018 * Math.abs(Math.cos(a)), .022 * w]; }), .45, 3, 8, 24);
-    if (!baby) { const ml = light(head, 0xfff0b0, .45, 2); ml.scale.setScalar(.2); ml.position.set(0, .16, .3); }
+    if (baby) gem(head, 0, .14, .19, .02, [0x9b491d, 0xffc04a, 0xfff1a8]);
+    else tube(head, gold, Array.from({ length: 9 }, (_, i) => { const a = -2.6 + i / 8 * 3.7, w = Math.sin(i / 8 * Math.PI); return [Math.cos(a) * .05 + .006, .15 + Math.sin(a) * .05, .19 - .07 * Math.max(0, Math.sin(a)), .017 * w]; }), .45, 3, 8, 24);
+    if (!baby) { const ml = light(head, 0xfff0b0, .45, 2); ml.scale.setScalar(.17); ml.position.set(0, .16, .24); }
     // 化形：口衔一团月光
-    if (high) { oval(head, 0xfff6c8, 0, -.21, .46, .05, .05, .05, 5, 0, 0, 14, 10); const mo = light(head, 0xfff0b0, .7, 1.6); mo.scale.setScalar(.3); mo.position.set(0, -.21, .5); }
+    if (high) { oval(head, 0xfff6c8, 0, -.1, .5, .05, .05, .05, 5, 0, 0, 14, 10); const mo = light(head, 0xfff0b0, .7, 1.6); mo.scale.setScalar(.34); mo.position.set(0, -.1, .56); }
     let pendant = null;
     if (!baby) {
       pendant = group(neck, 0, .36 * rise, .55, '月坠');
@@ -315,7 +312,7 @@
     const starMane = [0xfffaf2, 0xeafff8, 0x8fe6dc, 0x2fb7b4, 0xdffff8];
     if (!baby) for (let j = 0; j < (high ? 12 : 9); j++) {
       const u = j / (high ? 11 : 8), v = Math.min(1, u / .35), w2 = Math.max(0, (u - .35) / .65);
-      const y0 = u < .35 ? rise * .9 + .1 + (.3 - rise * .9 - .1) * v : .3 - .04 * w2, z0 = (u < .35 ? .6 - .22 * v : .38 - .86 * w2) * len, L2 = (high ? .56 : .4) * (1 - .4 * u);
+      const y0 = u < .35 ? rise * .9 + .1 + (.3 - rise * .9 - .1) * v : .3 - .04 * w2, z0 = (u < .35 ? .6 - .22 * v : .38 - .86 * w2) * len, L2 = (high ? .85 : .62) * (1 - .4 * u);
       for (const s of [-1, 1]) hair(trunk, starMane, [[s * .03, y0 - .05, z0, .02], [s * .07, y0 + .1, z0 - L2 * .3, .075], [s * .1, y0 + .13, z0 - L2 * .7, .06], [s * .12, y0 + .04 + .06 * rand(), z0 - L2, 0]], .6, s, 2);
     }
     // 环纹大尾：十二缕毛由尾根顺势翻卷，每缕同样的狸、栗相间，尾尖雪白
@@ -332,8 +329,8 @@
     // 化形：身后一弯金月
     if (high) {
       const moon = group(trunk, 0, .84, -.3, '金月'); moon.userData.fx = true;
-      tube(moon, [0xc9781e, 0xffc246, 0xfff1b0, 0xffc246, 0xc9781e], Array.from({ length: 13 }, (_, i) => { const a = -2.05 + i / 12 * 4.1, w = Math.sin(i / 12 * Math.PI); return [Math.cos(a) * .8, Math.sin(a) * .8, 0, .095 * Math.pow(w, .7)]; }), .28, 3, 14, 60);
-      const halo = light(moon, 0xffd27a, .35, 2.2); halo.scale.setScalar(1.7); halo.position.z = -.05;
+      tube(moon, [0xc9781e, 0xffc246, 0xfff1b0, 0xffc246, 0xc9781e], Array.from({ length: 13 }, (_, i) => { const a = -2.05 + i / 12 * 4.1, w = Math.sin(i / 12 * Math.PI); return [Math.cos(a) * 1.0, Math.sin(a) * 1.0, 0, .12 * Math.pow(w, .7)]; }), .28, 3, 14, 60);
+      const halo = light(moon, 0xffd27a, .35, 2.2); halo.scale.setScalar(2.1); halo.position.z = -.05;
       anim.push((t, dt, st) => { moon.rotation.z = .1 * Math.sin(t * .7); halo.material.opacity = .3 + .08 * Math.sin(t * 2) + .3 * (st.cast || 0); });
     }
     anim.push((t, dt, st) => {
@@ -345,6 +342,6 @@
       body.rotation.x = .1 * (st.strike || 0) - .06 * (st.cast || 0);
     });
     body.rotation.order = 'YXZ'; body.rotation.y = -.62;
-    return { yaw: body.rotation.y, head, lids, jaw, wings: ears, tail, mouth: [0, -.17, .43], top: [0, .34, 0], hand: [.1, h * .4, .75 * len], handOn: body };
+    return { yaw: body.rotation.y, head, lids, jaw, wings: ears, tail, mouth: [0, -.07, .5], top: [0, .27, 0], hand: [.1, h * .4, .75 * len], handOn: body };
   }
 })();
