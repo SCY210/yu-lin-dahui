@@ -231,9 +231,9 @@ export default function PetPractice(props:Props){
     {index>0&&<button type="button" className="ghost" onClick={promote}>调到首位</button>}
     <span>{battleElementLabel(pet.kind,battleRulesVersion,pet.practiceMyth)} · 气血 {petMaxHp(pet.kind,pet.stage,pet.level)}</span></div>
    <label>选择灵宠<select aria-label={slotName(slot)+'选择灵宠'} value={pet.practiceMyth?'trial/'+pet.kind:pet.kind} onChange={e=>pickKind(e.target.value)}>
-    {pets.length>0&&<optgroup label="复制我的灵宠和配招">{pets.map(p=><option key={p.id} value={'own/'+p.id}>{p.name||petInfo(p.kind)?.label} · {petInfo(p.kind)?.label} Lv.{p.level}</option>)}</optgroup>}
+    {pets.length>0&&<optgroup label="复制我的灵宠和配招">{pets.map(p=><option key={p.id} value={'own/'+p.id}>{p.name||petInfo(p.kind)?.label} · {petInfo(p.kind)?.label} · {battleElementLabel(p.kind)} Lv.{p.level}</option>)}</optgroup>}
     {side===1&&opponents.length>0&&<optgroup label="模拟守家灵宠（只复制种类、形态、等级）">
-     {opponents.map(p=><option key={p.playerId} value={'rival/'+p.playerId}>{p.name} · {petInfo(p.kind)?.label} · {petStageNames[p.stage]} Lv.{p.level}</option>)}
+     {opponents.map(p=><option key={p.playerId} value={'rival/'+p.playerId}>{p.name} · {petInfo(p.kind)?.label} · {battleElementLabel(p.kind as never)} · {petStageNames[p.stage]} Lv.{p.level}</option>)}
     </optgroup>}
     <optgroup label="山海试用">
      {practiceBeasts.map(p=><option key={p.id} value={'trial/'+p.id}>{p.label} · {p.element}系</option>)}
@@ -305,7 +305,7 @@ export default function PetPractice(props:Props){
   </div>
   <details className="practice-list"><summary>查看双方配招</summary>
    {teams.map((line,s)=>line.slice(0,size).map((p,i)=><div key={s+'-'+i}>
-    <b>{names[s]} {i+1} · {petInfo(p.kind)?.label} Lv.{p.level}</b>
+    <b>{names[s]} {i+1} · {petInfo(p.kind)?.label} · {battleElementLabel(p.kind as never)} Lv.{p.level}</b>
     <small>{practiceTrialOptions(p,studio).filter(m=>p.moves.includes(m.id)).map(m=>m.name+' Lv.'+(p.skills[m.id]??1)).join('、')||'待配招'}</small>
    </div>))}
   </details>

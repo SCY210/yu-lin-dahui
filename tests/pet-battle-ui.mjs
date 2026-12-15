@@ -196,7 +196,7 @@ try{
  assert.equal(renderer.toJSON(),null,'another tab is open: nothing shown');
  await act(()=>renderer.update(React.createElement(PetBattleSection,{data:data(battle()),open,run,busy:false,active:true})));
  assert.ok(page().includes('还能出征 1/5 次'),'the head says how many sorties are left');
- assert.ok(page().includes('碧玉麒麟 · 成年 Lv.3')&&page().includes('五行无克'),'fire against earth');
+ assert.ok(page().includes('碧玉麒麟 · 土系 · 成年 Lv.3')&&page().includes('五行无克'),'fire against earth');
  assert.ok(!page().includes('品阶低于你的'),'any stage may be challenged');
  assert.equal(button('重伤中').props.disabled,true);
  assert.equal(button('重伤后休养中').props.disabled,true,'knocked out and not yet back at 50%');
@@ -206,7 +206,7 @@ try{
  assert.ok(forms.at(-1).description.includes('赢了得到战意，还能回复上限 50% 的气血。输了扣 5 灵兽币。'),'the same stage and level: all of it, and what losing costs');
  // 阿C's carried pet is 重伤: another of theirs stands in, and says so
  {const card=name=>text(renderer.root.findAll(n=>n.type==='li'&&text(n).includes(name))[0]);
-  assert.ok(card('阿C').includes('青羽灵雀 · 幼崽 Lv.1')&&card('阿C').includes('替补守家'));assert.ok(!card('阿B').includes('替补守家'));}
+  assert.ok(card('阿C').includes('青羽灵雀 · 风系 · 幼崽 Lv.1')&&card('阿C').includes('替补守家'));assert.ok(!card('阿B').includes('替补守家'));}
  await act(()=>buttons().filter(b=>text(b)==='挑战')[1].props.onClick());
  assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{targetId:'C',petId:'p1'});assert.ok(forms.at(-1).description.includes('由它替补守家'));
  assert.ok(forms.at(-1).description.includes('你比对方高 1 阶，赢了击倒灵兽币、亲密和回血只有平常的 50%（回复上限 25% 的气血）。输了扣 5 灵兽币。'),'以大欺小 by stage is said before the fight; 2 levels higher takes nothing off (v61)');

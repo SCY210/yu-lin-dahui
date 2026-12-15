@@ -270,7 +270,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active,hub}:BattleProps
    <button type="button" aria-pressed={showing!=='practice'} onClick={()=>setPart('auto')}>自动斗法</button>{practiceTab}
   </div>
   {practice||<><WinWindowBadge rows={battle.rewards?.winWindows} fine={battle.rewards?.fine}/>{battle.banReason&&<p className="pet-note pb-why" role="status">{battle.banReason}，仍可使用练习模式。其他球友仍可挑战你，暂停期间不显示灵宠遇袭提醒。</p>}<div className="pb-head"><b>还没有能出征的灵宠</b>{news}</div><p className="pet-note">灵蛋破壳以后就能派它去和球友的灵宠斗法。先去球友的灵宠园逛逛吧。</p>
-  {battle.opponents.length>0&&<ul className="pb-opponents">{battle.opponents.map(o=><li key={o.playerId}><PetMark kind={o.kind} stage={o.stage} size="ring"/><div><b>{o.name}</b><small>{label(o.kind)} · {petStageNames[o.stage]} Lv.{o.level}{o.speed?' · 速度 '+speedText(o.speed):''}{o.standIn?' · 替补守家':''}</small></div>
+  {battle.opponents.length>0&&<ul className="pb-opponents">{battle.opponents.map(o=><li key={o.playerId}><PetMark kind={o.kind} stage={o.stage} size="ring"/><div><b>{o.name}</b><small>{label(o.kind)} · {battleElementLabel(o.kind as never)} · {petStageNames[o.stage]} Lv.{o.level}{o.speed?' · 速度 '+speedText(o.speed):''}{o.standIn?' · 替补守家':''}</small></div>
    <div className="pet-actions"><button type="button" className="ghost" onClick={()=>setVisit(o.playerId)}>光顾</button></div></li>)}</ul>}
   {garden}</>}
  </section>:null;
@@ -337,13 +337,13 @@ function BattleSection({data,battle,open,run,busy,viewId,active,hub}:BattleProps
    </div>
    {team&&<p className="pb-team-note">团体战：派 2–3 只轮流上场，对方也派同样只数；只算 1 次出征。在奖励时段开场，赢了按击倒只数减自己倒下的只数给灵兽币。</p>}
    {view==='list'?<ul className="pb-opponents">{listed.map(o=>
-    <li key={o.playerId}><PetMark kind={o.kind} stage={o.stage} size="ring"/><div><b>{o.name}</b><small>{label(o.kind)} · {petStageNames[o.stage]} Lv.{o.level}{o.speed?' · 速度 '+speedText(o.speed):''}{o.standIn?' · 替补守家':''}{mine?` · ${relation(mine.kind,o.kind)}`:''}</small><HpBar hp={o.hp} max={o.max} small/>{showLineup&&<FoeLineup o={o}/>}</div>
+    <li key={o.playerId}><PetMark kind={o.kind} stage={o.stage} size="ring"/><div><b>{o.name}</b><small>{label(o.kind)} · {battleElementLabel(o.kind as never)} · {petStageNames[o.stage]} Lv.{o.level}{o.speed?' · 速度 '+speedText(o.speed):''}{o.standIn?' · 替补守家':''}{mine?` · ${relation(mine.kind,o.kind)}`:''}</small><HpBar hp={o.hp} max={o.max} small/>{showLineup&&<FoeLineup o={o}/>}</div>
      <div className="pet-actions"><button type="button" className="ghost" onClick={()=>setVisit(o.playerId)}>光顾</button>{goButton(o,'')}</div></li>)}</ul>
    :<ul className={'pb-foes'+(team?' team':'')}>{listed.map(o=>{
    const off=offReason(o),f=mine?elementFactor(mine.kind as never,o.kind as never):1;
    return <li key={o.playerId} className={off?'off':''}>
     <button type="button" className="pb-foe-visit" onClick={()=>setVisit(o.playerId)}>光顾</button>
-    <PetMark kind={o.kind} stage={o.stage} size="entry"/><b>{o.name}</b><small>{label(o.kind)} · {petStageNames[o.stage]} Lv.{o.level}</small>
+    <PetMark kind={o.kind} stage={o.stage} size="entry"/><b>{o.name}</b><small>{label(o.kind)} · {battleElementLabel(o.kind as never)} · {petStageNames[o.stage]} Lv.{o.level}</small>
     {o.speed!==undefined&&<small className="pet-speed">速度 {speedText(o.speed)}</small>}
     <div className="pb-tags">{mine&&<em className={f>1?'up':f<1?'down':''}>{relation(mine.kind,o.kind)}</em>}{o.standIn&&<em>替补守家</em>}</div>
     <HpBar hp={o.hp} max={o.max} small/>

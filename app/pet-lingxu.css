@@ -99,6 +99,7 @@
 .lx-pet-who{flex:1;display:grid;gap:2px;min-width:0}
 .lx-pet-who small{font-size:12px;color:#d9cba6}
 .lx-pet-who b{display:flex;gap:8px;align-items:baseline;font-size:17px;color:#fff6dc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lx-pet-who .lx-el{font-style:normal;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;color:#fff6dc;background:#ffffff1a;border:1px solid #e2b55266}
 .lx-pet-who em{font-style:normal;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;color:#3a2606;background:linear-gradient(180deg,#f7d983,#dba236)}
 .lx-pet-swap{flex:none;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:700;color:#ffe7a6;border:1px solid #e2b55299;background:#ffffff0d}
 .lx-pet-swap::after{content:' ▾'}

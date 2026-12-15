@@ -50,7 +50,7 @@ try{
  // a roll moves as far as the server's die says and opens only the tile it lands on
  script=[0.5];
  const first=await roll();
- assert.equal(first.last.roll,4);assert.equal(first.pos,first.last.to);assert.equal(first.dice,4);
+ assert.equal(first.last.roll,4);assert.equal(first.pos,first.last.to);assert.equal(first.dice,4+(first.last.dice??0),'one die spent; a 机缘 tile on the random board hands one back');
  assert.equal(first.tiles.filter(t=>t!==null).length,2+(first.last.to!==4?1:0),'landing, and the spot a portal or trap moved it to');
  assert.equal(first.tiles[4],board[4]);
  // the same request again: nothing more happens

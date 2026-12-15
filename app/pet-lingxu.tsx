@@ -1,6 +1,7 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {PetMark} from './pet-mark';
+import {battleElementLabel} from '../lib/domain/pet-battle-rules';
 import {GameIcon} from './game-icons';
 import {camera,useWidth} from './board-camera';
 import {lingxuEnd,lingxuRegions,offerName,regionOf,tileInfo,type LingxuEvent,type LingxuRules,type LingxuStatus,type TileKind} from '../lib/domain/lingxu';
@@ -126,10 +127,10 @@ export default function PetLingxu({actor}:{actor?:string}){
   </div>
   {st.pets.length>0?<label className={'lx-pet'+(busy||play?' off':'')}>
    <span className="lx-pet-face">{pet?<PetMark kind={pet.kind} stage={pet.stage} size="ring"/>:<i>?</i>}</span>
-   <span className="lx-pet-who"><small>带着出发 · 遇到妖兽替你出战</small><b>{pet?<>{pet.name}<em>Lv.{pet.level}</em></>:'选一只灵宠'}</b></span>
+   <span className="lx-pet-who"><small>带着出发 · 遇到妖兽替你出战</small><b>{pet?<>{pet.name}<i className="lx-el">{battleElementLabel(pet.kind as never)}</i><em>Lv.{pet.level}</em></>:'选一只灵宠'}</b></span>
    {st.pets.length>1&&<span className="lx-pet-swap" aria-hidden="true">换一只</span>}
    <select aria-label="带哪只灵宠" value={st.petId??''} disabled={busy||!!play} onChange={e=>void choose(e.target.value)}>
-    {st.pets.map(x=><option key={x.id} value={x.id}>{x.name} · Lv.{x.level}</option>)}</select></label>
+    {st.pets.map(x=><option key={x.id} value={x.id}>{x.name} · {battleElementLabel(x.kind as never)} · Lv.{x.level}</option>)}</select></label>
    :<small className="lx-note">没有破壳的灵宠：遇到妖兽会绕开，打不到它的奖励。</small>}
   {buying>0&&<div className="lx-buy" role="group" aria-label="买寻灵骰">
    <button type="button" className="ghost" aria-label="少买一个" disabled={buying<=1} onClick={()=>setBuying(buying-1)}>−</button>
@@ -160,9 +161,9 @@ function EventCard({ev,actor,offer,balance,busy,onDeal,onClose}:{ev:LingxuEvent;
    <h3>{ev.bought?'成交':info.name}</h3>
    {ev.roll&&<small className="lx-card-roll">掷出 {ev.roll} 点</small>}
    {f&&<div className={'lx-fight'+(f.won?' won':' lost')}>
-    <span><PetMark kind={f.mine.kind} stage={f.mine.stage} size="ring"/><b>{f.mine.name}</b><small>Lv.{f.mine.level}</small></span>
+    <span><PetMark kind={f.mine.kind} stage={f.mine.stage} size="ring"/><b>{f.mine.name}</b><small>{battleElementLabel(f.mine.kind as never)} · Lv.{f.mine.level}</small></span>
     <em>{f.won?'胜':'负'}</em>
-    <span><PetMark kind={f.foe.kind} stage={f.foe.stage} size="ring"/><b>{f.foe.name}</b><small>Lv.{f.foe.level}</small></span>
+    <span><PetMark kind={f.foe.kind} stage={f.foe.stage} size="ring"/><b>{f.foe.name}</b><small>{battleElementLabel(f.foe.kind as never)} · Lv.{f.foe.level}</small></span>
    </div>}
    <p>{ev.text}</p>
    <div className="lx-gains">

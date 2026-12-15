@@ -3,7 +3,7 @@ import {useState} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
-import {petMaxHp,type FightStage} from '../lib/domain/pet-battle-rules';
+import {battleElementLabel,petMaxHp,type FightStage} from '../lib/domain/pet-battle-rules';
 import {botLevel,botLook,botRefreshMs,botTierInfo,botTiers} from '../lib/domain/pet-bots';
 import {botHintSeen,rememberBotHint} from '../lib/client/feature-tour';
 import {PetMark} from './pet-mark';
@@ -38,7 +38,7 @@ export function BotBlock({battle,mine,why,open,run,busy,accountId}:{battle:Battl
   {mine?<ul className="pbot-list">{foes.map(f=><li key={f.tier} className={'pbot-'+f.tier}>
    <em className="pbot-tier">{botTierInfo[f.tier].name}</em>
    <PetMark kind={f.kind} stage={mine.stage} size="entry"/>
-   <b title={f.name}>{label(f.kind)}</b><small>{petStageNames[mine.stage]} Lv.{f.level}</small>
+   <b title={f.name}>{label(f.kind)}</b><small>{battleElementLabel(f.kind as never)} · {petStageNames[mine.stage]} Lv.{f.level}</small>
    <small>气血 {f.max}</small>
    <div className="pbot-stake"><span className="up">赢 +{f.win}</span><span className="down">输 −{f.fine}</span></div>
    <button type="button" className="secondary pb-foe-go" disabled={busy||!!why} onClick={()=>ask(f)}>挑战</button>

@@ -7,7 +7,7 @@ import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {battleElementAt} from '../lib/domain/pet-trial';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
-import {petArts,petDefense,sortieShare,type ArtId} from '../lib/domain/pet-battle-rules';
+import {battleElementLabel,petArts,petDefense,sortieShare,type ArtId} from '../lib/domain/pet-battle-rules';
 import {hitNotice} from '../lib/client/pet-hit';
 import {leadRanks,raidBossKit,raidEnrage,rageOf,raidProject,raidTeamLimit,raidRulesVersion,raidStepMs,timelineOf,type RaidGo,type RaidStep} from '../lib/domain/pet-raid-rules';
 import {madridDateTime} from '../lib/time-planning';
@@ -126,7 +126,7 @@ export function RaidBlock({data,battle,open,run,busy}:{data:ClubData;battle:Batt
   {jy?<><JiuyingTrack raid={r}/><JiuyingBoss raid={r} hp={proj.hp} now={now} fell={!!proj.fell}/>{!r.wonAt&&!r.stoppedAt&&<><JiuyingFeatured raid={r} now={now}/><JiuyingTide raid={r} now={now}/></>}</>:
   <ol className="raid-stages">{r.bosses.map((b,i)=>{const hp=i===r.stage?proj.hp:b.hp,down=b.down||i===r.stage&&!!proj.fell;
    return <li key={i} className={down?'down':i===r.stage&&r.on?'now':''}>
-   <PetMark kind={b.kind} stage="ascend" size="ring"/><div><b>{b.name}</b><small>{b.role} Lv.{b.level}{b.guard!==1?` · 防御 ×${b.guard}`:''}{b.aoe?' · 群攻':''}{b.role==='首领'?' · 带三护法':''}{(raidBossKit[b.kind as keyof typeof raidBossKit]?.arts??[]).map(x=>` · ${petArts[x as ArtId].name}`).join('')}</small>
+   <PetMark kind={b.kind} stage="ascend" size="ring"/><div><b>{b.name}</b><small>{b.role} · {battleElementLabel(b.kind as never)} Lv.{b.level}{b.guard!==1?` · 防御 ×${b.guard}`:''}{b.aoe?' · 群攻':''}{b.role==='首领'?' · 带三护法':''}{(raidBossKit[b.kind as keyof typeof raidBossKit]?.arts??[]).map(x=>` · ${petArts[x as ArtId].name}`).join('')}</small>
     {b.endless?<small>射日：没有血条，比伤害打到活动结束</small>:<><div className="raid-hp"><i style={{width:Math.max(0,Math.min(100,hp/b.max*100))+'%'}}/></div><small>{down?`已被打倒${b.downByName?`（最后一击：${b.downByName}）`:''}`:`${count(hp)} / ${count(b.max)}`}</small></>}
     {b.role==='首领'&&!down&&r.escorts.length>0&&<small>{escortLine(r,i===r.stage?proj.escorts:undefined)}</small>}</div></li>})}</ol>}
   {r.live.length>0&&<p className="pet-note raid-now">正在打：{r.live.map(x=>x.name).join('、')}</p>}
@@ -174,7 +174,7 @@ function Attack({data,battle,raid:r,open,busy,now}:{data:ClubData;battle:BattleV
   {r.jiuying&&<EdgeEstimate raid={r} team={pets.filter(p=>team.includes(p.id))}/>}
   <ul className="raid-team">{pets.map(p=>{const v=battle.pets[p.id],no=why(p.id);return <li key={p.id} className={no?'off':''}>
    <label><input type="checkbox" checked={!no&&team.includes(p.id)} disabled={all||!!no||!picked.includes(p.id)&&chosen.length>=raidTeamLimit} onChange={()=>toggle(p.id)}/><PetMark kind={p.kind} stage={p.stage} size="ring"/>
-    <span><b>{p.name||label(p.kind)}</b><small>{petStageNames[p.stage]} Lv.{p.level} · 气血 {v.hp}/{v.max} · {petSpeedLabel(p,undefined,{raid:true})}{no?` · ${no}`:''}</small>
+    <span><b>{p.name||label(p.kind)}</b><small>{battleElementLabel(p.kind as never)} · {petStageNames[p.stage]} Lv.{p.level} · 气血 {v.hp}/{v.max} · {petSpeedLabel(p,undefined,{raid:true})}{no?` · ${no}`:''}</small>
      {p.kind==='pearlcat'&&<small>首领战伤害 +30%{p.stage==='ascend'?' · 每段直击受伤后 40% 回爪':''}</small>}</span></label></li>})}</ul>
   <div className="pet-actions">
    {!all&&fit.length>1&&<button type="button" className="ghost" onClick={()=>setPicked(chosen.length===full.length?[]:full)}>{chosen.length===full.length?'全不选':fit.length>raidTeamLimit?`选满 ${raidTeamLimit} 只`:'全选'}</button>}

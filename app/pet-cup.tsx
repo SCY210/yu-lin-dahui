@@ -5,6 +5,7 @@ import type {CardContext} from './match-card';
 import {epoch} from './form-fields';
 import {madridDateTime} from '../lib/time-planning';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
+import {battleElementLabel} from '../lib/domain/pet-battle-rules';
 import {fieldIds,fields,type FieldId} from '../lib/domain/pet-fields';
 import {realmItems,realmRules,type RealmAction,type RealmItem} from '../lib/domain/pet-cup-realm';
 import {RealmStage,type StageEvent,type StagePet,type StageState} from './pet-cup-realm-stage';
@@ -151,7 +152,7 @@ function PetPicker({choices,initial,min=3,max=6,lock,action,label,run,busy}:{cho
  const same=picked.join()===initial.join();
  return <div className="pc-picker">
   <ul>{shown.map(p=>{const at=picked.indexOf(p.id);return <li key={p.id}><button type="button" disabled={!p.ok} className={at>=0?'primary':'ghost'} aria-pressed={at>=0} onClick={()=>toggle(p.id)}>
-   {p.kind&&p.stage&&<PetMark kind={p.kind} stage={p.stage} size="ring"/>}<span><b>{at>=0?`${at+1}. `:''}{petName(p)}</b><small>{p.stage?petStageNames[p.stage]:''} Lv.{p.level}{p.ok?'':' · 现在不能参赛'}</small></span></button></li>})}</ul>
+   {p.kind&&p.stage&&<PetMark kind={p.kind} stage={p.stage} size="ring"/>}<span><b>{at>=0?`${at+1}. `:''}{petName(p)}</b><small>{p.kind?battleElementLabel(p.kind as never)+' · ':''}{p.stage?petStageNames[p.stage]:''} Lv.{p.level}{p.ok?'':' · 现在不能参赛'}</small></span></button></li>})}</ul>
   <button type="button" className="primary" disabled={busy||picked.length<min||picked.length>max||same} onClick={()=>void run(action,{pets:picked})}>{label}（已选 {picked.length} 只）</button>
  </div>;
 }
@@ -356,7 +357,7 @@ function GamePanel({cup:c,m,g,side,run,busy,now,account}:{cup:Cup;m:Match;g:Game
 function OrderPicker({cup:c,m,g,run,busy}:{cup:Cup;m:Match;g:Game;run:Run;busy:boolean}){
  const lineup=c.myLineup??[],[order,setOrder]=useState(()=>lineup.map(p=>p.id));
  const move=(i:number,d:number)=>setOrder(x=>{const y=[...x],j=i+d;if(j<0||j>=y.length)return x;[y[i],y[j]]=[y[j],y[i]];return y});
- return <div className="pc-team"><ol>{order.map((x,i)=>{const p=lineup.find(y=>y.id===x)!;return <li key={x}><span>{p.kind&&p.stage&&<PetMark kind={p.kind} stage={p.stage} size="name"/>}{petName(p)}<small>{petInfo(p.kind)?.name} Lv.{p.level}</small></span>
+ return <div className="pc-team"><ol>{order.map((x,i)=>{const p=lineup.find(y=>y.id===x)!;return <li key={x}><span>{p.kind&&p.stage&&<PetMark kind={p.kind} stage={p.stage} size="name"/>}{petName(p)}<small>{petInfo(p.kind)?.name}{p.kind?' · '+battleElementLabel(p.kind as never):''} Lv.{p.level}</small></span>
   <button type="button" className="ghost" aria-label="往前" onClick={()=>move(i,-1)}>↑</button><button type="button" className="ghost" aria-label="往后" onClick={()=>move(i,1)}>↓</button></li>})}</ol>
   <button type="button" className="primary" disabled={busy} onClick={()=>void run('petCupOrder',{matchId:m.id,n:g.n,pets:order})}>就这个顺序</button></div>;
 }
