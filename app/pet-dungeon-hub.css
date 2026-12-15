@@ -24,6 +24,7 @@ dialog.pet-hub-screen{
 .pet-hub-list>[data-dungeon=daily]{--tint:#975684}
 .pet-hub-list>[data-dungeon=weekly]{--tint:#4475ae}
 .pet-hub-list>[data-dungeon=tarn]{--tint:#258376}
+.pet-hub-list>[data-dungeon=lingxu]{--tint:#8a6a1f}
 .pet-hub-list>button:disabled{opacity:.68;cursor:default}
 .pet-hub-list>button:is(:focus-visible,:enabled:hover){outline:2px solid color-mix(in srgb,var(--tint) 70%,currentColor);outline-offset:1px}
 .pet-hub-list svg{

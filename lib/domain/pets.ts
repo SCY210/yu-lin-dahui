@@ -193,6 +193,11 @@ export function storageClock(s:State,p:Player,now:number):StorageClock{
 export function newPet(kind:PetKind,source:PetRecord['source'],now:number,extra:Partial<PetRecord>={}):PetRecord{return {id:crypto.randomUUID(),kind,at:now,source,affinity:0,...(now>=petHundredLevelSince?{levelBaseline:{version:1 as const,at:now,affinity:0,offset:0}}:{}),...extra}}
 /** Put an egg straight into the nest when the nest is empty. */
 function nestIfEmpty(h:PetHolding,pet:PetRecord,now:number){if(pet.storage!=='waiting'&&!pet.hatchedAt&&!h.nest){h.nest=pet.id;pet.nestAt=now}}
+/** 灵墟寻宝宝库里捡到的灵蛋（lib/domain/lingxu-play.ts）：和抽到的蛋一样进仓库；仓库或背包满了不给，返回 null 由调用方改发灵兽币。 */
+export function grantEgg(s:State,p:Player,kind:PetKind,now:number){
+ const h=holding(p);try{roomFor(h)}catch{return null}
+ const pet=newPet(kind,'draw',now);receivePet(h,pet,storageClock(s,p,now));nestIfEmpty(h,pet,now);return pet;
+}
 
 /** 领取灵蛋：每人一次，服务器从随机池里抽一只，抽中结果记下，不能重抽。 */
 export function petClaim(s:State,a:Account,input:unknown,now:number,random:()=>number=Math.random){

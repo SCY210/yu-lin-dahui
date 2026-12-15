@@ -36,7 +36,7 @@ const play=async line=>{
 };
 try{
  await act(async()=>{ui=create(scene(2972))});
- assert.deepEqual(ui.root.findAllByType('button').map(b=>b.props['aria-label']).filter(Boolean),['剧情 · 失名夜','暮羽异闻','每周山海试炼','落羽潭']);
+ assert.deepEqual(ui.root.findAllByType('button').map(b=>b.props['aria-label']).filter(Boolean),['剧情 · 失名夜','暮羽异闻','每周山海试炼','落羽潭','灵墟寻宝']);
  assert.deepEqual(calls,[]);await click('每周山海试炼');
  const guide=ui.root.findByProps({className:'pet-playbook'});
  assert.equal(guide.type,'details');assert.ok(!guide.props.open);assert.ok(!guide.props.onToggle);
