@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {PetMark} from './pet-mark';
 import {GameIcon} from './game-icons';
+import {camera,useWidth} from './board-camera';
 import {assetsOf,board,buildCostOf,fullGroup,growOptions,levelNames,rentOf,rules as gameRules,skills,type Act,type El,type Game} from '../lib/domain/lingyuan';
 import type {LingyuanRules} from '../lib/domain/lingyuan-tickets';
 import './pet-lingyuan.css';
@@ -171,23 +172,7 @@ function useShownPositions(game:Game){
  return shown;
 }
 
-/** 镜头：棋盘按视口宽度的 1.6 倍画，格子够大；跟着正在走的棋子平移，「看全图」时缩回一屏 */
 const zoom=1.6;
-function useWidth(){
- const ref=useRef<HTMLDivElement|null>(null),[w,setW]=useState(340);
- useEffect(()=>{
-  const el=ref.current;if(!el||typeof ResizeObserver==='undefined')return;
-  const ro=new ResizeObserver(([e])=>{const x=Math.round(e.contentRect.width);if(x>0)setW(x)});ro.observe(el);return ()=>ro.disconnect();
- },[]);
- return [ref,w] as const;
-}
-function camera(tile:number,w:number,h:number,whole:boolean){
- const size=Math.round(w*zoom);
- if(whole){const s=Math.min(w,h)/size;return {size,s,x:(w-size*s)/2,y:(h-size*s)/2}}
- // 四周留半格边，后仰之后靠边的格子也不会被切掉
- const {row,col}=cellOf(tile),cx=(col-.5)/9*size,cy=(row-.5)/9*size,pad=size/18,clamp=(v:number,min:number)=>Math.min(pad,Math.max(min-pad,v));
- return {size,s:1,x:clamp(w/2-cx,w-size),y:clamp(h/2-cy,h-size)};
-}
 const tileNote:Record<string,string>={start:`经过领 ${gameRules.pass} 灵石，还能给自己一块灵地加盖`,chance:'抽一张机缘',tax:`交 ${gameRules.tax} 灵石进灵泉`,vein:`得 ${gameRules.vein} 灵石`,
  jail:`被押进来要掷出对子、交 ${gameRules.bail} 保释或等三回合`,spring:'领走灵泉里所有灵石',doom:'直接押去羁押所'};
 
@@ -204,7 +189,7 @@ function Match({view,game:g,skew,send,leave,bubbles}:{view:RoomView;game:Game;sk
  // 镜头跟着正在跳的棋子，没人在跳就看轮到的人
  const moving=g.seats.findIndex((x,k)=>!x.out&&shown[k]!==undefined&&shown[k]!==x.pos);
  const focus=moving>=0?shown[moving]:(shown[g.turn]??s.pos);
- const h=Math.round(w*.96),cam=camera(focus,w,h,whole||grow.length>0||g.phase==='over');
+ const h=Math.round(w*.96),cam=camera(cellOf(focus),9,w,h,zoom,whole||grow.length>0||g.phase==='over');
  const seat=(i:number)=>{const p=g.seats[i];if(!p)return null;const b=bubbles.filter(x=>x.playerId===p.playerId).at(-1);
   return <li key={i} className={(i===g.turn&&g.phase!=='over'?'turn ':'')+(p.out?'out':'')} style={{'--seat':seatColor(i)} as React.CSSProperties}>
    <span className="ly-avatar">{p.pet?<PetMark kind={p.pet.kind} stage={p.pet.stage} size="ring"/>:<i className="ly-face">{p.name.slice(0,1)}</i>}

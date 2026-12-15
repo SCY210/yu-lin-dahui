@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {PetMark} from './pet-mark';
 import {GameIcon} from './game-icons';
+import {camera,useWidth} from './board-camera';
 import {lingxuEnd,lingxuRegions,offerName,regionOf,tileInfo,type LingxuEvent,type LingxuRules,type LingxuStatus,type TileKind} from '../lib/domain/lingxu';
 import './pet-lingxu.css';
 
@@ -9,7 +10,7 @@ import './pet-lingxu.css';
  * 这里只按回来的结果一格一格播。第一次进来有三页引导，第一次碰到每种格子在结果卡里多一句提示，随时能看「规则」。 */
 const url='/api/pet-lingxu';
 const count=(n:number)=>new Intl.NumberFormat('zh-CN').format(n);
-const cols=6;
+const cols=6,zoom=1.5;
 /** 蛇形：第一行从左到右，第二行从右到左…… */
 const cell=(i:number)=>{const row=Math.floor(i/cols),col=i%cols;return {gridRow:row+1,gridColumn:(row%2?cols-col:col+1)}};
 const introKey=(a:string)=>'yulin-hint:lingxu-intro-1:'+a,kindKey=(a:string,k:string)=>'yulin-hint:lingxu-'+k+'-1:'+a;
@@ -35,6 +36,7 @@ export default function PetLingxu({actor}:{actor?:string}){
  const [play,setPlay]=useState<{ev:LingxuEvent;at:number;tiles:LingxuStatus['tiles']}|null>(null),[card,setCard]=useState<LingxuEvent|null>(null);
  const [face,setFace]=useState(1),[rolling,setRolling]=useState(false),[buying,setBuying]=useState(0),[panel,setPanel]=useState<'rules'|'log'|'edit'|null>(null);
  const [intro,setIntro]=useState(()=>!!actor&&!seen(introKey(actor)));
+ const [whole,setWhole]=useState(false),[viewRef,w]=useWidth();
  const timers=useRef<ReturnType<typeof setTimeout>[]>([]);
  useEffect(()=>()=>timers.current.forEach(clearTimeout),[]);
  const refresh=useCallback(async()=>{try{setSt(await call());setError('')}catch(e){setError((e as Error).message)}},[]);
@@ -80,6 +82,8 @@ export default function PetLingxu({actor}:{actor?:string}){
  };
  const pet=st.pets.find(x=>x.id===st.petId),region=regionOf(pos),left=Math.max(0,st.rules.buyPerDay-st.bought);
  const canRoll=!busy&&!play&&st.dice>0;
+ const recent=play?null:st.log[0]??null;
+ const h=Math.round(w*.9),at=cell(pos),cam=camera({row:at.gridRow,col:at.gridColumn},cols,w,h,zoom,whole);
  return <div className="lx" data-region={lingxuRegions.indexOf(region)}>
   <header className="lx-head">
    <div className="lx-stat dice"><GameIcon name="dice"/><span><b>{st.dice}</b><small>寻灵骰</small></span></div>
@@ -96,28 +100,37 @@ export default function PetLingxu({actor}:{actor?:string}){
   {panel==='edit'&&<EditRules rules={st.rules} busy={busy} onSave={async rules=>{const next=await send({action:'rules',rules});if(next){setSt(next);setPanel(null)}}}/>}
   {error&&<p className="lx-error" role="alert">{error}</p>}
 
-  <div className="lx-board" role="list" aria-label={`灵墟棋盘，你在第 ${pos+1} 格`}>
-   {lingxuRegions.map((r,k)=><div key={r.name} className="lx-band" data-region={k} style={{gridRow:`${k*2+1} / span 2`}} aria-hidden="true"/>)}
-   {tiles.map((_,i)=>{const t=shown(i),here=i===pos,reg=lingxuRegions.indexOf(regionOf(i));
-    return <div role="listitem" key={i} className={'lx-tile'+(t?' open':'')+(here?' here':'')+(i===lingxuEnd?' vault':'')} data-kind={t??undefined} data-region={reg} style={cell(i)}
-     aria-label={`第 ${i+1} 格：${t?tileInfo[t].name:'还没翻开'}${here?'，棋子在这里':''}`}>
-     {t||i===lingxuEnd?<><GameIcon name={t??'end'}/><span className="lx-name">{tileInfo[t??'end'].seal}</span></>:<span className="lx-num">{i+1}</span>}
-     {here&&<span className={'lx-token'+(play?' moving':'')}>{pet?<PetMark kind={pet.kind} stage={pet.stage} size="ring"/>:<i>你</i>}</span>}
-    </div>})}
+  {recent&&<p className="lx-ticker" data-kind={recent.kind} key={recent.id}><span className="lx-seal"><GameIcon name={recent.kind}/></span><span>{recent.roll?`掷出 ${recent.roll}：`:''}{recent.text}</span></p>}
+  <div className="lx-view" ref={viewRef} style={{height:h}}>
+   <div className="lx-tilt">
+    <div className="lx-board" role="list" aria-label={`灵墟棋盘，你在第 ${pos+1} 格`} style={{width:cam.size,height:cam.size,'--t':`${cam.size/cols}px`,transform:`translate(${cam.x}px,${cam.y}px) scale(${cam.s})`} as React.CSSProperties}>
+     {lingxuRegions.map((r,k)=><div key={r.name} className="lx-band" data-region={k} style={{gridRow:`${k*2+1} / span 2`}} aria-hidden="true"/>)}
+     {tiles.map((_,i)=>{const t=shown(i),here=i===pos,reg=lingxuRegions.indexOf(regionOf(i));
+      return <div role="listitem" key={i} className={'lx-tile'+(t?' open':'')+(here?' here':'')+(i===lingxuEnd?' vault':'')} data-kind={t??undefined} data-region={reg} style={cell(i)}
+       aria-label={`第 ${i+1} 格：${t?tileInfo[t].name:'还没翻开'}${here?'，棋子在这里':''}`}>
+       {t||i===lingxuEnd?<><GameIcon name={t??'end'}/><span className="lx-name">{tileInfo[t??'end'].name.slice(0,2)}</span></>:<span className="lx-num">{i+1}</span>}
+       {here&&<span className={'lx-token'+(play?' moving':'')}>{pet?<PetMark kind={pet.kind} stage={pet.stage} size="ring"/>:<i>你</i>}</span>}
+      </div>})}
+    </div>
+   </div>
+   <span className="lx-region">{region.name}{region.mult>1?` · 奖励×${region.mult}`:''}</span>
+   <button type="button" className="lx-whole" onClick={()=>setWhole(!whole)}>{whole?'跟随棋子':'看全图'}</button>
   </div>
 
   <div className="lx-dock">
    <Die face={face} rolling={rolling}/>
    <button type="button" className="primary lx-roll" disabled={!canRoll} onClick={()=>void roll()}>
-    {st.dice?`掷寻灵骰 · 还有 ${st.dice} 个`:'寻灵骰用完了'}
+    {st.dice?['掷寻灵骰',<small key="n"><i> · </i>还有 {st.dice} 个</small>]:'寻灵骰用完了'}
    </button>
-   <div className="lx-side">
-    {st.pets.length>0?<label className="lx-pet">带着<select value={st.petId??''} disabled={busy||!!play} onChange={e=>void choose(e.target.value)}>
-     {st.pets.map(x=><option key={x.id} value={x.id}>{x.name} · Lv.{x.level}</option>)}</select></label>
-     :<small className="lx-note">没有破壳的灵宠：遇到妖兽会绕开，打不到它的奖励。</small>}
-    {left>0?<button type="button" className="secondary" disabled={busy||!!play} onClick={()=>setBuying(buying?0:1)}>买骰子</button>:<small className="lx-note">今天的 {st.rules.buyPerDay} 个已买完</small>}
-   </div>
+   {left>0?<button type="button" className="secondary lx-buy-open" disabled={busy||!!play} onClick={()=>setBuying(buying?0:1)}>买骰子</button>:<small className="lx-note lx-sold">今天的 {st.rules.buyPerDay} 个已买完</small>}
   </div>
+  {st.pets.length>0?<label className={'lx-pet'+(busy||play?' off':'')}>
+   <span className="lx-pet-face">{pet?<PetMark kind={pet.kind} stage={pet.stage} size="ring"/>:<i>?</i>}</span>
+   <span className="lx-pet-who"><small>带着出发 · 遇到妖兽替你出战</small><b>{pet?<>{pet.name}<em>Lv.{pet.level}</em></>:'选一只灵宠'}</b></span>
+   {st.pets.length>1&&<span className="lx-pet-swap" aria-hidden="true">换一只</span>}
+   <select aria-label="带哪只灵宠" value={st.petId??''} disabled={busy||!!play} onChange={e=>void choose(e.target.value)}>
+    {st.pets.map(x=><option key={x.id} value={x.id}>{x.name} · Lv.{x.level}</option>)}</select></label>
+   :<small className="lx-note">没有破壳的灵宠：遇到妖兽会绕开，打不到它的奖励。</small>}
   {buying>0&&<div className="lx-buy" role="group" aria-label="买寻灵骰">
    <button type="button" className="ghost" aria-label="少买一个" disabled={buying<=1} onClick={()=>setBuying(buying-1)}>−</button>
    <b>{buying}</b>

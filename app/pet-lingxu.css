@@ -1,4 +1,5 @@
-/* 灵墟寻宝（app/pet-lingxu.tsx）：深色游戏面板配金边；六列蛇形棋盘，三段地方各垫一幅画；
+/* 灵墟寻宝（app/pet-lingxu.tsx）：深色游戏面板配金边；六列蛇形棋盘画得比屏幕大、略微后仰，镜头跟着棋子走（app/board-camera.ts），三段地方各垫一幅画；
+ * 上面一行最新收获，底部正中一个大骰子按钮；
  * 没翻开的格子是半透明玉牌，翻开后按事件换成有颜色的宝石格和图标（app/game-icons.tsx）。 */
 .lx{--lx-gold:#e2b552;--lx-gold-deep:#a8771c;--lx-night:#141a2a;--lx-cream:#f6ecd2;--lx-ink:color-mix(in srgb,currentColor 76%,transparent);
  --k:var(--lx-gold);display:grid;gap:16px;min-width:0}
@@ -27,51 +28,81 @@
 .lx-error{margin:0;color:var(--destructive,#b3261e)}
 .lx-note{color:var(--lx-ink);font-size:13px}
 
-/* 棋盘：金边框里三段画，从山门外的林间晨雾走进古墓，再到灵墟深处 */
-.lx-board{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(6,auto);
- gap:7px;padding:12px;border-radius:22px;background:var(--lx-night);border:2px solid #caa24c;
+/* 一行最新收获，紧贴在棋盘上方 */
+.lx-ticker{display:flex;gap:9px;align-items:center;margin:0;min-height:42px;padding:7px 12px 7px 8px;border-radius:14px;font-size:14px;font-weight:700;line-height:1.4;
+ color:#fff3d0;background:linear-gradient(180deg,#1d2335,#141a2a);border:1px solid color-mix(in srgb,var(--lx-gold) 30%,transparent);animation:lx-slide .3s ease}
+.lx-ticker .lx-seal{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:9px;color:#fff;
+ background:radial-gradient(circle at 30% 25%,color-mix(in srgb,var(--k) 45%,#fff),var(--k))}
+.lx-ticker .lx-seal .game-icon{width:19px;height:19px;--icon-fill:#ffffff38}
+
+/* 镜头：棋盘比屏幕大、略微后仰，跟着棋子平移；三段地方各垫一幅画 */
+.lx-view{position:relative;overflow:hidden;border-radius:22px;perspective:1100px;background:var(--lx-night);border:2px solid #caa24c;
  box-shadow:0 0 0 3px var(--lx-night),0 0 0 4px color-mix(in srgb,#caa24c 55%,transparent),0 14px 30px #0004}
-.lx-band{grid-column:1/-1;position:relative;z-index:-1;margin:-4px -12px;background:var(--lx-night) center/cover no-repeat}
-.lx-band[data-region="0"]{margin-top:-12px;background-image:linear-gradient(180deg,#0c111d55,#0c111daa),url(/lingchong/story/namefall-dawn.webp)}
+.lx-tilt{position:absolute;inset:0;transform:rotateX(12deg);transform-origin:50% 50%}
+.lx-board{position:absolute;left:0;top:0;box-sizing:border-box;isolation:isolate;overflow:hidden;transform-origin:0 0;transition:transform .55s cubic-bezier(.3,.8,.3,1);
+ display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(6,minmax(0,1fr));gap:calc(var(--t)*.1);padding:calc(var(--t)*.12);
+ border-radius:calc(var(--t)*.3);background:var(--lx-night)}
+.lx-band{grid-column:1/-1;position:relative;z-index:-1;margin:calc(var(--t)*-.05) calc(var(--t)*-.12);background:var(--lx-night) center/cover no-repeat}
+.lx-band[data-region="0"]{margin-top:calc(var(--t)*-.12);background-image:linear-gradient(180deg,#0c111d55,#0c111daa),url(/lingchong/story/namefall-dawn.webp)}
 .lx-band[data-region="1"]{background-image:linear-gradient(180deg,#0c111d88,#0c111daa),url(/lingchong/story/namefall-passage.webp)}
-.lx-band[data-region="2"]{margin-bottom:-12px;background-image:linear-gradient(180deg,#140c2288,#140c22cc),url(/lingchong/story/namefall-stele.webp)}
+.lx-band[data-region="2"]{margin-bottom:calc(var(--t)*-.12);background-image:linear-gradient(180deg,#140c2288,#140c22cc),url(/lingchong/story/namefall-stele.webp)}
 .lx-band+.lx-band{box-shadow:0 -1px 0 color-mix(in srgb,var(--lx-gold) 55%,transparent)}
 
-.lx-tile{position:relative;aspect-ratio:1;display:grid;place-items:center;min-width:0;border-radius:12px;color:var(--lx-cream);
+.lx-tile{position:relative;display:grid;place-items:center;min-width:0;min-height:0;border-radius:calc(var(--t)*.16);color:var(--lx-cream);
  background:linear-gradient(155deg,#ffffff38,#ffffff0e 60%);border:1px solid #ffffff4a;
- -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);box-shadow:inset 0 1px 0 #ffffff40,0 3px 8px #0005;transition:transform .2s ease}
+ -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);box-shadow:inset 0 1px 0 #ffffff40,0 4px 8px #0006;transition:transform .2s ease}
 .lx-tile:not(.open)::before{content:'';position:absolute;inset:27%;rotate:45deg;border-radius:4px;border:1px solid #ffffff30;background:#ffffff0c}
-.lx-num{position:relative;font-size:12px;font-weight:700;opacity:.7;text-shadow:0 1px 2px #0008}
-.lx-tile.open{border-color:color-mix(in srgb,var(--k) 55%,#fff);animation:lx-flip .45s ease both;
+.lx-num{position:relative;font-size:calc(var(--t)*.2);font-weight:700;opacity:.75;text-shadow:0 1px 2px #0008}
+.lx-tile.open{border-color:color-mix(in srgb,var(--k) 55%,#fff);animation:lx-flip .45s ease both;grid-template-rows:1fr auto;padding:calc(var(--t)*.08) 0;
  background:radial-gradient(circle at 30% 22%,color-mix(in srgb,var(--k) 45%,#fff),var(--k) 62%,color-mix(in srgb,var(--k) 70%,#000));
- box-shadow:inset 0 1px 0 #ffffff66,inset 0 -3px 0 #0003,0 3px 9px #0006}
-.lx-tile .game-icon{width:58%;height:58%;color:#fff;--icon-fill:#ffffff38;filter:drop-shadow(0 1px 1px #0006)}
-.lx-name{position:absolute;right:4px;bottom:2px;font-size:10px;font-weight:700;line-height:1;color:#fff;opacity:.85;text-shadow:0 1px 1px #0008}
-.lx-tile.vault:not(.open){border:2px solid #f0c75c;background:radial-gradient(circle at 50% 40%,#f6d57e88,#8a5d1288);animation:lx-glow 1.6s ease-in-out infinite alternate}
+ box-shadow:inset 0 1px 0 #ffffff66,inset 0 -3px 0 #0003,0 4px 9px #0006}
+.lx-tile .game-icon{width:calc(var(--t)*.46);height:calc(var(--t)*.46);color:#fff;--icon-fill:#ffffff38;filter:drop-shadow(0 1px 1px #0006)}
+.lx-name{font-size:calc(var(--t)*.17);font-weight:800;line-height:1;color:#fff;text-shadow:0 1px 2px #0009}
+.lx-tile.vault:not(.open){grid-template-rows:1fr auto;padding:calc(var(--t)*.08) 0;border:2px solid #f0c75c;background:radial-gradient(circle at 50% 40%,#f6d57e88,#8a5d1288);animation:lx-glow 1.6s ease-in-out infinite alternate}
 .lx-tile.vault .game-icon{color:#ffe7a6}
-.lx-tile.here{z-index:2;outline:2px solid #ffd96b;outline-offset:1px}
-.lx-token{position:absolute;right:-5px;bottom:-7px;display:grid;place-items:center;width:64%;aspect-ratio:1;border-radius:50%;overflow:hidden;
- background:radial-gradient(circle,#fffaf0,#f1e3be);border:2px solid #ffd96b;box-shadow:0 0 0 2px #2a1d06,0 0 14px 3px #ffd96b99;animation:lx-hop .23s ease}
+.lx-tile.here{z-index:2;outline:3px solid #ffd96b;outline-offset:1px}
+.lx-token{position:absolute;right:calc(var(--t)*-.1);bottom:calc(var(--t)*-.14);display:grid;place-items:center;width:62%;aspect-ratio:1;border-radius:50%;overflow:hidden;
+ background:radial-gradient(circle,#fffaf0,#f1e3be);border:2px solid #ffd96b;box-shadow:0 0 0 2px #2a1d06,0 0 16px 4px #ffd96b99;animation:lx-hop .23s ease}
 .lx-token .pet-mark{width:100%;height:100%;object-fit:contain}
-.lx-token i{font-style:normal;font-size:13px;font-weight:800;color:#5c4b2a}
+.lx-token i{font-style:normal;font-size:calc(var(--t)*.2);font-weight:800;color:#5c4b2a}
 .lx-token.moving{animation:lx-hop .23s ease infinite}
+.lx-region{position:absolute;left:10px;top:10px;z-index:3;padding:5px 12px;border-radius:999px;font-size:13px;font-weight:700;color:#ffe7a6;background:#0d1220cc;border:1px solid #e2b55299}
+.lx .lx-whole{position:absolute;right:10px;top:10px;z-index:3;min-height:34px;padding:0 13px;border-radius:999px;font-size:13px;background:#0d1220cc;color:#ffe7a6;border:1px solid #e2b55299}
 
-/* 骰子和掷骰按钮 */
-.lx-dock{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center}
+/* 底部：正中一个大骰子按钮，左边是骰子，右边买骰子 */
+.lx-dock{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center;justify-items:center;padding:12px;border-radius:20px;
+ background:linear-gradient(180deg,#1d2335,#141a2a);border:1px solid color-mix(in srgb,var(--lx-gold) 33%,transparent)}
 .lx-die{display:grid;place-items:center;width:58px;height:58px;border-radius:14px;
  background:linear-gradient(145deg,#fffdf6,#eadfc6);box-shadow:inset 0 -4px 0 #d6c59c,inset 0 2px 0 #fff,0 4px 0 #8a6a2c,0 9px 16px #0003}
 .lx-die-face{display:grid;grid-template-columns:repeat(3,9px);grid-template-rows:repeat(3,9px);gap:4px}
 .lx-die i{border-radius:50%}
 .lx-die i.on{background:radial-gradient(circle at 35% 30%,#ef6a55,#a8261a);box-shadow:inset 0 1px 1px #0004}
 .lx-die.rolling{animation:lx-roll .3s linear infinite}
-.lx .lx-roll{min-height:58px;border:0;border-radius:18px;font-size:18px;font-weight:800;letter-spacing:1px;color:#3a2606;
- background:linear-gradient(180deg,#f7d983,#dba236 55%,#c98a1d);box-shadow:inset 0 1px 0 #fff6,0 4px 0 #8f6212,0 10px 18px #b07a1a55;transition:transform .08s ease,box-shadow .08s ease}
-.lx .lx-roll:active:not(:disabled){transform:translateY(3px);box-shadow:inset 0 1px 0 #fff6,0 1px 0 #8f6212,0 4px 10px #b07a1a55}
-.lx .lx-roll:disabled{filter:grayscale(.85);opacity:.6;box-shadow:0 3px 0 #777}
-.lx-side{grid-column:1/-1;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-.lx-pet{display:flex;gap:6px;align-items:center;font-size:14px}
-.lx-pet select{min-height:40px;max-width:60vw;border-radius:10px}
-.lx-side button{min-height:40px}
+.lx .lx-roll{display:grid;place-content:center;gap:2px;font-size:19px;font-weight:900;letter-spacing:1px;line-height:1.2;width:108px;height:108px;padding:0;border:0;border-radius:50%;color:#3a2606;
+ background:radial-gradient(circle at 35% 30%,#fde9a8,#e0a93a 60%,#b9801a);box-shadow:inset 0 2px 0 #fff8,0 5px 0 #8f6212,0 0 0 6px #e2b55233,0 12px 22px #0006;
+ animation:lx-breathe 1.6s ease-in-out infinite;transition:translate .08s ease}
+.lx .lx-roll small{font-size:12px;font-weight:700;letter-spacing:0;color:#5c3b0a}
+.lx .lx-roll small i{display:none}
+.lx .lx-roll:active:not(:disabled){translate:0 3px;box-shadow:inset 0 2px 0 #fff8,0 2px 0 #8f6212,0 0 0 6px #e2b55233}
+.lx .lx-roll:disabled{filter:grayscale(.85);opacity:.6;animation:none;box-shadow:0 3px 0 #777}
+.lx .lx-roll:disabled{font-size:14px}
+.lx .lx-buy-open{min-height:44px;padding-inline:14px;border-radius:12px;background:#ffffff14;color:var(--lx-cream);border:1px solid #e2b55277}
+.lx-sold{color:#d9cba6;text-align:center}
+/* 带着出发的灵宠：头像卡，点整张卡换一只（原生下拉框盖在上面、透明） */
+.lx-pet{position:relative;display:flex;gap:12px;align-items:center;padding:9px 14px 9px 10px;border-radius:18px;color:var(--lx-cream);cursor:pointer;
+ background:linear-gradient(120deg,#2a2440,#161c2c 70%);border:1px solid color-mix(in srgb,var(--lx-gold) 40%,transparent);box-shadow:inset 0 1px 0 #ffffff14,0 4px 12px #0003}
+.lx-pet.off{opacity:.6;cursor:default}
+.lx-pet-face{flex:none;display:grid;place-items:center;width:52px;height:52px;border-radius:50%;overflow:hidden;
+ background:radial-gradient(circle,#fffaf0,#f1e3be);border:2px solid #ffd96b;box-shadow:0 0 0 2px #2a1d06,0 0 14px 2px #ffd96b66}
+.lx-pet-face .pet-mark{width:100%;height:100%;object-fit:contain}
+.lx-pet-face i{font-style:normal;font-weight:800;color:#8a6a2c}
+.lx-pet-who{flex:1;display:grid;gap:2px;min-width:0}
+.lx-pet-who small{font-size:12px;color:#d9cba6}
+.lx-pet-who b{display:flex;gap:8px;align-items:baseline;font-size:17px;color:#fff6dc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lx-pet-who em{font-style:normal;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;color:#3a2606;background:linear-gradient(180deg,#f7d983,#dba236)}
+.lx-pet-swap{flex:none;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:700;color:#ffe7a6;border:1px solid #e2b55299;background:#ffffff0d}
+.lx-pet-swap::after{content:' ▾'}
+.lx .lx-pet select{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:inherit;font-size:16px}
 .lx-buy,.lx-offer{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-radius:16px;border:1px solid color-mix(in srgb,var(--lx-gold) 45%,var(--border));
  background:linear-gradient(180deg,color-mix(in srgb,var(--lx-gold) 10%,var(--card)),var(--card))}
 .lx-buy b{min-width:2ch;text-align:center;font-size:18px}
@@ -127,6 +158,8 @@
 .lx-fight.won em{color:#2f8a55}
 .lx-intro .lx-card-roll{margin-bottom:10px}
 
+@keyframes lx-slide{from{transform:translateX(12px);opacity:0}}
+@keyframes lx-breathe{50%{box-shadow:inset 0 2px 0 #fff8,0 5px 0 #8f6212,0 0 0 11px #e2b55222,0 12px 22px #0006}}
 @keyframes lx-flip{from{transform:rotateY(90deg) scale(.9)}to{transform:none}}
 @keyframes lx-hop{0%,100%{translate:0 0}50%{translate:0 -6px}}
 @keyframes lx-roll{0%{rotate:0deg}25%{rotate:14deg}75%{rotate:-14deg}100%{rotate:0deg}}
@@ -135,14 +168,10 @@
 @keyframes lx-spin{to{rotate:360deg}}
 @keyframes lx-glow{from{box-shadow:0 0 6px 1px #f0c75c66}to{box-shadow:0 0 16px 4px #f0c75ccc}}
 @media(min-width:560px){
- .lx-board{gap:8px;padding:14px}
- .lx-band{margin:-4px -14px}
- .lx-band[data-region="0"]{margin-top:-14px}
- .lx-band[data-region="2"]{margin-bottom:-14px}
  .lx-head{grid-template-columns:repeat(3,minmax(0,1fr)) auto}
  .lx-tools{grid-column:auto;align-items:center}
- .lx-name{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){
- .lx-tile.open,.lx-tile.vault,.lx-token,.lx-token.moving,.lx-die.rolling,.lx-card,.lx-card-seal::before,.lx-gains .coin,.lx-card-back{animation:none}
+ .lx-tile.open,.lx-tile.vault,.lx-token,.lx-token.moving,.lx-die.rolling,.lx-card,.lx-card-seal::before,.lx-gains .coin,.lx-card-back,.lx-roll,.lx-ticker{animation:none}
+ .lx-board{transition:none}
 }
