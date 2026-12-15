@@ -219,27 +219,30 @@ function Board({raid:r,players}:{raid:Raid;players:readonly BoardPlayer[]}){
  const me=r.me?.playerId,inTop=r.me&&r.me.rank<=r.board.length,tenth=r.board[r.board.length-1];
  const face=(id:string,name:string,size='')=><AvatarImage p={{...byId.get(id),name}} size={size}/>;
  // while it is on, what each place stands to win; afterwards 奖励 shows what was given
- const chip=(rank:number)=>{if(!r.on)return null;const p=rewardAt(r.reward,rank,lead);if(jy&&p.egg==='护法灵蛋')p.egg='五害灵蛋';return <span className="raid-prize">{p.egg&&<i>{p.egg}</i>}{p.coins} 灵兽币</span>};
+ // 宗主上榜但不领奖（2026-12-15）：宗主那一行写「宗主不领奖」，后面的人按 paid（往前顶一位）的奖励
+ const chip=(paid:number|null)=>{if(!r.on)return null;if(paid===null)return <span className="raid-prize raid-host">宗主不领奖</span>;const p=rewardAt(r.reward,paid,lead);if(jy&&p.egg==='护法灵蛋')p.egg='五害灵蛋';return <span className="raid-prize">{p.egg&&<i>{p.egg}</i>}{p.coins} 灵兽币</span>};
  const podium=r.board.slice(0,3),order=[podium[1],podium[0],podium[2]].filter(Boolean);
  return <div className="raid-rank">
   <div className="raid-rank-head"><b>{jy?'功勋排行':'伤害排行'}</b><small>{r.players} 人上榜 · 出手 {r.hits} 次</small></div>
   <ol className="raid-podium">{order.map(x=><li key={x.playerId} className={'p'+x.rank+(x.playerId===me?' me':'')}>
    <span className="raid-face">{face(x.playerId,x.name)}<em>{x.rank}</em></span>
-   <b>{x.name}</b><strong>{count(score(x))}</strong>{jy&&<small>伤害 {count(x.damage)}</small>}{chip(x.rank)}<i className="raid-step" aria-hidden="true"/></li>)}</ol>
+   <b>{x.name}</b><strong>{count(score(x))}</strong>{jy&&<small>伤害 {count(x.damage)}</small>}{chip(x.paid)}<i className="raid-step" aria-hidden="true"/></li>)}</ol>
   {r.board.length>3&&<ol className="raid-board" start={4}>{r.board.slice(3).map(x=><li key={x.playerId} className={x.playerId===me?'me':''}>
    <span className="raid-no">{x.rank}</span>{face(x.playerId,x.name,'raid-mini')}
    <div className="raid-who"><b>{x.name}</b><i className="raid-bar"><i style={{width:Math.max(3,score(x)/top*100)+'%'}}/></i></div>
-   <div className="raid-num"><strong>{count(score(x))}</strong>{jy&&<small>伤害 {count(x.damage)}</small>}{chip(x.rank)}</div></li>)}</ol>}
+   <div className="raid-num"><strong>{count(score(x))}</strong>{jy&&<small>伤害 {count(x.damage)}</small>}{chip(x.paid)}</div></li>)}</ol>}
   {r.me&&!inTop&&<ul className="raid-board raid-mine-row"><li className="me">
    <span className="raid-no">{r.me.rank}</span>{face(r.me.playerId,'我','raid-mini')}
    <div className="raid-who"><b>我</b><small>离第 {tenth.rank} 名还差 {count(Math.max(0,score(tenth)-score(r.me))+1)}</small></div>
-   <div className="raid-num"><strong>{count(score(r.me))}</strong>{chip(r.me.rank)}</div></li></ul>}
+   <div className="raid-num"><strong>{count(score(r.me))}</strong>{chip(r.me.paid)}</div></li></ul>}
+  {r.host&&r.board.some(x=>x.playerId===r.host)&&<p className="pet-note">{r.hostMe?'你是宗主：照样上榜，但不领名次奖励，奖励往后顺延给排在你后面的人。':'宗主照样上榜，但不领名次奖励，排在宗主后面的人往前顶一位领奖。'}</p>}
   {r.excludedMe&&<p className="pet-note">宗主取消了你这次首领战的资格：不能再出手，之前打出的伤害不进排行榜、不领奖。</p>}
  </div>;
 }
 function Prizes({raid:r,me}:{raid:Raid;me:Raid['myPrize']}){
  const more=(x:{extra?:{kind:string;why:string}[]})=>(x.extra??[]).map(e=>`、${nameOf(e.kind)}灵蛋（${e.why}）`).join('');
  return <div className="raid-prizes"><b>{r.jiuying?'凶水 · 九婴结束了！按功勋发的奖励：':'白泽被打倒了！奖励已经发出：'}</b>
+  {!me&&r.hostMe&&r.board.some(x=>x.playerId===r.host)&&<p className="raid-mine">你是宗主：上榜不领奖，名次奖励已经顺延给后面的人。</p>}
   {me&&<p className="raid-mine">你第 {me.rank} 名：{me.egg?`${nameOf(me.egg.kind)}灵蛋（到背包或仓库查看）、`:''}{me.coins} 灵兽币{more(me)}。</p>}
   <ul>{(r.prizes??[]).slice(0,10).map(x=><li key={x.playerId}>第 {x.rank} 名 {x.name}：{x.egg?`${nameOf(x.egg.kind)}灵蛋 + `:''}{x.coins} 灵兽币{more(x)}</li>)}</ul></div>;
 }
@@ -254,10 +257,10 @@ function RaidRules({raid:r}:{raid:Raid}){
  if(r.jiuying){const t=r.jiuying.tune;return <div className="pet-fold"><button type="button" className="pb-toggle" aria-expanded={open} onClick={()=>setOpen(x=>!x)}><b>首领战规则</b><small>出手、功勋和奖励</small><span aria-hidden="true">{open?'收起':'展开'}</span></button>
   {open&&<div className="pet-fold-body"><p className="pet-note">五害（封豨、大风、修蛇、猰貐、凿齿）依次出场，再是九婴；九婴倒下后开启射日，金乌没有血条，比伤害打到活动结束。首领的气血全宗门共享，按时间实时扣减。每次出手 {r.price} 灵兽币，每次最多派 {raidTeamLimit} 只。</p>
    <p className="pet-note">羿之慈心：大羿怜惜势弱的道友，出手时会暗中加持，不论灵宠强弱人人都有机会。</p>
-   <p className="pet-note">阶段奖励：每倒下一位首领，这一关出过手的人各 {t.stageCoins} 灵兽币；五害的灵蛋每关 {t.stageEggs} 颗，按这一关的出手次数抽签。功勋达到 {t.milestones.join(' / ')} 各领一次奖，第一个另有天狗灵蛋。活动结束时九婴倒下了就按功勋发奖：{rewardRules(r.reward,leadName(r)).replace('护法灵蛋','五害灵蛋')}；另 1 颗九婴灵蛋在功勋达到 {t.lotteryMerit} 的人里抽；金乌灵蛋给射日伤害第 1 名，再抽 {t.sunLottery} 颗。</p></div>}</div>}
+   <p className="pet-note">阶段奖励：每倒下一位首领，这一关出过手的人各 {t.stageCoins} 灵兽币；五害的灵蛋每关 {t.stageEggs} 颗，按这一关的出手次数抽签。功勋达到 {t.milestones.join(' / ')} 各领一次奖，第一个另有天狗灵蛋。活动结束时九婴倒下了就按功勋发奖：{rewardRules(r.reward,leadName(r)).replace('护法灵蛋','五害灵蛋')}；另 1 颗九婴灵蛋在功勋达到 {t.lotteryMerit} 的人里抽；金乌灵蛋给射日伤害第 1 名，再抽 {t.sunLottery} 颗。宗主可以出手、也上榜，但不领名次奖励、不参加这些抽签，排在宗主后面的人往前顶一位领奖。</p></div>}</div>}
  return <div className="pet-fold"><button type="button" className="pb-toggle" aria-expanded={open} onClick={()=>setOpen(x=>!x)}><b>首领战规则</b><small>出手、结算和奖励</small><span aria-hidden="true">{open?'收起':'展开'}</span></button>
   {open&&<div className="pet-fold-body"><p className="pet-note">三大护法依次出场，都打倒以后白泽现身，四位都是 Lv.100{guardText(r)}。到了白泽这一关，三大护法会回到它身边一起上：护法各 {count(r.escortHp)} 气血，也是全宗门共享、实时扣减，倒下了就不再回来；灵宠每招随机打白泽或还没倒下的护法，打在护法身上的伤害也算进排名，但只有打在白泽身上的才扣白泽的气血。首领一招打不倒气血还有一半以上的灵宠，不会被秒杀。首领的气血全宗门共享，按时间实时扣减，谁打掉的就算谁的伤害；有人打倒首领时，别人正在打的那一场也当场停下。每次出手 {r.price} 灵兽币，不限次数；可以只派一只，每次最多派 {raidTeamLimit} 只一起上。灵宠用自己的气血，打完不会自动回满，倒下的会重伤。不限回合，从第 {raidEnrage.from} 回合起首领每回合攻击多 {Math.round(raidEnrage.per*100)}%（狂暴）。</p>
-   <p className="pet-note">只有打倒白泽才发奖，按整场累计伤害排名（同样多的，先打到的在前）：{rewardRules(r.reward,leadName(r))}。时间到了白泽没倒，就没有奖励。首领战得到的灵蛋可以孵化、喂养，不能卖。</p></div>}</div>;
+   <p className="pet-note">只有打倒白泽才发奖，按整场累计伤害排名（同样多的，先打到的在前）：{rewardRules(r.reward,leadName(r))}。时间到了白泽没倒，就没有奖励。宗主可以出手、也上榜，但不领名次奖励，排在宗主后面的人往前顶一位领奖。首领战得到的灵蛋可以孵化、喂养，不能卖。</p></div>}</div>;
 }
 
 function OwnerStart({open,busy,defaults,jiuying,kunlun=true}:{open:CardContext['open'];busy:boolean;defaults:RaidView['defaults'];jiuying?:RaidView['jiuyingDefaults']|null;kunlun?:boolean}){

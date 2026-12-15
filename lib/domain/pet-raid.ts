@@ -478,6 +478,13 @@ export function petRaidHit(s:State,a:Account,input:unknown,now:number,random:()=
 
 /** 打倒白泽：名次按累计伤害，同样多的先打到的在前。蛋直接放进储物戒（满了也放），灵兽币记入宝阁。 */
 export type RaidRankRow={playerId:string;rank:number;damage:number;hits:number;/** 九婴活动按功勋排 */merit?:number};
+/** 宗主（2026-12-15 用户：宗主可以上去打，会上榜但是没有奖励，奖励往后顺延）：照样出手、上排行榜，阶段奖励和功勋里程碑照拿；
+ * 名次奖励（灵兽币、名次灵蛋）和按排名抽的签不给宗主，后面的人按「去掉宗主以后的名次」领（paid）。 */
+export const raidHost=(s:State)=>s.accounts.find(a=>a.id===s.settings.ownerAccountId)?.playerId;
+/** 排行榜每一行加上领奖按的名次：宗主是 null，排在宗主后面的人往前顶一位 */
+export function raidPaid<T extends {playerId:string}>(board:T[],host?:string):(T&{paid:number|null})[]{
+ let n=0;return board.map(x=>({...x,paid:host&&x.playerId===host?null:++n}));
+}
 export function raidRanking(r:PetRaid):RaidRankRow[]{
  // 九婴活动（2026-12-15 宗主：不能强者恒强）：按功勋排，同样多的先到的在前；伤害照样显示
  if(r.event==='jiuying')return Object.entries(r.merit??{}).filter(([playerId,x])=>x.m>0&&!r.excluded?.includes(playerId)).sort(([ia,x],[ib,y])=>y.m-x.m||x.at-y.at||(ia<ib?-1:1))
@@ -489,13 +496,13 @@ function settleRaid(s:State,r:PetRaid,now:number,actor:string,random:()=>number)
  if(r.prizes)return;
  const guardians=r.bosses.filter(b=>b.role==='护法').map(b=>b.kind),lead=r.bosses[r.bosses.length-1].kind;
  const w=raidRewardOf(r);
- r.prizes=raidRanking(r).flatMap(({playerId,rank,damage})=>{
-  const p=s.players.find(x=>x.id===playerId);if(!p)return [];
-  const egg0=rewardEgg(w,rank),kind=egg0==='lead'?lead:egg0==='guardian'&&guardians.length?guardians[Math.min(guardians.length-1,Math.floor(random()*guardians.length))]:undefined;
+ r.prizes=raidPaid(raidRanking(r),raidHost(s)).flatMap(({playerId,rank,damage,paid})=>{
+  const p=s.players.find(x=>x.id===playerId);if(!p||paid===null)return [];
+  const egg0=rewardEgg(w,paid),kind=egg0==='lead'?lead:egg0==='guardian'&&guardians.length?guardians[Math.min(guardians.length-1,Math.floor(random()*guardians.length))]:undefined;
   let egg:RaidPrize['egg'];
   if(kind){const pet=newPet(kind,'raid',now);receivePet(holding(p),pet,storageClock(s,p,now));egg={kind,petId:pet.id}}
-  const coins=raidCoinsFor(rank,w);
-  if(coins)appendPetLedger(s,{playerId,delta:coins,kind:'prize',reason:`首领战第 ${rank} 名`,actor,at:now,requestId:`pet-raid:${r.id}:${playerId}`});
+  const coins=raidCoinsFor(paid,w);
+  if(coins)appendPetLedger(s,{playerId,delta:coins,kind:'prize',reason:`首领战第 ${rank} 名${paid!==rank?`（宗主不领奖，按第 ${paid} 名发）`:''}`,actor,at:now,requestId:`pet-raid:${r.id}:${playerId}`});
   return [{playerId,rank,damage,coins,...(egg?{egg}:{})}];
  });
  s.audits.push({id:crypto.randomUUID(),at:now,actor,action:'petRaidWin',reason:'首领战打倒白泽，按伤害发奖',changes:{raidId:r.id,players:r.prizes.length}});
@@ -540,19 +547,19 @@ export function sunRanking(r:PetRaid){
 function settleJiuying(s:State,r:PetRaid,at:number,actor:string){
  if(r.prizes)return;
  const w=raidRewardOf(r),t=tuneOf(r),seed=r.seed??0,lead=r.bosses[jiuyingLeadIndex],harms=r.bosses.filter(b=>b.role==='五害'),sun=r.bosses.find(b=>b.endless);
- const ranking=raidRanking(r),pick=seededRandom(seedOf(seed,'harm-eggs')),leadWon=new Set<string>();
- r.prizes=ranking.flatMap(({playerId,rank,damage,merit})=>{
-  if(!s.players.some(p=>p.id===playerId))return [];
-  const e=rewardEgg(w,rank),kind=e==='lead'?jiuyingKind(lead.id??lead.kind):e==='guardian'&&harms.length?jiuyingKind(harms[Math.min(harms.length-1,Math.floor(pick()*harms.length))].id??''):undefined;
+ const host=raidHost(s),ranking=raidPaid(raidRanking(r),host).filter(x=>x.paid!==null),pick=seededRandom(seedOf(seed,'harm-eggs')),leadWon=new Set<string>();
+ r.prizes=ranking.flatMap(({playerId,rank,damage,merit,paid})=>{
+  if(!s.players.some(p=>p.id===playerId)||paid===null)return [];
+  const e=rewardEgg(w,paid),kind=e==='lead'?jiuyingKind(lead.id??lead.kind):e==='guardian'&&harms.length?jiuyingKind(harms[Math.min(harms.length-1,Math.floor(pick()*harms.length))].id??''):undefined;
   const egg=kind?giveEgg(s,playerId,kind,at):undefined;if(e==='lead')leadWon.add(playerId);
-  const coins=rewardCoins(w,rank);
-  if(coins)appendPetLedger(s,{playerId,delta:coins,kind:'prize',reason:`首领战功勋第 ${rank} 名`,actor,at,requestId:`pet-raid:${r.id}:${playerId}`});
+  const coins=rewardCoins(w,paid);
+  if(coins)appendPetLedger(s,{playerId,delta:coins,kind:'prize',reason:`首领战功勋第 ${rank} 名${paid!==rank?`（宗主不领奖，按第 ${paid} 名发）`:''}`,actor,at,requestId:`pet-raid:${r.id}:${playerId}`});
   return [{playerId,rank,damage,coins,merit,...(egg?{egg}:{})}];
  });
  const lottery:NonNullable<PetRaid['lottery']>=[];
  const draw=(ids:string[],count:number,tag:string,kind:PetKind,why:string)=>{for(const playerId of weightedDraw(ids.map(id=>({id,w:1})),count,seedOf(seed,tag))){const e=giveEgg(s,playerId,kind,at);if(e)lottery.push({playerId,...e,why})}};
  draw(ranking.filter(x=>(x.merit??0)>=t.lotteryMerit&&!leadWon.has(x.playerId)).map(x=>x.playerId),1,'lead-lottery',jiuyingKind(lead.id??lead.kind),`功勋达到 ${t.lotteryMerit} 抽中`);
- if(sun){const board=sunRanking(r).filter(x=>raidPlayer(s,r,x.playerId));
+ if(sun){const board=sunRanking(r).filter(x=>x.playerId!==host&&raidPlayer(s,r,x.playerId));
   if(board[0]){const e=giveEgg(s,board[0].playerId,jiuyingKind(sun.id??sun.kind),at);if(e)lottery.push({playerId:board[0].playerId,...e,why:'射日伤害第 1 名'})}
   draw(board.slice(1).map(x=>x.playerId),t.sunLottery,'sun-lottery',jiuyingKind(sun.id??sun.kind),'射日抽中')}
  r.lottery=lottery;
@@ -571,7 +578,7 @@ export function petRaidView(s:State,a:Account,now:number){
  const mineLast=stored.logs[a.playerId];
  const r=structuredClone({...stored,logs:mineLast?{[a.playerId]:mineLast}:{}});
  advanceRaid(s,r,now,a.id,Math.random,true);
- const names=new Map(s.players.map(x=>[x.id,x.name])),ranking=raidRanking(r),me=ranking.find(x=>x.playerId===a.playerId);
+ const host=raidHost(s),names=new Map(s.players.map(x=>[x.id,x.name])),ranking=raidPaid(raidRanking(r),host),me=ranking.find(x=>x.playerId===a.playerId);
  // 宗主看全部参战的人（取消或恢复排名资格用）；被取消的本人只知道自己被取消了
  // onBoss：最近的出手记录（最多 30 条）里，他打在现在这位首领身上的伤害，撤回伤害时作参考
  const entrants=ownerNow?Object.entries(r.damage).filter(([,x])=>x.d>0||x.hits>0).sort(([,x],[,y])=>y.d-x.d).map(([playerId,x])=>({playerId,name:names.get(playerId)??'',damage:x.d,excluded:!!r.excluded?.includes(playerId),
@@ -586,7 +593,7 @@ export function petRaidView(s:State,a:Account,now:number){
   board:ranking.slice(0,10).map(named),me:me??null,players:ranking.length,hits:Object.values(r.damage).reduce((n,x)=>n+x.hits,0),
   feed:r.feed.slice(0,12).map(named),live:r.live.map(go),mine:r.live.find(x=>x.playerId===a.playerId)?.id??null,last:r.logs[a.playerId]??null,
   wonAt:r.wonAt??null,stoppedAt:r.stoppedAt??null,prizes:r.prizes?.map(named)??null,myPrize:r.prizes?.find(x=>x.playerId===a.playerId)??null,
-  excludedMe:!!r.excluded?.includes(a.playerId),entrants,jiuying:jy?jiuyingView(r,a.playerId,now,names,featuredFor(s,r,now,false),playerPower(s,a.playerId),median(othersPower(s,r,a.playerId)),tuneOf(r).shareSorties===1?sortieState(limitsOf(s),s.players.find(x=>x.id===a.playerId)?.pets?.sorties,now):null):null}};
+  excludedMe:!!r.excluded?.includes(a.playerId),/** 宗主上榜但不领奖：页面标出来；自己是宗主时另有一句说明 */host:host??null,hostMe:!!host&&host===a.playerId,entrants,jiuying:jy?jiuyingView(r,a.playerId,now,names,featuredFor(s,r,now,false),playerPower(s,a.playerId),median(othersPower(s,r,a.playerId)),tuneOf(r).shareSorties===1?sortieState(limitsOf(s),s.players.find(x=>x.id===a.playerId)?.pets?.sorties,now):null):null}};
 }
 /** 九婴活动页面要的（2026-12-15）：各关机制此刻的状态、潮汐、羿弓、九首、功勋和里程碑、阶段奖励、射日排行和结算抽签。别人的队伍强度只给中位数。 */
 function jiuyingView(r:PetRaid,me:string,now:number,names:Map<string,string>,featured:string[],myPower:number,others:number,/** 和斗法共用的出征次数；没开共用是 null */sortie:ReturnType<typeof sortieState>|null){

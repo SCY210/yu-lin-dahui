@@ -478,3 +478,23 @@ test('跳过（宗主 2026-12-15）：剩下的招马上一起落下，伤害和
  heal(s,1);const next=hit(s,1,now+4000);assert.equal(r.live[0].id,next.id);
  const view=apply(s,acct(s,1),'petRaidSkip',{goId:next.id},now+5000);assert.equal(r.live.length,0);void view;
 });
+
+test('宗主可以上去打，也上榜，但不领名次奖励：排在宗主后面的人往前顶一位领奖（2026-12-15）',()=>{
+ const s=fixture(6);petRaidStart(s,acct(s,0),{endAt:end},now,cast);const r=s.settings.petRaid!;
+ r.stage=3;r.bosses.slice(0,3).forEach(b=>{b.hp=0;b.downAt=now});
+ let t=now;
+ for(let i=0;i<6;i++){r.bosses[3].hp=100000;const go=hit(s,i,t);t=go.end;advancePetRaid(s,t);heal(s,i)}
+ assert.ok(r.damage.p0.d>0,'宗主能出手');
+ r.damage.p0.d=10_000_000;   // 宗主打得最多
+ const v=petRaidView(s,acct(s,2),t).raid!;
+ assert.equal(v.host,'p0');assert.equal(v.hostMe,false);
+ assert.equal(v.board[0].playerId,'p0');assert.equal(v.board[0].rank,1);assert.equal(v.board[0].paid,null,'宗主在榜首但不领奖');
+ assert.equal(v.board[1].rank,2);assert.equal(v.board[1].paid,1,'第 2 名按第 1 名领');
+ assert.equal(petRaidView(s,acct(s,0),t).raid!.hostMe,true);
+ const ownerCoins=petCoinBalance(s,'p0');
+ r.bosses[3].hp=1;const last=hit(s,3,t);advancePetRaid(s,timelineOf(last).events.find(e=>e.delta>0)!.t);
+ assert.ok(r.wonAt&&r.prizes);
+ assert.ok(!r.prizes.some(x=>x.playerId==='p0'),'宗主没有名次奖励');
+ assert.equal(r.prizes[0].rank,2);assert.equal(r.prizes[0].egg?.kind,'dragon');assert.equal(r.prizes[0].coins,raidCoinsFor(1,raidRewardOf(r)));
+ assert.equal(petCoinBalance(s,'p0'),ownerCoins,'宗主的灵兽币没有变');
+});
