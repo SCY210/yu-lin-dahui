@@ -103,7 +103,7 @@ export const xiongshuiTraits:Record<XiongshuiKind,string>={
  yayu:'噬人：每次出招时气血过半是人面，不过半是兽性。兽性时伤害 +20%、受伤 +10%，四招换成吸血的兽性版本；吸血回到半血以上又变回人面。',
  zaochi:'雷盾：接下对方两次出招，受伤 −20%，蓄力和会心按 ×1，挡下冰封和麻痹；成年开场带 1 次、化形带 2 次。矛锋：每次挨打、卸力或挡控 +1（最多 3），挺矛和雷矛消耗，每层 +25%，有矛锋时穿过护体。',
  jiuying:'九首：幼崽 3 头、成年 6 头、化形 9 头，水火交替。两色相差不超过 1 时受伤 −15%、按水火双系挨打；否则只按多数系挨打。断首：一招打掉超过上限 25% 时，超出部分只吃 40%，并斩下多数系一个头（幼崽 1、成年 2、化形 3 次）。',
- jinwu:'悬日：最多幼崽 1、成年 2、化形 3 轮，化形开场带 1 轮；每次出招后每轮日灼烤对方上限的 2%（不看防御，护体减半）。射日：被会心命中或被同一招第 2 段起命中时落 1 轮日。',
+ jinwu:'悬日：最多幼崽 1、成年 2、化形 3 轮，化形开场带 1 轮；每次出招后每轮日灼烤对方上限的 2%（不看防御，护体减半；首领有抗性，一场最多是直接伤害的 25%）。射日：被会心命中或被同一招第 2 段起命中时落 1 轮日。',
  tiangou:'食月：对方回的血被天狗吞走 25%，记为月食，留给天狗食月。逆势：气血比例低于对方时伤害 +10%。',
 };
 
@@ -282,7 +282,8 @@ export function castXiongshui(me:Side,foe:Side,id:XiongshuiMove,mult:number|unde
 }
 const heads=(x:XiongshuiState)=>'水首 '+x.water+' · 火首 '+x.fire;
 /** 这一方实际出了一招以后（被控制没出成招不算）：缠身计数、悬日灼烤、雷盾、岩鬃、断首、射日的战报。返回灼烤打掉的气血。 */
-export function xiongshuiAfter(me:Side,foe:Side,hits:BattleHit[],step:{note?:string}):number{
+/** limit：首领抗性（pet-duel-rules.ts bossShareCap），首领战里按这一场的直接伤害限住灼烤。 */
+export function xiongshuiAfter(me:Side,foe:Side,hits:BattleHit[],step:{note?:string},limit?:(raw:number)=>number):number{
  const h=foe.xsHit,y=foe.xs;
  if(h?.shed)note(step,xiongshuiNotes.shed);
  if(me.xsBound){if(me.dodge){me.dodge=false;note(step,xiongshuiNotes.pinned)}me.xsBound--;if(!me.xsBound)delete me.xsBound}
@@ -301,7 +302,8 @@ export function xiongshuiAfter(me:Side,foe:Side,hits:BattleHit[],step:{note?:str
   // 首领战「不能秒杀」：首领这一招剩下的额度也管灼烤
   const cap=foe as {capLeft?:number};
   scorch=Math.min(foe.hp,Math.max(1,scorch),cap.capLeft??Infinity);if(cap.capLeft!==undefined)cap.capLeft-=scorch;
-  foe.hp-=scorch;if(scorch)note(step,'悬日灼烤 '+scorch);
+  const full=scorch;if(limit)scorch=limit(scorch);
+  foe.hp-=scorch;if(scorch)note(step,'悬日灼烤 '+scorch+(scorch<full?'（首领抗性）':''));else if(full)note(step,'首领抗性 · 灼烤无效');
  }
  return scorch;
 }

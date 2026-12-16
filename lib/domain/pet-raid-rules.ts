@@ -21,7 +21,9 @@ import {xiongshuiBossKit} from './pet-xiongshui';
  * v5：玩家珍珠灵猫伤害 ×1.30，化形可回爪，带齐三本命可用逆潮珠、醒珠。
  * 打法一变就要升版本：旧页面拿到新版本的战报会认出来、不按旧规则乱播。 */
 const raidCatSince=5;
-export const raidRulesVersion=raidCatSince;
+/** v6：首领抗性（pet-battle-rules.ts bossShare），按气血上限扣的伤害一场最多是直接伤害的 25%。 */
+const raidShareSince=6;
+export const raidRulesVersion=Math.max(raidCatSince,raidShareSince);
 export const raidEnrage={from:30,per:0.1} as const;
 /** A safety net only: with 狂暴 no fight gets anywhere near it. */
 export const raidRoundCap=400;
