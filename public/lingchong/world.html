@@ -825,6 +825,46 @@ async function loadKind(kind, epoch) {
   if (!window.LingPets?.[kind]) throw Error(kind);
   return window.LingPets[kind];
 }
+/* 可选的无损静态包只在世界 iframe 的化形九婴启用。图鉴、斗法、其他形态仍走旧加载器。 */
+let worldJiuyingWired = false;
+const worldJiuyingSkip = 'yulin-world-jiuying-pack-v1-until';
+function preferWorldJiuying() {
+  const glb = window.LingPetGLB;
+  if (worldJiuyingWired || !glb || typeof Worker !== 'function' || typeof DecompressionStream !== 'function' || !window.crypto?.subtle) return;
+  try { if (Number(sessionStorage.getItem(worldJiuyingSkip)) > Date.now()) return; } catch {}
+  worldJiuyingWired = true;
+  const standard = glb.load;
+  let pending, tried = false, failed;
+  glb.load = (K, file) => {
+    if (file !== 'models/jiuying-ascend-regalia1-lite.glb') return standard(K, file);
+    if (pending) return pending;
+    if (failed) return Promise.reject(failed);   /* 两条路径都失败时等下次进世界，不反复下载。 */
+    if (tried) return standard(K, file);        /* 正常重用由原骨架缓存完成。 */
+    tried = true;
+    const bytes = new Promise((ok, no) => {
+      const worker = new Worker(new URL('pets/world-jiuying-unpack-v1.js', location.href), {type:'module'});
+      const finish = (buffer) => {
+        clearTimeout(timeout); worker.terminate();
+        if (buffer instanceof ArrayBuffer && buffer.byteLength === 4020516) ok(buffer);
+        else no(Error('九婴静态包未就绪'));
+      };
+      const timeout = setTimeout(finish, 25000);
+      worker.onmessage = ({data}) => finish(data);
+      worker.onerror = e => { e.preventDefault(); finish(); };
+      worker.onmessageerror = () => finish();
+    });
+    pending = bytes.then(buffer => new Promise((ok, no) =>
+      new K.THREE.GLTFLoader().parse(buffer, new URL('models/', location.href).href, ok, no)))
+      .catch(() => {
+        // 同一标签页重开世界时短暂跳过坏包；不挡原路径，也不会留到下次会话。
+        try { sessionStorage.setItem(worldJiuyingSkip, String(Date.now() + 300000)); } catch {}
+        return standard(K, file);               /* 至多调用一次旧 gzip 优先加载路径。 */
+      })
+      .catch(error => { failed = error || Error('九婴原模型未就绪'); throw failed; })
+      .finally(() => { pending = null; });
+    return pending;
+  };
+}
 function dispose(o) {
   if (o.userData.dispose) { o.userData.dispose(); return; }
   o.traverse(n => { if (n.isMesh) { n.geometry.dispose(); [].concat(n.material).forEach(m => { if (m !== K.outlineMat && m !== shadowMat) m.dispose(); }); } });
@@ -844,6 +884,7 @@ function setPet(p) {
     const original = await loadKind(p.kind, epoch);
     if (!original || epoch !== petEpoch) return null;
     const def = window.LingStyle ? LingStyle.resolve(p.kind, original) : original;
+    if (p.kind === 'jiuying' && p.stage === 'ascend') preferWorldJiuying();
     if (def.prepare) await def.prepare(K, p.stage);
     if (epoch !== petEpoch) return null;
     return def.build(K, p.stage, window.LingShanhaiModel?.isZodiac(p.kind) ? { compact: true } : undefined);
