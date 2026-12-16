@@ -4,11 +4,12 @@
   const kinds = new Set(['qinglong','zhuque','zhulong','qiongqi','taowu','taotie','xiezhi','pixiu']);
   const batches=[
     [['lanternmouse'],'lantern-mouse','asc-mouse'],
-    [['qingliox','wakingtiger','dewrabbit','raindragon'],'zodiac-batch1','asc-springs'],
-    [['incensesnake','cloudsheep','thundermonkey'],'zodiac-batch2','asc-summer'],
+    [['qingliox','wakingtiger','dewrabbit'],'zodiac-batch1','asc-springs'],
+    [['incensesnake'],'zodiac-batch2','asc-summer'],
     [['dawnrooster','nightdog','springpig'],'zodiac-batch3','asc-winter'],
   ];
   const horse='emberhorse';
+  const recast=new Map([['raindragon','pets/raindragon'],['cloudsheep','zodiac/cloud-sheep'],['thundermonkey','zodiac/thunder-monkey']]);
   const zodiac = new Map(batches.flatMap(batch=>batch[0].map(kind=>[kind,batch])));
   const zodiacScripts=new Map(), zodiacBatches=new Map(), loaded=new Map();
   let common;
@@ -20,7 +21,7 @@
     });
   }
   function zodiacScript(file){
-    if(!zodiacScripts.has(file))zodiacScripts.set(file,script('zodiac/'+file+'.js?v=20261216z1')
+    if(!zodiacScripts.has(file))zodiacScripts.set(file,script('zodiac/'+file+'.js?v='+(file==='zodiac-kit'?'20261216r3':'20261216z1'))
       .catch(error=>{zodiacScripts.delete(file);throw error}));
     return zodiacScripts.get(file);
   }
@@ -36,8 +37,8 @@
     await zodiacBatches.get(batch);
   }
   window.LingShanhaiModel = {
-    has: kind => kinds.has(kind) || kind === horse || zodiac.has(kind),
-    isZodiac: kind => kind === horse || zodiac.has(kind),
+    has: kind => kinds.has(kind) || kind === horse || recast.has(kind) || zodiac.has(kind),
+    isZodiac: kind => kind === horse || recast.has(kind) || zodiac.has(kind),
     ensure(kind) {
       // 流焰马单独加载。其余夏组灵宠仍共用原批次，后完成的请求不能覆盖马的注册。
       if (kind === horse) {
@@ -45,6 +46,14 @@
         if (!loaded.has(kind)) loaded.set(kind,script('pets/emberhorse.js?v=20261216fire1').then(()=>{
           if (!window.LingPets?.emberhorse) throw Error('流焰马未完成加载');
         }).catch(error=>{loaded.delete(kind);throw error}));
+        return loaded.get(kind);
+      }
+      if (recast.has(kind)) {
+        if (window.LingPets?.[kind]) return Promise.resolve();
+        if (!loaded.has(kind)) loaded.set(kind,(kind==='raindragon'?Promise.resolve():zodiacScript('zodiac-kit'))
+          .then(()=>script(recast.get(kind)+'.js?v=20261216r3'))
+          .then(()=>{if(!window.LingPets?.[kind])throw Error('生肖实装未加载：'+kind)})
+          .catch(error=>{loaded.delete(kind);throw error}));
         return loaded.get(kind);
       }
       if (zodiac.has(kind)) return ensureZodiac(kind);

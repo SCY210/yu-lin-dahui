@@ -14,6 +14,8 @@ import {isXiongshui,xiongshuiTraits} from '../lib/domain/pet-xiongshui';
 import './pet-book-forms.css';
 
 type Entry=(typeof petCatalog)[number];
+const recastZodiac=new Set(['raindragon','cloudsheep','thundermonkey']);
+
 const forms=['baby','adult','ascend'] as const;
 /** 图鉴看数值的几个等级：刚孵出、普通培养上限、宗主能提升到的上限。 */
 const bookLevels=[1,petTrainingMaxLevel,petMaxLevel] as const;
@@ -87,7 +89,7 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
  const feifei=kind==='feifei',zodiac=isZodiacKind(kind);
  const chaoling=kind==='chaoling',label=battleInfo(kind)!.label,title=useId(),group=useId();
  const id='book-'+kind+'-'+stage,shown=!failure&&model?.id===id;
- const source='/lingchong/stage.html?book=1'+(pair?'&regalia=20261216sun1':kind==='roselion'?'&roselion=20261216rose1':kind==='crystallion'?'&crystallion=20261215lion1':kind==='pearlcat'?'&pearlcat=20261215pearl4':kind==='darkfox'?'&darkfox=20261214ink2':chaoling?'&chaoling=20261215hug1':feifei?'&pet=feifei':zodiac?'&zodiac=20261216z1':isShanhaiKind(kind)?'&trial='+kind:'');
+ const source='/lingchong/stage.html?book=1'+(pair?'&regalia=20261216sun1':kind==='roselion'?'&roselion=20261216rose1':kind==='crystallion'?'&crystallion=20261215lion1':kind==='pearlcat'?'&pearlcat=20261215pearl4':kind==='darkfox'?'&darkfox=20261214ink2':chaoling?'&chaoling=20261215hug1':feifei?'&pet=feifei':zodiac?(recastZodiac.has(kind)?'&zodiac=20261216r3':'&zodiac=20261216z1'):isShanhaiKind(kind)?'&trial='+kind:'');
  useLayoutEffect(()=>{
   const box=dialog.current;if(!box)return;
   const opener=document.activeElement;
