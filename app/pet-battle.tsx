@@ -150,24 +150,33 @@ export function stakes(mine:Rank,theirs:Rank,fineBase?:number,manual=false){
   s>=1?`赢了得到战意，还能${heal}。`:s<=0?`你比对方${gap}，赢了没有战意、击倒灵兽币和亲密，也不回血。`:`你比对方${gap}，赢了击倒灵兽币、亲密和回血只有平常的 ${rewardPercent(s)}（${heal}）。`;
  return win+(fine?`输了扣 ${fine} 灵兽币。`:'输了不扣灵兽币。');
 }
+/** 记住上一次出战的灵宠（2026-12-16 用户：自动斗法要记住上一次出战的灵宠）：单挑那只和团体战那几只（按上场先后），存在这台设备上，
+ * 和「全自动 / 自己出招」一样。点了出征就记，下次打开斗法默认还是它们；那只现在不能出战（重伤、气血不够、不在了）就照旧选带着的那只。 */
+const lastKey='pet-battle-last';
+type Last={one?:string;team?:string[]};
+export function lastSortie():Last{try{const x=JSON.parse(localStorage.getItem(lastKey)??'{}') as Last;return {one:typeof x.one==='string'?x.one:undefined,team:Array.isArray(x.team)?x.team.filter(id=>typeof id==='string'):undefined}}catch{return {}}}
+function rememberSortie(x:Last){try{localStorage.setItem(lastKey,JSON.stringify({...lastSortie(),...x}))}catch{/* private mode */}}
 /** 自己出招 (宗主 2026-12-13): what changes when the attacker picks every move in the 约战 room. */
 export const manualNote=(n:number)=>`自己出招：在约战房间里每一招自己选，每招 20 秒，没选就自动帮你出；离开房间 20 秒，剩下的自动打完。对方的灵宠自动出招。用约战的规则（克制 ×1.3），${n>1?'每边一次一只在场，倒下了换下一只。':'一只对一只。'}只占 1 次出征次数；赢的一方上场的按原规则回复缺失气血，输的一方倒下的重伤。`;
 export function askChallenge(open:CardContext['open'],battle:BattleView,mine:Pet,v:Fighter,o:Opponent,manual=false){
  const rewardNote=winPrompt(battle.rewards?.winWindows,battle.rewards?.fine);
- if(manual)return open('自己出招 · 单挑','petBattle',{targetId:o.playerId,petId:mine.id,manual:true},[],x=>({targetId:x.targetId,petId:x.petId,manual:true}),
+ if(manual)return open('自己出招 · 单挑','petBattle',{targetId:o.playerId,petId:mine.id,manual:true},[],x=>{rememberSortie({one:x.petId as string});return {targetId:x.targetId,petId:x.petId,manual:true}},
   rewardNote+`派「${mine.name||label(mine.kind)}」（${petStageNames[mine.stage]} Lv.${mine.level}，气血 ${v.hp}/${v.max}）去挑战 ${o.name} 的${label(o.kind)}（${petStageNames[o.stage]} Lv.${o.level}，气血 ${o.hp}/${o.max}）。${battleElementLabel(mine.kind as never)}对${battleElementLabel(o.kind as never)}，${relation(mine.kind,o.kind)}。${leadNote(mine,o.speed)}${manualNote(1)}在奖励时段开场，击倒对方的基础奖励是 ${battle.rewards?.knockout??battleSpirit.knockout} 灵兽币。${stakes({stage:mine.stage as FightStage,level:mine.level},{stage:o.stage,level:o.level},battle.rewards?.fine,true)}出征次数还剩 ${sortiesOf(battle).left}/${battle.limits.sortieCap}。`);
- open('派灵宠出征','petBattle',{targetId:o.playerId,petId:mine.id},[],x=>({targetId:x.targetId,petId:x.petId}),
+ open('派灵宠出征','petBattle',{targetId:o.playerId,petId:mine.id},[],x=>{rememberSortie({one:x.petId as string});return {targetId:x.targetId,petId:x.petId}},
   rewardNote+`派「${mine.name||label(mine.kind)}」（${petStageNames[mine.stage]} Lv.${mine.level}，气血 ${v.hp}/${v.max}）去挑战 ${o.name} 的${label(o.kind)}${o.standIn?'（带着的那只重伤了，由它替补守家）':''}（${petStageNames[o.stage]} Lv.${o.level}，气血 ${o.hp}/${o.max}）。${battleElementLabel(mine.kind as never)}对${battleElementLabel(o.kind as never)}，${relation(mine.kind,o.kind)}。${leadNote(mine,o.speed)}打完不会回满血，被打空就重伤、缺席下一场活动；${stakes({stage:mine.stage as FightStage,level:mine.level},{stage:o.stage,level:o.level},battle.rewards?.fine)}出征次数还剩 ${sortiesOf(battle).left}/${battle.limits.sortieCap}，用掉的每 ${battle.limits.sortieEvery} 分钟回来 1 次。`);
 }
 /** 团体斗法 (2026-12-11 宗主): 2–3 of one's own against as many of theirs. 自己排出场顺序 (宗主 2026-12-12): the order
  * they are ticked in is the order they come on (the pet picked to set out, then the rest, ticked to begin with). */
 export function askTeam(open:CardContext['open'],battle:BattleView,mine:Pet,fit:Pet[],o:Opponent,manual=false){
  const most=Math.min(3,o.team??0,fit.length),order=[mine,...fit.filter(p=>p.id!==mine.id)],R=battle.rewards??{knockout:battleSpirit.knockout,affinity:battleSpirit.affinity,fine:5};
- open(manual?'自己出招 · 团体斗法':'团体斗法','petBattle',{targetId:o.playerId,team:order.slice(0,most).map(p=>p.id),...(manual?{manual:true}:{})},
+ // 上一次团体战派的那几只还能出战就默认勾上它们（按当时的先后），不够 2 只就照旧
+ const kept=(lastSortie().team??[]).filter(id=>order.some(p=>p.id===id)).slice(0,most),start=kept.length>=2?kept:order.slice(0,most).map(p=>p.id);
+ open(manual?'自己出招 · 团体斗法':'团体斗法','petBattle',{targetId:o.playerId,team:start,...(manual?{manual:true}:{})},
   [{key:'team',label:`派哪几只、谁先上（2–${most} 只，按勾选的先后上场）`,type:'checklist',ordered:true,options:order.map(p=>[p.id,`${p.name||label(p.kind)} · ${petStageNames[p.stage]} Lv.${p.level} · 气血 ${battle.pets[p.id].hp}/${battle.pets[p.id].max} · ${petSpeedLabel(p)}`] as [string,string]),
    optionView:id=>{const p=order.find(x=>x.id===id)!;return <PetOption kind={p.kind} stage={p.stage} name={p.name||label(p.kind)} note={`${petStageNames[p.stage]} Lv.${p.level} · 气血 ${battle.pets[p.id].hp}/${battle.pets[p.id].max} · ${petSpeedLabel(p)}`}/>}}],
   x=>{const ids=[...new Set((x.team as string[]|undefined)??[])].filter(id=>order.some(p=>p.id===id));
    if(ids.length<2)throw new Error('团体战至少派 2 只');if(ids.length>most)throw new Error(`最多派 ${most} 只（对方能应战的有 ${o.team??0} 只）`);
+   rememberSortie({team:ids});
    return {targetId:x.targetId,petId:ids[0],team:ids,...(manual?{manual:true}:{})}},
   winPrompt(battle.rewards?.winWindows,R.fine)+`圆圈里的数字是上场顺序：先取消再按想要的先后勾选，就能自己排。派几只就和 ${o.name} 同样只数的灵宠打（对方设了防守阵容就按阵容的先后，没设就由带着守家的那只打头阵，其余按亲密）。`+
   ((o.lineup?.length??0)>1?`${o.name}现在的团战阵容：${lineupText(o)}；派 2 只就对上前 2 只。`:'')+(manual?manualNote(2):`全自动，用约战的规则：每边一次一只在场，倒下了换下一只，直到一边全倒。只占 1 次出征次数，出征方上场的灵宠打完按原规则喘口气；输的一方倒下的会重伤，赢的一方上场的（倒下的也算）按原规则回复缺失气血。`)+
@@ -237,7 +246,9 @@ function BattleSection({data,battle,open,run,busy,viewId,active,hub}:BattleProps
  const showing=part==='raid'&&!raidShown||part==='duel'&&!duelShown?'auto':part??(duelNews?'duel':'auto');
  const legacy=useCallback(()=>{setPart('raid')},[]);
  useEffect(()=>{if(active&&raidShown&&typeof window!=='undefined')return onRaidAsked(legacy)},[active,raidShown,legacy]);
- const mine=fighters.find(p=>p.id===pick)??fighters.find(p=>p.id===viewId)??fighters.find(p=>p.carried)??fighters[0];
+ // 默认：自己点选的 → 从某只灵宠进来的那只 → 上一次单挑出战、现在还能出战的那只 → 带着的那只
+ const [last]=useState(lastSortie),lastFit=fighters.find(p=>p.id===last.one&&!unfitFor(battle,battle.pets[p.id]));
+ const mine=fighters.find(p=>p.id===pick)??fighters.find(p=>p.id===viewId)??lastFit??fighters.find(p=>p.carried)??fighters[0];
  // a battle this member just started plays by itself once its record arrives, even if someone challenges them meanwhile
  // and that battle lands on top of the list (it used to take the newest record and so cut the replay short, 2026-12-11)
  const [before]=useState(()=>new Set(battle.battles.map(b=>b.id)));

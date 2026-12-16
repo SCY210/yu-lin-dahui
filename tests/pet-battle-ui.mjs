@@ -631,6 +631,32 @@ try{
   }
   await mount(React.createElement(PetBattleSection,{data:data(view,three),open,run,busy:false}));
   await act(()=>renderer.root.find(n=>n.type==='button'&&n.props.className==='team').props.onClick());
+  // 记住上一次出战的灵宠（2026-12-16 用户）：单挑那只、团体战那几只按先后，存在这台设备上；那只不能出战了就照旧选带着的
+  {const store=new Map(),had=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});
+   try{
+    await mount(React.createElement(PetBattleSection,{data:data(view,three),open,run,busy:false}));
+    await act(()=>renderer.root.find(n=>n.type==='button'&&n.props.className?.startsWith('secondary')&&text(n)==='单挑').props.onClick());
+    {const g=forms.at(-1);assert.equal(g.values.petId,'p1','第一次：带着的那只');g.convert({...g.values,petId:'p2'})}
+    await act(()=>renderer.root.find(n=>n.type==='button'&&n.props.className==='team').props.onClick());
+    await act(()=>button('团体战 · 2 对 2').props.onClick());
+    {const g=forms.at(-1);assert.deepEqual(g.values.team,['p1','p2']);g.convert({...g.values,team:['p3','p1']})}
+    // 重新打开斗法：单挑默认上次那只，团体战默认上次那几只（按上次的先后）
+    await mount(React.createElement(PetBattleSection,{data:data(view,three),open,run,busy:false}));
+    await act(()=>renderer.root.find(n=>n.type==='button'&&n.props.className?.startsWith('secondary')&&text(n)==='单挑').props.onClick());
+    assert.equal(forms.at(-1).values.petId,'p2','单挑记住了上次的小澜');
+    await act(()=>renderer.root.find(n=>n.type==='button'&&n.props.className==='team').props.onClick());
+    await act(()=>button('团体战 · 2 对 2').props.onClick());
+    assert.deepEqual(forms.at(-1).values.team,['p3','p1'],'团体战记住了上次的那两只和先后');
+    // 上次那只重伤了：照旧选带着的那只；团体战里重伤的那只不勾
+    const hurt={...view,pets:{...view.pets,p2:{...fit,hp:0,wounded:true},p3:{...fit,hp:0,wounded:true}}};
+    await mount(React.createElement(PetBattleSection,{data:data(hurt,three),open,run,busy:false}));
+    // 只剩 1 只能出战，按钮叫「挑战」
+    await act(()=>renderer.root.find(n=>n.type==='button'&&n.props.className?.startsWith('secondary')&&text(n)==='挑战').props.onClick());
+    assert.equal(forms.at(-1).values.petId,'p1','上次那只重伤：带着的那只');
+   }finally{if(had)Object.defineProperty(globalThis,'localStorage',had);else delete globalThis.localStorage}
+   await mount(React.createElement(PetBattleSection,{data:data(view,three),open,run,busy:false}));
+   await act(()=>renderer.root.find(n=>n.type==='button'&&n.props.className==='team').props.onClick());}
   // 防守阵容 (宗主 2026-12-12): none set, the carried one defends; 设置 ticks up to three, in the order ticked
   assert.ok(page().includes('没设，带着的那只守家'));
   await act(()=>buttons().find(x=>text(x)==='设置').props.onClick());
