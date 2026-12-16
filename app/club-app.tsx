@@ -58,7 +58,7 @@ import {SpringHero} from './spring-festival';
 import {FestivalHeroes} from './festivals';
 import {clubRefreshHeader,clubReceiptHeader} from '../lib/contracts/club-parts';
 import {isClubResponse} from '../lib/client/club-response';
-import {createClubRefresh,createPendingRead,syncFailureVisible} from '../lib/client/club-refresh';
+import {createClubRefresh,createPendingRead,syncFailureVisible,worldRefreshFloor} from '../lib/client/club-refresh';
 import {requestedActivity,scopePending,validResponseScope,clubRefreshVersion,homeRefreshVersion} from '../lib/client/club-scope';
 import {fastLineupRefresh,liveLineupFormChanged,readBelowRevision} from '../lib/client/lineup-sync';
 import {fetchReadWithRetry,fetchWithWakeRetry} from '../lib/client/wake-recovery';
@@ -253,6 +253,7 @@ export default function ClubApp(){
  const liveRefreshing=(page==='events'&&tab==='rounds'&&(!data||scopePending(data,activityScope)))||fastLineupRefresh(page,eventId,tab,data);
  useEffect(()=>{if(page==='simulation')return;
   const poll=createClubRefresh({
+   automaticFloor:page==='pets'&&!liveRefreshing&&!raidPoll?worldRefreshFloor:undefined,
    refresh:urgent=>refresh({automatic:!urgent}),
    available:()=>!document.hidden&&navigator.onLine,
    schedule:(callback,delay)=>setTimeout(callback,delay),

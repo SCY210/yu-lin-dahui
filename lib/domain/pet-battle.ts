@@ -50,7 +50,10 @@ export const petPotionBuyInput=z.object({kind:potionKind,expectedPrice:price,req
 const ownerPrice=z.number().int().min(1).max(100000);
 /** 灵果 is optional so an older page that only sends the two potions still works. */
 export const petPotionPriceInput=z.object({nature:ownerPrice.optional(),heal:ownerPrice,revive:ownerPrice,fruit:ownerPrice.optional(),egg:ownerPrice.optional(),pokeEgg:ownerPrice.optional(),kunlunEgg:ownerPrice.optional(),xiongshuiEgg:ownerPrice.optional(),beastEgg:ownerPrice.optional(),quicken:ownerPrice.optional(),wisdom:ownerPrice.optional(),peach:ownerPrice.optional(),raidBuff:ownerPrice.optional(),regenBuff:ownerPrice.optional()}).strict();
-export const petBuffInput=z.object({kind:z.enum(['raid','regen']),expectedPrice:price,requestId}).strict();
+export const petBuffInput=z.union([
+ z.object({kind:z.enum(['raid','regen']),expectedPrice:price,store:z.literal(true).optional(),requestId}).strict(),
+ z.object({kind:z.enum(['raid','regen']),useHeld:z.literal(true),requestId}).strict(),
+]);
 const ranged=([least,most]:readonly [number,number])=>z.number().int().min(least).max(most);
 export const petBattleLimitsInput=z.object({sortieCap:ranged(battleLimitRange.sortieCap),sortieEvery:ranged(battleLimitRange.sortieEvery),fullMinutes:ranged(battleLimitRange.fullMinutes),challengedPerDay:ranged(battleLimitRange.challengedPerDay),/** 旧页面不发，沿用原值 */restMinutes:ranged(battleLimitRange.restMinutes).optional()}).strict();
 export const petBattleRewardsInput=z.object({knockout:ranged(battleRewardRange.knockout),affinity:ranged(battleRewardRange.affinity),fine:ranged(battleRewardRange.fine),winWindows:winWindowsInput.optional(),
@@ -487,19 +490,28 @@ export function addBuffWindow(s:State,p:Player,kind:import('./pet-battle-rules')
    pet.wounds=pet.wounds.map(w=>w.cured===undefined&&(w.heals??Infinity)>heals?{...w,heals}:w)}}
  return {from,until:from+buffMs};
 }
-/** 伏魔丹 or 回元丹: bought and taken at once, for all one's pets, for an hour from now or from the end of the one still on
- * (at most buffAheadCap ahead). 回元丹 also brings forward when a 重伤 one is well again (its wounds' `heals`). */
+/** 储物戒存量与药效独立。旧页面的原价购买仍会当场服下；新页面可以只买来存，或只从存量取。 */
 export function petBuff(s:State,a:Account,input:unknown,now:number){
  const c=petBuffInput.parse(input),p=member(s,a,'服用丹药'),h=holding(p),buff=buffsOf(s)[c.kind];
+ const stock=h.potions?.[c.kind]??0,store='store' in c&&c.store,held='useHeld' in c;
+ const reason=store?`储存${buff.name}`:buff.name;
  const prior=s.treasureLedger.find(r=>r.actor===a.id&&r.requestId===c.requestId);
- if(prior){if(prior.playerId!==p.id||prior.reason!==buff.name)fail('此请求编号已经用于其他操作');return}
- if(c.expectedPrice!==buff.price)fail(`409: ${buff.name}价格已更新，请刷新后重新确认`);
- const list=h.buffs?.[c.kind]??[],from=Math.max(now,buffUntil(list,now));
- if(from-now>=buffAheadCap)fail(`${buff.name}最多攒 ${buffAheadCap/3600000} 小时`);
- if(petCoinBalance(s,p.id)<buff.price)fail('囊中灵兽币不足');
- appendPetLedger(s,{playerId:p.id,delta:-buff.price,kind:'redeem',reason:buff.name,actor:a.id,at:now,requestId:c.requestId});
- addBuffWindow(s,p,c.kind,now);
- s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBuff',reason:`服用${buff.name}`,changes:{playerId:p.id,kind:c.kind,price:buff.price,from,until:from+buffMs}});
+ if(prior){if(held||prior.playerId!==p.id||prior.reason!==reason)fail('此请求编号已经用于其他操作');return}
+ if(s.audits.some(x=>x.action==='petBuff'&&x.actor===a.id&&(x.changes as {requestId?:string}|undefined)?.requestId===c.requestId))return;
+ if(!held&&c.expectedPrice!==buff.price)fail(`409: ${buff.name}价格已更新，请刷新后重新确认`);
+ if(store&&stock>=potionHoldLimit)fail(`${buff.name}最多存 ${potionHoldLimit} 颗`);
+ if(!store&&buffAhead(h,c.kind,now)+buffMs>buffAheadCap)fail(`${buff.name}最多攒 ${buffAheadCap/3600000} 小时`);
+ if(held){
+  if(stock<1)fail(`没有存着的${buff.name}`);
+  h.potions={...h.potions,[c.kind]:stock-1};
+ }else{
+  if(petCoinBalance(s,p.id)<buff.price)fail('囊中灵兽币不足');
+  appendPetLedger(s,{playerId:p.id,delta:-buff.price,kind:'redeem',reason,actor:a.id,at:now,requestId:c.requestId});
+  if(store)h.potions={...h.potions,[c.kind]:stock+1};
+ }
+ const period=store?{}:addBuffWindow(s,p,c.kind,now);
+ s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBuff',reason:store?`购买并存入${buff.name}`:`服用${buff.name}`,
+  changes:{playerId:p.id,kind:c.kind,price:held?0:buff.price,requestId:c.requestId,...period}});
 }
 /** Buy a 回春丹 or 还魂丹 to keep: any time, full 气血 or not, up to potionHoldLimit of each. One charge per request. */
 export function petPotionBuy(s:State,a:Account,input:unknown,now:number){
@@ -764,5 +776,5 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
   practice:practiceState(h?.practiceFullAt,now),
   sortiesToday:sorties.today,sortiesWeek:sorties.week,sorties:sortieState(L,h?.sorties,now),limits:L,rewards:rewardsOf(s),/** 斗法场地（v72）：开关、出现权重、固定场地，说明里按它算几率 */fields:fieldView(s,now),banReason,block:banReason??sortieBlock(L,h,now)??null,
   // 活动进行中也能斗法（2026-12-11 宗主），busy 只为旧页面保留
-  raid:petRaidView(s,a,now),cup:petCupView(s,a,now),busy:false,potions:potionsOf(s),buffs:buffsOf(s),buffsOn:{raid:buffUntil(h?.buffs?.raid,now)||null,regen:buffUntil(h?.buffs?.regen,now)||null},owner,banTargets,overview:owner?clubOverview(s,count,members):null,reviveTargets:owner?reviveTargets(s,guests,gamesFor,now,hourShare(L)):[],boostTargets:owner?boostTargets(s,members):[],potionsHeld:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0},potionHoldLimit,duel:petDuelView(s,p,now,mine),learning:petSkillView(s,a),bots:botView(s,p)};
+  raid:petRaidView(s,a,now),cup:petCupView(s,a,now),busy:false,potions:potionsOf(s),buffs:buffsOf(s),buffsOn:{raid:buffUntil(h?.buffs?.raid,now)||null,regen:buffUntil(h?.buffs?.regen,now)||null},owner,banTargets,overview:owner?clubOverview(s,count,members):null,reviveTargets:owner?reviveTargets(s,guests,gamesFor,now,hourShare(L)):[],boostTargets:owner?boostTargets(s,members):[],potionsHeld:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0},buffsHeld:{raid:h?.potions?.raid??0,regen:h?.potions?.regen??0},potionHoldLimit,duel:petDuelView(s,p,now,mine),learning:petSkillView(s,a),bots:botView(s,p)};
 }

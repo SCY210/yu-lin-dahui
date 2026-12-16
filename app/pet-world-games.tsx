@@ -10,14 +10,21 @@ type Props={onDone:Done;onQuit:()=>void};
 /** 开始前的说明：每次都写玩法，第一次多一句提示 */
 /** 现在几点（手机的钟） */
 const clock=()=>Date.now();
-export function GameStart({game,first,left,perDay,onStart,onQuit}:{game:GameId;first:boolean;left:number;perDay:number;onStart:()=>void;onQuit:()=>void}){
+export function GameStart({game,first,left,perDay,pending,onStart,onQuit,onBag}:{game:GameId;first:boolean;left:number;perDay:number;pending:boolean;onStart:(practice:boolean)=>void;onQuit:()=>void;onBag:()=>void}){
  const g=games[game];
  return <div className="pw-game-start">
   <h3>{g.name}</h3>
   <p>{g.how}</p>
   {first&&<p className="pw-first"><b>第一次玩：</b>{g.hint}</p>}
   <p className="pw-note">{left>0?`今天还有 ${left} 次有奖励（每天 ${perDay} 次）。`:`今天有奖励的 ${perDay} 次用完了，再玩只算练手。`}分数线：{g.tiers.join(' / ')} 分。</p>
-  <div className="pw-actions"><button type="button" className="primary" onClick={onStart}>开始</button><button type="button" className="ghost" onClick={onQuit}>不玩了</button></div>
+  {game==='dig'&&<p className="pw-note">第一格不会塌。点已翻开的数字可查看周围范围，数字只表示宝物数量。挖到 2 块才有奖励。</p>}
+  {pending&&<p className="pw-first">上局还有物品暂存，请先到背包领取。也可以先练习。</p>}
+  <p className="pw-note">练习不扣次数、不发奖、不上传。正式局没到第一档也会用掉一次机会。</p>
+  <div className="pw-actions">
+   {pending?<button type="button" className="primary" onClick={onBag}>去领暂存</button>:left>0&&<button type="button" className="primary" onClick={()=>onStart(false)}>开始</button>}
+   <button type="button" className={left>0||pending?'secondary':'primary'} onClick={()=>onStart(true)}>先练一局</button>
+   <button type="button" className="ghost" onClick={onQuit}>不玩了</button>
+  </div>
  </div>;
 }
 
@@ -36,6 +43,10 @@ function digCells(safe:number):Cell[]{
 export function DigGame({onDone,onQuit}:Props){
  const [cells,setCells]=useState<Cell[]|null>(null),[over,setOver]=useState<'trap'|'stop'|null>(null),start=useRef(0),timer=useRef<ReturnType<typeof setTimeout>|null>(null);
  useEffect(()=>()=>{if(timer.current)clearTimeout(timer.current)},[]);
+ const [focus,setFocus]=useState<number|null>(null);
+ const around=(i:number)=>focus!==null&&i!==focus&&Math.abs(Math.floor(i/digBoard.size)-Math.floor(focus/digBoard.size))<=1&&Math.abs(i%digBoard.size-focus%digBoard.size)<=1;
+ const nearby=cells?.filter((_,i)=>around(i))??[];
+ const missing=focus===null||!cells?0:cells[focus].near-nearby.filter(c=>c.open&&c.what==='gem').length;
  const found=cells?.filter(c=>c.open&&c.what==='gem').length??0;
  /** 清点一下再结算：一局至少这么久 */
  const finish=(score:number,how:'trap'|'stop')=>{
@@ -46,7 +57,8 @@ export function DigGame({onDone,onQuit}:Props){
   if(over)return;
   let next=cells;
   if(!next){next=digCells(i);start.current=clock()}
-  if(next[i].open)return;
+  if(next[i].open){if(next[i].what==='none')setFocus(focus===i?null:i);return}
+  if(next[i].what==='none')setFocus(i);
   next=next.map((c,k)=>k===i?{...c,open:true}:c);setCells(next);
   const got=next.filter(c=>c.open&&c.what==='gem').length;
   if(next[i].what==='trap')finish(got,'trap');
@@ -56,7 +68,8 @@ export function DigGame({onDone,onQuit}:Props){
   <div className="pw-game-side">
    <h3>古洞挖宝</h3>
    <p className="pw-score">挖到 <b>{found}</b> / {digBoard.treasures} 块</p>
-   <p className="pw-note">数字是周围八格里宝物的块数。{over==='trap'?'塌方了！正在清点…':over?'收工，正在清点…':'挖到塌方就结束。'}</p>
+   <p className="pw-note" role="status">{over==='trap'?'塌方了，正在清点…':over?'收工，正在清点…':focus===null?'数字表示周围八格里宝物的块数。挖到塌方就结束。':missing?`圈内还有 ${missing} 块宝，也可能有塌方。`:'圈内没有剩余宝物，换个位置挖。'}</p>
+   <p className="pw-note">奖励线 2 / 4 / 7 块</p>
    <div className="pw-actions">
     <button type="button" className="primary" disabled={!cells||!!over} onClick={()=>finish(found,'stop')}>收工结算</button>
     {!cells&&<button type="button" className="ghost" onClick={onQuit}>不玩了</button>}
@@ -64,8 +77,8 @@ export function DigGame({onDone,onQuit}:Props){
   </div>
   <div className="pw-dig-grid" role="grid" aria-label="古洞的格子">
    {Array.from({length:digBoard.size*digBoard.size},(_,i)=>{const c=cells?.[i],shown=c?.open||(over&&c&&c.what!=='none');
-    return <button type="button" key={i} role="gridcell" className={'pw-dig-cell'+(shown?' open '+c!.what:'')} disabled={!!over||!!c?.open} aria-label={`第 ${Math.floor(i/digBoard.size)+1} 行第 ${i%digBoard.size+1} 格${c?.open?c.what==='gem'?'：宝物':c.what==='trap'?'：塌方':`：周围 ${c.near} 块宝`:''}`} onClick={()=>dig(i)}>
-     {shown?(c!.what==='gem'?'宝':c!.what==='trap'?'塌':c!.near||''):''}</button>})}
+    return <button type="button" key={i} role="gridcell" className={'pw-dig-cell'+(shown?' open '+c!.what:'')+(!over&&i===focus?' chosen':!over&&around(i)&&!shown?missing?' search':' spent':'')} disabled={!!over||!!c?.open&&c.what!=='none'} aria-label={`第 ${Math.floor(i/digBoard.size)+1} 行第 ${i%digBoard.size+1} 格${c?.open?c.what==='gem'?'：宝物':c.what==='trap'?'：塌方':`：周围 ${c.near} 块宝`:''}`} onClick={()=>dig(i)}>
+     {shown?(c!.what==='gem'?'宝':c!.what==='trap'?'塌':c!.near):''}</button>})}
   </div>
  </div>;
 }

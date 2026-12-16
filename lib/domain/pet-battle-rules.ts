@@ -275,7 +275,7 @@ export const hourShare=(L:Pick<BattleLimits,'fullMinutes'>)=>60/L.fullMinutes;
 export const battlePotions={heal:{name:'回春丹',price:20},revive:{name:'还魂丹',price:40}} as const;
 /** The most of each potion a member may keep. */
 export const potionHoldLimit=20;
-/** 伏魔丹、回元丹（2026-12-12 宗主）：买下当场服用，对自己所有灵宠生效 1 小时：伏魔丹首领战伤害 ×2（生效时开打的那一场），
+/** 伏魔丹、回元丹（2026-12-12 宗主）：可存进储物戒或当场服用，服用后对自己所有灵宠生效 1 小时：伏魔丹首领战伤害 ×2（生效时开打的那一场），
  * 回元丹气血随时间恢复 ×2（打球、灵果、丹药回的不变）。还在生效时再服，往后再接 1 小时，最多攒到 24 小时。宗主可以改价格。 */
 export const battleBuffs={raid:{name:'伏魔丹',price:30,mult:2},regen:{name:'回元丹',price:20,mult:2}} as const;
 export type BattleBuff=keyof typeof battleBuffs;

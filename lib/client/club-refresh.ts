@@ -1,4 +1,11 @@
-type RefreshPort={refresh:(urgent:boolean)=>Promise<unknown>;available:()=>boolean;schedule:(callback:()=>void,delay:number)=>unknown;cancel:(timer:unknown)=>void};
+// 全屏世界没有自己的轮询。只拉长下一次常规轮询，不延迟唤醒、主动操作、推送和离线恢复。
+let openWorlds=0;
+export function enterWorldView(){
+ openWorlds++;
+ let open=true;return ()=>{if(open){openWorlds--;open=false}};
+}
+export const worldRefreshFloor=()=>openWorlds?60000:0;
+type RefreshPort={automaticFloor?:()=>number;refresh:(urgent:boolean)=>Promise<unknown>;available:()=>boolean;schedule:(callback:()=>void,delay:number)=>unknown;cancel:(timer:unknown)=>void};
 export type RefreshPolicy={base:number;maximum:number;version:(result:unknown)=>string|null};
 
 /** 只让定时刷新搭上同一页面正在进行的读取。手动、写入后、推送等主动读取总是重新发起。
@@ -57,7 +64,10 @@ export function createClubRefresh(port:RefreshPort,interval:number|RefreshPolicy
   finally{
    running=false;
    if(stopped||!port.available()){pending=false;return}
-   if(pending){pending=false;void run(true)}else timer=port.schedule(()=>{timer=null;if(port.available())void run()},jitterDelay(adaptive?adaptive.next(result,failed):interval as number,random));
+   if(pending){pending=false;void run(true)}else{
+    const base=adaptive?adaptive.next(result,failed):interval as number;
+    timer=port.schedule(()=>{timer=null;if(port.available())void run()},jitterDelay(Math.max(base,port.automaticFloor?.()??0),random));
+   }
   }
  };
  void run(); // Load once even when opened in the background.

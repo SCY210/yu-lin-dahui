@@ -46,6 +46,8 @@ globalThis.fetch=async(url,init)=>{
   else if(c.action==='harvest'){status={...status,plots:status.plots.map((p,i)=>c.plots.includes(i)?null:p),bag:{...status.bag,zhuyan:status.bag.zhuyan+2}};last=ev('harvest','收了 2 个朱焰果。',{gains:{zhuyan:2}})}
   else if(c.action==='game'){status={...status,games:{...status.games,[c.game]:status.games[c.game]+1},bag:{...status.bag,stone:1}};last=ev('game','古洞挖宝 '+c.score+' 分：得到灵石碎片 ×1。',{tier:1,gains:{stone:1}})}
   else if(c.action==='feed'){status={...status,bag:{...status.bag,zhuyan:status.bag.zhuyan-1},pets:status.pets.map(p=>({...p,fed:p.fed+1}))};last=ev('feed','小火吃了 1 个朱焰果，亲密 +12。',{affinity:12})}
+  else if(c.action==='brew'){status={...status,potions:{...status.potions,[c.pill]:status.potions[c.pill]+c.count}};last=ev('brew','存好')}
+  else if(c.action==='use'){status={...status,potions:{...status.potions,[c.pill]:status.potions[c.pill]-1}};last=ev('use','服好')}
   else if(c.action==='mark'){status={...status,marks:[...status.marks,c.mark]};last=ev('mark','发现了地标。',{gains:{'s:chizhi':2}})}
   else return new Response(JSON.stringify({error:'400: 不认识的动作'}),{status:400});
   return new Response(JSON.stringify({...status,last}),{status:200});
@@ -134,6 +136,51 @@ try{
  await scene({type:'pw:near',target:{kind:'site',id:'treasury'}});await tap(button('互动：去宝阁')?'互动：去宝阁':'互动');assert.deepEqual(went,['treasure']);
  await tap('离开');assert.equal(exits,1);
  await act(()=>ui.unmount());ui=null;assert.ok(fired.includes('yulin:club-stale'),'the 灵宠园 reads coins and pets again after feeding');
+
+ // 练习局不发请求，选目标和换路线也不发请求。正式局保持原结算。
+ status={...base(),basis:'1.0.2035-03-25',zones:['cave'],bag:{zhuyan:5,wudao:1,dust:1,rainbow:1,chizhi:12,yuehua:6,goldfish:4,iron:4},
+  potions:{...base().potions,regen:2,raid:1}};
+ await mount();await scene({type:'pw:ready'});
+ const startN=calls.length;
+ await tap('引路');await tap('炼悟道丹');assert.ok(has('pw-tracking')&&page().includes('花台')&&page().includes('蝶粉'));
+ await tap('地图');assert.ok(page().includes('换个目标'));await tap('关闭');await tap('停止引路');
+ await tap('背包');await tap('开启蝶光伴行');assert.ok(page().includes('收起蝶光伴行'));await tap('关闭');
+ await scene({type:'pw:near',target:{kind:'site',id:'dig'}});await tap('互动：挖宝');await tap('先练一局');
+ await act(async()=>{cells()[35].props.onClick()});assert.ok(page().includes('圈内')&&cells().some(t=>/search|spent/.test(t.props.className)));
+ await tap('收工结算');assert.ok(page().includes('练习')&&page().includes('本机显示'));await tap('回到世界');
+ assert.equal(calls.length,startN);
+ await scene({type:'pw:near',target:{kind:'site',id:'alchemy'}});await tap('互动：炼丹');
+ await tap('炼制上限回元丹');await tap('炼 5 颗入戒');assert.match(page(),/月华草 ×5/);await tap('确认');
+ assert.equal(calls.at(-1).action,'brew');assert.equal(calls.at(-1).pill,'regen');assert.equal(calls.at(-1).count,5);
+ assert.equal(calls.length,startN+1);assert.equal(status.potions.regen,7);
+ await tap('背包');await tap('服用一颗');assert.match(page(),/不花灵兽币/);await tap('确认');assert.equal(calls.at(-1).action,'use');assert.equal(status.potions.regen,6);
+
+ // 丢失响应自动重试沿用同一编号。重复点击时，页面仍只有一笔服药动作。
+ const realFetch=globalThis.fetch,ids=[];
+ let lose=true;
+ globalThis.fetch=async (url,options)=>{
+  if(options?.body){
+   const cmd=JSON.parse(options.body);ids.push(cmd.requestId);
+   if(lose){lose=false;throw new Error('test network')}
+  }
+  return realFetch(url,options);
+ };
+ try{
+  await tap('背包');await tap('服用一颗');
+  const confirm=button('确认');await act(async()=>{void confirm.props.onClick();void confirm.props.onClick()});await flush();
+  assert.equal(ids.length,2);assert.equal(ids[0],ids[1]);assert.equal(status.potions.regen,5);
+ }finally{globalThis.fetch=realFetch}
+ // 切换到下一天时仅补读一回。相同的前台事件不能再发一次请求。
+ const wall=Date.now;
+ try{
+  const prev=calls.length;
+  Date.now=()=>now+7*hour;
+  status={...status,now:Date.now(),resetAt:Date.now()+22*hour,day:'2035-03-26'};
+  await act(async()=>{for(const handler of listeners.pageshow??[]){handler();handler()}});await flush();
+  assert.equal(calls.length,prev+1);assert.equal(calls.at(-1),'GET');
+  await act(async()=>{for(const handler of listeners.pageshow??[])handler()});await flush();
+  assert.equal(calls.length,prev+1);
+ }finally{Date.now=wall;status=base()}
 
  // only the owner's status carries canEdit
  status={...status,canEdit:true};await mount();assert.ok(button('宗主'));await tap('宗主');assert.ok(page().includes('每周炼丹上限')&&button('保存'));

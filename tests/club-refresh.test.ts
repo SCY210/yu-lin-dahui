@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createClubRefresh,createPendingRead,createRefreshDelay,jitterDelay,syncFailureVisible} from '../lib/client/club-refresh';
+import {enterWorldView,worldRefreshFloor,createClubRefresh,createPendingRead,createRefreshDelay,jitterDelay,syncFailureVisible} from '../lib/client/club-refresh';
 import {clubRefreshVersion,homeRefreshVersion} from '../lib/client/club-scope';
 
 const tick=async()=>{await Promise.resolve();await Promise.resolve();await Promise.resolve()};
@@ -127,4 +127,16 @@ test('「暂时无法同步」提示：连续 2 次失败，或数据超过 30 �
  assert.equal(syncFailureVisible({failures:1,lastSyncedAt:now-30000,now}),false);
  assert.equal(syncFailureVisible({failures:1,lastSyncedAt:now-1000,now,manual:true}),true);
  assert.equal(syncFailureVisible({failures:1,lastSyncedAt:now-1000,now,hasData:false}),true);
+});
+
+test('进入灵兽世界后降低普通刷新频率，主动唤醒不延后，退出后恢复',async()=>{
+ const waits:number[]=[],calls:boolean[]=[];
+ const done=enterWorldView(),again=enterWorldView();
+ const poll=createClubRefresh({refresh:async urgent=>{calls.push(urgent)},available:()=>true,automaticFloor:worldRefreshFloor,
+  schedule:(_f,ms)=>{waits.push(ms);return 1},cancel:()=>{}},15000,{random:()=>.5});
+ await Promise.resolve();
+ assert.equal(waits.at(-1),60000);done();done();assert.equal(worldRefreshFloor(),60000);
+ poll.wake();await Promise.resolve();assert.deepEqual(calls,[false,true]);
+ again();assert.equal(worldRefreshFloor(),0);
+ poll.wake();await Promise.resolve();assert.equal(waits.at(-1),15000);poll.stop();
 });

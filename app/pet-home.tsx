@@ -403,8 +403,8 @@ export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Pro
   {!wide&&<button type="button" className="pet-world-entry" onClick={openWorld} disabled={world&&!World}><Trees size={18} aria-hidden="true"/><b>进入灵兽世界</b>
    <small>{worldError?'没载入，点一下重试':world&&!World?'正在载入…':'种灵田 · 炼丹 · 探索山谷'}</small></button>}
   {backToWorld&&!world&&<button type="button" className="pet-back-world" onClick={openWorld}><Trees size={18} aria-hidden="true"/>回灵兽世界</button>}
-  {world&&World&&<World actor={data.me?.id} onExit={()=>leaveWorld()} onGo={leaveWorld}/>}
-  {!hubOpen&&shown!=='book'&&<div className="pet-top">
+  {world&&World&&<World key={data.me?.id} actor={data.me?.id} onExit={()=>leaveWorld()} onGo={leaveWorld}/>}
+  {!(world&&World)&&!hubOpen&&shown!=='book'&&<div className="pet-top">
    <div className="pet-head">
     <h2>{pet?title(pet):'孵化巢空着'}{pet&&<span className="pet-seal">{petStageNames[pet.stage]}</span>}</h2>
     {pet&&pet.stage!=='egg'&&<div className="pet-level"><p><b>亲密 Lv.{pet.level}</b><small>{pet.level>=petTrainingMaxLevel?'（已达培养上限）':pet.nextAffinity?` · ${count(pet.affinity)}/${count(pet.nextAffinity)} 点`:''}</small></p><div className="pet-bar"><i style={{width:lv+'%'}}/></div><small className="pet-cap">{petTrainingCapMessage}{pet.level>petTrainingMaxLevel?'；现有等级保留':''}。</small>{pet.levelRestored&&pet.level===20&&<small>旧版满级已保留，新增亲密可继续升级。</small>}</div>}
@@ -626,18 +626,26 @@ export function PotionCards({data,open,busy}:{data:ClubData;open:CardContext['op
    <button type="button" className="secondary" disabled={busy||full||poor} onClick={buy}>{full?`最多存 ${limit} 颗`:poor?'灵兽币不够':'买下'}</button></div>})}</>;
 }
 
-/** 伏魔丹、回元丹 (lib/domain/pet-battle.ts petBuff): bought and taken at once, for all one's pets, an hour each. */
+/** 伏魔丹、回元丹既能买来存，也能直接服用；优先使用储物戒里的库存。 */
 export function BuffCards({data,open,busy}:{data:ClubData;open:CardContext['open'];busy:boolean}){
  const battle=data.treasureShop.pets.battle,balance=data.treasureShop.petBalance,now=useMinuteClock();if(!battle?.buffs)return null;
  const on=battle.buffsOn??{raid:null,regen:null};
  const what={raid:'首领战伤害 ×2，1 小时',regen:'背包灵宠气血恢复 ×2，1 小时'};
  const more={raid:'这 1 小时里开打的每一场首领战，你的灵宠伤害翻倍（和宗主的攻击加成相乘）。',regen:'这 1 小时里背包里的灵宠随时间回气血的速度翻倍；打球、灵果和丹药回的照旧。'};
  return <>{(['raid','regen'] as const).map(kind=>{const p=battle.buffs[kind],until=on[kind],active=!!until&&until>now,poor=balance<p.price;
+  const held=battle.buffsHeld?.[kind]??0,limit=battle.potionHoldLimit??20,queued=!!until&&until-now>23*3600000;
   const left=active?Math.ceil((until-now)/60000):0,leftText=left>=60?`${Math.floor(left/60)} 小时 ${left%60} 分`:`${left} 分钟`;
+  const store=()=>open(`存入${p.name}`,'petBuff',{kind,expectedPrice:p.price},[],v=>({kind:v.kind,expectedPrice:v.expectedPrice,store:true}),
+   `花 ${count(p.price)} 灵兽币买 1 颗${p.name}存入储物戒，服用后才生效。现有 ${held}/${limit} 颗。`);
+  const take=()=>open(`服用${p.name}`,'petBuff',{kind},[],v=>({kind:v.kind,useHeld:true}),
+   `从储物戒取 1 颗${p.name}服下，不花灵兽币。${more[kind]}${active?'药效往后接 1 小时。':''}`);
   const buy=()=>open(`服用${p.name}`,'petBuff',{kind,expectedPrice:p.price},[],v=>({kind:v.kind,expectedPrice:v.expectedPrice}),
    `花 ${count(p.price)} 灵兽币买 1 颗${p.name}马上服下。${more[kind]}${active?`现在还在生效（还剩 ${leftText}），再服就往后接 1 小时。`:''}囊中现有 ${count(balance)} 灵兽币。`);
-  return <div key={kind} className="pet-card"><ItemIcon kind={kind} size={36}/><div><b>{p.name}</b><small>{what[kind]} · {count(p.price)} 灵兽币{active?` · 生效中，还剩 ${leftText}`:''}</small></div>
-   <button type="button" className="secondary" disabled={busy||poor} onClick={buy}>{poor?'灵兽币不够':active?'再服一颗':'服用'}</button></div>})}</>;
+  return <div key={kind} className="pet-card"><ItemIcon kind={kind} size={36}/><div><b>{p.name}</b><small>{what[kind]} · {count(p.price)} 灵兽币 · 储物戒 {held}/{limit} 颗{active?` · 生效中，还剩 ${leftText}`:''}</small></div>
+   <span className="pet-buff-actions">
+    <button type="button" className="ghost" aria-label={'买来存着'+p.name} disabled={busy||poor||held>=limit} onClick={store}>{held>=limit?'已存满':'买来存'}</button>
+    <button type="button" className="secondary" aria-label={'服用'+p.name} disabled={busy||queued||(!held&&poor)} onClick={held?take:buy}>{queued?'时长已满':held?'服用库存':poor?'灵兽币不够':active?'再服一颗':'买并服用'}</button>
+   </span></div>})}</>;
 }
 
 /** 灵果 bought with coins (lib/domain/pets.ts petFruitBuy): fed on the stage once the day's free ones are gone. */

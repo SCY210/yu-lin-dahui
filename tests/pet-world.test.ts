@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bagCap,cropIds,crops,decos,defaultWorldRules,forageOf,fruitAffinity,gameIds,games,mapSize,marks,pillIds,pills,plotSpots,plotsMax,plotsStart,sellSeeds,sites,tierOf,worldAction,worldOnly,worldRulesInput,zoneAt,zones,type WorldRecord} from '../lib/domain/pet-world';
-import {currentWorld,freshWorld,worldForage,worldGame,worldHarvest,worldMark,worldPlace,worldPlant,worldWater} from '../lib/domain/pet-world-play';
+import {bagCap,cropIds,crops,decos,defaultWorldRules,forageOf,fruitAffinity,gameIds,games,mapSize,marks,pillIds,pills,plotSpots,plotsMax,plotsStart,sellSeeds,sites,tierOf,worldAction,worldOnly,worldRulesInput,zoneAt,zones,type WorldRecord,type WorldStatus} from '../lib/domain/pet-world';
+import {batchLimit,feedLimit,worldGuide} from '../lib/domain/world-guide';
+import {currentWorld,freshWorld,worldForage,worldClaim,worldGame,worldHarvest,worldMark,worldPlace,worldPlant,worldWater} from '../lib/domain/pet-world-play';
 import {seededRandom} from '../lib/domain/pet-battle-rules';
 
 const hour=3600000,t0=Date.UTC(2035,2,25,10);
@@ -135,4 +136,64 @@ test('灵兽世界 resets: the weekly brewing count on a new week, the daily fee
  const same=currentWorld(rec,{day:'2035-03-25',week:10});assert.deepEqual(same,rec);
  const next=currentWorld(rec,{day:'2035-03-26',week:10});assert.deepEqual(next.fed.n,{});assert.deepEqual(next.brew.n,{heal:14});assert.equal(next.bag.zhuyan,5);
  assert.deepEqual(currentWorld(rec,{day:'2035-03-30',week:11}).brew,{week:11,n:{}});
+});
+
+test('采集满包不扣点，留在原处的材料固定到午夜，地标奖励不能丢',()=>{
+ const day='2035-03-25',clock={day,now:t0},spot=forageOf(day,'p1').find(f=>f.zone==='bamboo')!;
+ let rec=currentWorld(withBag({chizhi:98}),{day,week:0});
+ let n=0;
+ const draw=()=>n++?.91:.21;
+ ({rec}=worldForage(rec,'p1',spot.id,'first',clock,draw));
+ assert.equal(rec.bag.chizhi,98);assert.equal(rec.forage.ids.length,0);
+ assert.deepEqual(rec.forage.held?.[spot.id],{chizhi:2});
+ assert.throws(()=>worldForage(rec,'p1',spot.id,'repeat',clock,draw),/留在原处/);
+ assert.equal(n,2,'不能多次随机');
+ const tomorrow=currentWorld(rec,{day:'2035-03-26',week:0});assert.equal(tomorrow.forage.held,undefined);
+ rec.bag.chizhi=97;
+ const result=worldForage(rec,'p1',spot.id,'ok',clock,draw);
+ assert.equal(n,2);assert.equal(result.rec.bag.chizhi,99);assert.deepEqual(result.rec.forage.ids,[spot.id]);
+ assert.throws(()=>worldMark(withBag({'s:tongxin':99}),'v1','b',t0),/地标奖励还在/);
+});
+test('超出背包上限的游戏奖励保留原物，部分领取、跨日和练习没有额外收益',()=>{
+ const rec=withBag({fish:98});
+ const out=worldGame(rec,defaultWorldRules,'fish',80,8000,'prize',t0,()=>.93);
+ assert.equal(out.rec.bag.fish,99);assert.deepEqual(out.rec.parcels?.fish?.items,{fish:2});
+ assert.throws(()=>worldGame(out.rec,defaultWorldRules,'fish',80,8000,'other',t0+10000,()=>.93),/暂存/);
+ assert.throws(()=>worldClaim(out.rec,'fish','wrong',false,'abc',t0),/变化/);
+ assert.throws(()=>worldClaim(out.rec,'fish','prize',false,'abc',t0),/还放不下/);
+ const day=currentWorld(out.rec,{day:'2035-03-27',week:1});
+ day.bag.fish=98;
+ const part=worldClaim(day,'fish','prize',false,'partial',t0);
+ assert.equal(part.rec.bag.fish,99);assert.deepEqual(part.rec.parcels?.fish?.items,{fish:1});
+ assert.throws(()=>worldClaim(part.rec,'fish','prize',true,'old',t0),/变化/);
+ part.rec.bag.fish=95;
+ const done=worldClaim(part.rec,'fish','partial',false,'ok',t0);
+ assert.equal(done.rec.bag.fish,96);assert.equal(done.rec.parcels?.fish,undefined);
+ assert.throws(()=>worldClaim(done.rec,'fish','partial',false,'again',t0),/变化/);
+ const practice=worldGame(done.rec,{...defaultWorldRules,gamesPerDay:0},'fish',100,8000,'p',t0,()=>.01);
+ assert.equal(practice.rec,done.rec);assert.equal(practice.ev.rewarded,false);
+});
+
+function stateForGuide():WorldStatus{
+ return {day:'2035-03-25',now:t0,resetAt:t0+12*hour,weekResetAt:t0+48*hour,balance:500,rules:defaultWorldRules,
+  plots:[null,null],bag:{wudao:1,dust:1},forage:[],zones:[],marks:[],games:{fish:0,bug:0,herb:0,dig:0},brewed:{heal:0,revive:0,wisdom:0,regen:0,raid:0},
+  potions:{raid:0,regen:0,heal:0,revive:0,wisdom:0,healMax:20,wisdomMax:60,regenUntil:0,raidUntil:0},
+  pets:[{id:'p',kind:'fire',name:'火',stage:'baby',level:24,capped:false,fed:2,elements:['火'],remaining:13}],petId:'p',deco:{owned:[],placed:[]},log:[]};
+}
+test('引路按当前材料、探索进度、次数和库存实时重算，已经用完奖励的小游戏不会误导玩家',()=>{
+ const s=stateForGuide();
+ assert.equal(worldGuide(s,'wisdom',t0).stop?.id,'bug');
+ s.games.bug=5;assert.equal(worldGuide(s,'wisdom',t0).stop,undefined);
+ s.bag.dust=2;assert.equal(worldGuide(s,'wisdom',t0).stop?.id,'alchemy');
+ s.brewed.wisdom=14;assert.equal(worldGuide(s,'wisdom',t0).stop,undefined);
+ assert.equal(worldGuide(s,'explore',t0).stop?.id,'b3');
+ s.zones.push('cave');s.marks=['b3'];assert.equal(worldGuide(s,'explore',t0).stop?.id,'c2');
+ s.zones.push('mist');s.marks=marks.map(m=>m.id);assert.ok(worldGuide(s,'explore',t0).done);
+ assert.equal(worldGuide(s,'feed',t0).stop?.id,'shop');s.bag['s:zhuyan']=1;
+ assert.equal(worldGuide(s,'feed',t0).stop?.kind,'plot');s.plots[0]={crop:'zhuyan',ready:t0+100,at:t0};
+ assert.equal(worldGuide(s,'feed',t0).stop?.id,'well');assert.equal(worldGuide(s,'feed',t0+101).stop?.id,'basket');
+ s.bag.zhuyan=7;assert.equal(worldGuide(s,'feed',t0).ready,'feed');assert.equal(feedLimit(s,'zhuyan'),2);
+ s.bag.chizhi=14;s.bag.yuehua=6;s.potions.regenUntil=t0+24*hour;
+ assert.equal(batchLimit(s,'regen'),5);s.potions.regen=19;assert.equal(batchLimit(s,'regen'),1);
+ s.potions.regen=20;assert.equal(batchLimit(s,'regen'),0);
 });

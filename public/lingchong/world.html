@@ -27,12 +27,24 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;color:var(
 .joy{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));width:112px;height:112px;border-radius:50%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.55);touch-action:none}
 .joy i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:rgba(255,255,255,.8);box-shadow:0 2px 8px rgba(0,0,0,.25);will-change:transform}
 .joy[hidden]{display:none}
+.tag.tracking{background:#ffdf86;border:2px solid #99521f;color:#5a3109;font-weight:700}
+.direction{position:absolute;left:0;top:0;width:33px;height:33px;pointer-events:none;filter:drop-shadow(0 1px 3px #55320d88)}
+.glow{position:absolute;pointer-events:none;top:0;left:0}
+.glow i{position:absolute;width:6px;height:9px;left:-32px;top:-8px;background:#a2ffe4;box-shadow:0 0 7px 2px #70f2d896;rotate:-35deg;border-radius:80% 8%;animation:butter 2.6s ease-in-out infinite alternate}
+.glow i:after{content:'';position:absolute;left:4px;top:4px;width:7px;height:8px;rotate:60deg;border-radius:80% 15%;background:#ffeeb4}
+.glow i:nth-child(2){left:19px;top:7px;background:#ffb6df;animation-delay:-.93s}
+.glow i:nth-child(3){left:9px;top:-18px;scale:.63;animation-delay:-1.71s}
+@keyframes butter{to{translate:8px -16px;rotate:38deg}}
+.covered .glow i{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.glow i{animation:none}}
 .loading{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:var(--mute);font-size:15px;pointer-events:none;padding:20px;text-align:center}
 </style>
 </head>
 <body>
 <section class="stage" aria-label="灵兽世界">
   <canvas id="c"></canvas>
+  <div class="direction" id="direction" hidden aria-hidden="true"><svg viewBox="0 0 36 36"><path d="M18 2 32 28 18 21 4 28Z" stroke="#79441e" fill="#ffcf4c" stroke-width="2.2" stroke-linejoin="round"/><path d="m18 7 0 11-9 5Z" fill="#fff3ba"/></svg></div>
+  <div class="glow" id="glow" hidden aria-hidden="true"><i></i><i></i><i></i></div>
   <div class="tags" id="tags" aria-hidden="true"></div>
   <div class="say" id="say" role="status" aria-live="polite"></div>
   <div class="joy" id="joy" hidden aria-hidden="true"><i id="knob"></i></div>
@@ -681,6 +693,7 @@ function setState(d) {
     const thing = { kind: 'forage', id, x: f.x, z: f.y, r: 1.8, tag: tagFor('采集点', f.x, f.y, 1.3) };
     things.push(thing); forageObj.set(id, { g, gl, thing });
   }
+  for (const [id,f] of want) forageObj.get(id).thing.tag.el.textContent=f.held?'留在原处':'采集点';
   setPet(d.pet);
   if (was.size !== unlocked.size) near = undefined;
   loading.style.display = 'none'; kick();
@@ -756,20 +769,21 @@ function setPet(p) {
     root.position.set(me.root.position.x - .9, 0, me.root.position.z + 1.1); scene.add(root);
     const top = (box.max.y + (B.lift || 0) + .1) * k;
     pet = { B, root, turn, scale: k, top, yaw: 0, face: 0, phase: 1.7, blinkAt: 2, blinkT: -9, moving: false, hopT: -9, tag: tagFor(p.name, 0, 0, top) };
-    petThing.off = false; petThing.id = p.id; kick();
+    petThing.off = false; petThing.id = p.id; pickNear(); kick();
   }, () => {});
 }
 const tmp = new V3();
 function animatePet(t, dt) {
   const x = pet, B = x.B, p = x.root.position, m = me.root.position;
   /* it keeps a step behind and to the side of the figure, and catches up when left behind */
-  const bx = m.x - Math.sin(me.yaw) * 1.5 + Math.cos(me.yaw) * .7, bz = m.z - Math.cos(me.yaw) * 1.5 - Math.sin(me.yaw) * .7;
+  let bx = m.x - Math.sin(me.yaw) * 1.5 + Math.cos(me.yaw) * .7, bz = m.z - Math.cos(me.yaw) * 1.5 - Math.sin(me.yaw) * .7;
+  if (trail.active) { bx=m.x+.67*(trail.x-m.x); bz=m.z+.67*(trail.z-m.z); }
   const far = Math.hypot(m.x - p.x, m.z - p.z);
   if (far > 14) p.set(bx, 0, bz);
   tmp.set(bx - p.x, 0, bz - p.z); const d = tmp.length();
   x.moving = d > (x.moving ? .12 : .9);
   if (x.moving) { const step = Math.min(d, dt * Math.min(9, 3 + d * 2.4)); p.addScaledVector(tmp.normalize(), step); x.face = Math.atan2(tmp.x, tmp.z); }
-  else x.face = Math.atan2(m.x - p.x, m.z - p.z);
+  else x.face = trail.active ? Math.atan2(trail.x-p.x,trail.z-p.z) : Math.atan2(m.x - p.x, m.z - p.z);
   let hop = 0, sq = B.localBreathing ? 0 : Math.sin(t * 2.6 + x.phase) * .02, flap = 0, eye = 1, tailWag = Math.sin(t * 2.4 + x.phase) * .12, wingBase = .06;
   if (B.hover) { wingBase = .42; flap += Math.sin(t * 3.2 + x.phase) * .2; tailWag *= .6; }
   if (t > x.blinkAt) { x.blinkT = t; x.blinkAt = t + 2.5 + Math.random() * 3; }
@@ -867,7 +881,7 @@ function step(dt) {
   if (mag > .05) goal = null;
   else if (goal) {
     const dx = goal.x - p.x, dz = goal.z - p.z, d = Math.hypot(dx, dz), stop = goal.thing ? Math.max(.9, goal.thing.r - .5) : .15;
-    if (d <= stop || goal.stuck > .35) { const th = goal.thing; goal = null; if (th && d <= th.r + .2) { pickNear(); if (near && near.kind === th.kind && near.id === th.id) interact(); } }
+    if (d <= stop || goal.stuck > .35) { const th = goal.thing; goal = null; if (th && d <= th.r + .2) { pickNear(th); if (near && near.kind === th.kind && near.id === th.id) interact(); } }
     else { vx = dx / d; vz = dz / d; mag = 1; }
   }
   me.moving = mag > .05;
@@ -886,9 +900,11 @@ function step(dt) {
   me.face = Math.atan2(vx, vz);
   return true;
 }
-function pickNear() {
+function pickNear(preferred = goalTag) {
   const p = me.root.position; let best = null, bd = Infinity;
   for (const th of things) { if (th.off) continue; const d = Math.hypot(th.x - p.x, th.z - p.z); if (d <= th.r && d - th.r * .25 < bd) { bd = d - th.r * .25; best = th; } }
+  // 洞口和封门石的互动圈重叠时，已走近的引路目标或手点目标优先。
+  if (preferred && !preferred.off && Math.hypot(preferred.x-p.x, preferred.z-p.z)<=preferred.r) best=preferred;
   if (!best && !petThing.off) best = petThing;
   const sigOf = n => n ? n.kind + ':' + n.id : '';
   if (sigOf(best) !== sigOf(near)) {
@@ -900,6 +916,87 @@ function pickNear() {
 let sayUntil = 0;
 function say(text, ms = 2200) { sayEl.textContent = text; sayEl.classList.add('on'); sayUntil = performance.now() + ms; kick(); }
 
+/* 灵宠引路只在本机计算。目标变化时从可互动的圈外沿倒推路线。房屋和石头占格，
+   角色每走过半格只查下一个拐点。不会替玩家点互动、写进度或发送移动坐标。 */
+const pointer = $('direction'), sparkle = $('glow');
+const cols = 128, rows = 80, cells = cols * rows;
+let goalTag = null, trailKey = '', gridKey = '', access = null, hops = null;
+const trail = { active: false, x: 0, z: 0, last: -1 };
+function routeGrid() {
+  const key = Number(unlocked.has('cave')) + ':' + Number(unlocked.has('mist'));
+  if (access && gridKey === key) return access;
+  const open = new Uint8Array(cells);
+  for (let i=0; i<cells; i++) if (openGround((i % cols)/2, Math.floor(i/cols)/2)) open[i]=1;
+  for (const o of obstacles) {
+    const radius = o.r + .123;
+    for (let z=Math.max(0, Math.floor(2*(o.z-radius))); z<=Math.min(rows-1,2*(o.z+radius)); z++)
+      for (let x=Math.max(0, Math.floor(2*(o.x-radius))); x<=Math.min(cols-1,2*(o.x+radius)); x++)
+        if ((x/2-o.x)**2+(z/2-o.z)**2 < radius*radius) open[z*cols+x]=0;
+  }
+  gridKey=key;access=open;
+  return open;
+}
+function guideTo(target) {
+  const th = target && things.find(v=>v.kind===target.kind && v.id===target.id && !v.off);
+  const key = th ? [th.kind, th.id, th.x, th.z, unlocked.size].join(':') : '';
+  if (key===trailKey && goalTag===th) return;
+  goalTag?.tag?.el.classList.remove('tracking');
+  trailKey=key;goalTag=th||null;trail.active=false;trail.last=-1;pointer.hidden=true;
+  if (!th) { hops=null; return; }
+  th.tag?.el.classList.add('tracking');
+  const open=routeGrid(), queue=new Int16Array(cells);
+  hops=new Int16Array(cells).fill(-1);
+  let head=0,end=0;
+  for(let i=0;i<cells;i++){
+    if(open[i] && ((i%cols)/2-th.x)**2+(Math.floor(i/cols)/2-th.z)**2 <= (th.r-.168)**2) {
+      hops[i]=i;queue[end++]=i;
+    }
+  }
+  while(head<end){
+    const p=queue[head++];
+    for(const delta of [-cols,cols,-1,1,-cols-1,-cols+1,cols-1,cols+1]){
+      const j=p+delta;
+      if(!open[j] || hops[j]!==-1)continue;
+      if(Math.abs(delta)>1 && Math.abs(delta)!==cols && (!open[p+Math.sign(delta)*cols] || !open[p+delta-Math.sign(delta)*cols]))continue;
+      hops[j]=p;queue[end++]=j;
+    }
+  }
+}
+function nextHop(p) {
+  if(!hops || !goalTag || goalTag.off || Math.hypot(p.x-goalTag.x,p.z-goalTag.z)<=goalTag.r){
+    trail.active=false;trail.last=-1;return;
+  }
+  const i=Math.round(p.x*2)+cols*Math.round(p.z*2);
+  if(i===trail.last)return;
+  trail.last=i;
+  let j=i;
+  if(hops[j]===-1){
+    let best=Infinity;
+    for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){
+      const n=i+dz*cols+dx,dist=dx*dx+dz*dz;
+      if(hops[n]>=0 && dist<best){j=n;best=dist}
+    }
+  }
+  if(!(hops[j]>=0)){trail.active=false;return}
+  const delta=hops[j]-j;
+  for(let n=0;n<4&&hops[j]!==j&&hops[j]-j===delta;n++)j=hops[j];
+  trail.x=(j%cols)/2;trail.z=Math.floor(j/cols)/2;trail.active=true;
+}
+function showDirection(p,w,h) {
+  pointer.hidden=!trail.active;
+  if(trail.active){
+    const dx=trail.x-p.x,dz=trail.z-p.z,dist=Math.hypot(dx,dz)||1;
+    const s=place(tmp.set(p.x+dx*2.35/dist,.25,p.z+dz*2.35/dist));
+    const a=Math.atan2(dx,-dz*.656);
+    pointer.style.transform='translate('+((s.x+1)*w/2).toFixed(1)+'px,'+((1-s.y)*h/2).toFixed(1)+'px) translate(-50%,-50%) rotate('+a.toFixed(3)+'rad)';
+  }
+  if(!sparkle.hidden){
+    const q=pet?pet.root.position:p;
+    const s=place(tmp.set(q.x,pet?pet.top*.563:.96,q.z));
+    sparkle.style.transform='translate('+((s.x+1)*w/2).toFixed(1)+'px,'+((1-s.y)*h/2).toFixed(1)+'px)';
+  }
+}
+
 /* ---------- drawing ---------- */
 const camAt = new V3(32, 0, 21), proj = new V3(), TOPBAR = 50;   /* the app's row of buttons lies over the top of the picture */
 function place(v) { proj.copy(v).project(camera); return proj; }
@@ -910,10 +1007,12 @@ let slow = 0, easeStep = 0;
 const kick = LingMotion.loop(canvas, (t, elapsed) => {
   if (!built) return 0;
   const dt = Math.min(.05, elapsed), p = me.root.position;
+  const wasMoving = me.moving;
   const walking = !paused && step(dt);
   /* a phone that stays under about 18 frames a second while walking gets a lighter picture: first fewer pixels, then no flowers or grass */
   if (LingMotion.mobile && easeStep < 2 && walking && elapsed < .25) { slow = elapsed > .055 ? slow + 1 : Math.max(0, slow - 2); if (slow > 45) { slow = 0; easeStep++; if (easeStep === 1) { renderer.setPixelRatio(1); resize(); } else lowPlants.forEach(m => { m.visible = false; }); } }
   if (paused) me.moving = false;
+  nextHop(p);
   animateMe(t, dt); if (pet) animatePet(t, dt);
   uMe.value.set(p.x, p.z);
   for (const o of occluders) { const dz = o.z - p.z, want = dz > .7 && dz < 6 && Math.abs(o.x - p.x) < o.w + dz * .12 && o.mat.visible !== false ? .3 : 1; if (o.mat.opacity !== want) { o.mat.opacity += (want - o.mat.opacity) * Math.min(1, dt * 9); if (Math.abs(want - o.mat.opacity) < .02) o.mat.opacity = want; const on = o.mat.opacity < 1; if (on !== o.on) { o.on = on; o.mat.transparent = on; o.pre.forEach(d => { d.visible = on; }); o.body.forEach(c => { c.renderOrder = on ? 6 : 0; }); } } }
@@ -924,19 +1023,24 @@ const kick = LingMotion.loop(canvas, (t, elapsed) => {
     const ms = performance.now(); if (ms - posSent > 800) { posSent = ms; toParent({ type: 'pw:pos', x: +p.x.toFixed(1), y: +p.z.toFixed(1) }); }
     if (fogDirty && ms - fogSaved > 4000) { fogSaved = ms; saveFog(); }
   }
+  if (wasMoving && !walking && !paused) {
+    saveFog();
+    toParent({ type: 'pw:pos', x: +p.x.toFixed(1), y: +p.z.toFixed(1) });
+  }
   if (Date.now() - plotsAt > 5000) { plotsAt = Date.now(); refreshPlots(); }
   camAt.x += (clamp(p.x, 6, 58) - camAt.x) * Math.min(1, dt * 6); camAt.z += (clamp(p.z, 3, 38) - camAt.z) * Math.min(1, dt * 6);
   camera.position.set(camAt.x, 13.4, camAt.z + 15.2); camera.lookAt(camAt.x, 1, camAt.z - 2.2);
   renderer.render(scene, camera);
   const w = canvas.clientWidth, h = canvas.clientHeight;
+  showDirection(p,w,h);
   for (const tg of tags) {
-    let show = (tg.on || tg.force) && Math.abs(tg.pos.x - camAt.x) < 17 && tg.pos.z - camAt.z < 8 && camAt.z - tg.pos.z < 21, sx = 0, sy = 0;
-    if (show) { const s = place(tg.pos); sx = (s.x + 1) / 2 * w; sy = (1 - s.y) / 2 * h; if (sy < TOPBAR + 22) { if (tg.force) sy = TOPBAR + 22; else show = false; } }
+    let show = (tg.on || tg.force || goalTag?.tag===tg) && Math.abs(tg.pos.x - camAt.x) < 17 && tg.pos.z - camAt.z < 8 && camAt.z - tg.pos.z < 21, sx = 0, sy = 0;
+    if (show) { const s = place(tg.pos); sx = (s.x + 1) / 2 * w; sy = (1 - s.y) / 2 * h; if (sy < TOPBAR + 22) { if (tg.force || goalTag?.tag===tg) sy = TOPBAR + 22; else show = false; } }
     if (tg.el.hidden !== !show) tg.el.hidden = !show;
     if (show) tg.el.style.transform = 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) translate(-50%,-100%)';
   }
   if (sayUntil) { if (performance.now() > sayUntil) { sayEl.classList.remove('on'); sayUntil = 0; } else { const s = place(tmp.set(p.x, 2.4, p.z)); sayEl.style.transform = `translate(${((s.x + 1) / 2 * w).toFixed(1)}px,${((1 - s.y) / 2 * h).toFixed(1)}px) translate(-50%,-100%)`; } }
-  if (paused) return 4;
+  if (paused) return 0;
   const busy = walking || (pet && pet.moving) || sayUntil;
   return busy ? (LingMotion.mobile ? 30 : 45) : (LingMotion.mobile ? 12 : 20);
 }, () => !hidden);
@@ -960,11 +1064,12 @@ addEventListener('message', e => {
     setState(d);
     /* a place just opened may be where a remembered position no longer fits; a closed one never holds the figure */
     const p = me.root.position; if (!walkable(p.x, p.z)) p.set(32, 0, 21.6);
-    paintFog(); reveal(p.x, p.z); pickNear();
+    paintFog(); reveal(p.x, p.z); if (fogDirty) saveFog(); pickNear();
     const zn = zoneAt(p.x, p.z); if (zn !== lastZone && zn) { lastZone = zn; toParent({ type: 'pw:zone', zone: zn }); }
     toParent({ type: 'pw:pos', x: +p.x.toFixed(1), y: +p.z.toFixed(1) });
   }
-  else if (d.type === 'pw:pause') { paused = !!d.paused; if (paused) { keys.clear(); joy.x = joy.z = 0; goal = null; } kick(); }
+  else if (d.type === 'pw:guide' && built) { guideTo(d.target);sparkle.hidden=!d.glow;pickNear();kick(); }
+  else if (d.type === 'pw:pause') { paused = !!d.paused; if (paused) { keys.clear(); joy.x = joy.z = 0; goal = null; if (built) saveFog(); } document.body.classList.toggle('covered',paused); kick(); }
   else if (d.type === 'pw:hidden') { hidden = !!d.hidden; if (hidden && fogDirty) saveFog(); kick(); }
   else if (d.type === 'pw:key' && typeof d.code === 'string') key(d.code, !!d.down);
   else if (d.type === 'pw:say' && typeof d.text === 'string') { say(d.text.slice(0, 40)); if (d.hop && pet) pet.hopT = performance.now() / 1000; }
