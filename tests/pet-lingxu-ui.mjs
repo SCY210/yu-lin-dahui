@@ -52,6 +52,9 @@ reply=b=>({...status,dice:4,pos:3,tiles:opened,balance:212,total:{coins:12,rolls
 await click(r,'掷寻灵骰');
 assert.equal(calls.at(-1).action,'roll');assert.ok(intervals.size>0,'the die spins');
 assert.equal(r.root.findAll(n=>n.props?.role==='dialog').length,0,'no card while walking');
+// 2026-12-16：从按下到走完一直锁着，连点不会再掷一次；棋盘上只有一个棋子
+assert.equal(button(r,'掷寻灵骰').props.disabled,true,'locked while the die spins');const sent=calls.length;await act(async()=>{button(r,'掷寻灵骰').props.onClick()});assert.equal(calls.length,sent,'a second tap sends nothing');
+assert.equal(r.root.findAll(n=>typeof n.props?.className==='string'&&n.props.className.split(' ').includes('lx-token')).length,1);
 await flush();
 assert.equal(intervals.size,0);
 const card=r.root.find(n=>n.props?.role==='dialog');
