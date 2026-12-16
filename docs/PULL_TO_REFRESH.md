@@ -14,8 +14,16 @@
 - 灵宠园里关掉浏览器自带的下拉刷新和回弹（`app/pull-to-refresh.css`，`html:has(main.club-garden)` 上的 `overscroll-behavior-y:none`），普通浏览器标签页里划动也不会误刷新；要刷新用浏览器的刷新按钮。
 - 约场等其他页面不变。
 
+## 网页自己重新加载（2026-12-16 宗主「总是会重新刷新」）
+
+除了下拉，页面会在三种情况下自己重新加载：
+
+1. **代码文件加载失败**（`lib/client/wake-recovery.ts`）。发布新版本后，旧版本的代码文件在服务器上是 404，这时打开还没加载过的部分（寻宝、斗法等）会失败，需要刷新进新版本。手机网络抖一下也会失败，以前两种情况不分，都整页刷新。现在先用 `HEAD` 核对报错点名的文件和本页的入口文件（`chunkUrls`、`versionReplaced`）：只有核对到 404 才自动刷新（一分钟最多一次）；文件还在或连不上，只在那一块显示「点击刷新」（`app/deferred.tsx`）。
+2. **从后退缓存恢复**（`app/club-app.tsx`）。为了账号安全会重新打开首页，不变。
+3. **手机内存不够**。灵宠园有多个 3D 画面，系统内存紧张时会把整个网页杀掉再自动打开。`public/lingchong/motion.js` 记下页面里建的每个 3D 渲染器，画面关掉（`pagehide`，不含进后退缓存）时马上 `dispose` 并 `forceContextLoss`，不等垃圾回收才交还显存。Chrome 本来就会在关掉时释放；这一步主要给 iPhone 用，本机没法实测。
+
 ## 测试
 
-`tests/pull-to-refresh.test.ts` 覆盖减速、门槛和阻止规则。
+`tests/pull-to-refresh.test.ts` 覆盖减速、门槛和阻止规则；`tests/wake-recovery.test.ts` 覆盖只在核对到 404 时才自动刷新。
 
 手势取消时绝不重新加载。加第二根手指或页面离开顶部会取消下拉。打开的弹窗和表单控件保留它们自己的触摸处理。`tests/pull-refresh-ui.mjs` 覆盖这些情况，以及灵宠园只认从标题栏开始的下拉。

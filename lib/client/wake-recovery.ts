@@ -79,3 +79,29 @@ export function reloadOnceForNewVersion(storage:Store|null,reload:()=>void,now=D
 }
 
 export function sessionStore():Store|null{try{return window.sessionStorage}catch{return null}}
+
+type Scripts={querySelectorAll:(selector:string)=>ArrayLike<{src?:string;href?:string}>};
+const chunkInMessage=/(https?:\/\/[^\s'"]+?\.(?:js|css)|\/(?:_next|assets)\/[^\s'"]+?\.(?:js|css))/;
+/** 要核对的代码文件：报错里点名的那个，加上本页一开始加载的几个入口文件。 */
+export function chunkUrls(error:unknown,doc:Scripts|null=typeof document==='undefined'?null:document){
+ const message=error instanceof Error?error.message:String(error??'');
+ const named=chunkInMessage.exec(message)?.[1];
+ const page=doc?Array.from(doc.querySelectorAll('script[type="module"][src],link[rel="modulepreload"][href]')).map(el=>el.src||el.href||'').filter(url=>/\/(_next|assets)\//.test(url)):[];
+ return [...new Set([...(named?[named]:[]),...page])].slice(0,4);
+}
+
+/** 代码加载失败不一定是发布了新版本：手机网络抖一下也会失败，这时整页刷新只会打断正在玩的东西（2026-12-16 宗主）。
+ * 发布后旧的代码文件在服务器上是 404，只有核对到 404 才算新版本；文件都还在或者连不上（断网）都不算。
+ * 页面上找不到可核对的文件时沿用原来的做法，算作新版本。 */
+export async function versionReplaced(urls:string[],fetcher:Fetcher=(...args:Parameters<Fetcher>)=>fetch(...args)){
+ if(!urls.length)return true;
+ const gone=await Promise.all(urls.map(url=>fetcher(url,{method:'HEAD',cache:'no-store'}).then(response=>response.status===404,()=>false)));
+ return gone.includes(true);
+}
+
+/** 代码加载失败后：确认是新版本才自动刷新（一分钟最多一次）；返回是否确认了新版本。 */
+export async function reloadIfNewVersion(error:unknown,storage:Store|null,reload:()=>void,{fetcher,doc}:{fetcher?:Fetcher;doc?:Scripts|null}={}){
+ if(!await versionReplaced(chunkUrls(error,doc),fetcher))return false;
+ reloadOnceForNewVersion(storage,reload);
+ return true;
+}

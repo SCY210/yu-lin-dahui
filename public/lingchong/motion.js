@@ -60,4 +60,17 @@
     return kick;
   }
   window.LingMotion = { mobile, reduced, ratio, loop };
+  // 3D 画面关掉（iframe 被移除或换页）时马上交还显存，不等垃圾回收。手机上几个 3D 画面的显存叠在一起，
+  // 系统会把整个网页杀掉再自动重新打开，看起来就像网页自己刷新了（2026-12-16 宗主）。进后退缓存时不释放，回来还要用。
+  const T = window.THREE, made = [];
+  if (T && T.WebGLRenderer && !T.WebGLRenderer.lingTracked) {
+    const Base = T.WebGLRenderer;
+    const Tracked = function (options) { const renderer = new Base(options); made.push(renderer); return renderer; };
+    Tracked.prototype = Base.prototype; Tracked.lingTracked = true;
+    T.WebGLRenderer = Tracked;
+  }
+  window.addEventListener?.('pagehide', event => {
+    if (event.persisted) return;
+    for (const renderer of made.splice(0)) { try { renderer.dispose(); renderer.forceContextLoss(); } catch (e) { /* 已经释放过 */ } }
+  });
 })();
