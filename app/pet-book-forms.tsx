@@ -4,7 +4,7 @@ import {petSpeedLabel} from '../lib/domain/pet-speed';
 import {SpeedHelp} from './pet-speed';
 import {crystalGuide} from '../lib/domain/pet-crystallion';
 import {useCallback,useEffect,useId,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
-import {isDesignKind,isShanhaiKind,petCatalog,petHatchGames,petStageNames} from '../lib/domain/pet-catalog';
+import {isDesignKind,isShanhaiKind,isZodiacKind,petCatalog,petHatchGames,petStageNames} from '../lib/domain/pet-catalog';
 import {isMyth,mythTraits} from '../lib/domain/pet-myths';
 import {battleInfo,practiceBeasts,type BattleKind} from '../lib/domain/pet-trial';
 import {PetMark} from './pet-mark';
@@ -56,6 +56,7 @@ export default function PetBookForms({shanhaiOn,listed,summary,describe,owned}:B
 }
 
 function sharedModel(kind:BattleKind,stage:Form){
+ if(isZodiacKind(kind))return stage==='adult'?'成年与幼崽同源，身形与四肢比例不同。':'十二辰灵兽 · 可从宝阁的生肖灵蛋获得。';
  if(kind==='arceus')return '三个阶段保留同一原形，体型比例和站姿不同。';
  if(kind==='psyduck')return '幼崽和成年共用造型，比例和动作不同；化形后变为哥达鸭。';
  if(kind==='chaoling')return '走路时爱心会变成小挂坠，坐下后再抱回怀里。';
@@ -81,10 +82,10 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
  const [level,setLevel]=useState<number>(petTrainingMaxLevel);
  const [model,setModel]=useState<{id:string;note:string}|null>(null);
  const [faceDetail,setFaceDetail]=useState(false);
- const feifei=kind==='feifei';
+ const feifei=kind==='feifei',zodiac=isZodiacKind(kind);
  const chaoling=kind==='chaoling',label=battleInfo(kind)!.label,title=useId(),group=useId();
  const id='book-'+kind+'-'+stage,shown=!failure&&model?.id===id;
- const source='/lingchong/stage.html?book=1'+(kind==='crystallion'?'&crystallion=20261215lion1':kind==='pearlcat'?'&pearlcat=20261215pearl4':kind==='darkfox'?'&darkfox=20261214ink2':chaoling?'&chaoling=20261215hug1':feifei?'&pet=feifei':isShanhaiKind(kind)?'&trial='+kind:'');
+ const source='/lingchong/stage.html?book=1'+(kind==='crystallion'?'&crystallion=20261215lion1':kind==='pearlcat'?'&pearlcat=20261215pearl4':kind==='darkfox'?'&darkfox=20261214ink2':chaoling?'&chaoling=20261215hug1':feifei?'&pet=feifei':zodiac?'&zodiac=20261216z1':isShanhaiKind(kind)?'&trial='+kind:'');
  useLayoutEffect(()=>{
   const box=dialog.current;if(!box)return;
   const opener=document.activeElement;
@@ -122,7 +123,7 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
  return <dialog className="pet-form-dialog" aria-labelledby={title} ref={dialog} onCancel={e=>{e.preventDefault();close()}}
   onClick={e=>{if(e.target===e.currentTarget)close()}}>
   <div className="pet-form-inner">
-   <header><div><small>{isShanhaiKind(kind)?shanhaiOn?'山海试用 · 山海灵蛋可获取':'山海试用 · 不可获取':feifei?'限定灵宠 · 仅宗主赠予':ownerEgg(kind)?'限定灵宠 · 宗主赠送灵蛋':isDesignKind(kind)?'异兽灵宠 · 宝阁异兽灵蛋':isXiongshui(kind)?'限定灵宠 · 凶水首领战奖励':'灵宠图鉴 · 形态预览'}</small><h3><span id={title}>{label}</span><RarityBadge kind={kind}/><small className="pet-speed">{petSpeedLabel({kind,stage})}</small></h3></div>
+   <header><div><small>{isShanhaiKind(kind)?shanhaiOn?'山海试用 · 山海灵蛋可获取':'山海试用 · 不可获取':feifei?'限定灵宠 · 仅宗主赠予':ownerEgg(kind)?'限定灵宠 · 宗主赠送灵蛋':zodiac?'十二辰灵兽 · 生肖灵蛋':isDesignKind(kind)?'异兽灵宠 · 宝阁异兽灵蛋':isXiongshui(kind)?'限定灵宠 · 凶水首领战奖励':'灵宠图鉴 · 形态预览'}</small><h3><span id={title}>{label}</span><RarityBadge kind={kind}/><small className="pet-speed">{petSpeedLabel({kind,stage})}</small></h3></div>
     <button className="pet-form-close" style={kind==='crystallion'||kind==='pearlcat'?{flex:'none',whiteSpace:'nowrap'}:undefined} type="button" onClick={close} aria-label="关闭形态预览">关闭</button></header>
    <div className="pet-form-scene" aria-busy={!shown&&!failure}>
     {!failure&&<iframe ref={frame} src={source} data-pet-kind={kind} title={label+' · '+petStageNames[stage]+'造型'} />}
@@ -136,8 +137,8 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
      <span><PetMark kind={kind} stage={form} size="ring"/>{petStageNames[form]}</span>
     </label>)}
    </div>
-   {(chaoling||feifei||kind==='darkfox'||kind==='pearlcat'||kind==='crystallion')&&<div className="pet-chaoling-actions" role="group" aria-label="动作鉴赏">
-    {(kind==='crystallion'?[['walk','踱步'],['roar','低吼'],['wings','展翼']]:
+   {(zodiac||chaoling||feifei||kind==='darkfox'||kind==='pearlcat'||kind==='crystallion')&&<div className="pet-chaoling-actions" role="group" aria-label="动作鉴赏">
+    {(zodiac?[['walk','踏步'],['look','顾盼'],['signature','招牌动作'],['idle','收势']]:kind==='crystallion'?[['walk','踱步'],['roar','低吼'],['wings','展翼']]:
       kind==='pearlcat'?[['paw','抬爪'],['steps','轻步']]:kind==='darkfox'?[['fan',stage==='baby'?'摇尾':stage==='adult'?'舒尾':'展尾'],['bloom','踏花']]:
       feifei?[['walk','漫步'],['run','奔跑'],['jump','跳跃'],['crawl','爬行'],['sit','坐下'],['stand','起身']]:
       [['walk','走几步'],['probe','探头'],['shake','抖抖水'],['hug','抱紧爱心'],['wave','挥挥爪'],['doze','打个盹']]).map(([action,name])=>

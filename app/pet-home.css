@@ -140,6 +140,7 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
 .pet-dot.egg-poke{background:linear-gradient(135deg,#ffe0ea,#f58fb0 60%,#7fb6e8)}
 .pet-dot.egg-kunlun{background:linear-gradient(135deg,#e6fff4,#5fc3a0 55%,#2c7a6b)}
 .pet-dot.egg-beast{background:linear-gradient(135deg,#ffb35c,#3f86c4 50%,#a9d8cf)}
+.pet-dot.egg-zodiac{background:repeating-conic-gradient(from 15deg at 50% 45%,transparent 0deg 24deg,#ffd99c 25deg 29deg,transparent 30deg),radial-gradient(ellipse at 32% 28%,#fd9470,#ae3227 62%,#7d2729)}
 .pet-dot.egg-xiongshui{background:linear-gradient(135deg,#d8f3ff,#2f8fb0 50%,#b3361f)}
 /* 凶水 · 九婴的通知（app/xiongshui-notice.tsx）：只在灵宠园，右上角「×」关掉 */
 .pet-card.pet-xiongshui-notice{position:relative;padding-right:40px;border-color:#2f8fb0;background:color-mix(in srgb,#5fc3d8 12%,var(--card))}

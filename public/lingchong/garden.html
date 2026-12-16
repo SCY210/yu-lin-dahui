@@ -47,7 +47,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;color:var(
 <script src="styles.js?v=20261213plush1&kunlun=2" data-compact="true"></script>
 <script src="shanhai.js?v=20261213plush1" data-compact="true"></script>
 <script src="glb-pets.js?v=20261213plush1"></script>
-<script src="shanhai-model-loader.js?v=1"></script>
+<script src="shanhai-model-loader.js?v=20261216z1"></script>
 <script>
 (function () {
 'use strict';
@@ -132,7 +132,7 @@ async function place(p) {
   const def = window.LingStyle ? LingStyle.resolve(p.kind,original) : original;
   if (!def) return null;
   if (p.stage !== 'egg' && def.prepare) await def.prepare(K, p.stage);
-  return p.stage === 'egg' ? buildEgg(def, p.hatch) : def.build(K, p.stage);
+  return p.stage === 'egg' ? buildEgg(def, p.hatch) : def.build(K, p.stage, window.LingShanhaiModel?.isZodiac(p.kind)?{compact:true}:undefined);
 }
 function setPets(list) {
   wanted = list;

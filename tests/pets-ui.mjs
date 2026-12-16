@@ -244,6 +244,22 @@ try{
  }
  await showTab('图鉴');assert.match(page(),/山海灵蛋 9%/);assert.match(page(),/山海灵蛋 2%/);
  await act(()=>button('山海试用').props.onClick());assert.match(page(),/商店的山海灵蛋获得/);
+ // 生肖的定价、币种、真实池概率和购买参数，其他卡并存。
+ const zodiacStock={price:200,odds:[{kind:'lanternmouse',chance:.10},{kind:'wakingtiger',chance:.06}]};
+ await mount(data({zodiacEgg:zodiacStock,shanhaiEgg:{price:200,odds:[{kind:'baize',chance:.02}]}},200));
+ await showTab('商店');
+ {const cards=renderer.root.findAll(x=>x.type==='div'&&String(x.props.className).includes('egg-buy'));
+  const card=cards.find(x=>text(x).includes('生肖灵蛋'));
+  assert.ok(card&&text(card).includes('200 灵兽币'));assert.ok(cards.some(x=>text(x).includes('山海灵蛋')));
+  await act(()=>card.findByType('button').props.onClick());const f=forms.at(-1);
+  assert.equal(f.action,'petEggBuy');assert.deepEqual(f.convert(f.values),{egg:'zodiac',expectedPrice:200});
+  assert.match(f.description,/衔灯鼠 10%.*醒山虎 6%/);assert.doesNotMatch(f.description,/星座|星盘/);
+ }
+ await showTab('图鉴');assert.match(page(),/生肖灵蛋 10%/);assert.match(page(),/生肖灵蛋 6%/);
+ await mount(data({zodiacEgg:zodiacStock},199));await showTab('商店');
+ {const card=renderer.root.findAll(x=>x.type==='div'&&String(x.props.className).includes('egg-buy')).find(x=>text(x).includes('生肖灵蛋'));
+  assert.ok(card.findByType('button').props.disabled);assert.match(text(card),/灵兽币不够/);
+ }
  // 图鉴: only the kinds an egg can give, how to get each, and how many of it one has; gift-only kinds are left out
  await mount(data({items:[pet({source:'shop'}),pet({id:'e2',source:'shop'}),pet({id:'g1',kind:'axolotl',name:'小樱',source:'gift'})],eggOdds:[{kind:'qing',chance:0.8},{kind:'fire',chance:0.1},{kind:'dragon',chance:0.1}],pokeEgg:{price:100,odds:[{kind:'arceus',chance:0.01},{kind:'pikachu',chance:0.99}]}},0));
  await showTab('图鉴');

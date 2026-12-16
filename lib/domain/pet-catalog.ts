@@ -22,6 +22,24 @@ export type DesignKind=typeof designBeasts[number]['id'];
 export const isDesignKind=(kind:string):kind is DesignKind=>designBeasts.some(p=>p.id===kind);
 export type ShanhaiKind=typeof shanhaiBeasts[number]['id'];
 export const isShanhaiKind=(kind:string):kind is ShanhaiKind=>shanhaiBeasts.some(p=>p.id===kind);
+/** 十二生肖只从宝阁生肖灵蛋获得。保留各动物原型，不使用西方星座或星盘。 */
+export const zodiacPets=[
+ {id:'lanternmouse',label:'衔灯鼠',name:'灯灯',element:'雷',pool:'zodiac',chance:.10,tier:'SR'},
+ {id:'qingliox',label:'青犁牛',name:'青犁',element:'土',pool:'zodiac',chance:.10,tier:'SR'},
+ {id:'wakingtiger',label:'醒山虎',name:'山啸',element:'风',pool:'zodiac',chance:.06,tier:'SSR'},
+ {id:'dewrabbit',label:'踏露兔',name:'露露',element:'水',pool:'zodiac',chance:.10,tier:'SR'},
+ {id:'raindragon',label:'行雨龙',name:'小雨',element:'水',pool:'zodiac',chance:.06,tier:'SSR'},
+ {id:'incensesnake',label:'盘香蛇',name:'曲香',element:'火',pool:'zodiac',chance:.06,tier:'SSR'},
+ {id:'emberhorse',label:'流焰马',name:'焰驹',element:'火',pool:'zodiac',chance:.06,tier:'SSR'},
+ {id:'cloudsheep',label:'织云羊',name:'云团',element:'风',pool:'zodiac',chance:.10,tier:'SR'},
+ {id:'thundermonkey',label:'掣雷猴',name:'雷枝',element:'雷',pool:'zodiac',chance:.06,tier:'SSR'},
+ {id:'dawnrooster',label:'报晓鸡',name:'晓晓',element:'火',pool:'zodiac',chance:.10,tier:'SR'},
+ {id:'nightdog',label:'守夜犬',name:'夜哨',element:'土',pool:'zodiac',chance:.10,tier:'SR'},
+ {id:'springpig',label:'福泉猪',name:'福团',element:'水',pool:'zodiac',chance:.10,tier:'SR'},
+] as const;
+export type ZodiacKind=typeof zodiacPets[number]['id'];
+const zodiacKinds:ReadonlySet<string>=new Set(zodiacPets.map(p=>p.id));
+export const isZodiacKind=(kind:string):kind is ZodiacKind=>zodiacKinds.has(kind);
 export const petCatalog=[
  {id:'qing',label:'青羽灵雀',name:'小青',element:'风',pool:'draw'},
  {id:'fire',label:'焰尾灵狸',name:'焰团',element:'火',pool:'draw'},
@@ -69,6 +87,7 @@ export const petCatalog=[
  {id:'mink',label:'紫电灵貂',name:'小闪',element:'雷',pool:'draw'},
  {id:'pangolin',label:'岩甲灵鲮',name:'石团',element:'土',pool:'draw'},
  ...designBeasts,
+ ...zodiacPets,
 ] as const;
 export type PetKind=typeof petCatalog[number]['id'];
 /** 战斗品级与获得途径分开，调整品级不改变蛋池和亲密曲线。 */
@@ -85,6 +104,7 @@ export const petGrade:Record<PetKind,PetGrade>={
  fengxi:'红',dafeng:'红',xiushe:'红',yayu:'红',zaochi:'红',jiuying:'金',jinwu:'金',tiangou:'红',
  qinglong:'金',zhuque:'金',zhulong:'金',qiongqi:'金',taowu:'红',taotie:'金',xiezhi:'红',pixiu:'金',
  huodou:'红',wenyao:'红',feilian:'金',dangkang:'金',kui:'金',
+ ...Object.fromEntries(zodiacPets.map(p=>[p.id,'红'])) as Record<ZodiacKind,'红'>,
 };
 /** 稀有度（2026-12-14 宗主：按稀有度分四级，只代表获取难度，不代表强度）：只用于显示，不进斗法、蛋池和亲密曲线。
  * R 免费领取；SR 宝阁灵蛋、宝可梦灵蛋、昆仑灵蛋里常见的那几种；SSR 山海灵蛋里 5%～9% 的；SP 只能宗主赠予、定向发放，
@@ -99,6 +119,7 @@ export const petRarity:Record<PetKind,PetRarity>={
  fengxi:'SR',dafeng:'SR',xiushe:'SR',yayu:'SR',zaochi:'SR',tiangou:'SR',jiuying:'SP',jinwu:'SP',
  // 五只新灵宠（2026-12-15）：异兽灵蛋里祸斗、文鳐各 41%（SR），飞廉、当康各 8%（SSR），夔牛 2%（SP）。
  huodou:'SR',wenyao:'SR',feilian:'SSR',dangkang:'SSR',kui:'SP',
+ ...Object.fromEntries(zodiacPets.map(p=>[p.id,p.tier])) as Record<ZodiacKind,'SR'|'SSR'>,
 };
 // 返魂使用图鉴稀有度，不用旧斗法品级。最高固定返 150 灵兽币。
 const soulCoinsByRarity:Record<PetRarity,number>={R:50,SR:100,SSR:150,SP:150};
@@ -128,7 +149,7 @@ export const isRaidPet=(kind:string)=>(petRaidKinds as string[]).includes(kind);
 export const xiongshuiPetKinds:PetKind[]=['fengxi','dafeng','xiushe','yayu','zaochi','jiuying','jinwu','tiangou'];
 export const isXiongshuiPet=(kind:string)=>(xiongshuiPetKinds as string[]).includes(kind);
 /** 宗主可以手动选择的灵蛋；与是否已有同种无关。 */
-export const manualGiftKind=(kind:PetKind)=>!isRaidPet(kind)&&!isXiongshuiPet(kind)&&!isExclusivePet(kind)&&!isShanhaiKind(kind);
+export const manualGiftKind=(kind:PetKind)=>!isRaidPet(kind)&&!isXiongshuiPet(kind)&&!isExclusivePet(kind)&&!isShanhaiKind(kind)&&!isZodiacKind(kind);
 /** 昆仑灵蛋（2026-12-11 宗主定）：首领战结束以后（不论打没打赢）宝阁才上架，默认 100 灵兽币一颗，霜月白狼、竹灵熊猫、踏雪灵豹各 33%，昆仑白泽 1%。 */
 export const petKunlunRare={kind:'baize' as PetKind,chance:0.01};
 export const petKunlunEggOdds:{kind:PetKind;chance:number}[]=petRaidKinds.map(kind=>({kind,chance:kind===petKunlunRare.kind?petKunlunRare.chance:(1-petKunlunRare.chance)/(petRaidKinds.length-1)}));
@@ -152,7 +173,9 @@ export const petXiongshuiEggPrice=250;
  * 强度按设计稿：祸斗、文鳐对标 SR，飞廉、当康对标 SSR，夔牛对标 SP（docs/PET_NEW_BEASTS.md）。宗主仍可以单独赠送，也能在「灵宠道具价格」里改价（petPotionPrices.beastEgg）。 */
 export const petBeastEggOdds:{kind:PetKind;chance:number}[]=[{kind:'huodou',chance:.41},{kind:'wenyao',chance:.41},{kind:'feilian',chance:.08},{kind:'dangkang',chance:.08},{kind:'kui',chance:.02}];
 export const petBeastEggPrice=150;
-export const petEggKinds=['spirit','poke','kunlun','shanhai','xiongshui','beast'] as const;
+export const petZodiacEggPrice=200;
+export const petZodiacEggOdds:{kind:PetKind;chance:number}[]=zodiacPets.map(({id:kind,chance})=>({kind,chance}));
+export const petEggKinds=['spirit','poke','kunlun','shanhai','xiongshui','beast','zodiac'] as const;
 export type PetEggKind=typeof petEggKinds[number];
 /** 灵宠和灵蛋各占一格。待领取的首领战奖励不占用格子。 */
 export const petBagLimit=6,petStorageLimit=100;
@@ -181,7 +204,7 @@ export const petPeachItem={name:'蟠桃',price:100,holdLimit:50,gain:60} as cons
 export const petLevelCurve={first:50,step:25} as const;
 export const petAffinityPerLevel=50;
 /** 稀有度越高升级越难（2026-12-10 起按宗主要求）：常见 ×0.8、珍稀和稀有 ×1.2、阿尔宙斯和昆仑白泽 ×1.5，乘在 petLevelCurve 上。 */
-export const petLevelScale={draw:0.8,rare:1.2,gift:1.2,shanhai:1.2} as const;
+export const petLevelScale={draw:0.8,rare:1.2,gift:1.2,shanhai:1.2,zodiac:1.2} as const;
 export const petKindLevelScale:Partial<Record<string,number>>={arceus:1.5,baize:1.5};
 export const levelScaleOf=(kind:string)=>petKindLevelScale[kind]??petLevelScale[petInfo(kind)?.pool??'draw'];
 /** 不分稀有度的曲线：从 0 亲密到 `level` 一共要多少（2026-12-10 晚上那一版，换算旧亲密时用）。 */

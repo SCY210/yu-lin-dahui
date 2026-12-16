@@ -1,3 +1,4 @@
+import {castZodiac,isZodiacMove,zodiacBegin,zodiacFinish,zodiacHurt,zodiacLeave} from './pet-zodiac';
 import {interceptWing,finishWing,beginLion,crystalBase} from './pet-crystallion';
 import {catchPearl,releasePearl,wakeBlocked,pearlLog,canReply,pearl,pearlAt,pearlChain,pearlLow,pearlProtection} from './pet-pearlcat';
 import {armMoonWard,finishMoon,recordMoonWard,spendMoon} from './pet-moon-phase';
@@ -184,7 +185,7 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove,raidReply?:RaidRe
  let healed=0;if(p.clear){p.clear--;if(p.clear&&p.hp>0)healed=clearHeal(p)}
  if(move.type==='switch'){
   if(move.to===me.active||!me.pets[move.to]||me.pets[move.to].hp<=0)throw new Error('选一只还没倒下的后备灵宠');
-  delete p.tiger;delete p.crystal;delete activeOf(st,1-i as 0|1).crystal;xiongshuiLeave(p);
+  delete p.tiger;delete p.crystal;delete activeOf(st,1-i as 0|1).crystal;xiongshuiLeave(p);zodiacLeave(p,activeOf(st,1-i as 0|1));
   if(p.moon)p.moon={};
   resetMirrors(p,activeOf(st,1-i as 0|1));
   if(books)leaveScrollField(p,activeOf(st,1-i as 0|1),true);
@@ -271,6 +272,7 @@ function resolveScroll(st:DuelState,i:0|1,from:number){
 function fall(st:DuelState,i:0|1,step:DuelStep){
  const p=activeOf(st,i);if(p.hp>0){if((p.clear&&step.hits?.some(h=>h.clearStart))||turnsClear(p,st.bv))step.clear=i;return false}
  if(p.crystal)delete p.crystal;
+ zodiacLeave(p,activeOf(st,1-i as 0|1));
  if((!st.raid||st.raidScrolls)&&(st.scrolls===scrollTrial||st.books))leaveScrollField(p,activeOf(st,1-i as 0|1));
  if(!st.raid&&st.bv>=stanceSince)leaveStanceField(p,activeOf(st,1-i as 0|1));
  if(puniRewind(p,activeOf(st,1-i as 0|1),st.bv)){step.rise=true;step.note='轮回魂印：回溯至上次回合结束的状态';return false}
@@ -305,7 +307,7 @@ export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:S
  // 首领战给猫自己的伤害加成，含放珠、回爪和秘术；不改基础攻击、护体或回复。
  if(st.raid&&me.raidCatDamage)dmg*=me.raidCatDamage;
  const beforeWard=dmg;
- dmg=afterWards(dmg,foe,st.bv,opts.breakWard);
+ dmg=afterWards(dmg,foe,st.bv,opts.breakWard,opts,echo);
  const plateGuard=guardWithPlate(foe,me,mult,opts,st.bv);if(plateGuard)dmg*=plateWard.factor[stageRank[foe.f.stage]];
  if(foe.myth)dmg*=mythDefense(foe);
  if(foe.xs||foe.xsHit){dmg=xiongshuiTaken(foe,me,dmg,opts);xiongshuiShot(foe,crit)}
@@ -332,6 +334,7 @@ export function duelHit(st:DuelState,me:PetState,foe:PetState,mult:number,opts:S
  if(pearlStored)result.pearlStored=pearlStored;
  if(!st.raid&&!echo&&st.bv>=clearStopSince)turnsClear(foe,st.bv,result);
  foe.hp=Math.max(0,foe.hp-result.damage);
+ if(foe.zodiac)zodiacHurt(foe,result.damage,opts,echo);
  if(wilts(me.f,st.bv)&&foe.hp>0)foe.wilt=wiltRule.rounds;
  if(result.damage)puniDamaged(foe,me,st.bv);
  return result;
@@ -355,6 +358,7 @@ function act(st:DuelState,i:0|1,move:Skill,raidReply?:RaidReply){
  if(drained!==undefined){step.kind='skip';step.stunned=true;step.charmed=true;step.note=charmNote(drained);Object.assign(step,snapshot(st));reportPearl?.(step);st.steps.push(step);return}
  const crouched=me.tiger==='ready';xiongshuiStart(me,foe);
  if(move.cd)me.cd[move.id]=fieldCooldown(fieldOf(st),move.cd,isArt(move.id));
+ const zodiac=zodiacBegin(me,foe,st.bv);
  const v=st.bv,lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv,v,me.f.kind,me.f.stage):undefined;
  const effect=skillEffectId(move.id);
  const scroll=(st.books||st.scrolls===scrollTrial)&&(!st.raid||st.raidScrolls)&&isScroll(move.id)?move.id:undefined;
@@ -387,6 +391,7 @@ function act(st:DuelState,i:0|1,move:Skill,raidReply?:RaidReply){
   if(art){const strength=designedPower(rule,lv,art.mult);if(strength!==undefined)for(let k=0;k<(art.hits??1)&&(!k||foe.hp>0&&(!chain||chain.more()));k++)hits.push(strike(strength,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
   else if(me.worry&&isFeifeiMove(effect))castFeifei(me,effect,mult!,step,hits,strike);
   else if(me.xs&&isXiongshuiMove(effect))castXiongshui(me,foe,effect,mult,step,hits,strike);
+  else if(zodiac&&isZodiacMove(effect))castZodiac(me,foe,effect,mult!,step,hits,strike,chain?.more,rule?.heal!==undefined);
   else if(me.myth&&isMythMove(effect))castMyth(me,foe,effect,mult!,step,hits,strike,bodyOf(me.f),chain?.more);
   else if(me.f.kind==='darkfox'&&v>=darkFoxSince&&(!st.raid||v>=darkFoxGiftSince)&&mult!==undefined)hits.push(strike(darkStrike(me,foe,effect,mult,step)));
   else if(breaksAtlas(me,effect,v))hits.push(strike(mult!*atlasBonus(me),{atlas:true}));
@@ -432,6 +437,7 @@ function act(st:DuelState,i:0|1,move:Skill,raidReply?:RaidReply){
  finishArceusRenewal(me,move.id,step,v);
  if(hits.some(h=>h.charm))step.note=[step.note,'扑中幻影，被魅惑'].filter(Boolean).join('，');
  finishAtlas(me,foe,effect,step,v,hpBefore);
+ if(zodiac)zodiacFinish(me,foe,zodiac,move,art?.mult??moveBase(effect,me.f,v,st.raid),hits,step);
  if(foe.myth)observeMyth(foe,move,hpBefore,step);
  ward?.finish(step);
  if(foe.mirror)observeAttack(foe,move,hits,step);

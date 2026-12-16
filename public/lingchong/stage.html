@@ -157,7 +157,7 @@ if (firstSource) {
 <script src="styles.js?v=20261213plush1&kunlun=2"></script>
 <script src="shanhai.js?v=20261213plush1"></script>
 <script src="glb-pets.js?v=20261213plush1"></script>
-<script src="shanhai-model-loader.js?v=1"></script>
+<script src="shanhai-model-loader.js?v=20261216z1"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -1058,7 +1058,7 @@ function loadStageKind(kind) {
 addEventListener('message', e => {
   if (e.origin !== location.origin || e.source !== parent) return;
   if (e.data?.type === 'lc:state') receiveState(e.data);
-  if (e.data?.type === 'lc:bookMotion' && bookPreview && !modelLoading && (cur?.kind === 'chaoling' || cur?.kind === 'feifei' || cur?.kind === 'darkfox' || cur?.kind === 'pearlcat' || cur?.kind === 'crystallion')
+  if (e.data?.type === 'lc:bookMotion' && bookPreview && !modelLoading && (window.LingShanhaiModel?.isZodiac(cur?.kind) || cur?.kind === 'chaoling' || cur?.kind === 'feifei' || cur?.kind === 'darkfox' || cur?.kind === 'pearlcat' || cur?.kind === 'crystallion')
       && e.data.id === cur.id && B?.bookMotion?.(e.data.action)) {
     A.lastInteraction = clock(); kick();
   }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {createContext,runInContext} from 'node:vm';
-import {isShanhaiKind,petKinds} from '../lib/domain/pet-catalog';
+import {isShanhaiKind,isZodiacKind,petKinds} from '../lib/domain/pet-catalog';
 
 const html=readFileSync('public/lingchong/stage.html','utf8');
 function section(start:string,end:string){
@@ -46,13 +46,28 @@ test('单宠只预取当前种类，名录与实际脚本版本一致，不从�
  assert.doesNotMatch(html,/<script\s+src="pets\//);
  const {ctx,tags}=stage('moon');
  const sources=runInContext('stageSources',ctx) as Map<string,string>;
- assert.deepEqual([...sources.keys()].sort(),petKinds.filter(k=>!isShanhaiKind(k)).sort());
+ assert.deepEqual([...sources.keys()].sort(),petKinds.filter(k=>!isShanhaiKind(k)&&!isZodiacKind(k)).sort());
  for(const [kind,src] of sources){
   assert.ok(src.startsWith('pets/'+kind+'.js?v='));
   assert.ok(readFileSync('public/lingchong/'+src.split('?')[0]).length);
  }
  assert.deepEqual(tags.map(n=>[n.rel,n.as,n.href]),[['preload','script',sources.get('moon')]]);
- for(const hint of ['','qinglong','../other','constructor','__proto__'])assert.equal(stage(hint).tags.length,0);
+ for(const hint of ['','qinglong','lanternmouse','../other','constructor','__proto__'])assert.equal(stage(hint).tags.length,0);
+});
+
+test('生肖模型用独立的固定加载名录，不预取普通对战不需要的资源',()=>{
+ const ctx=createContext({window:{}});
+ runInContext(readFileSync('public/lingchong/shanhai-model-loader.js','utf8'),ctx);
+ const loader=ctx.window.LingShanhaiModel;
+ for(const kind of petKinds){
+  assert.equal(loader.isZodiac(kind),isZodiacKind(kind),kind);
+  assert.equal(loader.has(kind),isZodiacKind(kind)||isShanhaiKind(kind),kind);
+ }
+ assert.equal(loader.has('../zodiac'),false);
+ assert.equal(loader.has('__proto__'),false);
+ for(const page of ['stage','desk','garden','arena','raid']){
+  assert.match(readFileSync('public/lingchong/'+page+'.html','utf8'),/shanhai-model-loader\.js\?v=20261216z1/,page);
+ }
 });
 
 test('待加载脚本复用请求；快速换宠、换形态和旧请求失败都只认最后一次',async()=>{

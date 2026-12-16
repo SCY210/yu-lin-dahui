@@ -9,7 +9,8 @@ import {takeRecoil,scrollSince,scrollTrial,isScroll,legacyTrialScroll,nineArtsSi
 export {battleRecovery,battleSpirit,sortieShare,woundShare,woundShareSince,woundHealMs} from './pet-activity-shared';
 import {shanhaiWard,shanhaiWardSince,wardSkill} from './pet-shanhai-ward';
 import {applies,applyStatus,crafted,damageAt,describeDesign,editKey,healAt,studioSince,type CraftedId,type Design,type Recipe,type SkillSheet,type Studio} from './pet-design';
-import {petGrades,petMaxLevel,type DesignKind,type ShanhaiKind,type PetStage} from './pet-catalog';
+import {petGrades,petMaxLevel,isZodiacKind,type ZodiacKind,type DesignKind,type ShanhaiKind,type PetStage} from './pet-catalog';
+import {castZodiac,isZodiacMove,zodiacAttack,zodiacBegin,zodiacEffect,zodiacFinish,zodiacHurt,zodiacLean,zodiacLeave,zodiacMatch,zodiacPower,zodiacSince,zodiacSkillsAt,zodiacWard,type ZodiacMove,type ZodiacState} from './pet-zodiac';
 import {battleGrade as petGrade,battleInfo as petInfo,battleElementAt,lionDualSince,shanhaiWaterSince,shanhaiTrialWaterSince,isTrialKind,type BattleKind as PetKind} from './pet-trial';
 import {darkChoice,darkFoxSince,darkFoxGiftSince,darkPower,darkSkills,darkStrike,finishMirror,interceptMirror,observeAttack,type DarkMove,type MirrorState} from './pet-darkfox';
 import {castMyth,mythAfter,mythBegin,mythOpening,mythSkip,isMyth,isMythMove,mythChoice,mythDefense,mythPower,mythSkills,observeMyth,trialPower,type MythMove,type MythState} from './pet-myths';
@@ -33,7 +34,7 @@ export const levelStride={since:61,every:3,tenths:3} as const;
 export const tigerCrouch={since:64,ward:.2,power:1.5} as const;
 /** 樱冠六角：非首领战的直击按段触发透明，挡住越过阈值的伤害。 */
 export const clearStopSince=68;
-export const battleRulesVersion=Math.max(fieldSince,lion.since,lionDualSince,xiongshuiSince,clearStopSince,stanceSince,tigerCrouch.since,shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxGiftSince,levelStride.since,nineArtsSince,moonPhase.since,pearl.upgrade);
+export const battleRulesVersion=Math.max(zodiacSince,fieldSince,lion.since,lionDualSince,xiongshuiSince,clearStopSince,stanceSince,tigerCrouch.since,shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxGiftSince,levelStride.since,nineArtsSince,moonPhase.since,pearl.upgrade);
 export const arceusStonePower=.85;
 /** 商店正式版按幼崽、成年、化形校准到老珍稀一档，演武试用新招保留演武数值。 */
 const shanhaiCollectionPower:Record<ShanhaiKind,readonly [number,number,number]>={
@@ -458,11 +459,13 @@ export function finishJudgment(me:Side,id:SkillId,step:{name?:string;hits?:Battl
  if(broken)delete me.plateReady;
  step.name=(broken?'破障·':'')+me.plate+'·'+step.name;
 }
-export type StrikeOptions={/** 掀天（v67 大风）：无视这一份防御 */xsPierce?:number;/** 反击独立随机流，不触发蓄力或会心。 */claw?:()=>number;crit?:number;ignoreDef?:boolean;atlas?:boolean;noWeak?:boolean;breakWard?:boolean;/** 出手的招式，v52 起按它的属性算克制 */move?:SkillId};
+export type StrikeOptions={/** 掀天（v67 大风）：无视这一份防御 */xsPierce?:number;/** 反击独立随机流，不触发蓄力或会心。 */claw?:()=>number;crit?:number;ignoreDef?:boolean;atlas?:boolean;noWeak?:boolean;breakWard?:boolean;/** 出手的招式，v52 起按它的属性算克制 */move?:SkillId;/** 生肖破雾鸣只返还首段一半普通护体。 */zodiacHalfWard?:true};
 /** 穿过本次护体、白泽图的减伤，不破坏层数或持续回合，不穿透基础防御和其他免伤。 */
-export function afterWards(dmg:number,foe:Side,v:number,breakWard?:boolean){
+export function afterWards(dmg:number,foe:Side,v:number,breakWard?:boolean,opts:StrikeOptions={},echo=false){
  if(breakWard)return dmg;
- if(foe.guard)dmg*=0.5;else if(foe.tiger==='guard')dmg*=1-tigerCrouch.ward;
+ const basic=foe.guard?0.5:foe.tiger==='guard'?tigerCrouch.ward:0;
+ const ward=opts.zodiacHalfWard||foe.zodiac?zodiacWard(foe,basic,dmg,opts,v,echo):basic;
+ if(ward)dmg*=1-ward;
  if(foe.insight)dmg*=1-atlasWard(foe,v);
  return dmg;
 }
@@ -474,6 +477,7 @@ export function elementFactor(a:PetKind,b:PetKind,v:number=battleRulesVersion){r
 const stageStats:Record<FightStage,{atk:number;def:number;spd:number}>={baby:{atk:15,def:8,spd:10},adult:{atk:22,def:10,spd:10},ascend:{atk:29,def:12,spd:10}};
 /** v23 新增谱尼；其他种类沿用原系数，历史战报按其保存的版本回放。 */
 export const lean:Record<PetKind,{atk:number;def:number;spd:number;hp:number}>={
+ ...zodiacLean,
  qinglong:{atk:1.03,def:1.02,spd:1.04,hp:1},
  zhuque:{atk:1.08,def:0.94,spd:1.1,hp:0.94},
  zhulong:{atk:1,def:0.99,spd:1.01,hp:1.01},
@@ -530,6 +534,7 @@ export const lean:Record<PetKind,{atk:number;def:number;spd:number;hp:number}>={
 };
 /** Each pet's attack at each stage (baby, adult, ascend), found by scripts/pet-battle-tune.ts. */
 export const power:Record<PetKind,[number,number,number]>={
+ ...zodiacAttack,
  qinglong:[1,1,1],
  zhuque:[1,1,1],
  zhulong:[1,1,1],
@@ -627,7 +632,7 @@ export const powerOf=(kind:PetKind,stage:FightStage,v:number=battleRulesVersion)
 /** 稀有度加成 (docs/PET_BATTLE.md): 珍稀 and 宗主赠予 pets hit harder and have more 气血 than the three common ones,
  * by the same factor on both, so they win clearly against a common pet of the same stage. Each tier is balanced within
  * itself by scripts/pet-battle-tune.ts. */
-export const rarityEdge:Record<'draw'|'rare'|'gift'|'shanhai',number>={draw:1,rare:1.18,gift:1.18,shanhai:1.2};
+export const rarityEdge:Record<'draw'|'rare'|'gift'|'shanhai'|'zodiac',number>={draw:1,rare:1.18,gift:1.18,shanhai:1.2,zodiac:1.18};
 export const rarityOf=(kind:PetKind)=>petInfo(kind)?.pool??'draw';
 /** Single kinds stronger than their tier, from a rules version on: 阿尔宙斯 (2026-12-10, 宗主要求加强) from v3;
  * 昆仑白泽 (2026-12-11, 宗主: a bit stronger than the rare pets) like 密探灵鸭, about 57% against them. */
@@ -686,7 +691,7 @@ export const petDefense=(kind:PetKind,stage:FightStage,level:number)=>stageStats
 export const petStats=(kind:PetKind,stage:FightStage,level:number,defense?:number,nature?:NatureId)=>{const s=side({kind,stage,level,hp:0,max:0,defense,nature},battleRulesVersion);return {atk:Math.round(s.atk*10),def:Math.round(s.def*10),hp:petMaxHp(kind,stage,level)}};
 
 export type PuniSealId='seal_void'|'seal_element'|'seal_energy'|'seal_life'|'seal_cycle'|'seal_eternal'|'seal_purity';
-export type SkillId=LionMove|XiongshuiMove|PearlMove|FeifeiMove|ScrollId|MythMove|'tideShake'|'reveal'|DarkMove|'siphon'|'edict'|ArtId|PuniSealId|'basic'|'gust'|'spin'|'tailwind'|'spark'|'foxfire'|'kindle'|'veil'|'surge'|'nourish'|'claw'|'flash'|'roar'|'thunder'|'plume'|'cry'|'rebirth'|'butt'|'jade'|'quake'|'bliss'|'pat'|'bubble'|'regen'|'tide'|'peck'|'lurk'|'ambush'|'feint'|'swipe'|'rend'|'howl'|'storm'|'slam'|'shell'|'coil'|'mountain'|'flap'|'soar'|'swallow'|'nine'|'lull'|'mend'|'fullmoon'|'bubbleshot'|'heart'|'zap'|'laser'|'breeze'|'ember'|'scale'|'crouch';
+export type SkillId=ZodiacMove|LionMove|XiongshuiMove|PearlMove|FeifeiMove|ScrollId|MythMove|'tideShake'|'reveal'|DarkMove|'siphon'|'edict'|ArtId|PuniSealId|'basic'|'gust'|'spin'|'tailwind'|'spark'|'foxfire'|'kindle'|'veil'|'surge'|'nourish'|'claw'|'flash'|'roar'|'thunder'|'plume'|'cry'|'rebirth'|'butt'|'jade'|'quake'|'bliss'|'pat'|'bubble'|'regen'|'tide'|'peck'|'lurk'|'ambush'|'feint'|'swipe'|'rend'|'howl'|'storm'|'slam'|'shell'|'coil'|'mountain'|'flap'|'soar'|'swallow'|'nine'|'lull'|'mend'|'fullmoon'|'bubbleshot'|'heart'|'zap'|'laser'|'breeze'|'ember'|'scale'|'crouch';
 export type Skill={id:SkillId;name:string;effect:string;cd:number};
 const sk=(id:SkillId,name:string,effect:string,cd=3):Skill=>({id,name,effect,cd});
 /** 玄武和熊猫共用 shell。只调整玄武，旧战报和进行中的约战仍按开战版本结算。 */
@@ -720,7 +725,7 @@ const tideShakeEffect=(heal:boolean)=>'半血及以下首次用这招打出伤�
 const formerArceus:[Skill,Skill,Skill,Skill]=[
  sk('butt','撞击','普通攻击',0),sk('jade','宇宙力量','防御 +40% 三回合'),sk('quake','制裁光砾','伤害 ×1.5'),sk('bliss','自我再生','两回合受伤减半，回复 15% 气血',4),
 ];
-export const petSkills:Record<Exclude<PetKind,ShanhaiKind|DesignKind>,[Skill,Skill,Skill,Skill]>={
+export const petSkills:Record<Exclude<PetKind,ShanhaiKind|DesignKind|ZodiacKind>,[Skill,Skill,Skill,Skill]>={
  fuzhu:[sk('basic','踏浪','普通攻击',0),sk('veil','水镜','到下一招前受伤减半，第一回合抢先'),sk('surge','四海潮生','伤害 ×1.5，被克制也不减'),sk('nourish','莲露回春','回复 30% 气血',4)],
  bifang:[sk('basic','白喙','普通攻击',0),sk('spark','赤纹','伤害 ×0.9，灼烧 3 回合'),sk('foxfire','焚羽','伤害 ×1.6'),sk('ember','金乌引焰','回复 10% 气血，下一击 ×2',4)],
  dijiang:[sk('flap','踏拍','普通攻击',0),sk('soar','回风舞','伤害 ×0.6，躲开对方下一次攻击'),sk('swallow','和鸣','伤害 ×1.3，回复造成伤害一半的气血'),sk('nine','天山鼓震','伤害 ×1.7，第一回合抢先出手',4)],
@@ -831,6 +836,7 @@ const sealEffects:Partial<Record<SkillId,SkillId>>={seal_void:'lurk',seal_elemen
 export const skillEffectId=(id:SkillId):SkillId=>sealEffects[id]??id;
 /** The moves of a kind at a stage under rules `v`. */
 export const skillsAt=(kind:PetKind,stage:FightStage,v:number=battleRulesVersion,trial=false)=>{
+ if(isZodiacKind(kind))return zodiacSkillsAt(kind,stage,v);
  if(isTrialKind(kind)||trial&&isMyth(kind)){
   const list=mythSkills[kind].slice(0,skillCount[stage]);
   return kind==='taowu'&&stage==='ascend'&&v>=shanhaiWardSince?list.map(wardSkill):list;
@@ -862,7 +868,7 @@ export function carrySkillLevels<T extends Partial<Record<SkillId,number>>>(kind
   }
   return next;
  }
- if(isTrialKind(kind))return skills;
+ if(isTrialKind(kind)||isZodiacKind(kind))return skills;
  const swap=skillSwaps[kind];if(!swap||!skills)return skills;
  const from=skills[swap.old.id],to=petSkills[kind][swap.slot].id;
  return from===undefined||(skills[to]??0)>=from?skills:{...skills,[to]:from};
@@ -1168,6 +1174,7 @@ export const rebirthFor=(f:Fighter,v:number)=>healAt(ruleFor(f,'rebirth',v),1)??
 function retainedEffect(s:Skill,rule:Design,f:Pick<Fighter,'kind'|'stage'>|undefined,v:number,art?:ReturnType<typeof artPower>){
  if(isFeifeiMove(s.id))return feifeiEffect(s.id,rule.heal!==undefined);
  if(isXiongshuiMove(s.id))return xiongshuiEffect(s.id);
+ if(isZodiacMove(s.id))return zodiacEffect(s.id,f?.stage??'ascend');
  const fox=f&&isFeiyue(f,v);
  switch(s.id){
   case 'basic':return f?.kind==='pearlcat'?'无属性普通攻击':fox&&rule.drain!==undefined?'普通攻击':s.effect;
@@ -1262,7 +1269,7 @@ export function castDesigned(rule:Design,me:Side,foe:Side,id:SkillId,lv:number,v
 }
 
 /** One pet in a fight; 约战 (lib/domain/pet-duel-rules.ts) uses the same. */
-export type Side={crystal?:Crystal;/** 凶水八宠（v70）：自己的状态；被封豨叠的裂甲、被修蛇上的缠身；一招之内挨打的临时记录 */xs?:XiongshuiState;xsRend?:number;xsBound?:number;xsHit?:XiongshuiHit;pearls?:TwinPearls;pearlWall?:true;moon?:MoonPhase;mirror?:MirrorState;worry?:Worry;/** v53：开战时已携带对应本命招才有，旧战报、首领战没有。 */wardUses?:number;myth?:MythState;f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
+export type Side={zodiac?:ZodiacState;crystal?:Crystal;/** 凶水八宠（v70）：自己的状态；被封豨叠的裂甲、被修蛇上的缠身；一招之内挨打的临时记录 */xs?:XiongshuiState;xsRend?:number;xsBound?:number;xsHit?:XiongshuiHit;pearls?:TwinPearls;pearlWall?:true;moon?:MoonPhase;mirror?:MirrorState;worry?:Worry;/** v53：开战时已携带对应本命招才有，旧战报、首领战没有。 */wardUses?:number;myth?:MythState;f:Fighter;atk:number;def:number;spd:number;hp:number;cd:Partial<Record<SkillId,number>>;burn:number;burnBy?:'spark'|'coil';guard:number;weak:number;armor:number;slow:number;
  /** 仅新版原生虎踞写入。护体结束后可等待实际出招；换宠或该招结束就清空。 */
  tiger?:'guard'|'ready';
  shookWater?:true;
@@ -1351,7 +1358,7 @@ export function side(f:Fighter,v:number,options?:{raid?:true;raidScrolls?:true;s
 }
 /** 性格 counts from this version of the rules on. */
 export const natureSince=18;
-export const damaging:Partial<Record<SkillId,number>>={...xiongshuiPower,...feifeiPower,...mythPower,...darkPower,lionClaw:1,lionWing:lion.strike,lionPounce:lion.pounce,lionBreak:lion.power,pearlTwins:pearl.twins,pearlTide:pearl.tide,tideShake:1.25,reveal:1.55,siphon:1.35,edict:2.1,basic:1,claw:1,butt:1,pat:1,peck:1,gust:1.2,spin:0.7,tailwind:1,spark:0.9,foxfire:1.6,kindle:1,surge:1.5,flash:1.1,roar:1.7,thunder:1.7,plume:1.4,cry:0.6,quake:1.5,bubble:0.8,tide:1.8,ambush:1.8,feint:0.8,swipe:1,slam:1,flap:1,rend:1.2,howl:1.3,storm:0.6,coil:1.1,mountain:1.5,soar:0.6,swallow:1.3,nine:1.7,lull:0.8,fullmoon:1.5,bubbleshot:1,heart:1.2,zap:1.5,laser:1.9};
+export const damaging:Partial<Record<SkillId,number>>={...zodiacPower,...xiongshuiPower,...feifeiPower,...mythPower,...darkPower,lionClaw:1,lionWing:lion.strike,lionPounce:lion.pounce,lionBreak:lion.power,pearlTwins:pearl.twins,pearlTide:pearl.tide,tideShake:1.25,reveal:1.55,siphon:1.35,edict:2.1,basic:1,claw:1,butt:1,pat:1,peck:1,gust:1.2,spin:0.7,tailwind:1,spark:0.9,foxfire:1.6,kindle:1,surge:1.5,flash:1.1,roar:1.7,thunder:1.7,plume:1.4,cry:0.6,quake:1.5,bubble:0.8,tide:1.8,ambush:1.8,feint:0.8,swipe:1,slam:1,flap:1,rend:1.2,howl:1.3,storm:0.6,coil:1.1,mountain:1.5,soar:0.6,swallow:1.3,nine:1.7,lull:0.8,fullmoon:1.5,bubbleshot:1,heart:1.2,zap:1.5,laser:1.9};
 /** Moves that hit more than once, and how often. */
 export const hitsOf:Partial<Record<SkillId,number>>={spin:2,storm:3,pearlTwins:2};
 /** 涅槃: the share of 气血 it rises with; more from v10, where fights with the new heal-or-guard moves last longer. */
@@ -1494,7 +1501,7 @@ export function mirrorReturn(owner:Side,attacker:Side,v:number){
 export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersion,options?:{explainMisses?:boolean;field?:FieldId}):BattleResult{
  const protectedSide=gradeAdvantage(a,b,v),field=fieldAt(options?.field,v);
  const rand=seededRandom(seed),s:[ScrollSide,ScrollSide]=[side(a,v),side(b,v)],steps:BattleStep[]=[];
- const books=v>=nineArtsSince&&(carriesScroll(a,v)||carriesScroll(b,v)),stanced=v>=stanceSince;
+ const books=v>=nineArtsSince&&(carriesScroll(a,v)||carriesScroll(b,v)),stanced=v>=stanceSince,hasZodiac=zodiacMatch(s[0],s[1],v);
  if(v>=turnOrderSince)for(const x of s)x.atk*=turnOrderTune[x.f.kind]?.[stageRank[x.f.stage]]??1;
  // 残血开局 (v17): already below half, it turns clear before the first round; clear for rounds 1 and 2
  const opening=v>=clearOpenSince?([0,1] as const).filter(i=>turnsClear(s[i],v)):[];
@@ -1512,7 +1519,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
  // 自动斗法的结算结果和旧版摘要须逐字一致。回放按原种子重算时才附带落空原因。
  const missed=(reason:NonNullable<BattleHit['missReason']>,charm=false):BattleHit=>{
   const h:BattleHit={damage:0,miss:true};
-  if(options?.explainMisses)h.missReason=reason;
+  if(options?.explainMisses||hasZodiac)h.missReason=reason;
   if(charm)h.charm=true;
   return h;
  };
@@ -1542,7 +1549,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   if(v>=shanhaiCollectionSince&&isTrialKind(foe.f.kind)&&foe.myth)dmg*=mythDefense(foe);
   if(me.pearls?.stored)dmg=releasePearl(me,dmg,opts,echo);
   const beforeWard=dmg;
-  dmg=afterWards(dmg,foe,v,opts.breakWard);
+  dmg=afterWards(dmg,foe,v,opts.breakWard,opts,echo);
   const plateGuard=guardWithPlate(foe,me,mult,opts,v);if(plateGuard)dmg*=plateWard.factor[stageRank[foe.f.stage]];
   if(foe.xs||foe.xsHit){dmg=xiongshuiTaken(foe,me,dmg,opts);xiongshuiShot(foe,crit)}
   const raw=Math.max(1,Math.round(dmg));
@@ -1561,6 +1568,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const result:BattleHit={damage,...(plateGuard?{plateGuard:true as const}:{}),...(crit?{crit}:{}),...(el>1?{strong:true}:{}),...(el<1?{weak:true}:{})};
   if(!echo&&v>=clearStopSince)turnsClear(foe,v,result);
   foe.hp=Math.max(0,foe.hp-result.damage);
+  if(foe.zodiac)zodiacHurt(foe,result.damage,opts,echo);
   if(wilts(me.f,v)&&foe.hp>0)foe.wilt=wiltRule.rounds+1;
   puniDamaged(foe,me,v);
   return result;
@@ -1568,6 +1576,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
  const fall=(i:0|1,step:BattleStep)=>{
   const me=s[i];if(me.hp>0){if((me.clear&&step.hits?.some(h=>h.clearStart))||turnsClear(me,v))step.clear=i;return}
   if(me.crystal)delete me.crystal;
+  zodiacLeave(me,s[1-i as 0|1]);
   if(books)leaveScrollField(me,s[1-i as 0|1]);
   if(stanced)leaveStanceField(me,s[1-i as 0|1]);
   if(puniRewind(me,s[1-i as 0|1],v)){step.rise=true;step.note='轮回魂印：回溯至上次回合结束的状态';return}
@@ -1602,6 +1611,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const drained=charmTakes(me,foe,rand);
   if(drained!==undefined){step.stunned=true;step.charmed=true;step.note=charmNote(drained);step.hp=hp();reportPearl?.(step);steps.push(step);return}
   const crouched=me.tiger==='ready';xiongshuiStart(me,foe);
+  const zodiac=hasZodiac?zodiacBegin(me,foe,v):undefined;
   if(move.cd)me.cd[move.id]=fieldCooldown(field,move.cd,isArt(move.id));
   const hits:NonNullable<BattleStep['hits']>=[];
   const lv=skillLevelOf(me.f,move.id,v),art=isArt(move.id)?artPower(move.id,lv,v,me.f.kind,me.f.stage):undefined;
@@ -1631,6 +1641,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
    if(art){const strength=designedPower(rule,lv,art.mult);if(strength!==undefined)for(let k=0;k<(art.hits??1)&&(!k||foe.hp>0&&(!chain||chain.more()));k++)hits.push(strike(strength,{ignoreDef:effect==='shenlei',...(art.crit?{crit:art.crit}:{})}))}
    else if(me.worry&&isFeifeiMove(effect))castFeifei(me,effect,mult!,step,hits,strike);
    else if(me.xs&&isXiongshuiMove(effect))castXiongshui(me,foe,effect,mult,step,hits,strike);
+   else if(zodiac&&isZodiacMove(effect))castZodiac(me,foe,effect,mult!,step,hits,strike,chain?.more,rule?.heal!==undefined);
    else if(v>=shanhaiCollectionSince&&isTrialKind(me.f.kind)&&me.myth&&isMythMove(effect))castMyth(me,foe,effect,mult!,step,hits,strike,bodyOf(me.f),chain?.more);
    else if(me.f.kind==='darkfox'&&v>=darkFoxSince&&mult!==undefined)hits.push(strike(darkStrike(me,foe,effect,mult,step)));
    else if(breaksAtlas(me,effect,v))hits.push(strike(mult!*atlasBonus(me),{atlas:true}));
@@ -1676,6 +1687,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   finishArceusRenewal(me,move.id,step,v);
   if(hits.some(h=>h.charm))step.note=[step.note,'扑中幻影，被魅惑'].filter(Boolean).join('，');
   finishAtlas(me,foe,effect,step,v,hpBefore);
+  if(zodiac)zodiacFinish(me,foe,zodiac,move,art?.mult??moveBase(effect,me.f,v),hits,step);
   if(v>=shanhaiCollectionSince&&isTrialKind(foe.f.kind)&&foe.myth)observeMyth(foe,move,hpBefore,step);
   ward?.finish(step);
   if(foe.mirror)observeAttack(foe,move,hits,step);

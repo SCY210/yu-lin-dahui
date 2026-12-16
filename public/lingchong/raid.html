@@ -70,7 +70,7 @@ body.jy .stages{flex-wrap:wrap}
 <script src="shanhai.js?v=20261213plush1" data-compact="true"></script>
 <script src="spirit-fx.js?v=20261213plush1-hit46-snow1&pearlcat=20261215pearl4&crystallion=20261215lion1"></script>
 <script src="glb-pets.js?v=20261213plush1"></script>
-<script src="shanhai-model-loader.js?v=1"></script>
+<script src="shanhai-model-loader.js?v=20261216z1"></script>
 <script>
 /* 首领战回放 (docs/PET_RAID.md): the boss across the snowy platform, much bigger than a pet, facing us; my pets in front
    with their backs to us. app/pet-raid.tsx fights the go again from its seed (lib/domain/pet-raid-rules.ts) and sends each
@@ -119,7 +119,7 @@ async function start() {
   /* 凶水：石台四周一大片水 */
   if (theme && theme.water) { const sea = new THREE.Mesh(new THREE.CircleGeometry(34, 48), new THREE.MeshBasicMaterial({ color: theme.water, transparent: true, opacity: 0.88 })); sea.rotation.x = -Math.PI / 2; sea.position.y = -0.32; scene.add(sea); }
 
-  const mk = (t, height) => { const B = t.model.build(K, t.stage,t.kind==='pearlcat'?{battle:true}:undefined), root = new THREE.Group(), turn = new THREE.Group(); turn.add(B.g); root.add(turn); scene.add(root);
+  const mk = (t, height) => { const B = t.model.build(K, t.stage,t.kind==='pearlcat'?{battle:true}:window.LingShanhaiModel?.isZodiac(t.kind)?{compact:true}:undefined), root = new THREE.Group(), turn = new THREE.Group(); turn.add(B.g); root.add(turn); scene.add(root);
     B.g.updateMatrixWorld(true); const size = K.bounds(B.g).getSize(new THREE.Vector3());
     root.scale.setScalar(K.groupScale(size, height, 1.1, 1.18));
     return { B, root, turn, kind:t.kind, act: null, t0: 0, dur: 0, down: false, lie: 0, home: new THREE.Vector3() }; };

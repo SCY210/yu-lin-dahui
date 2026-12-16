@@ -401,6 +401,44 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
   assert.equal(result.status,200,await result.clone().text());
  }
  assert.equal((await api.load()).players.find(p=>p.id==='p0').pets.items.length,selfBefore+2);
+ // 生肖灵蛋用真实宝阁入口、原有孵化成长，培养不增加库存，不向其他蛋池或赠送入口开放。
+ {
+  const prior=await api.load(),fixtureState=structuredClone(prior),id='p7',member='member7';
+  delete fixtureState.players[7].pets;
+  api.treasureGrant(fixtureState,fixtureState.accounts[0],{currency:'pet',playerId:id,amount:3000,reason:'虚构生肖专项',requestId:crypto.randomUUID()},Date.now());
+  await api.save(fixtureState,'fictional-zodiac-purchase',prior);
+  const scope=async()=>{const r=await get(member);assert.equal(r.status,200);return (await r.json()).treasureShop.pets};
+  const stock=await scope(),odds=stock.zodiacEgg.odds, beforePet=api.treasureBalance(fixtureState,id,'pet'),beforeCoin=api.treasureBalance(fixtureState,id,'coin');
+  const expected={lanternmouse:10,qingliox:10,wakingtiger:6,dewrabbit:10,raindragon:6,incensesnake:6,emberhorse:6,cloudsheep:10,thundermonkey:6,dawnrooster:10,nightdog:10,springpig:10};
+  assert.equal(stock.zodiacEgg.price,200);assert.deepEqual(Object.fromEntries(odds.map(({kind,chance})=>[kind,Math.round(chance*100)])),expected);
+  assert.ok(!JSON.stringify([stock.eggOdds,stock.pokeEgg,stock.kunlunEgg,stock.shanhaiEgg,stock.xiongshuiEgg,stock.beastEgg]).includes('lanternmouse'));
+  assert.ok(!(await (await get('owner')).json()).players.find(p=>p.id===id).giftablePets.some(k=>k in expected));
+  assert.equal((await post(member,'petEggBuy',{egg:'zodiac',expectedPrice:199})).status,409);
+  assert.notEqual((await post('owner','petGift',{playerId:id,kind:'lanternmouse'})).status,200);
+  assert.notEqual((await post(member,'petEggBuy',{egg:'zodiac',expectedPrice:200,kind:'wakingtiger'})).status,200);
+  let edge=0;const keys=[],random=Math.random;
+  try{
+   for(const {kind,chance} of odds){
+    Math.random=()=>edge+chance/2;
+    const key=crypto.randomUUID();keys.push(key);
+    const r=await post(member,'petEggBuy',{egg:'zodiac',expectedPrice:200},key);assert.equal(r.status,200,await r.clone().text());
+    assert.equal((await api.load()).players[7].pets.items.at(-1).kind,kind);edge+=chance;
+   }
+  }finally{Math.random=random}
+  assert.equal((await post(member,'petEggBuy',{egg:'zodiac',expectedPrice:200},keys[0])).status,200);
+  let state=await api.load(),holding=state.players[7].pets;
+  assert.equal(api.treasureBalance(state,id,'pet'),beforePet-2400);
+  assert.equal(api.treasureBalance(state,id,'coin'),beforeCoin);
+  assert.equal(holding.items.length,12);assert.ok(holding.items.every(x=>x.source==='shop'&&x.price===200));
+  const egg=holding.items[0];assert.equal(egg.id,holding.nest);
+  const preHatch=structuredClone(state);egg.quickenedAt=Date.now();
+  await api.save(state,'fictional-zodiac-hatch',preHatch);
+  const hatch=await post(member,'petHatch',{petId:egg.id});assert.equal(hatch.status,200,await hatch.clone().text());
+  const cub=(await scope()).items.find(p=>p.id===egg.id);assert.equal(cub.kind,'lanternmouse');assert.equal(cub.stage,'baby');assert.ok(cub.carried&&cub.stats.hp>0);
+  state=await api.load();assert.equal(state.players[7].pets.items.length,12);
+  await api.save({...prior,revision:state.revision},'fictional-zodiac-cleanup',state);
+  console.log('PASS 生肖灵蛋：十二种全走真实购买接口、幂等、仅扣灵兽币、同 ID 孵化、非赠送');
+ }
  // Standalone shop egg is available without a raid. Exercise the real purchase, pricing, idempotency, hatch and fight endpoints.
  {
   const prior=await api.load(),fixtureState=structuredClone(prior);
