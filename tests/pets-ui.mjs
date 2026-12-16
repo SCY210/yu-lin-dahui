@@ -46,7 +46,13 @@ try{
   const grown=pet({id:'lead',stage:'adult',inNest:false,carried:false,nature:'brave',stats:{atk:10,def:8,hp:60}});
   await mount(data({items:[grown],natureItem:{name:'洗心丹',price:150},canClaim:true,support:{active:true,trained:0,need:2,days:1,today:false,granted:0,paid:false,pending:0}}));
   assert.equal(pane().props['data-part'],'care');
-  assert.deepEqual(['照顾','属性','性格','成长','更多'].map(x=>pressed(x)?.props['aria-pressed']),[true,false,false,false,false]);
+  assert.deepEqual(['照顾','属性','性格','技能','成长','更多'].map(x=>pressed(x)?.props['aria-pressed']),[true,false,false,false,false,false]);
+  // 「技能」自成一组：点开就是技能面板，不用再点「更多」里的开关；底栏按页签个数平分
+  assert.ok(!page().includes('技能与秘术')&&!renderer.root.findAll(n=>n.props['aria-label']==='技能与秘术').length);
+  await act(()=>pressed('技能').props.onClick());
+  assert.equal(pane().props['data-part'],'skills');assert.equal(renderer.root.findAll(n=>n.type==='section'&&n.props['aria-label']==='技能与秘术').length,1);
+  await act(()=>pressed('照顾').props.onClick());assert.equal(renderer.root.findAll(n=>n.type==='section'&&n.props['aria-label']==='技能与秘术').length,0);
+  {const nav=renderer.root.findAll(n=>n.props.className==='pet-nav')[0];assert.equal(nav.props.style['--pet-tabs'],nav.findAll(n=>n.props.role==='tab').length);assert.equal(nav.props.style['--pet-dest'],nav.findAll(n=>n.type==='button').length-nav.props.style['--pet-tabs'])}
   assert.ok(pressed('更多').findAll(n=>n.props['aria-label']==='有灵蛋可领').length,'可领灵蛋时「更多」有提示');
   await act(()=>pressed('更多').props.onClick());
   assert.equal(pane().props['data-part'],'more');assert.equal(pressed('更多').props['aria-pressed'],true);

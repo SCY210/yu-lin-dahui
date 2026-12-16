@@ -97,6 +97,7 @@
 - 绑定：`wrangler.cloudflare.json` 的 `PET_DUEL`（迁移 `pet-duel-v1`），本地开发在 `vite.config.ts` 里同样绑定；没有绑定的环境里约战提示暂时不可用。
 - 匹配大厅：Cloudflare Durable Object `PetDuelLobby`（`lib/pet-duel-lobby.ts`），全宗一个。`POST /api/pet-duel/match` 核对能否约战后发门票，浏览器连 `/api/pet-duel/match-ws` 排队；同样只数的两人一到就写入一场已接受的约战（`petDuelMatch`，迁移 `pet-duel-v2`），再各自进对战房间。等待时不读俱乐部数据，配对时才读写一次。`GET /api/pet-duel/match` 返回各只数在等的人数。
 - 界面：`app/pet-duel.tsx`（斗法里的约战区、匹配等待和记录）、`app/pet-duel-room.tsx`（对战房间）。
+- 战斗界面只留战斗（2026-12-16 宗主）：舞台在最上面，双方的名字和气血压在舞台顶上，舞台下面接一条阵容和状态标签；再往下是一条回合提示、两列招式牌（招名、属性和克制标签、冷却，长说明先收两行，点「招式详情」展开）、带头像的换宠小牌，倍速、投降和练习里的自动出招缩在最下面。打的时候不再列对战记录，打完在结果里点「查看对战记录」看整场每一步（`app/pet-duel-log.tsx`、`app/pet-fight.css`）。练习模式共用这块面板。
 - 测试：`tests/pet-duel-rules.test.ts`、`tests/pet-duel.test.ts`、`tests/pet-duel-api.mjs`（真实接口加模拟房间环境）、`tests/pet-duel-ui.mjs`。
 
 - **等候和选宠闹钟**（2026-12-13）只按开房后五分钟、选宠截止时间分别唤醒。只有进入交手阶段才按离场时间计算判负或自动出招。旧闹钟提前送达时只校正下一次唤醒，重连不会延长原来的期限，已经结算的房间不会重新落库。

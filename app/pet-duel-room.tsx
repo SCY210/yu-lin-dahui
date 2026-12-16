@@ -1,7 +1,7 @@
 'use client';
 import {petSpeedLabel} from '../lib/domain/pet-speed';
 import {SpeedHelp} from './pet-speed';
-import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
+import {Fragment,useEffect,useRef,useState,type ReactNode} from 'react';
 import {empoweredMoon,moonHint,moonStatus} from '../lib/domain/pet-moon-phase';
 import {worryHint,worryStatus} from '../lib/domain/pet-feifei';
 import {xiongshuiHint,xiongshuiStatus} from '../lib/domain/pet-xiongshui';
@@ -22,13 +22,14 @@ import type {ScrollSide} from '../lib/domain/pet-practice-books';
 /** 三势（v67）：秘术标上势，眼下能势克就提示。首领战不判定。 */
 const stanceHint=(foe:ScrollSide,id:string,st:Pick<DuelState,'bv'|'raid'>)=>{const c=stanceCounter(id,foe,st.bv,st.raid);return c?`势克 ×${stanceBonus}（${stanceName[c]}克${stanceName[c==='gang'?'qiao':c==='qiao'?'shou':'gang']}）`:''};
 const stanceTag=(id:string,st:Pick<DuelState,'bv'|'raid'>)=>st.bv>=stanceSince&&!st.raid&&stanceOf(id)?' · '+stanceName[stanceOf(id)!]+'势':'';
-import {duelEndText,duelStepText} from '../lib/client/pet-duel';
+import {duelEndText} from '../lib/client/pet-duel';
 import {holdReplayOpen} from '../lib/client/pet-news';
 import {teamReturn} from '../lib/client/pet-battle-share';
 import {useDialogHistory} from '../lib/client/club-navigation-react';
 import {PetMark} from './pet-mark';
 import {BattleSpeed,DuelStage} from './pet-duel-stage';
 import './pet-duel.css';
+import {DuelLog,LogToggle} from './pet-duel-log';
 import {FieldLean} from './pet-field';
 import {combatElements} from '../lib/domain/pet-battle-rules';
 
@@ -115,12 +116,12 @@ function Picking({view,order,setOrder,left,send}:{view:RoomView;order:string[];s
 }
 
 const marks=(p:Pet,bv:number)=>[p.plate?plateName[p.plate]:'',p.plateReady?'破障就绪':'',p.myth?mythStatus(p):'',wardStatus(p),scrollStatus(p),mirrorStatus(p),worryStatus(p),xiongshuiStatus(p),moonStatus(p),p.insight!==undefined?'白泽图 '+p.insight+'/'+baizeBook.max+(atlasWard(p,bv)?' · 减伤 '+Math.round(atlasWard(p,bv)*100)+'%':''):'',canReply(p,bv)?'珠影回爪 40%':'',pearlStatus(p),p.crystal==='core'?'晶核点亮':p.crystal?'晶翼·首段减伤 '+lion.wall*100+'%':'',p.guard?'护体':p.pearlWall?'抱珠减伤 '+pearlAt(bv).wall*100+'%':p.tiger==='guard'?'虎踞减伤 20%':'',p.armor?'防御↑':'',p.weak?'攻击↓':'',p.arceusRegenTurns?'自我再生 · 攻击提高，余 '+p.arceusRegenTurns+' 次':'',p.burn?(p.burnBy==='coil'?'中毒':'灼烧'):'',p.stunned?'麻痹':'',p.charm?'魅惑':'',p.dodge?'闪避':'',p.tiger?'首个命中段 ×1.5':p.charged?'蓄力':'',p.foiled?'被骗':''].filter(Boolean);
-/** Under the stage: each side's team (the one on the ring larger, fallen ones greyed), its five element and what is on it now. */
+/** Under the stage: each side's team (the one on the ring larger, fallen ones greyed), its five element and what is on it now (each as a small tag). */
 function Side({pets,active,mine,owner,bv}:{bv:number;pets:Pet[];active:number;mine:boolean;owner:string}){
  const p=pets[active],m=marks(p,bv);
  return <div className={'pd-side'+(mine?' mine':'')}>
   <div className="pd-bench">{pets.map((x,k)=><span key={k} className={(k===active?'on ':'')+(x.hp<=0?'down':'')} title={`${x.name||label(x.f.kind)} ${x.hp}/${x.f.max}`}><PetMark kind={x.f.kind} stage={x.f.stage} size="name"/></span>)}</div>
-  <small>{mine?'你':owner} · {label(p.f.kind)} · {p.plate?p.plate+"系":battleElementLabel(p.f.kind,bv,p.f.practiceMyth)}{m.length?' · '+m.join(' '):''}</small></div>;
+  <small>{mine?'你':owner} · {label(p.f.kind)} · {p.plate?p.plate+"系":battleElementLabel(p.f.kind,bv,p.f.practiceMyth)}{m.length?' · ':''}{m.map((x,k)=><Fragment key={k}>{k?' ':''}<i>{x}</i></Fragment>)}</small></div>;
 }
 
 type PracticeControls={auto:boolean;ready:()=>void;started:boolean;toggle:()=>void;advance:()=>void;finish:()=>void;again:ReactNode};
@@ -136,12 +137,11 @@ function moveTag(me:Parameters<typeof duelBattleElement>[0],foe:Parameters<typeo
  return (e?e+'系':'无属性')+(k>1?` · 克制 ×${Number(k.toFixed(3))}`:k<1?baizeIgnoresElementWeakness(me.f,v)?' · 洞悉万物不减':` · 被克 ×${Number(k.toFixed(3))}`:'');
 }
 export function Fight({view,left,send,onClose,battle=false,practice}:FightProps){
- const [playing,setPlaying]=useState(false),[speed,setSpeed]=useState(1);
+ // 战斗界面只留战斗（宗主 2026-12-16）：舞台、双方状态、出招；对战记录打完再看，招式长说明点「招式详情」展开
+ const [playing,setPlaying]=useState(false),[speed,setSpeed]=useState(1),[detail,setDetail]=useState(false),[logOpen,setLogOpen]=useState(false);
  const st=view.duel!,you=view.you,them=(1-you) as 0|1,mine=st.sides[you],theirs=st.sides[them];
  const me=mine.pets[mine.active],foe=theirs.pets[theirs.active];
  const watch=!!view.watch,waiting=st.end?undefined:st.replace??st.turn,myTurn=!watch&&waiting===you,choosing=!watch&&st.replace===you,shift=roundsLeft(st);
- const pets=useMemo(()=>[st.sides[0].pets.map(p=>({name:p.name,kind:p.f.kind})),st.sides[1].pets.map(p=>({name:p.name,kind:p.f.kind}))] as [{name:string;kind:string}[],{name:string;kind:string}[]],[st]);
- const lines=st.steps.slice(-8).reverse().map(x=>({n:x.n,text:duelStepText(x,you,view.names,pets)}));
  // its own moves at their levels, then the 秘术 it carries (docs/PET_SKILLS.md)
  // 携带的技能；四个都在冷却时（v25 起普攻可以不带），本能的普通攻击也列出来（readySkills）
  const carried=movesOf(me.f,st.bv).filter(s=>s.id!=='rebirth'),edge=duelBattleElement(me,foe,st.bv),skills=[...carried,...readySkills(st,you).filter(s=>!carried.some(c=>c.id===s.id))];
@@ -153,37 +153,42 @@ export function Fight({view,left,send,onClose,battle=false,practice}:FightProps)
   const timer=setTimeout(next,250);
   return ()=>clearTimeout(timer);
  },[next,playing,myTurn,st]);
+ const picking=!practice?.auto&&myTurn&&!choosing&&!playing;
  return <div className="pd-fight">
   <DuelStage st={st} you={you} names={view.names} onPlaying={setPlaying} onReady={practice?.ready} speed={speed}/>
   <div className="pd-command-panel">
+  <div className="pd-sides"><Side bv={st.bv} pets={mine.pets} active={mine.active} mine={!watch} owner={view.names[you]}/><Side bv={st.bv} pets={theirs.pets} active={theirs.active} mine={false} owner={view.names[them]}/></div>
+  {shift!==null&&!st.end&&<p className="pet-note pd-cup-field">大赛场地每 {st.cup!.every} 回合换一块：{shift===1?'下一回合就换':`还有 ${shift} 回合换场地`}</p>}
+  {st.end&&playing?<p className="pd-turn">胜负揭晓中……</p>:st.end?<div className={'pd-result '+(watch||st.end.winner===you?'win':'lose')}><b>{watch?`${view.names[st.end.winner]}赢了这一局`:st.end.winner===you?'你赢了！':'你输了。'}</b>
+    <span>{duelEndText[st.end.reason]}{view.settled&&view.coins&&st.end.winner===you?`，得 ${view.coins} 灵兽币`:''}{view.cup?'。':view.settled&&st.end.winner===you?battle?'。'+teamReturn(mine.pets.map(x=>x.f),theirs.pets.map(x=>x.f),st.bv):'。没倒下的灵宠回复上限 50% 的气血':''}</span>
+    {practice?<><small>仅供练习，不计战绩和奖励</small><div className="pet-actions">
+     {practice.again}
+     <button type="button" className="ghost" onClick={onClose}>调整阵容</button>
+    </div></>:<>{!view.settled&&<small>正在记录结果……</small>}<button type="button" className="primary" onClick={onClose}>关闭</button></>}
+    {st.steps.length>0&&<LogToggle open={logOpen} toggle={()=>setLogOpen(!logOpen)}/>}</div>
+  :<>
+   <p className={'pd-turn'+(myTurn?' mine':'')}>{watch?`观战中：等${view.names[waiting??0]}出招`:practice?.auto?'双方自动出招中':practice&&playing?'招式施展中…':choosing?'你的灵宠倒下了，选下一只上场':myTurn?<>轮到你出招{battle&&<small>（到时间没选就自动帮你出）</small>}</>:`等${view.names[them]}出招`}{!practice&&<span className={'pd-clock'+(myTurn&&left!==null&&left<=5?' hurry':'')}>{left??''} 秒</span>}
+    {away&&!watch&&<em>{view.cup?`${view.names[them]}不在房间，轮到对方时会自动出招`:`${view.names[them]}离开了房间，20 秒内不回来就算认输`}</em>}</p>
+   {picking&&<div className="pd-moves" data-detail={detail?'':undefined}>
+    <small className={st.bv>=moveElementSince?'pd-rule':undefined}>{st.bv>=moveElementSince?'克制按每一招的属性算，普通攻击和通用秘术无属性':edge>1?'你克制对方，伤害 ×'+Number(edge.toFixed(3)):edge<1?baizeIgnoresElementWeakness(me.f,st.bv)?'洞悉万物 · 无视克制减伤':'你被对方克制，伤害 ×'+Number(edge.toFixed(3)):'五行无克'}</small>
+    {skills.map(s=>{const cd=me.cd[s.id]??0,boosted=!cd&&empoweredMoon(me,s.id),hint=cd?'':[s.id==='lionBreak'&&me.crystal==='core'?(me.charged?'晶核与蓄力取高':'亮核 · 本次 ×'+Number((lion.lit*skillDamageFactor(skillLevelOf(me.f,s.id,st.bv),st.bv,me.f.kind)).toFixed(5))):'',s.id==='pearlTide'&&pearlLow(me)&&!me.f.sheet?.pearlTide?.replace&&me.f.sheet?.pearlTide?.power===undefined?'半血强化 · 基础 ×'+pearlAt(st.bv).low.toFixed(2):'',plateHint(me,foe,s.id,st.bv),mythHint(me,foe,s),worryHint(me,foe,s.id),xiongshuiHint(me,foe,s.id),darkHint(me,foe,s.id),stanceHint(foe,s.id,st),moonHint(me,s.id,boosted?skillDamageFactor(skillLevelOf(me.f,s.id,st.bv),st.bv,me.f.kind):1)].filter(Boolean).join(' · ');
+     const tag=st.bv>=moveElementSince?moveTag(me,foe,s.id,st.bv,st.field):'';
+     return <button key={s.id} type="button" className={cd?'ghost':'secondary'} disabled={!!cd} onClick={()=>move({type:'skill',skill:s.id})} title={s.effect}>
+     <b>{bookFull(me)&&!cd?(breaksAtlas(me,s.id,st.bv)||s.id==='plume'?'破妄·':s.id==='cry'?'回春·':''):''}{s.name}{st.bv>=7&&skillLevelOf(me.f,s.id,st.bv)>1?` Lv.${skillLevelOf(me.f,s.id,st.bv)}`:''}{cd?` · 冷却 ${cd}`:''}</b>{hint&&<small className="pd-myth">{hint}</small>}{st.bv>=moveElementSince&&<small className="pd-el" data-edge={tag.includes('克制 ×')?'up':tag.includes('被克 ×')?'down':undefined}>{tag}{stanceTag(s.id,st)}</small>}<small>{boosted?'平时：':''}{s.effect}</small></button>})}
+   </div>}
+   {!practice?.auto&&myTurn&&!playing&&mine.pets.length>1&&<div className="pd-switch">{mine.pets.map((p,k)=>k!==mine.active&&p.hp>0&&<button key={k} type="button" className="ghost" onClick={()=>move({type:'switch',to:k})}>
+    {choosing?'派':'换上'}{p.name||label(p.f.kind)}（{p.hp}/{p.f.max}）<PetMark kind={p.f.kind} stage={p.f.stage} size="name"/><FieldLean field={st.field} v={st.bv} elements={combatElements(p,st.bv)}/></button>)}</div>}
+  </>}
   {(!st.end||playing)&&<div className="pet-actions pd-controls">
    <BattleSpeed speed={speed} change={setSpeed}/>
+   {picking&&<button type="button" className="ghost" aria-pressed={detail} onClick={()=>setDetail(!detail)}>{detail?'收起详情':'招式详情'}</button>}
    {practice&&!st.end&&<>
     <button type="button" className="ghost" onClick={practice.toggle}>{practice.auto?'改为手动':'自动出招'}</button>
     <button type="button" className="ghost" onClick={practice.finish}>直接看结果</button>
    </>}
    {!practice&&!watch&&!st.end&&<button type="button" className="ghost pd-giveup" onClick={()=>{if(confirm('确定投降？这场斗法将判你认输。'))send({t:'forfeit'})}}>投降</button>}
   </div>}
-  {shift!==null&&!st.end&&<p className="pet-note pd-cup-field">大赛场地每 {st.cup!.every} 回合换一块：{shift===1?'下一回合就换':`还有 ${shift} 回合换场地`}</p>}
-  <div className="pd-sides"><Side bv={st.bv} pets={mine.pets} active={mine.active} mine={!watch} owner={view.names[you]}/><Side bv={st.bv} pets={theirs.pets} active={theirs.active} mine={false} owner={view.names[them]}/></div>
-  {st.end&&playing?<p className="pd-turn">胜负揭晓中……</p>:st.end?<div className={'pd-result '+(watch||st.end.winner===you?'win':'lose')}><b>{watch?`${view.names[st.end.winner]}赢了这一局`:st.end.winner===you?'你赢了！':'你输了。'}</b>
-    <span>{duelEndText[st.end.reason]}{view.settled&&view.coins&&st.end.winner===you?`，得 ${view.coins} 灵兽币`:''}{view.cup?'。':view.settled&&st.end.winner===you?battle?'。'+teamReturn(mine.pets.map(x=>x.f),theirs.pets.map(x=>x.f),st.bv):'。没倒下的灵宠回复上限 50% 的气血':''}</span>
-    {practice?<><small>仅供练习，不计战绩和奖励</small><div className="pet-actions">
-     {practice.again}
-     <button type="button" className="ghost" onClick={onClose}>调整阵容</button>
-    </div></>:<>{!view.settled&&<small>正在记录结果……</small>}<button type="button" className="primary" onClick={onClose}>关闭</button></>}</div>
-  :<>
-   <p className={'pd-turn'+(myTurn?' mine':'')}>{watch?`观战中：等${view.names[waiting??0]}出招`:practice?.auto?'双方自动出招中':practice&&playing?'招式施展中…':choosing?'你的灵宠倒下了，选下一只上场':myTurn?battle?'轮到你出招（到时间没选就自动帮你出）':'轮到你出招':`等${view.names[them]}出招`}{!practice&&<span className="pd-clock">{left??''} 秒</span>}
-    {away&&!watch&&<em>{view.cup?`${view.names[them]}不在房间，轮到对方时会自动出招`:`${view.names[them]}离开了房间，20 秒内不回来就算认输`}</em>}</p>
-   {!practice?.auto&&myTurn&&!choosing&&!playing&&<div className="pd-moves">
-    <small>{st.bv>=moveElementSince?'克制按每一招的属性算，普通攻击和通用秘术无属性':edge>1?'你克制对方，伤害 ×'+Number(edge.toFixed(3)):edge<1?baizeIgnoresElementWeakness(me.f,st.bv)?'洞悉万物 · 无视克制减伤':'你被对方克制，伤害 ×'+Number(edge.toFixed(3)):'五行无克'}</small>
-    {skills.map(s=>{const cd=me.cd[s.id]??0,boosted=!cd&&empoweredMoon(me,s.id),hint=cd?'':[s.id==='lionBreak'&&me.crystal==='core'?(me.charged?'晶核与蓄力取高':'亮核 · 本次 ×'+Number((lion.lit*skillDamageFactor(skillLevelOf(me.f,s.id,st.bv),st.bv,me.f.kind)).toFixed(5))):'',s.id==='pearlTide'&&pearlLow(me)&&!me.f.sheet?.pearlTide?.replace&&me.f.sheet?.pearlTide?.power===undefined?'半血强化 · 基础 ×'+pearlAt(st.bv).low.toFixed(2):'',plateHint(me,foe,s.id,st.bv),mythHint(me,foe,s),worryHint(me,foe,s.id),xiongshuiHint(me,foe,s.id),darkHint(me,foe,s.id),stanceHint(foe,s.id,st),moonHint(me,s.id,boosted?skillDamageFactor(skillLevelOf(me.f,s.id,st.bv),st.bv,me.f.kind):1)].filter(Boolean).join(' · ');return <button key={s.id} type="button" className={cd?'ghost':'secondary'} disabled={!!cd} onClick={()=>move({type:'skill',skill:s.id})} title={s.effect}>
-     <b>{bookFull(me)&&!cd?(breaksAtlas(me,s.id,st.bv)||s.id==='plume'?'破妄·':s.id==='cry'?'回春·':''):''}{s.name}{st.bv>=7&&skillLevelOf(me.f,s.id,st.bv)>1?` Lv.${skillLevelOf(me.f,s.id,st.bv)}`:''}{cd?` · 冷却 ${cd}`:''}</b>{hint&&<small className="pd-myth">{hint}</small>}{st.bv>=moveElementSince&&<small className="pd-el">{moveTag(me,foe,s.id,st.bv,st.field)}{stanceTag(s.id,st)}</small>}<small>{boosted?'平时：':''}{s.effect}</small></button>})}
-   </div>}
-   {!practice?.auto&&myTurn&&!playing&&mine.pets.length>1&&<div className="pd-switch">{mine.pets.map((p,k)=>k!==mine.active&&p.hp>0&&<button key={k} type="button" className="ghost" onClick={()=>move({type:'switch',to:k})}>
-    {choosing?'派':'换上'}{p.name||label(p.f.kind)}（{p.hp}/{p.f.max}）<FieldLean field={st.field} v={st.bv} elements={combatElements(p,st.bv)}/></button>)}</div>}
-  </>}
-  <ol className="pd-log">{lines.map(l=><li key={l.n}>{l.text}</li>)}</ol>
+  {st.end&&!playing&&logOpen&&<DuelLog st={st} you={you} names={view.names}/>}
   </div>
  </div>;
 }

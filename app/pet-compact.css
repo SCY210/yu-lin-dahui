@@ -2,7 +2,7 @@
    最下面一排是六个页面和副本、宝阁，中间的内容区占满剩下的高度，放不下时只在内容区里面滚。
    横屏（app/pet-landscape.css）、平板和电脑保持原来的排版：下面这些容器在那里不产生盒子，新增的切换按钮不显示。 */
 .pet-nav,.pet-scroll,.pet-notices,.pet-notices-list,.pet-shop-group{display:contents}
-.pet-mode.pet-parts,.pet-mode.pet-shop-cats,.pet-notices-more,.pet-tab-ico,.pet-cap-note{display:none}
+.pet-mode.pet-parts,.pet-mode.pet-shop-cats,.pet-mode.pb-parts.pb-segs,.pb-pick-lv,.pet-notices-more,.pet-tab-ico,.pet-cap-note{display:none}
 .pet-store-notes{min-width:0;border:1px solid var(--border);border-radius:12px;background:var(--card)}
 .pet-store-notes>summary{display:flex;align-items:center;justify-content:space-between;min-height:40px;padding:6px 12px;font-size:13px;font-weight:600;list-style:none;cursor:pointer}
 .pet-store-notes>summary::-webkit-details-marker{display:none}
@@ -92,24 +92,26 @@
 
  /* 底栏：六个页面和副本、宝阁排成一行，一直看得到 */
  html:not([data-pet-landscape]) .club-garden .pet-body>.pet-nav{
-  order:9;display:flex;gap:4px;min-width:0;padding:4px;border:1px solid var(--border);border-radius:16px;background:var(--card);
-  box-shadow:0 2px 10px rgb(0 0 0/.06)
+  order:9;display:flex;gap:3px;box-sizing:border-box;width:100%;max-width:100%;min-width:0;padding:4px;
+  padding-inline:max(4px,env(safe-area-inset-left,0px)) max(4px,env(safe-area-inset-right,0px));
+  border:1px solid var(--border);border-radius:16px;background:var(--card);box-shadow:0 2px 10px rgb(0 0 0/.06)
  }
- html:not([data-pet-landscape]) .club-garden .pet-nav>.pet-tabs.pet-portals{
-  flex:1 1 0;display:flex;gap:2px;min-width:0;position:static;padding:0;background:none;box-shadow:none;overflow:visible
- }
+ /* 页签和副本、宝阁按个数平分整行（--pet-tabs、--pet-dest 由 app/pet-home.tsx 给出），格子可以缩到比文字还窄，底栏不会超出屏幕 */
+ html:not([data-pet-landscape]) .club-garden .pet-nav>.pet-tabs.pet-portals,
  html:not([data-pet-landscape]) .club-garden .pet-nav>.pet-destinations{
-  flex:none;display:flex;gap:2px;margin:0;padding-left:4px;border-left:1px solid var(--border)
+  display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none;grid-template-rows:none;gap:1px;
+  box-sizing:border-box;min-width:0;margin:0;padding:0;position:static;background:none;box-shadow:none;overflow:visible
  }
+ html:not([data-pet-landscape]) .club-garden .pet-nav>.pet-tabs.pet-portals{flex:var(--pet-tabs,5) 1 0}
+ html:not([data-pet-landscape]) .club-garden .pet-nav>.pet-destinations{flex:var(--pet-dest,2) 1 0;padding-left:3px;border-left:1px solid var(--border)}
  html:not([data-pet-landscape]) .club-garden .pet-nav .pet-portals [data-pet-tab]:is([data-pet-tab],[data-pet-tab=book],[data-pet-tab=battle]),
  html:not([data-pet-landscape]) .club-garden .pet-nav .pet-destinations button:is(button){
-  position:relative;flex:1 1 0;min-width:0;min-height:48px;padding:4px 1px 3px;
+  position:relative;grid-area:auto;box-sizing:border-box;width:auto;min-width:0;max-width:none;min-height:48px;margin:0;padding:4px 0 3px;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
   border:0;border-radius:12px;background:none;box-shadow:none;
-  color:var(--muted-foreground);font-size:12px;font-weight:600;letter-spacing:0;line-height:1.2;white-space:nowrap
+  color:var(--muted-foreground);font-size:clamp(10.5px,3.1vw,12px);font-weight:600;letter-spacing:0;line-height:1.2;white-space:nowrap
  }
- html:not([data-pet-landscape]) .club-garden .pet-nav .pet-destinations button:is(button){flex:0 0 44px}
- html:not([data-pet-landscape]) .club-garden .pet-nav :is(.pet-portals,.pet-destinations) svg{display:block;width:21px;height:21px;flex:none}
+ html:not([data-pet-landscape]) .club-garden .pet-nav :is(.pet-portals,.pet-destinations) svg{display:block;width:20px;height:20px;flex:none}
  html:not([data-pet-landscape]) .club-garden .pet-nav .pet-portals [data-pet-tab][aria-selected=true]:is([data-pet-tab],[data-pet-tab=book],[data-pet-tab=battle]){
   color:#22614f;background:color-mix(in srgb,#2c7a6b 14%,var(--card));box-shadow:inset 0 0 0 1px color-mix(in srgb,#2c7a6b 34%,transparent)
  }
@@ -132,11 +134,14 @@
  html:not([data-pet-landscape]) .club-garden .pet-strip:not(.all) .pet-chip-tags{justify-content:flex-start;flex-wrap:nowrap;overflow:hidden;max-width:100%}
  html:not([data-pet-landscape]) .club-garden .pet-mode.pet-parts,
  html:not([data-pet-landscape]) .club-garden .pet-mode.pet-shop-cats{display:flex;margin:0}
- html:not([data-pet-landscape]) .club-garden .pet-mode:is(.pet-parts,.pet-shop-cats) button{position:relative;flex:1 1 0;min-width:0;min-height:36px;padding-inline:2px;gap:4px}
+ html:not([data-pet-landscape]) .club-garden .pet-mode:is(.pet-parts,.pet-shop-cats) button{position:relative;flex:1 1 0;min-width:0;min-height:36px;padding-inline:1px;gap:3px;white-space:nowrap;font-size:clamp(12.5px,3.8vw,15px)}
  html:not([data-pet-landscape]) .club-garden .pet-pane[data-part=care] .pet-panel>:not(.pb-vitals,.pet-tray),
  html:not([data-pet-landscape]) .club-garden .pet-pane[data-part=stats] .pet-panel>:not(.pet-stats,.pet-speed-help),
  html:not([data-pet-landscape]) .club-garden .pet-pane[data-part=nature] .pet-panel>:not(.pet-nature),
  html:not([data-pet-landscape]) .club-garden .pet-pane[data-part=grow] .pet-panel>:not(.pet-next,.pet-final),
+ html:not([data-pet-landscape]) .club-garden .pet-pane[data-part=skills] .pet-panel>:not(.pk-skills),
+ html:not([data-pet-landscape]) .club-garden .pet-pane[data-part=more] .pet-panel>.pet-info>button:first-child,
+ html:not([data-pet-landscape]) .club-garden .pet-pane[data-part=more] .pet-panel>.pk-skills,
  html:not([data-pet-landscape]) .club-garden .pet-pane[data-part=more] .pet-panel>:is(.pb-vitals,.pet-tray,.pet-stats,.pet-speed-help,.pet-nature,.pet-next,.pet-final),
  html:not([data-pet-landscape]) .club-garden .pet-pane[data-part]:not([data-part=more])>:is(.pet-support,.pet-bound,.pet-ring){display:none}
  html:not([data-pet-landscape]) .club-garden .pet-pane[data-part=more]>.pet-support{order:2}
@@ -167,6 +172,80 @@
  html:not([data-pet-landscape]) .club-garden .pet-store-card>:is(.pet-option,small){grid-column:1/-1}
  html:not([data-pet-landscape]) .club-garden .pet-store-card>button:not(:has(~button)):not(button~button){grid-column:1/-1}
  html:not([data-pet-landscape]) .club-garden .pet-store-card>button{min-width:0;min-height:38px;padding:5px 4px;font-size:13px}
+ /* 斗法：自动斗法分成「对手 / 人机 / 战报 / 守家 · 规则」四组，一次看一组；回放、光顾和约战的弹层不受影响 */
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section{display:flex;flex-wrap:wrap;align-content:flex-start;padding:7px 10px;gap:5px 6px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>*{flex:0 0 100%;min-width:0;max-width:100%;box-sizing:border-box}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-parts:not(.pb-segs){order:-2}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pet-mode.pb-parts.pb-segs{display:flex;order:-1;margin:0}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pet-mode.pb-parts{padding:3px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pet-mode.pb-parts button{position:relative;min-height:34px;padding-block:2px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-win-status>summary{min-height:36px;padding-block:4px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section[data-seg]:not([data-seg=more])>:is(.pf-strip,.pet-speed-help,.pb-guards,.pet-fold,.pb-team-note),
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section[data-seg]:not([data-seg=log])>:is(.pj-heading,.pb-journal,.pj-more),
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section[data-seg]:not([data-seg=bot])>.pbot,
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section[data-seg]:not([data-seg=foe])>:is(.pb-manual,.pb-sub-row,.pb-modes,.pb-foes,.pb-opponents,.pb-more,.pb-nofoe),
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section:is([data-seg=log],[data-seg=more])>:is(.pb-win-status,.pb-me,.pb-why,.pb-pick){display:none}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pf-strip{margin:0}
+ /* 出征的灵宠：有「换出征的灵宠」那一排时，大卡片只留出征次数和战绩一行，种类和等级写在那一排里 */
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-me{grid-template-columns:auto minmax(0,1fr);gap:2px 10px;padding:7px 10px;border-radius:12px;box-shadow:none}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-me .pb-me-pet{width:44px;height:44px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-me .pb-me-pet .pet-mark{width:38px;height:38px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-me .pb-me-info>b{font-size:15px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-me .pb-me-foot{margin-top:2px;padding-top:4px;gap:2px 8px;font-size:13px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section:has(>.pb-pick)>.pb-me>:is(.pb-me-pet,.pb-me-info){display:none}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section:has(>.pb-pick)>.pb-me>.pb-me-foot{margin:0;padding:0;border:0}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-pick{gap:0}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-pick>small{display:none}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-pick>div{gap:6px;padding:2px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-pick button{min-width:124px;min-height:44px;padding:3px 8px 3px 5px;line-height:1.25}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-pick .pb-pick-lv{display:block;font-size:11px;color:var(--muted-foreground)}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-pick .pet-speed{font-size:11px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-manual{margin:0;padding:2px 4px 2px 8px;border-width:1px;border-radius:10px;font-size:12px;line-height:1.3}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-manual button{flex:none;min-height:34px;padding:2px 12px;white-space:nowrap}
+ /* 对手：一人一行，卡片和列表在这里是同一种排法；出招方式和挑战方式各占半行 */
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-sub-row{display:none}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-modes{display:flex;gap:4px;margin:0}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-modes:has(+.pb-hands), html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-modes+.pb-hands{flex:1 1 40%}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-modes button{flex:1 1 0;min-width:0;min-height:36px;align-content:center;padding:2px 4px;border-width:1px;border-radius:10px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-modes button small, html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-modes .pb-mode-pets{display:none}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-modes button b{font-size:14px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-team-note{margin:0;font-size:12px;line-height:1.4}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-foes{grid-template-columns:minmax(0,1fr);gap:4px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-foes>li{
+  grid-template-columns:36px auto auto minmax(0,1fr) auto auto;grid-template-rows:auto auto auto;justify-items:start;align-items:center;
+  gap:0 5px;padding:2px 5px;border-radius:10px;background:var(--card);text-align:left
+ }
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-foes>li>.pet-mark-entry{grid-area:1/1/4/2;width:36px;height:36px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-foes>li>b{grid-area:1/2;font-size:14px;line-height:1.3}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-foes>li>.pb-tags{grid-area:1/3;min-height:0;flex-wrap:nowrap}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-foes>li>.pb-tags em{white-space:nowrap;padding:0 5px;line-height:16px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-foes>li>small{grid-area:2/2/3/5;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11.5px;line-height:1.3}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-foes>li>small.pet-speed{grid-area:1/4;font-size:11px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-foes>li>.pb-hp{grid-area:3/2/4/5;width:100%;max-width:150px;height:4px;margin:1px 0}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-foes>li>.pb-lineup{grid-area:auto/2/auto/-1}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-foes>li>.pb-foe-visit{position:static;grid-area:1/5/4/6;display:inline-flex;align-items:center;min-height:36px;padding:0 7px;border-radius:9px;font-size:12px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-foes>li>.pb-foe-go{grid-area:1/6/4/7;width:auto;min-width:54px;max-width:96px;min-height:36px;margin:0;padding:2px 8px;font-size:13px;line-height:1.2}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>:is(.pb-foes,.pb-opponents):has(+.pb-more[aria-expanded=false])>li:nth-child(n+5){display:none}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-opponents{gap:4px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-opponents>li{grid-template-columns:auto minmax(0,1fr) auto;gap:6px;padding:4px 6px;border:1px solid var(--border);border-radius:10px;background:var(--card)}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-opponents>li>.pet-actions{grid-column:auto;justify-self:end}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-more{min-height:32px;padding-block:2px;justify-content:center}
+ /* 人机：三只傀儡排成一行，提示和说明照旧 */
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pbot{gap:4px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pbot .pbot-list li{gap:0;padding:8px 4px 5px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pbot .pbot-list .pet-mark-entry{width:36px;height:36px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pbot .pb-foe-go{min-height:32px;margin-top:3px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pbot .pbot-hint{padding:3px 8px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pbot .pbot-hint p{font-size:12px;line-height:1.35}
+ /* 战报：每场压成三行，头像小一些 */
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-journal{gap:5px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-journal .pj-score{min-height:28px;padding-block:2px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-journal .pj-pair{padding:3px 10px 2px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-journal .pj-side .pet-mark-ring{width:30px;height:30px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-journal .pj-side strong{font-size:14px;line-height:1.25}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-journal .pj-side span{line-height:1.25}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-journal .pj-facts{padding-block:2px}
+  html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section>.pb-journal .pb-replay-go{min-height:34px}
 }
 @media (prefers-reduced-motion:no-preference){
  .pet-notices-more svg{transition:transform .15s}

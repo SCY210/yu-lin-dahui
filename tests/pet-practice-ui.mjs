@@ -151,8 +151,9 @@ try{
  assert.equal(button('万剑归宗'),undefined);await click('开始练习 · 2v2');
  assert.ok(!page().includes('到时间没选'));assert.ok(!page().includes('20 秒'));
  const moves=ui.root.findByProps({className:'pd-moves'}).findAllByType('button');
- await act(async()=>moves[0].props.onClick());assert.ok(ui.root.findByProps({className:'pd-log'}).findAllByType('li').length);
- await click('直接看结果');assert.ok(button('练习次数已用完').props.disabled);
+ await act(async()=>moves[0].props.onClick());assert.equal(ui.root.findAllByProps({className:'pd-log'}).length,0,'打的时候不显示对战记录');
+ await click('直接看结果');assert.equal(ui.root.findAllByProps({className:'pd-log'}).length,0);
+ await click('查看对战记录');assert.ok(ui.root.findByProps({className:'pd-log'}).findAllByType('li').length);assert.ok(button('练习次数已用完').props.disabled);
  await click('调整阵容');assert.deepEqual(data,before);
  await click('1v1');assert.ok(button('练习次数已用完').props.disabled);
  assert.ok(page().includes('练习次数 0/3'));assert.equal(calls.length,4);
@@ -174,8 +175,8 @@ try{
  await click('开始练习 · 1v1');assert.match(page(),/明察两招/);
  const watch=ui.root.findByProps({className:'pd-moves'}).findAllByType('button').find(b=>text(b).includes('明察'));
  assert.ok(watch);await act(async()=>watch.props.onClick());
- assert.match(text(ui.root.findByProps({className:'pd-log'})),/明察/);
- await click('直接看结果');assert.ok(page().includes('仅供练习'));await click('调整阵容');
+ await click('直接看结果');assert.ok(page().includes('仅供练习'));
+ await click('查看对战记录');assert.match(text(ui.root.findByProps({className:'pd-log'})),/明察/);await click('调整阵容');
  await act(async()=>ui.unmount());fullAt=0;
  const zl={...pet,kind:'zhulong',nature:'nimble',name:'昼夜'};
  const saved={arts:['sanmei'],skills:{sanmei:4},carried:['zlHour','zlDay','zlEclipse','sanmei']};
@@ -200,6 +201,7 @@ try{
  const ice=trialMoves.find(m=>text(m).includes('玄冰封'));
  assert.ok(ice&&text(ice).includes('水系 · 克制'));assert.ok(!trialMoves.some(m=>text(m).includes('三昧真火')));
  await act(async()=>ice.props.onClick());
+ await click('直接看结果');await click('查看对战记录');
  assert.match(text(ui.root.findByProps({className:'pd-log'})),/玄冰封/);
  await click('返回配招');
  assert.deepEqual(calls,Array(9).fill(['petPracticeStart',{}]),'只在开局时校验次数，不提交阵容和战果');
@@ -219,8 +221,8 @@ try{
  await click('开始练习 · 1v1');
  const scroll=ui.root.findByProps({className:'pd-moves'}).findAllByType('button').find(m=>text(m).includes('叠浪印'));
  assert.ok(scroll);assert.match(text(scroll),/Lv\.5无属性/);
- await act(async()=>scroll.props.onClick());assert.match(text(ui.root.findByProps({className:'pd-log'})),/叠浪印/);
- await click('直接看结果');await click('调整阵容');await click('全自动');await click('开始练习 · 1v1');
+ await act(async()=>scroll.props.onClick());
+ await click('直接看结果');await click('查看对战记录');assert.match(text(ui.root.findByProps({className:'pd-log'})),/叠浪印/);await click('调整阵容');await click('全自动');await click('开始练习 · 1v1');
  await click('直接看结果');await click('调整阵容');
  assert.deepEqual(calls,Array(11).fill(['petPracticeStart',{}]));assert.deepEqual(data,before);
  console.log('PASS 练习模式：双边选宠、级别、换招、三种规模、自选与自动、重练和无副作用');

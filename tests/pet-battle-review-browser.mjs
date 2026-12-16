@@ -56,6 +56,9 @@ try{
   assert.match(await page.getByText('还能出征', {exact:false}).first().textContent(),/3\/5/);
   await page.getByRole('button',{name:'回放',exact:true}).tap();
   const review=page.getByRole('region',{name:'战报复盘'});
+  // 竖屏播的时候只留舞台，复盘播完（或跳过）才出来
+  await page.getByRole('button',{name:'跳过',exact:true}).tap();
+  await review.waitFor();
   assert.ok(await review.isVisible());
   assert.ok(await review.locator('li').count()>=1);
   await review.getByRole('button',{name:'原阵容去演武'}).tap();

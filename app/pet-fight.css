@@ -1,0 +1,80 @@
+/* 战斗界面（宗主 2026-12-16，app/pet-duel-room.tsx 的 Fight、app/pet-duel-log.tsx）：只留战斗。舞台在上，双方气血压在舞台顶上，
+   舞台下面接一条阵容和状态；再往下是回合提示、两列招式牌、换宠小牌，倍速和投降缩到最下面。对战记录打完再点开看。
+   选择器都比 pet-duel.css、pet-practice.css、pet-landscape.css 的同名规则多一层，不靠样式表的先后。 */
+.pb-replay-box>.pd-fight{gap:8px}
+/* 双方气血：压在舞台顶上 */
+.pd-fight .pd-stage{position:relative;gap:0}
+.pd-fight .pd-stage>.pb-replay-bars{position:absolute;inset:0 0 auto;z-index:2;gap:16px;padding:8px 10px 18px;border-radius:14px 14px 0 0;color:#fff;font-size:13px;line-height:1.25;text-shadow:0 1px 2px rgb(0 0 0/.65);background:linear-gradient(rgb(14 22 30/.74),rgb(14 22 30/.4) 60%,transparent);pointer-events:none}
+.pd-fight .pd-stage>.pb-replay-bars small{color:rgb(255 255 255/.88);font-size:11px;font-variant-numeric:tabular-nums}
+.pd-fight .pd-stage>.pb-replay-bars .pb-hp.chip{height:10px;margin-top:3px;background:rgb(0 0 0/.46);box-shadow:inset 0 0 0 1px rgb(255 255 255/.3)}
+.pd-fight .pd-stage .pd-ring :is(.pd-banner,.pf-badge){top:62px}
+.pd-fight .pd-stage .pd-floats{padding-top:clamp(92px,27vw,116px)}
+[data-pet-landscape] .pd-fight .pd-stage{grid-template-rows:minmax(0,1fr)}
+/* 舞台下的阵容条：和舞台连成一块 */
+html:not([data-pet-landscape]) .pd-fight .pd-stage .pd-ring{border-radius:14px 14px 0 0}
+html:not([data-pet-landscape]) .pd-fight .pd-command-panel>.pd-sides{margin-top:-6px;padding:6px 10px 7px;border-radius:0 0 14px 14px;background:color-mix(in srgb,var(--muted) 70%,var(--card));box-shadow:0 0 0 2px #e4d3a6}
+.pd-fight .pd-command-panel>.pd-sides{gap:8px}
+.pd-fight .pd-sides .pd-bench{gap:2px;align-items:center;min-height:30px}
+.pd-fight .pd-sides .pd-bench .pet-mark{width:26px;height:26px;margin:0;vertical-align:0}
+.pd-fight .pd-sides .pd-bench span{display:flex;opacity:.7}
+.pd-fight .pd-sides .pd-bench span.on{opacity:1;transform:none;border-radius:50%;box-shadow:0 0 0 2px color-mix(in srgb,var(--primary) 60%,transparent);background:var(--card)}
+.pd-fight .pd-sides .pd-bench span.down{opacity:.3}
+.pd-fight .pd-sides .pd-side small{font-size:11px;line-height:1.7;overflow-wrap:anywhere}
+.pd-fight .pd-sides .pd-side small i{display:inline-block;padding:0 6px;border-radius:999px;font-style:normal;font-weight:600;line-height:1.55;color:var(--foreground);background:color-mix(in srgb,var(--primary) 13%,transparent)}
+/* 回合提示：一条 */
+.pd-fight .pd-command-panel>.pd-turn{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:1px 8px;padding:5px 12px;border-radius:12px;font-size:14px;line-height:1.35;background:var(--muted)}
+.pd-fight .pd-command-panel>.pd-turn.mine{background:color-mix(in srgb,var(--primary) 11%,var(--card));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--primary) 34%,transparent)}
+.pd-fight .pd-turn small{font-size:11px;font-weight:400;color:var(--muted-foreground)}
+.pd-fight .pd-turn .pd-clock{margin-left:0;padding:0 9px;border-radius:999px;font-size:13px;font-weight:700;line-height:1.6;color:var(--foreground);background:var(--card);box-shadow:inset 0 0 0 1px var(--border)}
+.pd-fight .pd-turn .pd-clock.hurry{color:#c0392b;box-shadow:inset 0 0 0 1px #c0392b}
+.pd-fight .pd-turn em{flex-basis:100%}
+@media (prefers-reduced-motion:no-preference){.pd-fight .pd-turn .pd-clock.hurry{animation:pd-hurry .9s ease-in-out infinite}}
+@keyframes pd-hurry{50%{transform:scale(1.08)}}
+/* 招式牌：两列，招名、属性标签、冷却；长说明先收两行，「招式详情」展开 */
+.pd-fight .pd-command-panel .pd-moves{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.pd-fight .pd-command-panel .pd-moves>small{order:9;font-size:11px;line-height:1.4;color:var(--muted-foreground)}
+.pd-fight .pd-command-panel .pd-moves:not([data-detail])>small.pd-rule{display:none}
+.pd-fight .pd-command-panel .pd-moves button{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;justify-items:start;gap:3px;min-width:0;min-height:62px;padding:7px 10px 8px;border-radius:12px;font-size:14px;line-height:1.3;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.pd-fight .pd-command-panel .pd-moves button.secondary{border-color:color-mix(in srgb,var(--primary) 24%,var(--border));background:linear-gradient(180deg,var(--card),color-mix(in srgb,var(--primary) 6%,var(--card)));box-shadow:0 2px 0 color-mix(in srgb,var(--primary) 16%,transparent)}
+.pd-fight .pd-command-panel .pd-moves button.ghost{border:1px dashed var(--border);background:color-mix(in srgb,var(--muted) 60%,transparent)}
+.pd-fight .pd-command-panel .pd-moves button b{order:0;font-size:15px;line-height:1.25}
+.pd-fight .pd-command-panel .pd-moves button small{margin:0;font-size:11px;line-height:1.4}
+.pd-fight .pd-command-panel .pd-moves button .pd-el{order:1;padding:0 7px;border-radius:999px;font-weight:600;line-height:1.6;opacity:1;color:var(--foreground);background:color-mix(in srgb,var(--foreground) 8%,transparent)}
+.pd-fight .pd-command-panel .pd-moves button .pd-el[data-edge=up]{color:#17603c;background:#dcf3e4}
+.pd-fight .pd-command-panel .pd-moves button .pd-el[data-edge=down]{color:#a03527;background:#fbe5e1}
+.pd-fight .pd-command-panel .pd-moves button .pd-myth{order:2;line-height:1.4;word-break:normal}
+.pd-fight .pd-command-panel .pd-moves button small:last-child{order:3;opacity:.78}
+.pd-fight .pd-command-panel .pd-moves:not([data-detail]) button :is(.pd-myth,small:last-child){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+/* 换宠：头像小牌 */
+.pd-fight .pd-command-panel .pd-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.pd-fight .pd-command-panel .pd-switch button:only-child{grid-column:1/-1;justify-self:center}
+.pd-fight .pd-command-panel .pd-switch button{min-width:0;min-height:36px;justify-content:flex-start;gap:4px;padding:2px 8px 2px 3px;border:1px solid var(--border);border-radius:999px;font-size:13px;line-height:1.2;background:var(--card);color:var(--foreground)}
+.pd-fight .pd-command-panel .pd-switch button .pet-mark{order:-1;width:30px;height:30px;margin:0;vertical-align:0}
+/* 倍速、投降这些：小一号，排在最下面 */
+.pd-fight .pd-command-panel .pd-controls{flex-wrap:nowrap;justify-content:flex-start;gap:6px}
+.pd-fight .pd-command-panel .pd-controls button{min-height:34px;padding:3px 11px;border:1px solid var(--border);border-radius:999px;font-size:12px;white-space:nowrap;color:var(--muted-foreground)}
+.pd-fight .pd-command-panel .pd-controls button[aria-pressed=true]{color:var(--primary);border-color:color-mix(in srgb,var(--primary) 45%,transparent)}
+.pd-fight .pd-command-panel .pd-controls .pd-giveup{margin-left:auto;color:var(--danger,#b44331)}
+.pd-fight .pd-command-panel>.pd-cup-field{margin:0;font-size:12px}
+/* 结果和对战记录 */
+.pd-fight .pd-command-panel>.pd-result{gap:8px;padding:16px 14px 12px;border-radius:16px}
+.pd-fight .pd-command-panel>.pd-result b{font-size:24px;letter-spacing:.08em}
+.pd-fight .pd-command-panel>.pd-result.win{color:#4a3200;background:linear-gradient(160deg,#fff7dc,#ffe6a6);box-shadow:inset 0 0 0 1px #efcf7c}
+.pd-fight .pd-command-panel>.pd-result.win b{color:#a85f00}
+.pd-fight .pd-command-panel>.pd-result span{font-size:13px;line-height:1.5}
+.pd-fight .pd-command-panel>.pd-result small{font-size:12px;opacity:.8}
+.pd-log-toggle{min-height:36px;padding:4px 12px;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.pd-fight .pd-command-panel>.pd-result.win .pd-log-toggle{color:#6b4a00}
+.pd-fight .pd-command-panel>.pd-log,.pb-replay-box>.pd-log{max-height:none;overflow:visible;gap:5px;padding:8px 10px;font-size:13px;line-height:1.45}
+:is(.pd-fight,.pb-replay-box) .pd-log li{padding-left:7px;border-left:3px solid #c9c2b4;font-weight:400}
+:is(.pd-fight,.pb-replay-box) .pd-log li.mine{border-left-color:#2c7a6b}
+/* 斗法回放（app/pet-battle.tsx 的 BattleReplay、TeamReplay）：播的时候竖屏只留舞台和当前这一步，复盘和每一步的记录播完再看 */
+html:not([data-pet-landscape]) .pb-replay-box[data-playing]>.pb-review{display:none}
+.pb-replay-box:not([data-playing])>.pb-replay-log{max-height:min(40vh,320px)}
+.pb-replay-box:not([data-playing])>.pb-replay-log li:first-child{color:inherit}
+.pb-replay-box>.pet-actions .pd-log-toggle{min-height:42px}
+[data-pet-landscape] .pb-replay-box>.pd-log{grid-area:2/1/-1/2;z-index:1;min-height:0;max-height:100%;overflow:auto;background:var(--card);box-shadow:inset 0 0 0 1px var(--border)}
+/* 水墨主题 */
+.wuxia-theme .pd-fight .pd-command-panel>.pd-result.win{color:#4a3200}
+/* 矮一点的屏幕舞台让一点高度，别把出招挤到屏幕外；练习和横屏各有自己的高度 */
+html:not([data-pet-landscape]) .pd-room:not(.practice-room) .pd-fight .pd-ring iframe{height:clamp(180px,62vw,min(330px,32dvh))}

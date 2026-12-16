@@ -92,7 +92,7 @@ try{
  await say(view({phase:'fighting',present:[true,true],deadline:now+20000,duel:st,absent:[null,now]}));
  assert.ok(page().includes('等阿虎出招'));assert.ok(!button('换上大白'),'no moves out of turn');
  assert.ok(page().includes('阿虎离开了房间'),'an absent opponent is flagged');
- assert.ok(ui.root.findAllByType('li').some(li=>text(li).includes('你的焰团用')),'the move shows in the log');
+ assert.equal(ui.root.findAllByProps({className:'pd-log'}).length,0,'打的时候不显示对战记录');assert.equal(button('查看对战记录'),undefined);
  // the move is acted out on the stage: its name, then the damage floating over the other pet
  const hitStep=st.steps.at(-1),cls=n=>ui.root.findAll(x=>typeof x.props.className==='string'&&x.props.className.split(' ').includes(n));
  assert.equal(text(cls('pd-banner')[0]),hitStep.name,'the name of the move');
@@ -108,7 +108,6 @@ try{
  ]});
  await say(view({phase:'fighting',present:[true,true],deadline:now+20000,duel:st}));
  await wait(520);
- assert.ok(page().includes('我方闪避、失手、12'),page());
  const floats=cls('pd-fx').map(x=>[text(x),x.props.className.split(' ').includes('right')]);
  assert.deepEqual(floats,[['闪避',false],['失手',true],['-12',false]]);
  await wait(900);
@@ -121,6 +120,12 @@ try{
  assert.ok(page().includes('胜负揭晓中'),'the last move plays before the result');await wait(600);
  assert.ok(page().includes('你赢了！')&&page().includes('认输'),page());assert.equal(done,1,'the club data is refreshed once the result is in');
  assert.equal(button('投降'),undefined,'已结束的对战不能再投降');
+ // 对战记录打完才看：先收着，点开是整场每一步，再点收起
+ assert.equal(ui.root.findAllByProps({className:'pd-log'}).length,0);
+ await act(()=>button('查看对战记录').props.onClick());
+ {const log=ui.root.findByProps({className:'pd-log'});assert.equal(log.findAllByType('li').length,st.steps.length,'整场每一步');
+  assert.ok(text(log).includes('你的焰团用'));assert.ok(text(log).includes('我方闪避、失手、12'),text(log))}
+ await act(()=>button('收起对战记录').props.onClick());assert.equal(ui.root.findAllByProps({className:'pd-log'}).length,0);
  await say(view({phase:'over',present:[true,true],duel:st,settled:true,coins:0}));assert.equal(done,1,'only once');
  await act(()=>button('关闭').props.onClick());assert.equal(closed.length,1);
  await act(()=>ui.unmount());
@@ -140,7 +145,9 @@ try{
  applyDuelMove(plates,0,moves().at(-1).move);
  applyDuelMove(plates,1,{type:'skill',skill:'edict'});
  await act(()=>ui.unmount());await revisit(plates);
- for(const note of ['阿尔宙斯 · 水系','水滴石板','破障就绪','石板护身','水系 · 克制 ×1.3','破障 · 命中 ×1.5'])assert.ok(page().includes(note),note+': '+page());
+ // 「石板护身」只写在对战记录里，打的时候不显示（打完点「查看对战记录」）
+ for(const note of ['阿尔宙斯 · 水系','水滴石板','破障就绪','水系 · 克制 ×1.3','破障 · 命中 ×1.5'])assert.ok(page().includes(note),note+': '+page());
+ assert.ok(!page().includes('石板护身'));
  await act(()=>button('制裁光砾').props.onClick());
  assert.deepEqual(moves().at(-1),{t:'move',move:{type:'skill',skill:'quake'}});
  const marked=applyDuelMove(plates,0,moves().at(-1).move)[0];

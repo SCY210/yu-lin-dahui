@@ -4,7 +4,7 @@ import {SpeedHelp} from './pet-speed';
 import {onPetTab,showRaid,takePetTab} from '../lib/client/pet-tab';
 import {XiongshuiNotice} from './xiongshui-notice';
 import {BeastEggNotice} from './beast-egg-notice';
-import {useCallback,useEffect,useEffectEvent,useLayoutEffect,useRef,useState,type ComponentType} from 'react';
+import {useCallback,useEffect,useEffectEvent,useLayoutEffect,useRef,useState,type ComponentType,type CSSProperties} from 'react';
 import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {petBagLimit,petStorageLimit,petSoulCoins,affinityFor,affinityRemaining,fedAffinity,feedGainOf,petCareRules,petTrainingCapMessage,petTrainingMaxLevel,petCatalog,petFeedAffinity,petLevel,petDrawPool,petGrowth,petHatchGames,petInfo,petRaidKinds,isRaidPet,isXiongshuiPet,petStageNames,levelProgress,petNameMax,type PetStage} from '../lib/domain/pet-catalog';
@@ -216,7 +216,7 @@ const infoNames:[Info,string][]=[['skills','技能'],['buffs','增益'],['notes'
 
 /** Everything about one pet under the stage: 气血 and pills first, then growth, carrying and renaming; its moves, buffs
  * and the notes on care are folded behind 「技能」「增益」「说明」, one at a time. */
-function PetPanel({pet,pets,open,run,busy,balance}:{pet:Pet;pets:PetsView;run:PetRun;open:Props['open'];busy:boolean;balance:number}){
+function PetPanel({pet,pets,open,run,busy,balance,skills}:{pet:Pet;pets:PetsView;run:PetRun;open:Props['open'];busy:boolean;balance:number;skills?:boolean}){
  const [info,setInfo]=useState<Info|null>(null);
  const nestBusy=!!pets.nest&&pets.nest!==pet.id;
  const rename=()=>open('给灵宠起名','petRename',{petId:pet.id,name:pet.name},[{key:'name',label:`名字（最多 ${petNameMax} 个字）`}],v=>({petId:v.petId,name:String(v.name??'').trim()}),'球友光顾你的灵宠园时能看到名字。');
@@ -274,7 +274,7 @@ function PetPanel({pet,pets,open,run,busy,balance}:{pet:Pet;pets:PetsView;run:Pe
    </div>
   </div>
   <div className="pet-info" role="group" aria-label="技能、增益和说明">{infoNames.map(([k,name])=><button type="button" key={k} aria-expanded={info===k} onClick={()=>setInfo(x=>x===k?null:k)}>{name}</button>)}</div>
-  {info==='skills'&&<PetSkillPanel pet={pet} learning={pets.battle?.learning} open={open} busy={busy} balance={balance}/>}
+  {(skills||info==='skills')&&<PetSkillPanel pet={pet} learning={pets.battle?.learning} open={open} busy={busy} balance={balance}/>}
   {info==='buffs'&&<PetBuffs kind={pet.kind} stage={stage}/>}
   {info==='notes'&&<div className="pet-notes">
    <p className="pet-note pet-cap-note">{petTrainingCapMessage}{pet.level>petTrainingMaxLevel?'；现有等级保留':''}。</p>
@@ -300,8 +300,8 @@ function PetBuffs({kind,stage}:{kind:string;stage:Exclude<PetStage,'egg'>}){
 
 type Tab='pet'|'storage'|'battle'|'cup'|'shop'|'book';
 /** 竖屏手机一屏布局（app/pet-compact.css）：灵宠面板一次看一组，商店一次看一类；其他排版里这两排按钮不显示，内容照旧全部列出。 */
-type Part='care'|'stats'|'nature'|'grow'|'more';
-const partNames:[Part,string][]=[['care','照顾'],['stats','属性'],['nature','性格'],['grow','成长'],['more','更多']];
+type Part='care'|'stats'|'nature'|'skills'|'grow'|'more';
+const partNames:[Part,string][]=[['care','照顾'],['stats','属性'],['nature','性格'],['skills','技能'],['grow','成长'],['more','更多']];
 type ShopCat='egg'|'feed'|'pill';
 const shopCats:[ShopCat,string][]=[['egg','灵蛋'],['feed','喂养'],['pill','丹药']];
 const tabIcons={pet:Backpack,storage:Warehouse,cup:Trophy,shop:Store} as const;
@@ -401,7 +401,7 @@ export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Pro
    </div>
     <button type="button" className="pet-notices-more" aria-expanded={notices} onClick={()=>setNotices(x=>!x)}>{notices?'收起通知':'通知详情'}<ChevronDown size={14} aria-hidden="true"/></button>
    </div>
-   {!wide&&<div className="pet-nav">
+   {!wide&&<div className="pet-nav" style={{'--pet-tabs':tabs.length,'--pet-dest':onTreasure?2:1} as CSSProperties}>
     <div className="pet-tabs pet-portals" role="tablist" aria-label="灵宠园">
      {tabs.map(([k,name,extra])=><button type="button" role="tab" data-pet-tab={k} key={k} aria-selected={shown===k} onClick={()=>setTab(k)}>
       {k==='book'?<BookOpen size={23} aria-hidden="true"/>:k==='battle'?<Swords size={23} aria-hidden="true"/>:<TabIcon tab={k}/>}{name}{extra}
@@ -422,7 +422,7 @@ export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Pro
     {(shown==='pet'||shown==='storage'&&pet?.stage==='egg')&&pet?.source==='support'&&<p className="pet-note pet-bound">绑定{pet.stage==='egg'?'灵蛋':'灵宠'} · 可孵化、培养和出战，不能出售、喂掉或当破境材料。</p>}
     {/* 在仓库孵化（2026-12-13）：选中的灵蛋在仓库里放进孵化巢、烧灵火、卖掉 */}
     {shown==='storage'&&pet?.stage==='egg'&&<PetPanel pet={pet} pets={pets} open={open} run={run} busy={busy} balance={data.treasureShop.petBalance}/>}
-    {shown==='pet'&&(pet?<PetPanel pet={pet} pets={pets} open={open} run={run} busy={busy} balance={data.treasureShop.petBalance}/>:<p className="pet-note">背包空着。{pets.canClaim?'先领取上面的免费灵蛋，':''}也可以在「商店」买一颗灵蛋。</p>)}
+    {shown==='pet'&&(pet?<PetPanel pet={pet} pets={pets} open={open} run={run} busy={busy} balance={data.treasureShop.petBalance} skills={partOn&&part==='skills'}/>:<p className="pet-note">背包空着。{pets.canClaim?'先领取上面的免费灵蛋，':''}也可以在「商店」买一颗灵蛋。</p>)}
     {shown==='pet'&&allOf(pets).length>0&&<section className="pet-ring" aria-label="桌宠"><DeskPetSwitch items={allOf(pets)}/></section>}
     {/* kept mounted on the other tabs too: a battle this member just started replays by itself when its record arrives */}
     <PetBattleSection data={data} open={open} run={run} busy={busy} viewId={pet?.id} active={shown==='battle'} hub={hubOpen?{

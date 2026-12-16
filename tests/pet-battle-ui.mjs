@@ -161,6 +161,20 @@ try{
   assert.ok(!button('首领战'),'no raid, no switch');
   assert.ok(!button('落羽潭')&&!button('每周山海试炼'),'斗法不重复副本入口');
   assert.ok(!page().includes('整装入潭'),'斗法页不展开副本详情');}
+ // 竖屏手机一屏布局（app/pet-compact.css）：自动斗法分「对手 / 人机 / 战报 / 守家 · 规则」，只切换显示，内容都还在页面里
+ {const seg=t=>renderer.root.findAll(n=>n.type==='button'&&n.props['aria-pressed']!==undefined&&text(n).startsWith(t))[0],section=()=>renderer.root.findAll(n=>n.type==='section'&&n.props['aria-label']==='斗法')[0];
+  const bots={seeds:[11,22,33],refreshAt:null,rewards:{win:[6,15,35],fine:[2,5,10]}};
+  await mount(React.createElement(PetBattleSection,{data:data(battle({})),open,run,busy:false}));
+  assert.equal(section().props['data-seg'],'foe');assert.ok(seg('对手')&&seg('守家 · 规则')&&!seg('人机')&&!seg('战报'),'没有傀儡和战报时不出这两组');
+  await mount(React.createElement(PetBattleSection,{data:data(battle({bots,battles:[log({id:'seen'})]})),open,run,busy:false}));
+  assert.equal(section().props['data-seg'],'foe');assert.equal(seg('战报').findAllByType('em').length,0);
+  await act(()=>seg('人机').props.onClick());assert.equal(section().props['data-seg'],'bot');assert.equal(seg('人机').props['aria-pressed'],true);
+  await act(()=>seg('守家 · 规则').props.onClick());assert.equal(section().props['data-seg'],'more');
+  assert.ok(page().includes('人机傀儡')&&page().includes('斗法记录')&&button('斗法规则'),'换组不卸载内容');
+  await mount(React.createElement(PetBattleSection,{data:data(battle({bots,battles:[log({id:'fresh'})],unseen:1})),open,run,busy:false}));
+  assert.equal(section().props['data-seg'],'log','有新战报先看战报');assert.equal(seg('战报').findByType('em').props['aria-label'],'1 条新战报');
+  await mount(React.createElement(PetBattleSection,{data:data(battle({bots,battles:[log({id:'fresh2'})],unseen:1,manual:{id:'m1',targetName:'阿B',size:1,winOpenAtStart:true}})),open,run,busy:false}));
+  assert.equal(section().props['data-seg'],'foe','没打完的自己出招排在前面');assert.ok(seg('对手').findAllByType('em').length&&seg('战报').findAllByType('em').length);}
  // 斗法人机 (宗主 2026-12-15): three bots above the opponents, at the stage of the pet sent and levels around it
  {const bots={seeds:[11,22,33],refreshAt:null,rewards:{win:[6,15,35],fine:[2,5,10]}};
   await mount(React.createElement(PetBattleSection,{data:data(battle({bots,battles:[{...log({id:'bot1'}),bot:'hard',defenderName:'玄铁傀儡·南明朱雀'}]})),open,run,busy:false}));
@@ -245,11 +259,16 @@ try{
  assert.ok(page().includes('准备开打'));
  // 回放搞好一点 (宗主 2026-12-11): 2 倍速 while it plays; at the end every step is listed, and 再看一遍 starts it over
  await act(()=>button('1 倍速').props.onClick());assert.ok(button('2 倍速'));
+ // 播的时候只留舞台和当前这一步，对战记录播完才点开（宗主 2026-12-16）
+ const stepList=()=>renderer.root.findAll(n=>n.type==='ol'&&n.props.className==='pb-replay-log');
+ assert.equal(stepList().length,0);assert.equal(button('查看对战记录'),undefined,'播的时候没有对战记录');
  await act(()=>button('跳过').props.onClick());
  assert.ok(page().includes(r.winner===1?'赢了！':'输了。'),'the replay ends as the battle did');
- assert.equal(renderer.root.findAll(n=>n.type==='ol'&&n.props.className==='pb-replay-log')[0].findAllByType('li').length,r.steps.length,'every step in the list');
+ assert.equal(stepList().length,0,'播完先收着');
+ await act(()=>button('查看对战记录').props.onClick());
+ assert.equal(stepList()[0].findAllByType('li').length,r.steps.length,'every step in the list');
  assert.ok(page().includes(`打完 · 共 ${r.rounds} 回合`));
- await act(()=>button('再看一遍').props.onClick());assert.ok(page().includes('准备开打'));assert.equal(button('关闭'),undefined);
+ await act(()=>button('再看一遍').props.onClick());assert.ok(page().includes('准备开打'));assert.equal(button('关闭'),undefined);assert.equal(stepList().length,0);
  await act(()=>button('跳过').props.onClick());
  assert.ok(page().includes(`${r.hp[1]}/${lost.defender.max}`),'and shows what was left');
  await act(()=>button('关闭').props.onClick());
@@ -299,7 +318,7 @@ try{
   const attacker=side('me',kind,'ascend','出招方'),defender=side('B','kun','ascend',''),v=46;
   const {winner,knockout}=fight(attacker,defender,seed,v);
   await mount(React.createElement(PetBattleSection,{data:data(battle({battles:[log({v,seed,attacker,defender,winner,knockout})]})),open,run,busy:false}));
-  await act(()=>button('回放').props.onClick());await act(()=>button('跳过').props.onClick());
+  await act(()=>button('回放').props.onClick());await act(()=>button('跳过').props.onClick());await act(()=>button('查看对战记录').props.onClick());
   const mine=renderer.root.findAllByType('li').map(text).filter(s=>s.includes('你的出招方使出')).join('\n');
   if(kind==='tiger'){
    assert.match(mine,/第 1 击[^，]+闪避，第 2 击造成/);

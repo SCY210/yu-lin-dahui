@@ -41,6 +41,7 @@ const ClubOverview=lazy(()=>import('./pet-overview'));
 import {useMinuteClock} from './use-minute-clock';
 import './owner-record.css';
 import './pet-battle.css';
+import {DuelLog,LogToggle} from './pet-duel-log';
 import {fieldAt,fieldIds,fields} from '../lib/domain/pet-fields';
 import {FieldBadge,FieldReveal,FieldStrip} from './pet-field';
 import {BotBlock} from './pet-bots';
@@ -226,6 +227,8 @@ export const critText=`会心：每次打中都要判一次会心，几率 ${pct
  +`性格带的会心几率再加在上面（${Object.values(petNatures).filter(n=>n.crit).map(n=>`${n.name} ${n.crit!>0?'+':'−'}${pctOf(Math.abs(n.crit!))}%`).join('、')}）。`
  +`先算攻击、防御、五行克制和伤害浮动，再乘会心；对方护体时还会减半。对方用技能躲开时显示「闪避」。未被免疫或闪避的每一击仍有 ${Math.round(baseMissChance()*100)}% 几率「失手」。只有命中才可能会心。全自动、自己出招、约战、团体战和首领战都一样。`;
 const shownOpponents=6,foeViewKey='pet-battle-foe-view',handKey='pet-battle-hand';
+type Seg='foe'|'bot'|'log'|'more';
+const segNames:[Seg,string][]=[['foe','对手'],['bot','人机'],['log','战报'],['more','守家 · 规则']];
 function BattleSection({data,battle,open,run,busy,viewId,active,hub}:BattleProps&{battle:BattleView;active:boolean}){
  const fighters=fightersOf(data,battle),[visit,setVisit]=useState<string|null>(null);
  const [pick,setPick]=useState(''),[replayId,setReplayId]=useState<string|null>(null),[closed,setClosed]=useState<string[]>([]),[allLogs,setAllLogs]=useState(false);
@@ -234,6 +237,10 @@ function BattleSection({data,battle,open,run,busy,viewId,active,hub}:BattleProps
  const [part,setPart]=useState<'raid'|'auto'|'duel'|'practice'|null>(null),[allOpponents,setAllOpponents]=useState(false);
  // 团体战更显眼 (宗主 2026-12-12): 单挑 or 团体战 chosen above the opponents, and every card's big button says which
  const [mode,setMode]=useState<'one'|'team'>('one');
+ // 竖屏手机一屏布局（app/pet-compact.css）：自动斗法一次看一组。有没打完的自己出招先看对手，有新战报先看战报；
+ // 其他排版里这排按钮不显示，内容照旧全部列出。
+ const [askedSeg,setSeg]=useState<Seg>(()=>battle.manual?'foe':battle.unseen>0&&battle.battles.length?'log':'foe');
+ const segs=segNames.filter(([k])=>k==='bot'?!!battle.bots:k==='log'?battle.battles.length>0:true),seg=segs.some(([k])=>k===askedSeg)?askedSeg:'foe';
  // 自己出招 (宗主 2026-12-13): 全自动 or picking every move in the 约战 room; remembered on this device
  const [hand,setHandState]=useState<'auto'|'manual'>(()=>{try{return localStorage.getItem(handKey)==='manual'?'manual':'auto'}catch{return 'auto'}});
  const setHand=(x:'auto'|'manual')=>{setHandState(x);try{localStorage.setItem(handKey,x)}catch{/* private mode */}};
@@ -304,7 +311,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active,hub}:BattleProps
   return <button type="button" className={'secondary '+cls} disabled={busy||!!why||!!off} onClick={()=>challenge(o)}>{off||(canTeam?'单挑':'挑战')}</button>};
  const replayBox=replay&&<PetBattleReplay key={replay.id} log={replay} onClose={closeReplay} practice={{data,run,busy}}/>;
  if(!active)return replayBox||null;
- return <section className="pb-section" aria-label="斗法">
+ return <section className="pb-section" aria-label="斗法" data-seg={showing==='auto'?seg:undefined}>
   <div className="pet-mode pb-parts" role="group" aria-label="斗法内容">
    <button type="button" aria-pressed={showing==='auto'} onClick={()=>setPart('auto')}>自动斗法{battle.unseen>0&&<em className="pet-tab-news" aria-label={`${battle.unseen} 条新战报`}>{battle.unseen}</em>}</button>
    {duelShown&&<button type="button" aria-pressed={showing==='duel'} onClick={()=>setPart('duel')}>约战{duelNews&&<em className="pb-live" aria-label="有约战"/>}</button>}
@@ -317,6 +324,10 @@ function BattleSection({data,battle,open,run,busy,viewId,active,hub}:BattleProps
   {/* kept mounted while another part is shown, so a search for an opponent goes on */}
   {duelShown&&<div hidden={showing!=='duel'}><DuelBlock battle={battle} run={run} busy={busy} active={showing==='duel'}/></div>}
   {showing==='auto'&&<>
+  <div className="pet-mode pb-parts pb-segs" role="group" aria-label="自动斗法分组">{segs.map(([k,name])=>
+   <button type="button" key={k} aria-pressed={seg===k} onClick={()=>setSeg(k)}>{name}
+    {k==='foe'&&pending&&<em className="pet-tab-news" aria-label="有一场自己出招的斗法没打完">!</em>}
+    {k==='log'&&battle.unseen>0&&<em className="pet-tab-news" aria-label={`${battle.unseen} 条新战报`}>{battle.unseen}</em>}</button>)}</div>
   <WinWindowBadge rows={battle.rewards?.winWindows} fine={battle.rewards?.fine}/>
   {/* 好看一点 (宗主 2026-12-11): the pet that sets out on a card of its own, the opponents as cards, the record as cards */}
   {mine&&v&&<div className={'pb-me'+(v.wounded?' hurt':'')}>
@@ -330,7 +341,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active,hub}:BattleProps
   {/* why it cannot set out, right under its own card */}
   {why&&(!pending||battle.banReason)&&<p className="pet-note pb-why" role="status">{battle.banReason?why+'，仍可使用练习模式。其他球友仍可挑战你，暂停期间不显示灵宠遇袭提醒。':why+'，现在不能出征。'}</p>}
   {fighters.length>1&&<div className="pb-pick" role="group" aria-label="出征的灵宠"><small>换出征的灵宠</small><div>{fighters.map(p=>{const f=battle.pets[p.id];
-   return <button key={p.id} type="button" aria-pressed={p.id===mine?.id} onClick={()=>setPick(p.id)}><PetMark kind={p.kind} stage={p.stage} size="ring"/><span>{p.name||label(p.kind)}<small className="pet-speed">{petSpeedLabel(p)}</small><HpBar hp={f.hp} max={f.max} small/></span></button>})}</div></div>}
+   return <button key={p.id} type="button" aria-pressed={p.id===mine?.id} onClick={()=>setPick(p.id)}><PetMark kind={p.kind} stage={p.stage} size="ring"/><span>{p.name||label(p.kind)}<small className="pb-pick-lv">{petStageNames[p.stage]} Lv.{p.level}</small><small className="pet-speed">{petSpeedLabel(p)}</small><HpBar hp={f.hp} max={f.max} small/></span></button>})}</div></div>}
   <SpeedHelp/>
   <GuardLineup battle={battle} fighters={fighters} open={open} busy={busy}/>
   {pending&&<div className="pb-manual"><span>和{pending.targetName}自己出招的斗法还没打完{pending.winOpenAtStart===true?' · 已锁定奖励时段':pending.winOpenAtStart===false?' · 开场不在奖励时段':' · 旧局在结算时核对原开场时间'}{pending.size>1?`（${pending.size} 对 ${pending.size}）`:''}</span><button type="button" className="primary" onClick={()=>openDuelRoom('battle:'+pending.id)}>继续</button></div>}
@@ -361,7 +372,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active,hub}:BattleProps
     {showLineup&&<FoeLineup o={o}/>}
     {goButton(o,'pb-foe-go')}</li>})}</ul>}
    {opponents.length>shownOpponents&&<button type="button" className="ghost pb-more" aria-expanded={allOpponents} onClick={()=>setAllOpponents(x=>!x)}>{allOpponents?'收起':`看全部 ${opponents.length} 位球友`}</button>}</>
-   :<p className="pet-note">还没有别的球友携带破壳的灵宠。</p>}
+   :<p className="pet-note pb-nofoe">还没有别的球友携带破壳的灵宠。</p>}
   {battle.battles.length>0&&<BattleJournal battles={battle.battles} expanded={allLogs} toggle={()=>setAllLogs(x=>!x)}
    selected={replayId===replay?.id?replayId:null} open={setReplayId} close={closeReplay}/>}
   <Fold label="斗法规则" note="出征次数、击倒和会心">
@@ -636,8 +647,10 @@ function BattleReplay({log,onClose,onPractice,practiceError}:ReplayProps){
  const frame=useRef<HTMLIFrameElement>(null),[ready,setReady]=useState(false),[flat,setFlat]=useState<ArenaFallback>(false),[at,setAt]=useState(-1);
  // 再看一遍时重建舞台，沿用当前倍速。
  const [speed,setSpeed]=useState(1),[take,setTake]=useState(0);
+ // 每一步的记录播完才看（宗主 2026-12-16）：播的时候只留舞台和当前这一步，播完点「查看对战记录」展开整场
+ const [logOpen,setLogOpen]=useState(false);
  const timing=useRef({index:-1,remaining:0});
- const again=()=>{timing.current.index=-1;setTake(x=>x+1);setFlat(false);setReady(false);setAt(-1)};
+ const again=()=>{timing.current.index=-1;setTake(x=>x+1);setFlat(false);setReady(false);setAt(-1);setLogOpen(false)};
  const steps=useMemo(()=>result?.steps??[],[result]),done=!result||at>=steps.length;
  const names=[log.side===0?'你的'+(log.attacker.name||label(log.attacker.kind)):log.attackerName+'的'+label(log.attacker.kind),log.side===1?'你的'+(log.defender.name||label(log.defender.kind)):log.defenderName+'的'+label(log.defender.kind)];
  const post=useCallback((m:Record<string,unknown>)=>frame.current?.contentWindow?.postMessage(m,location.origin),[]);
@@ -681,8 +694,7 @@ function BattleReplay({log,onClose,onPractice,practiceError}:ReplayProps){
  const won=log.winner===log.side;
  const src=arenaSrc(log.attacker,log.defender,log.v,log.field);
  return <div className="pb-replay" role="dialog" aria-modal="true" aria-label="斗法回放">
-  <div className="pb-replay-box">
-   <ReviewPanel review={review} side={log.side} onPractice={onPractice} practiceError={practiceError}/>
+  <div className="pb-replay-box" data-playing={done?undefined:''}>
    <div className="pb-replay-bars">{[log.attacker,log.defender].map((f,i)=><div key={i} className={i===1?'right':''}><b>{names[i]}</b><small>{petStageNames[f.stage]} Lv.{f.level} · {hp[i]}/{f.max}</small><HpBar hp={hp[i]} max={f.max} chip/></div>)}</div>
    {result&&<div className="pb-arena">{!flat&&<iframe key={take} ref={frame} src={src} title="斗法回放"/>}
     {shown&&!done&&<StepFloats key={at} step={shown} speed={speed}/>}{!done&&<button type="button" className="pb-skip" onClick={()=>setAt(steps.length)}>跳过</button>}
@@ -691,9 +703,11 @@ function BattleReplay({log,onClose,onPractice,practiceError}:ReplayProps){
     <FieldBadge field={log.field} v={log.v}/>{revealing&&ready&&<FieldReveal field={log.field} v={log.v} speed={speed} onDone={revealed}/>}</div>}
    <p className="pb-caption" aria-live="polite">{!result?(newer?'这场斗法用的是刚更新的规则，这个页面还是更新前的版本。刷新一下就能看回放。':'这场斗法是很早以前的规则打的，只能看结果。'):done?(won?`赢了！${log.knockout?'把对方打到重伤。':'打满回合，剩余气血比对方多。'}${log.outsideWinWindow?'开场不在奖励时段，未发胜利灵兽币。':''}${log.knockout&&log.v>=levelBully.since?coinRate(pair[log.winner]!,pair[1-log.winner]!,log.v):''}${share===0?'本场没有战意、亲密或额外回血。':''}${back}`:`输了。${log.knockout?'被打到重伤，下一场活动它要歇着。':'打满回合，剩余气血比对方少。'}`):shown?caption(shown,names,log.v,pair):'准备开打…'}</p>
    {result&&steps.length>0&&<div className="pb-replay-progress"><small>{done?`打完 · 共 ${result.rounds} 回合`:shown?`第 ${shown.round} 回合`:'准备'}</small><span><i style={{width:`${Math.round(Math.max(0,Math.min(at,steps.length))/steps.length*100)}%`}}/></span></div>}
-   {result&&at>0&&<ol className="pb-replay-log" aria-label="每一步">{steps.slice(0,Math.min(at,steps.length)).map((s,i)=><li key={i} className={s.by===log.side?'mine':''}>{caption(s,names,log.v,pair)}</li>).reverse()}</ol>}
+   <ReviewPanel review={review} side={log.side} onPractice={onPractice} practiceError={practiceError}/>
+   {result&&done&&logOpen&&<ol className="pb-replay-log" aria-label="每一步">{steps.map((s,i)=><li key={i} className={s.by===log.side?'mine':''}>{caption(s,names,log.v,pair)}</li>)}</ol>}
    <div className="pet-actions">{!done&&result&&<BattleSpeed speed={speed} change={setSpeed}/>}
     {done&&result&&steps.length>0&&<button type="button" className="ghost" onClick={again}>再看一遍</button>}
+    {done&&result&&steps.length>0&&<LogToggle open={logOpen} toggle={()=>setLogOpen(!logOpen)}/>}
     {newer&&<button type="button" className="primary" onClick={()=>location.reload()}>刷新</button>}
     <button type="button" className="primary" onClick={onClose}>{done?'关闭':'离开'}</button></div>
   </div>
@@ -739,7 +753,8 @@ function TeamReplay({log,onClose,onPractice,practiceError}:ReplayProps){
  const review=useMemo(()=>teamBattleReview(log,final),[log,final]);
  const opening=useMemo(()=>final?startDuel([{playerId:'attacker',pets:sides[0]},{playerId:'defender',pets:sides[1]}],log.seed,log.v,log.field?{field:log.field}:undefined):null,[final,sides,log.seed,log.v,log.field]);
  const [phase,setPhase]=useState<'intro'|'playing'|'result'|'done'>(final?'intro':'done'),[speed,setSpeed]=useState(1),[take,setTake]=useState(0);
- const again=useCallback(()=>{setTake(x=>x+1);setPhase('intro')},[]);
+ const [logOpen,setLogOpen]=useState(false);
+ const again=useCallback(()=>{setTake(x=>x+1);setPhase('intro');setLogOpen(false)},[]);
  const progress=useCallback((active:boolean)=>{if(!active)setPhase('result')},[]);
  // 先给舞台首发阵容和动作，等队列播完再交付终局。不能因等模型就提前亮出末场阵容、跳过整场。
  const hasMoves=!!(opening&&final&&final.steps.length>opening.steps.length);
@@ -755,8 +770,7 @@ function TeamReplay({log,onClose,onPractice,practiceError}:ReplayProps){
  const who=(i:0|1)=>i===me?'你的':names[i]+'的';
  const ends=team.ends;
  return <div className="pb-replay" role="dialog" aria-modal="true" aria-label="团体斗法回放">
-  <div className="pb-replay-box">
-   <ReviewPanel review={review} side={log.side} onPractice={onPractice} practiceError={practiceError}/>
+  <div className="pb-replay-box" data-playing={done?undefined:''}>
    {!done&&final&&st&&<DuelStage key={take} st={st} you={me} names={names} onPlaying={progress} retryReplay={again} speed={speed} corner={<button type="button" className="pb-skip" onClick={()=>setPhase('done')}>跳过</button>}/>}
    {!final&&!newer&&<p className="pb-caption">这份战报无法还原每一招，只显示已保存的结果。</p>}
    {newer&&<p className="pb-caption">这场斗法用的是刚更新的规则，这个页面还是更新前的版本。刷新一下就能看回放。</p>}
@@ -764,8 +778,11 @@ function TeamReplay({log,onClose,onPractice,practiceError}:ReplayProps){
      {won&&!newer&&(team.healed||log.v>=levelBully.since)?teamReturn(sides[me],sides[1-me],log.v):''}{won&&(team.sweep||team.cleanWin)?`一只都没倒，全胜${team.sweep?`多得 ${team.sweep} 灵兽币`:''}。`:''}{won&&log.outsideWinWindow?'开场不在奖励时段，未发胜利灵兽币。':won&&log.coinsLimited?'灵兽币已按每日上限结算。':''}{won&&log.coins?`一共得 ${log.coins} 灵兽币。`:''}{!won&&log.fine?`扣了 ${log.fine} 灵兽币。`:''}</p>
     <ul className="pb-logs">{([0,1] as const).map(i=>[team.attackers,team.defenders][i].map((f,k)=><li key={i+':'+f.petId}><div><b className={i===me?'win':''}>{who(i)}{i===me&&f.name?f.name:label(f.kind)}</b>
      <small>{petStageNames[f.stage]} Lv.{f.level} · {!team.played[i][k]?'没上场':ends[i][k]<=0?'倒下了':`剩 ${ends[i][k]}/${f.max} 气血`}</small></div></li>))}</ul></>}
+   <ReviewPanel review={review} side={log.side} onPractice={onPractice} practiceError={practiceError}/>
+   {done&&final&&logOpen&&<DuelLog st={final} you={me} names={names}/>}
    <div className="pet-actions">{!done&&final&&<BattleSpeed speed={speed} change={setSpeed}/>}
     {done&&final&&<button type="button" className="ghost" onClick={again}>再看一遍</button>}
+    {done&&final&&final.steps.length>0&&<LogToggle open={logOpen} toggle={()=>setLogOpen(!logOpen)}/>}
     {newer&&<button type="button" className="primary" onClick={()=>location.reload()}>刷新</button>}
     <button type="button" className="primary" onClick={onClose}>{done?'关闭':'离开'}</button></div>
   </div>
