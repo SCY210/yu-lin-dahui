@@ -5,9 +5,10 @@
   const batches=[
     [['lanternmouse'],'lantern-mouse','asc-mouse'],
     [['qingliox','wakingtiger','dewrabbit','raindragon'],'zodiac-batch1','asc-springs'],
-    [['incensesnake','emberhorse','cloudsheep','thundermonkey'],'zodiac-batch2','asc-summer'],
+    [['incensesnake','cloudsheep','thundermonkey'],'zodiac-batch2','asc-summer'],
     [['dawnrooster','nightdog','springpig'],'zodiac-batch3','asc-winter'],
   ];
+  const horse='emberhorse';
   const zodiac = new Map(batches.flatMap(batch=>batch[0].map(kind=>[kind,batch])));
   const zodiacScripts=new Map(), zodiacBatches=new Map(), loaded=new Map();
   let common;
@@ -35,9 +36,17 @@
     await zodiacBatches.get(batch);
   }
   window.LingShanhaiModel = {
-    has: kind => kinds.has(kind) || zodiac.has(kind),
-    isZodiac: kind => zodiac.has(kind),
+    has: kind => kinds.has(kind) || kind === horse || zodiac.has(kind),
+    isZodiac: kind => kind === horse || zodiac.has(kind),
     ensure(kind) {
+      // 流焰马单独加载。其余夏组灵宠仍共用原批次，后完成的请求不能覆盖马的注册。
+      if (kind === horse) {
+        if (window.LingPets?.emberhorse) return Promise.resolve();
+        if (!loaded.has(kind)) loaded.set(kind,script('pets/emberhorse.js?v=20261216fire1').then(()=>{
+          if (!window.LingPets?.emberhorse) throw Error('流焰马未完成加载');
+        }).catch(error=>{loaded.delete(kind);throw error}));
+        return loaded.get(kind);
+      }
       if (zodiac.has(kind)) return ensureZodiac(kind);
       if (!kinds.has(kind) || window.LingPets?.[kind]) return Promise.resolve();
       if (!loaded.has(kind)) {

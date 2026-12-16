@@ -56,6 +56,7 @@ export default function PetBookForms({shanhaiOn,listed,summary,describe,owned}:B
 }
 
 function sharedModel(kind:BattleKind,stage:Form){
+ if(kind==='emberhorse')return '十二辰灵兽 · 可从宝阁的生肖灵蛋获得。';
  if(isZodiacKind(kind))return stage==='adult'?'成年与幼崽同源，身形与四肢比例不同。':'十二辰灵兽 · 可从宝阁的生肖灵蛋获得。';
  if(kind==='arceus')return '三个阶段保留同一原形，体型比例和站姿不同。';
  if(kind==='psyduck')return '幼崽和成年共用造型，比例和动作不同；化形后变为哥达鸭。';
@@ -126,7 +127,7 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
    <header><div><small>{isShanhaiKind(kind)?shanhaiOn?'山海试用 · 山海灵蛋可获取':'山海试用 · 不可获取':feifei?'限定灵宠 · 仅宗主赠予':ownerEgg(kind)?'限定灵宠 · 宗主赠送灵蛋':zodiac?'十二辰灵兽 · 生肖灵蛋':isDesignKind(kind)?'异兽灵宠 · 宝阁异兽灵蛋':isXiongshui(kind)?'限定灵宠 · 凶水首领战奖励':'灵宠图鉴 · 形态预览'}</small><h3><span id={title}>{label}</span><RarityBadge kind={kind}/><small className="pet-speed">{petSpeedLabel({kind,stage})}</small></h3></div>
     <button className="pet-form-close" style={isCrystalLion(kind)||kind==='pearlcat'?{flex:'none',whiteSpace:'nowrap'}:undefined} type="button" onClick={close} aria-label="关闭形态预览">关闭</button></header>
    <div className="pet-form-scene" aria-busy={!shown&&!failure}>
-    {!failure&&<iframe ref={frame} src={source} data-pet-kind={kind} title={label+' · '+petStageNames[stage]+'造型'} />}
+    {!failure&&<iframe ref={frame} src={kind==='emberhorse'?source+'&horse=20261216fire1':source} data-pet-kind={kind} title={label+' · '+petStageNames[stage]+'造型'} />}
     {!shown&&<div className="pet-form-poster"><PetMark kind={kind} stage={stage} size="entry"/>
      <span role="status">{failure||'正在加载造型…'}</span>
      {failure&&<button type="button" onClick={()=>{setReady(false);setFailure('')}}>重试 3D</button>}</div>}
@@ -144,7 +145,7 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
       [['walk','走几步'],['probe','探头'],['shake','抖抖水'],['hug','抱紧爱心'],['wave','挥挥爪'],['doze','打个盹']]).map(([action,name])=>
      <button key={action} type="button" disabled={!shown} onClick={()=>{
       frame.current?.contentWindow?.postMessage({type:'lc:bookMotion',id,action},location.origin);
-     }}>{name}</button>)}
+     }}>{kind==='emberhorse'&&action==='signature'?(stage==='baby'?'试蹄':stage==='adult'?'扬蹄':'焰踏'):name}</button>)}
     {kind==='pearlcat'&&<button type="button" disabled={!shown} onClick={()=>setFaceDetail(v=>!v)}>
      {faceDetail?'看全身':'看脸饰'}
     </button>}

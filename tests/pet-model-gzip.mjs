@@ -11,6 +11,7 @@ function page({fail=false,decoded=false}={}){
   const context=vm.createContext({window,self:window,console,URL,Blob,Response,fetch,DecompressionStream,TextDecoder,TextEncoder,setTimeout,clearTimeout,queueMicrotask,Image:ImageStub,document:{createElementNS(){return new ImageStub()}}});
   for(const f of ['three.min.js','kit.js','vendor/GLTFLoader.js','vendor/SkeletonUtils.js'])vm.runInContext(readFileSync('public/lingchong/'+f,'utf8'),context);
   const T=context.THREE??window.THREE,Real=T.GLTFLoader;
+  vm.runInContext(readFileSync('public/lingchong/pets/emberhorse.js','utf8'),context);
   T.GLTFLoader=class extends Real{load(url,ok,progress,no){loaded.push(url);this.parse(read(url.replace(/^\/lingchong\//,'').replace(/\?.*$/,'')),'',ok,no)}};
   for(const f of ['glb-pets.js','pets/pikachu.js','pets/puni.js','pets/feiyue.js','pets/chaoling.js','pets/feifei.js'])vm.runInContext(readFileSync('public/lingchong/'+f,'utf8'),context);
   return {K:window.LingPetKit(T),pets:window.LingPets,fetched,loaded};
@@ -26,6 +27,65 @@ for(const [kind,stage] of [['pikachu','adult'],['puni','baby'],['feiyue','adult'
   const [a,b,c]=[zipped,plain,through].map(p=>meshes(p.pets[kind].build(p.K,stage)));
   assert.deepEqual(a,b);assert.deepEqual(c,b);assert.ok(b[1]>0);
 }
+// 流焰马按需加载三套体态。腕关节独立，扬蹄时重心后移，后蹄保留接地点。
+for(const compact of [false,true]){
+ const {K,pets,fetched}=page(),D=pets.emberhorse,T=K.THREE;
+ await assert.rejects(D.prepare(K,'egg',compact));
+ const sizes=[],statures=[];
+ for(const stage of ['baby','adult','ascend']){
+  const before=fetched.length;
+  await Promise.all([D.prepare(K,stage,compact),D.prepare(K,stage,compact)]);
+  assert.equal(fetched.length,before+1);
+  assert.ok(fetched.at(-1).includes('/emberhorse-'+stage+'-fire1'+(compact?'-lite':'')+'.glb.gz?'));
+  assert.ok(readFileSync('public/lingchong/icons/emberhorse-'+stage+'.webp').length>3000);
+  const a=D.build(K,stage,{compact}),b=D.build(K,stage,{compact});
+  const [calls,vertices]=meshes(a);sizes.push(vertices);statures.push(a.modelHeight);
+  assert.ok(calls<=12&&vertices<(compact?68000:184000)&&vertices>15000);
+  assert.equal(a.g.userData.zodiacForm,stage);assert.equal(a.g.userData.zodiacKind,'emberhorse');
+  assert.equal(a.prototypeFx.legs.length,4);assert.ok(a.bookView(.72).z>0);
+  const node=name=>a.g.getObjectByName(name);
+  for(const name of ['earL','eyeL','eyeR','mane0','tail7','tassel','foreL1','hindR3']){
+   assert.ok(node(name)?.isBone);assert.notEqual(node(name),b.g.getObjectByName(name));
+  }
+  const pos=o=>o.getWorldPosition(new T.Vector3()),heights=()=>a.prototypeFx.legs.map(l=>pos(l.foot).y);
+  const ray=new T.Raycaster(new T.Vector3(0,a.centerY,5),new T.Vector3(0,0,-1));
+  a.g.updateMatrixWorld(true);
+  assert.ok(ray.intersectObject(a.g,true).some(o=>o.part==='belly'));
+  assert.equal(a.bookMotion('constructor'),false);
+  assert.equal(a.bookMotion('signature'),true);
+  assert.equal(b.bookBusy,false);assert.equal(a.bookBusy,true);
+  b.g.userData.dispose();b.g.userData.dispose();
+  const floor=heights(),lift=[0,0];
+  for(let i=1;i<=116;i++){
+   a.update(i/30,1/30);
+   const p=heights();
+   for(let j=0;j<2;j++)lift[j]=Math.max(lift[j],p[j]-floor[j]);
+   for(let j=2;j<4;j++)assert.ok(Math.abs(p[j]-floor[j])<.001,stage+' 后蹄悬空');
+  }
+  assert.ok(lift.every(v=>v>.107));assert.equal(a.bookBusy,false);
+  assert.ok(a.bookMotion('walk'));const moved=Array(4).fill(false);
+  for(let i=1;i<=117;i++){
+   a.update(i/30,1/30);const p=heights();
+   assert.ok(p.some((v,j)=>Math.abs(v-floor[j])<.001));
+   for(let j=0;j<4;j++)if(p[j]>floor[j]+.037)moved[j]=true;
+  }
+  assert.ok(moved.every(Boolean));assert.ok(a.bookMotion('look'));
+  const stare=pos(a.mouth);
+  for(let i=1;i<=29;i++)a.update(i/30,1/30);
+  assert.ok(pos(a.mouth).distanceTo(stare)>.018);
+  assert.ok(a.bookMotion('idle'));assert.equal(a.bookBusy,false);
+  for(const opts of [{walkSpeed:1.26},{sleep:true},{pet:true},{act:'lunge',phase:.41},{act:'cast',phase:.56}]){
+   a.update(7,1/30,opts);a.g.updateMatrixWorld(true);
+   a.g.traverse(o=>{if(o.isBone)assert.ok(o.matrixWorld.elements.every(Number.isFinite))});
+  }
+  a.g.userData.dispose();
+ }
+ assert.equal(new Set(sizes).size,3);
+ assert.ok(statures[2]>statures[1]&&statures[1]>statures[0]);
+}
+await plain.pets.emberhorse.prepare(plain.K,'adult');
+assert.match(plain.loaded.at(-1),/emberhorse-adult-fire1\.glb\?/);
+console.log('PASS 流焰马三阶：两档精度、同场独立动作、四蹄步态与扬蹄着地');
 // 朏朏三阶共用一个资源，每只各自驱动眼睑、耳尖和尾链。换宠释放旧模型不能打断仍在场的另一只。
 for(const p of [zipped,plain,through]){
   const pet=p.pets.feifei,stages=['baby','adult','ascend'];

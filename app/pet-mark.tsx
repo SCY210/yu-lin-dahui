@@ -28,7 +28,7 @@ export function PetMark({kind,stage,size='name',level}:{kind:string;stage:string
  const icon=kind==='pearlcat'?`pearlcat-${stage}.webp?v=20261215pearl4`:kind==='chaoling'?`chaoling-${stage}-plush1.webp`:kind==='moon'?`${chibi?'chibi-':''}moon-${stage}.svg?v=20261214moon2`:
   `${chibi?'chibi-':''}${kind}-${stage}.${refreshedIcon?'svg':'webp'}${refreshedIcon?(isShanhaiKind(kind)?'?v=20261213myth2':'?v=20261213forms2'):chibi||classicKinds.has(kind)?'?v=20261213plush1':kind==='axolotl'?'?v=20261213sakura1':renewed?'?v=20261213jade3':kind==='puni'?'?v=20261212puni7':['fuzhu','bifang','dijiang'].includes(kind)?'?v=20261213sculpt1':isDesignKind(kind)?'?v=20261215beast1':''}`;
  // eslint-disable-next-line @next/next/no-img-element -- A tiny fixed-size static icon; the Workers build has no image optimiser.
- return <img className={'pet-mark pet-mark-'+size+(seal?stage==='ascend'?' pet-mark-gold':' pet-mark-seal':'')} src={`/lingchong/icons/${icon}`}
+ return <img className={'pet-mark pet-mark-'+size+(seal?stage==='ascend'?' pet-mark-gold':' pet-mark-seal':'')} src={`/lingchong/icons/${icon}${kind==='emberhorse'?'?v=20261216fire1':''}`}
   alt={size==='ring'||size==='entry'?'':label} title={label} loading="lazy" decoding="async" width={96} height={96}/>;
 }
 /** A 灵宠 among a form's choices (Field.optionView): its picture (an egg in its shell colour), its name and a line under it. */
