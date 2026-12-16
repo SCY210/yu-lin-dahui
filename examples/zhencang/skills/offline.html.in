@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>风雷犼 · 本命试招</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#06131d;color:#e9e9dc;font:15px/1.6 "Microsoft YaHei",sans-serif;--gold:#ffda99;--blue:#8de5df;--line:#acbfc230;--dim:#b3c3cd}
+body:before{content:'';position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 63% 10%,#174b5547,transparent 58%);z-index:-1}
+main{width:min(1220px,96%);margin:0 auto;padding:24px 10px 40px}header,.row,.toolbar,.stats,.title{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1,h2,.name,.move b,#command,#seals,.serif{font-family:STKaiti,KaiTi,SimSun,serif}
+h1,h2,p{margin:0}
+header{margin-bottom:20px}h1{font-size:30px;font-weight:500;letter-spacing:4px}small,.caption,.sub{color:var(--dim);font-size:13px;font-weight:400}.caption{font-size:12px;letter-spacing:2px}.title{justify-content:flex-start}.title>span{display:grid;place-items:center;transform:rotate(45deg);width:32px;height:32px;border:1px solid #e6c997;margin:0 12px}.title svg{transform:rotate(-45deg)}
+button,select{font:inherit;cursor:pointer;background:#0b2330;border:1px solid #7d999e60;color:#f5ecd8;padding:7px 14px;border-radius:6px;min-height:40px}button:hover:enabled,select:hover{border-color:var(--gold);color:var(--gold);background:#19313b}button:disabled{opacity:.52;cursor:default}button:focus-visible,select:focus-visible{outline:2px solid #7aeeec}
+.layout{display:grid;grid-template-columns:43% 1fr;border:1px solid #b9a17058;border-radius:14px;overflow:hidden;background:#0a1a25;box-shadow:0 10px 50px #01081257}
+aside{position:relative;min-width:0;background:#0a1522;display:flex;flex-direction:column;justify-content:space-between}
+aside img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;object-position:center}
+.art{position:relative;min-height:180px;background:radial-gradient(ellipse at 70% 20%,#265657,#0a1522)}.art img[hidden]{display:none}.art:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#06131d7d,transparent 26%,transparent 72%,#0a1522 100%)}
+.identity{position:absolute;bottom:2%;left:6%;z-index:1;text-shadow:0 2px 6px #000}.name{font-size:43px;letter-spacing:8px;line-height:1.35;color:#fff4d9}
+#intro{color:#e0e5e3;font-size:13px;letter-spacing:1.5px}.badges{position:absolute;z-index:1;left:6%;top:5%;font-size:12px;color:#ffe2ae;letter-spacing:3px}
+#seals{display:flex;gap:12px;justify-content:space-between;padding:18px 0}
+#seals span{font-size:22px;display:grid;place-items:center;border:1px solid currentColor;aspect-ratio:1;border-radius:50%;width:13%;max-width:48px;box-shadow:inset 0 0 0 4px #0a1522,inset 0 0 0 5px currentColor;opacity:.34}
+#seals .on{opacity:1;background:#0f3239;box-shadow:0 0 19px #68e0db32,inset 0 0 15px #8df4dd42}
+#seals .on.amber{background:#45301e;box-shadow:0 0 21px #f6ba5134,inset 0 0 15px #ffd08647}
+.cyan,i{color:var(--blue)}.amber,#end{color:var(--gold)}.sigil{padding:10px 6% 23px}.sigil p{min-height:47px}#mark{letter-spacing:3px;font-family:Georgia,serif}#command{font-size:23px}
+.fight{padding:22px 26px}.toolbar{flex-wrap:wrap;margin-bottom:16px;justify-content:flex-start}label{font-size:13px;color:var(--dim)}select{font-size:14px;margin-left:6px;padding:7px 8px}
+.stats{align-items:flex-start;gap:26px}.stats>div{flex:1;min-width:0}.stats strong{font-weight:500;font-size:17px}.stats .row{gap:4px;flex-wrap:wrap}.stats span{font:15px Georgia;color:#e6dec9;white-space:nowrap}.track{background:#010a12;border-radius:8px;height:7px;margin:6px 0 9px;overflow:hidden}.track div{height:100%;background:linear-gradient(90deg,#38847f,#93f3df);transition:width .34s}#bar1{background:linear-gradient(90deg,#c67442,#ffdf94)}
+#guard,#elem{font-style:normal;font-size:13px;color:var(--gold)}
+#passive{margin-top:5px}.status{border-top:1px solid var(--line);margin:14px 0 9px;padding-top:13px}.status b{font-size:16px;color:#e8c994}
+#moves{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.move{text-align:left;padding:9px 14px 11px;background:linear-gradient(124deg,#1d3540,#112733)}
+.move.bolt{background:linear-gradient(124deg,#302a2c,#162735);border-color:#d6a46175}
+.move.wind{background:linear-gradient(124deg,#0e3940,#112834);border-color:#69d5cf70}
+.move b{display:flex;justify-content:space-between;font-size:21px;font-weight:500;align-items:center}.move em{font:18px Georgia;letter-spacing:.5px}
+.move small,.move span{font-size:12px;color:#c3d1d2}.wind b{color:var(--blue)}.bolt b{color:var(--gold)}
+.routes{display:flex;gap:10px;margin:13px 0 16px}.routes button{flex:1;font-size:13px;border-style:dashed;background:none;padding:6px}
+.loghead{flex-wrap:wrap;gap:6px}.loghead button{font-size:13px;padding:4px 11px;min-height:32px}.loghead div{display:flex;gap:6px;flex-wrap:wrap}.loghead button:last-child{background:#e5c082;color:#172734}
+#log{padding:0;list-style:none;height:126px;overflow:auto;scrollbar-color:#325261 transparent;margin:8px 0 0;font-size:13px}
+#log li{display:flex;gap:12px;align-items:center;padding:6px 3px;border-top:1px solid var(--line)}#log li span{color:#b6c8cf;min-width:70px}#log b{margin-left:auto;color:#ffbe8e;font:15px Georgia;white-space:nowrap}i{font-style:normal}#log small{font-size:12px}
+details{border-bottom:1px solid var(--line);padding:17px 4px;color:#bfd0d4;font-size:14px}
+summary{cursor:pointer;letter-spacing:1px;color:#efd7aa;font-size:16px}details p{margin:10px 0}table{width:100%;font-size:14px;border-collapse:collapse;text-align:left}th,td{padding:8px 4px;border-bottom:1px solid var(--line)}th{color:#d5c6a9;font-weight:400}a{color:var(--gold)}
+@media(max-width:980px){.layout{grid-template-columns:39% 1fr}.fight{padding:18px 15px}aside{justify-content:center}#command{font-size:19px}}
+@media(max-width:760px){.layout{display:block}main{width:100%;padding:14px 10px}h1{font-size:23px;letter-spacing:2px}header{margin-bottom:12px}header>.caption{font-size:10px;letter-spacing:1px}.title{gap:5px}.title>span{width:26px;height:26px}.art img{height:64vw;object-position:50% 35%}.name{font-size:31px}.identity{bottom:4%}.sigil{padding:8px 16px 12px}#seals{padding:8px 0;gap:8px}#seals span{max-width:35px;font-size:18px}.sigil p{min-height:0}.fight{padding:12px}.toolbar{gap:6px;margin-bottom:9px}label{font-size:0}select{font-size:13px;margin:0;padding:4px}.stats{gap:14px}.stats strong{font-size:15px}.move{padding:8px}.move b{font-size:17px}.move em{font-size:15px}.sub{font-size:12px}#moves,.routes{gap:6px}.routes button{font-size:12px}.loghead button{padding:4px 7px}.loghead #seed{display:none}td,th{font-size:12px}.status{margin-top:7px;padding-top:8px}}
+</style></head>
+<body><main>
+<header><div class="title"><span><svg width="20" height="28" viewBox="0 0 20 30" fill="#ffdd97"><path d="M15 0 1 17h8l-4 13 14-18h-8z"/></svg></span><h1>风雷犼 · 试招</h1></div><div class="caption">本命技能草案　/　离线</div></header>
+<section class="layout">
+<aside><div class="art"><img id="image" alt="风雷犼三维实渲"><span class="badges">风雷之主</span><div class="identity"><div class="name">震苍</div><div id="intro"></div></div></div>
+<div class="sigil"><div class="row"><strong id="command"></strong><span id="mark"></span></div><div id="seals"></div><p id="explain" class="sub"></p></div>
+</aside>
+<div class="fight">
+<div class="toolbar">
+<label>形态<select id="tier" aria-label="形态"><option value="0">幼崽</option><option value="1">成年</option><option value="2" selected>化形</option></select></label>
+<label>双方技能<select id="skill" aria-label="双方技能等级"><option value="1">Lv.1</option><option value="5">Lv.5</option><option value="6">满修 · 破军</option><option value="7">满修 · 双秘术</option></select></label>
+<label>对手<select id="foe" aria-label="对手"></select></label>
+</div>
+<div class="stats"><div><div class="row"><strong id="who0"></strong><span id="hp0"></span></div><div class="track"><div id="bar0"></div></div><i id="guard"></i></div><div><div class="row"><strong id="who1"></strong><span id="hp1"></span></div><div class="track"><div id="bar1"></div></div><i id="elem"></i></div></div>
+<p class="sub" id="passive"></p>
+<div class="row status"><b id="index"></b><span id="end"></span><small>点击技能出招</small></div>
+<div id="moves"></div>
+<div class="routes"><button class="amber" id="fast1">重开 · 风 → 雷 → 震岳</button><button class="cyan" id="fast2">重开 · 雷 → 风 → 回岚</button></div>
+<div class="row loghead"><small id="seed"></small><div><button id="undo">悔招</button><button id="reset">同局重来</button><button id="new">换一局</button><button id="auto">自动打完</button></div></div>
+<ol id="log" aria-live="polite"></ol>
+</div></section>
+<details open><summary>如何选择风令和雷令</summary>
+<p>风印与雷印各有三枚。长风入律或天鼓鸣霆成功出招就点满对应三枚，同色重复不会叠加。被控跳过不点印，伤害打空仍能点印。</p>
+<p><b class="amber">先风后雷</b>　第三手以雷系「震岳」收印，无视 40% 防御。适合压低高防目标的气血，也适合克制单水系。</p>
+<p><b class="cyan">先雷后风</b>　第三手以风系「回岚」收印，回复实际伤害的 25%，上限为自身最大气血的 10%。面对单土系可同时利用克制和回复。</p>
+<p>普攻和大招都会消耗所有亮印，打空也消耗。普攻始终无属性，大招默认雷系。只点亮一色也能提前收印。冷却 3 代表出招后需再行动两次。切换形态、等级或对手会重开对局。两条快捷连招使用同一局号，若中途被控、冷却延长或已分胜负，出招结果会变化。</p>
+</details><details><summary>化形强度测试与适用范围</summary>
+<p>本地测试口径和六组主测试结果见同目录上级的技能设计说明。</p>
+</details><p style="padding:17px 4px" class="sub">本地试招使用轮流出招规则，双方同级、默认性格。化形可切换秘术预设。不会读取账号、写入战报或消耗正式练习次数。</p>
+</main><div hidden><!--ASSETS--></div><script>/*CODE*/</script></body></html>
