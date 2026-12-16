@@ -13,7 +13,7 @@ import {sqliteD1} from './helpers/sqlite-d1.mjs';
 // actions on the world record alone leave the club state unwritten and nothing in the world ever pays coins.
 mkdirSync('.test-output',{recursive:true});
 const fixture=globalThis.__world={env:{},identity:new AsyncLocalStorage()};
-await build({stdin:{contents:`export {GET,POST} from './app/api/pet-world/route';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {coinFixture,coinEpoch} from './tests/helpers/automatic-coins-fixture';export {appendPetLedger,petCoinBalance} from './lib/domain/treasure-ledger';export {affinityFor,petAffinityOf} from './lib/domain/pet-catalog';export {forageOf,marks,games,defaultWorldRules} from './lib/domain/pet-world';`,resolveDir:process.cwd(),loader:'ts'},outfile:'.test-output/pet-world-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'world-test',setup(b){
+await build({stdin:{contents:`export {GET,POST} from './app/api/pet-world/route';export {load,save} from './lib/store';export {emptyState} from './lib/domain/types';export {coinFixture,coinEpoch} from './tests/helpers/automatic-coins-fixture';export {appendPetLedger,petCoinBalance} from './lib/domain/treasure-ledger';export {affinityFor,petAffinityOf} from './lib/domain/pet-catalog';export {forageOf,marks,games,defaultWorldRules,applyWorldPatch} from './lib/domain/pet-world';`,resolveDir:process.cwd(),loader:'ts'},outfile:'.test-output/pet-world-api.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'world-test',setup(b){
  b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'world'}));
  b.onResolve({filter:/(?:^|\/)auth$/},()=>({path:'auth',namespace:'world'}));
  b.onLoad({filter:/.*/,namespace:'world'},a=>({loader:'js',contents:a.path==='env'?'export const env=globalThis.__world.env;':'export const getAppUser=async()=>globalThis.__world.identity.getStore()??null;export const passwordEnabled=async()=>true;'}));
@@ -177,6 +177,75 @@ try{
  st=await check(get(1));assert.equal(st.rules.gamesPerDay,2);
  await act(1,{action:'buy',crop:'zhuyan',count:1,price:6},409);
  st=await act(1,{action:'expand',price:20});assert.equal(st.plots.length,8);
+
+ // 模拟两个终端。买种子已读旧存档但还没提交时，另一个窗口先浇水。
+ now+=120000;
+ rec=await row();rec.plots[0]={crop:'zhuyan',at:now,ready:now+4*hour};await setRow(rec);
+ const beforeMix=await check(get(1)),batch=db.db.batch;
+ const firstWater=crypto.randomUUID(),purchase=crypto.randomUUID();
+ let otherResult,rounds=0;
+ db.db.batch=async qs=>{
+  if(qs.some(q=>q.query.includes('INSERT INTO pet_world'))&&rounds++===0)otherResult=await act(1,{action:'water',plots:[0],requestId:firstWater});
+  return batch(qs);
+ };
+ try{st=await act(1,{action:'buy',crop:'bibo',price:6,count:1,requestId:purchase})}finally{db.db.batch=batch}
+ assert.equal(rounds,2);assert.ok(otherResult.plots[0].watered&&st.plots[0].watered);
+ assert.ok(st.log.some(x=>x.id===firstWater));assert.equal(st.balance,beforeMix.balance-6);
+ assert.equal(st.bag['s:bibo'],(beforeMix.bag['s:bibo']??0)+1);
+ assert.equal((await worldRows('p1')).filter(x=>x.requestId==='world-buy:'+purchase).length,1);
+
+ // 只有本账号、同一世界和宗门版本、同一天才使用小响应。重发或版本落后就补回完整视图。
+ const partial=(i,body,base)=>fixture.identity.run(user(i),()=>api.POST(new Request(url,{method:'POST',
+  headers:{origin,'content-type':'application/json','x-pet-world-base':base},body:JSON.stringify({actor:user(i).userId,...body})})));
+ const plant={action:'plant',plots:[7],crop:'bibo',requestId:crypto.randomUUID()};
+ const delta=await check(partial(1,plant,st.basis));
+ assert.equal(delta.patch,true);assert.ok(!delta.log&&!delta.pets&&!delta.potions&&delta.balance===undefined);
+ assert.ok(delta.basis&&delta.basis!==st.basis&&delta.plots[7].crop==='bibo');
+ const projected=api.applyWorldPatch(st,delta);
+ const fullAfter=await check(partial(1,plant,st.basis));
+ assert.equal(fullAfter.patch,undefined);assert.deepEqual(projected,fullAfter);
+ await check(partial(7,{...plant,requestId:crypto.randomUUID()},delta.basis),403);
+ await check(partial(1,{...plant,actor:'member2'},delta.basis),409);
+ const editCount=(await api.load()).audits.filter(x=>x.action==='petWorldRules').length;
+ await check(partial(2,{action:'rules',rules},delta.basis),403);
+ assert.equal((await api.load()).audits.filter(x=>x.action==='petWorldRules').length,editCount);
+ now+=86400000;
+ const water=await check(partial(1,{action:'harvest',plots:[7],requestId:crypto.randomUUID()},delta.basis));
+ assert.ok(!water.patch&&water.pets.length===3&&water.day!==delta.day);
+
+ // 新版数量明确，五种都先入储物戒。时效丹服用前不会占用时段，服用库存不收费。
+ rec=await row();
+ Object.assign(rec.bag,{chizhi:60,yuehua:28,goldfish:8,iron:9,wudao:15,dust:16,fish:18,stone:15,huanhun:20});await setRow(rec);
+ for(const pill of ['regen','raid']){
+  const old=await check(get(1)),id=crypto.randomUUID(),useId=crypto.randomUUID(),key=pill+'Until';
+  const actions=await commits();
+  st=await act(1,{action:'brew',pill,count:3,requestId:id});
+  assert.equal(await commits(),actions+1);assert.equal(st.potions[pill],3);assert.equal(st.potions[key],0);
+  assert.equal(st.brewed[pill],3);assert.equal(st.bag.yuehua,old.bag.yuehua-3);
+  assert.equal(st.balance,old.balance);
+  const retry=await act(1,{action:'brew',pill,count:3,requestId:id});assert.equal(retry.potions[pill],3);
+  await act(1,{action:'brew',pill,count:3},400);
+  const use=await act(1,{action:'use',pill,requestId:useId});assert.equal(use.potions[pill],2);
+  assert.equal(use.potions[key],now+hour);assert.equal(use.balance,old.balance);
+  const again=await act(1,{action:'use',pill,requestId:useId});assert.equal(again.potions[pill],2);assert.equal(again.potions[key],now+hour);
+  const more=await act(1,{action:'brew',pill,count:1});assert.equal(more.potions[pill],3);assert.equal(more.potions[key],now+hour);
+ }
+ for(const pill of ['wisdom','revive']){
+  const old=await check(get(1));st=await act(1,{action:'brew',pill,count:3});
+  assert.equal(st.potions[pill],old.potions[pill]+3);assert.equal(st.brewed[pill],3);
+ }
+ const protectedBefore=await row();
+ await act(1,{action:'brew',pill:'heal',count:2},400);
+ await act(1,{action:'brew',pill:'raid',count:0},400);
+ await act(1,{action:'use',pill:'wisdom'},400);
+ assert.deepEqual(await row(),protectedBefore);
+
+ // 临近普通培养上限时只吃够升级的果子。
+ const state=await api.load();state.players.find(x=>x.id==='p1').pets.items.find(x=>x.id==='w-fire').affinity=api.affinityFor(25,'fire')-1;
+ await api.save(state,'near-ordinary-limit',await api.load());
+ rec=await row();rec.bag.zhuyan=7;await setRow(rec);
+ st=await act(1,{action:'feed',petId:'w-fire',crop:'zhuyan',count:3});
+ assert.equal(st.last.affinity,1);assert.equal(st.bag.zhuyan,6);assert.equal(st.pets.find(x=>x.id==='w-fire').fed,1);
 
  // nothing in the world ever pays coins: every ledger line it wrote takes coins away
  const lines=await worldRows('p1');

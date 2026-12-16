@@ -27,12 +27,24 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;color:var(
 .joy{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));width:112px;height:112px;border-radius:50%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.55);touch-action:none}
 .joy i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:rgba(255,255,255,.8);box-shadow:0 2px 8px rgba(0,0,0,.25);will-change:transform}
 .joy[hidden]{display:none}
+.tag.tracking{background:#ffdf86;border:2px solid #99521f;color:#5a3109;font-weight:700}
+.direction{position:absolute;left:0;top:0;width:33px;height:33px;pointer-events:none;filter:drop-shadow(0 1px 3px #55320d88)}
+.glow{position:absolute;pointer-events:none;top:0;left:0}
+.glow i{position:absolute;width:6px;height:9px;left:-32px;top:-8px;background:#a2ffe4;box-shadow:0 0 7px 2px #70f2d896;rotate:-35deg;border-radius:80% 8%;animation:butter 2.6s ease-in-out infinite alternate}
+.glow i:after{content:'';position:absolute;left:4px;top:4px;width:7px;height:8px;rotate:60deg;border-radius:80% 15%;background:#ffeeb4}
+.glow i:nth-child(2){left:19px;top:7px;background:#ffb6df;animation-delay:-.93s}
+.glow i:nth-child(3){left:9px;top:-18px;scale:.63;animation-delay:-1.71s}
+@keyframes butter{to{translate:8px -16px;rotate:38deg}}
+.covered .glow i{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.glow i{animation:none}}
 .loading{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:var(--mute);font-size:15px;pointer-events:none;padding:20px;text-align:center}
 </style>
 </head>
 <body>
 <section class="stage" aria-label="灵兽世界">
   <canvas id="c"></canvas>
+  <div class="direction" id="direction" hidden aria-hidden="true"><svg viewBox="0 0 36 36"><path d="M18 2 32 28 18 21 4 28Z" stroke="#79441e" fill="#ffcf4c" stroke-width="2.2" stroke-linejoin="round"/><path d="m18 7 0 11-9 5Z" fill="#fff3ba"/></svg></div>
+  <div class="glow" id="glow" hidden aria-hidden="true"><i></i><i></i><i></i></div>
   <div class="tags" id="tags" aria-hidden="true"></div>
   <div class="say" id="say" role="status" aria-live="polite"></div>
   <div class="joy" id="joy" hidden aria-hidden="true"><i id="knob"></i></div>
@@ -42,8 +54,6 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;color:var(
 <script src="motion.js?v=20261216gl1"></script>
 <script src="kit.js?v=20261213plush1&fit=1"></script>
 <script src="styles.js?v=20261213plush1&kunlun=2" data-compact="true"></script>
-<script src="shanhai.js?v=20261213plush1" data-compact="true"></script>
-<script src="glb-pets.js?v=20261213plush1"></script>
 <script src="shanhai-model-loader.js?v=20261216r3&horse=20261216fire1"></script>
 <script>
 (function () {
@@ -52,7 +62,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;color:var(
    grass are instanced in chunks that the frustum drops when out of view (they sway in the vertex shader), the three
    mountain ranges are one mesh each, lanterns and spirit lights are points, the fog fades what is far away, the pixel ratio is at most 1.5 (1.25 on
    touch screens), there are no shadow maps (only a blob under the figure and under the pet), and one pet model is loaded.
-   30 frames a second while walking on touch screens, fewer while standing, a handful while a panel covers the world. */
+   30 frames a second while walking on touch screens, fewer while standing, a still frame while a panel covers the world. */
 const VER = '?v=20261213plush1';
 const $ = id => document.getElementById(id);
 const canvas = $('c'), tagsEl = $('tags'), loading = $('loading'), sayEl = $('say'), joyEl = $('joy'), knob = $('knob');
@@ -84,6 +94,11 @@ const glowTex = (() => {
 function sprite(color, size, opacity = .8, additive = true) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }));
   s.scale.setScalar(size); return s;
+}
+/* 同一层云雾只共享材质，保留各自的深度排序与遮挡。 */
+function mistLayer(color, opacity, fog = true) {
+  const mat = new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity, depthWrite: false, fog });
+  return size => { const s = new THREE.Sprite(mat); s.scale.setScalar(size); return s; };
 }
 const M = {
   rock: T(0x8c8a80), dark: T(0x55534f), wood: T(0x7a5236), red: T(0xa8402f), roof: T(0x3c4a52), gold: T(0xd9a63c, { emissive: new THREE.Color(0x3a2400) }),
@@ -152,6 +167,35 @@ function lights(list, color, size, opacity) {
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(list.flat(), 3));
   const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: glowTex, color, size, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true }));
   pts.frustumCulled = false; scene.add(pts); return pts;
+}
+/* 花瓣、灵光只在建场时上传位置和相位；复用草木风场的时间，不逐帧重写两份点阵。
+   位移不会改变地图、存档或交互。保留原始随机取样顺序、混合方式和粒子数。 */
+function driftingLights(list, color, size, opacity, petals) {
+  const pts = lights(list.map(s => s.slice(0, 3)), color, size, opacity);
+  if (petals) {
+    pts.material.blending = THREE.NormalBlending;
+    /* 横向最大位移 2，竖向 3，纵深 .5；裁剪时连边缘光点一并留下。 */
+    pts.geometry.computeBoundingSphere(); pts.geometry.boundingSphere.radius += 4.5;
+    pts.frustumCulled = true;
+  }
+  if (LingMotion.reduced) return;
+  pts.geometry.setAttribute('drift', new THREE.Float32BufferAttribute(list.flatMap(s => [s[3], s[4]]), 2));
+  pts.material.onBeforeCompile = sh => {
+    sh.uniforms.uTime = uTime;
+    sh.uniforms.uPetals = { value: petals };
+    sh.vertexShader = 'uniform float uTime; uniform bool uPetals; attribute vec2 drift;\n' + sh.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      float phase = drift.x, clock = uTime * drift.y;
+      if (uPetals) {
+        float drop = mod(clock + phase, 3.);
+        transformed.x += sin(uTime * .8 + phase) * .8 + drop * .4;
+        transformed.y = 3. - drop;
+        transformed.z += cos(uTime * .6 + phase) * .5;
+      } else {
+        transformed += vec3(sin(clock * .4 + phase) * 2.2, sin(clock + phase * 2.) * .5, cos(clock * .3 + phase) * 2.2);
+      }`);
+  };
+  pts.material.customProgramCacheKey = () => 'worldDrift1';
 }
 const lampSpots = [], occluders = [];
 /* a house that stands between the camera and the figure turns to glass while it is in the way. Its walls and roofs overlap, so a plain
@@ -245,14 +289,14 @@ function buildBackdrop() {
     const m = new THREE.Mesh(finish(out, true), VC); m.frustumCulled = false; scene.add(m);
   }
   /* cloud and mist lying between the ranges */
-  const clouds = [];
-  for (let i = 0; i < 22; i++) {
-    const far = i % 2, s = sprite(0xffffff, far ? rnd(22, 32) : rnd(13, 19), far ? .5 : .34, false); s.material.fog = false;
+  const clouds = [], nearCloud = mistLayer(0xffffff, .34, false), farCloud = mistLayer(0xffffff, .5, false), sideCloud = mistLayer(0xffffff, .32, false);
+  for (let i = 0; i < 20; i++) {
+    const far = i % 2, s = far ? farCloud(rnd(22, 32)) : nearCloud(rnd(13, 19));
     s.position.set(rnd(-36, MW + 36), far ? rnd(7, 11) : rnd(3.2, 5.4), far ? rnd(-36, -27) : rnd(-21, -13)); s.scale.y *= .36; s.userData.x = s.position.x; s.userData.v = rnd(.02, .05);
     scene.add(s); clouds.push(s);
   }
-  for (let i = 0; i < 10; i++) { const w = i % 2, s = sprite(0xffffff, rnd(14, 20), .32, false); s.material.fog = false; s.position.set(w ? rnd(-24, -15) : MW + rnd(15, 24), rnd(3.5, 6), rnd(-4, MH)); s.scale.y *= .36; s.userData.x = s.position.x; s.userData.v = rnd(.02, .04); scene.add(s); clouds.push(s); }
-  ticks.push(t => clouds.forEach((s, i) => { s.position.x = s.userData.x + Math.sin(t * s.userData.v + i) * 5; }));
+  for (let i = 0; i < 8; i++) { const w = i % 2, s = sideCloud(rnd(14, 20)); s.position.set(w ? rnd(-24, -15) : MW + rnd(15, 24), rnd(3.5, 6), rnd(-4, MH)); s.scale.y *= .36; s.userData.x = s.position.x; s.userData.v = rnd(.02, .04); scene.add(s); clouds.push(s); }
+  if (!LingMotion.reduced) ticks.push(t => clouds.forEach((s, i) => { s.position.x = s.userData.x + Math.sin(t * s.userData.v + i) * 5; }));
 }
 
 /* ---------- instanced scenery, in chunks so that what is out of view is not drawn ---------- */
@@ -267,7 +311,11 @@ function scatter(parts, spots, chunk = 16, pad = 4.5) {
     let cx = 0, cz = 0, cy = 0; for (const s of list) { cx += s.x; cz += s.z; cy += s.y || 0; } cx /= list.length; cz /= list.length; cy /= list.length;
     let rad = 0; for (const s of list) rad = Math.max(rad, Math.hypot(s.x - cx, s.z - cz));
     for (const part of parts) {
-      const geo = part.geo.clone(); geo.boundingSphere = new THREE.Sphere(new V3(cx, cy + 2, cz), rad + pad);
+      /* r128 按几何体包围球剔除。各区块独立设球，静态顶点缓冲随整张地图共享，不单独释放。 */
+      const geo = new THREE.BufferGeometry();
+      geo.setIndex(part.geo.index);
+      for (const [name, attr] of Object.entries(part.geo.attributes)) geo.setAttribute(name, attr);
+      geo.boundingSphere = new THREE.Sphere(new V3(cx, cy + 2, cz), rad + pad);
       const im = new THREE.InstancedMesh(geo, part.mat, list.length); im.frustumCulled = true;   /* r128 turns this off for instanced meshes; the sphere above covers the whole chunk, so it is safe to turn on */
       list.forEach((s, i) => {
         dummy.position.set(s.x, (s.y || 0) + (part.y || 0) * s.s * (s.h || 1), s.z); dummy.rotation.set(0, s.ry || 0, 0); dummy.scale.set(s.s, s.s * (s.h || 1), s.s); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix);
@@ -519,14 +567,13 @@ function buildScenery() {
 
   /* lanterns glow; spirit lights drift over the valley; petals fall on the flower field */
   const warm = lights(lampSpots.filter(l => !l[3]).map(l => l.slice(0, 3)), 0xffc070, 2.3, .8), cold = lights(lampSpots.filter(l => l[3]).map(l => l.slice(0, 3)), 0x9ab8ff, 2.6, .7);
-  const N = 130, sp0 = []; for (let i = 0; i < N; i++) sp0.push([rnd(0, map.w), rnd(.7, 2.4), rnd(0, map.h), rnd(0, 6), rnd(.3, .8)]);
-  const spirits = lights(sp0.map(s => s.slice(0, 3)), 0xcffff0, .5, .85), sa = spirits.geometry.attributes.position;
+  const N = 110, sp0 = []; for (let i = 0; i < N; i++) sp0.push([rnd(0, map.w), rnd(.7, 2.4), rnd(0, map.h), rnd(0, 6), rnd(.3, .8)]);
+  driftingLights(sp0, 0xcffff0, .5, .85, false);
   const fl = Z.flower, pet0 = []; for (let i = 0; i < 36; i++) pet0.push([rnd(fl.x0, fl.x1), rnd(0, 3), rnd(fl.y0, fl.y1), rnd(0, 6), rnd(.25, .5)]);
-  const petals = lights(pet0.map(s => s.slice(0, 3)), 0xffc8dc, .32, .9); petals.material.blending = THREE.NormalBlending; const pa = petals.geometry.attributes.position;
+  driftingLights(pet0, 0xffc8dc, .32, .9, true);
   ticks.push(t => {
-    uTime.value = t; warm.material.opacity = .7 + .1 * Math.sin(t * 2.2); cold.material.opacity = .5 + .25 * Math.sin(t * 1.6);
-    for (let i = 0; i < N; i++) { const s = sp0[i]; sa.setXYZ(i, s[0] + Math.sin(t * s[4] * .4 + s[3]) * 2.2, s[1] + Math.sin(t * s[4] + s[3] * 2) * .5, s[2] + Math.cos(t * s[4] * .3 + s[3]) * 2.2); } sa.needsUpdate = true;
-    for (let i = 0; i < pet0.length; i++) { const s = pet0[i], y = 3 - (t * s[4] + s[3]) % 3; pa.setXYZ(i, s[0] + Math.sin(t * .8 + s[3]) * .8 + (3 - y) * .4, y, s[2] + Math.cos(t * .6 + s[3]) * .5); } pa.needsUpdate = true;
+    uTime.value = t;
+    if (!LingMotion.reduced) { warm.material.opacity = .7 + .1 * Math.sin(t * 2.2); cold.material.opacity = .5 + .25 * Math.sin(t * 1.6); }
   });
 }
 
@@ -738,15 +785,18 @@ function buildPlaces() {
   ticks.push(t => plotObj.forEach((o, i) => { if (o.crop.visible) o.crop.rotation.z = Math.sin(t * 1.4 + i) * .025; if (o.glow.visible) o.glow.material.opacity = .32 + .16 * Math.sin(t * 2.4 + i); }));
   /* the two locked ways in */
   const boulder = G(); [[-.9, 0, 1.2], [.5, .1, 1.4], [0, 1, 1]].forEach(([x, y, s]) => boulder.add(mesh(new THREE.DodecahedronGeometry(s, 0), M.dark, x, y + s * .6, 0))); boulder.position.set(gates.cave.x, 0, gates.cave.z); scene.add(boulder);
-  const wall = G(); for (let i = 0; i < 7; i++) { const s = sprite(0xe8eef2, rnd(3.4, 4.6), .8, false); s.position.set(rnd(-2, 2), rnd(.8, 2.2), rnd(-.5, .5)); s.userData.x = s.position.x; wall.add(s); } wall.position.set(gates.mist.x, 0, gates.mist.z); scene.add(wall);
-  ticks.push(t => { if (wall.visible) wall.children.forEach((s, i) => { s.position.x = s.userData.x + Math.sin(t * .4 + i) * .5; }); });
+  const wall = G(), wallPuff = mistLayer(0xe8eef2, .8); for (let i = 0; i < 7; i++) { const s = wallPuff(rnd(3.4, 4.6)); s.position.set(rnd(-2, 2), rnd(.8, 2.2), rnd(-.5, .5)); s.userData.x = s.position.x; wall.add(s); } wall.position.set(gates.mist.x, 0, gates.mist.z); scene.add(wall);
+  if (!LingMotion.reduced) ticks.push(t => { if (wall.visible) wall.children.forEach((s, i) => { s.position.x = s.userData.x + Math.sin(t * .4 + i) * .5; }); });
   gateObj.cave = { g: boulder, thing: { kind: 'gate', id: 'cave', x: gates.cave.x, z: gates.cave.z + 1.2, r: 2, tag: tagFor('古洞（堵着）', gates.cave.x, gates.cave.z, 2.6) } };
   gateObj.mist = { g: wall, thing: { kind: 'gate', id: 'mist', x: gates.mist.x, z: gates.mist.z + 1.4, r: 2.2, tag: tagFor('雾谷（要路引）', gates.mist.x, gates.mist.z, 2.8) } };
   things.push(gateObj.cave.thing, gateObj.mist.thing);
   /* thick mist over 雾谷 while it is closed, thinner once inside */
-  const mz = map.zones.mist, haze = [];
-  for (let i = 0; i < 14; i++) { const s = sprite(0xe8eef2, rnd(6, 9), .5, false); s.position.set(rnd(mz.x0, mz.x1), rnd(1, 2.4), rnd(mz.y0, mz.y1)); s.userData.x = s.position.x; scene.add(s); haze.push(s); }
-  ticks.push(t => haze.forEach((s, i) => { s.position.x = s.userData.x + Math.sin(t * .2 + i) * 1.2; s.material.opacity = unlocked.has('mist') ? .22 : .6; }));
+  const mz = map.zones.mist, haze = [], hazePuff = mistLayer(0xe8eef2, .5);
+  for (let i = 0; i < 14; i++) { const s = hazePuff(rnd(6, 9)); s.position.set(rnd(mz.x0, mz.x1), rnd(1, 2.4), rnd(mz.y0, mz.y1)); s.userData.x = s.position.x; scene.add(s); haze.push(s); }
+  ticks.push(t => {
+    haze[0].material.opacity = unlocked.has('mist') ? .22 : .6;
+    if (!LingMotion.reduced) haze.forEach((s, i) => { s.position.x = s.userData.x + Math.sin(t * .2 + i) * 1.2; });
+  });
 }
 
 /* ---------- what the server says is in the world ---------- */
@@ -773,6 +823,8 @@ function refreshPlots() {
     o.fruit.visible = ripe || g > .82; o.fruit.scale.setScalar(ripe ? 1 : .8); o.fruitMat.color.set(p.color);
   });
 }
+const forageLeafGeo = new THREE.ConeGeometry(.12, .5, 5);
+let forageLeafMat;
 function setState(d) {
   state = d; offset = (Number(d.now) || Date.now()) - Date.now();
   plotCount = d.plots.length;
@@ -784,14 +836,20 @@ function setState(d) {
   refreshPlots();
   /* 每日采集点: a glowing herb where today's points are */
   const want = new Map(d.forage.filter(f => !f.taken).map(f => [f.id, f]));
-  for (const [id, o] of forageObj) if (!want.has(id)) { scene.remove(o.g); things.splice(things.indexOf(o.thing), 1); o.thing.tag.el.remove(); tags.splice(tags.indexOf(o.thing.tag), 1); forageObj.delete(id); }
+  for (const [id, o] of forageObj) if (!want.has(id)) {
+    scene.remove(o.g);
+    o.gl.material.dispose();   /* 仅光晕材质属于单个采集点；贴图、叶片几何和材质都复用 */
+    things.splice(things.indexOf(o.thing), 1); o.thing.tag.el.remove(); tags.splice(tags.indexOf(o.thing.tag), 1); forageObj.delete(id);
+  }
   for (const [id, f] of want) if (!forageObj.has(id)) {
+    if (!forageLeafMat) forageLeafMat = M.jade.clone();   /* 在景物之后创建，保留原本的绘制顺序 */
     const g = G(); g.position.set(f.x, 0, f.y);
-    for (let i = 0; i < 3; i++) { const l = mesh(new THREE.ConeGeometry(.12, .5, 5), T(0x6fd0b0, { emissive: new THREE.Color(0x0c3a2c) }), Math.cos(i * 2.1) * .14, .25, Math.sin(i * 2.1) * .14); l.rotation.z = Math.cos(i * 2.1) * .4; g.add(l); }
+    for (let i = 0; i < 3; i++) { const l = mesh(forageLeafGeo, forageLeafMat, Math.cos(i * 2.1) * .14, .25, Math.sin(i * 2.1) * .14); l.rotation.z = Math.cos(i * 2.1) * .4; g.add(l); }
     const gl = sprite(0x9ff7dc, 1.8, .6); gl.position.y = .5; g.add(gl); scene.add(g);
     const thing = { kind: 'forage', id, x: f.x, z: f.y, r: 1.8, tag: tagFor('采集点', f.x, f.y, 1.3) };
     things.push(thing); forageObj.set(id, { g, gl, thing });
   }
+  for (const [id,f] of want) forageObj.get(id).thing.tag.el.textContent=f.held?'留在原处':'采集点';
   setPet(d.pet);
   if (was.size !== unlocked.size) near = undefined;
   loading.style.display = 'none'; kick();
@@ -830,57 +888,103 @@ function animateMe(t, dt) {
 }
 
 /* ---------- the pet they carry: its own model, one only (the loader of garden.html) ---------- */
-const kindTasks = new Map();
-function loadKind(kind) {
-  if (!kindTasks.has(kind)) kindTasks.set(kind, new Promise(resolve => {
-    if (window.LingPets && window.LingPets[kind]) { resolve(window.LingPets[kind]); return; }
-    if (window.LingShanhaiModel?.has(kind)) { window.LingShanhaiModel.ensure(kind).then(() => resolve(window.LingPets?.[kind] || null), () => resolve(null)); return; }
-    const s = document.createElement('script'); s.src = 'pets/' + kind + '.js' + VER + (kind === 'jinwu' || kind === 'jiuying' ? '&regalia=20261216sun1' : kind === 'moon' ? '&moon=2' : kind === 'chaoling' ? '&chaoling=20261215hug1' : kind === 'pearlcat' ? '&pearlcat=20261215pearl4' : kind === 'crystallion' ? '&crystallion=20261215lion1' : kind === 'roselion' ? '&roselion=20261216rose1' : '');
-    s.onload = () => resolve((window.LingPets && window.LingPets[kind]) || null); s.onerror = () => resolve(null);
+// 跟宠与单宠页共用缓存键，地址只来自名录。生肖和山海的分包仍由原加载器管理。
+const petSources = new Map();
+const petVersions = {
+  starDeer: '?v=1', moon: VER + '&moon=2', chaoling: VER + '&chaoling=20261215hug1',
+  pearlcat: VER + '&pearlcat=20261215pearl4', crystallion: VER + '&crystallion=20261215lion1',
+  roselion: VER + '&roselion=20261216rose1'
+};
+for (const kind of 'qing fire water axolotl dragon phoenix qilin tiger turtle kun duck moon fairy psyduck arceus pikachu wolf panda leopard baize fuzhu bifang dijiang puni feiyue starDeer feifei chaoling darkfox pearlcat crystallion roselion mink pangolin huodou wenyao feilian dangkang kui'.split(' ')) {
+  petSources.set(kind, 'pets/' + kind + '.js' + (petVersions[kind] || VER));
+}
+for (const kind of 'fengxi dafeng xiushe yayu zaochi jiuying jinwu tiangou'.split(' ')) {
+  petSources.set(kind, 'pets/' + kind + '.js?v=20261215xiong1' + (kind === 'jinwu' || kind === 'jiuying' ? '&regalia=20261216sun1' : ''));
+}
+const sculpturePets = new Set('wolf panda leopard qilin fuzhu bifang dijiang zaochi tiangou jiuying jinwu'.split(' '));
+const glbPets = new Set('arceus fairy psyduck pikachu puni feiyue starDeer feifei chaoling fengxi dafeng xiushe yayu jiuying jinwu emberhorse'.split(' '));
+const assetTasks = new Map(), retryAfter = new Map();
+function petScript(src, ready) {
+  if (assetTasks.has(src)) return assetTasks.get(src);
+  if (performance.now() < retryAfter.get(src)) return Promise.reject(Error(src));
+  const task = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    if (src === 'shanhai.js' + VER) s.dataset.compact = 'true';
+    const fail = () => { s.remove(); reject(Error(src)); };
+    s.onerror = fail;
+    s.onload = () => ready() ? resolve() : fail();
     document.head.appendChild(s);
-  }));
-  return kindTasks.get(kind);
+  }).catch(error => {
+    assetTasks.delete(src); retryAfter.set(src, performance.now() + 5000); throw error;
+  });
+  assetTasks.set(src, task);
+  return task;
+}
+async function loadKind(kind, epoch) {
+  const special = window.LingShanhaiModel?.has(kind), src = petSources.get(kind);
+  if (!special && !src) return null;
+  if (window.LingPets?.[kind]) return window.LingPets[kind];
+  // 部分模型在脚本执行时读取 GLB 加载器或 compact 标记，不能先执行模型。
+  const deps = [];
+  if (special || sculpturePets.has(kind)) deps.push(petScript('shanhai.js' + VER, () => window.LingShanhai));
+  if (glbPets.has(kind)) deps.push(petScript('glb-pets.js' + VER, () => window.LingPetGLB));
+  if (deps.length) await Promise.all(deps);
+  if (epoch !== petEpoch) return null;
+  if (special) await window.LingShanhaiModel.ensure(kind);
+  else await petScript(src, () => window.LingPets?.[kind]);
+  if (!window.LingPets?.[kind]) throw Error(kind);
+  return window.LingPets[kind];
 }
 function dispose(o) {
   if (o.userData.dispose) { o.userData.dispose(); return; }
   o.traverse(n => { if (n.isMesh) { n.geometry.dispose(); [].concat(n.material).forEach(m => { if (m !== K.outlineMat && m !== shadowMat) m.dispose(); }); } });
 }
-let pet = null, petSig = '';
+let pet = null, petSig = '', petName = '', petEpoch = 0;
 const petThing = { kind: 'pet', id: '', x: 0, z: 0, r: 0, off: true };
 function setPet(p) {
   const sig = p ? p.id + '|' + p.kind + '|' + p.stage : '';
-  if (sig === petSig) { if (pet && p) pet.tag.el.textContent = p.name; return; }
+  petName = p?.name;
+  if (sig === petSig) { if (pet && p) pet.tag.el.textContent = petName; return; }
   petSig = sig;
+  const epoch = ++petEpoch; // A → B → A 时，第一次 A 的迟到结果也已过期。
   if (pet) { scene.remove(pet.root); dispose(pet.B.g); pet.tag.el.remove(); tags.splice(tags.indexOf(pet.tag), 1); pet = null; }
   petThing.off = true; if (!p) return;
+  if (performance.now() < retryAfter.get(p.kind)) { petSig = ''; return; }
   (async () => {
-    const original = await loadKind(p.kind), def = window.LingStyle ? LingStyle.resolve(p.kind, original) : original;
-    if (!def) return null;
+    const original = await loadKind(p.kind, epoch);
+    if (!original || epoch !== petEpoch) return null;
+    const def = window.LingStyle ? LingStyle.resolve(p.kind, original) : original;
     if (def.prepare) await def.prepare(K, p.stage);
+    if (epoch !== petEpoch) return null;
     return def.build(K, p.stage, window.LingShanhaiModel?.isZodiac(p.kind) ? { compact: true } : undefined);
   })().then(B => {
-    if (!B) return; if (petSig !== sig) { dispose(B.g); return; }
+    if (!B) return; if (epoch !== petEpoch) { dispose(B.g); return; }
     const root = G(), turn = G(); turn.add(B.g); root.add(turn); B.g.updateMatrixWorld(true);
     const box = K.bounds(B.g), size = box.getSize(new V3()), k = 1.15 * K.groupScale(size, 1, .8, 1.28);
     root.scale.setScalar(k);
     const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = .02 / k; sh.scale.setScalar(Math.max(size.x, size.z) * .75 + .2); root.add(sh);
     root.position.set(me.root.position.x - .9, 0, me.root.position.z + 1.1); scene.add(root);
     const top = (box.max.y + (B.lift || 0) + .1) * k;
-    pet = { B, root, turn, scale: k, top, yaw: 0, face: 0, phase: 1.7, blinkAt: 2, blinkT: -9, moving: false, hopT: -9, tag: tagFor(p.name, 0, 0, top) };
-    petThing.off = false; petThing.id = p.id; kick();
-  }, () => {});
+    pet = { B, root, turn, scale: k, top, yaw: 0, face: 0, phase: 1.7, blinkAt: 2, blinkT: -9, moving: false, hopT: -9, tag: tagFor(petName, 0, 0, top) };
+    petThing.off = false; petThing.id = p.id; pickNear(); kick();
+  }, () => {
+    // 仅等下次真实状态消息重试，不轮询。旧请求失败不能抹掉新跟宠。
+    if (epoch === petEpoch) { petSig = ''; retryAfter.set(p.kind, performance.now() + 5000); }
+  });
 }
 const tmp = new V3();
 function animatePet(t, dt) {
   const x = pet, B = x.B, p = x.root.position, m = me.root.position;
   /* it keeps a step behind and to the side of the figure, and catches up when left behind */
-  const bx = m.x - Math.sin(me.yaw) * 1.5 + Math.cos(me.yaw) * .7, bz = m.z - Math.cos(me.yaw) * 1.5 - Math.sin(me.yaw) * .7;
+  let bx = m.x - Math.sin(me.yaw) * 1.5 + Math.cos(me.yaw) * .7, bz = m.z - Math.cos(me.yaw) * 1.5 - Math.sin(me.yaw) * .7;
+  if (trail.active) { bx=m.x+.67*(trail.x-m.x); bz=m.z+.67*(trail.z-m.z); }
   const far = Math.hypot(m.x - p.x, m.z - p.z);
   if (far > 14) p.set(bx, 0, bz);
   tmp.set(bx - p.x, 0, bz - p.z); const d = tmp.length();
   x.moving = d > (x.moving ? .12 : .9);
   if (x.moving) { const step = Math.min(d, dt * Math.min(9, 3 + d * 2.4)); p.addScaledVector(tmp.normalize(), step); x.face = Math.atan2(tmp.x, tmp.z); }
-  else x.face = Math.atan2(m.x - p.x, m.z - p.z);
+  else x.face = trail.active ? Math.atan2(trail.x-p.x,trail.z-p.z) : Math.atan2(m.x - p.x, m.z - p.z);
   let hop = 0, sq = B.localBreathing ? 0 : Math.sin(t * 2.6 + x.phase) * .02, flap = 0, eye = 1, tailWag = Math.sin(t * 2.4 + x.phase) * .12, wingBase = .06;
   if (B.hover) { wingBase = .42; flap += Math.sin(t * 3.2 + x.phase) * .2; tailWag *= .6; }
   if (t > x.blinkAt) { x.blinkT = t; x.blinkAt = t + 2.5 + Math.random() * 3; }
@@ -945,7 +1049,7 @@ let goal = null, lastZone = undefined, near = undefined, posSent = 0, blockedAt 
 const SPEED = 6.2;
 const KEYMAP = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
 function key(code, down) {
-  if (paused) { keys.clear(); return false; }
+  if (paused || hidden || document.hidden) { keys.clear(); return false; }
   if (code === 'Space' || code === 'Enter') { if (down) interact(); return true; }
   if (!KEYMAP[code]) return false;
   if (down) keys.add(code); else keys.delete(code); kick(); return true;
@@ -955,15 +1059,21 @@ addEventListener('keyup', e => { key(e.code, false); });
 addEventListener('blur', () => keys.clear());
 function interact() { if (near && !paused) { if (near.kind === 'pet' && pet) pet.hopT = performance.now() / 1000; toParent({ type: 'pw:act', target: { kind: near.kind, id: near.id } }); } }
 if (LingMotion.mobile) joyEl.hidden = false;
-function joyMove(e) { const r = joyEl.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy), max = r.width / 2 - 10, k = d > max ? max / d : 1; knob.style.transform = `translate(${dx * k}px,${dy * k}px)`; const dead = 8; joy.x = d < dead ? 0 : dx * k / max; joy.z = d < dead ? 0 : dy * k / max; kick(); }
-joyEl.addEventListener('pointerdown', e => { if (paused) return; joy.id = e.pointerId; try { joyEl.setPointerCapture(e.pointerId); } catch (err) {} joyMove(e); e.preventDefault(); });
+function joyMove(e) { const r = joyEl.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy), max = r.width / 2 - 10, k = d > max ? max / d : 1; knob.style.transform = `translate(${dx * k}px,${dy * k}px)`; const dead = 8; joy.x = d < dead ? 0 : dx * k / max; joy.z = d < dead ? 0 : dy * k / max;
+  // 走动时由现有的 30 帧循环读取最新摇杆值。每个触摸事件都 kick 会不断清空下一帧期限。
+  if (!me.moving && (joy.x || joy.z)) kick();
+}
+joyEl.addEventListener('pointerdown', e => { if (paused || hidden || document.hidden) return; joy.id = e.pointerId; try { joyEl.setPointerCapture(e.pointerId); } catch (err) {} joyMove(e); e.preventDefault(); });
 joyEl.addEventListener('pointermove', e => { if (e.pointerId === joy.id) joyMove(e); });
-const joyEnd = e => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.z = 0; knob.style.transform = ''; };
-joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd);
+function releaseJoy() { joy.id = null; joy.x = joy.z = 0; knob.style.transform = ''; }
+const joyEnd = e => { if (e.pointerId === joy.id) releaseJoy(); };
+joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd); joyEl.addEventListener('lostpointercapture', joyEnd);
 /* a tap on the ground walks there; a tap on something walks up to it and uses it */
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), floor = new THREE.Plane(new V3(0, 1, 0), 0), hit = new V3();
 let down = null;
-canvas.addEventListener('pointerdown', e => { down = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; });
+// 弹窗或切后台时，手机可能不再发 pointerup；恢复不能沿用已经松开的摇杆和点地目标。
+function clearInput() { keys.clear(); releaseJoy(); down = goal = null; }
+canvas.addEventListener('pointerdown', e => { if (paused || hidden || document.hidden) return; down = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; });
 canvas.addEventListener('pointerup', e => {
   if (!down || down.id !== e.pointerId) return; const d = down; down = null;
   if (paused || Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 14 || performance.now() - d.t > 600) return;
@@ -983,7 +1093,7 @@ function step(dt) {
   if (mag > .05) goal = null;
   else if (goal) {
     const dx = goal.x - p.x, dz = goal.z - p.z, d = Math.hypot(dx, dz), stop = goal.thing ? Math.max(.9, goal.thing.r - .5) : .15;
-    if (d <= stop || goal.stuck > .35) { const th = goal.thing; goal = null; if (th && d <= th.r + .2) { pickNear(); if (near && near.kind === th.kind && near.id === th.id) interact(); } }
+    if (d <= stop || goal.stuck > .35) { const th = goal.thing; goal = null; if (th && d <= th.r + .2) { pickNear(th); if (near && near.kind === th.kind && near.id === th.id) interact(); } }
     else { vx = dx / d; vz = dz / d; mag = 1; }
   }
   me.moving = mag > .05;
@@ -1002,9 +1112,11 @@ function step(dt) {
   me.face = Math.atan2(vx, vz);
   return true;
 }
-function pickNear() {
+function pickNear(preferred = goalTag) {
   const p = me.root.position; let best = null, bd = Infinity;
   for (const th of things) { if (th.off) continue; const d = Math.hypot(th.x - p.x, th.z - p.z); if (d <= th.r && d - th.r * .25 < bd) { bd = d - th.r * .25; best = th; } }
+  // 洞口和封门石的互动圈重叠时，已走近的引路目标或手点目标优先。
+  if (preferred && !preferred.off && Math.hypot(preferred.x-p.x, preferred.z-p.z)<=preferred.r) best=preferred;
   if (!best && !petThing.off) best = petThing;
   const sigOf = n => n ? n.kind + ':' + n.id : '';
   if (sigOf(best) !== sigOf(near)) {
@@ -1016,20 +1128,105 @@ function pickNear() {
 let sayUntil = 0;
 function say(text, ms = 2200) { sayEl.textContent = text; sayEl.classList.add('on'); sayUntil = performance.now() + ms; kick(); }
 
+/* 灵宠引路只在本机计算。目标变化时从可互动的圈外沿倒推路线。房屋和石头占格，
+   角色每走过半格只查下一个拐点。不会替玩家点互动、写进度或发送移动坐标。 */
+const pointer = $('direction'), sparkle = $('glow');
+const cols = 128, rows = 80, cells = cols * rows;
+let goalTag = null, trailKey = '', gridKey = '', access = null, hops = null;
+const trail = { active: false, x: 0, z: 0, last: -1 };
+function routeGrid() {
+  const key = Number(unlocked.has('cave')) + ':' + Number(unlocked.has('mist'));
+  if (access && gridKey === key) return access;
+  const open = new Uint8Array(cells);
+  for (let i=0; i<cells; i++) if (openGround((i % cols)/2, Math.floor(i/cols)/2)) open[i]=1;
+  for (const o of obstacles) {
+    const radius = o.r + .123;
+    for (let z=Math.max(0, Math.floor(2*(o.z-radius))); z<=Math.min(rows-1,2*(o.z+radius)); z++)
+      for (let x=Math.max(0, Math.floor(2*(o.x-radius))); x<=Math.min(cols-1,2*(o.x+radius)); x++)
+        if ((x/2-o.x)**2+(z/2-o.z)**2 < radius*radius) open[z*cols+x]=0;
+  }
+  gridKey=key;access=open;
+  return open;
+}
+function guideTo(target) {
+  const th = target && things.find(v=>v.kind===target.kind && v.id===target.id && !v.off);
+  const key = th ? [th.kind, th.id, th.x, th.z, unlocked.size].join(':') : '';
+  if (key===trailKey && goalTag===th) return;
+  goalTag?.tag?.el.classList.remove('tracking');
+  trailKey=key;goalTag=th||null;trail.active=false;trail.last=-1;pointer.hidden=true;
+  if (!th) { hops=null; return; }
+  th.tag?.el.classList.add('tracking');
+  const open=routeGrid(), queue=new Int16Array(cells);
+  hops=new Int16Array(cells).fill(-1);
+  let head=0,end=0;
+  for(let i=0;i<cells;i++){
+    if(open[i] && ((i%cols)/2-th.x)**2+(Math.floor(i/cols)/2-th.z)**2 <= (th.r-.168)**2) {
+      hops[i]=i;queue[end++]=i;
+    }
+  }
+  while(head<end){
+    const p=queue[head++];
+    for(const delta of [-cols,cols,-1,1,-cols-1,-cols+1,cols-1,cols+1]){
+      const j=p+delta;
+      if(!open[j] || hops[j]!==-1)continue;
+      if(Math.abs(delta)>1 && Math.abs(delta)!==cols && (!open[p+Math.sign(delta)*cols] || !open[p+delta-Math.sign(delta)*cols]))continue;
+      hops[j]=p;queue[end++]=j;
+    }
+  }
+}
+function nextHop(p) {
+  if(!hops || !goalTag || goalTag.off || Math.hypot(p.x-goalTag.x,p.z-goalTag.z)<=goalTag.r){
+    trail.active=false;trail.last=-1;return;
+  }
+  const i=Math.round(p.x*2)+cols*Math.round(p.z*2);
+  if(i===trail.last)return;
+  trail.last=i;
+  let j=i;
+  if(hops[j]===-1){
+    let best=Infinity;
+    for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){
+      const n=i+dz*cols+dx,dist=dx*dx+dz*dz;
+      if(hops[n]>=0 && dist<best){j=n;best=dist}
+    }
+  }
+  if(!(hops[j]>=0)){trail.active=false;return}
+  const delta=hops[j]-j;
+  for(let n=0;n<4&&hops[j]!==j&&hops[j]-j===delta;n++)j=hops[j];
+  trail.x=(j%cols)/2;trail.z=Math.floor(j/cols)/2;trail.active=true;
+}
+function showDirection(p,w,h) {
+  pointer.hidden=!trail.active;
+  if(trail.active){
+    const dx=trail.x-p.x,dz=trail.z-p.z,dist=Math.hypot(dx,dz)||1;
+    const s=place(tmp.set(p.x+dx*2.35/dist,.25,p.z+dz*2.35/dist));
+    const a=Math.atan2(dx,-dz*.656);
+    pointer.style.transform='translate('+((s.x+1)*w/2).toFixed(1)+'px,'+((1-s.y)*h/2).toFixed(1)+'px) translate(-50%,-50%) rotate('+a.toFixed(3)+'rad)';
+  }
+  if(!sparkle.hidden){
+    const q=pet?pet.root.position:p;
+    const s=place(tmp.set(q.x,pet?pet.top*.563:.96,q.z));
+    sparkle.style.transform='translate('+((s.x+1)*w/2).toFixed(1)+'px,'+((1-s.y)*h/2).toFixed(1)+'px)';
+  }
+}
+
 /* ---------- drawing ---------- */
 const camAt = new V3(32, 0, 21), proj = new V3(), TOPBAR = 50;   /* the app's row of buttons lies over the top of the picture */
 function place(v) { proj.copy(v).project(camera); return proj; }
-function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 1.2 ? 46 : 36; camera.updateProjectionMatrix(); kick(); }
+// 面板已覆盖时只保留一帧；画布重置后要补一帧，不能留白。
+let panelDrawn = false;
+function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; panelDrawn = false; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 1.2 ? 46 : 36; camera.updateProjectionMatrix(); kick(); }
 new ResizeObserver(resize).observe(canvas);
 let plotsAt = 0, built = false;
 let slow = 0, easeStep = 0;
 const kick = LingMotion.loop(canvas, (t, elapsed) => {
   if (!built) return 0;
   const dt = Math.min(.05, elapsed), p = me.root.position;
+  const wasMoving = me.moving;
   const walking = !paused && step(dt);
   /* a phone that stays under about 18 frames a second while walking gets a lighter picture: first fewer pixels, then no flowers or grass */
   if (LingMotion.mobile && easeStep < 2 && walking && elapsed < .25) { slow = elapsed > .055 ? slow + 1 : Math.max(0, slow - 2); if (slow > 45) { slow = 0; easeStep++; if (easeStep === 1) { renderer.setPixelRatio(1); resize(); } else lowPlants.forEach(m => { m.visible = false; }); } }
   if (paused) me.moving = false;
+  nextHop(p);
   animateMe(t, dt); if (pet) animatePet(t, dt);
   uMe.value.set(p.x, p.z);
   for (const o of occluders) { const dz = o.z - p.z, want = dz > .7 && dz < 6 && Math.abs(o.x - p.x) < o.w + dz * .12 && o.mat.visible !== false ? .3 : 1; if (o.mat.opacity !== want) { o.mat.opacity += (want - o.mat.opacity) * Math.min(1, dt * 9); if (Math.abs(want - o.mat.opacity) < .02) o.mat.opacity = want; const on = o.mat.opacity < 1; if (on !== o.on) { o.on = on; o.mat.transparent = on; o.pre.forEach(d => { d.visible = on; }); o.body.forEach(c => { c.renderOrder = on ? 6 : 0; }); } } }
@@ -1040,22 +1237,28 @@ const kick = LingMotion.loop(canvas, (t, elapsed) => {
     const ms = performance.now(); if (ms - posSent > 800) { posSent = ms; toParent({ type: 'pw:pos', x: +p.x.toFixed(1), y: +p.z.toFixed(1) }); }
     if (fogDirty && ms - fogSaved > 4000) { fogSaved = ms; saveFog(); }
   }
+  if (wasMoving && !walking && !paused) {
+    saveFog();
+    toParent({ type: 'pw:pos', x: +p.x.toFixed(1), y: +p.z.toFixed(1) });
+  }
   if (Date.now() - plotsAt > 5000) { plotsAt = Date.now(); refreshPlots(); }
   camAt.x += (clamp(p.x, 6, map.w - 6) - camAt.x) * Math.min(1, dt * 6); camAt.z += (clamp(p.z, 3, map.h - 2) - camAt.z) * Math.min(1, dt * 6);
   camera.position.set(camAt.x, 13.4, camAt.z + 15.2); camera.lookAt(camAt.x, 1, camAt.z - 2.2);
   renderer.render(scene, camera);
   const w = canvas.clientWidth, h = canvas.clientHeight;
+  showDirection(p,w,h);
   for (const tg of tags) {
-    let show = (tg.on || tg.force) && Math.abs(tg.pos.x - camAt.x) < 17 && tg.pos.z - camAt.z < 8 && camAt.z - tg.pos.z < 21, sx = 0, sy = 0;
-    if (show) { const s = place(tg.pos); sx = (s.x + 1) / 2 * w; sy = (1 - s.y) / 2 * h; if (sy < TOPBAR + 22) { if (tg.force) sy = TOPBAR + 22; else show = false; } }
+    let show = (tg.on || tg.force || goalTag?.tag===tg) && Math.abs(tg.pos.x - camAt.x) < 17 && tg.pos.z - camAt.z < 8 && camAt.z - tg.pos.z < 21, sx = 0, sy = 0;
+    if (show) { const s = place(tg.pos); sx = (s.x + 1) / 2 * w; sy = (1 - s.y) / 2 * h; if (sy < TOPBAR + 22) { if (tg.force || goalTag?.tag===tg) sy = TOPBAR + 22; else show = false; } }
     if (tg.el.hidden !== !show) tg.el.hidden = !show;
     if (show) tg.el.style.transform = 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) translate(-50%,-100%)';
   }
   if (sayUntil) { if (performance.now() > sayUntil) { sayEl.classList.remove('on'); sayUntil = 0; } else { const s = place(tmp.set(p.x, 2.4, p.z)); sayEl.style.transform = `translate(${((s.x + 1) / 2 * w).toFixed(1)}px,${((1 - s.y) / 2 * h).toFixed(1)}px) translate(-50%,-100%)`; } }
-  if (paused) return 4;
+  if (paused) { panelDrawn = true; return 0; }
   const busy = walking || (pet && pet.moving) || sayUntil;
   return busy ? (LingMotion.mobile ? 30 : 45) : (LingMotion.mobile ? 12 : 20);
-}, () => !hidden);
+}, () => !hidden && (!paused || !panelDrawn));
+canvas.addEventListener('webglcontextrestored', () => { panelDrawn = false; kick(); });
 
 /* ---------- from the app ---------- */
 function init(d) {
@@ -1077,17 +1280,26 @@ addEventListener('message', e => {
     setState(d);
     /* a place just opened may be where a remembered position no longer fits; a closed one never holds the figure */
     const p = me.root.position; if (!walkable(p.x, p.z)) p.set(32, 0, 21.6);
-    paintFog(); reveal(p.x, p.z); pickNear();
+    paintFog(); reveal(p.x, p.z); if (fogDirty) saveFog(); pickNear();
     const zn = zoneAt(p.x, p.z); if (zn !== lastZone && zn) { lastZone = zn; toParent({ type: 'pw:zone', zone: zn }); }
     toParent({ type: 'pw:pos', x: +p.x.toFixed(1), y: +p.z.toFixed(1) });
   }
-  else if (d.type === 'pw:pause') { paused = !!d.paused; if (paused) { keys.clear(); joy.x = joy.z = 0; goal = null; } kick(); }
-  else if (d.type === 'pw:hidden') { hidden = !!d.hidden; if (hidden && fogDirty) saveFog(); kick(); }
+  else if (d.type === 'pw:guide' && built) { guideTo(d.target);sparkle.hidden=!d.glow;pickNear();kick(); }
+  else if (d.type === 'pw:pause') {
+    paused = !!d.paused;
+    if (paused) { clearInput(); if (built) saveFog(); } else panelDrawn = false;
+    document.body.classList.toggle('covered', paused || hidden); kick();
+  }
+  else if (d.type === 'pw:hidden') {
+    hidden = !!d.hidden;
+    if (hidden) { clearInput(); if (built) saveFog(); }
+    document.body.classList.toggle('covered', paused || hidden); kick();
+  }
   else if (d.type === 'pw:key' && typeof d.code === 'string') key(d.code, !!d.down);
   else if (d.type === 'pw:say' && typeof d.text === 'string') { say(d.text.slice(0, 40)); if (d.hop && pet) pet.hopT = performance.now() / 1000; }
 });
-addEventListener('pagehide', () => { if (built) saveFog(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && built) saveFog(); });
+addEventListener('pagehide', () => { clearInput(); if (built) saveFog(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { clearInput(); if (built) saveFog(); } });
 toParent({ type: 'pw:ready' });
 })();
 </script>

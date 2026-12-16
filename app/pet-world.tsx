@@ -1,14 +1,16 @@
 'use client';
-import {useCallback,useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
+import {useCallback,useEffect,useLayoutEffect,useRef,useState,useMemo,type ReactNode} from 'react';
 import {GameStage} from './pet-world-games';
-import {bagCap,cropIds,crops,decoIds,decos,digLevelIds,digLevels,explorerTitle,favourite,foragePerDay,fruitAffinity,gameIds,games,gainsText,itemName,mapSize,marks,materialIds,materials,pillIds,pills,plotSpots,plotsMax,plotsStart,seedKey,sellSeeds,sites,waterCut,ways,zoneIds,zones,
+import {batchLimit,feedLimit,goals,goalTitle,roomFor,worldGuide,type Goal,type Guide} from '../lib/domain/world-guide';
+import {enterWorldView} from '../lib/client/club-refresh';
+import {applyWorldPatch,type WorldPatch,bagCap,cropIds,crops,decoIds,decos,digLevelIds,digLevels,explorerTitle,favourite,foragePerDay,fruitAffinity,gameIds,games,gainsText,itemName,mapSize,marks,materialIds,materials,pillIds,pills,plotSpots,plotsMax,plotsStart,seedKey,sellSeeds,sites,tierOf,waterCut,ways,zoneIds,zones,
  type BagKey,type CropId,type DecoId,type DigLevel,type GameId,type PillId,type SiteId,type WorldEvent,type WorldRules,type WorldStatus,type ZoneId} from '../lib/domain/pet-world';
 import {rememberWorldHint,worldHintSeen} from '../lib/client/feature-tour';
 import './pet-world.css';
 
 /** 灵兽世界 (docs/PET_WORLD.md)：横屏的全屏一层。3D 山谷在 public/lingchong/world.html（iframe，postMessage），这里是外壳：
  * 右上的背包、规则、离开，右下的「互动」，以及背包、杂货铺、炼丹房、告示板、喂灵宠、地图、宗主设置和四个小游戏的面板。
- * 进来读一次（GET /api/pet-world），之后只有有结果的动作才发请求；走路、迷雾、小游戏都在手机上算，不轮询。 */
+ * 进入和跨日补读一次（GET /api/pet-world），平时只有有结果的动作才发请求；走路、迷雾、小游戏都在手机上算，不轮询。 */
 const url='/api/pet-world';
 /** 现在几点（手机的钟） */
 const clock=()=>Date.now();
@@ -20,14 +22,23 @@ type Go=NonNullable<(typeof sites)[SiteId]['to']>;
 const worldNews='山谷变大了：东边多了溪谷和观云台，南边多了古战场和灵树林，地图上灰的地方都可以走过去。小游戏现在全屏玩，古洞挖宝改成了扫雷的规矩。';
 /** 小游戏第一次说明的记号：挖宝改过规矩，重新说一次 */
 const hintOf=(g:GameId)=>'game-'+g+(g==='dig'?'-2':'');
-type Panel={k:'bag'|'shop'|'alchemy'|'board'|'feed'|'rules'|'edit'}|{k:'map';at:{x:number;y:number}|null}|{k:'plant';plot:number}|{k:'plot';plot:number}|{k:'mark';id:string;ev?:WorldEvent}|{k:'gate';id:'cave'|'mist'}
- |{k:'game';game:GameId;stage:'start'|'play'|'result';ev?:WorldEvent;score?:number}|{k:'confirm';text:string;body:Record<string,unknown>};
+type Panel={k:'guide'|'bag'|'shop'|'alchemy'|'board'|'feed'|'rules'|'edit'}|{k:'map';at:{x:number;y:number}|null}|{k:'plant';plot:number}|{k:'plot';plot:number}|{k:'mark';id:string;ev?:WorldEvent}|{k:'gate';id:'cave'|'mist'}
+ |{k:'game';game:GameId;stage:'start'|'play'|'result';practice?:boolean;ev?:WorldEvent;score?:number;ms?:number;level?:DigLevel}|{k:'confirm';text:string;body:Record<string,unknown>};
 type Props={actor?:string;onExit:()=>void;/** 走进村里的房子：离开世界，回到竖屏灵宠园的对应页面 */onGo?:(to:Go)=>void};
 
-async function call(body?:object):Promise<WorldStatus>{
- const r=await fetch(url,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
- const out=await r.json() as Partial<WorldStatus>&{error?:unknown};
- if(!r.ok)throw Error(typeof out.error==='string'?out.error.replace(/^\d{3}: /,''):'灵兽世界暂时进不去，请稍后再试');
+const settingKey=(actor:string,key:string)=>'yulin-valley-'+key+'-1:'+actor;
+function readSetting(actor:string,key:string){try{return actor?localStorage.getItem(settingKey(actor,key)):null}catch{return null}}
+function remember(actor:string,key:string,value:string){try{if(actor)localStorage.setItem(settingKey(actor,key),value)}catch{/* 不支持本地存储时仍可在本次使用 */}}
+function readGoal(actor:string){const saved=readSetting(actor,'goal');return goals.find(g=>g===saved)??null}
+
+class WorldError extends Error{constructor(message:string,readonly status:number){super(message)}}
+async function call(body?:Record<string,unknown>,base?:WorldStatus):Promise<WorldStatus>{
+ const headers:Record<string,string>={'Content-Type':'application/json'};
+ if(base?.basis&&body?.actor)headers['X-Pet-World-Base']=base.basis;
+ const r=await fetch(url,body?{method:'POST',headers,body:JSON.stringify(body)}:{cache:'no-store'});
+ const out=await r.json() as Partial<WorldStatus>&{error?:unknown;patch?:boolean};
+ if(!r.ok)throw new WorldError(typeof out.error==='string'?out.error.replace(/^\d{3}: /,''):'灵兽世界暂时进不去，请稍后再试',r.status);
+ if(out.patch&&base&&Array.isArray(out.plots)&&out.last)return applyWorldPatch(base,out as WorldPatch);
  if(!Array.isArray(out.plots)||typeof out.balance!=='number')throw Error('没有收到完整的世界，请重试');
  return out as WorldStatus;
 }
@@ -38,25 +49,40 @@ export default function PetWorld({actor,onExit,onGo}:Props){
  const who=actor??'';
  const [st,setSt]=useState<WorldStatus|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[panel,setPanel]=useState<Panel|null>(null);
  const [near,setNear]=useState<Near>(null),[zone,setZone]=useState<ZoneId|null>(null),[toast,setToast]=useState<{text:string;id:number}|null>(null),[hint,setHint]=useState<string|null>(null);
- const [intro,setIntro]=useState(()=>!!who&&!worldHintSeen(who,'intro')),[ready,setReady]=useState(false),[flat,setFlat]=useState(false),[,setClock]=useState(0);
+ const [intro,setIntro]=useState(()=>!!who&&!worldHintSeen(who,'intro')),[ready,setReady]=useState(false),[flat,setFlat]=useState(false),[tick,setClock]=useState(clock);
  const [portrait,setPortrait]=useState(()=>!!media('(orientation: portrait) and (pointer: coarse)')?.matches),[forced,setForced]=useState(false);
  const [skew,setSkew]=useState(0);
- const frame=useRef<HTMLIFrameElement>(null),screen=useRef<HTMLDialogElement>(null),pos=useRef<{x:number;y:number}|null>(null),dirty=useRef(false),toastId=useRef(0),sending=useRef(false);
+ const frame=useRef<HTMLIFrameElement>(null),screen=useRef<HTMLDialogElement>(null),pos=useRef<{x:number;y:number}|null>(null),dirty=useRef(false),toastId=useRef(0),sending=useRef(false),reading=useRef(false),mounted=useRef(true);
+ const [goal,setGoal]=useState<Goal|null>(()=>readGoal(who));
+ const [butterflies,setButterflies]=useState(()=>readSetting(who,'butterfly')==='on');
+ const uncertain=useRef<{intent:string;body:Record<string,unknown>}|null>(null);
  // 服务器的钟：手机的钟加上进来时量到的差
  const now=()=>clock()+skew;
+ const guide=useMemo(()=>st&&goal?worldGuide(st,goal,Math.max(st.now,tick+skew)):null,[st,goal,skew,tick]);
+ const track=(g:Goal|null)=>{setGoal(g);remember(who,'goal',g??'');setPanel(null);setHint(null);setError('');setClock(clock())};
+ const dye=()=>{setButterflies(!butterflies);remember(who,'butterfly',butterflies?'off':'on')};
  const post=useCallback((m:object)=>frame.current?.contentWindow?.postMessage(m,location.origin),[]);
- const take=useCallback((next:WorldStatus)=>{setSkew(next.now-clock());setSt(next)},[]);
+ const take=useCallback((next:WorldStatus)=>{setSkew(next.now-clock());setClock(clock());setSt(next)},[]);
  const say=useCallback((text:string)=>{setToast({text,id:++toastId.current})},[]);
 
  // 进来读一次，不轮询
- const refresh=useCallback(async()=>{try{take(await call());setError('')}catch(e){setError((e as Error).message)}},[take]);
+ const refresh=useCallback(async()=>{
+  if(reading.current||sending.current)return;
+  reading.current=true;setBusy(true);
+  try{const state=await call();if(mounted.current){take(state);setError('')}}
+  catch(e){if(mounted.current){setError((e as Error).message);say((e as Error).message)}}
+  finally{reading.current=false;if(mounted.current)setBusy(false)}
+ },[take,say]);
  useEffect(()=>{const t=setTimeout(()=>void refresh(),0);return()=>clearTimeout(t)},[refresh]);
  // 全屏的一层：尽量全屏并锁成横屏，不支持就跳过；离开时放开，并让灵宠园重新读一次灵兽币和丹药
  useLayoutEffect(()=>{
+  mounted.current=true;
+  const leaveWorldView=enterWorldView();
   const el=screen.current;el?.showModal?.();
   let full=false;
   try{void el?.requestFullscreen?.().then(()=>{full=true;const o=window.screen?.orientation as (ScreenOrientation&{lock?:(d:string)=>Promise<void>})|undefined;void o?.lock?.('landscape').catch(()=>{})},()=>{})}catch{/* 不支持全屏 */}
   return()=>{
+   mounted.current=false;leaveWorldView();
    try{window.screen?.orientation?.unlock?.()}catch{/* 没锁过 */}
    if(full&&typeof document!=='undefined'&&document.fullscreenElement===el)void document.exitFullscreen().catch(()=>{});
    el?.close?.();
@@ -68,7 +94,7 @@ export default function PetWorld({actor,onExit,onGo}:Props){
   const on=()=>setPortrait(q.matches);q.addEventListener('change',on);return()=>q.removeEventListener('change',on);
  },[]);
  // 作物熟了、可浇水这些字按时间变：一会儿重画一次，不发请求
- useEffect(()=>{const t=setInterval(()=>setClock(c=>c+1),20000);return()=>clearInterval(t)},[]);
+ useEffect(()=>{const t=setInterval(()=>setClock(clock),20000);return()=>clearInterval(t)},[]);
  useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(null),3200);return()=>clearTimeout(t)},[toast]);
 
  // 场景传来的：准备好了、走到了什么旁边、点了什么、进了哪个地方
@@ -94,7 +120,22 @@ export default function PetWorld({actor,onExit,onGo}:Props){
   post({type:'pw:state',now:st.now,plots:st.plots.map(p=>p&&{...p,name:crops[p.crop].name,color:crops[p.crop].color,herb:crops[p.crop].kind==='herb'}),zones:st.zones,marks:st.marks,deco:st.deco.placed,
    forage:st.forage,pet:follow?{id:follow.id,kind:follow.kind,stage:follow.stage,name:follow.name}:null});
  },[ready,st,post,who]);
+ // 仅跨过服务器给出的马德里零点时读一次。后台不唤醒，回到前台才补读；游戏中等结算。
+ const playing=panel?.k==='game'&&panel.stage==='play';
+ const nextDay=st?.resetAt;
+ useEffect(()=>{
+  if(!nextDay||playing||busy)return;
+  const check=()=>{if(!document.hidden&&clock()+skew>=nextDay)void refresh()};
+  const wait=nextDay-clock()-skew;
+  const timer=setTimeout(check,Math.min(86400000*2,wait>0?wait+120:error?60000:50));
+  document.addEventListener('visibilitychange',check);
+  window.addEventListener('pageshow',check);
+  window.addEventListener('online',check);
+  return()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',check);window.removeEventListener('pageshow',check);window.removeEventListener('online',check)};
+ },[nextDay,playing,busy,refresh,skew,error]);
  const covered=!!panel||intro||portrait&&!forced||!st;
+ const glow=!!(butterflies&&st?.bag.rainbow);
+ useEffect(()=>{if(ready)post({type:'pw:guide',target:guide?.stop??null,glow})},[ready,guide,glow,post]);
  useEffect(()=>{if(ready)post({type:'pw:pause',paused:covered})},[ready,covered,post]);
  // 小游戏铺满屏幕的时候 3D 场景整个停下，省电
  const gaming=panel?.k==='game';
@@ -114,15 +155,42 @@ export default function PetWorld({actor,onExit,onGo}:Props){
  /** 发一个动作：一次只发一个，回来的就是最新的世界 */
  const send=async(body:Record<string,unknown>,quiet=false)=>{
   // 连点两下只发一次：busy 要等下一次渲染才变，先用 ref 拦住
-  if(busy||sending.current)return null;
+  if(busy||sending.current||reading.current)return null;
   sending.current=true;setBusy(true);setError('');
+  const intent=JSON.stringify(body),repeatable=body.action!=='pet'&&body.action!=='rules';
+  const cmd=uncertain.current?.intent===intent?uncertain.current.body:{...body,actor:who||undefined,...(repeatable?{requestId:crypto.randomUUID()}:{})};
+  const shared=['buy','expand','deco','feed','brew','use','rules'].includes(String(body.action));
+  const unknown=(e:unknown)=>!(e instanceof WorldError)||e.status>=500;
   try{
-   const next=await call({...body,actor:who||undefined,...(body.action==='pet'||body.action==='rules'?{}:{requestId:crypto.randomUUID()})});
+   // 网络中断、响应丢失时沿用同一编号；价格过期、限流、库存不足都不自动重发。
+   let next:WorldStatus;
+   try{next=await call(cmd,st??undefined)}
+   catch(e){
+    if(!repeatable||!unknown(e)||!mounted.current)throw e;
+    next=await call(cmd,st??undefined);
+   }
+   uncertain.current=null;
+   if(shared){
+    if(!mounted.current){window.dispatchEvent(new Event('yulin:club-stale'));return null}
+    dirty.current=true;
+   }
+   if(!mounted.current)return null;
    take(next);
-   if(['buy','expand','deco','feed','brew'].includes(String(body.action)))dirty.current=true;
-   if(next.last&&!quiet){say(next.last.text);const g=gainsText(next.last.gains);post({type:'pw:say',text:next.last.affinity?`亲密 +${next.last.affinity}`:g||next.last.text.slice(0,18),hop:true})}
+   if((body.action==='feed'&&goal==='feed')||(body.action==='brew'&&goal===body.pill)){
+    setGoal(null);remember(who,'goal','');
+   }
+   if(next.last&&!quiet){
+    say(next.last.text);
+    const line=next.last.affinity?`亲密 +${next.last.affinity}`:gainsText(next.last.gains);
+    if(line)post({type:'pw:say',text:line,hop:true});
+   }
    return next;
-  }catch(e){setError((e as Error).message);say((e as Error).message);return null}finally{sending.current=false;setBusy(false)}
+  }catch(e){
+   uncertain.current=repeatable&&unknown(e)?{intent,body:cmd}:null;
+   const message=unknown(e)?'网络中断，尚未确认结果。请重新点一次原操作核对。':(e as Error).message;
+   if(mounted.current){setError(message);say(message)}
+   return null;
+  }finally{sending.current=false;if(mounted.current)setBusy(false)}
  };
  const go=(to:Go)=>{if(onGo)onGo(to);else onExit()};
 
@@ -166,27 +234,40 @@ export default function PetWorld({actor,onExit,onGo}:Props){
 
  const settle=useRef<(score:number,ms:number,level?:DigLevel)=>void>(()=>{});
  useEffect(()=>{settle.current=(score,ms,level)=>{
-  if(panel?.k!=='game')return;const game=panel.game;
-  setPanel({k:'game',game,stage:'result',score});
-  void send({action:'game',game,score,ms,...(level?{level}:{})},true).then(next=>{if(next?.last)setPanel({k:'game',game,stage:'result',score,ev:next.last})});
+  if(panel?.k!=='game'||!st)return;
+  const {game,practice}=panel;
+  if(practice){
+   const tier=tierOf(game,score,level);
+   setPanel({k:'game',game,stage:'result',practice,score,level,ev:{id:'practice',kind:'game',at:now(),score,game,tier,rewarded:false,
+    text:'本局是练习，没有消耗奖励次数，成绩只在本机显示。'}});
+   return;
+  }
+  if(panel.stage==='result'&&panel.ev)return;
+  setPanel({k:'game',game,stage:'result',score,ms,level});
+  void send({action:'game',game,score,ms,...(level?{level}:{})},true).then(next=>{
+   if(next?.last)setPanel(current=>current?.k==='game'&&current.game===game&&current.stage==='result'?{...current,ev:next.last}:current);
+  });
  }});
  const onDone=useCallback((score:number,ms:number,level?:DigLevel)=>settle.current(score,ms,level),[]);
-
- const close=()=>setPanel(null);
+ const close=()=>{setPanel(null);setError('')};
  if(!st)return <dialog ref={screen} className="pw" aria-label="灵兽世界" onCancel={e=>{e.preventDefault();onExit()}}>
   <div className="pw-wait">{error?<div role="alert"><p>{error}</p><button type="button" className="primary" onClick={()=>void refresh()}>重试</button></div>:<p role="status">正在走进灵兽世界…</p>}
    <button type="button" className="ghost" onClick={onExit}>返回灵宠园</button></div>
  </dialog>;
 
+ const ask=(text:string,body:Record<string,unknown>)=>setPanel({k:'confirm',text,body});
+ const aiming=guide?.stop;
+ const onGoal=!!(aiming&&near&&near.kind===aiming.kind&&near.id===aiming.id);
  const label=labelOf(near);
  const ripe=st.plots.filter(p=>p&&p.ready<=now()).length;
  return <dialog ref={screen} className={'pw'+(portrait&&forced?' pw-forced':'')} aria-label="灵兽世界" onCancel={e=>{e.preventDefault();if(panel)close();else onExit()}}>
-  {!flat&&<iframe ref={frame} className="pw-scene" src="/lingchong/world.html?v=20261216world2" title="灵兽世界 3D 场景"/>}
+  {!flat&&<iframe ref={frame} className="pw-scene" src="/lingchong/world.html?v=20261216world3" title="灵兽世界 3D 场景"/>}
   {flat&&<FlatWorld st={st} now={now()} act={act} labelOf={labelOf}/>}
 
   <header className="pw-top">
    <div className="pw-where"><b>{zone?zones[zone].name:'灵兽世界'}</b><span title="囊中灵兽币">{count(st.balance)} 灵兽币</span>{ripe>0&&<em>{ripe} 块熟了</em>}{st.title&&<i>{st.title}</i>}</div>
    <nav className="pw-tools" aria-label="灵兽世界">
+    {!flat&&<button type="button" className={'pw-nav-goal'+(goal?' tracked':'')} onClick={()=>setPanel({k:'guide'})}>引路</button>}
     <button type="button" onClick={()=>setPanel({k:'map',at:pos.current})}>地图</button>
     <button type="button" onClick={()=>setPanel({k:'bag'})}>背包</button>
     <button type="button" onClick={()=>setPanel({k:'rules'})}>规则</button>
@@ -194,6 +275,12 @@ export default function PetWorld({actor,onExit,onGo}:Props){
     <button type="button" className="pw-leave" onClick={onExit}>离开</button>
    </nav>
   </header>
+  {!flat&&goal&&guide&&!covered&&!hint&&<aside className="pw-tracking" aria-label="当前引路目标">
+   <button type="button" onClick={()=>{if(guide.ready)setPanel({k:guide.ready});else if(onGoal)act(near);else if(!guide.stop)setPanel({k:'guide'});else setPanel({k:'map',at:pos.current})}}>
+    <b>{goalTitle(goal)} · {guide.label}</b><small>{onGoal?'到了，点这里互动':guide.detail}</small>
+   </button>
+   <button className="pw-end-route" type="button" aria-label="停止引路" onClick={()=>track(null)}>×</button>
+  </aside>}
   {toast&&<p className="pw-toast" role="status" key={toast.id}>{toast.text}</p>}
   {hint&&<button type="button" className="pw-hint" onClick={()=>setHint(null)}><b>提示</b>{hint}<small>点一下收起</small></button>}
   {!flat&&<button type="button" className={'pw-act'+(near?' on':'')} disabled={!near||busy} onClick={()=>act(near)} aria-label={near?`互动：${label}`:'互动（走到东西旁边再按）'}>
@@ -203,23 +290,26 @@ export default function PetWorld({actor,onExit,onGo}:Props){
    <div className={'pw-card'+(panel.k==='game'&&panel.stage==='play'?' pw-wide':'')} data-panel={panel.k}>
     {panel.k!=='game'&&panel.k!=='confirm'&&<header className="pw-card-head"><h2>{panelTitle(panel)}</h2><button type="button" className="ghost" onClick={close}>关闭</button></header>}
     {error&&panel.k!=='game'&&<p className="pw-error" role="alert">{error}</p>}
-    {panel.k==='bag'&&<Bag st={st}/>}
-    {panel.k==='shop'&&<Shop st={st} busy={busy} send={send} ask={(text,body)=>setPanel({k:'confirm',text,body})}/>}
-    {panel.k==='alchemy'&&<Alchemy st={st} busy={busy} send={send}/>}
-    {panel.k==='board'&&<Board st={st} now={now()}/>}
+    {panel.k==='bag'&&<Bag st={st} busy={busy} send={send} ask={ask} dye={dye} glow={glow} now={now()}/>}
+    {panel.k==='guide'&&<GuidePicker st={st} active={goal} choose={track} now={now()}/>}
+    {panel.k==='shop'&&<Shop st={st} busy={busy} send={send} ask={ask}/>}
+    {panel.k==='alchemy'&&<Alchemy st={st} busy={busy} send={send} ask={ask} track={flat?undefined:track} now={now()}/>}
+    {panel.k==='board'&&<Board st={st} now={now()} start={flat?undefined:()=>setPanel({k:'guide'})}/>}
     {panel.k==='feed'&&<Feed st={st} busy={busy} send={send}/>}
     {panel.k==='rules'&&<Rules rules={st.rules}/>}
     {panel.k==='edit'&&<EditRules rules={st.rules} busy={busy} onSave={async rules=>{if(await send({action:'rules',rules}))close()}}/>}
-    {panel.k==='map'&&<WorldMap st={st} actor={who} at={panel.at}/>}
+    {panel.k==='map'&&<WorldMap st={st} actor={who} at={panel.at} guide={guide} openGuide={flat?undefined:()=>setPanel({k:'guide'})}/>}
     {panel.k==='plant'&&<Plant st={st} plot={panel.plot} busy={busy} onPlant={async(crop,plots)=>{if(await send({action:'plant',plots,crop}))close()}}/>}
     {panel.k==='plot'&&<PlotInfo st={st} plot={panel.plot} now={now()}/>}
     {panel.k==='mark'&&<MarkCard st={st} id={panel.id} ev={panel.ev}/>}
     {panel.k==='gate'&&<p>{panel.id==='cave'?'洞口被大石头堵着。竹林深处的石壁上还有一个「幽洞洞口」，找到它就能进古洞。':'雾太浓，走不进去。要先拿到一张「雾谷路引」：古洞里的上古矿车里压着一张，灵泉垂钓和古洞挖宝的最高档也有小机会。'}</p>}
-    {panel.k==='confirm'&&<><p className="pw-ask">{panel.text}</p><p className="pw-note">囊中 {count(st.balance)} 灵兽币。</p>
+    {panel.k==='confirm'&&<><p className="pw-ask">{panel.text}</p>{['buy','expand','deco'].includes(String(panel.body.action))&&<p className="pw-note">囊中 {count(st.balance)} 灵兽币。</p>}
      <div className="pw-actions"><button type="button" className="primary" disabled={busy} onClick={async()=>{if(await send(panel.body))close()}}>确认</button><button type="button" className="ghost" onClick={close}>取消</button></div></>}
     {panel.k==='game'&&<GameStage game={panel.game} stage={panel.stage} first={!!who&&!worldHintSeen(who,hintOf(panel.game))} left={Math.max(0,st.rules.gamesPerDay-st.games[panel.game])} perDay={st.rules.gamesPerDay}
-     score={panel.score} ev={panel.ev} error={error} busy={busy} onDone={onDone} onQuit={close} onAgain={()=>setPanel({k:'game',game:panel.game,stage:'start'})}
-     onStart={()=>{if(who)rememberWorldHint(who,hintOf(panel.game));setPanel({k:'game',game:panel.game,stage:'play'})}}/>}
+     score={panel.score} ev={panel.ev} practice={!!panel.practice} pending={!!st.parcels?.[panel.game]} error={error} busy={busy} onDone={onDone} onQuit={close} onBag={()=>setPanel({k:'bag'})}
+     onRetry={panel.stage==='result'&&panel.ms!==undefined?()=>onDone(panel.score??0,panel.ms??0,panel.level):undefined}
+     onAgain={()=>{setError('');setPanel({k:'game',game:panel.game,stage:'start'})}}
+     onStart={practice=>{if(who)rememberWorldHint(who,hintOf(panel.game));setPanel({k:'game',game:panel.game,stage:'play',practice})}}/>}
    </div>
   </div>}
   {intro&&<Intro onClose={()=>{if(who){rememberWorldHint(who,'intro');rememberWorldHint(who,'news-2')}setIntro(false)}}/>}
@@ -233,19 +323,62 @@ export default function PetWorld({actor,onExit,onGo}:Props){
 }
 
 function panelTitle(p:Panel){
- return p.k==='bag'?'背包':p.k==='shop'?'杂货铺':p.k==='alchemy'?'炼丹房':p.k==='board'?'告示板':p.k==='feed'?'喂灵宠':p.k==='rules'?'灵兽世界规则':p.k==='edit'?'宗主：灵兽世界设置':p.k==='map'?'地图':
+ return p.k==='guide'?'灵宠引路':p.k==='bag'?'背包':p.k==='shop'?'杂货铺':p.k==='alchemy'?'炼丹房':p.k==='board'?'告示板':p.k==='feed'?'喂灵宠':p.k==='rules'?'灵兽世界规则':p.k==='edit'?'宗主：灵兽世界设置':p.k==='map'?'地图':
   p.k==='plant'?'种什么':p.k==='plot'?'这块灵田':p.k==='mark'?(marks.find(m=>m.id===p.id)?.name??'地标'):p.k==='gate'?(p.id==='cave'?'古洞':'雾谷'):p.k==='game'?games[p.game].name:'确认';
 }
 type Send=(body:Record<string,unknown>,quiet?:boolean)=>Promise<WorldStatus|null>;
 const bagOf=(st:WorldStatus,k:BagKey)=>st.bag[k]??0;
 const Item=({name,n,rare}:{name:string;n:number;rare?:boolean})=><span className={'pw-item'+(rare?' rare':'')+(n?'':' none')}><b>{name}</b><i>×{n}</i></span>;
 
-/** 背包：世界里的东西只在世界里用，不能卖、不能送；另有探索图录和最近的记录 */
-function Bag({st}:{st:WorldStatus}){
+type Ask=(text:string,body:Record<string,unknown>)=>void;
+type Track=(g:Goal|null)=>void;
+function GuidePicker({st,active,choose,now}:{st:WorldStatus;active:Goal|null;choose:Track;now:number}){
+ return <>
+  <p className="pw-note">选一个目标，让灵宠带路。材料够了会自动指回炼丹房，路上随时可以改主意。</p>
+  <div className="pw-goals">{goals.map(id=>{
+   const g=worldGuide(st,id,now);
+   return <button type="button" key={id} aria-pressed={id===active} onClick={()=>choose(id)}>
+    <b>{goalTitle(id)}</b><span>{g.label}</span><small>{g.detail}</small>
+   </button>;
+  })}</div>
+  {active&&<button type="button" className="ghost" onClick={()=>choose(null)}>停止引路</button>}
+ </>;
+}
+function TimedPills({st,now,ask,busy}:{st:WorldStatus;now:number;ask:Ask;busy:boolean}){
+ return <div className="pw-stored"><h3>储物戒 · 时效丹</h3>
+  {(['regen','raid'] as const).map(k=>{
+   const held=st.potions[k]??0,until=k==='regen'?st.potions.regenUntil:st.potions.raidUntil;
+   const left=until-now,full=left>23*3600000;
+   return <div key={k}><span><b>{pills[k].name} {held}/{st.potions.healMax}</b>
+    <small>{k==='regen'?'自然回血':'首领战伤害'} ×2 · {left>0?'剩余 '+dur(left):'未生效'}</small></span>
+    <button type="button" className="secondary" disabled={busy||!held||full} onClick={()=>ask(`从储物戒服用一颗${pills[k].name}？不花灵兽币，${k==='regen'?'背包灵宠自然回血':'首领战伤害'} ×2，${left>0?'往后再接 1 小时':'生效 1 小时'}。`,{action:'use',pill:k})}>{full?'时长已满':held?'服用一颗':'暂无库存'}</button>
+   </div>;
+  })}
+ </div>;
+}
+function Parcels({st,busy,ask,send}:{st:WorldStatus;busy:boolean;ask:Ask;send:Send}){
+ return <>{gameIds.map(game=>{
+  const parcel=st.parcels?.[game];if(!parcel)return null;
+  const items=Object.entries(parcel.items) as [BagKey,number][];
+  const remaining=Object.fromEntries(items.filter(([k,n])=>n+bagOf(st,k)>bagCap).map(([k,n])=>[k,n+bagOf(st,k)-bagCap]));
+  const body={action:'claim',game,parcel:parcel.id};
+  return <section className="pw-parcel" key={game}>
+   <b>{games[game].name} · 暂存</b><span>{gainsText(parcel.items)}</span>
+   <div className="pw-actions"><button type="button" className="primary" disabled={busy||items.every(([k])=>bagOf(st,k)>=bagCap)} onClick={()=>void send(body)}>领取能放下的</button>
+    {!!Object.keys(remaining).length&&<button type="button" className="ghost" disabled={busy} onClick={()=>ask(`放得下的会收进背包。确认放弃剩余的 ${gainsText(remaining)}？放弃后无法取回。`,{...body,release:true})}>处理满出的部分</button>}</div>
+  </section>;
+ })}</>;
+}
+
+/** 背包里可以处理暂存、服用储物戒里的丹药。七彩蝶粉只解锁本机外观。 */
+function Bag({st,busy,ask,send,glow,dye,now}:{st:WorldStatus;busy:boolean;ask:Ask;send:Send;glow:boolean;dye:()=>void;now:number}){
  const [tab,setTab]=useState<'bag'|'marks'|'log'>('bag');
  return <>
   <div className="pw-tabs" role="tablist">{([['bag','背包'],['marks',`探索图录 ${st.marks.length}/${marks.length}`],['log','记录']] as const).map(([k,name])=><button type="button" role="tab" key={k} aria-selected={tab===k} onClick={()=>setTab(k)}>{name}</button>)}</div>
   {tab==='bag'&&<>
+   <Parcels st={st} busy={busy} ask={ask} send={send}/>
+   <TimedPills st={st} busy={busy} now={now} ask={ask}/>
+   {!!st.bag.rainbow&&<button type="button" className="secondary pw-glow" aria-pressed={glow} onClick={dye}>{glow?'收起':'开启'}蝶光伴行 · 不消耗七彩蝶粉</button>}
    <h3>种子</h3><div className="pw-items">{cropIds.map(c=><Item key={c} name={crops[c].name+'种子'} n={bagOf(st,seedKey(c))} rare={crops[c].rare}/>)}</div>
    <h3>灵田果（喂灵宠）</h3><div className="pw-items">{cropIds.filter(c=>crops[c].kind==='fruit').map(c=><Item key={c} name={crops[c].name} n={bagOf(st,c)} rare={crops[c].rare}/>)}</div>
    <h3>药草和材料（炼丹）</h3><div className="pw-items">{cropIds.filter(c=>crops[c].kind==='herb').map(c=><Item key={c} name={crops[c].name} n={bagOf(st,c)} rare={crops[c].rare}/>)}{materialIds.map(m=><Item key={m} name={materials[m].name} n={bagOf(st,m)} rare={materials[m].rare}/>)}</div>
@@ -289,27 +422,47 @@ function Shop({st,busy,send,ask}:{st:WorldStatus;busy:boolean;send:Send;ask:(tex
  </>;
 }
 
-/** 炼丹房：配方写在墙上，炼一次马上出一颗，放进灵宠园原来的位置 */
-function Alchemy({st,busy,send}:{st:WorldStatus;busy:boolean;send:Send}){
- const p=st.potions,stock=(k:PillId)=>k==='heal'?`储物戒里 ${p.heal}/${p.healMax}`:k==='revive'?`储物戒里 ${p.revive}/${p.healMax}`:k==='wisdom'?`储物戒里 ${p.wisdom}/${p.wisdomMax}`:(k==='regen'?p.regenUntil:p.raidUntil)>st.now?`生效中，还有 ${dur((k==='regen'?p.regenUntil:p.raidUntil)-st.now)}`:'现在没在生效';
+/** 在已有的余量中批量炼制。一次确认扣一批材料，五种都先入储物戒。 */
+function Alchemy({st,busy,send,ask,track,now}:{st:WorldStatus;busy:boolean;send:Send;ask:Ask;track?:Track;now:number}){
+ const [amounts,setAmounts]=useState<Partial<Record<PillId,number>>>({});
+ const p=st.potions;
  return <>
-  <p className="pw-note">每种每周有上限，马德里时间周一零点重置（还有 {dur(st.weekResetAt-st.now)}）。灵宠园里存满了就不能炼。</p>
-  <ul className="pw-pills">{pillIds.map(k=>{const info=pills[k],left=Math.max(0,st.rules.brew[k]-st.brewed[k]),lack=(Object.entries(info.recipe) as [BagKey,number][]).some(([i,n])=>bagOf(st,i)<n);
+  <p className="pw-note">五种丹都能批炼入戒。回元丹、伏魔丹要服用后才生效。周一零点重置次数，剩余 {dur(st.weekResetAt-now)}。</p>
+  <ul className="pw-pills">{pillIds.map(k=>{
+   const info=pills[k],left=Math.max(0,st.rules.brew[k]-st.brewed[k]),room=roomFor(st,k),limit=batchLimit(st,k);
+   const stock=p[k]??0,max=stock+room;
+   const n=Math.max(1,Math.min(limit,amounts[k]??1)),ingredients=Object.entries(info.recipe) as [BagKey,number][];
+   const change=(value:number)=>setAmounts(old=>({...old,[k]:Math.max(1,Math.min(limit,value))}));
+   const brew=()=>{
+    if(n===1){void send({action:'brew',pill:k,count:1});return}
+    const cost=ingredients.map(([i,num])=>itemName(i)+' ×'+num*n).join('、');
+    ask(`消耗${cost}，炼 ${n} 颗${info.name}存入储物戒？这周还可炼 ${left-n} 颗。`,{action:'brew',pill:k,count:n});
+   };
    return <li key={k}><div><b>{info.name}</b><small>{info.use}</small>
-    <p className="pw-recipe">{(Object.entries(info.recipe) as [BagKey,number][]).map(([i,n])=><span key={i} className={bagOf(st,i)<n?'lack':''}>{itemName(i)} {bagOf(st,i)}/{n}</span>)}</p>
-    <small>这周还能炼 {left} 颗 · {stock(k)}</small></div>
-    <button type="button" className="primary" disabled={busy||lack||left<1} onClick={()=>void send({action:'brew',pill:k})}>{left<1?'这周炼完了':lack?'材料不够':`炼一颗${info.name}`}</button></li>})}</ul>
+    <p className="pw-recipe">{ingredients.map(([i,num])=><span key={i} className={bagOf(st,i)<num*n?'lack':''}>{itemName(i)} {bagOf(st,i)}/{num*n}</span>)}</p>
+    <small>本周剩 {left} 颗 · 储物戒 {stock}/{max}</small></div>
+    <div className="pw-brew-controls">
+     {limit>1&&<div className="pw-stepper"><button type="button" aria-label={'少炼一颗'+info.name} disabled={busy||n===1} onClick={()=>change(n-1)}>−</button>
+      <b>{n}</b><button type="button" aria-label={'多炼一颗'+info.name} disabled={busy||n>=limit} onClick={()=>change(n+1)}>＋</button>
+      <button type="button" aria-label={'炼制上限'+info.name} disabled={busy||n===limit} onClick={()=>change(limit)}>最多</button></div>}
+     {track&&room>0&&left>0&&!limit?<button type="button" className="secondary" disabled={busy} onClick={()=>track(k)}>去找材料</button>:
+      <button type="button" className="primary" disabled={busy||!limit} onClick={brew}>{!left?'这周炼完了':!room?'储物戒已满':!limit?'材料不够':n===1?`炼一颗${info.name}`:`炼 ${n} 颗入戒`}</button>}
+    </div>
+   </li>;
+  })}</ul>
+  <TimedPills st={st} now={now} ask={ask} busy={busy}/>
  </>;
 }
 
 /** 告示板：今天的采集点有几个、小游戏还剩几次有奖励 */
-function Board({st,now}:{st:WorldStatus;now:number}){
+function Board({st,now,start}:{st:WorldStatus;now:number;start?:()=>void}){
  const left=st.forage.filter(f=>!f.taken),byZone=zoneIds.map(z=>[z,left.filter(f=>f.zone===z).length] as const).filter(([,n])=>n>0);
  return <>
   <h3>今天的采集点</h3>
   <p>{left.length?<>还有 <b>{left.length}</b> 个没采：{byZone.map(([z,n])=>`${zones[z].name} ${n} 个`).join('、')}。</>:'今天的采集点都采完了。'}{!st.zones.includes('mist')&&' 雾谷里每天还有 2 个更好的，要先拿到雾谷路引。'}</p>
   <h3>小游戏</h3>
-  <ul className="pw-board">{gameIds.map(g=><li key={g}><b>{games[g].name}</b><span>{zones[games[g].zone].name}</span><i>{g==='dig'&&!st.zones.includes('cave')?'还没找到洞口':`今天还有 ${Math.max(0,st.rules.gamesPerDay-st.games[g])} 次有奖励`}</i></li>)}</ul>
+  <ul className="pw-board">{gameIds.map(g=><li key={g}><b>{games[g].name}</b><span>{zones[games[g].zone].name}</span><i>{st.parcels?.[g]?'背包有暂存，先去领':g==='dig'&&!st.zones.includes('cave')?'还没找到洞口':`今天还有 ${Math.max(0,st.rules.gamesPerDay-st.games[g])} 次有奖励`}</i></li>)}</ul>
+  {start&&<button type="button" className="secondary" onClick={start}>选个目标，让灵宠带路</button>}
   <p className="pw-note">采集点和小游戏次数每天马德里时间零点换新（还有 {dur(st.resetAt-now)}）。</p>
  </>;
 }
@@ -323,12 +476,12 @@ function Feed({st,busy,send}:{st:WorldStatus;busy:boolean;send:Send}){
   <label className="pw-follow">跟着你的灵宠
    <select aria-label="换一只灵宠跟着" value={pet.id} disabled={busy||st.pets.length<2} onChange={e=>void send({action:'pet',petId:e.target.value})}>
     {st.pets.map(x=><option key={x.id} value={x.id}>{x.name} · {x.elements.join('')}系 · Lv.{x.level}</option>)}</select></label>
-  <p className="pw-note">{pet.name}今天吃了 {pet.fed}/{limit} 个灵田果。自己五行的果子亲密 ×{favourite}，同心果不分五行。{pet.capped&&' 它已到普通培养上限 Lv.25，再喂不加亲密。'}</p>
-  <ul className="pw-feed">{fruits.map(c=>{const have=bagOf(st,c),each=fruitAffinity(c,pet.elements),fav=each>crops[c].affinity!;
+  <p className="pw-note">{pet.name}今天吃了 {pet.fed}/{limit} 个灵田果。自己五行的果子亲密 ×{favourite}，达到上限后保留多余的果子。{pet.capped&&' 它已到普通培养上限 Lv.25，再喂不加亲密。'}</p>
+  <ul className="pw-feed">{fruits.map(c=>{const have=bagOf(st,c),each=fruitAffinity(c,pet.elements),fav=each>crops[c].affinity!,useful=feedLimit(st,c);
    return <li key={c} className={fav?'fav':''}><b>{crops[c].name}</b><small>{crops[c].element?crops[c].element+'系':'不分五行'} · 亲密 +{each}{fav&&' · 爱吃'}</small><i>有 {have}</i>
     <button type="button" className="primary" disabled={busy||!have||left<1||pet.capped} onClick={()=>void send({action:'feed',petId:pet.id,crop:c,count:1})}>喂 1 个</button>
     {/* 一次喂够：一个请求顶好几次，宗门主数据只写一回 */}
-    {Math.min(have,left)>1&&!pet.capped&&<button type="button" className="secondary" disabled={busy} onClick={()=>void send({action:'feed',petId:pet.id,crop:c,count:Math.min(have,left)})}>喂 {Math.min(have,left)} 个</button>}</li>})}</ul>
+    {useful>1&&!pet.capped&&<button type="button" className="secondary" disabled={busy} onClick={()=>void send({action:'feed',petId:pet.id,crop:c,count:useful})}>喂 {useful} 个</button>}</li>})}</ul>
   {left<1&&<p className="pw-note">今天喂满了，明天再来。</p>}
  </>;
 }
@@ -359,7 +512,7 @@ function MarkCard({st,id,ev}:{st:WorldStatus;id:string;ev?:WorldEvent}){
 }
 
 /** 地图：没去过的地方是灰的，只记在这台设备上（场景写进 localStorage，这里读出来画） */
-function WorldMap({st,actor,at}:{st:WorldStatus;actor:string;at:{x:number;y:number}|null}){
+function WorldMap({st,actor,at,guide,openGuide}:{st:WorldStatus;actor:string;at:{x:number;y:number}|null;guide:Guide|null;openGuide?:()=>void}){
  const [fog]=useState(()=>{try{const raw=atob(localStorage.getItem('yulin-world-fog-2:'+actor)??'');return raw.length===mapSize.w*mapSize.h/8?raw:''}catch{return ''}});
  const seenAt=(x:number,y:number)=>{const i=y*mapSize.w+x;return !!fog&&(fog.charCodeAt(i>>3)>>(i&7)&1)===1};
  const grey:ReactNode[]=[];
@@ -375,15 +528,23 @@ function WorldMap({st,actor,at}:{st:WorldStatus;actor:string;at:{x:number;y:numb
    {marks.filter(m=>st.marks.includes(m.id)).map(m=><circle key={m.id} cx={m.x} cy={m.y} r={.6} fill="#d9a63c"/>)}
    {st.forage.filter(f=>!f.taken).map(f=><circle key={f.id} cx={f.x} cy={f.y} r={.55} fill="#2fd0a0" stroke="#fff" strokeWidth={.15}/>)}
    <g className="pw-map-fog">{grey}</g>
-   {zoneIds.map(z=><text key={z} x={(zones[z].x0+zones[z].x1)/2} y={(zones[z].y0+zones[z].y1)/2+.7} textAnchor="middle">{zones[z].locked&&!st.zones.includes(z as 'cave'|'mist')?'？':zones[z].name}</text>)}
+   {zoneIds.map(z=>{
+    const a=zones[z],x=(a.x0+a.x1)/2,y=(a.y0+a.y1)/2;
+    const overlap=[at,guide?.stop].some(p=>p&&Math.abs(p.x-x)<5.5&&Math.abs(p.y-y)<2.36);
+    return <text key={z} x={x} y={overlap?a.y0+2:y+.7} textAnchor="middle">{a.locked&&!st.zones.includes(z as 'cave'|'mist')?'？':a.name}</text>;
+   })}
+   {guide?.stop&&<g className="pw-spot"><circle cx={guide.stop.x} cy={guide.stop.y} r={1.44} stroke="#813e16" strokeWidth={.24} fill="#ffda68"/><circle cx={guide.stop.x} cy={guide.stop.y} r={.49} fill="#803019"/></g>}
    {at&&<circle cx={at.x} cy={at.y} r={.9} fill="#e2553a" stroke="#fff" strokeWidth={.25}/>}
   </svg>
-  <p className="pw-note">红点是你，绿点是今天还没采的采集点，金点是找到的地标。灰的是还没去过的地方，只记在这台设备上。</p>
+  {openGuide&&<div className="pw-map-guide"><span>{guide?<><b>{guide.label}</b> · {guide.detail}</>:'选一个目标，让灵宠带路。'}</span><button type="button" className="secondary" onClick={openGuide}>{guide?'换个目标':'灵宠引路'}</button></div>}
+  <p className="pw-note">红点是你，金环是目标，绿点是今天还没采的采集点，金点是找到的地标。灰的是还没去过的地方，只记在这台设备上。</p>
  </>;
 }
 
 function Rules({rules}:{rules:WorldRules}){
  return <div className="pw-rules">
+  <h3>灵宠引路</h3>
+  <p>在地图上选目标，跟随金色指引走，找到目标后按互动。七彩蝶粉可在背包开启蝶光伴行，只改变外观。</p>
   <h3>三条底线</h3>
   <ul>
    <li>世界里不产灵兽币：种田、采集、探索、小游戏都只出物品，这些物品不能卖，也不能送人。</li>
@@ -404,15 +565,15 @@ function Rules({rules}:{rules:WorldRules}){
    <li>每只灵宠每天最多吃 {rules.fedPerDay} 个灵田果（同心果也算），和摸摸、喂灵果、蟠桃分开计；照样受 Lv.25 的普通培养上限。</li></ul>
   <h3>炼丹房</h3>
   <ul>{pillIds.map(k=><li key={k}><b>{pills[k].name}</b>：{(Object.entries(pills[k].recipe) as [string,number][]).map(([i,n])=>`${itemName(i)} ×${n}`).join(' + ')}；每周最多 {rules.brew[k]} 颗。{pills[k].use}。</li>)}
-   <li>每周按马德里时间周一零点重置。灵宠园里存满了不能炼。</li></ul>
+   <li>每周按马德里时间周一零点重置。五种丹都可批炼，放入储物戒后按需服用，存满了不能炼。</li></ul>
   <h3>小游戏</h3>
   <ul>{gameIds.map(g=><li key={g}><b>{games[g].name}</b>（{zones[games[g].zone].name}）：{games[g].how}</li>)}
    <li>古洞挖宝有三种洞：{digLevelIds.map(id=>`${digLevels[id].name} ${digLevels[id].cols}×${digLevels[id].rows}、${digLevels[id].traps} 处塌方`).join('；')}。洞越深奖励越好，最高档要在深洞或秘洞里才拿得到。</li>
-   <li>每个小游戏每天前 {rules.gamesPerDay} 次有奖励，之后还能玩但不给东西。玩完才结算，奖励由服务器按分数档随机。</li></ul>
+   <li>每个小游戏每天前 {rules.gamesPerDay} 次有奖励，正式局未达第一档也会扣一次。练习不扣次数，不上传成绩。满出的奖品会暂存到背包，每种游戏可暂存一份，领取后再打正式局。</li></ul>
   <h3>探索</h3>
   <ul><li>一共 {marks.length} 处地标，第一次找到有一次性奖励，记进背包里的「探索图录」；全部找到得称号「{explorerTitle}」（只是名字）。</li>
    <li>古洞要先在竹林深处找到洞口；雾谷要一张雾谷路引（古洞里能找到，灵泉垂钓和古洞挖宝的最高档也有小机会）。</li>
-   <li>每天马德里时间零点换一批采集点，全世界 {foragePerDay} 个，雾谷那 2 个最好；每个点每天采一次。</li></ul>
+   <li>每天马德里时间零点换一批采集点，全世界 {foragePerDay} 个，雾谷那 2 个最好；每个点每天采一次。背包放不下的采集物会留在原处，到当天结束前都能取回。</li></ul>
   <h3>摆件</h3>
   <ul><li>{decoIds.map(d=>`${decos[d].name} ${rules.deco[d]}`).join('、')} 灵兽币。每种只能买一个，摆在自家灵田边，可以收起来再摆。</li></ul>
  </div>;

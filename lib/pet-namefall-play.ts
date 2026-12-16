@@ -10,7 +10,6 @@ const encounters={stele:'wax',knots:'drum',ferry:'mirage',surge:'hound',escort:'
 /** Register only published, server-validated graphs. An unknown volume is never payable. */
 const volume={...firstStoryVolume,start:namefallStart};
 const inputSchema=z.union([storyInput,z.object({type:z.literal('claimLegacy'),rev:z.number().int().nonnegative().safe()}).strict(),z.object({type:z.literal('restart'),rev:z.number().int().nonnegative().safe()}).strict()]);
-export type NamefallInput=z.infer<typeof inputSchema>;
 const graph:Record<string,StoryNode>=Object.fromEntries(Object.entries(namefallNodes).map(([id,node])=>[id,{
  chapter:node.chapter,title:node.title,lines:node.lines.map(line=>line.text),next:node.next,choices:node.choices,
  ...(node.fight?{fight:encounters[node.fight]}:{})
@@ -68,4 +67,3 @@ export async function namefallWrite(userId:string,input:unknown){
  if(!updated)throw mismatch();
  return view(userId,{...row,state});
 }
-export type NamefallView=Awaited<ReturnType<typeof view>>;

@@ -8,9 +8,6 @@
 .pet-story nav li{line-height:1.3;min-width:0;font-size:.85rem;padding:.38rem .25rem;border-bottom:2px solid transparent;overflow-wrap:anywhere}
 .pet-story nav .active{border-color:currentColor;font-weight:700}
 .pet-story nav .passed span{font-weight:700}
-.story-paper{padding:.85rem .65rem;background:color-mix(in srgb,currentColor 5%,transparent);border-radius:.7rem;overflow-wrap:anywhere}
-.story-paper>p{margin:.65rem 0 1rem}
-.story-paper h3:focus{outline:none}
 .story-actions{display:grid;gap:.45rem;margin-top:.85rem}
 .story-actions button{text-align:left;white-space:normal;min-height:44px;padding:.55rem .7rem;line-height:1.4;overflow-wrap:anywhere}
 .story-actions button small{display:block;font-weight:normal;margin-top:.18rem}
@@ -43,11 +40,9 @@
 .story-scenery figcaption{position:absolute;inset:auto auto .5rem .5rem;max-width:calc(100% - 1rem);
  background:#101c29ed;color:#fff4db;padding:.18rem .62rem;border-radius:.32rem;font-size:.76rem;line-height:1.55;letter-spacing:.055em}
 .story-scenery-battle{max-height:8rem}
-.story-cast{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:.45rem;margin:0 0 .85rem}
-.story-cast li,.story-dialogue header{display:flex;align-items:center;gap:.42rem;min-width:0}
-.story-cast li{padding:.24rem .48rem .24rem .25rem;border-radius:.45rem;background:color-mix(in srgb,currentColor 8%,transparent)}
-.story-cast b,.story-dialogue b{display:block;font-size:.88rem;line-height:1.2}
-.story-cast small,.story-dialogue small{display:block;font-size:.7rem;line-height:1.55}
+.story-dialogue header{display:flex;align-items:center;gap:.42rem;min-width:0}
+.story-dialogue b{display:block;font-size:.88rem;line-height:1.2}
+.story-dialogue small{display:block;font-size:.7rem;line-height:1.55}
 .story-portrait{position:relative;isolation:isolate;display:grid;place-items:center;flex:none;width:2.05rem;height:2.05rem;border-radius:.38rem;
  overflow:hidden;background:#24504f;color:#fff4db;font-size:.9rem;font-weight:700}
 .story-portrait-cen{background:#674237}
@@ -61,7 +56,6 @@
 .story-dialogue p{margin:.45rem 0 0}
 .story-action-label{font-size:.77rem;letter-spacing:.045em;margin-bottom:.1rem}
 .story-frame{margin:0 0 .26rem;scroll-margin-block-start:4.15rem}
-.story-paper h3{scroll-margin-block-start:4.15rem}
 .story-scene-person{display:block;position:absolute;right:5%;bottom:0;height:74%;max-width:48%;object-fit:contain;object-position:bottom right;filter:drop-shadow(0 .22rem .32rem #15233590)}
 .story-chapters{margin:.14rem 0 .3rem;font-size:.83rem}
 .story-chapters summary{cursor:pointer;min-height:44px;box-sizing:border-box;padding:.54rem .52rem;font-weight:650;line-height:1.55;border-bottom:1px solid color-mix(in srgb,currentColor 22%,transparent)}
@@ -70,7 +64,7 @@
 .story-chapters nav ol{margin:.18rem 0 .45rem}
 @media(min-width:640px) and (max-height:540px) and (orientation:landscape){
  .pet-story{padding-block:.35rem}
- .story-frame,.story-paper h3{scroll-margin-block-start:.5rem}
+ .story-frame{scroll-margin-block-start:.5rem}
  .pet-story>header{padding:.25rem .6rem .45rem}
  .pet-story>header h2{margin:.15rem 0 .25rem;font-size:1.26rem}
  .pet-story>header p{margin:0;font-size:.86rem}

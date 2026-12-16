@@ -15,10 +15,13 @@ export function limitsOf(s:Pick<State,'settings'>):BattleLimits{
 export const hpRate=(s:Pick<State,'settings'>)=>hourShare(limitsOf(s));
 /** Games its owner began while this pet was the one carried; not while it was away in 羁押. */
 export function companionGames(pet:PetRecord,carry:readonly PetCarry[]|undefined,games:readonly RatedGame[]){
- const list=[...(carry??[])].sort((a,b)=>a.at-b.at);
+ // 大部分灵蛋从未携带，不必为每一颗复制、排序全部携带历史。
+ if(!games.length||!carry?.some(c=>c.petId===pet.id&&c.from===undefined))return 0;
+ const list=[...carry].sort((a,b)=>a.at-b.at);
  const spans=list.flatMap((c,i)=>c.petId===pet.id&&c.from===undefined?[[c.at,list[i+1]?.at??Infinity] as const]:[]);
- if(!spans.length)return 0;
- return games.filter(g=>spans.some(([from,to])=>g.start>=from&&g.start<to)&&!activeCapture(pet,g.start)).length;
+ let played=0;
+ for(const g of games)if(spans.some(([from,to])=>g.start>=from&&g.start<to)&&!activeCapture(pet,g.start))played++;
+ return played;
 }
 export const petStage=(pet:PetRecord):PetStage=>pet.ascendedAt?'ascend':pet.grownAt?'adult':pet.hatchedAt?'baby':'egg';
 export const fightStage=(pet:PetRecord):FightStage|undefined=>{const st=petStage(pet);return st==='egg'?undefined:st};

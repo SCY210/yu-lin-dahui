@@ -12,8 +12,8 @@ import {petSlots} from './pet-storage';
 import {carriedOwnPet,holding} from './pets';
 import {appendPetLedger,petCoinBalance} from './treasure-ledger';
 import {fail,type Player,type State} from './types';
-import {bagCap,crops,decos,explorerTitle,forageOf,fruitAffinity,digLevels,gainsText,gameIds,games,itemName,logKeep,marks,pillIds,pills,plotsMax,plotsStart,seedKey,tierNames,tierOf,waterCut,worldRulesOf,
- type BagKey,type CropId,type DecoId,type DigLevel,type GameId,type PillId,type Plot,type WorldEvent,type WorldPet,type WorldRecord,type WorldRules,type WorldStatus} from './pet-world';
+import {bagCap,crops,decos,digLevels,explorerTitle,forageOf,fruitAffinity,gainsText,gameIds,games,itemName,logKeep,marks,pillIds,pills,plotsMax,plotsStart,seedKey,tierNames,tierOf,waterCut,worldRulesOf,
+ type BagKey,type CropId,type DecoId,type DigLevel,type GameId,type PillId,type Plot,type WorldEvent,type WorldPet,type WorldRecord,type WorldRules,type WorldStatus,type WorldStep,type WorldItems} from './pet-world';
 
 type Random=()=>number;
 export type WorldClock={day:string;week:number;now:number;resetAt:number;weekResetAt:number};
@@ -27,13 +27,13 @@ export function currentWorld(rec:WorldRecord,clock:Pick<WorldClock,'day'|'week'>
  if(rec.brew.week!==clock.week)next={...next,brew:{week:clock.week,n:{}}};
  return next;
 }
-const logged=(rec:WorldRecord,ev:WorldEvent):WorldRecord=>({...rec,log:[ev,...rec.log].slice(0,logKeep)});
+const logged=(rec:WorldRecord,ev:WorldEvent):WorldRecord=>({...rec,seq:(rec.seq??0)+1,log:[ev,...rec.log].slice(0,logKeep)});
 const have=(rec:WorldRecord,k:BagKey)=>rec.bag[k]??0;
-/** 往背包里放：每种最多 99 个，多的不要。返回真正放进去的。 */
+/** 往背包里放：每种最多 99 个，返回实际放入和剩余的数量。 */
 function put(bag:WorldRecord['bag'],gains:Partial<Record<BagKey,number>>){
- const next={...bag},got:Record<string,number>={};
- for(const [k,n] of Object.entries(gains) as [BagKey,number][]){const add=Math.max(0,Math.min(n,bagCap-(next[k]??0)));if(add){next[k]=(next[k]??0)+add;got[k]=add}}
- return {bag:next,got};
+ const next={...bag},got:Record<string,number>={},left:WorldItems={};
+ for(const [k,n] of Object.entries(gains) as [BagKey,number][]){const add=Math.max(0,Math.min(n,bagCap-(next[k]??0)));if(add<n)left[k]=n-add;if(add){next[k]=(next[k]??0)+add;got[k]=add}}
+ return {bag:next,got,left};
 }
 function take(bag:WorldRecord['bag'],k:BagKey,n:number){const next={...bag},left=(next[k]??0)-n;if(left>0)next[k]=left;else delete next[k];return next}
 const distinct=(plots:number[])=>[...new Set(plots)];
@@ -42,19 +42,32 @@ const distinct=(plots:number[])=>[...new Set(plots)];
 /** 能带进世界的：背包里已破壳、没被羁押的灵宠，按等级从高到低 */
 export function worldPets(p:Player,now:number){return petSlots(p.pets).bag.filter(x=>fightStage(x)&&!activeCapture(x,now)).sort((a,b)=>petLevelOf(b)-petLevelOf(a))}
 export function followPet(p:Player,rec:WorldRecord,now:number){
- const all=worldPets(p,now);return all.find(x=>x.id===rec.petId)??all.find(x=>x.id===carriedOwnPet(p.pets,now)?.id)??all[0];
+ return pickPet(p,rec,now,worldPets(p,now));
+}
+function pickPet(p:Player,rec:WorldRecord,now:number,all:PetRecord[]){
+ const chosen=all.find(x=>x.id===rec.petId);if(chosen)return chosen;
+ const carried=carriedOwnPet(p.pets,now)?.id;
+ return all.find(x=>x.id===carried)??all[0];
 }
 const petName=(x:PetRecord)=>x.name??petInfo(x.kind)?.name??'灵宠';
 const petElements=(kind:PetKind):string[]=>kind==='arceus'?['全']:elementsOf(kind);
 
+export const worldBasis=(revision:number,rec:WorldRecord,clock:WorldClock)=>revision+'.'+(rec.seq??0)+'.'+clock.day;
+export function worldStep(playerId:string,revision:number,rules:WorldRules,rec:WorldRecord,clock:WorldClock):WorldStep{
+ const taken=new Set(rec.forage.ids);
+ return {basis:worldBasis(revision,rec,clock),day:clock.day,now:clock.now,resetAt:clock.resetAt,weekResetAt:clock.weekResetAt,rules,
+  plots:rec.plots,bag:rec.bag,parcels:rec.parcels??{},zones:rec.zones,marks:rec.marks,...(rec.marks.length>=marks.length?{title:explorerTitle}:{}),
+  forage:forageOf(clock.day,playerId).filter(f=>f.zone!=='mist'||rec.zones.includes('mist')).map(f=>({...f,taken:taken.has(f.id),held:rec.forage.held?.[f.id]})),
+  games:Object.fromEntries(gameIds.map(g=>[g,rec.games.n[g]??0])) as Record<GameId,number>,brewed:Object.fromEntries(pillIds.map(k=>[k,rec.brew.n[k]??0])) as Record<PillId,number>,deco:rec.deco};
+}
 export function worldStatus(s:State,p:Player,rec:WorldRecord,clock:WorldClock,last?:WorldEvent,canEdit?:boolean):WorldStatus{
- const rules=worldRulesOf(s),h=p.pets,mine=followPet(p,rec,clock.now),taken=new Set(rec.forage.ids);
- const pets:WorldPet[]=worldPets(p,clock.now).map(x=>({id:x.id,kind:x.kind,stage:fightStage(x)!,name:petName(x),level:petLevelOf(x),elements:petElements(x.kind),fed:rec.fed.n[x.id]??0,capped:affinityRemaining(petAffinityOf(x),x.kind)<=0}));
- return {day:clock.day,now:clock.now,resetAt:clock.resetAt,weekResetAt:clock.weekResetAt,rules,...(canEdit?{canEdit:true as const}:{}),balance:petCoinBalance(s,p.id),
-  plots:rec.plots,bag:rec.bag,zones:rec.zones,marks:rec.marks,...(rec.marks.length>=marks.length?{title:explorerTitle}:{}),
-  forage:forageOf(clock.day,p.id).filter(f=>f.zone!=='mist'||rec.zones.includes('mist')).map(f=>({...f,taken:taken.has(f.id)})),
-  games:Object.fromEntries(gameIds.map(g=>[g,rec.games.n[g]??0])) as Record<GameId,number>,brewed:Object.fromEntries(pillIds.map(k=>[k,rec.brew.n[k]??0])) as Record<PillId,number>,deco:rec.deco,
-  potions:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0,wisdom:h?.potions?.wisdom??0,healMax:potionHoldLimit,wisdomMax:wisdomHoldLimit,regenUntil:buffUntil(h?.buffs?.regen,clock.now),raidUntil:buffUntil(h?.buffs?.raid,clock.now)},
+ const h=p.pets,all=worldPets(p,clock.now),mine=pickPet(p,rec,clock.now,all);
+ const pets:WorldPet[]=all.map(x=>{
+  const remaining=affinityRemaining(petAffinityOf(x),x.kind);
+  return {id:x.id,kind:x.kind,stage:fightStage(x)!,name:petName(x),level:petLevelOf(x),elements:petElements(x.kind),fed:rec.fed.n[x.id]??0,capped:remaining<=0,remaining};
+ });
+ return {...worldStep(p.id,s.revision,worldRulesOf(s),rec,clock),...(canEdit?{canEdit:true as const}:{}),balance:petCoinBalance(s,p.id),
+  potions:{heal:h?.potions?.heal??0,revive:h?.potions?.revive??0,wisdom:h?.potions?.wisdom??0,regen:h?.potions?.regen??0,raid:h?.potions?.raid??0,healMax:potionHoldLimit,wisdomMax:wisdomHoldLimit,regenUntil:buffUntil(h?.buffs?.regen,clock.now),raidUntil:buffUntil(h?.buffs?.raid,clock.now)},
   ...(mine?{petId:mine.id}:{}),pets,log:rec.log,...(last?{last}:{})};
 }
 
@@ -98,22 +111,33 @@ export function worldForage(rec:WorldRecord,playerId:string,spot:string,id:strin
  if(!f)fail('这个采集点今天不在这里了');
  if(f.zone==='mist'&&!rec.zones.includes('mist'))fail('还没拿到雾谷路引，进不了雾谷');
  if(rec.forage.ids.includes(f.id))fail('这个采集点今天已经采过了，明天再来');
- const gains:Partial<Record<BagKey,number>>=
+ const gains:WorldItems=rec.forage.held?.[spot]??(
   f.zone==='mist'?(random()<.4?{[rareSeed(random)]:1,huanhun:1}:{huanhun:2,chizhi:1}):
   f.zone==='bamboo'?(random()<.6?{chizhi:between(random,1,2)}:{huanhun:1}):
   f.zone==='flower'?{wudao:between(random,1,2)}:
   f.zone==='spring'?{[seedKey(pick(random,['bibo','huanhun'] as const))]:between(random,1,2)}:
-  {[seedKey(pick(random,['zhuyan','qinglan','jinsui','zidian','chizhi','wudao'] as const))]:between(random,1,2)};
- const {bag,got}=put(rec.bag,gains);
- const ev:WorldEvent={id,at:clock.now,kind:'forage',text:Object.keys(got).length?`采到 ${gainsText(got)}。`:'采到的东西背包放不下了。',gains:got};
- return {rec:logged({...rec,bag,forage:{...rec.forage,ids:[...rec.forage.ids,f.id]}},ev),ev};
+  {[seedKey(pick(random,['zhuyan','qinglan','jinsui','zidian','chizhi','wudao'] as const))]:between(random,1,2)});
+ const {bag,got,left}=put(rec.bag,gains),held={...rec.forage.held};
+ if(Object.keys(left).length){
+  // 按采集点记住本次完整结果。留到零点，不扣点，也不能靠反复点击换掉落。
+  const text=`背包放不下，${gainsText(gains)} 留在原处。今天腾出位置后再来采。`;
+  if(held[spot])fail(text);
+  held[spot]=gains;
+  const ev:WorldEvent={id,at:clock.now,kind:'forage',text};
+  return {rec:logged({...rec,forage:{...rec.forage,held}},ev),ev};
+ }
+ delete held[spot];
+ const ev:WorldEvent={id,at:clock.now,kind:'forage',text:`采到 ${gainsText(got)}。`,gains:got};
+ return {rec:logged({...rec,bag,forage:{day:clock.day,ids:[...rec.forage.ids,f.id],...(Object.keys(held).length?{held}:{})}},ev),ev};
 }
 /** 地标：第一次点开拿一次性奖励，记进探索图录；洞口打开古洞，矿车里的路引打开雾谷 */
 export function worldMark(rec:WorldRecord,markId:string,id:string,now:number):{rec:WorldRecord;ev:WorldEvent}{
  const m=marks.find(x=>x.id===markId);if(!m)fail('没有这处地标');
  if((m.zone==='cave'||m.zone==='mist')&&!rec.zones.includes(m.zone))fail(m.zone==='cave'?'还没找到古洞的洞口':'还没拿到雾谷路引，进不了雾谷');
  if(rec.marks.includes(m.id))fail('这处地标已经记进探索图录了');
- const {bag,got}=put(rec.bag,m.gain??{}),found=[...rec.marks,m.id],all=found.length>=marks.length;
+ const {bag,got,left}=put(rec.bag,m.gain??{});
+ if(Object.keys(left).length)fail(`背包放不下${gainsText(left)}，地标奖励还在，腾出位置后再来。`);
+ const found=[...rec.marks,m.id],all=found.length>=marks.length;
  const zones=m.unlock&&!rec.zones.includes(m.unlock)?[...rec.zones,m.unlock]:rec.zones;
  const ev:WorldEvent={id,at:now,kind:'mark',mark:m.id,text:`发现地标「${m.name}」：${m.text}${Object.keys(got).length?`得到 ${gainsText(got)}。`:''}${m.unlock==='cave'?'古洞可以进了。':m.unlock==='mist'?'拿到雾谷路引，雾谷可以进了。':''}${all?`十五处地标全部找到，得到称号「${explorerTitle}」。`:''}`,
   ...(Object.keys(got).length?{gains:got}:{}),...(m.unlock&&zones!==rec.zones?{unlocked:m.unlock}:{})};
@@ -137,19 +161,34 @@ export function worldGame(rec:WorldRecord,rules:WorldRules,game:GameId,score:num
  if(score>info.max||ms<info.minMs)fail('这局成绩不对，没有记下');
  // 挖宝：比宝物还多的分数只能是全部清完（宝物全拿 + bonus），而且清完一个洞要花够时间
  if(dig&&score>dig.gems&&(score!==dig.gems+dig.bonus||ms<dig.winMs))fail('这局成绩不对，没有记下');
- const prev=rec.games.at?.[game];if(prev!==undefined&&now-prev<info.minMs)fail('上一局刚结束，歇一下再来');
  const played=rec.games.n[game]??0,rewarded=played<rules.gamesPerDay,tier=tierOf(game,score,level);
- let bag=rec.bag,got:Record<string,number>={},zones=rec.zones,unlocked:'mist'|undefined;
- if(rewarded&&tier>0){
-  const prize=gamePrize(game,tier,rec.zones.includes('mist'),random,dig?.rich);({bag,got}=put(rec.bag,prize.gains));
+ if(!rewarded)return {rec,ev:{id,at:now,kind:'game',game,score,tier,rewarded,text:`${info.name} ${score} 分。今天的奖励次数用完了，这局只算练手。`}};
+ if(rec.parcels?.[game])fail('上局还有奖励暂存在背包，请先领取或选择练习。');
+ const prev=rec.games.at?.[game];if(prev!==undefined&&now-prev<info.minMs)fail('上一局刚结束，歇一下再来');
+ let bag=rec.bag,got:Record<string,number>={},leftover:WorldItems={},zones=rec.zones,unlocked:'mist'|undefined;
+ if(tier>0){
+  const prize=gamePrize(game,tier,rec.zones.includes('mist'),random,dig?.rich);({bag,got,left:leftover}=put(rec.bag,prize.gains));
   if(prize.pass){zones=[...rec.zones,'mist'];unlocked='mist'}
  }
- const left=Math.max(0,rules.gamesPerDay-played-(rewarded?1:0));
- const text=!rewarded?`${info.name} ${score} 分。今天有奖励的 ${rules.gamesPerDay} 次用完了，这局只算练手。`
-  :tier===0?`${info.name} ${score} 分，${tierNames[0]}，这次没有奖励。今天还有 ${left} 次有奖励。`
-  :`${info.name} ${score} 分，${tierNames[tier]}：${gainsText(got)||'背包放不下了'}${unlocked?'，还得到一张雾谷路引，雾谷可以进了':''}。今天还有 ${left} 次有奖励。`;
+ const left=Math.max(0,rules.gamesPerDay-played-1),pending=Object.keys(leftover).length>0;
+ const parcels=pending?{...rec.parcels,[game]:{id,items:leftover}}:rec.parcels;
+ const text=tier===0?`${info.name} ${score} 分，${tierNames[0]}，这次没有奖励。今天还有 ${left} 次有奖励。`
+  :`${info.name} ${score} 分，${tierNames[tier]}：${gainsText(got)||'背包已满'}${pending?'。暂存 '+gainsText(leftover)+'，可到背包领取':''}${unlocked?'，还得到一张雾谷路引，雾谷可以进了':''}。今天还有 ${left} 次有奖励。`;
  const ev:WorldEvent={id,at:now,kind:'game',game,score,tier,rewarded,text,...(Object.keys(got).length?{gains:got}:{}),...(unlocked?{unlocked}:{})};
- return {rec:logged({...rec,bag,zones,games:{day:rec.games.day,n:{...rec.games.n,...(rewarded?{[game]:played+1}:{})},at:{...rec.games.at,[game]:now}}},ev),ev};
+ return {rec:logged({...rec,bag,zones,parcels,games:{day:rec.games.day,n:{...rec.games.n,[game]:played+1},at:{...rec.games.at,[game]:now}}},ev),ev};
+}
+/** 每种小游戏至多保留一份待领物品。只领取原先抽中的物品，不重算奖励。 */
+export function worldClaim(rec:WorldRecord,game:GameId,parcel:string,release:boolean,id:string,now:number){
+ const item=rec.parcels?.[game];
+ if(!item||item.id!==parcel)fail('409: 这份暂存已变化，请刷新背包');
+ const {bag,got,left}=put(rec.bag,item.items);
+ const remains=Object.keys(left).length>0;
+ if(!release&&!Object.keys(got).length)fail('背包还放不下，请先腾出位置');
+ const parcels={...rec.parcels};
+ if(remains&&!release)parcels[game]={id,items:left};else delete parcels[game];
+ const ev:WorldEvent={id,at:now,kind:'claim',game,text:(Object.keys(got).length?`领取了${gainsText(got)}。`:'')+
+  (remains?(release?'已放弃放不下的物品。':'剩余物品继续暂存。'):''),gains:got};
+ return {ev,rec:logged({...rec,bag,parcels},ev)};
 }
 /** 摆件摆出来或收起来（只好看） */
 export function worldPlace(rec:WorldRecord,deco:DecoId,on:boolean,id:string,now:number):{rec:WorldRecord;ev:WorldEvent}{
@@ -199,29 +238,39 @@ export function worldFeed(s:State,p:Player,rec:WorldRecord,petId:string,crop:Cro
  if(have(rec,crop)<count)fail(`${c.name}不够：背包里有 ${have(rec,crop)} 个`);
  const fed=rec.fed.n[pet.id]??0;
  if(fed+count>limit)fail(limit?`${petName(pet)}今天最多吃 ${limit} 个灵田果，还能吃 ${Math.max(0,limit-fed)} 个`:'现在不能喂灵田果');
- const each=fruitAffinity(crop,petElements(pet.kind)),gain=gainPetAffinity(pet,each*count);
+ const each=fruitAffinity(crop,petElements(pet.kind)),remaining=affinityRemaining(petAffinityOf(pet),pet.kind);
+ const used=Math.min(count,Math.ceil(remaining/each)),gain=gainPetAffinity(pet,each*used);
  if(!gain)fail(petTrainingCapMessage);
- const ev:WorldEvent={id,at:now,kind:'feed',affinity:gain,text:`${petName(pet)}吃了 ${count} 个${c.name}，亲密 +${gain}${each>c.affinity?'（爱吃的五行 ×1.5）':''}。`};
- return {rec:logged({...rec,bag:take(rec.bag,crop,count),fed:{...rec.fed,n:{...rec.fed.n,[pet.id]:fed+count}}},ev),ev};
+ const ev:WorldEvent={id,at:now,kind:'feed',affinity:gain,text:`${petName(pet)}吃了 ${used} 个${c.name}，亲密 +${gain}${each>c.affinity?'（爱吃的五行 ×1.5）':''}。${used<count?'达到培养上限，多余的果子已保留。':''}`};
+ return {rec:logged({...rec,bag:take(rec.bag,crop,used),fed:{...rec.fed,n:{...rec.fed.n,[pet.id]:fed+used}}},ev),ev};
 }
-const pillStock=(p:Player,pill:PillId,now:number):string|null=>{
+const pillStock=(p:Player,pill:PillId,now:number,count:number,immediate:boolean):string|null=>{
  const h=p.pets;
- if(pill==='heal'||pill==='revive')return (h?.potions?.[pill]??0)>=potionHoldLimit?`${battlePotions[pill].name}最多存 ${potionHoldLimit} 颗，先用掉一些`:null;
- if(pill==='wisdom')return (h?.potions?.wisdom??0)>=wisdomHoldLimit?`${wisdomPill.name}最多存 ${wisdomHoldLimit} 颗，先用掉一些`:null;
+ if(pill==='heal'||pill==='revive')return (h?.potions?.[pill]??0)+count>potionHoldLimit?`${battlePotions[pill].name}最多存 ${potionHoldLimit} 颗，先用掉一些`:null;
+ if(pill==='wisdom')return (h?.potions?.wisdom??0)+count>wisdomHoldLimit?`${wisdomPill.name}最多存 ${wisdomHoldLimit} 颗，先用掉一些`:null;
+ if(!immediate)return (h?.potions?.[pill]??0)+count>potionHoldLimit?`${battleBuffs[pill].name}最多存 ${potionHoldLimit} 颗`:null;
  return buffAhead(h,pill,now)>=buffAheadCap?`${battleBuffs[pill].name}最多攒 ${buffAheadCap/3600000} 小时`:null;
 };
 /** 炼丹：配方写在墙上，炼一次马上出一颗，放进灵宠园原来的位置（回春丹、还魂丹、悟道丹进储物戒；回元丹、伏魔丹和买的一样当场服下）。
  * 受原来的存量上限，满了不能炼；每种每周有上限。 */
-export function worldBrew(s:State,p:Player,rec:WorldRecord,pill:PillId,id:string,now:number):{rec:WorldRecord;ev:WorldEvent}{
+export function worldBrew(s:State,p:Player,rec:WorldRecord,pill:PillId,id:string,now:number,count=1,immediate=false):{rec:WorldRecord;ev:WorldEvent}{
  const info=pills[pill],limit=worldRulesOf(s).brew[pill],done=rec.brew.n[pill]??0;
- if(done>=limit)fail(limit?`${info.name}这周最多炼 ${limit} 颗，周一再来`:`现在不能炼${info.name}`);
- const lack=(Object.entries(info.recipe) as [BagKey,number][]).filter(([k,n])=>have(rec,k)<n);
+ if(!Number.isSafeInteger(count)||count<1||count>50)fail('炼丹数量不对');
+ if(immediate&&count>1&&(pill==='regen'||pill==='raid'))fail('当场服下的丹药请逐颗炼制');
+ if(done+count>limit)fail(limit?`${info.name}这周最多炼 ${limit} 颗，周一再来`:`现在不能炼${info.name}`);
+ const recipe=(Object.entries(info.recipe) as [BagKey,number][]).map(([k,n]):[BagKey,number]=>[k,n*count]);
+ const lack=recipe.filter(([k,n])=>have(rec,k)<n);
  if(lack.length)fail(`材料不够：还差 ${lack.map(([k,n])=>`${itemName(k)} ×${n-have(rec,k)}`).join('、')}`);
- const full=pillStock(p,pill,now);if(full)fail(full);
- let bag=rec.bag;for(const [k,n] of Object.entries(info.recipe) as [BagKey,number][])bag=take(bag,k,n);
+ const full=pillStock(p,pill,now,count,immediate);if(full)fail(full);
+ let bag=rec.bag;for(const [k,n] of recipe)bag=take(bag,k,n);
  const h=holding(p);
- if(pill==='regen'||pill==='raid')addBuffWindow(s,p,pill,now);
- else h.potions={...h.potions,[pill]:(h.potions?.[pill]??0)+1};
- const ev:WorldEvent={id,at:now,kind:'brew',text:`炼成一颗${info.name}，${pill==='regen'||pill==='raid'?'当场服下，生效 1 小时':'已放进灵宠园的储物戒'}。这周还能炼 ${limit-done-1} 颗。`};
- return {rec:logged({...rec,bag,brew:{...rec.brew,n:{...rec.brew.n,[pill]:done+1}}},ev),ev};
+ if(immediate&&(pill==='regen'||pill==='raid'))addBuffWindow(s,p,pill,now);
+ else h.potions={...h.potions,[pill]:(h.potions?.[pill]??0)+count};
+ const ev:WorldEvent={id,at:now,kind:'brew',text:`炼成${count===1?'一':count}颗${info.name}，${immediate&&(pill==='regen'||pill==='raid')?'当场服下，生效 1 小时':'已放进灵宠园的储物戒'}。这周还能炼 ${limit-done-count} 颗。`};
+ return {rec:logged({...rec,bag,brew:{...rec.brew,n:{...rec.brew.n,[pill]:done+count}}},ev),ev};
+}
+/** 服用校验与时长计算沿用灵宠园，世界只记一次结果。 */
+export function worldUsed(rec:WorldRecord,pill:'regen'|'raid',id:string,now:number){
+ const ev:WorldEvent={id,at:now,kind:'use',text:`从储物戒服用一颗${pills[pill].name}，增加 1 小时药效。`};
+ return {ev,rec:logged(rec,ev)};
 }

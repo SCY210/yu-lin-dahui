@@ -104,8 +104,9 @@ const hud0:Hud={score:0,left:-1,total:0,note:''};
 type Run={ms:number;level?:DigLevel};
 
 /** 一个小游戏从头到尾：开始的说明 → 倒数 → 玩 → 结算。stage 由外面管（app/pet-world.tsx 的面板） */
-export function GameStage({game,stage,first,left,perDay,score,ev,error,busy,onStart,onDone,onQuit,onAgain}:{game:GameId;stage:'start'|'play'|'result';first:boolean;left:number;perDay:number;
- score?:number;ev?:WorldEvent;error?:string;busy:boolean;onStart:()=>void;onDone:Done;onQuit:()=>void;onAgain:()=>void}){
+export function GameStage({game,stage,first,left,perDay,score,ev,practice,pending,error,busy,onStart,onDone,onQuit,onAgain,onBag,onRetry}:{game:GameId;stage:'start'|'play'|'result';first:boolean;left:number;perDay:number;
+ score?:number;ev?:WorldEvent;/** 这局是练习：不上传、不发奖 */practice:boolean;/** 上局有东西暂存在背包没领 */pending:boolean;error?:string;busy:boolean;
+ onStart:(practice:boolean)=>void;onDone:Done;onQuit:()=>void;onAgain:()=>void;onBag:()=>void;/** 结算没成功时再报一次 */onRetry?:()=>void}){
  const g=games[game],canvas=useRef<HTMLCanvasElement>(null),scene=useRef<Scene|null>(null);
  const [hud,setHud]=useState<Hud>(hud0),[count,setCount]=useState(0),[tips,setTips]=useState(false),[sure,setSure]=useState(false),[run,setRun]=useState<Run|null>(null);
  const [sound,setSound]=useState(()=>store('yulin-world-sfx')==='1'),[level,setLevel]=useState<DigLevel>(()=>{const v=store('yulin-world-dig-level') as DigLevel|null;return v&&digLevelIds.includes(v)?v:'shallow'});
@@ -135,8 +136,8 @@ export function GameStage({game,stage,first,left,perDay,score,ev,error,busy,onSt
   return()=>{cancelAnimationFrame(raf);scene.current=null};
  },[game]);
 
- const start=()=>{
-  setHud(hud0);setTips(false);setSure(false);setRun(null);onStart();
+ const start=(trial:boolean)=>{
+  setHud(hud0);setTips(false);setSure(false);setRun(null);onStart(trial);
   if(game==='dig'){store('yulin-world-dig-level',level);return}
   // 三二一再开始
   const s=live.current;s.timers.forEach(clearTimeout);setCount(3);
@@ -176,8 +177,10 @@ export function GameStage({game,stage,first,left,perDay,score,ev,error,busy,onSt
     {first&&<p className="pw-first"><b>第一次玩：</b>{g.hint}</p>}
     {game==='dig'&&<div className="pg-levels" role="radiogroup" aria-label="选一个洞">{digLevelIds.map(id=>{const d=digLevels[id];
      return <button type="button" key={id} role="radio" aria-checked={level===id} className={level===id?'on':''} onClick={()=>setLevel(id)}><b>{d.name}</b><small>{d.cols}×{d.rows} · {d.traps} 处塌方</small><small>{id==='shallow'?'奖励普通':id==='deep'?'奖励更好':'奖励最好'}</small></button>})}</div>}
-    <p className="pw-note">{left>0?`今天还有 ${left} 次有奖励（每天 ${perDay} 次）。`:`今天有奖励的 ${perDay} 次用完了，再玩只算练手。`}分数线：{(game==='dig'?digLevels[level].tiers:g.tiers).filter(t=>t<90).join(' / ')} 分。</p>
-    <div className="pw-actions"><button type="button" className="primary pg-go" onClick={start}>开始</button><button type="button" className="ghost" onClick={onQuit}>不玩了</button>
+    <p className="pw-note">{left>0?`今天还有 ${left} 次有奖励（每天 ${perDay} 次）。`:`今天有奖励的 ${perDay} 次用完了，再玩只算练手。`}分数线：{(game==='dig'?digLevels[level].tiers:g.tiers).filter(t=>t<90).join(' / ')} 分。练习不扣次数、不发奖、不上传；正式局没到第一档也会用掉一次。</p>
+    {pending&&<p className="pw-first">上局还有物品暂存，请先到背包领取。也可以先练习。</p>}
+    <div className="pw-actions">{pending?<button type="button" className="primary" onClick={onBag}>去领暂存</button>:left>0&&<button type="button" className="primary pg-go" onClick={()=>start(false)}>开始</button>}
+     <button type="button" className={left>0||pending?'secondary':'primary pg-go'} onClick={()=>start(true)}>先练一局</button><button type="button" className="ghost" onClick={onQuit}>不玩了</button>
      <button type="button" className="ghost pg-sound" aria-pressed={sound} onClick={()=>{const on=!sound;setSound(on);store('yulin-world-sfx',on?'1':'0');if(on)play('good')}}>音效：{sound?'开':'关'}</button></div>
    </div>
   </div></div>}
@@ -185,16 +188,20 @@ export function GameStage({game,stage,first,left,perDay,score,ev,error,busy,onSt
   {stage==='result'&&<div className="pg-veil"><div className="pg-card pg-result">
    <Emblem game={game} tier={ev?tier:3}/>
    <div className="pg-body">
-    <h3>{g.name}{lv?` · ${lv.name}`:''}</h3>
+    <h3>{g.name}{lv?` · ${lv.name}`:''}{practice?' · 练习':''}</h3>
     <p className="pg-big"><b>{score??0}</b> 分{run&&game==='dig'&&<small>用时 {mmss(run.ms)}{lv&&(score??0)>lv.gems?' · 全部清完':''}</small>}</p>
     {ev?<><p className="pw-tier" data-tier={tier}><span className="pg-stars" aria-hidden="true">{[1,2,3].map(i=><i key={i} className={i<=tier?'on':''}/>)}</span>{tierNames[tier]}</p>
+     {practice&&<p>{ev.text}</p>}
      {ev.unlocked==='mist'&&<p className="pw-first">还得到一张雾谷路引，雾谷可以进了。</p>}
      {ev.rewarded!==false&&tier>0&&!ev.gains&&<p>背包放不下了。</p>}
+     {pending&&<p className="pw-first">放不下的东西暂存着，可到背包领取。</p>}
      {tier===0&&ev.rewarded!==false&&<p>这次没到第一档，没有奖励。</p>}
      {ev.gains&&<p className="pw-gains">{Object.entries(ev.gains).map(([k,n])=><span key={k}>{itemName(k)} ×{n}</span>)}</p>}
      <p className="pw-note">{left>0?`今天还剩 ${left} 次有奖励。`:`今天有奖励的 ${perDay} 次用完了，再玩只算练手。`}</p></>
      :error?<p className="pw-error" role="alert">{error}</p>:<p role="status">正在结算…</p>}
-    <div className="pw-actions"><button type="button" className="primary" disabled={busy} onClick={onAgain}>再来一局</button><button type="button" className="ghost" disabled={busy} onClick={onQuit}>回到世界</button></div>
+    <div className="pw-actions">{error&&!ev&&onRetry&&<button type="button" className="secondary" disabled={busy} onClick={onRetry}>重试结算</button>}
+     {pending&&<button type="button" className="secondary" onClick={onBag}>查看暂存</button>}
+     <button type="button" className="primary" disabled={busy} onClick={onAgain}>再来一局</button><button type="button" className="ghost" disabled={busy} onClick={onQuit}>回到世界</button></div>
    </div>
   </div></div>}
  </div>;

@@ -63,8 +63,8 @@ html[data-pet-landscape] main.shell>h1{position:absolute;width:1px;height:1px;ov
 [data-pet-landscape] .pet-pane .pet-mode.pb-parts{flex-wrap:wrap}
 [data-pet-landscape] .pet-pane .pet-mode.pb-parts button{min-width:54px;min-height:40px;font-size:13px;padding:4px}
 [data-pet-landscape] .pet-pane .pet-card:not(.pet-book-row),[data-pet-landscape] .pet-card.pet-claim{gap:6px;padding:8px;overflow-wrap:anywhere}
-[data-pet-landscape] .pet-body :is(.pb-opponents li,.pb-held){grid-template-columns:auto minmax(0,1fr)}
-[data-pet-landscape] .pet-body :is(.pb-opponents li,.pb-held)>:is(button,.pet-actions){grid-column:1/-1;justify-self:start;flex-wrap:wrap}
+[data-pet-landscape] .pet-body .pb-opponents li{grid-template-columns:auto minmax(0,1fr)}
+[data-pet-landscape] .pet-body .pb-opponents li>:is(button,.pet-actions){grid-column:1/-1;justify-self:start;flex-wrap:wrap}
 
 /* 横屏时被斗法浮层完全遮住的互动舞台仍在视口内。让原有的可见性检测暂停绘制，保留 iframe 和待保存的照顾。 */
 [data-pet-landscape] .shell:has(.pb-replay) .pet-home>.pet-top>.pet-stage{display:none}

@@ -6,7 +6,7 @@ import React,{act} from 'react';
 import {create} from 'react-test-renderer';
 
 await build({entryPoints:['app/pet-home.tsx'],outfile:'.test-output/pets-ui.mjs',bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('.')},external:['react','react/*','react-dom','react-dom/*'],loader:{'.css':'empty'},banner:{js:"import {createRequire} from 'node:module';const require=createRequire(import.meta.url);"}});
-const {PetHome,PotionCards,FruitCard,PeachCard}=await import(pathToFileURL(resolve('.test-output/pets-ui.mjs')).href);
+const {PetHome,PotionCards,BuffCards,FruitCard,PeachCard}=await import(pathToFileURL(resolve('.test-output/pets-ui.mjs')).href);
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const listeners=[];globalThis.addEventListener=(type,fn)=>listeners.push(fn);globalThis.removeEventListener=()=>{};globalThis.location={origin:'https://club.example'};
 const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n)?n.map(text).join(''):n?.children?.map(text).join('')??'';
@@ -150,6 +150,16 @@ try{
  await act(()=>button('买下').props.onClick());
  assert.equal(forms.at(-1).action,'petPotionBuy');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{kind:'heal',expectedPrice:80});
  assert.equal(buttons()[1].props.disabled,true,'还魂丹 costs more than the purse');
+ // 时效丹存量和生效时间分开显示。
+ await act(()=>renderer.unmount());
+ const buffs={regen:{name:'回元丹',price:20,mult:2},raid:{name:'伏魔丹',price:30,mult:2}};
+ await act(()=>{renderer=create(React.createElement(BuffCards,{data:{treasureShop:{petBalance:32,pets:{battle:{buffs,buffsHeld:{raid:1,regen:0},potionHoldLimit:20}}}},open,busy:false}))});
+ await act(()=>button('服用伏魔丹').props.onClick());
+ assert.equal(forms.at(-1).action,'petBuff');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{kind:'raid',useHeld:true});
+ await act(()=>button('买来存着回元丹').props.onClick());
+ assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{kind:'regen',expectedPrice:20,store:true});
+ await act(()=>button('服用回元丹').props.onClick());
+ assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{kind:'regen',expectedPrice:20});
  // 灵果 are bought by the handful, as many as the purse and the room allow
  await act(()=>renderer.unmount());
  const fruitData=(balance,held=0)=>({treasureShop:{balance:0,petBalance:balance,pets:{fruit:{name:'灵果',price:10,held,holdLimit:50,free:3}}}});

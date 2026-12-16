@@ -228,3 +228,66 @@
 @media (max-height:340px){.pg-emblem{width:60px;height:60px}.pg-card h3{font-size:16px}.pg-body{gap:4px;font-size:13px}}
 @media (prefers-reduced-motion:reduce){.pw .pw-act.on,.pw-phone,.pg-count,.pg-card,.pg-stars i.on,.pw-dig-grid.shake,.pw .pw-dig-cell.open,.pw-dig-cell .pg-gem{animation:none}}
 
+
+/* 灵宠引路与储物戒共用山谷原有的米色、深绿和铜金色。 */
+.pw .pw-tools button.pw-nav-goal{background:#215e50;color:#fff4d1;border:1px solid #e8c278}
+.pw .pw-tools .pw-nav-goal.tracked{color:#412404;background:#f6cb73}
+.pw-tracking{position:absolute;bottom:max(15px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:4px;
+ left:50%;translate:-50% 0;width:max-content;max-width:calc(var(--pw-w) - 302px);color:#fff7e2;background:rgba(23,51,43,.942);border-radius:15px;
+ border:1px solid #ffe4a8ad;box-shadow:0 3px 14px #2b21183d;overflow:hidden}
+.pw .pw-tracking button{background:none;color:inherit;border:0;text-align:left;min-width:0;padding:7px 12px;line-height:1.35;box-shadow:none}
+.pw-tracking b,.pw-tracking small{display:block;white-space:normal;overflow-wrap:anywhere}
+.pw-tracking b{font-size:14px;color:#ffdd93}
+.pw-tracking small{font-size:12px}
+.pw .pw-tracking button.pw-end-route{min-width:40px;padding:8px;font-size:21px;text-align:center;border-left:1px solid #ffe59f46;border-radius:0}
+.pw-goals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.pw .pw-goals button{min-width:0;display:grid;grid-template-columns:1fr auto;align-content:center;gap:3px;padding:9px 12px;text-align:left;color:var(--pw-ink);background:#fffdf6;border:1px solid var(--pw-line);border-radius:12px;min-height:64px;white-space:normal}
+.pw-goals b{font-size:15px}
+.pw-goals span{font-size:12px;font-weight:600;align-self:center;color:#206a55}
+.pw-goals small{font-size:12px;grid-column:1/-1;color:var(--pw-mute);line-height:1.36}
+.pw .pw-goals button[aria-pressed=true]{border-color:#b28228;box-shadow:inset 4px 0 #cb9936;background:#fff2ce}
+.pw .pw-goals button:hover{border-color:var(--pw-jade)}
+.pw-card[data-panel=map] .pw-map{max-height:calc(var(--pw-h) - 172px);min-height:132px}
+.pw-map-guide,.pw-parcel,.pw-stored>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pw-map-guide span,.pw-parcel{font-size:13px}
+.pw-map-guide button,.pw-stored button{flex:none}
+.pw .pw-map-guide .secondary{min-height:34px}
+.pw-stored{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.pw-stored h3{grid-column:1/-1}
+.pw-stored>div{border:1px solid var(--pw-line);background:#fffdf6;border-radius:12px;padding:6px 9px}
+.pw-stored small{display:block;font-size:12px;color:var(--pw-mute)}
+.pw .pw-stored button{min-height:34px;font-size:13px;padding:4px 9px}
+.pw .pw-glow{justify-self:start;min-height:34px;font-size:13px}
+.pw .pw-glow[aria-pressed=true]{background:#215e50;color:#fff}
+.pw-parcel{border:1px solid #d5ab4f;border-radius:12px;background:#fff0c8;padding:8px;flex-wrap:wrap}
+.pw .pw-parcel button{min-height:33px;padding:4px 9px;font-size:13px}
+.pw-pills li>.pw-brew-controls{flex:0 0 auto;display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;max-width:50%}
+.pw-stepper{display:flex;align-items:center;justify-content:center;gap:3px}
+.pw-stepper b{min-width:19px;text-align:center;margin:0}
+.pw .pw-stepper button{color:var(--pw-jade);border:1px solid var(--pw-line);border-radius:8px;min-height:32px;min-width:32px;padding:3px 5px;background:#fff9ed;font-size:13px;font-weight:700}
+.pw .pw-stepper button:disabled{opacity:.42}
+.pw .pw-dig-cell.chosen{box-shadow:inset 0 0 0 2px #ffd471}
+.pw .pw-dig-cell.search{box-shadow:inset 0 0 0 2px #ffe0a2;background:#736049}
+.pw .pw-dig-cell.spent{opacity:.4}
+.pw-game-side{overflow:auto;min-height:0}
+@media (max-width:700px){
+ .pw-top .pw-where i{display:none}
+ .pw .pw-tools button{padding-inline:7px}
+ .pw .pw-pills .pw-brew-controls{flex-direction:column;align-items:stretch}
+ .pw .pw-tracking b{font-size:13px}
+ .pw .pw-goals button{padding:7px 9px}
+}
+@media (max-width:590px){
+ .pw-tools{gap:3px}.pw-top .pw-where span{display:none}
+ .pw-stored{grid-template-columns:1fr}.pw-goals{grid-template-columns:1fr}
+ .pw-tracking{max-width:calc(var(--pw-w) - 268px)}
+}
+@media (max-width:480px){
+ .pw-top .pw-where em{display:none}
+ .pw .pw-tools button{min-width:35px;font-size:12px;padding-inline:5px}
+ .pw-tracking{max-width:calc(var(--pw-w) - 30px);bottom:128px}
+ .pw-pills li{flex-wrap:wrap}.pw-pills li>.pw-brew-controls{max-width:100%}
+}
+.pw.pw-forced .pw-tracking{max-width:calc(var(--pw-w) - 286px);bottom:14px}
+.pw.pw-forced .pw-goals,.pw.pw-forced .pw-stored{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pw.pw-forced .pw-where span{display:inline}

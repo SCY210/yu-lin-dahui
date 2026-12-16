@@ -377,7 +377,7 @@ function act(st:DuelState,i:0|1,move:Skill,raidReply?:RaidReply){
  const direct=(power:number,opts:StrikeOptions={})=>
   duelHit(st,me,foe,power,{...(rule?.crit===undefined?opts:{...opts,crit:rule.crit/100}),move:move.id});
  const ward=foe.wardUses===undefined?undefined:shanhaiWard(me,foe,!!art||!!scroll,hits,direct);
- const stance=v>=stanceSince&&!st.raid?stanceOpen(me,foe,move.id,v,step):undefined;
+ const stance=v>=stanceSince&&!st.raid?stanceOpen(foe,move.id,v,step):undefined;
  const strike=stance?stanceStrike(stance,ward?.strike??direct):ward?.strike??direct;
  const replySeed=st.raid?raidReply?.seed:me.f.bulk?undefined:st.pearlSeed;
  const chain=replySeed!==undefined&&canReply(foe,v)?

@@ -60,20 +60,13 @@ export function storyShot(s:Pick<SceneState,'chapter'|'node'>){
 }
 
 export function StoryScenery({s,speaker}:{s:SceneState;speaker?:StoryPerson}){
- const {scene,place}=storyShot(s);
+ const [scene,place]=scenes[storySceneIndex(s)];
  const lead=speaker??speech[s.node]?.person??appearances[s.node]?.[0];
  return <figure className={`story-scenery story-scenery-${scene}${s.battle?' story-scenery-battle':''}`}>
   <Art key={scene} src={`${root}/${scene}.webp`} className="story-scene-image"/>
   {lead&&<Art key={lead} src={`${root}/${lead}.webp`} className="story-scene-person"/>}
   <figcaption>{place}</figcaption>
  </figure>;
-}
-
-export function StoryCast({s}:{s:SceneState}){
- const {cast}=storyShot(s);
- if(!cast?.length)return null;
- return <ul className="story-cast" aria-label="此幕人物">{cast.map(id=><li key={id}><Portrait id={id}/>
-  <span><b>{portraits[id].name}</b><small>{portraits[id].role}</small></span></li>)}</ul>;
 }
 
 export function splitStoryLine(node:string,line:string,index:number){

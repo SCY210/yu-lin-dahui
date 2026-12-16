@@ -5,9 +5,6 @@ import {battleRulesVersion,choose,seededRandom,stageRank,type FightStage} from '
 /** 团体斗法 (docs/PET_BATTLE.md, 2026-12-11 宗主): 出征时选单挑或团体战。团体战派 2 或 3 只，对方派同样只数守家，
  * 全自动：用约战的引擎（pet-duel-rules.ts），每边一次一只在场，倒下了按顺序换下一只，直到一边全倒或打满约战的步数。
  * 和别的斗法一样是纯函数：服务器用一个随机种子打一次，存下双方阵容和种子，页面再打一次来回放。 */
-export const teamSizes=[2,3] as const;
-export type TeamSize=typeof teamSizes[number];
-export const isTeamSize=(n:number):n is TeamSize=>(teamSizes as readonly number[]).includes(n);
 /** 团体战全胜（自己一只都没倒）另加的灵兽币：每只上场的灵宠 击倒灵兽币 × sweepShare。 */
 export const teamRules={sweepShare:0.5} as const;
 /** 团体、自己出招按整队最高成长阶段、同阶段最高等级比较，和出场顺序无关。 */

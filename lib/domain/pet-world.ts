@@ -47,7 +47,6 @@ export const fruitAffinity=(crop:CropId,elements:readonly string[])=>{
 /* ---------- 灵田 ---------- */
 export const plotsStart=6,plotsMax=12,waterCut=.25;
 export type Plot={crop:CropId;at:number;/** 熟的时刻；浇过水会提前 */ready:number;watered?:true};
-export const plotState=(p:Plot|null,now:number)=>!p?'empty':p.ready<=now?'ripe':'growing';
 
 /* ---------- 炼丹 ---------- */
 export type PillId='heal'|'revive'|'wisdom'|'regen'|'raid';
@@ -55,8 +54,8 @@ export const pills:Record<PillId,{name:string;recipe:Partial<Record<ItemId,numbe
  heal:{name:'回春丹',recipe:{chizhi:2,fish:1},use:'回一半气血，存进储物戒'},
  revive:{name:'还魂丹',recipe:{huanhun:2,fish:1,stone:1},use:'气血回满、治好重伤，存进储物戒'},
  wisdom:{name:'悟道丹',recipe:{wudao:1,dust:2},use:'修炼技能用，存进储物戒'},
- regen:{name:'回元丹',recipe:{yuehua:1,chizhi:2},use:'炼成当场服下：气血恢复 ×2，1 小时'},
- raid:{name:'伏魔丹',recipe:{yuehua:1,goldfish:1,iron:1},use:'炼成当场服下：首领战伤害 ×2，1 小时'},
+ regen:{name:'回元丹',recipe:{yuehua:1,chizhi:2},use:'存入储物戒，服后气血恢复 ×2，1 小时'},
+ raid:{name:'伏魔丹',recipe:{yuehua:1,goldfish:1,iron:1},use:'存入储物戒，服后首领战伤害 ×2，1 小时'},
 };
 export const pillIds=Object.keys(pills) as PillId[];
 
@@ -135,7 +134,6 @@ export const sites:Record<SiteId,Site>={
  bug:{name:'花台',x:32,y:34,act:'捕灵蝶',game:'bug',zone:'flower'},
  dig:{name:'矿镐',x:9.4,y:5.6,act:'挖宝',game:'dig',zone:'cave'},
 };
-export const siteIds=Object.keys(sites) as SiteId[];
 /** 12 块灵田的位置：4 列 3 行 */
 export const plotSpots=Array.from({length:plotsMax},(_,i)=>({x:47+(i%4)*2.3,y:17.4+Math.floor(i/4)*2.6}));
 
@@ -220,19 +218,30 @@ export const worldRulesInput=z.object({
 export const worldRulesOf=(s:{settings:{petWorld?:WorldRules}}):WorldRules=>s.settings.petWorld??defaultWorldRules;
 
 /* ---------- 记录和视图 ---------- */
-export type WorldEventKind='plant'|'water'|'harvest'|'forage'|'mark'|'game'|'brew'|'feed'|'buy'|'expand'|'deco'|'place';
+export type WorldItems=Partial<Record<BagKey,number>>;
+export type WorldParcels=Partial<Record<GameId,{id:string;items:WorldItems}>>;
+export type WorldEventKind='use'|'claim'|'plant'|'water'|'harvest'|'forage'|'mark'|'game'|'brew'|'feed'|'buy'|'expand'|'deco'|'place';
 export type WorldEvent={id:string;at:number;kind:WorldEventKind;text:string;gains?:Record<string,number>;/** 花掉的灵兽币 */spent?:number;game?:GameId;score?:number;tier?:number;rewarded?:boolean;unlocked?:'cave'|'mist';mark?:string;affinity?:number};
 /** 每位球友一条（D1 表 pet_world）。按天、按周的计数带着日期，过了就当清零，不用定时任务。 */
-export type WorldRecord={v:1;plots:(Plot|null)[];bag:Partial<Record<BagKey,number>>;zones:('cave'|'mist')[];marks:string[];
- forage:{day:string;ids:string[]};games:{day:string;n:Partial<Record<GameId,number>>;/** 上一次结算的时刻：一局打不了那么快 */at?:Partial<Record<GameId,number>>};
+export type WorldRecord={v:1;/** 包括换随行在内，每次写入都推进自己的小版本。 */seq?:number;parcels?:WorldParcels;plots:(Plot|null)[];bag:Partial<Record<BagKey,number>>;zones:('cave'|'mist')[];marks:string[];
+ forage:{day:string;ids:string[];held?:Record<string,WorldItems>};games:{day:string;n:Partial<Record<GameId,number>>;/** 上一次结算的时刻：一局打不了那么快 */at?:Partial<Record<GameId,number>>};
  brew:{week:number;n:Partial<Record<PillId,number>>};fed:{day:string;n:Record<string,number>};deco:{owned:DecoId[];placed:DecoId[]};petId?:string;log:WorldEvent[]};
 export const logKeep=20;
-export type WorldPet={id:string;kind:string;stage:string;name:string;level:number;/** 五行，喂果子 ×1.5 看这个 */elements:string[];fed:number;capped:boolean};
-export type WorldStatus={day:string;now:number;resetAt:number;weekResetAt:number;rules:WorldRules;/** 只有宗主 */canEdit?:true;balance:number;
+export type WorldPet={id:string;kind:string;stage:string;name:string;level:number;/** 五行，喂果子 ×1.5 看这个 */elements:string[];fed:number;capped:boolean;remaining?:number};
+export type WorldStatus={basis?:string;parcels?:WorldParcels;day:string;now:number;resetAt:number;weekResetAt:number;rules:WorldRules;/** 只有宗主 */canEdit?:true;balance:number;
  plots:(Plot|null)[];bag:Partial<Record<BagKey,number>>;zones:('cave'|'mist')[];marks:string[];title?:string;
- forage:(ForageSpot&{taken:boolean})[];games:Record<GameId,number>;brewed:Record<PillId,number>;deco:WorldRecord['deco'];
- /** 灵宠园里现在有几颗、最多几颗；回元丹、伏魔丹是还剩多久 */potions:{heal:number;revive:number;wisdom:number;healMax:number;wisdomMax:number;regenUntil:number;raidUntil:number};
+ forage:(ForageSpot&{taken:boolean;held?:WorldItems})[];games:Record<GameId,number>;brewed:Record<PillId,number>;deco:WorldRecord['deco'];
+ /** 灵宠园里现在有几颗、最多几颗；回元丹、伏魔丹是还剩多久 */potions:{heal:number;revive:number;wisdom:number;regen:number;raid:number;healMax:number;wisdomMax:number;regenUntil:number;raidUntil:number};
  petId?:string;pets:WorldPet[];log:WorldEvent[];last?:WorldEvent};
+
+/** 只在宗门版本、世界版本、日期与客户端一致时省略未变化的背包灵宠、余额和记录。 */
+export type WorldStep=Omit<WorldStatus,'canEdit'|'balance'|'pets'|'potions'|'petId'|'log'>;
+export type WorldPatch=WorldStep&{patch:true;last:WorldEvent};
+export function applyWorldPatch(st:WorldStatus,p:WorldPatch):WorldStatus{
+ const {patch,...changes}=p;
+ if(!patch||!changes.last||!changes.basis)throw Error('世界进度需要重新读取');
+ return {...st,...changes,log:changes.last.rewarded===false?st.log:[changes.last,...st.log.filter(e=>e.id!==changes.last?.id)].slice(0,logKeep)};
+}
 
 const id=z.string().uuid(),actor=z.string().min(1).max(200).optional(),plots=z.array(z.number().int().min(0).max(plotsMax-1)).min(1).max(plotsMax);
 const crop=z.enum(cropIds as [CropId,...CropId[]]);
@@ -249,9 +258,11 @@ export const worldAction=z.discriminatedUnion('action',[
  z.object({action:z.literal('expand'),price:z.number().int().min(1),requestId:id,actor}).strict(),
  z.object({action:z.literal('deco'),deco:z.enum(decoIds as [DecoId,...DecoId[]]),price:z.number().int().min(1),requestId:id,actor}).strict(),
  z.object({action:z.literal('feed'),petId:z.string().min(1).max(80),crop,count:z.number().int().min(1).max(20),requestId:id,actor}).strict(),
- z.object({action:z.literal('brew'),pill:z.enum(pillIds as [PillId,...PillId[]]),requestId:id,actor}).strict(),
+ z.object({action:z.literal('brew'),pill:z.enum(pillIds as [PillId,...PillId[]]),count:z.number().int().min(1).max(50).optional(),requestId:id,actor}).strict(),
+ z.object({action:z.literal('use'),pill:z.enum(['regen','raid']),requestId:id,actor}).strict(),
+ z.object({action:z.literal('claim'),game:z.enum(gameIds as [GameId,...GameId[]]),parcel:id,release:z.boolean().optional(),requestId:id,actor}).strict(),
  z.object({action:z.literal('rules'),rules:worldRulesInput,actor}).strict(),
 ]);
 export type WorldAction=z.infer<typeof worldAction>;
 /** 只动世界这一条记录的动作：不读写宗门主数据的写锁，按原内容条件更新这一行 */
-export const worldOnly=(a:WorldAction['action'])=>a==='plant'||a==='water'||a==='harvest'||a==='forage'||a==='mark'||a==='game'||a==='place'||a==='pet';
+export const worldOnly=(a:WorldAction['action'])=>a==='plant'||a==='water'||a==='harvest'||a==='forage'||a==='mark'||a==='game'||a==='place'||a==='pet'||a==='claim';

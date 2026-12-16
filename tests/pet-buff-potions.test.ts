@@ -57,3 +57,27 @@ test('宗主可以改伏魔丹、回元丹的价格；旧页面不带这两项�
  assert.deepEqual([buffsOf(s).raid.price,buffsOf(s).regen.price],[50,15],'kept when not sent');
  assert.throws(()=>petPotionPrice(s,s.accounts[1],{heal:20,revive:40,raidBuff:1},t0),/403/);
 });
+
+test('时效丹能买来存，储物戒单独计数，存入不启动，服用不重复扣款',()=>{
+ for(const kind of ['regen','raid'] as const){
+  const {s,b}=fixture(),h=s.players[1].pets!,price=battleBuffs[kind].price;
+  const stock={kind,store:true,expectedPrice:price,requestId:crypto.randomUUID()};
+  petBuff(s,b,stock,t0);petBuff(s,b,stock,t0);
+  assert.equal(h.potions?.[kind],1);assert.equal(buffUntil(h.buffs?.[kind],t0),0);
+  assert.equal(petCoinBalance(s,'B'),100-price);
+  const own=petBattleView(s,b,realmLedger(s,t0),t0);assert.equal(own.buffsHeld[kind],1);
+  const take={kind,useHeld:true,requestId:crypto.randomUUID()};
+  petBuff(s,b,take,t0+day);petBuff(s,b,take,t0+day+1);
+  assert.equal(h.potions?.[kind],0);assert.equal(buffUntil(h.buffs?.[kind],t0+day),t0+day+hour);
+  assert.equal(petCoinBalance(s,'B'),100-price);
+  assert.throws(()=>petBuff(s,b,{...take,requestId:crypto.randomUUID()},t0+day),/没有存着/);
+  assert.throws(()=>petBuff(s,b,{...take,store:true,expectedPrice:price},t0+day));
+  h.buffs={[kind]:[{from:t0,until:t0+24*hour}]};
+  petBuff(s,b,{...stock,requestId:crypto.randomUUID()},t0);
+  assert.throws(()=>petBuff(s,b,{...take,requestId:crypto.randomUUID()},t0),/最多攒/);
+  assert.equal(h.potions?.[kind],1);
+  h.potions={[kind]:20};const coins=petCoinBalance(s,'B');
+  assert.throws(()=>petBuff(s,b,{...stock,requestId:crypto.randomUUID()},t0),/最多存/);
+  assert.equal(petCoinBalance(s,'B'),coins);
+ }
+});

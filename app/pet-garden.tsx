@@ -75,7 +75,7 @@ function PetCard({pet,garden,ctx,onClose}:{pet:Pet;garden:PetGardenView;ctx:Ctx;
  const o=battle?.opponents.find(x=>x.playerId===garden.playerId);
  // only the pet carried now answers a challenge
  const target=pet.carried&&o?o:undefined;
- const why=!battle||garden.self?'':!mine?'你还没有能出征的灵宠':unfitFor(battle,v)||(battle.block??'')||(target?offReason(target):'');
+ const why=!battle||garden.self?'':!mine?'你还没有能出征的灵宠':unfitFor(v)||(battle.block??'')||(target?offReason(target):'');
  const go=(f:()=>void)=>{onClose();f()};
  const status=pet.away?`被 ${pet.away.byName} 羁押着，约 ${waitText(pet.away.left)}后回来。`:pet.wounded?'重伤中，气血回到 25% 就好。':pet.carried?'正跟着主人，别人挑战时由它迎战。':'在储物戒里歇着。';
  return <section className="pb-vitals pg-card" aria-label={(pet.name||label(pet.kind))+'的情况'}>

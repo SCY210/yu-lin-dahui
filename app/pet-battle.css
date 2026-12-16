@@ -23,7 +23,6 @@
 .pb-skills{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:14px;line-height:1.5}
 .pb-skills b{display:inline-block;margin-right:6px;padding:0 7px;border-radius:9px;background:color-mix(in srgb,#b3372a 12%,transparent);color:#b3372a;font-size:12px;font-weight:600}
 .pb-skills li.locked{color:var(--muted-foreground)}
-.pb-el{margin-right:6px;color:var(--muted-foreground);font-size:12px}
 .pb-skills li.locked b{background:var(--border);color:var(--muted-foreground)}
 .pb-section h3{margin:0;font-size:16px}
 .pb-section h3 small{font-weight:400;font-size:12px;color:var(--muted-foreground);margin-left:6px}
@@ -82,13 +81,7 @@
 .pb-replay-log li:first-child{color:var(--foreground)}
 .pb-replay-log li.mine{border-left:3px solid #2c7a6b;padding-left:6px}
 .pb-replay-log li:not(.mine){border-left:3px solid #c9c2b4;padding-left:6px}
-/* 羁押 (app/pet-battle.tsx CaptureBlock, AwayBox) */
-.pb-away{border-color:color-mix(in srgb,#b3372a 45%,var(--border));background:color-mix(in srgb,#b3372a 5%,var(--card))}
-.pb-capture{display:grid;gap:8px;padding-top:8px;border-top:1px dashed var(--border)}
-.pb-held{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;font-size:14px}
-.pb-held b{font-weight:600}
-.pb-held small{display:block;color:var(--muted-foreground);font-size:13px;line-height:1.4}
-.pb-held .pet-actions,.pb-logs .pet-actions{margin:0;flex-wrap:nowrap}
+.pb-logs .pet-actions{margin:0;flex-wrap:nowrap}
 .pet-card em.away{background:#b3372a}
 .pb-opponents .pet-actions{margin:0;flex-wrap:nowrap}
 /* 光顾灵宠园 (app/pet-garden.tsx) */
@@ -98,9 +91,8 @@
 .pg-pets button{display:flex;align-items:center;gap:8px;flex:none;padding:6px 10px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--foreground);text-align:left;font:inherit;font-size:14px}
 .pg-pets button[aria-pressed=true]{border-color:#2c7a6b;box-shadow:0 0 0 2px color-mix(in srgb,#2c7a6b 25%,transparent)}
 .pg-pets small{display:block;color:var(--muted-foreground);font-size:12px}
-.pg-held{display:flex;align-items:center;gap:8px;margin:0}
 .pp-garden{display:inline-flex;align-items:center;gap:6px}
-@media(max-width:420px){.pb-opponents li,.pb-held{grid-template-columns:auto minmax(0,1fr)}.pb-opponents li>button,.pb-opponents li>.pet-actions,.pb-held>button,.pb-held>.pet-actions{grid-column:1/-1;justify-self:start}.pb-logs li{grid-template-columns:1fr}.pb-logs .pet-actions{justify-self:start}}
+@media(max-width:420px){.pb-opponents li{grid-template-columns:auto minmax(0,1fr)}.pb-opponents li>button,.pb-opponents li>.pet-actions{grid-column:1/-1;justify-self:start}.pb-logs li{grid-template-columns:1fr}.pb-logs .pet-actions{justify-self:start}}
 @media (prefers-reduced-motion:reduce){.pb-hp i{transition:none}}
 
 /* 灵宠斗法 (app/pet-battle.tsx): a red dot on 灵宠 when someone fought this member's pet while they were away */
@@ -203,10 +195,6 @@ html:has(dialog.pb-tarn-screen[open]){overflow:hidden}
 .pb-section .pb-opponents .pet-actions button{min-height:36px;padding:4px 10px;font-size:14px;line-height:1.25}
 .pb-section .pb-opponents .pet-actions .secondary{max-width:96px;white-space:normal}
 .pb-section .pb-opponents small{font-size:12px}
-.pb-rope-result .pb-replay-box{width:min(380px,100%);text-align:center}
-.pb-rope-title{font-size:20px}
-.pb-rope-result.taken .pb-rope-title,.pb-rope-result.caught .pb-rope-title{color:var(--primary)}
-.pb-rope-result .pet-actions{justify-content:center}
 /* 自动斗法好看一点 (宗主 2026-12-11)：出征灵宠卡、对手卡片、战报卡片 */
 .pb-me{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center;padding:12px 14px;border-radius:16px;color:#fff;background:linear-gradient(135deg,#1f5f54,#2c7a6b 55%,#3f9a7e);box-shadow:0 6px 18px rgb(31 95 84/.25)}
 .pb-me.hurt{background:linear-gradient(135deg,#6b2c26,#9a3b31 60%,#b9573f)}
@@ -270,17 +258,11 @@ html:has(dialog.pb-tarn-screen[open]){overflow:hidden}
 .pb-records li{grid-template-columns:auto minmax(0,1fr) auto;padding:8px 10px;border-radius:12px;border:1px solid var(--border);border-left-width:4px}
 .pb-records li.win{border-left-color:#2c7a6b;background:color-mix(in srgb,#2c7a6b 5%,var(--card))}
 .pb-records li.lose{border-left-color:#a7aba8}
-.pb-rec-vs{display:flex;align-items:center;gap:2px}
-.pb-rec-vs .pet-mark-ring{width:30px;height:30px}
-.pb-rec-vs i{font-style:normal;font-size:10px;font-weight:800;color:var(--muted-foreground)}
 .pb-records .pet-actions{flex-direction:column;align-items:stretch;gap:4px}
 .pb-records .pet-actions button{min-height:32px;padding:3px 10px;font-size:13px}
 .pb-records small{font-size:12px}
 .pb-records li.rope{grid-template-columns:auto minmax(0,1fr)}
 .pb-records li.rope>.pet-actions{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;justify-content:flex-end}
-/* 羁押 as a card of its own */
-.pb-section>.pb-capture{padding:10px 12px;border:1px solid color-mix(in srgb,#8a5a2b 30%,var(--border));border-radius:14px;background:color-mix(in srgb,#c9962e 7%,var(--card))}
-.pb-capture h3{display:flex;align-items:baseline;gap:6px}
 /* 团体战更显眼 (宗主 2026-12-12)：单挑 / 团体战 两个大按钮，团体战用橙色 */
 .pb-modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 /* 自己出招 (2026-12-13): 全自动 or picking each move, a smaller row under 单挑 / 团体战 */

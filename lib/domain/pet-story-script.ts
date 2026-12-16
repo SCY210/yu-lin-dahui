@@ -1,7 +1,6 @@
 /** 《没写完的第一场》：只由服务器读取当前节点；别把未到的谜底随进度返回。 */
 export type StoryChoice={id:string;label:string;to?:string;wrong?:string;requires?:string[];missing?:string;branch?:'witness'|'record'|'sealed'};
 export type StoryNode={chapter:number;title:string;lines:string[];choices?:StoryChoice[];fight?:string;next?:string;clue?:string;court?:readonly [string,string,string,string]};
-export const storyChapters=['两面负碑','羽印错账','记分者密室','风从空位来','断桥两端','不记胜负的一局'];
 const S=(chapter:number,title:string,lines:string[],next:string,clue?:string):StoryNode=>({chapter,title,lines,next,clue});
 const Q=(chapter:number,title:string,lines:string[],choices:StoryChoice[]):StoryNode=>({chapter,title,lines,choices});
 const B=(chapter:number,title:string,lines:string[],fight:string,next:string):StoryNode=>({chapter,title,lines,fight,next});
