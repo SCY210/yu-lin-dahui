@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fetchReadWithRetry,fetchWithWakeRetry,isChunkLoadError,reloadOnceForNewVersion,retryAfterDelay} from '../lib/client/wake-recovery';
+import {chunkUrls,fetchReadWithRetry,fetchWithWakeRetry,isChunkLoadError,reloadIfNewVersion,reloadOnceForNewVersion,retryAfterDelay,versionReplaced} from '../lib/client/wake-recovery';
 
 const ok=new Response('{}',{status:200});
 function memory(){const values=new Map<string,string>();return {getItem:(k:string)=>values.get(k)??null,setItem:(k:string,v:string)=>{values.set(k,v)}}}
@@ -50,6 +50,25 @@ test('新版本自动刷新一分钟内最多一次，存储不可用时交给�
  assert.equal(reloadOnceForNewVersion(null,reload),false);
  assert.equal(reloadOnceForNewVersion({getItem:()=>{throw new Error('blocked')},setItem:()=>{}},reload),false);
  assert.equal(reloads,2);
+});
+
+test('代码加载失败时先核对文件：真的 404 才算新版本，网络抖动和断网不整页刷新',async()=>{
+ const doc={querySelectorAll:()=>[{src:'https://x/_next/static/chunks/app-A.js'},{href:'https://x/_next/static/chunks/index-B.js'},{src:'https://cdn/other.js'}]};
+ assert.deepEqual(chunkUrls(new Error('Failed to fetch dynamically imported module: https://x/_next/static/chunks/lingxu-C.js'),doc),['https://x/_next/static/chunks/lingxu-C.js','https://x/_next/static/chunks/app-A.js','https://x/_next/static/chunks/index-B.js']);
+ assert.deepEqual(chunkUrls(new Error('Unable to preload CSS for /_next/static/assets/a.css'),null),['/_next/static/assets/a.css']);
+ assert.deepEqual(chunkUrls(new Error('Importing a module script failed.'),doc),['https://x/_next/static/chunks/app-A.js','https://x/_next/static/chunks/index-B.js']);
+ const asked:string[]=[];
+ assert.equal(await versionReplaced(['a.js','b.js'],async(url,init)=>{asked.push(url+' '+init?.method);return res(url==='b.js'?404:200)}),true);
+ assert.deepEqual(asked,['a.js HEAD','b.js HEAD']);
+ assert.equal(await versionReplaced(['a.js'],async()=>res(200)),false,'文件还在：只是网络抖动');
+ assert.equal(await versionReplaced(['a.js'],async()=>{throw new TypeError('Load failed')}),false,'断网：不算新版本');
+ assert.equal(await versionReplaced([],async()=>res(200)),true,'没有可核对的文件时沿用原来的做法');
+ let reloads=0;const storage=memory(),error=new Error('Importing a module script failed.');
+ assert.equal(await reloadIfNewVersion(error,storage,()=>reloads++,{doc,fetcher:async()=>res(200)}),false);
+ assert.equal(reloads,0);
+ assert.equal(await reloadIfNewVersion(error,storage,()=>reloads++,{doc,fetcher:async()=>res(404)}),true);
+ assert.equal(await reloadIfNewVersion(error,storage,()=>reloads++,{doc,fetcher:async()=>res(404)}),true);
+ assert.equal(reloads,1,'一分钟内最多自动刷新一次');
 });
 
 const res=(status:number,headers:Record<string,string>={})=>new Response(status===304?null:'{}',{status,headers});
