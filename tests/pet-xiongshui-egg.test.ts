@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {emptyState,type State} from '../lib/domain/types';
 import {apply} from '../lib/domain/commands';
 import {petCoinBalance,treasureGrant} from '../lib/domain/treasure-shop';
-import {eggKindOf,eggOf,eggSellPriceOf,kunlunEggOpen,petEggBuy,petEggBuyInput,petView,xiongshuiEggOpen,type PetRecord} from '../lib/domain/pets';
+import {eggKindOf,eggOf,eggSellPriceOf,holding,kunlunEggOpen,petEggBuy,petEggBuyInput,petEggSell,petView,raidEggLocked,xiongshuiEggOpen,type PetRecord} from '../lib/domain/pets';
 import {manualGiftKind,petEggKinds,petKunlunEggOdds,petXiongshuiEggOdds,petXiongshuiEggPrice,petKunlunEggPrice,xiongshuiPetKinds} from '../lib/domain/pet-catalog';
 import {petRaidStart,petRaidStop} from '../lib/domain/pet-raid';
 import {realmLedger} from '../lib/domain/realm-rating';
@@ -97,4 +97,17 @@ test('宗主改凶水灵蛋价格；副宗主不能改',async()=>{
  assert.equal(view(s,'B',t0).kunlunEgg?.price,100,'昆仑灵蛋保持自己的价格');
  assert.match(s.audits.at(-1)!.reason,/凶水灵蛋 150/);
  await apply(s,owner,'petPotionPrice',{heal:20,revive:40},t0);assert.equal(view(s,'B',t0).xiongshuiEgg?.price,150,'旧页面不带这一项时保留');
+});
+
+test('首领战发的凶水灵蛋能卖（2026-12-16 宗主：卖不掉是 bug），按凶水灵蛋现价一半；昆仑首领战的蛋仍不能卖',()=>{
+ const s=fixture(),b=acct(s,'B'),p=s.players.find(x=>x.id==='B')!,h=holding(p);
+ const egg=(id:string,kind:string)=>({id,kind,source:'raid',at:t0} as unknown as PetRecord);
+ h.items.push(egg('xs','jinwu'),egg('kl','baize'));
+ assert.equal(raidEggLocked(egg('a','fengxi')),false);assert.equal(raidEggLocked(egg('b','baize')),true);
+ const eggs=view(s,'B',t0).eggs??[];
+ assert.equal(eggs.find(x=>x.id==='xs')?.sellPrice,petXiongshuiEggPrice/2,'凶水灵蛋有卖掉按钮');
+ assert.ok(eggs.some(x=>x.id==='kl')&&eggs.find(x=>x.id==='kl')?.sellPrice===undefined,'昆仑的没有');
+ petEggSell(s,b,{petId:'xs',requestId:crypto.randomUUID()},t0+1);
+ assert.ok(!h.items.some(x=>x.id==='xs'));assert.equal(petCoinBalance(s,'B'),petXiongshuiEggPrice/2);
+ assert.throws(()=>petEggSell(s,b,{petId:'kl',requestId:crypto.randomUUID()},t0+2),/昆仑首领战奖励的灵蛋不能卖/);
 });

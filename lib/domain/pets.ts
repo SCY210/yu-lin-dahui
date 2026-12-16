@@ -81,6 +81,8 @@ export const eggOf=(s:Pick<State,'settings'>,egg:PetEggKind)=>egg==='zodiac'?{na
 export const eggKindOf=(kind:PetKind):PetEggKind=>isZodiacKind(kind)?'zodiac':isDesignKind(kind)?'beast':isXiongshuiPet(kind)?'xiongshui':isShanhaiKind(kind)?'shanhai':petPokeKinds.includes(kind)?'poke':isRaidPet(kind)?'kunlun':'spirit';
 /** 卖蛋价（2026-12-11 起按宗主要求）：买这颗蛋时付的灵兽币的一半，向下取整。没有买价的（免费领的，或记下买价之前买的）
  * 按现在同一种灵蛋（宝可梦就是宝可梦灵蛋，昆仑四灵就是昆仑灵蛋，凶水八宠就是凶水灵蛋）价格的一半。 */
+/** 首领战发的灵蛋不能卖，凶水八宠除外（2026-12-16 宗主：凶水蛋卖不掉是 bug），按凶水灵蛋现价的一半卖。 */
+export const raidEggLocked=(pet:Pick<PetRecord,'source'|'kind'>)=>pet.source==='raid'&&!isXiongshuiPet(pet.kind);
 export const eggSellPriceOf=(s:Pick<State,'settings'>,pet:PetRecord)=>Math.floor(Math.max(0,pet.price??eggOf(s,eggKindOf(pet.kind)).price)/2);
 /** The 催灵火 price the owner set, or the default. */
 export const quickenPriceOf=(s:Pick<State,'settings'>)=>s.settings.petPotionPrices?.quicken??petQuickenItem.price;
@@ -682,7 +684,7 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
    foods:foodsFor(h,pet,now),...(level<petTrainingMaxLevel?{nextAffinity:affinityFor(level+1,pet.kind)}:{}),fruitForHealing:p&&affinityRemaining(petAffinityOf(pet),pet.kind)<Math.ceil(1/battleRecovery.fruit)*petCareRules.fruit.gain?fruitForHealing(s,p,pet,now,counted):0,
    care:Object.fromEntries(Object.keys(petCareRules).map(k=>[k,pet.care?.day===day?pet.care[k as keyof typeof petCareRules]??0:0])),
    // 卖蛋: what this egg sells for, half of what was paid for it
-   ...(stage==='egg'&&pet.source!=='support'&&pet.source!=='gift'&&pet.source!=='raid'?{sellPrice:eggSellPriceOf(s,pet)}:{})};
+   ...(stage==='egg'&&pet.source!=='support'&&pet.source!=='gift'&&!raidEggLocked(pet)?{sellPrice:eggSellPriceOf(s,pet)}:{})};
  };
  // 灵蛋只放仓库（2026-12-13）：背包只有破壳的；仓库里的灵蛋另给全量，孵化、卖蛋、看进度都用它
  const items=bag.map(full),eggs=stored.filter(x=>!x.hatchedAt).map(full);
@@ -696,7 +698,7 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
 /** 喂同种灵宠（2026-12-10 起按宗主要求）：把一只重复的灵宠或灵蛋喂给同一种的另一只已破壳灵宠，它加 petFeedAffinity 亲密（同种灵蛋翻倍，feedGainOf），
  * 沿用逐级递增的升级曲线，不保底升一级，喂掉的那只没了，腾出储物戒一格。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。 */
 /** 卖蛋：没破壳的灵蛋卖回宗门，得买价一半的灵兽币（eggSellPriceOf），储物戒空出一格；孵化巢里的也能卖（孵化进度一起没了）。
- * 宗主赠予的不能卖。同一请求编号重发只算一次。 */
+ * 宗主赠予的不能卖；首领战发的只有凶水八宠能卖（raidEggLocked）。同一请求编号重发只算一次。 */
 export function petEggSell(s:State,a:Account,input:unknown,now:number){
  const c=petEggSellInput.parse(input),p=member(s,a,'卖蛋'),h=holding(p);
  if(s.treasureLedger.some(r=>r.actor===a.id&&r.requestId===c.requestId))return;
@@ -704,7 +706,7 @@ export function petEggSell(s:State,a:Account,input:unknown,now:number){
  if(egg.hatchedAt)fail('只能卖还没破壳的灵蛋');
  if(egg.source==='support')fail('绑定灵蛋不能出售');
  if(egg.source==='gift')fail('宗主赠予的灵蛋不能卖');
- if(egg.source==='raid')fail('首领战奖励的灵蛋不能卖');
+ if(raidEggLocked(egg))fail('昆仑首领战奖励的灵蛋不能卖');
  const price=eggSellPriceOf(s,egg);
  removePet(h,egg,storageClock(s,p,now));if(h.nest===egg.id)h.nest=undefined;
  appendPetLedger(s,{playerId:p.id,delta:price,kind:'refund',reason:'卖灵蛋',actor:a.id,at:now,requestId:c.requestId});
