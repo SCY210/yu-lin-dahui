@@ -66,7 +66,7 @@ test('生肖模型用独立的固定加载名录，不预取普通对战不需�
  assert.equal(loader.has('../zodiac'),false);
  assert.equal(loader.has('__proto__'),false);
  for(const page of ['stage','desk','garden','arena','raid']){
-  assert.match(readFileSync('public/lingchong/'+page+'.html','utf8'),/shanhai-model-loader\.js\?v=20261216z1/,page);
+  assert.match(readFileSync('public/lingchong/'+page+'.html','utf8'),/shanhai-model-loader\.js\?v=20261216r3/,page);
  }
 });
 
@@ -199,6 +199,7 @@ test('流焰马单独加载且失败可以重试，同场的夏组生肖不覆�
      if(fail){fail=false;node.onerror();return}
      pets.emberhorse=horse;
     }
+    if(node.src.startsWith('zodiac/cloud-sheep.js'))pets.cloudsheep={name:'织云羊'};
     node.onload();
    });
   }}}
@@ -211,7 +212,7 @@ test('流焰马单独加载且失败可以重试，同场的夏组生肖不覆�
  await Promise.all([request(),request(),loader.ensure('cloudsheep'),loader.ensure('incensesnake')]);
  await request();
  assert.equal(requested.filter(f=>f.includes('emberhorse')).length,2);
- assert.equal(registered.length,3);assert.ok(registered.includes('cloudsheep'));
+ assert.deepEqual(registered,['incensesnake']);assert.ok(pets.cloudsheep);
  assert.equal(pets.emberhorse,horse);
  for(const page of ['stage','desk','arena','realm','raid','garden']){
   assert.ok(readFileSync('public/lingchong/'+page+'.html','utf8').includes('&horse=20261216fire1'),page);

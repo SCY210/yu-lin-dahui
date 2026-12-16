@@ -206,13 +206,13 @@ function quad(K,stage,options,spec){
   wings=[],eyes=[],earRest=[],legs=[];
  for(const s of sideList){
   const f=mirror(look,s);
-  facial(spec.face,look,f,spec.eye,eyes);
+  if(spec.makeEye)spec.makeEye(c,f,eyes,spec);else facial(spec.face,look,f,spec.eye,eyes);
   const E=spec.ear;const e=ear(look,E.at,s,E.form,E.tint,E.back||spec.coat,wings);
   earRest.push({e,s});
   spec.faceDetail?.(c,f,s,look,crest);
  }
  const facialFx=spec.headDetail?.(c,look,crest);
- const {jaw,mouth}=mouthShell(c,look,spec.face,spec.nose);
+ const {jaw,mouth}=(spec.drawMouth||mouthShell)(c,look,spec.face,spec.nose);
  const TAIL=tail(c,torso,spec.tail.path,spec.tail.coat||spec.coat,spec.tail);
  const inv=new T.Matrix4(),mat=new T.Matrix4(),v=V(),legFormat=spec.legs;
  for(const s of sideList)for(const fore of [true,false]){

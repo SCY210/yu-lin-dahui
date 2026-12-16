@@ -25,6 +25,7 @@ import {useMinuteClock} from './use-minute-clock';
 import {usePetLandscape} from './use-pet-landscape';
 import './pet-home.css';
 import './pet-landscape.css';
+import {useDialogHistory} from '../lib/client/club-navigation-react';
 import {Backpack,BookOpen,ChevronDown,Coins,Mountain,ShoppingBag,Store,Swords,Trees,Trophy,Warehouse} from 'lucide-react';
 import './pet-portals.css';
 import './pet-compact.css';
@@ -350,15 +351,21 @@ export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Pro
  const [guide,setGuide]=useState(false),[Guide,setGuideView]=useState<ComponentType|null>(null),[guideError,setGuideError]=useState(false);
  // 灵兽世界 (docs/PET_WORLD.md)：横屏的全屏一层，点了入口才载入
  const [world,setWorld]=useState(false),[World,setWorldView]=useState<WorldView|null>(null),[worldError,setWorldError]=useState(false);
+ // 从世界里走进房子（藏书阁进图鉴、宝阁、仓库…）以后，按手机的返回回到世界，不会一路退到约场
+ const [backToWorld,setBackToWorld]=useState(false);
  const openWorld=()=>{
-  setWorld(true);setWorldError(false);
+  setWorld(true);setWorldError(false);setBackToWorld(false);
   if(!World)void import('./pet-world').then(({default:View})=>setWorldView(()=>View),()=>{setWorld(false);setWorldError(true)});
  };
  const leaveWorld=(to?:WorldGo)=>{
   setWorld(false);if(!to)return;
-  setHubActor(null);
-  if(to==='treasure')onTreasure?.();else if(to==='raid'){setTab('battle');showRaid()}else setTab(to);
+  // 走进房子以后记一笔「回灵兽世界」：手机返回和页面上的按钮都能回去。世界里的宝阁就是灵宠园的商店（卖灵蛋和丹药）
+  setHubActor(null);setBackToWorld(true);
+  if(to==='treasure')setTab('shop');else if(to==='raid'){setTab('battle');showRaid()}else setTab(to);
  };
+ // 世界开着时按返回只关世界、留在灵宠园；走进房子以后按返回重新进世界
+ useDialogHistory(world,open=>{if(!open)leaveWorld()});
+ useDialogHistory(backToWorld,open=>{if(!open)openWorld()});
  const guideEntry=useRef<HTMLButtonElement>(null),guideTitle=useRef<HTMLHeadingElement>(null),entryFocus=useRef(false);
  const loadGuide=()=>{
   setGuideError(false);
@@ -395,6 +402,7 @@ export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Pro
   </div>
   {!wide&&<button type="button" className="pet-world-entry" onClick={openWorld} disabled={world&&!World}><Trees size={18} aria-hidden="true"/><b>进入灵兽世界</b>
    <small>{worldError?'没载入，点一下重试':world&&!World?'正在载入…':'种灵田 · 炼丹 · 探索山谷'}</small></button>}
+  {backToWorld&&!world&&<button type="button" className="pet-back-world" onClick={openWorld}><Trees size={18} aria-hidden="true"/>回灵兽世界</button>}
   {world&&World&&<World actor={data.me?.id} onExit={()=>leaveWorld()} onGo={leaveWorld}/>}
   {!hubOpen&&shown!=='book'&&<div className="pet-top">
    <div className="pet-head">
