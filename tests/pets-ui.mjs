@@ -291,7 +291,7 @@ try{
  await showTab('图鉴');assert.match(page(),/山海灵蛋 9%/);assert.match(page(),/山海灵蛋 2%/);
  await act(()=>button('山海试用').props.onClick());assert.match(page(),/商店的山海灵蛋获得/);
  // 生肖的定价、币种、真实池概率和购买参数，其他卡并存。
- const zodiacStock={price:200,odds:[{kind:'lanternmouse',chance:.10},{kind:'wakingtiger',chance:.06}]};
+ const zodiacStock={price:200,odds:[{kind:'lanternmouse',chance:.10},{kind:'wakingtiger',chance:.06},{kind:'emberhorse',chance:.06}]};
  await mount(data({zodiacEgg:zodiacStock,shanhaiEgg:{price:200,odds:[{kind:'baize',chance:.02}]}},200));
  await showTab('商店');
  {const cards=renderer.root.findAll(x=>x.type==='div'&&String(x.props.className).includes('egg-buy'));
@@ -302,6 +302,19 @@ try{
   assert.match(f.description,/衔灯鼠 10%.*醒山虎 6%/);assert.doesNotMatch(f.description,/星座|星盘/);
  }
  await showTab('图鉴');assert.match(page(),/生肖灵蛋 10%/);assert.match(page(),/生肖灵蛋 6%/);
+ {
+  const horse=button('预览流焰马形态');
+  assert.deepEqual(horse.findAllByType('img').map(o=>o.props.src),['baby','adult','ascend'].map(s=>'/lingchong/icons/emberhorse-'+s+'.webp?v=20261216fire1'));
+  await act(()=>horse.props.onClick());
+  const frame=renderer.root.findByType('iframe');
+  assert.equal(frame.props.src,'/lingchong/stage.html?book=1&zodiac=20261216z1&horse=20261216fire1');
+  for(const [i,name] of ['试蹄','扬蹄','焰踏'].entries()){
+   const labels=renderer.root.findAllByType('input').filter(t=>t.props.type==='radio');
+   if(i)await act(()=>labels[i].props.onChange());
+   assert.ok(button(name).props.disabled);assert.ok(!page().includes('成年与幼崽同源'));
+  }
+  await act(()=>button('关闭形态预览').props.onClick());
+ }
  await mount(data({zodiacEgg:zodiacStock},199));await showTab('商店');
  {const card=renderer.root.findAll(x=>x.type==='div'&&String(x.props.className).includes('egg-buy')).find(x=>text(x).includes('生肖灵蛋'));
   assert.ok(card.findByType('button').props.disabled);assert.match(text(card),/灵兽币不够/);

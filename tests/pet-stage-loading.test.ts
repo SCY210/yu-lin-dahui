@@ -185,3 +185,35 @@ test('珍珠灵猫由同一资源覆盖灵蛋和三形态；弱网切换不把�
  assert.deepEqual(list.built,['玄曜九尾']);list.send('pearlcat','新猫');
  assert.deepEqual(list.built,['玄曜九尾','新猫']);assert.equal(list.tags.length,2);
 });
+﻿
+test('流焰马单独加载且失败可以重试，同场的夏组生肖不覆盖它',async()=>{
+ const requested:string[]=[],registered:string[]=[];
+ const pets:Record<string,object>={},horse={name:'流焰马'};
+ let fail=true;
+ const ctx=createContext({
+  window:{LingPets:pets,LingZodiacVisual:{register(id:string){registered.push(id);pets[id]={name:id}}}},
+  document:{createElement:()=>({remove(){}}),head:{appendChild(node:Tag){
+   requested.push(node.src);
+   queueMicrotask(()=>{
+    if(node.src.startsWith('pets/emberhorse.js')){
+     if(fail){fail=false;node.onerror();return}
+     pets.emberhorse=horse;
+    }
+    node.onload();
+   });
+  }}}
+ });
+ runInContext(readFileSync('public/lingchong/shanhai-model-loader.js','utf8'),ctx);
+ const loader=ctx.window.LingShanhaiModel;
+ const request=()=>loader.ensure('emberhorse');
+ await assert.rejects(request());
+ assert.deepEqual(requested,['pets/emberhorse.js?v=20261216fire1']);
+ await Promise.all([request(),request(),loader.ensure('cloudsheep'),loader.ensure('incensesnake')]);
+ await request();
+ assert.equal(requested.filter(f=>f.includes('emberhorse')).length,2);
+ assert.equal(registered.length,3);assert.ok(registered.includes('cloudsheep'));
+ assert.equal(pets.emberhorse,horse);
+ for(const page of ['stage','desk','arena','realm','raid','garden']){
+  assert.ok(readFileSync('public/lingchong/'+page+'.html','utf8').includes('&horse=20261216fire1'),page);
+ }
+});
