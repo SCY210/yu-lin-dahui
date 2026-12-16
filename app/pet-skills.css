@@ -132,3 +132,7 @@ html[data-pet-landscape] .pk-skills{--pk-clear:5px;scroll-margin-block-start:0}
 .pk-pick{display:flex;align-items:center;justify-content:space-between;flex:1;min-width:0;gap:5px;overflow-wrap:anywhere}
 .pk-pick small{white-space:nowrap;color:var(--muted-foreground);font-size:12px}
 @media (forced-colors:active){.pk-skills button,.pk-slots>span{border:1px solid ButtonText}.pk-groups button[aria-pressed=true]{text-decoration:underline}}
+/* 技能页直接买悟道丹（2026-12-16 用户）：「修炼与五行」那一行里的小按钮 */
+.pk-buy{min-height:30px;margin-left:6px;padding:2px 12px;border:1px solid var(--pk-jade);border-radius:999px;background:var(--pk-jade);color:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.pk-buy:disabled{background:transparent;color:var(--muted-foreground);border-color:var(--border);cursor:default}
+.pk-buy:focus-visible{outline:2px solid var(--ring,#2c7a6b);outline-offset:2px}

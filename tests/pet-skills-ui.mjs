@@ -236,5 +236,17 @@ try{
  assert.equal(opened.at(-1).action,'petWisdomBuy');assert.equal(opened.at(-1).fields[0].max,2,'room for two more');assert.deepEqual(opened.at(-1).mapped,{quantity:2,expectedPrice:30});
  await act(()=>ui.update(React.createElement(WisdomCard,{data:{treasureShop:{balance:0,petBalance:100,pets:{battle:{learning:learning(60,{})}}}},open,busy:false})));assert.ok(button('最多存 60 颗').props.disabled);
  await act(()=>ui.unmount());
- console.log('PASS pet skills ui: levels and costs, locked moves, 秘术 to learn and carry, too few pills, babies, buying 悟道丹');
+ // 悟道丹也可以在技能页面买到（2026-12-16 用户）：「修炼与五行」那一行的「买」，同一个购买；点它不展开那一栏
+ {const fox={id:'f1',kind:'fire',stage:'adult'},mine={f1:{skills:{foxfire:5},arts:[],artOn:null,equipped:[]}};
+  await act(()=>{ui=renderer.create(React.createElement(PetSkillPanel,{pet:fox,learning:learning(2,mine),open,busy:false,balance:100}))});
+  const buy=()=>ui.root.findByProps({className:'pk-buy'});assert.equal(text(buy()),'买');
+  let stopped=0;await act(()=>buy().props.onClick({preventDefault(){stopped++},stopPropagation(){stopped++}}));assert.equal(stopped,2,'不展开「修炼与五行」');
+  assert.equal(opened.at(-1).action,'petWisdomBuy');assert.equal(opened.at(-1).fields[0].max,3,'按囊中灵兽币：100 只够 3 颗');assert.deepEqual(opened.at(-1).mapped,{quantity:3,expectedPrice:30});
+  assert.ok(page().includes('上面点「买」，或在商店里买'));
+  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:fox,learning:learning(2,mine),open,busy:false,balance:10})));assert.equal(text(buy()),'灵兽币不够');assert.ok(buy().props.disabled);
+  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:fox,learning:learning(60,mine),open,busy:false,balance:100})));assert.equal(text(buy()),'已存满');assert.ok(buy().props.disabled);
+  // 没给余额（别处用的技能面板）就不显示
+  await act(()=>ui.update(React.createElement(PetSkillPanel,{pet:fox,learning:learning(2,mine),open,busy:false})));assert.equal(ui.root.findAllByProps({className:'pk-buy'}).length,0);
+  await act(()=>ui.unmount());}
+ console.log('PASS pet skills ui: levels and costs, locked moves, 秘术 to learn and carry, too few pills, babies, buying 悟道丹 in the shop and on the skill page');
 }finally{globalThis.IS_REACT_ACT_ENVIRONMENT=prior}

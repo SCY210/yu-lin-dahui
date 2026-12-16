@@ -274,7 +274,7 @@ function PetPanel({pet,pets,open,run,busy,balance}:{pet:Pet;pets:PetsView;run:Pe
    </div>
   </div>
   <div className="pet-info" role="group" aria-label="技能、增益和说明">{infoNames.map(([k,name])=><button type="button" key={k} aria-expanded={info===k} onClick={()=>setInfo(x=>x===k?null:k)}>{name}</button>)}</div>
-  {info==='skills'&&<PetSkillPanel pet={pet} learning={pets.battle?.learning} open={open} busy={busy}/>}
+  {info==='skills'&&<PetSkillPanel pet={pet} learning={pets.battle?.learning} open={open} busy={busy} balance={balance}/>}
   {info==='buffs'&&<PetBuffs kind={pet.kind} stage={stage}/>}
   {info==='notes'&&<div className="pet-notes">
    <p className="pet-note pet-cap-note">{petTrainingCapMessage}{pet.level>petTrainingMaxLevel?'；现有等级保留':''}。</p>

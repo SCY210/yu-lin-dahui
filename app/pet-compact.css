@@ -16,6 +16,8 @@
   display:flex;flex-direction:column;height:100vh;height:100dvh;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))
  }
  html:not([data-pet-landscape]) .club-garden:has(>.pet-home:not([hidden]))>*{flex:none}
+ /* 网站说明和隐私链接（layout 的 legal-footer）一屏里不要：在 iOS 上它排在底栏下面，把整页又撑得能往下滑（2026-12-16 用户） */
+ html:not([data-pet-landscape]) body:has(main.shell.app-compact.club-garden>.pet-home:not([hidden])) .legal-footer{display:none}
  html:not([data-pet-landscape]) body main.shell.app-compact.club-garden:has(>.pet-home:not([hidden]))>.club-header{margin-bottom:6px}
  html:not([data-pet-landscape]) .club-garden>.pet-home:not([hidden]){flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:6px}
  html:not([data-pet-landscape]) .club-garden>.pet-home>*{flex:none}

@@ -35,7 +35,7 @@ const elementName=(e?:string)=>e&&e!=='通用'?e+'系':'无属性';
 const fullCost=Array.from({length:skillMaxLevel-1},(_,i)=>wisdomCost.artUp(i+1)).reduce((sum,cost)=>sum+cost,Number(wisdomCost.learn));
 type Group='native'|'art'|'scroll'|'stance';
 type Mine=NonNullable<Learning>['pets'][string];
-type Props={pet:Pet;learning:Learning|undefined;open:CardContext['open'];busy:boolean};
+type Props={pet:Pet;learning:Learning|undefined;open:CardContext['open'];busy:boolean;/** 囊中灵兽币：技能页里直接买悟道丹用（2026-12-16 用户） */balance?:number};
 const groupOf=(id:string):Group=>stanceScroll(id)?'stance':isScroll(id)?'scroll':isArt(id)?'art':'native';
 const moveGroups={stance:'三势',scroll:'九卷',art:'秘术',native:'本命'};
 
@@ -112,7 +112,7 @@ function reveal(row:HTMLElement|null|undefined){
  row.scrollIntoView({block:'nearest',behavior:'instant'});
 }
 
-function SkillBook({pet,learning,open,busy}:Props){
+function SkillBook({pet,learning,open,busy,balance}:Props){
  const prefix=useId(),panel=useRef<HTMLElement>(null),pending=useRef<string|null>(null);
  const [group,show]=useState<Group>('native');
  // 只在打开技能、主动找招时定位。不监听滚动，也不在刷新余额或提交确认时跳回顶部。
@@ -180,9 +180,11 @@ function SkillBook({pet,learning,open,busy}:Props){
   <div className="pk-paper">
    <Loadout pet={pet} stage={stage} mine={mine} open={open} busy={busy} find={find}/>
    <details className="pk-rules">
-    <summary><span className="pk-balance"><ItemIcon kind="wisdom" size={25}/>{pill}<strong>{held}</strong>颗</span><span>修炼与五行</span></summary>
+    <summary><span className="pk-balance"><ItemIcon kind="wisdom" size={25}/>{pill}<strong>{held}</strong>颗
+     {/* 悟道丹也可以在技能页面买到（2026-12-16 用户）：和商店里的是同一个购买，点它不展开「修炼与五行」 */}
+     {learning&&balance!==undefined&&<WisdomBuyButton wisdom={learning.wisdom} balance={balance} open={open} busy={busy}/>}</span><span>修炼与五行</span></summary>
     <div className="pk-notes">
-     <p>储物戒里有 {held} 颗{pill}（商店里买）。技能最高 Lv.{skillMaxLevel}。{studio&&'已调校的数值按技能等级显示，不再叠加默认成长。'}{isCrystalLion(kind)?<>本命伤害每级 +{pct1(skillGrowthOf(kind).dmg)}%。晶翼折光固定，不消耗悟道丹。</>:kind==='pearlcat'?<>本命伤害每级 +{pct1(skillGrowthOf(kind).dmg)}%。抱珠护身固定，不消耗悟道丹。珠影回爪不随修炼升级。</>:kind==='feifei'?<>本命招式每级伤害 +{pct1(skillGrowthOf(kind).dmg)}%，尾护上限和解忧的回复比例保持不变。</>:kind==='baize'?<>本命招式每升一级，伤害增加 {pct1(skillGrowthOf(kind).dmg)}%，吸血比例保持不变。</>:<>每级伤害和回复 +{pct1(skillGrowthOf(kind).dmg)}%，只防守的招式每级另回复 {pct1(skillGrowth.guardHeal*skillGrowthOf(kind).dmg/skillGrowth.step)}% 气血（每种灵宠按平衡调过）。</>}</p>
+     <p>储物戒里有 {held} 颗{pill}（上面点「买」，或在商店里买）。技能最高 Lv.{skillMaxLevel}。{studio&&'已调校的数值按技能等级显示，不再叠加默认成长。'}{isCrystalLion(kind)?<>本命伤害每级 +{pct1(skillGrowthOf(kind).dmg)}%。晶翼折光固定，不消耗悟道丹。</>:kind==='pearlcat'?<>本命伤害每级 +{pct1(skillGrowthOf(kind).dmg)}%。抱珠护身固定，不消耗悟道丹。珠影回爪不随修炼升级。</>:kind==='feifei'?<>本命招式每级伤害 +{pct1(skillGrowthOf(kind).dmg)}%，尾护上限和解忧的回复比例保持不变。</>:kind==='baize'?<>本命招式每升一级，伤害增加 {pct1(skillGrowthOf(kind).dmg)}%，吸血比例保持不变。</>:<>每级伤害和回复 +{pct1(skillGrowthOf(kind).dmg)}%，只防守的招式每级另回复 {pct1(skillGrowth.guardHeal*skillGrowthOf(kind).dmg/skillGrowth.step)}% 气血（每种灵宠按平衡调过）。</>}</p>
      <p>五行克制按出手那一招的属性算：普通攻击和通用秘术无属性，不克也不被克；秘术按秘术自己的属性；阿尔宙斯的本命招式是全系，举起石板后跟石板。</p>
      <details><summary>斗法结算 · 以大欺小</summary>看灵宠的亲密等级，不看招式等级，不降低招式伤害。{strideNote}{rewardNote}</details>
     </div>
@@ -299,13 +301,25 @@ function Loadout({pet,stage,mine,open,busy,find}:{pet:Pet;stage:FightStage;mine:
  </div>;
 }
 
-/** 悟道丹 in the 商店: bought and kept, like 回春丹 and 还魂丹; spent in each pet's 技能 panel. */
-export function WisdomCard({data,open,busy}:{data:ClubData;open:CardContext['open'];busy:boolean}){
- const w=data.treasureShop.pets.battle?.learning?.wisdom,balance=data.treasureShop.petBalance;if(!w)return null;
+/** 买悟道丹：商店的卡片和技能页的「买」按钮用同一个对话框 */
+function wisdomBuy(w:Learning['wisdom'],balance:number,open:CardContext['open']){
  const room=Math.max(0,w.limit-w.held),most=Math.min(room,20,Math.floor(balance/w.price)),poor=most<1&&room>0;
  const buy=()=>open(`购买${w.name}`,'petWisdomBuy',{quantity:Math.min(3,most),expectedPrice:w.price},[{key:'quantity',label:`买几颗（最多 ${most} 颗）`,type:'number',min:1,max:most,step:1}],
   x=>({quantity:Number(x.quantity),expectedPrice:x.expectedPrice}),
   `${w.name} ${count(w.price)} 灵兽币一颗，买来存在储物戒里。在灵宠的「技能」里用：修炼技能（Lv.n 升一级用 n 颗）、学秘术（3 颗）和修炼秘术。最多存 ${w.limit} 颗。囊中现有 ${count(balance)} 灵兽币。`);
+ return {room,poor,buy};
+}
+/** 技能页「修炼与五行」那一行里的小按钮 */
+function WisdomBuyButton({wisdom:w,balance,open,busy}:{wisdom:Learning['wisdom'];balance:number;open:CardContext['open'];busy:boolean}){
+ const {room,poor,buy}=wisdomBuy(w,balance,open);
+ return <button type="button" className="pk-buy" disabled={busy||room<1||poor} title={room<1?`最多存 ${w.limit} 颗`:poor?'灵兽币不够':`${count(w.price)} 灵兽币一颗`}
+  onClick={e=>{e.preventDefault();e.stopPropagation();buy()}}>{room<1?'已存满':poor?'灵兽币不够':'买'}</button>;
+}
+
+/** 悟道丹 in the 商店: bought and kept, like 回春丹 and 还魂丹; spent in each pet's 技能 panel. */
+export function WisdomCard({data,open,busy}:{data:ClubData;open:CardContext['open'];busy:boolean}){
+ const w=data.treasureShop.pets.battle?.learning?.wisdom,balance=data.treasureShop.petBalance;if(!w)return null;
+ const {room,poor,buy}=wisdomBuy(w,balance,open);
  return <div className="pet-card"><ItemIcon kind="wisdom" size={36}/><div><b>{w.name}</b><small>修炼技能、学秘术 · {count(w.price)} 灵兽币一颗 · 持有 {w.held} 颗</small></div>
   <button type="button" className="secondary" disabled={busy||room<1||poor} onClick={buy}>{room<1?`最多存 ${w.limit} 颗`:poor?'灵兽币不够':'买下'}</button></div>;
 }

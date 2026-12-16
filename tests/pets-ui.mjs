@@ -75,6 +75,8 @@ try{
   assert.match(css,/@media \(max-width:600px\) and \(orientation:portrait\) and \(min-height:620px\)/);
   const rules=css.split('@media (max-width:600px)')[1].split(/\r?\n@media/)[0].split(/\r?\n/).slice(1).filter(line=>/^ [^ /}]/.test(line));
   assert.ok(rules.length>60&&rules.every(line=>line.startsWith(' html:not([data-pet-landscape]) ')),'一屏布局的规则都限定在非横屏');
+  // iOS 上网站说明排在底栏下面、整页又能往下滑（2026-12-16 用户）：一屏布局里不显示
+  assert.ok(rules.some(line=>/body:has\(main\.shell\.app-compact\.club-garden>\.pet-home:not\(\[hidden\]\)\) \.legal-footer\{display:none\}/.test(line)),'一屏里不显示网站说明');
   forms.length=0;
  }
  // The guide is accessible to an empty account and loads only after an explicit click.
