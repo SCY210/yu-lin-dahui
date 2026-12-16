@@ -25,8 +25,9 @@ import {useMinuteClock} from './use-minute-clock';
 import {usePetLandscape} from './use-pet-landscape';
 import './pet-home.css';
 import './pet-landscape.css';
-import {BookOpen,Coins,Mountain,ShoppingBag,Swords} from 'lucide-react';
+import {Backpack,BookOpen,ChevronDown,Coins,Mountain,ShoppingBag,Store,Swords,Trophy,Warehouse} from 'lucide-react';
 import './pet-portals.css';
+import './pet-compact.css';
 
 /** 灵宠 (docs/PETS.md): the member's eggs and pets. The 3D stage is public/lingchong/stage.html in an iframe; it sends
  * care, warming and hatching back by postMessage and the server checks every one of them (lib/domain/pets.ts). */
@@ -112,8 +113,10 @@ function PetWarehouse(props:StorageProps&{pick:(id:string)=>void;picked?:string}
  ],v=>({petId:x.id,confirm:v.confirm}),`返魂「${storageName(x)}」后，它会永久离开仓库。按稀有度返还 ${petSoulCoins(x.kind)} 灵兽币，不返还道具或灵蛋。本周还可返魂 ${releaseLeft} 次；马德里时间周一 00:00 重置。`);
  return <section className="pet-warehouse" aria-label="灵宠仓库">
   <div className="pet-store-head"><b>灵宠仓库 <span>{stored.length}/{petStorageLimit}</span></b><small>背包 {pets.items.length}/{petBagLimit}</small></div>
-  <p className="pet-note">灵蛋都放在仓库，也在仓库里放进孵化巢孵；孵出来背包有空位就进背包。背包只放破壳的灵宠，最多 {petBagLimit} 只，有空位时按下方顺序自动补齐。仓库里的灵宠不出战、不守家，气血和重伤恢复暂停。</p>
-  <p className="pet-note">本周可返魂 {releaseLeft}/3 次 · 永久移除 · 按稀有度返还灵兽币 · 马德里周一 00:00 重置</p>
+  <details className="pet-store-notes"><summary>仓库与返魂说明</summary>
+   <p className="pet-note">灵蛋都放在仓库，也在仓库里放进孵化巢孵；孵出来背包有空位就进背包。背包只放破壳的灵宠，最多 {petBagLimit} 只，有空位时按下方顺序自动补齐。仓库里的灵宠不出战、不守家，气血和重伤恢复暂停。</p>
+   <p className="pet-note">本周可返魂 {releaseLeft}/3 次 · 永久移除 · 按稀有度返还灵兽币 · 马德里周一 00:00 重置</p>
+  </details>
   {waiting.length>0&&<p className="pet-store-wait">待安置 {waiting.length} 只 · 腾出空位后自动放入<br/>{waiting.map(storageName).join('、')}</p>}
   {stored.length?<div className="pet-store-grid">{stored.map(x=>
    <div className={'pet-store-card'+(picked===x.id?' on':'')} key={x.id}>
@@ -261,7 +264,7 @@ function PetPanel({pet,pets,open,run,busy,balance}:{pet:Pet;pets:PetsView;run:Pe
    <Check ok={pets.pills>0}>储物戒里有化形丹（{pets.pills} 颗）</Check></ul>
    <div className="pet-tray"><ItemTile kind="ascend" name="化形丹" sub={!pets.pills?'没有':pet.canAscend?'服下':`存 ${pets.pills}`} label="服下化形丹" ready={pet.canAscend&&pets.pills>0} disabled={busy||!pet.canAscend||!pets.pills} onClick={ascend}/>
     <BreakButton pet={pet} pets={pets} open={open} busy={busy} balance={balance}/></div></div>}
-  {stage==='ascend'&&<p><b>已经化形</b>，这是它的最终形态。</p>}
+  {stage==='ascend'&&<p className="pet-final"><b>已经化形</b>，这是它的最终形态。</p>}
   <div className="pet-carry">
    <p className="pet-note">{pet.away?'它被羁押在别人座下，回来之前不能携带，照顾它也不加亲密度。':pet.carried?'携带中：你打的每一局都算它的陪伴局数。':'现在没有携带它，打球不算它的陪伴局数。'}</p>
    <div className="pet-actions">
@@ -274,6 +277,7 @@ function PetPanel({pet,pets,open,run,busy,balance}:{pet:Pet;pets:PetsView;run:Pe
   {info==='skills'&&<PetSkillPanel pet={pet} learning={pets.battle?.learning} open={open} busy={busy}/>}
   {info==='buffs'&&<PetBuffs kind={pet.kind} stage={stage}/>}
   {info==='notes'&&<div className="pet-notes">
+   <p className="pet-note pet-cap-note">{petTrainingCapMessage}{pet.level>petTrainingMaxLevel?'；现有等级保留':''}。</p>
    {pets.battle&&<p className="pet-note">气血不用管也会慢慢恢复，从空到满约 {pets.battle.limits.fullMinutes} 分钟；带着它打球每局回 {Math.round(battleRecovery.game*100)}%，喂灵果回 {Math.round(battleRecovery.fruit*100)}%，回春丹回 {Math.round(battleRecovery.heal*100)}%，还魂丹回满并解除重伤。</p>}
    {!pet.away&&<p className="pet-note">点它、戳肚子、长按抚摸、喂灵果、抛羽毛球都会加亲密度，每天有上限。达到培养上限后，灵果仍可回血。单只互动时，长按舞台空白处可打开灵果、羽毛球和音效开关。</p>}
   </div>}
@@ -295,6 +299,12 @@ function PetBuffs({kind,stage}:{kind:string;stage:Exclude<PetStage,'egg'>}){
 }
 
 type Tab='pet'|'storage'|'battle'|'cup'|'shop'|'book';
+/** 竖屏手机一屏布局（app/pet-compact.css）：灵宠面板一次看一组，商店一次看一类；其他排版里这两排按钮不显示，内容照旧全部列出。 */
+type Part='care'|'stats'|'nature'|'grow'|'more';
+const partNames:[Part,string][]=[['care','照顾'],['stats','属性'],['nature','性格'],['grow','成长'],['more','更多']];
+type ShopCat='egg'|'feed'|'pill';
+const shopCats:[ShopCat,string][]=[['egg','灵蛋'],['feed','喂养'],['pill','丹药']];
+const tabIcons={pet:Backpack,storage:Warehouse,cup:Trophy,shop:Store} as const;
 /** The 灵宠园 page: the stage and the pet in view on top; under it one tab at a time — the bag, storage, 斗法 and
  * the shop — so the things used every day fit on one phone screen. 斗法 opens by itself when there is news. */
 export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Props){
@@ -327,6 +337,12 @@ export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Pro
   ['shop','商店',null],['book','图鉴',null]];
  const shown=tabs.some(([k])=>k===tab)?tab:'pet';
  const {mode:screenMode,wide,canExpand,button:screenButton,body,toggle:toggleLandscape,expand}=usePetLandscape(shown);
+ const [askedPart,setPart]=useState<Part>('care'),[cat,setCat]=useState<ShopCat>('egg'),[notices,setNotices]=useState(false);
+ const partOn=shown==='pet'&&!!pet&&pet.stage!=='egg',scroll=useRef<HTMLDivElement>(null);
+ // 没有性格的灵宠没有「性格」这一组
+ const parts=partNames.filter(([k])=>k!=='nature'||!!(pet?.nature&&pets.natureItem)),part=parts.some(([k])=>k===askedPart)?askedPart:'care';
+ // 换页、换组时内容区回到顶上；其他排版里这一层不滚动，赋值没有效果
+ useLayoutEffect(()=>{if(scroll.current)scroll.current.scrollTop=0},[shown,part,cat,hubOpen]);
  const dungeon=<button type="button" className="secondary pet-dungeon-entry" ref={hubButton} aria-haspopup="dialog"
   aria-describedby={unclaimedTrial?'pet-hub-reward':undefined} onClick={()=>setHubActor(data.me?.id??'')}>{!wide&&<Mountain aria-hidden="true" size={23}/>}副本</button>;
  const [guide,setGuide]=useState(false),[Guide,setGuideView]=useState<ComponentType|null>(null),[guideError,setGuideError]=useState(false);
@@ -348,7 +364,7 @@ export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Pro
    {Guide?<Guide/>:guideError?<div role="alert"><p>教程暂时没载入，请稍后重试。</p><button type="button" className="secondary" onClick={loadGuide}>重新加载教程</button></div>:<p role="status">正在加载教程…</p>}
   </section>}
  {unclaimedTrial&&<span hidden id="pet-hub-reward">每周山海试炼有待领取的奖励</span>}
- <div className="pet-home" hidden={guide}>
+ <div className="pet-home" hidden={guide} data-tab={hubOpen?'hub':shown}>
   <div className="pet-guide-entry">
    {wide&&<select className="pet-section-picker" aria-label="切换灵宠页面" value={shown} onChange={e=>e.target.value==='treasure'?onTreasure?.():setTab(e.target.value as Tab)}>
     {tabs.map(([k,name])=><option key={k} value={k}>{name}{k==='storage'&&pets.storage?.length?' · '+pets.storage.length:
@@ -366,7 +382,7 @@ export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Pro
   {!hubOpen&&shown!=='book'&&<div className="pet-top">
    <div className="pet-head">
     <h2>{pet?title(pet):'孵化巢空着'}{pet&&<span className="pet-seal">{petStageNames[pet.stage]}</span>}</h2>
-    {pet&&pet.stage!=='egg'&&<div className="pet-level"><p><b>亲密 Lv.{pet.level}</b><small>{pet.level>=petTrainingMaxLevel?'（已达培养上限）':pet.nextAffinity?` · ${count(pet.affinity)}/${count(pet.nextAffinity)} 点`:''}</small></p><div className="pet-bar"><i style={{width:lv+'%'}}/></div><small>{petTrainingCapMessage}{pet.level>petTrainingMaxLevel?'；现有等级保留':''}。</small>{pet.levelRestored&&pet.level===20&&<small>旧版满级已保留，新增亲密可继续升级。</small>}</div>}
+    {pet&&pet.stage!=='egg'&&<div className="pet-level"><p><b>亲密 Lv.{pet.level}</b><small>{pet.level>=petTrainingMaxLevel?'（已达培养上限）':pet.nextAffinity?` · ${count(pet.affinity)}/${count(pet.nextAffinity)} 点`:''}</small></p><div className="pet-bar"><i style={{width:lv+'%'}}/></div><small className="pet-cap">{petTrainingCapMessage}{pet.level>petTrainingMaxLevel?'；现有等级保留':''}。</small>{pet.levelRestored&&pet.level===20&&<small>旧版满级已保留，新增亲密可继续升级。</small>}</div>}
    </div>
    <StageModeSwitch mode={mode} set={setMode} count={home.length}/>
    {/* 全家福 cannot play 破壳 (only the single stage confirms it): an egg ready to hatch gets the single stage */}
@@ -374,6 +390,7 @@ export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Pro
     :<PetStage pet={pet} warmedToday={pets.warmedToday} wounded={!!(pet&&battle?.pets[pet.id]?.wounded)} fruits={pets.fruit?.held??0} queue={queue}/>}
   </div>}
   <div className="pet-body" ref={body}>
+   <div className={'pet-notices'+(notices?' open':'')}><div className="pet-notices-list">
    {pets.canClaim&&<div className="pet-card pet-claim"><span className="pet-dot gold" aria-hidden="true"/><div><b>领取灵蛋 <em>免费</em></b><small>每人一颗，从{drawNames}里随机。{storageFull(pets)?'仓库满了，请先腾出一格。':'灵蛋放进仓库，孵化巢空着就直接开始孵。'}</small></div><button type="button" className="primary" disabled={busy||storageFull(pets)} onClick={claim}>{storageFull(pets)?'仓库已满':'领取'}</button></div>}
    {/* 凶水 · 九婴的通知只在灵宠园（2026-12-15 宗主）：开打、打完凶水灵蛋上架，可关闭 */}
    <XiongshuiNotice pets={pets} onRaid={()=>{setHubActor(null);setTab('battle');showRaid()}} onShop={()=>{setHubActor(null);setTab('shop')}}/>
@@ -381,20 +398,26 @@ export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Pro
    <BeastEggNotice pets={pets} onShop={()=>{setHubActor(null);setTab('shop')}}/>
    {/* 灵宠大赛的公告（2026-12-15）：报名时间和自己的状态，点进去是大赛页 */}
    {shown!=='cup'&&<CupNotice data={data} onOpen={()=>{setHubActor(null);setTab('cup')}}/>}
-   {!wide&&<>
+   </div>
+    <button type="button" className="pet-notices-more" aria-expanded={notices} onClick={()=>setNotices(x=>!x)}>{notices?'收起通知':'通知详情'}<ChevronDown size={14} aria-hidden="true"/></button>
+   </div>
+   {!wide&&<div className="pet-nav">
     <div className="pet-tabs pet-portals" role="tablist" aria-label="灵宠园">
      {tabs.map(([k,name,extra])=><button type="button" role="tab" data-pet-tab={k} key={k} aria-selected={shown===k} onClick={()=>setTab(k)}>
-      {k==='book'?<BookOpen size={23} aria-hidden="true"/>:k==='battle'?<Swords size={23} aria-hidden="true"/>:null}{name}{extra}
+      {k==='book'?<BookOpen size={23} aria-hidden="true"/>:k==='battle'?<Swords size={23} aria-hidden="true"/>:<TabIcon tab={k}/>}{name}{extra}
      </button>)}
     </div>
     <div className="pet-destinations">
      {dungeon}
      {onTreasure&&<button type="button" className="pet-treasury" onClick={onTreasure}><ShoppingBag aria-hidden="true" size={23}/>宝阁</button>}
     </div>
-   </>}
-   <div className="pet-pane" role={wide?'region':'tabpanel'} aria-label={tabs.find(([k])=>k===shown)?.[1]}>
+   </div>}
+   <div className="pet-scroll" ref={scroll}>
+   <div className="pet-pane" role={wide?'region':'tabpanel'} aria-label={tabs.find(([k])=>k===shown)?.[1]} data-part={partOn?part:undefined}>
     {shown==='pet'&&<PetSupport pets={pets} open={open} busy={busy}/>}
     {shown==='pet'&&<RingStrip pets={pets} pet={pet} battle={battle} view={view} open={open} busy={busy}/>}
+    {partOn&&<div className="pet-mode pb-parts pet-parts" role="group" aria-label="灵宠面板">{parts.map(([k,name])=>
+     <button type="button" key={k} aria-pressed={part===k} onClick={()=>setPart(k)}>{name}{k==='more'&&!!pets.support?.need&&<em className="pet-tab-news" aria-label="有灵蛋可领">!</em>}</button>)}</div>}
     {shown==='storage'&&<PetWarehouse pets={pets} open={open} busy={busy} pick={setViewId} picked={pet?.stage==='egg'?pet.id:undefined}/>}
     {(shown==='pet'||shown==='storage'&&pet?.stage==='egg')&&pet?.source==='support'&&<p className="pet-note pet-bound">绑定{pet.stage==='egg'?'灵蛋':'灵宠'} · 可孵化、培养和出战，不能出售、喂掉或当破境材料。</p>}
     {/* 在仓库孵化（2026-12-13）：选中的灵蛋在仓库里放进孵化巢、烧灵火、卖掉 */}
@@ -407,23 +430,37 @@ export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Pro
      raid:()=>{setHubActor(null);setTab('battle')},
     }:undefined}/>
     {shown==='cup'&&<PetCupSection data={data} open={open} run={run} busy={busy}/>}
-    {shown==='shop'&&<section className="pet-shop" aria-label="商店"><p className="pet-note pet-purse">囊中 <b>{count(data.treasureShop.petBalance)}</b> 灵兽币 · 买下前都会先确认</p>
+    {shown==='shop'&&<section className="pet-shop" aria-label="商店" data-cat={cat}><p className="pet-note pet-purse">囊中 <b>{count(data.treasureShop.petBalance)}</b> 灵兽币 · 买下前都会先确认</p>
+     <div className="pet-mode pb-parts pet-shop-cats" role="group" aria-label="商店分类">{shopCats.map(([k,name])=>
+      <button type="button" key={k} aria-pressed={cat===k} onClick={()=>setCat(k)}>{name}</button>)}</div>
+     <div className="pet-shop-group" data-cat="egg">
      <h3 className="pet-shop-h">灵蛋</h3>
      <PetEggCard data={data} open={open} busy={busy}/>
+     </div>
+     <div className="pet-shop-group" data-cat="feed">
      <h3 className="pet-shop-h">喂养</h3>
      <FruitCard data={data} open={open} busy={busy}/>
      <PeachCard data={data} open={open} busy={busy}/>
+     </div>
+     <div className="pet-shop-group" data-cat="pill">
      <h3 className="pet-shop-h">丹药</h3>
      <PotionCards data={data} open={open} busy={busy}/>
      <BuffCards data={data} open={open} busy={busy}/>
      <WisdomCard data={data} open={open} busy={busy}/>
-     <PillCard data={data} open={open} busy={busy}/></section>}
+     <PillCard data={data} open={open} busy={busy}/>
+     </div></section>}
     {!hubOpen&&shown==='book'&&<PetBook data={data}/>}
    </div>
    {battle?.learning&&<div className="nf-again-row"><TourButton wisdom={battle.learning.wisdom} fields={battle.fields} bots={battle.bots?.rewards}/></div>}
    <PetOwnerTools data={data} open={open} busy={busy} shopManagement={shopManagement}/>
+   </div>
   </div>
  </div></>;
+}
+/** 底栏里背包、仓库、大赛、商店的图标：只在竖屏手机一屏布局里显示。 */
+function TabIcon({tab}:{tab:Tab}){
+ const Icon=tabIcons[tab as keyof typeof tabIcons];
+ return Icon?<Icon className="pet-tab-ico" size={20} aria-hidden="true"/>:null;
 }
 
 /** 攻击、防御、气血上限 now (lib/domain/pet-battle-rules.ts petStats), and what the next stage adds: each 亲密 Lv and each
@@ -488,7 +525,7 @@ export function PetBook({data}:{data:ClubData}){
 function EggSellButton({pet,open,busy}:{pet:Pet;open:Props['open'];busy:boolean}){
  const price=pet.sellPrice;if(price===undefined||pet.source==='gift'||pet.source==='support')return null;
  const ask=()=>open('卖灵蛋','petEggSell',{petId:pet.id},[],v=>({petId:v.petId}),
-  `把这颗${title(pet)}卖回宗门，得 ${count(price)} 灵兽币（买价的一半），仓库有灵宠或灵蛋时会自动补位。${pet.inNest||pet.hatch>0?'它的孵化进度会一起没了。':''}卖了就拿不回来。`);
+  `把这颗${title(pet)}卖回宗门，得 ${count(price)} 灵兽币（${pet.source==='raid'?'首领战奖励，按凶水灵蛋现价的一半':'买价的一半'}），仓库有灵宠或灵蛋时会自动补位。${pet.inNest||pet.hatch>0?'它的孵化进度会一起没了。':''}卖了就拿不回来。`);
  return <button type="button" className="ghost" disabled={busy} onClick={ask}>{`卖掉 · 得 ${count(price)} 灵兽币`}</button>;
 }
 

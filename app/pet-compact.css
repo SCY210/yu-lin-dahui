@@ -1,0 +1,171 @@
+/* 灵宠园竖屏手机一屏布局（docs/COMPACT_MOBILE_LAYOUT.md「灵宠园一屏」）：整页不再往下滑，顶上是灵宠和舞台，
+   最下面一排是六个页面和副本、宝阁，中间的内容区占满剩下的高度，放不下时只在内容区里面滚。
+   横屏（app/pet-landscape.css）、平板和电脑保持原来的排版：下面这些容器在那里不产生盒子，新增的切换按钮不显示。 */
+.pet-nav,.pet-scroll,.pet-notices,.pet-notices-list,.pet-shop-group{display:contents}
+.pet-mode.pet-parts,.pet-mode.pet-shop-cats,.pet-notices-more,.pet-tab-ico,.pet-cap-note{display:none}
+.pet-store-notes{min-width:0;border:1px solid var(--border);border-radius:12px;background:var(--card)}
+.pet-store-notes>summary{display:flex;align-items:center;justify-content:space-between;min-height:40px;padding:6px 12px;font-size:13px;font-weight:600;list-style:none;cursor:pointer}
+.pet-store-notes>summary::-webkit-details-marker{display:none}
+.pet-store-notes>summary::after{content:'›';font-size:16px;color:var(--muted-foreground)}
+.pet-store-notes[open]>summary::after{content:'⌄'}
+.pet-store-notes>summary:focus-visible{outline:2px solid var(--ring,#2c7a6b);outline-offset:1px}
+.pet-store-notes>p{margin:0;padding:0 12px 10px;line-height:1.55}
+
+@media (max-width:600px) and (orientation:portrait) and (min-height:620px){
+ html:not([data-pet-landscape]) body main.shell.app-compact.club-garden:has(>.pet-home:not([hidden])){
+  display:flex;flex-direction:column;height:100vh;height:100dvh;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))
+ }
+ html:not([data-pet-landscape]) .club-garden:has(>.pet-home:not([hidden]))>*{flex:none}
+ html:not([data-pet-landscape]) body main.shell.app-compact.club-garden:has(>.pet-home:not([hidden]))>.club-header{margin-bottom:6px}
+ html:not([data-pet-landscape]) .club-garden>.pet-home:not([hidden]){flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:6px}
+ html:not([data-pet-landscape]) .club-garden>.pet-home>*{flex:none}
+
+ /* 顶上一行：灵兽币、教程、横屏 */
+ html:not([data-pet-landscape]) .club-garden>.pet-home>.pet-guide-entry{gap:6px;flex-wrap:wrap}
+ html:not([data-pet-landscape]) .club-garden>.pet-home>.pet-guide-entry .secondary{min-height:36px;padding:4px 10px;font-size:13px}
+
+ /* 灵宠和舞台：名字、亲密和舞台切换排成一行，舞台矮一些；斗法、大赛、商店用不到舞台，整块让给内容区 */
+ html:not([data-pet-landscape]) .club-garden>.pet-home>.pet-top{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 8px;padding:8px
+ }
+ html:not([data-pet-landscape]) .club-garden>.pet-home:is([data-tab=battle],[data-tab=cup],[data-tab=shop])>.pet-top{display:none}
+ html:not([data-pet-landscape]) .club-garden>.pet-home>.pet-top>.pet-head{flex-wrap:nowrap;gap:8px;min-width:0}
+ html:not([data-pet-landscape]) .club-garden>.pet-home>.pet-top>:is(.pet-stage,.pet-family-flat,.pet-head:nth-last-child(2)){grid-column:1/-1}
+ html:not([data-pet-landscape]) .club-garden .pet-top .pet-head h2{flex:0 1 auto;min-width:4.6em;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ html:not([data-pet-landscape]) .club-garden .pet-top .pet-seal{margin-left:5px;padding:0 4px;border-width:1.5px;font-size:11px;vertical-align:2px}
+ html:not([data-pet-landscape]) .club-garden .pet-top .pet-head .pet-level{flex:1 1 60px;min-width:0;font-size:12px;overflow:hidden}
+ html:not([data-pet-landscape]) .club-garden .pet-top .pet-level p{white-space:nowrap;line-height:1.2}
+ html:not([data-pet-landscape]) .club-garden .pet-top .pet-level p small{font-size:11px;overflow:hidden;text-overflow:ellipsis}
+ html:not([data-pet-landscape]) .club-garden .pet-top .pet-level .pet-bar{height:5px;margin-top:3px}
+ /* 培养上限这句固定的说明挪到「更多 → 说明」里 */
+ html:not([data-pet-landscape]) .club-garden .pet-top .pet-head .pet-level>small.pet-cap{display:none}
+ html:not([data-pet-landscape]) .club-garden .pet-cap-note{display:block}
+ html:not([data-pet-landscape]) .club-garden .pet-top>.pet-mode{margin:0}
+ html:not([data-pet-landscape]) .club-garden .pet-top>.pet-mode button{min-height:36px;padding:4px 6px;font-size:12.5px;white-space:nowrap}
+ html:not([data-pet-landscape]) .club-garden .pet-top .pet-stage iframe{height:clamp(140px,24svh,230px)}
+ /* 有通知那一行时舞台再矮一点，「照顾」这一组不用滚 */
+ html:not([data-pet-landscape]) .club-garden>.pet-home:has(.pet-notices-list>*) .pet-top .pet-stage iframe{height:clamp(140px,21svh,230px)}
+ html:not([data-pet-landscape]) .club-garden .pet-top .pet-flat{margin-top:3px;font-size:12px}
+
+ html:not([data-pet-landscape]) .club-garden>.pet-home>.pet-body{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:6px}
+ html:not([data-pet-landscape]) .club-garden>.pet-home>.pet-body>*{flex:none}
+
+ /* 通知：一条一行，左右滑着看；「通知详情」展开成原来的整张卡片 */
+ html:not([data-pet-landscape]) .club-garden .pet-notices{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;min-width:0}
+ html:not([data-pet-landscape]) .club-garden .pet-notices:not(:has(>.pet-notices-list>*)){display:none}
+ html:not([data-pet-landscape]) .club-garden .pet-notices-list{display:flex;gap:6px;min-width:0;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+ html:not([data-pet-landscape]) .club-garden .pet-notices-list::-webkit-scrollbar{display:none}
+ html:not([data-pet-landscape]) .club-garden .pet-notices-more{
+  display:inline-flex;align-items:center;justify-content:center;gap:1px;min-height:44px;margin:0;padding:4px 6px;
+  border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--foreground);font:inherit;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer
+ }
+ html:not([data-pet-landscape]) .club-garden .pet-notices-more:focus-visible{outline:2px solid var(--ring,#2c7a6b);outline-offset:1px}
+ html:not([data-pet-landscape]) .club-garden .pet-notices-more[aria-expanded=true] svg{transform:rotate(180deg)}
+ html:not([data-pet-landscape]) .club-garden .pet-notices:not(.open) .pet-notices-list>*{flex:1 0 84%;min-width:0;min-height:44px;margin:0;scroll-snap-align:start}
+ html:not([data-pet-landscape]) .club-garden .pet-notices:not(.open) .pet-notices-list>.pet-card{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:12px}
+ html:not([data-pet-landscape]) .club-garden .pet-notices:not(.open) .pet-card>div{flex:1 1 0;min-width:0}
+ html:not([data-pet-landscape]) .club-garden .pet-notices:not(.open) .pet-card>div>b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ html:not([data-pet-landscape]) .club-garden .pet-notices:not(.open) .pet-card>div>b>em{margin-left:4px;padding:1px 5px;font-size:11px}
+ html:not([data-pet-landscape]) .club-garden .pet-notices:not(.open) .pet-card>div>small{display:none}
+ html:not([data-pet-landscape]) .club-garden .pet-notices:not(.open) .pet-card>.pet-dot{flex:none;width:20px;height:25px}
+ html:not([data-pet-landscape]) .club-garden .pet-notices:not(.open) .pet-card>:is(.primary,.secondary){flex:none;min-height:34px;padding:4px 10px;font-size:13px;white-space:nowrap}
+ html:not([data-pet-landscape]) .club-garden .pet-notices:not(.open) .pet-card>.pet-xiongshui-close{flex:none;position:static;width:32px;height:32px}
+ html:not([data-pet-landscape]) .club-garden .pet-notices:not(.open) .pc-notice{padding:4px 10px;font-size:13px}
+ html:not([data-pet-landscape]) .club-garden .pet-notices:not(.open) .pc-notice span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ html:not([data-pet-landscape]) .club-garden .pet-notices.open{grid-template-columns:minmax(0,1fr)}
+ html:not([data-pet-landscape]) .club-garden .pet-notices.open .pet-notices-list{display:grid;max-height:32svh;overflow:hidden auto;overscroll-behavior:contain}
+ html:not([data-pet-landscape]) .club-garden .pet-notices.open .pc-notice{margin:0}
+ html:not([data-pet-landscape]) .club-garden .pet-notices.open .pet-notices-more{min-height:36px}
+
+ /* 内容区：只有这里可以滚 */
+ html:not([data-pet-landscape]) .club-garden>.pet-home>.pet-body>.pet-scroll{
+  flex:1 1 0;min-height:0;display:grid;align-content:start;gap:6px;min-width:0;
+  overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;padding:1px 1px 4px
+ }
+ html:not([data-pet-landscape]) .club-garden .pet-scroll>.pet-pane{gap:6px}
+ /* 内容区上面没有吸顶的页签了，滚到某一项时不用再给它留位置 */
+ html:not([data-pet-landscape]) .club-garden .pet-scroll .pk-skills{--pk-clear:6px;scroll-margin-block-start:6px}
+ html:not([data-pet-landscape]) .club-garden .pet-scroll :is(.pb-owner-fold,.pb-owner-fold :is(button,input,summary,select)),
+ html:not([data-pet-landscape]) .club-garden .pet-scroll .pb-section :is(.pb-foes button,.pb-opponents button,.pb-more,.pj-heading,.pb-journal li,.pb-journal button,.pj-more){scroll-margin-block:8px}
+
+ /* 底栏：六个页面和副本、宝阁排成一行，一直看得到 */
+ html:not([data-pet-landscape]) .club-garden .pet-body>.pet-nav{
+  order:9;display:flex;gap:4px;min-width:0;padding:4px;border:1px solid var(--border);border-radius:16px;background:var(--card);
+  box-shadow:0 2px 10px rgb(0 0 0/.06)
+ }
+ html:not([data-pet-landscape]) .club-garden .pet-nav>.pet-tabs.pet-portals{
+  flex:1 1 0;display:flex;gap:2px;min-width:0;position:static;padding:0;background:none;box-shadow:none;overflow:visible
+ }
+ html:not([data-pet-landscape]) .club-garden .pet-nav>.pet-destinations{
+  flex:none;display:flex;gap:2px;margin:0;padding-left:4px;border-left:1px solid var(--border)
+ }
+ html:not([data-pet-landscape]) .club-garden .pet-nav .pet-portals [data-pet-tab]:is([data-pet-tab],[data-pet-tab=book],[data-pet-tab=battle]),
+ html:not([data-pet-landscape]) .club-garden .pet-nav .pet-destinations button:is(button){
+  position:relative;flex:1 1 0;min-width:0;min-height:48px;padding:4px 1px 3px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  border:0;border-radius:12px;background:none;box-shadow:none;
+  color:var(--muted-foreground);font-size:12px;font-weight:600;letter-spacing:0;line-height:1.2;white-space:nowrap
+ }
+ html:not([data-pet-landscape]) .club-garden .pet-nav .pet-destinations button:is(button){flex:0 0 44px}
+ html:not([data-pet-landscape]) .club-garden .pet-nav :is(.pet-portals,.pet-destinations) svg{display:block;width:21px;height:21px;flex:none}
+ html:not([data-pet-landscape]) .club-garden .pet-nav .pet-portals [data-pet-tab][aria-selected=true]:is([data-pet-tab],[data-pet-tab=book],[data-pet-tab=battle]){
+  color:#22614f;background:color-mix(in srgb,#2c7a6b 14%,var(--card));box-shadow:inset 0 0 0 1px color-mix(in srgb,#2c7a6b 34%,transparent)
+ }
+ html:not([data-pet-landscape]) .club-garden .pet-nav [data-pet-tab]>:is(small,.pet-tab-news){
+  position:absolute;top:1px;left:calc(50% + 5px);min-width:16px;height:16px;padding:0 4px;border-radius:8px;font-size:10px;font-weight:700;line-height:16px;text-align:center
+ }
+ html:not([data-pet-landscape]) .club-garden .pet-nav [data-pet-tab]>small{background:var(--muted-foreground);color:var(--card)}
+
+ /* 背包：灵宠排成更矮的一行，面板一次看一组 */
+ html:not([data-pet-landscape]) .club-garden .pet-strip{gap:4px}
+ html:not([data-pet-landscape]) .club-garden .pet-strip-head{min-height:28px}
+ html:not([data-pet-landscape]) .club-garden .pet-strip-more{min-height:28px}
+ html:not([data-pet-landscape]) .club-garden .pet-strip:not(.all) .pet-strip-list{padding:1px 1px 2px}
+ html:not([data-pet-landscape]) .club-garden .pet-strip:not(.all) .pet-chip{
+  flex:0 0 calc((100% - 18px)/3.4);grid-template-columns:34px minmax(0,1fr);justify-items:start;align-content:center;column-gap:5px;
+  min-height:48px;padding:4px 5px;text-align:left
+ }
+ html:not([data-pet-landscape]) .club-garden .pet-strip:not(.all) .pet-chip-art{grid-row:1/4;align-self:center;width:34px;height:34px}
+ html:not([data-pet-landscape]) .club-garden .pet-strip:not(.all) .pet-chip-art>*{max-width:34px;max-height:34px}
+ html:not([data-pet-landscape]) .club-garden .pet-strip:not(.all) .pet-chip-tags{justify-content:flex-start;flex-wrap:nowrap;overflow:hidden;max-width:100%}
+ html:not([data-pet-landscape]) .club-garden .pet-mode.pet-parts,
+ html:not([data-pet-landscape]) .club-garden .pet-mode.pet-shop-cats{display:flex;margin:0}
+ html:not([data-pet-landscape]) .club-garden .pet-mode:is(.pet-parts,.pet-shop-cats) button{position:relative;flex:1 1 0;min-width:0;min-height:36px;padding-inline:2px;gap:4px}
+ html:not([data-pet-landscape]) .club-garden .pet-pane[data-part=care] .pet-panel>:not(.pb-vitals,.pet-tray),
+ html:not([data-pet-landscape]) .club-garden .pet-pane[data-part=stats] .pet-panel>:not(.pet-stats,.pet-speed-help),
+ html:not([data-pet-landscape]) .club-garden .pet-pane[data-part=nature] .pet-panel>:not(.pet-nature),
+ html:not([data-pet-landscape]) .club-garden .pet-pane[data-part=grow] .pet-panel>:not(.pet-next,.pet-final),
+ html:not([data-pet-landscape]) .club-garden .pet-pane[data-part=more] .pet-panel>:is(.pb-vitals,.pet-tray,.pet-stats,.pet-speed-help,.pet-nature,.pet-next,.pet-final),
+ html:not([data-pet-landscape]) .club-garden .pet-pane[data-part]:not([data-part=more])>:is(.pet-support,.pet-bound,.pet-ring){display:none}
+ html:not([data-pet-landscape]) .club-garden .pet-pane[data-part=more]>.pet-support{order:2}
+ html:not([data-pet-landscape]) .club-garden .pet-pane[data-part=more]>.pet-ring{order:3}
+ html:not([data-pet-landscape]) .club-garden .pet-pane .pet-panel .pb-vitals{padding:8px 10px;gap:5px}
+ html:not([data-pet-landscape]) .club-garden .pet-pane .pet-panel .pet-tray{grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:5px}
+ html:not([data-pet-landscape]) .club-garden .pet-pane .pet-panel :is(.pb-vitals,.pet-next) .pet-tile{min-height:70px;padding-block:4px}
+ html:not([data-pet-landscape]) .club-garden .pet-pane .pet-panel .pet-next{padding:7px 10px;gap:1px}
+ html:not([data-pet-landscape]) .club-garden .pet-pane .pet-panel .pet-next .pet-checks{font-size:13px;line-height:1.45}
+ html:not([data-pet-landscape]) .club-garden .pet-pane .pet-panel .pet-next .pet-tray{margin-top:4px}
+
+ /* 新玩法教程和宗主工具平时用不到：放在背包的「更多」里（背包里还没有破壳的灵宠时直接在背包页最下面）。
+    宗主工具展开后内容多，舞台和通知让出位置。 */
+ html:not([data-pet-landscape]) .club-garden>.pet-home:not([data-tab=pet]) .pet-scroll>:is(.nf-again-row,.pb-owner-fold),
+ html:not([data-pet-landscape]) .club-garden .pet-scroll:has(>.pet-pane[data-part]:not([data-part=more]))>:is(.nf-again-row,.pb-owner-fold){display:none}
+ html:not([data-pet-landscape]) .club-garden>.pet-home:has(.pb-owner-fold>.pb-toggle[aria-expanded=true])>.pet-top,
+ html:not([data-pet-landscape]) .club-garden>.pet-home:has(.pb-owner-fold>.pb-toggle[aria-expanded=true]) .pet-notices{display:none}
+
+ /* 商店：一次看一类，分类按钮代替小标题 */
+ html:not([data-pet-landscape]) .club-garden .pet-shop .pet-shop-h{display:none}
+ html:not([data-pet-landscape]) .club-garden .pet-shop-group{display:grid;gap:6px;min-width:0}
+ html:not([data-pet-landscape]) .club-garden .pet-shop[data-cat=egg] .pet-shop-group:not([data-cat=egg]),
+ html:not([data-pet-landscape]) .club-garden .pet-shop[data-cat=feed] .pet-shop-group:not([data-cat=feed]),
+ html:not([data-pet-landscape]) .club-garden .pet-shop[data-cat=pill] .pet-shop-group:not([data-cat=pill]){display:none}
+
+ /* 仓库：每张卡片矮一些，两个按钮并排 */
+ html:not([data-pet-landscape]) .club-garden .pet-store-card{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px}
+ html:not([data-pet-landscape]) .club-garden .pet-store-card>:is(.pet-option,small){grid-column:1/-1}
+ html:not([data-pet-landscape]) .club-garden .pet-store-card>button:not(:has(~button)):not(button~button){grid-column:1/-1}
+ html:not([data-pet-landscape]) .club-garden .pet-store-card>button{min-width:0;min-height:38px;padding:5px 4px;font-size:13px}
+}
+@media (prefers-reduced-motion:no-preference){
+ .pet-notices-more svg{transition:transform .15s}
+}

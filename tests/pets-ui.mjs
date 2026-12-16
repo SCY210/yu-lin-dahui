@@ -39,6 +39,44 @@ try{
  await showTab('仓库');
  assert.ok(!button('卖蛋')&&page().includes('绑定灵蛋'));
  forms.length=0;
+ // 竖屏手机一屏布局（app/pet-compact.css）：面板分组、商店分类和通知详情只是切换显示，内容都还在页面里。
+ {
+  const pressed=label=>renderer.root.findAll(n=>n.type==='button'&&n.props['aria-pressed']!==undefined&&text(n).startsWith(label))[0];
+  const pane=()=>renderer.root.findAll(n=>n.props.role==='tabpanel')[0];
+  const grown=pet({id:'lead',stage:'adult',inNest:false,carried:false,nature:'brave',stats:{atk:10,def:8,hp:60}});
+  await mount(data({items:[grown],natureItem:{name:'洗心丹',price:150},canClaim:true,support:{active:true,trained:0,need:2,days:1,today:false,granted:0,paid:false,pending:0}}));
+  assert.equal(pane().props['data-part'],'care');
+  assert.deepEqual(['照顾','属性','性格','成长','更多'].map(x=>pressed(x)?.props['aria-pressed']),[true,false,false,false,false]);
+  assert.ok(pressed('更多').findAll(n=>n.props['aria-label']==='有灵蛋可领').length,'可领灵蛋时「更多」有提示');
+  await act(()=>pressed('更多').props.onClick());
+  assert.equal(pane().props['data-part'],'more');assert.equal(pressed('更多').props['aria-pressed'],true);
+  for(const label of ['携带它','改名字','洗心丹','免费领取 2 颗绑定基础灵蛋'])assert.ok(button(label),label);
+  assert.ok(page().includes('普通培养上限')&&page().includes('性格 · '));
+  const more=renderer.root.findAll(n=>n.type==='button'&&n.props['aria-expanded']!==undefined&&text(n).startsWith('通知详情'))[0];
+  assert.equal(more.props['aria-expanded'],false);
+  await act(()=>more.props.onClick());
+  assert.ok(renderer.root.findAll(n=>n.type==='button'&&n.props['aria-expanded']===true&&text(n).startsWith('收起通知')).length);
+  assert.ok(button('领取'));
+  // 没有性格的灵宠没有「性格」这一组；灵蛋的面板不分组
+  await mount(data({items:[pet({id:'lead',stage:'baby',inNest:false})]}));
+  assert.ok(pressed('照顾')&&!pressed('性格'));
+  await mount(data({items:[],eggs:[pet()],storage:[pet()],nest:'e1'}));
+  assert.equal(pane().props['data-part'],undefined);assert.ok(!pressed('照顾'));
+  await mount(data({items:[grown],battle:{pets:{},opponents:[],battles:[],unseen:0,sorties:{left:1,cap:5,next:null},limits:{sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2,rounds:12},potions:{heal:{name:'回春丹',price:80},revive:{name:'还魂丹',price:300}}}}));
+  await showTab('商店');
+  const shop=()=>renderer.root.findAll(n=>n.props.className==='pet-shop')[0];
+  assert.equal(shop().props['data-cat'],'egg');assert.deepEqual(['灵蛋','喂养','丹药'].map(x=>pressed(x).props['aria-pressed']),[true,false,false]);
+  await act(()=>pressed('丹药').props.onClick());
+  assert.equal(shop().props['data-cat'],'pill');
+  assert.ok(page().includes('回春丹')&&page().includes('随机一只')&&page().includes('化形丹'));
+  assert.deepEqual(renderer.root.findAll(n=>n.props.className==='pet-shop-group').map(n=>n.props['data-cat']),['egg','feed','pill']);
+  const {readFileSync}=await import('node:fs'),css=readFileSync('app/pet-compact.css','utf8');
+  assert.match(css,/\.pet-nav,\.pet-scroll,\.pet-notices,\.pet-notices-list,\.pet-shop-group\{display:contents\}/);
+  assert.match(css,/@media \(max-width:600px\) and \(orientation:portrait\) and \(min-height:620px\)/);
+  const rules=css.split('@media (max-width:600px)')[1].split(/\r?\n@media/)[0].split(/\r?\n/).slice(1).filter(line=>/^ [^ /}]/.test(line));
+  assert.ok(rules.length>60&&rules.every(line=>line.startsWith(' html:not([data-pet-landscape]) ')),'一屏布局的规则都限定在非横屏');
+  forms.length=0;
+ }
  // The guide is accessible to an empty account and loads only after an explicit click.
  {
   const {readFileSync}=await import('node:fs'),originalFetch=globalThis.fetch;
