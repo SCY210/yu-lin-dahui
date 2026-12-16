@@ -82,10 +82,11 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
  const [level,setLevel]=useState<number>(petTrainingMaxLevel);
  const [model,setModel]=useState<{id:string;note:string}|null>(null);
  const [faceDetail,setFaceDetail]=useState(false);
+ const pair=kind==='jinwu'||kind==='jiuying';
  const feifei=kind==='feifei',zodiac=isZodiacKind(kind);
  const chaoling=kind==='chaoling',label=battleInfo(kind)!.label,title=useId(),group=useId();
  const id='book-'+kind+'-'+stage,shown=!failure&&model?.id===id;
- const source='/lingchong/stage.html?book=1'+(kind==='roselion'?'&roselion=20261216rose1':kind==='crystallion'?'&crystallion=20261215lion1':kind==='pearlcat'?'&pearlcat=20261215pearl4':kind==='darkfox'?'&darkfox=20261214ink2':chaoling?'&chaoling=20261215hug1':feifei?'&pet=feifei':zodiac?'&zodiac=20261216z1':isShanhaiKind(kind)?'&trial='+kind:'');
+ const source='/lingchong/stage.html?book=1'+(pair?'&regalia=20261216sun1':kind==='roselion'?'&roselion=20261216rose1':kind==='crystallion'?'&crystallion=20261215lion1':kind==='pearlcat'?'&pearlcat=20261215pearl4':kind==='darkfox'?'&darkfox=20261214ink2':chaoling?'&chaoling=20261215hug1':feifei?'&pet=feifei':zodiac?'&zodiac=20261216z1':isShanhaiKind(kind)?'&trial='+kind:'');
  useLayoutEffect(()=>{
   const box=dialog.current;if(!box)return;
   const opener=document.activeElement;
@@ -137,8 +138,11 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
      <span><PetMark kind={kind} stage={form} size="ring"/>{petStageNames[form]}</span>
     </label>)}
    </div>
-   {(zodiac||chaoling||feifei||kind==='darkfox'||kind==='pearlcat'||isCrystalLion(kind))&&<div className="pet-chaoling-actions" role="group" aria-label="动作鉴赏">
-    {(zodiac?[['walk','踏步'],['look','顾盼'],['signature','招牌动作'],['idle','收势']]:isCrystalLion(kind)?[['walk','踱步'],['roar','低吼'],['wings','展翼']]:
+   {(zodiac||pair||chaoling||feifei||kind==='darkfox'||kind==='pearlcat'||isCrystalLion(kind))&&<div className="pet-chaoling-actions" role="group" aria-label="动作鉴赏">
+    {(zodiac?[['walk','踏步'],['look','顾盼'],['signature','招牌动作'],['idle','收势']]:
+      kind==='jinwu'?[['soar','振翅'],['preen','理羽'],['corona','唤日']]:
+      kind==='jiuying'?[['patrol','探首'],['duet','水火相和'],['coil','摆尾']]:
+      isCrystalLion(kind)?[['walk','踱步'],['roar','低吼'],['wings','展翼']]:
       kind==='pearlcat'?[['paw','抬爪'],['steps','轻步']]:kind==='darkfox'?[['fan',stage==='baby'?'摇尾':stage==='adult'?'舒尾':'展尾'],['bloom','踏花']]:
       feifei?[['walk','漫步'],['run','奔跑'],['jump','跳跃'],['crawl','爬行'],['sit','坐下'],['stand','起身']]:
       [['walk','走几步'],['probe','探头'],['shake','抖抖水'],['hug','抱紧爱心'],['wave','挥挥爪'],['doze','打个盹']]).map(([action,name])=>

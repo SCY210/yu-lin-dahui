@@ -340,6 +340,14 @@ try{
  await act(()=>radios()[2].props.onChange());
  assert.ok(stages()[0].props.title.includes('粉晶天狮兽 · 化形造型')&&button('展翼').props.disabled);
  await press('关闭形态预览');
+ for(const [kind,name,actions] of [['jinwu','金乌',['振翅','理羽','唤日']],['jiuying','九婴',['探首','水火相和','摆尾']]]){
+  const label='预览'+name+'形态';
+  assert.deepEqual(button(label).findAllByType('img').map(x=>x.props.src),['baby','adult','ascend'].map(s=>'/lingchong/icons/'+kind+'-'+s+'-regalia1.webp'));
+  await press(label);
+  assert.equal(stages()[0].props.src,'/lingchong/stage.html?book=1&regalia=20261216sun1');
+  for(const key of actions)assert.ok(button(key).props.disabled);
+  await press('关闭形态预览');
+ }
  const chaoling=button('预览潮铃水豚形态');
  assert.equal(buttons().filter(b=>b.props['aria-label']==='预览潮铃水豚形态').length,1);
  assert.ok(chaoling&&text(chaoling).includes('水 · 宗主赠送灵蛋')&&text(chaoling).includes('基础速度 9.800'));
