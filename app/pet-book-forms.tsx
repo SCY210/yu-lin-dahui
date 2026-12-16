@@ -4,7 +4,7 @@ import {petSpeedLabel} from '../lib/domain/pet-speed';
 import {SpeedHelp} from './pet-speed';
 import {crystalGuide} from '../lib/domain/pet-crystallion';
 import {useCallback,useEffect,useId,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
-import {isDesignKind,isShanhaiKind,isZodiacKind,petCatalog,petHatchGames,petStageNames} from '../lib/domain/pet-catalog';
+import {isCrystalLion,isDesignKind,isShanhaiKind,isZodiacKind,petCatalog,petHatchGames,petStageNames} from '../lib/domain/pet-catalog';
 import {isMyth,mythTraits} from '../lib/domain/pet-myths';
 import {battleInfo,practiceBeasts,type BattleKind} from '../lib/domain/pet-trial';
 import {PetMark} from './pet-mark';
@@ -19,7 +19,7 @@ const forms=['baby','adult','ascend'] as const;
 const bookLevels=[1,petTrainingMaxLevel,petMaxLevel] as const;
 type Form=typeof forms[number];
 type Preview={kind:BattleKind;initial:Form};
-const ownerEgg=(kind:BattleKind)=>kind==='starDeer'||kind==='chaoling'||kind==='darkfox'||kind==='pearlcat'||kind==='crystallion';
+const ownerEgg=(kind:BattleKind)=>kind==='starDeer'||kind==='chaoling'||kind==='darkfox'||kind==='pearlcat'||isCrystalLion(kind);
 type BookProps={shanhaiOn?:boolean;listed:Entry[];summary:ReactNode;describe:(pet:Entry)=>ReactNode;owned:ReadonlySet<string>};
 const pages=['收藏图鉴','限定预览','山海试用'] as const;
 
@@ -68,7 +68,7 @@ function sharedModel(kind:BattleKind,stage:Form){
   if(stage==='ascend')moves.push('碎月潮 ×'+pearl.tide+'，半血及以下 ×'+pearl.low.toFixed(2));
   return '斗法基础：'+moves.join('；')+'。化形解锁珠影回爪，每段直击受伤后有 40% 机会立即反击。'+(stage==='ascend'?pearlSet:'');
  }
- if(kind==='crystallion')return '仅宗主可赠予灵蛋。'+crystalGuide(stage);
+ if(isCrystalLion(kind))return '仅宗主可赠予灵蛋。'+crystalGuide(stage);
  if(kind==='darkfox')return '仅宗主可赠予灵蛋。可在演武场试用，化形后习得九尾折影。';
  if(kind==='starDeer')return '三个阶段保留同一只鹿的原形，随成长逐步变大。';
  if(kind==='puni')return '三个阶段共用原形，体型、材质和光环随成长变化。';
@@ -85,7 +85,7 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
  const feifei=kind==='feifei',zodiac=isZodiacKind(kind);
  const chaoling=kind==='chaoling',label=battleInfo(kind)!.label,title=useId(),group=useId();
  const id='book-'+kind+'-'+stage,shown=!failure&&model?.id===id;
- const source='/lingchong/stage.html?book=1'+(kind==='crystallion'?'&crystallion=20261215lion1':kind==='pearlcat'?'&pearlcat=20261215pearl4':kind==='darkfox'?'&darkfox=20261214ink2':chaoling?'&chaoling=20261215hug1':feifei?'&pet=feifei':zodiac?'&zodiac=20261216z1':isShanhaiKind(kind)?'&trial='+kind:'');
+ const source='/lingchong/stage.html?book=1'+(kind==='roselion'?'&roselion=20261216rose1':kind==='crystallion'?'&crystallion=20261215lion1':kind==='pearlcat'?'&pearlcat=20261215pearl4':kind==='darkfox'?'&darkfox=20261214ink2':chaoling?'&chaoling=20261215hug1':feifei?'&pet=feifei':zodiac?'&zodiac=20261216z1':isShanhaiKind(kind)?'&trial='+kind:'');
  useLayoutEffect(()=>{
   const box=dialog.current;if(!box)return;
   const opener=document.activeElement;
@@ -124,7 +124,7 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
   onClick={e=>{if(e.target===e.currentTarget)close()}}>
   <div className="pet-form-inner">
    <header><div><small>{isShanhaiKind(kind)?shanhaiOn?'山海试用 · 山海灵蛋可获取':'山海试用 · 不可获取':feifei?'限定灵宠 · 仅宗主赠予':ownerEgg(kind)?'限定灵宠 · 宗主赠送灵蛋':zodiac?'十二辰灵兽 · 生肖灵蛋':isDesignKind(kind)?'异兽灵宠 · 宝阁异兽灵蛋':isXiongshui(kind)?'限定灵宠 · 凶水首领战奖励':'灵宠图鉴 · 形态预览'}</small><h3><span id={title}>{label}</span><RarityBadge kind={kind}/><small className="pet-speed">{petSpeedLabel({kind,stage})}</small></h3></div>
-    <button className="pet-form-close" style={kind==='crystallion'||kind==='pearlcat'?{flex:'none',whiteSpace:'nowrap'}:undefined} type="button" onClick={close} aria-label="关闭形态预览">关闭</button></header>
+    <button className="pet-form-close" style={isCrystalLion(kind)||kind==='pearlcat'?{flex:'none',whiteSpace:'nowrap'}:undefined} type="button" onClick={close} aria-label="关闭形态预览">关闭</button></header>
    <div className="pet-form-scene" aria-busy={!shown&&!failure}>
     {!failure&&<iframe ref={frame} src={source} data-pet-kind={kind} title={label+' · '+petStageNames[stage]+'造型'} />}
     {!shown&&<div className="pet-form-poster"><PetMark kind={kind} stage={stage} size="entry"/>
@@ -137,8 +137,8 @@ function FormDialog({kind,initial,shanhaiOn,close}:Preview&{shanhaiOn?:boolean;c
      <span><PetMark kind={kind} stage={form} size="ring"/>{petStageNames[form]}</span>
     </label>)}
    </div>
-   {(zodiac||chaoling||feifei||kind==='darkfox'||kind==='pearlcat'||kind==='crystallion')&&<div className="pet-chaoling-actions" role="group" aria-label="动作鉴赏">
-    {(zodiac?[['walk','踏步'],['look','顾盼'],['signature','招牌动作'],['idle','收势']]:kind==='crystallion'?[['walk','踱步'],['roar','低吼'],['wings','展翼']]:
+   {(zodiac||chaoling||feifei||kind==='darkfox'||kind==='pearlcat'||isCrystalLion(kind))&&<div className="pet-chaoling-actions" role="group" aria-label="动作鉴赏">
+    {(zodiac?[['walk','踏步'],['look','顾盼'],['signature','招牌动作'],['idle','收势']]:isCrystalLion(kind)?[['walk','踱步'],['roar','低吼'],['wings','展翼']]:
       kind==='pearlcat'?[['paw','抬爪'],['steps','轻步']]:kind==='darkfox'?[['fan',stage==='baby'?'摇尾':stage==='adult'?'舒尾':'展尾'],['bloom','踏花']]:
       feifei?[['walk','漫步'],['run','奔跑'],['jump','跳跃'],['crawl','爬行'],['sit','坐下'],['stand','起身']]:
       [['walk','走几步'],['probe','探头'],['shake','抖抖水'],['hug','抱紧爱心'],['wave','挥挥爪'],['doze','打个盹']]).map(([action,name])=>

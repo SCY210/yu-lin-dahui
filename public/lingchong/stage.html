@@ -62,6 +62,9 @@ body{margin:0;background:transparent;color:var(--ink);font:16px/1.55 "PingFang S
 .stage[data-pet='crystallion']{border:none;background:radial-gradient(ellipse at 52% 76%,#384e74,#172742 49%,#081124 91%)}
 .stage[data-pet='crystallion'] :is(.sun,.hills){display:none}
 .stage[data-pet='crystallion'] #c{touch-action:none}
+.stage[data-pet='roselion']{border:none;background:radial-gradient(ellipse at 52% 76%,#5f475d,#2b1d32 49%,#110f20 91%)}
+.stage[data-pet='roselion'] :is(.sun,.hills){display:none}
+.stage[data-pet='roselion'] #c{touch-action:none}
 </style>
 </head>
 <body>
@@ -128,6 +131,7 @@ const stageSources = new Map([
   ['darkfox', 'pets/darkfox.js?v=20261213plush1'],
   ['pearlcat', 'pets/pearlcat.js?v=20261213plush1&pearlcat=20261215pearl4'],
   ['crystallion', 'pets/crystallion.js?v=20261213plush1&crystallion=20261215lion1'],
+  ['roselion', 'pets/roselion.js?v=20261213plush1&roselion=20261216rose1'],
   ['fengxi', 'pets/fengxi.js?v=20261215xiong1'],
   ['dafeng', 'pets/dafeng.js?v=20261215xiong1'],
   ['xiushe', 'pets/xiushe.js?v=20261215xiong1'],
@@ -370,7 +374,7 @@ function applyTheme() {
   const dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
   const holy=stageEl.dataset.pet==='puni', fox=['feiyue','axolotl'].includes(stageEl.dataset.pet);
   const lake = stageEl.dataset.pet==='darkfox' && bookPreview;
-  const pearls=stageEl.dataset.pet==='pearlcat'||stageEl.dataset.pet==='crystallion';
+  const pearls=['pearlcat','crystallion','roselion'].includes(stageEl.dataset.pet);
   ground.visible=!lake&&!pearls;shadow.visible=!lake;
   ground.material.color.set(holy?0x19160f:fox?0x371027:dark ? 0x34403f : 0xd3d9d0);
   deco.forEach(r=>{r.visible=!holy&&!fox&&!lake&&!pearls});grass.forEach(r=>{r.visible=!holy&&!fox&&!lake&&!pearls});
@@ -472,7 +476,7 @@ function attachPet(next, preview = false) {
   B = next;
   root.scale.setScalar(1);
   if (!B.egg && !B.empty) B.frame = K.profile(B);
-  if (B.viewRadius && cur?.kind === 'crystallion' && B.frame) B.frame.radius = Math.min(B.frame.radius, B.viewRadius);
+  if (B.viewRadius && (cur?.kind === 'crystallion' || cur?.kind === 'roselion') && B.frame) B.frame.radius = Math.min(B.frame.radius, B.viewRadius);
   if (B.setProgress) B.setProgress(st.hatch / HATCH_FULL);
   B.racket = makeRacket(); B.racket.visible = false; (B.hand || B.head).add(B.racket);
   B.stars = new THREE.Group(); B.stars.position.copy(B.top.position).y -= 0.04; B.stars.visible = false; B.top.parent.add(B.stars);
@@ -1058,7 +1062,7 @@ function loadStageKind(kind) {
 addEventListener('message', e => {
   if (e.origin !== location.origin || e.source !== parent) return;
   if (e.data?.type === 'lc:state') receiveState(e.data);
-  if (e.data?.type === 'lc:bookMotion' && bookPreview && !modelLoading && (window.LingShanhaiModel?.isZodiac(cur?.kind) || cur?.kind === 'chaoling' || cur?.kind === 'feifei' || cur?.kind === 'darkfox' || cur?.kind === 'pearlcat' || cur?.kind === 'crystallion')
+  if (e.data?.type === 'lc:bookMotion' && bookPreview && !modelLoading && (window.LingShanhaiModel?.isZodiac(cur?.kind) || cur?.kind === 'chaoling' || cur?.kind === 'feifei' || cur?.kind === 'darkfox' || cur?.kind === 'pearlcat' || cur?.kind === 'crystallion' || cur?.kind === 'roselion')
       && e.data.id === cur.id && B?.bookMotion?.(e.data.action)) {
     A.lastInteraction = clock(); kick();
   }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import type {PetKind} from '../lib/domain/pet-catalog';
+import {affinityFor,isCrystalLion,manualGiftKind,petBeastEggOdds,petDrawPool,petEggOdds,petGiftKinds,petGrade,petInfo,petKunlunEggOdds,petPokeEggOdds,petRarity,petShanhaiEggOdds,petXiongshuiEggOdds,petZodiacEggOdds,type PetKind} from '../lib/domain/pet-catalog';
 import {practiceFighter,practicePet,selectionIssue} from '../lib/client/pet-practice';
 import {artsFor,battleRulesVersion,fight,moveElement,moveHealShare,movePower,petSkills,powerOf,side,skillLevelNote,skillLevelOf,type FightStage,type SkillId} from '../lib/domain/pet-battle-rules';
 import {applyDuelMove,duelHit,startDuel,type DuelState} from '../lib/domain/pet-duel-rules';
@@ -39,6 +39,40 @@ test('天狮兽三阶本命、土系秘术、固定折光与满修倍率',()=>{
  const arts=artsFor('crystallion');assert.ok(arts.includes('budong')&&arts.includes('scrollSand')&&arts.includes('pojun')&&!arts.includes('xuanbing'));
  assert.equal(skillLevelOf({skills:{lionWing:5}},'lionWing',v),1);
  assert.equal(skillLevelNote(5,'lionWing',3,a.kind),'');assert.equal(moveHealShare('lionWing',5,v,a.kind),undefined);
+});
+
+test('粉晶天狮兽是独立的宗主赠蛋款，不出现在免费领取或任何随机蛋池',()=>{
+ const kind='roselion';
+ assert.deepEqual(petInfo(kind),{id:kind,label:'粉晶天狮兽',name:'玫晶',element:'土雷',pool:'gift'});
+ assert.equal(petRarity[kind],'SP');assert.equal(petGrade[kind],petGrade.crystallion);
+ assert.ok(isCrystalLion(kind)&&isCrystalLion('crystallion')&&manualGiftKind(kind)&&petGiftKinds.includes(kind));
+ assert.ok(!petDrawPool.includes(kind));
+ for(const pool of [petEggOdds,petPokeEggOdds,petKunlunEggOdds,petShanhaiEggOdds,petXiongshuiEggOdds,petBeastEggOdds,petZodiacEggOdds])assert.ok(!pool.some(x=>x.kind===kind));
+ for(const lv of [1,8,18,25])assert.equal(affinityFor(lv,kind),affinityFor(lv,'crystallion'));
+});
+
+test('两款天狮兽保留各自的种类，技能土雷、属性、斗法与托管结算相同',()=>{
+ const ver=battleRulesVersion;
+ assert.deepEqual(artsFor('roselion'),artsFor('crystallion'));
+ for(const stage of ['baby','adult','ascend'] as const){
+  const blue={...pet('crystallion',stage),name:'天狮',petId:'lion'};
+  const rose={...pet('roselion',stage),name:'天狮',petId:'lion'};
+  assert.equal(rose.kind,'roselion');
+  const a=side(blue,ver),b=side(rose,ver);
+  assert.deepEqual([a.hp,a.atk,a.def,a.spd],[b.hp,b.atk,b.def,b.spd]);
+  assert.deepEqual(blue.moves,rose.moves);
+  assert.equal(moveElement(rose,'lionWing',ver),'土');assert.equal(moveElement(rose,'lionPounce',ver),'雷');
+  for(const enemy of ['tiger','fuzhu','chaoling','jinwu'] as const)for(const seed of [0,11,45,177]){
+   const foe=pet(enemy,stage);
+   const lhs=fight(blue,foe,seed,ver),rhs=fight(rose,foe,seed,ver);
+   assert.deepEqual(rhs,lhs);
+   const left=manualFight([blue],[foe],seed,ver,[],true),right=manualFight([rose],[foe],seed,ver,[],true);
+   assert.deepEqual([right.steps,right.end],[left.steps,left.end]);
+  }
+ }
+ const turn=room(pet('tiger'),pet('roselion'));
+ play(turn,'lionWing');assert.match(play(turn,'storm').note??'',/晶核点亮/);
+ assert.match(play(turn,'lionBreak').note??'',/晶核·破晶/);
 });
 
 test('折光先打再护：白虎三连只挡首个命中段；晶核只加强下一次破晶，存房重连逐步一致',()=>{

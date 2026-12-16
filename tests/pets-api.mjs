@@ -62,7 +62,7 @@ try{
  assert.equal(Object.hasOwn(seen,'pets'),false);assert.equal(Object.hasOwn(seen,'carriedPet'),false,'nothing carried yet');assert.equal(Object.hasOwn(seen,'giftablePets'),false);
  assert.equal(other.treasureShop.pets.canClaim,true);
  const owner=(await (await get('owner')).json()).players.find(x=>x.id==='p1');
- assert.deepEqual(owner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','duck','moon','fairy','psyduck','arceus','pikachu','fuzhu','bifang','dijiang','feiyue','starDeer','feifei','chaoling','darkfox','pearlcat','crystallion','mink','pangolin','huodou','wenyao','feilian','dangkang','kui']);
+ assert.deepEqual(owner.giftablePets,['qing','fire','water','dragon','phoenix','qilin','tiger','turtle','kun','axolotl','duck','moon','fairy','psyduck','arceus','pikachu','fuzhu','bifang','dijiang','feiyue','starDeer','feifei','chaoling','darkfox','pearlcat','crystallion','roselion','mink','pangolin','huodou','wenyao','feilian','dangkang','kui']);
  assert.deepEqual(owner.revocablePets.map(x=>x.source).sort(),['draw','gift'],'every unhatched egg can be taken back');
  // 宗门赏赐 of 催灵火 goes through the real database (no shop order, which must name a real product).
  const pack=crypto.randomUUID();
@@ -584,7 +584,7 @@ const kept=replay.hp.map((h,i)=>i===replay.winner?api.winnerHp(i,[savedBattle.at
   }finally{local.close();fixture.env.DB=db.db}
  }
  // 使用隔离的普通账号和副宗主，所有操作都经正式俱乐部路由和迁移后的 SQLite。
- for(const [type,name,label] of [['starDeer','星穗','星穗灵鹿'],['feifei','朏朏','忘忧朏朏'],['chaoling','潮铃','潮铃水豚'],['darkfox','玄曜','玄曜九尾'],['pearlcat','珠珠','珍珠灵猫'],['crystallion','晶晶','晶甲天狮兽']]){
+ for(const [type,name,label] of [['starDeer','星穗','星穗灵鹿'],['feifei','朏朏','忘忧朏朏'],['chaoling','潮铃','潮铃水豚'],['darkfox','玄曜','玄曜九尾'],['pearlcat','珠珠','珍珠灵猫'],['crystallion','晶晶','晶甲天狮兽'],['roselion','玫晶','粉晶天狮兽']]){
   const local=sqliteD1();fixture.env.DB=local.db;
   try{
    const fresh=api.coinFixture();fresh.accounts[6].role='admin';

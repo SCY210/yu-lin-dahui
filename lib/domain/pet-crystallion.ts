@@ -1,7 +1,12 @@
 import type {Skill,Side,StrikeOptions,FightStage} from './pet-battle-rules';
 import type {ScrollSide} from './pet-practice-books';
+import {isCrystalLion} from './pet-catalog';
 
 export const lion={since:71,strike:1,wall:.35,pounce:1.30,power:1.55,bonus:.30,lit:1.85} as const;
+export const lionStatLean={atk:1,def:1.04,spd:.97,hp:1.03};
+export const lionAttackStages:[number,number,number]=[1,1,1];
+export const lionPowerCurve:{since:number;p:[number,number,number]}[]=[{since:lion.since,p:[.95,1.08,1.30]}];
+export const lionLearnScale=.7;
 export type LionMove='lionClaw'|'lionWing'|'lionPounce'|'lionBreak';
 export const lionGuard='打空也开盾。对手下一招首段有效直击减伤 '+lion.wall*100+'%，辅助或全空也耗盾';
 export const lionSkills:[Skill,Skill,Skill,Skill]=[
@@ -30,7 +35,7 @@ const note=(s:Note,part:string)=>{s.note=s.note?s.note+'，'+part:part};
 
 /** 晶核只留给紧接的一手。控制跳过也耗掉，不能靠没命中把它存到下一次。 */
 export function beginLion(me:Side,v:number){
- const lit=v>=lion.since&&me.f.kind==='crystallion'&&me.f.stage==='ascend'&&me.crystal==='core';
+ const lit=v>=lion.since&&isCrystalLion(me.f.kind)&&me.f.stage==='ascend'&&me.crystal==='core';
  delete me.crystal;return lit;
 }
 /** 晶核改变的是本命基础倍率，仍走本招成长；另有预置蓄力时只取更高的那一份。 */

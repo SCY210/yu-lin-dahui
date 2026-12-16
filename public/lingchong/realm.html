@@ -442,7 +442,7 @@ function loadKind(kind) {
   if (!kindTasks.has(kind)) kindTasks.set(kind, new Promise(resolve => {
     if (window.LingPets && window.LingPets[kind]) { resolve(window.LingPets[kind]); return; }
     if (window.LingShanhaiModel?.has(kind)) { window.LingShanhaiModel.ensure(kind).then(() => resolve(window.LingPets?.[kind] || null), () => resolve(null)); return; }
-    const s = document.createElement('script'); s.src = 'pets/' + kind + '.js' + VER + (kind === 'moon' ? '&moon=2' : kind === 'chaoling' ? '&chaoling=20261215hug1' : kind === 'pearlcat' ? '&pearlcat=20261215pearl4' : kind === 'crystallion' ? '&crystallion=20261215lion1' : '');
+    const s = document.createElement('script'); s.src = 'pets/' + kind + '.js' + VER + (kind === 'moon' ? '&moon=2' : kind === 'chaoling' ? '&chaoling=20261215hug1' : kind === 'pearlcat' ? '&pearlcat=20261215pearl4' : kind === 'crystallion' ? '&crystallion=20261215lion1' : kind === 'roselion' ? '&roselion=20261216rose1' : '');
     s.onload = () => resolve((window.LingPets && window.LingPets[kind]) || null); s.onerror = () => resolve(null);
     document.head.appendChild(s);
   }));

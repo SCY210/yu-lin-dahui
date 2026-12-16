@@ -2,6 +2,7 @@
 (function () {
   const styles={
     crystallion:[0x5284de,0xddeeff,'lionClaw lionWing lionPounce lionBreak'],
+    roselion:[0xca749a,0xffe6ee,'lionClaw lionWing lionPounce lionBreak'],
     pearlcat:[0x459cbc,0xc3f7ff,'basic pearlTwins pearlWall pearlTide pearlCounter'],
     darkfox:[0x263453,0xffd989,'darkClaw moonPursuit cinderStar ninefoldMirror'],
     dijiang: [0x982e45,0xffb467,'djTap djPair djTrio djDrum'],
@@ -108,7 +109,7 @@
     const key=[kind,move,!!opts.miss,claw||kind==='zhuque'?opts.n:0,pattern,opts.gap,
       !!opts.heal,!!opts.poison,!!opts.tricked,!!opts.book,
       kind==='moon'? [opts.outcomes?.[0],!!opts.weak,!!opts.reduced].join(':'):
-      kind==='crystallion'?[opts.outcomes?.[0],!!opts.strike,!!opts.reduced].join(':'):
+      (kind==='crystallion'||kind==='roselion')?[opts.outcomes?.[0],!!opts.strike,!!opts.reduced].join(':'):
       kind==='pearlcat'?[opts.outcomes?.slice(0,2).join(','),opts.n,!!opts.reduced].join(':'):
       kind==='darkfox'?[opts.outcomes?.[0],!!opts.counter,opts.strike!==false,!!opts.reduced].join(':'):''].join('/');
     const found=idle.findIndex(o=>o.key===key);
@@ -125,7 +126,7 @@
   }
   function build(THREE,kind,move,opts){
     const [dark,light]=styles[kind], gold=0xffc653;
-    const lion=kind==='crystallion',fox=kind==='darkfox',cat=kind==='pearlcat';
+    const lion=kind==='crystallion'||kind==='roselion',fox=kind==='darkfox',cat=kind==='pearlcat';
     const near=(lion&&(move==='lionClaw'||move==='lionPounce'))||['pearlCounter','ffStep','darkClaw','moonPursuit','swipe','rend','storm','claw','slam','peck','ambush','basic','flap','butt'].includes(move);
     const moon=kind==='moon';
     const guard=(lion&&move==='lionWing')||(cat&&move==='pearlWall')||(fox&&move==='ninefoldMirror')||(moon&&move==='mend')||['crouch','shell','scale','lurk','rebirth','jade','bliss'].includes(move);
@@ -343,7 +344,7 @@
     if(lion){
       // 盾只在自身合拢。扑击、破晶只有战报命中时才在目标身上留爪、碎晶。
       const connected=(opts.outcomes?.[0]??(hit?'hit':'miss'))==='hit';
-      const end=connected?to:mix(from,to,.62),ruby=0xff4963;
+      const end=connected?to:mix(from,to,.62),ruby=kind==='roselion'?0xf571a0:0xff4963;
       if(guard){
         // 折光先轻击、后护体。未命中也开盾；没有攻击段的旧消息只播护体。
         const delay=opts.strike?land+.06:0;

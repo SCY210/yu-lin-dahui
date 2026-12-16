@@ -8,7 +8,7 @@ import type {CardContext} from './match-card';
 import {feifeiTrait,feifeiTactic} from '../lib/domain/pet-feifei';
 import {isXiongshui,xiongshuiTraits} from '../lib/domain/pet-xiongshui';
 import {mythTraits} from '../lib/domain/pet-myths';
-import {isDesignKind} from '../lib/domain/pet-catalog';
+import {isCrystalLion,isDesignKind} from '../lib/domain/pet-catalog';
 import {ItemIcon} from './pet-items';
 import {moonGuide} from '../lib/domain/pet-moon-phase';
 import {PlateGuide} from './pet-plates';
@@ -156,7 +156,7 @@ function SkillBook({pet,learning,open,busy}:Props){
     <span>{label}</span><small>{short?'还差 '+(cost-held)+' 颗':cost+' 颗'}</small>
    </button>;
  };
- const special=kind==='crystallion'?'晶翼与晶核':kind==='pearlcat'?'珠影回爪':kind==='moon'?'月相':kind==='arceus'?'五方创世碑':kind==='feifei'?'寄忧':kind==='baize'?'白泽图':kind==='axolotl'?'透明':kind==='puni'?'七道魂印':isXiongshui(kind)?'凶水被动':isDesignKind(kind)?mythTraits[kind].name:'';
+ const special=isCrystalLion(kind)?'晶翼与晶核':kind==='pearlcat'?'珠影回爪':kind==='moon'?'月相':kind==='arceus'?'五方创世碑':kind==='feifei'?'寄忧':kind==='baize'?'白泽图':kind==='axolotl'?'透明':kind==='puni'?'七道魂印':isXiongshui(kind)?'凶水被动':isDesignKind(kind)?mythTraits[kind].name:'';
  const heldArts=equipped.filter(isArt).length;
  const renderArt=(id:ArtId)=>{
   const art=artInfo(id,studio)!,rule=isScroll(id)?undefined:crafted(id)?studio?.arts[id]:studio?.edits[editKey('art',id)];
@@ -182,7 +182,7 @@ function SkillBook({pet,learning,open,busy}:Props){
    <details className="pk-rules">
     <summary><span className="pk-balance"><ItemIcon kind="wisdom" size={25}/>{pill}<strong>{held}</strong>颗</span><span>修炼与五行</span></summary>
     <div className="pk-notes">
-     <p>储物戒里有 {held} 颗{pill}（商店里买）。技能最高 Lv.{skillMaxLevel}。{studio&&'已调校的数值按技能等级显示，不再叠加默认成长。'}{kind==='crystallion'?<>本命伤害每级 +{pct1(skillGrowthOf(kind).dmg)}%。晶翼折光固定，不消耗悟道丹。</>:kind==='pearlcat'?<>本命伤害每级 +{pct1(skillGrowthOf(kind).dmg)}%。抱珠护身固定，不消耗悟道丹。珠影回爪不随修炼升级。</>:kind==='feifei'?<>本命招式每级伤害 +{pct1(skillGrowthOf(kind).dmg)}%，尾护上限和解忧的回复比例保持不变。</>:kind==='baize'?<>本命招式每升一级，伤害增加 {pct1(skillGrowthOf(kind).dmg)}%，吸血比例保持不变。</>:<>每级伤害和回复 +{pct1(skillGrowthOf(kind).dmg)}%，只防守的招式每级另回复 {pct1(skillGrowth.guardHeal*skillGrowthOf(kind).dmg/skillGrowth.step)}% 气血（每种灵宠按平衡调过）。</>}</p>
+     <p>储物戒里有 {held} 颗{pill}（商店里买）。技能最高 Lv.{skillMaxLevel}。{studio&&'已调校的数值按技能等级显示，不再叠加默认成长。'}{isCrystalLion(kind)?<>本命伤害每级 +{pct1(skillGrowthOf(kind).dmg)}%。晶翼折光固定，不消耗悟道丹。</>:kind==='pearlcat'?<>本命伤害每级 +{pct1(skillGrowthOf(kind).dmg)}%。抱珠护身固定，不消耗悟道丹。珠影回爪不随修炼升级。</>:kind==='feifei'?<>本命招式每级伤害 +{pct1(skillGrowthOf(kind).dmg)}%，尾护上限和解忧的回复比例保持不变。</>:kind==='baize'?<>本命招式每升一级，伤害增加 {pct1(skillGrowthOf(kind).dmg)}%，吸血比例保持不变。</>:<>每级伤害和回复 +{pct1(skillGrowthOf(kind).dmg)}%，只防守的招式每级另回复 {pct1(skillGrowth.guardHeal*skillGrowthOf(kind).dmg/skillGrowth.step)}% 气血（每种灵宠按平衡调过）。</>}</p>
      <p>五行克制按出手那一招的属性算：普通攻击和通用秘术无属性，不克也不被克；秘术按秘术自己的属性；阿尔宙斯的本命招式是全系，举起石板后跟石板。</p>
      <details><summary>斗法结算 · 以大欺小</summary>看灵宠的亲密等级，不看招式等级，不降低招式伤害。{strideNote}{rewardNote}</details>
     </div>
@@ -190,7 +190,7 @@ function SkillBook({pet,learning,open,busy}:Props){
    {special&&<details className="pk-special"><summary>{special} · 机制说明</summary><div className="pk-notes">
   {pet.kind==='arceus'&&<PlateGuide stage={stage} moves={mine?.carried} studio={studio}/>}
   {isDesignKind(pet.kind)&&<><p className="pet-note">{mythTraits[pet.kind].effect}</p><p className="pet-note">被动不占招式位。对手的应对：{mythTraits[pet.kind].counter}</p></>}
-  {pet.kind==='crystallion'&&<><p className="pet-note">{lionGuide}</p><p className="pet-note">{lionTiming}</p>
+  {isCrystalLion(pet.kind)&&<><p className="pet-note">{lionGuide}</p><p className="pet-note">{lionTiming}</p>
    {stage==='ascend'&&!lionLinked(stage,mine?.carried??now.map(m=>m.id),native)&&<p className="pet-note">晶核未激活。须携带原版晶翼折光和天翼破晶，且天翼倍率未被调校。</p>}</>}
   {pet.kind==='pearlcat'&&<><p className="pet-note">{pearlTrait}</p><p className="pet-note">被动不占招式位。{pearlLimits}</p>
    <p className="pet-note"><b>逆潮珠和醒珠 · {stage==='ascend'?pearlActivation(mine?.carried??now.map(m=>m.id),native):'化形后可用'}</b>　{pearlSet}</p>

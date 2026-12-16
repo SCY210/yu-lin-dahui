@@ -7,7 +7,7 @@ import {worryHint,worryStatus} from '../lib/domain/pet-feifei';
 import {xiongshuiHint,xiongshuiStatus} from '../lib/domain/pet-xiongshui';
 import {wardStatus} from '../lib/domain/pet-shanhai-ward';
 import {mythHint,mythStatus} from '../lib/domain/pet-myths';
-import {petStageNames} from '../lib/domain/pet-catalog';
+import {isCrystalLion,petStageNames} from '../lib/domain/pet-catalog';
 import {battleInfo as petInfo,lionDualSince} from '../lib/domain/pet-trial';
 import {plateHint} from './pet-plates';
 import {moveElementSince,strikeElements,plateName,baizeBook,atlasWard,breaksAtlas,bookFull,baizeIgnoresElementWeakness,battleElementLabel,movesOf,skillDamageFactor,skillLevelOf} from '../lib/domain/pet-battle-rules';
@@ -132,7 +132,7 @@ type FightProps={
 /** 练习只复用对战面板，房间连接、倒计时和结算仍由正式房间管理。 */
 /** 每一招的属性和对眼前这只的克制（v52 起按招式算，阿尔宙斯全系和石板也算）。 */
 function moveTag(me:Parameters<typeof duelBattleElement>[0],foe:Parameters<typeof duelBattleElement>[1],id:Parameters<typeof strikeElements>[1],v:number,field?:Parameters<typeof duelBattleElement>[4]){
- const xs=strikeElements(me,id,v),e=xs.length>1?'全':xs[0],k=duelBattleElement(me,foe,v,{id},v>=lionDualSince&&(me.f.kind==='crystallion'||foe.f.kind==='crystallion')?field:undefined);
+ const xs=strikeElements(me,id,v),e=xs.length>1?'全':xs[0],k=duelBattleElement(me,foe,v,{id},v>=lionDualSince&&(isCrystalLion(me.f.kind)||isCrystalLion(foe.f.kind))?field:undefined);
  return (e?e+'系':'无属性')+(k>1?` · 克制 ×${Number(k.toFixed(3))}`:k<1?baizeIgnoresElementWeakness(me.f,v)?' · 洞悉万物不减':` · 被克 ×${Number(k.toFixed(3))}`:'');
 }
 export function Fight({view,left,send,onClose,battle=false,practice}:FightProps){

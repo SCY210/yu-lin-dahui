@@ -68,7 +68,7 @@ body.jy .stages{flex-wrap:wrap}
 <script src="kit.js?v=20261213plush1&fit=1"></script>
 <script src="styles.js?v=20261213plush1&kunlun=2" data-compact="true"></script>
 <script src="shanhai.js?v=20261213plush1" data-compact="true"></script>
-<script src="spirit-fx.js?v=20261213plush1-hit46-snow1&pearlcat=20261215pearl4&crystallion=20261215lion1"></script>
+<script src="spirit-fx.js?v=20261213plush1-hit46-snow1&pearlcat=20261215pearl4&crystallion=20261215lion1&roselion=20261216rose1"></script>
 <script src="glb-pets.js?v=20261213plush1"></script>
 <script src="shanhai-model-loader.js?v=20261216z1"></script>
 <script>
@@ -89,7 +89,7 @@ const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e
 if (!/^[a-z]+$/.test(bossKind) || !team.length || team.length > 20 || !team.every(t => /^(?:[a-z]+|starDeer)$/.test(t.kind) && ['baby', 'adult', 'ascend'].includes(t.stage)) || esc.length > 3 || !esc.every(k => /^[a-z]+$/.test(k))) { toParent({ type: 'raid:error' }); return; }
 const kinds = [...new Set([bossKind, ...esc, ...team.map(t => t.kind)])];
 Promise.all(kinds.map(k=>window.LingShanhaiModel?.has(k)?window.LingShanhaiModel.ensure(k):new Promise((resolve,reject)=>{
-  const node=document.createElement('script');node.src='pets/'+k+'.js?v=20261213plush1' + (k === 'moon' ? '&moon=2' : k === 'chaoling' ? '&chaoling=20261215hug1' : k === 'pearlcat' ? '&pearlcat=20261215pearl4' : k === 'crystallion' ? '&crystallion=20261215lion1' : '');
+  const node=document.createElement('script');node.src='pets/'+k+'.js?v=20261213plush1' + (k === 'moon' ? '&moon=2' : k === 'chaoling' ? '&chaoling=20261215hug1' : k === 'pearlcat' ? '&pearlcat=20261215pearl4' : k === 'crystallion' ? '&crystallion=20261215lion1' : k === 'roselion' ? '&roselion=20261216rose1' : '');
   node.onload=resolve;node.onerror=reject;document.head.appendChild(node);
 }))).then(start,()=>toParent({type:'raid:error'}));
 
@@ -397,8 +397,8 @@ async function start() {
     if (!window.LingSkillArt?.native(actor.kind,s.move) || s.kind==='passive') return null;
     const hits=s.hits||[];
     const effect=window.LingSkillArt.create(THREE,actor.kind,s.move,from,to,{
-      strike:actor.kind==='crystallion'?hits.length>0:undefined,
-      reduced:(actor.kind==='pearlcat'||actor.kind==='crystallion')&&!!window.LingMotion?.reduced,
+      strike:(actor.kind==='crystallion'||actor.kind==='roselion')?hits.length>0:undefined,
+      reduced:(actor.kind==='pearlcat'||actor.kind==='crystallion'||actor.kind==='roselion')&&!!window.LingMotion?.reduced,
       n:hits.length,outcomes:hits.map(h=>h.miss||h.immune?'blocked':'hit'),gap:.12,scale,
       miss:hits.length>0&&hits.every(h=>h.miss||h.immune),heal:!!s.heal,
       poison:s.note?.includes('中毒'),tricked:s.note?.includes('声东击西'),

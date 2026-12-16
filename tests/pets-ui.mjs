@@ -331,6 +331,15 @@ try{
  await press('关闭形态预览');assert.equal(stages().length,0);
  await press('预览阿尔宙斯形态');assert.ok(page().includes('三个阶段保留同一原形'));await press('关闭形态预览');
  await press('限定预览');assert.ok(page().includes('不计入收藏')&&button('预览蚀日帝江形态')&&button('预览绯月九尾形态'));
+ const roselion=button('预览粉晶天狮兽形态'),blueLion=button('预览晶甲天狮兽形态');
+ assert.ok(roselion&&blueLion&&text(roselion).includes('土雷 · 宗主赠送灵蛋'));
+ assert.deepEqual(roselion.findAllByType('img').map(x=>x.props.src),['baby','adult','ascend'].map(s=>'/lingchong/icons/roselion-'+s+'.webp'));
+ await press('预览粉晶天狮兽形态');
+ assert.equal(stages()[0].props.src,'/lingchong/stage.html?book=1&roselion=20261216rose1');
+ assert.match(page(),/限定灵宠 · 宗主赠送灵蛋/);
+ await act(()=>radios()[2].props.onChange());
+ assert.ok(stages()[0].props.title.includes('粉晶天狮兽 · 化形造型')&&button('展翼').props.disabled);
+ await press('关闭形态预览');
  const chaoling=button('预览潮铃水豚形态');
  assert.equal(buttons().filter(b=>b.props['aria-label']==='预览潮铃水豚形态').length,1);
  assert.ok(chaoling&&text(chaoling).includes('水 · 宗主赠送灵蛋')&&text(chaoling).includes('基础速度 9.800'));
@@ -714,7 +723,7 @@ try{
   assert.deepEqual([...new Set([...readFileSync('public/lingchong/stage.html','utf8').matchAll(xiong)].map(m=>m[1]))],['20261215xiong1']);
   const versions=['stage','desk','arena'].map(f=>[...readFileSync(`public/lingchong/${f}.html`,'utf8').replace(xiong,'').matchAll(/(?:kit|glb-pets|pets\/[a-z]+|')\.js\?v=(\w+)/g)].map(m=>m[1]));
   // 按以下正则统计小写种类脚本和两项公共依赖；山海仅在对应形态需要时按需加载。
-  assert.equal(versions[0].length,39);assert.equal(versions[1].length,3);assert.equal(versions[2].length,3);
+  assert.equal(versions[0].length,40);assert.equal(versions[1].length,3);assert.equal(versions[2].length,3);
   assert.equal(new Set(versions.flat()).size,1);
   const assetVersion=readFileSync('public/lingchong/glb-pets.js','utf8').match(/const version = '\?v=(\w+)'/);
   assert.equal(assetVersion?.[1],versions[0][0],'GLB 与加载组件同步更新缓存版本');

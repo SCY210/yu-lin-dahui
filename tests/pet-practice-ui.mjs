@@ -91,6 +91,10 @@ try{
  await change('形态','baby');assert.ok(button('逐月')&&!button('烬星')&&!button('九尾折影'));
  await change('形态','adult');assert.ok(button('烬星')&&!button('九尾折影'));
  await change('形态','ascend');assert.ok(button('九尾折影'));assert.deepEqual(calls,[]);
+ await change('对手第1位选择灵宠','roselion');await change('形态','ascend');
+ assert.match(page(),/粉晶天狮兽 · 宗主赠蛋/);
+ for(const move of ['银鬃轻爪','晶翼折光','天翼破晶','九霄神雷'])assert.ok(button(move),move);
+ assert.match(ui.root.findByType('iframe').props.src,/stage\.html\?book=1&roselion=20261216rose1/);
  await change('对手第1位选择灵宠','starDeer');
  assert.equal(input('对手第1位选择灵宠').props.value,'starDeer');
  for(const name of ['角触','苔衣','踏星','穗光'])assert.ok(page().includes(name),name);

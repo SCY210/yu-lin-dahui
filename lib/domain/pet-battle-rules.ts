@@ -1,4 +1,4 @@
-import {lion,lionSkills,lionLinked,lionGuard,interceptWing,finishWing,beginLion,crystalBase,type Crystal,type LionMove} from './pet-crystallion';
+import {lionStatLean,lionAttackStages,lionPowerCurve,lionLearnScale,lion,lionSkills,lionLinked,lionGuard,interceptWing,finishWing,beginLion,crystalBase,type Crystal,type LionMove} from './pet-crystallion';
 import {pearlEquipped,type TwinPearls,wakePearl,catchPearl,releasePearl,wakeBlocked,pearlLog,canReply,pearl,pearlAt,pearlBefore,pearlChain,pearlLow,pearlProtection,pearlSkills,type PearlMove} from './pet-pearlcat';
 import {armMoonWard,finishMoon,recordMoonWard,spendMoon,moonEquipped,moonPhase,type MoonPhase} from './pet-moon-phase';
 import {castFeifei,feifeiEffect,feifeiPower,feifeiSince,feifeiSkills,finishWorry,isFeifeiMove,storeWorry,worryChoice,type FeifeiMove,type Worry} from './pet-feifei';
@@ -9,7 +9,7 @@ import {takeRecoil,scrollSince,scrollTrial,isScroll,legacyTrialScroll,nineArtsSi
 export {battleRecovery,battleSpirit,sortieShare,woundShare,woundShareSince,woundHealMs} from './pet-activity-shared';
 import {shanhaiWard,shanhaiWardSince,wardSkill} from './pet-shanhai-ward';
 import {applies,applyStatus,crafted,damageAt,describeDesign,editKey,healAt,studioSince,type CraftedId,type Design,type Recipe,type SkillSheet,type Studio} from './pet-design';
-import {petGrades,petMaxLevel,isZodiacKind,type ZodiacKind,type DesignKind,type ShanhaiKind,type PetStage} from './pet-catalog';
+import {petGrades,petMaxLevel,isCrystalLion,isZodiacKind,type ZodiacKind,type DesignKind,type ShanhaiKind,type PetStage} from './pet-catalog';
 import {castZodiac,isZodiacMove,zodiacAttack,zodiacBegin,zodiacEffect,zodiacFinish,zodiacHurt,zodiacLean,zodiacLeave,zodiacMatch,zodiacPower,zodiacSince,zodiacSkillsAt,zodiacWard,type ZodiacMove,type ZodiacState} from './pet-zodiac';
 import {battleGrade as petGrade,battleInfo as petInfo,battleElementAt,lionDualSince,shanhaiWaterSince,shanhaiTrialWaterSince,isTrialKind,type BattleKind as PetKind} from './pet-trial';
 import {darkChoice,darkFoxSince,darkFoxGiftSince,darkPower,darkSkills,darkStrike,finishMirror,interceptMirror,observeAttack,type DarkMove,type MirrorState} from './pet-darkfox';
@@ -390,7 +390,7 @@ export function moveElement(f:Pick<Fighter,'kind'|'stage'|'sheet'|'practiceMyth'
  if(isArt(id)){const e=crafted(id)?(f.sheet?.[id] as Recipe|undefined)?.element:petArts[id]?.element;return !e||e==='通用'?undefined:e}
  const first=skillsAt(f.kind,f.stage,moveVersion(f,v),f.practiceMyth)[0];
  if(id==='basic'||id==='pearlCounter'||first?.id===id&&!first.cd)return undefined;
- if(v>=lionDualSince&&f.kind==='crystallion'&&id==='lionPounce')return '雷';
+ if(v>=lionDualSince&&isCrystalLion(f.kind)&&id==='lionPounce')return '雷';
  return moveElementPicks[f.kind]?.[id]??elementsOf(f.kind,v,f.practiceMyth)[0];
 }
 /** 这一招此刻打出的属性：阿尔宙斯的本命招式（不含秘术）未举石板时是全系，举起后跟石板；无属性为空。 */
@@ -494,7 +494,7 @@ export const lean:Record<PetKind,{atk:number;def:number;spd:number;hp:number}>={
  kui:{atk:1.08,def:1,spd:0.95,hp:1.02},
  puni:{atk:6,def:6,spd:3,hp:6},
  darkfox:{atk:1,def:1,spd:1.03,hp:1},
- crystallion:{atk:1,def:1.04,spd:.97,hp:1.03},
+ crystallion:lionStatLean,roselion:lionStatLean,
  pearlcat:{atk:1,def:1.02,spd:1.02,hp:1.02},
  feiyue:{atk:0.98,def:0.96,spd:1.1,hp:0.97},
  qing:{atk:1.016,def:0.92,spd:1.15,hp:0.97},
@@ -546,7 +546,7 @@ export const power:Record<PetKind,[number,number,number]>={
  huodou:[1,1,1],wenyao:[1,1,1],feilian:[1,1,1],dangkang:[1,1,1],kui:[1,1,1],
  fuzhu:[0.993,1.029,0.891],bifang:[0.904,0.986,0.904],dijiang:[0.71,0.721,0.758],
  darkfox:[.90,.94,.98],
- crystallion:[1,1,1],
+ crystallion:lionAttackStages,roselion:lionAttackStages,
  pearlcat:[1,1,1],
  feiyue:[0.819,1.108,1.221],
  feifei:[1,1,1],
@@ -565,7 +565,7 @@ export const powerFrom:Partial<Record<PetKind,{since:number;p:[number,number,num
  // 山海三灵按同档对手、同阶段 Lv.20 交替先后手模拟，分别调到约五成胜率。
  fuzhu:[{since:32,p:[1.161,1.266,1.187]}],
  darkfox:[{since:darkFoxSince,p:[.87,1,1.20]}],
- crystallion:[{since:lion.since,p:[.95,1.08,1.30]}],
+ crystallion:lionPowerCurve,roselion:lionPowerCurve,
  pearlcat:[{since:pearl.since,p:[.88,1.33,1.43]}],
  // v41 九尾狐媚以后按白泽的胜率调（foxCharm）
  feiyue:[{since:41,p:[0.655,0.865,1.15]},{since:43,p:[0.82,1.02,1.25]}],
@@ -730,7 +730,7 @@ export const petSkills:Record<Exclude<PetKind,ShanhaiKind|DesignKind|ZodiacKind>
  bifang:[sk('basic','白喙','普通攻击',0),sk('spark','赤纹','伤害 ×0.9，灼烧 3 回合'),sk('foxfire','焚羽','伤害 ×1.6'),sk('ember','金乌引焰','回复 10% 气血，下一击 ×2',4)],
  dijiang:[sk('flap','踏拍','普通攻击',0),sk('soar','回风舞','伤害 ×0.6，躲开对方下一次攻击'),sk('swallow','和鸣','伤害 ×1.3，回复造成伤害一半的气血'),sk('nine','天山鼓震','伤害 ×1.7，第一回合抢先出手',4)],
  darkfox:darkSkills,
- crystallion:lionSkills,
+ crystallion:lionSkills,roselion:lionSkills,
  pearlcat:pearlSkills,
  feiyue:[
   sk('basic','拂尾','普通攻击，打被魅惑的对方时吸取造成伤害一半的气血',0),
@@ -1001,7 +1001,7 @@ export const skillGrowth={since:22,old:{dmg:0.03,heal:0.06},step:0.05,guardHeal:
 /** Per-kind factor on skillGrowth.step (v22), tuned by simulation (化形 Lv.20, every kind against every other): all moves
  * at Lv.5 against the field at Lv.1 wins about 22 points more often than at Lv.1, alike for every kind, and with every
  * kind at Lv.5 each wins about as often as with every kind at Lv.1, so training does not reshuffle who is strong. Kinds that heal or guard a lot get less. */
-export const skillGrowthKind:Partial<Record<PetKind,number>>={crystallion:.7,pearlcat:.8,darkfox:.87,fuzhu:0.55,bifang:1.1,dijiang:0.9,qing:0.8,fire:1.1,water:0.55,dragon:0.8,phoenix:0.8,qilin:0.5,starDeer:0.5,chaoling:1.1,tiger:0.7,turtle:0.7,kun:0.9,axolotl:0.85,duck:0.95,moon:0.75,fairy:0.75,psyduck:0.55,arceus:0.65,pikachu:0.8,wolf:0.85,panda:0.65,leopard:0.7,baize:0.75};
+export const skillGrowthKind:Partial<Record<PetKind,number>>={crystallion:lionLearnScale,roselion:lionLearnScale,pearlcat:.8,darkfox:.87,fuzhu:0.55,bifang:1.1,dijiang:0.9,qing:0.8,fire:1.1,water:0.55,dragon:0.8,phoenix:0.8,qilin:0.5,starDeer:0.5,chaoling:1.1,tiger:0.7,turtle:0.7,kun:0.9,axolotl:0.85,duck:0.95,moon:0.75,fairy:0.75,psyduck:0.55,arceus:0.65,pikachu:0.8,wolf:0.85,panda:0.65,leopard:0.7,baize:0.75};
 export const skillGrowthOf=(kind:PetKind|undefined,v:number=battleRulesVersion)=>kind==='baize'&&v>=baizeAtlas.since?{dmg:baizeAtlas.growth,heal:0}:v>=skillGrowth.since?{dmg:skillGrowth.step*(kind?skillGrowthKind[kind]??1:1),heal:skillGrowth.step*(kind?skillGrowthKind[kind]??1:1)}:skillGrowth.old;
 export const skillDamageFactor=(level:number,v:number=battleRulesVersion,kind?:PetKind)=>1+skillGrowthOf(kind,v).dmg*(lvClamp(level)-1);
 export const skillHealFactor=(level:number,v:number=battleRulesVersion,kind?:PetKind)=>1+skillGrowthOf(kind,v).heal*(lvClamp(level)-1);
@@ -1453,7 +1453,7 @@ export function supportMove(id:SkillId,me:Pick<Side,'guard'|'armor'|'charged'|'f
  }
  const e=supportEffects[id];if(!e)return;
  if(id==='lionWing'){
-  if(v<lion.since||me.f.kind!=='crystallion')return;
+  if(v<lion.since||!isCrystalLion(me.f.kind))return;
   me.crystal={linked:lionLinked(me.f.stage,movesOf(me.f,v).map(m=>m.id),me.f.sheet)};
   step.note=e.note;return;
  }
