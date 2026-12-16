@@ -187,7 +187,9 @@ export function GameStage({game,stage,first,left,perDay,score,ev,error,busy,onSt
     <h3>{g.name}{lv?` · ${lv.name}`:''}</h3>
     <p className="pg-big"><b>{score??0}</b> 分{run&&game==='dig'&&<small>用时 {mmss(run.ms)}{lv&&(score??0)>lv.gems?' · 全部清完':''}</small>}</p>
     {ev?<><p className="pw-tier" data-tier={tier}><span className="pg-stars" aria-hidden="true">{[1,2,3].map(i=><i key={i} className={i<=tier?'on':''}/>)}</span>{tierNames[tier]}</p>
-     <p>{ev.text}</p>
+     {ev.unlocked==='mist'&&<p className="pw-first">还得到一张雾谷路引，雾谷可以进了。</p>}
+     {ev.rewarded!==false&&tier>0&&!ev.gains&&<p>背包放不下了。</p>}
+     {tier===0&&ev.rewarded!==false&&<p>这次没到第一档，没有奖励。</p>}
      {ev.gains&&<p className="pw-gains">{Object.entries(ev.gains).map(([k,n])=><span key={k}>{itemName(k)} ×{n}</span>)}</p>}
      <p className="pw-note">{left>0?`今天还剩 ${left} 次有奖励。`:`今天有奖励的 ${perDay} 次用完了，再玩只算练手。`}</p></>
      :error?<p className="pw-error" role="alert">{error}</p>:<p role="status">正在结算…</p>}
