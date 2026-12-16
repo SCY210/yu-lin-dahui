@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {affinityFor,isZodiacKind,manualGiftKind,petBeastEggOdds,petDrawPool,petEggOdds,petInfo,petKinds,petKunlunEggOdds,petPokeEggOdds,petRarity,petShanhaiEggOdds,petXiongshuiEggOdds,petZodiacEggOdds,zodiacPets,type PetKind,type ZodiacKind} from '../lib/domain/pet-catalog';
 import {afterWards,battleRulesVersion,fight,moveElement,petStats,side,skillsAt,type BattleHit,type FightStage,type SkillId,type StrikeOptions} from '../lib/domain/pet-battle-rules';
 import {applyDuelMove,readySkills,startDuel,type DuelFighter} from '../lib/domain/pet-duel-rules';
-import {castZodiac,isZodiacMove,zodiacBegin,zodiacFinish,zodiacHurt,zodiacLeave,zodiacPower,zodiacSince,type ZodiacMove} from '../lib/domain/pet-zodiac';
+import {castZodiac,isZodiacMove,zodiacBegin,zodiacFinish,zodiacHurt,zodiacLeave,zodiacPower,zodiacSince} from '../lib/domain/pet-zodiac';
 
 function fighter(kind:PetKind,stage:FightStage='ascend',max=260):DuelFighter{
  return {kind,stage,hp:max,max,level:25,nature:'calm',petId:kind,name:petInfo(kind)!.label};
