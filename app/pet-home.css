@@ -254,3 +254,4 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
 .pet-world-entry small{margin-left:auto;color:#5b6b60;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pet-world-entry svg{flex:none}
 @media(min-width:900px){html:not([data-pet-landscape]) .pet-home>.pet-world-entry{grid-column:1/-1}}
+.pet-back-world{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:calc(96px + env(safe-area-inset-bottom));z-index:30;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid #2c7a6b;background:#2c7a6b;color:#fff;font:inherit;font-weight:600;box-shadow:0 6px 18px rgba(20,60,50,.28);cursor:pointer}

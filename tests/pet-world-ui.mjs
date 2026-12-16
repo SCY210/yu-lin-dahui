@@ -160,7 +160,13 @@ try{
  await scene({type:'pw:near',target:{kind:'site',id:'library'}});await tap(button('互动：看图鉴')?'互动：看图鉴':'互动');
  assert.ok(!worldOpen());assert.ok(dismissed.includes(opened[1].id),'leaving by a house drops the world step');
  assert.equal(opened.length,3,'the 图鉴 remembers the way back');
+ assert.ok(button('回灵兽世界'),'a button on the page goes back too');
  await act(async()=>{opened[2].close();await new Promise(r=>realSet(r,20))});await flush();assert.ok(worldOpen(),'Back from the 图鉴 goes into the world again');
+ assert.ok(!button('回灵兽世界'));
+ // 宝阁 in the world is the 灵宠园 shop; the button takes you back
+ await scene({type:'pw:near',target:{kind:'site',id:'treasury'}});await tap(button('互动：去宝阁')?'互动：去宝阁':'互动');
+ assert.ok(!worldOpen()&&ui.root.findAll(n=>n.props?.['data-pet-tab']==='shop'&&n.props['aria-selected']===true).length===1,'the shop tab is shown');
+ await tap('回灵兽世界');assert.ok(worldOpen());
  await act(()=>ui.unmount());
  console.log('PASS 灵兽世界 UI: rotate prompt and sideways fallback, one read on entry, guide once, rules, no 宗主 button without canEdit, zone hint, plant/water/harvest/expand/well by 互动, a minigame settles once, feeding, landmark card, map fog, house exit, club refresh on leaving, owner settings, the one entry in the 灵宠园');
 }finally{globalThis.setTimeout=realSet}

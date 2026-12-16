@@ -359,9 +359,9 @@ export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Pro
  };
  const leaveWorld=(to?:WorldGo)=>{
   setWorld(false);if(!to)return;
-  // 宝阁是另一个页面，返回照那边的规矩走；灵宠园里的页面才记一笔「返回回世界」
-  setHubActor(null);if(to!=='treasure')setBackToWorld(true);
-  if(to==='treasure')onTreasure?.();else if(to==='raid'){setTab('battle');showRaid()}else setTab(to);
+  // 走进房子以后记一笔「回灵兽世界」：手机返回和页面上的按钮都能回去。世界里的宝阁就是灵宠园的商店（卖灵蛋和丹药）
+  setHubActor(null);setBackToWorld(true);
+  if(to==='treasure')setTab('shop');else if(to==='raid'){setTab('battle');showRaid()}else setTab(to);
  };
  // 世界开着时按返回只关世界、留在灵宠园；走进房子以后按返回重新进世界
  useDialogHistory(world,open=>{if(!open)leaveWorld()});
@@ -402,6 +402,7 @@ export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Pro
   </div>
   {!wide&&<button type="button" className="pet-world-entry" onClick={openWorld} disabled={world&&!World}><Trees size={18} aria-hidden="true"/><b>进入灵兽世界</b>
    <small>{worldError?'没载入，点一下重试':world&&!World?'正在载入…':'种灵田 · 炼丹 · 探索山谷'}</small></button>}
+  {backToWorld&&!world&&<button type="button" className="pet-back-world" onClick={openWorld}><Trees size={18} aria-hidden="true"/>回灵兽世界</button>}
   {world&&World&&<World actor={data.me?.id} onExit={()=>leaveWorld()} onGo={leaveWorld}/>}
   {!hubOpen&&shown!=='book'&&<div className="pet-top">
    <div className="pet-head">
