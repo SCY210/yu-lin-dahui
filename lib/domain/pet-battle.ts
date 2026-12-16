@@ -474,8 +474,6 @@ export function petManualSettle(s:State,playerId:string,battleId:string,moves:re
 export function manualExpire(s:State,p:Player,now:number){
  const m=p.pets?.manual;if(m&&now>=m.at+manualOpenMs)petManualSettle(s,p.id,m.id,[],now);
 }
-/** 伏魔丹 or 回元丹: bought and taken at once, for all one's pets, for an hour from now or from the end of the one still on
- * (at most buffAheadCap ahead). 回元丹 also brings forward when a 重伤 one is well again (its wounds' `heals`). */
 /** 服下一颗伏魔丹或回元丹：接在还在生效的时段后面再加 1 小时。买的（petBuff）和灵兽世界炼的（lib/domain/pet-world-play.ts）都走这里；
  * 已经攒到上限由调用方先拦（buffAhead）。 */
 export const buffAhead=(h:PetHolding|undefined,kind:import('./pet-battle-rules').BattleBuff,now:number)=>Math.max(0,buffUntil(h?.buffs?.[kind],now)-now);
@@ -489,6 +487,8 @@ export function addBuffWindow(s:State,p:Player,kind:import('./pet-battle-rules')
    pet.wounds=pet.wounds.map(w=>w.cured===undefined&&(w.heals??Infinity)>heals?{...w,heals}:w)}}
  return {from,until:from+buffMs};
 }
+/** 伏魔丹 or 回元丹: bought and taken at once, for all one's pets, for an hour from now or from the end of the one still on
+ * (at most buffAheadCap ahead). 回元丹 also brings forward when a 重伤 one is well again (its wounds' `heals`). */
 export function petBuff(s:State,a:Account,input:unknown,now:number){
  const c=petBuffInput.parse(input),p=member(s,a,'服用丹药'),h=holding(p),buff=buffsOf(s)[c.kind];
  const prior=s.treasureLedger.find(r=>r.actor===a.id&&r.requestId===c.requestId);
