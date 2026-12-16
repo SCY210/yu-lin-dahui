@@ -23,7 +23,9 @@ import {xiongshuiBossKit} from './pet-xiongshui';
 const raidCatSince=5;
 /** v6：首领抗性（pet-battle-rules.ts bossShare），按气血上限扣的伤害一场最多是直接伤害的 25%。 */
 const raidShareSince=6;
-export const raidRulesVersion=Math.max(raidCatSince,raidShareSince);
+/** v7：首领破防上限（pet-battle-rules.ts bossPierce），无视防御的招打首领最多无视一半防御。 */
+const raidPierceSince=7;
+export const raidRulesVersion=Math.max(raidCatSince,raidShareSince,raidPierceSince);
 export const raidEnrage={from:30,per:0.1} as const;
 /** A safety net only: with 狂暴 no fight gets anywhere near it. */
 export const raidRoundCap=400;

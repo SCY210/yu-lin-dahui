@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {bossShare,petDefense,petMaxHp} from '../lib/domain/pet-battle-rules';
+import {bossPierce,bossShare,petDefense,petMaxHp} from '../lib/domain/pet-battle-rules';
 import {bossFighter,raidFight,type RaidFighter} from '../lib/domain/pet-raid-rules';
 
 type Stage='baby'|'adult'|'ascend';
-const team=(kind:'jinwu'|'fire',level:number,stage:Stage):RaidFighter[]=>Array.from({length:6},(_,i)=>{
+const team=(kind:'jinwu'|'fire'|'dragon'|'tiger',level:number,stage:Stage):RaidFighter[]=>Array.from({length:6},(_,i)=>{
  const max=petMaxHp(kind,stage,level);return {kind,stage,level,hp:max,max,defense:petDefense(kind,stage,level),petId:'t'+i,name:kind+i};
 });
 const boss=(guard:number)=>({...bossFighter({kind:'jiuying',name:'九婴',level:100,max:4500000,hp:4500000,boost:1.25,guard}),aoe:3,aoeName:'吐息'});
@@ -38,4 +38,15 @@ test('首领抗性：弱队不再靠悬日灼烤拿大半伤害；旧战报照�
 
 test('每个首领都按普通身形算百分比（bulk > 1）',()=>{
  for(const max of [5000,4500000,100000000])assert.ok((bossFighter({kind:'jinwu',name:'金乌',level:100,max,hp:max,boost:1,guard:1}).bulk??0)>1);
+});
+
+test('首领破防上限：无视防御的招打首领最多无视一半防御；没有破防招的照旧',()=>{
+ assert.equal(bossPierce.keep,.5);
+ const thunder=(bv:number)=>raidFight(team('dragon',100,'ascend'),boss(10),7,bv).steps.filter(s=>s.by===0&&s.move==='thunder').flatMap(s=>s.hits??[]).filter(h=>!h.miss);
+ const [before,after]=[thunder(bossPierce.since-1),thunder(bossPierce.since)];
+ assert.ok(before.length&&after.length);
+ const avg=(h:{damage:number}[])=>h.reduce((n,x)=>n+x.damage,0)/h.length;
+ assert.ok(avg(after)<avg(before)*.8,`雷霆 ${avg(after)} 应明显低于 ${avg(before)}`);
+ for(const seed of [7,77])assert.deepEqual(raidFight(team('tiger',100,'ascend'),boss(10),seed,bossPierce.since).steps.map(s=>s.hits?.map(h=>h.damage)),
+  raidFight(team('tiger',100,'ascend'),boss(10),seed,bossPierce.since-1).steps.map(s=>s.hits?.map(h=>h.damage)));
 });

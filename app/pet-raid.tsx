@@ -7,7 +7,7 @@ import type {ClubData} from '../lib/contracts/club';
 import type {CardContext} from './match-card';
 import {battleElementAt} from '../lib/domain/pet-trial';
 import {petInfo,petStageNames} from '../lib/domain/pet-catalog';
-import {battleElementLabel,bossShare,petArts,petDefense,sortieShare,type ArtId} from '../lib/domain/pet-battle-rules';
+import {battleElementLabel,bossPierce,bossShare,petArts,petDefense,sortieShare,type ArtId} from '../lib/domain/pet-battle-rules';
 import {hitNotice} from '../lib/client/pet-hit';
 import {leadRanks,raidBossKit,raidEnrage,rageOf,raidProject,raidTeamLimit,raidRulesVersion,raidStepMs,timelineOf,type RaidGo,type RaidStep} from '../lib/domain/pet-raid-rules';
 import {madridDateTime} from '../lib/time-planning';
@@ -171,7 +171,7 @@ function Attack({data,battle,raid:r,open,busy,now}:{data:ClubData;battle:BattleV
   `派 ${team.length} 只灵宠一起打${boss.name}${r.price?`，花 ${r.price} 灵兽币`:''}。它们用自己现在的气血上阵，打到全队倒下或${boss.name}${boss.endless?'的这一场打完':'倒下'}为止；打完剩多少气血就是多少，倒下的会重伤，要慢慢恢复或服丹药。${boss.aoe?`${boss.name}每 ${boss.aoe} 招放一次${boss.aoeName??'群攻'}，打到全队。`:''}从第 ${raidEnrage.from} 回合起它越打越狠。${fury?`伏魔丹生效中，这一场伤害 ×2。`:''}${jiuyingNote(r,now)}囊中现有 ${count(balance)} 灵兽币。`)};
  return <div className="raid-attack">
   {r.jiuying?<p className="pet-note">凶水 · 九婴里九卷秘术照常能用（2026-12-15 起）。</p>:<p className="pet-note">九卷新秘术仅在斗法、约战和演武生效。首领战自动用本命招式补位，不改变原配招。</p>}
-  <p className="pet-note raid-share">首领抗性：悬日灼烤、灼烧、中毒、反震这类按气血上限扣的伤害打首领，一场最多算到这一场直接伤害的 {Math.round(bossShare.ratio*100)}%。</p>
+  <p className="pet-note raid-share">首领抗性：悬日灼烤、灼烧、中毒、反震这类按气血上限扣的伤害打首领，一场最多算到这一场直接伤害的 {Math.round(bossShare.ratio*100)}%；无视防御的招（雷霆、神雷、激光、白泽图、掀天等）打首领最多无视 {Math.round((1-bossPierce.keep)*100)}% 防御。</p>
   {fury?<p className="pet-note">伏魔丹生效中（还剩 {left(battle.buffsOn!.raid!-now)}）：现在开打的这一场伤害 ×2。</p>
    :battle.buffs?<p className="pet-note">商店里的{battle.buffs.raid.name}（{battle.buffs.raid.price} 灵兽币）服下后 1 小时内首领战伤害 ×2。</p>:null}
   {all&&<p className="pet-note">凶水 · 九婴每次出征要带上背包里所有能出战的灵宠{mine&&mine.dailyCap>0?`；每人每天最多出手 ${mine.dailyCap} 次，今天还剩 ${Math.max(0,mine.dailyCap-mine.today)} 次`:''}{so?`；每次出手用掉一次出征次数（和斗法共用），现在还有 ${so.left}/${so.cap} 次`:''}。</p>}

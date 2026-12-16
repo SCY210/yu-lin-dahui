@@ -37,7 +37,10 @@ export const clearStopSince=68;
 /** 首领抗性（v76，2026-12-16 宗主）：按气血上限扣的伤害（悬日灼烤、灼烧、中毒、反震）打首领，一场合计最多是这一场打在首领身上的直接伤害的 ratio。
  * 不然弱队靠这些固定扣血也能刷功勋（pet-duel-rules.ts bossShareCap）。 */
 export const bossShare={since:76,ratio:.25} as const;
-export const battleRulesVersion=Math.max(bossShare.since,zodiacSince,fieldSince,lion.since,lionDualSince,xiongshuiSince,clearStopSince,stanceSince,tigerCrouch.since,shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxGiftSince,levelStride.since,nineArtsSince,moonPhase.since,pearl.upgrade);
+/** 首领破防上限（v77，2026-12-16 宗主）：无视防御的招（神雷、雷击、激光、调校的无视防御、白泽图、大风掀天）打首领，最多无视一半防御，
+ * 首领至少留着 keep 的防御（裂甲、加防这些照算）。pet-duel-rules.ts bossDefenseFloor。 */
+export const bossPierce={since:77,keep:.5} as const;
+export const battleRulesVersion=Math.max(bossPierce.since,bossShare.since,zodiacSince,fieldSince,lion.since,lionDualSince,xiongshuiSince,clearStopSince,stanceSince,tigerCrouch.since,shanhaiWaterSince,shanhaiTrialWaterSince,arceusOpeningSince,feifeiSince,chaolingSince,darkFoxGiftSince,levelStride.since,nineArtsSince,moonPhase.since,pearl.upgrade);
 export const arceusStonePower=.85;
 /** 商店正式版按幼崽、成年、化形校准到老珍稀一档，演武试用新招保留演武数值。 */
 const shanhaiCollectionPower:Record<ShanhaiKind,readonly [number,number,number]>={
