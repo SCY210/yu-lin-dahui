@@ -1,11 +1,14 @@
 'use client';
-import {useCallback,useEffect,useRef,useState} from 'react';
+import {lazy,Suspense,useCallback,useEffect,useRef,useState} from 'react';
 import {PetMark} from './pet-mark';
 import {battleElementLabel} from '../lib/domain/pet-battle-rules';
 import {GameIcon} from './game-icons';
 import {camera,useWidth} from './board-camera';
 import {lingxuEnd,lingxuRegions,offerName,regionOf,tileInfo,type LingxuEvent,type LingxuRules,type LingxuStatus,type TileKind} from '../lib/domain/lingxu';
 import './pet-lingxu.css';
+/** 遇到妖兽的战斗画面用斗法的 3D 擂台，代码大，用到时才下载（打开页面时先在后台取） */
+const loadBattle=()=>import('./lingxu-battle');
+const LingxuBattle=lazy(loadBattle);
 
 /** 灵墟寻宝 (docs/LINGXU.md)：棋盘、骰子、翻格子的动画和每格的结果卡。点数和收获都由服务器定（app/api/pet-lingxu），
  * 这里只按回来的结果一格一格播。第一次进来有三页引导，第一次碰到每种格子在结果卡里多一句提示，随时能看「规则」。 */
@@ -58,7 +61,8 @@ export default function PetLingxu({actor}:{actor?:string}){
  const [play,setPlay]=useState<{ev:LingxuEvent;at:number;tiles:LingxuStatus['tiles']}|null>(null),[card,setCard]=useState<LingxuEvent|null>(null);
  const [face,setFace]=useState(1),[rolling,setRolling]=useState(false),[buying,setBuying]=useState(0),[panel,setPanel]=useState<'rules'|'log'|'edit'|null>(null);
  const [intro,setIntro]=useState(()=>!!actor&&!seen(introKey(actor)));
- const [whole,setWhole]=useState(false),[viewRef,w]=useWidth();
+ const [whole,setWhole]=useState(false),[viewRef,w]=useWidth(),[battle,setBattle]=useState<LingxuEvent|null>(null);
+ useEffect(()=>{void loadBattle().catch(()=>{/* 没网时到真遇到妖兽再试 */})},[]);
  const timers=useRef<ReturnType<typeof setTimeout>[]>([]),rollingNow=useRef(false);
  useEffect(()=>()=>timers.current.forEach(clearTimeout),[]);
  const refresh=useCallback(async()=>{try{setSt(await call());setError('')}catch(e){setError((e as Error).message)}},[]);
@@ -88,7 +92,8 @@ export default function PetLingxu({actor}:{actor?:string}){
    setPlay({ev,at:-1,tiles:before.tiles});
    ev.path.forEach((_,k)=>later(()=>setPlay(p=>p&&{...p,at:k}),260+k*(ev.jump!==undefined&&k>=ev.jump?110:230)));
    const done=260+ev.path.length*230+(ev.jump!==undefined?300:0);
-   later(()=>{rollingNow.current=false;setPlay(null);setSt(next);setCard(ev)},done);
+   // 落在妖兽格：先播战斗画面，播完再弹结果卡（旧记录没有回放数据就直接弹卡）
+   later(()=>{rollingNow.current=false;setPlay(null);setSt(next);if(ev.fight?.replay)setBattle(ev);else setCard(ev)},done);
   },Math.max(0,650-(Date.now()-started)));
  };
  const buy=async(n:number)=>{const next=await send({action:'buy',count:n,requestId:crypto.randomUUID()});if(next){setSt(next);setBuying(0)}};
@@ -105,8 +110,9 @@ export default function PetLingxu({actor}:{actor?:string}){
   return reached&&opens?(st.tiles[i]??(i===play.ev.to?play.ev.kind:null)):tiles[i];
  };
  const pet=st.pets.find(x=>x.id===st.petId),region=regionOf(pos),left=Math.max(0,st.rules.buyPerDay-st.bought);
- const canRoll=!busy&&!play&&!rolling&&st.dice>0;
- const recent=play?null:st.log[0]??null;
+ const canRoll=!busy&&!play&&!rolling&&!battle&&st.dice>0;
+ // 战斗画面播完之前不提前写出输赢
+ const recent=play||battle?null:st.log[0]??null;
  const h=Math.round(w*.9),at=cell(pos),cam=camera({row:at.gridRow,col:at.gridColumn},cols,w,h,zoom,whole),tk=tokenAt(pos,cam.size/cols);
  return <div className="lx" data-region={lingxuRegions.indexOf(region)}>
   <header className="lx-head">
@@ -168,6 +174,7 @@ export default function PetLingxu({actor}:{actor?:string}){
    <button type="button" className="ghost" disabled={busy} onClick={()=>void deal(false)}>不买</button></div>}
   <p className="lx-foot">每天送 {st.rules.freePerDay} 个寻灵骰（最多攒 {st.rules.hold} 个），马德里时间零点送。走到第 36 格的灵墟宝库开大宝箱，再换新棋盘。</p>
 
+  {battle?.fight&&<Suspense fallback={<div className="lx-card-back" role="status">妖兽现身…</div>}><LingxuBattle fight={battle.fight} onDone={()=>{setCard(battle);setBattle(null)}}/></Suspense>}
   {card&&<EventCard ev={card} actor={actor} offer={card.offer&&st.offer?.tile===card.offer.tile?st.offer:undefined} balance={st.balance} busy={busy}
    onDeal={deal} onClose={()=>setCard(null)}/>}
   {intro&&<Intro rules={st.rules} onClose={()=>{if(actor)remember(introKey(actor));setIntro(false)}}/>}
@@ -187,7 +194,8 @@ function EventCard({ev,actor,offer,balance,busy,onDeal,onClose}:{ev:LingxuEvent;
    {f&&<div className={'lx-fight'+(f.won?' won':' lost')}>
     <span><PetMark kind={f.mine.kind} stage={f.mine.stage} size="ring"/><b>{f.mine.name}</b><small>{battleElementLabel(f.mine.kind as never)} · Lv.{f.mine.level}</small></span>
     <em>{f.won?'胜':'负'}</em>
-    <span><PetMark kind={f.foe.kind} stage={f.foe.stage} size="ring"/><b>{f.foe.name}</b><small>{battleElementLabel(f.foe.kind as never)} · Lv.{f.foe.level}</small></span>
+    {(f.foes?.length??1)>1?<span className="lx-pack"><span className="lx-pack-faces">{f.foes!.map((x,k)=><PetMark key={k} kind={x.kind} stage={x.stage} size="ring"/>)}</span><b>{f.foes!.length} 只妖兽</b><small>{f.foes!.map(x=>x.name).join('、')}</small></span>
+     :<span><PetMark kind={f.foe.kind} stage={f.foe.stage} size="ring"/><b>{f.foe.name}</b><small>{battleElementLabel(f.foe.kind as never)} · Lv.{f.foe.level}</small></span>}
    </div>}
    <p>{ev.text}</p>
    <div className="lx-gains">

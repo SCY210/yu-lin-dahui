@@ -179,3 +179,9 @@
  .lx-tile.open,.lx-tile.vault::after,.lx-token.moving,.lx-die.rolling,.lx-card,.lx-card-seal::before,.lx-gains .coin,.lx-card-back,.lx .lx-roll::before,.lx-ticker{animation:none}
  .lx-board,.lx-token{transition:none}
 }
+/* 遇到一群妖兽：结果卡里三张小头像叠着放；战斗画面的标题（2026-12-16） */
+.lx-fight .lx-pack-faces{display:flex;justify-content:center}
+.lx-fight .lx-pack-faces .pet-mark{width:40px;height:40px;margin-inline:-5px;border-radius:50%;background:#fff6;border:2px solid #fff8}
+.lx-pack small{max-width:12em}
+.lx-battle .lx-battle-title{margin:0;text-align:center;font-size:15px}
+.lx-battle .lx-battle-end{margin:0;text-align:center;font-size:18px;font-weight:800}
