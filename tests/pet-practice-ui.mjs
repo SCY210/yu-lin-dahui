@@ -37,6 +37,11 @@ const input=label=>ui.root.findAll(n=>['select','input'].includes(n.type)).find(
 const change=async(label,value)=>{const field=input(label);assert.ok(field,label);await act(async()=>field.props.onChange({target:{value}}))};
 try{
  await mount(data);await click('练习模式');
+ // 竖屏手机一屏布局（app/pet-compact.css）：练习配置分「灵宠 / 招式 / 出招 · 场地」，只切换显示，内容都还在页面里
+ {const practice=()=>ui.root.findAll(n=>n.type==='section'&&n.props['aria-label']==='练习配置')[0];
+  assert.equal(practice().props['data-seg'],'pet');assert.equal(button('灵宠').props['aria-pressed'],true);
+  await click('招式');assert.equal(practice().props['data-seg'],'moves');assert.ok(button('重置配招')&&button('全自动')&&button('1v1'),'换组不卸载内容');
+  await click('出招 · 场地');assert.equal(practice().props['data-seg'],'setup');await click('灵宠');}
  assert.ok(page().includes('演武场'));assert.ok(!button('挑战'));
  // 演武场有自己的试用菜单。预览只向本地舞台传造型，不扣次数。
  const trial=ui.root.findByProps({label:'山海试用'});
