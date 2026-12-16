@@ -116,4 +116,25 @@ for (const kind of ['fuzhu','bifang','dijiang','qilin']) {
   assert.equal(events[0].type,'desk:ready');
   assert.ok(events[0].height>0 && events[0].height<=1);
 }
-console.log('山海三灵与碧玉麒麟的十二种形态、互动节点、动画、模型预算和图标通过');
+// 体表之后挂在同一节点的甲片也要有步态权重：缺一段时手机 GPU 会整块不画（2026-12-16 凿齿下半身消失）。
+for(const kind of ['qilin','tiangou','zaochi']){
+  const window={},ctx=vm.createContext({window});
+  vm.runInContext(read('three.min.js'),ctx);
+  for(const file of ['kit.js','shanhai.js','pets/'+kind+'.js'])new Function('window',read(file))(window);
+  const K=window.LingPetKit(ctx.THREE??window.THREE),pet=window.LingPets[kind];
+  for(const stage of ['baby','adult','ascend'])for(const compact of [false,true]){
+    const label=kind+'-'+stage+(compact?'-远景':'');
+    for(let round=0;round<2;round++){
+      const b=pet.build(K,stage,compact);let skinned=0;
+      b.g.traverse(o=>{
+        const gait=o.isMesh&&o.geometry.attributes.gait;
+        if(!gait)return;
+        skinned++;
+        assert.equal(gait.count,o.geometry.attributes.position.count,label+' 步态权重与顶点数');
+      });
+      assert.ok(skinned>0,label);
+      if(round)b.g.userData.dispose?.();
+    }
+  }
+}
+console.log('山海三灵与碧玉麒麟的十二种形态、互动节点、动画、模型预算和图标、步态权重通过');

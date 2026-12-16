@@ -221,7 +221,9 @@ function atelier(T, stage, compact, prepared){
     const geo=new T.BufferGeometry();
     for(const [name,data,size] of [['position',p,3],['pigment',c,3],['grain',g,4]])
       geo.setAttribute(name,new T.Float32BufferAttribute(data,size));
-    if(gait)geo.setAttribute('gait',new T.Float32BufferAttribute(gait,4));
+    // 体表之后又挂在同一节点上的甲片、宝石没有步态权重：补零到与顶点数一致。
+    // 桌面浏览器会把越界读成零，手机 GPU 会整块不画，躯干和腿就不见了（2026-12-16）。
+    if(gait){const full=new Float32Array(p.length/3*4);for(let k=Math.min(full.length,gait.length);k--;)full[k]=gait[k];geo.setAttribute('gait',new T.Float32BufferAttribute(full,4))}
     geo.setIndex(i);geo.computeVertexNormals();geo.computeBoundingBox();
     geometries.set(nodes.indexOf(parent),geo);
    }

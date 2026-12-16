@@ -64,6 +64,8 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;color:var(
    touch screens), there are no shadow maps (only a blob under the figure and under the pet), and one pet model is loaded.
    30 frames a second while walking on touch screens, fewer while standing, a still frame while a panel covers the world. */
 const VER = '?v=20261213plush1';
+// 共享雕塑曲面单独换缓存键（2026-12-16 补齐步态权重），各灵宠脚本的缓存键仍与单宠页一致。
+const SHANHAI = 'shanhai.js?v=20261216gait1';
 const $ = id => document.getElementById(id);
 const canvas = $('c'), tagsEl = $('tags'), loading = $('loading'), sayEl = $('say'), joyEl = $('joy'), knob = $('knob');
 const toParent = m => { try { parent.postMessage(m, location.origin); } catch (e) {} };
@@ -910,7 +912,7 @@ function petScript(src, ready) {
   const task = new Promise((resolve, reject) => {
     const s = document.createElement('script');
     s.src = src;
-    if (src === 'shanhai.js' + VER) s.dataset.compact = 'true';
+    if (src === SHANHAI) s.dataset.compact = 'true';
     const fail = () => { s.remove(); reject(Error(src)); };
     s.onerror = fail;
     s.onload = () => ready() ? resolve() : fail();
@@ -927,7 +929,7 @@ async function loadKind(kind, epoch) {
   if (window.LingPets?.[kind]) return window.LingPets[kind];
   // 部分模型在脚本执行时读取 GLB 加载器或 compact 标记，不能先执行模型。
   const deps = [];
-  if (special || sculpturePets.has(kind)) deps.push(petScript('shanhai.js' + VER, () => window.LingShanhai));
+  if (special || sculpturePets.has(kind)) deps.push(petScript(SHANHAI, () => window.LingShanhai));
   if (glbPets.has(kind)) deps.push(petScript('glb-pets.js' + VER, () => window.LingPetGLB));
   if (deps.length) await Promise.all(deps);
   if (epoch !== petEpoch) return null;

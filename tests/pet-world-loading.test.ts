@@ -21,7 +21,7 @@ function scene(){
     tagFor(textContent:string){const tag={el:{textContent,remove(){}}};tags.push(tag);return tag}
   });
   runInContext(read('shanhai-model-loader.js'),ctx);
-  runInContext(html.match(/const VER = [^;]+;/)![0] + html.slice(html.indexOf('const petSources ='),html.indexOf('const tmp = new V3();')),ctx);
+  runInContext(html.match(/const VER = [^;]+;/)![0] + html.match(/const SHANHAI = [^;]+;/)![0] + html.slice(html.indexOf('const petSources ='),html.indexOf('const tmp = new V3();')),ctx);
   function register(kind:string,wait?:Promise<void>){
     pets[kind]={
       prepare(){prepared.push(kind);return wait},
