@@ -154,7 +154,14 @@ function lights(list, color, size, opacity) {
   pts.frustumCulled = false; scene.add(pts); return pts;
 }
 const lampSpots = [], occluders = [];
-function fades(g, x, z, w) { const own = VC.clone(); g.children.forEach(c => { if (c.material === VC) c.material = own; }); occluders.push({ x, z, w, mat: own }); }
+/* a house that stands between the camera and the figure turns to glass while it is in the way. Its walls and roofs overlap, so a plain
+   fade would stack up and stay dark: a depth-only copy is drawn first, then the see-through one shows just its nearest surface. */
+const depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true });
+function fades(g, x, z, w) {
+  const own = VC.clone(), pre = [], body = [];
+  g.children.slice().forEach(c => { if (c.material !== VC) return; c.material = own; body.push(c); const d = new THREE.Mesh(c.geometry, depthOnly); d.visible = false; d.renderOrder = 5; g.add(d); pre.push(d); });
+  occluders.push({ x, z, w, mat: own, pre, body, on: false });
+}
 
 /* ---------- the map, as the app sends it ---------- */
 let map = null, actor = '', unlocked = new Set(), found = new Set(), offset = 0, paused = false, hidden = false;
@@ -275,6 +282,7 @@ function buildScenery() {
   for (const id in map.decos) keep.push({ x: map.decos[id].x, z: map.decos[id].y, r: 2.3 });
   for (const c of corridors) keep.push({ x: (c.x0 + c.x1) / 2, z: (c.y0 + c.y1) / 2, r: 2.8 });
   keep.push({ x: 32, z: 5.6, r: 4.3 }, { x: gates.cave.x, z: gates.cave.z, r: 2.6 }, { x: gates.mist.x, z: gates.mist.z, r: 2.6 });
+  const edgeIn = (z, x, y) => Math.min(x - z.x0, z.x1 - x, y - z.y0, z.y1 - y);   /* how far inside a zone a spot is: scenery keeps to the edges, the middle stays open */
   const Z = map.zones, inZone = (id, pad) => { const z = Z[id]; return [rnd(z.x0 + pad, z.x1 - pad), rnd(z.y0 + pad, z.y1 - pad)]; };
   const Cy = (a, b, h, s) => new THREE.CylinderGeometry(a, b, h, s), Co = (r, h, s) => new THREE.ConeGeometry(r, h, s), Ic = r => new THREE.IcosahedronGeometry(r, 0), Do = r => new THREE.DodecahedronGeometry(r, 0), Bx = (w, h, d) => new THREE.BoxGeometry(w, h, d);
   const tree = swaying(.006, true), stone = swaying(0, true), reedy = swaying(.06), blade = swaying(.45);
@@ -291,7 +299,7 @@ function buildScenery() {
   for (let i = 0; i < 5200; i++) {
     const x = rnd(-34, 98), z = rnd(-36, 49); if (inAnyZone(x, z, -1.2) || (x > 40.6 && x < 43.4 && z > 8 && z < 17.2)) continue;
     const e = outside(x, z), inner = e < 1;   /* between the places, or out past the edge */
-    if (rnd() > (inner ? .5 : e < 14 ? .78 : e < 26 ? .42 : .2)) continue;
+    if (rnd() > (inner ? .28 : e < 14 ? .78 : e < 26 ? .42 : .2)) continue;
     const k = rnd(), far = 1 + clamp(e / 30, 0, .5), spot = { x, z, y: hillAt(x, z), s: rnd(.8, 1.5) * far, ry: rnd(0, 6), h: rnd(.9, 1.4) };
     if (k < .5 && pines.length < 620) pines.push({ ...spot, c: GREENS[i % 5] });
     else if (k < .82 && leafy.length < 400) leafy.push({ ...spot, s: spot.s * 1.05, c: WARM[i % 5] });
@@ -300,32 +308,32 @@ function buildScenery() {
   }
 
   /* ----- 灵宠村: paved ways, trees and bushes round the square, lantern posts, barrels and crates ----- */
-  const vz = Z.village, slabs = [], C = { x: 32, z: 20 };
+  const vz = Z.village, slabs = [], C = { x: 32, z: 20.6 };
   const pave = (x0, z0, x1, z1, wide) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.round(len / .78); for (let i = 0; i <= n; i++) for (let k = 0; k < wide; k++) { const t = i / n, ox = (k - (wide - 1) / 2) * .72, dx = (z1 - z0) / len, dz = -(x1 - x0) / len; slabs.push({ x: x0 + (x1 - x0) * t + dx * ox + rnd(-.05, .05), z: z0 + (z1 - z0) * t + dz * ox + rnd(-.05, .05), s: rnd(.9, 1.08), ry: Math.atan2(x1 - x0, z1 - z0) + Math.PI / 2 + rnd(-.08, .08), c: [0xffffff, 0xf0ead8, 0xe2dcc8, 0xf6f0dc][(i + k) % 4] }); } };
-  pave(32, vz.y0 + .2, 32, vz.y1 - .2, 3); pave(vz.x0 + .2, 20, vz.x1 - .2, 20, 3);
-  for (const id in map.sites) { const s = map.sites[id]; if (s.zone === 'village' && id !== 'board' && id !== 'gate') { const down = Math.abs(s.y - C.z) <= Math.abs(s.x - C.x); pave(s.x, s.y, down ? s.x : C.x, down ? C.z : s.y, 2); } }
-  for (let a = 0; a < 26; a++) { const t = a / 26 * Math.PI * 2; slabs.push({ x: C.x + Math.cos(t) * 3.1, z: C.z + Math.sin(t) * 3.1, s: 1, ry: -t, c: 0xe8e0c8 }); }
+  pave(32, vz.y0 + .2, 32, vz.y1 - .2, 4); pave(vz.x0 + .2, C.z, vz.x1 - .2, C.z, 4);
+  for (const id in map.sites) { const s = map.sites[id]; if (s.zone === 'village' && id !== 'gate' && id !== 'board') { const dx = C.x - s.x, dz = C.z - s.y, l = Math.hypot(dx, dz); pave(s.x + dx / l * 1.2, s.y + dz / l * 1.2, C.x - dx / l * 4, C.z - dz / l * 4, 3); } }
+  for (const [R, n] of [[2, 16], [3.3, 26], [4.6, 36]]) for (let a = 0; a < n; a++) { const t = a / n * Math.PI * 2; slabs.push({ x: C.x + Math.cos(t) * R, z: C.z + Math.sin(t) * R, s: 1, ry: -t, c: [0xe8e0c8, 0xf4eeda][a % 2] }); }   /* the open square in the middle */
   put(proto([[Bx(.7, .07, .52), 0xcfc5ac, 0, .035, 0]]), slabs, VC, 24);
   const posts = [];   /* lantern posts along the ways */
-  [[30.6, 16.6], [33.4, 16.6], [30.6, 23.6], [33.4, 23.6], [27.6, 18.7], [27.6, 21.3], [36.4, 18.7], [36.4, 21.3], [30.4, 27], [33.6, 27], [42.4, 18.4], [42.4, 21.6], [30.6, 12.2], [33.4, 12.2]].forEach(([x, z], i) => { posts.push({ x, z, s: 1, ry: i % 2 ? Math.PI : 0 }); lampSpots.push([x + (i % 2 ? -.42 : .42), 1.3, z]); });
+  [[30, 16], [34, 16], [27.4, 23.6], [36.6, 23.6]].forEach(([x, z], i) => { posts.push({ x, z, s: 1, ry: i % 2 ? Math.PI : 0 }); lampSpots.push([x + (i % 2 ? -.42 : .42), 1.3, z]); });
   put(proto([[Cy(.05, .08, 1.7, 5), 0x5a4030, 0, .85, 0], [Cy(.12, .14, .12, 6), 0x9a9486, 0, .06, 0], [Bx(.56, .05, .05), 0x5a4030, .2, 1.62, 0], [Bx(.22, .3, .22), 0xe9573c, .42, 1.3, 0], [Bx(.28, .05, .28), 0x3c2a20, .42, 1.47, 0], [Bx(.28, .04, .28), 0x3c2a20, .42, 1.14, 0]], 1.2), posts); solid(posts, .22);
   const vTrees = [], vBush = [], vGrass = [], vFlowers = [], goods = [];
   for (let i = 0; i < 400; i++) {
-    const [x, z] = inZone('village', .7), edge = Math.min(x - vz.x0, vz.x1 - x, z - vz.y0, vz.y1 - z), cross = Math.min(Math.abs(x - 32), Math.abs(z - 20));
-    if (cross < 2 || !freeSpot(x, z, keep)) continue;
-    if (edge < 2.2 && vTrees.length < 14 && freeSpot(x, z, vTrees.map(t => ({ x: t.x, z: t.z, r: 2.4 })))) vTrees.push({ x, z, s: rnd(.85, 1.1), ry: rnd(0, 6), h: 1, c: WARM[i % 5] });
-    else if (edge < 3 && vBush.length < 34) vBush.push({ x, z, s: rnd(.7, 1.1), ry: rnd(0, 6), c: GREENS[i % 5] });
-    else if (vGrass.length < 150) vGrass.push({ x, z, s: rnd(.7, 1.2), ry: rnd(0, 6) });
+    const [x, z] = inZone('village', .7), edge = Math.min(x - vz.x0, vz.x1 - x, z - vz.y0, vz.y1 - z), cross = Math.min(Math.abs(x - 32), Math.abs(z - C.z));
+    if (cross < 2.6 || Math.hypot(x - C.x, z - C.z) < 6 || !freeSpot(x, z, keep)) continue;
+    if (edge < 1.5 && vTrees.length < 8 && freeSpot(x, z, vTrees.map(t => ({ x: t.x, z: t.z, r: 4 })))) vTrees.push({ x, z, s: rnd(.85, 1.1), ry: rnd(0, 6), h: 1, c: WARM[i % 5] });
+    else if (edge < 1.8 && vBush.length < 12) vBush.push({ x, z, s: rnd(.7, 1.1), ry: rnd(0, 6), c: GREENS[i % 5] });
+    else if (vGrass.length < 60) vGrass.push({ x, z, s: rnd(.7, 1.2), ry: rnd(0, 6) });
   }
   solid(vTrees, .4);
   /* barrels, crates and sacks by the storehouse and the shop, a hand cart, hay by the fields */
   const W = map.sites.warehouse, S = map.sites.shop, A = map.sites.alchemy;
-  const barrels = [[W.x - 2.3, W.y + .9], [W.x - 2.5, W.y + .3], [W.x - 2.1, W.y - .2], [S.x + 2, S.y + .5], [S.x + 2.3, S.y - .1], [A.x - 2.2, A.y + .6]].map(([x, z]) => ({ x, z, s: rnd(.9, 1.1), ry: rnd(0, 6) }));
+  const barrels = [[W.x + 2.3, W.y + .9], [W.x + 2.5, W.y + .3], [S.x + 2.1, S.y + .5]].map(([x, z]) => ({ x, z, s: rnd(.9, 1.1), ry: rnd(0, 6) }));
   put(proto([[Cy(.27, .23, .52, 8), 0x8a5a36, 0, .26, 0], [Cy(.285, .285, .05, 8), 0x4a4038, 0, .4, 0], [Cy(.265, .265, .05, 8), 0x4a4038, 0, .12, 0], [Cy(.22, .22, .03, 8), 0x6e4628, 0, .53, 0]], .5), barrels); solid(barrels, .3);
-  const crates = [[W.x + 2.4, W.y + .8, 1], [W.x + 2.5, W.y + .1, 1.1], [W.x + 2.45, W.y + .5, .7, .55], [S.x - 2, S.y + .6, .9], [A.x + 2.3, A.y - .4, .9]].map(([x, z, s, y]) => ({ x, z, s, y: y || 0, ry: rnd(-.3, .3) }));
+  const crates = [[W.x + 2.4, W.y - .5, 1], [S.x - 2, S.y + .6, .9]].map(([x, z, s, y]) => ({ x, z, s, y: y || 0, ry: rnd(-.3, .3) }));
   put(proto([[Bx(.56, .5, .56), 0xa9824f, 0, .25, 0], [Bx(.6, .06, .6), 0x7a5a36, 0, .5, 0], [Bx(.6, .06, .6), 0x7a5a36, 0, .03, 0], [Bx(.07, .5, .6), 0x7a5a36, -.28, .25, 0], [Bx(.07, .5, .6), 0x7a5a36, .28, .25, 0]], .5), crates); solid(crates.filter(c => !c.y), .34);
   const cart = bake((() => { const g = G(); g.add(box(1.3, .12, .8, M.wood, 0, .5, 0)); g.add(box(1.3, .3, .06, M.wood, 0, .7, .4)); g.add(box(1.3, .3, .06, M.wood, 0, .7, -.4)); g.add(box(.06, .3, .8, M.wood, -.65, .7, 0)); [-.46, .46].forEach(z => { const w = cyl(.34, .34, .07, 12, M.dark, .1, .34, z); w.rotation.x = Math.PI / 2; g.add(w); }); const h = box(1, .06, .06, M.wood, 1.1, .5, .3); g.add(h); g.add(box(1, .06, .06, M.wood, 1.1, .5, -.3)); [[-.3, .1], [.2, -.1], [-.05, .15]].forEach(([x, z], i) => g.add(mesh(Ic(.2), T([0xd9bf7a, 0xe2553a, 0x62c08a][i]), x, .78, z))); return g; })(), .9);
-  cart.position.set(W.x - .3, 0, W.y + 2.6); cart.rotation.y = .3; scene.add(cart); obstacles.push({ x: W.x - .3, z: W.y + 2.6, r: .8 });
+  cart.position.set(W.x + 1.2, 0, W.y - 2.6); cart.rotation.y = .3; scene.add(cart); obstacles.push({ x: W.x + 1.2, z: W.y - 2.6, r: .8 });
   const fz = Z.farm, hay = [[fz.x0 + 1.4, fz.y1 - 5.5], [fz.x0 + 2.3, fz.y1 - 4.8], [fz.x1 - 1.6, fz.y1 - 5]].map(([x, z]) => ({ x, z, s: rnd(.9, 1.15), ry: rnd(0, 6) }));
   put(proto([[Cy(.5, .62, .7, 9), 0xd9bf7a, 0, .35, 0], [Co(.62, .5, 9), 0xc9ab62, 0, .95, 0]], .8), hay); solid(hay, .6);
 
@@ -356,10 +364,10 @@ function buildScenery() {
   for (let i = 0; i < 11; i++) { const a = rnd(0, 6.28), r = rnd(.8, 2.6); lotus.push({ x: 32 + Math.cos(a) * r, z: 5.9 + Math.sin(a) * r * .8, s: rnd(.8, 1.3), ry: rnd(0, 6), c: [0xffffff, 0xffe6f0, 0xf0fff0][i % 3] }); }
   lotus.push({ x: 41.8, z: 15.4, s: 1, ry: 0 }, { x: 42.3, z: 15.9, s: .8, ry: 2 });
   put(proto([[Cy(.36, .36, .025, 9), 0x4f9a62, 0, .075, 0], [Co(.12, .22, 6), 0xf6a8c8, 0, .2, 0], [Co(.16, .12, 6), 0xfbd0e0, 0, .13, 0]]), lotus);
-  for (let i = 0; i < 46; i++) { const a = rnd(0, 6.28), r = rnd(3.3, 4); if (Math.abs(Math.sin(a) - 1) < .25 || Math.sin(a) < -.86) continue; reeds.push({ x: 32 + Math.cos(a) * r, z: 5.6 + Math.sin(a) * r * .9, s: rnd(.8, 1.25), ry: rnd(0, 6) }); }
+  for (let i = 0; i < 26; i++) { const a = rnd(0, 6.28), r = rnd(3.3, 3.8); if (Math.abs(Math.sin(a) - 1) < .25 || Math.sin(a) < -.86) continue; reeds.push({ x: 32 + Math.cos(a) * r, z: 5.6 + Math.sin(a) * r * .9, s: rnd(.8, 1.25), ry: rnd(0, 6) }); }
   /* the stream: a ribbon of water from the pool, through the gap east of the spring, to a little pool by the field path */
   const course = [[34.9, 6.3], [37.4, 5.9], [40.4, 7.2], [42.4, 9.4], [42.3, 12.4], [42, 15]], strip = [];
-  course.forEach(([x, z], i) => { const a = course[Math.max(0, i - 1)], b = course[Math.min(course.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), w = i ? .5 : .7; strip.push([x - dz / l * w, z + dx / l * w], [x + dz / l * w, z - dx / l * w]); if (i > 0 && i < course.length - 1) for (let k = 0; k < 3; k++) reeds.push({ x: x + rnd(-1.2, 1.2), z: z + rnd(-1.2, 1.2), s: rnd(.7, 1.1), ry: rnd(0, 6) }); });
+  course.forEach(([x, z], i) => { const a = course[Math.max(0, i - 1)], b = course[Math.min(course.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), w = i ? .5 : .7; strip.push([x - dz / l * w, z + dx / l * w], [x + dz / l * w, z - dx / l * w]); if (i > 0 && i < course.length - 1) for (let k = 0; k < 1; k++) reeds.push({ x: x + rnd(-1.2, 1.2), z: z + rnd(-1.2, 1.2), s: rnd(.7, 1.1), ry: rnd(0, 6) }); });
   const sp = []; for (let i = 0; i + 3 < strip.length; i += 2) { const [a, b, c, d] = [strip[i], strip[i + 1], strip[i + 2], strip[i + 3]]; sp.push(a[0], .04, a[1], c[0], .04, c[1], b[0], .04, b[1], b[0], .04, b[1], c[0], .04, c[1], d[0], .04, d[1]); }
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.computeVertexNormals(); const stream = new THREE.Mesh(sg, M.water); scene.add(stream);
   if (sg.attributes.normal.getY(0) < 0) { for (let i = 0; i < sp.length; i += 9) for (let k = 0; k < 3; k++) { const v = sp[i + 3 + k]; sp[i + 3 + k] = sp[i + 6 + k]; sp[i + 6 + k] = v; } sg.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3)); sg.computeVertexNormals(); }
@@ -368,20 +376,22 @@ function buildScenery() {
   const glints = course.slice(0, 5).map((p, i) => { const s = sprite(0xffffff, .5, .7); scene.add(s); return s; });
   ticks.push(t => glints.forEach((s, i) => { const p = (t * .25 + i * .2) % 1 * (course.length - 1), k = Math.floor(p), f = p - k, a = course[k], b = course[Math.min(course.length - 1, k + 1)]; s.position.set(a[0] + (b[0] - a[0]) * f, .12, a[1] + (b[1] - a[1]) * f); s.material.opacity = .25 + .5 * Math.abs(Math.sin(t * 3 + i)); }));
   put(proto([[Cy(.02, .025, 1.1, 4), 0x7fa85a, 0, .55, 0], [Cy(.05, .05, .26, 5), 0x7a5236, 0, 1.08, 0], [Cy(.02, .025, .9, 4), 0x8fb86a, .1, .45, .05, 1, 1, 1, 0, 0, -.14], [Cy(.045, .045, .22, 5), 0x8a5a36, .17, .9, .05], [Co(.05, .7, 4), 0x6aa35f, -.1, .35, -.04, 1, 1, 1, 0, 0, .2]]), reeds.filter(r => freeSpot(r.x, r.z, keep.slice(0, -3)) && Math.hypot(r.x - 32, r.z - 5.6) > 3.2), reedy);
-  for (let i = 0; i < 40; i++) { const [x, z] = inZone('spring', 1); if (freeSpot(x, z, keep) && Math.abs(x - 32) > 2.4) { if (i < 12) { vTrees.push({ x, z, s: rnd(.8, 1.1), ry: rnd(0, 6), h: rnd(1, 1.2), c: GREENS[i % 5] }); obstacles.push({ x, z, r: .4 }); } else vBush.push({ x, z, s: rnd(.6, 1), ry: rnd(0, 6), c: GREENS[i % 5] }); } }
+  for (let i = 0; i < 70; i++) { const [x, z] = inZone('spring', .8); if (freeSpot(x, z, keep) && Math.abs(x - 32) > 5.5 && edgeIn(sz, x, z) < 2 && z < 9) { if (i % 3 === 0) { vTrees.push({ x, z, s: rnd(.8, 1.1), ry: rnd(0, 6), h: rnd(1, 1.2), c: GREENS[i % 5] }); obstacles.push({ x, z, r: .4 }); } else vBush.push({ x, z, s: rnd(.6, 1), ry: rnd(0, 6), c: GREENS[i % 5] }); } }
 
   /* ----- 竹林: thick groves of jointed bamboo, ferns and mossy stones ----- */
   const bamboo = [], ferns = [];
-  for (let i = 0; i < 1400 && bamboo.length < 300; i++) { const [x, z] = inZone('bamboo', .5), grove = Math.sin(x * .8) * Math.sin(z * .7 + x * .3); if (grove > .05 && freeSpot(x, z, keep)) bamboo.push({ x, z, s: rnd(.8, 1.25), ry: rnd(0, 6), h: rnd(.85, 1.35), c: [0xffffff, 0xeaf6d8, 0xd8f0d0, 0xf6f6c8][i % 4] }); }
-  for (let i = 0; i < 90; i++) { const [x, z] = inZone('bamboo', .6); if (freeSpot(x, z, keep)) (i % 3 ? ferns : rocks).push({ x, z, y: 0, s: rnd(.5, 1), ry: rnd(0, 6), h: 1, c: 0xd8f0c8 }); }
+  const bz = Z.bamboo, clumps = [[13.6, 25.4, 1.4], [16, 18.6, 1.3], [6.6, 22.2, 1.3]];   /* a thick belt round the edge, three clumps inside, open ground between */
+  for (let i = 0; i < 1800 && bamboo.length < 230; i++) { const [x, z] = inZone('bamboo', .4), e = edgeIn(bz, x, z), belt = e < 2.3 && !(x > 17 && z > 15 && z < 26), clump = clumps.some(c => Math.hypot(x - c[0], z - c[1]) < c[2]) && i % 2 === 0; if ((belt || clump) && freeSpot(x, z, keep)) bamboo.push({ x, z, s: rnd(.8, 1.25), ry: rnd(0, 6), h: rnd(.85, 1.35), c: [0xffffff, 0xeaf6d8, 0xd8f0d0, 0xf6f6c8][i % 4] }); }
+  for (let i = 0; i < 120; i++) { const [x, z] = inZone('bamboo', .6); if (freeSpot(x, z, keep) && (edgeIn(bz, x, z) < 3.2 || i % 6 === 0)) (i % 3 ? ferns : rocks).push({ x, z, y: 0, s: rnd(.5, 1), ry: rnd(0, 6), h: 1, c: 0xd8f0c8 }); }
   put(proto([[Cy(.06, .07, 1.7, 4), 0x7fb266, 0, .85, 0], [Cy(.05, .062, 2, 4), 0x8fc074, 0, 2.7, 0], [Co(.3, 1.2, 4), 0x4f8f55, 0, 4, 0], [Co(.2, .9, 4), 0x63a560, .3, 3.2, .1, 1, 1, 1, 0, 0, -.9], [Co(.2, .85, 4), 0x5a9a58, -.28, 2.7, -.1, 1, 1, 1, 0, 0, .9], [Co(.16, .7, 4), 0x6fb068, .05, 3.5, .26, 1, 1, 1, .9, 0, 0]], 2.6), bamboo, swaying(.011, true));
   put(proto([[Co(.1, .5, 4), 0x5fa85a, .12, .22, 0, 1, 1, 1, 0, 0, -.7], [Co(.1, .5, 4), 0x6fb868, -.12, .22, 0, 1, 1, 1, 0, 0, .7], [Co(.1, .5, 4), 0x5fa85a, 0, .22, .12, 1, 1, 1, .7, 0, 0], [Co(.1, .5, 4), 0x4f9850, 0, .22, -.12, 1, 1, 1, -.7, 0, 0], [Co(.08, .4, 4), 0x7fc878, 0, .26, 0]]), ferns, VC, 14, 1.5);
 
   /* ----- 花海: carpets of flowers in patches of one colour, blossom trees, bushes ----- */
   const flowers = [], FC = [0xf08fb0, 0xf6d35a, 0xe9604a, 0xa77ae0, 0xffffff, 0x8fc8f0], blossom = [];
-  for (let i = 0; i < 2600 && flowers.length < 900; i++) { const [x, z] = inZone('flower', .4); if (freeSpot(x, z, keep)) flowers.push({ x, z, s: rnd(.75, 1.35), ry: rnd(0, 6), c: FC[Math.floor((Math.sin(x * .55) + Math.sin(z * .8 + x * .25) + 2) * 1.49) % 6] }); }
-  for (let i = 0; i < 70; i++) { const [x, z] = inZone(['farm', 'spring', 'village', 'mist'][i % 4], .8); if (freeSpot(x, z, keep) && (i % 4 !== 2 || Math.min(Math.abs(x - 32), Math.abs(z - 20)) > 2)) flowers.push({ x, z, s: rnd(.6, 1), ry: 0, c: FC[i % 6] }); }
-  for (let i = 0; i < 60 && blossom.length < 11; i++) { const [x, z] = inZone('flower', 1.2); if (freeSpot(x, z, keep) && freeSpot(x, z, blossom.map(t => ({ x: t.x, z: t.z, r: 3 })))) blossom.push({ x, z, s: rnd(.9, 1.2), ry: rnd(0, 6), h: 1, c: [0xffb8d0, 0xffd6e4, 0xfff0f4][i % 3] }); }
+  const hz = Z.flower, B = map.sites.bug;   /* a carpet with two paths through it and a clearing round the flower stand */
+  for (let i = 0; i < 2600 && flowers.length < 760; i++) { const [x, z] = inZone('flower', .4); if (freeSpot(x, z, keep) && Math.abs(x - B.x) > 1.2 && Math.abs(z - B.y) > 1 && Math.hypot(x - B.x, z - B.y) > 3.4) flowers.push({ x, z, s: rnd(.75, 1.35), ry: rnd(0, 6), c: FC[Math.floor((Math.sin(x * .55) + Math.sin(z * .8 + x * .25) + 2) * 1.49) % 6] }); }
+  for (let i = 0; i < 40; i++) { const id = ['farm', 'spring', 'mist', 'farm'][i % 4], [x, z] = inZone(id, .6); if (freeSpot(x, z, keep) && edgeIn(Z[id], x, z) < 2.4) flowers.push({ x, z, s: rnd(.6, 1), ry: 0, c: FC[i % 6] }); }
+  for (let i = 0; i < 120 && blossom.length < 5; i++) { const [x, z] = inZone('flower', .9); if (freeSpot(x, z, keep) && edgeIn(hz, x, z) < 1.8 && Math.abs(x - B.x) > 3 && freeSpot(x, z, blossom.map(t => ({ x: t.x, z: t.z, r: 5 })))) blossom.push({ x, z, s: rnd(.9, 1.2), ry: rnd(0, 6), h: 1, c: [0xffb8d0, 0xffd6e4, 0xfff0f4][i % 3] }); }
   put(proto([[Co(.03, .36, 3), 0x8fc878, 0, .18, 0], [new THREE.OctahedronGeometry(.14, 0), 0xffffff, 0, .4, 0, 1, .8, 1]]), flowers, swaying(.25), 12, 1.5);
   put(proto([[Cy(.12, .2, 1.3, 5), 0x8a6a56, 0, .65, 0], [Cy(.06, .09, .7, 4), 0x8a6a56, .3, 1.3, 0, 1, 1, 1, 0, 0, -.7], [Ic(.95), 0xffffff, 0, 2.05, 0], [Ic(.62), 0xfff4f8, .65, 1.6, .2], [Ic(.6), 0xffeaf2, -.55, 1.7, -.3], [Ic(.42), 0xffffff, .1, 2.7, .1]], 2.2), blossom, tree); solid(blossom, .4);
 
@@ -389,9 +399,9 @@ function buildScenery() {
   const cz = Z.cave, spikes = [];
   for (let x = cz.x0 - .5; x <= cz.x1 + .6; x += 1.1) { big.push({ x, z: cz.y0 - .7, y: 0, s: rnd(1.5, 2.1), ry: rnd(0, 6), h: rnd(1.5, 2.3) }, { x: x + .5, z: cz.y0 - 2, y: 0, s: rnd(2, 2.8), ry: rnd(0, 6), h: rnd(2, 2.9), c: 0xd8d8d0 }); if (x < 6 || x > 10) big.push({ x, z: cz.y1 + .7, y: 0, s: rnd(1.3, 1.9), ry: rnd(0, 6), h: rnd(1.1, 1.7) }); }
   for (let z = cz.y0; z <= cz.y1; z += 1.1) { big.push({ x: cz.x0 - .7, z, y: 0, s: rnd(1.5, 2.1), ry: rnd(0, 6), h: rnd(1.4, 2.2) }, { x: cz.x0 - 2.1, z, y: 0, s: rnd(2, 2.6), ry: rnd(0, 6), h: rnd(2, 2.8), c: 0xd8d8d0 }, { x: cz.x1 + .7, z, y: 0, s: rnd(1.4, 2), ry: rnd(0, 6), h: rnd(1.2, 2) }); }
-  for (let i = 0; i < 70; i++) { const [x, z] = inZone('cave', .7); if (freeSpot(x, z, keep)) (i % 2 ? spikes : rocks).push({ x, z, y: 0, s: rnd(.35, .8), ry: rnd(0, 6), h: rnd(.8, 1.8), c: [0xffffff, 0xe8e4dc][i % 2] }); }
+  for (let i = 0; i < 80; i++) { const [x, z] = inZone('cave', .7); if (freeSpot(x, z, keep) && (edgeIn(cz, x, z) < 2 || i % 7 === 0)) (i % 2 ? spikes : rocks).push({ x, z, y: 0, s: rnd(.35, .8), ry: rnd(0, 6), h: rnd(.8, 1.8), c: [0xffffff, 0xe8e4dc][i % 2] }); }
   put(proto([[Co(.3, 1.3, 6), 0x8a867e, 0, .65, 0], [Co(.16, .7, 5), 0x9a968c, .3, .35, .12]], 1), spikes); solid(spikes.filter(s => s.s > .6), .3);
-  const crystals = []; for (let i = 0; i < 34; i++) { const [x, z] = inZone('cave', .8); if (freeSpot(x, z, keep)) { crystals.push({ x, z, s: rnd(.6, 1.2), ry: rnd(0, 6), h: rnd(1, 2), c: i % 3 ? (i % 2 ? 0x9a86f0 : 0x7ab4f6) : 0x8ff0d4 }); if (i % 4 === 0) lampSpots.push([x, .5, z, 1]); } }
+  const crystals = []; for (let i = 0; i < 44; i++) { const [x, z] = inZone('cave', .8); if (freeSpot(x, z, keep) && (edgeIn(cz, x, z) < 2.2 || i % 6 === 0)) { crystals.push({ x, z, s: rnd(.6, 1.2), ry: rnd(0, 6), h: rnd(1, 2), c: i % 3 ? (i % 2 ? 0x9a86f0 : 0x7ab4f6) : 0x8ff0d4 }); if (i % 4 === 0) lampSpots.push([x, .5, z, 1]); } }
   scatter([{ geo: proto([[new THREE.OctahedronGeometry(.2, 0), 0xffffff, 0, .34, 0, 1, 1.9, 1], [new THREE.OctahedronGeometry(.13, 0), 0xffffff, .2, .2, .08, 1, 1.6, 1, 0, 0, -.4], [new THREE.OctahedronGeometry(.11, 0), 0xffffff, -.16, .18, -.1, 1, 1.5, 1, 0, 0, .4]]), mat: T(0xffffff, { vertexColors: true, emissive: new THREE.Color(0x24245a) }), tint: true }], crystals);
   const props = [[6.4, 4.2, 0], [11.2, 6.6, .5], [14.6, 3.6, -.3]].map(([x, z, ry]) => ({ x, z, s: 1, ry }));
   put(proto([[Bx(.16, 2, .16), 0x6e4a2e, -.9, 1, 0], [Bx(.16, 2, .16), 0x6e4a2e, .9, 1, 0], [Bx(2.2, .18, .2), 0x7a5236, 0, 2.05, 0], [Bx(.1, .7, .1), 0x6e4a2e, -.62, 1.76, 0, 1, 1, 1, 0, 0, -.8], [Bx(.1, .7, .1), 0x6e4a2e, .62, 1.76, 0, 1, 1, 1, 0, 0, .8], [Bx(.14, .2, .14), 0xe9a43c, 0, 1.82, 0]], 1.6), props.filter(p => freeSpot(p.x, p.z, keep)));
@@ -399,14 +409,14 @@ function buildScenery() {
 
   /* ----- 雾谷: tall stone pillars with a tuft on top, bare trees, boulders in the mist ----- */
   const pillars = [], bare = [];
-  for (let i = 0; i < 90 && pillars.length < 13; i++) { const [x, z] = inZone('mist', 1.1); if (freeSpot(x, z, keep) && freeSpot(x, z, pillars.map(t => ({ x: t.x, z: t.z, r: 3 })))) pillars.push({ x, z, s: rnd(.8, 1.3), ry: rnd(0, 6), h: rnd(.8, 1.4), c: [0xffffff, 0xe6eaf2, 0xd8e0ea][i % 3] }); }
+  for (let i = 0; i < 160 && pillars.length < 8; i++) { const [x, z] = inZone('mist', 1); if (freeSpot(x, z, keep) && (edgeIn(Z.mist, x, z) < 2.4 || pillars.length < 2) && freeSpot(x, z, pillars.map(t => ({ x: t.x, z: t.z, r: 3.6 })))) pillars.push({ x, z, s: rnd(.8, 1.3), ry: rnd(0, 6), h: rnd(.8, 1.4), c: [0xffffff, 0xe6eaf2, 0xd8e0ea][i % 3] }); }
   for (let i = 0; i < 9; i++) { const mz = Z.mist; pillars.push({ x: rnd(mz.x0 - 1, mz.x1 + 3), z: mz.y0 - rnd(1.6, 5), y: 0, s: rnd(1.2, 1.9), ry: rnd(0, 6), h: rnd(1, 1.5), c: 0xdfe6ee, wild: true }); pillars.push({ x: mz.x1 + rnd(1.6, 5), z: rnd(mz.y0, mz.y1), y: 0, s: rnd(1.2, 1.8), ry: rnd(0, 6), h: rnd(1, 1.5), c: 0xdfe6ee, wild: true }); }
   put(proto([[Cy(.5, .85, 4.6, 7), 0x98a2ae, 0, 2.3, 0], [Cy(.3, .52, 2, 6), 0xa8b2bc, .18, 5.3, .1], [Do(.55), 0x8a94a0, -.5, .4, .3], [Ic(.62), 0x5f8a66, -.05, 4.75, -.05], [Co(.34, .95, 5), 0x4f7a5a, .2, 6.75, .1], [Ic(.3), 0x6a9a70, .45, 3.4, .3]], 3.4), pillars, stone); solid(pillars.filter(p => !p.wild), .8);
-  for (let i = 0; i < 46; i++) { const [x, z] = inZone('mist', .8); if (freeSpot(x, z, keep) && freeSpot(x, z, pillars.map(t => ({ x: t.x, z: t.z, r: 1.4 })))) (i % 3 === 0 ? bare : i % 3 === 1 ? rocks : vBush).push({ x, z, y: 0, s: rnd(.6, 1.1), ry: rnd(0, 6), h: rnd(.8, 1.6), c: 0xc8dcd0 }); }
+  for (let i = 0; i < 60; i++) { const [x, z] = inZone('mist', .8); if (freeSpot(x, z, keep) && (edgeIn(Z.mist, x, z) < 2.6 || i % 5 === 0) && freeSpot(x, z, pillars.map(t => ({ x: t.x, z: t.z, r: 1.4 })))) (i % 3 === 0 ? bare : i % 3 === 1 ? rocks : vBush).push({ x, z, y: 0, s: rnd(.6, 1.1), ry: rnd(0, 6), h: rnd(.8, 1.6), c: 0xc8dcd0 }); }
   put(proto([[Cy(.07, .13, 1.5, 5), 0x6a5a52, 0, .75, 0], [Cy(.03, .06, .9, 4), 0x6a5a52, .28, 1.6, 0, 1, 1, 1, 0, 0, -.7], [Cy(.03, .06, .8, 4), 0x6a5a52, -.24, 1.5, .05, 1, 1, 1, 0, 0, .7], [Cy(.02, .04, .6, 4), 0x6a5a52, .05, 2, -.1, 1, 1, 1, .5, 0, 0]], 1.4), bare); solid(bare, .25);
 
   /* grass everywhere green */
-  for (let i = 0; i < 1500; i++) { const id = ['farm', 'spring', 'bamboo', 'flower', 'mist', 'farm', 'flower'][i % 7], [x, z] = inZone(id, .35); if (freeSpot(x, z, keep)) vGrass.push({ x, z, s: rnd(.6, 1.3), ry: rnd(0, 6), c: GREENS[i % 5] }); }
+  for (let i = 0; i < 1000; i++) { const id = ['farm', 'spring', 'bamboo', 'flower', 'mist', 'farm', 'flower'][i % 7], [x, z] = inZone(id, .35); if (freeSpot(x, z, keep)) vGrass.push({ x, z, s: rnd(.6, 1.3), ry: rnd(0, 6), c: GREENS[i % 5] }); }
   put(proto([[Co(.07, .38, 3), 0x6aa35f, 0, .19, 0], [Co(.06, .3, 3), 0x80ba6c, .1, .15, .04, 1, 1, 1, 0, 0, -.35], [Co(.06, .28, 3), 0x5a964f, -.09, .14, -.03, 1, 1, 1, 0, 0, .35]]), vGrass, blade, 12, 1.5);
   put(pineGeo, pines, tree, 14); put(leafyGeo, leafy.concat(vTrees), tree, 14); put(bushGeo, bushes.concat(vBush), VC, 18); put(rockGeo, rocks.concat(big), VC, 18);
 
@@ -906,7 +916,7 @@ const kick = LingMotion.loop(canvas, (t, elapsed) => {
   if (paused) me.moving = false;
   animateMe(t, dt); if (pet) animatePet(t, dt);
   uMe.value.set(p.x, p.z);
-  for (const o of occluders) { const dz = o.z - p.z, want = dz > .7 && dz < 6 && Math.abs(o.x - p.x) < o.w + dz * .12 && o.mat.visible !== false ? .2 : 1; if (o.mat.opacity !== want) { o.mat.opacity += (want - o.mat.opacity) * Math.min(1, dt * 9); if (Math.abs(want - o.mat.opacity) < .02) o.mat.opacity = want; o.mat.transparent = o.mat.opacity < 1; } }
+  for (const o of occluders) { const dz = o.z - p.z, want = dz > .7 && dz < 6 && Math.abs(o.x - p.x) < o.w + dz * .12 && o.mat.visible !== false ? .3 : 1; if (o.mat.opacity !== want) { o.mat.opacity += (want - o.mat.opacity) * Math.min(1, dt * 9); if (Math.abs(want - o.mat.opacity) < .02) o.mat.opacity = want; const on = o.mat.opacity < 1; if (on !== o.on) { o.on = on; o.mat.transparent = on; o.pre.forEach(d => { d.visible = on; }); o.body.forEach(c => { c.renderOrder = on ? 6 : 0; }); } } }
   for (const f of ticks) f(t, dt);
   if (walking) {
     reveal(p.x, p.z); pickNear();
@@ -916,7 +926,7 @@ const kick = LingMotion.loop(canvas, (t, elapsed) => {
   }
   if (Date.now() - plotsAt > 5000) { plotsAt = Date.now(); refreshPlots(); }
   camAt.x += (clamp(p.x, 6, 58) - camAt.x) * Math.min(1, dt * 6); camAt.z += (clamp(p.z, 3, 38) - camAt.z) * Math.min(1, dt * 6);
-  camera.position.set(camAt.x, 11.8, camAt.z + 13.6); camera.lookAt(camAt.x, 1, camAt.z - 2.4);
+  camera.position.set(camAt.x, 13.4, camAt.z + 15.2); camera.lookAt(camAt.x, 1, camAt.z - 2.2);
   renderer.render(scene, camera);
   const w = canvas.clientWidth, h = canvas.clientHeight;
   for (const tg of tags) {

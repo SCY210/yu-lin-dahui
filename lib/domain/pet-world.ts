@@ -102,14 +102,14 @@ export const zoneAt=(x:number,y:number):ZoneId|null=>zoneIds.find(z=>x>=zones[z]
 export type SiteId='treasury'|'arena'|'library'|'warehouse'|'gate'|'alchemy'|'shop'|'board'|'well'|'basket'|'fish'|'herb'|'bug'|'dig';
 export type Site={name:string;x:number;y:number;act:string;to?:'treasure'|'battle'|'book'|'storage'|'raid';game?:GameId;zone:ZoneId};
 export const sites:Record<SiteId,Site>={
- treasury:{name:'宝阁',x:27,y:15.5,act:'去宝阁',to:'treasure',zone:'village'},
- arena:{name:'斗法擂台',x:37,y:15.5,act:'去斗法',to:'battle',zone:'village'},
+ treasury:{name:'宝阁',x:25.6,y:15.4,act:'去宝阁',to:'treasure',zone:'village'},
+ arena:{name:'斗法擂台',x:38.6,y:15.6,act:'去斗法',to:'battle',zone:'village'},
  gate:{name:'山门',x:32,y:13.6,act:'去首领战',to:'raid',zone:'village'},
- library:{name:'藏书阁',x:25.6,y:22.6,act:'看图鉴',to:'book',zone:'village'},
- warehouse:{name:'仓库',x:38.4,y:22.6,act:'去仓库',to:'storage',zone:'village'},
- alchemy:{name:'炼丹房',x:29.4,y:25.2,act:'炼丹',zone:'village'},
- shop:{name:'杂货铺',x:34.6,y:25.2,act:'逛杂货铺',zone:'village'},
- board:{name:'告示板',x:32,y:19.6,act:'看告示',zone:'village'},
+ library:{name:'藏书阁',x:25.2,y:21.6,act:'看图鉴',to:'book',zone:'village'},
+ warehouse:{name:'仓库',x:38.8,y:21.6,act:'去仓库',to:'storage',zone:'village'},
+ alchemy:{name:'炼丹房',x:28.2,y:26,act:'炼丹',zone:'village'},
+ shop:{name:'杂货铺',x:35.8,y:26,act:'逛杂货铺',zone:'village'},
+ board:{name:'告示板',x:34.6,y:17.2,act:'看告示',zone:'village'},
  well:{name:'水井',x:57.6,y:16,act:'给灵田浇水',zone:'farm'},
  basket:{name:'收获筐',x:57.6,y:19.6,act:'收下熟了的',zone:'farm'},
  fish:{name:'钓台',x:32,y:9.6,act:'垂钓',game:'fish',zone:'spring'},
@@ -148,7 +148,7 @@ const forageSpots:Record<'bamboo'|'flower'|'spring'|'home'|'mist',[number,number
  bamboo:[[6,19],[9,24],[14,17],[16,22],[7,28],[12,29],[18,14.5]],
  flower:[[25,32.5],[30,36.5],[36,32],[40,36.5]],
  spring:[[25.5,8.6],[28,3.4],[36.5,3.6],[39,5.6]],
- home:[[25.6,26],[40,25.6],[45,21],[53,27.6]],
+ home:[[24.6,25.6],[40.2,25.4],[45,21],[53,27.6]],
  mist:[[46.5,8.6],[51,3.6],[54,8],[57,4],[59.6,9.6]],
 };
 const foragePick:[keyof typeof forageSpots,number][]=[['bamboo',3],['flower',1],['spring',1],['home',1],['mist',2]];
