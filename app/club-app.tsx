@@ -52,6 +52,7 @@ import './notification-header.css';
 import {newEventForm} from './event-create-form';
 import {useVisualTheme} from './visual-theme';
 import {ClubHeaderTheme,ClubWelcome,EventCardDecoration} from './club-presentation';
+import {EyeCareSync,EyeCareToggle} from './eye-care';
 import {ChristmasHero} from './christmas';
 import {SpringHero} from './spring-festival';
 import {FestivalHeroes} from './festivals';
@@ -390,7 +391,7 @@ export default function ClubApp(){
  const memberPanels=<><Disclosure label="道友账号管理"><Deferred><AccountManager data={data} refresh={refresh} onEditName={(account:AccountView)=>open('修改名字','profile',{playerId:account.playerId,name:trueName(account.playerId)},[text('name','名字')])} onSelfUsernameChanged={usernameChanged}/></Deferred></Disclosure><Disclosure label="临时来宾管理"><Deferred><GuestManager ctx={context}/></Deferred></Disclosure></>;
  if(loading||data?.me&&!navigation)return <AppLoading/>;
  if(!data)return <main className="shell"><h1>暂时无法连接群组</h1><p className="error">{error}</p><button className="primary" onClick={()=>refresh()}>重新加载</button><a className="ghost" href="/">重新登录</a></main>;
- return <ClubNavigationContext.Provider key={data?.me?.id??data?.user?.id??'loading'} value={navigation}><ErrorDialog/><main className={'shell app-compact'+(garden?' club-garden':'')}><Toaster richColors position="top-center"/><PullToRefresh/><EdgeBackSwipe canGoBack={()=>!!navigation?.canGoBack} onBack={()=>history.back()}/>{(page==='home'||page==='pets')&&<header className={'topbar'+(data.me?' club-header':'')}>
+ return <ClubNavigationContext.Provider key={data?.me?.id??data?.user?.id??'loading'} value={navigation}><ErrorDialog/><EyeCareSync/><main className={'shell app-compact'+(garden?' club-garden':'')}><Toaster richColors position="top-center"/><PullToRefresh/><EdgeBackSwipe canGoBack={()=>!!navigation?.canGoBack} onBack={()=>history.back()}/>{(page==='home'||page==='pets')&&<header className={'topbar'+(data.me?' club-header':'')}>
   <div className="brand-lockup">{garden?<GardenLogo/>:<BrandLogo/>}<button className="brand" aria-label={garden?'灵宠园首页':'约场首页'}
    onClick={()=>setPage(garden?'pets':'home')}>
    {/* 灵宠园顶上有自己的名字和标志（2026-12-14 宗主）。 */}
@@ -398,7 +399,7 @@ export default function ClubApp(){
   </button></div>
   <div className="actions reminder-top-actions"><div className="top-icon-row">
    {data.me&&garden&&<ClubSectionButton navigation={navigation} garden={garden} notice={gameNotice}/>}
-   <ClubHeaderTheme/>
+   <ClubHeaderTheme/><EyeCareToggle/>
    {page==='home'&&data.me&&<TreasureIcon balance={data.treasureShop?.balance??0} active={false} onOpen={()=>setPage('treasure')}/>}
    {page==='home'&&<ReminderButton key={reminderScope} accountId={data.me?.id} refreshKey={page} onOpen={()=>setPage('reminders')}/>}
   </div>{data.me&&!garden&&<ClubSectionButton navigation={navigation} garden={false} notice={gameNotice}/>}{admin&&<span className="badge">{data.me.isOwner?'宗主 · 最高权限':'副宗主'}</span>}{!admin&&data.me?.simulationTester&&<span className="badge">长老</span>}</div>

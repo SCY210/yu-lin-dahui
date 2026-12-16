@@ -24,4 +24,6 @@ YULIN_PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs YULIN_BROWSER_PATH=/path/t
 
 导航、提醒、页面状态和活动入口统一维护在 `app/club-app.tsx`。主题选择、首页欢迎区和活动卡片装饰分别调用 `app/club-presentation.tsx` 的 `ClubHeaderTheme`、`ClubWelcome`、`EventCardDecoration`。新增业务入口时保留这些组件，不在主页面按部署目标分叉。站点外观不参与权限判定，后端仍按登录身份校验。
 
+护眼模式（2026-12-16 用户：出一个护眼模式可以随时切换）：顶栏主题按钮旁边的眼睛按钮（`app/eye-care.tsx` 的 `EyeCareToggle`），点一下整页蒙上一层暖色（`app/eye-care.css`：固定在最上层、不挡点击、正片叠底压低蓝光），3D 画面和弹窗也一起变暖；再点一下关掉，开关时弹一句说明。选择只记在这台设备上（本机存储 `yulin-eye-care`，不发给服务器）。顶栏只在首页和灵宠园，所以宗门页面最外层另挂 `EyeCareSync`，在别的页面刷新也照样生效。只改共用的 `club-app.tsx`，不改 layout、visual-theme 和 club-presentation（线上用私有版本）。测试：`tests/eye-care-ui.mjs`。
+
 各站点额外的集成测试在 `scripts/site-suites.mjs` 登记。公共测试仍直接加入 `scripts/test.mjs`。调整导航和首页时运行 `node tests/club-presentation-ui.mjs`，构建后再运行 `tests/club-sections-browser.mjs`，覆盖分区切换、提醒顺序、权限和返回行为。

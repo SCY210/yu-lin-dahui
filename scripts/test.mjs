@@ -27,6 +27,7 @@ if (!unitOnly) {
   const suites = [
     ...siteSuites,
     'club-presentation-ui',
+    'eye-care-ui',
     'image-loading-ui', 'photo-read-api', 'photo-auth-api', 'photo-variants-runtime', 'app-select-ui', 'booking-claims-api', 'booking-claims-ui', 'audit-log-api', 'audit-log-ui',
     'incremental-club-read', 'history-key-read', 'live-history-read', 'club-reader', 'club-writer', 'audit-archive', 'club-activity-api', 'club-entry-ui', 'deferred-render-ui',
     'winning-streak-api-ui', 'ranking-breakdown-ui', 'avatar-fire-ui',

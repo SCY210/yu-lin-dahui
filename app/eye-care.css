@@ -1,0 +1,7 @@
+/* 护眼模式（app/eye-care.tsx）：整页蒙一层暖色，用正片叠底压低蓝光和绿光、红光不动；不挡点击，盖住 3D 画面和弹窗 */
+html.eye-care::after{content:'';position:fixed;inset:0;z-index:2147483647;pointer-events:none;background:rgb(255 166 72/.24);mix-blend-mode:multiply}
+.eye-care-toggle{padding:0;cursor:pointer;font:inherit}
+.eye-care-toggle:disabled{cursor:default}
+.eye-care-toggle.is-on{background:#fff1d6;border-color:#e8a23c;color:#b4600c}
+.eye-care-toggle:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+@media print{html.eye-care::after{display:none}}

@@ -25,6 +25,7 @@ await build({entryPoints:['app/club-app.tsx'],outfile:'.test-output/club-lineup-
    :a.path==='./red-packet'?'export default function Popup(){return null}export const useRedPacketPopup=()=>({modal:false});'
    :a.path==='./automatic-modal'?'export const useOtherInteractiveDialog=()=>false;'
    :a.path==='./club-presentation'?'export const ClubHeaderTheme=()=>null,ClubWelcome=({children})=>children,EventCardDecoration=()=>null;'
+   :a.path==='./eye-care'?'export const EyeCareSync=()=>null,EyeCareToggle=()=>null;'
    :a.path==='navigation'?`import{createContext}from'react';export const ClubNavigationContext=createContext(null);export const useClubNavigation=()=>({route:globalThis.__clubLineupUi.route,navigation:globalThis.__clubLineupUi.navigation});`
    :a.path==='session'?`export const listenForSessionChanges=()=>({stop(){}});export const notifySessionChange=()=>{};`
    :a.path==='transport'?`export const fetchWithWakeRetry=(...args)=>globalThis.__clubLineupUi.fetch(...args);export const fetchReadWithRetry=(...args)=>globalThis.__clubLineupUi.fetch(...args);`
