@@ -25,7 +25,7 @@ import {useMinuteClock} from './use-minute-clock';
 import {usePetLandscape} from './use-pet-landscape';
 import './pet-home.css';
 import './pet-landscape.css';
-import {Backpack,BookOpen,ChevronDown,Coins,Mountain,ShoppingBag,Store,Swords,Trophy,Warehouse} from 'lucide-react';
+import {Backpack,BookOpen,ChevronDown,Coins,Mountain,ShoppingBag,Store,Swords,Trees,Trophy,Warehouse} from 'lucide-react';
 import './pet-portals.css';
 import './pet-compact.css';
 
@@ -33,6 +33,8 @@ import './pet-compact.css';
  * care, warming and hatching back by postMessage and the server checks every one of them (lib/domain/pets.ts). */
 export type PetRun=(action:string,payload:Record<string,unknown>)=>Promise<unknown>;
 type Props={data:ClubData;open:CardContext['open'];run:PetRun;busy?:boolean;onTreasure?:()=>void;shopManagement?:React.ReactNode};
+type WorldGo='treasure'|'battle'|'raid'|'book'|'storage';
+type WorldView=ComponentType<{actor?:string;onExit:()=>void;onGo?:(to:WorldGo)=>void}>;
 type PetsView=ClubData['treasureShop']['pets'];
 type Pet=PetsView['items'][number];
 const count=(n:number)=>new Intl.NumberFormat('zh-CN').format(n);
@@ -346,6 +348,17 @@ export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Pro
  const dungeon=<button type="button" className="secondary pet-dungeon-entry" ref={hubButton} aria-haspopup="dialog"
   aria-describedby={unclaimedTrial?'pet-hub-reward':undefined} onClick={()=>setHubActor(data.me?.id??'')}>{!wide&&<Mountain aria-hidden="true" size={23}/>}副本</button>;
  const [guide,setGuide]=useState(false),[Guide,setGuideView]=useState<ComponentType|null>(null),[guideError,setGuideError]=useState(false);
+ // 灵兽世界 (docs/PET_WORLD.md)：横屏的全屏一层，点了入口才载入
+ const [world,setWorld]=useState(false),[World,setWorldView]=useState<WorldView|null>(null),[worldError,setWorldError]=useState(false);
+ const openWorld=()=>{
+  setWorld(true);setWorldError(false);
+  if(!World)void import('./pet-world').then(({default:View})=>setWorldView(()=>View),()=>{setWorld(false);setWorldError(true)});
+ };
+ const leaveWorld=(to?:WorldGo)=>{
+  setWorld(false);if(!to)return;
+  setHubActor(null);
+  if(to==='treasure')onTreasure?.();else if(to==='raid'){setTab('battle');showRaid()}else setTab(to);
+ };
  const guideEntry=useRef<HTMLButtonElement>(null),guideTitle=useRef<HTMLHeadingElement>(null),entryFocus=useRef(false);
  const loadGuide=()=>{
   setGuideError(false);
@@ -366,10 +379,11 @@ export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Pro
  {unclaimedTrial&&<span hidden id="pet-hub-reward">每周山海试炼有待领取的奖励</span>}
  <div className="pet-home" hidden={guide} data-tab={hubOpen?'hub':shown}>
   <div className="pet-guide-entry">
-   {wide&&<select className="pet-section-picker" aria-label="切换灵宠页面" value={shown} onChange={e=>e.target.value==='treasure'?onTreasure?.():setTab(e.target.value as Tab)}>
+   {wide&&<select className="pet-section-picker" aria-label="切换灵宠页面" value={shown} onChange={e=>e.target.value==='treasure'?onTreasure?.():e.target.value==='world'?openWorld():setTab(e.target.value as Tab)}>
     {tabs.map(([k,name])=><option key={k} value={k}>{name}{k==='storage'&&pets.storage?.length?' · '+pets.storage.length:
      k==='battle'&&battle?.unseen?' · '+battle.unseen+' 条新战报':k==='battle'&&away?' · 有灵宠被羁押':''}</option>)}
     {onTreasure&&<option value="treasure">宝阁</option>}
+    <option value="world">进入灵兽世界</option>
    </select>}
    {wide?dungeon:<span className="pet-home-coins" title="囊中灵兽币"><Coins size={16} aria-hidden="true"/>{count(data.treasureShop.petBalance)} 灵兽币</span>}
    <button type="button" className="secondary" ref={guideEntry} onClick={openGuide} aria-label="灵宠新手教程">{wide?'教程':'灵宠新手教程'}</button>
@@ -379,6 +393,9 @@ export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Pro
    </button>
    {screenMode==='rotate'&&<p role="status" className="pet-note">请把手机横过来。若画面没转，请开启系统自动旋转。</p>}
   </div>
+  {!wide&&<button type="button" className="pet-world-entry" onClick={openWorld} disabled={world&&!World}><Trees size={18} aria-hidden="true"/><b>进入灵兽世界</b>
+   <small>{worldError?'没载入，点一下重试':world&&!World?'正在载入…':'种灵田 · 炼丹 · 探索山谷'}</small></button>}
+  {world&&World&&<World actor={data.me?.id} onExit={()=>leaveWorld()} onGo={leaveWorld}/>}
   {!hubOpen&&shown!=='book'&&<div className="pet-top">
    <div className="pet-head">
     <h2>{pet?title(pet):'孵化巢空着'}{pet&&<span className="pet-seal">{petStageNames[pet.stage]}</span>}</h2>

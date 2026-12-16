@@ -476,6 +476,19 @@ export function manualExpire(s:State,p:Player,now:number){
 }
 /** 伏魔丹 or 回元丹: bought and taken at once, for all one's pets, for an hour from now or from the end of the one still on
  * (at most buffAheadCap ahead). 回元丹 also brings forward when a 重伤 one is well again (its wounds' `heals`). */
+/** 服下一颗伏魔丹或回元丹：接在还在生效的时段后面再加 1 小时。买的（petBuff）和灵兽世界炼的（lib/domain/pet-world-play.ts）都走这里；
+ * 已经攒到上限由调用方先拦（buffAhead）。 */
+export const buffAhead=(h:PetHolding|undefined,kind:import('./pet-battle-rules').BattleBuff,now:number)=>Math.max(0,buffUntil(h?.buffs?.[kind],now)-now);
+export function addBuffWindow(s:State,p:Player,kind:import('./pet-battle-rules').BattleBuff,now:number){
+ const h=holding(p),list=h.buffs?.[kind]??[],from=Math.max(now,buffUntil(list,now));
+ // windows that ended more than a week ago no longer matter: every pet has been full since (fullMinutes is at most 3 days)
+ h.buffs={...h.buffs,[kind]:[...list.filter(x=>x.until>now-7*86400000),{from,until:from+buffMs}].slice(-40)};
+ if(kind==='regen'){const games=gamesOf(s,p.id,now),rate=hpRate(s);
+  for(const pet of bagPets(h)){if(!pet.wounds?.some(w=>w.cured===undefined))continue;const hp=petHp(pet,h,games,now,rate);if(!hp.max)continue;
+   const heals=now+msToReach(hp.hp,woundLine(hp.max),hp.max,rate,now,h.buffs.regen);
+   pet.wounds=pet.wounds.map(w=>w.cured===undefined&&(w.heals??Infinity)>heals?{...w,heals}:w)}}
+ return {from,until:from+buffMs};
+}
 export function petBuff(s:State,a:Account,input:unknown,now:number){
  const c=petBuffInput.parse(input),p=member(s,a,'服用丹药'),h=holding(p),buff=buffsOf(s)[c.kind];
  const prior=s.treasureLedger.find(r=>r.actor===a.id&&r.requestId===c.requestId);
@@ -485,12 +498,7 @@ export function petBuff(s:State,a:Account,input:unknown,now:number){
  if(from-now>=buffAheadCap)fail(`${buff.name}最多攒 ${buffAheadCap/3600000} 小时`);
  if(petCoinBalance(s,p.id)<buff.price)fail('囊中灵兽币不足');
  appendPetLedger(s,{playerId:p.id,delta:-buff.price,kind:'redeem',reason:buff.name,actor:a.id,at:now,requestId:c.requestId});
- // windows that ended more than a week ago no longer matter: every pet has been full since (fullMinutes is at most 3 days)
- h.buffs={...h.buffs,[c.kind]:[...list.filter(x=>x.until>now-7*86400000),{from,until:from+buffMs}].slice(-40)};
- if(c.kind==='regen'){const games=gamesOf(s,p.id,now),rate=hpRate(s);
-  for(const pet of bagPets(h)){if(!pet.wounds?.some(w=>w.cured===undefined))continue;const hp=petHp(pet,h,games,now,rate);if(!hp.max)continue;
-   const heals=now+msToReach(hp.hp,woundLine(hp.max),hp.max,rate,now,h.buffs.regen);
-   pet.wounds=pet.wounds.map(w=>w.cured===undefined&&(w.heals??Infinity)>heals?{...w,heals}:w)}}
+ addBuffWindow(s,p,c.kind,now);
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petBuff',reason:`服用${buff.name}`,changes:{playerId:p.id,kind:c.kind,price:buff.price,from,until:from+buffMs}});
 }
 /** Buy a 回春丹 or 还魂丹 to keep: any time, full 气血 or not, up to potionHoldLimit of each. One charge per request. */

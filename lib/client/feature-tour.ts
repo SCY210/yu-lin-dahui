@@ -16,3 +16,7 @@ export function rememberCupHint(accountId:string,id:string){try{localStorage.set
 const botHintKey=(accountId:string)=>`yulin-hint:pet-bots-1:${accountId}`;
 export function botHintSeen(accountId:string){try{return localStorage.getItem(botHintKey(accountId))==='1'}catch{return true}}
 export function rememberBotHint(accountId:string){try{localStorage.setItem(botHintKey(accountId),'1')}catch{/* private mode */}}
+/** 灵兽世界的首次提示（app/pet-world.tsx）：三页引导、每个地方的一句话、每个小游戏的第一次说明，看过就不再显示。 */
+const worldHintKey=(accountId:string,id:string)=>`yulin-hint:world-${id}-1:${accountId}`;
+export function worldHintSeen(accountId:string,id:string){try{return localStorage.getItem(worldHintKey(accountId,id))==='1'}catch{return true}}
+export function rememberWorldHint(accountId:string,id:string){try{localStorage.setItem(worldHintKey(accountId,id),'1')}catch{/* private mode */}}

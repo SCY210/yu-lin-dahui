@@ -1,0 +1,150 @@
+// 灵兽世界 (app/pet-world.tsx) against a stand-in API and a stand-in 3D scene: the one entry in the 灵宠园, the rotate prompt on a
+// phone held upright, the first-visit guide, the rules, the farm (plant, water, harvest, the well), a minigame that settles
+// once, feeding, the map's fog, the house that leaves for the 灵宠园, and that only the owner's status shows the 宗主 button.
+import assert from 'node:assert/strict';
+import {build} from 'esbuild';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import React,{act} from 'react';
+import {create} from 'react-test-renderer';
+
+const common={bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('.')},external:['react','react/*','react-dom','react-dom/*'],loader:{'.css':'empty'},banner:{js:"import {createRequire} from 'node:module';const require=createRequire(import.meta.url);"}};
+await build({...common,stdin:{contents:"export {default} from './app/pet-world.tsx';export {PetHome} from './app/pet-home.tsx';export {defaultWorldRules,marks,forageOf} from './lib/domain/pet-world.ts';",resolveDir:resolve('.'),loader:'ts'},outfile:'.test-output/pet-world-ui.mjs'});
+const {default:PetWorld,PetHome,defaultWorldRules:rules,marks,forageOf}=await import(pathToFileURL(resolve('.test-output/pet-world-ui.mjs')).href);
+globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+const store=new Map();
+globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v))};
+const listeners={};let upright=false;const fired=[];
+globalThis.addEventListener=(type,fn)=>{(listeners[type]??=new Set()).add(fn)};globalThis.removeEventListener=(type,fn)=>listeners[type]?.delete(fn);
+globalThis.location={origin:'https://club.example'};
+globalThis.window={matchMedia:()=>({get matches(){return upright},addEventListener:()=>{},removeEventListener:()=>{}}),screen:{},dispatchEvent:e=>fired.push(e.type),addEventListener:globalThis.addEventListener,removeEventListener:globalThis.removeEventListener};
+globalThis.document={hidden:false,documentElement:{getAttribute:()=>null},fullscreenElement:null,addEventListener:()=>{},removeEventListener:()=>{}};
+// timers run when the test says so
+let queue=[];const realSet=globalThis.setTimeout;
+globalThis.setTimeout=(f,ms)=>{const t={f,ms};queue.push(t);return t};globalThis.clearTimeout=t=>{queue=queue.filter(x=>x!==t)};
+globalThis.setInterval=()=>({});globalThis.clearInterval=()=>{};
+// toasts (3.2s) and place hints (7s) stay up; everything shorter runs
+const flush=async()=>{for(let n=0;n<50&&queue.some(t=>!(t.ms>=3000));n++){const run=queue.filter(t=>!(t.ms>=3000));queue=queue.filter(t=>t.ms>=3000);await act(async()=>{run.forEach(t=>t.f())});await act(async()=>{await new Promise(r=>realSet(r,0))})}};
+const text=n=>typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n)?n.map(text).join(''):n?.children?.map(text).join('')??'';
+/** what the 3D scene would say */
+const scene=async data=>{await act(async()=>{for(const fn of listeners.message??[])fn({origin:location.origin,data})});await flush()};
+
+const hour=3600000,now=Date.now();
+const base=()=>({day:'2035-03-25',now,resetAt:now+5*hour,weekResetAt:now+50*hour,rules,balance:500,plots:[null,null,null,null,null,null],bag:{'s:zhuyan':2,zhuyan:3,chizhi:1},zones:[],marks:[],
+ forage:forageOf('2035-03-25','me').filter(f=>f.zone!=='mist').map(f=>({...f,taken:false})),games:{fish:0,herb:0,bug:0,dig:0},brewed:{heal:0,revive:0,wisdom:0,regen:0,raid:0},deco:{owned:[],placed:[]},
+ potions:{heal:0,revive:0,wisdom:0,healMax:20,wisdomMax:60,regenUntil:0,raidUntil:0},petId:'pet-a',pets:[{id:'pet-a',kind:'fire',stage:'adult',name:'小火',level:12,elements:['火'],fed:0,capped:false}],log:[]});
+let status=base();const calls=[];
+const ev=(kind,textLine,more={})=>({id:'e'+calls.length,at:now,kind,text:textLine,...more});
+globalThis.fetch=async(url,init)=>{
+ assert.equal(url,'/api/pet-world');
+ const c=init?.body?JSON.parse(init.body):null;calls.push(c??'GET');
+ if(c){
+  if(c.action!=='pet'&&c.action!=='rules')assert.match(c.requestId,/^[0-9a-f-]{36}$/,'every action that changes something carries a request id');
+  let last;
+  if(c.action==='plant'){status={...status,plots:status.plots.map((p,i)=>c.plots.includes(i)?{crop:c.crop,at:now,ready:now+4*hour}:p),bag:{...status.bag,['s:'+c.crop]:status.bag['s:'+c.crop]-c.plots.length}};last=ev('plant','种下了朱焰果。')}
+  else if(c.action==='water'){status={...status,plots:status.plots.map((p,i)=>p&&c.plots.includes(i)?{...p,ready:now+3*hour,watered:true}:p)};last=ev('water','浇了水，快了 1 小时。')}
+  else if(c.action==='harvest'){status={...status,plots:status.plots.map((p,i)=>c.plots.includes(i)?null:p),bag:{...status.bag,zhuyan:status.bag.zhuyan+2}};last=ev('harvest','收了 2 个朱焰果。',{gains:{zhuyan:2}})}
+  else if(c.action==='game'){status={...status,games:{...status.games,[c.game]:status.games[c.game]+1},bag:{...status.bag,stone:1}};last=ev('game','古洞挖宝 '+c.score+' 分：得到灵石碎片 ×1。',{tier:1,gains:{stone:1}})}
+  else if(c.action==='feed'){status={...status,bag:{...status.bag,zhuyan:status.bag.zhuyan-1},pets:status.pets.map(p=>({...p,fed:p.fed+1}))};last=ev('feed','小火吃了 1 个朱焰果，亲密 +12。',{affinity:12})}
+  else if(c.action==='mark'){status={...status,marks:[...status.marks,c.mark]};last=ev('mark','发现了地标。',{gains:{'s:chizhi':2}})}
+  else return new Response(JSON.stringify({error:'400: 不认识的动作'}),{status:400});
+  return new Response(JSON.stringify({...status,last}),{status:200});
+ }
+ return new Response(JSON.stringify(status),{status:200});
+};
+let ui,exits=0;const went=[];
+const page=()=>text(ui.toJSON());
+const buttons=()=>ui.root.findAllByType('button');
+const button=t=>buttons().find(b=>text(b)===t||String(b.props['aria-label']??'')===t)??buttons().find(b=>text(b).includes(t));
+const tap=async t=>{const b=button(t);assert.ok(b,'button '+t);assert.ok(!b.props.disabled,t+' is enabled');await act(async()=>{b.props.onClick()});await flush()};
+const has=cls=>ui.root.findAll(n=>typeof n.type==='string'&&String(n.props.className??'').split(' ').includes(cls)).length>0;
+const mount=async(props={})=>{if(ui)await act(()=>ui.unmount());await act(async()=>{ui=create(React.createElement(PetWorld,{actor:'me',onExit:()=>exits++,onGo:to=>went.push(to),...props}))});await flush()};
+try{
+ // a phone held upright: the rotate prompt covers the world; the fallback button shows it sideways instead
+ upright=true;await mount();
+ assert.ok(has('pw-rotate')&&page().includes('把手机横过来')&&page().includes('自动旋转'));
+ await tap('转不过来，直接横着显示');assert.ok(!has('pw-rotate')&&has('pw-forced'));
+ upright=false;await mount();assert.ok(!has('pw-rotate'));
+ assert.deepEqual(calls,['GET','GET'],'read once on entry, no polling');
+
+ // first visit: three pages, then never again for this account on this device
+ assert.ok(page().includes('新玩法 · 1/3')&&page().includes('摇杆'));
+ await tap('下一步');assert.ok(page().includes('2/3')&&page().includes('不能卖成灵兽币'));
+ await tap('下一步');assert.ok(page().includes('3/3')&&page().includes('灵泉垂钓'));
+ await tap('进入世界');assert.ok(!page().includes('新玩法 ·'));
+ await mount();assert.ok(!page().includes('新玩法 ·'),'the guide shows once');
+
+ // the top row: where, coins, tools; a member (and a deputy: the server sends no canEdit) has no 宗主 button
+ assert.ok(page().includes('500 灵兽币'));assert.ok(button('地图')&&button('背包')&&button('规则')&&button('离开'));assert.ok(!button('宗主'),'no owner button without canEdit');
+ await tap('规则');
+ assert.ok(page().includes('世界里不产灵兽币')&&page().includes('不能卖，也不能送人')&&page().includes('每个小游戏每天前 5 次有奖励')&&page().includes('每周最多 14 颗')&&page().includes('300、600、1000、1500、2000、3000'));
+ await tap('关闭');
+
+ // the scene: entering a place gives its hint once; 「互动」 says what it will do
+ await scene({type:'pw:ready'});
+ await scene({type:'pw:zone',zone:'farm'});assert.ok(page().includes('自家灵田')&&has('pw-hint'));
+ assert.equal(String(button('互动（走到东西旁边再按）').props.disabled),'true');
+ await scene({type:'pw:near',target:{kind:'plot',id:0}});assert.ok(button('互动：种下'));
+ await tap('互动：种下');assert.ok(page().includes('种什么')&&page().includes('种朱焰果'));
+ await tap('种朱焰果');assert.deepEqual(calls.at(-1).plots,[0]);assert.equal(calls.at(-1).crop,'zhuyan');assert.ok(has('pw-toast')&&page().includes('种下了朱焰果'));
+ assert.ok(button('互动：浇水'));await tap('互动：浇水');assert.equal(calls.at(-1).action,'water');
+ assert.ok(button('互动：看看'));await tap('互动：看看');assert.ok(page().includes('已经浇过水了'));await tap('关闭');
+ // ripe: harvest at the plot
+ status={...status,plots:status.plots.map(p=>p&&{...p,ready:now-1})};await mount();await scene({type:'pw:ready'});
+ assert.ok(page().includes('1 块熟了'));
+ await scene({type:'pw:near',target:{kind:'plot',id:0}});await tap('互动：收获');assert.equal(calls.at(-1).action,'harvest');assert.equal(status.bag.zhuyan,5);
+ // the 7th plot is the sign: buying it asks first
+ await scene({type:'pw:near',target:{kind:'plot',id:6}});await tap('互动：开垦');assert.ok(page().includes('花 300 灵兽币开垦第 7 块灵田？'));await tap('取消');
+ // the well with nothing to water says so without a request
+ const before=calls.length;await scene({type:'pw:near',target:{kind:'site',id:'well'}});await tap('互动：给灵田浇水');assert.equal(calls.length,before);assert.ok(page().includes('没有要浇水的灵田'));
+
+ // a minigame: start card with the first-time hint, play, one settle, the result card
+ await scene({type:'pw:near',target:{kind:'site',id:'dig'}});await tap('互动：挖宝');
+ assert.ok(page().includes('古洞挖宝')&&page().includes('第一次玩')&&page().includes('今天还有 5 次有奖励'));
+ await tap('开始');
+ const cells=()=>ui.root.findAll(n=>n.type==='button'&&String(n.props.className??'').includes('pw-dig-cell'));
+ assert.equal(cells().length,64);
+ await act(async()=>{cells()[0].props.onClick()});
+ const games=()=>calls.filter(c=>c.action==='game');
+ if(!games().length){const stop=button('收工结算');if(stop&&!stop.props.disabled)await act(async()=>{stop.props.onClick()})}
+ await flush();
+ assert.equal(games().length,1,'the score is sent once');assert.equal(games()[0].game,'dig');assert.ok(games()[0].score>=0&&games()[0].score<=10);
+ assert.ok(page().includes('灵石碎片 ×1')&&button('再来一局'));
+ await tap('回到世界');
+ await scene({type:'pw:near',target:{kind:'site',id:'dig'}});await tap('互动：挖宝');assert.ok(!page().includes('第一次玩')&&page().includes('今天还有 4 次有奖励'));await tap('不玩了');
+
+ // feeding the pet that follows: its own element is marked
+ await scene({type:'pw:near',target:{kind:'pet',id:'pet-a'}});await tap('互动：喂灵宠');
+ assert.ok(page().includes('今天吃了 0/6 个灵田果')&&page().includes('亲密 +12 · 爱吃'));
+ await tap('喂 1 个');assert.equal(calls.at(-1).action,'feed');assert.equal(calls.at(-1).crop,'zhuyan');assert.ok(page().includes('今天吃了 1/6'));await tap('关闭');
+
+ // a landmark: found once, then only its card
+ await scene({type:'pw:near',target:{kind:'mark',id:marks[0].id}});await tap('互动：查看地标');
+ assert.equal(calls.at(-1).mark,marks[0].id);assert.ok(page().includes('新发现')&&page().includes(marks[0].name));await tap('关闭');
+
+ // the map: places never walked are grey (kept on this device by the scene); all walked, none is
+ await tap('地图');const grey=()=>ui.root.findAll(n=>n.type==='g'&&n.props.className==='pw-map-fog')[0].findAllByType('rect').length;
+ assert.equal(grey(),40,'nothing walked yet: every row is fog');await tap('关闭');
+ store.set('yulin-world-fog-1:me',Buffer.from(new Uint8Array(64*40/8).fill(255)).toString('base64'));
+ await tap('地图');assert.equal(grey(),0);await tap('关闭');
+
+ // a house of the 灵宠园: leaves the world for that page; coin or pet actions wake the club refresh on the way out
+ await scene({type:'pw:near',target:{kind:'site',id:'treasury'}});await tap(button('互动：去宝阁')?'互动：去宝阁':'互动');assert.deepEqual(went,['treasure']);
+ await tap('离开');assert.equal(exits,1);
+ await act(()=>ui.unmount());ui=null;assert.ok(fired.includes('yulin:club-stale'),'the 灵宠园 reads coins and pets again after feeding');
+
+ // only the owner's status carries canEdit
+ status={...status,canEdit:true};await mount();assert.ok(button('宗主'));await tap('宗主');assert.ok(page().includes('每周炼丹上限')&&button('保存'));
+ await act(()=>ui.unmount());ui=null;
+
+ // the 灵宠园 has one entry
+ const data={me:{id:'me'},treasureShop:{balance:0,petBalance:600,pets:{items:[],nest:null,pills:0,pillPrice:500,eggPrice:300,quicken:{name:'催灵火',price:200,held:0},holdLimit:26,storage:[],waiting:[],eggOdds:[{kind:'qing',chance:0.8},{kind:'dragon',chance:0.2}],canClaim:false,warmedToday:false,giftKinds:[]}}};
+ await act(async()=>{ui=create(React.createElement(PetHome,{data,open:()=>{},run:async()=>{}}))});
+ assert.equal(buttons().filter(b=>text(b).includes('进入灵兽世界')).length,1);
+ assert.equal(ui.root.findAll(n=>n.type==='dialog').length,0,'nothing of the world is loaded before the entry is used');
+ await act(async()=>{button('进入灵兽世界').props.onClick();await new Promise(r=>realSet(r,20))});await flush();
+ assert.ok(ui.root.findAll(n=>n.type==='dialog'&&n.props['aria-label']==='灵兽世界').length===1);
+ await tap('离开');assert.equal(ui.root.findAll(n=>n.type==='dialog').length,0);assert.ok(button('进入灵兽世界'));
+ await act(()=>ui.unmount());
+ console.log('PASS 灵兽世界 UI: rotate prompt and sideways fallback, one read on entry, guide once, rules, no 宗主 button without canEdit, zone hint, plant/water/harvest/expand/well by 互动, a minigame settles once, feeding, landmark card, map fog, house exit, club refresh on leaving, owner settings, the one entry in the 灵宠园');
+}finally{globalThis.setTimeout=realSet}

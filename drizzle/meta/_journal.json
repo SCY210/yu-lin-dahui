@@ -176,6 +176,13 @@
       "when": 1797408000000,
       "tag": "0024_pet_lingyuan",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1797494400000,
+      "tag": "0025_pet_world",
+      "breakpoints": true
     }
   ]
 }

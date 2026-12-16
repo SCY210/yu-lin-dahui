@@ -64,6 +64,7 @@ export type Settings={
  /** 暮羽异闻单独的马德里当地周表；未设置按默认，空表暂停入场。 */
  petDungeonHours?:{revision:number;windows?:import('./pet-win-windows').PetWinWindow[]};
  /** 灵墟寻宝的骰子规则（宗主可改，lib/domain/lingxu.ts）；不写按默认 */lingxu?:import('./lingxu').LingxuRules;
+ /** 灵兽世界的价钱和上限（宗主可改，lib/domain/pet-world.ts）；不写按默认 */petWorld?:import('./pet-world').WorldRules;
  /** 灵园争霸的帖子价钱和名次奖励（宗主可改，lib/domain/lingyuan-tickets.ts） */lingyuan?:import('./lingyuan-tickets').LingyuanRules;
  tarnRewards?:import('./tarn-rewards').TarnRewards;
  tarnExchange?:import('./tarn-exchange').TarnExchange;

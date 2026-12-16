@@ -247,3 +247,10 @@ button.pet-card{grid-template-columns:auto minmax(0,1fr);cursor:pointer;width:10
  html:not([data-pet-landscape]) .pet-home>.pet-guide-entry,
  html:not([data-pet-landscape]) .pet-home:not(:has(>.pet-top))>.pet-body{grid-column:1/-1}
 }
+
+/* 灵兽世界的入口：顶上一行下面的一条（app/pet-world.tsx） */
+.pet-world-entry{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:5px 12px;border-radius:12px;border:1px solid #9cc7b6;background:linear-gradient(90deg,#e6f4ec,#f6f1dc);color:#1f5c50;text-align:left;cursor:pointer;font:inherit}
+.pet-world-entry b{font-size:15px;white-space:nowrap}
+.pet-world-entry small{margin-left:auto;color:#5b6b60;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pet-world-entry svg{flex:none}
+@media(min-width:900px){html:not([data-pet-landscape]) .pet-home>.pet-world-entry{grid-column:1/-1}}

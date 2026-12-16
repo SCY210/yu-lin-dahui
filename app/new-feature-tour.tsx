@@ -13,7 +13,8 @@ import './new-feature-tour.css';
 
 /** 新玩法教程 (docs/PET_CUP.md, docs/PET_BOTS.md, docs/PET_FIELDS.md, docs/PET_SKILLS.md, docs/PET_DUEL.md): four pages on 灵宠大赛 (2026-12-15,
  * shown once as the popup while a 大赛 is on), then two on 斗法人机 (2026-12-15), three on 斗法场地 and the older four on 约战 by matching and on 悟道丹,
- * 技能等级 and 秘术, and last one on the five new pets of 2026-12-15 (only when read again from the button).
+ * 技能等级 and 秘术, and last one on the five new pets of 2026-12-15 (only when read again from the button),
+ * and one on 灵兽世界 (2026-12-16, docs/PET_WORLD.md; the world has its own three-page intro on first entry).
  * Each account sees it once on this device when entering the game (TourPopup); the 灵宠园 has a button to read it again
  * (TourButton). Whether it was seen is kept in lib/client/feature-tour.ts; nothing is sent to the server. */
 
@@ -89,9 +90,17 @@ const pages=(w:TourWisdom):Page[]=>[
   '技能等级和秘术在出征、守家和约战里都生效；以前的战报回放不变。'],arts:true},
 ];
 
+// 灵兽世界（2026-12-16，docs/PET_WORLD.md）：只在从按钮再看时出现；第一次进世界另有三页引导
+const worldPages=():Page[]=>[
+ {seal:'谷',title:'灵兽世界：横屏的小山谷',lead:'灵宠园顶上多了「进入灵兽世界」：带着灵宠在山谷里走，种灵田、炼丹、玩小游戏、探索。',items:[
+  '把手机横过来。左下摇杆走路，也可以点地面；走到东西旁边，右下「互动」会亮起来。',
+  '在灵宠村的杂货铺买种子，种在自家灵田里，按真实时间长。灵田果喂灵宠加亲密，药草在炼丹房炼成丹药。',
+  '灵泉垂钓、竹林采药、花海捕灵蝶、古洞挖宝，每天前几次有奖励；每个地方藏着地标，每天还有一批采集点。',
+  '世界里不产灵兽币，东西不能卖也不能送人；喂果子和炼丹都有每天或每周上限。右上「规则」随时能看。']},
+];
 function Tour({wisdom,fields,bots,onClose,onOpen,notice}:{wisdom:TourWisdom;fields?:FieldView;bots?:BotRewards;notice?:boolean;onClose:()=>void;onOpen?:()=>void}){
  // 首次弹出只讲灵宠大赛；从按钮再看时接着场地和以前的约战、技能教程
- const list=notice?cupPages():[...cupPages(),...botPages(bots??defaultBotRewards),...fieldPages(),...pages(wisdom),...beastPages()],[at,setAt]=useState(0),page=list[at],last=at===list.length-1;
+ const list=notice?cupPages():[...cupPages(),...botPages(bots??defaultBotRewards),...fieldPages(),...pages(wisdom),...beastPages(),...worldPages()],[at,setAt]=useState(0),page=list[at],last=at===list.length-1;
  return <Dialog open onOpenChange={open=>{if(!open)onClose()}}><DialogContent className="nf-tour" data-notice={notice||undefined}>
   <DialogHeader>
    <p className="nf-kicker">灵宠新玩法 · {at+1}/{list.length}</p>
