@@ -137,8 +137,8 @@ const stageSources = new Map([
   ['xiushe', 'pets/xiushe.js?v=20261215xiong1'],
   ['yayu', 'pets/yayu.js?v=20261215xiong1'],
   ['zaochi', 'pets/zaochi.js?v=20261215xiong1'],
-  ['jiuying', 'pets/jiuying.js?v=20261215xiong1'],
-  ['jinwu', 'pets/jinwu.js?v=20261215xiong1'],
+  ['jiuying', 'pets/jiuying.js?v=20261215xiong1&regalia=20261216sun1'],
+  ['jinwu', 'pets/jinwu.js?v=20261215xiong1&regalia=20261216sun1'],
   ['tiangou', 'pets/tiangou.js?v=20261215xiong1'],
   ['mink', 'pets/mink.js?v=20261213plush1'],
   ['pangolin', 'pets/pangolin.js?v=20261213plush1'],
@@ -505,7 +505,7 @@ async function buildPet(forBook = false) {
   try {
     if (modelLoading) await pet.prepare(K, stg);
     if (epoch !== buildEpoch) return false;
-    const options = cur?.kind==='axolotl' ? {high:true} : cur?.kind==='chaoling' ? {book:forBook} : undefined;
+    const options = cur?.kind==='axolotl' ? {high:true} : ['chaoling','jinwu','jiuying'].includes(cur?.kind) ? {book:forBook} : undefined;
     const next = !pet ? buildEgg(null) : stg === 'egg' ? buildEgg(pet) : pet.build(K, stg, options);
     next.empty = !pet; attachPet(next, forBook);
     A.lastInteraction = clock();
@@ -1062,7 +1062,7 @@ function loadStageKind(kind) {
 addEventListener('message', e => {
   if (e.origin !== location.origin || e.source !== parent) return;
   if (e.data?.type === 'lc:state') receiveState(e.data);
-  if (e.data?.type === 'lc:bookMotion' && bookPreview && !modelLoading && (window.LingShanhaiModel?.isZodiac(cur?.kind) || cur?.kind === 'chaoling' || cur?.kind === 'feifei' || cur?.kind === 'darkfox' || cur?.kind === 'pearlcat' || cur?.kind === 'crystallion' || cur?.kind === 'roselion')
+  if (e.data?.type === 'lc:bookMotion' && bookPreview && !modelLoading && (window.LingShanhaiModel?.isZodiac(cur?.kind) || cur?.kind === 'chaoling' || cur?.kind === 'feifei' || cur?.kind === 'darkfox' || cur?.kind === 'pearlcat' || cur?.kind === 'crystallion' || cur?.kind === 'roselion' || cur?.kind === 'jinwu' || cur?.kind === 'jiuying')
       && e.data.id === cur.id && B?.bookMotion?.(e.data.action)) {
     A.lastInteraction = clock(); kick();
   }

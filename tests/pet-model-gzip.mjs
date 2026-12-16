@@ -5,14 +5,14 @@ assert.equal(checked.status,0,checked.stderr);
 // 图片只在 Node 里替代解码（同 tests/gift-pet-models.mjs）
 class ImageStub{width=1;height=1;listeners=new Map();addEventListener(t,fn){this.listeners.set(t,fn)}removeEventListener(t){this.listeners.delete(t)}set src(v){this.value=v;queueMicrotask(()=>{this.onload?.();this.listeners.get('load')?.({target:this})})}}
 const read=f=>{const b=readFileSync('public/lingchong/'+f);return b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)};
-function page({fail=false,decoded=false}={}){
+function page({fail=false,decoded=false,compact=false}={}){
   const fetched=[],loaded=[],window={URL};
   const fetch=async url=>{fetched.push(url);if(fail)return new Response('',{status:404});const f=url.replace(/^\/lingchong\//,'').replace(/\?.*$/,'');return new Response(decoded?read(f.replace(/\.gz$/,'')):read(f))};
-  const context=vm.createContext({window,self:window,console,URL,Blob,Response,fetch,DecompressionStream,TextDecoder,TextEncoder,setTimeout,clearTimeout,queueMicrotask,Image:ImageStub,document:{createElementNS(){return new ImageStub()}}});
+  const context=vm.createContext({window,self:window,console,URL,Blob,Response,fetch,DecompressionStream,TextDecoder,TextEncoder,setTimeout,clearTimeout,queueMicrotask,Image:ImageStub,document:{querySelector(){return compact?{dataset:{compact:'true'}}:null},createElementNS(){return new ImageStub()}}});
   for(const f of ['three.min.js','kit.js','vendor/GLTFLoader.js','vendor/SkeletonUtils.js'])vm.runInContext(readFileSync('public/lingchong/'+f,'utf8'),context);
   const T=context.THREE??window.THREE,Real=T.GLTFLoader;
   T.GLTFLoader=class extends Real{load(url,ok,progress,no){loaded.push(url);this.parse(read(url.replace(/^\/lingchong\//,'').replace(/\?.*$/,'')),'',ok,no)}};
-  for(const f of ['glb-pets.js','pets/pikachu.js','pets/puni.js','pets/feiyue.js','pets/chaoling.js','pets/feifei.js'])vm.runInContext(readFileSync('public/lingchong/'+f,'utf8'),context);
+  for(const f of ['glb-pets.js','regalia.js','pets/jinwu.js','pets/jiuying.js','pets/pikachu.js','pets/puni.js','pets/feiyue.js','pets/chaoling.js','pets/feifei.js'])vm.runInContext(readFileSync('public/lingchong/'+f,'utf8'),context);
   return {K:window.LingPetKit(T),pets:window.LingPets,fetched,loaded};
 }
 const meshes=m=>{let n=0,v=0;m.g.traverse(x=>{if(x.isMesh){n++;v+=x.geometry.attributes.position.count}});return [n,v]};
@@ -135,3 +135,85 @@ for(const p of [zipped,plain,through]){
   }
 }
 console.log('PASS 灵宠模型 gzip：副本与原文件一致，优先取 .gz，失败退回原 .glb');
+// 凶水双灵的原画色已烘焙入三维网格。不加载其他形态，骨骼状态不能串到同场的另一只。
+for(const variant of [false,true]){
+ for(const kind of ['jinwu','jiuying']){
+  const pageUnderTest=page({compact:variant});
+  const {K,pets,fetched}=pageUnderTest,pet=pets[kind],T=K.THREE;
+  await assert.rejects(pet.prepare(K,'egg'));
+  for(const [index,stage] of ['baby','adult','ascend'].entries()){
+   const before=fetched.length;
+   await Promise.all([pet.prepare(K,stage),pet.prepare(K,stage)]);
+   assert.equal(fetched.length,before+1);
+   const id=kind+'-'+stage+'-regalia1';
+   assert.ok(fetched.at(-1).includes('/'+id+(variant?'-lite':'')+'.glb.gz?'));
+   assert.ok(readFileSync('public/lingchong/icons/'+id+'.webp').length>3000);
+   const B=pet.build(K,stage,{book:true}),other=pet.build(K,stage);
+   const node=n=>B.g.getObjectByName(n);
+   assert.ok(meshes(B)[1]<(variant?80000:260000));
+   assert.ok(meshes(B)[0]<14);
+   assert.ok(Number.isFinite(K.profile(B).radius));
+   assert.ok(B.modelHeight>1&&B.modelHeight<2.6);
+   assert.equal(other.bookMotion,undefined);
+   assert.equal(B.bookMotion('feed'),false);
+   assert.equal(B.bookMotion('constructor'),false);
+   const head=kind==='jinwu'?'skull':'head0';
+   assert.notEqual(node(head),other.g.getObjectByName(head));
+   const point=o=>o.getWorldPosition(new T.Vector3());
+   if(kind==='jinwu'){
+    const toes=[0,1,2].map(j=>point(node('paw'+j)));
+    assert.ok(toes[0].x<toes[1].x&&toes[1].x<toes[2].x);
+    assert.ok(toes[1].z>toes[0].z&&toes[1].z>toes[2].z);
+    assert.ok(node('sun')&&node('rays')&&node('shoulderL')&&node('shoulderR'));
+   }else{
+    const n=[3,6,9][index];
+    assert.equal(B.heads.length,n);
+    assert.equal(pet.headCount(stage),n);
+    assert.equal(B.heads.filter(h=>h.main).length,1);
+    assert.deepEqual([...B.headElements],Array.from({length:n},(_,i)=>i%2?'火':'水'));
+    const mask=B.heads.map((_,i)=>i%3!==0);
+    B.setHeads(mask,{instant:true});
+    assert.ok(B.heads.every((h,i)=>h.alive===mask[i]&&(h.group.scale.x>.9)===mask[i]));
+    assert.ok(other.heads.every(h=>h.alive));
+    B.setHeads(0);
+    for(let i=1;i<=16;i++)B.update(i/40,1/40);
+    assert.ok(B.heads.every(h=>!h.alive&&h.group.scale.x<.001));
+    B.setHeads(n,{instant:true});
+    assert.ok(B.heads.every(h=>h.alive&&h.group.scale.x===1));
+   }
+   const ray=new T.Raycaster(new T.Vector3(0,other.centerY,5),new T.Vector3(0,0,-1));
+   other.g.updateMatrixWorld(true);
+   assert.ok(ray.intersectObject(other.g,true).some(hit=>['head','belly','tail'].includes(hit.part)));
+   other.g.userData.dispose();other.g.userData.dispose();
+   for(const action of kind==='jinwu'?['soar','preen','corona']:['patrol','duet','coil']){
+    assert.ok(B.bookMotion(action));
+    assert.equal(B.bookMotion(action),false);
+    assert.equal(B.bookBusy,true);
+    const anchor=kind==='jinwu'?(action==='soar'?node('flightL'):B.mouth):(action==='coil'?node('tip'):B.mouth);
+    const start=point(anchor);let reach=0;
+    for(let i=1;i<=120;i++){
+     B.update(i/30,1/30);
+     reach=Math.max(reach,start.distanceTo(point(anchor)));
+    }
+    assert.ok(reach>.011,kind+' '+stage+' '+action+' 应带动关节');
+    assert.equal(B.bookBusy,false);
+   }
+   for(const state of [{walkSpeed:.6},{sleep:true},{act:'lunge',phase:.42},{act:'cast',phase:.54},{pet:true}]){
+    B.update(6,1/26,state);
+    B.g.updateMatrixWorld(true);
+    B.g.traverse(o=>{if(o.isBone)assert.ok(o.matrixWorld.elements.every(Number.isFinite));});
+   }
+   for(const a of [.64,1,2.4])assert.ok(B.bookView(a,0).z>0);
+   B.g.userData.dispose();
+  }
+ }
+}
+for(const kind of ['jinwu','jiuying']){
+ const d=plain.pets[kind];
+ await d.prepare(plain.K,'baby');
+ assert.ok(plain.loaded.at(-1).includes('/'+kind+'-baby-regalia1.glb?'));
+ const b=d.build(plain.K,'baby');
+ assert.ok(meshes(b)[1]>10000);
+ b.g.userData.dispose();
+}
+console.log('PASS 金乌、九婴的六形态和双精度资源、骨架、触摸、图鉴动作及逐首显示');
