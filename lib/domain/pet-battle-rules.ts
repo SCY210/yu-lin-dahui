@@ -261,7 +261,7 @@ export const guardRecovering=(pet:{guardRecovery?:true},hp:{hp:number;max:number
  * （宗主要求）出征次数像体力一样攒着：最多 sortieCap 次，用掉的每 sortieEvery 分钟回来 1 次（之前每天 1 次、每周 3 次）；
  * 气血只靠时间从空到满要 fullMinutes 分钟（之前每小时 4%，约 25 小时）。 */
 export const battleLimits={sortieCap:5,sortieEvery:10,fullMinutes:60,challengedPerDay:2,restMinutes:1,rounds:12} as const;
-export const battleLimitRange={sortieCap:[1,20],sortieEvery:[1,720],fullMinutes:[10,4320],challengedPerDay:[1,20],restMinutes:[0,120]} as const;
+export const battleLimitRange={sortieCap:[1,20],sortieEvery:[1,720],fullMinutes:[1,4320],challengedPerDay:[1,20],restMinutes:[0,120]} as const;
 /** 回合上限：v15 起 50 回合（2026-12-11 宗主），之前 12 回合（battleLimits.rounds）。 */
 export const roundsSince={v:15,rounds:50};
 export const roundsAt=(v:number)=>v>=roundsSince.v?roundsSince.rounds:battleLimits.rounds;

@@ -503,7 +503,7 @@ function OwnerTools({data,battle,open,busy,shopManagement}:OwnerToolProps&{battl
  const L=battle.limits;
  const limits=()=>open('出征次数、冷却和回血','petBattleLimits',{sortieCap:L.sortieCap,sortieEvery:L.sortieEvery,fullMinutes:L.fullMinutes,challengedPerDay:L.challengedPerDay,restMinutes:L.restMinutes??1},[
    {key:'sortieCap',label:'出征次数最多攒几次',type:'number',min:1,max:20,step:1},{key:'sortieEvery',label:'用掉的出征次数每几分钟回来 1 次',type:'number',min:1,max:720,step:1},
-   {key:'fullMinutes',label:'气血只靠时间从空到满要几分钟',type:'number',min:10,max:4320,step:1},{key:'restMinutes',label:'出征打完一场喘口气（冷却）几分钟，0 是不用等；被动守家不重算',type:'number',min:0,max:120,step:1}],
+   {key:'fullMinutes',label:'气血只靠时间从空到满要几分钟',type:'number',min:1,max:4320,step:1},{key:'restMinutes',label:'出征打完一场喘口气（冷却）几分钟，0 是不用等；被动守家不重算',type:'number',min:0,max:120,step:1}],
   x=>({sortieCap:Number(x.sortieCap),sortieEvery:Number(x.sortieEvery),fullMinutes:Number(x.fullMinutes),challengedPerDay:Number(x.challengedPerDay??L.challengedPerDay),restMinutes:Number(x.restMinutes)}),'马上生效，对所有球友都一样。回血按气血上限的比例算，幼崽、成年、化形都一样快；带着打球、灵果和丹药另外回血。营救不占出征次数。会记入宗门事务记录。');
  // 斗法场地（v72，2026-12-15）：只有宗主能改；副宗主看不到这一项
  const FV=battle.fields;

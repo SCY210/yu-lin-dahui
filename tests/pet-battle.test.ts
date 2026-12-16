@@ -415,7 +415,8 @@ test('the owner sets the sortie count, how soon one comes back, the time to full
  const set={sortieCap:2,sortieEvery:30,fullMinutes:120,challengedPerDay:1};
  assert.throws(()=>petBattleLimits(s,b,set,t0),/只有宗主/);
  assert.throws(()=>petBattleLimits(s,owner,{...set,sortieCap:0},t0));
- assert.throws(()=>petBattleLimits(s,owner,{...set,fullMinutes:5},t0));
+ assert.throws(()=>petBattleLimits(s,owner,{...set,fullMinutes:0},t0));
+ assert.doesNotThrow(()=>petBattleLimits(structuredClone(s),owner,{...set,fullMinutes:1},t0),'2026-12-16 宗主：回血最快 1 分钟回满');
  assert.throws(()=>petBattleLimits(s,owner,{perDay:2,perWeek:10,challengedPerDay:1},t0),'an older page with the old fields is refused');
  await apply(s,owner,'petBattleLimits',set,t0);
  assert.deepEqual(petBattleView(s,b,realmLedger(s,t0),t0).limits,{...set,restMinutes:1,rounds:12},'an older page leaves 喘口气 as it was');
