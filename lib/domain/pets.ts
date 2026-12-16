@@ -124,11 +124,21 @@ export function hatchProgress(pet:PetRecord,games:readonly RatedGame[]){
  if(pet.hatchedAt||pet.quickenedAt!==undefined)return petHatchGames;
  // games while it sat in the nest: now, and any earlier stays before it was swapped out
  const spans=[...(pet.nestSpans??[]),...(pet.nestAt===undefined?[]:[[pet.nestAt,Infinity] as [number,number]])];
- const played=games.filter(g=>spans.some(([from,to])=>g.end>from&&g.end<=to)).length;
- return Math.min(petHatchGames,played+(pet.warmDays?.length??0)*petWarmGain);
+ let progress=(pet.warmDays?.length??0)*petWarmGain;
+ if(spans.length)for(const g of games){
+  if(progress>=petHatchGames)break;
+  if(spans.some(([from,to])=>g.end>from&&g.end<=to))progress++;
+ }
+ return Math.min(petHatchGames,progress);
 }
 export {companionGames,petStage} from './pet-health';
-const lastCarry=(h:PetHolding|undefined)=>{const list=h?.carry??[];return list.length?[...list].sort((a,b)=>a.at-b.at)[list.length-1]:undefined};
+// 相同时刻取列表中最后一条，与原先稳定排序后取末项一致。
+function lastCarry(h:PetHolding|undefined){
+ const list=h?.carry;if(!list?.length)return;
+ let last=list[0];
+ for(const item of list)if(item.at>=last.at)last=item;
+ return last;
+}
 /** The id last picked to carry, even if it is away in 羁押 now or was a caught pet since sent home. */
 export const carriedPetId=(h:PetHolding|undefined)=>lastCarry(h)?.petId;
 /** The own pet the carry records name now: the one picked, unless it is away in 羁押 or gone. */
@@ -546,7 +556,7 @@ export function petBreak(s:State,a:Account,input:unknown,now:number){
  if(egg){
   if(egg.hatchedAt)fail('只有还没破壳的灵蛋能当破境丹用');
   if(egg.kind!==pet.kind)fail('只有同一种的灵蛋能当破境丹用');
-  const why=notFood(h,egg,now,true);if(why)fail(why.replace('喂掉','当破境丹用'));
+  const why=notFood(egg,now,carriedOwnPet(h,now)?.id,h.nest);if(why)fail(why.replace('喂掉','当破境丹用'));
  }
  else if(c.useHeld){if(!(h.breaks??0))fail(`储物戒里没有${petBreakItem.name}`)}
  else{
@@ -668,26 +678,30 @@ export function applyPets(s:State,a:Account,action:string,input:unknown,now:numb
 export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,now:number){
  const p=s.players.find(x=>x.id===a.playerId),h=p?.pets,counted=countedGames(s,games),day=petDay(now),carried=carriedOwnPet(h,now)?.id;
  const {bag,stored,waiting}=petSlots(h);
+ // 同一次查看只筛一次可喂材料，保持背包在前、仓库灵蛋在后的顺序。写入时仍重新核验。
+ const storedEggs=stored.filter(x=>!x.hatchedAt);
+ const foods=bag.length?[...bag,...storedEggs].filter(x=>!notFood(x,now,carried)):[];
  const heal=petHealAccess(s,a,p,now);
  const releaseWeek=madridWeek(now),releaseDuel=!!p&&inDuel(s,p.id,now);
  const summary=(pet:PetRecord)=>({...(pet.source==='support'?{bound:true}:{}),...(pet.hatchedAt?{health:petHp(pet,h,counted,now,hpRate(s))}:{}),id:pet.id,kind:pet.kind,name:pet.name??petInfo(pet.kind)?.name??'',stage:petStage(pet),level:petLevelOf(pet),hatch:hatchProgress(pet,counted),away:!!activeCapture(pet,now)});
  const full=(pet:PetRecord)=>{
-  const stage=petStage(pet),companion=companionGames(pet,h?.carry,counted),away=!!activeCapture(pet,now),level=petLevelOf(pet);
+  const stage=petStage(pet),hatch=hatchProgress(pet,counted),companion=companionGames(pet,h?.carry,counted),away=!!activeCapture(pet,now),level=petLevelOf(pet);
   const nature=natureOf(pet),stats=(st:FightStage)=>petStats(pet.kind,st,level,petDefense(pet.kind,st,level),nature);
   return {id:pet.id,kind:pet.kind,name:pet.name??petInfo(pet.kind)?.name??'',source:pet.source,...(pet.hidden?{hidden:true}:{}),stage,affinity:petAffinityOf(pet),level,...(pet.levelBaseline?.offset?{levelRestored:true}:{}),
    ...(heal&&stage!=='egg'?{selfHeal:{blocked:heal(pet)}}:{}),
-   hatch:hatchProgress(pet,counted),inNest:h?.nest===pet.id,carried:carried===pet.id,games:companion,
-   canHatch:stage==='egg'&&h?.nest===pet.id&&hatchProgress(pet,counted)>=petHatchGames,canGrow:!away&&canGrow(pet,companion),canAscend:!away&&canAscend(pet,companion),away,
+   hatch,inNest:h?.nest===pet.id,carried:carried===pet.id,games:companion,
+   canHatch:stage==='egg'&&h?.nest===pet.id&&hatch>=petHatchGames,canGrow:!away&&canGrow(pet,companion),canAscend:!away&&canAscend(pet,companion),away,
    // 攻击、防御、气血上限 now and at the next stage (what a 破境丹 or growing up brings)
    ...(stage==='egg'?{}:{nature,stats:stats(stage as FightStage),...(stage==='ascend'?{}:{nextStats:stats(stage==='baby'?'adult':'ascend')})}),
    // 喂同种灵宠: the duplicates that may be fed to it, and the 亲密 the next level needs
-   foods:foodsFor(h,pet,now),...(level<petTrainingMaxLevel?{nextAffinity:affinityFor(level+1,pet.kind)}:{}),fruitForHealing:p&&affinityRemaining(petAffinityOf(pet),pet.kind)<Math.ceil(1/battleRecovery.fruit)*petCareRules.fruit.gain?fruitForHealing(s,p,pet,now,counted):0,
+   foods:!pet.hatchedAt||away||level>=petTrainingMaxLevel?[]:foods.filter(x=>x.id!==pet.id&&canFeedOn(x,pet)).map(x=>x.id),
+   ...(level<petTrainingMaxLevel?{nextAffinity:affinityFor(level+1,pet.kind)}:{}),fruitForHealing:p&&affinityRemaining(petAffinityOf(pet),pet.kind)<Math.ceil(1/battleRecovery.fruit)*petCareRules.fruit.gain?fruitForHealing(s,p,pet,now,counted):0,
    care:Object.fromEntries(Object.keys(petCareRules).map(k=>[k,pet.care?.day===day?pet.care[k as keyof typeof petCareRules]??0:0])),
    // 卖蛋: what this egg sells for, half of what was paid for it
    ...(stage==='egg'&&pet.source!=='support'&&pet.source!=='gift'&&!raidEggLocked(pet)?{sellPrice:eggSellPriceOf(s,pet)}:{})};
  };
  // 灵蛋只放仓库（2026-12-13）：背包只有破壳的；仓库里的灵蛋另给全量，孵化、卖蛋、看进度都用它
- const items=bag.map(full),eggs=stored.filter(x=>!x.hatchedAt).map(full);
+ const items=bag.map(full),eggs=storedEggs.map(full);
  return {weeklyTrial:p?.enabled?weeklyView(s,p,now):undefined,weeklyRewardCoins:weeklyRewardOf(s),
   dungeonRevision:s.settings.petDungeonHours?.revision,dungeonHours:isClubOwner(s,a)?s.settings.petDungeonHours:undefined,
   tarnExchange:s.settings.tarnExchange,tarnRewards:s.settings.tarnRewards,support:p?.enabled?supportView(s,h,now,day):undefined,items,eggs,storage:stored.map(x=>({...summary(x),releaseBlock:p&&h?releaseBlock(s,p,h,x,now,releaseDuel):undefined})),soulReleaseLeft:soulReleaseLeft(h,releaseWeek),waiting:waiting.map(summary),nest:h?.nest??null,pills:h?.pills??0,pillPrice:petPillPrice,breakItem:petBreakItem,breaks:h?.breaks??0,quicken:{name:petQuickenItem.name,price:quickenPriceOf(s),held:p?quickensHeld(p):0},fruit:{name:petFruitItem.name,price:fruitPriceOf(s),held:h?.fruits??0,holdLimit:petFruitItem.holdLimit,free:petCareRules.fruit.max},natureItem:{name:petNatureItem.name,price:naturePriceOf(s)},peach:{name:petPeachItem.name,price:peachPriceOf(s),held:h?.peaches??0,holdLimit:petPeachItem.holdLimit,gain:petPeachItem.gain},eggPrice:eggPriceOf(s),eggOdds:petEggOdds,pokeEgg:{price:pokeEggPriceOf(s),odds:petPokeEggOdds},shanhaiEgg:{price:petShanhaiEggPrice,odds:petShanhaiEggOdds},beastEgg:{price:beastEggPriceOf(s),odds:petBeastEggOdds},zodiacEgg:{price:petZodiacEggPrice,odds:petZodiacEggOdds},...(kunlunEggOpen(s,now)?{kunlunEgg:{price:kunlunEggPriceOf(s),odds:petKunlunEggOdds}}:{}),...(xiongshuiEggOpen(s,now)?{xiongshuiEgg:{price:xiongshuiEggPriceOf(s),odds:petXiongshuiEggOdds,raidId:s.settings.petRaid!.id}}:{}),xiongshuiEggPrice:xiongshuiEggPriceOf(s),holdLimit:petHoldLimit,canClaim:!!p&&!h?.claimedAt&&!hasGift(h),
@@ -695,8 +709,6 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
   warmedToday:(h?.items??[]).some(x=>x.warmDays?.includes(day)),
   giftKinds:isClubOwner(s,a)?giftablePets():[],canHide:!!p&&canHidePets(s,p.id)};
 }
-/** 喂同种灵宠（2026-12-10 起按宗主要求）：把一只重复的灵宠或灵蛋喂给同一种的另一只已破壳灵宠，它加 petFeedAffinity 亲密（同种灵蛋翻倍，feedGainOf），
- * 沿用逐级递增的升级曲线，不保底升一级，喂掉的那只没了，腾出储物戒一格。宗主赠予的、被羁押的、正带着的和孵化巢里的不能喂掉。 */
 /** 卖蛋：没破壳的灵蛋卖回宗门，得买价一半的灵兽币（eggSellPriceOf），储物戒空出一格；孵化巢里的也能卖（孵化进度一起没了）。
  * 宗主赠予的不能卖；首领战发的只有凶水八宠能卖（raidEggLocked）。同一请求编号重发只算一次。 */
 export function petEggSell(s:State,a:Account,input:unknown,now:number){
@@ -712,19 +724,17 @@ export function petEggSell(s:State,a:Account,input:unknown,now:number){
  appendPetLedger(s,{playerId:p.id,delta:price,kind:'refund',reason:'卖灵蛋',actor:a.id,at:now,requestId:c.requestId});
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petEggSell',reason:'卖灵蛋',changes:{playerId:p.id,petId:egg.id,kind:egg.kind,price,...(egg.price!==undefined?{paid:egg.price}:{}),requestId:c.requestId}});
 }
-/** 孵化巢里的蛋也能喂（2026-12-13 宗主）；当破境丹用仍要先拿出来（forBreak）。 */
-function notFood(h:PetHolding,food:PetRecord,now:number,forBreak=false){
+/** 孵化巢里的蛋也能喂（2026-12-13 宗主）；当破境丹用仍要先拿出来（breakNest）。 */
+function notFood(food:PetRecord,now:number,carried:string|undefined,breakNest?:string){
  if(food.source==='support')return '绑定灵蛋和绑定灵宠不能喂掉';
  if(food.source==='gift')return '宗主赠予的灵宠不能喂掉';
  if(activeCapture(food,now))return '被羁押的灵宠不能喂掉';
- if(carriedOwnPet(h,now)?.id===food.id)return '正带着的灵宠不能喂掉，先换一只携带';
- if(forBreak&&h.nest===food.id)return '孵化巢里的蛋不能喂掉，先把它拿出来';
+ if(carried===food.id)return '正带着的灵宠不能喂掉，先换一只携带';
+ if(breakNest===food.id)return '孵化巢里的蛋不能喂掉，先把它拿出来';
 }
 /** 喂灵蛋只限同属性（2026-12-13 起按宗主要求，之前 2026-12-11 起不限种类）：没破壳的灵蛋只能喂给同属性的已破壳灵宠（sameElement），
  * 同一种的翻倍（feedGainOf）；已破壳的仍只能喂给同一种。 */
 export const canFeedOn=(food:Pick<PetRecord,'kind'|'hatchedAt'>,pet:Pick<PetRecord,'kind'>)=>food.hatchedAt?food.kind===pet.kind:sameElement(food.kind,pet.kind);
-/** The duplicates in the bag, and the eggs of the same 属性 in the warehouse, that may be fed to this pet. */
-const foodsFor=(h:PetHolding|undefined,pet:PetRecord,now:number)=>{if(!h||!pet.hatchedAt||activeCapture(pet,now)||petLevelOf(pet)>=petTrainingMaxLevel)return [];const {bag,stored}=petSlots(h);return [...bag,...stored.filter(x=>!x.hatchedAt)].filter(x=>x.id!==pet.id&&canFeedOn(x,pet)&&!notFood(h,x,now)).map(x=>x.id)};
 export function petFeed(s:State,a:Account,input:unknown,now:number){
  const c=petFeedInput.parse(input),p=member(s,a,'喂灵宠'),h=holding(p);
  if(s.audits.some(x=>x.action==='petFeed'&&x.actor===a.id&&(x.changes as {requestId?:string}|undefined)?.requestId===c.requestId))return petOf(p,c.petId);
@@ -734,7 +744,7 @@ export function petFeed(s:State,a:Account,input:unknown,now:number){
  if(!pet.hatchedAt)fail('要喂给已经破壳的灵宠');
  if(petLevelOf(pet)>=petTrainingMaxLevel)fail(petTrainingCapMessage);
  home(pet,now);
- const why=notFood(h,food,now);if(why)fail(why);
+ const why=notFood(food,now,carriedOwnPet(h,now)?.id);if(why)fail(why);
  const before=petLevelOf(pet);
  const gain=gainPetAffinity(pet,feedGainOf({kind:food.kind,hatched:!!food.hatchedAt},pet));
  const fromNest=h.nest===food.id;

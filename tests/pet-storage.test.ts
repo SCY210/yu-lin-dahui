@@ -18,6 +18,23 @@ function setup(n=7){
  return {s,a,p,h,view,move};
 }
 
+test('喂养候选保持背包和仓库次序，携带时间相同时以后写入的为准',()=>{
+ const {h,view}=setup(6);
+ h.carry=[{petId:'x0',at:t-5},{petId:'x2',at:t-40},{petId:'x1',at:t-5}];
+ h.items[3].source='gift';
+ h.items[4].source='support';
+ h.items.push(newPet('fire','shop',t-3,{id:'nest',nestAt:t-3}),newPet('fire','shop',t-2,{id:'egg'}));
+ h.nest='nest';
+ const before=structuredClone(h),v=view();
+ assert.deepEqual(v.items.find(x=>x.carried)?.id,'x1');
+ assert.deepEqual(v.items[0].foods,['x2','x5','nest','egg']);
+ assert.deepEqual(v.items[2].foods,['x0','x5','nest','egg']);
+ assert.ok(v.eggs.every(x=>x.foods.length===0));
+ assert.deepEqual(h,before);
+ h.carry.push({petId:'x0',at:t-1});
+ assert.deepEqual(view().items[2].foods,['x1','x5','nest','egg']);
+});
+
 test('旧存档优先保留携带、守家和孵化，整理后不丢失记录，无重复迁移',()=>{
  const {h,view}=setup(20);
  h.carry=[{petId:'x18',at:t-100}];h.guards=['x15','x16','x17'];

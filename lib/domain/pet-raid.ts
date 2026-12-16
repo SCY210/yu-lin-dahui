@@ -99,7 +99,6 @@ export const petRaidHitInput=z.object({petIds:z.array(id).min(1).max(50),expecte
 /** 跳过自己正在打的这一场（2026-12-15 宗主：画面和灵宠都跳过然后回来） */
 export const petRaidSkipInput=z.object({goId:id}).strict();
 const schemas={petRaidStart:petRaidStartInput,petRaidEdit:petRaidEditInput,petRaidStop:petRaidStopInput,petRaidHit:petRaidHitInput,petRaidSkip:petRaidSkipInput};
-export const petRaidAdminActions=['petRaidStart','petRaidEdit','petRaidStop'] as const;
 
 export const raidOf=(s:Pick<State,'settings'>)=>s.settings.petRaid;
 /** Open for new goes now. */

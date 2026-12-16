@@ -1,5 +1,4 @@
 /** 《失名夜》正式第一卷。服务端只把当前一幕投影给玩家，不能让客户端自己报节点。 */
-export const namefallVolume='namefall-1' as const;
 export const namefallStart='shore';
 export const namefallFinish='done';
 export const namefallChapters=['水往上流','谁住我家','夜船不靠岸','石碑背后的人','灯分两路','叫我一声'] as const;

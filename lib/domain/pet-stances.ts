@@ -46,7 +46,7 @@ export function stanceBegin(me:ScrollSide){
  delete me.stanceHeavy;delete me.stanceTrick;delete me.stanceDealt;
 }
 /** 主攻击之前：判定势克，「巧」势克先拆一层。 */
-export function stanceOpen(me:ScrollSide,foe:ScrollSide,id:string,v:number,step:{note?:string},raid=false):StanceTurn{
+export function stanceOpen(foe:ScrollSide,id:string,v:number,step:{note?:string},raid=false):StanceTurn{
  const counter=stanceCounter(id,foe,v,raid);
  const turn:StanceTurn={stance:v>=stanceSince&&!raid?stanceOf(id):undefined,counter,heavy:0,controlled:!!(foe.stunned||foe.foiled)};
  if(counter==='qiao'){const layer=stripLayer(foe)||mythStrip(foe);note(step,'势克·拆去'+(layer||'防护'))}

@@ -126,7 +126,7 @@ export function PetVitals({pet,battle,balance,open,run,busy,feed}:{pet:Pet;battl
 type Fighter=BattleView['pets'][string];
 type Opponent=BattleView['opponents'][number];
 /** Why the chosen pet cannot fight right now (an activity on, 重伤, too little 气血), if it cannot. */
-export function unfitFor(battle:BattleView,v:Fighter|undefined){
+export function unfitFor(v:Fighter|undefined){
  return !v?'':v.wounded?'它重伤未愈':v.resting&&v.resting>Date.now()?'它刚打完一场，喘口气':v.hp<v.max*sortieShare?`气血不到 ${Math.round(sortieShare*100)}%`:'';
 }
 /** Why this opponent cannot be challenged by that pet, if it cannot. */
@@ -251,7 +251,7 @@ function BattleSection({data,battle,open,run,busy,viewId,active,hub}:BattleProps
  const legacy=useCallback(()=>{setPart('raid')},[]);
  useEffect(()=>{if(active&&raidShown&&typeof window!=='undefined')return onRaidAsked(legacy)},[active,raidShown,legacy]);
  // 默认：自己点选的 → 从某只灵宠进来的那只 → 上一次单挑出战、现在还能出战的那只 → 带着的那只
- const [last]=useState(lastSortie),lastFit=fighters.find(p=>p.id===last.one&&!unfitFor(battle,battle.pets[p.id]));
+ const [last]=useState(lastSortie),lastFit=fighters.find(p=>p.id===last.one&&!unfitFor(battle.pets[p.id]));
  const mine=fighters.find(p=>p.id===pick)??fighters.find(p=>p.id===viewId)??lastFit??fighters.find(p=>p.carried)??fighters[0];
  // a battle this member just started plays by itself once its record arrives, even if someone challenges them meanwhile
  // and that battle lands on top of the list (it used to take the newest record and so cut the replay short, 2026-12-11)
@@ -291,10 +291,10 @@ function BattleSection({data,battle,open,run,busy,viewId,active,hub}:BattleProps
  </section>:null;
  const v=mine?battle.pets[mine.id]:undefined;
  const sorties=sortiesOf(battle);
- const unfit=mine?unfitFor(battle,v):'';
+ const unfit=mine?unfitFor(v):'';
  const pending=battle.manual??null,why=battle.banReason||unfit||(!mine||!v?'':pending?'还有一场自己出招的斗法没打完':battle.block??'');
  // 团体斗法: the pets fit to set out now, the one picked first
- const fit=fighters.filter(p=>!unfitFor(battle,battle.pets[p.id]));
+ const fit=fighters.filter(p=>!unfitFor(battle.pets[p.id]));
  const manual=hand==='manual';
  const teamUp=(o:Opponent)=>{if(mine&&v)askTeam(open,battle,mine,fit,o,manual)};
  const challenge=(o:Opponent)=>{if(mine&&v)askChallenge(open,battle,mine,v,o,manual)};

@@ -5,10 +5,8 @@
 .pd-clock{margin-left:8px;font-variant-numeric:tabular-nums;color:var(--muted-foreground)}
 .pd-roster{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .pd-roster button{width:100%;display:flex;align-items:center;gap:10px;text-align:left;padding:8px 10px}
-.pd-roster small,.pd-card small,.pd-moves small{display:block;font-weight:400;font-size:12px;opacity:.8}
+.pd-roster small,.pd-moves small{display:block;font-weight:400;font-size:12px;opacity:.8}
 .pd-fight{display:grid;gap:8px}
-.pd-card{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;padding:10px;border-radius:14px;background:var(--muted)}
-.pd-card.mine{outline:2px solid color-mix(in srgb,var(--primary) 45%,transparent)}
 .pd-bench{display:flex;gap:6px;justify-content:center;min-height:8px}
 .pd-bench span{opacity:.75}.pd-bench span.on{opacity:1;transform:scale(1.1)}.pd-bench span.down{opacity:.25;filter:grayscale(1)}
 .pd-turn{margin:0;text-align:center;font-weight:600}.pd-turn.mine{color:var(--primary)}

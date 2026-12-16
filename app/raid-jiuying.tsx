@@ -31,12 +31,6 @@ export function BossFace({boss,size='ring'}:{boss:Pick<Boss,'kind'|'name'>&{id?:
 /** 灵蛋叫什么：按真正发的灵宠的全名（新灵宠进图鉴以前是占位灵宠） */
 const eggName=(kind:string)=>`${petInfo(kind)?.label??petInfo(kind)?.name??'灵宠'}灵蛋`;
 
-/** 九婴此刻还剩几个头：现在这一关是九婴就按算好的气血，不然按存下的 */
-export function headsNow(r:Raid,hp:number){
- const i=r.bosses.findIndex(b=>b.mech==='jiuying'),b=r.bosses[i];
- if(!b)return 0;
- return i===r.stage?headsOf(hp,b.max):b.down?0:headsOf(b.hp,b.max);
-}
 /** 九个头摆成扇形：从外往里斩（序号 8 最外，先斩），左右交替，和 3D 画面里斩头的次序一样 */
 const fanOrder=[8,6,4,2,0,1,3,5,7];
 export function HeadsFan({list,alive}:{list:readonly string[];alive:number}){

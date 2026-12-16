@@ -301,7 +301,6 @@ export function msToReach(hp:number,to:number,max:number,rate:number,now:number,
  }
  return Math.ceil(t+need-now);
 }
-export type BattlePotion=keyof typeof battlePotions;
 /** 以大欺小（2026-12-10 起按宗主要求）：高品阶打赢低品阶，击倒灵兽币和亲密只给这么多：高一阶一半，高两阶三分之一。 */
 export const bullyShare=[1,1/2,1/3] as const;
 /** The share of the rewards for a winner of `winner` stage over a loser of `loser` stage. */
@@ -1022,8 +1021,8 @@ export function moveHealShare(id:SkillId,level:number,v:number,kind?:PetKind){
  return undefined;
 }
 /** How many turns faster a move cools down at `level`: one at Lv.5, before v22 only. */
-export const skillCdCut=(id:SkillId,cd:number,level:number,v:number=battleRulesVersion)=>cd>=2&&lvClamp(level)>=skillMaxLevel&&v<skillGrowth.since?1:0;
-export const skillLevelNote=(level:number,id?:SkillId,cd=3,kind?:PetKind)=>{const lv=lvClamp(level),cut=id?skillCdCut(id,cd,lv):lv>=skillMaxLevel?1:0,hits=!id||damaging[skillEffectId(id)]!==undefined||isArceusStone(kind,id,battleRulesVersion),mends=!id||heals[skillEffectId(id)]!==undefined,guard=id&&guardOnly(id)?moveHealShare(id,lv,battleRulesVersion,kind):undefined;
+const skillCdCut=(cd:number,level:number,v:number=battleRulesVersion)=>cd>=2&&lvClamp(level)>=skillMaxLevel&&v<skillGrowth.since?1:0;
+export const skillLevelNote=(level:number,id?:SkillId,cd=3,kind?:PetKind)=>{const lv=lvClamp(level),cut=id?skillCdCut(cd,lv):lv>=skillMaxLevel?1:0,hits=!id||damaging[skillEffectId(id)]!==undefined||isArceusStone(kind,id,battleRulesVersion),mends=!id||heals[skillEffectId(id)]!==undefined,guard=id&&guardOnly(id)?moveHealShare(id,lv,battleRulesVersion,kind):undefined;
  // 山海试用的本命技统一按每级 5% 成长，不能套用原三灵旧招的回血型成长系数。
  if(id==='lionWing')return '';
  if(id&&Object.hasOwn(mythPower,id))kind=undefined;
@@ -1059,7 +1058,7 @@ export function movesOf(f:Pick<Fighter,'kind'|'stage'|'skills'|'arts'|'moves'|'s
  const allowed=f.arts?.length?artsFor(f.kind,undefined,{v,practiceMyth:f.practiceMyth,learned:f.arts}):[];
  const valid=(f.arts??[]).filter(id=>crafted(id)?!!ruleFor(f,id,v):allowed.includes(id));
  const arts=(v>=nineArtsSince?compatibleArts(valid):valid).slice(0,artSlots[f.stage]);
- const all:Skill[]=[...own.map(s=>{const cut=skillCdCut(s.id,s.cd,skillLevelOf(f,s.id,v),v);return cut?{...s,cd:s.cd-cut}:s}),
+ const all:Skill[]=[...own.map(s=>{const cut=skillCdCut(s.cd,skillLevelOf(f,s.id,v),v);return cut?{...s,cd:s.cd-cut}:s}),
   ...arts.map(id=>({id,name:crafted(id)?(f.sheet![id] as Recipe).name:petArts[id].name,effect:artEffect(id,skillLevelOf(f,id,v),v,f.kind,f.stage),cd:petArts[id]?.cd??4}))];
  if(f.sheet&&v>=studioSince)for(let i=0;i<all.length;i++){
   const move=all[i];
@@ -1623,7 +1622,7 @@ export function fight(a:Fighter,b:Fighter,seed:number,v:number=battleRulesVersio
   const direct=(power:number,opts:StrikeOptions={})=>
    hit(me,foe,power,{...(rule?.crit===undefined?opts:{...opts,crit:rule.crit/100}),move:move.id});
   const ward=foe.wardUses===undefined?undefined:shanhaiWard(me,foe,!!art,hits,direct);
-  const stance=stanced?stanceOpen(me,foe,move.id,v,step):undefined;
+  const stance=stanced?stanceOpen(foe,move.id,v,step):undefined;
   const strike=stance?stanceStrike(stance,ward?.strike??direct):ward?.strike??direct;
   const chain=canReply(foe,v)&&!me.f.bulk?
    pearlChain(seed,round,i,hits,me,foe,seededRandom,(landed,continuing)=>{
@@ -1793,5 +1792,3 @@ export function hpNow(stored:{hp:number;at:number}|undefined,max:number,now:numb
  const hours=(Math.max(0,now-stored.at)+inWindows(regen,stored.at,now)*(battleBuffs.regen.mult-1))/3600000;
  return Math.min(max,Math.floor(stored.hp+max*(rate*hours+battleRecovery.game*games)));
 }
-/** Milliseconds until it is full again without playing. */
-export const msToFull=(hp:number,max:number,rate:number)=>hp>=max?0:Math.ceil((max-hp)/(max*rate)*3600000);

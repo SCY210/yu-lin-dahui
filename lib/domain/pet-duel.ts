@@ -24,7 +24,6 @@ export const petDuelInviteInput=z.object({targetId:id,size:z.union([z.literal(1)
 export const petDuelAnswerInput=z.object({duelId:id,accept:z.boolean()}).strict();
 export const petDuelCancelInput=z.object({duelId:id}).strict();
 const schemas={petDuelInvite:petDuelInviteInput,petDuelAnswer:petDuelAnswerInput,petDuelCancel:petDuelCancelInput};
-export const petDuelActions=Object.keys(schemas);
 
 /** The pets a member may take into a duel, the ones with the most 亲密 first: hatched, at home, not hidden, not 重伤,
  * with a quarter of their 气血 and not resting from a fight just now. */

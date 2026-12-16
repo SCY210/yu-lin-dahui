@@ -47,7 +47,6 @@ export const fruitAffinity=(crop:CropId,elements:readonly string[])=>{
 /* ---------- 灵田 ---------- */
 export const plotsStart=6,plotsMax=12,waterCut=.25;
 export type Plot={crop:CropId;at:number;/** 熟的时刻；浇过水会提前 */ready:number;watered?:true};
-export const plotState=(p:Plot|null,now:number)=>!p?'empty':p.ready<=now?'ripe':'growing';
 
 /* ---------- 炼丹 ---------- */
 export type PillId='heal'|'revive'|'wisdom'|'regen'|'raid';
@@ -117,7 +116,6 @@ export const sites:Record<SiteId,Site>={
  bug:{name:'花台',x:32,y:34,act:'捕灵蝶',game:'bug',zone:'flower'},
  dig:{name:'矿镐',x:9.4,y:5.6,act:'挖宝',game:'dig',zone:'cave'},
 };
-export const siteIds=Object.keys(sites) as SiteId[];
 /** 12 块灵田的位置：4 列 3 行 */
 export const plotSpots=Array.from({length:plotsMax},(_,i)=>({x:47+(i%4)*2.3,y:17.4+Math.floor(i/4)*2.6}));
 
@@ -152,7 +150,6 @@ const forageSpots:Record<'bamboo'|'flower'|'spring'|'home'|'mist',[number,number
  mist:[[46.5,8.6],[51,3.6],[54,8],[57,4],[59.6,9.6]],
 };
 const foragePick:[keyof typeof forageSpots,number][]=[['bamboo',3],['flower',1],['spring',1],['home',1],['mist',2]];
-export const foragePerDay=foragePick.reduce((n,[,k])=>n+k,0);
 export type ForageSpot={id:string;zone:ZoneId;x:number;y:number};
 function hashOf(text:string){let h=2166136261;for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
 function mulberry(seed:number){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}

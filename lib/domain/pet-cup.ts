@@ -54,8 +54,6 @@ const schemas={
  petCupBan:z.object({matchId:id,n:z.number().int().min(1).max(5),field:z.string().max(20).nullable()}).strict(),
  petCupOrder:z.object({matchId:id,n:z.number().int().min(1).max(5),pets}).strict(),
 };
-export const petCupAdminActions=['petCupStart','petCupEdit','petCupStop'] as const;
-export const petCupActions=Object.keys(schemas);
 
 const H=3600000;
 export const cupOf=(s:Pick<State,'settings'>)=>s.settings.petCup;

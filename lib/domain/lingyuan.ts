@@ -21,7 +21,8 @@ export const board:Tile[]=[
  {kind:'spring',name:'灵泉'},plot('黄沙丘','土',200),plot('归墟石林','土',200),{kind:'chance',name:'机缘'},plot('赤焰谷','火',220),plot('朱雀台','火',220),{kind:'tax',name:'灵税'},plot('焚天坡','火',240),
  {kind:'doom',name:'天劫'},plot('烛龙窟','火',240),plot('惊雷泽','雷',260),{kind:'chance',name:'机缘'},plot('紫电台','雷',260),{kind:'vein',name:'灵脉'},plot('雷鸣峡','雷',280),plot('震霆坛','雷',280),
 ];
-export const jailTile=8,springTile=16;
+export const jailTile=8;
+const tileIndices=Array.from(board.keys());
 export const levelNames=['空地','灵巢','灵殿','灵府'] as const;
 export const rules={start:1500,pass:200,tax:100,vein:100,bail:50,rentRate:[.25,1.2,3,6],buildRate:.5,discount:.8,groupMult:2,maxPlayers:4,maxDoubles:3,jailTries:3};
 export const skills:Record<El,{name:string;text:string}>={
@@ -63,7 +64,7 @@ export function rentOf(g:Game,tile:number){
  return Math.round(t.price!*rules.rentRate[g.level[tile]]*(fullGroup(g,tile)?rules.groupMult:1));
 }
 /** 经过山门后能加盖的：自己的、还没到灵府、盖得起的灵地 */
-export const growOptions=(g:Game,seat:number)=>board.map((t,i)=>i).filter(i=>g.owner[i]===seat&&g.level[i]<3&&g.seats[seat].cash>=buildCostOf(g,seat,i));
+export const growOptions=(g:Game,seat:number)=>tileIndices.filter(i=>g.owner[i]===seat&&g.level[i]<3&&g.seats[seat].cash>=buildCostOf(g,seat,i));
 export function assetsOf(g:Game,seat:number){
  const s=g.seats[seat];if(s.out)return 0;
  return s.cash+board.reduce((n,t,i)=>g.owner[i]===seat?n+(t.price??0)+g.level[i]*Math.round((t.price??0)*rules.buildRate):n,0);
@@ -214,7 +215,7 @@ function draw(c:Ctx,seat:number,depth:number){
   case '宗主赏赐':s.cash+=150;c.say('宗主赏你 150 灵石。');break;
   case '灵果丰收':{const n=g.owner.filter(o=>o===seat).length,v=Math.max(20,n*20);s.cash+=v;c.say(`名下灵地结满灵果，卖得 ${v} 灵石。`);break}
   case '妖兽来袭':{
-   const i=board.map((t,k)=>k).filter(k=>g.owner[k]===seat&&g.level[k]>0).sort((a,b)=>g.level[b]*(board[b].price??0)-g.level[a]*(board[a].price??0))[0];
+   const i=tileIndices.filter(k=>g.owner[k]===seat&&g.level[k]>0).sort((a,b)=>g.level[b]*(board[b].price??0)-g.level[a]*(board[a].price??0))[0];
    if(i!==undefined){g.level[i]--;c.say(`妖兽冲进${board[i].name}，建筑塌了一层。`)}else{c.say('妖兽扑空，修路花了 50 灵石。');pay(c,seat,null,50)}
    break;
   }
@@ -259,7 +260,7 @@ function next(c:Ctx){
 export function stopGame(g:Game){if(g.phase==='over')return;finish(g);g.stopped=true}
 function finish(g:Game){
  g.phase='over';g.pending=undefined;g.round=Math.min(g.round,g.maxRounds);
- g.ranking=g.seats.map((s,i)=>i).sort((a,b)=>{
+ g.ranking=Array.from(g.seats.keys()).sort((a,b)=>{
   const sa=g.seats[a],sb=g.seats[b];
   if(!!sa.out!==!!sb.out)return sa.out?1:-1;
   if(sa.out&&sb.out)return (sb.outAt??0)-(sa.outAt??0);
@@ -282,7 +283,7 @@ export function botAct(g:Game,random:Random):Act{
  }
  if(s.jail>0)return s.cash>400?{t:'bail'}:{t:'roll'};
  if(!s.skillUsed&&g.round>=2){
-  const theirs=board.map((t,i)=>i).filter(i=>g.owner[i]!==null&&g.owner[i]!==seat);
+  const theirs=tileIndices.filter(i=>g.owner[i]!==null&&g.owner[i]!==seat);
   if(s.el==='火'&&theirs.some(i=>g.level[i]>=2))return {t:'skill'};
   if(s.el==='土'&&theirs.some(i=>g.level[i]>=1&&((i-s.pos+board.length)%board.length)<=12))return {t:'skill'};
   if(s.el==='雷'&&g.round>=3)return {t:'skill'};

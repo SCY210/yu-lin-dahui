@@ -39,6 +39,5 @@ export function realmStep(action:RealmAction,b:RealmSnap,a:RealmSnap,logs:Log[],
    case 'thunder':return {kind:'thunder',nodes:links,text:logs.find(l=>l.kind==='thunder')?.text??'祭出天雷符'};
   }
  }
- return null;
 }
 

@@ -29,7 +29,6 @@ export const petArtLearnInput=z.object({petId:id,art:skillId,requestId}).strict(
 export const petArtEquipInput=z.object({petId:id,art:skillId}).strict();
 export const petLoadoutInput=z.object({petId:id,moves:z.array(skillId).min(1).max(loadoutSize)}).strict();
 const schemas={petWisdomBuy:petWisdomBuyInput,petSkillUp:petSkillUpInput,petArtLearn:petArtLearnInput,petArtEquip:petArtEquipInput,petLoadout:petLoadoutInput};
-export const petSkillActions=Object.keys(schemas) as (keyof typeof schemas)[];
 
 const stageOf=(pet:PetRecord):FightStage|undefined=>{const st=petStage(pet);return st==='egg'?undefined:st};
 export const skillLevel=(pet:Pick<PetRecord,'skills'|'kind'>,skill:SkillId)=>Math.min(skillMaxLevel,Math.max(1,carrySkillLevels(pet.kind,pet.skills)?.[skill]??1));
