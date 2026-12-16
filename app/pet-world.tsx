@@ -37,7 +37,7 @@ export default function PetWorld({actor,onExit,onGo}:Props){
  const [intro,setIntro]=useState(()=>!!who&&!worldHintSeen(who,'intro')),[ready,setReady]=useState(false),[flat,setFlat]=useState(false),[,setClock]=useState(0);
  const [portrait,setPortrait]=useState(()=>!!media('(orientation: portrait) and (pointer: coarse)')?.matches),[forced,setForced]=useState(false);
  const [skew,setSkew]=useState(0);
- const frame=useRef<HTMLIFrameElement>(null),screen=useRef<HTMLDialogElement>(null),pos=useRef<{x:number;y:number}|null>(null),dirty=useRef(false),toastId=useRef(0);
+ const frame=useRef<HTMLIFrameElement>(null),screen=useRef<HTMLDialogElement>(null),pos=useRef<{x:number;y:number}|null>(null),dirty=useRef(false),toastId=useRef(0),sending=useRef(false);
  // 服务器的钟：手机的钟加上进来时量到的差
  const now=()=>clock()+skew;
  const post=useCallback((m:object)=>frame.current?.contentWindow?.postMessage(m,location.origin),[]);
@@ -106,15 +106,16 @@ export default function PetWorld({actor,onExit,onGo}:Props){
 
  /** 发一个动作：一次只发一个，回来的就是最新的世界 */
  const send=async(body:Record<string,unknown>,quiet=false)=>{
-  if(busy)return null;
-  setBusy(true);setError('');
+  // 连点两下只发一次：busy 要等下一次渲染才变，先用 ref 拦住
+  if(busy||sending.current)return null;
+  sending.current=true;setBusy(true);setError('');
   try{
    const next=await call({...body,actor:who||undefined,...(body.action==='pet'||body.action==='rules'?{}:{requestId:crypto.randomUUID()})});
    take(next);
    if(['buy','expand','deco','feed','brew'].includes(String(body.action)))dirty.current=true;
    if(next.last&&!quiet){say(next.last.text);const g=gainsText(next.last.gains);post({type:'pw:say',text:next.last.affinity?`亲密 +${next.last.affinity}`:g||next.last.text.slice(0,18),hop:true})}
    return next;
-  }catch(e){setError((e as Error).message);say((e as Error).message);return null}finally{setBusy(false)}
+  }catch(e){setError((e as Error).message);say((e as Error).message);return null}finally{sending.current=false;setBusy(false)}
  };
  const go=(to:Go)=>{if(onGo)onGo(to);else onExit()};
 
@@ -323,7 +324,9 @@ function Feed({st,busy,send}:{st:WorldStatus;busy:boolean;send:Send}){
   <p className="pw-note">{pet.name}今天吃了 {pet.fed}/{limit} 个灵田果。自己五行的果子亲密 ×{favourite}，同心果不分五行。{pet.capped&&' 它已到普通培养上限 Lv.25，再喂不加亲密。'}</p>
   <ul className="pw-feed">{fruits.map(c=>{const have=bagOf(st,c),each=fruitAffinity(c,pet.elements),fav=each>crops[c].affinity!;
    return <li key={c} className={fav?'fav':''}><b>{crops[c].name}</b><small>{crops[c].element?crops[c].element+'系':'不分五行'} · 亲密 +{each}{fav&&' · 爱吃'}</small><i>有 {have}</i>
-    <button type="button" className="primary" disabled={busy||!have||left<1||pet.capped} onClick={()=>void send({action:'feed',petId:pet.id,crop:c,count:1})}>喂 1 个</button></li>})}</ul>
+    <button type="button" className="primary" disabled={busy||!have||left<1||pet.capped} onClick={()=>void send({action:'feed',petId:pet.id,crop:c,count:1})}>喂 1 个</button>
+    {/* 一次喂够：一个请求顶好几次，宗门主数据只写一回 */}
+    {Math.min(have,left)>1&&!pet.capped&&<button type="button" className="secondary" disabled={busy} onClick={()=>void send({action:'feed',petId:pet.id,crop:c,count:Math.min(have,left)})}>喂 {Math.min(have,left)} 个</button>}</li>})}</ul>
   {left<1&&<p className="pw-note">今天喂满了，明天再来。</p>}
  </>;
 }

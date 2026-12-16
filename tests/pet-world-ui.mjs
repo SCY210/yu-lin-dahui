@@ -116,7 +116,9 @@ try{
  // feeding the pet that follows: its own element is marked
  await scene({type:'pw:near',target:{kind:'pet',id:'pet-a'}});await tap('互动：喂灵宠');
  assert.ok(page().includes('今天吃了 0/6 个灵田果')&&page().includes('亲密 +12 · 爱吃'));
- await tap('喂 1 个');assert.equal(calls.at(-1).action,'feed');assert.equal(calls.at(-1).crop,'zhuyan');assert.ok(page().includes('今天吃了 1/6'));await tap('关闭');
+ assert.ok(button('喂 5 个'),'one request can feed as many as it has, up to what is left today');
+ await tap('喂 1 个');assert.equal(calls.at(-1).action,'feed');assert.equal(calls.at(-1).crop,'zhuyan');assert.ok(page().includes('今天吃了 1/6'));
+ await tap('喂 4 个');assert.equal(calls.at(-1).action,'feed');assert.equal(calls.at(-1).count,4);await tap('关闭');
 
  // a landmark: found once, then only its card
  await scene({type:'pw:near',target:{kind:'mark',id:marks[0].id}});await tap('互动：查看地标');

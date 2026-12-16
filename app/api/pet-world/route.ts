@@ -42,6 +42,8 @@ async function writeRow(player:string,old:string|null,rec:WorldRecord){
   :await raw().prepare('UPDATE pet_world SET payload=? WHERE player_id=? AND payload=?').bind(text,player,old).run();
  return (r.meta?.changes??0)>0;
 }
+/** 过期的限流记录顺手清一批：大约十次请求清一次就够，不必每个动作都多一次删除（灵兽世界的动作比别处密）。 */
+const tidyRateLimits=()=>Math.random()<.1?cleanExpiredRateLimits():Promise.resolve();
 const rulesText=(r:WorldRules)=>`灵兽世界规则：小游戏每天 ${r.gamesPerDay} 次有奖励、每只灵宠每天吃 ${r.fedPerDay} 个灵田果、扩田 ${r.plots.join('/')} 灵兽币`;
 
 /** 进世界读一次。没有记录的不在这里建：第一次有结果的动作才写。 */
@@ -55,17 +57,17 @@ export async function GET(){try{
 export async function POST(req:Request){try{
  assertWriteRequest(req);
  const u=await getAppUser();if(!u)throw new RequestError('请先登录',401);
- await cleanExpiredRateLimits();
+ await tidyRateLimits();
  await consumeRateLimit('pet-world-ip:'+trustedClientIP(req),180,60000);
  await consumeRateLimit('pet-world:'+u.userId,60,60000);
  const cmd=worldAction.parse(await readJsonBody(req,4096));
  if(cmd.actor&&cmd.actor!==u.userId)throw new RequestError('登录账号已切换，请重新进入灵兽世界',409);
  const requestId='requestId' in cmd?cmd.requestId:'';
  if(worldOnly(cmd.action)){
+  // 只读共享的宗门快照（认人、读规则），不取写入副本，也不保存宗门；抢输了只重读自己这一行，宗门快照读一次就够
+  const s=await loadClubState({incremental:true,shared:true}),{player,account}=member(s,u.userId),owner=isClubOwner(s,account);
   for(let attempt=0;attempt<5;attempt++){
-   // 只读共享的宗门快照（认人、读规则），不取写入副本，也不保存宗门
-   const s=await loadClubState({incremental:true,shared:true}),{player,account}=member(s,u.userId),clock=clockOf(Date.now()),now=clock.now;
-   const row=await stored(player.id),owner=isClubOwner(s,account);
+   const clock=clockOf(Date.now()),now=clock.now,row=await stored(player.id);
    let rec=currentWorld(row?.rec??freshWorld(),clock),ev:WorldEvent|undefined;
    if(cmd.action==='pet'){
     if(!worldPets(player,now).some(x=>x.id===cmd.petId))throw new RequestError('只能带背包里已破壳、没被羁押的灵宠',400);
