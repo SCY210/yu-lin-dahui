@@ -369,8 +369,8 @@ function WorldMap({st,actor,at}:{st:WorldStatus;actor:string;at:{x:number;y:numb
   <svg className="pw-map" viewBox={`0 0 ${mapSize.w} ${mapSize.h}`} role="img" aria-label="灵兽世界地图">
    <rect width={mapSize.w} height={mapSize.h} fill="#6b9764"/>
    {ways.map((w,i)=>(!w.need||st.zones.includes(w.need))&&<rect key={'w'+i} x={w.x0} y={w.y0} width={w.x1-w.x0} height={w.y1-w.y0} fill="#cdbf98"/>)}
-   <path d="M71 7 L75.6 10 L81.5 12.5 L87.5 12.8 L93 14.8" stroke="#7fd0e0" strokeWidth={1.1} fill="none" strokeLinecap="round"/><circle cx={71} cy={7} r={2.2} fill="#7fd0e0"/><circle cx={32} cy={5.6} r={2.6} fill="#7fd0e0"/>
    {zoneIds.map(z=><rect key={z} x={zones[z].x0} y={zones[z].y0} width={zones[z].x1-zones[z].x0} height={zones[z].y1-zones[z].y0} rx={1} fill={tint[z]}/>)}
+   <path d="M71 7 L75.6 10 L81.5 12.5 L87.5 12.8 L93 14.8" stroke="#7fd0e0" strokeWidth={1.1} fill="none" strokeLinecap="round"/><circle cx={71} cy={7} r={2.2} fill="#7fd0e0"/><circle cx={32} cy={5.6} r={2.6} fill="#7fd0e0"/>
    {plotSpots.slice(0,st.plots.length).map((p,i)=><rect key={i} x={p.x-.8} y={p.y-.9} width={1.6} height={1.8} fill={st.plots[i]?'#4f8f55':'#6e5236'}/>)}
    {marks.filter(m=>st.marks.includes(m.id)).map(m=><circle key={m.id} cx={m.x} cy={m.y} r={.6} fill="#d9a63c"/>)}
    {st.forage.filter(f=>!f.taken).map(f=><circle key={f.id} cx={f.x} cy={f.y} r={.55} fill="#2fd0a0" stroke="#fff" strokeWidth={.15}/>)}
