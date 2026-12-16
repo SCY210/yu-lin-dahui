@@ -57,17 +57,14 @@ type Log=BattleView['battles'][number];
 type Run=(action:string,payload:Record<string,unknown>)=>Promise<unknown>;
 const label=(kind:string)=>petInfo(kind)?.label??'灵宠';
 const count=(n:number)=>new Intl.NumberFormat('zh-CN').format(n);
-const pct=(hp:number,max:number)=>max?Math.max(0,Math.min(100,Math.round(hp/max*100))):0;
 /** 出征次数（服务器算好的；旧页面数据没有时当作用完）。 */
 const sortiesOf=(battle:BattleView)=>battle.sorties??{left:0,cap:battle.limits.sortieCap,next:null};
 function waitText(ms:number){const h=Math.floor(ms/3600000),m=Math.ceil(ms%3600000/60000);return h?`${h} 小时${m?` ${m} 分`:''}`:`${m} 分钟`}
 const relation=(a:string,b:string)=>{const f=elementFactor(a as never,b as never);return f>1?'克制对方':f<1?'被对方克制':'五行无克'};
 
-/** `chip` (斗法舞台): a light bar stays behind for a moment where the 气血 was, so a hit shows how much it took. */
-export function HpBar({hp,max,small,chip}:{hp:number;max:number;small?:boolean;chip?:boolean}){
- const p=pct(hp,max);
- return <div className={'pb-hp'+(small?' small':'')+(chip?' chip':'')} role="meter" aria-label="气血" aria-valuemin={0} aria-valuemax={max} aria-valuenow={hp}>{chip&&<b className="pb-hp-chip" style={{width:p+'%'}}/>}<i className={p<=25?'low':p<=50?'mid':''} style={{width:p+'%'}}/></div>;
-}
+/** 气血条搬到 app/pet-hp-bar.tsx（斗法舞台单独用它）；这里照旧导出，别的页面不用改。 */
+export {HpBar} from './pet-hp-bar';
+import {HpBar} from './pet-hp-bar';
 
 /** A section that stays folded until its header is tapped: rules and other long notes on the 灵宠园 page. */
 export function Fold({label,note,className='',defaultOpen=false,children}:{label:ReactNode;note?:ReactNode;className?:string;defaultOpen?:boolean;children:ReactNode}){

@@ -1,15 +1,21 @@
-# Pull to refresh
+# 下拉刷新
 
-The home-screen app (iOS "Add to Home Screen" and other standalone installs) has no browser pull gesture, so a page
-opened before a release keeps its old code and data until it is closed. `app/pull-to-refresh.tsx` adds the gesture
-in standalone mode only; normal browser tabs keep their own behaviour.
+主屏幕应用（iOS「添加到主屏幕」等独立安装方式）没有浏览器自带的下拉手势，发布新版本前打开的页面会一直停在旧代码和旧数据上，直到关掉重开。`app/pull-to-refresh.tsx` 只在独立应用模式下加上这个手势；普通浏览器标签页保留浏览器自己的行为。
 
-- A pull starts only when the page is at the top, with one finger, outside dialogs, outside elements marked
-  `data-no-pull-refresh` and not inside an inner scrolling area that is scrolled down (`pullBlocked`).
-- Finger travel is halved and capped at 110 px. Past 72 px the indicator reads "release to refresh"; releasing
-  reloads the page, which also loads a newly published version. A shorter pull springs back.
-- While the indicator follows the finger, the page bounce is suppressed. The spinner respects reduced motion.
+- 只有页面在顶部、单指、不在弹窗里、不在标了 `data-no-pull-refresh` 的元素里、也不在已经往下滚过的内部滚动区里时，才开始下拉（`pullBlocked`）。
+- 手指移动距离减半，最多 110 像素。超过 72 像素提示「松开刷新」，松手就重新加载页面，同时载入新发布的版本；拉得不够会弹回去。
+- 提示跟着手指走时，页面不回弹。转圈图标遵守「减少动态效果」设置。
 
-`tests/pull-to-refresh.test.ts` covers the damping, threshold and blocking rules.
+## 灵宠园（2026-12-16 宗主）
 
-A cancelled gesture never reloads. Adding a second finger or scrolling away from the top cancels the pull. Open dialogs and form controls retain their own touch handling. These cases are exercised by `tests/pull-refresh-ui.mjs`.
+灵宠园是一屏布局，页面本身不滚动，`window.scrollY` 一直是 0。之前在棋盘、3D 画面或列表上往下划，都会被当成「从顶上往下拉」而误刷新。现在：
+
+- 灵宠园里只有手指从顶上的标题栏（`.club-header`）开始往下拉才刷新（`PullToRefresh` 的 `from`），在内容区划动不会刷新。
+- 灵宠园里关掉浏览器自带的下拉刷新和回弹（`app/pull-to-refresh.css`，`html:has(main.club-garden)` 上的 `overscroll-behavior-y:none`），普通浏览器标签页里划动也不会误刷新；要刷新用浏览器的刷新按钮。
+- 约场等其他页面不变。
+
+## 测试
+
+`tests/pull-to-refresh.test.ts` 覆盖减速、门槛和阻止规则。
+
+手势取消时绝不重新加载。加第二根手指或页面离开顶部会取消下拉。打开的弹窗和表单控件保留它们自己的触摸处理。`tests/pull-refresh-ui.mjs` 覆盖这些情况，以及灵宠园只认从标题栏开始的下拉。

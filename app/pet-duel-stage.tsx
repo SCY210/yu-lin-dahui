@@ -5,7 +5,7 @@ import {battleInfo as petInfo} from '../lib/domain/pet-trial';
 import {plateName,type FightStage} from '../lib/domain/pet-battle-rules';
 import type {DuelState,DuelStep} from '../lib/domain/pet-duel-rules';
 import {PetMark} from './pet-mark';
-import {HpBar} from './pet-battle';
+import {HpBar} from './pet-hp-bar';
 import {arenaSrc,charmFacts,hitFacts,moonFacts,spiritFacts} from './pet-arena';
 import {hitMark} from '../lib/client/pet-hit';
 import {fieldAt} from '../lib/domain/pet-fields';

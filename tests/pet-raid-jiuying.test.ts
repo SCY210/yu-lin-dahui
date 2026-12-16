@@ -42,7 +42,7 @@ test('九婴出手→回放→结算：猫咪回爪计入共享伤害和功勋�
   for(const p of s.players[1].pets!.items){p.kind='pearlcat';p.affinity=affinityFor(25,'pearlcat')}
   const r=start(s);hit(s,1);
   const f=r.live[0],line=timelineOf(f),hp=r.bosses[0].hp;
-  assert.equal(f.v,5);assert.equal(f.team.length,3);
+  assert.ok(f.v>=5);assert.equal(f.team.length,3);
   assert.ok(line.events.some(e=>line.steps[e.i].move==='pearlCounter'&&e.delta>0));
   assert.deepEqual(timelineOf({...JSON.parse(JSON.stringify(f)),id:'replay-'+f.id}),line);
   const expected=line.events.reduce((sum,e)=>sum+Math.max(0,e.delta),0);

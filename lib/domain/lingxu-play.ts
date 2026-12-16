@@ -1,8 +1,9 @@
 /** 灵墟寻宝 (docs/LINGXU.md) 在服务器上的那一半：生成棋盘、掷骰子、翻格子、发灵兽币和道具。骰子点数、事件和奖励都由
  * 服务器的随机数决定，页面只播结果，所以改页面刷不到东西。每位球友一条私有记录（D1 表 pet_lingxu，drizzle/0023），
  * 和灵兽币流水、灵宠道具在同一个事务里保存（app/api/pet-lingxu/route.ts）。 */
-import {fight,battleRulesVersion,battlePotions,seededRandom} from './pet-battle-rules';
-import {botFoe} from './pet-bots';
+import {battleRulesVersion,battlePotions,seededRandom} from './pet-battle-rules';
+import {teamFight} from './pet-team-battle';
+import {lingxuBeastCoins,lingxuEncounter} from './lingxu-beasts';
 import {cupFighter} from './pet-cup';
 import {activeCapture} from './pet-capture-rules';
 import {fightStage} from './pet-health';
@@ -11,7 +12,7 @@ import {petSlots} from './pet-storage';
 import {grantEgg,holding} from './pets';
 import {appendPetLedger,petCoinBalance} from './treasure-ledger';
 import {fail,type Player,type State} from './types';
-import {lingxuEnd,lingxuRulesOf,lingxuSize,regionOf,tileInfo,type LingxuEvent,type LingxuFight,type LingxuRecord,type LingxuRules,type LingxuStatus,type MerchantOffer,type TileKind} from './lingxu';
+import {lingxuEnd,lingxuRegions,lingxuRulesOf,lingxuSize,regionOf,tileInfo,type LingxuEvent,type LingxuFight,type LingxuRecord,type LingxuRules,type LingxuStatus,type MerchantOffer,type TileKind} from './lingxu';
 
 const weights:[TileKind,number][]=[['chest',25],['herb',15],['beast',15],['portal',8],['trap',8],['fortune',7],['merchant',7],['empty',15]];
 const total=weights.reduce((n,[,w])=>n+w,0);
@@ -71,15 +72,16 @@ function giveItem(p:Player,item:NonNullable<Grant['item']>){
  else h.potions={...h.potions,[item]:(h.potions?.[item]??0)+1};
 }
 
-/** 妖兽拦路：带去的灵宠满血和一只妖兽打一场，按斗法的算法。妖兽是斗法人机的傀儡，这一段越深越强。 */
-function beastFight(s:State,pet:PetRecord|undefined,tier:'easy'|'normal'|'hard',random:Random):LingxuFight|null{
+/** 妖兽拦路（2026-12-16 宗主改成真的开打、有画面）：带去的灵宠满血，和这一段的一只大妖或一群三只小妖按团体斗法打一场
+ * （lib/domain/lingxu-beasts.ts）。不扣真实气血。存下双方阵容和种子，页面用同一个 teamFight 再打一次来播。 */
+function beastFight(s:State,pet:PetRecord|undefined,region:number,random:Random):LingxuFight|null{
  if(!pet)return null;
  const mine=cupFighter(s,pet);if(!mine)return null;
- const foe=botFoe(newSeed(random),tier,{stage:mine.stage,level:mine.level},s.settings.petStudio);
- const r=fight(mine,foe,newSeed(random),battleRulesVersion);
- return {won:r.winner===0,rounds:r.rounds,mine:{kind:mine.kind,stage:mine.stage,name:mine.name??petName(pet),level:mine.level},foe:{kind:foe.kind,stage:foe.stage,name:foe.name??'妖兽',level:foe.level}};
+ const foes=lingxuEncounter(newSeed(random),region,{stage:mine.stage,level:mine.level},s.settings.petStudio),seed=newSeed(random);
+ const st=teamFight([mine],foes,seed,battleRulesVersion),face=(f:typeof mine)=>({kind:f.kind,stage:f.stage,name:f.name||petName(pet),level:f.level});
+ const rounds=Math.max(1,Math.ceil(st.steps.filter(x=>x.kind==='skill').length/2)),downed=st.sides[1].pets.filter(p=>p.hp<=0).length;
+ return {won:st.end?.winner===0,rounds,mine:face(mine),foe:face(foes[0]),foes:foes.map(face),downed,replay:{seed,v:battleRulesVersion,mine,foes}};
 }
-
 /** 翻开一格：返回这格的说明和要发的东西（棋子的去向由调用方处理传送阵和陷阱）。 */
 function resolve(s:State,p:Player,rec:LingxuRecord,tile:number,kind:TileKind,random:Random,now:number):{text:string;grant:Grant;fight?:LingxuFight;offer?:MerchantOffer;move?:number}{
  const region=regionOf(tile),m=region.mult;
@@ -95,11 +97,12 @@ function resolve(s:State,p:Player,rec:LingxuRecord,tile:number,kind:TileKind,ran
    return {text:'游方商人摆开货摊：半价卖一样东西。',grant:{},offer};
   }
   case 'beast':{
-   const f=beastFight(s,chosenPet(p,rec,now),region.tier,random);
+   const f=beastFight(s,chosenPet(p,rec,now),lingxuRegions.indexOf(region),random);
    if(!f)return {text:'妖兽打量了你一眼，见你没带灵宠，转身走了。',grant:{}};
-   if(!f.won)return {text:`${f.mine.name}和妖兽「${f.foe.name}」打了 ${f.rounds} 回合，没打过，这次白走一趟。`,grant:{},fight:f};
-   const coins=Math.round(25*m),item=random()<.2?'fruit' as const:undefined;
-   return {text:`${f.mine.name}打了 ${f.rounds} 回合赶走妖兽「${f.foe.name}」，得到 ${coins} 灵兽币${item?`和「${itemNames[item]}」`:''}。`,grant:{coins,...(item?{item}:{})},fight:f};
+   const pack=(f.foes?.length??1)>1,who=pack?`一群妖兽「${f.foes!.map(x=>x.name).join('、')}」`:`妖兽「${f.foe.name}」`;
+   if(!f.won)return {text:`${f.mine.name}和${who}打了 ${f.rounds} 回合，${pack&&f.downed?`打倒 ${f.downed} 只后没撑住`:'没打过'}，这次白走一趟。`,grant:{},fight:f};
+   const coins=Math.round((pack?lingxuBeastCoins.pack:lingxuBeastCoins.lone)*m),item=random()<.2?'fruit' as const:undefined;
+   return {text:`${f.mine.name}打了 ${f.rounds} 回合${pack?'，把':'赶走'}${who}${pack?'全部打倒':''}，得到 ${coins} 灵兽币${item?`和「${itemNames[item]}」`:''}。`,grant:{coins,...(item?{item}:{})},fight:f};
   }
   case 'end':{
    const coins=between(random,60,120),x=random();
@@ -122,7 +125,9 @@ function apply(s:State,p:Player,actor:string,grant:Grant,ev:LingxuEvent,now:numb
  if(grant.dice){rec={...rec,dice:Math.min(99,rec.dice+grant.dice)};ev.dice=grant.dice}
  return {...rec,total:{...rec.total,coins:rec.total.coins+(coins>0?coins:0)}};
 }
-const logged=(rec:LingxuRecord,ev:LingxuEvent)=>({...rec,log:[ev,...rec.log].slice(0,logKeep)});
+/** 新的一条放最前；旧记录里的战斗回放数据去掉，只留结果（每条回放一两 KB，不能 20 条都存着） */
+const slim=(e:LingxuEvent):LingxuEvent=>{if(!e.fight?.replay)return e;const {replay:_drop,...fight}=e.fight;void _drop;return {...e,fight}};
+const logged=(rec:LingxuRecord,ev:LingxuEvent)=>({...rec,log:[ev,...rec.log.map(slim)].slice(0,logKeep)});
 
 /** 掷一次寻灵骰。requestId 当这一掷的编号：同一个请求重发不会再掷（调用方先查 log）。 */
 export function lingxuRoll(s:State,p:Player,actor:string,rec:LingxuRecord,requestId:string,now:number,random:Random):{rec:LingxuRecord;ev:LingxuEvent}{

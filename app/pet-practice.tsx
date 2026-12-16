@@ -145,6 +145,8 @@ export default function PetPractice(props:Props){
  const [size,setSize]=useState<PracticeSize>(props.preset?.size??1),[slot,setSlot]=useState<Slot>({side:1,index:0});
  const [auto,setAuto]=useState(false),[match,setMatch]=useState<Match|null>(null),[fieldChoice,setFieldChoice]=useState<FieldId|'random'>('random');
  const [swap,setSwap]=useState<SkillId|null>(null);
+ // 竖屏手机一屏布局（app/pet-compact.css）：配置一次看一组；其他排版里这排按钮不显示，内容照旧全部列出。
+ const [seg,setSeg]=useState<'pet'|'moves'|'setup'>('pet');
  const [pending,setPending]=useState(false),[error,setError]=useState('');
  const [receipt,setReceipt]=useState({fullAt:0,skew:0});
  const lock=useRef(false);
@@ -205,11 +207,13 @@ export default function PetPractice(props:Props){
  };
  const gate=<PracticeGate key={fullAt} fullAt={fullAt} skew={receipt.skew} pending={pending} error={error}
   disabled={props.busy||(!match&&(!!invalid||!!swap))} begin={start} label={match?'再练一局':'开始练习 · '+size+'v'+size}/>;
- return <section className="practice" aria-label="练习配置">
+ return <section className="practice" aria-label="练习配置" data-seg={seg}>
   <div className="practice-heading"><b>演武场</b><span>满血开局 · 不耗出征次数</span></div>
   <p className="pet-note">每 {practiceMinutes} 分钟恢复 1 次，最多攒 {practiceCap} 次。开局或再练各用 1 次，三种规模共用。</p>
   {props.preset&&<div className="practice-from-report" role="note"><b>已从战报带入阵容</b><p>双方满血，使用当前演武规则；可先改一招，再自行出招。这不是重放原战斗。</p>
   {props.preset.notes.map(note=><p key={note}>{note}</p>)}</div>}
+  <div className="pet-mode pb-parts practice-segs" role="group" aria-label="练习配置分组">{([['pet','灵宠'],['moves','招式'],['setup','出招 · 场地']] as const).map(([k,name])=>
+   <button type="button" key={k} aria-pressed={seg===k} onClick={()=>setSeg(k)}>{name}{k==='moves'&&!!invalid&&<em className="pet-tab-news" aria-label="有灵宠待配招">!</em>}</button>)}</div>
   <div className="practice-size" role="group" aria-label="练习人数">{sizes.map(n=>
    <button type="button" key={n} aria-pressed={size===n} onClick={()=>{setSize(n);select({side,index:Math.min(index,n-1)})}}>{n}v{n}</button>)}</div>
   <div className="practice-lineups">
@@ -227,7 +231,7 @@ export default function PetPractice(props:Props){
   <SpeedHelp/>
   <p className="pet-note">点上方灵宠换人或配招。{size>1?'按编号上场，场上各一只，战斗中能换宠。':'双方都能选未拥有的灵宠。在「山海试用」里可看八兽造型、试三灵新招。'}</p>
   <div className="practice-editor" data-side={side}>
-   <div className="practice-heading"><b>{slotName(slot)}<RarityBadge kind={pet.kind}/></b>
+   <div className="practice-heading practice-slot"><b>{slotName(slot)}<RarityBadge kind={pet.kind}/></b>
     {index>0&&<button type="button" className="ghost" onClick={promote}>调到首位</button>}
     <span>{battleElementLabel(pet.kind,battleRulesVersion,pet.practiceMyth)} · 气血 {petMaxHp(pet.kind,pet.stage,pet.level)}</span></div>
    <label>选择灵宠<select aria-label={slotName(slot)+'选择灵宠'} value={pet.practiceMyth?'trial/'+pet.kind:pet.kind} onChange={e=>pickKind(e.target.value)}>
@@ -274,9 +278,9 @@ export default function PetPractice(props:Props){
      <small>{modelOpen?'拖动旋转，切换形态看成长':'只看造型不消耗练习次数'}</small></div>
     {modelOpen&&!match&&<TrialStage key={pet.kind} pet={pet}/>}
    </div>}
-   <div className="practice-heading"><b>携带技能 · {pet.moves.length}/{Math.min(options.length,loadoutSize)}</b>
+   <div className="practice-heading practice-moves"><b>携带技能 · {pet.moves.length}/{Math.min(options.length,loadoutSize)}</b>
     <button className="ghost" type="button" onClick={()=>update({...pet,moves:practiceSkills(pet).map(s=>s.id)})}>重置配招</button></div>
-   <p className="pet-note">{arts?'点招式即可替换或卸下，秘术最多 '+arts+' 招。':'幼崽只能用两招本命技能。'}</p>
+   <p className="pet-note practice-moves-note">{arts?'点招式即可替换或卸下，秘术最多 '+arts+' 招。':'幼崽只能用两招本命技能。'}</p>
    {arts>0&&<details className="practice-scroll-guide">
     <summary>九卷秘术 · 怎么挡伤、削弱回响？</summary>
     <p>{scrollGuardHelp}</p>
@@ -316,7 +320,7 @@ export default function PetPractice(props:Props){
    <option value="random">随机（开打才揭晓）</option>{fieldIds.map(id=><option key={id} value={id}>{fields[id].name}</option>)}</select>
    {fieldChoice!=='random'&&<small>{fields[fieldChoice].note}</small>}</label>
   <p className="pet-note">对手自动出招，使用约战规则。练习不计战绩，不扣气血、灵兽币或道具，配招只在这里生效。</p>
-  {invalid&&<button className="practice-alert" type="button" onClick={()=>select(invalid)}>{slotName(invalid)} · {invalid.error}</button>}
+  {invalid&&<button className="practice-alert" type="button" onClick={()=>{select(invalid);setSeg('moves')}}>{slotName(invalid)} · {invalid.error}</button>}
   {match?<PracticeMatch key={match.seed} match={match} close={()=>{if(!lock.current){setError('');setMatch(null)}}} again={gate}/>:gate}
  </section>;
 }

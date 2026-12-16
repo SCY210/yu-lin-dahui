@@ -21,6 +21,11 @@ try{
  await fire('touchstart',[0]);await fire('touchmove',[180]);window.scrollY=5;await fire('touchmove',[185]);await fire('touchend',[]);assert.equal(refreshed,0);window.scrollY=0;
  await fire('touchstart',[0]);await fire('touchmove',[100]);await fire('touchend',[]);assert.equal(refreshed,0);
  await fire('touchstart',[0]);await fire('touchmove',[180]);await fire('touchend',[]);assert.equal(refreshed,1);await fire('touchend',[]);assert.equal(refreshed,1);
+ // 灵宠园（2026-12-16）：一屏布局里只有从标题栏开始往下拉才刷新，划内容区不刷新
+ await act(()=>ui.unmount());await act(async()=>{ui=renderer.create(React.createElement(Pull,{onRefresh:()=>refreshed++,from:'.club-header'}))});
+ const header={closest:s=>s==='.club-header'?{}:null},board={closest:()=>null};
+ await fire('touchstart',[300],board);await fire('touchmove',[480]);await fire('touchend',[]);assert.equal(refreshed,1,'a swipe on the garden content does not refresh');
+ await fire('touchstart',[20],header);await fire('touchmove',[200]);await fire('touchend',[]);assert.equal(refreshed,2,'pulling from the header still refreshes');
  await act(()=>ui.unmount());ui=null;assert.equal(handlers.size,0);standalone=false;await act(async()=>{ui=renderer.create(React.createElement(Pull,{onRefresh:()=>refreshed++}))});assert.equal(handlers.size,0);assert.equal(ui.toJSON(),null);
- console.log('PASS pull refresh UI: cancel, multitouch, empty touches, dialogs, editable targets, page scroll, short pulls, one valid refresh, cleanup and ordinary-browser exclusion');
+ console.log('PASS pull refresh UI: cancel, multitouch, empty touches, dialogs, editable targets, page scroll, short pulls, one valid refresh, garden pulls only from the header, cleanup and ordinary-browser exclusion');
 }finally{if(ui)await act(()=>ui.unmount());Object.assign(globalThis,{Element:original.Element,window:original.window,document:original.document,matchMedia:original.matchMedia,IS_REACT_ACT_ENVIRONMENT:original.act})}

@@ -2,6 +2,7 @@
  * 落在哪格才翻开那格的事件。骰子每天按马德里日期送，也能用灵兽币买。这里只放页面和服务器共用的名字、规则和视图类型，
  * 不引用斗法等大模块；掷骰子、生成棋盘和发奖在 lib/domain/lingxu-play.ts，只在服务器上跑。 */
 import {z} from 'zod';
+import type {DuelFighter} from './pet-duel-rules';
 
 export const lingxuSize=36;
 export const lingxuEnd=lingxuSize-1;
@@ -10,7 +11,7 @@ export const tileInfo:Record<TileKind,{name:string;seal:string;hint:string}>={
  start:{name:'山门',seal:'门',hint:'每一轮从这里出发。'},
  chest:{name:'宝箱',seal:'宝',hint:'打开就有灵兽币，越往深处越多。'},
  herb:{name:'灵草仙果',seal:'草',hint:'采到灵果或丹药，直接放进灵宠园。'},
- beast:{name:'妖兽拦路',seal:'妖',hint:'带去的灵宠和妖兽按斗法规则打一场，满血上阵，不扣真实气血。赢了有灵兽币。'},
+ beast:{name:'妖兽拦路',seal:'妖',hint:'有时是一只大妖，有时是一群三只小妖轮流上。带去的灵宠满血上阵，在擂台上按斗法规则打，不扣真实气血。赢了有灵兽币，三只的多给一些。'},
  portal:{name:'传送阵',seal:'阵',hint:'往前送 2–4 格，落点只翻开，不再触发。'},
  trap:{name:'陷阱',seal:'陷',hint:'往回退 2–3 格，落点只翻开，不再触发。'},
  fortune:{name:'机缘',seal:'缘',hint:'白得 1 个寻灵骰。'},
@@ -35,7 +36,10 @@ export const lingxuRulesOf=(s:{settings:{lingxu?:LingxuRules}}):LingxuRules=>s.s
 /** 游方商人卖的东西：寻灵骰、灵果或回春丹，都是半价 */
 export type MerchantOffer={kind:'dice'|'fruit'|'heal';price:number;tile:number};
 export const offerName={dice:'寻灵骰',fruit:'灵果',heal:'回春丹'} as const;
-export type LingxuFight={won:boolean;rounds:number;mine:{kind:string;stage:string;name:string;level:number};foe:{kind:string;stage:string;name:string;level:number}};
+type FightFace={kind:string;stage:string;name:string;level:number};
+/** 妖兽拦路的一场：foe 是第一只（旧记录只有它）；2026-12-16 起 foes 是这次遇到的一只或三只，replay 是播画面用的双方阵容和种子，
+ * 页面用团体斗法（teamFight）再打一次。replay 只留在最新一条记录上，旧的只剩结果，记录不会越存越大。 */
+export type LingxuFight={won:boolean;rounds:number;mine:FightFace;foe:FightFace;foes?:FightFace[];downed?:number;replay?:{seed:number;v:number;mine:DuelFighter;foes:DuelFighter[]}};
 /** 一次掷骰子（或一次买卖）的结果，页面按它播动画 */
 export type LingxuEvent={id:string;at:number;round:number;roll?:number;from:number;/** 棋子一格格走过的格子；jump 起是传送阵或陷阱挪的 */path:number[];jump?:number;to:number;kind:TileKind;text:string;
  coins?:number;item?:string;dice?:number;egg?:string;fight?:LingxuFight;offer?:MerchantOffer;bought?:string};

@@ -8,7 +8,7 @@ import {scrollTrial,isScroll,nineArtsSince,legacyTrialScroll,castScroll,intercep
 import {stanceSince,stanceBegin,stanceOpen,stanceStrike,stanceClose,stanceTaken,stanceBurn,leaveStanceField} from './pet-stances';
 import {isTrialKind,type BattleKind as PetKind} from './pet-trial';
 import {pvpInitiativeSince} from './pet-initiative';
-import {seededRandom,mirrorReturn,carriesScroll,bindPracticeScrolls,artKindFactor,arceusOpeningSince,openingArceusPlate,strikeSteps,pvpInitiative,pvpInitiativeRoll,arceusRenewalAttack,finishArceusRenewal,baizeIgnoresElementWeakness,awakenArceusPlate,battleElementSteps,finishJudgment,plateJudgment,plateBurst,plateWard,guardWithPlate,stageRank,type StrikeOptions,afterWards,baseMissChance,ruleFor,castDesigned,originalRecovery,rebirthFor,designedPower,gradeAdvantage,gradeSave,critRule,foxPhantomMove,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltRule,consumeHitCharge,finishCrouch,shellTurns,bookBurst,atlasBonus,atlasPierce,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type BattleHit,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,clearStopSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementEdge,elementSteps,combatElements,strikeElements} from './pet-battle-rules';
+import {bossShare,seededRandom,mirrorReturn,carriesScroll,bindPracticeScrolls,artKindFactor,arceusOpeningSince,openingArceusPlate,strikeSteps,pvpInitiative,pvpInitiativeRoll,arceusRenewalAttack,finishArceusRenewal,baizeIgnoresElementWeakness,awakenArceusPlate,battleElementSteps,finishJudgment,plateJudgment,plateBurst,plateWard,guardWithPlate,stageRank,type StrikeOptions,afterWards,baseMissChance,ruleFor,castDesigned,originalRecovery,rebirthFor,designedPower,gradeAdvantage,gradeSave,critRule,foxPhantomMove,charmTakes,charmNote,foxBurst,foxAfter,foxCharm,isFeiyue,applyBudong,wilts,wiltRule,consumeHitCharge,finishCrouch,shellTurns,bookBurst,atlasBonus,atlasPierce,breaksAtlas,finishAtlas,usableMoves,hasPuniSeal,puniFirst,puniEnter,puniPreventHit,puniDamaged,puniPurify,puniRewind,puniTurnEnd,puniPassives,type BattleHit,type PuniEvent,canRebirth,baizeRise,isBaize,baizeMightOf,moveBase,liftFactor,puniSealEffect,skillEffectId,bodyOf,clearOpenSince,clearStopSince,defenseScale,clearHeal,rebirthNote,supportMove,artPower,battleRulesVersion,turnsClear,hitsOf,isArt,movesOf,side,skillDamageFactor,skillLevelOf,type Fighter,type FightStage,type Side,type Skill,type SkillId,edgeFactor,elementEdge,elementSteps,combatElements,strikeElements} from './pet-battle-rules';
 import {castFeifei,finishWorry,isFeifeiMove,storeWorry} from './pet-feifei';
 import {castXiongshui,isXiongshuiMove,xiongshuiAfter,xiongshuiAttack,xiongshuiDefense,xiongshuiDodged,xiongshuiHealTax,xiongshuiLeave,xiongshuiPin,xiongshuiShot,xiongshuiSince,xiongshuiStart,xiongshuiTaken,xiongshuiUnload} from './pet-xiongshui';
 import {castMyth,isMythMove,mythAfter,mythBegin,mythDefense,observeMyth} from './pet-myths';
@@ -34,7 +34,8 @@ export type DuelFighter=Fighter&{petId:string;name:string;affinity?:number;
  /** 玄冰封冰封的几率，盖过秘术等级算的（首领战小雪，pet-raid-rules.ts raidBossKit） */iceOdds?:number};
 export type PetState=ScrollSide&{petId:string;name:string;/** came in and has not moved yet */fresh:boolean;/** its last attack missed */missed:boolean;
  /** 首领战 v5：由本场引擎只给玩家珍珠灵猫设置，战报中的原始灵宠不写入。 */raidCatDamage?:number;
- /** 首领战：首领这一招对它最多还能打掉多少气血（pet-raid-rules.ts raidSurvive），只在首领出招时有 */capLeft?:number};
+ /** 首领战：首领这一招对它最多还能打掉多少气血（pet-raid-rules.ts raidSurvive），只在首领出招时有 */capLeft?:number;
+ /** 首领抗性（v76）：这一场已经按气血上限扣掉的（bossShareCap） */shareTaken?:number};
 export type DuelSide={playerId:string;pets:PetState[];active:number;moves:number};
 export type DuelHit=BattleHit&{/** 首领战 v5：这一段命中猫时实际存下的逆潮珠。 */pearlStored?:number};
 export type DuelStep={plate?:Side['plate'];n:number;by:0|1;pet:number;kind:'skill'|'passive'|'switch'|'replace'|'skip'|'burn'|'forfeit';move?:SkillId;name?:string;
@@ -107,6 +108,15 @@ export function timeoutMove(st:DuelState,i:0|1):DuelMove{
 export const duelWaitingFor=(st:DuelState):0|1|undefined=>st.end?undefined:st.replace??st.turn;
 
 function finish(st:DuelState,end:DuelEnd){st.end=end}
+const raidBoss=(p:PetState)=>p.petId==='boss'||typeof p.f.bulk==='number'&&p.f.bulk>1;
+/** 首领抗性（v76）：按气血上限扣的伤害打首领，一场合计最多是这一场直接伤害的 bossShare.ratio。直接伤害 = 开场气血 − 现在气血 − 已经这样扣掉的。
+ * 不是首领战、不是首领、旧版本照原样。 */
+export function bossShareCap(st:Pick<DuelState,'raid'|'bv'>,p:PetState,raw:number){
+ if(!st.raid||st.bv<bossShare.since||!raidBoss(p)||raw<=0)return raw;
+ const taken=p.shareTaken??0,start=Math.max(0,Math.min(p.f.max,Math.round(p.f.hp))),direct=Math.max(0,start-p.hp-taken);
+ const n=Math.max(0,Math.min(raw,Math.floor(direct*bossShare.ratio)-taken));
+ p.shareTaken=taken+n;return n;
+}
 const fieldOf=(st:DuelState)=>st.raid?'plain':fieldAt(st.field,st.bv);
 /** 场地的环境效果（v72）：这一方自己出完一招以后，按它出过几招算「回合」，只作用在它场上的灵宠。 */
 function fieldTurn(st:DuelState,i:0|1){
@@ -216,7 +226,7 @@ export function applyDuelMove(st:DuelState,i:0|1,move:DuelMove,raidReply?:RaidRe
    if(p.weak)p.weak--;if(p.wilt)p.wilt--;
    if(p.burn&&p.clear)p.burn--;
    else if(p.burn&&p.hp>0){
-    const base=Math.max(1,Math.round(bodyOf(p.f)*0.05*fieldBurn(fieldOf(st)))),burn=st.bv>=stanceSince&&!st.raid?stanceBurn(p,base):base;p.hp=Math.max(0,p.hp-burn);p.burn--;
+    const base=Math.max(1,Math.round(bodyOf(p.f)*0.05*fieldBurn(fieldOf(st)))),burn=bossShareCap(st,p,st.bv>=stanceSince&&!st.raid?stanceBurn(p,base):base);p.hp=Math.max(0,p.hp-burn);p.burn--;
     const step:DuelStep={n:st.steps.length,by:i,pet:me.active,kind:'burn',name:p.burnBy==='coil'?'中毒':'灼烧',burn,...snapshot(st)};
     fall(st,i,step);Object.assign(step,snapshot(st));st.steps.push(step);
     if(p.hp<=0)fallen(st,i);
@@ -252,7 +262,7 @@ export function forfeitDuel(st:DuelState,i:0|1,reason:'forfeit'|'left'){
 /** 只看当前主动行动的攻击段，不重复施放、不额外推进冷却，不读取下一手。 */
 function resolveScroll(st:DuelState,i:0|1,from:number){
  const j=1-i as 0|1,p=activeOf(st,i),other=activeOf(st,j);
- const recoil=takeRecoil(other);
+ const recoil=bossShareCap(st,p,takeRecoil(other));
  if(recoil&&p.hp>0){
   p.hp=Math.max(0,p.hp-recoil);
   const back:DuelStep={n:st.steps.length,by:j,pet:st.sides[j].active,kind:'passive',move:'stanceRecoil',name:'反震甲·反震',hits:[{damage:recoil}],...snapshot(st)};
@@ -428,7 +438,7 @@ function act(st:DuelState,i:0|1,move:Skill,raidReply?:RaidReply){
   if(!chain?.stopped)originalRecovery(me,foe,move.id,lv,v,rule,art,hpBefore,hits,step);
  }
  if(stance)stanceClose(me,foe,stance,hits,step);
- if(v>=xiongshuiSince){xiongshuiHealTax(me,foe,step);xiongshuiAfter(me,foe,hits,step)}
+ if(v>=xiongshuiSince){xiongshuiHealTax(me,foe,step);xiongshuiAfter(me,foe,hits,step,raw=>bossShareCap(st,foe,raw))}
  mythAfter(me,move.id,hits,!!stance?.counter,step);
  if(hits.length){step.hits=hits;me.missed=!hits.every(h=>!h.miss)}
  if(chain?.stopped){finishCrouch(me,crouched,chain.stopped);return}
