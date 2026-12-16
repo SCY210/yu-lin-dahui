@@ -158,7 +158,7 @@ test('灵兽世界 挖宝 is minesweeper: the first dig is safe and opens an are
    const opened=digOpen(cells,[first],info);
    assert.equal(opened.hit,-1);
    const open=opened.cells.filter(c=>c.open).length;
-   assert.ok(open>=digFirstOpen(level),level+' first dig opens '+open+' cells');
+   assert.ok(open>=digFirstOpen(level)[0]&&open<=digFirstOpen(level)[1],level+' first dig opens '+open+' cells: an area, never most of the board');
    // the cascade stops at numbers: every open zero has all its neighbours open, no cave-in is open
    opened.cells.forEach((c,i)=>{if(c.open&&c.near===0)for(const k of digAround(i,info))assert.ok(opened.cells[k].open)});
    assert.ok(opened.cells.every(c=>!(c.open&&c.trap)));

@@ -12,13 +12,13 @@ export function digAround(i:number,{cols,rows}:DigSize):number[]{
  return out;
 }
 /** 第一下挖了 first 之后才埋塌方和宝物：first 和它周围不埋塌方；宝物埋在没有塌方的格子下。
- * 第一下要挖开一大片：摆几次，取第一下挖开最多的那一盘（够 digFirstOpen 格就不再摆） */
-export const digFirstOpen=(level:DigLevel)=>Math.round(digLevels[level].cols*digLevels[level].rows*.16);
+ * 第一下要挖开一片，但不能一下就挖完：摆几次，第一下挖开的格数落在 digFirstOpen 的范围里就用这一盘，都不在就用最接近的 */
+export const digFirstOpen=(level:DigLevel):[number,number]=>{const n=digLevels[level].cols*digLevels[level].rows;return [Math.round(n*.16),Math.round(n*.36)]};
 export function digDeal(level:DigLevel,first:number,random:()=>number):DigCell[]{
- let best:DigCell[]|null=null,most=-1;
- for(let n=0;n<30&&most<digFirstOpen(level);n++){
-  const cells=digDealOnce(level,first,random),opened=digOpen(cells,[first],digLevels[level]).cells.filter(c=>c.open).length;
-  if(opened>most){most=opened;best=cells}
+ const [low,high]=digFirstOpen(level);let best:DigCell[]|null=null,off=Infinity;
+ for(let n=0;n<40&&off>0;n++){
+  const cells=digDealOnce(level,first,random),opened=digOpen(cells,[first],digLevels[level]).cells.filter(c=>c.open).length,miss=opened<low?low-opened:opened>high?opened-high:0;
+  if(miss<off){off=miss;best=cells}
  }
  return best!;
 }

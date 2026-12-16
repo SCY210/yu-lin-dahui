@@ -110,15 +110,15 @@ try{
  assert.ok(button('退出')&&button('挖开'),'the game has its own bar');
  // the first dig is safe and opens an area with the numbers round it
  await act(async()=>{cells()[40].props.onClick()});
- const opened=()=>cells().filter(c=>is(c,'open')).length;
- assert.ok(opened()>=15,'the first dig opens '+opened()+' cells');assert.ok(!cells().some(c=>is(c,'trap')));
+ const dug=()=>cells().filter(c=>is(c,'open')).length;
+ assert.ok(dug()>=15&&dug()<=35,'the first dig opens '+dug()+' cells');assert.ok(!cells().some(c=>is(c,'trap')));
  assert.ok(cells().some(c=>is(c,'open')&&/^[1-8]$/.test(text(c))),'numbers at the edge of the opening');
  // flags: 插旗 mode, the right button, and a long press all plant one; a flagged cell is not dug
  const shut=()=>cells().findIndex(c=>!is(c,'open')&&!is(c,'flag'));
  const a=shut();await tap('挖开');assert.ok(button('插旗').props['aria-pressed']);
  await act(async()=>{cells()[a].props.onClick()});assert.ok(is(cells()[a],'flag'));assert.ok(page().includes('17'),'18 cave-ins less one flag');
  await tap('插旗');
- const was=opened();await act(async()=>{cells()[a].props.onClick()});assert.equal(opened(),was,'a tap on a flag does nothing');
+ const was=dug();await act(async()=>{cells()[a].props.onClick()});assert.equal(dug(),was,'a tap on a flag does nothing');
  const b=shut();await act(async()=>{cells()[b].props.onContextMenu({preventDefault(){}})});assert.ok(is(cells()[b],'flag'));
  await act(async()=>{cells()[b].props.onContextMenu({preventDefault(){}})});assert.ok(!is(cells()[b],'flag'),'again takes it out');
  const c=shut();await act(async()=>{cells()[c].props.onPointerDown()});
@@ -134,7 +134,7 @@ try{
  assert.equal(games()[0].level,'deep');
  assert.ok(page().includes('深洞')&&page().includes('用时')&&page().includes('今天还剩 4 次有奖励'));
  assert.equal(games().length,1,'the score is sent once');assert.equal(games()[0].game,'dig');assert.ok(games()[0].score>=0&&games()[0].score<=9);
- assert.ok(page().includes('灵石碎片 ×1')&&button('再来一局'));
+ assert.ok(page().includes('灵石 ×1')&&page().includes('小有收获')&&button('再来一局'));
  await tap('回到世界');
  await scene({type:'pw:near',target:{kind:'site',id:'dig'}});await tap('互动：挖宝');assert.ok(!page().includes('第一次玩')&&page().includes('今天还有 4 次有奖励'));await tap('不玩了');
 

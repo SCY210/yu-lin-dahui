@@ -41,12 +41,13 @@ function DigPlay({level,sure,onDone,onQuit,onRules,sfx}:{level:DigLevel;sure:boo
  const live=useRef({start:0,press:null as ReturnType<typeof setTimeout>|null,held:false,end:null as ReturnType<typeof setTimeout>|null,done:false});
  useEffect(()=>{const s=live.current;return()=>{if(s.press)clearTimeout(s.press);if(s.end)clearTimeout(s.end)}},[]);
  // 表：从第一下开始走，结束就停
- useEffect(()=>{if(!cells||over)return;const t=setTimeout(()=>setSecs(Math.floor((clock()-live.current.start)/1000)),1000);return()=>clearTimeout(t)},[cells,over,secs]);
+ const going=!!cells&&!over;
+ useEffect(()=>{if(!going)return;const t=setInterval(()=>setSecs(Math.floor((clock()-live.current.start)/1000)),500);return()=>clearInterval(t)},[going]);
  const n=cells?digCount(cells):{gems:0,flags:0,left:info.cols*info.rows-info.traps};
  /** 清点一下再结算：一局至少这么久；全部清完的还要够 winMs */
  const finish=(board:DigCell[],how:'trap'|'win'|'stop',at=-1)=>{
   const s=live.current;if(s.done)return;s.done=true;
-  setOver({how,at});sfx(how==='trap'?'bad':'win');
+  setOver({how,at});setSecs(Math.floor((clock()-s.start)/1000));sfx(how==='trap'?'bad':'win');
   const score=digScore(level,board),need=how==='win'?info.winMs:info.minMs,wait=Math.max(how==='trap'?1500:900,need-(clock()-s.start));
   s.end=setTimeout(()=>onDone(score,clock()-s.start,level),wait);
  };

@@ -180,6 +180,7 @@
  box-shadow:inset 0 2px 0 rgba(255,255,255,.34),inset 2px 0 0 rgba(255,255,255,.12),inset 0 -3px 0 rgba(0,0,0,.3),inset -2px 0 0 rgba(0,0,0,.14)}
 .pw .pw-dig-cell:nth-child(3n+1){background:radial-gradient(circle at 70% 26%,rgba(255,255,255,.28) 0 7%,transparent 8%),linear-gradient(62deg,transparent 40%,rgba(0,0,0,.2) 41% 43%,transparent 44%),linear-gradient(160deg,#a59e93,#7f786d 52%,#676057)}
 .pw .pw-dig-cell:nth-child(5n+2){background:radial-gradient(circle at 48% 30%,rgba(255,255,255,.26) 0 9%,transparent 10%),linear-gradient(100deg,transparent 54%,rgba(0,0,0,.22) 55% 57%,transparent 58%),linear-gradient(160deg,#b8b0a2,#8f877a 52%,#70695e)}
+.pw .pw-dig-cell:disabled{opacity:1}
 .pw .pw-dig-cell:not(.open):not(:disabled):active{transform:translateY(1px);filter:brightness(.9)}
 .pw .pw-dig-cell.open{background:radial-gradient(circle at 50% 42%,#5d5348,#3a332c 78%);border-color:#2b2621;box-shadow:inset 0 3px 6px rgba(0,0,0,.6);text-shadow:0 1px 1px #000;animation:pg-open .18s ease-out}
 @keyframes pg-open{from{scale:.8;filter:brightness(1.8)}}

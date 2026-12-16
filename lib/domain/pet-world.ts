@@ -83,7 +83,7 @@ export const gameIds=Object.keys(games) as GameId[];
  * tiers 是三档的分数线（浅洞到不了最高档）；rich 越大，玄铁、月华草种子、雾谷路引越容易出；winMs 是全部清完最少要这么久。 */
 export type DigLevel='shallow'|'deep'|'secret';
 export const digLevels:Record<DigLevel,{name:string;cols:number;rows:number;traps:number;gems:number;bonus:number;minMs:number;winMs:number;tiers:[number,number,number];rich:number}>={
- shallow:{name:'浅洞',cols:8,rows:8,traps:10,gems:6,bonus:2,minMs:2000,winMs:4000,tiers:[2,5,99],rich:1},
+ shallow:{name:'浅洞',cols:8,rows:8,traps:12,gems:6,bonus:2,minMs:2000,winMs:4000,tiers:[2,5,99],rich:1},
  deep:{name:'深洞',cols:12,rows:8,traps:18,gems:9,bonus:3,minMs:3000,winMs:10000,tiers:[3,6,12],rich:1.5},
  secret:{name:'秘洞',cols:16,rows:8,traps:28,gems:12,bonus:4,minMs:4000,winMs:20000,tiers:[3,7,11],rich:2.2},
 };
