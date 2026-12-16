@@ -56,6 +56,7 @@ import {EyeCareSync,EyeCareToggle} from './eye-care';
 import {ChristmasHero} from './christmas';
 import {SpringHero} from './spring-festival';
 import {FestivalHeroes} from './festivals';
+import {clubRefreshHeader,clubReceiptHeader} from '../lib/contracts/club-parts';
 import {isClubResponse} from '../lib/client/club-response';
 import {createClubRefresh,createPendingRead,syncFailureVisible} from '../lib/client/club-refresh';
 import {requestedActivity,scopePending,validResponseScope,clubRefreshVersion,homeRefreshVersion} from '../lib/client/club-scope';
@@ -175,7 +176,7 @@ export default function ClubApp(){
  const minimumReadRevision=useRef(0),lineupFormSnapshot=useRef<Form|null>(null);
  useLayoutEffect(()=>{lineupFormSnapshot.current=form},[form]);
  const failedRefreshes=useRef(0),lastSynced=useRef(Date.now());
- const loadView=useCallback(async(options?:{full?:boolean;manual?:boolean})=>{
+ const loadView=useCallback(async(options?:{full?:boolean;manual?:boolean;saved?:Response})=>{
   if(sessionInvalidated.current||readKey!==currentReadKey.current)return;
   const request=++refreshSequence.current,snapshot=dataSnapshot.current,requestScope=options?.full?'':activityScope;
   const validator=readValidator.current?.period===period&&readValidator.current.year===year&&readValidator.current.scope===requestScope&&snapshot?.me?readValidator.current:null;
@@ -189,7 +190,8 @@ export default function ClubApp(){
    // Ask only for the parts that changed; when the answer cannot be completed exactly from the view held, read once more
    // in full without the header.
    for(let parts=true;;parts=false){
-   const r=await fetchReadWithRetry('/api/club?month='+period+'&year='+year+(requestScope?'&activity='+encodeURIComponent(requestScope):''),{cache:'no-store',headers:parts?{...(validator?{'If-None-Match':validator.etag}:{}),[clubPartsHeader]:clubPartsRequest(held)}:{}});
+   const saved=parts?options?.saved:undefined;
+   const r=saved??await fetchReadWithRetry('/api/club?month='+period+'&year='+year+(requestScope?'&activity='+encodeURIComponent(requestScope):''),{cache:'no-store',headers:parts?{...(validator?{'If-None-Match':validator.etag}:{}),[clubPartsHeader]:clubPartsRequest(held)}:{}});
    if(sessionInvalidated.current||readKey!==currentReadKey.current)return;
    if(request===refreshSequence.current&&[401,403].includes(r.status)){
     readValidator.current=null;heldParts.current=null;cacheWriter.reset();void clearClubCache();minimumReadRevision.current=0;dataSnapshot.current=null;setData(null);setForm(null);setDanger(null);setPreview(null);setBinding(false);setChangingPassword(false);setChangingUsername(false);
@@ -199,12 +201,15 @@ export default function ClubApp(){
     if(request===refreshSequence.current){failedRefreshes.current=0;lastSynced.current=Date.now();setError('')}
     return snapshot;
    }
-   const body:unknown=await r.json().catch(()=>{throw new Error('服务暂时无法响应，请稍后重试')});
+   const body:unknown=await r.json().catch(()=>{if(saved)return null;throw new Error('服务暂时无法响应，请稍后重试')});
    if(sessionInvalidated.current||readKey!==currentReadKey.current)return;
    if(!r.ok)throw new Error((body as {error?:string}|null)?.error||'暂时无法同步数据');
    const merged=mergeClubParts(body,parts?held:null),d:typeof dataSnapshot.current=merged?.data;
    // A part left out that this view does not hold, or parts completed for another account or scope.
    const heldView=held?.data as {me?:{id?:string};activityScope?:string}|undefined;
+   // 附带视图和普通读取复用相同的合并、权限范围、版本及阵容检查。不可用时只重读，不重发写入。
+   if(saved&&(!merged?.shapes||!isClubResponse(d)||!snapshot?.me||d?.me?.id!==snapshot.me.id||
+    d.period!==period||d.rankingYear!==year||!validResponseScope(d,requestScope)||readBelowRevision(d,minimumReadRevision.current)))continue;
    if(parts&&(!merged||held&&merged.shapes&&(d?.me?.id!==heldView?.me?.id||(d?.activityScope??'')!==(heldView?.activityScope??''))))continue;
    if(!merged||!isClubResponse(d))throw new Error('服务返回的资料暂不可用，请稍后重试');
    if(!validResponseScope(d,requestScope))throw new Error('活动资料已切换，请重新加载');
@@ -236,7 +241,7 @@ export default function ClubApp(){
  useLayoutEffect(()=>{
   refreshSequence.current++;readValidator.current=null;reads.reset();
  },[activityScope,period,year,reads]);
- const refresh=useCallback((options?:{full?:boolean;manual?:boolean;automatic?:boolean})=>{
+ const refresh=useCallback((options?:{full?:boolean;manual?:boolean;automatic?:boolean;saved?:Response})=>{
   if(sessionInvalidated.current||readKey!==currentReadKey.current)return Promise.resolve(undefined);
   const key=JSON.stringify([readKey,!!options?.full,dataSnapshot.current?.me?.id,minimumReadRevision.current]);
   return reads.run(key,!!options?.automatic&&!options.manual&&!options.full,()=>loadView(options));
@@ -286,8 +291,15 @@ export default function ClubApp(){
   actionInFlight.current=true;const submittedForm=form,submittedOwner=dataSnapshot.current?.me?.id;setBusy(true);
   try{
    const sameAccount=()=>pageActive.current&&!sessionInvalidated.current&&!!submittedOwner&&dataSnapshot.current?.me?.id===submittedOwner;
-   const r=await fetchWithWakeRetry('/api/club',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,payload,requestId:formWriteRequestId(submittedForm,action),revision:dataSnapshot.current?.revision,actor:submittedOwner})},{canRetry:sameAccount});
-   const d:ActionResponse=await (r.json() as Promise<ActionResponse>).catch(()=>({error:'服务暂时无法响应，请稍后重试'}));
+   const base=heldParts.current,sequence=refreshSequence.current;
+   const headers:Record<string,string>={'Content-Type':'application/json'};
+   if(submittedOwner&&base&&base.data===dataSnapshot.current&&base.period===period&&base.year===year&&base.scope===activityScope){
+    headers[clubRefreshHeader]=new URLSearchParams({month:period,year:String(year),...(activityScope?{activity:activityScope}:{})}).toString();
+    headers[clubPartsHeader]=clubPartsRequest(base);
+   }
+   const r=await fetchWithWakeRetry('/api/club',{method:'POST',headers,body:JSON.stringify({action,payload,requestId:formWriteRequestId(submittedForm,action),revision:dataSnapshot.current?.revision,actor:submittedOwner})},{canRetry:sameAccount});
+   const receipt=r.ok&&headers[clubRefreshHeader]?r.headers?.get(clubReceiptHeader):null;
+   const d:ActionResponse=receipt?JSON.parse(decodeURIComponent(receipt)):await (r.json() as Promise<ActionResponse>).catch(()=>({error:'服务暂时无法响应，请稍后重试'}));
    if(d.actorMismatch){await refresh();throw new Error(d.error)}
    if(r.status===409){
     readValidator.current=null;await refresh();
@@ -302,7 +314,11 @@ export default function ClubApp(){
    if(submittedOwner!==dataSnapshot.current?.me?.id)return d;
    if(d.preview){setPreview(d.preview);setForm((current:Form|null)=>current===submittedForm?null:current);toast.success('已生成重算预览，尚未保存');return d}
    if(typeof d.revision==='number')minimumReadRevision.current=Math.max(minimumReadRevision.current,d.revision);
-   readValidator.current=null;await refresh();
+   readValidator.current=null;
+   // 提交期间有别的刷新或页面切换时，不让旧响应盖掉新数据。
+   const useSaved=receipt&&sequence===refreshSequence.current&&base===heldParts.current&&readKey===currentReadKey.current;
+   if(receipt&&!useSaved)void r.body?.cancel().catch(()=>{});
+   await refresh(useSaved?{saved:r}:undefined);
    if(submittedOwner!==dataSnapshot.current?.me?.id)return d;
    if(action==='deleteEvent'&&navigation?.route.page==='events'&&navigation.route.eventId===payload.eventId)navigation.replaceRoute({page:'events'});
    if(close)setForm((current:Form|null)=>current===submittedForm?null:current);

@@ -4,6 +4,7 @@ import { readJsonBody } from '../../../lib/request-body';
 import { getAppUser } from '../../../lib/auth';
 import { clubReadContext, clubNotModified, clubFullRead, isClubExport } from '../../../lib/club-read';
 import { readViaClubReader, writeViaClubReader } from '../../../lib/club-reader';
+import { clubReceiptHeader } from '../../../lib/contracts/club-parts';
 import { clubWrite } from '../../../lib/club-write';
 import { z } from 'zod';
 export const dynamic = 'force-dynamic';
@@ -48,7 +49,18 @@ export async function POST(req: Request) {
         if (body.actor !== undefined && body.actor !== user.userId)
             return response({ error: '登录账号已切换，本次操作未保存。请确认当前账号后再操作', actorMismatch: true }, 409);
         // 写入转交（2026-12-12）：登录、限流和请求体检查留在 Worker；保存交给常驻的 ClubReader（宗门数据一直是解码好的），失败时 Worker 自己写
-        return (await writeViaClubReader(user, body, req.url)) ?? await clubWrite(user, body, req.url);
+        const result = await writeViaClubReader(user, body, req);
+        if (!result) return await clubWrite(user, body, req.url);
+        const receipt = result.headers.get(clubReceiptHeader);
+        if (receipt) {
+            // 与写后独立 GET 一样再次核实会话。会话失效或复核失败只能交付写入回执，不能重做写入。
+            const current = await getAppUser().catch(() => null);
+            if (!current || current.userId !== user.userId || current.method !== user.method || current.username !== user.username) {
+                await result.body?.cancel().catch(() => {});
+                return response(JSON.parse(decodeURIComponent(receipt)));
+            }
+        }
+        return result;
     }
     catch (e) {
         return error(e);

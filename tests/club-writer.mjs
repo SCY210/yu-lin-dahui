@@ -11,7 +11,7 @@ import {pathToFileURL} from 'node:url';
 import {sqliteD1} from './helpers/sqlite-d1.mjs';
 mkdirSync('.test-output',{recursive:true});
 const fixture=globalThis.__clubWriter={env:{CF_VERSION_METADATA:{id:'test-build',timestamp:''}},user:null};
-await build({stdin:{contents:`export {GET,POST} from './app/api/club/route';export {ClubReader} from './lib/club-reader-object';export {save,load,readClubSnapshot} from './lib/store';export {clearSharedClubStates,loadClubStateForWrite} from './lib/club-maintenance';export {clearSharedClubValues,freezeSharedArrays} from './lib/club-view-shared';export {club} from './tests/helpers/performance-fixture';export {emptyState,month} from './lib/domain/types';export {affinityFor} from './lib/domain/pet-catalog';export {appendTreasureLedger} from './lib/domain/treasure-ledger';`,resolveDir:process.cwd(),loader:'ts'},
+await build({stdin:{contents:`export {mergeClubParts,clubPartsRequest} from './lib/client/club-parts';export {GET,POST} from './app/api/club/route';export {ClubReader} from './lib/club-reader-object';export {save,load,readClubSnapshot} from './lib/store';export {clearSharedClubStates,loadClubStateForWrite} from './lib/club-maintenance';export {clearSharedClubValues,freezeSharedArrays} from './lib/club-view-shared';export {club} from './tests/helpers/performance-fixture';export {emptyState,month} from './lib/domain/types';export {affinityFor} from './lib/domain/pet-catalog';export {appendTreasureLedger} from './lib/domain/treasure-ledger';`,resolveDir:process.cwd(),loader:'ts'},
  bundle:true,platform:'node',format:'esm',outfile:'.test-output/club-writer.mjs',alias:{'@':resolve('.')},external:['react','react-dom'],logLevel:'error',plugins:[{name:'f',setup(b){
  b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'fixture'}));
  b.onResolve({filter:/(?:^|\/)auth$/},()=>({path:'auth',namespace:'fixture'}));
@@ -191,5 +191,58 @@ try{
  const reader=new api.ClubReader({},fixture.env),user=encodeURIComponent(JSON.stringify(asUser(member)));
  assert.equal((await reader.fetch(new Request(origin+'/api/club',{headers:{'X-Club-Reader-Kind':'write','X-Club-Reader-User':user}}))).status,400);
  assert.equal((await reader.fetch(new Request(origin+'/api/club',{method:'POST',body:'{}',headers:{'X-Club-Reader-Kind':'write'}}))).status,400);
+ // 一次提交取回同一账号、同一页面的增量视图。核对浏览器合并结果、权限及下一次条件读取。
+ const month=api.month(now),year=month.slice(0,4),scope='month='+month+'&year='+year;
+ fixture.user=asUser(member);
+ const getPage=async(query,headers={})=>api.GET(new Request(origin+'/api/club?'+query,{headers}));
+ const initial=api.mergeClubParts(await (await getPage(scope,{'X-Club-Parts':'1:'})).json(),null);
+ const savePage=async(query,id=crypto.randomUUID(),actor=member.id)=>api.POST(new Request(origin+'/api/club?export=1',{method:'POST',
+  headers:{origin,'content-type':'application/json','X-Club-Refresh':query,'X-Club-Parts':api.clubPartsRequest(initial)},
+  body:JSON.stringify({action:'petGuards',payload:{petIds:[]},actor,requestId:id})}));
+ const baseline=calls;
+ await post(member,'petGuards',{petIds:[]});await read(member);
+ assert.equal(calls-baseline,2);
+ for(const q of [scope,scope+'&activity='+encodeURIComponent(s.events[0].id)]){
+  const n=calls,id=crypto.randomUUID(),r=await savePage(q,id);
+  assert.equal(calls-n,1);assert.equal(r.status,200);
+  assert.equal(r.headers.get('Cache-Control'),'no-store');
+  const saved=JSON.parse(decodeURIComponent(r.headers.get('X-Club-Receipt')));
+  assert.equal(saved.ok,true);
+  const merged=api.mergeClubParts(await r.json(),initial);
+  assert.equal(merged.data.me.id,member.id);
+  assert.equal(merged.data.revision,saved.revision);
+  assert.deepEqual(merged.data,await (await getPage(q)).json(),'写后视图应与相同范围的独立 GET 完全相同');
+  const count=calls;
+  assert.ok(r.headers.has('ETag'));
+  assert.equal((await getPage(q,{'If-None-Match':r.headers.get('ETag')})).status,304);
+  assert.equal(calls,count,'下一次未变化的轮询也不应进入对象');
+  const duplicate=await savePage(q,id);
+  assert.equal(duplicate.headers.has('X-Club-Receipt'),false);
+  assert.deepEqual(await duplicate.json(),{ok:true,duplicate:true});
+ }
+ for(const q of [scope+'&export=1',scope+'&noticeExport=all',scope+'&month=2026-01','month=bad&year=2026']){
+  const r=await savePage(q);
+  assert.equal(r.headers.has('X-Club-Receipt'),false);
+  const value=await r.json();assert.equal(value.ok,true);assert.ok(!value.me&&!value.$parts);
+ }
+ const mismatch=await savePage(scope,crypto.randomUUID(),other.id);
+ assert.equal(mismatch.status,409);assert.ok(!mismatch.headers.has('X-Club-Receipt'));
+ // 切换登录后只能交付写入回执。即使投影视图失败也不能重复提交。
+ const initialBinding=fixture.env.CLUB_READER;
+ fixture.env.CLUB_READER={...initialBinding,get:id=>({fetch:async req=>{
+  const r=await initialBinding.get(id).fetch(req);fixture.user=asUser(other);return r;
+ }})};
+ const switched=await savePage(scope);assert.ok(!switched.headers.has('X-Club-Receipt'));
+ const confirmed=await switched.json();assert.equal(confirmed.ok,true);assert.ok(!confirmed.me&&!confirmed.$parts);
+ fixture.env.CLUB_READER=initialBinding;fixture.user=asUser(member);
+ const savedId=crypto.randomUUID(),beforeError=calls;
+ there.injectFailure(q=>q.includes('FROM password_credentials'));
+ try{
+  const fallback=await savePage(scope,savedId);
+  assert.ok(!fallback.headers.has('X-Club-Receipt'));assert.equal((await fallback.json()).ok,true);
+  assert.equal(calls-beforeError,1);
+ }finally{there.injectFailure(null)}
+ assert.equal((await (await savePage(scope,savedId)).json()).duplicate,true);
+ console.log('PASS 写后刷新：两次调用合并为一次，分块还原、活动范围、缓存标记、会话复核和读取失败回退通过');
  console.log('PASS club writer: writes through the one ClubReader save and answer exactly as the Worker does, decode nothing on the warm state and never change it in place; a failing Object falls back, a lost answer resends as a duplicate');
 }finally{Date.now=realNow;for(const d of databases)d.close();delete globalThis.__clubWriter}

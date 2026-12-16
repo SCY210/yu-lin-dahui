@@ -12,6 +12,10 @@
  * all held is left out, an `a`/`o` value lists its segments with `0` for each one held, a `k` value lists only the keys
  * that lack something. */
 export const clubPartsHeader='X-Club-Parts';
+// 客户端明确要求时，写入成功的响应体可以是同一次调用生成的分块视图，小回执放在响应头。
+// 只有同时收到回执头才按合并响应处理，旧版和回退路径仍返回普通写入结果。
+export const clubRefreshHeader='X-Club-Refresh';
+export const clubReceiptHeader='X-Club-Receipt';
 export const clubPartsVersion='1';
 export const clubPartsField='$parts';
 export const clubPartTokenLength=5;

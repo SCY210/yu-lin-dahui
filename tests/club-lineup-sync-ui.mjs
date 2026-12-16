@@ -55,6 +55,22 @@ fixture.fetch=async(url,options={})=>{
   const body=JSON.parse(options.body);fixture.posts.push(body);
   if(fixture.postStatus===409)return new Response(JSON.stringify({error:'上场人员已更新，请重新选择'}),{status:409});
   fixture.server=state(fixture.server.revision+1,body.payload.a,body.payload.b);
+  if(fixture.combined){
+   const params=new URLSearchParams(options.headers['X-Club-Refresh']);
+   assert.equal(params.get('activity'),'event');
+   fixture.server.period=params.get('month');fixture.server.rankingYear=Number(params.get('year'));
+   fixture.server.activityScope='event';
+   const copy=structuredClone(fixture.server);
+   if(fixture.fault==='other')copy.me.id='other';
+   if(fixture.fault==='scope')copy.activityScope='other';
+   if(fixture.fault==='old')copy.revision--;
+   fixture.omit=fixture.fault==='missing'?'matches':undefined;
+   const result=fixture.fault==='broken'?new Response('{'):partsResponse(copy,options.headers['X-Club-Parts']);
+   fixture.omit=undefined;
+   result.headers.set('X-Club-Receipt',encodeURIComponent(JSON.stringify({ok:true,revision:fixture.server.revision})));
+   if(fixture.waitForView)await fixture.waitForView;
+   return result;
+  }
   return response({ok:true,revision:fixture.server.revision});
  }
  fixture.reads.push({url,headers:options.headers});
@@ -118,5 +134,30 @@ try{
  assert.equal(fixture.reads.length,reads+2,'an answer that cannot be completed is read again');
  assert.deepEqual(fixture.reads.at(-1).headers,{},'in full, without the parts header or a validator');assert.deepEqual(displayed(),{revision:21,a:['p8','p1'],b:['p2','p3']});
  fixture.omit=undefined;await refresh();assert.equal(fixture.reads.at(-1).headers['X-Club-Parts'],'1:','a full answer carries no parts to offer');
+ // 合并路径：保存阵容只发一次 POST，直接使用增量应答，下一次轮询携带新标记。
+ fixture.server.activityScope='event';await refresh();
+ // 第一次切入范围可能回退到完整读取，下一次取回该范围的分块标记。
+ await refresh();
+ fixture.combined=true;
+ const priorReads=fixture.reads.length,priorPosts=fixture.posts.length;
+ await click('open-lineup');await click('save-lineup');
+ assert.equal(fixture.posts.length,priorPosts+1);assert.equal(fixture.reads.length,priorReads);
+ assert.equal(displayed().revision,22);assert.deepEqual(plainCopy(fixture.ctx.data),plainCopy(fixture.server));
+ await refresh();assert.equal(fixture.reads.at(-1).headers['If-None-Match'],'"r22"');
+ // 缺块、越权账号、错误活动、过旧版本和不完整响应都只补读一次。
+ for(const fault of ['missing','other','scope','old','broken']){
+  const n=fixture.reads.length,w=fixture.posts.length;fixture.fault=fault;
+  await click('open-lineup');await click('save-lineup');
+  assert.equal(fixture.posts.length,w+1,fault);assert.equal(fixture.reads.length,n+1,fault);
+  assert.deepEqual(plainCopy(fixture.ctx.data),plainCopy(fixture.server),fault);
+  fixture.fault=undefined;await refresh();
+ }
+ // 在保存期间又有推送读取时不能让较早生成的结果覆盖新版。
+ let deliver;
+ fixture.waitForView=new Promise(resolve=>{deliver=resolve});
+ await click('open-lineup');await click('save-lineup');
+ fixture.server=state(40,['new','p1']);await refresh();
+ await act(async()=>{deliver();await settle()});
+ assert.equal(displayed().revision,40);
  console.log('PASS club lineup UI: remote-admin editor invalidation, write races, scope switch gates, full-view recovery, stale closure/response rejection, fast polling and delta reads');
 }finally{if(ui)await act(()=>ui.unmount());for(const [key,value]of Object.entries(prior)){if(value)Object.defineProperty(globalThis,key,value);else delete globalThis[key]}delete globalThis.__clubLineupUi}

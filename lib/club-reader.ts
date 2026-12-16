@@ -1,6 +1,6 @@
 import {env} from 'cloudflare:workers';
 import type {AppUser} from './auth';
-import {clubPartsHeader} from './club-parts';
+import {clubPartsHeader,clubRefreshHeader} from './contracts/club-parts';
 import type {ClubWriteBody} from './club-write';
 
 /** One warm reader for the club (docs/PERFORMANCE_BUDGET.md, 2026-12-12). Reads spread over many isolates, and most
@@ -40,11 +40,15 @@ export async function readViaClubReader(kind:ClubReadKind,req:Request,user:AppUs
  * club again (lib/club-maintenance.ts loadClubStateForWrite). Null when there is no binding or the call failed; the
  * Worker then writes itself. A write the Object already saved is safe to send again: its request key is committed, so
  * the second attempt answers as a duplicate. */
-export async function writeViaClubReader(user:AppUser,body:ClubWriteBody,url:string):Promise<Response|null>{
+export async function writeViaClubReader(user:AppUser,body:ClubWriteBody,req:Request):Promise<Response|null>{
  const ns=(env as Cloudflare.Env).CLUB_READER;if(!ns)return null;
  try{
   const headers=new Headers({[userHeader]:encodeURIComponent(JSON.stringify(user)),[kindHeader]:writeKind,'Content-Type':'application/json'});
-  const done=await ns.get(ns.idFromName('club')).fetch(new Request(url,{method:'POST',headers,body:JSON.stringify(body)}));
+  const refresh=req.headers.get(clubRefreshHeader),parts=req.headers.get(clubPartsHeader);
+  if(body.actor===user.userId&&refresh&&refresh.length<=2048&&parts&&parts.length<=8194){
+   headers.set(clubRefreshHeader,refresh);headers.set(clubPartsHeader,parts);
+  }
+  const done=await ns.get(ns.idFromName('club')).fetch(new Request(req.url,{method:'POST',headers,body:JSON.stringify(body)}));
   if(done.headers.get(writerHeader)!=='1'){await done.body?.cancel();return null}
   const out=new Response(done.body,done);out.headers.delete(writerHeader);return out;
  }catch{
