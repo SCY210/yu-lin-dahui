@@ -48,7 +48,7 @@ try{
  await check(get(null),401);await check(get(7),403);
  let st=await check(get(1));
  assert.equal(st.plots.length,6);assert.ok(st.plots.every(p=>p===null));assert.deepEqual(st.bag,{});assert.equal(st.balance,5000);
- assert.equal(st.forage.length,6,'eight points a day, the two in 雾谷 hidden until it is open');
+ assert.equal(st.forage.length,10,'twelve points a day, the two in 雾谷 hidden until it is open');
  assert.deepEqual(st.games,{fish:0,herb:0,bug:0,dig:0});assert.equal(st.canEdit,undefined);assert.equal(st.pets.length,3);
  assert.equal(await row(),null,'entering the world writes no row');
 
@@ -87,7 +87,7 @@ try{
 
  // forage points: where the shared rule says, once each a day, 雾谷 only with the pass
  const day='2035-03-26',spots=api.forageOf(day,'p1');
- assert.equal(spots.length,8);assert.deepEqual(st.forage.map(f=>f.id),spots.filter(f=>f.zone!=='mist').map(f=>f.id));
+ assert.equal(spots.length,12);assert.deepEqual(st.forage.map(f=>f.id),spots.filter(f=>f.zone!=='mist').map(f=>f.id));
  const spot=spots.find(f=>f.zone==='bamboo'),misty=spots.find(f=>f.zone==='mist');
  script=[0.1,0.9];st=await act(1,{action:'forage',spot:spot.id});
  assert.equal(st.bag.chizhi,2);assert.ok(st.forage.find(f=>f.id===spot.id).taken);
@@ -99,7 +99,7 @@ try{
  await act(1,{action:'mark',mark:'v1'},400);
  await act(1,{action:'game',game:'dig',score:5,ms:20000},400);
  st=await act(1,{action:'mark',mark:'b3'});assert.deepEqual(st.zones,['cave']);assert.equal(st.last.unlocked,'cave');
- st=await act(1,{action:'mark',mark:'c2'});assert.deepEqual(st.zones,['cave','mist']);assert.equal(st.forage.length,8);
+ st=await act(1,{action:'mark',mark:'c2'});assert.deepEqual(st.zones,['cave','mist']);assert.equal(st.forage.length,12);
  script=[0.9];st=await act(1,{action:'forage',spot:misty.id});assert.equal(st.bag.huanhun,2);
 
  // minigames: a score out of range, a round too short, and two rounds too close are refused; rewards go by tier
@@ -114,6 +114,15 @@ try{
  assert.equal(st.games.fish,5);assert.equal(st.bag.fish,6);
  now+=60000;st=await act(1,{action:'game',game:'fish',score:100,ms:20000});
  assert.equal(st.last.rewarded,false);assert.equal(st.bag.fish,6,'the sixth round of the day is for practice');assert.equal(st.games.fish,5);
+ // 挖宝 (minesweeper): the cave's depth comes with the score; bounds and times go by it, an unknown depth is refused
+ await act(1,{action:'game',game:'dig',score:9,ms:20000},400);
+ await act(1,{action:'game',game:'dig',score:9,ms:20000,level:'abyss'},400);
+ await act(1,{action:'game',game:'dig',score:12,ms:9000,level:'deep'},400);
+ await act(1,{action:'game',game:'dig',score:10,ms:20000,level:'deep'},400);
+ st=await act(1,{action:'game',game:'dig',score:2,ms:20000,level:'deep'});
+ assert.equal(st.last.tier,0,'深洞 starts paying at 3');assert.equal(st.games.dig,1);assert.match(st.last.text,/深洞/);
+ now+=60000;st=await act(1,{action:'game',game:'dig',score:1,ms:20000});
+ assert.equal(st.last.tier,0);assert.equal(st.games.dig,2);assert.match(st.last.text,/浅洞/);
  assert.equal(await commits(),before,'none of this wrote the club state');
 
  // feeding: the favourite element ×1.5, six a day for each pet, never past the training cap

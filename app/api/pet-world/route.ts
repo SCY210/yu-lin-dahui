@@ -81,7 +81,7 @@ export async function POST(req:Request){try{
     else if(cmd.action==='harvest')({rec,ev}=worldHarvest(rec,cmd.plots,requestId,now));
     else if(cmd.action==='forage')({rec,ev}=worldForage(rec,player.id,cmd.spot,requestId,clock,secureRandom));
     else if(cmd.action==='mark')({rec,ev}=worldMark(rec,cmd.mark,requestId,now));
-    else if(cmd.action==='game')({rec,ev}=worldGame(rec,worldRulesOf(s),cmd.game,cmd.score,cmd.ms,requestId,now,secureRandom));
+    else if(cmd.action==='game')({rec,ev}=worldGame(rec,worldRulesOf(s),cmd.game,cmd.score,cmd.ms,requestId,now,secureRandom,cmd.level));
     else if(cmd.action==='place')({rec,ev}=worldPlace(rec,cmd.deco,cmd.on,requestId,now));
    }
    if(!await writeRow(player.id,row?.text??null,rec))continue;

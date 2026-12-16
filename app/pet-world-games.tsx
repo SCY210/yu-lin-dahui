@@ -1,218 +1,198 @@
 'use client';
-import {useEffect,useRef,useState,type ComponentType} from 'react';
-import {digBoard,games,type GameId} from '../lib/domain/pet-world';
+import {useEffect,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent} from 'react';
+import {digLevelIds,digLevels,games,itemName,tierNames,type DigLevel,type GameId,type WorldEvent} from '../lib/domain/pet-world';
+import {digChord,digCount,digDeal,digFlag,digOpen,digScore,type DigCell} from '../lib/domain/pet-world-dig';
+import {scenes,type Api,type Hud,type Scene,type Sfx} from './pet-world-game-scenes';
 
-/** 灵兽世界的四个小游戏 (docs/PET_WORLD.md 第 6 节)：叠在世界上的 2D 面板，全在手机上算，玩完只报一次分数和用时
- * （onDone），奖励由服务器按分数档定。没玩完就退出不结算。 */
-type Done=(score:number,ms:number)=>void;
-type Props={onDone:Done;onQuit:()=>void};
-
-/** 开始前的说明：每次都写玩法，第一次多一句提示 */
-/** 现在几点（手机的钟） */
+/** 灵兽世界的四个小游戏 (docs/PET_WORLD.md 第 6 节)：铺满整个屏幕的游戏框，背景是 canvas 现画的场景
+ * （app/pet-world-game-scenes.ts），顶上一条自己的栏：名字、时间、分数、规则、退出。全在手机上算，玩完只报一次
+ * 分数和用时（onDone；挖宝多报一个洞的深浅），奖励由服务器按分数档定。没玩完就退出不结算。 */
+type Done=(score:number,ms:number,level?:DigLevel)=>void;
 const clock=()=>Date.now();
-export function GameStart({game,first,left,perDay,onStart,onQuit}:{game:GameId;first:boolean;left:number;perDay:number;onStart:()=>void;onQuit:()=>void}){
- const g=games[game];
- return <div className="pw-game-start">
-  <h3>{g.name}</h3>
-  <p>{g.how}</p>
-  {first&&<p className="pw-first"><b>第一次玩：</b>{g.hint}</p>}
-  <p className="pw-note">{left>0?`今天还有 ${left} 次有奖励（每天 ${perDay} 次）。`:`今天有奖励的 ${perDay} 次用完了，再玩只算练手。`}分数线：{g.tiers.join(' / ')} 分。</p>
-  <div className="pw-actions"><button type="button" className="primary" onClick={onStart}>开始</button><button type="button" className="ghost" onClick={onQuit}>不玩了</button></div>
- </div>;
+const mmss=(ms:number)=>{const s=Math.max(0,Math.floor(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
+const store=(key:string,value?:string)=>{try{if(value===undefined)return localStorage.getItem(key);localStorage.setItem(key,value)}catch{}return null};
+
+/* ---------- 音效：默认关，开了也只是几声短的 ---------- */
+let audio:AudioContext|null=null;
+const notes:Record<Sfx,[number,number][]>={good:[[880,.08]],bad:[[196,.16]],tick:[[660,.06]],win:[[660,.09],[880,.09],[1175,.16]]};
+function play(kind:Sfx){
+ try{
+  audio??=new AudioContext();const ctx=audio;let at=ctx.currentTime;
+  for(const [hz,len] of notes[kind]){const o=ctx.createOscillator(),g=ctx.createGain();o.type=kind==='bad'?'triangle':'sine';o.frequency.value=hz;
+   g.gain.setValueAtTime(.07,at);g.gain.exponentialRampToValueAtTime(.0001,at+len);o.connect(g);g.connect(ctx.destination);o.start(at);o.stop(at+len);at+=len}
+ }catch{}
 }
 
-/* ---------- 古洞挖宝：8×8 格子，数字是周围八格里有几块宝，挖到塌方就结束 ---------- */
-type Cell={what:'gem'|'trap'|'none';open:boolean;near:number};
-function digCells(safe:number):Cell[]{
- const n=digBoard.size*digBoard.size,cells:Cell[]=Array.from({length:n},()=>({what:'none' as const,open:false,near:0}));
- const free=cells.map((_,i)=>i).filter(i=>i!==safe);
- for(let i=free.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[free[i],free[j]]=[free[j],free[i]]}
- free.slice(0,digBoard.treasures).forEach(i=>{cells[i].what='gem'});
- free.slice(digBoard.treasures,digBoard.treasures+digBoard.traps).forEach(i=>{cells[i].what='trap'});
- cells.forEach((c,i)=>{const x=i%digBoard.size,y=Math.floor(i/digBoard.size);
-  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=x+dx,ny=y+dy;if((dx||dy)&&nx>=0&&ny>=0&&nx<digBoard.size&&ny<digBoard.size&&cells[ny*digBoard.size+nx].what==='gem')c.near++}});
- return cells;
-}
-export function DigGame({onDone,onQuit}:Props){
- const [cells,setCells]=useState<Cell[]|null>(null),[over,setOver]=useState<'trap'|'stop'|null>(null),start=useRef(0),timer=useRef<ReturnType<typeof setTimeout>|null>(null);
- useEffect(()=>()=>{if(timer.current)clearTimeout(timer.current)},[]);
- const found=cells?.filter(c=>c.open&&c.what==='gem').length??0;
- /** 清点一下再结算：一局至少这么久 */
- const finish=(score:number,how:'trap'|'stop')=>{
-  setOver(how);
-  timer.current=setTimeout(()=>onDone(score,clock()-start.current),Math.max(600,games.dig.minMs-(clock()-start.current)));
- };
- const dig=(i:number)=>{
-  if(over)return;
-  let next=cells;
-  if(!next){next=digCells(i);start.current=clock()}
-  if(next[i].open)return;
-  next=next.map((c,k)=>k===i?{...c,open:true}:c);setCells(next);
-  const got=next.filter(c=>c.open&&c.what==='gem').length;
-  if(next[i].what==='trap')finish(got,'trap');
-  else if(got>=digBoard.treasures)finish(got,'stop');
- };
- return <div className="pw-game pw-dig">
-  <div className="pw-game-side">
-   <h3>古洞挖宝</h3>
-   <p className="pw-score">挖到 <b>{found}</b> / {digBoard.treasures} 块</p>
-   <p className="pw-note">数字是周围八格里宝物的块数。{over==='trap'?'塌方了！正在清点…':over?'收工，正在清点…':'挖到塌方就结束。'}</p>
-   <div className="pw-actions">
-    <button type="button" className="primary" disabled={!cells||!!over} onClick={()=>finish(found,'stop')}>收工结算</button>
-    {!cells&&<button type="button" className="ghost" onClick={onQuit}>不玩了</button>}
-   </div>
-  </div>
-  <div className="pw-dig-grid" role="grid" aria-label="古洞的格子">
-   {Array.from({length:digBoard.size*digBoard.size},(_,i)=>{const c=cells?.[i],shown=c?.open||(over&&c&&c.what!=='none');
-    return <button type="button" key={i} role="gridcell" className={'pw-dig-cell'+(shown?' open '+c!.what:'')} disabled={!!over||!!c?.open} aria-label={`第 ${Math.floor(i/digBoard.size)+1} 行第 ${i%digBoard.size+1} 格${c?.open?c.what==='gem'?'：宝物':c.what==='trap'?'：塌方':`：周围 ${c.near} 块宝`:''}`} onClick={()=>dig(i)}>
-     {shown?(c!.what==='gem'?'宝':c!.what==='trap'?'塌':c!.near||''):''}</button>})}
-  </div>
- </div>;
+/** 每个游戏一个小徽记：开始和结算的卡片上用 */
+function Emblem({game,tier=3}:{game:GameId;tier?:number}){
+ return <svg className={'pg-emblem'+(tier===0?' dim':'')} viewBox="0 0 96 96" aria-hidden="true">
+  <circle cx="48" cy="48" r="45" fill={game==='fish'?'#bfe8e4':game==='herb'?'#cfe8b8':game==='bug'?'#fbe3ee':'#4a3c34'} stroke="#c9b47a" strokeWidth="3"/>
+  {game==='fish'&&<><path d="M10 62 Q30 54 48 62 T86 62 V78 Q48 96 10 78Z" fill="#5fbac2"/><path d="M22 46 L8 34 L12 46 L8 58Z" fill="#f08a4a"/><ellipse cx="46" cy="46" rx="27" ry="13" fill={tier>=3?'#ffc94a':'#ffd9a0'}/><path d="M40 34 L54 26 L58 35Z" fill="#f08a4a"/><path d="M34 46 Q46 56 62 50" stroke="#f0a53a" strokeWidth="2" fill="none"/><circle cx="62" cy="43" r="3.6" fill="#fff"/><circle cx="63" cy="43" r="1.8" fill="#1c2422"/></>}
+  {game==='herb'&&<><ellipse cx="48" cy="76" rx="24" ry="7" fill="#7a5a3a"/><path d="M48 76 V40" stroke="#2f8f4c" strokeWidth="4"/><ellipse cx="34" cy="54" rx="7" ry="17" transform="rotate(-38 34 54)" fill="#3fbf6a"/><ellipse cx="62" cy="54" rx="7" ry="17" transform="rotate(38 62 54)" fill="#7fe08a"/><ellipse cx="40" cy="42" rx="6" ry="14" transform="rotate(-18 40 42)" fill="#7fe08a"/><ellipse cx="56" cy="42" rx="6" ry="14" transform="rotate(18 56 42)" fill="#3fbf6a"/><circle cx="48" cy="28" r="8" fill="#fff6c8"/><circle cx="48" cy="28" r="3.6" fill="#ffc94a"/></>}
+  {game==='bug'&&<><path d="M48 46 C40 18 14 20 20 44 C22 52 40 52 48 46Z" fill="#ff8fc8"/><path d="M48 46 C56 18 82 20 76 44 C74 52 56 52 48 46Z" fill="#7ac8ff"/><path d="M48 48 C40 50 26 58 32 70 C38 76 46 62 48 48Z" fill="#ffd95a"/><path d="M48 48 C56 50 70 58 64 70 C58 76 50 62 48 48Z" fill="#b98aff"/><ellipse cx="48" cy="50" rx="3" ry="14" fill="#3a3030"/></>}
+  {game==='dig'&&<><path d="M48 20 L72 42 L48 78 L24 42Z" fill="#ffd95a"/><path d="M48 20 L60 42 L48 78 L36 42Z" fill="#fff3b0"/><path d="M24 42 H72" stroke="#c98a12" strokeWidth="2"/><circle cx="66" cy="26" r="3" fill="#fff"/></>}
+ </svg>;
 }
 
-/* ---------- 竹林采药：30 秒里点亮起的药草，别点到毒草 ---------- */
-const roundMs=30000;
-type Bush={kind:'herb'|'poison';until:number}|null;
-export function HerbGame({onDone,onQuit}:Props){
- const [bushes,setBushes]=useState<Bush[]>(()=>Array.from({length:12},()=>null)),[score,setScore]=useState(0),[left,setLeft]=useState(roundMs),[flash,setFlash]=useState<{i:number;good:boolean}|null>(null);
- const live=useRef({score:0,start:0,next:0,done:false});
- useEffect(()=>{
-  const s=live.current;s.start=clock();s.next=s.start+400;
-  const tick=setInterval(()=>{
-   const now=clock(),remain=roundMs-(now-s.start);
-   if(remain<=0){if(!s.done){s.done=true;clearInterval(tick);onDone(Math.max(0,s.score),now-s.start)}return}
-   setLeft(remain);
-   setBushes(list=>{
-    let next=list.map(b=>b&&b.until<=now?null:b);
-    if(now>=s.next){
-     s.next=now+450+Math.random()*220;
-     const idle=next.map((b,i)=>b?-1:i).filter(i=>i>=0);
-     if(idle.length){const i=idle[Math.floor(Math.random()*idle.length)];next=next.map((b,k)=>k===i?{kind:Math.random()<.22?'poison' as const:'herb' as const,until:now+1000}:b)}
-    }
-    return next;
-   });
-  },100);
-  return()=>clearInterval(tick);
- },[onDone]);
+/* ---------- 古洞挖宝：扫雷。格子是按钮；长按或右键插旗，手机上也可以切到「插旗」再点 ---------- */
+function DigPlay({level,sure,onDone,onQuit,onRules,sfx}:{level:DigLevel;sure:boolean;onDone:Done;onQuit:()=>void;onRules:()=>void;sfx:(k:Sfx)=>void}){
+ const info=digLevels[level];
+ const [cells,setCells]=useState<DigCell[]|null>(null),[mode,setMode]=useState<'dig'|'flag'>('dig'),[over,setOver]=useState<{how:'trap'|'win'|'stop';at:number}|null>(null),[secs,setSecs]=useState(0);
+ const live=useRef({start:0,press:null as ReturnType<typeof setTimeout>|null,held:false,end:null as ReturnType<typeof setTimeout>|null,done:false});
+ useEffect(()=>{const s=live.current;return()=>{if(s.press)clearTimeout(s.press);if(s.end)clearTimeout(s.end)}},[]);
+ // 表：从第一下开始走，结束就停
+ useEffect(()=>{if(!cells||over)return;const t=setTimeout(()=>setSecs(Math.floor((clock()-live.current.start)/1000)),1000);return()=>clearTimeout(t)},[cells,over,secs]);
+ const n=cells?digCount(cells):{gems:0,flags:0,left:info.cols*info.rows-info.traps};
+ /** 清点一下再结算：一局至少这么久；全部清完的还要够 winMs */
+ const finish=(board:DigCell[],how:'trap'|'win'|'stop',at=-1)=>{
+  const s=live.current;if(s.done)return;s.done=true;
+  setOver({how,at});sfx(how==='trap'?'bad':'win');
+  const score=digScore(level,board),need=how==='win'?info.winMs:info.minMs,wait=Math.max(how==='trap'?1500:900,need-(clock()-s.start));
+  s.end=setTimeout(()=>onDone(score,clock()-s.start,level),wait);
+ };
+ const settle=(r:{cells:DigCell[];hit:number})=>{
+  setCells(r.cells);
+  if(r.hit>=0)finish(r.cells,'trap',r.hit);
+  else if(digCount(r.cells).left===0)finish(r.cells,'win');
+  else sfx('tick');
+ };
+ const flag=(i:number)=>{if(cells&&!over&&!cells[i].open){setCells(now=>now&&digFlag(now,i));sfx('tick')}};
  const tap=(i:number)=>{
-  const b=bushes[i];if(!b||live.current.done)return;
-  live.current.score=Math.max(0,live.current.score+(b.kind==='herb'?1:-2));setScore(live.current.score);
-  setFlash({i,good:b.kind==='herb'});setBushes(list=>list.map((x,k)=>k===i?null:x));
- };
- return <div className="pw-game pw-herb">
-  <div className="pw-game-side">
-   <h3>竹林采药</h3>
-   <p className="pw-score"><b>{score}</b> 分 · 还剩 {Math.ceil(left/1000)} 秒</p>
-   <p className="pw-note">绿的是药草 +1，紫的是毒草 −2。</p>
-   <div className="pw-actions"><button type="button" className="ghost" onClick={onQuit}>不玩了（不结算）</button></div>
-  </div>
-  <div className="pw-herb-grid">
-   {bushes.map((b,i)=><button type="button" key={i} className={'pw-bush'+(b?' on '+b.kind:'')+(flash?.i===i?(flash.good?' hit':' miss'):'')} aria-label={b?(b.kind==='herb'?'药草':'毒草'):'草丛'} onPointerDown={()=>tap(i)}><i/></button>)}
-  </div>
- </div>;
-}
-
-/* ---------- 捕灵蝶：30 秒里划过去兜住灵蝶，彩蝶分高 ---------- */
-type Fly={id:number;x:number;y:number;vx:number;vy:number;rare:boolean;phase:number};
-export function BugGame({onDone,onQuit}:Props){
- const [flies,setFlies]=useState<Fly[]>([]),[score,setScore]=useState(0),[left,setLeft]=useState(roundMs),[net,setNet]=useState<{x:number;y:number}|null>(null);
- const live=useRef({score:0,start:0,next:0,id:0,done:false,list:[] as Fly[],last:0}),field=useRef<HTMLDivElement>(null);
- useEffect(()=>{
-  const s=live.current;s.start=s.last=clock();s.next=s.start+300;
-  const tick=setInterval(()=>{
-   const now=clock(),dt=Math.min(.1,(now-s.last)/1000),remain=roundMs-(now-s.start);s.last=now;
-   if(remain<=0){if(!s.done){s.done=true;clearInterval(tick);onDone(s.score,now-s.start)}return}
-   setLeft(remain);
-   s.list=s.list.map(f=>({...f,x:f.x+f.vx*dt,y:f.y+f.vy*dt+Math.sin(now/260+f.phase)*.004})).filter(f=>f.x>-.1&&f.x<1.1);
-   if(now>=s.next){
-    s.next=now+420+Math.random()*180;
-    const fromLeft=Math.random()<.5,speed=.22+Math.random()*.2;
-    s.list=[...s.list,{id:++s.id,x:fromLeft?-.05:1.05,y:.12+Math.random()*.76,vx:fromLeft?speed:-speed,vy:(Math.random()-.5)*.08,rare:Math.random()<.12,phase:Math.random()*6}];
-   }
-   setFlies(s.list);
-  },40);
-  return()=>clearInterval(tick);
- },[onDone]);
- const sweep=(e:{clientX:number;clientY:number})=>{
-  const s=live.current,box=field.current?.getBoundingClientRect();if(!box||s.done)return;
-  const x=(e.clientX-box.left)/box.width,y=(e.clientY-box.top)/box.height,r=.075,ratio=box.width/box.height;
-  setNet({x,y});
-  const caught=s.list.filter(f=>Math.hypot(f.x-x,(f.y-y)/ratio)<r);
-  if(!caught.length)return;
-  s.list=s.list.filter(f=>!caught.includes(f));s.score+=caught.reduce((n,f)=>n+(f.rare?3:1),0);setScore(s.score);setFlies(s.list);
- };
- return <div className="pw-game pw-bug">
-  <div className="pw-game-side">
-   <h3>捕灵蝶</h3>
-   <p className="pw-score"><b>{score}</b> 分 · 还剩 {Math.ceil(left/1000)} 秒</p>
-   <p className="pw-note">手指划过去兜住：白蝶 +1，彩蝶 +3。</p>
-   <div className="pw-actions"><button type="button" className="ghost" onClick={onQuit}>不玩了（不结算）</button></div>
-  </div>
-  <div className="pw-bug-field" ref={field} onPointerDown={sweep} onPointerMove={sweep} aria-label="花海">
-   {flies.map(f=><span key={f.id} className={'pw-fly'+(f.rare?' rare':'')} style={{left:f.x*100+'%',top:f.y*100+'%'}} aria-hidden="true"/>)}
-   {net&&<span className="pw-net" style={{left:net.x*100+'%',top:net.y*100+'%'}} aria-hidden="true"/>}
-  </div>
- </div>;
-}
-
-/* ---------- 灵泉垂钓：等浮漂下沉点一下，再按住让鱼停在绿区 ---------- */
-const reelMs=8000,biteMs=900;
-export function FishGame({onDone,onQuit}:Props){
- const [phase,setPhase]=useState<'wait'|'bite'|'reel'|'lost'>('wait'),[note,setNote]=useState('等浮漂下沉…'),[bar,setBar]=useState({fish:.3,zone:.4,inside:false,left:reelMs,held:0});
- const live=useRef({start:0,biteAt:0,react:0,hold:false,fish:.3,zone:.4,dir:1,inZone:0,reelStart:0,last:0,done:false});
- const timers=useRef<ReturnType<typeof setTimeout>[]>([]),tick=useRef<ReturnType<typeof setInterval>|null>(null);
- const cast=()=>{
-  timers.current.forEach(clearTimeout);timers.current=[];
-  setPhase('wait');
-  timers.current.push(setTimeout(()=>{
-   live.current.biteAt=clock();setPhase('bite');setNote('咬钩了！快点！');
-   timers.current.push(setTimeout(()=>{setPhase(p=>{if(p==='bite'){setNote('慢了一步，鱼跑了。');return 'lost'}return p})},biteMs));
-  },1500+Math.random()*2500));
- };
- const first=useRef(cast);
- useEffect(()=>{live.current.start=clock();const t=setTimeout(()=>first.current(),0);return()=>{clearTimeout(t);timers.current.forEach(clearTimeout);if(tick.current)clearInterval(tick.current)}},[]);
- const reel=()=>{
-  const s=live.current;s.reelStart=s.last=clock();s.fish=.3;s.zone=.4;s.inZone=0;
-  setPhase('reel');setNote('按住往右拉，松开往左漂，让鱼留在绿区。');
-  tick.current=setInterval(()=>{
-   const now=clock(),dt=Math.min(.1,(now-s.last)/1000),t=now-s.reelStart;s.last=now;
-   // 绿区自己左右漂；鱼按住往右、松开往左
-   s.zone+=s.dir*dt*(.16+.1*Math.sin(now/700));if(s.zone>.74){s.zone=.74;s.dir=-1}if(s.zone<0){s.zone=0;s.dir=1}
-   if(Math.random()<dt*.5)s.dir=-s.dir;
-   s.fish=Math.max(0,Math.min(1,s.fish+(s.hold?.55:-.45)*dt));
-   const inside=s.fish>=s.zone&&s.fish<=s.zone+.26;if(inside)s.inZone+=dt*1000;
-   if(t>=reelMs){
-    if(tick.current)clearInterval(tick.current);
-    if(!s.done){s.done=true;onDone(Math.max(0,Math.min(100,Math.round(s.react+80*Math.min(1,s.inZone/reelMs)))),now-s.start)}
-    return;
-   }
-   setBar({fish:s.fish,zone:s.zone,inside,left:reelMs-t,held:s.inZone});
-  },40);
- };
- const press=()=>{
   const s=live.current;
-  if(phase==='wait'){setNote('太早了，浮漂还没动。重新抛竿…');cast()}
-  else if(phase==='bite'){s.react=Math.round(20*Math.max(0,1-(clock()-s.biteAt)/biteMs));timers.current.forEach(clearTimeout);reel()}
-  else if(phase==='reel')s.hold=true;
+  if(s.held){s.held=false;return}           // 这一下是长按插旗，不算挖
+  if(over)return;
+  if(!cells){s.start=clock();settle(digOpen(digDeal(level,i,Math.random),[i],info));return}
+  const c=cells[i];
+  if(c.open){const r=digChord(cells,i,info);if(r)settle(r)}
+  else if(mode==='flag')flag(i);
+  else if(!c.flag)settle(digOpen(cells,[i],info));
  };
- return <div className="pw-game pw-fish">
-  <div className="pw-game-side">
-   <h3>灵泉垂钓</h3>
-   <p className="pw-score">{phase==='reel'?<>稳住 <b>{Math.round(bar.held/reelMs*100)}</b>% · 还剩 {Math.ceil(bar.left/1000)} 秒</>:phase==='lost'?'鱼跑了':'等鱼咬钩'}</p>
-   <p className="pw-note" role="status">{note}</p>
-   <div className="pw-actions">
-    {phase==='lost'&&<button type="button" className="primary" onClick={()=>{setNote('等浮漂下沉…');cast()}}>再抛一竿</button>}
-    {phase!=='reel'&&<button type="button" className="ghost" onClick={onQuit}>不玩了（不结算）</button>}
+ const hold=(i:number)=>{const s=live.current;if(s.press)clearTimeout(s.press);s.held=false;s.press=setTimeout(()=>{s.press=null;if(cells&&!cells[i].open){s.held=true;flag(i)}},380)};
+ const letGo=()=>{const s=live.current;if(s.press){clearTimeout(s.press);s.press=null}};
+ const menu=(i:number,e:{preventDefault:()=>void})=>{e.preventDefault();const s=live.current;if(s.held)return;letGo();flag(i)};
+ const note=over?(over.how==='trap'?'塌方了！正在清点…':over.how==='win'?`全部清完，加 ${info.bonus} 分！正在清点…`:'收工，正在清点…'):!cells?'随便挖一格：第一下一定安全，会挖开一片。':'';
+ return <>
+  <div className="pg-hud">
+   <b className="pg-chip pg-title">{info.name}</b>
+   <span className="pg-chip" role="timer" aria-label="用时">{mmss(secs*1000)}</span>
+   <span className="pg-chip" aria-label="还没插旗的塌方"><i className="pg-flag" aria-hidden="true"/>{info.traps-n.flags}</span>
+   <span className="pg-chip" aria-label="挖到的宝物"><i className="pg-gem" aria-hidden="true"/>{n.gems}/{info.gems}</span>
+   <span className="pg-gap"/>
+   <button type="button" className={'pg-btn pg-mode'+(mode==='flag'?' on':'')} aria-pressed={mode==='flag'} disabled={!!over} onClick={()=>setMode(m=>m==='dig'?'flag':'dig')}>{mode==='flag'?'插旗':'挖开'}</button>
+   <button type="button" className="pg-btn" disabled={!cells||!!over} onClick={()=>{if(cells)finish(cells,'stop')}}>收工结算</button>
+   <button type="button" className="pg-btn" onClick={onRules}>规则</button>
+   <button type="button" className="pg-btn" onClick={onQuit}>{sure?'再点一下退出':'退出'}</button>
+  </div>
+  <div className="pg-dig-wrap">
+   <div className={'pw-dig-grid'+(over?.how==='trap'?' shake':'')} role="grid" aria-label={`${info.name}的格子`} style={{'--cols':info.cols,'--rows':info.rows} as CSSProperties}>
+    {Array.from({length:info.cols*info.rows},(_,i)=>{
+     const c=cells?.[i],shown=!!c&&(c.open||(!!over&&c.trap)),wrong=!!over&&!!c&&c.flag&&!c.trap;
+     const cls='pw-dig-cell'+(shown?' open'+(c.trap?' trap':c.near?' n'+c.near:''):'')+(c?.open&&c.gem?' gem':'')+(c?.flag&&!shown?' flag':'')+(over?.at===i?' boom':'')+(wrong?' wrong':'');
+     const what=!c?'':c.open?(c.trap?'：塌方':`：周围 ${c.near} 处塌方${c.gem?'，有宝物':''}`):c.flag?'：插了旗':'';
+     return <button type="button" key={i} role="gridcell" className={cls} disabled={!!over} aria-label={`第 ${Math.floor(i/info.cols)+1} 行第 ${i%info.cols+1} 格${what}`}
+      onClick={()=>tap(i)} onPointerDown={()=>hold(i)} onPointerUp={letGo} onPointerLeave={letGo} onPointerCancel={letGo} onContextMenu={e=>menu(i,e)}>
+      {shown&&!c.trap&&c.near?c.near:''}{c?.open&&c.gem&&<i className="pg-gem" aria-hidden="true"/>}{c?.flag&&!shown&&<i className="pg-flag" aria-hidden="true"/>}</button>})}
    </div>
   </div>
-  <button type="button" className={'pw-fish-pool '+phase} aria-label={phase==='reel'?'按住收线':'点一下提竿'} disabled={phase==='lost'}
-   onPointerDown={press} onPointerUp={()=>{live.current.hold=false}} onPointerLeave={()=>{live.current.hold=false}} onPointerCancel={()=>{live.current.hold=false}}
-   onKeyDown={e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat)press()}} onKeyUp={()=>{live.current.hold=false}}>
-   {phase==='reel'?<span className="pw-reel"><i className="zone" style={{left:bar.zone*100+'%'}}/><i className={'fish'+(bar.inside?' in':'')} style={{left:bar.fish*100+'%'}}/></span>
-    :<span className="pw-bobber" aria-hidden="true"/>}
-   <small>{phase==='reel'?'按住这里':phase==='bite'?'点！':'浮漂一沉就点这里'}</small>
-  </button>
- </div>;
+  {note&&<p className="pg-note" role="status">{note}</p>}
+ </>;
 }
 
-export const gameViews:Record<GameId,ComponentType<Props>>={fish:FishGame,herb:HerbGame,bug:BugGame,dig:DigGame};
+const unit:Record<GameId,[string,string]>={fish:['稳住 ','%'],herb:['',' 分'],bug:['',' 分'],dig:['',' 分']};
+const hud0:Hud={score:0,left:-1,total:0,note:''};
+type Run={ms:number;level?:DigLevel};
+
+/** 一个小游戏从头到尾：开始的说明 → 倒数 → 玩 → 结算。stage 由外面管（app/pet-world.tsx 的面板） */
+export function GameStage({game,stage,first,left,perDay,score,ev,error,busy,onStart,onDone,onQuit,onAgain}:{game:GameId;stage:'start'|'play'|'result';first:boolean;left:number;perDay:number;
+ score?:number;ev?:WorldEvent;error?:string;busy:boolean;onStart:()=>void;onDone:Done;onQuit:()=>void;onAgain:()=>void}){
+ const g=games[game],canvas=useRef<HTMLCanvasElement>(null),scene=useRef<Scene|null>(null);
+ const [hud,setHud]=useState<Hud>(hud0),[count,setCount]=useState(0),[tips,setTips]=useState(false),[sure,setSure]=useState(false),[run,setRun]=useState<Run|null>(null);
+ const [sound,setSound]=useState(()=>store('yulin-world-sfx')==='1'),[level,setLevel]=useState<DigLevel>(()=>{const v=store('yulin-world-dig-level') as DigLevel|null;return v&&digLevelIds.includes(v)?v:'shallow'});
+ const live=useRef({done:(()=>{}) as Done,sound:false,timers:[] as ReturnType<typeof setTimeout>[]});
+ const done:Done=(sc,ms,lv)=>{setRun({ms,level:lv});onDone(sc,ms,lv)};
+ useEffect(()=>{live.current.done=done;live.current.sound=sound});
+ useEffect(()=>{const s=live.current;return()=>s.timers.forEach(clearTimeout)},[]);
+ const sfx=(k:Sfx)=>{if(live.current.sound)play(k)};
+
+ // 场景一直在画：没开局时是会动的背景。手机上最多 1.5 倍像素
+ useEffect(()=>{
+  const api:Api={hud:h=>setHud(o=>({...o,...h})),done:(sc,ms)=>live.current.done(sc,ms),sfx:k=>{if(live.current.sound)play(k)},
+   calm:typeof window!=='undefined'&&typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches};
+  const sc=scenes[game](api);scene.current=sc;
+  const el=canvas.current,c=el&&typeof el.getContext==='function'?el.getContext('2d'):null;
+  if(!el||!c||typeof requestAnimationFrame!=='function')return()=>{scene.current=null};
+  let raf=0,last=clock();
+  const frame=()=>{
+   raf=requestAnimationFrame(frame);
+   const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;
+   const r=Math.min(1.5,window.devicePixelRatio||1),pw=Math.round(w*r),ph=Math.round(h*r);
+   if(el.width!==pw||el.height!==ph){el.width=pw;el.height=ph}
+   const now=clock(),dt=Math.min(.1,(now-last)/1000);last=now;
+   c.setTransform(r,0,0,r,0,0);sc.draw(c,w,h,now,dt);
+  };
+  raf=requestAnimationFrame(frame);
+  return()=>{cancelAnimationFrame(raf);scene.current=null};
+ },[game]);
+
+ const start=()=>{
+  setHud(hud0);setTips(false);setSure(false);setRun(null);onStart();
+  if(game==='dig'){store('yulin-world-dig-level',level);return}
+  // 三二一再开始
+  const s=live.current;s.timers.forEach(clearTimeout);setCount(3);
+  s.timers=[1,2,3].map(i=>setTimeout(()=>{setCount(3-i);if(i===3)scene.current?.begin(clock())},i*650));
+ };
+ /** 玩到一半退出要点两下：不结算 */
+ const quit=()=>{if(sure)onQuit();else{setSure(true);live.current.timers.push(setTimeout(()=>setSure(false),2600))}};
+ const at=(e:ReactPointerEvent<HTMLCanvasElement>)=>[e.nativeEvent.offsetX,e.nativeEvent.offsetY,e.currentTarget.clientWidth,e.currentTarget.clientHeight,clock()] as const;
+ const playing=stage==='play',tier=ev?.tier??0,lv=run?.level?digLevels[run.level]:null;
+ return <div className="pg" data-game={game} data-stage={stage}>
+  <canvas ref={canvas} className="pg-canvas" tabIndex={playing&&game!=='dig'?0:-1} aria-label={g.name+'的画面'}
+   onPointerDown={e=>{if(playing){e.currentTarget.setPointerCapture?.(e.pointerId);scene.current?.down?.(...at(e))}}}
+   onPointerMove={e=>{if(playing)scene.current?.move?.(...at(e))}}
+   onPointerUp={()=>scene.current?.up?.()} onPointerCancel={()=>scene.current?.up?.()}
+   onKeyDown={e=>{if(playing&&(e.key===' '||e.key==='Enter')&&!e.repeat)scene.current?.down?.(0,0,1,1,clock())}} onKeyUp={()=>scene.current?.up?.()}/>
+
+  {playing&&game==='dig'&&<DigPlay level={level} sure={sure} onDone={done} onQuit={quit} onRules={()=>setTips(true)} sfx={sfx}/>}
+  {playing&&game!=='dig'&&<>
+   <div className="pg-hud">
+    <b className="pg-chip pg-title">{g.name}</b>
+    {hud.left>=0&&<span className="pg-time" role="timer" aria-label="剩下的时间"><i style={{width:Math.max(0,Math.min(100,hud.left/hud.total*100))+'%'}}/><em>{Math.ceil(hud.left/1000)} 秒</em></span>}
+    <span className="pg-chip pg-score">{unit[game][0]}<b>{hud.score}</b>{unit[game][1]}</span>
+    <span className="pg-gap"/>
+    <button type="button" className="pg-btn" onClick={()=>setTips(true)}>规则</button>
+    <button type="button" className="pg-btn" onClick={quit}>{sure?'再点一下退出':'退出'}</button>
+   </div>
+   {count>0?<div className="pg-count" key={count} aria-live="assertive">{count}</div>:hud.note&&<p className="pg-note" role="status">{hud.note}</p>}
+  </>}
+  {playing&&sure&&<p className="pg-warn" role="alert">现在退出不结算，也不算次数。</p>}
+  {playing&&tips&&<div className="pg-tips" role="dialog" aria-label="规则"><b>{g.name}</b><p>{g.how}</p><p>{g.hint}</p><button type="button" className="primary" onClick={()=>setTips(false)}>知道了</button></div>}
+
+  {stage==='start'&&<div className="pg-veil"><div className="pg-card">
+   <Emblem game={game}/>
+   <div className="pg-body">
+    <h3>{g.name}</h3>
+    <p>{g.how}</p>
+    {first&&<p className="pw-first"><b>第一次玩：</b>{g.hint}</p>}
+    {game==='dig'&&<div className="pg-levels" role="radiogroup" aria-label="选一个洞">{digLevelIds.map(id=>{const d=digLevels[id];
+     return <button type="button" key={id} role="radio" aria-checked={level===id} className={level===id?'on':''} onClick={()=>setLevel(id)}><b>{d.name}</b><small>{d.cols}×{d.rows} · {d.traps} 处塌方</small><small>{id==='shallow'?'奖励普通':id==='deep'?'奖励更好':'奖励最好'}</small></button>})}</div>}
+    <p className="pw-note">{left>0?`今天还有 ${left} 次有奖励（每天 ${perDay} 次）。`:`今天有奖励的 ${perDay} 次用完了，再玩只算练手。`}分数线：{(game==='dig'?digLevels[level].tiers:g.tiers).filter(t=>t<90).join(' / ')} 分。</p>
+    <div className="pw-actions"><button type="button" className="primary pg-go" onClick={start}>开始</button><button type="button" className="ghost" onClick={onQuit}>不玩了</button>
+     <button type="button" className="ghost pg-sound" aria-pressed={sound} onClick={()=>{const on=!sound;setSound(on);store('yulin-world-sfx',on?'1':'0');if(on)play('good')}}>音效：{sound?'开':'关'}</button></div>
+   </div>
+  </div></div>}
+
+  {stage==='result'&&<div className="pg-veil"><div className="pg-card pg-result">
+   <Emblem game={game} tier={ev?tier:3}/>
+   <div className="pg-body">
+    <h3>{g.name}{lv?` · ${lv.name}`:''}</h3>
+    <p className="pg-big"><b>{score??0}</b> 分{run&&game==='dig'&&<small>用时 {mmss(run.ms)}{lv&&(score??0)>lv.gems?' · 全部清完':''}</small>}</p>
+    {ev?<><p className="pw-tier" data-tier={tier}><span className="pg-stars" aria-hidden="true">{[1,2,3].map(i=><i key={i} className={i<=tier?'on':''}/>)}</span>{tierNames[tier]}</p>
+     <p>{ev.text}</p>
+     {ev.gains&&<p className="pw-gains">{Object.entries(ev.gains).map(([k,n])=><span key={k}>{itemName(k)} ×{n}</span>)}</p>}
+     <p className="pw-note">{left>0?`今天还剩 ${left} 次有奖励。`:`今天有奖励的 ${perDay} 次用完了，再玩只算练手。`}</p></>
+     :error?<p className="pw-error" role="alert">{error}</p>:<p role="status">正在结算…</p>}
+    <div className="pw-actions"><button type="button" className="primary" disabled={busy} onClick={onAgain}>再来一局</button><button type="button" className="ghost" disabled={busy} onClick={onQuit}>回到世界</button></div>
+   </div>
+  </div></div>}
+ </div>;
+}

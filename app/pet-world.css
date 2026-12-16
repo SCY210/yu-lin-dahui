@@ -116,56 +116,85 @@
 .pw-intro .pw-card{width:min(480px,100%)}
 .pw-intro p{font-size:15px}
 
-/* 小游戏：左边说明和分数，右边玩的地方 */
-.pw-game-start,.pw-result{display:grid;gap:8px}
-.pw-game{display:grid;grid-template-columns:minmax(150px,200px) minmax(0,1fr);gap:12px;height:min(330px,calc(var(--pw-h) - 46px));-webkit-user-select:none;user-select:none}
-.pw-game-side{display:grid;gap:6px;align-content:start}
-.pw-score{font-size:15px}.pw-score b{font-size:24px;color:var(--pw-jade)}
+/* 小游戏：铺满整个屏幕，背景是 canvas 画的场景，顶上一条自己的栏 (app/pet-world-games.tsx) */
+.pw-back.pw-full{padding:0;background:#1c2422;z-index:4}
+.pw .pw-card[data-panel=game]{width:100%;height:100%;max-height:none;padding:0;border-radius:0;overflow:hidden;background:#1c2422;display:block;box-shadow:none;border:0}
+.pg{position:relative;width:100%;height:100%;overflow:hidden;color:#fff;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+ --pg-l:max(8px,env(safe-area-inset-left));--pg-r:max(8px,env(safe-area-inset-right));--pg-b:max(8px,env(safe-area-inset-bottom))}
+.pg-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+.pg-hud{position:absolute;left:var(--pg-l);right:var(--pg-r);top:max(6px,env(safe-area-inset-top));height:36px;display:flex;align-items:center;gap:6px;pointer-events:none;z-index:2}
+.pg-hud>*{pointer-events:auto;flex:none}
+.pg-gap{flex:1 1 0!important;pointer-events:none!important}
+.pg-chip,.pw .pg-btn{display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 12px;border-radius:999px;background:rgba(20,30,28,.66);border:1px solid rgba(255,255,255,.28);color:#fff;font-size:14px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.pg-title{background:linear-gradient(#2f8a78,#1f5c50);border-color:#8fe0c8}
+.pg-score b{font-size:20px;color:#ffe9a8;min-width:1.2em;text-align:center}
+.pw .pg-btn{min-height:0;cursor:pointer;opacity:1}
+.pw .pg-btn:active:not(:disabled){transform:translateY(1px);background:rgba(20,30,28,.85)}
+.pw .pg-btn:disabled{opacity:.45}
+.pw .pg-mode{min-width:64px;justify-content:center;background:linear-gradient(#8a6a3a,#5a4226);border-color:#e6c88a}
+.pw .pg-mode.on{background:linear-gradient(#d0553a,#8a2f22);border-color:#ffc0a8}
+/* 时间：一条玉做的槽 */
+.pg-time{position:relative;flex:0 1 240px!important;min-width:90px;height:22px;border-radius:999px;background:rgba(12,30,30,.7);border:2px solid #e6d7a8;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.pg-time i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:linear-gradient(#b8ffe4,#4fd0a0 55%,#2f9a7a);transition:width 1s linear}
+.pg-time em{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+.pg-note,.pg-warn{position:absolute;left:50%;bottom:var(--pg-b);translate:-50% 0;max-width:calc(100% - 150px);padding:6px 16px;border-radius:999px;background:rgba(20,30,28,.7);font-size:14px;font-weight:650;text-align:center;pointer-events:none;z-index:2}
+.pg-warn{bottom:auto;top:calc(max(6px,env(safe-area-inset-top)) + 42px);background:#8a2f22;z-index:3}
+.pg-count{position:absolute;inset:0;display:grid;place-items:center;font-size:110px;font-weight:900;color:#fff;text-shadow:0 4px 0 #1f5c50,0 8px 24px rgba(0,0,0,.5);pointer-events:none;animation:pg-pop .65s ease-out both;z-index:2}
+@keyframes pg-pop{from{scale:1.7;opacity:0}30%{scale:1;opacity:1}80%{opacity:1}to{scale:.8;opacity:0}}
+.pg-tips{position:absolute;left:50%;top:50%;translate:-50% -50%;width:min(420px,calc(100% - 24px));display:grid;gap:6px;padding:12px 16px;border-radius:16px;background:linear-gradient(#fbf6e6,#f3ead0);border:2px solid #c9b47a;color:var(--pw-ink);box-shadow:0 10px 30px rgba(0,0,0,.4);z-index:4;font-size:14px}
+.pg-tips b{font-size:16px;color:var(--pw-jade)}
+/* 开始和结算：场景上面一张卷轴样的卡 */
+.pg-veil{position:absolute;inset:0;display:grid;place-items:center;padding:8px var(--pg-r) 8px var(--pg-l);background:rgba(14,20,18,.3);z-index:3}
+.pg-card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;width:min(600px,100%);max-height:100%;overflow:auto;padding:14px 18px;border-radius:18px;color:var(--pw-ink);
+ background:linear-gradient(#fbf6e6,#f3ead0);border:2px solid #c9b47a;box-shadow:0 12px 34px rgba(0,0,0,.4),inset 0 0 0 3px rgba(255,255,255,.55);animation:pg-rise .28s ease-out both}
+@keyframes pg-rise{from{translate:0 14px;opacity:0}}
+.pg-emblem{width:96px;height:96px;filter:drop-shadow(0 3px 5px rgba(0,0,0,.25))}
+.pg-emblem.dim{filter:grayscale(.8) opacity(.7)}
+.pg-body{display:grid;gap:6px;min-width:0;font-size:14px}
+.pg-card h3{font-size:19px;color:var(--pw-jade);margin:0}
+.pw .pg-go{min-width:110px;min-height:44px;font-size:16px}
+.pg-big{font-size:15px;display:flex;align-items:baseline;gap:6px}.pg-big b{font-size:34px;line-height:1;color:var(--pw-jade)}.pg-big small{margin-left:8px;color:var(--pw-mute);font-size:13px}
 .pw-tier{font-size:20px;font-weight:800;color:var(--pw-gold)}
 .pw-tier[data-tier="0"]{color:var(--pw-mute)}
-.pw-dig-grid{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);gap:4px;padding:6px;border-radius:12px;background:linear-gradient(#4a423a,#2f2a25);box-shadow:inset 0 2px 6px rgba(0,0,0,.6);height:100%;aspect-ratio:1;justify-self:center;max-width:100%}
-/* 挖宝的石板：有棱有裂纹的石头；挖开是坑，宝物是一颗亮的晶石，塌方是碎石 */
-.pw .pw-dig-cell{position:relative;min-width:0;min-height:0;padding:0;border-radius:7px;border:1px solid #57504a;color:#fff;font-weight:800;font-size:15px;opacity:1;overflow:hidden;
+.pg-result .pw-tier{display:flex;align-items:center;gap:8px}
+.pg-stars{display:inline-flex;gap:3px}
+.pg-stars i{width:20px;height:20px;background:#d8cfb8;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+.pg-stars i.on{background:linear-gradient(#ffe27a,#f0a829);animation:pg-star .4s ease-out both}
+.pg-stars i.on:nth-child(2){animation-delay:.12s}.pg-stars i.on:nth-child(3){animation-delay:.24s}
+@keyframes pg-star{from{scale:0;rotate:-90deg}60%{scale:1.3}}
+.pg-levels{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pw .pg-levels button{display:grid;gap:1px;justify-items:center;min-height:58px;padding:6px 4px;border-radius:12px;border:2px solid var(--pw-line);background:#fffaf0;color:var(--pw-ink);opacity:1}
+.pg-levels b{font-size:15px}.pg-levels small{font-size:11px;color:var(--pw-mute)}
+.pw .pg-levels button.on{border-color:var(--pw-jade);background:#e5f3ee;box-shadow:0 0 0 2px rgba(44,122,107,.25)}
+/* 挖宝（扫雷）：格子尽量大，横着铺开 */
+.pg-dig-wrap{position:absolute;left:var(--pg-l);right:var(--pg-r);top:calc(max(6px,env(safe-area-inset-top)) + 42px);bottom:var(--pg-b);display:grid;place-items:center;container-type:size;z-index:1}
+.pw-dig-grid{display:grid;grid-template-columns:repeat(var(--cols),1fr);grid-template-rows:repeat(var(--rows),1fr);gap:3px;padding:5px;border-radius:12px;background:linear-gradient(#4a423a,#2f2a25);box-shadow:inset 0 2px 6px rgba(0,0,0,.6),0 6px 18px rgba(0,0,0,.4);
+ height:100%;aspect-ratio:var(--cols)/var(--rows);max-width:100%;touch-action:manipulation}
+@supports (width:1cqw){.pw-dig-grid{width:min(100cqw,calc(100cqh*var(--cols)/var(--rows)));height:min(100cqh,calc(100cqw*var(--rows)/var(--cols)));aspect-ratio:auto;max-width:none}}
+.pw-dig-grid.shake{animation:pg-shake .5s linear}
+@keyframes pg-shake{20%{translate:-6px 2px}40%{translate:5px -3px}60%{translate:-4px 3px}80%{translate:3px -1px}}
+/* 石板：有棱有裂纹的石头；挖开是坑，数字按处数换颜色，宝物是一颗亮的晶石，塌方是碎石，旗是小红旗 */
+.pw .pw-dig-cell{position:relative;min-width:0;min-height:0;padding:0;border-radius:6px;border:1px solid #57504a;color:#fff;font-weight:800;font-size:17px;line-height:1;opacity:1;overflow:hidden;-webkit-touch-callout:none;
  background:radial-gradient(circle at 26% 22%,rgba(255,255,255,.34) 0 8%,transparent 9%),radial-gradient(circle at 74% 70%,rgba(0,0,0,.2) 0 11%,transparent 12%),
-  linear-gradient(128deg,transparent 44%,rgba(0,0,0,.2) 45% 47%,transparent 48%),linear-gradient(52deg,transparent 62%,rgba(255,255,255,.14) 63% 65%,transparent 66%),linear-gradient(160deg,#b0a99d,#8a8276 52%,#6c655b);
- box-shadow:inset 0 2px 0 rgba(255,255,255,.34),inset 2px 0 0 rgba(255,255,255,.12),inset 0 -3px 0 rgba(0,0,0,.3),inset -2px 0 0 rgba(0,0,0,.14),0 2px 3px rgba(0,0,0,.3)}
-.pw .pw-dig-cell:nth-child(3n+1){background:radial-gradient(circle at 70% 26%,rgba(255,255,255,.28) 0 7%,transparent 8%),radial-gradient(circle at 30% 72%,rgba(0,0,0,.2) 0 10%,transparent 11%),
-  linear-gradient(62deg,transparent 40%,rgba(0,0,0,.2) 41% 43%,transparent 44%),linear-gradient(160deg,#a59e93,#7f786d 52%,#676057)}
-.pw .pw-dig-cell:nth-child(5n+2){background:radial-gradient(circle at 48% 30%,rgba(255,255,255,.26) 0 9%,transparent 10%),linear-gradient(100deg,transparent 54%,rgba(0,0,0,.22) 55% 57%,transparent 58%),
-  linear-gradient(20deg,transparent 30%,rgba(0,0,0,.12) 31% 33%,transparent 34%),linear-gradient(160deg,#b8b0a2,#8f877a 52%,#70695e)}
-.pw .pw-dig-cell:not(.open):not(:disabled):active{transform:translateY(1px);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 -1px 0 rgba(0,0,0,.3)}
-.pw .pw-dig-cell.open{background:radial-gradient(circle at 50% 42%,#5d5348,#3a332c 78%);color:#ffe6a6!important;font-size:17px;border-color:#2b2621;box-shadow:inset 0 4px 7px rgba(0,0,0,.65),inset 0 -1px 0 rgba(255,255,255,.08);text-shadow:0 1px 1px #000}
-.pw .pw-dig-cell.open.none{color:#9a8f7c}
-.pw .pw-dig-cell.open.gem{font-size:0;background:radial-gradient(circle at 50% 46%,#8a6f24,#3a332c 76%);border-color:#b8862f;box-shadow:inset 0 4px 7px rgba(0,0,0,.5),0 0 8px rgba(255,214,90,.55)}
-.pw .pw-dig-cell.open.gem::before{content:'';position:absolute;left:50%;top:50%;width:46%;aspect-ratio:1;translate:-50% -50%;rotate:45deg;border-radius:3px;
- background:linear-gradient(135deg,#fffbe0 0 22%,#ffe27a 23% 50%,#f0b429 51% 78%,#c98a12 79%);box-shadow:0 0 10px #ffd95a,inset 0 0 0 1px rgba(255,255,255,.6)}
-.pw .pw-dig-cell.open.gem::after{content:'';position:absolute;left:62%;top:22%;width:14%;aspect-ratio:1;border-radius:50%;background:#fff;box-shadow:0 0 6px 2px #fff;animation:pw-twinkle 1.4s ease-in-out infinite}
-.pw .pw-dig-cell.open.trap{font-size:0;background:radial-gradient(circle at 30% 34%,#2a211c 0 16%,transparent 17%),radial-gradient(circle at 66% 60%,#2a211c 0 20%,transparent 21%),radial-gradient(circle at 44% 74%,#3a2c24 0 12%,transparent 13%),radial-gradient(circle at 50% 50%,#9a3a2a,#4a1812 80%);border-color:#5e1d14}
-@keyframes pw-twinkle{50%{opacity:.25;scale:.6}}
-.pw-herb-grid{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);gap:8px;height:100%;padding:8px;border-radius:14px;background:linear-gradient(#a9cf9a,#7fae76)}
-.pw .pw-bush{position:relative;border-radius:14px;border:0;background:rgba(40,80,44,.28);padding:0;opacity:1;touch-action:none}
-.pw-bush i{position:absolute;left:50%;top:50%;width:54%;aspect-ratio:1;translate:-50% -50%;border-radius:50% 50% 46% 46%;background:#4f8f55;transition:scale .12s,background .12s}
-.pw-bush.on i{scale:1.25}
-.pw-bush.on.herb i{background:radial-gradient(circle at 35% 30%,#d6ffd0,#3fbf6a);box-shadow:0 0 14px #b9ffb0}
-.pw-bush.on.poison i{background:radial-gradient(circle at 35% 30%,#e9c8ff,#8a3fc0);box-shadow:0 0 14px #c79bff}
-.pw-bug-field{position:relative;height:100%;border-radius:14px;overflow:hidden;touch-action:none;cursor:crosshair;
- background:radial-gradient(circle at 20% 80%,#f6c3d8 0 6%,transparent 7%),radial-gradient(circle at 70% 88%,#f6e08a 0 5%,transparent 6%),radial-gradient(circle at 45% 70%,#fff 0 3%,transparent 4%),linear-gradient(#bfe3f0,#cfe6b0 55%,#a9cf8e)}
-.pw-fly{position:absolute;width:26px;height:20px;margin:-10px -13px;border-radius:60% 60% 40% 40%;background:radial-gradient(circle at 30% 40%,#fff 0 45%,transparent 46%),radial-gradient(circle at 70% 40%,#fff 0 45%,transparent 46%);
- filter:drop-shadow(0 1px 2px rgba(0,0,0,.35));pointer-events:none;animation:pw-flap .28s ease-in-out infinite alternate}
-.pw-fly.rare{width:32px;height:24px;margin:-12px -16px;background:radial-gradient(circle at 30% 40%,#ff9ad0 0 30%,#ffd95a 31% 45%,transparent 46%),radial-gradient(circle at 70% 40%,#7ad0ff 0 30%,#b98aff 31% 45%,transparent 46%)}
-@keyframes pw-flap{to{scale:.72 1}}
-.pw-net{position:absolute;width:52px;height:52px;margin:-26px;border-radius:50%;border:3px solid rgba(255,255,255,.9);background:rgba(255,255,255,.2);pointer-events:none}
-.pw .pw-fish-pool{position:relative;height:100%;border-radius:14px;border:0;padding:0;display:grid;place-items:center;overflow:hidden;opacity:1;touch-action:none;
- background:radial-gradient(ellipse at 50% 60%,#9fe6e0,#4fb0c0 70%,#3a8ea6);color:#fff}
-.pw-fish-pool small{position:absolute;bottom:10px;left:0;right:0;font-size:14px;font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,.4)}
-.pw-bobber{width:30px;height:30px;border-radius:50%;background:linear-gradient(#e2553a 0 50%,#fff 50%);box-shadow:0 0 0 10px rgba(255,255,255,.18);animation:pw-float 1.6s ease-in-out infinite}
-.pw-fish-pool.bite .pw-bobber{animation:pw-sink .18s ease-in-out infinite alternate;box-shadow:0 0 0 18px rgba(255,255,255,.4)}
-@keyframes pw-float{50%{translate:0 -6px}}
-@keyframes pw-sink{from{translate:0 8px}to{translate:0 16px}}
-.pw-reel{position:relative;width:86%;height:44px;border-radius:22px;background:rgba(10,40,54,.55);border:2px solid rgba(255,255,255,.7);overflow:hidden}
-.pw-reel .zone{position:absolute;top:0;bottom:0;width:26%;background:rgba(98,224,140,.75)}
-.pw-reel .fish{position:absolute;top:50%;width:26px;height:18px;margin:-9px -13px;border-radius:60% 40% 40% 60%;background:#ffd95a;box-shadow:0 0 0 2px #7a5200}
-.pw-reel .fish.in{background:#fff;box-shadow:0 0 0 2px #1f8a4c,0 0 12px #b9ffb0}
+  linear-gradient(128deg,transparent 44%,rgba(0,0,0,.2) 45% 47%,transparent 48%),linear-gradient(160deg,#b0a99d,#8a8276 52%,#6c655b);
+ box-shadow:inset 0 2px 0 rgba(255,255,255,.34),inset 2px 0 0 rgba(255,255,255,.12),inset 0 -3px 0 rgba(0,0,0,.3),inset -2px 0 0 rgba(0,0,0,.14)}
+.pw .pw-dig-cell:nth-child(3n+1){background:radial-gradient(circle at 70% 26%,rgba(255,255,255,.28) 0 7%,transparent 8%),linear-gradient(62deg,transparent 40%,rgba(0,0,0,.2) 41% 43%,transparent 44%),linear-gradient(160deg,#a59e93,#7f786d 52%,#676057)}
+.pw .pw-dig-cell:nth-child(5n+2){background:radial-gradient(circle at 48% 30%,rgba(255,255,255,.26) 0 9%,transparent 10%),linear-gradient(100deg,transparent 54%,rgba(0,0,0,.22) 55% 57%,transparent 58%),linear-gradient(160deg,#b8b0a2,#8f877a 52%,#70695e)}
+.pw .pw-dig-cell:not(.open):not(:disabled):active{transform:translateY(1px);filter:brightness(.9)}
+.pw .pw-dig-cell.open{background:radial-gradient(circle at 50% 42%,#5d5348,#3a332c 78%);border-color:#2b2621;box-shadow:inset 0 3px 6px rgba(0,0,0,.6);text-shadow:0 1px 1px #000;animation:pg-open .18s ease-out}
+@keyframes pg-open{from{scale:.8;filter:brightness(1.8)}}
+.pw .pw-dig-cell.n1{color:#8fd0ff}.pw .pw-dig-cell.n2{color:#8fe6a0}.pw .pw-dig-cell.n3{color:#ff9a8a}.pw .pw-dig-cell.n4{color:#c9a8ff}
+.pw .pw-dig-cell.n5{color:#ffc46a}.pw .pw-dig-cell.n6{color:#7fe6e0}.pw .pw-dig-cell.n7{color:#ffffff}.pw .pw-dig-cell.n8{color:#d0d0d0}
+.pw .pw-dig-cell.open.gem{background:radial-gradient(circle at 50% 46%,#8a6f24,#3a332c 80%);border-color:#b8862f;box-shadow:inset 0 3px 6px rgba(0,0,0,.5),0 0 8px rgba(255,214,90,.5)}
+.pw .pw-dig-cell.open.trap{background:radial-gradient(circle at 30% 34%,#2a211c 0 16%,transparent 17%),radial-gradient(circle at 66% 60%,#2a211c 0 20%,transparent 21%),radial-gradient(circle at 44% 74%,#3a2c24 0 12%,transparent 13%),radial-gradient(circle at 50% 50%,#9a3a2a,#4a1812 80%);border-color:#5e1d14}
+.pw .pw-dig-cell.boom{box-shadow:0 0 0 3px #ffb08a,0 0 16px #ff6a3a;z-index:1}
+.pw .pw-dig-cell.wrong::after{content:'';position:absolute;inset:18%;background:linear-gradient(45deg,transparent 44%,#fff 45% 55%,transparent 56%),linear-gradient(-45deg,transparent 44%,#fff 45% 55%,transparent 56%)}
+.pg-gem{display:inline-block;width:12px;height:12px;rotate:45deg;border-radius:2px;background:linear-gradient(135deg,#fffbe0 0 22%,#ffe27a 23% 50%,#f0b429 51% 78%,#c98a12 79%);box-shadow:0 0 6px #ffd95a}
+.pw-dig-cell .pg-gem{position:absolute;right:12%;bottom:12%;width:30%;height:30%;animation:pw-twinkle 1.4s ease-in-out infinite}
+.pw-dig-cell.open:not([class*=" n"]) .pg-gem{right:auto;bottom:auto;left:50%;top:50%;translate:-50% -50%;width:44%;height:44%}
+@keyframes pw-twinkle{50%{filter:brightness(1.5)}}
+.pg-flag{display:inline-block;width:14px;height:16px;background:linear-gradient(#5a3c26,#5a3c26) 2px 0/2px 100% no-repeat,linear-gradient(#e2553a,#e2553a) 4px 1px/9px 7px no-repeat;clip-path:polygon(0 0,100% 0,100% 30%,90% 55%,30% 55%,30% 100%,0 100%)}
+.pw-dig-cell .pg-flag{position:absolute;left:50%;top:50%;translate:-42% -50%;width:46%;height:56%;background:linear-gradient(#3a2a1c,#3a2a1c) 12% 0/14% 100% no-repeat,linear-gradient(135deg,#ff7a5a,#c9321c) 26% 6%/70% 50% no-repeat;clip-path:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5));animation:pg-open .15s ease-out}
 
 /* 竖着拿手机 */
 .pw-rotate{position:absolute;inset:0;z-index:5;display:grid;place-content:center;justify-items:center;gap:12px;padding:24px;text-align:center;background:#182420;color:#fdf3dc}
@@ -190,7 +219,11 @@
 @media (max-width:700px){
  .pw .pw-tools button{min-width:40px;padding:0 9px;font-size:13px}
  .pw-where{gap:6px;padding:3px 10px}
- .pw-game{grid-template-columns:minmax(128px,160px) minmax(0,1fr);gap:8px}
+ .pg-chip,.pw .pg-btn{padding:0 9px;font-size:13px}
+ .pg[data-game=dig] .pg-title{display:none}
+ .pg-emblem{width:72px;height:72px}
+ .pg-card{gap:10px;padding:10px 12px}
 }
-@media (prefers-reduced-motion:reduce){.pw .pw-act.on,.pw-phone,.pw-bobber,.pw-fly{animation:none}}
+@media (max-height:340px){.pg-emblem{width:60px;height:60px}.pg-card h3{font-size:16px}.pg-body{gap:4px;font-size:13px}}
+@media (prefers-reduced-motion:reduce){.pw .pw-act.on,.pw-phone,.pg-count,.pg-card,.pg-stars i.on,.pw-dig-grid.shake,.pw .pw-dig-cell.open,.pw-dig-cell .pg-gem{animation:none}}
 

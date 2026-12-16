@@ -12,8 +12,8 @@ import {petSlots} from './pet-storage';
 import {carriedOwnPet,holding} from './pets';
 import {appendPetLedger,petCoinBalance} from './treasure-ledger';
 import {fail,type Player,type State} from './types';
-import {bagCap,crops,decos,explorerTitle,forageOf,fruitAffinity,gainsText,gameIds,games,itemName,logKeep,marks,pillIds,pills,plotsMax,plotsStart,seedKey,tierNames,tierOf,waterCut,worldRulesOf,
- type BagKey,type CropId,type DecoId,type GameId,type PillId,type Plot,type WorldEvent,type WorldPet,type WorldRecord,type WorldRules,type WorldStatus} from './pet-world';
+import {bagCap,crops,decos,explorerTitle,forageOf,fruitAffinity,digLevels,gainsText,gameIds,games,itemName,logKeep,marks,pillIds,pills,plotsMax,plotsStart,seedKey,tierNames,tierOf,waterCut,worldRulesOf,
+ type BagKey,type CropId,type DecoId,type DigLevel,type GameId,type PillId,type Plot,type WorldEvent,type WorldPet,type WorldRecord,type WorldRules,type WorldStatus} from './pet-world';
 
 type Random=()=>number;
 export type WorldClock={day:string;week:number;now:number;resetAt:number;weekResetAt:number};
@@ -120,25 +120,28 @@ export function worldMark(rec:WorldRecord,markId:string,id:string,now:number):{r
  return {rec:logged({...rec,bag,marks:found,zones},ev),ev};
 }
 /** 各档奖励。乱报分数最多也只拿到最高档；每天有奖励的次数有限。 */
-function gamePrize(game:GameId,tier:number,hasMist:boolean,r:Random):{gains:Partial<Record<BagKey,number>>;pass?:true}{
+function gamePrize(game:GameId,tier:number,hasMist:boolean,r:Random,rich=1):{gains:Partial<Record<BagKey,number>>;pass?:true}{
  const g:Partial<Record<BagKey,number>>={},add=(k:BagKey,n=1)=>{g[k]=(g[k]??0)+n};let pass:true|undefined;
  const tryPass=(chance:number)=>{if(r()<chance){if(hasMist)add('s:tongxin');else pass=true}};
  if(game==='fish'){add('fish',tier);if(tier>=2&&r()<(tier===3?.35:.15))add('goldfish');if(tier===3){if(r()<.12)add('s:tongxin');tryPass(.06)}}
  else if(game==='herb'){add('chizhi',tier===1?1:2);if(tier>=2)add('huanhun',tier-1);if(tier===3&&r()<.2)add('s:yuehua')}
  else if(game==='bug'){add('dust',tier);if(tier>=2&&r()<(tier===3?.35:.15))add('rainbow');if(tier===3&&r()<.12)add('s:tongxin')}
- else{add('stone',tier);if(tier>=2&&r()<(tier===3?.35:.15))add('iron');if(tier===3){if(r()<.15)add('s:yuehua');tryPass(.06)}}
+ // 挖宝：洞越深 rich 越大，灵石多一点，玄铁、月华草种子、雾谷路引更容易出
+ else{add('stone',tier+(rich>2?1:0));if(tier>=2&&r()<Math.min(.9,(tier===3?.35:.15)*rich))add('iron');if(tier===3){if(r()<.15*rich)add('s:yuehua');tryPass(.06*rich)}}
  return {gains:g,...(pass?{pass}:{})};
 }
 /** 小游戏结算：手机上玩完只报一次分数和用时。分数超出能打到的范围、用时短得不可能、两局挨得太近都拒绝；奖励由服务器按分数档随机。 */
-export function worldGame(rec:WorldRecord,rules:WorldRules,game:GameId,score:number,ms:number,id:string,now:number,random:Random):{rec:WorldRecord;ev:WorldEvent}{
- const info=games[game];
+export function worldGame(rec:WorldRecord,rules:WorldRules,game:GameId,score:number,ms:number,id:string,now:number,random:Random,level:DigLevel='shallow'):{rec:WorldRecord;ev:WorldEvent}{
+ const dig=game==='dig'?digLevels[level]:null,info={...games[game],...(dig?{name:`${games.dig.name}（${dig.name}）`,max:dig.gems+dig.bonus,minMs:dig.minMs}:{})};
  if(info.zone==='cave'&&!rec.zones.includes('cave'))fail('还没找到古洞的洞口');
  if(score>info.max||ms<info.minMs)fail('这局成绩不对，没有记下');
+ // 挖宝：比宝物还多的分数只能是全部清完（宝物全拿 + bonus），而且清完一个洞要花够时间
+ if(dig&&score>dig.gems&&(score!==dig.gems+dig.bonus||ms<dig.winMs))fail('这局成绩不对，没有记下');
  const prev=rec.games.at?.[game];if(prev!==undefined&&now-prev<info.minMs)fail('上一局刚结束，歇一下再来');
- const played=rec.games.n[game]??0,rewarded=played<rules.gamesPerDay,tier=tierOf(game,score);
+ const played=rec.games.n[game]??0,rewarded=played<rules.gamesPerDay,tier=tierOf(game,score,level);
  let bag=rec.bag,got:Record<string,number>={},zones=rec.zones,unlocked:'mist'|undefined;
  if(rewarded&&tier>0){
-  const prize=gamePrize(game,tier,rec.zones.includes('mist'),random);({bag,got}=put(rec.bag,prize.gains));
+  const prize=gamePrize(game,tier,rec.zones.includes('mist'),random,dig?.rich);({bag,got}=put(rec.bag,prize.gains));
   if(prize.pass){zones=[...rec.zones,'mist'];unlocked='mist'}
  }
  const left=Math.max(0,rules.gamesPerDay-played-(rewarded?1:0));

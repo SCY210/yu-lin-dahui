@@ -70,33 +70,51 @@ export const decoIds=Object.keys(decos) as DecoId[];
 
 /* ---------- 小游戏 ---------- */
 export type GameId='fish'|'herb'|'bug'|'dig';
-export type ZoneId='village'|'farm'|'spring'|'bamboo'|'flower'|'cave'|'mist';
+export type ZoneId='village'|'farm'|'spring'|'bamboo'|'flower'|'cave'|'mist'|'creek'|'peak'|'ruins'|'grove';
 /** max：最多能打到几分；minMs：一局最少要这么久；tiers：三档奖励的分数线。超出范围的结算直接拒绝。 */
 export const games:Record<GameId,{name:string;zone:ZoneId;max:number;minMs:number;tiers:[number,number,number];how:string;hint:string}>={
  fish:{name:'灵泉垂钓',zone:'spring',max:100,minMs:5000,tiers:[30,55,80],how:'浮漂下沉时马上点一下，再按住让鱼停在绿区里。',hint:'浮漂一沉就点；之后按住往上、松开往下，让鱼留在绿区。'},
  herb:{name:'竹林采药',zone:'bamboo',max:60,minMs:25000,tiers:[8,18,30],how:'30 秒里点亮起来的药草，别点紫色的毒草。',hint:'绿的是药草，点一下 +1；紫的是毒草，点到 −2。'},
  bug:{name:'捕灵蝶',zone:'flower',max:80,minMs:25000,tiers:[10,22,36],how:'30 秒里手指划过去兜住灵蝶，彩蝶分高。',hint:'手指（或鼠标）划过灵蝶就兜住：白蝶 +1，彩蝶 +3。'},
- dig:{name:'古洞挖宝',zone:'cave',max:10,minMs:2000,tiers:[2,4,7],how:'8×8 的格子里挖宝，数字是周围八格里有几块宝；挖到塌方就结束。',hint:'数字是周围八格里宝物的块数。挖到塌方就结束，见好可以收工。'},
+ dig:{name:'古洞挖宝',zone:'cave',max:16,minMs:2000,tiers:[2,5,99],how:'扫雷的规矩：数字是周围八格里有几处塌方。第一下一定安全，会挖开一大片；宝物埋在没有塌方的格子下面。',hint:'数字是周围八格里塌方的处数。认准是塌方就插旗（长按，或切到「插旗」再点）；挖到塌方这局就结束，挖到的宝物照算。'},
 };
 export const gameIds=Object.keys(games) as GameId[];
-export const tierOf=(game:GameId,score:number)=>games[game].tiers.filter(t=>score>=t).length;
+/** 古洞挖宝的三种洞 (扫雷)：cols×rows 格，traps 处塌方，gems 块宝物埋在安全的格子下。分数 = 挖到的宝物 + 全部清完的 bonus。
+ * tiers 是三档的分数线（浅洞到不了最高档）；rich 越大，玄铁、月华草种子、雾谷路引越容易出；winMs 是全部清完最少要这么久。 */
+export type DigLevel='shallow'|'deep'|'secret';
+export const digLevels:Record<DigLevel,{name:string;cols:number;rows:number;traps:number;gems:number;bonus:number;minMs:number;winMs:number;tiers:[number,number,number];rich:number}>={
+ shallow:{name:'浅洞',cols:8,rows:8,traps:10,gems:6,bonus:2,minMs:2000,winMs:4000,tiers:[2,5,99],rich:1},
+ deep:{name:'深洞',cols:12,rows:8,traps:18,gems:9,bonus:3,minMs:3000,winMs:10000,tiers:[3,6,12],rich:1.5},
+ secret:{name:'秘洞',cols:16,rows:8,traps:28,gems:12,bonus:4,minMs:4000,winMs:20000,tiers:[3,7,11],rich:2.2},
+};
+export const digLevelIds=Object.keys(digLevels) as DigLevel[];
+export const tierOf=(game:GameId,score:number,level:DigLevel='shallow')=>(game==='dig'?digLevels[level]:games[game]).tiers.filter(t=>score>=t).length;
 export const tierNames=['没上榜','小有收获','收获不错','满载而归'] as const;
 /** 古洞挖宝的格子（页面自己生成，结算只报挖到几块） */
-export const digBoard={size:8,treasures:10,traps:7} as const;
 
-/* ---------- 地图：64×40 格，x 向东、y 向南 ---------- */
-export const mapSize={w:64,h:40} as const;
+/* ---------- 地图：96×60 格，x 向东、y 向南。西北那 64×40 是第一版的山谷，位置没动；东边和南边是 2026-12 扩出来的 ---------- */
+export const mapSize={w:96,h:60} as const;
 export type Zone={name:string;x0:number;y0:number;x1:number;y1:number;/** 要先解锁才能进 */locked?:true;hint:string};
 export const zones:Record<ZoneId,Zone>={
  village:{name:'灵宠村',x0:23,y0:12.5,x1:41,y1:27.5,hint:'这里是灵宠村：炼丹房和杂货铺直接用，别的房子走进去回到灵宠园。'},
  farm:{name:'自家灵田',x0:43,y0:12.5,x1:61,y1:29,hint:'这是你家的灵田：走到空地旁边按「互动」种下种子，熟了再来收。'},
  spring:{name:'灵泉',x0:23,y0:1.5,x1:41,y1:11,hint:'灵泉到了：走到钓台按「互动」开始垂钓。'},
- bamboo:{name:'竹林',x0:3,y0:11.5,x1:21,y1:31,hint:'竹林里药草多：药篓旁边可以玩采药，深处还藏着一个洞口。'},
- flower:{name:'花海',x0:21,y0:29.5,x1:43,y1:38.5,hint:'花海到了：走到花台按「互动」捕灵蝶。'},
+ bamboo:{name:'竹林',x0:3,y0:11.5,x1:21,y1:39.5,hint:'竹林里药草多：药篓旁边可以玩采药，深处还藏着一个洞口。'},
+ flower:{name:'花海',x0:21,y0:29.5,x1:62,y1:38.5,hint:'花海到了：走到花台按「互动」捕灵蝶。'},
  cave:{name:'古洞',x0:3,y0:1.5,x1:17,y1:10,locked:true,hint:'古洞里能挖宝：走到矿镐旁边按「互动」。'},
  mist:{name:'雾谷',x0:44,y0:1.5,x1:61,y1:11,locked:true,hint:'雾谷到了：这里的采集点最稀有，雾里还藏着地标。'},
+ creek:{name:'溪谷',x0:64,y0:2.5,x1:93,y1:21.5,hint:'溪谷到了：小溪从瀑布潭流下来，过了木桥，对岸还有东西。'},
+ peak:{name:'观云台',x0:66,y0:24.5,x1:93,y1:40,hint:'观云台到了：东边是云海，走到亭子里看看。'},
+ ruins:{name:'古战场',x0:47,y0:43,x1:93,y1:57.5,hint:'这里是古战场遗迹：断柱和残剑之间藏着地标。'},
+ grove:{name:'灵树林',x0:4,y0:43,x1:43,y1:57.5,hint:'灵树林到了：林子中间有一棵千年灵树。'},
 };
 export const zoneIds=Object.keys(zones) as ZoneId[];
+/** 各处之间的路：只有这些缺口能走过去。前 7 条是第一版的，后 7 条通到扩出来的四处；need 是要先解锁的地方 */
+export const ways:{x0:number;y0:number;x1:number;y1:number;need?:'cave'|'mist'}[]=[
+ {x0:41,y0:17,x1:43,y1:23},{x0:30,y0:11,x1:34,y1:12.5},{x0:21,y0:17,x1:23,y1:23},{x0:30,y0:27.5,x1:34,y1:29.5},{x0:20,y0:29.6,x1:23,y1:31},
+ {x0:6.5,y0:10,x1:9.5,y1:11.5,need:'cave'},{x0:51,y0:11,x1:54,y1:12.5,need:'mist'},
+ {x0:61,y0:16,x1:64,y1:20},{x0:77,y0:21.5,x1:81,y1:24.5},{x0:77,y0:40,x1:81,y1:43},{x0:53,y0:38.5,x1:57,y1:43},{x0:30,y0:38.5,x1:34,y1:43},{x0:10,y0:39.5,x1:14,y1:43},{x0:43,y0:48,x1:47,y1:52},
+];
 export const zoneAt=(x:number,y:number):ZoneId|null=>zoneIds.find(z=>x>=zones[z].x0&&x<=zones[z].x1&&y>=zones[z].y0&&y<=zones[z].y1)??null;
 /** 村里的房子：to 是走进去回到竖屏灵宠园的哪一页；没有 to 的在世界里直接用 */
 export type SiteId='treasury'|'arena'|'library'|'warehouse'|'gate'|'alchemy'|'shop'|'board'|'well'|'basket'|'fish'|'herb'|'bug'|'dig';
@@ -122,7 +140,7 @@ export const siteIds=Object.keys(sites) as SiteId[];
 export const plotSpots=Array.from({length:plotsMax},(_,i)=>({x:47+(i%4)*2.3,y:17.4+Math.floor(i/4)*2.6}));
 
 /** 地标：每处第一次点开给一次性奖励，记进探索图录；全部找到得一个称号（只是名字） */
-export type MarkShape='stele'|'statue'|'tree'|'sword'|'lamp'|'cave'|'cart'|'altar'|'doll'|'pillar';
+export type MarkShape='stele'|'statue'|'tree'|'sword'|'lamp'|'cave'|'cart'|'altar'|'doll'|'pillar'|'shrine'|'hut'|'pavilion'|'pine'|'banner'|'bigtree'|'ring'|'qin';
 export type Mark={id:string;name:string;zone:ZoneId;x:number;y:number;shape:MarkShape;text:string;gain?:Partial<Record<BagKey,number>>;unlock?:'cave'|'mist'};
 export const marks:Mark[]=[
  {id:'v1',name:'宗门古碑',zone:'village',x:24.4,y:19,shape:'stele',text:'碑上刻着开宗那年的名字，字缝里长出一株嫩芽。',gain:{'s:tongxin':1}},
@@ -140,18 +158,34 @@ export const marks:Mark[]=[
  {id:'c2',name:'上古矿车',zone:'cave',x:14.4,y:8,shape:'cart',text:'矿车里压着一张发黄的路引。',unlock:'mist'},
  {id:'m1',name:'雾中仙鹤像',zone:'mist',x:48,y:5,shape:'statue',text:'雾里立着一只石鹤，翅膀上有露水。',gain:{'s:tongxin':2}},
  {id:'m2',name:'无字天碑',zone:'mist',x:58,y:7,shape:'stele',text:'碑上一个字也没有，摸上去是暖的。',gain:{'s:tongxin':2,'s:yuehua':2}},
+ // 2026-12 扩出来的地方：奖励还是种子和药草，不给灵兽币
+ {id:'b4',name:'听竹石琴',zone:'bamboo',x:8,y:36.5,shape:'qin',text:'石琴没有弦，风过竹林的时候它自己会响。',gain:{'s:yuehua':1}},
+ {id:'h3',name:'蜂鸣花架',zone:'flower',x:55,y:34,shape:'altar',text:'花架上爬满了藤，蜜蜂把花粉留在了石台上。',gain:{wudao:2}},
+ {id:'k1',name:'瀑下石龛',zone:'creek',x:67.6,y:8.2,shape:'shrine',text:'瀑布旁边的小石龛，里面供着一捧湿漉漉的草药。',gain:{huanhun:2,'s:yuehua':1}},
+ {id:'k2',name:'渔翁草庐',zone:'creek',x:88.4,y:6.4,shape:'hut',text:'草庐里没有人，门口的鱼篓还是满的。',gain:{fish:2,'s:tongxin':1}},
+ {id:'p1',name:'观云亭',zone:'peak',x:88.4,y:32,shape:'pavilion',text:'亭子外面就是云海，石桌上有人留下两粒种子。',gain:{'s:tongxin':1,'s:yuehua':1}},
+ {id:'p2',name:'迎客松',zone:'peak',x:69.4,y:28,shape:'pine',text:'一棵斜着长的老松，枝头挂着一只小布袋。',gain:{'s:yuehua':1}},
+ {id:'r1',name:'断戟残阵',zone:'ruins',x:56,y:47.4,shape:'sword',text:'插在地上的断戟围成一圈，中间压着几块灵石。',gain:{stone:2}},
+ {id:'r2',name:'破军战旗',zone:'ruins',x:71,y:54.4,shape:'banner',text:'旗面只剩半幅，旗杆底下埋着一粒种子。',gain:{'s:tongxin':1}},
+ {id:'r3',name:'英灵碑林',zone:'ruins',x:88,y:47,shape:'stele',text:'一排石碑，名字早就磨平了，碑前的草却长得很好。',gain:{'s:tongxin':1,'s:yuehua':1}},
+ {id:'g1',name:'千年灵树',zone:'grove',x:23.5,y:50,shape:'bigtree',text:'几个人都抱不过来的老树，树根之间结着两颗同心果的种子。',gain:{'s:tongxin':2}},
+ {id:'g2',name:'萤火石环',zone:'grove',x:8.4,y:54.2,shape:'ring',text:'一圈矮石头，天一暗萤火虫就绕着它转。',gain:{'s:yuehua':1,wudao:2}},
 ];
 export const explorerTitle='山海行者';
 
 /* ---------- 每日采集点：每天马德里零点换一批，位置由（日期、球友编号）推出来，服务器和手机算法一样 ---------- */
-const forageSpots:Record<'bamboo'|'flower'|'spring'|'home'|'mist',[number,number][]>={
- bamboo:[[6,19],[9,24],[14,17],[16,22],[7,28],[12,29],[18,14.5]],
- flower:[[25,32.5],[30,36.5],[36,32],[40,36.5]],
+const forageSpots:Record<'bamboo'|'flower'|'spring'|'home'|'mist'|'creek'|'peak'|'ruins'|'grove',[number,number][]>={
+ bamboo:[[6,19],[9,24],[14,17],[16,22],[7,28],[12,29],[18,14.5],[6,33.6],[16.4,37]],
+ flower:[[25,32.5],[30,36.5],[36,32],[40,36.5],[48,32.6],[59,36.6]],
  spring:[[25.5,8.6],[28,3.4],[36.5,3.6],[39,5.6]],
  home:[[24.6,25.6],[40.2,25.4],[45,21],[53,27.6]],
  mist:[[46.5,8.6],[51,3.6],[54,8],[57,4],[59.6,9.6]],
+ creek:[[68,13.6],[75,4.6],[83,8],[90.4,10.4],[86,18.6],[71,19]],
+ peak:[[70,36.6],[84.6,27],[90,37.4],[74,31]],
+ ruins:[[51,54.6],[62,45.4],[67,50.6],[80,55.4],[90.4,53]],
+ grove:[[9,46],[16,54.6],[31,46.4],[37,54.4],[29,55.6]],
 };
-const foragePick:[keyof typeof forageSpots,number][]=[['bamboo',3],['flower',1],['spring',1],['home',1],['mist',2]];
+const foragePick:[keyof typeof forageSpots,number][]=[['bamboo',3],['flower',1],['spring',1],['home',1],['mist',2],['creek',1],['peak',1],['ruins',1],['grove',1]];
 export const foragePerDay=foragePick.reduce((n,[,k])=>n+k,0);
 export type ForageSpot={id:string;zone:ZoneId;x:number;y:number};
 function hashOf(text:string){let h=2166136261;for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -208,7 +242,7 @@ export const worldAction=z.discriminatedUnion('action',[
  z.object({action:z.literal('harvest'),plots,requestId:id,actor}).strict(),
  z.object({action:z.literal('forage'),spot:z.string().min(1).max(20),requestId:id,actor}).strict(),
  z.object({action:z.literal('mark'),mark:z.string().min(1).max(8),requestId:id,actor}).strict(),
- z.object({action:z.literal('game'),game:z.enum(gameIds as [GameId,...GameId[]]),score:z.number().int().min(0).max(1000),ms:z.number().int().min(0).max(3600000),requestId:id,actor}).strict(),
+ z.object({action:z.literal('game'),game:z.enum(gameIds as [GameId,...GameId[]]),score:z.number().int().min(0).max(1000),ms:z.number().int().min(0).max(3600000),level:z.enum(digLevelIds as [DigLevel,...DigLevel[]]).optional(),requestId:id,actor}).strict(),
  z.object({action:z.literal('place'),deco:z.enum(decoIds as [DecoId,...DecoId[]]),on:z.boolean(),requestId:id,actor}).strict(),
  z.object({action:z.literal('pet'),petId:z.string().min(1).max(80),actor}).strict(),
  z.object({action:z.literal('buy'),crop,count:z.number().int().min(1).max(bagCap),price:z.number().int().min(1),requestId:id,actor}).strict(),

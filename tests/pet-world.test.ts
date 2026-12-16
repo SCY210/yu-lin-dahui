@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bagCap,cropIds,crops,decos,defaultWorldRules,forageOf,fruitAffinity,gameIds,games,mapSize,marks,pillIds,pills,plotSpots,plotsMax,plotsStart,sellSeeds,sites,tierOf,worldAction,worldOnly,worldRulesInput,zoneAt,zones,type WorldRecord} from '../lib/domain/pet-world';
+import {bagCap,cropIds,crops,decos,defaultWorldRules,digLevelIds,digLevels,forageOf,fruitAffinity,gameIds,games,mapSize,marks,pillIds,pills,plotSpots,plotsMax,plotsStart,sellSeeds,sites,tierOf,worldAction,worldOnly,ways,worldRulesInput,zoneAt,zones,type WorldRecord} from '../lib/domain/pet-world';
 import {currentWorld,freshWorld,worldForage,worldGame,worldHarvest,worldMark,worldPlace,worldPlant,worldWater} from '../lib/domain/pet-world-play';
 import {seededRandom} from '../lib/domain/pet-battle-rules';
+import {digAround,digChord,digCount,digDeal,digFirstOpen,digFlag,digOpen,digScore} from '../lib/domain/pet-world-dig';
 
 const hour=3600000,t0=Date.UTC(2035,2,25,10);
 const withBag=(bag:WorldRecord['bag'],more:Partial<WorldRecord>={}):WorldRecord=>({...freshWorld(),bag,...more});
@@ -29,20 +30,27 @@ test('灵兽世界 crops: fruit of the pet\'s own element is worth 1.5×, 同心
  assert.equal(crops.zhuyan.grow,4*hour);assert.equal(crops.tongxin.grow,24*hour);assert.equal(crops.yuehua.grow,12*hour);
 });
 
-test('灵兽世界 map: seven places, every site, plot and landmark stands inside its place',()=>{
- assert.equal(Object.keys(zones).length,7);assert.deepEqual(Object.entries(zones).filter(([,z])=>z.locked).map(([k])=>k).sort(),['cave','mist']);
+test('灵兽世界 map: eleven places, every site, plot and landmark stands inside its place',()=>{
+ assert.equal(Object.keys(zones).length,11);assert.deepEqual(Object.entries(zones).filter(([,z])=>z.locked).map(([k])=>k).sort(),['cave','mist']);
  for(const [id,s] of Object.entries(sites))assert.equal(zoneAt(s.x,s.y),s.zone,'site '+id);
  assert.equal(plotSpots.length,plotsMax);for(const p of plotSpots)assert.equal(zoneAt(p.x,p.y),'farm');
- assert.equal(marks.length,15);for(const m of marks){assert.equal(zoneAt(m.x,m.y),m.zone,'mark '+m.id);assert.ok(m.x>0&&m.x<mapSize.w&&m.y>0&&m.y<mapSize.h)}
- assert.equal(new Set(marks.map(m=>m.id)).size,15);
- for(const z of Object.keys(zones)){const n=marks.filter(m=>m.zone===z).length;assert.ok(n>=2&&n<=3,z+' has two or three landmarks')}
+ assert.deepEqual(mapSize,{w:96,h:60});assert.equal(marks.length,26);for(const m of marks){assert.equal(zoneAt(m.x,m.y),m.zone,'mark '+m.id);assert.ok(m.x>0&&m.x<mapSize.w&&m.y>0&&m.y<mapSize.h)}
+ assert.equal(new Set(marks.map(m=>m.id)).size,26);
+ for(const z of Object.keys(zones)){const n=marks.filter(m=>m.zone===z).length;assert.ok(n>=2&&n<=4,z+' has two to four landmarks')}
+ // zones do not overlap and every way between them touches two of them (or one and the open ground of a gap)
+ const ids=Object.keys(zones) as (keyof typeof zones)[];
+ for(const a of ids)for(const b of ids)if(a<b){const p=zones[a],q=zones[b];assert.ok(p.x1<=q.x0||q.x1<=p.x0||p.y1<=q.y0||q.y1<=p.y0,a+' and '+b+' do not overlap')}
+ assert.equal(ways.length,14);
+ for(const w of ways){const touch=ids.filter(z=>{const q=zones[z];return w.x0<=q.x1&&w.x1>=q.x0&&w.y0<=q.y1&&w.y1>=q.y0});assert.equal(touch.length,2,'a way joins two places: '+JSON.stringify(w))}
  assert.deepEqual(marks.filter(m=>m.unlock).map(m=>[m.zone,m.unlock]),[['bamboo','cave'],['cave','mist']]);
  for(const d of Object.values(decos))assert.equal(zoneAt(d.x,d.y),'farm');
 });
 
-test('灵兽世界 forage: eight spots a day, the same for one member all day, new the next day, two in 雾谷',()=>{
+test('灵兽世界 forage: twelve spots a day, the same for one member all day, new the next day, two in 雾谷',()=>{
  const a=forageOf('2035-03-25','p1');
- assert.equal(a.length,8);assert.deepEqual(a,forageOf('2035-03-25','p1'));
+ assert.equal(a.length,12);assert.deepEqual(a,forageOf('2035-03-25','p1'));
+ for(const z of ['creek','peak','ruins','grove'])assert.equal(a.filter(f=>f.zone===z).length,1,'one in '+z);
+ for(const f of a)assert.equal(zoneAt(f.x,f.y),f.zone,'forage point '+f.id+' lies in its place');
  assert.notDeepEqual(a.map(f=>[f.x,f.y]),forageOf('2035-03-26','p1').map(f=>[f.x,f.y]));
  assert.equal(a.filter(f=>f.zone==='mist').length,2);
  for(const f of a)assert.equal(zoneAt(f.x,f.y),f.zone);
@@ -92,13 +100,13 @@ test('灵兽世界 landmarks: one reward each, the cave mouth opens 古洞, the 
  assert.throws(()=>worldMark(rec,marks.find(m=>m.zone==='mist')!.id,'d',t0),/雾谷路引/);
  ({rec,ev}=worldMark(rec,cart.id,'e',t0));assert.equal(ev.unlocked,'mist');
  let n=0;for(const m of marks)if(!rec.marks.includes(m.id)){({rec,ev}=worldMark(rec,m.id,'m'+n++,t0))}
- assert.equal(rec.marks.length,15);assert.match(ev.text,/山海行者/);
+ assert.equal(rec.marks.length,26);assert.match(ev.text,/山海行者/);
  for(const m of marks)for(const k of Object.keys(m.gain??{}))assert.ok(k in crops||k.startsWith('s:')||['fish','goldfish','dust','rainbow','stone','iron'].includes(k),'landmarks give items, never coins');
 });
 
 test('灵兽世界 minigames: scores out of range, impossible times and back-to-back rounds are refused; five rewarded rounds a day; prizes by tier',()=>{
  const r=seededRandom(12);let rec=freshWorld(),ev;
- for(const g of gameIds){assert.equal(tierOf(g,0),0);assert.equal(tierOf(g,games[g].tiers[0]),1);assert.equal(tierOf(g,games[g].tiers[2]),3);assert.equal(tierOf(g,games[g].max),3)}
+ for(const g of gameIds.filter(g=>g!=='dig')){assert.equal(tierOf(g,0),0);assert.equal(tierOf(g,games[g].tiers[0]),1);assert.equal(tierOf(g,games[g].tiers[2]),3);assert.equal(tierOf(g,games[g].max),3)}
  assert.throws(()=>worldGame(rec,defaultWorldRules,'fish',101,60000,'a',t0,r),/成绩不对/);
  assert.throws(()=>worldGame(rec,defaultWorldRules,'herb',30,24999,'a',t0,r),/成绩不对/);
  assert.throws(()=>worldGame(rec,defaultWorldRules,'dig',5,5000,'a',t0,r),/洞口/);
@@ -116,10 +124,10 @@ test('灵兽世界 minigames: scores out of range, impossible times and back-to-
  assert.deepEqual(currentWorld(rec,{day:'2035-03-26',week:1}).games.n,{});
  // over many top rounds: only items, the rare seed and the pass stay rare, and a pass with 雾谷 already open becomes a 同心果 seed
  let passes=0,rare=0;const rounds=4000,rr=seededRandom(13);
- for(let i=0;i<rounds;i++){const out=worldGame({...freshWorld(),zones:['cave']},defaultWorldRules,'dig',10,5000,'x'+i,t0,rr);if(out.ev.unlocked==='mist')passes++;if(out.ev.gains?.['s:yuehua'])rare++;
+ for(let i=0;i<rounds;i++){const out=worldGame({...freshWorld(),zones:['cave']},defaultWorldRules,'dig',12,10000,'x'+i,t0,rr,'deep');if(out.ev.unlocked==='mist')passes++;if(out.ev.gains?.['s:yuehua'])rare++;
   for(const k of Object.keys(out.ev.gains??{}))assert.ok(['stone','iron','s:yuehua'].includes(k),k)}
- assert.ok(passes>rounds*.03&&passes<rounds*.09,'pass about 6%: '+passes);assert.ok(rare>rounds*.1&&rare<rounds*.2,'月华草 seed about 15%: '+rare);
- for(let i=0;i<300;i++){const out=worldGame({...freshWorld(),zones:['cave','mist']},defaultWorldRules,'dig',10,5000,'y'+i,t0,rr);assert.equal(out.ev.unlocked,undefined);assert.deepEqual(out.rec.zones,['cave','mist'])}
+ assert.ok(passes>rounds*.06&&passes<rounds*.12,'pass about 9% in 深洞: '+passes);assert.ok(rare>rounds*.17&&rare<rounds*.28,'月华草 seed about 22% in 深洞: '+rare);
+ for(let i=0;i<300;i++){const out=worldGame({...freshWorld(),zones:['cave','mist']},defaultWorldRules,'dig',12,10000,'y'+i,t0,rr,'deep');assert.equal(out.ev.unlocked,undefined);assert.deepEqual(out.rec.zones,['cave','mist'])}
 });
 
 test('灵兽世界 decorations: only what was bought can be placed or put away',()=>{
@@ -135,4 +143,74 @@ test('灵兽世界 resets: the weekly brewing count on a new week, the daily fee
  const same=currentWorld(rec,{day:'2035-03-25',week:10});assert.deepEqual(same,rec);
  const next=currentWorld(rec,{day:'2035-03-26',week:10});assert.deepEqual(next.fed.n,{});assert.deepEqual(next.brew.n,{heal:14});assert.equal(next.bag.zhuyan,5);
  assert.deepEqual(currentWorld(rec,{day:'2035-03-30',week:11}).brew,{week:11,n:{}});
+});
+
+test('灵兽世界 挖宝 is minesweeper: the first dig is safe and opens an area, zeros cascade, flags and chording, treasure under safe cells',()=>{
+ for(const level of digLevelIds){
+  const info=digLevels[level],n=info.cols*info.rows;
+  for(const [seed,first] of [[1,0],[2,n-1],[3,Math.floor(n/2)+3],[4,info.cols-1]] as const){
+   const cells=digDeal(level,first,seededRandom(seed));
+   assert.equal(cells.length,n);assert.equal(cells.filter(c=>c.trap).length,info.traps);assert.equal(cells.filter(c=>c.gem).length,info.gems);
+   assert.ok(cells.every(c=>!(c.trap&&c.gem)),'treasure only under safe cells');
+   for(const k of [first,...digAround(first,info)])assert.ok(!cells[k].trap,'no cave-in on or round the first dig');
+   assert.equal(cells[first].near,0);
+   cells.forEach((c,i)=>assert.equal(c.near,digAround(i,info).filter(k=>cells[k].trap).length));
+   const opened=digOpen(cells,[first],info);
+   assert.equal(opened.hit,-1);
+   const open=opened.cells.filter(c=>c.open).length;
+   assert.ok(open>=digFirstOpen(level),level+' first dig opens '+open+' cells');
+   // the cascade stops at numbers: every open zero has all its neighbours open, no cave-in is open
+   opened.cells.forEach((c,i)=>{if(c.open&&c.near===0)for(const k of digAround(i,info))assert.ok(opened.cells[k].open)});
+   assert.ok(opened.cells.every(c=>!(c.open&&c.trap)));
+   // opening every safe cell is a win with the bonus; a cave-in keeps what was found
+   const all=digOpen(cells,cells.map((c,i)=>c.trap?-1:i).filter(i=>i>=0),info);
+   assert.equal(all.hit,-1);assert.equal(digCount(all.cells).left,0);assert.equal(digScore(level,all.cells),info.gems+info.bonus);
+   const trap=cells.findIndex(c=>c.trap),boom=digOpen(opened.cells,[trap],info);
+   assert.equal(boom.hit,trap);assert.equal(digScore(level,boom.cells),digCount(opened.cells).gems);
+  }
+ }
+ // flags: a flagged cell is not opened by a tap or by the cascade; chording needs as many flags as the number says
+ const info=digLevels.shallow,cells=digDeal('shallow',27,seededRandom(9));
+ let board=digOpen(cells,[27],info).cells;
+ const num=board.findIndex((c,i)=>c.open&&c.near>0&&digAround(i,info).some(k=>!board[k].open&&!board[k].trap));
+ assert.ok(num>=0);assert.equal(digChord(board,num,info),null,'no flags yet: nothing happens');
+ for(const k of digAround(num,info))if(board[k].trap)board=digFlag(board,k);
+ assert.equal(digCount(board).flags,board[num].near);
+ const chord=digChord(board,num,info)!;assert.equal(chord.hit,-1);
+ for(const k of digAround(num,info))assert.ok(chord.cells[k].open!==chord.cells[k].flag,'the rest round the number is open, the flags stay');
+ const flagged=digFlag(board,board.findIndex(c=>!c.open&&!c.flag&&!c.trap)),at=flagged.findIndex((c,i)=>c.flag&&!board[i].flag);
+ assert.equal(digOpen(flagged,[at],info).cells[at].open,false,'a flag guards its cell');
+ assert.equal(digFlag(board,num),board,'an open cell takes no flag');
+ // a wrong flag makes chording dig into the cave-in
+ const safe=digAround(num,info).find(k=>!board[k].open&&!board[k].trap);
+ if(safe!==undefined){let wrong=digOpen(cells,[27],info).cells;const traps=digAround(num,info).filter(k=>wrong[k].trap);wrong=digFlag(wrong,safe);for(const k of traps.slice(1))wrong=digFlag(wrong,k);
+  assert.equal(digChord(wrong,num,info)!.hit,traps[0])}
+});
+
+test('灵兽世界 挖宝 settle: score bounds, times and prizes go by the cave; deeper caves pay better; still no coins',()=>{
+ const open=():WorldRecord=>({...freshWorld(),zones:['cave']});
+ // bounds: no more than treasure + bonus; more than the treasure only as a full clear, which takes time
+ for(const level of digLevelIds){
+  const d=digLevels[level],r=seededRandom(3);
+  assert.throws(()=>worldGame(open(),defaultWorldRules,'dig',d.gems+d.bonus+1,60000,'a',t0,r,level),/成绩不对/);
+  assert.throws(()=>worldGame(open(),defaultWorldRules,'dig',d.gems+1,60000,'a',t0,r,level),/成绩不对/,'between the treasure and a full clear there is nothing');
+  assert.throws(()=>worldGame(open(),defaultWorldRules,'dig',d.gems+d.bonus,d.winMs-1,'a',t0,r,level),/成绩不对/);
+  assert.throws(()=>worldGame(open(),defaultWorldRules,'dig',1,d.minMs-1,'a',t0,r,level),/成绩不对/);
+  const {ev}=worldGame(open(),defaultWorldRules,'dig',d.gems+d.bonus,d.winMs,'a',t0,r,level);
+  assert.equal(ev.tier,level==='shallow'?2:3,'the top tier needs a deeper cave');assert.match(ev.text,new RegExp(d.name));
+  assert.equal(tierOf('dig',0,level),0);assert.equal(tierOf('dig',d.tiers[0],level),1);
+ }
+ assert.equal(worldGame(open(),defaultWorldRules,'dig',6,5000,'a',t0,seededRandom(1)).ev.tier,2,'no level means 浅洞');
+ assert.equal(worldAction.safeParse({action:'game',game:'dig',score:3,ms:5000,level:'deep',requestId:crypto.randomUUID()}).success,true);
+ assert.equal(worldAction.safeParse({action:'game',game:'dig',score:3,ms:5000,level:'abyss',requestId:crypto.randomUUID()}).success,false);
+ // prizes: stone by tier; 玄铁, 月华草种子 and the pass come more often the deeper the cave. Never coins.
+ const tally=(level:'shallow'|'deep'|'secret')=>{const d=digLevels[level],sum:Record<string,number>={};let pass=0;
+  for(let i=0;i<400;i++){const {ev}=worldGame(open(),defaultWorldRules,'dig',d.gems+d.bonus,d.winMs,'a'+i,t0,seededRandom(100+i),level);
+   for(const [k,n] of Object.entries(ev.gains??{})){assert.ok(['stone','iron','s:yuehua','s:tongxin'].includes(k),k);sum[k]=(sum[k]??0)+n}if(ev.unlocked)pass++}
+  return {sum,pass}};
+ const a=tally('shallow'),b=tally('deep'),c=tally('secret');
+ assert.equal(a.sum.stone,800);assert.equal(b.sum.stone,1200);assert.equal(c.sum.stone,1600);
+ assert.ok(a.sum.iron<b.sum.iron&&b.sum.iron<c.sum.iron,'more 玄铁 the deeper');
+ assert.equal(a.sum['s:yuehua'],undefined);assert.ok(b.sum['s:yuehua']<c.sum['s:yuehua']);
+ assert.equal(a.pass,0);assert.ok(b.pass<=c.pass&&c.pass>0);
 });

@@ -101,14 +101,39 @@ try{
  // a minigame: start card with the first-time hint, play, one settle, the result card
  await scene({type:'pw:near',target:{kind:'site',id:'dig'}});await tap('互动：挖宝');
  assert.ok(page().includes('古洞挖宝')&&page().includes('第一次玩')&&page().includes('今天还有 5 次有奖励'));
- await tap('开始');
+ // three caves to choose from; the deeper one is a wider board
+ assert.ok(button('浅洞')&&button('深洞')&&button('秘洞'));
+ await tap('深洞');await tap('开始');
  const cells=()=>ui.root.findAll(n=>n.type==='button'&&String(n.props.className??'').includes('pw-dig-cell'));
- assert.equal(cells().length,64);
- await act(async()=>{cells()[0].props.onClick()});
+ const is=(c,k)=>String(c.props.className).split(' ').includes(k);
+ assert.equal(cells().length,96);assert.ok(button('收工结算').props.disabled,'nothing to settle before the first dig');
+ assert.ok(button('退出')&&button('挖开'),'the game has its own bar');
+ // the first dig is safe and opens an area with the numbers round it
+ await act(async()=>{cells()[40].props.onClick()});
+ const opened=()=>cells().filter(c=>is(c,'open')).length;
+ assert.ok(opened()>=15,'the first dig opens '+opened()+' cells');assert.ok(!cells().some(c=>is(c,'trap')));
+ assert.ok(cells().some(c=>is(c,'open')&&/^[1-8]$/.test(text(c))),'numbers at the edge of the opening');
+ // flags: 插旗 mode, the right button, and a long press all plant one; a flagged cell is not dug
+ const shut=()=>cells().findIndex(c=>!is(c,'open')&&!is(c,'flag'));
+ const a=shut();await tap('挖开');assert.ok(button('插旗').props['aria-pressed']);
+ await act(async()=>{cells()[a].props.onClick()});assert.ok(is(cells()[a],'flag'));assert.ok(page().includes('17'),'18 cave-ins less one flag');
+ await tap('插旗');
+ const was=opened();await act(async()=>{cells()[a].props.onClick()});assert.equal(opened(),was,'a tap on a flag does nothing');
+ const b=shut();await act(async()=>{cells()[b].props.onContextMenu({preventDefault(){}})});assert.ok(is(cells()[b],'flag'));
+ await act(async()=>{cells()[b].props.onContextMenu({preventDefault(){}})});assert.ok(!is(cells()[b],'flag'),'again takes it out');
+ const c=shut();await act(async()=>{cells()[c].props.onPointerDown()});
+ await act(async()=>{const hold=queue.filter(t=>t.ms===380);queue=queue.filter(t=>t.ms!==380);hold.forEach(t=>t.f())});
+ assert.ok(is(cells()[c],'flag'),'a long press plants a flag');
+ await act(async()=>{cells()[c].props.onClick()});assert.ok(is(cells()[c],'flag'),'the click that ends the long press does not dig');
  const games=()=>calls.filter(c=>c.action==='game');
- if(!games().length){const stop=button('收工结算');if(stop&&!stop.props.disabled)await act(async()=>{stop.props.onClick()})}
+ assert.equal(games().length,0);
+ await tap('收工结算');
+ // the count-up before settling lasts until a round's shortest time (3s for 深洞)
+ await act(async()=>{const run=queue.filter(t=>t.ms<=3000);queue=queue.filter(t=>t.ms>3000);run.forEach(t=>t.f())});
  await flush();
- assert.equal(games().length,1,'the score is sent once');assert.equal(games()[0].game,'dig');assert.ok(games()[0].score>=0&&games()[0].score<=10);
+ assert.equal(games()[0].level,'deep');
+ assert.ok(page().includes('深洞')&&page().includes('用时')&&page().includes('今天还剩 4 次有奖励'));
+ assert.equal(games().length,1,'the score is sent once');assert.equal(games()[0].game,'dig');assert.ok(games()[0].score>=0&&games()[0].score<=9);
  assert.ok(page().includes('灵石碎片 ×1')&&button('再来一局'));
  await tap('回到世界');
  await scene({type:'pw:near',target:{kind:'site',id:'dig'}});await tap('互动：挖宝');assert.ok(!page().includes('第一次玩')&&page().includes('今天还有 4 次有奖励'));await tap('不玩了');
@@ -126,8 +151,8 @@ try{
 
  // the map: places never walked are grey (kept on this device by the scene); all walked, none is
  await tap('地图');const grey=()=>ui.root.findAll(n=>n.type==='g'&&n.props.className==='pw-map-fog')[0].findAllByType('rect').length;
- assert.equal(grey(),40,'nothing walked yet: every row is fog');await tap('关闭');
- store.set('yulin-world-fog-1:me',Buffer.from(new Uint8Array(64*40/8).fill(255)).toString('base64'));
+ assert.equal(grey(),60,'nothing walked yet: every row of the 96×60 map is fog');await tap('关闭');
+ store.set('yulin-world-fog-2:me',Buffer.from(new Uint8Array(96*60/8).fill(255)).toString('base64'));
  await tap('地图');assert.equal(grey(),0);await tap('关闭');
 
  // a house of the 灵宠园: leaves the world for that page; coin or pet actions wake the club refresh on the way out
