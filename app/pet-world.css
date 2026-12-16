@@ -123,11 +123,25 @@
 .pw-score{font-size:15px}.pw-score b{font-size:24px;color:var(--pw-jade)}
 .pw-tier{font-size:20px;font-weight:800;color:var(--pw-gold)}
 .pw-tier[data-tier="0"]{color:var(--pw-mute)}
-.pw-dig-grid{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);gap:3px;height:100%;aspect-ratio:1;justify-self:center;max-width:100%}
-.pw .pw-dig-cell{min-width:0;min-height:0;padding:0;border-radius:6px;border:1px solid #6d6558;background:linear-gradient(160deg,#9a9388,#7d766b);color:#fff;font-weight:800;font-size:15px;opacity:1}
-.pw .pw-dig-cell.open{background:#e9e2cf;color:#5b5446;border-color:#c9bfa4}
-.pw .pw-dig-cell.open.gem{background:#fbe7a6;color:#7a5200;border-color:var(--pw-gold)}
-.pw .pw-dig-cell.open.trap{background:#8f2f22;color:#fff;border-color:#5e1d14}
+.pw-dig-grid{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);gap:4px;padding:6px;border-radius:12px;background:linear-gradient(#4a423a,#2f2a25);box-shadow:inset 0 2px 6px rgba(0,0,0,.6);height:100%;aspect-ratio:1;justify-self:center;max-width:100%}
+/* 挖宝的石板：有棱有裂纹的石头；挖开是坑，宝物是一颗亮的晶石，塌方是碎石 */
+.pw .pw-dig-cell{position:relative;min-width:0;min-height:0;padding:0;border-radius:7px;border:1px solid #57504a;color:#fff;font-weight:800;font-size:15px;opacity:1;overflow:hidden;
+ background:radial-gradient(circle at 26% 22%,rgba(255,255,255,.34) 0 8%,transparent 9%),radial-gradient(circle at 74% 70%,rgba(0,0,0,.2) 0 11%,transparent 12%),
+  linear-gradient(128deg,transparent 44%,rgba(0,0,0,.2) 45% 47%,transparent 48%),linear-gradient(52deg,transparent 62%,rgba(255,255,255,.14) 63% 65%,transparent 66%),linear-gradient(160deg,#b0a99d,#8a8276 52%,#6c655b);
+ box-shadow:inset 0 2px 0 rgba(255,255,255,.34),inset 2px 0 0 rgba(255,255,255,.12),inset 0 -3px 0 rgba(0,0,0,.3),inset -2px 0 0 rgba(0,0,0,.14),0 2px 3px rgba(0,0,0,.3)}
+.pw .pw-dig-cell:nth-child(3n+1){background:radial-gradient(circle at 70% 26%,rgba(255,255,255,.28) 0 7%,transparent 8%),radial-gradient(circle at 30% 72%,rgba(0,0,0,.2) 0 10%,transparent 11%),
+  linear-gradient(62deg,transparent 40%,rgba(0,0,0,.2) 41% 43%,transparent 44%),linear-gradient(160deg,#a59e93,#7f786d 52%,#676057)}
+.pw .pw-dig-cell:nth-child(5n+2){background:radial-gradient(circle at 48% 30%,rgba(255,255,255,.26) 0 9%,transparent 10%),linear-gradient(100deg,transparent 54%,rgba(0,0,0,.22) 55% 57%,transparent 58%),
+  linear-gradient(20deg,transparent 30%,rgba(0,0,0,.12) 31% 33%,transparent 34%),linear-gradient(160deg,#b8b0a2,#8f877a 52%,#70695e)}
+.pw .pw-dig-cell:not(.open):not(:disabled):active{transform:translateY(1px);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 -1px 0 rgba(0,0,0,.3)}
+.pw .pw-dig-cell.open{background:radial-gradient(circle at 50% 42%,#5d5348,#3a332c 78%);color:#ffe6a6!important;font-size:17px;border-color:#2b2621;box-shadow:inset 0 4px 7px rgba(0,0,0,.65),inset 0 -1px 0 rgba(255,255,255,.08);text-shadow:0 1px 1px #000}
+.pw .pw-dig-cell.open.none{color:#9a8f7c}
+.pw .pw-dig-cell.open.gem{font-size:0;background:radial-gradient(circle at 50% 46%,#8a6f24,#3a332c 76%);border-color:#b8862f;box-shadow:inset 0 4px 7px rgba(0,0,0,.5),0 0 8px rgba(255,214,90,.55)}
+.pw .pw-dig-cell.open.gem::before{content:'';position:absolute;left:50%;top:50%;width:46%;aspect-ratio:1;translate:-50% -50%;rotate:45deg;border-radius:3px;
+ background:linear-gradient(135deg,#fffbe0 0 22%,#ffe27a 23% 50%,#f0b429 51% 78%,#c98a12 79%);box-shadow:0 0 10px #ffd95a,inset 0 0 0 1px rgba(255,255,255,.6)}
+.pw .pw-dig-cell.open.gem::after{content:'';position:absolute;left:62%;top:22%;width:14%;aspect-ratio:1;border-radius:50%;background:#fff;box-shadow:0 0 6px 2px #fff;animation:pw-twinkle 1.4s ease-in-out infinite}
+.pw .pw-dig-cell.open.trap{font-size:0;background:radial-gradient(circle at 30% 34%,#2a211c 0 16%,transparent 17%),radial-gradient(circle at 66% 60%,#2a211c 0 20%,transparent 21%),radial-gradient(circle at 44% 74%,#3a2c24 0 12%,transparent 13%),radial-gradient(circle at 50% 50%,#9a3a2a,#4a1812 80%);border-color:#5e1d14}
+@keyframes pw-twinkle{50%{opacity:.25;scale:.6}}
 .pw-herb-grid{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);gap:8px;height:100%;padding:8px;border-radius:14px;background:linear-gradient(#a9cf9a,#7fae76)}
 .pw .pw-bush{position:relative;border-radius:14px;border:0;background:rgba(40,80,44,.28);padding:0;opacity:1;touch-action:none}
 .pw-bush i{position:absolute;left:50%;top:50%;width:54%;aspect-ratio:1;translate:-50% -50%;border-radius:50% 50% 46% 46%;background:#4f8f55;transition:scale .12s,background .12s}
