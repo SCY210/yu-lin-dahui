@@ -25,6 +25,7 @@ import {useMinuteClock} from './use-minute-clock';
 import {usePetLandscape} from './use-pet-landscape';
 import './pet-home.css';
 import './pet-landscape.css';
+import {useDialogHistory} from '../lib/client/club-navigation-react';
 import {Backpack,BookOpen,ChevronDown,Coins,Mountain,ShoppingBag,Store,Swords,Trees,Trophy,Warehouse} from 'lucide-react';
 import './pet-portals.css';
 import './pet-compact.css';
@@ -350,15 +351,21 @@ export function PetHome({data,open,run,busy=false,onTreasure,shopManagement}:Pro
  const [guide,setGuide]=useState(false),[Guide,setGuideView]=useState<ComponentType|null>(null),[guideError,setGuideError]=useState(false);
  // 灵兽世界 (docs/PET_WORLD.md)：横屏的全屏一层，点了入口才载入
  const [world,setWorld]=useState(false),[World,setWorldView]=useState<WorldView|null>(null),[worldError,setWorldError]=useState(false);
+ // 从世界里走进房子（藏书阁进图鉴、宝阁、仓库…）以后，按手机的返回回到世界，不会一路退到约场
+ const [backToWorld,setBackToWorld]=useState(false);
  const openWorld=()=>{
-  setWorld(true);setWorldError(false);
+  setWorld(true);setWorldError(false);setBackToWorld(false);
   if(!World)void import('./pet-world').then(({default:View})=>setWorldView(()=>View),()=>{setWorld(false);setWorldError(true)});
  };
  const leaveWorld=(to?:WorldGo)=>{
   setWorld(false);if(!to)return;
-  setHubActor(null);
+  // 宝阁是另一个页面，返回照那边的规矩走；灵宠园里的页面才记一笔「返回回世界」
+  setHubActor(null);if(to!=='treasure')setBackToWorld(true);
   if(to==='treasure')onTreasure?.();else if(to==='raid'){setTab('battle');showRaid()}else setTab(to);
  };
+ // 世界开着时按返回只关世界、留在灵宠园；走进房子以后按返回重新进世界
+ useDialogHistory(world,open=>{if(!open)leaveWorld()});
+ useDialogHistory(backToWorld,open=>{if(!open)openWorld()});
  const guideEntry=useRef<HTMLButtonElement>(null),guideTitle=useRef<HTMLHeadingElement>(null),entryFocus=useRef(false);
  const loadGuide=()=>{
   setGuideError(false);

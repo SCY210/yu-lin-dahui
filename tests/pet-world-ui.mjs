@@ -9,8 +9,8 @@ import React,{act} from 'react';
 import {create} from 'react-test-renderer';
 
 const common={bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('.')},external:['react','react/*','react-dom','react-dom/*'],loader:{'.css':'empty'},banner:{js:"import {createRequire} from 'node:module';const require=createRequire(import.meta.url);"}};
-await build({...common,stdin:{contents:"export {default} from './app/pet-world.tsx';export {PetHome} from './app/pet-home.tsx';export {defaultWorldRules,marks,forageOf} from './lib/domain/pet-world.ts';",resolveDir:resolve('.'),loader:'ts'},outfile:'.test-output/pet-world-ui.mjs'});
-const {default:PetWorld,PetHome,defaultWorldRules:rules,marks,forageOf}=await import(pathToFileURL(resolve('.test-output/pet-world-ui.mjs')).href);
+await build({...common,stdin:{contents:"export {default} from './app/pet-world.tsx';export {PetHome} from './app/pet-home.tsx';export {ClubNavigationContext} from './lib/client/club-navigation-react.tsx';export {defaultWorldRules,marks,forageOf} from './lib/domain/pet-world.ts';",resolveDir:resolve('.'),loader:'ts'},outfile:'.test-output/pet-world-ui.mjs'});
+const {default:PetWorld,PetHome,ClubNavigationContext,defaultWorldRules:rules,marks,forageOf}=await import(pathToFileURL(resolve('.test-output/pet-world-ui.mjs')).href);
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const store=new Map();
 globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v))};
@@ -147,6 +147,20 @@ try{
  await act(async()=>{button('进入灵兽世界').props.onClick();await new Promise(r=>realSet(r,20))});await flush();
  assert.ok(ui.root.findAll(n=>n.type==='dialog'&&n.props['aria-label']==='灵兽世界').length===1);
  await tap('离开');assert.equal(ui.root.findAll(n=>n.type==='dialog').length,0);assert.ok(button('进入灵兽世界'));
+ await act(()=>ui.unmount());
+
+ // the phone's Back: in the world it only closes the world (the 灵宠园 stays); after walking into 藏书阁 it opens the world again
+ const opened=[],dismissed=[],nav={openDialog:(id,close)=>opened.push({id,close}),dismissDialog:id=>dismissed.push(id)};
+ const worldOpen=()=>ui.root.findAll(n=>n.type==='dialog'&&n.props['aria-label']==='灵兽世界').length===1;
+ const enter=async()=>{await act(async()=>{button('进入灵兽世界').props.onClick();await new Promise(r=>realSet(r,20))});await flush()};
+ await act(async()=>{ui=create(React.createElement(ClubNavigationContext.Provider,{value:nav},React.createElement(PetHome,{data,open:()=>{},run:async()=>{}})))});
+ await enter();assert.ok(worldOpen());assert.equal(opened.length,1,'the world is one step in the history');
+ await act(async()=>{opened[0].close()});await flush();assert.ok(!worldOpen()&&button('进入灵兽世界'),'Back closes the world and stays in the 灵宠园');
+ await enter();assert.equal(opened.length,2);
+ await scene({type:'pw:near',target:{kind:'site',id:'library'}});await tap(button('互动：看图鉴')?'互动：看图鉴':'互动');
+ assert.ok(!worldOpen());assert.ok(dismissed.includes(opened[1].id),'leaving by a house drops the world step');
+ assert.equal(opened.length,3,'the 图鉴 remembers the way back');
+ await act(async()=>{opened[2].close();await new Promise(r=>realSet(r,20))});await flush();assert.ok(worldOpen(),'Back from the 图鉴 goes into the world again');
  await act(()=>ui.unmount());
  console.log('PASS 灵兽世界 UI: rotate prompt and sideways fallback, one read on entry, guide once, rules, no 宗主 button without canEdit, zone hint, plant/water/harvest/expand/well by 互动, a minigame settles once, feeding, landmark card, map fog, house exit, club refresh on leaving, owner settings, the one entry in the 灵宠园');
 }finally{globalThis.setTimeout=realSet}
