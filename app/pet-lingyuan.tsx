@@ -249,6 +249,8 @@ function Match({view,game:g,skew,send,leave,bubbles}:{view:RoomView;game:Game;sk
   {!view.watch&&g.phase!=='over'&&<div className="ly-emotes" role="group" aria-label="喊话">{emotes.map((e,i)=><button key={e} type="button" className="ghost" onClick={()=>send({t:'emote',i})}>{e}</button>)}</div>}
   {g.phase==='over'&&<Results view={view} game={g} leave={leave}/>}
   {g.phase!=='over'&&<button type="button" className="ghost ly-leave" onClick={leave}>{view.watch?'回大厅':'先回大厅（灵宠替你走，随时回来）'}</button>}
+  {/* 房主结束这一局（2026-12-16 宗主）：不发奖励，开局用掉的灵园帖退回 */}
+  {g.phase!=='over'&&!view.watch&&view.host===view.me&&<button type="button" className="ghost ly-leave ly-end" onClick={()=>{if(confirm('结束这一局？按现在的身家排名次，不发奖励，开局用掉的灵园帖退回。'))send({t:'end'})}}>结束这一局（房主）</button>}
  </div>;
 }
 
@@ -276,7 +278,8 @@ function Results({view,game:g,leave}:{view:RoomView;game:Game;leave:()=>void}){
     return <li key={i} className={k===0?'first':''}><b>第 {k+1} 名</b>{p.pet?<PetMark kind={p.pet.kind} stage={p.pet.stage} size="ring"/>:null}
      <span>{p.name}<small>{p.out?'出局':`身家 ${assetsOf(g,i)} 灵石`}</small></span>
      <em>{reward?`+${reward} 灵兽币`:p.bot?'傀儡':view.members.find(m=>m.playerId===p.playerId)?.ticket===false?'没有灵园帖':view.settled?'':'发放中'}</em></li>})}</ol>
-   {view.rewards&&Object.values(view.rewards).every(v=>!v)&&<p className="ly-note">这一局没有奖励（练习局、没有帖子或今天的奖励局数用完了）。</p>}
+   {g.stopped?<p className="ly-note">房主提前结束了这一局，按结束时的身家排名次；不发奖励，开局用掉的灵园帖已退回。</p>
+    :view.rewards&&Object.values(view.rewards).every(v=>!v)&&<p className="ly-note">这一局没有奖励（练习局、没有帖子或今天的奖励局数用完了）。</p>}
    <button type="button" className="primary" onClick={leave}>回大厅</button>
   </div>
  </div>;

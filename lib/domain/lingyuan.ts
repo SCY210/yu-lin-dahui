@@ -39,7 +39,7 @@ export type Seat={name:string;bot?:true;playerId?:string;pet?:{kind:string;stage
 export type Moment={seq:number;seat:number;dice?:[number,number];steps?:number;path:number[];text:string[];card?:Card;skill?:El};
 export type Game={v:1;seats:Seat[];owner:(number|null)[];level:number[];turn:number;round:number;maxRounds:number;
  phase:'roll'|'buy'|'build'|'grow'|'over';doubles:number;pot:number;seq:number;last?:Moment;log:{seq:number;seat:number;text:string}[];
- /** 停在灵地上等决定：买或盖 */pending?:{tile:number;cost:number};outs:number;/** 结束时的名次（座位号，第一名在前） */ranking?:number[]};
+ /** 停在灵地上等决定：买或盖 */pending?:{tile:number;cost:number};outs:number;/** 结束时的名次（座位号，第一名在前） */ranking?:number[];/** 房主提前结束（stopGame）：不发奖励 */stopped?:true};
 export type Act={t:'roll'}|{t:'skill';steps?:number}|{t:'bail'}|{t:'buy'}|{t:'build';tile?:number}|{t:'pass'};
 export const actInput=z.discriminatedUnion('t',[z.object({t:z.literal('roll')}),z.object({t:z.literal('skill'),steps:z.number().int().min(1).max(6).optional()}),
  z.object({t:z.literal('bail')}),z.object({t:z.literal('buy')}),z.object({t:z.literal('build'),tile:z.number().int().min(0).max(31).optional()}),z.object({t:z.literal('pass')})]);
@@ -255,6 +255,8 @@ function next(c:Ctx){
  g.turn=t;
  if(g.round>g.maxRounds)finish(g);
 }
+/** 房主结束这一局（2026-12-16 宗主）：按现在的身家排名次，标记提前结束；已经结束的不变。 */
+export function stopGame(g:Game){if(g.phase==='over')return;finish(g);g.stopped=true}
 function finish(g:Game){
  g.phase='over';g.pending=undefined;g.round=Math.min(g.round,g.maxRounds);
  g.ranking=g.seats.map((s,i)=>i).sort((a,b)=>{

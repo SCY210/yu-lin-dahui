@@ -4,7 +4,7 @@ import {raw,save} from './store';
 import {madridDateTime} from './time-planning';
 import {appendPetLedger} from './domain/treasure-ledger';
 import {petCatalog} from './domain/pet-catalog';
-import {actInput,botAct,elementOf,elements,newGame,play,type El,type Game,type Seat} from './domain/lingyuan';
+import {actInput,botAct,elementOf,elements,newGame,play,stopGame,type El,type Game,type Seat} from './domain/lingyuan';
 import {lingyuanRulesOf,ticketsOn,useTicket,type TicketRecord} from './domain/lingyuan-tickets';
 
 /** 灵园争霸的房间 (docs/LINGYUAN.md)：一桌一个 Durable Object，另有一个名叫 hall 的同类对象记着现在开着的桌子。
@@ -12,13 +12,14 @@ import {lingyuanRulesOf,ticketsOn,useTicket,type TicketRecord} from './domain/li
  * 轮到的人 20 秒不动、或人不在，就由灵宠傀儡替他走。结束时按名次发灵兽币，写进宗门（只写一次，失败由闹钟重试）。
  * 房间的状态存在自己的存储里，挂起再唤醒也接得上。 */
 export type PetChoice={id:string;kind:string;stage:string;name:string;el:El};
-export type Member={playerId:string;name:string;pets:PetChoice[];pet?:string;/** 开局时用掉了灵园帖：这一局有奖励 */ticket?:boolean};
+export type Member={playerId:string;name:string;pets:PetChoice[];pet?:string;/** 开局时用掉了灵园帖：这一局有奖励 */ticket?:boolean;
+ /** 用掉的是哪种帖、哪天用的，房主提前结束时照原样退回；退过了记 refunded */paid?:'free'|'bought';paidDay?:string;refunded?:boolean};
 type Meta={id:string;created:number;maxRounds:number};
 type Room={phase:'lobby'|'playing'|'over';host:string;members:Member[];bots:number;game?:Game;
  /** 这一步的截止时间：到了就替轮到的人走 */due?:number;dueSeq?:number;absent:Record<string,number>;active:number;
  settled?:boolean;rewards?:Record<string,number>;note?:string;tries?:number;emote:Record<string,number>};
 export type RoomInfo={id:string;host:string;names:string[];bots:number;phase:Room['phase'];maxRounds:number;created:number;round?:number};
-export type LingyuanClientMessage={t:'pet';id:string}|{t:'bot';add:boolean}|{t:'rounds';n:number}|{t:'start'}|{t:'leave'}|{t:'act';act:unknown}|{t:'emote';i:number};
+export type LingyuanClientMessage={t:'pet';id:string}|{t:'bot';add:boolean}|{t:'rounds';n:number}|{t:'start'}|{t:'leave'}|{t:'act';act:unknown}|{t:'emote';i:number}|{t:'end'};
 export const turnMs=20000,botMs=1100,awayMs=1500,lobbyMs=15*60000,hopMs=180;
 export const roundChoices=[12,20,30];
 export const emotes=['发财了','求放过','手下留情','哈哈哈','我的灵地！','天助我也'];
@@ -123,6 +124,11 @@ export class LingyuanRoom extends DurableObject<Cloudflare.Env>{
      if(seat<0)throw new Error('你不在这一桌');
      play(g,seat,actInput.parse(msg.act),secure);
      this.afterMove(room);
+    }else if(room.phase==='playing'&&msg.t==='end'){
+     // 房主结束这一局（2026-12-16 宗主）：按现在的身家排名次，不发奖励，开局用掉的灵园帖退回
+     if(room.host!==who)throw new Error('只有房主能结束这一局');
+     stopGame(room.game!);room.note='房主提前结束了这一局：不发奖励，开局用掉的灵园帖已退回';
+     this.afterMove(room);
     }else return;
    }catch(error){ws.send(JSON.stringify({t:'error',message:error instanceof Error&&!/[a-z]{4}/i.test(error.message)?error.message:'操作无效'}));return}
    if((room.phase as Room['phase'])==='over'&&!room.settled)await this.settle(room,meta);
@@ -151,7 +157,11 @@ export class LingyuanRoom extends DurableObject<Cloudflare.Env>{
  /** 开局：两位以上真人时每人用掉一张灵园帖（没帖子的照样玩，只是不领奖），排座位、抽先后 */
  private async begin(room:Room,meta:Meta){
   const now=Date.now(),day=dayOf(now),ranked=room.members.length>=2;
-  if(ranked)for(const m of room.members)m.ticket=!!await updateTickets(m.playerId,useTicket,day).catch(()=>null);
+  if(ranked)for(const m of room.members){
+   let paid:Member['paid'];
+   m.ticket=!!await updateTickets(m.playerId,r=>{const next=useTicket(r);paid=next&&!r.freeUsed?'free':'bought';return next},day).catch(()=>null);
+   if(m.ticket){m.paid=paid;m.paidDay=day}
+  }
   const kinds=petCatalog.filter(p=>p.pool==='draw');
   const seats:Omit<Seat,'cash'|'pos'|'jail'|'shield'>[]=[
    ...room.members.map(m=>{const p=m.pets.find(x=>x.id===m.pet);return {name:m.name,playerId:m.playerId,el:p?.el??elements[Math.floor(secure()*elements.length)],...(p?{pet:{kind:p.kind,stage:p.stage,name:p.name}}:{})}}),
@@ -203,6 +213,7 @@ export class LingyuanRoom extends DurableObject<Cloudflare.Env>{
  /** 按名次发灵兽币：只给用了灵园帖、今天还没领满的真人；宗门那边一次写完 */
  private async settle(room:Room,meta:Meta){
   const g=room.game;if(!g){room.settled=true;return}
+  if(g.stopped){await this.refund(room);return}
   try{
    for(let attempt=0;attempt<5;attempt++){
     const {state:s,previous}=await loadClubStateForWrite('petLingyuan'),now=Date.now(),day=dayOf(now),rules=lingyuanRulesOf(s);
@@ -224,6 +235,19 @@ export class LingyuanRoom extends DurableObject<Cloudflare.Env>{
    }
    throw new Error('busy');
   }catch{room.tries=(room.tries??0)+1;room.note='奖励正在发放，请稍候'}
+ }
+ /** 房主提前结束：退回开局用掉的灵园帖（今天的免费帖当天退回、过了当天就不退；买的帖子加回去），不发奖励。
+  * 每人退过就记下，失败由闹钟重试，不会退两次。 */
+ private async refund(room:Room){
+  let failed=false;const now=Date.now(),day=dayOf(now);
+  for(const m of room.members){
+   if(!m.ticket||m.refunded)continue;
+   const give=(r:TicketRecord):TicketRecord|null=>m.paid==='free'?(m.paidDay===r.day&&r.freeUsed?{...r,freeUsed:false}:null):{...r,bought:r.bought+1};
+   try{const next=await updateTickets(m.playerId,give,day);if(next||m.paid==='free')m.refunded=true;else failed=true}catch{failed=true}
+  }
+  room.rewards=Object.fromEntries(room.members.map(m=>[m.playerId,0]));
+  if(failed){room.tries=(room.tries??0)+1;return}
+  room.settled=true;
  }
  private nextAlarm(room:Room){
   if(room.phase==='lobby')return room.active+lobbyMs;

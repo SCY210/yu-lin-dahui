@@ -149,10 +149,25 @@ try{
  clock+=16*60000;await lonely.o.alarm();assert.equal(lonely.ws.last.phase,'over');
  await check(send('member2',{action:'join',room:crypto.randomUUID()}),404);
 
+ // 房主结束这一局（2026-12-16）：只有房主能结束；按现在的身家排名次，不发奖励，开局用掉的帖子照原样退回，只退一次
+ const t4=await tickets('p4'),t5=await tickets('p5');
+ const j=await seat('member4',null,{action:'create',maxRounds:30}),k=await seat('member5',j.room);
+ await say(j,{t:'start'});assert.deepEqual(j.ws.last.members.map(m=>m.ticket),[true,true]);
+ assert.equal((await tickets('p4')).freeUsed,true);
+ await say(k,{t:'end'});assert.match(k.ws.errors.at(-1),/只有房主能结束/);assert.equal(j.ws.last.phase,'playing');
+ await say(j,{t:'end'});
+ const stopped=j.ws.last;assert.equal(stopped.phase,'over');assert.equal(stopped.settled,true);assert.equal(stopped.game.stopped,true);
+ assert.equal(stopped.game.ranking.length,2);assert.deepEqual(stopped.rewards,{p4:0,p5:0});assert.match(stopped.note,/房主提前结束/);
+ assert.equal(k.ws.last.phase,'over','everyone at the table sees it end');
+ assert.deepEqual(await tickets('p4'),t4??(await tickets('p4')),'member4 has the free ticket back');assert.equal((await tickets('p4')).freeUsed,false);
+ assert.equal((await tickets('p5')).freeUsed,false);if(t5)assert.equal((await tickets('p5')).bought,t5.bought);
+ assert.equal((await rewardsOf('p4')).length,0);assert.equal((await rewardsOf('p5')).length,0);
+ await say(j,{t:'end'});await j.o.alarm();assert.equal((await tickets('p4')).freeUsed,false);assert.equal(j.o.alarmAt(),null,'nothing left to retry');
+
  // the owner's rules; members may not change them
  const owned={ticketPrice:25,rewards:[90,40,10,0],rewardGames:1,buyPerDay:3};
  assert.equal((await send('member1',{action:'rules',rules:owned})).status,403);
  hall=await check(send('owner',{action:'rules',rules:owned}));assert.deepEqual(hall.rules,owned);assert.equal(hall.canEdit,true);
  assert.ok((await api.load()).audits.some(x=>x.action==='petLingyuanRules'));
- console.log('PASS 灵园争霸：开桌入座、桌子列表、灵宠与傀儡、开局用帖、轮次与离线代走、按名次发奖一次、无帖不领、练习局、买帖、散桌与宗主规则');
+ console.log('PASS 灵园争霸：开桌入座、桌子列表、灵宠与傀儡、开局用帖、轮次与离线代走、按名次发奖一次、无帖不领、练习局、买帖、散桌、房主结束这一局与宗主规则');
 }finally{Date.now=realNow}

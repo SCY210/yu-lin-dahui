@@ -9,7 +9,7 @@ import React,{act} from 'react';
 import {create} from 'react-test-renderer';
 
 await build({entryPoints:['app/pet-lingyuan.tsx'],outfile:'.test-output/lingyuan-ui.mjs',bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('.')},external:['react','react/*'],loader:{'.css':'empty'}});
-await build({stdin:{contents:"export {newGame,board} from './lib/domain/lingyuan';",resolveDir:resolve('.'),loader:'ts'},outfile:'.test-output/lingyuan-ui-domain.mjs',bundle:true,platform:'node',format:'esm'});
+await build({stdin:{contents:"export {newGame,board,stopGame} from './lib/domain/lingyuan';",resolveDir:resolve('.'),loader:'ts'},outfile:'.test-output/lingyuan-ui-domain.mjs',bundle:true,platform:'node',format:'esm'});
 const {default:PetLingyuan}=await import(pathToFileURL(resolve('.test-output/lingyuan-ui.mjs')).href);
 const d=await import(pathToFileURL(resolve('.test-output/lingyuan-ui-domain.mjs')).href);
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
@@ -98,6 +98,13 @@ await click(r,'求放过');assert.deepEqual(ws().sent.at(-1),{t:'emote',i:1});
 await act(async()=>{ws().onmessage({data:JSON.stringify({t:'emote',playerId:'p2',name:'Fictional B',text:'哈哈哈'})})});
 assert.match(text(r.root.find(n=>n.props?.className==='ly-bubble')),/哈哈哈/);
 await flush();assert.equal(r.root.findAll(n=>n.props?.className==='ly-bubble').length,0,'and fades');
+// 房主结束这一局：只有房主看得到，先确认再发；不是房主没有这个按钮；提前结束的结算写明不发奖励、帖子退回
+const realConfirm=globalThis.confirm;globalThis.confirm=()=>true;
+try{await click(r,'结束这一局');assert.deepEqual(ws().sent.at(-1),{t:'end'})}finally{globalThis.confirm=realConfirm}
+await push(playing(g4,{host:'p2'}));assert.equal(button(r,'结束这一局'),undefined);
+const gStop=structuredClone(g4);d.stopGame(gStop);
+await push(playing(gStop,{phase:'over',settled:true,rewards:{p1:0,p2:0},due:null}));
+assert.match(text(r.toJSON()),/房主提前结束了这一局/);assert.equal(button(r,'结束这一局'),undefined);
 // the end: ranks and rewards, then back to the hall
 const g5=structuredClone(g4);g5.phase='over';g5.ranking=[1,0,2];g5.seq=9;
 await push(playing(g5,{phase:'over',settled:true,rewards:{p1:50,p2:100},members:[{...member('p1','Fictional A',waterPet),ticket:true},{...member('p2','Fictional B',null),ticket:true}]}));
