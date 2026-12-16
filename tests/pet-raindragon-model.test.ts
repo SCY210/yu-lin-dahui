@@ -49,7 +49,8 @@ test('三阶有独立的蒙皮骨节、四爪和檐鳞；轻量档不移除所�
   for (const src of ['three.min.js','kit.js','shanhai.js','pets/raindragon.js']) runInContext(asset(src),ctx);
   const pet = runInContext('LingPets.raindragon',ctx);
   const kt = runInContext('LingPetKit(THREE)',ctx);
-  const meshBounds = (joint: {children: Array<{isMesh?: boolean; geometry: {boundingBox: {clone(): {applyMatrix4(m: unknown): any}}}; matrixWorld: unknown}>}) => {
+  type Bounds = {intersectsBox(other: Bounds): boolean};
+  const meshBounds = (joint: {children: Array<{isMesh?: boolean; geometry: {boundingBox: {clone(): {applyMatrix4(m: unknown): Bounds}}}; matrixWorld: unknown}>}) => {
     const part=joint.children.find(n=>n.isMesh);
     assert.ok(part);
     return part.geometry.boundingBox.clone().applyMatrix4(part.matrixWorld);
