@@ -158,7 +158,7 @@ test('灵兽世界 踏波 and 观星: the score must fit the time played, prizes
 
 test('灵兽世界 rare things have a weekly ceiling: past it the common thing comes instead, and a new week starts the count again',()=>{
  assert.deepEqual([...rareKeys].sort(),['goldfish','iron','rainbow','s:tongxin','s:yuehua']);
- for(const k of rareKeys){assert.ok(rareCaps[k].cap>=4&&rareCaps[k].cap<=7);assert.ok(!rareKeys.includes(rareCaps[k].instead as never),'what comes instead is never rare')}
+ for(const k of rareKeys){assert.ok(rareCaps[k].cap>=4&&rareCaps[k].cap<=10);assert.ok(!rareKeys.includes(rareCaps[k].instead as never),'what comes instead is never rare')}
  // 秘洞 with every roll a hit: 玄铁 and 月华草种子 each round until the week's ceiling, then 灵石 and 还魂草
  let rec:WorldRecord={...freshWorld(),zones:['cave','mist']},ev;const d=digLevels.secret;
  let turn=0;const round=(i:number,day:string,week=7)=>{rec=currentWorld(rec,{day,week});({rec,ev}=worldGame(rec,defaultWorldRules,'dig',d.gems+d.bonus,d.winMs,'r'+day+i,t0+(turn++)*60000,()=>0,'secret'))};
@@ -166,7 +166,10 @@ test('灵兽世界 rare things have a weekly ceiling: past it the common thing c
  assert.deepEqual(rec.rare,{week:7,n:{iron:5,'s:yuehua':5,'s:tongxin':4}});assert.equal(rec.bag.iron,5);assert.equal(rec.bag['s:tongxin'],4);assert.equal(rec.bag.wudao,1,'the fifth 同心果 seed came as 悟道花');
  for(let i=0;i<5;i++)round(i,'2035-03-27');
  assert.equal(rec.bag.iron,rareCaps.iron.cap);assert.equal(rec.bag['s:yuehua'],rareCaps['s:yuehua'].cap);assert.equal(rec.bag['s:tongxin'],rareCaps['s:tongxin'].cap);
- assert.equal(rec.bag.stone,10*4+4,'four rounds past the ceiling gave 灵石 instead of 玄铁');assert.equal(rec.bag.huanhun,4);assert.equal(rec.bag.wudao,6);
+ assert.equal(rec.bag.stone,10*4+4,'four rounds past the ceiling gave 灵石 instead of 玄铁');assert.equal(rec.bag.huanhun??0,10-rareCaps['s:yuehua'].cap);assert.equal(rec.bag.wudao,6);
+ // every weekly ceiling covers what the week's brewing can use, and no more than twice that
+ const need:Record<string,number>={};for(const p of pillIds)for(const [k,n] of Object.entries(pills[p].recipe))need[k]=(need[k]??0)+n*defaultWorldRules.brew[p];
+ assert.ok(rareCaps['s:yuehua'].cap>=need.yuehua&&rareCaps['s:yuehua'].cap<=need.yuehua*2);assert.ok(rareCaps.iron.cap>=need.iron&&rareCaps.goldfish.cap>=need.goldfish);
  assert.equal(ev!.gains?.iron,undefined);assert.equal(ev!.rewarded,true);
  // forage draws from the same weekly count
  const day='2035-03-28',spot=forageOf(day,'p1').find(f=>f.zone==='mist')!;

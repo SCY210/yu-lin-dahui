@@ -362,14 +362,17 @@ function buildScenery() {
   const leafyGeo = proto([[Tr(.1, .25, 1.2, 6), 0x6b4a32, 0, .6, 0], [Tr(.04, .08, .7, 4), 0x5f4230, .3, 1.22, .05, 1, 1, 1, 0, 0, -.75], [Ic(.95), 0x4f8c4c, 0, 1.85, 0, 1, .82, 1], [Ic(.66), 0x66a257, .62, 1.5, .25, 1, .85, 1], [Ic(.6), 0x457f48, -.58, 1.45, -.3, 1, .85, 1], [Ic(.56), 0x7db866, .12, 2.42, .12, 1, .8, 1], [Ic(.4), 0x8cc470, -.36, 2.2, .46]], 2.5);
   const bushGeo = proto([[Ic(.45), 0x4a8448, 0, .3, 0, 1, .85, 1], [Ic(.32), 0x66a05c, .32, .24, .1], [Ic(.26), 0x568f4c, -.28, .2, -.12], [Ic(.2), 0x7eb86a, .05, .52, .08]], .7);
   const rockGeo = proto([[Do(.6), 0x86847a, 0, .3, 0, 1, .85, 1], [Do(.36), 0x9c9a8e, .46, .18, .2], [Do(.22), 0x77756c, -.42, .12, .3], [Ic(.36), 0x7c9c68, -.04, .56, -.02, 1, .28, 1]], .8);
-  const pines = [], leafy = [], bushes = [], rocks = [];
+  /* the same two trees in fewer faces, for the woods out past the edge that nobody walks up to */
+  const pineFar = proto([[Tr(.09, .17, .95, 5), 0x6b4a32, 0, .47, 0], [Sk(.98, 1.25, 6), 0x315c47, 0, 1.25, 0], [Sk(.72, 1.1, 6), 0x427250, 0, 2.05, 0, 1, 1, 1, 0, .5, 0], [Sk(.44, 1, 5), 0x5c8e5c, 0, 2.9, 0, 1, 1, 1, 0, 1, 0]], 2.7);
+  const leafyFar = proto([[Tr(.1, .25, 1.2, 5), 0x6b4a32, 0, .6, 0], [Ic(.98), 0x4f8c4c, 0, 1.85, 0, 1, .84, 1], [Ic(.66), 0x66a257, .6, 1.55, .22, 1, .85, 1], [Ic(.58), 0x7db866, -.2, 2.4, -.1, 1, .8, 1]], 2.5);
+  const pines = [], leafy = [], bushes = [], rocks = [], pinesFar = [], leafyOut = [];
   for (let i = 0; i < 13500; i++) {
     const x = rnd(-34, map.w + 34), z = rnd(-36, map.h + 12); if (inAnyZone(x, z, -1.2) || (x > 40.6 && x < 43.4 && z > 8 && z < 17.2)) continue;
     const e = outside(x, z), inner = e < 1;   /* between the places, or out past the edge */
     if (rnd() > (inner ? .28 : e < 14 ? .78 : e < 26 ? .42 : .2)) continue;
     const k = rnd(), far = 1 + clamp(e / 30, 0, .5), spot = { x, z, y: hillAt(x, z), s: rnd(.8, 1.5) * far, ry: rnd(0, 6), h: rnd(.9, 1.4) };
-    if (k < .5 && pines.length < 1350) pines.push({ ...spot, c: GREENS[i % 5] });
-    else if (k < .82 && leafy.length < 900) leafy.push({ ...spot, s: spot.s * 1.05, c: WARM[i % 5] });
+    if (k < .5 && pines.length + pinesFar.length < 1350) (e > 5 ? pinesFar : pines).push({ ...spot, c: GREENS[i % 5] });
+    else if (k < .82 && leafy.length + leafyOut.length < 900) (e > 5 ? leafyOut : leafy).push({ ...spot, s: spot.s * 1.05, c: WARM[i % 5] });
     else if (k < .95 && bushes.length < 600) bushes.push({ ...spot, s: rnd(.8, 1.6), h: 1, c: GREENS[i % 5] });
     else if (rocks.length < 300) rocks.push({ ...spot, s: rnd(.6, 1.8), h: rnd(.8, 1.6) });
   }
@@ -629,20 +632,20 @@ function buildScenery() {
   /* ----- 雪岭: snow on the pines, white-capped boulders along the south and east, drifts, ice crystals with a cold light, a frozen pool; lanes to the star terrace ----- */
   const snowPineGeo = proto([[Tr(.08, .17, .95, 6), 0x5a4638, 0, .47, 0], [Sk(.98, 1, 7), 0x2f5a50, 0, 1.15, 0], [Sk(.571, .55, 7), 0xf2f8fc, 0, 1.385, 0], [Sk(.82, .95, 7), 0x3a6a5a, 0, 1.68, 0, 1, 1, 1, 0, .45, 0], [Sk(.478, .52, 7), 0xf2f8fc, 0, 1.905, 0, 1, 1, 1, 0, .45, 0], [Sk(.64, .9, 7), 0x467a62, 0, 2.2, 0, 1, 1, 1, 0, .9, 0], [Sk(.373, .495, 7), 0xf6fbff, 0, 2.412, 0, 1, 1, 1, 0, .9, 0], [Sk(.46, .82, 7), 0x558868, 0, 2.72, 0, 1, 1, 1, 0, 1.35, 0], [Sk(.268, .45, 7), 0xffffff, 0, 2.915, 0, 1, 1, 1, 0, 1.35, 0], [Sk(.26, .62, 6), 0xf6fbff, 0, 3.22, 0]], 2.7);
   const sPines = [], drifts = [], iceBits = [], sRocks = [], fLanes = [[80, zFrost.y0 - .4, 80, 68.4], [zFrost.x0 - .4, 69, 78, 69.8]];
-  { const from = slabs.length; fLanes.forEach(([a, b, c, d]) => pave(a, b, c, d, 3)); for (let i = from; i < slabs.length; i++) slabs[i].c = [0xd6e2ee, 0xc6d6e6, 0xe4ecf4][i % 3]; }   /* flagstones under a dusting of snow */
+  { const from = slabs.length; fLanes.forEach(([a, b, c, d]) => pave(a, b, c, d, 3)); for (let i = from; i < slabs.length; i++) slabs[i].c = [0xa8b8dc, 0x9cb0d8, 0xb8c6e6][i % 3]; }   /* flagstones under a dusting of snow */
   [[78.4, 63.4], [81.6, 66.2], [70.4, 67.8], [75.6, 71], [84.6, 70.6]].forEach(([x, z]) => lampAt(x, z, 1));
   const icePool = mesh(flatDisc(2.3, 20), new THREE.MeshToonMaterial({ color: 0xcfeaf6, emissive: new THREE.Color(0x2a5a78), gradientMap: M.water.gradientMap }), 72.8, .035, 73); icePool.scale.z = .74; scene.add(icePool); keep.push({ x: 72.8, z: 73, r: 3 });
   for (let i = 0; i < 320; i++) { const [x, z] = inZone('frost', .8), e = edgeIn(zFrost, x, z); if (!freeSpot(x, z, keep) || nearLane(x, z, fLanes, 2.1)) continue;
     if ((e < 2.8 && i % 2 === 0 || i % 13 === 0) && freeSpot(x, z, sPines.map(t => ({ x: t.x, z: t.z, r: 2 })))) { sPines.push({ x, z, y: 0, s: rnd(.9, 1.35), ry: rnd(0, 6), h: rnd(1, 1.3), c: [0xffffff, 0xe8f0f4, 0xdce8f0][i % 3] }); obstacles.push({ x, z, r: .42 }); }
     else if (e < 2.4 && (z > zFrost.y1 - 3.2 || x > zFrost.x1 - 3.2) && i % 3 === 1) { const s = rnd(.9, 1.7); sRocks.push({ x, z, y: 0, s, ry: rnd(0, 6), h: rnd(1.1, 1.9) }); obstacles.push({ x, z, r: .55 * s }); }
-    else if (i % 5 === 2 && iceBits.length < 24) { const s = rnd(.7, 1.4); iceBits.push({ x, z, s, ry: rnd(0, 6), c: [0xffffff, 0xd8f0ff, 0xe8e0ff][iceBits.length % 3] }); obstacles.push({ x, z, r: .3 * s }); if (iceBits.length % 3 === 0) lampSpots.push([x, .6, z, 1]); }
+    else if (i % 5 === 2 && iceBits.length < 24) { const s = rnd(1, 1.9); iceBits.push({ x, z, s, ry: rnd(0, 6), c: [0xffffff, 0xd0ecff, 0xe0d8ff][iceBits.length % 3] }); obstacles.push({ x, z, r: .3 * s }); if (iceBits.length % 3 === 0) lampSpots.push([x, .6, z, 1]); }
     else if (i % 3 === 0 && drifts.length < 60) drifts.push({ x, z, s: rnd(.8, 1.9), ry: rnd(0, 6) });
     else if (i % 11 === 4) sRocks.push({ x, z, y: 0, s: rnd(.35, .6), ry: rnd(0, 6), h: 1 }); }
   put(snowPineGeo, sPines, tree, 14);
   put(proto([[Do(.6), 0x8a909a, 0, .3, 0, 1, .85, 1], [Do(.36), 0x9aa2ac, .46, .18, .2], [Ic(.46), 0xf6fbff, -.02, .52, 0, 1, .4, 1], [Ic(.26), 0xf0f6fa, .46, .32, .2, 1, .4, 1]], .8), sRocks, VC, 18);
-  put(proto([[Ic(.6), 0xf6fbff, 0, .05, 0, 1, .3, 1], [Ic(.38), 0xe2ecf4, .5, .04, .2, 1, .3, 1]], .3), drifts, VC, 18, 1.5);
+  put(proto([[Ic(.6), 0xdfeaf6, 0, .05, 0, 1, .3, 1], [Ic(.38), 0xcfdcee, .5, .04, .2, 1, .3, 1]], .3), drifts, VC, 18, 1.5);
   const Oc = r => new THREE.OctahedronGeometry(r, 0);
-  scatter([{ geo: proto([[Oc(.3), 0xbfe6ff, 0, .44, 0, 1, 1.8, 1], [Oc(.2), 0xd8f0ff, .3, .26, .1, 1, 1.6, 1, 0, 0, -.35], [Oc(.16), 0xc8d8ff, -.26, .2, -.12, 1, 1.5, 1, 0, 0, .4]]), mat: T(0xffffff, { vertexColors: true, emissive: new THREE.Color(0x1c3a5a) }), tint: true }], iceBits, 16, 2.5);
+  scatter([{ geo: proto([[Oc(.3), 0x58b4ec, 0, .44, 0, 1, 1.8, 1], [Oc(.2), 0x86d0f8, .3, .26, .1, 1, 1.6, 1, 0, 0, -.35], [Oc(.16), 0x7890ec, -.26, .2, -.12, 1, 1.5, 1, 0, 0, .4]], .9), mat: T(0xffffff, { vertexColors: true, emissive: new THREE.Color(0x1c3a5a) }), tint: true }], iceBits, 16, 2.5);
   const snowFall = []; for (let i = 0; i < 40; i++) snowFall.push([rnd(zFrost.x0, zFrost.x1), rnd(0, 3), rnd(zFrost.y0, zFrost.y1), rnd(0, 6), rnd(.2, .4)]);
   driftingLights(snowFall, 0xffffff, .28, .9, true);
   put(proto([[Cy(.24, .28, .14, 6), 0xb9b3a4, 0, .07, 0], [Cy(.08, .11, .62, 6), 0xc8c2b2, 0, .45, 0], [Bx(.34, .3, .34), 0xffe6a8, 0, .9, 0], [Bx(.44, .05, .44), 0xa8a294, 0, .74, 0], [Co(.36, .26, 4), 0x6f7a80, 0, 1.18, 0, 1, 1, 1, 0, .785, 0]], 1), pathLamps); solid(pathLamps, .28);
@@ -659,7 +662,7 @@ function buildScenery() {
   /* grass everywhere green */
   for (let i = 0; i < 1500; i++) { const id = ['farm', 'spring', 'bamboo', 'flower', 'mist', 'creek', 'flower', 'grove', 'creek', 'bamboo', 'lake'][i % 11], [x, z] = inZone(id, .35); if (freeSpot(x, z, keep)) vGrass.push({ x, z, s: rnd(.6, 1.3), ry: rnd(0, 6), c: GREENS[i % 5] }); }
   put(proto([[Co(.07, .38, 3), 0x6aa35f, 0, .19, 0], [Co(.06, .3, 3), 0x80ba6c, .1, .15, .04, 1, 1, 1, 0, 0, -.35], [Co(.06, .28, 3), 0x5a964f, -.09, .14, -.03, 1, 1, 1, 0, 0, .35]]), vGrass, blade, 12, 1.5);
-  put(pineGeo, pines, tree, 14); put(leafyGeo, leafy.concat(vTrees), tree, 14); put(bushGeo, bushes.concat(vBush), VC, 18); put(rockGeo, rocks.concat(big), VC, 18);
+  put(pineGeo, pines, tree, 14); put(leafyGeo, leafy.concat(vTrees), tree, 14); put(pineFar, pinesFar, tree, 20); put(leafyFar, leafyOut, tree, 20); put(bushGeo, bushes.concat(vBush), VC, 18); put(rockGeo, rocks.concat(big), VC, 18);
 
   /* lanterns glow; spirit lights drift over the valley; petals fall on the flower field */
   const warm = lights(lampSpots.filter(l => !l[3]).map(l => l.slice(0, 3)), 0xffc070, 2.3, .8), cold = lights(lampSpots.filter(l => l[3]).map(l => l.slice(0, 3)), 0x9ab8ff, 2.6, .7);
@@ -859,12 +862,12 @@ const markBuilders = {
     const cabin = G(); cabin.add(box(1.1, .8, 1.5, T(0xd8d0bc), 0, .95, 0)); cabin.add(box(.5, .5, .06, M.lattice, 0, 1, .76)); roof(cabin, 1.2, 1.6, 1.36, T(0x5f6a70), { flat: true }); cabin.position.z = -.7; g.add(cabin);
     [-.6, .6].forEach(x => [.2, 1].forEach(z => g.add(cyl(.05, .05, .44, 5, st2, x, .78, z)))); [-.6, .6].forEach(x => g.add(box(.06, .06, .9, st2, x, .98, .6)));
     g.userData = { r: 1.5, wide: 1.7, top: 2.7 }; return g; },
-  lotus() { const g = G(), ice1 = T(0xbfe6ff, { emissive: new THREE.Color(0x1c4a6a) }), ice2 = T(0xe6f6ff, { emissive: new THREE.Color(0x2a4a6a) });
-    g.add(cyl(.8, .9, .16, 10, M.stone, 0, .08, 0));
+  lotus() { const g = G(), ice1 = T(0x4aa8e8, { emissive: new THREE.Color(0x0c2a4a) }), ice2 = T(0x8ccffa, { emissive: new THREE.Color(0x10304e) });
+    g.add(cyl(.95, 1.05, .16, 10, T(0x6f7f96), 0, .08, 0)); g.add(cyl(.7, .8, .12, 10, T(0x8a9ab2), 0, .22, 0));
     for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, p = mesh(new THREE.ConeGeometry(.2, .8, 4), i % 2 ? ice1 : ice2, Math.cos(a) * .44, .5, Math.sin(a) * .44); p.rotation.set(Math.sin(a) * .7, 0, -Math.cos(a) * .7); g.add(p); }
     for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + .3, p = mesh(new THREE.ConeGeometry(.15, .7, 4), i % 2 ? ice2 : ice1, Math.cos(a) * .2, .62, Math.sin(a) * .2); p.rotation.set(Math.sin(a) * .3, 0, -Math.cos(a) * .3); g.add(p); }
     g.add(mesh(new THREE.OctahedronGeometry(.2, 0), ice2, 0, 1.05, 0));
-    const f = sprite(0x9fd8ff, 1.9, .6); f.position.y = .8; g.add(f); g.userData = { r: .8, top: 2.1 }; return g; },
+    const f = sprite(0x6fc0ff, 1.6, .45); f.position.y = .9; g.add(f); g.userData = { r: .9, top: 2.1 }; return g; },
 };
 const decoBuilders = {
   lantern() { const g = markBuilders.lamp(); g.scale.setScalar(.9); return g; },

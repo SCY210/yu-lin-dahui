@@ -91,9 +91,10 @@ export const digLevels:Record<DigLevel,{name:string;cols:number;rows:number;trap
 export const digLevelIds=Object.keys(digLevels) as DigLevel[];
 export const tierOf=(game:GameId,score:number,level:DigLevel='shallow')=>(game==='dig'?digLevels[level]:games[game]).tiers.filter(t=>score>=t).length;
 export const tierNames=['没上榜','小有收获','收获不错','满载而归'] as const;
-/** 稀有的东西每周（马德里周一零点换）从小游戏和采集点最多拿这么多；到了上限换成后面那样普通的。地标的一次性奖励不算在里面。 */
+/** 稀有的东西每周（马德里周一零点换）从小游戏和采集点最多拿这么多；到了上限换成后面那样普通的。地标的一次性奖励不算在里面。
+ * 数是照每周炼丹上限定的：回元丹 5 + 伏魔丹 5 要 10 株月华草、5 条金鳞鱼、5 块玄铁，所以拼命玩的人刚好够炼满，再多也没用。 */
 export type RareKey='goldfish'|'rainbow'|'iron'|'s:yuehua'|'s:tongxin';
-export const rareCaps:Record<RareKey,{cap:number;instead:BagKey}>={goldfish:{cap:6,instead:'fish'},rainbow:{cap:6,instead:'dust'},iron:{cap:6,instead:'stone'},'s:yuehua':{cap:6,instead:'huanhun'},'s:tongxin':{cap:4,instead:'wudao'}};
+export const rareCaps:Record<RareKey,{cap:number;instead:BagKey}>={goldfish:{cap:6,instead:'fish'},rainbow:{cap:6,instead:'dust'},iron:{cap:6,instead:'stone'},'s:yuehua':{cap:10,instead:'huanhun'},'s:tongxin':{cap:4,instead:'wudao'}};
 export const rareKeys=Object.keys(rareCaps) as RareKey[];
 
 /* ---------- 地图：96×80 格，x 向东、y 向南。西北那 64×40 是第一版的山谷，位置没动；东边和南边是 2026-12 扩出来的，最南一排（枫林、镜湖、雪岭）是第三次加的 ---------- */
