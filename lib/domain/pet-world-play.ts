@@ -12,8 +12,8 @@ import {petSlots} from './pet-storage';
 import {carriedOwnPet,holding} from './pets';
 import {appendPetLedger,petCoinBalance} from './treasure-ledger';
 import {fail,type Player,type State} from './types';
-import {bagCap,crops,decos,digLevels,explorerTitle,forageOf,fruitAffinity,gainsText,gameIds,games,itemName,logKeep,marks,pillIds,pills,plotsMax,plotsStart,seedKey,tierNames,tierOf,waterCut,worldRulesOf,
- type BagKey,type CropId,type DecoId,type DigLevel,type GameId,type PillId,type Plot,type WorldEvent,type WorldPet,type WorldRecord,type WorldRules,type WorldStatus,type WorldStep,type WorldItems} from './pet-world';
+import {bagCap,crops,decos,digLevels,explorerTitle,forageOf,fruitAffinity,gainsText,gameIds,games,itemName,logKeep,marks,pillIds,pills,plotsMax,plotsStart,rareCaps,rareKeys,seedKey,tierNames,tierOf,waterCut,worldRulesOf,
+ type BagKey,type CropId,type DecoId,type DigLevel,type GameId,type PillId,type Plot,type RareKey,type WorldEvent,type WorldPet,type WorldRecord,type WorldRules,type WorldStatus,type WorldStep,type WorldItems} from './pet-world';
 
 type Random=()=>number;
 export type WorldClock={day:string;week:number;now:number;resetAt:number;weekResetAt:number};
@@ -24,7 +24,7 @@ export function currentWorld(rec:WorldRecord,clock:Pick<WorldClock,'day'|'week'>
  if(rec.forage.day!==clock.day)next={...next,forage:{day:clock.day,ids:[]}};
  if(rec.games.day!==clock.day)next={...next,games:{day:clock.day,n:{},...(rec.games.at?{at:rec.games.at}:{})}};
  if(rec.fed.day!==clock.day)next={...next,fed:{day:clock.day,n:{}}};
- if(rec.brew.week!==clock.week)next={...next,brew:{week:clock.week,n:{}}};
+ if(rec.brew.week!==clock.week){const {rare:_gone,...rest}=next;void _gone;next={...rest,brew:{week:clock.week,n:{}}}}
  return next;
 }
 const logged=(rec:WorldRecord,ev:WorldEvent):WorldRecord=>({...rec,seq:(rec.seq??0)+1,log:[ev,...rec.log].slice(0,logKeep)});
@@ -37,6 +37,17 @@ function put(bag:WorldRecord['bag'],gains:Partial<Record<BagKey,number>>){
 }
 function take(bag:WorldRecord['bag'],k:BagKey,n:number){const next={...bag},left=(next[k]??0)-n;if(left>0)next[k]=left;else delete next[k];return next}
 const distinct=(plots:number[])=>[...new Set(plots)];
+/** 稀有物每周封顶 (rareCaps)：超出的那几个换成普通的。只管小游戏和采集点刚抽出来的东西；地标的一次性奖励、已经暂存的不再算。 */
+function capRare(rec:WorldRecord,gains:WorldItems):{gains:WorldItems;rare:WorldRecord['rare']}{
+ const week=rec.brew.week,n:Partial<Record<RareKey,number>>={...(rec.rare?.week===week?rec.rare.n:{})},out:WorldItems={...gains};let hit=false;
+ for(const k of rareKeys){
+  const want=out[k]??0;if(!want)continue;hit=true;
+  const ok=Math.max(0,Math.min(want,rareCaps[k].cap-(n[k]??0))),over=want-ok;
+  if(ok){out[k]=ok;n[k]=(n[k]??0)+ok}else delete out[k];
+  if(over){const to=rareCaps[k].instead;out[to]=(out[to]??0)+over}
+ }
+ return {gains:out,rare:hit?{week,n}:rec.rare};
+}
 
 /* ---------- 跟着的灵宠 ---------- */
 /** 能带进世界的：背包里已破壳、没被羁押的灵宠，按等级从高到低 */
@@ -56,7 +67,7 @@ export const worldBasis=(revision:number,rec:WorldRecord,clock:WorldClock)=>revi
 export function worldStep(playerId:string,revision:number,rules:WorldRules,rec:WorldRecord,clock:WorldClock):WorldStep{
  const taken=new Set(rec.forage.ids);
  return {basis:worldBasis(revision,rec,clock),day:clock.day,now:clock.now,resetAt:clock.resetAt,weekResetAt:clock.weekResetAt,rules,
-  plots:rec.plots,bag:rec.bag,parcels:rec.parcels??{},zones:rec.zones,marks:rec.marks,...(rec.marks.length>=marks.length?{title:explorerTitle}:{}),
+  plots:rec.plots,bag:rec.bag,parcels:rec.parcels??{},rare:rec.rare?.week===rec.brew.week?rec.rare.n:{},zones:rec.zones,marks:rec.marks,...(rec.marks.length>=marks.length?{title:explorerTitle}:{}),
   forage:forageOf(clock.day,playerId).filter(f=>f.zone!=='mist'||rec.zones.includes('mist')).map(f=>({...f,taken:taken.has(f.id),held:rec.forage.held?.[f.id]})),
   games:Object.fromEntries(gameIds.map(g=>[g,rec.games.n[g]??0])) as Record<GameId,number>,brewed:Object.fromEntries(pillIds.map(k=>[k,rec.brew.n[k]??0])) as Record<PillId,number>,deco:rec.deco};
 }
@@ -111,12 +122,15 @@ export function worldForage(rec:WorldRecord,playerId:string,spot:string,id:strin
  if(!f)fail('这个采集点今天不在这里了');
  if(f.zone==='mist'&&!rec.zones.includes('mist'))fail('还没拿到雾谷路引，进不了雾谷');
  if(rec.forage.ids.includes(f.id))fail('这个采集点今天已经采过了，明天再来');
- const gains:WorldItems=rec.forage.held?.[spot]??(
+ const fresh=!rec.forage.held?.[spot],capped=fresh?capRare(rec,
   f.zone==='mist'?(random()<.4?{[rareSeed(random)]:1,huanhun:1}:{huanhun:2,chizhi:1}):
   f.zone==='bamboo'?(random()<.6?{chizhi:between(random,1,2)}:{huanhun:1}):
   f.zone==='flower'?{wudao:between(random,1,2)}:
-  f.zone==='spring'?{[seedKey(pick(random,['bibo','huanhun'] as const))]:between(random,1,2)}:
-  {[seedKey(pick(random,['zhuyan','qinglan','jinsui','zidian','chizhi','wudao'] as const))]:between(random,1,2)});
+  f.zone==='spring'||f.zone==='lake'?{[seedKey(pick(random,['bibo','huanhun'] as const))]:between(random,1,2)}:
+  f.zone==='maple'?(random()<.5?{chizhi:between(random,1,2)}:{wudao:1}):
+  f.zone==='frost'?(random()<.5?{huanhun:1}:{[seedKey(pick(random,['zidian','qinglan'] as const))]:between(random,1,2)}):
+  {[seedKey(pick(random,['zhuyan','qinglan','jinsui','zidian','chizhi','wudao'] as const))]:between(random,1,2)}):null;
+ const gains:WorldItems=capped?capped.gains:rec.forage.held![spot],rare=capped?capped.rare:rec.rare;
  const {bag,got,left}=put(rec.bag,gains),held={...rec.forage.held};
  if(Object.keys(left).length){
   // 按采集点记住本次完整结果。留到零点，不扣点，也不能靠反复点击换掉落。
@@ -124,11 +138,11 @@ export function worldForage(rec:WorldRecord,playerId:string,spot:string,id:strin
   if(held[spot])fail(text);
   held[spot]=gains;
   const ev:WorldEvent={id,at:clock.now,kind:'forage',text};
-  return {rec:logged({...rec,forage:{...rec.forage,held}},ev),ev};
+  return {rec:logged({...rec,...(rare?{rare}:{}),forage:{...rec.forage,held}},ev),ev};
  }
  delete held[spot];
  const ev:WorldEvent={id,at:clock.now,kind:'forage',text:`采到 ${gainsText(got)}。`,gains:got};
- return {rec:logged({...rec,bag,forage:{day:clock.day,ids:[...rec.forage.ids,f.id],...(Object.keys(held).length?{held}:{})}},ev),ev};
+ return {rec:logged({...rec,bag,...(rare?{rare}:{}),forage:{day:clock.day,ids:[...rec.forage.ids,f.id],...(Object.keys(held).length?{held}:{})}},ev),ev};
 }
 /** 地标：第一次点开拿一次性奖励，记进探索图录；洞口打开古洞，矿车里的路引打开雾谷 */
 export function worldMark(rec:WorldRecord,markId:string,id:string,now:number):{rec:WorldRecord;ev:WorldEvent}{
@@ -139,7 +153,7 @@ export function worldMark(rec:WorldRecord,markId:string,id:string,now:number):{r
  if(Object.keys(left).length)fail(`背包放不下${gainsText(left)}，地标奖励还在，腾出位置后再来。`);
  const found=[...rec.marks,m.id],all=found.length>=marks.length;
  const zones=m.unlock&&!rec.zones.includes(m.unlock)?[...rec.zones,m.unlock]:rec.zones;
- const ev:WorldEvent={id,at:now,kind:'mark',mark:m.id,text:`发现地标「${m.name}」：${m.text}${Object.keys(got).length?`得到 ${gainsText(got)}。`:''}${m.unlock==='cave'?'古洞可以进了。':m.unlock==='mist'?'拿到雾谷路引，雾谷可以进了。':''}${all?`十五处地标全部找到，得到称号「${explorerTitle}」。`:''}`,
+ const ev:WorldEvent={id,at:now,kind:'mark',mark:m.id,text:`发现地标「${m.name}」：${m.text}${Object.keys(got).length?`得到 ${gainsText(got)}。`:''}${m.unlock==='cave'?'古洞可以进了。':m.unlock==='mist'?'拿到雾谷路引，雾谷可以进了。':''}${all?`${marks.length} 处地标全部找到，得到称号「${explorerTitle}」。`:''}`,
   ...(Object.keys(got).length?{gains:got}:{}),...(m.unlock&&zones!==rec.zones?{unlocked:m.unlock}:{})};
  return {rec:logged({...rec,bag,marks:found,zones},ev),ev};
 }
@@ -150,24 +164,27 @@ function gamePrize(game:GameId,tier:number,hasMist:boolean,r:Random,rich=1):{gai
  if(game==='fish'){add('fish',tier);if(tier>=2&&r()<(tier===3?.35:.15))add('goldfish');if(tier===3){if(r()<.12)add('s:tongxin');tryPass(.06)}}
  else if(game==='herb'){add('chizhi',tier===1?1:2);if(tier>=2)add('huanhun',tier-1);if(tier===3&&r()<.2)add('s:yuehua')}
  else if(game==='bug'){add('dust',tier);if(tier>=2&&r()<(tier===3?.35:.15))add('rainbow');if(tier===3&&r()<.12)add('s:tongxin')}
+ // 踏波：碧波莲子的种子，档位高了带一条灵鱼；观星：悟道花，档位高了带一份蝶粉。稀有的只有最高档的小机会
+ else if(game==='hop'){add('s:bibo',tier);if(tier>=2)add('fish');if(tier===3&&r()<.1)add('s:tongxin')}
+ else if(game==='star'){add('wudao',tier>=2?2:1);if(tier>=2)add('dust');if(tier===3&&r()<.12)add('s:yuehua')}
  // 挖宝：洞越深 rich 越大，灵石多一点，玄铁、月华草种子、雾谷路引更容易出
- else{add('stone',tier+(rich>2?1:0));if(tier>=2&&r()<Math.min(.9,(tier===3?.35:.15)*rich))add('iron');if(tier===3){if(r()<.15*rich)add('s:yuehua');tryPass(.06*rich)}}
+ else{add('stone',tier+(rich>1.5?1:0));if(tier>=2&&r()<Math.min(.9,(tier===3?.35:.15)*rich))add('iron');if(tier===3){if(r()<.15*rich)add('s:yuehua');tryPass(.06*rich)}}
  return {gains:g,...(pass?{pass}:{})};
 }
 /** 小游戏结算：手机上玩完只报一次分数和用时。分数超出能打到的范围、用时短得不可能、两局挨得太近都拒绝；奖励由服务器按分数档随机。 */
 export function worldGame(rec:WorldRecord,rules:WorldRules,game:GameId,score:number,ms:number,id:string,now:number,random:Random,level:DigLevel='shallow'):{rec:WorldRecord;ev:WorldEvent}{
  const dig=game==='dig'?digLevels[level]:null,info={...games[game],...(dig?{name:`${games.dig.name}（${dig.name}）`,max:dig.gems+dig.bonus,minMs:dig.minMs}:{})};
  if(info.zone==='cave'&&!rec.zones.includes('cave'))fail('还没找到古洞的洞口');
- if(score>info.max||ms<info.minMs)fail('这局成绩不对，没有记下');
+ if(score>info.max||ms<info.minMs||(info.perScoreMs&&ms<score*info.perScoreMs))fail('这局成绩不对，没有记下');
  // 挖宝：比宝物还多的分数只能是全部清完（宝物全拿 + bonus），而且清完一个洞要花够时间
  if(dig&&score>dig.gems&&(score!==dig.gems+dig.bonus||ms<dig.winMs))fail('这局成绩不对，没有记下');
  const played=rec.games.n[game]??0,rewarded=played<rules.gamesPerDay,tier=tierOf(game,score,level);
  if(!rewarded)return {rec,ev:{id,at:now,kind:'game',game,score,tier,rewarded,text:`${info.name} ${score} 分。今天的奖励次数用完了，这局只算练手。`}};
  if(rec.parcels?.[game])fail('上局还有奖励暂存在背包，请先领取或选择练习。');
  const prev=rec.games.at?.[game];if(prev!==undefined&&now-prev<info.minMs)fail('上一局刚结束，歇一下再来');
- let bag=rec.bag,got:Record<string,number>={},leftover:WorldItems={},zones=rec.zones,unlocked:'mist'|undefined;
+ let bag=rec.bag,got:Record<string,number>={},leftover:WorldItems={},zones=rec.zones,unlocked:'mist'|undefined,rare=rec.rare;
  if(tier>0){
-  const prize=gamePrize(game,tier,rec.zones.includes('mist'),random,dig?.rich);({bag,got,left:leftover}=put(rec.bag,prize.gains));
+  const prize=gamePrize(game,tier,rec.zones.includes('mist'),random,dig?.rich),capped=capRare(rec,prize.gains);rare=capped.rare;({bag,got,left:leftover}=put(rec.bag,capped.gains));
   if(prize.pass){zones=[...rec.zones,'mist'];unlocked='mist'}
  }
  const left=Math.max(0,rules.gamesPerDay-played-1),pending=Object.keys(leftover).length>0;
@@ -175,7 +192,7 @@ export function worldGame(rec:WorldRecord,rules:WorldRules,game:GameId,score:num
  const text=tier===0?`${info.name} ${score} 分，${tierNames[0]}，这次没有奖励。今天还有 ${left} 次有奖励。`
   :`${info.name} ${score} 分，${tierNames[tier]}：${gainsText(got)||'背包已满'}${pending?'。暂存 '+gainsText(leftover)+'，可到背包领取':''}${unlocked?'，还得到一张雾谷路引，雾谷可以进了':''}。今天还有 ${left} 次有奖励。`;
  const ev:WorldEvent={id,at:now,kind:'game',game,score,tier,rewarded,text,...(Object.keys(got).length?{gains:got}:{}),...(unlocked?{unlocked}:{})};
- return {rec:logged({...rec,bag,zones,parcels,games:{day:rec.games.day,n:{...rec.games.n,[game]:played+1},at:{...rec.games.at,[game]:now}}},ev),ev};
+ return {rec:logged({...rec,bag,zones,parcels,...(rare?{rare}:{}),games:{day:rec.games.day,n:{...rec.games.n,[game]:played+1},at:{...rec.games.at,[game]:now}}},ev),ev};
 }
 /** 每种小游戏至多保留一份待领物品。只领取原先抽中的物品，不重算奖励。 */
 export function worldClaim(rec:WorldRecord,game:GameId,parcel:string,release:boolean,id:string,now:number){

@@ -31,7 +31,7 @@ const scene=async data=>{await act(async()=>{for(const fn of listeners.message??
 
 const hour=3600000,now=Date.now();
 const base=()=>({day:'2035-03-25',now,resetAt:now+5*hour,weekResetAt:now+50*hour,rules,balance:500,plots:[null,null,null,null,null,null],bag:{'s:zhuyan':2,zhuyan:3,chizhi:1},zones:[],marks:[],
- forage:forageOf('2035-03-25','me').filter(f=>f.zone!=='mist').map(f=>({...f,taken:false})),games:{fish:0,herb:0,bug:0,dig:0},brewed:{heal:0,revive:0,wisdom:0,regen:0,raid:0},deco:{owned:[],placed:[]},
+ forage:forageOf('2035-03-25','me').filter(f=>f.zone!=='mist').map(f=>({...f,taken:false})),games:{fish:0,herb:0,bug:0,dig:0,hop:0,star:0},brewed:{heal:0,revive:0,wisdom:0,regen:0,raid:0},deco:{owned:[],placed:[]},
  potions:{heal:0,revive:0,wisdom:0,healMax:20,wisdomMax:60,regenUntil:0,raidUntil:0},petId:'pet-a',pets:[{id:'pet-a',kind:'fire',stage:'adult',name:'小火',level:12,elements:['火'],fed:0,capped:false}],log:[]});
 let status=base();const calls=[];
 const ev=(kind,textLine,more={})=>({id:'e'+calls.length,at:now,kind,text:textLine,...more});
@@ -153,8 +153,8 @@ try{
 
  // the map: places never walked are grey (kept on this device by the scene); all walked, none is
  await tap('地图');const grey=()=>ui.root.findAll(n=>n.type==='g'&&n.props.className==='pw-map-fog')[0].findAllByType('rect').length;
- assert.equal(grey(),60,'nothing walked yet: every row of the 96×60 map is fog');await tap('关闭');
- store.set('yulin-world-fog-2:me',Buffer.from(new Uint8Array(96*60/8).fill(255)).toString('base64'));
+ assert.equal(grey(),80,'nothing walked yet: every row of the 96×80 map is fog');await tap('关闭');
+ store.set('yulin-world-fog-3:me',Buffer.from(new Uint8Array(96*80/8).fill(255)).toString('base64'));
  await tap('地图');assert.equal(grey(),0);await tap('关闭');
 
  // a house of the 灵宠园: leaves the world for that page; coin or pet actions wake the club refresh on the way out
@@ -173,6 +173,13 @@ try{
  await scene({type:'pw:near',target:{kind:'site',id:'dig'}});await tap('互动：挖宝');await tap('先练一局');
  await act(async()=>{cells()[35].props.onClick()});assert.ok(cells().some(t=>/ open/.test(t.props.className)),'the practice round is the same minesweeper');
  await tap('收工结算');assert.ok(page().includes('练习')&&page().includes('本机显示'));await tap('回到世界');
+ // 第三轮的两个小游戏：开局卡有玩法、第一次玩的提示和练习局；和山谷里的人说话不发请求
+ await scene({type:'pw:near',target:{kind:'site',id:'hop'}});await tap('互动：踏波');
+ assert.ok(page().includes('镜湖踏波')&&page().includes('第一次玩')&&page().includes('14 / 28 / 44')&&button('先练一局')&&button('开始'));await tap('不玩了');
+ await scene({type:'pw:near',target:{kind:'site',id:'star'}});await tap('互动：观星');
+ assert.ok(page().includes('雪岭观星')&&page().includes('第一次玩')&&page().includes('10 / 20 / 32')&&button('先练一局'));await tap('不玩了');
+ await scene({type:'pw:near',target:{kind:'npc',id:'elder'}});await tap('互动：说话');
+ await tap('规则');assert.match(page(),/每周最多/);await tap('关闭');
  assert.equal(calls.length,startN);
  await scene({type:'pw:near',target:{kind:'site',id:'alchemy'}});await tap('互动：炼丹');
  await tap('炼制上限回元丹');await tap('炼 5 颗入戒');assert.match(page(),/月华草 ×5/);await tap('确认');

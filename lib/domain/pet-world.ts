@@ -1,4 +1,4 @@
-/** 灵兽世界 (docs/PET_WORLD.md)：横屏的 3D 小山谷，种灵田、采集、探索、炼丹和四个小游戏。这里只放页面和服务器共用的名字、
+/** 灵兽世界 (docs/PET_WORLD.md)：横屏的 3D 小山谷，种灵田、采集、探索、炼丹和六个小游戏。这里只放页面和服务器共用的名字、
  * 地图、规则和视图类型，不引用斗法等大模块；服务器上的动作在 lib/domain/pet-world-play.ts。
  * 三条底线：世界里不产灵兽币；灵兽币只能买普通种子、扩灵田和摆件；走路和小游戏都在手机上算，只有有结果的动作才发请求。 */
 import {z} from 'zod';
@@ -68,14 +68,16 @@ export const decos:Record<DecoId,{name:string;price:number;x:number;y:number}>={
 export const decoIds=Object.keys(decos) as DecoId[];
 
 /* ---------- 小游戏 ---------- */
-export type GameId='fish'|'herb'|'bug'|'dig';
-export type ZoneId='village'|'farm'|'spring'|'bamboo'|'flower'|'cave'|'mist'|'creek'|'peak'|'ruins'|'grove';
-/** max：最多能打到几分；minMs：一局最少要这么久；tiers：三档奖励的分数线。超出范围的结算直接拒绝。 */
-export const games:Record<GameId,{name:string;zone:ZoneId;max:number;minMs:number;tiers:[number,number,number];how:string;hint:string}>={
+export type GameId='fish'|'herb'|'bug'|'dig'|'hop'|'star';
+export type ZoneId='village'|'farm'|'spring'|'bamboo'|'flower'|'cave'|'mist'|'creek'|'peak'|'ruins'|'grove'|'maple'|'lake'|'frost';
+/** max：最多能打到几分；minMs：一局最少要这么久；tiers：三档奖励的分数线；perScoreMs：每得一分最少要这么久（有的才查）。超出范围的结算直接拒绝。 */
+export const games:Record<GameId,{name:string;zone:ZoneId;max:number;minMs:number;perScoreMs?:number;tiers:[number,number,number];how:string;hint:string}>={
  fish:{name:'灵泉垂钓',zone:'spring',max:100,minMs:5000,tiers:[30,55,80],how:'浮漂下沉时马上点一下，再按住让鱼停在绿区里。',hint:'浮漂一沉就点；之后按住往上、松开往下，让鱼留在绿区。'},
  herb:{name:'竹林采药',zone:'bamboo',max:60,minMs:25000,tiers:[8,18,30],how:'30 秒里点亮起来的药草，别点紫色的毒草。',hint:'绿的是药草，点一下 +1；紫的是毒草，点到 −2。'},
  bug:{name:'捕灵蝶',zone:'flower',max:80,minMs:25000,tiers:[10,22,36],how:'30 秒里手指划过去兜住灵蝶，彩蝶分高。',hint:'手指（或鼠标）划过灵蝶就兜住：白蝶 +1，彩蝶 +3。'},
  dig:{name:'古洞挖宝',zone:'cave',max:16,minMs:2000,tiers:[2,5,99],how:'扫雷的规矩：数字是周围八格里有几处塌方。第一下一定安全，会挖开一大片；宝物埋在没有塌方的格子下面。',hint:'数字是周围八格里塌方的处数。认准是塌方就插旗（长按，或切到「插旗」再点）；挖到塌方这局就结束，挖到的宝物照算。'},
+ hop:{name:'镜湖踏波',zone:'lake',max:120,minMs:25000,perScoreMs:200,tiers:[14,28,44],how:'30 秒里踩着荷叶往前跳：前面的荷叶左右漂，漂到正前方时点一下。',hint:'荷叶漂到中间那道光里再点：正中 +2，偏一点 +1，没对上会落水，要等一下才能再跳。连着跳中，荷叶会漂得更快。'},
+ star:{name:'雪岭观星',zone:'frost',max:90,minMs:12000,perScoreMs:500,tiers:[10,20,32],how:'星星按顺序亮一遍，记住了照着顺序点回去；每过一关多一颗星。点错三次或 75 秒到了就结束。',hint:'先看：星星一颗一颗亮起来，中间有线连着。等提示「该你了」再按同样的顺序点，点对一颗 +1。三盏灯是三次点错的机会。'},
 };
 export const gameIds=Object.keys(games) as GameId[];
 /** 古洞挖宝的三种洞 (扫雷)：cols×rows 格，traps 处塌方，gems 块宝物埋在安全的格子下。分数 = 挖到的宝物 + 全部清完的 bonus。
@@ -83,16 +85,19 @@ export const gameIds=Object.keys(games) as GameId[];
 export type DigLevel='shallow'|'deep'|'secret';
 export const digLevels:Record<DigLevel,{name:string;cols:number;rows:number;traps:number;gems:number;bonus:number;minMs:number;winMs:number;tiers:[number,number,number];rich:number}>={
  shallow:{name:'浅洞',cols:8,rows:8,traps:12,gems:6,bonus:2,minMs:2000,winMs:4000,tiers:[2,5,99],rich:1},
- deep:{name:'深洞',cols:12,rows:8,traps:18,gems:9,bonus:3,minMs:3000,winMs:10000,tiers:[3,6,12],rich:1.5},
- secret:{name:'秘洞',cols:16,rows:8,traps:28,gems:12,bonus:4,minMs:4000,winMs:20000,tiers:[3,7,11],rich:2.2},
+ deep:{name:'深洞',cols:12,rows:8,traps:18,gems:9,bonus:3,minMs:3000,winMs:10000,tiers:[3,6,12],rich:1.3},
+ secret:{name:'秘洞',cols:16,rows:8,traps:28,gems:12,bonus:4,minMs:4000,winMs:20000,tiers:[3,7,11],rich:1.6},
 };
 export const digLevelIds=Object.keys(digLevels) as DigLevel[];
 export const tierOf=(game:GameId,score:number,level:DigLevel='shallow')=>(game==='dig'?digLevels[level]:games[game]).tiers.filter(t=>score>=t).length;
 export const tierNames=['没上榜','小有收获','收获不错','满载而归'] as const;
-/** 古洞挖宝的格子（页面自己生成，结算只报挖到几块） */
+/** 稀有的东西每周（马德里周一零点换）从小游戏和采集点最多拿这么多；到了上限换成后面那样普通的。地标的一次性奖励不算在里面。 */
+export type RareKey='goldfish'|'rainbow'|'iron'|'s:yuehua'|'s:tongxin';
+export const rareCaps:Record<RareKey,{cap:number;instead:BagKey}>={goldfish:{cap:6,instead:'fish'},rainbow:{cap:6,instead:'dust'},iron:{cap:6,instead:'stone'},'s:yuehua':{cap:6,instead:'huanhun'},'s:tongxin':{cap:4,instead:'wudao'}};
+export const rareKeys=Object.keys(rareCaps) as RareKey[];
 
-/* ---------- 地图：96×60 格，x 向东、y 向南。西北那 64×40 是第一版的山谷，位置没动；东边和南边是 2026-12 扩出来的 ---------- */
-export const mapSize={w:96,h:60} as const;
+/* ---------- 地图：96×80 格，x 向东、y 向南。西北那 64×40 是第一版的山谷，位置没动；东边和南边是 2026-12 扩出来的，最南一排（枫林、镜湖、雪岭）是第三次加的 ---------- */
+export const mapSize={w:96,h:80} as const;
 export type Zone={name:string;x0:number;y0:number;x1:number;y1:number;/** 要先解锁才能进 */locked?:true;hint:string};
 export const zones:Record<ZoneId,Zone>={
  village:{name:'灵宠村',x0:23,y0:12.5,x1:41,y1:27.5,hint:'这里是灵宠村：炼丹房和杂货铺直接用，别的房子走进去回到灵宠园。'},
@@ -106,17 +111,21 @@ export const zones:Record<ZoneId,Zone>={
  peak:{name:'观云台',x0:66,y0:24.5,x1:93,y1:40,hint:'观云台到了：东边是云海，走到亭子里看看。'},
  ruins:{name:'古战场',x0:47,y0:43,x1:93,y1:57.5,hint:'这里是古战场遗迹：断柱和残剑之间藏着地标。'},
  grove:{name:'灵树林',x0:4,y0:43,x1:43,y1:57.5,hint:'灵树林到了：林子中间有一棵千年灵树。'},
+ maple:{name:'丹枫林',x0:4,y0:61,x1:32,y1:77.5,hint:'丹枫林到了：一林子红叶，林子里有座老丹炉，还有人在枫树下摆了棋。'},
+ lake:{name:'镜湖',x0:35,y0:61,x1:63,y1:77.5,hint:'镜湖到了：走到北岸的渡口按「互动」，踩着荷叶踏波。'},
+ frost:{name:'雪岭',x0:66,y0:61,x1:93,y1:77.5,hint:'雪岭到了：山上终年有雪，走到观星台按「互动」认星星。'},
 };
 export const zoneIds=Object.keys(zones) as ZoneId[];
-/** 各处之间的路：只有这些缺口能走过去。前 7 条是第一版的，后 7 条通到扩出来的四处；need 是要先解锁的地方 */
+/** 各处之间的路：只有这些缺口能走过去。前 7 条是第一版的，中间 7 条通到扩出来的四处，最后 5 条通到最南一排；need 是要先解锁的地方 */
 export const ways:{x0:number;y0:number;x1:number;y1:number;need?:'cave'|'mist'}[]=[
  {x0:41,y0:17,x1:43,y1:23},{x0:30,y0:11,x1:34,y1:12.5},{x0:21,y0:17,x1:23,y1:23},{x0:30,y0:27.5,x1:34,y1:29.5},{x0:20,y0:29.6,x1:23,y1:31},
  {x0:6.5,y0:10,x1:9.5,y1:11.5,need:'cave'},{x0:51,y0:11,x1:54,y1:12.5,need:'mist'},
  {x0:61,y0:16,x1:64,y1:20},{x0:77,y0:21.5,x1:81,y1:24.5},{x0:77,y0:40,x1:81,y1:43},{x0:53,y0:38.5,x1:57,y1:43},{x0:30,y0:38.5,x1:34,y1:43},{x0:10,y0:39.5,x1:14,y1:43},{x0:43,y0:48,x1:47,y1:52},
+ {x0:16,y0:57.5,x1:20,y1:61},{x0:53,y0:57.5,x1:57,y1:61},{x0:78,y0:57.5,x1:82,y1:61},{x0:32,y0:67,x1:35,y1:71},{x0:63,y0:67,x1:66,y1:71},
 ];
 export const zoneAt=(x:number,y:number):ZoneId|null=>zoneIds.find(z=>x>=zones[z].x0&&x<=zones[z].x1&&y>=zones[z].y0&&y<=zones[z].y1)??null;
 /** 村里的房子：to 是走进去回到竖屏灵宠园的哪一页；没有 to 的在世界里直接用 */
-export type SiteId='treasury'|'arena'|'library'|'warehouse'|'gate'|'alchemy'|'shop'|'board'|'well'|'basket'|'fish'|'herb'|'bug'|'dig';
+export type SiteId='treasury'|'arena'|'library'|'warehouse'|'gate'|'alchemy'|'shop'|'board'|'well'|'basket'|'fish'|'herb'|'bug'|'dig'|'hop'|'star';
 export type Site={name:string;x:number;y:number;act:string;to?:'treasure'|'battle'|'book'|'storage'|'raid';game?:GameId;zone:ZoneId};
 export const sites:Record<SiteId,Site>={
  treasury:{name:'宝阁',x:25.6,y:15.4,act:'去宝阁',to:'treasure',zone:'village'},
@@ -133,12 +142,14 @@ export const sites:Record<SiteId,Site>={
  herb:{name:'药篓',x:11,y:21,act:'采药',game:'herb',zone:'bamboo'},
  bug:{name:'花台',x:32,y:34,act:'捕灵蝶',game:'bug',zone:'flower'},
  dig:{name:'矿镐',x:9.4,y:5.6,act:'挖宝',game:'dig',zone:'cave'},
+ hop:{name:'渡口',x:49,y:64.8,act:'踏波',game:'hop',zone:'lake'},
+ star:{name:'观星台',x:80,y:70.5,act:'观星',game:'star',zone:'frost'},
 };
 /** 12 块灵田的位置：4 列 3 行 */
 export const plotSpots=Array.from({length:plotsMax},(_,i)=>({x:47+(i%4)*2.3,y:17.4+Math.floor(i/4)*2.6}));
 
 /** 地标：每处第一次点开给一次性奖励，记进探索图录；全部找到得一个称号（只是名字） */
-export type MarkShape='stele'|'statue'|'tree'|'sword'|'lamp'|'cave'|'cart'|'altar'|'doll'|'pillar'|'shrine'|'hut'|'pavilion'|'pine'|'banner'|'bigtree'|'ring'|'qin';
+export type MarkShape='stele'|'statue'|'tree'|'sword'|'lamp'|'cave'|'cart'|'altar'|'doll'|'pillar'|'shrine'|'hut'|'pavilion'|'pine'|'banner'|'bigtree'|'ring'|'qin'|'furnace'|'chess'|'boat'|'lotus';
 export type Mark={id:string;name:string;zone:ZoneId;x:number;y:number;shape:MarkShape;text:string;gain?:Partial<Record<BagKey,number>>;unlock?:'cave'|'mist'};
 export const marks:Mark[]=[
  {id:'v1',name:'宗门古碑',zone:'village',x:24.4,y:19,shape:'stele',text:'碑上刻着开宗那年的名字，字缝里长出一株嫩芽。',gain:{'s:tongxin':1}},
@@ -168,11 +179,19 @@ export const marks:Mark[]=[
  {id:'r3',name:'英灵碑林',zone:'ruins',x:88,y:47,shape:'stele',text:'一排石碑，名字早就磨平了，碑前的草却长得很好。',gain:{'s:tongxin':1,'s:yuehua':1}},
  {id:'g1',name:'千年灵树',zone:'grove',x:23.5,y:50,shape:'bigtree',text:'几个人都抱不过来的老树，树根之间结着两颗同心果的种子。',gain:{'s:tongxin':2}},
  {id:'g2',name:'萤火石环',zone:'grove',x:8.4,y:54.2,shape:'ring',text:'一圈矮石头，天一暗萤火虫就绕着它转。',gain:{'s:yuehua':1,wudao:2}},
+ // 第三次加的最南一排
+ {id:'x1',name:'丹霞古炉',zone:'maple',x:12,y:69,shape:'furnace',text:'半人高的老丹炉，炉膛早就凉了，炉底还剩几味没用完的药。',gain:{chizhi:2,huanhun:1}},
+ {id:'x2',name:'红叶诗碑',zone:'maple',x:26,y:64.6,shape:'stele',text:'碑上的诗被落叶盖住了一半，只认得出「霜」和「归」两个字。',gain:{'s:yuehua':1}},
+ {id:'x3',name:'枫下棋局',zone:'maple',x:8,y:74.4,shape:'chess',text:'石桌上一盘没下完的棋，黑子比白子多一颗。棋盒里放着两粒种子。',gain:{'s:tongxin':1,wudao:1}},
+ {id:'l1',name:'望湖亭',zone:'lake',x:59.4,y:63.8,shape:'pavilion',text:'亭子正对着湖心，栏杆上晾着一串鱼干。',gain:{fish:2}},
+ {id:'l2',name:'卧波石舫',zone:'lake',x:38.6,y:74.6,shape:'boat',text:'一条石头雕的船，半截泡在水里，从来没有开动过。',gain:{'s:tongxin':1}},
+ {id:'n1',name:'冰晶莲台',zone:'frost',x:70,y:64.6,shape:'lotus',text:'冰里冻着一朵莲花的样子，摸上去却不冷。',gain:{'s:yuehua':1,stone:1}},
+ {id:'n2',name:'雪中剑冢',zone:'frost',x:89.6,y:74.4,shape:'sword',text:'雪地里插着十几把旧剑，剑柄上都系着红绳。',gain:{stone:2,dust:1}},
 ];
 export const explorerTitle='山海行者';
 
 /* ---------- 每日采集点：每天马德里零点换一批，位置由（日期、球友编号）推出来，服务器和手机算法一样 ---------- */
-const forageSpots:Record<'bamboo'|'flower'|'spring'|'home'|'mist'|'creek'|'peak'|'ruins'|'grove',[number,number][]>={
+const forageSpots:Record<'bamboo'|'flower'|'spring'|'home'|'mist'|'creek'|'peak'|'ruins'|'grove'|'maple'|'lake'|'frost',[number,number][]>={
  bamboo:[[6,19],[9,24],[14,17],[16,22],[7,28],[12,29],[18,14.5],[6,33.6],[16.4,37]],
  flower:[[25,32.5],[30,36.5],[36,32],[40,36.5],[48,32.6],[59,36.6]],
  spring:[[25.5,8.6],[28,3.4],[36.5,3.6],[39,5.6]],
@@ -182,8 +201,11 @@ const forageSpots:Record<'bamboo'|'flower'|'spring'|'home'|'mist'|'creek'|'peak'
  peak:[[70,36.6],[84.6,27],[90,37.4],[74,31]],
  ruins:[[51,54.6],[62,45.4],[67,50.6],[80,55.4],[90.4,53]],
  grove:[[9,46],[16,54.6],[31,46.4],[37,54.4],[29,55.6]],
+ maple:[[7,64],[14.6,75.4],[22,71],[28.4,74.6],[22.6,63.2],[9.4,66.2]],
+ lake:[[37,63],[44.6,62.6],[60.6,75.4],[41,76.4],[60,68.6]],
+ frost:[[68.6,74.6],[75,63.2],[86,64],[90.6,68.4],[74,75.6]],
 };
-const foragePick:[keyof typeof forageSpots,number][]=[['bamboo',3],['flower',1],['spring',1],['home',1],['mist',2],['creek',1],['peak',1],['ruins',1],['grove',1]];
+const foragePick:[keyof typeof forageSpots,number][]=[['bamboo',3],['flower',1],['spring',1],['home',1],['mist',2],['creek',1],['peak',1],['ruins',1],['grove',1],['maple',2],['lake',1],['frost',1]];
 export const foragePerDay=foragePick.reduce((n,[,k])=>n+k,0);
 export type ForageSpot={id:string;zone:ZoneId;x:number;y:number};
 function hashOf(text:string){let h=2166136261;for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -223,12 +245,12 @@ export type WorldParcels=Partial<Record<GameId,{id:string;items:WorldItems}>>;
 export type WorldEventKind='use'|'claim'|'plant'|'water'|'harvest'|'forage'|'mark'|'game'|'brew'|'feed'|'buy'|'expand'|'deco'|'place';
 export type WorldEvent={id:string;at:number;kind:WorldEventKind;text:string;gains?:Record<string,number>;/** 花掉的灵兽币 */spent?:number;game?:GameId;score?:number;tier?:number;rewarded?:boolean;unlocked?:'cave'|'mist';mark?:string;affinity?:number};
 /** 每位球友一条（D1 表 pet_world）。按天、按周的计数带着日期，过了就当清零，不用定时任务。 */
-export type WorldRecord={v:1;/** 包括换随行在内，每次写入都推进自己的小版本。 */seq?:number;parcels?:WorldParcels;plots:(Plot|null)[];bag:Partial<Record<BagKey,number>>;zones:('cave'|'mist')[];marks:string[];
+export type WorldRecord={v:1;/** 包括换随行在内，每次写入都推进自己的小版本。 */seq?:number;parcels?:WorldParcels;/** 这一周从小游戏和采集点拿到的稀有物，按 rareCaps 封顶；week 和 brew.week 一起换 */rare?:{week:number;n:Partial<Record<RareKey,number>>};plots:(Plot|null)[];bag:Partial<Record<BagKey,number>>;zones:('cave'|'mist')[];marks:string[];
  forage:{day:string;ids:string[];held?:Record<string,WorldItems>};games:{day:string;n:Partial<Record<GameId,number>>;/** 上一次结算的时刻：一局打不了那么快 */at?:Partial<Record<GameId,number>>};
  brew:{week:number;n:Partial<Record<PillId,number>>};fed:{day:string;n:Record<string,number>};deco:{owned:DecoId[];placed:DecoId[]};petId?:string;log:WorldEvent[]};
 export const logKeep=20;
 export type WorldPet={id:string;kind:string;stage:string;name:string;level:number;/** 五行，喂果子 ×1.5 看这个 */elements:string[];fed:number;capped:boolean;remaining?:number};
-export type WorldStatus={basis?:string;parcels?:WorldParcels;day:string;now:number;resetAt:number;weekResetAt:number;rules:WorldRules;/** 只有宗主 */canEdit?:true;balance:number;
+export type WorldStatus={basis?:string;parcels?:WorldParcels;/** 这一周已经拿到的稀有物（上限见 rareCaps） */rare?:Partial<Record<RareKey,number>>;day:string;now:number;resetAt:number;weekResetAt:number;rules:WorldRules;/** 只有宗主 */canEdit?:true;balance:number;
  plots:(Plot|null)[];bag:Partial<Record<BagKey,number>>;zones:('cave'|'mist')[];marks:string[];title?:string;
  forage:(ForageSpot&{taken:boolean;held?:WorldItems})[];games:Record<GameId,number>;brewed:Record<PillId,number>;deco:WorldRecord['deco'];
  /** 灵宠园里现在有几颗、最多几颗；回元丹、伏魔丹是还剩多久 */potions:{heal:number;revive:number;wisdom:number;regen:number;raid:number;healMax:number;wisdomMax:number;regenUntil:number;raidUntil:number};

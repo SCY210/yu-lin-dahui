@@ -4,7 +4,7 @@ import {digLevelIds,digLevels,games,itemName,tierNames,type DigLevel,type GameId
 import {digChord,digCount,digDeal,digFlag,digOpen,digScore,type DigCell} from '../lib/domain/pet-world-dig';
 import {scenes,type Api,type Hud,type Scene,type Sfx} from './pet-world-game-scenes';
 
-/** 灵兽世界的四个小游戏 (docs/PET_WORLD.md 第 6 节)：铺满整个屏幕的游戏框，背景是 canvas 现画的场景
+/** 灵兽世界的六个小游戏 (docs/PET_WORLD.md 第 6 节)：铺满整个屏幕的游戏框，背景是 canvas 现画的场景
  * （app/pet-world-game-scenes.ts），顶上一条自己的栏：名字、时间、分数、规则、退出。全在手机上算，玩完只报一次
  * 分数和用时（onDone；挖宝多报一个洞的深浅），奖励由服务器按分数档定。没玩完就退出不结算。 */
 type Done=(score:number,ms:number,level?:DigLevel)=>void;
@@ -26,10 +26,12 @@ function play(kind:Sfx){
 /** 每个游戏一个小徽记：开始和结算的卡片上用 */
 function Emblem({game,tier=3}:{game:GameId;tier?:number}){
  return <svg className={'pg-emblem'+(tier===0?' dim':'')} viewBox="0 0 96 96" aria-hidden="true">
-  <circle cx="48" cy="48" r="45" fill={game==='fish'?'#bfe8e4':game==='herb'?'#cfe8b8':game==='bug'?'#fbe3ee':'#4a3c34'} stroke="#c9b47a" strokeWidth="3"/>
+  <circle cx="48" cy="48" r="45" fill={game==='fish'?'#bfe8e4':game==='herb'?'#cfe8b8':game==='bug'?'#fbe3ee':game==='hop'?'#a9dde0':game==='star'?'#1b2c52':'#4a3c34'} stroke="#c9b47a" strokeWidth="3"/>
   {game==='fish'&&<><path d="M10 62 Q30 54 48 62 T86 62 V78 Q48 96 10 78Z" fill="#5fbac2"/><path d="M22 46 L8 34 L12 46 L8 58Z" fill="#f08a4a"/><ellipse cx="46" cy="46" rx="27" ry="13" fill={tier>=3?'#ffc94a':'#ffd9a0'}/><path d="M40 34 L54 26 L58 35Z" fill="#f08a4a"/><path d="M34 46 Q46 56 62 50" stroke="#f0a53a" strokeWidth="2" fill="none"/><circle cx="62" cy="43" r="3.6" fill="#fff"/><circle cx="63" cy="43" r="1.8" fill="#1c2422"/></>}
   {game==='herb'&&<><ellipse cx="48" cy="76" rx="24" ry="7" fill="#7a5a3a"/><path d="M48 76 V40" stroke="#2f8f4c" strokeWidth="4"/><ellipse cx="34" cy="54" rx="7" ry="17" transform="rotate(-38 34 54)" fill="#3fbf6a"/><ellipse cx="62" cy="54" rx="7" ry="17" transform="rotate(38 62 54)" fill="#7fe08a"/><ellipse cx="40" cy="42" rx="6" ry="14" transform="rotate(-18 40 42)" fill="#7fe08a"/><ellipse cx="56" cy="42" rx="6" ry="14" transform="rotate(18 56 42)" fill="#3fbf6a"/><circle cx="48" cy="28" r="8" fill="#fff6c8"/><circle cx="48" cy="28" r="3.6" fill="#ffc94a"/></>}
   {game==='bug'&&<><path d="M48 46 C40 18 14 20 20 44 C22 52 40 52 48 46Z" fill="#ff8fc8"/><path d="M48 46 C56 18 82 20 76 44 C74 52 56 52 48 46Z" fill="#7ac8ff"/><path d="M48 48 C40 50 26 58 32 70 C38 76 46 62 48 48Z" fill="#ffd95a"/><path d="M48 48 C56 50 70 58 64 70 C58 76 50 62 48 48Z" fill="#b98aff"/><ellipse cx="48" cy="50" rx="3" ry="14" fill="#3a3030"/></>}
+  {game==='hop'&&<><path d="M8 60 Q48 50 88 60 V70 Q48 92 8 70Z" fill="#5fb8c0"/><ellipse cx="48" cy="64" rx="30" ry="11" fill="#2f8f5a"/><path d="M48 64 L78 60 A30 11 0 0 0 20 58 Z" fill="#4fb872"/><path d="M36 62 L48 26 L60 62Z" fill="#2c8a76"/><rect x="40" y="44" width="16" height="3.5" fill="#f4ecd6"/><circle cx="48" cy="22" r="9" fill="#f3d9c0"/><path d="M39 21 A9 8 0 0 1 57 21Z" fill="#2a2a30"/><circle cx="48" cy="11" r="4" fill="#2a2a30"/></>}
+  {game==='star'&&<><path d="M22 62 L40 34 L62 48 L74 24" stroke="#bfe0ff" strokeWidth="2" fill="none"/>{[[22,62,5],[40,34,7],[62,48,5],[74,24,8]].map(([x,y,r])=><path key={x} d={`M${x} ${y-r} L${x+r*.3} ${y-r*.3} L${x+r} ${y} L${x+r*.3} ${y+r*.3} L${x} ${y+r} L${x-r*.3} ${y+r*.3} L${x-r} ${y} L${x-r*.3} ${y-r*.3}Z`} fill={tier>=3?'#ffe08a':'#e6f4ff'}/>)}<path d="M10 80 L30 66 L44 78 L60 64 L86 80Z" fill="#dfeef6"/></>}
   {game==='dig'&&<><path d="M48 20 L72 42 L48 78 L24 42Z" fill="#ffd95a"/><path d="M48 20 L60 42 L48 78 L36 42Z" fill="#fff3b0"/><path d="M24 42 H72" stroke="#c98a12" strokeWidth="2"/><circle cx="66" cy="26" r="3" fill="#fff"/></>}
  </svg>;
 }
@@ -99,7 +101,7 @@ function DigPlay({level,sure,onDone,onQuit,onRules,sfx}:{level:DigLevel;sure:boo
  </>;
 }
 
-const unit:Record<GameId,[string,string]>={fish:['稳住 ','%'],herb:['',' 分'],bug:['',' 分'],dig:['',' 分']};
+const unit:Record<GameId,[string,string]>={fish:['稳住 ','%'],herb:['',' 分'],bug:['',' 分'],dig:['',' 分'],hop:['',' 分'],star:['',' 颗']};
 const hud0:Hud={score:0,left:-1,total:0,note:''};
 type Run={ms:number;level?:DigLevel};
 

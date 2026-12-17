@@ -3,7 +3,7 @@ import {useCallback,useEffect,useLayoutEffect,useRef,useState,useMemo,type React
 import {GameStage} from './pet-world-games';
 import {batchLimit,feedLimit,goals,goalTitle,roomFor,worldGuide,type Goal,type Guide} from '../lib/domain/world-guide';
 import {enterWorldView} from '../lib/client/club-refresh';
-import {applyWorldPatch,type WorldPatch,bagCap,cropIds,crops,decoIds,decos,digLevelIds,digLevels,explorerTitle,favourite,foragePerDay,fruitAffinity,gameIds,games,gainsText,itemName,mapSize,marks,materialIds,materials,pillIds,pills,plotSpots,plotsMax,plotsStart,seedKey,sellSeeds,sites,tierOf,waterCut,ways,zoneIds,zones,
+import {applyWorldPatch,type WorldPatch,bagCap,cropIds,crops,decoIds,decos,digLevelIds,digLevels,explorerTitle,favourite,foragePerDay,fruitAffinity,gameIds,games,gainsText,itemName,mapSize,marks,materialIds,materials,pillIds,pills,plotSpots,plotsMax,plotsStart,rareCaps,rareKeys,seedKey,sellSeeds,sites,tierOf,waterCut,ways,zoneIds,zones,
  type BagKey,type CropId,type DecoId,type DigLevel,type GameId,type PillId,type SiteId,type WorldEvent,type WorldRules,type WorldStatus,type ZoneId} from '../lib/domain/pet-world';
 import {rememberWorldHint,worldHintSeen} from '../lib/client/feature-tour';
 import './pet-world.css';
@@ -16,10 +16,10 @@ const url='/api/pet-world';
 const clock=()=>Date.now();
 const count=(n:number)=>new Intl.NumberFormat('zh-CN').format(n);
 const dur=(ms:number)=>{const m=Math.max(1,Math.ceil(ms/60000));return m>=60?`${Math.floor(m/60)} 小时${m%60?` ${m%60} 分`:''}`:`${m} 分`};
-type Near={kind:'site'|'plot'|'mark'|'forage'|'gate'|'pet';id:string|number}|null;
+type Near={kind:'site'|'plot'|'mark'|'forage'|'gate'|'pet'|'npc';id:string|number}|null;
 type Go=NonNullable<(typeof sites)[SiteId]['to']>;
 /** 2026-12 扩大山谷那次更新的一句话 */
-const worldNews='山谷变大了：东边多了溪谷和观云台，南边多了古战场和灵树林，地图上灰的地方都可以走过去。小游戏现在全屏玩，古洞挖宝改成了扫雷的规矩。';
+const worldNews='山谷又往南长了一排：丹枫林、镜湖、雪岭，从灵树林和古战场往南走就到。多了两个小游戏：镜湖渡口的「踏波」、雪岭观星台的「观星」。稀有的东西现在每周有上限，点「规则」能看。';
 /** 小游戏第一次说明的记号：挖宝改过规矩，重新说一次 */
 const hintOf=(g:GameId)=>'game-'+g+(g==='dig'?'-2':'');
 type Panel={k:'guide'|'bag'|'shop'|'alchemy'|'board'|'feed'|'rules'|'edit'}|{k:'map';at:{x:number;y:number}|null}|{k:'plant';plot:number}|{k:'plot';plot:number}|{k:'mark';id:string;ev?:WorldEvent}|{k:'gate';id:'cave'|'mist'}
@@ -202,6 +202,7 @@ export default function PetWorld({actor,onExit,onGo}:Props){
   if(t.kind==='mark')return st.marks.includes(String(t.id))?'看看':'查看地标';
   if(t.kind==='forage')return '采集';
   if(t.kind==='pet')return '喂灵宠';
+  if(t.kind==='npc')return '说话';
   return '看看';
  };
  const act=(t:Near)=>{
@@ -224,11 +225,13 @@ export default function PetWorld({actor,onExit,onGo}:Props){
   }else if(t.kind==='forage')void send({action:'forage',spot:String(t.id)});
   else if(t.kind==='gate')setPanel({k:'gate',id:t.id==='mist'?'mist':'cave'});
   else if(t.kind==='pet')setPanel({k:'feed'});
+  // 山谷里的人：说什么都在场景里，不发请求
+  else if(t.kind==='npc')post({type:'pw:talk',id:String(t.id)});
  };
  // 第一次走到每个地方有一句提示
  const enter=(z:ZoneId)=>{setZone(z);if(who&&!worldHintSeen(who,'zone-'+z)){rememberWorldHint(who,'zone-'+z);setHint(zones[z].hint)}};
  // 来过的人第一次看到扩大的山谷，说一声（新来的人看三页引导就够了）
- const news=()=>{if(who&&worldHintSeen(who,'intro')&&!worldHintSeen(who,'news-2')){rememberWorldHint(who,'news-2');setHint(worldNews)}};
+ const news=()=>{if(who&&worldHintSeen(who,'intro')&&!worldHintSeen(who,'news-3')){rememberWorldHint(who,'news-3');setHint(worldNews)}};
  useEffect(()=>{acts.current={act,zone:enter,news}});
  useEffect(()=>{if(!hint)return;const t=setTimeout(()=>setHint(null),hint.length>40?16000:7000);return()=>clearTimeout(t)},[hint]);
 
@@ -261,7 +264,7 @@ export default function PetWorld({actor,onExit,onGo}:Props){
  const label=labelOf(near);
  const ripe=st.plots.filter(p=>p&&p.ready<=now()).length;
  return <dialog ref={screen} className={'pw'+(portrait&&forced?' pw-forced':'')} aria-label="灵兽世界" onCancel={e=>{e.preventDefault();if(panel)close();else onExit()}}>
-  {!flat&&<iframe ref={frame} className="pw-scene" src="/lingchong/world.html?v=20261216world3" title="灵兽世界 3D 场景"/>}
+  {!flat&&<iframe ref={frame} className="pw-scene" src="/lingchong/world.html?v=20261217world4" title="灵兽世界 3D 场景"/>}
   {flat&&<FlatWorld st={st} now={now()} act={act} labelOf={labelOf}/>}
 
   <header className="pw-top">
@@ -296,7 +299,7 @@ export default function PetWorld({actor,onExit,onGo}:Props){
     {panel.k==='alchemy'&&<Alchemy st={st} busy={busy} send={send} ask={ask} track={flat?undefined:track} now={now()}/>}
     {panel.k==='board'&&<Board st={st} now={now()} start={flat?undefined:()=>setPanel({k:'guide'})}/>}
     {panel.k==='feed'&&<Feed st={st} busy={busy} send={send}/>}
-    {panel.k==='rules'&&<Rules rules={st.rules}/>}
+    {panel.k==='rules'&&<Rules rules={st.rules} rare={st.rare}/>}
     {panel.k==='edit'&&<EditRules rules={st.rules} busy={busy} onSave={async rules=>{if(await send({action:'rules',rules}))close()}}/>}
     {panel.k==='map'&&<WorldMap st={st} actor={who} at={panel.at} guide={guide} openGuide={flat?undefined:()=>setPanel({k:'guide'})}/>}
     {panel.k==='plant'&&<Plant st={st} plot={panel.plot} busy={busy} onPlant={async(crop,plots)=>{if(await send({action:'plant',plots,crop}))close()}}/>}
@@ -305,14 +308,14 @@ export default function PetWorld({actor,onExit,onGo}:Props){
     {panel.k==='gate'&&<p>{panel.id==='cave'?'洞口被大石头堵着。竹林深处的石壁上还有一个「幽洞洞口」，找到它就能进古洞。':'雾太浓，走不进去。要先拿到一张「雾谷路引」：古洞里的上古矿车里压着一张，灵泉垂钓和古洞挖宝的最高档也有小机会。'}</p>}
     {panel.k==='confirm'&&<><p className="pw-ask">{panel.text}</p>{['buy','expand','deco'].includes(String(panel.body.action))&&<p className="pw-note">囊中 {count(st.balance)} 灵兽币。</p>}
      <div className="pw-actions"><button type="button" className="primary" disabled={busy} onClick={async()=>{if(await send(panel.body))close()}}>确认</button><button type="button" className="ghost" onClick={close}>取消</button></div></>}
-    {panel.k==='game'&&<GameStage game={panel.game} stage={panel.stage} first={!!who&&!worldHintSeen(who,hintOf(panel.game))} left={Math.max(0,st.rules.gamesPerDay-st.games[panel.game])} perDay={st.rules.gamesPerDay}
+    {panel.k==='game'&&<GameStage game={panel.game} stage={panel.stage} first={!!who&&!worldHintSeen(who,hintOf(panel.game))} left={Math.max(0,st.rules.gamesPerDay-(st.games[panel.game]??0))} perDay={st.rules.gamesPerDay}
      score={panel.score} ev={panel.ev} practice={!!panel.practice} pending={!!st.parcels?.[panel.game]} error={error} busy={busy} onDone={onDone} onQuit={close} onBag={()=>setPanel({k:'bag'})}
      onRetry={panel.stage==='result'&&panel.ms!==undefined?()=>onDone(panel.score??0,panel.ms??0,panel.level):undefined}
      onAgain={()=>{setError('');setPanel({k:'game',game:panel.game,stage:'start'})}}
      onStart={practice=>{if(who)rememberWorldHint(who,hintOf(panel.game));setPanel({k:'game',game:panel.game,stage:'play',practice})}}/>}
    </div>
   </div>}
-  {intro&&<Intro onClose={()=>{if(who){rememberWorldHint(who,'intro');rememberWorldHint(who,'news-2')}setIntro(false)}}/>}
+  {intro&&<Intro onClose={()=>{if(who){rememberWorldHint(who,'intro');rememberWorldHint(who,'news-3')}setIntro(false)}}/>}
   {portrait&&!forced&&<div className="pw-rotate" role="alertdialog" aria-modal="true" aria-label="把手机横过来">
    <span className="pw-phone" aria-hidden="true"/>
    <h2>把手机横过来</h2>
@@ -461,7 +464,7 @@ function Board({st,now,start}:{st:WorldStatus;now:number;start?:()=>void}){
   <h3>今天的采集点</h3>
   <p>{left.length?<>还有 <b>{left.length}</b> 个没采：{byZone.map(([z,n])=>`${zones[z].name} ${n} 个`).join('、')}。</>:'今天的采集点都采完了。'}{!st.zones.includes('mist')&&' 雾谷里每天还有 2 个更好的，要先拿到雾谷路引。'}</p>
   <h3>小游戏</h3>
-  <ul className="pw-board">{gameIds.map(g=><li key={g}><b>{games[g].name}</b><span>{zones[games[g].zone].name}</span><i>{st.parcels?.[g]?'背包有暂存，先去领':g==='dig'&&!st.zones.includes('cave')?'还没找到洞口':`今天还有 ${Math.max(0,st.rules.gamesPerDay-st.games[g])} 次有奖励`}</i></li>)}</ul>
+  <ul className="pw-board">{gameIds.map(g=><li key={g}><b>{games[g].name}</b><span>{zones[games[g].zone].name}</span><i>{st.parcels?.[g]?'背包有暂存，先去领':g==='dig'&&!st.zones.includes('cave')?'还没找到洞口':`今天还有 ${Math.max(0,st.rules.gamesPerDay-(st.games[g]??0))} 次有奖励`}</i></li>)}</ul>
   {start&&<button type="button" className="secondary" onClick={start}>选个目标，让灵宠带路</button>}
   <p className="pw-note">采集点和小游戏次数每天马德里时间零点换新（还有 {dur(st.resetAt-now)}）。</p>
  </>;
@@ -513,17 +516,17 @@ function MarkCard({st,id,ev}:{st:WorldStatus;id:string;ev?:WorldEvent}){
 
 /** 地图：没去过的地方是灰的，只记在这台设备上（场景写进 localStorage，这里读出来画） */
 function WorldMap({st,actor,at,guide,openGuide}:{st:WorldStatus;actor:string;at:{x:number;y:number}|null;guide:Guide|null;openGuide?:()=>void}){
- const [fog]=useState(()=>{try{const raw=atob(localStorage.getItem('yulin-world-fog-2:'+actor)??'');return raw.length===mapSize.w*mapSize.h/8?raw:''}catch{return ''}});
+ const [fog]=useState(()=>{try{const raw=atob(localStorage.getItem('yulin-world-fog-3:'+actor)??'');return raw.length===mapSize.w*mapSize.h/8?raw:''}catch{return ''}});
  const seenAt=(x:number,y:number)=>{const i=y*mapSize.w+x;return !!fog&&(fog.charCodeAt(i>>3)>>(i&7)&1)===1};
  const grey:ReactNode[]=[];
  for(let y=0;y<mapSize.h;y++)for(let x=0;x<mapSize.w;){if(seenAt(x,y)){x++;continue}let e=x;while(e<mapSize.w&&!seenAt(e,y))e++;grey.push(<rect key={x+'-'+y} x={x} y={y} width={e-x} height={1.02}/>);x=e}
- const tint:Record<ZoneId,string>={village:'#d3c5a0',farm:'#a9c07c',spring:'#8fcfc0',bamboo:'#7fae76',flower:'#e6c3d8',cave:'#8f8c86',mist:'#aebcc2',creek:'#9fd0b8',peak:'#d6d3c2',ruins:'#c2b894',grove:'#6fb08c'};
+ const tint:Record<ZoneId,string>={village:'#d3c5a0',farm:'#a9c07c',spring:'#8fcfc0',bamboo:'#7fae76',flower:'#e6c3d8',cave:'#8f8c86',mist:'#aebcc2',creek:'#9fd0b8',peak:'#d6d3c2',ruins:'#c2b894',grove:'#6fb08c',maple:'#e0a37c',lake:'#9fd6dc',frost:'#e6eef4'};
  return <>
-  <svg className="pw-map" viewBox={`0 0 ${mapSize.w} ${mapSize.h}`} role="img" aria-label="灵兽世界地图">
+  <svg className="pw-map" viewBox={`0 0 ${mapSize.w} ${mapSize.h}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label="灵兽世界地图">
    <rect width={mapSize.w} height={mapSize.h} fill="#6b9764"/>
    {ways.map((w,i)=>(!w.need||st.zones.includes(w.need))&&<rect key={'w'+i} x={w.x0} y={w.y0} width={w.x1-w.x0} height={w.y1-w.y0} fill="#cdbf98"/>)}
    {zoneIds.map(z=><rect key={z} x={zones[z].x0} y={zones[z].y0} width={zones[z].x1-zones[z].x0} height={zones[z].y1-zones[z].y0} rx={1} fill={tint[z]}/>)}
-   <path d="M71 7 L75.6 10 L81.5 12.5 L87.5 12.8 L93 14.8" stroke="#7fd0e0" strokeWidth={1.1} fill="none" strokeLinecap="round"/><circle cx={71} cy={7} r={2.2} fill="#7fd0e0"/><circle cx={32} cy={5.6} r={2.6} fill="#7fd0e0"/>
+   <path d="M71 7 L75.6 10 L81.5 12.5 L87.5 12.8 L93 14.8" stroke="#7fd0e0" strokeWidth={1.1} fill="none" strokeLinecap="round"/><circle cx={71} cy={7} r={2.2} fill="#7fd0e0"/><circle cx={32} cy={5.6} r={2.6} fill="#7fd0e0"/><ellipse cx={49} cy={70.8} rx={8.4} ry={4.4} fill="#7fd0e0"/>
    {plotSpots.slice(0,st.plots.length).map((p,i)=><rect key={i} x={p.x-.8} y={p.y-.9} width={1.6} height={1.8} fill={st.plots[i]?'#4f8f55':'#6e5236'}/>)}
    {marks.filter(m=>st.marks.includes(m.id)).map(m=><circle key={m.id} cx={m.x} cy={m.y} r={.6} fill="#d9a63c"/>)}
    {st.forage.filter(f=>!f.taken).map(f=><circle key={f.id} cx={f.x} cy={f.y} r={.55} fill="#2fd0a0" stroke="#fff" strokeWidth={.15}/>)}
@@ -541,7 +544,7 @@ function WorldMap({st,actor,at,guide,openGuide}:{st:WorldStatus;actor:string;at:
  </>;
 }
 
-function Rules({rules}:{rules:WorldRules}){
+function Rules({rules,rare}:{rules:WorldRules;rare?:WorldStatus['rare']}){
  return <div className="pw-rules">
   <h3>灵宠引路</h3>
   <p>在地图上选目标，跟随金色指引走，找到目标后按互动。七彩蝶粉可在背包开启蝶光伴行，只改变外观。</p>
@@ -569,7 +572,8 @@ function Rules({rules}:{rules:WorldRules}){
   <h3>小游戏</h3>
   <ul>{gameIds.map(g=><li key={g}><b>{games[g].name}</b>（{zones[games[g].zone].name}）：{games[g].how}</li>)}
    <li>古洞挖宝有三种洞：{digLevelIds.map(id=>`${digLevels[id].name} ${digLevels[id].cols}×${digLevels[id].rows}、${digLevels[id].traps} 处塌方`).join('；')}。洞越深奖励越好，最高档要在深洞或秘洞里才拿得到。</li>
-   <li>每个小游戏每天前 {rules.gamesPerDay} 次有奖励，正式局未达第一档也会扣一次。练习不扣次数，不上传成绩。满出的奖品会暂存到背包，每种游戏可暂存一份，领取后再打正式局。</li></ul>
+   <li>每个小游戏每天前 {rules.gamesPerDay} 次有奖励，正式局未达第一档也会扣一次。练习不扣次数，不上传成绩。满出的奖品会暂存到背包，每种游戏可暂存一份，领取后再打正式局。</li>
+   <li>稀有的东西每周从小游戏和采集点最多拿这么多（马德里时间周一零点重置）：{rareKeys.map(k=>`${itemName(k)} ${rare?.[k]??0}/${rareCaps[k].cap}`).join('、')}。到了上限，再抽到的会换成普通的{rareKeys.map(k=>itemName(rareCaps[k].instead)).filter((v,i,a)=>a.indexOf(v)===i).join('、')}。地标的一次性奖励不算在里面。</li></ul>
   <h3>探索</h3>
   <ul><li>一共 {marks.length} 处地标，第一次找到有一次性奖励，记进背包里的「探索图录」；全部找到得称号「{explorerTitle}」（只是名字）。</li>
    <li>古洞要先在竹林深处找到洞口；雾谷要一张雾谷路引（古洞里能找到，灵泉垂钓和古洞挖宝的最高档也有小机会）。</li>
@@ -603,7 +607,7 @@ function Intro({onClose}:{onClose:()=>void}){
  const pages=[
   {title:'灵兽世界',text:'一片横屏的小山谷。左下摇杆走路，也可以点地面走过去；走到东西旁边，右下「互动」会亮起来。你带着的灵宠一路跟着你。'},
   {title:'灵田和炼丹',text:'东边是自家灵田：在灵宠村的杂货铺买种子，种下按真实时间长，熟了来收。灵田果喂给灵宠加亲密，药草拿去炼丹房炼成丹药。世界里的东西不能卖成灵兽币。'},
-  {title:'小游戏和探索',text:'灵泉垂钓、竹林采药、花海捕灵蝶、古洞挖宝，每天前几次有奖励。没去过的地方是灰的，走过就亮；每个地方都藏着地标，每天还有一批采集点。'},
+  {title:'小游戏和探索',text:'灵泉垂钓、竹林采药、花海捕灵蝶、古洞挖宝、镜湖踏波、雪岭观星，每个每天前几次有奖励，也可以先练一局。没去过的地方是灰的，走过就亮；每个地方都藏着地标，每天还有一批采集点。'},
  ],[at,setAt]=useState(0),p=pages[at],last=at===pages.length-1;
  return <div className="pw-back pw-intro" role="dialog" aria-modal="true" aria-label="灵兽世界引导">
   <div className="pw-card">

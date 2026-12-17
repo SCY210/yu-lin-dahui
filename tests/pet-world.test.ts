@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bagCap,cropIds,crops,decos,defaultWorldRules,digLevelIds,digLevels,forageOf,fruitAffinity,gameIds,games,mapSize,marks,pillIds,pills,plotSpots,plotsMax,plotsStart,sellSeeds,sites,tierOf,worldAction,worldOnly,ways,worldRulesInput,zoneAt,zones,type WorldRecord,type WorldStatus} from '../lib/domain/pet-world';
+import {bagCap,rareCaps,rareKeys,cropIds,crops,decos,defaultWorldRules,digLevelIds,digLevels,forageOf,fruitAffinity,gameIds,games,mapSize,marks,pillIds,pills,plotSpots,plotsMax,plotsStart,sellSeeds,sites,tierOf,worldAction,worldOnly,ways,worldRulesInput,zoneAt,zones,type WorldRecord,type WorldStatus} from '../lib/domain/pet-world';
 import {batchLimit,feedLimit,worldGuide} from '../lib/domain/world-guide';
 import {currentWorld,freshWorld,worldForage,worldClaim,worldGame,worldHarvest,worldMark,worldPlace,worldPlant,worldWater} from '../lib/domain/pet-world-play';
 import {seededRandom} from '../lib/domain/pet-battle-rules';
@@ -31,26 +31,27 @@ test('灵兽世界 crops: fruit of the pet\'s own element is worth 1.5×, 同心
  assert.equal(crops.zhuyan.grow,4*hour);assert.equal(crops.tongxin.grow,24*hour);assert.equal(crops.yuehua.grow,12*hour);
 });
 
-test('灵兽世界 map: eleven places, every site, plot and landmark stands inside its place',()=>{
- assert.equal(Object.keys(zones).length,11);assert.deepEqual(Object.entries(zones).filter(([,z])=>z.locked).map(([k])=>k).sort(),['cave','mist']);
+test('灵兽世界 map: fourteen places, every site, plot and landmark stands inside its place',()=>{
+ assert.equal(Object.keys(zones).length,14);assert.deepEqual(Object.entries(zones).filter(([,z])=>z.locked).map(([k])=>k).sort(),['cave','mist']);
  for(const [id,s] of Object.entries(sites))assert.equal(zoneAt(s.x,s.y),s.zone,'site '+id);
  assert.equal(plotSpots.length,plotsMax);for(const p of plotSpots)assert.equal(zoneAt(p.x,p.y),'farm');
- assert.deepEqual(mapSize,{w:96,h:60});assert.equal(marks.length,26);for(const m of marks){assert.equal(zoneAt(m.x,m.y),m.zone,'mark '+m.id);assert.ok(m.x>0&&m.x<mapSize.w&&m.y>0&&m.y<mapSize.h)}
- assert.equal(new Set(marks.map(m=>m.id)).size,26);
+ assert.deepEqual(mapSize,{w:96,h:80});assert.equal(marks.length,33);for(const m of marks){assert.equal(zoneAt(m.x,m.y),m.zone,'mark '+m.id);assert.ok(m.x>0&&m.x<mapSize.w&&m.y>0&&m.y<mapSize.h)}
+ assert.equal(new Set(marks.map(m=>m.id)).size,33);
  for(const z of Object.keys(zones)){const n=marks.filter(m=>m.zone===z).length;assert.ok(n>=2&&n<=4,z+' has two to four landmarks')}
  // zones do not overlap and every way between them touches two of them (or one and the open ground of a gap)
  const ids=Object.keys(zones) as (keyof typeof zones)[];
  for(const a of ids)for(const b of ids)if(a<b){const p=zones[a],q=zones[b];assert.ok(p.x1<=q.x0||q.x1<=p.x0||p.y1<=q.y0||q.y1<=p.y0,a+' and '+b+' do not overlap')}
- assert.equal(ways.length,14);
+ assert.equal(ways.length,19);
  for(const w of ways){const touch=ids.filter(z=>{const q=zones[z];return w.x0<=q.x1&&w.x1>=q.x0&&w.y0<=q.y1&&w.y1>=q.y0});assert.equal(touch.length,2,'a way joins two places: '+JSON.stringify(w))}
  assert.deepEqual(marks.filter(m=>m.unlock).map(m=>[m.zone,m.unlock]),[['bamboo','cave'],['cave','mist']]);
  for(const d of Object.values(decos))assert.equal(zoneAt(d.x,d.y),'farm');
 });
 
-test('灵兽世界 forage: twelve spots a day, the same for one member all day, new the next day, two in 雾谷',()=>{
+test('灵兽世界 forage: sixteen spots a day, the same for one member all day, new the next day, two in 雾谷',()=>{
  const a=forageOf('2035-03-25','p1');
- assert.equal(a.length,12);assert.deepEqual(a,forageOf('2035-03-25','p1'));
- for(const z of ['creek','peak','ruins','grove'])assert.equal(a.filter(f=>f.zone===z).length,1,'one in '+z);
+ assert.equal(a.length,16);assert.deepEqual(a,forageOf('2035-03-25','p1'));
+ for(const z of ['creek','peak','ruins','grove','lake','frost'])assert.equal(a.filter(f=>f.zone===z).length,1,'one in '+z);
+ assert.equal(a.filter(f=>f.zone==='maple').length,2);
  for(const f of a)assert.equal(zoneAt(f.x,f.y),f.zone,'forage point '+f.id+' lies in its place');
  assert.notDeepEqual(a.map(f=>[f.x,f.y]),forageOf('2035-03-26','p1').map(f=>[f.x,f.y]));
  assert.equal(a.filter(f=>f.zone==='mist').length,2);
@@ -101,7 +102,7 @@ test('灵兽世界 landmarks: one reward each, the cave mouth opens 古洞, the 
  assert.throws(()=>worldMark(rec,marks.find(m=>m.zone==='mist')!.id,'d',t0),/雾谷路引/);
  ({rec,ev}=worldMark(rec,cart.id,'e',t0));assert.equal(ev.unlocked,'mist');
  let n=0;for(const m of marks)if(!rec.marks.includes(m.id)){({rec,ev}=worldMark(rec,m.id,'m'+n++,t0))}
- assert.equal(rec.marks.length,26);assert.match(ev.text,/山海行者/);
+ assert.equal(rec.marks.length,33);assert.match(ev.text,/山海行者/);
  for(const m of marks)for(const k of Object.keys(m.gain??{}))assert.ok(k in crops||k.startsWith('s:')||['fish','goldfish','dust','rainbow','stone','iron'].includes(k),'landmarks give items, never coins');
 });
 
@@ -129,6 +130,51 @@ test('灵兽世界 minigames: scores out of range, impossible times and back-to-
   for(const k of Object.keys(out.ev.gains??{}))assert.ok(['stone','iron','s:yuehua'].includes(k),k)}
  assert.ok(passes>rounds*.06&&passes<rounds*.12,'pass about 9% in 深洞: '+passes);assert.ok(rare>rounds*.17&&rare<rounds*.28,'月华草 seed about 22% in 深洞: '+rare);
  for(let i=0;i<300;i++){const out=worldGame({...freshWorld(),zones:['cave','mist']},defaultWorldRules,'dig',12,10000,'y'+i,t0,rr,'deep');assert.equal(out.ev.unlocked,undefined);assert.deepEqual(out.rec.zones,['cave','mist'])}
+});
+
+test('灵兽世界 踏波 and 观星: the score must fit the time played, prizes are common things with a small rare chance, never coins',()=>{
+ const r=seededRandom(21);let rec=freshWorld(),ev;
+ assert.equal(sites.hop.game,'hop');assert.equal(sites.star.game,'star');assert.equal(games.hop.zone,'lake');assert.equal(games.star.zone,'frost');
+ for(const g of ['hop','star'] as const){
+  const i=games[g];assert.ok(i.perScoreMs&&i.perScoreMs>=200,'every point takes time');
+  assert.throws(()=>worldGame(rec,defaultWorldRules,g,i.max+1,600000,'a',t0,r),/成绩不对/);
+  assert.throws(()=>worldGame(rec,defaultWorldRules,g,1,i.minMs-1,'a',t0,r),/成绩不对/);
+  assert.throws(()=>worldGame(rec,defaultWorldRules,g,i.max,i.max*i.perScoreMs!-1,'a',t0,r),/成绩不对/,'a score that fast cannot be played');
+  assert.equal(worldAction.safeParse({action:'game',game:g,score:i.tiers[0],ms:i.minMs,requestId:crypto.randomUUID()}).success,true);
+ }
+ ({rec,ev}=worldGame(rec,defaultWorldRules,'hop',games.hop.tiers[2],30000,'h1',t0,()=>.99));
+ assert.equal(ev.tier,3);assert.deepEqual(ev.gains,{'s:bibo':3,fish:1});
+ ({rec,ev}=worldGame(rec,defaultWorldRules,'star',games.star.tiers[0],30000,'s1',t0,()=>.99));
+ assert.equal(ev.tier,1);assert.deepEqual(ev.gains,{wudao:1});
+ ({rec,ev}=worldGame(rec,defaultWorldRules,'star',games.star.tiers[2],30000,'s2',t0+60000,()=>.99));
+ assert.deepEqual(ev.gains,{wudao:2,dust:1});
+ // over many top rounds the rare seed stays rare, and nothing but bag items comes out
+ let seeds=0;const rr=seededRandom(22);
+ for(let i=0;i<2000;i++){const g=i%2?'hop':'star',out=worldGame(freshWorld(),defaultWorldRules,g,games[g].tiers[2],60000,'x'+i,t0,rr);
+  for(const k of Object.keys(out.ev.gains??{}))assert.ok(['s:bibo','fish','wudao','dust','s:tongxin','s:yuehua'].includes(k),k);
+  if(out.ev.gains?.['s:tongxin']||out.ev.gains?.['s:yuehua'])seeds++}
+ assert.ok(seeds>120&&seeds<320,'about one top round in nine: '+seeds);
+});
+
+test('灵兽世界 rare things have a weekly ceiling: past it the common thing comes instead, and a new week starts the count again',()=>{
+ assert.deepEqual([...rareKeys].sort(),['goldfish','iron','rainbow','s:tongxin','s:yuehua']);
+ for(const k of rareKeys){assert.ok(rareCaps[k].cap>=4&&rareCaps[k].cap<=7);assert.ok(!rareKeys.includes(rareCaps[k].instead as never),'what comes instead is never rare')}
+ // 秘洞 with every roll a hit: 玄铁 and 月华草种子 each round until the week's ceiling, then 灵石 and 还魂草
+ let rec:WorldRecord={...freshWorld(),zones:['cave','mist']},ev;const d=digLevels.secret;
+ let turn=0;const round=(i:number,day:string,week=7)=>{rec=currentWorld(rec,{day,week});({rec,ev}=worldGame(rec,defaultWorldRules,'dig',d.gems+d.bonus,d.winMs,'r'+day+i,t0+(turn++)*60000,()=>0,'secret'))};
+ for(let i=0;i<5;i++)round(i,'2035-03-26');
+ assert.deepEqual(rec.rare,{week:7,n:{iron:5,'s:yuehua':5,'s:tongxin':4}});assert.equal(rec.bag.iron,5);assert.equal(rec.bag['s:tongxin'],4);assert.equal(rec.bag.wudao,1,'the fifth 同心果 seed came as 悟道花');
+ for(let i=0;i<5;i++)round(i,'2035-03-27');
+ assert.equal(rec.bag.iron,rareCaps.iron.cap);assert.equal(rec.bag['s:yuehua'],rareCaps['s:yuehua'].cap);assert.equal(rec.bag['s:tongxin'],rareCaps['s:tongxin'].cap);
+ assert.equal(rec.bag.stone,10*4+4,'four rounds past the ceiling gave 灵石 instead of 玄铁');assert.equal(rec.bag.huanhun,4);assert.equal(rec.bag.wudao,6);
+ assert.equal(ev!.gains?.iron,undefined);assert.equal(ev!.rewarded,true);
+ // forage draws from the same weekly count
+ const day='2035-03-28',spot=forageOf(day,'p1').find(f=>f.zone==='mist')!;
+ rec=currentWorld(rec,{day,week:7});({rec,ev}=worldForage(rec,'p1',spot.id,'f1',{day,now:t0},()=>0));
+ assert.equal(rec.bag['s:yuehua'],rareCaps['s:yuehua'].cap,'no rare seed from 雾谷 either');assert.equal(rec.bag['s:tongxin'],rareCaps['s:tongxin'].cap);assert.ok(ev!.gains&&!('s:yuehua' in ev!.gains)&&!('s:tongxin' in ev!.gains));
+ // a new week: the count is gone, the bag stays
+ rec=currentWorld(rec,{day:'2035-04-02',week:8});assert.equal(rec.rare,undefined);assert.equal(rec.bag.iron,rareCaps.iron.cap);
+ round(0,'2035-04-02',8);assert.equal(rec.bag.iron,rareCaps.iron.cap+1);assert.deepEqual(rec.rare,{week:8,n:{iron:1,'s:yuehua':1,'s:tongxin':1}});
 });
 
 test('灵兽世界 decorations: only what was bought can be placed or put away',()=>{
@@ -253,7 +299,7 @@ test('超出背包上限的游戏奖励保留原物，部分领取、跨日和�
 
 function stateForGuide():WorldStatus{
  return {day:'2035-03-25',now:t0,resetAt:t0+12*hour,weekResetAt:t0+48*hour,balance:500,rules:defaultWorldRules,
-  plots:[null,null],bag:{wudao:1,dust:1},forage:[],zones:[],marks:[],games:{fish:0,bug:0,herb:0,dig:0},brewed:{heal:0,revive:0,wisdom:0,regen:0,raid:0},
+  plots:[null,null],bag:{wudao:1,dust:1},forage:[],zones:[],marks:[],games:{fish:0,bug:0,herb:0,dig:0,hop:0,star:0},brewed:{heal:0,revive:0,wisdom:0,regen:0,raid:0},
   potions:{raid:0,regen:0,heal:0,revive:0,wisdom:0,healMax:20,wisdomMax:60,regenUntil:0,raidUntil:0},
   pets:[{id:'p',kind:'fire',name:'火',stage:'baby',level:24,capped:false,fed:2,elements:['火'],remaining:13}],petId:'p',deco:{owned:[],placed:[]},log:[]};
 }

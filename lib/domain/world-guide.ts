@@ -55,7 +55,7 @@ function sow(s:WorldStatus,c:CropId):Guide|null{
 }
 function play(s:WorldStatus,g:GameId,detail:string):Guide{
  if(g==='dig'&&!s.zones.includes('cave'))return landmark('b3','先找竹林深处的洞口');
- return site(g,detail+' · 今日剩 '+Math.max(0,s.rules.gamesPerDay-s.games[g])+' 次');
+ return site(g,detail+' · 今日剩 '+Math.max(0,s.rules.gamesPerDay-(s.games[g]??0))+' 次');
 }
 export function worldGuide(s:WorldStatus,goal:Goal,now:number):Guide{
  if(goal==='explore'){
@@ -99,7 +99,7 @@ export function worldGuide(s:WorldStatus,goal:Goal,now:number):Guide{
    else{const seed=sow(s,c);if(seed)choices.push(seed)}
   }
   const game=sources[item];
-  if(game&&!s.parcels?.[game]&&s.games[game]<s.rules.gamesPerDay){
+  if(game&&!s.parcels?.[game]&&(s.games[game]??0)<s.rules.gamesPerDay){
    const rare=item==='iron'||item==='goldfish'||item==='yuehua';
    return play(s,game,shortage+(rare?'，高分有机会获得':''));
   }

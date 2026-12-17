@@ -58,7 +58,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;color:var(
 <script>
 (function () {
 'use strict';
-/* Kept light for phones: the ground is one mesh, every house is baked into one mesh, trees, bamboo, flowers, rocks and
+/* Kept light for phones (figures: a dozen meshes each, drawn only near the camera): the ground is one mesh, every house is baked into one mesh, trees, bamboo, flowers, rocks and
    grass are instanced in chunks that the frustum drops when out of view (they sway in the vertex shader), the three
    mountain ranges are one mesh each, lanterns and spirit lights are points, the fog fades what is far away, the pixel ratio is at most 1.5 (1.25 on
    touch screens), there are no shadow maps (only a blob under the figure and under the pet), and one pet model is loaded.
@@ -118,7 +118,7 @@ function addTo(out, geo, matrix, color, ao) {
   const g = geo.index ? geo.toNonIndexed() : geo.clone(); g.applyMatrix4(matrix);
   const p = g.attributes.position, n = g.attributes.normal;
   for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i), k = ao ? .72 + .28 * clamp(y / ao, 0, 1) : 1;   /* darker toward the ground, like soft shade */
+    const y = p.getY(i), k = ao ? .7 + .37 * clamp(y / ao, 0, 1) : 1;   /* darker toward the ground and a touch lighter at the top, like soft shade under an open sky */
     out.pos.push(p.getX(i), y, p.getZ(i)); out.nor.push(n.getX(i), n.getY(i), n.getZ(i)); out.col.push(color.r * k, color.g * k, color.b * k);
   }
   g.dispose();
@@ -215,7 +215,9 @@ const nowMs = () => Date.now() + offset;
 let corridors = [{ x0: 41, y0: 17, x1: 43, y1: 23 }, { x0: 30, y0: 11, x1: 34, y1: 12.5 }, { x0: 21, y0: 17, x1: 23, y1: 23 }, { x0: 30, y0: 27.5, x1: 34, y1: 29.5 }, { x0: 20, y0: 29.6, x1: 23, y1: 31 },
   { x0: 6.5, y0: 10, x1: 9.5, y1: 11.5, need: 'cave' }, { x0: 51, y0: 11, x1: 54, y1: 12.5, need: 'mist' },
   /* the ways to the outer valley (index 7 on): farm to 溪谷, 溪谷 to 观云台, 观云台 to 古战场, 花海 to 古战场, 花海 to 灵树林, 竹林 to 灵树林, 灵树林 to 古战场 */
-  { x0: 61, y0: 16, x1: 64, y1: 20 }, { x0: 77, y0: 21.5, x1: 81, y1: 24.5 }, { x0: 77, y0: 40, x1: 81, y1: 43 }, { x0: 53, y0: 38.5, x1: 57, y1: 43 }, { x0: 30, y0: 38.5, x1: 34, y1: 43 }, { x0: 10, y0: 39.5, x1: 14, y1: 43 }, { x0: 43, y0: 48, x1: 47, y1: 52 }];
+  { x0: 61, y0: 16, x1: 64, y1: 20 }, { x0: 77, y0: 21.5, x1: 81, y1: 24.5 }, { x0: 77, y0: 40, x1: 81, y1: 43 }, { x0: 53, y0: 38.5, x1: 57, y1: 43 }, { x0: 30, y0: 38.5, x1: 34, y1: 43 }, { x0: 10, y0: 39.5, x1: 14, y1: 43 }, { x0: 43, y0: 48, x1: 47, y1: 52 },
+  /* the southern row (index 14 on): 灵树林 to 丹枫林, 古战场 to 镜湖, 古战场 to 雪岭, 丹枫林 to 镜湖, 镜湖 to 雪岭 */
+  { x0: 16, y0: 57.5, x1: 20, y1: 61 }, { x0: 53, y0: 57.5, x1: 57, y1: 61 }, { x0: 78, y0: 57.5, x1: 82, y1: 61 }, { x0: 32, y0: 67, x1: 35, y1: 71 }, { x0: 63, y0: 67, x1: 66, y1: 71 }];
 const gates = { cave: { x: 8, z: 10.8, text: '洞口被石头堵着：先在竹林深处找到「幽洞洞口」。' }, mist: { x: 52.5, z: 11.8, text: '雾太浓走不进去：要先拿到一张「雾谷路引」。' } };
 const inRect = (x, z, r, pad = 0) => x >= r.x0 + pad && x <= r.x1 - pad && z >= r.y0 + pad && z <= r.y1 - pad;
 const obstacles = [];   /* {x,z,r} */
@@ -233,7 +235,8 @@ function walkable(x, z) {
 const inAnyZone = (x, z, pad) => { for (const id in map.zones) if (inRect(x, z, map.zones[id], pad)) return id; for (const c of corridors) if (inRect(x, z, c, pad)) return 'path'; return null; };
 
 /* ---------- the ground: one mesh, coloured by place ---------- */
-const GROUND = { village: 0xc2b083, farm: 0x93ad66, spring: 0x86b592, bamboo: 0x6c9c64, flower: 0xa3bf78, cave: 0x7d7a75, mist: 0x98a8ae, creek: 0x8cb88a, peak: 0xb9b6a2, ruins: 0xa59c80, grove: 0x5a966c, path: 0xc2b083, wild: 0x5d8a58 };
+const GROUND = { village: 0xc2b083, farm: 0x93ad66, spring: 0x86b592, bamboo: 0x6c9c64, flower: 0xa3bf78, cave: 0x7d7a75, mist: 0x98a8ae, creek: 0x8cb88a, peak: 0xb9b6a2, ruins: 0xa59c80, grove: 0x5a966c, maple: 0xb39a66, lake: 0x8fc092, frost: 0xe6eef2, path: 0xc2b083, wild: 0x5d8a58 };
+const LAKE = { x: 49, z: 70.8, rx: 8.4, rz: 4.4 };   /* the water of 镜湖 */
 /* how far a spot lies outside the map, and how high the hills stand there */
 const outside = (x, z) => Math.max(0, Math.max(-x, x - map.w, -z, z - map.h));
 const hillAt = (x, z) => { const e = outside(x, z), k = clamp((e - 1) / 12, 0, 1); return e < 1 ? 0 : Math.min(2.2, (e - 1) * .2) + k * (1.5 + Math.sin(x * .33) * 1.1 + Math.sin(z * .29 + 1.3) * 1.1 + Math.sin((x + z) * .17) * .9); };
@@ -250,6 +253,11 @@ function buildGround() {
     if (zn === 'grove') c.lerp(c2.set(0x4c8a78), (Math.sin(x * .45) * Math.sin(z * .5 + 2) + 1) * .3);
     if (zn === 'creek') c.lerp(c2.set(0x74b0a0), clamp(1.5 - Math.hypot(x - 71, z - 7) / 4, 0, .7));
     if (zn === 'spring') c.lerp(c2.set(0x6fae9a), clamp(1.6 - Math.hypot(x - 32, z - 5.6) / 4, 0, .8));
+    if (zn === 'maple') c.lerp(c2.set(0xc9713e), (Math.sin(x * .8 + 1) * Math.sin(z * .7) + 1) * .26).lerp(c2.set(0xd9a04a), clamp(Math.sin(x * 1.7 - z * 1.3) * .3, 0, .3));
+    if (zn === 'frost') c.lerp(c2.set(0xc9dbe8), (Math.sin(x * .6) * Math.sin(z * .8 + 1) + 1) * .22);
+    if (zn === 'lake') { const d = Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz); c.lerp(c2.set(0xd8cfa2), clamp(2.3 - d * 1.6, 0, .75)); }
+    /* the edge of a place fades into the wild grass instead of ending in a line */
+    if (zn && zn !== 'path') { const zr = map.zones[zn], d = Math.min(x - zr.x0, zr.x1 - x, z - zr.y0, zr.y1 - z); c.lerp(c2.set(zn === 'frost' ? 0xbfd2c8 : zn === 'cave' ? 0x6f7a68 : GROUND.wild), clamp(.55 - d / 2.2, 0, .55)); }
     if (!zn) {
       const e = outside(x, z), h = hillAt(x, z); p.setY(i, h);
       c.lerp(c2.set(0x4c7a52), clamp(e / 9, 0, 1)).lerp(c2.set(0x7fa46a), clamp((Math.sin(x * .21 + 2) + Math.sin(z * .26)) * .22 + .12, 0, .5)).lerp(c2.set(0x8fa58c), clamp((e - 22) / 18, 0, .6));
@@ -337,6 +345,7 @@ function buildScenery() {
   for (const s of map.plots) keep.push({ x: s.x, z: s.y, r: 1.9 });
   for (const id in map.decos) keep.push({ x: map.decos[id].x, z: map.decos[id].y, r: 2.3 });
   for (const c of corridors) keep.push({ x: (c.x0 + c.x1) / 2, z: (c.y0 + c.y1) / 2, r: 2.8 });
+  for (const d of FOLK) keep.push({ x: d.x, z: d.z, r: 1.3 });
   keep.push({ x: 32, z: 5.6, r: 4.3 }, { x: gates.cave.x, z: gates.cave.z, r: 2.6 }, { x: gates.mist.x, z: gates.mist.z, r: 2.6 });
   const edgeIn = (z, x, y) => Math.min(x - z.x0, z.x1 - x, y - z.y0, z.y1 - y);   /* how far inside a zone a spot is: scenery keeps to the edges, the middle stays open */
   const Z = map.zones, inZone = (id, pad) => { const z = Z[id]; return [rnd(z.x0 + pad, z.x1 - pad), rnd(z.y0 + pad, z.y1 - pad)]; };
@@ -347,20 +356,22 @@ function buildScenery() {
   const GREENS = [0xffffff, 0xe6f0d8, 0xd2e8c8, 0xf4f0c8, 0xc8e0c0], WARM = [0xffffff, 0xeef4c4, 0xf6e2a4, 0xdcf0d0, 0xffd6a8];
 
   /* ----- the wild round the valley: belts of pine and broadleaf, bushes and boulders, thick near the edge ----- */
-  const pineGeo = proto([[Cy(.1, .15, .8, 5), 0x6b4a32, 0, .4, 0], [Co(.85, 1.3, 6), 0x3a664a, 0, 1.3, 0], [Co(.64, 1.1, 6), 0x47764f, 0, 2.0, 0], [Co(.4, .95, 6), 0x578858, 0, 2.7, 0]], 2.4);
-  const leafyGeo = proto([[Cy(.12, .2, 1.1, 5), 0x6b4a32, 0, .55, 0], [Ic(.9), 0x5a9652, 0, 1.75, 0], [Ic(.62), 0x71ab5c, .55, 1.4, .2], [Ic(.58), 0x4c874a, -.5, 1.35, -.25], [Ic(.45), 0x7db866, .1, 2.35, .1]], 2.2);
-  const bushGeo = proto([[Ic(.45), 0x4f8a4c, 0, .3, 0], [Ic(.32), 0x6aa35f, .32, .24, .1], [Ic(.26), 0x5a964f, -.28, .2, -.12]], .6);
-  const rockGeo = proto([[Do(.6), 0x8c8a80, 0, .3, 0], [Do(.36), 0x9c9a8e, .46, .18, .2]], .7);
+  const Sk = (r, h, s) => new THREE.ConeGeometry(r, h, s, 1, true), Tr = (a, b, h, s) => new THREE.CylinderGeometry(a, b, h, s, 1, true);   /* skirts and trunks without the faces nobody sees */
+  /* a pine in five skirts, each turned a little and paler than the one below; a broadleaf with a flared trunk, a side branch and a crown of six clumps */
+  const pineGeo = proto([[Tr(.08, .17, .95, 6), 0x6b4a32, 0, .47, 0], [Sk(.98, 1, 7), 0x315c47, 0, 1.15, 0], [Sk(.82, .95, 7), 0x3b694c, 0, 1.68, 0, 1, 1, 1, 0, .45, 0], [Sk(.64, .9, 7), 0x477852, 0, 2.2, 0, 1, 1, 1, 0, .9, 0], [Sk(.46, .82, 7), 0x558858, 0, 2.72, 0, 1, 1, 1, 0, 1.35, 0], [Sk(.26, .62, 6), 0x689a62, 0, 3.22, 0]], 2.7);
+  const leafyGeo = proto([[Tr(.1, .25, 1.2, 6), 0x6b4a32, 0, .6, 0], [Tr(.04, .08, .7, 4), 0x5f4230, .3, 1.22, .05, 1, 1, 1, 0, 0, -.75], [Ic(.95), 0x4f8c4c, 0, 1.85, 0, 1, .82, 1], [Ic(.66), 0x66a257, .62, 1.5, .25, 1, .85, 1], [Ic(.6), 0x457f48, -.58, 1.45, -.3, 1, .85, 1], [Ic(.56), 0x7db866, .12, 2.42, .12, 1, .8, 1], [Ic(.4), 0x8cc470, -.36, 2.2, .46]], 2.5);
+  const bushGeo = proto([[Ic(.45), 0x4a8448, 0, .3, 0, 1, .85, 1], [Ic(.32), 0x66a05c, .32, .24, .1], [Ic(.26), 0x568f4c, -.28, .2, -.12], [Ic(.2), 0x7eb86a, .05, .52, .08]], .7);
+  const rockGeo = proto([[Do(.6), 0x86847a, 0, .3, 0, 1, .85, 1], [Do(.36), 0x9c9a8e, .46, .18, .2], [Do(.22), 0x77756c, -.42, .12, .3], [Ic(.36), 0x7c9c68, -.04, .56, -.02, 1, .28, 1]], .8);
   const pines = [], leafy = [], bushes = [], rocks = [];
-  for (let i = 0; i < 11000; i++) {
+  for (let i = 0; i < 13500; i++) {
     const x = rnd(-34, map.w + 34), z = rnd(-36, map.h + 12); if (inAnyZone(x, z, -1.2) || (x > 40.6 && x < 43.4 && z > 8 && z < 17.2)) continue;
     const e = outside(x, z), inner = e < 1;   /* between the places, or out past the edge */
     if (rnd() > (inner ? .28 : e < 14 ? .78 : e < 26 ? .42 : .2)) continue;
     const k = rnd(), far = 1 + clamp(e / 30, 0, .5), spot = { x, z, y: hillAt(x, z), s: rnd(.8, 1.5) * far, ry: rnd(0, 6), h: rnd(.9, 1.4) };
-    if (k < .5 && pines.length < 1150) pines.push({ ...spot, c: GREENS[i % 5] });
-    else if (k < .82 && leafy.length < 760) leafy.push({ ...spot, s: spot.s * 1.05, c: WARM[i % 5] });
-    else if (k < .95 && bushes.length < 520) bushes.push({ ...spot, s: rnd(.8, 1.6), h: 1, c: GREENS[i % 5] });
-    else if (rocks.length < 260) rocks.push({ ...spot, s: rnd(.6, 1.8), h: rnd(.8, 1.6) });
+    if (k < .5 && pines.length < 1350) pines.push({ ...spot, c: GREENS[i % 5] });
+    else if (k < .82 && leafy.length < 900) leafy.push({ ...spot, s: spot.s * 1.05, c: WARM[i % 5] });
+    else if (k < .95 && bushes.length < 600) bushes.push({ ...spot, s: rnd(.8, 1.6), h: 1, c: GREENS[i % 5] });
+    else if (rocks.length < 300) rocks.push({ ...spot, s: rnd(.6, 1.8), h: rnd(.8, 1.6) });
   }
 
   /* ----- 灵宠村: paved ways, trees and bushes round the square, lantern posts, barrels and crates ----- */
@@ -559,11 +570,94 @@ function buildScenery() {
   const fireflies = lights(flies.map(s => s.slice(0, 3)), 0xe6ff9a, .42, .9), fa = fireflies.geometry.attributes.position;
   ticks.push(t => { for (let i = 0; i < flies.length; i++) { const s = flies[i]; fa.setXYZ(i, s[0] + Math.sin(t * s[4] * .5 + s[3]) * 1.8, s[1] + Math.sin(t * s[4] * 1.3 + s[3] * 2) * .5, s[2] + Math.cos(t * s[4] * .4 + s[3]) * 1.8); } fa.needsUpdate = true; fireflies.material.opacity = .6 + .3 * Math.sin(t * 2.4); });
 
+  /* ===== the southern row (the third round): 丹枫林, 镜湖, 雪岭. Open where one walks, thick at the rim, like the rest. ===== */
+  const zMaple = Z.maple, zLake = Z.lake, zFrost = Z.frost, pathLamps = [];
+  const lampAt = (x, z, cold) => { pathLamps.push({ x, z, s: 1, ry: 0 }); lampSpots.push([x, .9, z, cold ? 1 : 0]); };
+  const nearLane = (x, z, lanes, w) => lanes.some(([ax, az, bx, bz]) => { const dx = bx - ax, dz = bz - az, k = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(x - ax - dx * k, z - az - dz * k) < w; });
+  /* today's forage spots are not known here, so every place they can be is kept clear */
+  [[7, 64], [14.6, 75.4], [22, 71], [28.4, 74.6], [22.6, 63.2], [9.4, 66.2], [37, 63], [44.6, 62.6], [60.6, 75.4], [41, 76.4], [60, 68.6], [68.6, 74.6], [75, 63.2], [86, 64], [90.6, 68.4], [74, 75.6]].forEach(([x, z]) => keep.push({ x, z, r: 1.3 }));
+
+  /* ----- 丹枫林: red and gold maples thick at the rim and in a few clumps, a lane from the north way past the old furnace and on to the lake, leaf litter, a red gate ----- */
+  const mapleGeo = proto([[Tr(.11, .26, 1.3, 6), 0x5a3c2c, 0, .65, 0], [Tr(.05, .09, .8, 4), 0x5a3c2c, -.32, 1.3, .05, 1, 1, 1, 0, 0, .75], [Ic(.98), 0xd4502f, 0, 1.95, 0, 1, .8, 1], [Ic(.7), 0xe8843c, .66, 1.6, .2, 1, .82, 1], [Ic(.64), 0xc23c2a, -.62, 1.55, -.28, 1, .82, 1], [Ic(.58), 0xf0a848, .1, 2.5, .14, 1, .78, 1], [Ic(.42), 0xf6c25a, -.4, 2.28, .44]], 2.6);
+  const maples = [], litter = [], mBush = [], mLanes = [[18, zMaple.y0 - .4, 18, 69], [18, 69, zMaple.x1 + .4, 69], [18, 69, 13.6, 69]];
+  mLanes.forEach(([a, b, c, d], i) => pave(a, b, c, d, i < 2 ? 3 : 2));
+  [[16.4, 63.6], [19.6, 66.4], [22.4, 67.4], [27.4, 70.6], [14.8, 70.6]].forEach(([x, z]) => lampAt(x, z));
+  for (let i = 0; i < 320; i++) { const [x, z] = inZone('maple', .8), e = edgeIn(zMaple, x, z); if (!freeSpot(x, z, keep) || nearLane(x, z, mLanes, 2.1)) continue;
+    if ((e < 3 && i % 2 === 0 || i % 9 === 0) && freeSpot(x, z, maples.map(t => ({ x: t.x, z: t.z, r: 2.1 })))) { maples.push({ x, z, s: rnd(.95, 1.45), ry: rnd(0, 6), h: rnd(1, 1.3), c: [0xffffff, 0xffe6c8, 0xffd2d2, 0xfff0b8][i % 4] }); obstacles.push({ x, z, r: .44 }); }
+    else if (e < 3.4 && i % 4 === 1) mBush.push({ x, z, s: rnd(.6, 1), ry: rnd(0, 6), c: [0xffffff, 0xffe0c0, 0xfff0c0][i % 3] });
+    else if (i % 3 === 2 && litter.length < 70) litter.push({ x, z, s: rnd(.7, 1.5), ry: rnd(0, 6), c: [0xffffff, 0xffd8a0, 0xffb8a8][i % 3] });
+    else if (i % 7 === 3) rocks.push({ x, z, y: 0, s: rnd(.35, .7), ry: rnd(0, 6), h: 1, c: 0xf0e0d0 });
+    else vGrass.push({ x, z, s: rnd(.7, 1.2), ry: rnd(0, 6), c: [0xf0d890, 0xe8b870, 0xd8d8a0][i % 3] }); }
+  put(mapleGeo, maples, tree, 14);
+  put(proto([[Ic(.45), 0xc8642f, 0, .3, 0, 1, .85, 1], [Ic(.32), 0xe09a3c, .32, .24, .1], [Ic(.26), 0xb4482a, -.28, .2, -.12], [Ic(.2), 0xf0c050, .05, .52, .08]], .7), mBush, VC, 18);
+  put(proto([[Ic(.4), 0xd4602f, 0, .04, 0, 1, .14, 1], [Ic(.26), 0xe8a03c, .3, .035, .14, 1, .14, 1], [Ic(.2), 0xc23c2a, -.26, .035, -.2, 1, .14, 1]]), litter, VC, 16, 1.5);
+  { const g = G(), red = T(0xb5402f), dk = T(0x6a2a22);
+    [-1.5, 1.5].forEach(x => { g.add(cyl(.13, .16, 2.9, 8, red, x, 1.45, 0)); g.add(box(.42, .22, .42, M.stone, x, .11, 0)); const tip = box(.6, .16, .3, dk, x * 1.42, 3.1, 0); tip.rotation.z = x > 0 ? .38 : -.38; g.add(tip); });
+    g.add(box(4.1, .2, .3, dk, 0, 3, 0)); g.add(box(3.5, .16, .24, red, 0, 2.5, 0)); g.add(box(.56, .4, .1, T(0x23303a), 0, 2.75, .1)); g.add(box(.62, .05, .12, M.gold, 0, 2.97, .1));
+    bake(g, 3); fades(g, 18, 62.8, 2); g.position.set(18, 0, 62.8); scene.add(g); obstacles.push({ x: 16.5, z: 62.8, r: .3 }, { x: 19.5, z: 62.8, r: .3 }); }
+  const leafFall = []; for (let i = 0; i < 34; i++) leafFall.push([rnd(zMaple.x0, zMaple.x1), rnd(0, 3), rnd(zMaple.y0, zMaple.y1), rnd(0, 6), rnd(.22, .45)]);
+  driftingLights(leafFall, 0xe8703c, .34, .95, true);
+
+  /* ----- 镜湖: still water with pale shallows, lotus pads and blossoms, willows and reeds on the shore, lanes round the north side to the landing ----- */
+  const flatDisc = (r, seg, a0 = 0, len = Math.PI * 2) => { const g = new THREE.CircleGeometry(r, seg, a0, len); g.rotateX(-Math.PI / 2); return g; };
+  const waterMat = (c, e, o) => new THREE.MeshToonMaterial({ color: c, emissive: new THREE.Color(e), transparent: true, opacity: o, gradientMap: M.water.gradientMap });
+  const shallows = mesh(flatDisc(1, 44), waterMat(0xa8e4e0, 0x1c5a5a, .86), LAKE.x, .04, LAKE.z); shallows.scale.set(LAKE.rx, 1, LAKE.rz); shallows.renderOrder = 1; scene.add(shallows);
+  const deepW = mesh(flatDisc(1, 36), waterMat(0x6fc4d8, 0x164e62, .92), LAKE.x + .3, .05, LAKE.z + .1); deepW.scale.set(LAKE.rx * .8, 1, LAKE.rz * .76); deepW.renderOrder = 2; scene.add(deepW);
+  for (const k of [-1, -.5, 0, .5, 1]) { obstacles.push({ x: LAKE.x + k * (LAKE.rx - LAKE.rz), z: LAKE.z, r: LAKE.rz * .96 }); keep.push({ x: LAKE.x + k * (LAKE.rx - LAKE.rz), z: LAKE.z, r: LAKE.rz + 1 }); }
+  const lakePads = [], blooms = [];
+  for (let i = 0; i < 110 && lakePads.length < 46; i++) { const a = rnd(0, 6.28), r = Math.sqrt(rnd(.04, .86)), x = LAKE.x + Math.cos(a) * r * LAKE.rx, z = LAKE.z + Math.sin(a) * r * LAKE.rz; if (Math.abs(x - 49) < 1.4 && z < LAKE.z + 2.6) continue;
+    lakePads.push({ x, z, y: .07, s: rnd(.5, 1.1), ry: rnd(0, 6), c: [0xffffff, 0xd8f0c8, 0xc0e8d0][i % 3] }); if (i % 4 === 0) blooms.push({ x: x + .16, z: z - .1, y: .09, s: rnd(.7, 1.15), ry: rnd(0, 6), c: [0xffffff, 0xffd8e6, 0xfff2c8][i % 3] }); }
+  for (let i = 0; i < 5; i++) lakePads.push({ x: 49 + Math.sin(i * 1.9) * .45, z: 67.5 + i * 1.2, y: .075, s: 1.5, ry: i * 1.3, c: 0xe8ffd8 });   /* the pads one hops along, out from the landing */
+  put(proto([[flatDisc(.5, 9, .35, Math.PI * 2 - .7), 0x3f9a62, 0, 0, 0], [flatDisc(.36, 9, .35, Math.PI * 2 - .7), 0x5cb878, 0, .012, 0]]), lakePads, VC, 20, 2.5);
+  put(proto([[Co(.17, .16, 6), 0xffc0d8, 0, .08, 0, 1, 1, 1, Math.PI], [Co(.1, .24, 6), 0xff9cc0, 0, .16, 0], [Ic(.05), 0xffe08a, 0, .3, 0]]), blooms, VC, 20, 2.5);
+  const lLanes = [[55, zLake.y0 - .4, 55, 64], [55, 64, 50.8, 64.2], [47.2, 64.2, 41.6, 65], [41.6, 65, 39.4, 69], [39.4, 69, zLake.x0 - .4, 69], [55, 64, 57.6, 65.2], [57.6, 65.2, 58.8, 69], [58.8, 69, zLake.x1 + .4, 69]];
+  lLanes.forEach(([a, b, c, d], i) => pave(a, b, c, d, i === 0 || i === 4 || i === 7 ? 3 : 2));
+  [[53.4, 62.6], [47.4, 63], [42.4, 63.6], [38.2, 67], [60, 67.2]].forEach(([x, z]) => lampAt(x, z));
+  const willowGeo = proto([[Tr(.1, .25, 1.6, 6), 0x5a4a34, 0, .8, 0], [Ic(.85), 0x76b064, 0, 2.2, 0, 1.15, .72, 1.15], [Ic(.5), 0x8cc474, .2, 2.7, .1, 1, .7, 1]].concat([0, 1, 2, 3, 4, 5].map(i => [Co(.36, 1.5, 5), [0x9acb78, 0x86bc6c, 0xa8d684][i % 3], Math.cos(i * 1.047) * .82, 1.5, Math.sin(i * 1.047) * .82, 1, 1, 1, Math.PI, i, 0])), 2.6);
+  const willows = [], lakeShore = (x, z, m) => Math.hypot((x - LAKE.x) / (LAKE.rx + m), (z - LAKE.z) / (LAKE.rz + m));
+  for (let i = 0; i < 260; i++) { const [x, z] = inZone('lake', .8), e = edgeIn(zLake, x, z); if (lakeShore(x, z, .5) < 1 || nearLane(x, z, lLanes, 1.9)) continue;
+    if (lakeShore(x, z, 1.5) < 1) { if (i % 2) reeds.push({ x, z, s: rnd(.8, 1.2), ry: rnd(0, 6) }); continue; }
+    if (!freeSpot(x, z, keep)) continue;
+    if ((e < 2.4 && i % 2 === 0 || lakeShore(x, z, 2.6) < 1 && i % 6 === 0) && freeSpot(x, z, willows.map(t => ({ x: t.x, z: t.z, r: 2.8 })))) { willows.push({ x, z, s: rnd(.95, 1.35), ry: rnd(0, 6), h: rnd(1, 1.2), c: [0xffffff, 0xeef8d8, 0xdff0e0][i % 3] }); obstacles.push({ x, z, r: .42 }); }
+    else if (e < 3 && i % 4 === 1) vBush.push({ x, z, s: rnd(.6, 1), ry: rnd(0, 6), c: GREENS[i % 5] });
+    else if (i % 8 === 2) rocks.push({ x, z, y: 0, s: rnd(.35, .7), ry: rnd(0, 6), h: 1 });
+    else if (i % 3 === 0) vGrass.push({ x, z, s: rnd(.7, 1.2), ry: rnd(0, 6), c: GREENS[i % 5] }); }
+  put(willowGeo, willows, swaying(.012, true), 14);
+  const lGlints = [0, 1, 2, 3, 4].map(i => { const s = sprite(0xffffff, .6, .6); s.position.set(LAKE.x + Math.cos(i * 1.9) * LAKE.rx * .6, .12, LAKE.z + Math.sin(i * 2.7) * LAKE.rz * .55); scene.add(s); return s; });
+  ticks.push(t => { lGlints.forEach((s, i) => { s.material.opacity = .15 + .55 * Math.abs(Math.sin(t * 1.4 + i * 1.7)); s.position.x += Math.sin(t * .3 + i) * .002; }); deepW.material.opacity = .88 + .05 * Math.sin(t * .9); });
+
+  /* ----- 雪岭: snow on the pines, white-capped boulders along the south and east, drifts, ice crystals with a cold light, a frozen pool; lanes to the star terrace ----- */
+  const snowPineGeo = proto([[Tr(.08, .17, .95, 6), 0x5a4638, 0, .47, 0], [Sk(.98, 1, 7), 0x2f5a50, 0, 1.15, 0], [Sk(.571, .55, 7), 0xf2f8fc, 0, 1.385, 0], [Sk(.82, .95, 7), 0x3a6a5a, 0, 1.68, 0, 1, 1, 1, 0, .45, 0], [Sk(.478, .52, 7), 0xf2f8fc, 0, 1.905, 0, 1, 1, 1, 0, .45, 0], [Sk(.64, .9, 7), 0x467a62, 0, 2.2, 0, 1, 1, 1, 0, .9, 0], [Sk(.373, .495, 7), 0xf6fbff, 0, 2.412, 0, 1, 1, 1, 0, .9, 0], [Sk(.46, .82, 7), 0x558868, 0, 2.72, 0, 1, 1, 1, 0, 1.35, 0], [Sk(.268, .45, 7), 0xffffff, 0, 2.915, 0, 1, 1, 1, 0, 1.35, 0], [Sk(.26, .62, 6), 0xf6fbff, 0, 3.22, 0]], 2.7);
+  const sPines = [], drifts = [], iceBits = [], sRocks = [], fLanes = [[80, zFrost.y0 - .4, 80, 68.4], [zFrost.x0 - .4, 69, 78, 69.8]];
+  { const from = slabs.length; fLanes.forEach(([a, b, c, d]) => pave(a, b, c, d, 3)); for (let i = from; i < slabs.length; i++) slabs[i].c = [0xd6e2ee, 0xc6d6e6, 0xe4ecf4][i % 3]; }   /* flagstones under a dusting of snow */
+  [[78.4, 63.4], [81.6, 66.2], [70.4, 67.8], [75.6, 71], [84.6, 70.6]].forEach(([x, z]) => lampAt(x, z, 1));
+  const icePool = mesh(flatDisc(2.3, 20), new THREE.MeshToonMaterial({ color: 0xcfeaf6, emissive: new THREE.Color(0x2a5a78), gradientMap: M.water.gradientMap }), 72.8, .035, 73); icePool.scale.z = .74; scene.add(icePool); keep.push({ x: 72.8, z: 73, r: 3 });
+  for (let i = 0; i < 320; i++) { const [x, z] = inZone('frost', .8), e = edgeIn(zFrost, x, z); if (!freeSpot(x, z, keep) || nearLane(x, z, fLanes, 2.1)) continue;
+    if ((e < 2.8 && i % 2 === 0 || i % 13 === 0) && freeSpot(x, z, sPines.map(t => ({ x: t.x, z: t.z, r: 2 })))) { sPines.push({ x, z, y: 0, s: rnd(.9, 1.35), ry: rnd(0, 6), h: rnd(1, 1.3), c: [0xffffff, 0xe8f0f4, 0xdce8f0][i % 3] }); obstacles.push({ x, z, r: .42 }); }
+    else if (e < 2.4 && (z > zFrost.y1 - 3.2 || x > zFrost.x1 - 3.2) && i % 3 === 1) { const s = rnd(.9, 1.7); sRocks.push({ x, z, y: 0, s, ry: rnd(0, 6), h: rnd(1.1, 1.9) }); obstacles.push({ x, z, r: .55 * s }); }
+    else if (i % 5 === 2 && iceBits.length < 24) { const s = rnd(.7, 1.4); iceBits.push({ x, z, s, ry: rnd(0, 6), c: [0xffffff, 0xd8f0ff, 0xe8e0ff][iceBits.length % 3] }); obstacles.push({ x, z, r: .3 * s }); if (iceBits.length % 3 === 0) lampSpots.push([x, .6, z, 1]); }
+    else if (i % 3 === 0 && drifts.length < 60) drifts.push({ x, z, s: rnd(.8, 1.9), ry: rnd(0, 6) });
+    else if (i % 11 === 4) sRocks.push({ x, z, y: 0, s: rnd(.35, .6), ry: rnd(0, 6), h: 1 }); }
+  put(snowPineGeo, sPines, tree, 14);
+  put(proto([[Do(.6), 0x8a909a, 0, .3, 0, 1, .85, 1], [Do(.36), 0x9aa2ac, .46, .18, .2], [Ic(.46), 0xf6fbff, -.02, .52, 0, 1, .4, 1], [Ic(.26), 0xf0f6fa, .46, .32, .2, 1, .4, 1]], .8), sRocks, VC, 18);
+  put(proto([[Ic(.6), 0xf6fbff, 0, .05, 0, 1, .3, 1], [Ic(.38), 0xe2ecf4, .5, .04, .2, 1, .3, 1]], .3), drifts, VC, 18, 1.5);
+  const Oc = r => new THREE.OctahedronGeometry(r, 0);
+  scatter([{ geo: proto([[Oc(.3), 0xbfe6ff, 0, .44, 0, 1, 1.8, 1], [Oc(.2), 0xd8f0ff, .3, .26, .1, 1, 1.6, 1, 0, 0, -.35], [Oc(.16), 0xc8d8ff, -.26, .2, -.12, 1, 1.5, 1, 0, 0, .4]]), mat: T(0xffffff, { vertexColors: true, emissive: new THREE.Color(0x1c3a5a) }), tint: true }], iceBits, 16, 2.5);
+  const snowFall = []; for (let i = 0; i < 40; i++) snowFall.push([rnd(zFrost.x0, zFrost.x1), rnd(0, 3), rnd(zFrost.y0, zFrost.y1), rnd(0, 6), rnd(.2, .4)]);
+  driftingLights(snowFall, 0xffffff, .28, .9, true);
+  put(proto([[Cy(.24, .28, .14, 6), 0xb9b3a4, 0, .07, 0], [Cy(.08, .11, .62, 6), 0xc8c2b2, 0, .45, 0], [Bx(.34, .3, .34), 0xffe6a8, 0, .9, 0], [Bx(.44, .05, .44), 0xa8a294, 0, .74, 0], [Co(.36, .26, 4), 0x6f7a80, 0, 1.18, 0, 1, 1, 1, 0, .785, 0]], 1), pathLamps); solid(pathLamps, .28);
+
+  /* the light takes the colour of the place one stands in: warm under the maples, cold on the snow. Whatever follows the figure is lit the same way. */
+  if (document.documentElement.getAttribute('data-theme') !== 'dark') {
+    const MOOD = { maple: [0xffe0b8, 0xffc98a], frost: [0xe2ecff, 0xe8f0ff], grove: [0xe8ffe8, 0xfff0c8], cave: [0xd8dcf0, 0xc8d0e8], lake: [0xf0faff, 0xfff0cc], mist: [0xe6ecf0, 0xe0e6ee] }, baseH = hemi.color.clone(), baseS = sunLight.color.clone(), wantH = new THREE.Color(), wantS = new THREE.Color();
+    ticks.push((t, dt) => { const m = MOOD[zoneAt(me.root.position.x, me.root.position.z)], k = Math.min(1, dt * 1.6); hemi.color.lerp(m ? wantH.set(m[0]) : baseH, k); sunLight.color.lerp(m ? wantS.set(m[1]) : baseS, k); });
+  }
+
   /* slabs, rails, reeds and bare trees are drawn once every place has added its own */
   put(slabGeo, slabs, VC, 24, 1.5); put(railGeo, rails); put(reedGeo, reeds.filter(r => freeSpot(r.x, r.z, keepReeds) && Math.hypot(r.x - 32, r.z - 5.6) > 3.2), reedy); put(bareGeo, bare); solid(bare, .25);
 
   /* grass everywhere green */
-  for (let i = 0; i < 1500; i++) { const id = ['farm', 'spring', 'bamboo', 'flower', 'mist', 'creek', 'flower', 'grove', 'creek', 'bamboo'][i % 10], [x, z] = inZone(id, .35); if (freeSpot(x, z, keep)) vGrass.push({ x, z, s: rnd(.6, 1.3), ry: rnd(0, 6), c: GREENS[i % 5] }); }
+  for (let i = 0; i < 1500; i++) { const id = ['farm', 'spring', 'bamboo', 'flower', 'mist', 'creek', 'flower', 'grove', 'creek', 'bamboo', 'lake'][i % 11], [x, z] = inZone(id, .35); if (freeSpot(x, z, keep)) vGrass.push({ x, z, s: rnd(.6, 1.3), ry: rnd(0, 6), c: GREENS[i % 5] }); }
   put(proto([[Co(.07, .38, 3), 0x6aa35f, 0, .19, 0], [Co(.06, .3, 3), 0x80ba6c, .1, .15, .04, 1, 1, 1, 0, 0, -.35], [Co(.06, .28, 3), 0x5a964f, -.09, .14, -.03, 1, 1, 1, 0, 0, .35]]), vGrass, blade, 12, 1.5);
   put(pineGeo, pines, tree, 14); put(leafyGeo, leafy.concat(vTrees), tree, 14); put(bushGeo, bushes.concat(vBush), VC, 18); put(rockGeo, rocks.concat(big), VC, 18);
 
@@ -703,6 +797,24 @@ const siteBuilders = {
   herb() { const g = G(); g.add(cyl(.5, .34, .62, 9, M.straw, 0, .31, 0)); g.add(cyl(.52, .52, .06, 9, T(0xb89a5a), 0, .62, 0)); for (let i = 0; i < 6; i++) g.add(mesh(new THREE.ConeGeometry(.12, .5, 5), T(i % 2 ? 0x6fd0b0 : 0xc9482f), Math.cos(i * 1.05) * .24, .82, Math.sin(i * 1.05) * .24)); g.add(box(.7, .08, .5, M.wood, .95, .3, .1)); [[.7, -.1], [1.2, -.1], [.7, .3], [1.2, .3]].forEach(([x, z]) => g.add(box(.06, .3, .06, M.wood, x, .15, z))); [0x6fd0b0, 0x8fd07a, 0xc9482f].forEach((c, i) => g.add(mesh(new THREE.IcosahedronGeometry(.1, 0), T(c), .75 + i * .2, .4, .1))); const sickle = box(.04, .5, .04, M.wood, -.6, .3, .2); sickle.rotation.z = .5; g.add(sickle); return { g, r: .65, top: 1.5 }; },
   bug() { const g = G(); g.add(cyl(.95, 1.05, .2, 10, M.stone, 0, .1, 0)); g.add(cyl(.75, .8, .2, 10, M.stone2, 0, .3, 0)); [0xf08fb0, 0xf6d35a, 0xa77ae0, 0xffffff, 0xe9604a, 0xf08fb0].forEach((c, i) => { const a = i / 6 * 6.28; g.add(cyl(.02, .02, .3, 4, M.leaf2, Math.cos(a) * .5, .55, Math.sin(a) * .5)); g.add(mesh(new THREE.IcosahedronGeometry(.12, 0), T(c), Math.cos(a) * .5, .74, Math.sin(a) * .5)); }); const pole = cyl(.03, .03, 1.7, 4, M.wood, .3, 1.15, 0); pole.rotation.z = -.3; g.add(pole); const net = mesh(new THREE.TorusGeometry(.28, .03, 4, 12), M.paper, .6, 1.96, 0); g.add(net); const bag = mesh(new THREE.ConeGeometry(.26, .4, 8, 1, true), T(0xf4ecd6, { side: THREE.DoubleSide, transparent: true, opacity: .5 }), .6, 1.96, -.2); bag.rotation.x = -Math.PI / 2; g.add(bag); const flies = [0xffffff, 0xf08fb0, 0xf6d35a, 0x9ad0ff].map(c => { const s = sprite(c, .35, .9); g.add(s); return s; }); ticks.push(t => flies.forEach((s, i) => s.position.set(Math.cos(t * (1 + i * .3) + i * 2) * 1.3, 1.1 + Math.sin(t * 2 + i) * .35, Math.sin(t * (1.2 + i * .2) + i) * 1.3))); return { g, r: .95, top: 2.5 }; },
   dig() { const g = G(), lamps = []; [[0, .4, 0, .62], [.6, .25, .3, .36], [-.5, .2, -.2, .32]].forEach(([x, y, z, s]) => g.add(mesh(new THREE.DodecahedronGeometry(s, 0), M.rock, x, y, z))); [[.2, .75, .2, 0x7ab4f6], [-.15, .7, -.1, 0x9a86f0], [.5, .5, .4, 0x8ff0d4]].forEach(([x, y, z, c]) => { const k = mesh(new THREE.OctahedronGeometry(.14, 0), T(c, { emissive: new THREE.Color(0x202050) }), x, y, z); k.scale.y = 1.7; k.userData.live = true; g.add(k); }); const h = cyl(.04, .04, 1.3, 5, M.wood, .7, .75, -.3); h.rotation.z = -.5; g.add(h); const head = box(.8, .1, .1, M.steel, 1.02, 1.3, -.3); head.rotation.z = -.5; g.add(head); g.add(box(.9, .4, .6, M.wood, -1.1, .34, .3)); [[-1.4, .55], [-.8, .55], [-1.4, .05], [-.8, .05]].forEach(([x, z]) => { const w = cyl(.15, .15, .06, 10, M.dark, x, .15, z); w.rotation.x = Math.PI / 2; g.add(w); }); [0x7ab4f6, 0x9a9486, 0x9a86f0].forEach((c, i) => g.add(mesh(new THREE.DodecahedronGeometry(.16, 0), T(c), -1.3 + i * .22, .62, .3))); lamps.push([.2, .8, .2, 1]); return { g, r: .8, top: 1.9, lamps, solid: [[-1.1, .3, .5]] }; },
+  hop() { const g = G(), lamps = [], wood = T(0x8a6240), dk = T(0x5a3c26);
+    for (let i = 0; i < 8; i++) g.add(box(1.5, .08, .36, i % 2 ? wood : T(0x9a7448), 0, .2, .5 + i * .4));
+    [[-.75, .4], [.75, .4], [-.75, 1.9], [.75, 1.9], [-.75, 3.4], [.75, 3.4]].forEach(([x, z]) => g.add(cyl(.07, .08, .9, 6, dk, x, .3, z)));
+    [-1, 1].forEach(s => { g.add(cyl(.09, .11, 2.4, 7, M.post, s * .95, 1.2, 0)); g.add(box(.36, .2, .36, M.stone, s * .95, .1, 0)); });
+    g.add(box(2.5, .16, .22, M.beam, 0, 2.45, 0)); g.add(box(2.1, .12, .18, M.post, 0, 2.1, 0)); const top = roof(g, 2.2, .7, 2.52, T(0x3f6a72), { flat: true });
+    g.add(box(.7, .34, .08, T(0x23303a), 0, 2.28, .12)); g.add(box(.76, .05, .1, M.gold, 0, 2.47, .12)); lantern(g, -.6, 1.75, .1, lamps); lantern(g, .6, 1.75, .1, lamps);
+    /* a small boat tied up beside the landing */
+    const hull = mesh(new THREE.SphereGeometry(.6, 8, 5, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), T(0x7a5236), 1.55, .32, 2.9); hull.scale.set(.7, .5, 1.6); g.add(hull); g.add(box(.72, .05, 1.7, T(0x9a7448), 1.55, .3, 2.9)); g.add(box(.6, .06, .16, dk, 1.55, .36, 2.6));
+    return { g, r: 0, wide: 1.4, top: top + .5, lamps, solid: [[-.95, 0, .28], [.95, 0, .28]] }; },
+  star() { const g = G(), lamps = [], glowIce = T(0xbfe6ff, { emissive: new THREE.Color(0x2a4a7a) });
+    g.add(cyl(1.9, 2.05, .22, 10, M.stone, 0, .11, 0)); g.add(cyl(1.55, 1.65, .2, 10, M.stone2, 0, .32, 0)); g.add(cyl(1.2, 1.2, .03, 20, T(0x2c3c66), 0, .435, 0));
+    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; g.add(mesh(new THREE.OctahedronGeometry(.07, 0), M.gold, Math.cos(a) * .95, .47, Math.sin(a) * .95)); }
+    g.add(cyl(.2, .28, .5, 8, M.stone, 0, .68, 0)); g.add(cyl(.07, .1, .6, 6, M.gold, 0, 1.2, 0));
+    [[Math.PI / 2, 0, 0], [.5, 0, .4], [0, 0, 1.1]].forEach(([rx, ry, rz], i) => { const r = mesh(new THREE.TorusGeometry(.62 - i * .07, .035, 5, 20), M.gold, 0, 1.95, 0); r.rotation.set(rx, ry, rz); g.add(r); });
+    g.add(mesh(new THREE.SphereGeometry(.16, 8, 6), T(0xbfe6ff, { emissive: new THREE.Color(0x3a6a9a) }), 0, 1.95, 0));
+    [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(([x, z]) => { g.add(cyl(.1, .13, .7, 6, M.stone, x * 1.2, .78, z * 1.2)); g.add(box(.3, .26, .3, glowIce, x * 1.2, 1.24, z * 1.2)); g.add(mesh(new THREE.ConeGeometry(.26, .2, 4), M.roof, x * 1.2, 1.47, z * 1.2)); lamps.push([x * 1.2, 1.24, z * 1.2, 1]); });
+    g.add(box(1.1, .16, .5, M.stone, 0, .08, 2.15)); g.add(box(.9, .14, .4, M.stone2, 0, .26, 1.85));
+    return { g, r: 1.8, top: 3.1, lamps }; },
 };
 const markBuilders = {
   stele() { const g = G(); g.add(mesh(new THREE.BoxGeometry(.9, .22, .5), M.rock, 0, .11, 0)); const s = mesh(new THREE.BoxGeometry(.7, 1.5, .22), M.stone, 0, .95, 0); g.add(s); return g; },
@@ -729,6 +841,30 @@ const markBuilders = {
     g.userData = { r: 2, wide: 3.6, top: 6.2 }; return g; },
   ring() { const g = G(); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28, s = mesh(new THREE.DodecahedronGeometry(.26 + (i % 3) * .06, 0), M.rock, Math.cos(a) * 1.05, .22, Math.sin(a) * 1.05); s.scale.y = 1.3 + (i % 2) * .5; g.add(s); } g.add(cyl(.5, .6, .16, 8, M.stone, 0, .08, 0)); const f = sprite(0xe6ff9a, 1.6, .7); f.position.y = .7; g.add(f); const pts = [0, 1, 2, 3, 4].map(() => { const s = sprite(0xe6ff9a, .34, .9); g.add(s); return s; }); ticks.push(t => pts.forEach((s, i) => s.position.set(Math.cos(t * (.7 + i * .12) + i * 1.3) * 1.05, .7 + Math.sin(t * 1.4 + i) * .3, Math.sin(t * (.7 + i * .12) + i * 1.3) * 1.05))); g.userData = { r: .55, top: 2.2 }; return g; },
   qin() { const g = G(); [-.5, .5].forEach(x => g.add(box(.3, .5, .5, M.stone, x, .25, 0))); g.add(box(1.5, .14, .5, M.stone2, 0, .57, 0)); for (let i = 0; i < 5; i++) g.add(box(1.3, .015, .015, M.gold, 0, .65, -.16 + i * .08)); g.add(cyl(.22, .26, .3, 7, M.stone, 0, .15, .8)); [0, 1].forEach(i => g.add(cyl(.05, .06, 3, 5, T(0x86b86c), -1.1 + i * 2.2, 1.5, -.5))); g.userData = { r: .8, top: 2.2 }; return g; },
+  furnace() { const g = G(), bronze = T(0x5f7a6a), brass = T(0x8a8a5a); g.add(cyl(1, 1.1, .18, 10, M.stone, 0, .09, 0));
+    [0, 1, 2].forEach(i => g.add(cyl(.09, .12, .6, 6, bronze, Math.cos(i * 2.094 + .5) * .52, .46, Math.sin(i * 2.094 + .5) * .52)));
+    const pot = mesh(new THREE.SphereGeometry(.7, 12, 9), bronze, 0, 1.2, 0); pot.scale.y = .9; g.add(pot);
+    const band = mesh(new THREE.TorusGeometry(.69, .05, 5, 16), brass, 0, 1.2, 0); band.rotation.x = Math.PI / 2; g.add(band);
+    g.add(cyl(.5, .58, .16, 12, brass, 0, 1.78, 0)); g.add(cyl(.2, .5, .3, 12, bronze, 0, 2, 0)); g.add(mesh(new THREE.SphereGeometry(.1, 7, 6), M.gold, 0, 2.22, 0));
+    [-1, 1].forEach(s => { const e = mesh(new THREE.TorusGeometry(.16, .04, 5, 10), brass, s * .72, 1.5, 0); e.rotation.y = Math.PI / 2; g.add(e); });
+    g.add(box(.3, .3, .06, M.dark, 0, 1.05, .66)); [[-.7, .9], [.8, .7]].forEach(([x, z]) => g.add(mesh(new THREE.DodecahedronGeometry(.2, 0), M.rock, x, .12, z)));
+    const f = sprite(0xff8a4a, 1.1, .5); f.position.set(0, 1.05, .8); g.add(f);
+    g.userData = { r: 1, wide: 1.4, top: 2.9 }; return g; },
+  chess() { const g = G(); g.add(cyl(.3, .4, .5, 8, M.stone, 0, .25, 0)); g.add(cyl(.72, .72, .1, 10, M.stone2, 0, .55, 0)); g.add(box(.8, .03, .8, T(0xe6d6a8), 0, .615, 0));
+    [[-.2, -.2, 0], [.1, -.1, 1], [.2, .2, 0], [-.1, .1, 1], [0, -.3, 0], [.3, 0, 1], [-.3, .2, 0]].forEach(([x, z, w]) => g.add(cyl(.05, .05, .03, 7, T(w ? 0xf6f2e6 : 0x23262c), x, .645, z)));
+    [[-1.1, 0], [1.1, 0]].forEach(([x, z]) => g.add(cyl(.24, .28, .36, 8, M.stone, x, .18, z)));
+    [[-.62, .5], [.62, -.5]].forEach(([x, z], i) => g.add(cyl(.11, .09, .12, 7, T(i ? 0xf6f2e6 : 0x3a3030), x, .66, z)));
+    g.userData = { r: .8, top: 1.7 }; return g; },
+  boat() { const g = G(), st = M.stone, st2 = M.stone2; g.add(box(1.5, .5, 3, st, 0, .25, -.2)); const bow = box(1.06, .5, 1.06, st, 0, .25, 1.3); bow.rotation.y = Math.PI / 4; g.add(bow); g.add(box(1.62, .08, 3.1, st2, 0, .52, -.2));
+    const cabin = G(); cabin.add(box(1.1, .8, 1.5, T(0xd8d0bc), 0, .95, 0)); cabin.add(box(.5, .5, .06, M.lattice, 0, 1, .76)); roof(cabin, 1.2, 1.6, 1.36, T(0x5f6a70), { flat: true }); cabin.position.z = -.7; g.add(cabin);
+    [-.6, .6].forEach(x => [.2, 1].forEach(z => g.add(cyl(.05, .05, .44, 5, st2, x, .78, z)))); [-.6, .6].forEach(x => g.add(box(.06, .06, .9, st2, x, .98, .6)));
+    g.userData = { r: 1.5, wide: 1.7, top: 2.7 }; return g; },
+  lotus() { const g = G(), ice1 = T(0xbfe6ff, { emissive: new THREE.Color(0x1c4a6a) }), ice2 = T(0xe6f6ff, { emissive: new THREE.Color(0x2a4a6a) });
+    g.add(cyl(.8, .9, .16, 10, M.stone, 0, .08, 0));
+    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, p = mesh(new THREE.ConeGeometry(.2, .8, 4), i % 2 ? ice1 : ice2, Math.cos(a) * .44, .5, Math.sin(a) * .44); p.rotation.set(Math.sin(a) * .7, 0, -Math.cos(a) * .7); g.add(p); }
+    for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + .3, p = mesh(new THREE.ConeGeometry(.15, .7, 4), i % 2 ? ice2 : ice1, Math.cos(a) * .2, .62, Math.sin(a) * .2); p.rotation.set(Math.sin(a) * .3, 0, -Math.cos(a) * .3); g.add(p); }
+    g.add(mesh(new THREE.OctahedronGeometry(.2, 0), ice2, 0, 1.05, 0));
+    const f = sprite(0x9fd8ff, 1.9, .6); f.position.y = .8; g.add(f); g.userData = { r: .8, top: 2.1 }; return g; },
 };
 const decoBuilders = {
   lantern() { const g = markBuilders.lamp(); g.scale.setScalar(.9); return g; },
@@ -858,36 +994,117 @@ function setState(d) {
 }
 ticks.push(t => { for (const o of forageObj.values()) { o.gl.material.opacity = .45 + .25 * Math.sin(t * 3 + o.thing.x); o.g.position.y = Math.sin(t * 2 + o.thing.x) * .05; } });
 
-/* ---------- the figure: a Q-style little cultivator built here ---------- */
-const me = (() => {
-  const root = G(), turn = G(), body = G(); root.add(turn); turn.add(body);
-  body.add(mesh(new THREE.CylinderGeometry(.2, .42, .72, 10), M.robe, 0, .5, 0));
-  const sash = mesh(new THREE.TorusGeometry(.27, .05, 5, 14), M.sash, 0, .6, 0); sash.rotation.x = Math.PI / 2; body.add(sash);
-  const head = G(); head.position.y = 1.18; body.add(head);
-  head.add(mesh(new THREE.SphereGeometry(.42, 16, 12), M.skin));
-  const hair = mesh(new THREE.SphereGeometry(.45, 16, 10, 0, Math.PI * 2, 0, Math.PI * .52), M.hair, 0, .03, -.03); head.add(hair);
-  head.add(mesh(new THREE.SphereGeometry(.17, 10, 8), M.hair, 0, .5, -.05));
-  const pin = mesh(new THREE.CylinderGeometry(.03, .03, .36, 5), M.gold, 0, .5, -.05); pin.rotation.z = Math.PI / 2; head.add(pin);
-  const eyes = [-.15, .15].map(x => { const e = mesh(new THREE.SphereGeometry(.055, 8, 6), M.black, x, -.03, .38); head.add(e); return e; });
-  [-.26, .26].forEach(x => { const b = mesh(new THREE.CircleGeometry(.07, 10), new THREE.MeshBasicMaterial({ color: 0xf2a39a, transparent: true, opacity: .7 }), x, -.14, .36); b.rotation.y = x * .9; head.add(b); });
-  const arms = [-1, 1].map(s => { const a = G(); a.position.set(s * .3, .78, 0); a.add(mesh(new THREE.CylinderGeometry(.07, .09, .42, 6), M.robe, 0, -.2, 0)); a.add(mesh(new THREE.SphereGeometry(.08, 8, 6), M.skin, 0, -.44, 0)); a.rotation.z = s * .25; body.add(a); return a; });
-  const feet = [-1, 1].map(s => { const f = mesh(new THREE.SphereGeometry(.11, 8, 6), M.hair, s * .14, .1, .04); f.scale.set(1, .7, 1.4); turn.add(f); return f; });
-  const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = .02; sh.scale.setScalar(1.1); root.add(sh);
-  scene.add(root);
-  return { root, turn, body, head, eyes, arms, feet, yaw: 0, face: 0, moving: false, blinkAt: 2, blinkT: -9 };
-})();
-const angLerp = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * k; };
-function animateMe(t, dt) {
-  const m = me, w = m.moving ? Math.sin(t * 12) : 0;
-  m.yaw = angLerp(m.yaw, m.face, Math.min(1, dt * 10)); m.turn.rotation.y = m.yaw;
-  m.body.position.y = m.moving ? Math.abs(w) * .08 : Math.sin(t * 2.2) * .012;
-  m.body.rotation.z = m.moving ? w * .05 : 0;
-  m.arms[0].rotation.x = w * .7; m.arms[1].rotation.x = -w * .7;
-  m.feet[0].position.z = .04 + w * .16; m.feet[1].position.z = .04 - w * .16;
-  m.feet[0].position.y = .1 + Math.max(0, w) * .08; m.feet[1].position.y = .1 + Math.max(0, -w) * .08;
-  if (t > m.blinkAt) { m.blinkT = t; m.blinkAt = t + 2.5 + Math.random() * 3; }
-  const bt = (t - m.blinkT) / .16, eye = bt >= 0 && bt < 1 ? Math.abs(bt * 2 - 1) : 1; m.eyes.forEach(e => { e.scale.y = Math.max(.1, eye); });
+/* ---------- figures: the cultivator one walks as and the folk of the valley, built here from the same parts ----------
+   A low-poly figure in a robe: legs that stride under the hem, a skirt that sways, sleeves that widen to the cuff, a crossed
+   collar and a sash with a tassel, a head with hair, a bun and ribbons. Each moving part is baked into one mesh, so a figure
+   is about a dozen draw calls. Standing, it breathes, looks about and blinks; walking eases in and out of the stride. */
+const part = (build, ao = 0) => { const g = G(); build(g); return bake(g, ao); };
+const at = (m, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => { m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz); return m; };
+function figure(o = {}) {
+  const robe = o.robe || 0x2c7a6b, trim = o.trim || 0x1b5248, inner = o.inner || 0xf4ecd6, hairC = o.hair || 0x2a2a30, skinC = o.skin || 0xf3d9c0, sashC = o.sash || 0xf4ecd6, legC = o.legs || 0x3a444c, style = o.style || 'youth';
+  const P = c => T(c), open = (a, b, h, s) => new THREE.CylinderGeometry(a, b, h, s, 1, true), ball = (r, w = 8, h = 6) => new THREE.SphereGeometry(r, w, h);
+  const root = G(), turn = G(), body = G(); root.add(turn); turn.add(body); turn.scale.setScalar(o.scale || .86);
+  const legs = [-1, 1].map(s => { const l = part(g => { g.add(cyl(.07, .06, .46, 6, P(legC), 0, -.25, 0)); g.add(box(.13, .1, .25, P(0x2a2a30), 0, -.5, .045)); g.add(box(.136, .03, .26, P(inner), 0, -.452, .045)); }); l.position.set(s * .1, .58, 0); turn.add(l); return l; });
+  /* the skirt hangs from the waist: darker at the hem, a paler panel down the front, a slit of the under-robe at the side */
+  const skirt = part(g => {
+    g.add(mesh(open(.2, .37, .6, 10), P(robe), 0, .3, 0)); g.add(mesh(open(.372, .388, .07, 10), P(trim), 0, .035, 0)); g.add(mesh(open(.366, .37, .02, 10), P(0xd9a63c), 0, .085, 0));
+    g.add(at(box(.13, .57, .02, P(inner), 0, .3, .292), -.276)); g.add(at(box(.035, .57, .022, P(trim), -.08, .3, .29), -.276)); g.add(at(box(.035, .57, .022, P(trim), .08, .3, .29), -.276));
+    g.add(at(box(.02, .4, .1, P(inner), .34, .22, 0), 0, 0, .28));
+  }, .62);
+  const skirtG = G(); skirtG.position.y = .96; skirt.position.y = -.6; skirtG.add(skirt); body.add(skirtG);
+  const torso = part(g => {
+    g.add(cyl(.17, .205, .4, 10, P(robe), 0, .2, 0)); g.add(at(mesh(ball(.19, 10, 6), P(robe), 0, .37, 0), 0, 0, 0, 1.28, .52, .95));
+    g.add(at(box(.05, .32, .025, P(inner), -.055, .27, .168), -.1, 0, -.42)); g.add(at(box(.05, .32, .025, P(inner), .055, .27, .172), -.1, 0, .42)); g.add(at(box(.05, .32, .02, P(trim), .1, .26, .165), -.1, 0, .42));
+    g.add(cyl(.062, .075, .09, 8, P(skinC), 0, .45, 0));
+    g.add(mesh(open(.2, .245, .2, 10), P(o.cape || trim), 0, .3, 0)); g.add(mesh(open(.246, .25, .03, 10), P(0xd9a63c), 0, .2, 0));
+    g.add(cyl(.212, .214, .1, 10, P(sashC), 0, .03, 0)); g.add(box(.09, .09, .05, P(sashC), .07, .03, .21));
+    if (o.sword) { const s = G(); s.add(box(.06, .78, .04, P(0x3a2a22), 0, 0, 0)); s.add(box(.17, .04, .06, P(0xd9a63c), 0, .4, 0)); s.add(box(.04, .2, .04, P(0x8a2f2a), 0, .52, 0)); s.add(mesh(ball(.035, 6, 5), P(0xd9a63c), 0, .64, 0)); s.position.set(0, .22, -.2); s.rotation.z = .55; g.add(s); }
+  });
+  torso.position.y = .96; body.add(torso);
+  const tassel = part(g => { g.add(box(.03, .26, .02, P(sashC), 0, -.13, 0)); g.add(mesh(ball(.04, 6, 5), P(0x6fd0b0), 0, -.29, 0)); g.add(box(.05, .12, .02, P(0xc94a36), 0, -.38, 0)); });
+  tassel.position.set(.07, .97, .225); body.add(tassel);
+  const arms = [-1, 1].map(s => { const a = part(g => { g.add(cyl(.075, .095, .3, 7, P(robe), 0, -.15, 0)); g.add(mesh(open(.095, .15, .22, 7), P(robe), 0, -.39, 0)); g.add(mesh(open(.151, .157, .04, 7), P(trim), 0, -.49, 0)); g.add(cyl(.09, .09, .03, 7, P(inner), 0, -.47, 0)); g.add(mesh(ball(.05, 7, 5), P(skinC), 0, -.53, 0)); }); a.position.set(s * .255, 1.31, 0); body.add(a); return a; });
+  const head = G(); head.position.y = 1.73; body.add(head);
+  head.add(part(g => {
+    g.add(mesh(ball(.27, 14, 10), P(skinC)));
+    g.add(mesh(new THREE.SphereGeometry(.29, 14, 8, 0, Math.PI * 2, 0, Math.PI * .5), P(hairC), 0, .015, -.03));
+    g.add(at(mesh(ball(.27, 10, 8), P(hairC), 0, -.03, -.1), 0, 0, 0, 1, .92, .72));
+    [-1, 1].forEach(s => { g.add(at(box(.05, .3, .06, P(hairC), s * .255, -.1, .05), 0, 0, s * .06)); g.add(at(box(.15, .075, .04, P(hairC), s * .085, .165, .235), -.2, 0, s * .3)); g.add(box(.07, .013, .01, P(0x3a3030), s * .105, .092, .258)); });
+    g.add(box(.05, .013, .01, P(0xc9806e), 0, -.125, .255)); g.add(mesh(ball(.02, 5, 4), P(0xeac4a8), 0, -.055, .272));
+    [-1, 1].forEach(s => g.add(at(mesh(ball(.045, 6, 5), P(0xf2a79c), s * .17, -.085, .205), 0, 0, 0, 1, .7, .35)));   /* a little colour in the cheeks */
+    if (style === 'elder') { g.add(at(mesh(new THREE.ConeGeometry(.1, .34, 6), P(0xeeeeea), 0, -.33, .2), Math.PI)); [-1, 1].forEach(s => g.add(at(box(.11, .03, .02, P(0xeeeeea), s * .07, -.09, .262), 0, 0, s * -.3))); }
+    if (style === 'hat') { g.add(mesh(new THREE.ConeGeometry(.5, .2, 12), P(0xd9bf7a), 0, .29, 0)); g.add(cyl(.5, .5, .02, 12, P(0xb89a5a), 0, .19, 0)); }
+    else if (style === 'maid') [-1, 1].forEach(s => { g.add(mesh(ball(.1, 8, 6), P(hairC), s * .17, .26, -.04)); g.add(mesh(ball(.035, 6, 5), P(0xf08fb0), s * .17, .26, .06)); });
+    else { g.add(mesh(ball(.11, 8, 6), P(hairC), 0, .31, -.05)); g.add(cyl(.07, .08, .05, 8, P(0xd9a63c), 0, .23, -.05)); g.add(at(cyl(.018, .018, .36, 5, P(0xd9a63c), 0, .31, -.05), 0, 0, Math.PI / 2)); }
+  }));
+  /* the eyes are their own small mesh so that a blink is one scale; a glint keeps them from looking flat */
+  const eyes = part(g => [-1, 1].forEach(s => { g.add(at(mesh(ball(.046, 8, 6), P(0x1c2422), s * .105, 0, 0), 0, 0, 0, 1, 1.35, .5)); g.add(mesh(ball(.016, 5, 4), P(0xffffff), s * .105 + .014, .022, .02)); }));
+  eyes.position.set(0, -.012, .256); head.add(eyes); head.scale.setScalar(1.2);
+  const ribbons = [], tail = style === 'hat' || style === 'maid' ? null : part(g => g.add(cyl(.05, .11, style === 'elder' ? .34 : .56, 6, P(hairC), 0, style === 'elder' ? -.17 : -.28, 0)));
+  if (tail) { tail.position.set(0, -.06, -.235); head.add(tail); }
+  if (style === 'youth') [-1, 1].forEach(s => { const r = part(g => { g.add(box(.04, .42, .012, P(o.ribbon || 0xc94a36), 0, -.21, 0)); }); r.position.set(s * .05, .27, -.13); head.add(r); ribbons.push(r); });
+  const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = .02; sh.scale.setScalar(1.05); root.add(sh);
+  return { root, turn, body, head, eyes, arms, legs, skirt: skirtG, torso, tassel, tail, ribbons, yaw: 0, face: 0, moving: false, walk: 0, stride: 0, seed: (o.seed || 0) * 1.7, pose: o.pose || [0, 0], blinkAt: 2 + (o.seed || 0) * .7, blinkT: -9 };
 }
+const angLerp = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * k; };
+function animateFig(f, t, dt, pace = 1) {
+  f.walk += ((f.moving ? 1 : 0) - f.walk) * Math.min(1, dt * 9); if (f.walk < .002) f.walk = 0;
+  if (f.walk) f.stride += dt * 10.5 * pace;
+  const k = f.walk, idle = 1 - k, w = Math.sin(f.stride), w2 = Math.cos(f.stride), br = LingMotion.reduced ? 0 : Math.sin(t * 1.9 + f.seed);
+  f.yaw = angLerp(f.yaw, f.face, Math.min(1, dt * 10)); f.turn.rotation.y = f.yaw;
+  f.body.position.y = (1 - Math.abs(w)) * .05 * k; f.body.rotation.set(.09 * k, w * .07 * k, w * .03 * k);
+  f.legs[0].rotation.x = w * .72 * k; f.legs[1].rotation.x = -w * .72 * k;
+  f.arms[0].rotation.set(-w * .62 * k + f.pose[0] * idle + br * .02, 0, -.13 - k * .05 - br * .014 * idle); f.arms[1].rotation.set(w * .62 * k + f.pose[1] * idle - br * .02, 0, .13 + k * .05 + br * .014 * idle);
+  f.torso.scale.set(1 + br * .012 * idle, 1 + br * .016 * idle, 1 + br * .022 * idle);
+  f.skirt.rotation.set(-w2 * .05 * k, 0, -w * .045 * k); f.skirt.scale.z = 1 + Math.abs(w) * .08 * k;
+  f.head.rotation.set(br * .02 * idle - .03 * k, Math.sin(t * .43 + f.seed) * .17 * idle - w * .04 * k, Math.sin(t * .31 + f.seed * 2) * .03 * idle); f.head.position.y = 1.73 + br * .006 * idle;
+  if (f.tail) f.tail.rotation.x = .1 + .34 * k + Math.sin(f.stride * 2 + 1) * .08 * k + Math.sin(t * 1.3 + f.seed) * .035;
+  f.ribbons.forEach((r, i) => { r.rotation.set(.3 + .75 * k + Math.sin(f.stride * 2 + i) * .16 * k + Math.sin(t * 1.7 + i * 2 + f.seed) * .09, 0, (i ? 1 : -1) * (.14 + Math.sin(t * 1.1 + i) * .05)); });
+  f.tassel.rotation.set(-w * .45 * k + Math.sin(t * 1.5 + f.seed) * .05, 0, w2 * .2 * k);
+  if (t > f.blinkAt) { f.blinkT = t; f.blinkAt = t + 2.4 + Math.random() * 3.2; }
+  const bt = (t - f.blinkT) / .16; f.eyes.scale.y = bt >= 0 && bt < 1 ? Math.max(.1, Math.abs(bt * 2 - 1)) : 1;
+}
+const me = figure({ sword: true, cape: 0x3f9a86 }); scene.add(me.root);
+function animateMe(t, dt) { animateFig(me, t, dt); }
+
+/* ---------- the folk of the valley: they stand by their work or stroll, and have a line or two to say. Nothing they say goes to the server. ---------- */
+const folk = new Map();
+const FOLK = [
+    { id: 'keeper', name: '杂货铺掌柜', x: 34.6, z: 27.3, yaw: .3, o: { robe: 0xb5743a, trim: 0x7a4a22, style: 'hat', pose: [-.5, 0], seed: 1 }, lines: ['种子都在铺子里：普通的才卖，稀有的得自己去找。', '同心果的种子看缘分，去地标和小游戏里碰碰。'] },
+    { id: 'pill', name: '丹童', x: 31.2, z: 25.5, yaw: -1.1, o: { robe: 0x4a6a9a, trim: 0x2f4668, style: 'maid', scale: .74, pose: [0, -.7], seed: 2 }, lines: ['师父说：火候到了，丹自然成。', '五种丹每周都有上限，别一口气把药草用光。'] },
+    { id: 'guard', name: '守山弟子', x: 33.3, z: 15.3, yaw: -.3, o: { robe: 0xe9e4d6, trim: 0x2c7a6b, inner: 0x2c7a6b, sash: 0x2c7a6b, sword: true, seed: 3 }, lines: ['山门往北是首领战，准备好了再去。', '南边新开了三处：丹枫林、镜湖、雪岭。'] },
+    { id: 'angler', name: '钓叟', x: 86.4, z: 8, yaw: 2.6, o: { robe: 0x6a7a62, trim: 0x46523f, hair: 0xd8d8d4, style: 'hat', pose: [-.9, -.2], seed: 4 }, lines: ['溪里的鱼精得很，要钓还得去灵泉的钓台。', '浮漂一沉就提竿，晚一步就跑了。'], hold: 'rod' },
+    { id: 'elder', name: '棋翁', x: 9.5, z: 75.3, yaw: -2.4, o: { robe: 0x8a8f9a, trim: 0x5a5f6a, hair: 0xeeeeea, style: 'elder', pose: [-.6, 0], seed: 5 }, lines: ['这盘棋我下了三十年，还差一手。', '枫叶落到棋盘上，也算一子。'] },
+    { id: 'lotus', name: '采莲女', x: 46.6, z: 64.6, yaw: .6, o: { robe: 0xe58fb0, trim: 0xb85a80, style: 'maid', ribbon: 0xffffff, seed: 6 }, lines: ['荷叶漂到正中再跳，急了要落水的。', '镜湖的水照得见云，也照得见人。'] },
+    { id: 'gazer', name: '观星童子', x: 82.4, z: 71.6, yaw: -.9, o: { robe: 0x3a4a8a, trim: 0x242f5c, sash: 0xffe08a, scale: .74, pose: [0, -2.2], seed: 7 }, lines: ['星星亮的顺序要记牢，一颗一颗来。', '雪岭夜里最清，星星离得最近。'] },
+    { id: 'sister', name: '师姐', x: 28.6, z: 21.8, yaw: 1.57, o: { robe: 0x8a5ab0, trim: 0x5c3a7a, ribbon: 0xffe08a, seed: 8 }, lines: ['今天的采集点你都走到了吗？', '灵宠跟你走了这么远，记得喂它。'], walk: [[28.6, 21.8], [35.4, 21.8]] },
+    { id: 'brother', name: '小师弟', x: 24.5, z: 31.2, yaw: 1.57, o: { robe: 0x5a9a6a, trim: 0x3a6a46, scale: .76, seed: 9 }, lines: ['师兄师姐都说花海的灵蝶最难兜。', '我每天都练一局再打正式的。'], walk: [[24.5, 31.2], [30, 31.4], [38.5, 31]] },
+];
+function buildFolk() {
+  for (const d of FOLK) {
+    const f = figure(d.o); f.root.position.set(d.x, 0, d.z); f.face = f.yaw = d.yaw; scene.add(f.root);
+    if (d.hold === 'rod') { const rod = cyl(.012, .02, 2.2, 4, T(0x8a6a3a), 0, -.5, .9); rod.rotation.x = 1.15; f.arms[0].add(rod); }
+    const thing = { kind: 'npc', id: d.id, x: d.x, z: d.z, r: 1.5, tag: tagFor(d.name, d.x, d.z, 2.15) }; thing.tag.on = false; things.push(thing);
+    if (!d.walk) obstacles.push({ x: d.x, z: d.z, r: .3 });
+    folk.set(d.id, { ...d, f, thing, said: 0, leg: 0, wait: 2 + d.o.seed, dir: 1 });
+  }
+  ticks.push((t, dt) => {
+    for (const n of folk.values()) {
+      const p = n.f.root.position, seen = Math.abs(p.x - camAt.x) < 22 && p.z - camAt.z < 10 && camAt.z - p.z < 24;
+      n.f.root.visible = seen; if (!seen) continue;
+      if (n.walk) {
+        const talking = near && near.kind === 'npc' && near.id === n.id;
+        if (n.wait > 0 || talking) { n.wait -= dt; n.f.moving = false; if (talking) n.f.face = Math.atan2(me.root.position.x - p.x, me.root.position.z - p.z); }
+        else { const to = n.walk[n.leg], dx = to[0] - p.x, dz = to[1] - p.z, d = Math.hypot(dx, dz);
+          if (d < .08) { if (n.leg + n.dir < 0 || n.leg + n.dir >= n.walk.length) { n.dir = -n.dir; n.wait = 2.5 + Math.random() * 3; } n.leg += n.dir; }
+          else { const s = Math.min(d, dt * 1.15); p.x += dx / d * s; p.z += dz / d * s; n.f.face = Math.atan2(dx, dz); n.f.moving = true; n.thing.x = p.x; n.thing.z = p.z; n.thing.tag.pos.set(p.x, 2.15, p.z); } }
+      } else if (near && near.kind === 'npc' && near.id === n.id) n.f.face = Math.atan2(me.root.position.x - p.x, me.root.position.z - p.z); else n.f.face = n.yaw;
+      animateFig(n.f, t, dt, .62);
+    }
+  });
+}
+let sayPos = null;
+function talk(id) { const n = folk.get(id); if (!n) return; const p = n.f.root.position; say(n.name + '：' + n.lines[n.said++ % n.lines.length], 3600, { x: p.x, z: p.z }); }
 
 /* ---------- the pet they carry: its own model, one only (the loader of garden.html) ---------- */
 // 跟宠与单宠页共用缓存键，地址只来自名录。生肖和山海的分包仍由原加载器管理。
@@ -1010,8 +1227,8 @@ function animatePet(t, dt) {
 }
 
 /* ---------- 迷雾: places not yet visited are grey; kept on this device only ---------- */
-let FW = 96, FH = 60, fogData = null, fogTex = null;   /* one cell a map square; made in buildFog once the map's size is known */
-const fogKey = () => 'yulin-world-fog-2:' + actor, posKey = () => 'yulin-world-pos-1:' + actor;
+let FW = 96, FH = 80, fogData = null, fogTex = null;   /* one cell a map square; made in buildFog once the map's size is known */
+const fogKey = () => 'yulin-world-fog-3:' + actor, posKey = () => 'yulin-world-pos-1:' + actor;
 let fogDirty = false, fogSaved = 0;
 function paintFog() {
   const px = fogTex.image.data;
@@ -1022,8 +1239,9 @@ function loadFog() {
   try {
     const raw = atob(localStorage.getItem(fogKey()) || '');
     if (raw.length === FW * FH / 8) for (let i = 0; i < FW * FH; i++) fogData[i] = raw.charCodeAt(i >> 3) >> (i & 7) & 1;
-    else { const old = atob(localStorage.getItem('yulin-world-fog-1:' + actor) || '');   /* what was seen of the first, 64×40 valley: it lies in the north-west corner of this one */
-      if (old.length === 320) for (let y = 0; y < 40; y++) for (let x = 0; x < 64; x++) { const i = y * 64 + x; fogData[y * FW + x] = old.charCodeAt(i >> 3) >> (i & 7) & 1; } fogDirty = old.length === 320; }
+    else {   /* what was seen of the smaller valleys before: 96×60 (the second), else 64×40 (the first); both lie in the north-west corner of this one */
+      for (const [key, ow, oh] of [['yulin-world-fog-2:', 96, 60], ['yulin-world-fog-1:', 64, 40]]) { const old = atob(localStorage.getItem(key + actor) || ''); if (old.length !== ow * oh / 8) continue;
+        for (let y = 0; y < oh; y++) for (let x = 0; x < ow; x++) { const i = y * ow + x; fogData[y * FW + x] = old.charCodeAt(i >> 3) >> (i & 7) & 1; } fogDirty = true; break; } }
   } catch (e) {}
 }
 function saveFog() {
@@ -1059,7 +1277,7 @@ function key(code, down) {
 addEventListener('keydown', e => { if (!e.repeat && key(e.code, true) || KEYMAP[e.code] || e.code === 'Space') e.preventDefault(); });
 addEventListener('keyup', e => { key(e.code, false); });
 addEventListener('blur', () => keys.clear());
-function interact() { if (near && !paused) { if (near.kind === 'pet' && pet) pet.hopT = performance.now() / 1000; toParent({ type: 'pw:act', target: { kind: near.kind, id: near.id } }); } }
+function interact() { if (near && !paused) { if (near.kind === 'npc') { talk(near.id); return; } if (near.kind === 'pet' && pet) pet.hopT = performance.now() / 1000; toParent({ type: 'pw:act', target: { kind: near.kind, id: near.id } }); } }
 if (LingMotion.mobile) joyEl.hidden = false;
 function joyMove(e) { const r = joyEl.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy), max = r.width / 2 - 10, k = d > max ? max / d : 1; knob.style.transform = `translate(${dx * k}px,${dy * k}px)`; const dead = 8; joy.x = d < dead ? 0 : dx * k / max; joy.z = d < dead ? 0 : dy * k / max;
   // 走动时由现有的 30 帧循环读取最新摇杆值。每个触摸事件都 kick 会不断清空下一帧期限。
@@ -1128,12 +1346,12 @@ function pickNear(preferred = goalTag) {
   }
 }
 let sayUntil = 0;
-function say(text, ms = 2200) { sayEl.textContent = text; sayEl.classList.add('on'); sayUntil = performance.now() + ms; kick(); }
+function say(text, ms = 2200, pos = null) { sayPos = pos; sayEl.textContent = text; sayEl.classList.add('on'); sayUntil = performance.now() + ms; kick(); }
 
 /* 灵宠引路只在本机计算。目标变化时从可互动的圈外沿倒推路线。房屋和石头占格，
    角色每走过半格只查下一个拐点。不会替玩家点互动、写进度或发送移动坐标。 */
 const pointer = $('direction'), sparkle = $('glow');
-const cols = 128, rows = 80, cells = cols * rows;
+let cols = 128, rows = 80, cells = cols * rows;   /* half a map square a cell; sized in init from the map (it was fixed at the first valley's 64×40 once, and the guide lost its way in the outer places) */
 let goalTag = null, trailKey = '', gridKey = '', access = null, hops = null;
 const trail = { active: false, x: 0, z: 0, last: -1 };
 function routeGrid() {
@@ -1158,8 +1376,8 @@ function guideTo(target) {
   trailKey=key;goalTag=th||null;trail.active=false;trail.last=-1;pointer.hidden=true;
   if (!th) { hops=null; return; }
   th.tag?.el.classList.add('tracking');
-  const open=routeGrid(), queue=new Int16Array(cells);
-  hops=new Int16Array(cells).fill(-1);
+  const open=routeGrid(), queue=new Int32Array(cells);
+  hops=new Int32Array(cells).fill(-1);
   let head=0,end=0;
   for(let i=0;i<cells;i++){
     if(open[i] && ((i%cols)/2-th.x)**2+(Math.floor(i/cols)/2-th.z)**2 <= (th.r-.168)**2) {
@@ -1255,7 +1473,7 @@ const kick = LingMotion.loop(canvas, (t, elapsed) => {
     if (tg.el.hidden !== !show) tg.el.hidden = !show;
     if (show) tg.el.style.transform = 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) translate(-50%,-100%)';
   }
-  if (sayUntil) { if (performance.now() > sayUntil) { sayEl.classList.remove('on'); sayUntil = 0; } else { const s = place(tmp.set(p.x, 2.4, p.z)); sayEl.style.transform = `translate(${((s.x + 1) / 2 * w).toFixed(1)}px,${((1 - s.y) / 2 * h).toFixed(1)}px) translate(-50%,-100%)`; } }
+  if (sayUntil) { if (performance.now() > sayUntil) { sayEl.classList.remove('on'); sayUntil = 0; } else { const s = place(sayPos ? tmp.set(sayPos.x, 2.5, sayPos.z) : tmp.set(p.x, 2.4, p.z)); sayEl.style.transform = `translate(${((s.x + 1) / 2 * w).toFixed(1)}px,${((1 - s.y) / 2 * h).toFixed(1)}px) translate(-50%,-100%)`; } }
   if (paused) { panelDrawn = true; return 0; }
   const busy = walking || (pet && pet.moving) || sayUntil;
   return busy ? (LingMotion.mobile ? 30 : 45) : (LingMotion.mobile ? 12 : 20);
@@ -1267,7 +1485,8 @@ function init(d) {
   map = d.map; if (Array.isArray(map.ways) && map.ways.length >= 14) corridors = map.ways;   /* the app's list (lib/domain/pet-world.ts ways) is the one that counts; the list above is the same, kept for when it is missing */
   actor = typeof d.actor === 'string' ? d.actor.slice(0, 200) : '';
   if (d.theme === 'dark') { document.documentElement.setAttribute('data-theme', 'dark'); hemi.intensity = .5; sunLight.intensity = .55; scene.fog.color.set(0x1d2830); hemi.color.set(0xbfd0e6); sunLight.color.set(0xcfdcf0); }
-  buildGround(); buildBackdrop(); buildPlaces(); buildScenery(); buildFog();
+  cols = map.w * 2 + 1; rows = map.h * 2 + 1; cells = cols * rows;
+  buildGround(); buildBackdrop(); buildPlaces(); buildScenery(); buildFolk(); buildFog();
   loadFog();
   let x = 32, z = 21.6;
   try { const saved = (localStorage.getItem(posKey()) || '').split(',').map(Number); if (saved.length === 2 && saved.every(Number.isFinite)) { x = saved[0]; z = saved[1]; } } catch (e) {}
@@ -1298,6 +1517,7 @@ addEventListener('message', e => {
     document.body.classList.toggle('covered', paused || hidden); kick();
   }
   else if (d.type === 'pw:key' && typeof d.code === 'string') key(d.code, !!d.down);
+  else if (d.type === 'pw:talk' && built && typeof d.id === 'string') talk(d.id);
   else if (d.type === 'pw:say' && typeof d.text === 'string') { say(d.text.slice(0, 40)); if (d.hop && pet) pet.hopT = performance.now() / 1000; }
 });
 addEventListener('pagehide', () => { clearInput(); if (built) saveFog(); });

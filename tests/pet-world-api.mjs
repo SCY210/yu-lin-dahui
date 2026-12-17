@@ -48,8 +48,8 @@ try{
  await check(get(null),401);await check(get(7),403);
  let st=await check(get(1));
  assert.equal(st.plots.length,6);assert.ok(st.plots.every(p=>p===null));assert.deepEqual(st.bag,{});assert.equal(st.balance,5000);
- assert.equal(st.forage.length,10,'twelve points a day, the two in 雾谷 hidden until it is open');
- assert.deepEqual(st.games,{fish:0,herb:0,bug:0,dig:0});assert.equal(st.canEdit,undefined);assert.equal(st.pets.length,3);
+ assert.equal(st.forage.length,14,'sixteen points a day, the two in 雾谷 hidden until it is open');
+ assert.deepEqual(st.games,{fish:0,herb:0,bug:0,dig:0,hop:0,star:0});assert.deepEqual(st.rare,{});assert.equal(st.canEdit,undefined);assert.equal(st.pets.length,3);
  assert.equal(await row(),null,'entering the world writes no row');
 
  // seeds: only the common ones are for sale, at the price shown; the coins leave through the ledger
@@ -87,7 +87,7 @@ try{
 
  // forage points: where the shared rule says, once each a day, 雾谷 only with the pass
  const day='2035-03-26',spots=api.forageOf(day,'p1');
- assert.equal(spots.length,12);assert.deepEqual(st.forage.map(f=>f.id),spots.filter(f=>f.zone!=='mist').map(f=>f.id));
+ assert.equal(spots.length,16);assert.deepEqual(st.forage.map(f=>f.id),spots.filter(f=>f.zone!=='mist').map(f=>f.id));
  const spot=spots.find(f=>f.zone==='bamboo'),misty=spots.find(f=>f.zone==='mist');
  script=[0.1,0.9];st=await act(1,{action:'forage',spot:spot.id});
  assert.equal(st.bag.chizhi,2);assert.ok(st.forage.find(f=>f.id===spot.id).taken);
@@ -99,7 +99,7 @@ try{
  await act(1,{action:'mark',mark:'v1'},400);
  await act(1,{action:'game',game:'dig',score:5,ms:20000},400);
  st=await act(1,{action:'mark',mark:'b3'});assert.deepEqual(st.zones,['cave']);assert.equal(st.last.unlocked,'cave');
- st=await act(1,{action:'mark',mark:'c2'});assert.deepEqual(st.zones,['cave','mist']);assert.equal(st.forage.length,12);
+ st=await act(1,{action:'mark',mark:'c2'});assert.deepEqual(st.zones,['cave','mist']);assert.equal(st.forage.length,16);
  script=[0.9];st=await act(1,{action:'forage',spot:misty.id});assert.equal(st.bag.huanhun,2);
 
  // minigames: a score out of range, a round too short, and two rounds too close are refused; rewards go by tier
@@ -114,6 +114,15 @@ try{
  assert.equal(st.games.fish,5);assert.equal(st.bag.fish,6);
  now+=60000;st=await act(1,{action:'game',game:'fish',score:100,ms:20000});
  assert.equal(st.last.rewarded,false);assert.equal(st.bag.fish,6,'the sixth round of the day is for practice');assert.equal(st.games.fish,5);
+ // 踏波 and 观星: a score needs the time it takes to play; a rare seed counts toward the week's ceiling
+ await act(1,{action:'game',game:'hop',score:121,ms:60000},400);
+ await act(1,{action:'game',game:'hop',score:100,ms:19000},400);
+ await act(1,{action:'game',game:'star',score:40,ms:19000},400);
+ now+=60000;script=[0.05];st=await act(1,{action:'game',game:'hop',score:50,ms:30000});
+ assert.equal(st.last.tier,3);assert.deepEqual(st.last.gains,{'s:bibo':3,fish:1,'s:tongxin':1});assert.equal(st.games.hop,1);assert.deepEqual(st.rare,{'s:tongxin':1});
+ now+=60000;script=[0.99];st=await act(1,{action:'game',game:'star',score:33,ms:40000});
+ assert.equal(st.last.tier,3);assert.deepEqual(st.last.gains,{wudao:2,dust:1});assert.equal(st.games.star,1);assert.deepEqual(st.rare,{'s:tongxin':1});
+ assert.deepEqual((await row()).rare.n,{'s:tongxin':1});
  // 挖宝 (minesweeper): the cave's depth comes with the score; bounds and times go by it, an unknown depth is refused
  await act(1,{action:'game',game:'dig',score:9,ms:20000},400);
  await act(1,{action:'game',game:'dig',score:9,ms:20000,level:'abyss'},400);
@@ -140,7 +149,7 @@ try{
  // brewing: the recipe, the weekly cap and the garden's own stock limit; the pill lands where a bought one would
  r=await send(1,{action:'brew',pill:'revive',requestId:crypto.randomUUID()});assert.equal(r.status,400);assert.match((await r.json()).error,/还差.*灵石 ×1/);
  st=await act(1,{action:'brew',pill:'heal'});
- assert.equal(st.potions.heal,1);assert.equal(st.bag.chizhi,1);assert.equal(st.bag.fish,5);assert.equal(st.brewed.heal,1);
+ assert.equal(st.potions.heal,1);assert.equal(st.bag.chizhi,1);assert.equal(st.bag.fish,6);assert.equal(st.brewed.heal,1);
  assert.equal((await api.load()).players[1].pets.potions.heal,1);
  rec=await row();Object.assign(rec.bag,{chizhi:60,fish:40,yuehua:4});rec.brew.n.heal=14;await setRow(rec);
  r=await send(1,{action:'brew',pill:'heal',requestId:crypto.randomUUID()});assert.equal(r.status,400);assert.match((await r.json()).error,/这周最多炼 14 颗/);
