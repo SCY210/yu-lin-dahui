@@ -16,7 +16,7 @@ const figures={
  springpig:['springPig',0xd4a39c,0xa96a72,0xf3c2a3,1.14,1.13,1.17],
 };
 // Each review-approved web asset is optional. Only the matching form loads it.
-const replacements=Object.freeze({"qingliox":{"stage":"ascend","file":"qingli-ox-ascend.js"},"incensesnake":{"stage":"ascend","file":"incense-snake-ascend.js"},"dewrabbit":{"stage":"ascend","file":"dew-rabbit-ascend.js"},"lanternmouse":{"stage":"adult","file":"lantern-mouse-adult.js"}});
+const replacements=Object.freeze({"qingliox":{"stage":"ascend","file":"qingli-ox-ascend.js"},"incensesnake":{"stage":"ascend","file":"incense-snake-ascend.js"},"dewrabbit":{"stage":"ascend","file":"dew-rabbit-ascend.js"},"lanternmouse":{"stage":"adult","file":"lantern-mouse-adult.js"},"nightdog":{"stage":"ascend","file":"night-dog-ascend.js"},"wakingtiger":{"stage":"ascend","file":"waking-tiger-ascend.js"},"springpig":{"stage":"ascend","file":"spring-pig-ascend.js"}});
 const loads=new Map();
 const replacementBase=typeof document!=='undefined' && document.currentScript?.src ? new URL('.',document.currentScript.src) : null;
 function register(kind){

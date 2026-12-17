@@ -21,7 +21,7 @@
     });
   }
   function zodiacScript(file){
-    if(!zodiacScripts.has(file))zodiacScripts.set(file,script('zodiac/'+file+'.js?v='+(file==='zodiac-kit'?'20261216r3':file==='runtime'?'20261217fidelity2':'20261216z1'))
+    if(!zodiacScripts.has(file))zodiacScripts.set(file,script('zodiac/'+file+'.js?v='+(file==='zodiac-kit'?'20261216r3':file==='runtime'?'20261217fidelity3':'20261216z1'))
       .catch(error=>{zodiacScripts.delete(file);throw error}));
     return zodiacScripts.get(file);
   }
@@ -51,7 +51,7 @@
       if (recast.has(kind)) {
         if (window.LingPets?.[kind]) return Promise.resolve();
         if (!loaded.has(kind)) loaded.set(kind,(kind==='raindragon'?Promise.resolve():zodiacScript('zodiac-kit'))
-          .then(()=>script(recast.get(kind)+'.js?v='+(kind==='cloudsheep'?'20261216r3':'20261217fidelity1')))
+          .then(()=>script(recast.get(kind)+'.js?v='+(kind==='cloudsheep'?'20261217fidelity3':'20261217fidelity1')))
           .then(()=>{if(!window.LingPets?.[kind])throw Error('生肖实装未加载：'+kind)})
           .catch(error=>{loaded.delete(kind);throw error}));
         return loaded.get(kind);

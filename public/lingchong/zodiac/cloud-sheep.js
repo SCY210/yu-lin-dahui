@@ -306,7 +306,7 @@ function cloudLamb(stage){
  return {
  id:'cloudSheep',sign:'羊',label:'织云羊',batch:2,
  title:'未 · 云锦',view:high?-.745:-.68,signature:'织云踏',scale:high?.93:1.04,
- note:high?'青玉角如两支织梭，长绒卷成云层，起步时肩后的织云纱迎风展开。':
+ note:high?'青玉盘角绕着金丝，耳边绒毛轻颤，抬蹄间胸前云鬃层层舒展。':
   grown?'青玉角向后盘旋，羊蹄着地时，肩绒织出一缕迎风的纱。':'小卷角刚露尖，短尾轻颤，歪头时能看清额上的第一束云绒。',
  pivot:high?[.759,-.494]:grown?[.521,-.418]:[.389,-.361],speed:high?.51:grown?.425:.36,
  stride:high?.33:grown?.265:.195,stepHeight:high?.125:.092,frameY:high?1.05:grown?.66:.60,
@@ -356,20 +356,47 @@ function cloudFiberFinish(model){
   }
 }
 const specs={baby:cloudLamb(0),adult:cloudLamb(1),ascend:cloudLamb(2)};
+// 只在化形首次出场时请求重塑网格。加载中沿用原造型，失败可在下次进场重试。
+const scriptURL=typeof document!=='undefined'&&document.currentScript?.src;
+let job;
+function prepare(K,stage){
+ if(stage!=='ascend'||!scriptURL||typeof w.LingZodiacRecast?.cloudsheep==='function')return Promise.resolve();
+ if(!job)job=new Promise((resolve,reject)=>{
+  const el=document.createElement('script');
+  const fail=()=>{clearTimeout(timer);el.onload=el.onerror=null;el.remove();reject(new Error('织云羊造型加载失败'));};
+  const timer=setTimeout(fail,8000);
+  el.src=new URL('cloud-sheep-ascend.js?v=20261217fidelity1',scriptURL);
+  el.onload=()=>{
+   if(typeof w.LingZodiacRecast?.cloudsheep!=='function'){fail();return;}
+   clearTimeout(timer);el.onload=el.onerror=null;resolve();
+  };
+  el.onerror=fail;
+  document.head.appendChild(el);
+ }).catch(()=>{job=undefined;});
+ return job;
+}
 w.LingPets.cloudsheep={
+ prepare,
  label:'织云羊',name:'织云羊',previewYaw:-.68,
  egg:{shell:0xd4cce1,spot:0x998ba6,glow:0xe9d2b8},
  stageNotes:Object.fromEntries(Object.entries(specs).map(([k,v])=>[k,v.note])),
  build(K,stage,opt={}){
   if(!Object.hasOwn(specs,stage))throw Error('未知生肖形态');
-  const model=Z.quad(K,stage==='adult'?'baby':stage,opt,specs[stage]),{g,head}=model;
+  let model;
+  if(stage==='ascend'&&typeof w.LingZodiacRecast?.cloudsheep==='function'){
+   try{model=w.LingZodiacRecast.cloudsheep(K,stage,opt);}catch(e){/* 兼容不支持新材质的客户机 */}
+  }
+  if(!model){
+   model=Z.quad(K,stage==='adult'?'baby':stage,opt,specs[stage]);
+   if(stage==='ascend')cloudFiberFinish(model);
+  }
+  const {g,head}=model;
   if(stage==='adult'){
    g.scale.x*=1.15;g.scale.y*=1.12;g.scale.z*=1.13;
    head.scale.multiplyScalar(.94);
    model.modelHeight*=1.12;model.centerY*=1.12;model.frameY*=1.12;
    g.updateMatrixWorld(true);
   }
-  if(stage==='ascend')cloudFiberFinish(model);
   const run=model.update,release=g.userData.dispose;
   let released=false;
   g.userData.dispose=()=>{
