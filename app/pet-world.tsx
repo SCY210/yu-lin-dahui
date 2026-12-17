@@ -44,6 +44,15 @@ async function call(body?:Record<string,unknown>,base?:WorldStatus):Promise<Worl
 }
 const sceneMap={w:mapSize.w,h:mapSize.h,zones,ways,sites,plots:plotSpots,marks:marks.map(m=>({id:m.id,name:m.name,zone:m.zone,x:m.x,y:m.y,shape:m.shape})),decos};
 const media=(q:string)=>typeof window!=='undefined'&&typeof window.matchMedia==='function'?window.matchMedia(q):null;
+/** 真正的全屏（藏起手机的时间、电量和底部按键），再尽量锁成横屏；答应锁成横屏才回 true。浏览器只在手指刚点过之后才答应，
+ * 所以进来时试一次，之后在世界里点一下还会再试。iPhone 的 Safari 不让网页全屏，回 false。 */
+export function goFullscreen(el:HTMLElement|null):Promise<boolean>{
+ if(!el||typeof document==='undefined'||typeof window==='undefined')return Promise.resolve(false);
+ const lock=()=>{const o=window.screen?.orientation as (ScreenOrientation&{lock?:(d:string)=>Promise<void>})|undefined;return typeof o?.lock==='function'?o.lock('landscape').then(()=>true,()=>false):Promise.resolve(false)};
+ if(document.fullscreenElement===el)return lock();
+ if(typeof el.requestFullscreen!=='function')return Promise.resolve(false);
+ try{return el.requestFullscreen({navigationUI:'hide'}).then(lock,()=>false)}catch{return Promise.resolve(false)}
+}
 
 export default function PetWorld({actor,onExit,onGo}:Props){
  const who=actor??'';
@@ -79,16 +88,25 @@ export default function PetWorld({actor,onExit,onGo}:Props){
   mounted.current=true;
   const leaveWorldView=enterWorldView();
   const el=screen.current;el?.showModal?.();
-  let full=false;
-  try{void el?.requestFullscreen?.().then(()=>{full=true;const o=window.screen?.orientation as (ScreenOrientation&{lock?:(d:string)=>Promise<void>})|undefined;void o?.lock?.('landscape').catch(()=>{})},()=>{})}catch{/* 不支持全屏 */}
+  void goFullscreen(el ?? null);
   return()=>{
    mounted.current=false;leaveWorldView();
    try{window.screen?.orientation?.unlock?.()}catch{/* 没锁过 */}
-   if(full&&typeof document!=='undefined'&&document.fullscreenElement===el)void document.exitFullscreen().catch(()=>{});
+   if(el&&typeof document!=='undefined'&&document.fullscreenElement===el)void document.exitFullscreen().catch(()=>{});
    el?.close?.();
    if(dirty.current&&typeof window!=='undefined')window.dispatchEvent(new Event('yulin:club-stale'));
   };
  },[]);
+ // 进来那一下浏览器常不给全屏（页面还在加载，不算手指点的）；按手机返回退出全屏后也一样：之后在世界里点一下就再试。
+ // 3D 场景在同源的 iframe 里，摇杆和点地面的手指落在那里，所以那边也听
+ useEffect(()=>{
+  const el=screen.current,f=frame.current;if(!el||typeof document==='undefined'||typeof el.requestFullscreen!=='function')return;
+  const again=()=>{if(document.fullscreenElement!==el)void goFullscreen(el)};
+  let inner:Document|null=null;
+  const hook=()=>{inner?.removeEventListener('pointerup',again,true);try{inner=f?.contentDocument??null}catch{inner=null}inner?.addEventListener('pointerup',again,true)};
+  el.addEventListener('pointerup',again,true);hook();f?.addEventListener('load',hook);
+  return()=>{el.removeEventListener('pointerup',again,true);f?.removeEventListener('load',hook);inner?.removeEventListener('pointerup',again,true)};
+ },[flat]);
  useEffect(()=>{
   const q=media('(orientation: portrait) and (pointer: coarse)');if(!q)return;
   const on=()=>setPortrait(q.matches);q.addEventListener('change',on);return()=>q.removeEventListener('change',on);
@@ -320,7 +338,7 @@ export default function PetWorld({actor,onExit,onGo}:Props){
    <span className="pw-phone" aria-hidden="true"/>
    <h2>把手机横过来</h2>
    <p>灵兽世界是横屏的。横过来就自动继续；没反应的话，先打开手机的「自动旋转」。</p>
-   <div className="pw-actions"><button type="button" className="primary" onClick={()=>setForced(true)}>转不过来，直接横着显示</button><button type="button" className="ghost" onClick={onExit}>返回灵宠园</button></div>
+   <div className="pw-actions"><button type="button" className="primary" onClick={()=>void goFullscreen(screen.current).then(locked=>{if(!locked)setForced(true)})}>全屏横着显示</button><button type="button" className="ghost" onClick={onExit}>返回灵宠园</button></div>
   </div>}
  </dialog>;
 }

@@ -9,8 +9,8 @@ import React,{act} from 'react';
 import {create} from 'react-test-renderer';
 
 const common={bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('.')},external:['react','react/*','react-dom','react-dom/*'],loader:{'.css':'empty'},banner:{js:"import {createRequire} from 'node:module';const require=createRequire(import.meta.url);"}};
-await build({...common,stdin:{contents:"export {default} from './app/pet-world.tsx';export {PetHome} from './app/pet-home.tsx';export {ClubNavigationContext} from './lib/client/club-navigation-react.tsx';export {defaultWorldRules,marks,forageOf} from './lib/domain/pet-world.ts';",resolveDir:resolve('.'),loader:'ts'},outfile:'.test-output/pet-world-ui.mjs'});
-const {default:PetWorld,PetHome,ClubNavigationContext,defaultWorldRules:rules,marks,forageOf}=await import(pathToFileURL(resolve('.test-output/pet-world-ui.mjs')).href);
+await build({...common,stdin:{contents:"export {default,goFullscreen} from './app/pet-world.tsx';export {PetHome} from './app/pet-home.tsx';export {ClubNavigationContext} from './lib/client/club-navigation-react.tsx';export {defaultWorldRules,marks,forageOf} from './lib/domain/pet-world.ts';",resolveDir:resolve('.'),loader:'ts'},outfile:'.test-output/pet-world-ui.mjs'});
+const {default:PetWorld,goFullscreen,PetHome,ClubNavigationContext,defaultWorldRules:rules,marks,forageOf}=await import(pathToFileURL(resolve('.test-output/pet-world-ui.mjs')).href);
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const store=new Map();
 globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v))};
@@ -65,7 +65,19 @@ try{
  // a phone held upright: the rotate prompt covers the world; the fallback button shows it sideways instead
  upright=true;await mount();
  assert.ok(has('pw-rotate')&&page().includes('把手机横过来')&&page().includes('自动旋转'));
- await tap('转不过来，直接横着显示');assert.ok(!has('pw-rotate')&&has('pw-forced'));
+ await tap('全屏横着显示');assert.ok(!has('pw-rotate')&&has('pw-forced'),'no fullscreen here: falls back to turning the page sideways');
+ // real fullscreen hides the phone's clock and battery, then locks landscape; a refused lock or no fullscreen says false
+ {
+  const asked=[],el={requestFullscreen:o=>{asked.push(['full',o?.navigationUI]);document.fullscreenElement=el;return Promise.resolve()}};
+  window.screen={orientation:{lock:d=>{asked.push(['lock',d]);return Promise.resolve()}}};
+  assert.equal(await goFullscreen(el),true);assert.deepEqual(asked,[['full','hide'],['lock','landscape']]);
+  assert.equal(await goFullscreen(el),true,'already fullscreen: only locks again');assert.equal(asked.length,3);
+  window.screen={orientation:{lock:()=>Promise.reject(new Error('no'))}};document.fullscreenElement=null;
+  assert.equal(await goFullscreen(el),false,'fullscreen but the lock is refused');
+  const no={requestFullscreen:()=>Promise.reject(new Error('needs a tap'))};document.fullscreenElement=null;
+  assert.equal(await goFullscreen(no),false);assert.equal(await goFullscreen({}),false);assert.equal(await goFullscreen(null),false);
+  window.screen={};document.fullscreenElement=null;
+ }
  upright=false;await mount();assert.ok(!has('pw-rotate'));
  assert.deepEqual(calls,['GET','GET'],'read once on entry, no polling');
 
