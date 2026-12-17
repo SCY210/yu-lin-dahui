@@ -9,7 +9,11 @@ import {carriedAt,madridWeek,talentAt} from '../lib/domain/pet-buffs';
 import {pointsBreakdown} from '../lib/client/ranking-breakdown';
 import type {PetKind} from '../lib/domain/pet-catalog';
 import type {Event,State} from '../lib/domain/types';
-import {coinEpoch as at,coinEvent,coinFixture,coinMatch,coinSignup} from './helpers/automatic-coins-fixture';
+import {coinEvent,coinFixture,coinMatch,coinSignup} from './helpers/automatic-coins-fixture';
+
+/** 打球的灵宠加成只算到 petPlayCutoff（2026-12-18 00:00 马德里时间）为止。这里的旧规则测试都放在那之前的一个周三中午
+ * （在 2026-12-11 的重伤规则和 2026-12-13 取消缚灵索之后），活动都在 35 小时以内开始。 */
+const at=Date.UTC(2026,11,16,12);
 
 const hour=3600000;
 /** A pet carried since long before the activities, grown (and ascended) as asked. */
@@ -182,7 +186,7 @@ test('羁押 after the 缚灵索 was taken away (2026-12-13): a capture dated la
   const pet=s.players[0].pets!.items[0];
   // a capture can no longer be carried by the captor (petCarry needs it held), so only the record is there
   if(caught)pet.captures=[{by:'p2',at:at+hour,until:at+hour+72*hour,lv:0,petId:'p2-pet',battleId:'b'}];
-  activity(s,'e0',at+30*60000,[true]);activity(s,'e1',at+4*hour,[false]);activity(s,'e2',at+80*hour,[true]);
+  activity(s,'e0',at+30*60000,[true]);activity(s,'e1',at+4*hour,[false]);activity(s,'e2',at+30*hour,[true]);
   reconcileAutomaticCoins(s,at+90*hour);
   return [petCoins(s),petCoins(s,'p2')];
  };

@@ -11,6 +11,7 @@ import {eventRankingEnabled} from './event-ranking';
 import {bountyOutcome} from './bounties';
 import {battleMarks,carriedAt,madridWeek,markOf,petCarriers,petCompanionCoins,petTailwindPerEvent,petTigerMargin,petTurtleGames,petWeeklyLimit,talentAt} from './pet-buffs';
 import {battleSpirit} from './pet-battle-rules';
+import {petPlayCutoff} from './pet-activity-shared';
 import type {RatedGame} from './realm-rating';
 import {fail,type Event,type State,type TreasureRewardClaim} from './types';
 
@@ -109,7 +110,7 @@ function rewardEntitlements(s:State,now:number,ledger?:RealmLedger){
 }
 
 const gameOrder=(a:RatedGame,b:RatedGame)=>a.end-b.end||a.matchId.localeCompare(b.matchId)||a.gameIndex-b.gameIndex;
-/** 灵宠加成 (lib/domain/pet-buffs.ts, docs/PETS.md): 陪伴羽币 for taking part with a hatched pet carried when the
+/** 灵宠加成，只到 petPlayCutoff 为止 (lib/domain/pet-buffs.ts, docs/PETS.md): 陪伴羽币 for taking part with a hatched pet carried when the
  * activity started, and the coin talents of a grown one. Activities are worked out in the order they started, so the
  * weekly limits go to the earliest ones; a limit counts only what was actually paid. */
 function petCoinClaims(s:State,now:number,events:Map<string,Event>,members:Set<string>,index:ParticipationIndex,rated:RealmLedger,prior:ReadonlyMap<string,number>){
@@ -127,7 +128,10 @@ function petCoinClaims(s:State,now:number,events:Map<string,Event>,members:Set<s
  }
  // 同场共用马德里周次。只为有每周上限的天赋计算，活动按开场时间排序。
  let weekStart:number|undefined,week=0;
- for(const e of ordered)for(const [playerId,h] of pets){
+ for(const e of ordered){
+  // 打球和灵宠分开以后开始的活动不再有灵宠加成；活动按开场时间排好了，后面的都不用看。之前的照原样算，不会扣回。
+  if(e.start>=petPlayCutoff)break;
+  for(const [playerId,h] of pets){
   const carried=members.has(playerId)?carriedAt(h,e.start):undefined;if(!carried)continue;
   // 斗法: a pet knocked out sits this activity out; one that won brings 战意 (lib/domain/pet-battle-rules.ts)
   const mark=markOf(marks,playerId,e.id,carried.pet.id);if(mark.wounded)continue;
@@ -149,6 +153,7 @@ function petCoinClaims(s:State,now:number,events:Map<string,Event>,members:Set<s
   else if(talent.kind==='turtle'||talent.kind==='arceus'){if(room>0&&games.length>=petTurtleGames){times=1;amount=talent.value}}
   else if(talent.kind==='kun'){if(room>0&&games.some((g,i)=>i>0&&i+1<games.length&&!games[i-1].won&&g.won&&games[i+1].won)){times=1;amount=talent.value}}
   if(add('pet_talent',amount)&&limit!==undefined)weekly.set(limitKey,(weekly.get(limitKey)??0)+times);
+  }
  }
  return claims;
 }

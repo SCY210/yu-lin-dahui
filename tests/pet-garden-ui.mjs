@@ -40,7 +40,7 @@ try{
  assert.equal(requests.at(-1),'/api/pet-garden?playerId=B');
  assert.deepEqual(visits,['B'],'the visit is recorded');
  assert.ok(page().includes('阿B 的灵宠园'));assert.ok(page().includes('麒麒'));assert.ok(page().includes('沧澜灵鲤'),'an unnamed pet goes by its kind');
- assert.ok(page().includes('4 胜 2 负'));assert.ok(page().includes('焰尾灵狸灵蛋'));assert.ok(page().includes('孵化 2.5/6 局'));assert.ok(!page().includes('座下羁押'),'缚灵索玩法取消（2026-12-13）: no pet held is listed');
+ assert.ok(page().includes('4 胜 2 负'));assert.ok(page().includes('焰尾灵狸灵蛋'));assert.ok(page().includes('孵化 2.5/6'));assert.ok(!page().includes('座下羁押'),'缚灵索玩法取消（2026-12-13）: no pet held is listed');
  // 全家福 first: every pet at home on one platform (the one away in 羁押 is not there); 「单只互动」 is the single stage
  assert.equal(ui.root.findAllByType('iframe')[0].props.src,'/lingchong/garden.html');
  assert.ok(button('全家福 · 2'),'two at home, the one held away left out');
@@ -54,7 +54,7 @@ try{
  assert.ok(!button('挑战它'));assert.ok(page().includes('被 阿C 羁押着'));assert.ok(page().includes('只有 TA 正携带的那只会迎战'));
  // An egg: its progress, no challenge, and the stage shows the egg.
  await act(()=>buttons().find(b=>text(b).includes('焰尾灵狸灵蛋')).props.onClick());
- assert.ok(page().includes('2.5/6 局 · 42%'));assert.ok(page().includes('灵蛋不能被挑战'));assert.ok(!button('挑战它'));
+ assert.ok(page().includes('2.5/6 · 42%'));assert.ok(page().includes('灵蛋不能被挑战'));assert.ok(!button('挑战它'));
  // Out of sorties: the reason is on the button.
  await mount(battle({block:'今天已经出征过了，明天再来'}));
  assert.equal(button('今天已经出征过了').props.disabled,true);

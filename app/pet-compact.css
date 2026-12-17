@@ -68,7 +68,7 @@
  html:not([data-pet-landscape]) .club-garden .pet-notices:not(.open) .pet-card>div{flex:1 1 0;min-width:0}
  html:not([data-pet-landscape]) .club-garden .pet-notices:not(.open) .pet-card>div>b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  html:not([data-pet-landscape]) .club-garden .pet-notices:not(.open) .pet-card>div>b>em{margin-left:4px;padding:1px 5px;font-size:11px}
- html:not([data-pet-landscape]) .club-garden .pet-notices:not(.open) .pet-card>div>small{display:none}
+ html:not([data-pet-landscape]) .club-garden .pet-notices:not(.open) .pet-card>div>:is(small,ul){display:none}
  html:not([data-pet-landscape]) .club-garden .pet-notices:not(.open) .pet-card>.pet-dot{flex:none;width:20px;height:25px}
  html:not([data-pet-landscape]) .club-garden .pet-notices:not(.open) .pet-card>:is(.primary,.secondary){flex:none;min-height:34px;padding:4px 10px;font-size:13px;white-space:nowrap}
  html:not([data-pet-landscape]) .club-garden .pet-notices:not(.open) .pet-card>.pet-xiongshui-close{flex:none;position:static;width:32px;height:32px}

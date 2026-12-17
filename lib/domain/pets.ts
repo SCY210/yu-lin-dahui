@@ -1,4 +1,5 @@
-import {companionGames,petStage,petHp,hpRate} from './pet-health';
+import {companionProgress,petStage,petHp,hpRate} from './pet-health';
+import {petCarryDayGames,petDaysSince,petNestDayGames,petPlayCutoff} from './pet-activity-shared';
 import {z} from 'zod';
 import {petHundredLevelSince} from './pet-level-baseline';
 import {isGuest} from './guests';
@@ -119,19 +120,33 @@ export function countedGames(s:Pick<State,'events'>,games:readonly RatedGame[]|u
  const events=index??new Map(s.events.map(e=>[e.id,e]));
  return games.filter(g=>{const e=events.get(g.eventId);return !e||eventRankingEnabled(e)});
 }
-/** Games toward hatching: finished after the egg went into the nest, plus half a game for each day it was warmed. */
-export function hatchProgress(pet:PetRecord,games:readonly RatedGame[]){
+/** The egg's stays in the nest: earlier ones before it was swapped or taken out, and the one still going on. */
+const nestSpansOf=(pet:PetRecord)=>[...(pet.nestSpans??[]),...(pet.nestAt===undefined?[]:[[pet.nestAt,Infinity] as [number,number]])];
+/** 孵化进度（满 petHatchGames 破壳）：每捂一天蛋加 petWarmGain；petPlayCutoff 以前开打、在巢里时打完的局照旧各算 1；
+ * 从 petPlayCutoff 起，蛋在孵化巢里每满一天算 petNestDayGames。只增不减：旧局数不动，天数只会随时间变多。 */
+export function hatchProgress(pet:PetRecord,games:readonly RatedGame[],now:number){
  if(pet.hatchedAt||pet.quickenedAt!==undefined)return petHatchGames;
- // games while it sat in the nest: now, and any earlier stays before it was swapped out
- const spans=[...(pet.nestSpans??[]),...(pet.nestAt===undefined?[]:[[pet.nestAt,Infinity] as [number,number]])];
+ const spans=nestSpansOf(pet);
  let progress=(pet.warmDays?.length??0)*petWarmGain;
- if(spans.length)for(const g of games){
-  if(progress>=petHatchGames)break;
-  if(spans.some(([from,to])=>g.end>from&&g.end<=to))progress++;
+ if(spans.length){
+  progress+=petDaysSince(spans,now).days*petNestDayGames;
+  for(const g of games){
+   if(progress>=petHatchGames)break;
+   if(g.start<petPlayCutoff&&spans.some(([from,to])=>g.end>from&&g.end<=to))progress++;
+  }
  }
  return Math.min(petHatchGames,progress);
 }
-export {companionGames,petStage} from './pet-health';
+/** 条件读取的时钟边界（lib/club-read-cache.ts）：这位球友的孵化进度或陪伴进度下一次因为「满一天」而变的时刻。 */
+export function nextPetDayAt(h:PetHolding|undefined,now:number){
+ let at=Infinity;if(!h)return at;
+ const egg=h.nest?h.items.find(x=>x.id===h.nest):undefined;
+ if(egg&&!egg.hatchedAt&&egg.quickenedAt===undefined)at=petDaysSince(nestSpansOf(egg),now).next;
+ const carried=lastCarry(h),pet=carried&&carried.from===undefined?h.items.find(x=>x.id===carried.petId):undefined;
+ if(pet&&!pet.ascendedAt)at=Math.min(at,companionProgress(pet,h.carry,[],now).next);
+ return at;
+}
+export {companionGames,companionProgress,petStage} from './pet-health';
 // 相同时刻取列表中最后一条，与原先稳定排序后取末项一致。
 function lastCarry(h:PetHolding|undefined){
  const list=h?.carry;if(!list?.length)return;
@@ -324,7 +339,7 @@ export function petEggBuy(s:State,a:Account,input:unknown,now:number,random:()=>
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petEggBuy',reason:'宝阁购买'+egg.name,changes:{playerId:p.id,egg:c.egg??'spirit',kind,petId:pet.id,price}});
  return pet;
 }
-/** 放入孵化巢：孵化巢一次只放一颗；之后打完的计分小局才算进度。 */
+/** 放入孵化巢：孵化巢一次只放一颗；在巢里每满一天算 1 点孵化进度（2026-12-18 起不再看打球）。 */
 export function petNest(s:State,a:Account,input:unknown,now:number){
  const c=petNestInput.parse(input),p=member(s,a,'孵蛋'),h=holding(p),pet=petOf(p,c.petId);
  if(pet.hatchedAt)fail('它已经破壳了');
@@ -347,7 +362,7 @@ export function petNestOut(s:State,a:Account,input:unknown,now:number){
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petNestOut',reason:'移出孵化巢',changes:{playerId:p.id,petId:pet.id,kind:pet.kind}});
  return pet;
 }
-/** 捂蛋：每天第一次长按孵化巢里的蛋，算半局。 */
+/** 捂蛋：每天第一次长按孵化巢里的蛋，孵化进度加 0.5。 */
 export function petWarm(s:State,a:Account,input:unknown,now:number){
  const c=petWarmInput.parse(input),p=member(s,a,'捂蛋'),h=holding(p),pet=petOf(p,c.petId),day=petDay(now);
  if(h.nest!==pet.id||pet.hatchedAt)fail('只能捂孵化巢里的蛋');
@@ -376,7 +391,7 @@ export function petQuicken(s:State,a:Account,input:unknown,now:number){
  const pet=petOf(p,c.petId);
  if(pet.hatchedAt)fail('它已经破壳了');
  if(h.nest!==pet.id)fail('先把蛋放进孵化巢，再烧催灵火');
- if(hatchProgress(pet,gamesOf(s,p.id,now))>=petHatchGames)fail('它已经孵好了，等它破壳就行');
+ if(hatchProgress(pet,gamesOf(s,p.id,now),now)>=petHatchGames)fail('它已经孵好了，等它破壳就行');
  if(c.useHeld){
   if(quickensHeld(p)<1)fail(`你没有宗门赏赐的${petQuickenItem.name}了`);
   h.quickensUsed=(h.quickensUsed??0)+1;
@@ -394,7 +409,7 @@ export function petHatch(s:State,a:Account,input:unknown,now:number){
  const c=petHatchInput.parse(input),p=member(s,a,'孵蛋'),h=holding(p),pet=petOf(p,c.petId);
  if(pet.hatchedAt)return pet;
  if(h.nest!==pet.id)fail('它还没放进孵化巢');
- if(hatchProgress(pet,gamesOf(s,p.id,now))<petHatchGames)fail(`还没孵好，要打满 ${petHatchGames} 局`);
+ if(hatchProgress(pet,gamesOf(s,p.id,now),now)<petHatchGames)fail(`还没孵好：孵化进度要满 ${petHatchGames}，蛋在孵化巢里每满一天加 ${petNestDayGames}，每天捂蛋加 ${petWarmGain}`);
  pet.hatchedAt=now;gainPetAffinity(pet,petHatchAffinity);h.nest=undefined;
  // 在仓库孵出来的：背包有空位就进背包，满了先留在仓库（2026-12-13）
  settlePetSlots(h,storageClock(s,p,now));
@@ -408,7 +423,7 @@ export function canAscend(pet:PetRecord,games:number){return !!pet.grownAt&&!pet
 export function petGrow(s:State,a:Account,input:unknown,now:number){
  const c=petGrowInput.parse(input),p=member(s,a,'培养灵宠'),h=holding(p),pet=petOf(p,c.petId);
  if(pet.grownAt)return pet;home(pet,now);
- if(!canGrow(pet,companionGames(pet,h.carry,gamesOf(s,p.id,now))))fail(`还不能长大：要携带它打满 ${petGrowth.adult.games} 局，亲密到 Lv.${petGrowth.adult.level}`);
+ if(!canGrow(pet,companionProgress(pet,h.carry,gamesOf(s,p.id,now),now).games))fail(`还不能长大：陪伴进度要满 ${petGrowth.adult.games}（携带它每满一天加 ${petCarryDayGames}），亲密到 Lv.${petGrowth.adult.level}`);
  pet.grownAt=now;evolved(pet,now);return pet;
 }
 /** Whom a member holds in 羁押 now: the pet, its owner and the capture. */
@@ -536,7 +551,7 @@ export function petAscend(s:State,a:Account,input:unknown,now:number){
  const c=petAscendInput.parse(input),p=member(s,a,'化形'),h=holding(p),pet=petOf(p,c.petId);
  if(pet.ascendedAt)return pet;home(pet,now);
  if(!(h.pills??0))fail('储物戒里没有化形丹');
- if(!canAscend(pet,companionGames(pet,h.carry,gamesOf(s,p.id,now))))fail(`还不能化形：要成年、携带它打满 ${petGrowth.ascend.games} 局、亲密到 Lv.${petGrowth.ascend.level}`);
+ if(!canAscend(pet,companionProgress(pet,h.carry,gamesOf(s,p.id,now),now).games))fail(`还不能化形：要成年、陪伴进度满 ${petGrowth.ascend.games}（携带它每满一天加 ${petCarryDayGames}）、亲密到 Lv.${petGrowth.ascend.level}`);
  h.pills=(h.pills??0)-1;pet.ascendedAt=now;evolved(pet,now);
  s.audits.push({id:crypto.randomUUID(),at:now,actor:a.id,action:'petAscend',reason:'灵宠化形',changes:{playerId:p.id,kind:pet.kind,petId:pet.id}});
  return pet;
@@ -683,9 +698,9 @@ export function petView(s:State,a:Account,games:readonly RatedGame[]|undefined,n
  const foods=bag.length?[...bag,...storedEggs].filter(x=>!notFood(x,now,carried)):[];
  const heal=petHealAccess(s,a,p,now);
  const releaseWeek=madridWeek(now),releaseDuel=!!p&&inDuel(s,p.id,now);
- const summary=(pet:PetRecord)=>({...(pet.source==='support'?{bound:true}:{}),...(pet.hatchedAt?{health:petHp(pet,h,counted,now,hpRate(s))}:{}),id:pet.id,kind:pet.kind,name:pet.name??petInfo(pet.kind)?.name??'',stage:petStage(pet),level:petLevelOf(pet),hatch:hatchProgress(pet,counted),away:!!activeCapture(pet,now)});
+ const summary=(pet:PetRecord)=>({...(pet.source==='support'?{bound:true}:{}),...(pet.hatchedAt?{health:petHp(pet,h,counted,now,hpRate(s))}:{}),id:pet.id,kind:pet.kind,name:pet.name??petInfo(pet.kind)?.name??'',stage:petStage(pet),level:petLevelOf(pet),hatch:hatchProgress(pet,counted,now),away:!!activeCapture(pet,now)});
  const full=(pet:PetRecord)=>{
-  const stage=petStage(pet),hatch=hatchProgress(pet,counted),companion=companionGames(pet,h?.carry,counted),away=!!activeCapture(pet,now),level=petLevelOf(pet);
+  const stage=petStage(pet),hatch=hatchProgress(pet,counted,now),companion=companionProgress(pet,h?.carry,counted,now).games,away=!!activeCapture(pet,now),level=petLevelOf(pet);
   const nature=natureOf(pet),stats=(st:FightStage)=>petStats(pet.kind,st,level,petDefense(pet.kind,st,level),nature);
   return {id:pet.id,kind:pet.kind,name:pet.name??petInfo(pet.kind)?.name??'',source:pet.source,...(pet.hidden?{hidden:true}:{}),stage,affinity:petAffinityOf(pet),level,...(pet.levelBaseline?.offset?{levelRestored:true}:{}),
    ...(heal&&stage!=='egg'?{selfHeal:{blocked:heal(pet)}}:{}),

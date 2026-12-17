@@ -1,6 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {coinFixture,coinEpoch as t} from './helpers/automatic-coins-fixture';
+import {coinFixture} from './helpers/automatic-coins-fixture';
+
+// carriedAt 只回答 petPlayCutoff（2026-12-18）以前的时刻，所以用那之前的时间。
+const t=Date.UTC(2026,11,16,12);
 import {newPet,petView,petStorage,petCarry,carriedOwnPet,autoCarry,petEggSell,petNest,petGift,petCare,holding} from '../lib/domain/pets';
 import {receivePet,removePet,settlePetSlots,petSlots,bagPets} from '../lib/domain/pet-storage';
 import {carriedAt} from '../lib/domain/pet-buffs';

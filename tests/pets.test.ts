@@ -13,7 +13,7 @@ import {affinityFor,fedAffinity,levelProgress,petBreakItem,petCatalog,petLevel,p
 import {petBattle,petBattleView,petHp,hpRate} from '../lib/domain/pet-battle';
 import {ropeBlock} from '../lib/domain/pet-capture';
 import {projectClubState} from '../lib/club-view';
-import {coinEpoch,coinFixture} from './helpers/automatic-coins-fixture';
+import {coinFixture} from './helpers/automatic-coins-fixture';
 
 const t0=Date.parse('2026-10-01T08:00:00Z'),hour=3600000,day=24*hour;
 function fixture(){
@@ -59,12 +59,12 @@ test('the egg hatches after six counted games in the nest, warming adds half a g
  const s=fixture(),a=acct(s,'B');
  const pet=petClaim(s,a,{requestId:crypto.randomUUID()},t0,()=>0);
  play(s,t0-5*hour,3);
- assert.equal(hatchProgress(pet,gamesOf(s,'B',t0+hour)),0,'games before the nest do not count');
+ assert.equal(hatchProgress(pet,gamesOf(s,'B',t0+hour),t0+hour),0,'games before the nest do not count');
  petWarm(s,a,{petId:pet.id},t0+hour);
  assert.throws(()=>petWarm(s,a,{petId:pet.id},t0+2*hour),/今天已经捂过/);
  play(s,t0+2*hour,5);
  const later=t0+day;
- assert.equal(hatchProgress(pet,gamesOf(s,'B',later)),5.5);
+ assert.equal(hatchProgress(pet,gamesOf(s,'B',later),later),5.5);
  assert.throws(()=>petHatch(s,a,{petId:pet.id},later),/还没孵好/);
  petWarm(s,a,{petId:pet.id},later);
  assert.equal(view(s,'B',later).eggs[0].canHatch,true);assert.equal(view(s,'B',later).items.length,0,'灵蛋在仓库里孵，背包不放蛋（2026-12-13）');
@@ -105,6 +105,8 @@ test('care adds affinity up to each daily limit, and only for a hatched pet',()=
 });
 
 test('carrying counts companion games, changes once a day, and growth and 化形 need games, level and a 化形丹',()=>{
+ // 陪伴局数只算 petPlayCutoff（2026-12-18）以前开打的局，所以这里用那之前的时间。
+ const coinEpoch=Date.UTC(2026,11,16,12);
  const s=coinFixture(),owner=s.accounts[0],m=s.accounts[1],p=s.players.find(x=>x.id===m.playerId)!;
  treasureGrant(s,owner,{currency:'pet',playerId:p.id,amount:1000,reason:'测试',requestId:crypto.randomUUID()},coinEpoch);
  const first=petClaim(s,m,{requestId:crypto.randomUUID()},coinEpoch,()=>0),second=petGift(s,owner,{playerId:p.id,kind:'duck'},coinEpoch);
@@ -393,18 +395,18 @@ test('the egg in the nest can be swapped for another; the one taken out keeps it
  const a=petClaim(s,m,{requestId:crypto.randomUUID()},t0,()=>0),b=petEggBuy(s,m,{expectedPrice:50,requestId:crypto.randomUUID()},t0,()=>0);
  assert.equal(p.pets!.nest,a.id);
  play(s,t0+hour,2);
- assert.equal(hatchProgress(a,gamesOf(s,'B',t0+4*hour)),2);
+ assert.equal(hatchProgress(a,gamesOf(s,'B',t0+4*hour),t0+4*hour),2);
  petNest(s,m,{petId:b.id},t0+4*hour);
  assert.equal(p.pets!.nest,b.id);
  play(s,t0+5*hour,3);
  const games=gamesOf(s,'B',t0+9*hour);
- assert.equal(hatchProgress(a,games),2,'out of the nest: no more games, the two kept');
- assert.equal(hatchProgress(b,games),3);
+ assert.equal(hatchProgress(a,games,t0+9*hour),2,'out of the nest: no more games, the two kept');
+ assert.equal(hatchProgress(b,games,t0+9*hour),3);
  assert.equal(view(s,'B',t0+9*hour).eggs.find(x=>x.id===a.id)?.inNest,false);
  petNest(s,m,{petId:a.id},t0+9*hour);
  play(s,t0+10*hour,1);
  const later=gamesOf(s,'B',t0+12*hour);
- assert.equal(hatchProgress(a,later),3,'back in: two kept and one more');assert.equal(hatchProgress(b,later),3,'and the other keeps its three');
+ assert.equal(hatchProgress(a,later,t0+12*hour),3,'back in: two kept and one more');assert.equal(hatchProgress(b,later,t0+12*hour),3,'and the other keeps its three');
  assert.equal(s.audits.filter(x=>x.reason==='孵化巢换蛋').length,2);
  assert.throws(()=>petHatch(s,m,{petId:b.id},t0+12*hour),/还没放进孵化巢|孵化巢/);
 });
@@ -420,7 +422,7 @@ test('移出孵化巢 (2026-12-12): the only egg comes back out to the ring, kee
  assert.equal(p.pets!.nest,undefined,'the nest is empty');
  petNestOut(s,m,{petId:egg.id},t0+4*hour);assert.equal(s.audits.filter(x=>x.action==='petNestOut').length,1,'once out, again is nothing');
  play(s,t0+5*hour,3);
- assert.equal(hatchProgress(egg,gamesOf(s,'B',t0+9*hour)),2,'out of the nest: the two kept, no more');
+ assert.equal(hatchProgress(egg,gamesOf(s,'B',t0+9*hour),t0+9*hour),2,'out of the nest: the two kept, no more');
  assert.equal(view(s,'B',t0+9*hour).eggs.find(x=>x.id===egg.id)?.inNest,false);
  assert.ok(view(s,'B',t0+9*hour).items.find(x=>x.id===main.id)!.foods.includes(egg.id),'now it may be fed');
  petFeed(s,m,{petId:main.id,foodId:egg.id,requestId:crypto.randomUUID()},t0+9*hour);

@@ -12,7 +12,8 @@ import {limitsOf,sortieState} from './domain/pet-battle';
 import {buffUntil,defendBusyUntil,guardRecoveryLine,restingUntil,woundLine} from './domain/pet-battle-rules';
 import {raidClockAt} from './domain/pet-raid-events';
 import {bagPets} from './domain/pet-storage';
-import {countedGames,isHiddenPet} from './domain/pets';
+import {countedGames,isHiddenPet,nextPetDayAt} from './domain/pets';
+import {petPlayCutoff} from './domain/pet-activity-shared';
 import {petHp,petHpReachAt} from './domain/pet-health';
 import {sharedRealmLedger} from './club-view-shared';
 import {attendanceForEvent,usesAutomaticAttendance} from './domain/attendance';
@@ -194,7 +195,11 @@ export function clubViewValidUntil(s:State,a:Account,now:number){
  if(p?.enabled&&new Date(expires).getUTCDay()===0&&madridWeek(now)!==madridWeek(expires)){
   boundary(madridEpoch(madridDateTime(expires).slice(0,10)+'T00:00'));
  }
+ // 打球和灵宠分开的那一刻（2026-12-18）：等着的战意标记到点消失。
+ boundary(petPlayCutoff);
  if(pets){
+  // 孵化进度、陪伴进度从那以后按「满一天」涨（lib/domain/pets.ts nextPetDayAt），到点能破壳、长大或化形，都不靠写入。
+  boundary(nextPetDayAt(pets,now));
   // 扶持的今日照顾和周一重置都按马德里当地零点变化。只在五分钟窗口跨日时换算时区。
   if(pets.support?.care&&madridDateTime(now).slice(0,10)!==madridDateTime(expires).slice(0,10)){
    boundary(madridEpoch(madridDateTime(expires).slice(0,10)+'T00:00'));

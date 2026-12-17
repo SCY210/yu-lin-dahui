@@ -15,6 +15,7 @@ import {boostTargets,bestHomePet,countedGames,carriedOwnPet,isHiddenPet,eggPrice
 import {activeCapture,captureRules} from './pet-capture-rules';
 import {captureView,petCaptureFree,petCaptureSchemas,petCaptureSwitch,petRansom,petRelease,petRope,petWard,rescueOf,revengeOn,ropeOffer} from './pet-capture';
 import {madridWeek} from './pet-buffs';
+import {petPlayCutoff} from './pet-activity-shared';
 import {gainPetAffinity,petInfo,petAffinityOf,petLevelOf,type PetBattleLog,type PetBattleSide,type PetHolding,type PetRecord} from './pet-catalog';
 import {pickField} from './pet-fields';
 import {botFoe,botLogLimit,botRefreshMs,botRewardsOf,botSeeds,botTierInfo,botTiers,petBotRewardsInput,type PetBotLog} from './pet-bots';
@@ -127,8 +128,10 @@ export function recordPetFight(pet:PetRecord,before:{hp:number;max:number},hp:nu
  if(hp<before.hp&&hp<guardRecoveryLine(before.max)){pet.guardRecovery=true;return true}
  return false;
 }
-/** 战意 waiting for the next activity: a win after which the owner has not started playing yet. */
-export function hasSpirit(s:Pick<State,'matches'>,playerId:string,pet:PetRecord){
+/** 战意 waiting for the next activity: a win after which the owner has not started playing yet. From petPlayCutoff on
+ * 战意 brings nothing to 打球 any more (lib/domain/pet-buffs.ts carriedAt), so none is shown as waiting. */
+export function hasSpirit(s:Pick<State,'matches'>,playerId:string,pet:PetRecord,now:number){
+ if(now>=petPlayCutoff)return false;
  const last=Math.max(...(pet.spirits??[]));if(!Number.isFinite(last))return false;
  return !s.matches.some(m=>m.end!=null&&(m.start??m.end)>last&&(m.a.includes(playerId)||m.b.includes(playerId)));
 }
@@ -740,7 +743,7 @@ export function petBattleView(s:State,a:Account,ledger:RealmLedger,now:number){
  const L=limitsOf(s),p=s.players.find(x=>x.id===a.playerId),h=p?.pets,mine=p?gamesFor(p.id):[];
  const names=new Map(s.players.map(x=>[x.id,x.name]));
  const pets=Object.fromEntries(bagPets(h).filter(x=>fightStage(x)).map(pet=>{const hp=petHp(pet,h,mine,now,hourShare(L));
-  return [pet.id,{...hp,...(restingUntil(pet,L)>now?{resting:restingUntil(pet,L)}:{}),full:msToReach(hp.hp,hp.max,hp.max,hourShare(L),now,h?.buffs?.regen),wounded:isWounded(pet,hp),recovering:recovering(pet,hp),guardRecovering:guardRecovering(pet,hp),spirit:!!p&&hasSpirit(s,p.id,pet),wins:pet.wins??0,losses:pet.losses??0}]}));
+  return [pet.id,{...hp,...(restingUntil(pet,L)>now?{resting:restingUntil(pet,L)}:{}),full:msToReach(hp.hp,hp.max,hp.max,hourShare(L),now,h?.buffs?.regen),wounded:isWounded(pet,hp),recovering:recovering(pet,hp),guardRecovering:guardRecovering(pet,hp),spirit:!!p&&hasSpirit(s,p.id,pet,now),wins:pet.wins??0,losses:pet.losses??0}]}));
  // 对手与宗门总览使用相同的正式成员判断。每次读取只建一次名单和计分活动索引。
  const guests=guestIds(s),members=new Set(s.accounts.map(x=>x.playerId).filter(id=>!guests.has(id)));
  const owner=isClubOwner(s,a),ownerId=owner?clubOwnerPlayerId(s):undefined;

@@ -23,7 +23,7 @@ export function petGardenView(s:State,a:Account,playerId:string,ledger:RealmLedg
    carried:pet.id===carried,wounded:isWounded(pet,hp),away:cap?{byId:cap.by,byName:names.get(cap.by)??'',left:captureEnd(pet,cap).at-now}:null,hatch:0,inNest:false,nature:natureOf(pet) as NatureId|undefined}})
   .sort((x,y)=>Number(y.carried)-Number(x.carried)||y.level-x.level);
  const eggs=shown.filter(x=>!x.hatchedAt).map(pet=>({id:pet.id,kind:pet.kind,name:'',stage:petStage(pet),level:1,hp:0,max:0,wins:0,losses:0,carried:false,wounded:false,away:null,
-  hatch:hatchProgress(pet,games),inNest:h?.nest===pet.id,nature:undefined as NatureId|undefined})).sort((x,y)=>Number(y.inNest)-Number(x.inNest));
+  hatch:hatchProgress(pet,games,now),inNest:h?.nest===pet.id,nature:undefined as NatureId|undefined})).sort((x,y)=>Number(y.inNest)-Number(x.inNest));
  const held=heldBy(s,p.id,now).map(({owner,pet,cap})=>({petId:pet.id,kind:pet.kind,name:pet.name??petInfo(pet.kind)?.name??'',stage:petStage(pet),ownerId:owner.id,ownerName:owner.name,left:captureEnd(pet,cap).at-now}));
  return {playerId:p.id,name:p.name,self:p.id===a.playerId,pets:[...pets,...eggs],eggs:eggs.length,held};
 }

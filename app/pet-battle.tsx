@@ -100,7 +100,7 @@ export function PetVitals({pet,battle,balance,open,run,busy,feed}:{pet:Pet;battl
  const regenLeft=Math.max(0,(battle.buffsOn?.regen??0)-now);
  return <section className="pb-vitals" aria-label="气血与技能">
   <div className="pb-vitals-head"><b>气血 {v.hp}/{v.max}</b>
-   {v.wounded&&<em className="hurt">重伤 · 没精神</em>}{v.spirit&&<em className="spirit">战意</em>}
+   {v.wounded&&<em className="hurt">重伤 · 没精神</em>}
    <span>{v.wins} 胜 {v.losses} 负</span></div>
   <HpBar hp={v.hp} max={v.max}/>
   {run&&pet.selfHeal&&<div className="pb-self-heal">
@@ -109,11 +109,10 @@ export function PetVitals({pet,battle,balance,open,run,busy,feed}:{pet:Pet;battl
    <button type="button" className="secondary" disabled={busy||full||!!pet.selfHeal.blocked}
     aria-label={'一键回满「'+(pet.name||label(pet.kind))+'」的气血'} onClick={restore}>一键回满</button>
   </div>}
-  <p className="pet-note">{v.wounded?`重伤中：气血回到 ${woundLine(v.max)}（${Math.round(woundShare*100)}%）就好，不用回满；不用管约 ${waitText(msToReach(v.hp,woundLine(v.max),v.max,hourShare(battle.limits),0,regenLeft>0?[{from:0,until:regenLeft}]:undefined))}，喂灵果、服回春丹更快。在那之前开始的活动里它不算携带（没有陪伴羽币、天赋和道缘加成）。`:full?'气血是满的。':`不用管也会慢慢恢复，再过约 ${waitText(v.full)} 回满。`}
+  <p className="pet-note">{v.wounded?`重伤中：气血回到 ${woundLine(v.max)}（${Math.round(woundShare*100)}%）就好，不用回满；不用管约 ${waitText(msToReach(v.hp,woundLine(v.max),v.max,hourShare(battle.limits),0,regenLeft>0?[{from:0,until:regenLeft}]:undefined))}，喂灵果、服回春丹更快。`:full?'气血是满的。':`不用管也会慢慢恢复，再过约 ${waitText(v.full)} 回满。`}
    {regenLeft>0&&!full?` 回元丹生效中（还剩约 ${waitText(regenLeft)}），回气血 ×2。`:''}
    {v.recovering?` 气血回到 ${recoverLine(v.max)}（${Math.round(recoverShare*100)}%）之前，别人不能挑战它。`:''}
-   {!v.recovering&&v.guardRecovering?` 守家休养中：气血回到 ${guardRecoveryLine(v.max)}（${Math.round(guardRecoveryShare*100)}%）就能再守家；气血达到 ${Math.round(sortieShare*100)}% 仍可主动出征。`:''}
-   {v.spirit?` 带着战意：下一场活动陪伴羽币 ×${battleSpirit.companion}、天赋灵兽币 ×${battleSpirit.talent}，每赢一局多 ${battleSpirit.seasonPoints} 季度积分。`:''}</p>
+   {!v.recovering&&v.guardRecovering?` 守家休养中：气血回到 ${guardRecoveryLine(v.max)}（${Math.round(guardRecoveryShare*100)}%）就能再守家；气血达到 ${Math.round(sortieShare*100)}% 仍可主动出征。`:''}</p>
   {/* 整齐一点 (宗主 2026-12-11): full and unhurt, neither pill can be taken, so no pills. 2026-12-13: the pills are icons,
       in one row with 灵果、蟠桃 and feeding (feed, from the pet panel) */}
   {(pills||feed)&&<div className="pet-tray" role="group" aria-label="喂养和服药">{feed}
@@ -144,8 +143,8 @@ export function stakes(mine:Rank,theirs:Rank,fineBase?:number,manual=false){
  // 只提示实际触发折扣的等级差。自己出招按团体结算，按缺失气血而非气血上限回血。
  const ds=stageRank[mine.stage]-stageRank[theirs.stage],dl=mine.level-theirs.level,gap=[ds>0?`高 ${ds} 阶`:'',dl>=levelStride.every?`高 ${dl} 级`:''].filter(Boolean).join('、');
  const heal=manual?`回复缺失气血的 ${rewardPercent(s)}`:`回复上限 ${rewardPercent(winnerMaxShare*s)} 的气血`;
- const win=coins!==s?`你比对方${gap}，赢了击倒灵兽币按 ${rewardPercent(coins)} 算。亲密按 ${rewardPercent(s)} 算，得战意，${heal}。`:
-  s>=1?`赢了得到战意，还能${heal}。`:s<=0?`你比对方${gap}，赢了没有战意、击倒灵兽币和亲密，也不回血。`:`你比对方${gap}，赢了击倒灵兽币、亲密和回血只有平常的 ${rewardPercent(s)}（${heal}）。`;
+ const win=coins!==s?`你比对方${gap}，赢了击倒灵兽币按 ${rewardPercent(coins)} 算。亲密按 ${rewardPercent(s)} 算，${heal}。`:
+  s>=1?`赢了能${heal}。`:s<=0?`你比对方${gap}，赢了没有击倒灵兽币和亲密，也不回血。`:`你比对方${gap}，赢了击倒灵兽币、亲密和回血只有平常的 ${rewardPercent(s)}（${heal}）。`;
  return win+(fine?`输了扣 ${fine} 灵兽币。`:'输了不扣灵兽币。');
 }
 /** 记住上一次出战的灵宠（2026-12-16 用户：自动斗法要记住上一次出战的灵宠）：单挑那只和团体战那几只（按上场先后），存在这台设备上，
@@ -501,7 +500,7 @@ function OwnerTools({data,battle,open,busy,shopManagement}:OwnerToolProps&{battl
  const limits=()=>open('出征次数、冷却和回血','petBattleLimits',{sortieCap:L.sortieCap,sortieEvery:L.sortieEvery,fullMinutes:L.fullMinutes,challengedPerDay:L.challengedPerDay,restMinutes:L.restMinutes??1},[
    {key:'sortieCap',label:'出征次数最多攒几次',type:'number',min:1,max:20,step:1},{key:'sortieEvery',label:'用掉的出征次数每几分钟回来 1 次',type:'number',min:1,max:720,step:1},
    {key:'fullMinutes',label:'气血只靠时间从空到满要几分钟',type:'number',min:1,max:4320,step:1},{key:'restMinutes',label:'出征打完一场喘口气（冷却）几分钟，0 是不用等；被动守家不重算',type:'number',min:0,max:120,step:1}],
-  x=>({sortieCap:Number(x.sortieCap),sortieEvery:Number(x.sortieEvery),fullMinutes:Number(x.fullMinutes),challengedPerDay:Number(x.challengedPerDay??L.challengedPerDay),restMinutes:Number(x.restMinutes)}),'马上生效，对所有球友都一样。回血按气血上限的比例算，幼崽、成年、化形都一样快；带着打球、灵果和丹药另外回血。营救不占出征次数。会记入宗门事务记录。');
+  x=>({sortieCap:Number(x.sortieCap),sortieEvery:Number(x.sortieEvery),fullMinutes:Number(x.fullMinutes),challengedPerDay:Number(x.challengedPerDay??L.challengedPerDay),restMinutes:Number(x.restMinutes)}),'马上生效，对所有球友都一样。回血按气血上限的比例算，幼崽、成年、化形都一样快；灵果和丹药另外回血。营救不占出征次数。会记入宗门事务记录。');
  // 斗法场地（v72，2026-12-15）：只有宗主能改；副宗主看不到这一项
  const FV=battle.fields;
  const fieldSettings=()=>FV&&open('斗法场地','petFields',{enabled:FV.off?'off':'on',fixed:FV.fixed?.field??'',hours:'',...Object.fromEntries(fieldIds.map(id=>['w_'+id,FV.weights[id]]))},[
@@ -698,7 +697,7 @@ function BattleReplay({log,onClose,onPractice,practiceError}:ReplayProps){
     {flat&&<div className="pd-flat">{pair.map((pet,i)=><span key={i} className={'pd-flat-pet'+(i?' right':'')}><PetMark kind={pet.kind} stage={pet.stage} size="entry"/></span>)}</div>}
     {(flat||!ready&&!done)&&<ReplayNotice flat={flat} retry={again}/>}
     <FieldBadge field={log.field} v={log.v}/>{revealing&&ready&&<FieldReveal field={log.field} v={log.v} speed={speed} onDone={revealed}/>}</div>}
-   <p className="pb-caption" aria-live="polite">{!result?(newer?'这场斗法用的是刚更新的规则，这个页面还是更新前的版本。刷新一下就能看回放。':'这场斗法是很早以前的规则打的，只能看结果。'):done?(won?`赢了！${log.knockout?'把对方打到重伤。':'打满回合，剩余气血比对方多。'}${log.outsideWinWindow?'开场不在奖励时段，未发胜利灵兽币。':''}${log.knockout&&log.v>=levelBully.since?coinRate(pair[log.winner]!,pair[1-log.winner]!,log.v):''}${share===0?'本场没有战意、亲密或额外回血。':''}${back}`:`输了。${log.knockout?'被打到重伤，下一场活动它要歇着。':'打满回合，剩余气血比对方少。'}`):shown?caption(shown,names,log.v,pair):'准备开打…'}</p>
+   <p className="pb-caption" aria-live="polite">{!result?(newer?'这场斗法用的是刚更新的规则，这个页面还是更新前的版本。刷新一下就能看回放。':'这场斗法是很早以前的规则打的，只能看结果。'):done?(won?`赢了！${log.knockout?'把对方打到重伤。':'打满回合，剩余气血比对方多。'}${log.outsideWinWindow?'开场不在奖励时段，未发胜利灵兽币。':''}${log.knockout&&log.v>=levelBully.since?coinRate(pair[log.winner]!,pair[1-log.winner]!,log.v):''}${share===0?'本场没有亲密或额外回血。':''}${back}`:`输了。${log.knockout?'被打到重伤。':'打满回合，剩余气血比对方少。'}`):shown?caption(shown,names,log.v,pair):'准备开打…'}</p>
    {result&&steps.length>0&&<div className="pb-replay-progress"><small>{done?`打完 · 共 ${result.rounds} 回合`:shown?`第 ${shown.round} 回合`:'准备'}</small><span><i style={{width:`${Math.round(Math.max(0,Math.min(at,steps.length))/steps.length*100)}%`}}/></span></div>}
    <ReviewPanel review={review} side={log.side} onPractice={onPractice} practiceError={practiceError}/>
    {result&&done&&logOpen&&<ol className="pb-replay-log" aria-label="每一步">{steps.map((s,i)=><li key={i} className={s.by===log.side?'mine':''}>{caption(s,names,log.v,pair)}</li>)}</ol>}

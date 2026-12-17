@@ -273,7 +273,7 @@ function ui() {
     : !cur ? '孵化巢空着'
     : cur.stage !== 'egg' ? ''
     : visitor ? '来串门：点一点灵蛋会晃'
-    : cur.inNest ? '点蛋会晃 · 每天第一次长按捂蛋算半局' : '先放进孵化巢才会孵';
+    : cur.inNest ? '点蛋会晃 · 每天第一次长按捂蛋，孵化进度加 0.5' : '先放进孵化巢才会孵';
   hint.hidden = modelLoading || !hint.textContent;
 }
 function saveDay() { store.set('day', day); ui(); }
@@ -1009,7 +1009,7 @@ const debris = [];
 function warmEgg() {
   if (visitor) { say('别人家的蛋，摸摸就好'); return; }
   if (!cur || !cur.inNest) { say('先放进孵化巢才会孵哦'); return; }
-  if (warmedToday) { say('今天已经捂过了，打球孵得更快'); return; }
+  if (warmedToday) { say('今天已经捂过了，在巢里每满一天再加 1'); return; }
   warmedToday = true; toParent({ type: 'lc:warm', petId: cur.id });
   cur.hatch = Math.min(HATCH_FULL, cur.hatch + WARM_GAIN); B.setProgress(cur.hatch / HATCH_FULL);
   burst('✦', 'spark', 3); say('捂热了！今天算半局');

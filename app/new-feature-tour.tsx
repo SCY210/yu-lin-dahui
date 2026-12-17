@@ -9,12 +9,14 @@ import {fieldTune} from '../lib/domain/pet-fields';
 import type {FieldView} from '../lib/domain/pet-field-settings';
 import {FieldList} from './pet-field';
 import {botRefreshMs,botTierInfo,defaultBotRewards,type BotRewards} from '../lib/domain/pet-bot-tiers';
+import {petPlayNotice} from './pet-play-notice';
 import './new-feature-tour.css';
 
 /** 新玩法教程 (docs/PET_CUP.md, docs/PET_BOTS.md, docs/PET_FIELDS.md, docs/PET_SKILLS.md, docs/PET_DUEL.md): four pages on 灵宠大赛 (2026-12-15,
  * shown once as the popup while a 大赛 is on), then two on 斗法人机 (2026-12-15), three on 斗法场地 and the older four on 约战 by matching and on 悟道丹,
  * 技能等级 and 秘术, and last one on the five new pets of 2026-12-15 (only when read again from the button),
- * and one on 灵兽世界 (2026-12-16, docs/PET_WORLD.md; the world has its own three-page intro on first entry).
+ * and one on 灵兽世界 (2026-12-16, docs/PET_WORLD.md; the world has its own three-page intro on first entry),
+ * and last one on 打球与灵宠分开 (2026-12-18, docs/PETS.md; the 灵宠园 also shows it once as a notice, app/pet-play-notice.tsx).
  * Each account sees it once on this device when entering the game (TourPopup); the 灵宠园 has a button to read it again
  * (TourButton). Whether it was seen is kept in lib/client/feature-tour.ts; nothing is sent to the server. */
 
@@ -79,7 +81,7 @@ const pages=(w:TourWisdom):Page[]=>[
   '换宠会用掉这一招，对方下一招打到新上场的灵宠。灵宠倒下后可以免费换一只。',
   '约战里五行克制加重：克制 ×1.3，被克 ×0.77。水克火、火克风、风克土、土克雷、雷克水。',
   '一方灵宠全部倒下就输；离开房间超过 20 秒算认输。',
-  '算一次出征。赢了按击倒只数减自己倒下的只数得灵兽币，上场的灵宠得战意和亲密。']},
+  '算一次出征。赢了按击倒只数减自己倒下的只数得灵兽币，上场的灵宠得亲密。']},
  {seal:'丹',title:`${w.name}：把技能修到 Lv.${skillMaxLevel}`,lead:`灵宠的每招技能现在有等级，用${w.name}一级一级修上去。`,items:[
   `在灵宠园「商店」里买，${w.price} 灵兽币一颗，最多存 ${w.limit} 颗。斗法和约战都不掉。`,
   '选一只灵宠，点「技能」，每招旁边有「修炼到 Lv.x」：Lv.1→2 要 1 颗，2→3 要 2 颗，以此类推，修满一招共 10 颗。',
@@ -98,9 +100,11 @@ const worldPages=():Page[]=>[
   '灵泉垂钓、竹林采药、花海捕灵蝶、古洞挖宝，每天前几次有奖励；每个地方藏着地标，每天还有一批采集点。',
   '世界里不产灵兽币，东西不能卖也不能送人；喂果子和炼丹都有每天或每周上限。右上「规则」随时能看。']},
 ];
+// 打球与灵宠分开（2026-12-18，docs/PETS.md）：从按钮再看时排在最后；第一次进灵宠园另有一条通知（app/pet-play-notice.tsx）
+const playPages=():Page[]=>[{seal:'分',title:petPlayNotice.title,lead:petPlayNotice.lead,items:[...petPlayNotice.items]}];
 function Tour({wisdom,fields,bots,onClose,onOpen,notice}:{wisdom:TourWisdom;fields?:FieldView;bots?:BotRewards;notice?:boolean;onClose:()=>void;onOpen?:()=>void}){
  // 首次弹出只讲灵宠大赛；从按钮再看时接着场地和以前的约战、技能教程
- const list=notice?cupPages():[...cupPages(),...botPages(bots??defaultBotRewards),...fieldPages(),...pages(wisdom),...beastPages(),...worldPages()],[at,setAt]=useState(0),page=list[at],last=at===list.length-1;
+ const list=notice?cupPages():[...cupPages(),...botPages(bots??defaultBotRewards),...fieldPages(),...pages(wisdom),...beastPages(),...worldPages(),...playPages()],[at,setAt]=useState(0),page=list[at],last=at===list.length-1;
  return <Dialog open onOpenChange={open=>{if(!open)onClose()}}><DialogContent className="nf-tour" data-notice={notice||undefined}>
   <DialogHeader>
    <p className="nf-kicker">灵宠新玩法 · {at+1}/{list.length}</p>

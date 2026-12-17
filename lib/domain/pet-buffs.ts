@@ -1,6 +1,6 @@
 import type {PetCarry,PetHolding,PetKind,PetRecord,PetStage} from './pet-catalog';
 import {activeCapture} from './pet-capture-rules';
-import {woundHealMs,woundShareSince} from './pet-activity-shared';
+import {petPlayCutoff,woundHealMs,woundShareSince} from './pet-activity-shared';
 
 /** 灵宠增益 (docs/PETS.md). Only the pet a member carried when an activity started counts, and only once it has
  * hatched. Everything is replayed from the records like the points themselves, so a corrected score moves it too.
@@ -56,8 +56,11 @@ export const petBondBonus={points:1,perEvent:3};
 
 export const stageAt=(pet:PetRecord,t:number):PetStage=>pet.ascendedAt!==undefined&&pet.ascendedAt<=t?'ascend':pet.grownAt!==undefined&&pet.grownAt<=t?'adult':pet.hatchedAt!==undefined&&pet.hatchedAt<=t?'baby':'egg';
 /** The hatched pet carried at time t, with the stage it had reached by then. A pet away in 羁押 is not with its owner;
- * one caught from someone else counts only while it is held (petCarriers puts it among the captor's items). */
+ * one caught from someone else counts only while it is held (petCarriers puts it among the captor's items).
+ * 打球的加成只看这一处：陪伴羽币、天赋（含再生、潜伏、月华）、战意和道缘加成都先问「那一刻带着哪只」。从 petPlayCutoff 起
+ * 一律算没带，所以之后开始的活动和对局不再有任何灵宠加成；之前的照原样重算，已经发出的不会变。 */
 export function carriedAt(h:PetHolding|undefined,t:number){
+ if(t>=petPlayCutoff)return;
  let last:PetCarry|undefined;
  for(const c of h?.carry??[])if(c.at<=t&&(!last||c.at>=last.at))last=c;
  const pet=last?h?.items.find(x=>x.id===last.petId):undefined;if(!pet||!last)return;

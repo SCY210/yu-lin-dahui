@@ -10,6 +10,7 @@ import {mergeStrengthRating} from '../lib/domain/ranking';
 import {enableDefaultAttendance} from '../lib/domain/attendance';
 import {redPacketHiddenAt,redPacketRules} from '../lib/domain/red-packet-clock';
 import {sortieState} from '../lib/domain/pet-battle';
+import {petPlayCutoff} from '../lib/domain/pet-activity-shared';
 import {hourShare,hpNow} from '../lib/domain/pet-battle-rules';
 import {redPacketView} from '../lib/domain/red-packets';
 import {month,type State} from '../lib/domain/types';
@@ -212,4 +213,15 @@ test('山海试炼在马德里周一零点使无宠与已有灵宠的缓存一�
   assert.equal(clubViewValidUntil(s,a,cut-12345),cut);
   assert.ok(clubViewValidUntil(s,a,cut)>cut);
  }
+});
+
+test('打球与灵宠分开（2026-12-18）：分开的那一刻、在巢和携带满一天的时刻都是登记过的时钟边界',()=>{
+ const s=createSimulation(base).state,a=s.accounts.find(x=>x.playerId)!,p=s.players.find(x=>x.id===a.playerId)!,day=1440*minute;
+ delete p.pets;
+ assert.equal(clubViewValidUntil(s,a,petPlayCutoff-minute),petPlayCutoff,'等着的战意标记在这一刻消失');
+ const now=petPlayCutoff+5*day-2*minute;
+ p.pets={items:[{id:'egg',kind:'fire',at:0,source:'draw',affinity:0,nestAt:petPlayCutoff-day,storage:'stored'}],nest:'egg'};
+ assert.equal(clubViewValidUntil(s,a,now),now+2*minute,'孵化进度在蛋满一天时加 1');
+ p.pets={items:[{id:'x',kind:'fire',at:0,source:'draw',affinity:0,hatchedAt:0}],carry:[{petId:'x',at:petPlayCutoff+minute}]};
+ assert.equal(clubViewValidUntil(s,a,now),now+3*minute,'陪伴进度在携带满一天时加 2');
 });

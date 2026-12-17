@@ -133,7 +133,7 @@ try{
  await mount(data({items:[pet({hatch:6,canHatch:true}),pet({id:'b2',kind:'qing',name:'青青',stage:'baby',inNest:false})],nest:'e1'}));
  assert.equal(renderer.root.findAllByType('iframe')[0].props.src,'/lingchong/stage.html','破壳 needs the single stage');
  await mount(data({items:[pet()],nest:'e1'}));
- assert.ok(page().includes('焰尾灵狸灵蛋'));assert.ok(page().includes('2.5/6 局 · 42%'));assert.ok(page().includes('练习活动不算'));
+ assert.ok(page().includes('焰尾灵狸灵蛋'));assert.ok(page().includes('2.5/6 · 42%'));assert.ok(page().includes('每满一天孵化进度加 1，满 6 破壳；打球不再影响孵蛋。'));
  // 催灵火: the egg in the nest hatches at once for coins.
  await act(()=>button('烧催灵火').props.onClick());
  assert.equal(forms.at(-1).action,'petQuicken');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1',expectedPrice:200});
@@ -231,23 +231,23 @@ try{
  await mount(data({items:[pet({id:'e2',inNest:true}),pet({inNest:false})],nest:'e2'}));
  // 储物戒并进「灵宠」标签 (2026-12-13): the eggs and pets in a row above the pet panel
  assert.ok(page().includes('灵宠背包 2/6'));assert.ok(button('孵化巢中'));
- await act(()=>button('焰尾灵狸灵蛋已孵 2.5 局').props.onClick());
+ await act(()=>button('焰尾灵狸灵蛋已孵 2.5/6').props.onClick());
  assert.equal(shownTab(),'背包','picking a pet in the ring shows it');
  // 换蛋: the egg in the nest goes back to the ring with its progress
  assert.equal(button('换进孵化巢').props.disabled,false);
  assert.ok(!button('移出孵化巢'),'not for an egg already out');
  await act(()=>button('换进孵化巢').props.onClick());
- assert.equal(forms.at(-1).title,'换蛋');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1'});assert.ok(forms.at(-1).description.includes('保留已孵的 2.5 局进度'),forms.at(-1).description);
- assert.ok(page().includes('在仓库里等着，已孵 2.5 局'));
+ assert.equal(forms.at(-1).title,'换蛋');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1'});assert.ok(forms.at(-1).description.includes('保留已有的 2.5 点孵化进度'),forms.at(-1).description);
+ assert.ok(page().includes('在仓库里等着，已有 2.5 点孵化进度'));
  // A baby ready to grow is confirmed by the server once, without a click.
  runs.length=0;
  await mount(data({items:[pet({stage:'baby',carried:true,games:30,level:3,affinity:130,nextAffinity:225,canGrow:true})]}));
  assert.deepEqual(runs,[['petGrow',{petId:'e1'}]]);
  assert.ok(page().includes('亲密 Lv.3 · 130/225 点'),'how far to the next level');
- // The buffs of the pet in view, folded under 「增益」: the companion coin for its stage, its talent (locked for a baby) and 道缘.
+ // 「增益」 now only says the 打球 buffs ended on 2026-12-18 and that what was earned is kept.
  assert.ok(!page().includes('多得 1 羽币'),'folded at first');
  await act(()=>info('增益').props.onClick());assert.equal(info('增益').props['aria-expanded'],true);
- assert.ok(page().includes('多得 1 羽币'));assert.ok(page().includes('天赋 · 燃心'));assert.ok(page().includes('长成成年后解锁'));assert.ok(page().includes('道缘各加 1'));assert.ok(page().includes('✓ 携带它打满 30 局（30/30）'));
+ assert.ok(page().includes('2026-12-18 起停用'));assert.ok(page().includes('携带灵宠不再多得陪伴羽币，天赋「燃心」不再生效'));assert.ok(page().includes('不会扣回'));assert.ok(!page().includes('多得 1 羽币')&&!page().includes('道缘各加 1'),'打球的加成不再许诺');assert.ok(page().includes('✓ 陪伴进度满 30，携带它每满一天加 2（30/30）'));
  // one of 技能 / 增益 / 说明 at a time
  await act(()=>info('说明').props.onClick());
  assert.ok(!page().includes('多得 1 羽币'));assert.ok(page().includes('长按抚摸、喂灵果、抛羽毛球都会加亲密度'));
@@ -260,7 +260,7 @@ try{
  assert.ok(page().includes('攻击 130'));assert.ok(page().includes('破境 +80'));assert.ok(page().includes('气血 58'));assert.ok(page().includes('亲密每升一级三项都 +2%'));
  await act(()=>button('破境丹 · 直接成年').props.onClick());
  assert.equal(forms.at(-1).action,'petBreak');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'e1',expectedPrice:750});
- assert.ok(forms.at(-1).description.includes('攻击 130→210'));assert.ok(forms.at(-1).description.includes('不用打满局数'));
+ assert.ok(forms.at(-1).description.includes('攻击 130→210'));assert.ok(forms.at(-1).description.includes('不看陪伴进度和亲密'));
  await mount(data({items:[pet({stage:'adult',stats,nextStats})],breakItem},700));
  assert.equal(button('破境丹 · 直接化形').props.disabled,true,'700 灵兽币 is not enough');
  // 同种灵蛋当破境丹用 (宗主 2026-12-13): a 焰团 egg for the 焰团; another kind's, a gift and the one in the nest do not count
@@ -524,7 +524,7 @@ try{
  {const nestEgg=pet({id:'n1',inNest:true,hatch:3}),spare=pet({id:'s1',kind:'water',inNest:false,hatch:0,sellPrice:25,source:'shop'});
   await mount(data({items:lineup.slice(0,3),eggs:[nestEgg,spare],storage:[nestEgg,spare],nest:'n1'}));
   assert.ok(page().includes('灵宠背包 3/6'));assert.ok(!button('与仓库互换'),'no hatched pet in the warehouse to swap in');
-  await showTab('仓库');assert.ok(page().includes('孵化中 · 3/6 局'));assert.ok(!button('换入背包'),'eggs stay in the warehouse');
+  await showTab('仓库');assert.ok(page().includes('孵化中 · 3/6'));assert.ok(!button('换入背包'),'eggs stay in the warehouse');
   await act(()=>button('孵化与详情').props.onClick());
   assert.ok(page().includes('还没放进孵化巢'));assert.ok(button('换进孵化巢'));assert.ok(button('卖掉 · 得 25 灵兽币'));
   await act(()=>button('换进孵化巢').props.onClick());assert.equal(forms.at(-1).action,'petNest');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{petId:'s1'});
@@ -668,6 +668,12 @@ try{
    await mount(beast());assert.ok(!page().includes('异兽灵蛋降临'),'关掉以后不再显示');
    store.clear();await mount(beast());
    await act(()=>button('去商店').props.onClick());assert.ok(shownTab().startsWith('商店'));assert.ok(!page().includes('异兽灵蛋降临'));
+   // 打球与灵宠分开（2026-12-18 宗主）：第一次进灵宠园挂一条说明，点「知道了」后这台设备不再显示
+   store.clear();await mount(data({items:[fighter]}));
+   for(const part of ['天机有变：打球与灵宠，自此各修各的','从 12-18 起打球不再影响灵宠','在孵化巢里每满一天，孵化进度加 1','每携带满一天，陪伴进度加 2','长大要 30 和亲密 Lv.3，化形要 150 和亲密 Lv.8','全部保留，不会扣回'])assert.ok(page().includes(part),part);
+   await act(()=>button('知道了').props.onClick());assert.ok(!page().includes('天机有变'),'点过就收起');
+   await mount(data({items:[fighter]}));assert.ok(!page().includes('天机有变'),'之后不再显示');
+   store.clear();await mount(beast());await act(()=>button('去商店').props.onClick());
    const card=renderer.root.findAll(x=>x.props.className==='pet-card pet-egg-buy').find(c=>text(c).includes('异兽灵蛋'));
    assert.ok(card&&text(card).includes('150 灵兽币'),'商店有异兽灵蛋');
    await act(()=>card.findByType('button').props.onClick());

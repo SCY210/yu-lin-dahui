@@ -217,7 +217,7 @@ try{
  await act(()=>button('挑战').props.onClick());
  assert.equal(forms.at(-1).action,'petBattle');assert.deepEqual(forms.at(-1).convert(forms.at(-1).values),{targetId:'B',petId:'p1'});
  assert.ok(forms.at(-1).description.includes('被打空就重伤'));
- assert.ok(forms.at(-1).description.includes('赢了得到战意，还能回复上限 50% 的气血。输了扣 5 灵兽币。'),'the same stage and level: all of it, and what losing costs');
+ assert.ok(forms.at(-1).description.includes('赢了能回复上限 50% 的气血。输了扣 5 灵兽币。'),'the same stage and level: all of it, and what losing costs');
  // 阿C's carried pet is 重伤: another of theirs stands in, and says so
  {const card=name=>text(renderer.root.findAll(n=>n.type==='li'&&text(n).includes(name))[0]);
   assert.ok(card('阿C').includes('青羽灵雀 · 风系 · 幼崽 Lv.1')&&card('阿C').includes('替补守家'));assert.ok(!card('阿B').includes('替补守家'));}
@@ -230,7 +230,7 @@ try{
   const solo=stakes(high,low,10),manual=stakes(high,low,10,true);
   assert.ok(solo.includes('回复上限 '+(other/2)+'% 的气血'),solo);
   assert.ok(manual.includes('回复缺失气血的 '+other+'%'),manual);
-  if(gap>=3)assert.ok(solo.includes('击倒灵兽币按 '+pct+'% 算。亲密按 '+other+'% 算，得战意'),solo);
+  if(gap>=3)assert.ok(solo.includes('击倒灵兽币按 '+pct+'% 算。亲密按 '+other+'% 算，回复'),solo);
   assert.ok(stakes(low,high,10).includes('输了扣 '+other/10+' 灵兽币'));
  }
  assert.match(stakes({stage:'ascend',level:6},{stage:'adult',level:3}),/击倒灵兽币按 35%.*亲密按 50%.*回复上限 25%/);
@@ -361,7 +361,7 @@ try{
  // The pet panel: 气血, marks, moves locked by stage, and the two pills.
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle({pets:{p1:{hp:10,max,full:5*3600000,wounded:true,spirit:false,wins:0,losses:1}}}),balance:500,open,busy:false}));
  assert.ok(page().includes(`气血 10/${max}`));assert.ok(page().includes('重伤'));
- assert.ok(page().includes(`气血回到 ${Math.ceil(max*0.25)}（25%）就好，不用回满`),'重伤 ends at a quarter, not at full');assert.ok(page().includes('在那之前开始的活动里它不算携带'));
+ assert.ok(page().includes(`气血回到 ${Math.ceil(max*0.25)}（25%）就好，不用回满`),'重伤 ends at a quarter, not at full');assert.ok(!page().includes('不算携带')&&!page().includes('陪伴羽币'),'打球与灵宠分开（2026-12-18）: no promise about activities');
  assert.ok(!page().includes('别人不能挑战它'),'no 重伤后休养 flag: nothing said');
  await mount(React.createElement(PetVitals,{pet:pet(),battle:battle({pets:{p1:{hp:30,max,full:3600000,wounded:false,recovering:true,spirit:false,wins:0,losses:1}}}),balance:500,open,busy:false}));
  assert.ok(page().includes(`气血回到 ${Math.ceil(max*0.5)}（50%）之前，别人不能挑战它`),'重伤后休养');

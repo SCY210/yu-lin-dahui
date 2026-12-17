@@ -61,7 +61,7 @@ export default function PetGardenDialog({playerId,ctx,onClose}:{playerId:string;
    {mode==='all'?<div className="pg-stage"><FamilyStage pets={home} focus={pet?.id} onPick={setPick} title={garden.name+' 的全家福'}/></div>:pet&&<GardenStage pet={pet}/>}
    <div className="pg-pets" role="group" aria-label="TA 的灵宠">{garden.pets.map(x=><button key={x.id} type="button" aria-pressed={x.id===pet?.id} onClick={()=>setPick(x.id)}>
     {x.stage==='egg'?<span className="pet-dot" style={{background:eggColor[x.kind]}} aria-hidden="true"/>:<PetMark kind={x.kind} stage={x.stage} size="ring"/>}
-    <span><b>{title(x)}</b><small>{x.stage==='egg'?(x.inNest?`孵化 ${half(x.hatch)}/${petHatchGames} 局`:'还没开始孵'):`${petStageNames[x.stage]} Lv.${x.level}${x.carried?' · 携带中':''}${x.away?' · 被羁押':''}`}</small></span></button>)}</div>
+    <span><b>{title(x)}</b><small>{x.stage==='egg'?(x.inNest?`孵化 ${half(x.hatch)}/${petHatchGames}`:'还没开始孵'):`${petStageNames[x.stage]} Lv.${x.level}${x.carried?' · 携带中':''}${x.away?' · 被羁押':''}`}</small></span></button>)}</div>
    {pet&&(pet.stage==='egg'?<EggCard pet={pet}/>:<PetCard pet={pet} garden={garden} ctx={ctx} onClose={onClose}/>)}
   </>:<p className="pet-note">{garden.name} 的灵宠园还空着，连一颗灵蛋都没有。</p>)}
  </DialogContent></Dialog>;
@@ -98,8 +98,8 @@ function PetCard({pet,garden,ctx,onClose}:{pet:Pet;garden:PetGardenView;ctx:Ctx;
 function EggCard({pet}:{pet:Pet}){
  const pct=Math.round(pet.hatch/petHatchGames*100);
  return <section className="pet-panel pg-card" aria-label={title(pet)+'的情况'}>
-  <div className="pet-hatch"><div><b>孵化进度</b><span>{half(pet.hatch)}/{petHatchGames} 局 · {pct}%</span></div><div className="pet-bar"><i style={{width:pct+'%'}}/></div></div>
-  <p className="pet-note">{pet.inNest?'正放在孵化巢里，主人打满局数就会破壳。':'还在储物戒里，没放进孵化巢。'}灵蛋不能被挑战。</p>
+  <div className="pet-hatch"><div><b>孵化进度</b><span>{half(pet.hatch)}/{petHatchGames} · {pct}%</span></div><div className="pet-bar"><i style={{width:pct+'%'}}/></div></div>
+  <p className="pet-note">{pet.inNest?'正放在孵化巢里，在巢里每满一天孵化进度加 1，满了就会破壳。':'还在储物戒里，没放进孵化巢。'}灵蛋不能被挑战。</p>
  </section>;
 }
 
